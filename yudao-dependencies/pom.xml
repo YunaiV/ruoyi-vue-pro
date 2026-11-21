@@ -83,6 +83,7 @@
         <californium.version>3.14.0</californium.version>
         <j2mod.version>3.4.0</j2mod.version>
         <rhino.version>1.9.2</rhino.version>
+        <nashorn.version>15.6</nashorn.version>
         <!-- 三方云服务相关 -->
         <awssdk.version>2.59.4</awssdk.version>
         <justauth.version>1.16.7</justauth.version>
@@ -724,6 +725,11 @@
                 <groupId>org.mozilla</groupId>
                 <artifactId>rhino</artifactId>
                 <version>${rhino.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.openjdk.nashorn</groupId>
+                <artifactId>nashorn-core</artifactId> <!-- AJ-Report 数据集的 JS 参数校验、JS 数据转换 -->
+                <version>${nashorn.version}</version>
             </dependency>
 
             <!-- 三方云服务相关 -->
