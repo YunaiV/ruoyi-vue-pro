@@ -1,0 +1,127 @@
+package cn.iocoder.yudao.module.report.controller.admin.ajreport.dataset;
+
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.pojo.CommonResult;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.module.report.controller.admin.ajreport.dataset.vo.*;
+import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.dataset.AjDataSetDO;
+import cn.iocoder.yudao.module.report.service.ajreport.dataset.AjDataSetService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.annotation.Resource;
+import jakarta.validation.Valid;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+
+/**
+ * 管理后台 - AJ 数据集
+ *
+ * 迁移自 AJ-Report 的数据集管理。脚本相关的授权（report:aj-data-set:script）在 Service 里按请求内容判断
+ *
+ * @author 芋道源码
+ */
+@Tag(name = "管理后台 - AJ 数据集")
+@RestController
+@RequestMapping("/report/aj/data-set")
+@Validated
+public class AjDataSetController {
+
+    @Resource
+    private AjDataSetService dataSetService;
+
+    @PostMapping("/create")
+    @Operation(summary = "创建 AJ 数据集", description = "含 JS/Groovy 脚本时另需 report:aj-data-set:script")
+    @PreAuthorize("@ss.hasPermission('report:aj-data-set:create')")
+    public CommonResult<Long> createDataSet(@Valid @RequestBody AjDataSetSaveReqVO createReqVO) {
+        return success(dataSetService.createDataSet(createReqVO));
+    }
+
+    @PutMapping("/update")
+    @Operation(summary = "修改 AJ 数据集", description = "脚本有变化时另需 report:aj-data-set:script")
+    @PreAuthorize("@ss.hasPermission('report:aj-data-set:update')")
+    public CommonResult<Boolean> updateDataSet(@Valid @RequestBody AjDataSetSaveReqVO updateReqVO) {
+        dataSetService.updateDataSet(updateReqVO);
+        return success(true);
+    }
+
+    @DeleteMapping("/delete")
+    @Operation(summary = "删除 AJ 数据集", description = "逻辑删除，连带逻辑删除查询参数、数据转换")
+    @Parameter(name = "id", description = "编号", required = true, example = "1024")
+    @PreAuthorize("@ss.hasPermission('report:aj-data-set:delete')")
+    public CommonResult<Boolean> deleteDataSet(@RequestParam("id") Long id) {
+        dataSetService.deleteDataSet(id);
+        return success(true);
+    }
+
+    @DeleteMapping("/delete-list")
+    @Operation(summary = "批量删除 AJ 数据集")
+    @Parameter(name = "ids", description = "编号数组", required = true)
+    @PreAuthorize("@ss.hasPermission('report:aj-data-set:delete')")
+    public CommonResult<Boolean> deleteDataSetList(@RequestParam("ids") List<Long> ids) {
+        dataSetService.deleteDataSetList(ids);
+        return success(true);
+    }
+
+    @GetMapping("/get")
+    @Operation(summary = "获得 AJ 数据集", description = "连同查询参数、数据转换一起返回")
+    @Parameter(name = "id", description = "编号", required = true, example = "1024")
+    @PreAuthorize("@ss.hasPermission('report:aj-data-set:query')")
+    public CommonResult<AjDataSetRespVO> getDataSet(@RequestParam("id") Long id) {
+        return success(dataSetService.getDataSetDetail(id));
+    }
+
+    @GetMapping("/page")
+    @Operation(summary = "获得 AJ 数据集分页")
+    @PreAuthorize("@ss.hasPermission('report:aj-data-set:query')")
+    public CommonResult<PageResult<AjDataSetRespVO>> getDataSetPage(@Valid AjDataSetPageReqVO pageReqVO) {
+        PageResult<AjDataSetDO> pageResult = dataSetService.getDataSetPage(pageReqVO);
+        return success(BeanUtils.toBean(pageResult, AjDataSetRespVO.class));
+    }
+
+    @PostMapping("/copy")
+    @Operation(summary = "复制 AJ 数据集", description = "连同查询参数、数据转换；被复制的数据集含脚本时另需 report:aj-data-set:script")
+    @PreAuthorize("@ss.hasPermission('report:aj-data-set:copy')")
+    public CommonResult<Long> copyDataSet(@Valid @RequestBody AjDataSetCopyReqVO copyReqVO) {
+        return success(dataSetService.copyDataSet(copyReqVO));
+    }
+
+    @PostMapping("/test")
+    @Operation(summary = "测试预览 AJ 数据集", description = "请求里出现 JS/Groovy 转换或 JS 校验规则时另需 report:aj-data-set:script")
+    @PreAuthorize("@ss.hasPermission('report:aj-data-set:query')")
+    public CommonResult<AjDataSetDataRespVO> testDataSet(@Valid @RequestBody AjDataSetTestReqVO testReqVO) {
+        return success(dataSetService.testDataSet(testReqVO));
+    }
+
+    @PostMapping("/verify-param")
+    @Operation(summary = "校验 AJ 数据集查询参数", description = "执行 JS 校验规则，返回布尔或替换后的字符串")
+    @PreAuthorize("@ss.hasPermission('report:aj-data-set:script')")
+    public CommonResult<Object> verifyParam(@Valid @RequestBody AjDataSetParamVerifyReqVO verifyReqVO) {
+        return success(dataSetService.verifyParam(verifyReqVO));
+    }
+
+    @GetMapping("/simple-list")
+    @Operation(summary = "获得开启的 AJ 数据集精简列表", description = "登录即可")
+    public CommonResult<List<AjDataSetRespVO>> getSimpleDataSetList() {
+        List<AjDataSetDO> list = dataSetService.getDataSetListByStatus(CommonStatusEnum.ENABLE.getStatus());
+        // 只返回编号、编码、名称、描述、类型：登录即可访问，不能带出查询内容、结果样例等字段
+        return success(convertList(list, dataSet -> new AjDataSetRespVO().setId(dataSet.getId())
+                .setCode(dataSet.getCode()).setName(dataSet.getName())
+                .setDescription(dataSet.getDescription()).setType(dataSet.getType())));
+    }
+
+    @GetMapping("/get-by-code")
+    @Operation(summary = "按编码获得 AJ 数据集（最少披露）", description = "设计器使用，登录即可；不返回 query、sourceCode、脚本、sampleResult")
+    @Parameter(name = "setCode", description = "数据集编码", required = true, example = "order_list")
+    public CommonResult<AjDataSetCodeRespVO> getDataSetByCode(@RequestParam("setCode") String setCode) {
+        return success(dataSetService.getDataSetByCode(setCode));
+    }
+
+}
