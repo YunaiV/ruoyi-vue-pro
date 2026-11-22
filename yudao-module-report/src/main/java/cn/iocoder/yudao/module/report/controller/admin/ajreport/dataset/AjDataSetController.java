@@ -7,6 +7,7 @@ import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dataset.vo.*;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.dataset.AjDataSetDO;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.AjDataSetService;
+import com.alibaba.fastjson.JSONObject;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -21,13 +22,6 @@ import java.util.List;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 
-/**
- * 管理后台 - AJ 数据集
- *
- * 迁移自 AJ-Report 的数据集管理。脚本相关的授权（report:aj-data-set:script）在 Service 里按请求内容判断
- *
- * @author 芋道源码
- */
 @Tag(name = "管理后台 - AJ 数据集")
 @RestController
 @RequestMapping("/report/aj/data-set")
@@ -96,7 +90,7 @@ public class AjDataSetController {
     @PostMapping("/test")
     @Operation(summary = "测试预览 AJ 数据集", description = "请求里出现 JS/Groovy 转换或 JS 校验规则时另需 report:aj-data-set:script")
     @PreAuthorize("@ss.hasPermission('report:aj-data-set:query')")
-    public CommonResult<AjDataSetDataRespVO> testDataSet(@Valid @RequestBody AjDataSetTestReqVO testReqVO) {
+    public CommonResult<PageResult<JSONObject>> testDataSet(@Valid @RequestBody AjDataSetTestReqVO testReqVO) {
         return success(dataSetService.testDataSet(testReqVO));
     }
 

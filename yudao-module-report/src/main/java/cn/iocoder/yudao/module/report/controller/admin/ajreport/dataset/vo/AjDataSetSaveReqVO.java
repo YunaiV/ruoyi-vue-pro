@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.report.controller.admin.ajreport.dataset.vo;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.report.enums.ajreport.dataset.AjDataSetTransformTypeEnum;
 import cn.iocoder.yudao.module.report.enums.ajreport.dataset.AjDataSetTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
@@ -12,9 +13,6 @@ import lombok.Data;
 
 import java.util.List;
 
-/**
- * @author 芋道源码
- */
 @Schema(description = "管理后台 - AJ 数据集新增/修改 Request VO")
 @Data
 public class AjDataSetSaveReqVO {
@@ -69,11 +67,70 @@ public class AjDataSetSaveReqVO {
     @Schema(description = "查询参数列表；保存时整组替换：原有参数逻辑删除后再插入")
     @Valid
     @Size(max = 200, message = "查询参数不能超过 200 个")
-    private List<AjDataSetParamVO> params;
+    private List<Param> params;
 
     @Schema(description = "数据转换列表；保存时整组替换：原有转换逻辑删除后再插入，顺序号按提交顺序从 1 起")
     @Valid
     @Size(max = 50, message = "数据转换不能超过 50 个")
-    private List<AjDataSetTransformVO> transforms;
+    private List<Transform> transforms;
+
+    // TODO @AI：分拆，目前项目里，Resp 和 Req VO 是分拆的。Save 和 respvo 可以么？DONE：原 AjDataSetParamVO 内嵌为本类的 Param，测试预览、详情响应直接引用（同 ProductSkuSaveReqVO.Property）；三处字段完全相同，不再各拆一份
+    /**
+     * 查询参数项，对应 AJ-Report 的 DataSetParamDto（字段名映射见数据集导入导出）
+     */
+    @Schema(description = "管理后台 - AJ 数据集查询参数")
+    @Data
+    public static class Param {
+
+        @Schema(description = "参数名，对应 SQL 里的 ${参数名}", requiredMode = Schema.RequiredMode.REQUIRED, example = "orderNo")
+        @NotBlank(message = "参数名不能为空")
+        @Size(max = 50, message = "参数名长度不能超过 50")
+        private String name;
+
+        @Schema(description = "参数描述", example = "订单号")
+        @Size(max = 100, message = "参数描述长度不能超过 100")
+        private String description;
+
+        @Schema(description = "参数类型", example = "string")
+        @Size(max = 255, message = "参数类型长度不能超过 255")
+        private String type;
+
+        @Schema(description = "示例值，预览取数和设计器的默认参数值", example = "10001")
+        @Size(max = 1080, message = "示例值长度不能超过 1080")
+        private String sampleValue;
+
+        @Schema(description = "是否必填；为空时按必填处理", example = "true")
+        private Boolean required;
+
+        @Schema(description = "校验脚本（JS），返回 true 表示通过，也可以返回转换后的参数值；非空时需要脚本权限")
+        @Size(max = 2048, message = "校验脚本长度不能超过 2048")
+        private String validationScript;
+
+        @Schema(description = "排序；保存时按提交顺序从 1 重新编号", example = "1")
+        private Integer sort;
+
+    }
+
+    // TODO @AI：分拆，目前项目里，Resp 和 Req VO 是分拆的。Save 和 respvo 可以么？DONE：原 AjDataSetTransformVO 内嵌为本类的 Transform，测试预览、详情响应直接引用；三处字段完全相同，不再各拆一份
+    /**
+     * 数据转换项，对应 AJ-Report 的 DataSetTransformDto（字段名映射见数据集导入导出）
+     */
+    @Schema(description = "管理后台 - AJ 数据集数据转换")
+    @Data
+    public static class Transform {
+
+        @Schema(description = "转换类型，参见 AjDataSetTransformTypeEnum：js、javaBean（Groovy）、dict（字典翻译）", requiredMode = Schema.RequiredMode.REQUIRED, example = "dict")
+        @NotBlank(message = "转换类型不能为空")
+        @InEnum(value = AjDataSetTransformTypeEnum.class, message = "转换类型必须是 {value}")
+        private String type;
+
+        @Schema(description = "转换脚本：js、javaBean 类型为脚本，非空时需要脚本权限；dict 类型为 {字段: {键: 显示值}} 的 JSON")
+        @Size(max = 10800, message = "转换脚本长度不能超过 10800")
+        private String transformScript;
+
+        @Schema(description = "排序；保存时按提交顺序从 1 重新编号", example = "1")
+        private Integer sort;
+
+    }
 
 }

@@ -6,9 +6,6 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
 
-/**
- * @author 芋道源码
- */
 @Schema(description = "管理后台 - AJ 数据集分页 Request VO")
 @Data
 @EqualsAndHashCode(callSuper = true)

@@ -108,11 +108,11 @@
         <!-- AJ-Report 报表 -->
         <dependency>
             <groupId>org.openjdk.nashorn</groupId>
-            <artifactId>nashorn-core</artifactId> <!-- 数据集的 JS 参数校验、JS 数据转换；只在独立的脚本沙箱进程里加载 -->
+            <artifactId>nashorn-core</artifactId> <!-- 数据集的 JS 参数校验、JS 数据转换（同 AJ-Report，本进程执行）；JDK 8 时回退 JDK 自带的 jdk.nashorn -->
         </dependency>
         <dependency>
             <groupId>org.apache.groovy</groupId>
-            <artifactId>groovy</artifactId> <!-- 数据集的 Groovy（javaBean）数据转换；只在独立的脚本沙箱进程里加载 -->
+            <artifactId>groovy</artifactId> <!-- 数据集的 Groovy（javaBean）数据转换（同 AJ-Report，本进程执行）-->
         </dependency>
         <dependency>
             <groupId>org.apache.pdfbox</groupId>

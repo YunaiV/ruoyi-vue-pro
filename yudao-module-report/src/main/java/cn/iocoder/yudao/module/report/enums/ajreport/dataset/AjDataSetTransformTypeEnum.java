@@ -18,11 +18,11 @@ import java.util.Arrays;
 public enum AjDataSetTransformTypeEnum implements ArrayValuable<String> {
 
     /**
-     * JS 脚本：在沙箱里执行 dataTransform(data)
+     * JS 脚本：同源在本进程用 Nashorn 执行 dataTransform(data)
      */
     JS("js", "js脚本", true),
     /**
-     * Java 脚本：取值沿用源的 javaBean，实际按 Groovy 在沙箱里执行
+     * Java 脚本：取值沿用源的 javaBean，同源在本进程按 Groovy 编译执行
      */
     GROOVY("javaBean", "java脚本", true),
     /**

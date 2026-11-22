@@ -25,7 +25,7 @@ public interface ErrorCodeConstants {
 
     // ========== AJ-Report 通用 1-003-002-000 ==========
     // AJ-Report 使用 1-003-002-000 ~ 1-003-002-219 段，按小模块再分：通用 000–019、数据源 020–049、数据集 050–089、
-    // 脚本沙箱 090–109、报表 110–129、大屏 130–159、Excel 160–189、分享 190–219
+    // 数据集脚本 090–109、报表 110–129、大屏 130–159、Excel 160–189、分享 190–219
     ErrorCode AJ_TENANT_NOT_ALLOWED = new ErrorCode(1_003_002_000, "当前租户无权访问 AJ 报表");
     ErrorCode AJ_DATA_VERSION_CONFLICT = new ErrorCode(1_003_002_001, "数据已被他人修改，请刷新后重试");
     ErrorCode AJ_PARAM_TOO_LONG = new ErrorCode(1_003_002_002, "{} 长度不能超过 {}");
@@ -53,13 +53,8 @@ public interface ErrorCodeConstants {
     ErrorCode AJ_DATA_SET_TYPE_NOT_SUPPORTED = new ErrorCode(1_003_002_054, "数据集类型 {} 不支持，仅支持 sql、http");
     ErrorCode AJ_DATA_SET_TRANSFORM_TYPE_NOT_SUPPORTED = new ErrorCode(1_003_002_055, "数据转换类型 {} 不支持，仅支持 js、javaBean、dict");
     ErrorCode AJ_DATA_SET_SCRIPT_FORBIDDEN = new ErrorCode(1_003_002_056, "没有脚本权限（report:aj-data-set:script），不能新增、修改含 JS/Groovy 脚本的内容");
-    ErrorCode AJ_DATA_SET_SCRIPT_SANDBOX_DISABLED = new ErrorCode(1_003_002_057, "脚本沙箱未启用，无法执行 JS/Groovy 脚本，请联系管理员");
     ErrorCode AJ_DATA_SET_PARAM_VERIFY_FAILED = new ErrorCode(1_003_002_058, "查询参数校验未通过");
     ErrorCode AJ_DATA_SET_PARAM_INCOMPLETE = new ErrorCode(1_003_002_059, "查询参数替换不完整，请检查占位符对应的参数");
-    ErrorCode AJ_DATA_SET_PARAM_INVALID = new ErrorCode(1_003_002_060, "查询参数 {} 的值不合法：{}");
-    ErrorCode AJ_DATA_SET_PARAM_TOO_LONG = new ErrorCode(1_003_002_061, "查询参数 {} 的值长度不能超过 {}");
-    ErrorCode AJ_DATA_SET_SQL_INVALID = new ErrorCode(1_003_002_062, "SQL 不合法：{}");
-    ErrorCode AJ_DATA_SET_SQL_DIALECT_UNKNOWN = new ErrorCode(1_003_002_063, "无法确定数据源（{}）的 SQL 方言，已拒绝执行");
     ErrorCode AJ_DATA_SET_PAGE_INVALID = new ErrorCode(1_003_002_064, "分页参数不合法：{}");
     ErrorCode AJ_DATA_SET_PAGE_NOT_SUPPORTED = new ErrorCode(1_003_002_065, "数据源类型 {} 不支持分页取数");
     ErrorCode AJ_DATA_SET_HTTP_CONFIG_INVALID = new ErrorCode(1_003_002_066, "HTTP 数据集配置不合法：{}");
@@ -67,12 +62,8 @@ public interface ErrorCodeConstants {
     ErrorCode AJ_DATA_SET_DICT_INVALID = new ErrorCode(1_003_002_068, "字典转换配置不合法：{}");
     ErrorCode AJ_DATA_SET_DEFINITION_INVALID = new ErrorCode(1_003_002_069, "数据集定义不合法：{}");
 
-    // ========== AJ-Report 脚本沙箱 1-003-002-090 ==========
-    ErrorCode AJ_SCRIPT_TIMEOUT = new ErrorCode(1_003_002_090, "脚本执行超时（超过 {} 毫秒）");
+    // ========== AJ-Report 数据集脚本 1-003-002-090 ==========
     ErrorCode AJ_SCRIPT_EXECUTE_ERROR = new ErrorCode(1_003_002_091, "脚本执行错误：{}");
-    ErrorCode AJ_SCRIPT_SANDBOX_UNAVAILABLE = new ErrorCode(1_003_002_092, "脚本沙箱不可用，请稍后重试");
-    ErrorCode AJ_SCRIPT_PAYLOAD_TOO_LARGE = new ErrorCode(1_003_002_093, "脚本的输入或输出超过上限（{} 字节）");
-    ErrorCode AJ_SCRIPT_GROOVY_NOT_ALLOWED = new ErrorCode(1_003_002_094, "当前 JDK 不允许执行 Groovy 脚本");
 
     // ========== AJ-Report 报表 1-003-002-110 ==========
     ErrorCode AJ_REPORT_NOT_EXISTS = new ErrorCode(1_003_002_110, "报表不存在");

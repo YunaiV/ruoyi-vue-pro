@@ -28,7 +28,6 @@ public class AjShareVerifyRedisDAO {
         return NumberUtil.isLong(value) ? Long.parseLong(value) : 0L;
     }
 
-    // TODO @AI：lua 脚本，进一步批量操作？
     /**
      * 输错次数加一
      *

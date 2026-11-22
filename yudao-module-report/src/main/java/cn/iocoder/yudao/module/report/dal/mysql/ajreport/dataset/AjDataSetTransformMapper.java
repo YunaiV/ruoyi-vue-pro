@@ -15,9 +15,6 @@ import java.util.List;
 @Mapper
 public interface AjDataSetTransformMapper extends BaseMapperX<AjDataSetTransformDO> {
 
-    /**
-     * 按数据集编码查询，按执行顺序 sort、id 升序
-     */
     default List<AjDataSetTransformDO> selectListBySetCode(String setCode) {
         return selectList(new LambdaQueryWrapperX<AjDataSetTransformDO>()
                 .eq(AjDataSetTransformDO::getSetCode, setCode)
@@ -25,9 +22,6 @@ public interface AjDataSetTransformMapper extends BaseMapperX<AjDataSetTransform
                 .orderByAsc(AjDataSetTransformDO::getId));
     }
 
-    /**
-     * 逻辑删除数据集的全部转换
-     */
     default int deleteBySetCode(String setCode) {
         return delete(AjDataSetTransformDO::getSetCode, setCode);
     }

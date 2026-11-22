@@ -10,11 +10,6 @@ import lombok.Data;
 
 import java.util.List;
 
-/**
- * 对应 AJ-Report 的 DataSetTestTransformParam
- *
- * @author 芋道源码
- */
 @Schema(description = "管理后台 - AJ 数据集测试预览 Request VO")
 @Data
 public class AjDataSetTestReqVO {
@@ -35,11 +30,11 @@ public class AjDataSetTestReqVO {
     @Schema(description = "查询参数，参数值取示例值 sampleValue；带校验规则时需要脚本权限")
     @Valid
     @Size(max = 200, message = "查询参数不能超过 200 个")
-    private List<AjDataSetParamVO> params;
+    private List<AjDataSetSaveReqVO.Param> params;
 
     @Schema(description = "数据转换；含 js、javaBean 脚本时需要脚本权限")
     @Valid
     @Size(max = 50, message = "数据转换不能超过 50 个")
-    private List<AjDataSetTransformVO> transforms;
+    private List<AjDataSetSaveReqVO.Transform> transforms;
 
 }

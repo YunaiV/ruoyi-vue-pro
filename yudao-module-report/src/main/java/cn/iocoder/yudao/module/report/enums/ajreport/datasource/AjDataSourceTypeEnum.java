@@ -6,6 +6,7 @@ import lombok.Data;
 import lombok.Getter;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -16,7 +17,7 @@ import java.util.List;
  * 注意：openGauss、Kingbase 的取值大小写与源一致
  *
  * 与宿主字典 {@link cn.iocoder.yudao.module.report.enums.DictTypeConstants#AJ_DATA_SOURCE_TYPE} 的分工：
- * 1. 本枚举定义合法取值：每个类型绑定连接方式和连接表单，AjSqlValidator 按它做 SQL 方言判断。
+ * 1. 本枚举定义合法取值：每个类型绑定连接方式和连接表单。
  *    字典里多出的取值一律不认，新增类型只能改代码
  * 2. 宿主字典是可用类型的唯一来源：名称、排序、启用状态都取字典，取值必须是本枚举的子集。字典停用或缺少某个取值，
  *    等于关闭该类型；字典为空或读取失败时没有可用类型。新建、修改、测试连接、取数都拒绝未启用的类型，
@@ -128,13 +129,13 @@ public enum AjDataSourceTypeEnum implements ArrayValuable<String> {
     }
 
     private static List<FormItem> jdbcForm(String driverName, String jdbcUrl, String username, String password) {
-        return List.of(new FormItem("driverName", driverName, "驱动类"), new FormItem("jdbcUrl", jdbcUrl, "连接串"),
-                new FormItem("username", username, "用户名"), new FormItem("password", password, "密码"));
+        return Collections.unmodifiableList(Arrays.asList(new FormItem("driverName", driverName, "驱动类"), new FormItem("jdbcUrl", jdbcUrl, "连接串"),
+                new FormItem("username", username, "用户名"), new FormItem("password", password, "密码")));
     }
 
     private static List<FormItem> httpForm(String apiUrl, String method, String header, String body) {
-        return List.of(new FormItem("apiUrl", apiUrl, "请求路径"), new FormItem("method", method, "请求方式"),
-                new FormItem("header", header, "请求头"), new FormItem("body", body, "请求体"));
+        return Collections.unmodifiableList(Arrays.asList(new FormItem("apiUrl", apiUrl, "请求路径"), new FormItem("method", method, "请求方式"),
+                new FormItem("header", header, "请求头"), new FormItem("body", body, "请求体")));
     }
 
 }
