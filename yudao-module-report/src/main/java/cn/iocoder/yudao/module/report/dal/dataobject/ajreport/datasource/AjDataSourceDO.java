@@ -1,9 +1,9 @@
-package cn.iocoder.yudao.module.report.dal.dataobject.ajreport;
+package cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
 import cn.iocoder.yudao.framework.tenant.core.aop.TenantIgnore;
-import cn.iocoder.yudao.module.report.enums.ajreport.AjDataSourceTypeEnum;
+import cn.iocoder.yudao.module.report.enums.ajreport.datasource.AjDataSourceTypeEnum;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -28,6 +28,44 @@ import lombok.*;
 @NoArgsConstructor
 @AllArgsConstructor
 public class AjDataSourceDO extends BaseDO {
+
+    /**
+     * {@link #config} 的最大长度，与表字段长度一致
+     */
+    public static final int CONFIG_MAX_LENGTH = 2048;
+
+    /**
+     * {@link #config} 的键：驱动类名，关系型数据源使用
+     */
+    public static final String CONFIG_KEY_DRIVER_NAME = "driverName";
+    /**
+     * {@link #config} 的键：JDBC 地址，关系型数据源使用
+     */
+    public static final String CONFIG_KEY_JDBC_URL = "jdbcUrl";
+    /**
+     * {@link #config} 的键：用户名，关系型数据源使用
+     */
+    public static final String CONFIG_KEY_USERNAME = "username";
+    /**
+     * {@link #config} 的键：口令；详情接口一律置空
+     */
+    public static final String CONFIG_KEY_PASSWORD = "password";
+    /**
+     * {@link #config} 的键：请求地址，HTTP 类数据源使用
+     */
+    public static final String CONFIG_KEY_API_URL = "apiUrl";
+    /**
+     * {@link #config} 的键：请求方式，HTTP 类数据源使用
+     */
+    public static final String CONFIG_KEY_METHOD = "method";
+    /**
+     * {@link #config} 的键：请求头 JSON，HTTP 类数据源使用
+     */
+    public static final String CONFIG_KEY_HEADER = "header";
+    /**
+     * {@link #config} 的键：请求体，HTTP 类数据源使用
+     */
+    public static final String CONFIG_KEY_BODY = "body";
 
     /**
      * 编号
@@ -55,7 +93,8 @@ public class AjDataSourceDO extends BaseDO {
     /**
      * 连接配置 JSON
      *
-     * 结构随 {@link #type} 变化；password、header、body 加密存储
+     * 结构随 {@link #type} 变化，键见 CONFIG_KEY_ 开头的常量；直接以 JSON 原文存储（不加密），详情接口不返回 password；
+     * 长度不超过 {@link #CONFIG_MAX_LENGTH}，由请求 VO 校验
      */
     private String config;
     /**
