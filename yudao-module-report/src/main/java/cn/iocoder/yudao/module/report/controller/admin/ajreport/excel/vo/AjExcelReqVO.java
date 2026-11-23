@@ -1,0 +1,56 @@
+package cn.iocoder.yudao.module.report.controller.admin.ajreport.excel.vo;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotBlank;
+import lombok.Data;
+
+/**
+ * 管理后台 - AJ Excel 报表保存、预览、导出 Request VO，基于 AJ-Report 的 ReportExcelDto（jsonStr 改名为 content）
+ *
+ * 不同接口只取用其中一部分字段，其余忽略：
+ * 1. 保存：reportCode、setCodes、setParam、content、version
+ * 2. 预览、导出：reportCode、setParam（数据集编码与工作簿以库里保存的为准）、exportType（仅导出）；rowDatas 仅为兼容前端保留，不再使用
+ *
+ * @author 芋道源码
+ */
+@Schema(description = "管理后台 - AJ Excel 报表保存、预览、导出 Request VO")
+@Data
+@JsonIgnoreProperties(ignoreUnknown = true)
+public class AjExcelReqVO {
+
+    @Schema(description = "报表编码", requiredMode = Schema.RequiredMode.REQUIRED, example = "excel_demo")
+    @NotBlank(message = "报表编码不能为空")
+    private String reportCode;
+
+    @Schema(description = "报表名称，仅作兼容，不使用", example = "销售报表")
+    private String reportName;
+
+    @Schema(description = "数据集编码，以竖线分割，保存时使用，≤ 255", example = "set_a|set_b")
+    private String setCodes;
+
+    @Schema(description = "分组，仅作兼容，不使用")
+    private String reportGroup;
+
+    @Schema(description = "数据集查询参数 JSON，形如 {\"数据集编码\":{\"参数名\":\"值\"}}；保存时 ≤ 1024", example = "{\"set_a\":{\"year\":\"2024\"}}")
+    private String setParam;
+
+    @Schema(description = "报表（工作簿）JSON 串，保存时使用，UTF-8 编码后 ≤ 65535 字节")
+    private String content;
+
+    @Schema(description = "版本号，保存时使用：首次保存为空，之后带回详情或上次保存返回的版本号", example = "0")
+    private Integer version;
+
+    @Schema(description = "报表类型，仅作兼容，不使用")
+    private String reportType;
+
+    @Schema(description = "数据总计，仅作兼容，不使用")
+    private Long total;
+
+    @Schema(description = "导出类型：gaea_template_excel、gaea_template_pdf，仅导出使用", example = "gaea_template_excel")
+    private String exportType;
+
+    @Schema(description = "前端当前表格数据，仅作兼容，不再使用（样式取自服务端展开后的工作簿）")
+    private String rowDatas;
+
+}

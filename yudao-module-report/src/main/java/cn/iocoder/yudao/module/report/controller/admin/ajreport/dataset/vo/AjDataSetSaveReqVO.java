@@ -13,6 +13,9 @@ import lombok.Data;
 
 import java.util.List;
 
+/**
+ * @author 芋道源码
+ */
 @Schema(description = "管理后台 - AJ 数据集新增/修改 Request VO")
 @Data
 public class AjDataSetSaveReqVO {
@@ -64,15 +67,15 @@ public class AjDataSetSaveReqVO {
     @Schema(description = "版本号，修改时必填，取自详情", example = "1")
     private Integer version;
 
-    @Schema(description = "查询参数列表；保存时整组替换：原有参数逻辑删除后再插入")
+    @Schema(description = "查询参数列表；保存时按编号比对：带回原编号的修改，没有编号的新增，未提交的逻辑删除")
     @Valid
     @Size(max = 200, message = "查询参数不能超过 200 个")
-    private List<Param> params;
+    private List<@NotNull(message = "查询参数不能为空") Param> params;
 
-    @Schema(description = "数据转换列表；保存时整组替换：原有转换逻辑删除后再插入，顺序号按提交顺序从 1 起")
+    @Schema(description = "数据转换列表；保存时按编号比对，同查询参数；顺序号按提交顺序从 1 起")
     @Valid
     @Size(max = 50, message = "数据转换不能超过 50 个")
-    private List<Transform> transforms;
+    private List<@NotNull(message = "数据转换不能为空") Transform> transforms;
 
     // TODO @AI：分拆，目前项目里，Resp 和 Req VO 是分拆的。Save 和 respvo 可以么？DONE：原 AjDataSetParamVO 内嵌为本类的 Param，测试预览、详情响应直接引用（同 ProductSkuSaveReqVO.Property）；三处字段完全相同，不再各拆一份
     /**
@@ -81,6 +84,9 @@ public class AjDataSetSaveReqVO {
     @Schema(description = "管理后台 - AJ 数据集查询参数")
     @Data
     public static class Param {
+
+        @Schema(description = "编号；修改时带回详情里的编号，新增的参数为空", example = "1024")
+        private Long id;
 
         @Schema(description = "参数名，对应 SQL 里的 ${参数名}", requiredMode = Schema.RequiredMode.REQUIRED, example = "orderNo")
         @NotBlank(message = "参数名不能为空")
@@ -118,6 +124,9 @@ public class AjDataSetSaveReqVO {
     @Schema(description = "管理后台 - AJ 数据集数据转换")
     @Data
     public static class Transform {
+
+        @Schema(description = "编号；修改时带回详情里的编号，新增的转换为空", example = "1024")
+        private Long id;
 
         @Schema(description = "转换类型，参见 AjDataSetTransformTypeEnum：js、javaBean（Groovy）、dict（字典翻译）", requiredMode = Schema.RequiredMode.REQUIRED, example = "dict")
         @NotBlank(message = "转换类型不能为空")

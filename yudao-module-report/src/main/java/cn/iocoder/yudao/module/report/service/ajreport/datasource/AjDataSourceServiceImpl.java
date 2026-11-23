@@ -17,6 +17,7 @@ import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataS
 import cn.iocoder.yudao.module.report.dal.mysql.ajreport.datasource.AjDataSourceMapper;
 import cn.iocoder.yudao.module.report.enums.ajreport.datasource.AjDataSourceTypeEnum;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.http.AjHttpExecutor;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.http.AjHttpRequestConfig;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.jdbc.AjJdbcConnectionConfig;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.jdbc.AjJdbcManager;
 import cn.iocoder.yudao.module.system.api.dict.DictDataApi;
@@ -275,7 +276,7 @@ public class AjDataSourceServiceImpl implements AjDataSourceService {
     }
 
     @Override
-    public JSONObject resolveHttpConfig(AjDataSourceDO dataSource) {
+    public AjHttpRequestConfig resolveHttpConfig(AjDataSourceDO dataSource) {
         // 1. 校验类型：须是 HTTP 类，且在字典中启用
         AjDataSourceTypeEnum type = validateType(dataSource.getType());
         if (!type.isHttp()) {
@@ -284,7 +285,7 @@ public class AjDataSourceServiceImpl implements AjDataSourceService {
         validateTypeEnabled(type);
 
         // 2. 解析已保存的连接配置
-        return parseStoredConfig(dataSource);
+        return AjHttpRequestConfig.of(parseStoredConfig(dataSource));
     }
 
     private static AjJdbcConnectionConfig buildJdbcConfig(AjDataSourceTypeEnum type, JSONObject config) {

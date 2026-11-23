@@ -61,6 +61,7 @@ public interface ErrorCodeConstants {
     ErrorCode AJ_DATA_SET_RESULT_PARSE_FAILED = new ErrorCode(1_003_002_067, "解析返回数据失败：{}");
     ErrorCode AJ_DATA_SET_DICT_INVALID = new ErrorCode(1_003_002_068, "字典转换配置不合法：{}");
     ErrorCode AJ_DATA_SET_DEFINITION_INVALID = new ErrorCode(1_003_002_069, "数据集定义不合法：{}");
+    ErrorCode AJ_DATA_SET_CHILD_ID_DUPLICATE = new ErrorCode(1_003_002_070, "数据集{}的编号 {} 重复，请刷新后重试");
 
     // ========== AJ-Report 数据集脚本 1-003-002-090 ==========
     ErrorCode AJ_SCRIPT_EXECUTE_ERROR = new ErrorCode(1_003_002_091, "脚本执行错误：{}");

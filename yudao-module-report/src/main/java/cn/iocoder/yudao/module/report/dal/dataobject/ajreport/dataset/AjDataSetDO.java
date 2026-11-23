@@ -5,8 +5,10 @@ import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
 import cn.iocoder.yudao.framework.tenant.core.aop.TenantIgnore;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO;
 import cn.iocoder.yudao.module.report.enums.ajreport.dataset.AjDataSetTypeEnum;
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.Version;
 import lombok.*;
@@ -47,6 +49,7 @@ public class AjDataSetDO extends BaseDO {
     /**
      * 数据集描述
      */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String description;
     /**
      * 数据集类型
@@ -59,6 +62,8 @@ public class AjDataSetDO extends BaseDO {
      *
      * 关联 {@link AjDataSourceDO#getCode()}
      */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    // TODO @AI：搞类似 updateForSave 这样的方法；
     private String sourceCode;
     /**
      * 查询内容
@@ -66,10 +71,14 @@ public class AjDataSetDO extends BaseDO {
      * sql 类型为查询 SQL，可含 ${参数名}；
      * http 类型为请求信息 JSON（apiUrl、method、header、body）
      */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    // TODO @AI：搞类似 updateForSave 这样的方法；
     private String query;
     /**
      * 结果样例 JSON，只保留第一行，用于设计器列出可选字段
      */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    // TODO @AI：搞类似 updateForSave 这样的方法；
     private String sampleResult;
     /**
      * 状态

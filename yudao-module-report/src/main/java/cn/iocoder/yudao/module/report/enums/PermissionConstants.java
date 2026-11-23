@@ -39,6 +39,12 @@ public interface PermissionConstants {
      */
     String AJ_DATA_SET_CREATE = "report:aj-data-set:create";
     /**
+     * AJ 数据集修改权限：没有脚本权限的人修改已有数据集时，脚本未改动的测试预览需要
+     *
+     * 对应 [报表管理 -> AJ 报表 -> 数据集 -> 修改] 按钮
+     */
+    String AJ_DATA_SET_UPDATE = "report:aj-data-set:update";
+    /**
      * AJ 数据集脚本权限：新增、修改、复制含 JS/Groovy 脚本的数据集，测试预览未保存的脚本，校验参数；
      * 导入大屏时，导入的数据集定义含 JS、Groovy 脚本也需要
      *

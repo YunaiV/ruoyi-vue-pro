@@ -36,7 +36,7 @@ public interface AjDataSetService {
     Long createDataSet(@Valid AjDataSetSaveReqVO createReqVO);
 
     /**
-     * 更新数据集：带乐观锁，编码不可修改；查询参数、数据转换先逻辑删除再插入
+     * 更新数据集：带乐观锁，编码不可修改；查询参数、数据转换按编号比对，新增、修改、逻辑删除
      *
      * 没有脚本权限的用户修改时，提交的脚本内容必须和库里逐条一致
      *
@@ -91,7 +91,7 @@ public interface AjDataSetService {
     AjDataSetCodeRespVO getDataSetByCode(String setCode);
 
     /**
-     * 复制数据集：连同查询参数、数据转换，version 重置为 1；被复制的数据集含脚本时要求当前用户有脚本权限
+     * 复制数据集：连同查询参数、数据转换，version 按数据库默认值重置为 0；被复制的数据集含脚本时要求当前用户有脚本权限
      *
      * @param copyReqVO 被复制的编号、新编码、新名称
      * @return 新数据集编号
@@ -99,25 +99,24 @@ public interface AjDataSetService {
     Long copyDataSet(@Valid AjDataSetCopyReqVO copyReqVO);
 
     /**
-     * 测试预览：用请求里的未保存内容取数，参数值取示例项；请求里带脚本时要求当前用户有脚本权限
+     * 测试预览：用请求里的未保存内容取数，参数值取示例项；请求里带脚本时要求当前用户有脚本权限。
+     * 例外：修改已有数据集（请求带编号）时，脚本和库里一致即可，没有脚本权限也能测试非脚本字段的修改
      *
      * @param testReqVO 请求
-     * @return 数据，同 {@link #getData(String, Map)}
+     * @return 数据，同 {@link #getDataSetDataPage(String, Map)}
      */
     PageResult<JSONObject> testDataSet(@Valid AjDataSetTestReqVO testReqVO);
 
     /**
-     * 校验参数：执行 JS 校验规则
+     * 校验数据集参数：执行 JS 校验规则
      *
      * @param verifyReqVO 完整的参数行（含示例项与校验规则），作为校验脚本的入参
      * @return 布尔（是否通过）或字符串（替换后的值），同 AJ-Report
      */
-    // TODO @AI：verfy 啥 param，保持方法名完整；
-    Object verifyParam(@Valid AjDataSetParamVerifyReqVO verifyReqVO);
+    Object verifyDataSetParam(@Valid AjDataSetParamVerifyReqVO verifyReqVO);
 
     // ========== 供大屏、Excel、分享等模块使用 ==========
 
-    // TODO @AI：contextData 参数命名，需要优化么？
     /**
      * 按数据集编码取数：大屏组件取数、Excel 预览与导出、分享访问的唯一入口
      *
@@ -125,42 +124,40 @@ public interface AjDataSetService {
      * 只读、超时、最大行数等限制默认关闭（同源），由 yudao.report.ajreport.sql 配置开启
      *
      * @param setCode     数据集编码
-     * @param contextData 查询参数，可为 null
-     * @return 数据：list 为已经过数据转换的数据行；total 只有带分页参数（pageNumber、pageSize）取数时才有值，否则为 0。
+     * @param contextData 查询参数，可为 null（按空参数处理，同源 getOrDefault(参数名, "")）
+     * @return 数据：list 为已经过数据转换的数据行；total 只有带分页参数（pageNo、pageSize）取数时才有值，否则为 0。
      *         数据集编码为空时返回空数据
      */
-    // TODO @AI：get啥 Data，保持方法名完整；
-    PageResult<JSONObject> getData(String setCode, Map<String, Object> contextData);
+    PageResult<JSONObject> getDataSetDataPage(String setCode, Map<String, Object> contextData);
 
     /**
      * 导出数据集定义，用于大屏导出 ZIP 时附带数据集
      *
-     * 每个元素是一个数据集的完整定义（主体、查询参数、数据转换），不含数据源的连接配置；不存在的编码跳过
+     * 每个元素是一个数据集的完整定义（主体、查询参数、数据转换），字段同新表；
+     * 不含编号、版本号、审计字段和数据源的连接配置；不存在的编码跳过
      *
      * @param setCodes 数据集编码
      * @return 数据集定义
      */
-    // TODO @AI：我们的项目，s 需要改成 List；方法名；其它地方也看看噢；
-    List<JSONObject> exportDataSetDefinitions(Collection<String> setCodes);
+    List<AjDataSetDefinitionBO> exportDataSetDefinitionList(Collection<String> setCodes);
 
-    // TODO @AI：definitions 参数命名，需要优化么？需要定义成具体的类么？
     /**
      * 导入数据集定义，用于大屏导入 ZIP 时附带的数据集；已存在同编码的数据集跳过（同 AJ-Report）
      *
-     * 调用方负责权限判断：需要数据集新增权限；定义里含 JS、Groovy 脚本时还需要脚本权限，见 {@link #containsScript(List)}
+     * 调用方负责权限判断：需要数据集新增权限；定义里含 JS、Groovy 脚本时还需要脚本权限，见 {@link #containsDataSetDefinitionScript(List)}
      *
-     * @param definitions {@link #exportDataSetDefinitions(Collection)} 的结果
+     * @param definitions {@link #exportDataSetDefinitionList(Collection)} 的结果
      */
-    // TODO @AI：我们的项目，s 需要改成 List；方法名；其它地方也看看噢；
-    void importDataSetDefinitions(List<JSONObject> definitions);
+    void importDataSetDefinitionList(List<AjDataSetDefinitionBO> definitions);
 
-    // TODO @AI：definitions 参数命名，需要优化么？需要定义成具体的类么？
-    // TODO @AI：方法注释，是不是少了方法注释噢？第一行？
     /**
+     * 判断数据集定义里是否含脚本，用于导入前判断是否需要脚本权限
+     *
+     * 与 {@link #importDataSetDefinitionList(List)} 用同一套转换、校验，调用方可在任何写入之前拦下不合法的定义
+     *
      * @param definitions 数据集定义
-     * @return 是否含 JS、Groovy 转换脚本或 JS 参数校验规则
+     * @return 是否含 JS、Groovy 转换脚本或 JS 参数校验规则；定义不合法时抛出（不当成不含脚本）
      */
-    // TODO @AI：contains什么Script？
-    boolean containsScript(List<JSONObject> definitions);
+    boolean containsDataSetDefinitionScript(List<AjDataSetDefinitionBO> definitions);
 
 }

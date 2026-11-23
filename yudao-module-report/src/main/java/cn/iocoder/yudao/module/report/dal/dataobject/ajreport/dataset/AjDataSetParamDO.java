@@ -2,8 +2,10 @@ package cn.iocoder.yudao.module.report.dal.dataobject.ajreport.dataset;
 
 import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
 import cn.iocoder.yudao.framework.tenant.core.aop.TenantIgnore;
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.*;
 
@@ -11,7 +13,8 @@ import lombok.*;
  * AJ 数据集查询参数 DO
  *
  * 独立子表：取数、预览、设计器按数据集编码查询参数，校验脚本单独做权限判断；
- * 随数据集整组替换（旧参数逻辑删除后重新插入），没有状态、版本号，由数据集的版本号保护
+ * 随数据集保存：按编号和库里的比对，匹配的修改、其余新增、提交里没有的逻辑删除，排序按提交顺序重排；
+ * 没有状态、版本号，由数据集的版本号保护
  *
  * @author 芋道源码
  */
@@ -44,16 +47,19 @@ public class AjDataSetParamDO extends BaseDO {
     /**
      * 参数描述
      */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String description;
     /**
      * 参数类型，例如 int
      *
      * 页面可手工输入其他值，取数不按类型分支，保持开放字符串
      */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String type;
     /**
      * 示例值，预览取数和设计器的默认参数值
      */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String sampleValue;
     /**
      * 是否必填
@@ -62,6 +68,7 @@ public class AjDataSetParamDO extends BaseDO {
     /**
      * 校验脚本（JS），返回 true 表示通过，也可以返回转换后的参数值
      */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String validationScript;
     /**
      * 排序，升序

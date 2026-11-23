@@ -3,8 +3,10 @@ package cn.iocoder.yudao.module.report.dal.dataobject.ajreport.dataset;
 import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
 import cn.iocoder.yudao.framework.tenant.core.aop.TenantIgnore;
 import cn.iocoder.yudao.module.report.enums.ajreport.dataset.AjDataSetTransformTypeEnum;
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.*;
 
@@ -12,7 +14,8 @@ import lombok.*;
  * AJ 数据集数据转换 DO
  *
  * 独立子表：取数时按数据集编码查询，按 {@link #sort} 依次执行，脚本类转换单独做权限判断；
- * 随数据集整组替换（旧转换逻辑删除后重新插入），没有状态、版本号，由数据集的版本号保护
+ * 随数据集保存：按编号和库里的比对，匹配的修改（含执行顺序）、其余新增、提交里没有的逻辑删除；
+ * 没有状态、版本号，由数据集的版本号保护
  *
  * @author 芋道源码
  */
@@ -52,6 +55,7 @@ public class AjDataSetTransformDO extends BaseDO {
      * 3. dict：AJ 原版的字段映射 JSON，格式为 {字段: {键: 显示值}}，例如 {"status":{"0":"禁用","1":"启用"}}；
      *    这是报表自己的转换配置，不读取宿主 system 字典
      */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String transformScript;
     /**
      * 排序，升序依次执行

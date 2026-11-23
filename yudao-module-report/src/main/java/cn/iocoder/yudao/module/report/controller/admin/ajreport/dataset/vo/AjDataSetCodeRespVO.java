@@ -18,10 +18,10 @@ public class AjDataSetCodeRespVO {
     private String description;
     @Schema(description = "数据集类型：sql、http", example = "sql")
     private String type;
-    @Schema(description = "结果样例第一行的字段名集合")
-    private Set<String> setParamList;
+    @Schema(description = "样例字段：结果样例第一行的字段名集合")
+    private Set<String> sampleFields;
     @Schema(description = "查询参数，不含校验脚本")
-    private List<Param> dataSetParamDtoList;
+    private List<Param> dataSetParams;
 
     @Schema(description = "管理后台 - AJ 数据集查询参数（最少披露）")
     @Data

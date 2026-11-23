@@ -7,8 +7,8 @@ import cn.iocoder.yudao.module.report.controller.admin.ajreport.datasource.vo.Aj
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.datasource.vo.AjDataSourceTestReqVO;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO;
 import cn.iocoder.yudao.module.report.enums.ajreport.datasource.AjDataSourceTypeEnum;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.http.AjHttpRequestConfig;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.jdbc.AjJdbcConnectionConfig;
-import com.alibaba.fastjson.JSONObject;
 import jakarta.validation.Valid;
 
 import java.util.Collection;
@@ -117,8 +117,8 @@ public interface AjDataSourceService {
      * 类型校验同 {@link #resolveJdbcConfig(AjDataSourceDO)}；结果只交给 HTTP 客户端，不返回前端
      *
      * @param dataSource 数据源
-     * @return 连接配置 JSON 对象
+     * @return 连接配置
      */
-    JSONObject resolveHttpConfig(AjDataSourceDO dataSource);
+    AjHttpRequestConfig resolveHttpConfig(AjDataSourceDO dataSource);
 
 }

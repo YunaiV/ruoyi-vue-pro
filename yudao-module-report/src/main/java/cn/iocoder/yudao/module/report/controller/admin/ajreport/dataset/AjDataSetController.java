@@ -88,7 +88,8 @@ public class AjDataSetController {
     }
 
     @PostMapping("/test")
-    @Operation(summary = "测试预览 AJ 数据集", description = "请求里出现 JS/Groovy 转换或 JS 校验规则时另需 report:aj-data-set:script")
+    @Operation(summary = "测试预览 AJ 数据集", description = "请求里出现 JS/Groovy 转换或 JS 校验规则时另需 report:aj-data-set:script；"
+            + "例外：带编号、有 report:aj-data-set:update 权限，且提交的脚本与库里一致时不需要")
     @PreAuthorize("@ss.hasPermission('report:aj-data-set:query')")
     public CommonResult<PageResult<JSONObject>> testDataSet(@Valid @RequestBody AjDataSetTestReqVO testReqVO) {
         return success(dataSetService.testDataSet(testReqVO));
@@ -97,8 +98,8 @@ public class AjDataSetController {
     @PostMapping("/verify-param")
     @Operation(summary = "校验 AJ 数据集查询参数", description = "执行 JS 校验规则，返回布尔或替换后的字符串")
     @PreAuthorize("@ss.hasPermission('report:aj-data-set:script')")
-    public CommonResult<Object> verifyParam(@Valid @RequestBody AjDataSetParamVerifyReqVO verifyReqVO) {
-        return success(dataSetService.verifyParam(verifyReqVO));
+    public CommonResult<Object> verifyDataSetParam(@Valid @RequestBody AjDataSetParamVerifyReqVO verifyReqVO) {
+        return success(dataSetService.verifyDataSetParam(verifyReqVO));
     }
 
     @GetMapping("/simple-list")

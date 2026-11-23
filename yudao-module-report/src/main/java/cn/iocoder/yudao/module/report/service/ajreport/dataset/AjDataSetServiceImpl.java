@@ -6,6 +6,7 @@ import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.common.util.validation.ValidationUtils;
 import cn.iocoder.yudao.framework.security.core.service.SecurityFrameworkService;
@@ -23,6 +24,7 @@ import cn.iocoder.yudao.module.report.enums.ajreport.dataset.AjDataSetTypeEnum;
 import cn.iocoder.yudao.module.report.enums.ajreport.datasource.AjDataSourceTypeEnum;
 import cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperties;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.http.AjHttpExecutor;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.http.AjHttpRequestConfig;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.jdbc.AjJdbcConnectionConfig;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.jdbc.AjJdbcManager;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjScriptExecutor;
@@ -30,7 +32,7 @@ import cn.iocoder.yudao.module.report.service.ajreport.datasource.AjDataSourceSe
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
-import com.alibaba.fastjson.serializer.SerializerFeature;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.starter.annotation.LogRecord;
 import jakarta.annotation.Resource;
@@ -45,13 +47,9 @@ import java.math.BigDecimal;
 import java.util.*;
 import java.util.function.Function;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
-import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.CONFIG_KEY_API_URL;
-import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.CONFIG_KEY_BODY;
-import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.CONFIG_KEY_HEADER;
-import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.CONFIG_KEY_METHOD;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.*;
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.*;
 import static cn.iocoder.yudao.module.report.enums.LogRecordConstants.*;
 
@@ -59,13 +57,13 @@ import static cn.iocoder.yudao.module.report.enums.LogRecordConstants.*;
  * AJ 数据集 Service 实现类，移植自 AJ-Report 的 DataSetServiceImpl、DataSetParamServiceImpl、DataSetTransformServiceImpl
  *
  * 与源的差异：
- * 1. 参数替换同源 ParamsResolverHelper：${参数名} 直接文本替换，不做参数边界、SQL 语句校验，见 {@link #resolveParams(Map, String)} TODO @AI：是不是要对齐下？
- * 2. 执行层换成 {@link AjJdbcManager}（默认同源：不设只读、超时、最大行数）和 {@link AjHttpExecutor}（默认同源 HttpClient 配置） TODO @AI：是不是要对齐下？
- * 3. JS、Groovy 脚本同源在本进程执行，见 {@link AjScriptExecutor}；新增、修改、复制、测试预览含脚本的数据集需要脚本权限 TODO @AI：是不是要对齐下？
- * 4. 修改带乐观锁、编码不可改；分页参数必须是正整数，配置了 sql.max-rows 时 pageSize 不超过它 TODO @AI：是不是要对齐下？
- * 5. 与源一致：取数不检查数据集、数据源的状态（源的 getData 用 selectOne 按编码取，不看 enable_flag） TODO @AI：enable_flag 是不是改成 status？不用兼容老的 enable_flag 参数；
- * 6. 编码唯一由应用层校验（同宿主，不建唯一索引）；删除为逻辑删除，参数、转换整组替换时旧明细逻辑删除
- * 7. 新增、修改 SQL 数据集时校验引用的数据源存在（导入、复制沿用定义里的数据源编码，取数时再校验） TODO @AI：是不是要对齐下？
+ * 1. 新增、修改、复制、测试预览含 JS、Groovy 脚本的数据集需要脚本权限；没有脚本权限时，修改、测试预览只能沿用库里原有的脚本。
+ *    源只要数据集管理权限，能编辑数据集就能写在服务端执行的脚本
+ * 2. 修改时版本号必填、编码不可改（源的乐观锁不带版本号时不生效，编码只在页面上禁用）；分页参数必须是正整数，配置了 sql.max-rows 时 pageSize 不超过它
+ * 3. 状态用宿主的 status（0 开启、1 关闭），不用源的 enable_flag（1 启用、0 禁用）；导入导出的定义也只用 status，不认 enableFlag
+ * 4. 同宿主约定：编码唯一由应用层校验、删除为逻辑删除、保存时参数和转换按编号比对（diffList）分别新增、修改、删除；
+ *    源是 set_code 唯一索引、物理删除、先删后插
+ * 5. 新增、修改 SQL 数据集时校验引用的数据源存在（源保存时不校验，取数时才报错）；导入、复制同源不校验
  *
  * @author 芋道源码
  */
@@ -74,11 +72,10 @@ import static cn.iocoder.yudao.module.report.enums.LogRecordConstants.*;
 @Validated
 public class AjDataSetServiceImpl implements AjDataSetService {
 
-    // TODO @AI：按照我们项目的风格，改成 pageNo、pageSize 风格一致性；
-    private static final String KEY_PAGE_NUMBER = "pageNumber";
-    private static final String KEY_PAGE_SIZE = "pageSize";
+    private static final String PAGE_NO = "pageNo";
+    private static final String PAGE_SIZE = "pageSize";
 
-    private static final Pattern PAGE_NUMBER_PATTERN = Pattern.compile("[0-9]{1,12}(?:\\.0+)?");
+    private static final Pattern PAGE_VALUE_PATTERN = Pattern.compile("[0-9]{1,12}(?:\\.0+)?");
 
     /**
      * 参数占位符，同 AJ-Report 的 ParamsResolverHelper
@@ -86,13 +83,14 @@ public class AjDataSetServiceImpl implements AjDataSetService {
     private static final String PLACEHOLDER_PREFIX = "${";
     private static final PropertyPlaceholderHelper PLACEHOLDER_HELPER = new PropertyPlaceholderHelper(PLACEHOLDER_PREFIX, "}");
 
-    // TODO @AI：按照我们项目的风格，参数/变量是 s 结尾；方法才是 List 结尾；如果非必要，可以去掉 Dto 这样的后缀？
     /**
-     * 定义 JSON 的键，对应 AJ-Report 的 DataSetDto
+     * 脚本特征每一项的类别，见 {@link #buildScriptSignature(List, List)}：脚本转换、其它转换（只占位）、参数校验规则
      */
-    private static final String KEY_PARAMS = "dataSetParamDtoList";
-    // TODO @AI：按照我们项目的风格，参数/变量是 s 结尾；方法才是 List 结尾；如果非必要，可以去掉 Dto 这样的后缀？
-    private static final String KEY_TRANSFORMS = "dataSetTransformDtoList";
+    private static final String SIGNATURE_SCRIPT_TRANSFORM = "T";
+    // TODO @AI：这里要注释下。
+    private static final String SIGNATURE_OTHER_TRANSFORM = "N";
+    // TODO @AI：这里要注释下。
+    private static final String SIGNATURE_PARAM_SCRIPT = "P";
 
     @Resource
     private AjDataSetMapper dataSetMapper;
@@ -101,7 +99,6 @@ public class AjDataSetServiceImpl implements AjDataSetService {
     @Resource
     private AjDataSetTransformMapper dataSetTransformMapper;
 
-    // TODO @AI：service 里的 resource 注入变量，应该分组下；其它 service、controller 都看看；相同后缀或者职能的在一组；目前类里，我已经手动调整了，还不错了；
     @Resource
     private AjDataSourceService dataSourceService;
     @Resource
@@ -126,15 +123,19 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         validateDataSourceReference(createReqVO.getType(), createReqVO.getSourceCode());
 
         // 2. 插入数据集及其参数、转换
-        AjDataSetDO dataSet = doCreate(createReqVO, true);
+        AjDataSetDO dataSet = createDataSet0(createReqVO, true);
 
         // 3. 记录操作日志上下文
         LogRecordContext.putVariable("dataSet", dataSet);
         return dataSet.getId();
     }
 
-    // TODO @AI：我们项目的习惯，是 createDataSet0
-    private AjDataSetDO doCreate(AjDataSetSaveReqVO reqVO, boolean checkScriptPermission) {
+    /**
+     * 新增数据集及其参数、转换：页面新增和导入共用
+     *
+     * @param checkScriptPermission 含脚本时是否校验脚本权限；导入时由调用方负责，传 false
+     */
+    private AjDataSetDO createDataSet0(AjDataSetSaveReqVO reqVO, boolean checkScriptPermission) {
         // 1.1 校验内容；含脚本时校验脚本权限
         validateContent(reqVO.getType(), reqVO.getQuery());
         if (checkScriptPermission && containsScript(reqVO.getParams(), reqVO.getTransforms())) {
@@ -143,13 +144,13 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         // 1.2 校验编码唯一
         validateCodeUnique(reqVO.getCode());
 
-        // 2.1 插入数据集
-        AjDataSetDO dataSet = BeanUtils.toBean(reqVO, AjDataSetDO.class)
-                .setSampleResult(keepOneRow(reqVO.getSampleResult())).setVersion(null);
+        // 2.1 插入数据集：编号由数据库生成，忽略请求里的编号；版本号由数据库默认值置为 0
+        AjDataSetDO dataSet = BeanUtils.toBean(reqVO, AjDataSetDO.class).setId(null)
+                .setSampleResult(buildSampleResult(reqVO.getSampleResult())).setVersion(null);
         dataSetMapper.insert(dataSet);
         // 2.2 插入参数、转换
-        replaceParams(dataSet.getCode(), reqVO.getParams());
-        replaceTransforms(dataSet.getCode(), reqVO.getTransforms());
+        createDataSetParamList(dataSet.getCode(), reqVO.getParams());
+        createDataSetTransformList(dataSet.getCode(), reqVO.getTransforms());
         return dataSet;
     }
 
@@ -169,24 +170,24 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         // 1.2 校验内容、引用的数据源存在
         validateContent(updateReqVO.getType(), updateReqVO.getQuery());
         validateDataSourceReference(updateReqVO.getType(), updateReqVO.getSourceCode());
-        // 1.3 校验脚本授权：有脚本权限放行；没有则提交的脚本必须和库里逐条一致
+        // 1.3 校验参数、转换的编号在提交里不重复：重复的编号按编号比对时会互相覆盖或误删明细
+        validateChildIdsUnique(updateReqVO.getParams(), AjDataSetSaveReqVO.Param::getId, "参数");
+        validateChildIdsUnique(updateReqVO.getTransforms(), AjDataSetSaveReqVO.Transform::getId, "转换");
+        // 1.4 校验脚本授权：有脚本权限放行；没有则提交的脚本必须和库里逐条一致
         if (!hasScriptPermission()) {
-            validateScriptUnchanged(oldDataSet.getCode(), updateReqVO);
+            validateScriptUnchanged(oldDataSet.getCode(), updateReqVO.getParams(), updateReqVO.getTransforms());
         }
 
         // 2.1 更新数据集：先更新主表，带乐观锁，版本冲突时抛出，不会动到参数、转换
-        // 可清空的字段按空串更新：updateById 会跳过为 null 的字段
+        // 可清空的字段在 DO 上声明为 FieldStrategy.ALWAYS，为 null 时也会更新
         AjDataSetDO updateObj = BeanUtils.toBean(updateReqVO, AjDataSetDO.class)
-                .setDescription(StrUtil.nullToEmpty(updateReqVO.getDescription()))
-                .setSourceCode(StrUtil.nullToEmpty(updateReqVO.getSourceCode()))
-                .setQuery(StrUtil.nullToEmpty(updateReqVO.getQuery()))
-                .setSampleResult(StrUtil.nullToEmpty(keepOneRow(updateReqVO.getSampleResult())));
+                .setSampleResult(buildSampleResult(updateReqVO.getSampleResult()));
         if (dataSetMapper.updateById(updateObj) == 0) {
             throw exception(AJ_DATA_VERSION_CONFLICT);
         }
-        // 2.2 整组替换参数、转换
-        replaceParams(oldDataSet.getCode(), updateReqVO.getParams());
-        replaceTransforms(oldDataSet.getCode(), updateReqVO.getTransforms());
+        // 2.2 更新参数、转换：按编号比对，新增、修改、删除
+        updateDataSetParamList(oldDataSet.getCode(), updateReqVO.getParams());
+        updateDataSetTransformList(oldDataSet.getCode(), updateReqVO.getTransforms());
 
         // 3. 记录操作日志上下文
         LogRecordContext.putVariable("dataSet", oldDataSet.setName(updateReqVO.getName()));
@@ -203,8 +204,8 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         // 2.1 删除数据集（逻辑删除）
         dataSetMapper.deleteById(id);
         // 2.2 删除参数、转换：一并逻辑删除，同编码重新创建时不会带出旧明细
-        dataSetParamMapper.deleteBySetCode(dataSet.getCode());
-        dataSetTransformMapper.deleteBySetCode(dataSet.getCode());
+        deleteDataSetParamBySetCode(dataSet.getCode());
+        deleteDataSetTransformBySetCode(dataSet.getCode());
 
         // 3. 记录操作日志上下文
         LogRecordContext.putVariable("dataSet", dataSet);
@@ -247,9 +248,9 @@ public class AjDataSetServiceImpl implements AjDataSetService {
                 .setQuery(source.getQuery()).setSampleResult(source.getSampleResult())
                 .setStatus(source.getStatus());
         dataSetMapper.insert(copy);
-        // 2.2 复制参数、转换：已按排序查出，按同样顺序插入
-        replaceParams(copy.getCode(), params);
-        replaceTransforms(copy.getCode(), transforms);
+        // 2.2 复制参数、转换：已按排序查出，按同样顺序插入（编号不沿用源数据集的）
+        createDataSetParamList(copy.getCode(), params);
+        createDataSetTransformList(copy.getCode(), transforms);
 
         // 3. 记录操作日志上下文
         LogRecordContext.putVariable("sourceDataSet", source);
@@ -281,67 +282,163 @@ public class AjDataSetServiceImpl implements AjDataSetService {
     }
 
     /**
-     * 整组替换：旧参数逻辑删除，再按提交内容插入；参数没有编号，前端每次提交完整列表。
-     * 排序按提交顺序从 1 起；是否必填为空时按必填处理（同 AJ-Report 的 requiredFlag 默认 1）
+     * 参数、转换的编号在同一次提交里不能重复（新增项编号为空，不参与）
      */
-    // TODO @AI：我们项目的习惯，是 diffList 避免每次都。。。生成新的；方法名，看看我们项目的风格，是不是要做下调整；
-    private void replaceParams(String setCode, List<AjDataSetSaveReqVO.Param> params) {
-        dataSetParamMapper.deleteBySetCode(setCode);
-        if (CollUtil.isEmpty(params)) {
+    private static <T> void validateChildIdsUnique(List<T> items, Function<T, Long> idFunc, String childName) {
+        Set<Long> ids = new HashSet<>();
+        for (Long id : convertList(items, idFunc, Objects::nonNull)) {
+            if (!ids.add(id)) {
+                throw exception(AJ_DATA_SET_CHILD_ID_DUPLICATE, childName, id);
+            }
+        }
+    }
+
+    // ==================== 子表（数据集参数） ====================
+
+    /**
+     * 新增数据集参数：编号不采用提交的值（复制、导入时来自其它数据集）
+     */
+    private void createDataSetParamList(String setCode, List<AjDataSetSaveReqVO.Param> params) {
+        List<AjDataSetParamDO> list = buildDataSetParamList(setCode, params);
+        if (CollUtil.isEmpty(list)) {
             return;
         }
-        List<AjDataSetParamDO> list = new ArrayList<>(params.size());
-        for (int i = 0; i < params.size(); i++) {
-            AjDataSetSaveReqVO.Param param = params.get(i);
-            list.add(new AjDataSetParamDO().setSetCode(setCode)
-                    .setName(param.getName()).setDescription(param.getDescription())
-                    .setType(param.getType()).setSampleValue(param.getSampleValue())
-                    .setRequired(ObjUtil.defaultIfNull(param.getRequired(), Boolean.TRUE))
-                    .setValidationScript(param.getValidationScript())
-                    .setSort(i + 1));
-        }
+        list.forEach(param -> param.setId(null));
         dataSetParamMapper.insertBatch(list);
     }
 
     /**
-     * 整组替换：旧转换逻辑删除，再按提交内容插入；排序按提交顺序从 1 起
+     * 更新数据集参数：按编号和库里的比对，匹配的修改，其余新增；库里有、提交里没有的逻辑删除
      */
-    // TODO @AI：我们项目的习惯，是 diffList 避免每次都。。。生成新的；方法名，看看我们项目的风格，是不是要做下调整；
-    private void replaceTransforms(String setCode, List<AjDataSetSaveReqVO.Transform> transforms) {
-        dataSetTransformMapper.deleteBySetCode(setCode);
-        if (CollUtil.isEmpty(transforms)) {
+    private void updateDataSetParamList(String setCode, List<AjDataSetSaveReqVO.Param> params) {
+        // 第一步，对比新老数据，获得添加、修改、删除的列表
+        List<AjDataSetParamDO> newList = buildDataSetParamList(setCode, params);
+        List<AjDataSetParamDO> oldList = dataSetParamMapper.selectListBySetCode(setCode);
+        List<List<AjDataSetParamDO>> diffList = diffList(oldList, newList,
+                (oldVal, newVal) -> ObjUtil.equal(oldVal.getId(), newVal.getId()));
+
+        // 第二步，批量添加、修改、删除
+        // 新增项带的编号不属于本数据集（库里没有匹配上），置空后插入
+        if (CollUtil.isNotEmpty(diffList.get(0))) {
+            diffList.get(0).forEach(param -> param.setId(null));
+            dataSetParamMapper.insertBatch(diffList.get(0));
+        }
+        // 可清空的字段（含校验规则）在 DO 上声明为 FieldStrategy.ALWAYS，清空时不会留在库里
+        if (CollUtil.isNotEmpty(diffList.get(1))) {
+            dataSetParamMapper.updateBatch(diffList.get(1));
+        }
+        if (CollUtil.isNotEmpty(diffList.get(2))) {
+            dataSetParamMapper.deleteByIds(convertList(diffList.get(2), AjDataSetParamDO::getId));
+        }
+    }
+
+    /**
+     * 删除数据集参数（逻辑删除）
+     */
+    private void deleteDataSetParamBySetCode(String setCode) {
+        dataSetParamMapper.deleteBySetCode(setCode);
+    }
+
+    /**
+     * 构建数据集参数：排序按提交顺序从 1 起；是否必填为空时按必填处理（同 AJ-Report 的 requiredFlag 默认 1）
+     */
+    private static List<AjDataSetParamDO> buildDataSetParamList(String setCode, List<AjDataSetSaveReqVO.Param> params) {
+        List<AjDataSetParamDO> list = new ArrayList<>();
+        if (params == null) {
+            return list;
+        }
+        for (int i = 0; i < params.size(); i++) {
+            AjDataSetSaveReqVO.Param param = params.get(i);
+            AjDataSetParamDO paramDO = new AjDataSetParamDO().setSetCode(setCode)
+                    .setName(param.getName()).setDescription(param.getDescription())
+                    .setType(param.getType()).setSampleValue(param.getSampleValue())
+                    .setRequired(!Boolean.FALSE.equals(param.getRequired()))
+                    .setValidationScript(param.getValidationScript())
+                    .setSort(i + 1);
+            paramDO.setId(param.getId());
+            list.add(paramDO);
+        }
+        return list;
+    }
+
+    // ==================== 子表（数据集转换） ====================
+
+    /**
+     * 新增数据集转换：编号不采用提交的值（复制、导入时来自其它数据集）
+     */
+    private void createDataSetTransformList(String setCode, List<AjDataSetSaveReqVO.Transform> transforms) {
+        List<AjDataSetTransformDO> list = buildDataSetTransformList(setCode, transforms);
+        if (CollUtil.isEmpty(list)) {
             return;
         }
-        List<AjDataSetTransformDO> list = new ArrayList<>(transforms.size());
-        for (int i = 0; i < transforms.size(); i++) {
-            AjDataSetSaveReqVO.Transform transform = transforms.get(i);
-            list.add(new AjDataSetTransformDO().setSetCode(setCode)
-                    .setType(transform.getType()).setTransformScript(transform.getTransformScript())
-                    .setSort(i + 1));
-        }
+        list.forEach(transform -> transform.setId(null));
         dataSetTransformMapper.insertBatch(list);
     }
 
     /**
-     * 结果样例只留一行，同源：解析失败时保持原样
+     * 更新数据集转换：按编号和库里的比对，匹配的修改（含顺序号），其余新增；库里有、提交里没有的逻辑删除
      */
-    // TODO @AI：这个方法名，有点费解？按照 yudao 的风格，调整下方法名？
-    private static String keepOneRow(String sampleResult) {
+    private void updateDataSetTransformList(String setCode, List<AjDataSetSaveReqVO.Transform> transforms) {
+        // 第一步，对比新老数据，获得添加、修改、删除的列表
+        List<AjDataSetTransformDO> newList = buildDataSetTransformList(setCode, transforms);
+        List<AjDataSetTransformDO> oldList = dataSetTransformMapper.selectListBySetCode(setCode);
+        List<List<AjDataSetTransformDO>> diffList = diffList(oldList, newList,
+                (oldVal, newVal) -> ObjUtil.equal(oldVal.getId(), newVal.getId()));
+
+        // 第二步，批量添加、修改、删除
+        // 新增项带的编号不属于本数据集（库里没有匹配上），置空后插入
+        if (CollUtil.isNotEmpty(diffList.get(0))) {
+            diffList.get(0).forEach(transform -> transform.setId(null));
+            dataSetTransformMapper.insertBatch(diffList.get(0));
+        }
+        // 转换脚本在 DO 上声明为 FieldStrategy.ALWAYS，清空时不会留在库里
+        if (CollUtil.isNotEmpty(diffList.get(1))) {
+            dataSetTransformMapper.updateBatch(diffList.get(1));
+        }
+        if (CollUtil.isNotEmpty(diffList.get(2))) {
+            dataSetTransformMapper.deleteByIds(convertList(diffList.get(2), AjDataSetTransformDO::getId));
+        }
+    }
+
+    /**
+     * 删除数据集转换（逻辑删除）
+     */
+    private void deleteDataSetTransformBySetCode(String setCode) {
+        dataSetTransformMapper.deleteBySetCode(setCode);
+    }
+
+    /**
+     * 构建数据集转换：排序按提交顺序从 1 起，即执行顺序
+     */
+    private static List<AjDataSetTransformDO> buildDataSetTransformList(String setCode,
+                                                                        List<AjDataSetSaveReqVO.Transform> transforms) {
+        List<AjDataSetTransformDO> list = new ArrayList<>();
+        if (transforms == null) {
+            return list;
+        }
+        for (int i = 0; i < transforms.size(); i++) {
+            AjDataSetSaveReqVO.Transform transform = transforms.get(i);
+            AjDataSetTransformDO transformDO = new AjDataSetTransformDO().setSetCode(setCode)
+                    .setType(transform.getType()).setTransformScript(transform.getTransformScript())
+                    .setSort(i + 1);
+            transformDO.setId(transform.getId());
+            list.add(transformDO);
+        }
+        return list;
+    }
+
+    /**
+     * 构建结果样例：只留第一行，同源；不是 JSON 数组时保持原样
+     */
+    private static String buildSampleResult(String sampleResult) {
         if (StrUtil.isBlank(sampleResult)) {
             return sampleResult;
         }
-        // TODO @AI：JsonUtils 解析噢；
-        try {
-            JSONArray rows = JSON.parseArray(sampleResult);
-            if (rows != null && rows.size() > 1) {
-                JSONArray one = new JSONArray();
-                one.add(rows.get(0));
-                return JSON.toJSONString(one, SerializerFeature.WriteMapNullValue);
-            }
-        } catch (RuntimeException ex) {
-            log.info("[keepOneRow][结果集只保留一行数据失败：{}]", ex.getMessage());
+        JsonNode rows = JsonUtils.parseTreeQuietly(sampleResult);
+        if (rows == null || !rows.isArray() || rows.size() <= 1) {
+            return sampleResult;
         }
-        return sampleResult;
+        return "[" + rows.get(0) + "]";
     }
 
     /**
@@ -350,105 +447,147 @@ public class AjDataSetServiceImpl implements AjDataSetService {
      */
     private void validateContent(String setType, String query) {
         if (AjDataSetTypeEnum.HTTP.getType().equals(setType)) {
-            JSONObject config = parseHttpDataSetConfig(query);
-            if (StrUtil.isBlank(config.getString(CONFIG_KEY_API_URL))) {
+            AjHttpRequestConfig config = parseHttpDataSetConfig(query);
+            if (StrUtil.isBlank(config.getApiUrl())) {
                 throw exception(AJ_DATA_SET_HTTP_CONFIG_INVALID, "apiUrl 不能为空");
             }
         }
     }
 
-    // TODO @AI：validateSetType 这个可以在 vo 里校验么？
     private static void validateSetType(String setType) {
         if (AjDataSetTypeEnum.of(setType) == null) {
-            // TODO @AI：不用截断，过度了；
-            throw exception(AJ_DATA_SET_TYPE_NOT_SUPPORTED, StrUtil.maxLength(setType, 10));
+            throw exception(AJ_DATA_SET_TYPE_NOT_SUPPORTED, setType);
         }
     }
 
-    // TODO @AI：jsonutils 去解析；
-    // TODO @AI：方法注释；
-    private static JSONObject parseHttpDataSetConfig(String query) {
+    /**
+     * 解析 HTTP 数据集的请求信息：query 必须是 JSON 对象，含 apiUrl、method、header、body。
+     * 同源用 fastjson 解析，接受 AJ 接受的宽松写法；再转成 {@link AjHttpRequestConfig}，
+     * 请求头、请求体写成 JSON 对象时得到其 JSON 文本，同源
+     *
+     * @param query 请求信息 JSON
+     * @return 请求信息
+     */
+    private static AjHttpRequestConfig parseHttpDataSetConfig(String query) {
+        if (StrUtil.isBlank(query)) {
+            throw exception(AJ_DATA_SET_HTTP_CONFIG_INVALID, "请求信息不能为空");
+        }
+        JSONObject config;
         try {
-            JSONObject config = StrUtil.isBlank(query) ? null : JSON.parseObject(query);
-            if (config == null) {
-                throw exception(AJ_DATA_SET_HTTP_CONFIG_INVALID, "请求信息不能为空");
-            }
-            return config;
-        } catch (com.alibaba.fastjson.JSONException | ClassCastException ex) {
+            config = JSON.parseObject(query);
+        } catch (RuntimeException ex) { // 不是 JSON，或是数组等非对象
+            config = null;
+        }
+        if (config == null) {
             throw exception(AJ_DATA_SET_HTTP_CONFIG_INVALID, "请求信息不是合法的 JSON 对象");
         }
+        return AjHttpRequestConfig.of(config);
     }
 
-    // TODO @AI：方法注释；
+    /**
+     * 当前用户是否有脚本权限（report:aj-data-set:script）
+     */
     private boolean hasScriptPermission() {
         return securityFrameworkService.hasPermission(PermissionConstants.AJ_DATA_SET_SCRIPT);
     }
 
-    // TODO @AI：方法注释；
+    /**
+     * 校验当前用户有脚本权限，没有则抛出
+     */
     private void requireScriptPermission() {
         if (!hasScriptPermission()) {
             throw exception(AJ_DATA_SET_SCRIPT_FORBIDDEN);
         }
     }
 
-    // TODO @AI：方法注释；
+    /**
+     * 是否脚本转换：js、javaBean（Groovy）类型，且脚本非空；dict 不算脚本
+     */
     private static boolean isScriptTransform(String type, String transformScript) {
         AjDataSetTransformTypeEnum typeEnum = AjDataSetTransformTypeEnum.of(type);
         return typeEnum != null && typeEnum.isScript() && StrUtil.isNotBlank(transformScript);
     }
 
-    // TODO @AI：方法注释；
+    /**
+     * 是否含脚本：任一参数的 JS 校验规则非空，或任一转换是脚本转换。空元素跳过（请求会先经 VO 的 @NotNull 拦下）
+     */
     private static boolean containsScript(List<AjDataSetSaveReqVO.Param> params, List<AjDataSetSaveReqVO.Transform> transforms) {
-        // TODO @AI：能不能通过 CollectionUtils 简化这个？目前这个代码，有点不太好读；
-        return CollUtil.emptyIfNull(params).stream().anyMatch(item -> StrUtil.isNotBlank(item.getValidationScript()))
-                || CollUtil.emptyIfNull(transforms).stream()
-                .anyMatch(item -> isScriptTransform(item.getType(), item.getTransformScript()));
+        if (CollUtil.isNotEmpty(params) && anyMatch(params,
+                param -> param != null && StrUtil.isNotBlank(param.getValidationScript()))) {
+            return true;
+        }
+        return CollUtil.isNotEmpty(transforms) && anyMatch(transforms,
+                transform -> transform != null && isScriptTransform(transform.getType(), transform.getTransformScript()));
     }
 
     /**
-     * 没有脚本权限的人修改数据集：提交的脚本内容必须和库里逐条一致。
-     * 转换按顺序逐条比对（类型、转换脚本），参数校验规则按参数名比对；多一条、少一条、改一个字都算变化
+     * 没有脚本权限的人修改、测试预览已有数据集：提交的脚本内容必须和库里一致，见 {@link #buildScriptSignature(List, List)}。
+     * 多一条、少一条、改一个字、调整脚本转换之间或与 dict 之间的顺序都算变化
      */
-    // TODO @AI：方法内注释；
-    private void validateScriptUnchanged(String setCode, AjDataSetSaveReqVO reqVO) {
+    private void validateScriptUnchanged(String setCode, List<AjDataSetSaveReqVO.Param> params,
+                                         List<AjDataSetSaveReqVO.Transform> transforms) {
+        // 1. 库里的脚本特征
         List<String> oldSignature = buildScriptSignature(
-                dataSetParamMapper.selectListBySetCode(setCode).stream()
-                        .map(item -> new String[]{item.getName(), item.getValidationScript()}).collect(Collectors.toList()),
-                dataSetTransformMapper.selectListBySetCode(setCode).stream()
-                        .map(item -> new String[]{item.getType(), item.getTransformScript()}).collect(Collectors.toList()));
+                convertList(dataSetParamMapper.selectListBySetCode(setCode),
+                        item -> new String[]{item.getName(), item.getValidationScript()}),
+                convertList(dataSetTransformMapper.selectListBySetCode(setCode),
+                        item -> new String[]{item.getType(), item.getTransformScript()}));
+        // 2. 提交的脚本特征
         List<String> newSignature = buildScriptSignature(
-                CollUtil.emptyIfNull(reqVO.getParams()).stream()
-                        .map(item -> new String[]{item.getName(), item.getValidationScript()}).collect(Collectors.toList()),
-                CollUtil.emptyIfNull(reqVO.getTransforms()).stream()
-                        .map(item -> new String[]{item.getType(), item.getTransformScript()}).collect(Collectors.toList()));
-        // TODO @AI：notequals；
-        if (!oldSignature.equals(newSignature)) {
+                convertList(params, item -> new String[]{item.getName(), item.getValidationScript()}),
+                convertList(transforms, item -> new String[]{item.getType(), item.getTransformScript()}));
+        // 3. 不一致即视为修改了脚本
+        if (ObjUtil.notEqual(oldSignature, newSignature)) {
             throw exception(AJ_DATA_SET_SCRIPT_FORBIDDEN);
         }
     }
 
     /**
+     * 构建脚本特征。比对脚本本身，以及脚本在转换链里的位置：
+     * 1. 转换链里有脚本转换（js、javaBean 且脚本非空）时，按执行顺序记录每一个转换：脚本转换记类型、脚本；
+     *    其它转换（dict 等）只记类型占位，不记配置（字典配置不是脚本，可以改）。
+     *    所以 dict 与脚本转换之间的先后调整、在链里增删 dict 都算修改（会改变脚本的输入或输出）；
+     *    链里没有脚本转换时 dict 不影响任何脚本，不参与
+     * 2. 参数的 JS 校验规则按「参数名 + 规则」排序后比对，参数的先后顺序不影响
+     * 每一项按「长度:内容」拼接（见 {@link #buildSignatureEntry(String...)}），参数名、脚本里带换行也不会和相邻字段混淆
+     *
      * @param params     [参数名, 校验规则]
      * @param transforms [转换类型, 转换脚本]，已按执行顺序排列
-     * @return 脚本特征：转换脚本按顺序，参数校验规则按参数名排序
+     * @return 脚本特征
      */
-    // TODO @AI：方法内注释；
     private static List<String> buildScriptSignature(List<String[]> params, List<String[]> transforms) {
+        // 1. 转换链：有脚本转换时保持执行顺序，记录每个转换的位置
         List<String> signature = new ArrayList<>();
-        for (String[] transform : transforms) {
-            if (isScriptTransform(transform[0], transform[1])) {
-                signature.add("T\n" + transform[0] + "\n" + transform[1]);
+        if (anyMatch(transforms, transform -> isScriptTransform(transform[0], transform[1]))) {
+            for (String[] transform : transforms) {
+                signature.add(isScriptTransform(transform[0], transform[1])
+                        ? buildSignatureEntry(SIGNATURE_SCRIPT_TRANSFORM, transform[0], transform[1])
+                        : buildSignatureEntry(SIGNATURE_OTHER_TRANSFORM, transform[0]));
             }
         }
+        // 2. 参数校验规则：排序后追加，与参数顺序无关
         List<String> paramEntries = new ArrayList<>();
         for (String[] param : params) {
             if (StrUtil.isNotBlank(param[1])) {
-                paramEntries.add("P\n" + StrUtil.nullToEmpty(param[0]) + "\n" + param[1]);
+                paramEntries.add(buildSignatureEntry(SIGNATURE_PARAM_SCRIPT, param[0], param[1]));
             }
         }
         Collections.sort(paramEntries);
         signature.addAll(paramEntries);
         return signature;
+    }
+
+    /**
+     * 脚本特征的一项：各部分按「长度:内容」拼接，null 按空串。
+     * 不能用分隔符直接拼接：参数名 "p\nA"、规则 "B" 和参数名 "p"、规则 "A\nB" 拼出来一样，会把改过的规则当成没改
+     */
+    private static String buildSignatureEntry(String... parts) {
+        StringBuilder entry = new StringBuilder();
+        for (String part : parts) {
+            String value = StrUtil.nullToEmpty(part);
+            entry.append(value.length()).append(':').append(value);
+        }
+        return entry.toString();
     }
 
     @Override
@@ -457,11 +596,11 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         if (dataSet == null) {
             return null;
         }
-        // TODO @AI：先查询，后转换，这样好理解点？另外，这个貌似整个放在 Controller 里拼接也可以？这样 service 可以减少一些代码？！
+        List<AjDataSetParamDO> params = dataSetParamMapper.selectListBySetCode(dataSet.getCode());
+        List<AjDataSetTransformDO> transforms = dataSetTransformMapper.selectListBySetCode(dataSet.getCode());
         return BeanUtils.toBean(dataSet, AjDataSetRespVO.class)
-                .setParams(BeanUtils.toBean(dataSetParamMapper.selectListBySetCode(dataSet.getCode()), AjDataSetSaveReqVO.Param.class))
-                .setTransforms(BeanUtils.toBean(dataSetTransformMapper.selectListBySetCode(dataSet.getCode()),
-                        AjDataSetSaveReqVO.Transform.class));
+                .setParams(BeanUtils.toBean(params, AjDataSetSaveReqVO.Param.class))
+                .setTransforms(BeanUtils.toBean(transforms, AjDataSetSaveReqVO.Transform.class));
     }
 
     @Override
@@ -474,26 +613,22 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         return dataSetMapper.selectListByStatus(status);
     }
 
-    // TODO @AI：先查询，后转换，这样好理解点？另外，这个貌似整个放在 Controller 里拼接也可以？这样 service 可以减少一些代码？！
     @Override
     public AjDataSetCodeRespVO getDataSetByCode(String setCode) {
         AjDataSetDO dataSet = StrUtil.isBlank(setCode) ? null : dataSetMapper.selectByCode(setCode);
         if (dataSet == null) {
             return null;
         }
-        AjDataSetCodeRespVO respVO = new AjDataSetCodeRespVO();
-        respVO.setCode(dataSet.getCode()).setName(dataSet.getName()).setDescription(dataSet.getDescription())
-                .setType(dataSet.getType());
-        respVO.setSetParamList(parseSampleResultFields(dataSet.getSampleResult()));
-        respVO.setDataSetParamDtoList(BeanUtils.toBean(dataSetParamMapper.selectListBySetCode(dataSet.getCode()),
-                AjDataSetCodeRespVO.Param.class));
-        return respVO;
+        List<AjDataSetParamDO> params = dataSetParamMapper.selectListBySetCode(dataSet.getCode());
+        return new AjDataSetCodeRespVO().setCode(dataSet.getCode()).setName(dataSet.getName())
+                .setDescription(dataSet.getDescription()).setType(dataSet.getType())
+                .setSampleFields(parseSampleResultFields(dataSet.getSampleResult()))
+                .setDataSetParams(BeanUtils.toBean(params, AjDataSetCodeRespVO.Param.class));
     }
 
     /**
      * 结果样例第一行的字段名集合，同源
      */
-    // T ODO @AI：貌似这个逻辑，是不是和上面类似？
     private static Set<String> parseSampleResultFields(String sampleResult) {
         if (StrUtil.isBlank(sampleResult)) {
             return null;
@@ -511,28 +646,34 @@ public class AjDataSetServiceImpl implements AjDataSetService {
 
     @Override
     public PageResult<JSONObject> testDataSet(AjDataSetTestReqVO testReqVO) {
-        // 1.1 校验脚本权限：请求里出现 JS/Groovy 转换或 JS 校验规则时，测试预览会执行未保存的脚本，需要脚本权限
-        if (containsScript(testReqVO.getParams(), testReqVO.getTransforms())) {
-            requireScriptPermission();
+        // 1.1 校验脚本权限：请求里出现 JS/Groovy 转换或 JS 校验规则时，测试预览会执行脚本，需要脚本权限；
+        // 例外：有修改权限、没有脚本权限的人修改已有数据集的非脚本字段后测试预览，提交的脚本和库里一致时放行
+        // （执行的是有脚本权限的人保存过的脚本；保存时 updateDataSet 同样要求脚本不变）
+        if (containsScript(testReqVO.getParams(), testReqVO.getTransforms()) && !hasScriptPermission()) {
+            if (testReqVO.getId() == null
+                    || !securityFrameworkService.hasPermission(PermissionConstants.AJ_DATA_SET_UPDATE)) {
+                throw exception(AJ_DATA_SET_SCRIPT_FORBIDDEN);
+            }
+            AjDataSetDO dataSet = validateDataSetExists(testReqVO.getId());
+            validateScriptUnchanged(dataSet.getCode(), testReqVO.getParams(), testReqVO.getTransforms());
         }
         // 1.2 校验内容
         validateContent(testReqVO.getType(), testReqVO.getQuery());
 
         // 2. 测试取数
-        // TODO @AI：CollUtil.emptyIfNull( 是不是有点过度了？看看整个类里，有没可以去掉；以及其它地方是不是也可以去掉；
         return execute(null, testReqVO.getType(), testReqVO.getSourceCode(), testReqVO.getQuery(),
-                CollUtil.emptyIfNull(testReqVO.getParams()), CollUtil.emptyIfNull(testReqVO.getTransforms()), null, true);
+                testReqVO.getParams(), testReqVO.getTransforms(), null, true);
     }
 
     @Override
-    public Object verifyParam(AjDataSetParamVerifyReqVO verifyReqVO) {
+    public Object verifyDataSetParam(AjDataSetParamVerifyReqVO verifyReqVO) {
         AjDataSetSaveReqVO.Param param = BeanUtils.toBean(verifyReqVO, AjDataSetSaveReqVO.Param.class);
-        // TODO @AI：buildVerificationParam(verifyReqVO.getSetCode(), param) 搞个变量；然后设置进去；
-        return scriptExecutor.validateParam(param.getValidationScript(), buildVerificationParam(verifyReqVO.getSetCode(), param));
+        AjScriptExecutor.VerificationParam verificationParam = buildVerificationParam(verifyReqVO.getSetCode(), param);
+        return scriptExecutor.validateParam(param.getValidationScript(), verificationParam);
     }
 
     @Override
-    public PageResult<JSONObject> getData(String setCode, Map<String, Object> contextData) {
+    public PageResult<JSONObject> getDataSetDataPage(String setCode, Map<String, Object> contextData) {
         if (StrUtil.isBlank(setCode)) {
             return PageResult.empty();
         }
@@ -545,8 +686,9 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         // 2. 取数
         List<AjDataSetSaveReqVO.Param> params = BeanUtils.toBean(dataSetParamMapper.selectListBySetCode(setCode), AjDataSetSaveReqVO.Param.class);
         List<AjDataSetSaveReqVO.Transform> transforms = BeanUtils.toBean(dataSetTransformMapper.selectListBySetCode(setCode), AjDataSetSaveReqVO.Transform.class);
-        // 复制一份：参数校验会改写参数值（JS 返回替换值），不改动调用方传入的 Map
-        Map<String, Object> context = contextData == null ? null : new LinkedHashMap<>(contextData);
+        // 复制一份：参数校验会改写参数值（JS 返回替换值），不改动调用方传入的 Map；
+        // 调用方没传参数时按空参数处理（同源 contextData.getOrDefault(参数名, "")），JS 校验返回的替换值才能用于参数替换
+        Map<String, Object> context = contextData == null ? new LinkedHashMap<>() : new LinkedHashMap<>(contextData);
         return execute(setCode, dataSet.getType(), dataSet.getSourceCode(), dataSet.getQuery(), params, transforms, context, false);
     }
 
@@ -566,7 +708,9 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         if (preview) {
             verifyParams(setCode, params, null);
             context = new HashMap<>();
-            params.forEach(param -> context.put(param.getName(), param.getSampleValue()));
+            if (params != null) {
+                params.forEach(param -> context.put(param.getName(), param.getSampleValue()));
+            }
         } else {
             verifyParams(setCode, params, contextData);
             context = contextData;
@@ -576,23 +720,22 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         PageResult<JSONObject> result;
         if (AjDataSetTypeEnum.HTTP.getType().equals(setType)) {
             // HTTP 数据集不需要数据源：请求信息在 query 的 JSON 里（同源：把请求信息塞进数据源配置，请求体取其中的 body）
-            JSONObject config = parseHttpDataSetConfig(query);
-            String body = config.getString(CONFIG_KEY_BODY);
-            result = executeHttp(AjDataSourceTypeEnum.HTTP.getType(), config.getString(CONFIG_KEY_API_URL), config.getString(CONFIG_KEY_METHOD),
-                    // TODO @AI：StrUtil.isNotBlank(body) ? body : "{}" 使用 hutool 的方法简化？
-                    config.getString(CONFIG_KEY_HEADER), StrUtil.isNotBlank(body) ? body : "{}", context, false);
+            AjHttpRequestConfig config = parseHttpDataSetConfig(query);
+            String body = StrUtil.blankToDefault(config.getBody(), "{}");
+            result = executeHttp(AjDataSourceTypeEnum.HTTP.getType(), config.getApiUrl(),
+                    config.getMethod(), config.getHeader(), body, context, false);
         } else {
             AjDataSourceDO dataSource = dataSourceService.getRequiredDataSourceByCode(sourceCode);
             AjDataSourceTypeEnum type = AjDataSourceTypeEnum.of(dataSource.getType());
             if (type == null) {
-                throw exception(AJ_DATA_SOURCE_TYPE_NOT_SUPPORTED, StrUtil.maxLength(dataSource.getType(), 50));
+                throw exception(AJ_DATA_SOURCE_TYPE_NOT_SUPPORTED, dataSource.getType());
             }
             if (type.isJdbc()) {
                 result = executeRelationalDb(dataSource, type, query, context);
             } else {
-                JSONObject config = dataSourceService.resolveHttpConfig(dataSource);
-                result = executeHttp(type.getType(), config.getString(CONFIG_KEY_API_URL), config.getString(CONFIG_KEY_METHOD),
-                        config.getString(CONFIG_KEY_HEADER), query, context, type == AjDataSourceTypeEnum.ELASTIC_SEARCH_SQL);
+                AjHttpRequestConfig config = dataSourceService.resolveHttpConfig(dataSource);
+                result = executeHttp(type.getType(), config.getApiUrl(), config.getMethod(),
+                        config.getHeader(), query, context, type == AjDataSourceTypeEnum.ELASTIC_SEARCH_SQL);
             }
         }
 
@@ -608,19 +751,21 @@ public class AjDataSetServiceImpl implements AjDataSetService {
      *    返回 false 校验不通过；返回字符串则替换参数值（写回 contextData 和示例值）
      * 3. 源对返回 null 会抛空指针，这里按校验不通过处理
      */
-    // TODO @AI：方法内注释？
     private void verifyParams(String setCode, List<AjDataSetSaveReqVO.Param> params, Map<String, Object> contextData) {
         if (CollUtil.isEmpty(params)) {
             return;
         }
         for (AjDataSetSaveReqVO.Param param : params) {
+            // 1. 有调用方参数时，参数值取调用方传入的（缺省为空串）；预览时保持示例值
             if (contextData != null) {
                 Object value = contextData.get(param.getName());
                 param.setSampleValue(value == null ? "" : value.toString());
             }
+            // 2. 没有校验规则的参数不校验
             if (StrUtil.isBlank(param.getValidationScript())) {
                 continue;
             }
+            // 3. 执行 JS 校验：false、null 不通过；其他返回值作为替换后的参数值
             Object verification = scriptExecutor.validateParam(param.getValidationScript(), buildVerificationParam(setCode, param));
             if (verification instanceof Boolean) {
                 if (!(Boolean) verification) {
@@ -637,46 +782,58 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         }
     }
 
-    // TODO @AI：方法注释？方法内注释；
+    /**
+     * 执行关系型数据库查询，同源 executeRelationalDb：参数替换后执行；带分页参数时先查总数，再拼 limit 分页
+     *
+     * @param dataSource 数据源
+     * @param type       数据源类型，只有 MySQL 支持分页
+     * @param query      查询 SQL，含 ${参数}
+     * @param context    查询参数
+     * @return 数据：带分页参数时 total 为总数
+     */
     private PageResult<JSONObject> executeRelationalDb(AjDataSourceDO dataSource, AjDataSourceTypeEnum type,
                                                        String query, Map<String, Object> context) {
+        // 1. 解析连接配置；参数替换，同源：直接文本替换后执行，不校验参数边界、语句类型
         AjJdbcConnectionConfig config = dataSourceService.resolveJdbcConfig(dataSource);
-        // 同源：参数直接文本替换后执行，不校验参数边界、语句类型
         String sql = resolveParams(context, query);
 
+        // 2. 带分页参数时：先查总数，再拼 limit
         PageResult<JSONObject> result = PageResult.empty();
         if (containsPage(context)) {
             // 同源 DataSourceServiceImpl#total：只有 MySQL 类型支持分页，其他关系型数据源抛错
             if (type != AjDataSourceTypeEnum.MYSQL) {
                 throw exception(AJ_DATA_SET_PAGE_NOT_SUPPORTED, type.getType());
             }
-            int pageNumber = parsePageValue(context.get(KEY_PAGE_NUMBER), KEY_PAGE_NUMBER);
-            int pageSize = parsePageValue(context.get(KEY_PAGE_SIZE), KEY_PAGE_SIZE);
+            int pageNo = parsePageValue(context.get(PAGE_NO), PAGE_NO);
+            int pageSize = parsePageValue(context.get(PAGE_SIZE), PAGE_SIZE);
             if (properties.getSql().getMaxRows() > 0 && pageSize > properties.getSql().getMaxRows()) {
-                throw exception(AJ_DATA_SET_PAGE_INVALID, KEY_PAGE_SIZE + " 不能超过 " + properties.getSql().getMaxRows());
+                throw exception(AJ_DATA_SET_PAGE_INVALID, PAGE_SIZE + " 不能超过 " + properties.getSql().getMaxRows());
             }
             // 换行隔开：语句末尾若是行注释，不会吞掉后面的 limit 或右括号
             List<JSONObject> count = jdbcManager.query(dataSource.getId(), config,
                     "select count(1) as count from (" + sql + "\n) as gaeaExecute");
             result.setTotal(readCount(count));
-            sql = sql + "\n limit " + (pageNumber - 1L) * pageSize + "," + pageSize;
+            sql = sql + "\n limit " + (pageNo - 1L) * pageSize + "," + pageSize;
         }
+        // 3. 查询数据行
         result.setList(jdbcManager.query(dataSource.getId(), config, sql));
         return result;
     }
 
+    /**
+     * 是否带分页参数：pageNo、pageSize 同时存在
+     */
     private static boolean containsPage(Map<String, Object> context) {
-        return context != null && context.containsKey(KEY_PAGE_NUMBER) && context.containsKey(KEY_PAGE_SIZE);
+        return context != null && context.containsKey(PAGE_NO) && context.containsKey(PAGE_SIZE);
     }
 
     /**
      * 分页参数必须是正整数
      */
-    // TODO @AI：这种方法，是不是抽到 Utils里？aj 自己的 common utils 里？目的：复用，然后让 service  也更聚焦点；
     private static int parsePageValue(Object value, String name) {
         String text = value == null ? "" : value.toString().trim();
         // 只认十进制整数（允许 5.0 这样值为整数的写法，JSON 数字可能被解析成 Double）；不认指数、符号、十六进制
-        if (PAGE_NUMBER_PATTERN.matcher(text).matches()) {
+        if (PAGE_VALUE_PATTERN.matcher(text).matches()) {
             BigDecimal number = new BigDecimal(text);
             if (number.signum() > 0 && number.compareTo(BigDecimal.valueOf(Integer.MAX_VALUE)) <= 0) {
                 return number.intValueExact();
@@ -685,7 +842,9 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         throw exception(AJ_DATA_SET_PAGE_INVALID, name + " 必须是正整数");
     }
 
-    // TODO @AI：这种方法，是不是抽到 Utils里？aj 自己的 common utils 里？目的：复用，然后让 service  也更聚焦点；
+    /**
+     * 读取 count 查询的结果：优先取 count 列，否则取第一列；没有结果为 0
+     */
     private static long readCount(List<JSONObject> rows) {
         if (CollUtil.isEmpty(rows)) {
             return 0;
@@ -708,26 +867,25 @@ public class AjDataSetServiceImpl implements AjDataSetService {
      * 持有分享链接（及分享码）的人可以借参数在数据源上执行任意 SQL；需要防护时应在数据源账号上做最小权限
      *
      * @param context     参数；可为 null（源为 null 时含占位符会空指针，这里按参数不存在处理）
-     * @param dynSentence 待替换的文本
+     * @param query       待替换的文本
      * @return 替换后的文本
      */
-    // TODO @AI：这种方法，是不是抽到 Utils里？aj 自己的 common utils 里？目的：复用，然后让 service  也更聚焦点；
-    static String resolveParams(Map<String, Object> context, String dynSentence) {
-        if (StrUtil.isBlank(dynSentence)) {
-            return dynSentence;
+    static String resolveParams(Map<String, Object> context, String query) {
+        if (StrUtil.isBlank(query)) {
+            return query;
         }
-        if (dynSentence.contains(PLACEHOLDER_PREFIX)) {
+        if (query.contains(PLACEHOLDER_PREFIX)) {
             try {
-                dynSentence = PLACEHOLDER_HELPER.replacePlaceholders(dynSentence,
+                query = PLACEHOLDER_HELPER.replacePlaceholders(query,
                         key -> String.valueOf(context == null ? null : context.get(key)));
             } catch (IllegalArgumentException ex) { // 占位符循环引用
                 throw exception(AJ_DATA_SET_PARAM_INCOMPLETE);
             }
         }
-        if (dynSentence.contains(PLACEHOLDER_PREFIX)) {
+        if (query.contains(PLACEHOLDER_PREFIX)) {
             throw exception(AJ_DATA_SET_PARAM_INCOMPLETE);
         }
-        return dynSentence;
+        return query;
     }
 
     /**
@@ -738,32 +896,35 @@ public class AjDataSetServiceImpl implements AjDataSetService {
      * @param sourceType 数据源类型：http、elasticsearch_sql，用于分页判断
      * @param elastic    是否按 Elasticsearch SQL 解析结果
      */
-    // TODO @AI：方法内注释；
     private PageResult<JSONObject> executeHttp(String sourceType, String apiUrl, String method, String header, String body,
                                                Map<String, Object> context, boolean elastic) {
+        // 1. 分页：同源 total，Elasticsearch SQL 的 total 为 0；HTTP 类型不支持（源在 default 分支抛错）
         PageResult<JSONObject> result = PageResult.empty();
         if (containsPage(context)) {
-            // 同源 total：Elasticsearch SQL 的 total 为 0；HTTP 类型不支持（源在 default 分支抛错）
             if (!elastic) {
                 throw exception(AJ_DATA_SET_PAGE_NOT_SUPPORTED, sourceType);
             }
             result.setTotal(0L);
         }
+        // 2. 参数替换：请求体、请求地址、请求头；同源，请求头先替换文本，再解析 JSON
         String requestBody = resolveParams(context, body);
         String url = resolveParams(context, StrUtil.trim(apiUrl));
-        // 同源：先替换请求头文本，再解析 JSON
         Map<String, String> headers = parseHeaders(resolveParams(context, header));
+        // 3. 发出请求，解析结果
         String text = httpExecutor.execute(url, method, headers, requestBody);
         result.setList(elastic ? parseElasticsearchResult(text) : parseHttpResult(text));
         return result;
     }
 
-    // TODO @AI：方法注释？方法内注释；
+    /**
+     * 解析请求头：JSON 对象，值转成字符串（null 为空串）；空白表示没有请求头
+     */
     private static Map<String, String> parseHeaders(String header) {
         Map<String, String> headers = new HashMap<>();
         if (StrUtil.isBlank(header)) {
             return headers;
         }
+        // 同源用 fastjson 解析：请求头里的 JSON 写法（如单引号）与源一致
         try {
             JSONObject json = JSON.parseObject(header);
             if (json != null) {
@@ -776,22 +937,28 @@ public class AjDataSetServiceImpl implements AjDataSetService {
     }
 
     /**
-     * 同源 executeHttp 的结果解析：{} 开头结尾是单个对象；[] 开头结尾是对象数组；其他是一个空对象
+     * 同源 executeHttp 的结果解析：{} 开头结尾是单个对象；[] 开头结尾是对象数组；其他（含空响应）是一个空对象
+     *
+     * @param text 响应文本，可为 null
+     * @return 数据行
      */
-    // TODO @AI：方法注释？方法内注释；
     static List<JSONObject> parseHttpResult(String text) {
-        String json = StrUtil.trim(text);
+        String json = StrUtil.trimToEmpty(text);
         try {
+            // 1.1 单个对象：作为一行
             if (json.startsWith("{") && json.endsWith("}")) {
                 List<JSONObject> result = new ArrayList<>();
                 result.add(JSON.parseObject(json));
                 return result;
-            } else if (json.startsWith("[") && json.endsWith("]")) {
+            }
+            // 1.2 对象数组：每个元素一行
+            if (json.startsWith("[") && json.endsWith("]")) {
                 return JSON.parseArray(json, JSONObject.class);
             }
         } catch (RuntimeException ex) {
             throw exception(AJ_DATA_SET_RESULT_PARSE_FAILED, StrUtil.maxLength(ex.getMessage(), 200));
         }
+        // 2. 其他：一个空对象，同源
         List<JSONObject> result = new ArrayList<>();
         result.add(new JSONObject());
         return result;
@@ -799,8 +966,10 @@ public class AjDataSetServiceImpl implements AjDataSetService {
 
     /**
      * 同源 executeElasticsearchSql 的结果解析：columns 的 name 作键，rows 的每个值取字符串
+     *
+     * @param text 响应文本，空白时没有数据
+     * @return 数据行
      */
-    // TODO @AI：方法注释？方法内注释；
     static List<JSONObject> parseElasticsearchResult(String text) {
         List<JSONObject> result = new ArrayList<>();
         if (StrUtil.isBlank(text)) {
@@ -811,6 +980,7 @@ public class AjDataSetServiceImpl implements AjDataSetService {
             if (body == null) {
                 return result;
             }
+            // 按列名把每行的值拼成对象，列顺序即字段顺序
             JSONArray columns = body.getJSONArray("columns");
             JSONArray rows = body.getJSONArray("rows");
             for (int i = 0; i < rows.size(); i++) {
@@ -828,19 +998,24 @@ public class AjDataSetServiceImpl implements AjDataSetService {
     }
 
     /**
-     * 同源 DataSetTransformServiceImpl#transform：按顺序依次执行；js、javaBean 交给 {@link AjScriptExecutor}，dict 本地映射
+     * 数据转换，同源 DataSetTransformServiceImpl#transform：按顺序依次执行；js、javaBean 交给 {@link AjScriptExecutor}，dict 本地映射
+     *
+     * @param transforms 转换，已按执行顺序排列
+     * @param data       数据行，可为 null（按空数据处理）
+     * @return 转换后的数据行
      */
-    // TODO @AI：方法注释？方法内注释；
     private List<JSONObject> transform(List<AjDataSetSaveReqVO.Transform> transforms, List<JSONObject> data) {
         List<JSONObject> rows = data == null ? new ArrayList<>() : data;
         if (CollUtil.isEmpty(transforms)) {
             return rows;
         }
         for (AjDataSetSaveReqVO.Transform transform : transforms) {
+            // 1. 校验转换类型：库里已存的类型可能不在枚举内
             AjDataSetTransformTypeEnum type = AjDataSetTransformTypeEnum.of(transform.getType());
             if (type == null) {
-                throw exception(AJ_DATA_SET_TRANSFORM_TYPE_NOT_SUPPORTED, StrUtil.maxLength(transform.getType(), 50));
+                throw exception(AJ_DATA_SET_TRANSFORM_TYPE_NOT_SUPPORTED, transform.getType());
             }
+            // 2. 按类型执行；脚本为空的 js、javaBean 跳过，同源
             String transformScript = transform.getTransformScript();
             switch (type) {
                 case DICT:
@@ -870,15 +1045,19 @@ public class AjDataSetServiceImpl implements AjDataSetService {
      * 行里该字段的值（toString）命中键就替换为显示值；未命中、显示值为空白、字段值为 null 的保持原样。
      * 映射直接来自转换配置，不依赖宿主字典表。
      * 同源：保存时不校验配置格式；执行时整体不是 JSON 对象、或行里出现的字段对应的映射不是对象，按配置错误抛出
-     * （源抛未处理的异常）；字段值为 null 时跳过（源会空指针）
+     * （源抛未处理的异常）；字段值为 null、数据行为 null（JS、Groovy 转换可能返回）时跳过（源会空指针）
      */
-    // TODO @AI：方法注释？方法内注释；
     static List<JSONObject> transformDict(String dictConfig, List<JSONObject> data) {
-        if (StrUtil.isBlank(dictConfig)) {
+        if (StrUtil.isBlank(dictConfig) || data == null) {
             return data;
         }
+        // 1. 解析字典映射
         JSONObject mapping = parseDictConfig(dictConfig);
+        // 2. 逐行逐字段翻译：只处理映射里有的字段
         for (JSONObject row : data) {
+            if (row == null) {
+                continue;
+            }
             for (String key : new ArrayList<>(row.keySet())) {
                 if (!mapping.containsKey(key)) {
                     continue;
@@ -899,12 +1078,15 @@ public class AjDataSetServiceImpl implements AjDataSetService {
 
     /**
      * 解析字典转换配置：JSON 对象；空白表示不转换。字段的映射在用到时才解析，同源
+     *
+     * @param dictConfig 字典转换配置 {字段: {键: 显示值}}
+     * @return 字段 → 映射
      */
-    // TODO @AI：方法注释？方法内注释；
     static JSONObject parseDictConfig(String dictConfig) {
         if (StrUtil.isBlank(dictConfig)) {
             return new JSONObject();
         }
+        // 同源用 fastjson 解析：值可以是对象，也可以是对象的 JSON 文本，见 getDictMapping
         JSONObject mapping;
         try {
             mapping = JSON.parseObject(dictConfig);
@@ -918,38 +1100,30 @@ public class AjDataSetServiceImpl implements AjDataSetService {
     }
 
     /**
-     * 同源 jsonObject.getJSONObject(key)：值是对象或对象的 JSON 文本时可用
+     * 取字段的字典映射，同源 jsonObject.getJSONObject(key)：值是对象或对象的 JSON 文本时可用，否则按配置错误抛出
      */
-    // TODO @AI：方法注释？方法内注释；
     private static JSONObject getDictMapping(JSONObject mapping, String key) {
         try {
             return mapping.getJSONObject(key);
         } catch (RuntimeException ex) {
-            throw exception(AJ_DATA_SET_DICT_INVALID, "字段 " + StrUtil.maxLength(key, 50) + " 的映射必须是 {键: 显示值} 对象");
+            throw exception(AJ_DATA_SET_DICT_INVALID, "字段 " + key + " 的映射必须是 {键: 显示值} 对象");
         }
     }
 
     /**
-     * JS 参数校验的入参，字段同源 DataSetParamDto
+     * 构建 JS 参数校验的入参：字段名同源 DataSetParamDto（sampleItem、paramName 等），原版校验脚本可以直接用
      */
-    // TODO @AI：方法注释？方法内注释；
-    // TODO @AI：链式调用；
     private static AjScriptExecutor.VerificationParam buildVerificationParam(String setCode, AjDataSetSaveReqVO.Param param) {
-        AjScriptExecutor.VerificationParam verificationParam = new AjScriptExecutor.VerificationParam();
-        verificationParam.setSetCode(setCode);
-        verificationParam.setParamName(param.getName());
-        verificationParam.setParamDesc(param.getDescription());
-        verificationParam.setParamType(param.getType());
-        verificationParam.setSampleItem(param.getSampleValue());
-        verificationParam.setRequiredFlag(param.getRequired() == null ? null : (param.getRequired() ? 1 : 0));
-        verificationParam.setValidationRules(param.getValidationScript());
-        verificationParam.setOrderNum(param.getSort());
-        return verificationParam;
+        return new AjScriptExecutor.VerificationParam().setSetCode(setCode)
+                .setParamName(param.getName()).setParamDesc(param.getDescription()).setParamType(param.getType())
+                .setSampleItem(param.getSampleValue())
+                .setRequiredFlag(param.getRequired() == null ? null : (param.getRequired() ? 1 : 0))
+                .setValidationRules(param.getValidationScript()).setOrderNum(param.getSort());
     }
 
     @Override
-    public List<JSONObject> exportDataSetDefinitions(Collection<String> setCodes) {
-        List<JSONObject> definitions = new ArrayList<>();
+    public List<AjDataSetDefinitionBO> exportDataSetDefinitionList(Collection<String> setCodes) {
+        List<AjDataSetDefinitionBO> definitions = new ArrayList<>();
         if (CollUtil.isEmpty(setCodes)) {
             return definitions;
         }
@@ -958,128 +1132,72 @@ public class AjDataSetServiceImpl implements AjDataSetService {
             if (dataSet == null) { // 不存在的编码跳过
                 continue;
             }
-            // 结构同 AJ-Report 的 DataSetDto（详情接口）：主体 + dataSetParamDtoList + dataSetTransformDtoList，不含数据源的连接配置。
-            // 键名沿用 AJ-Report，与字段的映射：setCode=code、setName=name、setDesc=description、setType=type、
-            // dynSentence=query、caseResult=sampleResult；参数 paramName=name、paramDesc=description、paramType=type、
-            // sampleItem=sampleValue、requiredFlag=required（1/0）、validationRules=validationScript、orderNum=sort；
-            // 转换 transformType=type、transformScript 同名、orderNum=sort
-            JSONObject definition = new JSONObject(true);
-            definition.put("setCode", dataSet.getCode());
-            definition.put("setName", dataSet.getName());
-            definition.put("setDesc", dataSet.getDescription());
-            definition.put("setType", dataSet.getType());
-            definition.put("sourceCode", dataSet.getSourceCode());
-            definition.put("dynSentence", dataSet.getQuery());
-            definition.put("caseResult", dataSet.getSampleResult());
-            definition.put("status", dataSet.getStatus());
-            JSONArray params = new JSONArray();
-            for (AjDataSetParamDO param : dataSetParamMapper.selectListBySetCode(dataSet.getCode())) {
-                JSONObject item = new JSONObject(true);
-                item.put("paramName", param.getName());
-                item.put("paramDesc", param.getDescription());
-                item.put("paramType", param.getType());
-                item.put("sampleItem", param.getSampleValue());
-                item.put("requiredFlag", param.getRequired() == null ? null : (param.getRequired() ? 1 : 0));
-                item.put("validationRules", param.getValidationScript());
-                item.put("orderNum", param.getSort());
-                params.add(item);
-            }
-            definition.put(KEY_PARAMS, params);
-            JSONArray transforms = new JSONArray();
-            for (AjDataSetTransformDO transform : dataSetTransformMapper.selectListBySetCode(dataSet.getCode())) {
-                JSONObject item = new JSONObject(true);
-                item.put("transformType", transform.getType());
-                item.put("transformScript", transform.getTransformScript());
-                item.put("orderNum", transform.getSort());
-                transforms.add(item);
-            }
-            definition.put(KEY_TRANSFORMS, transforms);
-            definitions.add(definition);
+            definitions.add(BeanUtils.toBean(dataSet, AjDataSetDefinitionBO.class)
+                    .setDataSetParams(BeanUtils.toBean(dataSetParamMapper.selectListBySetCode(dataSet.getCode()),
+                            AjDataSetDefinitionBO.Param.class))
+                    .setDataSetTransforms(BeanUtils.toBean(dataSetTransformMapper.selectListBySetCode(dataSet.getCode()),
+                            AjDataSetDefinitionBO.Transform.class)));
         }
         return definitions;
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void importDataSetDefinitions(List<JSONObject> definitions) {
+    public void importDataSetDefinitionList(List<AjDataSetDefinitionBO> definitions) {
         if (CollUtil.isEmpty(definitions)) {
             return;
         }
-        // TODO @AI：批量查询？避免每次处理下，有点慢？
-        for (JSONObject definition : definitions) {
-            AjDataSetSaveReqVO reqVO = toSaveReqVO(definition);
-            if (dataSetMapper.selectByCode(reqVO.getCode()) != null) { // 同 AJ-Report：已存在同编码的数据集跳过
+        // 1. 解析定义并校验：任一定义不合法时整体失败，不会导入一半
+        List<AjDataSetSaveReqVO> reqVOs = buildDataSetSaveReqVOList(definitions);
+
+        // 2. 批量查出已存在的编码；同 AJ-Report：已存在同编码的数据集跳过，同一批里重复的编码只导入第一个
+        Set<String> existsCodes = convertSet(dataSetMapper.selectListByCodes(
+                convertSet(reqVOs, AjDataSetSaveReqVO::getCode)), AjDataSetDO::getCode);
+        for (AjDataSetSaveReqVO reqVO : reqVOs) {
+            if (!existsCodes.add(reqVO.getCode())) {
                 continue;
             }
-            doCreate(reqVO, false); // 权限由调用方负责
+            createDataSet0(reqVO, false); // 权限由调用方负责
         }
     }
 
-    // TODO @AI：方法内注释；
     @Override
-    public boolean containsScript(List<JSONObject> definitions) {
-        if (CollUtil.isEmpty(definitions)) {
-            return false;
-        }
-        for (JSONObject definition : definitions) {
-            JSONArray params = definition.getJSONArray(KEY_PARAMS);
-            if (params != null) {
-                for (int i = 0; i < params.size(); i++) {
-                    JSONObject param = params.getJSONObject(i);
-                    if (param != null && StrUtil.isNotBlank(param.getString("validationRules"))) {
-                        return true;
-                    }
-                }
-            }
-            JSONArray transforms = definition.getJSONArray(KEY_TRANSFORMS);
-            if (transforms != null) {
-                for (int i = 0; i < transforms.size(); i++) {
-                    JSONObject transform = transforms.getJSONObject(i);
-                    if (transform != null && isScriptTransform(transform.getString("transformType"),
-                            transform.getString("transformScript"))) {
-                        return true;
-                    }
-                }
-            }
-        }
-        return false;
+    public boolean containsDataSetDefinitionScript(List<AjDataSetDefinitionBO> definitions) {
+        // 与导入走同一套转换、校验：定义不合法时抛出，不当成「不含脚本」放行；调用方据此在任何写入之前拦下
+        List<AjDataSetSaveReqVO> reqVOs = buildDataSetSaveReqVOList(definitions);
+        return anyMatch(reqVOs, reqVO -> containsScript(reqVO.getParams(), reqVO.getTransforms()));
     }
 
     /**
-     * 定义 → 保存请求；导入的内容与页面保存一样，经过同一套长度、类型校验。
-     * 定义沿用 AJ-Report 的键名（映射见 {@link #exportDataSetDefinitions}）；编号、版本号、审计字段不采用定义里的值。
-     * 参数、转换先按 orderNum 升序排列（空值排最后，同值保持原顺序），保存时再按此顺序从 1 重新编号
+     * 构建数据集保存请求列表：逐个转换、校验数据集定义，再校验内容（HTTP 数据集的请求信息）；任一不合法时抛出
      */
-    // TODO @AI：buildXXX
-    private static AjDataSetSaveReqVO toSaveReqVO(JSONObject definition) {
-        AjDataSetSaveReqVO reqVO;
-        try {
-            reqVO = new AjDataSetSaveReqVO();
-            reqVO.setCode(definition.getString("setCode")).setName(definition.getString("setName"))
-                    .setDescription(definition.getString("setDesc")).setType(definition.getString("setType"))
-                    .setSourceCode(definition.getString("sourceCode")).setQuery(definition.getString("dynSentence"))
-                    .setSampleResult(definition.getString("caseResult"))
-                    .setStatus(resolveImportStatus(definition));
-            List<AjDataSetSaveReqVO.Param> params = toList(definition.getJSONArray(KEY_PARAMS), item -> new AjDataSetSaveReqVO.Param()
-                    .setName(item.getString("paramName")).setDescription(item.getString("paramDesc"))
-                    .setType(item.getString("paramType")).setSampleValue(item.getString("sampleItem"))
-                    .setRequired(item.getBoolean("requiredFlag")).setValidationScript(item.getString("validationRules"))
-                    .setSort(item.getInteger("orderNum")));
-            List<AjDataSetSaveReqVO.Transform> transforms = toList(definition.getJSONArray(KEY_TRANSFORMS),
-                    item -> new AjDataSetSaveReqVO.Transform().setType(item.getString("transformType"))
-                            .setTransformScript(item.getString("transformScript")).setSort(item.getInteger("orderNum")));
-            if (params != null) {
-                params.sort(Comparator.comparing(AjDataSetSaveReqVO.Param::getSort, Comparator.nullsLast(Comparator.naturalOrder())));
-            }
-            if (transforms != null) {
-                transforms.sort(Comparator.comparing(AjDataSetSaveReqVO.Transform::getSort, Comparator.nullsLast(Comparator.naturalOrder())));
-            }
-            reqVO.setParams(params).setTransforms(transforms);
-        } catch (RuntimeException ex) {
-            throw exception(AJ_DATA_SET_DEFINITION_INVALID, "格式不正确");
+    private List<AjDataSetSaveReqVO> buildDataSetSaveReqVOList(List<AjDataSetDefinitionBO> definitions) {
+        List<AjDataSetSaveReqVO> reqVOs = convertList(definitions, AjDataSetServiceImpl::buildDataSetSaveReqVO);
+        reqVOs.forEach(reqVO -> validateContent(reqVO.getType(), reqVO.getQuery()));
+        return reqVOs;
+    }
+
+    /**
+     * 构建数据集保存请求：由导入的定义转换；导入的内容与页面保存一样，经过同一套长度、类型校验。
+     * 编号、版本号、审计字段不在定义里，不会被采用。
+     * 参数、转换先按 sort 升序排列（空值排最后，同值保持原顺序），保存时再按此顺序从 1 重新编号
+     */
+    private static AjDataSetSaveReqVO buildDataSetSaveReqVO(AjDataSetDefinitionBO definition) {
+        // 1. 字段同名直接拷贝：定义、参数、转换不能是 null 元素；参数、转换缺省（null）时 convertList 得到空列表
+        AjDataSetSaveReqVO reqVO = BeanUtils.toBean(validateDefinitionElement(definition), AjDataSetSaveReqVO.class)
+                .setParams(convertList(definition.getDataSetParams(),
+                        param -> BeanUtils.toBean(validateDefinitionElement(param), AjDataSetSaveReqVO.Param.class)))
+                .setTransforms(convertList(definition.getDataSetTransforms(),
+                        transform -> BeanUtils.toBean(validateDefinitionElement(transform), AjDataSetSaveReqVO.Transform.class)));
+        if (reqVO.getStatus() == null) {
+            reqVO.setStatus(CommonStatusEnum.ENABLE.getStatus());
         }
-        reqVO.setId(null);
-        reqVO.setVersion(null);
+
+        // 2. 参数、转换排序
+        reqVO.getParams().sort(Comparator.comparing(AjDataSetSaveReqVO.Param::getSort, Comparator.nullsLast(Comparator.naturalOrder())));
+        reqVO.getTransforms().sort(Comparator.comparing(AjDataSetSaveReqVO.Transform::getSort, Comparator.nullsLast(Comparator.naturalOrder())));
+
+        // 3. 校验：同页面保存的长度、类型校验
         try {
             ValidationUtils.validate(reqVO);
         } catch (ConstraintViolationException ex) {
@@ -1090,35 +1208,13 @@ public class AjDataSetServiceImpl implements AjDataSetService {
     }
 
     /**
-     * 导入定义的状态：优先取宿主导出的 status；AJ 原版定义没有 status，按 enableFlag 映射（1 开启、0 关闭）；
-     * 都没有时默认开启。enableFlag 是其他值时置空，由保存校验报错
+     * 校验数据集定义里的元素（定义、参数、转换）不是 null：dataset.json 里写了 null 元素时，整批不导入
      */
-    // TODO @AI：这个就不用兼容了，统一换成 status 吧；
-    private static Integer resolveImportStatus(JSONObject definition) {
-        Integer status = definition.getInteger("status");
-        if (status != null) {
-            return status;
+    private static <T> T validateDefinitionElement(T element) {
+        if (element == null) {
+            throw exception(AJ_DATA_SET_DEFINITION_INVALID, "格式不正确");
         }
-        Integer enableFlag = definition.getInteger("enableFlag");
-        if (enableFlag == null) {
-            return CommonStatusEnum.ENABLE.getStatus();
-        }
-        if (enableFlag == 1) {
-            return CommonStatusEnum.ENABLE.getStatus();
-        }
-        return enableFlag == 0 ? CommonStatusEnum.DISABLE.getStatus() : null;
-    }
-
-    // TODO @AI：抽成 utils？
-    private static <T> List<T> toList(JSONArray array, Function<JSONObject, T> converter) {
-        if (array == null) {
-            return null;
-        }
-        List<T> list = new ArrayList<>(array.size());
-        for (int i = 0; i < array.size(); i++) {
-            list.add(converter.apply(array.getJSONObject(i)));
-        }
-        return list;
+        return element;
     }
 
 }
