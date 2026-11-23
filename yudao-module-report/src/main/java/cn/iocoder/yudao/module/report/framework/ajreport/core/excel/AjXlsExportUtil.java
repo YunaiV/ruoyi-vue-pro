@@ -1,0 +1,1009 @@
+package cn.iocoder.yudao.module.report.framework.ajreport.core.excel;
+
+import cn.hutool.core.util.NumberUtil;
+import cn.hutool.core.util.StrUtil;
+import com.alibaba.fastjson.JSONArray;
+import com.alibaba.fastjson.JSONObject;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.poi.ss.usermodel.*;
+import org.apache.poi.ss.util.CellRangeAddress;
+import org.apache.poi.ss.util.NumberToTextConverter;
+import org.apache.poi.ss.util.WorkbookUtil;
+import org.apache.poi.xssf.usermodel.XSSFCellStyle;
+import org.apache.poi.xssf.usermodel.XSSFColor;
+import org.apache.poi.xssf.usermodel.XSSFFont;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.text.ParseException;
+import java.text.SimpleDateFormat;
+import java.util.*;
+
+/**
+ * 用 POI 把（已展开数据集的）工作簿 JSON 写成 xlsx，移植自 AJ-Report 的 XlsUtil.exportXlsFile、XlsSheetUtil、ConstantUtil、ColorUtil
+ * （原作 Luckysheet Server）
+ *
+ * 与源的差异：TODO @AI：与源的差异，哪些可以对齐下噢？
+ * 1. 只生成 xlsx；POI 由 4.1.2 升到 5.5.x，不再使用已移除的 setCellType，按单元格值格式 ct.t 直接写入对应类型的值
+ * 2. 单元格样式、字体按内容去重后复用，不再每个单元格新建一个样式（源在单元格数超过 64000 时会因样式数超限而失败）；
+ *    边框叠加在各单元格自己的样式规格上，不会改到其他单元格共用的样式
+ * 3. 字体颜色、边框颜色、背景色都用精确的 RGB，不再近似到 HSSF 调色板（源对 rgb(...) 写法的颜色解析有误）
+ * 4. 数值单元格（ct.t 为 n，值是数字或数据集展开出来的数字文本）写成数值，源把它转成了文本，导致公式无法对其求和
+ * 5. 容错：超界的行列、非法的边框样式、重叠或单格的合并区域、非法的工作表名称与重名，跳过或修正，不再让整个导出失败
+ * 6. 设置强制重算公式，Excel 打开时重新计算
+ * 7. 导出 xlsx 时，公式单元格的缓存值按展开后的数据重新计算（源保留设计器里算出的 0、#VALUE!，不重新计算的读取方会看到错误结果）
+ *
+ * @author 芋道源码
+ */
+@Slf4j
+public final class AjXlsExportUtil {
+
+    private static final int MAX_ROW_INDEX = 1_048_575;
+    private static final int MAX_COLUMN_INDEX = 16_383;
+    /**
+     * 范围边框最多处理的单元格数，避免超大选区撑爆内存
+     */
+    private static final int MAX_RANGE_BORDER_CELLS = 100_000;
+    /**
+     * POI 列宽上限：255 个字符
+     */
+    private static final int MAX_COLUMN_WIDTH = 255 * 256;
+    private static final int MAX_SHEET_NAME_LENGTH = 31;
+
+    /**
+     * 字体 ff 的编号与名称
+     */
+    private static final Map<Integer, String> FONT_NAMES = new HashMap<>();
+    /**
+     * 内置数字格式，下标即 POI 的内置格式编号，同源 ConstantUtil
+     */
+    private static final Map<String, Integer> NUMBER_FORMAT_MAP = new HashMap<>();
+
+    static {
+        String[] names = {"微软雅黑", "宋体", "黑体", "楷体", "仿宋", "新宋体", "华文新魏", "华文行楷", "华文隶书",
+                "Arial", "Times New Roman", "Tahoma", "Verdana"};
+        for (int i = 0; i < names.length; i++) {
+            FONT_NAMES.put(i, names[i]);
+        }
+        String[] formats = {
+                "General", "0", "0.00", "#,##0", "#,##0.00", "$#,##0;($#,##0)", "$#,##0;[Red]($#,##0)", "$#,##0.00;($#,##0.00)", "$#,##0.00;[Red]($#,##0.00)",
+                "0%", "0.00%", "0.00E+00", "# ?/?", "# ??/??", "m/d/yyyy", "d-mmm-yy", "d-mmm", "mmm-yy",
+                "h:mm AM/PM", "h:mm:ss AM/PM", "h:mm", "h:mm:ss", "m/d/yyyy h:mm",
+                "", "", "", "", "", "", "", "", "", "", "", "", "", "",
+                "#,##0;(#,##0)", "#,##0;[Red](#,##0)", "#,##0.00;(#,##0.00)", "#,##0.00;[Red](#,##0.00)", "_ * #,##0_ ;_ * (#,##0)_ ;_ * \"-\"_ ;_ @_",
+                "_ $* #,##0_ ;_ $* (#,##0)_ ;_ $* \"-\"_ ;_ @_", "_ * #,##0.00_ ;_ * (#,##0.00)_ ;_ * \"-\"??_ ;_ @_", "_ $* #,##0.00_ ;_ $* (#,##0.00)_ ;_ $* \"-\"??_ ;_ @_",
+                "mm:ss", "[h]:mm:ss", "mm:ss.0", "##0.0E+00", "@"};
+        for (int i = 0; i < formats.length; i++) {
+            if (!formats[i].isEmpty()) {
+                NUMBER_FORMAT_MAP.put(formats[i].toLowerCase(), i);
+            }
+        }
+    }
+
+    // TODO @AI：lombok 简化下？
+    private AjXlsExportUtil() {
+    }
+
+    /**
+     * 把工作簿 JSON 写成 xlsx 字节
+     *
+     * @param sheets 工作表数组
+     * @return xlsx 内容
+     */
+    // TODO @AI：方法内注释？
+    public static byte[] toXlsxBytes(List<JSONObject> sheets) throws IOException {
+        try (XSSFWorkbook workbook = buildWorkbook(sheets);
+             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            evaluateFormulas(workbook);
+            workbook.write(out);
+            return out.toByteArray();
+        }
+    }
+
+    /**
+     * 按展开后的数据计算所有公式并写入缓存值，这样不重新计算的读取方（预览、openpyxl、WPS/Quick Look 等）也能看到正确结果；
+     * Excel 打开时仍会强制重算。单个公式计算失败（不支持的函数、循环引用等）只记日志，该单元格没有缓存值，不影响导出
+     */
+    // TODO @AI：方法内注释？
+    static void evaluateFormulas(Workbook workbook) {
+        FormulaEvaluator evaluator = workbook.getCreationHelper().createFormulaEvaluator();
+        for (Sheet sheet : workbook) {
+            for (Row row : sheet) {
+                for (Cell cell : row) {
+                    if (cell.getCellType() != CellType.FORMULA) {
+                        continue;
+                    }
+                    try {
+                        evaluator.evaluateFormulaCell(cell);
+                    } catch (RuntimeException ex) {
+                        log.warn("[evaluateFormulas][工作表({}) 单元格({}) 公式计算失败，不写缓存值：{}]",
+                                sheet.getSheetName(), cell.getAddress(), ex.getMessage());
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * 构建工作簿；调用方负责关闭
+     */
+    public static XSSFWorkbook buildWorkbook(List<JSONObject> sheets) {
+        return buildWorkbook(sheets, HorizontalAlignment.LEFT);
+    }
+
+    /**
+     * 构建工作簿；调用方负责关闭
+     *
+     * @param implicitHorizontal 单元格没有指定水平对齐（ht）时使用的对齐方式。
+     *                           导出 xlsx 时是左对齐（同 AJ-Report 的 XlsSheetUtil）；
+     *                           导出 PDF 时传 GENERAL，由 PDF 写出按 AJ-Report 的 PDF 行为处理（没指定时居中）
+     */
+    // TODO @AI：方法内注释？
+    public static XSSFWorkbook buildWorkbook(List<JSONObject> sheets, HorizontalAlignment implicitHorizontal) {
+        XSSFWorkbook workbook = new XSSFWorkbook();
+        Context ctx = new Context(workbook);
+        ctx.implicitHorizontal = implicitHorizontal;
+        if (sheets != null) {
+            for (JSONObject sheet : sheets) {
+                exportSheet(ctx, sheet);
+            }
+        }
+        if (workbook.getNumberOfSheets() == 0) {
+            workbook.createSheet(); // Excel 要求至少有一个工作表
+        }
+        workbook.setForceFormulaRecalculation(true);
+        return workbook;
+    }
+
+    // ========== 工作表 ==========
+
+    // TODO @AI：方法内注释？方法注释？
+    // TODO @AI：一些变量的枚举值？
+    private static void exportSheet(Context ctx, JSONObject sheetObj) {
+        XSSFWorkbook wb = ctx.wb;
+        int sheetIndex = wb.getNumberOfSheets();
+        Sheet sheet = wb.createSheet(uniqueSheetName(wb, sheetObj.get("name"), sheetIndex));
+        if (sheetObj.get("hide") != null && "1".equals(sheetObj.get("hide").toString())) {
+            wb.setSheetHidden(sheetIndex, true);
+        }
+        if (sheetObj.get("status") != null && "1".equals(sheetObj.get("status").toString())) {
+            sheet.setSelected(true);
+        }
+
+        Map<Long, Slot> slots = new HashMap<>();
+        if (sheetObj.get("celldata") instanceof List) {
+            // 按行分组，行号升序
+            Map<Integer, List<JSONObject>> rowMap = new TreeMap<>();
+            for (Object item : (List<?>) sheetObj.get("celldata")) {
+                JSONObject cellObj = toJson(item);
+                Integer r = cellObj == null ? null : toInt(cellObj.get("r"));
+                if (r != null && r >= 0 && r <= MAX_ROW_INDEX) {
+                    rowMap.computeIfAbsent(r, k -> new ArrayList<>()).add(cellObj);
+                }
+            }
+            for (Map.Entry<Integer, List<JSONObject>> entry : rowMap.entrySet()) {
+                Row row = sheet.createRow(entry.getKey());
+                for (JSONObject cellObj : entry.getValue()) {
+                    createCell(ctx, sheet, row, cellObj, slots);
+                }
+            }
+        }
+        JSONObject config = sheetObj.get("config") instanceof Map ? sheetObj.getJSONObject("config") : null;
+        if (config != null && config.get("borderInfo") instanceof List) {
+            applyBorders(sheet, new JSONArray((List<Object>) config.get("borderInfo")), slots);
+        }
+        // 样式在边框处理完之后统一落到单元格上
+        for (Slot slot : slots.values()) {
+            slot.cell.setCellStyle(ctx.getStyle(slot.spec));
+        }
+        if (config != null) {
+            setColumnAndRow(config, sheet);
+        }
+    }
+
+    // TODO @AI：方法内注释？方法注释；
+    private static String uniqueSheetName(Workbook wb, Object rawName, int sheetIndex) {
+        String name = rawName == null ? "sheet" + sheetIndex : rawName.toString();
+        name = WorkbookUtil.createSafeSheetName(name);
+        if (name.trim().isEmpty()) {
+            name = "sheet" + sheetIndex;
+        }
+        String candidate = name;
+        for (int i = 1; wb.getSheetIndex(candidate) >= 0; i++) {
+            String suffix = "(" + i + ")";
+            candidate = name.substring(0, Math.min(name.length(), MAX_SHEET_NAME_LENGTH - suffix.length())) + suffix;
+        }
+        return candidate;
+    }
+
+    // ========== 单元格 ==========
+
+    // TODO @AI：方法内注释？方法注释；
+    private static void createCell(Context ctx, Sheet sheet, Row row, JSONObject cellObj, Map<Long, Slot> slots) {
+        Integer c = toInt(cellObj.get("c"));
+        if (c == null || c < 0 || c > MAX_COLUMN_INDEX) {
+            return;
+        }
+        Cell cell = row.createCell(c);
+        Object obj = cellObj.get("v");
+        if (obj == null) {
+            return;
+        }
+        if (obj instanceof String) {
+            // v 直接是字符串
+            if (!((String) obj).isEmpty()) {
+                cell.setCellValue((String) obj);
+            }
+            return;
+        }
+        if (!(obj instanceof Map)) {
+            writeDefault(cell, obj);
+            return;
+        }
+        JSONObject v = toJson(obj);
+        StyleSpec spec = new StyleSpec();
+        slots.put(slotKey(row.getRowNum(), c), new Slot(cell, spec));
+
+        // mc 合并单元格
+        if (v.containsKey("mc") && v.get("mc") instanceof Map) {
+            JSONObject mc = v.getJSONObject("mc");
+            if (mc.containsKey("rs") && mc.containsKey("cs")) {
+                // 合并的第一个单元格
+                if (mc.containsKey("r") && mc.containsKey("c")) {
+                    addMergedRegion(sheet, getInt(mc, "r"), getInt(mc, "c"), getInt(mc, "rs"), getInt(mc, "cs"));
+                }
+            } else {
+                // 不是合并的第一个单元格
+                return;
+            }
+        }
+        // 值与值格式（ct）
+        setValueAndFormat(cell, spec, v);
+        // 字体
+        setFont(spec, v);
+        // bg 背景颜色
+        if (v.containsKey("bg")) {
+            int rgb = parseColor(getString(v, "bg"));
+            if (rgb >= 0) {
+                spec.bg = rgb;
+            }
+        }
+        // vt 垂直对齐（0=居中，1=上，2=下），默认居中
+        if (v.containsKey("vt")) {
+            Integer vt = getInt(v, "vt");
+            if (vt != null && vt >= 0 && vt <= 2) {
+                spec.vertical = vt == 1 ? VerticalAlignment.TOP : vt == 2 ? VerticalAlignment.BOTTOM : VerticalAlignment.CENTER;
+            }
+        } else {
+            spec.vertical = VerticalAlignment.CENTER;
+        }
+        // ht 水平对齐（0=居中，1=左对齐，2=右对齐），默认左对齐
+        if (v.containsKey("ht")) {
+            Integer ht = getInt(v, "ht");
+            if (ht != null && ht >= 0 && ht <= 2) {
+                spec.horizontal = ht == 0 ? HorizontalAlignment.CENTER : ht == 1 ? HorizontalAlignment.LEFT : HorizontalAlignment.RIGHT;
+            }
+        } else {
+            spec.horizontal = ctx.implicitHorizontal;
+        }
+        // tr 文字旋转（0=0，1=45，2=-45，3=竖排文字，4=90，5=-90）
+        if (v.containsKey("tr")) {
+            Integer tr = getInt(v, "tr");
+            if (tr != null) {
+                spec.rotation = rotation(tr);
+            }
+        }
+        // tb 文本换行：0 截断、1 溢出、2 自动换行
+        if (v.containsKey("tb")) {
+            Integer tb = getInt(v, "tb");
+            if (tb != null) {
+                spec.wrap = tb >= 2;
+            }
+        }
+        // f 公式
+        String formula = getString(v, "f");
+        if (formula != null && !formula.isEmpty()) {
+            try {
+                // 先清掉前面写入的值：设计器里存的公式结果是对着未展开的占位符算出来的（0、#VALUE!），
+                // 不清的话 POI 会把它留作公式的缓存值；缓存值由 toXlsxBytes 展开数据后重新计算
+                cell.setBlank();
+                cell.setCellFormula(formula.startsWith("=") ? formula.substring(1) : formula);
+            } catch (RuntimeException ex) {
+                log.warn("[createCell][公式({}) 无法解析，已忽略，保留单元格的值：{}]", formula, ex.getMessage());
+                setValueAndFormat(cell, spec, v);
+            }
+        }
+    }
+
+    // TODO @AI：方法内注释？方法注释；
+    private static void addMergedRegion(Sheet sheet, Integer r, Integer c, Integer rs, Integer cs) {
+        if (r == null || c == null || rs == null || cs == null || rs < 1 || cs < 1 || (rs == 1 && cs == 1)) {
+            return;
+        }
+        int lastRow = r + rs - 1;
+        int lastCol = c + cs - 1;
+        if (r < 0 || c < 0 || lastRow > MAX_ROW_INDEX || lastCol > MAX_COLUMN_INDEX) {
+            return;
+        }
+        try {
+            sheet.addMergedRegion(new CellRangeAddress(r, lastRow, c, lastCol));
+        } catch (RuntimeException ex) { // 与已有合并区域重叠
+            log.warn("[addMergedRegion][合并区域({},{},{},{}) 无效，已忽略：{}]", r, c, rs, cs, ex.getMessage());
+        }
+    }
+
+    /**
+     * 设置单元格的值与值格式（ct.fa、ct.t）：t 取值 s 字符串、d 日期、b 逻辑、n 数值、u/g 常规、e 错误
+     */
+    // TODO @AI：方法内注释？方法注释；
+    private static void setValueAndFormat(Cell cell, StyleSpec spec, JSONObject v) {
+        if (!v.containsKey("v") && v.get("ct") instanceof Map) {
+            // 处理 ct.s 形式的富文本：{"ct":{"s":[{"v":"文本"}],"t":"inlineStr","fa":"General"}}
+            JSONObject ct = v.getJSONObject("ct");
+            if (ct.get("s") instanceof List && !((List<?>) ct.get("s")).isEmpty()) {
+                JSONObject first = toJson(((List<?>) ct.get("s")).get(0));
+                if (first != null && first.get("v") instanceof String) {
+                    v.put("v", first.get("v"));
+                    spec.wrap = true;
+                }
+            }
+        }
+        boolean hasValue = v.containsKey("v");
+        Object value = hasValue && v.get("v") != null ? v.get("v") : "";
+        JSONObject ct = v.get("ct") instanceof Map ? v.getJSONObject("ct") : null;
+        String fa = ct == null ? null : getString(ct, "fa");
+        String t = ct == null ? null : getString(ct, "t");
+        if (fa == null || t == null) {
+            if (hasValue) {
+                writeDefault(cell, value);
+            }
+            return;
+        }
+        Integer builtin = NUMBER_FORMAT_MAP.get(fa.toLowerCase());
+        switch (t) {
+            case "s": // 字符串：数字也转成文本
+                if (hasValue) {
+                    cell.setCellValue(value instanceof Number
+                            ? NumberToTextConverter.toText(((Number) value).doubleValue()) : value.toString());
+                }
+                spec.builtinFormat = builtin != null ? builtin : 0;
+                break;
+            case "d": { // 日期
+                Date date = hasValue ? parseDate(v, value) : null;
+                if (date != null) {
+                    cell.setCellValue(date);
+                    spec.customFormat = fa;
+                } else {
+                    if (hasValue) {
+                        writeDefault(cell, value);
+                    }
+                    spec.builtinFormat = builtin != null ? builtin : 0;
+                }
+                break;
+            }
+            case "b": // 逻辑
+                if (hasValue) {
+                    cell.setCellValue(toBoolean(value));
+                }
+                setFormat(spec, builtin, fa);
+                break;
+            case "e": // 错误
+                if (hasValue) {
+                    cell.setCellErrorValue(FormulaError.VALUE.getCode());
+                }
+                setFormat(spec, builtin, fa);
+                break;
+            case "n": // 数值：数字、以及数据集展开出来的数字文本写成数值（源写成文本，公式无法对其求和），其他保持文本
+                if (hasValue) {
+                    Double number = value instanceof String ? toNumber((String) value) : null;
+                    if (number != null) {
+                        cell.setCellValue(number);
+                    } else {
+                        writeDefault(cell, value);
+                    }
+                }
+                setFormat(spec, builtin, fa);
+                break;
+            case "u":
+            case "g": // 常规
+                if (hasValue) {
+                    writeDefault(cell, value);
+                }
+                setFormat(spec, builtin, fa);
+                break;
+            default:
+                if (hasValue) {
+                    writeDefault(cell, value);
+                }
+                break;
+        }
+    }
+
+    /**
+     * @return 纯十进制数字文本（最多 15 位有效数字，不会丢精度）对应的数值；其他返回 null
+     */
+    private static Double toNumber(String text) {
+        String trimmed = text.trim();
+        if (!trimmed.matches("-?\\d+(\\.\\d+)?") || trimmed.replace("-", "").replace(".", "").length() > 15) {
+            return null;
+        }
+        return Double.valueOf(trimmed);
+    }
+
+    private static void writeDefault(Cell cell, Object value) {
+        if (value instanceof Number) {
+            cell.setCellValue(((Number) value).doubleValue());
+        } else {
+            cell.setCellValue(value.toString());
+        }
+    }
+
+    private static void setFormat(StyleSpec spec, Integer builtin, String fa) {
+        if (builtin != null) {
+            spec.builtinFormat = builtin;
+        } else {
+            spec.customFormat = fa;
+        }
+    }
+
+    private static boolean toBoolean(Object value) {
+        if (value instanceof Boolean) {
+            return (Boolean) value;
+        }
+        if (value instanceof Number) {
+            return ((Number) value).doubleValue() != 0;
+        }
+        return "true".equalsIgnoreCase(String.valueOf(value).trim());
+    }
+
+    /**
+     * 解析日期：优先取显示值 m，其次取 v；含 "-" 按日期时间或日期解析，否则按 Excel 序列值解析，同源
+     */
+    private static Date parseDate(JSONObject v, Object value) {
+        String text = v.get("m") instanceof String ? (String) v.get("m") : "";
+        if (text.isEmpty()) {
+            text = value.toString();
+        }
+        if (text.isEmpty()) {
+            return null;
+        }
+        if (text.contains("-")) {
+            return text.contains(":") ? parseDate("yyyy-MM-dd HH:mm:ss", text) : parseDate("yyyy-MM-dd", text);
+        }
+        try {
+            double serial = Double.parseDouble(text);
+            String formatted = serialToString(serial);
+            return text.contains(".") ? parseDate("yyyy-MM-dd", formatted) : parseDate("yyyy-MM-dd HH:mm:ss", formatted);
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
+
+    private static Date parseDate(String pattern, String text) {
+        try {
+            return new SimpleDateFormat(pattern).parse(text);
+        } catch (ParseException ex) {
+            return null;
+        }
+    }
+
+    private static String serialToString(double serial) {
+        int wholeDays = (int) Math.floor(serial);
+        int millisInDay = (int) ((serial - wholeDays) * 24 * 60 * 60 * 1000L + 0.5);
+        Calendar calendar = new GregorianCalendar();
+        // Excel 认为 1900-02-29 存在：3 月 1 日之前要调整
+        int dayAdjust = wholeDays < 61 ? 0 : -1;
+        calendar.set(1900, 0, wholeDays + dayAdjust, 0, 0, 0);
+        calendar.set(Calendar.MILLISECOND, millisInDay);
+        return new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(calendar.getTime());
+    }
+
+    private static void setFont(StyleSpec spec, JSONObject v) {
+        // ff 字体：数字编号或名称
+        Object ff = v.get("ff");
+        if (ff instanceof Number) {
+            spec.fontName = FONT_NAMES.get(((Number) ff).intValue());
+        } else if (ff instanceof String && !((String) ff).isEmpty()) {
+            Integer index = NumberUtil.isInteger((String) ff) ? Integer.valueOf((String) ff) : null;
+            spec.fontName = index != null && FONT_NAMES.containsKey(index) ? FONT_NAMES.get(index) : (String) ff;
+        }
+        // fc 字体颜色
+        if (v.containsKey("fc")) {
+            int rgb = parseColor(getString(v, "fc"));
+            if (rgb >= 0) {
+                spec.fontColor = rgb;
+            }
+        }
+        if (v.containsKey("bl")) {
+            Integer bl = getInt(v, "bl");
+            spec.bold = bl != null && bl == 1;
+        }
+        if (v.containsKey("it")) {
+            Integer it = getInt(v, "it");
+            spec.italic = it != null && it == 1;
+        }
+        if (v.containsKey("fs")) {
+            Integer fs = getInt(v, "fs");
+            if (fs != null && fs > 0 && fs <= 409) {
+                spec.fontSize = fs.shortValue();
+            }
+        }
+        if (v.containsKey("cl")) {
+            Integer cl = getInt(v, "cl");
+            spec.strike = cl != null && cl == 1;
+        }
+        if (v.containsKey("ul")) {
+            Integer ul = getInt(v, "ul");
+            spec.underline = ul != null && ul == 1;
+        }
+    }
+
+    private static short rotation(int tr) {
+        switch (tr) {
+            case 1:
+                return 45;
+            case 2:
+                return -45;
+            case 3:
+                return 255;
+            case 4:
+                return 90;
+            case 5:
+                return -90;
+            default:
+                return 0;
+        }
+    }
+
+    // ========== 边框 ==========
+
+    /**
+     * 处理 config.borderInfo：rangeType 为 cell 是单个单元格，为 range 是选区
+     */
+    // TODO @AI：方法内注释？方法注释；
+    private static void applyBorders(Sheet sheet, JSONArray borderInfo, Map<Long, Slot> slots) {
+        int[] rangeCellBudget = {MAX_RANGE_BORDER_CELLS};
+        for (int i = 0; i < borderInfo.size(); i++) {
+            JSONObject info = toJson(borderInfo.get(i));
+            if (info == null) {
+                continue;
+            }
+            String rangeType = String.valueOf(info.get("rangeType"));
+            try {
+                if ("cell".equals(rangeType)) {
+                    applyCellBorder(sheet, info, slots);
+                } else if ("range".equals(rangeType)) {
+                    applyRangeBorder(sheet, info, slots, rangeCellBudget);
+                }
+            } catch (RuntimeException ex) { // 边框信息不合法，跳过
+                log.warn("[applyBorders][边框信息({}) 不合法，已忽略：{}]", info, ex.getMessage());
+            }
+        }
+    }
+
+    // TODO @AI：方法内注释？方法注释；
+    private static void applyCellBorder(Sheet sheet, JSONObject info, Map<Long, Slot> slots) {
+        JSONObject value = info.getJSONObject("value");
+        if (value == null) {
+            return;
+        }
+        Integer rowIndex = getInt(value, "row_index");
+        Integer colIndex = getInt(value, "col_index");
+        Slot slot = ensureSlot(sheet, rowIndex, colIndex, slots);
+        if (slot == null) {
+            return;
+        }
+        String[] sides = {"l", "r", "t", "b"};
+        for (int side = 0; side < sides.length; side++) {
+            JSONObject border = value.get(sides[side]) instanceof Map ? value.getJSONObject(sides[side]) : null;
+            if (border == null) {
+                continue;
+            }
+            BorderStyle style = borderStyle(getInt(border, "style"));
+            if (style == null) {
+                continue;
+            }
+            slot.spec.borders[side].style = style;
+            int rgb = parseColor(getString(border, "color"));
+            if (rgb >= 0) {
+                slot.spec.borders[side].color = rgb;
+            }
+        }
+    }
+
+    // TODO @AI：方法内注释？方法注释；
+    private static void applyRangeBorder(Sheet sheet, JSONObject info, Map<Long, Slot> slots, int[] budget) {
+        BorderStyle style = borderStyle(getInt(info, "style"));
+        String borderType = info.getString("borderType");
+        int color = parseColor(info.getString("color"));
+        JSONArray ranges = info.getJSONArray("range");
+        if (borderType == null || ranges == null || ranges.isEmpty()) {
+            return;
+        }
+        JSONObject range = toJson(ranges.get(0));
+        JSONArray rowList = range.getJSONArray("row");
+        JSONArray columnList = range.getJSONArray("column");
+        int firstRow = rowList.getIntValue(0);
+        int lastRow = rowList.getIntValue(rowList.size() - 1);
+        int firstCol = columnList.getIntValue(0);
+        int lastCol = columnList.getIntValue(columnList.size() - 1);
+        for (int row = firstRow; row <= lastRow; row++) {
+            for (int col = firstCol; col <= lastCol; col++) {
+                if (budget[0]-- <= 0) {
+                    return;
+                }
+                Slot slot = ensureSlot(sheet, row, col, slots);
+                if (slot == null) {
+                    continue;
+                }
+                Border[] b = slot.spec.borders; // l, r, t, b
+                if ("border-left".equals(borderType) || "border-all".equals(borderType)) {
+                    b[0].set(style, color);
+                }
+                if ("border-right".equals(borderType) || "border-all".equals(borderType)) {
+                    b[1].set(style, color);
+                }
+                if ("border-top".equals(borderType) || "border-all".equals(borderType)) {
+                    b[2].set(style, color);
+                }
+                if ("border-bottom".equals(borderType) || "border-all".equals(borderType)) {
+                    b[3].set(style, color);
+                }
+                if ("border-outside".equals(borderType)) {
+                    if (row == firstRow) {
+                        b[2].set(style, color);
+                    }
+                    if (col == firstCol) {
+                        b[0].set(style, color);
+                    }
+                    if (row == lastRow) {
+                        b[3].set(style, color);
+                    }
+                    if (col == lastCol) {
+                        b[1].set(style, color);
+                    }
+                }
+                if (("border-horizontal".equals(borderType) || "border-inside".equals(borderType)) && row < lastRow) {
+                    b[3].set(style, color); // 内部横线
+                }
+                if (("border-vertical".equals(borderType) || "border-inside".equals(borderType)) && col < lastCol) {
+                    b[1].set(style, color); // 内部竖线
+                }
+                if ("border-none".equals(borderType)) {
+                    for (Border border : b) {
+                        border.style = BorderStyle.NONE;
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * 取得（必要时创建）指定位置的单元格和样式规格；源会直接改单元格的共用样式，这里改单元格自己的规格
+     */
+    // TODO @AI：方法内注释？方法注释；
+    private static Slot ensureSlot(Sheet sheet, Integer rowIndex, Integer colIndex, Map<Long, Slot> slots) {
+        if (rowIndex == null || colIndex == null || rowIndex < 0 || rowIndex > MAX_ROW_INDEX
+                || colIndex < 0 || colIndex > MAX_COLUMN_INDEX) {
+            return null;
+        }
+        long key = slotKey(rowIndex, colIndex);
+        Slot slot = slots.get(key);
+        if (slot != null) {
+            return slot;
+        }
+        Row row = sheet.getRow(rowIndex);
+        if (row == null) {
+            row = sheet.createRow(rowIndex);
+        }
+        Cell cell = row.getCell(colIndex);
+        if (cell == null) {
+            cell = row.createCell(colIndex);
+        }
+        slot = new Slot(cell, new StyleSpec());
+        slots.put(key, slot);
+        return slot;
+    }
+
+    // TODO @AI：方法内注释？方法注释；
+    private static BorderStyle borderStyle(Integer code) {
+        if (code == null) {
+            return null;
+        }
+        try {
+            return BorderStyle.valueOf(code.shortValue());
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
+    }
+
+    // ========== 列宽、行高 ==========
+
+    // TODO @AI：方法内注释？方法注释；
+    private static void setColumnAndRow(JSONObject config, Sheet sheet) {
+        if (config.get("columnlen") instanceof Map) {
+            JSONObject columnLen = config.getJSONObject("columnlen");
+            for (String k : columnLen.keySet()) {
+                Integer col = toInt(k);
+                Integer len = toInt(columnLen.get(k));
+                if (col != null && len != null && col >= 0 && col <= MAX_COLUMN_INDEX) {
+                    // 同源：像素值乘以 32 近似为列宽单位
+                    sheet.setColumnWidth(col, Math.max(0, Math.min(len * 32, MAX_COLUMN_WIDTH)));
+                }
+            }
+        }
+        if (config.get("rowlen") instanceof Map) {
+            JSONObject rowLen = config.getJSONObject("rowlen");
+            for (String k : rowLen.keySet()) {
+                Integer rowIndex = toInt(k);
+                Integer len = toInt(rowLen.get(k));
+                if (rowIndex != null && len != null && len > 0) {
+                    Row row = sheet.getRow(rowIndex);
+                    if (row != null) {
+                        row.setHeightInPoints(Math.min(len, 409));
+                    }
+                }
+            }
+        }
+    }
+
+    // ========== 取值工具 ==========
+
+    /**
+     * @return 颜色的 RGB 值；无法解析返回 -1。支持 #rgb、#rrggbb、#aarrggbb、rrggbb、rgb(r, g, b)、rgba(r, g, b, a)
+     */
+    // TODO @AI：方法内注释？方法注释；
+    static int parseColor(String text) {
+        if (StrUtil.isBlank(text)) {
+            return -1;
+        }
+        String s = text.trim().toLowerCase();
+        try {
+            if (s.startsWith("rgb")) {
+                String[] parts = s.substring(s.indexOf('(') + 1, s.indexOf(')')).split(",");
+                if (parts.length < 3) {
+                    return -1;
+                }
+                int r = Integer.parseInt(parts[0].trim());
+                int g = Integer.parseInt(parts[1].trim());
+                int b = Integer.parseInt(parts[2].trim());
+                if (r < 0 || r > 255 || g < 0 || g > 255 || b < 0 || b > 255) {
+                    return -1;
+                }
+                return (r << 16) | (g << 8) | b;
+            }
+            if (s.startsWith("#")) {
+                s = s.substring(1);
+            }
+            if (s.length() == 3) {
+                s = "" + s.charAt(0) + s.charAt(0) + s.charAt(1) + s.charAt(1) + s.charAt(2) + s.charAt(2);
+            } else if (s.length() == 8) {
+                s = s.substring(2);
+            }
+            return s.length() == 6 ? Integer.parseInt(s, 16) : -1;
+        } catch (RuntimeException ex) {
+            return -1;
+        }
+    }
+
+    // TODO @AI：方法内注释？方法注释；
+    private static JSONObject toJson(Object obj) {
+        if (obj instanceof JSONObject) {
+            return (JSONObject) obj;
+        }
+        if (obj instanceof Map) {
+            return new JSONObject((Map<String, Object>) obj);
+        }
+        return null;
+    }
+
+    // TODO @AI：方法内注释？方法注释；
+    private static String getString(JSONObject object, String key) {
+        Object value = object.get(key);
+        return value instanceof String ? (String) value : null;
+    }
+
+    /**
+     * 没有、无法转换返回 null；兼容 "12px"、"12.0"
+     */
+    // TODO @AI：方法内注释？方法注释；
+    private static Integer getInt(JSONObject object, String key) {
+        return toInt(object.get(key));
+    }
+
+    // TODO @AI：方法内注释？方法注释；
+    private static Integer toInt(Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof Number) {
+            return ((Number) value).intValue();
+        }
+        try {
+            return (int) Double.parseDouble(value.toString().replace("px", "").trim());
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
+
+    // TODO @AI：方法内注释？方法注释；
+    private static long slotKey(int row, int col) {
+        return row * 16384L + col;
+    }
+
+    // ========== 样式 ==========
+
+    // TODO @AI：方法内注释？方法注释；
+    // TODO @AI：lombok？
+    private static final class Slot {
+
+        private final Cell cell;
+        private final StyleSpec spec;
+
+        private Slot(Cell cell, StyleSpec spec) {
+            this.cell = cell;
+            this.spec = spec;
+        }
+
+    }
+
+    // TODO @AI：方法内注释？方法注释；
+    // TODO @AI：lombok？
+    private static final class Border {
+
+        private BorderStyle style;
+        private int color = -1;
+
+        private void set(BorderStyle style, int color) {
+            if (style != null) {
+                this.style = style;
+            }
+            if (color >= 0) {
+                this.color = color;
+            }
+        }
+
+    }
+
+    /**
+     * 一个单元格的样式规格；规格相同的单元格共用一个 POI 样式
+     */
+    // TODO @AI：方法内注释？方法注释；
+    // TODO @AI：lombok？
+    private static final class StyleSpec {
+
+        private Integer builtinFormat;
+        private String customFormat;
+        private String fontName;
+        private int fontColor = -1;
+        private boolean bold;
+        private boolean italic;
+        private boolean strike;
+        private boolean underline;
+        private Short fontSize;
+        private int bg = -1;
+        private VerticalAlignment vertical;
+        private HorizontalAlignment horizontal;
+        private Short rotation;
+        private Boolean wrap;
+        private final Border[] borders = {new Border(), new Border(), new Border(), new Border()}; // l, r, t, b
+
+        private String key() {
+            StringBuilder sb = new StringBuilder();
+            sb.append(builtinFormat).append('|').append(customFormat).append('|');
+            sb.append(fontKey()).append('|').append(bg).append('|').append(vertical).append('|').append(horizontal)
+                    .append('|').append(rotation).append('|').append(wrap);
+            for (Border border : borders) {
+                sb.append('|').append(border.style).append(':').append(border.color);
+            }
+            return sb.toString();
+        }
+
+        private String fontKey() {
+            return fontName + "," + fontColor + "," + bold + "," + italic + "," + strike + "," + underline + "," + fontSize;
+        }
+
+    }
+
+    // TODO @AI：方法内注释？方法注释；
+    // TODO @AI：lombok？
+    private static final class Context {
+
+        private final XSSFWorkbook wb;
+        private final DataFormat dataFormat;
+        private final Map<String, XSSFFont> fonts = new HashMap<>();
+        private final Map<String, XSSFCellStyle> styles = new HashMap<>();
+        /**
+         * 单元格没有指定水平对齐时使用的对齐方式
+         */
+        private HorizontalAlignment implicitHorizontal = HorizontalAlignment.LEFT;
+
+        private Context(XSSFWorkbook wb) {
+            this.wb = wb;
+            this.dataFormat = wb.createDataFormat();
+        }
+
+        private XSSFCellStyle getStyle(StyleSpec spec) {
+            return styles.computeIfAbsent(spec.key(), k -> createStyle(spec));
+        }
+
+        private XSSFCellStyle createStyle(StyleSpec spec) {
+            XSSFCellStyle style = wb.createCellStyle();
+            style.setFont(fonts.computeIfAbsent(spec.fontKey(), k -> createFont(spec)));
+            if (spec.customFormat != null) {
+                style.setDataFormat(dataFormat.getFormat(spec.customFormat));
+            } else if (spec.builtinFormat != null) {
+                style.setDataFormat(spec.builtinFormat.shortValue());
+            }
+            if (spec.bg >= 0) {
+                style.setFillForegroundColor(color(spec.bg));
+                style.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+            }
+            if (spec.vertical != null) {
+                style.setVerticalAlignment(spec.vertical);
+            }
+            if (spec.horizontal != null) {
+                style.setAlignment(spec.horizontal);
+            }
+            if (spec.rotation != null) {
+                style.setRotation(spec.rotation);
+            }
+            if (spec.wrap != null) {
+                style.setWrapText(spec.wrap);
+            }
+            Border[] b = spec.borders;
+            if (b[0].style != null) {
+                style.setBorderLeft(b[0].style);
+                if (b[0].color >= 0) {
+                    style.setLeftBorderColor(color(b[0].color));
+                }
+            }
+            if (b[1].style != null) {
+                style.setBorderRight(b[1].style);
+                if (b[1].color >= 0) {
+                    style.setRightBorderColor(color(b[1].color));
+                }
+            }
+            if (b[2].style != null) {
+                style.setBorderTop(b[2].style);
+                if (b[2].color >= 0) {
+                    style.setTopBorderColor(color(b[2].color));
+                }
+            }
+            if (b[3].style != null) {
+                style.setBorderBottom(b[3].style);
+                if (b[3].color >= 0) {
+                    style.setBottomBorderColor(color(b[3].color));
+                }
+            }
+            return style;
+        }
+
+        private XSSFFont createFont(StyleSpec spec) {
+            XSSFFont font = wb.createFont();
+            if (spec.fontName != null) {
+                font.setFontName(spec.fontName);
+            }
+            if (spec.fontColor >= 0) {
+                font.setColor(color(spec.fontColor));
+            }
+            font.setBold(spec.bold);
+            font.setItalic(spec.italic);
+            if (spec.fontSize != null) {
+                font.setFontHeightInPoints(spec.fontSize);
+            }
+            font.setStrikeout(spec.strike);
+            if (spec.underline) {
+                font.setUnderline(Font.U_SINGLE);
+            }
+            return font;
+        }
+
+        private static XSSFColor color(int rgb) {
+            return new XSSFColor(new byte[]{(byte) (rgb >> 16), (byte) (rgb >> 8), (byte) rgb}, null);
+        }
+
+    }
+
+}
