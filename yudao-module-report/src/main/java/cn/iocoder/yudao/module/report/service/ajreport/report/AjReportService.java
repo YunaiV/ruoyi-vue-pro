@@ -54,6 +54,16 @@ public interface AjReportService {
      */
     AjReportDO getReportByCode(String reportCode);
 
+    // TODO @AI：是否必须？非必要不要加锁，简化一些；
+    /**
+     * 获得报表，并锁定报表行（SELECT ... FOR UPDATE），锁持有到调用方的事务结束
+     *
+     * 必须在调用方的事务内调用：大屏保存、导入用它让同一报表的写入串行执行
+     *
+     * @return 报表；不存在返回 null
+     */
+    AjReportDO getReportByCodeForUpdate(String reportCode);
+
     PageResult<AjReportDO> getReportPage(AjReportPageReqVO pageReqVO);
 
     /**

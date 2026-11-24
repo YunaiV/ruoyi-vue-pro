@@ -17,7 +17,6 @@ import cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperti
 import cn.iocoder.yudao.module.report.framework.ajreport.core.share.AjShareTokenService;
 import cn.iocoder.yudao.module.report.service.ajreport.dashboard.AjDashboardService;
 import cn.iocoder.yudao.module.report.service.ajreport.report.AjReportService;
-import com.alibaba.fastjson.JSONObject;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 
@@ -25,6 +24,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -128,7 +128,7 @@ public class AjShareAccessServiceImpl implements AjShareAccessService {
     }
 
     @Override
-    public List<JSONObject> getDashboardData(String accessToken, AjDashboardChartReqVO reqVO) {
+    public List<Map<String, Object>> getDashboardData(String accessToken, AjDashboardChartReqVO reqVO) {
         // 1.1 校验访问令牌
         AjShareDO share = validateAccess(accessToken, AjReportTypeEnum.SCREEN.getType());
         // 1.2 校验数据集：必须是该报表已保存组件引用的数据集
@@ -138,7 +138,7 @@ public class AjShareAccessServiceImpl implements AjShareAccessService {
         }
 
         // 2. 取数
-        return dashboardService.getChartData(reqVO);
+        return dashboardService.getChartDataList(reqVO);
     }
 
     /**

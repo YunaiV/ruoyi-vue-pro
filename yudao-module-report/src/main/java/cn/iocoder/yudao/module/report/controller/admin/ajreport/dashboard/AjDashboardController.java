@@ -1,16 +1,18 @@
 package cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard;
 
+import cn.hutool.core.io.IoUtil;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
-import cn.iocoder.yudao.framework.common.util.servlet.ServletUtils;
+import cn.iocoder.yudao.framework.common.util.http.HttpUtils;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.AjDashboardChartReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.AjDashboardObjectVO;
 import cn.iocoder.yudao.module.report.service.ajreport.dashboard.AjDashboardService;
-import com.alibaba.fastjson.JSONObject;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
@@ -19,12 +21,10 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 
-/**
- * @author 芋道源码
- */
 @Tag(name = "管理后台 - AJ 大屏")
 @RestController
 @RequestMapping("/report/aj/dashboard")
@@ -45,15 +45,15 @@ public class AjDashboardController {
     @PostMapping("/save")
     @Operation(summary = "保存 AJ 大屏设计", description = "整组替换该报表的全部组件；带主表版本号做乐观锁，返回保存后的版本号")
     @PreAuthorize("@ss.hasPermission('report:aj-dashboard:design')")
-    public CommonResult<Integer> saveDashboard(@RequestBody AjDashboardObjectVO objectVO) {
+    public CommonResult<Integer> saveDashboard(@Valid @RequestBody AjDashboardObjectVO objectVO) {
         return success(dashboardService.saveDashboard(objectVO));
     }
 
     @PostMapping("/get-data")
     @Operation(summary = "获取 AJ 大屏单个图层的数据", description = "返回数据行数组（同源）")
     @PreAuthorize("@ss.hasAnyPermissions('report:aj-dashboard:query', 'report:aj-dashboard:design')")
-    public CommonResult<List<JSONObject>> getChartData(@RequestBody AjDashboardChartReqVO reqVO) {
-        return success(dashboardService.getChartData(reqVO));
+    public CommonResult<List<Map<String, Object>>> getChartData(@RequestBody AjDashboardChartReqVO reqVO) {
+        return success(dashboardService.getChartDataList(reqVO));
     }
 
     @GetMapping("/export")
@@ -65,7 +65,11 @@ public class AjDashboardController {
                                 @RequestParam(value = "showDataSet", required = false, defaultValue = "1") Integer showDataSet,
                                 HttpServletResponse response) throws IOException {
         byte[] content = dashboardService.exportDashboard(reportCode, showDataSet);
-        ServletUtils.writeAttachment(response, reportCode + ".zip", content);
+        // 先设置响应头再写内容：内容超过响应缓冲区时会先提交响应，之后再设置的响应头不生效
+        response.setContentType(MediaType.APPLICATION_OCTET_STREAM_VALUE);
+        response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment;filename=" + HttpUtils.encodeUtf8(reportCode + ".zip"));
+        response.setContentLength(content.length);
+        IoUtil.write(response.getOutputStream(), false, content);
     }
 
     @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

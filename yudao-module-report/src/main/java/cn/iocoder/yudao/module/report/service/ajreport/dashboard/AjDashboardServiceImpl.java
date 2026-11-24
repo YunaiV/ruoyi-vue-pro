@@ -1,30 +1,34 @@
 package cn.iocoder.yudao.module.report.service.ajreport.dashboard;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.date.DateUtil;
+import cn.hutool.core.compress.ZipWriter;
 import cn.hutool.core.io.FileUtil;
+import cn.hutool.core.io.IORuntimeException;
+import cn.hutool.core.io.IoUtil;
+import cn.hutool.core.lang.mutable.MutableLong;
 import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.security.core.service.SecurityFrameworkService;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
-import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.*;
+import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.AjDashboardChartReqVO;
+import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.AjDashboardObjectVO;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.dashboard.AjDashboardDO;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.dashboard.AjDashboardWidgetDO;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.report.AjReportDO;
 import cn.iocoder.yudao.module.report.dal.mysql.ajreport.dashboard.AjDashboardMapper;
 import cn.iocoder.yudao.module.report.dal.mysql.ajreport.dashboard.AjDashboardWidgetMapper;
-import cn.iocoder.yudao.module.report.dal.mysql.ajreport.report.AjReportMapper;
+import cn.iocoder.yudao.module.report.enums.ajreport.dashboard.AjDashboardImageWidgetEnum;
+import cn.iocoder.yudao.module.report.enums.ajreport.dashboard.AjDashboardTimeLineEnum;
 import cn.iocoder.yudao.module.report.enums.ajreport.report.AjReportTypeEnum;
-import cn.iocoder.yudao.module.report.service.ajreport.dashboard.AjDashboardImageReader.Image;
 import cn.iocoder.yudao.module.report.service.ajreport.dashboard.AjDashboardZipUtils.ZipContent;
-import cn.iocoder.yudao.module.report.service.ajreport.dashboard.chart.AjChartStrategy;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.AjDataSetDefinitionBO;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.AjDataSetService;
 import cn.iocoder.yudao.module.report.service.ajreport.report.AjReportService;
 import com.alibaba.fastjson.JSON;
-import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -37,48 +41,48 @@ import com.fasterxml.jackson.databind.type.LogicalType;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.starter.annotation.LogRecord;
 import jakarta.annotation.Resource;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validator;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.text.ParseException;
-import java.text.SimpleDateFormat;
+import java.time.DateTimeException;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.ResolverStyle;
 import java.util.*;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipOutputStream;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.*;
 import static cn.iocoder.yudao.module.report.enums.LogRecordConstants.*;
 import static cn.iocoder.yudao.module.report.enums.PermissionConstants.AJ_DATA_SET_CREATE;
 import static cn.iocoder.yudao.module.report.enums.PermissionConstants.AJ_DATA_SET_SCRIPT;
 import static cn.iocoder.yudao.module.report.service.ajreport.dashboard.AjDashboardZipUtils.*;
 
-// TODO @AI：beanutils；
+// TODO @AI：beanutils；DONE：大屏主记录的 DO、VO 互转改用 BeanUtils.toBean
 /**
  * AJ 大屏 Service 实现类，移植自 AJ-Report 的 ReportDashboardServiceImpl
  *
  * 与源的差异：
- * 1. 保存前校验报表存在且类型是大屏；各字符串按原列长度校验 TODO @AI：这个差异，有什么么？
+ * 1. 保存前校验报表存在且类型是大屏 TODO @AI：这个差异，有什么么？DONE：源保存时不查报表，任意编码（包括不存在的、Excel 报表的）都能写入大屏数据；这里保存、导入、导出都先校验。原先各字符串按列长度的手工校验改为 VO 的 @Size 等校验注解，保存、导入共用
  * 2. 时间轴补全：数据为空、起止时间不合法、起点晚于终点、点数超过 {@link #MAX_TIMELINE_POINTS} 时原样返回数据
- *    （源在这些情况下抛下标越界或死循环）  TODO @AI：这个差异，有什么么？
+ *    （源在这些情况下抛下标越界或死循环）  TODO @AI：这个差异，有什么么？DONE：源取 data.get(0) 时数据为空抛下标越界；时间解析失败得到 null 后抛空指针；先加一步再比较终点，起点晚于终点、或起止在同一天（月、年）时永远比不到终点，死循环直到内存溢出。这里先比较再加，并设上限
  * 3. 导出：图片只读取属于宿主文件服务的地址；导出的 JSON 里这类图片地址改写为 image/&lt;36 位编号&gt;（源导入时按地址末尾 36 位匹配）；
- *    可附带数据集定义 dataset.json；下载次数同步加一  TODO @AI：这个差异，有什么么？
- * 4. 导入：限制条目数和大小、拒绝路径穿越、校验文件类型；图片重新上传宿主文件服务；带数据集定义时校验导入人的权限  TODO @AI：这个差异，有什么么？
- * 5. 图表策略按竖线拆分后精确匹配图表类型（源用字符串 contains）  TODO @AI：这个差异，有什么么？
- * 6. 设计器保存带主表版本号做乐观锁（源不校验）；保存、导入时锁定报表行，保证一个报表编码只有一条未删除的大屏；
- *    组件整组替换为先逻辑删除再插入 TODO @AI：折行去掉噢；
+ *    可附带数据集定义 dataset.json；下载次数同步加一  TODO @AI：这个差异，有什么么？DONE：源只导出以自身下载地址为前缀的图片，文件名就是地址末尾的 36 位文件编号，JSON 里地址原样保留；宿主文件服务的地址不带这种编号，所以改写为 image/&lt;UUID&gt;，本项目和源导入时都能按它找到 ZIP 里的图片。dataset.json 是本项目加的，换环境导入后组件仍能取数，源导入时会忽略。源的下载次数是异步累加，这里同步累加，导出失败不计数
+ * 4. 导入：限制条目数和大小、拒绝路径穿越、校验文件类型；图片重新上传宿主文件服务；带数据集定义时校验导入人的权限  TODO @AI：这个差异，有什么么？DONE：源按条目名直接解压到磁盘，没有条目数、大小、路径校验，有 ZIP 炸弹和路径穿越风险；图片重新上传是因为宿主没有源的文件表；数据集定义里有 SQL、脚本，导入等同新建数据集，所以要求数据集的新建权限，含脚本时还要脚本权限
+ * 5. 图表取数直接返回补全时间轴后的数据，不再经过图表策略  TODO @AI：这个差异，有什么么？DONE：源的 getChartData 同样直接返回 buildTimeLine 的结果，按图表类型取策略的调用在源里是注释掉的，4 个策略也都原样返回数据；所以图表策略一并删除，前端按图表类型整形
+ * 6. 设计器保存带主表版本号做乐观锁（源不校验）；保存、导入时锁定报表行，保证一个报表编码只有一条未删除的大屏；组件整组替换为先逻辑删除再插入 TODO @AI：折行去掉噢；DONE
  *
  * @author 芋道源码
  */
@@ -90,40 +94,38 @@ public class AjDashboardServiceImpl implements AjDashboardService {
     /**
      * 时间轴最多补全的点数
      */
-    // TODO @AI：是对齐 aj 的么？还是我们自己加的设定？
+    // TODO @AI：如果是本项目加的。去掉这块逻辑；不过度；
+    // TODO @AI：是对齐 aj 的么？还是我们自己加的设定？DONE：本项目加的。源没有上限，区间过大时一直补全到内存溢出；10000 个点按天约 27 年、按小时约 14 个月，超过时原样返回数据
     static final int MAX_TIMELINE_POINTS = 10000;
+    /**
+     * 时间轴起止时间的格式：严格解析，2024-02-30 这类不存在的日期视为不合法，不自动修正
+     */
+    private static final DateTimeFormatter TIME_LINE_RANGE_FORMATTER = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss")
+            .withResolverStyle(ResolverStyle.STRICT);
 
-    // TODO @AI：这个是不是应该放到一个枚举类里？
-    private static final String WIDGET_IMAGE = "widget-image";
     /**
      * 大屏背景图：接口、库里叫 backgroundImageUrl，导入导出文件沿用 AJ-Report 的 backgroundImage
      */
     private static final String KEY_BACKGROUND_IMAGE_URL = "backgroundImageUrl";
     private static final String AJ_KEY_BACKGROUND_IMAGE = "backgroundImage";
-    private static final String KEY_IMAGE_ADDRESS = "imageAdress"; // 源前端的拼写
     /**
-     * 轮播图片组件：源里未启用，迁入时补齐为 image1 ~ image6 六个图片槽位，导出、导入时与图片组件一样处理
+     * 背景图地址在 AjDashboardObjectVO 校验结果里的属性路径
      */
-    // TODO @AI：这个是不是应该放到一个枚举类里？
-    private static final String WIDGET_SLIDER = "widget-slider";
-    // TODO @AI：这个是不是应该放到一个枚举类里？
-    private static final int SLIDER_IMAGE_COUNT = 6;
+    private static final String BACKGROUND_IMAGE_URL_PATH = "dashboard." + KEY_BACKGROUND_IMAGE_URL;
 
-    // TODO @AI：这些 key，是不是有地方枚举噢？还有其它类似的，是不是也要弄下？
     private static final String KEY_SET_CODE = "setCode";
     private static final String KEY_DATA_TYPE = "dataType";
     private static final String STATIC_DATA = "staticData";
 
-    // TODO @AI:IMAGE_URL_PREFIX 具体是啥？
+    /**
+     * 导出 JSON 里图片地址的前缀：图片打进 ZIP 的 image 目录，地址改写为 image/&lt;图片编号&gt;，导入时按编号找到图片重新上传
+     */
     private static final String IMAGE_URL_PREFIX = IMAGE_DIR + "/";
-    // TODO @AI：uuid 目前是不是没必要写一个长度？
-    private static final int UUID_LENGTH = 36;
 
     /**
      * dataset.json 的读取器：独立于宿主 Web 的 ObjectMapper，不做 XSS 等请求字符串清理，SQL、脚本等文本逐字保留；
      * 类型严格：不做字符串与数字、布尔之间的转换，小数不截断成整数，末尾不能有多余内容
      */
-    // TODO @AI：可以使用我们自己的 jsonutils 里么？是不是全局声明一个 bean 噢？
     private static final ObjectReader DATA_SET_JSON_READER = JsonMapper.builder()
             .disable(MapperFeature.ALLOW_COERCION_OF_SCALARS)
             .disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
@@ -134,7 +136,6 @@ public class AjDashboardServiceImpl implements AjDashboardService {
                     .setCoercion(CoercionInputShape.Boolean, CoercionAction.Fail))
             .build().readerFor(new TypeReference<List<AjDataSetDefinitionBO>>() {});
 
-    // TODO @AI：跨模块，不要调用对方的 mapper，只调用 service；
     @Resource
     private AjDashboardMapper dashboardMapper;
     @Resource
@@ -142,8 +143,6 @@ public class AjDashboardServiceImpl implements AjDashboardService {
 
     @Resource
     private AjReportService reportService;
-    @Resource
-    private AjReportMapper reportMapper;
     @Resource
     private AjDataSetService dataSetService;
     @Resource
@@ -155,69 +154,43 @@ public class AjDashboardServiceImpl implements AjDashboardService {
     @Resource
     private AjDashboardImageReader imageReader;
 
-    @Autowired
-    private List<AjChartStrategy> chartStrategies;
+    @Resource
+    private Validator validator;
 
-    // TODO @AI：方法内注释；
     @Override
     public AjDashboardObjectVO getDashboard(String reportCode) {
+        // 1. 查询大屏主记录：没有保存过设计时返回空对象，前端按新大屏处理
         AjDashboardObjectVO result = new AjDashboardObjectVO();
         AjDashboardDO dashboard = StrUtil.isEmpty(reportCode) ? null : dashboardMapper.selectByReportCode(reportCode);
         if (dashboard == null) {
             return result;
         }
-        AjDashboardObjectVO.Dashboard dashboardVO = convertDashboard(dashboard);
-        List<AjDashboardObjectVO.Widget> widgets = new ArrayList<>();
-        for (AjDashboardWidgetDO widget : dashboardWidgetMapper.selectListByReportCode(reportCode)) {
-            widgets.add(convertWidget(widget));
-        }
-        dashboardVO.setWidgets(widgets);
-        result.setDashboard(dashboardVO);
-        result.setReportCode(reportCode);
-        return result;
+
+        // 2. 查询组件并拼接：组件放在 dashboard.widgets 里，同 AJ-Report 的详情接口
+        List<AjDashboardWidgetDO> widgets = dashboardWidgetMapper.selectListByReportCode(reportCode);
+        return result.setReportCode(reportCode).setDashboard(buildDashboard(dashboard, widgets));
     }
 
-    // TODO @AI：build；
-    // TODO @AI：链式调用；
-    private static AjDashboardObjectVO.Dashboard convertDashboard(AjDashboardDO dashboard) {
-        AjDashboardObjectVO.Dashboard vo = new AjDashboardObjectVO.Dashboard();
-        vo.setId(dashboard.getId());
-        vo.setCreateTime(toDate(dashboard.getCreateTime()));
-        vo.setUpdateTime(toDate(dashboard.getUpdateTime()));
-        vo.setVersion(dashboard.getVersion());
-        vo.setReportCode(dashboard.getReportCode());
-        vo.setTitle(dashboard.getTitle());
-        vo.setWidth(dashboard.getWidth());
-        vo.setHeight(dashboard.getHeight());
-        vo.setBackgroundColor(dashboard.getBackgroundColor());
-        vo.setBackgroundImageUrl(dashboard.getBackgroundImageUrl());
-        vo.setPresetLine(dashboard.getPresetLine());
-        vo.setRefreshSeconds(dashboard.getRefreshSeconds());
-        return vo;
+    // TODO @AI：build；DONE
+    private static AjDashboardObjectVO.Dashboard buildDashboard(AjDashboardDO dashboard, List<AjDashboardWidgetDO> widgets) {
+        return BeanUtils.toBean(dashboard, AjDashboardObjectVO.Dashboard.class)
+                .setWidgets(convertList(widgets, AjDashboardServiceImpl::buildWidget));
     }
 
-    // TODO @AI：是不是 localdateutils 有了了？另外，我们应该都尽量使用 LocalDateTime；
-    private static Date toDate(LocalDateTime time) {
-        return time == null ? null : DateUtil.date(time);
+    private static AjDashboardObjectVO.Widget buildWidget(AjDashboardWidgetDO widget) {
+        AjDashboardObjectVO.WidgetValue value = new AjDashboardObjectVO.WidgetValue()
+                .setSetup(parseObjectOrEmpty(widget.getSetup())).setData(parseObjectOrEmpty(widget.getData()))
+                .setPosition(parseObjectOrEmpty(widget.getPosition())).setCollapse(parseObjectOrEmpty(widget.getCollapse()));
+        return new AjDashboardObjectVO.Widget().setType(widget.getType()).setValue(value)
+                .setOptions(StrUtil.isNotBlank(widget.getOptions()) ? JSONObject.parseObject(widget.getOptions()) : null);
     }
 
-    // TODO @AI：buildXXX；链式调用；
-    private static AjDashboardObjectVO.Widget convertWidget(AjDashboardWidgetDO widget) {
-        AjDashboardObjectVO.WidgetValue value = new AjDashboardObjectVO.WidgetValue();
-        value.setSetup(parseObjectOrEmpty(widget.getSetup()));
-        value.setData(parseObjectOrEmpty(widget.getData()));
-        value.setPosition(parseObjectOrEmpty(widget.getPosition()));
-        value.setCollapse(parseObjectOrEmpty(widget.getCollapse()));
-        AjDashboardObjectVO.Widget vo = new AjDashboardObjectVO.Widget();
-        vo.setType(widget.getType());
-        vo.setValue(value);
-        vo.setOptions(StrUtil.isNotBlank(widget.getOptions()) ? JSONObject.parseObject(widget.getOptions()) : null);
-        return vo;
-    }
-
-    // TODO @AI：有一些 josnutils 或者啥？
     private static JSONObject parseObjectOrEmpty(String json) {
         return StrUtil.isNotBlank(json) ? JSONObject.parseObject(json) : new JSONObject();
+    }
+
+    private static String toJsonStringOrEmpty(Object value) {
+        return value != null ? JSONObject.toJSONString(value) : "";
     }
 
     @Override
@@ -226,7 +199,7 @@ public class AjDashboardServiceImpl implements AjDashboardService {
             success = AJ_DASHBOARD_SAVE_SUCCESS)
     public Integer saveDashboard(AjDashboardObjectVO objectVO) {
         LogRecordContext.putVariable("report", reportService.getReportByCode(objectVO.getReportCode()));
-        return doSaveDashboard(objectVO, true);
+        return saveDashboard0(objectVO, true);
     }
 
     /**
@@ -235,37 +208,16 @@ public class AjDashboardServiceImpl implements AjDashboardService {
      * @param checkVersion 是否校验请求里的版本号：设计器保存为 true；导入为 false，按库里当前版本覆盖
      * @return 保存后的大屏版本号
      */
-    // TODO @AI：xxx0 更符合项目的风格噢；
-    // TODO @AI：validator 不要校验噢；
     // TODO @AI：要拆成 create 和 update 两个么（先讨论，再修改；）
-    private Integer doSaveDashboard(AjDashboardObjectVO objectVO, boolean checkVersion) {
-        // 1.1 校验报表编码，锁定报表行：同一报表的保存、导入串行执行，没有唯一索引也只会有一条未删除的大屏
+    private Integer saveDashboard0(AjDashboardObjectVO objectVO, boolean checkVersion) {
+        // 1. 锁定报表行并校验报表存在且是大屏：同一报表的保存、导入串行执行，没有唯一索引也只会有一条未删除的大屏
         String reportCode = objectVO.getReportCode();
-        validateReportCode(reportCode);
-        lockDashboardReport(reportCode);
-        // 1.2 校验大屏、组件及字段长度
-        AjDashboardObjectVO.Dashboard dashboardVO = objectVO.getDashboard();
-        if (dashboardVO == null) {
-            throw exception(AJ_PARAM_REQUIRED, "dashboard");
-        }
-        List<AjDashboardObjectVO.Widget> widgets = objectVO.getWidgets();
-        if (widgets == null) {
-            throw exception(AJ_PARAM_REQUIRED, "widgets");
-        }
-        validateLength(dashboardVO.getTitle(), "title", 254);
-        validateLength(dashboardVO.getBackgroundColor(), "backgroundColor", 24);
-        validateLength(dashboardVO.getBackgroundImageUrl(), "backgroundImageUrl", 254);
-        validateLength(dashboardVO.getPresetLine(), "presetLine", 4096);
-        for (AjDashboardObjectVO.Widget widget : widgets) {
-            validateLength(widget.getType(), "type", 50);
-        }
+        validateDashboardReport(reportService.getReportByCodeForUpdate(reportCode), reportCode);
 
-        // 2.1 更新或新建大屏主记录：更新带乐观锁，版本号不一致时不更新
-        // TODO @AI：beanutils tobean；
-        AjDashboardDO dashboard = new AjDashboardDO().setReportCode(reportCode)
-                .setTitle(dashboardVO.getTitle()).setWidth(dashboardVO.getWidth()).setHeight(dashboardVO.getHeight())
-                .setBackgroundColor(dashboardVO.getBackgroundColor()).setBackgroundImageUrl(dashboardVO.getBackgroundImageUrl())
-                .setPresetLine(dashboardVO.getPresetLine()).setRefreshSeconds(dashboardVO.getRefreshSeconds());
+        // 2.1 更新或新建大屏主记录：更新带乐观锁，版本号不一致时不更新；编号、版本号、创建更新时间不取请求里的
+        AjDashboardObjectVO.Dashboard dashboardVO = objectVO.getDashboard();
+        AjDashboardDO dashboard = BeanUtils.toBean(dashboardVO, AjDashboardDO.class, o -> o.setId(null).setVersion(null)
+                .setReportCode(reportCode).setCreateTime(null).setUpdateTime(null));
         AjDashboardDO existing = dashboardMapper.selectByReportCode(reportCode);
         Integer version = checkVersion ? dashboardVO.getVersion() : (existing != null ? existing.getVersion() : null);
         if (existing == null) {
@@ -284,221 +236,134 @@ public class AjDashboardServiceImpl implements AjDashboardService {
         }
 
         // 2.2 整组替换组件：先逻辑删除该报表的全部组件，再插入；组件不单独做版本校验，由主记录的版本号保护
+        List<AjDashboardObjectVO.Widget> widgets = objectVO.getWidgets();
         dashboardWidgetMapper.deleteByReportCode(reportCode);
         List<AjDashboardWidgetDO> widgetDOs = new ArrayList<>(widgets.size());
         for (int i = 0; i < widgets.size(); i++) {
-            AjDashboardObjectVO.Widget widget = widgets.get(i);
-            AjDashboardObjectVO.WidgetValue value = widget.getValue() != null ? widget.getValue()
-                    : new AjDashboardObjectVO.WidgetValue();
-            widgetDOs.add(new AjDashboardWidgetDO().setReportCode(reportCode).setType(widget.getType())
-                    .setSetup(value.getSetup() != null ? JSONObject.toJSONString(value.getSetup()) : "")
-                    .setData(value.getData() != null ? JSONObject.toJSONString(value.getData()) : "")
-                    .setPosition(value.getPosition() != null ? JSONObject.toJSONString(value.getPosition()) : "")
-                    .setCollapse(value.getCollapse() != null ? JSONObject.toJSONString(value.getCollapse()) : "")
-                    .setOptions(widget.getOptions() != null ? JSONObject.toJSONString(widget.getOptions()) : "")
-                    .setSort(i + 1));
+            widgetDOs.add(buildWidgetDO(widgets.get(i), reportCode, i + 1));
         }
-        if (!widgetDOs.isEmpty()) {
+        if (CollUtil.isNotEmpty(widgetDOs)) {
             dashboardWidgetMapper.insertBatch(widgetDOs);
         }
         return dashboardMapper.selectById(dashboard.getId()).getVersion();
     }
 
-    private static void validateReportCode(String reportCode) {
-        if (StrUtil.isBlank(reportCode)) {
-            throw exception(AJ_PARAM_REQUIRED, "reportCode");
-        }
-        validateLength(reportCode, "reportCode", 50);
-    }
-
-    private static void validateLength(String value, String name, int max) {
-        if (value != null && value.length() > max) {
-            throw exception(AJ_PARAM_TOO_LONG, name, max);
-        }
+    private static AjDashboardWidgetDO buildWidgetDO(AjDashboardObjectVO.Widget widget, String reportCode, int sort) {
+        AjDashboardObjectVO.WidgetValue value = ObjUtil.defaultIfNull(widget.getValue(), new AjDashboardObjectVO.WidgetValue());
+        return new AjDashboardWidgetDO().setReportCode(reportCode).setType(widget.getType())
+                .setSetup(toJsonStringOrEmpty(value.getSetup())).setData(toJsonStringOrEmpty(value.getData()))
+                .setPosition(toJsonStringOrEmpty(value.getPosition())).setCollapse(toJsonStringOrEmpty(value.getCollapse()))
+                .setOptions(toJsonStringOrEmpty(widget.getOptions())).setSort(sort);
     }
 
     /**
      * 校验报表存在且类型是大屏
+     *
+     * @param report     报表，不存在时为 null
+     * @param reportCode 报表编码，用于错误提示
      */
-    private AjReportDO validateDashboardReport(String reportCode) {
-        // TODO @AI：“reportService.getReportByCode(reportCode)”；
-        return validateDashboardReport(reportCode, reportService.getReportByCode(reportCode));
-    }
-
-    /**
-     * 锁定报表行（SELECT ... FOR UPDATE，需在事务内），并校验报表存在且类型是大屏
-     */
-    private AjReportDO lockDashboardReport(String reportCode) {
-        // TODO @AI：“reportMapper.selectOneForUpdate(AjReportDO::getCode, reportCode)”；
-        return validateDashboardReport(reportCode, reportMapper.selectOneForUpdate(AjReportDO::getCode, reportCode));
-    }
-
-    // TODO @AI：方法注释；
-    private static AjReportDO validateDashboardReport(String reportCode, AjReportDO report) {
+    private static void validateDashboardReport(AjReportDO report, String reportCode) {
         if (report == null) {
             throw exception(AJ_REPORT_NOT_EXISTS);
         }
-        // TODO @AI：notequals；
-        if (!AjReportTypeEnum.SCREEN.getType().equals(report.getType())) {
+        if (ObjUtil.notEqual(AjReportTypeEnum.SCREEN.getType(), report.getType())) {
             throw exception(AJ_DASHBOARD_REPORT_TYPE_INVALID, reportCode);
         }
-        return report;
     }
 
-    // TODO @AI：getChartDataList
     @Override
-    public List<JSONObject> getChartData(AjDashboardChartReqVO reqVO) {
-        PageResult<JSONObject> result = dataSetService.getDataSetDataPage(reqVO.getSetCode(), reqVO.getContextData());
-        List<JSONObject> data = result == null ? null : result.getList();
+    public List<Map<String, Object>> getChartDataList(AjDashboardChartReqVO reqVO) {
+        PageResult<JSONObject> page = dataSetService.getDataSetDataPage(reqVO.getSetCode(), reqVO.getContextData());
+        // TODO @AI：page 会存在实际空的情况么？可以让它不返回空么？按照项目的习惯！这样下面的转换逻辑，是不是可以简化了么！！！
+        List<Map<String, Object>> data = page == null ? new ArrayList<>() : new ArrayList<>(CollUtil.emptyIfNull(page.getList()));
         return buildTimeLine(data, reqVO);
     }
 
-    @Override
-    public Object transformChartData(AjDashboardChartReqVO reqVO, List<JSONObject> data) {
-        return getChartStrategy(reqVO.getChartType()).transform(reqVO, data);
-    }
-
-    // TODO @AI：方法注释；方法内优化；
-    AjChartStrategy getChartStrategy(String chartType) {
-        if (StrUtil.isNotBlank(chartType)) {
-            for (AjChartStrategy strategy : chartStrategies) {
-                if (Arrays.asList(strategy.type().split("\\|")).contains(chartType)) {
-                    return strategy;
-                }
-            }
-        }
-        // TODO @AI：不要限制 50；
-        throw exception(AJ_DASHBOARD_CHART_TYPE_NOT_SUPPORTED, StrUtil.maxLength(StrUtil.nullToEmpty(chartType), 50));
-    }
-
     /**
-     * 按时间粒度补全时间轴，移植自源的 buildTimeLine
+     * 按时间颗粒度补全时间轴，移植自源的 buildTimeLine：区间内缺少的时间点补一行，时间字段为该时间点，其余字段为 0
      */
-    // TODO @AI：方法内注释；
-    // TODO @AI：链式调用；
-    List<JSONObject> buildTimeLine(List<JSONObject> data, AjDashboardChartReqVO dto) {
-        Map<String, String> chartProperties = dto.getChartProperties();
-        if (CollUtil.isEmpty(data) || CollUtil.isEmpty(chartProperties)) {
+    List<Map<String, Object>> buildTimeLine(List<Map<String, Object>> data, AjDashboardChartReqVO reqVO) {
+        // 1.1 没有数据、图表属性、查询参数时不补全
+        Map<String, Object> contextData = reqVO.getContextData();
+        if (CollUtil.isEmpty(data) || CollUtil.isEmpty(reqVO.getChartProperties()) || CollUtil.isEmpty(contextData)) {
             return data;
         }
-        Map<String, Object> contextData = dto.getContextData();
-        if (CollUtil.isEmpty(contextData)) {
-            return data;
-        }
+        // 1.2 时间区间：contextData 同时带 startTime、endTime 时以它为准；起止时间不合法时不补全
+        String startTime = reqVO.getStartTime();
+        String endTime = reqVO.getEndTime();
         if (contextData.containsKey("startTime") && contextData.containsKey("endTime")) {
-            dto.setStartTime(Objects.toString(contextData.get("startTime"), null));
-            dto.setEndTime(Objects.toString(contextData.get("endTime"), null));
+            startTime = StrUtil.toStringOrNull(contextData.get("startTime"));
+            endTime = StrUtil.toStringOrNull(contextData.get("endTime"));
         }
-        if (StrUtil.isBlank(dto.getStartTime()) || StrUtil.isBlank(dto.getEndTime())) {
+        LocalDateTime begin = parseTime(startTime);
+        LocalDateTime end = parseTime(endTime);
+        if (begin == null || end == null) {
             return data;
         }
-        // 获取时间轴字段和解析时间颗粒度
-        for (Map.Entry<String, String> entry : chartProperties.entrySet()) {
-            dto.setParticles(entry.getValue());
-            setTimeLineFormat(dto);
-            if (StrUtil.isNotBlank(dto.getDataTimeFormat())) {
-                dto.setTimeLineFiled(entry.getKey());
-                break;
-            }
-        }
-        if (StrUtil.isBlank(dto.getDataTimeFormat())) {
+        // 1.3 时间轴字段：图表属性里第一个属性为时间颗粒度的字段；没有时不补全
+        Map.Entry<String, String> timeProperty = CollUtil.findOne(reqVO.getChartProperties().entrySet(),
+                entry -> AjDashboardTimeLineEnum.of(entry.getValue()) != null);
+        if (timeProperty == null) {
             return data;
         }
+        String field = timeProperty.getKey();
+        AjDashboardTimeLineEnum timeLine = AjDashboardTimeLineEnum.of(timeProperty.getValue());
 
-        // TODO @AI：看看怎么简化下噢；
-        Date beginTime = parseHmsTime(dto.getStartTime());
-        Date endTime = parseHmsTime(dto.getEndTime());
-        if (beginTime == null || endTime == null) {
-            return data;
-        }
-        // TODO @AI：看看怎么简化下噢；
-        SimpleDateFormat showFormat = new SimpleDateFormat(dto.getTimeLineFormat());
-        SimpleDateFormat dataFormat = new SimpleDateFormat(dto.getDataTimeFormat());
-        Calendar calendar = Calendar.getInstance();
-        calendar.setTime(beginTime);
-        Calendar calendarEnd = Calendar.getInstance();
-        calendarEnd.setTime(endTime);
-        String endShow = showFormat.format(calendarEnd.getTime());
-
-        // 添加时间轴数据
-        List<String> dataTimeline = new ArrayList<>();
-        dataTimeline.add(dataFormat.format(calendar.getTime()));
-        while (!showFormat.format(calendar.getTime()).equals(endShow)) {
-            calendar.add(dto.getTimeUnit(), 1);
-            dataTimeline.add(dataFormat.format(calendar.getTime()));
-            if (dataTimeline.size() > MAX_TIMELINE_POINTS) { // 起点晚于终点、或区间过大：不补全
+        // 2. 生成时间轴：从起点按颗粒度逐步加，直到展示格式与终点相同；起点晚于终点、区间过大时点数超限，不补全
+        DateTimeFormatter dataFormatter = timeLine.getDataFormatter();
+        DateTimeFormatter showFormatter = timeLine.getShowFormatter();
+        String endShow = end.format(showFormatter);
+        List<String> points = new ArrayList<>();
+        points.add(begin.format(dataFormatter));
+        for (LocalDateTime time = begin; !time.format(showFormatter).equals(endShow); ) {
+            time = time.plus(1, timeLine.getUnit());
+            points.add(time.format(dataFormatter));
+            if (points.size() > MAX_TIMELINE_POINTS) {
                 return data;
             }
         }
 
-        // 根据时间轴生成对应的时间线，数据不存在，补数据
-        List<JSONObject> result = new ArrayList<>();
-        JSONObject jsonDemo = data.get(0);
-        String timeLineFiled = dto.getTimeLineFiled();
-        for (String dateFormat : dataTimeline) {
-            boolean flag = true;
-            for (JSONObject datum : data) {
-                if (datum.containsKey(timeLineFiled) && Objects.equals(datum.getString(timeLineFiled), dateFormat)) {
-                    result.add(datum);
-                    flag = false;
-                }
+        // 3. 按时间点取数据行；数据里没有的时间点，按第一行的字段补一行
+        Map<String, Object> template = data.get(0);
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (String point : points) {
+            List<Map<String, Object>> rows = filterList(data, row -> Objects.equals(StrUtil.toStringOrNull(row.get(field)), point));
+            if (CollUtil.isNotEmpty(rows)) {
+                result.addAll(rows);
+                continue;
             }
-            if (flag) { // 补数据
-                JSONObject json = new JSONObject();
-                jsonDemo.forEach((s, o) -> {
-                    if (s.equals(timeLineFiled)) {
-                        json.put(timeLineFiled, dateFormat);
-                    } else {
-                        json.put(s, 0);
-                    }
-                });
-                result.add(json);
-            }
+            Map<String, Object> row = new LinkedHashMap<>();
+            template.keySet().forEach(key -> row.put(key, key.equals(field) ? point : 0));
+            result.add(row);
         }
         return result;
     }
 
-    // TODO @AI：是不是使用 hutool？
-    private static Date parseHmsTime(String time) {
+    /**
+     * 解析时间轴的起止时间，格式 yyyy-MM-dd HH:mm:ss
+     *
+     * @return 时间；为空、格式不对或日期不存在时返回 null
+     */
+    // TODO @AI：是不是使用 hutool？DONE：改用 LocalDateTime 解析；不用 hutool 的 DatePattern.NORM_DATETIME_FORMATTER，它是宽松模式（SMART），会把 2024-02-30 修正成 2024-02-29，这里用 STRICT
+   // TODO @AI：不考虑 hutool 这样宽松非宽松；最好用下！！！
+    private static LocalDateTime parseTime(String time) {
+        if (StrUtil.isBlank(time)) {
+            return null;
+        }
         try {
-            return new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").parse(time);
-        } catch (ParseException ex) {
+            return LocalDateTime.parse(time, TIME_LINE_RANGE_FORMATTER);
+        } catch (DateTimeException ex) {
             return null;
         }
     }
 
-    /**
-     * 设置时间格式
-     */
-    // TODO @AI：是不是使用 hutool？
-    private static void setTimeLineFormat(AjDashboardChartReqVO dto) {
-        String particles = dto.getParticles();
-        if ("xAxis-hour".equals(particles)) {
-            dto.setDataTimeFormat("yyyy-MM-dd HH");
-            dto.setTimeLineFormat("MM-dd HH");
-            dto.setTimeUnit(Calendar.HOUR);
-        } else if ("xAxis-day".equals(particles)) {
-            dto.setDataTimeFormat("yyyy-MM-dd");
-            dto.setTimeLineFormat("yyyy-MM-dd");
-            dto.setTimeUnit(Calendar.DATE);
-        } else if ("xAxis-month".equals(particles)) {
-            dto.setDataTimeFormat("yyyy-MM");
-            dto.setTimeLineFormat("yyyy-MM");
-            dto.setTimeUnit(Calendar.MONTH);
-        } else if ("xAxis-year".equals(particles)) {
-            dto.setDataTimeFormat("yyyy");
-            dto.setTimeLineFormat("yyyy");
-            dto.setTimeUnit(Calendar.YEAR);
-        }
-    }
-
-    // TODO @AI：方法内注释噢；
     @Override
     public Set<String> getReferencedSetCodes(String reportCode) {
         Set<String> setCodes = new LinkedHashSet<>();
         if (StrUtil.isEmpty(reportCode)) {
             return setCodes;
         }
+        // 逐个组件解析 data，收集引用的数据集编码；没有 data、没有引用数据集的组件跳过
         for (AjDashboardWidgetDO widget : dashboardWidgetMapper.selectListByReportCode(reportCode)) {
             if (StrUtil.isBlank(widget.getData())) {
                 continue;
@@ -515,7 +380,6 @@ public class AjDashboardServiceImpl implements AjDashboardService {
         return setCodes;
     }
 
-    // TODO @AI：方法内注释噢；
     /**
      * 取组件引用的数据集编码
      *
@@ -526,6 +390,7 @@ public class AjDashboardServiceImpl implements AjDashboardService {
         if (data == null) {
             return null;
         }
+        // 优先取 dynamicData.setCode
         Object dynamicData = data.get("dynamicData");
         if (dynamicData instanceof JSONObject) {
             Object setCode = ((JSONObject) dynamicData).get(KEY_SET_CODE);
@@ -533,20 +398,20 @@ public class AjDashboardServiceImpl implements AjDashboardService {
                 return (String) setCode;
             }
         }
+        // 其次取顶层的 setCode
         Object setCode = data.get(KEY_SET_CODE);
         return setCode instanceof String && StrUtil.isNotBlank((String) setCode) ? (String) setCode : null;
     }
 
-    // TODO @AI：链式调用；
     @Override
     @LogRecord(type = AJ_DASHBOARD_TYPE, subType = AJ_DASHBOARD_EXPORT_SUB_TYPE, bizNo = "{{#report.id}}",
             success = AJ_DASHBOARD_EXPORT_SUCCESS)
     public byte[] exportDashboard(String reportCode, Integer showDataSet) {
         // 1.1 记录操作日志上下文
-        LogRecordContext.putVariable("report", reportService.getReportByCode(reportCode));
+        AjReportDO report = reportService.getReportByCode(reportCode);
+        LogRecordContext.putVariable("report", report);
         // 1.2 校验报表存在且是大屏、已设计
-        validateReportCode(reportCode);
-        validateDashboardReport(reportCode);
+        validateDashboardReport(report, reportCode);
         AjDashboardObjectVO detail = getDashboard(reportCode);
         if (detail.getDashboard() == null) {
             throw exception(AJ_DASHBOARD_NOT_DESIGNED);
@@ -558,43 +423,29 @@ public class AjDashboardServiceImpl implements AjDashboardService {
         detail.getDashboard().setWidgets(null);
         boolean withDataSet = showDataSet == null || showDataSet != 0;
 
-        // TODO @AI：hutool 可以简化这个么？
+        // 2.2 导出数据集定义：先于「不含数据集」的改写，按组件引用的数据集导出
+        List<AjDataSetDefinitionBO> dataSetDefinitions = withDataSet ? exportDataSetDefinitions(widgets) : Collections.emptyList();
+
         Path tmpDir = null;
         try {
             tmpDir = Files.createTempDirectory("aj-dashboard-export-");
-            String top = IdUtil.fastSimpleUUID().substring(0, 8);
-            Path root = tmpDir.resolve(top);
-            Files.createDirectories(root.resolve(IMAGE_DIR));
 
-            // 2.2 导出数据集定义：先于「不含数据集」的改写，按组件引用的数据集导出
-            List<AjDataSetDefinitionBO> dataSetDefinitions = Collections.emptyList();
-            if (withDataSet) {
-                Set<String> setCodes = new LinkedHashSet<>();
-                for (AjDashboardObjectVO.Widget widget : widgets) {
-                    String setCode = widget.getValue() == null ? null : extractSetCode(widget.getValue().getData());
-                    if (setCode != null) {
-                        setCodes.add(setCode);
-                    }
-                }
-                if (!setCodes.isEmpty()) {
-                    dataSetDefinitions = dataSetService.exportDataSetDefinitionList(setCodes);
-                }
-            }
-
-            // 2.3 导出图片：将涉及到的图片保存下来（背景图、组件为图片的）
-            // TODO @AI：疑问，图片这个是干啥（）
-            ImageExporter imageExporter = new ImageExporter(root.resolve(IMAGE_DIR));
-            detail.getDashboard().setBackgroundImageUrl(imageExporter.export(detail.getDashboard().getBackgroundImageUrl()));
+            // 2.3 导出图片：将涉及到的图片保存下来（背景图、图片类组件）
+            Map<String, File> images = new LinkedHashMap<>(); // ZIP 里的路径 -> 临时文件
+            MutableLong totalBytes = new MutableLong(); // 已导出图片的总字节数
+            Map<String, String> exported = new HashMap<>(); // 原地址 -> 导出后的地址，同一个地址只导出一次
+            File imageRoot = tmpDir.toFile();
+            detail.getDashboard().setBackgroundImageUrl(exportImage(detail.getDashboard().getBackgroundImageUrl(),
+                    imageRoot, images, totalBytes, exported));
             for (AjDashboardObjectVO.Widget widget : widgets) {
+                AjDashboardImageWidgetEnum imageWidget = AjDashboardImageWidgetEnum.of(widget.getType());
                 JSONObject setup = widget.getValue() == null ? null : widget.getValue().getSetup();
-                if (WIDGET_IMAGE.equals(widget.getType()) && setup != null && setup.get(KEY_IMAGE_ADDRESS) instanceof String) {
-                    setup.put(KEY_IMAGE_ADDRESS, imageExporter.export(setup.getString(KEY_IMAGE_ADDRESS)));
+                if (imageWidget == null || setup == null) {
+                    continue;
                 }
-                if (WIDGET_SLIDER.equals(widget.getType()) && setup != null) {
-                    for (String key : sliderImageKeys()) {
-                        if (setup.get(key) instanceof String) {
-                            setup.put(key, imageExporter.export(setup.getString(key)));
-                        }
+                for (String key : imageWidget.getImageKeys()) {
+                    if (setup.get(key) instanceof String) {
+                        setup.put(key, exportImage(setup.getString(key), imageRoot, images, totalBytes, exported));
                     }
                 }
             }
@@ -609,19 +460,22 @@ public class AjDashboardServiceImpl implements AjDashboardService {
                 }
             }
 
-            // 2.5 打包：将大屏设计到的 json 文件保存，再打包
-            Files.write(root.resolve(DASHBOARD_JSON), toAjDashboardJson(detail).getBytes(StandardCharsets.UTF_8));
-            if (!dataSetDefinitions.isEmpty()) {
-                Files.write(root.resolve(DATASET_JSON), JsonUtils.toJsonByte(dataSetDefinitions));
+            // 2.5 打包：大屏配置、数据集定义、图片放在同一个随机的顶层目录下，同 AJ-Report 的 ZIP 结构；逐条写入临时 ZIP，最后读一次
+            String top = IdUtil.fastSimpleUUID().substring(0, 8);
+            File zipFile = tmpDir.resolve("export.zip").toFile();
+            try (ZipWriter writer = ZipWriter.of(zipFile, StandardCharsets.UTF_8)) {
+                writer.add(top + "/" + DASHBOARD_JSON, IoUtil.toUtf8Stream(toAjDashboardJson(detail)));
+                if (CollUtil.isNotEmpty(dataSetDefinitions)) {
+                    writer.add(top + "/" + DATASET_JSON, IoUtil.toStream(JsonUtils.toJsonByte(dataSetDefinitions)));
+                }
+                images.forEach((path, file) -> writer.add(top + "/" + path, FileUtil.getInputStream(file))); // 写完即关闭输入流
             }
-            Path zipFile = tmpDir.resolve("export.zip");
-            zip(root, top, zipFile);
-            byte[] content = Files.readAllBytes(zipFile);
+            byte[] content = FileUtil.readBytes(zipFile);
 
             // 3. 累加下载次数
             reportService.increaseDownloadCount(reportCode);
             return content;
-        } catch (IOException ex) {
+        } catch (IOException | IORuntimeException ex) {
             log.error("[exportDashboard][大屏({}) 导出失败]", reportCode, ex);
             throw exception(AJ_DASHBOARD_EXPORT_FAILED, "临时文件读写失败");
         } finally {
@@ -631,59 +485,43 @@ public class AjDashboardServiceImpl implements AjDashboardService {
         }
     }
 
-    // TODO @AI：hutooll 简化下？
-    private static void zip(Path root, String top, Path zipFile) throws IOException {
-        List<Path> files;
-        try (Stream<Path> stream = Files.walk(root)) {
-            files = stream.filter(Files::isRegularFile).sorted().collect(Collectors.toList());
-        }
-        try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(zipFile), StandardCharsets.UTF_8)) {
-            for (Path file : files) {
-                zip.putNextEntry(new ZipEntry(top + "/" + root.relativize(file).toString().replace('\\', '/')));
-                Files.copy(file, zip);
-                zip.closeEntry();
-            }
-        }
+    /**
+     * 导出组件引用的数据集定义
+     */
+    private List<AjDataSetDefinitionBO> exportDataSetDefinitions(List<AjDashboardObjectVO.Widget> widgets) {
+        Set<String> setCodes = new LinkedHashSet<>(convertList(widgets,
+                widget -> widget.getValue() == null ? null : extractSetCode(widget.getValue().getData())));
+        return setCodes.isEmpty() ? Collections.emptyList() : dataSetService.exportDataSetDefinitionList(setCodes);
     }
 
     /**
-     * 导出图片：读取属于宿主文件服务的图片，写入临时目录；其他地址、读不到、超限的保留原地址
+     * 导出图片：读取属于宿主文件服务的图片，写到临时目录的 image/&lt;图片编号&gt;.&lt;扩展名&gt;，返回改写后的地址 image/&lt;图片编号&gt;；
+     * 其他地址、读不到、不是图片、超过总大小上限的保留原地址
+     *
+     * @param address  图片地址
+     * @param root     临时目录
+     * @param images     已导出的图片：ZIP 里的路径 -> 临时文件
+     * @param totalBytes 已导出图片的总字节数，写入成功后累加
+     * @param exported 已处理的地址：原地址 -> 导出后的地址
+     * @return 导出后的地址
      */
-    // TODO @AI：hutooll 简化下？
-    private class ImageExporter {
-
-        private final Path imageDir;
-        /**
-         * 原地址 -> 导出后的地址，同一个地址只导出一次
-         */
-        private final Map<String, String> exported = new HashMap<>();
-        private long totalBytes = 0;
-
-        ImageExporter(Path imageDir) {
-            this.imageDir = imageDir;
+    private String exportImage(String address, File root, Map<String, File> images, MutableLong totalBytes,
+                               Map<String, String> exported) {
+        if (StrUtil.isBlank(address)) {
+            return address;
         }
-
-        String export(String address) throws IOException {
-            if (StrUtil.isBlank(address)) {
-                return address;
+        return exported.computeIfAbsent(address, key -> {
+            byte[] content = imageReader.read(key, MAX_ENTRY_BYTES);
+            String ext = detectImageExt(content);
+            if (ext == null || totalBytes.get() + content.length > MAX_TOTAL_BYTES) {
+                return key;
             }
-            String cached = exported.get(address);
-            if (cached != null) {
-                return cached;
-            }
-            String result = address;
-            Image image = imageReader.read(address, MAX_ENTRY_BYTES);
-            String ext = image == null ? null : detectImageExt(image.content());
-            if (ext != null && totalBytes + image.content().length <= MAX_TOTAL_BYTES) {
-                totalBytes += image.content().length;
-                String id = UUID.randomUUID().toString(); // 36 位，源导入时按地址末尾 36 位匹配
-                Files.write(imageDir.resolve(id + "." + ext), image.content());
-                result = IMAGE_URL_PREFIX + id;
-            }
-            exported.put(address, result);
-            return result;
-        }
-
+            String id = IdUtil.randomUUID(); // 36 位，AJ-Report 导入时按地址末尾 36 位匹配
+            String path = IMAGE_URL_PREFIX + id + "." + ext;
+            images.put(path, FileUtil.writeBytes(content, new File(root, path)));
+            totalBytes.add(content.length);
+            return IMAGE_URL_PREFIX + id;
+        });
     }
 
     @Override
@@ -692,10 +530,10 @@ public class AjDashboardServiceImpl implements AjDashboardService {
             success = AJ_DASHBOARD_IMPORT_SUCCESS)
     public void importDashboard(String reportCode, MultipartFile file) {
         // 1.1 记录操作日志上下文
-        LogRecordContext.putVariable("report", reportService.getReportByCode(reportCode));
+        AjReportDO report = reportService.getReportByCode(reportCode);
+        LogRecordContext.putVariable("report", report);
         // 1.2 校验目标报表存在且是大屏、文件非空
-        validateReportCode(reportCode);
-        validateDashboardReport(reportCode);
+        validateDashboardReport(report, reportCode);
         if (file == null || file.isEmpty()) {
             throw exception(AJ_DASHBOARD_IMPORT_FILE_INVALID, "文件为空");
         }
@@ -712,9 +550,16 @@ public class AjDashboardServiceImpl implements AjDashboardService {
                 throw exception(AJ_DASHBOARD_IMPORT_FILE_INVALID, "缺少 " + DASHBOARD_JSON);
             }
 
-            // 3. 解析
-            AjDashboardObjectVO detail = parseDashboard(content.dashboardJson());
+            // 3.1 解析；将新的大屏编码赋值
+            AjDashboardObjectVO detail = parseDashboard(content.dashboardJson()).setReportCode(reportCode);
             List<AjDataSetDefinitionBO> dataSetDefinitions = parseDataSetDefinitions(content.dataSetJson());
+            // 3.2 按保存接口同一套 VO 字段约束校验大屏配置（如字段长度），不合法时整个导入拒绝，此时还没有上传图片，也没有任何写入；
+            // 背景图在 ZIP 里时，地址会替换成上传后的新地址，它的长度在替换后（步骤 5.2）再校验
+            String backgroundImageUrl = detail.getDashboard().getBackgroundImageUrl();
+            boolean backgroundInZip = StrUtil.isNotBlank(backgroundImageUrl)
+                    && content.images().containsKey(getImageId(backgroundImageUrl));
+            validateImportDashboard(filterList(validator.validate(detail), violation -> !backgroundInZip
+                    || !BACKGROUND_IMAGE_URL_PATH.equals(violation.getPropertyPath().toString())));
 
             // 4. 带数据集定义时，先校验导入人的权限和定义本身（判断含脚本时按导入同一套校验，不合法即抛出）：
             // 没有权限或定义不合法就拒绝整个导入，此时还没有上传图片，也没有任何写入
@@ -728,15 +573,18 @@ public class AjDashboardServiceImpl implements AjDashboardService {
                 }
             }
 
-            // 5. 图片重新上传到宿主文件服务，并把配置里的地址替换成新地址
+            // 5.1 图片重新上传到宿主文件服务，并把配置里的地址替换成新地址
             replaceImages(detail, content.images());
+            // 5.2 背景图地址以替换后的为准，按 VO 约束校验长度（文件服务返回的地址可能超长，如带签名的地址）
+            if (backgroundInZip) {
+                validateImportDashboard(validator.validateProperty(detail.getDashboard(), KEY_BACKGROUND_IMAGE_URL));
+            }
 
-            // 6. 导入数据集定义，再保存大屏；将新的大屏编码赋值
+            // 6. 导入数据集定义，再保存大屏
             if (CollUtil.isNotEmpty(dataSetDefinitions)) {
                 dataSetService.importDataSetDefinitionList(dataSetDefinitions);
             }
-            detail.setReportCode(reportCode);
-            doSaveDashboard(detail, false); // 导入是覆盖：忽略文件里的版本号，按库里当前版本更新（版本号照常加一）
+            saveDashboard0(detail, false); // 导入是覆盖：忽略文件里的版本号，按库里当前版本更新（版本号照常加一）
         } catch (IOException ex) {
             log.error("[importDashboard][大屏({}) 导入失败]", reportCode, ex);
             throw exception(AJ_DASHBOARD_IMPORT_FILE_INVALID, "临时文件读写失败");
@@ -744,6 +592,15 @@ public class AjDashboardServiceImpl implements AjDashboardService {
             if (tmpDir != null) {
                 FileUtil.del(tmpDir.toFile());
             }
+        }
+    }
+
+    /**
+     * 导入的大屏配置不符合 VO 字段约束时，按导入文件不合法拒绝
+     */
+    private static void validateImportDashboard(Collection<? extends ConstraintViolation<?>> violations) {
+        if (CollUtil.isNotEmpty(violations)) {
+            throw exception(AJ_DASHBOARD_IMPORT_FILE_INVALID, DASHBOARD_JSON + " " + CollUtil.getFirst(violations).getMessage());
         }
     }
 
@@ -803,75 +660,48 @@ public class AjDashboardServiceImpl implements AjDashboardService {
     }
 
     /**
-     * 将涉及到的图片路径替换（1.背景图，2.组件为图片的）；只上传配置里引用到的图片
+     * 将涉及到的图片路径替换（1.背景图，2.图片类组件）；只上传配置里引用到的图片
+     *
+     * 源还会把图片组件 options.setup[4].value 改成新地址，这里不改：该下标在图片组件里是圆角，不是图片地址；
+     * 前端加载大屏时按组件定义重建 options，不读保存的 options
      */
     private void replaceImages(AjDashboardObjectVO detail, Map<String, Path> images) throws IOException {
         Map<String, String> uploaded = new HashMap<>(); // 图片编号 -> 新地址
         AjDashboardObjectVO.Dashboard dashboard = detail.getDashboard();
         dashboard.setBackgroundImageUrl(replaceUrl(dashboard.getBackgroundImageUrl(), images, uploaded));
         for (AjDashboardObjectVO.Widget widget : detail.getWidgets()) {
+            AjDashboardImageWidgetEnum imageWidget = AjDashboardImageWidgetEnum.of(widget.getType());
             JSONObject setup = widget.getValue() == null ? null : widget.getValue().getSetup();
-            if (WIDGET_SLIDER.equals(widget.getType()) && setup != null) {
-                replaceSliderImages(widget, setup, images, uploaded);
+            if (imageWidget == null || setup == null) {
                 continue;
             }
-            if (!WIDGET_IMAGE.equals(widget.getType()) || setup == null || !(setup.get(KEY_IMAGE_ADDRESS) instanceof String)) {
-                continue;
-            }
-            String address = replaceUrl(setup.getString(KEY_IMAGE_ADDRESS), images, uploaded);
-            setup.put(KEY_IMAGE_ADDRESS, address);
-            // 源还会把 options.setup[4].value 一并改成新地址
-            JSONObject options = widget.getOptions();
-            JSONArray optionSetup = options == null || !(options.get("setup") instanceof List<?>)
-                    ? null : options.getJSONArray("setup");
-            if (optionSetup != null && optionSetup.size() > 4 && optionSetup.get(4) instanceof Map<?, ?>) {
-                optionSetup.getJSONObject(4).put("value", address);
-            }
-        }
-    }
-
-    private static List<String> sliderImageKeys() {
-        List<String> keys = new ArrayList<>(SLIDER_IMAGE_COUNT);
-        for (int i = 1; i <= SLIDER_IMAGE_COUNT; i++) {
-            keys.add("image" + i);
-        }
-        return keys;
-    }
-
-    /**
-     * 轮播图片组件的图片槽位：setup 里的地址换成新地址，options.setup 里同名配置项的默认值一并更新（同图片组件的做法）
-     */
-    private void replaceSliderImages(AjDashboardObjectVO.Widget widget, JSONObject setup, Map<String, Path> images,
-                                     Map<String, String> uploaded) throws IOException {
-        JSONObject options = widget.getOptions();
-        JSONArray optionSetup = options == null || !(options.get("setup") instanceof List<?>)
-                ? null : options.getJSONArray("setup");
-        for (String key : sliderImageKeys()) {
-            if (!(setup.get(key) instanceof String)) {
-                continue;
-            }
-            String address = replaceUrl(setup.getString(key), images, uploaded);
-            setup.put(key, address);
-            if (optionSetup == null) {
-                continue;
-            }
-            for (int i = 0; i < optionSetup.size(); i++) {
-                if (optionSetup.get(i) instanceof Map<?, ?> && key.equals(optionSetup.getJSONObject(i).getString("name"))) {
-                    optionSetup.getJSONObject(i).put("value", address);
+            for (String key : imageWidget.getImageKeys()) {
+                if (setup.get(key) instanceof String) {
+                    setup.put(key, replaceUrl(setup.getString(key), images, uploaded));
                 }
             }
         }
     }
 
+    /**
+     * 替换图片地址：地址最后一段是 ZIP 里的图片编号时，上传该图片并返回新地址；否则保留原地址
+     *
+     * 兼容两种导出文件：本项目导出的 image/&lt;编号&gt;，AJ-Report 导出的原下载地址（末尾是 36 位文件编号）
+     */
+    /**
+     * 取图片地址里的图片编号：地址最后一段，对应 ZIP 里 image 目录下的文件名（不含扩展名）
+     */
+    private static String getImageId(String imageAddress) {
+        return FileUtil.getName(imageAddress.trim());
+    }
+
+    // TODO @AI：方法注释；
+    // TODO @AI：方法内注释；
     private String replaceUrl(String imageAddress, Map<String, Path> images, Map<String, String> uploaded) throws IOException {
         if (StrUtil.isBlank(imageAddress)) {
             return "";
         }
-        String trimmed = imageAddress.trim();
-        if (trimmed.length() < UUID_LENGTH) {
-            return imageAddress;
-        }
-        String fileId = trimmed.substring(trimmed.length() - UUID_LENGTH);
+        String fileId = getImageId(imageAddress);
         String newUrl = uploaded.get(fileId);
         if (newUrl == null) {
             Path file = images.get(fileId);

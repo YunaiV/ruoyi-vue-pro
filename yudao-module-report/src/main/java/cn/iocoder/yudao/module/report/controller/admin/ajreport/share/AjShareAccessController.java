@@ -17,7 +17,6 @@ import cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperti
 import cn.iocoder.yudao.module.report.service.ajreport.excel.AjExcelExportBO;
 import cn.iocoder.yudao.module.report.service.ajreport.excel.AjExcelService;
 import cn.iocoder.yudao.module.report.service.ajreport.share.AjShareAccessService;
-import com.alibaba.fastjson.JSONObject;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -30,6 +29,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 
@@ -92,7 +92,7 @@ public class AjShareAccessController {
 
     @PostMapping("/dashboard-data")
     @Operation(summary = "匿名获取 AJ 大屏单个图层的数据", description = "数据集必须是该大屏已保存组件引用的数据集")
-    public CommonResult<List<JSONObject>> getDashboardData(
+    public CommonResult<List<Map<String, Object>>> getDashboardData(
             @RequestHeader(value = HEADER_SHARE_TOKEN, required = false) String accessToken,
             @RequestBody AjDashboardChartReqVO reqVO) {
         // TODO @AI：先获得到结果，再 succes 返回把。

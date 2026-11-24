@@ -20,7 +20,7 @@ import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionU
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_DASHBOARD_IMPORT_FILE_INVALID;
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_DASHBOARD_IMPORT_LIMIT_EXCEEDED;
 
-// TODO @AI：需要单独搞到 utils 包么？
+// TODO @AI：需要单独搞到 utils 包么？CANCEL：只服务大屏导入导出（ZIP 结构是大屏的 dashboard.json、dataset.json、image 目录，限额和条目校验也是导入专用），与 AjDashboardServiceImpl 同包、包内可见即可；挪到公共 utils 包要改成 public，没有其他使用方
 // TODO @芋艿：需要在 review 下！
 /**
  * 大屏导入导出 ZIP 的工具类：安全解包、图片类型识别

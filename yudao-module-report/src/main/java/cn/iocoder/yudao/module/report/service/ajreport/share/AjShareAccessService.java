@@ -6,9 +6,9 @@ import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.AjShare
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.AjShareVerifyReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.AjShareVerifyRespVO;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.share.AjShareDO;
-import com.alibaba.fastjson.JSONObject;
 
 import java.util.List;
+import java.util.Map;
 
 // TODO @AI：方法注释；
 /**
@@ -55,6 +55,6 @@ public interface AjShareAccessService {
     /**
      * 匿名访问大屏取数：数据集编码必须在该报表已保存组件引用的数据集里，否则拒绝
      */
-    List<JSONObject> getDashboardData(String accessToken, AjDashboardChartReqVO reqVO);
+    List<Map<String, Object>> getDashboardData(String accessToken, AjDashboardChartReqVO reqVO);
 
 }
