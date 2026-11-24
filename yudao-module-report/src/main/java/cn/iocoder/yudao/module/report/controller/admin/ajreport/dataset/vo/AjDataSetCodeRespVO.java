@@ -16,7 +16,7 @@ public class AjDataSetCodeRespVO {
     private String name;
     @Schema(description = "数据集描述")
     private String description;
-    @Schema(description = "数据集类型：sql、http", example = "sql")
+    @Schema(description = "数据集类型，参见 AjDataSetTypeEnum 枚举", example = "sql")
     private String type;
     @Schema(description = "样例字段：结果样例第一行的字段名集合")
     private Set<String> sampleFields;

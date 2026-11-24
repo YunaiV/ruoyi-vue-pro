@@ -73,15 +73,27 @@ import static cn.iocoder.yudao.module.report.enums.LogRecordConstants.*;
 @Validated
 public class AjDataSetServiceImpl implements AjDataSetService {
 
+    /**
+     * 分页参数名：页码
+     */
     private static final String PAGE_NO = "pageNo";
+    /**
+     * 分页参数名：每页条数
+     */
     private static final String PAGE_SIZE = "pageSize";
 
+    /**
+     * 分页参数的合法取值：整数，允许 .0 结尾（前端数字转字符串）
+     */
     private static final Pattern PAGE_VALUE_PATTERN = Pattern.compile("[0-9]{1,12}(?:\\.0+)?");
 
     /**
      * 参数占位符，同 AJ-Report 的 ParamsResolverHelper
      */
     private static final String PLACEHOLDER_PREFIX = "${";
+    /**
+     * 参数占位符解析器：${参数名}
+     */
     private static final PropertyPlaceholderHelper PLACEHOLDER_HELPER = new PropertyPlaceholderHelper(PLACEHOLDER_PREFIX, "}");
 
     /**

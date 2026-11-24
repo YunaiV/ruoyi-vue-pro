@@ -40,13 +40,21 @@ import static cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjLuc
  *
  * @author 芋道源码
  */
-// TODO @AI：lombok 简化？DONE：构造方法改用 @RequiredArgsConstructor，参数顺序同字段声明，与原构造方法一致
 @RequiredArgsConstructor
 public class AjExcelSheetExpander {
 
+    /**
+     * 数据集占位符 #{数据集编码.字段} 的开始标记
+     */
     private static final String PLACEHOLDER_START = "#{";
+    /**
+     * 数据集占位符的结束标记
+     */
     private static final String PLACEHOLDER_END = "}";
 
+    /**
+     * 数据集服务，按数据集编码取数
+     */
     private final AjDataSetService dataSetService;
 
     /**

@@ -2,9 +2,9 @@ package cn.iocoder.yudao.module.report.service.ajreport.share;
 
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.AjDashboardChartReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.AjDashboardObjectVO;
-import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.AjShareInfoRespVO;
-import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.AjShareVerifyReqVO;
-import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.AjShareVerifyRespVO;
+import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access.AjShareInfoRespVO;
+import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access.AjShareVerifyReqVO;
+import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access.AjShareVerifyRespVO;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.share.AjShareDO;
 
 import java.util.List;
@@ -47,7 +47,7 @@ public interface AjShareAccessService {
      * 任何一项不满足，统一抛「链接已失效」，不区分原因
      *
      * @param accessToken        访问令牌（请求头 Aj-Share-Token）
-     * @param expectedReportType 期望的报表类型，见 AjReportTypeEnum：report_screen 或 report_excel
+     * @param expectedReportType 期望的报表类型，见 AjReportTypeEnum：screen 或 excel
      * @return 分享记录；调用方据此取 reportCode，不得使用请求里的 reportCode
      */
     AjShareDO validateAccess(String accessToken, String expectedReportType);

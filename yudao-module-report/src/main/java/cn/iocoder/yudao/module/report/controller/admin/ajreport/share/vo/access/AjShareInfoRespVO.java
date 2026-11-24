@@ -1,4 +1,4 @@
-package cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo;
+package cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
@@ -11,7 +11,7 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class AjShareInfoRespVO {
 
-    @Schema(description = "报表类型：report_screen 大屏报表，report_excel Excel 报表", example = "report_screen")
+    @Schema(description = "报表类型，参见 AjReportTypeEnum 枚举", example = "screen")
     private String reportType;
 
     @Schema(description = "报表名称", example = "销售大屏")

@@ -32,7 +32,7 @@ public class AjDataSourceSaveReqVO {
     @Size(max = 255, message = "数据源描述长度不能超过 255")
     private String description;
 
-    @Schema(description = "数据源类型，创建后不可修改", requiredMode = Schema.RequiredMode.REQUIRED, example = "mysql")
+    @Schema(description = "数据源类型，创建后不可修改，参见 AjDataSourceTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "mysql")
     @NotBlank(message = "数据源类型不能为空")
     @Size(max = 50, message = "数据源类型长度不能超过 50")
     @InEnum(value = AjDataSourceTypeEnum.class, message = "数据源类型必须是 {value}")

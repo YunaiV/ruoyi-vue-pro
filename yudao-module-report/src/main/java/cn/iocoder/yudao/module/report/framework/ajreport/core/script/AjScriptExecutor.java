@@ -71,10 +71,22 @@ public class AjScriptExecutor {
      * 源脚本使用的旧接口
      */
     static final String OLD_GROOVY_HANDLER = "com.anjiplus.template.gaea.business.modules.datasettransform.service.IGroovyHandler";
+    /**
+     * 源脚本旧接口所在的包，用于识别通配导入
+     */
     private static final String OLD_GROOVY_SERVICE_PACKAGE = "com.anjiplus.template.gaea.business.modules.datasettransform.service";
+    /**
+     * 旧接口的单类导入（可带 as 别名）
+     */
     private static final Pattern OLD_GROOVY_IMPORT = Pattern.compile(
             "import\\s+" + Pattern.quote(OLD_GROOVY_HANDLER) + "\\b(\\s+as\\s+\\w+)?");
+    /**
+     * 脚本正文里旧接口的全限定名
+     */
     private static final Pattern OLD_GROOVY_NAME = Pattern.compile(Pattern.quote(OLD_GROOVY_HANDLER) + "\\b");
+    /**
+     * 旧接口所在包的通配导入
+     */
     private static final Pattern OLD_GROOVY_STAR_IMPORT = Pattern.compile(
             "import\\s+" + Pattern.quote(OLD_GROOVY_SERVICE_PACKAGE) + "\\s*\\.\\s*\\*");
     /**

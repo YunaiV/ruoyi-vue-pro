@@ -1,7 +1,12 @@
 package cn.iocoder.yudao.module.report.framework.ajreport.config;
 
+import cn.hutool.core.util.StrUtil;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.validation.annotation.Validated;
 
 /**
  * AJ-Report 配置项
@@ -9,10 +14,16 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @author 芋道源码
  */
 @ConfigurationProperties(prefix = AjReportProperties.PREFIX)
+@Validated
 @Data
 public class AjReportProperties {
 
     public static final String PREFIX = "yudao.report.ajreport";
+
+    /**
+     * 分享访问令牌请求头的占位符，供匿名接口的 @RequestHeader 使用：取 {@link Share#getTokenHeader()} 的配置，缺省为默认请求头
+     */
+    public static final String SHARE_TOKEN_HEADER_PLACEHOLDER = "${" + PREFIX + ".share.token-header:" + Share.DEFAULT_TOKEN_HEADER + "}";
 
     // TODO @芋艿：多租户的考虑；
     /**
@@ -33,6 +44,7 @@ public class AjReportProperties {
     /**
      * 分享
      */
+    @Valid
     private Share share = new Share();
     /**
      * Excel 报表
@@ -109,9 +121,27 @@ public class AjReportProperties {
     public static class Share {
 
         /**
+         * 携带访问令牌的默认请求头，与前端 share/access.ts 一致
+         */
+        public static final String DEFAULT_TOKEN_HEADER = "Aj-Share-Token";
+        // TODO @AI：这个需要么？CANCEL：需要，保留。分享访问令牌用 HS256 签名，密钥太短可以离线暴力破解后伪造任意分享的令牌；
+        // 32 个字符对应 HS256 建议的 256 位密钥长度
+        /**
+         * 分享令牌密钥的最小长度
+         */
+        public static final int TOKEN_SECRET_MIN_LENGTH = 32;
+
+        /**
          * 分享访问令牌的签名密钥，必填，长度 ≥ 32
+         *
+         * 访问令牌用 HS256 签名，密钥太短可以离线暴力破解后伪造任意分享的令牌；32 个字符对应 HS256 建议的 256 位密钥长度
          */
         private String tokenSecret;
+        /**
+         * 携带访问令牌的请求头；改动时前端 share/access.ts 要一起改
+         */
+        @NotBlank(message = PREFIX + ".share.token-header 不能为空")
+        private String tokenHeader = DEFAULT_TOKEN_HEADER;
         /**
          * 匿名访问令牌有效期，单位：秒
          */
@@ -124,6 +154,19 @@ public class AjReportProperties {
          * 输错超限后的锁定时间，单位：秒
          */
         private int verifyLockSeconds = 600;
+
+        // TODO @AI：是不是放到 validator 里？properties 的；DONE：移到属性类，绑定时由 @AssertTrue 校验；只暴露校验结果，
+        // 不把注解加在 tokenSecret 上：绑定失败的报错会带出被拒绝的原值，把配置错的密钥写进日志
+        /**
+         * 校验分享令牌密钥：不能为空白（Hutool 判空，全角空格、NBSP 等也算空白），长度不小于 {@link #TOKEN_SECRET_MIN_LENGTH}
+         *
+         * @return 是否合法
+         */
+        @AssertTrue(message = "AJ 报表必须配置 " + PREFIX + ".share.token-secret（分享访问令牌的签名密钥），长度不小于 "
+                + TOKEN_SECRET_MIN_LENGTH)
+        public boolean isTokenSecretValid() {
+            return StrUtil.isNotBlank(tokenSecret) && tokenSecret.length() >= TOKEN_SECRET_MIN_LENGTH;
+        }
 
     }
 

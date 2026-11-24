@@ -32,8 +32,17 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_DASHBOA
  */
 final class AjDashboardZipUtils {
 
+    /**
+     * ZIP 里的大屏设计文件名
+     */
     static final String DASHBOARD_JSON = "dashboard.json";
+    /**
+     * ZIP 里的数据集定义文件名
+     */
     static final String DATASET_JSON = "dataset.json";
+    /**
+     * ZIP 里的图片目录名
+     */
     static final String IMAGE_DIR = "image";
 
     /**
@@ -49,8 +58,14 @@ final class AjDashboardZipUtils {
      */
     static final long MAX_TOTAL_BYTES = 100L * 1024 * 1024;
 
+    /**
+     * 图片条目的文件名：编号 + 图片扩展名
+     */
     private static final Pattern IMAGE_FILE_NAME = Pattern.compile(
             "^[A-Za-z0-9_\\-]{1,100}\\.(png|jpg|jpeg|gif|bmp|webp)$", Pattern.CASE_INSENSITIVE);
+    /**
+     * Windows 盘符开头的路径，解包时拒绝
+     */
     private static final Pattern WINDOWS_DRIVE = Pattern.compile("^[A-Za-z]:.*");
 
     private AjDashboardZipUtils() {

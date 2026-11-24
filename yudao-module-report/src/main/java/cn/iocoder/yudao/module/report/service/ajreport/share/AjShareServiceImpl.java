@@ -59,7 +59,6 @@ public class AjShareServiceImpl implements AjShareService {
      */
     static final String SHARE_LINK_PATH = "/report/aj/share-link/";
 
-    // TODO @AI：变量注释补齐；其它类似的也是噢；
     /**
      * url 列（源 share_url）的长度
      */
@@ -72,12 +71,21 @@ public class AjShareServiceImpl implements AjShareService {
      * 分享码（口令）的字符集
      */
     private static final String PASSWORD_CHARS = "0123456789abcdefghijklmnopqrstuvwxyz";
+    /**
+     * 分享编码的长度
+     */
     private static final int SHARE_CODE_LENGTH = 8;
+    /**
+     * 分享码（口令）的长度
+     */
     private static final int PASSWORD_LENGTH = 4;
     /**
      * 分享编码撞码时的最多生成次数
      */
     private static final int SHARE_CODE_MAX_RETRY = 5;
+    /**
+     * 生成分享编码、分享码、令牌种子用的安全随机数
+     */
     private static final SecureRandom RANDOM = new SecureRandom();
 
     @Resource

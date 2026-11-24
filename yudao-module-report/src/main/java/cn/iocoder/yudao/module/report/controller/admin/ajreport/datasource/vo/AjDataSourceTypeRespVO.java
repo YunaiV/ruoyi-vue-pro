@@ -13,7 +13,7 @@ import java.util.List;
 @AllArgsConstructor
 public class AjDataSourceTypeRespVO {
 
-    @Schema(description = "数据源类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "mysql")
+    @Schema(description = "数据源类型，参见 AjDataSourceTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "mysql")
     private String type;
 
     @Schema(description = "连接表单的字段", requiredMode = Schema.RequiredMode.REQUIRED)

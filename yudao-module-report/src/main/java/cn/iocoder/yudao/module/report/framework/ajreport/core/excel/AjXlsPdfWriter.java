@@ -42,11 +42,29 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_EXCEL_E
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class AjXlsPdfWriter {
 
+    /**
+     * 页边距，单位：磅（36 磅 = 0.5 英寸）
+     */
     private static final float MARGIN = 36f;
+    /**
+     * 单元格左右内边距，单位：磅
+     */
     private static final float PAD_X = 2.5f;
+    /**
+     * 单元格上下内边距，单位：磅
+     */
     private static final float PAD_Y = 2f;
+    /**
+     * 行高相对字号的倍数
+     */
     private static final float LINE_HEIGHT_FACTOR = 1.25f;
+    /**
+     * 列宽下限，单位：磅
+     */
     private static final float MIN_COLUMN_WIDTH_PT = 8f;
+    /**
+     * 单元格没有设置字号时的默认字号，单位：磅
+     */
     private static final float DEFAULT_FONT_SIZE = 10f;
     /**
      * 行数上限，避免极端表格产生海量页面

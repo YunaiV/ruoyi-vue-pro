@@ -31,7 +31,7 @@ public class AjReportSaveReqVO {
     private String groupName;
 
     @Schema(description = "报表类型，创建后不可修改，参见 AjReportTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED,
-            example = "report_screen")
+            example = "screen")
     @NotBlank(message = "报表类型不能为空")
     @InEnum(value = AjReportTypeEnum.class, message = "报表类型必须是 {value}")
     private String type;

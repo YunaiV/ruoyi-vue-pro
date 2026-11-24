@@ -8,10 +8,10 @@ import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.AjDashboardChartReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.AjDashboardObjectVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.excel.vo.AjExcelRespVO;
-import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.AjShareExcelReqVO;
-import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.AjShareInfoRespVO;
-import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.AjShareVerifyReqVO;
-import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.AjShareVerifyRespVO;
+import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access.AjShareExcelReqVO;
+import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access.AjShareInfoRespVO;
+import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access.AjShareVerifyReqVO;
+import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access.AjShareVerifyRespVO;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.excel.AjExcelDO;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.report.AjReportDO;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.share.AjShareDO;
@@ -36,13 +36,15 @@ import java.util.List;
 import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
+import static cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperties.SHARE_TOKEN_HEADER_PLACEHOLDER;
 
 // TODO @AI：这个类使用到的vo，是不是放到 share/vo/access？（先讨论）
-// 待人工：本类直接复用 report、dashboard、excel 下的 VO，自己没有独有的 VO；挪包要复制一份或改动管理端引用，请确认
+// DONE：只给匿名访问用的 AjShareVerifyReqVO、AjShareVerifyRespVO、AjShareInfoRespVO、AjShareExcelReqVO 移到 share/vo/access；
+// 大屏设计、取数请求和 Excel 详情、预览仍复用 dashboard、excel 下的 VO：匿名接口与管理端返回同一结构，复制一份会各自漂移
 /**
  * 匿名访问 - AJ 报表分享
  *
- * 不需要登录：先用分享编码（和分享码）换取访问令牌，再带着请求头 {@value #HEADER_SHARE_TOKEN} 访问。
+ * 不需要登录：先用分享编码（和分享码）换取访问令牌，再带着请求头访问（yudao.report.ajreport.share.token-header，默认 Aj-Share-Token）。
  * 匿名请求没有租户，统一按 allowed-tenant-id 执行；任何校验失败统一返回「链接已失效」
  *
  * Excel 的三个匿名接口先用 {@link AjShareAccessService#validateAccess(String, String)} 校验令牌，
@@ -57,14 +59,6 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 @PermitAll
 @TenantIgnore
 public class AjShareAccessController {
-
-    // TODO @AI：放到配置类里？默认是 "Aj-Share-Token"？CANCEL：不放。它是和前端约定的协议常量，前端 share/access.ts 写死同名请求头；
-    // 做成配置后只改后端会让分享页全部失效，要改须前后端一起改
-    // TODO @AI：放过去；只是值暂时别改了 。
-    /**
-     * 携带访问令牌的请求头
-     */
-    public static final String HEADER_SHARE_TOKEN = "Aj-Share-Token";
 
     @Resource
     private AjShareAccessService shareAccessService;
@@ -94,7 +88,7 @@ public class AjShareAccessController {
     @GetMapping("/dashboard")
     @Operation(summary = "匿名获得 AJ 大屏详情", description = "形状同管理端的大屏详情")
     public CommonResult<AjDashboardObjectVO> getDashboard(
-            @RequestHeader(value = HEADER_SHARE_TOKEN, required = false) String accessToken) {
+            @RequestHeader(value = SHARE_TOKEN_HEADER_PLACEHOLDER, required = false) String accessToken) {
         AjDashboardObjectVO dashboard = TenantUtils.execute(properties.getAllowedTenantId(),
                 () -> shareAccessService.getDashboard(accessToken));
         return success(dashboard);
@@ -103,7 +97,7 @@ public class AjShareAccessController {
     @PostMapping("/dashboard-data")
     @Operation(summary = "匿名获取 AJ 大屏单个图层的数据", description = "数据集必须是该大屏已保存组件引用的数据集")
     public CommonResult<List<Map<String, Object>>> getDashboardData(
-            @RequestHeader(value = HEADER_SHARE_TOKEN, required = false) String accessToken,
+            @RequestHeader(value = SHARE_TOKEN_HEADER_PLACEHOLDER, required = false) String accessToken,
             @RequestBody AjDashboardChartReqVO reqVO) {
         List<Map<String, Object>> data = TenantUtils.execute(properties.getAllowedTenantId(),
                 () -> shareAccessService.getDashboardData(accessToken, reqVO));
@@ -113,7 +107,7 @@ public class AjShareAccessController {
     @GetMapping("/excel")
     @Operation(summary = "匿名获得 AJ Excel 报表", description = "形状同管理端的 Excel 报表详情，不含编号、版本号、审计字段")
     public CommonResult<AjExcelRespVO> getExcel(
-            @RequestHeader(value = HEADER_SHARE_TOKEN, required = false) String accessToken) {
+            @RequestHeader(value = SHARE_TOKEN_HEADER_PLACEHOLDER, required = false) String accessToken) {
         AjExcelRespVO excel = TenantUtils.execute(properties.getAllowedTenantId(), () -> {
             String reportCode = validateExcelAccess(accessToken);
             AjExcelDO excelDO = excelService.getExcel(reportCode);
@@ -134,7 +128,7 @@ public class AjShareAccessController {
     @PostMapping("/excel-preview")
     @Operation(summary = "匿名预览 AJ Excel 报表", description = "数据集与工作簿以库里保存的为准，请求体只接受查询参数")
     public CommonResult<AjExcelRespVO> previewExcel(
-            @RequestHeader(value = HEADER_SHARE_TOKEN, required = false) String accessToken,
+            @RequestHeader(value = SHARE_TOKEN_HEADER_PLACEHOLDER, required = false) String accessToken,
             @Valid @RequestBody(required = false) AjShareExcelReqVO reqVO) {
         String setParam = reqVO == null ? null : reqVO.getSetParam();
         AjExcelRespVO preview = TenantUtils.execute(properties.getAllowedTenantId(),
@@ -146,7 +140,7 @@ public class AjShareAccessController {
     // 先写内容再设响应头，大文件时响应头会丢，见 AjExcelController#exportExcel
     @PostMapping("/excel-export")
     @Operation(summary = "匿名导出 AJ Excel 报表", description = "返回文件流；数据集与工作簿以库里保存的为准")
-    public void exportExcel(@RequestHeader(value = HEADER_SHARE_TOKEN, required = false) String accessToken,
+    public void exportExcel(@RequestHeader(value = SHARE_TOKEN_HEADER_PLACEHOLDER, required = false) String accessToken,
                             @Valid @RequestBody AjShareExcelReqVO reqVO, HttpServletResponse response) throws IOException {
         AjExcelExportBO file = TenantUtils.execute(properties.getAllowedTenantId(),
                 () -> excelService.exportExcelForShare(validateExcelAccess(accessToken), reqVO.getSetParam(), reqVO.getExportType()));

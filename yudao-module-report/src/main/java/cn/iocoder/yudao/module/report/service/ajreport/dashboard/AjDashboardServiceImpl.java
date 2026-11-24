@@ -81,7 +81,7 @@ import static cn.iocoder.yudao.module.report.service.ajreport.dashboard.AjDashbo
  *    （源在这些情况下抛下标越界或死循环）  TODO @AI：这个差异，有什么么？DONE：源取 data.get(0) 时数据为空抛下标越界；时间解析失败得到 null 后抛空指针；先加一步再比较终点，起点晚于终点、或起止在同一天（月、年）时永远比不到终点，死循环直到内存溢出。这里先比较再加，并设上限
  * 3. 导出：图片只读取属于宿主文件服务的地址；导出的 JSON 里这类图片地址改写为 image/&lt;36 位编号&gt;（源导入时按地址末尾 36 位匹配）；
  *    可附带数据集定义 dataset.json；下载次数同步加一  TODO @AI：这个差异，有什么么？DONE：源只导出以自身下载地址为前缀的图片，文件名就是地址末尾的 36 位文件编号，JSON 里地址原样保留；宿主文件服务的地址不带这种编号，所以改写为 image/&lt;UUID&gt;，本项目和源导入时都能按它找到 ZIP 里的图片。dataset.json 是本项目加的，换环境导入后组件仍能取数，源导入时会忽略。源的下载次数是异步累加，这里同步累加，导出失败不计数
- * 4. 导入：限制条目数和大小、拒绝路径穿越、校验文件类型；图片重新上传宿主文件服务；带数据集定义时校验导入人的权限  TODO @AI：这个差异，有什么么？DONE：源按条目名直接解压到磁盘，没有条目数、大小、路径校验，有 ZIP 炸弹和路径穿越风险；图片重新上传是因为宿主没有源的文件表；数据集定义里有 SQL、脚本，导入等同新建数据集，所以要求数据集的新建权限，含脚本时还要脚本权限
+ * 4. 导入：限制条目数和大小、拒绝路径穿越、校验文件类型；只认 image/&lt;编号&gt; 的图片地址并重新上传宿主文件服务；带数据集定义时校验导入人的权限  TODO @AI：这个差异，有什么么？DONE：源按条目名直接解压到磁盘，没有条目数、大小、路径校验，有 ZIP 炸弹和路径穿越风险；图片重新上传是因为宿主没有源的文件表；数据集定义里有 SQL、脚本，导入等同新建数据集，所以要求数据集的新建权限，含脚本时还要脚本权限
  * 5. 图表取数直接返回补全时间轴后的数据，不再经过图表策略  TODO @AI：这个差异，有什么么？DONE：源的 getChartData 同样直接返回 buildTimeLine 的结果，按图表类型取策略的调用在源里是注释掉的，4 个策略也都原样返回数据；所以图表策略一并删除，前端按图表类型整形
  * 6. 设计器保存带主表版本号做乐观锁（源不校验）；保存、导入时锁定报表行，保证一个报表编码只有一条未删除的大屏；组件整组替换为先逻辑删除再插入 TODO @AI：折行去掉噢；DONE
  *
@@ -154,9 +154,6 @@ public class AjDashboardServiceImpl implements AjDashboardService {
     private FileApi fileApi;
 
     @Resource
-    private AjDashboardImageReader imageReader;
-
-    @Resource
     private Validator validator;
 
     @Override
@@ -211,7 +208,8 @@ public class AjDashboardServiceImpl implements AjDashboardService {
      * @return 保存后的大屏版本号
      */
     // TODO @AI：要拆成 create 和 update 两个么（先讨论，再修改；）
-    // 待人工：AJ 的大屏也是一个 POST /reportDashboard，内部按 reportCode 判断新增或更新，与这里一致；导入也走本方法。建议不拆，请确认
+    // CANCEL：不拆。AJ 的大屏也是一个 POST /reportDashboard，内部按 reportCode 判断新增或更新，与这里一致；设计器保存、导入都走本方法，
+    // 拆开后两个入口都要先判断大屏是否存在；按 reportCode 保存并锁定报表行，版本号判冲突
     private Integer saveDashboard0(AjDashboardObjectVO objectVO, boolean checkVersion) {
         // 1. 锁定报表行并校验报表存在且是大屏：同一报表的保存、导入串行执行，没有唯一索引也只会有一条未删除的大屏
         String reportCode = objectVO.getReportCode();
@@ -524,8 +522,8 @@ public class AjDashboardServiceImpl implements AjDashboardService {
     }
 
     /**
-     * 导出图片：读取属于宿主文件服务的图片，写到临时目录的 image/&lt;图片编号&gt;.&lt;扩展名&gt;，返回改写后的地址 image/&lt;图片编号&gt;；
-     * 其他地址、读不到、不是图片、超过总大小上限的保留原地址
+     * 导出图片：读取属于宿主文件服务的图片（见 {@link AjDashboardImageUtils}），写到临时目录的 image/&lt;图片编号&gt;.&lt;扩展名&gt;，
+     * 返回改写后的地址 image/&lt;图片编号&gt;；其他地址、读不到、不是图片、超过总大小上限的保留原地址
      *
      * @param address  图片地址
      * @param root     临时目录
@@ -540,7 +538,7 @@ public class AjDashboardServiceImpl implements AjDashboardService {
             return address;
         }
         return exported.computeIfAbsent(address, key -> {
-            byte[] content = imageReader.read(key, MAX_ENTRY_BYTES);
+            byte[] content = AjDashboardImageUtils.read(key, MAX_ENTRY_BYTES);
             String ext = detectImageExt(content);
             if (ext == null || totalBytes.get() + content.length > MAX_TOTAL_BYTES) {
                 return key;
@@ -713,19 +711,17 @@ public class AjDashboardServiceImpl implements AjDashboardService {
     }
 
     /**
-     * 取图片地址里的图片编号：地址最后一段，对应 ZIP 里 image 目录下的文件名（不含扩展名）
+     * 取导出文件里图片地址的图片编号：本项目导出的地址形如 image/&lt;编号&gt;，编号对应 ZIP 里 image 目录下的文件名（不含扩展名）
+     *
+     * @return 图片编号；不是 image/&lt;编号&gt; 形式的地址（外部地址）返回 null
      */
     private static String getImageId(String imageAddress) {
-        return FileUtil.getName(imageAddress.trim());
+        String address = StrUtil.trim(imageAddress);
+        return StrUtil.startWith(address, IMAGE_URL_PREFIX) ? StrUtil.emptyToNull(StrUtil.removePrefix(address, IMAGE_URL_PREFIX)) : null;
     }
 
-    // TODO @AI：方法注释；DONE：原注释被 getImageId 隔开了，挪回本方法
-    // TODO @AI：方法内注释；DONE
-    // TODO @AI：不用交融老数据；
     /**
-     * 替换图片地址：地址最后一段是 ZIP 里的图片编号时，上传该图片并返回新地址；否则保留原地址
-     *
-     * 兼容两种导出文件：本项目导出的 image/&lt;编号&gt;，AJ-Report 导出的原下载地址（末尾是 36 位文件编号）
+     * 替换图片地址：地址是 image/&lt;编号&gt; 且 ZIP 里有该图片时，上传该图片并返回新地址；否则保留原地址
      *
      * @param imageAddress 配置里的图片地址
      * @param images       ZIP 里的图片：图片编号 -> 解压后的临时文件
@@ -736,13 +732,17 @@ public class AjDashboardServiceImpl implements AjDashboardService {
         if (StrUtil.isBlank(imageAddress)) {
             return "";
         }
-        // 1. 已上传过的图片，直接用新地址
+        // 1.1 不是 image/<编号> 的外部地址，保留原样
         String fileId = getImageId(imageAddress);
+        if (fileId == null) {
+            return imageAddress;
+        }
+        // 1.2 已上传过的图片，直接用新地址
         String newUrl = uploaded.get(fileId);
         if (newUrl != null) {
             return newUrl;
         }
-        // 2.1 ZIP 里没有这张图片：外部地址，保留原样
+        // 2.1 ZIP 里没有这张图片：保留原样
         Path file = images.get(fileId);
         if (file == null) {
             return imageAddress;

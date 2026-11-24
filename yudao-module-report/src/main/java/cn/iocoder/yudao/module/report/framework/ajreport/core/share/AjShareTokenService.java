@@ -44,10 +44,25 @@ public class AjShareTokenService {
      */
     public static final int SEED_DIGEST_LENGTH = 32;
 
+    /**
+     * 令牌载荷：分享编号
+     */
     private static final String CLAIM_SHARE_ID = "shareId";
+    /**
+     * 令牌载荷：分享编码
+     */
     private static final String CLAIM_SHARE_CODE = "shareCode";
+    /**
+     * 令牌载荷：报表编码
+     */
     private static final String CLAIM_REPORT_CODE = "reportCode";
+    /**
+     * 令牌载荷：报表编号
+     */
     private static final String CLAIM_REPORT_ID = "reportId";
+    /**
+     * 令牌载荷：分享记录 token_seed 的摘要，校验时与库里的种子比对
+     */
     private static final String CLAIM_SEED = "seed";
 
     @Resource
@@ -56,7 +71,6 @@ public class AjShareTokenService {
     /**
      * 令牌载荷
      */
-    // TODO @AI：注释下变量；DONE
     @Data
     @AllArgsConstructor
     public static class Payload {

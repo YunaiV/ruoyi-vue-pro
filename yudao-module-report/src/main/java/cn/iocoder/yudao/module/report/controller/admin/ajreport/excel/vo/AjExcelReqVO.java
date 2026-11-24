@@ -1,10 +1,16 @@
 package cn.iocoder.yudao.module.report.controller.admin.ajreport.excel.vo;
 
+import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.StrUtil;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
+
+import java.util.List;
 
 /**
  * 管理后台 - AJ Excel 报表保存、预览、导出 Request VO，基于 AJ-Report 的 ReportExcelDto（jsonStr 改名为 content）
@@ -28,9 +34,8 @@ public class AjExcelReqVO {
     @Schema(description = "报表名称，仅作兼容，不使用", example = "销售报表")
     private String reportName;
 
-    @Schema(description = "数据集编码，以竖线分割，保存时使用", example = "set_a|set_b")
-    @Size(max = 255, message = "数据集编码长度不能超过 255")
-    private String setCodes;
+    @Schema(description = "数据集编码，保存时使用", example = "[\"set_a\", \"set_b\"]")
+    private List<String> setCodes;
 
     @Schema(description = "分组，仅作兼容，不使用")
     private String reportGroup;
@@ -56,5 +61,18 @@ public class AjExcelReqVO {
 
     @Schema(description = "前端当前表格数据，仅作兼容，不再使用（样式取自服务端展开后的工作簿）")
     private String rowDatas;
+
+    @AssertTrue(message = "数据集编码不能为空白，首尾不能有空白字符（含全角空格），且不能包含逗号")
+    @JsonIgnore
+    public boolean isSetCodesValid() {
+        return CollUtil.isEmpty(setCodes) || setCodes.stream().allMatch(code -> StrUtil.isNotBlank(code)
+                && code.equals(StrUtil.trim(code)) && !code.contains(StrUtil.COMMA));
+    }
+
+    @AssertTrue(message = "数据集编码长度不能超过 255")
+    @JsonIgnore
+    public boolean isSetCodesLengthValid() {
+        return setCodes == null || CollUtil.join(setCodes, StrUtil.COMMA).length() <= 255;
+    }
 
 }

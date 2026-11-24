@@ -96,11 +96,26 @@ public class AjHttpExecutor {
             // RestTemplate 以 Object 接收响应时，按能读 Object 的消息转换器（Jackson）加的 Accept
             {HttpHeaders.ACCEPT, "application/json, application/*+json"}
     };
+    /**
+     * 请求没有指定 Content-Type 时请求体的默认类型
+     */
     private static final ContentType DEFAULT_CONTENT_TYPE = ContentType.create("text/plain", StandardCharsets.UTF_8);
+    /**
+     * 错误提示里响应内容、异常信息的最大长度
+     */
     private static final int MAX_ERROR_LENGTH = 300;
 
+    /**
+     * AJ 报表配置，取超时、响应体上限等
+     */
     private final AjReportProperties properties;
+    /**
+     * 连接池，销毁时关闭
+     */
     private final PoolingHttpClientConnectionManager connectionManager;
+    /**
+     * HTTP 客户端
+     */
     private final CloseableHttpClient client;
 
     // TODO @AI：方法内注释？DONE

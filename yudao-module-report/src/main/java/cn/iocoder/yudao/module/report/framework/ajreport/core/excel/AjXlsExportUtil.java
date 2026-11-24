@@ -47,7 +47,13 @@ import static cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjLuc
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class AjXlsExportUtil {
 
+    /**
+     * xlsx 的最大行下标（从 0 开始），超出的单元格忽略
+     */
     private static final int MAX_ROW_INDEX = 1_048_575;
+    /**
+     * xlsx 的最大列下标（从 0 开始），超出的单元格忽略
+     */
     private static final int MAX_COLUMN_INDEX = 16_383;
     /**
      * 范围边框最多处理的单元格数，避免超大选区撑爆内存
@@ -57,6 +63,9 @@ public final class AjXlsExportUtil {
      * POI 列宽上限：255 个字符
      */
     private static final int MAX_COLUMN_WIDTH = 255 * 256;
+    /**
+     * Excel 工作表名称的长度上限
+     */
     private static final int MAX_SHEET_NAME_LENGTH = 31;
 
     /**

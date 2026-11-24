@@ -20,8 +20,17 @@ public class AjJdbcConnectionConfig {
      * 数据源类型，AjDataSourceTypeEnum 的 type
      */
     private String sourceType;
+    /**
+     * JDBC 驱动类名
+     */
     private String driverName;
+    /**
+     * JDBC 连接串
+     */
     private String jdbcUrl;
+    /**
+     * 用户名
+     */
     private String username;
     /**
      * 口令明文

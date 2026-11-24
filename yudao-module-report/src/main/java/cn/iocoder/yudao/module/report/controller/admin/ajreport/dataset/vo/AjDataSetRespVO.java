@@ -22,7 +22,7 @@ public class AjDataSetRespVO {
     @Schema(description = "数据集描述")
     private String description;
 
-    @Schema(description = "数据集类型，参见 AjDataSetTypeEnum：sql、http", example = "sql")
+    @Schema(description = "数据集类型，参见 AjDataSetTypeEnum 枚举", example = "sql")
     private String type;
 
     @Schema(description = "数据源编码")

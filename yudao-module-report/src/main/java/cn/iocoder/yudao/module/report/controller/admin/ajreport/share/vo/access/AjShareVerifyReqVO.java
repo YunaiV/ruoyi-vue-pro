@@ -1,4 +1,4 @@
-package cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo;
+package cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;

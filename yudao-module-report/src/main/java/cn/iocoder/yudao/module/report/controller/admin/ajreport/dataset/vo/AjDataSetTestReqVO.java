@@ -28,7 +28,7 @@ public class AjDataSetTestReqVO {
     @Size(max = 2048, message = "查询内容长度不能超过 2048")
     private String query;
 
-    @Schema(description = "数据集类型，参见 AjDataSetTypeEnum：sql、http", requiredMode = Schema.RequiredMode.REQUIRED, example = "sql")
+    @Schema(description = "数据集类型，参见 AjDataSetTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "sql")
     @NotBlank(message = "数据集类型不能为空")
     @InEnum(value = AjDataSetTypeEnum.class, message = "数据集类型必须是 {value}")
     private String type;

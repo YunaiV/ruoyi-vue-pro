@@ -22,10 +22,7 @@ public class AjReportRespVO {
     @Schema(description = "分组")
     private String groupName;
 
-    // TODO @AI：“，参见 AjReportTypeEnum：report_screen 大屏报表，report_excel Excel 报表”类似这种，改成 inenum 是不是更好噢？DONE：描述改成「参见 AjReportTypeEnum 枚举」；请求 VO 的 type 用 @InEnum 校验，Service 不再手写类型校验
-    // TODO @AI：我想把 type 改成 int 成本高么？不高就改下吧！CANCEL：成本高。report_screen、report_excel 是表里存量数据的值，也是匿名分享接口返回的 reportType、
-    // 宿主字典 report_aj_report_type 的取值和前端列表、分享页的分支依据，改 int 要迁移数据并改前后端协议，见 AjReportTypeEnum 类注释
-    @Schema(description = "报表类型，参见 AjReportTypeEnum 枚举", example = "report_screen")
+    @Schema(description = "报表类型，参见 AjReportTypeEnum 枚举", example = "screen")
     private String type;
 
     @Schema(description = "缩略图，宿主文件服务返回的完整地址")

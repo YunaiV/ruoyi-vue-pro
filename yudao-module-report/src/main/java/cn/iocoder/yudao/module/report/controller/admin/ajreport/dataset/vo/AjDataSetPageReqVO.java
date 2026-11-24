@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.report.controller.admin.ajreport.dataset.vo;
 
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.report.enums.ajreport.dataset.AjDataSetTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -21,7 +23,8 @@ public class AjDataSetPageReqVO extends PageParam {
     @Schema(description = "数据源编码，精确匹配", example = "mysql_ajreport")
     private String sourceCode;
 
-    @Schema(description = "数据集类型，精确匹配：sql、http", example = "sql")
+    @Schema(description = "数据集类型，精确匹配，参见 AjDataSetTypeEnum 枚举", example = "sql")
+    @InEnum(value = AjDataSetTypeEnum.class, message = "数据集类型必须是 {value}")
     private String type;
 
 }

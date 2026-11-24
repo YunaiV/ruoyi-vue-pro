@@ -42,7 +42,7 @@ public class AjDataSetSaveReqVO {
     @Size(max = 255, message = "数据集描述长度不能超过 255")
     private String description;
 
-    @Schema(description = "数据集类型，参见 AjDataSetTypeEnum：sql、http", requiredMode = Schema.RequiredMode.REQUIRED, example = "sql")
+    @Schema(description = "数据集类型，参见 AjDataSetTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "sql")
     @NotBlank(message = "数据集类型不能为空")
     @InEnum(value = AjDataSetTypeEnum.class, message = "数据集类型必须是 {value}")
     private String type;
@@ -128,7 +128,7 @@ public class AjDataSetSaveReqVO {
         @Schema(description = "编号；修改时带回详情里的编号，新增的转换为空", example = "1024")
         private Long id;
 
-        @Schema(description = "转换类型，参见 AjDataSetTransformTypeEnum：js、javaBean（Groovy）、dict（字典翻译）", requiredMode = Schema.RequiredMode.REQUIRED, example = "dict")
+        @Schema(description = "转换类型，参见 AjDataSetTransformTypeEnum 枚举：js、javaBean（Groovy）、dict（字典翻译）", requiredMode = Schema.RequiredMode.REQUIRED, example = "dict")
         @NotBlank(message = "转换类型不能为空")
         @InEnum(value = AjDataSetTransformTypeEnum.class, message = "转换类型必须是 {value}")
         private String type;

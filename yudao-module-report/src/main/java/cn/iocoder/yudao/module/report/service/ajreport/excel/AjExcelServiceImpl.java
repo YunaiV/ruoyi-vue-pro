@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.report.service.ajreport.excel;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
@@ -74,6 +75,9 @@ public class AjExcelServiceImpl implements AjExcelService {
      * 导出类型，同 AJ-Report 的 ExportTypeEnum
      */
     static final String EXPORT_TYPE_EXCEL = "gaea_template_excel";
+    /**
+     * 导出类型：PDF
+     */
     static final String EXPORT_TYPE_PDF = "gaea_template_pdf";
 
     // TODO @AI：可以去掉么？validator 校验就好了；没必要过度校验呀。DONE：报表编码、数据集编码的长度改由 AjExcelReqVO 的 @Size 校验，去掉这两个常量；
@@ -149,9 +153,6 @@ public class AjExcelServiceImpl implements AjExcelService {
         }
 
         // 2. 新增或更新 Excel 内容
-        // TODO @AI：感觉这个逻辑写的会不会有点复杂？要不还是分成 create 和 update？先讨论下；如果 aj 也是分开，感觉分开 会好点？
-        // 待人工：AJ 的 Excel 是分开的（GaeaBaseController 的 POST 新增、PUT 更新）。这里已拆成 createExcel、updateExcel 两个方法；
-        // 接口仍是一个按 reportCode 保存，拆成两个接口要同时改前端设计器的保存逻辑，请确认后再改
         AjExcelDO exists = excelMapper.selectByReportCode(reportCode);
         Long id = exists == null ? createExcel(reportCode, reqVO) : updateExcel(exists, reqVO);
 
@@ -293,16 +294,14 @@ public class AjExcelServiceImpl implements AjExcelService {
         List<JSONObject> sheets = parseSheets(excel.getContent());
 
         // 2.2 展开数据集数据：匿名分享只允许 set_codes 里登记过的数据集
-        Predicate<String> filter = forShare ? parseSetCodes(excel.getSetCodes())::contains : null;
+        Predicate<String> filter = forShare ? new HashSet<>(CollUtil.emptyIfNull(excel.getSetCodes()))::contains : null;
         AjExcelSheetExpander expander = new AjExcelSheetExpander(dataSetService, setParam, filter, MAX_CELLS);
         expander.expand(sheets);
 
         // 3. 组装展开结果
-        // TODO @AI：链式调用；DONE：改为构造方法
         return new Expanded(excel, report, sheets, setParam == null ? "{}" : setParamText, expander.getTotal());
     }
 
-    // TODO @AI：buildXXX？可以放到 controller 么？DONE：改名 buildPreviewRespVO；不放 Controller，理由同 Expanded
     private static AjExcelRespVO buildPreviewRespVO(Expanded expanded) {
         return BeanUtils.toBean(expanded.getExcel(), AjExcelRespVO.class, respVO -> respVO
                 .setReportName(expanded.getReport().getName()).setReportType(expanded.getReport().getType())
@@ -312,8 +311,6 @@ public class AjExcelServiceImpl implements AjExcelService {
                 .setTotal(expanded.getTotal()));
     }
 
-    // TODO @AI：notequals？DONE：导出类型校验抽成 validateExportType，用 ObjectUtils.equalsAny
-    // TODO @AI：方法注释、方法内注释噢；DONE
     /**
      * 把展开后的工作簿写成 xlsx 或 PDF 文件，文件名为报表编码
      *
@@ -449,27 +446,5 @@ public class AjExcelServiceImpl implements AjExcelService {
             throw exception(AJ_EXCEL_SET_PARAM_INVALID, "不是合法的 JSON");
         }
     }
-
-    // TODO @AI：方法内注释；方法注释；DONE：补了注释；不改用 StrUtil.splitTrim，它会连全角空格、NBSP 一起去掉，匿名分享按编码精确匹配会对不上
-    /**
-     * 解析以竖线分隔的数据集编码，如 set_a|set_b
-     *
-     * @return 数据集编码；为 null 或空白时返回空集合
-     */
-    private static Set<String> parseSetCodes(String setCodes) {
-        Set<String> result = new HashSet<>();
-        if (StrUtil.isBlank(setCodes)) {
-            return result;
-        }
-        for (String code : setCodes.split("\\|")) {
-            // 跳过空段；只用 String.trim() 去掉半角空白，编码里的全角空格、NBSP 保留，与保存的数据集编码精确匹配
-            if (StrUtil.isNotBlank(code)) {
-                result.add(code.trim());
-            }
-        }
-        return result;
-    }
-
-    // TODO @AI：buildXXX；DONE：toRespVO 删除，改用 BeanUtils.toBean（预览见 buildPreviewRespVO，详情在 Controller 组装）
 
 }

@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.report.controller.admin.ajreport.report.vo;
 
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.report.enums.ajreport.report.AjReportTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -21,7 +23,8 @@ public class AjReportPageReqVO extends PageParam {
     @Schema(description = "报表编码，模糊匹配", example = "sales_screen")
     private String code;
 
-    @Schema(description = "报表类型：report_screen 大屏报表，report_excel Excel 报表", example = "report_screen")
+    @Schema(description = "报表类型，精确匹配，参见 AjReportTypeEnum 枚举", example = "screen")
+    @InEnum(value = AjReportTypeEnum.class, message = "报表类型必须是 {value}")
     private String type;
 
 }

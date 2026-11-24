@@ -1,4 +1,4 @@
-package cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo;
+package cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import io.swagger.v3.oas.annotations.media.Schema;
