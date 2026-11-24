@@ -22,7 +22,6 @@ import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionU
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_EXCEL_DATA_TOO_LARGE;
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_EXCEL_EXPORT_FAILED;
 
-// TODO @AI：方法注释；方法内注释；lombok 简化；DONE：write 与 Renderer 的各步骤补了注释；Region、CellLayout、私有构造方法改用 lombok，Renderer 见其上说明
 /**
  * 用 PDFBox 把工作簿的第一个工作表画成 PDF，重写自 AJ-Report ReportExcelServiceImpl 的 convertExcelToPdf（源用 iText）
  *

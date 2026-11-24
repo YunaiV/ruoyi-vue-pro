@@ -5,7 +5,6 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
-// TODO @AI：字段之间 ，最好有分隔；DONE：字段之间加空行
 @Schema(description = "管理后台 - AJ 报表 Response VO")
 @Data
 public class AjReportRespVO {

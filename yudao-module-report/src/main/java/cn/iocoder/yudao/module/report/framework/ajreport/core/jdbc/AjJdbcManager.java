@@ -89,7 +89,6 @@ public class AjJdbcManager {
     /**
      * 测试连接的执行线程：驱动不支持连接超时属性时，由 Future 超时兜底
      */
-    // TODO @AI：hutool 简化？DONE：改用 hutool 的 ExecutorBuilder、ThreadFactoryBuilder，参数不变（4 个线程、16 的有界队列、满了拒绝、空闲回收、守护线程）
     private final ThreadPoolExecutor connectExecutor = ExecutorBuilder.create()
             .setCorePoolSize(4).setMaxPoolSize(4) // 核心线程数必须是 4：队列未满时不会增加线程
             .setKeepAliveTime(60, TimeUnit.SECONDS).setAllowCoreThreadTimeOut(true) // 空闲时回收线程
@@ -110,7 +109,6 @@ public class AjJdbcManager {
      *
      * @param config 连接配置
      */
-    // TODO @AI：方法内注释；DONE
     public void testConnection(AjJdbcConnectionConfig config) {
         // 1. 准备连接串、驱动、连接属性：驱动未安装时这里直接报错
         String url = buildJdbcUrl(config);
@@ -150,7 +148,6 @@ public class AjJdbcManager {
         }
     }
 
-    // TODO @AI：方法注释；DONE
     /**
      * 按类名加载 JDBC 驱动并创建实例，不经过 DriverManager 的全局注册
      *
@@ -168,8 +165,6 @@ public class AjJdbcManager {
         }
     }
 
-    // TODO @AI：方法注释；DONE
-    // TODO @AI：方法内注释；DONE
     /**
      * 构建测试连接用的连接属性：账号、密码，以及各驱动的连接超时
      *
@@ -214,7 +209,6 @@ public class AjJdbcManager {
         return pools.containsKey(dataSourceId);
     }
 
-    // TODO @AI：方法注释；方法内注释；DONE
     /**
      * 获得数据源的连接池：连接配置没变时复用；变了（或旧池已关闭）时关闭旧池、新建一个
      *
@@ -240,7 +234,6 @@ public class AjJdbcManager {
         return holder.getDataSource();
     }
 
-    // TODO @AI：方法注释；方法内注释；DONE
     /**
      * 创建 Druid 连接池：按需建连，最多 {@link #POOL_MAX_ACTIVE} 个连接，连接失败直接报给本次请求
      *
@@ -311,7 +304,6 @@ public class AjJdbcManager {
      * @param sql          已替换参数的语句
      * @return 结果，列名取 getColumnLabel
      */
-    // TODO @AI：方法注释；方法内注释；DONE：方法注释原有，补步骤注释
     public List<JSONObject> query(Long dataSourceId, AjJdbcConnectionConfig config, String sql) {
         // 1.1 读取查询限制：行数、超时、只读，未配置时为 0 或 false（同源）
         String url = buildJdbcUrl(config);
@@ -446,7 +438,6 @@ public class AjJdbcManager {
         return result;
     }
 
-    // TODO @AI：方法注释；方法内注释；DONE
     /**
      * 把连接设为只读；驱动不支持只读提示时忽略，不落库仍由关闭自动提交、结束后回滚保证
      *
@@ -460,7 +451,6 @@ public class AjJdbcManager {
         }
     }
 
-    // TODO @AI：方法注释；方法内注释；DONE
     /**
      * 复原 MySQL 会话的 SQL_SELECT_LIMIT：setMaxRows 改的是会话变量，不复原的话池里这个连接后续的查询也会被截断
      *
@@ -474,7 +464,6 @@ public class AjJdbcManager {
         }
     }
 
-    // TODO @AI：方法注释；方法内注释；DONE
     /**
      * 结束查询：未自动提交时回滚并恢复自动提交，再关闭（归还连接池）；失败只记日志，不覆盖查询本身的结果或异常
      *
@@ -523,7 +512,6 @@ public class AjJdbcManager {
         return config.getJdbcUrl().trim();
     }
 
-    // TODO @AI：方法注释；方法内注释；lombok 简化；DONE：补字段注释，构造方法、取值改用 lombok
     /**
      * 连接池及其连接配置的指纹
      */

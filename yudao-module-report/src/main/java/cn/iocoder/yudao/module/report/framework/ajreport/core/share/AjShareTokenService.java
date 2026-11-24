@@ -21,11 +21,7 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Date;
 
-// TODO @AI：hutool utils 可以简化里面一些逻辑么？DONE：签名、校验、摘要、类型转换原本就用 hutool 的 JWT、DigestUtil、Convert；
-// 载荷判空改用 ObjUtil.hasNull。过期时间仍按毫秒相加：DateUtil.offsetSecond 只收 int，配置的有效期过大时会溢出
-// TODO @AI：这个放在这里，会不会有点怪？是不是应该放到 share service 那？搞个接口？搞个调用？CANCEL：保留在 framework。它只做令牌的签发、
-// 验签和摘要，依赖的只有配置里的密钥，不查库、没有业务规则；查分享、比对种子、判断过期这些业务都在 AjShareAccessServiceImpl。
-// 挪进 service 包再拆接口和实现，调用方式不变，只多一层
+// TODO @AI：拿到对应的 service share 所在包里呢？当然，还是搞接口 + 实现类；或者叫 AjSahreAcccessService；不要搞太多类；
 /**
  * AJ 分享访问令牌的签发与校验
  *

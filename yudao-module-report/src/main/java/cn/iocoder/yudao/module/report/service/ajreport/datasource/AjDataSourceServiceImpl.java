@@ -69,7 +69,6 @@ public class AjDataSourceServiceImpl implements AjDataSourceService {
     @Resource
     private AjDataSourceMapper dataSourceMapper;
 
-    // TODO @AI：需要考虑下，集群情况下？（当然，可以后面点处理，不关键暂时）；CANCEL：本轮不做集群治理。连接池在各节点内存里，按数据源编号缓存并记录配置指纹：其它节点修改配置后，本节点下次取数发现指纹变化会重建连接池；删除后本节点不再取数，空闲连接 5 分钟回收（minIdle 0）。跨节点主动销毁留到后续
     @Resource
     private AjJdbcManager jdbcManager;
     @Resource

@@ -118,7 +118,6 @@ public class AjHttpExecutor {
      */
     private final CloseableHttpClient client;
 
-    // TODO @AI：方法内注释？DONE
     @SuppressWarnings("deprecation") // SSLConnectionSocketFactoryBuilder 在 httpclient5 5.4 起标记过时，用它兼容 5.2、5.3
     public AjHttpExecutor(AjReportProperties properties) {
         this.properties = properties;
@@ -166,7 +165,6 @@ public class AjHttpExecutor {
      * @param body    请求体，可为 null；只在 POST、PUT、PATCH 时发送
      * @return 响应体文本
      */
-    // TODO @AI：方法内注释？DONE
     public String execute(String url, String method, Map<String, String> headers, String body) {
         // 1. 校验地址、请求方式
         URI uri = parseUri(url);
@@ -238,7 +236,6 @@ public class AjHttpExecutor {
     /**
      * 解析请求地址：只校验格式和主机，不限制协议、主机、端口
      */
-    // TODO @AI：方法内注释？DONE
     private static URI parseUri(String url) {
         // 1. 必填
         if (StrUtil.isBlank(url)) {
@@ -301,12 +298,6 @@ public class AjHttpExecutor {
                 || "-._~:/?#[]@!$&'()*+,;=".indexOf(ch) >= 0;
     }
 
-    // TODO @AI：hutool 简化？DONE：去掉 isHex，改用 hutool 的 CharUtil.isHexChar；它只认 ASCII 的 0-9、a-f、A-F，
-    // 原来的 Character.digit 会把全角数字也当成十六进制，导致 %０１ 的 % 没被编码、地址解析失败
-
-    // TODO @AI：方法内注释？方法注释；DONE
-    // TODO @AI：使用 hutool 简化？CANCEL：hutool 的 IoUtil.readBytes(in, length) 读满 length 后静默截断，且按 length 预分配缓冲区；
-    // 这里需要超过上限时报错（不能把截断的 JSON 当成结果），没有上限时按实际大小增长，保留手写循环
     /**
      * 读取响应体文本
      *

@@ -77,7 +77,6 @@ public class AjDataSetSaveReqVO {
     @Size(max = 50, message = "数据转换不能超过 50 个")
     private List<@NotNull(message = "数据转换不能为空") Transform> transforms;
 
-    // TODO @AI：分拆，目前项目里，Resp 和 Req VO 是分拆的。Save 和 respvo 可以么？DONE：原 AjDataSetParamVO 内嵌为本类的 Param，测试预览、详情响应直接引用（同 ProductSkuSaveReqVO.Property）；三处字段完全相同，不再各拆一份
     /**
      * 查询参数项，对应 AJ-Report 的 DataSetParamDto（字段名映射见数据集导入导出）
      */
@@ -117,7 +116,6 @@ public class AjDataSetSaveReqVO {
 
     }
 
-    // TODO @AI：分拆，目前项目里，Resp 和 Req VO 是分拆的。Save 和 respvo 可以么？DONE：原 AjDataSetTransformVO 内嵌为本类的 Transform，测试预览、详情响应直接引用；三处字段完全相同，不再各拆一份
     /**
      * 数据转换项，对应 AJ-Report 的 DataSetTransformDto（字段名映射见数据集导入导出）
      */

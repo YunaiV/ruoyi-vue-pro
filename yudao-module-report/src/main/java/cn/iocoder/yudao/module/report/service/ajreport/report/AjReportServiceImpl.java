@@ -94,7 +94,6 @@ public class AjReportServiceImpl implements AjReportService {
         }
 
         // 2. 更新报表：带乐观锁，版本号不一致时不更新；可清空的字段为空时存空串（updateById 会跳过 null）
-        // TODO @AI：beanutils 噢；DONE
         AjReportDO updateObj = BeanUtils.toBean(updateReqVO, AjReportDO.class, o -> o
                 .setGroupName(StrUtil.nullToEmpty(o.getGroupName()))
                 .setPicUrl(StrUtil.nullToEmpty(o.getPicUrl()))
@@ -214,7 +213,6 @@ public class AjReportServiceImpl implements AjReportService {
         reportMapper.updateDownloadCountIncr(reportCode);
     }
 
-    // TODO @AI：这个放在尾部，其它也是看看噢。DONE：移到类尾部；AjShareServiceImpl#getSelf 已在尾部
     /**
      * 获得自身的代理对象，解决 AOP 生效问题
      *

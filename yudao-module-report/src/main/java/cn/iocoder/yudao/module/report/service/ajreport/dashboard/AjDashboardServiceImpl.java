@@ -71,7 +71,6 @@ import static cn.iocoder.yudao.module.report.enums.PermissionConstants.AJ_DATA_S
 import static cn.iocoder.yudao.module.report.enums.PermissionConstants.AJ_DATA_SET_SCRIPT;
 import static cn.iocoder.yudao.module.report.service.ajreport.dashboard.AjDashboardZipUtils.*;
 
-// TODO @AI：beanutils；DONE：大屏主记录的 DO、VO 互转改用 BeanUtils.toBean
 /**
  * AJ 大屏 Service 实现类，移植自 AJ-Report 的 ReportDashboardServiceImpl
  *
@@ -98,6 +97,7 @@ public class AjDashboardServiceImpl implements AjDashboardService {
     // TODO @AI：如果是本项目加的。去掉这块逻辑；不过度；CANCEL：保留，待用户确认。它是资源上限：起止时间、颗粒度都来自匿名分享也能调用的取数请求，
     // 去掉后按小时补全几十年的区间会一次构造数十万行，本轮要求不移除资源限制；超过上限时原样返回数据，不报错
     // TODO @AI：是对齐 aj 的么？还是我们自己加的设定？DONE：本项目加的。源没有上限，区间过大时一直补全到内存溢出；10000 个点按天约 27 年、按小时约 14 个月，超过时原样返回数据
+            // TODO @AI：没事，我们对齐源头；遮掉这个把。
     static final int MAX_TIMELINE_POINTS = 10000;
     /**
      * 时间轴起止时间的格式：严格解析，2024-02-30 这类不存在的日期视为不合法，不自动修正
@@ -170,7 +170,6 @@ public class AjDashboardServiceImpl implements AjDashboardService {
         return result.setReportCode(reportCode).setDashboard(buildDashboard(dashboard, widgets));
     }
 
-    // TODO @AI：build；DONE
     private static AjDashboardObjectVO.Dashboard buildDashboard(AjDashboardDO dashboard, List<AjDashboardWidgetDO> widgets) {
         return BeanUtils.toBean(dashboard, AjDashboardObjectVO.Dashboard.class)
                 .setWidgets(convertList(widgets, AjDashboardServiceImpl::buildWidget));

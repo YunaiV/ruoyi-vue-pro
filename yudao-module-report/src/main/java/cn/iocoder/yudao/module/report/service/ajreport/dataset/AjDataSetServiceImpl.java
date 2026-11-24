@@ -100,12 +100,10 @@ public class AjDataSetServiceImpl implements AjDataSetService {
      * 脚本特征每一项的类别，见 {@link #buildScriptSignature(List, List)}：脚本转换、其它转换（只占位）、参数校验规则
      */
     private static final String SIGNATURE_SCRIPT_TRANSFORM = "T";
-    // TODO @AI：这里要注释下。DONE：补上每个类别的含义
     /**
      * 其它转换（如 dict）：只记类型占位，不记配置，用来比对它与脚本转换的先后
      */
     private static final String SIGNATURE_OTHER_TRANSFORM = "N";
-    // TODO @AI：这里要注释下。DONE：同上
     /**
      * 参数的 JS 校验规则：记参数名和规则
      */

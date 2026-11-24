@@ -155,8 +155,6 @@ public class AjReportProperties {
          */
         private int verifyLockSeconds = 600;
 
-        // TODO @AI：是不是放到 validator 里？properties 的；DONE：移到属性类，绑定时由 @AssertTrue 校验；只暴露校验结果，
-        // 不把注解加在 tokenSecret 上：绑定失败的报错会带出被拒绝的原值，把配置错的密钥写进日志
         /**
          * 校验分享令牌密钥：不能为空白（Hutool 判空，全角空格、NBSP 等也算空白），长度不小于 {@link #TOKEN_SECRET_MIN_LENGTH}
          *

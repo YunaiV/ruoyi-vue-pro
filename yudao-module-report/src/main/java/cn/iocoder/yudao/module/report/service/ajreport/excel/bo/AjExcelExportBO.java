@@ -4,7 +4,6 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-// TODO @AI：在我们项目里，不是要有 bo 包；DONE：移到 service/ajreport/excel/bo 包
 /**
  * AJ Excel 报表导出的结果：文件内容和文件名
  *

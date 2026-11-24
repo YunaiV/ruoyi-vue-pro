@@ -38,9 +38,6 @@ import java.util.Map;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperties.SHARE_TOKEN_HEADER_PLACEHOLDER;
 
-// TODO @AI：这个类使用到的vo，是不是放到 share/vo/access？（先讨论）
-// DONE：只给匿名访问用的 AjShareVerifyReqVO、AjShareVerifyRespVO、AjShareInfoRespVO、AjShareExcelReqVO 移到 share/vo/access；
-// 大屏设计、取数请求和 Excel 详情、预览仍复用 dashboard、excel 下的 VO：匿名接口与管理端返回同一结构，复制一份会各自漂移
 /**
  * 匿名访问 - AJ 报表分享
  *

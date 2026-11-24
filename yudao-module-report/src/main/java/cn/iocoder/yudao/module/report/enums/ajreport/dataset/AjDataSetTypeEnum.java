@@ -6,7 +6,6 @@ import lombok.Getter;
 
 import java.util.Arrays;
 
-// TODO @AI：枚举类，不用写单测；DONE：删除 AjDataSetTypeEnumTest，同类的 AjDataSetTransformTypeEnumTest 一并删除；TODO 原在 AjDataSetTypeEnumTest 上，随测试删除移到本枚举。AjDataSourceTypeDictSeedTest 校验初始化 SQL 与枚举一致，不是枚举单测，保留
 /**
  * AJ-Report 数据集类型
  *

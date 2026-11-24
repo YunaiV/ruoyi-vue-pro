@@ -5,7 +5,6 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
-// TODO @AI：空行要加下；DONE
 @Schema(description = "管理后台 - AJ 报表分享 Response VO；不含分享码（口令）和令牌种子，只有 passwordEnabled")
 @Data
 public class AjShareRespVO {

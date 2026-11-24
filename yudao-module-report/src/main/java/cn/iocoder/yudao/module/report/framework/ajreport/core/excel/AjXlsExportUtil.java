@@ -98,15 +98,12 @@ public final class AjXlsExportUtil {
         }
     }
 
-    // TODO @AI：lombok 简化下？DONE：私有构造方法改用 @NoArgsConstructor(access = PRIVATE)
-
     /**
      * 把工作簿 JSON 写成 xlsx 字节
      *
      * @param sheets 工作表数组
      * @return xlsx 内容
      */
-    // TODO @AI：方法内注释？DONE
     public static byte[] toXlsxBytes(List<JSONObject> sheets) throws IOException {
         try (XSSFWorkbook workbook = buildWorkbook(sheets);
              ByteArrayOutputStream out = new ByteArrayOutputStream()) {
@@ -875,7 +872,6 @@ public final class AjXlsExportUtil {
         return toInt(object.get(key));
     }
 
-    // TODO @AI：方法内注释？方法注释；DONE
     /**
      * 转整数：数字取整；文本去掉 px 后按小数解析再取整；无法转换返回 null
      */
@@ -938,9 +934,6 @@ public final class AjXlsExportUtil {
     /**
      * 一个单元格的样式规格；规格相同的单元格共用一个 POI 样式
      */
-    // TODO @AI：方法内注释？方法注释；DONE：补 key、fontKey 的注释
-    // TODO @AI：lombok？CANCEL：样式、字体两级去重用的是 key、fontKey 两个字符串键（fontKey 只含字体字段），@EqualsAndHashCode 只能表达一级；
-    // 规格在登记后还会被边框继续修改，用可变对象本身做 HashMap 键容易出错
     private static final class StyleSpec {
 
         private Integer builtinFormat;

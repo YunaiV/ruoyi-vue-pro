@@ -49,7 +49,6 @@ public interface AjDashboardService {
      * @param showDataSet 0 不含数据集（组件的 dataType 置为 staticData），其他含数据集定义
      * @return ZIP 内容
      */
-    // TODO @AI：可以返回结果？然后 controller  export？先奥伦；DONE：Service 只返回 ZIP 内容，响应头和写出在 Controller；Controller 改为先设置响应头再写内容（原 ServletUtils.writeAttachment 先写内容，ZIP 超过响应缓冲区时响应头丢失）
     byte[] exportDashboard(String reportCode, Integer showDataSet);
 
     /**

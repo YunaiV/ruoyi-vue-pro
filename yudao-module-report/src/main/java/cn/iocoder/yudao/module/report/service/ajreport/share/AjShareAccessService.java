@@ -10,7 +10,6 @@ import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.share.AjShareDO;
 import java.util.List;
 import java.util.Map;
 
-// TODO @AI：方法注释；DONE：补上各方法的参数、返回说明
 /**
  * AJ 报表分享 Service 接口（匿名访问端）
  *

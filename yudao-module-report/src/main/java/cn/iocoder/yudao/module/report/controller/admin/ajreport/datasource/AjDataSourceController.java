@@ -39,8 +39,6 @@ import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.
 import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.CONFIG_KEY_PASSWORD;
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_DATA_SOURCE_CONFIG_INVALID;
 
-// TODO @AI：do 是不是也分下包啊。controller、service 都分包了；枚举也分下包？这样风格更一致一点呀；DONE：本轮已按数据源模块拆包，AjDataSourceDO 移到 dal/dataobject/ajreport/datasource，AjDataSourceMapper 移到 dal/mysql/ajreport/datasource，AjDataSourceTypeEnum 移到 enums/ajreport/datasource（字典种子测试同步移包）；此前标的 CANCEL 作废；其它 AJ 模块的 DO、Mapper、枚举本轮不动
-// TODO @AI：本轮直接搞！DONE：同上一条，本轮已按数据源模块拆包
 @Tag(name = "管理后台 - AJ 数据源")
 @RestController
 @RequestMapping("/report/aj/data-source")

@@ -80,33 +80,22 @@ public class AjExcelServiceImpl implements AjExcelService {
      */
     static final String EXPORT_TYPE_PDF = "gaea_template_pdf";
 
-    // TODO @AI：可以去掉么？validator 校验就好了；没必要过度校验呀。DONE：报表编码、数据集编码的长度改由 AjExcelReqVO 的 @Size 校验，去掉这两个常量；
-    // 查询参数保留：同一个 VO 字段在预览、导出时上限 8192（VO 校验），保存时受 set_param 列长度 1024 限制，只能在保存时校验
     /**
      * 保存时查询参数的长度上限：set_param 列长度
      */
     static final int SET_PARAM_MAX_LENGTH = 1024;
-    // TODO @AI：可以去掉么？validator 校验就好了；没必要过度校验呀。（ajreport 有么）DONE：去掉，预览、导出的查询参数长度由
-    // AjExcelReqVO、AjShareExcelReqVO 的 @Size(max = 8192) 校验。源没有这个限制
-    // TODO @AI：可以去掉么？validator 校验就好了；没必要过度校验呀。（ajreport 有么）CANCEL：保留。@Size 按字符数，这里按 UTF-8 字节数比对 MySQL text 列上限，
-    // 中文内容按字符数校验会放过超限的内容，落库时才报通用错误。源没有校验
     /**
      * MySQL text 列上限：65535 字节
      */
     static final int CONTENT_MAX_BYTES = 65535;
-    // TODO @AI：可以去掉么？validator 校验就好了；没必要过度校验呀。（ajreport 有么）CANCEL：保留。这是展开后的资源上限，请求里没有对应字段，validator 管不到；
-    // 源没有上限，数据集行数多时会把整个工作簿展开在内存里
     /**
      * 展开后的单元格数上限
      */
     static final int MAX_CELLS = 500_000;
-    // TODO @AI：可以去掉么？validator 校验就好了；没必要过度校验呀。（ajreport 有么）CANCEL：保留，理由同上，限制的是 PDF 渲染的单元格数
     /**
      * 导出 PDF 的单元格数上限
      */
     static final int PDF_MAX_CELLS = 100_000;
-
-    // TODO @AI：spring 有这个枚举值，可以复用么？DONE：改用 MediaType.APPLICATION_OCTET_STREAM_VALUE
 
     @Resource
     private AjExcelMapper excelMapper;
@@ -121,16 +110,12 @@ public class AjExcelServiceImpl implements AjExcelService {
     /**
      * 系统中文字体探测，可替换（测试用）
      */
-    // TODO @AI：hutool 有可以替代的么？CANCEL：没有。hutool 的 FontUtil 只按文件或名称创建 AWT 字体，不会在系统字体目录里找 PDFBox 可嵌入的中文字体
     private AjPdfSystemFontFinder fontFinder = AjPdfSystemFontFinder.defaultFinder();
 
     public void setFontFinder(AjPdfSystemFontFinder fontFinder) {
         this.fontFinder = fontFinder;
     }
 
-    // TODO @AI：方法内注释；DONE：只剩查询，无需步骤注释
-    // TODO @AI：这个为什么不 controller 组装，service 只提供原子的返回噢？其它类似的，是不是也调整下？让 service 更轻；DONE：只返回 DO，
-    // 报表名称、类型由 Controller 组装；匿名访问的详情也改在 Controller 去掉内部字段。预览、导出的结果依赖展开过程，仍由 Service 组装
     @Override
     public AjExcelDO getExcel(String reportCode) {
         return StrUtil.isBlank(reportCode) ? null : excelMapper.selectByReportCode(reportCode);
@@ -157,7 +142,6 @@ public class AjExcelServiceImpl implements AjExcelService {
         Long id = exists == null ? createExcel(reportCode, reqVO) : updateExcel(exists, reqVO);
 
         // 3. 记录操作日志上下文
-        // TODO @AI：先查询出来，LogRecordContext.putVariable("report" 放到尾部；DONE：用 1.2 锁定时查到的报表，放到尾部
         LogRecordContext.putVariable("report", report);
         return excelMapper.selectById(id).getVersion();
     }
@@ -225,12 +209,8 @@ public class AjExcelServiceImpl implements AjExcelService {
         excelMapper.insert(copy);
     }
 
-    // TODO @AI：只返回？controller 自己决定怎么处理值，是不是更好噢？其它类似也是i；DONE：删除 getExcelForShare，
-    // 匿名访问的 Controller 调 getExcel 后自己去掉编号、版本号、审计时间
-
     @Override
     public AjExcelRespVO previewExcelForShare(String reportCode, String setParam) {
-        // TODO @AI：expand(reportCode, setParam, true)  先变量哈；DONE
         Expanded expanded = expand(reportCode, setParam, true);
         return buildPreviewRespVO(expanded);
     }
@@ -241,9 +221,6 @@ public class AjExcelServiceImpl implements AjExcelService {
         return export(expand(reportCode, setParam, true), exportType);
     }
 
-    // TODO @AI：是否必要，可以去掉么？或者 controller 翻译呢？CANCEL：保留为私有结果。预览要拼成 RespVO，导出要写成文件，
-    // 两边都用展开后的工作簿和报表，Controller 拿不到展开过程；不对外暴露，避免多一个公开的 BO
-    // TODO @AI：lombok DONE：@Getter、@AllArgsConstructor
     /**
      * 展开后的报表
      */
@@ -279,7 +256,6 @@ public class AjExcelServiceImpl implements AjExcelService {
      *
      * @param forShare 是否匿名分享：是则数据集只取 set_codes 里登记过的
      */
-    // TODO @AI：可以放到 controller 么？CANCEL：不放。展开要调用数据集取数并套用匿名分享的数据集范围，是业务逻辑，预览、导出、分享共用
     private Expanded expand(String reportCode, String requestSetParam, boolean forShare) {
         // 1. 校验报表、内容存在；报表编码、查询参数长度已由 VO 校验，匿名分享的报表编码取自分享记录
         AjReportDO report = validateExcelReport(reportCode, reportService.getReportByCode(reportCode));
@@ -332,7 +308,6 @@ public class AjExcelServiceImpl implements AjExcelService {
                         PDF_MAX_CELLS);
                 return new AjExcelExportBO(fileName + ".pdf", pdf, MediaType.APPLICATION_OCTET_STREAM_VALUE);
             }
-        // TODO @AI：不用“cn.iocoder.yudao.framework.common.exception.”把。DONE：单独 catch ServiceException 原样抛出
         } catch (ServiceException ex) {
             throw ex;
         } catch (IOException | RuntimeException ex) {
@@ -346,9 +321,6 @@ public class AjExcelServiceImpl implements AjExcelService {
         }
     }
 
-    // TODO @AI：vo 校验？DONE：报表编码的非空、长度改由 AjExcelReqVO 的 @NotBlank、@Size 校验，删除 validateReportCode
-
-    // TODO @AI：vo 校验？DONE：数据集编码长度移到 VO；内容非空只对保存有效（同一个 VO 的预览、导出不带内容），内容字节数、查询参数 1024 的理由见常量
     /**
      * 校验保存的内容非空、查询参数和内容不超过列长度
      */
@@ -365,7 +337,6 @@ public class AjExcelServiceImpl implements AjExcelService {
         }
     }
 
-    // TODO @AI：reportMapper.selectByCode(reportCode) 变量；DONE：调用方直接传入报表，去掉只做转发的重载
     /**
      * 报表目录里必须存在该编码，且类型是 Excel
      */
@@ -373,14 +344,12 @@ public class AjExcelServiceImpl implements AjExcelService {
         if (report == null) {
             throw exception(AJ_EXCEL_REPORT_NOT_EXISTS);
         }
-        // TODO @AI：notequals；DONE
         if (ObjUtil.notEqual(AjReportTypeEnum.EXCEL.getType(), report.getType())) {
             throw exception(AJ_EXCEL_REPORT_TYPE_INVALID, reportCode);
         }
         return report;
     }
 
-    // TODO @AI：方法注释；DONE
     /**
      * 校验工作簿 JSON 是工作表的数组，见 {@link #parseSheets(String)}
      */
@@ -391,7 +360,6 @@ public class AjExcelServiceImpl implements AjExcelService {
     /**
      * 工作簿 JSON 必须是工作表（对象）的数组
      */
-    // TODO @AI：方法内注释；DONE
     @SuppressWarnings("unchecked")
     private static List<JSONObject> parseSheets(String content) {
         try {
@@ -419,7 +387,6 @@ public class AjExcelServiceImpl implements AjExcelService {
      *
      * @return 为空时返回 null
      */
-    // TODO @AI：方法内注释；DONE
     @SuppressWarnings("unchecked")
     private static JSONObject parseSetParam(String setParam) {
         if (StrUtil.isBlank(setParam)) {

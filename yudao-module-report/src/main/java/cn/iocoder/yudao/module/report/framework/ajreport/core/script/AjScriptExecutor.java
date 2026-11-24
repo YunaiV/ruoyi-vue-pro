@@ -193,7 +193,6 @@ public class AjScriptExecutor {
         }
     }
 
-    // TODO @AI：方法注释；方法内注释；DONE
     /**
      * 执行 JS 脚本，再调用其中定义的函数
      *
@@ -212,7 +211,6 @@ public class AjScriptExecutor {
         return ((Invocable) engine).invokeFunction(function, arg);
     }
 
-    // TODO @AI：方法注释；方法内注释；DONE：补参数、返回值；方法只有一个循环，不再分步
     /**
      * 同源 JsEngineUtil#filter：把黑名单里的类名从脚本文本中去掉
      *
@@ -229,7 +227,6 @@ public class AjScriptExecutor {
         return text;
     }
 
-    // TODO @AI：方法注释；方法内注释；DONE
     /**
      * 转换 verification 的返回值。同源：布尔原样返回；其他值由 Jackson convertValue 转成字符串（字符串、数字可以，对象报错）
      *
@@ -252,7 +249,6 @@ public class AjScriptExecutor {
         return String.valueOf(result);
     }
 
-    // TODO @AI：方法注释；方法内注释；DONE
     /**
      * 转换 dataTransform 的返回值。同源：返回 List（例如直接返回入参）原样使用；
      * JS 数组返回给 Java 是 {"0":{...}} 这样的对象，按顺序取各个值作为数据行
@@ -297,7 +293,6 @@ public class AjScriptExecutor {
         return value.getClass().getName().endsWith(".Undefined");
     }
 
-    // TODO @AI：方法注释；方法内注释；DONE
     /**
      * 创建 Nashorn 引擎，带源的 ClassFilter 黑名单。按反射创建，不在编译期绑定某一个 Nashorn
      *
@@ -357,7 +352,6 @@ public class AjScriptExecutor {
      * @param data   上一步的数据行
      * @return 转换后的数据行
      */
-    // TODO @AI：方法注释；方法内注释；DONE
     public List<JSONObject> transformGroovy(String script, List<JSONObject> data) {
         try {
             // 1. 编译脚本（有缓存）；脚本里没有类时原样返回
@@ -381,7 +375,6 @@ public class AjScriptExecutor {
         }
     }
 
-    // TODO @AI：方法注释；方法内注释；DONE
     /**
      * 编译 Groovy 脚本，按替换旧接口后的脚本文本缓存编译结果
      *
