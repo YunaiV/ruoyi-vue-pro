@@ -5,8 +5,8 @@ package cn.iocoder.yudao.module.report.framework.ajreport.core.excel;
  *
  * @author 芋道源码
  */
-// TODO @AI：结尾是不是使用 Enum
-public enum AjExcelCellType {
+// TODO @AI：结尾是不是使用 Enum DONE：改名 AjExcelCellTypeEnum，同项目枚举的命名；只在 AjExcelSheetExpander 内使用
+public enum AjExcelCellTypeEnum {
 
     /**
      * 动态合并单元格

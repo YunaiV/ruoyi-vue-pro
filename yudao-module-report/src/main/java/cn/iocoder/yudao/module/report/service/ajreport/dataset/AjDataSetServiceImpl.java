@@ -28,6 +28,7 @@ import cn.iocoder.yudao.module.report.framework.ajreport.core.http.AjHttpRequest
 import cn.iocoder.yudao.module.report.framework.ajreport.core.jdbc.AjJdbcConnectionConfig;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.jdbc.AjJdbcManager;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjScriptExecutor;
+import cn.iocoder.yudao.module.report.service.ajreport.dataset.bo.AjDataSetDefinitionBO;
 import cn.iocoder.yudao.module.report.service.ajreport.datasource.AjDataSourceService;
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONArray;
@@ -87,9 +88,15 @@ public class AjDataSetServiceImpl implements AjDataSetService {
      * 脚本特征每一项的类别，见 {@link #buildScriptSignature(List, List)}：脚本转换、其它转换（只占位）、参数校验规则
      */
     private static final String SIGNATURE_SCRIPT_TRANSFORM = "T";
-    // TODO @AI：这里要注释下。
+    // TODO @AI：这里要注释下。DONE：补上每个类别的含义
+    /**
+     * 其它转换（如 dict）：只记类型占位，不记配置，用来比对它与脚本转换的先后
+     */
     private static final String SIGNATURE_OTHER_TRANSFORM = "N";
-    // TODO @AI：这里要注释下。
+    // TODO @AI：这里要注释下。DONE：同上
+    /**
+     * 参数的 JS 校验规则：记参数名和规则
+     */
     private static final String SIGNATURE_PARAM_SCRIPT = "P";
 
     @Resource
@@ -179,10 +186,10 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         }
 
         // 2.1 更新数据集：先更新主表，带乐观锁，版本冲突时抛出，不会动到参数、转换
-        // 可清空的字段在 DO 上声明为 FieldStrategy.ALWAYS，为 null 时也会更新
+        // 可清空的字段（描述、数据源编码、查询内容、结果样例）由 updateForSave 在为 null 时写入 null
         AjDataSetDO updateObj = BeanUtils.toBean(updateReqVO, AjDataSetDO.class)
                 .setSampleResult(buildSampleResult(updateReqVO.getSampleResult()));
-        if (dataSetMapper.updateById(updateObj) == 0) {
+        if (dataSetMapper.updateForSave(updateObj) == 0) {
             throw exception(AJ_DATA_VERSION_CONFLICT);
         }
         // 2.2 更新参数、转换：按编号比对，新增、修改、删除
@@ -242,11 +249,9 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         }
 
         // 2.1 复制数据集：版本号由数据库默认值重置为 0，审计字段由宿主按当前用户填充
-        AjDataSetDO copy = new AjDataSetDO()
-                .setCode(copyReqVO.getCode()).setName(copyReqVO.getName())
-                .setDescription(source.getDescription()).setType(source.getType()).setSourceCode(source.getSourceCode())
-                .setQuery(source.getQuery()).setSampleResult(source.getSampleResult())
-                .setStatus(source.getStatus());
+        AjDataSetDO copy = BeanUtils.toBean(source, AjDataSetDO.class, o -> o.setId(null).setVersion(null)
+                .setCode(copyReqVO.getCode()).setName(copyReqVO.getName()));
+        copy.clean();
         dataSetMapper.insert(copy);
         // 2.2 复制参数、转换：已按排序查出，按同样顺序插入（编号不沿用源数据集的）
         createDataSetParamList(copy.getCode(), params);

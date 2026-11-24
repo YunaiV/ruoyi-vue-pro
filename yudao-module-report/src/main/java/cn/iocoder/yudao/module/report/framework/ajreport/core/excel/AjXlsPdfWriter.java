@@ -1,5 +1,8 @@
 package cn.iocoder.yudao.module.report.framework.ajreport.core.excel;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -19,7 +22,7 @@ import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionU
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_EXCEL_DATA_TOO_LARGE;
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_EXCEL_EXPORT_FAILED;
 
-// TODO @AI：方法注释；方法内注释；lombok 简化；
+// TODO @AI：方法注释；方法内注释；lombok 简化；DONE：write 与 Renderer 的各步骤补了注释；Region、CellLayout、私有构造方法改用 lombok，Renderer 见其上说明
 /**
  * 用 PDFBox 把工作簿的第一个工作表画成 PDF，重写自 AJ-Report ReportExcelServiceImpl 的 convertExcelToPdf（源用 iText）
  *
@@ -36,6 +39,7 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_EXCEL_E
  * @author 芋道源码
  */
 @Slf4j
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class AjXlsPdfWriter {
 
     private static final float MARGIN = 36f;
@@ -49,22 +53,21 @@ public final class AjXlsPdfWriter {
      */
     private static final int MAX_ROWS = 50_000;
 
-    // TODO @AI：lombok 简化
-    private AjXlsPdfWriter() {
-    }
-
     /**
+     * 把工作簿的第一个工作表画成 PDF
+     *
      * @param workbook       工作簿，只画第一个工作表
      * @param configuredPath 配置的字体文件路径，可为空
      * @param fontFinder     系统字体探测
      * @param maxCells       单元格数上限，超过抛 AJ_EXCEL_DATA_TOO_LARGE
      * @return PDF 内容
      */
-    // TODO @AI：方法注释；方法内注释；
     public static byte[] write(Workbook workbook, String configuredPath, AjPdfSystemFontFinder fontFinder, int maxCells) {
         try (PDDocument document = new PDDocument()) {
+            // 1. 加载并子集嵌入中文字体；字体资源要在文档保存之后才关闭
             AjPdfFont font = AjPdfFontLoader.load(document, configuredPath, fontFinder);
             try {
+                // 2. 排版、分页、绘制，再保存
                 new Renderer(workbook, document, font, maxCells).render();
                 ByteArrayOutputStream out = new ByteArrayOutputStream();
                 document.save(out);
@@ -79,42 +82,59 @@ public final class AjXlsPdfWriter {
 
     // ========== 绘制 ==========
 
-    // TODO @AI：方法注释；方法内注释；lombok 简化；
+    /**
+     * 单元格区域，行列都含两端；单个单元格时起止相同
+     */
+    @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
     private static final class Region {
 
+        /**
+         * 起始行
+         */
         private final int r0;
+        /**
+         * 结束行
+         */
         private final int r1;
+        /**
+         * 起始列
+         */
         private final int c0;
+        /**
+         * 结束列
+         */
         private final int c1;
-
-        private Region(int r0, int r1, int c0, int c1) {
-            this.r0 = r0;
-            this.r1 = r1;
-            this.c0 = c0;
-            this.c1 = c1;
-        }
 
     }
 
     /**
      * 单元格的版面信息
      */
-    // TODO @AI：方法注释；方法内注释；lombok 简化；
+    @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
     private static final class CellLayout {
 
-        private final Cell cell; // 可为 null：没有单元格对象的空白位置
-        private final Region region; // 可为 null：不是合并单元格
+        /**
+         * 单元格；可为 null：没有单元格对象的空白位置
+         */
+        private final Cell cell;
+        /**
+         * 合并区域；可为 null：不是合并单元格
+         */
+        private final Region region;
+        /**
+         * 按宽度换行后的文本行
+         */
         private List<String> lines = Collections.emptyList();
+        /**
+         * 按页面缩放后的字号
+         */
         private float fontSize = DEFAULT_FONT_SIZE;
-
-        private CellLayout(Cell cell, Region region) {
-            this.cell = cell;
-            this.region = region;
-        }
 
     }
 
-    // TODO @AI：方法注释；方法内注释；lombok 简化；
+    /**
+     * 一次绘制的排版状态：已用区域、列位置、行高、合并区域
+     */
     private static final class Renderer {
 
         private final Workbook workbook;
@@ -144,15 +164,21 @@ public final class AjXlsPdfWriter {
             this.evaluator = workbook.getCreationHelper().createFormulaEvaluator();
         }
 
+        /**
+         * 绘制第一个工作表：计算已用区域，排版列宽与行高，分页后逐页绘制
+         */
         private void render() throws IOException {
+            // 1. 已用区域；空表输出一张空白 A4
             sheet = workbook.getNumberOfSheets() > 0 ? workbook.getSheetAt(0) : null;
             computeUsedRange();
             if (rowCount == 0 || colCount == 0) {
                 document.addPage(new PDPage(PDRectangle.A4));
                 return;
             }
+            // 2. 排版：列宽、各单元格的文本行与行高
             layoutColumns();
             Map<Long, CellLayout> layouts = layoutCells();
+            // 3. 分页并逐页绘制
             List<int[]> pages = paginate();
             for (int[] page : pages) {
                 drawPage(page[0], page[1], layouts);
@@ -161,7 +187,11 @@ public final class AjXlsPdfWriter {
 
         // ---------- 版面计算 ----------
 
+        /**
+         * 计算已用的行数、列数（含合并区域），校验规模上限，并登记合并区域
+         */
         private void computeUsedRange() {
+            // 1. 行数、列数、单元格数
             rowCount = 0;
             colCount = 0;
             if (sheet == null) {
@@ -179,9 +209,11 @@ public final class AjXlsPdfWriter {
                 rowCount = Math.max(rowCount, range.getLastRow() + 1);
                 colCount = Math.max(colCount, range.getLastColumn() + 1);
             }
+            // 2. 规模上限：行数、实际单元格数、版面格子数（含空白格）
             if (rowCount > MAX_ROWS || cells > maxCells || (long) rowCount * colCount > 4L * maxCells) {
                 throw exception(AJ_EXCEL_DATA_TOO_LARGE, maxCells);
             }
+            // 3. 合并区域：按左上角登记，区域内其他格记为被覆盖，绘制时跳过
             for (CellRangeAddress range : sheet.getMergedRegions()) {
                 Region region = new Region(range.getFirstRow(), range.getLastRow(), range.getFirstColumn(), range.getLastColumn());
                 regions.add(region);
@@ -220,7 +252,13 @@ public final class AjXlsPdfWriter {
             }
         }
 
+        /**
+         * 排版各单元格的文本，算出行高：单行单元格撑高本行，跨行的合并单元格不够时撑高其最后一行
+         *
+         * @return 位置 -> 单元格版面
+         */
         private Map<Long, CellLayout> layoutCells() {
+            // 1. 行高取 Excel 行高（按字号缩放），再看各单元格文本需要的高度
             Map<Long, CellLayout> layouts = new HashMap<>();
             rowHeight = new float[rowCount];
             float[] need = new float[rowCount];
@@ -252,9 +290,11 @@ public final class AjXlsPdfWriter {
                     }
                 }
             }
+            // 2. 单行单元格：本行取较大值
             for (int r = 0; r < rowCount; r++) {
                 rowHeight[r] = Math.max(rowHeight[r], need[r]);
             }
+            // 3. 跨行的合并单元格：各行高度之和不够时，差额加到最后一行
             for (float[] span : spanNeeds) {
                 int r0 = (int) span[0];
                 int r1 = Math.min(rowCount - 1, r0 + (int) span[1] - 1);
@@ -269,6 +309,9 @@ public final class AjXlsPdfWriter {
             return layouts;
         }
 
+        /**
+         * 计算单元格的字号（按页面缩放）和换行后的文本行
+         */
         private void prepareText(CellLayout layout, float maxWidth) {
             Cell cell = layout.cell;
             org.apache.poi.ss.usermodel.Font poiFont = workbook.getFontAt(cell.getCellStyle().getFontIndex());
@@ -278,6 +321,9 @@ public final class AjXlsPdfWriter {
             layout.lines = wrap(text, layout.fontSize, Math.max(1f, maxWidth));
         }
 
+        /**
+         * @return 单元格的显示文本，公式先计算；计算失败时显示公式本身
+         */
         private String displayText(Cell cell) {
             try {
                 return formatter.formatCellValue(cell, evaluator);
@@ -354,6 +400,9 @@ public final class AjXlsPdfWriter {
             return lines;
         }
 
+        /**
+         * @return 文本在指定字号下的宽度
+         */
         private float measure(String text, float fontSize) {
             float width = 0;
             for (int cp : text.codePoints().toArray()) {
@@ -384,6 +433,9 @@ public final class AjXlsPdfWriter {
 
         // ---------- 绘制 ----------
 
+        /**
+         * 绘制一页：从上一页延续下来的合并单元格，以及本页各行的单元格
+         */
         private void drawPage(int firstRow, int lastRow, Map<Long, CellLayout> layouts) throws IOException {
             PDPage page = new PDPage(new PDRectangle(pageWidth, pageHeight));
             document.addPage(page);
@@ -450,6 +502,9 @@ public final class AjXlsPdfWriter {
             }
         }
 
+        /**
+         * 按单元格样式叠加四条边框
+         */
         private void drawStyleBorders(PDPageContentStream cs, CellStyle style, float x, float yTop, float width, float height)
                 throws IOException {
             float yBottom = yTop - height;
@@ -467,6 +522,9 @@ public final class AjXlsPdfWriter {
             drawBorderLine(cs, style.getBorderBottom(), bottom, x, yBottom, x + width, yBottom);
         }
 
+        /**
+         * 画一条边框：线宽、虚线按 POI 的边框样式近似，没有颜色时用黑色
+         */
         private void drawBorderLine(PDPageContentStream cs, BorderStyle style, XSSFColor color, float x1, float y1,
                                     float x2, float y2) throws IOException {
             if (style == null || style == BorderStyle.NONE) {
@@ -516,6 +574,9 @@ public final class AjXlsPdfWriter {
             cs.setStrokingColor(0f, 0f, 0f);
         }
 
+        /**
+         * 画单元格文本：按垂直、水平对齐定位每一行，裁剪在单元格内；粗体用描边模拟，斜体用倾斜矩阵，删除线、下划线单独画线
+         */
         private void drawText(PDPageContentStream cs, CellLayout layout, CellStyle style, float x, float yTop, float width,
                               float height) throws IOException {
             if (layout.lines.size() == 1 && layout.lines.get(0).isEmpty()) {
@@ -604,6 +665,9 @@ public final class AjXlsPdfWriter {
 
         // ---------- 颜色 ----------
 
+        /**
+         * @return 纯色填充的背景色 RGB；没有填充返回 null
+         */
         private static int[] fillColor(CellStyle style) {
             if (style.getFillPattern() != FillPatternType.SOLID_FOREGROUND) {
                 return null;
@@ -623,6 +687,9 @@ public final class AjXlsPdfWriter {
             return new int[]{rgb[0] & 0xFF, rgb[1] & 0xFF, rgb[2] & 0xFF};
         }
 
+        /**
+         * 单元格位置的键：行号 * 16384 + 列号
+         */
         private static long key(int row, int col) {
             return row * 16384L + col;
         }

@@ -41,9 +41,12 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_SCRIPT_
  *    源脚本里的旧接口 com.anjiplus...IGroovyHandler 在编译前替换成 {@link AjGroovyHandler}，旧脚本不用修改
  *
  * 与源的差异：
- * 1. JS 每次执行使用新的全局作用域（源的线程内引擎会残留上一个脚本定义的函数、变量） TODO @AI：需要对齐么？
- * 2. Groovy 编译结果按脚本文本缓存，最多 {@link #GROOVY_CACHE_SIZE} 个（源用一个共享的 GroovyClassLoader 不断编译） TODO @AI：需要对齐么？
- * 3. 失败统一抛 {@code AJ_SCRIPT_EXECUTE_ERROR}（源：JS 为 EXECUTE_JS_ERROR，Groovy 编译失败抛未处理的异常） TODO @AI：需要对齐么？
+ * 1. JS 每次执行使用新的全局作用域（源的线程内引擎会残留上一个脚本定义的函数、变量） TODO @AI：需要对齐么？CANCEL：不对齐。
+ *    同一线程先后执行不同数据集的脚本，源会让上一个脚本的同名函数、全局变量带到下一个，结果取决于执行顺序，还会把别的数据集的值带过去
+ * 2. Groovy 编译结果按脚本文本缓存，最多 {@link #GROOVY_CACHE_SIZE} 个（源用一个共享的 GroovyClassLoader 不断编译） TODO @AI：需要对齐么？CANCEL：不对齐。
+ *    源每次取数都重新编译、类只增不减，元空间持续增长；缓存加上限是资源保护，结果与源相同
+ * 3. 失败统一抛 {@code AJ_SCRIPT_EXECUTE_ERROR}（源：JS 为 EXECUTE_JS_ERROR，Groovy 编译失败抛未处理的异常） TODO @AI：需要对齐么？CANCEL：不对齐。
+ *    统一成业务错误码，前端按同一种提示展示脚本错误；源的 Groovy 编译失败是未处理异常，返回 500 和堆栈
  *
  * @author 芋道源码
  */
@@ -61,7 +64,9 @@ public class AjScriptExecutor {
      */
     private static final String[] NASHORN_PACKAGES = {"org.openjdk.nashorn.api.scripting", "jdk.nashorn.api.scripting"};
 
-    // TODO @AI：旧的不用兼容，我们就搞新的；
+    // TODO @AI：旧的不用兼容，我们就搞新的；CANCEL：待确认后与前端一起改。前端数据集设计器的默认 Groovy 模板
+    // （yudao-ui-admin-vue3 的 views/report/ajreport/utils/constants.ts）仍写着旧接口的 import，现在去掉替换，新建的 Groovy 转换就编译不过；
+    // 需要先把模板改成 import cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjGroovyHandler，再删这里和对应单测
     /**
      * 源脚本使用的旧接口
      */
@@ -176,18 +181,33 @@ public class AjScriptExecutor {
         }
     }
 
-    // TODO @AI：方法注释；方法内注释；
+    // TODO @AI：方法注释；方法内注释；DONE
+    /**
+     * 执行 JS 脚本，再调用其中定义的函数
+     *
+     * @param script   脚本
+     * @param function 函数名：verification 或 dataTransform
+     * @param arg      函数的唯一入参
+     * @return 函数返回值，Nashorn 的原始对象
+     */
     private Object invokeJs(String script, String function, Object arg) throws Exception {
+        // 1. 取当前线程的引擎，换上新的全局作用域：上一个脚本定义的函数、变量不会带到这次执行
         ScriptEngine engine = jsEngineHolder.get();
-        // 新的全局作用域：上一个脚本定义的函数、变量不会带到这次执行
         engine.setBindings(engine.createBindings(), ScriptContext.ENGINE_SCOPE);
+        // 2. 去掉黑名单类名后执行脚本，定义出函数
         engine.eval(filter(script));
+        // 3. 调用函数
         return ((Invocable) engine).invokeFunction(function, arg);
     }
 
-    // TODO @AI：方法注释；方法内注释；
+    // TODO @AI：方法注释；方法内注释；DONE：补参数、返回值；方法只有一个循环，不再分步
     /**
      * 同源 JsEngineUtil#filter：把黑名单里的类名从脚本文本中去掉
+     *
+     * 只是第一道防线，Java.type 拼接类名等写法绕得过去；真正拦截靠引擎的 ClassFilter，见 {@link #isExposedToScripts(String)}
+     *
+     * @param script 脚本，可为 null
+     * @return 去掉黑名单类名后的脚本
      */
     static String filter(String script) {
         String text = StrUtil.nullToEmpty(script);
@@ -197,31 +217,42 @@ public class AjScriptExecutor {
         return text;
     }
 
-    // TODO @AI：方法注释；方法内注释；
+    // TODO @AI：方法注释；方法内注释；DONE
     /**
-     * 同源：布尔原样返回；其他值由 Jackson convertValue 转成字符串（字符串、数字可以，对象报错）
+     * 转换 verification 的返回值。同源：布尔原样返回；其他值由 Jackson convertValue 转成字符串（字符串、数字可以，对象报错）
+     *
+     * @param result 脚本返回值
+     * @return Boolean、String；没有返回值（null、undefined）时为 null
      */
     static Object toVerificationResult(Object result) {
+        // 1. 没有返回值
         if (result == null || isUndefined(result)) {
             return null;
         }
+        // 2. 布尔：校验是否通过
         if (result instanceof Boolean) {
             return result;
         }
+        // 3. 其他：转成字符串，作为替换后的参数值；对象、数组不能转（源由 Jackson 报错）
         if (result instanceof Map || result instanceof List) {
             throw new IllegalArgumentException("verification 只能返回 true/false 或字符串");
         }
         return String.valueOf(result);
     }
 
-    // TODO @AI：方法注释；方法内注释；
+    // TODO @AI：方法注释；方法内注释；DONE
     /**
-     * 同源：返回 List（例如直接返回入参）原样使用；JS 数组返回给 Java 是 {"0":{...}} 这样的对象，按顺序取各个值作为数据行
+     * 转换 dataTransform 的返回值。同源：返回 List（例如直接返回入参）原样使用；
+     * JS 数组返回给 Java 是 {"0":{...}} 这样的对象，按顺序取各个值作为数据行
      *
      * 与源的差异：每一行统一转成 JSONObject（源原样保留 JS 对象，后续的字典转换会类型转换失败）
+     *
+     * @param result 脚本返回值
+     * @return 数据行
      */
     @SuppressWarnings("unchecked")
     static List<JSONObject> toRows(Object result) {
+        // 1. 取出各行：Java 的 List 直接用（每行都已是 JSONObject 时原样返回）；JS 数组按顺序取值
         Iterable<?> values;
         if (result instanceof List) {
             List<?> list = (List<?>) result;
@@ -234,6 +265,7 @@ public class AjScriptExecutor {
         } else {
             throw new IllegalArgumentException("dataTransform 必须返回数组");
         }
+        // 2. 每一行转成 JSONObject，保持字段顺序；不是对象的行报错
         List<JSONObject> rows = new ArrayList<>();
         for (Object value : values) {
             if (value instanceof JSONObject) {
@@ -253,12 +285,15 @@ public class AjScriptExecutor {
         return value.getClass().getName().endsWith(".Undefined");
     }
 
-    // TODO @AI：方法注释；方法内注释；
+    // TODO @AI：方法注释；方法内注释；DONE
     /**
      * 创建 Nashorn 引擎，带源的 ClassFilter 黑名单。按反射创建，不在编译期绑定某一个 Nashorn
+     *
+     * @return 引擎；当前 JDK 两种 Nashorn 都没有时抛出 AJ_SCRIPT_EXECUTE_ERROR
      */
     static ScriptEngine createJsEngine() {
         for (String pkg : NASHORN_PACKAGES) {
+            // 1. 加载工厂和 ClassFilter 接口，加载不了换下一个包
             Class<?> factoryClass;
             Class<?> filterClass;
             try {
@@ -268,6 +303,7 @@ public class AjScriptExecutor {
                 // JDK 8 加载不了为 JDK 11 编译的 org.openjdk.nashorn；JDK 15+ 没有 jdk.nashorn
                 continue;
             }
+            // 2. 用动态代理实现 ClassFilter（接口在运行时才确定），再用工厂创建带过滤器的引擎
             try {
                 Object classFilter = Proxy.newProxyInstance(filterClass.getClassLoader(), new Class<?>[]{filterClass},
                         (proxy, method, args) -> {
@@ -304,19 +340,26 @@ public class AjScriptExecutor {
 
     /**
      * Groovy 数据转换，同源 GroovyTransformServiceImpl：脚本定义实现 IGroovyHandler 的类；不是处理器时原样返回数据
+     *
+     * @param script Groovy 脚本，数据转换类型 javaBean 的转换脚本
+     * @param data   上一步的数据行
+     * @return 转换后的数据行
      */
-    // TODO @AI：方法注释；方法内注释；
+    // TODO @AI：方法注释；方法内注释；DONE
     public List<JSONObject> transformGroovy(String script, List<JSONObject> data) {
         try {
+            // 1. 编译脚本（有缓存）；脚本里没有类时原样返回
             Class<?> clazz = parseGroovyClass(script);
             if (clazz == null) {
                 return data;
             }
+            // 2. 每次新建实例，脚本类里的字段不会在两次取数之间共享；没有实现处理器接口时原样返回
             Object instance = clazz.getDeclaredConstructor().newInstance();
             if (!(instance instanceof AjGroovyHandler)) {
                 log.warn("[transformGroovy][脚本类 {} 没有实现 IGroovyHandler，原样返回数据]", clazz.getName());
                 return data;
             }
+            // 3. 调用 transform
             return ((AjGroovyHandler) instance).transform(data);
         } catch (ServiceException ex) {
             throw ex;
@@ -326,14 +369,21 @@ public class AjScriptExecutor {
         }
     }
 
-    // TODO @AI：方法注释；方法内注释；
+    // TODO @AI：方法注释；方法内注释；DONE
+    /**
+     * 编译 Groovy 脚本，按替换旧接口后的脚本文本缓存编译结果
+     *
+     * @param script 脚本
+     * @return 脚本里的类；脚本里没有类时为 null
+     */
     private Class<?> parseGroovyClass(String script) {
+        // 1. 替换旧接口后查缓存
         String source = rewriteGroovy(script);
         Class<?> clazz = groovyClassCache.get(source);
         if (clazz != null) {
             return clazz;
         }
-        // 每段脚本一个类加载器：缓存淘汰后，编译出的类可以被回收
+        // 2. 编译并放入缓存：每段脚本一个类加载器，缓存淘汰后编译出的类可以被回收
         GroovyClassLoader loader = new GroovyClassLoader(AjScriptExecutor.class.getClassLoader());
         clazz = loader.parseClass(source);
         if (clazz != null) {
@@ -347,9 +397,13 @@ public class AjScriptExecutor {
      * 1. 单类导入：改成别名导入，脚本里写的简单类名 IGroovyHandler 仍然有效；脚本自己写了别名（as X）的，保留该别名
      * 2. 旧包的星号导入：改成 IGroovyHandler 的别名导入（旧包里脚本能用的只有这个接口）
      * 3. 其余位置的全限定名：直接替换
+     *
+     * @param script 脚本，可为 null
+     * @return 替换后的脚本
      */
-    // TODO @AI：方法注释；方法内注释；
+    // TODO @AI：方法注释；方法内注释；DONE
     static String rewriteGroovy(String script) {
+        // 1. 单类导入
         String handler = AjGroovyHandler.class.getName();
         Matcher matcher = OLD_GROOVY_IMPORT.matcher(StrUtil.nullToEmpty(script));
         StringBuffer buffer = new StringBuffer(); // JDK 8 的 Matcher#appendReplacement 只接受 StringBuffer
@@ -358,20 +412,27 @@ public class AjScriptExecutor {
             matcher.appendReplacement(buffer, Matcher.quoteReplacement("import " + handler + alias));
         }
         matcher.appendTail(buffer);
+        // 2. 星号导入
         String text = OLD_GROOVY_STAR_IMPORT.matcher(buffer.toString())
                 .replaceAll(Matcher.quoteReplacement("import " + handler + " as IGroovyHandler"));
+        // 3. 其余位置的全限定名
         return OLD_GROOVY_NAME.matcher(text).replaceAll(Matcher.quoteReplacement(handler));
     }
 
     /**
-     * 错误信息：取最内层异常的消息，去掉换行并限长
+     * 错误信息：取最内层异常的消息，去掉换行并限长，不带堆栈
+     *
+     * @param ex 异常
+     * @return 错误信息；最内层异常没有消息时为它的类名
      */
-    // TODO @AI：方法注释；方法内注释；
+    // TODO @AI：方法注释；方法内注释；DONE
     static String brief(Throwable ex) {
+        // 1. 找最内层异常：脚本引擎会层层包装，最外层的消息往往只是「执行失败」
         Throwable root = ex;
         while (root.getCause() != null && root.getCause() != root) {
             root = root.getCause();
         }
+        // 2. 去掉换行并限长，适合放进错误提示
         String message = root.getMessage();
         if (StrUtil.isBlank(message)) {
             message = root.getClass().getSimpleName();

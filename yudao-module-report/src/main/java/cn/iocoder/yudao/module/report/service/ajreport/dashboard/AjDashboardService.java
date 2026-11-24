@@ -2,10 +2,10 @@ package cn.iocoder.yudao.module.report.service.ajreport.dashboard;
 
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.AjDashboardChartReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.AjDashboardObjectVO;
-import com.alibaba.fastjson.JSONObject;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -38,10 +38,9 @@ public interface AjDashboardService {
      *
      * 不做权限判断，由调用方负责
      *
-     * @return 数据行
+     * @return 数据行：列名 -> 值，列由数据集决定
      */
-    // TODO @AI：List<JSONObject> 可以返回对象么？JSONObject 去掉？
-    List<JSONObject> getChartData(AjDashboardChartReqVO reqVO);
+    List<Map<String, Object>> getChartDataList(AjDashboardChartReqVO reqVO);
 
     /**
      * 导出大屏 ZIP，并把下载次数加一
@@ -50,7 +49,7 @@ public interface AjDashboardService {
      * @param showDataSet 0 不含数据集（组件的 dataType 置为 staticData），其他含数据集定义
      * @return ZIP 内容
      */
-    // TODO @AI：可以返回结果？然后 controller  export？先奥伦；
+    // TODO @AI：可以返回结果？然后 controller  export？先奥伦；DONE：Service 只返回 ZIP 内容，响应头和写出在 Controller；Controller 改为先设置响应头再写内容（原 ServletUtils.writeAttachment 先写内容，ZIP 超过响应缓冲区时响应头丢失）
     byte[] exportDashboard(String reportCode, Integer showDataSet);
 
     /**
@@ -70,14 +69,18 @@ public interface AjDashboardService {
     Set<String> getReferencedSetCodes(String reportCode);
 
     /**
-     * 按图表类型选择数据策略，转换取数结果，同 AJ-Report 的 getTarget(type).transform(...)
+     * 删除报表的大屏主记录和全部组件（逻辑删除），删除报表时调用
      *
-     * 源的取数接口并不调用它（直接返回数据行），这里保留作为扩展点
-     *
-     * @param reqVO 取数请求，chartType 必填
-     * @param data  取数结果
+     * @param reportCode 报表编码
      */
-    // TODO @AI：data 入参可以是对象么？Object 可以是对象么？
-    Object transformChartData(AjDashboardChartReqVO reqVO, List<JSONObject> data);
+    void deleteDashboardByReportCode(String reportCode);
+
+    /**
+     * 复制大屏主记录和全部组件到新报表，复制报表时调用；编号、版本号、审计字段由新增重新生成
+     *
+     * @param sourceReportCode 源报表编码
+     * @param targetReportCode 新报表编码
+     */
+    void copyDashboard(String sourceReportCode, String targetReportCode);
 
 }

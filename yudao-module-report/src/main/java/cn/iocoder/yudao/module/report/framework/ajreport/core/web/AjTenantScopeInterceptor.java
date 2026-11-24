@@ -14,7 +14,8 @@ import java.util.Objects;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_TENANT_NOT_ALLOWED;
 
-// TODO @AI：【租户相关】需要在设计下！
+// TODO @AI：【租户相关】需要在设计下！CANCEL：待用户决定多租户方案，本轮不改。现状是单租户闸门：AJ 原表没有租户列，
+// 只放行 allowed-tenant-id 这一个租户；要支持多租户需给 AJ 各表加租户列并迁移数据，同 AjReportProperties、AjReportConfiguration 里 @芋艿 的租户待办
 /**
  * AJ-Report 的数据范围拦截器
  *

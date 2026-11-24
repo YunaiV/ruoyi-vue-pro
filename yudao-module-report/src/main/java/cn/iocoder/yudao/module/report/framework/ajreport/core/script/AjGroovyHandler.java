@@ -12,9 +12,16 @@ import java.util.List;
  *
  * @author 芋道源码
  */
-// TODO @AI：groovy 貌似没实现？？？
+// TODO @AI：groovy 貌似没实现？？？DONE：已实现。本接口由用户在数据转换（类型 javaBean）里写的 Groovy 脚本实现，项目里没有实现类是正常的；
+// AjScriptExecutor#transformGroovy 编译脚本、创建实例并调用 transform，取数链路见 AjDataSetServiceImplScriptChainTest
 public interface AjGroovyHandler {
 
+    /**
+     * 转换数据
+     *
+     * @param data 上一步转换后的数据行
+     * @return 转换后的数据行
+     */
     List<JSONObject> transform(List<JSONObject> data);
 
 }

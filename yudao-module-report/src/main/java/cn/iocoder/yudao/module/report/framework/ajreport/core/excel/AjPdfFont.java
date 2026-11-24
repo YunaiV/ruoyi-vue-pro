@@ -1,5 +1,9 @@
 package cn.iocoder.yudao.module.report.framework.ajreport.core.excel;
 
+import cn.hutool.core.io.IoUtil;
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
 import org.apache.fontbox.ttf.CmapLookup;
 import org.apache.pdfbox.pdmodel.font.PDType0Font;
 
@@ -14,33 +18,31 @@ import java.util.Map;
  *
  * @author 芋道源码
  */
-// TODO @AI：lombok 简化？
+@AllArgsConstructor(access = AccessLevel.PACKAGE)
 public final class AjPdfFont implements Closeable {
 
-    private final PDType0Font font;
-    private final CmapLookup cmap;
-    private final List<Closeable> resources;
-    private final String description;
-    private final Map<Integer, Float> widthCache = new HashMap<>();
-
-    // TODO @AI：lombok 简化？
-    AjPdfFont(PDType0Font font, CmapLookup cmap, List<Closeable> resources, String description) {
-        this.font = font;
-        this.cmap = cmap;
-        this.resources = resources;
-        this.description = description;
-    }
-
-    public PDType0Font getFont() {
-        return font;
-    }
-
     /**
-     * @return 字体来源描述：文件路径与字体名
+     * 已嵌入文档的字体，绘制文本时使用
      */
-    public String getDescription() {
-        return description;
-    }
+    @Getter
+    private final PDType0Font font;
+    /**
+     * Unicode 到字形的映射，判断字体里有没有某个字符
+     */
+    private final CmapLookup cmap;
+    /**
+     * 字体文件等资源，文档保存后才能关闭
+     */
+    private final List<Closeable> resources;
+    /**
+     * 字体来源描述：文件路径与字体名
+     */
+    @Getter
+    private final String description;
+    /**
+     * 字符宽度缓存：码点 -> 字号为 1 时的宽度
+     */
+    private final Map<Integer, Float> widthCache = new HashMap<>();
 
     public boolean hasGlyph(int codePoint) {
         return cmap.getGlyphId(codePoint) > 0;
@@ -59,15 +61,9 @@ public final class AjPdfFont implements Closeable {
         });
     }
 
-    // TODO @AI：hutool 简化一些方法？
     @Override
     public void close() {
-        for (Closeable resource : resources) {
-            try {
-                resource.close();
-            } catch (IOException ignored) {
-            }
-        }
+        resources.forEach(IoUtil::close);
     }
 
 }

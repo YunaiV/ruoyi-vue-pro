@@ -25,7 +25,9 @@ public class AjDashboardImageReader {
 
     private static final int MAX_URL_LENGTH = 1024;
 
-    // TODO @AI：暂时不要依赖这个。。。只通过 HttpUtil 去下载图片；url 存储全路径；
+    // TODO @AI：暂时不要依赖这个。。。只通过 HttpUtil 去下载图片；url 存储全路径；CANCEL：待用户确认。改成 HttpUtil 按地址下载，
+    // 导出时服务端会请求大屏配置里写的任意地址（含内网地址），即类注释里说的出站下载；本轮要求不移除现有安全边界，先保留经文件服务读取
+    // TODO @AI：没事，按照我说的风格搞下；
     @Resource
     private FileMapper fileMapper;
     @Resource

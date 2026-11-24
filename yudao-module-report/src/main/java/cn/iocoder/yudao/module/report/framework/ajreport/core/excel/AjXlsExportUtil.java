@@ -4,6 +4,9 @@ import cn.hutool.core.util.NumberUtil;
 import cn.hutool.core.util.StrUtil;
 import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.ss.util.CellRangeAddress;
@@ -20,11 +23,15 @@ import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.*;
 
+import static cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjLuckysheetConstants.*;
+
 /**
  * 用 POI 把（已展开数据集的）工作簿 JSON 写成 xlsx，移植自 AJ-Report 的 XlsUtil.exportXlsFile、XlsSheetUtil、ConstantUtil、ColorUtil
  * （原作 Luckysheet Server）
  *
- * 与源的差异：TODO @AI：与源的差异，哪些可以对齐下噢？
+ * 与源的差异：TODO @AI：与源的差异，哪些可以对齐下噢？CANCEL：都不对齐。1 是 POI 5 移除了旧接口；2～5 是源的缺陷
+ * （样式数超限导出失败、rgb 颜色解析错、数字写成文本无法求和、一处脏数据整个导出失败）；6、7 让公式结果与展开后的数据一致。
+ * 对齐会把这些问题带回来，样式、取值的写法本身与源一致
  * 1. 只生成 xlsx；POI 由 4.1.2 升到 5.5.x，不再使用已移除的 setCellType，按单元格值格式 ct.t 直接写入对应类型的值
  * 2. 单元格样式、字体按内容去重后复用，不再每个单元格新建一个样式（源在单元格数超过 64000 时会因样式数超限而失败）；
  *    边框叠加在各单元格自己的样式规格上，不会改到其他单元格共用的样式
@@ -37,6 +44,7 @@ import java.util.*;
  * @author 芋道源码
  */
 @Slf4j
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class AjXlsExportUtil {
 
     private static final int MAX_ROW_INDEX = 1_048_575;
@@ -81,9 +89,7 @@ public final class AjXlsExportUtil {
         }
     }
 
-    // TODO @AI：lombok 简化下？
-    private AjXlsExportUtil() {
-    }
+    // TODO @AI：lombok 简化下？DONE：私有构造方法改用 @NoArgsConstructor(access = PRIVATE)
 
     /**
      * 把工作簿 JSON 写成 xlsx 字节
@@ -91,11 +97,13 @@ public final class AjXlsExportUtil {
      * @param sheets 工作表数组
      * @return xlsx 内容
      */
-    // TODO @AI：方法内注释？
+    // TODO @AI：方法内注释？DONE
     public static byte[] toXlsxBytes(List<JSONObject> sheets) throws IOException {
         try (XSSFWorkbook workbook = buildWorkbook(sheets);
              ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            // 1. 按展开后的数据重算公式的缓存值
             evaluateFormulas(workbook);
+            // 2. 写出 xlsx
             workbook.write(out);
             return out.toByteArray();
         }
@@ -105,8 +113,9 @@ public final class AjXlsExportUtil {
      * 按展开后的数据计算所有公式并写入缓存值，这样不重新计算的读取方（预览、openpyxl、WPS/Quick Look 等）也能看到正确结果；
      * Excel 打开时仍会强制重算。单个公式计算失败（不支持的函数、循环引用等）只记日志，该单元格没有缓存值，不影响导出
      */
-    // TODO @AI：方法内注释？
+    // TODO @AI：方法内注释？DONE
     static void evaluateFormulas(Workbook workbook) {
+        // 逐个工作表、逐个公式单元格计算；单个失败不中断
         FormulaEvaluator evaluator = workbook.getCreationHelper().createFormulaEvaluator();
         for (Sheet sheet : workbook) {
             for (Row row : sheet) {
@@ -139,8 +148,8 @@ public final class AjXlsExportUtil {
      *                           导出 xlsx 时是左对齐（同 AJ-Report 的 XlsSheetUtil）；
      *                           导出 PDF 时传 GENERAL，由 PDF 写出按 AJ-Report 的 PDF 行为处理（没指定时居中）
      */
-    // TODO @AI：方法内注释？
     public static XSSFWorkbook buildWorkbook(List<JSONObject> sheets, HorizontalAlignment implicitHorizontal) {
+        // 1. 逐个写入工作表，样式、字体在整个工作簿内去重
         XSSFWorkbook workbook = new XSSFWorkbook();
         Context ctx = new Context(workbook);
         ctx.implicitHorizontal = implicitHorizontal;
@@ -149,8 +158,9 @@ public final class AjXlsExportUtil {
                 exportSheet(ctx, sheet);
             }
         }
+        // 2. Excel 要求至少有一个工作表；打开时强制重算公式
         if (workbook.getNumberOfSheets() == 0) {
-            workbook.createSheet(); // Excel 要求至少有一个工作表
+            workbook.createSheet();
         }
         workbook.setForceFormulaRecalculation(true);
         return workbook;
@@ -158,26 +168,29 @@ public final class AjXlsExportUtil {
 
     // ========== 工作表 ==========
 
-    // TODO @AI：方法内注释？方法注释？
-    // TODO @AI：一些变量的枚举值？
+    /**
+     * 写一个工作表：名称与显示状态、单元格（值、格式、样式、合并）、边框、列宽行高
+     */
     private static void exportSheet(Context ctx, JSONObject sheetObj) {
+        // 1. 创建工作表：名称去重、修正非法字符；hide 为 1 隐藏，status 为 1 是当前选中的工作表
         XSSFWorkbook wb = ctx.wb;
         int sheetIndex = wb.getNumberOfSheets();
         Sheet sheet = wb.createSheet(uniqueSheetName(wb, sheetObj.get("name"), sheetIndex));
-        if (sheetObj.get("hide") != null && "1".equals(sheetObj.get("hide").toString())) {
+        if (sheetObj.get("hide") != null && FLAG_TRUE.equals(sheetObj.get("hide").toString())) {
             wb.setSheetHidden(sheetIndex, true);
         }
-        if (sheetObj.get("status") != null && "1".equals(sheetObj.get("status").toString())) {
+        if (sheetObj.get("status") != null && FLAG_TRUE.equals(sheetObj.get("status").toString())) {
             sheet.setSelected(true);
         }
 
+        // 2. 单元格：按行分组后逐行创建，样式规格先记在 slots 里
         Map<Long, Slot> slots = new HashMap<>();
-        if (sheetObj.get("celldata") instanceof List) {
+        if (sheetObj.get(KEY_CELL_DATA) instanceof List) {
             // 按行分组，行号升序
             Map<Integer, List<JSONObject>> rowMap = new TreeMap<>();
-            for (Object item : (List<?>) sheetObj.get("celldata")) {
+            for (Object item : (List<?>) sheetObj.get(KEY_CELL_DATA)) {
                 JSONObject cellObj = toJson(item);
-                Integer r = cellObj == null ? null : toInt(cellObj.get("r"));
+                Integer r = cellObj == null ? null : toInt(cellObj.get(KEY_ROW));
                 if (r != null && r >= 0 && r <= MAX_ROW_INDEX) {
                     rowMap.computeIfAbsent(r, k -> new ArrayList<>()).add(cellObj);
                 }
@@ -189,26 +202,32 @@ public final class AjXlsExportUtil {
                 }
             }
         }
-        JSONObject config = sheetObj.get("config") instanceof Map ? sheetObj.getJSONObject("config") : null;
+        // 3. 边框：叠加到各单元格自己的样式规格上
+        JSONObject config = sheetObj.get(KEY_CONFIG) instanceof Map ? sheetObj.getJSONObject(KEY_CONFIG) : null;
         if (config != null && config.get("borderInfo") instanceof List) {
             applyBorders(sheet, new JSONArray((List<Object>) config.get("borderInfo")), slots);
         }
-        // 样式在边框处理完之后统一落到单元格上
+        // 4. 样式在边框处理完之后统一落到单元格上，规格相同的共用一个 POI 样式
         for (Slot slot : slots.values()) {
             slot.cell.setCellStyle(ctx.getStyle(slot.spec));
         }
+        // 5. 列宽、行高
         if (config != null) {
             setColumnAndRow(config, sheet);
         }
     }
 
-    // TODO @AI：方法内注释？方法注释；
+    /**
+     * 工作表名称：去掉 Excel 不允许的字符；为空时用 sheet{序号}；重名时追加 (1)、(2)，总长不超过 31
+     */
     private static String uniqueSheetName(Workbook wb, Object rawName, int sheetIndex) {
+        // 1. 修正非法字符，空名称用默认名
         String name = rawName == null ? "sheet" + sheetIndex : rawName.toString();
         name = WorkbookUtil.createSafeSheetName(name);
         if (name.trim().isEmpty()) {
             name = "sheet" + sheetIndex;
         }
+        // 2. 与已有工作表重名时追加序号，截断前缀保证不超长
         String candidate = name;
         for (int i = 1; wb.getSheetIndex(candidate) >= 0; i++) {
             String suffix = "(" + i + ")";
@@ -219,14 +238,18 @@ public final class AjXlsExportUtil {
 
     // ========== 单元格 ==========
 
-    // TODO @AI：方法内注释？方法注释；
+    /**
+     * 创建单元格：写入值、值格式，并把字体、背景、对齐、旋转、换行记到样式规格；有公式时写公式
+     */
     private static void createCell(Context ctx, Sheet sheet, Row row, JSONObject cellObj, Map<Long, Slot> slots) {
-        Integer c = toInt(cellObj.get("c"));
+        // 1. 列号超界的单元格跳过
+        Integer c = toInt(cellObj.get(KEY_COLUMN));
         if (c == null || c < 0 || c > MAX_COLUMN_INDEX) {
             return;
         }
+        // 2. v 为空、字符串或其他简单值：直接写值，不带样式
         Cell cell = row.createCell(c);
-        Object obj = cellObj.get("v");
+        Object obj = cellObj.get(KEY_VALUE);
         if (obj == null) {
             return;
         }
@@ -241,17 +264,19 @@ public final class AjXlsExportUtil {
             writeDefault(cell, obj);
             return;
         }
+        // 3. v 是值对象：登记样式规格，再按各字段设置
         JSONObject v = toJson(obj);
         StyleSpec spec = new StyleSpec();
         slots.put(slotKey(row.getRowNum(), c), new Slot(cell, spec));
 
         // mc 合并单元格
-        if (v.containsKey("mc") && v.get("mc") instanceof Map) {
-            JSONObject mc = v.getJSONObject("mc");
-            if (mc.containsKey("rs") && mc.containsKey("cs")) {
+        if (v.containsKey(KEY_MERGE_CELL) && v.get(KEY_MERGE_CELL) instanceof Map) {
+            JSONObject mc = v.getJSONObject(KEY_MERGE_CELL);
+            if (mc.containsKey(KEY_ROW_SPAN) && mc.containsKey(KEY_COLUMN_SPAN)) {
                 // 合并的第一个单元格
-                if (mc.containsKey("r") && mc.containsKey("c")) {
-                    addMergedRegion(sheet, getInt(mc, "r"), getInt(mc, "c"), getInt(mc, "rs"), getInt(mc, "cs"));
+                if (mc.containsKey(KEY_ROW) && mc.containsKey(KEY_COLUMN)) {
+                    addMergedRegion(sheet, getInt(mc, KEY_ROW), getInt(mc, KEY_COLUMN), getInt(mc, KEY_ROW_SPAN),
+                            getInt(mc, KEY_COLUMN_SPAN));
                 }
             } else {
                 // 不是合并的第一个单元格
@@ -316,8 +341,11 @@ public final class AjXlsExportUtil {
         }
     }
 
-    // TODO @AI：方法内注释？方法注释；
+    /**
+     * 添加合并区域：单格、超界的区域跳过；与已有区域重叠时 POI 会报错，记日志后跳过
+     */
     private static void addMergedRegion(Sheet sheet, Integer r, Integer c, Integer rs, Integer cs) {
+        // 1. 校验区域：取值不全、只有一格、超出 Excel 行列上限都不合并
         if (r == null || c == null || rs == null || cs == null || rs < 1 || cs < 1 || (rs == 1 && cs == 1)) {
             return;
         }
@@ -326,6 +354,7 @@ public final class AjXlsExportUtil {
         if (r < 0 || c < 0 || lastRow > MAX_ROW_INDEX || lastCol > MAX_COLUMN_INDEX) {
             return;
         }
+        // 2. 添加
         try {
             sheet.addMergedRegion(new CellRangeAddress(r, lastRow, c, lastCol));
         } catch (RuntimeException ex) { // 与已有合并区域重叠
@@ -336,21 +365,22 @@ public final class AjXlsExportUtil {
     /**
      * 设置单元格的值与值格式（ct.fa、ct.t）：t 取值 s 字符串、d 日期、b 逻辑、n 数值、u/g 常规、e 错误
      */
-    // TODO @AI：方法内注释？方法注释；
     private static void setValueAndFormat(Cell cell, StyleSpec spec, JSONObject v) {
-        if (!v.containsKey("v") && v.get("ct") instanceof Map) {
+        // 1. 没有 v 的富文本：取第一段文字作为值，并自动换行
+        if (!v.containsKey(KEY_VALUE) && v.get("ct") instanceof Map) {
             // 处理 ct.s 形式的富文本：{"ct":{"s":[{"v":"文本"}],"t":"inlineStr","fa":"General"}}
             JSONObject ct = v.getJSONObject("ct");
             if (ct.get("s") instanceof List && !((List<?>) ct.get("s")).isEmpty()) {
                 JSONObject first = toJson(((List<?>) ct.get("s")).get(0));
-                if (first != null && first.get("v") instanceof String) {
-                    v.put("v", first.get("v"));
+                if (first != null && first.get(KEY_VALUE) instanceof String) {
+                    v.put(KEY_VALUE, first.get(KEY_VALUE));
                     spec.wrap = true;
                 }
             }
         }
-        boolean hasValue = v.containsKey("v");
-        Object value = hasValue && v.get("v") != null ? v.get("v") : "";
+        // 2. 没有值格式（ct.fa、ct.t）：按值本身的类型写入
+        boolean hasValue = v.containsKey(KEY_VALUE);
+        Object value = hasValue && v.get(KEY_VALUE) != null ? v.get(KEY_VALUE) : "";
         JSONObject ct = v.get("ct") instanceof Map ? v.getJSONObject("ct") : null;
         String fa = ct == null ? null : getString(ct, "fa");
         String t = ct == null ? null : getString(ct, "t");
@@ -360,6 +390,7 @@ public final class AjXlsExportUtil {
             }
             return;
         }
+        // 3. 按值类型 t 写入值，格式 fa 是内置格式时用内置编号，否则作为自定义格式
         Integer builtin = NUMBER_FORMAT_MAP.get(fa.toLowerCase());
         switch (t) {
             case "s": // 字符串：数字也转成文本
@@ -461,7 +492,7 @@ public final class AjXlsExportUtil {
      * 解析日期：优先取显示值 m，其次取 v；含 "-" 按日期时间或日期解析，否则按 Excel 序列值解析，同源
      */
     private static Date parseDate(JSONObject v, Object value) {
-        String text = v.get("m") instanceof String ? (String) v.get("m") : "";
+        String text = v.get(KEY_DISPLAY) instanceof String ? (String) v.get(KEY_DISPLAY) : "";
         if (text.isEmpty()) {
             text = value.toString();
         }
@@ -561,8 +592,8 @@ public final class AjXlsExportUtil {
     /**
      * 处理 config.borderInfo：rangeType 为 cell 是单个单元格，为 range 是选区
      */
-    // TODO @AI：方法内注释？方法注释；
     private static void applyBorders(Sheet sheet, JSONArray borderInfo, Map<Long, Slot> slots) {
+        // 选区边框共用一个单元格数预算，超大选区处理到上限为止；单条边框信息不合法时跳过，不影响其他
         int[] rangeCellBudget = {MAX_RANGE_BORDER_CELLS};
         for (int i = 0; i < borderInfo.size(); i++) {
             JSONObject info = toJson(borderInfo.get(i));
@@ -582,8 +613,11 @@ public final class AjXlsExportUtil {
         }
     }
 
-    // TODO @AI：方法内注释？方法注释；
+    /**
+     * 单个单元格的边框：value 里分别给出左（l）、右（r）、上（t）、下（b）四条边的样式和颜色
+     */
     private static void applyCellBorder(Sheet sheet, JSONObject info, Map<Long, Slot> slots) {
+        // 1. 定位单元格，必要时创建
         JSONObject value = info.getJSONObject("value");
         if (value == null) {
             return;
@@ -594,6 +628,7 @@ public final class AjXlsExportUtil {
         if (slot == null) {
             return;
         }
+        // 2. 四条边依次设置；样式编号非法的边跳过
         String[] sides = {"l", "r", "t", "b"};
         for (int side = 0; side < sides.length; side++) {
             JSONObject border = value.get(sides[side]) instanceof Map ? value.getJSONObject(sides[side]) : null;
@@ -612,8 +647,13 @@ public final class AjXlsExportUtil {
         }
     }
 
-    // TODO @AI：方法内注释？方法注释；
+    /**
+     * 选区边框：对选区第一个范围内的每个单元格，按 borderType（全部、外框、内部、左右上下、清除）设置相应的边
+     *
+     * @param budget 剩余可处理的单元格数，用完后不再处理
+     */
     private static void applyRangeBorder(Sheet sheet, JSONObject info, Map<Long, Slot> slots, int[] budget) {
+        // 1. 解析样式、颜色和选区范围
         BorderStyle style = borderStyle(getInt(info, "style"));
         String borderType = info.getString("borderType");
         int color = parseColor(info.getString("color"));
@@ -628,6 +668,7 @@ public final class AjXlsExportUtil {
         int lastRow = rowList.getIntValue(rowList.size() - 1);
         int firstCol = columnList.getIntValue(0);
         int lastCol = columnList.getIntValue(columnList.size() - 1);
+        // 2. 逐个单元格设置边：外框只设在选区边缘，内部横竖线只设在非最后一行、一列
         for (int row = firstRow; row <= lastRow; row++) {
             for (int col = firstCol; col <= lastCol; col++) {
                 if (budget[0]-- <= 0) {
@@ -682,8 +723,8 @@ public final class AjXlsExportUtil {
     /**
      * 取得（必要时创建）指定位置的单元格和样式规格；源会直接改单元格的共用样式，这里改单元格自己的规格
      */
-    // TODO @AI：方法内注释？方法注释；
     private static Slot ensureSlot(Sheet sheet, Integer rowIndex, Integer colIndex, Map<Long, Slot> slots) {
+        // 1. 超界返回 null；已登记过的直接返回
         if (rowIndex == null || colIndex == null || rowIndex < 0 || rowIndex > MAX_ROW_INDEX
                 || colIndex < 0 || colIndex > MAX_COLUMN_INDEX) {
             return null;
@@ -693,6 +734,7 @@ public final class AjXlsExportUtil {
         if (slot != null) {
             return slot;
         }
+        // 2. 边框落在没有内容的位置：创建行、单元格，登记一个空的样式规格
         Row row = sheet.getRow(rowIndex);
         if (row == null) {
             row = sheet.createRow(rowIndex);
@@ -706,7 +748,11 @@ public final class AjXlsExportUtil {
         return slot;
     }
 
-    // TODO @AI：方法内注释？方法注释；
+    /**
+     * Luckysheet 的边框样式编号与 POI 的 BorderStyle 编号一致，直接转换
+     *
+     * @return 边框样式；为空或编号非法时返回 null
+     */
     private static BorderStyle borderStyle(Integer code) {
         if (code == null) {
             return null;
@@ -720,8 +766,11 @@ public final class AjXlsExportUtil {
 
     // ========== 列宽、行高 ==========
 
-    // TODO @AI：方法内注释？方法注释；
+    /**
+     * 列宽、行高：config.columnlen、config.rowlen 是「列号或行号 -> 像素」
+     */
     private static void setColumnAndRow(JSONObject config, Sheet sheet) {
+        // 1. 列宽，不超过 POI 上限
         if (config.get("columnlen") instanceof Map) {
             JSONObject columnLen = config.getJSONObject("columnlen");
             for (String k : columnLen.keySet()) {
@@ -733,6 +782,7 @@ public final class AjXlsExportUtil {
                 }
             }
         }
+        // 2. 行高，只设置已有的行，不超过 Excel 上限 409 磅
         if (config.get("rowlen") instanceof Map) {
             JSONObject rowLen = config.getJSONObject("rowlen");
             for (String k : rowLen.keySet()) {
@@ -753,13 +803,13 @@ public final class AjXlsExportUtil {
     /**
      * @return 颜色的 RGB 值；无法解析返回 -1。支持 #rgb、#rrggbb、#aarrggbb、rrggbb、rgb(r, g, b)、rgba(r, g, b, a)
      */
-    // TODO @AI：方法内注释？方法注释；
     static int parseColor(String text) {
         if (StrUtil.isBlank(text)) {
             return -1;
         }
         String s = text.trim().toLowerCase();
         try {
+            // 1. rgb(r, g, b)、rgba(r, g, b, a)：取前三个分量，透明度忽略
             if (s.startsWith("rgb")) {
                 String[] parts = s.substring(s.indexOf('(') + 1, s.indexOf(')')).split(",");
                 if (parts.length < 3) {
@@ -773,6 +823,7 @@ public final class AjXlsExportUtil {
                 }
                 return (r << 16) | (g << 8) | b;
             }
+            // 2. 十六进制：#rgb 展开成 6 位，#aarrggbb 去掉透明度
             if (s.startsWith("#")) {
                 s = s.substring(1);
             }
@@ -787,7 +838,9 @@ public final class AjXlsExportUtil {
         }
     }
 
-    // TODO @AI：方法内注释？方法注释；
+    /**
+     * @return JSONObject；是普通 Map 时包装成 JSONObject，其他类型返回 null
+     */
     private static JSONObject toJson(Object obj) {
         if (obj instanceof JSONObject) {
             return (JSONObject) obj;
@@ -798,7 +851,9 @@ public final class AjXlsExportUtil {
         return null;
     }
 
-    // TODO @AI：方法内注释？方法注释；
+    /**
+     * @return 值是字符串时返回它，其他类型（含数字）返回 null；不同于 fastjson 的 getString 会把数字转成字符串
+     */
     private static String getString(JSONObject object, String key) {
         Object value = object.get(key);
         return value instanceof String ? (String) value : null;
@@ -807,12 +862,14 @@ public final class AjXlsExportUtil {
     /**
      * 没有、无法转换返回 null；兼容 "12px"、"12.0"
      */
-    // TODO @AI：方法内注释？方法注释；
     private static Integer getInt(JSONObject object, String key) {
         return toInt(object.get(key));
     }
 
-    // TODO @AI：方法内注释？方法注释；
+    // TODO @AI：方法内注释？方法注释；DONE
+    /**
+     * 转整数：数字取整；文本去掉 px 后按小数解析再取整；无法转换返回 null
+     */
     private static Integer toInt(Object value) {
         if (value == null) {
             return null;
@@ -827,34 +884,37 @@ public final class AjXlsExportUtil {
         }
     }
 
-    // TODO @AI：方法内注释？方法注释；
+    /**
+     * 单元格位置的键：行号 * 16384 + 列号，Excel 最多 16384 列，不会冲突
+     */
     private static long slotKey(int row, int col) {
         return row * 16384L + col;
     }
 
     // ========== 样式 ==========
 
-    // TODO @AI：方法内注释？方法注释；
-    // TODO @AI：lombok？
+    /**
+     * 一个单元格与它的样式规格；规格在边框处理完之后才转成 POI 样式
+     */
+    @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
     private static final class Slot {
 
         private final Cell cell;
         private final StyleSpec spec;
 
-        private Slot(Cell cell, StyleSpec spec) {
-            this.cell = cell;
-            this.spec = spec;
-        }
-
     }
 
-    // TODO @AI：方法内注释？方法注释；
-    // TODO @AI：lombok？
+    /**
+     * 一条边：样式为 null 表示未设置，颜色 -1 表示未设置
+     */
     private static final class Border {
 
         private BorderStyle style;
         private int color = -1;
 
+        /**
+         * 叠加设置：样式、颜色只在给出时覆盖，选区边框多次叠加到同一条边时不会被空值清掉
+         */
         private void set(BorderStyle style, int color) {
             if (style != null) {
                 this.style = style;
@@ -869,8 +929,9 @@ public final class AjXlsExportUtil {
     /**
      * 一个单元格的样式规格；规格相同的单元格共用一个 POI 样式
      */
-    // TODO @AI：方法内注释？方法注释；
-    // TODO @AI：lombok？
+    // TODO @AI：方法内注释？方法注释；DONE：补 key、fontKey 的注释
+    // TODO @AI：lombok？CANCEL：样式、字体两级去重用的是 key、fontKey 两个字符串键（fontKey 只含字体字段），@EqualsAndHashCode 只能表达一级；
+    // 规格在登记后还会被边框继续修改，用可变对象本身做 HashMap 键容易出错
     private static final class StyleSpec {
 
         private Integer builtinFormat;
@@ -889,6 +950,9 @@ public final class AjXlsExportUtil {
         private Boolean wrap;
         private final Border[] borders = {new Border(), new Border(), new Border(), new Border()}; // l, r, t, b
 
+        /**
+         * @return 样式去重的键：值格式、字体、背景、对齐、旋转、换行、四条边
+         */
         private String key() {
             StringBuilder sb = new StringBuilder();
             sb.append(builtinFormat).append('|').append(customFormat).append('|');
@@ -900,14 +964,18 @@ public final class AjXlsExportUtil {
             return sb.toString();
         }
 
+        /**
+         * @return 字体去重的键，只含字体相关的字段
+         */
         private String fontKey() {
             return fontName + "," + fontColor + "," + bold + "," + italic + "," + strike + "," + underline + "," + fontSize;
         }
 
     }
 
-    // TODO @AI：方法内注释？方法注释；
-    // TODO @AI：lombok？
+    /**
+     * 一次导出的上下文：工作簿，以及按规格去重后的样式、字体缓存
+     */
     private static final class Context {
 
         private final XSSFWorkbook wb;
@@ -924,11 +992,15 @@ public final class AjXlsExportUtil {
             this.dataFormat = wb.createDataFormat();
         }
 
+        /**
+         * @return 规格对应的 POI 样式，相同规格只创建一次
+         */
         private XSSFCellStyle getStyle(StyleSpec spec) {
             return styles.computeIfAbsent(spec.key(), k -> createStyle(spec));
         }
 
         private XSSFCellStyle createStyle(StyleSpec spec) {
+            // 1. 字体、值格式
             XSSFCellStyle style = wb.createCellStyle();
             style.setFont(fonts.computeIfAbsent(spec.fontKey(), k -> createFont(spec)));
             if (spec.customFormat != null) {
@@ -936,6 +1008,7 @@ public final class AjXlsExportUtil {
             } else if (spec.builtinFormat != null) {
                 style.setDataFormat(spec.builtinFormat.shortValue());
             }
+            // 2. 背景、对齐、旋转、换行
             if (spec.bg >= 0) {
                 style.setFillForegroundColor(color(spec.bg));
                 style.setFillPattern(FillPatternType.SOLID_FOREGROUND);
@@ -952,6 +1025,7 @@ public final class AjXlsExportUtil {
             if (spec.wrap != null) {
                 style.setWrapText(spec.wrap);
             }
+            // 3. 四条边：左、右、上、下
             Border[] b = spec.borders;
             if (b[0].style != null) {
                 style.setBorderLeft(b[0].style);

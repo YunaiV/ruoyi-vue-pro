@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.report.enums.ajreport.report;
 
+import cn.iocoder.yudao.framework.common.core.ArrayValuable;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
@@ -16,8 +17,9 @@ import java.util.Arrays;
  */
 @Getter
 @AllArgsConstructor
-public enum AjReportTypeEnum {
+public enum AjReportTypeEnum implements ArrayValuable<String> {
 
+    // TODO @AI：简化成 screen、excel 把，字符串；更合理点对把？
     /**
      * 大屏报表
      */
@@ -27,8 +29,15 @@ public enum AjReportTypeEnum {
      */
     EXCEL("report_excel", "excel报表");
 
+    public static final String[] ARRAYS = Arrays.stream(values()).map(AjReportTypeEnum::getType).toArray(String[]::new);
+
     private final String type;
     private final String name;
+
+    @Override
+    public String[] array() {
+        return ARRAYS;
+    }
 
     public static AjReportTypeEnum of(String type) {
         return Arrays.stream(values()).filter(item -> item.type.equals(type)).findFirst().orElse(null);

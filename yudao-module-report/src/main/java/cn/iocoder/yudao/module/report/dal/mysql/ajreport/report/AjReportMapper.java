@@ -30,12 +30,14 @@ public interface AjReportMapper extends BaseMapperX<AjReportDO> {
         return selectOne(AjReportDO::getCode, code);
     }
 
-
-    // TODO @AI：incr 方法，更符合项目的风格噢。
-    default int increaseDownloadCount(String code) {
+    /**
+     * 下载次数加一；update_time 原样写回，避免 MySQL 的 ON UPDATE CURRENT_TIMESTAMP 让列表因下载重排
+     */
+    default int updateDownloadCountIncr(String code) {
         return update(null, new LambdaUpdateWrapper<AjReportDO>()
                 .eq(AjReportDO::getCode, code)
-                .setSql("download_count = COALESCE(download_count, 0) + 1, update_time = update_time"));
+                .setIncrBy(AjReportDO::getDownloadCount, 1)
+                .setSql("update_time = update_time"));
     }
 
 }

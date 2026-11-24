@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.report.controller.admin.ajreport.excel.vo;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 /**
@@ -21,18 +22,21 @@ public class AjExcelReqVO {
 
     @Schema(description = "报表编码", requiredMode = Schema.RequiredMode.REQUIRED, example = "excel_demo")
     @NotBlank(message = "报表编码不能为空")
+    @Size(max = 50, message = "报表编码长度不能超过 50")
     private String reportCode;
 
     @Schema(description = "报表名称，仅作兼容，不使用", example = "销售报表")
     private String reportName;
 
-    @Schema(description = "数据集编码，以竖线分割，保存时使用，≤ 255", example = "set_a|set_b")
+    @Schema(description = "数据集编码，以竖线分割，保存时使用", example = "set_a|set_b")
+    @Size(max = 255, message = "数据集编码长度不能超过 255")
     private String setCodes;
 
     @Schema(description = "分组，仅作兼容，不使用")
     private String reportGroup;
 
     @Schema(description = "数据集查询参数 JSON，形如 {\"数据集编码\":{\"参数名\":\"值\"}}；保存时 ≤ 1024", example = "{\"set_a\":{\"year\":\"2024\"}}")
+    @Size(max = 8192, message = "查询参数长度不能超过 8192") // 预览、导出时访问者可以改参数值；保存时另按列长度 1024 校验
     private String setParam;
 
     @Schema(description = "报表（工作簿）JSON 串，保存时使用，UTF-8 编码后 ≤ 65535 字节")

@@ -1,4 +1,4 @@
-package cn.iocoder.yudao.module.report.service.ajreport.dataset;
+package cn.iocoder.yudao.module.report.service.ajreport.dataset.bo;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -7,7 +7,7 @@ import lombok.experimental.Accessors;
 
 import java.util.List;
 
-// TODO @AI：是不是应该在 bo 包噢？
+// TODO @AI：是不是应该在 bo 包噢？DONE：移到 service/ajreport/dataset/bo 包
 /**
  * AJ 数据集定义：大屏 ZIP 里 dataset.json 的一个元素，导出、导入、导入前的脚本权限预检共用
  *

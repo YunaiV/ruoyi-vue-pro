@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.report.framework.ajreport.core.share;
 
 import cn.hutool.core.convert.Convert;
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.crypto.digest.DigestUtil;
 import cn.hutool.jwt.JWT;
@@ -20,8 +21,11 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Date;
 
-// TODO @AI：hutool utils 可以简化里面一些逻辑么？
-// TODO @AI：这个放在这里，会不会有点怪？是不是应该放到 share service 那？搞个接口？搞个调用？
+// TODO @AI：hutool utils 可以简化里面一些逻辑么？DONE：签名、校验、摘要、类型转换原本就用 hutool 的 JWT、DigestUtil、Convert；
+// 载荷判空改用 ObjUtil.hasNull。过期时间仍按毫秒相加：DateUtil.offsetSecond 只收 int，配置的有效期过大时会溢出
+// TODO @AI：这个放在这里，会不会有点怪？是不是应该放到 share service 那？搞个接口？搞个调用？CANCEL：保留在 framework。它只做令牌的签发、
+// 验签和摘要，依赖的只有配置里的密钥，不查库、没有业务规则；查分享、比对种子、判断过期这些业务都在 AjShareAccessServiceImpl。
+// 挪进 service 包再拆接口和实现，调用方式不变，只多一层
 /**
  * AJ 分享访问令牌的签发与校验
  *
@@ -52,27 +56,41 @@ public class AjShareTokenService {
     /**
      * 令牌载荷
      */
-    // TODO @AI：注释下变量；
+    // TODO @AI：注释下变量；DONE
     @Data
     @AllArgsConstructor
     public static class Payload {
 
+        /**
+         * 分享编号，关联 {@link AjShareDO#getId()}
+         */
         private Long shareId;
+        /**
+         * 分享编码，关联 {@link AjShareDO#getCode()}；访问时与编号一起比对库里的分享
+         */
         private String shareCode;
+        /**
+         * 报表编码
+         */
         private String reportCode;
+        /**
+         * 报表目录编号：同编码的报表删除后重建，编号不同，旧令牌随之失效
+         */
         private Long reportId;
         /**
-         * 种子摘要
+         * 种子摘要：分享记录 token_seed 的 SHA-256 前 {@value #SEED_DIGEST_LENGTH} 位，见 {@link #digestSeed(String)}
          */
         private String seed;
 
     }
 
     /**
+     * 计算访问令牌的有效期：不超过配置的令牌有效期，也不超过分享本身的剩余有效期
+     *
      * @param share 分享记录
      * @return 访问令牌的有效秒数：配置的令牌有效期与分享剩余有效期的较小值；分享已过期时 ≤ 0
      */
-    // TODO @AI：方法注释；
+    // TODO @AI：方法注释；DONE
     public long resolveTtlSeconds(AjShareDO share) {
         long remaining = share.getExpireTime() == null ? 0
                 : Duration.between(LocalDateTime.now(), share.getExpireTime()).getSeconds();
@@ -119,8 +137,8 @@ public class AjShareTokenService {
             Payload payload = new Payload(Convert.toLong(jwt.getPayload(CLAIM_SHARE_ID)),
                     Convert.toStr(jwt.getPayload(CLAIM_SHARE_CODE)), Convert.toStr(jwt.getPayload(CLAIM_REPORT_CODE)),
                     Convert.toLong(jwt.getPayload(CLAIM_REPORT_ID)), Convert.toStr(jwt.getPayload(CLAIM_SEED)));
-            if (payload.shareId == null || payload.shareCode == null || payload.reportCode == null
-                    || payload.reportId == null || payload.seed == null) {
+            if (ObjUtil.hasNull(payload.getShareId(), payload.getShareCode(), payload.getReportCode(),
+                    payload.getReportId(), payload.getSeed())) {
                 return null;
             }
             return payload;

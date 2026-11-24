@@ -70,9 +70,14 @@ public interface AjPdfSystemFontFinder {
                 // Noto Sans CJK、思源黑体多为 CFF 轮廓，加载器会跳过；排在最后，万一系统里装的是 TrueType 版本
                 "notosanscjk", "notoserifcjk", "sourcehansans", "sourcehanserif"};
 
-        // TODO @AI：方法内注释；方法注释？
+        /**
+         * 先按 macOS、Windows 的固定路径找，再在 Linux 字体目录里按文件名匹配
+         *
+         * @return 候选字体文件，固定路径在前，Linux 字体按 {@link #LINUX_NAMES} 的优先级排序
+         */
         @Override
         public List<File> find() {
+            // 1. 固定路径：存在即加入
             List<File> result = new ArrayList<>();
             for (String path : FIXED_PATHS) {
                 File file = Paths.get(path).toFile();
@@ -80,6 +85,7 @@ public interface AjPdfSystemFontFinder {
                     result.add(file);
                 }
             }
+            // 2. Linux 字体目录：最多向下 6 层，只收文件名能匹配上中文字体名的
             List<File> linuxFonts = new ArrayList<>();
             for (String dir : LINUX_DIRS) {
                 Path root = Paths.get(dir);
@@ -94,7 +100,7 @@ public interface AjPdfSystemFontFinder {
                 } catch (IOException | RuntimeException ignored) { // 目录不可读，跳过
                 }
             }
-            // 同优先级里 TrueType（.ttc、.ttf）排在 CFF 的 .otf 前面
+            // 3. 按名称优先级排序；同优先级里 TrueType（.ttc、.ttf）排在 CFF 的 .otf 前面
             linuxFonts.sort(Comparator.comparingInt((File f) -> priority(f.getName().toLowerCase()))
                     .thenComparingInt(f -> f.getName().toLowerCase().endsWith(".otf") ? 1 : 0)
                     .thenComparing(File::getPath));

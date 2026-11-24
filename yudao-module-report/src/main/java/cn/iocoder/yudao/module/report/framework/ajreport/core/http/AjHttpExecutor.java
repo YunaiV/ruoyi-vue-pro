@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.report.framework.ajreport.core.http;
 
+import cn.hutool.core.util.CharUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperties;
 import jakarta.annotation.PreDestroy;
@@ -63,7 +64,8 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.*;
  * 6. 地址同 RestTemplate 对字符串地址的处理：非法字符（空格、中文等）按 UTF-8 编码；已编码的 %XX 保持不变
  *
  * 与源的差异：不保存 Cookie（源的 HttpClient 全局共享 Cookie，会串到其他用户的请求）；不使用系统代理（源同样不用）；
- * 可选的响应体上限 max-response-bytes，默认 0 不限制（同源） TODO @AI：需要保持和源的差异么？
+ * 可选的响应体上限 max-response-bytes，默认 0 不限制（同源） TODO @AI：需要保持和源的差异么？DONE：保持。不存 Cookie 是修正源的串号问题；
+ * 响应体上限默认关闭，行为同源，只在部署方配置后生效，是可选的资源保护
  *
  * @author 芋道源码
  */
@@ -101,10 +103,11 @@ public class AjHttpExecutor {
     private final PoolingHttpClientConnectionManager connectionManager;
     private final CloseableHttpClient client;
 
-    // TODO @AI：方法内注释？
+    // TODO @AI：方法内注释？DONE
     @SuppressWarnings("deprecation") // SSLConnectionSocketFactoryBuilder 在 httpclient5 5.4 起标记过时，用它兼容 5.2、5.3
     public AjHttpExecutor(AjReportProperties properties) {
         this.properties = properties;
+        // 1.1 连接池：总数、单路由上限，连接超时、读取超时
         AjReportProperties.Http http = properties.getHttp();
         Timeout connectTimeout = Timeout.ofMilliseconds(http.getConnectTimeoutMs());
         Timeout readTimeout = Timeout.ofMilliseconds(http.getReadTimeoutMs());
@@ -112,6 +115,7 @@ public class AjHttpExecutor {
                 .setMaxConnTotal(http.getMaxTotalConnect()).setMaxConnPerRoute(http.getMaxConnectPerRoute())
                 .setDefaultConnectionConfig(ConnectionConfig.custom()
                         .setConnectTimeout(connectTimeout).setSocketTimeout(readTimeout).build());
+        // 1.2 同源：信任所有 HTTPS 证书、不校验主机名（trust-all-ssl 默认开启，可关闭）
         if (http.isTrustAllSsl()) {
             try {
                 connectionManagerBuilder.setSSLSocketFactory(SSLConnectionSocketFactoryBuilder.create()
@@ -122,7 +126,7 @@ public class AjHttpExecutor {
             }
         }
         this.connectionManager = connectionManagerBuilder.build();
-        // 不调用 useSystemProperties：不使用系统代理
+        // 2. 客户端：重试、重定向同 HttpClient 4；不存 Cookie、不缓存认证；不调用 useSystemProperties，不使用系统代理
         this.client = HttpClients.custom()
                 .setConnectionManager(connectionManager)
                 .setRetryStrategy(new AjRetryStrategy(http.getRetryTimes()))
@@ -147,13 +151,16 @@ public class AjHttpExecutor {
      * @param body    请求体，可为 null；只在 POST、PUT、PATCH 时发送
      * @return 响应体文本
      */
-    // TODO @AI：方法内注释？
+    // TODO @AI：方法内注释？DONE
     public String execute(String url, String method, Map<String, String> headers, String body) {
+        // 1. 校验地址、请求方式
         URI uri = parseUri(url);
         String upperMethod = StrUtil.nullToEmpty(method).trim().toUpperCase(Locale.ROOT);
         if (!ALLOWED_METHODS.contains(upperMethod)) {
             throw exception(AJ_DATA_SOURCE_CONFIG_INVALID, "请求方式只支持 " + String.join("、", ALLOWED_METHODS));
         }
+
+        // 2.1 请求头：调用方的优先；Content-Type 只在带请求体时使用，由请求体携带
         boolean withBody = BODY_METHODS.contains(upperMethod);
         HttpUriRequestBase request = new HttpUriRequestBase(upperMethod, uri);
         ContentType contentType = DEFAULT_CONTENT_TYPE;
@@ -182,15 +189,19 @@ public class AjHttpExecutor {
                 request.setHeader(entry.getKey(), value);
             }
         }
+        // 2.2 补上调用方没传的默认请求头
         for (String[] header : DEFAULT_HEADERS) {
             if (!request.containsHeader(header[0])) {
                 request.setHeader(header[0], header[1]);
             }
         }
+        // 2.3 请求体：按 Content-Type 的字符集编码，没有时用 UTF-8
         if (withBody) {
             Charset charset = contentType.getCharset() != null ? contentType.getCharset() : StandardCharsets.UTF_8;
             request.setEntity(new ByteArrayEntity(StrUtil.nullToEmpty(body).getBytes(charset), contentType));
         }
+
+        // 3. 发出请求：读取响应体（配置了上限时超限报错），4xx、5xx 按失败处理，错误信息带响应体开头
         int maxBytes = properties.getHttp().getMaxResponseBytes();
         try {
             return client.execute(request, response -> {
@@ -212,17 +223,20 @@ public class AjHttpExecutor {
     /**
      * 解析请求地址：只校验格式和主机，不限制协议、主机、端口
      */
-    // TODO @AI：方法内注释？
+    // TODO @AI：方法内注释？DONE
     private static URI parseUri(String url) {
+        // 1. 必填
         if (StrUtil.isBlank(url)) {
             throw exception(AJ_PARAM_REQUIRED, "apiUrl");
         }
+        // 2. 先编码非法字符再解析，同 RestTemplate 对字符串地址的处理
         URI uri;
         try {
             uri = new URI(encodeIllegalChars(url.trim()));
         } catch (URISyntaxException ex) {
             throw exception(AJ_DATA_SOURCE_CONFIG_INVALID, "请求地址格式不正确");
         }
+        // 3. 必须有主机：相对地址、file: 这类没有主机的地址不发送
         if (StrUtil.isBlank(uri.getHost())) {
             throw exception(AJ_DATA_SOURCE_CONFIG_INVALID, "请求地址缺少主机");
         }
@@ -233,19 +247,21 @@ public class AjHttpExecutor {
      * 地址里 URI 不允许的字符（空格、中文、引号等）按 UTF-8 百分号编码；合法的 %XX 保持不变，其他 % 编码为 %25。
      * 对齐 AJ-Report 的 RestTemplate：字符串地址里未编码的字符由它编码，参数替换进地址的值不需要调用方编码
      */
-    // TODO @AI：方法内注释？
+    // TODO @AI：方法内注释？DONE
     static String encodeIllegalChars(String url) {
-        StringBuilder builder = null;
+        StringBuilder builder = null; // 遇到第一个要编码的字符才创建，地址全部合法时原样返回
         for (int i = 0; i < url.length(); i++) {
+            // 1. 合法字符、后跟两位十六进制数字的 % 原样保留
             char ch = url.charAt(i);
             boolean keep = isUriChar(ch) || (ch == '%' && i + 2 < url.length()
-                    && isHex(url.charAt(i + 1)) && isHex(url.charAt(i + 2)));
+                    && CharUtil.isHexChar(url.charAt(i + 1)) && CharUtil.isHexChar(url.charAt(i + 2)));
             if (keep) {
                 if (builder != null) {
                     builder.append(ch);
                 }
                 continue;
             }
+            // 2. 其余字符按 UTF-8 编码成 %XX；代理对（如 emoji）作为一个字符一起编码
             if (builder == null) {
                 builder = new StringBuilder(url.length() + 16).append(url, 0, i);
             }
@@ -270,17 +286,24 @@ public class AjHttpExecutor {
                 || "-._~:/?#[]@!$&'()*+,;=".indexOf(ch) >= 0;
     }
 
-    // TODO @AI：hutool 简化？
-    private static boolean isHex(char ch) {
-        return Character.digit(ch, 16) >= 0;
-    }
+    // TODO @AI：hutool 简化？DONE：去掉 isHex，改用 hutool 的 CharUtil.isHexChar；它只认 ASCII 的 0-9、a-f、A-F，
+    // 原来的 Character.digit 会把全角数字也当成十六进制，导致 %０１ 的 % 没被编码、地址解析失败
 
-    // TODO @AI：方法内注释？方法注释；
-    // TODO @AI：使用 hutool 简化？
+    // TODO @AI：方法内注释？方法注释；DONE
+    // TODO @AI：使用 hutool 简化？CANCEL：hutool 的 IoUtil.readBytes(in, length) 读满 length 后静默截断，且按 length 预分配缓冲区；
+    // 这里需要超过上限时报错（不能把截断的 JSON 当成结果），没有上限时按实际大小增长，保留手写循环
+    /**
+     * 读取响应体文本
+     *
+     * @param entity   响应体，可为 null
+     * @param maxBytes 最多字节数，超过时抛出 AJ_HTTP_RESPONSE_TOO_LARGE；0 表示不限制
+     * @return 文本；没有响应体时返回空串
+     */
     private static String readLimited(HttpEntity entity, int maxBytes) throws IOException {
         if (entity == null) {
             return "";
         }
+        // 1. 边读边计数，超过上限立即停止，不把超大响应整个读进内存
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try (InputStream in = entity.getContent()) {
             if (in == null) {
@@ -295,6 +318,7 @@ public class AjHttpExecutor {
                 out.write(buffer, 0, read);
             }
         }
+        // 2. 按响应 Content-Type 的字符集解码，没有或不规范时用 UTF-8
         Charset charset = StandardCharsets.UTF_8;
         try {
             ContentType contentType = ContentType.parse(entity.getContentType());

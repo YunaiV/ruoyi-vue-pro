@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.report.service.ajreport.dashboard;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.compress.ZipWriter;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.io.IORuntimeException;
 import cn.hutool.core.io.IoUtil;
@@ -25,8 +26,8 @@ import cn.iocoder.yudao.module.report.enums.ajreport.dashboard.AjDashboardImageW
 import cn.iocoder.yudao.module.report.enums.ajreport.dashboard.AjDashboardTimeLineEnum;
 import cn.iocoder.yudao.module.report.enums.ajreport.report.AjReportTypeEnum;
 import cn.iocoder.yudao.module.report.service.ajreport.dashboard.AjDashboardZipUtils.ZipContent;
-import cn.iocoder.yudao.module.report.service.ajreport.dataset.AjDataSetDefinitionBO;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.AjDataSetService;
+import cn.iocoder.yudao.module.report.service.ajreport.dataset.bo.AjDataSetDefinitionBO;
 import cn.iocoder.yudao.module.report.service.ajreport.report.AjReportService;
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONObject;
@@ -94,7 +95,8 @@ public class AjDashboardServiceImpl implements AjDashboardService {
     /**
      * 时间轴最多补全的点数
      */
-    // TODO @AI：如果是本项目加的。去掉这块逻辑；不过度；
+    // TODO @AI：如果是本项目加的。去掉这块逻辑；不过度；CANCEL：保留，待用户确认。它是资源上限：起止时间、颗粒度都来自匿名分享也能调用的取数请求，
+    // 去掉后按小时补全几十年的区间会一次构造数十万行，本轮要求不移除资源限制；超过上限时原样返回数据，不报错
     // TODO @AI：是对齐 aj 的么？还是我们自己加的设定？DONE：本项目加的。源没有上限，区间过大时一直补全到内存溢出；10000 个点按天约 27 年、按小时约 14 个月，超过时原样返回数据
     static final int MAX_TIMELINE_POINTS = 10000;
     /**
@@ -209,6 +211,7 @@ public class AjDashboardServiceImpl implements AjDashboardService {
      * @return 保存后的大屏版本号
      */
     // TODO @AI：要拆成 create 和 update 两个么（先讨论，再修改；）
+    // 待人工：AJ 的大屏也是一个 POST /reportDashboard，内部按 reportCode 判断新增或更新，与这里一致；导入也走本方法。建议不拆，请确认
     private Integer saveDashboard0(AjDashboardObjectVO objectVO, boolean checkVersion) {
         // 1. 锁定报表行并校验报表存在且是大屏：同一报表的保存、导入串行执行，没有唯一索引也只会有一条未删除的大屏
         String reportCode = objectVO.getReportCode();
@@ -274,8 +277,7 @@ public class AjDashboardServiceImpl implements AjDashboardService {
     @Override
     public List<Map<String, Object>> getChartDataList(AjDashboardChartReqVO reqVO) {
         PageResult<JSONObject> page = dataSetService.getDataSetDataPage(reqVO.getSetCode(), reqVO.getContextData());
-        // TODO @AI：page 会存在实际空的情况么？可以让它不返回空么？按照项目的习惯！这样下面的转换逻辑，是不是可以简化了么！！！
-        List<Map<String, Object>> data = page == null ? new ArrayList<>() : new ArrayList<>(CollUtil.emptyIfNull(page.getList()));
+        List<Map<String, Object>> data = new ArrayList<>(page.getList());
         return buildTimeLine(data, reqVO);
     }
 
@@ -344,16 +346,43 @@ public class AjDashboardServiceImpl implements AjDashboardService {
      *
      * @return 时间；为空、格式不对或日期不存在时返回 null
      */
-    // TODO @AI：是不是使用 hutool？DONE：改用 LocalDateTime 解析；不用 hutool 的 DatePattern.NORM_DATETIME_FORMATTER，它是宽松模式（SMART），会把 2024-02-30 修正成 2024-02-29，这里用 STRICT
-   // TODO @AI：不考虑 hutool 这样宽松非宽松；最好用下！！！
     private static LocalDateTime parseTime(String time) {
-        if (StrUtil.isBlank(time)) {
-            return null;
-        }
         try {
-            return LocalDateTime.parse(time, TIME_LINE_RANGE_FORMATTER);
+            return LocalDateTimeUtil.parse(time, TIME_LINE_RANGE_FORMATTER);
         } catch (DateTimeException ex) {
             return null;
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteDashboardByReportCode(String reportCode) {
+        dashboardMapper.deleteByReportCode(reportCode);
+        dashboardWidgetMapper.deleteByReportCode(reportCode);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void copyDashboard(String sourceReportCode, String targetReportCode) {
+        // 1. 复制大屏主记录：只复制业务字段
+        AjDashboardDO dashboard = dashboardMapper.selectByReportCode(sourceReportCode);
+        if (dashboard != null) {
+            AjDashboardDO copy = BeanUtils.toBean(dashboard, AjDashboardDO.class, o -> o.setId(null).setVersion(null)
+                    .setReportCode(targetReportCode));
+            copy.clean();
+            dashboardMapper.insert(copy);
+        }
+
+        // 2. 复制组件：按原顺序插入
+        List<AjDashboardWidgetDO> widgets = convertList(dashboardWidgetMapper.selectListByReportCode(sourceReportCode),
+                widget -> {
+                    AjDashboardWidgetDO copy = BeanUtils.toBean(widget, AjDashboardWidgetDO.class, o -> o.setId(null)
+                            .setReportCode(targetReportCode));
+                    copy.clean();
+                    return copy;
+                });
+        if (CollUtil.isNotEmpty(widgets)) {
+            dashboardWidgetMapper.insertBatch(widgets);
         }
     }
 
@@ -684,41 +713,52 @@ public class AjDashboardServiceImpl implements AjDashboardService {
     }
 
     /**
-     * 替换图片地址：地址最后一段是 ZIP 里的图片编号时，上传该图片并返回新地址；否则保留原地址
-     *
-     * 兼容两种导出文件：本项目导出的 image/&lt;编号&gt;，AJ-Report 导出的原下载地址（末尾是 36 位文件编号）
-     */
-    /**
      * 取图片地址里的图片编号：地址最后一段，对应 ZIP 里 image 目录下的文件名（不含扩展名）
      */
     private static String getImageId(String imageAddress) {
         return FileUtil.getName(imageAddress.trim());
     }
 
-    // TODO @AI：方法注释；
-    // TODO @AI：方法内注释；
+    // TODO @AI：方法注释；DONE：原注释被 getImageId 隔开了，挪回本方法
+    // TODO @AI：方法内注释；DONE
+    // TODO @AI：不用交融老数据；
+    /**
+     * 替换图片地址：地址最后一段是 ZIP 里的图片编号时，上传该图片并返回新地址；否则保留原地址
+     *
+     * 兼容两种导出文件：本项目导出的 image/&lt;编号&gt;，AJ-Report 导出的原下载地址（末尾是 36 位文件编号）
+     *
+     * @param imageAddress 配置里的图片地址
+     * @param images       ZIP 里的图片：图片编号 -> 解压后的临时文件
+     * @param uploaded     本次导入已上传的图片：图片编号 -> 新地址，同一张图片被多处引用时只上传一次
+     * @return 新地址；地址为空时返回空串
+     */
     private String replaceUrl(String imageAddress, Map<String, Path> images, Map<String, String> uploaded) throws IOException {
         if (StrUtil.isBlank(imageAddress)) {
             return "";
         }
+        // 1. 已上传过的图片，直接用新地址
         String fileId = getImageId(imageAddress);
         String newUrl = uploaded.get(fileId);
-        if (newUrl == null) {
-            Path file = images.get(fileId);
-            if (file == null) {
-                return imageAddress;
-            }
-            byte[] content = Files.readAllBytes(file);
-            String ext = detectImageExt(content);
-            if (ext == null) {
-                throw exception(AJ_DASHBOARD_IMPORT_FILE_INVALID, "图片 " + fileId + " 不是支持的图片格式");
-            }
-            newUrl = fileApi.createFile(content, fileId + "." + ext);
-            if (StrUtil.isBlank(newUrl)) {
-                return imageAddress;
-            }
-            uploaded.put(fileId, newUrl);
+        if (newUrl != null) {
+            return newUrl;
         }
+        // 2.1 ZIP 里没有这张图片：外部地址，保留原样
+        Path file = images.get(fileId);
+        if (file == null) {
+            return imageAddress;
+        }
+        // 2.2 按文件头识别图片类型，不认扩展名
+        byte[] content = Files.readAllBytes(file);
+        String ext = detectImageExt(content);
+        if (ext == null) {
+            throw exception(AJ_DASHBOARD_IMPORT_FILE_INVALID, "图片 " + fileId + " 不是支持的图片格式");
+        }
+        // 2.3 上传到文件服务；没有返回地址时保留原地址
+        newUrl = fileApi.createFile(content, fileId + "." + ext);
+        if (StrUtil.isBlank(newUrl)) {
+            return imageAddress;
+        }
+        uploaded.put(fileId, newUrl);
         return newUrl;
     }
 

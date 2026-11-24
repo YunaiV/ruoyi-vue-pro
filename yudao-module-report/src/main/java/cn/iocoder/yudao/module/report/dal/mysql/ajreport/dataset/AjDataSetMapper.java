@@ -5,6 +5,7 @@ import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dataset.vo.AjDataSetPageReqVO;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.dataset.AjDataSetDO;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
 import java.util.Collection;
@@ -41,6 +42,14 @@ public interface AjDataSetMapper extends BaseMapperX<AjDataSetDO> {
                 .eq(AjDataSetDO::getStatus, status)
                 .orderByDesc(AjDataSetDO::getUpdateTime)
                 .orderByDesc(AjDataSetDO::getId));
+    }
+
+    default int updateForSave(AjDataSetDO dataSet) {
+        return update(dataSet, new LambdaUpdateWrapper<AjDataSetDO>().eq(AjDataSetDO::getId, dataSet.getId())
+                .set(dataSet.getDescription() == null, AjDataSetDO::getDescription, null)
+                .set(dataSet.getSourceCode() == null, AjDataSetDO::getSourceCode, null)
+                .set(dataSet.getQuery() == null, AjDataSetDO::getQuery, null)
+                .set(dataSet.getSampleResult() == null, AjDataSetDO::getSampleResult, null));
     }
 
 }

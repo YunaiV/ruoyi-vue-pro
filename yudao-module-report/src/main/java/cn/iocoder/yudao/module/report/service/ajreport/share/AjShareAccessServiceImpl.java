@@ -43,7 +43,6 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.*;
 @Service
 public class AjShareAccessServiceImpl implements AjShareAccessService {
 
-    // TODO @AI：跨模块调用 service；
     @Resource
     private AjShareMapper shareMapper;
     @Resource
@@ -59,7 +58,6 @@ public class AjShareAccessServiceImpl implements AjShareAccessService {
     @Resource
     private AjReportProperties properties;
 
-    // TODO @AI：是不是直接 Controller 干就行了；
     @Override
     public AjShareInfoRespVO getShareInfo(String shareCode) {
         AjShareDO share = getAvailableShare(shareCode);
@@ -163,7 +161,6 @@ public class AjShareAccessServiceImpl implements AjShareAccessService {
     /**
      * 取分享对应的可用报表：存在且启用；否则统一抛「链接已失效」
      */
-    // TODO @AI：isdisable
     private AjReportDO getAvailableReport(AjShareDO share) {
         AjReportDO report = reportService.getReportByCode(share.getReportCode());
         if (report == null || !CommonStatusEnum.isEnable(report.getStatus())) {
@@ -172,7 +169,6 @@ public class AjShareAccessServiceImpl implements AjShareAccessService {
         return report;
     }
 
-    // TODO @AI：为什么不直接使用 equals 噢？
     private static boolean constantTimeEquals(String expected, String actual) {
         return MessageDigest.isEqual(StrUtil.nullToEmpty(expected).getBytes(StandardCharsets.UTF_8),
                 StrUtil.nullToEmpty(actual).getBytes(StandardCharsets.UTF_8));

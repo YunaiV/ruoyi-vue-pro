@@ -3,10 +3,14 @@ package cn.iocoder.yudao.module.report.controller.admin.ajreport.excel;
 import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.util.http.HttpUtils;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.excel.vo.AjExcelReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.excel.vo.AjExcelRespVO;
-import cn.iocoder.yudao.module.report.service.ajreport.excel.AjExcelExportBO;
+import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.excel.AjExcelDO;
+import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.report.AjReportDO;
 import cn.iocoder.yudao.module.report.service.ajreport.excel.AjExcelService;
+import cn.iocoder.yudao.module.report.service.ajreport.excel.bo.AjExcelExportBO;
+import cn.iocoder.yudao.module.report.service.ajreport.report.AjReportService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -37,13 +41,24 @@ public class AjExcelController {
 
     @Resource
     private AjExcelService excelService;
+    @Resource
+    private AjReportService reportService;
 
     @GetMapping("/get")
     @Operation(summary = "获得 AJ Excel 报表内容", description = "还没保存过内容时返回空")
     @Parameter(name = "reportCode", description = "报表编码", required = true, example = "excel_demo")
     @PreAuthorize("@ss.hasAnyPermissions('report:aj-excel:query', 'report:aj-excel:design')")
     public CommonResult<AjExcelRespVO> getExcel(@RequestParam("reportCode") String reportCode) {
-        return success(excelService.getExcel(reportCode));
+        AjExcelDO excel = excelService.getExcel(reportCode);
+        if (excel == null) {
+            return success(null);
+        }
+        AjReportDO report = reportService.getReportByCode(reportCode);
+        return success(BeanUtils.toBean(excel, AjExcelRespVO.class, respVO -> {
+            if (report != null) {
+                respVO.setReportName(report.getName()).setReportType(report.getType());
+            }
+        }));
     }
 
     @PostMapping("/save")
@@ -60,7 +75,8 @@ public class AjExcelController {
         return success(excelService.previewExcel(reqVO));
     }
 
-    // TODO @AI：可以使用项目 的 export 一样的写法么？
+    // TODO @AI：可以使用项目 的 export 一样的写法么？CANCEL：项目的 ExcelUtils.write 是把 VO 列表用 EasyExcel 写成表格，这里是已经生成好的 xlsx、PDF 字节；
+    // ServletUtils.writeAttachment 先写内容再设响应头，文件超过响应缓冲区时响应头会丢，所以这里先设头再写
     @PostMapping("/export")
     @Operation(summary = "导出 AJ Excel 报表", description = "exportType：gaea_template_excel 导出 xlsx，gaea_template_pdf 导出 PDF")
     @PreAuthorize("@ss.hasAnyPermissions('report:aj-excel:query', 'report:aj-excel:design')")

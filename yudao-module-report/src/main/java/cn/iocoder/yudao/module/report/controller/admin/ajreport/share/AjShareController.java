@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.report.controller.admin.ajreport.share;
 
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 
 /**
  * 管理后台 - AJ 报表分享
@@ -46,14 +48,8 @@ public class AjShareController {
     @PreAuthorize("@ss.hasPermission('report:aj-share:query')")
     public CommonResult<PageResult<AjShareRespVO>> getSharePage(@Valid AjSharePageReqVO pageReqVO) {
         PageResult<AjShareDO> pageResult = shareService.getSharePage(pageReqVO);
-        PageResult<AjShareRespVO> result = BeanUtils.toBean(pageResult, AjShareRespVO.class);
-        // TODO @AI：看看这块逻辑，怎么优化下？
-        for (int i = 0; i < result.getList().size(); i++) {
-            // TODO @AI：setPasswordEnabled 指的是啥，没看懂。
-            result.getList().get(i).setPasswordEnabled(
-                    pageResult.getList().get(i).getPassword() != null && !pageResult.getList().get(i).getPassword().isEmpty());
-        }
-        return success(result);
+        return success(new PageResult<>(convertList(pageResult.getList(), share -> BeanUtils.toBean(share, AjShareRespVO.class,
+                respVO -> respVO.setPasswordEnabled(StrUtil.isNotEmpty(share.getPassword())))), pageResult.getTotal()));
     }
 
     @PutMapping("/delay")

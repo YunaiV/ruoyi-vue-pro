@@ -41,6 +41,10 @@ public class AjExcelDO extends BaseDO {
      */
     private String reportCode;
     // TODO @AI：希望改成 List 格式，更符合项目的风格，看看成本多高。
+    // 待人工：成本评估。库里是 AJ 原有的竖线格式 a|b，项目的 StringListTypeHandler 用逗号，直接套用要迁移已有数据；
+    // 不迁数据就得新增竖线分隔的 TypeHandler，并给 DO 开 autoResultMap，再改 AjExcelServiceImpl 的拆分拼接（parseSetCodes 等）及相关测试；
+    // 前端协议仍是 a|b 字符串，VO 不变。改动面中等、收益只在 DO 层，是否改请确认
+    // TODO @AI：前后端都改了！一次性！
     /**
      * 引用的数据集编码串，持久化为竖线分隔的字符串，例如 a|b
      *

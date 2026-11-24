@@ -2,8 +2,10 @@ package cn.iocoder.yudao.module.report.controller.admin.ajreport.report.vo;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.report.enums.ajreport.report.AjReportTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
@@ -28,10 +30,10 @@ public class AjReportSaveReqVO {
     @Size(max = 100, message = "分组长度不能超过 100")
     private String groupName;
 
-    @Schema(description = "报表类型，创建后不可修改，参见 AjReportTypeEnum：report_screen 大屏报表，report_excel Excel 报表",
-            requiredMode = Schema.RequiredMode.REQUIRED, example = "report_screen")
+    @Schema(description = "报表类型，创建后不可修改，参见 AjReportTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED,
+            example = "report_screen")
     @NotBlank(message = "报表类型不能为空")
-    @Size(max = 20, message = "报表类型长度不能超过 20")
+    @InEnum(value = AjReportTypeEnum.class, message = "报表类型必须是 {value}")
     private String type;
 
     @Schema(description = "缩略图，宿主文件服务返回的完整地址")
@@ -46,7 +48,8 @@ public class AjReportSaveReqVO {
     @Size(max = 512, message = "报表作者长度不能超过 512")
     private String author;
 
-    @Schema(description = "状态，参见 CommonStatusEnum 枚举；新增时为空默认开启，修改时为空不修改", example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @NotNull(message = "状态不能为空")
     @InEnum(value = CommonStatusEnum.class, message = "状态必须是 {value}")
     private Integer status;
 

@@ -9,7 +9,6 @@ import jakarta.validation.Valid;
 
 import java.util.List;
 
-// TODO @AI：方法注释；
 /**
  * AJ 报表目录 Service 接口
  *
@@ -18,14 +17,14 @@ import java.util.List;
 public interface AjReportService {
 
     /**
-     * 创建报表：编码在未删除的报表中唯一；状态为空时默认开启
+     * 创建报表：编码在未删除的报表中唯一
      *
      * @return 编号
      */
     Long createReport(@Valid AjReportSaveReqVO createReqVO);
 
     /**
-     * 修改报表：带版本号做乐观锁；编码、类型不可修改；状态为空时不修改
+     * 修改报表：带版本号做乐观锁；编码、类型不可修改
      */
     void updateReport(@Valid AjReportSaveReqVO updateReqVO);
 
@@ -47,6 +46,12 @@ public interface AjReportService {
      */
     Long copyReport(@Valid AjReportCopyReqVO copyReqVO);
 
+    /**
+     * 获得报表
+     *
+     * @param id 编号
+     * @return 报表；不存在返回 null
+     */
     AjReportDO getReport(Long id);
 
     /**
@@ -54,7 +59,6 @@ public interface AjReportService {
      */
     AjReportDO getReportByCode(String reportCode);
 
-    // TODO @AI：是否必须？非必要不要加锁，简化一些；
     /**
      * 获得报表，并锁定报表行（SELECT ... FOR UPDATE），锁持有到调用方的事务结束
      *
@@ -64,6 +68,12 @@ public interface AjReportService {
      */
     AjReportDO getReportByCodeForUpdate(String reportCode);
 
+    /**
+     * 获得报表分页
+     *
+     * @param pageReqVO 分页查询
+     * @return 报表分页
+     */
     PageResult<AjReportDO> getReportPage(AjReportPageReqVO pageReqVO);
 
     /**

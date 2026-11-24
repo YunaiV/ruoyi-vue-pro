@@ -102,7 +102,6 @@ public interface ErrorCodeConstants {
     ErrorCode AJ_SHARE_NOT_EXISTS = new ErrorCode(1_003_002_190, "分享不存在");
     ErrorCode AJ_SHARE_LINK_INVALID = new ErrorCode(1_003_002_191, "分享链接已失效");
     ErrorCode AJ_SHARE_NO_PERMISSION = new ErrorCode(1_003_002_192, "没有权限分享该类型的报表");
-    ErrorCode AJ_SHARE_VALID_DAYS_INVALID = new ErrorCode(1_003_002_193, "分享有效天数不合法");
     ErrorCode AJ_SHARE_CODE_GENERATE_FAILED = new ErrorCode(1_003_002_194, "生成分享编码失败，请重试");
     ErrorCode AJ_SHARE_VERIFY_FAILED = new ErrorCode(1_003_002_195, "分享码输入不正确");
     ErrorCode AJ_SHARE_VERIFY_LOCKED = new ErrorCode(1_003_002_196, "分享码输错次数过多，请稍后再试");

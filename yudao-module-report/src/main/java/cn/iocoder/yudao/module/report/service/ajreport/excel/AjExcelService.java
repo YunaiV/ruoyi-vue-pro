@@ -2,6 +2,8 @@ package cn.iocoder.yudao.module.report.service.ajreport.excel;
 
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.excel.vo.AjExcelReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.excel.vo.AjExcelRespVO;
+import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.excel.AjExcelDO;
+import cn.iocoder.yudao.module.report.service.ajreport.excel.bo.AjExcelExportBO;
 
 /**
  * AJ Excel 报表 Service 接口，移植自 AJ-Report 的 ReportExcelService
@@ -11,12 +13,12 @@ import cn.iocoder.yudao.module.report.controller.admin.ajreport.excel.vo.AjExcel
 public interface AjExcelService {
 
     /**
-     * 按报表编码读取 Excel 报表内容
+     * 按报表编码读取 Excel 报表内容，管理端和匿名分享共用；不做权限判断，由调用方负责
      *
      * @param reportCode 报表编码
      * @return 内容；还没保存过内容时返回 null（同 AJ-Report）
      */
-    AjExcelRespVO getExcel(String reportCode);
+    AjExcelDO getExcel(String reportCode);
 
     /**
      * 保存 Excel 报表内容：按 reportCode 新增或更新（AJ-Report 的 POST 新增、PUT 更新合并）
@@ -46,20 +48,23 @@ public interface AjExcelService {
      */
     AjExcelExportBO exportExcel(AjExcelReqVO reqVO);
 
-    // ========== 供分享模块使用，匿名访问，不做权限判断 ==========
-
-    // TODO @AI：“// ========== 供分享模块使用，匿名访问，不做权限判断 ==========” 是不是去掉！
-
     /**
-     * 匿名分享：读取 Excel 报表内容，同管理端 get；不返回编号、版本、审计人等内部字段
+     * 删除报表的 Excel 内容（逻辑删除），删除报表时调用
      *
      * @param reportCode 报表编码
-     * @return 内容；还没保存过内容时返回 null
      */
-    AjExcelRespVO getExcelForShare(String reportCode);
+    void deleteExcelByReportCode(String reportCode);
 
     /**
-     * 匿名分享：预览。数据集编码与工作簿只用库里保存的（模板里引用了未登记在 set_codes 中的数据集时，不展开），
+     * 复制 Excel 内容到新报表，复制报表时调用；编号、版本号、审计字段由新增重新生成
+     *
+     * @param sourceReportCode 源报表编码
+     * @param targetReportCode 新报表编码
+     */
+    void copyExcel(String sourceReportCode, String targetReportCode);
+
+    /**
+     * 匿名分享：预览，不做权限判断，由调用方校验访问令牌。数据集编码与工作簿只用库里保存的（模板里引用了未登记在 set_codes 中的数据集时，不展开），
      * setParam 是访问者提交的查询参数 JSON 字符串，可为空
      *
      * @param reportCode 报表编码
@@ -69,7 +74,7 @@ public interface AjExcelService {
     AjExcelRespVO previewExcelForShare(String reportCode, String setParam);
 
     /**
-     * 匿名分享：导出。同上，exportType 照 AJ-Report 取值
+     * 匿名分享：导出，不做权限判断。数据集范围同上，exportType 照 AJ-Report 取值
      *
      * @param reportCode 报表编码
      * @param setParam   查询参数 JSON，可为空
