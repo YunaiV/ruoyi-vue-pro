@@ -12,6 +12,7 @@ import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.ss.util.NumberToTextConverter;
 import org.apache.poi.ss.util.WorkbookUtil;
+import org.apache.poi.util.IOUtils;
 import org.apache.poi.xssf.usermodel.XSSFCellStyle;
 import org.apache.poi.xssf.usermodel.XSSFColor;
 import org.apache.poi.xssf.usermodel.XSSFFont;
@@ -42,7 +43,8 @@ import static cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjLuc
  *    为什么不对齐？写成文本后，Excel 里的公式无法对其求和
  * 5. 超界的行列、非法的边框样式、重叠或单格的合并区域、非法的工作表名称与重名，跳过或修正
  *    为什么不对齐？源遇到这类数据抛异常，一处脏数据就让整个导出失败
- * 6. 设置强制重算公式，并按展开后的数据重算公式单元格的缓存值（源都不做）
+ * 6. 设置强制重算公式，并按展开后的数据重算公式单元格的缓存值（源都不做）；预览、xlsx、PDF 共用这一条计算路径，
+ *    无法解析、无法计算的公式统一显示 {@link #FORMULA_FAILED_ERROR}，见 {@link #evaluateFormulas}、{@link #recalculateFormulas}
  *    为什么不对齐？公式引用的是展开后的单元格，不重算时缓存值与数据不一致，不重新计算的读取方会看到错误结果
  *
  * @author 芋道源码
@@ -71,6 +73,10 @@ public final class AjXlsExportUtil {
      * 画 PDF 时单元格没有指定字号的默认字号；同 AJ-Report PDF 导出的 new Font(baseFont, 10)
      */
     private static final short PDF_IMPLICIT_FONT_SIZE = 10;
+    /**
+     * 公式无法计算时（POI 不支持的函数、循环引用等）统一的结果：预览、xlsx 缓存值、PDF 都显示 #VALUE!
+     */
+    public static final FormulaError FORMULA_FAILED_ERROR = FormulaError.VALUE;
 
     /**
      * 字体 ff 的编号与名称
@@ -121,7 +127,8 @@ public final class AjXlsExportUtil {
 
     /**
      * 按展开后的数据计算所有公式并写入缓存值，这样不重新计算的读取方（预览、openpyxl、WPS/Quick Look 等）也能看到正确结果；
-     * Excel 打开时仍会强制重算。单个公式计算失败（不支持的函数、循环引用等）只记日志，该单元格没有缓存值，不影响导出
+     * Excel 打开时仍会强制重算。预览、xlsx、PDF 都经这里计算，跨工作表的引用在同一个工作簿内计算。
+     * 单个公式无法计算（不支持的函数、循环引用等）只记日志，缓存值写为 {@link #FORMULA_FAILED_ERROR}，不影响导出
      */
     static void evaluateFormulas(Workbook workbook) {
         // 逐个工作表、逐个公式单元格计算；单个失败不中断
@@ -134,12 +141,121 @@ public final class AjXlsExportUtil {
                     }
                     try {
                         evaluator.evaluateFormulaCell(cell);
+                        // 循环引用、未实现函数是 POI 内部的错误值，不是 Excel 的错误值，按无法计算处理
+                        if (cell.getCachedFormulaResultType() == CellType.ERROR
+                                && (cell.getErrorCellValue() == FormulaError.CIRCULAR_REF.getCode()
+                                || cell.getErrorCellValue() == FormulaError.FUNCTION_NOT_IMPLEMENTED.getCode())) {
+                            cell.setCellErrorValue(FORMULA_FAILED_ERROR.getCode());
+                        }
                     } catch (RuntimeException ex) {
-                        log.warn("[evaluateFormulas][工作表({}) 单元格({}) 公式计算失败，不写缓存值：{}]",
-                                sheet.getSheetName(), cell.getAddress(), ex.getMessage());
+                        log.warn("[evaluateFormulas][工作表({}) 单元格({}) 公式计算失败，显示为 {}：{}]",
+                                sheet.getSheetName(), cell.getAddress(), FORMULA_FAILED_ERROR.getString(), ex.getMessage());
+                        cell.setCellErrorValue(FORMULA_FAILED_ERROR.getCode());
                     }
                 }
             }
+        }
+    }
+
+    /**
+     * 显示公式结果的格式化器：只读 {@link #evaluateFormulas} 写入的缓存值，不再计算；预览与 PDF 共用，显示文本一致
+     */
+    static DataFormatter newFormulaResultFormatter() {
+        DataFormatter formatter = new DataFormatter(Locale.CHINA);
+        formatter.setUseCachedValuesForFormulaCells(true);
+        return formatter;
+    }
+
+    /**
+     * 预览用：与 xlsx、PDF 走同一条 POI 计算路径重算公式，把结果写回单元格的 v.v（值）、v.m（显示文本），替换设计器保存的旧结果；
+     * 公式 f、值格式 ct.fa 保留。没有公式的工作簿不重算
+     *
+     * @param sheets 已展开数据集的工作表数组，就地修改
+     */
+    public static void recalculateFormulas(List<JSONObject> sheets) {
+        // 1. 没有公式时不建工作簿
+        if (!hasFormula(sheets)) {
+            return;
+        }
+        // 2. 建工作簿并计算；第 i 个工作表 JSON 对应工作簿的第 i 个工作表，单元格按 r、c 对应
+        XSSFWorkbook workbook = buildWorkbook(sheets);
+        try {
+            evaluateFormulas(workbook);
+            DataFormatter formatter = newFormulaResultFormatter();
+            for (int i = 0; i < sheets.size(); i++) {
+                Sheet sheet = workbook.getSheetAt(i);
+                Object cellData = sheets.get(i).get(KEY_CELL_DATA);
+                if (!(cellData instanceof List)) {
+                    continue;
+                }
+                for (Object item : (List<?>) cellData) {
+                    JSONObject cellObj = toJson(item);
+                    JSONObject v = cellObj == null ? null : toJson(cellObj.get(KEY_VALUE));
+                    Integer r = cellObj == null ? null : toInt(cellObj.get(KEY_ROW));
+                    Integer c = cellObj == null ? null : toInt(cellObj.get(KEY_COLUMN));
+                    if (v == null || StrUtil.isEmpty(getString(v, "f")) || r == null || c == null
+                            || r < 0 || r > MAX_ROW_INDEX || c < 0 || c > MAX_COLUMN_INDEX) {
+                        continue;
+                    }
+                    Row row = sheet.getRow(r);
+                    Cell cell = row == null ? null : row.getCell(c);
+                    // 公式单元格写回计算结果；无法解析的公式在建工作簿时已写成错误值，同样写回
+                    if (cell != null && (cell.getCellType() == CellType.FORMULA || cell.getCellType() == CellType.ERROR)) {
+                        writeFormulaResult(v, cell, formatter);
+                    }
+                }
+            }
+        } finally {
+            IOUtils.closeQuietly(workbook);
+        }
+    }
+
+    private static boolean hasFormula(List<JSONObject> sheets) {
+        if (sheets == null) {
+            return false;
+        }
+        for (JSONObject sheetObj : sheets) {
+            Object cellData = sheetObj == null ? null : sheetObj.get(KEY_CELL_DATA);
+            if (!(cellData instanceof List)) {
+                continue;
+            }
+            for (Object item : (List<?>) cellData) {
+                JSONObject cellObj = toJson(item);
+                JSONObject v = cellObj == null ? null : toJson(cellObj.get(KEY_VALUE));
+                if (v != null && StrUtil.isNotEmpty(getString(v, "f"))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 把公式单元格的缓存结果写回 Luckysheet 的值对象：v 为原始值（数字、日期序列号、布尔、文本、错误值），m 为按值格式显示的文本；
+     * 值类型 ct.t 只在结果与错误值之间变化时修正
+     *
+     * @param cell 公式单元格，或无法解析的公式写成的错误值单元格
+     */
+    private static void writeFormulaResult(JSONObject v, Cell cell, DataFormatter formatter) {
+        String text = formatter.formatCellValue(cell);
+        CellType type = cell.getCellType() == CellType.FORMULA ? cell.getCachedFormulaResultType() : cell.getCellType();
+        if (type == CellType.NUMERIC) {
+            v.put(KEY_VALUE, cell.getNumericCellValue());
+        } else if (type == CellType.BOOLEAN) {
+            v.put(KEY_VALUE, cell.getBooleanCellValue());
+        } else {
+            v.put(KEY_VALUE, text);
+        }
+        v.put("m", text);
+        JSONObject ct = toJson(v.get("ct"));
+        if (ct == null) {
+            return;
+        }
+        if (type == CellType.ERROR) {
+            ct.put("t", "e");
+        } else if ("e".equals(getString(ct, "t"))) {
+            ct.put("t", type == CellType.NUMERIC ? (DateUtil.isCellDateFormatted(cell) ? "d" : "n")
+                    : type == CellType.BOOLEAN ? "b" : "s");
         }
     }
 
@@ -355,8 +471,9 @@ public final class AjXlsExportUtil {
                 cell.setBlank();
                 cell.setCellFormula(formula.startsWith("=") ? formula.substring(1) : formula);
             } catch (RuntimeException ex) {
-                log.warn("[createCell][公式({}) 无法解析，已忽略，保留单元格的值：{}]", formula, ex.getMessage());
-                setValueAndFormat(cell, spec, v);
+                // POI 无法解析的公式：同无法计算的公式显示 FORMULA_FAILED_ERROR，不保留设计器存的旧结果（它是对着未展开的数据算的）
+                log.warn("[createCell][公式({}) 无法解析，显示为 {}：{}]", formula, FORMULA_FAILED_ERROR.getString(), ex.getMessage());
+                cell.setCellErrorValue(FORMULA_FAILED_ERROR.getCode());
             }
         }
     }

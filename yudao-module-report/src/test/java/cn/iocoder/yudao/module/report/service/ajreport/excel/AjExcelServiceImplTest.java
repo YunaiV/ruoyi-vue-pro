@@ -29,6 +29,7 @@ import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
+import org.apache.poi.ss.usermodel.DataFormatter;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -533,6 +534,9 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
         assertEquals("合计", value(cells, 5, 0));
         assertEquals("以上为统计数据", value(cells, 5, 3));
         assertEquals("=SUM(C3:C5)", cells.get("5,2").getJSONObject("v").getString("f"));
+        // 合计公式按展开后的数据重算，替换设计器保存的旧结果 0：1234.5 + 2000 + 876.25
+        assertEquals("4,110.75", cells.get("5,2").getJSONObject("v").getString("m"));
+        assertEquals(4110.75, cells.get("5,2").getJSONObject("v").getDoubleValue("v"), 0.0001);
         // 单元格总数：标题 1 + 表头 4 + 数据 3 × 4 + 合计行 3 = 20（被合并覆盖的单元格不输出）
         assertEquals(20, cells.size());
         // 合并信息：标题 0_0（跨 4 列），合计行下移后是 5_0（跨 2 列）
@@ -811,6 +815,65 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
         }
         // 断言：后台、匿名各导出 xlsx、PDF，共取数 4 次，参数相同
         verify(dataSetService, times(4)).getDataSetDataPage("sales", Collections.singletonMap("year", "2030"));
+    }
+
+    /**
+     * 公式模板：A2 是金额占位符（向下展开），C1 合计、C2 计数是带设计器旧结果的公式，不在展开的列上，范围固定为 A2:A20
+     */
+    private static final String FORMULA_JSON = "[{\"name\":\"公式\",\"celldata\":["
+            + "{\"r\":0,\"c\":0,\"v\":{\"v\":\"金额\",\"m\":\"金额\"}},"
+            + "{\"r\":1,\"c\":0,\"v\":{\"v\":\"#{sales.amount}\",\"m\":\"#{sales.amount}\",\"ct\":{\"fa\":\"#,##0.00\",\"t\":\"n\"}}},"
+            + "{\"r\":0,\"c\":2,\"v\":{\"v\":0,\"m\":\"0.00\",\"f\":\"=SUM(A2:A20)\",\"ct\":{\"fa\":\"#,##0.00\",\"t\":\"n\"}}},"
+            + "{\"r\":1,\"c\":2,\"v\":{\"v\":\"#VALUE!\",\"m\":\"#VALUE!\",\"f\":\"=COUNT(A2:A20)\",\"ct\":{\"fa\":\"General\",\"t\":\"e\"}}}"
+            + "]}]";
+
+    @Test
+    public void testPreviewAndExport_formulaSameResult_rowCountChanges() throws IOException {
+        // mock 数据：保存公式模板，登记数据集 sales（匿名分享可用）
+        insertReport(REPORT_CODE, "excel");
+        excelService.saveExcel(saveReq(REPORT_CODE, codes("sales"), SET_PARAM, FORMULA_JSON));
+        // mock 方法：2024 年 3 行，2025 年 1 行
+        when(dataSetService.getDataSetDataPage(eq("sales"), eq(Collections.singletonMap("year", "2024"))))
+                .thenReturn(new PageResult<>(Arrays.asList(row("amount", "1234.5"), row("amount", "2000"),
+                        row("amount", "876.25")), 0L));
+        when(dataSetService.getDataSetDataPage(eq("sales"), eq(Collections.singletonMap("year", "2025"))))
+                .thenReturn(new PageResult<>(Collections.singletonList(row("amount", "100")), 0L));
+        AjPdfSystemFontFinder finder = requireSystemFont();
+        excelService.setFontFinder(finder);
+
+        // 同一个显式查询参数下，后台、匿名预览与 xlsx、PDF 显示同一个结果；行数变化后结果跟着变
+        String[][] cases = {{"2024", "4,110.75", "3"}, {"2025", "100.00", "1"}};
+        for (String[] item : cases) {
+            String setParam = "{\"sales\":{\"year\":\"" + item[0] + "\"}}";
+            // 调用：后台、匿名预览
+            Map<String, JSONObject> admin = cells(excelService.previewExcel(previewReq(REPORT_CODE, setParam)));
+            Map<String, JSONObject> share = cells(excelService.previewExcelForShare(REPORT_CODE, setParam));
+            // 断言：预览按展开后的数据重算，替换旧结果；公式保留；后台与匿名一致
+            assertEquals(item[1], admin.get("0,2").getJSONObject("v").getString("m"), item[0]);
+            assertEquals(item[2], admin.get("1,2").getJSONObject("v").getString("m"), item[0]);
+            assertEquals("n", admin.get("1,2").getJSONObject("v").getJSONObject("ct").getString("t"));
+            assertEquals("=SUM(A2:A20)", admin.get("0,2").getJSONObject("v").getString("f"));
+            assertEquals(admin.toString(), share.toString());
+
+            // 调用：同一个查询参数导出 xlsx；断言：缓存值显示与预览一致
+            AjExcelReqVO reqVO = previewReq(REPORT_CODE, setParam);
+            reqVO.setExportType("gaea_template_excel");
+            try (XSSFWorkbook wb = readXlsx(excelService.exportExcel(reqVO))) {
+                DataFormatter formatter = new DataFormatter(Locale.CHINA);
+                formatter.setUseCachedValuesForFormulaCells(true);
+                assertEquals(item[1], formatter.formatCellValue(wb.getSheetAt(0).getRow(0).getCell(2)));
+                assertEquals(item[2], formatter.formatCellValue(wb.getSheetAt(0).getRow(1).getCell(2)));
+            }
+            // 调用：同一个查询参数导出 PDF（后台、匿名）；断言：文本含预览的结果
+            reqVO.setExportType("gaea_template_pdf");
+            try (PDDocument pdf = Loader.loadPDF(excelService.exportExcel(reqVO).getContent());
+                 PDDocument sharePdf = Loader.loadPDF(excelService.exportExcelForShare(REPORT_CODE, setParam,
+                         "gaea_template_pdf").getContent())) {
+                String text = new PDFTextStripper().getText(pdf);
+                assertTrue(text.contains(item[1]), text);
+                assertEquals(text, new PDFTextStripper().getText(sharePdf));
+            }
+        }
     }
 
     /**

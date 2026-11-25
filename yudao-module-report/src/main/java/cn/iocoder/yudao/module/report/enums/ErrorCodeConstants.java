@@ -52,9 +52,10 @@ public interface ErrorCodeConstants {
     ErrorCode AJ_DATA_SET_VERSION_REQUIRED = new ErrorCode(1_003_002_053, "缺少版本号，请刷新后重试");
     ErrorCode AJ_DATA_SET_TYPE_NOT_SUPPORTED = new ErrorCode(1_003_002_054, "数据集类型 {} 不支持，仅支持 sql、http");
     ErrorCode AJ_DATA_SET_TRANSFORM_TYPE_NOT_SUPPORTED = new ErrorCode(1_003_002_055, "数据转换类型 {} 不支持，仅支持 js、javaBean、dict");
-    ErrorCode AJ_DATA_SET_SCRIPT_FORBIDDEN = new ErrorCode(1_003_002_056, "没有脚本权限（report:aj-data-set:script），不能新增、修改含 JS/Groovy 脚本的内容");
+    ErrorCode AJ_DATA_SET_SCRIPT_FORBIDDEN = new ErrorCode(1_003_002_056, "没有脚本权限（report:aj:data-set:script），不能新增、修改含 JS/Groovy 脚本的内容");
     ErrorCode AJ_DATA_SET_PARAM_VERIFY_FAILED = new ErrorCode(1_003_002_058, "查询参数校验未通过");
     ErrorCode AJ_DATA_SET_PARAM_INCOMPLETE = new ErrorCode(1_003_002_059, "查询参数替换不完整，请检查占位符对应的参数");
+    ErrorCode AJ_DATA_SET_SQL_TEMPLATE_INVALID = new ErrorCode(1_003_002_060, "SQL 里的参数无法绑定：{}");
     ErrorCode AJ_DATA_SET_PAGE_INVALID = new ErrorCode(1_003_002_064, "分页参数不合法：{}");
     ErrorCode AJ_DATA_SET_PAGE_NOT_SUPPORTED = new ErrorCode(1_003_002_065, "数据源类型 {} 不支持分页取数");
     ErrorCode AJ_DATA_SET_HTTP_CONFIG_INVALID = new ErrorCode(1_003_002_066, "HTTP 数据集配置不合法：{}");

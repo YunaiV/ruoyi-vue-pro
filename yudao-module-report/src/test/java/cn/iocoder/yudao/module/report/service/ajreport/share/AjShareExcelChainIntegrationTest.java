@@ -1,7 +1,6 @@
 package cn.iocoder.yudao.module.report.service.ajreport.share;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
-import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.security.core.service.SecurityFrameworkService;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dataset.vo.AjDataSetSaveReqVO;
@@ -56,9 +55,7 @@ import java.util.Collections;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
-import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceExceptionCode;
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_DATA_SET_PARAM_VERIFY_FAILED;
-import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_DATA_SOURCE_EXECUTE_FAILED;
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_SHARE_LINK_INVALID;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -139,7 +136,7 @@ public class AjShareExcelChainIntegrationTest extends BaseDbUnitTest {
         when(securityFrameworkService.hasPermission(anyString())).thenReturn(true);
         lenient().when(stringRedisTemplate.opsForValue()).thenReturn(mock(org.springframework.data.redis.core.ValueOperations.class));
 
-        // sales：参数 yr 带 JS 校验（4 位数字）；sales_raw：同一语句不带校验，参数原样文本替换（同源）
+        // sales：参数 yr 带 JS 校验（4 位数字）；sales_raw：同一语句不带校验，参数作为绑定值
         createDataSet("sales", YEAR_RULE);
         createDataSet("sales_raw", null);
         createExcelShare("xls_chain", "sales", "share_chain", "abcd");
@@ -195,24 +192,19 @@ public class AjShareExcelChainIntegrationTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testPreview_withoutVerification_paramIsTextSubstituted() {
-        // 准备参数
-        // 同源：参数直接文本替换，不做转义，参数可以改变语句结构；匿名分享的数据集需要靠 JS 校验约束参数
+    public void testPreview_withoutVerification_paramIsBound() {
+        // 准备参数：数据集没有 JS 校验
+        // 与源的差异：参数作为绑定值，不能改变语句结构（源是文本替换，匿名分享的数据集只能靠 JS 校验约束参数）
         String token = verify("share_raw", null);
 
-        // 调用：参数被直接替换进 SQL
-        AjShareExcelRespVO preview = controller.previewExcel(token, excelReq("{\"sales_raw\":{\"yr\":\"2024' or yr='2025\"}}", null)).getData();
-
-        // 断言：参数改变了语句结构，两个年份的行都被查到
-        assertEquals(4, column(preview, 0).size()); // 2024 年 3 行 + 2025 年 1 行
-        // 调用，并断言异常
-        // 同源 wall 过滤器：恒真条件被拒绝；匿名响应只有固定文案，不带 SQL、参数和 Druid 的原始消息
-        ServiceException ex = assertServiceExceptionCode(() -> controller.previewExcel(token,
-                excelReq("{\"sales_raw\":{\"yr\":\"2024' or '1'='1\"}}", null)), AJ_DATA_SOURCE_EXECUTE_FAILED);
-        assertTrue(ex.getMessage().contains(AjJdbcManager.WALL_VIOLATION_MESSAGE), ex.getMessage());
-        assertFalse(ex.getMessage().contains("sql injection violation"), ex.getMessage());
-        assertFalse(ex.getMessage().contains("'1'='1"), ex.getMessage());
-        assertFalse(ex.getMessage().toLowerCase().contains("select"), ex.getMessage());
+        // 调用，并断言：正常参数照常查到 2025 年的 1 行
+        assertEquals(Collections.singletonList("赵六"), column(controller.previewExcel(token,
+                excelReq("{\"sales_raw\":{\"yr\":\"2025\"}}", null)).getData(), 0));
+        // 调用，并断言：含引号、恒真条件的参数只是一个年份值，查不到行，也不会触发 wall 过滤器
+        assertTrue(column(controller.previewExcel(token,
+                excelReq("{\"sales_raw\":{\"yr\":\"2024' or yr='2025\"}}", null)).getData(), 0).isEmpty());
+        assertTrue(column(controller.previewExcel(token,
+                excelReq("{\"sales_raw\":{\"yr\":\"2024' or '1'='1\"}}", null)).getData(), 0).isEmpty());
     }
 
     @Test

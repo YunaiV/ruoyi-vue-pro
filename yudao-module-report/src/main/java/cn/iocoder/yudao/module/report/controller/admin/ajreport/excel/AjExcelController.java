@@ -47,7 +47,7 @@ public class AjExcelController {
     @GetMapping("/get")
     @Operation(summary = "获得 AJ Excel 报表内容", description = "还没保存过内容时返回空")
     @Parameter(name = "reportCode", description = "报表编码", required = true, example = "excel_demo")
-    @PreAuthorize("@ss.hasAnyPermissions('report:aj-excel:query', 'report:aj-excel:design')")
+    @PreAuthorize("@ss.hasAnyPermissions('report:aj:excel:query', 'report:aj:excel:design')")
     public CommonResult<AjExcelRespVO> getExcel(@RequestParam("reportCode") String reportCode) {
         AjExcelDO excel = excelService.getExcel(reportCode);
         if (excel == null) {
@@ -63,21 +63,21 @@ public class AjExcelController {
 
     @PostMapping("/save")
     @Operation(summary = "保存 AJ Excel 报表内容", description = "按 reportCode 新增或更新；带版本号做乐观锁，返回保存后的版本号")
-    @PreAuthorize("@ss.hasPermission('report:aj-excel:design')")
+    @PreAuthorize("@ss.hasPermission('report:aj:excel:design')")
     public CommonResult<Integer> saveExcel(@Valid @RequestBody AjExcelReqVO reqVO) {
         return success(excelService.saveExcel(reqVO));
     }
 
     @PostMapping("/preview")
     @Operation(summary = "预览 AJ Excel 报表", description = "服务端把数据集数据展开进表格")
-    @PreAuthorize("@ss.hasAnyPermissions('report:aj-excel:query', 'report:aj-excel:design')")
+    @PreAuthorize("@ss.hasAnyPermissions('report:aj:excel:query', 'report:aj:excel:design')")
     public CommonResult<AjExcelRespVO> previewExcel(@Valid @RequestBody AjExcelReqVO reqVO) {
         return success(excelService.previewExcel(reqVO));
     }
 
     @PostMapping("/export")
     @Operation(summary = "导出 AJ Excel 报表", description = "exportType：gaea_template_excel 导出 xlsx，gaea_template_pdf 导出 PDF")
-    @PreAuthorize("@ss.hasAnyPermissions('report:aj-excel:query', 'report:aj-excel:design')")
+    @PreAuthorize("@ss.hasAnyPermissions('report:aj:excel:query', 'report:aj:excel:design')")
     @ApiAccessLog(operateType = EXPORT)
     public void exportExcel(@Valid @RequestBody AjExcelReqVO reqVO, HttpServletResponse response) throws IOException {
         AjExcelExportBO file = excelService.exportExcel(reqVO);

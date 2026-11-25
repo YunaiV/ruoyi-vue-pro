@@ -27,6 +27,7 @@ import cn.iocoder.yudao.module.report.framework.ajreport.core.http.AjHttpExecuto
 import cn.iocoder.yudao.module.report.framework.ajreport.core.http.AjHttpRequestConfig;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.jdbc.AjJdbcConnectionConfig;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.jdbc.AjJdbcManager;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.jdbc.AjSqlTemplate;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjScriptExecutor;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.bo.AjDataSetDefinitionBO;
 import cn.iocoder.yudao.module.report.service.ajreport.datasource.AjDataSourceService;
@@ -39,6 +40,7 @@ import com.mzt.logapi.starter.annotation.LogRecord;
 import jakarta.annotation.Resource;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.ibatis.mapping.BoundSql;
 import org.springframework.stereotype.Service;
 import org.springframework.util.PropertyPlaceholderHelper;
 import org.springframework.transaction.annotation.Transactional;
@@ -70,6 +72,12 @@ import static cn.iocoder.yudao.module.report.enums.LogRecordConstants.*;
  *    为什么不对齐？同宿主约定
  * 5. 新增、修改 SQL 数据集时校验引用的数据源存在（源保存时不校验，取数时才报错）；导入、复制同源不校验
  *    为什么不对齐？保存时就提示数据源不存在，不用等到取数才发现
+ * 6. SQL 数据集的 ${参数} 改为 PreparedStatement 绑定值，参数值不再拼进语句（源是文本替换），规则见 {@link AjSqlTemplate}；
+ *    旧模板的写法（引号里的参数、数字、in 列表）照常可用；校验脚本返回的条件片段需要把参数类型声明为 sql
+ *    （沿用已有的开放类型字段，不改表）。带校验规则的参数改为或改离 sql 需要脚本权限，它决定脚本返回值会不会成为 SQL 结构，
+ *    保存、测试预览同样校验，见 {@link #validateScriptUnchanged}。
+ *    HTTP、Elasticsearch SQL 的请求仍按源文本替换
+ *    为什么不对齐？后台预览和匿名分享取数都会把访问者传来的参数值带进 SQL，文本替换可以改变语句结构（上游跟进 UP-01）
  *
  * @author 芋道源码
  */
@@ -113,6 +121,11 @@ public class AjDataSetServiceImpl implements AjDataSetService {
      * 参数的 JS 校验规则：记参数名和规则
      */
     private static final String SIGNATURE_PARAM_SCRIPT = "P";
+
+    /**
+     * 参数类型：SQL 片段。校验脚本的返回值作为语句结构拼入 SQL，见 {@link AjSqlTemplate}
+     */
+    private static final String PARAM_TYPE_SQL = "sql";
 
     @Resource
     private AjDataSetMapper dataSetMapper;
@@ -505,7 +518,7 @@ public class AjDataSetServiceImpl implements AjDataSetService {
     }
 
     /**
-     * 当前用户是否有脚本权限（report:aj-data-set:script）
+     * 当前用户是否有脚本权限（report:aj:data-set:script）
      */
     private boolean hasScriptPermission() {
         return securityFrameworkService.hasPermission(PermissionConstants.AJ_DATA_SET_SCRIPT);
@@ -541,20 +554,27 @@ public class AjDataSetServiceImpl implements AjDataSetService {
     }
 
     /**
+     * 参数类型是否声明为 SQL 片段：去掉首尾空白后忽略大小写等于 sql（类型是开放字符串，页面可手工输入）
+     */
+    private static boolean isSqlFragmentType(String type) {
+        return PARAM_TYPE_SQL.equalsIgnoreCase(StrUtil.trim(type));
+    }
+
+    /**
      * 没有脚本权限的人修改、测试预览已有数据集：提交的脚本内容必须和库里一致，见 {@link #buildScriptSignature(List, List)}。
-     * 多一条、少一条、改一个字、调整脚本转换之间或与 dict 之间的顺序都算变化
+     * 多一条、少一条、改一个字、调整脚本转换之间或与 dict 之间的顺序都算变化；带校验规则的参数改为或改离 sql 类型也算
      */
     private void validateScriptUnchanged(String setCode, List<AjDataSetSaveReqVO.Param> params,
                                          List<AjDataSetSaveReqVO.Transform> transforms) {
         // 1. 库里的脚本特征
         List<String> oldSignature = buildScriptSignature(
                 convertList(dataSetParamMapper.selectListBySetCode(setCode),
-                        item -> new String[]{item.getName(), item.getValidationScript()}),
+                        item -> new String[]{item.getName(), item.getValidationScript(), item.getType()}),
                 convertList(dataSetTransformMapper.selectListBySetCode(setCode),
                         item -> new String[]{item.getType(), item.getTransformScript()}));
         // 2. 提交的脚本特征
         List<String> newSignature = buildScriptSignature(
-                convertList(params, item -> new String[]{item.getName(), item.getValidationScript()}),
+                convertList(params, item -> new String[]{item.getName(), item.getValidationScript(), item.getType()}),
                 convertList(transforms, item -> new String[]{item.getType(), item.getTransformScript()}));
         // 3. 不一致即视为修改了脚本
         if (ObjUtil.notEqual(oldSignature, newSignature)) {
@@ -568,10 +588,12 @@ public class AjDataSetServiceImpl implements AjDataSetService {
      *    其它转换（dict 等）只记类型占位，不记配置（字典配置不是脚本，可以改）。
      *    所以 dict 与脚本转换之间的先后调整、在链里增删 dict 都算修改（会改变脚本的输入或输出）；
      *    链里没有脚本转换时 dict 不影响任何脚本，不参与
-     * 2. 参数的 JS 校验规则按「参数名 + 规则」排序后比对，参数的先后顺序不影响
+     * 2. 参数的 JS 校验规则按「参数名 + 规则 + 是否 SQL 片段」排序后比对，参数的先后顺序不影响。
+     *    是否 SQL 片段决定脚本返回值会不会成为 SQL 结构，见 {@link #isSqlFragmentType(String)}；
+     *    只记规范化后的是否，int 与空等普通类型之间的修改不算；没有校验规则的参数不参与
      * 每一项按「长度:内容」拼接（见 {@link #buildSignatureEntry(String...)}），参数名、脚本里带换行也不会和相邻字段混淆
      *
-     * @param params     [参数名, 校验规则]
+     * @param params     [参数名, 校验规则, 参数类型]
      * @param transforms [转换类型, 转换脚本]，已按执行顺序排列
      * @return 脚本特征
      */
@@ -589,7 +611,8 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         List<String> paramEntries = new ArrayList<>();
         for (String[] param : params) {
             if (StrUtil.isNotBlank(param[1])) {
-                paramEntries.add(buildSignatureEntry(SIGNATURE_PARAM_SCRIPT, param[0], param[1]));
+                paramEntries.add(buildSignatureEntry(SIGNATURE_PARAM_SCRIPT, param[0], param[1],
+                        String.valueOf(isSqlFragmentType(param[2]))));
             }
         }
         Collections.sort(paramEntries);
@@ -723,16 +746,17 @@ public class AjDataSetServiceImpl implements AjDataSetService {
                                         List<AjDataSetSaveReqVO.Param> params, List<AjDataSetSaveReqVO.Transform> transforms,
                                         Map<String, Object> contextData, boolean preview) {
         validateSetType(StrUtil.blankToDefault(setType, AjDataSetTypeEnum.SQL.getType()));
-        // 1. 校验参数（JS 校验规则）；预览时没有调用方参数，参数值取示例值
+        // 1. 校验参数（JS 校验规则）；预览时没有调用方参数，参数值取示例值。另记下校验前的原始值，SQL 片段里的占位符使用
         Map<String, Object> context;
+        Map<String, Object> rawContext;
+        Set<String> fragmentNames;
         if (preview) {
-            verifyParams(setCode, params, null);
-            context = new HashMap<>();
-            if (params != null) {
-                params.forEach(param -> context.put(param.getName(), param.getSampleValue()));
-            }
+            rawContext = buildSampleContext(params);
+            fragmentNames = verifyParams(setCode, params, null);
+            context = buildSampleContext(params);
         } else {
-            verifyParams(setCode, params, contextData);
+            rawContext = new HashMap<>(contextData);
+            fragmentNames = verifyParams(setCode, params, contextData);
             context = contextData;
         }
 
@@ -751,7 +775,7 @@ public class AjDataSetServiceImpl implements AjDataSetService {
                 throw exception(AJ_DATA_SOURCE_TYPE_NOT_SUPPORTED, dataSource.getType());
             }
             if (type.isJdbc()) {
-                result = executeRelationalDb(dataSource, type, query, context);
+                result = executeRelationalDb(dataSource, type, query, context, rawContext, fragmentNames);
             } else {
                 AjHttpRequestConfig config = dataSourceService.resolveHttpConfig(dataSource);
                 result = executeHttp(type.getType(), config.getApiUrl(), config.getMethod(),
@@ -765,15 +789,29 @@ public class AjDataSetServiceImpl implements AjDataSetService {
     }
 
     /**
+     * 预览用的参数：参数名 → 示例值
+     */
+    private static Map<String, Object> buildSampleContext(List<AjDataSetSaveReqVO.Param> params) {
+        Map<String, Object> context = new HashMap<>();
+        if (params != null) {
+            params.forEach(param -> context.put(param.getName(), param.getSampleValue()));
+        }
+        return context;
+    }
+
+    /**
      * 参数校验，同源 DataSetParamServiceImpl#verification：
      * 1. contextData 不为 null：参数值取 contextData（缺省为空串）写入示例值
      * 2. 只有校验规则非空的参数会调用 JS 校验，脚本的入参是完整的参数对象（同源 DataSetParamDto）；
      *    返回 false 校验不通过；返回字符串则替换参数值（写回 contextData 和示例值）
      * 3. 源对返回 null 会抛空指针，这里按校验不通过处理
+     *
+     * @return SQL 片段参数的参数名：类型声明为 sql、且参数值被校验脚本的返回值替换，见 {@link AjSqlTemplate}
      */
-    private void verifyParams(String setCode, List<AjDataSetSaveReqVO.Param> params, Map<String, Object> contextData) {
+    private Set<String> verifyParams(String setCode, List<AjDataSetSaveReqVO.Param> params, Map<String, Object> contextData) {
+        Set<String> fragmentNames = new HashSet<>();
         if (CollUtil.isEmpty(params)) {
-            return;
+            return fragmentNames;
         }
         for (AjDataSetSaveReqVO.Param param : params) {
             // 1. 有调用方参数时，参数值取调用方传入的（缺省为空串）；预览时保持示例值
@@ -798,24 +836,32 @@ public class AjDataSetServiceImpl implements AjDataSetService {
                     contextData.put(param.getName(), verification);
                 }
                 param.setSampleValue(verification.toString());
+                if (isSqlFragmentType(param.getType())) {
+                    fragmentNames.add(param.getName());
+                }
             }
         }
+        return fragmentNames;
     }
 
     /**
-     * 执行关系型数据库查询，同源 executeRelationalDb：参数替换后执行；带分页参数时先查总数，再拼 limit 分页
+     * 执行关系型数据库查询，同源 executeRelationalDb；带分页参数时先查总数，再拼 limit 分页
+     * 与源的差异：参数改为 PreparedStatement 绑定值，见 {@link AjSqlTemplate}
      *
-     * @param dataSource 数据源
-     * @param type       数据源类型，只有 MySQL 支持分页
-     * @param query      查询 SQL，含 ${参数}
-     * @param context    查询参数
+     * @param dataSource    数据源
+     * @param type          数据源类型，只有 MySQL 支持分页
+     * @param query         查询 SQL，含 ${参数}
+     * @param context       查询参数，校验脚本的替换值已写入
+     * @param rawContext    校验前的查询参数
+     * @param fragmentNames SQL 片段参数的参数名
      * @return 数据：带分页参数时 total 为总数
      */
-    private PageResult<JSONObject> executeRelationalDb(AjDataSourceDO dataSource, AjDataSourceTypeEnum type,
-                                                       String query, Map<String, Object> context) {
-        // 1. 解析连接配置；参数替换，同源：直接文本替换后执行，不校验参数边界、语句类型
+    private PageResult<JSONObject> executeRelationalDb(AjDataSourceDO dataSource, AjDataSourceTypeEnum type, String query,
+                                                       Map<String, Object> context, Map<String, Object> rawContext,
+                                                       Set<String> fragmentNames) {
+        // 1. 解析连接配置；参数解析成绑定值，不校验语句类型（同源）
         AjJdbcConnectionConfig config = dataSourceService.resolveJdbcConfig(dataSource);
-        String sql = resolveParams(context, query);
+        BoundSql sql = AjSqlTemplate.parse(query, config.getJdbcUrl(), context, rawContext, fragmentNames);
 
         // 2. 带分页参数时：先查总数，再拼 limit
         PageResult<JSONObject> result = PageResult.empty();
@@ -831,9 +877,9 @@ public class AjDataSetServiceImpl implements AjDataSetService {
             }
             // 换行隔开：语句末尾若是行注释，不会吞掉后面的 limit 或右括号
             List<JSONObject> count = jdbcManager.query(dataSource.getId(), config,
-                    "select count(1) as count from (" + sql + "\n) as gaeaExecute");
+                    AjSqlTemplate.wrap(sql, "select count(1) as count from (", "\n) as gaeaExecute"));
             result.setTotal(readCount(count));
-            sql = sql + "\n limit " + (pageNo - 1L) * pageSize + "," + pageSize;
+            sql = AjSqlTemplate.wrap(sql, "", "\n limit " + (pageNo - 1L) * pageSize + "," + pageSize);
         }
         // 3. 查询数据行
         result.setList(jdbcManager.query(dataSource.getId(), config, sql));
@@ -877,14 +923,14 @@ public class AjDataSetServiceImpl implements AjDataSetService {
     }
 
     /**
-     * 参数替换，同 AJ-Report 的 DataSetParamServiceImpl#transform、ParamsResolverHelper#resolveParams：
+     * 参数替换（HTTP、Elasticsearch SQL 的请求使用；SQL 数据集改为绑定值，见 {@link AjSqlTemplate}），
+     * 同 AJ-Report 的 DataSetParamServiceImpl#transform、ParamsResolverHelper#resolveParams：
      * 1. 空白文本原样返回；含 ${ 时用 Spring 的 PropertyPlaceholderHelper 替换，参数值按 {@code param.get(key) + ""} 取，
      *    不存在的参数替换成字符串 "null"；参数值里的占位符会继续解析
      * 2. 替换后仍含 ${（例如占位符没有闭合），报参数替换不完整
      *
-     * 注意：与源一致，参数值不做任何转义、边界校验，SQL 数据集的参数可以改变语句结构（SQL 注入）。
-     * 匿名分享（{@code AjShareAccessController}，PermitAll）取图表数据时会把访问者传入的查询参数带到这里，
-     * 持有分享链接（及分享码）的人可以借参数在数据源上执行任意 SQL；需要防护时应在数据源账号上做最小权限
+     * 注意：与源一致，参数值不做任何转义、边界校验。匿名分享（{@code AjShareAccessController}，PermitAll）取数时
+     * 访问者传入的查询参数会进入请求地址、请求头和请求体，Elasticsearch SQL 的语句同样可以被参数改变结构
      *
      * @param context     参数；可为 null（源为 null 时含占位符会空指针，这里按参数不存在处理）
      * @param query       待替换的文本

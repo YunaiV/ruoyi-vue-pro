@@ -121,7 +121,7 @@ public interface AjDataSetService {
     /**
      * 按数据集编码取数：大屏组件取数、Excel 预览与导出、分享访问的唯一入口
      *
-     * 不做权限判断（由调用方负责）。流程同 AJ-Report：JS 参数校验 → 参数文本替换 → 按数据源类型执行 → 数据转换；
+     * 不做权限判断（由调用方负责）。流程同 AJ-Report：JS 参数校验 → 参数替换（SQL 数据集为绑定值）→ 按数据源类型执行 → 数据转换；
      * 只读、超时、最大行数等限制默认关闭（同源），由 yudao.report.ajreport.sql 配置开启
      *
      * @param setCode     数据集编码

@@ -5,6 +5,7 @@ import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.security.core.service.SecurityFrameworkService;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
@@ -22,6 +23,7 @@ import cn.iocoder.yudao.module.report.framework.ajreport.core.http.AjHttpExecuto
 import cn.iocoder.yudao.module.report.framework.ajreport.core.http.AjHttpRequestConfig;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.jdbc.AjJdbcConnectionConfig;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.jdbc.AjJdbcManager;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.jdbc.AjSqlTemplate;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjScriptExecutor;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.bo.AjDataSetDefinitionBO;
 import cn.iocoder.yudao.module.report.service.ajreport.datasource.AjDataSourceService;
@@ -32,6 +34,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.Resource;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
+import org.apache.ibatis.mapping.BoundSql;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -45,6 +48,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
@@ -1002,6 +1006,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
     private static final String JS_SCRIPT = "function dataTransform(data){return data}";
     private static final String GROOVY_SCRIPT = "class A implements IGroovyHandler { List transform(List d){d} }";
     private static final String RULE = "function verification(v){return true}";
+    private static final String RULE_2 = "function verification(v){return 'id'}";
 
     private AjDataSetSaveReqVO scriptReq(String code) {
         AjDataSetSaveReqVO reqVO = sqlReq(code, "select 1");
@@ -1378,6 +1383,56 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         // 5. 只有查询权限（没有修改权限）：即使脚本未改动也拒绝
         grantScriptPermission(false);
         assertServiceException(() -> dataSetService.testDataSet(unchanged), AJ_DATA_SET_SCRIPT_FORBIDDEN);
+    }
+
+    @Test
+    public void testScriptAuth_withoutPermission_sqlFragmentUnchanged_allowed() {
+        // mock 数据：带脚本的参数 p1 已声明为 sql 片段
+        AjDataSetSaveReqVO createReq = scriptReq("sf1");
+        createReq.getParams().get(0).setType("sql");
+        Long id = create(createReq);
+        // mock 方法：有修改权限、没有脚本权限
+        when(securityFrameworkService.hasPermission(anyString())).thenAnswer(invocation ->
+                PermissionConstants.AJ_DATA_SET_UPDATE.equals(invocation.getArgument(0)));
+
+        // 调用：脚本原文不变，sql 只是大小写、空白不同；无脚本的 p2 改类型、改名称
+        AjDataSetSaveReqVO updateReq = scriptReq("sf1");
+        updateReq.setId(id).setVersion(0).setName("改名");
+        updateReq.getParams().get(0).setType(" SQL ");
+        updateReq.getParams().get(1).setType("int");
+        dataSetService.updateDataSet(updateReq);
+        // 断言：保存放行
+        assertEquals("改名", dataSetMapper.selectById(id).getName());
+
+        // 调用，并断言：测试预览同样放行，进入取数（异常来自数据源服务的 Mock）
+        when(dataSourceService.getRequiredDataSourceByCode(anyString())).thenThrow(new IllegalStateException("已越过授权进入取数"));
+        when(scriptExecutor.validateParam(anyString(), any())).thenReturn(true);
+        assertThrows(IllegalStateException.class, () -> dataSetService.testDataSet(testReqFrom(updateReq).setId(id)));
+    }
+
+    @Test
+    public void testScriptAuth_withoutPermission_scriptParamToSqlFragment_rejected() {
+        // mock 数据：带脚本的参数 p1 是普通类型（string）
+        Long id = create(scriptReq("sf2"));
+        // mock 方法：有修改权限、没有脚本权限
+        when(securityFrameworkService.hasPermission(anyString())).thenAnswer(invocation ->
+                PermissionConstants.AJ_DATA_SET_UPDATE.equals(invocation.getArgument(0)));
+
+        // 调用，并断言异常：脚本原文不变、只把 p1 改为 sql 片段，保存与测试预览都拒绝（脚本返回值会变成 SQL 结构）
+        AjDataSetSaveReqVO toSql = scriptReq("sf2");
+        toSql.setId(id).setVersion(0);
+        toSql.getParams().get(0).setType(" Sql ");
+        assertServiceException(() -> dataSetService.updateDataSet(toSql), AJ_DATA_SET_SCRIPT_FORBIDDEN);
+        assertServiceException(() -> dataSetService.testDataSet(testReqFrom(toSql).setId(id)), AJ_DATA_SET_SCRIPT_FORBIDDEN);
+        assertEquals("string", dataSetParamMapper.selectListBySetCode("sf2").stream()
+                .filter(param -> "p1".equals(param.getName())).findFirst().get().getType());
+
+        // 调用，并断言：普通类型之间的修改不影响脚本语义，放行
+        AjDataSetSaveReqVO toInt = scriptReq("sf2");
+        toInt.setId(id).setVersion(0);
+        toInt.getParams().get(0).setType("int");
+        dataSetService.updateDataSet(toInt);
+        assertEquals(1, dataSetMapper.selectById(id).getVersion());
     }
 
     private static AjDataSetTestReqVO testReqFrom(AjDataSetSaveReqVO saveReqVO) {
@@ -1918,11 +1973,12 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
 
     // ========== 取数：getDataSetDataPage、testDataSet ==========
     // 需要真实 SQL 的用例先调用 prepareBizOrderSource()：关系型数据源 ds1 指向另一个 H2 内存库（MySQL 模式），
-    // AjJdbcManager#query 的 Mock 把收到的 SQL 交给它执行，并记录实际执行的 SQL
+    // AjJdbcManager#query 的 Mock 把收到的 SQL 和绑定值交给它执行，并记录实际执行的 SQL、绑定值
 
     private static final String H2_URL = "jdbc:h2:mem:ajext;MODE=MySQL;DATABASE_TO_UPPER=false;DB_CLOSE_DELAY=-1";
 
     private final List<String> executedSql = new ArrayList<>();
+    private final List<List<Object>> executedArgs = new ArrayList<>();
 
     private AjDataSourceDO source;
 
@@ -1941,10 +1997,11 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
             throw new IllegalStateException(ex);
         }
         useSource("mysql", H2_URL);
-        when(jdbcManager.query(any(), any(), anyString())).thenAnswer(invocation -> {
-            String sql = invocation.getArgument(2);
-            executedSql.add(sql);
-            return queryH2(sql);
+        when(jdbcManager.query(any(), any(), any(BoundSql.class))).thenAnswer(invocation -> {
+            BoundSql boundSql = invocation.getArgument(2);
+            executedSql.add(boundSql.getSql());
+            executedArgs.add(AjSqlTemplate.getArgs(boundSql));
+            return queryH2(boundSql);
         });
     }
 
@@ -1953,7 +2010,12 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
      */
     private void prepareSqlSource(List<JSONObject> rows) {
         useSource("mysql", "jdbc:mysql://h:3306/d");
-        when(jdbcManager.query(any(), any(), anyString())).thenReturn(rows);
+        when(jdbcManager.query(any(), any(), any(BoundSql.class))).thenAnswer(invocation -> {
+            BoundSql boundSql = invocation.getArgument(2);
+            executedSql.add(boundSql.getSql());
+            executedArgs.add(AjSqlTemplate.getArgs(boundSql));
+            return rows;
+        });
     }
 
     private void useSource(String type, String jdbcUrl) {
@@ -1964,10 +2026,16 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
                 new AjJdbcConnectionConfig(type, "x.Driver", jdbcUrl, "u", "p"));
     }
 
-    private static List<JSONObject> queryH2(String sql) throws SQLException {
+    private static List<JSONObject> queryH2(BoundSql boundSql) throws SQLException {
         try (Connection connection = DriverManager.getConnection(H2_URL, "sa", "");
-             Statement statement = connection.createStatement();
-             ResultSet rs = statement.executeQuery(sql)) {
+             PreparedStatement statement = connection.prepareStatement(boundSql.getSql())) {
+            AjSqlTemplate.bind(statement, boundSql);
+            return readH2Rows(statement);
+        }
+    }
+
+    private static List<JSONObject> readH2Rows(PreparedStatement statement) throws SQLException {
+        try (ResultSet rs = statement.executeQuery()) {
             ResultSetMetaData metaData = rs.getMetaData();
             List<JSONObject> rows = new ArrayList<>();
             while (rs.next()) {
@@ -2016,67 +2084,135 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         assertEquals("正常", result.getList().get(0).getString("status"));
         assertEquals(1, result.getList().get(0).getIntValue("id"));
         assertEquals(8, result.getList().get(5).getIntValue("id"));
-        // 实际执行的是替换后的 SQL
-        assertEquals(1, executedSql.size());
-        assertTrue(executedSql.get(0).toLowerCase().contains("'a'"), executedSql.get(0));
-        assertTrue(executedSql.get(0).contains("9"), executedSql.get(0));
-        assertFalse(executedSql.get(0).contains("${"));
-        verify(jdbcManager).query(eq(1L), any(), anyString());
+        // 实际执行的是绑定参数的 SQL：引号里的参数按字符串、数字按数字绑定
+        assertEquals(Collections.singletonList("select id, status, name from biz_order where status = ? and id < ? order by id"), executedSql);
+        assertEquals(Collections.singletonList(Arrays.asList("A", 9)), executedArgs);
+        verify(jdbcManager).query(eq(1L), any(), any(BoundSql.class));
     }
 
     @Test
-    public void testGetData_paramsReplacedAsTextLikeAj() {
+    public void testGetData_paramValuesBound_structureUnchanged() {
         // mock 方法：准备外部 H2 业务表，数据源 ds1 指向它
         prepareBizOrderSource();
-        // 同源：参数值直接文本替换，不做边界校验，可以改变语句结构（匿名分享同样如此，见 resolveParams 的注释）
+        // 与源的差异：参数值作为绑定值，含引号、注释符、分号也不改变语句结构（匿名分享同样如此）
         // mock 数据：创建数据集 q2
         createDataSet(sqlReq("q2", "select * from biz_order where status = '${status}'"));
 
         // 调用，并断言
-        assertEquals(12, dataSetService.getDataSetDataPage("q2", ctx("status", "A' or '1'='1")).getList().size());
-        assertEquals("select * from biz_order where status = 'A' or '1'='1'", executedSql.get(0));
+        assertEquals(0, dataSetService.getDataSetDataPage("q2", ctx("status", "A' or '1'='1")).getList().size());
+        assertEquals(0, dataSetService.getDataSetDataPage("q2", ctx("status", "A'; drop table biz_order; -- ")).getList().size());
+        assertEquals(8, dataSetService.getDataSetDataPage("q2", ctx("status", "A")).getList().size());
+        assertEquals("select * from biz_order where status = ?", executedSql.get(0));
+        assertEquals(Collections.singletonList("A' or '1'='1"), executedArgs.get(0));
         // 不限制参数值长度
         assertEquals(0, dataSetService.getDataSetDataPage("q2", ctx("status", cn.hutool.core.util.StrUtil.repeat('a', 600))).getList().size());
     }
 
     @Test
-    public void testGetData_outsideQuoteParamsReplacedAsText() {
-        // mock 方法：准备外部 H2 业务表，数据源 ds1 指向它
-        prepareBizOrderSource();
+    public void testGetData_outsideQuoteParamsBound() {
+        // mock 方法：数据源查询返回空结果
+        prepareSqlSource(new ArrayList<>());
         // mock 数据：创建数据集 q3
         createDataSet(sqlReq("q3", "select * from biz_order where id = ${id}"));
 
-        // 调用，并断言：引号外的参数同样直接文本替换，并记录两次实际执行的 SQL
-        assertEquals(12, dataSetService.getDataSetDataPage("q3", ctx("id", "1 or 1=1")).getList().size());
-        assertEquals(1, dataSetService.getDataSetDataPage("q3", ctx("id", "5")).getList().size());
-        assertEquals(Arrays.asList("select * from biz_order where id = 1 or 1=1", "select * from biz_order where id = 5"), executedSql);
+        // 调用
+        dataSetService.getDataSetDataPage("q3", ctx("id", "1 or 1=1"));
+        dataSetService.getDataSetDataPage("q3", ctx("id", "5"));
+
+        // 断言：引号外的参数也是绑定值，数字串按数字绑定
+        assertEquals(Arrays.asList("select * from biz_order where id = ?", "select * from biz_order where id = ?"), executedSql);
+        assertEquals(Arrays.asList(Collections.singletonList("1 or 1=1"), Collections.singletonList(5L)), executedArgs);
     }
 
     @Test
-    public void testGetData_missingParamFollowsSource_nullText() {
+    public void testGetData_outsideQuoteParams_onH2() {
+        // mock 方法：准备外部 H2 业务表，数据源 ds1 指向它
+        prepareBizOrderSource();
+        // mock 数据：创建数据集 q3：数字、in 列表
+        createDataSet(sqlReq("q3", "select id from biz_order where id <= ${max} and id in (${ids}) order by id"));
+
+        // 调用，并断言：in (${ids}) 的逗号字符串（同源文本替换的列表写法）拆成多个绑定值
+        PageResult<JSONObject> result = dataSetService.getDataSetDataPage("q3", ctx("max", 5, "ids", "1,3,7"));
+        assertEquals(Arrays.asList(1, 3), CollectionUtils.convertList(result.getList(), row -> row.getIntValue("id")));
+        assertEquals("select id from biz_order where id <= ? and id in (?, ?, ?) order by id", executedSql.get(0));
+        // 集合（如前端多选传数组）同样展开
+        result = dataSetService.getDataSetDataPage("q3", ctx("max", "12", "ids", Arrays.asList(2, "6")));
+        assertEquals(Arrays.asList(2, 6), CollectionUtils.convertList(result.getList(), row -> row.getIntValue("id")));
+    }
+
+    @Test
+    public void testGetData_missingParamFollowsSource_null() {
         // mock 方法：准备外部 H2 业务表，数据源 ds1 指向它
         prepareBizOrderSource();
         // mock 数据：创建数据集 q4
-        createDataSet(sqlReq("q4", "select * from biz_order where id = ${id}"));
+        createDataSet(sqlReq("q4", "select * from biz_order where id = ${id} or name = '${id}'"));
 
         // 调用
         PageResult<JSONObject> result = dataSetService.getDataSetDataPage("q4", null);
 
-        // 断言：缺失的参数被替换成 null 文本
-        assertEquals(0, result.getList().size()); // id = null
-        assertTrue(executedSql.get(0).toLowerCase().contains("null"), executedSql.get(0));
+        // 断言：同源结果不变，缺失的参数引号外为 NULL 关键字，引号里绑定文本 null
+        assertEquals(0, result.getList().size());
+        assertEquals("select * from biz_order where id = NULL or name = ?", executedSql.get(0));
+        assertEquals(Collections.singletonList(Collections.singletonList("null")), executedArgs);
     }
 
     @Test
-    public void testGetData_dynamicTableAndColumn() {
-        // mock 方法：准备外部 H2 业务表，数据源 ds1 指向它
-        prepareBizOrderSource();
+    public void testGetData_dynamicTableAndColumn_onlyBoundValues() {
+        // mock 方法：数据源查询返回空结果
+        prepareSqlSource(new ArrayList<>());
         // mock 数据：创建数据集 q5
         createDataSet(sqlReq("q5", "select id from ${tbl} order by ${col} desc limit 1"));
 
-        // 调用，并断言：表名、列名也可以用占位符，表名处可以夹带条件
-        assertEquals(12, dataSetService.getDataSetDataPage("q5", ctx("tbl", "biz_order", "col", "id")).getList().get(0).getIntValue("id"));
-        assertEquals(1, dataSetService.getDataSetDataPage("q5", ctx("tbl", "biz_order where 1=1", "col", "id")).getList().size());
+        // 调用
+        dataSetService.getDataSetDataPage("q5", ctx("tbl", "biz_order where 1=1", "col", "id"));
+
+        // 断言：与源的差异，访问者传来的参数值不能决定表名、列名，只是绑定值（数据库报语法错误）
+        assertEquals("select id from ? order by ? desc limit 1", executedSql.get(0));
+        assertEquals(Arrays.asList("biz_order where 1=1", "id"), executedArgs.get(0));
+    }
+
+    @Test
+    public void testGetData_scriptFragment_likeAjDoc() {
+        // mock 方法：准备外部 H2 业务表，数据源 ds1 指向它
+        prepareBizOrderSource();
+        // mock 数据：同原版文档「不传参则查询全部」：校验脚本按参数返回 where 条件或空串；另一个参数用脚本限定排序列。
+        // 两个参数的类型都声明为 sql
+        AjDataSetSaveReqVO reqVO = sqlReq("q13", "select id from biz_order ${cond} order by ${col} desc");
+        reqVO.setParams(params(param("cond", "", RULE).setType("sql"), param("col", "id", RULE_2).setType("SQL")));
+        createDataSet(reqVO);
+        // mock 方法：有值时返回带参数的条件片段，没有值时返回空串；排序列只允许 id
+        when(scriptExecutor.validateParam(eq(RULE), sampleItem("B"))).thenReturn("where status = '${cond}'");
+        when(scriptExecutor.validateParam(eq(RULE), sampleItem(""))).thenReturn("");
+        when(scriptExecutor.validateParam(eq(RULE_2), any())).thenReturn("id");
+
+        // 调用，并断言：片段是脚本给出的语句结构，片段里的参数取访问者的原始值绑定
+        PageResult<JSONObject> result = dataSetService.getDataSetDataPage("q13", ctx("cond", "B", "col", "name"));
+        assertEquals(4, result.getList().size());
+        assertEquals(12, result.getList().get(0).getIntValue("id"));
+        assertEquals("select id from biz_order where status = ? order by id desc", executedSql.get(0));
+        assertEquals(Collections.singletonList("B"), executedArgs.get(0));
+        assertEquals(12, dataSetService.getDataSetDataPage("q13", ctx("col", "x")).getList().size());
+        assertEquals("select id from biz_order  order by id desc", executedSql.get(1));
+    }
+
+    @Test
+    public void testGetData_scriptValueWithoutSqlType_bound() {
+        // mock 方法：数据源查询返回空结果
+        prepareSqlSource(new ArrayList<>());
+        // mock 数据：同样的写法，参数类型没有声明为 sql
+        AjDataSetSaveReqVO reqVO = sqlReq("q15", "select id from biz_order ${cond}");
+        reqVO.setParams(params(param("cond", "", RULE)));
+        createDataSet(reqVO);
+        // mock 方法：校验脚本原样返回访问者传来的值（常见的「校验后返回」写法）
+        when(scriptExecutor.validateParam(eq(RULE), any())).thenAnswer(invocation ->
+                ((AjScriptExecutor.VerificationParam) invocation.getArgument(1)).getSampleItem());
+
+        // 调用
+        dataSetService.getDataSetDataPage("q15", ctx("cond", "where 1=1 or 1=1"));
+
+        // 断言：脚本返回值只是绑定值，不会成为语句结构
+        assertEquals("select id from biz_order ?", executedSql.get(0));
+        assertEquals(Collections.singletonList("where 1=1 or 1=1"), executedArgs.get(0));
     }
 
     @ParameterizedTest
@@ -2091,11 +2227,11 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言：SQL 原样交给数据源执行
         assertTrue(dataSetService.getDataSetDataPage("q6", null).getList().isEmpty());
-        verify(jdbcManager).query(eq(1L), any(), eq(sql));
+        assertEquals(Collections.singletonList(sql), executedSql);
     }
 
     @Test
-    public void testGetData_placeholderTemplate_resolvedWithoutValidation() {
+    public void testGetData_placeholderTemplate_boundWithoutValidation() {
         // mock 数据：创建数据集 q7
         createDataSet(sqlReq("q7", "select ${fn}(1)"));
         // mock 方法：数据源查询返回空结果
@@ -2104,8 +2240,9 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         // 调用
         dataSetService.getDataSetDataPage("q7", ctx("fn", "sleep"));
 
-        // 断言：占位符替换后的 SQL 交给了数据源
-        verify(jdbcManager).query(eq(1L), any(), eq("select sleep(1)"));
+        // 断言：函数名的位置也只是绑定值，交给数据源判断
+        assertEquals(Collections.singletonList("select ?(1)"), executedSql);
+        assertEquals(Collections.singletonList(Collections.singletonList("sleep")), executedArgs);
     }
 
     @Test
@@ -2123,21 +2260,20 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testGetData_placeholderSemanticsLikeAj() {
+    public void testGetData_placeholderSemantics() {
         // mock 方法：准备外部 H2 业务表，数据源 ds1 指向它
         prepareBizOrderSource();
         // mock 数据：创建数据集 q12
         createDataSet(sqlReq("q12", "select * from biz_order where id = ${id} or name = '${name}'"));
 
-        // 调用，并断言
-        // 同源 PropertyPlaceholderHelper：参数值里的占位符继续解析
-        assertEquals(2, dataSetService.getDataSetDataPage("q12", ctx("id", "${other}", "other", "3", "name", "n5")).getList().size());
-        assertEquals("select * from biz_order where id = 3 or name = 'n5'", executedSql.get(0));
-        // 调用，并断言异常
-        // 替换后仍含 ${（占位符没有闭合）、循环引用：参数替换不完整
-        assertServiceException(() -> dataSetService.getDataSetDataPage("q12", ctx("id", "${x", "name", "a")), AJ_DATA_SET_PARAM_INCOMPLETE);
-        assertServiceException(() -> dataSetService.getDataSetDataPage("q12", ctx("id", "${id}", "name", "a")), AJ_DATA_SET_PARAM_INCOMPLETE);
-        assertEquals(1, executedSql.size());
+        // 调用，并断言：与源的差异，参数值里的 ${} 不再解析，只是普通文本
+        assertEquals(1, dataSetService.getDataSetDataPage("q12", ctx("id", "3", "name", "${other}", "other", "n5")).getList().size());
+        assertEquals(Arrays.asList(3L, "${other}"), executedArgs.get(0));
+        assertEquals(0, dataSetService.getDataSetDataPage("q12", ctx("id", null, "name", "${x")).getList().size());
+        // 调用，并断言异常：SQL 里的占位符没有闭合时参数替换不完整
+        createDataSet(sqlReq("q14", "select * from biz_order where id = ${id"));
+        assertServiceException(() -> dataSetService.getDataSetDataPage("q14", ctx("id", "1")), AJ_DATA_SET_PARAM_INCOMPLETE);
+        assertEquals(2, executedSql.size());
     }
 
     @Test
@@ -2309,7 +2445,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         // 同源：total 只支持 MySQL，其他关系型数据源带分页参数抛错
         assertServiceExceptionCode(() -> dataSetService.getDataSetDataPage("p5", ctx("pageNo", 1, "pageSize", 5)), AJ_DATA_SET_PAGE_NOT_SUPPORTED);
-        verify(jdbcManager, never()).query(any(), any(), anyString());
+        verify(jdbcManager, never()).query(any(), any(), any(BoundSql.class));
         // 调用，并断言
         // 不带分页参数时正常
         assertEquals(12, dataSetService.getDataSetDataPage("p5", null).getList().size());
@@ -2352,9 +2488,10 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         when(scriptExecutor.validateParam(eq(RULE), sampleItem("B"))).thenReturn(false);
         assertServiceException(() -> dataSetService.getDataSetDataPage("v1", ctx("status", "B")), AJ_DATA_SET_PARAM_VERIFY_FAILED);
 
-        // 返回字符串：替换参数值
+        // 返回字符串：替换参数值（引号里的参数绑定替换值）
         when(scriptExecutor.validateParam(eq(RULE), sampleItem("x"))).thenReturn("B");
         assertEquals(4, dataSetService.getDataSetDataPage("v1", ctx("status", "x")).getList().size());
+        assertEquals(Collections.singletonList("B"), executedArgs.get(executedArgs.size() - 1));
 
         // 返回 null：按不通过处理
         when(scriptExecutor.validateParam(eq(RULE), sampleItem("n"))).thenReturn(null);
@@ -2380,12 +2517,13 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言
         assertEquals(4, dataSetService.getDataSetDataPage("v3", null).getList().size());
-        assertEquals("select * from biz_order where status = 'B'", executedSql.get(0));
+        assertEquals("select * from biz_order where status = ?", executedSql.get(0));
+        assertEquals(Collections.singletonList("B"), executedArgs.get(0));
         verify(scriptExecutor).validateParam(eq(RULE), sampleItem(""));
     }
 
     @Test
-    public void testGetData_replacedValueUsedAsTextLikeAj() {
+    public void testGetData_replacedValueInQuotesBound() {
         // mock 方法：准备外部 H2 业务表，数据源 ds1 指向它
         prepareBizOrderSource();
         // mock 数据：创建数据集 v2
@@ -2395,9 +2533,10 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         // mock 方法：校验脚本返回带引号的字符串
         when(scriptExecutor.validateParam(eq(RULE), any())).thenReturn("A' or '1'='1");
 
-        // 调用，并断言
-        assertEquals(12, dataSetService.getDataSetDataPage("v2", ctx("status", "A")).getList().size());
-        assertEquals("select * from biz_order where status = 'A' or '1'='1'", executedSql.get(0));
+        // 调用，并断言：引号里的参数即使来自脚本，也只是绑定值
+        assertEquals(0, dataSetService.getDataSetDataPage("v2", ctx("status", "A")).getList().size());
+        assertEquals("select * from biz_order where status = ?", executedSql.get(0));
+        assertEquals(Collections.singletonList("A' or '1'='1"), executedArgs.get(0));
     }
 
     // ========== 数据转换 ==========
@@ -2572,7 +2711,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         assertEquals("application/json", headers.getValue().get("Accept"));
         // HTTP 数据集不需要数据源
         verifyNoInteractions(dataSourceService);
-        verify(jdbcManager, never()).query(any(), any(), anyString());
+        verify(jdbcManager, never()).query(any(), any(), any(BoundSql.class));
     }
 
     @SuppressWarnings("unchecked")
@@ -2734,7 +2873,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         // 请求体是数据集的 query（已替换），不是数据源配置里的 body
         verify(httpExecutor).execute(eq("https://gw.example.com/api/list"), eq("POST"), headers.capture(), eq("{\"user\":\"bob\"}"));
         assertEquals("9", headers.getValue().get("X-Id"));
-        verify(jdbcManager, never()).query(any(), any(), anyString());
+        verify(jdbcManager, never()).query(any(), any(), any(BoundSql.class));
     }
 
     @Test
@@ -2882,19 +3021,19 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         // mock 方法：准备外部 H2 业务表，数据源 ds1 指向它
         prepareBizOrderSource();
         // 调用，并断言
-        // 同源：预览与取数一样直接文本替换、不校验语句
+        // 预览与取数一样绑定参数值、不校验语句
         AjDataSetTestReqVO injection = testReq("select * from biz_order where status = '${status}'");
         injection.setParams(params(param("status", "A' or '1'='1", null)));
-        assertEquals(12, dataSetService.testDataSet(injection).getList().size());
-        // 参数没有提供示例项：按 "null" 替换；示例项为空串：替换成空串
+        assertEquals(0, dataSetService.testDataSet(injection).getList().size());
+        // 参数没有提供示例项：NULL；示例项为空串：绑定空串
         AjDataSetTestReqVO noSample = testReq("select * from biz_order where id = ${id}");
         noSample.setParams(params(param("id", null, null)));
         assertEquals(0, dataSetService.testDataSet(noSample).getList().size());
-        assertEquals("select * from biz_order where id = null", executedSql.get(1));
+        assertEquals("select * from biz_order where id = NULL", executedSql.get(1));
         AjDataSetTestReqVO blankSample = testReq("select * from biz_order where status = '${status}'");
         blankSample.setParams(params(param("status", "", null)));
         assertEquals(0, dataSetService.testDataSet(blankSample).getList().size());
-        assertEquals("select * from biz_order where status = ''", executedSql.get(2));
+        assertEquals(Collections.singletonList(""), executedArgs.get(2));
     }
 
     @Test

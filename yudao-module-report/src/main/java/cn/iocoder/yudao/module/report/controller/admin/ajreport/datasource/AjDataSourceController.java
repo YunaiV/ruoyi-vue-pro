@@ -50,7 +50,7 @@ public class AjDataSourceController {
 
     @PostMapping("/create")
     @Operation(summary = "创建 AJ 数据源")
-    @PreAuthorize("@ss.hasPermission('report:aj-data-source:create')")
+    @PreAuthorize("@ss.hasPermission('report:aj:data-source:create')")
     @ApiAccessLog(sanitizeKeys = "config")
     public CommonResult<Long> createDataSource(@Valid @RequestBody AjDataSourceSaveReqVO createReqVO) {
         return success(dataSourceService.createDataSource(createReqVO));
@@ -58,7 +58,7 @@ public class AjDataSourceController {
 
     @PutMapping("/update")
     @Operation(summary = "修改 AJ 数据源")
-    @PreAuthorize("@ss.hasPermission('report:aj-data-source:update')")
+    @PreAuthorize("@ss.hasPermission('report:aj:data-source:update')")
     @ApiAccessLog(sanitizeKeys = "config")
     public CommonResult<Boolean> updateDataSource(@Valid @RequestBody AjDataSourceSaveReqVO updateReqVO) {
         dataSourceService.updateDataSource(updateReqVO);
@@ -68,7 +68,7 @@ public class AjDataSourceController {
     @DeleteMapping("/delete")
     @Operation(summary = "删除 AJ 数据源")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
-    @PreAuthorize("@ss.hasPermission('report:aj-data-source:delete')")
+    @PreAuthorize("@ss.hasPermission('report:aj:data-source:delete')")
     public CommonResult<Boolean> deleteDataSource(@RequestParam("id") Long id) {
         dataSourceService.deleteDataSource(id);
         return success(true);
@@ -77,7 +77,7 @@ public class AjDataSourceController {
     @DeleteMapping("/delete-list")
     @Operation(summary = "批量删除 AJ 数据源")
     @Parameter(name = "ids", description = "编号数组", required = true)
-    @PreAuthorize("@ss.hasPermission('report:aj-data-source:delete')")
+    @PreAuthorize("@ss.hasPermission('report:aj:data-source:delete')")
     public CommonResult<Boolean> deleteDataSourceList(@RequestParam("ids") List<Long> ids) {
         dataSourceService.deleteDataSourceList(ids);
         return success(true);
@@ -86,7 +86,7 @@ public class AjDataSourceController {
     @GetMapping("/get")
     @Operation(summary = "获得 AJ 数据源")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
-    @PreAuthorize("@ss.hasPermission('report:aj-data-source:query')")
+    @PreAuthorize("@ss.hasPermission('report:aj:data-source:query')")
     public CommonResult<AjDataSourceRespVO> getDataSource(@RequestParam("id") Long id) {
         AjDataSourceDO dataSource = dataSourceService.getDataSource(id);
         if (dataSource == null) {
@@ -114,7 +114,7 @@ public class AjDataSourceController {
 
     @GetMapping("/page")
     @Operation(summary = "获得 AJ 数据源分页")
-    @PreAuthorize("@ss.hasPermission('report:aj-data-source:query')")
+    @PreAuthorize("@ss.hasPermission('report:aj:data-source:query')")
     public CommonResult<PageResult<AjDataSourceRespVO>> getDataSourcePage(@Valid AjDataSourcePageReqVO pageReqVO) {
         PageResult<AjDataSourceDO> pageResult = dataSourceService.getDataSourcePage(pageReqVO);
         PageResult<AjDataSourceRespVO> result = BeanUtils.toBean(pageResult, AjDataSourceRespVO.class);
@@ -134,7 +134,7 @@ public class AjDataSourceController {
 
     @PostMapping("/test-connection")
     @Operation(summary = "测试 AJ 数据源连接")
-    @PreAuthorize("@ss.hasPermission('report:aj-data-source:query')")
+    @PreAuthorize("@ss.hasPermission('report:aj:data-source:query')")
     @ApiAccessLog(sanitizeKeys = "config")
     public CommonResult<Boolean> testConnection(@Valid @RequestBody AjDataSourceTestReqVO reqVO) {
         dataSourceService.testConnection(reqVO);

@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.report.framework.ajreport.core.excel;
 
 import com.alibaba.fastjson.JSON;
+import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.ss.util.CellRangeAddress;
@@ -138,7 +139,7 @@ public class AjXlsExportUtilTest {
                 + "{\"r\":6,\"c\":1,\"v\":{\"v\":0,\"f\":\"=B6\",\"ct\":{\"fa\":\"General\",\"t\":\"n\"}}},"
                 // 不认识的函数：公式照写，计算失败不影响导出
                 + "{\"r\":7,\"c\":1,\"v\":{\"v\":0,\"f\":\"=NO_SUCH_FUNC(A2)\",\"ct\":{\"fa\":\"General\",\"t\":\"n\"}}},"
-                // 无法解析的公式：忽略公式，保留单元格的值
+                // 无法解析的公式：设计器存的旧结果 5 不保留
                 + "{\"r\":8,\"c\":1,\"v\":{\"v\":5,\"f\":\"=SUM((\",\"ct\":{\"fa\":\"General\",\"t\":\"n\"}}}"
                 + "]}]";
         // 调用：生成 xlsx 并读回
@@ -151,19 +152,112 @@ public class AjXlsExportUtilTest {
             assertEquals(7980.0, sheet.getRow(2).getCell(1).getNumericCellValue(), 0.0001);
             assertEquals(3.0, sheet.getRow(3).getCell(1).getNumericCellValue(), 0.0001);
             assertEquals(9824.0, sheet.getRow(4).getCell(1).getNumericCellValue(), 0.0001);
-            // 断言：循环引用不使导出失败，缓存值为错误值
+            // 断言：循环引用不使导出失败，缓存值统一为 #VALUE!（不是 POI 内部的 ~CIRCULAR~REF~）
             Cell circular = sheet.getRow(5).getCell(1);
             assertEquals(CellType.FORMULA, circular.getCellType());
             assertEquals(CellType.ERROR, circular.getCachedFormulaResultType());
-            // 断言：不认识的函数公式照写
+            assertEquals(FormulaError.VALUE.getCode(), circular.getErrorCellValue());
+            // 断言：不认识的函数公式照写，计算失败的缓存值统一为 #VALUE!
             Cell unknownFunc = sheet.getRow(7).getCell(1);
             assertEquals(CellType.FORMULA, unknownFunc.getCellType());
             assertEquals("NO_SUCH_FUNC(A2)", unknownFunc.getCellFormula());
-            // 断言：无法解析的公式被忽略，保留单元格的值
+            assertEquals(CellType.ERROR, unknownFunc.getCachedFormulaResultType());
+            assertEquals(FormulaError.VALUE.getCode(), unknownFunc.getErrorCellValue());
+            // 断言：无法解析的公式同计算失败显示 #VALUE!，不保留旧结果
             Cell unparsable = sheet.getRow(8).getCell(1);
-            assertEquals(CellType.NUMERIC, unparsable.getCellType());
-            assertEquals(5.0, unparsable.getNumericCellValue(), 0.0001);
+            assertEquals(CellType.ERROR, unparsable.getCellType());
+            assertEquals(FormulaError.VALUE.getCode(), unparsable.getErrorCellValue());
         }
+    }
+
+    /**
+     * 公式工作簿：第一个工作表「汇总」的 B 列都是带设计器旧结果的公式，引用第二个工作表「明细」、日期、无法计算、Excel 错误值、
+     * 无法解析各一种；预览、xlsx、PDF 共用（{@link AjXlsPdfWriterTest}）
+     */
+    static final String FORMULA_WORKBOOK = "[{\"name\":\"汇总\",\"celldata\":["
+            + "{\"r\":0,\"c\":0,\"v\":{\"v\":46023,\"m\":\"2026-01-01\",\"ct\":{\"fa\":\"yyyy-MM-dd\",\"t\":\"d\"}}},"
+            // 跨工作表：明细!A1 * 2，千分位两位小数
+            + "{\"r\":0,\"c\":1,\"v\":{\"v\":0,\"m\":\"0.00\",\"f\":\"=明细!A1*2\",\"ct\":{\"fa\":\"#,##0.00\",\"t\":\"n\"}}},"
+            // 跨工作表，旧结果是错误值：算出数值后值类型改回 n
+            + "{\"r\":1,\"c\":1,\"v\":{\"v\":\"#VALUE!\",\"m\":\"#VALUE!\",\"f\":\"=明细!A1+明细!A2\",\"ct\":{\"fa\":\"General\",\"t\":\"e\"}}},"
+            // 日期：A1 加一天，按日期格式显示
+            + "{\"r\":2,\"c\":1,\"v\":{\"v\":0,\"m\":\"0\",\"f\":\"=A1+1\",\"ct\":{\"fa\":\"yyyy-MM-dd\",\"t\":\"d\"}}},"
+            // 无法计算：不认识的函数、循环引用
+            + "{\"r\":3,\"c\":1,\"v\":{\"v\":0,\"m\":\"0\",\"f\":\"=NO_SUCH_FUNC(1)\",\"ct\":{\"fa\":\"General\",\"t\":\"n\"}}},"
+            + "{\"r\":4,\"c\":1,\"v\":{\"v\":0,\"m\":\"0\",\"f\":\"=B5\",\"ct\":{\"fa\":\"General\",\"t\":\"n\"}}},"
+            // Excel 自己的错误值照常显示
+            + "{\"r\":5,\"c\":1,\"v\":{\"v\":0,\"m\":\"0\",\"f\":\"=1/0\",\"ct\":{\"fa\":\"General\",\"t\":\"n\"}}},"
+            // 无法解析：旧结果 5 不保留
+            + "{\"r\":6,\"c\":1,\"v\":{\"v\":5,\"m\":\"5\",\"f\":\"=SUM((\",\"ct\":{\"fa\":\"General\",\"t\":\"n\"}}}"
+            + "]},{\"name\":\"明细\",\"celldata\":["
+            + "{\"r\":0,\"c\":0,\"v\":{\"v\":\"1234.5\",\"ct\":{\"fa\":\"General\",\"t\":\"n\"}}},"
+            + "{\"r\":1,\"c\":0,\"v\":{\"v\":\"10\",\"ct\":{\"fa\":\"General\",\"t\":\"n\"}}}"
+            + "]}]";
+
+    @Test
+    public void testRecalculateFormulas_sameResultAsXlsx() throws IOException {
+        // 准备参数：带设计器旧结果的公式工作簿
+        List<JSONObject> preview = parse(FORMULA_WORKBOOK);
+
+        // 调用：预览重算
+        AjXlsExportUtil.recalculateFormulas(preview);
+
+        // 断言：v.m 按值格式显示重算结果，v.v 是原始值，公式 f 保留
+        JSONArray cells = preview.get(0).getJSONArray("celldata");
+        JSONObject crossSheet = cells.getJSONObject(1).getJSONObject("v");
+        assertEquals(2469.0, crossSheet.getDoubleValue("v"), 0.0001);
+        assertEquals("2,469.00", crossSheet.getString("m"));
+        assertEquals("=明细!A1*2", crossSheet.getString("f"));
+        assertEquals("#,##0.00", crossSheet.getJSONObject("ct").getString("fa")); // 值格式保留
+        // 旧结果是错误值、现在算出数值：值类型改回 n
+        JSONObject oldError = cells.getJSONObject(2).getJSONObject("v");
+        assertEquals("1244.5", oldError.getString("m"));
+        assertEquals("n", oldError.getJSONObject("ct").getString("t"));
+        // 日期：按日期格式显示，值是日期序列号，值类型仍是 d
+        JSONObject date = cells.getJSONObject(3).getJSONObject("v");
+        assertEquals("2026-01-02", date.getString("m"));
+        assertEquals(46024.0, date.getDoubleValue("v"), 0.0001);
+        assertEquals("d", date.getJSONObject("ct").getString("t"));
+        // 无法计算：不认识的函数、循环引用统一显示 #VALUE!，值类型 e
+        for (int i : new int[]{4, 5}) {
+            JSONObject failed = cells.getJSONObject(i).getJSONObject("v");
+            assertEquals("#VALUE!", failed.getString("v"));
+            assertEquals("#VALUE!", failed.getString("m"));
+            assertEquals("e", failed.getJSONObject("ct").getString("t"));
+        }
+        // Excel 的错误值照常显示
+        assertEquals("#DIV/0!", cells.getJSONObject(6).getJSONObject("v").getString("m"));
+        // 无法解析的公式同样显示 #VALUE!，公式保留，便于在设计器里修改
+        JSONObject unparsable = cells.getJSONObject(7).getJSONObject("v");
+        assertEquals("#VALUE!", unparsable.getString("v"));
+        assertEquals("#VALUE!", unparsable.getString("m"));
+        assertEquals("e", unparsable.getJSONObject("ct").getString("t"));
+        assertEquals("=SUM((", unparsable.getString("f"));
+
+        // 断言：与导出的 xlsx 缓存值逐格一致（按同一个格式化器读缓存值）
+        try (XSSFWorkbook wb = roundTrip(parse(FORMULA_WORKBOOK))) {
+            DataFormatter formatter = AjXlsExportUtil.newFormulaResultFormatter();
+            Sheet sheet = wb.getSheetAt(0);
+            for (int r = 0; r <= 6; r++) {
+                assertEquals(cells.getJSONObject(r + 1).getJSONObject("v").getString("m"),
+                        formatter.formatCellValue(sheet.getRow(r).getCell(1)), "B" + (r + 1));
+            }
+        }
+    }
+
+    @Test
+    public void testRecalculateFormulas_noFormula_unchanged() {
+        // 准备参数：没有公式的工作簿，旧显示文本 m 与值 v 不同，被改写就能看出来
+        List<JSONObject> sheets = parse("[{\"name\":\"s\",\"celldata\":["
+                + "{\"r\":0,\"c\":0,\"v\":{\"v\":1234.5,\"m\":\"旧文本\",\"ct\":{\"fa\":\"#,##0.00\",\"t\":\"n\"}}},"
+                + "{\"r\":1,\"c\":0,\"v\":\"文本\"}]}]");
+        String before = JSON.toJSONString(sheets);
+
+        // 调用
+        AjXlsExportUtil.recalculateFormulas(sheets);
+
+        // 断言：内容不变
+        assertEquals(before, JSON.toJSONString(sheets));
     }
 
     @Test
@@ -259,7 +353,7 @@ public class AjXlsExportUtilTest {
             Sheet sheet = wb.getSheetAt(0);
             assertEquals(1, sheet.getNumMergedRegions()); // 与已有区域重叠的、1x1 的都被忽略
             assertEquals("A1:B2", sheet.getMergedRegion(0).formatAsString());
-            assertEquals("D", sheet.getRow(5).getCell(1).getStringCellValue());
+            assertEquals(FormulaError.VALUE.getCode(), sheet.getRow(5).getCell(1).getErrorCellValue()); // 无法解析的公式不保留旧值
             assertEquals(255 * 256, sheet.getColumnWidth(3)); // 列宽被限制在上限
         }
     }

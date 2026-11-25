@@ -348,6 +348,27 @@ public class AjXlsPdfWriterTest {
     }
 
     @Test
+    public void testWrite_formulaSameAsPreview_crossSheetAndFailed() throws IOException {
+        // 准备参数：取本机可用的中文字体（没有则跳过）；同一份公式工作簿先按预览重算，得到预览的显示文本
+        AjPdfSystemFontFinder finder = requireSystemFont();
+        List<JSONObject> preview = sheets(AjXlsExportUtilTest.FORMULA_WORKBOOK);
+        AjXlsExportUtil.recalculateFormulas(preview);
+
+        try (XSSFWorkbook wb = workbook(AjXlsExportUtilTest.FORMULA_WORKBOOK)) {
+            // 调用：只画第一个工作表，公式引用的第二个工作表也参与计算
+            String text = text(AjXlsPdfWriter.write(wb, null, finder));
+            // 断言：PDF 显示的公式结果与预览一致：跨工作表、日期、无法计算统一 #VALUE!、Excel 错误值
+            for (Object item : preview.get(0).getJSONArray("celldata")) {
+                String display = ((JSONObject) item).getJSONObject("v").getString("m");
+                assertTrue(text.contains(display), display + " 不在 PDF 中：" + text);
+            }
+            assertTrue(text.contains("2,469.00") && text.contains("2026-01-02") && text.contains("#VALUE!")
+                    && text.contains("#DIV/0!"), text);
+            assertFalse(text.contains("NO_SUCH_FUNC"), text); // 无法计算时不再显示公式文本
+        }
+    }
+
+    @Test
     public void testWrite_noCellLimit_rendersAllRows() throws IOException {
         // 准备参数：取本机可用的中文字体（没有则跳过）
         AjPdfSystemFontFinder finder = requireSystemFont();

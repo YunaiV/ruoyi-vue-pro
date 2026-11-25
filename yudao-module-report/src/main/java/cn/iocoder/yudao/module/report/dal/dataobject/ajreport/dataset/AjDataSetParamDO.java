@@ -52,7 +52,8 @@ public class AjDataSetParamDO extends BaseDO {
     /**
      * 参数类型，例如 int
      *
-     * 页面可手工输入其他值，取数不按类型分支，保持开放字符串
+     * 页面可手工输入其他值，保持开放字符串；取数只认 sql：校验脚本的返回值作为 SQL 片段拼入（AjSqlTemplate），其余类型不影响取数；
+     * 带校验脚本的参数改为或改离 sql 需要脚本权限
      */
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String type;

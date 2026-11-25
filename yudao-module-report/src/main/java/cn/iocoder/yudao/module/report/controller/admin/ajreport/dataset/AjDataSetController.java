@@ -32,15 +32,15 @@ public class AjDataSetController {
     private AjDataSetService dataSetService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建 AJ 数据集", description = "含 JS/Groovy 脚本时另需 report:aj-data-set:script")
-    @PreAuthorize("@ss.hasPermission('report:aj-data-set:create')")
+    @Operation(summary = "创建 AJ 数据集", description = "含 JS/Groovy 脚本时另需 report:aj:data-set:script")
+    @PreAuthorize("@ss.hasPermission('report:aj:data-set:create')")
     public CommonResult<Long> createDataSet(@Valid @RequestBody AjDataSetSaveReqVO createReqVO) {
         return success(dataSetService.createDataSet(createReqVO));
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改 AJ 数据集", description = "脚本有变化时另需 report:aj-data-set:script")
-    @PreAuthorize("@ss.hasPermission('report:aj-data-set:update')")
+    @Operation(summary = "修改 AJ 数据集", description = "脚本有变化时另需 report:aj:data-set:script")
+    @PreAuthorize("@ss.hasPermission('report:aj:data-set:update')")
     public CommonResult<Boolean> updateDataSet(@Valid @RequestBody AjDataSetSaveReqVO updateReqVO) {
         dataSetService.updateDataSet(updateReqVO);
         return success(true);
@@ -49,7 +49,7 @@ public class AjDataSetController {
     @DeleteMapping("/delete")
     @Operation(summary = "删除 AJ 数据集", description = "逻辑删除，连带逻辑删除查询参数、数据转换")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
-    @PreAuthorize("@ss.hasPermission('report:aj-data-set:delete')")
+    @PreAuthorize("@ss.hasPermission('report:aj:data-set:delete')")
     public CommonResult<Boolean> deleteDataSet(@RequestParam("id") Long id) {
         dataSetService.deleteDataSet(id);
         return success(true);
@@ -58,7 +58,7 @@ public class AjDataSetController {
     @DeleteMapping("/delete-list")
     @Operation(summary = "批量删除 AJ 数据集")
     @Parameter(name = "ids", description = "编号数组", required = true)
-    @PreAuthorize("@ss.hasPermission('report:aj-data-set:delete')")
+    @PreAuthorize("@ss.hasPermission('report:aj:data-set:delete')")
     public CommonResult<Boolean> deleteDataSetList(@RequestParam("ids") List<Long> ids) {
         dataSetService.deleteDataSetList(ids);
         return success(true);
@@ -67,37 +67,37 @@ public class AjDataSetController {
     @GetMapping("/get")
     @Operation(summary = "获得 AJ 数据集", description = "连同查询参数、数据转换一起返回")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
-    @PreAuthorize("@ss.hasPermission('report:aj-data-set:query')")
+    @PreAuthorize("@ss.hasPermission('report:aj:data-set:query')")
     public CommonResult<AjDataSetRespVO> getDataSet(@RequestParam("id") Long id) {
         return success(dataSetService.getDataSetDetail(id));
     }
 
     @GetMapping("/page")
     @Operation(summary = "获得 AJ 数据集分页")
-    @PreAuthorize("@ss.hasPermission('report:aj-data-set:query')")
+    @PreAuthorize("@ss.hasPermission('report:aj:data-set:query')")
     public CommonResult<PageResult<AjDataSetRespVO>> getDataSetPage(@Valid AjDataSetPageReqVO pageReqVO) {
         PageResult<AjDataSetDO> pageResult = dataSetService.getDataSetPage(pageReqVO);
         return success(BeanUtils.toBean(pageResult, AjDataSetRespVO.class));
     }
 
     @PostMapping("/copy")
-    @Operation(summary = "复制 AJ 数据集", description = "连同查询参数、数据转换；被复制的数据集含脚本时另需 report:aj-data-set:script")
-    @PreAuthorize("@ss.hasPermission('report:aj-data-set:copy')")
+    @Operation(summary = "复制 AJ 数据集", description = "连同查询参数、数据转换；被复制的数据集含脚本时另需 report:aj:data-set:script")
+    @PreAuthorize("@ss.hasPermission('report:aj:data-set:copy')")
     public CommonResult<Long> copyDataSet(@Valid @RequestBody AjDataSetCopyReqVO copyReqVO) {
         return success(dataSetService.copyDataSet(copyReqVO));
     }
 
     @PostMapping("/test")
-    @Operation(summary = "测试预览 AJ 数据集", description = "请求里出现 JS/Groovy 转换或 JS 校验规则时另需 report:aj-data-set:script；"
-            + "例外：带编号、有 report:aj-data-set:update 权限，且提交的脚本与库里一致时不需要")
-    @PreAuthorize("@ss.hasPermission('report:aj-data-set:query')")
+    @Operation(summary = "测试预览 AJ 数据集", description = "请求里出现 JS/Groovy 转换或 JS 校验规则时另需 report:aj:data-set:script；"
+            + "例外：带编号、有 report:aj:data-set:update 权限，且提交的脚本与库里一致时不需要")
+    @PreAuthorize("@ss.hasPermission('report:aj:data-set:query')")
     public CommonResult<PageResult<JSONObject>> testDataSet(@Valid @RequestBody AjDataSetTestReqVO testReqVO) {
         return success(dataSetService.testDataSet(testReqVO));
     }
 
     @PostMapping("/verify-param")
     @Operation(summary = "校验 AJ 数据集查询参数", description = "执行 JS 校验规则，返回布尔或替换后的字符串")
-    @PreAuthorize("@ss.hasPermission('report:aj-data-set:script')")
+    @PreAuthorize("@ss.hasPermission('report:aj:data-set:script')")
     public CommonResult<Object> verifyDataSetParam(@Valid @RequestBody AjDataSetParamVerifyReqVO verifyReqVO) {
         return success(dataSetService.verifyDataSetParam(verifyReqVO));
     }
@@ -116,7 +116,7 @@ public class AjDataSetController {
     @Operation(summary = "按编码获得 AJ 数据集（最少披露）", description = "大屏、Excel 设计器绑定数据集使用；"
             + "数据集查询、大屏设计、Excel 设计权限任一即可；不返回 query、sourceCode、脚本、sampleResult")
     @Parameter(name = "setCode", description = "数据集编码", required = true, example = "order_list")
-    @PreAuthorize("@ss.hasAnyPermissions('report:aj-data-set:query', 'report:aj-dashboard:design', 'report:aj-excel:design')")
+    @PreAuthorize("@ss.hasAnyPermissions('report:aj:data-set:query', 'report:aj:dashboard:design', 'report:aj:excel:design')")
     public CommonResult<AjDataSetCodeRespVO> getDataSetByCode(@RequestParam("setCode") String setCode) {
         return success(dataSetService.getDataSetByCode(setCode));
     }

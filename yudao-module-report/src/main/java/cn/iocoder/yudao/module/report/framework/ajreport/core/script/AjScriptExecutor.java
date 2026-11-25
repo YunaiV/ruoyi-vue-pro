@@ -31,7 +31,7 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_SCRIPT_
  * AJ-Report 数据集脚本执行器，移植自 AJ-Report 的 JsEngineUtil、JsTransformServiceImpl、GroovyTransformServiceImpl
  *
  * 1. 与源一致，脚本在本进程执行，不限执行时间、内存，也不做沙箱隔离：
- *    有脚本权限（report:aj-data-set:script）的用户，等同于能在服务器上执行任意代码
+ *    有脚本权限（report:aj:data-set:script）的用户，等同于能在服务器上执行任意代码
  * 2. JS：Nashorn，可以访问 Java（Java.type 等），只按源的黑名单禁止 java.lang.ProcessBuilder、java.lang.Runtime、
  *    java.lang.ProcessImpl（ClassFilter + 脚本文本里去掉这三个类名）；入参是 Java 对象：
  *    数据转换 dataTransform(data) 的 data 是 List&lt;JSONObject&gt;，参数校验 verification(data) 的 data 是 {@link VerificationParam}

@@ -61,6 +61,8 @@ import static cn.iocoder.yudao.module.report.enums.LogRecordConstants.*;
  *    为什么不对齐？源的分享预览会展开模板里引用的任意数据集；限定为设计时登记过的，是匿名访问的数据范围边界
  * 5. 保存带版本号做乐观锁（源不校验）；保存时锁定报表行，保证一个报表编码只有一条未删除的 Excel 内容
  *    为什么不对齐？源不校验版本号，并发保存会互相覆盖
+ * 6. 预览（含匿名分享）的公式结果按展开后的数据重算，与导出的 xlsx、PDF 走同一条 POI 计算路径，见 {@link AjXlsExportUtil#recalculateFormulas}
+ *    为什么不对齐？源预览显示设计器保存的旧结果（对着未展开的占位符算出的 0、#VALUE!），与导出文件不一致
  *
  * @author 芋道源码
  */
@@ -265,9 +267,10 @@ public class AjExcelServiceImpl implements AjExcelService {
     }
 
     /**
-     * 组装预览结果；total 同源不设置，固定为 0（源 preview 里 setTotal 那行被注释）
+     * 组装预览结果：公式结果按展开后的数据重算；total 同源不设置，固定为 0（源 preview 里 setTotal 那行被注释）
      */
     private static AjExcelRespVO buildPreviewRespVO(Expanded expanded) {
+        AjXlsExportUtil.recalculateFormulas(expanded.getSheets());
         return BeanUtils.toBean(expanded.getExcel(), AjExcelRespVO.class, respVO -> respVO
                 .setReportName(expanded.getReport().getName()).setReportType(expanded.getReport().getType())
                 .setSetParam(expanded.getSetParam())

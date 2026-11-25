@@ -42,7 +42,8 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_EXCEL_E
  * 4. 中文字体由 {@link AjPdfFontLoader} 子集嵌入（源用不嵌入的 STSong-Light）；字体里没有的字符用 ? 代替
  *    为什么不对齐？宿主用 PDFBox，没有 iText 的亚洲字体包；字形宽度不同，个别文本的换行位置可能与源不同
  *
- * 公式单元格先用 POI 计算；无法计算时显示公式文本
+ * 公式单元格与预览、xlsx 走同一条 POI 计算路径（{@link AjXlsExportUtil#evaluateFormulas}），全部工作表都参与计算，
+ * 跨工作表的引用可以算出；无法计算时显示 {@link AjXlsExportUtil#FORMULA_FAILED_ERROR}
  *
  * @author 芋道源码
  */
@@ -70,12 +71,14 @@ public final class AjXlsPdfWriter {
     /**
      * 把工作簿的第一个工作表画成 PDF
      *
-     * @param workbook       工作簿，只画第一个工作表
+     * @param workbook       工作簿，只画第一个工作表；公式按全部工作表计算后写入缓存值
      * @param configuredPath 配置的字体文件路径，可为空
      * @param fontFinder     系统字体探测
      * @return PDF 内容
      */
     public static byte[] write(Workbook workbook, String configuredPath, AjPdfSystemFontFinder fontFinder) {
+        // 公式先按展开后的数据计算，绘制时只读缓存值
+        AjXlsExportUtil.evaluateFormulas(workbook);
         try (PDDocument document = new PDDocument()) {
             // 1. 加载并子集嵌入中文字体；字体资源要在文档保存之后才关闭
             AjPdfFont font = AjPdfFontLoader.load(document, configuredPath, fontFinder);
@@ -126,8 +129,7 @@ public final class AjXlsPdfWriter {
         private final Workbook workbook;
         private final PDDocument document;
         private final AjPdfFont font;
-        private final DataFormatter formatter = new DataFormatter(Locale.CHINA);
-        private final FormulaEvaluator evaluator;
+        private final DataFormatter formatter = AjXlsExportUtil.newFormulaResultFormatter();
 
         private int rowCount;
         private int colCount;
@@ -139,7 +141,6 @@ public final class AjXlsPdfWriter {
             this.workbook = workbook;
             this.document = document;
             this.font = font;
-            this.evaluator = workbook.getCreationHelper().createFormulaEvaluator();
         }
 
         /**
@@ -218,15 +219,12 @@ public final class AjXlsPdfWriter {
         }
 
         /**
-         * @return 单元格的显示文本，公式先计算；计算失败时显示公式本身
+         * @return 单元格的显示文本，公式取已计算的缓存值
          */
         private String displayText(Cell cell) {
             try {
-                return formatter.formatCellValue(cell, evaluator);
+                return formatter.formatCellValue(cell);
             } catch (RuntimeException ex) {
-                if (cell.getCellType() == CellType.FORMULA) {
-                    return "=" + cell.getCellFormula();
-                }
                 return cell.toString();
             }
         }

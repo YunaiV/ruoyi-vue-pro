@@ -15,6 +15,7 @@ import jakarta.annotation.PreDestroy;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.ibatis.mapping.BoundSql;
 import org.springframework.stereotype.Component;
 
 import java.sql.Connection;
@@ -56,7 +57,7 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.*;
  * 1. 每个数据源一个 Druid 连接池，键为数据源编号；连接配置变化（按指纹判断）、数据源修改或删除后销毁旧池。
  *    池的容量、等待、空闲检测和 stat、wall 过滤器同 AJ-Report 的 spring.druid 默认配置（DruidProperties#dataSource）
  * 2. 查询同源：默认不设只读、超时、最大行数；yudao.report.ajreport.sql 配置了 read-only（只读、关闭自动提交，结束后回滚）、
- *    query-timeout-seconds、max-rows 时才生效
+ *    query-timeout-seconds、max-rows 时才生效。参数按 {@link AjSqlTemplate} 解析出的绑定值交给 PreparedStatement（源是文本替换后执行）
  * 3. 测试连接使用非池化连接，带连接超时
  *
  * @author 芋道源码
@@ -375,16 +376,16 @@ public class AjJdbcManager {
     // ========== 查询 ==========
 
     /**
-     * 执行一条查询语句，同 AJ-Report 的 executeRelationalDb：prepareStatement(sql).executeQuery()
+     * 执行一条查询语句，同 AJ-Report 的 executeRelationalDb：prepareStatement(sql).executeQuery()；参数改为绑定值
      *
      * 默认不设只读、超时、最大行数（同源）；配置了 yudao.report.ajreport.sql 的 read-only、query-timeout-seconds、max-rows 时才生效
      *
      * @param dataSourceId 数据源编号，连接池的键
      * @param config       连接配置
-     * @param sql          已替换参数的语句
+     * @param boundSql     语句及绑定值，见 {@link AjSqlTemplate#parse}
      * @return 结果，列名取 getColumnLabel
      */
-    public List<JSONObject> query(Long dataSourceId, AjJdbcConnectionConfig config, String sql) {
+    public List<JSONObject> query(Long dataSourceId, AjJdbcConnectionConfig config, BoundSql boundSql) {
         // 1.1 读取查询限制：行数、超时、只读，未配置时为 0 或 false（同源）
         String url = buildJdbcUrl(config);
         int maxRows = properties.getSql().getMaxRows();
@@ -412,7 +413,8 @@ public class AjJdbcManager {
                 setReadOnlyQuietly(connection);
                 connection.setAutoCommit(false);
             }
-            try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            try (PreparedStatement statement = connection.prepareStatement(boundSql.getSql())) {
+                AjSqlTemplate.bind(statement, boundSql);
                 if (timeoutSeconds > 0) {
                     statement.setQueryTimeout(timeoutSeconds);
                 }

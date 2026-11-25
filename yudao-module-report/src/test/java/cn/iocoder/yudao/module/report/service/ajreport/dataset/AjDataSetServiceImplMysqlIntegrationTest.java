@@ -7,6 +7,7 @@ import cn.iocoder.yudao.framework.security.core.service.SecurityFrameworkService
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dataset.vo.AjDataSetSaveReqVO;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO;
+import cn.iocoder.yudao.module.report.enums.PermissionConstants;
 import cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperties;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.http.AjHttpExecutor;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.jdbc.AjJdbcConnectionConfig;
@@ -268,12 +269,85 @@ public class AjDataSetServiceImplMysqlIntegrationTest extends BaseDbUnitTest {
                 .collect(Collectors.toList()));
     }
 
+    // ========== 参数绑定（UP-01） ==========
+
+    @Test
+    public void testBoundParams_mysql() throws SQLException {
+        // mock 数据：同原版示例 aj_report_city 的城市表，含日期时间、带单引号的名称
+        try (Connection connection = rootConnection(); Statement statement = connection.createStatement()) {
+            statement.execute("DROP TABLE IF EXISTS aj_it_city");
+            statement.execute("CREATE TABLE aj_it_city (id int primary key, city_name varchar(20), nums int, create_time datetime)");
+            statement.execute("INSERT INTO aj_it_city VALUES (1, '北京', 10, '2023-05-12 08:00:00'), (2, '上海', 20, '2023-05-12 23:59:59'),"
+                    + " (3, '北京', 30, '2023-05-13 00:00:00'), (4, 'O''Brien', 40, '2023-05-11 10:00:00')");
+        }
+        try {
+            // mock 数据：原版示例的日期区间、单城市；LIKE、in 列表、数字 limit
+            createDataSet("city_total", "SELECT city_name,sum(nums) sum_nums FROM aj_it_city where create_time>='${startTime}'"
+                    + " and create_time < '${endTime}' group by city_name");
+            createDataSet("city_single", "SELECT DATE_FORMAT(create_time,'%Y-%m-%d') create_time,sum(nums) sum_nums FROM aj_it_city"
+                    + " where city_name ='${city_name}' group by create_time ;");
+            createDataSet("city_mix", "select id from aj_it_city where city_name like '%${k}%' or id in (${ids}) order by id limit ${n}");
+
+            // 调用，并断言：日期字符串绑定后，与原版文本替换的比较结果一致（12 日 0 点到 13 日 0 点之前）
+            Map<String, Integer> sums = dataSetService.getDataSetDataPage("city_total", ctx("startTime", "2023-05-12", "endTime", "2023-05-13"))
+                    .getList().stream().collect(Collectors.toMap(row -> row.getString("city_name"), row -> row.getIntValue("sum_nums")));
+            assertEquals(2, sums.size());
+            assertEquals(10, sums.get("北京"));
+            assertEquals(20, sums.get("上海"));
+            // 不含参数的字符串（日期格式）原样保留；参数值含单引号、注入写法时只是一个值
+            List<JSONObject> rows = dataSetService.getDataSetDataPage("city_single", ctx("city_name", "北京")).getList();
+            assertEquals(Arrays.asList("2023-05-12", "2023-05-13"), rows.stream().map(row -> row.getString("create_time")).sorted()
+                    .collect(Collectors.toList()));
+            assertEquals(1, dataSetService.getDataSetDataPage("city_single", ctx("city_name", "O'Brien")).getList().size());
+            assertTrue(dataSetService.getDataSetDataPage("city_single", ctx("city_name", "北京' or '1'='1")).getList().isEmpty());
+            // LIKE、in 列表的逗号字符串、limit 的数字串
+            assertEquals(Arrays.asList(1, 2), dataSetService.getDataSetDataPage("city_mix", ctx("k", "Bri", "ids", "1,2", "n", "2"))
+                    .getList().stream().map(row -> row.getIntValue("id")).collect(Collectors.toList()));
+            assertEquals(Arrays.asList(1, 2, 4), dataSetService.getDataSetDataPage("city_mix", ctx("k", "Bri", "ids", "1,2", "n", "9"))
+                    .getList().stream().map(row -> row.getIntValue("id")).collect(Collectors.toList()));
+        } finally {
+            try (Connection connection = rootConnection(); Statement statement = connection.createStatement()) {
+                statement.execute("DROP TABLE IF EXISTS aj_it_city");
+            }
+        }
+    }
+
+    @Test
+    public void testSqlFragment_mysql() {
+        // mock 方法：授予脚本权限（保存带校验脚本的数据集需要）
+        when(securityFrameworkService.hasPermission(PermissionConstants.AJ_DATA_SET_SCRIPT)).thenReturn(true);
+        // mock 数据：同原版文档「不传参则查询全部」，参数类型声明为 sql，真实 JS 脚本按参数返回 where 条件或空串，条件里的参数再绑定；
+        // 另一个数据集写法相同、类型不声明，脚本原样返回访问者的值
+        String conditionScript = "function verification(data){ return data.sampleItem ? \"where status = '${status}'\" : ''; }";
+        createDataSet("frag_doc", "select id from aj_it_order ${status} order by id",
+                new AjDataSetSaveReqVO.Param().setName("status").setType("sql").setSampleValue("").setValidationScript(conditionScript));
+        createDataSet("frag_plain", "select id from aj_it_order where status = ${status} order by id",
+                new AjDataSetSaveReqVO.Param().setName("status").setSampleValue("")
+                        .setValidationScript("function verification(data){ return data.sampleItem; }"));
+
+        // 调用，并断言：有值时按条件查询，值含引号也只是绑定值；没有值时查询全部
+        assertEquals(4, dataSetService.getDataSetDataPage("frag_doc", ctx("status", "B")).getList().size());
+        assertTrue(dataSetService.getDataSetDataPage("frag_doc", ctx("status", "B' or '1'='1")).getList().isEmpty());
+        assertEquals(12, dataSetService.getDataSetDataPage("frag_doc", ctx("status", "")).getList().size());
+        // 调用，并断言：未声明 sql 类型时，脚本返回的值只是绑定值
+        assertEquals(4, dataSetService.getDataSetDataPage("frag_plain", ctx("status", "B")).getList().size());
+        assertTrue(dataSetService.getDataSetDataPage("frag_plain", ctx("status", "'B' or 1=1")).getList().isEmpty());
+    }
+
     // ========== 工具方法 ==========
 
-    private void createDataSet(String code, String sql) {
+    private static Map<String, Object> ctx(Object... keyValues) {
+        Map<String, Object> map = new HashMap<>();
+        for (int i = 0; i < keyValues.length; i += 2) {
+            map.put((String) keyValues[i], keyValues[i + 1]);
+        }
+        return map;
+    }
+
+    private void createDataSet(String code, String sql, AjDataSetSaveReqVO.Param... params) {
         AjDataSetSaveReqVO reqVO = new AjDataSetSaveReqVO();
         reqVO.setCode(code).setName(code).setType("sql").setSourceCode(SOURCE_CODE).setQuery(sql)
-                .setStatus(CommonStatusEnum.ENABLE.getStatus());
+                .setStatus(CommonStatusEnum.ENABLE.getStatus()).setParams(Arrays.asList(params));
         dataSetService.createDataSet(reqVO);
     }
 
