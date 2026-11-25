@@ -69,7 +69,7 @@ public class AiSkillFileServiceImpl implements AiSkillFileService {
 
         // 2. 插入固定节点：SKILL.md + scripts/ + reference/
         AiSkillFileDO skillFile = AiSkillFileDO.builder().skillId(skill.getId()).parentId(AiSkillFileDO.PARENT_ID_ROOT)
-                .name(AiSkillFileDO.NAME_SKILL).type(AiSkillFileTypeEnum.FILE.getType()).fileType("md")
+                .name(AiSkillFileDO.NAME_SKILL).type(AiSkillFileTypeEnum.FILE.getType()).fileType(FILE_TYPE_MD)
                 .content(content).fileSize(StrUtil.byteLength(content, StandardCharsets.UTF_8)).locked(true).sort(1).build();
         AiSkillFileDO scriptsDirectory = AiSkillFileDO.builder().skillId(skill.getId()).parentId(AiSkillFileDO.PARENT_ID_ROOT)
                 .name(DIRECTORY_NAME_SCRIPTS).type(AiSkillFileTypeEnum.DIRECTORY.getType()).fileSize(0).locked(true).sort(2).build();
@@ -86,22 +86,17 @@ public class AiSkillFileServiceImpl implements AiSkillFileService {
     }
 
     @Override
-    // TODO @AI："md" 是不是有枚举值噢？如果没有，补充下；
     public void createImportedSkillFileList(AiSkillDO skill, AiSkillUtils.ParsedSkill parsed) {
-        // 1. 固定节点：SKILL.md + scripts/ + reference/，与在线新建一致，均为锁定
-        // TODO @AI：方法内注释？1.1 1.2 ？？？
-        Map<String, Long> directoryIds = new HashMap<>();
+        // 1.1 固定文件 SKILL.md：与在线新建一致，锁定
         int rootSort = 1;
-        AiSkillFileDO skillFile = null;
-        for (AiSkillUtils.ParsedFile file : parsed.files()) {
-            if (AiSkillFileDO.NAME_SKILL.equals(file.path())) {
-                skillFile = AiSkillFileDO.builder().skillId(skill.getId()).parentId(AiSkillFileDO.PARENT_ID_ROOT)
-                        .name(AiSkillFileDO.NAME_SKILL).type(AiSkillFileTypeEnum.FILE.getType()).fileType("md")
-                        .content(file.content()).fileSize(StrUtil.byteLength(file.content(), StandardCharsets.UTF_8))
-                        .locked(true).sort(rootSort++).build();
-            }
-        }
-        skillFileMapper.insert(skillFile);
+        AiSkillUtils.ParsedFile skillMd = CollUtil.findOne(parsed.files(),
+                file -> AiSkillFileDO.NAME_SKILL.equals(file.path()));
+        skillFileMapper.insert(AiSkillFileDO.builder().skillId(skill.getId()).parentId(AiSkillFileDO.PARENT_ID_ROOT)
+                .name(AiSkillFileDO.NAME_SKILL).type(AiSkillFileTypeEnum.FILE.getType()).fileType(FILE_TYPE_MD)
+                .content(skillMd.content()).fileSize(StrUtil.byteLength(skillMd.content(), StandardCharsets.UTF_8))
+                .locked(true).sort(rootSort++).build());
+        // 1.2 固定目录 scripts/、reference/：锁定；逐个插入，以便下级节点引用编号
+        Map<String, Long> directoryIds = new HashMap<>(); // 目录路径 -> 编号
         for (String fixed : Arrays.asList(DIRECTORY_NAME_SCRIPTS, DIRECTORY_NAME_REFERENCE)) {
             AiSkillFileDO directory = AiSkillFileDO.builder().skillId(skill.getId()).parentId(AiSkillFileDO.PARENT_ID_ROOT)
                     .name(fixed).type(AiSkillFileTypeEnum.DIRECTORY.getType()).fileSize(0).locked(true).sort(rootSort++).build();
@@ -109,8 +104,8 @@ public class AiSkillFileServiceImpl implements AiSkillFileService {
             directoryIds.put(fixed, directory.getId());
         }
 
-        // 2. 其它目录：按层级由浅到深插入，同级顺序递增
-        Map<Long, Integer> sortMap = new HashMap<>();
+        // 2. 其它目录：按层级由浅到深逐个插入，下级目录需要引用上级的编号；同级顺序递增
+        Map<Long, Integer> sortMap = new HashMap<>(); // 父节点编号 -> 已用的最大排序
         for (String path : parsed.directories()) {
             if (directoryIds.containsKey(path)) {
                 continue;
@@ -123,19 +118,18 @@ public class AiSkillFileServiceImpl implements AiSkillFileService {
             directoryIds.put(path, directory.getId());
         }
 
-        // 3. 其它文件
-        // TODO @AI：convertlist？然后再 insertbatch；
-        for (AiSkillUtils.ParsedFile file : parsed.files()) {
-            if (AiSkillFileDO.NAME_SKILL.equals(file.path())) {
-                continue;
-            }
+        // 3. 其它文件：上级目录均已插入，批量插入
+        List<AiSkillFileDO> files = convertList(parsed.files(), file -> {
             Long parentId = findParentId(directoryIds, file.path());
             String name = lastSegment(file.path());
-            skillFileMapper.insert(AiSkillFileDO.builder().skillId(skill.getId()).parentId(parentId).name(name)
+            return AiSkillFileDO.builder().skillId(skill.getId()).parentId(parentId).name(name)
                     .type(AiSkillFileTypeEnum.FILE.getType())
                     .fileType(StrUtil.nullToEmpty(FileUtil.getSuffix(name)).toLowerCase(Locale.ROOT))
                     .content(file.content()).fileSize(StrUtil.byteLength(file.content(), StandardCharsets.UTF_8))
-                    .locked(false).sort(sortMap.merge(parentId, 1, Integer::sum)).build());
+                    .locked(false).sort(sortMap.merge(parentId, 1, Integer::sum)).build();
+        }, file -> ObjUtil.notEqual(file.path(), AiSkillFileDO.NAME_SKILL));
+        if (CollUtil.isNotEmpty(files)) {
+            skillFileMapper.insertBatch(files);
         }
     }
 
@@ -148,7 +142,6 @@ public class AiSkillFileServiceImpl implements AiSkillFileService {
         return path.substring(path.lastIndexOf('/') + 1);
     }
 
-    // TODO @AI：方法内注释；
     @Override
     public Map<Long, String> getSkillDescriptionMap(Collection<Long> skillIds) {
         if (CollUtil.isEmpty(skillIds)) {
@@ -156,9 +149,11 @@ public class AiSkillFileServiceImpl implements AiSkillFileService {
         }
         Map<Long, String> result = new HashMap<>();
         for (AiSkillFileDO file : skillFileMapper.selectListBySkillIds(skillIds)) {
+            // 1. 只处理根级的 SKILL.md 文件
             if (!isSkillFile(file) || !AiSkillFileTypeEnum.isFile(file.getType())) {
                 continue;
             }
+            // 2. 取头信息的 description
             try {
                 String description = parseFrontmatter(file.getContent()).get("description");
                 if (StrUtil.isNotBlank(description)) {
@@ -183,7 +178,7 @@ public class AiSkillFileServiceImpl implements AiSkillFileService {
         validateParentDirectory(createReqVO.getSkillId(), createReqVO.getParentId());
         validateSkillFileNameUnique(null, createReqVO.getSkillId(), createReqVO.getParentId(), name);
         // 1.3 校验大小：Markdown 文件使用默认模板内容，其它文件为空内容
-        String content = file ? ("md".equals(fileType) ? MARKDOWN_FILE_CONTENT_TEMPLATE : "") : null;
+        String content = file ? (FILE_TYPE_MD.equals(fileType) ? MARKDOWN_FILE_CONTENT_TEMPLATE : "") : null;
         int size = StrUtil.byteLength(content, StandardCharsets.UTF_8);
         validateSkillFileSize(createReqVO.getSkillId(), null, size);
 
@@ -201,12 +196,13 @@ public class AiSkillFileServiceImpl implements AiSkillFileService {
 
     @Override
     public void renameSkillFile(AiSkillFileRenameReqVO renameReqVO) {
-        // 1. 校验存在、非固定、名称、类型、同级唯一
-        // TODO @AI：1. 方法注释，最好拆分下；
+        // 1.1 校验存在、非固定
         AiSkillFileDO skillFile = validateSkillFileExists(renameReqVO.getId());
         validateSkillFileNotLocked(skillFile, "重命名");
+        // 1.2 校验名称；文件还需校验扩展名
         String name = validateSkillFileName(renameReqVO.getName());
         String fileType = AiSkillFileTypeEnum.isFile(skillFile.getType()) ? validateFileType(name) : null;
+        // 1.3 校验同级唯一
         validateSkillFileNameUnique(skillFile.getId(), skillFile.getSkillId(), skillFile.getParentId(), name);
 
         // 2. 更新：文件同步刷新扩展名

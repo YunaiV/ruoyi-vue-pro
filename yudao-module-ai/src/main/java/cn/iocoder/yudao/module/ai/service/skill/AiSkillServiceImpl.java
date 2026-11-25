@@ -68,15 +68,32 @@ public class AiSkillServiceImpl implements AiSkillService {
      * 生成、优化 SKILL.md 的系统提示词
      */
     private static final String DRAFT_SYSTEM_PROMPT = """
-            你是技能（Skill）文档的撰写助手。请输出一份完整的 SKILL.md，只输出文档本身，不要使用代码块包裹，也不要附加解释。
-            要求：
-            1. 文档以 YAML 头信息开头，格式为：
+            你为 Agent 编写技能说明书 SKILL.md。Agent 对话时只先看到技能名称和 description，用来判断是否启用本技能；
+            启用后才读取正文，并按正文决定怎么做、交付什么。请围绕这种用法来写。
+
+            只输出完整的 SKILL.md：不加任何解释，也不要用代码块包裹全文。文档以头信息开头：
             ---
-            name: <技能名称，必须与给定名称完全一致>
-            description: <一行文字，说明技能做什么、何时使用；模型仅凭这一行决定是否读取本技能>
+            name: <与请求中的技能名称完全相同>
+            description: <写在一行内：完成什么任务，以及用户提出哪些请求、出现哪些信号时应启用>
             ---
-            2. 头信息之后是 Markdown 正文，写清适用场景、步骤、输出格式与注意事项；需要引用资料时用相对路径，例如 reference/guide.md。
-            3. 只读文本技能，不要要求执行脚本或命令；总长度不超过 8000 字。""";
+
+            正文是写给 Agent 的执行指令，用祈使句。按任务的复杂度组织，不必套固定模板：简单任务几段即可；
+            复杂任务只为真正改变做法的分支写“如果……就……”。正文需要讲清：
+            - 何时用、何时不用：与本技能容易混淆的相邻任务要点明。
+            - 需要的输入：缺了哪项就无法开始、应向用户问什么；输入互相冲突时，先确认以哪一项为准。
+            - 怎么做：按实际顺序给出可执行的动作，以及判断每一步已完成的标准。
+            - 交付什么：结果的结构或格式；事实与推断分开写。
+            - 做不到时：结果无法确认时，说明已有依据、未完成的部分和下一步建议。
+
+            约束：
+            - 这是只读的文本技能：不要让 Agent 执行脚本或命令，也不要假设有请求中未提供的工具；scripts/ 下的文件只作为文本参考。
+            - 引用技能内的文件时，只使用请求中“技能内已有文件”列出的相对路径；没有合适的文件就不引用，不要虚构路径。
+            - 不编造业务规则、数据、外部资料，或技能并不具备的能力；信息不足时，在正文中写明需要用户补充什么。
+            - 全文不超过 8000 字，宁可简短，不写空泛的套话。
+
+            生成时：依据技能名称、简介和需求，写出可以直接使用的最小完整版本。
+            改写时：以用户的优化方向为准，尽量只改涉及的部分；保留原文的业务事实、约束，以及仍然有效的示例与引用；
+            可以合并重复的说明，删除指向已不存在文件的引用；name 保持不变。""";
 
     @Resource
     private AiSkillMapper skillMapper;
@@ -85,7 +102,6 @@ public class AiSkillServiceImpl implements AiSkillService {
     private AiSkillFileService skillFileService;
     @Resource
     private AiModelService modelService;
-    // TODO @AI：增加 lock 是不是可以过度了，看看尽量去掉吧；
     @Resource
     private AiSkillLockRedisDAO skillLockRedisDAO;
     @Resource
@@ -107,10 +123,10 @@ public class AiSkillServiceImpl implements AiSkillService {
 
     @Override
     public Long importSkillMy(byte[] zip, Long userId) {
-        // 1. 先校验整包，通过后才进入加锁事务
+        // 1. 校验并解析整包（在事务之外）：名称、简介取自 SKILL.md 头信息
         AiSkillUtils.ParsedSkill parsed = AiSkillUtils.parseZip(zip);
 
-        // 2. 与在线新建共用一次事务写技能与文件
+        // 2. 写入技能与文件：默认私有、启用；任一失败整体回滚
         AiSkillDO skill = AiSkillDO.builder().name(parsed.name()).description(parsed.description())
                 .version(DEFAULT_VERSION).status(CommonStatusEnum.ENABLE.getStatus())
                 .userId(userId).publicStatus(false).build();
@@ -118,10 +134,10 @@ public class AiSkillServiceImpl implements AiSkillService {
     }
 
     /**
-     * 在所有者名称锁内，用一次事务校验名称唯一、写技能与文件，保证并发下不出现同名
+     * 在“同所有者 + 同名称”的锁内，用一次事务校验名称唯一、写入技能与文件；事务提交后才释放锁
      */
     private Long createSkillWithFiles(AiSkillDO skill, Consumer<AiSkillDO> createFiles) {
-        return skillLockRedisDAO.lockOwner(skill.getUserId(), () -> transactionTemplate.execute(status -> {
+        return skillLockRedisDAO.lockOwner(skill.getUserId(), skill.getName(), () -> transactionTemplate.execute(status -> {
             validateSkillNameUnique(skill.getUserId(), skill.getName());
             skillMapper.insert(skill);
             createFiles.accept(skill);
@@ -131,10 +147,10 @@ public class AiSkillServiceImpl implements AiSkillService {
 
     @Override
     public void updateSkillMy(AiSkillSaveReqVO updateReqVO, Long userId) {
-        // 名称创建后不可修改；公开后本人仍可更新
-        // TODO @AI：方法内注释
+        // 1. 校验归属：公开后本人仍可更新
         validateSkillOwner(updateReqVO.getId(), userId);
-        // TODO @AI：方法内注释
+
+        // 2. 更新：名称创建后不可修改，只更新简介、版本、状态
         skillMapper.updateById(new AiSkillDO().setId(updateReqVO.getId())
                 .setDescription(AiSkillFileServiceImpl.toFrontmatterValue(updateReqVO.getDescription()))
                 .setVersion(updateReqVO.getVersion()).setStatus(updateReqVO.getStatus()));
@@ -185,24 +201,22 @@ public class AiSkillServiceImpl implements AiSkillService {
 
     @Override
     public void updateSkillPublicStatus(Long id, Boolean publicStatus) {
-        // TODO @AI：方法内注释
-        validateSkillExists(id);
-        // TODO @AI：方法内注释
+        // 1. 校验存在
+        AiSkillDO skill = validateSkillExists(id);
+
+        // 2.1 下架：无需判重，保留 Agent 引用
         if (!Boolean.TRUE.equals(publicStatus)) {
             skillMapper.updateById(new AiSkillDO().setId(id).setPublicStatus(false));
             return;
         }
-
-        // TODO @AI：方法内注释
-        // 公开：广场范围内串行校验同名
-        skillLockRedisDAO.lockPlaza(() -> transactionTemplate.execute(status -> {
-            AiSkillDO skill = validateSkillExists(id);
+        // 2.2 上架：在“广场 + 同名称”的锁内，校验广场没有同名技能后再更新
+        skillLockRedisDAO.lockPlaza(skill.getName(), () -> {
             if (CollUtil.isNotEmpty(skillMapper.selectListPublicByName(skill.getName(), id))) {
                 throw exception(SKILL_NAME_PLAZA_DUPLICATE, skill.getName());
             }
             skillMapper.updateById(new AiSkillDO().setId(id).setPublicStatus(true));
             return null;
-        }));
+        });
     }
 
     @Override
@@ -296,8 +310,7 @@ public class AiSkillServiceImpl implements AiSkillService {
         String result;
         if (StrUtil.isEmpty(path)) {
             result = skillFileService.readSkillFile(skill, AiSkillFileDO.NAME_SKILL);
-            List<String> paths = filterList(skillFileService.getSkillFilePathList(skill.getId()),
-                    item -> ObjUtil.notEqual(item, AiSkillFileDO.NAME_SKILL));
+            List<String> paths = getOtherFilePathList(skill.getId());
             if (CollUtil.isNotEmpty(paths)) {
                 result = "技能内的其它文件（需要时传入 path 再次调用 read_skill 读取）：\n- " + String.join("\n- ", paths)
                         + "\n\n---\n" + result;
@@ -318,6 +331,14 @@ public class AiSkillServiceImpl implements AiSkillService {
         return AiCommonUtils.isResourceUsable(skill.getStatus(), skill.getPublicStatus(), skill.getUserId(), userId);
     }
 
+    /**
+     * 获得技能内除 SKILL.md 以外的文件路径
+     */
+    private List<String> getOtherFilePathList(Long skillId) {
+        return filterList(skillFileService.getSkillFilePathList(skillId),
+                path -> ObjUtil.notEqual(path, AiSkillFileDO.NAME_SKILL));
+    }
+
     // ========== AI 生成 ==========
 
     @Override
@@ -325,17 +346,19 @@ public class AiSkillServiceImpl implements AiSkillService {
         // 1. 校验归属
         AiSkillDO skill = validateSkillOwner(reqVO.getSkillId(), userId);
 
-        // 2. 构建提示词：带当前内容为优化，否则为生成
+        // 2. 构建用户消息：只提供本次任务与技能信息，规则统一放在系统提示词；带当前内容为优化，否则为生成
         boolean optimize = StrUtil.isNotBlank(reqVO.getContent());
+        List<String> paths = getOtherFilePathList(skill.getId());
         StringBuilder user = new StringBuilder();
+        user.append("任务：").append(optimize ? "优化或改写当前的 SKILL.md" : "生成新的 SKILL.md").append('\n');
         user.append("技能名称：").append(skill.getName()).append('\n');
         user.append("技能简介：").append(StrUtil.blankToDefault(skill.getDescription(), "（无）")).append('\n');
+        user.append("技能内已有文件：").append(CollUtil.isEmpty(paths) ? "（无）" : String.join("、", paths)).append('\n');
         if (optimize) {
-            user.append("\n当前 SKILL.md：\n").append(reqVO.getContent()).append("\n\n请按下面的方向优化，并输出修改后的完整 SKILL.md：\n")
-                    .append(StrUtil.blankToDefault(reqVO.getRequirement(), "改进结构与表述，使说明更清晰、可执行"));
+            user.append("\n优化方向：\n").append(StrUtil.blankToDefault(reqVO.getRequirement(), "让说明更清晰、更简短，便于 Agent 直接执行"))
+                    .append("\n\n当前 SKILL.md：\n").append(reqVO.getContent());
         } else {
-            user.append("\n请根据下面的需求，生成完整的 SKILL.md：\n")
-                    .append(StrUtil.blankToDefault(reqVO.getRequirement(), "根据技能名称与简介合理补全"));
+            user.append("\n需求：\n").append(StrUtil.blankToDefault(reqVO.getRequirement(), "根据技能名称与简介合理补全"));
         }
 
         // 3. 同步调用默认对话模型；失败时抛出业务异常，由前端保留草稿
@@ -361,19 +384,22 @@ public class AiSkillServiceImpl implements AiSkillService {
     }
 
     /**
-     * 规范化模型输出：去掉整篇外层的代码块围栏；缺少头信息时补上，name 固定为技能名称
+     * 规范化模型输出：去掉包裹整篇的代码块围栏，正文内的代码块保持不变；
+     * 仅在缺少头信息时，补上以技能名称为 name 的头信息；已有头信息时原样保留，不改写其中的 name
+     *
+     * AiCommonUtils 中没有语义相符的方法（normalizeMemoryMarkdown 会改写标题与列表），所以直接使用 Hutool
      */
-    // TODO @AI：可以使用 aiutils 里面的库，简化下么？
     static String normalizeDraft(AiSkillDO skill, String content) {
+        // 1. 去掉包裹整篇的代码块围栏，例如 ```markdown 开头、``` 结尾
         String text = StrUtil.trim(content);
+        if (StrUtil.startWith(text, "```")) {
+            text = StrUtil.trim(StrUtil.removeSuffix(StrUtil.trim(StrUtil.subAfter(text, '\n', false)), "```"));
+        }
         if (StrUtil.isBlank(text)) {
             return null;
         }
-        if (text.startsWith("```")) {
-            int firstLine = text.indexOf('\n');
-            text = firstLine < 0 ? "" : text.substring(firstLine + 1);
-            text = StrUtil.trim(StrUtil.removeSuffix(StrUtil.trim(text), "```"));
-        }
+
+        // 2. 缺少头信息时补上
         if (!text.startsWith("---")) {
             text = "---\nname: " + skill.getName() + "\ndescription: "
                     + AiSkillFileServiceImpl.toFrontmatterValue(skill.getDescription()) + "\n---\n\n" + text;

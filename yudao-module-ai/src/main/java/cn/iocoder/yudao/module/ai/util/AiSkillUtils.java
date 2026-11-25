@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.ai.util;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.io.FileUtil;
+import cn.hutool.core.util.ByteUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.ai.dal.dataobject.skill.AiSkillFileDO;
@@ -11,6 +13,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
@@ -20,6 +23,8 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.SKILL_FILE_SKILL_MD_INVALID;
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.SKILL_IMPORT_INVALID;
 
@@ -45,10 +50,14 @@ public final class AiSkillUtils {
     public static final String DIRECTORY_NAME_REFERENCE = "reference";
 
     /**
+     * 文件类型：Markdown，例如 SKILL.md
+     */
+    public static final String FILE_TYPE_MD = "md";
+    /**
      * 允许的文件类型：只保存文本文件
      */
     public static final List<String> FILE_TYPES = Collections.unmodifiableList(
-            Arrays.asList("md", "txt", "json", "yaml", "yml", "csv"));
+            Arrays.asList(FILE_TYPE_MD, "txt", "json", "yaml", "yml", "csv"));
     /**
      * 单个文件的最大字节数：256 KB
      */
@@ -153,11 +162,9 @@ public final class AiSkillUtils {
      * @param content      SKILL.md 内容
      * @return 头信息中的 description
      */
-    // TODO @AI：方法内注释；
-    // TODO @AI：方法注释；
-    // TODO @AI：有没 hutool 替代方法；或者可以简化下的；
     public static String validateFrontmatter(String expectedName, String content) {
         Map<String, String> frontmatter = parseFrontmatter(content);
+        // 1. 校验 name
         String name = frontmatter.get("name");
         if (StrUtil.isBlank(name)) {
             throw exception(SKILL_FILE_SKILL_MD_INVALID, "缺少 name");
@@ -166,6 +173,8 @@ public final class AiSkillUtils {
             throw exception(SKILL_FILE_SKILL_MD_INVALID,
                     StrUtil.format("name({}) 必须与技能名称({})一致", name, expectedName));
         }
+
+        // 2. 校验 description：单行，且不超过长度上限
         String description = frontmatter.get("description");
         if (StrUtil.isBlank(description)) {
             throw exception(SKILL_FILE_SKILL_MD_INVALID, "缺少 description");
@@ -181,12 +190,15 @@ public final class AiSkillUtils {
     }
 
     /**
-     * 解析 SKILL.md 头信息：以 --- 行开始、以 --- 行结束，逐行解析顶层的 key: value（只支持单行的值）
+     * 解析 SKILL.md 头信息：以 --- 行开始、以 --- 行结束，逐行解析顶层的 key: value
+     *
+     * 只支持单行的值，不引入完整的 YAML 解析，保持与已有 SKILL.md 的解析结果一致
+     *
+     * @param content SKILL.md 内容
+     * @return 头信息的键值；值已去掉首尾空白与成对的引号
      */
-    // TODO @AI：方法内注释；
-    // TODO @AI：方法注释；
-    // TODO @AI：有没 hutool 替代方法；或者可以简化下的；
     public static Map<String, String> parseFrontmatter(String content) {
+        // 1. 定位头信息：兼容 BOM、Windows 换行
         String text = StrUtil.removePrefix(StrUtil.nullToEmpty(content), "\uFEFF").replace("\r\n", "\n");
         if (!text.startsWith("---\n")) {
             throw exception(SKILL_FILE_SKILL_MD_INVALID, "必须以 --- 开头");
@@ -195,6 +207,8 @@ public final class AiSkillUtils {
         if (end < 0) {
             throw exception(SKILL_FILE_SKILL_MD_INVALID, "缺少结束的 ---");
         }
+
+        // 2. 逐行解析顶层的 key: value；跳过缩进行（嵌套或多行的值）、注释行
         Map<String, String> frontmatter = new HashMap<>();
         String block = end >= 4 ? text.substring(4, end) : "";
         for (String line : block.split("\n")) {
@@ -207,13 +221,12 @@ public final class AiSkillUtils {
         return frontmatter;
     }
 
-    // TODO @AI：方法内注释；
-    // TODO @AI：方法注释；
-    // TODO @AI：有没 hutool 替代方法；或者可以简化下的；
+    /**
+     * 去掉值两端成对的单引号或双引号，例如 "订单统计" 解析为 订单统计
+     */
     private static String unquote(String value) {
-        if (value.length() >= 2 && ((value.startsWith("\"") && value.endsWith("\""))
-                || (value.startsWith("'") && value.endsWith("'")))) {
-            return value.substring(1, value.length() - 1).trim();
+        if (value.length() >= 2 && (StrUtil.isWrap(value, '"') || StrUtil.isWrap(value, '\''))) {
+            return StrUtil.sub(value, 1, -1).trim();
         }
         return value;
     }
@@ -221,15 +234,15 @@ public final class AiSkillUtils {
     // ========== ZIP 包 ==========
 
     /**
-     * 解析技能 ZIP 包
+     * 解析技能 ZIP 包：校验通过后返回技能名称、描述、目录与文件，任一校验失败抛出 SKILL_IMPORT_INVALID
+     *
+     * 不使用 Hutool ZipUtil：需要边解压边按实际字节计数、拒绝符号链接，并把各类错误转换为明确的提示
      *
      * @param zip ZIP 字节
      * @return 解析结果
      */
-    // TODO @AI：方法内注释；
-    // TODO @AI：方法注释；
-    // TODO @AI：有没 hutool 替代方法；或者可以简化下的；
     public static ParsedSkill parseZip(byte[] zip) {
+        // 1. 校验整包：非空、大小、不含符号链接
         if (zip == null || zip.length == 0) {
             throw exception(SKILL_IMPORT_INVALID, "文件为空");
         }
@@ -238,7 +251,7 @@ public final class AiSkillUtils {
         }
         validateNoSymlink(zip);
 
-        // 1. 读取条目：去重、校验路径、按实际字节读取文本
+        // 2. 读取条目：去重、校验路径、按实际字节读取文本
         Map<String, byte[]> files = new LinkedHashMap<>();
         Set<String> directories = new LinkedHashSet<>();
         Set<String> seen = new HashSet<>();
@@ -280,7 +293,7 @@ public final class AiSkillUtils {
             throw exception(SKILL_IMPORT_INVALID, "压缩包内没有文件");
         }
 
-        // 2. 去掉单一顶层目录的包裹
+        // 3. 去掉单一顶层目录的包裹
         String prefix = detectWrapperPrefix(files.keySet());
         Map<String, byte[]> relativeFiles = new LinkedHashMap<>();
         files.forEach((path, bytes) -> relativeFiles.put(strip(path, prefix), bytes));
@@ -292,7 +305,7 @@ public final class AiSkillUtils {
             }
         }
 
-        // 3. 校验文本文件、SKILL.md
+        // 4. 校验文本文件、SKILL.md
         List<ParsedFile> parsedFiles = new ArrayList<>();
         for (Map.Entry<String, byte[]> entry : relativeFiles.entrySet()) {
             String path = entry.getKey();
@@ -314,7 +327,7 @@ public final class AiSkillUtils {
         }
         String description = validateFrontmatter(name, skillFile.content());
 
-        // 4. 汇总目录：显式目录 + 文件的上级目录，按层级由浅到深
+        // 5. 汇总目录：显式目录 + 文件的上级目录，按层级由浅到深
         Set<String> allDirectories = new TreeSet<>(Comparator.comparingInt((String p) -> StrUtil.count(p, '/'))
                 .thenComparing(Comparator.naturalOrder()));
         allDirectories.addAll(relativeDirectories);
@@ -330,48 +343,56 @@ public final class AiSkillUtils {
     }
 
     /**
-     * 校验文件与目录之间没有冲突：文件与目录同名、仅大小写不同的路径（含固定目录 scripts、reference）
+     * 校验文件与目录之间没有冲突：同一路径既是文件又是目录、路径仅大小写不同（含固定目录 scripts、reference）
+     *
+     * @param directories 目录路径
+     * @param files       文件
      */
-    // TODO @AI：方法内注释；
-    // TODO @AI：方法注释；
-    // TODO @AI：有没 hutool 替代方法；或者可以简化下的；
     private static void validateNoConflict(Set<String> directories, List<ParsedFile> files) {
-        Map<String, String> pathMap = new HashMap<>(); // 小写路径 -> 原路径
-        Set<String> directorySet = new HashSet<>(directories);
-        List<String> paths = new ArrayList<>(Arrays.asList(DIRECTORY_NAME_SCRIPTS,
-                DIRECTORY_NAME_REFERENCE));
+        // 依次检查固定目录、目录、文件；与已出现的路径忽略大小写比较
+        Set<String> filePaths = convertSet(files, ParsedFile::path);
+        List<String> paths = new ArrayList<>(Arrays.asList(DIRECTORY_NAME_SCRIPTS, DIRECTORY_NAME_REFERENCE));
         paths.addAll(directories);
-        files.forEach(file -> paths.add(file.path()));
+        paths.addAll(convertList(files, ParsedFile::path));
+        Map<String, String> pathMap = new HashMap<>(); // 小写路径 -> 原路径
         for (String path : paths) {
             String exists = pathMap.putIfAbsent(path.toLowerCase(Locale.ROOT), path);
-            if (exists == null || exists.equals(path)) {
-                // 固定目录与显式目录相同属于正常情况；同一路径既是文件又是目录需要拒绝
-                if (exists != null && directorySet.contains(path) && files.stream().anyMatch(f -> f.path().equals(path))) {
-                    throw exception(SKILL_IMPORT_INVALID, StrUtil.format("文件与目录同名({})", path));
-                }
+            if (exists == null) {
                 continue;
             }
-            throw exception(SKILL_IMPORT_INVALID, StrUtil.format("路径({})与({})仅大小写不同", path, exists));
+            // 情况一：仅大小写不同
+            if (!exists.equals(path)) {
+                throw exception(SKILL_IMPORT_INVALID, StrUtil.format("路径({})与({})仅大小写不同", path, exists));
+            }
+            // 情况二：完全相同。固定目录与显式目录相同属于正常情况；同一路径既是文件又是目录需要拒绝
+            if (directories.contains(path) && filePaths.contains(path)) {
+                throw exception(SKILL_IMPORT_INVALID, StrUtil.format("文件与目录同名({})", path));
+            }
         }
     }
 
     /**
-     * 规范化条目路径：拒绝绝对路径、反斜杠、控制字符、.、..、空路径段，层级与段长度受限
+     * 规范化条目路径：拒绝绝对路径、反斜杠、盘符、控制字符、.、..、空路径段，层级与段长度受限
      *
+     * 不使用 Hutool FileUtil.normalize：它会解析 .. 等路径段，这里需要直接拒绝
+     *
+     * @param rawName ZIP 条目名称
      * @return 规范化后的路径，目录不带结尾的 /；系统附带的元数据返回 null
      */
-    // TODO @AI：方法内注释；
-    // TODO @AI：方法注释；
-    // TODO @AI：有没 hutool 替代方法；或者可以简化下的；
     static String normalizePath(String rawName) {
+        // 1. 忽略 macOS 压缩时附带的 __MACOSX 目录
         String name = StrUtil.nullToEmpty(rawName);
         if (name.startsWith("__MACOSX/") || name.equals("__MACOSX")) {
             return null;
         }
+
+        // 2. 校验整体：只能使用相对路径
         String path = StrUtil.removeSuffix(name, "/");
         if (StrUtil.isEmpty(path) || path.startsWith("/") || path.contains("\\")) {
             throw exception(SKILL_IMPORT_INVALID, StrUtil.format("条目路径({})不合法：只能使用相对路径", name));
         }
+
+        // 3. 校验路径段：盘符、层级、空段、.、..、控制字符、长度
         String[] segments = path.split("/", -1);
         if (DRIVE_PATTERN.matcher(segments[0]).matches()) {
             throw exception(SKILL_IMPORT_INVALID, StrUtil.format("条目路径({})不合法：不能使用盘符", name));
@@ -386,6 +407,8 @@ public final class AiSkillUtils {
                 throw exception(SKILL_IMPORT_INVALID, StrUtil.format("条目路径({})不合法", name));
             }
         }
+
+        // 4. 忽略 macOS 的 .DS_Store 文件
         if (".DS_Store".equals(segments[segments.length - 1])) {
             return null;
         }
@@ -393,43 +416,33 @@ public final class AiSkillUtils {
     }
 
     /**
-     * 判断所有文件是否被同一个顶层目录包裹；根级已有 SKILL.md 时不去包裹
+     * 判断所有文件是否被同一个顶层目录包裹，例如 pkg/SKILL.md、pkg/reference/guide.md
      *
+     * 根级有任一文件（包括 SKILL.md）时不去包裹
+     *
+     * @param paths 文件路径
      * @return 需要去掉的前缀（含结尾的 /）；无需去掉时返回空串
      */
-    // TODO @AI：方法内注释；
-    // TODO @AI：方法注释；
-    // TODO @AI：有没 hutool 替代方法；或者可以简化下的；
     private static String detectWrapperPrefix(Collection<String> paths) {
-        if (paths.contains(AiSkillFileDO.NAME_SKILL)) {
+        if (CollUtil.contains(paths, path -> !path.contains("/"))) {
             return "";
         }
-        String top = null;
-        for (String path : paths) {
-            int index = path.indexOf('/');
-            if (index < 0) {
-                return "";
-            }
-            String segment = path.substring(0, index);
-            if (top != null && !top.equals(segment)) {
-                return "";
-            }
-            top = segment;
-        }
-        return top == null ? "" : top + "/";
+        Set<String> tops = convertSet(paths, path -> StrUtil.subBefore(path, '/', false));
+        return tops.size() == 1 ? CollUtil.getFirst(tops) + "/" : "";
     }
 
-    // TODO @AI：方法内注释；
-    // TODO @AI：方法注释；
-    // TODO @AI：有没 hutool 替代方法；或者可以简化下的；
+    /**
+     * 去掉包裹目录的前缀；包裹目录自身返回空串
+     *
+     * @param path   原路径
+     * @param prefix {@link #detectWrapperPrefix(Collection)} 返回的前缀
+     * @return 相对技能根目录的路径
+     */
     private static String strip(String path, String prefix) {
-        if (prefix.isEmpty()) {
-            return path;
-        }
-        if (path.equals(StrUtil.removeSuffix(prefix, "/"))) {
+        if (StrUtil.isNotEmpty(prefix) && path.equals(StrUtil.removeSuffix(prefix, "/"))) {
             return "";
         }
-        return path.startsWith(prefix) ? path.substring(prefix.length()) : path;
+        return StrUtil.removePrefix(path, prefix);
     }
 
     /**
@@ -448,12 +461,21 @@ public final class AiSkillUtils {
         return out.toByteArray();
     }
 
-    // TODO @AI：方法内注释；
-    // TODO @AI：方法注释；
+    /**
+     * 按 UTF-8 严格解码文本文件
+     *
+     * 不使用 Hutool StrUtil.utf8Str：它会把非法字节替换为 �，无法识别非 UTF-8、二进制文件
+     *
+     * @param path  文件路径，用于错误提示
+     * @param bytes 文件字节
+     * @return 文本内容
+     */
     private static String decodeUtf8(String path, byte[] bytes) {
         try {
+            // 1. 非法的 UTF-8 字节直接报错，不做替换
             String text = StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
                     .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(bytes)).toString();
+            // 2. 含有空字符时，视为二进制文件
             if (text.indexOf('\0') >= 0) {
                 throw exception(SKILL_IMPORT_INVALID, StrUtil.format("文件({})不是文本文件", path));
             }
@@ -465,9 +487,13 @@ public final class AiSkillUtils {
 
     /**
      * 读取 ZIP 中央目录，拒绝符号链接（Unix 模式为 0120000）
+     *
+     * ZipInputStream 读不到条目的文件属性，所以直接按 ZIP 格式解析中央目录
+     *
+     * @param zip ZIP 字节
      */
-    // TODO @AI：方法内注释；
     static void validateNoSymlink(byte[] zip) {
+        // 1. 从末尾向前查找中央目录结束记录（EOCD），其后最多跟 65535 字节的注释
         int eocd = -1;
         for (int i = zip.length - 22; i >= Math.max(0, zip.length - 22 - 0xFFFF); i--) {
             if (readInt(zip, i) == 0x06054b50L) {
@@ -478,6 +504,8 @@ public final class AiSkillUtils {
         if (eocd < 0) {
             throw exception(SKILL_IMPORT_INVALID, "不是有效的 ZIP 文件");
         }
+
+        // 2. 遍历中央目录的每个条目：Unix 创建（hostOs = 3）且文件类型为符号链接时拒绝
         int total = readShort(zip, eocd + 10);
         int position = (int) readInt(zip, eocd + 16);
         for (int i = 0; i < total; i++) {
@@ -493,14 +521,18 @@ public final class AiSkillUtils {
         }
     }
 
-    // TODO @AI：hutool 有替代方法么？
+    /**
+     * 读取小端序的无符号 2 字节整数
+     */
     private static int readShort(byte[] bytes, int offset) {
-        return (bytes[offset] & 0xFF) | ((bytes[offset + 1] & 0xFF) << 8);
+        return Short.toUnsignedInt(ByteUtil.bytesToShort(bytes, offset, ByteOrder.LITTLE_ENDIAN));
     }
 
-    // TODO @AI：hutool 有替代方法么？
+    /**
+     * 读取小端序的无符号 4 字节整数
+     */
     private static long readInt(byte[] bytes, int offset) {
-        return (readShort(bytes, offset) & 0xFFFFL) | ((long) readShort(bytes, offset + 2) << 16);
+        return Integer.toUnsignedLong(ByteUtil.bytesToInt(bytes, offset, ByteOrder.LITTLE_ENDIAN));
     }
 
 }

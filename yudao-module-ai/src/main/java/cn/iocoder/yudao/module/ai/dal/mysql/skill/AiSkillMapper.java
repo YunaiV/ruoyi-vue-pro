@@ -31,6 +31,9 @@ public interface AiSkillMapper extends BaseMapperX<AiSkillDO> {
     default List<AiSkillDO> selectListByStatus(Integer status) {
         return selectList(new LambdaQueryWrapperX<AiSkillDO>()
                 .eq(AiSkillDO::getStatus, status)
+                .and(w -> w.eq(AiSkillDO::getPublicStatus, true).or()
+                        .eq(userId != null, AiSkillDO::getUserId, userId)
+                        .isNull(userId == null, AiSkillDO::getUserId))
                 .orderByAsc(AiSkillDO::getId));
     }
 
