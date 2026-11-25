@@ -1,10 +1,13 @@
 package cn.iocoder.yudao.module.report.service.ajreport.excel;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.enums.UserTypeEnum;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
+import cn.iocoder.yudao.framework.security.core.LoginUser;
 import cn.iocoder.yudao.framework.security.core.service.SecurityFrameworkService;
+import cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dataset.vo.AjDataSetSaveReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.excel.vo.AjExcelReqVO;
@@ -29,6 +32,7 @@ import cn.iocoder.yudao.module.report.framework.ajreport.core.http.AjHttpExecuto
 import cn.iocoder.yudao.module.report.framework.ajreport.core.jdbc.AjJdbcConnectionConfig;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.jdbc.AjJdbcManager;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjScriptExecutor;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.web.AjServletUtils;
 import cn.iocoder.yudao.module.report.service.ajreport.dashboard.AjDashboardService;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.AjDataSetService;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.AjDataSetServiceImpl;
@@ -69,7 +73,9 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.NestedTestConfiguration;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -1518,6 +1524,39 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
             assertEquals(Collections.singletonList("999"), column(preview, 1));
             assertEquals(0, preview.getTotal()); // 同源 total 固定为 0
             assertEquals("{\"sales\":{\"yr\":\"2025\"}}", preview.getSetParam());
+        }
+
+        @Test
+        public void testPreview_loginUserOnThread_isAnonymous() {
+            // mock 数据：数据集按登录用户编号取数，匿名时为 NULL（coalesce 得 0），带着后台身份时为用户编号
+            AjDataSetSaveReqVO.Param param = new AjDataSetSaveReqVO.Param();
+            param.setName("yr").setDescription("年份").setType("string").setSampleValue("2024").setRequired(true);
+            AjDataSetSaveReqVO reqVO = new AjDataSetSaveReqVO();
+            reqVO.setCode("sales_login").setName("sales_login").setType("sql").setSourceCode(SOURCE_CODE)
+                    .setStatus(CommonStatusEnum.ENABLE.getStatus())
+                    .setQuery("select coalesce(${loginUserId}, 0) as name, amount from biz_sales where yr = '${yr}'")
+                    .setParams(new ArrayList<>(Collections.singletonList(param)));
+            dataSetService.createDataSet(reqVO);
+            createExcelShare("xls_login", "sales_login", "share_login", null);
+            String token = verify("share_login", null);
+            // mock 数据：当前线程带着管理后台登录用户（分享接口 PermitAll，带着后台令牌访问时宿主仍会解析出登录用户）
+            SecurityFrameworkUtils.setLoginUser(new LoginUser().setId(101L).setUserType(UserTypeEnum.ADMIN.getValue()),
+                    new MockHttpServletRequest());
+            try {
+                // 调用：匿名分享预览
+                AjShareExcelRespVO preview = controller.previewExcel(token, excelReq("{\"sales_login\":{\"yr\":\"2025\"}}", null)).getData();
+
+                // 断言：按匿名取数，登录用户变量为 NULL，不查询后台用户、角色；匿名分享的执行范围随调用结束
+                assertEquals(Collections.singletonList("0"), column(preview, 0));
+                verifyNoInteractions(adminUserApi, permissionApi);
+                assertFalse(AjServletUtils.isShareExecution());
+                // 断言：对照，同一线程的后台取数仍带着登录身份，说明上面不是因为线程里没有登录用户
+                Map<String, Object> contextData = new HashMap<>();
+                contextData.put("yr", "2025");
+                assertEquals(101L, dataSetService.getDataSetDataPage("sales_login", contextData).getList().get(0).getLongValue("name"));
+            } finally {
+                SecurityContextHolder.clearContext();
+            }
         }
 
         @Test

@@ -17,6 +17,7 @@ import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjExcelSheet
 import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjPdfSystemFontFinder;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjXlsExportUtil;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjXlsPdfWriter;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.web.AjServletUtils;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.AjDataSetService;
 import cn.iocoder.yudao.module.report.service.ajreport.excel.bo.AjExcelExportBO;
 import cn.iocoder.yudao.module.report.service.ajreport.report.AjReportService;
@@ -202,14 +203,15 @@ public class AjExcelServiceImpl implements AjExcelService {
 
     @Override
     public AjExcelRespVO previewExcelForShare(String reportCode, String setParam) {
-        Expanded expanded = expand(reportCode, setParam, true, true);
+        // 按匿名分享取数：不采用调用方线程里的后台登录身份，见 AjServletUtils#executeAsShare
+        Expanded expanded = AjServletUtils.executeAsShare(() -> expand(reportCode, setParam, true, true));
         return buildPreviewRespVO(expanded);
     }
 
     @Override
     public AjExcelExportBO exportExcelForShare(String reportCode, String setParam, String exportType) {
         validateExportType(exportType);
-        return export(expand(reportCode, setParam, false, true), exportType);
+        return export(AjServletUtils.executeAsShare(() -> expand(reportCode, setParam, false, true)), exportType);
     }
 
     /**

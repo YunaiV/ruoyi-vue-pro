@@ -28,6 +28,7 @@ import cn.iocoder.yudao.module.report.enums.ajreport.dashboard.AjDashboardTimeLi
 import cn.iocoder.yudao.module.report.enums.ajreport.report.AjReportTypeEnum;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.dashboard.AjDashboardImageUtils;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.dashboard.AjDashboardZipUtils.ZipContent;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.web.AjServletUtils;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.AjDataSetService;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.bo.AjDataSetDefinitionBO;
 import cn.iocoder.yudao.module.report.service.ajreport.report.AjReportService;
@@ -302,7 +303,8 @@ public class AjDashboardServiceImpl implements AjDashboardService {
 
     @Override
     public List<Map<String, Object>> getChartDataListForShare(AjDashboardChartReqVO reqVO) {
-        return getChartDataList(reqVO, SHARE_MAX_TIMELINE_POINTS);
+        // 按匿名分享取数：不采用调用方线程里的后台登录身份，见 AjServletUtils#executeAsShare
+        return AjServletUtils.executeAsShare(() -> getChartDataList(reqVO, SHARE_MAX_TIMELINE_POINTS));
     }
 
     private List<Map<String, Object>> getChartDataList(AjDashboardChartReqVO reqVO, int maxPoints) {

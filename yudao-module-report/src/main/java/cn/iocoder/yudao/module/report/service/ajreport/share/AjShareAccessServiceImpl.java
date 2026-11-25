@@ -21,7 +21,6 @@ import cn.iocoder.yudao.module.report.dal.mysql.ajreport.share.AjShareMapper;
 import cn.iocoder.yudao.module.report.dal.redis.ajreport.AjShareVerifyRedisDAO;
 import cn.iocoder.yudao.module.report.enums.ajreport.report.AjReportTypeEnum;
 import cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperties;
-import cn.iocoder.yudao.module.report.framework.ajreport.core.web.AjServletUtils;
 import cn.iocoder.yudao.module.report.service.ajreport.dashboard.AjDashboardService;
 import cn.iocoder.yudao.module.report.service.ajreport.report.AjReportService;
 import jakarta.annotation.Resource;
@@ -136,9 +135,6 @@ public class AjShareAccessServiceImpl implements AjShareAccessService {
 
     @Override
     public AjShareDO validateAccess(String accessToken, String expectedReportType) {
-        // 0. 标记为匿名分享访问：之后的取数不采用请求里碰巧带着的宿主登录身份，登录用户变量为空
-        AjServletUtils.markShareRequest();
-
         // 1. 解析访问令牌
         AccessTokenPayload payload = parseAccessToken(accessToken);
         if (payload == null) {

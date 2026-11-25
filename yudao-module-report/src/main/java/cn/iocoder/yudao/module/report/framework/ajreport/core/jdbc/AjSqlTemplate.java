@@ -27,11 +27,13 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_DATA_SE
  * 兼容 AJ 原版模板的写法（P2.T3.C01：旧模板的参数写法照常可用），按占位符所在的位置决定怎么绑定：
  * 1. 单引号字符串里：整个字符串换成一个 ?，绑定值是替换后的字符串内容，例如 '${startTime}'、'%${name}%'；
  *    参数缺失或为 null 时同源拼入文本 "null"；MySQL 系的字符串含参数时，除 \% \_ 外不能有反斜杠转义（转义后的含义无法等价换成绑定值）。
- *    例外：调用方指定的可空参数（登录用户变量），字符串只由它一个占位符组成且值为 null 时，整个字符串写成 NULL 关键字，
- *    比较不成立，不会匹配到值恰好是文本 "null" 的行；与其他文字写在同一个字符串里时仍拼入文本 "null"
+ *    例外：调用方指定的服务端参数（登录用户变量），字符串只由它一个占位符组成且值为 null 时，整个字符串写成 NULL 关键字，
+ *    比较不成立，不会匹配到值恰好是文本 "null" 的行；与其他文字写在同一个字符串里时仍拼入文本 "null"。
+ *    写成 NULL 时字符串的前缀 N（如 N'${loginUsername}'）、PostgreSQL 系的 E 一并换掉
  * 2. 引号外：绑定一个值。数字串按数字绑定（如 id = ${id}、limit ${n}），其余按字符串；null 写成 NULL 关键字（同源替换结果，
  *    也避免 PostgreSQL 推断不出 NULL 参数的类型）；集合、数组展开成多个 ?（空集合为 NULL）；作为 in (${ids}) 的唯一元素时，
- *    字符串按逗号拆成多个值，元素两侧的单引号去掉（同源文本替换的列表写法）
+ *    字符串按逗号拆成多个值，元素两侧的单引号去掉（同源文本替换的列表写法）。
+ *    例外：服务端参数（登录用户变量）的值是服务端写入的，原样绑定：字符串（如角色标识 001）不转数字，in 里的字符串不按逗号拆分
  * 3. SQL 片段：参数类型声明为 sql、且参数值是它的校验脚本返回的替换值时，引号外的占位符原样拼入脚本返回的文本，
  *    用于原版文档「不传参则查询全部」的写法（脚本按参数返回 where 条件或空串）、脚本里限定的白名单列名。
  *    类型由数据集作者声明，脚本需要脚本权限才能保存；没有声明的参数，脚本返回值也只是绑定值。
@@ -51,6 +53,7 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_DATA_SE
  *
  * @author 芋道源码
  */
+// TODO @AI：使用 sqltemplate，如果要兼容更多的 sql，例如说 dm 等等；是不是要抽象一下？
 public class AjSqlTemplate {
 
     /**
@@ -95,9 +98,9 @@ public class AjSqlTemplate {
      */
     private final Set<String> fragmentNames;
     /**
-     * 可空参数的参数名：字符串只由它一个占位符组成且值为 null 时写成 NULL，见类注释的 1
+     * 服务端参数（登录用户变量）的参数名：引号外原样绑定，见类注释的 2；字符串只由它一个占位符组成且值为 null 时写成 NULL，见类注释的 1
      */
-    private final Set<String> nullableNames;
+    private final Set<String> serverNames;
 
     private final StringBuilder sql = new StringBuilder();
     /**
@@ -106,13 +109,13 @@ public class AjSqlTemplate {
     private final List<Object> args = new ArrayList<>();
 
     private AjSqlTemplate(String jdbcUrl, Map<String, Object> values, Map<String, Object> rawValues, Set<String> fragmentNames,
-                          Set<String> nullableNames) {
+                          Set<String> serverNames) {
         String url = StrUtil.trim(jdbcUrl);
         this.mysql = StrUtil.startWithAnyIgnoreCase(url, "jdbc:mysql:", "jdbc:mariadb:");
         this.postgresql = StrUtil.startWithAnyIgnoreCase(url, "jdbc:postgresql:", "jdbc:opengauss:", "jdbc:kingbase8:");
         this.values = values == null ? Collections.emptyMap() : values;
         this.fragmentNames = fragmentNames == null ? Collections.emptySet() : fragmentNames;
-        this.nullableNames = nullableNames == null ? Collections.emptySet() : nullableNames;
+        this.serverNames = serverNames == null ? Collections.emptySet() : serverNames;
         this.fragmentValues = new HashMap<>(this.values);
         for (String name : this.fragmentNames) {
             this.fragmentValues.put(name, rawValues == null ? null : rawValues.get(name));
@@ -137,12 +140,12 @@ public class AjSqlTemplate {
     /**
      * 解析 SQL 模板
      *
-     * @param nullableNames 可空参数的参数名（登录用户变量）：字符串只由它一个占位符组成且值为 null 时写成 NULL；可为 null
+     * @param serverNames 服务端参数（登录用户变量）的参数名：引号外原样绑定；字符串只由它一个占位符组成且值为 null 时写成 NULL；可为 null
      * @see #parse(String, String, Map, Map, Set)
      */
     public static BoundSql parse(String template, String jdbcUrl, Map<String, Object> values,
-                                 Map<String, Object> rawValues, Set<String> fragmentNames, Set<String> nullableNames) {
-        AjSqlTemplate parser = new AjSqlTemplate(jdbcUrl, values, rawValues, fragmentNames, nullableNames);
+                                 Map<String, Object> rawValues, Set<String> fragmentNames, Set<String> serverNames) {
+        AjSqlTemplate parser = new AjSqlTemplate(jdbcUrl, values, rawValues, fragmentNames, serverNames);
         parser.append(StrUtil.nullToEmpty(template), true);
         return parser.build(parser.sql.toString());
     }
@@ -327,9 +330,20 @@ public class AjSqlTemplate {
                 if (hasPlaceholder && backslashEscape) {
                     throw exception(AJ_DATA_SET_SQL_TEMPLATE_INVALID, "含参数的字符串里不能有 \\% \\_ 以外的反斜杠转义");
                 }
-                if (hasPlaceholder && !otherText && nullableNames.contains(soleName)
+                if (hasPlaceholder && !otherText && serverNames.contains(soleName)
                         && (topLevel ? values : fragmentValues).get(soleName) == null) {
-                    sql.append("NULL"); // 可空参数为 null：见类注释的 1
+                    // 服务端参数为 null：见类注释的 1。字符串的前缀一并换成 NULL，不留下 NNULL、ENULL；
+                    // 与前后的关键字、列名之间补空格，如 then'${loginUsername}' 不写成 thenNULL
+                    if (isStringPrefix(text, start)) {
+                        sql.setLength(sql.length() - 1);
+                    }
+                    if (sql.length() > 0 && isIdentifierChar(sql.charAt(sql.length() - 1))) {
+                        sql.append(' ');
+                    }
+                    sql.append("NULL");
+                    if (i + 1 < text.length() && isIdentifierChar(text.charAt(i + 1))) {
+                        sql.append(' ');
+                    }
                 } else if (hasPlaceholder) {
                     sql.append('?');
                     args.add(new StringLiteral(content.toString()));
@@ -371,6 +385,30 @@ public class AjSqlTemplate {
     }
 
     /**
+     * 字符串前是否紧挨着前缀：N'…'（国家字符集字符串），PostgreSQL 系的 E'…'（转义字符串），大小写均可；
+     * 前缀前面不能是标识符的字符，如 THEN'…' 的 N 不是前缀
+     *
+     * @param quoteIndex 字符串开始的引号的下标
+     */
+    private boolean isStringPrefix(String text, int quoteIndex) {
+        if (quoteIndex == 0 || text.charAt(quoteIndex) != '\'') {
+            return false;
+        }
+        char prefix = Character.toUpperCase(text.charAt(quoteIndex - 1));
+        if (prefix != 'N' && !(prefix == 'E' && postgresql)) {
+            return false;
+        }
+        if (quoteIndex == 1) {
+            return true;
+        }
+        return !isIdentifierChar(text.charAt(quoteIndex - 2));
+    }
+
+    private static boolean isIdentifierChar(char c) {
+        return Character.isLetterOrDigit(c) || c == '_' || c == '$';
+    }
+
+    /**
      * 标识符：原样追加；含占位符时报错，标识符位置不能绑定参数值
      */
     private int appendIdentifier(String text, int start) {
@@ -398,17 +436,19 @@ public class AjSqlTemplate {
             return;
         }
         Object value = (topLevel ? values : fragmentValues).get(name);
+        // 服务端参数（登录用户变量）原样绑定，见类注释的 2
+        boolean server = serverNames.contains(name);
         // 2. 集合、数组：展开成多个值
         if (value instanceof Collection || ArrayUtil.isArray(value)) {
             List<Object> items = new ArrayList<>();
             for (Object item : value instanceof Collection ? (Collection<?>) value : Arrays.asList(ArrayUtil.wrap(value))) {
-                items.add(toBareValue(item));
+                items.add(server ? toServerValue(item) : toBareValue(item));
             }
             appendList(items);
             return;
         }
         // 3. in (${ids}) 的唯一元素：字符串按逗号拆分
-        if (value instanceof CharSequence && IN_LIST_PREFIX.matcher(sql).find()
+        if (!server && value instanceof CharSequence && IN_LIST_PREFIX.matcher(sql).find()
                 && IN_LIST_SUFFIX.matcher(after).find()) {
             List<Object> items = new ArrayList<>();
             for (String item : StrUtil.split(value.toString(), ',')) {
@@ -423,7 +463,7 @@ public class AjSqlTemplate {
             return;
         }
         // 4. 单个值
-        appendValue(toBareValue(value));
+        appendValue(server ? toServerValue(value) : toBareValue(value));
     }
 
     /**
@@ -489,6 +529,16 @@ public class AjSqlTemplate {
             }
         }
         return number;
+    }
+
+    /**
+     * 服务端参数的绑定值：数字、布尔、null 原样，其余转成字符串，不按数字串转换
+     */
+    private static Object toServerValue(Object value) {
+        if (value == null || value instanceof Number || value instanceof Boolean) {
+            return value;
+        }
+        return value.toString();
     }
 
     private static boolean isNumber(String text) {

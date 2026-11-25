@@ -95,12 +95,12 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
     @Test
     public void testParse_quotedValue_nullableNames() {
         // 准备参数：u 是可空参数（登录用户变量），值为 null；v 是可空参数，有值；p 是普通参数，值为 null
-        Set<String> nullableNames = new HashSet<>(Arrays.asList("u", "v"));
+        Set<String> serverNames = new HashSet<>(Arrays.asList("u", "v"));
         Map<String, Object> values = ctx("u", null, "v", "alice", "p", null);
 
         // 调用
         BoundSql boundSql = AjSqlTemplate.parse("select * from t where a = '${u}' and b = \"${u}\" and c = '${v}'"
-                + " and d like '%${u}%' and e = '${u}${u}' and f = '${u}''' and g = '${p}'", MYSQL_URL, values, values, null, nullableNames);
+                + " and d like '%${u}%' and e = '${u}${u}' and f = '${u}''' and g = '${p}'", MYSQL_URL, values, values, null, serverNames);
 
         // 断言：只由一个可空参数组成、值为 null 的字符串写成 NULL（单引号、MySQL 双引号都是）；有值时同普通参数绑定；
         // 与其他文字、第二个占位符、转义引号写在一起时，以及普通参数，仍按同源拼入文本 null
@@ -110,6 +110,44 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
         // 断言：不传可空参数名时与原约定一致
         assertEquals(Arrays.asList("null", "null"), AjSqlTemplate.getArgs(
                 AjSqlTemplate.parse("select * from t where a = '${u}' and b = '${p}'", MYSQL_URL, values, values, null)));
+    }
+
+    @Test
+    public void testParse_quotedValue_serverNullWithPrefix() {
+        // 准备参数：u 是服务端参数（登录用户变量），值为 null；v 是服务端参数，有值；p 是普通参数，值为 null
+        Set<String> serverNames = new HashSet<>(Arrays.asList("u", "v"));
+        Map<String, Object> values = ctx("u", null, "v", "alice", "p", null);
+        String template = "select * from t where a = N'${u}' and b = n'${u}' and c in (N'${u}') and d = N'${v}' and e = N'${p}'"
+                + " and f = N'%${u}%' and g = case when x = 1 then'${u}'end and h = colN'${u}'";
+
+        // 调用：Oracle、MySQL、PostgreSQL 都有 N'…' 字符串
+        for (String url : new String[]{"jdbc:oracle:thin:@//127.0.0.1:1521/orcl", MYSQL_URL, PG_URL}) {
+            BoundSql boundSql = AjSqlTemplate.parse(template, url, values, values, null, serverNames);
+
+            // 断言：只由服务端参数组成、值为 null 时，N 前缀一并换成 NULL；有值、普通参数、与其他文字写在一起时同原约定（N 后接 ?）；
+            // then'…' 的 N 属于关键字，不是前缀，NULL 与前后的关键字之间补空格；colN 也不是前缀
+            assertEquals("select * from t where a = NULL and b = NULL and c in (NULL) and d = N? and e = N?"
+                    + " and f = N? and g = case when x = 1 then NULL end and h = colN NULL", boundSql.getSql(), url);
+            assertEquals(Arrays.asList("alice", "null", "%null%"), AjSqlTemplate.getArgs(boundSql), url);
+        }
+    }
+
+    @Test
+    public void testParse_quotedValue_serverNullWithPostgresEscapePrefix() {
+        // 准备参数：u 是服务端参数，值为 null；v 是服务端参数，有值
+        Set<String> serverNames = new HashSet<>(Arrays.asList("u", "v"));
+        Map<String, Object> values = ctx("u", null, "v", "alice");
+        String template = "select * from t where a = E'${u}' and b = e'${u}' and c = E'${v}' and d = 'x'||E'${u}'";
+
+        // 调用
+        BoundSql boundSql = AjSqlTemplate.parse(template, PG_URL, values, values, null, serverNames);
+
+        // 断言：PostgreSQL 系的 E'…' 前缀一并换成 NULL；有值时同原约定
+        assertEquals("select * from t where a = NULL and b = NULL and c = E? and d = 'x'||NULL", boundSql.getSql());
+        assertEquals(Collections.singletonList("alice"), AjSqlTemplate.getArgs(boundSql));
+        // 断言：E 前缀只认 PostgreSQL 系；MySQL 的 E'…' 不是字符串前缀，原样保留
+        assertEquals("select * from t where a = E NULL", AjSqlTemplate.parse("select * from t where a = E'${u}'",
+                MYSQL_URL, values, values, null, serverNames).getSql());
     }
 
     @Test
@@ -128,6 +166,52 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
                     AjSqlTemplate.parse(template, url, values, values, null, Collections.singleton("u"))));
             // 调用，并断言：普通参数按同源约定，匹配文本 'null' 的行
             assertEquals(Collections.singletonList(1), queryIds(connection, AjSqlTemplate.parse(template, url, values, values, null)));
+        }
+    }
+
+    @Test
+    public void testParse_serverNames_bindRawValues() {
+        // 准备参数：r 是服务端参数（登录角色标识），元素是数字形式的字符串；p 是普通参数；e 是服务端参数的空列表
+        Set<String> serverNames = new HashSet<>(Arrays.asList("r", "u", "e"));
+        Map<String, Object> values = ctx("r", Arrays.asList("001", "1", "admin"), "u", "007", "p", "001",
+                "e", Collections.emptyList(), "cond", "and role_code in (${r})");
+        String template = "select * from t where role_code in (${r}) and owner = ${u} and id = ${p} and x in (${e}) ${cond}";
+
+        for (String url : new String[]{MYSQL_URL, PG_URL}) {
+            // 调用：cond 是 SQL 片段，片段里的服务端参数同样原样绑定
+            BoundSql boundSql = AjSqlTemplate.parse(template, url, values, values, Collections.singleton("cond"), serverNames);
+
+            // 断言：服务端参数的字符串原样绑定，不转数字；普通参数的数字串仍按数字；空列表仍为 NULL
+            assertEquals("select * from t where role_code in (?, ?, ?) and owner = ? and id = ? and x in (NULL) and role_code in (?, ?, ?)",
+                    boundSql.getSql(), url);
+            assertEquals(Arrays.asList("001", "1", "admin", "007", 1L, "001", "1", "admin"), AjSqlTemplate.getArgs(boundSql), url);
+            assertEquals(String.class, boundSql.getParameterMappings().get(0).getJavaType(), url);
+        }
+        // 断言：服务端参数的字符串在 in 里不按逗号拆分
+        Map<String, Object> single = ctx("u", "a,b");
+        assertEquals(Collections.singletonList("a,b"), AjSqlTemplate.getArgs(AjSqlTemplate.parse(
+                "select * from t where owner in (${u})", MYSQL_URL, single, single, null, serverNames)));
+    }
+
+    @Test
+    public void testParse_serverNames_roleCodesOnH2() throws SQLException {
+        // 准备参数：H2 内存库，角色标识 001、1、01 是不同的字符串
+        String url = "jdbc:h2:mem:ajsql_" + UUID.randomUUID().toString().replace("-", "") + ";DB_CLOSE_DELAY=-1";
+        try (Connection connection = DriverManager.getConnection(url, "sa", "");
+             Statement statement = connection.createStatement()) {
+            statement.execute("create table t(id int, role_code varchar(20))");
+            statement.execute("insert into t values (1, '001'), (2, '1'), (3, '01')");
+            String template = "select id from t where role_code in (${r}) order by id";
+            Set<String> serverNames = Collections.singleton("r");
+
+            // 调用，并断言：按字符串比较，只查到标识完全相同的行
+            Map<String, Object> values = ctx("r", Collections.singletonList("001"));
+            assertEquals(Collections.singletonList(1), queryIds(connection, AjSqlTemplate.parse(template, url, values, values, null, serverNames)));
+            values = ctx("r", Arrays.asList("1", "admin"));
+            assertEquals(Collections.singletonList(2), queryIds(connection, AjSqlTemplate.parse(template, url, values, values, null, serverNames)));
+            // 调用，并断言：普通参数同源按数字绑定，数据库按数字比较，三行都匹配
+            values = ctx("r", Collections.singletonList("001"));
+            assertEquals(Arrays.asList(1, 2, 3), queryIds(connection, AjSqlTemplate.parse(template, url, values, values, null)));
         }
     }
 

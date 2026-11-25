@@ -22,6 +22,7 @@ import cn.iocoder.yudao.module.report.dal.mysql.ajreport.dashboard.AjDashboardMa
 import cn.iocoder.yudao.module.report.dal.mysql.ajreport.dashboard.AjDashboardWidgetMapper;
 import cn.iocoder.yudao.module.report.dal.mysql.ajreport.report.AjReportMapper;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.dashboard.AjDashboardImageUtils;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.web.AjServletUtils;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.AjDataSetService;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.bo.AjDataSetDefinitionBO;
 import cn.iocoder.yudao.module.report.service.ajreport.report.AjReportServiceImpl;
@@ -653,6 +654,24 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         both.setEndTime("2024-01-02 00:00:00");
         // 调用，并断言：以 contextData 的 01-01 到 01-03 为准，共 3 个点
         assertEquals(3, dashboardService.getChartDataList(both).size());
+    }
+
+    @Test
+    public void testGetChartDataListForShare_executesAsShare() {
+        // mock 方法：数据集取数时记下是否在执行匿名分享的取数
+        List<Boolean> shareFlags = new ArrayList<>();
+        when(dataSetService.getDataSetDataPage(eq("t1"), any())).thenAnswer(invocation -> {
+            shareFlags.add(AjServletUtils.isShareExecution());
+            return new PageResult<>(new ArrayList<JSONObject>(), 0L);
+        });
+
+        // 调用：匿名分享取数，再后台取数
+        dashboardService.getChartDataListForShare(timeLineReq("xAxis-day", null, null));
+        dashboardService.getChartDataList(timeLineReq("xAxis-day", null, null));
+
+        // 断言：匿名分享的取数按匿名执行，结束后恢复，随后的后台取数不受影响
+        assertEquals(Arrays.asList(true, false), shareFlags);
+        assertFalse(AjServletUtils.isShareExecution());
     }
 
     @Test

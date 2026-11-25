@@ -452,6 +452,38 @@ public class AjScriptExecutorTest {
     }
 
     @Test
+    public void testTransformParams_groovyPrimitiveArray() {
+        // 准备参数：Groovy 返回基本类型数组 int[]，同 Object[] 作为简单值的数组
+        String script = "import cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjGroovyHandler\n"
+                + "import com.alibaba.fastjson.JSONObject\n"
+                + "class P implements AjGroovyHandler {\n"
+                + "  List<JSONObject> transform(List<JSONObject> data) {\n"
+                + "    data[0].put('ids', [1, 2] as int[]); data[0].put('names', ['a', 'b'] as String[]); data\n"
+                + "  }\n"
+                + "}";
+
+        // 调用
+        Map<String, Object> result = executor.transformParams(true, script, params());
+
+        // 断言
+        assertEquals(Arrays.asList(1, 2), result.get("ids"));
+        assertEquals(Arrays.asList("a", "b"), result.get("names"));
+    }
+
+    @Test
+    public void testToParamValue_arrays() {
+        // 调用，并断言：基本类型数组、Object[] 转成 List
+        assertEquals(Arrays.asList(1L, 2L), AjScriptExecutor.toParamValue(new long[]{1L, 2L}));
+        assertEquals(Arrays.asList(true, false), AjScriptExecutor.toParamValue(new boolean[]{true, false}));
+        assertEquals(Arrays.asList("a", null), AjScriptExecutor.toParamValue(new Object[]{"a", null}));
+        // 调用，并断言：嵌套数组（含基本类型数组的数组）、对象数组不是简单值的数组
+        assertFalse(AjScriptExecutor.toParamValue(new int[][]{{1}}) instanceof List);
+        assertFalse(AjScriptExecutor.toParamValue(new Object[]{new int[]{1}}) instanceof List);
+        assertFalse(AjScriptExecutor.toParamValue(Collections.singletonList(Collections.singletonList(1))) instanceof List);
+        assertFalse(AjScriptExecutor.toParamValue(new Object[]{new Object()}) instanceof List);
+    }
+
+    @Test
     public void testTransformParams_emptyResultKeepsParams() {
         // 调用，并断言：没有返回行时参数不变
         Map<String, Object> result = executor.transformParams(false, "function dataTransform(data) { return []; }",

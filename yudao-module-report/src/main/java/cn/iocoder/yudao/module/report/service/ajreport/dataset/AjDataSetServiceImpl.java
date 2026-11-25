@@ -155,7 +155,7 @@ public class AjDataSetServiceImpl implements AjDataSetService {
      */
     public static final String LOGIN_ROLE_CODES = "loginRoleCodes";
     /**
-     * 登录用户变量的参数名：取数时由服务端写入，请求参数、参数默认值、前置处理、校验脚本都不能改写
+     * 登录用户变量的参数名：关系型数据源取数时由服务端写入，请求参数、参数默认值、前置处理、校验脚本都不能改写
      */
     static final Set<String> LOGIN_PARAM_NAMES = Collections.unmodifiableSet(new LinkedHashSet<>(
             Arrays.asList(LOGIN_USER_ID, LOGIN_USERNAME, LOGIN_NICKNAME, LOGIN_ROLE_CODES)));
@@ -329,6 +329,8 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         if (containsScript(params, transforms)) {
             requireScriptPermission();
         }
+        // 1.3 校验转换的执行阶段：库里的数据可能绕过了保存时的校验，同保存时报错，不带着坏值写入
+        validateTransformStages(transforms);
 
         // 2.1 复制数据集：版本号由数据库默认值重置为 0，审计字段由宿主按当前用户填充
         AjDataSetDO copy = BeanUtils.toBean(source, AjDataSetDO.class, o -> o.setId(null).setVersion(null)
@@ -823,7 +825,7 @@ public class AjDataSetServiceImpl implements AjDataSetService {
 
     /**
      * 取数流程，同源：参数校验 → 参数替换 → 按数据源类型执行 → 数据转换；正式取数、测试预览共用。
-     * 在源的基础上增加（参考 AJ-Report Pro）：参数校验前执行前置处理；写入登录用户变量
+     * 在源的基础上增加（参考 AJ-Report Pro）：参数校验前执行前置处理；关系型数据源写入登录用户变量
      *
      * @param setCode     数据集编码，传给 JS 参数校验；测试预览时为 null
      * @param transforms  数据转换，已按执行顺序排列；按执行阶段分为前置处理、后置转换
@@ -834,41 +836,42 @@ public class AjDataSetServiceImpl implements AjDataSetService {
                                         List<AjDataSetSaveReqVO.Param> params, List<AjDataSetSaveReqVO.Transform> transforms,
                                         Map<String, Object> contextData, boolean preview) {
         validateSetType(StrUtil.blankToDefault(setType, AjDataSetTypeEnum.SQL.getType()));
-        // 1.1 查询参数：预览时没有调用方参数，取示例值；登录用户变量以服务端为准，覆盖请求里同名的参数
-        Map<String, Object> loginParams = buildLoginParams();
+        // 1.1 数据源：HTTP 数据集不需要数据源，其余按数据源类型执行
+        boolean http = AjDataSetTypeEnum.HTTP.getType().equals(setType);
+        AjDataSourceDO dataSource = http ? null : dataSourceService.getRequiredDataSourceByCode(sourceCode);
+        AjDataSourceTypeEnum type = http ? null : AjDataSourceTypeEnum.of(dataSource.getType());
+        if (!http && type == null) {
+            throw exception(AJ_DATA_SOURCE_TYPE_NOT_SUPPORTED, dataSource.getType());
+        }
+        // 1.2 查询参数：预览时没有调用方参数，取示例值。登录用户变量只用于关系型数据源的 SQL 绑定，以服务端为准，
+        // 覆盖请求里同名的参数；HTTP、Elasticsearch SQL 的请求发往配置的外部服务，不写入登录身份，同名参数照旧按请求参数替换
+        Map<String, Object> loginParams = type != null && type.isJdbc() ? buildLoginParams() : Collections.emptyMap();
         Map<String, Object> context = new LinkedHashMap<>(preview ? buildSampleContext(params) : contextData);
         context.putAll(loginParams);
-        // 1.2 前置处理：按排序执行，改写查询参数
+        // 1.3 前置处理：按排序执行，改写查询参数
         context = transformBefore(filterList(transforms, transform -> AjDataSetTransformStageEnum.isBefore(transform.getStage())),
                 context, loginParams);
-        // 1.3 校验参数（JS 校验规则）。另记下校验前的原始值，SQL 片段里的占位符使用；
+        // 1.4 校验参数（JS 校验规则）。另记下校验前的原始值，SQL 片段里的占位符使用；
         // 登录用户变量不会成为 SQL 片段，也不采用校验脚本的替换值
         Map<String, Object> rawContext = new HashMap<>(context);
-        Set<String> fragmentNames = verifyParams(setCode, params, context);
+        Set<String> fragmentNames = verifyParams(setCode, params, context, preview);
         fragmentNames.removeAll(LOGIN_PARAM_NAMES);
         context.putAll(loginParams);
 
         // 2. 参数替换并执行
         PageResult<JSONObject> result;
-        if (AjDataSetTypeEnum.HTTP.getType().equals(setType)) {
+        if (http) {
             // HTTP 数据集不需要数据源：请求信息在 query 的 JSON 里（同源：把请求信息塞进数据源配置，请求体取其中的 body）
             AjHttpRequestConfig config = parseHttpDataSetConfig(query);
             String body = StrUtil.blankToDefault(config.getBody(), "{}");
             result = executeHttp(AjDataSourceTypeEnum.HTTP.getType(), config.getApiUrl(),
                     config.getMethod(), config.getHeader(), body, context, false);
+        } else if (type.isJdbc()) {
+            result = executeRelationalDb(dataSource, type, query, context, rawContext, fragmentNames);
         } else {
-            AjDataSourceDO dataSource = dataSourceService.getRequiredDataSourceByCode(sourceCode);
-            AjDataSourceTypeEnum type = AjDataSourceTypeEnum.of(dataSource.getType());
-            if (type == null) {
-                throw exception(AJ_DATA_SOURCE_TYPE_NOT_SUPPORTED, dataSource.getType());
-            }
-            if (type.isJdbc()) {
-                result = executeRelationalDb(dataSource, type, query, context, rawContext, fragmentNames);
-            } else {
-                AjHttpRequestConfig config = dataSourceService.resolveHttpConfig(dataSource);
-                result = executeHttp(type.getType(), config.getApiUrl(), config.getMethod(),
-                        config.getHeader(), query, context, type == AjDataSourceTypeEnum.ELASTIC_SEARCH_SQL);
-            }
+            AjHttpRequestConfig config = dataSourceService.resolveHttpConfig(dataSource);
+            result = executeHttp(type.getType(), config.getApiUrl(), config.getMethod(),
+                    config.getHeader(), query, context, type == AjDataSourceTypeEnum.ELASTIC_SEARCH_SQL);
         }
 
         // 3. 数据转换（后置）
@@ -909,11 +912,13 @@ public class AjDataSetServiceImpl implements AjDataSetService {
     /**
      * 登录用户变量：当前管理后台登录用户的编号、账号、昵称、已开启角色的角色标识，复用宿主的用户、角色服务（角色走缓存）。
      * 参考 AJ-Report Pro 的 ajReportUserId、ajReportUsername、ajReportNickName、ajReportRoles，按芋道的命名改为 login 前缀；
-     * 角色取稳定、可查询的 system_role.code 列表，不带角色对象
+     * 角色取稳定、可查询的 system_role.code 列表，不带角色对象。登录用户变量是 {@link AjSqlTemplate} 的服务端参数，
+     * 引号外原样绑定：角色标识 001、1 都是字符串，不按数字串转换。只写入关系型数据源的取数：HTTP 数据集、HTTP、
+     * Elasticsearch SQL 数据源的请求发往配置的外部服务，不带登录身份，见 {@link #execute}
      *
-     * 匿名分享（见 {@link AjServletUtils#isShareRequest()}）、没有登录用户、登录用户不是管理后台用户时：
+     * 匿名分享（见 {@link AjServletUtils#executeAsShare}）、没有登录用户、登录用户不是管理后台用户时：
      * 编号、账号、昵称为 null，角色为空列表。按 {@link AjSqlTemplate} 的规则，引号外的 ${loginUserId} 为 NULL、
-     * in (${loginRoleCodes}) 为 in (NULL)；登录用户变量是可空参数，只由它组成的 '${loginUsername}' 也写成 NULL，
+     * in (${loginRoleCodes}) 为 in (NULL)；只由登录用户变量组成的 '${loginUsername}' 也写成 NULL，
      * 比较都不成立，查不到数据；与其他文字写在同一个引号里时（如 '%${loginUsername}%'）同其他参数，拼入文本 "null"
      *
      * @return 参数名 → 值，各个值不可修改
@@ -926,7 +931,7 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         params.put(LOGIN_NICKNAME, null);
         params.put(LOGIN_ROLE_CODES, Collections.emptyList());
         // 2. 匿名分享不采用请求里碰巧带着的宿主登录身份；只认管理后台用户
-        if (AjServletUtils.isShareRequest()) {
+        if (AjServletUtils.isShareExecution()) {
             return params;
         }
         LoginUser loginUser = SecurityFrameworkUtils.getLoginUser();
@@ -962,23 +967,26 @@ public class AjDataSetServiceImpl implements AjDataSetService {
 
     /**
      * 参数校验，同源 DataSetParamServiceImpl#verification：
-     * 1. contextData 不为 null：参数值取 contextData（缺省为空串）写入示例值
+     * 1. contextData 不为 null：参数值取 contextData（缺省为空串）写入示例值。测试预览缺省时保持 null：
+     *    同源 testTransform 直接校验示例项，区分 null 与空串；参数值取 contextData，前置处理改写后的值同样校验
      * 2. 只有校验规则非空的参数会调用 JS 校验，脚本的入参是完整的参数对象（同源 DataSetParamDto）；
      *    返回 false 校验不通过；返回字符串则替换参数值（写回 contextData 和示例值）
      * 3. 源对返回 null 会抛空指针，这里按校验不通过处理
      *
+     * @param preview 是否测试预览
      * @return SQL 片段参数的参数名：类型声明为 sql、且参数值被校验脚本的返回值替换，见 {@link AjSqlTemplate}
      */
-    private Set<String> verifyParams(String setCode, List<AjDataSetSaveReqVO.Param> params, Map<String, Object> contextData) {
+    private Set<String> verifyParams(String setCode, List<AjDataSetSaveReqVO.Param> params, Map<String, Object> contextData,
+                                     boolean preview) {
         Set<String> fragmentNames = new HashSet<>();
         if (CollUtil.isEmpty(params)) {
             return fragmentNames;
         }
         for (AjDataSetSaveReqVO.Param param : params) {
-            // 1. 有调用方参数时，参数值取调用方传入的（缺省为空串）；预览时保持示例值
+            // 1. 参数值取查询参数（已经过前置处理）：正式取数缺省为空串；预览缺省保持 null
             if (contextData != null) {
                 Object value = contextData.get(param.getName());
-                param.setSampleValue(value == null ? "" : value.toString());
+                param.setSampleValue(value != null ? value.toString() : preview ? null : "");
             }
             // 2. 没有校验规则的参数不校验
             if (StrUtil.isBlank(param.getValidationScript())) {

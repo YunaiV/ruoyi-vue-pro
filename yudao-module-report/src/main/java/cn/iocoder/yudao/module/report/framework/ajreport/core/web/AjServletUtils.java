@@ -2,10 +2,9 @@ package cn.iocoder.yudao.module.report.framework.ajreport.core.web;
 
 import cn.iocoder.yudao.framework.common.util.http.HttpUtils;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.web.context.request.RequestAttributes;
-import org.springframework.web.context.request.RequestContextHolder;
 
 import java.io.IOException;
+import java.util.function.Supplier;
 
 /**
  * AJ 报表的 Servlet 工具类
@@ -15,28 +14,35 @@ import java.io.IOException;
 public final class AjServletUtils {
 
     /**
-     * 请求属性：本次请求是匿名分享访问，见 {@link #markShareRequest()}
+     * 当前线程正在执行匿名分享的取数，见 {@link #executeAsShare(Supplier)}
      */
-    private static final String SHARE_REQUEST_ATTRIBUTE = AjServletUtils.class.getName() + ".SHARE_REQUEST";
+    private static final ThreadLocal<Boolean> SHARE_EXECUTION = new ThreadLocal<>();
 
     /**
-     * 标记本次请求是匿名分享访问：分享接口校验访问令牌时调用，随请求结束失效。
-     * 取数时据此不采用请求里碰巧带着的宿主登录身份（分享接口 PermitAll，带着管理后台的令牌访问时宿主仍会解析出登录用户）
+     * 按匿名分享访问执行：匿名分享的 ForShare 服务方法（Excel 预览、导出，大屏取数）用它包住取数，执行完恢复。
+     * 取数时据此不采用线程里碰巧带着的宿主登录身份（分享接口 PermitAll，带着管理后台的令牌访问时宿主仍会解析出登录用户）；
+     * 按线程标记，不依赖请求上下文，直接调用服务时同样生效
+     *
+     * @param supplier 取数
+     * @return 取数结果
      */
-    public static void markShareRequest() {
-        RequestAttributes attributes = RequestContextHolder.getRequestAttributes();
-        if (attributes != null) {
-            attributes.setAttribute(SHARE_REQUEST_ATTRIBUTE, Boolean.TRUE, RequestAttributes.SCOPE_REQUEST);
+    public static <T> T executeAsShare(Supplier<T> supplier) {
+        if (Boolean.TRUE.equals(SHARE_EXECUTION.get())) {
+            return supplier.get();
+        }
+        SHARE_EXECUTION.set(Boolean.TRUE);
+        try {
+            return supplier.get();
+        } finally {
+            SHARE_EXECUTION.remove();
         }
     }
 
     /**
-     * 本次请求是否匿名分享访问，见 {@link #markShareRequest()}
+     * 当前是否在执行匿名分享的取数，见 {@link #executeAsShare(Supplier)}
      */
-    public static boolean isShareRequest() {
-        RequestAttributes attributes = RequestContextHolder.getRequestAttributes();
-        return attributes != null
-                && Boolean.TRUE.equals(attributes.getAttribute(SHARE_REQUEST_ATTRIBUTE, RequestAttributes.SCOPE_REQUEST));
+    public static boolean isShareExecution() {
+        return Boolean.TRUE.equals(SHARE_EXECUTION.get());
     }
 
     /**

@@ -762,10 +762,13 @@ public class AjJdbcManagerTest extends BaseMockitoUnitTest {
         when(metaData.getColumnType(1)).thenReturn(AjJdbcManager.ORACLE_TIMESTAMPTZ);
         when(metaData.getColumnType(2)).thenReturn(AjJdbcManager.ORACLE_TIMESTAMPLTZ);
         when(metaData.getColumnType(3)).thenReturn(Types.VARCHAR);
+        when(rs.findColumn("TZ")).thenReturn(1);
+        when(rs.findColumn("LTZ")).thenReturn(2);
+        when(rs.findColumn("NAME")).thenReturn(3);
         when(rs.next()).thenReturn(true, false);
         Timestamp time = Timestamp.from(Instant.parse("2024-02-29T05:06:07Z"));
-        when(rs.getTimestamp("TZ")).thenReturn(time);
-        when(rs.getTimestamp("LTZ")).thenReturn(time);
+        when(rs.getTimestamp(1)).thenReturn(time);
+        when(rs.getTimestamp(2)).thenReturn(time);
         when(rs.getObject("NAME")).thenReturn("华东");
 
         // 调用
@@ -777,6 +780,78 @@ public class AjJdbcManagerTest extends BaseMockitoUnitTest {
         assertEquals("华东", rows.get(0).get("NAME"));
         verify(rs, never()).getObject("TZ");
         verify(rs, never()).getObject("LTZ");
+    }
+
+    @Test
+    public void testReadRows_duplicateLabelFirstColumnNotTimeZone() throws SQLException {
+        // 准备参数：两列同名 X，第一列是字符串，第二列是 Oracle TIMESTAMP WITH TIME ZONE。JDBC Mock，未连接真实 Oracle
+        ResultSet rs = mock(ResultSet.class);
+        ResultSetMetaData metaData = mock(ResultSetMetaData.class);
+        when(rs.getMetaData()).thenReturn(metaData);
+        when(metaData.getColumnCount()).thenReturn(2);
+        when(metaData.getColumnLabel(1)).thenReturn("X");
+        when(metaData.getColumnLabel(2)).thenReturn("X");
+        when(metaData.getColumnType(1)).thenReturn(Types.VARCHAR);
+        when(metaData.getColumnType(2)).thenReturn(AjJdbcManager.ORACLE_TIMESTAMPTZ);
+        when(rs.findColumn("X")).thenReturn(1);
+        when(rs.next()).thenReturn(true, true, false);
+        // 同名列按列名取值时，驱动在同一行里都返回第一列的值；每行按列名取两次
+        when(rs.getObject("X")).thenReturn("华东", "华东", "华南", "华南");
+
+        // 调用
+        List<JSONObject> rows = AjJdbcManager.readRows(rs, 0);
+
+        // 断言：同源按列名取第一列的值；第一列不是时间，不对它调用 getTimestamp；列名只在读行前定位一次
+        assertEquals(2, rows.size());
+        assertEquals("华东", rows.get(0).get("X"));
+        assertEquals("华南", rows.get(1).get("X"));
+        verify(rs, never()).getTimestamp(anyInt());
+        verify(rs, never()).getTimestamp(anyString());
+        verify(rs, times(2)).findColumn("X");
+    }
+
+    @Test
+    public void testReadRows_withoutTimeZoneColumnNoFindColumn() throws SQLException {
+        // 准备参数：普通列，其中一列列名为空
+        ResultSet rs = mock(ResultSet.class);
+        ResultSetMetaData metaData = mock(ResultSetMetaData.class);
+        when(rs.getMetaData()).thenReturn(metaData);
+        when(metaData.getColumnCount()).thenReturn(2);
+        when(metaData.getColumnLabel(1)).thenReturn("NAME");
+        when(metaData.getColumnLabel(2)).thenReturn("");
+        when(metaData.getColumnType(1)).thenReturn(Types.VARCHAR);
+        when(metaData.getColumnType(2)).thenReturn(Types.INTEGER);
+        when(rs.next()).thenReturn(true, false);
+        when(rs.getObject("NAME")).thenReturn("华东");
+        when(rs.getObject(2)).thenReturn(7);
+
+        // 调用
+        List<JSONObject> rows = AjJdbcManager.readRows(rs, 0);
+
+        // 断言：按列名取值，列名为空时按序号；没有带时区的列时不定位列
+        assertEquals("华东", rows.get(0).get("NAME"));
+        assertEquals(7, rows.get(0).get(""));
+        verify(rs, never()).findColumn(anyString());
+    }
+
+    @Test
+    public void testReadRows_timeZoneWithEmptyLabel() throws SQLException {
+        // 准备参数：Oracle TIMESTAMP WITH TIME ZONE 列，列名为空
+        ResultSet rs = mock(ResultSet.class);
+        ResultSetMetaData metaData = mock(ResultSetMetaData.class);
+        when(rs.getMetaData()).thenReturn(metaData);
+        when(metaData.getColumnCount()).thenReturn(1);
+        when(metaData.getColumnLabel(1)).thenReturn("");
+        when(metaData.getColumnType(1)).thenReturn(AjJdbcManager.ORACLE_TIMESTAMPTZ);
+        when(rs.next()).thenReturn(true, false);
+        when(rs.getTimestamp(1)).thenReturn(Timestamp.from(Instant.parse("2024-02-29T05:06:07Z")));
+
+        // 调用
+        List<JSONObject> rows = AjJdbcManager.readRows(rs, 0);
+
+        // 断言：列名为空时按序号取，不按列名定位
+        assertEquals("2024-02-29 13:06:07", rows.get(0).get(""));
+        verify(rs, never()).findColumn(anyString());
     }
 
 }

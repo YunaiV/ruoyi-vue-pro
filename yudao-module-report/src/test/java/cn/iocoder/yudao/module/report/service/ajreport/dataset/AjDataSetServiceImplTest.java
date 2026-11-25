@@ -60,8 +60,6 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.NestedTestConfiguration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.web.context.request.RequestContextHolder;
-import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -3460,7 +3458,6 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         @AfterEach
         public void tearDown() {
             SecurityContextHolder.clearContext();
-            RequestContextHolder.resetRequestAttributes();
         }
 
         // ========== 准备 ==========
@@ -3568,6 +3565,47 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         }
 
         @Test
+        public void testPreview_paramVerification_nullSampleAndBeforeTransform() {
+            // mock 数据：cond 声明为 sql，校验脚本区分示例值 null 与空串，返回不同的 SQL 片段
+            useSource("mysql", "jdbc:mysql://h:3306/d");
+            grantPermissions(PermissionConstants.AJ_DATA_SET_SCRIPT);
+            String condScript = "function verification(data){ return data.sampleItem === null ? \"and status = '${status}'\""
+                    + " : data.sampleItem === '' ? \"and status <> '${status}'\" : false; }";
+
+            // 调用，并断言：没有前置处理时，示例值 null 交给校验脚本仍是 null，替换值作为 SQL 片段
+            dataSetService.testDataSet(previewReq("select id from biz_order where 1 = 1 ${cond}",
+                    previewParam("cond", "sql", null, condScript), previewParam("status", "string", "A", null)));
+            assertEquals("select id from biz_order where 1 = 1 and status = ?", executedSql.get(0));
+            assertEquals(Collections.singletonList("A"), executedArgs.get(0));
+            // 调用，并断言：示例值空串仍是空串
+            dataSetService.testDataSet(previewReq("select id from biz_order where 1 = 1 ${cond}",
+                    previewParam("cond", "sql", "", condScript), previewParam("status", "string", "A", null)));
+            assertEquals("select id from biz_order where 1 = 1 and status <> ?", executedSql.get(1));
+
+            // 调用：前置处理把 cond 改为空串、status 改为 B、ids 改为数组
+            AjDataSetTestReqVO reqVO = previewReq("select id from biz_order where id in (${ids}) ${cond}",
+                    previewParam("cond", "sql", null, condScript), previewParam("status", "string", "A", null),
+                    previewParam("ids", "string", "9", "function verification(data){ return data.sampleItem !== '9'; }"));
+            reqVO.setTransforms(new ArrayList<>(Collections.singletonList(transform("before", "js",
+                    "function dataTransform(data) { data[0].cond = ''; data[0].status = 'B'; data[0].ids = [1, 2]; return data; }"))));
+            dataSetService.testDataSet(reqVO);
+            // 断言：校验前置处理后的值；查询参数保持前置处理的类型（数组仍按 in 列表绑定），片段里的占位符取前置处理后的值
+            assertEquals("select id from biz_order where id in (?, ?) and status <> ?", executedSql.get(2));
+            assertEquals(Arrays.asList(1, 2, "B"), executedArgs.get(2));
+        }
+
+        private AjDataSetTestReqVO previewReq(String sql, AjDataSetSaveReqVO.Param... params) {
+            AjDataSetTestReqVO reqVO = new AjDataSetTestReqVO();
+            reqVO.setType("sql").setSourceCode("ds1").setQuery(sql).setParams(new ArrayList<>(Arrays.asList(params)));
+            return reqVO;
+        }
+
+        private AjDataSetSaveReqVO.Param previewParam(String name, String type, String sampleValue, String validationScript) {
+            return new AjDataSetSaveReqVO.Param().setName(name).setType(type).setSampleValue(sampleValue)
+                    .setValidationScript(validationScript);
+        }
+
+        @Test
         public void testBeforeTransform_stageValidation() {
             // 调用，并断言异常：字典只用于结果转换，不能前置
             assertServiceExceptionCode(() -> create(sqlReq("pre3", "select 1", transform("before", "dict", "{}"))),
@@ -3575,6 +3613,47 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
             // 调用，并断言：未指定阶段按后置存储
             create(sqlReq("pre4", "select 1", transform(null, "dict", "{}")));
             assertEquals(Collections.singletonList("after"), convertStages(dataSetTransformMapper.selectListBySetCode("pre4")));
+        }
+
+        @Test
+        public void testTransformStage_blankIsNullAndInvalidRejected() {
+            // 调用，并断言：空白阶段在 VO 里统一为 null（setter、JSON 反序列化都经过它），@InEnum 校验通过
+            Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
+            for (String blank : new String[]{null, "", "  "}) {
+                AjDataSetSaveReqVO.Transform transform = transform(blank, "dict", "{}");
+                assertNull(transform.getStage());
+                assertTrue(validator.validate(transform).isEmpty());
+            }
+            assertNull(JsonUtils.parseObject("{\"type\":\"dict\",\"stage\":\" \"}", AjDataSetSaveReqVO.Transform.class).getStage());
+            // 调用，并断言：非空白的非法值仍由 @InEnum 拒绝，service 同样报错
+            assertFalse(validator.validate(transform("middle", "dict", "{}")).isEmpty());
+            assertServiceExceptionCode(() -> create(sqlReq("stage1", "select 1", transform("middle", "dict", "{}"))),
+                    AJ_DATA_SET_TRANSFORM_STAGE_INVALID);
+            // 调用，并断言：空白阶段按后置存储
+            create(sqlReq("stage2", "select 1", transform("", "dict", "{}"), transform(" ", "dict", "{}")));
+            assertEquals(Arrays.asList("after", "after"), convertStages(dataSetTransformMapper.selectListBySetCode("stage2")));
+        }
+
+        @Test
+        public void testCopyDataSet_transformStageValidated() {
+            // mock 数据：数据集 stage3 的转换在库里被改成非法阶段（绕过保存时的校验）
+            Long id = create(sqlReq("stage3", "select 1", transform("after", "dict", "{}")));
+            for (AjDataSetTransformDO transform : dataSetTransformMapper.selectListBySetCode("stage3")) {
+                dataSetTransformMapper.updateById(new AjDataSetTransformDO().setId(transform.getId()).setStage("middle"));
+            }
+            AjDataSetCopyReqVO copyReq = new AjDataSetCopyReqVO();
+            copyReq.setId(id).setCode("stage3_copy").setName("副本");
+
+            // 调用，并断言异常：同保存时报执行阶段不合法，不写入副本
+            assertServiceExceptionCode(() -> dataSetService.copyDataSet(copyReq), AJ_DATA_SET_TRANSFORM_STAGE_INVALID);
+            assertTrue(dataSetTransformMapper.selectListBySetCode("stage3_copy").isEmpty());
+
+            // 调用，并断言：库里的阶段为空串（旧数据）时按后置复制
+            for (AjDataSetTransformDO transform : dataSetTransformMapper.selectListBySetCode("stage3")) {
+                dataSetTransformMapper.updateById(new AjDataSetTransformDO().setId(transform.getId()).setStage(""));
+            }
+            dataSetService.copyDataSet(copyReq);
+            assertEquals(Collections.singletonList("after"), convertStages(dataSetTransformMapper.selectListBySetCode("stage3_copy")));
         }
 
         @Test
@@ -3658,6 +3737,76 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
             assertEquals(Arrays.asList(102L, "bob", "鲍勃", "finance", "sales"), executedArgs.get(1));
         }
 
+        @SuppressWarnings("unchecked")
+        @Test
+        public void testLoginParams_notSentToHttpDataSet() {
+            // mock 数据：HTTP 数据集的地址、请求头、请求体都引用与登录用户变量同名的参数；当前是登录的管理后台用户
+            create(httpReq("login9", httpConfig("http://api.example.com/x?uid=${loginUserId}", "POST",
+                    "{\"X-User\":\"${loginUsername}\"}", "{\"roles\":\"${loginRoleCodes}\",\"nick\":\"${loginNickname}\"}")));
+            login(101L, "alice", "爱丽丝", "admin");
+            when(httpExecutor.execute(anyString(), anyString(), any(), any())).thenReturn(jsonBody("[]"));
+
+            // 调用：同名参数由请求传入
+            dataSetService.getDataSetDataPage("login9", context("loginUserId", "7", "loginUsername", "bob",
+                    "loginRoleCodes", "r1", "loginNickname", "n"));
+
+            // 断言：同名参数照旧按请求参数替换，请求里没有登录用户的身份，也不查询登录用户
+            ArgumentCaptor<Map<String, String>> headers = ArgumentCaptor.forClass(Map.class);
+            verify(httpExecutor).execute(eq("http://api.example.com/x?uid=7"), eq("POST"), headers.capture(),
+                    eq("{\"roles\":\"r1\",\"nick\":\"n\"}"));
+            assertEquals(Collections.singletonMap("X-User", "bob"), headers.getValue());
+            // 调用，并断言：没有传同名参数时同源替换成文本 null（同其他缺省参数），不用登录身份补上
+            dataSetService.getDataSetDataPage("login9", context());
+            verify(httpExecutor).execute(eq("http://api.example.com/x?uid=null"), eq("POST"), headers.capture(),
+                    eq("{\"roles\":\"null\",\"nick\":\"null\"}"));
+            assertEquals(Collections.singletonMap("X-User", "null"), headers.getValue());
+            verifyNoInteractions(adminUserApi, permissionApi);
+        }
+
+        @SuppressWarnings("unchecked")
+        @Test
+        public void testLoginParams_notSentToElasticsearchSql() {
+            // mock 数据：Elasticsearch SQL 数据源，请求头、查询都引用与登录用户变量同名的参数；当前是登录的管理后台用户
+            AjDataSourceDO source = new AjDataSourceDO().setCode("ds1").setName("ES").setType("elasticsearch_sql");
+            source.setId(1L);
+            when(dataSourceService.getRequiredDataSourceByCode("ds1")).thenReturn(source);
+            JSONObject config = new JSONObject(true);
+            config.put("apiUrl", "http://es.example.com:9200/_sql");
+            config.put("method", "POST");
+            config.put("header", "{\"X-User\":\"${loginUsername}\"}");
+            config.put("body", "{}");
+            when(dataSourceService.resolveHttpConfig(source)).thenReturn(AjHttpRequestConfig.of(config));
+            when(httpExecutor.execute(anyString(), anyString(), any(), any(), eq(JSONObject.class)))
+                    .thenReturn(jsonBody("{\"columns\":[],\"rows\":[]}", JSONObject.class));
+            create(sqlReq("login10", "{\"query\":\"select a from t where owner = '${loginUsername}' and uid = ${loginUserId}\"}"));
+            login(101L, "alice", "爱丽丝", "admin");
+
+            // 调用
+            dataSetService.getDataSetDataPage("login10", context("loginUsername", "bob", "loginUserId", "7"));
+
+            // 断言：查询、请求头按请求参数文本替换（同源），没有登录用户的身份
+            ArgumentCaptor<Map<String, String>> headers = ArgumentCaptor.forClass(Map.class);
+            verify(httpExecutor).execute(eq("http://es.example.com:9200/_sql"), eq("POST"), headers.capture(),
+                    eq("{\"query\":\"select a from t where owner = 'bob' and uid = 7\"}"), eq(JSONObject.class));
+            assertEquals(Collections.singletonMap("X-User", "bob"), headers.getValue());
+            verifyNoInteractions(adminUserApi, permissionApi);
+        }
+
+        @Test
+        public void testLoginParams_roleCodesBoundAsStrings() {
+            // mock 数据：角色标识是数字形式的字符串
+            useSource("postgresql", "jdbc:postgresql://h:5432/d");
+            create(sqlReq("login8", "select id from biz_order where role_code in (${loginRoleCodes})"));
+            login(101L, "alice", "爱丽丝", "1", "001");
+
+            // 调用
+            dataSetService.getDataSetDataPage("login8", context());
+
+            // 断言：按字符串原样绑定，001 与 1 是两个不同的标识
+            assertEquals("select id from biz_order where role_code in (?, ?)", executedSql.get(0));
+            assertEquals(Arrays.asList("001", "1"), executedArgs.get(0));
+        }
+
         @Test
         public void testLoginParams_notOverriddenByBeforeTransform() {
             // mock 数据：前置处理想改写登录用户变量
@@ -3675,15 +3824,14 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
 
         @Test
         public void testLoginParams_anonymousShare() {
-            // mock 数据：请求带着宿主的登录身份，但标记为匿名分享访问；请求里伪造了登录用户变量
+            // mock 数据：线程带着宿主的登录身份，按匿名分享执行取数；请求里伪造了登录用户变量
             useSource("mysql", "jdbc:mysql://h:3306/d");
             create(sqlReq("login3", LOGIN_SQL));
             login(101L, "alice", "爱丽丝", "report_viewer");
-            RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(new MockHttpServletRequest()));
-            AjServletUtils.markShareRequest();
 
             // 调用
-            dataSetService.getDataSetDataPage("login3", context("loginUserId", 101, "loginUsername", "alice", "loginRoleCodes", "report_viewer"));
+            AjServletUtils.executeAsShare(() -> dataSetService.getDataSetDataPage("login3",
+                    context("loginUserId", 101, "loginUsername", "alice", "loginRoleCodes", "report_viewer")));
 
             // 断言：约定为匿名：编号为 NULL、角色为 in (NULL)；只由登录变量组成的引号也是 NULL，不是文本 "null"；比较都不成立；不查宿主用户
             assertEquals("select id from biz_order where owner_id = NULL and owner = NULL and owner_name = NULL and role_code in (NULL)",
@@ -3691,18 +3839,21 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
             assertEquals(Collections.emptyList(), executedArgs.get(0));
             verify(adminUserApi, never()).getUser(anyLong());
             verify(permissionApi, never()).getEnabledUserRoleCodeList(anyLong());
+
+            // 调用，并断言：同一线程随后的后台取数恢复按登录用户取数
+            assertFalse(AjServletUtils.isShareExecution());
+            dataSetService.getDataSetDataPage("login3", context());
+            assertEquals(Arrays.asList(101L, "alice", "爱丽丝", "report_viewer"), executedArgs.get(1));
         }
 
         @Test
         public void testLoginParams_anonymousShareWithoutToken() {
-            // mock 数据：匿名分享访问，请求不带宿主的登录身份
+            // mock 数据：匿名分享取数，线程不带宿主的登录身份
             useSource("mysql", "jdbc:mysql://h:3306/d");
             create(sqlReq("login5", LOGIN_SQL));
-            RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(new MockHttpServletRequest()));
-            AjServletUtils.markShareRequest();
 
             // 调用
-            dataSetService.getDataSetDataPage("login5", context());
+            AjServletUtils.executeAsShare(() -> dataSetService.getDataSetDataPage("login5", context()));
 
             // 断言：同带登录身份的匿名分享
             assertEquals("select id from biz_order where owner_id = NULL and owner = NULL and owner_name = NULL and role_code in (NULL)",
@@ -3716,11 +3867,9 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
             useSource("mysql", "jdbc:mysql://h:3306/d");
             create(sqlReq("login6", "select id from biz_order where owner = '${loginUsername}'"
                     + " and remark like '%${loginNickname}%' and status = '${status}'"));
-            RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(new MockHttpServletRequest()));
-            AjServletUtils.markShareRequest();
 
             // 调用
-            dataSetService.getDataSetDataPage("login6", context());
+            AjServletUtils.executeAsShare(() -> dataSetService.getDataSetDataPage("login6", context()));
 
             // 断言：只有完全由登录变量组成的引号写成 NULL；混写的登录变量、普通参数仍按原约定拼入文本 "null"
             assertEquals("select id from biz_order where owner = NULL and remark like ? and status = ?", executedSql.get(0));
@@ -3788,13 +3937,13 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
             create(sqlReq("page2", "select id from biz_order where status = '${status}' order by id"));
 
             // 调用
-            dataSetService.getDataSetDataPage("page2", context("status", "A", "pageNo", "2", "pageSize", "5"));
+            dataSetService.getDataSetDataPage("page2", context("status", "A", "pageNo", "3", "pageSize", "4"));
 
             // 断言：表别名前不写 as；OFFSET ? ROWS FETCH NEXT ? ROWS ONLY 先偏移量后条数
             assertEquals("select count(1) as count from (select id from biz_order where status = ? order by id\n) gaeaExecute",
                     executedSql.get(0));
             assertEquals("select id from biz_order where status = ? order by id\n OFFSET ? ROWS FETCH NEXT ? ROWS ONLY", executedSql.get(1));
-            assertEquals(Arrays.asList("A", 5L, 5L), executedArgs.get(1));
+            assertEquals(Arrays.asList("A", 8L, 4L), executedArgs.get(1));
         }
 
         @Test

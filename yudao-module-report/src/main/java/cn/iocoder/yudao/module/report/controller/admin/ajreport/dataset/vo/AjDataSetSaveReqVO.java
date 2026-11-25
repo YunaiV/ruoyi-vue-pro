@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.report.controller.admin.ajreport.dataset.vo;
 
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.report.enums.ajreport.dataset.AjDataSetTransformStageEnum;
@@ -143,6 +144,14 @@ public class AjDataSetSaveReqVO {
 
         @Schema(description = "排序；保存时按提交顺序从 1 重新编号", example = "1")
         private Integer sort;
+
+        /**
+         * 空白的执行阶段按未指定（null）处理，即后置；非空白的取值由 @InEnum 校验
+         */
+        public Transform setStage(String stage) {
+            this.stage = StrUtil.isBlank(stage) ? null : stage;
+            return this;
+        }
 
     }
 

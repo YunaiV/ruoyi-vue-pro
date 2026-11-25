@@ -472,9 +472,19 @@ public class AjJdbcManager {
         int columnCount = metaData.getColumnCount();
         List<String> columns = new ArrayList<>(columnCount);
         int[] columnTypes = new int[columnCount];
+        boolean timeZone = false;
         for (int i = 1; i <= columnCount; i++) {
             columns.add(metaData.getColumnLabel(i));
             columnTypes[i - 1] = metaData.getColumnType(i);
+            timeZone |= isOracleTimeZone(columnTypes[i - 1]);
+        }
+        // 有 Oracle 带时区的列时，按列名定位实际取值的列（列名重复时是第一列），按那一列的类型取值；只在读行之前定位一次
+        int[] valueIndexes = timeZone ? new int[columnCount] : null;
+        if (timeZone) {
+            for (int i = 1; i <= columnCount; i++) {
+                String label = columns.get(i - 1);
+                valueIndexes[i - 1] = StrUtil.isEmpty(label) ? i : rs.findColumn(label);
+            }
         }
         // 2. 逐行读取：读到第 maxRows + 1 行时报超限，不截断
         List<JSONObject> list = new ArrayList<>();
@@ -485,7 +495,7 @@ public class AjJdbcManager {
             JSONObject row = new JSONObject(true);
             for (int i = 1; i <= columnCount; i++) {
                 String label = columns.get(i - 1);
-                row.put(label, dealResult(readValue(rs, i, label, columnTypes[i - 1])));
+                row.put(label, dealResult(readValue(rs, i, label, columnTypes, valueIndexes)));
             }
             list.add(row);
         }
@@ -496,13 +506,25 @@ public class AjJdbcManager {
      * 读取一列的值：按列名 getObject（同 AJ-Report），列名为空时按序号取
      *
      * Oracle 官方驱动的 TIMESTAMP WITH (LOCAL) TIME ZONE 列，getObject 返回的 oracle.sql.TIMESTAMPTZ、TIMESTAMPLTZ
-     * 要带连接才能转换（源原样输出驱动对象），改用 getTimestamp 取同一时刻，再同其他时间格式化
+     * 要带连接才能转换（源原样输出驱动对象），改用 getTimestamp 取同一时刻，再同其他时间格式化。
+     * 是否带时区看按列名实际取值的那一列（列名重复时是第一列），不是当前序号的列
+     *
+     * @param columnTypes  各列的类型
+     * @param valueIndexes 按列名实际取值的列序号；没有带时区的列时为 null，不需要定位
      */
-    private static Object readValue(ResultSet rs, int index, String label, int columnType) throws SQLException {
-        if (columnType == ORACLE_TIMESTAMPTZ || columnType == ORACLE_TIMESTAMPLTZ) {
-            return StrUtil.isEmpty(label) ? rs.getTimestamp(index) : rs.getTimestamp(label);
+    private static Object readValue(ResultSet rs, int index, String label, int[] columnTypes, int[] valueIndexes)
+            throws SQLException {
+        if (valueIndexes != null) {
+            int valueIndex = valueIndexes[index - 1];
+            if (isOracleTimeZone(columnTypes[valueIndex - 1])) {
+                return rs.getTimestamp(valueIndex);
+            }
         }
         return StrUtil.isEmpty(label) ? rs.getObject(index) : rs.getObject(label);
+    }
+
+    private static boolean isOracleTimeZone(int columnType) {
+        return columnType == ORACLE_TIMESTAMPTZ || columnType == ORACLE_TIMESTAMPLTZ;
     }
 
     /**

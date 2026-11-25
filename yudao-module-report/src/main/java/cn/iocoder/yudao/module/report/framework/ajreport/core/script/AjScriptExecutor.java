@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.report.framework.ajreport.core.script;
 
+import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import com.alibaba.fastjson.JSONObject;
@@ -419,12 +420,44 @@ public class AjScriptExecutor {
     }
 
     /**
-     * 前置处理返回的参数值转成简单值：JS 的 undefined 为 null，JS 数组（Nashorn 以 Map 返回）、Java 数组、集合转成 List
+     * 前置处理返回的参数值转成简单值：JS 的 undefined 为 null，JS 数组（Nashorn 以 Map 返回）、Java 数组（含 Groovy 的 int[]
+     * 等基本类型数组）、集合转成 List；数组只取一层，元素是数组、对象的不支持
      *
      * @return 简单值或简单值的 List；不支持的值返回 {@link #INVALID_PARAM_VALUE}
      */
     static Object toParamValue(Object value) {
         // 1. 简单值
+        Object simpleValue = toSimpleValue(value);
+        if (simpleValue != INVALID_PARAM_VALUE) {
+            return simpleValue;
+        }
+        // 2. 数组：元素只能是简单值
+        Iterable<?> items = null;
+        if (value instanceof Iterable) {
+            items = (Iterable<?>) value;
+        } else if (ArrayUtil.isArray(value)) {
+            items = Arrays.asList(ArrayUtil.wrap(value));
+        } else if (value instanceof Map && isJsArray(value)) {
+            items = ((Map<?, ?>) value).values();
+        }
+        if (items == null) {
+            return INVALID_PARAM_VALUE;
+        }
+        List<Object> list = new ArrayList<>();
+        for (Object item : items) {
+            Object itemValue = toSimpleValue(item);
+            if (itemValue == INVALID_PARAM_VALUE) {
+                return INVALID_PARAM_VALUE;
+            }
+            list.add(itemValue);
+        }
+        return list;
+    }
+
+    /**
+     * 简单值：null（含 JS 的 undefined）、字符串、数字、布尔；其他返回 {@link #INVALID_PARAM_VALUE}
+     */
+    private static Object toSimpleValue(Object value) {
         if (value == null || isUndefined(value)) {
             return null;
         }
@@ -434,27 +467,7 @@ public class AjScriptExecutor {
         if (value instanceof CharSequence) {
             return value.toString();
         }
-        // 2. 数组：元素只能是简单值
-        Iterable<?> items = null;
-        if (value instanceof Iterable) {
-            items = (Iterable<?>) value;
-        } else if (value instanceof Object[]) {
-            items = Arrays.asList((Object[]) value);
-        } else if (value instanceof Map && isJsArray(value)) {
-            items = ((Map<?, ?>) value).values();
-        }
-        if (items == null) {
-            return INVALID_PARAM_VALUE;
-        }
-        List<Object> list = new ArrayList<>();
-        for (Object item : items) {
-            Object itemValue = toParamValue(item);
-            if (itemValue == INVALID_PARAM_VALUE || itemValue instanceof List) {
-                return INVALID_PARAM_VALUE;
-            }
-            list.add(itemValue);
-        }
-        return list;
+        return INVALID_PARAM_VALUE;
     }
 
     /**
