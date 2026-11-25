@@ -39,7 +39,7 @@ public class AjExcelRespVO {
     @Schema(description = "报表类型，取自报表目录，参见 AjReportTypeEnum 枚举", example = "excel")
     private String reportType;
 
-    @Schema(description = "数据总计：预览时为本次用到的各数据集的数据行数之和，其他接口为 0", example = "100")
+    @Schema(description = "数据总计，固定为 0：同 AJ-Report，预览不设置该值", example = "0")
     private long total;
 
     @Schema(description = "版本号，设计器保存时带回", example = "0")

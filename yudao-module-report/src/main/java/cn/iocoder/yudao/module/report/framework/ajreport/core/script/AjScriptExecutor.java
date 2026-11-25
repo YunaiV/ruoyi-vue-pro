@@ -41,12 +41,13 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_SCRIPT_
  *    源脚本里的旧接口 com.anjiplus...IGroovyHandler 在编译前替换成 {@link AjGroovyHandler}，旧脚本不用修改
  *
  * 与源的差异：
- * 1. JS 每次执行使用新的全局作用域（源的线程内引擎会残留上一个脚本定义的函数、变量） TODO @AI：需要对齐么？CANCEL：不对齐。
- *    同一线程先后执行不同数据集的脚本，源会让上一个脚本的同名函数、全局变量带到下一个，结果取决于执行顺序，还会把别的数据集的值带过去
- * 2. Groovy 编译结果按脚本文本缓存，最多 {@link #GROOVY_CACHE_SIZE} 个（源用一个共享的 GroovyClassLoader 不断编译） TODO @AI：需要对齐么？CANCEL：不对齐。
- *    源每次取数都重新编译、类只增不减，元空间持续增长；缓存加上限是资源保护，结果与源相同
- * 3. 失败统一抛 {@code AJ_SCRIPT_EXECUTE_ERROR}（源：JS 为 EXECUTE_JS_ERROR，Groovy 编译失败抛未处理的异常） TODO @AI：需要对齐么？CANCEL：不对齐。
- *    统一成业务错误码，前端按同一种提示展示脚本错误；源的 Groovy 编译失败是未处理异常，返回 500 和堆栈
+ * 1. JS 每次执行使用新的全局作用域（源的 JsEngineUtil 每个线程复用一个引擎，上一个脚本定义的函数、变量会留下）
+ *    为什么不对齐？同一线程先后执行不同数据集的脚本，源会把上一个脚本的同名函数、全局变量带到下一个，结果取决于执行顺序
+ * 2. Groovy 编译结果按脚本文本缓存，最多 {@link #GROOVY_CACHE_SIZE} 个（源用一个共享的 GroovyClassLoader，每次取数都重新编译）
+ *    为什么不对齐？缓存只省掉同一脚本的重复编译，转换结果与源相同
+ * 3. 失败统一抛 {@code AJ_SCRIPT_EXECUTE_ERROR}（源：JS 失败为 EXECUTE_JS_ERROR，Groovy 运行失败为 EXECUTE_GROOVY_ERROR，
+ *    Groovy 编译失败抛编译异常，由全局异常处理返回 code 500）
+ *    为什么不对齐？统一成业务错误码，前端按同一种提示展示脚本错误
  *
  * @author 芋道源码
  */

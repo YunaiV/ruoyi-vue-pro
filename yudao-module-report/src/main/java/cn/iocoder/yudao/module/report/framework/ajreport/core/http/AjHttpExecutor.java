@@ -1,12 +1,15 @@
 package cn.iocoder.yudao.module.report.framework.ajreport.core.http;
 
+import cn.hutool.core.io.IoUtil;
 import cn.hutool.core.util.CharUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperties;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.hc.client5.http.ConnectionKeepAliveStrategy;
 import org.apache.hc.client5.http.HttpRequestRetryStrategy;
-import org.apache.hc.client5.http.classic.methods.HttpUriRequestBase;
+import org.apache.hc.client5.http.RouteInfo;
+import org.apache.hc.client5.http.classic.ExecChain;
 import org.apache.hc.client5.http.config.ConnectionConfig;
 import org.apache.hc.client5.http.config.RequestConfig;
 import org.apache.hc.client5.http.impl.DefaultRedirectStrategy;
@@ -14,21 +17,38 @@ import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
 import org.apache.hc.client5.http.impl.classic.HttpClients;
 import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager;
 import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
+import org.apache.hc.client5.http.protocol.HttpClientContext;
 import org.apache.hc.client5.http.ssl.NoopHostnameVerifier;
 import org.apache.hc.client5.http.ssl.SSLConnectionSocketFactoryBuilder;
 import org.apache.hc.client5.http.ssl.TrustAllStrategy;
+import org.apache.hc.core5.http.ClassicHttpRequest;
+import org.apache.hc.core5.http.ClassicHttpResponse;
 import org.apache.hc.core5.http.ContentType;
-import org.apache.hc.core5.http.HttpEntity;
-import org.apache.hc.core5.http.HttpHeaders;
+import org.apache.hc.core5.http.HeaderElement;
+import org.apache.hc.core5.http.HeaderElements;
+import org.apache.hc.core5.http.HttpException;
 import org.apache.hc.core5.http.HttpRequest;
 import org.apache.hc.core5.http.HttpResponse;
 import org.apache.hc.core5.http.HttpStatus;
 import org.apache.hc.core5.http.io.entity.ByteArrayEntity;
+import org.apache.hc.core5.http.message.MessageSupport;
 import org.apache.hc.core5.http.protocol.HttpContext;
 import org.apache.hc.core5.ssl.SSLContexts;
 import org.apache.hc.core5.util.TimeValue;
 import org.apache.hc.core5.util.Timeout;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.InvalidMediaTypeException;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
+import org.springframework.http.converter.StringHttpMessageConverter;
+import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
+import org.springframework.web.client.RestTemplate;
 
 import javax.net.ssl.SSLException;
 import java.io.ByteArrayOutputStream;
@@ -39,7 +59,6 @@ import java.net.ConnectException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.UnknownHostException;
-import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.util.*;
@@ -49,23 +68,35 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.*;
 
 /**
  * AJ-Report 的 HTTP 请求：HTTP 数据源、HTTP 数据集、Elasticsearch SQL，移植自 AJ-Report 的 DataSourceServiceImpl、
- * HttpClientConfig（RestTemplate + HttpClient 4 连接池），行为对齐如下（配置项 yudao.report.ajreport.http）：
+ * HttpClientConfig（RestTemplate + HttpClient 4 连接池）。同源用 Spring RestTemplate 发请求、按响应 Content-Type 转换响应体，
+ * 底层是本类自己的 HttpClient 5 连接池，行为对齐如下（配置项 yudao.report.ajreport.http）：
  *
- * 1. 连接超时 2 秒、读取超时 30 秒、连接池获取 200 毫秒；连接池总数 1000、单路由 200；长连接默认保持 60 秒
+ * 1. 连接超时 2 秒、读取超时 30 秒、连接池获取 200 毫秒；连接池总数 1000、单路由 200；长连接保持时间同源：
+ *    响应头 Keep-Alive 的 timeout > 按目标主机配置的 keep-alive-target-host > 默认 60 秒
  * 2. 重试 2 次，同 HttpClient 4 的 DefaultHttpRequestRetryHandler(2, true)：IO 异常重试（含已发送的 POST），
  *    超时、连接被拒、域名解析失败、SSL 异常不重试；不按状态码重试
  * 3. 重定向同 HttpClient 4 的 DefaultRedirectStrategy：GET、HEAD 跟随 301、302、307、308，303 一律改为 GET（HEAD 仍为 HEAD）跟随；
  *    其他方法的 3xx 不跟随，按普通响应返回（RestTemplate 只把 4xx、5xx 当错误）
  * 4. 信任所有 HTTPS 证书、不校验主机名；默认请求头 User-Agent、Accept-Encoding、Accept-Language、Connection，
  *    以及 RestTemplate 按响应类型加的 Accept；调用方传了同名请求头时以调用方为准
- * 5. 请求体只随 POST、PUT、PATCH 发送（RestTemplate + HttpClient 4 的其他方法不带请求体）；
- *    没有 Content-Type（或为空白）时同 StringHttpMessageConverter 用 text/plain;charset=UTF-8；
+ * 5. 请求体只随 POST、PUT、PATCH 发送；没有 Content-Type（或为空白）时同 StringHttpMessageConverter 用 text/plain;charset=UTF-8；
  *    请求头的值为 null 时按空串发送，名称为空的请求头不发送
  * 6. 地址同 RestTemplate 对字符串地址的处理：非法字符（空格、中文等）按 UTF-8 编码；已编码的 %XX 保持不变
+ * 7. 响应体同 RestTemplate.exchange(..., Object.class)：只有 Jackson 能读 Object，按响应 Content-Type 转换：
+ *    application/json、application/*+json 转成 Map、List、String、数字等，空响应体为 null；
+ *    其他类型（text/plain 即使内容是 JSON、没有 Content-Type 但有内容）、JSON 不合法、4xx、5xx 都按连接失败报错
  *
- * 与源的差异：不保存 Cookie（源的 HttpClient 全局共享 Cookie，会串到其他用户的请求）；不使用系统代理（源同样不用）；
- * 可选的响应体上限 max-response-bytes，默认 0 不限制（同源） TODO @AI：需要保持和源的差异么？DONE：保持。不存 Cookie 是修正源的串号问题；
- * 响应体上限默认关闭，行为同源，只在部署方配置后生效，是可选的资源保护
+ * 与源的差异：
+ * 1. 不保存 Cookie（源的 HttpClient 全局共享 Cookie）；不使用系统代理，同源
+ *    为什么不对齐？共享 Cookie 会把一个请求收到的 Cookie 带到其他用户的请求
+ * 2. 可选的响应体上限 max-response-bytes，默认 0 不限制（同源），只在部署方配置后生效；
+ *    配置后先把完整的最终响应体（解压之后）读进不超过上限的缓存，再交给 RestTemplate 转换
+ *    为什么不对齐？默认同源，只是给部署方的可选资源保护
+ * 3. 源的 DELETE 也带请求体、GET 也带 Content-Type 请求头（Spring 5 + HttpClient 4 的行为），这里按已确认的行为不带
+ * 4. 源的 RestTemplate 还有 CBOR 转换器（Accept 多一个 application/cbor，能读 CBOR 响应），宿主没有 jackson-dataformat-cbor，
+ *    暂不引入，是否对齐待确认
+ * 5. 错误信息不带请求地址：IO 异常只取异常本身的信息；4xx、5xx 按 Spring 5 的格式「状态码 状态描述: "响应体"」
+ *    为什么不对齐？地址里可能有令牌
  *
  * @author 芋道源码
  */
@@ -92,14 +123,9 @@ public class AjHttpExecutor {
             {HttpHeaders.USER_AGENT, DEFAULT_USER_AGENT},
             {HttpHeaders.ACCEPT_ENCODING, "gzip,deflate"},
             {HttpHeaders.ACCEPT_LANGUAGE, "zh-CN"},
-            {HttpHeaders.CONNECTION, "Keep-Alive"},
-            // RestTemplate 以 Object 接收响应时，按能读 Object 的消息转换器（Jackson）加的 Accept
-            {HttpHeaders.ACCEPT, "application/json, application/*+json"}
+            {HttpHeaders.CONNECTION, "Keep-Alive"}
     };
-    /**
-     * 请求没有指定 Content-Type 时请求体的默认类型
-     */
-    private static final ContentType DEFAULT_CONTENT_TYPE = ContentType.create("text/plain", StandardCharsets.UTF_8);
+    // TODO @AI：这种 ajreport 里有没？如果没有，我们也不过度噢；
     /**
      * 错误提示里响应内容、异常信息的最大长度
      */
@@ -117,6 +143,10 @@ public class AjHttpExecutor {
      * HTTP 客户端
      */
     private final CloseableHttpClient client;
+    /**
+     * 发请求、转换响应体，底层是 {@link #client}
+     */
+    private final RestTemplate restTemplate;
 
     @SuppressWarnings("deprecation") // SSLConnectionSocketFactoryBuilder 在 httpclient5 5.4 起标记过时，用它兼容 5.2、5.3
     public AjHttpExecutor(AjReportProperties properties) {
@@ -140,32 +170,55 @@ public class AjHttpExecutor {
             }
         }
         this.connectionManager = connectionManagerBuilder.build();
-        // 2. 客户端：重试、重定向同 HttpClient 4；不存 Cookie、不缓存认证；不调用 useSystemProperties，不使用系统代理
+        // 2. 客户端：重试、重定向、长连接保持时间同 HttpClient 4；不存 Cookie、不缓存认证；不调用 useSystemProperties，不使用系统代理；
+        //    最外层限制响应体大小（重定向、解压之后的最终响应体）
         this.client = HttpClients.custom()
                 .setConnectionManager(connectionManager)
                 .setRetryStrategy(new AjRetryStrategy(http.getRetryTimes()))
                 .setRedirectStrategy(new AjRedirectStrategy())
                 .disableCookieManagement()
                 .disableAuthCaching()
+                .addExecInterceptorFirst("aj-max-response-bytes", this::limitResponse)
+                .setKeepAliveStrategy(new AjKeepAliveStrategy(http))
                 .setDefaultRequestConfig(RequestConfig.custom()
                         .setConnectionRequestTimeout(Timeout.ofMilliseconds(http.getConnectionRequestTimeoutMs()))
                         .setResponseTimeout(readTimeout)
-                        .setConnectionKeepAlive(TimeValue.ofSeconds(http.getKeepAliveSeconds()))
                         .setRedirectsEnabled(true).setCircularRedirectsAllowed(false).setMaxRedirects(50)
                         .build())
                 .build();
+        // 3. RestTemplate：同源 HttpClientConfig#createRestTemplate 的消息转换器里与本类有关的两个，顺序同源。
+        //    请求体是字符串，由 UTF-8 的 StringHttpMessageConverter 写；响应体按 Object 读，源的转换器里只有 Jackson 能读。
+        //    不用宿主 RestTemplate 的默认转换器：它还带 YAML 等转换器，会多读 application/yaml 等响应。
+        //    超时、连接池都由 client 提供，工厂不再设置；错误处理同源用默认的 DefaultResponseErrorHandler
+        this.restTemplate = new RestTemplate(Arrays.asList(
+                new StringHttpMessageConverter(StandardCharsets.UTF_8), new MappingJackson2HttpMessageConverter()));
+        this.restTemplate.setRequestFactory(new HttpComponentsClientHttpRequestFactory(client));
     }
 
     /**
-     * 发出请求，返回响应体文本；4xx、5xx 按失败处理
+     * 发出请求，同源 restTemplate.exchange(..., Object.class)：按响应 Content-Type 转换响应体
      *
      * @param url     参数替换之后的地址
      * @param method  请求方式
      * @param headers 参数替换之后的请求头，可为 null
      * @param body    请求体，可为 null；只在 POST、PUT、PATCH 时发送
-     * @return 响应体文本
+     * @return 响应体：JSON 对象为 Map，数组为 List，字符串、数字、布尔原样；空响应体为 null
      */
-    public String execute(String url, String method, Map<String, String> headers, String body) {
+    public Object execute(String url, String method, Map<String, String> headers, String body) {
+        return execute(url, method, headers, body, Object.class);
+    }
+
+    /**
+     * 发出请求，按指定类型转换响应体；同源 Elasticsearch SQL 用 JSONObject 接收
+     *
+     * @param url          参数替换之后的地址
+     * @param method       请求方式
+     * @param headers      参数替换之后的请求头，可为 null
+     * @param body         请求体，可为 null；只在 POST、PUT、PATCH 时发送
+     * @param responseType 响应体类型
+     * @return 响应体；空响应体为 null
+     */
+    public <T> T execute(String url, String method, Map<String, String> headers, String body, Class<T> responseType) {
         // 1. 校验地址、请求方式
         URI uri = parseUri(url);
         String upperMethod = StrUtil.nullToEmpty(method).trim().toUpperCase(Locale.ROOT);
@@ -173,64 +226,125 @@ public class AjHttpExecutor {
             throw exception(AJ_DATA_SOURCE_CONFIG_INVALID, "请求方式只支持 " + String.join("、", ALLOWED_METHODS));
         }
 
-        // 2.1 请求头：调用方的优先；Content-Type 只在带请求体时使用，由请求体携带
+        // 2. 请求头、请求体：请求体只随 POST、PUT、PATCH 发送，null 按空串
         boolean withBody = BODY_METHODS.contains(upperMethod);
-        HttpUriRequestBase request = new HttpUriRequestBase(upperMethod, uri);
-        ContentType contentType = DEFAULT_CONTENT_TYPE;
+        HttpEntity<String> request = new HttpEntity<>(withBody ? StrUtil.nullToEmpty(body) : null, buildHeaders(headers, withBody));
+
+        // 3. 发出请求：按 Content-Type 转换响应体；失败都按连接失败返回，信息不带请求地址
+        try {
+            return restTemplate.exchange(uri, HttpMethod.valueOf(upperMethod), request, responseType).getBody();
+        } catch (RestClientResponseException ex) {
+            // 3.1 4xx、5xx：同 Spring 5 的格式「状态码 状态描述: "响应体"」，Spring 6 的信息还带请求地址
+            String responseBody = ex.getResponseBodyAsString();
+            throw exception(AJ_DATA_SOURCE_CONNECTION_FAILED, brief(ex.getStatusCode().value() + " " + ex.getStatusText()
+                    + ": " + (responseBody.isEmpty() ? "[no body]" : "\"" + responseBody + "\"")));
+        } catch (ResourceAccessException ex) {
+            // 3.2 IO 异常（连接被拒、超时等）：只取异常本身的信息，RestTemplate 的信息带完整地址
+            Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
+            log.warn("[execute][HTTP 请求失败：{}]", cause.getMessage());
+            throw exception(AJ_DATA_SOURCE_CONNECTION_FAILED, brief(StrUtil.blankToDefault(cause.getMessage(), cause.getClass().getSimpleName())));
+        } catch (RestClientException ex) {
+            // 3.3 响应体无法转换：Content-Type 不是 JSON、JSON 不合法等；附上最内层原因（Spring 5 的信息里有，Spring 6 不再拼接）
+            String message = ex.getMessage();
+            Throwable root = ex.getMostSpecificCause();
+            if (root != ex && StrUtil.isNotBlank(root.getMessage())) {
+                message = message + "; " + root.getMessage();
+            }
+            throw exception(AJ_DATA_SOURCE_CONNECTION_FAILED, brief(message));
+        }
+    }
+
+    /**
+     * 请求头：调用方的优先，名称为空的不发送，值为 null 的按空串；Content-Type 只随请求体发送，空白同没有设置；
+     * 再补上调用方没传的默认请求头。Accept 由 RestTemplate 按响应类型设置，调用方传了时以调用方为准
+     */
+    private static HttpHeaders buildHeaders(Map<String, String> headers, boolean withBody) {
+        HttpHeaders requestHeaders = new HttpHeaders();
         if (headers != null) {
             for (Map.Entry<String, String> entry : headers.entrySet()) {
-                // 名称为空的请求头不发送：不是合法的请求头，HttpClient 遇到 null 名称还会直接抛异常
                 if (StrUtil.isBlank(entry.getKey())) {
                     continue;
                 }
                 String value = StrUtil.nullToEmpty(entry.getValue());
-                if (withBody && HttpHeaders.CONTENT_TYPE.equalsIgnoreCase(entry.getKey())) {
-                    // 空白的 Content-Type 同没有设置（Spring HttpHeaders#getContentType 对空值返回 null），用默认值
-                    if (StrUtil.isNotBlank(value)) {
-                        ContentType parsed;
-                        try {
-                            parsed = ContentType.parse(value);
-                        } catch (RuntimeException ex) {
-                            throw exception(AJ_DATA_SOURCE_CONFIG_INVALID, "请求头 Content-Type 不合法");
-                        }
-                        if (parsed != null) {
-                            contentType = parsed;
-                        }
+                if (HttpHeaders.CONTENT_TYPE.equalsIgnoreCase(entry.getKey())) {
+                    if (!withBody || StrUtil.isBlank(value)) {
+                        continue; // 没有设置时由 StringHttpMessageConverter 补 text/plain;charset=UTF-8
                     }
-                    continue; // 由请求体携带，不重复设置
+                    try {
+                        MediaType.parseMediaType(value);
+                    } catch (InvalidMediaTypeException ex) {
+                        throw exception(AJ_DATA_SOURCE_CONFIG_INVALID, "请求头 Content-Type 不合法");
+                    }
                 }
-                request.setHeader(entry.getKey(), value);
+                requestHeaders.set(entry.getKey(), value);
             }
         }
-        // 2.2 补上调用方没传的默认请求头
         for (String[] header : DEFAULT_HEADERS) {
-            if (!request.containsHeader(header[0])) {
-                request.setHeader(header[0], header[1]);
+            if (!requestHeaders.containsKey(header[0])) {
+                requestHeaders.set(header[0], header[1]);
             }
         }
-        // 2.3 请求体：按 Content-Type 的字符集编码，没有时用 UTF-8
-        if (withBody) {
-            Charset charset = contentType.getCharset() != null ? contentType.getCharset() : StandardCharsets.UTF_8;
-            request.setEntity(new ByteArrayEntity(StrUtil.nullToEmpty(body).getBytes(charset), contentType));
-        }
+        return requestHeaders;
+    }
 
-        // 3. 发出请求：读取响应体（配置了上限时超限报错），4xx、5xx 按失败处理，错误信息带响应体开头
+    /**
+     * 错误信息：压缩空白并限长
+     */
+    private static String brief(String message) {
+        return StrUtil.maxLength(StrUtil.nullToEmpty(message).replaceAll("\\s+", " ").trim(), MAX_ERROR_LENGTH);
+    }
+
+    /**
+     * 响应体大小限制：配置了 max-response-bytes 时，把最终响应体（重定向、解压之后）完整读进不超过上限的缓存，
+     * 再交给 RestTemplate 转换；超过上限时抛出 AJ_HTTP_RESPONSE_TOO_LARGE，4xx、5xx 的响应体同样受限。
+     * 不能边转换边计数：Jackson 读完根节点就停，剩余内容在关闭响应时被读掉、不计数。上限按每次请求时的配置读取
+     */
+    private ClassicHttpResponse limitResponse(ClassicHttpRequest request, ExecChain.Scope scope, ExecChain chain)
+            throws IOException, HttpException {
+        ClassicHttpResponse response = chain.proceed(request, scope);
         int maxBytes = properties.getHttp().getMaxResponseBytes();
-        try {
-            return client.execute(request, response -> {
-                int status = response.getCode();
-                String text = readLimited(response.getEntity(), maxBytes);
-                if (status >= HttpStatus.SC_CLIENT_ERROR) {
-                    throw exception(AJ_DATA_SOURCE_CONNECTION_FAILED,
-                            "HTTP " + status + " " + StrUtil.maxLength(text.replaceAll("\\s+", " "), MAX_ERROR_LENGTH));
-                }
-                return text;
-            });
-        } catch (IOException ex) {
-            log.warn("[execute][HTTP 请求失败：{}]", ex.getMessage());
-            throw exception(AJ_DATA_SOURCE_CONNECTION_FAILED,
-                    StrUtil.maxLength(StrUtil.blankToDefault(ex.getMessage(), ex.getClass().getSimpleName()), MAX_ERROR_LENGTH));
+        org.apache.hc.core5.http.HttpEntity entity = response.getEntity();
+        if (maxBytes <= 0 || entity == null) {
+            return response;
         }
+        InputStream in = null;
+        byte[] content;
+        try {
+            // 1. Content-Length 已超过上限时不读
+            if (entity.getContentLength() > maxBytes) {
+                throw exception(AJ_HTTP_RESPONSE_TOO_LARGE, maxBytes);
+            }
+            // 2. 读到末尾，累计超过上限立即停止；读完后关闭，连接归还连接池
+            in = entity.getContent();
+            content = in != null ? readLimited(in, maxBytes) : new byte[0];
+            if (in != null) {
+                in.close();
+            }
+        } catch (IOException | RuntimeException ex) {
+            // 3. 超限、读取失败：先关闭连接、不再复用，避免关闭流时把剩余内容读完
+            scope.execRuntime.discardEndpoint();
+            IoUtil.close(in);
+            throw ex;
+        }
+        // 4. 换成缓存的响应体；Content-Type 等由 RestTemplate 从响应头读取
+        response.setEntity(new ByteArrayEntity(content, (ContentType) null));
+        return response;
+    }
+
+    /**
+     * 读取全部内容，累计超过上限时抛出 AJ_HTTP_RESPONSE_TOO_LARGE
+     */
+    private static byte[] readLimited(InputStream in, int maxBytes) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buffer = new byte[8192];
+        int read;
+        while ((read = in.read(buffer)) != -1) {
+            if ((long) out.size() + read > maxBytes) {
+                throw exception(AJ_HTTP_RESPONSE_TOO_LARGE, maxBytes);
+            }
+            out.write(buffer, 0, read);
+        }
+        return out.toByteArray();
     }
 
     /**
@@ -259,7 +373,6 @@ public class AjHttpExecutor {
      * 地址里 URI 不允许的字符（空格、中文、引号等）按 UTF-8 百分号编码；合法的 %XX 保持不变，其他 % 编码为 %25。
      * 对齐 AJ-Report 的 RestTemplate：字符串地址里未编码的字符由它编码，参数替换进地址的值不需要调用方编码
      */
-    // TODO @AI：方法内注释？DONE
     static String encodeIllegalChars(String url) {
         StringBuilder builder = null; // 遇到第一个要编码的字符才创建，地址全部合法时原样返回
         for (int i = 0; i < url.length(); i++) {
@@ -298,45 +411,6 @@ public class AjHttpExecutor {
                 || "-._~:/?#[]@!$&'()*+,;=".indexOf(ch) >= 0;
     }
 
-    /**
-     * 读取响应体文本
-     *
-     * @param entity   响应体，可为 null
-     * @param maxBytes 最多字节数，超过时抛出 AJ_HTTP_RESPONSE_TOO_LARGE；0 表示不限制
-     * @return 文本；没有响应体时返回空串
-     */
-    private static String readLimited(HttpEntity entity, int maxBytes) throws IOException {
-        if (entity == null) {
-            return "";
-        }
-        // 1. 边读边计数，超过上限立即停止，不把超大响应整个读进内存
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        try (InputStream in = entity.getContent()) {
-            if (in == null) {
-                return "";
-            }
-            byte[] buffer = new byte[8192];
-            int read;
-            while ((read = in.read(buffer)) != -1) {
-                if (maxBytes > 0 && out.size() + read > maxBytes) {
-                    throw exception(AJ_HTTP_RESPONSE_TOO_LARGE, maxBytes);
-                }
-                out.write(buffer, 0, read);
-            }
-        }
-        // 2. 按响应 Content-Type 的字符集解码，没有或不规范时用 UTF-8
-        Charset charset = StandardCharsets.UTF_8;
-        try {
-            ContentType contentType = ContentType.parse(entity.getContentType());
-            if (contentType != null && contentType.getCharset() != null) {
-                charset = contentType.getCharset();
-            }
-        } catch (RuntimeException ignored) {
-            // 响应的 Content-Type 不规范时按 UTF-8 解码
-        }
-        return new String(out.toByteArray(), charset);
-    }
-
     @PreDestroy
     public void destroy() {
         try {
@@ -359,6 +433,49 @@ public class AjHttpExecutor {
      */
     public static List<String> allowedMethods() {
         return Collections.unmodifiableList(new ArrayList<>(ALLOWED_METHODS));
+    }
+
+    /**
+     * 长连接保持时间，同 AJ-Report 的 HttpClientConfig#connectionKeepAliveStrategy：
+     * 响应头 Keep-Alive 的 timeout（秒）> 目标主机的配置 keep-alive-target-host（主机名不区分大小写）> keep-alive-seconds
+     */
+    static class AjKeepAliveStrategy implements ConnectionKeepAliveStrategy {
+
+        private final AjReportProperties.Http http;
+
+        AjKeepAliveStrategy(AjReportProperties.Http http) {
+            this.http = http;
+        }
+
+        @Override
+        public TimeValue getKeepAliveDuration(HttpResponse response, HttpContext context) {
+            // 1. 响应头 Keep-Alive 的 timeout
+            Iterator<HeaderElement> iterator = MessageSupport.iterate(response, HeaderElements.KEEP_ALIVE);
+            while (iterator.hasNext()) {
+                HeaderElement element = iterator.next();
+                if (element.getValue() != null && "timeout".equalsIgnoreCase(element.getName())) {
+                    try {
+                        return TimeValue.ofSeconds(Long.parseLong(element.getValue()));
+                    } catch (NumberFormatException ex) {
+                        log.warn("[getKeepAliveDuration][响应头 Keep-Alive 的 timeout 不合法：{}]", element.getValue());
+                    }
+                }
+            }
+            // 2. 目标主机单独配置的保持时间
+            RouteInfo route = context instanceof HttpClientContext ? ((HttpClientContext) context).getHttpRoute() : null;
+            Map<String, Integer> targetHosts = http.getKeepAliveTargetHost();
+            if (route != null && route.getTargetHost() != null && targetHosts != null) {
+                String hostName = route.getTargetHost().getHostName();
+                for (Map.Entry<String, Integer> entry : targetHosts.entrySet()) {
+                    if (entry.getValue() != null && hostName.equalsIgnoreCase(entry.getKey())) {
+                        return TimeValue.ofSeconds(entry.getValue());
+                    }
+                }
+            }
+            // 3. 默认保持时间
+            return TimeValue.ofSeconds(http.getKeepAliveSeconds());
+        }
+
     }
 
     /**

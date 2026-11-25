@@ -39,14 +39,14 @@ import static cn.iocoder.yudao.module.report.enums.PermissionConstants.AJ_EXCEL_
  * AJ 报表分享 Service 实现类（管理端），移植自 AJ-Report 的 ReportShareServiceImpl
  *
  * 与源的差异：
- * 1. 分享的报表类型取自报表目录，不信任请求；创建时按类型校验大屏或 Excel 的分享权限 TODO @AI：这个大家不一样么？
- *    DONE：不一样。源的报表类型取自请求体，大屏、Excel 共用一个分享权限；这里防止伪造类型越权分享，保留
+ * 1. 分享的报表类型取自报表目录，不信任请求；创建时按类型校验大屏或 Excel 的分享权限
  * 2. 分享码（password，源 share_password）原样存 4 位口令，不再放进 JWT；token_seed 列（源 share_token）存随机令牌种子，延期不重新生成（同源：延期不让已发令牌失效）TODO @AI：这个大家不一样么？
  *    DONE：不一样。源把分享码放进 JWT 存库，这里只存口令和随机种子，访问令牌由 AjShareTokenService 按种子签发；延期行为同源
- * 3. 链接形如 {前端地址}/report/aj/share-link/{分享编码}，拼接后超过原列长度 100 时只存相对路径 TODO @AI：这个大家不一样么？
- *    DONE：不一样。源直接拼接不判断长度，前端地址较长（带上下文路径）时插入失败
- * 4. 有效天数（源 share_valid_type）限制在 0 ~ 3650 天  TODO @AI：这个大家不一样么？DONE：不一样。源不限制，这里由 VO 校验范围
- * TODO @AI：这一行，感觉可以去掉哈；DONE：去掉第 5 条（逻辑删除、编码不复用、延期加锁），见各方法内注释
+ * 3. 链接（源 share_url，完整地址）只存应用内路径 /report/aj/share-link/{分享编码}，不含域名和前端部署路径 TODO @AI：这个大家不一样么？
+ *    DONE：不一样。源存前端传来的完整地址；这里由后端按固定路径生成，展示、复制时由前端按当前站点和路由部署路径补全，换域名、子路径后仍可用
+ * 4. 有效天数（源 share_valid_type）限制在 0 ~ 3650 天
+ * 5. 延期同源只在原过期时间上顺延、不改有效天数；两处避免出现异常的永久分享：已经永久的分享延期后仍是永久（源顺延到 2099 年之后），
+ *    延期 0 天（改为永久）时有效天数同步为 0（源保留原天数，列表仍显示 N 天）
  *
  * @author 芋道源码
  */
@@ -54,15 +54,6 @@ import static cn.iocoder.yudao.module.report.enums.PermissionConstants.AJ_EXCEL_
 @Validated
 public class AjShareServiceImpl implements AjShareService {
 
-    /**
-     * 分享链接的相对路径前缀
-     */
-    static final String SHARE_LINK_PATH = "/report/aj/share-link/";
-
-    /**
-     * url 列（源 share_url）的长度
-     */
-    static final int SHARE_URL_MAX_LENGTH = 100;
     /**
      * 分享编码的字符集
      */
@@ -79,6 +70,14 @@ public class AjShareServiceImpl implements AjShareService {
      * 分享码（口令）的长度
      */
     private static final int PASSWORD_LENGTH = 4;
+    /**
+     * 分享链接的应用内路径前缀，与前端路由 ReportAjShareLink 一致
+     */
+    static final String SHARE_LINK_PATH = "/report/aj/share-link/";
+    /**
+     * 永久有效的过期时间，同源的 DateUtil
+     */
+    static final LocalDateTime PERMANENT_EXPIRE_TIME = LocalDateTime.of(2099, 1, 1, 0, 0, 0);
     /**
      * 分享编码撞码时的最多生成次数
      */
@@ -115,8 +114,6 @@ public class AjShareServiceImpl implements AjShareService {
             throw exception(AJ_REPORT_NOT_EXISTS);
         }
         validateSharePermission(report);
-        // 1.2 校验链接前缀；有效天数由 VO 校验
-        String urlPrefix = validateUrlPrefix(createReqVO.getUrlPrefix());
 
         // 2.1 生成分享码（4 位口令）、令牌种子、有效期
         String password = createReqVO.isPasswordEnabled() ? randomString(PASSWORD_CHARS, PASSWORD_LENGTH) : null;
@@ -125,7 +122,7 @@ public class AjShareServiceImpl implements AjShareService {
                 .setTokenSeed(newTokenSeed()).setPassword(password)
                 .setReportCode(report.getCode()).setReportName(report.getName()));
         // 2.2 插入分享：分享编码冲突时重试
-        insertShare(share, urlPrefix);
+        insertShare(share);
 
         // 3. 记录操作日志上下文；返回的分享码只在这里出现一次
         LogRecordContext.putVariable("share", share);
@@ -135,13 +132,12 @@ public class AjShareServiceImpl implements AjShareService {
     /**
      * 插入分享：生成分享编码，冲突时重新生成，最多 {@link #SHARE_CODE_MAX_RETRY} 次
      *
-     * @param share     分享，插入后带上编号、分享编码、链接
-     * @param urlPrefix 链接前缀，已校验并以 / 结尾
+     * @param share 分享，插入后带上编号、分享编码、链接
      */
-    private void insertShare(AjShareDO share, String urlPrefix) {
+    private void insertShare(AjShareDO share) {
         for (int i = 0; i < SHARE_CODE_MAX_RETRY; i++) {
             String shareCode = shareCodeGenerator.get();
-            share.setCode(shareCode).setUrl(buildShareUrl(urlPrefix, shareCode));
+            share.setCode(shareCode).setUrl(SHARE_LINK_PATH + shareCode);
             // 1. 查重包含已删除的分享：分享编码不复用，撤销的链接不会被新分享“复活”
             if (shareMapper.selectCountByCodeIncludeDeleted(shareCode) > 0) {
                 continue;
@@ -176,32 +172,11 @@ public class AjShareServiceImpl implements AjShareService {
     }
 
     /**
-     * 校验前端给的链接前缀：以 http://、https:// 或 / 开头，不含空白和控制字符；末尾补 /
-     */
-    private static String validateUrlPrefix(String prefix) {
-        String trimmed = StrUtil.trim(prefix);
-        boolean valid = StrUtil.startWithAny(trimmed, "http://", "https://", "/")
-                && trimmed.chars().noneMatch(c -> c <= 0x20 || c == 0x7f);
-        if (!valid) {
-            throw exception(AJ_SHARE_URL_INVALID);
-        }
-        return StrUtil.addSuffixIfNot(trimmed, "/");
-    }
-
-    /**
-     * 前缀 + 分享编码；超过原列长度 100 时只存相对路径
-     */
-    static String buildShareUrl(String prefix, String shareCode) {
-        String url = prefix + shareCode;
-        return url.length() > SHARE_URL_MAX_LENGTH ? SHARE_LINK_PATH + shareCode : url;
-    }
-
-    /**
      * 过期时间：有效天数 ≤ 0 为永久（2099-01-01），否则在 base 上加相应天数，同源的 DateUtil
      */
     static LocalDateTime calcExpireTime(LocalDateTime base, int validDays) {
         if (validDays <= 0) {
-            return LocalDateTime.of(2099, 1, 1, 0, 0, 0);
+            return PERMANENT_EXPIRE_TIME;
         }
         return base.plusDays(validDays);
     }
@@ -241,11 +216,17 @@ public class AjShareServiceImpl implements AjShareService {
             throw exception(AJ_SHARE_NOT_EXISTS);
         }
 
-        // 2. 更新过期时间：同源，在原过期时间上顺延；类型为 0 则改为永久
-        LocalDateTime base = share.getExpireTime() != null ? share.getExpireTime() : LocalDateTime.now();
+        // 2. 更新过期时间：同源，在原过期时间上顺延（已过期的也不从现在重算），只改过期时间，有效天数（创建时选的类型）不变；
+        //    已经永久的分享延期后仍是永久；延期 0 天改为永久，有效天数同步为 0
         // 不重新生成令牌种子：延期只是延长有效期，已打开页面持有的访问令牌继续可用（原版延期也不让已发令牌失效）
-        shareMapper.updateById(BeanUtils.toBean(delayReqVO, AjShareDO.class, o -> o
-                .setExpireTime(calcExpireTime(base, delayReqVO.getValidDays()))));
+        LocalDateTime base = share.getExpireTime() != null ? share.getExpireTime() : LocalDateTime.now();
+        AjShareDO updateObj = new AjShareDO().setId(share.getId());
+        if (delayReqVO.getValidDays() <= 0) {
+            updateObj.setExpireTime(PERMANENT_EXPIRE_TIME).setValidDays(0);
+        } else {
+            updateObj.setExpireTime(base.isBefore(PERMANENT_EXPIRE_TIME) ? base.plusDays(delayReqVO.getValidDays()) : base);
+        }
+        shareMapper.updateById(updateObj);
 
         // 3. 记录操作日志上下文
         LogRecordContext.putVariable("share", share);
@@ -273,11 +254,6 @@ public class AjShareServiceImpl implements AjShareService {
             return;
         }
         ids.forEach(id -> getSelf().deleteShare(id));
-    }
-
-    @Override
-    public void deleteShareListByReportCode(String reportCode) {
-        shareMapper.deleteByReportCode(reportCode);
     }
 
     private AjShareDO validateShareExists(Long id) {

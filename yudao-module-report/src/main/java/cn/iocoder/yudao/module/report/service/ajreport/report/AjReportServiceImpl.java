@@ -14,7 +14,6 @@ import cn.iocoder.yudao.module.report.dal.mysql.ajreport.report.AjReportMapper;
 import cn.iocoder.yudao.module.report.enums.ajreport.report.AjReportTypeEnum;
 import cn.iocoder.yudao.module.report.service.ajreport.dashboard.AjDashboardService;
 import cn.iocoder.yudao.module.report.service.ajreport.excel.AjExcelService;
-import cn.iocoder.yudao.module.report.service.ajreport.share.AjShareService;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.starter.annotation.LogRecord;
 import jakarta.annotation.Resource;
@@ -34,11 +33,10 @@ import static cn.iocoder.yudao.module.report.enums.LogRecordConstants.*;
  * AJ 报表目录 Service 实现类，移植自 AJ-Report 的 ReportServiceImpl
  *
  * 与源的差异：
- * 1. 删除报表为逻辑删除；连带删除该报表编码的大屏、Excel 内容和全部分享，防止同编码重建后旧内容、旧分享指向新报表
+ * 1. 删除报表为逻辑删除；连带删除该报表编码的大屏、Excel 内容，防止同编码重建后旧内容指向新报表；分享同源保留、不做处理
  *    TODO @AI：这个关系大么？DONE：关系不大，去掉括号里的「均为逻辑删除、同一事务」，事务见 deleteReport 的 @Transactional，删除范围见接口注释
  *    TODO @AI：去掉；DONE：去掉「编码唯一由应用层校验」一条
- * 2. 修改带乐观锁；编码、类型不可修改 TODO @AI：aj 可以改类型？DONE：不可以。AJ-Report 前端编辑时报表类型 disableOnEdit，这里后端同样拒绝
- * 3. 下载次数在数据库里原子加一，不走乐观锁（源为读后改，且第一次下载不计数）
+ * 2. 下载次数在数据库里原子加一，不走乐观锁（源为读后改，且第一次下载不计数）
  *
  * @author 芋道源码
  */
@@ -56,9 +54,6 @@ public class AjReportServiceImpl implements AjReportService {
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private AjExcelService excelService;
-    @Resource
-    @Lazy // 延迟加载，避免循环依赖
-    private AjShareService shareService;
 
     @Override
     @LogRecord(type = AJ_REPORT_TYPE, subType = AJ_REPORT_CREATE_SUB_TYPE, bizNo = "{{#report.id}}",
@@ -122,9 +117,7 @@ public class AjReportServiceImpl implements AjReportService {
         } else if (type == AjReportTypeEnum.EXCEL) {
             excelService.deleteExcelByReportCode(report.getCode());
         }
-        // 2.2 删除分享：与源不同，连带删除该编码的全部分享，防止同编码重建后旧分享、旧令牌指向新报表
-        shareService.deleteShareListByReportCode(report.getCode());
-        // 2.3 删除报表（逻辑删除）
+        // 2.2 删除报表（逻辑删除）；分享同源保留不动：报表不存在时访问统一按链接失效处理
         reportMapper.deleteById(id);
 
         // 3. 记录操作日志上下文

@@ -29,7 +29,6 @@ import com.mzt.logapi.starter.annotation.LogRecord;
 import jakarta.annotation.Resource;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
-import org.apache.poi.ss.usermodel.HorizontalAlignment;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
@@ -45,9 +44,6 @@ import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionU
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.*;
 import static cn.iocoder.yudao.module.report.enums.LogRecordConstants.*;
 
-// TODO @AI：思考下，哪些可以放到 controller，感觉目前有点冗余啊；DONE：详情改为只返回 DO，报表名称、类型和匿名访问时去掉内部字段由
-// Controller 组装（删除 getExcelForShare）；报表目录改调 AjReportService；只需格式校验的报表编码、数据集编码、请求查询参数长度下沉到 VO。
-// 展开、导出仍在 Service：要调用数据集取数，且预览、导出、匿名分享共用
 /**
  * AJ Excel 报表 Service 实现类，移植自 AJ-Report 的 ReportExcelServiceImpl
  *
@@ -55,15 +51,15 @@ import static cn.iocoder.yudao.module.report.enums.LogRecordConstants.*;
  * 1. 保存：POST 新增、PUT 更新合并为按 reportCode 新增或更新；保存前校验报表目录里存在该编码且类型是 Excel；超长拒绝，不截断；content 必须是工作表数组
  *    TODO @AI：是不是去掉这条，不重要？！DONE：去掉逐个字段的长度清单，长度上限见 VO 与下面的常量
  * 2. 预览、导出：数据集编码与工作簿以库里保存的为准（源的预览也是用库里的覆盖请求体，导出也只取库里的工作簿）；
- *    请求体只取 setParam，为空时用库里保存的 setParam（源的导出在为空时不带参数，这里与预览保持一致）；
+ *    请求体只取 setParam，缺省规则同源：预览在 setParam 为空（null、空白）时用库里保存的，非空（含 {}）时用请求的；
+ *    导出只用请求的 setParam，为空时不带参数（数据集按没有请求参数的语义取数），不回退库里保存的；匿名分享的预览、导出同管理后台
  *    导出不再使用前端上传的 rowDatas，PDF 的样式取自服务端展开后的工作簿 TODO @AI：这个调整，差异大么？？？DONE：不大。
  *    源只在导出 PDF 时用 rowDatas 取样式，xlsx 不用；这里 PDF 的样式改从保存的模板取，与预览看到的一致，也不再信任请求里的表格数据
  * 3. 导出 PDF 用 PDFBox，只转第一个工作表，见 {@link AjXlsPdfWriter}；Excel 导出的文件名是 {reportCode}.xlsx，同源  TODO @AI：这个调整，差异大么？？？
  *    DONE：不大。源用 iText 也只转第一个工作表（getSheetAt(0)），差异只在 PDF 库；文件名、xlsx 导出与源相同
- * 4. 预览的 total 为本次用到的各数据集的数据行数之和（源没有设置）  TODO @AI：这个调整，差异大么？？？DONE：不大。源里设置 total 的代码被注释掉，前端固定拿到 0；这里只多返回一个行数
- * 5. 分享用的三个内部方法：数据集只取库里保存的 set_codes 里登记过的，模板里引用其他数据集的占位符不展开  TODO @AI：这个调整，差异大么？？？
+ * 4. 分享用的三个内部方法：数据集只取库里保存的 set_codes 里登记过的，模板里引用其他数据集的占位符不展开  TODO @AI：这个调整，差异大么？？？
  *    DONE：只影响匿名分享。源的分享预览会展开模板里引用的任意数据集；这里限定为设计时登记过的，是匿名访问的数据范围边界，保留
- * 6. 保存带版本号做乐观锁（源不校验）；保存时锁定报表行，保证一个报表编码只有一条未删除的 Excel 内容 TODO @AI：是不是去掉折行。DONE
+ * 5. 保存带版本号做乐观锁（源不校验）；保存时锁定报表行，保证一个报表编码只有一条未删除的 Excel 内容 TODO @AI：是不是去掉折行。DONE
  *
  * @author 芋道源码
  */
@@ -88,14 +84,6 @@ public class AjExcelServiceImpl implements AjExcelService {
      * MySQL text 列上限：65535 字节
      */
     static final int CONTENT_MAX_BYTES = 65535;
-    /**
-     * 匿名分享展开后的单元格数上限；管理后台不限制，同源
-     */
-    static final int SHARE_MAX_CELLS = 500_000;
-    /**
-     * 匿名分享导出 PDF 的单元格数上限；管理后台只校验版面格子数，见 {@link AjXlsPdfWriter#write}
-     */
-    static final int SHARE_PDF_MAX_CELLS = 100_000;
 
     @Resource
     private AjExcelMapper excelMapper;
@@ -178,7 +166,7 @@ public class AjExcelServiceImpl implements AjExcelService {
 
     @Override
     public AjExcelRespVO previewExcel(AjExcelReqVO reqVO) {
-        return buildPreviewRespVO(expand(reqVO.getReportCode(), reqVO.getSetParam(), false));
+        return buildPreviewRespVO(expand(reqVO.getReportCode(), reqVO.getSetParam(), true, false));
     }
 
     @Override
@@ -186,8 +174,8 @@ public class AjExcelServiceImpl implements AjExcelService {
             success = AJ_EXCEL_EXPORT_SUCCESS)
     public AjExcelExportBO exportExcel(AjExcelReqVO reqVO) {
         validateExportType(reqVO.getExportType());
-        Expanded expanded = expand(reqVO.getReportCode(), reqVO.getSetParam(), false);
-        AjExcelExportBO file = export(expanded, reqVO.getExportType(), false);
+        Expanded expanded = expand(reqVO.getReportCode(), reqVO.getSetParam(), false, false);
+        AjExcelExportBO file = export(expanded, reqVO.getExportType());
         LogRecordContext.putVariable("report", expanded.getReport());
         return file;
     }
@@ -211,14 +199,14 @@ public class AjExcelServiceImpl implements AjExcelService {
 
     @Override
     public AjExcelRespVO previewExcelForShare(String reportCode, String setParam) {
-        Expanded expanded = expand(reportCode, setParam, true);
+        Expanded expanded = expand(reportCode, setParam, true, true);
         return buildPreviewRespVO(expanded);
     }
 
     @Override
     public AjExcelExportBO exportExcelForShare(String reportCode, String setParam, String exportType) {
         validateExportType(exportType);
-        return export(expand(reportCode, setParam, true), exportType, true);
+        return export(expand(reportCode, setParam, false, true), exportType);
     }
 
     /**
@@ -244,19 +232,16 @@ public class AjExcelServiceImpl implements AjExcelService {
          * 本次实际使用的查询参数 JSON
          */
         private final String setParam;
-        /**
-         * 本次用到的各数据集的数据行数之和
-         */
-        private final long total;
 
     }
 
     /**
      * 读取库里保存的工作簿，把数据集数据展开进去
      *
-     * @param forShare 是否匿名分享：是则数据集只取 set_codes 里登记过的，且限制展开后的单元格数
+     * @param useSavedSetParam 请求的查询参数为空时是否用库里保存的：预览是，导出否（同源）
+     * @param forShare         是否匿名分享：是则数据集只取 set_codes 里登记过的
      */
-    private Expanded expand(String reportCode, String requestSetParam, boolean forShare) {
+    private Expanded expand(String reportCode, String requestSetParam, boolean useSavedSetParam, boolean forShare) {
         // 1. 校验报表、内容存在；报表编码、查询参数长度已由 VO 校验，匿名分享的报表编码取自分享记录
         AjReportDO report = validateExcelReport(reportCode, reportService.getReportByCode(reportCode));
         AjExcelDO excel = excelMapper.selectByReportCode(reportCode);
@@ -264,28 +249,29 @@ public class AjExcelServiceImpl implements AjExcelService {
             throw exception(AJ_EXCEL_CONTENT_NOT_EXISTS);
         }
 
-        // 2.1 解析查询参数、工作簿：请求带了查询参数就用请求的，否则用库里保存的（同源）
-        String setParamText = StrUtil.isNotBlank(requestSetParam) ? requestSetParam : excel.getSetParam();
+        // 2.1 解析查询参数、工作簿：请求带了查询参数（含 {}）就用请求的；为空时预览用库里保存的，导出不带参数（同源）
+        String setParamText = StrUtil.isNotBlank(requestSetParam) || !useSavedSetParam ? requestSetParam : excel.getSetParam();
         JSONObject setParam = parseSetParam(setParamText);
         List<JSONObject> sheets = parseSheets(excel.getContent());
 
-        // 2.2 展开数据集数据：匿名分享只允许 set_codes 里登记过的数据集，并限制单元格数；管理后台不限制，同源
+        // 2.2 展开数据集数据：匿名分享只允许 set_codes 里登记过的数据集；单元格数不限制，同源
         Predicate<String> filter = forShare ? new HashSet<>(CollUtil.emptyIfNull(excel.getSetCodes()))::contains : null;
-        AjExcelSheetExpander expander = new AjExcelSheetExpander(dataSetService, setParam, filter,
-                forShare ? SHARE_MAX_CELLS : 0);
+        AjExcelSheetExpander expander = new AjExcelSheetExpander(dataSetService, setParam, filter);
         expander.expand(sheets);
 
         // 3. 组装展开结果
-        return new Expanded(excel, report, sheets, setParam == null ? "{}" : setParamText, expander.getTotal());
+        return new Expanded(excel, report, sheets, setParam == null ? "{}" : setParamText);
     }
 
+    /**
+     * 组装预览结果；total 同源不设置，固定为 0（源 preview 里 setTotal 那行被注释）
+     */
     private static AjExcelRespVO buildPreviewRespVO(Expanded expanded) {
         return BeanUtils.toBean(expanded.getExcel(), AjExcelRespVO.class, respVO -> respVO
                 .setReportName(expanded.getReport().getName()).setReportType(expanded.getReport().getType())
                 .setSetParam(expanded.getSetParam())
                 // fastjson $ref 循环引用：合并信息与单元格共用同一个对象
-                .setContent(JSON.toJSONString(expanded.getSheets(), SerializerFeature.DisableCircularReferenceDetect))
-                .setTotal(expanded.getTotal()));
+                .setContent(JSON.toJSONString(expanded.getSheets(), SerializerFeature.DisableCircularReferenceDetect)));
     }
 
     /**
@@ -293,10 +279,9 @@ public class AjExcelServiceImpl implements AjExcelService {
      *
      * @param expanded   展开后的报表
      * @param exportType 导出类型，调用前已校验
-     * @param forShare   是否匿名分享：是则 PDF 限制单元格数
      * @return 文件
      */
-    private AjExcelExportBO export(Expanded expanded, String exportType, boolean forShare) {
+    private AjExcelExportBO export(Expanded expanded, String exportType) {
         String fileName = expanded.getExcel().getReportCode();
         try {
             // 1. Excel：直接把工作簿写成 xlsx
@@ -305,9 +290,8 @@ public class AjExcelServiceImpl implements AjExcelService {
                         MediaType.APPLICATION_OCTET_STREAM_VALUE);
             }
             // 2. PDF：先生成 POI 工作簿，再按第一个工作表渲染
-            try (XSSFWorkbook workbook = AjXlsExportUtil.buildWorkbook(expanded.getSheets(), HorizontalAlignment.GENERAL)) {
-                byte[] pdf = AjXlsPdfWriter.write(workbook, properties.getExcel().getPdfFontPath(), fontFinder,
-                        forShare ? SHARE_PDF_MAX_CELLS : 0);
+            try (XSSFWorkbook workbook = AjXlsExportUtil.buildPdfWorkbook(expanded.getSheets())) {
+                byte[] pdf = AjXlsPdfWriter.write(workbook, properties.getExcel().getPdfFontPath(), fontFinder);
                 return new AjExcelExportBO(fileName + ".pdf", pdf, MediaType.APPLICATION_OCTET_STREAM_VALUE);
             }
         } catch (ServiceException ex) {

@@ -29,8 +29,8 @@ public interface AjReportService {
     void updateReport(@Valid AjReportSaveReqVO updateReqVO);
 
     /**
-     * 删除报表：报表逻辑删除；按类型连带删除大屏主表与组件、或 Excel 内容，并删除该报表编码的全部分享
-     * （大屏、组件、Excel、分享均为逻辑删除，与报表在同一事务）
+     * 删除报表：报表逻辑删除；按类型连带删除大屏主表与组件、或 Excel 内容（均为逻辑删除，与报表在同一事务）；
+     * 分享同源保留不动，报表不存在时访问按链接失效处理
      */
     void deleteReport(Long id);
 

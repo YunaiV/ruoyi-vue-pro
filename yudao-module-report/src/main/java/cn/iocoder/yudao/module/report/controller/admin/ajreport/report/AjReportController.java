@@ -53,7 +53,7 @@ public class AjReportController {
     }
 
     @DeleteMapping("/delete")
-    @Operation(summary = "删除 AJ 报表", description = "报表逻辑删除，连带删除大屏、Excel 内容和该报表的全部分享；删除后同编码可以重新创建")
+    @Operation(summary = "删除 AJ 报表", description = "报表逻辑删除，连带删除大屏、Excel 内容；分享同 AJ-Report 保留不动；删除后同编码可以重新创建")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('report:aj-report:delete')")
     public CommonResult<Boolean> deleteReport(@RequestParam("id") Long id) {

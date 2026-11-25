@@ -54,11 +54,4 @@ public interface AjShareService {
      */
     void deleteShareList(List<Long> ids);
 
-    /**
-     * 删除报表的全部分享（逻辑删除，即撤销），删除报表时调用；已签发的访问令牌在下一次请求时失效
-     *
-     * @param reportCode 报表编码
-     */
-    void deleteShareListByReportCode(String reportCode);
-
 }

@@ -11,7 +11,6 @@ import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.graphics.state.RenderingMode;
 import org.apache.pdfbox.util.Matrix;
 import org.apache.poi.ss.usermodel.*;
-import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.xssf.usermodel.XSSFColor;
 
 import java.io.ByteArrayOutputStream;
@@ -19,19 +18,29 @@ import java.io.IOException;
 import java.util.*;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
-import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_EXCEL_DATA_TOO_LARGE;
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_EXCEL_EXPORT_FAILED;
 
 /**
- * 用 PDFBox 把工作簿的第一个工作表画成 PDF，重写自 AJ-Report ReportExcelServiceImpl 的 convertExcelToPdf（源用 iText）
+ * 用 PDFBox 把工作簿的第一个工作表画成 PDF，重写自 AJ-Report ReportExcelServiceImpl 的 convertExcelToPdf（源用 iText 的 PdfPTable）
  *
- * 版面：
- * 1. A4，表格宽度占满页面可用宽度，各列按 Excel 列宽的比例分配；表格比纵向页面宽时用横向
- * 2. 每个单元格（含空白格）画 0.5pt 黑色细边框，同源（iText 的单元格默认带边框）；单元格自己设置了边框时再按其样式、颜色叠加
- * 3. 单元格文本自动换行，行高取 Excel 行高与文本所需高度的较大值；水平、垂直对齐、字体大小、颜色、粗体、斜体、删除线、背景色按单元格样式还原
- * 4. 合并单元格还原为一个大格；跨页时每页画属于本页的部分，文本只画在起始页
- * 5. 自动分页：一行放不下剩余高度就换到下一页；不重复表头（源也没有）
- * 6. 中文字体由 {@link AjPdfFontLoader} 子集嵌入；字体里没有的字符用 ? 代替
+ * 版面同源：
+ * 1. A4 纵向、36pt 页边距；表格占满可用宽度，各列等宽，不看 Excel 列宽、行高
+ * 2. 列数取行的物理列数（getLastCellNum）；不还原合并单元格：合并的起始格按普通单元格画在自己那一列，被覆盖的格子是空白格
+ * 3. 单元格内边距 2pt、行距 1 倍字号，文本按列宽自动换行，行高按文本所需高度
+ * 4. 每个单元格（含空白格）画 0.5pt 黑色细边框（iText 的单元格默认带边框）；单元格自己设置了边框时再按其样式、颜色叠加
+ * 5. 水平对齐：没有指定（GENERAL）或居中时居中（源的样式对象 ht 默认 0，即居中），显式左、右对齐保留；
+ *    字体大小、颜色、粗体、斜体、删除线、背景色按单元格样式还原
+ * 6. 自动分页：一行放不下剩余高度就换到下一页；不重复表头（源也没有）
+ *
+ * 与源的差异：
+ * 1. 列数取各行物理列数的最大值（源只取第一行，后面的行更宽时多出的列被丢掉，第一行不存在时报错）；第一行最宽时与源相同
+ *    为什么不对齐？源会丢数据或报错
+ * 2. 没有单元格的空行保留一行默认字号的高度（源只剩内边距）；空表输出一张空白 A4（源报错）
+ *    为什么不对齐？源的空行看不出是一行，空表直接导出失败
+ * 3. 垂直对齐按单元格的 vt，没有时居中（源按 ht 推断）；模板没有指定时两者都是居中
+ *    为什么不对齐？源按 ht 推断是缺陷，显式左、右对齐的单元格会被画成顶部、底部对齐
+ * 4. 中文字体由 {@link AjPdfFontLoader} 子集嵌入（源用不嵌入的 STSong-Light）；字体里没有的字符用 ? 代替
+ *    为什么不对齐？宿主用 PDFBox，没有 iText 的亚洲字体包；字形宽度不同，个别文本的换行位置可能与源不同
  *
  * 公式单元格先用 POI 计算；无法计算时显示公式文本
  *
@@ -46,34 +55,17 @@ public final class AjXlsPdfWriter {
      */
     private static final float MARGIN = 36f;
     /**
-     * 单元格左右内边距，单位：磅
+     * 单元格内边距，单位：磅；同 iText PdfPCell 的默认值
      */
-    private static final float PAD_X = 2.5f;
+    private static final float PADDING = 2f;
     /**
-     * 单元格上下内边距，单位：磅
+     * 行距相对字号的倍数；同 iText Phrase 的默认行距
      */
-    private static final float PAD_Y = 2f;
-    /**
-     * 行高相对字号的倍数
-     */
-    private static final float LINE_HEIGHT_FACTOR = 1.25f;
-    /**
-     * 列宽下限，单位：磅
-     */
-    private static final float MIN_COLUMN_WIDTH_PT = 8f;
+    private static final float LINE_HEIGHT_FACTOR = 1f;
     /**
      * 单元格没有设置字号时的默认字号，单位：磅
      */
     private static final float DEFAULT_FONT_SIZE = 10f;
-    /**
-     * 行数上限，避免极端表格产生海量页面；只在传入单元格数上限（匿名分享）时校验
-     */
-    private static final int MAX_ROWS = 50_000;
-    /**
-     * 版面格子数（已用行数 × 列数，含空白格、合并区域覆盖的格子）上限，始终校验：
-     * 排版、绘制按格子逐个遍历，合并区域逐格登记，坐标稀疏或合并区域极大时按格子数分配内存，与实际数据量无关
-     */
-    static final int MAX_LAYOUT_CELLS = 2_000_000;
 
     /**
      * 把工作簿的第一个工作表画成 PDF
@@ -81,17 +73,15 @@ public final class AjXlsPdfWriter {
      * @param workbook       工作簿，只画第一个工作表
      * @param configuredPath 配置的字体文件路径，可为空
      * @param fontFinder     系统字体探测
-     * @param maxCells       单元格数上限，超过抛 AJ_EXCEL_DATA_TOO_LARGE；小于等于 0 表示不限制行数、单元格数（同源），
-     *                       只校验版面格子数 {@link #MAX_LAYOUT_CELLS}
      * @return PDF 内容
      */
-    public static byte[] write(Workbook workbook, String configuredPath, AjPdfSystemFontFinder fontFinder, int maxCells) {
+    public static byte[] write(Workbook workbook, String configuredPath, AjPdfSystemFontFinder fontFinder) {
         try (PDDocument document = new PDDocument()) {
             // 1. 加载并子集嵌入中文字体；字体资源要在文档保存之后才关闭
             AjPdfFont font = AjPdfFontLoader.load(document, configuredPath, fontFinder);
             try {
                 // 2. 排版、分页、绘制，再保存
-                new Renderer(workbook, document, font, maxCells).render();
+                new Renderer(workbook, document, font).render();
                 ByteArrayOutputStream out = new ByteArrayOutputStream();
                 document.save(out);
                 return out.toByteArray();
@@ -106,84 +96,49 @@ public final class AjXlsPdfWriter {
     // ========== 绘制 ==========
 
     /**
-     * 单元格区域，行列都含两端；单个单元格时起止相同
-     */
-    @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
-    private static final class Region {
-
-        /**
-         * 起始行
-         */
-        private final int r0;
-        /**
-         * 结束行
-         */
-        private final int r1;
-        /**
-         * 起始列
-         */
-        private final int c0;
-        /**
-         * 结束列
-         */
-        private final int c1;
-
-    }
-
-    /**
      * 单元格的版面信息
      */
     @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
     private static final class CellLayout {
 
         /**
-         * 单元格；可为 null：没有单元格对象的空白位置
+         * 单元格
          */
         private final Cell cell;
-        /**
-         * 合并区域；可为 null：不是合并单元格
-         */
-        private final Region region;
         /**
          * 按宽度换行后的文本行
          */
         private List<String> lines = Collections.emptyList();
         /**
-         * 按页面缩放后的字号
+         * 字号
          */
         private float fontSize = DEFAULT_FONT_SIZE;
 
     }
 
     /**
-     * 一次绘制的排版状态：已用区域、列位置、行高、合并区域
+     * 一次绘制的排版状态：已用区域、列宽、行高
      */
     private static final class Renderer {
+
+        private static final PDRectangle PAGE_SIZE = PDRectangle.A4;
 
         private final Workbook workbook;
         private final PDDocument document;
         private final AjPdfFont font;
-        private final int maxCells;
         private final DataFormatter formatter = new DataFormatter(Locale.CHINA);
         private final FormulaEvaluator evaluator;
 
         private int rowCount;
         private int colCount;
-        private float pageWidth;
-        private float pageHeight;
-        private float fontScale = 1f;
-        private float[] colX;
+        private float columnWidth;
         private float[] rowHeight;
         private Sheet sheet;
-        private final Map<Long, Region> originRegions = new HashMap<>();
-        private final Set<Long> coveredCells = new HashSet<>();
-        private final List<Region> regions = new ArrayList<>();
 
-        private Renderer(Workbook workbook, PDDocument document, AjPdfFont font, int maxCells) {
+        private Renderer(Workbook workbook, PDDocument document, AjPdfFont font) {
             this.workbook = workbook;
             this.document = document;
             this.font = font;
-            this.maxCells = maxCells;
             this.evaluator = workbook.getCreationHelper().createFormulaEvaluator();
         }
 
@@ -195,11 +150,11 @@ public final class AjXlsPdfWriter {
             sheet = workbook.getNumberOfSheets() > 0 ? workbook.getSheetAt(0) : null;
             computeUsedRange();
             if (rowCount == 0 || colCount == 0) {
-                document.addPage(new PDPage(PDRectangle.A4));
+                document.addPage(new PDPage(PAGE_SIZE));
                 return;
             }
-            // 2. 排版：列宽、各单元格的文本行与行高
-            layoutColumns();
+            // 2. 排版：各列等宽（同源 PdfPTable 宽度 100%），再排各单元格的文本行与行高
+            columnWidth = (PAGE_SIZE.getWidth() - 2 * MARGIN) / colCount;
             Map<Long, CellLayout> layouts = layoutCells();
             // 3. 分页并逐页绘制
             List<int[]> pages = paginate();
@@ -211,139 +166,53 @@ public final class AjXlsPdfWriter {
         // ---------- 版面计算 ----------
 
         /**
-         * 计算已用的行数、列数（含合并区域），校验规模上限，并登记合并区域
+         * 计算已用的行数、列数：列数取各行物理列数的最大值，合并区域不额外扩列（同源不还原合并）
          */
         private void computeUsedRange() {
-            // 1. 行数、列数、单元格数
             rowCount = 0;
             colCount = 0;
             if (sheet == null) {
                 return;
             }
-            long cells = 0;
             for (Row row : sheet) {
                 rowCount = Math.max(rowCount, row.getRowNum() + 1);
                 if (row.getLastCellNum() > 0) {
                     colCount = Math.max(colCount, row.getLastCellNum());
                 }
-                cells += row.getPhysicalNumberOfCells();
-            }
-            for (CellRangeAddress range : sheet.getMergedRegions()) {
-                rowCount = Math.max(rowCount, range.getLastRow() + 1);
-                colCount = Math.max(colCount, range.getLastColumn() + 1);
-            }
-            // 2.1 规模上限（传入上限时）：行数、实际单元格数、版面格子数（含空白格）
-            if (maxCells > 0 && (rowCount > MAX_ROWS || cells > maxCells || (long) rowCount * colCount > 4L * maxCells)) {
-                throw exception(AJ_EXCEL_DATA_TOO_LARGE, maxCells);
-            }
-            // 2.2 版面格子数上限：始终校验，防止按格子分配内存
-            if ((long) rowCount * colCount > MAX_LAYOUT_CELLS) {
-                throw exception(AJ_EXCEL_DATA_TOO_LARGE, MAX_LAYOUT_CELLS);
-            }
-            // 3. 合并区域：按左上角登记，区域内其他格记为被覆盖，绘制时跳过
-            for (CellRangeAddress range : sheet.getMergedRegions()) {
-                Region region = new Region(range.getFirstRow(), range.getLastRow(), range.getFirstColumn(), range.getLastColumn());
-                regions.add(region);
-                originRegions.put(key(region.r0, region.c0), region);
-                for (int r = region.r0; r <= region.r1; r++) {
-                    for (int c = region.c0; c <= region.c1; c++) {
-                        if (r != region.r0 || c != region.c0) {
-                            coveredCells.add(key(r, c));
-                        }
-                    }
-                }
             }
         }
 
         /**
-         * 按列宽比例分配列宽；表格比纵向页面宽时用横向
-         */
-        private void layoutColumns() {
-            float[] natural = new float[colCount];
-            float total = 0;
-            for (int c = 0; c < colCount; c++) {
-                // Excel 列宽单位 1/256 字符，1 字符约 7 像素，1 像素 0.75pt
-                natural[c] = Math.max(MIN_COLUMN_WIDTH_PT, sheet.getColumnWidth(c) / 256f * 7f * 0.75f);
-                total += natural[c];
-            }
-            PDRectangle size = total > PDRectangle.A4.getWidth() - 2 * MARGIN ? new PDRectangle(PDRectangle.A4.getHeight(),
-                    PDRectangle.A4.getWidth()) : PDRectangle.A4;
-            pageWidth = size.getWidth();
-            pageHeight = size.getHeight();
-            float usable = pageWidth - 2 * MARGIN;
-            float scale = usable / total;
-            fontScale = Math.max(0.6f, Math.min(1f, scale));
-            colX = new float[colCount + 1];
-            for (int c = 0; c < colCount; c++) {
-                colX[c + 1] = colX[c] + natural[c] * scale;
-            }
-        }
-
-        /**
-         * 排版各单元格的文本，算出行高：单行单元格撑高本行，跨行的合并单元格不够时撑高其最后一行
+         * 排版各单元格的文本，算出行高：取本行各单元格文本所需高度的最大值；没有单元格的行保留一行默认字号的高度
          *
          * @return 位置 -> 单元格版面
          */
         private Map<Long, CellLayout> layoutCells() {
-            // 1. 行高取 Excel 行高（按字号缩放），再看各单元格文本需要的高度
             Map<Long, CellLayout> layouts = new HashMap<>();
             rowHeight = new float[rowCount];
-            float[] need = new float[rowCount];
-            List<float[]> spanNeeds = new ArrayList<>(); // {起始行, 行数, 需要的高度}
             for (int r = 0; r < rowCount; r++) {
+                float height = 0;
                 Row row = sheet.getRow(r);
-                float min = row == null ? sheet.getDefaultRowHeightInPoints() : row.getHeightInPoints();
-                rowHeight[r] = Math.max(8f, min * Math.min(1f, fontScale));
-                if (row == null) {
-                    continue;
-                }
-                for (Cell cell : row) {
-                    int c = cell.getColumnIndex();
-                    if (c >= colCount || coveredCells.contains(key(r, c))) {
-                        continue;
-                    }
-                    Region region = originRegions.get(key(r, c));
-                    CellLayout layout = new CellLayout(cell, region);
-                    int c1 = region == null ? c : Math.min(region.c1, colCount - 1);
-                    float width = colX[c1 + 1] - colX[c];
-                    prepareText(layout, width - 2 * PAD_X);
-                    layouts.put(key(r, c), layout);
-                    float height = layout.lines.size() * layout.fontSize * LINE_HEIGHT_FACTOR + 2 * PAD_Y;
-                    int rs = region == null ? 1 : region.r1 - region.r0 + 1;
-                    if (rs == 1) {
-                        need[r] = Math.max(need[r], height);
-                    } else {
-                        spanNeeds.add(new float[]{r, rs, height});
+                if (row != null) {
+                    for (Cell cell : row) {
+                        CellLayout layout = new CellLayout(cell);
+                        prepareText(layout, columnWidth - 2 * PADDING);
+                        layouts.put(key(r, cell.getColumnIndex()), layout);
+                        height = Math.max(height, layout.lines.size() * layout.fontSize * LINE_HEIGHT_FACTOR + 2 * PADDING);
                     }
                 }
-            }
-            // 2. 单行单元格：本行取较大值
-            for (int r = 0; r < rowCount; r++) {
-                rowHeight[r] = Math.max(rowHeight[r], need[r]);
-            }
-            // 3. 跨行的合并单元格：各行高度之和不够时，差额加到最后一行
-            for (float[] span : spanNeeds) {
-                int r0 = (int) span[0];
-                int r1 = Math.min(rowCount - 1, r0 + (int) span[1] - 1);
-                float sum = 0;
-                for (int r = r0; r <= r1; r++) {
-                    sum += rowHeight[r];
-                }
-                if (sum < span[2]) {
-                    rowHeight[r1] += span[2] - sum;
-                }
+                rowHeight[r] = height > 0 ? height : DEFAULT_FONT_SIZE * LINE_HEIGHT_FACTOR + 2 * PADDING;
             }
             return layouts;
         }
 
         /**
-         * 计算单元格的字号（按页面缩放）和换行后的文本行
+         * 计算单元格的字号和换行后的文本行
          */
         private void prepareText(CellLayout layout, float maxWidth) {
             Cell cell = layout.cell;
             org.apache.poi.ss.usermodel.Font poiFont = workbook.getFontAt(cell.getCellStyle().getFontIndex());
-            float size = poiFont.getFontHeightInPoints() > 0 ? poiFont.getFontHeightInPoints() : DEFAULT_FONT_SIZE;
-            layout.fontSize = Math.max(4f, size * fontScale);
+            layout.fontSize = poiFont.getFontHeightInPoints() > 0 ? poiFont.getFontHeightInPoints() : DEFAULT_FONT_SIZE;
             String text = sanitize(displayText(cell));
             layout.lines = wrap(text, layout.fontSize, Math.max(1f, maxWidth));
         }
@@ -443,7 +312,7 @@ public final class AjXlsPdfWriter {
          */
         private List<int[]> paginate() {
             List<int[]> pages = new ArrayList<>();
-            float usable = pageHeight - 2 * MARGIN;
+            float usable = PAGE_SIZE.getHeight() - 2 * MARGIN;
             int start = 0;
             float used = 0;
             for (int r = 0; r < rowCount; r++) {
@@ -461,52 +330,29 @@ public final class AjXlsPdfWriter {
         // ---------- 绘制 ----------
 
         /**
-         * 绘制一页：从上一页延续下来的合并单元格，以及本页各行的单元格
+         * 绘制一页：本页各行的全部单元格（含空白格）
          */
         private void drawPage(int firstRow, int lastRow, Map<Long, CellLayout> layouts) throws IOException {
-            PDPage page = new PDPage(new PDRectangle(pageWidth, pageHeight));
+            PDPage page = new PDPage(PAGE_SIZE);
             document.addPage(page);
-            float[] rowTop = new float[lastRow - firstRow + 2]; // 相对页面上边距的偏移
-            for (int r = firstRow; r <= lastRow; r++) {
-                rowTop[r - firstRow + 1] = rowTop[r - firstRow] + rowHeight[r];
-            }
-            float top = pageHeight - MARGIN;
             try (PDPageContentStream cs = new PDPageContentStream(document, page)) {
-                // 1. 本页起始行之前开始、延续到本页的合并单元格
-                for (Region region : regions) {
-                    if (region.r0 < firstRow && region.r1 >= firstRow && region.c0 < colCount) {
-                        drawCell(cs, layouts.get(key(region.r0, region.c0)), region, firstRow, lastRow, top, rowTop, firstRow, false);
-                    }
-                }
-                // 2. 本页的各行
+                float yTop = PAGE_SIZE.getHeight() - MARGIN;
                 for (int r = firstRow; r <= lastRow; r++) {
                     for (int c = 0; c < colCount; c++) {
-                        if (coveredCells.contains(key(r, c))) {
-                            continue;
-                        }
-                        Region region = originRegions.get(key(r, c));
-                        drawCell(cs, layouts.get(key(r, c)), region != null ? region : new Region(r, r, c, c), firstRow,
-                                lastRow, top, rowTop, r, true);
+                        drawCell(cs, layouts.get(key(r, c)), MARGIN + c * columnWidth, yTop, columnWidth, rowHeight[r]);
                     }
+                    yTop -= rowHeight[r];
                 }
             }
         }
 
         /**
-         * 画一个单元格（合并单元格在本页的部分）
+         * 画一个单元格：背景、边框、文本
          *
-         * @param layout    可为 null：没有单元格对象的空白位置
-         * @param startsHere 合并单元格是否从本页开始（文本只画在起始页）
+         * @param layout 可为 null：没有单元格对象的空白位置
          */
-        private void drawCell(PDPageContentStream cs, CellLayout layout, Region region, int firstRow, int lastRow,
-                              float top, float[] rowTop, int originRow, boolean startsHere) throws IOException {
-            int partFirst = Math.max(region.r0, firstRow);
-            int partLast = Math.min(region.r1, lastRow);
-            int c1 = Math.min(region.c1, colCount - 1);
-            float x = MARGIN + colX[region.c0];
-            float width = colX[c1 + 1] - colX[region.c0];
-            float yTop = top - rowTop[partFirst - firstRow];
-            float height = rowTop[partLast - firstRow + 1] - rowTop[partFirst - firstRow];
+        private void drawCell(PDPageContentStream cs, CellLayout layout, float x, float yTop, float width, float height)
+                throws IOException {
             CellStyle style = layout == null ? null : layout.cell.getCellStyle();
             // 背景
             int[] fill = style == null ? null : fillColor(style);
@@ -524,7 +370,7 @@ public final class AjXlsPdfWriter {
                 drawStyleBorders(cs, style, x, yTop, width, height);
             }
             // 文本
-            if (layout != null && startsHere) {
+            if (layout != null) {
                 drawText(cs, layout, style, x, yTop, width, height);
             }
         }
@@ -621,12 +467,12 @@ public final class AjXlsPdfWriter {
             float firstBaseline;
             VerticalAlignment vertical = style.getVerticalAlignment();
             if (vertical == VerticalAlignment.TOP) {
-                firstBaseline = yTop - PAD_Y - size;
+                firstBaseline = yTop - PADDING - size;
             } else if (vertical == VerticalAlignment.CENTER || vertical == VerticalAlignment.JUSTIFY
                     || vertical == VerticalAlignment.DISTRIBUTED) {
                 firstBaseline = yTop - (height - textHeight) / 2 - size;
             } else {
-                firstBaseline = yTop - height + PAD_Y + textHeight - size;
+                firstBaseline = yTop - height + PADDING + textHeight - size;
             }
             boolean numeric = layout.cell.getCellType() == CellType.NUMERIC
                     || (layout.cell.getCellType() == CellType.FORMULA && layout.cell.getCachedFormulaResultType() == CellType.NUMERIC)
@@ -650,9 +496,9 @@ public final class AjXlsPdfWriter {
                         || horizontal == HorizontalAlignment.GENERAL) {
                     tx = x + (width - lineWidth) / 2;
                 } else if (horizontal == HorizontalAlignment.RIGHT) {
-                    tx = x + width - PAD_X - lineWidth;
+                    tx = x + width - PADDING - lineWidth;
                 } else {
-                    tx = x + PAD_X;
+                    tx = x + PADDING;
                 }
                 float ty = firstBaseline - i * lineHeight;
                 cs.beginText();

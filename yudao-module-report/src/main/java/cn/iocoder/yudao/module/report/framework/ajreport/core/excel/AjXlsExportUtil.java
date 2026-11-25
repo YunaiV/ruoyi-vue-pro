@@ -29,17 +29,21 @@ import static cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjLuc
  * 用 POI 把（已展开数据集的）工作簿 JSON 写成 xlsx，移植自 AJ-Report 的 XlsUtil.exportXlsFile、XlsSheetUtil、ConstantUtil、ColorUtil
  * （原作 Luckysheet Server）
  *
- * 与源的差异：TODO @AI：与源的差异，哪些可以对齐下噢？CANCEL：都不对齐。1 是 POI 5 移除了旧接口；2～5 是源的缺陷
- * （样式数超限导出失败、rgb 颜色解析错、数字写成文本无法求和、一处脏数据整个导出失败）；6、7 让公式结果与展开后的数据一致。
- * 对齐会把这些问题带回来，样式、取值的写法本身与源一致
- * 1. 只生成 xlsx；POI 由 4.1.2 升到 5.5.x，不再使用已移除的 setCellType，按单元格值格式 ct.t 直接写入对应类型的值
- * 2. 单元格样式、字体按内容去重后复用，不再每个单元格新建一个样式（源在单元格数超过 64000 时会因样式数超限而失败）；
- *    边框叠加在各单元格自己的样式规格上，不会改到其他单元格共用的样式
- * 3. 字体颜色、边框颜色、背景色都用精确的 RGB，不再近似到 HSSF 调色板（源对 rgb(...) 写法的颜色解析有误）
- * 4. 数值单元格（ct.t 为 n，值是数字或数据集展开出来的数字文本）写成数值，源把它转成了文本，导致公式无法对其求和
- * 5. 容错：超界的行列、非法的边框样式、重叠或单格的合并区域、非法的工作表名称与重名，跳过或修正，不再让整个导出失败
- * 6. 设置强制重算公式，Excel 打开时重新计算
- * 7. 导出 xlsx 时，公式单元格的缓存值按展开后的数据重新计算（源保留设计器里算出的 0、#VALUE!，不重新计算的读取方会看到错误结果）
+ * 同源只生成 xlsx（源调用 XlsUtil.exportXlsFile 时固定传 xlsx）；样式、取值的写法与源一致
+ *
+ * 与源的差异：
+ * 1. POI 由 4.1.2 升到 5.5.x，不调用 setCellType，按单元格值格式 ct.t 直接写入对应类型的值
+ *    为什么不对齐？宿主用 POI 5.5.x，setCellType 已弃用
+ * 2. 单元格样式、字体按内容去重后复用（源每个单元格新建一个样式）；边框叠加在各单元格自己的样式规格上，不改其他单元格共用的样式
+ *    为什么不对齐？xlsx 的样式数上限是 64000，源在单元格多时会因样式数超限导出失败
+ * 3. 字体颜色、边框颜色、背景色都用精确的 RGB（源近似到 HSSF 调色板，且把 rgb(...) 的十进制分量按十六进制解析）
+ *    为什么不对齐？源的颜色会偏色，rgb(...) 写法的颜色解析错误
+ * 4. 数值单元格（ct.t 为 n，值是数字或数据集展开出来的数字文本）写成数值（源转成文本）
+ *    为什么不对齐？写成文本后，Excel 里的公式无法对其求和
+ * 5. 超界的行列、非法的边框样式、重叠或单格的合并区域、非法的工作表名称与重名，跳过或修正
+ *    为什么不对齐？源遇到这类数据抛异常，一处脏数据就让整个导出失败
+ * 6. 设置强制重算公式，并按展开后的数据重算公式单元格的缓存值（源都不做）
+ *    为什么不对齐？公式引用的是展开后的单元格，不重算时缓存值与数据不一致，不重新计算的读取方会看到错误结果
  *
  * @author 芋道源码
  */
@@ -56,10 +60,6 @@ public final class AjXlsExportUtil {
      */
     private static final int MAX_COLUMN_INDEX = 16_383;
     /**
-     * 范围边框最多处理的单元格数，避免超大选区撑爆内存
-     */
-    private static final int MAX_RANGE_BORDER_CELLS = 100_000;
-    /**
      * POI 列宽上限：255 个字符
      */
     private static final int MAX_COLUMN_WIDTH = 255 * 256;
@@ -67,6 +67,10 @@ public final class AjXlsExportUtil {
      * Excel 工作表名称的长度上限
      */
     private static final int MAX_SHEET_NAME_LENGTH = 31;
+    /**
+     * 画 PDF 时单元格没有指定字号的默认字号；同 AJ-Report PDF 导出的 new Font(baseFont, 10)
+     */
+    private static final short PDF_IMPLICIT_FONT_SIZE = 10;
 
     /**
      * 字体 ff 的编号与名称
@@ -144,21 +148,32 @@ public final class AjXlsExportUtil {
      * 构建工作簿；调用方负责关闭
      */
     public static XSSFWorkbook buildWorkbook(List<JSONObject> sheets) {
-        return buildWorkbook(sheets, HorizontalAlignment.LEFT);
+        return buildWorkbook(sheets, HorizontalAlignment.LEFT, null);
+    }
+
+    /**
+     * 构建给 {@link AjXlsPdfWriter} 画 PDF 的工作簿；调用方负责关闭
+     *
+     * 与导出 xlsx 的区别只在单元格没有指定的样式：没有 ht 时水平对齐为 GENERAL，由 PDF 写出按 AJ-Report 的 PDF 行为居中；
+     * 没有 fs 时字号 10（AJ-Report 的 PDF 导出默认 new Font(baseFont, 10)，xlsx 用 POI 默认字号）
+     */
+    public static XSSFWorkbook buildPdfWorkbook(List<JSONObject> sheets) {
+        return buildWorkbook(sheets, HorizontalAlignment.GENERAL, PDF_IMPLICIT_FONT_SIZE);
     }
 
     /**
      * 构建工作簿；调用方负责关闭
      *
-     * @param implicitHorizontal 单元格没有指定水平对齐（ht）时使用的对齐方式。
-     *                           导出 xlsx 时是左对齐（同 AJ-Report 的 XlsSheetUtil）；
-     *                           导出 PDF 时传 GENERAL，由 PDF 写出按 AJ-Report 的 PDF 行为处理（没指定时居中）
+     * @param implicitHorizontal 单元格没有指定水平对齐（ht）时使用的对齐方式
+     * @param implicitFontSize   单元格没有指定字号（fs）时使用的字号；为空时用 POI 默认字号
      */
-    public static XSSFWorkbook buildWorkbook(List<JSONObject> sheets, HorizontalAlignment implicitHorizontal) {
+    private static XSSFWorkbook buildWorkbook(List<JSONObject> sheets, HorizontalAlignment implicitHorizontal,
+                                              Short implicitFontSize) {
         // 1. 逐个写入工作表，样式、字体在整个工作簿内去重
         XSSFWorkbook workbook = new XSSFWorkbook();
         Context ctx = new Context(workbook);
         ctx.implicitHorizontal = implicitHorizontal;
+        ctx.implicitFontSize = implicitFontSize;
         if (sheets != null) {
             for (JSONObject sheet : sheets) {
                 exportSheet(ctx, sheet);
@@ -599,8 +614,7 @@ public final class AjXlsExportUtil {
      * 处理 config.borderInfo：rangeType 为 cell 是单个单元格，为 range 是选区
      */
     private static void applyBorders(Sheet sheet, JSONArray borderInfo, Map<Long, Slot> slots) {
-        // 选区边框共用一个单元格数预算，超大选区处理到上限为止；单条边框信息不合法时跳过，不影响其他
-        int[] rangeCellBudget = {MAX_RANGE_BORDER_CELLS};
+        // 单条边框信息不合法时跳过，不影响其他
         for (int i = 0; i < borderInfo.size(); i++) {
             JSONObject info = toJson(borderInfo.get(i));
             if (info == null) {
@@ -611,7 +625,7 @@ public final class AjXlsExportUtil {
                 if ("cell".equals(rangeType)) {
                     applyCellBorder(sheet, info, slots);
                 } else if ("range".equals(rangeType)) {
-                    applyRangeBorder(sheet, info, slots, rangeCellBudget);
+                    applyRangeBorder(sheet, info, slots);
                 }
             } catch (RuntimeException ex) { // 边框信息不合法，跳过
                 log.warn("[applyBorders][边框信息({}) 不合法，已忽略：{}]", info, ex.getMessage());
@@ -654,11 +668,10 @@ public final class AjXlsExportUtil {
     }
 
     /**
-     * 选区边框：对选区第一个范围内的每个单元格，按 borderType（全部、外框、内部、左右上下、清除）设置相应的边
-     *
-     * @param budget 剩余可处理的单元格数，用完后不再处理
+     * 选区边框：对选区第一个范围内的每个单元格，按 borderType（全部、外框、内部、左右上下、清除）设置相应的边；
+     * 选区不限大小（同源），只截取在 xlsx 行列范围内的部分
      */
-    private static void applyRangeBorder(Sheet sheet, JSONObject info, Map<Long, Slot> slots, int[] budget) {
+    private static void applyRangeBorder(Sheet sheet, JSONObject info, Map<Long, Slot> slots) {
         // 1. 解析样式、颜色和选区范围
         BorderStyle style = borderStyle(getInt(info, "style"));
         String borderType = info.getString("borderType");
@@ -674,12 +687,11 @@ public final class AjXlsExportUtil {
         int lastRow = rowList.getIntValue(rowList.size() - 1);
         int firstCol = columnList.getIntValue(0);
         int lastCol = columnList.getIntValue(columnList.size() - 1);
-        // 2. 逐个单元格设置边：外框只设在选区边缘，内部横竖线只设在非最后一行、一列
-        for (int row = firstRow; row <= lastRow; row++) {
-            for (int col = firstCol; col <= lastCol; col++) {
-                if (budget[0]-- <= 0) {
-                    return;
-                }
+        // 2. 逐个单元格设置边：外框只设在选区边缘，内部横竖线只设在非最后一行、一列；超出 xlsx 行列范围的部分不遍历
+        int endRow = Math.min(lastRow, MAX_ROW_INDEX);
+        int endCol = Math.min(lastCol, MAX_COLUMN_INDEX);
+        for (int row = Math.max(firstRow, 0); row <= endRow; row++) {
+            for (int col = Math.max(firstCol, 0); col <= endCol; col++) {
                 Slot slot = ensureSlot(sheet, row, col, slots);
                 if (slot == null) {
                     continue;
@@ -988,6 +1000,10 @@ public final class AjXlsExportUtil {
          * 单元格没有指定水平对齐时使用的对齐方式
          */
         private HorizontalAlignment implicitHorizontal = HorizontalAlignment.LEFT;
+        /**
+         * 单元格没有指定字号时使用的字号；为空时用 POI 默认字号
+         */
+        private Short implicitFontSize;
 
         private Context(XSSFWorkbook wb) {
             this.wb = wb;
@@ -1068,6 +1084,8 @@ public final class AjXlsExportUtil {
             font.setItalic(spec.italic);
             if (spec.fontSize != null) {
                 font.setFontHeightInPoints(spec.fontSize);
+            } else if (implicitFontSize != null) {
+                font.setFontHeightInPoints(implicitFontSize);
             }
             font.setStrikeout(spec.strike);
             if (spec.underline) {

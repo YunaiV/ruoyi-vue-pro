@@ -21,7 +21,7 @@ public class AjSharePageReqVO extends PageParam {
     @Schema(description = "报表名称，模糊匹配", example = "销售大屏")
     private String reportName;
 
-    @Schema(description = "有效天数，等值匹配", example = "7")
+    @Schema(description = "有效天数，等值匹配；参见 report_aj_share_valid_days 数据字典", example = "7")
     private Integer validDays;
 
 }

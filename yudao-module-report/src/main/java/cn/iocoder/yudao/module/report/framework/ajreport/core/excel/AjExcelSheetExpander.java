@@ -1,6 +1,5 @@
 package cn.iocoder.yudao.module.report.framework.ajreport.core.excel;
 
-import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
@@ -14,8 +13,6 @@ import lombok.RequiredArgsConstructor;
 import java.util.*;
 import java.util.function.Predicate;
 
-import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
-import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_EXCEL_DATA_TOO_LARGE;
 import static cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjLuckysheetConstants.*;
 
 /**
@@ -24,19 +21,19 @@ import static cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjLuc
  * analysisReportData、analysisSheetCellData、analysisCellData、handleDynamicCellObject、handleStaticCellObject 等方法
  *
  * 一个实例只用于一次展开（内部缓存本次取到的数据集）。算法与源保持一致：
- * 1. 只处理 celldata（二维的 data 丢弃）；config.merge 清空后由展开过程重建；空白单元格（v.v 为空）不输出
+ * 1. 只处理 celldata（二维的 data 丢弃）；config.merge 清空后由展开过程重建，原来没有 merge 时不加；空白单元格（v.v 为空）不输出，
+ *    包括只有样式、值为空串或空白、合并区域里被覆盖的格子，以及没有值的合并起始格（其合并信息一并消失）。
+ *    「空白」同源 commons-lang3 StringUtils.isBlank：只认 Character.isWhitespace，NBSP 等不算空白
  * 2. 单元格按 celldata 里的顺序处理，同一列上已经向下扩展的行数累计在 colAddCntMap 里，后面的单元格整体下移
  * 3. 动态单元格：每行数据一个新单元格；有合并时每行占 rs 行，列的扩展行数记为 cnt + rs * 行数 - 1（同源）
  * 4. 静态扩展单元格（auto=1）：行数 = 右侧相邻单元格的扩展行数之和，大于 1 时变为向下合并的单元格
  * 5. 数据集为空（0 行）时，该动态单元格消失，下方单元格不下移
  *
- * 与源的差异（只在源会抛 NPE 或存在越权风险的位置）：
- * 1. 占位符不合法（如 {@code #{abc}}）或数据集编码不被允许时，按静态单元格原样输出，不报错、不取数  TODO @AI：是不是要对齐噢？
- *    CANCEL：不对齐。源在占位符不合法时抛 NPE，整张报表打不开；「不被允许」是匿名分享只取 set_codes 里登记过的数据集，对齐就会越权取数
- * 2. 缺少 config、config.merge 时自动创建；缺少行号、列号的单元格丢弃 TODO @AI：是不是要对齐噢？
- *    CANCEL：不对齐。源在这两种情况下抛 NPE；新建的空工作表就没有 merge，对齐后这类报表无法预览
- * 3. 展开后的单元格总数超过上限时抛出 AJ_EXCEL_DATA_TOO_LARGE  TODO @AI：是不是要对齐噢？
- *    DONE：管理后台已对齐（不限制，同源）；只有匿名分享传入上限，保留对公开链接的资源保护
+ * 与源的差异（只在源会出错或存在越权风险的位置）：
+ * 1. 占位符不合法（如 {@code #{abc}}）或数据集编码不被允许时，按静态单元格原样输出，不报错、不取数
+ *    为什么不对齐？源在占位符不合法时抛 NPE，整张报表打不开；「不被允许」是匿名分享只取 set_codes 里登记过的数据集，对齐就会越权取数
+ * 2. 缺少 config 时创建；缺少 config.merge 而展开出了合并单元格时创建 merge；缺少行号、列号的单元格丢弃
+ *    为什么不对齐？源缺少 config、或缺少 merge 却有合并单元格时抛 NPE；非空白单元格缺少行号时抛 NPE，缺少列号时输出没有列号的单元格
  *
  * @author 芋道源码
  */
@@ -65,19 +62,11 @@ public class AjExcelSheetExpander {
      * 允许取数的数据集编码；为 null 表示不限制
      */
     private final Predicate<String> setCodeFilter;
-    /**
-     * 本次展开输出的单元格数上限，超过时抛 AJ_EXCEL_DATA_TOO_LARGE；小于等于 0 表示不限制（同源）
-     */
-    private final int maxCells;
 
     /**
      * 本次展开取到的数据集数据，key 为数据集编码
      */
     private final Map<String, PageResult<JSONObject>> setMap = new LinkedHashMap<>();
-    /**
-     * 已输出的单元格数，跨工作表累计，与 {@link #maxCells} 比较
-     */
-    private long cellCount;
 
     /**
      * 展开全部工作表（原地修改）
@@ -91,13 +80,6 @@ public class AjExcelSheetExpander {
         for (JSONObject sheet : sheets) {
             expandSheet(sheet);
         }
-    }
-
-    /**
-     * @return 本次用到的各数据集的数据行数之和
-     */
-    public long getTotal() {
-        return setMap.values().stream().filter(Objects::nonNull).mapToLong(data -> CollUtil.size(data.getList())).sum();
     }
 
     // ========== 单个工作表 ==========
@@ -126,7 +108,7 @@ public class AjExcelSheetExpander {
             cellDataMap.put(cell.getString(KEY_ROW) + "," + cell.getString(KEY_COLUMN), cell);
         }
 
-        // 2. 清除原有的数据：celldata 换成新数组；config、config.merge 缺少时创建，已有的合并信息清空后由展开过程重建
+        // 2. 清除原有的数据：celldata 换成新数组；config 缺少时创建，已有的合并信息清空后由展开过程重建
         JSONArray output = new JSONArray();
         sheet.put(KEY_CELL_DATA, output);
         JSONObject config = sheet.getJSONObject(KEY_CONFIG);
@@ -135,9 +117,9 @@ public class AjExcelSheetExpander {
             sheet.put(KEY_CONFIG, config);
         }
         JSONObject merge = config.getJSONObject(KEY_MERGE);
-        if (merge == null) {
+        boolean mergeMissing = merge == null;
+        if (mergeMissing) {
             merge = new JSONObject();
-            config.put(KEY_MERGE, merge);
         } else {
             merge.clear();
         }
@@ -149,6 +131,10 @@ public class AjExcelSheetExpander {
                 continue;
             }
             expandCell(cellObj, cellObj.toJSONString(), colAddCntMap, merge, output, cellDataMap);
+        }
+        // 4. 原来没有 config.merge：展开出了合并单元格才加上（源在这种情况下抛 NPE），否则保持没有，同源
+        if (mergeMissing && !merge.isEmpty()) {
+            config.put(KEY_MERGE, merge);
         }
     }
 
@@ -197,18 +183,17 @@ public class AjExcelSheetExpander {
      */
     private void handleDynamicCell(DataRef ref, String text, String cellStr, int cnt, int r, int c, JSONObject merge,
                                    Map<Integer, Integer> colAddCntMap, JSONArray output) {
-        // 1. 取数据集的数据行，校验单元格数上限
+        // 1. 取数据集的数据行
         List<JSONObject> rows = getDataRows(ref.setCode);
         if (rows == null) {
             return;
         }
-        checkCellCount(rows.size());
 
         // 2. 每行数据一个新单元格：占位符替换成字段值，空值替换成空串
         String placeholder = ref.placeholder();
         for (int j = 0; j < rows.size(); j++) {
             String fieldValue = rows.get(j) == null ? null : rows.get(j).getString(ref.fieldLabel);
-            if (StrUtil.isBlank(fieldValue)) {
+            if (isBlank(fieldValue)) {
                 fieldValue = "";
             }
             String replace = text.replace(placeholder, fieldValue);
@@ -233,7 +218,6 @@ public class AjExcelSheetExpander {
                 colAddCntMap.put(c, cnt + rows.size() - 1);
             }
             output.add(addCell);
-            cellCount++;
         }
     }
 
@@ -247,7 +231,6 @@ public class AjExcelSheetExpander {
     private void handleStaticCell(String cellStr, int cnt, int r, int c, Map<String, JSONObject> cellDataMap,
                                   JSONObject merge, Map<Integer, Integer> colAddCntMap, AjExcelCellTypeEnum cellType,
                                   JSONArray output) {
-        checkCellCount(1);
         JSONObject addCell = JSON.parseObject(cellStr);
         switch (cellType) {
             case STATIC_AUTO: {
@@ -286,7 +269,6 @@ public class AjExcelSheetExpander {
                 break;
         }
         output.add(addCell);
-        cellCount++;
     }
 
     /**
@@ -381,7 +363,7 @@ public class AjExcelSheetExpander {
      */
     AjExcelCellTypeEnum getCellType(JSONObject cellObject) {
         JSONObject value = cellObject.get(KEY_VALUE) instanceof Map ? cellObject.getJSONObject(KEY_VALUE) : null;
-        if (value == null || !value.containsKey(KEY_VALUE) || StrUtil.isBlank(value.getString(KEY_VALUE))) {
+        if (value == null || !value.containsKey(KEY_VALUE) || isBlank(value.getString(KEY_VALUE))) {
             return AjExcelCellTypeEnum.BLANK;
         }
         String text = value.getString(KEY_VALUE);
@@ -458,12 +440,11 @@ public class AjExcelSheetExpander {
     }
 
     /**
-     * 校验再输出 adding 个单元格后不超过上限，超过抛 AJ_EXCEL_DATA_TOO_LARGE；没有上限时不校验
+     * 是否空白，同源 commons-lang3 StringUtils.isBlank：null、空串，或全部字符满足 Character.isWhitespace。
+     * 与 hutool StrUtil.isBlank 不同，NBSP（U+00A0）、零宽不换行空格（U+FEFF）等不算空白
      */
-    private void checkCellCount(int adding) {
-        if (maxCells > 0 && cellCount + adding > maxCells) {
-            throw exception(AJ_EXCEL_DATA_TOO_LARGE, maxCells);
-        }
+    static boolean isBlank(String text) {
+        return text == null || text.chars().allMatch(ch -> Character.isWhitespace((char) ch));
     }
 
     /**

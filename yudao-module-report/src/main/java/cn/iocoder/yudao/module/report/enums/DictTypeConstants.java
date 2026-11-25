@@ -28,5 +28,9 @@ public interface DictTypeConstants {
      * AJ 报表类型：取值必须是 {@link AjReportTypeEnum} 的子集
      */
     String AJ_REPORT_TYPE = "report_aj_report_type";
+    /**
+     * AJ 分享有效期：取值是有效天数，0 为永久有效（同源字典 SHARE_VAILD）；只用于前端下拉和展示，服务端只校验 0 ~ 3650
+     */
+    String AJ_SHARE_VALID_DAYS = "report_aj_share_valid_days";
 
 }

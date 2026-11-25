@@ -23,7 +23,7 @@ public interface AjShareMapper extends BaseMapperX<AjShareDO> {
                 .likeIfPresent(AjShareDO::getReportCode, reqVO.getReportCode())
                 .likeIfPresent(AjShareDO::getReportName, reqVO.getReportName())
                 .eqIfPresent(AjShareDO::getValidDays, reqVO.getValidDays())
-                .orderByDesc(AjShareDO::getUpdateTime)
+                .orderByDesc(AjShareDO::getCreateTime)
                 .orderByDesc(AjShareDO::getId));
     }
 
@@ -36,9 +36,5 @@ public interface AjShareMapper extends BaseMapperX<AjShareDO> {
      */
     @Select("SELECT COUNT(*) FROM report_aj_share WHERE code = #{code}")
     Long selectCountByCodeIncludeDeleted(@Param("code") String code);
-
-    default int deleteByReportCode(String reportCode) {
-        return delete(AjShareDO::getReportCode, reportCode);
-    }
 
 }

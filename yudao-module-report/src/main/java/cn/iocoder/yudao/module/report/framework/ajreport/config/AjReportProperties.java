@@ -8,6 +8,9 @@ import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
+import java.util.HashMap;
+import java.util.Map;
+
 /**
  * AJ-Report 配置项
  *
@@ -33,10 +36,12 @@ public class AjReportProperties {
      */
     private Long allowedTenantId;
 
+    // TODO @AI：validator 都加下
     /**
      * SQL 限制
      */
     private Sql sql = new Sql();
+    // TODO @AI：validator 都加下
     /**
      * HTTP 请求
      */
@@ -46,6 +51,7 @@ public class AjReportProperties {
      */
     @Valid
     private Share share = new Share();
+    // TODO @AI：validator 都加下
     /**
      * Excel 报表
      */
@@ -103,9 +109,15 @@ public class AjReportProperties {
          */
         private int maxConnectPerRoute = 200;
         /**
-         * 长连接保持时间，单位：秒；响应头 Keep-Alive 带 timeout 时以响应头为准
+         * 长连接保持时间，单位：秒；响应头 Keep-Alive 带 timeout 时以响应头为准，其次是 {@link #keepAliveTargetHost}
          */
         private int keepAliveSeconds = 60;
+        /**
+         * 按目标主机覆盖长连接保持时间，key 为主机名（不区分大小写），value 单位：秒；
+         * 优先级同 AJ-Report：响应头 Keep-Alive 的 timeout > 这里的主机配置 > {@link #keepAliveSeconds}。
+         * 主机名带点时 properties 写法为 keep-alive-target-host[api.example.com]=5
+         */
+        private Map<String, Integer> keepAliveTargetHost = new HashMap<>();
         /**
          * 是否信任所有 HTTPS 证书并跳过主机名校验，同 AJ-Report
          */

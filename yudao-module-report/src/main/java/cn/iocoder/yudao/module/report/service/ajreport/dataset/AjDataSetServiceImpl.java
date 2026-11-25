@@ -58,13 +58,18 @@ import static cn.iocoder.yudao.module.report.enums.LogRecordConstants.*;
  * AJ 数据集 Service 实现类，移植自 AJ-Report 的 DataSetServiceImpl、DataSetParamServiceImpl、DataSetTransformServiceImpl
  *
  * 与源的差异：
- * 1. 新增、修改、复制、测试预览含 JS、Groovy 脚本的数据集需要脚本权限；没有脚本权限时，修改、测试预览只能沿用库里原有的脚本。
- *    源只要数据集管理权限，能编辑数据集就能写在服务端执行的脚本
+ * 1. 新增、修改、复制、测试预览含 JS、Groovy 脚本的数据集需要脚本权限；没有脚本权限时，修改、测试预览只能沿用库里原有的脚本
+ *    （源只要数据集管理权限，能编辑数据集就能写在服务端执行的脚本）
+ *    为什么不对齐？脚本在服务端执行、不做沙箱隔离，写脚本等同在服务器上执行任意代码，需要单独授权
  * 2. 修改时版本号必填、编码不可改（源的乐观锁不带版本号时不生效，编码只在页面上禁用）；分页参数必须是正整数，配置了 sql.max-rows 时 pageSize 不超过它
+ *    为什么不对齐？不带版本号时并发修改会互相覆盖；编码是报表、大屏引用数据集的键，只靠页面禁用挡不住接口修改
  * 3. 状态用宿主的 status（0 开启、1 关闭），不用源的 enable_flag（1 启用、0 禁用）；导入导出的定义也只用 status，不认 enableFlag
- * 4. 同宿主约定：编码唯一由应用层校验、删除为逻辑删除、保存时参数和转换按编号比对（diffList）分别新增、修改、删除；
- *    源是 set_code 唯一索引、物理删除、先删后插
+ *    为什么不对齐？同宿主约定，状态统一用 status
+ * 4. 编码唯一由应用层校验、删除为逻辑删除、保存时参数和转换按编号比对（diffList）分别新增、修改、删除
+ *    （源是 set_code 唯一索引、物理删除、先删后插）
+ *    为什么不对齐？同宿主约定
  * 5. 新增、修改 SQL 数据集时校验引用的数据源存在（源保存时不校验，取数时才报错）；导入、复制同源不校验
+ *    为什么不对齐？保存时就提示数据源不存在，不用等到取数才发现
  *
  * @author 芋道源码
  */
@@ -925,9 +930,12 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         String requestBody = resolveParams(context, body);
         String url = resolveParams(context, StrUtil.trim(apiUrl));
         Map<String, String> headers = parseHeaders(resolveParams(context, header));
-        // 3. 发出请求，解析结果
-        String text = httpExecutor.execute(url, method, headers, requestBody);
-        result.setList(elastic ? parseElasticsearchResult(text) : parseHttpResult(text));
+        // 3. 发出请求，解析结果：同源 Elasticsearch SQL 按 JSONObject 接收；HTTP 按 Object 接收，再转成 JSON 文本解析
+        if (elastic) {
+            result.setList(parseElasticsearchResult(httpExecutor.execute(url, method, headers, requestBody, JSONObject.class)));
+        } else {
+            result.setList(parseHttpResult(JSON.toJSONString(httpExecutor.execute(url, method, headers, requestBody))));
+        }
         return result;
     }
 
@@ -952,9 +960,10 @@ public class AjDataSetServiceImpl implements AjDataSetService {
     }
 
     /**
-     * 同源 executeHttp 的结果解析：{} 开头结尾是单个对象；[] 开头结尾是对象数组；其他（含空响应）是一个空对象
+     * 同源 executeHttp 的结果解析：响应体（Object）先转成 JSON 文本，{} 开头结尾是单个对象；[] 开头结尾是对象数组；
+     * 其他（空响应体为 null、字符串、数字、布尔）是一个空对象。数组元素不是对象时源抛出未处理的异常，这里按解析失败
      *
-     * @param text 响应文本，可为 null
+     * @param text 响应体转成的 JSON 文本，可为 null
      * @return 数据行
      */
     static List<JSONObject> parseHttpResult(String text) {
@@ -982,19 +991,15 @@ public class AjDataSetServiceImpl implements AjDataSetService {
     /**
      * 同源 executeElasticsearchSql 的结果解析：columns 的 name 作键，rows 的每个值取字符串
      *
-     * @param text 响应文本，空白时没有数据
+     * @param body 响应体，null（空响应体）时没有数据（源返回 null，这里统一为空列表）
      * @return 数据行
      */
-    static List<JSONObject> parseElasticsearchResult(String text) {
+    static List<JSONObject> parseElasticsearchResult(JSONObject body) {
         List<JSONObject> result = new ArrayList<>();
-        if (StrUtil.isBlank(text)) {
+        if (body == null) {
             return result;
         }
         try {
-            JSONObject body = JSON.parseObject(text);
-            if (body == null) {
-                return result;
-            }
             // 按列名把每行的值拼成对象，列顺序即字段顺序
             JSONArray columns = body.getJSONArray("columns");
             JSONArray rows = body.getJSONArray("rows");
@@ -1002,7 +1007,9 @@ public class AjDataSetServiceImpl implements AjDataSetService {
                 JSONArray row = rows.getJSONArray(i);
                 JSONObject jsonObject = new JSONObject(true);
                 for (int j = 0; j < row.size(); j++) {
-                    jsonObject.put(columns.getJSONObject(j).getString("name"), row.getString(j));
+                    // 同源 fastjson 1 的 getString：非 null 取 toString（宿主 fastjson 2 兼容包会把嵌套对象转成 JSON 文本）
+                    Object value = row.get(j);
+                    jsonObject.put(columns.getJSONObject(j).getString("name"), value == null ? null : value.toString());
                 }
                 result.add(jsonObject);
             }

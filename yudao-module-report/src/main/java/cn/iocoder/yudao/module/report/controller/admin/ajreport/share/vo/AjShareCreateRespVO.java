@@ -16,7 +16,7 @@ public class AjShareCreateRespVO {
     @Schema(description = "分享编码", example = "aB3dE5gH")
     private String code;
 
-    @Schema(description = "分享链接", example = "http://localhost/report/aj/share-link/aB3dE5gH")
+    @Schema(description = "分享链接：应用内路径，前端按当前站点和部署路径补全为完整地址", example = "/report/aj/share-link/aB3dE5gH")
     private String url;
 
     @Schema(description = "分享码（4 位口令），没有设置时为 null；仅此一次返回，之后任何接口都不再返回", example = "a1b2")

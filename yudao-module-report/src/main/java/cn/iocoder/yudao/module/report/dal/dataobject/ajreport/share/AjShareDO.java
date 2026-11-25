@@ -52,7 +52,7 @@ public class AjShareDO extends BaseDO {
      */
     private String tokenSeed;
     /**
-     * 分享链接
+     * 分享链接：应用内路径 /report/aj/share-link/{分享编码}，不含域名和前端部署路径
      */
     private String url;
     /**

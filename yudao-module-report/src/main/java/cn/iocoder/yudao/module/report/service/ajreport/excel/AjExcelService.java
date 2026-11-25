@@ -33,7 +33,7 @@ public interface AjExcelService {
     /**
      * 预览：把数据集数据展开进表格
      *
-     * 数据集编码与工作簿以库里保存的为准，请求里只取 setParam（为空时用库里保存的）
+     * 数据集编码与工作簿以库里保存的为准，请求里只取 setParam（null、空白时用库里保存的，非空含 {} 时用请求的）
      *
      * @param reqVO 请求
      * @return 展开后的工作簿（content）、本次使用的查询参数（setParam）等
@@ -42,6 +42,8 @@ public interface AjExcelService {
 
     /**
      * 导出 Excel（xlsx）或 PDF
+     *
+     * 只用请求的 setParam，为空时不带查询参数，不回退库里保存的（同源）
      *
      * @param reqVO 请求，取 reportCode、setParam、exportType
      * @return 文件
@@ -74,7 +76,7 @@ public interface AjExcelService {
     AjExcelRespVO previewExcelForShare(String reportCode, String setParam);
 
     /**
-     * 匿名分享：导出，不做权限判断。数据集范围同上，exportType 照 AJ-Report 取值
+     * 匿名分享：导出，不做权限判断。数据集范围同上，setParam 缺省规则同 {@link #exportExcel}，exportType 照 AJ-Report 取值
      *
      * @param reportCode 报表编码
      * @param setParam   查询参数 JSON，可为空

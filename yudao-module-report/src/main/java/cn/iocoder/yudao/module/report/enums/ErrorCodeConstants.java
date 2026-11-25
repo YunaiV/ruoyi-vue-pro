@@ -91,7 +91,6 @@ public interface ErrorCodeConstants {
     ErrorCode AJ_EXCEL_JSON_TOO_LARGE = new ErrorCode(1_003_002_164, "报表内容过大（{} 字节），不能超过 {} 字节");
     ErrorCode AJ_EXCEL_SET_PARAM_INVALID = new ErrorCode(1_003_002_165, "查询参数不是合法的 JSON 对象：{}");
     ErrorCode AJ_EXCEL_EXPORT_TYPE_UNSUPPORTED = new ErrorCode(1_003_002_166, "不支持的导出类型：{}");
-    ErrorCode AJ_EXCEL_DATA_TOO_LARGE = new ErrorCode(1_003_002_167, "报表展开后的单元格数超过 {} 个，请缩小查询范围");
     ErrorCode AJ_EXCEL_EXPORT_FAILED = new ErrorCode(1_003_002_168, "报表导出失败：{}");
     ErrorCode AJ_EXCEL_PDF_FONT_NOT_FOUND = new ErrorCode(1_003_002_169,
             "导出 PDF 找不到可用的中文字体，请在服务器安装中文字体，或配置 yudao.report.ajreport.excel.pdf-font-path 指向一个带 TrueType 轮廓的中文字体文件（.ttf、.ttc，如文泉驿微米黑；CFF 轮廓的 .otf、Noto Sans CJK 不支持子集嵌入）");
@@ -106,6 +105,5 @@ public interface ErrorCodeConstants {
     ErrorCode AJ_SHARE_VERIFY_FAILED = new ErrorCode(1_003_002_195, "分享码输入不正确");
     ErrorCode AJ_SHARE_VERIFY_LOCKED = new ErrorCode(1_003_002_196, "分享码输错次数过多，请稍后再试");
     ErrorCode AJ_SHARE_DATA_SET_NOT_ALLOWED = new ErrorCode(1_003_002_197, "数据集不在该分享的访问范围内");
-    ErrorCode AJ_SHARE_URL_INVALID = new ErrorCode(1_003_002_198, "分享链接前缀不合法");
 
 }
