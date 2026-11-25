@@ -135,8 +135,8 @@ public class AjShareAccessServiceImpl implements AjShareAccessService {
             throw exception(AJ_SHARE_DATA_SET_NOT_ALLOWED);
         }
 
-        // 2. 取数
-        return dashboardService.getChartDataList(reqVO);
+        // 2. 取数：时间轴补全的点数有上限
+        return dashboardService.getChartDataListForShare(reqVO);
     }
 
     /**

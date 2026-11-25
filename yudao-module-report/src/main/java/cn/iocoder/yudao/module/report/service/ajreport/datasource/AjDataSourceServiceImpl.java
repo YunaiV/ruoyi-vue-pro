@@ -238,17 +238,10 @@ public class AjDataSourceServiceImpl implements AjDataSourceService {
 
     @Override
     public void testConnection(AjDataSourceTestReqVO reqVO) {
-        // 1.1 校验类型可用，解析连接配置
+        // 1.1 校验类型可用，解析连接配置；同源，只按提交的类型、配置测试，不读已保存的数据源
         AjDataSourceTypeEnum type = validateTypeEnabled(validateType(reqVO.getType()));
         JSONObject config = parseConfig(reqVO.getConfig());
-        // 1.2 带编号时，校验数据源存在且类型未变
-        if (reqVO.getId() != null) {
-            AjDataSourceDO oldDataSource = validateDataSourceExists(reqVO.getId());
-            if (ObjUtil.notEqual(oldDataSource.getType(), type.getType())) {
-                throw exception(AJ_DATA_SOURCE_IMMUTABLE);
-            }
-        }
-        // 1.3 校验连接配置：口令按提交的值测试，不读已保存的口令
+        // 1.2 校验连接配置：口令按提交的值测试，不读已保存的口令
         validateConfig(type, config);
 
         // 2.1 关系型：建立连接测试

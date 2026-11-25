@@ -66,9 +66,14 @@ public final class AjXlsPdfWriter {
      */
     private static final float DEFAULT_FONT_SIZE = 10f;
     /**
-     * 行数上限，避免极端表格产生海量页面
+     * 行数上限，避免极端表格产生海量页面；只在传入单元格数上限（匿名分享）时校验
      */
     private static final int MAX_ROWS = 50_000;
+    /**
+     * 版面格子数（已用行数 × 列数，含空白格、合并区域覆盖的格子）上限，始终校验：
+     * 排版、绘制按格子逐个遍历，合并区域逐格登记，坐标稀疏或合并区域极大时按格子数分配内存，与实际数据量无关
+     */
+    static final int MAX_LAYOUT_CELLS = 2_000_000;
 
     /**
      * 把工作簿的第一个工作表画成 PDF
@@ -76,7 +81,8 @@ public final class AjXlsPdfWriter {
      * @param workbook       工作簿，只画第一个工作表
      * @param configuredPath 配置的字体文件路径，可为空
      * @param fontFinder     系统字体探测
-     * @param maxCells       单元格数上限，超过抛 AJ_EXCEL_DATA_TOO_LARGE
+     * @param maxCells       单元格数上限，超过抛 AJ_EXCEL_DATA_TOO_LARGE；小于等于 0 表示不限制行数、单元格数（同源），
+     *                       只校验版面格子数 {@link #MAX_LAYOUT_CELLS}
      * @return PDF 内容
      */
     public static byte[] write(Workbook workbook, String configuredPath, AjPdfSystemFontFinder fontFinder, int maxCells) {
@@ -226,9 +232,13 @@ public final class AjXlsPdfWriter {
                 rowCount = Math.max(rowCount, range.getLastRow() + 1);
                 colCount = Math.max(colCount, range.getLastColumn() + 1);
             }
-            // 2. 规模上限：行数、实际单元格数、版面格子数（含空白格）
-            if (rowCount > MAX_ROWS || cells > maxCells || (long) rowCount * colCount > 4L * maxCells) {
+            // 2.1 规模上限（传入上限时）：行数、实际单元格数、版面格子数（含空白格）
+            if (maxCells > 0 && (rowCount > MAX_ROWS || cells > maxCells || (long) rowCount * colCount > 4L * maxCells)) {
                 throw exception(AJ_EXCEL_DATA_TOO_LARGE, maxCells);
+            }
+            // 2.2 版面格子数上限：始终校验，防止按格子分配内存
+            if ((long) rowCount * colCount > MAX_LAYOUT_CELLS) {
+                throw exception(AJ_EXCEL_DATA_TOO_LARGE, MAX_LAYOUT_CELLS);
             }
             // 3. 合并区域：按左上角登记，区域内其他格记为被覆盖，绘制时跳过
             for (CellRangeAddress range : sheet.getMergedRegions()) {

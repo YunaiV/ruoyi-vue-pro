@@ -89,13 +89,13 @@ public class AjExcelServiceImpl implements AjExcelService {
      */
     static final int CONTENT_MAX_BYTES = 65535;
     /**
-     * 展开后的单元格数上限
+     * 匿名分享展开后的单元格数上限；管理后台不限制，同源
      */
-    static final int MAX_CELLS = 500_000;
+    static final int SHARE_MAX_CELLS = 500_000;
     /**
-     * 导出 PDF 的单元格数上限
+     * 匿名分享导出 PDF 的单元格数上限；管理后台只校验版面格子数，见 {@link AjXlsPdfWriter#write}
      */
-    static final int PDF_MAX_CELLS = 100_000;
+    static final int SHARE_PDF_MAX_CELLS = 100_000;
 
     @Resource
     private AjExcelMapper excelMapper;
@@ -187,7 +187,7 @@ public class AjExcelServiceImpl implements AjExcelService {
     public AjExcelExportBO exportExcel(AjExcelReqVO reqVO) {
         validateExportType(reqVO.getExportType());
         Expanded expanded = expand(reqVO.getReportCode(), reqVO.getSetParam(), false);
-        AjExcelExportBO file = export(expanded, reqVO.getExportType());
+        AjExcelExportBO file = export(expanded, reqVO.getExportType(), false);
         LogRecordContext.putVariable("report", expanded.getReport());
         return file;
     }
@@ -218,7 +218,7 @@ public class AjExcelServiceImpl implements AjExcelService {
     @Override
     public AjExcelExportBO exportExcelForShare(String reportCode, String setParam, String exportType) {
         validateExportType(exportType);
-        return export(expand(reportCode, setParam, true), exportType);
+        return export(expand(reportCode, setParam, true), exportType, true);
     }
 
     /**
@@ -254,7 +254,7 @@ public class AjExcelServiceImpl implements AjExcelService {
     /**
      * 读取库里保存的工作簿，把数据集数据展开进去
      *
-     * @param forShare 是否匿名分享：是则数据集只取 set_codes 里登记过的
+     * @param forShare 是否匿名分享：是则数据集只取 set_codes 里登记过的，且限制展开后的单元格数
      */
     private Expanded expand(String reportCode, String requestSetParam, boolean forShare) {
         // 1. 校验报表、内容存在；报表编码、查询参数长度已由 VO 校验，匿名分享的报表编码取自分享记录
@@ -269,9 +269,10 @@ public class AjExcelServiceImpl implements AjExcelService {
         JSONObject setParam = parseSetParam(setParamText);
         List<JSONObject> sheets = parseSheets(excel.getContent());
 
-        // 2.2 展开数据集数据：匿名分享只允许 set_codes 里登记过的数据集
+        // 2.2 展开数据集数据：匿名分享只允许 set_codes 里登记过的数据集，并限制单元格数；管理后台不限制，同源
         Predicate<String> filter = forShare ? new HashSet<>(CollUtil.emptyIfNull(excel.getSetCodes()))::contains : null;
-        AjExcelSheetExpander expander = new AjExcelSheetExpander(dataSetService, setParam, filter, MAX_CELLS);
+        AjExcelSheetExpander expander = new AjExcelSheetExpander(dataSetService, setParam, filter,
+                forShare ? SHARE_MAX_CELLS : 0);
         expander.expand(sheets);
 
         // 3. 组装展开结果
@@ -292,9 +293,10 @@ public class AjExcelServiceImpl implements AjExcelService {
      *
      * @param expanded   展开后的报表
      * @param exportType 导出类型，调用前已校验
+     * @param forShare   是否匿名分享：是则 PDF 限制单元格数
      * @return 文件
      */
-    private AjExcelExportBO export(Expanded expanded, String exportType) {
+    private AjExcelExportBO export(Expanded expanded, String exportType, boolean forShare) {
         String fileName = expanded.getExcel().getReportCode();
         try {
             // 1. Excel：直接把工作簿写成 xlsx
@@ -305,7 +307,7 @@ public class AjExcelServiceImpl implements AjExcelService {
             // 2. PDF：先生成 POI 工作簿，再按第一个工作表渲染
             try (XSSFWorkbook workbook = AjXlsExportUtil.buildWorkbook(expanded.getSheets(), HorizontalAlignment.GENERAL)) {
                 byte[] pdf = AjXlsPdfWriter.write(workbook, properties.getExcel().getPdfFontPath(), fontFinder,
-                        PDF_MAX_CELLS);
+                        forShare ? SHARE_PDF_MAX_CELLS : 0);
                 return new AjExcelExportBO(fileName + ".pdf", pdf, MediaType.APPLICATION_OCTET_STREAM_VALUE);
             }
         } catch (ServiceException ex) {

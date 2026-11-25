@@ -76,8 +76,8 @@ import static cn.iocoder.yudao.module.report.service.ajreport.dashboard.AjDashbo
  *
  * 与源的差异：
  * 1. 保存前校验报表存在且类型是大屏 TODO @AI：这个差异，有什么么？DONE：源保存时不查报表，任意编码（包括不存在的、Excel 报表的）都能写入大屏数据；这里保存、导入、导出都先校验。原先各字符串按列长度的手工校验改为 VO 的 @Size 等校验注解，保存、导入共用
- * 2. 时间轴补全：数据为空、起止时间不合法、起点晚于终点、点数超过 {@link #MAX_TIMELINE_POINTS} 时原样返回数据
- *    （源在这些情况下抛下标越界或死循环）  TODO @AI：这个差异，有什么么？DONE：源取 data.get(0) 时数据为空抛下标越界；时间解析失败得到 null 后抛空指针；先加一步再比较终点，起点晚于终点、或起止在同一天（月、年）时永远比不到终点，死循环直到内存溢出。这里先比较再加，并设上限
+ * 2. 时间轴补全：数据为空、起止时间不合法、起点晚于终点时原样返回数据（源在这些情况下抛下标越界或死循环）；
+ *    管理后台补全的点数不限制，同源；匿名分享点数超过 {@link #SHARE_MAX_TIMELINE_POINTS} 时原样返回数据  TODO @AI：这个差异，有什么么？DONE：源取 data.get(0) 时数据为空抛下标越界；时间解析失败得到 null 后抛空指针；先加一步再比较终点，起点晚于终点、或起止在同一天（月、年）时永远比不到终点，死循环直到内存溢出。这里先比较再加，起点晚于终点直接返回；点数上限只用于匿名分享
  * 3. 导出：图片只读取属于宿主文件服务的地址；导出的 JSON 里这类图片地址改写为 image/&lt;36 位编号&gt;（源导入时按地址末尾 36 位匹配）；
  *    可附带数据集定义 dataset.json；下载次数同步加一  TODO @AI：这个差异，有什么么？DONE：源只导出以自身下载地址为前缀的图片，文件名就是地址末尾的 36 位文件编号，JSON 里地址原样保留；宿主文件服务的地址不带这种编号，所以改写为 image/&lt;UUID&gt;，本项目和源导入时都能按它找到 ZIP 里的图片。dataset.json 是本项目加的，换环境导入后组件仍能取数，源导入时会忽略。源的下载次数是异步累加，这里同步累加，导出失败不计数
  * 4. 导入：限制条目数和大小、拒绝路径穿越、校验文件类型；只认 image/&lt;编号&gt; 的图片地址并重新上传宿主文件服务；带数据集定义时校验导入人的权限  TODO @AI：这个差异，有什么么？DONE：源按条目名直接解压到磁盘，没有条目数、大小、路径校验，有 ZIP 炸弹和路径穿越风险；图片重新上传是因为宿主没有源的文件表；数据集定义里有 SQL、脚本，导入等同新建数据集，所以要求数据集的新建权限，含脚本时还要脚本权限
@@ -92,13 +92,10 @@ import static cn.iocoder.yudao.module.report.service.ajreport.dashboard.AjDashbo
 public class AjDashboardServiceImpl implements AjDashboardService {
 
     /**
-     * 时间轴最多补全的点数
+     * 匿名分享时间轴最多补全的点数，超过时原样返回数据；管理后台不限制，同源
      */
-    // TODO @AI：如果是本项目加的。去掉这块逻辑；不过度；CANCEL：保留，待用户确认。它是资源上限：起止时间、颗粒度都来自匿名分享也能调用的取数请求，
-    // 去掉后按小时补全几十年的区间会一次构造数十万行，本轮要求不移除资源限制；超过上限时原样返回数据，不报错
-    // TODO @AI：是对齐 aj 的么？还是我们自己加的设定？DONE：本项目加的。源没有上限，区间过大时一直补全到内存溢出；10000 个点按天约 27 年、按小时约 14 个月，超过时原样返回数据
-            // TODO @AI：没事，我们对齐源头；遮掉这个把。
-    static final int MAX_TIMELINE_POINTS = 10000;
+    // TODO @AI：没事，我们对齐源头；遮掉这个把。DONE：管理后台去掉上限，同源；匿名分享的起止时间、颗粒度来自访问者，保留上限作为公开链接的资源保护
+    static final int SHARE_MAX_TIMELINE_POINTS = 10000;
     /**
      * 时间轴起止时间的格式：严格解析，2024-02-30 这类不存在的日期视为不合法，不自动修正
      */
@@ -273,15 +270,26 @@ public class AjDashboardServiceImpl implements AjDashboardService {
 
     @Override
     public List<Map<String, Object>> getChartDataList(AjDashboardChartReqVO reqVO) {
+        return getChartDataList(reqVO, 0);
+    }
+
+    @Override
+    public List<Map<String, Object>> getChartDataListForShare(AjDashboardChartReqVO reqVO) {
+        return getChartDataList(reqVO, SHARE_MAX_TIMELINE_POINTS);
+    }
+
+    private List<Map<String, Object>> getChartDataList(AjDashboardChartReqVO reqVO, int maxPoints) {
         PageResult<JSONObject> page = dataSetService.getDataSetDataPage(reqVO.getSetCode(), reqVO.getContextData());
         List<Map<String, Object>> data = new ArrayList<>(page.getList());
-        return buildTimeLine(data, reqVO);
+        return buildTimeLine(data, reqVO, maxPoints);
     }
 
     /**
      * 按时间颗粒度补全时间轴，移植自源的 buildTimeLine：区间内缺少的时间点补一行，时间字段为该时间点，其余字段为 0
+     *
+     * @param maxPoints 最多补全的点数，超过时原样返回数据；小于等于 0 表示不限制
      */
-    List<Map<String, Object>> buildTimeLine(List<Map<String, Object>> data, AjDashboardChartReqVO reqVO) {
+    List<Map<String, Object>> buildTimeLine(List<Map<String, Object>> data, AjDashboardChartReqVO reqVO, int maxPoints) {
         // 1.1 没有数据、图表属性、查询参数时不补全
         Map<String, Object> contextData = reqVO.getContextData();
         if (CollUtil.isEmpty(data) || CollUtil.isEmpty(reqVO.getChartProperties()) || CollUtil.isEmpty(contextData)) {
@@ -308,8 +316,13 @@ public class AjDashboardServiceImpl implements AjDashboardService {
         String field = timeProperty.getKey();
         AjDashboardTimeLineEnum timeLine = AjDashboardTimeLineEnum.of(timeProperty.getValue());
 
-        // 2. 生成时间轴：从起点按颗粒度逐步加，直到展示格式与终点相同；起点晚于终点、区间过大时点数超限，不补全
+        // 1.4 起点晚于终点（按颗粒度比较）时不补全：源会一直补全到内存溢出
         DateTimeFormatter dataFormatter = timeLine.getDataFormatter();
+        if (begin.format(dataFormatter).compareTo(end.format(dataFormatter)) > 0) {
+            return data;
+        }
+
+        // 2. 生成时间轴：从起点按颗粒度逐步加，直到展示格式与终点相同；有点数上限且超过时不补全
         DateTimeFormatter showFormatter = timeLine.getShowFormatter();
         String endShow = end.format(showFormatter);
         List<String> points = new ArrayList<>();
@@ -317,7 +330,7 @@ public class AjDashboardServiceImpl implements AjDashboardService {
         for (LocalDateTime time = begin; !time.format(showFormatter).equals(endShow); ) {
             time = time.plus(1, timeLine.getUnit());
             points.add(time.format(dataFormatter));
-            if (points.size() > MAX_TIMELINE_POINTS) {
+            if (maxPoints > 0 && points.size() > maxPoints) {
                 return data;
             }
         }

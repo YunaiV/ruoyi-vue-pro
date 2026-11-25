@@ -78,7 +78,7 @@ public interface AjDataSourceService {
     /**
      * 测试连接；失败抛出业务异常
      *
-     * @param reqVO 类型与连接配置；带编号时校验数据源存在且类型未变，口令按提交的值测试，不沿用已保存的口令
+     * @param reqVO 类型与连接配置；同源，只按提交的值测试，不读已保存的数据源和口令
      */
     void testConnection(@Valid AjDataSourceTestReqVO reqVO);
 

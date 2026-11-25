@@ -36,7 +36,7 @@ import static cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjLuc
  * 2. 缺少 config、config.merge 时自动创建；缺少行号、列号的单元格丢弃 TODO @AI：是不是要对齐噢？
  *    CANCEL：不对齐。源在这两种情况下抛 NPE；新建的空工作表就没有 merge，对齐后这类报表无法预览
  * 3. 展开后的单元格总数超过上限时抛出 AJ_EXCEL_DATA_TOO_LARGE  TODO @AI：是不是要对齐噢？
- *    CANCEL：不对齐。这是资源上限，源不限制，数据集返回大量行时会一直展开到内存溢出
+ *    DONE：管理后台已对齐（不限制，同源）；只有匿名分享传入上限，保留对公开链接的资源保护
  *
  * @author 芋道源码
  */
@@ -66,7 +66,7 @@ public class AjExcelSheetExpander {
      */
     private final Predicate<String> setCodeFilter;
     /**
-     * 本次展开输出的单元格数上限，超过时抛 AJ_EXCEL_DATA_TOO_LARGE
+     * 本次展开输出的单元格数上限，超过时抛 AJ_EXCEL_DATA_TOO_LARGE；小于等于 0 表示不限制（同源）
      */
     private final int maxCells;
 
@@ -458,10 +458,10 @@ public class AjExcelSheetExpander {
     }
 
     /**
-     * 校验再输出 adding 个单元格后不超过上限，超过抛 AJ_EXCEL_DATA_TOO_LARGE
+     * 校验再输出 adding 个单元格后不超过上限，超过抛 AJ_EXCEL_DATA_TOO_LARGE；没有上限时不校验
      */
     private void checkCellCount(int adding) {
-        if (cellCount + adding > maxCells) {
+        if (maxCells > 0 && cellCount + adding > maxCells) {
             throw exception(AJ_EXCEL_DATA_TOO_LARGE, maxCells);
         }
     }

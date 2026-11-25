@@ -5,7 +5,11 @@ import cn.hutool.core.thread.ThreadFactoryBuilder;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.crypto.digest.DigestUtil;
 import cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperties;
+import com.alibaba.druid.filter.Filter;
+import com.alibaba.druid.filter.stat.StatFilter;
 import com.alibaba.druid.pool.DruidDataSource;
+import com.alibaba.druid.pool.GetConnectionTimeoutException;
+import com.alibaba.druid.wall.WallFilter;
 import com.alibaba.fastjson.JSONObject;
 import jakarta.annotation.PreDestroy;
 import lombok.AllArgsConstructor;
@@ -33,6 +37,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.TimeZone;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
@@ -48,7 +53,8 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.*;
 /**
  * AJ-Report 关系型数据源的连接与查询，移植自 AJ-Report 的 JdbcServiceImpl、DataSourceServiceImpl#executeRelationalDb
  *
- * 1. 每个数据源一个 Druid 连接池，键为数据源编号；连接配置变化（按指纹判断）、数据源修改或删除后销毁旧池
+ * 1. 每个数据源一个 Druid 连接池，键为数据源编号；连接配置变化（按指纹判断）、数据源修改或删除后销毁旧池。
+ *    池的容量、等待、空闲检测和 stat、wall 过滤器同 AJ-Report 的 spring.druid 默认配置（DruidProperties#dataSource）
  * 2. 查询同源：默认不设只读、超时、最大行数；yudao.report.ajreport.sql 配置了 read-only（只读、关闭自动提交，结束后回滚）、
  *    query-timeout-seconds、max-rows 时才生效
  * 3. 测试连接使用非池化连接，带连接超时
@@ -64,9 +70,31 @@ public class AjJdbcManager {
      */
     static final int CONNECT_TIMEOUT_MS = 10_000;
     /**
-     * 连接池最大连接数
+     * 连接池初始连接数，同 AJ-Report 的 spring.druid.initial-size：首次取连接时建立
      */
-    static final int POOL_MAX_ACTIVE = 8;
+    static final int POOL_INITIAL_SIZE = 50;
+    /**
+     * 连接池最小空闲连接数，同 AJ-Report 的 spring.druid.min-idle
+     */
+    static final int POOL_MIN_IDLE = 50;
+    /**
+     * 连接池最大连接数，同 AJ-Report 的 spring.druid.max-active
+     */
+    static final int POOL_MAX_ACTIVE = 100;
+    /**
+     * 从连接池获取连接的最长等待时间，单位：毫秒；同 AJ-Report 的 spring.druid.max-wait
+     *
+     * 只管连接都被占用时的排队等待；建立物理连接（驱动握手）的超时是 {@link #CONNECT_TIMEOUT_MS}
+     */
+    static final int POOL_MAX_WAIT_MS = 5_000;
+    /**
+     * 空闲检测语句，同 AJ-Report 的 spring.druid.validation-query；Oracle 驱动补 FROM DUAL
+     */
+    static final String POOL_VALIDATION_QUERY = "select 1";
+    /**
+     * stat 过滤器的慢 SQL 阈值，单位：毫秒；同 AJ-Report 的 druid.stat.slowSqlMillis（Druid 默认 3000）
+     */
+    static final long STAT_SLOW_SQL_MILLIS = 500;
     /**
      * 错误信息的最大长度
      */
@@ -75,6 +103,18 @@ public class AjJdbcManager {
      * 时间戳转字符串的格式，同 AJ-Report 的 spring.jackson.date-format
      */
     private static final String DATE_TIME_PATTERN = "yyyy-MM-dd HH:mm:ss";
+    /**
+     * 时间戳转字符串的时区，同 AJ-Report 的 spring.jackson.time-zone；不随 JVM 默认时区变化
+     */
+    private static final String DATE_TIME_ZONE = "GMT+8";
+    /**
+     * Druid WallFilter 拒绝 SQL 时异常消息的前缀；它抛的是普通 SQLException，只能按消息识别
+     */
+    private static final String WALL_VIOLATION_PREFIX = "sql injection violation";
+    /**
+     * WallFilter 拒绝时返回给调用方的错误信息：原始消息带完整 SQL 和替换进去的参数，只记日志、不返回
+     */
+    public static final String WALL_VIOLATION_MESSAGE = "SQL 未通过安全检查（如多条语句、恒真条件、语法无法解析等），请检查数据集 SQL 或参数";
     /**
      * MySQL 驱动的 setMaxRows 通过会话变量 SQL_SELECT_LIMIT 实现，查询后复原，避免影响连接池中该连接的后续查询
      */
@@ -235,7 +275,8 @@ public class AjJdbcManager {
     }
 
     /**
-     * 创建 Druid 连接池：按需建连，最多 {@link #POOL_MAX_ACTIVE} 个连接，连接失败直接报给本次请求
+     * 创建 Druid 连接池，同 AJ-Report 的 DruidProperties#dataSource：首次取连接时建立 {@link #POOL_INITIAL_SIZE} 个连接，
+     * 最多 {@link #POOL_MAX_ACTIVE} 个；挂载 stat、wall 过滤器；连接失败直接报给本次请求
      *
      * @param dataSourceId 数据源编号，用于池名
      * @param config       连接配置
@@ -245,17 +286,17 @@ public class AjJdbcManager {
     private DruidDataSource createPool(Long dataSourceId, AjJdbcConnectionConfig config, String url) {
         // 1. 提前给出「未安装驱动」的明确错误
         loadDriver(config.getDriverName());
-        // 2. 连接与池大小：初始不建连接，空闲连接可以全部回收
+        // 2. 连接与池大小，同 AJ-Report：初始、最小空闲 50 个，最多 100 个，取连接最多等 5 秒；建立物理连接的超时另设
         DruidDataSource dataSource = new DruidDataSource();
         dataSource.setName("aj-report-" + dataSourceId);
         dataSource.setDriverClassName(config.getDriverName());
         dataSource.setUrl(url);
         dataSource.setUsername(config.getUsername());
         dataSource.setPassword(config.getPassword());
-        dataSource.setInitialSize(0);
-        dataSource.setMinIdle(0);
+        dataSource.setInitialSize(POOL_INITIAL_SIZE);
+        dataSource.setMinIdle(POOL_MIN_IDLE);
         dataSource.setMaxActive(POOL_MAX_ACTIVE);
-        dataSource.setMaxWait(CONNECT_TIMEOUT_MS);
+        dataSource.setMaxWait(POOL_MAX_WAIT_MS);
         dataSource.setConnectTimeout(CONNECT_TIMEOUT_MS);
         // 3. 同 AJ-Report：默认不设读超时、不设只读；配置了查询超时、只读时才设置
         if (properties.getSql().getQueryTimeoutSeconds() > 0) {
@@ -264,7 +305,8 @@ public class AjJdbcManager {
         if (properties.getSql().isReadOnly()) {
             dataSource.setDefaultReadOnly(true);
         }
-        // 4. 空闲检测：只在空闲时检测，借出、归还时不检测
+        // 4. 空闲检测：只在空闲时检测，借出、归还时不检测；检测语句同 AJ-Report（Druid 没有内置检测的达梦、金仓等也能检测）
+        dataSource.setValidationQuery(buildValidationQuery(config.getDriverName()));
         dataSource.setTestWhileIdle(true);
         dataSource.setTestOnBorrow(false);
         dataSource.setTestOnReturn(false);
@@ -274,7 +316,45 @@ public class AjJdbcManager {
         dataSource.setBreakAfterAcquireFailure(true);
         dataSource.setConnectionErrorRetryAttempts(0);
         dataSource.setFailFast(true);
+        // 6. 过滤器：stat、wall，同 AJ-Report 的 spring.druid.filters
+        dataSource.setProxyFilters(buildFilters(dataSource));
         return dataSource;
+    }
+
+    /**
+     * 空闲检测语句，同 AJ-Report 的 DruidProperties#dataSource：驱动类名含 oracle 时补 FROM DUAL
+     */
+    static String buildValidationQuery(String driverName) {
+        return driverName.contains("oracle") ? POOL_VALIDATION_QUERY + " FROM DUAL" : POOL_VALIDATION_QUERY;
+    }
+
+    /**
+     * 创建连接池的过滤器，同 AJ-Report 的 spring.druid.filters=stat,wall
+     *
+     * 1. stat：SQL 统计，合并参数化后的 SQL、慢 SQL 阈值 500 毫秒，同源 connection-properties 的
+     *    druid.stat.mergeSql=true、druid.stat.slowSqlMillis=500；这里直接设到过滤器上，不把 druid.* 属性传给驱动
+     * 2. wall：SQL 防火墙，默认配置，方言按 Druid 从 JDBC URL 推断；Druid 不支持的方言（如达梦、人大金仓、Impala）不挂载。
+     *    源会在取连接时报 dbType not support，这些类型无法取数
+     *
+     * @param dataSource 连接池，尚未初始化
+     * @return 过滤器
+     */
+    static List<Filter> buildFilters(DruidDataSource dataSource) {
+        List<Filter> filters = new ArrayList<>(2);
+        // 1. stat
+        StatFilter statFilter = new StatFilter();
+        statFilter.setMergeSql(true);
+        statFilter.setSlowSqlMillis(STAT_SLOW_SQL_MILLIS);
+        filters.add(statFilter);
+        // 2. wall：先按连接池的 URL 初始化一次，方言不支持时跳过（连接池初始化时会再次初始化）
+        WallFilter wallFilter = new WallFilter();
+        try {
+            wallFilter.init(dataSource);
+            filters.add(wallFilter);
+        } catch (IllegalStateException ex) {
+            log.warn("[buildFilters][连接池({}) 的方言不支持 wall 过滤器，不挂载：{}]", dataSource.getName(), ex.getMessage());
+        }
+        return filters;
     }
 
     @PreDestroy
@@ -311,12 +391,17 @@ public class AjJdbcManager {
         int timeoutSeconds = properties.getSql().getQueryTimeoutSeconds();
         boolean readOnly = properties.getSql().isReadOnly();
         boolean mysqlFamily = StrUtil.startWithAnyIgnoreCase(url, "jdbc:mysql:", "jdbc:mariadb:");
-        // 1.2 从连接池取连接：取不到时销毁这个池，下次重新创建
+        // 1.2 从连接池取连接：连接都被占用、等待超时时保留这个池；建不了连接时销毁这个池，下次重新创建
         DruidDataSource pool = getPool(dataSourceId, config, url);
         Connection connection;
         try {
             connection = pool.getConnection();
         } catch (SQLException ex) {
+            if (ex instanceof GetConnectionTimeoutException && ex.getCause() == null) {
+                // 池本身可用，销毁会断开其他请求正在用的连接；Druid 的错误信息附带运行中的 SQL，不返回给调用方
+                log.warn("[query][数据源({}) 等待连接超时：活跃连接 {}，上限 {}]", dataSourceId, pool.getActiveCount(), pool.getMaxActive());
+                throw exception(AJ_DATA_SOURCE_CONNECTION_FAILED, "连接池繁忙，等待 " + POOL_MAX_WAIT_MS + " 毫秒仍没有空闲连接");
+            }
             removePool(dataSourceId); // 连不上的池不保留，下次重新创建
             log.warn("[query][数据源({}) 获取连接失败：{}]", dataSourceId, brief(ex));
             throw exception(AJ_DATA_SOURCE_CONNECTION_FAILED, brief(ex));
@@ -350,6 +435,11 @@ public class AjJdbcManager {
             log.warn("[query][数据源({}) 执行超时：{}]", dataSourceId, brief(ex));
             throw exception(AJ_DATA_SOURCE_EXECUTE_FAILED, brief(ex));
         } catch (SQLException ex) {
+            if (StrUtil.startWith(ex.getMessage(), WALL_VIOLATION_PREFIX)) {
+                // WallFilter 拒绝：消息里有完整 SQL 和参数（分享页匿名可见），详情只记日志，返回固定文案；语法无法解析时原因在 cause 里
+                log.warn("[query][数据源({}) SQL 被 WallFilter 拒绝：{}，原因：{}]", dataSourceId, ex.getMessage(), brief(ex));
+                throw exception(AJ_DATA_SOURCE_EXECUTE_FAILED, WALL_VIOLATION_MESSAGE);
+            }
             log.warn("[query][数据源({}) 执行失败：{}]", dataSourceId, brief(ex));
             throw exception(AJ_DATA_SOURCE_EXECUTE_FAILED, brief(ex));
         } finally {
@@ -363,7 +453,8 @@ public class AjJdbcManager {
      *
      * @param rs      结果集
      * @param maxRows 最多行数，超过时报错；0 表示不限制
-     * @return 数据行，列名取 getColumnLabel（SQL 里的别名优先）
+     * @return 数据行，列名取 getColumnLabel（SQL 里的别名优先）；值按列名 rs.getObject(label) 取（同 AJ-Report），
+     *         列名重复（含只差大小写，取决于驱动）时都取第一列的值；列名为空时按序号取
      */
     // TODO @AI：方法注释；方法内注释；DONE
     private static List<JSONObject> readRows(ResultSet rs, int maxRows) throws SQLException {
@@ -382,7 +473,9 @@ public class AjJdbcManager {
             }
             JSONObject row = new JSONObject(true);
             for (int i = 1; i <= columnCount; i++) {
-                row.put(columns.get(i - 1), dealResult(rs.getObject(i)));
+                String label = columns.get(i - 1);
+                Object value = StrUtil.isEmpty(label) ? rs.getObject(i) : rs.getObject(label);
+                row.put(label, dealResult(value));
             }
             list.add(row);
         }
@@ -395,7 +488,8 @@ public class AjJdbcManager {
      * 1. 移植自 AJ-Report：oracle.sql.TIMESTAMP 无法直接序列化，先转成时间
      * 2. 日期时间统一转成字符串，与 AJ-Report 接口的输出一致（它的 Jackson 配置是 date-format: yyyy-MM-dd HH:mm:ss，
      *    且不把日期写成时间戳）。宿主的 Jackson 会把日期时间写成毫秒数，不转换的话图表、表格、Excel 里显示的都是数字：
-     *    java.sql.Date → yyyy-MM-dd；java.sql.Time → HH:mm:ss；Timestamp、java.util.Date → yyyy-MM-dd HH:mm:ss；
+     *    java.sql.Date → yyyy-MM-dd；java.sql.Time → HH:mm:ss；Timestamp、java.util.Date → yyyy-MM-dd HH:mm:ss，
+     *    按 GMT+8 显示（同它的 time-zone: GMT+8，不随 JVM 时区变化）；
      *    LocalDateTime → yyyy-MM-ddTHH:mm:ss；LocalDate → yyyy-MM-dd；LocalTime → HH:mm:ss；带时区的 → ISO 8601
      */
     // TODO @AI：方法注释；方法内注释；DONE：方法注释原有，补步骤注释
@@ -411,12 +505,14 @@ public class AjJdbcManager {
                 return String.valueOf(result);
             }
         }
-        // 2. 旧的日期时间类型：java.sql.Date、Time 用自身格式，其余 Date（含 Timestamp）按 yyyy-MM-dd HH:mm:ss
+        // 2. 旧的日期时间类型：java.sql.Date、Time 用自身格式，其余 Date（含 Timestamp）按 GMT+8 的 yyyy-MM-dd HH:mm:ss
         if (result instanceof java.sql.Date || result instanceof java.sql.Time) {
             return result.toString();
         }
         if (result instanceof Date) { // 含 java.sql.Timestamp
-            return new SimpleDateFormat(DATE_TIME_PATTERN).format((Date) result);
+            SimpleDateFormat format = new SimpleDateFormat(DATE_TIME_PATTERN);
+            format.setTimeZone(TimeZone.getTimeZone(DATE_TIME_ZONE));
+            return format.format((Date) result);
         }
         // 3. java.time 类型：ISO 格式
         if (result instanceof LocalDateTime) {

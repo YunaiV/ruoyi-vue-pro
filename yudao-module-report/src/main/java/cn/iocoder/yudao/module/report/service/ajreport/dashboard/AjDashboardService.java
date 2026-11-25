@@ -43,6 +43,15 @@ public interface AjDashboardService {
     List<Map<String, Object>> getChartDataList(AjDashboardChartReqVO reqVO);
 
     /**
+     * 匿名分享的图表取数：同 {@link #getChartDataList(AjDashboardChartReqVO)}，但时间轴补全的点数有上限，超过时原样返回数据
+     *
+     * 不做权限判断，由调用方负责
+     *
+     * @return 数据行：列名 -> 值，列由数据集决定
+     */
+    List<Map<String, Object>> getChartDataListForShare(AjDashboardChartReqVO reqVO);
+
+    /**
      * 导出大屏 ZIP，并把下载次数加一
      *
      * @param reportCode  报表编码

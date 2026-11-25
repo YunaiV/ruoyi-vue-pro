@@ -13,16 +13,13 @@ import lombok.ToString;
 @Data
 public class AjDataSourceTestReqVO {
 
-    @Schema(description = "编号；编辑时带上，用于校验数据源存在且类型未变；password 按提交的值测试，不沿用已保存的口令", example = "1024")
-    private Long id;
-
     @Schema(description = "数据源类型，参见 AjDataSourceTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "mysql")
     @NotBlank(message = "数据源类型不能为空")
     @Size(max = 50, message = "数据源类型长度不能超过 50")
     @InEnum(value = AjDataSourceTypeEnum.class, message = "数据源类型必须是 {value}")
     private String type;
 
-    @Schema(description = "连接配置 JSON", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "连接配置 JSON；password 按提交的值测试，不沿用已保存的口令", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotBlank(message = "连接配置不能为空")
     @Size(max = AjDataSourceDO.CONFIG_MAX_LENGTH, message = "连接配置长度不能超过 {max}")
     @ToString.Exclude // 含口令，不进日志
