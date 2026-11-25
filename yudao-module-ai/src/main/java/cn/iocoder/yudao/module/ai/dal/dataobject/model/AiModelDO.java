@@ -37,12 +37,13 @@ public class AiModelDO extends BaseDO {
      */
     @TableId
     private Long id;
+    // TODO @AI：“API 秘钥编号”类似这样的注释哈；
     /**
      * API 秘钥编号
      *
-     * 关联 {@link AiApiKeyDO#getId()}
+     * 关联 {@link AiModelProviderDO#getId()}
      */
-    private Long keyId;
+    private Long providerId;
     /**
      * 模型名称
      */
@@ -95,10 +96,6 @@ public class AiModelDO extends BaseDO {
      * 单条回复的最大 Token 数量
      */
     private Integer maxTokens;
-    /**
-     * 上下文的最大 Message 数量
-     */
-    private Integer maxContexts;
     /**
      * 输入模态数组
      *

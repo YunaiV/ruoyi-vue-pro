@@ -1,0 +1,439 @@
+package cn.iocoder.yudao.module.ai.service.model;
+
+import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.map.MapUtil;
+import cn.hutool.core.util.NumberUtil;
+import cn.hutool.core.util.ObjUtil;
+import cn.hutool.core.util.StrUtil;
+import cn.hutool.http.ContentType;
+import cn.hutool.http.Header;
+import cn.hutool.http.HttpRequest;
+import cn.hutool.http.HttpResponse;
+import cn.hutool.http.HttpStatus;
+import cn.hutool.http.Method;
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.exception.ServiceException;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
+import cn.iocoder.yudao.module.ai.controller.admin.model.vo.provider.AiModelProviderConnectRespVO;
+import cn.iocoder.yudao.module.ai.controller.admin.model.vo.provider.AiModelProviderImportModelsReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.model.vo.provider.AiModelProviderPageReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.model.vo.provider.AiModelProviderSaveReqVO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelProviderDO;
+import cn.iocoder.yudao.module.ai.dal.mysql.model.AiModelMapper;
+import cn.iocoder.yudao.module.ai.dal.mysql.model.AiModelProviderMapper;
+import cn.iocoder.yudao.module.ai.enums.model.AiModelTypeEnum;
+import cn.iocoder.yudao.module.ai.enums.model.AiPlatformEnum;
+import cn.iocoder.yudao.module.ai.framework.ai.core.model.AiModelFactory;
+import cn.iocoder.yudao.module.ai.util.AiCommonUtils;
+import com.anthropic.errors.AnthropicServiceException;
+import com.openai.errors.OpenAIServiceException;
+import jakarta.annotation.Resource;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.retry.NonTransientAiException;
+import org.springframework.ai.retry.TransientAiException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.client.RestClientResponseException;
+
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
+import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.*;
+
+/**
+ * AI 模型供应商 Service 实现类
+ *
+ * @author 芋道源码
+ */
+@Service
+@Validated
+@Slf4j
+public class AiModelProviderServiceImpl implements AiModelProviderService {
+
+    /**
+     * 导入模型的默认排序
+     */
+    private static final int IMPORT_MODEL_SORT = 100;
+
+    /**
+     * 拉取模型请求的连接超时，单位：毫秒
+     */
+    private static final int CONNECT_TIMEOUT = 5000;
+    /**
+     * 拉取模型请求的读取超时，单位：毫秒
+     */
+    private static final int READ_TIMEOUT = 8000;
+    /**
+     * 连通测试：发送的最小对话文本
+     */
+    private static final String CONNECT_TEST_TEXT = "hi";
+
+    @Resource
+    private AiModelProviderMapper modelProviderMapper;
+    @Resource
+    private AiModelMapper modelMapper;
+
+    @Resource
+    private AiModelFactory modelFactory;
+
+    @Override
+    public Long createModelProvider(AiModelProviderSaveReqVO createReqVO) {
+        // 校验密钥：创建时必填
+        if (StrUtil.isEmpty(createReqVO.getApiKey())) {
+            throw exception(MODEL_PROVIDER_API_KEY_REQUIRED);
+        }
+        // 插入
+        AiModelProviderDO provider = BeanUtils.toBean(createReqVO, AiModelProviderDO.class)
+                .setHeaders(AiCommonUtils.normalizeHeaders(createReqVO.getHeaders()));
+        modelProviderMapper.insert(provider);
+        return provider.getId();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void updateModelProvider(AiModelProviderSaveReqVO updateReqVO) {
+        // 1. 校验存在
+        AiModelProviderDO provider = validateModelProviderExists(updateReqVO.getId());
+
+        // 2. 更新：可空字段（地址、请求头、备注、头像）传 null 表示清空
+        AiModelProviderDO updateObj = BeanUtils.toBean(updateReqVO, AiModelProviderDO.class)
+                .setHeaders(AiCommonUtils.normalizeHeaders(updateReqVO.getHeaders()));
+        // 密钥留空或传回脱敏值时，不修改
+        if (AiCommonUtils.isApiKeyUnchanged(updateReqVO.getApiKey(), provider.getApiKey())) {
+            updateObj.setApiKey(null);
+        }
+        modelProviderMapper.updateForSave(updateObj);
+
+        // 3. 平台变化时，同步到其下的模型：模型的平台随供应商
+        if (ObjUtil.notEqual(provider.getPlatform(), updateReqVO.getPlatform())) {
+            modelMapper.updateByProviderId(provider.getId(), new AiModelDO().setPlatform(updateReqVO.getPlatform()));
+        }
+    }
+
+    @Override
+    public void deleteModelProvider(Long id) {
+        // 1.1 校验存在
+        validateModelProviderExists(id);
+        // 1.2 校验没有模型
+        if (modelMapper.selectCountByProviderId(id) > 0) {
+            throw exception(MODEL_PROVIDER_HAS_MODEL);
+        }
+        // 2. 删除
+        modelProviderMapper.deleteById(id);
+    }
+
+    private AiModelProviderDO validateModelProviderExists(Long id) {
+        AiModelProviderDO provider = modelProviderMapper.selectById(id);
+        if (provider == null) {
+            throw exception(MODEL_PROVIDER_NOT_EXISTS);
+        }
+        return provider;
+    }
+
+    @Override
+    public AiModelProviderDO getModelProvider(Long id) {
+        return modelProviderMapper.selectById(id);
+    }
+
+    @Override
+    public AiModelProviderDO validateModelProvider(Long id) {
+        AiModelProviderDO provider = validateModelProviderExists(id);
+        if (CommonStatusEnum.isDisable(provider.getStatus())) {
+            throw exception(MODEL_PROVIDER_DISABLE);
+        }
+        return provider;
+    }
+
+    @Override
+    public PageResult<AiModelProviderDO> getModelProviderPage(AiModelProviderPageReqVO pageReqVO) {
+        return modelProviderMapper.selectPage(pageReqVO);
+    }
+
+    @Override
+    public List<AiModelProviderDO> getModelProviderList() {
+        return modelProviderMapper.selectList();
+    }
+
+    @Override
+    public List<AiModelProviderDO> getModelProviderList(Collection<Long> ids) {
+        if (CollUtil.isEmpty(ids)) {
+            return Collections.emptyList();
+        }
+        return modelProviderMapper.selectByIds(ids);
+    }
+
+    @Override
+    public AiModelProviderDO getRequiredDefaultModelProvider(String platform, Integer status) {
+        AiModelProviderDO provider = modelProviderMapper.selectFirstByPlatformAndStatus(platform, status);
+        if (provider == null) {
+            throw exception(MODEL_PROVIDER_NOT_EXISTS);
+        }
+        return provider;
+    }
+
+    // ========== 连通测试、远程模型 ==========
+    // 连通测试、拉取模型会发起远程请求：不开启事务，避免远程请求期间占用数据库连接
+
+    @Override
+    public AiModelProviderConnectRespVO testModelProvider(Long id) {
+        // 1. 校验供应商、平台；填写了地址时校验协议，未填写时由 SDK 使用默认地址
+        AiModelProviderDO provider = validateModelProviderExists(id);
+        AiPlatformEnum platform = AiPlatformEnum.validatePlatform(provider.getPlatform());
+        if (StrUtil.isNotBlank(provider.getUrl())) {
+            resolveProviderUrl(provider);
+        }
+
+        // 2. 用供应商自己的配置创建对话客户端，不指定模型（使用 SDK 默认模型），真实调用一次
+        long startTime = System.currentTimeMillis();
+        try {
+            ChatModel chatModel = modelFactory.getOrCreateChatModel(platform, provider.getApiKey(), provider.getUrl(),
+                    provider.getHeaders(), null, null);
+            chatModel.call(new Prompt(CONNECT_TEST_TEXT));
+            return buildConnectResult(true, HttpStatus.HTTP_OK, "连通正常：对话调用成功（SDK 默认模型）", startTime);
+        } catch (RuntimeException ex) {
+            // 3. 失败：不回传异常原文，避免带出密钥、Header、上游响应
+            Integer httpCode = getHttpCode(ex);
+            log.warn("[testModelProvider][供应商({}) 平台({}) 连通测试失败，httpCode({}) 异常({})]",
+                    id, platform.getPlatform(), httpCode, ex.getClass().getName());
+            return buildConnectResult(false, httpCode, buildConnectFailMessage(ex, httpCode), startTime);
+        }
+    }
+
+    @Override
+    public List<String> getRemoteModelList(Long id) {
+        AiModelProviderDO provider = validateModelProviderWithUrl(id);
+        String url = resolveProviderUrl(provider);
+        return getRemoteModelList(url, AiCommonUtils.resolveSpringPlaceholders(provider.getApiKey()),
+                AiCommonUtils.resolveSpringPlaceholders(provider.getHeaders()));
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int importRemoteModelList(AiModelProviderImportModelsReqVO reqVO) {
+        // 1.1 校验供应商
+        AiModelProviderDO provider = validateModelProviderExists(reqVO.getProviderId());
+        // 1.2 过滤已存在的模型标识
+        Set<String> models = new LinkedHashSet<>();
+        for (String model : reqVO.getModels()) {
+            if (StrUtil.isNotBlank(model)) {
+                models.add(model);
+            }
+        }
+        Set<String> existsModels = convertSet(modelMapper.selectListByProviderId(provider.getId()), AiModelDO::getModel);
+        models.removeAll(existsModels);
+        if (CollUtil.isEmpty(models)) {
+            throw exception(MODEL_IMPORT_ALL_EXISTS);
+        }
+
+        // 2. 批量插入：名称取模型标识，默认为对话模型、开启
+        List<AiModelDO> list = convertList(models, model -> new AiModelDO().setProviderId(provider.getId())
+                .setPlatform(provider.getPlatform()).setName(model).setModel(model).setType(AiModelTypeEnum.CHAT.getType())
+                .setSort(IMPORT_MODEL_SORT).setStatus(CommonStatusEnum.ENABLE.getStatus()));
+        modelMapper.insertBatch(list);
+        return list.size();
+    }
+
+    /**
+     * 解析供应商地址的环境变量占位符，并校验协议
+     */
+    private static String resolveProviderUrl(AiModelProviderDO provider) {
+        String url = AiCommonUtils.resolveSpringPlaceholders(provider.getUrl());
+        AiCommonUtils.validateProviderUrl(url);
+        return url;
+    }
+
+    private AiModelProviderDO validateModelProviderWithUrl(Long id) {
+        AiModelProviderDO provider = validateModelProviderExists(id);
+        if (StrUtil.isBlank(provider.getUrl())) {
+            throw exception(MODEL_PROVIDER_URL_EMPTY);
+        }
+        return provider;
+    }
+
+    /**
+     * 获得连通测试失败的 HTTP 状态码：只取 SDK 异常中结构化的状态码，以及 Spring AI 错误处理器 “状态码 - 响应” 格式的前缀
+     *
+     * @param ex 异常
+     * @return HTTP 状态码；未获得时返回 null
+     */
+    static Integer getHttpCode(Throwable ex) {
+        for (Throwable cause = ex; cause != null; cause = cause.getCause() != cause ? cause.getCause() : null) {
+            if (cause instanceof OpenAIServiceException openAiEx) {
+                return openAiEx.statusCode();
+            }
+            if (cause instanceof AnthropicServiceException anthropicEx) {
+                return anthropicEx.statusCode();
+            }
+            if (cause instanceof RestClientResponseException responseEx) {
+                return responseEx.getStatusCode().value();
+            }
+            if (cause instanceof NonTransientAiException || cause instanceof TransientAiException) {
+                String code = StrUtil.subBefore(cause.getMessage(), " - ", false);
+                if (code != null && code.length() == 3 && NumberUtil.isInteger(code)) {
+                    return Integer.valueOf(code);
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 连通测试失败的说明：业务异常是本系统的提示，可直接返回；其它只给出状态码或异常类型，不回传原文
+     */
+    private static String buildConnectFailMessage(RuntimeException ex, Integer httpCode) {
+        if (ex instanceof ServiceException) {
+            return "连通失败：" + ex.getMessage();
+        }
+        if (ObjectUtils.equalsAny(httpCode, HttpStatus.HTTP_UNAUTHORIZED, HttpStatus.HTTP_FORBIDDEN)) {
+            return "认证失败：HTTP " + httpCode + "，请检查 API 密钥";
+        }
+        if (httpCode != null) {
+            return "调用失败：HTTP " + httpCode + "，请检查服务地址、Header，以及 SDK 默认模型是否可用";
+        }
+        return "调用失败（" + ex.getClass().getSimpleName() + "），请检查服务地址、密钥、Header，以及 SDK 默认模型是否可用";
+    }
+
+    /**
+     * 拉取远程模型标识列表：GET {baseUrl}/models，解析 data[].id
+     *
+     * @param baseUrl 接口地址，已解析占位符
+     * @param apiKey  API 密钥，已解析占位符
+     * @param headers 请求 Header，已解析占位符
+     * @return 模型标识列表
+     */
+    private static List<String> getRemoteModelList(String baseUrl, String apiKey, Map<String, String> headers) {
+        // 1. 请求 GET /models：非 HTTP 200 时，提示检查配置
+        String url = AiCommonUtils.normalizeOpenAiModelListBaseUrl(baseUrl) + "/models";
+        HttpOutcome outcome = executeGet(url, apiKey, headers);
+        if (outcome.getHttpCode() != HttpStatus.HTTP_OK) {
+            log.warn("[getRemoteModelList][地址({}) 模型拉取失败，httpCode({}) message({})]", url, outcome.getHttpCode(), outcome.getMessage());
+            throw exception(MODEL_PROVIDER_REMOTE_MODEL_LOAD_FAIL);
+        }
+
+        // 2. 解析 data[].id：解析失败时，提示检查配置；解析结果为空时，提示无可用模型
+        List<String> models = parseRemoteModelList(outcome.getBody());
+        if (models == null) {
+            log.warn("[getRemoteModelList][地址({}) 模型数据解析失败，body({})]", url, StrUtil.maxLength(outcome.getBody(), 200));
+            throw exception(MODEL_PROVIDER_REMOTE_MODEL_LOAD_FAIL);
+        }
+        if (CollUtil.isEmpty(models)) {
+            throw exception(MODEL_PROVIDER_REMOTE_MODEL_EMPTY);
+        }
+        return models;
+    }
+
+    /**
+     * 解析 GET /models 响应的 data[].id
+     *
+     * 响应不是 JSON 对象、或 data 存在但不是数组时，视为解析失败（与源码一致）
+     *
+     * @param body 响应体
+     * @return 模型标识列表；解析失败返回 null
+     */
+    static List<String> parseRemoteModelList(String body) {
+        Map<String, Object> root = JsonUtils.parseMap(body);
+        if (root == null) {
+            return null;
+        }
+        Object data = root.get("data");
+        if (data != null && !(data instanceof List)) {
+            return null;
+        }
+        return convertList((List<?>) data, item -> item instanceof Map
+                ? StrUtil.blankToDefault(MapUtil.getStr((Map<?, ?>) item, "id"), null) : null);
+    }
+
+    /**
+     * 执行 OpenAI 兼容接口的 GET 请求，地址非法、网络异常时记录原因
+     *
+     * @param url     请求地址
+     * @param apiKey  API 密钥
+     * @param headers 请求 Header
+     * @return 请求结果
+     */
+    private static HttpOutcome executeGet(String url, String apiKey, Map<String, String> headers) {
+        try {
+            HttpRequest request = buildOpenAiRequest(url, apiKey, headers);
+            try (HttpResponse response = request.execute()) {
+                return new HttpOutcome(response.getStatus(), null, response.body());
+            }
+        } catch (Exception e) {
+            // HTTP 客户端异常可能包含密钥或 Header 原文，不能直接回传
+            return new HttpOutcome(0, "请求发送失败，请检查服务地址、密钥及 Header（"
+                    + e.getClass().getSimpleName() + "）", null);
+        }
+    }
+
+    /**
+     * 构建 OpenAI 兼容接口的 GET 请求：携带 API 密钥与静态 Header
+     *
+     * @param url     请求地址
+     * @param apiKey  API 密钥
+     * @param headers 请求 Header
+     * @return HTTP 请求
+     */
+    private static HttpRequest buildOpenAiRequest(String url, String apiKey, Map<String, String> headers) {
+        HttpRequest request = HttpRequest.of(url).method(Method.GET)
+                .setConnectionTimeout(CONNECT_TIMEOUT).setReadTimeout(READ_TIMEOUT)
+                .header(Header.ACCEPT, ContentType.JSON.getValue());
+        if (StrUtil.isNotBlank(apiKey)) {
+            request.bearerAuth(apiKey);
+        }
+        if (MapUtil.isNotEmpty(headers)) {
+            for (Map.Entry<String, String> header : headers.entrySet()) {
+                String key = header.getKey();
+                String value = header.getValue();
+                // 拉取模型不属于会话：带 {session} 占位符的 Header 不发出
+                if (StrUtil.isBlank(key) || StrUtil.contains(value, AiCommonUtils.SESSION_HEADER_PLACEHOLDER)) {
+                    continue;
+                }
+                request.header(key.trim(), StrUtil.nullToEmpty(value));
+            }
+        }
+        return request;
+    }
+
+    private static AiModelProviderConnectRespVO buildConnectResult(boolean connectable, Integer httpCode, String message, long startTime) {
+        return new AiModelProviderConnectRespVO().setConnectable(connectable).setHttpCode(httpCode).setMessage(message)
+                .setElapsedMs(System.currentTimeMillis() - startTime);
+    }
+
+    /**
+     * HTTP 请求结果
+     */
+    @Data
+    @AllArgsConstructor
+    private static class HttpOutcome {
+
+        /**
+         * HTTP 状态码，0 表示网络异常未收到响应
+         */
+        private int httpCode;
+        /**
+         * 异常信息
+         */
+        private String message;
+        /**
+         * 响应体
+         */
+        private String body;
+
+    }
+
+}

@@ -13,8 +13,8 @@ public class AiModelRespVO {
     @Schema(description = "编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "2630")
     private Long id;
 
-    @Schema(description = "API 秘钥编号", example = "22042")
-    private Long keyId;
+    @Schema(description = "模型供应商编号", example = "22042")
+    private Long providerId;
 
     @Schema(description = "模型名字", example = "张三")
     private String name;
@@ -45,9 +45,6 @@ public class AiModelRespVO {
 
     @Schema(description = "单条回复的最大 Token 数量", example = "4096")
     private Integer maxTokens;
-
-    @Schema(description = "上下文的最大 Message 数量", example = "8192")
-    private Integer maxContexts;
 
     @Schema(description = "输入模态数组", example = "[\"text\", \"image\"]")
     private List<String> inputModalities;

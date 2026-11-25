@@ -5,21 +5,27 @@ import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
+
+import java.util.Map;
 import lombok.*;
 
 /**
- * AI API 秘钥 DO
+ * AI 模型供应商 DO
+ *
+ * 一条供应商配置保存一把密钥、平台、连接地址与请求头，多个模型可以共用
  *
  * @author 芋道源码
  */
-@TableName("ai_api_key")
-@KeySequence("ai_api_key_seq") // 用于 Oracle、PostgreSQL、Kingbase、DB2、H2 数据库的主键自增。如果是 MySQL 等数据库，可不写。
+@TableName(value = "ai_model_provider", autoResultMap = true)
+@KeySequence("ai_model_provider_seq") // 用于 Oracle、PostgreSQL、Kingbase、DB2、H2 数据库的主键自增。如果是 MySQL 等数据库，可不写。
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class AiApiKeyDO extends BaseDO {
+public class AiModelProviderDO extends BaseDO {
 
     /**
      * 编号
@@ -30,6 +36,10 @@ public class AiApiKeyDO extends BaseDO {
      * 名称
      */
     private String name;
+    /**
+     * 头像
+     */
+    private String avatar;
     /**
      * 密钥
      */
@@ -50,5 +60,14 @@ public class AiApiKeyDO extends BaseDO {
      * 枚举 {@link CommonStatusEnum}
      */
     private Integer status;
+    /**
+     * 请求头，例如说 {"X-Tenant":"demo"}
+     */
+    @TableField(typeHandler = JacksonTypeHandler.class)
+    private Map<String, String> headers;
+    /**
+     * 备注
+     */
+    private String remark;
 
 }

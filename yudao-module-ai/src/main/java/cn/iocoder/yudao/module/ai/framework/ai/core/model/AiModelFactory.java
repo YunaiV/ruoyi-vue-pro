@@ -34,7 +34,28 @@ public interface AiModelFactory {
      * @param reasoningOptions 思考参数，可为 null
      * @return ChatModel 对象
      */
-    ChatModel getOrCreateChatModel(AiPlatformEnum platform, String apiKey, String url, Map<String, Object> reasoningOptions);
+    default ChatModel getOrCreateChatModel(AiPlatformEnum platform, String apiKey, String url,
+                                           Map<String, Object> reasoningOptions) {
+        return getOrCreateChatModel(platform, apiKey, url, null, null, reasoningOptions);
+    }
+
+    /**
+     * 基于指定配置、请求 Header 和思考参数，获得 ChatModel 对象
+     *
+     * 请求 Header 的 {session} 占位符替换为会话编号；会话编号为空时跳过带占位符的 Header。
+     * 没有实际发出的 Header 时，与 {@link #getOrCreateChatModel(AiPlatformEnum, String, String, Map)} 一致；
+     * 否则缓存键追加 Header 指纹，使用 {session} 占位符的模型按会话隔离，并在一段时间未使用后回收
+     *
+     * @param platform 平台
+     * @param apiKey API KEY
+     * @param url API URL
+     * @param headers 供应商的请求 Header，可为 null；值可以包含 Spring 占位符、{session} 占位符
+     * @param sessionId 会话编号，可为 null
+     * @param reasoningOptions 思考参数，可为 null
+     * @return ChatModel 对象
+     */
+    ChatModel getOrCreateChatModel(AiPlatformEnum platform, String apiKey, String url, Map<String, String> headers,
+                                   Long sessionId, Map<String, Object> reasoningOptions);
 
     /**
      * 基于默认配置，获得 ChatModel 对象
@@ -161,7 +182,24 @@ public interface AiModelFactory {
      * @param model     模型
      * @return ChatModel 对象
      */
-    EmbeddingModel getOrCreateEmbeddingModel(AiPlatformEnum platform, String apiKey, String url, String model);
+    default EmbeddingModel getOrCreateEmbeddingModel(AiPlatformEnum platform, String apiKey, String url, String model) {
+        return getOrCreateEmbeddingModel(platform, apiKey, url, null, model);
+    }
+
+    /**
+     * 基于指定配置和请求 Header，获得 EmbeddingModel 对象
+     *
+     * 向量化不属于会话，带 {session} 占位符的 Header 不会发出；缓存键追加实际发出的 Header 指纹
+     *
+     * @param platform 平台
+     * @param apiKey   API KEY
+     * @param url      API URL
+     * @param headers  供应商的请求 Header，可为 null；值可以包含 Spring 占位符
+     * @param model    模型
+     * @return EmbeddingModel 对象
+     */
+    EmbeddingModel getOrCreateEmbeddingModel(AiPlatformEnum platform, String apiKey, String url,
+                                             Map<String, String> headers, String model);
 
     /**
      * 基于指定配置，获得 VectorStore 对象

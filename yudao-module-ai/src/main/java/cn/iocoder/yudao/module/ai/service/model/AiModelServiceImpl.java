@@ -1,6 +1,12 @@
 package cn.iocoder.yudao.module.ai.service.model;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
+import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.module.ai.service.agent.AiAgentService;
+import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
+import cn.iocoder.yudao.module.ai.dal.dataobject.knowledge.AiKnowledgeDO;
+import cn.iocoder.yudao.module.ai.dal.mysql.knowledge.AiKnowledgeMapper;
 import cn.iocoder.yudao.module.ai.enums.model.AiModelTypeEnum;
 import cn.iocoder.yudao.module.ai.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.AiModelFactory;
@@ -14,36 +20,42 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.ai.controller.admin.model.vo.model.AiModelPageReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.model.vo.model.AiModelSaveReqVO;
-import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiApiKeyDO;
+import cn.iocoder.yudao.module.ai.controller.admin.model.vo.model.AiModelTestRespVO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelProviderDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelDO;
-import cn.iocoder.yudao.module.ai.dal.mysql.model.AiChatMapper;
+import cn.iocoder.yudao.module.ai.dal.mysql.model.AiModelMapper;
+import cn.iocoder.yudao.module.ai.service.knowledge.search.AiKnowledgeRerankService;
+import cn.iocoder.yudao.module.ai.service.knowledge.search.bo.AiKnowledgeRerankResultBO;
+import cn.iocoder.yudao.module.ai.util.AiChatUtils;
 import cn.iocoder.yudao.module.ai.util.AiReasoningUtils;
-import com.agentsflex.llm.ollama.OllamaLlm;
-import com.agentsflex.llm.ollama.OllamaLlmConfig;
-import com.agentsflex.llm.qwen.QwenLlm;
-import com.agentsflex.llm.qwen.QwenLlmConfig;
-import dev.tinyflow.core.Tinyflow;
 import jakarta.annotation.Resource;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.speech.AiSpeechModel;
 import org.springframework.ai.audio.transcription.TranscriptionModel;
+import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.embedding.EmbeddingModel;
 import com.volcengine.ark.runtime.service.ArkService;
 import org.springframework.ai.image.ImageModel;
 import org.springframework.ai.vectorstore.SimpleVectorStore;
 import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
-import java.util.EnumSet;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.*;
+import static cn.iocoder.yudao.module.ai.util.AiCommonUtils.resolveSpringPlaceholders;
 
 /**
  * AI 模型 Service 实现类
@@ -55,56 +67,111 @@ import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.*;
 public class AiModelServiceImpl implements AiModelService {
 
     /**
-     * 支持文字识别的平台
+     * 模型验证：发送的测试文本
      */
-    private static final Set<AiPlatformEnum> OCR_PLATFORMS = EnumSet.of(AiPlatformEnum.ALIBABA, AiPlatformEnum.SILICONFLOW,
-            AiPlatformEnum.TENCENT, AiPlatformEnum.BAIDU, AiPlatformEnum.BYTEDANCE, AiPlatformEnum.DEEPSEEK);
+    private static final String TEST_TEXT = "ping";
+    /**
+     * 模型验证：对话的最大输出 Token 数
+     *
+     * 思考模型的思考过程也计入输出 Token，预算过小时会被思考耗尽而没有正文，所以留足余量
+     */
+    private static final int TEST_MAX_TOKENS = 1024;
+    /**
+     * 模型验证：失败根因的最大长度
+     */
+    private static final int TEST_MESSAGE_MAX_LENGTH = 300;
 
     @Resource
-    private AiApiKeyService apiKeyService;
+    private AiModelProviderService modelProviderService;
 
     @Resource
-    private AiChatMapper modelMapper;
+    private AiModelMapper modelMapper;
 
     @Resource
     private AiModelFactory modelFactory;
+    @Resource
+    @Lazy // 延迟加载，避免与重排 Service 循环依赖
+    private AiKnowledgeRerankService rerankService;
+
+    @Resource
+    @Lazy // 延迟加载，避免循环依赖
+    private AiAgentService agentService;
+    // TODO @AI：跨模块，只能调用对方的 service 噢；
+    @Resource
+    private AiKnowledgeMapper knowledgeMapper;
 
     @Override
     public Long createModel(AiModelSaveReqVO createReqVO) {
-        // 1. 校验
+        // 1.1 校验平台与供应商一致
         AiPlatformEnum platform = AiPlatformEnum.validatePlatform(createReqVO.getPlatform());
-        AiApiKeyDO apiKey = apiKeyService.validateApiKey(createReqVO.getKeyId());
+        AiModelProviderDO provider = modelProviderService.validateModelProvider(createReqVO.getProviderId());
+        validatePlatformMatchProvider(platform, provider);
+        // 1.2 校验思考配置
         AiModelDO model = BeanUtils.toBean(createReqVO, AiModelDO.class);
-        validateReasoningConfig(platform, apiKey, model.getType(), model.getReasoningConfig());
-        if (AiModelTypeEnum.OCR.getType().equals(model.getType())) {
-            buildOcrModel(model, apiKey);
-        }
+        validateReasoningConfig(platform, provider, model.getType(), model.getReasoningConfig());
 
-        // 2. 插入：未配置（null 或档位为空）时思考配置不写入
-        if (!AiReasoningUtils.isReasoningConfigured(model)) {
-            model.setReasoningConfig(null);
-        }
+        // 2. 插入
+        normalizeModel(model);
         modelMapper.insert(model);
         return model.getId();
     }
 
     @Override
     public void updateModel(AiModelSaveReqVO updateReqVO) {
-        // 1. 校验
-        validateModelExists(updateReqVO.getId());
+        // 1.1 校验存在
+        AiModelDO dbModel = validateModelExists(updateReqVO.getId());
+        // 1.2 校验供应商、类型不能变更：Agent 以「供应商 + 模型」成对引用，模型不能改挂到其他供应商
+        if (dbModel.getProviderId() != null && ObjUtil.notEqual(dbModel.getProviderId(), updateReqVO.getProviderId())) {
+            throw exception(MODEL_NOT_BELONG_PROVIDER);
+        }
+        if (ObjUtil.notEqual(dbModel.getType(), updateReqVO.getType())) {
+            throw exception(MODEL_TYPE_UPDATE_NOT_ALLOWED);
+        }
+        // 1.3 校验平台与供应商一致
         AiPlatformEnum platform = AiPlatformEnum.validatePlatform(updateReqVO.getPlatform());
-        AiApiKeyDO apiKey = apiKeyService.validateApiKey(updateReqVO.getKeyId());
+        AiModelProviderDO provider = modelProviderService.validateModelProvider(updateReqVO.getProviderId());
+        validatePlatformMatchProvider(platform, provider);
+        // 1.4 校验思考配置
         AiModelDO updateObj = BeanUtils.toBean(updateReqVO, AiModelDO.class);
-        validateReasoningConfig(platform, apiKey, updateObj.getType(), updateObj.getReasoningConfig());
-        if (AiModelTypeEnum.OCR.getType().equals(updateObj.getType())) {
-            buildOcrModel(updateObj, apiKey);
-        }
+        validateReasoningConfig(platform, provider, updateObj.getType(), updateObj.getReasoningConfig());
 
-        // 2. 更新：未配置（null 或档位为空）时思考配置清空，由 updateForSave 与普通字段同一条 UPDATE 置空
-        if (!AiReasoningUtils.isReasoningConfigured(updateObj)) {
-            updateObj.setReasoningConfig(null);
-        }
+        // 2. 更新：归一为 null 的字段，由 updateForSave 与普通字段同一条 UPDATE 置空
+        normalizeModel(updateObj);
         modelMapper.updateForSave(updateObj);
+    }
+
+    /**
+     * 保存前归一化模型字段
+     *
+     * 1. 文字识别不使用温度、最大 Token、输入模态，归一为 null
+     * 2. 未配置（null 或档位为空）的思考配置，归一为 null；已配置时只有对话模型能通过 validateReasoningConfig
+     */
+    private static void normalizeModel(AiModelDO model) {
+        if (AiModelTypeEnum.OCR.getType().equals(model.getType())) {
+            model.setTemperature(null).setMaxTokens(null).setInputModalities(null);
+        }
+        if (!AiReasoningUtils.isReasoningConfigured(model)) {
+            model.setReasoningConfig(null);
+        }
+    }
+
+    /**
+     * 校验模型的平台与所属供应商的平台一致：运行时客户端按供应商平台创建，参数按模型平台构建，不一致会请求错误的平台
+     */
+    private static void validatePlatformMatchProvider(AiPlatformEnum platform, AiModelProviderDO provider) {
+        if (ObjUtil.notEqual(platform.getPlatform(), provider.getPlatform())) {
+            throw exception(MODEL_PLATFORM_NOT_MATCH_PROVIDER, platform.getPlatform(), provider.getPlatform());
+        }
+    }
+
+    /**
+     * 获得引用该模型的知识库数量：嵌入模型、重排模型、文字识别模型任一命中
+     */
+    private Long getKnowledgeCountByModelId(Long modelId) {
+        return knowledgeMapper.selectCount(new LambdaQueryWrapperX<AiKnowledgeDO>()
+                .and(w -> w.eq(AiKnowledgeDO::getEmbeddingModelId, modelId).or()
+                        .eq(AiKnowledgeDO::getRerankModelId, modelId).or()
+                        .eq(AiKnowledgeDO::getOcrModelId, modelId)));
     }
 
     /**
@@ -112,25 +179,53 @@ public class AiModelServiceImpl implements AiModelService {
      *
      * 未配置或清空时，不做平台相关的校验
      */
-    private static void validateReasoningConfig(AiPlatformEnum platform, AiApiKeyDO apiKey, Integer type,
+    private static void validateReasoningConfig(AiPlatformEnum platform, AiModelProviderDO provider, Integer type,
                                                 AiModelDO.ReasoningConfig config) {
         if (!AiReasoningUtils.isReasoningConfigured(config)) {
             return;
         }
-        AiReasoningUtils.validateReasoningConfig(platform, AiPlatformEnum.validatePlatform(apiKey.getPlatform()), type, config);
+        AiReasoningUtils.validateReasoningConfig(platform, AiPlatformEnum.validatePlatform(provider.getPlatform()), type, config);
     }
 
     @Override
     public void deleteModel(Long id) {
-        // 校验存在
+        // 1.1 校验存在
         validateModelExists(id);
-        // 删除
+        // 1.2 校验没有被 Agent 使用
+        if (agentService.getAgentCountByModelIds(Collections.singleton(id)) > 0) {
+            throw exception(MODEL_USED_BY_AGENT);
+        }
+        // 1.3 校验没有被知识库使用
+        if (getKnowledgeCountByModelId(id) > 0) {
+            throw exception(MODEL_USED_BY_KNOWLEDGE);
+        }
+        // 2. 删除
         modelMapper.deleteById(id);
+    }
+
+    @Override
+    public List<AiModelDO> getModelList(Collection<Long> ids) {
+        if (CollUtil.isEmpty(ids)) {
+            return Collections.emptyList();
+        }
+        return modelMapper.selectByIds(ids);
+    }
+
+    @Override
+    public AiModelDO validateChatModel(Long providerId, Long modelId) {
+        AiModelDO model = validateModel(modelId);
+        if (providerId != null && ObjUtil.notEqual(model.getProviderId(), providerId)) {
+            throw exception(MODEL_NOT_BELONG_PROVIDER);
+        }
+        if (ObjUtil.notEqual(model.getType(), AiModelTypeEnum.CHAT.getType())) {
+            throw exception(MODEL_TYPE_NOT_CHAT);
+        }
+        return model;
     }
 
     private AiModelDO validateModelExists(Long id) {
         AiModelDO model = modelMapper.selectById(id);
-        if (modelMapper.selectById(id) == null) {
+        if (model == null) {
             throw exception(MODEL_NOT_EXISTS);
         }
         return model;
@@ -143,11 +238,27 @@ public class AiModelServiceImpl implements AiModelService {
 
     @Override
     public AiModelDO getRequiredDefaultModel(Integer type) {
-        AiModelDO model = modelMapper.selectFirstByStatus(type, CommonStatusEnum.ENABLE.getStatus());
-        if (model == null) {
+        // 供应商已禁用、不存在的模型不能作为默认模型
+        List<AiModelDO> models = filterEnabledProvider(modelMapper.selectListByStatusAndType(
+                CommonStatusEnum.ENABLE.getStatus(), type, null));
+        if (CollUtil.isEmpty(models)) {
             throw exception(MODEL_DEFAULT_NOT_EXISTS);
         }
-        return model;
+        return models.get(0);
+    }
+
+    /**
+     * 过滤出供应商存在且已启用的模型，保持原有顺序
+     */
+    private List<AiModelDO> filterEnabledProvider(List<AiModelDO> models) {
+        if (CollUtil.isEmpty(models)) {
+            return Collections.emptyList();
+        }
+        Map<Long, AiModelProviderDO> providers = convertMap(modelProviderService.getModelProviderList(), AiModelProviderDO::getId);
+        return filterList(models, model -> {
+            AiModelProviderDO provider = providers.get(model.getProviderId());
+            return provider != null && CommonStatusEnum.isEnable(provider.getStatus());
+        });
     }
 
     @Override
@@ -157,16 +268,133 @@ public class AiModelServiceImpl implements AiModelService {
 
     @Override
     public AiModelDO validateModel(Long id) {
+        return validateModelWithProvider(id).model();
+    }
+
+    /**
+     * 校验模型可用，并一并返回其供应商：同一调用链只查询一次模型、一次供应商
+     */
+    private ModelWithProvider validateModelWithProvider(Long id) {
         AiModelDO model = validateModelExists(id);
         if (CommonStatusEnum.isDisable(model.getStatus())) {
             throw exception(MODEL_DISABLE);
         }
-        return model;
+        // 供应商不存在或已禁用时，其下模型同样不可用：给出明确错误，而不是在后续取密钥、地址时空指针
+        return new ModelWithProvider(model, modelProviderService.validateModelProvider(model.getProviderId()));
+    }
+
+    /**
+     * 模型及其供应商
+     */
+    private record ModelWithProvider(AiModelDO model, AiModelProviderDO provider) {
     }
 
     @Override
     public List<AiModelDO> getModelListByStatusAndType(Integer status, Integer type, String platform) {
-        return modelMapper.selectListByStatusAndType(status, type, platform);
+        // 供应商已禁用的模型不出现在可选列表
+        return filterEnabledProvider(modelMapper.selectListByStatusAndType(status, type, platform));
+    }
+
+    @Override
+    public AiModelTestRespVO testModel(Long id) {
+        AiModelDO model = validateModelExists(id);
+        AiModelProviderDO provider = modelProviderService.validateModelProvider(model.getProviderId());
+        // 文字识别需要图片，只校验配置：创建 OcrModel 时校验平台、密钥与模型标识的格式，不发起识别调用
+        if (AiModelTypeEnum.OCR.getType().equals(model.getType())) {
+            long beginTime = System.currentTimeMillis();
+            AiModelTestRespVO respVO = new AiModelTestRespVO().setType(model.getType());
+            try {
+                buildOcrModel(model, provider);
+                respVO.setSuccess(true).setMessage("文字识别配置校验通过（未发起识别调用）");
+            } catch (RuntimeException ex) {
+                respVO.setSuccess(false).setMessage(ex.getMessage());
+            }
+            return respVO.setElapsedMs(System.currentTimeMillis() - beginTime);
+        }
+        // 对话、嵌入、重排：按模型类型实际调用一次；不抛异常，失败时 success 为 false，message 为脱敏后的根因
+        AiModelTestRespVO respVO = new AiModelTestRespVO().setType(model.getType());
+        long beginTime = System.currentTimeMillis();
+        try {
+            if (AiModelTypeEnum.CHAT.getType().equals(model.getType())) {
+                testChatModel(model, provider, respVO);
+            } else if (AiModelTypeEnum.EMBEDDING.getType().equals(model.getType())) {
+                testEmbeddingModel(model, provider, respVO);
+            } else if (AiModelTypeEnum.RERANK.getType().equals(model.getType())) {
+                testRerankModel(model, respVO);
+            } else {
+                respVO.setSuccess(false).setMessage("暂不支持验证该类型的模型");
+            }
+        } catch (RuntimeException ex) {
+            respVO.setSuccess(false).setMessage(buildTestFailMessage(ex, provider));
+        }
+        return respVO.setElapsedMs(System.currentTimeMillis() - beginTime);
+    }
+
+    /**
+     * 验证对话模型：发一条最小请求
+     */
+    private void testChatModel(AiModelDO model, AiModelProviderDO provider, AiModelTestRespVO respVO) {
+        AiPlatformEnum platform = AiPlatformEnum.validatePlatform(provider.getPlatform());
+        ChatModel chatModel = modelFactory.getOrCreateChatModel(platform, provider.getApiKey(), provider.getUrl(),
+                provider.getHeaders(), null, null);
+        Prompt prompt = new Prompt(List.of(new UserMessage(TEST_TEXT)),
+                AiChatUtils.buildChatOptions(platform, model.getModel(), null, TEST_MAX_TOKENS));
+        ChatResponse response = ChatClient.create(chatModel).prompt(prompt).call().chatResponse();
+        String content = AiChatUtils.getChatResponseContent(response);
+        respVO.setSuccess(true).setMessage(StrUtil.isBlank(content) ? "对话调用成功，模型未返回文本"
+                : "对话正常，模型已返回 " + content.length() + " 个字符");
+    }
+
+    /**
+     * 验证嵌入模型：嵌入一段文本，回显实际输出的向量维度
+     */
+    private void testEmbeddingModel(AiModelDO model, AiModelProviderDO provider, AiModelTestRespVO respVO) {
+        AiPlatformEnum platform = AiPlatformEnum.validatePlatform(provider.getPlatform());
+        EmbeddingModel embeddingModel = modelFactory.getOrCreateEmbeddingModel(platform, provider.getApiKey(),
+                provider.getUrl(), provider.getHeaders(), model.getModel());
+        float[] vector = embeddingModel.embed(TEST_TEXT);
+        if (vector == null || vector.length == 0) {
+            respVO.setSuccess(false).setMessage("嵌入调用成功，但未返回向量");
+            return;
+        }
+        respVO.setSuccess(true).setDimension(vector.length).setMessage("嵌入正常，向量维度 " + vector.length);
+    }
+
+    /**
+     * 验证重排模型：对两段候选文本重排一次，重排服务降级时按失败返回其原因
+     */
+    private void testRerankModel(AiModelDO model, AiModelTestRespVO respVO) {
+        Map<Long, String> candidates = new LinkedHashMap<>();
+        candidates.put(1L, "今天天气很好");
+        candidates.put(2L, "Spring AI 是一个 AI 应用开发框架");
+        AiKnowledgeRerankResultBO result = rerankService.rerank(model.getId(), "什么是 Spring AI", candidates, 2);
+        if (result.isDegraded()) {
+            respVO.setSuccess(false).setMessage(StrUtil.blankToDefault(result.getDegradeReason(), "重排服务不可用"));
+            return;
+        }
+        respVO.setSuccess(true).setMessage("重排正常，返回 " + (result.getHits() != null ? result.getHits().size() : 0) + " 条");
+    }
+
+    /**
+     * 模型验证失败的根因：取最内层异常消息，去掉密钥并限制长度
+     */
+    private static String buildTestFailMessage(RuntimeException ex, AiModelProviderDO provider) {
+        Throwable root = ex;
+        while (root.getCause() != null && root.getCause() != root) {
+            root = root.getCause();
+        }
+        String message = StrUtil.blankToDefault(root.getMessage(), root.getClass().getSimpleName());
+        String apiKey;
+        try {
+            apiKey = resolveSpringPlaceholders(provider.getApiKey());
+        } catch (RuntimeException ignore) {
+            // 占位符不允许或未定义：没有可替换的明文
+            apiKey = null;
+        }
+        if (StrUtil.isNotBlank(apiKey)) {
+            message = message.replace(apiKey, "******");
+        }
+        return StrUtil.maxLength(message, TEST_MESSAGE_MAX_LENGTH);
     }
 
     // ========== 与 Spring AI 集成 ==========
@@ -178,10 +406,17 @@ public class AiModelServiceImpl implements AiModelService {
 
     @Override
     public ChatModel getChatModel(Long id, Map<String, Object> reasoningOptions) {
-        AiModelDO model = validateModel(id);
-        AiApiKeyDO apiKey = apiKeyService.validateApiKey(model.getKeyId());
-        AiPlatformEnum platform = AiPlatformEnum.validatePlatform(apiKey.getPlatform());
-        return modelFactory.getOrCreateChatModel(platform, apiKey.getApiKey(), apiKey.getUrl(), reasoningOptions);
+        return getChatModel(id, reasoningOptions, null);
+    }
+
+    @Override
+    public ChatModel getChatModel(Long id, Map<String, Object> reasoningOptions, Long sessionId) {
+        ModelWithProvider modelWithProvider = validateModelWithProvider(id);
+        AiModelDO model = modelWithProvider.model();
+        AiModelProviderDO provider = modelWithProvider.provider();
+        AiPlatformEnum platform = AiPlatformEnum.validatePlatform(provider.getPlatform());
+        return modelFactory.getOrCreateChatModel(platform, provider.getApiKey(), provider.getUrl(),
+                provider.getHeaders(), sessionId, reasoningOptions);
     }
 
     @Override
@@ -192,44 +427,47 @@ public class AiModelServiceImpl implements AiModelService {
             return platform;
         }
         // 已配置思考：选客户端用 API 密钥的平台，路由用模型的平台，两者必须一致（库里已有的不一致数据也在这里拒绝）
-        AiApiKeyDO apiKey = apiKeyService.validateApiKey(model.getKeyId());
-        if (!platform.getPlatform().equals(apiKey.getPlatform())) {
-            throw exception(MODEL_REASONING_PLATFORM_MISMATCH, platform.getPlatform(), apiKey.getPlatform());
+        AiModelProviderDO provider = modelProviderService.validateModelProvider(model.getProviderId());
+        if (!platform.getPlatform().equals(provider.getPlatform())) {
+            throw exception(MODEL_REASONING_PLATFORM_MISMATCH, platform.getPlatform(), provider.getPlatform());
         }
         return platform;
     }
 
     @Override
     public ImageModel getImageModel(Long id) {
-        AiModelDO model = validateModel(id);
-        AiApiKeyDO apiKey = apiKeyService.validateApiKey(model.getKeyId());
-        AiPlatformEnum platform = validateImagePlatform(model, apiKey);
-        return modelFactory.getOrCreateImageModel(platform, apiKey.getApiKey(), apiKey.getUrl(), model.getModel());
+        ModelWithProvider modelWithProvider = validateModelWithProvider(id);
+        AiModelDO model = modelWithProvider.model();
+        AiModelProviderDO provider = modelWithProvider.provider();
+        AiPlatformEnum platform = validateImagePlatform(model, provider);
+        return modelFactory.getOrCreateImageModel(platform, provider.getApiKey(), provider.getUrl(), model.getModel());
     }
 
     @Override
     public MidjourneyApi getMidjourneyApi(Long id) {
-        AiModelDO model = validateModel(id);
-        AiApiKeyDO apiKey = apiKeyService.validateApiKey(model.getKeyId());
-        validateImagePlatform(model, apiKey);
-        return modelFactory.getOrCreateMidjourneyApi(apiKey.getApiKey(), apiKey.getUrl());
+        ModelWithProvider modelWithProvider = validateModelWithProvider(id);
+        AiModelDO model = modelWithProvider.model();
+        AiModelProviderDO provider = modelWithProvider.provider();
+        validateImagePlatform(model, provider);
+        return modelFactory.getOrCreateMidjourneyApi(provider.getApiKey(), provider.getUrl());
     }
 
     @Override
-    public MidjourneyApi getMidjourneyApi(AiApiKeyDO apiKey) {
+    public MidjourneyApi getMidjourneyApi(AiModelProviderDO provider) {
         // 绘图记录绑定的 API 密钥，平台可能在之后被修改，所以仍需校验
-        if (ObjUtil.notEqual(apiKey.getPlatform(), AiPlatformEnum.MIDJOURNEY.getPlatform())) {
-            throw exception(IMAGE_MODEL_PLATFORM_MISMATCH, AiPlatformEnum.MIDJOURNEY.getPlatform(), apiKey.getPlatform());
+        if (ObjUtil.notEqual(provider.getPlatform(), AiPlatformEnum.MIDJOURNEY.getPlatform())) {
+            throw exception(IMAGE_MODEL_PLATFORM_MISMATCH, AiPlatformEnum.MIDJOURNEY.getPlatform(), provider.getPlatform());
         }
-        return modelFactory.getOrCreateMidjourneyApi(apiKey.getApiKey(), apiKey.getUrl());
+        return modelFactory.getOrCreateMidjourneyApi(provider.getApiKey(), provider.getUrl());
     }
 
     @Override
     public ArkService getArkService(Long id) {
-        AiModelDO model = validateModel(id);
-        AiApiKeyDO apiKey = apiKeyService.validateApiKey(model.getKeyId());
-        validateImagePlatform(model, apiKey);
-        return modelFactory.getOrCreateArkService(apiKey.getApiKey(), apiKey.getUrl());
+        ModelWithProvider modelWithProvider = validateModelWithProvider(id);
+        AiModelDO model = modelWithProvider.model();
+        AiModelProviderDO provider = modelWithProvider.provider();
+        validateImagePlatform(model, provider);
+        return modelFactory.getOrCreateArkService(provider.getApiKey(), provider.getUrl());
     }
 
     /**
@@ -237,124 +475,100 @@ public class AiModelServiceImpl implements AiModelService {
      *
      * 客户端按 API 密钥的平台创建，而绘图参数按模型的平台构建，两者不一致时会请求错误的平台
      */
-    private static AiPlatformEnum validateImagePlatform(AiModelDO model, AiApiKeyDO apiKey) {
-        if (ObjUtil.notEqual(model.getPlatform(), apiKey.getPlatform())) {
-            throw exception(IMAGE_MODEL_PLATFORM_MISMATCH, model.getPlatform(), apiKey.getPlatform());
+    private static AiPlatformEnum validateImagePlatform(AiModelDO model, AiModelProviderDO provider) {
+        if (ObjUtil.notEqual(model.getPlatform(), provider.getPlatform())) {
+            throw exception(IMAGE_MODEL_PLATFORM_MISMATCH, model.getPlatform(), provider.getPlatform());
         }
-        return AiPlatformEnum.validatePlatform(apiKey.getPlatform());
+        return AiPlatformEnum.validatePlatform(provider.getPlatform());
     }
 
     @Override
-    public SunoApi getSunoApi(AiApiKeyDO apiKey) {
-        return modelFactory.getOrCreateSunoApi(apiKey.getApiKey(), apiKey.getUrl());
+    public SunoApi getSunoApi(AiModelProviderDO provider) {
+        return modelFactory.getOrCreateSunoApi(provider.getApiKey(), provider.getUrl());
     }
 
     @Override
-    public AiSpeechModel getTextToSpeechModel(AiApiKeyDO apiKey, String model) {
-        AiPlatformEnum platform = AiPlatformEnum.validatePlatform(apiKey.getPlatform());
-        return modelFactory.getOrCreateTextToSpeechModel(platform, apiKey.getApiKey(), apiKey.getUrl(), model);
+    public AiSpeechModel getTextToSpeechModel(AiModelProviderDO provider, String model) {
+        AiPlatformEnum platform = AiPlatformEnum.validatePlatform(provider.getPlatform());
+        return modelFactory.getOrCreateTextToSpeechModel(platform, provider.getApiKey(), provider.getUrl(), model);
     }
 
     @Override
-    public TranscriptionModel getTranscriptionModel(AiApiKeyDO apiKey, String model) {
-        AiPlatformEnum platform = AiPlatformEnum.validatePlatform(apiKey.getPlatform());
-        return modelFactory.getOrCreateTranscriptionModel(platform, apiKey.getApiKey(), apiKey.getUrl(), model);
+    public TranscriptionModel getTranscriptionModel(AiModelProviderDO provider, String model) {
+        AiPlatformEnum platform = AiPlatformEnum.validatePlatform(provider.getPlatform());
+        return modelFactory.getOrCreateTranscriptionModel(platform, provider.getApiKey(), provider.getUrl(), model);
     }
 
     @Override
-    public TencentTtsApi getTencentTtsApi(AiApiKeyDO apiKey) {
-        return modelFactory.getOrCreateTencentTtsApi(apiKey.getApiKey(), apiKey.getUrl());
+    public TencentTtsApi getTencentTtsApi(AiModelProviderDO provider) {
+        return modelFactory.getOrCreateTencentTtsApi(provider.getApiKey(), provider.getUrl());
     }
 
     @Override
     public OcrModel getOcrModel(Long id) {
-        AiModelDO model = validateModel(id);
-        AiApiKeyDO apiKey = apiKeyService.validateApiKey(model.getKeyId());
-        return buildOcrModel(model, apiKey);
+        ModelWithProvider modelWithProvider = validateModelWithProvider(id);
+        AiModelDO model = modelWithProvider.model();
+        AiModelProviderDO provider = modelWithProvider.provider();
+        return buildOcrModel(model, provider);
     }
 
     @Override
     public List<AiModelDO> getOcrModelList() {
         List<AiModelDO> models = modelMapper.selectListByStatusAndType(
                 CommonStatusEnum.ENABLE.getStatus(), AiModelTypeEnum.OCR.getType(), null);
-        Map<Long, AiApiKeyDO> apiKeys = convertMap(apiKeyService.getApiKeyList(), AiApiKeyDO::getId);
+        Map<Long, AiModelProviderDO> apiKeys = convertMap(modelProviderService.getModelProviderList(), AiModelProviderDO::getId);
         return filterList(models, model -> {
-            AiApiKeyDO apiKey = apiKeys.get(model.getKeyId());
-            return apiKey != null && CommonStatusEnum.isEnable(apiKey.getStatus())
-                    && ObjUtil.equal(model.getPlatform(), apiKey.getPlatform())
-                    && OCR_PLATFORMS.stream().anyMatch(platform -> platform.getPlatform().equals(model.getPlatform()));
+            AiModelProviderDO provider = apiKeys.get(model.getProviderId());
+            return provider != null && CommonStatusEnum.isEnable(provider.getStatus())
+                    && ObjUtil.equal(model.getPlatform(), provider.getPlatform());
         });
     }
 
     /**
      * 校验文字识别模型，并创建（或从缓存获得）OcrModel；创建时只校验密钥、模型标识的格式，不发起调用
      *
-     * 文字识别不使用对话参数，校验通过后把 model 上的对话参数归一为 null：保存时不写入；
-     * 获取 OcrModel 时 model 是本次查询出的对象，只影响内存，不影响创建出的 OcrModel
+     * 只用于运行时获取、显式验证；管理保存时不调用，允许先维护尚不可用的配置
      */
-    private OcrModel buildOcrModel(AiModelDO model, AiApiKeyDO apiKey) {
+    private OcrModel buildOcrModel(AiModelDO model, AiModelProviderDO provider) {
+        // 1.1 校验模型类型
         if (ObjUtil.notEqual(model.getType(), AiModelTypeEnum.OCR.getType())) {
             throw exception(MODEL_USE_TYPE_ERROR);
         }
-        if (ObjUtil.notEqual(model.getPlatform(), apiKey.getPlatform())) {
-            throw exception(OCR_MODEL_PLATFORM_MISMATCH, model.getPlatform(), apiKey.getPlatform());
+        // 1.2 校验模型与供应商的平台一致
+        if (ObjUtil.notEqual(model.getPlatform(), provider.getPlatform())) {
+            throw exception(OCR_MODEL_PLATFORM_MISMATCH, model.getPlatform(), provider.getPlatform());
         }
-        AiPlatformEnum platform = AiPlatformEnum.validatePlatform(apiKey.getPlatform());
-        if (!OCR_PLATFORMS.contains(platform)) {
-            throw exception(OCR_MODEL_PLATFORM_NOT_SUPPORTED, platform.getPlatform());
-        }
-        OcrModel ocrModel;
+
+        // 2. 创建 OcrModel：工厂校验平台支持文字识别，以及密钥、模型标识的格式
+        AiPlatformEnum platform = AiPlatformEnum.validatePlatform(provider.getPlatform());
         try {
-            ocrModel = modelFactory.getOrCreateOcrModel(platform, apiKey.getApiKey(), apiKey.getUrl(), model.getModel());
+            return modelFactory.getOrCreateOcrModel(platform, provider.getApiKey(), provider.getUrl(), model.getModel());
         } catch (OcrException ex) { // 异常消息已脱敏，不含密钥
             throw exception(OCR_CONFIG_INVALID, ex.getMessage());
         }
-        model.setTemperature(null).setMaxTokens(null).setMaxContexts(null).setInputModalities(null)
-                .setReasoningConfig(null);
-        return ocrModel;
     }
 
     @Override
     public VectorStore getOrCreateVectorStore(Long id, Map<String, Class<?>> metadataFields) {
         // 获取模型 + 密钥
-        AiModelDO model = validateModel(id);
-        AiApiKeyDO apiKey = apiKeyService.validateApiKey(model.getKeyId());
-        AiPlatformEnum platform = AiPlatformEnum.validatePlatform(apiKey.getPlatform());
+        ModelWithProvider modelWithProvider = validateModelWithProvider(id);
+        AiModelDO model = modelWithProvider.model();
+        AiModelProviderDO provider = modelWithProvider.provider();
+        // 只有向量模型才能用于创建向量库：对话等其他类型的模型不能当 embedding 使用
+        if (ObjUtil.notEqual(model.getType(), AiModelTypeEnum.EMBEDDING.getType())) {
+            throw exception(MODEL_USE_TYPE_ERROR);
+        }
+        AiPlatformEnum platform = AiPlatformEnum.validatePlatform(provider.getPlatform());
 
         // 创建或获取 EmbeddingModel 对象
         EmbeddingModel embeddingModel = modelFactory.getOrCreateEmbeddingModel(
-                platform, apiKey.getApiKey(), apiKey.getUrl(), model.getModel());
+                platform, provider.getApiKey(), provider.getUrl(), provider.getHeaders(), model.getModel());
 
         // 创建或获取 VectorStore 对象
          return modelFactory.getOrCreateVectorStore(SimpleVectorStore.class, embeddingModel, metadataFields);
 //         return modelFactory.getOrCreateVectorStore(QdrantVectorStore.class, embeddingModel, metadataFields);
 //         return modelFactory.getOrCreateVectorStore(RedisVectorStore.class, embeddingModel, metadataFields);
 //         return modelFactory.getOrCreateVectorStore(MilvusVectorStore.class, embeddingModel, metadataFields);
-    }
-
-    // TODO @lesan：是不是返回 Llm 对象会好点哈？
-    @Override
-    public void getLLmProvider4Tinyflow(Tinyflow tinyflow, Long modelId) {
-        AiModelDO model = validateModel(modelId);
-        AiApiKeyDO apiKey = apiKeyService.validateApiKey(model.getKeyId());
-        AiPlatformEnum platform = AiPlatformEnum.validatePlatform(apiKey.getPlatform());
-        switch (platform) {
-            // TODO @lesan 考虑到未来不需要使用agents-flex 现在仅测试通义千问
-            // TODO @lesan：【重要】是不是可以实现一个 SpringAiLlm，这样的话，内部全部用它就好了。只实现 chat 部分；这样，就把 flex 作为一个 agent 框架，内部调用，还是 spring ai 相关的。成本可能低一点？！
-            case ALIBABA:
-                QwenLlmConfig qwenLlmConfig = new QwenLlmConfig();
-                qwenLlmConfig.setApiKey(apiKey.getApiKey());
-                qwenLlmConfig.setModel(model.getModel());
-                // TODO @lesan：这个有点奇怪。。。如果一个链式里，有多个模型，咋整呀。。。
-                tinyflow.setLlmProvider(id -> new QwenLlm(qwenLlmConfig));
-                break;
-            case OLLAMA:
-                OllamaLlmConfig ollamaLlmConfig = new OllamaLlmConfig();
-                ollamaLlmConfig.setEndpoint(apiKey.getUrl());
-                ollamaLlmConfig.setModel(model.getModel());
-                tinyflow.setLlmProvider(id -> new OllamaLlm(ollamaLlmConfig));
-                break;
-        }
     }
 
 }

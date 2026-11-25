@@ -12,12 +12,12 @@ import javax.annotation.Nullable;
 import java.util.List;
 
 /**
- * API 模型 Mapper
+ * AI 模型 Mapper
  *
  * @author fansili
  */
 @Mapper
-public interface AiChatMapper extends BaseMapperX<AiModelDO> {
+public interface AiModelMapper extends BaseMapperX<AiModelDO> {
 
     default AiModelDO selectFirstByStatus(Integer type, Integer status) {
         return selectFirstOne(new LambdaQueryWrapperX<AiModelDO>()
@@ -31,7 +31,9 @@ public interface AiChatMapper extends BaseMapperX<AiModelDO> {
                 .likeIfPresent(AiModelDO::getName, reqVO.getName())
                 .eqIfPresent(AiModelDO::getModel, reqVO.getModel())
                 .eqIfPresent(AiModelDO::getPlatform, reqVO.getPlatform())
-                .orderByAsc(AiModelDO::getSort));
+                .eqIfPresent(AiModelDO::getProviderId, reqVO.getProviderId())
+                .eqIfPresent(AiModelDO::getType, reqVO.getType())
+                .orderByAsc(AiModelDO::getSort).orderByAsc(AiModelDO::getId));
     }
 
     default List<AiModelDO> selectListByStatusAndType(Integer status, @Nullable Integer type,
@@ -45,7 +47,24 @@ public interface AiChatMapper extends BaseMapperX<AiModelDO> {
 
     default void updateForSave(AiModelDO model) {
         update(model, new LambdaUpdateWrapper<AiModelDO>().eq(AiModelDO::getId, model.getId())
+                .set(model.getDescription() == null, AiModelDO::getDescription, null, JDBC_TYPE_VARCHAR)
+                .set(model.getIconUrl() == null, AiModelDO::getIconUrl, null, JDBC_TYPE_VARCHAR)
+                .set(model.getTemperature() == null, AiModelDO::getTemperature, null, JDBC_TYPE_DOUBLE)
+                .set(model.getMaxTokens() == null, AiModelDO::getMaxTokens, null, JDBC_TYPE_INTEGER)
+                .set(model.getInputModalities() == null, AiModelDO::getInputModalities, null, JDBC_TYPE_VARCHAR)
                 .set(model.getReasoningConfig() == null, AiModelDO::getReasoningConfig, null, JDBC_TYPE_VARCHAR));
+    }
+
+    default Long selectCountByProviderId(Long providerId) {
+        return selectCount(AiModelDO::getProviderId, providerId);
+    }
+
+    default List<AiModelDO> selectListByProviderId(Long providerId) {
+        return selectList(AiModelDO::getProviderId, providerId);
+    }
+
+    default int updateByProviderId(Long providerId, AiModelDO updateObj) {
+        return update(updateObj, new LambdaQueryWrapperX<AiModelDO>().eq(AiModelDO::getProviderId, providerId));
     }
 
 }

@@ -13,4 +13,7 @@ public interface DictTypeConstants {
     String AI_WRITE_LANGUAGE = "ai_write_language"; // 写作语言
     String AI_WRITE_TONE = "ai_write_tone"; // 写作语气
 
+    // ========== AI Agent ==========
+    String AI_AGENT_CATEGORY = "ai_agent_category"; // Agent 分类
+
 }

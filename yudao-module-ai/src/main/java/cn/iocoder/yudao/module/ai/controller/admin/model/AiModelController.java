@@ -7,6 +7,7 @@ import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.ai.controller.admin.model.vo.model.AiModelPageReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.model.vo.model.AiModelRespVO;
 import cn.iocoder.yudao.module.ai.controller.admin.model.vo.model.AiModelSaveReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.model.vo.model.AiModelTestRespVO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai.service.model.AiModelService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -73,6 +74,14 @@ public class AiModelController {
         return success(BeanUtils.toBean(pageResult, AiModelRespVO.class));
     }
 
+    @PostMapping("/test")
+    @Operation(summary = "验证模型", description = "按类型实际调用一次：对话、嵌入、重排；文字识别只校验配置")
+    @Parameter(name = "id", description = "编号", required = true, example = "1024")
+    @PreAuthorize("@ss.hasPermission('ai:model:update')")
+    public CommonResult<AiModelTestRespVO> testModel(@RequestParam("id") Long id) {
+        return success(modelService.testModel(id));
+    }
+
     @GetMapping("/simple-list")
     @Operation(summary = "获得模型列表")
     @Parameter(name = "type", description = "类型，为空时返回全部类型", example = "1")
@@ -83,9 +92,11 @@ public class AiModelController {
         List<AiModelDO> list = modelService.getModelListByStatusAndType(
                 CommonStatusEnum.ENABLE.getStatus(), type, platform);
         return success(convertList(list, model -> new AiModelRespVO().setId(model.getId())
+                .setProviderId(model.getProviderId()).setType(model.getType())
                 .setName(model.getName()).setModel(model.getModel()).setPlatform(model.getPlatform())
                 .setDescription(model.getDescription()).setIconUrl(model.getIconUrl())
-                .setInputModalities(model.getInputModalities())));
+                .setInputModalities(model.getInputModalities())
+                .setReasoningConfig(BeanUtils.toBean(model.getReasoningConfig(), AiModelSaveReqVO.ReasoningConfig.class))));
     }
 
 }

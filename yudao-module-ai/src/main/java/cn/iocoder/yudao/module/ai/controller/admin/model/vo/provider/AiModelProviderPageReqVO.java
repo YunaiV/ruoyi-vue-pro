@@ -1,4 +1,4 @@
-package cn.iocoder.yudao.module.ai.controller.admin.model.vo.apikey;
+package cn.iocoder.yudao.module.ai.controller.admin.model.vo.provider;
 
 import lombok.*;
 import java.util.*;
@@ -9,9 +9,9 @@ import java.time.LocalDateTime;
 
 import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND;
 
-@Schema(description = "管理后台 - AI API 密钥分页 Request VO")
+@Schema(description = "管理后台 - AI 模型供应商分页 Request VO")
 @Data
-public class AiApiKeyPageReqVO extends PageParam {
+public class AiModelProviderPageReqVO extends PageParam {
 
     @Schema(description = "名称", example = "文心一言")
     private String name;

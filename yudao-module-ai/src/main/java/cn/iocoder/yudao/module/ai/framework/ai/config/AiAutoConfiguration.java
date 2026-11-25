@@ -99,7 +99,8 @@ public class AiAutoConfiguration {
         }
         OpenAiChatModel openAiChatModel = OpenAiChatModel.builder()
                 .options(OpenAiChatOptions.builder()
-                        .baseUrl(buildOpenAiBaseUrl(GeminiChatModel.BASE_URL, GeminiChatModel.COMPLETE_PATH))
+                        .baseUrl(buildOpenAiBaseUrl(StrUtil.blankToDefault(properties.getBaseUrl(), GeminiChatModel.BASE_URL),
+                                GeminiChatModel.COMPLETE_PATH))
                         .apiKey(properties.getApiKey())
                         .model(properties.getModel())
                         .temperature(properties.getTemperature())
