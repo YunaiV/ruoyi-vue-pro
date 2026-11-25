@@ -1,0 +1,215 @@
+package cn.iocoder.yudao.module.report.framework.ajreport.core.dashboard;
+
+import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.dashboard.AjDashboardZipUtils.ZipContent;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_DASHBOARD_IMPORT_FILE_INVALID;
+import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_DASHBOARD_IMPORT_LIMIT_EXCEEDED;
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * {@link AjDashboardZipUtils} 的单元测试类：解包限制、路径穿越、文件类型
+ *
+ * @author 芋道源码
+ */
+public class AjDashboardZipUtilsTest extends BaseMockitoUnitTest {
+
+    @TempDir
+    Path tmpDir;
+
+    private ZipContent unzip(Map<String, byte[]> entries) {
+        return AjDashboardZipUtils.unzip(new ByteArrayInputStream(zip(entries)), tmpDir);
+    }
+
+    @Test
+    public void testUnzip_sourceLayout() throws Exception {
+        Map<String, byte[]> entries = new LinkedHashMap<>();
+        entries.put("a1b2c3d4/dashboard.json", utf8("{}"));
+        entries.put("a1b2c3d4/image/11111111-1111-1111-1111-111111111111.png", PNG);
+        entries.put("a1b2c3d4/dataset.json", utf8("[]"));
+
+        ZipContent content = unzip(entries);
+
+        assertEquals("{}", new String(content.dashboardJson()));
+        assertEquals("[]", new String(content.dataSetJson()));
+        assertEquals(1, content.images().size());
+        Path image = content.images().get("11111111-1111-1111-1111-111111111111");
+        assertArrayEquals(PNG, Files.readAllBytes(image));
+    }
+
+    @Test
+    public void testUnzip_withoutTopDirectory() {
+        Map<String, byte[]> entries = new LinkedHashMap<>();
+        entries.put("dashboard.json", utf8("{}"));
+        entries.put("image/x.PNG", PNG);
+
+        ZipContent content = unzip(entries);
+
+        assertNotNull(content.dashboardJson());
+        assertNull(content.dataSetJson());
+        assertTrue(content.images().containsKey("x"));
+    }
+
+    @Test
+    public void testUnzip_directoryEntriesAndMacosxIgnored() {
+        Map<String, byte[]> entries = new LinkedHashMap<>();
+        entries.put("top/", new byte[0]);
+        entries.put("top/image/", new byte[0]);
+        entries.put("top/dashboard.json", utf8("{}"));
+        entries.put("__MACOSX/top/._dashboard.json", utf8("junk"));
+        entries.put("top/.DS_Store", utf8("junk"));
+
+        ZipContent content = unzip(entries);
+
+        assertNotNull(content.dashboardJson());
+        assertTrue(content.images().isEmpty());
+    }
+
+    @Test
+    public void testUnzip_tooManyEntries() {
+        Map<String, byte[]> entries = new LinkedHashMap<>();
+        entries.put("top/dashboard.json", utf8("{}"));
+        for (int i = 0; i < AjDashboardZipUtils.MAX_ENTRIES; i++) { // 加上第一个，共 501 个
+            entries.put("top/image/img" + i + ".png", PNG);
+        }
+        assertServiceException(() -> unzip(entries), AJ_DASHBOARD_IMPORT_LIMIT_EXCEEDED, "条目数超过 500");
+    }
+
+    @Test
+    public void testUnzip_exactlyMaxEntries_ok() {
+        Map<String, byte[]> entries = new LinkedHashMap<>();
+        entries.put("top/dashboard.json", utf8("{}"));
+        for (int i = 0; i < AjDashboardZipUtils.MAX_ENTRIES - 1; i++) {
+            entries.put("top/image/img" + i + ".png", PNG);
+        }
+        assertEquals(AjDashboardZipUtils.MAX_ENTRIES - 1, unzip(entries).images().size());
+    }
+
+    @Test
+    public void testUnzip_entryTooLarge() {
+        byte[] big = new byte[(int) AjDashboardZipUtils.MAX_ENTRY_BYTES + 1]; // 全 0，压缩后很小，解压超限
+        Map<String, byte[]> entries = new LinkedHashMap<>();
+        entries.put("top/dashboard.json", utf8("{}"));
+        entries.put("top/image/big.png", big);
+        assertServiceException(() -> unzip(entries), AJ_DASHBOARD_IMPORT_LIMIT_EXCEEDED,
+                "条目 top/image/big.png 解压后超过 20 MB");
+    }
+
+    @Test
+    public void testUnzip_entryAtLimit_ok() {
+        byte[] atLimit = new byte[(int) AjDashboardZipUtils.MAX_ENTRY_BYTES];
+        Map<String, byte[]> entries = new LinkedHashMap<>();
+        entries.put("top/image/limit.png", atLimit);
+        assertEquals(1, unzip(entries).images().size());
+    }
+
+    @Test
+    public void testUnzip_totalTooLarge() {
+        // 6 个 19 MB 的图片，单个都不超限，总量 114 MB 超过 100 MB
+        byte[] each = new byte[19 * 1024 * 1024];
+        Map<String, byte[]> entries = new LinkedHashMap<>();
+        for (int i = 0; i < 6; i++) {
+            entries.put("top/image/img" + i + ".png", each);
+        }
+        assertServiceException(() -> unzip(entries), AJ_DASHBOARD_IMPORT_LIMIT_EXCEEDED, "总解压大小超过 100 MB");
+    }
+
+    @Test
+    public void testUnzip_pathTraversalAndAbsolutePath() {
+        for (String name : new String[]{"../evil.json", "top/../../evil.png", "top/image/../../x.png", "/etc/dashboard.json",
+                "\\windows\\dashboard.json", "C:/dashboard.json", "top\\dashboard.json", "top/image/a..png"}) {
+            Map<String, byte[]> entries = new LinkedHashMap<>();
+            entries.put(name, utf8("{}"));
+            assertServiceException(() -> unzip(entries), AJ_DASHBOARD_IMPORT_FILE_INVALID,
+                    "条目名不合法：" + name);
+        }
+    }
+
+    @Test
+    public void testUnzip_unexpectedFileTypes() {
+        for (String name : new String[]{"top/run.sh", "top/image/a.svg", "top/image/a.exe", "top/image/a.png.exe",
+                "top/image/sub/a.png", "top/other.json", "a/b/c/dashboard.json", "top/image/a b.png"}) {
+            Map<String, byte[]> entries = new LinkedHashMap<>();
+            entries.put(name, utf8("{}"));
+            assertServiceException(() -> unzip(entries), AJ_DASHBOARD_IMPORT_FILE_INVALID, "不支持的文件：" + name);
+        }
+    }
+
+    @Test
+    public void testUnzip_duplicateDashboardJson() {
+        Map<String, byte[]> entries = new LinkedHashMap<>();
+        entries.put("a/dashboard.json", utf8("{}"));
+        entries.put("b/dashboard.json", utf8("{}"));
+        assertServiceException(() -> unzip(entries), AJ_DASHBOARD_IMPORT_FILE_INVALID, "重复的 dashboard.json");
+    }
+
+    @Test
+    public void testUnzip_notZipOrCorrupted() {
+        // 不是 ZIP：读不到任何条目，由上层以「缺少 dashboard.json」拒绝
+        ZipContent content = AjDashboardZipUtils.unzip(new ByteArrayInputStream(utf8("not a zip")), tmpDir);
+        assertNull(content.dashboardJson());
+        // 损坏的 ZIP：压缩数据被截断
+        Map<String, byte[]> entries = new LinkedHashMap<>();
+        entries.put("top/dashboard.json", utf8("{\"k\":\"" + StrUtil.repeat("0123456789abcdef", 4096) + "\"}"));
+        byte[] zip = zip(entries);
+        byte[] truncated = java.util.Arrays.copyOf(zip, zip.length / 2);
+        assertServiceException(() -> AjDashboardZipUtils.unzip(new ByteArrayInputStream(truncated), tmpDir),
+                AJ_DASHBOARD_IMPORT_FILE_INVALID, "不是有效的 ZIP 文件");
+    }
+
+    @Test
+    public void testDetectImageExt() {
+        assertEquals("png", AjDashboardZipUtils.detectImageExt(PNG));
+        assertEquals("jpg", AjDashboardZipUtils.detectImageExt(new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0, 0, 0, 0, 0, 0, 0, 0, 0}));
+        assertEquals("gif", AjDashboardZipUtils.detectImageExt(utf8("GIF89a000000")));
+        assertEquals("webp", AjDashboardZipUtils.detectImageExt(utf8("RIFF0000WEBP")));
+        assertNull(AjDashboardZipUtils.detectImageExt(utf8("<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>")));
+        assertNull(AjDashboardZipUtils.detectImageExt(utf8("short")));
+        assertNull(AjDashboardZipUtils.detectImageExt(null));
+    }
+
+    /**
+     * 最小的合法 PNG 文件头（识别格式只看文件头）
+     */
+    private static final byte[] PNG = new byte[]{(byte) 0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0, 1, 2, 3};
+
+    /**
+     * @param entries 条目名 -> 内容，按迭代顺序写入；条目名以 / 结尾为目录条目
+     */
+    private static byte[] zip(Map<String, byte[]> entries) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(out, StandardCharsets.UTF_8)) {
+            for (Map.Entry<String, byte[]> entry : entries.entrySet()) {
+                zip.putNextEntry(new ZipEntry(entry.getKey()));
+                if (!entry.getKey().endsWith("/")) {
+                    zip.write(entry.getValue());
+                }
+                zip.closeEntry();
+            }
+        } catch (IOException ex) {
+            throw new UncheckedIOException(ex);
+        }
+        return out.toByteArray();
+    }
+
+    private static byte[] utf8(String s) {
+        return s.getBytes(StandardCharsets.UTF_8);
+    }
+
+}

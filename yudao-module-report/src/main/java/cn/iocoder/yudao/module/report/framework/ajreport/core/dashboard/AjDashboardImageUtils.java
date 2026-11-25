@@ -1,4 +1,4 @@
-package cn.iocoder.yudao.module.report.service.ajreport.dashboard;
+package cn.iocoder.yudao.module.report.framework.ajreport.core.dashboard;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
@@ -18,7 +18,7 @@ import lombok.extern.slf4j.Slf4j;
  * @author 芋道源码
  */
 @Slf4j
-final class AjDashboardImageUtils {
+public final class AjDashboardImageUtils {
 
     /**
      * 图片地址的最大长度
@@ -32,7 +32,7 @@ final class AjDashboardImageUtils {
      * @param maxBytes 文件大小上限
      * @return 文件内容；地址不属于宿主文件服务、文件不存在、超过大小上限或读取失败时返回 null，调用方保留原地址
      */
-    static byte[] read(String url, long maxBytes) {
+    public static byte[] read(String url, long maxBytes) {
         // 1. 按访问地址查文件服务的记录，同一地址有多条时取最新的
         String normalized = normalize(url);
         if (normalized == null) {

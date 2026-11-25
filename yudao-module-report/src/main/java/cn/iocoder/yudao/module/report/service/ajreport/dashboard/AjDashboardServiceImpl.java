@@ -22,10 +22,12 @@ import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.dashboard.AjDashbo
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.report.AjReportDO;
 import cn.iocoder.yudao.module.report.dal.mysql.ajreport.dashboard.AjDashboardMapper;
 import cn.iocoder.yudao.module.report.dal.mysql.ajreport.dashboard.AjDashboardWidgetMapper;
+import cn.iocoder.yudao.module.report.enums.ajreport.dashboard.AjDashboardExportTypeEnum;
 import cn.iocoder.yudao.module.report.enums.ajreport.dashboard.AjDashboardImageWidgetEnum;
 import cn.iocoder.yudao.module.report.enums.ajreport.dashboard.AjDashboardTimeLineEnum;
 import cn.iocoder.yudao.module.report.enums.ajreport.report.AjReportTypeEnum;
-import cn.iocoder.yudao.module.report.service.ajreport.dashboard.AjDashboardZipUtils.ZipContent;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.dashboard.AjDashboardImageUtils;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.dashboard.AjDashboardZipUtils.ZipContent;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.AjDataSetService;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.bo.AjDataSetDefinitionBO;
 import cn.iocoder.yudao.module.report.service.ajreport.report.AjReportService;
@@ -61,6 +63,8 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.ResolverStyle;
 import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
@@ -68,21 +72,37 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.*;
 import static cn.iocoder.yudao.module.report.enums.LogRecordConstants.*;
 import static cn.iocoder.yudao.module.report.enums.PermissionConstants.AJ_DATA_SET_CREATE;
+import static cn.iocoder.yudao.module.report.enums.PermissionConstants.AJ_DATA_SET_QUERY;
 import static cn.iocoder.yudao.module.report.enums.PermissionConstants.AJ_DATA_SET_SCRIPT;
-import static cn.iocoder.yudao.module.report.service.ajreport.dashboard.AjDashboardZipUtils.*;
+import static cn.iocoder.yudao.module.report.framework.ajreport.core.dashboard.AjDashboardZipUtils.*;
 
 /**
  * AJ 大屏 Service 实现类，移植自 AJ-Report 的 ReportDashboardServiceImpl
  *
- * 与源的差异：
- * 1. 保存前校验报表存在且类型是大屏 TODO @AI：这个差异，有什么么？DONE：源保存时不查报表，任意编码（包括不存在的、Excel 报表的）都能写入大屏数据；这里保存、导入、导出都先校验。原先各字符串按列长度的手工校验改为 VO 的 @Size 等校验注解，保存、导入共用
- * 2. 时间轴补全：数据为空、起止时间不合法、起点晚于终点时原样返回数据（源在这些情况下抛下标越界或死循环）；
- *    管理后台补全的点数不限制，同源；匿名分享点数超过 {@link #SHARE_MAX_TIMELINE_POINTS} 时原样返回数据  TODO @AI：这个差异，有什么么？DONE：源取 data.get(0) 时数据为空抛下标越界；时间解析失败得到 null 后抛空指针；先加一步再比较终点，起点晚于终点、或起止在同一天（月、年）时永远比不到终点，死循环直到内存溢出。这里先比较再加，起点晚于终点直接返回；点数上限只用于匿名分享
- * 3. 导出：图片只读取属于宿主文件服务的地址；导出的 JSON 里这类图片地址改写为 image/&lt;36 位编号&gt;（源导入时按地址末尾 36 位匹配）；
- *    可附带数据集定义 dataset.json；下载次数同步加一  TODO @AI：这个差异，有什么么？DONE：源只导出以自身下载地址为前缀的图片，文件名就是地址末尾的 36 位文件编号，JSON 里地址原样保留；宿主文件服务的地址不带这种编号，所以改写为 image/&lt;UUID&gt;，本项目和源导入时都能按它找到 ZIP 里的图片。dataset.json 是本项目加的，换环境导入后组件仍能取数，源导入时会忽略。源的下载次数是异步累加，这里同步累加，导出失败不计数
- * 4. 导入：限制条目数和大小、拒绝路径穿越、校验文件类型；只认 image/&lt;编号&gt; 的图片地址并重新上传宿主文件服务；带数据集定义时校验导入人的权限  TODO @AI：这个差异，有什么么？DONE：源按条目名直接解压到磁盘，没有条目数、大小、路径校验，有 ZIP 炸弹和路径穿越风险；图片重新上传是因为宿主没有源的文件表；数据集定义里有 SQL、脚本，导入等同新建数据集，所以要求数据集的新建权限，含脚本时还要脚本权限
- * 5. 图表取数直接返回补全时间轴后的数据，不再经过图表策略  TODO @AI：这个差异，有什么么？DONE：源的 getChartData 同样直接返回 buildTimeLine 的结果，按图表类型取策略的调用在源里是注释掉的，4 个策略也都原样返回数据；所以图表策略一并删除，前端按图表类型整形
- * 6. 设计器保存带主表版本号做乐观锁（源不校验）；保存、导入时锁定报表行，保证一个报表编码只有一条未删除的大屏；组件整组替换为先逻辑删除再插入 TODO @AI：折行去掉噢；DONE
+ * 图表取数同源：直接返回补全时间轴后的数据。源按图表类型取策略的调用是注释掉的，4 个策略也都原样返回数据，
+ * 所以不移植图表策略，由前端按图表类型整形
+ *
+ * 与 AJ 原版的差异：
+ * 1. 保存、导入、导出前校验报表存在且类型是大屏
+ *    为什么不对齐？源保存时不查报表，任意编码（包括不存在的、Excel 报表的）都能写入大屏数据
+ * 2. 时间轴补全：数据为空、起止时间不合法、起点晚于终点时原样返回数据；
+ *    匿名分享补全的点数超过 {@link #SHARE_MAX_TIMELINE_POINTS} 时原样返回数据，管理后台不限制，同源
+ *    为什么不对齐？源取 data.get(0) 时数据为空抛下标越界，时间解析失败得到 null 后抛空指针；先加一步再比较终点，
+ *    起点晚于终点、或起止在同一天（月、年）时永远比不到终点，死循环直到内存溢出。这里先比较再加；
+ *    匿名分享的起止时间、颗粒度来自访问者，点数上限是公开链接的资源保护
+ * 3. 导出：图片只读取属于宿主文件服务的地址，导出的 JSON 里这类图片地址改写为 image/&lt;36 位编号&gt;；
+ *    导出方式见 {@link AjDashboardExportTypeEnum}：0、1 同源，2 是完整包，附带数据集定义 dataset.json，需要数据集查询权限，
+ *    其他取值拒绝；下载次数同步加一，导出失败不计数
+ *    为什么不对齐？源只导出以自身下载地址为前缀的图片，文件名就是地址末尾的 36 位文件编号，JSON 里地址原样保留；
+ *    宿主文件服务的地址不带这种编号，改写后本项目和源导入时都能按地址末尾 36 位找到 ZIP 里的图片。
+ *    dataset.json 是本项目加的，换环境导入后组件仍能取数，源导入时会忽略；它带 SQL、脚本，所以单独一档并要求权限。
+ *    源对 0 以外的取值都按 1 处理，这里避免误传的值导出完整包；源的下载次数是异步累加
+ * 4. 导入：限制条目数和大小、拒绝路径穿越、校验文件类型；图片地址是 image/&lt;编号&gt; 或源导出的原下载地址
+ *    （末尾 36 位文件编号）且 ZIP 里有该图片时，重新上传宿主文件服务；带数据集定义时校验导入人的权限
+ *    为什么不对齐？源按条目名直接解压到磁盘，没有条目数、大小、路径校验，有 ZIP 炸弹和路径穿越风险；
+ *    宿主没有源的文件表，图片要重新上传；数据集定义里有 SQL、脚本，导入等同新建数据集，所以要求数据集的新建权限，含脚本时还要脚本权限
+ * 5. 设计器保存带主表版本号做乐观锁；保存、导入时锁定报表行，保证一个报表编码只有一条未删除的大屏；组件整组替换为先逻辑删除再插入
+ *    为什么不对齐？源不校验版本号，并发保存会互相覆盖
  *
  * @author 芋道源码
  */
@@ -93,8 +113,9 @@ public class AjDashboardServiceImpl implements AjDashboardService {
 
     /**
      * 匿名分享时间轴最多补全的点数，超过时原样返回数据；管理后台不限制，同源
+     *
+     * 匿名分享的起止时间、颗粒度来自访问者，保留上限作为公开链接的资源保护
      */
-    // TODO @AI：没事，我们对齐源头；遮掉这个把。DONE：管理后台去掉上限，同源；匿名分享的起止时间、颗粒度来自访问者，保留上限作为公开链接的资源保护
     static final int SHARE_MAX_TIMELINE_POINTS = 10000;
     /**
      * 时间轴起止时间的格式：严格解析，2024-02-30 这类不存在的日期视为不合法，不自动修正
@@ -120,6 +141,12 @@ public class AjDashboardServiceImpl implements AjDashboardService {
      * 导出 JSON 里图片地址的前缀：图片打进 ZIP 的 image 目录，地址改写为 image/&lt;图片编号&gt;，导入时按编号找到图片重新上传
      */
     private static final String IMAGE_URL_PREFIX = IMAGE_DIR + "/";
+    /**
+     * AJ-Report 导出 JSON 里的图片地址：原下载地址 {downloadPath}/&lt;文件编号&gt;，文件编号是 36 位 UUID，
+     * 对应 ZIP 里 image/&lt;文件编号&gt;.&lt;扩展名&gt;
+     */
+    private static final Pattern AJ_IMAGE_URL = Pattern.compile(
+            "/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$");
 
     /**
      * dataset.json 的读取器：独立于宿主 Web 的 ObjectMapper，不做 XSS 等请求字符串清理，SQL、脚本等文本逐字保留；
@@ -200,12 +227,12 @@ public class AjDashboardServiceImpl implements AjDashboardService {
     /**
      * 保存大屏：更新或新建主记录，再整组替换组件
      *
+     * 不拆成 create、update 两个接口：同 AJ-Report 的 POST /reportDashboard，按 reportCode 判断新增或更新。
+     * 设计器保存、导入都走本方法，拆开后两个入口都要先判断大屏是否存在；这里锁定报表行后再判断，版本号判冲突
+     *
      * @param checkVersion 是否校验请求里的版本号：设计器保存为 true；导入为 false，按库里当前版本覆盖
      * @return 保存后的大屏版本号
      */
-    // TODO @AI：要拆成 create 和 update 两个么（先讨论，再修改；）
-    // CANCEL：不拆。AJ 的大屏也是一个 POST /reportDashboard，内部按 reportCode 判断新增或更新，与这里一致；设计器保存、导入都走本方法，
-    // 拆开后两个入口都要先判断大屏是否存在；按 reportCode 保存并锁定报表行，版本号判冲突
     private Integer saveDashboard0(AjDashboardObjectVO objectVO, boolean checkVersion) {
         // 1. 锁定报表行并校验报表存在且是大屏：同一报表的保存、导入串行执行，没有唯一索引也只会有一条未删除的大屏
         String reportCode = objectVO.getReportCode();
@@ -446,10 +473,21 @@ public class AjDashboardServiceImpl implements AjDashboardService {
     @LogRecord(type = AJ_DASHBOARD_TYPE, subType = AJ_DASHBOARD_EXPORT_SUB_TYPE, bizNo = "{{#report.id}}",
             success = AJ_DASHBOARD_EXPORT_SUCCESS)
     public byte[] exportDashboard(String reportCode, Integer showDataSet) {
-        // 1.1 记录操作日志上下文
+        // 1.1 校验导出方式：先于读取任何资源；不传按 AJ-Report 默认的「包含数据集」，不认识的取值不按完整包处理
+        AjDashboardExportTypeEnum exportType = showDataSet == null ? AjDashboardExportTypeEnum.DYNAMIC
+                : AjDashboardExportTypeEnum.of(showDataSet);
+        if (exportType == null) {
+            throw exception(AJ_DASHBOARD_EXPORT_TYPE_INVALID, showDataSet);
+        }
+        // 1.2 完整包附带数据集定义（SQL、脚本等），额外要求数据集查询权限，没有时拒绝，不降级为其他方式
+        if (exportType == AjDashboardExportTypeEnum.WITH_DATA_SET
+                && !securityFrameworkService.hasPermission(AJ_DATA_SET_QUERY)) {
+            throw exception(AJ_DASHBOARD_EXPORT_PERMISSION_DENIED, AJ_DATA_SET_QUERY);
+        }
+        // 1.3 记录操作日志上下文
         AjReportDO report = reportService.getReportByCode(reportCode);
         LogRecordContext.putVariable("report", report);
-        // 1.2 校验报表存在且是大屏、已设计
+        // 1.4 校验报表存在且是大屏、已设计
         validateDashboardReport(report, reportCode);
         AjDashboardObjectVO detail = getDashboard(reportCode);
         if (detail.getDashboard() == null) {
@@ -460,10 +498,10 @@ public class AjDashboardServiceImpl implements AjDashboardService {
         List<AjDashboardObjectVO.Widget> widgets = detail.getDashboard().getWidgets();
         detail.setWidgets(widgets);
         detail.getDashboard().setWidgets(null);
-        boolean withDataSet = showDataSet == null || showDataSet != 0;
 
-        // 2.2 导出数据集定义：先于「不含数据集」的改写，按组件引用的数据集导出
-        List<AjDataSetDefinitionBO> dataSetDefinitions = withDataSet ? exportDataSetDefinitions(widgets) : Collections.emptyList();
+        // 2.2 导出数据集定义：只有完整包附带，按组件引用的数据集导出
+        List<AjDataSetDefinitionBO> dataSetDefinitions = exportType == AjDashboardExportTypeEnum.WITH_DATA_SET
+                ? exportDataSetDefinitions(widgets) : Collections.<AjDataSetDefinitionBO>emptyList();
 
         Path tmpDir = null;
         try {
@@ -490,7 +528,7 @@ public class AjDashboardServiceImpl implements AjDashboardService {
             }
 
             // 2.4 不含数据集：showDataSet == 0 代表不包含数据集，组件数据改为静态数据
-            if (!withDataSet) {
+            if (exportType == AjDashboardExportTypeEnum.STATIC) {
                 for (AjDashboardObjectVO.Widget widget : widgets) {
                     JSONObject data = widget.getValue() == null ? null : widget.getValue().getData();
                     if (data != null && data.containsKey(KEY_DATA_TYPE)) {
@@ -723,17 +761,22 @@ public class AjDashboardServiceImpl implements AjDashboardService {
     }
 
     /**
-     * 取导出文件里图片地址的图片编号：本项目导出的地址形如 image/&lt;编号&gt;，编号对应 ZIP 里 image 目录下的文件名（不含扩展名）
+     * 取导出文件里图片地址的图片编号，编号对应 ZIP 里 image 目录下的文件名（不含扩展名）：
+     * 本项目导出的地址形如 image/&lt;编号&gt;；AJ-Report 导出的是原下载地址，编号是地址末尾的 36 位文件编号（同源按末尾 36 位匹配）
      *
-     * @return 图片编号；不是 image/&lt;编号&gt; 形式的地址（外部地址）返回 null
+     * @return 图片编号；两种形式都不是时（外部地址）返回 null
      */
     private static String getImageId(String imageAddress) {
         String address = StrUtil.trim(imageAddress);
-        return StrUtil.startWith(address, IMAGE_URL_PREFIX) ? StrUtil.emptyToNull(StrUtil.removePrefix(address, IMAGE_URL_PREFIX)) : null;
+        if (StrUtil.startWith(address, IMAGE_URL_PREFIX)) {
+            return StrUtil.emptyToNull(StrUtil.removePrefix(address, IMAGE_URL_PREFIX));
+        }
+        Matcher matcher = AJ_IMAGE_URL.matcher(StrUtil.nullToEmpty(address));
+        return matcher.find() ? matcher.group(1) : null;
     }
 
     /**
-     * 替换图片地址：地址是 image/&lt;编号&gt; 且 ZIP 里有该图片时，上传该图片并返回新地址；否则保留原地址
+     * 替换图片地址：地址能取到图片编号（见 {@link #getImageId(String)}）且 ZIP 里有该图片时，上传该图片并返回新地址；否则保留原地址
      *
      * @param imageAddress 配置里的图片地址
      * @param images       ZIP 里的图片：图片编号 -> 解压后的临时文件
@@ -744,7 +787,7 @@ public class AjDashboardServiceImpl implements AjDashboardService {
         if (StrUtil.isBlank(imageAddress)) {
             return "";
         }
-        // 1.1 不是 image/<编号> 的外部地址，保留原样
+        // 1.1 取不到图片编号的外部地址，保留原样
         String fileId = getImageId(imageAddress);
         if (fileId == null) {
             return imageAddress;

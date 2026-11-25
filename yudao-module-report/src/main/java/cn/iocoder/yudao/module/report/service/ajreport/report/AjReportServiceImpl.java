@@ -32,11 +32,13 @@ import static cn.iocoder.yudao.module.report.enums.LogRecordConstants.*;
 /**
  * AJ 报表目录 Service 实现类，移植自 AJ-Report 的 ReportServiceImpl
  *
- * 与源的差异：
- * 1. 删除报表为逻辑删除；连带删除该报表编码的大屏、Excel 内容，防止同编码重建后旧内容指向新报表；分享同源保留、不做处理
- *    TODO @AI：这个关系大么？DONE：关系不大，去掉括号里的「均为逻辑删除、同一事务」，事务见 deleteReport 的 @Transactional，删除范围见接口注释
- *    TODO @AI：去掉；DONE：去掉「编码唯一由应用层校验」一条
+ * 同源：删除报表时按类型连带删除大屏（含组件）或 Excel 内容；分享保留、不做处理
+ *
+ * 与 AJ 原版的差异：
+ * 1. 删除报表及连带的大屏、Excel 内容为逻辑删除（源为物理删除）
+ *    为什么不对齐？同宿主约定，BaseDO 统一逻辑删除
  * 2. 下载次数在数据库里原子加一，不走乐观锁（源为读后改，且第一次下载不计数）
+ *    为什么不对齐？读后改在并发下载时会丢计数，第一次下载不计数是源的缺陷
  *
  * @author 芋道源码
  */
@@ -44,7 +46,6 @@ import static cn.iocoder.yudao.module.report.enums.LogRecordConstants.*;
 @Validated
 public class AjReportServiceImpl implements AjReportService {
 
-    // TODO @AI：跨模块，必须使用对方的 service 噢。。。DONE：大屏、Excel、分享的删除和复制改调各自 Service；它们反过来依赖本 Service，所以延迟注入
     @Resource
     private AjReportMapper reportMapper;
 
@@ -63,8 +64,6 @@ public class AjReportServiceImpl implements AjReportService {
         validateReportCodeUnique(createReqVO.getCode());
 
         // 2. 插入报表
-        // TODO @AI：beanutils tobean；其它类似也检查下；DONE：改用 BeanUtils.toBean；复制、大屏、Excel、数据集复制里的 DO 也一并改了
-        // TODO @AI：去掉 ObjUtil.defaultIfNull(；前端必须传递状态！其它类似于也看看噢；DONE：状态在 VO 上 @NotNull，前端表单默认开启；其它 Service 没有同类兜底
         AjReportDO report = BeanUtils.toBean(createReqVO, AjReportDO.class, o -> o.setId(null).setVersion(null)
                 .setDownloadCount(0L));
         reportMapper.insert(report);
@@ -143,16 +142,11 @@ public class AjReportServiceImpl implements AjReportService {
         validateReportCodeUnique(copyReqVO.getCode());
 
         // 2.1 复制报表：只复制业务字段（含下载次数、状态，与一期一致）；编号、版本号、审计字段由新增重新生成
-        // TODO @AI：beanutils；其它类似 DO 创建的，也没用这个，也处理下噢；DONE
         AjReportDO copy = BeanUtils.toBean(source, AjReportDO.class, o -> o.setId(null).setVersion(null)
                 .setName(copyReqVO.getName()).setCode(copyReqVO.getCode()));
         copy.clean();
         reportMapper.insert(copy);
         // 2.2 复制报表内容：大屏主表与组件，或 Excel 内容
-        // TODO @AI：beanutils；其它类似 DO 创建的，也没用这个，也处理下噢；DONE：见 AjDashboardServiceImpl#copyDashboard
-        // TODO @AI：beanutils；其它类似 DO 创建的，也没用这个，也处理下噢；DONE：同上
-        // TODO @AI：CollUtil 判断空；DONE：见 copyDashboard
-        // TODO @AI：beanutils；其它类似 DO 创建的，也没用这个，也处理下噢；DONE：见 AjExcelServiceImpl#copyExcel
         AjReportTypeEnum type = AjReportTypeEnum.of(source.getType());
         if (type == AjReportTypeEnum.SCREEN) {
             dashboardService.copyDashboard(source.getCode(), copy.getCode());

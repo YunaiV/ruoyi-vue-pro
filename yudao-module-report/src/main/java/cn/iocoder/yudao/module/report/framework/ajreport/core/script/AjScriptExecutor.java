@@ -65,11 +65,11 @@ public class AjScriptExecutor {
      */
     private static final String[] NASHORN_PACKAGES = {"org.openjdk.nashorn.api.scripting", "jdk.nashorn.api.scripting"};
 
-    // TODO @AI：旧的不用兼容，我们就搞新的；CANCEL：待确认后与前端一起改。前端数据集设计器的默认 Groovy 模板
-    // （yudao-ui-admin-vue3 的 views/report/ajreport/utils/constants.ts）仍写着旧接口的 import，现在去掉替换，新建的 Groovy 转换就编译不过；
-    // 需要先把模板改成 import cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjGroovyHandler，再删这里和对应单测
     /**
      * 源脚本使用的旧接口
+     *
+     * 前端新建 Groovy 转换的模板已改用 {@link AjGroovyHandler}；旧接口继续兼容（保留下面的替换），
+     * 从 AJ-Report 导入的、此前保存的旧脚本不用修改就能执行
      */
     static final String OLD_GROOVY_HANDLER = "com.anjiplus.template.gaea.business.modules.datasettransform.service.IGroovyHandler";
     /**
@@ -407,7 +407,6 @@ public class AjScriptExecutor {
      * @param script 脚本，可为 null
      * @return 替换后的脚本
      */
-    // TODO @AI：方法注释；方法内注释；DONE
     static String rewriteGroovy(String script) {
         // 1. 单类导入
         String handler = AjGroovyHandler.class.getName();
@@ -431,7 +430,6 @@ public class AjScriptExecutor {
      * @param ex 异常
      * @return 错误信息；最内层异常没有消息时为它的类名
      */
-    // TODO @AI：方法注释；方法内注释；DONE
     static String brief(Throwable ex) {
         // 1. 找最内层异常：脚本引擎会层层包装，最外层的消息往往只是「执行失败」
         Throwable root = ex;

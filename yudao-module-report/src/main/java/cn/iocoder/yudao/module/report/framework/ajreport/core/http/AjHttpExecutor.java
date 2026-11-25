@@ -95,8 +95,9 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.*;
  * 3. 源的 DELETE 也带请求体、GET 也带 Content-Type 请求头（Spring 5 + HttpClient 4 的行为），这里按已确认的行为不带
  * 4. 源的 RestTemplate 还有 CBOR 转换器（Accept 多一个 application/cbor，能读 CBOR 响应），宿主没有 jackson-dataformat-cbor，
  *    暂不引入，是否对齐待确认
- * 5. 错误信息不带请求地址：IO 异常只取异常本身的信息；4xx、5xx 按 Spring 5 的格式「状态码 状态描述: "响应体"」
- *    为什么不对齐？地址里可能有令牌
+ * 5. 错误信息不带请求地址：IO 异常只取异常本身的信息；4xx、5xx 按 Spring 5 的格式「状态码 状态描述: "响应体"」；
+ *    压缩空白并限长 {@link #MAX_ERROR_LENGTH}（源原样带上异常信息、响应体）
+ *    为什么不对齐？地址里可能有令牌；4xx、5xx 的响应体可能是整页 HTML，原样放进提示没法看。JDBC、脚本的错误信息同样限长
  *
  * @author 芋道源码
  */
@@ -125,7 +126,6 @@ public class AjHttpExecutor {
             {HttpHeaders.ACCEPT_LANGUAGE, "zh-CN"},
             {HttpHeaders.CONNECTION, "Keep-Alive"}
     };
-    // TODO @AI：这种 ajreport 里有没？如果没有，我们也不过度噢；
     /**
      * 错误提示里响应内容、异常信息的最大长度
      */

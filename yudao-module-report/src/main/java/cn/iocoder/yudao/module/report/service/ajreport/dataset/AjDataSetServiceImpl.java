@@ -57,7 +57,7 @@ import static cn.iocoder.yudao.module.report.enums.LogRecordConstants.*;
 /**
  * AJ 数据集 Service 实现类，移植自 AJ-Report 的 DataSetServiceImpl、DataSetParamServiceImpl、DataSetTransformServiceImpl
  *
- * 与源的差异：
+ * 与 AJ 原版的差异：
  * 1. 新增、修改、复制、测试预览含 JS、Groovy 脚本的数据集需要脚本权限；没有脚本权限时，修改、测试预览只能沿用库里原有的脚本
  *    （源只要数据集管理权限，能编辑数据集就能写在服务端执行的脚本）
  *    为什么不对齐？脚本在服务端执行、不做沙箱隔离，写脚本等同在服务器上执行任意代码，需要单独授权

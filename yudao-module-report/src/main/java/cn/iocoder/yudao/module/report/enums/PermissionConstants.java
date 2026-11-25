@@ -33,6 +33,12 @@ public interface PermissionConstants {
     String AJ_DATA_SOURCE_UPDATE = "report:aj-data-source:update";
 
     /**
+     * AJ 数据集查询权限：导出大屏的完整包（附带数据集定义 dataset.json）需要
+     *
+     * 对应 [报表管理 -> AJ 报表 -> 数据集 -> 查询] 按钮
+     */
+    String AJ_DATA_SET_QUERY = "report:aj-data-set:query";
+    /**
      * AJ 数据集新增权限：导入大屏时，导入文件带有数据集定义需要
      *
      * 对应 [报表管理 -> AJ 报表 -> 数据集 -> 新增] 按钮

@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.report.framework.ajreport.config;
 import cn.hutool.core.util.StrUtil;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -36,24 +37,23 @@ public class AjReportProperties {
      */
     private Long allowedTenantId;
 
-    // TODO @AI：validator 都加下
     /**
      * SQL 限制
      */
+    @Valid
     private Sql sql = new Sql();
-    // TODO @AI：validator 都加下
     /**
      * HTTP 请求
      */
+    @Valid
     private Http http = new Http();
     /**
      * 分享
      */
     @Valid
     private Share share = new Share();
-    // TODO @AI：validator 都加下
     /**
-     * Excel 报表
+     * Excel 报表：只有可选的字体路径，没有需要启动时校验的取值
      */
     private Excel excel = new Excel();
 
@@ -66,10 +66,12 @@ public class AjReportProperties {
         /**
          * 单次查询最多行数，超过时报错；0 表示不限制（同 AJ-Report）
          */
+        @Min(value = 0, message = PREFIX + ".sql.max-rows 不能小于 0（0 表示不限制）")
         private int maxRows = 0;
         /**
          * 单条语句超时，单位：秒；0 表示不设置（同 AJ-Report）
          */
+        @Min(value = 0, message = PREFIX + ".sql.query-timeout-seconds 不能小于 0（0 表示不设置）")
         private int queryTimeoutSeconds = 0;
         /**
          * 是否以只读连接执行查询（只读、关闭自动提交、结束后回滚）；默认 false（同 AJ-Report）
@@ -87,26 +89,32 @@ public class AjReportProperties {
         /**
          * 连接超时，单位：毫秒
          */
+        @Min(value = 0, message = PREFIX + ".http.connect-timeout-ms 不能小于 0")
         private int connectTimeoutMs = 2000;
         /**
          * 读取超时，单位：毫秒
          */
+        @Min(value = 0, message = PREFIX + ".http.read-timeout-ms 不能小于 0")
         private int readTimeoutMs = 30000;
         /**
          * 从连接池获取连接的超时，单位：毫秒
          */
+        @Min(value = 0, message = PREFIX + ".http.connection-request-timeout-ms 不能小于 0")
         private int connectionRequestTimeoutMs = 200;
         /**
          * 失败重试次数：连接重置等 IO 异常时重试，超时、连接被拒、域名解析失败、SSL 异常不重试
          */
+        @Min(value = 0, message = PREFIX + ".http.retry-times 不能小于 0")
         private int retryTimes = 2;
         /**
          * 连接池最大连接数
          */
+        @Min(value = 1, message = PREFIX + ".http.max-total-connect 不能小于 1")
         private int maxTotalConnect = 1000;
         /**
          * 连接池单个路由的最大连接数
          */
+        @Min(value = 1, message = PREFIX + ".http.max-connect-per-route 不能小于 1")
         private int maxConnectPerRoute = 200;
         /**
          * 长连接保持时间，单位：秒；响应头 Keep-Alive 带 timeout 时以响应头为准，其次是 {@link #keepAliveTargetHost}
@@ -125,6 +133,7 @@ public class AjReportProperties {
         /**
          * 响应体上限，单位：字节；0 表示不限制（同 AJ-Report）
          */
+        @Min(value = 0, message = PREFIX + ".http.max-response-bytes 不能小于 0（0 表示不限制）")
         private int maxResponseBytes = 0;
 
     }
@@ -136,8 +145,6 @@ public class AjReportProperties {
          * 携带访问令牌的默认请求头，与前端 share/access.ts 一致
          */
         public static final String DEFAULT_TOKEN_HEADER = "Aj-Share-Token";
-        // TODO @AI：这个需要么？CANCEL：需要，保留。分享访问令牌用 HS256 签名，密钥太短可以离线暴力破解后伪造任意分享的令牌；
-        // 32 个字符对应 HS256 建议的 256 位密钥长度
         /**
          * 分享令牌密钥的最小长度
          */
@@ -157,14 +164,17 @@ public class AjReportProperties {
         /**
          * 匿名访问令牌有效期，单位：秒
          */
+        @Min(value = 1, message = PREFIX + ".share.access-token-ttl-seconds 不能小于 1")
         private int accessTokenTtlSeconds = 900;
         /**
          * 分享码最多输错次数
          */
+        @Min(value = 1, message = PREFIX + ".share.verify-max-failures 不能小于 1")
         private int verifyMaxFailures = 5;
         /**
          * 输错超限后的锁定时间，单位：秒
          */
+        @Min(value = 1, message = PREFIX + ".share.verify-lock-seconds 不能小于 1")
         private int verifyLockSeconds = 600;
 
         /**

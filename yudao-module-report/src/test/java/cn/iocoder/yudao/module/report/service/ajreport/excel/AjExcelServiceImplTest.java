@@ -1,0 +1,1200 @@
+package cn.iocoder.yudao.module.report.service.ajreport.excel;
+
+import cn.iocoder.yudao.framework.common.exception.ServiceException;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.module.report.controller.admin.ajreport.excel.vo.AjExcelReqVO;
+import cn.iocoder.yudao.module.report.controller.admin.ajreport.excel.vo.AjExcelRespVO;
+import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.excel.AjExcelDO;
+import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.report.AjReportDO;
+import cn.iocoder.yudao.module.report.dal.mysql.ajreport.excel.AjExcelMapper;
+import cn.iocoder.yudao.module.report.dal.mysql.ajreport.report.AjReportMapper;
+import cn.iocoder.yudao.module.report.framework.ajreport.AjTestSupport;
+import cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperties;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjPdfFont;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjPdfFontLoader;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjPdfSystemFontFinder;
+import cn.iocoder.yudao.module.report.service.ajreport.dataset.AjDataSetService;
+import cn.iocoder.yudao.module.report.service.ajreport.excel.bo.AjExcelExportBO;
+import cn.iocoder.yudao.module.report.service.ajreport.report.AjReportServiceImpl;
+import com.alibaba.fastjson.JSON;
+import com.alibaba.fastjson.JSONArray;
+import com.alibaba.fastjson.JSONObject;
+import jakarta.annotation.Resource;
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.text.PDFTextStripper;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellType;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.util.CellRangeAddress;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+
+import javax.sql.DataSource;
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.*;
+import java.util.stream.Collectors;
+
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.*;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
+
+/**
+ * {@link AjExcelServiceImpl} 的单元测试：H2 + Mock 数据集 Service
+ *
+ * 工作簿 JSON 是手写的；展开后的断言值按 AJ-Report 源的展开算法推出，算法本身的细节见 AjExcelSheetExpanderTest
+ *
+ * @author 芋道源码
+ */
+@Slf4j
+@Import({AjExcelServiceImpl.class, AjReportServiceImpl.class, AjExcelServiceImplTest.TestConfig.class})
+public class AjExcelServiceImplTest extends BaseDbUnitTest {
+
+    @Configuration(proxyBeanMethods = false)
+    static class TestConfig {
+
+        @Bean
+        public AjReportProperties ajReportProperties() {
+            return new AjReportProperties();
+        }
+
+    }
+
+    private static final String REPORT_CODE = "excel_sales";
+    private static final String SET_PARAM = "{\"sales\":{\"year\":\"2024\"}}";
+
+    /**
+     * 销售报表：标题合并 4 列；表头；一行占位符（部门、姓名、金额、备注）；合计行（合并 2 列、金额公式）；全表边框
+     */
+    private static final String SALES_JSON = "[{\"name\":\"销售报表\",\"index\":\"1\",\"status\":1,\"data\":[[null]],\"config\":{"
+            + "\"merge\":{\"0_0\":{\"r\":0,\"c\":0,\"rs\":1,\"cs\":4}},"
+            + "\"columnlen\":{\"0\":90,\"1\":100,\"2\":110,\"3\":160},"
+            + "\"borderInfo\":[{\"rangeType\":\"range\",\"borderType\":\"border-all\",\"style\":\"1\",\"color\":\"#000000\","
+            + "\"range\":[{\"row\":[1,5],\"column\":[0,3]}]}]},\"celldata\":["
+            + "{\"r\":0,\"c\":0,\"v\":{\"v\":\"销售报表\",\"m\":\"销售报表\",\"bl\":1,\"fs\":16,\"ht\":0,\"bg\":\"#d9e1f2\",\"mc\":{\"r\":0,\"c\":0,\"rs\":1,\"cs\":4}}},"
+            + "{\"r\":0,\"c\":1,\"v\":{\"mc\":{\"r\":0,\"c\":0}}},{\"r\":0,\"c\":2,\"v\":{\"mc\":{\"r\":0,\"c\":0}}},{\"r\":0,\"c\":3,\"v\":{\"mc\":{\"r\":0,\"c\":0}}},"
+            + "{\"r\":1,\"c\":0,\"v\":{\"v\":\"部门\",\"m\":\"部门\",\"bl\":1,\"ht\":0,\"bg\":\"#f2f2f2\"}},"
+            + "{\"r\":1,\"c\":1,\"v\":{\"v\":\"姓名\",\"m\":\"姓名\",\"bl\":1,\"ht\":0,\"bg\":\"#f2f2f2\"}},"
+            + "{\"r\":1,\"c\":2,\"v\":{\"v\":\"销售额\",\"m\":\"销售额\",\"bl\":1,\"ht\":0,\"bg\":\"#f2f2f2\"}},"
+            + "{\"r\":1,\"c\":3,\"v\":{\"v\":\"备注\",\"m\":\"备注\",\"bl\":1,\"ht\":0,\"bg\":\"#f2f2f2\"}},"
+            + "{\"r\":2,\"c\":0,\"v\":{\"v\":\"#{sales.dept}\",\"m\":\"#{sales.dept}\"}},"
+            + "{\"r\":2,\"c\":1,\"v\":{\"v\":\"#{sales.name}\",\"m\":\"#{sales.name}\"}},"
+            + "{\"r\":2,\"c\":2,\"v\":{\"v\":\"#{sales.amount}\",\"m\":\"#{sales.amount}\",\"ht\":2,\"ct\":{\"fa\":\"#,##0.00\",\"t\":\"n\"}}},"
+            + "{\"r\":2,\"c\":3,\"v\":{\"v\":\"#{sales.note}\",\"m\":\"#{sales.note}\"}},"
+            + "{\"r\":3,\"c\":0,\"v\":{\"v\":\"合计\",\"m\":\"合计\",\"bl\":1,\"ht\":0,\"mc\":{\"r\":3,\"c\":0,\"rs\":1,\"cs\":2}}},"
+            + "{\"r\":3,\"c\":2,\"v\":{\"v\":0,\"f\":\"=SUM(C3:C5)\",\"bl\":1,\"ht\":2,\"ct\":{\"fa\":\"#,##0.00\",\"t\":\"n\"}}},"
+            + "{\"r\":3,\"c\":3,\"v\":{\"v\":\"以上为统计数据\",\"m\":\"以上为统计数据\"}}"
+            + "]}]";
+
+    @Resource
+    private AjExcelServiceImpl excelService;
+    @Resource
+    private AjExcelMapper excelMapper;
+    @Resource
+    private AjReportMapper reportMapper;
+    @Resource
+    private AjReportProperties properties;
+
+    @Resource
+    private DataSource dataSource;
+
+    @MockitoBean
+    private AjDataSetService dataSetService;
+
+    @AfterEach
+    public void tearDown() {
+        excelService.setFontFinder(AjPdfSystemFontFinder.defaultFinder());
+        properties.getExcel().setPdfFontPath(null);
+        AjTestSupport.logout();
+    }
+
+    // ========== 工具 ==========
+
+    private void insertReport(String code, String type) {
+        reportMapper.insert(AjReportDO.builder().name("销售报表").code(code).groupName("演示")
+                .type(type).build());
+    }
+
+    private AjExcelReqVO saveReq(String code, List<String> setCodes, String setParam, String content) {
+        AjExcelReqVO reqVO = new AjExcelReqVO();
+        reqVO.setReportCode(code);
+        reqVO.setSetCodes(setCodes);
+        reqVO.setSetParam(setParam);
+        reqVO.setContent(content);
+        return reqVO;
+    }
+
+    private static List<String> codes(String... codes) {
+        return Arrays.asList(codes);
+    }
+
+    /**
+     * 模拟设计器：带上详情或上次保存返回的版本号
+     */
+    private AjExcelReqVO saveReq(String code, List<String> setCodes, String setParam, String content, Integer version) {
+        AjExcelReqVO reqVO = saveReq(code, setCodes, setParam, content);
+        reqVO.setVersion(version);
+        return reqVO;
+    }
+
+    /**
+     * 按报表编码统计行数，绕过逻辑删除过滤
+     */
+    private int countRows(String reportCode, boolean deleted) {
+        return new JdbcTemplate(dataSource).queryForObject("select count(*) from \"report_aj_excel\""
+                + " where \"report_code\" = ? and \"deleted\" = ?", Integer.class, reportCode, deleted);
+    }
+
+    private void saveSales() {
+        insertReport(REPORT_CODE, "excel");
+        excelService.saveExcel(saveReq(REPORT_CODE, codes("sales"), SET_PARAM, SALES_JSON));
+    }
+
+    private void mockSales() {
+        when(dataSetService.getDataSetDataPage(eq("sales"), any())).thenReturn(new PageResult<>(Arrays.asList(
+                row("dept", "研发部", "name", "张三", "amount", "1234.5", "note", "良好"),
+                row("dept", "研发部", "name", "李四", "amount", "2000", "note", null),
+                row("dept", "市场部", "name", "王五", "amount", "876.25", "note", "超额完成目标")), 0L));
+    }
+
+    private static JSONObject row(Object... keyValues) {
+        JSONObject row = new JSONObject();
+        for (int i = 0; i < keyValues.length; i += 2) {
+            row.put((String) keyValues[i], keyValues[i + 1]);
+        }
+        return row;
+    }
+
+    private static Map<String, JSONObject> cells(AjExcelRespVO preview) {
+        JSONArray sheets = JSON.parseArray(preview.getContent());
+        Map<String, JSONObject> cells = new LinkedHashMap<>();
+        for (Object o : sheets.getJSONObject(0).getJSONArray("celldata")) {
+            JSONObject cell = (JSONObject) o;
+            cells.put(cell.getInteger("r") + "," + cell.getInteger("c"), cell);
+        }
+        return cells;
+    }
+
+    private static String value(Map<String, JSONObject> cells, int r, int c) {
+        JSONObject cell = cells.get(r + "," + c);
+        assertNotNull(cell, "(" + r + "," + c + ") 应该有单元格：" + cells.keySet());
+        return cell.getJSONObject("v").getString("v");
+    }
+
+    private static AjExcelReqVO previewReq(String code, String setParam) {
+        AjExcelReqVO reqVO = new AjExcelReqVO();
+        reqVO.setReportCode(code);
+        reqVO.setSetParam(setParam);
+        return reqVO;
+    }
+
+    private static XSSFWorkbook readXlsx(AjExcelExportBO file) throws IOException {
+        return new XSSFWorkbook(new ByteArrayInputStream(file.getContent()));
+    }
+
+    // ========== get / save ==========
+
+    @Test
+    public void testGetExcel_notSavedYet_returnsNull() {
+        insertReport(REPORT_CODE, "excel");
+
+        assertNull(excelService.getExcel(REPORT_CODE));
+        assertNull(excelService.getExcel(null));
+        assertNull(excelService.getExcel("no_such_code"));
+    }
+
+    @Test
+    public void testSaveExcel_insertThenUpdate_sameInterface() {
+        insertReport(REPORT_CODE, "excel");
+        AjTestSupport.login(1L, "alice", 1L);
+
+        // 新增：首次保存不带版本号，返回新版本号
+        assertEquals(0, excelService.saveExcel(saveReq(REPORT_CODE, codes("sales"), SET_PARAM, SALES_JSON)));
+        AjExcelDO inserted = excelMapper.selectByReportCode(REPORT_CODE);
+        Long id = inserted.getId();
+        assertEquals(REPORT_CODE, inserted.getReportCode());
+        assertEquals(codes("sales"), inserted.getSetCodes());
+        assertEquals(SET_PARAM, inserted.getSetParam());
+        assertEquals(SALES_JSON, inserted.getContent());
+        assertEquals(0, inserted.getVersion());
+        assertFalse(inserted.getDeleted());
+        assertEquals("1", inserted.getCreator());
+        assertEquals("1", inserted.getUpdater());
+
+        // 更新：同一接口、同一编码，带上版本号更新同一行，版本号递增，更新人换成当前用户
+        AjTestSupport.login(2L, "bob", 1L);
+        String newJson = "[{\"name\":\"新\",\"celldata\":[{\"r\":0,\"c\":0,\"v\":{\"v\":\"新内容\"}}]}]";
+        assertEquals(1, excelService.saveExcel(saveReq(REPORT_CODE, codes("sales", "other"), "{}", newJson, 0)));
+        assertEquals(1L, excelMapper.selectCount());
+        AjExcelDO updated = excelMapper.selectById(id);
+        assertEquals(codes("sales", "other"), updated.getSetCodes());
+        assertEquals("{}", updated.getSetParam());
+        assertEquals(newJson, updated.getContent());
+        assertEquals(1, updated.getVersion());
+        assertEquals(inserted.getCreateTime(), updated.getCreateTime());
+        assertEquals("1", updated.getCreator());
+        assertEquals("2", updated.getUpdater());
+
+        // get 返回保存的内容和版本号（报表名称、类型由 Controller 组装）
+        AjExcelDO resp = excelService.getExcel(REPORT_CODE);
+        assertEquals(id, resp.getId());
+        assertEquals(1, resp.getVersion());
+        assertEquals(newJson, resp.getContent());
+        assertEquals(codes("sales", "other"), resp.getSetCodes());
+    }
+
+    @Test
+    public void testSaveExcel_staleVersion_conflictAndNotOverwritten() {
+        saveSales();
+        // 两个设计器都打开了版本 0；A 先保存成功
+        assertEquals(1, excelService.saveExcel(saveReq(REPORT_CODE, codes("sales"), SET_PARAM, SALES_JSON.replace("销售报表", "A"), 0)));
+
+        // B 带着旧版本保存：冲突，内容保持 A 的
+        assertServiceException(() -> excelService.saveExcel(saveReq(REPORT_CODE, codes("sales"), SET_PARAM,
+                SALES_JSON.replace("销售报表", "B"), 0)), AJ_DATA_VERSION_CONFLICT);
+        AjExcelDO excel = excelMapper.selectByReportCode(REPORT_CODE);
+        assertTrue(excel.getContent().contains("\"A\""));
+        assertEquals(1, excel.getVersion());
+        // 不存在的版本号同样冲突；带上最新版本可以继续保存
+        assertServiceException(() -> excelService.saveExcel(saveReq(REPORT_CODE, codes("sales"), SET_PARAM, SALES_JSON, 9)),
+                AJ_DATA_VERSION_CONFLICT);
+        assertEquals(2, excelService.saveExcel(saveReq(REPORT_CODE, codes("sales"), SET_PARAM, SALES_JSON, 1)));
+    }
+
+    @Test
+    public void testSaveExcel_firstSaveRace_secondWithoutVersionConflicts() {
+        insertReport(REPORT_CODE, "excel");
+        // 两个设计器打开时都没有内容（版本号为空）；A 先首次保存
+        assertEquals(0, excelService.saveExcel(saveReq(REPORT_CODE, codes("sales"), SET_PARAM, SALES_JSON)));
+
+        // B 也按首次保存提交：不再新增第二行，也不覆盖 A
+        assertServiceException(() -> excelService.saveExcel(saveReq(REPORT_CODE, codes("other"), "{}", SALES_JSON)),
+                AJ_DATA_VERSION_CONFLICT);
+        assertEquals(1, countRows(REPORT_CODE, false));
+        assertEquals(codes("sales"), excelMapper.selectByReportCode(REPORT_CODE).getSetCodes());
+    }
+
+    @Test
+    public void testSaveExcel_logicalDeletedThenRecreated() {
+        saveSales();
+        assertEquals(1, excelService.saveExcel(saveReq(REPORT_CODE, codes("sales"), SET_PARAM, SALES_JSON, 0)));
+
+        // 逻辑删除（报表删除时级联调用）：读不到旧内容，行仍在
+        excelMapper.deleteByReportCode(REPORT_CODE);
+        assertNull(excelService.getExcel(REPORT_CODE));
+        assertEquals(1, countRows(REPORT_CODE, true));
+        assertEquals(0, countRows(REPORT_CODE, false));
+
+        // 删除前打开的设计器带着旧版本保存：冲突，不会“复活”旧内容
+        assertServiceException(() -> excelService.saveExcel(saveReq(REPORT_CODE, codes("sales"), SET_PARAM, SALES_JSON, 1)),
+                AJ_DATA_VERSION_CONFLICT);
+        assertEquals(0, countRows(REPORT_CODE, false));
+
+        // 同编码重新首次保存：新的一行、版本号从 0 开始，没有唯一索引的冲突
+        String newJson = "[{\"name\":\"重建\",\"celldata\":[]}]";
+        assertEquals(0, excelService.saveExcel(saveReq(REPORT_CODE, codes("other"), "{}", newJson)));
+        AjExcelDO resp = excelService.getExcel(REPORT_CODE);
+        assertEquals(newJson, resp.getContent());
+        assertEquals(codes("other"), resp.getSetCodes());
+        assertEquals(0, resp.getVersion());
+        assertEquals(1, countRows(REPORT_CODE, true));
+        assertEquals(1, countRows(REPORT_CODE, false));
+    }
+
+    @Test
+    public void testSaveExcel_reportLogicalDeleted_rejected() {
+        insertReport(REPORT_CODE, "excel");
+        reportMapper.delete(AjReportDO::getCode, REPORT_CODE);
+
+        assertServiceException(() -> excelService.saveExcel(saveReq(REPORT_CODE, codes("a"), "{}", SALES_JSON)),
+                AJ_EXCEL_REPORT_NOT_EXISTS);
+        assertEquals(0, countRows(REPORT_CODE, false));
+    }
+
+    @Test
+    public void testSaveExcel_nullFieldsOnUpdate_keepStoredValues() {
+        saveSales();
+        excelService.saveExcel(saveReq(REPORT_CODE, null, null, SALES_JSON.replace("销售报表", "改名"), 0));
+
+        AjExcelDO excel = excelMapper.selectByReportCode(REPORT_CODE);
+        assertEquals(codes("sales"), excel.getSetCodes());
+        assertEquals(SET_PARAM, excel.getSetParam());
+        assertTrue(excel.getContent().contains("改名"));
+    }
+
+    @Test
+    public void testSaveExcel_reportNotExists_rejected() {
+        assertServiceException(() -> excelService.saveExcel(saveReq("missing", codes("a"), "{}", SALES_JSON)),
+                AJ_EXCEL_REPORT_NOT_EXISTS);
+        assertEquals(0L, excelMapper.selectCount());
+    }
+
+    @Test
+    public void testSaveExcel_reportTypeNotExcel_rejected() {
+        insertReport("screen_1", "screen");
+
+        assertServiceException(() -> excelService.saveExcel(saveReq("screen_1", codes("a"), "{}", SALES_JSON)),
+                AJ_EXCEL_REPORT_TYPE_INVALID, "screen_1");
+        assertEquals(0L, excelMapper.selectCount());
+    }
+
+    @Test
+    public void testSaveExcel_tooLong_rejectedNotTruncated() {
+        insertReport(REPORT_CODE, "excel");
+
+        // set_codes ≤ 255、报表编码 ≤ 50：由 VO 校验
+        Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
+        String setCodes255 = String.join("", Collections.nCopies(255, "a"));
+        assertTrue(validator.validate(saveReq(REPORT_CODE, codes(setCodes255), "{}", SALES_JSON)).isEmpty());
+        assertFalse(validator.validate(saveReq(REPORT_CODE, codes(setCodes255 + "a"), "{}", SALES_JSON)).isEmpty());
+        assertTrue(validator.validate(saveReq(String.join("", Collections.nCopies(50, "c")), codes("a"), "{}", SALES_JSON)).isEmpty());
+        assertFalse(validator.validate(saveReq(String.join("", Collections.nCopies(51, "c")), codes("a"), "{}", SALES_JSON)).isEmpty());
+        assertDoesNotThrow(() -> excelService.saveExcel(saveReq(REPORT_CODE, codes(setCodes255), "{}", SALES_JSON)));
+        // 按逗号拼接后总长度 ≤ 255
+        String code127 = String.join("", Collections.nCopies(127, "b"));
+        assertTrue(validator.validate(saveReq(REPORT_CODE, codes(code127, code127), "{}", SALES_JSON)).isEmpty());
+        assertFalse(validator.validate(saveReq(REPORT_CODE, codes(code127, code127 + "b"), "{}", SALES_JSON)).isEmpty());
+        // set_param ≤ 1024：VO 的上限是预览用的 8192，保存时 Service 按列长度校验
+        String setParam1024 = "{\"a\":{\"k\":\"" + String.join("", Collections.nCopies(1024 - 14, "v")) + "\"}}";
+        assertEquals(1024, setParam1024.length());
+        assertTrue(validator.validate(saveReq(REPORT_CODE, codes("a"), setParam1024 + " ", SALES_JSON)).isEmpty());
+        assertDoesNotThrow(() -> excelService.saveExcel(saveReq(REPORT_CODE, codes("a"), setParam1024, SALES_JSON, 0)));
+        assertServiceException(() -> excelService.saveExcel(saveReq(REPORT_CODE, codes("a"), setParam1024 + " ", SALES_JSON, 1)),
+                AJ_PARAM_TOO_LONG, "数据集查询参数", 1024);
+        // 被拒绝的保存没有改动已保存的内容
+        assertEquals(setParam1024, excelMapper.selectByReportCode(REPORT_CODE).getSetParam());
+    }
+
+    @Test
+    public void testSaveExcel_contentOverTextLimit_rejectedWithClearErrorCode() {
+        insertReport(REPORT_CODE, "excel");
+
+        // 恰好 65535 字节（ASCII）可以保存
+        String prefix = "[{\"name\":\"";
+        String suffix = "\"}]";
+        String atLimit = prefix + String.join("", Collections.nCopies(65535 - prefix.length() - suffix.length(), "x")) + suffix;
+        assertEquals(65535, atLimit.getBytes(StandardCharsets.UTF_8).length);
+        assertDoesNotThrow(() -> excelService.saveExcel(saveReq(REPORT_CODE, codes("a"), "{}", atLimit)));
+        assertEquals(atLimit, excelMapper.selectByReportCode(REPORT_CODE).getContent());
+
+        // 超过 1 字节：明确的错误码
+        String over = prefix + String.join("", Collections.nCopies(65535 - prefix.length() - suffix.length() + 1, "x")) + suffix;
+        assertEquals(65536, over.getBytes(StandardCharsets.UTF_8).length);
+        assertServiceException(() -> excelService.saveExcel(saveReq(REPORT_CODE, codes("a"), "{}", over, 0)),
+                AJ_EXCEL_JSON_TOO_LARGE, 65536, 65535);
+        // 字符数不到上限，但 UTF-8 字节数超限（中文 3 字节）：按字节判断
+        String chinese = prefix + String.join("", Collections.nCopies(21846, "中")) + suffix;
+        assertTrue(chinese.length() < 65535);
+        assertServiceException(() -> excelService.saveExcel(saveReq(REPORT_CODE, codes("a"), "{}", chinese, 0)),
+                AJ_EXCEL_JSON_TOO_LARGE, chinese.getBytes(StandardCharsets.UTF_8).length, 65535);
+        // 已保存的内容没有被截断或覆盖
+        assertEquals(atLimit, excelMapper.selectByReportCode(REPORT_CODE).getContent());
+    }
+
+    @Test
+    public void testSaveExcel_setCodesValidatedAndRoundTripExact() {
+        insertReport(REPORT_CODE, "excel");
+        Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
+        // 宿主 StringListTypeHandler 读取时按逗号切分并 StrUtil.trim：存进去再读出来会变成别的编码的取值，直接拒绝。
+        // 空白（含只有全角空格）、首尾半角空白、首尾全角空格 / NBSP / BOM 等 Hutool 空白字符、含逗号、null
+        for (String bad : new String[]{"", " ", "\u3000", " a", "a ", "\u3000a", "a\u3000", "a\u00a0", "\ufeffa", "a,b", null}) {
+            assertFalse(validator.validate(saveReq(REPORT_CODE, codes("ok", bad), "{}", SALES_JSON)).isEmpty(), bad);
+        }
+        assertTrue(validator.validate(saveReq(REPORT_CODE, codes(), "{}", SALES_JSON)).isEmpty());
+
+        // 编码中间的全角空格、NBSP 原样保存、原样读出；库里是逗号格式
+        List<String> setCodes = codes("sa\u3000les", "de\u00a0pt", "a");
+        assertTrue(validator.validate(saveReq(REPORT_CODE, setCodes, "{}", SALES_JSON)).isEmpty());
+        Integer version = excelService.saveExcel(saveReq(REPORT_CODE, setCodes, "{}", SALES_JSON));
+        assertEquals(setCodes, excelMapper.selectByReportCode(REPORT_CODE).getSetCodes());
+        assertEquals("sa\u3000les,de\u00a0pt,a", selectRawSetCodes());
+
+        // 不传（null）：更新时不改动已保存的编码
+        version = excelService.saveExcel(saveReq(REPORT_CODE, null, "{}", SALES_JSON, version));
+        assertEquals(setCodes, excelMapper.selectByReportCode(REPORT_CODE).getSetCodes());
+        // 空数组：清空，库里存空串，读出空列表
+        excelService.saveExcel(saveReq(REPORT_CODE, codes(), "{}", SALES_JSON, version));
+        assertEquals("", selectRawSetCodes());
+        assertEquals(Collections.emptyList(), excelMapper.selectByReportCode(REPORT_CODE).getSetCodes());
+    }
+
+    private String selectRawSetCodes() {
+        return new JdbcTemplate(dataSource).queryForObject(
+                "select \"set_codes\" from \"report_aj_excel\" where \"report_code\" = ?", String.class, REPORT_CODE);
+    }
+
+    @Test
+    public void testSaveExcel_resaveKeepsDisabledDataSetBinding() {
+        // 设计器重保存时带回已登记但停用（不可选）的数据集编码和它的查询参数：保存不查数据集、不按状态校验，原样登记
+        insertReport(REPORT_CODE, "excel");
+        String setParam = "{\"stopped\":{\"yr\":\"2024\"}}";
+        Integer version = excelService.saveExcel(saveReq(REPORT_CODE, codes("sales", "stopped"), setParam, SALES_JSON));
+
+        excelService.saveExcel(saveReq(REPORT_CODE, codes("sales", "stopped"), setParam, SALES_JSON, version));
+
+        AjExcelDO excel = excelService.getExcel(REPORT_CODE);
+        assertEquals(codes("sales", "stopped"), excel.getSetCodes());
+        assertEquals(setParam, excel.getSetParam());
+        verifyNoInteractions(dataSetService);
+    }
+
+    @Test
+    public void testSaveExcel_invalidContent_rejected() {
+        insertReport(REPORT_CODE, "excel");
+
+        assertServiceException(() -> excelService.saveExcel(saveReq(REPORT_CODE, codes("a"), "{}", null)), AJ_PARAM_REQUIRED, "报表内容");
+        assertServiceException(() -> excelService.saveExcel(saveReq(REPORT_CODE, codes("a"), "{}", "  ")), AJ_PARAM_REQUIRED, "报表内容");
+        assertServiceException(() -> excelService.saveExcel(saveReq(REPORT_CODE, codes("a"), "{}", "{\"not\":\"array\"}")), AJ_EXCEL_JSON_INVALID);
+        assertServiceException(() -> excelService.saveExcel(saveReq(REPORT_CODE, codes("a"), "{}", "[1,2]")), AJ_EXCEL_JSON_INVALID);
+        assertServiceException(() -> excelService.saveExcel(saveReq(REPORT_CODE, codes("a"), "{}", "[{broken")), AJ_EXCEL_JSON_INVALID);
+        assertServiceException(() -> excelService.saveExcel(saveReq(REPORT_CODE, codes("a"), "[1]", SALES_JSON)),
+                AJ_EXCEL_SET_PARAM_INVALID, "不是 JSON 对象");
+        assertFalse(Validation.buildDefaultValidatorFactory().getValidator() // 报表编码必填由 VO 校验
+                .validate(saveReq(null, codes("a"), "{}", SALES_JSON)).isEmpty());
+        assertEquals(0L, excelMapper.selectCount());
+    }
+
+    // ========== preview ==========
+
+    @Test
+    public void testPreviewExcel_expandsDataSetIntoTheSavedWorkbook() {
+        saveSales();
+        mockSales();
+
+        AjExcelRespVO preview = excelService.previewExcel(previewReq(REPORT_CODE, null));
+
+        assertEquals("销售报表", preview.getReportName());
+        assertEquals(REPORT_CODE, preview.getReportCode());
+        assertEquals(codes("sales"), preview.getSetCodes());
+        assertEquals(SET_PARAM, preview.getSetParam(), "请求没带参数时用库里保存的 setParam");
+        assertEquals(0, preview.getTotal(), "同源 total 固定为 0");
+        // 查询参数按数据集编码取出传给数据集 Service
+        verify(dataSetService, times(1)).getDataSetDataPage("sales", Collections.singletonMap("year", "2024"));
+
+        Map<String, JSONObject> cells = cells(preview);
+        // 第 0 行标题（合并）、第 1 行表头保持原位
+        assertEquals("销售报表", value(cells, 0, 0));
+        assertEquals("部门", value(cells, 1, 0));
+        assertEquals("备注", value(cells, 1, 3));
+        // 占位符那一行按数据展开 3 行：2、3、4
+        assertEquals("研发部", value(cells, 2, 0));
+        assertEquals("研发部", value(cells, 3, 0));
+        assertEquals("市场部", value(cells, 4, 0));
+        assertEquals("张三", value(cells, 2, 1));
+        assertEquals("李四", value(cells, 3, 1));
+        assertEquals("王五", value(cells, 4, 1));
+        assertEquals("1234.5", value(cells, 2, 2));
+        assertEquals("2000", value(cells, 3, 2));
+        assertEquals("876.25", value(cells, 4, 2));
+        assertEquals("良好", value(cells, 2, 3));
+        assertEquals("", value(cells, 3, 3)); // null 字段展开为空串
+        assertEquals("超额完成目标", value(cells, 4, 3));
+        // 合计行每列各自下移 2 行：3 -> 5
+        assertEquals("合计", value(cells, 5, 0));
+        assertEquals("以上为统计数据", value(cells, 5, 3));
+        assertEquals("=SUM(C3:C5)", cells.get("5,2").getJSONObject("v").getString("f"));
+        // 单元格总数：标题 1 + 表头 4 + 数据 3 × 4 + 合计行 3 = 20（被合并覆盖的单元格不输出）
+        assertEquals(20, cells.size());
+        // 合并信息：标题 0_0（跨 4 列），合计行下移后是 5_0（跨 2 列）
+        JSONObject merge = JSON.parseArray(preview.getContent()).getJSONObject(0).getJSONObject("config").getJSONObject("merge");
+        assertEquals(new HashSet<>(Arrays.asList("0_0", "5_0")), merge.keySet());
+        assertEquals(4, merge.getJSONObject("0_0").getIntValue("cs"));
+        assertEquals(5, merge.getJSONObject("5_0").getIntValue("r"));
+        assertEquals(2, merge.getJSONObject("5_0").getIntValue("cs"));
+        assertEquals(5, cells.get("5,0").getJSONObject("v").getJSONObject("mc").getIntValue("r"));
+        // 可直接渲染：没有 $ref、二维 data 已去掉
+        assertFalse(preview.getContent().contains("$ref"));
+        assertFalse(JSON.parseArray(preview.getContent()).getJSONObject(0).containsKey("data"));
+        // 预览不改库里保存的内容
+        assertEquals(SALES_JSON, excelMapper.selectByReportCode(REPORT_CODE).getContent());
+    }
+
+    @Test
+    public void testPreviewExcel_requestSetParamOverridesSavedOne() {
+        saveSales();
+        mockSales();
+
+        AjExcelRespVO preview = excelService.previewExcel(previewReq(REPORT_CODE, "{\"sales\":{\"year\":\"2025\",\"dept\":\"R&D\"}}"));
+
+        Map<String, Object> expected = new HashMap<>();
+        expected.put("year", "2025");
+        expected.put("dept", "R&D");
+        verify(dataSetService).getDataSetDataPage("sales", expected);
+        assertEquals("{\"sales\":{\"year\":\"2025\",\"dept\":\"R&D\"}}", preview.getSetParam());
+    }
+
+    @Test
+    public void testPreviewExcel_requestBodyCannotChangeWorkbookOrDataSets() {
+        saveSales();
+        mockSales();
+        // 请求体里带上别的数据集编码、别的工作簿：只取 setParam，其他忽略
+        AjExcelReqVO reqVO = previewReq(REPORT_CODE, null);
+        reqVO.setSetCodes(codes("evil"));
+        reqVO.setContent("[{\"celldata\":[{\"r\":0,\"c\":0,\"v\":{\"v\":\"#{evil.secret}\"}}]}]");
+        reqVO.setReportName("伪造");
+
+        AjExcelRespVO preview = excelService.previewExcel(reqVO);
+
+        verify(dataSetService, never()).getDataSetDataPage(eq("evil"), any());
+        assertEquals(codes("sales"), preview.getSetCodes());
+        assertEquals("销售报表", preview.getReportName());
+        assertEquals("销售报表", value(cells(preview), 0, 0));
+    }
+
+    @Test
+    public void testPreviewExcel_invalidQueryParam_rejected() {
+        saveSales();
+
+        assertServiceException(() -> excelService.previewExcel(previewReq(REPORT_CODE, "not json")),
+                AJ_EXCEL_SET_PARAM_INVALID, "不是合法的 JSON");
+        assertServiceException(() -> excelService.previewExcel(previewReq(REPORT_CODE, "{\"sales\":\"x\"}")),
+                AJ_EXCEL_SET_PARAM_INVALID, "数据集 sales 的参数不是 JSON 对象");
+        // 查询参数 ≤ 8192：由 VO 校验
+        Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
+        assertTrue(validator.validate(previewReq(REPORT_CODE, String.join("", Collections.nCopies(8192, "a")))).isEmpty());
+        assertFalse(validator.validate(previewReq(REPORT_CODE, String.join("", Collections.nCopies(8193, "a")))).isEmpty());
+        verifyNoInteractions(dataSetService);
+    }
+
+    @Test
+    public void testPreviewExcel_noContentOrNoReport_rejected() {
+        insertReport(REPORT_CODE, "excel");
+
+        assertServiceException(() -> excelService.previewExcel(previewReq(REPORT_CODE, null)), AJ_EXCEL_CONTENT_NOT_EXISTS);
+        assertServiceException(() -> excelService.previewExcel(previewReq("missing", null)), AJ_EXCEL_REPORT_NOT_EXISTS);
+        insertReport("screen_1", "screen");
+        assertServiceException(() -> excelService.previewExcel(previewReq("screen_1", null)), AJ_EXCEL_REPORT_TYPE_INVALID, "screen_1");
+    }
+
+    // ========== export ==========
+
+    @Test
+    public void testExportExcel_xlsxReadBackWithPoi() throws IOException {
+        saveSales();
+        mockSales();
+        AjExcelReqVO reqVO = previewReq(REPORT_CODE, null);
+        reqVO.setExportType("gaea_template_excel");
+
+        AjExcelExportBO file = excelService.exportExcel(reqVO);
+
+        assertEquals(REPORT_CODE + ".xlsx", file.getFileName());
+        assertEquals("application/octet-stream", file.getContentType());
+        writeSample(file);
+        try (XSSFWorkbook wb = readXlsx(file)) {
+            assertEquals(1, wb.getNumberOfSheets());
+            Sheet sheet = wb.getSheetAt(0);
+            assertEquals("销售报表", sheet.getSheetName());
+            // 行列数：0..5 共 6 行，4 列
+            assertEquals(5, sheet.getLastRowNum());
+            assertEquals(4, sheet.getRow(1).getLastCellNum());
+            // 中文
+            assertEquals("销售报表", sheet.getRow(0).getCell(0).getStringCellValue());
+            assertEquals("张三", sheet.getRow(2).getCell(1).getStringCellValue());
+            assertEquals("超额完成目标", sheet.getRow(4).getCell(3).getStringCellValue());
+            assertEquals("合计", sheet.getRow(5).getCell(0).getStringCellValue());
+            // 数字：数据集展开出来的数字文本，在“数值”格式的列里写成数值
+            Cell amount = sheet.getRow(2).getCell(2);
+            assertEquals(CellType.NUMERIC, amount.getCellType());
+            assertEquals(1234.5, amount.getNumericCellValue(), 0.0001);
+            assertEquals("#,##0.00", amount.getCellStyle().getDataFormatString());
+            assertEquals(876.25, sheet.getRow(4).getCell(2).getNumericCellValue(), 0.0001);
+            // 公式：POI 能计算 = 1234.5 + 2000 + 876.25
+            Cell formula = sheet.getRow(5).getCell(2);
+            assertEquals(CellType.FORMULA, formula.getCellType());
+            assertEquals("SUM(C3:C5)", formula.getCellFormula());
+            assertEquals(4110.75, wb.getCreationHelper().createFormulaEvaluator().evaluate(formula).getNumberValue(), 0.0001);
+            // 合并区域：标题 A1:D1、合计 A6:B6
+            List<String> merged = sheet.getMergedRegions().stream().map(CellRangeAddress::formatAsString).sorted().collect(Collectors.toList());
+            assertEquals(Arrays.asList("A1:D1", "A6:B6"), merged);
+            // 列宽
+            assertEquals(160 * 32, sheet.getColumnWidth(3));
+        }
+    }
+
+    @Test
+    public void testExportExcel_pdf_chineseTextAndNumbers() throws IOException {
+        AjPdfSystemFontFinder finder = requireSystemFont();
+        excelService.setFontFinder(finder);
+        saveSales();
+        mockSales();
+        AjExcelReqVO reqVO = previewReq(REPORT_CODE, null);
+        reqVO.setExportType("gaea_template_pdf");
+
+        AjExcelExportBO file = excelService.exportExcel(reqVO);
+
+        assertEquals(REPORT_CODE + ".pdf", file.getFileName());
+        writeSample(file);
+        try (PDDocument document = Loader.loadPDF(file.getContent())) {
+            assertTrue(document.getNumberOfPages() >= 1);
+            String text = new PDFTextStripper().getText(document);
+            assertTrue(text.contains("销售报表"), text);
+            assertTrue(text.contains("张三") && text.contains("李四") && text.contains("王五"), text);
+            assertTrue(text.contains("超额完成目标"), text);
+            assertTrue(text.contains("1,234.50"), text);
+            assertTrue(text.contains("4,110.75"), text); // 合计公式在 PDF 里是算出来的
+            assertTrue(text.contains("以上为统计数据"), text);
+        }
+    }
+
+    @Test
+    public void testExportExcel_pdfWithoutAnyChineseFont_throwsFontNotFound() {
+        saveSales();
+        mockSales();
+        // 配置的字体路径不存在，系统探测也返回空
+        properties.getExcel().setPdfFontPath("/no/such/font.ttf");
+        excelService.setFontFinder(Collections::emptyList);
+        AjExcelReqVO reqVO = previewReq(REPORT_CODE, null);
+        reqVO.setExportType("gaea_template_pdf");
+
+        assertServiceException(() -> excelService.exportExcel(reqVO), AJ_EXCEL_PDF_FONT_NOT_FOUND);
+        // xlsx 不受影响
+        reqVO.setExportType("gaea_template_excel");
+        assertEquals(REPORT_CODE + ".xlsx", excelService.exportExcel(reqVO).getFileName());
+    }
+
+    @Test
+    public void testExportExcel_unsupportedExportType_rejected() {
+        saveSales();
+        AjExcelReqVO reqVO = previewReq(REPORT_CODE, null);
+
+        reqVO.setExportType(null);
+        assertServiceException(() -> excelService.exportExcel(reqVO), AJ_EXCEL_EXPORT_TYPE_UNSUPPORTED, (Object) null);
+        reqVO.setExportType("pdf");
+        assertServiceException(() -> excelService.exportExcel(reqVO), AJ_EXCEL_EXPORT_TYPE_UNSUPPORTED, "pdf");
+        verifyNoInteractions(dataSetService); // 类型不对时不取数
+    }
+
+    @Test
+    public void testExportExcel_readOnly_noVersionOrCountChange() {
+        saveSales();
+        mockSales();
+        AjExcelDO before = excelMapper.selectByReportCode(REPORT_CODE);
+        AjReportDO reportBefore = reportMapper.selectByCode(REPORT_CODE);
+        AjExcelReqVO reqVO = previewReq(REPORT_CODE, null);
+        reqVO.setExportType("gaea_template_excel");
+
+        excelService.exportExcel(reqVO);
+        excelService.exportExcelForShare(REPORT_CODE, null, "gaea_template_excel");
+        excelService.previewExcel(previewReq(REPORT_CODE, null));
+
+        // 导出、预览只读：Excel 内容版本号和更新时间不变，设计器拿着原版本号仍能保存；当前实现不累加报表下载次数
+        AjExcelDO after = excelMapper.selectByReportCode(REPORT_CODE);
+        assertEquals(before.getVersion(), after.getVersion());
+        assertEquals(before.getUpdateTime(), after.getUpdateTime());
+        AjReportDO reportAfter = reportMapper.selectByCode(REPORT_CODE);
+        assertEquals(reportBefore.getDownloadCount(), reportAfter.getDownloadCount());
+        assertEquals(reportBefore.getVersion(), reportAfter.getVersion());
+        assertEquals(1, excelService.saveExcel(saveReq(REPORT_CODE, codes("sales"), SET_PARAM, SALES_JSON, before.getVersion())));
+    }
+
+    @Test
+    public void testExportExcel_ignoresRowDatasFromRequest() throws IOException {
+        saveSales();
+        mockSales();
+        // 旧前端（同源）导出时还提交 rowDatas、content：请求 VO 没有 rowDatas 字段，按未知字段忽略；工作簿只取库里保存的
+        AjExcelReqVO reqVO = JsonUtils.parseObject("{\"reportCode\":\"" + REPORT_CODE + "\",\"exportType\":\"gaea_template_excel\","
+                + "\"rowDatas\":\"{\\\"0\\\":[{\\\"v\\\":\\\"伪造\\\"}]}\",\"content\":\"[{\\\"name\\\":\\\"伪造\\\"}]\"}", AjExcelReqVO.class);
+
+        try (XSSFWorkbook wb = readXlsx(excelService.exportExcel(reqVO))) {
+            assertEquals("销售报表", wb.getSheetName(0));
+            assertEquals("张三", wb.getSheetAt(0).getRow(2).getCell(1).getStringCellValue());
+        }
+    }
+
+    @Test
+    public void testExportExcel_adminAndShareSameFiles() throws IOException {
+        saveSales();
+        mockSales();
+        String setParam = "{\"sales\":{\"year\":\"2030\"}}";
+        AjExcelReqVO reqVO = previewReq(REPORT_CODE, setParam);
+
+        // xlsx：后台与匿名都按保存的模板和请求的查询参数在服务端生成，单元格内容、样式格式、合并区域一致
+        reqVO.setExportType("gaea_template_excel");
+        try (XSSFWorkbook admin = readXlsx(excelService.exportExcel(reqVO));
+             XSSFWorkbook share = readXlsx(excelService.exportExcelForShare(REPORT_CODE, setParam, "gaea_template_excel"))) {
+            List<String> adminCells = cellTexts(admin);
+            assertTrue(adminCells.contains("C3=1234.5|#,##0.00"), adminCells.toString());
+            assertEquals(adminCells, cellTexts(share));
+            assertEquals(admin.getSheetAt(0).getMergedRegions(), share.getSheetAt(0).getMergedRegions());
+        }
+
+        // PDF：两边的文本一致
+        excelService.setFontFinder(requireSystemFont());
+        reqVO.setExportType("gaea_template_pdf");
+        try (PDDocument admin = Loader.loadPDF(excelService.exportExcel(reqVO).getContent());
+             PDDocument share = Loader.loadPDF(excelService.exportExcelForShare(REPORT_CODE, setParam, "gaea_template_pdf").getContent())) {
+            String adminText = new PDFTextStripper().getText(admin);
+            assertTrue(adminText.contains("销售报表"), adminText);
+            assertEquals(adminText, new PDFTextStripper().getText(share));
+        }
+        verify(dataSetService, times(4)).getDataSetDataPage("sales", Collections.singletonMap("year", "2030"));
+    }
+
+    /**
+     * 各工作表的单元格：坐标=值|数字格式
+     */
+    private static List<String> cellTexts(XSSFWorkbook wb) {
+        List<String> cells = new ArrayList<>();
+        for (Sheet sheet : wb) {
+            for (org.apache.poi.ss.usermodel.Row row : sheet) {
+                for (Cell cell : row) {
+                    String value = cell.getCellType() == CellType.NUMERIC ? String.valueOf(cell.getNumericCellValue())
+                            : cell.getCellType() == CellType.FORMULA ? "=" + cell.getCellFormula() : cell.toString();
+                    cells.add(cell.getAddress().formatAsString() + "=" + value + "|" + cell.getCellStyle().getDataFormatString());
+                }
+            }
+        }
+        return cells;
+    }
+
+    @Test
+    public void testPreviewExcel_manyCells_adminAndShareNotLimited() {
+        // 一个数据集返回 500001 行（原匿名分享单元格数上限 + 1）：管理后台、匿名分享都同源，不限制单元格数
+        insertReport(REPORT_CODE, "excel");
+        String json = "[{\"name\":\"s\",\"celldata\":[{\"r\":0,\"c\":0,\"v\":{\"v\":\"#{sales.name}\"}}]}]";
+        excelService.saveExcel(saveReq(REPORT_CODE, codes("sales"), "{}", json));
+        int rows = 500_001;
+        when(dataSetService.getDataSetDataPage(eq("sales"), any())).thenReturn(
+                new PageResult<>(Collections.nCopies(rows, row("name", "张三")), 0L));
+
+        AjExcelRespVO admin = excelService.previewExcel(previewReq(REPORT_CODE, null));
+
+        assertEquals(0, admin.getTotal());
+        assertEquals(rows, JSON.parseArray(admin.getContent()).getJSONObject(0).getJSONArray("celldata").size());
+        AjExcelRespVO share = excelService.previewExcelForShare(REPORT_CODE, null);
+        assertEquals(0, share.getTotal());
+        assertEquals(rows, JSON.parseArray(share.getContent()).getJSONObject(0).getJSONArray("celldata").size());
+    }
+
+    /**
+     * 同源 preview：total 不设置，固定为 0（静态、有数据都一样）；空白单元格、合并单元格按源的实际输出，管理后台、匿名分享相同。
+     * 夹具与期望值见 AjExcelSheetExpanderTest#testExpand_blankAndMergeCells_sameAsSourceJar（期望值由源 jar 展开得到）
+     */
+    @Test
+    public void testPreviewExcel_totalZeroAndBlankCells_sameAsSource() {
+        // 1. 有数据：带空白、合并边界的夹具
+        insertReport(REPORT_CODE, "excel");
+        excelService.saveExcel(saveReq(REPORT_CODE, codes("sales"), "{\"sales\":{\"region\":\"华南\"}}",
+                resource("preview-blank-cells.json")));
+        when(dataSetService.getDataSetDataPage(eq("sales"), any())).thenReturn(new PageResult<>(Arrays.asList(
+                row("name", "张三", "note", "  "), row("name", "\u00a0", "note", null), row("name", "王五", "note", "超额")), 0L));
+        JSONArray expected = JSON.parseArray(resource("preview-blank-cells-source-expanded.json"));
+        for (boolean share : new boolean[]{false, true}) {
+            AjExcelRespVO preview = share ? excelService.previewExcelForShare(REPORT_CODE, null)
+                    : excelService.previewExcel(previewReq(REPORT_CODE, null));
+            String message = share ? "匿名预览" : "管理预览";
+            assertEquals(0, preview.getTotal(), message);
+            assertEquals(expected, JSON.parseArray(preview.getContent()), message);
+        }
+
+        // 2. 静态：没有占位符，不取数
+        insertReport("excel_static", "excel");
+        excelService.saveExcel(saveReq("excel_static", codes(), "{}", "[{\"name\":\"s\",\"celldata\":["
+                + "{\"r\":0,\"c\":0,\"v\":{\"v\":\"静态\"}},{\"r\":0,\"c\":1,\"v\":{\"bg\":\"#ff0000\"}}]}]"));
+        clearInvocations(dataSetService);
+        for (boolean share : new boolean[]{false, true}) {
+            AjExcelRespVO preview = share ? excelService.previewExcelForShare("excel_static", null)
+                    : excelService.previewExcel(previewReq("excel_static", null));
+            assertEquals(0, preview.getTotal());
+            assertEquals(1, JSON.parseArray(preview.getContent()).getJSONObject(0).getJSONArray("celldata").size());
+        }
+        verifyNoInteractions(dataSetService);
+    }
+
+    private static String resource(String name) throws IllegalStateException {
+        try (java.io.InputStream in = AjExcelServiceImplTest.class.getResourceAsStream("/ajreport/excel/" + name)) {
+            assertNotNull(in, name);
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
+    // ========== 匿名分享的三个内部方法 ==========
+
+    @Test
+    public void testPreviewExcelForShare_onlyUsesSavedDataSets() {
+        // 库里 set_codes 只登记了 sales，但工作簿里还引用了 hidden：匿名预览不能取 hidden
+        insertReport(REPORT_CODE, "excel");
+        String json = "[{\"name\":\"s\",\"celldata\":["
+                + "{\"r\":0,\"c\":0,\"v\":{\"v\":\"#{sales.name}\"}},"
+                + "{\"r\":0,\"c\":1,\"v\":{\"v\":\"#{hidden.secret}\"}}]}]";
+        excelService.saveExcel(saveReq(REPORT_CODE, codes("sales"), SET_PARAM, json));
+        mockSales();
+        when(dataSetService.getDataSetDataPage(eq("hidden"), any())).thenReturn(new PageResult<>(Collections.singletonList(row("secret", "机密")), 0L));
+
+        AjExcelRespVO share = excelService.previewExcelForShare(REPORT_CODE, "{\"sales\":{\"year\":\"2026\"},\"hidden\":{\"x\":\"1\"}}");
+
+        Map<String, JSONObject> cells = cells(share);
+        assertEquals("张三", value(cells, 0, 0));
+        assertEquals("王五", value(cells, 2, 0));
+        assertEquals("#{hidden.secret}", value(cells, 0, 1), "未登记的数据集不展开");
+        verify(dataSetService, never()).getDataSetDataPage(eq("hidden"), any());
+        verify(dataSetService).getDataSetDataPage("sales", Collections.singletonMap("year", "2026"));
+        assertEquals(0, share.getTotal());
+
+        // 同一份内容，管理端预览会展开 hidden（管理端不做 set_codes 限制，同源）
+        AjExcelRespVO admin = excelService.previewExcel(previewReq(REPORT_CODE, null));
+        assertEquals("机密", value(cells(admin), 0, 1));
+    }
+
+    @Test
+    public void testPreviewExcelForShare_setCodesKeepFullWidthSpaceAndNbsp() {
+        // set_codes 由宿主 StringListTypeHandler 读取：按逗号切分、StrUtil.trim、跳过空段。编码中间的全角空格（U+3000）、
+        // NBSP（U+00A0）原样保留，与占位符里的编码精确匹配；去掉这些字符的同名编码没有登记，不展开
+        insertReport(REPORT_CODE, "excel");
+        String json = "[{\"name\":\"s\",\"celldata\":["
+                + "{\"r\":0,\"c\":0,\"v\":{\"v\":\"#{sa\u3000les.name}\"}},"
+                + "{\"r\":0,\"c\":1,\"v\":{\"v\":\"#{de\u00a0pt.name}\"}},"
+                + "{\"r\":0,\"c\":2,\"v\":{\"v\":\"#{sales.name}\"}}]}]";
+        excelService.saveExcel(saveReq(REPORT_CODE, codes("sales"), SET_PARAM, json));
+        // 直接写库：带空白段、首尾半角空白的数据
+        JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
+        String updateSql = "update \"report_aj_excel\" set \"set_codes\" = ? where \"report_code\" = ?";
+        jdbcTemplate.update(updateSql, " sa\u3000les , ,de\u00a0pt,", REPORT_CODE);
+        assertEquals(codes("sa\u3000les", "de\u00a0pt"), excelMapper.selectByReportCode(REPORT_CODE).getSetCodes());
+        when(dataSetService.getDataSetDataPage(eq("sa\u3000les"), any())).thenReturn(new PageResult<>(Collections.singletonList(row("name", "全角")), 0L));
+        when(dataSetService.getDataSetDataPage(eq("de\u00a0pt"), any())).thenReturn(new PageResult<>(Collections.singletonList(row("name", "NBSP")), 0L));
+
+        Map<String, JSONObject> cells = cells(excelService.previewExcelForShare(REPORT_CODE, null));
+        assertEquals("全角", value(cells, 0, 0));
+        assertEquals("NBSP", value(cells, 0, 1));
+        assertEquals("#{sales.name}", value(cells, 0, 2));
+        verify(dataSetService, never()).getDataSetDataPage(eq("sales"), any());
+        verify(dataSetService, never()).getDataSetDataPage(eq("dept"), any());
+
+        // 宿主读取会去掉首尾的全角空格、NBSP：库里若有这种历史数据，读出来就是另一个编码，所以升级 SQL 预检到时中止、不转换
+        jdbcTemplate.update(updateSql, "sales\u3000,\u00a0dept", REPORT_CODE);
+        assertEquals(codes("sales", "dept"), excelMapper.selectByReportCode(REPORT_CODE).getSetCodes());
+    }
+
+    @Test
+    public void testPreviewExcelForShare_blankParamUsesSavedParam_andNoContentRejected() {
+        saveSales();
+        mockSales();
+
+        AjExcelRespVO share = excelService.previewExcelForShare(REPORT_CODE, null);
+
+        assertEquals(SET_PARAM, share.getSetParam());
+        verify(dataSetService).getDataSetDataPage("sales", Collections.singletonMap("year", "2024"));
+        // 没有保存内容、报表类型不对
+        insertReport("empty_one", "excel");
+        assertServiceException(() -> excelService.previewExcelForShare("empty_one", null), AJ_EXCEL_CONTENT_NOT_EXISTS);
+        insertReport("screen_1", "screen");
+        assertServiceException(() -> excelService.previewExcelForShare("screen_1", null), AJ_EXCEL_REPORT_TYPE_INVALID, "screen_1");
+    }
+
+    @Test
+    public void testExportExcelForShare_xlsxAndPdf() throws IOException {
+        saveSales();
+        mockSales();
+
+        AjExcelExportBO xlsx = excelService.exportExcelForShare(REPORT_CODE, "{\"sales\":{\"year\":\"2030\"}}", "gaea_template_excel");
+
+        assertEquals(REPORT_CODE + ".xlsx", xlsx.getFileName());
+        verify(dataSetService).getDataSetDataPage("sales", Collections.singletonMap("year", "2030"));
+        try (XSSFWorkbook wb = readXlsx(xlsx)) {
+            assertEquals("王五", wb.getSheetAt(0).getRow(4).getCell(1).getStringCellValue());
+        }
+        assertServiceException(() -> excelService.exportExcelForShare(REPORT_CODE, null, "other"),
+                AJ_EXCEL_EXPORT_TYPE_UNSUPPORTED, "other");
+
+        AjPdfSystemFontFinder finder = requireSystemFont();
+        excelService.setFontFinder(finder);
+        AjExcelExportBO pdf = excelService.exportExcelForShare(REPORT_CODE, null, "gaea_template_pdf");
+        assertEquals(REPORT_CODE + ".pdf", pdf.getFileName());
+        try (PDDocument document = Loader.loadPDF(pdf.getContent())) {
+            assertTrue(new PDFTextStripper().getText(document).contains("销售报表"));
+        }
+    }
+
+    @Test
+    public void testExportExcelForShare_onlyUsesSavedDataSets() throws IOException {
+        insertReport(REPORT_CODE, "excel");
+        String json = "[{\"name\":\"s\",\"celldata\":["
+                + "{\"r\":0,\"c\":0,\"v\":{\"v\":\"#{sales.name}\"}},"
+                + "{\"r\":0,\"c\":1,\"v\":{\"v\":\"#{hidden.secret}\"}}]}]";
+        excelService.saveExcel(saveReq(REPORT_CODE, codes("sales"), "{}", json));
+        mockSales();
+
+        AjExcelExportBO xlsx = excelService.exportExcelForShare(REPORT_CODE, null, "gaea_template_excel");
+
+        verify(dataSetService, never()).getDataSetDataPage(eq("hidden"), any());
+        try (XSSFWorkbook wb = readXlsx(xlsx)) {
+            assertEquals("#{hidden.secret}", wb.getSheetAt(0).getRow(0).getCell(1).getStringCellValue());
+        }
+    }
+
+    // ========== PDF 版面（同源 ReportExcelServiceImpl.convertExcelToPdf） ==========
+
+    /**
+     * 存档的 AJ-Report 同源模板 vx_excel（Sheet1）：表头 A1:G1 粗体黄底、I1:J1 合并的“销售明细表”标题，
+     * 第二行占位符；全表没有 ht、fs、vt
+     */
+    private static final String SALES_DETAIL_TEMPLATE = "/ajreport/excel/vx_excel-sales-detail.json";
+
+    private void saveSalesDetail() throws IOException {
+        insertReport("vx_excel", "excel");
+        String json;
+        try (java.io.InputStream in = getClass().getResourceAsStream(SALES_DETAIL_TEMPLATE)) {
+            assertNotNull(in, SALES_DETAIL_TEMPLATE);
+            json = new String(in.readAllBytes(), StandardCharsets.UTF_8).trim();
+        }
+        excelService.saveExcel(saveReq("vx_excel", codes("sales_detail"), "{\"sales_detail\":{\"region\":\"华东\"}}", json));
+        when(dataSetService.getDataSetDataPage(eq("sales_detail"), any())).thenReturn(new PageResult<>(Arrays.asList(
+                row("order_no", "SO202611020003", "region", "华南", "province", "广东", "product", "显示器",
+                        "quantity", "5", "amount", "7495.00", "order_date", "2026-11-02"),
+                row("order_no", "SO202611040008", "region", "华南", "province", "广东", "product", "笔记本电脑",
+                        "quantity", "6", "amount", "41994.00", "order_date", "2026-11-04"),
+                row("order_no", "SO202611070014", "region", "华南", "province", "福建", "product", "笔记本电脑",
+                        "quantity", "1", "amount", "6999.00", "order_date", "2026-11-07")), 0L));
+    }
+
+    /**
+     * 同源：A4 纵向、36pt 页边距；列数取第一行的物理列数（9 列，J1 只是合并的覆盖格），各列等宽；
+     * 不还原合并，“销售明细表”只占 I 列一格；没有 ht 时居中，没有 fs 时 10pt；
+     * 订单号在等宽列里折成两行，下单日期一行。xlsx 仍保留 I1:J1 合并
+     */
+    @Test
+    public void testExportExcel_pdfLayout_sameAsSource() throws IOException {
+        AjPdfSystemFontFinder finder = requireSystemFont();
+        excelService.setFontFinder(finder);
+        saveSalesDetail();
+        AjExcelReqVO reqVO = previewReq("vx_excel", "{\"sales_detail\":{\"region\":\"华南\"}}");
+
+        // xlsx：真实合并、列数不变
+        reqVO.setExportType("gaea_template_excel");
+        AjExcelExportBO xlsx = excelService.exportExcel(reqVO);
+        writeSample(xlsx);
+        try (XSSFWorkbook wb = readXlsx(xlsx)) {
+            Sheet sheet = wb.getSheetAt(0);
+            assertEquals(Collections.singletonList("I1:J1"), sheet.getMergedRegions().stream()
+                    .map(CellRangeAddress::formatAsString).collect(Collectors.toList()));
+            assertEquals(9, sheet.getRow(0).getLastCellNum());
+            assertEquals(3, sheet.getLastRowNum());
+        }
+
+        // PDF
+        reqVO.setExportType("gaea_template_pdf");
+        AjExcelExportBO pdf = excelService.exportExcel(reqVO);
+        writeSample(pdf);
+        try (PDDocument document = Loader.loadPDF(pdf.getContent())) {
+            assertEquals(1, document.getNumberOfPages());
+            org.apache.pdfbox.pdmodel.common.PDRectangle box = document.getPage(0).getMediaBox();
+            assertEquals(org.apache.pdfbox.pdmodel.common.PDRectangle.A4.getWidth(), box.getWidth(), 0.01);
+            assertEquals(org.apache.pdfbox.pdmodel.common.PDRectangle.A4.getHeight(), box.getHeight(), 0.01);
+            List<org.apache.pdfbox.text.TextPosition> glyphs = glyphs(document);
+            float columnWidth = (box.getWidth() - 72) / 9;
+            // 1. 标题只在 I 列（第 9 列）一格内居中
+            assertCentered(glyphs, "销售明细表", columnWidth, 8);
+            // 2. 表头、明细居中
+            assertCentered(glyphs, "订单号", columnWidth, 0);
+            assertCentered(glyphs, "下单日期", columnWidth, 6);
+            assertCentered(glyphs, "华南", columnWidth, 1);
+            assertCentered(glyphs, "笔记本电脑", columnWidth, 3);
+            assertCentered(glyphs, "41994.00", columnWidth, 5);
+            assertCentered(glyphs, "2026-11-02", columnWidth, 6);
+            // 3. 字号 10pt；订单号两行、日期一行
+            assertEquals(10f, find(glyphs, "订单号").get(0).getFontSizeInPt(), 0.01);
+            assertEquals(10f, find(glyphs, "2026-11-02").get(0).getFontSizeInPt(), 0.01);
+            assertEquals(2, baselines(find(glyphs, "SO202611020003")).size());
+            assertEquals(1, baselines(find(glyphs, "2026-11-02")).size());
+            // 4. 行高同源 iText：表头一行 14pt，明细两行 24pt；垂直居中，首行基线 = 行顶 + (行高 - 文本高) / 2 + 字号
+            assertEquals(36 + 12, baselines(find(glyphs, "订单号")).first(), 0.5);
+            assertEquals(Arrays.asList(36 + 14 + 12f, 36 + 14 + 22f), new ArrayList<>(baselines(find(glyphs, "SO202611020003"))));
+            assertEquals(36 + 14 + 17, baselines(find(glyphs, "2026-11-02")).first(), 0.5);
+            assertEquals(36 + 14 + 24 * 2 + 17, baselines(find(glyphs, "2026-11-07")).first(), 0.5);
+        }
+    }
+
+    /**
+     * @return 按内容流顺序的全部字形
+     */
+    private static List<org.apache.pdfbox.text.TextPosition> glyphs(PDDocument document) throws IOException {
+        List<org.apache.pdfbox.text.TextPosition> glyphs = new ArrayList<>();
+        PDFTextStripper stripper = new PDFTextStripper() {
+
+            @Override
+            protected void processTextPosition(org.apache.pdfbox.text.TextPosition text) {
+                glyphs.add(text);
+            }
+
+        };
+        stripper.getText(document);
+        return glyphs;
+    }
+
+    /**
+     * @return 连续组成 text 的字形（换行后的多行也按顺序相连）
+     */
+    private static List<org.apache.pdfbox.text.TextPosition> find(List<org.apache.pdfbox.text.TextPosition> glyphs, String text) {
+        for (int i = 0; i < glyphs.size(); i++) {
+            StringBuilder sb = new StringBuilder();
+            int j = i;
+            while (j < glyphs.size() && sb.length() < text.length() && text.startsWith(sb + glyphs.get(j).getUnicode())) {
+                sb.append(glyphs.get(j).getUnicode());
+                j++;
+            }
+            if (sb.toString().equals(text)) {
+                return glyphs.subList(i, j);
+            }
+        }
+        throw new AssertionError("PDF 里找不到文本：" + text);
+    }
+
+    /**
+     * @return 各行基线（自页面顶部，四舍五入到 0.5pt），从上到下
+     */
+    private static TreeSet<Float> baselines(List<org.apache.pdfbox.text.TextPosition> glyphs) {
+        TreeSet<Float> baselines = new TreeSet<>();
+        glyphs.forEach(g -> baselines.add(Math.round(g.getYDirAdj() * 2) / 2f));
+        return baselines;
+    }
+
+    /**
+     * 断言文本在第 column 列（0 开始，等宽列）内，且水平居中
+     */
+    private static void assertCentered(List<org.apache.pdfbox.text.TextPosition> glyphs, String text, float columnWidth,
+                                       int column) {
+        List<org.apache.pdfbox.text.TextPosition> found = find(glyphs, text);
+        float left = 36 + columnWidth * column;
+        float minX = Float.MAX_VALUE;
+        float maxX = -Float.MAX_VALUE;
+        for (org.apache.pdfbox.text.TextPosition g : found) {
+            minX = Math.min(minX, g.getXDirAdj());
+            maxX = Math.max(maxX, g.getXDirAdj() + g.getWidthDirAdj());
+        }
+        String message = text + " 应在第 " + (column + 1) + " 列 [" + left + ", " + (left + columnWidth) + "] 内居中，实际 ["
+                + minX + ", " + maxX + "]";
+        assertTrue(minX >= left && maxX <= left + columnWidth, message);
+        assertEquals(left + columnWidth / 2, (minX + maxX) / 2, 1f, message);
+    }
+
+    // ========== 查询参数缺省（同源 ReportExcelServiceImpl） ==========
+
+    /**
+     * 源的 preview：请求 setParam 为 null、空白时用库里保存的，非空（含 {}）时用请求的；
+     * 源的 getContextData：setParam 为空时 contextData 为 null，非空时为该数据集的参数（没有则为空 Map）
+     */
+    @Test
+    public void testPreviewExcel_setParamDefaults_sameAsSource() {
+        saveSales(); // 库里保存的 SET_PARAM：{"sales":{"year":"2024"}}
+        mockSales();
+        Map<String, Object> saved = Collections.singletonMap("year", "2024");
+
+        // 管理后台、匿名分享的预览规则相同
+        for (boolean share : new boolean[]{false, true}) {
+            assertPreviewSetParam(share, null, SET_PARAM, saved);
+            assertPreviewSetParam(share, "", SET_PARAM, saved);
+            assertPreviewSetParam(share, "  ", SET_PARAM, saved);
+            assertPreviewSetParam(share, "{}", "{}", Collections.emptyMap());
+            assertPreviewSetParam(share, "{\"sales\":{\"year\":\"2030\"}}", "{\"sales\":{\"year\":\"2030\"}}",
+                    Collections.singletonMap("year", "2030"));
+        }
+    }
+
+    private void assertPreviewSetParam(boolean share, String requestSetParam, String expectedSetParam,
+                                       Map<String, Object> expectedContext) {
+        clearInvocations(dataSetService);
+        AjExcelRespVO preview = share ? excelService.previewExcelForShare(REPORT_CODE, requestSetParam)
+                : excelService.previewExcel(previewReq(REPORT_CODE, requestSetParam));
+        String message = (share ? "匿名" : "管理") + "预览，请求 setParam=" + requestSetParam;
+        assertEquals(expectedSetParam, preview.getSetParam(), message);
+        verify(dataSetService, description(message)).getDataSetDataPage("sales", expectedContext);
+        assertEquals(0, preview.getTotal(), message);
+    }
+
+    /**
+     * 源的 exportExcel：只用请求的 setParam，不回退库里保存的；为空时数据集不带请求参数（contextData 为 null）
+     */
+    @Test
+    public void testExportExcel_setParamDefaults_sameAsSource() throws IOException {
+        saveSales(); // 库里保存的 SET_PARAM：{"sales":{"year":"2024"}}，导出不使用
+        mockSales();
+
+        // 管理后台、匿名分享的导出规则相同
+        for (boolean share : new boolean[]{false, true}) {
+            assertExportSetParam(share, null, null);
+            assertExportSetParam(share, "", null);
+            assertExportSetParam(share, "  ", null);
+            assertExportSetParam(share, "{}", Collections.emptyMap());
+            assertExportSetParam(share, "{\"sales\":{\"year\":\"2030\"}}", Collections.singletonMap("year", "2030"));
+        }
+    }
+
+    private void assertExportSetParam(boolean share, String requestSetParam, Map<String, Object> expectedContext)
+            throws IOException {
+        clearInvocations(dataSetService);
+        AjExcelExportBO file;
+        if (share) {
+            file = excelService.exportExcelForShare(REPORT_CODE, requestSetParam, "gaea_template_excel");
+        } else {
+            AjExcelReqVO reqVO = previewReq(REPORT_CODE, requestSetParam);
+            reqVO.setExportType("gaea_template_excel");
+            file = excelService.exportExcel(reqVO);
+        }
+        String message = (share ? "匿名" : "管理") + "导出，请求 setParam=" + requestSetParam;
+        if (expectedContext == null) {
+            verify(dataSetService, description(message)).getDataSetDataPage(eq("sales"), isNull());
+        } else {
+            verify(dataSetService, description(message)).getDataSetDataPage("sales", expectedContext);
+        }
+        verify(dataSetService, never()).getDataSetDataPage("sales", Collections.singletonMap("year", "2024"));
+        try (XSSFWorkbook wb = readXlsx(file)) {
+            assertEquals("王五", wb.getSheetAt(0).getRow(4).getCell(1).getStringCellValue(), message);
+        }
+    }
+
+    // ========== PDF 字体、样例 ==========
+
+    private static AjPdfSystemFontFinder requireSystemFont() {
+        List<File> candidates = AjPdfSystemFontFinder.defaultFinder().find();
+        for (File candidate : candidates) {
+            try (PDDocument document = new PDDocument();
+                 AjPdfFont font = AjPdfFontLoader.load(document, candidate.getPath(), Collections::emptyList)) {
+                log.info("[requireSystemFont][测试使用系统字体：{}]", font.getDescription());
+                return () -> Collections.singletonList(candidate);
+            } catch (ServiceException | IOException ex) {
+                log.info("[requireSystemFont][候选字体({}) 不可用：{}]", candidate, ex.getMessage());
+            }
+        }
+        log.warn("[requireSystemFont][本机找不到可用的中文字体（候选 {} 个），跳过 PDF 内容测试]", candidates.size());
+        Assumptions.assumeTrue(false, "本机找不到可用的中文字体，跳过 PDF 内容测试");
+        return null;
+    }
+
+    /**
+     * 指定了系统属性 ajexcel.sample.dir 时，把导出的样例文件存到该目录，便于人工查看
+     */
+    private static void writeSample(AjExcelExportBO file) throws IOException {
+        String dir = System.getProperty("ajexcel.sample.dir");
+        if (dir == null || dir.isEmpty()) {
+            return;
+        }
+        Path path = Paths.get(dir);
+        Files.createDirectories(path);
+        Files.write(path.resolve("sample-" + file.getFileName()), file.getContent());
+    }
+
+}

@@ -38,15 +38,19 @@ import static cn.iocoder.yudao.module.report.enums.PermissionConstants.AJ_EXCEL_
 /**
  * AJ 报表分享 Service 实现类（管理端），移植自 AJ-Report 的 ReportShareServiceImpl
  *
- * 与源的差异：
- * 1. 分享的报表类型取自报表目录，不信任请求；创建时按类型校验大屏或 Excel 的分享权限
- * 2. 分享码（password，源 share_password）原样存 4 位口令，不再放进 JWT；token_seed 列（源 share_token）存随机令牌种子，延期不重新生成（同源：延期不让已发令牌失效）TODO @AI：这个大家不一样么？
- *    DONE：不一样。源把分享码放进 JWT 存库，这里只存口令和随机种子，访问令牌由 AjShareTokenService 按种子签发；延期行为同源
- * 3. 链接（源 share_url，完整地址）只存应用内路径 /report/aj/share-link/{分享编码}，不含域名和前端部署路径 TODO @AI：这个大家不一样么？
- *    DONE：不一样。源存前端传来的完整地址；这里由后端按固定路径生成，展示、复制时由前端按当前站点和路由部署路径补全，换域名、子路径后仍可用
+ * 与 AJ 原版的差异：
+ * 1. 分享的报表类型取自报表目录，不信任请求；创建时按类型校验大屏或 Excel 的分享权限，并把类型存进分享记录（report_type），之后不变
+ *    为什么不对齐？源只有一个分享管理权限，类型只用来拼链接；这里按类型分别授权，类型取自请求就能绕过校验
+ * 2. 分享码（password，源 share_password）原样存 4 位口令；token_seed 列（源 share_token）存随机令牌种子，
+ *    访问令牌由 {@link AjShareAccessServiceImpl} 按种子签发；延期不重新生成种子，同源不让已发令牌失效
+ *    为什么不对齐？源把分享码放进 JWT 存库，这里库里只存口令和种子，不存令牌本身
+ * 3. 链接（源 share_url，完整地址）只存应用内路径 /report/aj/share-link/{分享编码}，不含域名和前端部署路径
+ *    为什么不对齐？源存前端传来的完整地址；这里由后端按固定路径生成，展示、复制时由前端按当前站点和路由部署路径补全，换域名、子路径后仍可用
  * 4. 有效天数（源 share_valid_type）限制在 0 ~ 3650 天
+ *    为什么不对齐？源不限制；有效天数可在宿主字典里新增，后端兜底，避免超大天数算出超出数据库日期范围的过期时间
  * 5. 延期同源只在原过期时间上顺延、不改有效天数；两处避免出现异常的永久分享：已经永久的分享延期后仍是永久（源顺延到 2099 年之后），
  *    延期 0 天（改为永久）时有效天数同步为 0（源保留原天数，列表仍显示 N 天）
+ *    为什么不对齐？源的永久分享会被顺延到 2099 年之后，改为永久后列表仍显示原天数
  *
  * @author 芋道源码
  */
@@ -120,7 +124,7 @@ public class AjShareServiceImpl implements AjShareService {
         AjShareDO share = BeanUtils.toBean(createReqVO, AjShareDO.class, o -> o
                 .setExpireTime(calcExpireTime(LocalDateTime.now(), createReqVO.getValidDays()))
                 .setTokenSeed(newTokenSeed()).setPassword(password)
-                .setReportCode(report.getCode()).setReportName(report.getName()));
+                .setReportCode(report.getCode()).setReportType(report.getType()).setReportName(report.getName()));
         // 2.2 插入分享：分享编码冲突时重试
         insertShare(share);
 
@@ -190,7 +194,9 @@ public class AjShareServiceImpl implements AjShareService {
         return HexUtil.encodeHexStr(bytes);
     }
 
-    // TODO @AI：hutool 可以简化么？CANCEL：不换。hutool 的 RandomUtil.randomString 用 ThreadLocalRandom，可预测；分享编码、分享码是访问凭据，要用 SecureRandom
+    /**
+     * 生成随机字符串：分享编码、分享码是访问凭据，用 SecureRandom（hutool 的 RandomUtil.randomString 用 ThreadLocalRandom，可预测）
+     */
     private static String randomString(String chars, int length) {
         StringBuilder sb = new StringBuilder(length);
         for (int i = 0; i < length; i++) {

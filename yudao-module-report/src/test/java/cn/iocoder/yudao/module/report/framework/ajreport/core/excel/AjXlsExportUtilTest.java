@@ -1,0 +1,283 @@
+package cn.iocoder.yudao.module.report.framework.ajreport.core.excel;
+
+import com.alibaba.fastjson.JSON;
+import com.alibaba.fastjson.JSONObject;
+import org.apache.poi.ss.usermodel.*;
+import org.apache.poi.ss.util.CellRangeAddress;
+import org.apache.poi.xssf.usermodel.XSSFColor;
+import org.apache.poi.xssf.usermodel.XSSFFont;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.junit.jupiter.api.Test;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Collectors;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * {@link AjXlsExportUtil} 的单元测试：生成 xlsx 后用 POI 读回断言
+ *
+ * @author 芋道源码
+ */
+public class AjXlsExportUtilTest {
+
+    private static List<JSONObject> parse(String json) {
+        return new ArrayList<>(JSON.parseArray(json).toJavaList(JSONObject.class));
+    }
+
+    private static XSSFWorkbook roundTrip(List<JSONObject> sheets) throws IOException {
+        return new XSSFWorkbook(new ByteArrayInputStream(AjXlsExportUtil.toXlsxBytes(sheets)));
+    }
+
+    private static final String WORKBOOK = "[{\"name\":\"销售报表\",\"status\":1,\"config\":{"
+            + "\"columnlen\":{\"0\":100,\"1\":80},\"rowlen\":{\"0\":30},"
+            + "\"borderInfo\":["
+            + "{\"rangeType\":\"cell\",\"value\":{\"row_index\":1,\"col_index\":0,\"l\":{\"style\":1,\"color\":\"rgb(255, 0, 0)\"},"
+            + "\"r\":{\"style\":1,\"color\":\"rgb(255, 0, 0)\"},\"t\":{\"style\":1,\"color\":\"rgb(255, 0, 0)\"},\"b\":{\"style\":1,\"color\":\"rgb(255, 0, 0)\"}}},"
+            + "{\"rangeType\":\"range\",\"borderType\":\"border-bottom\",\"style\":\"5\",\"color\":\"#000000\","
+            + "\"range\":[{\"row\":[2,2],\"column\":[0,1]}]}]},"
+            + "\"celldata\":["
+            // 合并单元格（标题）：A1:C1，加粗、16 号、背景色、红色字、居中
+            + "{\"r\":0,\"c\":0,\"v\":{\"v\":\"销售报表\",\"m\":\"销售报表\",\"bl\":1,\"fs\":16,\"ht\":0,\"bg\":\"#ffcc00\",\"fc\":\"rgb(255, 0, 0)\","
+            + "\"mc\":{\"r\":0,\"c\":0,\"rs\":1,\"cs\":3}}},"
+            // 被合并覆盖的单元格
+            + "{\"r\":0,\"c\":1,\"v\":{\"mc\":{\"r\":0,\"c\":0}}},"
+            + "{\"r\":1,\"c\":0,\"v\":{\"v\":\"名称\",\"m\":\"名称\"}},"
+            // 数值单元格（ct.t = n）
+            + "{\"r\":1,\"c\":1,\"v\":{\"v\":123.5,\"m\":\"123.5\",\"ct\":{\"fa\":\"General\",\"t\":\"n\"}}},"
+            // 字符串（ct.t = s），数字转文本：保留前导零
+            + "{\"r\":1,\"c\":2,\"v\":{\"v\":\"007\",\"m\":\"007\",\"ct\":{\"fa\":\"@\",\"t\":\"s\"}}},"
+            // 数据集展开出来的数字文本，格式为数值：写成数值
+            + "{\"r\":2,\"c\":1,\"v\":{\"v\":\"76.5\",\"m\":\"76.5\",\"ct\":{\"fa\":\"#,##0.00\",\"t\":\"n\"}}},"
+            // 公式
+            + "{\"r\":3,\"c\":1,\"v\":{\"v\":\"\",\"f\":\"=SUM(B2:B3)\",\"ct\":{\"fa\":\"General\",\"t\":\"n\"}}},"
+            // 纵向合并 A5:A6
+            + "{\"r\":4,\"c\":0,\"v\":{\"v\":\"合并\",\"m\":\"合并\",\"mc\":{\"r\":4,\"c\":0,\"rs\":2,\"cs\":1}}},"
+            // 日期
+            + "{\"r\":6,\"c\":0,\"v\":{\"v\":\"2024-03-05\",\"m\":\"2024-03-05\",\"ct\":{\"fa\":\"yyyy-MM-dd\",\"t\":\"d\"}}},"
+            // v 直接是字符串
+            + "{\"r\":7,\"c\":0,\"v\":\"纯文本\"}"
+            + "]}]";
+
+    @Test
+    public void testToXlsx_valuesMergesFormulasAndDimensions() throws IOException {
+        try (XSSFWorkbook wb = roundTrip(parse(WORKBOOK))) {
+            assertEquals(1, wb.getNumberOfSheets());
+            Sheet sheet = wb.getSheetAt(0);
+            assertEquals("销售报表", sheet.getSheetName());
+
+            // 中文
+            assertEquals("销售报表", sheet.getRow(0).getCell(0).getStringCellValue());
+            assertEquals("名称", sheet.getRow(1).getCell(0).getStringCellValue());
+            assertEquals("纯文本", sheet.getRow(7).getCell(0).getStringCellValue());
+            // 数字：ct.t = n 的数值与数字文本都是数值单元格
+            Cell number = sheet.getRow(1).getCell(1);
+            assertEquals(CellType.NUMERIC, number.getCellType());
+            assertEquals(123.5, number.getNumericCellValue(), 0.0001);
+            Cell numberText = sheet.getRow(2).getCell(1);
+            assertEquals(CellType.NUMERIC, numberText.getCellType());
+            assertEquals(76.5, numberText.getNumericCellValue(), 0.0001);
+            assertEquals("#,##0.00", numberText.getCellStyle().getDataFormatString());
+            // 字符串格式保留前导零
+            Cell text = sheet.getRow(1).getCell(2);
+            assertEquals(CellType.STRING, text.getCellType());
+            assertEquals("007", text.getStringCellValue());
+            // 公式：去掉开头的 =，POI 能计算出 123.5 + 76.5 = 200
+            Cell formula = sheet.getRow(3).getCell(1);
+            assertEquals(CellType.FORMULA, formula.getCellType());
+            assertEquals("SUM(B2:B3)", formula.getCellFormula());
+            assertEquals(200.0, wb.getCreationHelper().createFormulaEvaluator().evaluate(formula).getNumberValue(), 0.0001);
+            // 日期
+            Cell date = sheet.getRow(6).getCell(0);
+            assertTrue(DateUtil.isCellDateFormatted(date));
+            assertEquals(LocalDate.of(2024, 3, 5), date.getLocalDateTimeCellValue().toLocalDate());
+
+            // 合并区域：A1:C1、A5:A6（被覆盖的单元格不产生合并）
+            List<String> merged = sheet.getMergedRegions().stream().map(CellRangeAddress::formatAsString)
+                    .sorted().collect(Collectors.toList());
+            assertEquals(java.util.Arrays.asList("A1:C1", "A5:A6"), merged);
+
+            // 行列数：最后一行 7（第 8 行），第 1 行有 3 个单元格
+            assertEquals(7, sheet.getLastRowNum());
+            assertEquals(3, sheet.getRow(1).getLastCellNum());
+            // 列宽 = 像素 × 32；行高 30pt
+            assertEquals(100 * 32, sheet.getColumnWidth(0));
+            assertEquals(80 * 32, sheet.getColumnWidth(1));
+            assertEquals(30f, sheet.getRow(0).getHeightInPoints(), 0.01);
+        }
+    }
+
+    /**
+     * 设计器里保存的公式结果（v）是对着未展开的占位符算出来的（0、#VALUE!）；导出的缓存值必须按展开后的数据重算，
+     * 不能保留设计器里的旧结果。不依赖公式计算器读取：直接读缓存值
+     */
+    @Test
+    public void testToXlsx_formulaCachedValuesRecalculatedFromExpandedData() throws IOException {
+        String json = "[{\"name\":\"s\",\"celldata\":["
+                // 展开后的数值列（数据集展开出来的数字文本，格式为数值）
+                + "{\"r\":1,\"c\":0,\"v\":{\"v\":\"20997.00\",\"ct\":{\"fa\":\"##0.00\",\"t\":\"n\"}}},"
+                + "{\"r\":2,\"c\":0,\"v\":{\"v\":\"3990.00\",\"ct\":{\"fa\":\"##0.00\",\"t\":\"n\"}}},"
+                + "{\"r\":3,\"c\":0,\"v\":{\"v\":\"4485.00\",\"ct\":{\"fa\":\"##0.00\",\"t\":\"n\"}}},"
+                // 静态单价
+                + "{\"r\":0,\"c\":2,\"v\":{\"v\":2,\"ct\":{\"fa\":\"General\",\"t\":\"n\"}}},"
+                // 带旧结果的公式：求和 0、行内计算 #VALUE!、引用静态单元格、计数、平均值
+                + "{\"r\":0,\"c\":1,\"v\":{\"v\":0,\"f\":\"=SUM(A2:A4)\",\"ct\":{\"fa\":\"General\",\"t\":\"n\"}}},"
+                + "{\"r\":1,\"c\":1,\"v\":{\"v\":\"#VALUE!\",\"f\":\"=A2*0.1\",\"ct\":{\"fa\":\"General\",\"t\":\"e\"}}},"
+                + "{\"r\":2,\"c\":1,\"v\":{\"v\":\"#VALUE!\",\"f\":\"=A3*$C$1\",\"ct\":{\"fa\":\"General\",\"t\":\"e\"}}},"
+                + "{\"r\":3,\"c\":1,\"v\":{\"v\":0,\"f\":\"COUNT(A2:A4)\",\"ct\":{\"fa\":\"General\",\"t\":\"n\"}}},"
+                + "{\"r\":4,\"c\":1,\"v\":{\"v\":\"#VALUE!\",\"f\":\"=AVERAGE(A2:A4)\",\"ct\":{\"fa\":\"General\",\"t\":\"e\"}}},"
+                // 循环引用：导出不失败，缓存值是错误值
+                + "{\"r\":5,\"c\":1,\"v\":{\"v\":0,\"f\":\"=B7\",\"ct\":{\"fa\":\"General\",\"t\":\"n\"}}},"
+                + "{\"r\":6,\"c\":1,\"v\":{\"v\":0,\"f\":\"=B6\",\"ct\":{\"fa\":\"General\",\"t\":\"n\"}}},"
+                // 不认识的函数：公式照写，计算失败不影响导出
+                + "{\"r\":7,\"c\":1,\"v\":{\"v\":0,\"f\":\"=NO_SUCH_FUNC(A2)\",\"ct\":{\"fa\":\"General\",\"t\":\"n\"}}},"
+                // 无法解析的公式：忽略公式，保留单元格的值
+                + "{\"r\":8,\"c\":1,\"v\":{\"v\":5,\"f\":\"=SUM((\",\"ct\":{\"fa\":\"General\",\"t\":\"n\"}}}"
+                + "]}]";
+        try (XSSFWorkbook wb = roundTrip(parse(json))) {
+            Sheet sheet = wb.getSheetAt(0);
+            assertEquals("SUM(A2:A4)", sheet.getRow(0).getCell(1).getCellFormula());
+            assertEquals(29472.0, sheet.getRow(0).getCell(1).getNumericCellValue(), 0.0001);
+            assertEquals(2099.7, sheet.getRow(1).getCell(1).getNumericCellValue(), 0.0001);
+            assertEquals(7980.0, sheet.getRow(2).getCell(1).getNumericCellValue(), 0.0001);
+            assertEquals(3.0, sheet.getRow(3).getCell(1).getNumericCellValue(), 0.0001);
+            assertEquals(9824.0, sheet.getRow(4).getCell(1).getNumericCellValue(), 0.0001);
+            Cell circular = sheet.getRow(5).getCell(1);
+            assertEquals(CellType.FORMULA, circular.getCellType());
+            assertEquals(CellType.ERROR, circular.getCachedFormulaResultType());
+            Cell unknownFunc = sheet.getRow(7).getCell(1);
+            assertEquals(CellType.FORMULA, unknownFunc.getCellType());
+            assertEquals("NO_SUCH_FUNC(A2)", unknownFunc.getCellFormula());
+            Cell unparsable = sheet.getRow(8).getCell(1);
+            assertEquals(CellType.NUMERIC, unparsable.getCellType());
+            assertEquals(5.0, unparsable.getNumericCellValue(), 0.0001);
+        }
+    }
+
+    @Test
+    public void testToXlsx_styles_fontFillAlignmentAndBorders() throws IOException {
+        try (XSSFWorkbook wb = roundTrip(parse(WORKBOOK))) {
+            Sheet sheet = wb.getSheetAt(0);
+            CellStyle title = sheet.getRow(0).getCell(0).getCellStyle();
+            XSSFFont font = (XSSFFont) wb.getFontAt(title.getFontIndex());
+            assertTrue(font.getBold());
+            assertEquals(16, font.getFontHeightInPoints());
+            // 精确颜色：fc rgb(255, 0, 0)、背景 #ffcc00（源会近似到调色板）
+            assertArrayEquals(new byte[]{(byte) 255, 0, 0}, font.getXSSFColor().getRGB());
+            assertEquals(FillPatternType.SOLID_FOREGROUND, title.getFillPattern());
+            assertArrayEquals(new byte[]{(byte) 0xff, (byte) 0xcc, 0}, ((XSSFColor) title.getFillForegroundColorColor()).getRGB());
+            assertEquals(HorizontalAlignment.CENTER, title.getAlignment());
+            assertEquals(VerticalAlignment.CENTER, title.getVerticalAlignment()); // 默认居中
+
+            // 单个单元格边框：四边都有，红色
+            CellStyle bordered = sheet.getRow(1).getCell(0).getCellStyle();
+            assertEquals(BorderStyle.THIN, bordered.getBorderLeft());
+            assertEquals(BorderStyle.THIN, bordered.getBorderTop());
+            assertArrayEquals(new byte[]{(byte) 255, 0, 0},
+                    ((org.apache.poi.xssf.usermodel.XSSFCellStyle) bordered).getLeftBorderXSSFColor().getRGB());
+            // 选区边框 border-bottom（style 5 = THICK）：只改选区内的单元格自己的样式
+            assertEquals(BorderStyle.THICK, sheet.getRow(2).getCell(1).getCellStyle().getBorderBottom());
+            // 没有边框的单元格不受影响（源会改到共用样式）
+            assertEquals(BorderStyle.NONE, sheet.getRow(1).getCell(2).getCellStyle().getBorderLeft());
+            assertEquals(BorderStyle.NONE, sheet.getRow(1).getCell(2).getCellStyle().getBorderBottom());
+            // 选区里原本不存在的单元格被创建出来
+            assertNotNull(sheet.getRow(2).getCell(0));
+            assertEquals(BorderStyle.THICK, sheet.getRow(2).getCell(0).getCellStyle().getBorderBottom());
+        }
+    }
+
+    @Test
+    public void testToXlsx_manyCellsShareStyles_noStyleOverflow() throws IOException {
+        // 源每个单元格新建一个样式，超过 64000 个会失败；这里 70000 个同样式单元格
+        StringBuilder cells = new StringBuilder();
+        for (int r = 0; r < 70000; r++) {
+            if (r > 0) {
+                cells.append(',');
+            }
+            cells.append("{\"r\":").append(r).append(",\"c\":0,\"v\":{\"v\":\"行").append(r).append("\",\"bl\":1,\"bg\":\"#eeeeee\"}}");
+        }
+        List<JSONObject> sheets = parse("[{\"name\":\"big\",\"celldata\":[" + cells + "]}]");
+
+        try (XSSFWorkbook wb = roundTrip(sheets)) {
+            Sheet sheet = wb.getSheetAt(0);
+            assertEquals(69999, sheet.getLastRowNum());
+            assertEquals("行69999", sheet.getRow(69999).getCell(0).getStringCellValue());
+            assertTrue(wb.getNumCellStyles() < 10, "样式数：" + wb.getNumCellStyles());
+        }
+    }
+
+    @Test
+    public void testToXlsx_sheetNamesAreSanitizedAndDeduplicated() throws IOException {
+        try (XSSFWorkbook wb = roundTrip(parse("[{\"name\":\"a/b\"},{\"name\":\"a/b\"},{}]"))) {
+            assertEquals(3, wb.getNumberOfSheets());
+            assertEquals("a b", wb.getSheetName(0)); // POI 把非法字符换成空格
+            assertEquals("a b(1)", wb.getSheetName(1));
+            assertEquals("sheet2", wb.getSheetName(2));
+        }
+    }
+
+    @Test
+    public void testToXlsx_noSheets_stillProducesAValidWorkbook() throws IOException {
+        try (XSSFWorkbook wb = roundTrip(new ArrayList<>())) {
+            assertEquals(1, wb.getNumberOfSheets());
+        }
+    }
+
+    @Test
+    public void testToXlsx_invalidInputsAreTolerated() throws IOException {
+        // 重叠的合并区域、1x1 合并、超界的行列、非法边框样式、无法解析的颜色和公式：都不能让导出失败
+        String json = "[{\"name\":\"s\",\"config\":{\"columnlen\":{\"3\":99999},\"borderInfo\":[{\"rangeType\":\"cell\",\"value\":{\"row_index\":2,\"col_index\":2,\"l\":{\"style\":99}}}]},\"celldata\":["
+                + "{\"r\":0,\"c\":0,\"v\":{\"v\":\"A\",\"bg\":\"not-a-color\",\"mc\":{\"r\":0,\"c\":0,\"rs\":2,\"cs\":2}}},"
+                + "{\"r\":1,\"c\":1,\"v\":{\"v\":\"B\",\"mc\":{\"r\":1,\"c\":1,\"rs\":2,\"cs\":2}}},"
+                + "{\"r\":5,\"c\":0,\"v\":{\"v\":\"C\",\"mc\":{\"r\":5,\"c\":0,\"rs\":1,\"cs\":1}}},"
+                + "{\"r\":5,\"c\":1,\"v\":{\"v\":\"D\",\"f\":\"=NOT_A_FUNC((\"}},"
+                + "{\"r\":2000000,\"c\":0,\"v\":{\"v\":\"越界\"}},"
+                + "{\"r\":0,\"c\":99999,\"v\":{\"v\":\"越界\"}}]}]";
+        try (XSSFWorkbook wb = roundTrip(parse(json))) {
+            Sheet sheet = wb.getSheetAt(0);
+            assertEquals(1, sheet.getNumMergedRegions()); // 与已有区域重叠的、1x1 的都被忽略
+            assertEquals("A1:B2", sheet.getMergedRegion(0).formatAsString());
+            assertEquals("D", sheet.getRow(5).getCell(1).getStringCellValue());
+            assertEquals(255 * 256, sheet.getColumnWidth(3)); // 列宽被限制在上限
+        }
+    }
+
+    @Test
+    public void testToXlsx_rangeBorderBeyondSheet_onlyInsidePartApplied() throws IOException {
+        // 选区不限大小（同源），超出 xlsx 行列范围的部分不遍历：右下角超出到 int 上限、左上角为负数
+        String json = "[{\"name\":\"s\",\"config\":{\"borderInfo\":["
+                + "{\"rangeType\":\"range\",\"borderType\":\"border-all\",\"style\":\"1\",\"color\":\"#000000\","
+                + "\"range\":[{\"row\":[1048574,2147483647],\"column\":[16382,2147483647]}]},"
+                + "{\"rangeType\":\"range\",\"borderType\":\"border-all\",\"style\":\"5\",\"color\":\"#000000\","
+                + "\"range\":[{\"row\":[-3,0],\"column\":[-3,0]}]}]},"
+                + "\"celldata\":[{\"r\":0,\"c\":0,\"v\":{\"v\":\"A\"}}]}]";
+        try (XSSFWorkbook wb = roundTrip(parse(json))) {
+            Sheet sheet = wb.getSheetAt(0);
+            for (int r = 1048574; r <= 1048575; r++) {
+                for (int c = 16382; c <= 16383; c++) {
+                    assertEquals(BorderStyle.THIN, sheet.getRow(r).getCell(c).getCellStyle().getBorderBottom());
+                }
+            }
+            assertEquals(BorderStyle.THICK, sheet.getRow(0).getCell(0).getCellStyle().getBorderTop());
+            assertEquals("A", sheet.getRow(0).getCell(0).getStringCellValue());
+        }
+    }
+
+    @Test
+    public void testParseColor() {
+        assertEquals(0xff0000, AjXlsExportUtil.parseColor("rgb(255, 0, 0)"));
+        assertEquals(0x0a141e, AjXlsExportUtil.parseColor("rgba(10, 20, 30, 0.5)"));
+        assertEquals(0xffcc00, AjXlsExportUtil.parseColor("#ffcc00"));
+        assertEquals(0x112233, AjXlsExportUtil.parseColor("#123"));
+        assertEquals(0x000000, AjXlsExportUtil.parseColor("#000"));
+        assertEquals(0x336699, AjXlsExportUtil.parseColor("#ff336699")); // 带透明度的 8 位，同源丢弃前两位
+        assertEquals(-1, AjXlsExportUtil.parseColor("rgb(300, 0, 0)"));
+        assertEquals(-1, AjXlsExportUtil.parseColor("red"));
+        assertEquals(-1, AjXlsExportUtil.parseColor(null));
+    }
+
+}

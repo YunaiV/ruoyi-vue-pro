@@ -1,4 +1,4 @@
-package cn.iocoder.yudao.module.report.service.ajreport.dashboard;
+package cn.iocoder.yudao.module.report.framework.ajreport.core.dashboard;
 
 import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;

@@ -128,7 +128,6 @@ public class AjDataSourceController {
         List<String> types = convertList(dataSourceService.getDataSourceTypeList(), item -> item.getKey().getType());
         List<AjDataSourceDO> list = dataSourceService.getDataSourceList(CommonStatusEnum.ENABLE.getStatus(), types);
         // 只返回编码、名称、类型：登录即可访问，不能带出连接配置等字段
-        // TODO @AI：链式调用；DONE：AjDataSourceRespVO 加 @Accessors(chain = true)，转换改为 new AjDataSourceRespVO().setCode().setName().setType() 的链式写法，仍只 set 编码、名称、类型
         return success(convertList(list, dataSource -> new AjDataSourceRespVO()
                 .setCode(dataSource.getCode()).setName(dataSource.getName()).setType(dataSource.getType())));
     }

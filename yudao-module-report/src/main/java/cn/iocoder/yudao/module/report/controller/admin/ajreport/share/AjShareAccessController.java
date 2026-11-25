@@ -1,7 +1,6 @@
 package cn.iocoder.yudao.module.report.controller.admin.ajreport.share;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
-import cn.iocoder.yudao.framework.common.util.http.HttpUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.tenant.core.aop.TenantIgnore;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
@@ -9,6 +8,7 @@ import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.AjD
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.AjDashboardObjectVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.excel.vo.AjExcelRespVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access.AjShareExcelReqVO;
+import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access.AjShareExcelRespVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access.AjShareInfoRespVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access.AjShareVerifyReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access.AjShareVerifyRespVO;
@@ -17,6 +17,7 @@ import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.report.AjReportDO;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.share.AjShareDO;
 import cn.iocoder.yudao.module.report.enums.ajreport.report.AjReportTypeEnum;
 import cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperties;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.web.AjServletUtils;
 import cn.iocoder.yudao.module.report.service.ajreport.excel.AjExcelService;
 import cn.iocoder.yudao.module.report.service.ajreport.excel.bo.AjExcelExportBO;
 import cn.iocoder.yudao.module.report.service.ajreport.report.AjReportService;
@@ -102,18 +103,17 @@ public class AjShareAccessController {
     }
 
     @GetMapping("/excel")
-    @Operation(summary = "匿名获得 AJ Excel 报表", description = "形状同管理端的 Excel 报表详情，不含编号、版本号、审计字段")
-    public CommonResult<AjExcelRespVO> getExcel(
+    @Operation(summary = "匿名获得 AJ Excel 报表", description = "字段同匿名预览：不含编号、版本号、审计字段")
+    public CommonResult<AjShareExcelRespVO> getExcel(
             @RequestHeader(value = SHARE_TOKEN_HEADER_PLACEHOLDER, required = false) String accessToken) {
-        AjExcelRespVO excel = TenantUtils.execute(properties.getAllowedTenantId(), () -> {
+        AjShareExcelRespVO excel = TenantUtils.execute(properties.getAllowedTenantId(), () -> {
             String reportCode = validateExcelAccess(accessToken);
             AjExcelDO excelDO = excelService.getExcel(reportCode);
             if (excelDO == null) {
                 return null;
             }
             AjReportDO report = reportService.getReportByCode(reportCode);
-            return BeanUtils.toBean(excelDO, AjExcelRespVO.class, respVO -> {
-                respVO.setId(null).setVersion(null).setCreateTime(null).setUpdateTime(null);
+            return BeanUtils.toBean(excelDO, AjShareExcelRespVO.class, respVO -> {
                 if (report != null) {
                     respVO.setReportName(report.getName()).setReportType(report.getType());
                 }
@@ -123,29 +123,23 @@ public class AjShareAccessController {
     }
 
     @PostMapping("/excel-preview")
-    @Operation(summary = "匿名预览 AJ Excel 报表", description = "数据集与工作簿以库里保存的为准，请求体只接受查询参数")
-    public CommonResult<AjExcelRespVO> previewExcel(
+    @Operation(summary = "匿名预览 AJ Excel 报表", description = "数据集与工作簿以库里保存的为准，请求体只接受查询参数；字段同匿名详情")
+    public CommonResult<AjShareExcelRespVO> previewExcel(
             @RequestHeader(value = SHARE_TOKEN_HEADER_PLACEHOLDER, required = false) String accessToken,
             @Valid @RequestBody(required = false) AjShareExcelReqVO reqVO) {
         String setParam = reqVO == null ? null : reqVO.getSetParam();
         AjExcelRespVO preview = TenantUtils.execute(properties.getAllowedTenantId(),
                 () -> excelService.previewExcelForShare(validateExcelAccess(accessToken), setParam));
-        return success(preview);
+        return success(BeanUtils.toBean(preview, AjShareExcelRespVO.class));
     }
 
-    // TODO @AI：excelutils 有没合适的方法；CANCEL：没有。ExcelUtils.write 是把 VO 列表写成表格，这里是已生成的文件字节；ServletUtils.writeAttachment
-    // 先写内容再设响应头，大文件时响应头会丢，见 AjExcelController#exportExcel
     @PostMapping("/excel-export")
     @Operation(summary = "匿名导出 AJ Excel 报表", description = "返回文件流；数据集与工作簿以库里保存的为准")
     public void exportExcel(@RequestHeader(value = SHARE_TOKEN_HEADER_PLACEHOLDER, required = false) String accessToken,
                             @Valid @RequestBody AjShareExcelReqVO reqVO, HttpServletResponse response) throws IOException {
         AjExcelExportBO file = TenantUtils.execute(properties.getAllowedTenantId(),
                 () -> excelService.exportExcelForShare(validateExcelAccess(accessToken), reqVO.getSetParam(), reqVO.getExportType()));
-        // 先设置响应头再写内容：内容较大时响应会先提交，之后再设置的头不生效
-        response.setContentType(file.getContentType());
-        response.addHeader("Content-Disposition", "attachment;filename=" + HttpUtils.encodeUtf8(file.getFileName()));
-        response.setContentLength(file.getContent().length);
-        response.getOutputStream().write(file.getContent());
+        AjServletUtils.writeAttachment(response, file.getFileName(), file.getContentType(), file.getContent());
     }
 
     /**

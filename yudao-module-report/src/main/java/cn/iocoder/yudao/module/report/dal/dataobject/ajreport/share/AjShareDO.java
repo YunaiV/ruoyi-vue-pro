@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.report.dal.dataobject.ajreport.share;
 import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
 import cn.iocoder.yudao.framework.tenant.core.aop.TenantIgnore;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.report.AjReportDO;
+import cn.iocoder.yudao.module.report.enums.ajreport.report.AjReportTypeEnum;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -65,6 +66,12 @@ public class AjShareDO extends BaseDO {
      * 关联 {@link AjReportDO#getCode()}
      */
     private String reportCode;
+    /**
+     * 报表类型，创建分享时取自报表目录写入，之后不变
+     *
+     * 枚举 {@link AjReportTypeEnum}；匿名访问要求当前同编码报表的类型与它相同，为空（升级前的旧分享）时不可访问
+     */
+    private String reportType;
     /**
      * 报表名称快照
      *

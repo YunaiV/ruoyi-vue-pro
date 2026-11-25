@@ -103,8 +103,6 @@ public class JmReportTokenServiceImpl implements JmReportTokenServiceI {
         if (StrUtil.isEmpty(token)) {
             return null;
         }
-        // TODO 如下的实现不算特别优雅，主要咱是不想搞的太复杂，所以参考对应的 Filter 先实现了
-
         // ① 参考 TokenAuthenticationFilter 的认证逻辑（Security 的上下文清理，交给 Spring Security 完成）
         // 目的：实现基于 JmReport 前端传递的 token，实现认证
         TenantContextHolder.setIgnore(true); // 忽略租户，保证可查询到 token 信息

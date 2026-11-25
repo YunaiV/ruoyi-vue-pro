@@ -123,7 +123,6 @@ public final class AjXlsExportUtil {
      * 按展开后的数据计算所有公式并写入缓存值，这样不重新计算的读取方（预览、openpyxl、WPS/Quick Look 等）也能看到正确结果；
      * Excel 打开时仍会强制重算。单个公式计算失败（不支持的函数、循环引用等）只记日志，该单元格没有缓存值，不影响导出
      */
-    // TODO @AI：方法内注释？DONE
     static void evaluateFormulas(Workbook workbook) {
         // 逐个工作表、逐个公式单元格计算；单个失败不中断
         FormulaEvaluator evaluator = workbook.getCreationHelper().createFormulaEvaluator();

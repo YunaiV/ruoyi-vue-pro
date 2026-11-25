@@ -59,7 +59,7 @@ public class AjDashboardController {
     @GetMapping("/export")
     @Operation(summary = "导出 AJ 大屏", description = "返回 ZIP 文件流")
     @Parameter(name = "reportCode", description = "报表编码", required = true, example = "sales_screen")
-    @Parameter(name = "showDataSet", description = "0 不含数据集，默认 1 含数据集定义", example = "1")
+    @Parameter(name = "showDataSet", description = "0 不含数据集；默认 1 含数据集，保留引用、不带定义；2 完整包，附带数据集定义，另需数据集查询权限", example = "1")
     @PreAuthorize("@ss.hasPermission('report:aj-dashboard:export')")
     public void exportDashboard(@RequestParam("reportCode") String reportCode,
                                 @RequestParam(value = "showDataSet", required = false, defaultValue = "1") Integer showDataSet,

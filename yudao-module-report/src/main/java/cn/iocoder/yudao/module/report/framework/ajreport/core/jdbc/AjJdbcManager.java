@@ -456,7 +456,6 @@ public class AjJdbcManager {
      * @return 数据行，列名取 getColumnLabel（SQL 里的别名优先）；值按列名 rs.getObject(label) 取（同 AJ-Report），
      *         列名重复（含只差大小写，取决于驱动）时都取第一列的值；列名为空时按序号取
      */
-    // TODO @AI：方法注释；方法内注释；DONE
     private static List<JSONObject> readRows(ResultSet rs, int maxRows) throws SQLException {
         // 1. 列名
         ResultSetMetaData metaData = rs.getMetaData();
@@ -492,7 +491,6 @@ public class AjJdbcManager {
      *    按 GMT+8 显示（同它的 time-zone: GMT+8，不随 JVM 时区变化）；
      *    LocalDateTime → yyyy-MM-ddTHH:mm:ss；LocalDate → yyyy-MM-dd；LocalTime → HH:mm:ss；带时区的 → ISO 8601
      */
-    // TODO @AI：方法注释；方法内注释；DONE：方法注释原有，补步骤注释
     static Object dealResult(Object result) {
         if (result == null) {
             return null;

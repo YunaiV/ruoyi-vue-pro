@@ -42,6 +42,9 @@ public class AjReportConfiguration implements WebMvcConfigurer {
     /**
      * 启动检查必填的配置，缺少时启动失败
      *
+     * allowed-tenant-id 是否必填取决于另一个配置 yudao.tenant.enable，属性类上的校验注解表达不了，所以在这里检查；
+     * 其他取值的校验在 {@link AjReportProperties} 的校验注解上
+     *
      * @param properties    AJ 报表配置
      * @param tenantEnabled 宿主是否开启多租户
      */

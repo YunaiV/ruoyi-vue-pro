@@ -180,6 +180,7 @@ CREATE TABLE IF NOT EXISTS "report_aj_share" (
     "url" varchar(100),
     "password" varchar(10),
     "report_code" varchar(50) NOT NULL,
+    "report_type" varchar(20),
     "report_name" varchar(100),
     "creator" varchar(64) DEFAULT '',
     "create_time" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,

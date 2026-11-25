@@ -1,0 +1,644 @@
+package cn.iocoder.yudao.module.report.framework.ajreport.core.jdbc;
+
+import cn.iocoder.yudao.framework.common.exception.ServiceException;
+import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
+import cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperties;
+import com.alibaba.druid.filter.Filter;
+import com.alibaba.druid.filter.stat.StatFilter;
+import com.alibaba.druid.pool.DruidDataSource;
+import com.alibaba.druid.stat.JdbcSqlStat;
+import com.alibaba.druid.wall.WallFilter;
+import com.alibaba.fastjson.JSONObject;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.math.BigDecimal;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.Date;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.TimeZone;
+import java.util.Arrays;
+import java.util.ArrayList;
+import cn.hutool.core.util.StrUtil;
+
+import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.*;
+import static cn.iocoder.yudao.module.report.framework.ajreport.AjTestSupport.assertCode;
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * {@link AjJdbcManager} 的单元测试类
+ *
+ * 不连外部库：用 H2 内存库当目标库
+ *
+ * @author 芋道源码
+ */
+public class AjJdbcManagerTest extends BaseMockitoUnitTest {
+
+    private static final String H2_DRIVER = "org.h2.Driver";
+
+    private AjReportProperties properties;
+    private AjJdbcManager manager;
+
+    private String url;
+    /**
+     * 保持一个连接，保证内存库在测试期间存在
+     */
+    private Connection keeper;
+
+    @BeforeEach
+    public void setUp() throws SQLException {
+        url = "jdbc:h2:mem:ajjdbc_" + UUID.randomUUID().toString().replace("-", "") + ";DB_CLOSE_DELAY=-1";
+        keeper = DriverManager.getConnection(url, "sa", "");
+        try (Statement statement = keeper.createStatement()) {
+            statement.execute("create table t_user(id int primary key, name varchar(20), age int)");
+            statement.execute("insert into t_user values (1, 'tom', 10), (2, 'jerry', null), (3, '张三', 30), (4, 'x', 40)");
+        }
+        properties = new AjReportProperties();
+        manager = new AjJdbcManager(properties);
+    }
+
+    @AfterEach
+    public void tearDown() throws SQLException {
+        manager.destroy();
+        keeper.close();
+    }
+
+    private AjJdbcConnectionConfig config() {
+        return new AjJdbcConnectionConfig("jdbc", H2_DRIVER, url, "sa", "");
+    }
+
+    @SuppressWarnings("unchecked")
+    private DruidDataSource poolOf(Long id) {
+        Map<Long, Object> pools = (Map<Long, Object>) ReflectionTestUtils.getField(manager, "pools");
+        Object holder = pools.get(id);
+        return holder == null ? null : (DruidDataSource) ReflectionTestUtils.getField(holder, "dataSource");
+    }
+
+    // ========== 查询 ==========
+
+    @Test
+    public void testQuery_labelsAndRows() {
+        List<JSONObject> rows = manager.query(1L, config(),
+                "select id as \"userId\", name as \"userName\", age from t_user where id <= 3 order by id");
+
+        assertEquals(3, rows.size());
+        assertEquals(Arrays.asList("userId", "userName", "AGE"), new ArrayList<>(rows.get(0).keySet())); // 别名原样，未别名的是库里的列名，顺序不变
+        assertEquals(1, rows.get(0).get("userId"));
+        assertEquals("tom", rows.get(0).get("userName"));
+        assertEquals(10, rows.get(0).get("AGE"));
+        assertTrue(rows.get(1).containsKey("AGE"));
+        assertNull(rows.get(1).get("AGE"));
+        assertEquals("张三", rows.get(2).get("userName"));
+    }
+
+    @Test
+    public void testQuery_duplicateLabels_firstColumnLikeAj() {
+        // 同 AJ-Report 的 rs.getObject(label)：完全同名时取第一列（不是后一列覆盖）
+        List<JSONObject> rows = manager.query(1L, config(), "select 11 as \"SameAlias\", 22 as \"SameAlias\"");
+        assertEquals(1, rows.get(0).size());
+        assertEquals(11, rows.get(0).get("SameAlias"));
+
+        // 只差大小写：两个键都保留，值都取第一列（H2 与 MySQL、PostgreSQL 驱动一样按列名查找不区分大小写）
+        rows = manager.query(1L, config(), "select 11 as \"Id\", 22 as \"id\"");
+        assertEquals(Arrays.asList("Id", "id"), new ArrayList<>(rows.get(0).keySet()));
+        assertEquals(11, rows.get(0).get("Id"));
+        assertEquals(11, rows.get(0).get("id"));
+    }
+
+    @Test
+    public void testQuery_emptyResult() {
+        assertTrue(manager.query(1L, config(), "select * from t_user where id < 0").isEmpty());
+    }
+
+    @Test
+    public void testQuery_urlTrimmed() {
+        // 连接串原样使用，只去掉首尾空白
+        AjJdbcConnectionConfig config = new AjJdbcConnectionConfig("jdbc", H2_DRIVER, "  " + url + "  ", "sa", "");
+
+        assertEquals(4, manager.query(2L, config, "select * from t_user").size());
+    }
+
+    @Test
+    public void testQuery_rowsExceed() {
+        properties.getSql().setMaxRows(3);
+
+        // 正好 3 行不报错
+        assertEquals(3, manager.query(1L, config(), "select * from t_user where id <= 3").size());
+        // 4 行超出，抛错而不是静默截断
+        ServiceException ex = assertCode(() -> manager.query(1L, config(), "select * from t_user"), AJ_DATA_SOURCE_ROWS_EXCEED);
+        assertTrue(ex.getMessage().contains("3"), ex.getMessage());
+        // 超限后连接已归还，池仍然可用
+        assertEquals(1, manager.query(1L, config(), "select * from t_user where id = 1").size());
+    }
+
+    @Test
+    public void testQuery_statementError() {
+        ServiceException ex = assertCode(() -> manager.query(1L, config(), "select * from no_such_table"), AJ_DATA_SOURCE_EXECUTE_FAILED);
+        assertTrue(ex.getMessage().toLowerCase().contains("no_such_table"), ex.getMessage());
+        assertFalse(ex.getMessage().contains("\n"));
+        // 语句错误不销毁池
+        assertTrue(manager.hasPool(1L));
+        // 语法错误先被 WallFilter 拦下，返回固定文案，不带 SQL
+        ServiceException syntaxEx = assertCode(() -> manager.query(1L, config(), "selec 1"), AJ_DATA_SOURCE_EXECUTE_FAILED);
+        assertTrue(syntaxEx.getMessage().contains(AjJdbcManager.WALL_VIOLATION_MESSAGE), syntaxEx.getMessage());
+        assertFalse(syntaxEx.getMessage().contains("selec"), syntaxEx.getMessage());
+    }
+
+    @Test
+    public void testQuery_timeout() {
+        properties.getSql().setQueryTimeoutSeconds(1);
+
+        assertCode(() -> manager.query(1L, config(),
+                "select count(*) from system_range(1, 1000000000) a, system_range(1, 1000000000) b"), AJ_DATA_SOURCE_QUERY_TIMEOUT);
+        // 超时之后同一个池仍能执行后续查询
+        assertEquals(1, manager.query(1L, config(), "select 1").size());
+    }
+
+    @Test
+    public void testQuery_connectionFailed_poolNotKept() {
+        AjJdbcConnectionConfig config = new AjJdbcConnectionConfig("jdbc", H2_DRIVER, "jdbc:h2:tcp://127.0.0.1:1/nodb", "sa", "");
+
+        assertCode(() -> manager.query(5L, config, "select 1"), AJ_DATA_SOURCE_CONNECTION_FAILED);
+
+        assertFalse(manager.hasPool(5L), "连不上的池不保留");
+    }
+
+    @Test
+    public void testQuery_wrongPassword_connectionFailed() {
+        AjJdbcConnectionConfig config = new AjJdbcConnectionConfig("jdbc", H2_DRIVER, url, "sa", "wrong");
+
+        assertCode(() -> manager.query(6L, config, "select 1"), AJ_DATA_SOURCE_CONNECTION_FAILED);
+        assertFalse(manager.hasPool(6L));
+    }
+
+    @Test
+    public void testQuery_blankUrl_noPoolCreated() {
+        AjJdbcConnectionConfig config = new AjJdbcConnectionConfig("jdbc", H2_DRIVER, " ", "sa", "");
+
+        assertCode(() -> manager.query(7L, config, "select 1"), AJ_PARAM_REQUIRED);
+
+        assertFalse(manager.hasPool(7L));
+    }
+
+    @Test
+    public void testQuery_driverNotInstalled() {
+        AjJdbcConnectionConfig config = new AjJdbcConnectionConfig("jdbc", "com.nope.NoDriver", url, "sa", "");
+
+        ServiceException ex = assertCode(() -> manager.query(8L, config, "select 1"), AJ_DATA_SOURCE_CONNECTION_FAILED);
+
+        assertTrue(ex.getMessage().contains("未安装驱动 com.nope.NoDriver"), ex.getMessage());
+        assertFalse(manager.hasPool(8L));
+    }
+
+    @Test
+    public void testQuery_driverClassNotADriver() {
+        AjJdbcConnectionConfig config = new AjJdbcConnectionConfig("jdbc", "java.lang.StringBuilder", url, "sa", "");
+
+        ServiceException ex = assertCode(() -> manager.query(8L, config, "select 1"), AJ_DATA_SOURCE_CONNECTION_FAILED);
+
+        assertTrue(ex.getMessage().contains("无法加载"), ex.getMessage());
+    }
+
+    // ========== 连接池 ==========
+
+    @Test
+    public void testPool_reusedForSameConfig() {
+        manager.query(1L, config(), "select 1");
+        DruidDataSource first = poolOf(1L);
+        manager.query(1L, config(), "select 1");
+        // 内容相同的另一个配置对象也复用
+        manager.query(1L, config(), "select 2");
+
+        assertNotNull(first);
+        assertSame(first, poolOf(1L));
+        assertFalse(first.isClosed());
+        assertEquals(0, first.getActiveCount(), "查询结束后连接已归还");
+    }
+
+    @Test
+    public void testPool_perDataSourceId() {
+        manager.query(1L, config(), "select 1");
+        manager.query(2L, config(), "select 1");
+
+        assertNotSame(poolOf(1L), poolOf(2L));
+    }
+
+    @Test
+    public void testPool_replacedWhenFingerprintChanges() throws SQLException {
+        manager.query(1L, config(), "select 1");
+        DruidDataSource old = poolOf(1L);
+
+        // 连接串变化（例如其他节点修改了数据源）：换新池，旧池关闭
+        String url2 = "jdbc:h2:mem:ajjdbc_other_" + UUID.randomUUID().toString().replace("-", "") + ";DB_CLOSE_DELAY=-1";
+        try (Connection other = DriverManager.getConnection(url2, "sa", "")) {
+            manager.query(1L, new AjJdbcConnectionConfig("jdbc", H2_DRIVER, url2, "sa", ""), "select 1");
+            DruidDataSource replaced = poolOf(1L);
+            assertNotSame(old, replaced);
+            assertTrue(old.isClosed());
+            assertFalse(replaced.isClosed());
+        }
+    }
+
+    @Test
+    public void testPool_replacedWhenCredentialChanges() {
+        manager.query(1L, config(), "select 1");
+        DruidDataSource old = poolOf(1L);
+
+        // 口令变化：换池；新口令错误则连接失败，且不留下池
+        assertCode(() -> manager.query(1L,
+                new AjJdbcConnectionConfig("jdbc", H2_DRIVER, url, "sa", "changed"), "select 1"), AJ_DATA_SOURCE_CONNECTION_FAILED);
+
+        assertTrue(old.isClosed());
+        assertFalse(manager.hasPool(1L));
+    }
+
+    @Test
+    public void testRemovePool_destroysPool() {
+        manager.query(1L, config(), "select 1");
+        DruidDataSource pool = poolOf(1L);
+        assertTrue(manager.hasPool(1L));
+
+        manager.removePool(1L);
+
+        assertFalse(manager.hasPool(1L));
+        assertTrue(pool.isClosed());
+        // 之后再查会新建池
+        manager.query(1L, config(), "select 1");
+        assertNotSame(pool, poolOf(1L));
+        // 空编号、不存在的编号不报错
+        assertDoesNotThrow(() -> manager.removePool(null));
+        assertDoesNotThrow(() -> manager.removePool(999L));
+    }
+
+    @Test
+    public void testPoolSettings() {
+        manager.query(1L, config(), "select 1");
+        DruidDataSource pool = poolOf(1L);
+
+        assertEquals("aj-report-1", pool.getName());
+        // 同 AJ-Report 的 spring.druid：初始、最小空闲 50，最多 100，取连接等待 5 秒；建立物理连接的超时仍是 10 秒
+        assertEquals(50, pool.getInitialSize());
+        assertEquals(50, pool.getMinIdle());
+        assertEquals(100, pool.getMaxActive());
+        assertEquals(5000, pool.getMaxWait());
+        assertEquals(AjJdbcManager.CONNECT_TIMEOUT_MS, pool.getConnectTimeout());
+        assertEquals(50, pool.getCreateCount(), "首次取连接时建立 initialSize 个连接");
+        assertEquals(50, pool.getPoolingCount());
+        // 同 AJ-Report：默认不设只读、读超时；空闲检测语句 select 1
+        assertNull(pool.getDefaultReadOnly());
+        assertEquals(0, pool.getSocketTimeout());
+        assertFalse(pool.isTestOnBorrow());
+        assertTrue(pool.isTestWhileIdle());
+        assertEquals("select 1", pool.getValidationQuery());
+        assertEquals(60_000, pool.getTimeBetweenEvictionRunsMillis());
+        assertEquals(300_000, pool.getMinEvictableIdleTimeMillis());
+    }
+
+    @Test
+    public void testBuildValidationQuery_oracleAddsFromDual() {
+        assertEquals("select 1 FROM DUAL", AjJdbcManager.buildValidationQuery("oracle.jdbc.driver.OracleDriver"));
+        assertEquals("select 1", AjJdbcManager.buildValidationQuery("com.mysql.cj.jdbc.Driver"));
+        assertEquals("select 1", AjJdbcManager.buildValidationQuery("dm.jdbc.driver.DmDriver"));
+    }
+
+    @Test
+    public void testPoolFilters_statAndWallMounted_queriesCounted() {
+        manager.query(1L, config(), "select name from t_user where id = 1");
+        manager.query(1L, config(), "select name from t_user where id = 2");
+        DruidDataSource pool = poolOf(1L);
+
+        // 过滤器：stat（合并 SQL、慢 SQL 500 毫秒）、wall，同 AJ-Report 的 spring.druid.filters=stat,wall
+        List<Filter> filters = pool.getProxyFilters();
+        assertEquals(2, filters.size());
+        StatFilter statFilter = (StatFilter) filters.get(0);
+        assertTrue(statFilter.isMergeSql());
+        assertEquals(500, statFilter.getSlowSqlMillis());
+        assertInstanceOf(WallFilter.class, filters.get(1));
+        assertEquals("h2", ((WallFilter) filters.get(1)).getDbType());
+        // 查询统计：字面量不同的两条 SQL 合并为一条，执行 2 次
+        JdbcSqlStat sqlStat = pool.getDataSourceStat().getSqlStatMap().values().stream()
+                .filter(stat -> stat.getSql().toLowerCase().contains("from t_user")).findFirst().orElse(null);
+        assertNotNull(sqlStat, String.valueOf(pool.getDataSourceStat().getSqlStatMap().keySet()));
+        assertTrue(sqlStat.getSql().contains("?"), sqlStat.getSql());
+        assertEquals(2, sqlStat.getExecuteCount());
+        assertTrue(((WallFilter) filters.get(1)).getProvider().getCheckCount() >= 2, "wall 检查过两条查询");
+    }
+
+    @Test
+    public void testPoolFilters_wallRejectsMultiStatement_poolKept() {
+        ServiceException ex = assertCode(() -> manager.query(1L, config(), "select * from t_user; delete from t_user"), AJ_DATA_SOURCE_EXECUTE_FAILED);
+
+        // 返回固定文案：不带 Druid 的原始消息、SQL、版本号（分享页匿名可见），详情只记服务端日志
+        assertTrue(ex.getMessage().contains(AjJdbcManager.WALL_VIOLATION_MESSAGE), ex.getMessage());
+        assertFalse(ex.getMessage().contains("sql injection violation"), ex.getMessage());
+        assertFalse(ex.getMessage().contains("t_user"), ex.getMessage());
+        assertFalse(ex.getMessage().contains("druid"), ex.getMessage());
+        assertTrue(manager.hasPool(1L));
+        // 没有执行删除；正常查询照常
+        assertEquals(4, manager.query(1L, config(), "select * from t_user").size());
+    }
+
+    @Test
+    public void testBuildFilters_wallByDialect() {
+        // Druid 支持 wall 的方言：stat + wall
+        for (String jdbcUrl : Arrays.asList("jdbc:mysql://127.0.0.1:3306/db", "jdbc:oracle:thin:@//127.0.0.1:1521/orcl",
+                "jdbc:sqlserver://127.0.0.1:1433;DatabaseName=db", "jdbc:postgresql://127.0.0.1:5432/db",
+                "jdbc:opengauss://127.0.0.1:5432/db", "jdbc:h2:mem:x")) {
+            List<Filter> filters = buildFilters(jdbcUrl);
+            assertEquals(2, filters.size(), jdbcUrl);
+            assertInstanceOf(StatFilter.class, filters.get(0));
+            assertInstanceOf(WallFilter.class, filters.get(1));
+        }
+        // Druid 不支持 wall 的方言：只挂 stat，不因 dbType not support 无法取数
+        for (String jdbcUrl : Arrays.asList("jdbc:dm://127.0.0.1:5236", "jdbc:kingbase8://127.0.0.1:54321/test",
+                "jdbc:impala://127.0.0.1:21050/ods")) {
+            List<Filter> filters = buildFilters(jdbcUrl);
+            assertEquals(1, filters.size(), jdbcUrl);
+            assertInstanceOf(StatFilter.class, filters.get(0));
+        }
+    }
+
+    private static List<Filter> buildFilters(String jdbcUrl) {
+        DruidDataSource dataSource = new DruidDataSource();
+        try {
+            dataSource.setUrl(jdbcUrl);
+            return AjJdbcManager.buildFilters(dataSource);
+        } finally {
+            dataSource.close();
+        }
+    }
+
+    @Test
+    public void testQuery_poolExhausted_waitsThenFails_poolKept() throws SQLException {
+        manager.query(1L, config(), "select 1");
+        DruidDataSource pool = poolOf(1L);
+        // 占满 100 个连接
+        List<Connection> held = new ArrayList<>();
+        try {
+            for (int i = 0; i < AjJdbcManager.POOL_MAX_ACTIVE; i++) {
+                held.add(pool.getConnection());
+            }
+
+            long start = System.currentTimeMillis();
+            ServiceException ex = assertCode(() -> manager.query(1L, config(), "select * from t_user where name = 'secret'"), AJ_DATA_SOURCE_CONNECTION_FAILED);
+            long waited = System.currentTimeMillis() - start;
+
+            // 等待 maxWait（5 秒）后失败；池保留、未关闭，错误信息不带运行中的 SQL
+            assertTrue(waited >= 4500 && waited < 9000, "等待毫秒数：" + waited);
+            assertTrue(ex.getMessage().contains("连接池繁忙"), ex.getMessage());
+            assertFalse(ex.getMessage().contains("t_user"), ex.getMessage());
+            assertSame(pool, poolOf(1L));
+            assertFalse(pool.isClosed());
+        } finally {
+            for (Connection connection : held) {
+                connection.close();
+            }
+        }
+        // 连接归还后照常查询
+        assertEquals(4, manager.query(1L, config(), "select * from t_user").size());
+    }
+
+    @Test
+    public void testPoolSettings_readOnlyAndTimeoutConfigured() {
+        properties.getSql().setReadOnly(true);
+        properties.getSql().setQueryTimeoutSeconds(5);
+        manager.query(1L, config(), "select 1");
+        DruidDataSource pool = poolOf(1L);
+
+        assertEquals(Boolean.TRUE, pool.getDefaultReadOnly());
+        assertEquals(35_000, pool.getSocketTimeout());
+        // 只读模式结束后回滚、恢复自动提交，连接可继续使用
+        assertEquals(1, manager.query(1L, config(), "select 1").size());
+        assertEquals(0, pool.getActiveCount());
+    }
+
+    @Test
+    public void testQuery_defaultsLikeAj_noRowLimit() {
+        // 默认不限行数（旧默认 10000）
+        assertEquals(20000, manager.query(1L, config(), "select x from system_range(1, 20000)").size());
+    }
+
+    @Test
+    public void testDestroy_closesAllPools() {
+        manager.query(1L, config(), "select 1");
+        manager.query(2L, config(), "select 1");
+        DruidDataSource p1 = poolOf(1L);
+        DruidDataSource p2 = poolOf(2L);
+
+        manager.destroy();
+
+        assertTrue(p1.isClosed());
+        assertTrue(p2.isClosed());
+        assertFalse(manager.hasPool(1L));
+    }
+
+    // ========== 测试连接 ==========
+
+    @Test
+    public void testTestConnection_success() {
+        assertDoesNotThrow(() -> manager.testConnection(config()));
+        // 非池化：不会产生连接池
+        assertFalse(manager.hasPool(1L));
+    }
+
+    @Test
+    public void testTestConnection_wrongCredential() {
+        ServiceException ex = assertCode(() -> manager.testConnection(new AjJdbcConnectionConfig("jdbc", H2_DRIVER, url, "sa", "wrong")), AJ_DATA_SOURCE_CONNECTION_FAILED);
+
+        assertFalse(ex.getMessage().contains("wrong") && ex.getMessage().contains("password=wrong"));
+    }
+
+    @Test
+    public void testTestConnection_unreachable() {
+        assertCode(() -> manager.testConnection(
+                new AjJdbcConnectionConfig("jdbc", H2_DRIVER, "jdbc:h2:tcp://127.0.0.1:1/nodb", "sa", "")), AJ_DATA_SOURCE_CONNECTION_FAILED);
+    }
+
+    @Test
+    public void testTestConnection_driverNotInstalled() {
+        ServiceException ex = assertCode(() -> manager.testConnection(new AjJdbcConnectionConfig("jdbc", "com.nope.NoDriver", url, "sa", "")), AJ_DATA_SOURCE_CONNECTION_FAILED);
+
+        assertTrue(ex.getMessage().contains("未安装驱动"), ex.getMessage());
+    }
+
+    @Test
+    public void testTestConnection_driverRejectsUrl() {
+        // H2 驱动不认识 mysql 前缀：connect 返回 null
+        AjJdbcConnectionConfig config = new AjJdbcConnectionConfig("jdbc", H2_DRIVER, "jdbc:mysql://127.0.0.1/x", "sa", "");
+
+        ServiceException ex = assertCode(() -> manager.testConnection(config), AJ_DATA_SOURCE_CONNECTION_FAILED);
+
+        assertTrue(ex.getMessage().contains("驱动不接受该连接串"), ex.getMessage());
+    }
+
+    @Test
+    public void testTestConnection_blankUrl() {
+        assertCode(() -> manager.testConnection(new AjJdbcConnectionConfig("jdbc", H2_DRIVER, null, "sa", "")), AJ_PARAM_REQUIRED);
+    }
+
+    /**
+     * 并发探测驱动：connect 时等另一个连接也进来，证明测试连接确实是并发执行的
+     */
+    public static class ConcurrencyProbeDriver implements java.sql.Driver {
+
+        static volatile java.util.concurrent.CountDownLatch latch;
+
+        @Override
+        public Connection connect(String url, java.util.Properties info) throws SQLException {
+            latch.countDown();
+            try {
+                if (!latch.await(3, java.util.concurrent.TimeUnit.SECONDS)) {
+                    throw new SQLException("没有并发的连接请求");
+                }
+            } catch (InterruptedException ex) {
+                throw new SQLException("interrupted");
+            }
+            return null; // 不返回连接；用 isValid 之前的空检查触发异常，这里用「驱动不接受」代替
+        }
+
+        @Override
+        public boolean acceptsURL(String url) {
+            return true;
+        }
+
+        @Override
+        public java.sql.DriverPropertyInfo[] getPropertyInfo(String url, java.util.Properties info) {
+            return new java.sql.DriverPropertyInfo[0];
+        }
+
+        @Override
+        public int getMajorVersion() {
+            return 1;
+        }
+
+        @Override
+        public int getMinorVersion() {
+            return 0;
+        }
+
+        @Override
+        public boolean jdbcCompliant() {
+            return false;
+        }
+
+        @Override
+        public java.util.logging.Logger getParentLogger() {
+            return java.util.logging.Logger.getGlobal();
+        }
+
+    }
+
+    @Test
+    public void testTestConnection_runsConcurrently() throws Exception {
+        // 两个测试连接同时发起：都能进到驱动里（线程池不是只有一个工作线程）
+        ConcurrencyProbeDriver.latch = new java.util.concurrent.CountDownLatch(2);
+        AjJdbcConnectionConfig config = new AjJdbcConnectionConfig("jdbc", ConcurrencyProbeDriver.class.getName(), url, "sa", "");
+        java.util.concurrent.ExecutorService callers = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            List<java.util.concurrent.Future<String>> futures = new java.util.ArrayList<>();
+            for (int i = 0; i < 2; i++) {
+                futures.add(callers.submit(() -> {
+                    try {
+                        manager.testConnection(config);
+                        return "ok";
+                    } catch (ServiceException ex) {
+                        return ex.getMessage();
+                    }
+                }));
+            }
+            for (java.util.concurrent.Future<String> future : futures) {
+                // 驱动返回 null：「驱动不接受该连接串」；如果不是并发，则会是「没有并发的连接请求」
+                String message = future.get(20, java.util.concurrent.TimeUnit.SECONDS);
+                assertTrue(message.contains("驱动不接受该连接串"), message);
+            }
+        } finally {
+            callers.shutdownNow();
+        }
+    }
+
+    // ========== 工具 ==========
+
+    @Test
+    public void testBrief() {
+        assertEquals("root cause", AjJdbcManager.brief(new RuntimeException("outer", new SQLException("middle", new IllegalStateException("root\n  cause")))));
+        assertEquals("IllegalStateException", AjJdbcManager.brief(new IllegalStateException()));
+        assertEquals("未知错误", AjJdbcManager.brief(null));
+        String longText = AjJdbcManager.brief(new RuntimeException(StrUtil.repeat('x', 1000)));
+        assertEquals(303, longText.length()); // 300 个字符 + 省略号
+        assertTrue(longText.endsWith("..."));
+    }
+
+    @Test
+    public void testConnectionConfig_toStringHidesSecrets() {
+        AjJdbcConnectionConfig config = new AjJdbcConnectionConfig("mysql", "com.mysql.cj.jdbc.Driver", "jdbc:mysql://h/db?x=1", "root", "s3cr3t");
+
+        String text = config.toString();
+
+        assertFalse(text.contains("s3cr3t"));
+        assertFalse(text.contains("root"));
+        assertFalse(text.contains("jdbc:mysql://h"));
+        assertTrue(text.contains("mysql"));
+    }
+
+    // ========== dealResult：日期时间转成与 AJ-Report 接口输出一致的字符串 ==========
+
+    @Test
+    public void testDealResult_null() {
+        assertNull(AjJdbcManager.dealResult(null));
+    }
+
+    @Test
+    public void testDealResult_sqlDateAndTime() {
+        assertEquals("2026-11-01", AjJdbcManager.dealResult(java.sql.Date.valueOf("2026-11-01")));
+        assertEquals("09:12:00", AjJdbcManager.dealResult(java.sql.Time.valueOf("09:12:00")));
+    }
+
+    @Test
+    public void testDealResult_timestampAndUtilDate_gmt8InAnyJvmZone() {
+        // 同一绝对时刻 2024-02-29 05:06:07 UTC：同 AJ-Report 的 Jackson time-zone: GMT+8，UTC、上海两种 JVM 时区下都输出 13:06:07
+        long epochMillis = Instant.parse("2024-02-29T05:06:07.123Z").toEpochMilli();
+        TimeZone original = TimeZone.getDefault();
+        try {
+            for (String zone : new String[]{"UTC", "Asia/Shanghai"}) {
+                TimeZone.setDefault(TimeZone.getTimeZone(zone));
+                assertEquals("2024-02-29 13:06:07", AjJdbcManager.dealResult(new Timestamp(epochMillis)), zone);
+                assertEquals("2024-02-29 13:06:07", AjJdbcManager.dealResult(new Date(epochMillis)), zone);
+            }
+        } finally {
+            TimeZone.setDefault(original);
+        }
+    }
+
+    @Test
+    public void testDealResult_javaTime() {
+        // 秒为 0 时也要输出秒，与 Jackson 的 ISO 输出一致
+        assertEquals("2026-11-01T09:12:00", AjJdbcManager.dealResult(LocalDateTime.of(2026, 11, 1, 9, 12, 0)));
+        assertEquals("2026-11-01", AjJdbcManager.dealResult(LocalDate.of(2026, 11, 1)));
+        assertEquals("09:12:00", AjJdbcManager.dealResult(LocalTime.of(9, 12, 0)));
+        assertEquals("2026-11-01T09:12:00+08:00",
+                AjJdbcManager.dealResult(OffsetDateTime.of(2026, 11, 1, 9, 12, 0, 0, ZoneOffset.ofHours(8))));
+    }
+
+    @Test
+    public void testDealResult_otherTypesUnchanged() {
+        BigDecimal amount = new BigDecimal("20997.00");
+        assertSame(amount, AjJdbcManager.dealResult(amount));
+        assertEquals("华东", AjJdbcManager.dealResult("华东"));
+        assertEquals(3, AjJdbcManager.dealResult(3));
+    }
+
+}

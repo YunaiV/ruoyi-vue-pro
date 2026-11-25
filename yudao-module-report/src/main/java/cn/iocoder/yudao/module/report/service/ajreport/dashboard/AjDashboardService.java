@@ -55,7 +55,9 @@ public interface AjDashboardService {
      * 导出大屏 ZIP，并把下载次数加一
      *
      * @param reportCode  报表编码
-     * @param showDataSet 0 不含数据集（组件的 dataType 置为 staticData），其他含数据集定义
+     * @param showDataSet 导出方式，枚举 {@link cn.iocoder.yudao.module.report.enums.ajreport.dashboard.AjDashboardExportTypeEnum}：
+     *                    0 不含数据集（组件的 dataType 置为 staticData），1 或空含数据集（保留引用，不带定义），
+     *                    2 完整包（附带数据集定义 dataset.json，需要数据集查询权限）；其他取值拒绝
      * @return ZIP 内容
      */
     byte[] exportDashboard(String reportCode, Integer showDataSet);

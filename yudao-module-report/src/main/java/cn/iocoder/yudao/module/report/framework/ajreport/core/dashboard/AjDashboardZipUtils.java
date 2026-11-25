@@ -1,4 +1,4 @@
-package cn.iocoder.yudao.module.report.service.ajreport.dashboard;
+package cn.iocoder.yudao.module.report.framework.ajreport.core.dashboard;
 
 import cn.hutool.core.io.NullOutputStream;
 import cn.hutool.core.util.StrUtil;
@@ -20,7 +20,6 @@ import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionU
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_DASHBOARD_IMPORT_FILE_INVALID;
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_DASHBOARD_IMPORT_LIMIT_EXCEEDED;
 
-// TODO @AI：需要单独搞到 utils 包么？CANCEL：只服务大屏导入导出（ZIP 结构是大屏的 dashboard.json、dataset.json、image 目录，限额和条目校验也是导入专用），与 AjDashboardServiceImpl 同包、包内可见即可；挪到公共 utils 包要改成 public，没有其他使用方
 // TODO @芋艿：需要在 review 下！
 /**
  * 大屏导入导出 ZIP 的工具类：安全解包、图片类型识别
@@ -30,33 +29,33 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_DASHBOA
  *
  * @author 芋道源码
  */
-final class AjDashboardZipUtils {
+public final class AjDashboardZipUtils {
 
     /**
      * ZIP 里的大屏设计文件名
      */
-    static final String DASHBOARD_JSON = "dashboard.json";
+    public static final String DASHBOARD_JSON = "dashboard.json";
     /**
      * ZIP 里的数据集定义文件名
      */
-    static final String DATASET_JSON = "dataset.json";
+    public static final String DATASET_JSON = "dataset.json";
     /**
      * ZIP 里的图片目录名
      */
-    static final String IMAGE_DIR = "image";
+    public static final String IMAGE_DIR = "image";
 
     /**
      * 条目数上限
      */
-    static final int MAX_ENTRIES = 500;
+    public static final int MAX_ENTRIES = 500;
     /**
      * 单个条目解压后的大小上限：20 MB
      */
-    static final long MAX_ENTRY_BYTES = 20L * 1024 * 1024;
+    public static final long MAX_ENTRY_BYTES = 20L * 1024 * 1024;
     /**
      * 总解压大小上限：100 MB
      */
-    static final long MAX_TOTAL_BYTES = 100L * 1024 * 1024;
+    public static final long MAX_TOTAL_BYTES = 100L * 1024 * 1024;
 
     /**
      * 图片条目的文件名：编号 + 图片扩展名
@@ -74,7 +73,7 @@ final class AjDashboardZipUtils {
     /**
      * 解包结果；不用 record，保持 JDK 8 可编译，访问方法名同 record
      */
-    static final class ZipContent {
+    public static final class ZipContent {
 
         /**
          * dashboard.json 的内容
@@ -95,15 +94,15 @@ final class AjDashboardZipUtils {
             this.images = images;
         }
 
-        byte[] dashboardJson() {
+        public byte[] dashboardJson() {
             return dashboardJson;
         }
 
-        byte[] dataSetJson() {
+        public byte[] dataSetJson() {
             return dataSetJson;
         }
 
-        Map<String, Path> images() {
+        public Map<String, Path> images() {
             return images;
         }
 
@@ -118,7 +117,7 @@ final class AjDashboardZipUtils {
      * @param in     ZIP 内容
      * @param tmpDir 存放图片的临时目录，由调用方创建和删除
      */
-    static ZipContent unzip(InputStream in, Path tmpDir) {
+    public static ZipContent unzip(InputStream in, Path tmpDir) {
         byte[] dashboardJson = null;
         byte[] dataSetJson = null;
         Map<String, Path> images = new LinkedHashMap<>();
@@ -254,7 +253,7 @@ final class AjDashboardZipUtils {
      *
      * @return 扩展名（png、jpg、gif、bmp、webp）；不是支持的图片返回 null
      */
-    static String detectImageExt(byte[] content) {
+    public static String detectImageExt(byte[] content) {
         if (content == null || content.length < 12) {
             return null;
         }

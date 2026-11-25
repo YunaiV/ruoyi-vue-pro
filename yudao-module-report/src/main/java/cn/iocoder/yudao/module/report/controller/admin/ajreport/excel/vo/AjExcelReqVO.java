@@ -17,7 +17,7 @@ import java.util.List;
  *
  * 不同接口只取用其中一部分字段，其余忽略：
  * 1. 保存：reportCode、setCodes、setParam、content、version
- * 2. 预览、导出：reportCode、setParam（数据集编码与工作簿以库里保存的为准）、exportType（仅导出）；rowDatas 仅为兼容前端保留，不再使用
+ * 2. 预览、导出：reportCode、setParam（数据集编码与工作簿以库里保存的为准）、exportType（仅导出）；源导出时提交的 rowDatas 不再接收，按未知字段忽略
  *
  * @author 芋道源码
  */
@@ -58,9 +58,6 @@ public class AjExcelReqVO {
 
     @Schema(description = "导出类型：gaea_template_excel、gaea_template_pdf，仅导出使用", example = "gaea_template_excel")
     private String exportType;
-
-    @Schema(description = "前端当前表格数据，仅作兼容，不再使用（样式取自服务端展开后的工作簿）")
-    private String rowDatas;
 
     @AssertTrue(message = "数据集编码不能为空白，首尾不能有空白字符（含全角空格），且不能包含逗号")
     @JsonIgnore
