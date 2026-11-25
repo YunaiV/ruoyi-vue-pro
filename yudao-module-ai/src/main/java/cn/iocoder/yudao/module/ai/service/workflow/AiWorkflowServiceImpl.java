@@ -9,7 +9,6 @@ import cn.iocoder.yudao.module.ai.controller.admin.workflow.vo.AiWorkflowSaveReq
 import cn.iocoder.yudao.module.ai.controller.admin.workflow.vo.AiWorkflowTestReqVO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.workflow.AiWorkflowDO;
 import cn.iocoder.yudao.module.ai.dal.mysql.workflow.AiWorkflowMapper;
-import cn.iocoder.yudao.module.ai.service.model.AiModelService;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import dev.tinyflow.core.Tinyflow;
@@ -21,6 +20,7 @@ import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.WORKFLOW_CODE_EXISTS;
+import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.WORKFLOW_LLM_NODE_NOT_SUPPORTED;
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.WORKFLOW_NOT_EXISTS;
 
 /**
@@ -34,9 +34,6 @@ public class AiWorkflowServiceImpl implements AiWorkflowService {
 
     @Resource
     private AiWorkflowMapper workflowMapper;
-
-    @Resource
-    private AiModelService apiModelService;
 
     @Override
     public Long createWorkflow(AiWorkflowSaveReqVO createReqVO) {
@@ -124,21 +121,14 @@ public class AiWorkflowServiceImpl implements AiWorkflowService {
         // TODO @lesan：可以使用 jackson 哇？
         JSONObject json = JSONObject.parseObject(graph);
         JSONArray nodeArr = json.getJSONArray("nodes");
-        Tinyflow tinyflow = new Tinyflow(json.toJSONString());
         for (int i = 0; i < nodeArr.size(); i++) {
             JSONObject node = nodeArr.getJSONObject(i);
-            switch (node.getString("type")) {
-                case "llmNode":
-                    JSONObject data = node.getJSONObject("data");
-                    apiModelService.getLLmProvider4Tinyflow(tinyflow, data.getLong("llmId"));
-                    break;
-                case "internalNode":
-                    break;
-                default:
-                    break;
+            // 旧的 LLM 节点已断开模型桥接，直接拒绝，避免执行时缺少 LlmProvider
+            if ("llmNode".equals(node.getString("type"))) {
+                throw exception(WORKFLOW_LLM_NODE_NOT_SUPPORTED);
             }
         }
-        return tinyflow;
+        return new Tinyflow(json.toJSONString());
     }
 
 }
