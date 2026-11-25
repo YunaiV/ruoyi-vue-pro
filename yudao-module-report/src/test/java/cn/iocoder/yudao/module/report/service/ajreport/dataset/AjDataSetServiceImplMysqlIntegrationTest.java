@@ -41,9 +41,9 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceExceptionCode;
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_DATA_SOURCE_EXECUTE_FAILED;
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_DATA_SOURCE_ROWS_EXCEED;
-import static cn.iocoder.yudao.module.report.framework.ajreport.AjTestSupport.assertCode;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.when;
 
@@ -143,10 +143,13 @@ public class AjDataSetServiceImplMysqlIntegrationTest extends BaseDbUnitTest {
     @Test
     public void testWrite_defaultConfigCommitsLikeAj() throws SQLException {
         // 同源：默认不设只读，写入会提交
+        // mock 数据：创建执行存储过程的数据集（写入后查询）
         createDataSet("w_default", "CALL aj_it_write()");
 
+        // 调用
         PageResult<JSONObject> result = dataSetService.getDataSetDataPage("w_default", new HashMap<>());
 
+        // 断言：写入已提交（13 行），连接归还后 autoCommit 复原、不是只读
         assertEquals(13, result.getList().get(0).getIntValue("cnt"));
         assertEquals(13, countRows());
         assertPooledConnectionState(false);
@@ -154,17 +157,20 @@ public class AjDataSetServiceImplMysqlIntegrationTest extends BaseDbUnitTest {
 
     @Test
     public void testReadOnly_writeRejectedAndConnectionRestored() throws SQLException {
+        // 准备参数：开启 sql.read-only
         properties.getSql().setReadOnly(true);
+        // mock 数据：存储过程写入、直接 INSERT、只读查询三个数据集
         createDataSet("w_ro", "CALL aj_it_write()");
         createDataSet("w_ro_insert", "INSERT INTO aj_it_order (status, name) VALUES ('W', 'direct')");
         createDataSet("r_ro", "select count(*) as cnt from aj_it_order");
 
+        // 调用，并断言异常
         // 只读事务内写入：MySQL 1792 Cannot execute statement in a READ ONLY transaction
-        ServiceException ex = assertCode(() -> dataSetService.getDataSetDataPage("w_ro", new HashMap<>()), AJ_DATA_SOURCE_EXECUTE_FAILED);
+        ServiceException ex = assertServiceExceptionCode(() -> dataSetService.getDataSetDataPage("w_ro", new HashMap<>()), AJ_DATA_SOURCE_EXECUTE_FAILED);
         assertTrue(ex.getMessage().toUpperCase(Locale.ROOT).contains("READ ONLY"), ex.getMessage());
         assertEquals(12, countRows(), "写入被拒绝，没有数据变化");
         // 直接的写语句同样不会生效
-        assertCode(() -> dataSetService.getDataSetDataPage("w_ro_insert", new HashMap<>()), AJ_DATA_SOURCE_EXECUTE_FAILED);
+        assertServiceExceptionCode(() -> dataSetService.getDataSetDataPage("w_ro_insert", new HashMap<>()), AJ_DATA_SOURCE_EXECUTE_FAILED);
         assertEquals(12, countRows());
         // 失败后连接归还：autoCommit 复原为 true，只读保持连接池默认值；同一连接池继续可查询
         assertPooledConnectionState(true);
@@ -178,15 +184,19 @@ public class AjDataSetServiceImplMysqlIntegrationTest extends BaseDbUnitTest {
 
     @Test
     public void testMaxRows_mysqlSelectLimitRestored() throws SQLException {
+        // 准备参数：sql.max-rows 设为 3
         properties.getSql().setMaxRows(3);
+        // mock 数据：查全表（12 行）和只查 3 行的两个数据集
         createDataSet("all_rows", "select id from aj_it_order order by id");
         createDataSet("three_rows", "select id from aj_it_order where id <= 3 order by id");
 
-        assertCode(() -> dataSetService.getDataSetDataPage("all_rows", new HashMap<>()), AJ_DATA_SOURCE_ROWS_EXCEED);
+        // 调用，并断言：超过上限抛异常，刚好 3 行正常返回
+        assertServiceExceptionCode(() -> dataSetService.getDataSetDataPage("all_rows", new HashMap<>()), AJ_DATA_SOURCE_ROWS_EXCEED);
         assertEquals(3, dataSetService.getDataSetDataPage("three_rows", new HashMap<>()).getList().size());
         // 驱动的 setMaxRows 通过 SQL_SELECT_LIMIT 实现：归还前已复原
         assertEquals(SELECT_LIMIT_DEFAULT, pooledSelectLimit());
 
+        // 调用，并断言
         // 关闭限制后，同一个物理连接查询返回全部数据（未复原时只会返回 4 行）
         properties.getSql().setMaxRows(0);
         assertEquals(12, dataSetService.getDataSetDataPage("all_rows", new HashMap<>()).getList().size());
@@ -198,14 +208,18 @@ public class AjDataSetServiceImplMysqlIntegrationTest extends BaseDbUnitTest {
 
     @Test
     public void testPaging_mysql() {
+        // mock 数据：创建带 status 占位符的数据集
         createDataSet("paged", "select id, status from aj_it_order where status = '${status}' order by id");
+        // 准备参数：status=A，第 2 页，每页 3 条
         Map<String, Object> context = new HashMap<>();
         context.put("status", "A");
         context.put("pageNo", 2);
         context.put("pageSize", 3);
 
+        // 调用
         PageResult<JSONObject> result = dataSetService.getDataSetDataPage("paged", context);
 
+        // 断言：满足条件共 8 行，当页 3 行
         assertEquals(8L, result.getTotal());
         List<JSONObject> rows = result.getList();
         assertEquals(3, rows.size());
@@ -216,6 +230,7 @@ public class AjDataSetServiceImplMysqlIntegrationTest extends BaseDbUnitTest {
     @Test
     public void testDefinitionRoundTrip_pagingOnMysql() {
         // 新键名的定义导出、删除、再导入后，按 pageNo、pageSize 在真实 MySQL 上分页取数
+        // mock 数据：创建带 status、pageNo、pageSize 三个参数的关闭状态数据集
         AjDataSetSaveReqVO reqVO = new AjDataSetSaveReqVO();
         reqVO.setCode("rt_paged").setName("往返").setType("sql").setSourceCode(SOURCE_CODE)
                 .setQuery("select id from aj_it_order where status = '${status}' order by id")
@@ -225,22 +240,28 @@ public class AjDataSetServiceImplMysqlIntegrationTest extends BaseDbUnitTest {
                         new AjDataSetSaveReqVO.Param().setName("pageNo").setSampleValue("2"),
                         new AjDataSetSaveReqVO.Param().setName("pageSize").setSampleValue("3")));
         Long id = dataSetService.createDataSet(reqVO);
+        // 调用：导出数据集定义
         List<AjDataSetDefinitionBO> definitions = dataSetService.exportDataSetDefinitionList(Collections.singletonList("rt_paged"));
         AjDataSetDefinitionBO definition = definitions.get(0);
+        // 断言：导出的定义保留参数名、顺序、必填和排序
         assertEquals("rt_paged", definition.getCode());
         assertEquals(Arrays.asList("status", "pageNo", "pageSize"), definition.getDataSetParams().stream()
                 .map(AjDataSetDefinitionBO.Param::getName).collect(Collectors.toList()));
         assertFalse(definition.getDataSetParams().get(0).getRequired());
         assertEquals(3, definition.getDataSetParams().get(2).getSort());
+        // 调用：删除原数据集，再导入导出的定义
         dataSetService.deleteDataSet(id);
 
         dataSetService.importDataSetDefinitionList(definitions);
 
+        // 断言：再次导出的定义与原定义一致
         assertEquals(definitions, dataSetService.exportDataSetDefinitionList(Collections.singletonList("rt_paged")));
+        // 准备参数：status=A，第 2 页，每页 3 条
         Map<String, Object> context = new HashMap<>();
         context.put("status", "A");
         context.put("pageNo", 2);
         context.put("pageSize", 3);
+        // 调用，并断言：total 为 8，当页 id 为 5、7、8
         PageResult<JSONObject> result = dataSetService.getDataSetDataPage("rt_paged", context);
         assertEquals(8L, result.getTotal());
         assertEquals(Arrays.asList(5, 7, 8), result.getList().stream().map(row -> row.getIntValue("id"))

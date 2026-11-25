@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.report.controller.admin.ajreport.share;
 
 import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.framework.common.biz.infra.logger.ApiErrorLogCommonApi;
 import cn.iocoder.yudao.framework.common.biz.system.oauth2.OAuth2TokenCommonApi;
 import cn.iocoder.yudao.framework.common.util.http.HttpUtils;
 import cn.iocoder.yudao.framework.security.config.SecurityProperties;
@@ -33,6 +34,7 @@ import cn.iocoder.yudao.module.report.service.ajreport.share.AjShareAccessServic
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONObject;
 import jakarta.servlet.Filter;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
@@ -61,6 +63,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import static cn.iocoder.yudao.framework.common.exception.enums.GlobalErrorCodeConstants.BAD_REQUEST;
 import static cn.iocoder.yudao.framework.common.exception.enums.GlobalErrorCodeConstants.UNAUTHORIZED;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
@@ -68,10 +71,10 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_SHARE_L
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
  * {@link AjShareAccessController} 的单元测试
@@ -81,7 +84,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 令牌本身（签名、过期、撤销、报表重建）见 AjShareAccessServiceImplTest，真实取数链路见 AjShareExcelChainIntegrationTest
  *
  * HTTP 用例挂上宿主真实的过滤链：YudaoWebSecurityConfigurerAdapter（@PermitAll 免登录）、TenantSecurityWebFilter（@TenantIgnore 免租户）
- * 和 /admin-api 前缀，验证不带登录令牌、不带租户头的请求能进入匿名接口，同样的请求访问管理端分享接口被拒绝；请求体按 @Valid 校验
+ * 和 /admin-api 前缀，异常同样交给宿主 GlobalExceptionHandler 转成 CommonResult；验证不带登录令牌、不带租户头的请求能进入匿名接口，
+ * 同样的请求访问管理端分享接口被拒绝；请求体按 @Valid 校验；缺少访问令牌时由令牌校验拒绝
  *
  * @author 芋道源码
  */
@@ -109,9 +113,19 @@ public class AjShareAccessControllerTest extends BaseMockitoUnitTest {
      */
     private final List<Long> tenantIdsInGate = new ArrayList<>();
 
+    /**
+     * HTTP 用例手工创建的 Spring 上下文，用例结束后关闭
+     */
+    private final List<GenericWebApplicationContext> contexts = new ArrayList<>();
+
     @BeforeEach
     public void setUp() {
         properties.setAllowedTenantId(ALLOWED_TENANT_ID);
+    }
+
+    @AfterEach
+    public void tearDown() {
+        contexts.forEach(GenericWebApplicationContext::close);
     }
 
     // ========== 接口方法 ==========
@@ -119,14 +133,17 @@ public class AjShareAccessControllerTest extends BaseMockitoUnitTest {
     @Test
     public void testExcel_invalidToken_rejectedBeforeContent() {
         // 令牌无效、过期，或分享已撤销、已过期：统一“链接已失效”，不查内容、不取数、不写文件
+        // mock 方法：令牌校验一律抛出链接失效异常
         when(shareAccessService.validateAccess(any(), eq("excel"))).thenThrow(exception(AJ_SHARE_LINK_INVALID));
         MockHttpServletResponse response = new MockHttpServletResponse();
 
+        // 调用，并断言异常：导出、详情、预览三个接口（含令牌为空）均被拒绝
         assertServiceException(() -> controller.exportExcel("bad-token", exportReq(), response), AJ_SHARE_LINK_INVALID);
         assertServiceException(() -> controller.exportExcel(null, exportReq(), response), AJ_SHARE_LINK_INVALID);
         assertServiceException(() -> controller.getExcel("bad-token"), AJ_SHARE_LINK_INVALID);
         assertServiceException(() -> controller.previewExcel("bad-token", exportReq()), AJ_SHARE_LINK_INVALID);
 
+        // 断言：没有查内容，也没有写文件
         verifyNoInteractions(excelService, reportService);
         assertEquals(0, response.getContentAsByteArray().length);
         assertNull(response.getHeader("Content-Disposition"));
@@ -134,12 +151,14 @@ public class AjShareAccessControllerTest extends BaseMockitoUnitTest {
 
     @Test
     public void testExportExcel_validToken() throws Exception {
+        // mock 方法：令牌有效，导出返回预置的文件
         mockValidToken("good-token");
         when(excelService.exportExcelForShare("xls", "{\"sales\":{\"year\":\"2026\"}}", "gaea_template_excel"))
                 .thenReturn(new AjExcelExportBO("销售报表.xlsx", new byte[]{1, 2},
                         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
         MockHttpServletResponse response = new MockHttpServletResponse();
 
+        // 调用
         controller.exportExcel("good-token", exportReq(), response);
 
         // 报表编码只取自令牌对应的分享记录（请求体没有、也不接受报表编码）；在允许的租户下执行
@@ -153,6 +172,7 @@ public class AjShareAccessControllerTest extends BaseMockitoUnitTest {
 
     @Test
     public void testGetAndPreviewExcel_validToken() {
+        // mock 方法：令牌有效，已保存的 Excel 与共用的预览结果
         mockValidToken("good-token");
         mockSavedExcel();
         when(excelService.previewExcelForShare("xls", null)).thenReturn(adminPreview());
@@ -179,9 +199,11 @@ public class AjShareAccessControllerTest extends BaseMockitoUnitTest {
 
     @Test
     public void testHttp_anonymousOnlyShareAccess() throws Exception {
+        // mock 方法：令牌有效、已保存的 Excel，验码返回令牌
         mockValidToken("good-token");
         mockSavedExcel();
         when(shareAccessService.verify(any())).thenReturn(new AjShareVerifyRespVO("token", 900));
+        // 准备参数：挂载宿主过滤链的 MockMvc（默认配置）
         MockMvc mvc = buildMockMvc(null);
 
         // 不带登录令牌、租户头：匿名接口放行，交给访问令牌校验；响应只有公开字段，不含编号、版本号、审计时间
@@ -200,35 +222,47 @@ public class AjShareAccessControllerTest extends BaseMockitoUnitTest {
 
     @Test
     public void testHttp_requestValidation() throws Exception {
+        // 准备参数：挂载宿主过滤链的 MockMvc（默认配置）
         MockMvc mvc = buildMockMvc(null);
 
         // 分享编码为空、查询参数超长：按 @Valid 拒绝，不进入令牌校验和取数
-        mvc.perform(post(API_PREFIX + "/verify").contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"\"}"))
-                .andExpect(status().isBadRequest());
+        JSONObject verify = perform(mvc, post(API_PREFIX + "/verify").contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"\"}"));
+        assertEquals(BAD_REQUEST.getCode().intValue(), verify.getIntValue("code"), verify.toJSONString());
+        assertTrue(verify.getString("msg").contains("分享编码不能为空"), verify.toJSONString());
         String longParam = "{\"setParam\":\"" + StrUtil.repeat('a', 8193) + "\"}";
-        mvc.perform(post(API_PREFIX + "/excel-preview").header("Aj-Share-Token", "good-token")
-                .contentType(MediaType.APPLICATION_JSON).content(longParam)).andExpect(status().isBadRequest());
-        mvc.perform(post(API_PREFIX + "/excel-export").header("Aj-Share-Token", "good-token")
-                .contentType(MediaType.APPLICATION_JSON).content(longParam)).andExpect(status().isBadRequest());
+        for (String path : Arrays.asList("/excel-preview", "/excel-export")) {
+            JSONObject result = perform(mvc, post(API_PREFIX + path).header("Aj-Share-Token", "good-token")
+                    .contentType(MediaType.APPLICATION_JSON).content(longParam));
+            assertEquals(BAD_REQUEST.getCode().intValue(), result.getIntValue("code"), result.toJSONString());
+            assertTrue(result.getString("msg").contains("查询参数长度不能超过 8192"), result.toJSONString());
+        }
 
+        // 断言：校验失败的请求没有进入业务服务
         verifyNoInteractions(shareAccessService, excelService);
     }
 
     @Test
     public void testHttp_tokenHeaderFromConfig() throws Exception {
-        // 请求头名取自配置 yudao.report.ajreport.share.token-header：不配置时是前端使用的 Aj-Share-Token
-        when(shareAccessService.validateAccess(any(), eq("excel"))).thenReturn(new AjShareDO().setCode("code1").setReportCode("xls"));
+        // 准备参数：没有令牌时令牌校验拒绝；请求头名取自配置 yudao.report.ajreport.share.token-header，不配置时是前端使用的 Aj-Share-Token
+        when(shareAccessService.validateAccess(isNull(), eq("excel"))).thenThrow(exception(AJ_SHARE_LINK_INVALID));
+        // mock 方法：默认令牌和自定义令牌均校验通过
+        mockValidToken("good-token");
+        mockValidToken("custom-token");
         MockMvc defaultMvc = buildMockMvc(null);
-        defaultMvc.perform(get(API_PREFIX + "/excel").header("Aj-Share-Token", "good-token")).andExpect(status().isOk());
+
+        // 没有请求头：令牌为空，交给令牌校验拒绝，不查内容
+        JSONObject missing = perform(defaultMvc, get(API_PREFIX + "/excel"));
+        assertEquals(AJ_SHARE_LINK_INVALID.getCode().intValue(), missing.getIntValue("code"), missing.toJSONString());
+        verifyNoInteractions(excelService, reportService);
+        // 默认请求头
+        // 调用，并断言：默认请求头携带令牌时通过
+        assertEquals(0, perform(defaultMvc, get(API_PREFIX + "/excel").header("Aj-Share-Token", "good-token")).getIntValue("code"));
         verify(shareAccessService).validateAccess("good-token", "excel");
-        // 没有请求头：令牌为空，交给令牌校验按无效处理，不放宽
-        defaultMvc.perform(get(API_PREFIX + "/excel")).andExpect(status().isOk());
-        verify(shareAccessService).validateAccess(null, "excel");
 
         // 配置了其他请求头：按配置的请求头取令牌，默认请求头不再生效
         MockMvc customMvc = buildMockMvc("X-Share-Token");
-        customMvc.perform(get(API_PREFIX + "/excel").header("X-Share-Token", "custom-token")
-                .header("Aj-Share-Token", "ignored")).andExpect(status().isOk());
+        assertEquals(0, perform(customMvc, get(API_PREFIX + "/excel").header("X-Share-Token", "custom-token")
+                .header("Aj-Share-Token", "ignored")).getIntValue("code"));
         verify(shareAccessService).validateAccess("custom-token", "excel");
         verify(shareAccessService, never()).validateAccess("ignored", "excel");
     }
@@ -280,8 +314,7 @@ public class AjShareAccessControllerTest extends BaseMockitoUnitTest {
     }
 
     private static JSONObject perform(MockMvc mvc, RequestBuilder request) throws Exception {
-        String body = mvc.perform(request).andExpect(status().isOk()).andReturn().getResponse()
-                .getContentAsString(StandardCharsets.UTF_8);
+        String body = mvc.perform(request).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         return JSON.parseObject(body);
     }
 
@@ -299,9 +332,10 @@ public class AjShareAccessControllerTest extends BaseMockitoUnitTest {
         AnnotationConfigUtils.registerAnnotationConfigProcessors(context);
         WebProperties webProperties = new WebProperties();
         SecurityProperties securityProperties = new SecurityProperties();
-        GlobalExceptionHandler globalExceptionHandler = mock(GlobalExceptionHandler.class);
+        GlobalExceptionHandler globalExceptionHandler = new GlobalExceptionHandler("test", mock(ApiErrorLogCommonApi.class));
         context.registerBean(WebProperties.class, () -> webProperties);
         context.registerBean(SecurityProperties.class, () -> securityProperties);
+        context.registerBean(GlobalExceptionHandler.class, () -> globalExceptionHandler);
         context.registerBean(AuthenticationEntryPointImpl.class);
         context.registerBean(AccessDeniedHandlerImpl.class);
         context.registerBean(TokenAuthenticationFilter.class, () -> new TokenAuthenticationFilter(securityProperties,
@@ -313,6 +347,7 @@ public class AjShareAccessControllerTest extends BaseMockitoUnitTest {
         context.getBeanFactory().registerSingleton("ajShareAccessController", controller);
         context.getBeanFactory().registerSingleton("ajShareController", new AjShareController());
         context.refresh();
+        contexts.add(context);
         // 租户校验过滤器：忽略租户的地址由宿主按 @TenantIgnore 收集
         YudaoTenantAutoConfiguration tenantConfiguration = new YudaoTenantAutoConfiguration();
         context.getAutowireCapableBeanFactory().autowireBean(tenantConfiguration);

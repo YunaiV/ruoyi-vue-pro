@@ -154,10 +154,14 @@ public class AjXlsPdfWriterTest {
 
     @Test
     public void testWrite_chineseTextNumbersFontEmbeddedAndFirstSheetOnly() throws IOException {
+        // 准备参数：取本机可用的中文字体（没有则跳过）
         AjPdfSystemFontFinder finder = requireSystemFont();
+        // 准备参数：5 行数据的报表，另带第二个工作表
         try (XSSFWorkbook wb = workbook(reportJson(5, 0))) {
+            // 调用：写出 PDF（不配置字体路径，用系统字体）
             byte[] pdf = AjXlsPdfWriter.write(wb, null, finder);
 
+            // 断言：是 PDF，文本与数字格式正确，只转第一个工作表，字体以子集形式嵌入
             assertTrue(new String(pdf, 0, 5).startsWith("%PDF"));
             try (PDDocument document = Loader.loadPDF(pdf)) {
                 assertTrue(document.getNumberOfPages() >= 1);
@@ -189,11 +193,14 @@ public class AjXlsPdfWriterTest {
 
     @Test
     public void testWrite_manyRows_paginatesAndMergedCellTextAppearsOnce() throws IOException {
+        // 准备参数：取本机可用的中文字体（没有则跳过）
         AjPdfSystemFontFinder finder = requireSystemFont();
         // 120 行数据，“分组”列纵向合并 120 行，跨越多页
         try (XSSFWorkbook wb = workbook(reportJson(120, 0))) {
+            // 调用：写出 PDF
             byte[] pdf = AjXlsPdfWriter.write(wb, null, finder);
 
+            // 断言：分成多页且均为 A4 纵向，首末行都在，合并单元格的文本只出现一次
             try (PDDocument document = Loader.loadPDF(pdf)) {
                 assertTrue(document.getNumberOfPages() >= 3, "页数：" + document.getNumberOfPages());
                 document.getPages().forEach(AjXlsPdfWriterTest::assertA4Portrait);
@@ -212,12 +219,16 @@ public class AjXlsPdfWriterTest {
      */
     @Test
     public void testWrite_wideTable_a4PortraitEqualColumnsAndMergeNotExpanded() throws IOException {
+        // 准备参数：取本机可用的中文字体（没有则跳过）
         AjPdfSystemFontFinder finder = requireSystemFont();
         // 3 + 10 列，列宽合计远大于纵向 A4 的可用宽度
         try (XSSFWorkbook wb = workbook(reportJson(3, 10))) {
+            // 断言：源工作簿首行只有 A1 一个单元格（稀疏首行）
             assertEquals(1, wb.getSheetAt(0).getRow(0).getLastCellNum());
+            // 调用：写出 PDF
             byte[] pdf = AjXlsPdfWriter.write(wb, null, finder);
             try (PDDocument document = Loader.loadPDF(pdf)) {
+                // 断言：单页 A4 纵向，13 列等宽，标题合并未展开
                 assertEquals(1, document.getNumberOfPages());
                 assertA4Portrait(document.getPage(0));
                 List<TextPosition> glyphs = glyphs(document);
@@ -240,23 +251,28 @@ public class AjXlsPdfWriterTest {
      */
     @Test
     public void testWrite_alignmentAndDefaultFontSize_sameAsSource() throws IOException {
+        // 准备参数：取本机可用的中文字体（没有则跳过）
         AjPdfSystemFontFinder finder = requireSystemFont();
+        // 准备参数：靠左、靠右、未设置对齐、居中且 12 号字的四个单元格
         String json = "[{\"name\":\"s\",\"celldata\":["
                 + "{\"r\":0,\"c\":0,\"v\":{\"v\":\"靠左\",\"ht\":1}},"
                 + "{\"r\":0,\"c\":1,\"v\":{\"v\":\"靠右\",\"ht\":2}},"
                 + "{\"r\":0,\"c\":2,\"v\":{\"v\":\"默认\"}},"
                 + "{\"r\":0,\"c\":3,\"v\":{\"v\":\"居中\",\"ht\":0,\"fs\":12}}]}]";
         try (XSSFWorkbook wb = workbook(json)) {
+            // 调用：写出 PDF
             byte[] pdf = AjXlsPdfWriter.write(wb, null, finder);
             try (PDDocument document = Loader.loadPDF(pdf)) {
                 List<TextPosition> glyphs = glyphs(document);
                 float w = (PDRectangle.A4.getWidth() - 72) / 4;
+                // 断言：各单元格按对齐方式落在对应位置，默认居中
                 assertEquals(36 + 2, span(glyphs, "靠左")[0], 0.5f);
                 assertEquals(36 + 2 * w - 2, span(glyphs, "靠右")[1], 0.5f);
                 float[] center = span(glyphs, "默认");
                 assertEquals(36 + 2.5f * w, (center[0] + center[1]) / 2, 0.5f);
                 center = span(glyphs, "居中");
                 assertEquals(36 + 3.5f * w, (center[0] + center[1]) / 2, 0.5f);
+                // 断言：未设置字号为 10pt，设置了 fs 的为 12pt
                 assertEquals(10f, find(glyphs, "默认").get(0).getFontSizeInPt(), 0.01);
                 assertEquals(12f, find(glyphs, "居中").get(0).getFontSizeInPt(), 0.01);
                 // 行高按内容：12pt 一行 + 上下内边距 2pt，垂直居中；10pt 的单元格在 16pt 高的行里居中
@@ -264,6 +280,7 @@ public class AjXlsPdfWriterTest {
                 assertEquals(36 + 3 + 10, find(glyphs, "默认").get(0).getYDirAdj(), 0.5f);
             }
         }
+        // 断言：同一数据导出的 xlsx 不受影响，默认左对齐、POI 默认字号
         try (XSSFWorkbook xlsx = AjXlsExportUtil.buildWorkbook(sheets(json))) {
             Cell cell = xlsx.getSheetAt(0).getRow(0).getCell(2);
             assertEquals(HorizontalAlignment.LEFT, cell.getCellStyle().getAlignment());
@@ -276,11 +293,15 @@ public class AjXlsPdfWriterTest {
      */
     @Test
     public void testWrite_firstRowMissingAndEmptyRows_keepsRows() throws IOException {
+        // 准备参数：取本机可用的中文字体（没有则跳过）
         AjPdfSystemFontFinder finder = requireSystemFont();
+        // 准备参数：只有第 3 行 B 列有内容，第一行不存在、中间有空行
         String json = "[{\"name\":\"s\",\"celldata\":[{\"r\":2,\"c\":1,\"v\":{\"v\":\"第三行\"}}]}]";
         try (XSSFWorkbook wb = workbook(json)) {
+            // 调用：写出 PDF
             byte[] pdf = AjXlsPdfWriter.write(wb, null, finder);
             try (PDDocument document = Loader.loadPDF(pdf)) {
+                // 断言：不报错，单页；空行保留默认高度，文字的纵向与 B 列居中位置正确
                 assertEquals(1, document.getNumberOfPages());
                 TextPosition first = find(glyphs(document), "第三行").get(0);
                 assertEquals(36 + 14 * 2 + 12, first.getYDirAdj(), 0.5f);
@@ -293,10 +314,14 @@ public class AjXlsPdfWriterTest {
 
     @Test
     public void testWrite_emptyWorkbook_producesOnePage() throws IOException {
+        // 准备参数：取本机可用的中文字体（没有则跳过）
         AjPdfSystemFontFinder finder = requireSystemFont();
+        // 准备参数：只有名称、没有数据的工作表
         try (XSSFWorkbook wb = workbook("[{\"name\":\"空\"}]")) {
+            // 调用：写出 PDF
             byte[] pdf = AjXlsPdfWriter.write(wb, null, finder);
             try (PDDocument document = Loader.loadPDF(pdf)) {
+                // 断言：仍生成一页 A4 纵向
                 assertEquals(1, document.getNumberOfPages());
                 assertA4Portrait(document.getPage(0));
             }
@@ -305,14 +330,18 @@ public class AjXlsPdfWriterTest {
 
     @Test
     public void testWrite_formulaIsEvaluated_andUnsupportedCharsDoNotFail() throws IOException {
+        // 准备参数：取本机可用的中文字体（没有则跳过）
         AjPdfSystemFontFinder finder = requireSystemFont();
+        // 准备参数：两个数字加 SUM 公式，另有含控制符、零宽字符、表情的文本
         String json = "[{\"name\":\"s\",\"celldata\":["
                 + "{\"r\":0,\"c\":0,\"v\":{\"v\":10,\"ct\":{\"fa\":\"General\",\"t\":\"n\"}}},"
                 + "{\"r\":1,\"c\":0,\"v\":{\"v\":32,\"ct\":{\"fa\":\"General\",\"t\":\"n\"}}},"
                 + "{\"r\":2,\"c\":0,\"v\":{\"v\":\"\",\"f\":\"=SUM(A1:A2)\",\"ct\":{\"fa\":\"General\",\"t\":\"n\"}}},"
                 + "{\"r\":3,\"c\":0,\"v\":{\"v\":\"含控制符\\u0001和\\u200b零宽，以及表情😀\"}}]}]";
         try (XSSFWorkbook wb = workbook(json)) {
+            // 调用：写出 PDF 并提取文本
             String text = text(AjXlsPdfWriter.write(wb, null, finder));
+            // 断言：公式被计算，含不支持字符的文本照常输出
             assertTrue(text.contains("42"), text); // 公式 SUM 的计算结果
             assertTrue(text.contains("含控制符"), text);
         }
@@ -320,10 +349,13 @@ public class AjXlsPdfWriterTest {
 
     @Test
     public void testWrite_noCellLimit_rendersAllRows() throws IOException {
+        // 准备参数：取本机可用的中文字体（没有则跳过）
         AjPdfSystemFontFinder finder = requireSystemFont();
         // 同源，不限制行数、单元格数
         try (XSSFWorkbook wb = workbook(reportJson(50, 0))) {
+            // 调用：写出 PDF 并提取文本
             String text = text(AjXlsPdfWriter.write(wb, null, finder));
+            // 断言：50 行全部渲染
             assertTrue(text.contains("员工1号") && text.contains("员工50号"), text);
         }
     }
@@ -334,21 +366,26 @@ public class AjXlsPdfWriterTest {
     public void testLoad_noFontAnywhere_throwsFontNotFound() throws IOException {
         // 配置的字体文件不存在，系统探测也返回空：明确的错误码（不依赖本机字体）
         try (XSSFWorkbook wb = workbook(reportJson(2, 0))) {
+            // 调用，并断言异常：配置路径不存在，以及不配置路径且系统探测为空
             assertServiceException(() -> AjXlsPdfWriter.write(wb, "/no/such/dir/missing-font.ttf", Collections::emptyList),
                     AJ_EXCEL_PDF_FONT_NOT_FOUND);
             assertServiceException(() -> AjXlsPdfWriter.write(wb, null, Collections::emptyList),
                     AJ_EXCEL_PDF_FONT_NOT_FOUND);
         }
+        // 断言：错误信息提示配置项名称
         assertTrue(AJ_EXCEL_PDF_FONT_NOT_FOUND.getMsg().contains("yudao.report.ajreport.excel.pdf-font-path"));
     }
 
     @Test
     public void testLoad_configuredFileIsNotAFont_throwsFontInvalid(@TempDir File dir) throws IOException {
+        // 准备参数：内容不是字体的 .ttf 文件
         File fake = new File(dir, "fake.ttf");
         Files.write(fake.toPath(), "this is not a font".getBytes());
         try (PDDocument document = new PDDocument()) {
+            // 调用，并断言异常
             ServiceException ex = assertThrows(ServiceException.class,
                     () -> AjPdfFontLoader.load(document, fake.getPath(), Collections::emptyList));
+            // 断言：错误码为字体无效，错误信息含文件名
             assertEquals(AJ_EXCEL_PDF_FONT_INVALID.getCode(), ex.getCode());
             assertTrue(ex.getMessage().contains("fake.ttf"), ex.getMessage());
         }
@@ -356,11 +393,15 @@ public class AjXlsPdfWriterTest {
 
     @Test
     public void testLoad_configuredFontWinsOverSystemFonts() throws IOException {
+        // 准备参数：取本机可用的中文字体（没有则跳过）
         AjPdfSystemFontFinder finder = requireSystemFont();
+        // 准备参数：取探测到的第一个字体文件作为配置路径
         File font = finder.find().get(0);
         // 系统探测返回空，只靠配置路径
+        // 调用：加载字体
         try (PDDocument document = new PDDocument();
              AjPdfFont loaded = AjPdfFontLoader.load(document, font.getPath(), Collections::emptyList)) {
+            // 断言：字体描述以配置路径开头，且含中文字形
             assertTrue(loaded.getDescription().startsWith(font.getPath()), loaded.getDescription());
             assertTrue(loaded.hasGlyph('中'));
         }

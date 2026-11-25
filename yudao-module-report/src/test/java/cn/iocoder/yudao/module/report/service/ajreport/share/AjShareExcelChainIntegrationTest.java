@@ -17,7 +17,6 @@ import cn.iocoder.yudao.module.report.dal.mysql.ajreport.excel.AjExcelMapper;
 import cn.iocoder.yudao.module.report.dal.mysql.ajreport.report.AjReportMapper;
 import cn.iocoder.yudao.module.report.dal.mysql.ajreport.share.AjShareMapper;
 import cn.iocoder.yudao.module.report.dal.redis.ajreport.AjShareVerifyRedisDAO;
-import cn.iocoder.yudao.module.report.framework.ajreport.AjTestSupport;
 import cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperties;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.http.AjHttpExecutor;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.jdbc.AjJdbcConnectionConfig;
@@ -56,10 +55,11 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceExceptionCode;
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_DATA_SET_PARAM_VERIFY_FAILED;
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_DATA_SOURCE_EXECUTE_FAILED;
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_SHARE_LINK_INVALID;
-import static cn.iocoder.yudao.module.report.framework.ajreport.AjTestSupport.assertCode;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
@@ -135,7 +135,7 @@ public class AjShareExcelChainIntegrationTest extends BaseDbUnitTest {
         when(dataSourceService.getRequiredDataSourceByCode(SOURCE_CODE)).thenReturn(source);
         when(dataSourceService.resolveJdbcConfig(source)).thenReturn(
                 new AjJdbcConnectionConfig("mysql", "org.h2.Driver", EXT_URL, "sa", ""));
-        // 设计阶段由管理员创建数据集（含 JS 校验需要脚本权限）；匿名访问阶段不登录
+        // 设计阶段创建数据集（含 JS 校验需要脚本权限），由权限 mock 放行；全程不登录，与匿名访问一致
         when(securityFrameworkService.hasPermission(anyString())).thenReturn(true);
         lenient().when(stringRedisTemplate.opsForValue()).thenReturn(mock(org.springframework.data.redis.core.ValueOperations.class));
 
@@ -153,15 +153,17 @@ public class AjShareExcelChainIntegrationTest extends BaseDbUnitTest {
              Statement statement = connection.createStatement()) {
             statement.execute("DROP TABLE IF EXISTS biz_sales");
         }
-        AjTestSupport.logout();
     }
 
     @Test
     public void testPreview_requestParamReachesSql() {
+        // 准备参数：校验口令，取得访问令牌
         String token = verify("share_chain", "abcd");
 
+        // 调用：请求参数覆盖保存的 setParam
         AjShareExcelRespVO preview = controller.previewExcel(token, excelReq("{\"sales\":{\"yr\":\"2025\"}}", null)).getData();
 
+        // 断言：请求参数 yr=2025 进入了 SQL，只查到 2025 年的行
         List<String> names = column(preview, 0);
         assertEquals(Collections.singletonList("赵六"), names);
         assertEquals(Collections.singletonList("999"), column(preview, 1));
@@ -171,32 +173,41 @@ public class AjShareExcelChainIntegrationTest extends BaseDbUnitTest {
 
     @Test
     public void testPreview_blankParamUsesSavedParam() {
+        // 准备参数：校验口令，取得访问令牌
         String token = verify("share_chain", "abcd");
 
+        // 调用：不传 setParam
         AjShareExcelRespVO preview = controller.previewExcel(token, null).getData();
 
+        // 断言
         assertEquals(java.util.Arrays.asList("张三", "李四", "王五"), column(preview, 0)); // 保存的 setParam：yr=2024
         assertEquals(0, preview.getTotal()); // 同源 total 固定为 0
     }
 
     @Test
     public void testPreview_injectionRejectedByJsVerification() {
+        // 准备参数：校验口令，取得访问令牌
         String token = verify("share_chain", "abcd");
 
-        assertCode(() -> controller.previewExcel(token,
+        // 调用，并断言异常：含注入的参数被 JS 校验拒绝
+        assertServiceException(() -> controller.previewExcel(token,
                 excelReq("{\"sales\":{\"yr\":\"2024' or '1'='1\"}}", null)), AJ_DATA_SET_PARAM_VERIFY_FAILED);
     }
 
     @Test
     public void testPreview_withoutVerification_paramIsTextSubstituted() {
+        // 准备参数
         // 同源：参数直接文本替换，不做转义，参数可以改变语句结构；匿名分享的数据集需要靠 JS 校验约束参数
         String token = verify("share_raw", null);
 
+        // 调用：参数被直接替换进 SQL
         AjShareExcelRespVO preview = controller.previewExcel(token, excelReq("{\"sales_raw\":{\"yr\":\"2024' or yr='2025\"}}", null)).getData();
 
+        // 断言：参数改变了语句结构，两个年份的行都被查到
         assertEquals(4, column(preview, 0).size()); // 2024 年 3 行 + 2025 年 1 行
+        // 调用，并断言异常
         // 同源 wall 过滤器：恒真条件被拒绝；匿名响应只有固定文案，不带 SQL、参数和 Druid 的原始消息
-        ServiceException ex = assertCode(() -> controller.previewExcel(token,
+        ServiceException ex = assertServiceExceptionCode(() -> controller.previewExcel(token,
                 excelReq("{\"sales_raw\":{\"yr\":\"2024' or '1'='1\"}}", null)), AJ_DATA_SOURCE_EXECUTE_FAILED);
         assertTrue(ex.getMessage().contains(AjJdbcManager.WALL_VIOLATION_MESSAGE), ex.getMessage());
         assertFalse(ex.getMessage().contains("sql injection violation"), ex.getMessage());
@@ -206,11 +217,14 @@ public class AjShareExcelChainIntegrationTest extends BaseDbUnitTest {
 
     @Test
     public void testExport_xlsxContainsQueriedRows() throws Exception {
+        // 准备参数：校验口令，取得访问令牌，构造响应对象
         String token = verify("share_chain", "abcd");
         MockHttpServletResponse response = new MockHttpServletResponse();
 
+        // 调用：导出 xlsx
         controller.exportExcel(token, excelReq("{\"sales\":{\"yr\":\"2024\"}}", "gaea_template_excel"), response);
 
+        // 断言：响应头是附件，xlsx 里是查到的行
         assertTrue(response.getHeader("Content-Disposition").startsWith("attachment;filename="));
         byte[] content = response.getContentAsByteArray();
         assertEquals(content.length, response.getContentLength());
@@ -219,17 +233,20 @@ public class AjShareExcelChainIntegrationTest extends BaseDbUnitTest {
             assertEquals("张三", sheet.getRow(0).getCell(0).getStringCellValue());
             assertEquals("王五", sheet.getRow(2).getCell(0).getStringCellValue());
         }
+        // 调用，并断言异常
         // 注入参数在导出链路同样被 JS 校验拦截
-        assertCode(() -> controller.exportExcel(token,
+        assertServiceException(() -> controller.exportExcel(token,
                 excelReq("{\"sales\":{\"yr\":\"x\"}}", "gaea_template_excel"), new MockHttpServletResponse()), AJ_DATA_SET_PARAM_VERIFY_FAILED);
     }
 
     @Test
     public void testAccess_tokenRequired() {
-        assertCode(() -> controller.previewExcel(null, excelReq("{}", null)), AJ_SHARE_LINK_INVALID);
-        assertCode(() -> controller.previewExcel("bad-token", excelReq("{}", null)), AJ_SHARE_LINK_INVALID);
-        assertCode(() -> controller.exportExcel("bad-token", excelReq("{}", "gaea_template_excel"),
+        // 调用，并断言异常：缺少令牌或令牌非法，预览与导出都被拒绝
+        assertServiceException(() -> controller.previewExcel(null, excelReq("{}", null)), AJ_SHARE_LINK_INVALID);
+        assertServiceException(() -> controller.previewExcel("bad-token", excelReq("{}", null)), AJ_SHARE_LINK_INVALID);
+        assertServiceException(() -> controller.exportExcel("bad-token", excelReq("{}", "gaea_template_excel"),
                 new MockHttpServletResponse()), AJ_SHARE_LINK_INVALID);
+        // 调用，并断言
         // 令牌对应的报表以分享记录为准；获取的详情是匿名公开字段（AjShareExcelRespVO 没有编号、版本号、审计字段）
         AjShareExcelRespVO excel = controller.getExcel(verify("share_chain", "abcd")).getData();
         assertEquals("xls_chain", excel.getReportCode());

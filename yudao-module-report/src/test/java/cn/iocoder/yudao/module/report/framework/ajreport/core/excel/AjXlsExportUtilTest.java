@@ -65,7 +65,9 @@ public class AjXlsExportUtilTest {
 
     @Test
     public void testToXlsx_valuesMergesFormulasAndDimensions() throws IOException {
+        // 调用：用样例工作簿 WORKBOOK 生成 xlsx 并用 POI 读回
         try (XSSFWorkbook wb = roundTrip(parse(WORKBOOK))) {
+            // 断言：工作表、单元格值与类型、合并区域、行列尺寸（分项见下）
             assertEquals(1, wb.getNumberOfSheets());
             Sheet sheet = wb.getSheetAt(0);
             assertEquals("销售报表", sheet.getSheetName());
@@ -117,6 +119,7 @@ public class AjXlsExportUtilTest {
      */
     @Test
     public void testToXlsx_formulaCachedValuesRecalculatedFromExpandedData() throws IOException {
+        // 准备参数：带设计器旧公式结果的工作表（各行含义见下方说明）
         String json = "[{\"name\":\"s\",\"celldata\":["
                 // 展开后的数值列（数据集展开出来的数字文本，格式为数值）
                 + "{\"r\":1,\"c\":0,\"v\":{\"v\":\"20997.00\",\"ct\":{\"fa\":\"##0.00\",\"t\":\"n\"}}},"
@@ -138,20 +141,25 @@ public class AjXlsExportUtilTest {
                 // 无法解析的公式：忽略公式，保留单元格的值
                 + "{\"r\":8,\"c\":1,\"v\":{\"v\":5,\"f\":\"=SUM((\",\"ct\":{\"fa\":\"General\",\"t\":\"n\"}}}"
                 + "]}]";
+        // 调用：生成 xlsx 并读回
         try (XSSFWorkbook wb = roundTrip(parse(json))) {
             Sheet sheet = wb.getSheetAt(0);
+            // 断言：公式的缓存值按展开后的数据重算
             assertEquals("SUM(A2:A4)", sheet.getRow(0).getCell(1).getCellFormula());
             assertEquals(29472.0, sheet.getRow(0).getCell(1).getNumericCellValue(), 0.0001);
             assertEquals(2099.7, sheet.getRow(1).getCell(1).getNumericCellValue(), 0.0001);
             assertEquals(7980.0, sheet.getRow(2).getCell(1).getNumericCellValue(), 0.0001);
             assertEquals(3.0, sheet.getRow(3).getCell(1).getNumericCellValue(), 0.0001);
             assertEquals(9824.0, sheet.getRow(4).getCell(1).getNumericCellValue(), 0.0001);
+            // 断言：循环引用不使导出失败，缓存值为错误值
             Cell circular = sheet.getRow(5).getCell(1);
             assertEquals(CellType.FORMULA, circular.getCellType());
             assertEquals(CellType.ERROR, circular.getCachedFormulaResultType());
+            // 断言：不认识的函数公式照写
             Cell unknownFunc = sheet.getRow(7).getCell(1);
             assertEquals(CellType.FORMULA, unknownFunc.getCellType());
             assertEquals("NO_SUCH_FUNC(A2)", unknownFunc.getCellFormula());
+            // 断言：无法解析的公式被忽略，保留单元格的值
             Cell unparsable = sheet.getRow(8).getCell(1);
             assertEquals(CellType.NUMERIC, unparsable.getCellType());
             assertEquals(5.0, unparsable.getNumericCellValue(), 0.0001);
@@ -160,8 +168,10 @@ public class AjXlsExportUtilTest {
 
     @Test
     public void testToXlsx_styles_fontFillAlignmentAndBorders() throws IOException {
+        // 调用：用样例工作簿 WORKBOOK 生成 xlsx 并读回
         try (XSSFWorkbook wb = roundTrip(parse(WORKBOOK))) {
             Sheet sheet = wb.getSheetAt(0);
+            // 断言：标题单元格的字体、填充、对齐
             CellStyle title = sheet.getRow(0).getCell(0).getCellStyle();
             XSSFFont font = (XSSFFont) wb.getFontAt(title.getFontIndex());
             assertTrue(font.getBold());
@@ -202,7 +212,9 @@ public class AjXlsExportUtilTest {
         }
         List<JSONObject> sheets = parse("[{\"name\":\"big\",\"celldata\":[" + cells + "]}]");
 
+        // 调用：生成 xlsx 并读回
         try (XSSFWorkbook wb = roundTrip(sheets)) {
+            // 断言：70000 行全部写出，样式被共用，样式数远小于单元格数
             Sheet sheet = wb.getSheetAt(0);
             assertEquals(69999, sheet.getLastRowNum());
             assertEquals("行69999", sheet.getRow(69999).getCell(0).getStringCellValue());
@@ -212,7 +224,9 @@ public class AjXlsExportUtilTest {
 
     @Test
     public void testToXlsx_sheetNamesAreSanitizedAndDeduplicated() throws IOException {
+        // 调用：导出两个非法字符的同名工作表和一个没有名称的工作表
         try (XSSFWorkbook wb = roundTrip(parse("[{\"name\":\"a/b\"},{\"name\":\"a/b\"},{}]"))) {
+            // 断言：非法字符被替换，重名自动加序号，没有名称的按位置命名
             assertEquals(3, wb.getNumberOfSheets());
             assertEquals("a b", wb.getSheetName(0)); // POI 把非法字符换成空格
             assertEquals("a b(1)", wb.getSheetName(1));
@@ -222,7 +236,9 @@ public class AjXlsExportUtilTest {
 
     @Test
     public void testToXlsx_noSheets_stillProducesAValidWorkbook() throws IOException {
+        // 调用：没有任何工作表
         try (XSSFWorkbook wb = roundTrip(new ArrayList<>())) {
+            // 断言：仍生成合法的工作簿
             assertEquals(1, wb.getNumberOfSheets());
         }
     }
@@ -237,7 +253,9 @@ public class AjXlsExportUtilTest {
                 + "{\"r\":5,\"c\":1,\"v\":{\"v\":\"D\",\"f\":\"=NOT_A_FUNC((\"}},"
                 + "{\"r\":2000000,\"c\":0,\"v\":{\"v\":\"越界\"}},"
                 + "{\"r\":0,\"c\":99999,\"v\":{\"v\":\"越界\"}}]}]";
+        // 调用：生成 xlsx 并读回
         try (XSSFWorkbook wb = roundTrip(parse(json))) {
+            // 断言：导出成功，非法内容被忽略或限制
             Sheet sheet = wb.getSheetAt(0);
             assertEquals(1, sheet.getNumMergedRegions()); // 与已有区域重叠的、1x1 的都被忽略
             assertEquals("A1:B2", sheet.getMergedRegion(0).formatAsString());
@@ -255,13 +273,16 @@ public class AjXlsExportUtilTest {
                 + "{\"rangeType\":\"range\",\"borderType\":\"border-all\",\"style\":\"5\",\"color\":\"#000000\","
                 + "\"range\":[{\"row\":[-3,0],\"column\":[-3,0]}]}]},"
                 + "\"celldata\":[{\"r\":0,\"c\":0,\"v\":{\"v\":\"A\"}}]}]";
+        // 调用：生成 xlsx 并读回
         try (XSSFWorkbook wb = roundTrip(parse(json))) {
             Sheet sheet = wb.getSheetAt(0);
+            // 断言：右下角超界选区中位于工作表范围内的单元格被加上边框
             for (int r = 1048574; r <= 1048575; r++) {
                 for (int c = 16382; c <= 16383; c++) {
                     assertEquals(BorderStyle.THIN, sheet.getRow(r).getCell(c).getCellStyle().getBorderBottom());
                 }
             }
+            // 断言：左上角为负数的选区只作用到范围内的 A1
             assertEquals(BorderStyle.THICK, sheet.getRow(0).getCell(0).getCellStyle().getBorderTop());
             assertEquals("A", sheet.getRow(0).getCell(0).getStringCellValue());
         }
@@ -269,6 +290,7 @@ public class AjXlsExportUtilTest {
 
     @Test
     public void testParseColor() {
+        // 调用，并断言：rgb、rgba、3/6/8 位十六进制转成 RGB 整数，非法值返回 -1
         assertEquals(0xff0000, AjXlsExportUtil.parseColor("rgb(255, 0, 0)"));
         assertEquals(0x0a141e, AjXlsExportUtil.parseColor("rgba(10, 20, 30, 0.5)"));
         assertEquals(0xffcc00, AjXlsExportUtil.parseColor("#ffcc00"));

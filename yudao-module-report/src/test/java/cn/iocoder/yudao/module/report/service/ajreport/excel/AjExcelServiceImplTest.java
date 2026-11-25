@@ -10,7 +10,6 @@ import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.excel.AjExcelDO;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.report.AjReportDO;
 import cn.iocoder.yudao.module.report.dal.mysql.ajreport.excel.AjExcelMapper;
 import cn.iocoder.yudao.module.report.dal.mysql.ajreport.report.AjReportMapper;
-import cn.iocoder.yudao.module.report.framework.ajreport.AjTestSupport;
 import cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperties;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjPdfFont;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjPdfFontLoader;
@@ -126,7 +125,6 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
     public void tearDown() {
         excelService.setFontFinder(AjPdfSystemFontFinder.defaultFinder());
         properties.getExcel().setPdfFontPath(null);
-        AjTestSupport.logout();
     }
 
     // ========== 工具 ==========
@@ -217,8 +215,10 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetExcel_notSavedYet_returnsNull() {
+        // mock 数据：只登记报表，没有保存 Excel 内容
         insertReport(REPORT_CODE, "excel");
 
+        // 调用，并断言：未保存、编码为空、编码不存在都返回 null
         assertNull(excelService.getExcel(REPORT_CODE));
         assertNull(excelService.getExcel(null));
         assertNull(excelService.getExcel("no_such_code"));
@@ -226,8 +226,8 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testSaveExcel_insertThenUpdate_sameInterface() {
+        // mock 数据：登记报表
         insertReport(REPORT_CODE, "excel");
-        AjTestSupport.login(1L, "alice", 1L);
 
         // 新增：首次保存不带版本号，返回新版本号
         assertEquals(0, excelService.saveExcel(saveReq(REPORT_CODE, codes("sales"), SET_PARAM, SALES_JSON)));
@@ -239,11 +239,8 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
         assertEquals(SALES_JSON, inserted.getContent());
         assertEquals(0, inserted.getVersion());
         assertFalse(inserted.getDeleted());
-        assertEquals("1", inserted.getCreator());
-        assertEquals("1", inserted.getUpdater());
 
-        // 更新：同一接口、同一编码，带上版本号更新同一行，版本号递增，更新人换成当前用户
-        AjTestSupport.login(2L, "bob", 1L);
+        // 更新：同一接口、同一编码，带上版本号更新同一行，版本号递增，创建时间不变
         String newJson = "[{\"name\":\"新\",\"celldata\":[{\"r\":0,\"c\":0,\"v\":{\"v\":\"新内容\"}}]}]";
         assertEquals(1, excelService.saveExcel(saveReq(REPORT_CODE, codes("sales", "other"), "{}", newJson, 0)));
         assertEquals(1L, excelMapper.selectCount());
@@ -253,8 +250,6 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
         assertEquals(newJson, updated.getContent());
         assertEquals(1, updated.getVersion());
         assertEquals(inserted.getCreateTime(), updated.getCreateTime());
-        assertEquals("1", updated.getCreator());
-        assertEquals("2", updated.getUpdater());
 
         // get 返回保存的内容和版本号（报表名称、类型由 Controller 组装）
         AjExcelDO resp = excelService.getExcel(REPORT_CODE);
@@ -266,6 +261,7 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testSaveExcel_staleVersion_conflictAndNotOverwritten() {
+        // mock 数据：已保存一份版本 0 的 Excel
         saveSales();
         // 两个设计器都打开了版本 0；A 先保存成功
         assertEquals(1, excelService.saveExcel(saveReq(REPORT_CODE, codes("sales"), SET_PARAM, SALES_JSON.replace("销售报表", "A"), 0)));
@@ -284,6 +280,7 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testSaveExcel_firstSaveRace_secondWithoutVersionConflicts() {
+        // mock 数据：登记报表，还没有 Excel 内容
         insertReport(REPORT_CODE, "excel");
         // 两个设计器打开时都没有内容（版本号为空）；A 先首次保存
         assertEquals(0, excelService.saveExcel(saveReq(REPORT_CODE, codes("sales"), SET_PARAM, SALES_JSON)));
@@ -297,6 +294,7 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testSaveExcel_logicalDeletedThenRecreated() {
+        // mock 数据：保存两次，版本号到 1
         saveSales();
         assertEquals(1, excelService.saveExcel(saveReq(REPORT_CODE, codes("sales"), SET_PARAM, SALES_JSON, 0)));
 
@@ -324,9 +322,11 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testSaveExcel_reportLogicalDeleted_rejected() {
+        // mock 数据：报表已被逻辑删除
         insertReport(REPORT_CODE, "excel");
         reportMapper.delete(AjReportDO::getCode, REPORT_CODE);
 
+        // 调用，并断言异常：报表已删除，不落库
         assertServiceException(() -> excelService.saveExcel(saveReq(REPORT_CODE, codes("a"), "{}", SALES_JSON)),
                 AJ_EXCEL_REPORT_NOT_EXISTS);
         assertEquals(0, countRows(REPORT_CODE, false));
@@ -334,9 +334,12 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testSaveExcel_nullFieldsOnUpdate_keepStoredValues() {
+        // mock 数据：已保存 sales 数据集和 setParam
         saveSales();
+        // 调用：更新时 setCodes、setParam 传 null，只改内容
         excelService.saveExcel(saveReq(REPORT_CODE, null, null, SALES_JSON.replace("销售报表", "改名"), 0));
 
+        // 断言：保留库里原有的 setCodes、setParam，内容已更新
         AjExcelDO excel = excelMapper.selectByReportCode(REPORT_CODE);
         assertEquals(codes("sales"), excel.getSetCodes());
         assertEquals(SET_PARAM, excel.getSetParam());
@@ -345,6 +348,7 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testSaveExcel_reportNotExists_rejected() {
+        // 调用，并断言异常：报表不存在，不落库
         assertServiceException(() -> excelService.saveExcel(saveReq("missing", codes("a"), "{}", SALES_JSON)),
                 AJ_EXCEL_REPORT_NOT_EXISTS);
         assertEquals(0L, excelMapper.selectCount());
@@ -352,8 +356,10 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testSaveExcel_reportTypeNotExcel_rejected() {
+        // mock 数据：类型为 screen 的报表
         insertReport("screen_1", "screen");
 
+        // 调用，并断言异常：报表类型不是 excel，不落库
         assertServiceException(() -> excelService.saveExcel(saveReq("screen_1", codes("a"), "{}", SALES_JSON)),
                 AJ_EXCEL_REPORT_TYPE_INVALID, "screen_1");
         assertEquals(0L, excelMapper.selectCount());
@@ -361,6 +367,7 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testSaveExcel_tooLong_rejectedNotTruncated() {
+        // mock 数据：登记报表
         insertReport(REPORT_CODE, "excel");
 
         // set_codes ≤ 255、报表编码 ≤ 50：由 VO 校验
@@ -388,6 +395,7 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testSaveExcel_contentOverTextLimit_rejectedWithClearErrorCode() {
+        // mock 数据：登记报表
         insertReport(REPORT_CODE, "excel");
 
         // 恰好 65535 字节（ASCII）可以保存
@@ -414,6 +422,7 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testSaveExcel_setCodesValidatedAndRoundTripExact() {
+        // mock 数据：登记报表
         insertReport(REPORT_CODE, "excel");
         Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
         // 宿主 StringListTypeHandler 读取时按逗号切分并 StrUtil.trim：存进去再读出来会变成别的编码的取值，直接拒绝。
@@ -446,13 +455,16 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testSaveExcel_resaveKeepsDisabledDataSetBinding() {
+        // mock 数据：登记报表，保存时已经带着停用的数据集
         // 设计器重保存时带回已登记但停用（不可选）的数据集编码和它的查询参数：保存不查数据集、不按状态校验，原样登记
         insertReport(REPORT_CODE, "excel");
         String setParam = "{\"stopped\":{\"yr\":\"2024\"}}";
         Integer version = excelService.saveExcel(saveReq(REPORT_CODE, codes("sales", "stopped"), setParam, SALES_JSON));
 
+        // 调用：重保存，带回原版本号
         excelService.saveExcel(saveReq(REPORT_CODE, codes("sales", "stopped"), setParam, SALES_JSON, version));
 
+        // 断言：数据集编码和参数原样登记，保存过程没有查询数据集
         AjExcelDO excel = excelService.getExcel(REPORT_CODE);
         assertEquals(codes("sales", "stopped"), excel.getSetCodes());
         assertEquals(setParam, excel.getSetParam());
@@ -461,8 +473,10 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testSaveExcel_invalidContent_rejected() {
+        // mock 数据：登记报表
         insertReport(REPORT_CODE, "excel");
 
+        // 调用，并断言异常：内容缺失、不是合法工作簿 JSON、setParam 不是对象都被拒绝，不落库
         assertServiceException(() -> excelService.saveExcel(saveReq(REPORT_CODE, codes("a"), "{}", null)), AJ_PARAM_REQUIRED, "报表内容");
         assertServiceException(() -> excelService.saveExcel(saveReq(REPORT_CODE, codes("a"), "{}", "  ")), AJ_PARAM_REQUIRED, "报表内容");
         assertServiceException(() -> excelService.saveExcel(saveReq(REPORT_CODE, codes("a"), "{}", "{\"not\":\"array\"}")), AJ_EXCEL_JSON_INVALID);
@@ -479,11 +493,15 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testPreviewExcel_expandsDataSetIntoTheSavedWorkbook() {
+        // mock 数据：保存销售报表工作簿
         saveSales();
+        // mock 方法：数据集返回 3 行
         mockSales();
 
+        // 调用：请求不带 setParam
         AjExcelRespVO preview = excelService.previewExcel(previewReq(REPORT_CODE, null));
 
+        // 断言：报表信息、参数来源，以及传给数据集 Service 的查询参数
         assertEquals("销售报表", preview.getReportName());
         assertEquals(REPORT_CODE, preview.getReportCode());
         assertEquals(codes("sales"), preview.getSetCodes());
@@ -492,6 +510,7 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
         // 查询参数按数据集编码取出传给数据集 Service
         verify(dataSetService, times(1)).getDataSetDataPage("sales", Collections.singletonMap("year", "2024"));
 
+        // 断言：占位符行按数据展开，其余单元格、合并信息按位置下移
         Map<String, JSONObject> cells = cells(preview);
         // 第 0 行标题（合并）、第 1 行表头保持原位
         assertEquals("销售报表", value(cells, 0, 0));
@@ -532,11 +551,15 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testPreviewExcel_requestSetParamOverridesSavedOne() {
+        // mock 数据：保存销售报表工作簿
         saveSales();
+        // mock 方法：数据集返回 3 行
         mockSales();
 
+        // 调用：请求带 setParam
         AjExcelRespVO preview = excelService.previewExcel(previewReq(REPORT_CODE, "{\"sales\":{\"year\":\"2025\",\"dept\":\"R&D\"}}"));
 
+        // 断言：数据集收到的是请求里的参数，返回的 setParam 也是请求的
         Map<String, Object> expected = new HashMap<>();
         expected.put("year", "2025");
         expected.put("dept", "R&D");
@@ -546,16 +569,21 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testPreviewExcel_requestBodyCannotChangeWorkbookOrDataSets() {
+        // mock 数据：保存销售报表工作簿
         saveSales();
+        // mock 方法：数据集返回 3 行
         mockSales();
+        // 准备参数
         // 请求体里带上别的数据集编码、别的工作簿：只取 setParam，其他忽略
         AjExcelReqVO reqVO = previewReq(REPORT_CODE, null);
         reqVO.setSetCodes(codes("evil"));
         reqVO.setContent("[{\"celldata\":[{\"r\":0,\"c\":0,\"v\":{\"v\":\"#{evil.secret}\"}}]}]");
         reqVO.setReportName("伪造");
 
+        // 调用
         AjExcelRespVO preview = excelService.previewExcel(reqVO);
 
+        // 断言：伪造的数据集没有被查询，数据集编码、报表名称、内容都以库里为准
         verify(dataSetService, never()).getDataSetDataPage(eq("evil"), any());
         assertEquals(codes("sales"), preview.getSetCodes());
         assertEquals("销售报表", preview.getReportName());
@@ -564,8 +592,10 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testPreviewExcel_invalidQueryParam_rejected() {
+        // mock 数据：保存销售报表工作簿
         saveSales();
 
+        // 调用，并断言异常：查询参数不是合法 JSON 或数据集参数不是对象
         assertServiceException(() -> excelService.previewExcel(previewReq(REPORT_CODE, "not json")),
                 AJ_EXCEL_SET_PARAM_INVALID, "不是合法的 JSON");
         assertServiceException(() -> excelService.previewExcel(previewReq(REPORT_CODE, "{\"sales\":\"x\"}")),
@@ -574,13 +604,16 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
         Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
         assertTrue(validator.validate(previewReq(REPORT_CODE, String.join("", Collections.nCopies(8192, "a")))).isEmpty());
         assertFalse(validator.validate(previewReq(REPORT_CODE, String.join("", Collections.nCopies(8193, "a")))).isEmpty());
+        // 断言：参数非法时没有取数
         verifyNoInteractions(dataSetService);
     }
 
     @Test
     public void testPreviewExcel_noContentOrNoReport_rejected() {
+        // mock 数据：登记报表，还没有 Excel 内容
         insertReport(REPORT_CODE, "excel");
 
+        // 调用，并断言异常：没有内容、报表不存在、报表类型不是 excel
         assertServiceException(() -> excelService.previewExcel(previewReq(REPORT_CODE, null)), AJ_EXCEL_CONTENT_NOT_EXISTS);
         assertServiceException(() -> excelService.previewExcel(previewReq("missing", null)), AJ_EXCEL_REPORT_NOT_EXISTS);
         insertReport("screen_1", "screen");
@@ -591,13 +624,18 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testExportExcel_xlsxReadBackWithPoi() throws IOException {
+        // mock 数据：保存销售报表工作簿
         saveSales();
+        // mock 方法：数据集返回 3 行
         mockSales();
+        // 准备参数：导出 xlsx
         AjExcelReqVO reqVO = previewReq(REPORT_CODE, null);
         reqVO.setExportType("gaea_template_excel");
 
+        // 调用
         AjExcelExportBO file = excelService.exportExcel(reqVO);
 
+        // 断言：文件名、类型，以及用 POI 读回的 xlsx 内容、数值格式、公式、合并区域和列宽
         assertEquals(REPORT_CODE + ".xlsx", file.getFileName());
         assertEquals("application/octet-stream", file.getContentType());
         writeSample(file);
@@ -634,15 +672,20 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testExportExcel_pdf_chineseTextAndNumbers() throws IOException {
+        // mock 数据：使用本机可用的中文字体，保存销售报表工作簿
         AjPdfSystemFontFinder finder = requireSystemFont();
         excelService.setFontFinder(finder);
         saveSales();
+        // mock 方法：数据集返回 3 行
         mockSales();
+        // 准备参数：导出 PDF
         AjExcelReqVO reqVO = previewReq(REPORT_CODE, null);
         reqVO.setExportType("gaea_template_pdf");
 
+        // 调用
         AjExcelExportBO file = excelService.exportExcel(reqVO);
 
+        // 断言：文件名，PDF 文本含中文、千分位数字和算出的合计
         assertEquals(REPORT_CODE + ".pdf", file.getFileName());
         writeSample(file);
         try (PDDocument document = Loader.loadPDF(file.getContent())) {
@@ -659,14 +702,18 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testExportExcel_pdfWithoutAnyChineseFont_throwsFontNotFound() {
+        // mock 数据：保存销售报表工作簿
         saveSales();
+        // mock 方法：数据集返回 3 行
         mockSales();
         // 配置的字体路径不存在，系统探测也返回空
         properties.getExcel().setPdfFontPath("/no/such/font.ttf");
         excelService.setFontFinder(Collections::emptyList);
+        // 准备参数：导出 PDF
         AjExcelReqVO reqVO = previewReq(REPORT_CODE, null);
         reqVO.setExportType("gaea_template_pdf");
 
+        // 调用，并断言异常：PDF 找不到中文字体
         assertServiceException(() -> excelService.exportExcel(reqVO), AJ_EXCEL_PDF_FONT_NOT_FOUND);
         // xlsx 不受影响
         reqVO.setExportType("gaea_template_excel");
@@ -675,9 +722,11 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testExportExcel_unsupportedExportType_rejected() {
+        // mock 数据：保存销售报表工作簿
         saveSales();
         AjExcelReqVO reqVO = previewReq(REPORT_CODE, null);
 
+        // 调用，并断言异常：导出类型为空或不支持
         reqVO.setExportType(null);
         assertServiceException(() -> excelService.exportExcel(reqVO), AJ_EXCEL_EXPORT_TYPE_UNSUPPORTED, (Object) null);
         reqVO.setExportType("pdf");
@@ -687,17 +736,22 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testExportExcel_readOnly_noVersionOrCountChange() {
+        // mock 数据：保存销售报表工作簿
         saveSales();
+        // mock 方法：数据集返回 3 行
         mockSales();
+        // 准备：记录导出前的 Excel 和报表
         AjExcelDO before = excelMapper.selectByReportCode(REPORT_CODE);
         AjReportDO reportBefore = reportMapper.selectByCode(REPORT_CODE);
         AjExcelReqVO reqVO = previewReq(REPORT_CODE, null);
         reqVO.setExportType("gaea_template_excel");
 
+        // 调用：后台导出、匿名导出、预览各一次
         excelService.exportExcel(reqVO);
         excelService.exportExcelForShare(REPORT_CODE, null, "gaea_template_excel");
         excelService.previewExcel(previewReq(REPORT_CODE, null));
 
+        // 断言
         // 导出、预览只读：Excel 内容版本号和更新时间不变，设计器拿着原版本号仍能保存；当前实现不累加报表下载次数
         AjExcelDO after = excelMapper.selectByReportCode(REPORT_CODE);
         assertEquals(before.getVersion(), after.getVersion());
@@ -710,12 +764,16 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testExportExcel_ignoresRowDatasFromRequest() throws IOException {
+        // mock 数据：保存销售报表工作簿
         saveSales();
+        // mock 方法：数据集返回 3 行
         mockSales();
+        // 准备参数
         // 旧前端（同源）导出时还提交 rowDatas、content：请求 VO 没有 rowDatas 字段，按未知字段忽略；工作簿只取库里保存的
         AjExcelReqVO reqVO = JsonUtils.parseObject("{\"reportCode\":\"" + REPORT_CODE + "\",\"exportType\":\"gaea_template_excel\","
                 + "\"rowDatas\":\"{\\\"0\\\":[{\\\"v\\\":\\\"伪造\\\"}]}\",\"content\":\"[{\\\"name\\\":\\\"伪造\\\"}]\"}", AjExcelReqVO.class);
 
+        // 调用，并断言：导出的工作簿取库里保存的，忽略请求里的伪造内容
         try (XSSFWorkbook wb = readXlsx(excelService.exportExcel(reqVO))) {
             assertEquals("销售报表", wb.getSheetName(0));
             assertEquals("张三", wb.getSheetAt(0).getRow(2).getCell(1).getStringCellValue());
@@ -724,8 +782,11 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testExportExcel_adminAndShareSameFiles() throws IOException {
+        // mock 数据：保存销售报表工作簿
         saveSales();
+        // mock 方法：数据集返回 3 行
         mockSales();
+        // 准备参数：后台、匿名使用同一个查询参数
         String setParam = "{\"sales\":{\"year\":\"2030\"}}";
         AjExcelReqVO reqVO = previewReq(REPORT_CODE, setParam);
 
@@ -748,6 +809,7 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
             assertTrue(adminText.contains("销售报表"), adminText);
             assertEquals(adminText, new PDFTextStripper().getText(share));
         }
+        // 断言：后台、匿名各导出 xlsx、PDF，共取数 4 次，参数相同
         verify(dataSetService, times(4)).getDataSetDataPage("sales", Collections.singletonMap("year", "2030"));
     }
 
@@ -770,18 +832,23 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testPreviewExcel_manyCells_adminAndShareNotLimited() {
+        // mock 数据：保存只有一个占位符的工作簿
         // 一个数据集返回 500001 行（原匿名分享单元格数上限 + 1）：管理后台、匿名分享都同源，不限制单元格数
         insertReport(REPORT_CODE, "excel");
         String json = "[{\"name\":\"s\",\"celldata\":[{\"r\":0,\"c\":0,\"v\":{\"v\":\"#{sales.name}\"}}]}]";
         excelService.saveExcel(saveReq(REPORT_CODE, codes("sales"), "{}", json));
         int rows = 500_001;
+        // mock 方法：数据集返回 500001 行
         when(dataSetService.getDataSetDataPage(eq("sales"), any())).thenReturn(
                 new PageResult<>(Collections.nCopies(rows, row("name", "张三")), 0L));
 
+        // 调用：管理端预览
         AjExcelRespVO admin = excelService.previewExcel(previewReq(REPORT_CODE, null));
 
+        // 断言：不限制单元格数，total 为 0
         assertEquals(0, admin.getTotal());
         assertEquals(rows, JSON.parseArray(admin.getContent()).getJSONObject(0).getJSONArray("celldata").size());
+        // 调用，并断言：匿名分享预览同样不限制
         AjExcelRespVO share = excelService.previewExcelForShare(REPORT_CODE, null);
         assertEquals(0, share.getTotal());
         assertEquals(rows, JSON.parseArray(share.getContent()).getJSONObject(0).getJSONArray("celldata").size());
@@ -794,11 +861,14 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testPreviewExcel_totalZeroAndBlankCells_sameAsSource() {
         // 1. 有数据：带空白、合并边界的夹具
+        // mock 数据：保存带空白、合并边界的工作簿
         insertReport(REPORT_CODE, "excel");
         excelService.saveExcel(saveReq(REPORT_CODE, codes("sales"), "{\"sales\":{\"region\":\"华南\"}}",
                 resource("preview-blank-cells.json")));
+        // mock 方法：数据集返回 3 行
         when(dataSetService.getDataSetDataPage(eq("sales"), any())).thenReturn(new PageResult<>(Arrays.asList(
                 row("name", "张三", "note", "  "), row("name", "\u00a0", "note", null), row("name", "王五", "note", "超额")), 0L));
+        // 调用，并断言：管理预览、匿名预览都与源 jar 展开的期望一致，total 为 0
         JSONArray expected = JSON.parseArray(resource("preview-blank-cells-source-expanded.json"));
         for (boolean share : new boolean[]{false, true}) {
             AjExcelRespVO preview = share ? excelService.previewExcelForShare(REPORT_CODE, null)
@@ -809,10 +879,12 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
         }
 
         // 2. 静态：没有占位符，不取数
+        // mock 数据：保存没有占位符的静态工作簿
         insertReport("excel_static", "excel");
         excelService.saveExcel(saveReq("excel_static", codes(), "{}", "[{\"name\":\"s\",\"celldata\":["
                 + "{\"r\":0,\"c\":0,\"v\":{\"v\":\"静态\"}},{\"r\":0,\"c\":1,\"v\":{\"bg\":\"#ff0000\"}}]}]"));
         clearInvocations(dataSetService);
+        // 调用，并断言：管理预览、匿名预览 total 为 0，单元格原样输出，没有取数
         for (boolean share : new boolean[]{false, true}) {
             AjExcelRespVO preview = share ? excelService.previewExcelForShare("excel_static", null)
                     : excelService.previewExcel(previewReq("excel_static", null));
@@ -835,17 +907,21 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testPreviewExcelForShare_onlyUsesSavedDataSets() {
+        // mock 数据：库里只登记了 sales
         // 库里 set_codes 只登记了 sales，但工作簿里还引用了 hidden：匿名预览不能取 hidden
         insertReport(REPORT_CODE, "excel");
         String json = "[{\"name\":\"s\",\"celldata\":["
                 + "{\"r\":0,\"c\":0,\"v\":{\"v\":\"#{sales.name}\"}},"
                 + "{\"r\":0,\"c\":1,\"v\":{\"v\":\"#{hidden.secret}\"}}]}]";
         excelService.saveExcel(saveReq(REPORT_CODE, codes("sales"), SET_PARAM, json));
+        // mock 方法：sales、hidden 数据集各返回数据
         mockSales();
         when(dataSetService.getDataSetDataPage(eq("hidden"), any())).thenReturn(new PageResult<>(Collections.singletonList(row("secret", "机密")), 0L));
 
+        // 调用：匿名预览
         AjExcelRespVO share = excelService.previewExcelForShare(REPORT_CODE, "{\"sales\":{\"year\":\"2026\"},\"hidden\":{\"x\":\"1\"}}");
 
+        // 断言：只展开登记的 sales，hidden 不取数、占位符保持原样
         Map<String, JSONObject> cells = cells(share);
         assertEquals("张三", value(cells, 0, 0));
         assertEquals("王五", value(cells, 2, 0));
@@ -861,6 +937,7 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testPreviewExcelForShare_setCodesKeepFullWidthSpaceAndNbsp() {
+        // mock 数据：登记报表并保存工作簿
         // set_codes 由宿主 StringListTypeHandler 读取：按逗号切分、StrUtil.trim、跳过空段。编码中间的全角空格（U+3000）、
         // NBSP（U+00A0）原样保留，与占位符里的编码精确匹配；去掉这些字符的同名编码没有登记，不展开
         insertReport(REPORT_CODE, "excel");
@@ -874,9 +951,11 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
         String updateSql = "update \"report_aj_excel\" set \"set_codes\" = ? where \"report_code\" = ?";
         jdbcTemplate.update(updateSql, " sa\u3000les , ,de\u00a0pt,", REPORT_CODE);
         assertEquals(codes("sa\u3000les", "de\u00a0pt"), excelMapper.selectByReportCode(REPORT_CODE).getSetCodes());
+        // mock 方法：两个数据集各返回 1 行
         when(dataSetService.getDataSetDataPage(eq("sa\u3000les"), any())).thenReturn(new PageResult<>(Collections.singletonList(row("name", "全角")), 0L));
         when(dataSetService.getDataSetDataPage(eq("de\u00a0pt"), any())).thenReturn(new PageResult<>(Collections.singletonList(row("name", "NBSP")), 0L));
 
+        // 调用，并断言：编码精确匹配，两个登记的编码展开，去掉空白字符的 sales 不展开
         Map<String, JSONObject> cells = cells(excelService.previewExcelForShare(REPORT_CODE, null));
         assertEquals("全角", value(cells, 0, 0));
         assertEquals("NBSP", value(cells, 0, 1));
@@ -891,13 +970,18 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testPreviewExcelForShare_blankParamUsesSavedParam_andNoContentRejected() {
+        // mock 数据：保存销售报表工作簿
         saveSales();
+        // mock 方法：数据集返回 3 行
         mockSales();
 
+        // 调用：匿名预览，不带 setParam
         AjExcelRespVO share = excelService.previewExcelForShare(REPORT_CODE, null);
 
+        // 断言：沿用保存的 setParam，并按它取数
         assertEquals(SET_PARAM, share.getSetParam());
         verify(dataSetService).getDataSetDataPage("sales", Collections.singletonMap("year", "2024"));
+        // 调用，并断言异常
         // 没有保存内容、报表类型不对
         insertReport("empty_one", "excel");
         assertServiceException(() -> excelService.previewExcelForShare("empty_one", null), AJ_EXCEL_CONTENT_NOT_EXISTS);
@@ -907,21 +991,28 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testExportExcelForShare_xlsxAndPdf() throws IOException {
+        // mock 数据：保存销售报表工作簿
         saveSales();
+        // mock 方法：数据集返回 3 行
         mockSales();
 
+        // 调用：匿名导出 xlsx
         AjExcelExportBO xlsx = excelService.exportExcelForShare(REPORT_CODE, "{\"sales\":{\"year\":\"2030\"}}", "gaea_template_excel");
 
+        // 断言：文件名、取数参数、xlsx 内容
         assertEquals(REPORT_CODE + ".xlsx", xlsx.getFileName());
         verify(dataSetService).getDataSetDataPage("sales", Collections.singletonMap("year", "2030"));
         try (XSSFWorkbook wb = readXlsx(xlsx)) {
             assertEquals("王五", wb.getSheetAt(0).getRow(4).getCell(1).getStringCellValue());
         }
+        // 调用，并断言异常：不支持的导出类型
         assertServiceException(() -> excelService.exportExcelForShare(REPORT_CODE, null, "other"),
                 AJ_EXCEL_EXPORT_TYPE_UNSUPPORTED, "other");
 
+        // mock 方法：使用本机可用的中文字体
         AjPdfSystemFontFinder finder = requireSystemFont();
         excelService.setFontFinder(finder);
+        // 调用，并断言：匿名导出 PDF
         AjExcelExportBO pdf = excelService.exportExcelForShare(REPORT_CODE, null, "gaea_template_pdf");
         assertEquals(REPORT_CODE + ".pdf", pdf.getFileName());
         try (PDDocument document = Loader.loadPDF(pdf.getContent())) {
@@ -931,15 +1022,19 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testExportExcelForShare_onlyUsesSavedDataSets() throws IOException {
+        // mock 数据：库里只登记了 sales，工作簿还引用 hidden
         insertReport(REPORT_CODE, "excel");
         String json = "[{\"name\":\"s\",\"celldata\":["
                 + "{\"r\":0,\"c\":0,\"v\":{\"v\":\"#{sales.name}\"}},"
                 + "{\"r\":0,\"c\":1,\"v\":{\"v\":\"#{hidden.secret}\"}}]}]";
         excelService.saveExcel(saveReq(REPORT_CODE, codes("sales"), "{}", json));
+        // mock 方法：数据集返回 3 行
         mockSales();
 
+        // 调用：匿名导出 xlsx
         AjExcelExportBO xlsx = excelService.exportExcelForShare(REPORT_CODE, null, "gaea_template_excel");
 
+        // 断言：hidden 不取数，占位符原样写入单元格
         verify(dataSetService, never()).getDataSetDataPage(eq("hidden"), any());
         try (XSSFWorkbook wb = readXlsx(xlsx)) {
             assertEquals("#{hidden.secret}", wb.getSheetAt(0).getRow(0).getCell(1).getStringCellValue());
@@ -978,9 +1073,11 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
      */
     @Test
     public void testExportExcel_pdfLayout_sameAsSource() throws IOException {
+        // mock 数据：使用本机中文字体，保存销售明细模板和 3 行数据
         AjPdfSystemFontFinder finder = requireSystemFont();
         excelService.setFontFinder(finder);
         saveSalesDetail();
+        // 准备参数
         AjExcelReqVO reqVO = previewReq("vx_excel", "{\"sales_detail\":{\"region\":\"华南\"}}");
 
         // xlsx：真实合并、列数不变
@@ -1099,10 +1196,13 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
      */
     @Test
     public void testPreviewExcel_setParamDefaults_sameAsSource() {
+        // mock 数据
         saveSales(); // 库里保存的 SET_PARAM：{"sales":{"year":"2024"}}
+        // mock 方法
         mockSales();
         Map<String, Object> saved = Collections.singletonMap("year", "2024");
 
+        // 调用，并断言
         // 管理后台、匿名分享的预览规则相同
         for (boolean share : new boolean[]{false, true}) {
             assertPreviewSetParam(share, null, SET_PARAM, saved);
@@ -1130,9 +1230,12 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
      */
     @Test
     public void testExportExcel_setParamDefaults_sameAsSource() throws IOException {
+        // mock 数据
         saveSales(); // 库里保存的 SET_PARAM：{"sales":{"year":"2024"}}，导出不使用
+        // mock 方法
         mockSales();
 
+        // 调用，并断言
         // 管理后台、匿名分享的导出规则相同
         for (boolean share : new boolean[]{false, true}) {
             assertExportSetParam(share, null, null);

@@ -140,15 +140,18 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetShareInfo() {
+        // mock 数据：大屏、Excel 报表各一个，分别带口令、不带口令的分享
         insertReport(reportMapper, "scr", SCREEN);
         insertReport(reportMapper, "xls", EXCEL);
         newShare("withpwd", "scr", "abcd");
         newShare("nopwd", "xls", null);
 
+        // 调用，并断言：大屏分享需要口令
         AjShareInfoRespVO withPwd = accessService.getShareInfo("withpwd");
         assertEquals(SCREEN, withPwd.getReportType());
         assertEquals("名称-scr", withPwd.getReportName());
         assertTrue(withPwd.isPasswordRequired());
+        // 调用，并断言：Excel 分享不需要口令
         AjShareInfoRespVO noPwd = accessService.getShareInfo("nopwd");
         assertEquals(EXCEL, noPwd.getReportType());
         assertFalse(noPwd.isPasswordRequired());
@@ -156,6 +159,7 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetShareInfo_unavailable_sameError() {
+        // mock 数据：已撤销、已过期、报表不存在、没有过期时间的分享
         insertReport(reportMapper, "scr", SCREEN);
         AjShareDO deleted = newShare("deleted", "scr", null);
         AjShareDO expired = insertShare(shareMapper, "expired", "scr", SCREEN, null, LocalDateTime.now().minusSeconds(1), "s");
@@ -163,6 +167,7 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
         AjShareDO noTime = insertShare(shareMapper, "notime", "scr", SCREEN, null, null, "s");
         shareMapper.deleteById(deleted.getId()); // 逻辑删除（撤销）
 
+        // 调用，并断言：各种不可用情形（含不存在、空、null）返回同一错误码和提示，不暴露具体原因
         Set<Integer> codes = new HashSet<>();
         Set<String> messages = new HashSet<>();
         for (String shareCode : new String[]{"deleted", "expired", "noreport", "notime", "missing", "", null}) {
@@ -178,6 +183,7 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetShareInfo_reportDisabled() {
+        // mock 数据：报表及其分享，随后把报表置为关闭
         AjReportDO report = insertReport(reportMapper, "scr", SCREEN);
         newShare("code1", "scr", null);
         AjReportDO update = new AjReportDO();
@@ -185,6 +191,7 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
         update.setStatus(CommonStatusEnum.DISABLE.getStatus());
         reportMapper.updateById(update);
 
+        // 调用，并断言异常：报表关闭后分享链接失效
         assertLinkInvalid(() -> accessService.getShareInfo("code1"));
     }
 
@@ -192,11 +199,14 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testVerify_withoutPassword() {
+        // mock 数据
         insertReport(reportMapper, "scr", SCREEN);
         newShare("nopwd", "scr", null);
 
+        // 调用
         AjShareVerifyRespVO resp = accessService.verify(verifyReq("nopwd", null));
 
+        // 断言：返回令牌和有效秒数
         assertNotNull(resp.getAccessToken());
         assertTrue(resp.getExpiresIn() > 0 && resp.getExpiresIn() <= 900);
         assertTrue(redis.isEmpty()); // 没有设分享码：不计数
@@ -204,14 +214,17 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testVerify_correctPassword() {
+        // mock 数据
         insertReport(reportMapper, "scr", SCREEN);
         newShare("code1", "scr", "abcd");
 
+        // 调用，并断言：分享码正确则签发令牌
         assertNotNull(accessService.verify(verifyReq("code1", "abcd")).getAccessToken());
     }
 
     @Test
     public void testVerify_wrongPassword_countsAndLocks() {
+        // mock 数据：带分享码 abcd 的分享（最多输错 3 次，锁定 600 秒）
         insertReport(reportMapper, "scr", SCREEN);
         newShare("code1", "scr", "abcd");
         String key = "report:aj:share_verify_fail:code1";
@@ -243,10 +256,12 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testVerify_successResetsCounter() {
+        // mock 数据
         insertReport(reportMapper, "scr", SCREEN);
         newShare("code1", "scr", "abcd");
         String key = "report:aj:share_verify_fail:code1";
 
+        // 调用，并断言：先输错两次，计数为 2
         assertServiceException(() -> accessService.verify(verifyReq("code1", "x")), AJ_SHARE_VERIFY_FAILED);
         assertServiceException(() -> accessService.verify(verifyReq("code1", "y")), AJ_SHARE_VERIFY_FAILED);
         assertEquals("2", redis.get(key));
@@ -259,8 +274,10 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testVerify_unavailableShare_sameError() {
+        // mock 数据：报表和一条已过期的分享
         insertReport(reportMapper, "scr", SCREEN);
         insertShare(shareMapper, "expired", "scr", SCREEN, "abcd", LocalDateTime.now().minusSeconds(1), "s");
+        // 调用，并断言异常：已过期、不存在的分享都返回同一个链接失效错误
         assertLinkInvalid(() -> accessService.verify(verifyReq("expired", "abcd")));
         assertLinkInvalid(() -> accessService.verify(verifyReq("missing", "abcd")));
         assertTrue(redis.isEmpty()); // 不存在的分享不产生 Redis 计数
@@ -268,11 +285,14 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testVerify_tokenNotLaterThanShareExpiry() {
+        // mock 数据：一分钟后过期的分享
         insertReport(reportMapper, "scr", SCREEN);
         insertShare(shareMapper, "soon", "scr", SCREEN, null, LocalDateTime.now().plusSeconds(60), "seed");
 
+        // 调用
         AjShareVerifyRespVO resp = accessService.verify(verifyReq("soon", null));
 
+        // 断言：令牌有效期不晚于分享过期时间，载荷里是分享、报表信息和种子摘要
         assertTrue(resp.getExpiresIn() <= 60, "有效秒数 " + resp.getExpiresIn());
         JWT jwt = JWT.of(resp.getAccessToken());
         long exp = ((Number) jwt.getPayload("exp")).longValue();
@@ -290,25 +310,32 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testVerify_tokenTtlFromConfig() {
         // 分享还有 1 天：令牌有效期取配置的 900 秒
+        // mock 数据
         insertReport(reportMapper, "scr", SCREEN);
         newShare("code1", "scr", null);
 
+        // 调用，并断言
         assertEquals(900, accessService.verify(verifyReq("code1", null)).getExpiresIn());
     }
 
     @Test
     public void testValidateAccess_secretChanged() {
         // 换了密钥：已签发的令牌全部失效
+        // mock 数据
         insertReport(reportMapper, "scr", SCREEN);
         newShare("code1", "scr", null);
+        // 调用：以原密钥签发令牌
         String token = tokenOf("code1", null);
         String secret = properties.getShare().getTokenSecret();
+        // 准备参数：换成另一把密钥
         properties.getShare().setTokenSecret("another-secret-another-secret-0123456789");
         try {
+            // 调用，并断言异常：旧令牌失效
             assertLinkInvalid(() -> accessService.validateAccess(token, SCREEN));
         } finally {
             properties.getShare().setTokenSecret(secret);
         }
+        // 调用，并断言：恢复密钥后令牌重新有效
         assertEquals("scr", accessService.validateAccess(token, SCREEN).getReportCode());
     }
 
@@ -316,32 +343,39 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testValidateAccess_success() {
+        // mock 数据
         insertReport(reportMapper, "scr", SCREEN);
         AjShareDO share = newShare("code1", "scr", null);
 
+        // 调用：用刚签发的令牌校验
         AjShareDO result = accessService.validateAccess(tokenOf("code1", null), SCREEN);
 
+        // 断言
         assertEquals(share.getId(), result.getId());
         assertEquals("scr", result.getReportCode());
     }
 
     @Test
     public void testValidateAccess_reportTypeMismatch() {
+        // mock 数据：大屏报表的分享，并签发令牌
         insertReport(reportMapper, "scr", SCREEN);
         newShare("code1", "scr", null);
         String token = tokenOf("code1", null);
 
+        // 调用，并断言异常：令牌对应大屏，要求 Excel 或类型为空均拒绝
         assertLinkInvalid(() -> accessService.validateAccess(token, EXCEL));
         assertLinkInvalid(() -> accessService.validateAccess(token, null));
     }
 
     @Test
     public void testValidateAccess_badTokens() {
+        // mock 数据：报表、分享和一个有效令牌
         insertReport(reportMapper, "scr", SCREEN);
         AjShareDO share = newShare("code1", "scr", null);
         String good = tokenOf("code1", null);
         Long reportId = reportMapper.selectByCode("scr").getId();
 
+        // 准备参数：构造各类非法令牌（空、乱码、签名或载荷被改、别的密钥、alg=none、已过期、缺载荷）
         List<String> bad = new ArrayList<>();
         bad.add(null);
         bad.add("");
@@ -369,6 +403,7 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
         bad.add(JWT.create().setPayload("shareId", share.getId()).setExpiresAt(new Date(System.currentTimeMillis() + 60000))
                 .setSigner(JWTSignerUtil.hs256(properties.getShare().getTokenSecret().getBytes(StandardCharsets.UTF_8))).sign());
 
+        // 调用，并断言异常：逐个校验，均返回同一个链接失效错误码
         Set<Integer> codes = new HashSet<>();
         for (String token : bad) {
             ServiceException ex = assertThrows(ServiceException.class, () -> accessService.validateAccess(token, SCREEN));
@@ -381,14 +416,17 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testValidateAccess_afterDelay_oldTokenStillValid() {
+        // mock 数据：分享并签发旧令牌
         insertReport(reportMapper, "scr", SCREEN);
         AjShareDO share = newShare("code1", "scr", null);
         String oldToken = tokenOf("code1", null);
         assertNotNull(accessService.validateAccess(oldToken, SCREEN));
 
+        // 准备参数：延期 7 天
         AjShareDelayReqVO delayReqVO = new AjShareDelayReqVO();
         delayReqVO.setId(share.getId());
         delayReqVO.setValidDays(7);
+        // 调用
         shareService.delayShare(delayReqVO); // 延期不改令牌种子
 
         // 已打开页面持有的旧令牌继续可用，重新校验拿到的新令牌也可用
@@ -398,34 +436,42 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testValidateAccess_afterShareDeleted() {
+        // mock 数据：分享并签发令牌
         insertReport(reportMapper, "scr", SCREEN);
         AjShareDO share = newShare("code1", "scr", null);
         String token = tokenOf("code1", null);
 
+        // 调用：撤销分享
         shareService.deleteShare(share.getId());
 
+        // 断言：令牌和分享详情都失效
         assertLinkInvalid(() -> accessService.validateAccess(token, SCREEN));
         assertLinkInvalid(() -> accessService.getShareInfo("code1"));
     }
 
     @Test
     public void testValidateAccess_afterShareExpired() {
+        // mock 数据：分享并签发令牌
         insertReport(reportMapper, "scr", SCREEN);
         AjShareDO share = newShare("code1", "scr", null);
         String token = tokenOf("code1", null);
 
+        // mock 数据：把分享过期时间改为已过去
         shareMapper.updateById(new AjShareDO().setId(share.getId()).setExpireTime(LocalDateTime.now().minusSeconds(1)));
 
+        // 调用，并断言异常：令牌失效，也不能再换新令牌
         assertLinkInvalid(() -> accessService.validateAccess(token, SCREEN));
         assertLinkInvalid(() -> accessService.verify(verifyReq("code1", null))); // 也不能再换新令牌
     }
 
     @Test
     public void testValidateAccess_afterShareLogicalDeleted_rowKeptButInvalid() {
+        // mock 数据：带口令的分享并签发令牌
         insertReport(reportMapper, "scr", SCREEN);
         AjShareDO share = newShare("code1", "scr", "abcd");
         String token = tokenOf("code1", "abcd");
 
+        // 调用：撤销分享
         shareService.deleteShare(share.getId());
 
         // 行仍在（deleted = 1），但已打开页面的令牌、链接、正确的分享码都失效
@@ -440,27 +486,33 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testValidateAccess_afterReportDisabled() {
+        // mock 数据：报表及分享，并签发令牌
         AjReportDO report = insertReport(reportMapper, "scr", SCREEN);
         newShare("code1", "scr", null);
         String token = tokenOf("code1", null);
 
+        // mock 数据：把报表置为关闭
         AjReportDO update = new AjReportDO();
         update.setId(report.getId());
         update.setStatus(CommonStatusEnum.DISABLE.getStatus());
         reportMapper.updateById(update);
 
+        // 调用，并断言异常：令牌失效
         assertLinkInvalid(() -> accessService.validateAccess(token, SCREEN));
     }
 
     @Test
     public void testValidateAccess_afterReportDeletedAndRecreated_oldTokenInvalid() {
         // 直接逻辑删除报表再重建（没有走报表 Service 的连带删除）：分享记录仍在，但报表编号变了，旧令牌必须失效
+        // mock 数据：报表、分享并签发令牌
         AjReportDO report = insertReport(reportMapper, "scr", SCREEN);
         newShare("code1", "scr", null);
         String token = tokenOf("code1", null);
+        // mock 数据：直接逻辑删除报表
         reportMapper.deleteById(report.getId());
         assertLinkInvalid(() -> accessService.validateAccess(token, SCREEN)); // 报表不存在
 
+        // mock 数据：同编码重建报表
         AjReportDO recreated = insertReport(reportMapper, "scr", SCREEN);
         assertNotEquals(report.getId(), recreated.getId());
         assertLinkInvalid(() -> accessService.validateAccess(token, SCREEN)); // 同编码不同 id
@@ -469,10 +521,12 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testValidateAccess_afterReportServiceDeleteAndRecreate() {
         // 走报表 Service 删除：同 AJ-Report，分享记录原样保留，只靠报表不存在让访问失效
+        // mock 数据：报表、分享并签发令牌
         AjReportDO report = insertReport(reportMapper, "scr", SCREEN);
         newShare("code1", "scr", null);
         String token = tokenOf("code1", null);
 
+        // 调用：通过报表 Service 删除报表
         reportService.deleteReport(report.getId());
         assertEquals(0, countShareRows("code1", true)); // 分享不删除
         assertEquals("seed-code1", shareMapper.selectByCode("code1").getTokenSeed()); // 令牌种子不变
@@ -494,14 +548,17 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testAccess_legacyShareWithoutReportType_inaccessibleAndKept() {
         // 升级前的旧分享没有创建时的类型：不可访问，也不按当前报表的类型补绑定，记录保留
+        // mock 数据：报表，以及两条没有报表类型的旧分享（类型为 null、空串）
         insertReport(reportMapper, "scr", SCREEN);
         insertShare(shareMapper, "legacy", "scr", null, null, LocalDateTime.now().plusDays(1), "seed-legacy");
         insertShare(shareMapper, "blank", "scr", "", null, LocalDateTime.now().plusDays(1), "seed-blank");
 
+        // 调用，并断言异常：详情、验码都按链接失效处理
         for (String shareCode : new String[]{"legacy", "blank"}) {
             assertLinkInvalid(() -> accessService.getShareInfo(shareCode));
             assertLinkInvalid(() -> accessService.verify(verifyReq(shareCode, null)));
         }
+        // 断言：记录仍保留，类型未被补绑定
         AjShareDO legacy = shareMapper.selectByCode("legacy");
         assertNull(legacy.getReportType());
         assertEquals("seed-legacy", legacy.getTokenSeed());
@@ -549,13 +606,17 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testValidateAccess_shareCreatedByService_endToEnd() {
+        // mock 数据：报表
         insertReport(reportMapper, "scr", SCREEN);
+        // 准备参数：创建带口令的分享的请求
         AjShareCreateReqVO createReqVO = new AjShareCreateReqVO();
         createReqVO.setReportCode("scr");
         createReqVO.setValidDays(1);
         createReqVO.setPasswordEnabled(true);
+        // 调用：通过 Service 创建分享
         AjShareCreateRespVO created = shareService.createShare(createReqVO);
 
+        // 调用，并断言：错误口令被拒绝，创建时返回的口令换取的令牌可通过校验
         assertServiceException(() -> accessService.verify(verifyReq(created.getCode(), "zzzz-wrong")), AJ_SHARE_VERIFY_FAILED);
         String token = tokenOf(created.getCode(), created.getPassword());
         assertEquals("scr", accessService.validateAccess(token, SCREEN).getReportCode());
@@ -565,31 +626,39 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetDashboard() {
+        // mock 数据：报表和分享
         insertReport(reportMapper, "scr", SCREEN);
         newShare("code1", "scr", null);
+        // mock 方法：大屏 Service 返回预置的大屏对象
         AjDashboardObjectVO object = new AjDashboardObjectVO();
         object.setReportCode("scr");
         when(dashboardService.getDashboard("scr")).thenReturn(object);
 
+        // 调用，并断言：有效令牌返回大屏对象，无效令牌报链接失效
         assertSame(object, accessService.getDashboard(tokenOf("code1", null)));
         assertLinkInvalid(() -> accessService.getDashboard("bad-token"));
     }
 
     @Test
     public void testGetDashboard_excelShareRejected() {
+        // mock 数据：Excel 报表的分享
         insertReport(reportMapper, "xls", EXCEL);
         newShare("code1", "xls", null);
         String token = tokenOf("code1", null);
 
+        // 调用，并断言异常：Excel 分享不能取大屏
         assertLinkInvalid(() -> accessService.getDashboard(token));
+        // 断言：没有读取大屏
         verify(dashboardService, never()).getDashboard(any());
     }
 
     @Test
     public void testGetDashboardData_setCodeScope() {
+        // mock 数据：报表和分享，并签发令牌
         insertReport(reportMapper, "scr", SCREEN);
         newShare("code1", "scr", null);
         String token = tokenOf("code1", null);
+        // mock 方法：报表引用的数据集为 s1、s2，取数返回预置结果
         when(dashboardService.getReferencedSetCodes("scr")).thenReturn(new LinkedHashSet<>(Arrays.asList("s1", "s2")));
         List<Map<String, Object>> rows = Collections.singletonList(new HashMap<>());
         AjDashboardChartReqVO reqVO = new AjDashboardChartReqVO();
@@ -605,15 +674,19 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
             other.setSetCode(setCode);
             assertServiceException(() -> accessService.getDashboardData(token, other), AJ_SHARE_DATA_SET_NOT_ALLOWED);
         }
+        // 断言：只取数一次，匿名分享也不走管理后台的取数
         verify(dashboardService, times(1)).getChartDataListForShare(any());
         verify(dashboardService, never()).getChartDataList(any()); // 匿名分享不走管理后台不限点数的取数
     }
 
     @Test
     public void testGetDashboardData_invalidTokenDoesNotQuery() {
+        // 准备参数：不带令牌的取数请求
         AjDashboardChartReqVO reqVO = new AjDashboardChartReqVO();
         reqVO.setSetCode("s1");
+        // 调用，并断言异常：令牌无效
         assertLinkInvalid(() -> accessService.getDashboardData(null, reqVO));
+        // 断言：没有取数，也没有读取引用的数据集
         verify(dashboardService, never()).getChartDataListForShare(any());
         verify(dashboardService, never()).getReferencedSetCodes(any());
     }

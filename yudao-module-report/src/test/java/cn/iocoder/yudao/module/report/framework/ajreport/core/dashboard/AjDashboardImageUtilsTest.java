@@ -68,8 +68,10 @@ public class AjDashboardImageUtilsTest extends BaseMockitoUnitTest {
 
     @Test
     public void testRead_hostFile() throws Exception {
+        // mock 方法：文件服务中有该地址的记录，大小 3 字节
         mockFile(3L);
 
+        // 调用，并断言：读取到文件内容
         assertArrayEquals(CONTENT, AjDashboardImageUtils.read(URL, 1024));
         // 恰好等于上限也可以读取
         assertArrayEquals(CONTENT, AjDashboardImageUtils.read(URL, CONTENT.length));
@@ -77,36 +79,46 @@ public class AjDashboardImageUtilsTest extends BaseMockitoUnitTest {
 
     @Test
     public void testRead_queryStringAndAnchorStripped() throws Exception {
+        // mock 方法：文件服务中有该地址的记录
         mockFile(3L);
 
+        // 调用，并断言：首尾空格、查询串、锚点被去掉后仍能命中
         assertArrayEquals(CONTENT, AjDashboardImageUtils.read(" " + URL + "?X-Amz-Signature=abc#frag ", 1024));
     }
 
     @Test
     public void testRead_sameUrlMultipleRecords_usesLatest() throws Exception {
+        // mock 方法：同一地址有两条记录（id 1 较旧、id 2 较新）
         when(fileMapper.selectList(anyFunction(), eq(URL))).thenReturn(Arrays.asList(
                 file(1L, "old/a.png", 3L), file(2L, "new/a.png", 3L)));
         when(fileService.getFileContent(2L, "new/a.png")).thenReturn(CONTENT);
 
+        // 调用，并断言：读取的是最新一条记录的内容
         assertArrayEquals(CONTENT, AjDashboardImageUtils.read(URL, 1024));
+        // 断言：旧记录的内容从未被读取
         verify(fileService, never()).getFileContent(eq(1L), any());
     }
 
     @Test
     public void testRead_notHostFile_neverReads() throws Exception {
         // 文件服务没有记录的地址（含内网地址、其他域名）：不读取，也不发起任何请求
+        // 调用，并断言：各种非宿主文件地址（含空串、null）均返回 null
         for (String url : new String[]{"http://169.254.169.254/latest/meta-data", "http://evil.example/x.png",
                 "file:///etc/passwd", "image/abc", "", "  ", null}) {
             assertNull(AjDashboardImageUtils.read(url, 1024), String.valueOf(url));
         }
+        // 断言：从未读取任何文件内容
         verify(fileService, never()).getFileContent(any(), any());
     }
 
     @Test
     public void testRead_tooLongUrl_noQuery() throws Exception {
+        // 准备参数：地址长度超过上限
         String url = "http://files.test/" + String.join("", Collections.nCopies(1024, "a"));
 
+        // 调用，并断言：返回 null
         assertNull(AjDashboardImageUtils.read(url, 1024));
+        // 断言：不查询文件表，也不读取文件内容
         verifyNoInteractions(fileMapper, fileService);
     }
 
@@ -123,9 +135,11 @@ public class AjDashboardImageUtilsTest extends BaseMockitoUnitTest {
 
     @Test
     public void testRead_readFailureKeepsAddress() throws Exception {
+        // mock 方法：记录存在，但读取文件内容时抛异常
         mockFile(3L);
         when(fileService.getFileContent(7L, "2026/a.png")).thenThrow(new IllegalStateException("存储不可用"));
 
+        // 调用，并断言：读取失败时返回 null，不向外抛异常
         assertNull(AjDashboardImageUtils.read(URL, 1024));
     }
 
