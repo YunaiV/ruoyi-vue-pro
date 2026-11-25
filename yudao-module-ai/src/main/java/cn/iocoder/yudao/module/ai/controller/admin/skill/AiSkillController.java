@@ -5,12 +5,16 @@ import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.framework.security.core.service.SecurityFrameworkService;
+import cn.iocoder.yudao.module.ai.controller.admin.skill.vo.skill.AiSkillDraftOptimizeReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.skill.vo.skill.AiSkillDraftReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.skill.vo.skill.AiSkillPageReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.skill.vo.skill.AiSkillRespVO;
 import cn.iocoder.yudao.module.ai.controller.admin.skill.vo.skill.AiSkillSaveReqVO;
-import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiChatRoleDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.skill.AiSkillDO;
-import cn.iocoder.yudao.module.ai.service.model.AiChatRoleService;
+import cn.iocoder.yudao.module.ai.enums.AiPermissionConstants;
+import cn.iocoder.yudao.module.ai.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai.service.skill.AiSkillFileService;
 import cn.iocoder.yudao.module.ai.service.skill.AiSkillService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -20,13 +24,16 @@ import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.bind.annotation.*;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 import static java.util.Collections.singletonList;
 
 @Tag(name = "管理后台 - AI 技能")
@@ -40,73 +47,129 @@ public class AiSkillController {
     @Resource
     private AiSkillFileService skillFileService;
     @Resource
-    private AiChatRoleService chatRoleService;
+    private AiAgentService agentService;
+    @Resource
+    private SecurityFrameworkService securityFrameworkService;
 
-    @PostMapping("/create")
-    @Operation(summary = "创建技能", description = "自动生成固定文件 SKILL.md、scripts/、reference/")
-    @PreAuthorize("@ss.hasPermission('ai:skill:create')")
-    public CommonResult<Long> createSkill(@Valid @RequestBody AiSkillSaveReqVO createReqVO) {
-        return success(skillService.createSkill(createReqVO));
+    // ========== 个人 ==========
+
+    @GetMapping("/my-page")
+    @Operation(summary = "获得【我的】技能分页")
+    public CommonResult<PageResult<AiSkillRespVO>> getSkillMyPage(@Valid AiSkillPageReqVO pageReqVO) {
+        pageReqVO.setUserId(getLoginUserId());
+        return success(buildSkillPage(skillService.getSkillPage(pageReqVO)));
     }
 
-    @PutMapping("/update")
-    @Operation(summary = "更新技能", description = "名称不可修改；描述以 SKILL.md 为准")
+    @PostMapping("/create-my")
+    @Operation(summary = "创建【我的】技能", description = "自动生成固定文件 SKILL.md、scripts/、reference/；默认私有")
+    @PreAuthorize("@ss.hasPermission('ai:skill:create')")
+    public CommonResult<Long> createSkillMy(@Valid @RequestBody AiSkillSaveReqVO createReqVO) {
+        return success(skillService.createSkillMy(createReqVO, getLoginUserId()));
+    }
+
+    @PostMapping("/import-my")
+    @Operation(summary = "ZIP 导入【我的】技能", description = "单个 ZIP 对应一个技能，根级必须有 SKILL.md；默认私有")
+    @PreAuthorize("@ss.hasPermission('ai:skill:create')")
+    public CommonResult<Long> importSkillMy(@RequestParam("file") MultipartFile file) throws IOException {
+        return success(skillService.importSkillMy(file.getBytes(), getLoginUserId()));
+    }
+
+    @PutMapping("/update-my")
+    @Operation(summary = "更新【我的】技能", description = "名称不可修改；公开后本人仍可更新")
     @PreAuthorize("@ss.hasPermission('ai:skill:update')")
-    public CommonResult<Boolean> updateSkill(@Valid @RequestBody AiSkillSaveReqVO updateReqVO) {
-        skillService.updateSkill(updateReqVO);
+    public CommonResult<Boolean> updateSkillMy(@Valid @RequestBody AiSkillSaveReqVO updateReqVO) {
+        skillService.updateSkillMy(updateReqVO, getLoginUserId());
         return success(true);
     }
 
-    @DeleteMapping("/delete")
-    @Operation(summary = "删除技能", description = "同时删除全部文件；引用该技能的角色在对话中自动跳过")
+    @DeleteMapping("/delete-my")
+    @Operation(summary = "删除【我的】技能", description = "被 Agent 使用时不能删除")
     @Parameter(name = "id", description = "编号", required = true)
     @PreAuthorize("@ss.hasPermission('ai:skill:delete')")
-    public CommonResult<Boolean> deleteSkill(@RequestParam("id") Long id) {
-        skillService.deleteSkill(id);
+    public CommonResult<Boolean> deleteSkillMy(@RequestParam("id") Long id) {
+        skillService.deleteSkillMy(id, getLoginUserId());
         return success(true);
     }
 
-    @GetMapping("/get")
-    @Operation(summary = "获得技能")
-    @Parameter(name = "id", description = "编号", required = true, example = "1024")
-    @PreAuthorize("@ss.hasPermission('ai:skill:query')")
-    public CommonResult<AiSkillRespVO> getSkill(@RequestParam("id") Long id) {
-        AiSkillDO skill = skillService.getSkill(id);
-        if (skill == null) {
-            return success(null);
-        }
-        return success(buildSkillList(singletonList(skill)).get(0));
+    @PostMapping("/generate-draft")
+    @Operation(summary = "AI 生成 SKILL.md 草稿", description = "按需求说明生成整篇，不参考当前内容；只返回草稿文本，不落库，确认后由前端回填编辑器，再由用户保存")
+    @PreAuthorize("@ss.hasPermission('ai:skill:update')")
+    public CommonResult<String> generateSkillDraft(@Valid @RequestBody AiSkillDraftReqVO reqVO) {
+        return success(skillService.generateSkillDraft(getLoginUserId(), reqVO));
     }
 
-    @GetMapping("/page")
-    @Operation(summary = "获得技能分页")
-    @PreAuthorize("@ss.hasPermission('ai:skill:query')")
-    public CommonResult<PageResult<AiSkillRespVO>> getSkillPage(@Valid AiSkillPageReqVO pageReqVO) {
-        PageResult<AiSkillDO> pageResult = skillService.getSkillPage(pageReqVO);
-        if (CollUtil.isEmpty(pageResult.getList())) {
-            return success(PageResult.empty(pageResult.getTotal()));
-        }
-        return success(new PageResult<>(buildSkillList(pageResult.getList()), pageResult.getTotal()));
+    @PostMapping("/optimize-draft")
+    @Operation(summary = "AI 优化 / 改写 SKILL.md 草稿", description = "基于编辑器中的当前内容优化或改写；只返回草稿文本，不落库，确认后由前端回填编辑器，再由用户保存")
+    @PreAuthorize("@ss.hasPermission('ai:skill:update')")
+    public CommonResult<String> optimizeSkillDraft(@Valid @RequestBody AiSkillDraftOptimizeReqVO reqVO) {
+        return success(skillService.optimizeSkillDraft(getLoginUserId(), reqVO));
+    }
+
+    // ========== 市场 ==========
+
+    @GetMapping("/market-page")
+    @Operation(summary = "获得技能市场分页", description = "只包含本租户已公开且启用的技能")
+    public CommonResult<PageResult<AiSkillRespVO>> getSkillMarketPage(@Valid AiSkillPageReqVO pageReqVO) {
+        return success(buildSkillPage(skillService.getSkillPage(pageReqVO.setUserId(null).setPublicStatus(true)
+                .setStatus(CommonStatusEnum.ENABLE.getStatus()))));
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获得技能精简列表", description = "只包含启用的技能，用于角色绑定技能的下拉选择；不返回文件内容")
+    @Operation(summary = "获得可用技能精简列表", description = "当前用户可绑定的技能：启用，且已公开或属于自己；不返回文件内容")
     public CommonResult<List<AiSkillRespVO>> getSkillSimpleList() {
-        List<AiSkillDO> list = skillService.getSkillListByStatus(CommonStatusEnum.ENABLE.getStatus());
-        return success(convertList(list, skill -> new AiSkillRespVO()
-                .setId(skill.getId()).setName(skill.getName()).setDescription(skill.getDescription())));
+        List<AiSkillDO> list = skillService.getUsableSkillList(getLoginUserId());
+        return success(convertList(list, skill -> new AiSkillRespVO().setId(skill.getId()).setName(skill.getName())
+                .setDescription(skill.getDescription()).setPublicStatus(skill.getPublicStatus()).setUserId(skill.getUserId())));
+    }
+
+    @GetMapping("/get")
+    @Operation(summary = "获得技能", description = "本人的技能、同租户已公开且启用的技能可读；拥有发布权限的管理员可读全部")
+    @Parameter(name = "id", description = "编号", required = true, example = "1024")
+    public CommonResult<AiSkillRespVO> getSkill(@RequestParam("id") Long id) {
+        boolean publishPermission = securityFrameworkService.hasPermission(AiPermissionConstants.SKILL_PUBLISH);
+        AiSkillDO skill = skillService.validateSkillReadable(id, getLoginUserId(), publishPermission);
+        return success(buildSkillList(singletonList(skill)).get(0));
+    }
+
+    // ========== 控制台：只保留查询与公开、下架 ==========
+
+    @GetMapping("/page")
+    @Operation(summary = "获得技能分页（控制台）")
+    @PreAuthorize("@ss.hasPermission('ai:skill:query')")
+    public CommonResult<PageResult<AiSkillRespVO>> getSkillPage(@Valid AiSkillPageReqVO pageReqVO) {
+        return success(buildSkillPage(skillService.getSkillPage(pageReqVO)));
+    }
+
+    @PutMapping("/update-public-status")
+    @Operation(summary = "上架、下架技能市场", description = "允许与已公开的技能重名；下架保留 Agent 引用")
+    @Parameter(name = "id", description = "编号", required = true)
+    @Parameter(name = "publicStatus", description = "是否公开", required = true)
+    @PreAuthorize("@ss.hasPermission('ai:skill:publish')")
+    public CommonResult<Boolean> updateSkillPublicStatus(@RequestParam("id") Long id,
+                                                         @RequestParam("publicStatus") Boolean publicStatus) {
+        skillService.updateSkillPublicStatus(id, publicStatus);
+        return success(true);
+    }
+
+    // ========== 拼接 VO ==========
+
+    private PageResult<AiSkillRespVO> buildSkillPage(PageResult<AiSkillDO> pageResult) {
+        if (CollUtil.isEmpty(pageResult.getList())) {
+            return PageResult.empty(pageResult.getTotal());
+        }
+        return new PageResult<>(buildSkillList(pageResult.getList()), pageResult.getTotal());
     }
 
     /**
-     * 拼接关联数据：文件数量、引用的角色
+     * 拼接关联数据：文件数量、引用的 Agent
      */
     private List<AiSkillRespVO> buildSkillList(List<AiSkillDO> list) {
         List<Long> skillIds = convertList(list, AiSkillDO::getId);
         Map<Long, Integer> fileCountMap = skillFileService.getSkillFileCountMap(skillIds);
-        List<AiChatRoleDO> chatRoles = chatRoleService.getChatRoleListBySkillIds(skillIds);
+        List<AiAgentDO> agents = agentService.getAgentListBySkillIds(skillIds);
         return BeanUtils.toBean(list, AiSkillRespVO.class, skill -> skill
                 .setFileCount(fileCountMap.getOrDefault(skill.getId(), 0))
-                .setRoleNames(convertList(chatRoles, AiChatRoleDO::getName, chatRole -> CollUtil.contains(chatRole.getSkillIds(), skill.getId()))));
+                .setAgentNames(convertList(agents, AiAgentDO::getName, agent -> CollUtil.contains(agent.getSkillIds(), skill.getId()))));
     }
 
 }

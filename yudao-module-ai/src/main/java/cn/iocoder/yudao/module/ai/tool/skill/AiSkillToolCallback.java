@@ -6,6 +6,7 @@ import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
 import cn.iocoder.yudao.module.ai.dal.dataobject.skill.AiSkillDO;
 import cn.iocoder.yudao.module.ai.service.skill.AiSkillService;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.ToolCallback;
@@ -22,6 +23,7 @@ import java.util.*;
  * @author 芋道源码
  */
 @Slf4j
+@RequiredArgsConstructor
 public class AiSkillToolCallback implements ToolCallback {
 
     /**
@@ -67,14 +69,6 @@ public class AiSkillToolCallback implements ToolCallback {
     private final Long tenantId;
 
     private final AiSkillService skillService;
-
-    // TODO @AI：lombok 简化？
-    public AiSkillToolCallback(Long agentId, Long userId, Long tenantId, AiSkillService skillService) {
-        this.agentId = agentId;
-        this.userId = userId;
-        this.tenantId = tenantId;
-        this.skillService = skillService;
-    }
 
     @Override
     public ToolDefinition getToolDefinition() {

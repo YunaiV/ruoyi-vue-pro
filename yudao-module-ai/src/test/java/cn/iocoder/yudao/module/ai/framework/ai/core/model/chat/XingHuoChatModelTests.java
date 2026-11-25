@@ -16,7 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-import static cn.iocoder.yudao.module.ai.framework.ai.core.model.AiModelTestUtils.validateApiKey;
+import static cn.iocoder.yudao.module.ai.framework.ai.core.model.AiModelTestUtils.validateModelProvider;
 
 /**
  * {@link XingHuoChatModel} 集成测试
@@ -41,7 +41,7 @@ public class XingHuoChatModelTests {
     @Test
     @Disabled
     public void testCall() {
-        validateApiKey(API_KEY);
+        validateModelProvider(API_KEY);
         // 准备参数
         List<Message> messages = new ArrayList<>();
         messages.add(new SystemMessage("你是一个优质的文言文作者，用文言文描述着各城市的人文风景。"));
@@ -56,7 +56,7 @@ public class XingHuoChatModelTests {
     @Test
     @Disabled
     public void testStream() {
-        validateApiKey(API_KEY);
+        validateModelProvider(API_KEY);
         // 准备参数
         List<Message> messages = new ArrayList<>();
         messages.add(new SystemMessage("你是一个优质的文言文作者，用文言文描述着各城市的人文风景。"));
@@ -71,7 +71,7 @@ public class XingHuoChatModelTests {
     @Test
     @Disabled
     public void testStream_thinking() {
-        validateApiKey(API_KEY);
+        validateModelProvider(API_KEY);
         // 准备参数
         List<Message> messages = new ArrayList<>();
         messages.add(new UserMessage("详细分析下，如何设计一个电商系统？"));

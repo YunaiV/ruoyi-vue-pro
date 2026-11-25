@@ -51,7 +51,8 @@ public class AiMcpController {
     }
 
     @PostMapping("/create-my")
-    @Operation(summary = "创建【我的】MCP", description = "STDIO 需要额外拥有 ai:mcp:stdio 权限，服务端校验")
+    @Operation(summary = "创建【我的】MCP", description = "STDIO 需要额外拥有 ai:mcp:stdio 权限，服务端校验；"
+            + "至少勾选一个允许的工具，服务端按当前连接配置实时校验，并同时保存工具快照")
     @PreAuthorize("@ss.hasPermission('ai:mcp:create')")
     public CommonResult<Long> createMcpMy(@Valid @RequestBody AiMcpSaveReqVO createReqVO) {
         return success(mcpService.createMcpMy(createReqVO, getLoginUserId()));
@@ -59,7 +60,8 @@ public class AiMcpController {
 
     @PutMapping("/update-my")
     @Operation(summary = "更新【我的】MCP", description = "只传编号与允许的工具时，只更新允许的工具（须来自工具快照）；"
-            + "完整编辑时，连接配置变化会清空工具快照与允许的工具。允许的工具为 null 表示不变，空列表表示清空")
+            + "完整编辑时，连接配置变化且未勾选工具会清空工具快照与允许的工具；勾选了工具则按当前连接配置实时校验并刷新工具快照。"
+            + "允许的工具为 null 表示不变，空列表表示清空")
     @PreAuthorize("@ss.hasPermission('ai:mcp:update')")
     public CommonResult<Boolean> updateMcpMy(@Valid @RequestBody AiMcpSaveReqVO updateReqVO) {
         mcpService.updateMcpMy(updateReqVO, getLoginUserId());
@@ -92,6 +94,14 @@ public class AiMcpController {
     @PreAuthorize("@ss.hasPermission('ai:mcp:test')")
     public CommonResult<AiMcpConnectRespVO> testMcpConnect(@RequestParam("id") Long id) {
         return success(mcpService.testMcpConnect(id, getLoginUserId()));
+    }
+
+    @PostMapping("/test-connect-config")
+    @Operation(summary = "按表单配置测试【我的】MCP 连通", description = "initialize + tools/list，用于新增、编辑弹窗；不保存配置、不刷新工具快照。"
+            + "需要 ai:mcp:test，或按场景拥有 ai:mcp:create（新增，无编号）/ ai:mcp:update（编辑，须为所有者），服务端校验")
+    @PreAuthorize("@ss.hasAnyPermissions('ai:mcp:test', 'ai:mcp:create', 'ai:mcp:update')")
+    public CommonResult<AiMcpConnectRespVO> testMcpConnectConfig(@Valid @RequestBody AiMcpSaveReqVO reqVO) {
+        return success(mcpService.testMcpConnect(reqVO, getLoginUserId()));
     }
 
     @GetMapping("/simple-list")

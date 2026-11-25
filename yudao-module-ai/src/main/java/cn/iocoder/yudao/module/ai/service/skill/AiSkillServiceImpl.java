@@ -6,6 +6,7 @@ import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.module.ai.controller.admin.skill.vo.skill.AiSkillDraftOptimizeReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.skill.vo.skill.AiSkillDraftReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.skill.vo.skill.AiSkillPageReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.skill.vo.skill.AiSkillSaveReqVO;
@@ -14,7 +15,6 @@ import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.skill.AiSkillDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.skill.AiSkillFileDO;
 import cn.iocoder.yudao.module.ai.dal.mysql.skill.AiSkillMapper;
-import cn.iocoder.yudao.module.ai.dal.redis.skill.AiSkillLockRedisDAO;
 import cn.iocoder.yudao.module.ai.enums.model.AiModelTypeEnum;
 import cn.iocoder.yudao.module.ai.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai.service.agent.AiAgentService;
@@ -103,8 +103,6 @@ public class AiSkillServiceImpl implements AiSkillService {
     @Resource
     private AiModelService modelService;
     @Resource
-    private AiSkillLockRedisDAO skillLockRedisDAO;
-    @Resource
     private TransactionTemplate transactionTemplate;
     @Resource
     @Lazy // 延迟加载，避免循环依赖
@@ -134,15 +132,14 @@ public class AiSkillServiceImpl implements AiSkillService {
     }
 
     /**
-     * 在“同所有者 + 同名称”的锁内，用一次事务校验名称唯一、写入技能与文件；事务提交后才释放锁
+     * 用一次事务写入技能与文件，任一失败整体回滚；名称允许重复
      */
     private Long createSkillWithFiles(AiSkillDO skill, Consumer<AiSkillDO> createFiles) {
-        return skillLockRedisDAO.lockOwner(skill.getUserId(), skill.getName(), () -> transactionTemplate.execute(status -> {
-            validateSkillNameUnique(skill.getUserId(), skill.getName());
+        return transactionTemplate.execute(status -> {
             skillMapper.insert(skill);
             createFiles.accept(skill);
             return skill.getId();
-        }));
+        });
     }
 
     @Override
@@ -174,7 +171,7 @@ public class AiSkillServiceImpl implements AiSkillService {
     @Override
     public AiSkillDO validateSkillOwner(Long id, Long userId) {
         AiSkillDO skill = validateSkillExists(id);
-        // 归属为空的旧技能不授予任何普通用户权限
+        // 只有所有者可操作
         if (skill.getUserId() == null || ObjUtil.notEqual(skill.getUserId(), userId)) {
             throw exception(SKILL_NOT_OWNER);
         }
@@ -191,32 +188,15 @@ public class AiSkillServiceImpl implements AiSkillService {
         throw exception(SKILL_NOT_OWNER);
     }
 
-    private void validateSkillNameUnique(Long userId, String name) {
-        if (CollUtil.isNotEmpty(skillMapper.selectListByOwnerAndName(userId, name))) {
-            throw exception(SKILL_NAME_DUPLICATE, name);
-        }
-    }
-
     // ========== 公开与管理 ==========
 
     @Override
     public void updateSkillPublicStatus(Long id, Boolean publicStatus) {
         // 1. 校验存在
-        AiSkillDO skill = validateSkillExists(id);
+        validateSkillExists(id);
 
-        // 2.1 下架：无需判重，保留 Agent 引用
-        if (!Boolean.TRUE.equals(publicStatus)) {
-            skillMapper.updateById(new AiSkillDO().setId(id).setPublicStatus(false));
-            return;
-        }
-        // 2.2 上架：在“广场 + 同名称”的锁内，校验广场没有同名技能后再更新
-        skillLockRedisDAO.lockPlaza(skill.getName(), () -> {
-            if (CollUtil.isNotEmpty(skillMapper.selectListPublicByName(skill.getName(), id))) {
-                throw exception(SKILL_NAME_PLAZA_DUPLICATE, skill.getName());
-            }
-            skillMapper.updateById(new AiSkillDO().setId(id).setPublicStatus(true));
-            return null;
-        });
+        // 2. 更新：允许与已公开的技能重名；下架保留 Agent 引用
+        skillMapper.updateById(new AiSkillDO().setId(id).setPublicStatus(Boolean.TRUE.equals(publicStatus)));
     }
 
     @Override
@@ -277,7 +257,7 @@ public class AiSkillServiceImpl implements AiSkillService {
         }
         // 已删除、停用、取消公开且不属于会话用户的技能自动跳过
         List<AiSkillDO> skills = filterList(getSkillList(agent.getSkillIds()), skill -> isSkillUsable(skill, userId));
-        // 同名歧义（例如说本人与广场的技能重名）的技能一律不可用，避免模型按名称读到错误的技能
+        // 同名歧义（例如说本人与市场的技能重名）的技能一律不可用，避免模型按名称读到错误的技能
         Map<String, Long> nameCounts = new HashMap<>();
         skills.forEach(skill -> nameCounts.merge(skill.getName(), 1L, Long::sum));
         return filterList(skills, skill -> {
@@ -346,22 +326,41 @@ public class AiSkillServiceImpl implements AiSkillService {
         // 1. 校验归属
         AiSkillDO skill = validateSkillOwner(reqVO.getSkillId(), userId);
 
-        // 2. 构建用户消息：只提供本次任务与技能信息，规则统一放在系统提示词；带当前内容为优化，否则为生成
-        boolean optimize = StrUtil.isNotBlank(reqVO.getContent());
+        // 2. 生成草稿：不参考当前内容
+        StringBuilder user = buildDraftUserMessage(skill, "生成新的 SKILL.md");
+        user.append("\n需求：\n").append(StrUtil.blankToDefault(reqVO.getRequirement(), "根据技能名称与简介合理补全"));
+        return callDraftModel(userId, skill, user.toString());
+    }
+
+    @Override
+    public String optimizeSkillDraft(Long userId, AiSkillDraftOptimizeReqVO reqVO) {
+        // 1. 校验归属
+        AiSkillDO skill = validateSkillOwner(reqVO.getSkillId(), userId);
+
+        // 2. 生成草稿：基于当前内容
+        StringBuilder user = buildDraftUserMessage(skill, "优化或改写当前的 SKILL.md");
+        user.append("\n优化方向：\n").append(StrUtil.blankToDefault(reqVO.getRequirement(), "让说明更清晰、更简短，便于 Agent 直接执行"))
+                .append("\n\n当前 SKILL.md：\n").append(reqVO.getContent());
+        return callDraftModel(userId, skill, user.toString());
+    }
+
+    /**
+     * 构建草稿的用户消息：只提供本次任务与技能信息，规则统一放在系统提示词
+     */
+    private StringBuilder buildDraftUserMessage(AiSkillDO skill, String task) {
         List<String> paths = getOtherFilePathList(skill.getId());
         StringBuilder user = new StringBuilder();
-        user.append("任务：").append(optimize ? "优化或改写当前的 SKILL.md" : "生成新的 SKILL.md").append('\n');
+        user.append("任务：").append(task).append('\n');
         user.append("技能名称：").append(skill.getName()).append('\n');
         user.append("技能简介：").append(StrUtil.blankToDefault(skill.getDescription(), "（无）")).append('\n');
         user.append("技能内已有文件：").append(CollUtil.isEmpty(paths) ? "（无）" : String.join("、", paths)).append('\n');
-        if (optimize) {
-            user.append("\n优化方向：\n").append(StrUtil.blankToDefault(reqVO.getRequirement(), "让说明更清晰、更简短，便于 Agent 直接执行"))
-                    .append("\n\n当前 SKILL.md：\n").append(reqVO.getContent());
-        } else {
-            user.append("\n需求：\n").append(StrUtil.blankToDefault(reqVO.getRequirement(), "根据技能名称与简介合理补全"));
-        }
+        return user;
+    }
 
-        // 3. 同步调用默认对话模型；失败时抛出业务异常，由前端保留草稿
+    /**
+     * 同步调用默认对话模型生成草稿，并规范化输出；失败时抛出业务异常，由前端保留草稿
+     */
+    private String callDraftModel(Long userId, AiSkillDO skill, String user) {
         String content;
         try {
             AiModelDO model = modelService.getRequiredDefaultModel(AiModelTypeEnum.CHAT.getType());
@@ -369,11 +368,11 @@ public class AiSkillServiceImpl implements AiSkillService {
             ChatOptions options = AiChatUtils.buildChatOptions(AiPlatformEnum.validatePlatform(model.getPlatform()),
                     model.getModel(), model.getTemperature(), model.getMaxTokens());
             Prompt prompt = new Prompt(Arrays.asList(new SystemMessage(DRAFT_SYSTEM_PROMPT),
-                    new UserMessage(user.toString())), options);
+                    new UserMessage(user)), options);
             ChatResponse response = chatModel.call(prompt);
             content = AiChatUtils.getChatResponseContent(response);
         } catch (Exception ex) {
-            log.error("[generateSkillDraft][userId({}) skillId({}) 生成失败]", userId, skill.getId(), ex);
+            log.error("[callDraftModel][userId({}) skillId({}) 生成失败]", userId, skill.getId(), ex);
             throw exception(SKILL_DRAFT_FAIL);
         }
         content = normalizeDraft(skill, content);

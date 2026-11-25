@@ -8,7 +8,6 @@ import cn.iocoder.yudao.module.ai.controller.admin.model.vo.provider.AiModelProv
 import cn.iocoder.yudao.module.ai.controller.admin.model.vo.provider.AiModelProviderPageReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.model.vo.provider.AiModelProviderRespVO;
 import cn.iocoder.yudao.module.ai.controller.admin.model.vo.provider.AiModelProviderSaveReqVO;
-import cn.iocoder.yudao.module.ai.controller.admin.model.vo.provider.AiModelProviderSimpleRespVO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelProviderDO;
 import cn.iocoder.yudao.module.ai.service.model.AiModelProviderService;
 import cn.iocoder.yudao.module.ai.util.AiCommonUtils;
@@ -80,9 +79,9 @@ public class AiModelProviderController {
 
     @GetMapping("/simple-list")
     @Operation(summary = "获得模型供应商精简列表", description = "包含禁用的供应商；只返回展示字段，不返回密钥、地址、请求头")
-    public CommonResult<List<AiModelProviderSimpleRespVO>> getModelProviderSimpleList() {
+    public CommonResult<List<AiModelProviderRespVO>> getModelProviderSimpleList() {
         List<AiModelProviderDO> list = modelProviderService.getModelProviderList();
-        return success(convertList(list, provider -> new AiModelProviderSimpleRespVO().setId(provider.getId())
+        return success(convertList(list, provider -> new AiModelProviderRespVO().setId(provider.getId())
                 .setName(provider.getName()).setPlatform(provider.getPlatform())
                 .setStatus(provider.getStatus()).setAvatar(provider.getAvatar())));
     }
@@ -103,8 +102,7 @@ public class AiModelProviderController {
         return success(modelProviderService.getRemoteModelList(id));
     }
 
-    // TODO @AI：不用两个连接，直接用新的；
-    @PostMapping({"/import-model-list", "/import-models"}) // /import-models 为旧地址，兼容未升级的前端
+    @PostMapping("/import-model-list")
     @Operation(summary = "导入远程模型", description = "按对话模型导入，已存在的模型标识跳过")
     @PreAuthorize("@ss.hasPermission('ai:model:create')")
     public CommonResult<Integer> importRemoteModelList(@Valid @RequestBody AiModelProviderImportModelsReqVO reqVO) {

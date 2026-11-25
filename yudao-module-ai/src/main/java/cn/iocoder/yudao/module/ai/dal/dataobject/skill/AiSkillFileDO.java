@@ -1,6 +1,6 @@
 package cn.iocoder.yudao.module.ai.dal.dataobject.skill;
 
-import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
+import cn.iocoder.yudao.framework.tenant.core.db.TenantBaseDO;
 import cn.iocoder.yudao.module.ai.enums.skill.AiSkillFileTypeEnum;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -22,7 +22,7 @@ import lombok.*;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class AiSkillFileDO extends BaseDO {
+public class AiSkillFileDO extends TenantBaseDO {
 
     /**
      * 父目录编号：根级
@@ -72,7 +72,7 @@ public class AiSkillFileDO extends BaseDO {
     /**
      * 文件大小，单位：字节（UTF-8）；目录为 0
      */
-    private Integer size;
+    private Integer fileSize;
     /**
      * 是否固定
      *

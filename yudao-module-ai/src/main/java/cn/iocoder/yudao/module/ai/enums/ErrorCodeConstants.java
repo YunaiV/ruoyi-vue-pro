@@ -13,6 +13,14 @@ public interface ErrorCodeConstants {
     ErrorCode API_KEY_NOT_EXISTS = new ErrorCode(1_040_000_000, "API 密钥不存在");
     ErrorCode API_KEY_DISABLE = new ErrorCode(1_040_000_001, "API 密钥已禁用！");
     ErrorCode API_CONFIG_PLACEHOLDER_NOT_RESOLVED = new ErrorCode(1_040_000_002, "AI 配置({})无法解析，请检查环境变量或配置项");
+    ErrorCode MODEL_PROVIDER_HAS_MODEL = new ErrorCode(1_040_000_003, "供应商下存在模型，禁止删除");
+    ErrorCode MODEL_PROVIDER_REMOTE_MODEL_LOAD_FAIL = new ErrorCode(1_040_000_004, "模型拉取失败：请检查供应商地址与 API 密钥");
+    ErrorCode MODEL_PROVIDER_REMOTE_MODEL_EMPTY = new ErrorCode(1_040_000_005, "远程未返回可用模型");
+    ErrorCode MODEL_PROVIDER_URL_EMPTY = new ErrorCode(1_040_000_006, "供应商未配置 API 地址，无法测试或拉取模型");
+    ErrorCode MODEL_PROVIDER_HEADERS_INVALID = new ErrorCode(1_040_000_007, "请求 Header 不正确：名称不能为空或重复，合计不超过 2000 字符");
+    ErrorCode MODEL_PROVIDER_API_KEY_REQUIRED = new ErrorCode(1_040_000_008, "密钥不能为空");
+    ErrorCode MODEL_PROVIDER_HEADERS_NOT_SUPPORTED = new ErrorCode(1_040_000_009, "平台({})暂不支持自定义请求 Header，请清空供应商的请求 Header");
+    ErrorCode MODEL_PROVIDER_URL_NOT_ALLOWED = new ErrorCode(1_040_000_011, "供应商地址不允许：{}");
 
     // ========== API 模型 1-040-001-000 ==========
     ErrorCode MODEL_NOT_EXISTS = new ErrorCode(1_040_001_000, "模型不存在!");

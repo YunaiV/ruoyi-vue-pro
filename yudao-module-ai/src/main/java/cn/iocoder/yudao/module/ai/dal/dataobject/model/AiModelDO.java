@@ -37,9 +37,8 @@ public class AiModelDO extends BaseDO {
      */
     @TableId
     private Long id;
-    // TODO @AI：“API 秘钥编号”类似这样的注释哈；
     /**
-     * API 秘钥编号
+     * 模型供应商编号
      *
      * 关联 {@link AiModelProviderDO#getId()}
      */

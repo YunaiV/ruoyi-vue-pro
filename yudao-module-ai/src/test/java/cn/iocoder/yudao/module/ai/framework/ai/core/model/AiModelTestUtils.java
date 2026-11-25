@@ -14,7 +14,7 @@ public class AiModelTestUtils {
      *
      * @param apiKey API Key
      */
-    public static void validateApiKey(String apiKey) {
+    public static void validateModelProvider(String apiKey) {
         if (StrUtil.isBlank(apiKey) || "sk-xxxx".equals(apiKey)) {
             throw new IllegalStateException("apiKey 不能为空");
         }

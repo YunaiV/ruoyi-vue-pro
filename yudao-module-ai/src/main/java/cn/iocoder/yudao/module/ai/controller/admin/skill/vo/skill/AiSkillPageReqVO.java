@@ -21,4 +21,10 @@ public class AiSkillPageReqVO extends PageParam {
     @InEnum(CommonStatusEnum.class)
     private Integer status;
 
+    @Schema(description = "是否公开", example = "true")
+    private Boolean publicStatus;
+
+    @Schema(description = "所有者编号", hidden = true)
+    private Long userId;
+
 }

@@ -55,7 +55,8 @@ public class AiMcpSaveReqVO {
     @Max(value = 600000, message = "请求超时时间不能大于 600000 毫秒")
     private Long requestTimeoutMs;
 
-    @Schema(description = "允许的工具名列表，须来自最近一次测试连接的工具快照；null 表示保持不变，空列表表示清空。新建、连接配置变化时服务端会清空", example = "[\"get_weather\"]")
+    @Schema(description = "允许的工具名列表；null 表示保持不变，空列表表示清空。新建时至少一个，服务端按当前连接配置实时校验；"
+            + "编辑时须来自已保存的工具快照，连接配置变化或超出快照时服务端按当前连接配置实时校验，并刷新工具快照", example = "[\"get_weather\"]")
     private List<String> allowedTools;
 
     @AssertTrue(message = "名称、传输方式、状态不能为空")

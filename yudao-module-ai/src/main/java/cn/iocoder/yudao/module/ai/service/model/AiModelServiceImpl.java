@@ -4,9 +4,6 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.ai.service.agent.AiAgentService;
-import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
-import cn.iocoder.yudao.module.ai.dal.dataobject.knowledge.AiKnowledgeDO;
-import cn.iocoder.yudao.module.ai.dal.mysql.knowledge.AiKnowledgeMapper;
 import cn.iocoder.yudao.module.ai.enums.model.AiModelTypeEnum;
 import cn.iocoder.yudao.module.ai.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.AiModelFactory;
@@ -24,6 +21,7 @@ import cn.iocoder.yudao.module.ai.controller.admin.model.vo.model.AiModelTestRes
 import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelProviderDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai.dal.mysql.model.AiModelMapper;
+import cn.iocoder.yudao.module.ai.service.knowledge.AiKnowledgeService;
 import cn.iocoder.yudao.module.ai.service.knowledge.search.AiKnowledgeRerankService;
 import cn.iocoder.yudao.module.ai.service.knowledge.search.bo.AiKnowledgeRerankResultBO;
 import cn.iocoder.yudao.module.ai.util.AiChatUtils;
@@ -96,9 +94,9 @@ public class AiModelServiceImpl implements AiModelService {
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private AiAgentService agentService;
-    // TODO @AI：跨模块，只能调用对方的 service 噢；
     @Resource
-    private AiKnowledgeMapper knowledgeMapper;
+    @Lazy // 延迟加载，避免循环依赖
+    private AiKnowledgeService knowledgeService;
 
     @Override
     public Long createModel(AiModelSaveReqVO createReqVO) {
@@ -165,16 +163,6 @@ public class AiModelServiceImpl implements AiModelService {
     }
 
     /**
-     * 获得引用该模型的知识库数量：嵌入模型、重排模型、文字识别模型任一命中
-     */
-    private Long getKnowledgeCountByModelId(Long modelId) {
-        return knowledgeMapper.selectCount(new LambdaQueryWrapperX<AiKnowledgeDO>()
-                .and(w -> w.eq(AiKnowledgeDO::getEmbeddingModelId, modelId).or()
-                        .eq(AiKnowledgeDO::getRerankModelId, modelId).or()
-                        .eq(AiKnowledgeDO::getOcrModelId, modelId)));
-    }
-
-    /**
      * 校验思考配置的业务规则；档位格式、判重、默认档位、思考参数 null 已由 {@link AiModelSaveReqVO} 校验
      *
      * 未配置或清空时，不做平台相关的校验
@@ -196,7 +184,7 @@ public class AiModelServiceImpl implements AiModelService {
             throw exception(MODEL_USED_BY_AGENT);
         }
         // 1.3 校验没有被知识库使用
-        if (getKnowledgeCountByModelId(id) > 0) {
+        if (knowledgeService.getKnowledgeCountByModelId(id) > 0) {
             throw exception(MODEL_USED_BY_KNOWLEDGE);
         }
         // 2. 删除

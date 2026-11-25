@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.ai.service.skill;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.module.ai.controller.admin.skill.vo.skill.AiSkillDraftOptimizeReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.skill.vo.skill.AiSkillDraftReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.skill.vo.skill.AiSkillPageReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.skill.vo.skill.AiSkillSaveReqVO;
@@ -76,7 +77,7 @@ public interface AiSkillService {
     // ========== 公开与管理 ==========
 
     /**
-     * 更新技能的公开状态：上架、下架广场
+     * 更新技能的公开状态：上架、下架市场
      *
      * @param id           编号
      * @param publicStatus 是否公开
@@ -120,7 +121,7 @@ public interface AiSkillService {
     /**
      * 获得指定用户可用的技能列表：启用，且已公开或属于该用户
      *
-     * @param userId 用户编号；为空表示管理后台，只包含公开的与归属为空的技能
+     * @param userId 用户编号；为空表示管理后台，只包含已公开的技能
      * @return 技能列表
      */
     List<AiSkillDO> getUsableSkillList(Long userId);
@@ -158,12 +159,21 @@ public interface AiSkillService {
     // ========== AI 生成 ==========
 
     /**
-     * 生成或优化 SKILL.md 草稿：带当前内容时为优化，否则为生成；只返回文本，不落库
+     * 生成 SKILL.md 草稿：按需求说明生成整篇，不参考当前内容；只返回文本，不落库
      *
      * @param userId 用户编号
      * @param reqVO  请求
      * @return SKILL.md 草稿
      */
     String generateSkillDraft(Long userId, @Valid AiSkillDraftReqVO reqVO);
+
+    /**
+     * 优化 / 改写 SKILL.md 草稿：基于当前内容；只返回文本，不落库
+     *
+     * @param userId 用户编号
+     * @param reqVO  请求
+     * @return SKILL.md 草稿
+     */
+    String optimizeSkillDraft(Long userId, @Valid AiSkillDraftOptimizeReqVO reqVO);
 
 }
