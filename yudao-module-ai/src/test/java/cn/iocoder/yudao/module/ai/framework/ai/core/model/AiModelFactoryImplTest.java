@@ -1,8 +1,8 @@
 package cn.iocoder.yudao.module.ai.framework.ai.core.model;
 
 import cn.hutool.extra.spring.SpringUtil;
-import cn.iocoder.yudao.module.ai.dal.dataobject.image.AiImageDO;
-import cn.iocoder.yudao.module.ai.enums.image.AiImageInputRoleEnum;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.image.AiImageDO;
+import cn.iocoder.yudao.module.ai.enums.creation.image.AiImageInputRoleEnum;
 import cn.iocoder.yudao.module.ai.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai.framework.ai.core.asr.baidu.BaiduTranscriptionModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.asr.deepseek.DeepSeekTranscriptionModel;

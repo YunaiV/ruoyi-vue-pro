@@ -8,11 +8,11 @@ import cn.hutool.core.lang.func.Func0;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.http.HttpUtil;
-import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiApiKeyDO;
-import cn.iocoder.yudao.module.ai.dal.dataobject.video.AiVideoDO;
-import cn.iocoder.yudao.module.ai.enums.video.AiVideoInputRoleEnum;
-import cn.iocoder.yudao.module.ai.enums.video.AiVideoModeEnum;
-import cn.iocoder.yudao.module.ai.enums.video.AiVideoTypeEnum;
+import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelProviderDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.video.AiVideoDO;
+import cn.iocoder.yudao.module.ai.enums.creation.video.AiVideoInputRoleEnum;
+import cn.iocoder.yudao.module.ai.enums.creation.video.AiVideoModeEnum;
+import cn.iocoder.yudao.module.ai.enums.creation.video.AiVideoTypeEnum;
 import cn.iocoder.yudao.module.ai.framework.ai.core.video.doubao.DouBaoSeedanceVideoApi;
 import cn.iocoder.yudao.module.ai.framework.ai.core.video.jimeng.JimengVisualApi;
 import cn.iocoder.yudao.module.ai.framework.ai.core.video.kling.KlingCredentials;
@@ -139,61 +139,61 @@ public class AiVideoUtils {
 
     // ========== 客户端：按密钥、地址缓存，密钥修改后自动使用新的客户端 ==========
 
-    public static DouBaoSeedanceVideoApi getSeedanceApi(AiApiKeyDO apiKey) {
-        return getClient(DouBaoSeedanceVideoApi.class, apiKey,
-                () -> new DouBaoSeedanceVideoApi(apiKey.getUrl(), apiKey.getApiKey()));
+    public static DouBaoSeedanceVideoApi getSeedanceApi(AiModelProviderDO provider) {
+        return getClient(DouBaoSeedanceVideoApi.class, provider,
+                () -> new DouBaoSeedanceVideoApi(provider.getUrl(), provider.getApiKey()));
     }
 
     /**
      * 获得即梦客户端：密钥为 AccessKeyId|SecretAccessKey 时使用签名方式，否则为 IAM API Key
      */
-    public static JimengVisualApi getJimengApi(AiApiKeyDO apiKey) {
-        List<String> parts = StrUtil.split(apiKey.getApiKey(), '|', true, true);
-        return getClient(JimengVisualApi.class, apiKey, () -> parts.size() == 2
-                ? JimengVisualApi.ofAccessKey(parts.get(0), parts.get(1), apiKey.getUrl(), null)
-                : JimengVisualApi.ofApiKey(apiKey.getApiKey(), apiKey.getUrl(), null));
+    public static JimengVisualApi getJimengApi(AiModelProviderDO provider) {
+        List<String> parts = StrUtil.split(provider.getApiKey(), '|', true, true);
+        return getClient(JimengVisualApi.class, provider, () -> parts.size() == 2
+                ? JimengVisualApi.ofAccessKey(parts.get(0), parts.get(1), provider.getUrl(), null)
+                : JimengVisualApi.ofApiKey(provider.getApiKey(), provider.getUrl(), null));
     }
 
     /**
      * 获得可灵客户端：密钥为 AccessKey|SecretKey 时使用 JWT 签名，否则为 API Key
      */
-    public static KlingVideoApi getKlingApi(AiApiKeyDO apiKey) {
-        List<String> parts = StrUtil.split(apiKey.getApiKey(), '|', true, true);
-        return getClient(KlingVideoApi.class, apiKey, () -> new KlingVideoApi(apiKey.getUrl(), parts.size() == 2
+    public static KlingVideoApi getKlingApi(AiModelProviderDO provider) {
+        List<String> parts = StrUtil.split(provider.getApiKey(), '|', true, true);
+        return getClient(KlingVideoApi.class, provider, () -> new KlingVideoApi(provider.getUrl(), parts.size() == 2
                 ? KlingCredentials.ofAccessKey(parts.get(0), parts.get(1))
-                : KlingCredentials.ofApiKey(apiKey.getApiKey())));
+                : KlingCredentials.ofApiKey(provider.getApiKey())));
     }
 
-    public static MiniMaxH3VideoApi getMiniMaxH3Api(AiApiKeyDO apiKey) {
-        return getClient(MiniMaxH3VideoApi.class, apiKey,
-                () -> new MiniMaxH3VideoApi(apiKey.getUrl(), apiKey.getApiKey()));
+    public static MiniMaxH3VideoApi getMiniMaxH3Api(AiModelProviderDO provider) {
+        return getClient(MiniMaxH3VideoApi.class, provider,
+                () -> new MiniMaxH3VideoApi(provider.getUrl(), provider.getApiKey()));
     }
 
-    public static MiniMaxHailuoVideoApi getHailuoApi(AiApiKeyDO apiKey) {
-        return getClient(MiniMaxHailuoVideoApi.class, apiKey,
-                () -> new MiniMaxHailuoVideoApi(apiKey.getUrl(), apiKey.getApiKey()));
+    public static MiniMaxHailuoVideoApi getHailuoApi(AiModelProviderDO provider) {
+        return getClient(MiniMaxHailuoVideoApi.class, provider,
+                () -> new MiniMaxHailuoVideoApi(provider.getUrl(), provider.getApiKey()));
     }
 
-    public static HappyHorseVideoApi getHappyHorseApi(AiApiKeyDO apiKey) {
-        return getClient(HappyHorseVideoApi.class, apiKey,
-                () -> new HappyHorseVideoApi(apiKey.getUrl(), apiKey.getApiKey()));
+    public static HappyHorseVideoApi getHappyHorseApi(AiModelProviderDO provider) {
+        return getClient(HappyHorseVideoApi.class, provider,
+                () -> new HappyHorseVideoApi(provider.getUrl(), provider.getApiKey()));
     }
 
-    public static TongYiWanVideoApi getTongYiWanApi(AiApiKeyDO apiKey) {
-        return getClient(TongYiWanVideoApi.class, apiKey,
-                () -> new TongYiWanVideoApi(apiKey.getUrl(), apiKey.getApiKey()));
+    public static TongYiWanVideoApi getTongYiWanApi(AiModelProviderDO provider) {
+        return getClient(TongYiWanVideoApi.class, provider,
+                () -> new TongYiWanVideoApi(provider.getUrl(), provider.getApiKey()));
     }
 
     /**
      * 获得 Veo 客户端：密钥的地址为 Vertex AI 地址（含项目、地域），API 密钥为 OAuth 访问令牌
      */
-    public static VertexVeoVideoApi getVeoApi(AiApiKeyDO apiKey) {
-        return getClient(VertexVeoVideoApi.class, apiKey,
-                () -> VertexVeoVideoApi.ofVertexUrl(apiKey.getUrl(), apiKey::getApiKey));
+    public static VertexVeoVideoApi getVeoApi(AiModelProviderDO provider) {
+        return getClient(VertexVeoVideoApi.class, provider,
+                () -> VertexVeoVideoApi.ofVertexUrl(provider.getUrl(), provider::getApiKey));
     }
 
-    private static <T> T getClient(Class<T> clazz, AiApiKeyDO apiKey, Func0<T> supplier) {
-        String cacheKey = StrUtil.join(":", clazz.getName(), apiKey.getApiKey(), StrUtil.nullToEmpty(apiKey.getUrl()));
+    private static <T> T getClient(Class<T> clazz, AiModelProviderDO provider, Func0<T> supplier) {
+        String cacheKey = StrUtil.join(":", clazz.getName(), provider.getApiKey(), StrUtil.nullToEmpty(provider.getUrl()));
         return Singleton.get(cacheKey, supplier);
     }
 

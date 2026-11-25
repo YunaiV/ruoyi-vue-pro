@@ -8,7 +8,7 @@ import cn.hutool.core.util.NumberUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.http.HttpUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
-import cn.iocoder.yudao.module.ai.enums.drama.AiDramaTransitionTypeEnum;
+import cn.iocoder.yudao.module.ai.enums.creation.drama.AiDramaTransitionTypeEnum;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.google.common.annotations.VisibleForTesting;
 import lombok.AllArgsConstructor;
