@@ -5,11 +5,14 @@ import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.enums.UserTypeEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.common.util.validation.ValidationUtils;
+import cn.iocoder.yudao.framework.security.core.LoginUser;
 import cn.iocoder.yudao.framework.security.core.service.SecurityFrameworkService;
+import cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dataset.vo.*;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.dataset.AjDataSetDO;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.dataset.AjDataSetParamDO;
@@ -19,6 +22,7 @@ import cn.iocoder.yudao.module.report.dal.mysql.ajreport.dataset.AjDataSetMapper
 import cn.iocoder.yudao.module.report.dal.mysql.ajreport.dataset.AjDataSetParamMapper;
 import cn.iocoder.yudao.module.report.dal.mysql.ajreport.dataset.AjDataSetTransformMapper;
 import cn.iocoder.yudao.module.report.enums.PermissionConstants;
+import cn.iocoder.yudao.module.report.enums.ajreport.dataset.AjDataSetTransformStageEnum;
 import cn.iocoder.yudao.module.report.enums.ajreport.dataset.AjDataSetTransformTypeEnum;
 import cn.iocoder.yudao.module.report.enums.ajreport.dataset.AjDataSetTypeEnum;
 import cn.iocoder.yudao.module.report.enums.ajreport.datasource.AjDataSourceTypeEnum;
@@ -29,8 +33,15 @@ import cn.iocoder.yudao.module.report.framework.ajreport.core.jdbc.AjJdbcConnect
 import cn.iocoder.yudao.module.report.framework.ajreport.core.jdbc.AjJdbcManager;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.jdbc.AjSqlTemplate;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjScriptExecutor;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.web.AjServletUtils;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.bo.AjDataSetDefinitionBO;
 import cn.iocoder.yudao.module.report.service.ajreport.datasource.AjDataSourceService;
+import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
+import com.baomidou.mybatisplus.extension.plugins.pagination.dialects.IDialect;
+import com.baomidou.mybatisplus.extension.plugins.pagination.dialects.Oracle12cDialect;
+import com.baomidou.mybatisplus.extension.plugins.pagination.dialects.PostgreDialect;
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
@@ -127,6 +138,40 @@ public class AjDataSetServiceImpl implements AjDataSetService {
      */
     private static final String PARAM_TYPE_SQL = "sql";
 
+    /**
+     * 登录用户变量：当前管理后台登录用户的编号（Long），SQL 里写 ${loginUserId}
+     */
+    public static final String LOGIN_USER_ID = "loginUserId";
+    /**
+     * 登录用户变量：用户账号（String），SQL 里写 '${loginUsername}'
+     */
+    public static final String LOGIN_USERNAME = "loginUsername";
+    /**
+     * 登录用户变量：用户昵称（String），SQL 里写 '${loginNickname}'
+     */
+    public static final String LOGIN_NICKNAME = "loginNickname";
+    /**
+     * 登录用户变量：已开启角色的角色标识（system_role.code）列表，SQL 里写 in (${loginRoleCodes})
+     */
+    public static final String LOGIN_ROLE_CODES = "loginRoleCodes";
+    /**
+     * 登录用户变量的参数名：取数时由服务端写入，请求参数、参数默认值、前置处理、校验脚本都不能改写
+     */
+    static final Set<String> LOGIN_PARAM_NAMES = Collections.unmodifiableSet(new LinkedHashSet<>(
+            Arrays.asList(LOGIN_USER_ID, LOGIN_USERNAME, LOGIN_NICKNAME, LOGIN_ROLE_CODES)));
+
+    /**
+     * 分页方言：MySQL 同源把 limit 写成文本，不在这里；PostgreSQL、Oracle（12c 起的 OFFSET FETCH）用宿主 MyBatis Plus 的方言
+     */
+    private static final Map<AjDataSourceTypeEnum, IDialect> PAGE_DIALECTS;
+
+    static {
+        Map<AjDataSourceTypeEnum, IDialect> dialects = new EnumMap<>(AjDataSourceTypeEnum.class);
+        dialects.put(AjDataSourceTypeEnum.POSTGRESQL, new PostgreDialect());
+        dialects.put(AjDataSourceTypeEnum.ORACLE, new Oracle12cDialect());
+        PAGE_DIALECTS = Collections.unmodifiableMap(dialects);
+    }
+
     @Resource
     private AjDataSetMapper dataSetMapper;
     @Resource
@@ -148,6 +193,11 @@ public class AjDataSetServiceImpl implements AjDataSetService {
     private AjHttpExecutor httpExecutor;
     @Resource
     private AjScriptExecutor scriptExecutor;
+
+    @Resource
+    private AdminUserApi adminUserApi;
+    @Resource
+    private PermissionApi permissionApi;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -171,12 +221,15 @@ public class AjDataSetServiceImpl implements AjDataSetService {
      * @param checkScriptPermission 含脚本时是否校验脚本权限；导入时由调用方负责，传 false
      */
     private AjDataSetDO createDataSet0(AjDataSetSaveReqVO reqVO, boolean checkScriptPermission) {
-        // 1.1 校验内容；含脚本时校验脚本权限
+        // 1.1 校验内容
         validateContent(reqVO.getType(), reqVO.getQuery());
+        // 1.2 校验转换阶段
+        validateTransformStages(reqVO.getTransforms());
+        // 1.3 含脚本时校验脚本权限
         if (checkScriptPermission && containsScript(reqVO.getParams(), reqVO.getTransforms())) {
             requireScriptPermission();
         }
-        // 1.2 校验编码唯一
+        // 1.4 校验编码唯一
         validateCodeUnique(reqVO.getCode());
 
         // 2.1 插入数据集：编号由数据库生成，忽略请求里的编号；版本号由数据库默认值置为 0
@@ -204,6 +257,7 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         }
         // 1.2 校验内容、引用的数据源存在
         validateContent(updateReqVO.getType(), updateReqVO.getQuery());
+        validateTransformStages(updateReqVO.getTransforms());
         validateDataSourceReference(updateReqVO.getType(), updateReqVO.getSourceCode());
         // 1.3 校验参数、转换的编号在提交里不重复：重复的编号按编号比对时会互相覆盖或误删明细
         validateChildIdsUnique(updateReqVO.getParams(), AjDataSetSaveReqVO.Param::getId, "参数");
@@ -441,7 +495,7 @@ public class AjDataSetServiceImpl implements AjDataSetService {
     }
 
     /**
-     * 构建数据集转换：排序按提交顺序从 1 起，即执行顺序
+     * 构建数据集转换：排序按提交顺序从 1 起，即执行顺序；阶段已由 {@link #validateTransformStages(List)} 校验
      */
     private static List<AjDataSetTransformDO> buildDataSetTransformList(String setCode,
                                                                         List<AjDataSetSaveReqVO.Transform> transforms) {
@@ -453,6 +507,7 @@ public class AjDataSetServiceImpl implements AjDataSetService {
             AjDataSetSaveReqVO.Transform transform = transforms.get(i);
             AjDataSetTransformDO transformDO = new AjDataSetTransformDO().setSetCode(setCode)
                     .setType(transform.getType()).setTransformScript(transform.getTransformScript())
+                    .setStage(AjDataSetTransformStageEnum.of(transform.getStage()).getStage()) // 空白按后置写入
                     .setSort(i + 1);
             transformDO.setId(transform.getId());
             list.add(transformDO);
@@ -483,6 +538,25 @@ public class AjDataSetServiceImpl implements AjDataSetService {
             AjHttpRequestConfig config = parseHttpDataSetConfig(query);
             if (StrUtil.isBlank(config.getApiUrl())) {
                 throw exception(AJ_DATA_SET_HTTP_CONFIG_INVALID, "apiUrl 不能为空");
+            }
+        }
+    }
+
+    /**
+     * 校验数据转换的执行阶段：取值合法；前置处理只支持 js、javaBean 脚本（输入、输出是查询参数），dict 只用于结果转换
+     */
+    private static void validateTransformStages(List<AjDataSetSaveReqVO.Transform> transforms) {
+        if (CollUtil.isEmpty(transforms)) {
+            return;
+        }
+        for (AjDataSetSaveReqVO.Transform transform : transforms) {
+            AjDataSetTransformStageEnum stage = AjDataSetTransformStageEnum.of(transform.getStage());
+            if (stage == null) {
+                throw exception(AJ_DATA_SET_TRANSFORM_STAGE_INVALID, transform.getStage());
+            }
+            AjDataSetTransformTypeEnum type = AjDataSetTransformTypeEnum.of(transform.getType());
+            if (stage == AjDataSetTransformStageEnum.BEFORE && (type == null || !type.isScript())) {
+                throw exception(AJ_DATA_SET_TRANSFORM_STAGE_INVALID, "前置处理只支持 js、javaBean 脚本");
             }
         }
     }
@@ -554,6 +628,14 @@ public class AjDataSetServiceImpl implements AjDataSetService {
     }
 
     /**
+     * 脚本特征里的执行阶段：空白按后置，不认识的取值原样保留（不会与合法取值相等）
+     */
+    private static String normalizeStage(String stage) {
+        AjDataSetTransformStageEnum stageEnum = AjDataSetTransformStageEnum.of(stage);
+        return stageEnum != null ? stageEnum.getStage() : stage;
+    }
+
+    /**
      * 参数类型是否声明为 SQL 片段：去掉首尾空白后忽略大小写等于 sql（类型是开放字符串，页面可手工输入）
      */
     private static boolean isSqlFragmentType(String type) {
@@ -562,7 +644,8 @@ public class AjDataSetServiceImpl implements AjDataSetService {
 
     /**
      * 没有脚本权限的人修改、测试预览已有数据集：提交的脚本内容必须和库里一致，见 {@link #buildScriptSignature(List, List)}。
-     * 多一条、少一条、改一个字、调整脚本转换之间或与 dict 之间的顺序都算变化；带校验规则的参数改为或改离 sql 类型也算
+     * 多一条、少一条、改一个字、调整脚本转换之间或与 dict 之间的顺序都算变化；带校验规则的参数改为或改离 sql 类型、
+     * 脚本在前置处理与后置转换之间搬移也算
      */
     private void validateScriptUnchanged(String setCode, List<AjDataSetSaveReqVO.Param> params,
                                          List<AjDataSetSaveReqVO.Transform> transforms) {
@@ -571,11 +654,11 @@ public class AjDataSetServiceImpl implements AjDataSetService {
                 convertList(dataSetParamMapper.selectListBySetCode(setCode),
                         item -> new String[]{item.getName(), item.getValidationScript(), item.getType()}),
                 convertList(dataSetTransformMapper.selectListBySetCode(setCode),
-                        item -> new String[]{item.getType(), item.getTransformScript()}));
+                        item -> new String[]{item.getType(), item.getTransformScript(), item.getStage()}));
         // 2. 提交的脚本特征
         List<String> newSignature = buildScriptSignature(
                 convertList(params, item -> new String[]{item.getName(), item.getValidationScript(), item.getType()}),
-                convertList(transforms, item -> new String[]{item.getType(), item.getTransformScript()}));
+                convertList(transforms, item -> new String[]{item.getType(), item.getTransformScript(), item.getStage()}));
         // 3. 不一致即视为修改了脚本
         if (ObjUtil.notEqual(oldSignature, newSignature)) {
             throw exception(AJ_DATA_SET_SCRIPT_FORBIDDEN);
@@ -585,7 +668,8 @@ public class AjDataSetServiceImpl implements AjDataSetService {
     /**
      * 构建脚本特征。比对脚本本身，以及脚本在转换链里的位置：
      * 1. 转换链里有脚本转换（js、javaBean 且脚本非空）时，按执行顺序记录每一个转换：脚本转换记类型、脚本；
-     *    其它转换（dict 等）只记类型占位，不记配置（字典配置不是脚本，可以改）。
+     *    其它转换（dict 等）只记类型占位，不记配置（字典配置不是脚本，可以改）。每个转换都记执行阶段（空白按后置），
+     *    前置、后置之间搬移会改变脚本的输入输出，算修改。
      *    所以 dict 与脚本转换之间的先后调整、在链里增删 dict 都算修改（会改变脚本的输入或输出）；
      *    链里没有脚本转换时 dict 不影响任何脚本，不参与
      * 2. 参数的 JS 校验规则按「参数名 + 规则 + 是否 SQL 片段」排序后比对，参数的先后顺序不影响。
@@ -594,7 +678,7 @@ public class AjDataSetServiceImpl implements AjDataSetService {
      * 每一项按「长度:内容」拼接（见 {@link #buildSignatureEntry(String...)}），参数名、脚本里带换行也不会和相邻字段混淆
      *
      * @param params     [参数名, 校验规则, 参数类型]
-     * @param transforms [转换类型, 转换脚本]，已按执行顺序排列
+     * @param transforms [转换类型, 转换脚本, 执行阶段]，已按执行顺序排列
      * @return 脚本特征
      */
     private static List<String> buildScriptSignature(List<String[]> params, List<String[]> transforms) {
@@ -602,9 +686,10 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         List<String> signature = new ArrayList<>();
         if (anyMatch(transforms, transform -> isScriptTransform(transform[0], transform[1]))) {
             for (String[] transform : transforms) {
+                String stage = normalizeStage(transform[2]);
                 signature.add(isScriptTransform(transform[0], transform[1])
-                        ? buildSignatureEntry(SIGNATURE_SCRIPT_TRANSFORM, transform[0], transform[1])
-                        : buildSignatureEntry(SIGNATURE_OTHER_TRANSFORM, transform[0]));
+                        ? buildSignatureEntry(SIGNATURE_SCRIPT_TRANSFORM, transform[0], transform[1], stage)
+                        : buildSignatureEntry(SIGNATURE_OTHER_TRANSFORM, transform[0], stage));
             }
         }
         // 2. 参数校验规则：排序后追加，与参数顺序无关
@@ -700,8 +785,9 @@ public class AjDataSetServiceImpl implements AjDataSetService {
             AjDataSetDO dataSet = validateDataSetExists(testReqVO.getId());
             validateScriptUnchanged(dataSet.getCode(), testReqVO.getParams(), testReqVO.getTransforms());
         }
-        // 1.2 校验内容
+        // 1.2 校验内容、转换阶段
         validateContent(testReqVO.getType(), testReqVO.getQuery());
+        validateTransformStages(testReqVO.getTransforms());
 
         // 2. 测试取数
         return execute(null, testReqVO.getType(), testReqVO.getSourceCode(), testReqVO.getQuery(),
@@ -736,9 +822,11 @@ public class AjDataSetServiceImpl implements AjDataSetService {
     }
 
     /**
-     * 取数流程，同源：参数校验 → 参数替换 → 按数据源类型执行 → 数据转换
+     * 取数流程，同源：参数校验 → 参数替换 → 按数据源类型执行 → 数据转换；正式取数、测试预览共用。
+     * 在源的基础上增加（参考 AJ-Report Pro）：参数校验前执行前置处理；写入登录用户变量
      *
      * @param setCode     数据集编码，传给 JS 参数校验；测试预览时为 null
+     * @param transforms  数据转换，已按执行顺序排列；按执行阶段分为前置处理、后置转换
      * @param preview     是否测试预览：参数值取示例值（同源 testTransform），不使用调用方传入的参数
      * @param contextData 查询参数；preview 为 true 时忽略
      */
@@ -746,19 +834,19 @@ public class AjDataSetServiceImpl implements AjDataSetService {
                                         List<AjDataSetSaveReqVO.Param> params, List<AjDataSetSaveReqVO.Transform> transforms,
                                         Map<String, Object> contextData, boolean preview) {
         validateSetType(StrUtil.blankToDefault(setType, AjDataSetTypeEnum.SQL.getType()));
-        // 1. 校验参数（JS 校验规则）；预览时没有调用方参数，参数值取示例值。另记下校验前的原始值，SQL 片段里的占位符使用
-        Map<String, Object> context;
-        Map<String, Object> rawContext;
-        Set<String> fragmentNames;
-        if (preview) {
-            rawContext = buildSampleContext(params);
-            fragmentNames = verifyParams(setCode, params, null);
-            context = buildSampleContext(params);
-        } else {
-            rawContext = new HashMap<>(contextData);
-            fragmentNames = verifyParams(setCode, params, contextData);
-            context = contextData;
-        }
+        // 1.1 查询参数：预览时没有调用方参数，取示例值；登录用户变量以服务端为准，覆盖请求里同名的参数
+        Map<String, Object> loginParams = buildLoginParams();
+        Map<String, Object> context = new LinkedHashMap<>(preview ? buildSampleContext(params) : contextData);
+        context.putAll(loginParams);
+        // 1.2 前置处理：按排序执行，改写查询参数
+        context = transformBefore(filterList(transforms, transform -> AjDataSetTransformStageEnum.isBefore(transform.getStage())),
+                context, loginParams);
+        // 1.3 校验参数（JS 校验规则）。另记下校验前的原始值，SQL 片段里的占位符使用；
+        // 登录用户变量不会成为 SQL 片段，也不采用校验脚本的替换值
+        Map<String, Object> rawContext = new HashMap<>(context);
+        Set<String> fragmentNames = verifyParams(setCode, params, context);
+        fragmentNames.removeAll(LOGIN_PARAM_NAMES);
+        context.putAll(loginParams);
 
         // 2. 参数替换并执行
         PageResult<JSONObject> result;
@@ -783,9 +871,82 @@ public class AjDataSetServiceImpl implements AjDataSetService {
             }
         }
 
-        // 3. 数据转换
-        result.setList(transform(transforms, result.getList()));
+        // 3. 数据转换（后置）
+        result.setList(transform(filterList(transforms, transform -> !AjDataSetTransformStageEnum.isBefore(transform.getStage())),
+                result.getList()));
         return result;
+    }
+
+    /**
+     * 前置处理：按顺序执行 js、javaBean 脚本，每一步的输入是上一步改写后的查询参数，见 {@link AjScriptExecutor#transformParams}。
+     * 每一步之后重新写入登录用户变量，脚本不能改写；脚本为空的跳过（同后置转换）。
+     * 改写后的参数照常经过参数校验和 SQL 绑定：参数值仍只是绑定值，SQL 片段仍只来自声明为 sql 的参数的校验脚本
+     *
+     * @param transforms  前置处理，已按执行顺序排列
+     * @param context     查询参数，已写入登录用户变量
+     * @param loginParams 登录用户变量
+     * @return 改写后的查询参数
+     */
+    private Map<String, Object> transformBefore(List<AjDataSetSaveReqVO.Transform> transforms, Map<String, Object> context,
+                                                Map<String, Object> loginParams) {
+        Map<String, Object> result = context;
+        for (AjDataSetSaveReqVO.Transform transform : transforms) {
+            // 库里的数据可能绕过了保存时的校验：类型不是脚本的，同保存时一样报错
+            AjDataSetTransformTypeEnum type = AjDataSetTransformTypeEnum.of(transform.getType());
+            if (type == null || !type.isScript()) {
+                throw exception(AJ_DATA_SET_TRANSFORM_STAGE_INVALID, "前置处理只支持 js、javaBean 脚本");
+            }
+            if (StrUtil.isBlank(transform.getTransformScript())) {
+                continue;
+            }
+            result = new LinkedHashMap<>(scriptExecutor.transformParams(type == AjDataSetTransformTypeEnum.GROOVY,
+                    transform.getTransformScript(), result));
+            result.putAll(loginParams);
+        }
+        return result;
+    }
+
+    /**
+     * 登录用户变量：当前管理后台登录用户的编号、账号、昵称、已开启角色的角色标识，复用宿主的用户、角色服务（角色走缓存）。
+     * 参考 AJ-Report Pro 的 ajReportUserId、ajReportUsername、ajReportNickName、ajReportRoles，按芋道的命名改为 login 前缀；
+     * 角色取稳定、可查询的 system_role.code 列表，不带角色对象
+     *
+     * 匿名分享（见 {@link AjServletUtils#isShareRequest()}）、没有登录用户、登录用户不是管理后台用户时：
+     * 编号、账号、昵称为 null，角色为空列表。按 {@link AjSqlTemplate} 的规则，引号外的 ${loginUserId} 为 NULL、
+     * in (${loginRoleCodes}) 为 in (NULL)；登录用户变量是可空参数，只由它组成的 '${loginUsername}' 也写成 NULL，
+     * 比较都不成立，查不到数据；与其他文字写在同一个引号里时（如 '%${loginUsername}%'）同其他参数，拼入文本 "null"
+     *
+     * @return 参数名 → 值，各个值不可修改
+     */
+    private Map<String, Object> buildLoginParams() {
+        // 1. 默认按匿名：没有登录用户
+        Map<String, Object> params = new LinkedHashMap<>();
+        params.put(LOGIN_USER_ID, null);
+        params.put(LOGIN_USERNAME, null);
+        params.put(LOGIN_NICKNAME, null);
+        params.put(LOGIN_ROLE_CODES, Collections.emptyList());
+        // 2. 匿名分享不采用请求里碰巧带着的宿主登录身份；只认管理后台用户
+        if (AjServletUtils.isShareRequest()) {
+            return params;
+        }
+        LoginUser loginUser = SecurityFrameworkUtils.getLoginUser();
+        if (loginUser == null || ObjUtil.notEqual(loginUser.getUserType(), UserTypeEnum.ADMIN.getValue())) {
+            return params;
+        }
+        // 3. 用户信息、角色标识：角色只取开启的，按标识排序，结果稳定
+        params.put(LOGIN_USER_ID, loginUser.getId());
+        AdminUserRespDTO user = adminUserApi.getUser(loginUser.getId());
+        if (user != null) {
+            params.put(LOGIN_USERNAME, user.getUsername());
+            params.put(LOGIN_NICKNAME, user.getNickname());
+        }
+        Set<String> roleCodeSet = permissionApi.getEnabledUserRoleCodeList(loginUser.getId());
+        if (CollUtil.isNotEmpty(roleCodeSet)) {
+            List<String> roleCodes = filterList(roleCodeSet, StrUtil::isNotBlank);
+            Collections.sort(roleCodes);
+            params.put(LOGIN_ROLE_CODES, Collections.unmodifiableList(roleCodes));
+        }
+        return params;
     }
 
     /**
@@ -845,11 +1006,14 @@ public class AjDataSetServiceImpl implements AjDataSetService {
     }
 
     /**
-     * 执行关系型数据库查询，同源 executeRelationalDb；带分页参数时先查总数，再拼 limit 分页
-     * 与源的差异：参数改为 PreparedStatement 绑定值，见 {@link AjSqlTemplate}
+     * 执行关系型数据库查询，同源 executeRelationalDb；带分页参数时先查总数，再拼分页
+     * 与源的差异：
+     * 1. 参数改为 PreparedStatement 绑定值，见 {@link AjSqlTemplate}
+     * 2. 分页在 MySQL 之外增加 PostgreSQL、Oracle（参考 AJ-Report Pro 的数据库适配），用宿主 MyBatis Plus 的分页方言，
+     *    偏移量、条数是绑定值；Oracle 用 12c 起的 OFFSET FETCH（ROWNUM 写法会多出一列行号）。其余类型同源不支持分页
      *
      * @param dataSource    数据源
-     * @param type          数据源类型，只有 MySQL 支持分页
+     * @param type          数据源类型，MySQL、PostgreSQL、Oracle 支持分页
      * @param query         查询 SQL，含 ${参数}
      * @param context       查询参数，校验脚本的替换值已写入
      * @param rawContext    校验前的查询参数
@@ -861,13 +1025,13 @@ public class AjDataSetServiceImpl implements AjDataSetService {
                                                        Set<String> fragmentNames) {
         // 1. 解析连接配置；参数解析成绑定值，不校验语句类型（同源）
         AjJdbcConnectionConfig config = dataSourceService.resolveJdbcConfig(dataSource);
-        BoundSql sql = AjSqlTemplate.parse(query, config.getJdbcUrl(), context, rawContext, fragmentNames);
+        BoundSql sql = AjSqlTemplate.parse(query, config.getJdbcUrl(), context, rawContext, fragmentNames, LOGIN_PARAM_NAMES);
 
-        // 2. 带分页参数时：先查总数，再拼 limit
+        // 2. 带分页参数时：先查总数，再拼分页
         PageResult<JSONObject> result = PageResult.empty();
         if (containsPage(context)) {
-            // 同源 DataSourceServiceImpl#total：只有 MySQL 类型支持分页，其他关系型数据源抛错
-            if (type != AjDataSourceTypeEnum.MYSQL) {
+            // 同源 DataSourceServiceImpl#total：只有 MySQL 类型支持分页；这里另外支持 PostgreSQL、Oracle，其他关系型数据源抛错
+            if (type != AjDataSourceTypeEnum.MYSQL && !PAGE_DIALECTS.containsKey(type)) {
                 throw exception(AJ_DATA_SET_PAGE_NOT_SUPPORTED, type.getType());
             }
             int pageNo = parsePageValue(context.get(PAGE_NO), PAGE_NO);
@@ -875,11 +1039,13 @@ public class AjDataSetServiceImpl implements AjDataSetService {
             if (properties.getSql().getMaxRows() > 0 && pageSize > properties.getSql().getMaxRows()) {
                 throw exception(AJ_DATA_SET_PAGE_INVALID, PAGE_SIZE + " 不能超过 " + properties.getSql().getMaxRows());
             }
-            // 换行隔开：语句末尾若是行注释，不会吞掉后面的 limit 或右括号
-            List<JSONObject> count = jdbcManager.query(dataSource.getId(), config,
-                    AjSqlTemplate.wrap(sql, "select count(1) as count from (", "\n) as gaeaExecute"));
+            // 换行隔开：语句末尾若是行注释，不会吞掉后面的 limit 或右括号；Oracle 的表别名前不能写 as
+            List<JSONObject> count = jdbcManager.query(dataSource.getId(), config, AjSqlTemplate.wrap(sql,
+                    "select count(1) as count from (", type == AjDataSourceTypeEnum.ORACLE ? "\n) gaeaExecute" : "\n) as gaeaExecute"));
             result.setTotal(readCount(count));
-            sql = AjSqlTemplate.wrap(sql, "", "\n limit " + (pageNo - 1L) * pageSize + "," + pageSize);
+            long offset = (pageNo - 1L) * pageSize;
+            sql = type == AjDataSourceTypeEnum.MYSQL ? AjSqlTemplate.wrap(sql, "", "\n limit " + offset + "," + pageSize)
+                    : AjSqlTemplate.paginate(sql, PAGE_DIALECTS.get(type), offset, pageSize);
         }
         // 3. 查询数据行
         result.setList(jdbcManager.query(dataSource.getId(), config, sql));
@@ -1241,7 +1407,10 @@ public class AjDataSetServiceImpl implements AjDataSetService {
      */
     private List<AjDataSetSaveReqVO> buildDataSetSaveReqVOList(List<AjDataSetDefinitionBO> definitions) {
         List<AjDataSetSaveReqVO> reqVOs = convertList(definitions, AjDataSetServiceImpl::buildDataSetSaveReqVO);
-        reqVOs.forEach(reqVO -> validateContent(reqVO.getType(), reqVO.getQuery()));
+        reqVOs.forEach(reqVO -> {
+            validateContent(reqVO.getType(), reqVO.getQuery());
+            validateTransformStages(reqVO.getTransforms());
+        });
         return reqVOs;
     }
 

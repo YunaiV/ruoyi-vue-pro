@@ -129,6 +129,7 @@ CREATE TABLE IF NOT EXISTS "report_aj_data_set_transform" (
     "set_code" varchar(50) NOT NULL,
     "type" varchar(50) NOT NULL,
     "transform_script" varchar(10800),
+    "stage" varchar(16) NOT NULL DEFAULT 'after',
     "sort" int NOT NULL DEFAULT 0,
     "creator" varchar(64) DEFAULT '',
     "create_time" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,

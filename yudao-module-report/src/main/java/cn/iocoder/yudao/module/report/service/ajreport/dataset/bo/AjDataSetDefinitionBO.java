@@ -120,6 +120,10 @@ public class AjDataSetDefinitionBO {
          */
         private String transformScript;
         /**
+         * 执行阶段：before、after；AJ 原版的定义没有这个键，导入时按后置
+         */
+        private String stage;
+        /**
          * 排序；导入时按它升序排列后从 1 重新编号
          */
         private Integer sort;

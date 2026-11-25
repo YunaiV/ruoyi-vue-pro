@@ -18,9 +18,12 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Timestamp;
+import java.sql.Types;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -39,6 +42,7 @@ import cn.hutool.core.util.StrUtil;
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.*;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceExceptionCode;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 /**
  * {@link AjJdbcManager} 的单元测试类
@@ -742,6 +746,37 @@ public class AjJdbcManagerTest extends BaseMockitoUnitTest {
         assertSame(amount, AjJdbcManager.dealResult(amount));
         assertEquals("华东", AjJdbcManager.dealResult("华东"));
         assertEquals(3, AjJdbcManager.dealResult(3));
+    }
+
+    @Test
+    public void testReadRows_oracleTimestampWithTimeZone() throws SQLException {
+        // 准备参数：Oracle 官方驱动的 TIMESTAMP WITH TIME ZONE（-101）、WITH LOCAL TIME ZONE（-102）列，及普通列。
+        // JDBC Mock 模拟驱动的列类型，未连接真实 Oracle
+        ResultSet rs = mock(ResultSet.class);
+        ResultSetMetaData metaData = mock(ResultSetMetaData.class);
+        when(rs.getMetaData()).thenReturn(metaData);
+        when(metaData.getColumnCount()).thenReturn(3);
+        when(metaData.getColumnLabel(1)).thenReturn("TZ");
+        when(metaData.getColumnLabel(2)).thenReturn("LTZ");
+        when(metaData.getColumnLabel(3)).thenReturn("NAME");
+        when(metaData.getColumnType(1)).thenReturn(AjJdbcManager.ORACLE_TIMESTAMPTZ);
+        when(metaData.getColumnType(2)).thenReturn(AjJdbcManager.ORACLE_TIMESTAMPLTZ);
+        when(metaData.getColumnType(3)).thenReturn(Types.VARCHAR);
+        when(rs.next()).thenReturn(true, false);
+        Timestamp time = Timestamp.from(Instant.parse("2024-02-29T05:06:07Z"));
+        when(rs.getTimestamp("TZ")).thenReturn(time);
+        when(rs.getTimestamp("LTZ")).thenReturn(time);
+        when(rs.getObject("NAME")).thenReturn("华东");
+
+        // 调用
+        List<JSONObject> rows = AjJdbcManager.readRows(rs, 0);
+
+        // 断言：带时区的列改用 getTimestamp，按 GMT+8 格式化；不取驱动对象
+        assertEquals("2024-02-29 13:06:07", rows.get(0).get("TZ"));
+        assertEquals("2024-02-29 13:06:07", rows.get(0).get("LTZ"));
+        assertEquals("华东", rows.get(0).get("NAME"));
+        verify(rs, never()).getObject("TZ");
+        verify(rs, never()).getObject("LTZ");
     }
 
 }

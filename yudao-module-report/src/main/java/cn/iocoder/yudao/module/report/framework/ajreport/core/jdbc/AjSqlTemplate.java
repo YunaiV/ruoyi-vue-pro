@@ -2,6 +2,8 @@ package cn.iocoder.yudao.module.report.framework.ajreport.core.jdbc;
 
 import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.StrUtil;
+import com.baomidou.mybatisplus.extension.plugins.pagination.DialectModel;
+import com.baomidou.mybatisplus.extension.plugins.pagination.dialects.IDialect;
 import org.apache.ibatis.mapping.BoundSql;
 import org.apache.ibatis.mapping.ParameterMapping;
 import org.apache.ibatis.session.Configuration;
@@ -24,7 +26,9 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_DATA_SE
  *
  * 兼容 AJ 原版模板的写法（P2.T3.C01：旧模板的参数写法照常可用），按占位符所在的位置决定怎么绑定：
  * 1. 单引号字符串里：整个字符串换成一个 ?，绑定值是替换后的字符串内容，例如 '${startTime}'、'%${name}%'；
- *    参数缺失或为 null 时同源拼入文本 "null"；MySQL 系的字符串含参数时，除 \% \_ 外不能有反斜杠转义（转义后的含义无法等价换成绑定值）
+ *    参数缺失或为 null 时同源拼入文本 "null"；MySQL 系的字符串含参数时，除 \% \_ 外不能有反斜杠转义（转义后的含义无法等价换成绑定值）。
+ *    例外：调用方指定的可空参数（登录用户变量），字符串只由它一个占位符组成且值为 null 时，整个字符串写成 NULL 关键字，
+ *    比较不成立，不会匹配到值恰好是文本 "null" 的行；与其他文字写在同一个字符串里时仍拼入文本 "null"
  * 2. 引号外：绑定一个值。数字串按数字绑定（如 id = ${id}、limit ${n}），其余按字符串；null 写成 NULL 关键字（同源替换结果，
  *    也避免 PostgreSQL 推断不出 NULL 参数的类型）；集合、数组展开成多个 ?（空集合为 NULL）；作为 in (${ids}) 的唯一元素时，
  *    字符串按逗号拆成多个值，元素两侧的单引号去掉（同源文本替换的列表写法）
@@ -90,6 +94,10 @@ public class AjSqlTemplate {
      * SQL 片段参数的参数名，见类注释的 3
      */
     private final Set<String> fragmentNames;
+    /**
+     * 可空参数的参数名：字符串只由它一个占位符组成且值为 null 时写成 NULL，见类注释的 1
+     */
+    private final Set<String> nullableNames;
 
     private final StringBuilder sql = new StringBuilder();
     /**
@@ -97,12 +105,14 @@ public class AjSqlTemplate {
      */
     private final List<Object> args = new ArrayList<>();
 
-    private AjSqlTemplate(String jdbcUrl, Map<String, Object> values, Map<String, Object> rawValues, Set<String> fragmentNames) {
+    private AjSqlTemplate(String jdbcUrl, Map<String, Object> values, Map<String, Object> rawValues, Set<String> fragmentNames,
+                          Set<String> nullableNames) {
         String url = StrUtil.trim(jdbcUrl);
         this.mysql = StrUtil.startWithAnyIgnoreCase(url, "jdbc:mysql:", "jdbc:mariadb:");
         this.postgresql = StrUtil.startWithAnyIgnoreCase(url, "jdbc:postgresql:", "jdbc:opengauss:", "jdbc:kingbase8:");
         this.values = values == null ? Collections.emptyMap() : values;
         this.fragmentNames = fragmentNames == null ? Collections.emptySet() : fragmentNames;
+        this.nullableNames = nullableNames == null ? Collections.emptySet() : nullableNames;
         this.fragmentValues = new HashMap<>(this.values);
         for (String name : this.fragmentNames) {
             this.fragmentValues.put(name, rawValues == null ? null : rawValues.get(name));
@@ -121,7 +131,18 @@ public class AjSqlTemplate {
      */
     public static BoundSql parse(String template, String jdbcUrl, Map<String, Object> values,
                                  Map<String, Object> rawValues, Set<String> fragmentNames) {
-        AjSqlTemplate parser = new AjSqlTemplate(jdbcUrl, values, rawValues, fragmentNames);
+        return parse(template, jdbcUrl, values, rawValues, fragmentNames, null);
+    }
+
+    /**
+     * 解析 SQL 模板
+     *
+     * @param nullableNames 可空参数的参数名（登录用户变量）：字符串只由它一个占位符组成且值为 null 时写成 NULL；可为 null
+     * @see #parse(String, String, Map, Map, Set)
+     */
+    public static BoundSql parse(String template, String jdbcUrl, Map<String, Object> values,
+                                 Map<String, Object> rawValues, Set<String> fragmentNames, Set<String> nullableNames) {
+        AjSqlTemplate parser = new AjSqlTemplate(jdbcUrl, values, rawValues, fragmentNames, nullableNames);
         parser.append(StrUtil.nullToEmpty(template), true);
         return parser.build(parser.sql.toString());
     }
@@ -132,6 +153,26 @@ public class AjSqlTemplate {
     public static BoundSql wrap(BoundSql boundSql, String prefix, String suffix) {
         return new BoundSql(CONFIGURATION, prefix + boundSql.getSql() + suffix,
                 boundSql.getParameterMappings(), boundSql.getParameterObject());
+    }
+
+    /**
+     * 按宿主 MyBatis Plus 的分页方言给绑定好的 SQL 加分页：偏移量、条数作为绑定值追加在原有绑定值之后，
+     * 两者的先后由方言决定（如 PostgreSQL 的 LIMIT ? OFFSET ? 先条数、Oracle 12c 的 OFFSET ? ROWS FETCH NEXT ? ROWS ONLY 先偏移量）
+     *
+     * @param boundSql 绑定好的 SQL
+     * @param dialect  分页方言
+     * @param offset   跳过的行数
+     * @param limit    每页条数
+     * @return 分页后的 SQL
+     */
+    @SuppressWarnings("unchecked")
+    public static BoundSql paginate(BoundSql boundSql, IDialect dialect, long offset, long limit) {
+        // 换行隔开：语句末尾若是行注释，不会吞掉方言追加的分页子句
+        DialectModel model = dialect.buildPaginationSql(boundSql.getSql() + "\n", offset, limit);
+        List<ParameterMapping> mappings = new ArrayList<>(boundSql.getParameterMappings());
+        Map<String, Object> parameter = new HashMap<>((Map<String, Object>) boundSql.getParameterObject());
+        model.consumers(mappings, CONFIGURATION, parameter);
+        return new BoundSql(CONFIGURATION, model.getDialectSql(), mappings, parameter);
     }
 
     /**
@@ -269,12 +310,16 @@ public class AjSqlTemplate {
         StringBuilder content = new StringBuilder();
         boolean hasPlaceholder = false;
         boolean backslashEscape = false;
+        // 字符串只由一个占位符组成时，它的参数名：出现其他文字或第二个占位符时 otherText 为 true
+        String soleName = null;
+        boolean otherText = false;
         int i = start + 1;
         while (i < text.length()) {
             char c = text.charAt(i);
             if (c == quote) {
                 if (i + 1 < text.length() && text.charAt(i + 1) == quote) { // 两个引号转义一个引号
                     content.append(quote);
+                    otherText = true;
                     i += 2;
                     continue;
                 }
@@ -282,7 +327,10 @@ public class AjSqlTemplate {
                 if (hasPlaceholder && backslashEscape) {
                     throw exception(AJ_DATA_SET_SQL_TEMPLATE_INVALID, "含参数的字符串里不能有 \\% \\_ 以外的反斜杠转义");
                 }
-                if (hasPlaceholder) {
+                if (hasPlaceholder && !otherText && nullableNames.contains(soleName)
+                        && (topLevel ? values : fragmentValues).get(soleName) == null) {
+                    sql.append("NULL"); // 可空参数为 null：见类注释的 1
+                } else if (hasPlaceholder) {
                     sql.append('?');
                     args.add(new StringLiteral(content.toString()));
                 } else {
@@ -295,18 +343,23 @@ public class AjSqlTemplate {
                 // \% \_ 在 MySQL 里保留反斜杠，绑定值同样保留；其余转义换成绑定值时含义会变，含参数时报错
                 backslashEscape |= next != '%' && next != '_';
                 content.append(c).append(next);
+                otherText = true;
                 i += 2;
                 continue;
             }
             if (text.startsWith(PLACEHOLDER_PREFIX, i)) {
                 int end = placeholderEnd(text, i);
-                Object value = (topLevel ? values : fragmentValues).get(text.substring(i + 2, end));
+                String name = text.substring(i + 2, end);
+                Object value = (topLevel ? values : fragmentValues).get(name);
                 content.append(value); // 同源：null 拼入 "null"
+                otherText |= hasPlaceholder; // 第二个占位符
+                soleName = name;
                 hasPlaceholder = true;
                 i = end + 1;
                 continue;
             }
             content.append(c);
+            otherText = true;
             i++;
         }
         // 没有闭合的字符串：不含占位符时原样交给数据库报错；含占位符时无法确定字符串范围

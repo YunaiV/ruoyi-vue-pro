@@ -120,6 +120,14 @@ public class AjJdbcManager {
      * MySQL 驱动的 setMaxRows 通过会话变量 SQL_SELECT_LIMIT 实现，查询后复原，避免影响连接池中该连接的后续查询
      */
     private static final String MYSQL_RESET_SELECT_LIMIT_SQL = "SET SQL_SELECT_LIMIT = DEFAULT";
+    /**
+     * Oracle 官方驱动的列类型 TIMESTAMP WITH TIME ZONE（oracle.jdbc.OracleTypes#TIMESTAMPTZ）
+     */
+    static final int ORACLE_TIMESTAMPTZ = -101;
+    /**
+     * Oracle 官方驱动的列类型 TIMESTAMP WITH LOCAL TIME ZONE（oracle.jdbc.OracleTypes#TIMESTAMPLTZ）
+     */
+    static final int ORACLE_TIMESTAMPLTZ = -102;
 
     private final AjReportProperties properties;
 
@@ -458,13 +466,15 @@ public class AjJdbcManager {
      * @return 数据行，列名取 getColumnLabel（SQL 里的别名优先）；值按列名 rs.getObject(label) 取（同 AJ-Report），
      *         列名重复（含只差大小写，取决于驱动）时都取第一列的值；列名为空时按序号取
      */
-    private static List<JSONObject> readRows(ResultSet rs, int maxRows) throws SQLException {
-        // 1. 列名
+    static List<JSONObject> readRows(ResultSet rs, int maxRows) throws SQLException {
+        // 1. 列名、列类型
         ResultSetMetaData metaData = rs.getMetaData();
         int columnCount = metaData.getColumnCount();
         List<String> columns = new ArrayList<>(columnCount);
+        int[] columnTypes = new int[columnCount];
         for (int i = 1; i <= columnCount; i++) {
             columns.add(metaData.getColumnLabel(i));
+            columnTypes[i - 1] = metaData.getColumnType(i);
         }
         // 2. 逐行读取：读到第 maxRows + 1 行时报超限，不截断
         List<JSONObject> list = new ArrayList<>();
@@ -475,12 +485,24 @@ public class AjJdbcManager {
             JSONObject row = new JSONObject(true);
             for (int i = 1; i <= columnCount; i++) {
                 String label = columns.get(i - 1);
-                Object value = StrUtil.isEmpty(label) ? rs.getObject(i) : rs.getObject(label);
-                row.put(label, dealResult(value));
+                row.put(label, dealResult(readValue(rs, i, label, columnTypes[i - 1])));
             }
             list.add(row);
         }
         return list;
+    }
+
+    /**
+     * 读取一列的值：按列名 getObject（同 AJ-Report），列名为空时按序号取
+     *
+     * Oracle 官方驱动的 TIMESTAMP WITH (LOCAL) TIME ZONE 列，getObject 返回的 oracle.sql.TIMESTAMPTZ、TIMESTAMPLTZ
+     * 要带连接才能转换（源原样输出驱动对象），改用 getTimestamp 取同一时刻，再同其他时间格式化
+     */
+    private static Object readValue(ResultSet rs, int index, String label, int columnType) throws SQLException {
+        if (columnType == ORACLE_TIMESTAMPTZ || columnType == ORACLE_TIMESTAMPLTZ) {
+            return StrUtil.isEmpty(label) ? rs.getTimestamp(index) : rs.getTimestamp(label);
+        }
+        return StrUtil.isEmpty(label) ? rs.getObject(index) : rs.getObject(label);
     }
 
     /**

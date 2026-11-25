@@ -8,6 +8,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -404,6 +406,68 @@ public class AjScriptExecutorTest {
         // 调用，并断言：brief 取最内层异常信息并去掉换行，无信息时取异常类名
         assertEquals("inner msg", AjScriptExecutor.brief(new RuntimeException("outer", new IllegalStateException("inner\n msg"))));
         assertEquals("IllegalStateException", AjScriptExecutor.brief(new IllegalStateException()));
+    }
+
+    // ========== 前置处理 ==========
+
+    private static Map<String, Object> params(Object... kv) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        for (int i = 0; i < kv.length; i += 2) {
+            map.put((String) kv[i], kv[i + 1]);
+        }
+        return map;
+    }
+
+    @Test
+    public void testTransformParams_js() {
+        // 准备参数：JS 改写一个参数、新增一个数组参数、删除一个参数；返回的第一行即全部参数
+        String script = "function dataTransform(data) {\n"
+                + "  var p = data[0];\n"
+                + "  p.status = p.status + 'X'; p.ids = [1, '2']; p.removed = undefined;\n"
+                + "  return data;\n"
+                + "}";
+        Map<String, Object> input = params("status", "A", "removed", "r");
+
+        // 调用
+        Map<String, Object> result = executor.transformParams(false, script, input);
+
+        // 断言：JS 数组转成 List；undefined 为 null；入参不被修改
+        assertEquals("AX", result.get("status"));
+        assertEquals(Arrays.asList(1, "2"), result.get("ids"));
+        assertNull(result.get("removed"));
+        assertEquals("A", input.get("status"));
+    }
+
+    @Test
+    public void testTransformParams_groovy() {
+        // 准备参数：Groovy 处理器，入口同数据转换
+        String script = "import cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjGroovyHandler\n"
+                + "import com.alibaba.fastjson.JSONObject\n"
+                + "class P implements AjGroovyHandler {\n"
+                + "  List<JSONObject> transform(List<JSONObject> data) { data[0].put('status', data[0].getString('status') + 'G'); data }\n"
+                + "}";
+
+        // 调用，并断言
+        assertEquals("AG", executor.transformParams(true, script, params("status", "A")).get("status"));
+    }
+
+    @Test
+    public void testTransformParams_emptyResultKeepsParams() {
+        // 调用，并断言：没有返回行时参数不变
+        Map<String, Object> result = executor.transformParams(false, "function dataTransform(data) { return []; }",
+                params("status", "A"));
+        assertEquals(Collections.singletonMap("status", "A"), result);
+    }
+
+    @Test
+    public void testTransformParams_complexValueRejected() {
+        // 调用，并断言异常：对象、嵌套数组不是简单值
+        ServiceException ex = assertThrows(ServiceException.class, () -> executor.transformParams(false,
+                "function dataTransform(data) { data[0].o = {a: 1}; return data; }", params()));
+        assertEquals(AJ_SCRIPT_EXECUTE_ERROR.getCode(), ex.getCode());
+        assertTrue(ex.getMessage().contains("o"));
+        assertThrows(ServiceException.class, () -> executor.transformParams(false,
+                "function dataTransform(data) { data[0].o = [[1]]; return data; }", params()));
     }
 
 }

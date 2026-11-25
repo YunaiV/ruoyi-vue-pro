@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.report.dal.dataobject.ajreport.dataset;
 
 import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
 import cn.iocoder.yudao.framework.tenant.core.aop.TenantIgnore;
+import cn.iocoder.yudao.module.report.enums.ajreport.dataset.AjDataSetTransformStageEnum;
 import cn.iocoder.yudao.module.report.enums.ajreport.dataset.AjDataSetTransformTypeEnum;
 import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.KeySequence;
@@ -58,7 +59,13 @@ public class AjDataSetTransformDO extends BaseDO {
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String transformScript;
     /**
-     * 排序，升序依次执行
+     * 执行阶段：前置处理、后置转换；保存时空白按后置写入，旧数据由列默认值补为后置
+     *
+     * 枚举 {@link AjDataSetTransformStageEnum}
+     */
+    private String stage;
+    /**
+     * 排序，升序依次执行；前置、后置各自按排序执行
      */
     private Integer sort;
 

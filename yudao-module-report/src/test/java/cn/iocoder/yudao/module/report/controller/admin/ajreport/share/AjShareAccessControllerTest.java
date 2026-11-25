@@ -81,7 +81,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  *
  * 前三个用例同宿主 OAuth2OpenControllerTest：直接调用接口方法，服务用 Mock。访问令牌校验 validateAccess 是匿名 Excel 接口的门闩，
  * 每个用例都显式给出通过或拒绝：拒绝时不查内容、不取数、不写文件；通过时报表编码只取自分享记录，并在 allowed-tenant-id 下执行。
- * 令牌本身（签名、过期、撤销、报表重建）见 AjShareAccessServiceImplTest，真实取数链路见 AjShareExcelChainIntegrationTest
+ * 令牌本身（签名、过期、撤销、报表重建）见 AjShareAccessServiceImplTest，真实取数链路见 AjExcelServiceImplTest.ShareChainIntegrationTest
  *
  * HTTP 用例挂上宿主真实的过滤链：YudaoWebSecurityConfigurerAdapter（@PermitAll 免登录）、TenantSecurityWebFilter（@TenantIgnore 免租户）
  * 和 /admin-api 前缀，异常同样交给宿主 GlobalExceptionHandler 转成 CommonResult；验证不带登录令牌、不带租户头的请求能进入匿名接口，

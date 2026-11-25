@@ -21,6 +21,7 @@ import cn.iocoder.yudao.module.report.dal.mysql.ajreport.share.AjShareMapper;
 import cn.iocoder.yudao.module.report.dal.redis.ajreport.AjShareVerifyRedisDAO;
 import cn.iocoder.yudao.module.report.enums.ajreport.report.AjReportTypeEnum;
 import cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperties;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.web.AjServletUtils;
 import cn.iocoder.yudao.module.report.service.ajreport.dashboard.AjDashboardService;
 import cn.iocoder.yudao.module.report.service.ajreport.report.AjReportService;
 import jakarta.annotation.Resource;
@@ -47,6 +48,7 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.*;
  * 1. 每次匿名请求都重新查库校验，任何一项不满足统一返回 {@code AJ_SHARE_LINK_INVALID}，不区分原因
  * 2. 分享码用常量时间比较；输错次数在 Redis 里按分享编码计数，超限后锁定
  * 3. 大屏取数的数据集必须是该报表已保存组件引用的数据集
+ * 4. 取数按匿名处理：数据集的登录用户变量为空，不采用请求里碰巧带着的宿主登录身份，也不接受请求伪造的同名参数
  *
  * 访问令牌是 Hutool JWT（HS256），密钥为 {@code yudao.report.ajreport.share.token-secret}。载荷：
  * shareId、shareCode、reportCode、reportId（report_aj_report.id）、seed（分享记录 token_seed 列的 SHA-256 前
@@ -134,6 +136,9 @@ public class AjShareAccessServiceImpl implements AjShareAccessService {
 
     @Override
     public AjShareDO validateAccess(String accessToken, String expectedReportType) {
+        // 0. 标记为匿名分享访问：之后的取数不采用请求里碰巧带着的宿主登录身份，登录用户变量为空
+        AjServletUtils.markShareRequest();
+
         // 1. 解析访问令牌
         AccessTokenPayload payload = parseAccessToken(accessToken);
         if (payload == null) {

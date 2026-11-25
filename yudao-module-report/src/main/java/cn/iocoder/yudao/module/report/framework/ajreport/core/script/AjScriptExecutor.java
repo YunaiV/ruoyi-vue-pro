@@ -39,6 +39,7 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_SCRIPT_
  *    不可用时回退 JDK 8 自带的 jdk.nashorn
  * 4. Groovy：编译脚本，实例实现 {@link AjGroovyHandler} 时调用 transform，否则原样返回数据；
  *    源脚本里的旧接口 com.anjiplus...IGroovyHandler 在编译前替换成 {@link AjGroovyHandler}，旧脚本不用修改
+ * 5. 前置处理（参考 AJ-Report Pro 的 before 阶段，源没有）：复用 JS、Groovy 数据转换的入口改写查询参数，见 {@link #transformParams}
  *
  * 与源的差异：
  * 1. JS 每次执行使用新的全局作用域（源的 JsEngineUtil 每个线程复用一个引擎，上一个脚本定义的函数、变量会留下）
@@ -98,6 +99,10 @@ public class AjScriptExecutor {
      * 错误信息的最大长度
      */
     private static final int MAX_ERROR_LENGTH = 300;
+    /**
+     * 前置处理返回的参数值不是简单值时的标记，见 {@link #toParamValue(Object)}
+     */
+    private static final Object INVALID_PARAM_VALUE = new Object();
 
     /**
      * 同源：每个线程一个 JS 引擎
@@ -373,6 +378,96 @@ public class AjScriptExecutor {
         } catch (Exception ex) {
             log.info("[transformGroovy][执行 Groovy 转换异常]", ex);
             throw exception(AJ_SCRIPT_EXECUTE_ERROR, brief(ex));
+        }
+    }
+
+    // ========== 前置处理 ==========
+
+    /**
+     * 前置处理：查询前用 js、javaBean 脚本改写查询参数。复用数据转换的入口（JS 的 dataTransform(data)、
+     * Groovy 的 {@link AjGroovyHandler#transform}），不新增脚本写法：data 只有一行，即查询参数；
+     * 返回的第一行作为改写后的全部查询参数，没有返回行时参数不变
+     *
+     * 参数值只接受 null、字符串、数字、布尔，或由它们组成的数组（用于 in 列表）；对象等复杂值报错，
+     * 不把复杂对象带进 SQL 绑定、HTTP 文本替换
+     *
+     * @param groovy 是否 Groovy（javaBean）脚本，否则为 JS
+     * @param script 脚本
+     * @param params 查询参数，不会被修改
+     * @return 改写后的查询参数
+     */
+    public Map<String, Object> transformParams(boolean groovy, String script, Map<String, Object> params) {
+        // 1. 参数作为唯一的一行交给脚本
+        JSONObject input = new JSONObject(true);
+        input.putAll(params);
+        List<JSONObject> data = new ArrayList<>();
+        data.add(input);
+        List<JSONObject> rows = groovy ? transformGroovy(script, data) : transformJs(script, data);
+        if (rows == null || rows.isEmpty() || rows.get(0) == null) {
+            return new LinkedHashMap<>(params);
+        }
+        // 2. 第一行即改写后的参数，逐个转成简单值
+        Map<String, Object> result = new LinkedHashMap<>();
+        for (Map.Entry<String, Object> entry : rows.get(0).entrySet()) {
+            Object value = toParamValue(entry.getValue());
+            if (value == INVALID_PARAM_VALUE) {
+                throw exception(AJ_SCRIPT_EXECUTE_ERROR, "前置处理返回的参数 " + entry.getKey() + " 只能是字符串、数字、布尔或它们的数组");
+            }
+            result.put(entry.getKey(), value);
+        }
+        return result;
+    }
+
+    /**
+     * 前置处理返回的参数值转成简单值：JS 的 undefined 为 null，JS 数组（Nashorn 以 Map 返回）、Java 数组、集合转成 List
+     *
+     * @return 简单值或简单值的 List；不支持的值返回 {@link #INVALID_PARAM_VALUE}
+     */
+    static Object toParamValue(Object value) {
+        // 1. 简单值
+        if (value == null || isUndefined(value)) {
+            return null;
+        }
+        if (value instanceof String || value instanceof Number || value instanceof Boolean) {
+            return value;
+        }
+        if (value instanceof CharSequence) {
+            return value.toString();
+        }
+        // 2. 数组：元素只能是简单值
+        Iterable<?> items = null;
+        if (value instanceof Iterable) {
+            items = (Iterable<?>) value;
+        } else if (value instanceof Object[]) {
+            items = Arrays.asList((Object[]) value);
+        } else if (value instanceof Map && isJsArray(value)) {
+            items = ((Map<?, ?>) value).values();
+        }
+        if (items == null) {
+            return INVALID_PARAM_VALUE;
+        }
+        List<Object> list = new ArrayList<>();
+        for (Object item : items) {
+            Object itemValue = toParamValue(item);
+            if (itemValue == INVALID_PARAM_VALUE || itemValue instanceof List) {
+                return INVALID_PARAM_VALUE;
+            }
+            list.add(itemValue);
+        }
+        return list;
+    }
+
+    /**
+     * 是否 Nashorn 的 JS 数组（ScriptObjectMirror#isArray）；按反射调用，不依赖具体的 Nashorn 包
+     */
+    private static boolean isJsArray(Object value) {
+        if (!value.getClass().getName().endsWith(".ScriptObjectMirror")) {
+            return false;
+        }
+        try {
+            return Boolean.TRUE.equals(value.getClass().getMethod("isArray").invoke(value));
+        } catch (ReflectiveOperationException ex) {
+            return false;
         }
     }
 

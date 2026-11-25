@@ -3,11 +3,14 @@ package cn.iocoder.yudao.module.report.service.ajreport.dataset;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.enums.UserTypeEnum;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
+import cn.iocoder.yudao.framework.security.core.LoginUser;
 import cn.iocoder.yudao.framework.security.core.service.SecurityFrameworkService;
+import cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dataset.vo.*;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.dataset.AjDataSetDO;
@@ -25,8 +28,13 @@ import cn.iocoder.yudao.module.report.framework.ajreport.core.jdbc.AjJdbcConnect
 import cn.iocoder.yudao.module.report.framework.ajreport.core.jdbc.AjJdbcManager;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.jdbc.AjSqlTemplate;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjScriptExecutor;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.web.AjServletUtils;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.bo.AjDataSetDefinitionBO;
 import cn.iocoder.yudao.module.report.service.ajreport.datasource.AjDataSourceService;
+import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
+import com.alibaba.druid.pool.DruidDataSource;
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONObject;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -35,8 +43,11 @@ import jakarta.annotation.Resource;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import org.apache.ibatis.mapping.BoundSql;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
@@ -44,7 +55,13 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.context.NestedTestConfiguration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -54,6 +71,7 @@ import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 import javax.sql.DataSource;
 
@@ -64,6 +82,7 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.AdditionalAnswers.delegatesTo;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
@@ -75,8 +94,9 @@ import static org.mockito.Mockito.*;
  * H2 + 真实 Mapper、真实的参数替换；数据源服务、JDBC 执行、HTTP 执行、权限、脚本执行用 Mock。
  * 需要真实 SQL 的取数用例显式准备另一个 H2 内存库（MySQL 模式）的业务表：{@code AjJdbcManager#query} 的 Mock 把收到的 SQL 交给它执行，
  * 走通 参数校验 → 参数替换 → 执行 → 数据转换 的完整链路，并记录实际执行的 SQL；其它用例只用宿主 H2 和真实 Mapper。
- * 「真实脚本执行器」一节把脚本执行器的 Mock 委托给真实实例，走通 JS 参数校验和 JS → 字典 → Groovy 转换链；
- * 真实 MySQL 见 AjDataSetServiceImplMysqlIntegrationTest
+ * 「真实脚本执行器」一节把脚本执行器的 Mock 委托给真实实例，走通 JS 参数校验和 JS → 字典 → Groovy 转换链。
+ * 另有两个 @Nested 分组，各自按 OVERRIDE 独立装配 Spring 上下文：{@link ProTest}（Pro 能力，真实脚本执行器）、
+ * {@link MysqlIntegrationTest}（真实 AjJdbcManager + 真实 MySQL，没有 AJ_IT_MYSQL_URL 环境变量时只跳过这一组）
  *
  * @author 芋道源码
  */
@@ -92,6 +112,11 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         }
 
     }
+
+    /**
+     * {@link MysqlIntegrationTest} 每个用例一个数据源编号：连接池按编号缓存，且创建时读取 read-only 配置
+     */
+    private static final AtomicLong MYSQL_IT_SOURCE_ID = new AtomicLong(9000);
 
     @Resource
     private AjDataSetServiceImpl dataSetService;
@@ -112,6 +137,10 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
     private AjHttpExecutor httpExecutor;
     @MockitoBean
     private SecurityFrameworkService securityFrameworkService;
+    @MockitoBean
+    private AdminUserApi adminUserApi;
+    @MockitoBean
+    private PermissionApi permissionApi;
     @MockitoBean
     private AjScriptExecutor scriptExecutor;
 
@@ -1592,6 +1621,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         assertEquals(3, definition.getDataSetTransforms().size());
         assertEquals("js", definition.getDataSetTransforms().get(0).getType());
         assertEquals(JS_SCRIPT, definition.getDataSetTransforms().get(0).getTransformScript());
+        assertEquals("after", definition.getDataSetTransforms().get(0).getStage()); // 未指定阶段按后置导出
         assertEquals(3, definition.getDataSetTransforms().get(2).getSort());
         // 写进 dataset.json 的键：同新表字段，按声明顺序；空值不写；不含编号、版本号、审计字段、数据源连接配置、AJ 的键名
         assertEquals(Arrays.asList("code", "name", "description", "type", "sourceCode", "query", "sampleResult", "status",
@@ -1600,7 +1630,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
                 jsonKeys(param));
         assertEquals(Arrays.asList("name", "description", "type", "sampleValue", "required", "sort"), // validationScript 为空
                 jsonKeys(definition.getDataSetParams().get(1)));
-        assertEquals(Arrays.asList("type", "transformScript", "sort"), jsonKeys(definition.getDataSetTransforms().get(0)));
+        assertEquals(Arrays.asList("type", "transformScript", "stage", "sort"), jsonKeys(definition.getDataSetTransforms().get(0)));
         String json = JsonUtils.toJsonString(definitions);
         for (String key : new String[]{"\"id\"", "\"version\"", "\"creator\"", "\"updater\"", "\"deleted\"", "\"setCode\"",
                 "\"config\"", "\"password\"", "\"enableFlag\"", "\"dataSetParamDtoList\"", "\"params\"", "\"transforms\""}) {
@@ -2437,18 +2467,22 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
     public void testGetData_pagingNotSupportedForOtherRelationalTypes() {
         // mock 方法：准备外部 H2 业务表，数据源 ds1 指向它
         prepareBizOrderSource();
-        // mock 方法：数据源类型改成 postgresql
-        useSource("postgresql", "jdbc:postgresql://h/db");
         // mock 数据：创建数据集 p5
         createDataSet(sqlReq("p5", "select id from biz_order order by id"));
+        // 准备参数：MySQL、PostgreSQL、Oracle 之外的关系型数据源（PostgreSQL、Oracle 分页见本类的 ProTest）
+        String[] types = {"mssqlserver", "dameng", "openGauss", "Kingbase", "kudu_impala", "jdbc"};
 
-        // 调用，并断言异常
-        // 同源：total 只支持 MySQL，其他关系型数据源带分页参数抛错
-        assertServiceExceptionCode(() -> dataSetService.getDataSetDataPage("p5", ctx("pageNo", 1, "pageSize", 5)), AJ_DATA_SET_PAGE_NOT_SUPPORTED);
+        // 调用，并断言异常：带分页参数抛错，且不执行任何查询
+        for (String type : types) {
+            useSource(type, "jdbc:" + type + "://h/db");
+            assertServiceExceptionCode(() -> dataSetService.getDataSetDataPage("p5", ctx("pageNo", 1, "pageSize", 5)), AJ_DATA_SET_PAGE_NOT_SUPPORTED);
+        }
         verify(jdbcManager, never()).query(any(), any(), any(BoundSql.class));
-        // 调用，并断言
-        // 不带分页参数时正常
-        assertEquals(12, dataSetService.getDataSetDataPage("p5", null).getList().size());
+        // 调用，并断言：不带分页参数时正常
+        for (String type : types) {
+            useSource(type, "jdbc:" + type + "://h/db");
+            assertEquals(12, dataSetService.getDataSetDataPage("p5", null).getList().size(), type);
+        }
     }
 
     @Test
@@ -3379,6 +3413,740 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         reqVO.setSetCode("s1").setValidationScript("function verification(p){ return p.setCode + '/' + p.paramName + '/' + p.requiredFlag; }")
                 .setRequired(true);
         assertEquals("s1/kw/1", dataSetService.verifyDataSetParam(reqVO));
+    }
+
+    // ========== Pro 能力：前置处理（PRO.02）、登录用户变量（PRO.03）、PostgreSQL / Oracle 分页（PRO.04） ==========
+
+    // DONE @AI：融合到 AjDataSetServiceImpl Test 单测里噢；（原 AjDataSetServiceImplProTest，并入为本类的 @Nested ProTest）
+    /**
+     * 参考 AJ-Report Pro 增加的能力：前置处理（PRO.02）、登录用户变量（PRO.03）、PostgreSQL / Oracle 分页（PRO.04）
+     *
+     * 脚本用真实的 {@link AjScriptExecutor}（Nashorn、Groovy）；JDBC 执行用 Mock，记录实际的 SQL 和绑定值，不连接数据库。
+     * 外层用例的脚本执行器是 Mock，这一组按 OVERRIDE 独立装配 Spring 上下文，外层的 Mock 与校验边界不变。
+     * 真实 MySQL 见 {@link MysqlIntegrationTest}；Oracle 分页只校验方言生成的 SQL 和绑定顺序，未在真实 Oracle 上执行
+     */
+    @Nested
+    @NestedTestConfiguration(NestedTestConfiguration.EnclosingConfiguration.OVERRIDE)
+    @Import({AjDataSetServiceImpl.class, AjScriptExecutor.class, AjDataSetServiceImplTest.TestConfig.class})
+    class ProTest extends BaseDbUnitTest {
+
+        private static final String GROOVY_APPEND_B = "import cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjGroovyHandler\n"
+                + "import com.alibaba.fastjson.JSONObject\n"
+                + "class P implements AjGroovyHandler {\n"
+                + "  List<JSONObject> transform(List<JSONObject> data) { data[0].put('status', data[0].getString('status') + 'B'); data }\n"
+                + "}";
+
+        @Resource
+        private AjDataSetServiceImpl dataSetService;
+        @Resource
+        private AjDataSetTransformMapper dataSetTransformMapper;
+
+        @MockitoBean
+        private AjDataSourceService dataSourceService;
+        @MockitoBean
+        private AjJdbcManager jdbcManager;
+        @MockitoBean
+        private AjHttpExecutor httpExecutor;
+        @MockitoBean
+        private SecurityFrameworkService securityFrameworkService;
+        @MockitoBean
+        private AdminUserApi adminUserApi;
+        @MockitoBean
+        private PermissionApi permissionApi;
+
+        private final List<String> executedSql = new ArrayList<>();
+        private final List<List<Object>> executedArgs = new ArrayList<>();
+
+        @AfterEach
+        public void tearDown() {
+            SecurityContextHolder.clearContext();
+            RequestContextHolder.resetRequestAttributes();
+        }
+
+        // ========== 准备 ==========
+
+        /**
+         * 数据源 ds1：指定类型、URL；查询记录 SQL 和绑定值，count 查询返回 12，其余返回一行
+         */
+        private void useSource(String type, String jdbcUrl) {
+            AjDataSourceDO source = new AjDataSourceDO().setCode("ds1").setName("业务库").setType(type);
+            source.setId(1L);
+            when(dataSourceService.getRequiredDataSourceByCode("ds1")).thenReturn(source);
+            when(dataSourceService.resolveJdbcConfig(source)).thenReturn(new AjJdbcConnectionConfig(type, "x.Driver", jdbcUrl, "u", "p"));
+            when(jdbcManager.query(any(), any(), any(BoundSql.class))).thenAnswer(invocation -> {
+                BoundSql boundSql = invocation.getArgument(2);
+                executedSql.add(boundSql.getSql());
+                executedArgs.add(AjSqlTemplate.getArgs(boundSql));
+                JSONObject row = new JSONObject(true);
+                if (boundSql.getSql().startsWith("select count(1)")) {
+                    row.put("count", 12);
+                } else {
+                    row.put("id", 1);
+                }
+                return new ArrayList<>(Collections.singletonList(row));
+            });
+        }
+
+        /**
+         * 登录管理后台用户：用户信息、开启的角色标识由宿主 API 返回（关闭的角色由 PermissionApi 过滤），按传入顺序返回
+         */
+        private void login(Long userId, String username, String nickname, String... roleCodes) {
+            SecurityFrameworkUtils.setLoginUser(new LoginUser().setId(userId).setUserType(UserTypeEnum.ADMIN.getValue()),
+                    new MockHttpServletRequest());
+            when(adminUserApi.getUser(userId)).thenReturn(new AdminUserRespDTO().setId(userId).setUsername(username).setNickname(nickname));
+            when(permissionApi.getEnabledUserRoleCodeList(userId))
+                    .thenReturn(new LinkedHashSet<>(Arrays.asList(roleCodes)));
+        }
+
+        private void grantPermissions(String... permissions) {
+            Set<String> granted = new HashSet<>(Arrays.asList(permissions));
+            when(securityFrameworkService.hasPermission(anyString())).thenAnswer(invocation -> granted.contains(invocation.<String>getArgument(0)));
+        }
+
+        private AjDataSetSaveReqVO sqlReq(String code, String sql, AjDataSetSaveReqVO.Transform... transforms) {
+            AjDataSetSaveReqVO reqVO = new AjDataSetSaveReqVO();
+            reqVO.setCode(code).setName(code).setType("sql").setSourceCode("ds1").setQuery(sql)
+                    .setStatus(CommonStatusEnum.ENABLE.getStatus())
+                    .setParams(new ArrayList<>()).setTransforms(new ArrayList<>(Arrays.asList(transforms)));
+            return reqVO;
+        }
+
+        private AjDataSetSaveReqVO.Transform transform(String stage, String type, String script) {
+            AjDataSetSaveReqVO.Transform transform = new AjDataSetSaveReqVO.Transform();
+            transform.setStage(stage).setType(type).setTransformScript(script);
+            return transform;
+        }
+
+        private Map<String, Object> context(Object... kv) {
+            Map<String, Object> map = new LinkedHashMap<>();
+            for (int i = 0; i < kv.length; i += 2) {
+                map.put((String) kv[i], kv[i + 1]);
+            }
+            return map;
+        }
+
+        private Long create(AjDataSetSaveReqVO reqVO) {
+            grantPermissions(PermissionConstants.AJ_DATA_SET_SCRIPT);
+            return dataSetService.createDataSet(reqVO);
+        }
+
+        // ========== PRO.02 前置处理 ==========
+
+        @Test
+        public void testBeforeTransform_orderAndBinding() {
+            // mock 数据：前置 JS → 后置 JS → 前置 Groovy；前置按排序依次改写参数，后置转换结果行
+            useSource("mysql", "jdbc:mysql://h:3306/d");
+            create(sqlReq("pre1", "select id from biz_order where status = '${status}' and id in (${ids})",
+                    transform("before", "js", "function dataTransform(data) { data[0].status = 'A'; data[0].ids = [1, 2]; return data; }"),
+                    transform("after", "js", "function dataTransform(data) { data[0].flag = 'after'; return data; }"),
+                    transform("before", "javaBean", GROOVY_APPEND_B)));
+
+            // 调用：请求里的 status 被前置处理改写
+            List<JSONObject> rows = dataSetService.getDataSetDataPage("pre1", context("status", "Z")).getList();
+
+            // 断言：前置的结果进入绑定（参数值仍是绑定值）；后置照常执行；阶段已存库
+            assertEquals("select id from biz_order where status = ? and id in (?, ?)", executedSql.get(0));
+            assertEquals(Arrays.asList("AB", 1, 2), executedArgs.get(0));
+            assertEquals("after", rows.get(0).getString("flag"));
+            assertEquals(Arrays.asList("before", "after", "before"),
+                    convertStages(dataSetTransformMapper.selectListBySetCode("pre1")));
+        }
+
+        @Test
+        public void testBeforeTransform_resultIsNotSqlFragment() {
+            // mock 数据：前置处理返回一段 SQL 结构；参数没有声明为 sql、没有校验脚本
+            useSource("mysql", "jdbc:mysql://h:3306/d");
+            create(sqlReq("pre2", "select id from biz_order ${cond}",
+                    transform("before", "js", "function dataTransform(data) { data[0].cond = 'where 1=1'; return data; }")));
+
+            // 调用
+            dataSetService.getDataSetDataPage("pre2", context());
+
+            // 断言：只是一个绑定值，不改变语句结构
+            assertEquals("select id from biz_order ?", executedSql.get(0));
+            assertEquals(Collections.singletonList("where 1=1"), executedArgs.get(0));
+        }
+
+        @Test
+        public void testBeforeTransform_stageValidation() {
+            // 调用，并断言异常：字典只用于结果转换，不能前置
+            assertServiceExceptionCode(() -> create(sqlReq("pre3", "select 1", transform("before", "dict", "{}"))),
+                    AJ_DATA_SET_TRANSFORM_STAGE_INVALID);
+            // 调用，并断言：未指定阶段按后置存储
+            create(sqlReq("pre4", "select 1", transform(null, "dict", "{}")));
+            assertEquals(Collections.singletonList("after"), convertStages(dataSetTransformMapper.selectListBySetCode("pre4")));
+        }
+
+        @Test
+        public void testBeforeTransform_exportImport() {
+            // mock 数据：带前置处理的数据集
+            create(sqlReq("pre5", "select 1", transform("before", "js", "function dataTransform(d) { return d; }"),
+                    transform("after", "dict", "{}")));
+
+            // 调用：导出后改编码导入；另导入一份没有阶段键的原版定义
+            List<AjDataSetDefinitionBO> definitions = dataSetService.exportDataSetDefinitionList(Collections.singletonList("pre5"));
+            definitions.get(0).setCode("pre5_copy");
+            AjDataSetDefinitionBO legacy = new AjDataSetDefinitionBO().setCode("pre5_legacy").setName("原版").setType("sql")
+                    .setSourceCode("ds1").setQuery("select 1")
+                    .setDataSetTransforms(Collections.singletonList(new AjDataSetDefinitionBO.Transform().setType("dict").setTransformScript("{}")));
+            dataSetService.importDataSetDefinitionList(Arrays.asList(definitions.get(0), legacy));
+
+            // 断言：阶段随定义往返；原版定义按后置
+            assertEquals("before", definitions.get(0).getDataSetTransforms().get(0).getStage());
+            assertEquals(Arrays.asList("before", "after"), convertStages(dataSetTransformMapper.selectListBySetCode("pre5_copy")));
+            assertEquals(Collections.singletonList("after"), convertStages(dataSetTransformMapper.selectListBySetCode("pre5_legacy")));
+        }
+
+        @Test
+        public void testBeforeTransform_withoutScriptPermission() {
+            // mock 数据：已有后置 JS 的数据集
+            useSource("mysql", "jdbc:mysql://h:3306/d");
+            String js = "function dataTransform(d) { return d; }";
+            Long id = create(sqlReq("pre6", "select 1", transform("after", "js", js)));
+            // mock 方法：只有修改权限，没有脚本权限
+            grantPermissions(PermissionConstants.AJ_DATA_SET_UPDATE);
+
+            // 调用，并断言异常：新增带前置脚本的数据集
+            assertServiceExceptionCode(() -> dataSetService.createDataSet(sqlReq("pre7", "select 1", transform("before", "js", js))),
+                    AJ_DATA_SET_SCRIPT_FORBIDDEN);
+            // 调用，并断言异常：脚本原文不变，只把它搬到前置；保存、测试预览都拒绝
+            AjDataSetSaveReqVO moved = sqlReq("pre6", "select 1", transform("before", "js", js));
+            moved.setId(id).setVersion(0);
+            moved.getTransforms().get(0).setId(dataSetTransformMapper.selectListBySetCode("pre6").get(0).getId());
+            assertServiceExceptionCode(() -> dataSetService.updateDataSet(moved), AJ_DATA_SET_SCRIPT_FORBIDDEN);
+            AjDataSetTestReqVO preview = new AjDataSetTestReqVO();
+            preview.setId(id).setType("sql").setSourceCode("ds1").setQuery("select 1").setTransforms(moved.getTransforms());
+            assertServiceExceptionCode(() -> dataSetService.testDataSet(preview), AJ_DATA_SET_SCRIPT_FORBIDDEN);
+            assertEquals(Collections.singletonList("after"), convertStages(dataSetTransformMapper.selectListBySetCode("pre6")));
+
+            // 调用，并断言：阶段写成空白（同为后置）、只改名称：放行
+            AjDataSetSaveReqVO unchanged = sqlReq("pre6", "select 1", transform(null, "js", js));
+            unchanged.setId(id).setVersion(0).setName("改名");
+            dataSetService.updateDataSet(unchanged);
+        }
+
+        private List<String> convertStages(List<AjDataSetTransformDO> list) {
+            List<String> stages = new ArrayList<>();
+            list.forEach(item -> stages.add(item.getStage()));
+            return stages;
+        }
+
+        // ========== PRO.03 登录用户变量 ==========
+
+        private static final String LOGIN_SQL = "select id from biz_order where owner_id = ${loginUserId} and owner = '${loginUsername}'"
+                + " and owner_name = '${loginNickname}' and role_code in (${loginRoleCodes})";
+
+        @Test
+        public void testLoginParams_twoAdminUsers() {
+            // mock 数据
+            useSource("mysql", "jdbc:mysql://h:3306/d");
+            create(sqlReq("login1", LOGIN_SQL));
+            // 请求伪造的同名参数
+            Map<String, Object> forged = context("loginUserId", 1, "loginUsername", "admin", "loginRoleCodes", "super_admin");
+
+            // 调用：用户 A（一个角色，另有一个空白标识）
+            login(101L, "alice", "爱丽丝", "report_viewer", " ");
+            dataSetService.getDataSetDataPage("login1", forged);
+            // 调用：用户 B（两个角色，返回顺序与标识顺序相反）
+            login(102L, "bob", "鲍勃", "sales", "finance");
+            dataSetService.getDataSetDataPage("login1", forged);
+
+            // 断言：取服务端的登录用户，不采用请求参数；角色标识去掉空白的，按标识排序
+            assertEquals("select id from biz_order where owner_id = ? and owner = ? and owner_name = ? and role_code in (?)",
+                    executedSql.get(0));
+            assertEquals(Arrays.asList(101L, "alice", "爱丽丝", "report_viewer"), executedArgs.get(0));
+            assertEquals(Arrays.asList(102L, "bob", "鲍勃", "finance", "sales"), executedArgs.get(1));
+        }
+
+        @Test
+        public void testLoginParams_notOverriddenByBeforeTransform() {
+            // mock 数据：前置处理想改写登录用户变量
+            useSource("mysql", "jdbc:mysql://h:3306/d");
+            create(sqlReq("login2", "select id from biz_order where owner_id = ${loginUserId} and status = '${status}'",
+                    transform("before", "js", "function dataTransform(data) { data[0].loginUserId = 1; data[0].status = 'B'; return data; }")));
+            login(101L, "alice", "爱丽丝");
+
+            // 调用
+            dataSetService.getDataSetDataPage("login2", context());
+
+            // 断言：前置处理改写的普通参数生效，登录用户变量不变
+            assertEquals(Arrays.asList(101L, "B"), executedArgs.get(0));
+        }
+
+        @Test
+        public void testLoginParams_anonymousShare() {
+            // mock 数据：请求带着宿主的登录身份，但标记为匿名分享访问；请求里伪造了登录用户变量
+            useSource("mysql", "jdbc:mysql://h:3306/d");
+            create(sqlReq("login3", LOGIN_SQL));
+            login(101L, "alice", "爱丽丝", "report_viewer");
+            RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(new MockHttpServletRequest()));
+            AjServletUtils.markShareRequest();
+
+            // 调用
+            dataSetService.getDataSetDataPage("login3", context("loginUserId", 101, "loginUsername", "alice", "loginRoleCodes", "report_viewer"));
+
+            // 断言：约定为匿名：编号为 NULL、角色为 in (NULL)；只由登录变量组成的引号也是 NULL，不是文本 "null"；比较都不成立；不查宿主用户
+            assertEquals("select id from biz_order where owner_id = NULL and owner = NULL and owner_name = NULL and role_code in (NULL)",
+                    executedSql.get(0));
+            assertEquals(Collections.emptyList(), executedArgs.get(0));
+            verify(adminUserApi, never()).getUser(anyLong());
+            verify(permissionApi, never()).getEnabledUserRoleCodeList(anyLong());
+        }
+
+        @Test
+        public void testLoginParams_anonymousShareWithoutToken() {
+            // mock 数据：匿名分享访问，请求不带宿主的登录身份
+            useSource("mysql", "jdbc:mysql://h:3306/d");
+            create(sqlReq("login5", LOGIN_SQL));
+            RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(new MockHttpServletRequest()));
+            AjServletUtils.markShareRequest();
+
+            // 调用
+            dataSetService.getDataSetDataPage("login5", context());
+
+            // 断言：同带登录身份的匿名分享
+            assertEquals("select id from biz_order where owner_id = NULL and owner = NULL and owner_name = NULL and role_code in (NULL)",
+                    executedSql.get(0));
+            assertEquals(Collections.emptyList(), executedArgs.get(0));
+        }
+
+        @Test
+        public void testLoginParams_anonymousQuotedNullOnlyForSoleLoginPlaceholder() {
+            // mock 数据：登录变量与其他文字同在一个引号里；普通参数缺失（null）
+            useSource("mysql", "jdbc:mysql://h:3306/d");
+            create(sqlReq("login6", "select id from biz_order where owner = '${loginUsername}'"
+                    + " and remark like '%${loginNickname}%' and status = '${status}'"));
+            RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(new MockHttpServletRequest()));
+            AjServletUtils.markShareRequest();
+
+            // 调用
+            dataSetService.getDataSetDataPage("login6", context());
+
+            // 断言：只有完全由登录变量组成的引号写成 NULL；混写的登录变量、普通参数仍按原约定拼入文本 "null"
+            assertEquals("select id from biz_order where owner = NULL and remark like ? and status = ?", executedSql.get(0));
+            assertEquals(Arrays.asList("%null%", "null"), executedArgs.get(0));
+        }
+
+        @Test
+        public void testLoginParams_adminUserQuotedValues() {
+            // mock 数据：普通登录用户，引号里的登录变量、普通参数
+            useSource("mysql", "jdbc:mysql://h:3306/d");
+            create(sqlReq("login7", "select id from biz_order where owner = '${loginUsername}'"
+                    + " and remark like '%${loginNickname}%' and status = '${status}'"));
+            login(101L, "alice", "爱丽丝");
+
+            // 调用
+            dataSetService.getDataSetDataPage("login7", context("status", "A"));
+
+            // 断言：有值时按字符串绑定，同普通参数
+            assertEquals("select id from biz_order where owner = ? and remark like ? and status = ?", executedSql.get(0));
+            assertEquals(Arrays.asList("alice", "%爱丽丝%", "A"), executedArgs.get(0));
+        }
+
+        @Test
+        public void testLoginParams_previewUsesCurrentUser() {
+            // mock 数据
+            useSource("mysql", "jdbc:mysql://h:3306/d");
+            login(101L, "alice", "爱丽丝", "report_viewer");
+            grantPermissions(PermissionConstants.AJ_DATA_SET_QUERY);
+            AjDataSetTestReqVO reqVO = new AjDataSetTestReqVO();
+            reqVO.setType("sql").setSourceCode("ds1").setQuery("select id from biz_order where owner_id = ${loginUserId}");
+
+            // 调用
+            dataSetService.testDataSet(reqVO);
+
+            // 断言：测试预览与正式取数同一条路径
+            assertEquals(Collections.singletonList(101L), executedArgs.get(0));
+        }
+
+        // ========== PRO.04 分页 ==========
+
+        @Test
+        public void testPage_postgresql() {
+            // mock 数据
+            useSource("postgresql", "jdbc:postgresql://h:5432/d");
+            create(sqlReq("page1", "select id from biz_order where status = '${status}' -- 注释"));
+
+            // 调用：第 3 页、第 1 页
+            assertEquals(12L, dataSetService.getDataSetDataPage("page1", context("status", "A", "pageNo", "3", "pageSize", "5")).getTotal());
+            dataSetService.getDataSetDataPage("page1", context("status", "A", "pageNo", "1", "pageSize", "5"));
+
+            // 断言：count 子查询；LIMIT ? OFFSET ? 先条数后偏移量，追加在模板的绑定值之后；行注释不吞掉分页
+            assertEquals("select count(1) as count from (select id from biz_order where status = ? -- 注释\n) as gaeaExecute",
+                    executedSql.get(0));
+            assertEquals("select id from biz_order where status = ? -- 注释\n LIMIT ? OFFSET ?", executedSql.get(1));
+            assertEquals(Arrays.asList("A", 5L, 10L), executedArgs.get(1));
+            // 断言：第 1 页偏移量为 0，PostgreDialect 只追加 LIMIT ?，不带 OFFSET 及其绑定值
+            assertEquals("select id from biz_order where status = ? -- 注释\n LIMIT ?", executedSql.get(3));
+            assertEquals(Arrays.asList("A", 5L), executedArgs.get(3));
+        }
+
+        @Test
+        public void testPage_oracle() {
+            // mock 数据：只校验 SQL 和绑定顺序，未在真实 Oracle 上执行
+            useSource("oracle", "jdbc:oracle:thin:@//h:1521/orcl");
+            create(sqlReq("page2", "select id from biz_order where status = '${status}' order by id"));
+
+            // 调用
+            dataSetService.getDataSetDataPage("page2", context("status", "A", "pageNo", "2", "pageSize", "5"));
+
+            // 断言：表别名前不写 as；OFFSET ? ROWS FETCH NEXT ? ROWS ONLY 先偏移量后条数
+            assertEquals("select count(1) as count from (select id from biz_order where status = ? order by id\n) gaeaExecute",
+                    executedSql.get(0));
+            assertEquals("select id from biz_order where status = ? order by id\n OFFSET ? ROWS FETCH NEXT ? ROWS ONLY", executedSql.get(1));
+            assertEquals(Arrays.asList("A", 5L, 5L), executedArgs.get(1));
+        }
+
+        @Test
+        public void testPage_otherTypesStillNotSupported() {
+            // mock 数据
+            useSource("mssqlserver", "jdbc:sqlserver://h:1433");
+            create(sqlReq("page3", "select id from biz_order"));
+
+            // 调用，并断言异常：其余类型同源不支持分页
+            assertServiceExceptionCode(() -> dataSetService.getDataSetDataPage("page3", context("pageNo", "1", "pageSize", "5")),
+                    AJ_DATA_SET_PAGE_NOT_SUPPORTED);
+        }
+
+    }
+
+    // ========== 真实 MySQL ==========
+
+    // DONE @AI：融合到 AjDataSetServiceImpl Test 里。不要单独；（原 AjDataSetServiceImplMysqlIntegrationTest，并入为本类的 @Nested MysqlIntegrationTest）
+    /**
+     * 真实 {@link AjJdbcManager} 连接真实 MySQL：
+     * sql.read-only 拒绝写入、连接 autoCommit/readOnly 复原、max-rows 的 MySQL 分支（SQL_SELECT_LIMIT 复原）、MySQL 分页、
+     * 数据集定义导出导入往返后在 MySQL 上分页、参数绑定、SQL 片段
+     *
+     * 需要显式提供一个可随意读写的 MySQL 库，否则只跳过这一组（不使用 H2 冒充）：
+     * AJ_IT_MYSQL_URL（如 jdbc:mysql://127.0.0.1:13416/aj_it?useSSL=false&amp;allowPublicKeyRetrieval=true）、AJ_IT_MYSQL_USER、AJ_IT_MYSQL_PASSWORD。
+     * 这里断言真实 AjJdbcManager 的 Druid 连接池（按数据源编号缓存、建池时读取 read-only、物理连接的 autoCommit/readOnly
+     * 与 SQL_SELECT_LIMIT 复原、建连次数），每个用例在外部库建表、建存储过程并在结束后移除连接池；
+     * 外层用例的 JDBC 执行是转给内存 H2 的 Mock，这一组按 OVERRIDE 独立装配 Spring 上下文，互不影响
+     */
+    @Nested
+    @NestedTestConfiguration(NestedTestConfiguration.EnclosingConfiguration.OVERRIDE)
+    @EnabledIfEnvironmentVariable(named = "AJ_IT_MYSQL_URL", matches = "jdbc:mysql:.+")
+    @Import({AjDataSetServiceImpl.class, AjJdbcManager.class, AjScriptExecutor.class, AjDataSetServiceImplTest.TestConfig.class})
+    class MysqlIntegrationTest extends BaseDbUnitTest {
+
+        private final String url = System.getenv("AJ_IT_MYSQL_URL");
+        private final String user = System.getenv("AJ_IT_MYSQL_USER");
+        private final String password = System.getenv("AJ_IT_MYSQL_PASSWORD");
+        private static final String SOURCE_CODE = "mysql_it";
+        /**
+         * MySQL SQL_SELECT_LIMIT 的默认值（不限制）
+         */
+        private static final String SELECT_LIMIT_DEFAULT = "18446744073709551615";
+
+        @Resource
+        private AjDataSetServiceImpl dataSetService;
+        @Resource
+        private AjJdbcManager jdbcManager;
+        @Resource
+        private AjReportProperties properties;
+
+        @MockitoBean
+        private AjDataSourceService dataSourceService;
+        @MockitoBean
+        private AjHttpExecutor httpExecutor;
+        @MockitoBean
+        private SecurityFrameworkService securityFrameworkService;
+        @MockitoBean
+        private AdminUserApi adminUserApi;
+        @MockitoBean
+        private PermissionApi permissionApi;
+
+        private Long sourceId;
+
+        @BeforeEach
+        public void setUp() throws SQLException {
+            AjReportProperties defaults = new AjReportProperties();
+            properties.getSql().setReadOnly(defaults.getSql().isReadOnly());
+            properties.getSql().setMaxRows(defaults.getSql().getMaxRows());
+            properties.getSql().setQueryTimeoutSeconds(defaults.getSql().getQueryTimeoutSeconds());
+            try (Connection connection = rootConnection(); Statement statement = connection.createStatement()) {
+                statement.execute("DROP PROCEDURE IF EXISTS aj_it_write");
+                statement.execute("DROP TABLE IF EXISTS aj_it_order");
+                statement.execute("CREATE TABLE aj_it_order (id int primary key auto_increment, status varchar(10), name varchar(50))");
+                for (int i = 1; i <= 12; i++) {
+                    statement.execute("INSERT INTO aj_it_order (id, status, name) VALUES (" + i + ", '" + (i % 3 == 0 ? "B" : "A") + "', 'n" + i + "')");
+                }
+                // 存储过程里写入再查询：经 executeQuery 执行（驱动对 INSERT 直接 executeQuery 会在客户端拒绝）
+                statement.execute("CREATE PROCEDURE aj_it_write() BEGIN INSERT INTO aj_it_order (status, name) VALUES ('W', 'written');"
+                        + " SELECT COUNT(*) AS cnt FROM aj_it_order; END");
+            }
+            sourceId = MYSQL_IT_SOURCE_ID.incrementAndGet();
+            AjDataSourceDO source = new AjDataSourceDO().setCode(SOURCE_CODE).setName("MySQL 集成测试").setType("mysql");
+            source.setId(sourceId);
+            when(dataSourceService.getRequiredDataSourceByCode(SOURCE_CODE)).thenReturn(source);
+            when(dataSourceService.resolveJdbcConfig(source)).thenReturn(
+                    new AjJdbcConnectionConfig("mysql", "com.mysql.cj.jdbc.Driver", url, user, password));
+        }
+
+        @AfterEach
+        public void tearDown() throws SQLException {
+            jdbcManager.removePool(sourceId);
+            try (Connection connection = rootConnection(); Statement statement = connection.createStatement()) {
+                statement.execute("DROP PROCEDURE IF EXISTS aj_it_write");
+                statement.execute("DROP TABLE IF EXISTS aj_it_order");
+            }
+        }
+
+        // ========== 只读 ==========
+
+        @Test
+        public void testWrite_defaultConfigCommitsLikeAj() throws SQLException {
+            // 同源：默认不设只读，写入会提交
+            // mock 数据：创建执行存储过程的数据集（写入后查询）
+            createDataSet("w_default", "CALL aj_it_write()");
+
+            // 调用
+            PageResult<JSONObject> result = dataSetService.getDataSetDataPage("w_default", new HashMap<>());
+
+            // 断言：写入已提交（13 行），连接归还后 autoCommit 复原、不是只读
+            assertEquals(13, result.getList().get(0).getIntValue("cnt"));
+            assertEquals(13, countRows());
+            assertPooledConnectionState(false);
+        }
+
+        @Test
+        public void testReadOnly_writeRejectedAndConnectionRestored() throws SQLException {
+            // 准备参数：开启 sql.read-only
+            properties.getSql().setReadOnly(true);
+            // mock 数据：存储过程写入、直接 INSERT、只读查询三个数据集
+            createDataSet("w_ro", "CALL aj_it_write()");
+            createDataSet("w_ro_insert", "INSERT INTO aj_it_order (status, name) VALUES ('W', 'direct')");
+            createDataSet("r_ro", "select count(*) as cnt from aj_it_order");
+
+            // 调用，并断言异常
+            // 只读事务内写入：MySQL 1792 Cannot execute statement in a READ ONLY transaction
+            ServiceException ex = assertServiceExceptionCode(() -> dataSetService.getDataSetDataPage("w_ro", new HashMap<>()), AJ_DATA_SOURCE_EXECUTE_FAILED);
+            assertTrue(ex.getMessage().toUpperCase(Locale.ROOT).contains("READ ONLY"), ex.getMessage());
+            assertEquals(12, countRows(), "写入被拒绝，没有数据变化");
+            // 直接的写语句同样不会生效
+            assertServiceExceptionCode(() -> dataSetService.getDataSetDataPage("w_ro_insert", new HashMap<>()), AJ_DATA_SOURCE_EXECUTE_FAILED);
+            assertEquals(12, countRows());
+            // 失败后连接归还：autoCommit 复原为 true，只读保持连接池默认值；同一连接池继续可查询
+            assertPooledConnectionState(true);
+            assertEquals(12, dataSetService.getDataSetDataPage("r_ro", new HashMap<>()).getList().get(0).getIntValue("cnt"));
+            assertPooledConnectionState(true);
+            // 连接池初始化时建立 50 个连接（同 AJ-Report 的 initial-size），之后没有新建；Druid 后进先出，顺序查询复用同一个物理连接
+            assertEquals(50, pool().getCreateCount(), "全程没有新建物理连接");
+        }
+
+        // ========== 最大行数 ==========
+
+        @Test
+        public void testMaxRows_mysqlSelectLimitRestored() throws SQLException {
+            // 准备参数：sql.max-rows 设为 3
+            properties.getSql().setMaxRows(3);
+            // mock 数据：查全表（12 行）和只查 3 行的两个数据集
+            createDataSet("all_rows", "select id from aj_it_order order by id");
+            createDataSet("three_rows", "select id from aj_it_order where id <= 3 order by id");
+
+            // 调用，并断言：超过上限抛异常，刚好 3 行正常返回
+            assertServiceExceptionCode(() -> dataSetService.getDataSetDataPage("all_rows", new HashMap<>()), AJ_DATA_SOURCE_ROWS_EXCEED);
+            assertEquals(3, dataSetService.getDataSetDataPage("three_rows", new HashMap<>()).getList().size());
+            // 驱动的 setMaxRows 通过 SQL_SELECT_LIMIT 实现：归还前已复原
+            assertEquals(SELECT_LIMIT_DEFAULT, pooledSelectLimit());
+
+            // 调用，并断言
+            // 关闭限制后，同一个物理连接查询返回全部数据（未复原时只会返回 4 行）
+            properties.getSql().setMaxRows(0);
+            assertEquals(12, dataSetService.getDataSetDataPage("all_rows", new HashMap<>()).getList().size());
+            // 连接池初始化时建立 50 个连接（同 AJ-Report 的 initial-size），之后没有新建；Druid 后进先出，顺序查询复用同一个物理连接
+            assertEquals(50, pool().getCreateCount(), "全程没有新建物理连接");
+        }
+
+        // ========== 分页 ==========
+
+        @Test
+        public void testPaging_mysql() {
+            // mock 数据：创建带 status 占位符的数据集
+            createDataSet("paged", "select id, status from aj_it_order where status = '${status}' order by id");
+            // 准备参数：status=A，第 2 页，每页 3 条
+            Map<String, Object> context = new HashMap<>();
+            context.put("status", "A");
+            context.put("pageNo", 2);
+            context.put("pageSize", 3);
+
+            // 调用
+            PageResult<JSONObject> result = dataSetService.getDataSetDataPage("paged", context);
+
+            // 断言：满足条件共 8 行，当页 3 行
+            assertEquals(8L, result.getTotal());
+            List<JSONObject> rows = result.getList();
+            assertEquals(3, rows.size());
+            assertEquals(5, rows.get(0).getIntValue("id")); // A：1、2、4、5、7、8、10、11
+            assertEquals(8, rows.get(2).getIntValue("id"));
+        }
+
+        @Test
+        public void testDefinitionRoundTrip_pagingOnMysql() {
+            // 新键名的定义导出、删除、再导入后，按 pageNo、pageSize 在真实 MySQL 上分页取数
+            // mock 数据：创建带 status、pageNo、pageSize 三个参数的关闭状态数据集
+            AjDataSetSaveReqVO reqVO = new AjDataSetSaveReqVO();
+            reqVO.setCode("rt_paged").setName("往返").setType("sql").setSourceCode(SOURCE_CODE)
+                    .setQuery("select id from aj_it_order where status = '${status}' order by id")
+                    .setStatus(CommonStatusEnum.DISABLE.getStatus())
+                    .setParams(Arrays.asList(
+                            new AjDataSetSaveReqVO.Param().setName("status").setSampleValue("A").setRequired(false),
+                            new AjDataSetSaveReqVO.Param().setName("pageNo").setSampleValue("2"),
+                            new AjDataSetSaveReqVO.Param().setName("pageSize").setSampleValue("3")));
+            Long id = dataSetService.createDataSet(reqVO);
+            // 调用：导出数据集定义
+            List<AjDataSetDefinitionBO> definitions = dataSetService.exportDataSetDefinitionList(Collections.singletonList("rt_paged"));
+            AjDataSetDefinitionBO definition = definitions.get(0);
+            // 断言：导出的定义保留参数名、顺序、必填和排序
+            assertEquals("rt_paged", definition.getCode());
+            assertEquals(Arrays.asList("status", "pageNo", "pageSize"), definition.getDataSetParams().stream()
+                    .map(AjDataSetDefinitionBO.Param::getName).collect(Collectors.toList()));
+            assertFalse(definition.getDataSetParams().get(0).getRequired());
+            assertEquals(3, definition.getDataSetParams().get(2).getSort());
+            // 调用：删除原数据集，再导入导出的定义
+            dataSetService.deleteDataSet(id);
+
+            dataSetService.importDataSetDefinitionList(definitions);
+
+            // 断言：再次导出的定义与原定义一致
+            assertEquals(definitions, dataSetService.exportDataSetDefinitionList(Collections.singletonList("rt_paged")));
+            // 准备参数：status=A，第 2 页，每页 3 条
+            Map<String, Object> context = new HashMap<>();
+            context.put("status", "A");
+            context.put("pageNo", 2);
+            context.put("pageSize", 3);
+            // 调用，并断言：total 为 8，当页 id 为 5、7、8
+            PageResult<JSONObject> result = dataSetService.getDataSetDataPage("rt_paged", context);
+            assertEquals(8L, result.getTotal());
+            assertEquals(Arrays.asList(5, 7, 8), result.getList().stream().map(row -> row.getIntValue("id"))
+                    .collect(Collectors.toList()));
+        }
+
+        // ========== 参数绑定（UP-01） ==========
+
+        @Test
+        public void testBoundParams_mysql() throws SQLException {
+            // mock 数据：同原版示例 aj_report_city 的城市表，含日期时间、带单引号的名称
+            try (Connection connection = rootConnection(); Statement statement = connection.createStatement()) {
+                statement.execute("DROP TABLE IF EXISTS aj_it_city");
+                statement.execute("CREATE TABLE aj_it_city (id int primary key, city_name varchar(20), nums int, create_time datetime)");
+                statement.execute("INSERT INTO aj_it_city VALUES (1, '北京', 10, '2023-05-12 08:00:00'), (2, '上海', 20, '2023-05-12 23:59:59'),"
+                        + " (3, '北京', 30, '2023-05-13 00:00:00'), (4, 'O''Brien', 40, '2023-05-11 10:00:00')");
+            }
+            try {
+                // mock 数据：原版示例的日期区间、单城市；LIKE、in 列表、数字 limit
+                createDataSet("city_total", "SELECT city_name,sum(nums) sum_nums FROM aj_it_city where create_time>='${startTime}'"
+                        + " and create_time < '${endTime}' group by city_name");
+                createDataSet("city_single", "SELECT DATE_FORMAT(create_time,'%Y-%m-%d') create_time,sum(nums) sum_nums FROM aj_it_city"
+                        + " where city_name ='${city_name}' group by create_time ;");
+                createDataSet("city_mix", "select id from aj_it_city where city_name like '%${k}%' or id in (${ids}) order by id limit ${n}");
+
+                // 调用，并断言：日期字符串绑定后，与原版文本替换的比较结果一致（12 日 0 点到 13 日 0 点之前）
+                Map<String, Integer> sums = dataSetService.getDataSetDataPage("city_total", ctx("startTime", "2023-05-12", "endTime", "2023-05-13"))
+                        .getList().stream().collect(Collectors.toMap(row -> row.getString("city_name"), row -> row.getIntValue("sum_nums")));
+                assertEquals(2, sums.size());
+                assertEquals(10, sums.get("北京"));
+                assertEquals(20, sums.get("上海"));
+                // 不含参数的字符串（日期格式）原样保留；参数值含单引号、注入写法时只是一个值
+                List<JSONObject> rows = dataSetService.getDataSetDataPage("city_single", ctx("city_name", "北京")).getList();
+                assertEquals(Arrays.asList("2023-05-12", "2023-05-13"), rows.stream().map(row -> row.getString("create_time")).sorted()
+                        .collect(Collectors.toList()));
+                assertEquals(1, dataSetService.getDataSetDataPage("city_single", ctx("city_name", "O'Brien")).getList().size());
+                assertTrue(dataSetService.getDataSetDataPage("city_single", ctx("city_name", "北京' or '1'='1")).getList().isEmpty());
+                // LIKE、in 列表的逗号字符串、limit 的数字串
+                assertEquals(Arrays.asList(1, 2), dataSetService.getDataSetDataPage("city_mix", ctx("k", "Bri", "ids", "1,2", "n", "2"))
+                        .getList().stream().map(row -> row.getIntValue("id")).collect(Collectors.toList()));
+                assertEquals(Arrays.asList(1, 2, 4), dataSetService.getDataSetDataPage("city_mix", ctx("k", "Bri", "ids", "1,2", "n", "9"))
+                        .getList().stream().map(row -> row.getIntValue("id")).collect(Collectors.toList()));
+            } finally {
+                try (Connection connection = rootConnection(); Statement statement = connection.createStatement()) {
+                    statement.execute("DROP TABLE IF EXISTS aj_it_city");
+                }
+            }
+        }
+
+        @Test
+        public void testSqlFragment_mysql() {
+            // mock 方法：授予脚本权限（保存带校验脚本的数据集需要）
+            when(securityFrameworkService.hasPermission(PermissionConstants.AJ_DATA_SET_SCRIPT)).thenReturn(true);
+            // mock 数据：同原版文档「不传参则查询全部」，参数类型声明为 sql，真实 JS 脚本按参数返回 where 条件或空串，条件里的参数再绑定；
+            // 另一个数据集写法相同、类型不声明，脚本原样返回访问者的值
+            String conditionScript = "function verification(data){ return data.sampleItem ? \"where status = '${status}'\" : ''; }";
+            createDataSet("frag_doc", "select id from aj_it_order ${status} order by id",
+                    new AjDataSetSaveReqVO.Param().setName("status").setType("sql").setSampleValue("").setValidationScript(conditionScript));
+            createDataSet("frag_plain", "select id from aj_it_order where status = ${status} order by id",
+                    new AjDataSetSaveReqVO.Param().setName("status").setSampleValue("")
+                            .setValidationScript("function verification(data){ return data.sampleItem; }"));
+
+            // 调用，并断言：有值时按条件查询，值含引号也只是绑定值；没有值时查询全部
+            assertEquals(4, dataSetService.getDataSetDataPage("frag_doc", ctx("status", "B")).getList().size());
+            assertTrue(dataSetService.getDataSetDataPage("frag_doc", ctx("status", "B' or '1'='1")).getList().isEmpty());
+            assertEquals(12, dataSetService.getDataSetDataPage("frag_doc", ctx("status", "")).getList().size());
+            // 调用，并断言：未声明 sql 类型时，脚本返回的值只是绑定值
+            assertEquals(4, dataSetService.getDataSetDataPage("frag_plain", ctx("status", "B")).getList().size());
+            assertTrue(dataSetService.getDataSetDataPage("frag_plain", ctx("status", "'B' or 1=1")).getList().isEmpty());
+        }
+
+        // ========== 工具方法 ==========
+
+        private Map<String, Object> ctx(Object... keyValues) {
+            Map<String, Object> map = new HashMap<>();
+            for (int i = 0; i < keyValues.length; i += 2) {
+                map.put((String) keyValues[i], keyValues[i + 1]);
+            }
+            return map;
+        }
+
+        private void createDataSet(String code, String sql, AjDataSetSaveReqVO.Param... params) {
+            AjDataSetSaveReqVO reqVO = new AjDataSetSaveReqVO();
+            reqVO.setCode(code).setName(code).setType("sql").setSourceCode(SOURCE_CODE).setQuery(sql)
+                    .setStatus(CommonStatusEnum.ENABLE.getStatus()).setParams(Arrays.asList(params));
+            dataSetService.createDataSet(reqVO);
+        }
+
+        private Connection rootConnection() throws SQLException {
+            return DriverManager.getConnection(url, user, password);
+        }
+
+        private int countRows() throws SQLException {
+            try (Connection connection = rootConnection(); Statement statement = connection.createStatement();
+                 ResultSet rs = statement.executeQuery("select count(*) from aj_it_order")) {
+                rs.next();
+                return rs.getInt(1);
+            }
+        }
+
+        @SuppressWarnings("unchecked")
+        private DruidDataSource pool() {
+            Map<Long, Object> pools = (Map<Long, Object>) ReflectionTestUtils.getField(jdbcManager, "pools");
+            assertNotNull(pools);
+            Object holder = pools.get(sourceId);
+            assertNotNull(holder, "连接池已创建");
+            return (DruidDataSource) ReflectionTestUtils.getField(holder, "dataSource");
+        }
+
+        private void assertPooledConnectionState(boolean expectedReadOnly) throws SQLException {
+            try (Connection connection = pool().getConnection()) {
+                assertTrue(connection.getAutoCommit(), "autoCommit 已复原");
+                assertEquals(expectedReadOnly, connection.isReadOnly());
+                try (Statement statement = connection.createStatement();
+                     ResultSet rs = statement.executeQuery("select @@session.transaction_read_only, @@autocommit")) {
+                    rs.next();
+                    assertEquals(expectedReadOnly ? 1 : 0, rs.getInt(1), "会话只读状态");
+                    assertEquals(1, rs.getInt(2), "会话 autocommit");
+                }
+            }
+        }
+
+        private String pooledSelectLimit() throws SQLException {
+            try (Connection connection = pool().getConnection(); Statement statement = connection.createStatement();
+                 ResultSet rs = statement.executeQuery("select @@SQL_SELECT_LIMIT")) {
+                rs.next();
+                return rs.getString(1);
+            }
+        }
+
     }
 
 }

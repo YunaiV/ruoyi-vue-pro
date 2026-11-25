@@ -2,6 +2,8 @@ package cn.iocoder.yudao.module.report.framework.ajreport.core.web;
 
 import cn.iocoder.yudao.framework.common.util.http.HttpUtils;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.web.context.request.RequestAttributes;
+import org.springframework.web.context.request.RequestContextHolder;
 
 import java.io.IOException;
 
@@ -11,6 +13,31 @@ import java.io.IOException;
  * @author 芋道源码
  */
 public final class AjServletUtils {
+
+    /**
+     * 请求属性：本次请求是匿名分享访问，见 {@link #markShareRequest()}
+     */
+    private static final String SHARE_REQUEST_ATTRIBUTE = AjServletUtils.class.getName() + ".SHARE_REQUEST";
+
+    /**
+     * 标记本次请求是匿名分享访问：分享接口校验访问令牌时调用，随请求结束失效。
+     * 取数时据此不采用请求里碰巧带着的宿主登录身份（分享接口 PermitAll，带着管理后台的令牌访问时宿主仍会解析出登录用户）
+     */
+    public static void markShareRequest() {
+        RequestAttributes attributes = RequestContextHolder.getRequestAttributes();
+        if (attributes != null) {
+            attributes.setAttribute(SHARE_REQUEST_ATTRIBUTE, Boolean.TRUE, RequestAttributes.SCOPE_REQUEST);
+        }
+    }
+
+    /**
+     * 本次请求是否匿名分享访问，见 {@link #markShareRequest()}
+     */
+    public static boolean isShareRequest() {
+        RequestAttributes attributes = RequestContextHolder.getRequestAttributes();
+        return attributes != null
+                && Boolean.TRUE.equals(attributes.getAttribute(SHARE_REQUEST_ATTRIBUTE, RequestAttributes.SCOPE_REQUEST));
+    }
 
     /**
      * 输出已生成的文件：管理后台、匿名分享的 Excel 导出共用，鉴权和访问日志留在各自的接口上

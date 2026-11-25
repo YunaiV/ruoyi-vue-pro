@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.report.controller.admin.ajreport.dataset.vo;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.report.enums.ajreport.dataset.AjDataSetTransformStageEnum;
 import cn.iocoder.yudao.module.report.enums.ajreport.dataset.AjDataSetTransformTypeEnum;
 import cn.iocoder.yudao.module.report.enums.ajreport.dataset.AjDataSetTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -134,6 +135,11 @@ public class AjDataSetSaveReqVO {
         @Schema(description = "转换脚本：js、javaBean 类型为脚本，非空时需要脚本权限；dict 类型为 {字段: {键: 显示值}} 的 JSON")
         @Size(max = 10800, message = "转换脚本长度不能超过 10800")
         private String transformScript;
+
+        @Schema(description = "执行阶段，参见 AjDataSetTransformStageEnum 枚举：before（前置处理，只支持 js、javaBean）、after（后置转换）；为空按后置",
+                example = "after")
+        @InEnum(value = AjDataSetTransformStageEnum.class, message = "执行阶段必须是 {value}")
+        private String stage;
 
         @Schema(description = "排序；保存时按提交顺序从 1 重新编号", example = "1")
         private Integer sort;

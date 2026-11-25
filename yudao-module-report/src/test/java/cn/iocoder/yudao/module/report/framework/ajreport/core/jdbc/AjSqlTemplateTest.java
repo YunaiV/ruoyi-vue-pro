@@ -93,6 +93,45 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
     }
 
     @Test
+    public void testParse_quotedValue_nullableNames() {
+        // 准备参数：u 是可空参数（登录用户变量），值为 null；v 是可空参数，有值；p 是普通参数，值为 null
+        Set<String> nullableNames = new HashSet<>(Arrays.asList("u", "v"));
+        Map<String, Object> values = ctx("u", null, "v", "alice", "p", null);
+
+        // 调用
+        BoundSql boundSql = AjSqlTemplate.parse("select * from t where a = '${u}' and b = \"${u}\" and c = '${v}'"
+                + " and d like '%${u}%' and e = '${u}${u}' and f = '${u}''' and g = '${p}'", MYSQL_URL, values, values, null, nullableNames);
+
+        // 断言：只由一个可空参数组成、值为 null 的字符串写成 NULL（单引号、MySQL 双引号都是）；有值时同普通参数绑定；
+        // 与其他文字、第二个占位符、转义引号写在一起时，以及普通参数，仍按同源拼入文本 null
+        assertEquals("select * from t where a = NULL and b = NULL and c = ? and d like ? and e = ? and f = ? and g = ?",
+                boundSql.getSql());
+        assertEquals(Arrays.asList("alice", "%null%", "nullnull", "null'", "null"), AjSqlTemplate.getArgs(boundSql));
+        // 断言：不传可空参数名时与原约定一致
+        assertEquals(Arrays.asList("null", "null"), AjSqlTemplate.getArgs(
+                AjSqlTemplate.parse("select * from t where a = '${u}' and b = '${p}'", MYSQL_URL, values, values, null)));
+    }
+
+    @Test
+    public void testParse_quotedValue_nullableNames_executeOnH2() throws SQLException {
+        // 准备参数：H2 内存库，有一行 name 恰好是文本 'null'
+        String url = "jdbc:h2:mem:ajsql_" + UUID.randomUUID().toString().replace("-", "") + ";DB_CLOSE_DELAY=-1";
+        try (Connection connection = DriverManager.getConnection(url, "sa", "");
+             Statement statement = connection.createStatement()) {
+            statement.execute("create table t(id int, name varchar(20))");
+            statement.execute("insert into t values (1, 'null'), (2, 'alice'), (3, null)");
+            String template = "select id from t where name = '${u}' order by id";
+            Map<String, Object> values = ctx("u", null);
+
+            // 调用，并断言：可空参数为 null 时比较不成立，查不到文本 'null' 的行，也查不到 SQL NULL 的行
+            assertEquals(Collections.emptyList(), queryIds(connection,
+                    AjSqlTemplate.parse(template, url, values, values, null, Collections.singleton("u"))));
+            // 调用，并断言：普通参数按同源约定，匹配文本 'null' 的行
+            assertEquals(Collections.singletonList(1), queryIds(connection, AjSqlTemplate.parse(template, url, values, values, null)));
+        }
+    }
+
+    @Test
     public void testParse_quotedValue_invalid() {
         // 调用，并断言异常：MySQL 字符串里除 \% \_ 外的反斜杠转义、没有闭合的引号
         assertServiceExceptionCode(() -> parse("select * from t where a = '\\n${a}'", ctx("a", "1")), AJ_DATA_SET_SQL_TEMPLATE_INVALID);
