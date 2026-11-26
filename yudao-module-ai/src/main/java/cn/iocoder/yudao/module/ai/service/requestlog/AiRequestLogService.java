@@ -9,6 +9,7 @@ import cn.iocoder.yudao.module.ai.enums.requestlog.AiRequestLogBizTypeEnum;
 import cn.iocoder.yudao.module.ai.service.requestlog.dto.AiRequestLogCreateReqDTO;
 import org.springframework.ai.chat.model.ChatResponse;
 
+
 /**
  * AI 请求日志 Service 接口
  *
@@ -49,6 +50,15 @@ public interface AiRequestLogService {
      * @param createReqDTO 请求日志的创建快照，调用方需设置状态、错误信息
      */
     void createRequestLog(AiRequestLogCreateReqDTO createReqDTO);
+
+    /**
+     * 异步创建请求日志：后台线程写入，失败时只记录错误日志、不抛出；用于业务主流程已结束、计量失败不应影响结果的场景
+     *
+     * 注意：线程池拒绝任务时，{@link org.springframework.core.task.TaskRejectedException} 在调用线程抛出，调用方需自行捕获
+     *
+     * @param createReqDTO 请求日志的创建快照，调用方需设置状态、错误信息；提交后不再修改
+     */
+    void createRequestLogAsync(AiRequestLogCreateReqDTO createReqDTO);
 
     /**
      * 获得请求日志

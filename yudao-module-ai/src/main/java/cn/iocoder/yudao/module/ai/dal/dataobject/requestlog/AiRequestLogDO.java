@@ -1,7 +1,9 @@
 package cn.iocoder.yudao.module.ai.dal.dataobject.requestlog;
 
 import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
-import cn.iocoder.yudao.module.ai.dal.dataobject.chat.AiChatMessageDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.agent.AiAgentDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.session.AiSessionDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.session.AiSessionMessageDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.creation.mindmap.AiMindMapDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.creation.write.AiWriteDO;
@@ -63,11 +65,23 @@ public class AiRequestLogDO extends BaseDO {
      * 业务编号
      *
      * 根据 {@link #bizType} 不同，关联：
-     * 1. {@link AiRequestLogBizTypeEnum#CHAT}：{@link AiChatMessageDO#getId()} 的 assistant 消息
+     * 1. {@link AiRequestLogBizTypeEnum#CHAT}：{@link AiSessionMessageDO#getId()} 的 assistant 消息
      * 2. {@link AiRequestLogBizTypeEnum#WRITE}：{@link AiWriteDO#getId()}
      * 3. {@link AiRequestLogBizTypeEnum#MIND_MAP}：{@link AiMindMapDO#getId()}
      */
     private Long bizId;
+    /**
+     * Agent 编号
+     *
+     * 关联 {@link AiAgentDO#getId()}；非 Session 请求为空
+     */
+    private Long agentId;
+    /**
+     * 会话编号
+     *
+     * 关联 {@link AiSessionDO#getId()}；非 Session 请求为空
+     */
+    private Long sessionId;
     /**
      * 平台
      *

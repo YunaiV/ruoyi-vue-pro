@@ -3,9 +3,11 @@ package cn.iocoder.yudao.module.ai.service.requestlog.dto;
 import cn.iocoder.yudao.module.ai.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai.enums.requestlog.AiRequestLogBizTypeEnum;
 import cn.iocoder.yudao.module.ai.enums.requestlog.AiRequestLogStatusEnum;
+import cn.iocoder.yudao.module.ai.util.AiUsageUtils.UsageSnapshot;
 import lombok.Data;
 
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -45,6 +47,14 @@ public class AiRequestLogCreateReqDTO {
      * 业务编号
      */
     private Long bizId;
+    /**
+     * Agent 编号，非 Session 请求为空
+     */
+    private Long agentId;
+    /**
+     * 会话编号，非 Session 请求为空
+     */
+    private Long sessionId;
 
     /**
      * 平台
@@ -90,6 +100,17 @@ public class AiRequestLogCreateReqDTO {
      * 响应元数据
      */
     private Map<String, Object> responseMetadata;
+
+    /**
+     * 各次模型调用的用量快照：KEY 为模型响应编号，同一次调用的流式 chunk 覆盖同一项
+     *
+     * 一次生成可能因工具调用包含多轮模型调用，输入、输出 Token 按各轮累加，仅供计算，不落库
+     */
+    private final Map<String, UsageSnapshot> usageSnapshots = new LinkedHashMap<>();
+    /**
+     * 最近一个非空的模型响应编号：部分厂商只有首个 chunk 带响应编号，后续 chunk 沿用
+     */
+    private String lastResponseId;
 
     /**
      * 获得合计 Token 数

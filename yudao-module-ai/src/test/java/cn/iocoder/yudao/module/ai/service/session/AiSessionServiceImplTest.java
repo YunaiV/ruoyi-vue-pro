@@ -1,0 +1,234 @@
+package cn.iocoder.yudao.module.ai.service.session;
+
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.module.ai.controller.admin.session.vo.session.AiSessionCreateMyReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.session.vo.session.AiSessionPageReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.session.vo.session.AiSessionUpdateModelReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.session.vo.session.AiSessionUpdateMyReqVO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.session.AiSessionDO;
+import cn.iocoder.yudao.module.ai.dal.mysql.session.AiSessionMapper;
+import cn.iocoder.yudao.module.ai.service.agent.AiAgentService;
+import cn.iocoder.yudao.module.ai.service.model.AiModelService;
+import jakarta.annotation.Resource;
+import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.AGENT_NOT_EXISTS;
+import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.SESSION_NOT_EXISTS;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
+
+/**
+ * {@link AiSessionServiceImpl} 的单元测试
+ *
+ * @author 芋道源码
+ */
+@Import(AiSessionServiceImpl.class)
+public class AiSessionServiceImplTest extends BaseDbUnitTest {
+
+    @Resource
+    private AiSessionServiceImpl sessionService;
+
+    @Resource
+    private AiSessionMapper sessionMapper;
+
+    @MockitoBean
+    private AiAgentService agentService;
+    @MockitoBean
+    private AiModelService modelService;
+    @MockitoBean
+    private AiSessionMessageService sessionMessageService;
+
+    @Test
+    public void testCreateSessionMy_success() {
+        // 调用
+        Long id = sessionService.createSessionMy(100L, new AiSessionCreateMyReqVO().setAgentId(1L));
+        // 断言
+        AiSessionDO session = sessionMapper.selectById(id);
+        assertEquals(100L, session.getUserId());
+        assertEquals(1L, session.getAgentId());
+        assertEquals(AiSessionDO.TITLE_DEFAULT, session.getTitle());
+        assertFalse(session.getPinned());
+        verify(agentService).validateAgentUsable(1L, 100L);
+    }
+
+    @Test
+    public void testCreateSessionMy_agentNotUsable() {
+        // mock 方法：Agent 不可用
+        doThrow(exception(AGENT_NOT_EXISTS)).when(agentService).validateAgentUsable(eq(1L), eq(100L));
+
+        // 调用，并断言异常
+        assertServiceException(() -> sessionService.createSessionMy(100L,
+                new AiSessionCreateMyReqVO().setAgentId(1L)), AGENT_NOT_EXISTS);
+        // 断言：不落库
+        assertEquals(0, sessionMapper.selectCount());
+    }
+
+    @Test
+    public void testUpdateSessionMy_success() {
+        // mock 数据
+        Long id = sessionService.createSessionMy(100L, new AiSessionCreateMyReqVO().setAgentId(1L));
+
+        // 调用：改标题并置顶
+        sessionService.updateSessionMy(100L, new AiSessionUpdateMyReqVO().setId(id).setTitle("  改标题  ").setPinned(true));
+        // 断言
+        AiSessionDO session = sessionMapper.selectById(id);
+        assertEquals("改标题", session.getTitle());
+        assertTrue(session.getPinned());
+        assertNotNull(session.getPinnedTime());
+
+        // 调用：取消置顶，标题为空时不修改
+        sessionService.updateSessionMy(100L, new AiSessionUpdateMyReqVO().setId(id).setTitle(" ").setPinned(false));
+        // 断言
+        session = sessionMapper.selectById(id);
+        assertEquals("改标题", session.getTitle());
+        assertFalse(session.getPinned());
+    }
+
+    @Test
+    public void testUpdateSessionMy_otherUser() {
+        // mock 数据
+        Long id = sessionService.createSessionMy(100L, new AiSessionCreateMyReqVO().setAgentId(1L));
+
+        // 调用，并断言异常
+        assertServiceException(() -> sessionService.updateSessionMy(200L,
+                new AiSessionUpdateMyReqVO().setId(id).setTitle("改标题")), SESSION_NOT_EXISTS);
+        // 断言
+        assertEquals(AiSessionDO.TITLE_DEFAULT, sessionMapper.selectById(id).getTitle());
+    }
+
+    @Test
+    public void testUpdateSessionModelMy_setAndClear() {
+        // mock 数据
+        Long id = sessionService.createSessionMy(100L, new AiSessionCreateMyReqVO().setAgentId(1L));
+
+        // 调用：改选模型
+        sessionService.updateSessionModelMy(100L, new AiSessionUpdateModelReqVO().setId(id).setModelId(9L));
+        // 断言
+        assertEquals(9L, sessionMapper.selectById(id).getModelId());
+        verify(modelService).validateChatModel(null, 9L);
+
+        // 调用：置空，恢复 Agent 默认模型
+        sessionService.updateSessionModelMy(100L, new AiSessionUpdateModelReqVO().setId(id).setModelId(null));
+        // 断言
+        assertNull(sessionMapper.selectById(id).getModelId());
+        verify(modelService, times(1)).validateChatModel(any(), any());
+    }
+
+    @Test
+    public void testUpdateSessionModelMy_otherUser() {
+        // mock 数据
+        Long id = sessionService.createSessionMy(100L, new AiSessionCreateMyReqVO().setAgentId(1L));
+
+        // 调用，并断言异常
+        assertServiceException(() -> sessionService.updateSessionModelMy(200L,
+                new AiSessionUpdateModelReqVO().setId(id).setModelId(9L)), SESSION_NOT_EXISTS);
+        // 断言
+        assertNull(sessionMapper.selectById(id).getModelId());
+        verifyNoInteractions(modelService);
+    }
+
+    @Test
+    public void testDeleteSessionMy_otherUser() {
+        // mock 数据
+        Long id = sessionService.createSessionMy(100L, new AiSessionCreateMyReqVO().setAgentId(1L));
+
+        // 调用，并断言异常
+        assertServiceException(() -> sessionService.deleteSessionMy(200L, id), SESSION_NOT_EXISTS);
+        // 断言
+        assertNotNull(sessionMapper.selectById(id));
+        verifyNoInteractions(sessionMessageService);
+    }
+
+    @Test
+    public void testDeleteSessionMy_success() {
+        // mock 数据
+        Long id = sessionService.createSessionMy(100L, new AiSessionCreateMyReqVO().setAgentId(1L));
+
+        // 调用
+        sessionService.deleteSessionMy(100L, id);
+        // 断言
+        assertNull(sessionMapper.selectById(id));
+        // 删除前先取消仍在生成的回复
+        verify(sessionMessageService).cancelSessionMessageGeneration(Collections.singletonList(id));
+        verify(sessionMessageService).deleteSessionMessageListBySessionIds(Collections.singletonList(id));
+    }
+
+    @Test
+    public void testGetSessionListByUserId_pinnedFirst() {
+        // mock 数据
+        Long id1 = sessionService.createSessionMy(100L, new AiSessionCreateMyReqVO().setAgentId(1L));
+        Long id2 = sessionService.createSessionMy(100L, new AiSessionCreateMyReqVO().setAgentId(1L));
+        sessionService.createSessionMy(200L, new AiSessionCreateMyReqVO().setAgentId(1L));
+        Long id4 = sessionService.createSessionMy(100L, new AiSessionCreateMyReqVO().setAgentId(2L));
+        sessionService.updateSessionMy(100L, new AiSessionUpdateMyReqVO().setId(id1).setPinned(true));
+
+        // 调用：按 Agent 筛选，置顶在前
+        List<AiSessionDO> list = sessionService.getSessionListByUserId(100L, 1L);
+        // 断言
+        assertEquals(Arrays.asList(id1, id2), list.stream().map(AiSessionDO::getId).toList());
+
+        // 调用：不传 Agent 时返回本人全部会话
+        list = sessionService.getSessionListByUserId(100L, null);
+        // 断言
+        assertEquals(new HashSet<>(Arrays.asList(id1, id2, id4)),
+                new HashSet<>(list.stream().map(AiSessionDO::getId).toList()));
+    }
+
+    @Test
+    public void testGetSessionListByAgentIdAndUserId() {
+        // mock 数据
+        Long id1 = sessionService.createSessionMy(100L, new AiSessionCreateMyReqVO().setAgentId(1L));
+        Long id2 = sessionService.createSessionMy(100L, new AiSessionCreateMyReqVO().setAgentId(1L));
+        sessionService.createSessionMy(200L, new AiSessionCreateMyReqVO().setAgentId(1L));
+        sessionService.createSessionMy(100L, new AiSessionCreateMyReqVO().setAgentId(2L));
+
+        // 调用
+        List<AiSessionDO> list = sessionService.getSessionListByAgentIdAndUserId(1L, 100L);
+        // 断言
+        assertEquals(new HashSet<>(Arrays.asList(id1, id2)),
+                new HashSet<>(list.stream().map(AiSessionDO::getId).toList()));
+    }
+
+    @Test
+    public void testGetUserIdListByAgentId() {
+        // mock 数据
+        sessionService.createSessionMy(200L, new AiSessionCreateMyReqVO().setAgentId(1L));
+        sessionService.createSessionMy(100L, new AiSessionCreateMyReqVO().setAgentId(1L));
+        sessionService.createSessionMy(100L, new AiSessionCreateMyReqVO().setAgentId(1L));
+        sessionService.createSessionMy(300L, new AiSessionCreateMyReqVO().setAgentId(2L));
+
+        // 调用，并断言：去重并按用户编号升序
+        assertEquals(Arrays.asList(100L, 200L), sessionService.getUserIdListByAgentId(1L));
+    }
+
+    @Test
+    public void testGetSessionPage() {
+        // mock 数据
+        Long id1 = sessionService.createSessionMy(100L, new AiSessionCreateMyReqVO().setAgentId(1L));
+        Long id2 = sessionService.createSessionMy(100L, new AiSessionCreateMyReqVO().setAgentId(2L));
+        Long id3 = sessionService.createSessionMy(200L, new AiSessionCreateMyReqVO().setAgentId(2L));
+
+        // 调用：不传 Agent 时跨 Agent 查询
+        PageResult<AiSessionDO> pageResult = sessionService.getSessionPage(new AiSessionPageReqVO());
+        // 断言
+        assertEquals(Arrays.asList(id3, id2, id1), pageResult.getList().stream().map(AiSessionDO::getId).toList());
+
+        // 调用：按 Agent、用户筛选
+        pageResult = sessionService.getSessionPage(new AiSessionPageReqVO().setAgentId(2L).setUserId(100L));
+        // 断言
+        assertEquals(Collections.singletonList(id2), pageResult.getList().stream().map(AiSessionDO::getId).toList());
+    }
+
+}
