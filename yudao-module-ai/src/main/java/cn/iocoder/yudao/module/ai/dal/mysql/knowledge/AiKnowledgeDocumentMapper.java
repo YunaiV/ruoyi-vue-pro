@@ -42,8 +42,51 @@ public interface AiKnowledgeDocumentMapper extends BaseMapperX<AiKnowledgeDocume
                 .in(AiKnowledgeDocumentDO::getId, ids));
     }
 
-    default List<AiKnowledgeDocumentDO> selectListByStatus(Integer status) {
-        return selectList(AiKnowledgeDocumentDO::getStatus, status);
+    default void updateNameAndChunkRule(Long id, String name, AiKnowledgeDocumentDO rule) {
+        update(null, new LambdaUpdateWrapper<AiKnowledgeDocumentDO>()
+                .eq(AiKnowledgeDocumentDO::getId, id)
+                .set(AiKnowledgeDocumentDO::getName, name)
+                .set(AiKnowledgeDocumentDO::getChunkStrategy, rule.getChunkStrategy())
+                .set(AiKnowledgeDocumentDO::getChunkMaxTokens, rule.getChunkMaxTokens())
+                .set(AiKnowledgeDocumentDO::getChunkOverlapTokens, rule.getChunkOverlapTokens())
+                .set(AiKnowledgeDocumentDO::getDelimiter, rule.getDelimiter())
+                .set(AiKnowledgeDocumentDO::getChunkRegex, rule.getChunkRegex())
+                .set(AiKnowledgeDocumentDO::getChunkModelId, rule.getChunkModelId()));
+    }
+
+    /**
+     * 条件更新：仅当文档不在处理中（待处理、解析中、处理中）、或处理中但最后更新早于 staleBefore（任务已丢失）时才更新
+     *
+     * 用于重新处理、重新分段入口的 CAS，避免并发提交导致两个任务同时删除、重建分段
+     *
+     * @return 更新行数；0 表示文档正在处理中（或已被删除）
+     */
+    // TODO @AI：还是传入 statuses 把（符合的？）。以及 staleBefore 改成 minUpdateTime
+    default int updateByIdIfNotProcessing(AiKnowledgeDocumentDO update, LocalDateTime staleBefore) {
+        return update(update, new LambdaUpdateWrapper<AiKnowledgeDocumentDO>()
+                .eq(AiKnowledgeDocumentDO::getId, update.getId())
+                .and(w -> w.notIn(AiKnowledgeDocumentDO::getProcessStatus, AiKnowledgeProcessStatusEnum.PENDING.getValue(),
+                                AiKnowledgeProcessStatusEnum.PARSING.getValue(), AiKnowledgeProcessStatusEnum.PROCESSING.getValue())
+                        .or().lt(AiKnowledgeDocumentDO::getUpdateTime, staleBefore)));
+    }
+
+    /**
+     * 清空覆盖导入的待替换旧文档编号
+     */
+    default void updateReplaceDocumentIdToNull(Long id) {
+        update(null, new LambdaUpdateWrapper<AiKnowledgeDocumentDO>()
+                .eq(AiKnowledgeDocumentDO::getId, id)
+                .set(AiKnowledgeDocumentDO::getReplaceDocumentId, null));
+    }
+
+    /**
+     * 处理心跳：刷新更新时间，避免长时间处理被误判为任务丢失
+     */
+    // TODO @AI：这里可以使用 id，entity 方法么？
+    default void updateTouch(Long id) {
+        update(null, new LambdaUpdateWrapper<AiKnowledgeDocumentDO>()
+                .eq(AiKnowledgeDocumentDO::getId, id)
+                .set(AiKnowledgeDocumentDO::getUpdateTime, LocalDateTime.now()));
     }
 
     default List<AiKnowledgeDocumentDO> selectListByKnowledgeId(Long knowledgeId) {

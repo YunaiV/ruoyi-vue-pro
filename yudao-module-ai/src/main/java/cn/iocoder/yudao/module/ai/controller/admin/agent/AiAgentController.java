@@ -155,12 +155,13 @@ public class AiAgentController {
     }
 
     @GetMapping("/admin-simple-list")
-    @Operation(summary = "获得 Agent 精简列表（控制台）", description = "控制台筛选使用：同租户全部 Agent，含私有、关闭的；只返回编号、名称")
+    @Operation(summary = "获得 Agent 精简列表（控制台）", description = "控制台筛选使用：同租户全部 Agent，含私有、关闭的；只返回编号、名称、头像")
     @Parameter(name = "status", description = "状态，为空时不过滤", example = "0")
     @PreAuthorize("@ss.hasPermission('ai:agent:query')")
-    public CommonResult<List<AiAgentSimpleRespVO>> getAgentAdminSimpleList(@RequestParam(value = "status", required = false) Integer status) {
+    public CommonResult<List<AiAgentRespVO>> getAgentAdminSimpleList(@RequestParam(value = "status", required = false) Integer status) {
         List<AiAgentDO> list = agentService.getAgentSimpleList(status);
-        return success(BeanUtils.toBean(list, AiAgentSimpleRespVO.class));
+        return success(convertList(list, agent -> new AiAgentRespVO().setId(agent.getId())
+                .setName(agent.getName()).setAvatar(agent.getAvatar())));
     }
 
     // ==================== 拼接 VO ====================

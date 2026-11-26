@@ -66,4 +66,11 @@ public interface RedisKeyConstants {
      */
     String MEMORY_SNAPSHOT_LOCK = "ai:memory:snapshot-lock:%d:%d";
 
+    /**
+     * 知识库文档导入锁：同一知识库的导入判重与写入串行；使用 Redisson 看门狗续期
+     * <p>
+     * KEY 格式：ai:knowledge:document-import-lock:{tenantId}:{knowledgeId}
+     */
+    String KNOWLEDGE_DOCUMENT_IMPORT_LOCK = "ai:knowledge:document-import-lock:%s:%d";
+
 }

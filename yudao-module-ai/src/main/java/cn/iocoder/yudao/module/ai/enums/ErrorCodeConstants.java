@@ -85,6 +85,9 @@ public interface ErrorCodeConstants {
     ErrorCode KNOWLEDGE_SEARCH_CONFIG_INVALID = new ErrorCode(1_040_009_005, "检索配置不合法：{}");
     ErrorCode KNOWLEDGE_PARSE_CONFIG_INVALID = new ErrorCode(1_040_009_006, "解析配置不合法：{}");
     ErrorCode KNOWLEDGE_PUBLIC_NEED_COMPLETED_DOCUMENT = new ErrorCode(1_040_009_007, "公开前知识库必须已启用，且至少有一份处理完成的文档!");
+    // TODO DONE @AI：应该归类到对应的 SKILL/KNOWLEDGE 里；（原「AI 资源公开」段的四条分到技能、知识库段，常量名、数值、消息不变）
+    ErrorCode KNOWLEDGE_NOT_OWNER = new ErrorCode(1_040_023_002, "只能操作自己创建的知识库");
+    ErrorCode KNOWLEDGE_USED_BY_AGENT = new ErrorCode(1_040_023_005, "知识库已被 Agent 使用，禁止删除");
 
     ErrorCode KNOWLEDGE_DOCUMENT_NOT_EXISTS = new ErrorCode(1_040_009_101, "文档不存在!");
     ErrorCode KNOWLEDGE_DOCUMENT_FILE_EMPTY = new ErrorCode(1_040_009_102, "文档内容为空!");
@@ -98,6 +101,7 @@ public interface ErrorCodeConstants {
     ErrorCode KNOWLEDGE_DOCUMENT_OVERWRITE_CHANGED = new ErrorCode(1_040_009_110, "待覆盖的文档已变化，请重新预览：{}");
     ErrorCode KNOWLEDGE_DOCUMENT_URL_FORBIDDEN = new ErrorCode(1_040_009_111, "文档地址不可访问：{}");
     ErrorCode KNOWLEDGE_DOCUMENT_FILE_TOO_LARGE = new ErrorCode(1_040_009_112, "文档文件超过大小上限 {} MB");
+    ErrorCode FILE_URL_INVALID = new ErrorCode(1_040_024_001, "文件地址不合法，仅支持 http、https：{}");
 
     ErrorCode KNOWLEDGE_CHUNK_NOT_EXISTS = new ErrorCode(1_040_009_202, "分段不存在!");
     ErrorCode KNOWLEDGE_CHUNK_CONTENT_TOO_LONG = new ErrorCode(1_040_009_203, "内容 Token 数为 {}，超过最大限制 {}");
@@ -168,6 +172,8 @@ public interface ErrorCodeConstants {
     ErrorCode SKILL_FILE_SKILL_MD_INVALID = new ErrorCode(1_040_015_112, "SKILL.md 头信息不正确：{}");
     ErrorCode SKILL_IMPORT_INVALID = new ErrorCode(1_040_015_113, "ZIP 导入失败：{}");
     ErrorCode SKILL_DRAFT_FAIL = new ErrorCode(1_040_015_114, "AI 生成 SKILL.md 失败，请稍后重试");
+    ErrorCode SKILL_NOT_OWNER = new ErrorCode(1_040_023_001, "只能操作自己创建的技能");
+    ErrorCode SKILL_USED_BY_AGENT = new ErrorCode(1_040_023_004, "技能已被 Agent 使用，禁止删除");
 
     // ========== AI 语音识别 1-040-016-000 ==========
     ErrorCode ASR_MODEL_PLATFORM_MISMATCH = new ErrorCode(1_040_016_000,
@@ -270,17 +276,11 @@ public interface ErrorCodeConstants {
     ErrorCode USAGE_DAY_RANGE_TOO_LARGE = new ErrorCode(1_040_022_003, "按日统计的时间范围不能超过 366 天");
     ErrorCode MEMORY_CONTENT_TOO_LONG = new ErrorCode(1_040_022_004, "记忆正文不能超过 {} 个字符，当前 {} 个字符");
 
-    // ========== AI 资源公开 1-040-023-000 ==========
-    // TODO @AI：应该归类到对应的 SKILL/KNOWLEDGE 里；
-    ErrorCode SKILL_NOT_OWNER = new ErrorCode(1_040_023_001, "只能操作自己创建的技能");
-    ErrorCode KNOWLEDGE_NOT_OWNER = new ErrorCode(1_040_023_002, "只能操作自己创建的知识库");
-    ErrorCode SKILL_USED_BY_AGENT = new ErrorCode(1_040_023_004, "技能已被 Agent 使用，禁止删除");
-    ErrorCode KNOWLEDGE_USED_BY_AGENT = new ErrorCode(1_040_023_005, "知识库已被 Agent 使用，禁止删除");
-
     // ========== AI 文件访问 1-040-024-000 ==========
     // TODO @AI：到对应的模块；不要独立。。。
+    //  【部分完成】FILE_URL_INVALID 仅知识库文档使用，已移到「API 知识库」文档段（错误码不变）；
+    //  FILE_NOT_OWNER、FILE_URL_NOT_MANAGED 由知识库文档与 Session 附件共用，保留一份在此，避免复制出两套错误码
     ErrorCode FILE_NOT_OWNER = new ErrorCode(1_040_024_000, "只能使用自己上传的文件：{}");
-    ErrorCode FILE_URL_INVALID = new ErrorCode(1_040_024_001, "文件地址不合法，仅支持 http、https：{}");
     ErrorCode FILE_URL_NOT_MANAGED = new ErrorCode(1_040_024_002, "请先上传文件，不支持外部链接：{}");
 
 }
