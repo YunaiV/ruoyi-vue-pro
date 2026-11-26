@@ -459,8 +459,14 @@ public class AjJdbcManager implements AjDataSourceExecutor {
      *    - 单条语句末尾的分号去掉（否则追加的分页、count 的右括号落在分号之后），之后的注释保留；WallFilter 原有的注释规则照旧
      *    - count 子查询用 COUNT_BIG（COUNT 是 INT），末尾加 OFFSET 0 ROWS：SQL Server 不允许派生表里只有 ORDER BY，加上后合法且不改变行数；
      *      CTE（WITH … SELECT）的 WITH 子句放在 count 语句最前，只包主查询（派生表里不能有 WITH）
-     *    - 边界：派生表要求列都有名且不重名，计算表达式需起别名（如 qty * price AS amount）；顶层 TOP、已自带 OFFSET FETCH、
-     *      OPTION、FOR XML、主查询以括号开头的 CTE、Druid 解析不了的 SQL 不改写，由 WallFilter 或数据库报错；不分页时照常执行
+     *    - 顶层 TOP（含 TOP (?)、PERCENT）、已自带 OFFSET FETCH：SQL Server 不允许 TOP 与 OFFSET 同层（错误 10741），
+     *      改为包一层派生表 select * from (原查询) as gaeaPage order by 结果列 再分页。原查询的 TOP、OFFSET FETCH、ORDER BY
+     *      原样保留在派生表里（有 TOP、OFFSET 时派生表允许 ORDER BY），外层按同一顺序：顶层 ORDER BY 的每一项换成结果里的列
+     *      （列名、别名、序号，见 AjSqlServerPageSql#outerOrderBy），换不成时报错，不猜排序；count 直接包原查询，
+     *      不再追加 OFFSET 0 ROWS，总数即 TOP、OFFSET FETCH 限定后的行数。绑定值先后不变：原查询的 ? 在前，分页的 ? 在后
+     *    - 边界：派生表要求列都有名且不重名，计算表达式需起别名（如 qty * price AS amount）；UNION 分支里的 TOP 不按上一条处理；
+     *      OPTION、FOR XML、主查询以括号开头的 CTE、Druid 解析不了的 SQL（如 TOP … WITH TIES）不改写，
+     *      由 WallFilter 或数据库报错；不分页时照常执行
      *
      * @param dataSourceId 数据源编号，连接池的键
      * @param type         数据源类型，MySQL、PostgreSQL、Oracle、SAP HANA、SQL Server 支持分页
@@ -497,9 +503,19 @@ public class AjJdbcManager implements AjDataSourceExecutor {
                 }
                 String with = pageSql != null ? pageSql.getWith() : "";
                 String body = pageSql != null ? pageSql.getQuery() : sql.getSql();
-                sql = AjSqlTemplate.replaceSql(sql, with + body); // 去掉了末尾分号
-                countSql = AjSqlTemplate.replaceSql(sql, with + "select count_big(1) as count from (" + body
-                        + "\nOFFSET 0 ROWS" + countSuffix);
+                if (pageSql != null && pageSql.isLimited()) {
+                    // 已用 TOP、OFFSET FETCH 限定行数：包一层派生表，外层按同一顺序分页；count 直接包原查询
+                    if (pageSql.getOuterOrderBy() == null) {
+                        throw exception(AJ_DATA_SET_PAGE_ORDER_NOT_COLUMN, type.getType());
+                    }
+                    countSql = AjSqlTemplate.replaceSql(sql, with + "select count_big(1) as count from (" + body + countSuffix);
+                    sql = AjSqlTemplate.replaceSql(sql, with + "select * from (" + body + "\n) as gaeaPage order by "
+                            + pageSql.getOuterOrderBy());
+                } else {
+                    sql = AjSqlTemplate.replaceSql(sql, with + body); // 去掉了末尾分号
+                    countSql = AjSqlTemplate.replaceSql(sql, with + "select count_big(1) as count from (" + body
+                            + "\nOFFSET 0 ROWS" + countSuffix);
+                }
             } else {
                 countSql = AjSqlTemplate.wrap(sql, countPrefix, countSuffix);
             }

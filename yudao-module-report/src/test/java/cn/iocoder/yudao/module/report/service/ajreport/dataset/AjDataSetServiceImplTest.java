@@ -4230,6 +4230,59 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         }
 
         @Test
+        public void testPage_sqlServerTopAndOffset() {
+            // mock 数据：顶层 TOP 带参数、已自带 OFFSET FETCH、CTE 主查询 TOP 且末尾分号（SQL Server 不允许 TOP 与 OFFSET 同层，错误 10741）
+            useSource("mssqlserver", "jdbc:sqlserver://h:1433;databaseName=d");
+            create(sqlReq("page12", "select top (${n}) id, amount from biz_order where status = '${status}' order by id desc"));
+            create(sqlReq("page13", "select id from biz_order order by id offset 10 rows fetch next 20 rows only"));
+            create(sqlReq("page14", "with t as (select id from biz_order where id > ${min})\nselect top 10 id from t order by 1;"));
+
+            // 调用：第 2 页，每页 5 条
+            Map<String, Object> page = context("n", 20, "status", "A", "min", 3, "pageNo", "2", "pageSize", "5");
+            for (String code : Arrays.asList("page12", "page13", "page14")) {
+                assertEquals(12L, dataSetService.getDataSetDataPage(code, page).getTotal());
+            }
+
+            // 断言：count 直接包原查询，不追加 OFFSET 0 ROWS；总数即 TOP 限定后的行数
+            String bound = "select top (?) id, amount from biz_order where status = ? order by id desc";
+            assertEquals("select count_big(1) as count from (" + bound + "\n) as gaeaExecute", executedSql.get(0));
+            assertEquals(Arrays.asList(20, "A"), executedArgs.get(0));
+            // 断言：包一层派生表，TOP、ORDER BY 原样保留在里面，外层按同一顺序分页；绑定值原查询在前、分页在后
+            assertEquals("select * from (" + bound + "\n) as gaeaPage order by [id] DESC\n OFFSET ? ROWS FETCH NEXT ? ROWS ONLY",
+                    executedSql.get(1));
+            assertEquals(Arrays.asList(20, "A", 5L, 5L), executedArgs.get(1));
+            // 断言：已自带 OFFSET FETCH 时同样包一层，在原窗口里分页
+            String offsetSql = "select id from biz_order order by id offset 10 rows fetch next 20 rows only";
+            assertEquals("select count_big(1) as count from (" + offsetSql + "\n) as gaeaExecute", executedSql.get(2));
+            assertEquals("select * from (" + offsetSql + "\n) as gaeaPage order by [id]\n OFFSET ? ROWS FETCH NEXT ? ROWS ONLY",
+                    executedSql.get(3));
+            // 断言：CTE 的 WITH 子句在最前，只包主查询；去掉末尾分号；序号排序原样
+            String with = "with t as (select id from biz_order where id > ?)\n";
+            String body = "select top 10 id from t order by 1";
+            assertEquals(with + "select count_big(1) as count from (" + body + "\n) as gaeaExecute", executedSql.get(4));
+            assertEquals(with + "select * from (" + body + "\n) as gaeaPage order by 1\n OFFSET ? ROWS FETCH NEXT ? ROWS ONLY",
+                    executedSql.get(5));
+            assertEquals(Arrays.asList(3, 5L, 5L), executedArgs.get(5));
+            assertSqlServerWallAllows();
+        }
+
+        @Test
+        public void testPage_sqlServerTopOrderNotColumn() {
+            // mock 数据：顶层 TOP，排序项不在结果里，外层无法按同一顺序分页
+            useSource("mssqlserver", "jdbc:sqlserver://h:1433;databaseName=d");
+            create(sqlReq("page15", "select top 50 id from biz_order order by amount desc"));
+
+            // 调用，并断言异常：分页前报错，不执行 count、不猜排序
+            assertServiceExceptionCode(() -> dataSetService.getDataSetDataPage("page15",
+                    context("pageNo", "1", "pageSize", "5")), AJ_DATA_SET_PAGE_ORDER_NOT_COLUMN);
+            assertEquals(Collections.emptyList(), executedSql);
+
+            // 调用，并断言：不分页时照常执行原 SQL
+            dataSetService.getDataSetDataPage("page15", context());
+            assertEquals(Collections.singletonList("select top 50 id from biz_order order by amount desc"), executedSql);
+        }
+
+        @Test
         public void testExecute_mongodb_dispatchWithTypedParamsAndPage() {
             // mock 数据：MongoDB 数据源 ds2，执行器返回一行、总数 7
             AjDataSourceDO source = new AjDataSourceDO().setCode("ds2").setName("文档库").setType("mongodb")

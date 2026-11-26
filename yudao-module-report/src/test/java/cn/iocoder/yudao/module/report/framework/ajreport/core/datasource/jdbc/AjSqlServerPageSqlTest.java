@@ -97,12 +97,85 @@ public class AjSqlServerPageSqlTest extends BaseMockitoUnitTest {
     }
 
     @Test
+    public void testParse_limited() {
+        // 断言：顶层 TOP、已自带 OFFSET FETCH 算已限定行数；外层排序换成结果列，方向、序号不变，别名优先
+        String[][] cases = {
+                {"SELECT TOP 5 id, name AS n FROM t ORDER BY id DESC", "[id] DESC"},
+                {"SELECT TOP (?) id FROM t WHERE x = ? ORDER BY 1", "1"},
+                {"SELECT TOP 10 PERCENT * FROM t ORDER BY t.id", "[id]"},
+                {"SELECT id AS k FROM t ORDER BY id OFFSET 5 ROWS FETCH NEXT 10 ROWS ONLY", "[k]"},
+                {"SELECT id FROM t ORDER BY id OFFSET ? ROWS", "[id]"},
+                {"SELECT TOP 5 qty * price AS amount, [my col] FROM t ORDER BY qty * price, [my col] DESC", "[amount], [my col] DESC"},
+                {"SELECT TOP 5 x AS a, a AS y FROM t ORDER BY a", "[a]"},
+                {"SELECT a FROM t UNION ALL SELECT b FROM u UNION ALL SELECT c FROM v ORDER BY a OFFSET 1 ROWS", "[a]"},
+        };
+        for (String[] c : cases) {
+            AjSqlServerPageSql pageSql = AjSqlServerPageSql.parse(c[0]);
+            assertNotNull(pageSql, c[0]);
+            assertTrue(pageSql.isOrdered(), c[0]);
+            assertTrue(pageSql.isLimited(), c[0]);
+            assertEquals(c[1], pageSql.getOuterOrderBy(), c[0]);
+            assertEquals(c[0], pageSql.getQuery(), c[0]);
+        }
+
+        // 断言：有来源限定的排序项（t.列名）按来源对应选择项，同名的投影别名不抢先；没有来源限定时仍是投影别名优先
+        String[][] qualified = {
+                {"SELECT TOP (3) -t.item_id AS item_id, t.item_id AS actual_id FROM (SELECT 1 AS item_id UNION ALL SELECT 2) t"
+                        + " ORDER BY t.item_id DESC", "[actual_id] DESC"},
+                {"SELECT TOP (3) -t.item_id AS item_id, t.item_id AS actual_id FROM (SELECT 1 AS item_id UNION ALL SELECT 2) t"
+                        + " ORDER BY item_id DESC", "[item_id] DESC"},
+                {"SELECT TOP 3 [t].[item_id] AS a FROM t ORDER BY t.item_id", "[a]"},
+                {"SELECT TOP 3 item_id AS a, -item_id AS item_id FROM dbo.t ORDER BY t.item_id", "[a]"},
+                {"SELECT TOP 3 t.*, s.y FROM t JOIN s ON t.id = s.id ORDER BY t.id DESC", "[id] DESC"},
+        };
+        for (String[] c : qualified) {
+            AjSqlServerPageSql qualifiedSql = AjSqlServerPageSql.parse(c[0]);
+            assertNotNull(qualifiedSql, c[0]);
+            assertEquals(c[1], qualifiedSql.getOuterOrderBy(), c[0]);
+        }
+
+        // 断言：CTE 的主查询有 TOP，CTE 里的 TOP 不影响切分
+        AjSqlServerPageSql pageSql = AjSqlServerPageSql.parse(
+                "WITH c AS (SELECT TOP 1 x FROM s ORDER BY x) SELECT TOP 3 x FROM c ORDER BY x;");
+        assertNotNull(pageSql);
+        assertTrue(pageSql.isLimited());
+        assertEquals("WITH c AS (SELECT TOP 1 x FROM s ORDER BY x) ", pageSql.getWith());
+        assertEquals("SELECT TOP 3 x FROM c ORDER BY x", pageSql.getQuery());
+        assertEquals("[x]", pageSql.getOuterOrderBy());
+
+        // 断言：排序项不在结果里，换不成结果列
+        for (String sql : Arrays.asList("SELECT TOP 5 id FROM t ORDER BY name", "SELECT TOP 5 id FROM t ORDER BY id + 1",
+                // 有来源限定：不按同名猜测其他来源、同名的投影别名、多来源时没有来源限定的列
+                "SELECT TOP 3 s.x FROM t JOIN s ON t.id = s.id ORDER BY t.x",
+                "SELECT TOP 3 s.* FROM t JOIN s ON t.id = s.id ORDER BY t.x",
+                "SELECT TOP 3 x FROM t JOIN s ON t.id = s.id ORDER BY t.x",
+                "SELECT TOP 3 -t.x AS x FROM t ORDER BY t.x")) {
+            pageSql = AjSqlServerPageSql.parse(sql);
+            assertNotNull(pageSql, sql);
+            assertTrue(pageSql.isLimited(), sql);
+            assertNull(pageSql.getOuterOrderBy(), sql);
+        }
+
+        // 断言：子查询、UNION 分支里的 TOP，没有 TOP、OFFSET 的，不算
+        for (String sql : Arrays.asList(
+                RAW + " ORDER BY qa_id",
+                "SELECT o.id FROM (SELECT TOP 5 id FROM t ORDER BY id) o ORDER BY o.id",
+                "SELECT TOP 5 a FROM t UNION ALL SELECT b FROM u ORDER BY a")) {
+            pageSql = AjSqlServerPageSql.parse(sql);
+            assertNotNull(pageSql, sql);
+            assertFalse(pageSql.isLimited(), sql);
+            assertNull(pageSql.getOuterOrderBy(), sql);
+        }
+    }
+
+    @Test
     public void testParse_notSupported() {
         // 断言：多条语句、非 SELECT、Druid 解析不了的写法返回 null，由 WallFilter、数据库按原 SQL 报错
         for (String sql : Arrays.asList(
                 RAW + " ORDER BY qa_id; SELECT 1",
                 "UPDATE t SET a = 1",
-                "SELECT [x]] y] FROM t ORDER BY 1")) {
+                "SELECT [x]] y] FROM t ORDER BY 1",
+                "SELECT TOP 3 WITH TIES id FROM t ORDER BY id")) {
             assertNull(AjSqlServerPageSql.parse(sql), sql);
         }
     }

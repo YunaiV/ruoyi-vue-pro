@@ -67,6 +67,8 @@ public interface ErrorCodeConstants {
     ErrorCode AJ_DATA_SET_QUERY_INVALID = new ErrorCode(1_003_002_072, "数据集查询配置不合法：{}");
     ErrorCode AJ_DATA_SET_PAGE_ORDER_REQUIRED = new ErrorCode(1_003_002_073,
             "数据源类型 {} 分页取数需要 SQL 带最外层的 ORDER BY，请按唯一键（或含唯一键的列组合）排序后重试");
+    ErrorCode AJ_DATA_SET_PAGE_ORDER_NOT_COLUMN = new ErrorCode(1_003_002_074,
+            "数据源类型 {} 的 SQL 已用 TOP 或 OFFSET 限定行数，分页取数时最外层 ORDER BY 须是查询结果里的列（列名、别名或序号）");
 
     // ========== AJ-Report 数据集脚本 1-003-002-090 ==========
     ErrorCode AJ_SCRIPT_EXECUTE_ERROR = new ErrorCode(1_003_002_091, "脚本执行错误：{}");
