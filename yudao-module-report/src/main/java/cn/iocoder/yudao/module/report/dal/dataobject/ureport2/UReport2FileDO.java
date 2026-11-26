@@ -35,6 +35,7 @@ public class UReport2FileDO extends TenantBaseDO {
     /**
      * 模板内容，UReport2 的 XML 格式
      */
+    @ToString.Exclude
     private String content;
 
 }

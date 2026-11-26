@@ -1,6 +1,5 @@
 package cn.iocoder.yudao.module.report.framework.jmreport.core.service;
 
-import lombok.RequiredArgsConstructor;
 import org.jeecg.modules.drag.service.IOnlDragExternalService;
 import org.jeecg.modules.drag.vo.DragDictModel;
 import org.jeecg.modules.drag.vo.DragLogDTO;
@@ -16,7 +15,6 @@ import java.util.List;
  *
  * @author 芋道源码
  */
-@RequiredArgsConstructor
 public class JmOnlDragExternalServiceImpl implements IOnlDragExternalService {
 
     // ========== DictItem 相关 ==========

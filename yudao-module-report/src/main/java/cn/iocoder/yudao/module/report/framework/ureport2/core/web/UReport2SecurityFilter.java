@@ -24,6 +24,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.enums.GlobalErrorCodeConstants.*;
@@ -73,7 +76,7 @@ public class UReport2SecurityFilter extends OncePerRequestFilter {
      * 只包含已保存报表的预览、打印、导出，与 preview.bundle.js 的调用一致；其它的 Action（例如说 /designer、/datasource、/import 等）、
      * 新增的 Action，都需要设计权限
      */
-    private static final Set<String> QUERY_ACTIONS = Set.of(
+    private static final Set<String> QUERY_ACTIONS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             // 预览、分页、打印
             "/preview", "/preview/loadData", "/preview/loadPrintPages", "/preview/loadPagePaper",
             // 导出 Excel
@@ -83,7 +86,7 @@ public class UReport2SecurityFilter extends OncePerRequestFilter {
             // 导出 Word
             "/word",
             // 导出时，回传预览页的图表图片
-            "/chart/storeData");
+            "/chart/storeData")));
 
     private final SecurityFrameworkService securityFrameworkService;
     /**

@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.*;
  *
  * @author 芋道源码
  */
-class JmReportAiAssistantRegistryPostProcessorTest {
+public class JmReportAiAssistantRegistryPostProcessorTest {
 
     /**
      * 积木自带 AI 助手实现的 Bean 名，见其 @Service 注解
@@ -24,7 +24,7 @@ class JmReportAiAssistantRegistryPostProcessorTest {
     private static final String JIMU_BEAN_NAME = "jimuSpringAiAssistantServiceImpl";
 
     @Test
-    void testPostProcessBeanDefinitionRegistry_jimuAiUnavailable() {
+    public void testPostProcessBeanDefinitionRegistry_jimuAiUnavailable() {
         DefaultListableBeanFactory registry = scanJimuAiAssistantService();
 
         new JmReportAiAssistantRegistryPostProcessor(false).postProcessBeanDefinitionRegistry(registry);
@@ -40,7 +40,7 @@ class JmReportAiAssistantRegistryPostProcessorTest {
     }
 
     @Test
-    void testPostProcessBeanDefinitionRegistry_jimuAiAvailable() {
+    public void testPostProcessBeanDefinitionRegistry_jimuAiAvailable() {
         DefaultListableBeanFactory registry = scanJimuAiAssistantService();
 
         new JmReportAiAssistantRegistryPostProcessor(true).postProcessBeanDefinitionRegistry(registry);
@@ -50,7 +50,7 @@ class JmReportAiAssistantRegistryPostProcessorTest {
     }
 
     @Test
-    void testIsJimuAiAvailable() {
+    public void testIsJimuAiAvailable() {
         // 测试 classpath 不含 Spring AI（积木依赖已排除 org.springframework.ai）
         assertFalse(JmReportAiAssistantRegistryPostProcessor.isJimuAiAvailable(getClass().getClassLoader()));
     }
