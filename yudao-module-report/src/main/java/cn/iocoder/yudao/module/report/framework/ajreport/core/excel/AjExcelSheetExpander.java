@@ -22,7 +22,7 @@ import static cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjLuc
  *
  * 一个实例只用于一次展开（内部缓存本次取到的数据集）。算法与源保持一致：
  * 1. 只处理 celldata（二维的 data 丢弃）；config.merge 清空后由展开过程重建，原来没有 merge 时不加；空白单元格（v.v 为空）不输出，
- *    包括只有样式、值为空串或空白、合并区域里被覆盖的格子，以及没有值的合并起始格（其合并信息一并消失）。
+ *    包括值为空串或空白、只有显示文本 m 或格式 ct、合并区域里被覆盖的格子（与源一致；无值但有样式等的单元格见差异 3）。
  *    「空白」同源 commons-lang3 StringUtils.isBlank：只认 Character.isWhitespace，NBSP 等不算空白
  * 2. 单元格按 celldata 里的顺序处理，同一列上已经向下扩展的行数累计在 colAddCntMap 里，后面的单元格整体下移
  * 3. 动态单元格：每行数据一个新单元格；有合并时每行占 rs 行，列的扩展行数记为 cnt + rs * 行数 - 1（同源）
@@ -363,8 +363,14 @@ public class AjExcelSheetExpander {
      */
     AjExcelCellTypeEnum getCellType(JSONObject cellObject) {
         JSONObject value = cellObject.get(KEY_VALUE) instanceof Map ? cellObject.getJSONObject(KEY_VALUE) : null;
-        if (value == null || !value.containsKey(KEY_VALUE) || isBlank(value.getString(KEY_VALUE))) {
+        if (value == null) {
             return AjExcelCellTypeEnum.BLANK;
+        }
+        if (!value.containsKey(KEY_VALUE) || isBlank(value.getString(KEY_VALUE))) {
+            if (!hasContentWithoutValue(value)) {
+                return AjExcelCellTypeEnum.BLANK;
+            }
+            return isMergeStart(value) ? AjExcelCellTypeEnum.STATIC_MERGE : AjExcelCellTypeEnum.STATIC;
         }
         String text = value.getString(KEY_VALUE);
         boolean auto = FLAG_TRUE.equals(value.getString(KEY_AUTO));
@@ -376,6 +382,42 @@ public class AjExcelSheetExpander {
             return merged ? AjExcelCellTypeEnum.STATIC_MERGE_AUTO : AjExcelCellTypeEnum.STATIC_AUTO;
         }
         return merged ? AjExcelCellTypeEnum.STATIC_MERGE : AjExcelCellTypeEnum.STATIC;
+    }
+
+    /**
+     * 没有值（v.v 为空）的单元格是否仍要输出：有样式（背景色、字体、对齐等）、富文本段（ct.s）、公式，或是合并区域的起始格。
+     * 只有显示文本 m、格式 ct（不带 s）、auto 的不算；合并区域里被覆盖的格子（mc 不带 rs）不输出，由起始格的合并信息覆盖，
+     * 否则输出后会用不完整的 mc 改写 config.merge
+     */
+    private static boolean hasContentWithoutValue(JSONObject value) {
+        if (value.get(KEY_MERGE_CELL) instanceof Map && !isMergeStart(value)) {
+            return false;
+        }
+        for (Map.Entry<String, Object> entry : value.entrySet()) {
+            String key = entry.getKey();
+            if (entry.getValue() == null || KEY_VALUE.equals(key) || KEY_DISPLAY.equals(key) || KEY_AUTO.equals(key)) {
+                continue;
+            }
+            if (KEY_CELL_TYPE.equals(key)) {
+                Object ct = entry.getValue();
+                Object inline = ct instanceof Map ? ((Map<?, ?>) ct).get(KEY_INLINE_STRINGS) : null;
+                if (inline instanceof Collection && !((Collection<?>) inline).isEmpty()) {
+                    return true;
+                }
+                continue;
+            }
+            // 样式、公式（f）、合并起始格的 mc 等
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * 是否合并区域的起始格：mc 带 rs（被覆盖的格子只有 r、c）
+     */
+    private static boolean isMergeStart(JSONObject value) {
+        Object mc = value.get(KEY_MERGE_CELL);
+        return mc instanceof Map && ((Map<?, ?>) mc).get(KEY_ROW_SPAN) != null;
     }
 
     /**

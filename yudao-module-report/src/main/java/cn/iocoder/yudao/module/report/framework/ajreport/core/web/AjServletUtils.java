@@ -13,11 +13,13 @@ import java.util.function.Supplier;
  */
 public final class AjServletUtils {
 
+    // TODO @AI：是不是挪到 security 包？安全相关呀；
     /**
      * 当前线程正在执行匿名分享的取数，见 {@link #executeAsShare(Supplier)}
      */
     private static final ThreadLocal<Boolean> SHARE_EXECUTION = new ThreadLocal<>();
 
+    // TODO @AI：是不是挪到 security 包？安全相关呀；
     /**
      * 按匿名分享访问执行：匿名分享的 ForShare 服务方法（Excel 预览、导出，大屏取数）用它包住取数，执行完恢复。
      * 取数时据此不采用线程里碰巧带着的宿主登录身份（分享接口 PermitAll，带着管理后台的令牌访问时宿主仍会解析出登录用户）；
@@ -38,6 +40,7 @@ public final class AjServletUtils {
         }
     }
 
+    // TODO @AI：是不是挪到 security 包？安全相关呀；
     /**
      * 当前是否在执行匿名分享的取数，见 {@link #executeAsShare(Supplier)}
      */
@@ -45,6 +48,7 @@ public final class AjServletUtils {
         return Boolean.TRUE.equals(SHARE_EXECUTION.get());
     }
 
+    // TODO @AI：挪到 core/util 包？
     /**
      * 输出已生成的文件：管理后台、匿名分享的 Excel 导出共用，鉴权和访问日志留在各自的接口上
      *

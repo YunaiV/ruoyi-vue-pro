@@ -972,7 +972,8 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
     /**
      * 同源 preview：total 不设置，固定为 0（静态、有数据都一样）；空白单元格、合并单元格按源的实际输出，管理后台、匿名分享相同。
-     * 夹具与期望值见 AjExcelSheetExpanderTest#testExpand_blankAndMergeCells_sameAsSourceJar（期望值由源 jar 展开得到）
+     * 夹具与期望值见 AjExcelSheetExpanderTest#testExpand_blankAndMergeCells_sameAsSourceJar（期望值由源 jar 展开得到）；
+     * 唯一差异：无值但有样式的单元格、无值的合并起始格按静态输出（AjExcelSheetExpander 类注释的差异 3），期望值在源 jar 输出上补这几个单元格
      */
     @Test
     public void testPreviewExcel_totalZeroAndBlankCells_sameAsSource() {
@@ -986,6 +987,15 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
                 row("name", "张三", "note", "  "), row("name", "\u00a0", "note", null), row("name", "王五", "note", "超额")), 0L));
         // 调用，并断言：管理预览、匿名预览都与源 jar 展开的期望一致，total 为 0
         JSONArray expected = JSON.parseArray(resource("preview-blank-cells-source-expanded.json"));
+        // 源 jar 输出之外的单元格：(1,0)、(1,1) 只有样式，(2,0) 是无值的合并起始格（同时登记 2_0），
+        // (6,1) 只有样式，所在列被第 5 行的动态单元格扩展 2 行后下移到 (8,1)；按 celldata 的处理顺序插入
+        JSONObject sheet0 = expected.getJSONObject(0);
+        JSONArray cells0 = sheet0.getJSONArray("celldata");
+        cells0.add(1, JSON.parseObject("{\"r\":1,\"c\":0,\"v\":{\"bg\":\"#ffe599\",\"bl\":1}}"));
+        cells0.add(2, JSON.parseObject("{\"r\":1,\"c\":1,\"v\":{\"v\":\"\",\"m\":\"\",\"bg\":\"#ff0000\"}}"));
+        cells0.add(4, JSON.parseObject("{\"r\":2,\"c\":0,\"v\":{\"bg\":\"#cccccc\",\"mc\":{\"r\":2,\"c\":0,\"rs\":2,\"cs\":2}}}"));
+        cells0.add(JSON.parseObject("{\"r\":8,\"c\":1,\"v\":{\"bg\":\"#eeeeee\"}}"));
+        sheet0.getJSONObject("config").getJSONObject("merge").put("2_0", JSON.parseObject("{\"r\":2,\"c\":0,\"rs\":2,\"cs\":2}"));
         for (boolean share : new boolean[]{false, true}) {
             AjExcelRespVO preview = share ? excelService.previewExcelForShare(REPORT_CODE, null)
                     : excelService.previewExcel(previewReq(REPORT_CODE, null));
@@ -1000,12 +1010,12 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
         excelService.saveExcel(saveReq("excel_static", codes(), "{}", "[{\"name\":\"s\",\"celldata\":["
                 + "{\"r\":0,\"c\":0,\"v\":{\"v\":\"静态\"}},{\"r\":0,\"c\":1,\"v\":{\"bg\":\"#ff0000\"}}]}]"));
         clearInvocations(dataSetService);
-        // 调用，并断言：管理预览、匿名预览 total 为 0，单元格原样输出，没有取数
+        // 调用，并断言：管理预览、匿名预览 total 为 0，单元格原样输出（只有背景色的 (0,1) 也输出），没有取数
         for (boolean share : new boolean[]{false, true}) {
             AjExcelRespVO preview = share ? excelService.previewExcelForShare("excel_static", null)
                     : excelService.previewExcel(previewReq("excel_static", null));
             assertEquals(0, preview.getTotal());
-            assertEquals(1, JSON.parseArray(preview.getContent()).getJSONObject(0).getJSONArray("celldata").size());
+            assertEquals(2, JSON.parseArray(preview.getContent()).getJSONObject(0).getJSONArray("celldata").size());
         }
         verifyNoInteractions(dataSetService);
     }

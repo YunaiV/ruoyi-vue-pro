@@ -16,6 +16,7 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_TENANT_
 
 // TODO @AI：【租户相关】需要在设计下！CANCEL：待用户决定多租户方案，本轮不改。现状是单租户闸门：AJ 原表没有租户列，
 // 只放行 allowed-tenant-id 这一个租户；要支持多租户需给 AJ 各表加租户列并迁移数据，同 AjReportProperties、AjReportConfiguration 里 @芋艿 的租户待办
+// TODO @AI：是不是挪到 /Users/yunai/Java/yudao-agent-report-new/ruoyi-vue-pro/yudao-module-report/src/main/java/cn/iocoder/yudao/module/report/framework/ajreport/core/tenant 包？
 /**
  * AJ-Report 的数据范围拦截器
  *

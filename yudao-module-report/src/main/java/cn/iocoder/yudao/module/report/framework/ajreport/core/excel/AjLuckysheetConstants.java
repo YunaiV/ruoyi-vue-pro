@@ -58,6 +58,14 @@ interface AjLuckysheetConstants {
      * 值对象：是否自动扩展，AJ-Report 设计器加的字段
      */
     String KEY_AUTO = "auto";
+    /**
+     * 值对象：单元格格式 {fa, t}；富文本单元格另带内联文本段 s
+     */
+    String KEY_CELL_TYPE = "ct";
+    /**
+     * 单元格格式：富文本的内联文本段数组，每段 {v, 字体样式}；富文本单元格可以没有 v.v
+     */
+    String KEY_INLINE_STRINGS = "s";
 
     /**
      * 开关类字段（auto、工作表的 hide、status）的「是」，Luckysheet 存成字符串或数字 1

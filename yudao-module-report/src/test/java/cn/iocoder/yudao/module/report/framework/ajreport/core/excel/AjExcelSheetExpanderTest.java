@@ -89,24 +89,25 @@ public class AjExcelSheetExpanderTest {
     // ========== 静态单元格 ==========
 
     @Test
-    public void testExpand_staticOnly_keepsCellsAndDropsBlank() {
-        // 准备参数：两个有值的静态单元格，另有一个无值的和一个空白文本的单元格
+    public void testExpand_staticOnly_keepsStyledCellsAndDropsBlank() {
+        // 准备参数：两个有值的静态单元格，另有一个无值但有背景色的单元格和一个空白文本的单元格
         List<JSONObject> sheets = sheets(
                 cell(0, 0, "标题"),
                 cell(1, 0, "ABC"),
-                "{\"r\":2,\"c\":0,\"v\":{\"bg\":\"#ff0000\"}}", // 没有值：空白单元格，不输出
-                "{\"r\":3,\"c\":0,\"v\":{\"v\":\"  \"}}"); // 空白文本：同样是空白单元格
+                "{\"r\":2,\"c\":0,\"v\":{\"bg\":\"#ff0000\"}}", // 没有值但有背景色：按静态单元格输出（源丢弃）
+                "{\"r\":3,\"c\":0,\"v\":{\"v\":\"  \"}}"); // 空白文本、没有样式：空白单元格，不输出
 
         // 调用
         expander(null).expand(sheets);
 
-        // 断言：只输出有值的单元格，二维 data 被丢弃，config.merge 被清空，不取数
+        // 断言：输出有值和有样式的单元格，二维 data 被丢弃，config.merge 被清空，不取数
         JSONObject sheet = sheets.get(0);
         assertFalse(sheet.containsKey("data"), "二维 data 被丢弃");
         Map<String, JSONObject> cells = cells(sheet);
-        assertEquals(new ArrayList<>(Arrays.asList("0,0", "1,0")), new ArrayList<>(cells.keySet()));
+        assertEquals(new ArrayList<>(Arrays.asList("0,0", "1,0", "2,0")), new ArrayList<>(cells.keySet()));
         assertEquals("标题", text(cells, 0, 0));
         assertEquals("ABC", text(cells, 1, 0));
+        assertEquals(JSON.parseObject("{\"bg\":\"#ff0000\"}"), cells.get("2,0").getJSONObject("v"), "样式原样保留，不补值");
         // config.merge 先清空，再由展开过程重建：原来的 9_9 不应保留
         assertTrue(sheet.getJSONObject("config").getJSONObject("merge").isEmpty());
         Mockito.verifyNoInteractions(dataSetService);
@@ -137,7 +138,9 @@ public class AjExcelSheetExpanderTest {
      * 夹具 preview-blank-cells.json 含带样式无值、v 为空串、空白、NBSP、只有 m、v 为 null、有值与无值的合并锚点及其被覆盖格、
      * 未配置的坐标、动态单元格的空白 / NBSP / null 字段值；第二个工作表的 config 没有 merge。
      * 期望值 preview-blank-cells-source-expanded.json 由源 jar（aj-report-1.7.1.RELEASE.jar）里的
-     * ReportExcelServiceImpl.analysisReportData 展开同一夹具、同一数据得到
+     * ReportExcelServiceImpl.analysisReportData 展开同一夹具、同一数据得到。
+     * 与源的唯一差异（类注释差异 3）：无值但有样式的单元格、无值的合并起始格不再丢弃，按静态单元格输出；
+     * 断言把这些单元格单独拿出来核对，其余单元格与 config 仍须和源 jar 的输出逐个一致
      */
     @Test
     public void testExpand_blankAndMergeCells_sameAsSourceJar() {
@@ -150,9 +153,30 @@ public class AjExcelSheetExpanderTest {
         // 调用：传入 sales 的查询参数
         expander("{\"sales\":{\"region\":\"华南\"}}").expand(sheets);
 
-        // 断言：展开结果与源 jar 的输出逐个工作表一致
+        // 断言：无值但有样式、无值的合并起始格按静态输出（源丢弃），位置随本列扩展下移，样式原样保留；
+        // (6,1) 所在的第 1 列被第 5 行的动态单元格扩展了 2 行，下移到 (8,1)；被覆盖的格子仍不输出
         JSONArray expected = JSON.parseArray(resource("preview-blank-cells-source-expanded.json"));
         JSONArray actual = JSON.parseArray(JSON.toJSONString(sheets, SerializerFeature.DisableCircularReferenceDetect));
+        // 这些位置在源 jar 的输出里都没有单元格（动态单元格空值替换出的空串不在其中）
+        List<String> keptPositions = Arrays.asList("1,0", "1,1", "2,0", "8,1"); // (1,3) 是 NBSP，源已输出
+        JSONArray sheet0Cells = actual.getJSONObject(0).getJSONArray("celldata");
+        Map<String, JSONObject> keptWithoutValue = new LinkedHashMap<>();
+        for (Iterator<Object> it = sheet0Cells.iterator(); it.hasNext(); ) {
+            JSONObject cell = (JSONObject) it.next();
+            String position = cell.getInteger("r") + "," + cell.getInteger("c");
+            if (keptPositions.contains(position)) {
+                keptWithoutValue.put(position, cell.getJSONObject("v"));
+                it.remove();
+            }
+        }
+        assertEquals(keptPositions, new ArrayList<>(keptWithoutValue.keySet()));
+        assertEquals(JSON.parseObject("{\"bg\":\"#ffe599\",\"bl\":1}"), keptWithoutValue.get("1,0"));
+        assertEquals(JSON.parseObject("{\"v\":\"\",\"m\":\"\",\"bg\":\"#ff0000\"}"), keptWithoutValue.get("1,1"));
+        assertEquals(JSON.parseObject("{\"bg\":\"#cccccc\",\"mc\":{\"r\":2,\"c\":0,\"rs\":2,\"cs\":2}}"), keptWithoutValue.get("2,0"));
+        assertEquals(JSON.parseObject("{\"bg\":\"#eeeeee\"}"), keptWithoutValue.get("8,1"));
+        // 断言：无值的合并起始格保留合并，config.merge 多出 2_0；其余单元格与 config 和源 jar 的输出逐个工作表一致
+        JSONObject actualMerge = actual.getJSONObject(0).getJSONObject("config").getJSONObject("merge");
+        assertEquals(JSON.parseObject("{\"r\":2,\"c\":0,\"rs\":2,\"cs\":2}"), actualMerge.remove("2_0"));
         for (int i = 0; i < expected.size(); i++) {
             assertEquals(expected.getJSONObject(i), actual.getJSONObject(i), "工作表 " + i);
         }
