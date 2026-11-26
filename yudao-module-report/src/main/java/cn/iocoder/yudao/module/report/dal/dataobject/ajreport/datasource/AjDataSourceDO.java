@@ -62,6 +62,25 @@ public class AjDataSourceDO extends BaseDO {
      */
     public static final String CONFIG_KEY_BODY = "body";
     /**
+     * {@link #config} 的键：第三方鉴权，HTTP 数据源可选，没有时同源直接发请求。
+     *
+     * JSON 对象：请求地址、请求方式、请求头、请求体同上面的 apiUrl、method、header、body，另有 AUTH_KEY_ 开头的键；
+     * 取数、测试连接时先发鉴权请求，从 JSON 响应中取出令牌，写入业务请求的请求头。详情接口不返回其中的 header、body
+     */
+    public static final String CONFIG_KEY_AUTH = "auth";
+    /**
+     * {@link #CONFIG_KEY_AUTH} 的键：令牌在鉴权响应中的路径，例如说 data.token、data.list[0].token
+     */
+    public static final String AUTH_KEY_TOKEN_PATH = "tokenPath";
+    /**
+     * {@link #CONFIG_KEY_AUTH} 的键：写入令牌的请求头名称，例如说 Authorization
+     */
+    public static final String AUTH_KEY_TOKEN_HEADER = "tokenHeader";
+    /**
+     * {@link #CONFIG_KEY_AUTH} 的键：令牌前缀，可空，例如说「Bearer 」
+     */
+    public static final String AUTH_KEY_TOKEN_PREFIX = "tokenPrefix";
+    /**
      * {@link #config} 的键：连接地址，MongoDB 使用；不能带用户名、口令
      */
     public static final String CONFIG_KEY_CONNECT_URL = "connectUrl";

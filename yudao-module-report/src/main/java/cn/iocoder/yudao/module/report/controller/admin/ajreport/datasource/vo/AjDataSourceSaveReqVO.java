@@ -38,7 +38,7 @@ public class AjDataSourceSaveReqVO {
     @InEnum(value = AjDataSourceTypeEnum.class, message = "数据源类型必须是 {value}")
     private String type;
 
-    @Schema(description = "连接配置 JSON，直接以 JSON 原文存储。password 不回显，修改时需重新输入，留空即保存为空口令",
+    @Schema(description = "连接配置 JSON，直接以 JSON 原文存储。password 不回显，修改时需重新输入，留空即保存为空口令；HTTP 数据源第三方鉴权 auth 的请求头 header、请求体 body 同样不回显，修改时需重新输入",
             requiredMode = Schema.RequiredMode.REQUIRED, example = "{\"driverName\":\"com.mysql.cj.jdbc.Driver\"}")
     @NotBlank(message = "连接配置不能为空")
     @Size(max = AjDataSourceDO.CONFIG_MAX_LENGTH, message = "连接配置长度不能超过 {max}")

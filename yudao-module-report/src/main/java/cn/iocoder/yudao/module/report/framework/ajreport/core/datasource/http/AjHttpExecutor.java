@@ -1,8 +1,10 @@
 package cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.http;
 
+import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.io.IoUtil;
 import cn.hutool.core.util.CharUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.module.report.enums.ajreport.datasource.AjDataSourceTypeEnum;
@@ -48,13 +50,16 @@ import org.apache.hc.core5.util.Timeout;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.InvalidMediaTypeException;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
+import org.springframework.http.converter.ByteArrayHttpMessageConverter;
 import org.springframework.http.converter.StringHttpMessageConverter;
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.stereotype.Component;
 import org.springframework.util.PropertyPlaceholderHelper;
+import org.springframework.web.client.DefaultResponseErrorHandler;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
@@ -69,13 +74,18 @@ import java.net.ConnectException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.UnknownHostException;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.util.*;
 import java.util.regex.Pattern;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.AUTH_KEY_TOKEN_HEADER;
+import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.AUTH_KEY_TOKEN_PATH;
+import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.AUTH_KEY_TOKEN_PREFIX;
 import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.CONFIG_KEY_API_URL;
+import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.CONFIG_KEY_AUTH;
 import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.CONFIG_KEY_BODY;
 import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.CONFIG_KEY_HEADER;
 import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.CONFIG_KEY_METHOD;
@@ -115,6 +125,9 @@ import static cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.
  * 5. 错误信息不带请求地址：IO 异常只取异常本身的信息；4xx、5xx 按 Spring 5 的格式「状态码 状态描述: "响应体"」；
  *    压缩空白并限长 {@link #MAX_ERROR_LENGTH}（源原样带上异常信息、响应体）
  *    为什么不对齐？地址里可能有令牌；4xx、5xx 的响应体可能是整页 HTML，原样放进提示没法看。JDBC、脚本的错误信息同样限长
+ * 6. HTTP 数据源可选的第三方鉴权（参考上游 AJ-Report PR !91 的鉴权流程）：先发鉴权请求，从 JSON 响应中取出令牌，
+ *    写入业务请求的请求头，见 {@link #withAuthToken}。源的 HTTP 数据源没有鉴权。
+ *    携带凭据的请求（鉴权请求、写入令牌的业务请求）不跟随重定向，3xx 按失败处理，凭据不会被转发到其他地址
  *
  * @author 芋道源码
  */
@@ -159,6 +172,22 @@ public class AjHttpExecutor implements AjDataSourceExecutor {
      * 参数占位符解析器：${参数名}
      */
     private static final PropertyPlaceholderHelper PLACEHOLDER_HELPER = new PropertyPlaceholderHelper(PLACEHOLDER_PREFIX, "}");
+    /**
+     * 请求头名称，同 RFC 7230 的 token：第三方鉴权的令牌请求头使用
+     */
+    private static final Pattern HEADER_NAME = Pattern.compile("[!#$%&'*+.^_`|~0-9A-Za-z-]+");
+    /**
+     * 第三方鉴权的提示：业务请求地址须有固定的源
+     */
+    private static final String STATIC_ORIGIN_REQUIRED = "开启第三方鉴权时，请求地址须以固定的 http、https 协议和主机开头，协议、主机、端口不能使用 ${参数}";
+    /**
+     * 第三方鉴权的提示：鉴权请求头不合法
+     */
+    private static final String AUTH_HEADER_INVALID = "鉴权请求头须是 JSON 对象，值为文本";
+    /**
+     * 第三方鉴权的提示：携带凭据的请求失败时，不显示响应内容、异常信息
+     */
+    private static final String CREDENTIAL_DETAIL_HIDDEN = "已开启第三方鉴权，不显示详情";
 
     /**
      * AJ 报表配置，取超时、响应体上限等
@@ -176,6 +205,10 @@ public class AjHttpExecutor implements AjDataSourceExecutor {
      * 发请求、转换响应体，底层是 {@link #client}
      */
     private final RestTemplate restTemplate;
+    /**
+     * 发携带凭据的请求（第三方鉴权的鉴权请求、写入令牌的业务请求）：同 {@link #restTemplate}，但不跟随重定向，3xx 按错误处理
+     */
+    private final RestTemplate noRedirectRestTemplate;
 
     @SuppressWarnings("deprecation") // SSLConnectionSocketFactoryBuilder 在 httpclient5 5.4 起标记过时，用它兼容 5.2、5.3
     public AjHttpExecutor(AjReportProperties properties) {
@@ -201,6 +234,11 @@ public class AjHttpExecutor implements AjDataSourceExecutor {
         this.connectionManager = connectionManagerBuilder.build();
         // 2. 客户端：重试、重定向、长连接保持时间同 HttpClient 4；不存 Cookie、不缓存认证；不调用 useSystemProperties，不使用系统代理；
         //    最外层限制响应体大小（重定向、解压之后的最终响应体）
+        RequestConfig requestConfig = RequestConfig.custom()
+                .setConnectionRequestTimeout(Timeout.ofMilliseconds(http.getConnectionRequestTimeoutMs()))
+                .setResponseTimeout(readTimeout)
+                .setRedirectsEnabled(true).setCircularRedirectsAllowed(false).setMaxRedirects(50)
+                .build();
         this.client = HttpClients.custom()
                 .setConnectionManager(connectionManager)
                 .setRetryStrategy(new AjRetryStrategy(http.getRetryTimes()))
@@ -209,11 +247,7 @@ public class AjHttpExecutor implements AjDataSourceExecutor {
                 .disableAuthCaching()
                 .addExecInterceptorFirst("aj-max-response-bytes", this::limitResponse)
                 .setKeepAliveStrategy(new AjKeepAliveStrategy(http))
-                .setDefaultRequestConfig(RequestConfig.custom()
-                        .setConnectionRequestTimeout(Timeout.ofMilliseconds(http.getConnectionRequestTimeoutMs()))
-                        .setResponseTimeout(readTimeout)
-                        .setRedirectsEnabled(true).setCircularRedirectsAllowed(false).setMaxRedirects(50)
-                        .build())
+                .setDefaultRequestConfig(requestConfig)
                 .build();
         // 3. RestTemplate：同源 HttpClientConfig#createRestTemplate 的消息转换器里与本类有关的两个，顺序同源。
         //    请求体是字符串，由 UTF-8 的 StringHttpMessageConverter 写；响应体按 Object 读，源的转换器里只有 Jackson 能读。
@@ -222,6 +256,27 @@ public class AjHttpExecutor implements AjDataSourceExecutor {
         this.restTemplate = new RestTemplate(Arrays.asList(
                 new StringHttpMessageConverter(StandardCharsets.UTF_8), new MappingJackson2HttpMessageConverter()));
         this.restTemplate.setRequestFactory(new HttpComponentsClientHttpRequestFactory(client));
+        // 4. 携带凭据的请求：同一个客户端，按请求关闭重定向（HttpClient 5 跨主机重定向只去掉 Authorization 等标准请求头，
+        //    自定义的令牌请求头、鉴权请求的密钥仍会转发）；3xx 不当作成功响应，按错误处理。
+        //    请求体按 byte[] 写（见 execute）：RestTemplate 的 DEBUG 日志会原样打印 String 请求体，byte[] 只打印类型
+        RequestConfig noRedirectConfig = RequestConfig.copy(requestConfig).setRedirectsEnabled(false).build();
+        HttpComponentsClientHttpRequestFactory noRedirectFactory = new HttpComponentsClientHttpRequestFactory(client);
+        noRedirectFactory.setHttpContextFactory((httpMethod, uri) -> {
+            HttpClientContext context = HttpClientContext.create();
+            context.setRequestConfig(noRedirectConfig);
+            return context;
+        });
+        this.noRedirectRestTemplate = new RestTemplate(Arrays.asList(new ByteArrayHttpMessageConverter(),
+                new StringHttpMessageConverter(StandardCharsets.UTF_8), new MappingJackson2HttpMessageConverter()));
+        this.noRedirectRestTemplate.setRequestFactory(noRedirectFactory);
+        this.noRedirectRestTemplate.setErrorHandler(new DefaultResponseErrorHandler() {
+
+            @Override
+            protected boolean hasError(HttpStatusCode statusCode) {
+                return statusCode.is3xxRedirection() || super.hasError(statusCode);
+            }
+
+        });
     }
 
     @Override
@@ -249,10 +304,15 @@ public class AjHttpExecutor implements AjDataSourceExecutor {
         }
         // 3. 请求头必须是 JSON 对象：可以有 ${参数} 占位符，取数时才替换；保存时先替换成固定文本再解析
         parseConfigHeaders(CONFIG_PLACEHOLDER.matcher(StrUtil.nullToEmpty(config.getString(CONFIG_KEY_HEADER))).replaceAll("0"));
+        // 4. 第三方鉴权（可选）
+        JSONObject auth = getAuthConfig(config);
+        if (auth != null) {
+            validateAuthConfig(type, config, auth);
+        }
     }
 
     /**
-     * 测试连接：按配置发一次请求，不替换参数、不解析响应
+     * 测试连接：按配置发一次请求，不替换参数、不解析响应；配置了第三方鉴权时，先按提交的鉴权配置取得令牌
      */
     @Override
     public void testConnection(AjDataSourceTypeEnum type, JSONObject config) {
@@ -260,6 +320,17 @@ public class AjHttpExecutor implements AjDataSourceExecutor {
         String method = config.getString(CONFIG_KEY_METHOD);
         Map<String, String> headers = parseConfigHeaders(config.getString(CONFIG_KEY_HEADER));
         String body = config.getString(CONFIG_KEY_BODY);
+        // 第三方鉴权：写入令牌，按携带凭据发出业务请求（不跟随重定向，错误提示脱敏）
+        JSONObject auth = type == AjDataSourceTypeEnum.HTTP ? getAuthConfig(config) : null;
+        if (auth != null) {
+            headers = withAuthToken(auth, url, url, headers);
+            if (acceptsText(headers, false)) {
+                execute(true, url, method, headers, body, String.class);
+            } else {
+                execute(true, url, method, headers, body, Object.class);
+            }
+            return;
+        }
         // HTTP 的请求头 Accept 允许文本时，同数据集取数按文本接收响应体（只测连接，不解析）
         if (type == AjDataSourceTypeEnum.HTTP && acceptsText(headers)) {
             execute(url, method, headers, body, String.class);
@@ -286,7 +357,7 @@ public class AjHttpExecutor implements AjDataSourceExecutor {
      * 同源 executeHttp、executeElasticsearchSql（analysisHttpConfig）：
      * 请求地址、请求头文本里的 ${参数} 先用查询参数替换，再把请求头解析成 JSON；请求体是替换后的 query，由 {@link #execute} 发出
      *
-     * @param dataSourceId 不使用：HTTP 数据集没有数据源
+     * @param dataSourceId 数据源编号：不为空、且为 HTTP 数据源时，按配置做第三方鉴权；HTTP 数据集没有数据源，为 null
      * @param type         数据源类型：http（含 HTTP 数据集）、elasticsearch_sql，用于分页判断和结果解析
      * @param config       请求配置：HTTP 类数据源的连接配置，或 HTTP 数据集的请求信息；取其中的地址、请求方式、请求头
      * @param query        取数请求：请求体为 query
@@ -309,11 +380,19 @@ public class AjHttpExecutor implements AjDataSourceExecutor {
         String requestBody = resolveParams(params, query.getQuery());
         String url = resolveParams(params, StrUtil.trim(request.getApiUrl()));
         Map<String, String> headers = parseHeaders(resolveParams(params, request.getHeader()));
+        // 2.1 第三方鉴权：只有已保存的 HTTP 数据源（HTTP 数据集的请求信息没有数据源，不鉴权）。在参数替换之后写入令牌，参数无法覆盖
+        JSONObject auth = dataSourceId != null && type == AjDataSourceTypeEnum.HTTP ? getAuthConfig(config) : null;
+        if (auth != null) {
+            headers = withAuthToken(auth, request.getApiUrl(), url, headers);
+        }
         // 3. 发出请求，解析结果：同源 Elasticsearch SQL 按 JSONObject 接收；HTTP 按 Object 接收，再转成 JSON 文本解析。
-        //    请求头 Accept 允许文本时（如接口按 text/html、text/plain 返回 JSON），按文本接收响应体，须是完整的 JSON
+        //    请求头 Accept 允许文本时（如接口按 text/html、text/plain 返回 JSON），按文本接收响应体，须是完整的 JSON。
+        //    开启第三方鉴权时（只有 HTTP），按携带凭据发出，见 queryWithAuth
         String method = request.getMethod();
         if (elastic) {
             result.setList(parseElasticsearchResult(execute(url, method, headers, requestBody, JSONObject.class)));
+        } else if (auth != null) {
+            result.setList(queryWithAuth(url, method, headers, requestBody));
         } else if (acceptsText(headers)) {
             result.setList(parseHttpText(execute(url, method, headers, requestBody, String.class)));
         } else {
@@ -454,6 +533,242 @@ public class AjHttpExecutor implements AjDataSourceExecutor {
         return result;
     }
 
+    // ========== 第三方鉴权 ==========
+
+    /**
+     * 获得第三方鉴权配置
+     *
+     * @param config 连接配置
+     * @return 鉴权配置；没有配置（或为 null）时返回 null
+     */
+    private static JSONObject getAuthConfig(JSONObject config) {
+        Object auth = config.get(CONFIG_KEY_AUTH);
+        if (auth == null) {
+            return null;
+        }
+        if (!(auth instanceof Map)) {
+            throw exception(AJ_DATA_SOURCE_CONFIG_INVALID, "第三方鉴权必须是 JSON 对象");
+        }
+        @SuppressWarnings("unchecked")
+        Map<String, Object> map = (Map<String, Object>) auth;
+        return auth instanceof JSONObject ? (JSONObject) auth : new JSONObject(map);
+    }
+
+    /**
+     * 校验第三方鉴权配置，提示都是固定文本，不带配置内容：
+     * 1. 只有 HTTP 数据源支持；鉴权请求的地址、请求方式、令牌路径、目标请求头必填
+     * 2. 鉴权请求不替换参数，不能有 ${参数}：访问者的查询参数不能改变鉴权请求。先于下面的解析检查，提示明确
+     * 3. 请求方式；目标请求头名称合法、且不是 Host；请求头是 JSON 对象；鉴权地址是带主机的 http、https 地址
+     * 4. 业务请求地址有固定的源（协议、主机、端口），见 {@link #getStaticOrigin}：否则查询参数可以把带令牌的请求发往其他地址
+     */
+    private static void validateAuthConfig(AjDataSourceTypeEnum type, JSONObject config, JSONObject auth) {
+        if (type != AjDataSourceTypeEnum.HTTP) {
+            throw exception(AJ_DATA_SOURCE_CONFIG_INVALID, "只有 HTTP 数据源支持第三方鉴权");
+        }
+        // 1. 必填项
+        for (String key : new String[]{CONFIG_KEY_API_URL, CONFIG_KEY_METHOD, AUTH_KEY_TOKEN_PATH, AUTH_KEY_TOKEN_HEADER}) {
+            if (StrUtil.isBlank(auth.getString(key))) {
+                throw exception(AJ_PARAM_REQUIRED, CONFIG_KEY_AUTH + "." + key);
+            }
+        }
+        // 2. 鉴权请求不能有 ${参数}
+        for (String key : new String[]{CONFIG_KEY_API_URL, CONFIG_KEY_HEADER, CONFIG_KEY_BODY}) {
+            if (StrUtil.contains(auth.getString(key), PLACEHOLDER_PREFIX)) {
+                throw exception(AJ_DATA_SOURCE_CONFIG_INVALID, "鉴权请求不支持 ${参数}");
+            }
+        }
+        // 3.1 请求方式、目标请求头名称
+        if (!isAllowedMethod(auth.getString(CONFIG_KEY_METHOD))) {
+            throw exception(AJ_DATA_SOURCE_CONFIG_INVALID, "鉴权请求方式只支持 " + String.join("、", allowedMethods()));
+        }
+        validateTokenHeader(auth);
+        // 3.2 请求头、鉴权地址
+        parseAuthHeaders(auth.getString(CONFIG_KEY_HEADER));
+        if (getOrigin(auth.getString(CONFIG_KEY_API_URL)) == null) {
+            throw exception(AJ_DATA_SOURCE_CONFIG_INVALID, "鉴权请求地址须是带主机的 http、https 地址");
+        }
+        // 4. 业务请求地址有固定的源
+        if (getStaticOrigin(config.getString(CONFIG_KEY_API_URL)) == null) {
+            throw exception(AJ_DATA_SOURCE_CONFIG_INVALID, STATIC_ORIGIN_REQUIRED);
+        }
+    }
+
+    /**
+     * 校验令牌请求头名称：合法的请求头名称，且不是 Host（不区分大小写，去掉首尾空白后比较）
+     *
+     * @return 去掉首尾空白的名称
+     */
+    private static String validateTokenHeader(JSONObject auth) {
+        String tokenHeader = StrUtil.trimToEmpty(auth.getString(AUTH_KEY_TOKEN_HEADER));
+        if (!HEADER_NAME.matcher(tokenHeader).matches() || HttpHeaders.HOST.equalsIgnoreCase(tokenHeader)) {
+            throw exception(AJ_DATA_SOURCE_CONFIG_INVALID, "令牌请求头名称不合法，且不能是 Host");
+        }
+        return tokenHeader;
+    }
+
+    /**
+     * 解析鉴权请求头：JSON 对象，值转成字符串（null 为空串），值不能是对象、数组；空白表示没有请求头。
+     *
+     * 鉴权请求头里有账号、密钥：不用宿主 JsonUtils（解析失败时会把原文记入日志），解析失败只给固定提示，不打印、不回显原文和底层异常
+     */
+    private static Map<String, String> parseAuthHeaders(String header) {
+        Map<String, String> headers = new LinkedHashMap<>();
+        if (StrUtil.isBlank(header)) {
+            return headers;
+        }
+        Object json;
+        try {
+            json = JSON.parse(header);
+        } catch (RuntimeException ex) {
+            throw exception(AJ_DATA_SOURCE_CONFIG_INVALID, AUTH_HEADER_INVALID);
+        }
+        if (!(json instanceof Map)) {
+            throw exception(AJ_DATA_SOURCE_CONFIG_INVALID, AUTH_HEADER_INVALID);
+        }
+        for (Map.Entry<?, ?> entry : ((Map<?, ?>) json).entrySet()) {
+            Object value = entry.getValue();
+            if (value instanceof Map || value instanceof Collection) {
+                throw exception(AJ_DATA_SOURCE_CONFIG_INVALID, AUTH_HEADER_INVALID);
+            }
+            headers.put(String.valueOf(entry.getKey()), value == null ? "" : String.valueOf(value));
+        }
+        return headers;
+    }
+
+    /**
+     * 请求地址的源：小写的协议、主机，以及端口（没有时 http 为 80、https 为 443）
+     *
+     * @param url 请求地址
+     * @return 源；不是带主机的 http、https 地址时（含解析不出主机、只有原始 authority 的地址）返回 null
+     */
+    static String getOrigin(String url) {
+        URI uri;
+        try {
+            uri = parseUri(url);
+        } catch (ServiceException ex) {
+            return null;
+        }
+        String scheme = StrUtil.nullToEmpty(uri.getScheme()).toLowerCase(Locale.ROOT);
+        int port = uri.getPort();
+        if ("http".equals(scheme)) {
+            port = port >= 0 ? port : 80;
+        } else if ("https".equals(scheme)) {
+            port = port >= 0 ? port : 443;
+        } else {
+            return null;
+        }
+        return scheme + "://" + uri.getHost().toLowerCase(Locale.ROOT) + ":" + port;
+    }
+
+    /**
+     * 开启第三方鉴权时，业务请求地址固定的源：协议、主机、端口所在的部分（:// 之后第一个 /、?、# 之前）不能有 ${参数}，
+     * 且这部分本身能解析出 http、https 协议和主机，见 {@link #getOrigin}
+     *
+     * 这部分固定时，参数替换只会改变路径、查询串；取数时还会比较替换之后的地址，见 {@link #withAuthToken}
+     *
+     * @param apiUrl 请求地址，参数替换之前
+     * @return 源；不满足时返回 null
+     */
+    static String getStaticOrigin(String apiUrl) {
+        String url = StrUtil.trimToEmpty(apiUrl);
+        int schemeEnd = url.indexOf("://");
+        if (schemeEnd < 0) {
+            return null;
+        }
+        int end = schemeEnd + 3;
+        while (end < url.length() && "/?#".indexOf(url.charAt(end)) < 0) {
+            end++;
+        }
+        String prefix = url.substring(0, end);
+        return prefix.contains(PLACEHOLDER_PREFIX) ? null : getOrigin(prefix);
+    }
+
+    /**
+     * 第三方鉴权：先按配置的鉴权请求取得令牌，再写入业务请求的目标请求头，覆盖同名（不区分大小写、去掉首尾空白比较）的请求头
+     *
+     * 鉴权请求不替换参数，令牌也不放入参数，访问者的查询参数不能改变鉴权请求、读取或覆盖令牌；令牌不缓存，每次取数都重新请求。
+     * 鉴权失败时抛出异常，不发业务请求。业务请求的目的地只由配置的地址决定：配置的地址有固定的源，参数替换后仍是同一个源；
+     * 去掉请求头 Host（参数替换后的请求头可能带有），由请求地址生成；业务请求由调用方按携带凭据发出（不跟随重定向）
+     *
+     * @param auth    鉴权配置，见 {@link #getAuthConfig}
+     * @param apiUrl  业务请求地址，参数替换之前
+     * @param url     业务请求地址，参数替换之后
+     * @param headers 业务请求的请求头，参数替换之后
+     * @return 写入令牌后的请求头
+     */
+    private Map<String, String> withAuthToken(JSONObject auth, String apiUrl, String url, Map<String, String> headers) {
+        // 1. 已保存的配置也再校验一次：业务请求地址有固定的源，参数替换后仍是同一个源，才发送令牌
+        String origin = getStaticOrigin(apiUrl);
+        if (origin == null) {
+            throw exception(AJ_DATA_SOURCE_CONFIG_INVALID, STATIC_ORIGIN_REQUIRED);
+        }
+        if (!origin.equals(getOrigin(url))) {
+            throw exception(AJ_DATA_SOURCE_CONFIG_INVALID, "参数替换后，请求地址的协议、主机、端口与配置的不一致");
+        }
+        String tokenHeader = validateTokenHeader(auth);
+        // 2. 取得令牌，写入目标请求头；去掉 Host 请求头
+        String token = requestToken(auth);
+        Map<String, String> result = new LinkedHashMap<>(headers);
+        result.keySet().removeIf(name -> name != null
+                && (tokenHeader.equalsIgnoreCase(name.trim()) || HttpHeaders.HOST.equalsIgnoreCase(name.trim())));
+        result.put(tokenHeader, StrUtil.nullToEmpty(auth.getString(AUTH_KEY_TOKEN_PREFIX)) + token);
+        return result;
+    }
+
+    /**
+     * 发出鉴权请求，按令牌路径从 JSON 响应中读取令牌
+     *
+     * 失败时的提示、日志都不带鉴权响应的内容、鉴权配置：取数可能来自匿名分享，第三方的响应、凭据不能经错误提示外泄
+     *
+     * @param auth 鉴权配置
+     * @return 令牌
+     */
+    private String requestToken(JSONObject auth) {
+        // 1. 发出鉴权请求：同业务请求，只认 JSON 响应；不跟随重定向，3xx 按失败
+        Object response;
+        try {
+            response = execute(true, StrUtil.trim(auth.getString(CONFIG_KEY_API_URL)), auth.getString(CONFIG_KEY_METHOD),
+                    parseAuthHeaders(auth.getString(CONFIG_KEY_HEADER)), auth.getString(CONFIG_KEY_BODY), Object.class);
+        } catch (ServiceException ex) {
+            log.warn("[requestToken][鉴权请求失败，错误码({})]", ex.getCode());
+            throw exception(AJ_DATA_SOURCE_AUTH_FAILED, "鉴权请求失败，请检查鉴权配置");
+        }
+        // 2. 按令牌路径读取：只接受非空白的字符串、数字
+        Object token = null;
+        if (response instanceof Map || response instanceof List) {
+            try {
+                token = BeanUtil.getProperty(response, StrUtil.trim(auth.getString(AUTH_KEY_TOKEN_PATH)));
+            } catch (RuntimeException ex) { // 路径与响应结构不符，例如说下标越界
+                log.debug("[requestToken][按令牌路径读取失败：{}]", ex.getClass().getSimpleName());
+            }
+        }
+        if (!(token instanceof CharSequence || token instanceof Number) || StrUtil.isBlank(token.toString())) {
+            throw exception(AJ_DATA_SOURCE_AUTH_FAILED, "鉴权响应中没有找到令牌，请检查令牌路径");
+        }
+        return token.toString();
+    }
+
+    /**
+     * 开启第三方鉴权时发出业务请求、解析结果：同 {@link #query} 的 HTTP 分支，但按携带凭据发出（不跟随重定向，错误提示脱敏）；
+     * 解析失败的提示同样不带响应内容
+     */
+    private List<JSONObject> queryWithAuth(String url, String method, Map<String, String> headers, String body) {
+        if (acceptsText(headers, false)) {
+            String text = execute(true, url, method, headers, body, String.class);
+            try {
+                return parseHttpText(text);
+            } catch (ServiceException ex) {
+                throw exception(AJ_DATA_SET_RESULT_PARSE_FAILED, CREDENTIAL_DETAIL_HIDDEN);
+            }
+        }
+        Object response = execute(true, url, method, headers, body, Object.class);
+        try {
+            return parseHttpResult(JSON.toJSONString(response));
+        } catch (ServiceException ex) {
+            throw exception(AJ_DATA_SET_RESULT_PARSE_FAILED, CREDENTIAL_DETAIL_HIDDEN);
+        }
+    }
+
     // ========== 发出请求 ==========
 
     /**
@@ -480,6 +795,23 @@ public class AjHttpExecutor implements AjDataSourceExecutor {
      * @return 响应体；空响应体为 null
      */
     public <T> T execute(String url, String method, Map<String, String> headers, String body, Class<T> responseType) {
+        return execute(false, url, method, headers, body, responseType);
+    }
+
+    /**
+     * 发出请求，按指定类型转换响应体
+     *
+     * @param credential   是否携带第三方鉴权的凭据（鉴权请求、写入令牌的业务请求）：用 {@link #noRedirectRestTemplate} 发出，不跟随重定向；
+     *                     失败的提示、日志只有状态码、异常类型等通用诊断，不带响应内容、异常信息
+     * @param url          参数替换之后的地址
+     * @param method       请求方式
+     * @param headers      参数替换之后的请求头，可为 null
+     * @param body         请求体，可为 null；只在 POST、PUT、PATCH 时发送
+     * @param responseType 响应体类型
+     * @return 响应体；空响应体为 null
+     */
+    private <T> T execute(boolean credential, String url, String method, Map<String, String> headers, String body,
+                          Class<T> responseType) {
         // 1. 校验地址、请求方式
         URI uri = parseUri(url);
         String upperMethod = StrUtil.nullToEmpty(method).trim().toUpperCase(Locale.ROOT);
@@ -489,23 +821,54 @@ public class AjHttpExecutor implements AjDataSourceExecutor {
 
         // 2. 请求头、请求体：请求体只随 POST、PUT、PATCH 发送，null 按空串
         boolean withBody = BODY_METHODS.contains(upperMethod);
-        HttpEntity<String> request = new HttpEntity<>(withBody ? StrUtil.nullToEmpty(body) : null, buildHeaders(headers, withBody));
+        HttpHeaders requestHeaders = buildHeaders(headers, withBody);
+        HttpEntity<?> request;
+        if (credential && withBody) {
+            // 携带凭据：请求体按 byte[] 写，RestTemplate 的 DEBUG 日志不打印内容。编码、Content-Type 同 StringHttpMessageConverter：
+            // 按 Content-Type 的字符集编码，没有字符集时 UTF-8；没有 Content-Type 时为 text/plain;charset=UTF-8
+            MediaType contentType = requestHeaders.getContentType();
+            if (contentType == null) {
+                contentType = new MediaType(MediaType.TEXT_PLAIN, StandardCharsets.UTF_8);
+                requestHeaders.setContentType(contentType);
+            }
+            Charset charset = contentType.getCharset() != null ? contentType.getCharset() : StandardCharsets.UTF_8;
+            request = new HttpEntity<>(StrUtil.nullToEmpty(body).getBytes(charset), requestHeaders);
+        } else {
+            request = new HttpEntity<>(withBody ? StrUtil.nullToEmpty(body) : null, requestHeaders);
+        }
 
         // 3. 发出请求：按 Content-Type 转换响应体；失败都按连接失败返回，信息不带请求地址
+        RestTemplate template = credential ? noRedirectRestTemplate : restTemplate;
         try {
-            return restTemplate.exchange(uri, HttpMethod.valueOf(upperMethod), request, responseType).getBody();
+            return template.exchange(uri, HttpMethod.valueOf(upperMethod), request, responseType).getBody();
         } catch (RestClientResponseException ex) {
-            // 3.1 4xx、5xx：同 Spring 5 的格式「状态码 状态描述: "响应体"」，Spring 6 的信息还带请求地址
+            // 3.1 携带凭据：只有状态码；3xx 不跟随重定向，按失败
+            int status = ex.getStatusCode().value();
+            if (credential) {
+                log.warn("[execute][携带鉴权凭据的请求失败，状态码({})]", status);
+                throw exception(AJ_DATA_SOURCE_CONNECTION_FAILED, ex.getStatusCode().is3xxRedirection()
+                        ? "HTTP " + status + "，携带鉴权凭据的请求不跟随重定向" : "HTTP " + status + "，" + CREDENTIAL_DETAIL_HIDDEN);
+            }
+            // 3.2 4xx、5xx：同 Spring 5 的格式「状态码 状态描述: "响应体"」，Spring 6 的信息还带请求地址
             String responseBody = ex.getResponseBodyAsString();
-            throw exception(AJ_DATA_SOURCE_CONNECTION_FAILED, brief(ex.getStatusCode().value() + " " + ex.getStatusText()
+            throw exception(AJ_DATA_SOURCE_CONNECTION_FAILED, brief(status + " " + ex.getStatusText()
                     + ": " + (responseBody.isEmpty() ? "[no body]" : "\"" + responseBody + "\"")));
         } catch (ResourceAccessException ex) {
-            // 3.2 IO 异常（连接被拒、超时等）：只取异常本身的信息，RestTemplate 的信息带完整地址
+            // 3.3 IO 异常（连接被拒、超时等）：只取异常本身的信息，RestTemplate 的信息带完整地址；携带凭据时只有异常类型
             Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
+            if (credential) {
+                log.warn("[execute][携带鉴权凭据的请求失败：{}]", cause.getClass().getSimpleName());
+                throw exception(AJ_DATA_SOURCE_CONNECTION_FAILED, "请求失败（" + cause.getClass().getSimpleName() + "），"
+                        + CREDENTIAL_DETAIL_HIDDEN);
+            }
             log.warn("[execute][HTTP 请求失败：{}]", cause.getMessage());
             throw exception(AJ_DATA_SOURCE_CONNECTION_FAILED, brief(StrUtil.blankToDefault(cause.getMessage(), cause.getClass().getSimpleName())));
         } catch (RestClientException ex) {
-            // 3.3 响应体无法转换：Content-Type 不是 JSON、JSON 不合法等；附上最内层原因（Spring 5 的信息里有，Spring 6 不再拼接）
+            // 3.4 响应体无法转换：Content-Type 不是 JSON、JSON 不合法等；附上最内层原因（Spring 5 的信息里有，Spring 6 不再拼接）。
+            //     携带凭据时不带原因
+            if (credential) {
+                throw exception(AJ_DATA_SOURCE_CONNECTION_FAILED, "响应无法按 JSON 转换，" + CREDENTIAL_DETAIL_HIDDEN);
+            }
             String message = ex.getMessage();
             Throwable root = ex.getMostSpecificCause();
             if (root != ex && StrUtil.isNotBlank(root.getMessage())) {
@@ -523,6 +886,17 @@ public class AjHttpExecutor implements AjDataSourceExecutor {
      * @param headers 参数替换之后的请求头，可为 null
      */
     public static boolean acceptsText(Map<String, String> headers) {
+        return acceptsText(headers, true);
+    }
+
+    /**
+     * 同 {@link #acceptsText(Map)}
+     *
+     * @param headers     参数替换之后的请求头，可为 null
+     * @param logInvalid  Accept 不合法时是否在 DEBUG 日志里记录原值、异常信息；携带第三方鉴权凭据的请求不记录
+     *                    （令牌可以写入 Accept 等任意目标请求头）
+     */
+    private static boolean acceptsText(Map<String, String> headers, boolean logInvalid) {
         if (headers == null) {
             return false;
         }
@@ -537,7 +911,9 @@ public class AjHttpExecutor implements AjDataSourceExecutor {
                     }
                 }
             } catch (IllegalArgumentException ex) { // InvalidMediaTypeException：Accept 不合法，同没有设置
-                log.debug("[acceptsText][Accept({}) 不合法：{}]", entry.getValue(), ex.getMessage());
+                if (logInvalid) {
+                    log.debug("[acceptsText][Accept({}) 不合法：{}]", entry.getValue(), ex.getMessage());
+                }
             }
         }
         return false;

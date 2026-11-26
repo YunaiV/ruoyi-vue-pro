@@ -26,7 +26,7 @@ public class AjDataSourceRespVO {
     @Schema(description = "数据源类型，参见 AjDataSourceTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "mysql")
     private String type;
 
-    @Schema(description = "连接配置 JSON（库里直接以 JSON 原文存储）：password 始终为空串；有详情查询权限即返回 HTTP 类请求头 header、请求体 body 的原文。分页不返回")
+    @Schema(description = "连接配置 JSON（库里直接以 JSON 原文存储）：password 始终为空串；有详情查询权限即返回 HTTP 类请求头 header、请求体 body 的原文；HTTP 数据源第三方鉴权 auth 的请求头 header、请求体 body（账号、密钥）同 password 为空串。分页不返回")
     private String config;
 
     @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")

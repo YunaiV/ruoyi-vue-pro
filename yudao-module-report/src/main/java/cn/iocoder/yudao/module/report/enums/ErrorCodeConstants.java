@@ -43,6 +43,7 @@ public interface ErrorCodeConstants {
     ErrorCode AJ_DATA_SOURCE_IMMUTABLE = new ErrorCode(1_003_002_029, "数据源的编码和类型创建后不可修改");
     ErrorCode AJ_DATA_SOURCE_VERSION_REQUIRED = new ErrorCode(1_003_002_031, "缺少版本号，请刷新后重试");
     ErrorCode AJ_DATA_SOURCE_TYPE_DISABLED = new ErrorCode(1_003_002_032, "数据源类型 {} 未启用，请在字典 report_aj_data_source_type 中启用");
+    ErrorCode AJ_DATA_SOURCE_AUTH_FAILED = new ErrorCode(1_003_002_033, "HTTP 数据源鉴权失败：{}");
 
     // ========== AJ-Report 数据集 1-003-002-050 ==========
     ErrorCode AJ_DATA_SET_NOT_EXISTS = new ErrorCode(1_003_002_050, "数据集不存在");

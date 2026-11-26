@@ -31,6 +31,7 @@ import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionU
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.CONFIG_KEY_API_URL;
+import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.CONFIG_KEY_AUTH;
 import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.CONFIG_KEY_BODY;
 import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.CONFIG_KEY_CONNECT_URL;
 import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.CONFIG_KEY_DATABASE;
@@ -110,6 +111,14 @@ public class AjDataSourceController {
         if (type != null && type.isHttp()) {
             config.put(CONFIG_KEY_HEADER, StrUtil.nullToEmpty(MapUtil.getStr(config, CONFIG_KEY_HEADER)));
             config.put(CONFIG_KEY_BODY, StrUtil.nullToEmpty(MapUtil.getStr(config, CONFIG_KEY_BODY)));
+            // 第三方鉴权的请求头、请求体放账号、密钥，同口令一律置空（修改时重新输入）
+            Object auth = config.get(CONFIG_KEY_AUTH);
+            if (auth instanceof Map) {
+                @SuppressWarnings("unchecked")
+                Map<String, Object> authConfig = (Map<String, Object>) auth;
+                authConfig.put(CONFIG_KEY_HEADER, "");
+                authConfig.put(CONFIG_KEY_BODY, "");
+            }
         }
         AjDataSourceRespVO respVO = BeanUtils.toBean(dataSource, AjDataSourceRespVO.class);
         respVO.setConfig(JsonUtils.toJsonString(config));
