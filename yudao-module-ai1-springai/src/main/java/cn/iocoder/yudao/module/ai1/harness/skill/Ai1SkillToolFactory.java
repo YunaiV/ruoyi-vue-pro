@@ -5,7 +5,6 @@ import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
-import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.Ai1AgentDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.skill.Ai1SkillDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.skill.Ai1SkillFileDO;
 import cn.iocoder.yudao.module.ai1.enums.skill.Ai1SkillFileTypeEnum;
@@ -88,13 +87,14 @@ public class Ai1SkillToolFactory {
     /**
      * 构建 Agent 绑定 SKILL 所需的全部工具：SkillsTool（注入 SKILL.md 内容）+ 执行类工具（限定于 Agent 物化根目录）
      *
-     * @param agent   Agent
-     * @param tracker Shell 进程跟踪器，Shell 命令经其执行，生成终止或结束时统一回收
+     * @param agentId  Agent 编号
+     * @param skillIds Agent 绑定的 SKILL 编号列表
+     * @param tracker  Shell 进程跟踪器，Shell 命令经其执行，生成终止或结束时统一回收
      * @return 工具列表；未绑定有效 SKILL 时返回空列表
      */
-    public List<Object> buildTools(Ai1AgentDO agent, Ai1SkillShellTracker tracker) {
+    public List<Object> buildTools(Long agentId, List<Long> skillIds, Ai1SkillShellTracker tracker) {
         // 1. 同步物化快照；未绑定有效 SKILL 时，不提供任何工具
-        SkillSnapshot snapshot = sync(agent);
+        SkillSnapshot snapshot = sync(agentId, skillIds);
         if (snapshot == null) {
             return Collections.emptyList();
         }
@@ -142,29 +142,29 @@ public class Ai1SkillToolFactory {
     /**
      * 同步并返回 Agent 物化快照：指纹变化则整目录重建，否则复用缓存
      */
-    private SkillSnapshot sync(Ai1AgentDO agent) {
+    private SkillSnapshot sync(Long agentId, List<Long> skillIds) {
         // 1.1 查询绑定的 SKILL
-        if (CollUtil.isEmpty(agent.getSkillIds())) {
+        if (CollUtil.isEmpty(skillIds)) {
             return null;
         }
-        List<Ai1SkillDO> skills = skillService.getSkillList(agent.getSkillIds());
+        List<Ai1SkillDO> skills = skillService.getSkillList(skillIds);
         if (CollUtil.isEmpty(skills)) {
             return null;
         }
         // 1.2 指纹一致时，直接复用缓存
         String fingerprint = buildFingerprint(skills);
-        SkillSnapshot cached = snapshotCache.getIfPresent(agent.getId());
+        SkillSnapshot cached = snapshotCache.getIfPresent(agentId);
         if (isSnapshotValid(cached, fingerprint)) {
             return cached;
         }
 
         // 2. 指纹变化，整目录重建（双重检查，并发请求下避免重复重建）
-        synchronized (syncLocks.computeIfAbsent(agent.getId(), key -> new Object())) {
-            cached = snapshotCache.getIfPresent(agent.getId());
+        synchronized (syncLocks.computeIfAbsent(agentId, key -> new Object())) {
+            cached = snapshotCache.getIfPresent(agentId);
             if (isSnapshotValid(cached, fingerprint)) {
                 return cached;
             }
-            Path root = buildAgentRoot(agent.getId());
+            Path root = buildAgentRoot(agentId);
             try {
                 // 2.1 清空目录后，逐个物化开启的 SKILL
                 FileUtil.del(root);
@@ -182,11 +182,11 @@ public class Ai1SkillToolFactory {
                 ToolCallback skillsTool = skillDirectories.isEmpty() ? null
                         : SkillsTool.builder().addSkillsDirectories(skillDirectories).build();
                 SkillSnapshot snapshot = new SkillSnapshot(fingerprint, root, skillsTool);
-                snapshotCache.put(agent.getId(), snapshot);
-                log.info("[sync][Agent({}) SKILL 物化完成，目录({})]", agent.getId(), root);
+                snapshotCache.put(agentId, snapshot);
+                log.info("[sync][Agent({}) SKILL 物化完成，目录({})]", agentId, root);
                 return snapshot;
             } catch (Exception e) {
-                log.warn("[sync][Agent({}) SKILL 物化失败]", agent.getId(), e);
+                log.warn("[sync][Agent({}) SKILL 物化失败]", agentId, e);
                 return cached;
             }
         }

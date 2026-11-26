@@ -5,6 +5,7 @@ import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.module.ai.controller.admin.knowledge.vo.knowledge.AiKnowledgePageReqVO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.knowledge.AiKnowledgeDO;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
 import java.util.List;
@@ -21,12 +22,40 @@ public interface AiKnowledgeMapper extends BaseMapperX<AiKnowledgeDO> {
         return selectPage(pageReqVO, new LambdaQueryWrapperX<AiKnowledgeDO>()
                 .likeIfPresent(AiKnowledgeDO::getName, pageReqVO.getName())
                 .eqIfPresent(AiKnowledgeDO::getStatus, pageReqVO.getStatus())
+                .eqIfPresent(AiKnowledgeDO::getPublicStatus, pageReqVO.getPublicStatus())
+                .eqIfPresent(AiKnowledgeDO::getUserId, pageReqVO.getUserId())
                 .betweenIfPresent(AiKnowledgeDO::getCreateTime, pageReqVO.getCreateTime())
                 .orderByDesc(AiKnowledgeDO::getId));
     }
 
+    // TODO @AI：历史数据调整掉；所以这里可能不用写 userId 这种噢；
+    default List<AiKnowledgeDO> selectListByStatusAndOwnerOrPublic(Integer status, Long userId) {
+        return selectList(new LambdaQueryWrapperX<AiKnowledgeDO>()
+                .eq(AiKnowledgeDO::getStatus, status)
+                .and(w -> w.eq(AiKnowledgeDO::getPublicStatus, true).or()
+                        .eq(AiKnowledgeDO::getUserId, userId != null ? userId : 0L))
+                .orderByDesc(AiKnowledgeDO::getId));
+    }
+
+    default void updateNullableFields(AiKnowledgeDO knowledge) {
+        update(null, new LambdaUpdateWrapper<AiKnowledgeDO>()
+                .eq(AiKnowledgeDO::getId, knowledge.getId())
+                .set(AiKnowledgeDO::getDescription, knowledge.getDescription())
+                .set(AiKnowledgeDO::getAvatar, knowledge.getAvatar())
+                .set(AiKnowledgeDO::getRerankModelId, knowledge.getRerankModelId())
+                .set(AiKnowledgeDO::getRerankModel, knowledge.getRerankModel())
+                .set(AiKnowledgeDO::getOcrModelId, knowledge.getOcrModelId()));
+    }
+
     default List<AiKnowledgeDO> selectListByStatus(Integer status) {
         return selectList(AiKnowledgeDO::getStatus, status);
+    }
+
+    default Long selectCountByModelId(Long modelId) {
+        return selectCount(new LambdaQueryWrapperX<AiKnowledgeDO>()
+                .and(w -> w.eq(AiKnowledgeDO::getEmbeddingModelId, modelId).or()
+                        .eq(AiKnowledgeDO::getRerankModelId, modelId).or()
+                        .eq(AiKnowledgeDO::getOcrModelId, modelId)));
     }
 
 }

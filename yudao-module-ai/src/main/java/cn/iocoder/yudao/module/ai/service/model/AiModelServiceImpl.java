@@ -26,6 +26,7 @@ import cn.iocoder.yudao.module.ai.service.knowledge.search.AiKnowledgeRerankServ
 import cn.iocoder.yudao.module.ai.service.knowledge.search.bo.AiKnowledgeRerankResultBO;
 import cn.iocoder.yudao.module.ai.util.AiChatUtils;
 import cn.iocoder.yudao.module.ai.util.AiReasoningUtils;
+import cn.iocoder.yudao.module.ai.util.AiSanitizerUtils;
 import jakarta.annotation.Resource;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.speech.AiSpeechModel;
 import org.springframework.ai.audio.transcription.TranscriptionModel;
@@ -379,10 +380,7 @@ public class AiModelServiceImpl implements AiModelService {
             // 占位符不允许或未定义：没有可替换的明文
             apiKey = null;
         }
-        if (StrUtil.isNotBlank(apiKey)) {
-            message = message.replace(apiKey, "******");
-        }
-        return StrUtil.maxLength(message, TEST_MESSAGE_MAX_LENGTH);
+        return AiSanitizerUtils.sanitizeMessage(message, TEST_MESSAGE_MAX_LENGTH, apiKey);
     }
 
     // ========== 与 Spring AI 集成 ==========

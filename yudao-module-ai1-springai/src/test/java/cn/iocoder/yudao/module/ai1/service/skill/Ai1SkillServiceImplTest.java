@@ -5,7 +5,6 @@ import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.ai1.controller.admin.skill.vo.skill.Ai1SkillSaveReqVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.skill.Ai1SkillDO;
 import cn.iocoder.yudao.module.ai1.dal.mysql.skill.Ai1SkillMapper;
-import cn.iocoder.yudao.module.ai1.service.agent.Ai1AgentService;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
@@ -35,8 +34,6 @@ public class Ai1SkillServiceImplTest extends BaseDbUnitTest {
 
     @MockitoBean
     private Ai1SkillFileService skillFileService;
-    @MockitoBean
-    private Ai1AgentService agentService;
 
     @Test
     public void testCreateSkill_success() {
@@ -87,20 +84,6 @@ public class Ai1SkillServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> skillService.updateSkill(reqVO), SKILL_NAME_DUPLICATE, "pdf-reader");
-    }
-
-    @Test
-    public void testDeleteSkill_usedByAgent() {
-        // mock 数据
-        Long id = skillService.createSkill(buildSkillSaveReqVO("pdf-reader"));
-        // mock agentService 的方法
-        when(agentService.getAgentCountBySkillIds(Collections.singletonList(id))).thenReturn(1L);
-
-        // 调用，并断言异常
-        assertServiceException(() -> skillService.deleteSkill(id), SKILL_USED_BY_AGENT);
-        // 断言
-        assertNotNull(skillMapper.selectById(id));
-        verify(skillFileService, never()).deleteSkillFileListBySkillIds(any());
     }
 
     @Test

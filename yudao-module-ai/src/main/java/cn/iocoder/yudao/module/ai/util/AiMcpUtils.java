@@ -3,7 +3,6 @@ package cn.iocoder.yudao.module.ai.util;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.exception.ErrorCode;
-import cn.iocoder.yudao.module.ai.framework.ai.core.video.AiVideoUtils;
 
 import java.net.URI;
 import java.util.List;
@@ -35,6 +34,10 @@ public class AiMcpUtils {
      * 参与脱敏的秘密值最短长度：过短的值（例如 "1"）会把正常文案误替换
      */
     private static final int SECRET_MIN_LENGTH = 4;
+    /**
+     * 错误信息的最大长度
+     */
+    private static final int ERROR_MAX_LENGTH = 300;
 
     /**
      * 地址里的用户信息：https://user:pass@host
@@ -164,8 +167,8 @@ public class AiMcpUtils {
         // 地址的查询参数整段去掉（常带 key、token）
         result = URL_QUERY.matcher(result).replaceAll("$1");
         result = KEY_VALUE_SECRET.matcher(result).replaceAll("$1***");
-        // 地址查询参数、Bearer、控制字符、长度：复用视频模块已有的脱敏
-        return AiVideoUtils.sanitize(result);
+        // Bearer、通用凭证、控制字符、长度：复用通用脱敏
+        return AiSanitizerUtils.sanitizeMessage(result, ERROR_MAX_LENGTH);
     }
 
     /**
@@ -177,18 +180,9 @@ public class AiMcpUtils {
      * @return 替换后的文本；入参为空时原样返回
      */
     public static String redactSecrets(String text, List<String> secrets) {
-        if (StrUtil.isEmpty(text)) {
-            return text;
-        }
-        String result = text;
-        // 长的秘密值先替换，避免短值是长值的子串时留下残片
-        List<String> sorted = CollUtil.emptyIfNull(secrets).stream()
-                .filter(secret -> StrUtil.length(secret) >= SECRET_MIN_LENGTH).distinct()
-                .sorted((a, b) -> Integer.compare(b.length(), a.length())).toList();
-        for (String secret : sorted) {
-            result = result.replace(secret, "***");
-        }
-        return result;
+        // 过短的值不参与替换，其余复用通用的秘密值替换（长的先替换）
+        return AiSanitizerUtils.redactSecrets(text, CollUtil.emptyIfNull(secrets).stream()
+                .filter(secret -> StrUtil.length(secret) >= SECRET_MIN_LENGTH).toList());
     }
 
     // ========== 远程地址 ==========

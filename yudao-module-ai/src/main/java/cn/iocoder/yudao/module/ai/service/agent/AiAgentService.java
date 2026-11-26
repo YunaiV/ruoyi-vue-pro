@@ -126,7 +126,7 @@ public interface AiAgentService {
     PageResult<AiAgentDO> getAgentPage(AiAgentPageReqVO pageReqVO);
 
     /**
-     * 获得 Agent 精简列表（控制台筛选使用）：同租户全部 Agent，含私有、关闭的；只包含编号、名称
+     * 获得 Agent 精简列表（控制台筛选使用）：同租户全部 Agent，含私有、关闭的；只包含编号、名称、头像
      *
      * @param status 状态，为空时不过滤
      * @return Agent 列表
