@@ -2,7 +2,6 @@ package cn.iocoder.yudao.module.report.dal.dataobject.ajreport.excel;
 
 import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
 import cn.iocoder.yudao.framework.mybatis.core.type.StringListTypeHandler;
-import cn.iocoder.yudao.framework.tenant.core.aop.TenantIgnore;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.dataset.AjDataSetDO;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.report.AjReportDO;
 import com.baomidou.mybatisplus.annotation.KeySequence;
@@ -17,14 +16,10 @@ import java.util.List;
 /**
  * AJ Excel 报表 DO
  *
- * 与报表一对一，按报表编码关联；保存时锁定报表行，保证同一报表只有一条未删除的内容，不建唯一索引
- * 没有状态列，是否可用以报表的状态为准
- *
  * @author 芋道源码
  */
 @TableName(value = "report_aj_excel", autoResultMap = true)
 @KeySequence("report_aj_excel_seq") // 用于 Oracle、PostgreSQL、Kingbase、DB2、H2 数据库的主键自增。如果是 MySQL 等数据库，可不写。
-@TenantIgnore
 @Data
 @EqualsAndHashCode(callSuper = true)
 @ToString(callSuper = true)

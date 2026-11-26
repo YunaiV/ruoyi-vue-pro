@@ -26,7 +26,6 @@ public interface ErrorCodeConstants {
     // ========== AJ-Report 通用 1-003-002-000 ==========
     // AJ-Report 使用 1-003-002-000 ~ 1-003-002-219 段，按小模块再分：通用 000–019、数据源 020–049、数据集 050–089、
     // 数据集脚本 090–109、报表 110–129、大屏 130–159、Excel 160–189、分享 190–219
-    ErrorCode AJ_TENANT_NOT_ALLOWED = new ErrorCode(1_003_002_000, "当前租户无权访问 AJ 报表");
     ErrorCode AJ_DATA_VERSION_CONFLICT = new ErrorCode(1_003_002_001, "数据已被他人修改，请刷新后重试");
     ErrorCode AJ_PARAM_TOO_LONG = new ErrorCode(1_003_002_002, "{} 长度不能超过 {}");
     ErrorCode AJ_PARAM_REQUIRED = new ErrorCode(1_003_002_003, "{} 不能为空");

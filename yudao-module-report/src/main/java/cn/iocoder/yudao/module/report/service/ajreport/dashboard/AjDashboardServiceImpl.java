@@ -633,7 +633,7 @@ public class AjDashboardServiceImpl implements AjDashboardService {
             AjDashboardObjectVO detail = parseDashboard(content.dashboardJson()).setReportCode(reportCode);
             List<AjDataSetDefinitionBO> dataSetDefinitions = parseDataSetDefinitions(content.dataSetJson());
             // 3.2 按保存接口同一套 VO 字段约束校验大屏配置（如字段长度），不合法时整个导入拒绝，此时还没有上传图片，也没有任何写入；
-            // 背景图在 ZIP 里时，地址会替换成上传后的新地址，它的长度在替换后（步骤 5.2）再校验
+            // 背景图在 ZIP 里时，地址会替换成上传后的新地址，它的长度在替换后（步骤 6.2）再校验
             String backgroundImageUrl = detail.getDashboard().getBackgroundImageUrl();
             boolean backgroundInZip = StrUtil.isNotBlank(backgroundImageUrl)
                     && content.images().containsKey(getImageId(backgroundImageUrl));
@@ -652,17 +652,20 @@ public class AjDashboardServiceImpl implements AjDashboardService {
                 }
             }
 
-            // 5.1 图片重新上传到宿主文件服务，并把配置里的地址替换成新地址
+            // 5. 导入数据集定义：在上传图片之前，引用的数据源在当前租户不存在等校验失败时，外部存储还没有写入；
+            // 数据集记录与大屏在同一个事务里，之后的步骤失败时一并回滚
+            if (CollUtil.isNotEmpty(dataSetDefinitions)) {
+                dataSetService.importDataSetDefinitionList(dataSetDefinitions);
+            }
+
+            // 6.1 图片重新上传到宿主文件服务，并把配置里的地址替换成新地址
             replaceImages(detail, content.images());
-            // 5.2 背景图地址以替换后的为准，按 VO 约束校验长度（文件服务返回的地址可能超长，如带签名的地址）
+            // 6.2 背景图地址以替换后的为准，按 VO 约束校验长度（文件服务返回的地址可能超长，如带签名的地址）
             if (backgroundInZip) {
                 validateImportDashboard(validator.validateProperty(detail.getDashboard(), KEY_BACKGROUND_IMAGE_URL));
             }
 
-            // 6. 导入数据集定义，再保存大屏
-            if (CollUtil.isNotEmpty(dataSetDefinitions)) {
-                dataSetService.importDataSetDefinitionList(dataSetDefinitions);
-            }
+            // 7. 保存大屏
             saveDashboard0(detail, false); // 导入是覆盖：忽略文件里的版本号，按库里当前版本更新（版本号照常加一）
         } catch (IOException ex) {
             log.error("[importDashboard][大屏({}) 导入失败]", reportCode, ex);

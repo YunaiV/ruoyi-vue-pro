@@ -145,6 +145,8 @@ public interface AjDataSetService {
     /**
      * 导入数据集定义，用于大屏导入 ZIP 时附带的数据集；已存在同编码的数据集跳过（同 AJ-Report）
      *
+     * 要新建的 SQL 数据集，引用的数据源必须在当前租户存在（同页面新增），否则整批不导入
+     *
      * 调用方负责权限判断：需要数据集新增权限；定义里含 JS、Groovy 脚本时还需要脚本权限，见 {@link #containsDataSetDefinitionScript(List)}
      *
      * @param definitions {@link #exportDataSetDefinitionList(Collection)} 的结果

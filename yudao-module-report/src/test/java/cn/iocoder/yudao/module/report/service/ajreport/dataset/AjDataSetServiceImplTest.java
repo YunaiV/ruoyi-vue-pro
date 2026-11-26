@@ -1704,6 +1704,30 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testImportDataSetDefinitions_validateDataSourceOfCreated() {
+        // mock 数据：已有 ex1；当前租户有数据源 ds1，没有 ds_missing
+        dataSetService.createDataSet(sqlReq("ex1", "select old"));
+        when(dataSourceService.getRequiredDataSourceByCode("ds_missing")).thenThrow(exception(AJ_DATA_SOURCE_NOT_EXISTS));
+        clearInvocations(dataSourceService);
+
+        // 调用：已存在同编码的 ex1 跳过，不校验它的数据源；新建的 in1 引用当前租户的同编码数据源 ds1，允许
+        dataSetService.importDataSetDefinitionList(Arrays.asList(
+                sqlDefinition("ex1").setSourceCode("ds_missing").setQuery("select new"),
+                sqlDefinition("in1").setSourceCode("ds1").setQuery("select 1")));
+        // 断言
+        assertNotNull(dataSetMapper.selectByCode("in1"));
+        verify(dataSourceService).getRequiredDataSourceByCode("ds1");
+        verify(dataSourceService, never()).getRequiredDataSourceByCode("ds_missing");
+
+        // 调用，并断言：新建的 in3 引用当前租户不存在的数据源，整批拒绝，同批合法的 in2 也不导入
+        assertServiceException(() -> dataSetService.importDataSetDefinitionList(Arrays.asList(
+                sqlDefinition("in2").setSourceCode("ds1").setQuery("select 2"),
+                sqlDefinition("in3").setSourceCode("ds_missing").setQuery("select 3"))), AJ_DATA_SOURCE_NOT_EXISTS);
+        assertNull(dataSetMapper.selectByCode("in2"));
+        assertNull(dataSetMapper.selectByCode("in3"));
+    }
+
+    @Test
     public void testImportDataSetDefinitions_ignoresExtraFields() {
         // 准备参数
         // 新键名的定义带上编号、版本号、审计字段等多余字段：绑定时忽略，不采用

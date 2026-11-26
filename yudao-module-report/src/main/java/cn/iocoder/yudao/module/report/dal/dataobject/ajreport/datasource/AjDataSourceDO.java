@@ -2,7 +2,6 @@ package cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
-import cn.iocoder.yudao.framework.tenant.core.aop.TenantIgnore;
 import cn.iocoder.yudao.module.report.enums.ajreport.datasource.AjDataSourceTypeEnum;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -13,14 +12,10 @@ import lombok.*;
 /**
  * AJ 数据源 DO
  *
- * 不带租户列，使用 {@link TenantIgnore}：AJ 报表只开放给一个租户（见 AjTenantScopeInterceptor），按编码全局引用
- * 编码唯一由应用层校验，不建数据库唯一索引；逻辑删除后同编码可以重新创建
- *
  * @author 芋道源码
  */
 @TableName("report_aj_data_source")
 @KeySequence("report_aj_data_source_seq") // 用于 Oracle、PostgreSQL、Kingbase、DB2、H2 数据库的主键自增。如果是 MySQL 等数据库，可不写。
-@TenantIgnore
 @Data
 @EqualsAndHashCode(callSuper = true)
 @ToString(callSuper = true)

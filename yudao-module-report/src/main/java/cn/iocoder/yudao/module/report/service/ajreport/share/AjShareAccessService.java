@@ -13,7 +13,8 @@ import java.util.Map;
 /**
  * AJ 报表分享 Service 接口（匿名访问端）
  *
- * 匿名请求没有登录用户：调用方（Controller）负责用 allowed-tenant-id 切换租户；这里每次请求都重新查库校验
+ * 匿名请求没有可信的租户：调用方（Controller）先用 {@link #getTenantIdByShareCode(String)} 或 {@link #getTenantIdByAccessToken(String)}
+ * 按库里的分享记录定位租户，再切换到该租户调用其它方法；这里每次请求都重新查库校验
  *
  * @author 芋道源码
  */
@@ -67,5 +68,29 @@ public interface AjShareAccessService {
      * @return 数据行：列名 -> 值
      */
     List<Map<String, Object>> getDashboardData(String accessToken, AjDashboardChartReqVO reqVO);
+
+    // ========== 多租户 ==========
+
+    /**
+     * 按分享编码获得分享所属的租户编号，并校验租户可用（未禁用、未过期）
+     *
+     * 只用这一次查询忽略租户，不采用请求头里的租户编号；分享不存在、已删除，或租户不可用，统一抛「链接已失效」
+     *
+     * @param shareCode 分享编码
+     * @return 租户编号
+     */
+    // DONE @AI：getTenantIdByShareCode？还是 Code 这样更统一点；已统一为 getTenantIdByShareCode(String shareCode)
+    Long getTenantIdByShareCode(String shareCode);
+
+    /**
+     * 按访问令牌获得分享所属的租户编号，同 {@link #getTenantIdByShareCode(String)}
+     *
+     * 这里只校验令牌的签名和有效期，切换租户后仍须调用 {@link #validateAccess(String, String)} 完整校验
+     *
+     * @param accessToken 访问令牌
+     * @return 租户编号
+     */
+    // DONE @AI：getTenantIdByAccessToken
+    Long getTenantIdByAccessToken(String accessToken);
 
 }

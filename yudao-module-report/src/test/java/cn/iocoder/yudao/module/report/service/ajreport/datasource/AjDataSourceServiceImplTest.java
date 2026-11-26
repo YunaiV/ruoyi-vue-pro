@@ -185,6 +185,22 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testCreate_requestIdIgnored() {
+        // 准备参数：已有一个数据源；新增请求带着它的编号
+        Long existsId = service.createDataSource(saveReq("ds1", "mysql", jdbcConfig(MYSQL_URL, "root", "p1")));
+        AjDataSourceSaveReqVO reqVO = saveReq("ds2", "mysql", jdbcConfig(MYSQL_URL, "root", "p2"));
+        reqVO.setId(existsId);
+
+        // 调用
+        Long id = service.createDataSource(reqVO);
+
+        // 断言：编号由数据库生成，已有数据源不受影响（连接池按数据源编号复用）
+        assertNotEquals(existsId, id);
+        assertEquals("ds1", mapper.selectById(existsId).getCode());
+        assertEquals("ds2", mapper.selectById(id).getCode());
+    }
+
+    @Test
     public void testCreate_status() {
         // 准备参数：一个关闭、一个开启的数据源
         AjDataSourceSaveReqVO disabled = saveReq("d1", "mysql", jdbcConfig(MYSQL_URL, "root", "p"));

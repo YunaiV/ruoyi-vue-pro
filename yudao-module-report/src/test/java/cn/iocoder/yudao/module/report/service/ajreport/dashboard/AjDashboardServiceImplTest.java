@@ -1179,6 +1179,27 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         verify(dataSetService).importDataSetDefinitionList(Collections.singletonList(definition));
     }
 
+    @Test
+    public void testImportDashboard_dataSetImportFailed_noImageUploaded() {
+        // mock 数据：带图片和数据集定义的完整包，登记目标报表
+        prepareDesignedDashboard("scr");
+        insertReport(reportMapper, "copy", SCREEN);
+        when(dataSetService.exportDataSetDefinitionList(any())).thenReturn(Collections.singletonList(sampleDefinition()));
+        when(securityFrameworkService.hasPermission(AJ_DATA_SET_QUERY)).thenReturn(true);
+        byte[] zip = dashboardService.exportDashboard("scr", 2);
+        // mock 方法：权限通过；导入数据集定义时，引用的数据源在当前租户不存在
+        when(securityFrameworkService.hasPermission(AJ_DATA_SET_CREATE)).thenReturn(true);
+        when(dataSetService.containsDataSetDefinitionScript(anyList())).thenReturn(false);
+        doThrow(exception(AJ_DATA_SOURCE_NOT_EXISTS)).when(dataSetService).importDataSetDefinitionList(anyList());
+
+        // 调用，并断言异常
+        assertServiceException(() -> dashboardService.importDashboard("copy",
+                new MockMultipartFile("file", "x.zip", "application/zip", zip)), AJ_DATA_SOURCE_NOT_EXISTS);
+        // 断言：数据集导入在上传图片之前，失败时外部存储没有写入；大屏也没有保存
+        verify(fileApi, never()).createFile(any(byte[].class), anyString());
+        assertNull(dashboardMapper.selectByReportCode("copy"));
+    }
+
     private static AjDataSetDefinitionBO sampleDefinition() {
         return new AjDataSetDefinitionBO().setCode("s1").setName("x").setType("sql")
                 .setStatus(CommonStatusEnum.DISABLE.getStatus())

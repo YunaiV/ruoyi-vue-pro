@@ -5,6 +5,7 @@ import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.AjSharePageReqVO;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.share.AjShareDO;
+import com.baomidou.mybatisplus.annotation.InterceptorIgnore;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
@@ -32,9 +33,10 @@ public interface AjShareMapper extends BaseMapperX<AjShareDO> {
     }
 
     /**
-     * 统计分享编码的使用次数，包含已删除的分享：分享编码不复用，创建时查重用
+     * 统计分享编码的使用次数，包含已删除的分享、所有租户的分享：分享编码全局唯一、不复用，创建时查重用
      */
     @Select("SELECT COUNT(*) FROM report_aj_share WHERE code = #{code}")
+    @InterceptorIgnore(tenantLine = "true")
     Long selectCountByCodeIncludeDeleted(@Param("code") String code);
 
 }

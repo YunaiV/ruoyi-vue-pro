@@ -1503,7 +1503,6 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
             AjJdbcManager.class, AjScriptExecutor.class,
             AjExcelServiceImplTest.ShareChainPropertiesConfig.class})
     @TestPropertySource(properties = {
-            "yudao.report.ajreport.allowed-tenant-id=1",
             "yudao.report.ajreport.share.token-secret=unit-test-secret-unit-test-secret-0123456789"})
     class ShareChainIntegrationTest extends BaseDbUnitTest {
 

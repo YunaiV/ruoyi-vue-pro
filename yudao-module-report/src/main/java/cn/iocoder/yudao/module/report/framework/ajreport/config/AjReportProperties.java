@@ -29,14 +29,6 @@ public class AjReportProperties {
      */
     public static final String SHARE_TOKEN_HEADER_PLACEHOLDER = "${" + PREFIX + ".share.token-header:" + Share.DEFAULT_TOKEN_HEADER + "}";
 
-    // TODO @芋艿：多租户的考虑；
-    /**
-     * 允许使用 AJ-Report 的租户编号
-     *
-     * 宿主开启多租户时必填：只有这个租户的请求能访问 /report/aj/**；匿名分享请求按它执行
-     */
-    private Long allowedTenantId;
-
     /**
      * SQL 限制
      */
@@ -151,9 +143,11 @@ public class AjReportProperties {
         public static final int TOKEN_SECRET_MIN_LENGTH = 32;
 
         /**
-         * 分享访问令牌的签名密钥，必填，长度 ≥ 32
+         * 分享访问令牌的签名密钥，可选；配置时长度 ≥ 32
          *
-         * 访问令牌用 HS256 签名，密钥太短可以离线暴力破解后伪造任意分享的令牌；32 个字符对应 HS256 建议的 256 位密钥长度
+         * 不配置时，每条分享用自己私有的随机 token_seed 派生签名密钥，同一个库的各节点、重启前后一致，无需额外配置。
+         * 配置后所有分享共用它签名；访问令牌用 HS256 签名，密钥太短可以离线暴力破解后伪造任意分享的令牌，
+         * 32 个字符对应 HS256 建议的 256 位密钥长度
          */
         private String tokenSecret;
         /**
@@ -178,14 +172,15 @@ public class AjReportProperties {
         private int verifyLockSeconds = 600;
 
         /**
-         * 校验分享令牌密钥：不能为空白（Hutool 判空，全角空格、NBSP 等也算空白），长度不小于 {@link #TOKEN_SECRET_MIN_LENGTH}
+         * 校验分享令牌密钥：未配置时合法；配置时不能为空白（Hutool 判空，全角空格、NBSP 等也算空白），长度不小于 {@link #TOKEN_SECRET_MIN_LENGTH}
          *
          * @return 是否合法
          */
-        @AssertTrue(message = "AJ 报表必须配置 " + PREFIX + ".share.token-secret（分享访问令牌的签名密钥），长度不小于 "
-                + TOKEN_SECRET_MIN_LENGTH)
+        @AssertTrue(message = "AJ 报表的 " + PREFIX + ".share.token-secret（分享访问令牌的签名密钥）配置时，长度不小于 "
+                + TOKEN_SECRET_MIN_LENGTH + "；不需要时整项删除")
         public boolean isTokenSecretValid() {
-            return StrUtil.isNotBlank(tokenSecret) && tokenSecret.length() >= TOKEN_SECRET_MIN_LENGTH;
+            return tokenSecret == null
+                    || (StrUtil.isNotBlank(tokenSecret) && tokenSecret.length() >= TOKEN_SECRET_MIN_LENGTH);
         }
 
     }

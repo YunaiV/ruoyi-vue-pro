@@ -1,7 +1,6 @@
 package cn.iocoder.yudao.module.report.dal.dataobject.ajreport.dataset;
 
 import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
-import cn.iocoder.yudao.framework.tenant.core.aop.TenantIgnore;
 import cn.iocoder.yudao.module.report.enums.ajreport.dataset.AjDataSetTransformStageEnum;
 import cn.iocoder.yudao.module.report.enums.ajreport.dataset.AjDataSetTransformTypeEnum;
 import com.baomidou.mybatisplus.annotation.FieldStrategy;
@@ -22,7 +21,6 @@ import lombok.*;
  */
 @TableName("report_aj_data_set_transform")
 @KeySequence("report_aj_data_set_transform_seq") // 用于 Oracle、PostgreSQL、Kingbase、DB2、H2 数据库的主键自增。如果是 MySQL 等数据库，可不写。
-@TenantIgnore
 @Data
 @EqualsAndHashCode(callSuper = true)
 @ToString(callSuper = true)

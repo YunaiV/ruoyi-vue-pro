@@ -16,7 +16,6 @@ import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.excel.AjExcelDO;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.report.AjReportDO;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.share.AjShareDO;
 import cn.iocoder.yudao.module.report.enums.ajreport.report.AjReportTypeEnum;
-import cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperties;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.web.AjServletUtils;
 import cn.iocoder.yudao.module.report.service.ajreport.excel.AjExcelService;
 import cn.iocoder.yudao.module.report.service.ajreport.excel.bo.AjExcelExportBO;
@@ -43,7 +42,8 @@ import static cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportP
  * 匿名访问 - AJ 报表分享
  *
  * 不需要登录：先用分享编码（和分享码）换取访问令牌，再带着请求头访问（yudao.report.ajreport.share.token-header，默认 Aj-Share-Token）。
- * 匿名请求没有租户，统一按 allowed-tenant-id 执行；任何校验失败统一返回「链接已失效」
+ * 匿名请求没有可信的租户：按库里的分享记录定位租户（不采用请求头的租户编号），校验租户可用后切换到该租户，
+ * 在同一租户上下文里完成详情、分享码校验、取数、导出，结束后恢复调用方的上下文；任何校验失败统一返回「链接已失效」
  *
  * Excel 的三个匿名接口先用 {@link AjShareAccessService#validateAccess(String, String)} 校验令牌，
  * 报表编码取自分享记录；数据集和工作簿只用库里保存的，请求体只接受查询参数
@@ -65,21 +65,24 @@ public class AjShareAccessController {
     @Resource
     private AjReportService reportService;
 
-    @Resource
-    private AjReportProperties properties;
-
     @GetMapping("/get")
     @Operation(summary = "获得 AJ 分享基本信息", description = "只返回报表类型、报表名称、是否需要分享码")
     @Parameter(name = "code", description = "分享编码", required = true)
     public CommonResult<AjShareInfoRespVO> getShareInfo(@RequestParam("code") String code) {
-        AjShareInfoRespVO info = TenantUtils.execute(properties.getAllowedTenantId(), () -> shareAccessService.getShareInfo(code));
+        // 1. 按分享编码定位分享所属的租户
+        Long tenantId = shareAccessService.getTenantIdByShareCode(code);
+        // 2. 切换到该租户，获得分享基本信息
+        AjShareInfoRespVO info = TenantUtils.execute(tenantId, () -> shareAccessService.getShareInfo(code));
         return success(info);
     }
 
     @PostMapping("/verify")
     @Operation(summary = "校验 AJ 分享码，换取访问令牌", description = "输错次数过多会被锁定")
     public CommonResult<AjShareVerifyRespVO> verify(@Valid @RequestBody AjShareVerifyReqVO reqVO) {
-        AjShareVerifyRespVO token = TenantUtils.execute(properties.getAllowedTenantId(), () -> shareAccessService.verify(reqVO));
+        // 1. 按分享编码定位分享所属的租户
+        Long tenantId = shareAccessService.getTenantIdByShareCode(reqVO.getCode());
+        // 2. 切换到该租户，校验分享码并签发访问令牌
+        AjShareVerifyRespVO token = TenantUtils.execute(tenantId, () -> shareAccessService.verify(reqVO));
         return success(token);
     }
 
@@ -87,8 +90,10 @@ public class AjShareAccessController {
     @Operation(summary = "匿名获得 AJ 大屏详情", description = "形状同管理端的大屏详情")
     public CommonResult<AjDashboardObjectVO> getDashboard(
             @RequestHeader(value = SHARE_TOKEN_HEADER_PLACEHOLDER, required = false) String accessToken) {
-        AjDashboardObjectVO dashboard = TenantUtils.execute(properties.getAllowedTenantId(),
-                () -> shareAccessService.getDashboard(accessToken));
+        // 1. 按访问令牌定位分享所属的租户
+        Long tenantId = shareAccessService.getTenantIdByAccessToken(accessToken);
+        // 2. 切换到该租户，完整校验令牌后获得大屏详情
+        AjDashboardObjectVO dashboard = TenantUtils.execute(tenantId, () -> shareAccessService.getDashboard(accessToken));
         return success(dashboard);
     }
 
@@ -97,7 +102,10 @@ public class AjShareAccessController {
     public CommonResult<List<Map<String, Object>>> getDashboardData(
             @RequestHeader(value = SHARE_TOKEN_HEADER_PLACEHOLDER, required = false) String accessToken,
             @RequestBody AjDashboardChartReqVO reqVO) {
-        List<Map<String, Object>> data = TenantUtils.execute(properties.getAllowedTenantId(),
+        // 1. 按访问令牌定位分享所属的租户
+        Long tenantId = shareAccessService.getTenantIdByAccessToken(accessToken);
+        // 2. 切换到该租户，完整校验令牌后取数
+        List<Map<String, Object>> data = TenantUtils.execute(tenantId,
                 () -> shareAccessService.getDashboardData(accessToken, reqVO));
         return success(data);
     }
@@ -106,7 +114,10 @@ public class AjShareAccessController {
     @Operation(summary = "匿名获得 AJ Excel 报表", description = "字段同匿名预览：不含编号、版本号、审计字段")
     public CommonResult<AjShareExcelRespVO> getExcel(
             @RequestHeader(value = SHARE_TOKEN_HEADER_PLACEHOLDER, required = false) String accessToken) {
-        AjShareExcelRespVO excel = TenantUtils.execute(properties.getAllowedTenantId(), () -> {
+        // 1. 按访问令牌定位分享所属的租户
+        Long tenantId = shareAccessService.getTenantIdByAccessToken(accessToken);
+        // 2. 切换到该租户，完整校验令牌后获得 Excel 报表
+        AjShareExcelRespVO excel = TenantUtils.execute(tenantId, () -> {
             String reportCode = validateExcelAccess(accessToken);
             AjExcelDO excelDO = excelService.getExcel(reportCode);
             if (excelDO == null) {
@@ -128,7 +139,10 @@ public class AjShareAccessController {
             @RequestHeader(value = SHARE_TOKEN_HEADER_PLACEHOLDER, required = false) String accessToken,
             @Valid @RequestBody(required = false) AjShareExcelReqVO reqVO) {
         String setParam = reqVO == null ? null : reqVO.getSetParam();
-        AjExcelRespVO preview = TenantUtils.execute(properties.getAllowedTenantId(),
+        // 1. 按访问令牌定位分享所属的租户
+        Long tenantId = shareAccessService.getTenantIdByAccessToken(accessToken);
+        // 2. 切换到该租户，完整校验令牌后预览
+        AjExcelRespVO preview = TenantUtils.execute(tenantId,
                 () -> excelService.previewExcelForShare(validateExcelAccess(accessToken), setParam));
         return success(BeanUtils.toBean(preview, AjShareExcelRespVO.class));
     }
@@ -137,8 +151,12 @@ public class AjShareAccessController {
     @Operation(summary = "匿名导出 AJ Excel 报表", description = "返回文件流；数据集与工作簿以库里保存的为准")
     public void exportExcel(@RequestHeader(value = SHARE_TOKEN_HEADER_PLACEHOLDER, required = false) String accessToken,
                             @Valid @RequestBody AjShareExcelReqVO reqVO, HttpServletResponse response) throws IOException {
-        AjExcelExportBO file = TenantUtils.execute(properties.getAllowedTenantId(),
+        // 1. 按访问令牌定位分享所属的租户
+        Long tenantId = shareAccessService.getTenantIdByAccessToken(accessToken);
+        // 2. 切换到该租户，完整校验令牌后导出
+        AjExcelExportBO file = TenantUtils.execute(tenantId,
                 () -> excelService.exportExcelForShare(validateExcelAccess(accessToken), reqVO.getSetParam(), reqVO.getExportType()));
+        // 3. 写出文件
         AjServletUtils.writeAttachment(response, file.getFileName(), file.getContentType(), file.getContent());
     }
 

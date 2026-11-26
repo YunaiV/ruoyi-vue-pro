@@ -1,10 +1,18 @@
 package cn.iocoder.yudao.module.report.service.ajreport.share;
 
+import cn.hutool.core.util.ReflectUtil;
+import cn.hutool.crypto.digest.DigestUtil;
 import cn.hutool.jwt.JWT;
 import cn.hutool.jwt.signers.JWTSignerUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
+import cn.iocoder.yudao.framework.mybatis.core.util.MyBatisUtils;
 import cn.iocoder.yudao.framework.security.core.service.SecurityFrameworkService;
+import cn.iocoder.yudao.framework.tenant.config.TenantProperties;
+import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
+import cn.iocoder.yudao.framework.tenant.core.db.TenantDatabaseInterceptor;
+import cn.iocoder.yudao.framework.tenant.core.service.TenantFrameworkService;
+import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.AjDashboardChartReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.AjDashboardObjectVO;
@@ -15,23 +23,35 @@ import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.AjShare
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access.AjShareInfoRespVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access.AjShareVerifyReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access.AjShareVerifyRespVO;
+import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.dataset.AjDataSetParamDO;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.report.AjReportDO;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.share.AjShareDO;
+import cn.iocoder.yudao.module.report.dal.mysql.ajreport.dataset.AjDataSetParamMapper;
 import cn.iocoder.yudao.module.report.dal.mysql.ajreport.report.AjReportMapper;
 import cn.iocoder.yudao.module.report.dal.mysql.ajreport.share.AjShareMapper;
 import cn.iocoder.yudao.module.report.dal.redis.ajreport.AjShareVerifyRedisDAO;
 import cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperties;
 import cn.iocoder.yudao.module.report.service.ajreport.dashboard.AjDashboardService;
+import cn.iocoder.yudao.module.report.service.ajreport.excel.AjExcelService;
 import cn.iocoder.yudao.module.report.service.ajreport.report.AjReportServiceImpl;
+import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
+import com.baomidou.mybatisplus.extension.plugins.inner.TenantLineInnerInterceptor;
 import jakarta.annotation.Resource;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.ApplicationContext;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.NestedTestConfiguration;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
@@ -53,6 +73,9 @@ import static org.mockito.Mockito.*;
 /**
  * {@link AjShareAccessServiceImpl} 的单元测试类：令牌、逐次重新查库校验、口令计数与锁定、数据集范围
  *
+ * 默认签名密钥（未配置 token-secret）的用例在本类里临时清空密钥；按真实租户插件定位分享归属的用例见 @Nested 分组
+ * {@link TenantTest}（要给 MyBatis Plus 加宿主的租户插件，按 OVERRIDE 独立装配 Spring 上下文）
+ *
  * @author 芋道源码
  */
 @Import({AjShareAccessServiceImpl.class, AjShareServiceImpl.class, AjReportServiceImpl.class,
@@ -69,6 +92,40 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
     static class PropertiesConfig {
     }
 
+    /**
+     * {@link TenantTest} 的配置：绑定 AjReportProperties，并为 MyBatis Plus 增加宿主的租户插件
+     */
+    @TestConfiguration(proxyBeanMethods = false)
+    @EnableConfigurationProperties(AjReportProperties.class)
+    static class TenantPluginConfig {
+
+        @Bean
+        static BeanPostProcessor tenantMybatisPlusInterceptorPostProcessor() {
+            return new BeanPostProcessor() {
+
+                @Override
+                public Object postProcessBeforeInitialization(Object bean, String beanName) {
+                    if (bean instanceof MybatisPlusInterceptor) {
+                        TenantLineInnerInterceptor inner = new TenantLineInnerInterceptor(
+                                new TenantDatabaseInterceptor(new TenantProperties()));
+                        MyBatisUtils.addInterceptor((MybatisPlusInterceptor) bean, inner, 0);
+                    }
+                    return bean;
+                }
+
+            };
+        }
+
+    }
+
+    private static final String TOKEN_SECRET = "unit-test-secret-unit-test-secret-0123456789";
+    /**
+     * 未配置全局密钥时，派生签名密钥的固定前缀：测试按已知输入独立计算，不依赖生产代码的辅助方法
+     */
+    private static final String SIGNING_KEY_DOMAIN = "yudao:ajreport:share-access-token:hs256:";
+    private static final Long TENANT_ID = 2L;
+    private static final Long OTHER_TENANT_ID = 3L;
+
     @Resource
     private AjShareAccessServiceImpl accessService;
     @Resource
@@ -83,6 +140,8 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
     private AjReportProperties properties;
     @Resource
     private DataSource dataSource;
+    @Resource
+    private ApplicationContext applicationContext;
 
     @MockitoBean
     private StringRedisTemplate stringRedisTemplate;
@@ -98,6 +157,11 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
     public void setUp() {
         redis = fakeRedis(stringRedisTemplate, expires);
         when(securityFrameworkService.hasPermission(AJ_DASHBOARD_SHARE)).thenReturn(true);
+    }
+
+    @AfterEach
+    public void tearDown() {
+        properties.getShare().setTokenSecret(TOKEN_SECRET); // 默认签名密钥的用例会清空密钥
     }
 
     /**
@@ -691,6 +755,86 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
         verify(dashboardService, never()).getReferencedSetCodes(any());
     }
 
+    // ========== 默认签名密钥（未配置 token-secret） ==========
+
+    @Test
+    public void testTokenSecret_optional() {
+        ApplicationContextRunner runner = new ApplicationContextRunner().withUserConfiguration(PropertiesConfig.class);
+
+        // 不配置：正常启动，密钥为空
+        runner.run(context -> {
+            assertNull(context.getStartupFailure());
+            assertNull(context.getBean(AjReportProperties.class).getShare().getTokenSecret());
+        });
+        // 显式配置：仍要求不少于 32 个字符
+        runner.withPropertyValues("yudao.report.ajreport.share.token-secret=too-short")
+                .run(context -> assertNotNull(context.getStartupFailure()));
+        runner.withPropertyValues("yudao.report.ajreport.share.token-secret=" + TOKEN_SECRET)
+                .run(context -> assertEquals(TOKEN_SECRET, context.getBean(AjReportProperties.class).getShare().getTokenSecret()));
+    }
+
+    @Test
+    public void testDefaultKey_signAndValidate() {
+        // mock 数据：未配置全局密钥
+        properties.getShare().setTokenSecret(null);
+        insertReport(reportMapper, "scr", SCREEN);
+        AjShareDO share = newShare("code1", "scr", null);
+
+        // 调用
+        String token = tokenOf("code1", null);
+
+        // 断言：按已知输入 SHA-256(固定前缀 + 原始种子) 派生的密钥签名，不是直接拿原始种子当密钥；载荷里没有原始种子
+        JWT jwt = JWT.of(token);
+        assertTrue(jwt.verify(JWTSignerUtil.hs256(DigestUtil.sha256(SIGNING_KEY_DOMAIN + "seed-code1"))));
+        assertFalse(jwt.verify(JWTSignerUtil.hs256("seed-code1".getBytes(StandardCharsets.UTF_8))));
+        assertFalse(jwt.getPayloads().toString().contains("seed-code1"));
+        // 断言：本实例、另一个服务实例（模拟其它节点、重启后：同一个库，各自未配置密钥）都认可
+        assertEquals(share.getId(), accessService.validateAccess(token, SCREEN).getId());
+        AjShareAccessServiceImpl otherService = applicationContext.getAutowireCapableBeanFactory()
+                .createBean(AjShareAccessServiceImpl.class);
+        ReflectUtil.setFieldValue(otherService, "properties", new AjReportProperties());
+        assertEquals(share.getId(), otherService.validateAccess(token, SCREEN).getId());
+        // 断言：改为显式配置全局密钥后，默认密钥签的令牌失效（需重新校验分享码），新令牌用全局密钥签名
+        properties.getShare().setTokenSecret(TOKEN_SECRET);
+        assertLinkInvalid(() -> accessService.validateAccess(token, SCREEN));
+        assertTrue(JWT.of(tokenOf("code1", null)).verify(JWTSignerUtil.hs256(TOKEN_SECRET.getBytes(StandardCharsets.UTF_8))));
+    }
+
+    @Test
+    public void testDefaultKey_notInterchangeable() {
+        // mock 数据：未配置全局密钥，同一个报表的两个分享，code1 的令牌
+        properties.getShare().setTokenSecret(null);
+        insertReport(reportMapper, "scr", SCREEN);
+        newShare("code1", "scr", null);
+        AjShareDO share2 = newShare("code2", "scr", null);
+        String token = tokenOf("code1", null);
+
+        // 准备参数：载荷换成 code2，仍用 code1 的派生密钥签名；未配置时用某个全局密钥签名
+        String forged = JWT.of(token).setPayload("shareId", share2.getId()).setPayload("shareCode", "code2")
+                .setPayload("seed", AjShareAccessServiceImpl.digestSeed("seed-code2"))
+                .setSigner(JWTSignerUtil.hs256(DigestUtil.sha256(SIGNING_KEY_DOMAIN + "seed-code1"))).sign();
+        String globalSigned = JWT.of(token).setSigner(JWTSignerUtil.hs256(TOKEN_SECRET.getBytes(StandardCharsets.UTF_8))).sign();
+
+        // 调用，并断言异常：定位租户、完整校验都「链接已失效」
+        for (String bad : new String[]{forged, globalSigned}) {
+            assertLinkInvalid(() -> accessService.getTenantIdByAccessToken(bad));
+            assertLinkInvalid(() -> accessService.validateAccess(bad, SCREEN));
+        }
+        // 断言：code2 自己签发的令牌可用
+        assertEquals("code2", accessService.validateAccess(tokenOf("code2", null), SCREEN).getCode());
+    }
+
+    @Test
+    public void testDefaultKey_blankSeed() {
+        // 准备参数：未配置全局密钥，历史或异常记录的种子为空
+        properties.getShare().setTokenSecret(null);
+        AjShareDO share = new AjShareDO().setId(1L).setCode("code1").setReportCode("scr");
+
+        // 调用，并断言异常：无法签名，按「链接已失效」处理
+        assertLinkInvalid(() -> accessService.createAccessToken(share, 1L, 60));
+        assertLinkInvalid(() -> accessService.createAccessToken(share.setTokenSeed(""), 1L, 60));
+    }
+
     private static final String SCREEN = "screen";
     private static final String EXCEL = "excel";
 
@@ -736,6 +880,134 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
         });
         lenient().when(template.delete(anyString())).thenAnswer(invocation -> store.remove((String) invocation.getArgument(0)) != null);
         return store;
+    }
+
+
+    // ========== 多租户：按分享记录定位租户 ==========
+
+    // DONE @AI：这个不用单测吧。。。。（原 AjShareAccessTenantTest、AjShareAccessDefaultKeyTest 不再单独成类：默认签名密钥的用例并入本类，
+    // 真实租户插件的用例并入 @Nested TenantTest；与本类已有用例重复的删除）
+    /**
+     * 挂上宿主的租户插件（同宿主开启多租户），验证匿名分享按分享记录的租户定位、执行；默认签名密钥下，
+     * 按令牌定位时取种子校验签名的查询同样忽略租户。外层用例没有租户插件，这一组按 OVERRIDE 独立装配 Spring 上下文
+     */
+    @Nested
+    @NestedTestConfiguration(NestedTestConfiguration.EnclosingConfiguration.OVERRIDE)
+    @Import({AjShareAccessServiceImpl.class, AjReportServiceImpl.class, AjShareVerifyRedisDAO.class,
+            AjShareAccessServiceImplTest.TenantPluginConfig.class})
+    class TenantTest extends BaseDbUnitTest {
+
+        @Resource
+        private AjShareAccessServiceImpl accessService;
+        @Resource
+        private AjReportMapper reportMapper;
+        @Resource
+        private AjShareMapper shareMapper;
+        @Resource
+        private AjDataSetParamMapper dataSetParamMapper;
+        @Resource
+        private AjReportProperties properties;
+
+        @MockitoBean
+        private TenantFrameworkService tenantFrameworkService;
+        @MockitoBean
+        private StringRedisTemplate stringRedisTemplate;
+        @MockitoBean
+        private AjDashboardService dashboardService;
+        @MockitoBean
+        private AjExcelService excelService;
+
+        @BeforeEach
+        public void setUp() {
+            properties.getShare().setTokenSecret(null); // 默认签名密钥：单测 YAML 配置了全局密钥，这里清空
+        }
+
+        @AfterEach
+        public void tearDown() {
+            TenantContextHolder.clear();
+        }
+
+        private AjShareDO insertTenantShare(String shareCode) {
+            return insertShare(shareMapper, shareCode, "scr", SCREEN, null, LocalDateTime.now().plusDays(1), "seed-" + shareCode);
+        }
+
+        @Test
+        public void testGetTenantId_usesShareTenant() {
+            // mock 数据：两个租户各有同编码的报表（类型不同），分享属于 TENANT_ID；调用方处于其它租户
+            TenantUtils.execute(TENANT_ID, () -> insertReport(reportMapper, "scr", SCREEN));
+            TenantUtils.execute(OTHER_TENANT_ID, () -> insertReport(reportMapper, "scr", EXCEL));
+            AjShareDO share = TenantUtils.execute(TENANT_ID, () -> insertTenantShare("share1"));
+            TenantContextHolder.setTenantId(OTHER_TENANT_ID);
+
+            // 调用：按分享编码定位到分享所属的租户，切换后取到该租户的报表
+            Long tenantId = accessService.getTenantIdByShareCode("share1");
+            assertEquals(TENANT_ID, tenantId);
+            assertEquals(SCREEN, TenantUtils.execute(tenantId, () -> accessService.getShareInfo("share1")).getReportType());
+            // 调用：访问令牌同样定位到分享所属的租户，并在该租户下通过完整校验
+            String token = TenantUtils.execute(tenantId, () -> accessService.verify(verifyReq("share1", null)).getAccessToken());
+            assertEquals(TENANT_ID, accessService.getTenantIdByAccessToken(token));
+            assertEquals(share.getId(), TenantUtils.execute(tenantId, () -> accessService.validateAccess(token, SCREEN)).getId());
+            // 断言：结束后恢复调用方的租户
+            assertEquals(OTHER_TENANT_ID, TenantContextHolder.getTenantId());
+
+            // 断言：不切换租户时，其它租户看不到这个分享，统一「链接已失效」
+            assertServiceException(() -> accessService.getShareInfo("share1"), AJ_SHARE_LINK_INVALID);
+            assertServiceException(() -> accessService.validateAccess(token, SCREEN), AJ_SHARE_LINK_INVALID);
+        }
+
+        @Test
+        public void testGetTenantId_invalid() {
+            // mock 数据：分享属于 TENANT_ID；另一个分享签发令牌后逻辑删除
+            TenantUtils.execute(TENANT_ID, () -> insertReport(reportMapper, "scr", SCREEN));
+            TenantUtils.execute(TENANT_ID, () -> insertTenantShare("share1"));
+            AjShareDO deleted = TenantUtils.execute(TENANT_ID, () -> insertTenantShare("share2"));
+            String deletedToken = TenantUtils.execute(TENANT_ID,
+                    () -> accessService.verify(verifyReq("share2", null)).getAccessToken());
+            TenantUtils.execute(TENANT_ID, () -> shareMapper.deleteById(deleted.getId()));
+
+            // 断言：分享不存在、编码为空、已逻辑删除，令牌无效或其分享已删除，统一「链接已失效」
+            assertServiceException(() -> accessService.getTenantIdByShareCode("not_exists"), AJ_SHARE_LINK_INVALID);
+            assertServiceException(() -> accessService.getTenantIdByShareCode(""), AJ_SHARE_LINK_INVALID);
+            assertServiceException(() -> accessService.getTenantIdByShareCode("share2"), AJ_SHARE_LINK_INVALID);
+            assertServiceException(() -> accessService.getTenantIdByAccessToken("bad-token"), AJ_SHARE_LINK_INVALID);
+            assertServiceException(() -> accessService.getTenantIdByAccessToken(deletedToken), AJ_SHARE_LINK_INVALID);
+            // 断言：租户禁用、过期，同样返回「链接已失效」，不透露租户的原因
+            doThrow(new ServiceException(1_002_015_001, "租户已禁用")).when(tenantFrameworkService).validTenant(TENANT_ID);
+            assertServiceException(() -> accessService.getTenantIdByShareCode("share1"), AJ_SHARE_LINK_INVALID);
+        }
+
+        @Test
+        public void testShareCode_uniqueAcrossTenants() {
+            // mock 数据：TENANT_ID 下一个已删除的分享
+            AjShareDO share = TenantUtils.execute(TENANT_ID, () -> insertTenantShare("share1"));
+            TenantUtils.execute(TENANT_ID, () -> shareMapper.deleteById(share.getId()));
+
+            // 断言：其它租户创建分享查重时，同样计入（分享编码全局唯一、不复用）
+            assertEquals(1L, TenantUtils.execute(OTHER_TENANT_ID, () -> shareMapper.selectCountByCodeIncludeDeleted("share1")));
+        }
+
+        @Test
+        public void testBaseDO_batchAndRawUpdate_byTenant() {
+            // mock 数据：继承 BaseDO（不加 @TenantIgnore）的表，在 TENANT_ID 下批量插入；两个租户各有一个同编码的报表
+            AjDataSetParamDO param1 = new AjDataSetParamDO().setSetCode("set1").setName("p1").setRequired(true).setSort(1);
+            AjDataSetParamDO param2 = new AjDataSetParamDO().setSetCode("set1").setName("p2").setRequired(true).setSort(2);
+            TenantUtils.execute(TENANT_ID, () -> dataSetParamMapper.insertBatch(Arrays.asList(param1, param2)));
+            TenantUtils.execute(TENANT_ID, () -> insertReport(reportMapper, "scr", SCREEN));
+            TenantUtils.execute(OTHER_TENANT_ID, () -> insertReport(reportMapper, "scr", SCREEN));
+
+            // 断言：批量插入由租户插件写入 tenant_id，只有 TENANT_ID 看得到
+            assertEquals(2L, TenantUtils.execute(TENANT_ID, () -> dataSetParamMapper.selectCount()));
+            assertEquals(0L, TenantUtils.execute(OTHER_TENANT_ID, () -> dataSetParamMapper.selectCount()));
+            // 断言：其它租户批量更新，不影响 TENANT_ID 的数据
+            TenantUtils.execute(OTHER_TENANT_ID, () -> dataSetParamMapper.updateBatch(
+                    Collections.singletonList(new AjDataSetParamDO().setId(param1.getId()).setName("被改"))));
+            assertEquals("p1", TenantUtils.execute(TENANT_ID, () -> dataSetParamMapper.selectById(param1.getId())).getName());
+            // 断言：带 setSql 的原生自增 UPDATE，同样只更新当前租户的报表
+            assertEquals(1, TenantUtils.execute(TENANT_ID, () -> reportMapper.updateDownloadCountIncr("scr")));
+            assertEquals(1L, TenantUtils.execute(TENANT_ID, () -> reportMapper.selectByCode("scr")).getDownloadCount());
+            assertEquals(0L, TenantUtils.execute(OTHER_TENANT_ID, () -> reportMapper.selectByCode("scr")).getDownloadCount());
+        }
+
     }
 
 }

@@ -1,7 +1,6 @@
 package cn.iocoder.yudao.module.report.dal.dataobject.ajreport.share;
 
-import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
-import cn.iocoder.yudao.framework.tenant.core.aop.TenantIgnore;
+import cn.iocoder.yudao.framework.tenant.core.db.TenantBaseDO;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.report.AjReportDO;
 import cn.iocoder.yudao.module.report.enums.ajreport.report.AjReportTypeEnum;
 import com.baomidou.mybatisplus.annotation.KeySequence;
@@ -14,22 +13,17 @@ import java.time.LocalDateTime;
 /**
  * AJ 报表分享 DO
  *
- * 不带租户列，使用 {@link TenantIgnore}，与报表一致；删除为逻辑删除，删除即撤销分享
- * 没有状态列：是否可用只看是否删除、是否过期、报表是否开启；没有版本号：延期时锁定分享行后顺延
- * code 保留单列唯一索引（含已删除的行）：编码由系统随机生成且不复用，避免撤销的链接被新分享恢复
- *
  * @author 芋道源码
  */
 @TableName("report_aj_share")
 @KeySequence("report_aj_share_seq") // 用于 Oracle、PostgreSQL、Kingbase、DB2、H2 数据库的主键自增。如果是 MySQL 等数据库，可不写。
-@TenantIgnore
 @Data
 @EqualsAndHashCode(callSuper = true)
 @ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class AjShareDO extends BaseDO {
+public class AjShareDO extends TenantBaseDO {
 
     /**
      * 编号

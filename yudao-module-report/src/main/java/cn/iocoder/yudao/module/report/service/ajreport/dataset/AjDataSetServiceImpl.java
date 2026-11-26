@@ -1421,12 +1421,14 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         // 2. 批量查出已存在的编码；同 AJ-Report：已存在同编码的数据集跳过，同一批里重复的编码只导入第一个
         Set<String> existsCodes = convertSet(dataSetMapper.selectListByCodes(
                 convertSet(reqVOs, AjDataSetSaveReqVO::getCode)), AjDataSetDO::getCode);
-        for (AjDataSetSaveReqVO reqVO : reqVOs) {
-            if (!existsCodes.add(reqVO.getCode())) {
-                continue;
-            }
-            createDataSet0(reqVO, false); // 权限由调用方负责
-        }
+        List<AjDataSetSaveReqVO> createReqVOs = convertList(reqVOs, Function.identity(),
+                reqVO -> existsCodes.add(reqVO.getCode())); // 按原顺序，add 成功（不存在、批内首次出现）的才新建
+
+        // 3. 校验要新建的 SQL 数据集引用的数据源存在：同页面新增，只查当前租户的数据源；跳过的数据集不校验
+        createReqVOs.forEach(reqVO -> validateDataSourceReference(reqVO.getType(), reqVO.getSourceCode()));
+
+        // 4. 新增数据集
+        createReqVOs.forEach(reqVO -> createDataSet0(reqVO, false)); // 权限由调用方负责
     }
 
     @Override

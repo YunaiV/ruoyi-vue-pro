@@ -1,7 +1,6 @@
 package cn.iocoder.yudao.module.report.dal.dataobject.ajreport.dashboard;
 
 import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
-import cn.iocoder.yudao.framework.tenant.core.aop.TenantIgnore;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.report.AjReportDO;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -11,14 +10,10 @@ import lombok.*;
 /**
  * AJ 大屏组件 DO
  *
- * 独立子表：按报表编码归属大屏，随大屏整组替换（旧组件逻辑删除后重新插入）；
- * 没有状态、版本号，由 {@link AjDashboardDO#getVersion()} 保护；设计器里的组件编号在 setup JSON 里，不做唯一约束
- *
  * @author 芋道源码
  */
 @TableName("report_aj_dashboard_widget")
 @KeySequence("report_aj_dashboard_widget_seq") // 用于 Oracle、PostgreSQL、Kingbase、DB2、H2 数据库的主键自增。如果是 MySQL 等数据库，可不写。
-@TenantIgnore
 @Data
 @EqualsAndHashCode(callSuper = true)
 @ToString(callSuper = true)

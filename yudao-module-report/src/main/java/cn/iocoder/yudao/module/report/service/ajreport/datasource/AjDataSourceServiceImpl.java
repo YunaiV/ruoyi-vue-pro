@@ -88,9 +88,9 @@ public class AjDataSourceServiceImpl implements AjDataSourceService {
         JSONObject config = parseConfig(createReqVO.getConfig());
         validateConfig(type, config);
 
-        // 2. 插入数据源
+        // 2. 插入数据源：忽略请求里的编号，由数据库生成（连接池按数据源编号复用，见 AjJdbcManager）
         AjDataSourceDO dataSource = BeanUtils.toBean(createReqVO, AjDataSourceDO.class)
-                .setConfig(config.toJSONString()).setVersion(null);
+                .setId(null).setConfig(config.toJSONString()).setVersion(null);
         dataSourceMapper.insert(dataSource);
 
         // 3. 记录操作日志上下文

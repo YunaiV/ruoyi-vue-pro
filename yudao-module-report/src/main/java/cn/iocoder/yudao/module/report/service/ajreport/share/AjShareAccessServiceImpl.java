@@ -10,6 +10,8 @@ import cn.hutool.jwt.JWTValidator;
 import cn.hutool.jwt.signers.JWTSigner;
 import cn.hutool.jwt.signers.JWTSignerUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.tenant.core.service.TenantFrameworkService;
+import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.AjDashboardChartReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.AjDashboardObjectVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access.AjShareInfoRespVO;
@@ -26,6 +28,7 @@ import cn.iocoder.yudao.module.report.service.ajreport.report.AjReportService;
 import jakarta.annotation.Resource;
 import lombok.AllArgsConstructor;
 import lombok.Data;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
@@ -48,10 +51,15 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.*;
  * 2. 分享码用常量时间比较；输错次数在 Redis 里按分享编码计数，超限后锁定
  * 3. 大屏取数的数据集必须是该报表已保存组件引用的数据集
  * 4. 取数按匿名处理：数据集的登录用户变量为空，不采用请求里碰巧带着的宿主登录身份，也不接受请求伪造的同名参数
+ * 5. 租户只按库里的分享记录定位，不采用请求头里的租户编号；租户禁用、过期时同样返回「链接已失效」，不透露租户信息
  *
- * 访问令牌是 Hutool JWT（HS256），密钥为 {@code yudao.report.ajreport.share.token-secret}。载荷：
+ * 访问令牌是 Hutool JWT（HS256）。载荷：
  * shareId、shareCode、reportCode、reportId（report_aj_report.id）、seed（分享记录 token_seed 列的 SHA-256 前
  * {@value #SEED_DIGEST_LENGTH} 位）、签发时间、过期时间。令牌只证明「通过了分享码校验」，每次请求仍须重新查库
+ *
+ * 签名密钥：配置了 {@code yudao.report.ajreport.share.token-secret} 时用它；没有配置时，用每条分享私有的随机
+ * token_seed 派生（见 {@link #buildJWTSigner(String)}），同一个库的各节点、重启前后一致，不同分享的令牌互不认可。
+ * 校验时先按令牌里的 shareId 精确查出分享（这时 shareId 还没认证，只用于定位），取它的种子校验签名，通过后才采用载荷
  *
  * @author 芋道源码
  */
@@ -84,6 +92,16 @@ public class AjShareAccessServiceImpl implements AjShareAccessService {
      */
     private static final String CLAIM_SEED = "seed";
 
+    /**
+     * 未配置全局密钥时，派生签名密钥的固定用途前缀：与载荷里的种子摘要（只对种子做 SHA-256）区分开
+     *
+     * 派生密钥 = SHA-256(本前缀 + 原始 token_seed)。前缀不是密钥，保密性来自每条分享私有的 32 字节随机种子
+     */
+    // TODO @AI：是不是在配置文件里噢；CANCEL：不放配置。它只是区分用途的固定标识，不是密钥，可选的全局密钥已有 token-secret；
+    // 改了它，已签发的默认签名令牌会全部失效，各节点配得不一致还会互不认可；按要求也不往 YAML 加密钥类配置
+    // TODO @AI：配置类里写死；
+    private static final String SIGNING_KEY_DOMAIN = "yudao:ajreport:share-access-token:hs256:";
+
     @Resource
     private AjShareMapper shareMapper;
     @Resource
@@ -96,6 +114,12 @@ public class AjShareAccessServiceImpl implements AjShareAccessService {
 
     @Resource
     private AjReportProperties properties;
+
+    /**
+     * 宿主关闭多租户（yudao.tenant.enable = false）时没有该 Bean，此时不校验租户
+     */
+    @Autowired(required = false)
+    private TenantFrameworkService tenantFrameworkService;
 
     @Override
     public AjShareInfoRespVO getShareInfo(String shareCode) {
@@ -135,14 +159,15 @@ public class AjShareAccessServiceImpl implements AjShareAccessService {
 
     @Override
     public AjShareDO validateAccess(String accessToken, String expectedReportType) {
-        // 1. 解析访问令牌
-        AccessTokenPayload payload = parseAccessToken(accessToken);
+        // 1. 按令牌里的 shareId 查出当前租户的分享，用它的种子校验签名、解析访问令牌
+        Long shareId = getUnverifiedShareId(accessToken);
+        AjShareDO share = shareId == null ? null : shareMapper.selectById(shareId);
+        AccessTokenPayload payload = share == null ? null : parseAccessToken(accessToken, share.getTokenSeed());
         if (payload == null) {
             throw exception(AJ_SHARE_LINK_INVALID);
         }
 
         // 2.1 校验分享仍可用，且与令牌一致
-        AjShareDO share = shareMapper.selectById(payload.getShareId());
         if (!isShareAvailable(share)
                 || ObjUtil.notEqual(share.getCode(), payload.getShareCode())
                 || ObjUtil.notEqual(share.getReportCode(), payload.getReportCode())
@@ -271,6 +296,11 @@ public class AjShareAccessServiceImpl implements AjShareAccessService {
      * @return 访问令牌
      */
     String createAccessToken(AjShareDO share, Long reportId, long ttlSeconds) {
+        // 未配置全局密钥、且历史或异常记录的种子为空时，无法签名，按链接失效处理
+        JWTSigner signer = buildJWTSigner(share.getTokenSeed());
+        if (signer == null) {
+            throw exception(AJ_SHARE_LINK_INVALID);
+        }
         Date now = new Date();
         return JWT.create()
                 .setPayload(CLAIM_SHARE_ID, share.getId())
@@ -280,22 +310,42 @@ public class AjShareAccessServiceImpl implements AjShareAccessService {
                 .setPayload(CLAIM_SEED, digestSeed(share.getTokenSeed()))
                 .setIssuedAt(now)
                 .setExpiresAt(new Date(now.getTime() + ttlSeconds * 1000))
-                .setSigner(newSigner())
+                .setSigner(signer)
                 .sign();
+    }
+
+    /**
+     * 不校验签名，读取令牌里的 shareId：只用于精确定位分享记录，取到它的种子后再校验签名，不能当作已认证的值
+     *
+     * @param token 访问令牌
+     * @return 分享编号；令牌为空、格式错误时返回 null
+     */
+    private static Long getUnverifiedShareId(String token) {
+        if (StrUtil.isBlank(token)) {
+            return null;
+        }
+        try {
+            Object shareId = JWT.of(token).getPayload(CLAIM_SHARE_ID);
+            return Convert.toLong(shareId);
+        } catch (RuntimeException ex) {
+            // 格式错误一律视为无效
+            return null;
+        }
     }
 
     /**
      * 校验签名、算法和有效期，并解析载荷
      *
      * @param token 访问令牌
+     * @param tokenSeed 令牌里 shareId 对应分享的 token_seed，未配置全局密钥时用于派生签名密钥
      * @return 载荷；令牌为空、被篡改、算法不符、已过期、载荷不全时返回 null
      */
-    private AccessTokenPayload parseAccessToken(String token) {
-        if (StrUtil.isBlank(token)) {
+    private AccessTokenPayload parseAccessToken(String token, String tokenSeed) {
+        JWTSigner signer = buildJWTSigner(tokenSeed);
+        if (StrUtil.isBlank(token) || signer == null) {
             return null;
         }
         try {
-            JWTSigner signer = newSigner();
             JWTValidator.of(token).validateAlgorithm(signer).validateDate(new Date());
             JWT jwt = JWT.of(token);
             if (jwt.getPayload(JWTPayload.EXPIRES_AT) == null) {
@@ -322,8 +372,70 @@ public class AjShareAccessServiceImpl implements AjShareAccessService {
         return DigestUtil.sha256Hex(StrUtil.nullToEmpty(seed)).substring(0, SEED_DIGEST_LENGTH);
     }
 
-    private JWTSigner newSigner() {
-        return JWTSignerUtil.hs256(properties.getShare().getTokenSecret().getBytes(StandardCharsets.UTF_8));
+    /**
+     * 构建签名器（HS256）：配置了全局密钥时用它；否则用分享私有的 token_seed 派生
+     *
+     * 派生密钥 = SHA-256({@link #SIGNING_KEY_DOMAIN} + 原始种子)。种子是 32 字节安全随机数，只存在库里，
+     * 不出现在响应、日志、令牌中；令牌里的 seed 是对原始种子单独做的 SHA-256 摘要，与这里的输入不同，不能用来推出签名密钥
+     *
+     * @param tokenSeed 分享的 token_seed
+     * @return 签名器；未配置全局密钥且种子为空时返回 null
+     */
+    private JWTSigner buildJWTSigner(String tokenSeed) {
+        // 情况一：配置了全局密钥，所有分享共用它签名（原有契约）
+        String tokenSecret = properties.getShare().getTokenSecret();
+        if (tokenSecret != null) {
+            return JWTSignerUtil.hs256(tokenSecret.getBytes(StandardCharsets.UTF_8));
+        }
+        // 情况二：未配置全局密钥，用分享的种子派生；历史或异常记录的种子为空时无法签名
+        if (StrUtil.isBlank(tokenSeed)) {
+            return null;
+        }
+        return JWTSignerUtil.hs256(DigestUtil.sha256(SIGNING_KEY_DOMAIN + tokenSeed));
+    }
+
+    // ========== 多租户 ==========
+
+    @Override
+    public Long getTenantIdByShareCode(String shareCode) {
+        // 1. 匿名访问没有可信的租户：忽略租户，按编码查分享（仍排除已删除的）
+        AjShareDO share = StrUtil.isEmpty(shareCode) ? null
+                : TenantUtils.executeIgnore(() -> shareMapper.selectByCode(shareCode));
+
+        // 2. 按分享记录的租户校验租户可用
+        return validateShareTenant(share != null ? share.getTenantId() : null);
+    }
+
+    @Override
+    public Long getTenantIdByAccessToken(String accessToken) {
+        // 1. 按令牌里的 shareId 精确查出分享：shareId 还没认证，只用于定位；忽略租户，仍排除已删除的
+        Long shareId = getUnverifiedShareId(accessToken);
+        AjShareDO share = shareId == null ? null : TenantUtils.executeIgnore(() -> shareMapper.selectById(shareId));
+
+        // 2. 用该分享的种子校验签名、算法、有效期：通过后才采用分享的租户
+        if (share == null || parseAccessToken(accessToken, share.getTokenSeed()) == null) {
+            throw exception(AJ_SHARE_LINK_INVALID);
+        }
+
+        // 3. 按分享记录的租户校验租户可用；切换租户后，调用方仍须 validateAccess 完整校验
+        return validateShareTenant(share.getTenantId());
+    }
+
+    /**
+     * 校验分享所属的租户可用：不存在、禁用、过期，统一抛「链接已失效」
+     */
+    private Long validateShareTenant(Long tenantId) {
+        if (tenantId == null) {
+            throw exception(AJ_SHARE_LINK_INVALID);
+        }
+        if (tenantFrameworkService != null) {
+            try {
+                tenantFrameworkService.validTenant(tenantId);
+            } catch (RuntimeException ex) {
+                throw exception(AJ_SHARE_LINK_INVALID);
+            }
+        }
+        return tenantId;
     }
 
 }
