@@ -59,7 +59,7 @@ import static org.mockito.Mockito.*;
 
 /**
  * {@link AjDataSourceServiceImpl} 的单元测试类：H2 + Mock 的 AjJdbcManager、AjHttpExecutor、DictDataApi。
- * 字典是数据源类型的唯一来源：每个用例默认 mock 字典启用全部 11 种类型（同初始化 SQL），需要时再覆盖
+ * 字典是数据源类型的唯一来源：每个用例默认 mock 字典启用全部 12 种类型（同初始化 SQL），需要时再覆盖
  *
  * @author 芋道源码
  */
@@ -976,6 +976,35 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testTestConnection_http_acceptText_readsStringLikeDataSet() {
+        // 调用：HTTP 数据源的请求头 Accept 允许文本（同 AjHttpExecutor#acceptsText，数据集取数用同一判断）
+        service.testConnection(testReq("http", httpConfig("http://api.example.com/text", "GET",
+                "{\"accept\":\"text/html\"}", "")));
+
+        // 断言：按 String 接收响应体，不按 Object 接收
+        verify(httpExecutor).execute(eq("http://api.example.com/text"), eq("GET"),
+                eq(Collections.singletonMap("accept", "text/html")), eq(""), eq(String.class));
+        verify(httpExecutor, never()).execute(any(), any(), any(), any());
+    }
+
+    @Test
+    public void testTestConnection_acceptNotTextOrElasticsearch_keepsObjectResponse() {
+        // 调用：Accept 为 q=0 的 text、application/json 的 HTTP 数据源；Accept 为 text 的 Elasticsearch SQL 数据源
+        service.testConnection(testReq("http", httpConfig("http://api.example.com/a", "GET",
+                "{\"Accept\":\"text/html;q=0, application/json\"}", "")));
+        service.testConnection(testReq("http", httpConfig("http://api.example.com/b", "GET",
+                "{\"Accept\":\"application/json\"}", "")));
+        service.testConnection(testReq("elasticsearch_sql", httpConfig("http://api.example.com/_sql", "POST",
+                "{\"Accept\":\"text/plain\"}", "{\"query\":\"select 1\"}")));
+
+        // 断言：都同源按 Object 接收
+        verify(httpExecutor).execute(eq("http://api.example.com/a"), eq("GET"), any(), eq(""));
+        verify(httpExecutor).execute(eq("http://api.example.com/b"), eq("GET"), any(), eq(""));
+        verify(httpExecutor).execute(eq("http://api.example.com/_sql"), eq("POST"), any(), eq("{\"query\":\"select 1\"}"));
+        verify(httpExecutor, never()).execute(any(), any(), any(), any(), eq(String.class));
+    }
+
+    @Test
     public void testParseHeaders() {
         // 调用，并断言
         // 空串、null 文本：没有请求头
@@ -1112,7 +1141,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
     }
 
     /**
-     * 模拟初始化 SQL 的字典：11 种类型全部启用，名称、顺序与枚举一致（见 AjDataSourceTypeDictSeedTest）
+     * 模拟初始化 SQL 的字典：12 种类型全部启用，名称、顺序与枚举一致（见 AjDataSourceTypeDictSeedTest）
      */
     /**
      * 全部枚举类型的编码，用于 {@link AjDataSourceService#getDataSourceList(Integer, java.util.Collection)}
@@ -1131,17 +1160,32 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetDataSourceTypeList_seedDict_allTypes() {
-        // 初始化 SQL 的字典：11 种类型全部启用，名称、顺序取字典
+        // 初始化 SQL 的字典：12 种类型全部启用，名称、顺序取字典
         // 调用
         List<KeyValue<AjDataSourceTypeEnum, String>> list = service.getDataSourceTypeList();
 
         // 断言：类型编码、顺序、名称取字典，且读取了字典
         assertEquals(Arrays.asList("mysql", "oracle", "mssqlserver", "postgresql", "dameng", "openGauss", "Kingbase",
-                "elasticsearch_sql", "kudu_impala", "jdbc", "http"), types(list));
+                "elasticsearch_sql", "kudu_impala", "jdbc", "http", "tdengine"), types(list));
         assertEquals("达梦", list.get(4).getValue());
         assertEquals("人大金仓", list.get(6).getValue());
         assertEquals("kudu impala", list.get(8).getValue());
+        assertEquals("TDengine", list.get(11).getValue());
         verify(dictDataApi).getDictDataList(AJ_DATA_SOURCE_TYPE);
+    }
+
+    @Test
+    public void testTdengineType_jdbcFamilyWithWebSocketDefaultForm() {
+        // 调用
+        AjDataSourceTypeEnum type = AjDataSourceTypeEnum.of("tdengine");
+
+        // 断言：走 JDBC 连接方式；连接表单默认 WebSocket 驱动、taosAdapter 的 6041 端口
+        assertSame(AjDataSourceTypeEnum.TDENGINE, type);
+        assertTrue(type.isJdbc());
+        assertEquals(Arrays.asList("driverName", "jdbcUrl", "username", "password"),
+                type.getFormItems().stream().map(AjDataSourceTypeEnum.FormItem::getLabel).collect(Collectors.toList()));
+        assertEquals("com.taosdata.jdbc.ws.WebSocketDriver", type.getFormItems().get(0).getValue());
+        assertEquals("jdbc:TAOS-WS://127.0.0.1:6041/数据库名", type.getFormItems().get(1).getValue());
     }
 
     @Test

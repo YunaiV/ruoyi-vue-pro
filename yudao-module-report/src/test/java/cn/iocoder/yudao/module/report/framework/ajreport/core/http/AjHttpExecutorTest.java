@@ -198,6 +198,13 @@ public class AjHttpExecutorTest {
                 case "/noContentType":
                     respond(exchange, 200, null, "{\"a\":1}".getBytes(StandardCharsets.UTF_8));
                     break;
+                case "/textHtmlJson": // 内容是 JSON 数组，但 Content-Type 是 text/html；记下请求头
+                    lastHeaders.set(exchange.getRequestHeaders());
+                    respond(exchange, 200, "text/html;charset=UTF-8", "[{\"a\":\"中\"},{\"a\":2}]".getBytes(StandardCharsets.UTF_8));
+                    break;
+                case "/loginPage": // 登录页
+                    respond(exchange, 200, "text/html", "<html><body>login</body></html>".getBytes(StandardCharsets.UTF_8));
+                    break;
                 case "/noContentTypeEmpty":
                     respond(exchange, 200, null, new byte[0]);
                     break;
@@ -472,6 +479,51 @@ public class AjHttpExecutorTest {
         assertNull(executor.execute(base + "/jsonNull", "GET", null, null));
         // 同源 Elasticsearch SQL 按 JSONObject 接收
         assertEquals(1, executor.execute(base + "/plusJson", "GET", null, null, JSONObject.class).getIntValue("a"));
+    }
+
+    @Test
+    public void testResponse_stringType_readsAnyContentType() {
+        // 调用：按 String 接收（HTTP 数据集的请求头 Accept 含 text 时这样取），text/plain、没有 Content-Type 的 JSON 内容原样返回
+        assertEquals("{\"a\":1}", executor.execute(base + "/textJson", "GET", null, null, String.class));
+        assertEquals("{\"a\":1}", executor.execute(base + "/noContentType", "GET", null, null, String.class));
+    }
+
+    @Test
+    public void testAcceptsText() {
+        // 调用，并断言：有 q 大于 0 的 text 类型才允许，请求头名称不区分大小写
+        assertTrue(AjHttpExecutor.acceptsText(Collections.singletonMap("Accept", "text/html")));
+        assertTrue(AjHttpExecutor.acceptsText(Collections.singletonMap("accept", "TEXT/PLAIN; charset=UTF-8")));
+        assertTrue(AjHttpExecutor.acceptsText(Collections.singletonMap("Accept", "application/json, text/plain;q=0.5, */*")));
+        assertTrue(AjHttpExecutor.acceptsText(Collections.singletonMap("Accept", "text/*")));
+        // 调用，并断言：没有 Accept、非 text 类型、*/*、名称或子类型里含 text 的、q=0 的都不允许
+        assertFalse(AjHttpExecutor.acceptsText(null));
+        assertFalse(AjHttpExecutor.acceptsText(Collections.emptyMap()));
+        assertFalse(AjHttpExecutor.acceptsText(Collections.singletonMap("Accept", "")));
+        assertFalse(AjHttpExecutor.acceptsText(Collections.singletonMap("X-Accept", "text/html")));
+        assertFalse(AjHttpExecutor.acceptsText(Collections.singletonMap("Accept", "application/json")));
+        assertFalse(AjHttpExecutor.acceptsText(Collections.singletonMap("Accept", "*/*")));
+        assertFalse(AjHttpExecutor.acceptsText(Collections.singletonMap("Accept", "application/x-text")));
+        assertFalse(AjHttpExecutor.acceptsText(Collections.singletonMap("Accept", "textual/html")));
+        assertFalse(AjHttpExecutor.acceptsText(Collections.singletonMap("Accept", "text/html;q=0")));
+        assertFalse(AjHttpExecutor.acceptsText(Collections.singletonMap("Accept", "text/html;q=0.0, application/json")));
+        // 调用，并断言：Accept 不合法同没有设置
+        assertFalse(AjHttpExecutor.acceptsText(Collections.singletonMap("Accept", "text")));
+        assertFalse(AjHttpExecutor.acceptsText(Collections.singletonMap("Accept", "text/html;q=abc")));
+    }
+
+    @Test
+    public void testAcceptText_textHtmlJson_readAsStringWithSameHeaders() {
+        // 准备参数：数据集取数、数据源测试连接用的同一份请求头
+        Map<String, String> headers = Collections.singletonMap("Accept", "text/html");
+        assertTrue(AjHttpExecutor.acceptsText(headers));
+
+        // 调用：允许文本时按 String 接收；断言：text/html 返回的 JSON 原样取到（UTF-8 解码），Accept 原样发出
+        assertEquals("[{\"a\":\"中\"},{\"a\":2}]", executor.execute(base + "/textHtmlJson", "GET", headers, null, String.class));
+        assertEquals("text/html", lastHeaders.get().getFirst("Accept"));
+        // 调用：登录页按 String 也能读到（是否 JSON 由数据集解析判断）
+        assertEquals("<html><body>login</body></html>", executor.execute(base + "/loginPage", "GET", headers, null, String.class));
+        // 调用，并断言：同一接口不允许文本时（同源按 Object 接收）无法转换
+        assertServiceExceptionCode(() -> executor.execute(base + "/textHtmlJson", "GET", null, null), AJ_DATA_SOURCE_CONNECTION_FAILED);
     }
 
     @Test

@@ -2468,7 +2468,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         // mock 数据：创建数据集 p5
         createDataSet(sqlReq("p5", "select id from biz_order order by id"));
         // 准备参数：MySQL、PostgreSQL、Oracle 之外的关系型数据源（PostgreSQL、Oracle 分页见本类的 ProTest）
-        String[] types = {"mssqlserver", "dameng", "openGauss", "Kingbase", "kudu_impala", "jdbc"};
+        String[] types = {"mssqlserver", "dameng", "openGauss", "Kingbase", "kudu_impala", "jdbc", "tdengine"};
 
         // 调用，并断言异常：带分页参数抛错，且不执行任何查询
         for (String type : types) {
@@ -2744,6 +2744,65 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         // HTTP 数据集不需要数据源
         verifyNoInteractions(dataSourceService);
         verify(jdbcManager, never()).query(any(), any(), any(BoundSql.class));
+    }
+
+    @Test
+    public void testGetData_httpDataSet_acceptText_readsBodyAsText() {
+        // mock 数据：请求头 accept（小写）为 text/html 的 HTTP 数据集，接口按 text/html 返回 JSON 文本
+        createDataSet(httpReq("ht", httpConfig("http://api.example.com/text", "GET", "{\"accept\":\"TEXT/HTML\"}", "")));
+        // mock 方法：按 String 接收时返回 JSON 数组文本
+        when(httpExecutor.execute(anyString(), anyString(), any(), any(), eq(String.class))).thenReturn(" [{\"a\":1},{\"a\":2}] ");
+
+        // 调用
+        PageResult<JSONObject> result = dataSetService.getDataSetDataPage("ht", null);
+
+        // 断言：按文本接收，文本按 JSON 解析成两行；不走按 Object 接收的请求
+        assertEquals(2, result.getList().size());
+        assertEquals(2, result.getList().get(1).getIntValue("a"));
+        verify(httpExecutor).execute(eq("http://api.example.com/text"), eq("GET"), any(), eq("{}"), eq(String.class));
+        verify(httpExecutor, never()).execute(anyString(), anyString(), any(), any());
+
+        // mock 方法，调用，并断言：不是完整 JSON 的响应体（登录页、截断的对象与数组、多余内容）按解析失败，不成为空行
+        for (String body : new String[]{"<html><body>login</body></html>", "{\"a\":1", "[{\"a\":1},{\"a\":2}",
+                "[{\"a\":1}]<html>", "abc"}) {
+            when(httpExecutor.execute(anyString(), anyString(), any(), any(), eq(String.class))).thenReturn(body);
+            assertServiceExceptionCode(() -> dataSetService.getDataSetDataPage("ht", null), AJ_DATA_SET_RESULT_PARSE_FAILED);
+        }
+    }
+
+    @Test
+    public void testParseHttpText_validJsonSameAsObjectResponse() {
+        // 调用，并断言：对象一行，对象数组每个元素一行
+        assertEquals(Collections.singletonList(JSON.parseObject("{\"a\":1}")), AjDataSetServiceImpl.parseHttpText(" {\"a\":1} "));
+        assertEquals(2, AjDataSetServiceImpl.parseHttpText("[{\"a\":1},{\"a\":2}]").size());
+        assertTrue(AjDataSetServiceImpl.parseHttpText("[]").isEmpty());
+        // 调用，并断言：字符串、数字、布尔、null，以及空响应体（null、空串、空白）：同按 Object 接收，一个空对象
+        for (String text : new String[]{"\"abc\"", "123", "true", "null", null, "", "  \r\n"}) {
+            assertEquals(Collections.singletonList(new JSONObject()), AjDataSetServiceImpl.parseHttpText(text), String.valueOf(text));
+        }
+        // 调用，并断言：数组元素不是对象，同 parseHttpResult 按解析失败
+        assertServiceExceptionCode(() -> AjDataSetServiceImpl.parseHttpText("[1,2]"), AJ_DATA_SET_RESULT_PARSE_FAILED);
+    }
+
+    @Test
+    public void testGetData_httpDataSet_acceptNotText_keepsObjectResponse() {
+        // 请求头 Accept 为非 text 类型、*/*、名称里含 text、q=0 的 text：都同源按 Object 接收
+        String[] accepts = {"application/json", "*/*", "application/x-text", "text/html;q=0, application/json"};
+        for (int i = 0; i < accepts.length; i++) {
+            // mock 数据：HTTP 数据集
+            String code = "hj" + i;
+            createDataSet(httpReq(code, httpConfig("http://api.example.com/json", "GET",
+                    "{\"Accept\":\"" + accepts[i] + "\"}", "")));
+            // mock 方法：按 Object 接收时返回一个对象
+            when(httpExecutor.execute(anyString(), anyString(), any(), any())).thenReturn(jsonBody("{\"k\":\"v\"}"));
+
+            // 调用
+            PageResult<JSONObject> result = dataSetService.getDataSetDataPage(code, null);
+
+            // 断言：按 Object 接收，不按文本接收
+            assertEquals("v", result.getList().get(0).getString("k"), accepts[i]);
+        }
+        verify(httpExecutor, never()).execute(anyString(), anyString(), any(), any(), eq(String.class));
     }
 
     @SuppressWarnings("unchecked")

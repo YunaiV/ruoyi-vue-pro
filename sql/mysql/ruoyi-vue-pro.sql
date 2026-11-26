@@ -2628,6 +2628,7 @@ INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `st
 INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (3045, 2, '1天', '1', 'report_aj_share_valid_days', 0, '', '', '', '1', '2026-11-25 00:00:00', '1', '2026-11-25 00:00:00', b'0');
 INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (3046, 3, '7天', '7', 'report_aj_share_valid_days', 0, '', '', '', '1', '2026-11-25 00:00:00', '1', '2026-11-25 00:00:00', b'0');
 INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (3047, 4, '30天', '30', 'report_aj_share_valid_days', 0, '', '', '', '1', '2026-11-25 00:00:00', '1', '2026-11-25 00:00:00', b'0');
+INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (3048, 35, 'TDengine', 'tdengine', 'report_aj_data_source_type', 0, '', '', '', '1', '2026-11-26 00:00:00', '1', '2026-11-26 00:00:00', b'0');
 COMMIT;
 
 -- ----------------------------

@@ -16,6 +16,7 @@ import org.apache.poi.util.IOUtils;
 import org.apache.poi.xssf.usermodel.XSSFCellStyle;
 import org.apache.poi.xssf.usermodel.XSSFColor;
 import org.apache.poi.xssf.usermodel.XSSFFont;
+import org.apache.poi.xssf.usermodel.XSSFRichTextString;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 import java.io.ByteArrayOutputStream;
@@ -46,6 +47,9 @@ import static cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjLuc
  * 6. 设置强制重算公式，并按展开后的数据重算公式单元格的缓存值（源都不做）；预览、xlsx、PDF 共用这一条计算路径，
  *    无法解析、无法计算的公式统一显示 {@link #FORMULA_FAILED_ERROR}，见 {@link #evaluateFormulas}、{@link #recalculateFormulas}
  *    为什么不对齐？公式引用的是展开后的单元格，不重算时缓存值与数据不一致，不重新计算的读取方会看到错误结果
+ * 7. 富文本（ct.s）在 v.v 缺省、为 null 或空白时写入全部段落拼成的文字，各段保留自己的字体；不改写单元格 JSON 的 v.v
+ *    （源只在没有 v.v 键时取第一段文字，并写回 v.v）
+ *    为什么不对齐？源丢掉后续段落；预览重算公式时会把截断的文字写进返回给前端的 JSON，公式（如 LEN）按截断的文字计算
  *
  * @author 芋道源码
  */
@@ -420,7 +424,7 @@ public final class AjXlsExportUtil {
             }
         }
         // 值与值格式（ct）
-        setValueAndFormat(cell, spec, v);
+        setValueAndFormat(ctx, cell, spec, v);
         // 字体
         setFont(spec, v);
         // bg 背景颜色
@@ -502,18 +506,13 @@ public final class AjXlsExportUtil {
     /**
      * 设置单元格的值与值格式（ct.fa、ct.t）：t 取值 s 字符串、d 日期、b 逻辑、n 数值、u/g 常规、e 错误
      */
-    private static void setValueAndFormat(Cell cell, StyleSpec spec, JSONObject v) {
-        // 1. 没有 v 的富文本：取第一段文字作为值，并自动换行
-        if (!v.containsKey(KEY_VALUE) && v.get("ct") instanceof Map) {
-            // 处理 ct.s 形式的富文本：{"ct":{"s":[{"v":"文本"}],"t":"inlineStr","fa":"General"}}
-            JSONObject ct = v.getJSONObject("ct");
-            if (ct.get("s") instanceof List && !((List<?>) ct.get("s")).isEmpty()) {
-                JSONObject first = toJson(((List<?>) ct.get("s")).get(0));
-                if (first != null && first.get(KEY_VALUE) instanceof String) {
-                    v.put(KEY_VALUE, first.get(KEY_VALUE));
-                    spec.wrap = true;
-                }
-            }
+    private static void setValueAndFormat(Context ctx, Cell cell, StyleSpec spec, JSONObject v) {
+        // 1. 没有值的富文本：写入 ct.s 各段拼成的完整文字，并自动换行，见类注释的差异 7
+        List<JSONObject> runs = getInlineRuns(v);
+        if (!runs.isEmpty()) {
+            cell.setCellValue(buildRichText(ctx, v, runs));
+            spec.wrap = true;
+            return;
         }
         // 2. 没有值格式（ct.fa、ct.t）：按值本身的类型写入
         boolean hasValue = v.containsKey(KEY_VALUE);
@@ -586,6 +585,57 @@ public final class AjXlsExportUtil {
                 }
                 break;
         }
+    }
+
+    /**
+     * 获取富文本的各段：只在 v.v 缺省、为 null 或空白时取 ct.s（形如 {"ct":{"s":[{"v":"文本","bl":1}],"t":"inlineStr"}}），
+     * 跳过不是对象的段
+     *
+     * @return 各段；有值或不是富文本时为空列表
+     */
+    private static List<JSONObject> getInlineRuns(JSONObject v) {
+        Object ct = v.get(KEY_CELL_TYPE);
+        Object inline = ct instanceof Map ? ((Map<?, ?>) ct).get(KEY_INLINE_STRINGS) : null;
+        if (!(inline instanceof List) || !AjExcelSheetExpander.isBlank(v.getString(KEY_VALUE))) {
+            return Collections.emptyList();
+        }
+        List<JSONObject> runs = new ArrayList<>();
+        for (Object item : (List<?>) inline) {
+            JSONObject run = toJson(item);
+            if (run != null) {
+                runs.add(run);
+            }
+        }
+        return runs;
+    }
+
+    /**
+     * 富文本各段拼成的文字；各段字体按单元格字体叠加该段的 ff、fc、fs、bl、it、cl、ul，复用样式规格的字体缓存
+     */
+    private static XSSFRichTextString buildRichText(Context ctx, JSONObject v, List<JSONObject> runs) {
+        // 1. 拼接文字，记下各段的起止位置
+        StringBuilder text = new StringBuilder();
+        int[] ends = new int[runs.size()];
+        for (int i = 0; i < runs.size(); i++) {
+            Object runValue = runs.get(i).get(KEY_VALUE);
+            if (runValue != null) {
+                text.append(runValue);
+            }
+            ends[i] = text.length();
+        }
+        // 2. 各段设置字体
+        XSSFRichTextString richText = new XSSFRichTextString(text.toString());
+        int start = 0;
+        for (int i = 0; i < runs.size(); i++) {
+            if (ends[i] > start) {
+                StyleSpec runSpec = new StyleSpec();
+                setFont(runSpec, v);
+                setFont(runSpec, runs.get(i));
+                richText.applyFont(start, ends[i], ctx.getFont(runSpec));
+            }
+            start = ends[i];
+        }
+        return richText;
     }
 
     /**
@@ -1136,7 +1186,7 @@ public final class AjXlsExportUtil {
         private XSSFCellStyle createStyle(StyleSpec spec) {
             // 1. 字体、值格式
             XSSFCellStyle style = wb.createCellStyle();
-            style.setFont(fonts.computeIfAbsent(spec.fontKey(), k -> createFont(spec)));
+            style.setFont(getFont(spec));
             if (spec.customFormat != null) {
                 style.setDataFormat(dataFormat.getFormat(spec.customFormat));
             } else if (spec.builtinFormat != null) {
@@ -1186,6 +1236,13 @@ public final class AjXlsExportUtil {
                 }
             }
             return style;
+        }
+
+        /**
+         * @return 规格里字体部分对应的 POI 字体，相同字体只创建一次
+         */
+        private XSSFFont getFont(StyleSpec spec) {
+            return fonts.computeIfAbsent(spec.fontKey(), k -> createFont(spec));
         }
 
         private XSSFFont createFont(StyleSpec spec) {

@@ -185,6 +185,175 @@ public class AjExcelSheetExpanderTest {
         verify(dataSetService).getDataSetDataPage("sales", Collections.singletonMap("region", "华南"));
     }
 
+    @Test
+    public void testExpand_richTextWithoutValue_keptAsStatic() {
+        // 准备参数：只有富文本段 ct.s 的单元格（合并后换行的文字常这样存）；只有格式 ct、没有 s 的单元格
+        List<JSONObject> sheets = sheets(
+                "{\"r\":0,\"c\":0,\"v\":{\"ct\":{\"fa\":\"General\",\"t\":\"inlineStr\","
+                        + "\"s\":[{\"v\":\"第一行\\r\\n\",\"fc\":\"#ff0000\"},{\"v\":\"第二行\"}]}}}",
+                "{\"r\":1,\"c\":0,\"v\":{\"ct\":{\"fa\":\"General\",\"t\":\"inlineStr\",\"s\":[]}}}",
+                "{\"r\":2,\"c\":0,\"v\":{\"ct\":{\"fa\":\"General\",\"t\":\"g\"}}}");
+
+        // 调用
+        expander(null).expand(sheets);
+
+        // 断言：富文本单元格原样输出；空的 s、只有格式的单元格仍是空白
+        Map<String, JSONObject> cells = cells(sheets.get(0));
+        assertEquals(Collections.singletonList("0,0"), new ArrayList<>(cells.keySet()));
+        assertEquals(2, cells.get("0,0").getJSONObject("v").getJSONObject("ct").getJSONArray("s").size());
+        Mockito.verifyNoInteractions(dataSetService);
+    }
+
+    @Test
+    public void testExpand_emptyMergeStart_keepsMerge_coveredCellsDoNotOverwrite() {
+        // 准备参数：左上角为空、有边框样式的合并区域 (0,0) 2 行 2 列，三个被覆盖的格子带背景色；左边的 (0,2) 有值
+        List<JSONObject> sheets = sheets(
+                "{\"r\":0,\"c\":0,\"v\":{\"ht\":0,\"mc\":{\"r\":0,\"c\":0,\"rs\":2,\"cs\":2}}}",
+                "{\"r\":0,\"c\":1,\"v\":{\"bg\":\"#ff0000\",\"mc\":{\"r\":0,\"c\":0}}}",
+                "{\"r\":1,\"c\":0,\"v\":{\"bg\":\"#ff0000\",\"mc\":{\"r\":0,\"c\":0}}}",
+                "{\"r\":1,\"c\":1,\"v\":{\"bg\":\"#ff0000\",\"mc\":{\"r\":0,\"c\":0}}}",
+                cell(0, 2, "右侧"));
+
+        // 调用
+        expander(null).expand(sheets);
+
+        // 断言：只输出合并起始格和有值的格子；config.merge 只有完整的 0_0
+        JSONObject sheet = sheets.get(0);
+        assertEquals(new ArrayList<>(Arrays.asList("0,0", "0,2")), new ArrayList<>(cells(sheet).keySet()));
+        assertEquals(JSON.parseObject("{\"0_0\":{\"r\":0,\"c\":0,\"rs\":2,\"cs\":2}}"),
+                sheet.getJSONObject("config").getJSONObject("merge"));
+    }
+
+    @Test
+    public void testExpand_coveredCellsWithHiddenValue_keepMergeStart() {
+        // 准备参数：第 0、1 列第 0 行是 3 行数据的动态单元格（两列各下移 2 行）；
+        // (1,0) 起 1 行 2 列的合并区域，被覆盖的 (1,1) 带隐藏值、显示文本、背景色和格式；
+        // (3,0) 起 2 行 1 列的合并区域，被覆盖的 (4,0) 带隐藏的占位符并勾选了自动扩展；(6,0) 是普通格子
+        List<JSONObject> sheets = sheets(
+                cell(0, 0, "#{sales.name}"),
+                cell(0, 1, "#{sales.name}"),
+                "{\"r\":1,\"c\":0,\"v\":{\"v\":\"合计\",\"m\":\"合计\",\"mc\":{\"r\":1,\"c\":0,\"rs\":1,\"cs\":2}}}",
+                "{\"r\":1,\"c\":1,\"v\":{\"v\":\"隐藏\",\"m\":\"隐藏\",\"bg\":\"#ff0000\","
+                        + "\"ct\":{\"fa\":\"General\",\"t\":\"g\"},\"mc\":{\"r\":1,\"c\":0}}}",
+                "{\"r\":3,\"c\":0,\"v\":{\"v\":\"备注\",\"mc\":{\"r\":3,\"c\":0,\"rs\":2,\"cs\":1}}}",
+                "{\"r\":4,\"c\":0,\"v\":{\"v\":\"#{sales.name}\",\"auto\":\"1\",\"mc\":{\"r\":3,\"c\":0}}}",
+                cell(6, 0, "尾"));
+        mockData("sales", rowOf("name", "a"), rowOf("name", "b"), rowOf("name", "c"));
+
+        // 调用
+        expander(null).expand(sheets);
+
+        // 断言：config.merge 只有两个起始格，rs、cs 完整，行号随本列下移
+        JSONObject sheet = sheets.get(0);
+        assertEquals(JSON.parseObject("{\"3_0\":{\"r\":3,\"c\":0,\"rs\":1,\"cs\":2},\"5_0\":{\"r\":5,\"c\":0,\"rs\":2,\"cs\":1}}"),
+                sheet.getJSONObject("config").getJSONObject("merge"));
+        // 断言：被覆盖的格子原样输出（隐藏值、样式、格式不变），mc 指向下移后的起始格；隐藏的占位符不取数、不扩展
+        Map<String, JSONObject> cells = cells(sheet);
+        assertEquals(JSON.parseObject("{\"v\":\"隐藏\",\"m\":\"隐藏\",\"bg\":\"#ff0000\","
+                + "\"ct\":{\"fa\":\"General\",\"t\":\"g\"},\"mc\":{\"r\":3,\"c\":0}}"), cells.get("3,1").getJSONObject("v"));
+        assertEquals(JSON.parseObject("{\"v\":\"#{sales.name}\",\"auto\":\"1\",\"mc\":{\"r\":5,\"c\":0}}"),
+                cells.get("6,0").getJSONObject("v"));
+        assertEquals("尾", text(cells, 8, 0));
+        assertEquals(Arrays.asList("0,0", "1,0", "2,0", "0,1", "1,1", "2,1", "3,0", "3,1", "5,0", "6,0", "8,0"),
+                new ArrayList<>(cells.keySet()));
+        verify(dataSetService).getDataSetDataPage(eq("sales"), any());
+    }
+
+    @Test
+    public void testExpand_coveredCellWithHiddenValue_columnsExpandedDifferently() {
+        // 准备参数：第 0、2、3 列第 0 行是 3 行数据的动态单元格（下移 2 行），第 1 列第 0 行是静态格子（不下移）；
+        // 反例：(1,0) 起 1 行 2 列的合并区域，被覆盖的 (1,1) 带隐藏值，两列下移的行数不同；第 1 列的 (2,1) 是普通格子
+        // 正例：(1,2) 起 1 行 2 列的合并区域，被覆盖的 (1,3) 带隐藏值，两列下移的行数相同
+        List<JSONObject> sheets = sheets(
+                cell(0, 0, "#{sales.name}"),
+                cell(0, 1, "b1"),
+                cell(0, 2, "#{sales.name}"),
+                cell(0, 3, "#{sales.name}"),
+                "{\"r\":1,\"c\":0,\"v\":{\"v\":\"合计\",\"mc\":{\"r\":1,\"c\":0,\"rs\":1,\"cs\":2}}}",
+                "{\"r\":1,\"c\":1,\"v\":{\"v\":\"隐藏B2\",\"bg\":\"#ff0000\",\"mc\":{\"r\":1,\"c\":0}}}",
+                "{\"r\":1,\"c\":2,\"v\":{\"v\":\"右合计\",\"mc\":{\"r\":1,\"c\":2,\"rs\":1,\"cs\":2}}}",
+                "{\"r\":1,\"c\":3,\"v\":{\"v\":\"隐藏D2\",\"ct\":{\"fa\":\"General\",\"t\":\"g\"},\"mc\":{\"r\":1,\"c\":2}}}",
+                cell(2, 1, "b3"));
+        mockData("sales", rowOf("name", "a"), rowOf("name", "b"), rowOf("name", "c"));
+
+        // 调用
+        expander(null).expand(sheets);
+
+        // 断言：两个起始格都下移到第 3 行，合并定义完整
+        JSONObject sheet = sheets.get(0);
+        assertEquals(JSON.parseObject("{\"3_0\":{\"r\":3,\"c\":0,\"rs\":1,\"cs\":2},\"3_2\":{\"r\":3,\"c\":2,\"rs\":1,\"cs\":2}}"),
+                sheet.getJSONObject("config").getJSONObject("merge"));
+        Map<String, JSONObject> cells = cells(sheet);
+        // 断言（反例）：两列下移的行数不同，隐藏的 B2 不输出（既不留在 (1,1)，也不落到 (3,1)），第 1 列的 b1、b3 原位不变
+        assertFalse(cells.containsKey("1,1"));
+        assertFalse(cells.containsKey("3,1"));
+        assertFalse(sheet.getJSONArray("celldata").toJSONString().contains("隐藏B2"));
+        assertEquals("b1", text(cells, 0, 1));
+        assertEquals("b3", text(cells, 2, 1));
+        // 断言（正例）：两列下移的行数相同，隐藏的 D2 跟着起始格下移到 (3,3)，值、格式原样，mc 指向 (3,2)
+        assertEquals(JSON.parseObject("{\"v\":\"隐藏D2\",\"ct\":{\"fa\":\"General\",\"t\":\"g\"},\"mc\":{\"r\":3,\"c\":2}}"),
+                cells.get("3,3").getJSONObject("v"));
+        assertEquals(Arrays.asList("0,0", "1,0", "2,0", "0,1", "0,2", "1,2", "2,2", "0,3", "1,3", "2,3", "3,0", "3,2", "3,3", "2,1"),
+                new ArrayList<>(cells.keySet()));
+    }
+
+    @Test
+    public void testExpand_coveredCellWithHiddenValue_verticalMerge() {
+        // 准备参数（反例）：(0,0) 起 2 行 1 列的动态合并单元格（3 行数据），被覆盖的 (1,0) 带隐藏值；
+        // (0,2) 起 2 行 1 列、勾选自动扩展的合并单元格（右侧 (0,3) 是 3 行数据的动态单元格，扩展后变成 3 行），被覆盖的 (1,2) 带隐藏值
+        // 准备参数（正例）：(0,1) 是 3 行数据的动态单元格（第 1 列下移 2 行）；(1,1) 起 2 行 1 列的静态合并区域，被覆盖的 (2,1) 带隐藏值和背景色
+        List<JSONObject> sheets = sheets(
+                "{\"r\":0,\"c\":0,\"v\":{\"v\":\"#{sales.name}\",\"mc\":{\"r\":0,\"c\":0,\"rs\":2,\"cs\":1}}}",
+                cell(0, 1, "#{sales.name}"),
+                "{\"r\":0,\"c\":2,\"v\":{\"v\":\"分组\",\"auto\":\"1\",\"mc\":{\"r\":0,\"c\":2,\"rs\":2,\"cs\":1}}}",
+                cell(0, 3, "#{sales.name}"),
+                "{\"r\":1,\"c\":0,\"v\":{\"v\":\"隐藏A2\",\"mc\":{\"r\":0,\"c\":0}}}",
+                "{\"r\":1,\"c\":1,\"v\":{\"v\":\"备注\",\"mc\":{\"r\":1,\"c\":1,\"rs\":2,\"cs\":1}}}",
+                "{\"r\":1,\"c\":2,\"v\":{\"v\":\"隐藏C2\",\"mc\":{\"r\":0,\"c\":2}}}",
+                "{\"r\":2,\"c\":1,\"v\":{\"v\":\"隐藏B3\",\"bg\":\"#00ff00\",\"mc\":{\"r\":1,\"c\":1}}}");
+        mockData("sales", rowOf("name", "a"), rowOf("name", "b"), rowOf("name", "c"));
+
+        // 调用
+        expander(null).expand(sheets);
+
+        // 断言：动态合并每行数据一个 2 行区域，自动扩展的区域变成 3 行，静态合并区域下移 2 行
+        JSONObject sheet = sheets.get(0);
+        assertEquals(JSON.parseObject("{\"0_0\":{\"r\":0,\"c\":0,\"rs\":2,\"cs\":1},\"2_0\":{\"r\":2,\"c\":0,\"rs\":2,\"cs\":1},"
+                        + "\"4_0\":{\"r\":4,\"c\":0,\"rs\":2,\"cs\":1},\"0_2\":{\"r\":0,\"c\":2,\"rs\":3,\"cs\":1},"
+                        + "\"3_1\":{\"r\":3,\"c\":1,\"rs\":2,\"cs\":1}}"),
+                sheet.getJSONObject("config").getJSONObject("merge"));
+        // 断言（反例）：起始格是动态、自动扩展的（区域形状已变、本列已按起始格扩展），隐藏的 A2、C2 不输出
+        String output = sheet.getJSONArray("celldata").toJSONString();
+        assertFalse(output.contains("隐藏A2"), output);
+        assertFalse(output.contains("隐藏C2"), output);
+        // 断言（正例）：静态合并的起始格下移到 (3,1)，隐藏的 B3 跟着下移到 (4,1)，值、背景色原样，mc 指向 (3,1)
+        Map<String, JSONObject> cells = cells(sheet);
+        assertEquals("备注", text(cells, 3, 1));
+        assertEquals(JSON.parseObject("{\"v\":\"隐藏B3\",\"bg\":\"#00ff00\",\"mc\":{\"r\":3,\"c\":1}}"),
+                cells.get("4,1").getJSONObject("v"));
+        assertEquals(Arrays.asList("0,0", "2,0", "4,0", "0,1", "1,1", "2,1", "0,2", "0,3", "1,3", "2,3", "3,1", "4,1"),
+                new ArrayList<>(cells.keySet()));
+    }
+
+    @Test
+    public void testExpand_styledCellWithoutValue_ignoresAuto() {
+        // 准备参数：无值、有背景色、勾选了自动扩展的 (0,0)，右侧是 3 行数据的动态单元格
+        List<JSONObject> sheets = sheets(
+                "{\"r\":0,\"c\":0,\"v\":{\"bg\":\"#ff0000\",\"auto\":\"1\"}}",
+                cell(0, 1, "#{sales.name}"));
+        mockData("sales", rowOf("name", "a"), rowOf("name", "b"), rowOf("name", "c"));
+
+        // 调用
+        expander(null).expand(sheets);
+
+        // 断言：无值的单元格按普通静态单元格输出，不向下合并
+        JSONObject sheet = sheets.get(0);
+        Map<String, JSONObject> cells = cells(sheet);
+        assertFalse(cells.get("0,0").getJSONObject("v").containsKey("mc"));
+        assertTrue(sheet.getJSONObject("config").getJSONObject("merge").isEmpty());
+        assertEquals("c", text(cells, 2, 1));
+    }
+
     static String resource(String name) {
         try (java.io.InputStream in = AjExcelSheetExpanderTest.class.getResourceAsStream("/ajreport/excel/" + name)) {
             assertNotNull(in, name);

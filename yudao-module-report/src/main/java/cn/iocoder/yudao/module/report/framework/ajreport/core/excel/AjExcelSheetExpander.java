@@ -34,6 +34,14 @@ import static cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjLuc
  *    为什么不对齐？源在占位符不合法时抛 NPE，整张报表打不开；「不被允许」是匿名分享只取 set_codes 里登记过的数据集，对齐就会越权取数
  * 2. 缺少 config 时创建；缺少 config.merge 而展开出了合并单元格时创建 merge；缺少行号、列号的单元格丢弃
  *    为什么不对齐？源缺少 config、或缺少 merge 却有合并单元格时抛 NPE；非空白单元格缺少行号时抛 NPE，缺少列号时输出没有列号的单元格
+ * 3. v.v 为空、但有样式（背景色、字体等）、富文本段（ct.s）、公式，或是合并区域起始格（mc 带 rs）的单元格，按静态单元格输出，
+ *    位置随本列的扩展下移，合并信息照常登记；不参与自动扩展（auto 不生效）
+ *    为什么不对齐？源把它们当空白丢弃：只设背景色的格子、只有富文本段的格子在预览和导出里消失，左上角为空的合并区域失去合并
+ * 4. 合并区域里被覆盖、但仍带隐藏值的格子（mc 只有 r、c）：不登记到 config.merge，隐藏的占位符不取数、auto 不生效；
+ *    只在起始格按静态合并原样输出、本格仍在区域内、两者下移的行数相同时，跟着起始格原样输出（mc 指向起始格的新位置），
+ *    否则不输出，同没有值的被覆盖格（起始格是动态、自动扩展的，或两列扩展的行数不同，区域形状无法确定）
+ *    为什么不对齐？源把它只有 r、c 的 mc 登记到 config.merge，覆盖起始格的合并定义（丢掉 rs、cs），合并区域失效；
+ *    源按本格所在列下移，与起始格所在列扩展的行数不同时，隐藏值落在合并区域外，可能覆盖其他单元格
  *
  * @author 芋道源码
  */
@@ -67,6 +75,10 @@ public class AjExcelSheetExpander {
      * 本次展开取到的数据集数据，key 为数据集编码
      */
     private final Map<String, PageResult<JSONObject>> setMap = new LinkedHashMap<>();
+    /**
+     * 当前工作表已按静态合并输出的起始格：key 为原位置 "r,c"，value 为输出后的 mc（行号已下移）；每个工作表开始时清空
+     */
+    private final Map<String, JSONObject> staticMergeStarts = new HashMap<>();
 
     /**
      * 展开全部工作表（原地修改）
@@ -126,6 +138,7 @@ public class AjExcelSheetExpander {
 
         // 3. 逐个展开单元格；缺少行号、列号的单元格丢弃
         Map<Integer, Integer> colAddCntMap = new HashMap<>(); // 每一列已经动态扩展的行数
+        staticMergeStarts.clear();
         for (JSONObject cellObj : cellData) {
             if (cellObj.getInteger(KEY_ROW) == null || cellObj.getInteger(KEY_COLUMN) == null) {
                 continue;
@@ -150,6 +163,11 @@ public class AjExcelSheetExpander {
         // 此列已经动态增加的行数，默认 0 行
         int cnt = colAddCntMap.getOrDefault(c, 0);
         AjExcelCellTypeEnum cellType = getCellType(cellObj);
+        // 合并区域里被覆盖、仍带隐藏值的格子：跟着起始格输出，见类注释的差异 4
+        if (cellType == AjExcelCellTypeEnum.STATIC_MERGE && !isMergeStart(cellObj.getJSONObject(KEY_VALUE))) {
+            handleCoveredCell(cellObj, cellStr, cnt, r, c, output);
+            return;
+        }
         switch (cellType) {
             case BLANK:
                 // 空白单元格不处理
@@ -266,6 +284,10 @@ public class AjExcelSheetExpander {
             default:
                 // STATIC、STATIC_MERGE：不扩展，只需要初始化位置
                 initCellPosition(addCell, cnt, merge);
+                // 记下静态合并起始格的原位置，被覆盖的格子据此跟着下移
+                if (cellType == AjExcelCellTypeEnum.STATIC_MERGE) {
+                    staticMergeStarts.put(r + "," + c, addCell.getJSONObject(KEY_VALUE).getJSONObject(KEY_MERGE_CELL));
+                }
                 break;
         }
         output.add(addCell);
@@ -283,6 +305,38 @@ public class AjExcelSheetExpander {
             mc.put(KEY_ROW, addCell.getInteger(KEY_ROW));
             merge.put(mc.getInteger(KEY_ROW) + "_" + mc.getString(KEY_COLUMN), mc);
         }
+    }
+
+    // ========== 被覆盖的格子 ==========
+
+    /**
+     * 输出合并区域里被覆盖、仍带隐藏值的格子，见类注释的差异 4：只在起始格已按静态合并原样输出（区域不变）、本格仍在该区域内、
+     * 且本格所在列与起始格下移的行数相同时，跟着起始格下移，mc 指向起始格的新位置。
+     * 其他情况不输出，同没有值的被覆盖格：起始格不存在或在本格之后、是动态或自动扩展的（区域形状已变），或两列扩展的行数不同
+     *
+     * @param cnt 本格所在列已经动态增加的行数
+     */
+    private void handleCoveredCell(JSONObject cellObj, String cellStr, int cnt, int r, int c, JSONArray output) {
+        // 1. 找到已输出的静态合并起始格
+        JSONObject mc = cellObj.getJSONObject(KEY_VALUE).getJSONObject(KEY_MERGE_CELL);
+        Integer startRow = mc.getInteger(KEY_ROW);
+        Integer startColumn = mc.getInteger(KEY_COLUMN);
+        JSONObject startMc = startRow == null || startColumn == null ? null : staticMergeStarts.get(startRow + "," + startColumn);
+        if (startMc == null) {
+            return;
+        }
+        // 2. 本格仍在起始格的区域内，且与起始格下移的行数相同
+        int rs = getInt(startMc, KEY_ROW_SPAN, 1);
+        int cs = getInt(startMc, KEY_COLUMN_SPAN, 1);
+        if (r < startRow || r >= startRow + rs || c < startColumn || c >= startColumn + cs
+                || startMc.getIntValue(KEY_ROW) - startRow != cnt) {
+            return;
+        }
+        // 3. 跟着起始格下移输出
+        JSONObject addCell = JSON.parseObject(cellStr);
+        addCell.put(KEY_ROW, r + cnt);
+        addCell.getJSONObject(KEY_VALUE).getJSONObject(KEY_MERGE_CELL).put(KEY_ROW, startMc.getIntValue(KEY_ROW));
+        output.add(addCell);
     }
 
     /**
@@ -356,10 +410,11 @@ public class AjExcelSheetExpander {
 
     /**
      * 判断单元格类型，同源：
-     * 1. 没有值对象或 v.v 为空：空白
-     * 2. 文本里有 #{ 和 }：动态（有 mc 时为动态合并）
-     * 3. auto 为 1（设计器勾选了自动扩展）：静态扩展（有 mc 时为静态合并扩展）
-     * 4. 其他：静态（有 mc 时为静态合并）
+     * 1. 没有值对象或 v.v 为空：空白；但有样式、富文本段、公式或是合并起始格的，为静态（合并起始格为静态合并），见类注释的差异 3
+     * 2. 合并区域里被覆盖、仍带隐藏值的格子：静态合并，见类注释的差异 4
+     * 3. 文本里有 #{ 和 }：动态（有 mc 时为动态合并）
+     * 4. auto 为 1（设计器勾选了自动扩展）：静态扩展（有 mc 时为静态合并扩展）
+     * 5. 其他：静态（有 mc 时为静态合并）
      */
     AjExcelCellTypeEnum getCellType(JSONObject cellObject) {
         JSONObject value = cellObject.get(KEY_VALUE) instanceof Map ? cellObject.getJSONObject(KEY_VALUE) : null;
@@ -375,6 +430,10 @@ public class AjExcelSheetExpander {
         String text = value.getString(KEY_VALUE);
         boolean auto = FLAG_TRUE.equals(value.getString(KEY_AUTO));
         boolean merged = value.get(KEY_MERGE_CELL) instanceof Map;
+        // 合并区域里被覆盖、仍带隐藏值的格子：不取数、不自动扩展，由 handleCoveredCell 决定是否跟着起始格输出，见类注释的差异 4
+        if (merged && !isMergeStart(value)) {
+            return AjExcelCellTypeEnum.STATIC_MERGE;
+        }
         if (text.contains(PLACEHOLDER_START) && text.contains(PLACEHOLDER_END)) {
             return merged ? AjExcelCellTypeEnum.DYNAMIC_MERGE : AjExcelCellTypeEnum.DYNAMIC;
         }

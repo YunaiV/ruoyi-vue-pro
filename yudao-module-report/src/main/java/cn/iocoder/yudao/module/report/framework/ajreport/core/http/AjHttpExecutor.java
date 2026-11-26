@@ -255,6 +255,34 @@ public class AjHttpExecutor {
     }
 
     /**
+     * 请求头 Accept（名称不区分大小写）是否允许文本：其中有 text 类型（如 text/html、text/plain、text/*）且 q 大于 0 的媒体类型。
+     * 允许时 HTTP 数据集取数、HTTP 数据源测试连接都按 String 接收响应体，不看响应的 Content-Type（参考上游 AJ-Report PR !118）；
+     * 不允许时同源，只认 JSON 响应。*&#47;* 等非 text 类型、q=0、Accept 不合法都按不允许
+     *
+     * @param headers 参数替换之后的请求头，可为 null
+     */
+    public static boolean acceptsText(Map<String, String> headers) {
+        if (headers == null) {
+            return false;
+        }
+        for (Map.Entry<String, String> entry : headers.entrySet()) {
+            if (!HttpHeaders.ACCEPT.equalsIgnoreCase(entry.getKey()) || StrUtil.isBlank(entry.getValue())) {
+                continue;
+            }
+            try {
+                for (MediaType mediaType : MediaType.parseMediaTypes(entry.getValue())) {
+                    if ("text".equalsIgnoreCase(mediaType.getType()) && mediaType.getQualityValue() > 0) {
+                        return true;
+                    }
+                }
+            } catch (IllegalArgumentException ex) { // InvalidMediaTypeException：Accept 不合法，同没有设置
+                log.debug("[acceptsText][Accept({}) 不合法：{}]", entry.getValue(), ex.getMessage());
+            }
+        }
+        return false;
+    }
+
+    /**
      * 请求头：调用方的优先，名称为空的不发送，值为 null 的按空串；Content-Type 只随请求体发送，空白同没有设置；
      * 再补上调用方没传的默认请求头。Accept 由 RestTemplate 按响应类型设置，调用方传了时以调用方为准
      */

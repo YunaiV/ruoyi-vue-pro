@@ -89,6 +89,9 @@ import static cn.iocoder.yudao.module.report.enums.LogRecordConstants.*;
  *    保存、测试预览同样校验，见 {@link #validateScriptUnchanged}。
  *    HTTP、Elasticsearch SQL 的请求仍按源文本替换
  *    为什么不对齐？后台预览和匿名分享取数都会把访问者传来的参数值带进 SQL，文本替换可以改变语句结构（上游跟进 UP-01）
+ * 7. HTTP 请求头 Accept 允许文本（text/html、text/plain 等，q 大于 0）时按文本接收响应体，须是完整的 JSON（源只认 JSON 类型的响应），
+ *    见 {@link AjHttpExecutor#acceptsText}、{@link #parseHttpText}
+ *    为什么不对齐？部分接口以 text/html、text/plain 返回 JSON（上游 PR !118、!119）；只在配置了这样的 Accept 时生效，其余同源
  *
  * @author 芋道源码
  */
@@ -1150,13 +1153,36 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         String requestBody = resolveParams(context, body);
         String url = resolveParams(context, StrUtil.trim(apiUrl));
         Map<String, String> headers = parseHeaders(resolveParams(context, header));
-        // 3. 发出请求，解析结果：同源 Elasticsearch SQL 按 JSONObject 接收；HTTP 按 Object 接收，再转成 JSON 文本解析
+        // 3. 发出请求，解析结果：同源 Elasticsearch SQL 按 JSONObject 接收；HTTP 按 Object 接收，再转成 JSON 文本解析。
+        //    请求头 Accept 允许文本时（如接口按 text/html、text/plain 返回 JSON），按文本接收响应体，须是完整的 JSON
         if (elastic) {
             result.setList(parseElasticsearchResult(httpExecutor.execute(url, method, headers, requestBody, JSONObject.class)));
+        } else if (AjHttpExecutor.acceptsText(headers)) {
+            result.setList(parseHttpText(httpExecutor.execute(url, method, headers, requestBody, String.class)));
         } else {
             result.setList(parseHttpResult(JSON.toJSONString(httpExecutor.execute(url, method, headers, requestBody))));
         }
         return result;
+    }
+
+    /**
+     * 按文本接收的响应体（请求头 Accept 允许文本时，见 {@link AjHttpExecutor#acceptsText}）的解析：须是完整的 JSON，
+     * 之后同 {@link #parseHttpResult}：对象一行、对象数组每个元素一行，字符串、数字、布尔、null 与空响应体是一个空对象。
+     * 不是 JSON（如 text/html 的登录页）、被截断、后面还有多余内容的，按解析失败，不当作一个空对象
+     *
+     * @param text 响应体，可为 null
+     * @return 数据行
+     */
+    static List<JSONObject> parseHttpText(String text) {
+        String json = StrUtil.trim(text);
+        if (StrUtil.isNotEmpty(json)) {
+            try {
+                JSON.parse(json);
+            } catch (RuntimeException ex) {
+                throw exception(AJ_DATA_SET_RESULT_PARSE_FAILED, StrUtil.maxLength(ex.getMessage(), 200));
+            }
+        }
+        return parseHttpResult(json);
     }
 
     /**

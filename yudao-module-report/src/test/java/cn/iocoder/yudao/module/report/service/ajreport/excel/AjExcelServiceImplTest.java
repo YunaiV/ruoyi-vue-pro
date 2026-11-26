@@ -930,6 +930,64 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
     }
 
     /**
+     * 没有 v.v 的两段富文本合并在 A1:B1（被覆盖的 B1 带隐藏值、背景色和格式），C1 用 LEN 引用 A1
+     */
+    private static final String RICH_TEXT_FORMULA_JSON = "[{\"name\":\"富文本\",\"config\":{\"merge\":{\"0_0\":{\"r\":0,\"c\":0,\"rs\":1,\"cs\":2}}},"
+            + "\"celldata\":["
+            + "{\"r\":0,\"c\":0,\"v\":{\"ct\":{\"fa\":\"General\",\"t\":\"inlineStr\",\"s\":[{\"v\":\"富文本\",\"bl\":1},"
+            + "{\"v\":\"第二段\",\"fc\":\"#ff0000\"}]},\"mc\":{\"r\":0,\"c\":0,\"rs\":1,\"cs\":2}}},"
+            + "{\"r\":0,\"c\":1,\"v\":{\"v\":\"隐藏\",\"m\":\"隐藏\",\"bg\":\"#00ff00\",\"ct\":{\"fa\":\"General\",\"t\":\"g\"},"
+            + "\"mc\":{\"r\":0,\"c\":0}}},"
+            + "{\"r\":0,\"c\":2,\"v\":{\"v\":0,\"m\":\"0\",\"f\":\"=LEN(A1)\",\"ct\":{\"fa\":\"General\",\"t\":\"n\"}}}"
+            + "]}]";
+
+    @Test
+    public void testPreviewAndExport_richTextWithoutValue_formulaUsesFullText() throws IOException {
+        // mock 数据：保存富文本、LEN 公式的工作簿
+        insertReport(REPORT_CODE, "excel");
+        excelService.saveExcel(saveReq(REPORT_CODE, codes("sales"), "{}", RICH_TEXT_FORMULA_JSON));
+        AjPdfSystemFontFinder finder = requireSystemFont();
+        excelService.setFontFinder(finder);
+
+        // 调用：后台、匿名预览
+        AjExcelRespVO adminResp = excelService.previewExcel(previewReq(REPORT_CODE, null));
+        Map<String, JSONObject> admin = cells(adminResp);
+        Map<String, JSONObject> share = cells(excelService.previewExcelForShare(REPORT_CODE, null));
+        // 断言：LEN 按两段拼成的 6 个字计算；富文本单元格不补 v.v，两段原样；后台与匿名一致
+        assertEquals("6", admin.get("0,2").getJSONObject("v").getString("m"));
+        JSONObject a1 = admin.get("0,0").getJSONObject("v");
+        assertFalse(a1.containsKey("v"), a1.toJSONString());
+        assertEquals(JSON.parseArray("[{\"v\":\"富文本\",\"bl\":1},{\"v\":\"第二段\",\"fc\":\"#ff0000\"}]"),
+                a1.getJSONObject("ct").getJSONArray("s"));
+        // 断言：被覆盖的 B1 原样输出，合并定义完整
+        assertEquals("隐藏", admin.get("0,1").getJSONObject("v").getString("v"));
+        assertEquals(JSON.parseObject("{\"0_0\":{\"r\":0,\"c\":0,\"rs\":1,\"cs\":2}}"),
+                JSON.parseArray(adminResp.getContent()).getJSONObject(0).getJSONObject("config").getJSONObject("merge"));
+        assertEquals(admin.toString(), share.toString());
+
+        // 调用：导出 xlsx；断言：完整文字、公式缓存值、合并
+        AjExcelReqVO reqVO = previewReq(REPORT_CODE, null);
+        reqVO.setExportType("gaea_template_excel");
+        try (XSSFWorkbook wb = readXlsx(excelService.exportExcel(reqVO))) {
+            Sheet sheet = wb.getSheetAt(0);
+            assertEquals("富文本第二段", sheet.getRow(0).getCell(0).getStringCellValue());
+            assertEquals(6, sheet.getRow(0).getCell(2).getNumericCellValue());
+            assertEquals("A1:B1", sheet.getMergedRegion(0).formatAsString());
+        }
+        // 调用：导出 PDF（后台、匿名）；断言：完整文字，不含被覆盖格子的隐藏值
+        reqVO.setExportType("gaea_template_pdf");
+        try (PDDocument pdf = Loader.loadPDF(excelService.exportExcel(reqVO).getContent());
+             PDDocument sharePdf = Loader.loadPDF(excelService.exportExcelForShare(REPORT_CODE, null,
+                     "gaea_template_pdf").getContent())) {
+            String text = new PDFTextStripper().getText(pdf);
+            assertTrue(text.contains("富文本第二段"), text);
+            assertTrue(text.contains("6"), text);
+            assertFalse(text.contains("隐藏"), text);
+            assertEquals(text, new PDFTextStripper().getText(sharePdf));
+        }
+    }
+
+    /**
      * 各工作表的单元格：坐标=值|数字格式
      */
     private static List<String> cellTexts(XSSFWorkbook wb) {

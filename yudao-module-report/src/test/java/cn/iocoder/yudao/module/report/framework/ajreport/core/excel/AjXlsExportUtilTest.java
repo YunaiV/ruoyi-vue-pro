@@ -7,6 +7,7 @@ import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.xssf.usermodel.XSSFColor;
 import org.apache.poi.xssf.usermodel.XSSFFont;
+import org.apache.poi.xssf.usermodel.XSSFRichTextString;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
 
@@ -314,6 +315,112 @@ public class AjXlsExportUtilTest {
             assertEquals("行69999", sheet.getRow(69999).getCell(0).getStringCellValue());
             assertTrue(wb.getNumCellStyles() < 10, "样式数：" + wb.getNumCellStyles());
         }
+    }
+
+    @Test
+    public void testToXlsx_expandedStyledCellsWithoutValue_keepFillAndMerge() throws IOException {
+        // 准备参数：只有背景色的 A1、左上角为空的合并区域 A2:B3（背景色），经展开器处理后导出（UP-04：源展开时丢弃这两类单元格）
+        List<JSONObject> sheets = parse("[{\"name\":\"s\",\"config\":{\"merge\":{\"1_0\":{\"r\":1,\"c\":0,\"rs\":2,\"cs\":2}}},\"celldata\":["
+                + "{\"r\":0,\"c\":0,\"v\":{\"bg\":\"#ff0000\"}},"
+                + "{\"r\":1,\"c\":0,\"v\":{\"bg\":\"#00ff00\",\"mc\":{\"r\":1,\"c\":0,\"rs\":2,\"cs\":2}}},"
+                + "{\"r\":1,\"c\":1,\"v\":{\"mc\":{\"r\":1,\"c\":0}}}]}]");
+        new AjExcelSheetExpander(null, null, null).expand(sheets);
+
+        // 调用
+        try (XSSFWorkbook wb = roundTrip(sheets)) {
+            Sheet sheet = wb.getSheetAt(0);
+            // 断言：A1 保留红色填充，内容为空
+            CellStyle a1 = sheet.getRow(0).getCell(0).getCellStyle();
+            assertEquals(FillPatternType.SOLID_FOREGROUND, a1.getFillPattern());
+            assertArrayEquals(new byte[]{(byte) 0xff, 0, 0}, ((XSSFColor) a1.getFillForegroundColorColor()).getRGB());
+            assertEquals("", sheet.getRow(0).getCell(0).getStringCellValue());
+            // 断言：A2:B3 保留合并与绿色填充
+            assertEquals(1, sheet.getNumMergedRegions());
+            assertEquals("A2:B3", sheet.getMergedRegion(0).formatAsString());
+            assertArrayEquals(new byte[]{0, (byte) 0xff, 0},
+                    ((XSSFColor) sheet.getRow(1).getCell(0).getCellStyle().getFillForegroundColorColor()).getRGB());
+        }
+    }
+
+    /**
+     * 没有值的富文本：A1:B1 合并（被覆盖的 B1 带隐藏值），A1 没有 v.v 键，A2 的 v.v 为空串，A3 的 v.v 为 null；C 列用 LEN 引用它们
+     */
+    private static final String RICH_TEXT_JSON = "[{\"name\":\"s\",\"config\":{\"merge\":{\"0_0\":{\"r\":0,\"c\":0,\"rs\":1,\"cs\":2}}},"
+            + "\"celldata\":["
+            + "{\"r\":0,\"c\":0,\"v\":{\"ct\":{\"fa\":\"General\",\"t\":\"inlineStr\",\"s\":[{\"v\":\"AB\",\"bl\":1},"
+            + "{\"v\":\"CD\",\"fc\":\"#ff0000\"}]},\"mc\":{\"r\":0,\"c\":0,\"rs\":1,\"cs\":2}}},"
+            + "{\"r\":0,\"c\":1,\"v\":{\"v\":\"隐藏\",\"m\":\"隐藏\",\"mc\":{\"r\":0,\"c\":0}}},"
+            + "{\"r\":1,\"c\":0,\"v\":{\"v\":\"\",\"ct\":{\"fa\":\"General\",\"t\":\"inlineStr\",\"s\":[{\"v\":\"甲\"},{\"v\":\"乙丙\"}]}}},"
+            + "{\"r\":2,\"c\":0,\"v\":{\"v\":null,\"ct\":{\"fa\":\"General\",\"t\":\"inlineStr\",\"s\":[{\"v\":\"x\"},{\"v\":\"yz\"}]}}},"
+            + "{\"r\":0,\"c\":2,\"v\":{\"v\":0,\"m\":\"0\",\"f\":\"=LEN(A1)\",\"ct\":{\"fa\":\"General\",\"t\":\"n\"}}},"
+            + "{\"r\":1,\"c\":2,\"v\":{\"v\":0,\"m\":\"0\",\"f\":\"=LEN(A2)\",\"ct\":{\"fa\":\"General\",\"t\":\"n\"}}},"
+            + "{\"r\":2,\"c\":2,\"v\":{\"v\":0,\"m\":\"0\",\"f\":\"=LEN(A3)\",\"ct\":{\"fa\":\"General\",\"t\":\"n\"}}}]}]";
+
+    @Test
+    public void testRecalculateAndToXlsx_richTextWithoutValue_fullTextAndJsonUnchanged() throws IOException {
+        // 准备参数：经展开器处理（同预览、导出）
+        List<JSONObject> sheets = parse(RICH_TEXT_JSON);
+        new AjExcelSheetExpander(null, null, null).expand(sheets);
+        // 展开时深拷贝会丢掉值为 null 的键，这里补回 A3 显式的 v.v = null
+        for (Object item : sheets.get(0).getJSONArray("celldata")) {
+            JSONObject cell = (JSONObject) item;
+            if (cell.getIntValue("r") == 2 && cell.getIntValue("c") == 0) {
+                cell.getJSONObject("v").put("v", null);
+            }
+        }
+        String richCellsBefore = richTextCells(sheets);
+        assertTrue(richCellsBefore.contains("\"v\":null"), richCellsBefore);
+
+        // 调用：预览用的公式重算
+        AjXlsExportUtil.recalculateFormulas(sheets);
+
+        // 断言：LEN 按全部段落计算；富文本单元格的 JSON 不被改写（不补 v.v，各段原样）
+        JSONArray cells = sheets.get(0).getJSONArray("celldata");
+        assertEquals(richCellsBefore, richTextCells(sheets));
+        assertEquals("4", formulaText(cells, 0));
+        assertEquals("3", formulaText(cells, 1));
+        assertEquals("3", formulaText(cells, 2));
+
+        // 调用：导出 xlsx
+        try (XSSFWorkbook wb = roundTrip(sheets)) {
+            Sheet sheet = wb.getSheetAt(0);
+            // 断言：完整文字；A1 两段保留各自的字体；合并保留，被覆盖的 B1 不写隐藏值
+            XSSFRichTextString a1 = (XSSFRichTextString) sheet.getRow(0).getCell(0).getRichStringCellValue();
+            assertEquals("ABCD", a1.getString());
+            assertEquals(2, a1.numFormattingRuns());
+            assertTrue(a1.getFontOfFormattingRun(0).getBold());
+            assertFalse(a1.getFontOfFormattingRun(1).getBold());
+            assertArrayEquals(new byte[]{(byte) 0xff, 0, 0}, a1.getFontOfFormattingRun(1).getXSSFColor().getRGB());
+            assertTrue(sheet.getRow(0).getCell(0).getCellStyle().getWrapText());
+            assertEquals("甲乙丙", sheet.getRow(1).getCell(0).getStringCellValue());
+            assertEquals("xyz", sheet.getRow(2).getCell(0).getStringCellValue());
+            assertEquals("A1:B1", sheet.getMergedRegion(0).formatAsString());
+            assertEquals("", sheet.getRow(0).getCell(1).getStringCellValue());
+            assertEquals(4, sheet.getRow(0).getCell(2).getNumericCellValue());
+        }
+    }
+
+    /**
+     * 第 0 列（富文本）单元格的 JSON
+     */
+    private static String richTextCells(List<JSONObject> sheets) {
+        return sheets.get(0).getJSONArray("celldata").stream()
+                .filter(cell -> ((JSONObject) cell).getIntValue("c") == 0)
+                .map(cell -> JSON.toJSONString(cell, com.alibaba.fastjson.serializer.SerializerFeature.WriteMapNullValue))
+                .collect(Collectors.joining("\n"));
+    }
+
+    /**
+     * 第 row 行 C 列公式的显示文本
+     */
+    private static String formulaText(JSONArray cells, int row) {
+        for (Object item : cells) {
+            JSONObject cell = (JSONObject) item;
+            if (cell.getIntValue("r") == row && cell.getIntValue("c") == 2) {
+                return cell.getJSONObject("v").getString("m");
+            }
+        }
+        return fail("没有 (" + row + ",2)");
     }
 
     @Test

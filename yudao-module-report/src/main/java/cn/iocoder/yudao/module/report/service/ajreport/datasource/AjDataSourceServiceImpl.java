@@ -250,8 +250,16 @@ public class AjDataSourceServiceImpl implements AjDataSourceService {
             return;
         }
         // 2.2 HTTP、Elasticsearch SQL：按配置发一次请求
-        httpExecutor.execute(config.getString(CONFIG_KEY_API_URL), config.getString(CONFIG_KEY_METHOD),
-                parseHeaders(config.getString(CONFIG_KEY_HEADER)), config.getString(CONFIG_KEY_BODY));
+        String url = config.getString(CONFIG_KEY_API_URL);
+        String method = config.getString(CONFIG_KEY_METHOD);
+        Map<String, String> headers = parseHeaders(config.getString(CONFIG_KEY_HEADER));
+        String body = config.getString(CONFIG_KEY_BODY);
+        // HTTP 的请求头 Accept 允许文本时，同数据集取数按文本接收响应体（只测连接，不解析）
+        if (type == AjDataSourceTypeEnum.HTTP && AjHttpExecutor.acceptsText(headers)) {
+            httpExecutor.execute(url, method, headers, body, String.class);
+            return;
+        }
+        httpExecutor.execute(url, method, headers, body);
     }
 
     @Override

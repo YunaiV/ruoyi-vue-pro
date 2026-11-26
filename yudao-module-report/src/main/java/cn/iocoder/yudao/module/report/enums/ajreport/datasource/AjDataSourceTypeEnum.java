@@ -62,7 +62,13 @@ public enum AjDataSourceTypeEnum implements ArrayValuable<String> {
     HTTP("http", "http", 34, Family.HTTP,
             httpForm("https://gateway.test.com/api/getdata", "POST",
                     "{\"Content-Type\":\"application/json;charset=UTF-8\"}",
-                    "{\"username\":\"admin\",\"password\":\"de12878c0ef5beb7d8848c3af8f54afb\",\"verifyCode\":\"\"}"));
+                    "{\"username\":\"admin\",\"password\":\"de12878c0ef5beb7d8848c3af8f54afb\",\"verifyCode\":\"\"}")),
+    /**
+     * TDengine：默认经 taosAdapter 的 WebSocket 连接（taos-jdbcdriver 的 WebSocketDriver），驱动需在类路径上。
+     * 源 !179 的取值为 TDEngine、默认 REST 驱动；这里取值统一小写，默认改为 WebSocket，表单里仍可改用其他驱动
+     */
+    TDENGINE("tdengine", "TDengine", 35, Family.JDBC,
+            jdbcForm("com.taosdata.jdbc.ws.WebSocketDriver", "jdbc:TAOS-WS://127.0.0.1:6041/数据库名", "root", "taosdata"));
 
     public static final String[] ARRAYS = Arrays.stream(values()).map(AjDataSourceTypeEnum::getType).toArray(String[]::new);
 
