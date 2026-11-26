@@ -113,6 +113,7 @@ public interface ErrorCodeConstants {
     ErrorCode KNOWLEDGE_DOCLING_PARSE_FAIL = new ErrorCode(1_040_009_402, "Docling 解析失败：{}");
     ErrorCode KNOWLEDGE_DOCLING_FILE_TYPE_UNSUPPORTED = new ErrorCode(1_040_009_403, "Docling 不支持的文件类型：{}");
     ErrorCode KNOWLEDGE_KEYWORD_INDEX_UNAVAILABLE = new ErrorCode(1_040_009_410, "全文检索服务（Elasticsearch）未启用或不可用");
+    ErrorCode KNOWLEDGE_KEYWORD_INDEX_REBUILDING = new ErrorCode(1_040_009_411, "全文索引正在重建，请稍后再试");
     ErrorCode KNOWLEDGE_DOCUMENT_IMAGE_NOT_EXISTS = new ErrorCode(1_040_009_420, "文档图片不存在!");
 
     // ========== AI 工具 1-040-010-000 ==========

@@ -265,7 +265,7 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
     @Test
     public void testBuildImageOptions_openAi() {
         AiImageDO image = new AiImageDO().setPlatform(AiPlatformEnum.OPENAI.getPlatform()).setModel("dall-e-3")
-                .setWidth(1024).setHeight(1792).setOptions(new AiImageDO.Options().setQuality("hd").setStyle("vivid"));
+                .setWidth(1024).setHeight(1792).setOptions(new AiImageDO.Options().setQuality("hd"));
 
         OpenAiImageOptions options = (OpenAiImageOptions) AiImageUtils.buildImageOptions(image);
         assertEquals("dall-e-3", options.getModel());
@@ -273,7 +273,6 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
         assertEquals("b64_json", options.getResponseFormat());
         assertEquals(1024, options.getWidth());
         assertEquals(1792, options.getHeight());
-        assertNull(options.getStyle()); // 历史 style 不提交
     }
 
     @Test
@@ -598,21 +597,6 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
     }
 
     @Test
-    public void testMidjourneyAction_legacyImageWithoutApiKey() {
-        // mock 数据：历史记录没有绑定 API 密钥
-        when(imageMapper.selectById(IMAGE_ID)).thenReturn(buildSourceImage(USER_ID).setProviderId(null));
-        // mock 方法：沿用模型当前的密钥
-        when(modelService.validateModel(MODEL_ID)).thenReturn(new AiModelDO().setId(MODEL_ID).setProviderId(OTHER_PROVIDER_ID));
-        mockMidjourneyApiByKey(OTHER_PROVIDER_ID, otherMidjourneyApi);
-        when(otherMidjourneyApi.action(any(MidjourneyApi.ActionRequest.class))).thenReturn(submitSuccess());
-
-        // 调用
-        imageService.midjourneyAction(USER_ID, buildActionReqVO());
-        // 断言
-        verify(imageMapper).insert(argThat((AiImageDO image) -> Objects.equals(image.getProviderId(), OTHER_PROVIDER_ID)));
-    }
-
-    @Test
     public void testMidjourneyAction_notOwner() {
         when(imageMapper.selectById(IMAGE_ID)).thenReturn(buildSourceImage(USER_ID + 1));
 
@@ -737,23 +721,6 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
         verify(imageMapper).updateByIdAndStatus(eq(2L), eq(IN_PROGRESS), argThat((AiImageDO update) ->
                 Objects.equals(update.getStatus(), AiImageStatusEnum.FAIL.getStatus())
                         && Objects.equals(update.getErrorMessage(), "被拒绝")));
-    }
-
-    @Test
-    public void testMidjourneySync_legacyWithoutApiKey() {
-        // mock 数据：历史记录没有 API 密钥；其中一条的模型已不存在（例如说 model_id = 0）
-        mockInProgressImages(buildSyncImage(1L, null, "task-a").setModelId(MODEL_ID),
-                buildSyncImage(2L, null, "task-b").setModelId(0L));
-        when(modelService.getModel(MODEL_ID)).thenReturn(new AiModelDO().setId(MODEL_ID).setProviderId(PROVIDER_ID));
-        when(modelService.getModel(0L)).thenReturn(null);
-        mockMidjourneyApiByKey(PROVIDER_ID, midjourneyApi);
-        when(midjourneyApi.getTaskList(Set.of("task-a"))).thenReturn(Collections.singletonList(
-                buildNotify("task-a", "SUBMITTED", null, null)));
-
-        // 调用，并断言：模型不存在的跳过，交给超时处理
-        assertEquals(1, imageService.midjourneySync());
-        verify(imageMapper).updateByIdAndStatus(eq(1L), eq(IN_PROGRESS), any(AiImageDO.class));
-        verify(imageMapper, never()).updateByIdAndStatus(eq(2L), any(), any());
     }
 
     @Test

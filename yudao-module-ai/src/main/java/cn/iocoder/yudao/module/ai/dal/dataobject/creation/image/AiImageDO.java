@@ -14,13 +14,9 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
-import com.fasterxml.jackson.annotation.JsonAlias;
-import com.fasterxml.jackson.annotation.JsonAnyGetter;
-import com.fasterxml.jackson.annotation.JsonAnySetter;
 import lombok.*;
 
 import java.time.LocalDateTime;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -219,10 +215,7 @@ public class AiImageDO extends BaseDO {
         private Integer steps;
         /**
          * 引导系数：硅基 guidance_scale；Stability cfg_scale
-         *
-         * 历史数据的键为 scale，只读兼容
          */
-        @JsonAlias("scale")
         private Double cfgScale;
         /**
          * 采样器：Stability sampler
@@ -236,30 +229,6 @@ public class AiImageDO extends BaseDO {
          * CLIP 引导：Stability clip_guidance_preset
          */
         private String clipGuidancePreset;
-        /**
-         * 历史 OpenAI DALL·E 风格：上游请求不支持，新记录不写，只为历史详情保留
-         */
-        private String style;
-
-        /**
-         * 历史未知键：读取时原样保留，写回时原样输出；从不发往上游
-         */
-        @Getter(AccessLevel.NONE)
-        @Setter(AccessLevel.NONE)
-        private Map<String, Object> extra;
-
-        @JsonAnyGetter
-        public Map<String, Object> getExtra() {
-            return extra;
-        }
-
-        @JsonAnySetter
-        public void putExtra(String key, Object value) {
-            if (extra == null) {
-                extra = new LinkedHashMap<>();
-            }
-            extra.put(key, value);
-        }
 
     }
 
@@ -358,30 +327,6 @@ public class AiImageDO extends BaseDO {
          * 枚举 {@link MidjourneyApi.ModalProtocolEnum}
          */
         private String modalProtocol;
-        /**
-         * 是否由历史平铺 options 迁移而来
-         */
-        private Boolean legacy;
-
-        /**
-         * 历史未知键：读取时原样保留，写回时原样输出；从不发往中转
-         */
-        @Getter(AccessLevel.NONE)
-        @Setter(AccessLevel.NONE)
-        private Map<String, Object> extra;
-
-        @JsonAnyGetter
-        public Map<String, Object> getExtra() {
-            return extra;
-        }
-
-        @JsonAnySetter
-        public void putExtra(String key, Object value) {
-            if (extra == null) {
-                extra = new LinkedHashMap<>();
-            }
-            extra.put(key, value);
-        }
 
     }
 

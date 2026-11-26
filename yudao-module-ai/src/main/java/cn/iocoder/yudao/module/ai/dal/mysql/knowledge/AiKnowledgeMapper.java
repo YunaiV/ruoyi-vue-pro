@@ -28,12 +28,12 @@ public interface AiKnowledgeMapper extends BaseMapperX<AiKnowledgeDO> {
                 .orderByDesc(AiKnowledgeDO::getId));
     }
 
-    // TODO @AI：历史数据调整掉；所以这里可能不用写 userId 这种噢；
     default List<AiKnowledgeDO> selectListByStatusAndOwnerOrPublic(Integer status, Long userId) {
         return selectList(new LambdaQueryWrapperX<AiKnowledgeDO>()
                 .eq(AiKnowledgeDO::getStatus, status)
-                .and(w -> w.eq(AiKnowledgeDO::getPublicStatus, true).or()
-                        .eq(AiKnowledgeDO::getUserId, userId != null ? userId : 0L))
+                .eq(userId == null, AiKnowledgeDO::getPublicStatus, true)
+                .and(userId != null, w -> w.eq(AiKnowledgeDO::getPublicStatus, true).or()
+                        .eq(AiKnowledgeDO::getUserId, userId))
                 .orderByDesc(AiKnowledgeDO::getId));
     }
 

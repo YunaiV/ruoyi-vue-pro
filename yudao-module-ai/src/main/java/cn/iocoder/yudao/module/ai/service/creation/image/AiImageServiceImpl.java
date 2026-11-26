@@ -484,7 +484,7 @@ public class AiImageServiceImpl implements AiImageService {
             throw exception(IMAGE_MIDJOURNEY_ACTION_NOT_SUPPORTED, buildActionLabel(button));
         }
         // 1.3 沿用来源记录的 API 密钥
-        Long providerId = getMidjourneyProviderId(source);
+        Long providerId = source.getProviderId();
         MidjourneyApi midjourneyApi = modelService.getMidjourneyApi(modelProviderService.validateModelProvider(providerId));
 
         // 2. 保存子任务
@@ -513,7 +513,7 @@ public class AiImageServiceImpl implements AiImageService {
             }
         }
         // 1.3 沿用来源记录的 API 密钥
-        Long providerId = getMidjourneyProviderId(source);
+        Long providerId = source.getProviderId();
         MidjourneyApi midjourneyApi = modelService.getMidjourneyApi(modelProviderService.validateModelProvider(providerId));
 
         // 2. 保存子任务：modalProtocol 是提交时的流程快照
@@ -570,16 +570,6 @@ public class AiImageServiceImpl implements AiImageService {
 
     private static String buildActionLabel(MidjourneyApi.Button button) {
         return StrUtil.blankToDefault(StrUtil.blankToDefault(button.label(), button.emoji()), button.customId());
-    }
-
-    /**
-     * 获得记录绑定的模型供应商编号；历史记录没有绑定时，沿用模型当前的密钥
-     */
-    private Long getMidjourneyProviderId(AiImageDO image) {
-        if (image.getProviderId() != null) {
-            return image.getProviderId();
-        }
-        return modelService.validateModel(image.getModelId()).getProviderId();
     }
 
     private static AiImageDO buildMidjourneyImage(Long userId, AiModelDO model, Integer mode,
@@ -642,30 +632,16 @@ public class AiImageServiceImpl implements AiImageService {
 
     @Override
     public Integer midjourneySync() {
-        // 1. 获取 Midjourney 平台，状态在 “进行中”，并且已经提交到中转的 image
+        // 1. 获取 Midjourney 平台，状态在 “进行中”，并且已经提交到中转的 image；没有绑定供应商的无法同步，由超时任务置为失败
         List<AiImageDO> images = filterList(imageMapper.selectListByStatusAndPlatform(
                         AiImageStatusEnum.IN_PROGRESS.getStatus(), AiPlatformEnum.MIDJOURNEY.getPlatform()),
-                image -> StrUtil.isNotEmpty(image.getTaskId()));
+                image -> StrUtil.isNotEmpty(image.getTaskId()) && image.getProviderId() != null);
         if (CollUtil.isEmpty(images)) {
             return 0;
         }
 
-        // 2. 按照 API 密钥分组：历史记录没有绑定密钥时，沿用模型当前的密钥；模型也不存在时跳过，由超时任务置为失败
-        Map<Long, List<AiImageDO>> providerImagesMap = new LinkedHashMap<>();
-        Map<Long, Optional<AiModelDO>> modelMap = new HashMap<>();
-        for (AiImageDO image : images) {
-            Long providerId = image.getProviderId();
-            if (providerId == null && image.getModelId() != null) {
-                providerId = modelMap.computeIfAbsent(image.getModelId(),
-                                modelId -> Optional.ofNullable(modelService.getModel(modelId)))
-                        .map(AiModelDO::getProviderId).orElse(null);
-            }
-            if (providerId == null) {
-                log.warn("[midjourneySync][image({}) 无法确定 API 密钥，跳过同步]", image.getId());
-                continue;
-            }
-            providerImagesMap.computeIfAbsent(providerId, key -> new ArrayList<>()).add(image);
-        }
+        // 2. 按照提交时绑定的模型供应商分组
+        Map<Long, List<AiImageDO>> providerImagesMap = convertMultiMap(images, AiImageDO::getProviderId);
 
         // 3. 逐个密钥同步：单个密钥同步失败（例如说：Proxy 不可用），不影响其它密钥
         int count = 0;

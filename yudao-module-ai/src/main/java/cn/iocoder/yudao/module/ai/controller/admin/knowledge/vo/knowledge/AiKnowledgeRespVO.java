@@ -23,7 +23,7 @@ public class AiKnowledgeRespVO {
     @Schema(description = "头像", example = "https://www.iocoder.cn/avatar.png")
     private String avatar;
 
-    @Schema(description = "创建用户编号，0 表示管理后台历史数据", example = "1")
+    @Schema(description = "创建用户编号", example = "1")
     private Long userId;
 
     @Schema(description = "所有者昵称", example = "芋道")
