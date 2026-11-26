@@ -11,6 +11,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
@@ -57,12 +58,22 @@ public class AiMcpSaveReqVO {
 
     @Schema(description = "允许的工具名列表；null 表示保持不变，空列表表示清空。新建时至少一个，服务端按当前连接配置实时校验；"
             + "编辑时须来自已保存的工具快照，连接配置变化或超出快照时服务端按当前连接配置实时校验，并刷新工具快照", example = "[\"get_weather\"]")
+    @NotEmpty(message = "请先测试连接，并至少勾选一个允许 Agent 使用的工具", groups = CreateGroup.class)
     private List<String> allowedTools;
 
     @AssertTrue(message = "名称、传输方式、状态不能为空")
     @JsonIgnore
     public boolean isFormValid() {
         return isAllowedToolsOnly() || (StrUtil.isNotEmpty(name) && StrUtil.isNotEmpty(transport) && status != null);
+    }
+
+    /**
+     * 新建不能只传允许的工具；提交了表单字段时的完整性由 {@link #isFormValid()} 校验
+     */
+    @AssertTrue(message = "名称、传输方式、状态不能为空", groups = CreateGroup.class)
+    @JsonIgnore
+    public boolean isCreateFormValid() {
+        return !isAllowedToolsOnly();
     }
 
     /**
@@ -78,6 +89,12 @@ public class AiMcpSaveReqVO {
     @JsonIgnore
     public boolean isHeadersValid() {
         return MapUtil.isEmpty(headers) || JsonUtils.toJsonString(headers).length() <= 500;
+    }
+
+    /**
+     * 校验分组：新建，必须提交完整表单，且至少勾选一个允许的工具
+     */
+    public interface CreateGroup {
     }
 
 }

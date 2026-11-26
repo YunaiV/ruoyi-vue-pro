@@ -227,4 +227,60 @@ public interface ErrorCodeConstants {
     ErrorCode DRAMA_STORYBOARD_EMPTY = new ErrorCode(1_040_018_039, "当前剧本还没有分镜，请先拆分分镜");
     ErrorCode DRAMA_CREATE_RUNNING = new ErrorCode(1_040_018_040, "初版剧本正在生成，请等待完成后再试");
 
+    // ========== AI Agent 1-040-019-000 ==========
+    ErrorCode AGENT_NOT_EXISTS = new ErrorCode(1_040_019_000, "Agent 不存在");
+    ErrorCode AGENT_DISABLE = new ErrorCode(1_040_019_001, "Agent({})已停用");
+    ErrorCode AGENT_NOT_ACCESSIBLE = new ErrorCode(1_040_019_002, "Agent({})不可用：不存在或无权使用");
+    ErrorCode AGENT_SKILL_REQUIRED = new ErrorCode(1_040_019_004, "已开启 Skills，请至少选择一个技能");
+    ErrorCode AGENT_MCP_REQUIRED = new ErrorCode(1_040_019_005, "已开启 MCP，请至少选择一个 MCP 服务");
+    ErrorCode AGENT_KNOWLEDGE_REQUIRED = new ErrorCode(1_040_019_006, "已开启知识库，请至少选择一个知识库");
+    ErrorCode AGENT_RESOURCE_NOT_ACCESSIBLE = new ErrorCode(1_040_019_007, "{}({})不可用：不存在、已停用或无权使用");
+    ErrorCode AGENT_PRESET_QUESTION_INVALID = new ErrorCode(1_040_019_008, "预设问题最多 {} 条，每条不超过 {} 字");
+    ErrorCode AGENT_DRAFT_GENERATE_FAIL = new ErrorCode(1_040_019_009, "生成 Agent 草稿失败：{}");
+    ErrorCode AGENT_USED_BY_SESSION = new ErrorCode(1_040_019_010, "Agent 已存在会话，请先停用");
+
+    // ========== AI 会话 1-040-020-000 ==========
+    ErrorCode SESSION_NOT_EXISTS = new ErrorCode(1_040_020_000, "会话不存在");
+    ErrorCode SESSION_MESSAGE_NOT_EXISTS = new ErrorCode(1_040_020_100, "会话消息不存在");
+    ErrorCode SESSION_MESSAGE_GENERATING = new ErrorCode(1_040_020_101, "上一条回复仍在生成中，请稍后再发送");
+    ErrorCode SESSION_MESSAGE_IMAGE_READ_FAIL = new ErrorCode(1_040_020_102, "读取图片附件({})失败，请重新上传后重试");
+    ErrorCode SESSION_WEB_SEARCH_DISABLED = new ErrorCode(1_040_020_103, "当前 Agent 未开启联网搜索");
+
+    // ========== AI MCP 1-040-021-000 ==========
+    ErrorCode MCP_NOT_EXISTS = new ErrorCode(1_040_021_000, "MCP 不存在");
+    ErrorCode MCP_CONFIG_INVALID = new ErrorCode(1_040_021_001, "config 配置需为合法的 JSON 对象");
+    ErrorCode MCP_COMMAND_REQUIRED = new ErrorCode(1_040_021_002, "本地（stdio）类型必须在 config 中配置 command 命令");
+    ErrorCode MCP_URL_REQUIRED = new ErrorCode(1_040_021_003, "远程（http）类型必须配置服务地址");
+    ErrorCode MCP_STDIO_DISABLED = new ErrorCode(1_040_021_004, "本地进程（stdio）MCP 未开启，请联系平台管理员");
+    ErrorCode MCP_USED_BY_AGENT = new ErrorCode(1_040_021_006, "MCP 已被 Agent 使用，禁止删除");
+    ErrorCode MCP_NOT_OWNER = new ErrorCode(1_040_021_007, "只能操作自己创建的 MCP");
+    ErrorCode MCP_STDIO_FORBIDDEN = new ErrorCode(1_040_021_008, "没有登记本地进程（stdio）MCP 的权限，请联系平台管理员");
+    ErrorCode MCP_ALLOWED_TOOL_INVALID = new ErrorCode(1_040_021_009, "允许的工具({})不在最近一次测试连接发现的工具清单中，请先测试连接");
+    ErrorCode MCP_PUBLIC_CONDITION_NOT_MET = new ErrorCode(1_040_021_010, "MCP 需处于启用状态，且所有者已勾选允许的工具，才能公开");
+    ErrorCode MCP_PLACEHOLDER_NOT_ALLOWED = new ErrorCode(1_040_021_011, "MCP 配置的占位符({})不允许使用，只能引用以 {} 开头的环境变量");
+    ErrorCode MCP_PLACEHOLDER_NOT_RESOLVED = new ErrorCode(1_040_021_012, "MCP 配置的占位符({})未定义，请联系平台管理员配置对应的环境变量");
+    ErrorCode MCP_URL_NOT_ALLOWED = new ErrorCode(1_040_021_013, "MCP 服务地址不允许：{}");
+    ErrorCode MCP_TOOL_NOT_CALLABLE = new ErrorCode(1_040_021_014, "MCP 工具({})当前不可调用：{}");
+    ErrorCode MCP_CONNECT_FAILED = new ErrorCode(1_040_021_016, "MCP 连接失败，无法校验允许的工具：{}");
+
+    // ========== AI 长期记忆 1-040-022-000 ==========
+    ErrorCode MEMORY_NOT_EXISTS = new ErrorCode(1_040_022_000, "长期记忆不存在");
+    ErrorCode MEMORY_DISABLED = new ErrorCode(1_040_022_001, "当前 Agent 未开启长期记忆");
+    ErrorCode USAGE_HOUR_RANGE_TOO_LARGE = new ErrorCode(1_040_022_002, "按小时统计的时间范围不能超过 2 天");
+    ErrorCode USAGE_DAY_RANGE_TOO_LARGE = new ErrorCode(1_040_022_003, "按日统计的时间范围不能超过 366 天");
+    ErrorCode MEMORY_CONTENT_TOO_LONG = new ErrorCode(1_040_022_004, "记忆正文不能超过 {} 个字符，当前 {} 个字符");
+
+    // ========== AI 资源公开 1-040-023-000 ==========
+    // TODO @AI：应该归类到对应的 SKILL/KNOWLEDGE 里；
+    ErrorCode SKILL_NOT_OWNER = new ErrorCode(1_040_023_001, "只能操作自己创建的技能");
+    ErrorCode KNOWLEDGE_NOT_OWNER = new ErrorCode(1_040_023_002, "只能操作自己创建的知识库");
+    ErrorCode SKILL_USED_BY_AGENT = new ErrorCode(1_040_023_004, "技能已被 Agent 使用，禁止删除");
+    ErrorCode KNOWLEDGE_USED_BY_AGENT = new ErrorCode(1_040_023_005, "知识库已被 Agent 使用，禁止删除");
+
+    // ========== AI 文件访问 1-040-024-000 ==========
+    // TODO @AI：到对应的模块；不要独立。。。
+    ErrorCode FILE_NOT_OWNER = new ErrorCode(1_040_024_000, "只能使用自己上传的文件：{}");
+    ErrorCode FILE_URL_INVALID = new ErrorCode(1_040_024_001, "文件地址不合法，仅支持 http、https：{}");
+    ErrorCode FILE_URL_NOT_MANAGED = new ErrorCode(1_040_024_002, "请先上传文件，不支持外部链接：{}");
+
 }

@@ -46,7 +46,7 @@ public class AiMcpRespVO {
     @Schema(description = "工具快照：最近一次连通测试列出的工具")
     private List<AiMcpDO.Tool> snapshotTools;
 
-    @Schema(description = "创建用户编号，为空表示管理后台创建", example = "1")
+    @Schema(description = "创建用户编号", example = "1")
     private Long userId;
 
     @Schema(description = "是否公开到广场", example = "false")
@@ -54,12 +54,6 @@ public class AiMcpRespVO {
 
     @Schema(description = "引用的 Agent 名称列表")
     private List<String> agentNames;
-
-    @Schema(description = "最近一次连接、列工具失败的时间（进程内记录）")
-    private LocalDateTime lastFailureTime;
-
-    @Schema(description = "最近一次连接、列工具失败的信息（已去除地址查询参数）")
-    private String lastFailureMessage;
 
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime createTime;

@@ -9,6 +9,7 @@ import cn.iocoder.yudao.module.ai.controller.admin.mcp.vo.AiMcpConnectRespVO;
 import cn.iocoder.yudao.module.ai.controller.admin.mcp.vo.AiMcpPageReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.mcp.vo.AiMcpRespVO;
 import cn.iocoder.yudao.module.ai.controller.admin.mcp.vo.AiMcpSaveReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.mcp.vo.AiMcpTestReqVO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.mcp.AiMcpDO;
 import cn.iocoder.yudao.module.ai.service.agent.AiAgentService;
@@ -19,12 +20,12 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
+import jakarta.validation.groups.Default;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
@@ -54,7 +55,8 @@ public class AiMcpController {
     @Operation(summary = "创建【我的】MCP", description = "STDIO 需要额外拥有 ai:mcp:stdio 权限，服务端校验；"
             + "至少勾选一个允许的工具，服务端按当前连接配置实时校验，并同时保存工具快照")
     @PreAuthorize("@ss.hasPermission('ai:mcp:create')")
-    public CommonResult<Long> createMcpMy(@Valid @RequestBody AiMcpSaveReqVO createReqVO) {
+    public CommonResult<Long> createMcpMy(@Validated({Default.class, AiMcpSaveReqVO.CreateGroup.class})
+                                          @RequestBody AiMcpSaveReqVO createReqVO) {
         return success(mcpService.createMcpMy(createReqVO, getLoginUserId()));
     }
 
@@ -89,19 +91,11 @@ public class AiMcpController {
     }
 
     @PostMapping("/test-connect")
-    @Operation(summary = "测试【我的】MCP 连通", description = "initialize + tools/list，连通成功时刷新工具快照")
-    @Parameter(name = "id", description = "编号", required = true)
-    @PreAuthorize("@ss.hasPermission('ai:mcp:test')")
-    public CommonResult<AiMcpConnectRespVO> testMcpConnect(@RequestParam("id") Long id) {
-        return success(mcpService.testMcpConnect(id, getLoginUserId()));
-    }
-
-    @PostMapping("/test-connect-config")
-    @Operation(summary = "按表单配置测试【我的】MCP 连通", description = "initialize + tools/list，用于新增、编辑弹窗；不保存配置、不刷新工具快照。"
-            + "需要 ai:mcp:test，或按场景拥有 ai:mcp:create（新增，无编号）/ ai:mcp:update（编辑，须为所有者），服务端校验")
-    @PreAuthorize("@ss.hasAnyPermissions('ai:mcp:test', 'ai:mcp:create', 'ai:mcp:update')")
-    public CommonResult<AiMcpConnectRespVO> testMcpConnectConfig(@Valid @RequestBody AiMcpSaveReqVO reqVO) {
-        return success(mcpService.testMcpConnect(reqVO, getLoginUserId()));
+    @Operation(summary = "按表单连接配置测试 MCP 连通", description = "initialize + tools/list，用于新增、编辑弹窗；只使用提交的连接配置，"
+            + "不读取已保存的 MCP；只返回连通性与工具，不保存配置、不刷新工具快照。需要 ai:mcp:update")
+    @PreAuthorize("@ss.hasPermission('ai:mcp:update')")
+    public CommonResult<AiMcpConnectRespVO> testMcpConnect(@Valid @RequestBody AiMcpTestReqVO reqVO) {
+        return success(mcpService.testMcpConnect(reqVO));
     }
 
     @GetMapping("/simple-list")
@@ -164,7 +158,7 @@ public class AiMcpController {
     // ========== 拼接 VO ==========
 
     /**
-     * 拼接分页：引用的 Agent、最近失败记录；列表一律不返回请求头与完整配置（含环境变量），地址去除用户信息、查询参数
+     * 拼接分页：引用的 Agent；列表一律不返回请求头与完整配置（含环境变量），地址去除用户信息、查询参数
      */
     private PageResult<AiMcpRespVO> buildMcpPage(PageResult<AiMcpDO> pageResult) {
         if (CollUtil.isEmpty(pageResult.getList())) {
@@ -172,14 +166,10 @@ public class AiMcpController {
         }
         List<Long> ids = convertList(pageResult.getList(), AiMcpDO::getId);
         List<AiAgentDO> agents = agentService.getAgentListByMcpIds(ids);
-        Map<Long, AiMcpService.Failure> failures = mcpService.getMcpFailureMap(ids);
-        return new PageResult<>(BeanUtils.toBean(pageResult.getList(), AiMcpRespVO.class, mcp -> {
-            AiMcpService.Failure failure = failures.get(mcp.getId());
-            mcp.setHeaders(null).setConfig(null).setUrl(AiMcpUtils.maskUrl(mcp.getUrl()))
-                    .setAgentNames(convertList(agents, AiAgentDO::getName, agent -> CollUtil.contains(agent.getMcpIds(), mcp.getId())))
-                    .setLastFailureTime(failure != null ? failure.time() : null)
-                    .setLastFailureMessage(failure != null ? failure.message() : null);
-        }), pageResult.getTotal());
+        return new PageResult<>(BeanUtils.toBean(pageResult.getList(), AiMcpRespVO.class, mcp ->
+                mcp.setHeaders(null).setConfig(null).setUrl(AiMcpUtils.maskUrl(mcp.getUrl()))
+                        .setAgentNames(convertList(agents, AiAgentDO::getName, agent -> CollUtil.contains(agent.getMcpIds(), mcp.getId())))),
+                pageResult.getTotal());
     }
 
 }

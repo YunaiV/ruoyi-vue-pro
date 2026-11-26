@@ -14,6 +14,7 @@ import cn.iocoder.yudao.module.ai.dal.mysql.skill.AiSkillMapper;
 import cn.iocoder.yudao.module.ai.enums.model.AiModelTypeEnum;
 import cn.iocoder.yudao.module.ai.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai.service.agent.AiAgentService;
+import cn.iocoder.yudao.module.ai.dal.mysql.agent.AiAgentMapper;
 import cn.iocoder.yudao.module.ai.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai.tool.skill.AiSkillToolCallback;
 import jakarta.annotation.Resource;
@@ -70,6 +71,8 @@ public class AiSkillServiceImplTest extends BaseDbUnitTest {
     private AiSkillFileService skillFileService;
     @MockitoBean
     private AiAgentService agentService;
+    @MockitoBean
+    private AiAgentMapper agentMapper;
     @MockitoBean
     private AiModelService modelService;
     @MockitoBean
@@ -212,7 +215,7 @@ public class AiSkillServiceImplTest extends BaseDbUnitTest {
         // 断言：控制台精简列表、控制台 Agent 保存只认公开技能
         assertEquals(singletonList(otherPublic.getId()),
                 skillService.getUsableSkillList((Long) null).stream().map(AiSkillDO::getId).toList());
-        assertServiceException(() -> skillService.validateSkillListUsable(singletonList(adminSkill.getId()), -1L),
+        assertServiceException(() -> skillService.validateSkillListPublic(singletonList(adminSkill.getId())),
                 AGENT_RESOURCE_NOT_ACCESSIBLE, "技能", "admin-skill");
         // 断言：admin 作为所有者，个人精简列表可见，可修改
         assertEquals(Arrays.asList(adminSkill.getId(), otherPublic.getId()),
@@ -238,7 +241,7 @@ public class AiSkillServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         AiSkillDO used = insertSkill("order-analysis", CommonStatusEnum.ENABLE.getStatus());
         AiSkillDO other = insertSkill("other-skill", CommonStatusEnum.ENABLE.getStatus(), OTHER_USER_ID, false);
-        when(agentService.getAgentCountBySkillIds(eq(Collections.singleton(used.getId())))).thenReturn(1L);
+        when(agentMapper.selectCountBySkillIds(eq(Collections.singleton(used.getId())))).thenReturn(1L);
 
         // 调用，并断言异常
         assertServiceException(() -> skillService.deleteSkillMy(1000L, USER_ID), SKILL_NOT_EXISTS);
@@ -311,6 +314,29 @@ public class AiSkillServiceImplTest extends BaseDbUnitTest {
                 AGENT_RESOURCE_NOT_ACCESSIBLE, "技能", "disable");
         assertServiceException(() -> skillService.validateSkillListUsable(singletonList(9999L), USER_ID),
                 AGENT_RESOURCE_NOT_ACCESSIBLE, "技能", 9999L);
+        // 调用，并断言异常：空用户不拥有私有技能
+        assertServiceException(() -> skillService.validateSkillListUsable(singletonList(mine.getId()), null),
+                AGENT_RESOURCE_NOT_ACCESSIBLE, "技能", "mine");
+    }
+
+    @Test
+    public void testValidateSkillListPublic() {
+        // mock 数据
+        AiSkillDO mine = insertSkill("mine", CommonStatusEnum.ENABLE.getStatus());
+        AiSkillDO otherPublic = insertSkill("other-public", CommonStatusEnum.ENABLE.getStatus(), OTHER_USER_ID, true);
+        AiSkillDO publicDisable = insertSkill("public-off", CommonStatusEnum.DISABLE.getStatus(), OTHER_USER_ID, true);
+
+        // 调用：启用且公开，通过
+        skillService.validateSkillListPublic(singletonList(otherPublic.getId()));
+        // 调用，并断言异常：本人私有、公开但停用、不存在
+        assertServiceException(() -> skillService.validateSkillListPublic(singletonList(mine.getId())),
+                AGENT_RESOURCE_NOT_ACCESSIBLE, "技能", "mine");
+        assertServiceException(() -> skillService.validateSkillListPublic(singletonList(publicDisable.getId())),
+                AGENT_RESOURCE_NOT_ACCESSIBLE, "技能", "public-off");
+        assertServiceException(() -> skillService.validateSkillListPublic(singletonList(9999L)),
+                AGENT_RESOURCE_NOT_ACCESSIBLE, "技能", 9999L);
+        // 本人私有技能仍可被本人的私有 Agent 绑定
+        skillService.validateSkillListUsable(singletonList(mine.getId()), USER_ID);
     }
 
     // ========== 对话 ==========

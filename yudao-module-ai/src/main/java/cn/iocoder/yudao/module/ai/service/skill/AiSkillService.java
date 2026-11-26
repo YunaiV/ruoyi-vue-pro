@@ -134,6 +134,13 @@ public interface AiSkillService {
      */
     void validateSkillListUsable(Collection<Long> ids, Long userId);
 
+    /**
+     * 校验技能均已公开且启用，可被公开 Agent 绑定
+     *
+     * @param ids 编号集合
+     */
+    void validateSkillListPublic(Collection<Long> ids);
+
     // ========== 对话 ==========
 
     /**

@@ -31,6 +31,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.core.task.TaskRejectedException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
@@ -160,6 +161,32 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
         assertEquals(Set.of(publicAgent.getId()), convertSet(list, AiAgentDO::getId));
         assertFalse(convertSet(list, AiAgentDO::getId).contains(otherAgent.getId()));
         assertFalse(convertSet(list, AiAgentDO::getId).contains(ownerAgent.getId()));
+    }
+
+    @Test
+    public void testGetAgentSimpleList() {
+        // 超过 100 条、含他人私有、关闭的 Agent
+        List<AiAgentDO> batch = new ArrayList<>();
+        for (int i = 0; i < 101; i++) {
+            batch.add(new AiAgentDO().setName("批量-" + i).setCategory(0).setSort(0).setUserId(OTHER_ID)
+                    .setPublicStatus(false).setStatus(CommonStatusEnum.ENABLE.getStatus())
+                    .setProviderId(10L).setModelId(20L).setSystemPrompt("你是助手")
+                    .setSkillEnabled(false).setMcpEnabled(false).setKnowledgeEnabled(false)
+                    .setWebSearchEnabled(false).setMemoryEnabled(false));
+        }
+        agentMapper.insertBatch(batch);
+        AiAgentDO disabled = insertAgent(OWNER_ID, false, CommonStatusEnum.DISABLE.getStatus());
+
+        // 状态为空：全部返回，不分页；按 sort 升序、id 降序；只查询编号、名称
+        List<AiAgentDO> all = agentService.getAgentSimpleList(null);
+        assertEquals(102, all.size());
+        assertEquals(disabled.getId(), all.get(0).getId());
+        assertNotNull(all.get(0).getName());
+        assertNull(all.get(0).getSystemPrompt());
+        // 按状态过滤
+        List<AiAgentDO> enabled = agentService.getAgentSimpleList(CommonStatusEnum.ENABLE.getStatus());
+        assertEquals(101, enabled.size());
+        assertFalse(convertSet(enabled, AiAgentDO::getId).contains(disabled.getId()));
     }
 
     // ========== 创建、修改、删除 ==========
