@@ -47,6 +47,12 @@ public enum AjDataSourceTypeEnum implements ArrayValuable<String> {
             jdbcForm("org.opengauss.Driver", "jdbc:opengauss://127.0.0.1:5432/postgres", "gaussdb", "gaussdb")),
     KINGBASE("Kingbase", "人大金仓", 13, Family.JDBC,
             jdbcForm("com.kingbase8.Driver", "jdbc:kingbase8://127.0.0.1:54321/test", "SYSTEM", "123456")),
+    /**
+     * SAP HANA：SAP 官方驱动 ngdbc（com.sap.cloud.db.jdbc:ngdbc），需在类路径上；分页用 LIMIT ? OFFSET ?。
+     * 源 !65 只拼 LIMIT .. OFFSET 文本，这里复用关系型数据源的绑定值、分页与总数；通用 jdbc 类型填 jdbc:sap: 连接串时同样按 HANA 分页
+     */
+    SAP_HANA("sap_hana", "SAP HANA", 14, Family.JDBC,
+            jdbcForm("com.sap.db.jdbc.Driver", "jdbc:sap://127.0.0.1:30013/?databaseName=HXE", "SYSTEM", "")),
     ELASTIC_SEARCH_SQL("elasticsearch_sql", "elasticsearch_sql", 31, Family.HTTP,
             httpForm("http://10.108.26.164:9200/_xpack/sql?format=json", "POST",
                     "{\"Content-Type\":\"application/json\"}", "{\"query\":\"select 1\"}")),
@@ -68,7 +74,23 @@ public enum AjDataSourceTypeEnum implements ArrayValuable<String> {
      * 源 !179 的取值为 TDEngine、默认 REST 驱动；这里取值统一小写，默认改为 WebSocket，表单里仍可改用其他驱动
      */
     TDENGINE("tdengine", "TDengine", 35, Family.JDBC,
-            jdbcForm("com.taosdata.jdbc.ws.WebSocketDriver", "jdbc:TAOS-WS://127.0.0.1:6041/数据库名", "root", "taosdata"));
+            jdbcForm("com.taosdata.jdbc.ws.WebSocketDriver", "jdbc:TAOS-WS://127.0.0.1:6041/数据库名", "root", "taosdata")),
+    /**
+     * MongoDB：只读的文档查询（collection + filter、projection、sort），见 AjMongoExecutor。
+     * 连接地址不带用户名、口令，账号、口令单独填写（源 !63 的 connectUrl 带账号口令）
+     */
+    MONGODB("mongodb", "MongoDB", 36, Family.MONGODB,
+            Collections.unmodifiableList(Arrays.asList(new FormItem("connectUrl", "mongodb://127.0.0.1:27017/?authSource=admin", "连接地址"),
+                    new FormItem("database", "test", "数据库"), new FormItem("username", "", "用户名"),
+                    new FormItem("password", "", "密码")))),
+    /**
+     * Redis：单实例，只读单个 key 的字符串、列表、哈希、集合、有序集合，见 AjRedisExecutor（源 !107、!125 用 Jedis）
+     */
+    REDIS("redis", "Redis", 37, Family.REDIS,
+            Collections.unmodifiableList(Arrays.asList(new FormItem("host", "127.0.0.1", "主机"),
+                    new FormItem("port", "6379", "端口"), new FormItem("database", "0", "数据库编号"),
+                    new FormItem("username", "", "用户名"), new FormItem("password", "", "密码"),
+                    new FormItem("ssl", "false", "SSL（true/false）"))));
 
     public static final String[] ARRAYS = Arrays.stream(values()).map(AjDataSourceTypeEnum::getType).toArray(String[]::new);
 
@@ -110,6 +132,14 @@ public enum AjDataSourceTypeEnum implements ArrayValuable<String> {
         return family == Family.HTTP;
     }
 
+    public boolean isMongodb() {
+        return family == Family.MONGODB;
+    }
+
+    public boolean isRedis() {
+        return family == Family.REDIS;
+    }
+
     public enum Family {
         /**
          * 关系型数据库，经 JDBC 连接
@@ -118,7 +148,15 @@ public enum AjDataSourceTypeEnum implements ArrayValuable<String> {
         /**
          * HTTP 接口（含 Elasticsearch SQL）
          */
-        HTTP
+        HTTP,
+        /**
+         * MongoDB，经 MongoDB Java 驱动连接
+         */
+        MONGODB,
+        /**
+         * Redis，经 Redisson 的低层客户端连接
+         */
+        REDIS
     }
 
     /**

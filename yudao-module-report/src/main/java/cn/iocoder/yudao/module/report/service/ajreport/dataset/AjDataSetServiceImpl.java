@@ -26,12 +26,10 @@ import cn.iocoder.yudao.module.report.enums.ajreport.dataset.AjDataSetTransformS
 import cn.iocoder.yudao.module.report.enums.ajreport.dataset.AjDataSetTransformTypeEnum;
 import cn.iocoder.yudao.module.report.enums.ajreport.dataset.AjDataSetTypeEnum;
 import cn.iocoder.yudao.module.report.enums.ajreport.datasource.AjDataSourceTypeEnum;
-import cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperties;
-import cn.iocoder.yudao.module.report.framework.ajreport.core.http.AjHttpExecutor;
-import cn.iocoder.yudao.module.report.framework.ajreport.core.http.AjHttpRequestConfig;
-import cn.iocoder.yudao.module.report.framework.ajreport.core.jdbc.AjJdbcConnectionConfig;
-import cn.iocoder.yudao.module.report.framework.ajreport.core.jdbc.AjJdbcManager;
-import cn.iocoder.yudao.module.report.framework.ajreport.core.jdbc.AjSqlTemplate;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.AjDataSourceQuery;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.http.AjHttpExecutor;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.http.AjHttpRequestConfig;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.jdbc.AjSqlTemplate;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjScriptExecutor;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.web.AjServletUtils;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.bo.AjDataSetDefinitionBO;
@@ -39,9 +37,6 @@ import cn.iocoder.yudao.module.report.service.ajreport.datasource.AjDataSourceSe
 import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
-import com.baomidou.mybatisplus.extension.plugins.pagination.dialects.IDialect;
-import com.baomidou.mybatisplus.extension.plugins.pagination.dialects.Oracle12cDialect;
-import com.baomidou.mybatisplus.extension.plugins.pagination.dialects.PostgreDialect;
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
@@ -51,16 +46,12 @@ import com.mzt.logapi.starter.annotation.LogRecord;
 import jakarta.annotation.Resource;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.ibatis.mapping.BoundSql;
 import org.springframework.stereotype.Service;
-import org.springframework.util.PropertyPlaceholderHelper;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
-import java.math.BigDecimal;
 import java.util.*;
 import java.util.function.Function;
-import java.util.regex.Pattern;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.*;
@@ -90,7 +81,7 @@ import static cn.iocoder.yudao.module.report.enums.LogRecordConstants.*;
  *    HTTP、Elasticsearch SQL 的请求仍按源文本替换
  *    为什么不对齐？后台预览和匿名分享取数都会把访问者传来的参数值带进 SQL，文本替换可以改变语句结构（上游跟进 UP-01）
  * 7. HTTP 请求头 Accept 允许文本（text/html、text/plain 等，q 大于 0）时按文本接收响应体，须是完整的 JSON（源只认 JSON 类型的响应），
- *    见 {@link AjHttpExecutor#acceptsText}、{@link #parseHttpText}
+ *    见 {@link AjHttpExecutor#acceptsText}、AjHttpExecutor#parseHttpText
  *    为什么不对齐？部分接口以 text/html、text/plain 返回 JSON（上游 PR !118、!119）；只在配置了这样的 Accept 时生效，其余同源
  *
  * @author 芋道源码
@@ -99,29 +90,6 @@ import static cn.iocoder.yudao.module.report.enums.LogRecordConstants.*;
 @Service
 @Validated
 public class AjDataSetServiceImpl implements AjDataSetService {
-
-    /**
-     * 分页参数名：页码
-     */
-    private static final String PAGE_NO = "pageNo";
-    /**
-     * 分页参数名：每页条数
-     */
-    private static final String PAGE_SIZE = "pageSize";
-
-    /**
-     * 分页参数的合法取值：整数，允许 .0 结尾（前端数字转字符串）
-     */
-    private static final Pattern PAGE_VALUE_PATTERN = Pattern.compile("[0-9]{1,12}(?:\\.0+)?");
-
-    /**
-     * 参数占位符，同 AJ-Report 的 ParamsResolverHelper
-     */
-    private static final String PLACEHOLDER_PREFIX = "${";
-    /**
-     * 参数占位符解析器：${参数名}
-     */
-    private static final PropertyPlaceholderHelper PLACEHOLDER_HELPER = new PropertyPlaceholderHelper(PLACEHOLDER_PREFIX, "}");
 
     /**
      * 脚本特征每一项的类别，见 {@link #buildScriptSignature(List, List)}：脚本转换、其它转换（只占位）、参数校验规则
@@ -163,18 +131,6 @@ public class AjDataSetServiceImpl implements AjDataSetService {
     static final Set<String> LOGIN_PARAM_NAMES = Collections.unmodifiableSet(new LinkedHashSet<>(
             Arrays.asList(LOGIN_USER_ID, LOGIN_USERNAME, LOGIN_NICKNAME, LOGIN_ROLE_CODES)));
 
-    /**
-     * 分页方言：MySQL 同源把 limit 写成文本，不在这里；PostgreSQL、Oracle（12c 起的 OFFSET FETCH）用宿主 MyBatis Plus 的方言
-     */
-    private static final Map<AjDataSourceTypeEnum, IDialect> PAGE_DIALECTS;
-
-    static {
-        Map<AjDataSourceTypeEnum, IDialect> dialects = new EnumMap<>(AjDataSourceTypeEnum.class);
-        dialects.put(AjDataSourceTypeEnum.POSTGRESQL, new PostgreDialect());
-        dialects.put(AjDataSourceTypeEnum.ORACLE, new Oracle12cDialect());
-        PAGE_DIALECTS = Collections.unmodifiableMap(dialects);
-    }
-
     @Resource
     private AjDataSetMapper dataSetMapper;
     @Resource
@@ -187,13 +143,6 @@ public class AjDataSetServiceImpl implements AjDataSetService {
     @Resource
     private SecurityFrameworkService securityFrameworkService;
 
-    @Resource
-    private AjReportProperties properties;
-
-    @Resource
-    private AjJdbcManager jdbcManager;
-    @Resource
-    private AjHttpExecutor httpExecutor;
     @Resource
     private AjScriptExecutor scriptExecutor;
 
@@ -540,7 +489,7 @@ public class AjDataSetServiceImpl implements AjDataSetService {
      */
     private void validateContent(String setType, String query) {
         if (AjDataSetTypeEnum.HTTP.getType().equals(setType)) {
-            AjHttpRequestConfig config = parseHttpDataSetConfig(query);
+            AjHttpRequestConfig config = AjHttpRequestConfig.of(parseHttpDataSetConfig(query));
             if (StrUtil.isBlank(config.getApiUrl())) {
                 throw exception(AJ_DATA_SET_HTTP_CONFIG_INVALID, "apiUrl 不能为空");
             }
@@ -574,13 +523,13 @@ public class AjDataSetServiceImpl implements AjDataSetService {
 
     /**
      * 解析 HTTP 数据集的请求信息：query 必须是 JSON 对象，含 apiUrl、method、header、body。
-     * 同源用 fastjson 解析，接受 AJ 接受的宽松写法；再转成 {@link AjHttpRequestConfig}，
+     * 同源用 fastjson 解析，接受 AJ 接受的宽松写法；由 {@link AjHttpRequestConfig#of} 转换时，
      * 请求头、请求体写成 JSON 对象时得到其 JSON 文本，同源
      *
      * @param query 请求信息 JSON
-     * @return 请求信息
+     * @return 请求信息 JSON 对象
      */
-    private static AjHttpRequestConfig parseHttpDataSetConfig(String query) {
+    private static JSONObject parseHttpDataSetConfig(String query) {
         if (StrUtil.isBlank(query)) {
             throw exception(AJ_DATA_SET_HTTP_CONFIG_INVALID, "请求信息不能为空");
         }
@@ -593,7 +542,7 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         if (config == null) {
             throw exception(AJ_DATA_SET_HTTP_CONFIG_INVALID, "请求信息不是合法的 JSON 对象");
         }
-        return AjHttpRequestConfig.of(config);
+        return config;
     }
 
     /**
@@ -836,8 +785,8 @@ public class AjDataSetServiceImpl implements AjDataSetService {
      * @param contextData 查询参数；preview 为 true 时忽略
      */
     private PageResult<JSONObject> execute(String setCode, String setType, String sourceCode, String query,
-                                        List<AjDataSetSaveReqVO.Param> params, List<AjDataSetSaveReqVO.Transform> transforms,
-                                        Map<String, Object> contextData, boolean preview) {
+                                           List<AjDataSetSaveReqVO.Param> params, List<AjDataSetSaveReqVO.Transform> transforms,
+                                           Map<String, Object> contextData, boolean preview) {
         validateSetType(StrUtil.blankToDefault(setType, AjDataSetTypeEnum.SQL.getType()));
         // 1.1 数据源：HTTP 数据集不需要数据源，其余按数据源类型执行
         boolean http = AjDataSetTypeEnum.HTTP.getType().equals(setType);
@@ -852,8 +801,7 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         Map<String, Object> context = new LinkedHashMap<>(preview ? buildSampleContext(params) : contextData);
         context.putAll(loginParams);
         // 1.3 前置处理：按排序执行，改写查询参数
-        context = transformBefore(filterList(transforms, transform -> AjDataSetTransformStageEnum.isBefore(transform.getStage())),
-                context, loginParams);
+        context = transformBefore(filterList(transforms, transform -> AjDataSetTransformStageEnum.isBefore(transform.getStage())), context, loginParams);
         // 1.4 校验参数（JS 校验规则）。另记下校验前的原始值，SQL 片段里的占位符使用；
         // 登录用户变量不会成为 SQL 片段，也不采用校验脚本的替换值
         Map<String, Object> rawContext = new HashMap<>(context);
@@ -861,25 +809,22 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         fragmentNames.removeAll(LOGIN_PARAM_NAMES);
         context.putAll(loginParams);
 
-        // 2. 参数替换并执行
+        // 2. 参数替换并执行：按数据源类型交给对应的执行器，参数绑定、分页、结果解析见各执行器
+        AjDataSourceQuery dataSourceQuery = new AjDataSourceQuery().setQuery(query).setParams(context)
+                .setRawParams(rawContext).setFragmentNames(fragmentNames).setServerParamNames(LOGIN_PARAM_NAMES);
         PageResult<JSONObject> result;
         if (http) {
             // HTTP 数据集不需要数据源：请求信息在 query 的 JSON 里（同源：把请求信息塞进数据源配置，请求体取其中的 body）
-            AjHttpRequestConfig config = parseHttpDataSetConfig(query);
-            String body = StrUtil.blankToDefault(config.getBody(), "{}");
-            result = executeHttp(AjDataSourceTypeEnum.HTTP.getType(), config.getApiUrl(),
-                    config.getMethod(), config.getHeader(), body, context, false);
-        } else if (type.isJdbc()) {
-            result = executeRelationalDb(dataSource, type, query, context, rawContext, fragmentNames);
+            JSONObject config = parseHttpDataSetConfig(query);
+            dataSourceQuery.setQuery(StrUtil.blankToDefault(AjHttpRequestConfig.of(config).getBody(), "{}"));
+            result = dataSourceService.query(AjDataSourceTypeEnum.HTTP, config, dataSourceQuery);
         } else {
-            AjHttpRequestConfig config = dataSourceService.resolveHttpConfig(dataSource);
-            result = executeHttp(type.getType(), config.getApiUrl(), config.getMethod(),
-                    config.getHeader(), query, context, type == AjDataSourceTypeEnum.ELASTIC_SEARCH_SQL);
+            result = dataSourceService.query(dataSource, dataSourceQuery);
         }
 
         // 3. 数据转换（后置）
-        result.setList(transform(filterList(transforms, transform -> !AjDataSetTransformStageEnum.isBefore(transform.getStage())),
-                result.getList()));
+        // TODO @AI：是不是拆成多次调用；不然看着有点不够清晰；
+        result.setList(transform(filterList(transforms, transform -> !AjDataSetTransformStageEnum.isBefore(transform.getStage())), result.getList()));
         return result;
     }
 
@@ -1014,255 +959,6 @@ public class AjDataSetServiceImpl implements AjDataSetService {
             }
         }
         return fragmentNames;
-    }
-
-    /**
-     * 执行关系型数据库查询，同源 executeRelationalDb；带分页参数时先查总数，再拼分页
-     * 与源的差异：
-     * 1. 参数改为 PreparedStatement 绑定值，见 {@link AjSqlTemplate}
-     * 2. 分页在 MySQL 之外增加 PostgreSQL、Oracle（参考 AJ-Report Pro 的数据库适配），用宿主 MyBatis Plus 的分页方言，
-     *    偏移量、条数是绑定值；Oracle 用 12c 起的 OFFSET FETCH（ROWNUM 写法会多出一列行号）。其余类型同源不支持分页
-     *
-     * @param dataSource    数据源
-     * @param type          数据源类型，MySQL、PostgreSQL、Oracle 支持分页
-     * @param query         查询 SQL，含 ${参数}
-     * @param context       查询参数，校验脚本的替换值已写入
-     * @param rawContext    校验前的查询参数
-     * @param fragmentNames SQL 片段参数的参数名
-     * @return 数据：带分页参数时 total 为总数
-     */
-    private PageResult<JSONObject> executeRelationalDb(AjDataSourceDO dataSource, AjDataSourceTypeEnum type, String query,
-                                                       Map<String, Object> context, Map<String, Object> rawContext,
-                                                       Set<String> fragmentNames) {
-        // 1. 解析连接配置；参数解析成绑定值，不校验语句类型（同源）
-        AjJdbcConnectionConfig config = dataSourceService.resolveJdbcConfig(dataSource);
-        BoundSql sql = AjSqlTemplate.parse(query, config.getJdbcUrl(), context, rawContext, fragmentNames, LOGIN_PARAM_NAMES);
-
-        // 2. 带分页参数时：先查总数，再拼分页
-        PageResult<JSONObject> result = PageResult.empty();
-        if (containsPage(context)) {
-            // 同源 DataSourceServiceImpl#total：只有 MySQL 类型支持分页；这里另外支持 PostgreSQL、Oracle，其他关系型数据源抛错
-            if (type != AjDataSourceTypeEnum.MYSQL && !PAGE_DIALECTS.containsKey(type)) {
-                throw exception(AJ_DATA_SET_PAGE_NOT_SUPPORTED, type.getType());
-            }
-            int pageNo = parsePageValue(context.get(PAGE_NO), PAGE_NO);
-            int pageSize = parsePageValue(context.get(PAGE_SIZE), PAGE_SIZE);
-            if (properties.getSql().getMaxRows() > 0 && pageSize > properties.getSql().getMaxRows()) {
-                throw exception(AJ_DATA_SET_PAGE_INVALID, PAGE_SIZE + " 不能超过 " + properties.getSql().getMaxRows());
-            }
-            // 换行隔开：语句末尾若是行注释，不会吞掉后面的 limit 或右括号；Oracle 的表别名前不能写 as
-            List<JSONObject> count = jdbcManager.query(dataSource.getId(), config, AjSqlTemplate.wrap(sql,
-                    "select count(1) as count from (", type == AjDataSourceTypeEnum.ORACLE ? "\n) gaeaExecute" : "\n) as gaeaExecute"));
-            result.setTotal(readCount(count));
-            long offset = (pageNo - 1L) * pageSize;
-            sql = type == AjDataSourceTypeEnum.MYSQL ? AjSqlTemplate.wrap(sql, "", "\n limit " + offset + "," + pageSize)
-                    : AjSqlTemplate.paginate(sql, PAGE_DIALECTS.get(type), offset, pageSize);
-        }
-        // 3. 查询数据行
-        result.setList(jdbcManager.query(dataSource.getId(), config, sql));
-        return result;
-    }
-
-    /**
-     * 是否带分页参数：pageNo、pageSize 同时存在
-     */
-    private static boolean containsPage(Map<String, Object> context) {
-        return context != null && context.containsKey(PAGE_NO) && context.containsKey(PAGE_SIZE);
-    }
-
-    /**
-     * 分页参数必须是正整数
-     */
-    private static int parsePageValue(Object value, String name) {
-        String text = value == null ? "" : value.toString().trim();
-        // 只认十进制整数（允许 5.0 这样值为整数的写法，JSON 数字可能被解析成 Double）；不认指数、符号、十六进制
-        if (PAGE_VALUE_PATTERN.matcher(text).matches()) {
-            BigDecimal number = new BigDecimal(text);
-            if (number.signum() > 0 && number.compareTo(BigDecimal.valueOf(Integer.MAX_VALUE)) <= 0) {
-                return number.intValueExact();
-            }
-        }
-        throw exception(AJ_DATA_SET_PAGE_INVALID, name + " 必须是正整数");
-    }
-
-    /**
-     * 读取 count 查询的结果：优先取 count 列，否则取第一列；没有结果为 0
-     */
-    private static long readCount(List<JSONObject> rows) {
-        if (CollUtil.isEmpty(rows)) {
-            return 0;
-        }
-        JSONObject row = rows.get(0);
-        if (row.containsKey("count")) {
-            return row.getLongValue("count");
-        }
-        return row.isEmpty() ? 0 : row.getLongValue(row.keySet().iterator().next());
-    }
-
-    /**
-     * 参数替换（HTTP、Elasticsearch SQL 的请求使用；SQL 数据集改为绑定值，见 {@link AjSqlTemplate}），
-     * 同 AJ-Report 的 DataSetParamServiceImpl#transform、ParamsResolverHelper#resolveParams：
-     * 1. 空白文本原样返回；含 ${ 时用 Spring 的 PropertyPlaceholderHelper 替换，参数值按 {@code param.get(key) + ""} 取，
-     *    不存在的参数替换成字符串 "null"；参数值里的占位符会继续解析
-     * 2. 替换后仍含 ${（例如占位符没有闭合），报参数替换不完整
-     *
-     * 注意：与源一致，参数值不做任何转义、边界校验。匿名分享（{@code AjShareAccessController}，PermitAll）取数时
-     * 访问者传入的查询参数会进入请求地址、请求头和请求体，Elasticsearch SQL 的语句同样可以被参数改变结构
-     *
-     * @param context     参数；可为 null（源为 null 时含占位符会空指针，这里按参数不存在处理）
-     * @param query       待替换的文本
-     * @return 替换后的文本
-     */
-    static String resolveParams(Map<String, Object> context, String query) {
-        if (StrUtil.isBlank(query)) {
-            return query;
-        }
-        if (query.contains(PLACEHOLDER_PREFIX)) {
-            try {
-                query = PLACEHOLDER_HELPER.replacePlaceholders(query,
-                        key -> String.valueOf(context == null ? null : context.get(key)));
-            } catch (IllegalArgumentException ex) { // 占位符循环引用
-                throw exception(AJ_DATA_SET_PARAM_INCOMPLETE);
-            }
-        }
-        if (query.contains(PLACEHOLDER_PREFIX)) {
-            throw exception(AJ_DATA_SET_PARAM_INCOMPLETE);
-        }
-        return query;
-    }
-
-    /**
-     * 同源 executeHttp、executeElasticsearchSql（analysisHttpConfig）：
-     * 请求地址、请求头文本里的 ${参数} 先用查询参数替换，再把请求头解析成 JSON；请求体是替换后的 query，
-     * 由 {@link AjHttpExecutor} 发出
-     *
-     * @param sourceType 数据源类型：http、elasticsearch_sql，用于分页判断
-     * @param elastic    是否按 Elasticsearch SQL 解析结果
-     */
-    private PageResult<JSONObject> executeHttp(String sourceType, String apiUrl, String method, String header, String body,
-                                               Map<String, Object> context, boolean elastic) {
-        // 1. 分页：同源 total，Elasticsearch SQL 的 total 为 0；HTTP 类型不支持（源在 default 分支抛错）
-        PageResult<JSONObject> result = PageResult.empty();
-        if (containsPage(context)) {
-            if (!elastic) {
-                throw exception(AJ_DATA_SET_PAGE_NOT_SUPPORTED, sourceType);
-            }
-            result.setTotal(0L);
-        }
-        // 2. 参数替换：请求体、请求地址、请求头；同源，请求头先替换文本，再解析 JSON
-        String requestBody = resolveParams(context, body);
-        String url = resolveParams(context, StrUtil.trim(apiUrl));
-        Map<String, String> headers = parseHeaders(resolveParams(context, header));
-        // 3. 发出请求，解析结果：同源 Elasticsearch SQL 按 JSONObject 接收；HTTP 按 Object 接收，再转成 JSON 文本解析。
-        //    请求头 Accept 允许文本时（如接口按 text/html、text/plain 返回 JSON），按文本接收响应体，须是完整的 JSON
-        if (elastic) {
-            result.setList(parseElasticsearchResult(httpExecutor.execute(url, method, headers, requestBody, JSONObject.class)));
-        } else if (AjHttpExecutor.acceptsText(headers)) {
-            result.setList(parseHttpText(httpExecutor.execute(url, method, headers, requestBody, String.class)));
-        } else {
-            result.setList(parseHttpResult(JSON.toJSONString(httpExecutor.execute(url, method, headers, requestBody))));
-        }
-        return result;
-    }
-
-    /**
-     * 按文本接收的响应体（请求头 Accept 允许文本时，见 {@link AjHttpExecutor#acceptsText}）的解析：须是完整的 JSON，
-     * 之后同 {@link #parseHttpResult}：对象一行、对象数组每个元素一行，字符串、数字、布尔、null 与空响应体是一个空对象。
-     * 不是 JSON（如 text/html 的登录页）、被截断、后面还有多余内容的，按解析失败，不当作一个空对象
-     *
-     * @param text 响应体，可为 null
-     * @return 数据行
-     */
-    static List<JSONObject> parseHttpText(String text) {
-        String json = StrUtil.trim(text);
-        if (StrUtil.isNotEmpty(json)) {
-            try {
-                JSON.parse(json);
-            } catch (RuntimeException ex) {
-                throw exception(AJ_DATA_SET_RESULT_PARSE_FAILED, StrUtil.maxLength(ex.getMessage(), 200));
-            }
-        }
-        return parseHttpResult(json);
-    }
-
-    /**
-     * 解析请求头：JSON 对象，值转成字符串（null 为空串）；空白表示没有请求头
-     */
-    private static Map<String, String> parseHeaders(String header) {
-        Map<String, String> headers = new HashMap<>();
-        if (StrUtil.isBlank(header)) {
-            return headers;
-        }
-        // 同源用 fastjson 解析：请求头里的 JSON 写法（如单引号）与源一致
-        try {
-            JSONObject json = JSON.parseObject(header);
-            if (json != null) {
-                json.forEach((key, value) -> headers.put(key, value == null ? "" : String.valueOf(value)));
-            }
-        } catch (com.alibaba.fastjson.JSONException | ClassCastException ex) {
-            throw exception(AJ_DATA_SET_HTTP_CONFIG_INVALID, "请求头不是合法的 JSON 对象");
-        }
-        return headers;
-    }
-
-    /**
-     * 同源 executeHttp 的结果解析：响应体（Object）先转成 JSON 文本，{} 开头结尾是单个对象；[] 开头结尾是对象数组；
-     * 其他（空响应体为 null、字符串、数字、布尔）是一个空对象。数组元素不是对象时源抛出未处理的异常，这里按解析失败
-     *
-     * @param text 响应体转成的 JSON 文本，可为 null
-     * @return 数据行
-     */
-    static List<JSONObject> parseHttpResult(String text) {
-        String json = StrUtil.trimToEmpty(text);
-        try {
-            // 1.1 单个对象：作为一行
-            if (json.startsWith("{") && json.endsWith("}")) {
-                List<JSONObject> result = new ArrayList<>();
-                result.add(JSON.parseObject(json));
-                return result;
-            }
-            // 1.2 对象数组：每个元素一行
-            if (json.startsWith("[") && json.endsWith("]")) {
-                return JSON.parseArray(json, JSONObject.class);
-            }
-        } catch (RuntimeException ex) {
-            throw exception(AJ_DATA_SET_RESULT_PARSE_FAILED, StrUtil.maxLength(ex.getMessage(), 200));
-        }
-        // 2. 其他：一个空对象，同源
-        List<JSONObject> result = new ArrayList<>();
-        result.add(new JSONObject());
-        return result;
-    }
-
-    /**
-     * 同源 executeElasticsearchSql 的结果解析：columns 的 name 作键，rows 的每个值取字符串
-     *
-     * @param body 响应体，null（空响应体）时没有数据（源返回 null，这里统一为空列表）
-     * @return 数据行
-     */
-    static List<JSONObject> parseElasticsearchResult(JSONObject body) {
-        List<JSONObject> result = new ArrayList<>();
-        if (body == null) {
-            return result;
-        }
-        try {
-            // 按列名把每行的值拼成对象，列顺序即字段顺序
-            JSONArray columns = body.getJSONArray("columns");
-            JSONArray rows = body.getJSONArray("rows");
-            for (int i = 0; i < rows.size(); i++) {
-                JSONArray row = rows.getJSONArray(i);
-                JSONObject jsonObject = new JSONObject(true);
-                for (int j = 0; j < row.size(); j++) {
-                    // 同源 fastjson 1 的 getString：非 null 取 toString（宿主 fastjson 2 兼容包会把嵌套对象转成 JSON 文本）
-                    Object value = row.get(j);
-                    jsonObject.put(columns.getJSONObject(j).getString("name"), value == null ? null : value.toString());
-                }
-                result.add(jsonObject);
-            }
-        } catch (RuntimeException ex) {
-            throw exception(AJ_DATA_SET_RESULT_PARSE_FAILED, StrUtil.maxLength(String.valueOf(ex.getMessage()), 200));
-        }
-        return result;
     }
 
     /**

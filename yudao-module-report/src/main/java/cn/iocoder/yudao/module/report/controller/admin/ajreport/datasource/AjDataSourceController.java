@@ -32,11 +32,15 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.CONFIG_KEY_API_URL;
 import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.CONFIG_KEY_BODY;
+import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.CONFIG_KEY_CONNECT_URL;
+import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.CONFIG_KEY_DATABASE;
 import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.CONFIG_KEY_DRIVER_NAME;
 import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.CONFIG_KEY_HEADER;
+import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.CONFIG_KEY_HOST;
 import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.CONFIG_KEY_JDBC_URL;
 import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.CONFIG_KEY_METHOD;
 import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.CONFIG_KEY_PASSWORD;
+import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.CONFIG_KEY_PORT;
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_DATA_SOURCE_CONFIG_INVALID;
 
 @Tag(name = "管理后台 - AJ 数据源")
@@ -150,9 +154,12 @@ public class AjDataSourceController {
                     String name = item.getLabel();
                     boolean password = CONFIG_KEY_PASSWORD.equals(name);
                     boolean textarea = CONFIG_KEY_HEADER.equals(name) || CONFIG_KEY_BODY.equals(name)
-                            || CONFIG_KEY_JDBC_URL.equals(name) || CONFIG_KEY_API_URL.equals(name);
+                            || CONFIG_KEY_JDBC_URL.equals(name) || CONFIG_KEY_API_URL.equals(name)
+                            || CONFIG_KEY_CONNECT_URL.equals(name);
                     boolean required = CONFIG_KEY_DRIVER_NAME.equals(name) || CONFIG_KEY_JDBC_URL.equals(name)
-                            || CONFIG_KEY_API_URL.equals(name) || CONFIG_KEY_METHOD.equals(name);
+                            || CONFIG_KEY_API_URL.equals(name) || CONFIG_KEY_METHOD.equals(name)
+                            || CONFIG_KEY_CONNECT_URL.equals(name) || CONFIG_KEY_HOST.equals(name) || CONFIG_KEY_PORT.equals(name)
+                            || (CONFIG_KEY_DATABASE.equals(name) && type.isMongodb()); // Redis 的库编号可空，按 0
                     // 口令不给默认值：源字典里的默认口令只作示例，不预填
                     String defaultValue = password ? "" : item.getValue();
                     String inputType = password ? "password" : (textarea ? "textarea" : "text");

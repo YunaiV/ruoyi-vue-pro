@@ -1,9 +1,18 @@
-package cn.iocoder.yudao.module.report.framework.ajreport.core.http;
+package cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.http;
 
 import cn.hutool.core.io.IoUtil;
 import cn.hutool.core.util.CharUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
+import cn.iocoder.yudao.module.report.enums.ajreport.datasource.AjDataSourceTypeEnum;
 import cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperties;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.AjDataSourceExecutor;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.AjDataSourceQuery;
+import com.alibaba.fastjson.JSON;
+import com.alibaba.fastjson.JSONArray;
+import com.alibaba.fastjson.JSONObject;
+import com.fasterxml.jackson.core.type.TypeReference;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.hc.client5.http.ConnectionKeepAliveStrategy;
@@ -45,6 +54,7 @@ import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
 import org.springframework.http.converter.StringHttpMessageConverter;
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.stereotype.Component;
+import org.springframework.util.PropertyPlaceholderHelper;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
@@ -62,12 +72,19 @@ import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.util.*;
+import java.util.regex.Pattern;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.CONFIG_KEY_API_URL;
+import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.CONFIG_KEY_BODY;
+import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.CONFIG_KEY_HEADER;
+import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.CONFIG_KEY_METHOD;
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.*;
+import static cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.AjDataSourceExecutor.requireKey;
 
 /**
- * AJ-Report 的 HTTP 请求：HTTP 数据源、HTTP 数据集、Elasticsearch SQL，移植自 AJ-Report 的 DataSourceServiceImpl、
+ * AJ-Report 的 HTTP 请求：HTTP 数据源、HTTP 数据集、Elasticsearch SQL，移植自 AJ-Report 的 DataSourceServiceImpl（含取数的参数替换、
+ * 结果解析，见 {@link #query(Long, AjDataSourceTypeEnum, JSONObject, AjDataSourceQuery)}）、
  * HttpClientConfig（RestTemplate + HttpClient 4 连接池）。同源用 Spring RestTemplate 发请求、按响应 Content-Type 转换响应体，
  * 底层是本类自己的 HttpClient 5 连接池，行为对齐如下（配置项 yudao.report.ajreport.http）：
  *
@@ -103,7 +120,7 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.*;
  */
 @Slf4j
 @Component
-public class AjHttpExecutor {
+public class AjHttpExecutor implements AjDataSourceExecutor {
 
     /**
      * 允许的请求方式，同 AJ-Report 用的 Spring HttpMethod.valueOf
@@ -130,6 +147,18 @@ public class AjHttpExecutor {
      * 错误提示里响应内容、异常信息的最大长度
      */
     private static final int MAX_ERROR_LENGTH = 300;
+    /**
+     * 动态参数占位符 ${参数名}：保存时还没有参数值，校验请求头 JSON 前先替换成固定文本
+     */
+    private static final Pattern CONFIG_PLACEHOLDER = Pattern.compile("\\$\\{[^}]*}");
+    /**
+     * 参数占位符，同 AJ-Report 的 ParamsResolverHelper
+     */
+    private static final String PLACEHOLDER_PREFIX = "${";
+    /**
+     * 参数占位符解析器：${参数名}
+     */
+    private static final PropertyPlaceholderHelper PLACEHOLDER_HELPER = new PropertyPlaceholderHelper(PLACEHOLDER_PREFIX, "}");
 
     /**
      * AJ 报表配置，取超时、响应体上限等
@@ -194,6 +223,238 @@ public class AjHttpExecutor {
                 new StringHttpMessageConverter(StandardCharsets.UTF_8), new MappingJackson2HttpMessageConverter()));
         this.restTemplate.setRequestFactory(new HttpComponentsClientHttpRequestFactory(client));
     }
+
+    @Override
+    public AjDataSourceTypeEnum.Family getFamily() {
+        return AjDataSourceTypeEnum.Family.HTTP;
+    }
+
+    /**
+     * 校验连接配置（HTTP、Elasticsearch SQL）：四个键都要有，请求方式受限，请求头必须是 JSON 对象
+     */
+    @Override
+    public void validateConfig(AjDataSourceTypeEnum type, JSONObject config) {
+        // 1. 四个键都要有
+        requireKey(config, CONFIG_KEY_API_URL);
+        requireKey(config, CONFIG_KEY_METHOD);
+        if (!config.containsKey(CONFIG_KEY_HEADER)) {
+            throw exception(AJ_PARAM_REQUIRED, CONFIG_KEY_HEADER);
+        }
+        if (!config.containsKey(CONFIG_KEY_BODY)) {
+            throw exception(AJ_PARAM_REQUIRED, CONFIG_KEY_BODY);
+        }
+        // 2. 请求方式
+        if (!isAllowedMethod(config.getString(CONFIG_KEY_METHOD))) {
+            throw exception(AJ_DATA_SOURCE_CONFIG_INVALID, "请求方式只支持 " + String.join("、", allowedMethods()));
+        }
+        // 3. 请求头必须是 JSON 对象：可以有 ${参数} 占位符，取数时才替换；保存时先替换成固定文本再解析
+        parseConfigHeaders(CONFIG_PLACEHOLDER.matcher(StrUtil.nullToEmpty(config.getString(CONFIG_KEY_HEADER))).replaceAll("0"));
+    }
+
+    /**
+     * 测试连接：按配置发一次请求，不替换参数、不解析响应
+     */
+    @Override
+    public void testConnection(AjDataSourceTypeEnum type, JSONObject config) {
+        String url = config.getString(CONFIG_KEY_API_URL);
+        String method = config.getString(CONFIG_KEY_METHOD);
+        Map<String, String> headers = parseConfigHeaders(config.getString(CONFIG_KEY_HEADER));
+        String body = config.getString(CONFIG_KEY_BODY);
+        // HTTP 的请求头 Accept 允许文本时，同数据集取数按文本接收响应体（只测连接，不解析）
+        if (type == AjDataSourceTypeEnum.HTTP && acceptsText(headers)) {
+            execute(url, method, headers, body, String.class);
+            return;
+        }
+        execute(url, method, headers, body);
+    }
+
+    /**
+     * 解析保存、测试连接时提交的请求头：JSON 对象，值转成字符串；空串表示没有请求头。
+     * 用宿主 JsonUtils（Jackson）解析，嵌套对象、数组、非 JSON 对象都抛出解析异常；取数时同源用 fastjson 解析，见 {@link #parseHeaders}
+     */
+    static Map<String, String> parseConfigHeaders(String header) {
+        if (StrUtil.isBlank(header)) {
+            return Collections.emptyMap();
+        }
+        Map<String, String> headers = JsonUtils.parseObject(header, new TypeReference<Map<String, String>>() {});
+        return headers != null ? headers : Collections.emptyMap();
+    }
+
+    // ========== 取数 ==========
+
+    /**
+     * 同源 executeHttp、executeElasticsearchSql（analysisHttpConfig）：
+     * 请求地址、请求头文本里的 ${参数} 先用查询参数替换，再把请求头解析成 JSON；请求体是替换后的 query，由 {@link #execute} 发出
+     *
+     * @param dataSourceId 不使用：HTTP 数据集没有数据源
+     * @param type         数据源类型：http（含 HTTP 数据集）、elasticsearch_sql，用于分页判断和结果解析
+     * @param config       请求配置：HTTP 类数据源的连接配置，或 HTTP 数据集的请求信息；取其中的地址、请求方式、请求头
+     * @param query        取数请求：请求体为 query
+     * @return 数据：分页时 Elasticsearch SQL 的 total 为 0
+     */
+    @Override
+    public PageResult<JSONObject> query(Long dataSourceId, AjDataSourceTypeEnum type, JSONObject config, AjDataSourceQuery query) {
+        AjHttpRequestConfig request = AjHttpRequestConfig.of(config);
+        boolean elastic = type == AjDataSourceTypeEnum.ELASTIC_SEARCH_SQL;
+        Map<String, Object> params = query.getParams();
+        // 1. 分页：同源 total，Elasticsearch SQL 的 total 为 0；HTTP 类型不支持（源在 default 分支抛错）。不解析 pageNo、pageSize 的值
+        PageResult<JSONObject> result = PageResult.empty();
+        if (query.containsPage()) {
+            if (!elastic) {
+                throw exception(AJ_DATA_SET_PAGE_NOT_SUPPORTED, type.getType());
+            }
+            result.setTotal(0L);
+        }
+        // 2. 参数替换：请求体、请求地址、请求头；同源，请求头先替换文本，再解析 JSON
+        String requestBody = resolveParams(params, query.getQuery());
+        String url = resolveParams(params, StrUtil.trim(request.getApiUrl()));
+        Map<String, String> headers = parseHeaders(resolveParams(params, request.getHeader()));
+        // 3. 发出请求，解析结果：同源 Elasticsearch SQL 按 JSONObject 接收；HTTP 按 Object 接收，再转成 JSON 文本解析。
+        //    请求头 Accept 允许文本时（如接口按 text/html、text/plain 返回 JSON），按文本接收响应体，须是完整的 JSON
+        String method = request.getMethod();
+        if (elastic) {
+            result.setList(parseElasticsearchResult(execute(url, method, headers, requestBody, JSONObject.class)));
+        } else if (acceptsText(headers)) {
+            result.setList(parseHttpText(execute(url, method, headers, requestBody, String.class)));
+        } else {
+            result.setList(parseHttpResult(JSON.toJSONString(execute(url, method, headers, requestBody))));
+        }
+        return result;
+    }
+
+    /**
+     * 参数替换（HTTP、Elasticsearch SQL 的请求使用；SQL 数据集改为绑定值，见 AjSqlTemplate），
+     * 同 AJ-Report 的 DataSetParamServiceImpl#transform、ParamsResolverHelper#resolveParams：
+     * 1. 空白文本原样返回；含 ${ 时用 Spring 的 PropertyPlaceholderHelper 替换，参数值按 {@code param.get(key) + ""} 取，
+     *    不存在的参数替换成字符串 "null"；参数值里的占位符会继续解析
+     * 2. 替换后仍含 ${（例如占位符没有闭合），报参数替换不完整
+     *
+     * 注意：与源一致，参数值不做任何转义、边界校验。匿名分享（{@code AjShareAccessController}，PermitAll）取数时
+     * 访问者传入的查询参数会进入请求地址、请求头和请求体，Elasticsearch SQL 的语句同样可以被参数改变结构
+     *
+     * @param context     参数；可为 null（源为 null 时含占位符会空指针，这里按参数不存在处理）
+     * @param query       待替换的文本
+     * @return 替换后的文本
+     */
+    static String resolveParams(Map<String, Object> context, String query) {
+        if (StrUtil.isBlank(query)) {
+            return query;
+        }
+        if (query.contains(PLACEHOLDER_PREFIX)) {
+            try {
+                query = PLACEHOLDER_HELPER.replacePlaceholders(query,
+                        key -> String.valueOf(context == null ? null : context.get(key)));
+            } catch (IllegalArgumentException ex) { // 占位符循环引用
+                throw exception(AJ_DATA_SET_PARAM_INCOMPLETE);
+            }
+        }
+        if (query.contains(PLACEHOLDER_PREFIX)) {
+            throw exception(AJ_DATA_SET_PARAM_INCOMPLETE);
+        }
+        return query;
+    }
+
+    /**
+     * 解析取数时的请求头：JSON 对象，值转成字符串（null 为空串）；空白表示没有请求头
+     */
+    private static Map<String, String> parseHeaders(String header) {
+        Map<String, String> headers = new HashMap<>();
+        if (StrUtil.isBlank(header)) {
+            return headers;
+        }
+        // 同源用 fastjson 解析：请求头里的 JSON 写法（如单引号）与源一致
+        try {
+            JSONObject json = JSON.parseObject(header);
+            if (json != null) {
+                json.forEach((key, value) -> headers.put(key, value == null ? "" : String.valueOf(value)));
+            }
+        } catch (com.alibaba.fastjson.JSONException | ClassCastException ex) {
+            throw exception(AJ_DATA_SET_HTTP_CONFIG_INVALID, "请求头不是合法的 JSON 对象");
+        }
+        return headers;
+    }
+
+    /**
+     * 按文本接收的响应体（请求头 Accept 允许文本时，见 {@link #acceptsText}）的解析：须是完整的 JSON，
+     * 之后同 {@link #parseHttpResult}：对象一行、对象数组每个元素一行，字符串、数字、布尔、null 与空响应体是一个空对象。
+     * 不是 JSON（如 text/html 的登录页）、被截断、后面还有多余内容的，按解析失败，不当作一个空对象
+     *
+     * @param text 响应体，可为 null
+     * @return 数据行
+     */
+    static List<JSONObject> parseHttpText(String text) {
+        String json = StrUtil.trim(text);
+        if (StrUtil.isNotEmpty(json)) {
+            try {
+                JSON.parse(json);
+            } catch (RuntimeException ex) {
+                throw exception(AJ_DATA_SET_RESULT_PARSE_FAILED, StrUtil.maxLength(ex.getMessage(), 200));
+            }
+        }
+        return parseHttpResult(json);
+    }
+
+    /**
+     * 同源 executeHttp 的结果解析：响应体（Object）先转成 JSON 文本，{} 开头结尾是单个对象；[] 开头结尾是对象数组；
+     * 其他（空响应体为 null、字符串、数字、布尔）是一个空对象。数组元素不是对象时源抛出未处理的异常，这里按解析失败
+     *
+     * @param text 响应体转成的 JSON 文本，可为 null
+     * @return 数据行
+     */
+    static List<JSONObject> parseHttpResult(String text) {
+        String json = StrUtil.trimToEmpty(text);
+        try {
+            // 1.1 单个对象：作为一行
+            if (json.startsWith("{") && json.endsWith("}")) {
+                List<JSONObject> result = new ArrayList<>();
+                result.add(JSON.parseObject(json));
+                return result;
+            }
+            // 1.2 对象数组：每个元素一行
+            if (json.startsWith("[") && json.endsWith("]")) {
+                return JSON.parseArray(json, JSONObject.class);
+            }
+        } catch (RuntimeException ex) {
+            throw exception(AJ_DATA_SET_RESULT_PARSE_FAILED, StrUtil.maxLength(ex.getMessage(), 200));
+        }
+        // 2. 其他：一个空对象，同源
+        List<JSONObject> result = new ArrayList<>();
+        result.add(new JSONObject());
+        return result;
+    }
+
+    /**
+     * 同源 executeElasticsearchSql 的结果解析：columns 的 name 作键，rows 的每个值取字符串
+     *
+     * @param body 响应体，null（空响应体）时没有数据（源返回 null，这里统一为空列表）
+     * @return 数据行
+     */
+    static List<JSONObject> parseElasticsearchResult(JSONObject body) {
+        List<JSONObject> result = new ArrayList<>();
+        if (body == null) {
+            return result;
+        }
+        try {
+            // 按列名把每行的值拼成对象，列顺序即字段顺序
+            JSONArray columns = body.getJSONArray("columns");
+            JSONArray rows = body.getJSONArray("rows");
+            for (int i = 0; i < rows.size(); i++) {
+                JSONArray row = rows.getJSONArray(i);
+                JSONObject jsonObject = new JSONObject(true);
+                for (int j = 0; j < row.size(); j++) {
+                    // 同源 fastjson 1 的 getString：非 null 取 toString（宿主 fastjson 2 兼容包会把嵌套对象转成 JSON 文本）
+                    Object value = row.get(j);
+                    jsonObject.put(columns.getJSONObject(j).getString("name"), value == null ? null : value.toString());
+                }
+                result.add(jsonObject);
+            }
+        } catch (RuntimeException ex) {
+            throw exception(AJ_DATA_SET_RESULT_PARSE_FAILED, StrUtil.maxLength(String.valueOf(ex.getMessage()), 200));
+        }
+        return result;
+    }
+
+    // ========== 发出请求 ==========
 
     /**
      * 发出请求，同源 restTemplate.exchange(..., Object.class)：按响应 Content-Type 转换响应体

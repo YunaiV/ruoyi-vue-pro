@@ -1,4 +1,4 @@
-package cn.iocoder.yudao.module.report.framework.ajreport.core.http;
+package cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.http;
 
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperties;
@@ -40,8 +40,10 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.Collections;
 import java.util.Arrays;
 import cn.hutool.core.util.StrUtil;
+import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONObject;
 import cn.hutool.core.io.IoUtil;
+import com.fasterxml.jackson.core.JacksonException;
 
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.*;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceExceptionCode;
@@ -1064,6 +1066,90 @@ public class AjHttpExecutorTest {
         assertFalse(AjHttpExecutor.isAllowedMethod(null));
         assertFalse(AjHttpExecutor.isAllowedMethod(""));
         assertEquals(8, AjHttpExecutor.allowedMethods().size());
+    }
+
+    // ========== 取数：参数替换、结果解析 ==========
+
+    private static Map<String, Object> ctx(Object... keyValues) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        for (int i = 0; i < keyValues.length; i += 2) {
+            map.put((String) keyValues[i], keyValues[i + 1]);
+        }
+        return map;
+    }
+
+    @Test
+    public void testResolveParams_likeAj() {
+        // 调用，并断言：空文本、空上下文的处理
+        assertNull(AjHttpExecutor.resolveParams(ctx(), null));
+        assertEquals(" ", AjHttpExecutor.resolveParams(ctx(), " "));
+        assertEquals("select 1", AjHttpExecutor.resolveParams(null, "select 1"));
+        // 参数不存在、参数为 null、contextData 为 null：都替换成 "null"
+        assertEquals("a=null,b=null", AjHttpExecutor.resolveParams(ctx("b", null), "a=${a},b=${b}"));
+        assertEquals("a=null", AjHttpExecutor.resolveParams(null, "a=${a}"));
+        // 非字符串的值按 toString
+        assertEquals("a=5,b=true", AjHttpExecutor.resolveParams(ctx("a", 5, "b", true), "a=${a},b=${b}"));
+    }
+
+
+    @Test
+    public void testParseHttpResult_nullAndBlank() {
+        // 调用，并断言
+        // 空响应（响应体为 null 时转成的 "null"，以及 null、空白）：同非 JSON，返回一个空对象
+        for (String text : new String[]{"null", null, "", "   "}) {
+            List<JSONObject> data = AjHttpExecutor.parseHttpResult(text);
+            assertEquals(1, data.size());
+            assertTrue(data.get(0).isEmpty());
+        }
+    }
+
+
+    @Test
+    public void testParseHttpText_validJsonSameAsObjectResponse() {
+        // 调用，并断言：对象一行，对象数组每个元素一行
+        assertEquals(Collections.singletonList(JSON.parseObject("{\"a\":1}")), AjHttpExecutor.parseHttpText(" {\"a\":1} "));
+        assertEquals(2, AjHttpExecutor.parseHttpText("[{\"a\":1},{\"a\":2}]").size());
+        assertTrue(AjHttpExecutor.parseHttpText("[]").isEmpty());
+        // 调用，并断言：字符串、数字、布尔、null，以及空响应体（null、空串、空白）：同按 Object 接收，一个空对象
+        for (String text : new String[]{"\"abc\"", "123", "true", "null", null, "", "  \r\n"}) {
+            assertEquals(Collections.singletonList(new JSONObject()), AjHttpExecutor.parseHttpText(text), String.valueOf(text));
+        }
+        // 调用，并断言：数组元素不是对象，同 parseHttpResult 按解析失败
+        assertServiceExceptionCode(() -> AjHttpExecutor.parseHttpText("[1,2]"), AJ_DATA_SET_RESULT_PARSE_FAILED);
+    }
+
+
+    @Test
+    public void testParseConfigHeaders() {
+        // 调用，并断言
+        // 空串、null 文本：没有请求头
+        assertTrue(AjHttpExecutor.parseConfigHeaders("").isEmpty());
+        assertTrue(AjHttpExecutor.parseConfigHeaders(" ").isEmpty());
+        assertTrue(AjHttpExecutor.parseConfigHeaders("null").isEmpty());
+        // 宿主 JsonUtils 解析：数字、布尔转成字符串，null 保留（由 AjHttpExecutor 按空串发送）
+        Map<String, String> headers = AjHttpExecutor.parseConfigHeaders(
+                "{\"a\":1,\"b\":true,\"e\":null,\"f\":\"x\",\"g\":1.5}");
+        assertEquals("1", headers.get("a"));
+        assertEquals("true", headers.get("b"));
+        assertTrue(headers.containsKey("e"));
+        assertNull(headers.get("e"));
+        assertEquals("x", headers.get("f"));
+        assertEquals("1.5", headers.get("g"));
+        // 嵌套对象、数组：按 JsonUtils（Jackson）规则不能转成字符串，报解析异常
+        assertConfigHeaderParseError("{\"c\":{\"d\":2}}");
+        assertConfigHeaderParseError("{\"c\":[1]}");
+        // 不是 JSON 对象：直接抛解析异常
+        assertConfigHeaderParseError("[1]");
+        assertConfigHeaderParseError("x");
+        assertConfigHeaderParseError("{\"a\":");
+    }
+
+    /**
+     * 请求头由 JsonUtils 解析：失败时抛 RuntimeException，原因是 Jackson 的解析异常
+     */
+    private static void assertConfigHeaderParseError(String header) {
+        RuntimeException ex = assertThrows(RuntimeException.class, () -> AjHttpExecutor.parseConfigHeaders(header));
+        assertInstanceOf(JacksonException.class, ex.getCause(), String.valueOf(ex));
     }
 
 }

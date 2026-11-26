@@ -1,4 +1,4 @@
-package cn.iocoder.yudao.module.report.framework.ajreport.core.http;
+package cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.http;
 
 import com.alibaba.fastjson.JSONObject;
 import lombok.AllArgsConstructor;

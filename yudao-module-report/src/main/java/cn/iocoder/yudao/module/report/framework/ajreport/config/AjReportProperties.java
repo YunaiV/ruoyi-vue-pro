@@ -141,6 +141,12 @@ public class AjReportProperties {
          * 分享令牌密钥的最小长度
          */
         public static final int TOKEN_SECRET_MIN_LENGTH = 32;
+        /**
+         * 未配置 {@link #tokenSecret} 时，派生签名密钥的固定用途前缀：与载荷里的种子摘要（只对种子做 SHA-256）区分开
+         *
+         * 派生密钥 = SHA-256(本前缀 + 原始 token_seed)。前缀不是密钥，保密性来自每条分享私有的 32 字节随机种子
+         */
+        public static final String TOKEN_SIGNING_KEY_DOMAIN = "yudao:ajreport:share-access-token:hs256:";
 
         /**
          * 分享访问令牌的签名密钥，可选；配置时长度 ≥ 32

@@ -7,8 +7,8 @@ import cn.iocoder.yudao.module.report.controller.admin.ajreport.datasource.vo.Aj
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.datasource.vo.AjDataSourceTestReqVO;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO;
 import cn.iocoder.yudao.module.report.enums.ajreport.datasource.AjDataSourceTypeEnum;
-import cn.iocoder.yudao.module.report.framework.ajreport.core.http.AjHttpRequestConfig;
-import cn.iocoder.yudao.module.report.framework.ajreport.core.jdbc.AjJdbcConnectionConfig;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.AjDataSourceQuery;
+import com.alibaba.fastjson.JSONObject;
 import jakarta.validation.Valid;
 
 import java.util.Collection;
@@ -101,24 +101,25 @@ public interface AjDataSourceService {
     AjDataSourceDO getRequiredDataSourceByCode(String code);
 
     /**
-     * 解析关系型数据源的连接配置，供取数使用
+     * 按数据源取数：按类型交给对应的执行器，连接配置取已保存的配置
      *
      * 类型须在 {@link AjDataSourceTypeEnum} 里、且在宿主字典中启用，否则抛出业务异常；
-     * 结果含口令，只交给 JDBC 连接池，不返回前端
+     * 连接配置含口令，只交给执行器，不返回前端
      *
      * @param dataSource 数据源
-     * @return 连接配置
+     * @param query      取数请求
+     * @return 数据
      */
-    AjJdbcConnectionConfig resolveJdbcConfig(AjDataSourceDO dataSource);
+    PageResult<JSONObject> query(AjDataSourceDO dataSource, AjDataSourceQuery query);
 
     /**
-     * 解析 HTTP 类数据源的连接配置（apiUrl、method、header、body），供取数使用
+     * 按给定的连接配置取数：用于 HTTP 数据集，请求信息在数据集自身，没有已保存的数据源，同源不校验字典
      *
-     * 类型校验同 {@link #resolveJdbcConfig(AjDataSourceDO)}；结果只交给 HTTP 客户端，不返回前端
-     *
-     * @param dataSource 数据源
-     * @return 连接配置
+     * @param type   数据源类型
+     * @param config 连接配置
+     * @param query  取数请求
+     * @return 数据
      */
-    AjHttpRequestConfig resolveHttpConfig(AjDataSourceDO dataSource);
+    PageResult<JSONObject> query(AjDataSourceTypeEnum type, JSONObject config, AjDataSourceQuery query);
 
 }

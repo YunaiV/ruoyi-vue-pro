@@ -92,16 +92,6 @@ public class AjShareAccessServiceImpl implements AjShareAccessService {
      */
     private static final String CLAIM_SEED = "seed";
 
-    /**
-     * 未配置全局密钥时，派生签名密钥的固定用途前缀：与载荷里的种子摘要（只对种子做 SHA-256）区分开
-     *
-     * 派生密钥 = SHA-256(本前缀 + 原始 token_seed)。前缀不是密钥，保密性来自每条分享私有的 32 字节随机种子
-     */
-    // TODO @AI：是不是在配置文件里噢；CANCEL：不放配置。它只是区分用途的固定标识，不是密钥，可选的全局密钥已有 token-secret；
-    // 改了它，已签发的默认签名令牌会全部失效，各节点配得不一致还会互不认可；按要求也不往 YAML 加密钥类配置
-    // TODO @AI：配置类里写死；
-    private static final String SIGNING_KEY_DOMAIN = "yudao:ajreport:share-access-token:hs256:";
-
     @Resource
     private AjShareMapper shareMapper;
     @Resource
@@ -375,7 +365,7 @@ public class AjShareAccessServiceImpl implements AjShareAccessService {
     /**
      * 构建签名器（HS256）：配置了全局密钥时用它；否则用分享私有的 token_seed 派生
      *
-     * 派生密钥 = SHA-256({@link #SIGNING_KEY_DOMAIN} + 原始种子)。种子是 32 字节安全随机数，只存在库里，
+     * 派生密钥 = SHA-256({@link AjReportProperties.Share#TOKEN_SIGNING_KEY_DOMAIN} + 原始种子)。种子是 32 字节安全随机数，只存在库里，
      * 不出现在响应、日志、令牌中；令牌里的 seed 是对原始种子单独做的 SHA-256 摘要，与这里的输入不同，不能用来推出签名密钥
      *
      * @param tokenSeed 分享的 token_seed
@@ -391,7 +381,7 @@ public class AjShareAccessServiceImpl implements AjShareAccessService {
         if (StrUtil.isBlank(tokenSeed)) {
             return null;
         }
-        return JWTSignerUtil.hs256(DigestUtil.sha256(SIGNING_KEY_DOMAIN + tokenSeed));
+        return JWTSignerUtil.hs256(DigestUtil.sha256(AjReportProperties.Share.TOKEN_SIGNING_KEY_DOMAIN + tokenSeed));
     }
 
     // ========== 多租户 ==========

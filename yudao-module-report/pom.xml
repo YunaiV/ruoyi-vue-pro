@@ -119,5 +119,17 @@
             <artifactId>pdfbox</artifactId> <!-- Excel 报表导出 PDF -->
         </dependency>
 
+        <!-- 数据源 -->
+        <dependency>
+            <groupId>org.mongodb</groupId>
+            <artifactId>mongodb-driver-sync</artifactId> <!-- MongoDB 数据源：只读文档查询，版本由 Spring Boot 管理；需要时在 yudao-server 引入 -->
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>com.sap.cloud.db.jdbc</groupId>
+            <artifactId>ngdbc</artifactId> <!-- SAP Developer License -->
+            <optional>true</optional>
+        </dependency>
+
     </dependencies>
 </project>

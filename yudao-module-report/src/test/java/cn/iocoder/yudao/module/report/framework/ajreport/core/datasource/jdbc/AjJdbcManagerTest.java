@@ -1,7 +1,8 @@
-package cn.iocoder.yudao.module.report.framework.ajreport.core.jdbc;
+package cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.jdbc;
 
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
+import cn.iocoder.yudao.module.report.enums.ajreport.datasource.AjDataSourceTypeEnum;
 import cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperties;
 import com.alibaba.druid.filter.Filter;
 import com.alibaba.druid.filter.stat.StatFilter;
@@ -17,6 +18,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
+import java.sql.Driver;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
@@ -386,6 +388,16 @@ public class AjJdbcManagerTest extends BaseMockitoUnitTest {
         assertEquals("select 1 FROM DUAL", AjJdbcManager.buildValidationQuery("oracle.jdbc.driver.OracleDriver"));
         assertEquals("select 1", AjJdbcManager.buildValidationQuery("com.mysql.cj.jdbc.Driver"));
         assertEquals("select 1", AjJdbcManager.buildValidationQuery("dm.jdbc.driver.DmDriver"));
+    }
+
+    @Test
+    public void testSapHana_validationQueryAndDefaultDriver() throws Exception {
+        // 调用，并断言：SAP HANA 驱动的检测语句用 FROM DUMMY（HANA 的 SELECT 必须带 FROM）
+        assertEquals("SELECT 1 FROM DUMMY", AjJdbcManager.buildValidationQuery("com.sap.db.jdbc.Driver"));
+        // 断言：枚举默认的驱动类、连接串与类路径上的 ngdbc 驱动一致（只校验驱动接受连接串，不连接数据库）
+        AjDataSourceTypeEnum type = AjDataSourceTypeEnum.SAP_HANA;
+        Driver driver = (Driver) Class.forName(type.getFormItems().get(0).getValue()).getDeclaredConstructor().newInstance();
+        assertTrue(driver.acceptsURL(type.getFormItems().get(1).getValue()));
     }
 
     @Test

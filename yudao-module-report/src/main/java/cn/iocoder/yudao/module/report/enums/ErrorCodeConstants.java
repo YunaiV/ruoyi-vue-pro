@@ -63,6 +63,9 @@ public interface ErrorCodeConstants {
     ErrorCode AJ_DATA_SET_DEFINITION_INVALID = new ErrorCode(1_003_002_069, "数据集定义不合法：{}");
     ErrorCode AJ_DATA_SET_CHILD_ID_DUPLICATE = new ErrorCode(1_003_002_070, "数据集{}的编号 {} 重复，请刷新后重试");
     ErrorCode AJ_DATA_SET_TRANSFORM_STAGE_INVALID = new ErrorCode(1_003_002_071, "数据转换的执行阶段不合法：{}");
+    ErrorCode AJ_DATA_SET_QUERY_INVALID = new ErrorCode(1_003_002_072, "数据集查询配置不合法：{}");
+    ErrorCode AJ_DATA_SET_PAGE_ORDER_REQUIRED = new ErrorCode(1_003_002_073,
+            "数据源类型 {} 分页取数需要 SQL 带最外层的 ORDER BY，请按唯一键（或含唯一键的列组合）排序后重试");
 
     // ========== AJ-Report 数据集脚本 1-003-002-090 ==========
     ErrorCode AJ_SCRIPT_EXECUTE_ERROR = new ErrorCode(1_003_002_091, "脚本执行错误：{}");

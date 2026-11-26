@@ -1,4 +1,4 @@
-package cn.iocoder.yudao.module.report.framework.ajreport.core.jdbc;
+package cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.jdbc;
 
 import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.StrUtil;
@@ -86,6 +86,10 @@ public class AjSqlTemplate {
      */
     private final boolean postgresql;
     /**
+     * 是否 SQL Server（微软驱动、jTDS）：单独的 CR 也结束 -- 行注释（MySQL 等仍只认 LF）
+     */
+    private final boolean sqlServer;
+    /**
      * 参数值，校验脚本的替换值已写入
      */
     private final Map<String, Object> values;
@@ -113,6 +117,7 @@ public class AjSqlTemplate {
         String url = StrUtil.trim(jdbcUrl);
         this.mysql = StrUtil.startWithAnyIgnoreCase(url, "jdbc:mysql:", "jdbc:mariadb:");
         this.postgresql = StrUtil.startWithAnyIgnoreCase(url, "jdbc:postgresql:", "jdbc:opengauss:", "jdbc:kingbase8:");
+        this.sqlServer = StrUtil.startWithAnyIgnoreCase(url, "jdbc:sqlserver:", "jdbc:jtds:sqlserver:");
         this.values = values == null ? Collections.emptyMap() : values;
         this.fragmentNames = fragmentNames == null ? Collections.emptySet() : fragmentNames;
         this.serverNames = serverNames == null ? Collections.emptySet() : serverNames;
@@ -154,8 +159,15 @@ public class AjSqlTemplate {
      * 在绑定好的 SQL 前后加上固定文本，参数不变；用于分页的 count 子查询、limit
      */
     public static BoundSql wrap(BoundSql boundSql, String prefix, String suffix) {
-        return new BoundSql(CONFIGURATION, prefix + boundSql.getSql() + suffix,
-                boundSql.getParameterMappings(), boundSql.getParameterObject());
+        return replaceSql(boundSql, prefix + boundSql.getSql() + suffix);
+    }
+
+    /**
+     * 换成另一段 SQL 文本，绑定值不变；调用方保证新文本里 ? 的个数、先后与原来一致
+     * （只删改原文中不含 ? 的部分、加固定文本，如 SQL Server 分页去掉末尾分号、在 CTE 与主查询之间插入 count）
+     */
+    public static BoundSql replaceSql(BoundSql boundSql, String sql) {
+        return new BoundSql(CONFIGURATION, sql, boundSql.getParameterMappings(), boundSql.getParameterObject());
     }
 
     /**
@@ -259,7 +271,9 @@ public class AjSqlTemplate {
                 i = appendString(text, i, topLevel);
             } else if (c == '"' || c == '`') { // 标识符
                 i = appendIdentifier(text, i);
-            } else if ((c == '-' && text.startsWith("--", i)) || (c == '#' && mysql)) { // 注释：原样保留
+            } else if (c == '-' && text.startsWith("--", i) && sqlServer) { // 注释：原样保留
+                i = appendLineComment(text, i);
+            } else if ((c == '-' && text.startsWith("--", i)) || (c == '#' && mysql)) {
                 i = appendComment(text, i, "\n", 1);
             } else if (c == '/' && text.startsWith("/*", i)) {
                 i = appendComment(text, i, "*/", 2);
@@ -273,6 +287,22 @@ public class AjSqlTemplate {
                 i++;
             }
         }
+    }
+
+    /**
+     * SQL Server 的 -- 行注释：原样追加到 CR 或 LF（含）为止，单独的 CR 也结束行注释（同 SQL Server、Druid）；
+     * CRLF 的 LF 随后按普通字符追加。没有换行时追加到末尾。其他方言（如 MySQL 把单独的 CR 仍当作注释内容）只认 LF
+     *
+     * @return 注释结束后的位置
+     */
+    private int appendLineComment(String text, int start) {
+        int stop = start + 2;
+        while (stop < text.length() && text.charAt(stop) != '\r' && text.charAt(stop) != '\n') {
+            stop++;
+        }
+        stop = Math.min(stop + 1, text.length());
+        sql.append(text, start, stop);
+        return stop;
     }
 
     /**

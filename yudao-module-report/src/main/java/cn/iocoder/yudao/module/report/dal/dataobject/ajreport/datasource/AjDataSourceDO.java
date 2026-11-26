@@ -61,6 +61,26 @@ public class AjDataSourceDO extends BaseDO {
      * {@link #config} 的键：请求体，HTTP 类数据源使用
      */
     public static final String CONFIG_KEY_BODY = "body";
+    /**
+     * {@link #config} 的键：连接地址，MongoDB 使用；不能带用户名、口令
+     */
+    public static final String CONFIG_KEY_CONNECT_URL = "connectUrl";
+    /**
+     * {@link #config} 的键：数据库，MongoDB 为库名，Redis 为库编号
+     */
+    public static final String CONFIG_KEY_DATABASE = "database";
+    /**
+     * {@link #config} 的键：主机，Redis 使用
+     */
+    public static final String CONFIG_KEY_HOST = "host";
+    /**
+     * {@link #config} 的键：端口，Redis 使用
+     */
+    public static final String CONFIG_KEY_PORT = "port";
+    /**
+     * {@link #config} 的键：是否 SSL（true、false），Redis 使用
+     */
+    public static final String CONFIG_KEY_SSL = "ssl";
 
     /**
      * 编号

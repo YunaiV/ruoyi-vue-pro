@@ -1,10 +1,12 @@
 package cn.iocoder.yudao.module.report.service.ajreport.dataset;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.enums.UserTypeEnum;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
+import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
@@ -21,20 +23,27 @@ import cn.iocoder.yudao.module.report.dal.mysql.ajreport.dataset.AjDataSetMapper
 import cn.iocoder.yudao.module.report.dal.mysql.ajreport.dataset.AjDataSetParamMapper;
 import cn.iocoder.yudao.module.report.dal.mysql.ajreport.dataset.AjDataSetTransformMapper;
 import cn.iocoder.yudao.module.report.enums.PermissionConstants;
+import cn.iocoder.yudao.module.report.enums.ajreport.datasource.AjDataSourceTypeEnum;
 import cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperties;
-import cn.iocoder.yudao.module.report.framework.ajreport.core.http.AjHttpExecutor;
-import cn.iocoder.yudao.module.report.framework.ajreport.core.http.AjHttpRequestConfig;
-import cn.iocoder.yudao.module.report.framework.ajreport.core.jdbc.AjJdbcConnectionConfig;
-import cn.iocoder.yudao.module.report.framework.ajreport.core.jdbc.AjJdbcManager;
-import cn.iocoder.yudao.module.report.framework.ajreport.core.jdbc.AjSqlTemplate;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.AjDataSourceExecutor;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.AjDataSourceQuery;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.http.AjHttpExecutor;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.jdbc.AjJdbcManager;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.mongodb.AjMongoConnectionConfig;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.mongodb.AjMongoExecutor;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.redis.AjRedisConnectionConfig;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.redis.AjRedisExecutor;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.jdbc.AjSqlTemplate;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjScriptExecutor;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.web.AjServletUtils;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.bo.AjDataSetDefinitionBO;
 import cn.iocoder.yudao.module.report.service.ajreport.datasource.AjDataSourceService;
+import cn.iocoder.yudao.module.report.service.ajreport.datasource.AjDataSourceQueryTestUtils;
 import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import com.alibaba.druid.pool.DruidDataSource;
+import com.alibaba.druid.wall.spi.SQLServerWallProvider;
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONObject;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -98,7 +107,7 @@ import static org.mockito.Mockito.*;
  *
  * @author 芋道源码
  */
-@Import({AjDataSetServiceImpl.class, AjDataSetServiceImplTest.TestConfig.class})
+@Import({AjDataSetServiceImpl.class, AjDataSetServiceImplTest.TestConfig.class, AjDataSetServiceImplTest.ExecutorConfig.class})
 public class AjDataSetServiceImplTest extends BaseDbUnitTest {
 
     @TestConfiguration
@@ -107,6 +116,34 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         @Bean
         public AjReportProperties ajReportProperties() {
             return new AjReportProperties();
+        }
+
+    }
+
+    /**
+     * 数据源执行器的 Mock：取数、分页按真实方法执行，建立连接、发请求的低层方法是 Mock，见 {@link AjDataSourceQueryTestUtils}
+     */
+    @TestConfiguration
+    static class ExecutorConfig {
+
+        @Bean
+        public AjJdbcManager jdbcManager(AjReportProperties properties) {
+            return AjDataSourceQueryTestUtils.mockExecutor(AjJdbcManager.class, properties);
+        }
+
+        @Bean
+        public AjHttpExecutor httpExecutor(AjReportProperties properties) {
+            return AjDataSourceQueryTestUtils.mockExecutor(AjHttpExecutor.class, properties);
+        }
+
+        @Bean
+        public AjMongoExecutor mongoExecutor(AjReportProperties properties) {
+            return AjDataSourceQueryTestUtils.mockExecutor(AjMongoExecutor.class, properties);
+        }
+
+        @Bean
+        public AjRedisExecutor redisExecutor(AjReportProperties properties) {
+            return AjDataSourceQueryTestUtils.mockExecutor(AjRedisExecutor.class, properties);
         }
 
     }
@@ -129,10 +166,14 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
 
     @MockitoBean
     private AjDataSourceService dataSourceService;
-    @MockitoBean
+    @Resource
     private AjJdbcManager jdbcManager;
-    @MockitoBean
+    @Resource
     private AjHttpExecutor httpExecutor;
+    @Resource
+    private AjMongoExecutor mongoExecutor;
+    @Resource
+    private AjRedisExecutor redisExecutor;
     @MockitoBean
     private SecurityFrameworkService securityFrameworkService;
     @MockitoBean
@@ -148,6 +189,16 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         properties.getSql().setMaxRows(defaults.getSql().getMaxRows());
         properties.getSql().setQueryTimeoutSeconds(defaults.getSql().getQueryTimeoutSeconds());
         properties.getSql().setReadOnly(defaults.getSql().isReadOnly());
+    }
+
+    @BeforeEach
+    public void resetExecutors() {
+        // 执行器的 Mock 不是 @MockitoBean，需要手动重置；Mock 的数据源 Service 按真实规则把取数路由到执行器
+        reset(jdbcManager, httpExecutor, mongoExecutor, redisExecutor);
+        for (AjDataSourceExecutor executor : Arrays.asList(jdbcManager, httpExecutor, mongoExecutor, redisExecutor)) {
+            AjDataSourceQueryTestUtils.stubExecutor(executor);
+        }
+        AjDataSourceQueryTestUtils.routeQuery(dataSourceService, jdbcManager, httpExecutor, mongoExecutor, redisExecutor);
     }
 
     private void grantScriptPermission(boolean granted) {
@@ -2071,11 +2122,21 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
     }
 
     private void useSource(String type, String jdbcUrl) {
-        source = new AjDataSourceDO().setCode("ds1").setName("业务库").setType(type);
+        source = new AjDataSourceDO().setCode("ds1").setName("业务库").setType(type).setConfig(jdbcConfig(jdbcUrl));
         source.setId(1L);
         when(dataSourceService.getRequiredDataSourceByCode("ds1")).thenReturn(source);
-        when(dataSourceService.resolveJdbcConfig(source)).thenReturn(
-                new AjJdbcConnectionConfig(type, "x.Driver", jdbcUrl, "u", "p"));
+    }
+
+    /**
+     * 关系型数据源的连接配置 JSON
+     */
+    static String jdbcConfig(String jdbcUrl) {
+        JSONObject config = new JSONObject(true);
+        config.put("driverName", "x.Driver");
+        config.put("jdbcUrl", jdbcUrl);
+        config.put("username", "u");
+        config.put("password", "p");
+        return config.toJSONString();
     }
 
     private static List<JSONObject> queryH2(BoundSql boundSql) throws SQLException {
@@ -2329,19 +2390,6 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testResolveParams_likeAj() {
-        // 调用，并断言：空文本、空上下文的处理
-        assertNull(AjDataSetServiceImpl.resolveParams(ctx(), null));
-        assertEquals(" ", AjDataSetServiceImpl.resolveParams(ctx(), " "));
-        assertEquals("select 1", AjDataSetServiceImpl.resolveParams(null, "select 1"));
-        // 参数不存在、参数为 null、contextData 为 null：都替换成 "null"
-        assertEquals("a=null,b=null", AjDataSetServiceImpl.resolveParams(ctx("b", null), "a=${a},b=${b}"));
-        assertEquals("a=null", AjDataSetServiceImpl.resolveParams(null, "a=${a}"));
-        // 非字符串的值按 toString
-        assertEquals("a=5,b=true", AjDataSetServiceImpl.resolveParams(ctx("a", 5, "b", true), "a=${a},b=${b}"));
-    }
-
-    @Test
     public void testGetData_notExistsAndBlankCode() {
         // 调用，并断言：编码不存在抛异常，空白、空编码返回空结果
         assertServiceException(() -> dataSetService.getDataSetDataPage("none", null), AJ_DATA_SET_NOT_EXISTS);
@@ -2491,8 +2539,8 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         prepareBizOrderSource();
         // mock 数据：创建数据集 p5
         createDataSet(sqlReq("p5", "select id from biz_order order by id"));
-        // 准备参数：MySQL、PostgreSQL、Oracle 之外的关系型数据源（PostgreSQL、Oracle 分页见本类的 ProTest）
-        String[] types = {"mssqlserver", "dameng", "openGauss", "Kingbase", "kudu_impala", "jdbc", "tdengine"};
+        // 准备参数：MySQL、PostgreSQL、Oracle、SAP HANA、SQL Server 之外的关系型数据源（其余分页见本类的 ProTest）
+        String[] types = {"dameng", "openGauss", "Kingbase", "kudu_impala", "jdbc", "tdengine"};
 
         // 调用，并断言异常：带分页参数抛错，且不执行任何查询
         for (String type : types) {
@@ -2500,8 +2548,8 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
             assertServiceExceptionCode(() -> dataSetService.getDataSetDataPage("p5", ctx("pageNo", 1, "pageSize", 5)), AJ_DATA_SET_PAGE_NOT_SUPPORTED);
         }
         verify(jdbcManager, never()).query(any(), any(), any(BoundSql.class));
-        // 调用，并断言：不带分页参数时正常
-        for (String type : types) {
+        // 调用，并断言：不带分页参数时正常；SQL Server 支持分页，不分页时同样按原 SQL 取数
+        for (String type : ArrayUtil.append(types, "mssqlserver")) {
             useSource(type, "jdbc:" + type + "://h/db");
             assertEquals(12, dataSetService.getDataSetDataPage("p5", null).getList().size(), type);
         }
@@ -2667,17 +2715,6 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testParseHttpResult_nullAndBlank() {
-        // 调用，并断言
-        // 空响应（响应体为 null 时转成的 "null"，以及 null、空白）：同非 JSON，返回一个空对象
-        for (String text : new String[]{"null", null, "", "   "}) {
-            List<JSONObject> data = AjDataSetServiceImpl.parseHttpResult(text);
-            assertEquals(1, data.size());
-            assertTrue(data.get(0).isEmpty());
-        }
-    }
-
-    @Test
     public void testTransform_chainInOrder_jsDictGroovy() {
         // mock 数据：创建 js → dict → groovy 三步转换的数据集 t2
         AjDataSetSaveReqVO reqVO = sqlReq("t2", "select 1");
@@ -2765,8 +2802,10 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         verify(httpExecutor).execute(eq("http://api.example.com/data?id=7"), eq("POST"), headers.capture(), eq("{\"q\":\"hello\"}"));
         assertEquals("t-1", headers.getValue().get("X-Token"));
         assertEquals("application/json", headers.getValue().get("Accept"));
-        // HTTP 数据集不需要数据源
-        verifyNoInteractions(dataSourceService);
+        // HTTP 数据集不需要数据源：不查已保存的数据源，按数据集的请求信息交给 HTTP 执行器（不校验字典）
+        verify(dataSourceService, never()).getRequiredDataSourceByCode(any());
+        verify(dataSourceService, never()).query(any(AjDataSourceDO.class), any());
+        verify(dataSourceService).query(eq(AjDataSourceTypeEnum.HTTP), any(JSONObject.class), any(AjDataSourceQuery.class));
         verify(jdbcManager, never()).query(any(), any(), any(BoundSql.class));
     }
 
@@ -2792,20 +2831,6 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
             when(httpExecutor.execute(anyString(), anyString(), any(), any(), eq(String.class))).thenReturn(body);
             assertServiceExceptionCode(() -> dataSetService.getDataSetDataPage("ht", null), AJ_DATA_SET_RESULT_PARSE_FAILED);
         }
-    }
-
-    @Test
-    public void testParseHttpText_validJsonSameAsObjectResponse() {
-        // 调用，并断言：对象一行，对象数组每个元素一行
-        assertEquals(Collections.singletonList(JSON.parseObject("{\"a\":1}")), AjDataSetServiceImpl.parseHttpText(" {\"a\":1} "));
-        assertEquals(2, AjDataSetServiceImpl.parseHttpText("[{\"a\":1},{\"a\":2}]").size());
-        assertTrue(AjDataSetServiceImpl.parseHttpText("[]").isEmpty());
-        // 调用，并断言：字符串、数字、布尔、null，以及空响应体（null、空串、空白）：同按 Object 接收，一个空对象
-        for (String text : new String[]{"\"abc\"", "123", "true", "null", null, "", "  \r\n"}) {
-            assertEquals(Collections.singletonList(new JSONObject()), AjDataSetServiceImpl.parseHttpText(text), String.valueOf(text));
-        }
-        // 调用，并断言：数组元素不是对象，同 parseHttpResult 按解析失败
-        assertServiceExceptionCode(() -> AjDataSetServiceImpl.parseHttpText("[1,2]"), AJ_DATA_SET_RESULT_PARSE_FAILED);
     }
 
     @Test
@@ -2943,7 +2968,8 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         // 同源：total 对 HTTP 类型抛错
         assertServiceExceptionCode(() -> dataSetService.getDataSetDataPage("h6", ctx("pageNo", 1, "pageSize", 5)), AJ_DATA_SET_PAGE_NOT_SUPPORTED);
-        verifyNoInteractions(httpExecutor);
+        verify(httpExecutor, never()).execute(any(), any(), any(), any());
+        verify(httpExecutor, never()).execute(any(), any(), any(), any(), any());
     }
 
     @Test
@@ -2962,10 +2988,9 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
     // ========== HTTP、Elasticsearch SQL 数据源 ==========
 
     private void useHttpSource(String type, JSONObject config) {
-        source = new AjDataSourceDO().setCode("ds1").setName("接口").setType(type);
+        source = new AjDataSourceDO().setCode("ds1").setName("接口").setType(type).setConfig(config.toJSONString());
         source.setId(2L);
         when(dataSourceService.getRequiredDataSourceByCode("ds1")).thenReturn(source);
-        when(dataSourceService.resolveHttpConfig(source)).thenReturn(AjHttpRequestConfig.of(config));
     }
 
     @SuppressWarnings("unchecked")
@@ -3508,7 +3533,8 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
      */
     @Nested
     @NestedTestConfiguration(NestedTestConfiguration.EnclosingConfiguration.OVERRIDE)
-    @Import({AjDataSetServiceImpl.class, AjScriptExecutor.class, AjDataSetServiceImplTest.TestConfig.class})
+    @Import({AjDataSetServiceImpl.class, AjScriptExecutor.class, AjDataSetServiceImplTest.TestConfig.class,
+            AjDataSetServiceImplTest.ExecutorConfig.class})
     class ProTest extends BaseDbUnitTest {
 
         private static final String GROOVY_APPEND_B = "import cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjGroovyHandler\n"
@@ -3524,10 +3550,14 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
 
         @MockitoBean
         private AjDataSourceService dataSourceService;
-        @MockitoBean
+        @Resource
         private AjJdbcManager jdbcManager;
-        @MockitoBean
+        @Resource
         private AjHttpExecutor httpExecutor;
+        @Resource
+        private AjMongoExecutor mongoExecutor;
+        @Resource
+        private AjRedisExecutor redisExecutor;
         @MockitoBean
         private SecurityFrameworkService securityFrameworkService;
         @MockitoBean
@@ -3538,6 +3568,16 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         private final List<String> executedSql = new ArrayList<>();
         private final List<List<Object>> executedArgs = new ArrayList<>();
 
+        @BeforeEach
+        public void resetExecutors() {
+            // 同外层：执行器的 Mock 手动重置，Mock 的数据源 Service 按真实规则把取数路由到执行器
+            reset(jdbcManager, httpExecutor, mongoExecutor, redisExecutor);
+            for (AjDataSourceExecutor executor : Arrays.asList(jdbcManager, httpExecutor, mongoExecutor, redisExecutor)) {
+                AjDataSourceQueryTestUtils.stubExecutor(executor);
+            }
+            AjDataSourceQueryTestUtils.routeQuery(dataSourceService, jdbcManager, httpExecutor, mongoExecutor, redisExecutor);
+        }
+
         @AfterEach
         public void tearDown() {
             SecurityContextHolder.clearContext();
@@ -3546,19 +3586,18 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         // ========== 准备 ==========
 
         /**
-         * 数据源 ds1：指定类型、URL；查询记录 SQL 和绑定值，count 查询返回 12，其余返回一行
+         * 数据源 ds1：指定类型、URL；查询记录 SQL 和绑定值，count 查询（SQL Server 为 count_big，CTE 时在 WITH 子句之后）返回 12，其余返回一行
          */
         private void useSource(String type, String jdbcUrl) {
-            AjDataSourceDO source = new AjDataSourceDO().setCode("ds1").setName("业务库").setType(type);
+            AjDataSourceDO source = new AjDataSourceDO().setCode("ds1").setName("业务库").setType(type).setConfig(jdbcConfig(jdbcUrl));
             source.setId(1L);
             when(dataSourceService.getRequiredDataSourceByCode("ds1")).thenReturn(source);
-            when(dataSourceService.resolveJdbcConfig(source)).thenReturn(new AjJdbcConnectionConfig(type, "x.Driver", jdbcUrl, "u", "p"));
             when(jdbcManager.query(any(), any(), any(BoundSql.class))).thenAnswer(invocation -> {
                 BoundSql boundSql = invocation.getArgument(2);
                 executedSql.add(boundSql.getSql());
                 executedArgs.add(AjSqlTemplate.getArgs(boundSql));
                 JSONObject row = new JSONObject(true);
-                if (boundSql.getSql().startsWith("select count(1)")) {
+                if (boundSql.getSql().startsWith("select count(1)") || boundSql.getSql().contains("select count_big(1) as count from (")) {
                     row.put("count", 12);
                 } else {
                     row.put("id", 1);
@@ -3850,15 +3889,15 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         @Test
         public void testLoginParams_notSentToElasticsearchSql() {
             // mock 数据：Elasticsearch SQL 数据源，请求头、查询都引用与登录用户变量同名的参数；当前是登录的管理后台用户
-            AjDataSourceDO source = new AjDataSourceDO().setCode("ds1").setName("ES").setType("elasticsearch_sql");
-            source.setId(1L);
-            when(dataSourceService.getRequiredDataSourceByCode("ds1")).thenReturn(source);
             JSONObject config = new JSONObject(true);
             config.put("apiUrl", "http://es.example.com:9200/_sql");
             config.put("method", "POST");
             config.put("header", "{\"X-User\":\"${loginUsername}\"}");
             config.put("body", "{}");
-            when(dataSourceService.resolveHttpConfig(source)).thenReturn(AjHttpRequestConfig.of(config));
+            AjDataSourceDO source = new AjDataSourceDO().setCode("ds1").setName("ES").setType("elasticsearch_sql")
+                    .setConfig(config.toJSONString());
+            source.setId(1L);
+            when(dataSourceService.getRequiredDataSourceByCode("ds1")).thenReturn(source);
             when(httpExecutor.execute(anyString(), anyString(), any(), any(), eq(JSONObject.class)))
                     .thenReturn(jsonBody("{\"columns\":[],\"rows\":[]}", JSONObject.class));
             create(sqlReq("login10", "{\"query\":\"select a from t where owner = '${loginUsername}' and uid = ${loginUserId}\"}"));
@@ -4031,13 +4070,223 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
 
         @Test
         public void testPage_otherTypesStillNotSupported() {
-            // mock 数据
-            useSource("mssqlserver", "jdbc:sqlserver://h:1433");
+            // mock 数据：SQL Server 已支持（见 testPage_sqlServer），这里用达梦
+            useSource("dameng", "jdbc:dm://h:5236");
             create(sqlReq("page3", "select id from biz_order"));
 
             // 调用，并断言异常：其余类型同源不支持分页
             assertServiceExceptionCode(() -> dataSetService.getDataSetDataPage("page3", context("pageNo", "1", "pageSize", "5")),
                     AJ_DATA_SET_PAGE_NOT_SUPPORTED);
+        }
+
+        @Test
+        public void testPage_sapHana() {
+            // mock 数据：只校验 SQL 和绑定顺序，未在真实 SAP HANA 上执行
+            useSource("sap_hana", "jdbc:sap://h:30013/?databaseName=HXE");
+            create(sqlReq("page4", "select id from biz_order where status = '${status}' order by id"));
+
+            // 调用
+            assertEquals(12L, dataSetService.getDataSetDataPage("page4", context("status", "A", "pageNo", "3", "pageSize", "4")).getTotal());
+
+            // 断言：count 列不起别名、表别名前不写 as；LIMIT ? OFFSET ? 追加在 ORDER BY 之后，先条数后偏移量
+            assertEquals("select count(1) from (select id from biz_order where status = ? order by id\n) gaeaExecute",
+                    executedSql.get(0));
+            assertEquals("select id from biz_order where status = ? order by id\n LIMIT ? OFFSET ?", executedSql.get(1));
+            assertEquals(Arrays.asList("A", 4L, 8L), executedArgs.get(1));
+        }
+
+        @Test
+        public void testPage_genericJdbcWithSapUrl() {
+            // mock 数据：通用 jdbc 类型填 SAP HANA 的连接串
+            useSource("jdbc", " JDBC:SAP://h:30015");
+            create(sqlReq("page5", "select id from biz_order order by id"));
+
+            // 调用
+            dataSetService.getDataSetDataPage("page5", context("pageNo", "1", "pageSize", "5"));
+
+            // 断言：按 SAP HANA 分页；第 1 页只追加 LIMIT ?
+            assertEquals("select count(1) from (select id from biz_order order by id\n) gaeaExecute", executedSql.get(0));
+            assertEquals("select id from biz_order order by id\n LIMIT ?", executedSql.get(1));
+            assertEquals(Collections.singletonList(5L), executedArgs.get(1));
+        }
+
+        @Test
+        public void testPage_sqlServer() {
+            // mock 数据：只校验 SQL 和绑定顺序；派生表、开窗函数里也有 ORDER BY，顶层 ORDER BY 后面跟行注释
+            useSource("mssqlserver", "jdbc:sqlserver://h:1433;databaseName=d");
+            String sql = "select o.id, sum(o.amount) over (order by o.id) as total"
+                    + " from (select top 50 id, amount, status from biz_order order by id desc) o"
+                    + " where o.status = '${status}' and o.id in (${ids}) order by o.id -- 末尾注释";
+            create(sqlReq("page6", sql));
+
+            // 调用：第 3 页，每页 4 条；in 列表两个元素
+            assertEquals(12L, dataSetService.getDataSetDataPage("page6",
+                    context("status", "A", "ids", Arrays.asList(2, "6"), "pageNo", "3", "pageSize", "4")).getTotal());
+
+            // 断言：count 用 COUNT_BIG，子查询末尾加 OFFSET 0 ROWS（派生表里只有 ORDER BY 不合法），绑定值同原 SQL
+            String bound = "select o.id, sum(o.amount) over (order by o.id) as total"
+                    + " from (select top 50 id, amount, status from biz_order order by id desc) o"
+                    + " where o.status = ? and o.id in (?, ?) order by o.id -- 末尾注释";
+            assertEquals("select count_big(1) as count from (" + bound + "\nOFFSET 0 ROWS\n) as gaeaExecute", executedSql.get(0));
+            assertEquals(Arrays.asList("A", 2, 6L), executedArgs.get(0));
+            // 断言：保留顶层 ORDER BY；OFFSET ? ROWS FETCH NEXT ? ROWS ONLY 先偏移量后条数，追加在原绑定值之后
+            assertEquals(bound + "\n OFFSET ? ROWS FETCH NEXT ? ROWS ONLY", executedSql.get(1));
+            assertEquals(Arrays.asList("A", 2, 6L, 8L, 4L), executedArgs.get(1));
+
+            // 调用：第 1 页，空列表
+            dataSetService.getDataSetDataPage("page6",
+                    context("status", "A", "ids", Collections.emptyList(), "pageNo", "1", "pageSize", "5"));
+
+            // 断言：空列表为 in (NULL)，不占绑定值；第 1 页同样带 OFFSET ?（偏移量 0）
+            String emptyBound = bound.replace("in (?, ?)", "in (NULL)");
+            assertEquals("select count_big(1) as count from (" + emptyBound + "\nOFFSET 0 ROWS\n) as gaeaExecute", executedSql.get(2));
+            assertEquals(Collections.singletonList("A"), executedArgs.get(2));
+            assertEquals(emptyBound + "\n OFFSET ? ROWS FETCH NEXT ? ROWS ONLY", executedSql.get(3));
+            assertEquals(Arrays.asList("A", 0L, 5L), executedArgs.get(3));
+            assertSqlServerWallAllows();
+        }
+
+        @Test
+        public void testPage_sqlServerSemicolonCteAndCrComment() {
+            // mock 数据：末尾分号 + 行注释；CTE 两处参数；单独 CR 结尾的行注释后的 ORDER BY；Druid 解析不了的 SQL
+            useSource("mssqlserver", "jdbc:sqlserver://h:1433;databaseName=d");
+            create(sqlReq("page8", "select id from biz_order where status = '${status}' order by id; -- 末尾注释"));
+            create(sqlReq("page9", "with t as (select id, status from biz_order where id > ${min})\n"
+                    + "select id from t where status = '${status}' order by id;"));
+            create(sqlReq("page10", "select id from biz_order -- 注释\rorder by id"));
+            create(sqlReq("page11", "select [x]] y] from biz_order order by 1"));
+
+            // 调用
+            Map<String, Object> page = context("status", "A", "min", 3, "pageNo", "2", "pageSize", "5");
+            for (String code : Arrays.asList("page8", "page9", "page10", "page11")) {
+                dataSetService.getDataSetDataPage(code, page);
+            }
+
+            // 断言：去掉末尾分号、保留之后的注释；绑定值不变
+            String bound = "select id from biz_order where status = ? order by id -- 末尾注释";
+            assertEquals("select count_big(1) as count from (" + bound + "\nOFFSET 0 ROWS\n) as gaeaExecute", executedSql.get(0));
+            assertEquals(bound + "\n OFFSET ? ROWS FETCH NEXT ? ROWS ONLY", executedSql.get(1));
+            assertEquals(Arrays.asList("A", 5L, 5L), executedArgs.get(1));
+            // 断言：CTE 的 WITH 子句放在 count 最前，只包主查询；分页 SQL 为原文去掉分号；绑定值先后不变
+            String with = "with t as (select id, status from biz_order where id > ?)\n";
+            String body = "select id from t where status = ? order by id";
+            assertEquals(with + "select count_big(1) as count from (" + body + "\nOFFSET 0 ROWS\n) as gaeaExecute", executedSql.get(2));
+            assertEquals(Arrays.asList(3, "A"), executedArgs.get(2));
+            assertEquals(with + body + "\n OFFSET ? ROWS FETCH NEXT ? ROWS ONLY", executedSql.get(3));
+            assertEquals(Arrays.asList(3, "A", 5L, 5L), executedArgs.get(3));
+            // 断言：CR 结尾的行注释不吞掉 ORDER BY，照常分页
+            assertEquals("select id from biz_order -- 注释\rorder by id\n OFFSET ? ROWS FETCH NEXT ? ROWS ONLY", executedSql.get(5));
+            // 断言：Druid 解析不了时按原 SQL 分页，交给 WallFilter、数据库报错
+            assertEquals("select count_big(1) as count from (select [x]] y] from biz_order order by 1\nOFFSET 0 ROWS\n) as gaeaExecute",
+                    executedSql.get(6));
+            assertSqlServerWallAllows(0, 1, 2, 3, 4, 5);
+        }
+
+        /**
+         * 断言：执行的 SQL 都能通过 SQL Server 方言默认配置的 WallFilter（同 AjJdbcManager 的 wall 过滤器）；
+         * 每条新建：它按参数化后的 SQL 缓存结论
+         *
+         * @param indexes 要检查的 SQL 下标；不传时检查全部
+         */
+        private void assertSqlServerWallAllows(int... indexes) {
+            List<String> sqls = new ArrayList<>();
+            if (indexes.length == 0) {
+                sqls.addAll(executedSql);
+            }
+            for (int index : indexes) {
+                sqls.add(executedSql.get(index));
+            }
+            for (String sql : sqls) {
+                assertEquals(Collections.emptyList(), new SQLServerWallProvider().check(sql).getViolations(), sql);
+            }
+        }
+
+        @Test
+        public void testPage_sqlServerRequiresTopLevelOrderBy() {
+            // mock 数据：没有顶层 ORDER BY 的写法——ORDER BY 只在派生表、开窗函数、字符串、注释、标识符里
+            useSource("mssqlserver", "jdbc:sqlserver://h:1433;databaseName=d");
+            List<String> sqls = Arrays.asList(
+                    "select id from biz_order where status = '${status}'",
+                    "select o.id from (select top 5 id from biz_order order by id) o",
+                    "select id, sum(amount) over (partition by status order by id) as total from biz_order",
+                    "select id from biz_order where remark <> 'order by id' -- order by id",
+                    "select id as [order by] from biz_order /* order by id */",
+                    "select id from biz_order where 'ORDER BY' = 'ORDER BY'");
+            for (int i = 0; i < sqls.size(); i++) {
+                create(sqlReq("page7_" + i, sqls.get(i)));
+            }
+
+            // 调用，并断言异常：分页前报错，不执行 count、不补伪排序
+            for (int i = 0; i < sqls.size(); i++) {
+                String code = "page7_" + i;
+                assertServiceExceptionCode(() -> dataSetService.getDataSetDataPage(code,
+                        context("status", "A", "pageNo", "1", "pageSize", "5")), AJ_DATA_SET_PAGE_ORDER_REQUIRED);
+            }
+            assertEquals(Collections.emptyList(), executedSql);
+
+            // 调用，并断言：不分页时照常执行原 SQL
+            dataSetService.getDataSetDataPage("page7_0", context("status", "A"));
+            assertEquals(Collections.singletonList("select id from biz_order where status = ?"), executedSql);
+        }
+
+        @Test
+        public void testExecute_mongodb_dispatchWithTypedParamsAndPage() {
+            // mock 数据：MongoDB 数据源 ds2，执行器返回一行、总数 7
+            AjDataSourceDO source = new AjDataSourceDO().setCode("ds2").setName("文档库").setType("mongodb")
+                    .setConfig("{\"connectUrl\":\" mongodb://h:27017 \",\"database\":\"report\",\"username\":\"\",\"password\":\"\"}");
+            source.setId(2L);
+            when(dataSourceService.getRequiredDataSourceByCode("ds2")).thenReturn(source);
+            JSONObject row = new JSONObject(true);
+            row.put("name", "a");
+            when(mongoExecutor.query(any(AjMongoConnectionConfig.class), anyString(), any(), any()))
+                    .thenReturn(new PageResult<>(new ArrayList<>(Collections.singletonList(row)), 7L));
+            login(101L, "alice", "爱丽丝");
+            String query = "{\"collection\":\"orders\",\"filter\":{\"status\":\"${status}\"}}";
+            AjDataSetSaveReqVO reqVO = sqlReq("mongo1", query);
+            reqVO.setSourceCode("ds2");
+            create(reqVO);
+
+            // 调用
+            PageResult<JSONObject> result = dataSetService.getDataSetDataPage("mongo1", context("status", 2, "pageNo", "2", "pageSize", "5"));
+
+            // 断言：已保存的连接配置（去首尾空白）、查询配置原样交给执行器，参数保持类型、不写入登录用户变量；分页参数解析后传入；不经过 JDBC
+            @SuppressWarnings("unchecked")
+            ArgumentCaptor<Map<String, Object>> params = ArgumentCaptor.forClass(Map.class);
+            ArgumentCaptor<PageParam> page = ArgumentCaptor.forClass(PageParam.class);
+            ArgumentCaptor<AjMongoConnectionConfig> config = ArgumentCaptor.forClass(AjMongoConnectionConfig.class);
+            verify(mongoExecutor).query(config.capture(), eq(query), params.capture(), page.capture());
+            assertEquals("mongodb://h:27017", config.getValue().getConnectUrl());
+            assertEquals("report", config.getValue().getDatabase());
+            assertEquals(2, params.getValue().get("status"));
+            assertFalse(params.getValue().containsKey("loginUserId"));
+            assertEquals(2, page.getValue().getPageNo());
+            assertEquals(5, page.getValue().getPageSize());
+            assertEquals(7L, result.getTotal());
+            assertEquals("a", result.getList().get(0).getString("name"));
+            verifyNoInteractions(jdbcManager, redisExecutor);
+        }
+
+        @Test
+        public void testExecute_redis_dispatchWithoutPage() {
+            // mock 数据：Redis 数据源 ds3
+            AjDataSourceDO source = new AjDataSourceDO().setCode("ds3").setName("缓存").setType("redis")
+                    .setConfig("{\"host\":\"h\",\"port\":\"6379\",\"database\":\"\",\"username\":\"\",\"password\":\"\",\"ssl\":\"\"}");
+            source.setId(3L);
+            when(dataSourceService.getRequiredDataSourceByCode("ds3")).thenReturn(source);
+            when(redisExecutor.query(any(AjRedisConnectionConfig.class), anyString(), any(), any())).thenReturn(new PageResult<>(new ArrayList<>(), 0L));
+            String query = "{\"dataType\":\"hash\",\"key\":\"report:${month}\"}";
+            AjDataSetSaveReqVO reqVO = sqlReq("redis1", query);
+            reqVO.setSourceCode("ds3");
+            create(reqVO);
+
+            // 调用
+            dataSetService.getDataSetDataPage("redis1", context("month", "2026-11"));
+
+            // 断言：已保存的连接配置按 Redis 的规则解析（库编号为空时为 0）；不带分页参数时 page 为 null
+            verify(redisExecutor).query(argThat((AjRedisConnectionConfig config) -> "h".equals(config.getHost())
+                            && config.getPort() == 6379 && config.getDatabase() == 0 && !config.getSsl()),
+                    eq(query), argThat(map -> "2026-11".equals(map.get("month"))), isNull());
+            verifyNoInteractions(jdbcManager, mongoExecutor);
         }
 
     }
@@ -4081,8 +4330,6 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         @MockitoBean
         private AjDataSourceService dataSourceService;
         @MockitoBean
-        private AjHttpExecutor httpExecutor;
-        @MockitoBean
         private SecurityFrameworkService securityFrameworkService;
         @MockitoBean
         private AdminUserApi adminUserApi;
@@ -4109,11 +4356,17 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
                         + " SELECT COUNT(*) AS cnt FROM aj_it_order; END");
             }
             sourceId = MYSQL_IT_SOURCE_ID.incrementAndGet();
-            AjDataSourceDO source = new AjDataSourceDO().setCode(SOURCE_CODE).setName("MySQL 集成测试").setType("mysql");
+            JSONObject config = new JSONObject();
+            config.put("driverName", "com.mysql.cj.jdbc.Driver");
+            config.put("jdbcUrl", url);
+            config.put("username", user);
+            config.put("password", password);
+            AjDataSourceDO source = new AjDataSourceDO().setCode(SOURCE_CODE).setName("MySQL 集成测试").setType("mysql")
+                    .setConfig(config.toJSONString());
             source.setId(sourceId);
             when(dataSourceService.getRequiredDataSourceByCode(SOURCE_CODE)).thenReturn(source);
-            when(dataSourceService.resolveJdbcConfig(source)).thenReturn(
-                    new AjJdbcConnectionConfig("mysql", "com.mysql.cj.jdbc.Driver", url, user, password));
+            // 取数交给真实的 AjJdbcManager
+            AjDataSourceQueryTestUtils.routeQuery(dataSourceService, jdbcManager);
         }
 
         @AfterEach

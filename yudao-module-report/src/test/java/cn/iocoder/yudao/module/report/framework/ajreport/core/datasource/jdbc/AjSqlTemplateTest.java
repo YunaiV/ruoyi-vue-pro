@@ -1,4 +1,4 @@
-package cn.iocoder.yudao.module.report.framework.ajreport.core.jdbc;
+package cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.jdbc;
 
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import org.apache.ibatis.mapping.BoundSql;
@@ -279,6 +279,18 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
         BoundSql boundSql = parse("select 1 -- ${a} '\n# ${a}\n/* '${a}' */ from t where a = ${a}", ctx("a", "x"));
         assertEquals("select 1 -- ${a} '\n# ${a}\n/* '${a}' */ from t where a = ?", boundSql.getSql());
         assertEquals(Collections.singletonList("x"), AjSqlTemplate.getArgs(boundSql));
+        // SQL Server：-- 行注释到 CR 或 LF 结束，单独的 CR、CRLF 原样保留，之后的列表参数按顺序绑定
+        String crTemplate = "select id from t -- ${a}\rwhere id in (${members}) -- ${a}\r\nand b = ${b} -- ${a}\nand c = ${a}";
+        Map<String, Object> crValues = ctx("a", "x", "b", 3, "members", Arrays.asList(2, "6"));
+        boundSql = AjSqlTemplate.parse(crTemplate, "jdbc:sqlserver://127.0.0.1:1433", crValues, null, null);
+        assertEquals("select id from t -- ${a}\rwhere id in (?, ?) -- ${a}\r\nand b = ? -- ${a}\nand c = ?", boundSql.getSql());
+        assertEquals(Arrays.asList(2, 6L, 3, "x"), AjSqlTemplate.getArgs(boundSql));
+        // jTDS 写法同 SQL Server，大小写不敏感
+        assertEquals(boundSql.getSql(), AjSqlTemplate.parse(crTemplate, "JDBC:JTDS:SQLSERVER://127.0.0.1:1433", crValues, null, null).getSql());
+        // MySQL 对照：单独的 CR 不结束行注释（MySQL 仍当作注释内容），注释只到 LF，CR 后的参数不绑定
+        boundSql = AjSqlTemplate.parse(crTemplate, MYSQL_URL, crValues, null, null);
+        assertEquals("select id from t -- ${a}\rwhere id in (${members}) -- ${a}\r\nand b = ? -- ${a}\nand c = ?", boundSql.getSql());
+        assertEquals(Arrays.asList(3, "x"), AjSqlTemplate.getArgs(boundSql));
         // 非 MySQL 系：# 不是注释
         assertEquals("select a # ?", AjSqlTemplate.parse("select a # ${b}", PG_URL, ctx("b", 1), null, null).getSql());
         // 调用，并断言异常：占位符没有闭合、嵌套，同源报参数替换不完整

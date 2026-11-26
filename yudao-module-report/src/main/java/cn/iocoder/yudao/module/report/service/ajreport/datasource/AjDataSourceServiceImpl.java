@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.report.service.ajreport.datasource;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.lang.Assert;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.spring.SpringUtil;
@@ -8,7 +9,6 @@ import cn.iocoder.yudao.framework.common.biz.system.dict.dto.DictDataRespDTO;
 import cn.iocoder.yudao.framework.common.core.KeyValue;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.datasource.vo.AjDataSourcePageReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.datasource.vo.AjDataSourceSaveReqVO;
@@ -16,16 +16,16 @@ import cn.iocoder.yudao.module.report.controller.admin.ajreport.datasource.vo.Aj
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO;
 import cn.iocoder.yudao.module.report.dal.mysql.ajreport.datasource.AjDataSourceMapper;
 import cn.iocoder.yudao.module.report.enums.ajreport.datasource.AjDataSourceTypeEnum;
-import cn.iocoder.yudao.module.report.framework.ajreport.core.http.AjHttpExecutor;
-import cn.iocoder.yudao.module.report.framework.ajreport.core.http.AjHttpRequestConfig;
-import cn.iocoder.yudao.module.report.framework.ajreport.core.jdbc.AjJdbcConnectionConfig;
-import cn.iocoder.yudao.module.report.framework.ajreport.core.jdbc.AjJdbcManager;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.AjDataSourceExecutor;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.AjDataSourceQuery;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.jdbc.AjJdbcManager;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.mongodb.AjMongoExecutor;
 import cn.iocoder.yudao.module.system.api.dict.DictDataApi;
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONObject;
-import com.fasterxml.jackson.core.type.TypeReference;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.starter.annotation.LogRecord;
+import jakarta.annotation.PostConstruct;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,21 +33,13 @@ import org.springframework.validation.annotation.Validated;
 
 import java.util.Collection;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Pattern;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
-import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.CONFIG_KEY_API_URL;
-import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.CONFIG_KEY_BODY;
-import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.CONFIG_KEY_DRIVER_NAME;
-import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.CONFIG_KEY_HEADER;
-import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.CONFIG_KEY_JDBC_URL;
-import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.CONFIG_KEY_METHOD;
-import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.CONFIG_KEY_PASSWORD;
-import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.CONFIG_KEY_USERNAME;
 import static cn.iocoder.yudao.module.report.enums.DictTypeConstants.AJ_DATA_SOURCE_TYPE;
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.*;
 import static cn.iocoder.yudao.module.report.enums.LogRecordConstants.*;
@@ -61,21 +53,34 @@ import static cn.iocoder.yudao.module.report.enums.LogRecordConstants.*;
 @Validated
 public class AjDataSourceServiceImpl implements AjDataSourceService {
 
-    /**
-     * 动态参数占位符 ${参数名}：保存时还没有参数值，校验请求头 JSON 前先替换成固定文本
-     */
-    private static final Pattern PLACEHOLDER = Pattern.compile("\\$\\{[^}]*}");
-
     @Resource
     private AjDataSourceMapper dataSourceMapper;
 
+    /**
+     * 数据源执行器：没有安装 MongoDB 驱动 mongodb-driver-sync 时，不含 AjMongoExecutor
+     */
+    @Resource
+    private List<AjDataSourceExecutor> executors;
+    /**
+     * 数据源执行器，按 family 索引；由 {@link #init()} 构建
+     */
+    private final Map<AjDataSourceTypeEnum.Family, AjDataSourceExecutor> executorMap = new EnumMap<>(AjDataSourceTypeEnum.Family.class);
+    /**
+     * 关系型连接池：修改、删除数据源后销毁
+     */
     @Resource
     private AjJdbcManager jdbcManager;
-    @Resource
-    private AjHttpExecutor httpExecutor;
 
     @Resource
     private DictDataApi dictDataApi;
+
+    @PostConstruct
+    private void init() {
+        executors.forEach(executor -> {
+            AjDataSourceExecutor oldExecutor = executorMap.put(executor.getFamily(), executor);
+            Assert.isNull(oldExecutor, "数据源执行器({}) 重复", executor.getFamily());
+        });
+    }
 
     @Override
     @LogRecord(type = AJ_DATA_SOURCE_TYPE, subType = AJ_DATA_SOURCE_CREATE_SUB_TYPE, bizNo = "{{#dataSource.id}}",
@@ -242,55 +247,37 @@ public class AjDataSourceServiceImpl implements AjDataSourceService {
         AjDataSourceTypeEnum type = validateTypeEnabled(validateType(reqVO.getType()));
         JSONObject config = parseConfig(reqVO.getConfig());
         // 1.2 校验连接配置：口令按提交的值测试，不读已保存的口令
-        validateConfig(type, config);
+        AjDataSourceExecutor executor = getExecutor(type);
+        executor.validateConfig(type, config);
 
-        // 2.1 关系型：建立连接测试
-        if (type.isJdbc()) {
-            jdbcManager.testConnection(buildJdbcConfig(type, config));
-            return;
-        }
-        // 2.2 HTTP、Elasticsearch SQL：按配置发一次请求
-        String url = config.getString(CONFIG_KEY_API_URL);
-        String method = config.getString(CONFIG_KEY_METHOD);
-        Map<String, String> headers = parseHeaders(config.getString(CONFIG_KEY_HEADER));
-        String body = config.getString(CONFIG_KEY_BODY);
-        // HTTP 的请求头 Accept 允许文本时，同数据集取数按文本接收响应体（只测连接，不解析）
-        if (type == AjDataSourceTypeEnum.HTTP && AjHttpExecutor.acceptsText(headers)) {
-            httpExecutor.execute(url, method, headers, body, String.class);
-            return;
-        }
-        httpExecutor.execute(url, method, headers, body);
+        // 2. 测试连接：关系型建立连接；MongoDB、Redis 连接后 ping；HTTP、Elasticsearch SQL 按配置发一次请求
+        executor.testConnection(type, config);
     }
 
     @Override
-    public AjJdbcConnectionConfig resolveJdbcConfig(AjDataSourceDO dataSource) {
-        // 1. 校验类型：须是关系型，且在字典中启用
-        AjDataSourceTypeEnum type = validateType(dataSource.getType());
-        if (!type.isJdbc()) {
-            throw exception(AJ_DATA_SOURCE_TYPE_NOT_SUPPORTED, type.getType());
-        }
-        validateTypeEnabled(type);
+    public PageResult<JSONObject> query(AjDataSourceDO dataSource, AjDataSourceQuery query) {
+        // 1. 校验类型：在字典中启用
+        AjDataSourceTypeEnum type = validateTypeEnabled(validateType(dataSource.getType()));
 
-        // 2. 解析已保存的连接配置
-        return buildJdbcConfig(type, parseStoredConfig(dataSource));
+        // 2. 按已保存的连接配置取数
+        JSONObject config = parseStoredConfig(dataSource);
+        return getExecutor(type).query(dataSource.getId(), type, config, query);
     }
 
     @Override
-    public AjHttpRequestConfig resolveHttpConfig(AjDataSourceDO dataSource) {
-        // 1. 校验类型：须是 HTTP 类，且在字典中启用
-        AjDataSourceTypeEnum type = validateType(dataSource.getType());
-        if (!type.isHttp()) {
-            throw exception(AJ_DATA_SOURCE_TYPE_NOT_SUPPORTED, type.getType());
-        }
-        validateTypeEnabled(type);
-
-        // 2. 解析已保存的连接配置
-        return AjHttpRequestConfig.of(parseStoredConfig(dataSource));
+    public PageResult<JSONObject> query(AjDataSourceTypeEnum type, JSONObject config, AjDataSourceQuery query) {
+        return getExecutor(type).query(null, type, config, query);
     }
 
-    private static AjJdbcConnectionConfig buildJdbcConfig(AjDataSourceTypeEnum type, JSONObject config) {
-        return new AjJdbcConnectionConfig(type.getType(), StrUtil.trim(config.getString(CONFIG_KEY_DRIVER_NAME)),
-                StrUtil.trim(config.getString(CONFIG_KEY_JDBC_URL)), config.getString(CONFIG_KEY_USERNAME), config.getString(CONFIG_KEY_PASSWORD));
+    /**
+     * 获得数据源类型对应的执行器：只有 MongoDB 可能因为没有安装驱动而没有执行器
+     */
+    private AjDataSourceExecutor getExecutor(AjDataSourceTypeEnum type) {
+        AjDataSourceExecutor executor = executorMap.get(type.getFamily());
+        if (executor == null) {
+            throw exception(AJ_DATA_SOURCE_CONNECTION_FAILED, AjMongoExecutor.DRIVER_MISSING_MESSAGE);
+        }
+        return executor;
     }
 
     /**
@@ -316,47 +303,10 @@ public class AjDataSourceServiceImpl implements AjDataSourceService {
     }
 
     /**
-     * 校验连接配置：必填项、请求方式、请求头 JSON
+     * 校验连接配置：必填项、请求方式、请求头 JSON；MongoDB 的连接地址、Redis 的端口等格式，规则见各执行器
      */
     private void validateConfig(AjDataSourceTypeEnum type, JSONObject config) {
-        // 1. 关系型：驱动类、连接串必填
-        if (type.isJdbc()) {
-            requireKey(config, CONFIG_KEY_DRIVER_NAME);
-            requireKey(config, CONFIG_KEY_JDBC_URL);
-            return;
-        }
-        // 2.1 HTTP、Elasticsearch SQL：四个键都要有
-        requireKey(config, CONFIG_KEY_API_URL);
-        requireKey(config, CONFIG_KEY_METHOD);
-        if (!config.containsKey(CONFIG_KEY_HEADER)) {
-            throw exception(AJ_PARAM_REQUIRED, CONFIG_KEY_HEADER);
-        }
-        if (!config.containsKey(CONFIG_KEY_BODY)) {
-            throw exception(AJ_PARAM_REQUIRED, CONFIG_KEY_BODY);
-        }
-        // 2.2 请求方式
-        if (!AjHttpExecutor.isAllowedMethod(config.getString(CONFIG_KEY_METHOD))) {
-            throw exception(AJ_DATA_SOURCE_CONFIG_INVALID, "请求方式只支持 " + String.join("、", AjHttpExecutor.allowedMethods()));
-        }
-        // 2.3 请求头必须是 JSON 对象：可以有 ${参数} 占位符，取数时才替换；保存时先替换成固定文本再解析
-        parseHeaders(PLACEHOLDER.matcher(StrUtil.nullToEmpty(config.getString(CONFIG_KEY_HEADER))).replaceAll("0"));
-    }
-
-    private static void requireKey(JSONObject config, String key) {
-        if (StrUtil.isBlank(config.getString(key))) {
-            throw exception(AJ_PARAM_REQUIRED, key);
-        }
-    }
-
-    /**
-     * 解析请求头：JSON 对象，值转成字符串；空串表示没有请求头
-     */
-    static Map<String, String> parseHeaders(String header) {
-        if (StrUtil.isBlank(header)) {
-            return Collections.emptyMap();
-        }
-        Map<String, String> headers = JsonUtils.parseObject(header, new TypeReference<Map<String, String>>() {});
-        return headers != null ? headers : Collections.emptyMap();
+        getExecutor(type).validateConfig(type, config);
     }
 
     private AjDataSourceServiceImpl getSelf() {

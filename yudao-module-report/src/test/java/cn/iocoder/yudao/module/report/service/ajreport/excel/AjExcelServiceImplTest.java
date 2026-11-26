@@ -25,17 +25,16 @@ import cn.iocoder.yudao.module.report.dal.mysql.ajreport.report.AjReportMapper;
 import cn.iocoder.yudao.module.report.dal.mysql.ajreport.share.AjShareMapper;
 import cn.iocoder.yudao.module.report.dal.redis.ajreport.AjShareVerifyRedisDAO;
 import cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperties;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.jdbc.AjJdbcManager;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjPdfFont;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjPdfFontLoader;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjPdfSystemFontFinder;
-import cn.iocoder.yudao.module.report.framework.ajreport.core.http.AjHttpExecutor;
-import cn.iocoder.yudao.module.report.framework.ajreport.core.jdbc.AjJdbcConnectionConfig;
-import cn.iocoder.yudao.module.report.framework.ajreport.core.jdbc.AjJdbcManager;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjScriptExecutor;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.web.AjServletUtils;
 import cn.iocoder.yudao.module.report.service.ajreport.dashboard.AjDashboardService;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.AjDataSetService;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.AjDataSetServiceImpl;
+import cn.iocoder.yudao.module.report.service.ajreport.datasource.AjDataSourceQueryTestUtils;
 import cn.iocoder.yudao.module.report.service.ajreport.datasource.AjDataSourceService;
 import cn.iocoder.yudao.module.report.service.ajreport.excel.bo.AjExcelExportBO;
 import cn.iocoder.yudao.module.report.service.ajreport.report.AjReportServiceImpl;
@@ -1540,8 +1539,6 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
         private PermissionApi permissionApi;
         @MockitoBean
         private AjDataSourceService dataSourceService;
-        @MockitoBean
-        private AjHttpExecutor httpExecutor;
 
         @BeforeEach
         public void setUp() throws SQLException {
@@ -1552,11 +1549,12 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
                 statement.execute("INSERT INTO biz_sales VALUES ('2024', '张三', 300), ('2024', '李四', 200), ('2024', '王五', 100),"
                         + " ('2025', '赵六', 999)");
             }
-            AjDataSourceDO source = new AjDataSourceDO().setCode(SOURCE_CODE).setName("外部库").setType("mysql");
+            AjDataSourceDO source = new AjDataSourceDO().setCode(SOURCE_CODE).setName("外部库").setType("mysql")
+                    .setConfig("{\"driverName\":\"org.h2.Driver\",\"jdbcUrl\":\"" + EXT_URL + "\",\"username\":\"sa\",\"password\":\"\"}");
             source.setId(7001L);
             when(dataSourceService.getRequiredDataSourceByCode(SOURCE_CODE)).thenReturn(source);
-            when(dataSourceService.resolveJdbcConfig(source)).thenReturn(
-                    new AjJdbcConnectionConfig("mysql", "org.h2.Driver", EXT_URL, "sa", ""));
+            // 取数交给真实的 AjJdbcManager
+            AjDataSourceQueryTestUtils.routeQuery(dataSourceService, jdbcManager);
             // 设计阶段创建数据集（含 JS 校验需要脚本权限），由权限 mock 放行；全程不登录，与匿名访问一致
             when(securityFrameworkService.hasPermission(anyString())).thenReturn(true);
             lenient().when(stringRedisTemplate.opsForValue()).thenReturn(mock(org.springframework.data.redis.core.ValueOperations.class));

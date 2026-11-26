@@ -4,6 +4,7 @@ import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.biz.system.dict.dto.DictDataRespDTO;
 import cn.iocoder.yudao.framework.common.core.KeyValue;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.datasource.vo.AjDataSourcePageReqVO;
@@ -13,10 +14,16 @@ import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataS
 import cn.iocoder.yudao.module.report.dal.mysql.ajreport.datasource.AjDataSourceMapper;
 import cn.iocoder.yudao.module.report.enums.ajreport.datasource.AjDataSourceTypeEnum;
 import cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperties;
-import cn.iocoder.yudao.module.report.framework.ajreport.core.http.AjHttpExecutor;
-import cn.iocoder.yudao.module.report.framework.ajreport.core.http.AjHttpRequestConfig;
-import cn.iocoder.yudao.module.report.framework.ajreport.core.jdbc.AjJdbcConnectionConfig;
-import cn.iocoder.yudao.module.report.framework.ajreport.core.jdbc.AjJdbcManager;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.AjDataSourceExecutor;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.AjDataSourceQuery;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.http.AjHttpExecutor;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.http.AjHttpRequestConfig;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.jdbc.AjJdbcConnectionConfig;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.jdbc.AjJdbcManager;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.mongodb.AjMongoConnectionConfig;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.mongodb.AjMongoExecutor;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.redis.AjRedisConnectionConfig;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.redis.AjRedisExecutor;
 import cn.iocoder.yudao.module.system.api.dict.DictDataApi;
 import com.alibaba.fastjson.JSONException;
 import com.alibaba.fastjson.JSONObject;
@@ -30,10 +37,12 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import javax.sql.DataSource;
 import java.time.LocalDateTime;
@@ -58,18 +67,62 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.*;
 
 /**
- * {@link AjDataSourceServiceImpl} 的单元测试类：H2 + Mock 的 AjJdbcManager、AjHttpExecutor、DictDataApi。
- * 字典是数据源类型的唯一来源：每个用例默认 mock 字典启用全部 12 种类型（同初始化 SQL），需要时再覆盖
+ * {@link AjDataSourceServiceImpl} 的单元测试类：H2 + Mock 的 4 个数据源执行器、DictDataApi。
+ * 执行器的配置校验、测试连接按真实方法执行，只 mock 建立连接、发请求的低层方法。
+ * 字典是数据源类型的唯一来源：每个用例默认 mock 字典启用全部 15 种类型（同初始化 SQL），需要时再覆盖
  *
  * @author 芋道源码
  */
 @Import({AjDataSourceServiceImpl.class,
-        AjDataSourceServiceImplTest.PropertiesConfig.class})
+        AjDataSourceServiceImplTest.PropertiesConfig.class, AjDataSourceServiceImplTest.ExecutorConfig.class})
 public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
 
     @Configuration(proxyBeanMethods = false)
     @EnableConfigurationProperties(AjReportProperties.class)
     static class PropertiesConfig {
+    }
+
+    /**
+     * 数据源执行器的 Mock：Service 初始化时按 getFamily 建立路由，@MockitoBean 创建时还没有打桩，所以这里手工创建并预先打桩
+     */
+    @Configuration(proxyBeanMethods = false)
+    static class ExecutorConfig {
+
+        @Bean
+        public AjJdbcManager jdbcManager() {
+            return mockExecutor(AjJdbcManager.class, AjDataSourceTypeEnum.Family.JDBC);
+        }
+
+        @Bean
+        public AjHttpExecutor httpExecutor() {
+            return mockExecutor(AjHttpExecutor.class, AjDataSourceTypeEnum.Family.HTTP);
+        }
+
+        @Bean
+        public AjMongoExecutor mongoExecutor() {
+            return mockExecutor(AjMongoExecutor.class, AjDataSourceTypeEnum.Family.MONGODB);
+        }
+
+        @Bean
+        public AjRedisExecutor redisExecutor() {
+            return mockExecutor(AjRedisExecutor.class, AjDataSourceTypeEnum.Family.REDIS);
+        }
+
+    }
+
+    /**
+     * 创建执行器的 Mock：getFamily 返回指定值，配置校验、测试连接按真实方法执行（最终调用被 mock 的低层方法）
+     */
+    private static <T extends AjDataSourceExecutor> T mockExecutor(Class<T> clazz, AjDataSourceTypeEnum.Family family) {
+        T executor = mock(clazz);
+        stubExecutor(executor, family);
+        return executor;
+    }
+
+    private static void stubExecutor(AjDataSourceExecutor executor, AjDataSourceTypeEnum.Family family) {
+        when(executor.getFamily()).thenReturn(family);
+        doCallRealMethod().when(executor).validateConfig(any(), any());
+        doCallRealMethod().when(executor).testConnection(any(), any());
     }
 
     private static final String MYSQL_DRIVER = "com.mysql.cj.jdbc.Driver";
@@ -84,17 +137,37 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
     @Resource
     private DataSource dataSource;
 
-    @MockitoBean
+    @Resource
     private AjJdbcManager jdbcManager;
-    @MockitoBean
+    @Resource
     private AjHttpExecutor httpExecutor;
+    @Resource
+    private AjMongoExecutor mongoExecutor;
+    @Resource
+    private AjRedisExecutor redisExecutor;
     @MockitoBean
     private DictDataApi dictDataApi;
 
     @BeforeEach
     public void setUp() {
-        Mockito.reset(jdbcManager, httpExecutor, dictDataApi);
+        Mockito.reset(jdbcManager, httpExecutor, mongoExecutor, redisExecutor, dictDataApi);
+        stubExecutor(jdbcManager, AjDataSourceTypeEnum.Family.JDBC);
+        stubExecutor(httpExecutor, AjDataSourceTypeEnum.Family.HTTP);
+        stubExecutor(mongoExecutor, AjDataSourceTypeEnum.Family.MONGODB);
+        stubExecutor(redisExecutor, AjDataSourceTypeEnum.Family.REDIS);
         mockAllTypesEnabled();
+    }
+
+    /**
+     * 断言没有建立连接、发出请求：配置校验会经过执行器，但不调用它们建立连接、发请求的方法
+     */
+    private void verifyNoConnection() {
+        verify(jdbcManager, never()).testConnection(any());
+        verify(jdbcManager, never()).query(any(), any(), any());
+        verify(httpExecutor, never()).execute(any(), any(), any(), any());
+        verify(httpExecutor, never()).execute(any(), any(), any(), any(), any());
+        verify(mongoExecutor, never()).testConnection(any());
+        verify(redisExecutor, never()).testConnection(any());
     }
 
     // ========== 构造参数 ==========
@@ -181,7 +254,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         assertEquals("root", stored.getString("username"));
         assertEquals(MYSQL_DRIVER, stored.getString("driverName"));
         assertEquals(new HashSet<>(Arrays.asList("driverName", "jdbcUrl", "username", "password")), stored.keySet());
-        assertEquals(MYSQL_URL, service.resolveJdbcConfig(db).getJdbcUrl());
+        assertEquals(MYSQL_URL, queryJdbcConfig(db).getJdbcUrl());
     }
 
     @Test
@@ -306,7 +379,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCreate_typeNotSupported() {
         // 调用，并断言异常：不支持的类型
-        assertServiceExceptionCode(() -> service.createDataSource(saveReq("t1", "mongodb", "{}")), AJ_DATA_SOURCE_TYPE_NOT_SUPPORTED);
+        assertServiceExceptionCode(() -> service.createDataSource(saveReq("t1", "sqlite", "{}")), AJ_DATA_SOURCE_TYPE_NOT_SUPPORTED);
         assertServiceExceptionCode(() -> service.createDataSource(saveReq("t1", "MySQL", "{}")), AJ_DATA_SOURCE_TYPE_NOT_SUPPORTED); // 区分大小写
         // 断言：均未落库
         assertEquals(0, mapper.selectCount());
@@ -411,9 +484,9 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
                 httpConfig("http://api.example.com/x", "GET", "not json", ""))));
         assertHeaderParseError(() -> service.createDataSource(saveReq("o8", "http",
                 httpConfig("http://api.example.com/x", "GET", "[1]", ""))));
-        // 断言：未落库，也没有触达外部连接和 HTTP 执行器
+        // 断言：未落库，也没有建立连接、发出 HTTP 请求
         assertEquals(0, mapper.selectCount());
-        verifyNoInteractions(jdbcManager, httpExecutor);
+        verifyNoConnection();
     }
 
     @Test
@@ -428,7 +501,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
                 "{\"Host\":\"other.example.org\"}", ""))));
         // 断言：三条均创建成功，且没有触发外部连接
         assertEquals(3, mapper.selectCount());
-        verifyNoInteractions(jdbcManager, httpExecutor);
+        verifyNoConnection();
     }
 
     @Test
@@ -562,7 +635,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         Set<ConstraintViolation<AjDataSourceSaveReqVO>> statusViolations = validator.validateProperty(reqVO, "status");
         assertEquals(1, statusViolations.size());
         assertEquals("状态不能为空", statusViolations.iterator().next().getMessage());
-        for (String type : Arrays.asList("mongodb", "MySQL")) {
+        for (String type : Arrays.asList("sqlite", "MySQL")) {
             reqVO.setType(type);
             assertEquals(1, validator.validateProperty(reqVO, "type").size(), type);
         }
@@ -876,7 +949,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         Long offId = service.createDataSource(offReq);
         AjDataSourceDO off = service.getRequiredDataSourceByCode("bycOff");
         assertEquals(offId, off.getId());
-        assertEquals("p", service.resolveJdbcConfig(off).getPassword());
+        assertEquals("p", queryJdbcConfig(off).getPassword());
     }
 
     // ========== 测试连接 ==========
@@ -961,7 +1034,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         assertServiceExceptionCode(() -> service.testConnection(testReq("http", httpConfig("http://api.example.com/", "CONNECT", "", ""))), AJ_DATA_SOURCE_CONFIG_INVALID);
         assertHeaderParseError(() -> service.testConnection(testReq("http", httpConfig("http://api.example.com/", "GET", "[1]", ""))));
         // 断言：没有触发任何连接
-        verifyNoInteractions(jdbcManager, httpExecutor);
+        verifyNoConnection();
     }
 
     @Test
@@ -1020,31 +1093,6 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         verify(httpExecutor, never()).execute(any(), any(), any(), any(), eq(String.class));
     }
 
-    @Test
-    public void testParseHeaders() {
-        // 调用，并断言
-        // 空串、null 文本：没有请求头
-        assertTrue(AjDataSourceServiceImpl.parseHeaders("").isEmpty());
-        assertTrue(AjDataSourceServiceImpl.parseHeaders(" ").isEmpty());
-        assertTrue(AjDataSourceServiceImpl.parseHeaders("null").isEmpty());
-        // 宿主 JsonUtils 解析：数字、布尔转成字符串，null 保留（由 AjHttpExecutor 按空串发送）
-        Map<String, String> headers = AjDataSourceServiceImpl.parseHeaders(
-                "{\"a\":1,\"b\":true,\"e\":null,\"f\":\"x\",\"g\":1.5}");
-        assertEquals("1", headers.get("a"));
-        assertEquals("true", headers.get("b"));
-        assertTrue(headers.containsKey("e"));
-        assertNull(headers.get("e"));
-        assertEquals("x", headers.get("f"));
-        assertEquals("1.5", headers.get("g"));
-        // 嵌套对象、数组：按 JsonUtils（Jackson）规则不能转成字符串，报解析异常
-        assertHeaderParseError(() -> AjDataSourceServiceImpl.parseHeaders("{\"c\":{\"d\":2}}"));
-        assertHeaderParseError(() -> AjDataSourceServiceImpl.parseHeaders("{\"c\":[1]}"));
-        // 不是 JSON 对象：直接抛解析异常
-        assertHeaderParseError(() -> AjDataSourceServiceImpl.parseHeaders("[1]"));
-        assertHeaderParseError(() -> AjDataSourceServiceImpl.parseHeaders("x"));
-        assertHeaderParseError(() -> AjDataSourceServiceImpl.parseHeaders("{\"a\":"));
-    }
-
     /**
      * 请求头由 JsonUtils 解析：失败时抛 RuntimeException，原因是 Jackson 的解析异常
      */
@@ -1075,56 +1123,96 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         assertServiceExceptionCode(() -> service.testConnection(testReq("http", httpConfig("http://api.example.com/p", "GET", "", ""))), AJ_DATA_SOURCE_CONNECTION_FAILED);
     }
 
-    // ========== 内部解析 ==========
+    // ========== 取数 ==========
+
+    /**
+     * 取数，并返回执行器收到的已保存连接配置
+     */
+    private JSONObject queryConfig(AjDataSourceExecutor executor, AjDataSourceDO dataSource) {
+        AjDataSourceQuery query = new AjDataSourceQuery().setQuery("q");
+        service.query(dataSource, query);
+        ArgumentCaptor<JSONObject> captor = ArgumentCaptor.forClass(JSONObject.class);
+        verify(executor).query(eq(dataSource.getId()), eq(AjDataSourceTypeEnum.of(dataSource.getType())), captor.capture(), same(query));
+        return captor.getValue();
+    }
+
+    /**
+     * 取数，并按 JDBC 执行器的规则转换它收到的已保存连接配置
+     */
+    private AjJdbcConnectionConfig queryJdbcConfig(AjDataSourceDO dataSource) {
+        return AjJdbcConnectionConfig.of(AjDataSourceTypeEnum.of(dataSource.getType()), queryConfig(jdbcManager, dataSource));
+    }
+
+    private void query(AjDataSourceDO dataSource) {
+        service.query(dataSource, new AjDataSourceQuery());
+    }
 
     @Test
-    public void testResolveJdbcConfig() {
+    public void testQuery_jdbc() {
         // mock 数据
         Long id = createMysql("res1", "plain-pass");
 
         // 调用
-        AjJdbcConnectionConfig config = service.resolveJdbcConfig(mapper.selectById(id));
+        AjJdbcConnectionConfig config = queryJdbcConfig(mapper.selectById(id));
 
-        // 断言
+        // 断言：已保存的配置交给 JDBC 执行器，不触达其他执行器
         assertEquals("mysql", config.getSourceType());
         assertEquals(MYSQL_DRIVER, config.getDriverName());
         assertEquals(MYSQL_URL, config.getJdbcUrl());
         assertEquals("root", config.getUsername());
         assertEquals("plain-pass", config.getPassword());
+        verifyNoInteractions(httpExecutor, mongoExecutor, redisExecutor);
     }
 
     @Test
-    public void testResolveJdbcConfig_storedPasswordAndMissingPassword() {
+    public void testQuery_jdbc_storedPasswordAndMissingPassword() {
         // 准备参数：配置带口令，连接串首尾有空白
         AjDataSourceDO stored = new AjDataSourceDO().setType("mysql")
                 .setConfig(jdbcConfig(" " + MYSQL_URL + " ", "root", "stored-pass"));
         // 调用，并断言：口令取配置中的值，连接串去除首尾空白
-        assertEquals("stored-pass", service.resolveJdbcConfig(stored).getPassword());
-        assertEquals(MYSQL_URL, service.resolveJdbcConfig(stored).getJdbcUrl());
+        assertEquals("stored-pass", queryJdbcConfig(stored).getPassword());
+        assertEquals(MYSQL_URL, queryJdbcConfig(stored).getJdbcUrl());
 
         // 调用，并断言：配置里没有 password 键时口令为 null
         AjDataSourceDO noPwd = new AjDataSourceDO().setType("mysql").setConfig(jdbcConfig(MYSQL_URL, "root", null));
-        assertNull(service.resolveJdbcConfig(noPwd).getPassword());
+        assertNull(queryJdbcConfig(noPwd).getPassword());
     }
 
     @Test
-    public void testResolveJdbcConfig_wrongType() {
-        // mock 数据：HTTP 类型的数据源
+    public void testQuery_storedConfigNotValidatedLikeSave() {
+        // 已保存的配置按取数时的规则读取，不按保存时的规则校验：配置为空、缺必填项时照常交给执行器，由执行器在连接时报错
+        // 调用，并断言：JDBC、HTTP 的空配置都交给执行器，且不经过保存时的校验
+        assertTrue(queryConfig(jdbcManager, new AjDataSourceDO().setType("mysql").setConfig("")).isEmpty());
+        assertTrue(queryConfig(httpExecutor, new AjDataSourceDO().setType("http").setConfig("{}")).isEmpty());
+        verify(jdbcManager, never()).validateConfig(any(), any());
+        verify(httpExecutor, never()).validateConfig(any(), any());
+    }
+
+    @Test
+    public void testQuery_routesByFamily() {
+        // mock 数据：HTTP、Elasticsearch SQL 两个数据源
         Long http = createHttp("res2", "");
+        Long es = service.createDataSource(saveReq("res3", "elasticsearch_sql",
+                httpConfig("http://es.example.com/_sql", "POST", "", "")));
 
-        // 调用，并断言异常：JDBC 解析不接受 HTTP 类型和未知类型
-        assertServiceExceptionCode(() -> service.resolveJdbcConfig(mapper.selectById(http)), AJ_DATA_SOURCE_TYPE_NOT_SUPPORTED);
-        assertServiceExceptionCode(() -> service.resolveJdbcConfig(new AjDataSourceDO().setType("nope").setConfig("{}")), AJ_DATA_SOURCE_TYPE_NOT_SUPPORTED);
+        // 调用：都交给 HTTP 执行器，类型原样传入（执行器按类型区分 Elasticsearch SQL 的解析）
+        assertEquals("http://api.example.com/data", queryConfig(httpExecutor, mapper.selectById(http)).getString("apiUrl"));
+        assertEquals("http://es.example.com/_sql", queryConfig(httpExecutor, mapper.selectById(es)).getString("apiUrl"));
+        // 断言：不触达 JDBC 执行器
+        verify(jdbcManager, never()).query(any(), any(), any(), any());
+
+        // 调用，并断言异常：枚举以外的类型不支持
+        assertServiceExceptionCode(() -> query(new AjDataSourceDO().setType("nope").setConfig("{}")), AJ_DATA_SOURCE_TYPE_NOT_SUPPORTED);
     }
 
     @Test
-    public void testResolveHttpConfig() {
+    public void testQuery_http() {
         String header = "{\"Authorization\":\"Bearer t0ken\"}";
         // mock 数据：创建带请求头的 HTTP 数据源
         Long id = createHttp("res3", header);
 
         // 调用
-        AjHttpRequestConfig config = service.resolveHttpConfig(mapper.selectById(id));
+        AjHttpRequestConfig config = AjHttpRequestConfig.of(queryConfig(httpExecutor, mapper.selectById(id)));
 
         // 断言
         assertEquals("http://api.example.com/data", config.getApiUrl());
@@ -1135,12 +1223,143 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testResolveHttpConfig_wrongType() {
-        // mock 数据：JDBC 类型的数据源
-        Long jdbc = createMysql("res4", "p");
+    public void testQuery_withConfig_noDictCheck() {
+        // HTTP 数据集没有已保存的数据源：按给定的配置交给 HTTP 执行器，同源不校验字典
+        // mock 方法：字典没有任何类型
+        mockTypeDict();
+        // 准备参数
+        JSONObject config = JSONObject.parseObject(httpConfig("http://api.example.com/x", "GET", "", ""));
+        AjDataSourceQuery query = new AjDataSourceQuery().setQuery("{}");
 
-        // 调用，并断言异常：HTTP 解析不接受 JDBC 类型
-        assertServiceExceptionCode(() -> service.resolveHttpConfig(mapper.selectById(jdbc)), AJ_DATA_SOURCE_TYPE_NOT_SUPPORTED);
+        // 调用
+        service.query(AjDataSourceTypeEnum.HTTP, config, query);
+
+        // 断言：编号为 null，配置、请求原样传入；没有读取字典
+        verify(httpExecutor).query(isNull(), eq(AjDataSourceTypeEnum.HTTP), same(config), same(query));
+        verify(dictDataApi, never()).getDictDataList(any());
+    }
+
+    // ========== MongoDB、Redis ==========
+
+    private static String mongoConfig(String connectUrl, String database, String username, String password) {
+        JSONObject config = new JSONObject(true);
+        config.put("connectUrl", connectUrl);
+        config.put("database", database);
+        config.put("username", username);
+        config.put("password", password);
+        return config.toJSONString();
+    }
+
+    private static String redisConfig(String host, String port, String database, String ssl) {
+        JSONObject config = new JSONObject(true);
+        config.put("host", host);
+        config.put("port", port);
+        config.put("database", database);
+        config.put("username", "");
+        config.put("password", "redis-pass");
+        config.put("ssl", ssl);
+        return config.toJSONString();
+    }
+
+    @Test
+    public void testCreate_mongodb_credentialsInUrlRejected() {
+        // 调用，并断言异常：连接地址带用户名、口令（含 +srv）时拒绝，错误信息不回显口令
+        ServiceException ex = assertServiceExceptionCode(() -> service.createDataSource(saveReq("m1", "mongodb",
+                mongoConfig("mongodb://u:s3cret@127.0.0.1:27017/?authSource=admin", "db", "", ""))), AJ_DATA_SOURCE_CONFIG_INVALID);
+        assertFalse(ex.getMessage().contains("s3cret"));
+        assertServiceExceptionCode(() -> service.createDataSource(saveReq("m2", "mongodb",
+                mongoConfig("mongodb+srv://u@cluster0.example.com/", "db", "", ""))), AJ_DATA_SOURCE_CONFIG_INVALID);
+        // 调用，并断言异常：不是 MongoDB 连接串、缺数据库
+        assertServiceExceptionCode(() -> service.createDataSource(saveReq("m3", "mongodb",
+                mongoConfig("http://127.0.0.1:27017", "db", "", ""))), AJ_DATA_SOURCE_CONFIG_INVALID);
+        assertServiceExceptionCode(() -> service.createDataSource(saveReq("m4", "mongodb",
+                mongoConfig("mongodb://127.0.0.1:27017", "", "", ""))), AJ_PARAM_REQUIRED);
+        // 断言：均未落库
+        assertEquals(0, mapper.selectCount());
+    }
+
+    @Test
+    public void testTestConnection_mongodb() {
+        // 调用：连接地址不带账号，账号、口令单独填写
+        service.testConnection(testReq("mongodb", mongoConfig(" mongodb://127.0.0.1:27017/?authSource=admin ", "report", "reader", "p")));
+
+        // 断言：传给 MongoDB 执行器的配置；toString 不输出连接地址、口令
+        ArgumentCaptor<AjMongoConnectionConfig> captor = ArgumentCaptor.forClass(AjMongoConnectionConfig.class);
+        verify(mongoExecutor).testConnection(captor.capture());
+        AjMongoConnectionConfig config = captor.getValue();
+        assertEquals("mongodb://127.0.0.1:27017/?authSource=admin", config.getConnectUrl());
+        assertEquals("report", config.getDatabase());
+        assertEquals("reader", config.getUsername());
+        assertEquals("p", config.getPassword());
+        assertFalse(config.toString().contains("127.0.0.1"));
+        verifyNoInteractions(jdbcManager, httpExecutor, redisExecutor);
+    }
+
+    @Test
+    public void testMongodb_driverMissing() {
+        // 准备参数：模拟没有安装 MongoDB 驱动，AjMongoExecutor 未创建，路由里没有 MongoDB
+        @SuppressWarnings("unchecked")
+        Map<AjDataSourceTypeEnum.Family, AjDataSourceExecutor> executors =
+                (Map<AjDataSourceTypeEnum.Family, AjDataSourceExecutor>) ReflectionTestUtils.getField(service, "executorMap");
+        executors.remove(AjDataSourceTypeEnum.Family.MONGODB);
+        try {
+            // 调用，并断言异常：选择 MongoDB 时测试连接、保存都提示未安装驱动
+            ServiceException ex = assertServiceExceptionCode(() -> service.testConnection(testReq("mongodb",
+                    mongoConfig("mongodb://127.0.0.1:27017", "report", "", ""))), AJ_DATA_SOURCE_CONNECTION_FAILED);
+            assertTrue(ex.getMessage().contains("未安装 MongoDB 驱动"));
+            assertServiceExceptionCode(() -> service.createDataSource(saveReq("m1", "mongodb",
+                    mongoConfig("mongodb://127.0.0.1:27017", "report", "", ""))), AJ_DATA_SOURCE_CONNECTION_FAILED);
+            assertEquals(0, mapper.selectCount());
+            // 调用，并断言异常：取数时同样提示未安装驱动；类型停用时先报停用（同原先先校验字典，再判断驱动）
+            AjDataSourceDO stored = new AjDataSourceDO().setType("mongodb")
+                    .setConfig(mongoConfig("mongodb://127.0.0.1:27017", "report", "", ""));
+            assertServiceExceptionCode(() -> query(stored), AJ_DATA_SOURCE_CONNECTION_FAILED);
+            mockTypeDict(dictData("redis", "Redis", CommonStatusEnum.ENABLE));
+            assertServiceExceptionCode(() -> query(stored), AJ_DATA_SOURCE_TYPE_DISABLED);
+            // 调用，并断言：其他类型不受影响
+            service.testConnection(testReq("redis", redisConfig("10.0.0.2", "6379", "", "")));
+            verify(redisExecutor).testConnection(any());
+            verifyNoInteractions(mongoExecutor);
+        } finally {
+            executors.put(AjDataSourceTypeEnum.Family.MONGODB, mongoExecutor);
+        }
+    }
+
+    @Test
+    public void testTestConnection_redis() {
+        // 调用：库编号为空时为 0，ssl 为空时为 false
+        service.testConnection(testReq("redis", redisConfig(" 10.0.0.2 ", "6380", "", "")));
+
+        // 断言：传给 Redis 执行器的配置；toString 不输出口令
+        ArgumentCaptor<AjRedisConnectionConfig> captor = ArgumentCaptor.forClass(AjRedisConnectionConfig.class);
+        verify(redisExecutor).testConnection(captor.capture());
+        AjRedisConnectionConfig config = captor.getValue();
+        assertEquals("10.0.0.2", config.getHost());
+        assertEquals(6380, config.getPort());
+        assertEquals(0, config.getDatabase());
+        assertFalse(config.getSsl());
+        assertEquals("redis-pass", config.getPassword());
+        assertFalse(config.toString().contains("redis-pass"));
+        verifyNoInteractions(jdbcManager, httpExecutor, mongoExecutor);
+    }
+
+    @Test
+    public void testCreate_redis_invalidConfig() {
+        // 调用，并断言异常：缺主机、端口不合法、库编号为负数、ssl 不是 true/false
+        assertServiceExceptionCode(() -> service.createDataSource(saveReq("r1", "redis", redisConfig("", "6379", "0", "false"))), AJ_PARAM_REQUIRED);
+        assertServiceExceptionCode(() -> service.createDataSource(saveReq("r2", "redis", redisConfig("h", "70000", "0", "false"))), AJ_DATA_SOURCE_CONFIG_INVALID);
+        assertServiceExceptionCode(() -> service.createDataSource(saveReq("r3", "redis", redisConfig("h", "6379", "-1", "false"))), AJ_DATA_SOURCE_CONFIG_INVALID);
+        assertServiceExceptionCode(() -> service.createDataSource(saveReq("r4", "redis", redisConfig("h", "6379", "0", "yes"))), AJ_DATA_SOURCE_CONFIG_INVALID);
+        // 调用，并断言异常：主机不能带用户名、路径（主机会拼进 redis:// 地址）
+        assertServiceExceptionCode(() -> service.createDataSource(saveReq("r6", "redis", redisConfig("u:p@h", "6379", "0", "false"))), AJ_DATA_SOURCE_CONFIG_INVALID);
+        assertServiceExceptionCode(() -> service.createDataSource(saveReq("r7", "redis", redisConfig("h/0", "6379", "0", "false"))), AJ_DATA_SOURCE_CONFIG_INVALID);
+        // 调用：合法配置保存成功，取数时交给 Redis 执行器，解析出同样的配置
+        Long id = service.createDataSource(saveReq("r5", "redis", redisConfig("h", "6379", "2", "true")));
+        AjRedisConnectionConfig config = AjRedisConnectionConfig.of(queryConfig(redisExecutor, mapper.selectById(id)));
+        assertEquals(2, config.getDatabase());
+        assertTrue(config.getSsl());
+        // 断言：不触达 MongoDB、JDBC 执行器
+        verifyNoInteractions(jdbcManager, mongoExecutor);
     }
 
     // ========== 类型与宿主字典 ==========
@@ -1157,7 +1376,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
     }
 
     /**
-     * 模拟初始化 SQL 的字典：12 种类型全部启用，名称、顺序与枚举一致（见 AjDataSourceTypeDictSeedTest）
+     * 模拟初始化 SQL 的字典：15 种类型全部启用，名称、顺序与枚举一致（见 AjDataSourceTypeDictSeedTest）
      */
     /**
      * 全部枚举类型的编码，用于 {@link AjDataSourceService#getDataSourceList(Integer, java.util.Collection)}
@@ -1176,17 +1395,20 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetDataSourceTypeList_seedDict_allTypes() {
-        // 初始化 SQL 的字典：12 种类型全部启用，名称、顺序取字典
+        // 初始化 SQL 的字典：15 种类型全部启用，名称、顺序取字典
         // 调用
         List<KeyValue<AjDataSourceTypeEnum, String>> list = service.getDataSourceTypeList();
 
         // 断言：类型编码、顺序、名称取字典，且读取了字典
-        assertEquals(Arrays.asList("mysql", "oracle", "mssqlserver", "postgresql", "dameng", "openGauss", "Kingbase",
-                "elasticsearch_sql", "kudu_impala", "jdbc", "http", "tdengine"), types(list));
+        assertEquals(Arrays.asList("mysql", "oracle", "mssqlserver", "postgresql", "dameng", "openGauss", "Kingbase", "sap_hana",
+                "elasticsearch_sql", "kudu_impala", "jdbc", "http", "tdengine", "mongodb", "redis"), types(list));
         assertEquals("达梦", list.get(4).getValue());
         assertEquals("人大金仓", list.get(6).getValue());
-        assertEquals("kudu impala", list.get(8).getValue());
-        assertEquals("TDengine", list.get(11).getValue());
+        assertEquals("SAP HANA", list.get(7).getValue());
+        assertEquals("kudu impala", list.get(9).getValue());
+        assertEquals("TDengine", list.get(12).getValue());
+        assertEquals("MongoDB", list.get(13).getValue());
+        assertEquals("Redis", list.get(14).getValue());
         verify(dictDataApi).getDictDataList(AJ_DATA_SOURCE_TYPE);
     }
 
@@ -1215,7 +1437,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言：没有可用类型；新建、取数均按类型未启用拒绝
         assertTrue(service.getDataSourceTypeList().isEmpty());
         assertServiceExceptionCode(() -> service.createDataSource(saveReq("dictEmpty2", "mysql", jdbcConfig(MYSQL_URL, "root", "p"))), AJ_DATA_SOURCE_TYPE_DISABLED);
-        assertServiceExceptionCode(() -> service.resolveJdbcConfig(mapper.selectById(id)), AJ_DATA_SOURCE_TYPE_DISABLED);
+        assertServiceExceptionCode(() -> query(mapper.selectById(id)), AJ_DATA_SOURCE_TYPE_DISABLED);
     }
 
     @Test
@@ -1231,10 +1453,10 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         assertThrows(IllegalStateException.class,
                 () -> service.createDataSource(saveReq("dictErr2", "mysql", jdbcConfig(MYSQL_URL, "root", "p"))));
         assertThrows(IllegalStateException.class, () -> service.testConnection(testReq("mysql", jdbcConfig(MYSQL_URL, "root", "p"))));
-        assertThrows(IllegalStateException.class, () -> service.resolveJdbcConfig(mapper.selectById(id)));
-        // 断言：没有新增数据源，也没有触达连接管理器
+        assertThrows(IllegalStateException.class, () -> query(mapper.selectById(id)));
+        // 断言：没有新增数据源，也没有建立连接（准备数据时的新增只经过配置校验）
         assertEquals(1, mapper.selectCount());
-        verifyNoInteractions(jdbcManager);
+        verifyNoConnection();
     }
 
     @Test
@@ -1352,7 +1574,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testResolveConfig_typeDisabledInDict_rejected() {
+    public void testQuery_typeDisabledInDict_rejected() {
         // mock 数据：创建 JDBC、HTTP 两个数据源
         Long jdbc = createMysql("resOff1", "p");
         Long http = createHttp("resOff2", "{\"X-Key\":\"k\"}");
@@ -1362,11 +1584,13 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
 
         // 取数时也拒绝：停用的类型不会交给 JDBC 连接池或 HTTP 客户端
         // 调用，并断言异常
-        assertServiceExceptionCode(() -> service.resolveJdbcConfig(mapper.selectById(jdbc)), AJ_DATA_SOURCE_TYPE_DISABLED);
-        assertServiceExceptionCode(() -> service.resolveHttpConfig(mapper.selectById(http)), AJ_DATA_SOURCE_TYPE_DISABLED);
-        // 类型与方法不匹配、枚举以外的取值，仍报不支持
-        assertServiceExceptionCode(() -> service.resolveJdbcConfig(mapper.selectById(http)), AJ_DATA_SOURCE_TYPE_NOT_SUPPORTED);
-        assertServiceExceptionCode(() -> service.resolveJdbcConfig(new AjDataSourceDO().setType("sqlite").setConfig("{}")), AJ_DATA_SOURCE_TYPE_NOT_SUPPORTED);
+        assertServiceExceptionCode(() -> query(mapper.selectById(jdbc)), AJ_DATA_SOURCE_TYPE_DISABLED);
+        assertServiceExceptionCode(() -> query(mapper.selectById(http)), AJ_DATA_SOURCE_TYPE_DISABLED);
+        // 枚举以外的取值，仍报不支持
+        assertServiceExceptionCode(() -> query(new AjDataSourceDO().setType("sqlite").setConfig("{}")), AJ_DATA_SOURCE_TYPE_NOT_SUPPORTED);
+        // 断言：没有交给执行器
+        verify(jdbcManager, never()).query(any(), any(), any(), any());
+        verify(httpExecutor, never()).query(any(), any(), any(), any());
     }
 
     @Test
@@ -1400,14 +1624,14 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testResolveConfig_dictReEnabled_ok() {
+    public void testQuery_dictReEnabled_ok() {
         // mock 数据
         Long jdbc = createMysql("resOn", "p");
         // mock 方法：字典重新启用 mysql
         mockTypeDict(dictData("mysql", "MySQL", CommonStatusEnum.ENABLE));
 
         // 调用，并断言
-        assertEquals("p", service.resolveJdbcConfig(mapper.selectById(jdbc)).getPassword());
+        assertEquals("p", queryJdbcConfig(mapper.selectById(jdbc)).getPassword());
     }
 
     /**

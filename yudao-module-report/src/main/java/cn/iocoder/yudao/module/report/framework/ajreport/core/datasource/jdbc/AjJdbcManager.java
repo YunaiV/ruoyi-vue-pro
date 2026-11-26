@@ -1,16 +1,26 @@
-package cn.iocoder.yudao.module.report.framework.ajreport.core.jdbc;
+package cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.jdbc;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.thread.ExecutorBuilder;
 import cn.hutool.core.thread.ThreadFactoryBuilder;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.crypto.digest.DigestUtil;
+import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.module.report.enums.ajreport.datasource.AjDataSourceTypeEnum;
 import cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperties;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.AjDataSourceExecutor;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.AjDataSourceQuery;
 import com.alibaba.druid.filter.Filter;
 import com.alibaba.druid.filter.stat.StatFilter;
 import com.alibaba.druid.pool.DruidDataSource;
 import com.alibaba.druid.pool.GetConnectionTimeoutException;
 import com.alibaba.druid.wall.WallFilter;
 import com.alibaba.fastjson.JSONObject;
+import com.baomidou.mybatisplus.extension.plugins.pagination.dialects.IDialect;
+import com.baomidou.mybatisplus.extension.plugins.pagination.dialects.Oracle12cDialect;
+import com.baomidou.mybatisplus.extension.plugins.pagination.dialects.PostgreDialect;
+import com.baomidou.mybatisplus.extension.plugins.pagination.dialects.SQLServerDialect;
 import jakarta.annotation.PreDestroy;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -34,7 +44,9 @@ import java.time.OffsetDateTime;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
@@ -49,7 +61,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.CONFIG_KEY_DRIVER_NAME;
+import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.CONFIG_KEY_JDBC_URL;
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.*;
+import static cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.AjDataSourceExecutor.requireKey;
 
 /**
  * AJ-Report 关系型数据源的连接与查询，移植自 AJ-Report 的 JdbcServiceImpl、DataSourceServiceImpl#executeRelationalDb
@@ -59,12 +74,13 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.*;
  * 2. 查询同源：默认不设只读、超时、最大行数；yudao.report.ajreport.sql 配置了 read-only（只读、关闭自动提交，结束后回滚）、
  *    query-timeout-seconds、max-rows 时才生效。参数按 {@link AjSqlTemplate} 解析出的绑定值交给 PreparedStatement（源是文本替换后执行）
  * 3. 测试连接使用非池化连接，带连接超时
+ * 4. 数据集取数见 {@link #query(Long, AjDataSourceTypeEnum, JSONObject, AjDataSourceQuery)}：参数绑定、分页
  *
  * @author 芋道源码
  */
 @Slf4j
 @Component
-public class AjJdbcManager {
+public class AjJdbcManager implements AjDataSourceExecutor {
 
     /**
      * 建立连接的超时时间，单位：毫秒
@@ -92,6 +108,10 @@ public class AjJdbcManager {
      * 空闲检测语句，同 AJ-Report 的 spring.druid.validation-query；Oracle 驱动补 FROM DUAL
      */
     static final String POOL_VALIDATION_QUERY = "select 1";
+    /**
+     * SAP HANA 的空闲检测语句：HANA 的 SELECT 必须带 FROM，用系统的单行表 DUMMY
+     */
+    static final String POOL_VALIDATION_QUERY_SAP_HANA = "SELECT 1 FROM DUMMY";
     /**
      * stat 过滤器的慢 SQL 阈值，单位：毫秒；同 AJ-Report 的 druid.stat.slowSqlMillis（Druid 默认 3000）
      */
@@ -129,6 +149,24 @@ public class AjJdbcManager {
      */
     static final int ORACLE_TIMESTAMPLTZ = -102;
 
+    /**
+     * 分页方言：MySQL 同源把 limit 写成文本，不在这里；PostgreSQL、Oracle（12c 起的 OFFSET FETCH）用宿主 MyBatis Plus 的方言；
+     * SAP HANA 同 MyBatis Plus 的 DbType.SAP_HANA，用 PostgreDialect（LIMIT ? OFFSET ?，HANA 的 limit_clause）；
+     * SQL Server 用 2012 起的 OFFSET ? ROWS FETCH NEXT ? ROWS ONLY（MyBatis Plus 的 SQLServerDialect，不补排序），
+     * 2008 及更早没有 OFFSET FETCH，不支持（MyBatis Plus 的 SQLServer2005Dialect 改写成 ROW_NUMBER 的 CTE，结果多一列 __row_number__，
+     * 无排序时补 ORDER BY CURRENT_TIMESTAMP 伪排序，不采用）
+     */
+    private static final Map<AjDataSourceTypeEnum, IDialect> PAGE_DIALECTS;
+
+    static {
+        Map<AjDataSourceTypeEnum, IDialect> dialects = new EnumMap<>(AjDataSourceTypeEnum.class);
+        dialects.put(AjDataSourceTypeEnum.POSTGRESQL, new PostgreDialect());
+        dialects.put(AjDataSourceTypeEnum.ORACLE, new Oracle12cDialect());
+        dialects.put(AjDataSourceTypeEnum.SAP_HANA, new PostgreDialect());
+        dialects.put(AjDataSourceTypeEnum.SQL_SERVER, new SQLServerDialect());
+        PAGE_DIALECTS = Collections.unmodifiableMap(dialects);
+    }
+
     private final AjReportProperties properties;
 
     /**
@@ -149,7 +187,26 @@ public class AjJdbcManager {
         this.properties = properties;
     }
 
+    @Override
+    public AjDataSourceTypeEnum.Family getFamily() {
+        return AjDataSourceTypeEnum.Family.JDBC;
+    }
+
     // ========== 测试连接 ==========
+
+    /**
+     * 校验连接配置：驱动类、连接串必填；不校验主机、驱动等内容，同 AJ-Report
+     */
+    @Override
+    public void validateConfig(AjDataSourceTypeEnum type, JSONObject config) {
+        requireKey(config, CONFIG_KEY_DRIVER_NAME);
+        requireKey(config, CONFIG_KEY_JDBC_URL);
+    }
+
+    @Override
+    public void testConnection(AjDataSourceTypeEnum type, JSONObject config) {
+        testConnection(AjJdbcConnectionConfig.of(type, config));
+    }
 
     /**
      * 测试连接：建立一个非池化连接后立即关闭
@@ -331,9 +388,13 @@ public class AjJdbcManager {
     }
 
     /**
-     * 空闲检测语句，同 AJ-Report 的 DruidProperties#dataSource：驱动类名含 oracle 时补 FROM DUAL
+     * 空闲检测语句，同 AJ-Report 的 DruidProperties#dataSource：驱动类名含 oracle 时补 FROM DUAL；
+     * SAP HANA 的驱动（com.sap.db.jdbc 包）用 FROM DUMMY，Druid 不认 jdbc:sap: 连接串，没有内置的检测
      */
     static String buildValidationQuery(String driverName) {
+        if (driverName.startsWith("com.sap.db.")) {
+            return POOL_VALIDATION_QUERY_SAP_HANA;
+        }
         return driverName.contains("oracle") ? POOL_VALIDATION_QUERY + " FROM DUAL" : POOL_VALIDATION_QUERY;
     }
 
@@ -382,6 +443,100 @@ public class AjJdbcManager {
     }
 
     // ========== 查询 ==========
+
+    /**
+     * 执行数据集的查询，同源 executeRelationalDb；带分页参数时先查总数，再拼分页
+     * 与源的差异：
+     * 1. 参数改为 PreparedStatement 绑定值，见 {@link AjSqlTemplate}
+     * 2. 分页在 MySQL 之外增加 PostgreSQL、Oracle（参考 AJ-Report Pro 的数据库适配），用宿主 MyBatis Plus 的分页方言，
+     *    偏移量、条数是绑定值；Oracle 用 12c 起的 OFFSET FETCH（ROWNUM 写法会多出一列行号）。其余类型同源不支持分页
+     * 3. SAP HANA（上游 !65）：sap_hana 类型、或通用 jdbc 类型填 jdbc:sap: 连接串时，分页追加 LIMIT ? OFFSET ?。
+     *    追加在原 SQL 末尾，不包子查询，SQL 里的 ORDER BY 保留；翻页结果稳定需要 SQL 自己按唯一键排序（HANA 不保证无排序时的顺序）
+     * 4. SQL Server（上游 !97，2012 起）：OFFSET ? ROWS FETCH NEXT ? ROWS ONLY 追加在 SQL 末尾，语法上必须跟在顶层 ORDER BY 后面。
+     *    不采用源先要求结果里有 row_number 列、拼 top N 的写法。SQL 结构由 Druid 解析判断，见 {@link AjSqlServerPageSql}：
+     *    - 没有顶层 ORDER BY 时报错，不补 ORDER BY (SELECT NULL) 之类的伪排序（那样翻页的行可能重复、遗漏）；
+     *      ORDER BY 需按唯一键（或带唯一键的组合）才稳定
+     *    - 单条语句末尾的分号去掉（否则追加的分页、count 的右括号落在分号之后），之后的注释保留；WallFilter 原有的注释规则照旧
+     *    - count 子查询用 COUNT_BIG（COUNT 是 INT），末尾加 OFFSET 0 ROWS：SQL Server 不允许派生表里只有 ORDER BY，加上后合法且不改变行数；
+     *      CTE（WITH … SELECT）的 WITH 子句放在 count 语句最前，只包主查询（派生表里不能有 WITH）
+     *    - 边界：派生表要求列都有名且不重名，计算表达式需起别名（如 qty * price AS amount）；顶层 TOP、已自带 OFFSET FETCH、
+     *      OPTION、FOR XML、主查询以括号开头的 CTE、Druid 解析不了的 SQL 不改写，由 WallFilter 或数据库报错；不分页时照常执行
+     *
+     * @param dataSourceId 数据源编号，连接池的键
+     * @param type         数据源类型，MySQL、PostgreSQL、Oracle、SAP HANA、SQL Server 支持分页
+     * @param config       已保存的连接配置，不校验必填项
+     * @param query        取数请求：查询 SQL 含 ${参数}
+     * @return 数据：带分页参数时 total 为总数
+     */
+    @Override
+    public PageResult<JSONObject> query(Long dataSourceId, AjDataSourceTypeEnum type, JSONObject config, AjDataSourceQuery query) {
+        // 1. 解析连接配置；参数解析成绑定值，不校验语句类型（同源）
+        AjJdbcConnectionConfig connectionConfig = AjJdbcConnectionConfig.of(type, config);
+        BoundSql sql = AjSqlTemplate.parse(query.getQuery(), connectionConfig.getJdbcUrl(), query.getParams(),
+                query.getRawParams(), query.getFragmentNames(), query.getServerParamNames());
+
+        // 2. 带分页参数时：先查总数，再拼分页
+        PageResult<JSONObject> result = PageResult.empty();
+        if (query.containsPage()) {
+            // 同源 DataSourceServiceImpl#total：只有 MySQL 类型支持分页；这里另外支持 PostgreSQL、Oracle、SAP HANA、SQL Server，其他关系型数据源抛错
+            AjDataSourceTypeEnum pageType = getPageType(type, connectionConfig.getJdbcUrl());
+            if (pageType != AjDataSourceTypeEnum.MYSQL && !PAGE_DIALECTS.containsKey(pageType)) {
+                throw exception(AJ_DATA_SET_PAGE_NOT_SUPPORTED, type.getType());
+            }
+            PageParam page = query.buildPageParam(properties.getSql().getMaxRows());
+            // 换行隔开：语句末尾若是行注释，不会吞掉后面的 limit 或右括号；Oracle、HANA 的表别名前不写 as，
+            // HANA 的 count 列不起别名（按第一列读取总数）
+            String countPrefix = pageType == AjDataSourceTypeEnum.SAP_HANA ? "select count(1) from (" : "select count(1) as count from (";
+            String countSuffix = pageType == AjDataSourceTypeEnum.ORACLE || pageType == AjDataSourceTypeEnum.SAP_HANA
+                    ? "\n) gaeaExecute" : "\n) as gaeaExecute";
+            BoundSql countSql;
+            if (pageType == AjDataSourceTypeEnum.SQL_SERVER) { // 见方法注释的 4；Druid 解析不了时按原 SQL
+                AjSqlServerPageSql pageSql = AjSqlServerPageSql.parse(sql.getSql());
+                if (pageSql != null && !pageSql.isOrdered()) {
+                    throw exception(AJ_DATA_SET_PAGE_ORDER_REQUIRED, type.getType());
+                }
+                String with = pageSql != null ? pageSql.getWith() : "";
+                String body = pageSql != null ? pageSql.getQuery() : sql.getSql();
+                sql = AjSqlTemplate.replaceSql(sql, with + body); // 去掉了末尾分号
+                countSql = AjSqlTemplate.replaceSql(sql, with + "select count_big(1) as count from (" + body
+                        + "\nOFFSET 0 ROWS" + countSuffix);
+            } else {
+                countSql = AjSqlTemplate.wrap(sql, countPrefix, countSuffix);
+            }
+            List<JSONObject> count = query(dataSourceId, connectionConfig, countSql);
+            result.setTotal(readCount(count));
+            long offset = (page.getPageNo() - 1L) * page.getPageSize();
+            sql = pageType == AjDataSourceTypeEnum.MYSQL ? AjSqlTemplate.wrap(sql, "", "\n limit " + offset + "," + page.getPageSize())
+                    : AjSqlTemplate.paginate(sql, PAGE_DIALECTS.get(pageType), offset, page.getPageSize());
+        }
+        // 3. 查询数据行
+        result.setList(query(dataSourceId, connectionConfig, sql));
+        return result;
+    }
+
+    /**
+     * 分页用的数据源类型：通用 jdbc 类型填 SAP HANA 的连接串（jdbc:sap:）时按 SAP HANA，其余为数据源类型本身
+     */
+    private static AjDataSourceTypeEnum getPageType(AjDataSourceTypeEnum type, String jdbcUrl) {
+        if (type == AjDataSourceTypeEnum.JDBC && StrUtil.startWithIgnoreCase(StrUtil.trim(jdbcUrl), "jdbc:sap:")) {
+            return AjDataSourceTypeEnum.SAP_HANA;
+        }
+        return type;
+    }
+
+    /**
+     * 读取 count 查询的结果：优先取 count 列，否则取第一列；没有结果为 0
+     */
+    private static long readCount(List<JSONObject> rows) {
+        if (CollUtil.isEmpty(rows)) {
+            return 0;
+        }
+        JSONObject row = rows.get(0);
+        if (row.containsKey("count")) {
+            return row.getLongValue("count");
+        }
+        return row.isEmpty() ? 0 : row.getLongValue(row.keySet().iterator().next());
+    }
 
     /**
      * 执行一条查询语句，同 AJ-Report 的 executeRelationalDb：prepareStatement(sql).executeQuery()；参数改为绑定值
@@ -537,7 +692,7 @@ public class AjJdbcManager {
      *    按 GMT+8 显示（同它的 time-zone: GMT+8，不随 JVM 时区变化）；
      *    LocalDateTime → yyyy-MM-ddTHH:mm:ss；LocalDate → yyyy-MM-dd；LocalTime → HH:mm:ss；带时区的 → ISO 8601
      */
-    static Object dealResult(Object result) {
+    public static Object dealResult(Object result) {
         if (result == null) {
             return null;
         }
@@ -630,7 +785,7 @@ public class AjJdbcManager {
     /**
      * 错误信息：只取最内层异常的消息，去掉换行并限长，不带堆栈
      */
-    static String brief(Throwable ex) {
+    public static String brief(Throwable ex) {
         Throwable root = ex;
         while (root != null && root.getCause() != null && root.getCause() != root) {
             root = root.getCause();
