@@ -16,7 +16,8 @@ import java.util.Arrays;
 @Getter
 public enum AiKnowledgeRetrievalModeEnum implements ArrayValuable<String> {
 
-    // TODO @AI：我们的习惯，是不是 1，,2，,3 哈？！
+    // TODO DONE @AI：我们的习惯，是不是 1，,2，,3 哈？！是的；但该值已存入 ai_knowledge.retrieval_mode，前端也按字符串传，改成数字要同时改 SQL、历史数据与前端，本轮不动这三处，先保留字符串
+    // TODO @AI：改，我们还没上线噢；
     VECTOR("VECTOR", "向量"),
     KEYWORD("KEYWORD", "全文"),
     HYBRID("HYBRID", "混合");

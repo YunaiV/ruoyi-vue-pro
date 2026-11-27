@@ -22,7 +22,7 @@ public class AiKnowledgeDocumentCreateListRespVO {
         @Schema(description = "文档名称", example = "三方登陆")
         private String name;
 
-        @Schema(description = "结果：0 导入、2 跳过、3 覆盖、4 不导入", example = "0")
+        @Schema(description = "结果，参见 AiKnowledgeDocumentImportResultEnum 枚举", example = "0")
         private Integer result;
 
         @Schema(description = "文档编号；跳过或不导入时为空", example = "1024")

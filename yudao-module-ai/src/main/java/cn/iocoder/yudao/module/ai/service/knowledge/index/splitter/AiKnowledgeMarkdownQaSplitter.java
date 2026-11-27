@@ -28,7 +28,7 @@ import java.util.regex.Pattern;
  */
 @Slf4j
 @SuppressWarnings("SizeReplaceableByIsEmpty")
-public class MarkdownQaSplitter extends TextSplitter {
+public class AiKnowledgeMarkdownQaSplitter extends TextSplitter {
 
     /**
      * 二级标题正则：匹配 "## " 开头的行
@@ -57,7 +57,7 @@ public class MarkdownQaSplitter extends TextSplitter {
      */
     private final TokenEstimator tokenEstimator;
 
-    public MarkdownQaSplitter(int chunkSize) {
+    public AiKnowledgeMarkdownQaSplitter(int chunkSize) {
         this.chunkSize = chunkSize;
         this.tokenEstimator = new SimpleTokenEstimator();
     }

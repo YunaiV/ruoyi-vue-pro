@@ -26,7 +26,7 @@ import cn.iocoder.yudao.module.ai.framework.ai.core.ocr.OcrModel;
 import cn.iocoder.yudao.module.ai.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai.service.knowledge.AiKnowledgeService;
 import cn.iocoder.yudao.module.ai.service.knowledge.search.AiKnowledgeSearchService;
-import cn.iocoder.yudao.module.ai.service.knowledge.search.bo.AiKnowledgeRerankResultBO;
+import cn.iocoder.yudao.module.ai.service.knowledge.search.bo.AiKnowledgeRerankRespBO;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
@@ -1334,14 +1334,14 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
     public void testTestModel_rerank() {
         // mock 数据：重排成功
         mockModelAndProvider(AiModelTypeEnum.RERANK);
-        AiKnowledgeRerankResultBO ok = new AiKnowledgeRerankResultBO();
-        ok.setHits(List.of(new AiKnowledgeRerankResultBO.Hit(), new AiKnowledgeRerankResultBO.Hit()));
+        AiKnowledgeRerankRespBO ok = new AiKnowledgeRerankRespBO();
+        ok.setHits(List.of(new AiKnowledgeRerankRespBO.Hit(), new AiKnowledgeRerankRespBO.Hit()));
         when(knowledgeSearchService.rerank(eq(MODEL_ID), anyString(), anyMap(), anyInt())).thenReturn(ok);
         // 调用 + 断言
         assertTrue(modelService.testModel(MODEL_ID).getSuccess());
 
         // mock 数据：重排降级，原因作为失败根因
-        AiKnowledgeRerankResultBO degraded = new AiKnowledgeRerankResultBO();
+        AiKnowledgeRerankRespBO degraded = new AiKnowledgeRerankRespBO();
         degraded.setDegraded(true);
         degraded.setDegradeReason("重排服务返回 HTTP 401");
         when(knowledgeSearchService.rerank(eq(MODEL_ID), anyString(), anyMap(), anyInt())).thenReturn(degraded);

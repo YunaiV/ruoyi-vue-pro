@@ -5,15 +5,14 @@ import lombok.experimental.Accessors;
 
 import java.util.List;
 
-// TODO @AI：响应还是 RespBO 这种格式，看看要不要调整下；
 /**
- * AI 知识库分段结果 BO
+ * AI 知识库分段 Response BO
  *
  * @author 芋道源码
  */
 @Data
 @Accessors(chain = true)
-public class AiKnowledgeChunkSplitResultBO {
+public class AiKnowledgeChunkSplitRespBO {
 
     /**
      * 分段正文，按文档顺序

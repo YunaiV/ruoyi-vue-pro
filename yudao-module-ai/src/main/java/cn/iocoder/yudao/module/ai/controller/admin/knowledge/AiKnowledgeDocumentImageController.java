@@ -32,9 +32,9 @@ import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.KNOWLEDGE_DOCU
 public class AiKnowledgeDocumentImageController {
 
     @Resource
-    private AiKnowledgeDocumentImageService imageService;
+    private AiKnowledgeDocumentImageService knowledgeDocumentImageService;
     @Resource
-    private AiKnowledgeDocumentService documentService;
+    private AiKnowledgeDocumentService knowledgeDocumentService;
     @Resource
     private AiKnowledgeService knowledgeService;
 
@@ -44,7 +44,7 @@ public class AiKnowledgeDocumentImageController {
     public CommonResult<List<AiKnowledgeDocumentImageRespVO>> getDocumentImageList(
             @RequestParam("documentId") Long documentId) {
         // 1.1 校验文档存在
-        AiKnowledgeDocumentDO document = documentService.getKnowledgeDocument(documentId);
+        AiKnowledgeDocumentDO document = knowledgeDocumentService.getKnowledgeDocument(documentId);
         if (document == null) {
             throw exception(KNOWLEDGE_DOCUMENT_NOT_EXISTS);
         }
@@ -52,7 +52,7 @@ public class AiKnowledgeDocumentImageController {
         knowledgeService.validateKnowledgeOwned(document.getKnowledgeId(), getLoginUserId());
 
         // 2. 查询图片列表
-        List<AiKnowledgeDocumentImageDO> images = imageService.getImageListByDocumentId(documentId);
+        List<AiKnowledgeDocumentImageDO> images = knowledgeDocumentImageService.getKnowledgeDocumentImageListByDocumentId(documentId);
         return success(BeanUtils.toBean(images, AiKnowledgeDocumentImageRespVO.class));
     }
 

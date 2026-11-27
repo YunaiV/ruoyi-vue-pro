@@ -149,14 +149,14 @@ public class AiKnowledgeChunkServiceImplTest extends BaseDbUnitTest {
     public void testCreateChunks_sortAndCountAndSkipBlank() {
         insertChunk("已有", 1, 0, "");
 
-        List<AiKnowledgeChunkDO> chunks = chunkService.createChunks(document, List.of("甲", " ", "乙"), AiKnowledgeChunkSourceEnum.IMAGE.getValue());
+        List<AiKnowledgeChunkDO> chunks = chunkService.createKnowledgeChunkList(document, List.of("甲", " ", "乙"), AiKnowledgeChunkSourceEnum.IMAGE.getValue());
 
         assertEquals(2, chunks.size()); // 空白内容被跳过
         assertEquals(2, chunks.get(0).getSort()); // 接着已有分段的序号
         assertEquals(3, chunks.get(1).getSort());
         assertEquals(AiKnowledgeChunkSourceEnum.IMAGE.getValue(), chunkMapper.selectById(chunks.get(0).getId()).getSource());
         assertEquals(3, documentMapper.selectById(document.getId()).getChunkCount()); // 同事务维护分段数
-        assertTrue(chunkService.createChunks(document, List.of(), 10).isEmpty());
+        assertTrue(chunkService.createKnowledgeChunkList(document, List.of(), 10).isEmpty());
     }
 
     // ========== 更新 ==========
@@ -222,7 +222,7 @@ public class AiKnowledgeChunkServiceImplTest extends BaseDbUnitTest {
         assertEquals(1, documentMapper.selectById(document.getId()).getChunkCount());
         verify(vectorStore).delete(List.of("va"));
         verify(keywordIndexer).deleteChunks(eq(1L), eq(List.of(a.getId())));
-        verify(documentImageService).clearChunk(List.of(a.getId()));
+        verify(documentImageService).clearKnowledgeDocumentImageChunkIdByChunkIds(List.of(a.getId()));
         assertServiceException(() -> chunkService.deleteKnowledgeChunk(a.getId()), KNOWLEDGE_CHUNK_NOT_EXISTS);
     }
 
@@ -236,7 +236,7 @@ public class AiKnowledgeChunkServiceImplTest extends BaseDbUnitTest {
         assertEquals(0L, chunkMapper.selectCount());
         verify(vectorStore).delete(List.of("va"));
         verify(keywordIndexer).deleteChunks(eq(1L), anyCollection());
-        verify(documentImageService).clearChunk(List.of(a.getId(), b.getId()));
+        verify(documentImageService).clearKnowledgeDocumentImageChunkIdByChunkIds(List.of(a.getId(), b.getId()));
         chunkService.deleteKnowledgeChunkByDocumentId(document.getId()); // 没有分段：空操作
     }
 
@@ -251,7 +251,7 @@ public class AiKnowledgeChunkServiceImplTest extends BaseDbUnitTest {
         AiKnowledgeChunkDO disabled = insertChunk("停用", 26, 1, "");
         chunks.add(disabled);
 
-        chunkService.indexChunks(knowledge, chunks);
+        chunkService.indexKnowledgeChunkList(knowledge, chunks);
 
         verify(vectorStore, times(3)).add(anyList()); // 25 条启用的，每批 10 条
         assertEquals("", chunkMapper.selectById(disabled.getId()).getVectorId()); // 停用的不向量化

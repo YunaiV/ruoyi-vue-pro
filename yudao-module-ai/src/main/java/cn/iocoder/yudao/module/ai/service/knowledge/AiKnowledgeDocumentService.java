@@ -10,13 +10,14 @@ import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 
-// TODO @AI：按照项目的风格，调整下方法顺序；
 /**
  * AI 知识库文档 Service 接口
  *
  * @author xiaoxin
  */
 public interface AiKnowledgeDocumentService {
+
+    // ========== 导入 ==========
 
     /**
      * 导入预览：按知识库的去重配置，逐个文件返回重复提示，不落库
@@ -42,21 +43,7 @@ public interface AiKnowledgeDocumentService {
      */
     AiKnowledgeDocumentCreateListRespVO createKnowledgeDocumentList(AiKnowledgeDocumentCreateListReqVO createListReqVO);
 
-    /**
-     * 获取文档分页
-     *
-     * @param pageReqVO 分页参数
-     * @return 文档分页
-     */
-    PageResult<AiKnowledgeDocumentDO> getKnowledgeDocumentPage(AiKnowledgeDocumentPageReqVO pageReqVO);
-
-    /**
-     * 获取文档详情
-     *
-     * @param id 文档编号
-     * @return 文档详情
-     */
-    AiKnowledgeDocumentDO getKnowledgeDocument(Long id);
+    // ========== 更新、重新处理 ==========
 
     /**
      * 更新文档的名称与分段规则：不会自动重切，重切请调用 {@link #rechunkKnowledgeDocument(Long)}
@@ -65,7 +52,8 @@ public interface AiKnowledgeDocumentService {
      */
     void updateKnowledgeDocument(AiKnowledgeDocumentUpdateReqVO reqVO);
 
-    // TODO @AI：rechunk 需要挪到 index 方法里么？
+    // TODO DONE @AI：rechunk 需要挪到 index 方法里么？上轮讨论已确认暂留在文档 Service：它要先校验并抢占文档的处理状态，再通过代理触发异步处理；
+    // 挪到文档索引 Service 后是同一个 Bean 内部调用 @Async 方法，会静默变成同步执行，需要单独设计
     /**
      * 仅重切：沿用已解析的正文，按文档当前分段规则重新分段与向量化；智能分段会重新调用模型
      *
@@ -73,13 +61,15 @@ public interface AiKnowledgeDocumentService {
      */
     void rechunkKnowledgeDocument(Long id);
 
-    // TODO @AI：rechunk 需要挪到 index 方法里么？
+    // TODO DONE @AI：rechunk 需要挪到 index 方法里么？同 rechunkKnowledgeDocument，上轮讨论已确认暂留在文档 Service
     /**
      * 重新处理：重新解析 + 重切；失败重试同样走这里
      *
      * @param ids 文档编号
      */
     void reprocessKnowledgeDocumentList(Collection<Long> ids);
+
+    // ========== 删除 ==========
 
     /**
      * 删除文档
@@ -102,6 +92,16 @@ public interface AiKnowledgeDocumentService {
      */
     void deleteKnowledgeDocumentByKnowledgeId(Long knowledgeId);
 
+    // ========== 查询 ==========
+
+    /**
+     * 获取文档详情
+     *
+     * @param id 文档编号
+     * @return 文档详情
+     */
+    AiKnowledgeDocumentDO getKnowledgeDocument(Long id);
+
     /**
      * 校验文档是否存在
      *
@@ -119,12 +119,11 @@ public interface AiKnowledgeDocumentService {
     List<AiKnowledgeDocumentDO> getKnowledgeDocumentList(Collection<Long> ids);
 
     /**
-     * 根据知识库编号获取文档列表
+     * 文档的召回次数加 1
      *
-     * @param knowledgeId 知识库编号
-     * @return 文档列表
+     * @param ids 文档编号列表
      */
-    List<AiKnowledgeDocumentDO> getKnowledgeDocumentListByKnowledgeId(Long knowledgeId);
+    void updateKnowledgeDocumentRetrievalCountIncr(Collection<Long> ids);
 
     /**
      * 获取文档 Map
@@ -136,7 +135,22 @@ public interface AiKnowledgeDocumentService {
         return convertMap(getKnowledgeDocumentList(ids), AiKnowledgeDocumentDO::getId);
     }
 
-    // TODO @AI：rechunk 需要挪到 index 方法里么？
+    /**
+     * 根据知识库编号获取文档列表
+     *
+     * @param knowledgeId 知识库编号
+     * @return 文档列表
+     */
+    List<AiKnowledgeDocumentDO> getKnowledgeDocumentListByKnowledgeId(Long knowledgeId);
+
+    /**
+     * 获取文档分页
+     *
+     * @param pageReqVO 分页参数
+     * @return 文档分页
+     */
+    PageResult<AiKnowledgeDocumentDO> getKnowledgeDocumentPage(AiKnowledgeDocumentPageReqVO pageReqVO);
+
     /**
      * 预览文档：原文、Markdown 或解析摘要
      *
@@ -146,7 +160,6 @@ public interface AiKnowledgeDocumentService {
      */
     AiKnowledgeDocumentPreviewRespVO previewKnowledgeDocument(Long id, String type);
 
-    // TODO @AI：rechunk 需要挪到 index 方法里么？
     /**
      * 获取文档处理进度（多个）
      *
@@ -163,13 +176,12 @@ public interface AiKnowledgeDocumentService {
      */
     Map<Long, long[]> getKnowledgeStatsMap(Collection<Long> knowledgeIds);
 
-    // TODO @AI：ByCompleted？
     /**
      * 知识库下处理完成的文档数
      *
      * @param knowledgeId 知识库编号
      * @return 文档数
      */
-    long getCompletedDocumentCount(Long knowledgeId);
+    long getKnowledgeDocumentCountByCompleted(Long knowledgeId);
 
 }

@@ -17,7 +17,7 @@ import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeParseEngineEnum;
 import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeRetrievalModeEnum;
 import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeSearchIndexStatusEnum;
 import cn.iocoder.yudao.module.ai.enums.model.AiModelTypeEnum;
-import cn.iocoder.yudao.module.ai.dal.mysql.agent.AiAgentMapper;
+import cn.iocoder.yudao.module.ai.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai.service.knowledge.index.AiKnowledgeKeywordIndexer;
 import cn.iocoder.yudao.module.ai.service.model.AiModelService;
 import jakarta.annotation.Resource;
@@ -26,6 +26,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 
@@ -68,7 +69,7 @@ public class AiKnowledgeServiceImplTest extends BaseDbUnitTest {
     @MockitoBean
     private AiKnowledgeDocumentImageService documentImageService;
     @MockitoBean
-    private AiAgentMapper agentMapper;
+    private AiAgentService agentService;
 
     @BeforeEach
     public void setUp() {
@@ -355,20 +356,20 @@ public class AiKnowledgeServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testDeleteKnowledgeMy_cascades() {
         AiKnowledgeDO knowledge = insertKnowledge(OWNER_ID, false, 0);
-        when(agentMapper.selectCountByKnowledgeIds(Set.of(knowledge.getId()))).thenReturn(0L);
+        when(agentService.getAgentListByKnowledgeIds(Set.of(knowledge.getId()))).thenReturn(Collections.emptyList());
 
         knowledgeService.deleteKnowledgeMy(knowledge.getId(), OWNER_ID);
 
         assertNull(knowledgeMapper.selectById(knowledge.getId()));
         verify(documentService).deleteKnowledgeDocumentByKnowledgeId(knowledge.getId());
         verify(keywordIndexer).deleteKnowledge(knowledge.getId());
-        verify(documentImageService).deleteByKnowledgeId(knowledge.getId());
+        verify(documentImageService).deleteKnowledgeDocumentImageByKnowledgeId(knowledge.getId());
     }
 
     @Test
     public void testDeleteKnowledgeMy_usedByAgentOrNotOwner() {
         AiKnowledgeDO knowledge = insertKnowledge(OWNER_ID, false, 0);
-        when(agentMapper.selectCountByKnowledgeIds(Set.of(knowledge.getId()))).thenReturn(1L);
+        when(agentService.getAgentListByKnowledgeIds(Set.of(knowledge.getId()))).thenReturn(Collections.singletonList(AiAgentDO.builder().id(1L).build()));
 
         assertServiceException(() -> knowledgeService.deleteKnowledgeMy(knowledge.getId(), OWNER_ID), KNOWLEDGE_USED_BY_AGENT);
         assertServiceException(() -> knowledgeService.deleteKnowledgeMy(knowledge.getId(), OTHER_ID), KNOWLEDGE_NOT_OWNER);
@@ -420,19 +421,19 @@ public class AiKnowledgeServiceImplTest extends BaseDbUnitTest {
         AiKnowledgeDO disabled = insertKnowledge(OWNER_ID, false, 1);
 
         // 没有处理完成的文档
-        when(documentService.getCompletedDocumentCount(enabled.getId())).thenReturn(0L);
+        when(documentService.getKnowledgeDocumentCountByCompleted(enabled.getId())).thenReturn(0L);
         assertServiceException(() -> knowledgeService.updateKnowledgePublicStatus(enabled.getId(), true),
                 KNOWLEDGE_PUBLIC_NEED_COMPLETED_DOCUMENT);
         // 未启用
-        when(documentService.getCompletedDocumentCount(disabled.getId())).thenReturn(3L);
+        when(documentService.getKnowledgeDocumentCountByCompleted(disabled.getId())).thenReturn(3L);
         assertServiceException(() -> knowledgeService.updateKnowledgePublicStatus(disabled.getId(), true),
                 KNOWLEDGE_PUBLIC_NEED_COMPLETED_DOCUMENT);
         // 满足前提
-        when(documentService.getCompletedDocumentCount(enabled.getId())).thenReturn(2L);
+        when(documentService.getKnowledgeDocumentCountByCompleted(enabled.getId())).thenReturn(2L);
         knowledgeService.updateKnowledgePublicStatus(enabled.getId(), true);
         assertTrue(knowledgeMapper.selectById(enabled.getId()).getPublicStatus());
         // 下架不受前提限制
-        when(documentService.getCompletedDocumentCount(enabled.getId())).thenReturn(0L);
+        when(documentService.getKnowledgeDocumentCountByCompleted(enabled.getId())).thenReturn(0L);
         knowledgeService.updateKnowledgePublicStatus(enabled.getId(), false);
         assertFalse(knowledgeMapper.selectById(enabled.getId()).getPublicStatus());
     }

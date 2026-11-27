@@ -2,14 +2,13 @@ package cn.iocoder.yudao.module.ai.service.knowledge.index.bo;
 
 import lombok.Data;
 
-// TODO @AI：响应还是 RespBO 这种格式，看看要不要调整下；
 /**
- * AI 知识库图片派生分段 BO：每张图最多一条，由 kb-core 写入 IMAGE 来源的分段后调用 bindChunk 回写
+ * AI 知识库图片派生分段 Response BO：每张图最多一条，由文档索引 Service 写入 IMAGE 来源的分段后回写图片关联的分段
  *
  * @author 芋道源码
  */
 @Data
-public class AiKnowledgeImageChunkBO {
+public class AiKnowledgeImageChunkRespBO {
 
     /**
      * 图片编号

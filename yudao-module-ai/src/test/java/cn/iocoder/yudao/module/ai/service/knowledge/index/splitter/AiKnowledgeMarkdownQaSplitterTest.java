@@ -8,18 +8,18 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * {@link MarkdownQaSplitter} 的单元测试类
+ * {@link AiKnowledgeMarkdownQaSplitter} 的单元测试类
  *
  * @author 芋道源码
  */
-public class MarkdownQaSplitterTest {
+public class AiKnowledgeMarkdownQaSplitterTest {
 
     // ========== 空内容、降级切分 ==========
 
     @Test
     public void testSplitText_empty() {
         // 准备参数
-        MarkdownQaSplitter splitter = new MarkdownQaSplitter(100);
+        AiKnowledgeMarkdownQaSplitter splitter = new AiKnowledgeMarkdownQaSplitter(100);
 
         // 调用，并断言
         assertEquals(List.of(), splitter.splitText(null));
@@ -29,7 +29,7 @@ public class MarkdownQaSplitterTest {
     @Test
     public void testSplitText_noHeadingFallback() {
         // 准备参数：没有二级标题，按段落累积，超过上限时换块
-        MarkdownQaSplitter splitter = new MarkdownQaSplitter(10);
+        AiKnowledgeMarkdownQaSplitter splitter = new AiKnowledgeMarkdownQaSplitter(10);
         String text = "一二三四五\n\n六七八九十\n\n甲乙丙";
 
         // 调用
@@ -44,8 +44,8 @@ public class MarkdownQaSplitterTest {
         String text = "hello world\n\nfoo bar";
 
         // 调用，并断言：上限 4 时合并，上限 3 时分开
-        assertEquals(List.of(text), new MarkdownQaSplitter(4).splitText(text));
-        assertEquals(List.of("hello world", "foo bar"), new MarkdownQaSplitter(3).splitText(text));
+        assertEquals(List.of(text), new AiKnowledgeMarkdownQaSplitter(4).splitText(text));
+        assertEquals(List.of("hello world", "foo bar"), new AiKnowledgeMarkdownQaSplitter(3).splitText(text));
     }
 
     // ========== 标题识别 ==========
@@ -53,7 +53,7 @@ public class MarkdownQaSplitterTest {
     @Test
     public void testSplitText_shortQaKeptWhole() {
         // 准备参数：问答对不超过上限时保持完整；只有二级标题（## ）是问题，一级、三级标题不是
-        MarkdownQaSplitter splitter = new MarkdownQaSplitter(100);
+        AiKnowledgeMarkdownQaSplitter splitter = new AiKnowledgeMarkdownQaSplitter(100);
         String text = "# 一级标题\n## 问题一\n### 小节\n答案一\n\n## 问题二\n答案二";
 
         // 调用
@@ -65,7 +65,7 @@ public class MarkdownQaSplitterTest {
     @Test
     public void testSplitText_preambleBeforeFirstHeadingIsKept() {
         // 准备参数
-        MarkdownQaSplitter splitter = new MarkdownQaSplitter(100);
+        AiKnowledgeMarkdownQaSplitter splitter = new AiKnowledgeMarkdownQaSplitter(100);
 
         // 调用
         List<String> result = splitter.splitText("前言：本文档说明\n\n## 问题一\n答案一\n## 问题二\n答案二");
@@ -76,7 +76,7 @@ public class MarkdownQaSplitterTest {
     @Test
     public void testSplitText_doesNotTreatNextLineAsHeading() {
         // 准备参数：“##” 后直接换行不是标题，不能把下一行当成标题内容
-        MarkdownQaSplitter splitter = new MarkdownQaSplitter(100);
+        AiKnowledgeMarkdownQaSplitter splitter = new AiKnowledgeMarkdownQaSplitter(100);
         String question = "##\t有效标题\r\n回答";
 
         // 调用
@@ -88,7 +88,7 @@ public class MarkdownQaSplitterTest {
     @Test
     public void testSplitText_nonBreakingSpaceStaysInAnswer() {
         // 准备参数：“##” 后是不换行空格（NBSP），不是标题
-        MarkdownQaSplitter splitter = new MarkdownQaSplitter(200);
+        AiKnowledgeMarkdownQaSplitter splitter = new AiKnowledgeMarkdownQaSplitter(200);
         String first = "## 问题一\n上半段\n##\u00A0普通文本\n下半段";
         String second = "## 问题二\n答案";
 
@@ -101,7 +101,7 @@ public class MarkdownQaSplitterTest {
     @Test
     public void testSplitText_trailingHeadingWithoutNewline() {
         // 准备参数：文件末尾的标题行没有换行
-        MarkdownQaSplitter splitter = new MarkdownQaSplitter(100);
+        AiKnowledgeMarkdownQaSplitter splitter = new AiKnowledgeMarkdownQaSplitter(100);
 
         // 调用，并断言：识别为标题，不能把标题行同时当成答案重复输出
         assertEquals(List.of("## 问题一\n答案一", "## 末尾问题"), splitter.splitText("## 问题一\n答案一\n## 末尾问题"));
@@ -111,7 +111,7 @@ public class MarkdownQaSplitterTest {
     @Test
     public void testSplitText_longSeparatorRun() {
         // 准备参数：标题后超长的空格、制表符
-        MarkdownQaSplitter splitter = new MarkdownQaSplitter(100);
+        AiKnowledgeMarkdownQaSplitter splitter = new AiKnowledgeMarkdownQaSplitter(100);
         String text = "##" + " \t".repeat(50_000) + "问题\r\n答案";
 
         // 调用
@@ -123,7 +123,7 @@ public class MarkdownQaSplitterTest {
     @Test
     public void testSplitText_longBareHeadingLinesNotHeading() {
         // 准备参数：大量没有分隔符的 ## 行，以及 NBSP 分隔的长行，都不应识别为标题
-        MarkdownQaSplitter splitter = new MarkdownQaSplitter(100_000);
+        AiKnowledgeMarkdownQaSplitter splitter = new AiKnowledgeMarkdownQaSplitter(100_000);
         String body = "##\n".repeat(20_000) + "##\u00A0" + "\u00A0".repeat(50_000) + "正文";
         String text = body + "\n## 问题\n答案";
 
@@ -140,7 +140,7 @@ public class MarkdownQaSplitterTest {
     @Test
     public void testSplitText_longAnswerByParagraph() {
         // 准备参数：标题后混合多个空格、制表符，答案超过上限，按段落切分
-        MarkdownQaSplitter splitter = new MarkdownQaSplitter(30);
+        AiKnowledgeMarkdownQaSplitter splitter = new AiKnowledgeMarkdownQaSplitter(30);
         String paragraph1 = "一二三四五六七八九十一二三四五";
         String paragraph2 = "五四三二一十九八七六五四三二一";
         String text = "## \t  \t问题\r\n" + paragraph1 + "\n\n" + paragraph2;
@@ -154,7 +154,7 @@ public class MarkdownQaSplitterTest {
     @Test
     public void testSplitText_longParagraphBySentence() {
         // 准备参数：单个段落超过可用 Token（30 - 问题 2 - 缓冲 10 = 18），按句子累积切分
-        MarkdownQaSplitter splitter = new MarkdownQaSplitter(30);
+        AiKnowledgeMarkdownQaSplitter splitter = new AiKnowledgeMarkdownQaSplitter(30);
         String answer = "一二三四五六七八九十。甲乙丙丁戊己！子丑寅卯辰巳午未申酉？春夏秋冬。";
 
         // 调用
@@ -167,7 +167,7 @@ public class MarkdownQaSplitterTest {
     @Test
     public void testSplitText_hardSplitKeepsSurrogatePair() {
         // 准备参数：单个句子超过可用 Token（13 - 问题 1 - 缓冲 10 = 2），按字符窗口强制切分
-        MarkdownQaSplitter splitter = new MarkdownQaSplitter(13);
+        AiKnowledgeMarkdownQaSplitter splitter = new AiKnowledgeMarkdownQaSplitter(13);
         String answer = "一😀二😀三😀四😀五😀六😀七😀八😀九😀十😀甲😀乙😀丙😀";
 
         // 调用
@@ -188,7 +188,7 @@ public class MarkdownQaSplitterTest {
     @Test
     public void testSplitText_overlongQuestionStillWithinLimit() {
         // 准备参数：标题本身（200 字）远超 chunkSize = 40
-        MarkdownQaSplitter splitter = new MarkdownQaSplitter(40);
+        AiKnowledgeMarkdownQaSplitter splitter = new AiKnowledgeMarkdownQaSplitter(40);
         String question = "问".repeat(200);
         String answer = "一二三四五六七八九十".repeat(10) + "\n\n" + "甲乙丙丁戊己庚辛壬癸".repeat(3);
 
@@ -210,7 +210,7 @@ public class MarkdownQaSplitterTest {
     @Test
     public void testSplitText_overlongQuestionWithoutBody() {
         // 准备参数
-        MarkdownQaSplitter splitter = new MarkdownQaSplitter(40);
+        AiKnowledgeMarkdownQaSplitter splitter = new AiKnowledgeMarkdownQaSplitter(40);
 
         // 调用
         List<String> result = splitter.splitText("## " + "问".repeat(200));

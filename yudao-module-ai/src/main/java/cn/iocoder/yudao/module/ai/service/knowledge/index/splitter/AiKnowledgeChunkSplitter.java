@@ -7,7 +7,7 @@ import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai.enums.AiDocumentSplitStrategyEnum;
 import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeChunkStrategyEnum;
 import cn.iocoder.yudao.module.ai.enums.model.AiPlatformEnum;
-import cn.iocoder.yudao.module.ai.service.knowledge.index.bo.AiKnowledgeChunkSplitResultBO;
+import cn.iocoder.yudao.module.ai.service.knowledge.index.bo.AiKnowledgeChunkSplitRespBO;
 import cn.iocoder.yudao.module.ai.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai.util.AiChatUtils;
 import jakarta.annotation.Resource;
@@ -26,6 +26,7 @@ import org.springframework.stereotype.Component;
 import java.io.BufferedReader;
 import java.io.StringReader;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -87,7 +88,7 @@ public class AiKnowledgeChunkSplitter {
                 rule.setChunkRegex(null).setChunkModelId(null);
                 break;
             case REGEX:
-                String error = RegexChunkSplitter.validate(rule.getChunkRegex());
+                String error = AiKnowledgeRegexChunkSplitter.validate(rule.getChunkRegex());
                 if (error != null) {
                     throw exception(KNOWLEDGE_DOCUMENT_CHUNK_RULE_INVALID, error);
                 }
@@ -113,9 +114,9 @@ public class AiKnowledgeChunkSplitter {
      * @param content  解析后的纯文本
      * @return 分段结果；智能分段失败抛出 ServiceException，不静默回退
      */
-    public AiKnowledgeChunkSplitResultBO split(AiKnowledgeDocumentDO document, String content) {
+    public AiKnowledgeChunkSplitRespBO split(AiKnowledgeDocumentDO document, String content) {
         if (StrUtil.isBlank(content)) {
-            return new AiKnowledgeChunkSplitResultBO().setChunks(Collections.emptyList())
+            return new AiKnowledgeChunkSplitRespBO().setChunks(Collections.emptyList())
                     .setOverlapTokens(document.getChunkOverlapTokens());
         }
         AiKnowledgeChunkStrategyEnum strategy = ObjUtil.defaultIfNull(
@@ -134,8 +135,14 @@ public class AiKnowledgeChunkSplitter {
 
     // ========== 自动 ==========
 
-    // TODO @AI：方法注释；
-    private AiKnowledgeChunkSplitResultBO splitByAuto(AiKnowledgeDocumentDO document, String content) {
+    /**
+     * 自动分段：按内容检测文档类型，选择对应的切片器
+     *
+     * @param document 携带分段规则的文档
+     * @param content  解析后的纯文本
+     * @return 分段结果，splitter 为实际使用的切片策略
+     */
+    private AiKnowledgeChunkSplitRespBO splitByAuto(AiKnowledgeDocumentDO document, String content) {
         int maxTokens = document.getChunkMaxTokens();
         AiDocumentSplitStrategyEnum strategy = detectDocumentStrategy(content, document.getUrl());
         log.info("[splitByAuto][自动检测到文档策略: {}]", strategy.getName());
@@ -143,21 +150,21 @@ public class AiKnowledgeChunkSplitter {
         int overlap = 0;
         switch (strategy) {
             case MARKDOWN_QA:
-                splitter = new MarkdownQaSplitter(maxTokens); // 不支持重叠
+                splitter = new AiKnowledgeMarkdownQaSplitter(maxTokens); // 不支持重叠
                 break;
             case SEMANTIC:
                 overlap = ObjUtil.defaultIfNull(document.getChunkOverlapTokens(), SEMANTIC_DEFAULT_OVERLAP);
-                splitter = new SemanticTextSplitter(maxTokens, overlap);
+                splitter = new AiKnowledgeSemanticTextSplitter(maxTokens, overlap);
                 break;
             case PARAGRAPH:
-                splitter = new SemanticTextSplitter(maxTokens, 0);
+                splitter = new AiKnowledgeSemanticTextSplitter(maxTokens, 0);
                 break;
             case TOKEN:
             default:
                 splitter = buildTokenTextSplitter(maxTokens);
                 break;
         }
-        return new AiKnowledgeChunkSplitResultBO().setChunks(apply(splitter, content))
+        return new AiKnowledgeChunkSplitRespBO().setChunks(apply(splitter, content))
                 .setOverlapTokens(overlap).setSplitter(strategy.getCode());
     }
 
@@ -202,24 +209,36 @@ public class AiKnowledgeChunkSplitter {
 
     // ========== 分隔符、正则 ==========
 
-    // TODO @AI：方法注释；
-    private AiKnowledgeChunkSplitResultBO splitByDelimiter(AiKnowledgeDocumentDO document, String content) {
-        List<String> pieces = DelimiterChunkSplitter.split(content, document.getDelimiter());
+    /**
+     * 按分隔符分段：先按分隔符一级切分，每段再按最大 Token 数继续切分
+     *
+     * @param document 携带分段规则的文档
+     * @param content  解析后的纯文本
+     * @return 分段结果
+     */
+    private AiKnowledgeChunkSplitRespBO splitByDelimiter(AiKnowledgeDocumentDO document, String content) {
+        List<String> pieces = AiKnowledgeDelimiterChunkSplitter.split(content, document.getDelimiter());
         int overlap = ObjUtil.defaultIfNull(document.getChunkOverlapTokens(), 0);
-        return new AiKnowledgeChunkSplitResultBO()
+        return new AiKnowledgeChunkSplitRespBO()
                 .setChunks(subSplit(pieces, document.getChunkMaxTokens(), overlap)).setOverlapTokens(overlap);
     }
 
-    // TODO @AI：方法注释；
-    private AiKnowledgeChunkSplitResultBO splitByRegex(AiKnowledgeDocumentDO document, String content) {
+    /**
+     * 按正则分段：先按正则一级切分，每段再按最大 Token 数继续切分；正则不合法或切出的段数超限时抛出业务异常
+     *
+     * @param document 携带分段规则的文档
+     * @param content  解析后的纯文本
+     * @return 分段结果
+     */
+    private AiKnowledgeChunkSplitRespBO splitByRegex(AiKnowledgeDocumentDO document, String content) {
         List<String> pieces;
         try {
-            pieces = RegexChunkSplitter.split(content, document.getChunkRegex());
+            pieces = AiKnowledgeRegexChunkSplitter.split(content, document.getChunkRegex());
         } catch (IllegalArgumentException ex) {
             throw exception(KNOWLEDGE_DOCUMENT_CHUNK_RULE_INVALID, ex.getMessage());
         }
         int overlap = ObjUtil.defaultIfNull(document.getChunkOverlapTokens(), 0);
-        return new AiKnowledgeChunkSplitResultBO()
+        return new AiKnowledgeChunkSplitRespBO()
                 .setChunks(subSplit(pieces, document.getChunkMaxTokens(), overlap)).setOverlapTokens(overlap);
     }
 
@@ -227,7 +246,7 @@ public class AiKnowledgeChunkSplitter {
      * 一级切出的每段仍按最大 Token 数继续切分，重叠按 overlap
      */
     private List<String> subSplit(List<String> pieces, int maxTokens, int overlap) {
-        TextSplitter splitter = new SemanticTextSplitter(maxTokens, overlap);
+        TextSplitter splitter = new AiKnowledgeSemanticTextSplitter(maxTokens, overlap);
         List<String> result = new ArrayList<>();
         for (String piece : pieces) {
             result.addAll(apply(splitter, piece));
@@ -235,7 +254,13 @@ public class AiKnowledgeChunkSplitter {
         return result;
     }
 
-    // TODO @AI：方法注释；
+    /**
+     * 用切片器切分一段文本，丢弃空白分段
+     *
+     * @param splitter 切片器
+     * @param text     文本
+     * @return 分段内容
+     */
     private static List<String> apply(TextSplitter splitter, String text) {
         if (StrUtil.isBlank(text)) {
             return Collections.emptyList();
@@ -251,20 +276,26 @@ public class AiKnowledgeChunkSplitter {
 
     // ========== 智能 ==========
 
-    // TODO @AI：方法注释；
-    private AiKnowledgeChunkSplitResultBO splitBySmart(AiKnowledgeDocumentDO document, String content) {
+    /**
+     * 智能分段：由模型给出段落边界，从原文截取并校验可还原全文；模型调用失败、返回不合法时抛出业务异常，不静默回退
+     *
+     * @param document 携带分段规则的文档
+     * @param content  解析后的纯文本
+     * @return 分段结果
+     */
+    private AiKnowledgeChunkSplitRespBO splitBySmart(AiKnowledgeDocumentDO document, String content) {
         // 1. 校验模型
         AiModelDO model = modelService.validateChatModel(null, document.getChunkModelId());
 
         // 2. 边界：每次都调用模型
-        List<SmartChunkSplitter.Unit> units = SmartChunkSplitter.toUnits(content);
+        List<AiKnowledgeSmartChunkSplitter.Unit> units = AiKnowledgeSmartChunkSplitter.buildUnitList(content);
         List<Integer> boundaries;
         try {
             // 模型实例与调用参数只获取一次，分批调用复用，避免每批重复查询模型
             ChatModel chatModel = modelService.getChatModel(model.getId());
             ChatOptions options = AiChatUtils.buildChatOptions(AiPlatformEnum.validatePlatform(model.getPlatform()),
                     model.getModel(), 0D, null); // 温度 0，结果尽量稳定
-            boundaries = SmartChunkSplitter.requestBoundaries(content, units,
+            boundaries = AiKnowledgeSmartChunkSplitter.requestBoundaryList(content, units,
                     (systemPrompt, userPrompt) -> callModel(chatModel, options, systemPrompt, userPrompt));
         } catch (IllegalStateException ex) {
             throw exception(KNOWLEDGE_CHUNK_SMART_FAIL, ex.getMessage());
@@ -279,19 +310,27 @@ public class AiKnowledgeChunkSplitter {
         // 3. 从原文截取并校验可还原全文；每段仍按最大 Token 数继续切分
         List<String> pieces;
         try {
-            pieces = SmartChunkSplitter.toPieces(content, units, boundaries);
+            pieces = AiKnowledgeSmartChunkSplitter.buildPieceList(content, units, boundaries);
         } catch (IllegalStateException ex) {
             throw exception(KNOWLEDGE_CHUNK_SMART_FAIL, ex.getMessage());
         }
         int overlap = ObjUtil.defaultIfNull(document.getChunkOverlapTokens(), 0);
-        return new AiKnowledgeChunkSplitResultBO()
+        return new AiKnowledgeChunkSplitRespBO()
                 .setChunks(subSplit(pieces, document.getChunkMaxTokens(), overlap))
                 .setOverlapTokens(overlap);
     }
 
-    // TODO @AI：方法注释；
+    /**
+     * 调用对话模型，返回模型的文本回复
+     *
+     * @param chatModel    对话模型
+     * @param options      调用参数
+     * @param systemPrompt 系统提示词
+     * @param userPrompt   用户提示词
+     * @return 文本回复；没有结果时返回 null
+     */
     private static String callModel(ChatModel chatModel, ChatOptions options, String systemPrompt, String userPrompt) {
-        ChatResponse response = chatModel.call(new Prompt(List.of(new SystemMessage(systemPrompt),
+        ChatResponse response = chatModel.call(new Prompt(Arrays.asList(new SystemMessage(systemPrompt),
                 new UserMessage(userPrompt)), options));
         return response != null && response.getResult() != null ? response.getResult().getOutput().getText() : null;
     }

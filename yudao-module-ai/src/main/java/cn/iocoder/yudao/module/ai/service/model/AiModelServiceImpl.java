@@ -23,7 +23,7 @@ import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai.dal.mysql.model.AiModelMapper;
 import cn.iocoder.yudao.module.ai.service.knowledge.AiKnowledgeService;
 import cn.iocoder.yudao.module.ai.service.knowledge.search.AiKnowledgeSearchService;
-import cn.iocoder.yudao.module.ai.service.knowledge.search.bo.AiKnowledgeRerankResultBO;
+import cn.iocoder.yudao.module.ai.service.knowledge.search.bo.AiKnowledgeRerankRespBO;
 import cn.iocoder.yudao.module.ai.util.AiChatUtils;
 import cn.iocoder.yudao.module.ai.util.AiReasoningUtils;
 import cn.iocoder.yudao.module.ai.util.AiSanitizerUtils;
@@ -356,7 +356,7 @@ public class AiModelServiceImpl implements AiModelService {
         Map<Long, String> candidates = new LinkedHashMap<>();
         candidates.put(1L, "今天天气很好");
         candidates.put(2L, "Spring AI 是一个 AI 应用开发框架");
-        AiKnowledgeRerankResultBO result = knowledgeSearchService.rerank(model.getId(), "什么是 Spring AI", candidates, 2);
+        AiKnowledgeRerankRespBO result = knowledgeSearchService.rerank(model.getId(), "什么是 Spring AI", candidates, 2);
         if (result.isDegraded()) {
             respVO.setSuccess(false).setMessage(StrUtil.blankToDefault(result.getDegradeReason(), "重排服务不可用"));
             return;

@@ -4,14 +4,14 @@ import lombok.Data;
 
 import java.util.List;
 
-// TODO @AI：响应还是 RespBO 这种格式，看看要不要调整下；
+// TODO DONE @AI：响应还是 RespBO 这种格式，看看要不要调整下；已改名为 AiKnowledgeRerankRespBO：它是 rerank 的返回值
 /**
- * AI 知识库重排结果 BO
+ * AI 知识库重排 Response BO
  *
  * @author 芋道源码
  */
 @Data
-public class AiKnowledgeRerankResultBO {
+public class AiKnowledgeRerankRespBO {
 
     /**
      * 重排后的命中；降级时保持输入顺序且分数为空

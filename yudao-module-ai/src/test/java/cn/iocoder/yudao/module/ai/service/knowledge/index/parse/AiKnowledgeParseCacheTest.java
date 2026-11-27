@@ -3,7 +3,7 @@ package cn.iocoder.yudao.module.ai.service.knowledge.index.parse;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.ai.dal.dataobject.knowledge.AiKnowledgeDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.knowledge.AiKnowledgeDocumentDO;
-import cn.iocoder.yudao.module.ai.service.knowledge.index.bo.AiKnowledgeParseResultBO;
+import cn.iocoder.yudao.module.ai.service.knowledge.index.bo.AiKnowledgeDocumentParseRespBO;
 import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 
@@ -31,8 +31,8 @@ public class AiKnowledgeParseCacheTest extends BaseMockitoUnitTest {
         return new AiKnowledgeDocumentDO().setUrl("https://x/file").setName(name).setFileType(fileType);
     }
 
-    private AiKnowledgeParseResultBO parse(AiKnowledgeDO knowledge, AiKnowledgeDocumentDO document,
-                                           AiKnowledgeParseResultBO result) {
+    private AiKnowledgeDocumentParseRespBO parse(AiKnowledgeDO knowledge, AiKnowledgeDocumentDO document,
+                                           AiKnowledgeDocumentParseRespBO result) {
         return parseCache.parse(knowledge, document, true, () -> {
             parseCount.incrementAndGet();
             return result;
@@ -42,10 +42,10 @@ public class AiKnowledgeParseCacheTest extends BaseMockitoUnitTest {
     @Test
     public void testParse_sameUrlSameNameAndType_hitsCache() {
         AiKnowledgeDO knowledge = new AiKnowledgeDO().setId(1L);
-        AiKnowledgeParseResultBO result = new AiKnowledgeParseResultBO().setContent("a");
+        AiKnowledgeDocumentParseRespBO result = new AiKnowledgeDocumentParseRespBO().setContent("a");
 
-        AiKnowledgeParseResultBO first = parse(knowledge, document("a.pdf", "pdf"), result);
-        AiKnowledgeParseResultBO second = parse(knowledge, document("a.pdf", "pdf"), result);
+        AiKnowledgeDocumentParseRespBO first = parse(knowledge, document("a.pdf", "pdf"), result);
+        AiKnowledgeDocumentParseRespBO second = parse(knowledge, document("a.pdf", "pdf"), result);
 
         assertSame(first, second);
         assertEquals(1, parseCount.get());
@@ -58,12 +58,12 @@ public class AiKnowledgeParseCacheTest extends BaseMockitoUnitTest {
         AiKnowledgeDocumentDO renamedDocument = document("b.pdf", "pdf");
         AiKnowledgeDocumentDO otherTypeDocument = document("a.pdf", "docx");
 
-        AiKnowledgeParseResultBO pdf = parse(knowledge, pdfDocument,
-                new AiKnowledgeParseResultBO().setContent(pdfDocument.getName()));
-        AiKnowledgeParseResultBO renamed = parse(knowledge, renamedDocument,
-                new AiKnowledgeParseResultBO().setContent(renamedDocument.getName()));
-        AiKnowledgeParseResultBO otherType = parse(knowledge, otherTypeDocument,
-                new AiKnowledgeParseResultBO().setContent(otherTypeDocument.getName()));
+        AiKnowledgeDocumentParseRespBO pdf = parse(knowledge, pdfDocument,
+                new AiKnowledgeDocumentParseRespBO().setContent(pdfDocument.getName()));
+        AiKnowledgeDocumentParseRespBO renamed = parse(knowledge, renamedDocument,
+                new AiKnowledgeDocumentParseRespBO().setContent(renamedDocument.getName()));
+        AiKnowledgeDocumentParseRespBO otherType = parse(knowledge, otherTypeDocument,
+                new AiKnowledgeDocumentParseRespBO().setContent(otherTypeDocument.getName()));
 
         assertEquals("a.pdf", pdf.getContent());
         assertEquals("b.pdf", renamed.getContent());

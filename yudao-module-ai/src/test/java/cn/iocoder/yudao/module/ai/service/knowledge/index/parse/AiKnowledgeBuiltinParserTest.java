@@ -1,6 +1,6 @@
 package cn.iocoder.yudao.module.ai.service.knowledge.index.parse;
 
-import cn.iocoder.yudao.module.ai.service.knowledge.index.bo.AiKnowledgeParsedImageBO;
+import cn.iocoder.yudao.module.ai.service.knowledge.index.bo.AiKnowledgeDocumentParseRespBO;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -79,7 +79,7 @@ public class AiKnowledgeBuiltinParserTest {
         assertEquals(3, result.images.size());
         assertEquals(0, result.skipped);
         for (int i = 0; i < 3; i++) {
-            AiKnowledgeParsedImageBO image = result.images.get(i);
+            AiKnowledgeDocumentParseRespBO.Image image = result.images.get(i);
             assertEquals(i + 1, image.getPageNo());
             assertEquals(i + 1, image.getSort());
             assertEquals("image/png", image.getMimeType());
@@ -131,13 +131,13 @@ public class AiKnowledgeBuiltinParserTest {
         AiKnowledgeBuiltinParser.ExtractedImages result = AiKnowledgeBuiltinParser.extractImages("a.docx", bytes, 100, MAX_BYTES);
 
         assertEquals(2, result.images.size());
-        AiKnowledgeParsedImageBO first = result.images.get(0);
+        AiKnowledgeDocumentParseRespBO.Image first = result.images.get(0);
         assertEquals("2.3 证照管理", first.getSectionTitle());
         assertEquals("图 5 合格证列表", first.getCaption());
         assertEquals("图 5", first.getFigureNo());
         assertEquals("合格证列表", first.getFigureTitle());
         assertNull(first.getPageNo(), "DOCX 没有可靠分页");
-        AiKnowledgeParsedImageBO second = result.images.get(1);
+        AiKnowledgeDocumentParseRespBO.Image second = result.images.get(1);
         assertNull(second.getCaption(), "普通正文不能被当成图注");
         assertEquals("2.3 证照管理", second.getSectionTitle());
         assertEquals("image/png", first.getMimeType());
@@ -190,13 +190,13 @@ public class AiKnowledgeBuiltinParserTest {
     public void testBuildResult() {
         AiKnowledgeBuiltinParser.ExtractedImages extracted = new AiKnowledgeBuiltinParser.ExtractedImages();
         extracted.pageCount = 3;
-        extracted.images.add(new AiKnowledgeParsedImageBO());
+        extracted.images.add(new AiKnowledgeDocumentParseRespBO.Image());
 
         assertEquals(3, AiKnowledgeBuiltinParser.buildResult("t", extracted).getPageCount());
         assertEquals(1, AiKnowledgeBuiltinParser.buildResult("t", extracted).getImages().size());
         assertTrue(AiKnowledgeBuiltinParser.buildResult("t", null).getImages().isEmpty());
         assertEquals("t", AiKnowledgeBuiltinParser.buildResult("t", null).getContent());
-        List<AiKnowledgeParsedImageBO> images = AiKnowledgeBuiltinParser.buildResult("t", null).getImages();
+        List<AiKnowledgeDocumentParseRespBO.Image> images = AiKnowledgeBuiltinParser.buildResult("t", null).getImages();
         assertNotNull(images);
     }
 

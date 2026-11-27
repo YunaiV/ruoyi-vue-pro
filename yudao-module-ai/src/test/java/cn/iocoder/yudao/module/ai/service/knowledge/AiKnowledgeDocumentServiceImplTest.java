@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai.service.knowledge;
 
+import cn.hutool.core.util.StrUtil;
 import cn.hutool.crypto.digest.DigestUtil;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.security.core.LoginUser;
@@ -7,8 +8,6 @@ import cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.ai.dal.redis.knowledge.AiKnowledgeDocumentLockRedisDAO;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
-import org.springframework.transaction.support.TransactionCallback;
-import org.springframework.transaction.support.TransactionTemplate;
 import cn.iocoder.yudao.module.ai.controller.admin.knowledge.vo.document.*;
 import cn.iocoder.yudao.module.ai.dal.dataobject.knowledge.AiKnowledgeDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.knowledge.AiKnowledgeDocumentDO;
@@ -16,9 +15,12 @@ import cn.iocoder.yudao.module.ai.dal.mysql.knowledge.AiKnowledgeDocumentMapper;
 import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeChunkStrategyEnum;
 import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeDedupActionEnum;
 import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeDedupStrategyEnum;
+import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeDocumentDuplicateTypeEnum;
+import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeDocumentImportResultEnum;
 import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeProcessStatusEnum;
+import cn.iocoder.yudao.module.ai.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai.service.knowledge.index.AiKnowledgeDocumentIndexService;
-import cn.iocoder.yudao.module.ai.service.knowledge.index.bo.AiKnowledgeParseResultBO;
+import cn.iocoder.yudao.module.ai.service.knowledge.index.bo.AiKnowledgeDocumentParseRespBO;
 import cn.iocoder.yudao.module.ai.service.knowledge.index.splitter.AiKnowledgeChunkSplitter;
 import cn.iocoder.yudao.module.ai.service.model.AiModelService;
 import jakarta.annotation.Resource;
@@ -29,9 +31,11 @@ import org.springframework.context.annotation.Import;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -44,7 +48,6 @@ import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
-import static cn.iocoder.yudao.module.ai.controller.admin.knowledge.vo.document.AiKnowledgeDocumentImportPreviewRespVO.*;
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -56,7 +59,7 @@ import static org.mockito.Mockito.*;
  *
  * @author 芋道源码
  */
-@Import({AiKnowledgeDocumentServiceImpl.class, AiKnowledgeChunkSplitter.class})
+@Import({AiKnowledgeDocumentServiceImpl.class, AiKnowledgeChunkSplitter.class, YudaoAiProperties.class})
 public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
 
     private static final Long KNOWLEDGE_ID = 1L;
@@ -81,8 +84,6 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
     private AiModelService modelService;
     @MockitoBean
     private AiKnowledgeDocumentLockRedisDAO documentLockRedisDAO;
-    @MockitoBean
-    private TransactionTemplate transactionTemplate;
 
     private AiKnowledgeDO knowledge;
     /**
@@ -100,22 +101,20 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         when(documentLockRedisDAO.lockKnowledge(any(), any())).thenAnswer(invocation -> {
             knowledgeLock.lock();
             try {
-                return ((Supplier<Object>) invocation.getArgument(1)).get();
+                // 锁内通过代理调用 @Transactional 的 importDocuments：正常返回时事务已提交，此时仍持有锁
+                Object result = ((Supplier<Object>) invocation.getArgument(1)).get();
+                events.add(TransactionSynchronizationManager.isActualTransactionActive() ? "uncommitted" : "commit");
+                return result;
             } finally {
                 knowledgeLock.unlock();
             }
         });
-        when(transactionTemplate.execute(any())).thenAnswer(invocation -> {
-            Object result = ((TransactionCallback<Object>) invocation.getArgument(0)).doInTransaction(null);
-            events.add("commit");
-            return result;
-        });
         // 异步处理触发时，文档必须已经写入并提交
         doAnswer(invocation -> {
-            events.add(events.contains("commit") && documentMapper.selectById(invocation.<Long>getArgument(1)) != null
+            events.add(events.contains("commit") && documentMapper.selectById(invocation.<Long>getArgument(0)) != null
                     ? "async" : "async-before-commit");
             return null;
-        }).when(processService).processAsync(any(), any(), anyBoolean());
+        }).when(processService).processAsync(any(), anyBoolean());
         // 默认：按 URL 返回固定内容
         mockParse("https://x/a.txt", TEXT_A);
         mockParse("https://x/b.txt", TEXT_B);
@@ -124,7 +123,7 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
 
     private void mockParse(String url, String content) {
         when(processService.parseDocument(eq(knowledge), argThatUrl(url), anyBoolean()))
-                .thenReturn(new AiKnowledgeParseResultBO().setContent(content));
+                .thenReturn(new AiKnowledgeDocumentParseRespBO().setContent(content));
     }
 
     private static AiKnowledgeDocumentDO argThatUrl(String url) {
@@ -191,13 +190,13 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         List<AiKnowledgeDocumentImportPreviewRespVO> result = documentService.previewKnowledgeDocumentImport(
                 previewReq("new.txt", "https://x/a.txt", "b.txt", "https://x/b.txt"));
 
-        assertEquals(RESULT_REJECT, result.get(0).getResult());
+        assertEquals(AiKnowledgeDocumentImportResultEnum.REJECT.getValue(), result.get(0).getResult());
         assertTrue(result.get(0).getDuplicated());
-        assertEquals(DUPLICATE_TYPE_CONTENT, result.get(0).getDuplicateType());
+        assertEquals(AiKnowledgeDocumentDuplicateTypeEnum.CONTENT.getValue(), result.get(0).getDuplicateType());
         assertEquals(exist.getId(), result.get(0).getMatchedDocumentId());
         assertEquals(DigestUtil.sha256Hex(TEXT_A), result.get(0).getContentHash()); // 解析文本的 SHA-256
         // 另一个文件无重复
-        assertEquals(RESULT_IMPORT, result.get(1).getResult());
+        assertEquals(AiKnowledgeDocumentImportResultEnum.IMPORT.getValue(), result.get(1).getResult());
         assertFalse(result.get(1).getDuplicated());
     }
 
@@ -209,8 +208,8 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         List<AiKnowledgeDocumentImportPreviewRespVO> result = documentService.previewKnowledgeDocumentImport(
                 previewReq("same.txt", "https://x/a.txt"));
 
-        assertEquals(RESULT_SKIP, result.get(0).getResult());
-        assertEquals(DUPLICATE_TYPE_NAME, result.get(0).getDuplicateType());
+        assertEquals(AiKnowledgeDocumentImportResultEnum.SKIP.getValue(), result.get(0).getResult());
+        assertEquals(AiKnowledgeDocumentDuplicateTypeEnum.NAME.getValue(), result.get(0).getDuplicateType());
         verify(processService, never()).parseDocument(any(), any(), anyBoolean()); // 只按文件名，不需要解析
     }
 
@@ -222,7 +221,7 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         List<AiKnowledgeDocumentImportPreviewRespVO> result = documentService.previewKnowledgeDocumentImport(
                 previewReq("same.txt", "https://x/a.txt"));
 
-        assertEquals(RESULT_IMPORT, result.get(0).getResult());
+        assertEquals(AiKnowledgeDocumentImportResultEnum.IMPORT.getValue(), result.get(0).getResult());
         assertFalse(result.get(0).getDuplicated());
         verify(processService, never()).parseDocument(any(), any(), anyBoolean());
     }
@@ -235,7 +234,7 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         List<AiKnowledgeDocumentImportPreviewRespVO> result = documentService.previewKnowledgeDocumentImport(
                 previewReq("new.txt", "https://x/a.txt"));
 
-        assertEquals(RESULT_REJECT, result.get(0).getResult());
+        assertEquals(AiKnowledgeDocumentImportResultEnum.REJECT.getValue(), result.get(0).getResult());
     }
 
     @Test
@@ -249,9 +248,9 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
                         "a.txt", "https://x/b.txt", // 文件名命中 a.txt，内容命中 other.txt（但本批已有 a.txt，所以是批内重复）
                         "c.txt", "https://x/b.txt")); // 内容命中 other.txt
 
-        assertEquals(DUPLICATE_TYPE_NAME_AND_CONTENT, result.get(0).getDuplicateType());
-        assertEquals(DUPLICATE_TYPE_BATCH, result.get(1).getDuplicateType());
-        assertEquals(DUPLICATE_TYPE_CONTENT, result.get(2).getDuplicateType());
+        assertEquals(AiKnowledgeDocumentDuplicateTypeEnum.NAME_AND_CONTENT.getValue(), result.get(0).getDuplicateType());
+        assertEquals(AiKnowledgeDocumentDuplicateTypeEnum.BATCH.getValue(), result.get(1).getDuplicateType());
+        assertEquals(AiKnowledgeDocumentDuplicateTypeEnum.CONTENT.getValue(), result.get(2).getDuplicateType());
     }
 
     @Test
@@ -261,10 +260,10 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         List<AiKnowledgeDocumentImportPreviewRespVO> result = documentService.previewKnowledgeDocumentImport(
                 previewReq("1.txt", "https://x/a.txt", "2.txt", "https://x/a-copy.txt"));
 
-        assertEquals(RESULT_IMPORT, result.get(0).getResult());
+        assertEquals(AiKnowledgeDocumentImportResultEnum.IMPORT.getValue(), result.get(0).getResult());
         // 批内重复：无论动作是什么，只导入第一份，后面的跳过（不会整批拒绝）
-        assertEquals(RESULT_SKIP, result.get(1).getResult());
-        assertEquals(DUPLICATE_TYPE_BATCH, result.get(1).getDuplicateType());
+        assertEquals(AiKnowledgeDocumentImportResultEnum.SKIP.getValue(), result.get(1).getResult());
+        assertEquals(AiKnowledgeDocumentDuplicateTypeEnum.BATCH.getValue(), result.get(1).getDuplicateType());
     }
 
     @Test
@@ -275,7 +274,7 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         List<AiKnowledgeDocumentImportPreviewRespVO> result = documentService.previewKnowledgeDocumentImport(
                 previewReq("bad.txt", "https://x/bad.txt"));
 
-        assertEquals(RESULT_IMPORT, result.get(0).getResult());
+        assertEquals(AiKnowledgeDocumentImportResultEnum.IMPORT.getValue(), result.get(0).getResult());
         assertEquals("解析炸了", result.get(0).getParseError());
         assertNull(result.get(0).getContentHash());
     }
@@ -290,7 +289,7 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         AiKnowledgeDocumentImportPreviewRespVO resp = documentService.previewKnowledgeDocumentImport(
                 previewReq("new.txt", "https://x/a.txt")).get(0);
 
-        assertEquals(RESULT_OVERWRITE, resp.getResult());
+        assertEquals(AiKnowledgeDocumentImportResultEnum.OVERWRITE.getValue(), resp.getResult());
         assertEquals(exist.getId(), resp.getMatchedDocumentId());
         assertTrue(resp.getMessage().contains("old.txt")); // 预览里写明旧文档
     }
@@ -304,7 +303,7 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         AiKnowledgeDocumentImportPreviewRespVO resp = documentService.previewKnowledgeDocumentImport(
                 previewReq("a.txt", "https://x/a.txt")).get(0);
 
-        assertEquals(RESULT_CONFLICT, resp.getResult());
+        assertEquals(AiKnowledgeDocumentImportResultEnum.CONFLICT.getValue(), resp.getResult());
         assertNull(resp.getMatchedDocumentId());
     }
 
@@ -316,7 +315,7 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         AiKnowledgeDocumentImportPreviewRespVO resp = documentService.previewKnowledgeDocumentImport(
                 previewReq("new.txt", "https://x/a.txt")).get(0);
 
-        assertEquals(RESULT_CONFLICT, resp.getResult());
+        assertEquals(AiKnowledgeDocumentImportResultEnum.CONFLICT.getValue(), resp.getResult());
         assertTrue(resp.getMessage().contains("处理中"));
     }
 
@@ -332,7 +331,7 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
                 KNOWLEDGE_DOCUMENT_DUPLICATE, "dup.txt");
 
         assertEquals(1L, documentMapper.selectCount()); // 一份都没提交
-        verify(processService, never()).processAsync(any(), any(), anyBoolean()); // 预解析走 parseDocument，但不触发处理
+        verify(processService, never()).processAsync(any(), anyBoolean()); // 预解析走 parseDocument，但不触发处理
     }
 
     @Test
@@ -344,9 +343,9 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
                 createListReq("dup.txt", "https://x/a.txt", "ok.txt", "https://x/b.txt"));
 
         assertEquals(1, resp.getIds().size());
-        assertEquals(RESULT_SKIP, resp.getItems().get(0).getResult());
+        assertEquals(AiKnowledgeDocumentImportResultEnum.SKIP.getValue(), resp.getItems().get(0).getResult());
         assertNull(resp.getItems().get(0).getDocumentId());
-        assertEquals(RESULT_IMPORT, resp.getItems().get(1).getResult());
+        assertEquals(AiKnowledgeDocumentImportResultEnum.IMPORT.getValue(), resp.getItems().get(1).getResult());
         // 新文档：待处理，写入分段规则、内容哈希、导入方式、文件类型；并触发异步处理
         AiKnowledgeDocumentDO created = documentMapper.selectById(resp.getIds().get(0));
         assertEquals("ok.txt", created.getName());
@@ -357,7 +356,7 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         assertEquals("txt", created.getFileType());
         assertEquals(DigestUtil.sha256Hex(TEXT_B), created.getContentHash());
         assertEquals(0, created.getChunkCount());
-        verify(processService).processAsync(any(), eq(created.getId()), eq(true));
+        verify(processService).processAsync(eq(created.getId()), eq(true));
     }
 
     @Test
@@ -368,7 +367,7 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         AiKnowledgeDocumentCreateListRespVO resp = documentService.createKnowledgeDocumentList(
                 createListReq("new.txt", "https://x/a.txt"));
 
-        assertEquals(RESULT_OVERWRITE, resp.getItems().get(0).getResult());
+        assertEquals(AiKnowledgeDocumentImportResultEnum.OVERWRITE.getValue(), resp.getItems().get(0).getResult());
         AiKnowledgeDocumentDO created = documentMapper.selectById(resp.getIds().get(0));
         assertEquals(old.getId(), created.getReplaceDocumentId());
         // 新文档处理成功前，旧文档保留
@@ -427,6 +426,21 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testCreateList_insertFail_rollbackAndUnlock() {
+        dedup(AiKnowledgeDedupStrategyEnum.NONE, AiKnowledgeDedupActionEnum.REJECT);
+        // 第二个文件名超过字段长度，入库失败
+        String longName = StrUtil.repeat("a", 300) + ".txt";
+
+        assertThrows(Exception.class, () -> documentService.createKnowledgeDocumentList(
+                createListReq("a.txt", "https://x/a.txt", longName, "https://x/b.txt")));
+
+        assertEquals(0L, documentMapper.selectCount(), "同一事务：第一个文件也要回滚");
+        assertTrue(events.isEmpty(), "未提交，不触发异步处理");
+        verify(processService, never()).processAsync(any(), anyBoolean());
+        assertFalse(knowledgeLock.isLocked(), "异常时也要释放锁");
+    }
+
+    @Test
     public void testCreateList_concurrentSubmitsOfSameName_skipOnlyImportsOnce() throws Exception {
         dedup(AiKnowledgeDedupStrategyEnum.BY_NAME, AiKnowledgeDedupActionEnum.SKIP);
         ExecutorService executor = Executors.newFixedThreadPool(4);
@@ -445,8 +459,8 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
             int skipped = 0;
             for (Future<AiKnowledgeDocumentCreateListRespVO> future : futures) {
                 int result = future.get(30, TimeUnit.SECONDS).getItems().get(0).getResult();
-                imported += result == RESULT_IMPORT ? 1 : 0;
-                skipped += result == RESULT_SKIP ? 1 : 0;
+                imported += result == AiKnowledgeDocumentImportResultEnum.IMPORT.getValue() ? 1 : 0;
+                skipped += result == AiKnowledgeDocumentImportResultEnum.SKIP.getValue() ? 1 : 0;
             }
             assertEquals(1, imported);
             assertEquals(3, skipped);
@@ -491,27 +505,29 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
     // ========== 并发：重新处理 / 重切的 CAS ==========
 
     @Test
-    public void testMapper_updateByIdIfNotProcessing_isCas() {
+    public void testMapper_updateByIdAndProcessStatusInOrUpdateTimeLt_isCas() {
         AiKnowledgeDocumentDO failed = insertDocument("a.txt", TEXT_A, AiKnowledgeProcessStatusEnum.FAILED.getValue());
-        LocalDateTime staleBefore = LocalDateTime.now().minusMinutes(30);
+        List<Integer> statuses = Arrays.asList(AiKnowledgeProcessStatusEnum.COMPLETED.getValue(),
+                AiKnowledgeProcessStatusEnum.FAILED.getValue()); // 允许抢占的状态：不在处理中
+        LocalDateTime minUpdateTime = LocalDateTime.now().minusMinutes(30);
         AiKnowledgeDocumentDO pending = new AiKnowledgeDocumentDO().setId(failed.getId())
                 .setProcessStatus(AiKnowledgeProcessStatusEnum.PENDING.getValue());
 
-        assertEquals(1, documentMapper.updateByIdIfNotProcessing(pending, staleBefore)); // 第一个抢占成功
-        assertEquals(0, documentMapper.updateByIdIfNotProcessing(pending, staleBefore)); // 第二个（待处理）失败
+        assertEquals(1, documentMapper.updateByIdAndProcessStatusInOrUpdateTimeLt(pending, statuses, minUpdateTime)); // 第一个抢占成功
+        assertEquals(0, documentMapper.updateByIdAndProcessStatusInOrUpdateTimeLt(pending, statuses, minUpdateTime)); // 第二个（待处理）失败
 
         // 处理中但长时间无心跳：视为任务丢失，允许重新抢占
         documentMapper.update(null, new LambdaUpdateWrapper<AiKnowledgeDocumentDO>()
                 .eq(AiKnowledgeDocumentDO::getId, failed.getId())
                 .set(AiKnowledgeDocumentDO::getUpdateTime, LocalDateTime.now().minusHours(2)));
-        assertEquals(1, documentMapper.updateByIdIfNotProcessing(pending, staleBefore));
+        assertEquals(1, documentMapper.updateByIdAndProcessStatusInOrUpdateTimeLt(pending, statuses, minUpdateTime));
 
         // 心跳刷新更新时间后，不再被视为丢失
         documentMapper.update(null, new LambdaUpdateWrapper<AiKnowledgeDocumentDO>()
                 .eq(AiKnowledgeDocumentDO::getId, failed.getId())
                 .set(AiKnowledgeDocumentDO::getUpdateTime, LocalDateTime.now().minusHours(2)));
         documentMapper.updateTouch(failed.getId());
-        assertEquals(0, documentMapper.updateByIdIfNotProcessing(pending, staleBefore));
+        assertEquals(0, documentMapper.updateByIdAndProcessStatusInOrUpdateTimeLt(pending, statuses, minUpdateTime));
     }
 
     @Test
@@ -539,7 +555,7 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
                 succeeded += future.get(30, TimeUnit.SECONDS) ? 1 : 0;
             }
             assertEquals(1, succeeded); // CAS：只有一个请求能把文档置为待处理并触发处理
-            verify(processService, times(1)).processAsync(any(), eq(document.getId()), eq(false));
+            verify(processService, times(1)).processAsync(eq(document.getId()), eq(false));
         } finally {
             executor.shutdownNow();
         }
@@ -570,7 +586,7 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
                 succeeded += future.get(30, TimeUnit.SECONDS) ? 1 : 0;
             }
             assertEquals(1, succeeded);
-            verify(processService, times(1)).processAsync(any(), eq(document.getId()), eq(true));
+            verify(processService, times(1)).processAsync(eq(document.getId()), eq(true));
         } finally {
             executor.shutdownNow();
         }
@@ -621,7 +637,7 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         AiKnowledgeDocumentDO updated = documentMapper.selectById(document.getId());
         assertEquals(AiKnowledgeProcessStatusEnum.PENDING.getValue(), updated.getProcessStatus()); // 重试回到待处理
         assertEquals("", updated.getProcessErrorMessage()); // 清空失败消息
-        verify(processService).processAsync(any(), eq(document.getId()), eq(false)); // 仅重切：不重新解析
+        verify(processService).processAsync(eq(document.getId()), eq(false)); // 仅重切：不重新解析
     }
 
     @Test
@@ -648,8 +664,8 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         documentService.reprocessKnowledgeDocumentList(List.of(failed.getId(), parsing.getId()));
         assertEquals(AiKnowledgeProcessStatusEnum.PENDING.getValue(), documentMapper.selectById(failed.getId()).getProcessStatus());
         assertEquals(AiKnowledgeProcessStatusEnum.PARSING.getValue(), documentMapper.selectById(parsing.getId()).getProcessStatus());
-        verify(processService).processAsync(any(), eq(failed.getId()), eq(true)); // 重新解析 + 重切
-        verify(processService, never()).processAsync(any(), eq(parsing.getId()), anyBoolean());
+        verify(processService).processAsync(eq(failed.getId()), eq(true)); // 重新解析 + 重切
+        verify(processService, never()).processAsync(eq(parsing.getId()), anyBoolean());
     }
 
     // ========== 删除 ==========
@@ -664,7 +680,7 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         documentService.deleteKnowledgeDocument(completed.getId());
         assertNull(documentMapper.selectById(completed.getId()));
         verify(chunkService).deleteKnowledgeChunkByDocumentId(completed.getId());
-        verify(documentImageService).deleteByDocumentId(completed.getId());
+        verify(documentImageService).deleteKnowledgeDocumentImageByDocumentId(completed.getId());
     }
 
     @Test
@@ -728,7 +744,7 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         long[] stats = documentService.getKnowledgeStatsMap(List.of(KNOWLEDGE_ID)).get(KNOWLEDGE_ID);
         assertEquals(1, stats[0]); // 只统计处理完成的文档
         assertEquals(7, stats[1]);
-        assertEquals(1L, documentService.getCompletedDocumentCount(KNOWLEDGE_ID));
+        assertEquals(1L, documentService.getKnowledgeDocumentCountByCompleted(KNOWLEDGE_ID));
     }
 
     @Test

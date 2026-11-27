@@ -8,7 +8,6 @@ import cn.iocoder.yudao.module.ai.controller.admin.knowledge.vo.document.AiKnowl
 import cn.iocoder.yudao.module.ai.dal.dataobject.knowledge.AiKnowledgeDocumentDO;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
-import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeProcessStatusEnum;
 import org.apache.ibatis.annotations.Mapper;
 
 import java.time.LocalDateTime;
@@ -33,12 +32,9 @@ public interface AiKnowledgeDocumentMapper extends BaseMapperX<AiKnowledgeDocume
                 .orderByDesc(AiKnowledgeDocumentDO::getId));
     }
 
-    default void updateRetrievalCountIncr(Collection<Long> ids) {
-        if (CollUtil.isEmpty(ids)) {
-            return;
-        }
+    default void updateRetrievalCountIncrByIds(Collection<Long> ids) {
         update(new LambdaUpdateWrapper<AiKnowledgeDocumentDO>()
-                .setSql(" retrieval_count = retrieval_count + 1")
+                .setIncrBy(AiKnowledgeDocumentDO::getRetrievalCount, 1)
                 .in(AiKnowledgeDocumentDO::getId, ids));
     }
 
@@ -55,19 +51,21 @@ public interface AiKnowledgeDocumentMapper extends BaseMapperX<AiKnowledgeDocume
     }
 
     /**
-     * 条件更新：仅当文档不在处理中（待处理、解析中、处理中）、或处理中但最后更新早于 staleBefore（任务已丢失）时才更新
+     * 条件更新：仅当文档处于指定的处理状态、或最后更新早于 minUpdateTime（处理任务已丢失）时才更新
      *
      * 用于重新处理、重新分段入口的 CAS，避免并发提交导致两个任务同时删除、重建分段
      *
-     * @return 更新行数；0 表示文档正在处理中（或已被删除）
+     * @param updateObj       更新内容，必须带编号
+     * @param processStatuses 允许更新的处理状态
+     * @param minUpdateTime   最后更新早于该时间，视为处理任务已丢失
+     * @return 更新行数；0 表示文档不在指定状态（或已被删除）
      */
-    // TODO @AI：还是传入 statuses 把（符合的？）。以及 staleBefore 改成 minUpdateTime
-    default int updateByIdIfNotProcessing(AiKnowledgeDocumentDO update, LocalDateTime staleBefore) {
-        return update(update, new LambdaUpdateWrapper<AiKnowledgeDocumentDO>()
-                .eq(AiKnowledgeDocumentDO::getId, update.getId())
-                .and(w -> w.notIn(AiKnowledgeDocumentDO::getProcessStatus, AiKnowledgeProcessStatusEnum.PENDING.getValue(),
-                                AiKnowledgeProcessStatusEnum.PARSING.getValue(), AiKnowledgeProcessStatusEnum.PROCESSING.getValue())
-                        .or().lt(AiKnowledgeDocumentDO::getUpdateTime, staleBefore)));
+    default int updateByIdAndProcessStatusInOrUpdateTimeLt(AiKnowledgeDocumentDO updateObj, Collection<Integer> processStatuses,
+                                                           LocalDateTime minUpdateTime) {
+        return update(updateObj, new LambdaUpdateWrapper<AiKnowledgeDocumentDO>()
+                .eq(AiKnowledgeDocumentDO::getId, updateObj.getId())
+                .and(w -> w.in(AiKnowledgeDocumentDO::getProcessStatus, processStatuses)
+                        .or().lt(AiKnowledgeDocumentDO::getUpdateTime, minUpdateTime)));
     }
 
     /**
@@ -82,11 +80,10 @@ public interface AiKnowledgeDocumentMapper extends BaseMapperX<AiKnowledgeDocume
     /**
      * 处理心跳：刷新更新时间，避免长时间处理被误判为任务丢失
      */
-    // TODO @AI：这里可以使用 id，entity 方法么？
     default void updateTouch(Long id) {
-        update(null, new LambdaUpdateWrapper<AiKnowledgeDocumentDO>()
-                .eq(AiKnowledgeDocumentDO::getId, id)
-                .set(AiKnowledgeDocumentDO::getUpdateTime, LocalDateTime.now()));
+        AiKnowledgeDocumentDO updateObj = new AiKnowledgeDocumentDO().setId(id);
+        updateObj.setUpdateTime(LocalDateTime.now());
+        updateById(updateObj);
     }
 
     default List<AiKnowledgeDocumentDO> selectListByKnowledgeId(Long knowledgeId) {

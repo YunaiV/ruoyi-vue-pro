@@ -10,7 +10,7 @@ import java.util.List;
  *
  * @author 芋道源码
  */
-public class DelimiterChunkSplitter {
+public class AiKnowledgeDelimiterChunkSplitter {
 
     /**
      * 按分隔符一级切分，丢弃空白段
@@ -19,22 +19,23 @@ public class DelimiterChunkSplitter {
      * @param delimiter 分隔符字面量
      * @return 分段
      */
-    // TODO @AI：方法内注释；
     public static List<String> split(String text, String delimiter) {
         List<String> pieces = new ArrayList<>();
         if (StrUtil.isEmpty(text)) {
             return pieces;
         }
+        // 1. 没有分隔符：整体作为一段
         if (StrUtil.isEmpty(delimiter)) {
-            pieces.add(text.strip());
+            pieces.add(StrUtil.trim(text));
             return pieces;
         }
+        // 2. 逐个查找分隔符，取分隔符之间的内容；空白段丢弃，分隔符本身不保留
         int start = 0;
         while (true) {
             int index = text.indexOf(delimiter, start);
             String piece = index < 0 ? text.substring(start) : text.substring(start, index);
             if (StrUtil.isNotBlank(piece)) {
-                pieces.add(piece.strip());
+                pieces.add(StrUtil.trim(piece));
             }
             if (index < 0) {
                 break;

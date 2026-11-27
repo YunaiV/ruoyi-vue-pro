@@ -43,7 +43,7 @@ public class AiKnowledgeController {
     @Resource
     private AiKnowledgeService knowledgeService;
     @Resource
-    private AiKnowledgeDocumentService documentService;
+    private AiKnowledgeDocumentService knowledgeDocumentService;
     @Resource
     private AiAgentService agentService;
     @Resource
@@ -173,7 +173,7 @@ public class AiKnowledgeController {
      */
     private List<AiKnowledgeRespVO> buildKnowledgeList(List<AiKnowledgeDO> list, boolean withOwner) {
         List<Long> ids = convertList(list, AiKnowledgeDO::getId);
-        Map<Long, long[]> statsMap = documentService.getKnowledgeStatsMap(ids);
+        Map<Long, long[]> statsMap = knowledgeDocumentService.getKnowledgeStatsMap(ids);
         Map<Long, AiModelDO> modelMap = modelService.getModelMap(convertSet(list, AiKnowledgeDO::getEmbeddingModelId));
         Map<Long, AdminUserRespDTO> userMap = withOwner ? adminUserApi.getUserMap(convertSet(list, AiKnowledgeDO::getUserId))
                 : Collections.emptyMap();

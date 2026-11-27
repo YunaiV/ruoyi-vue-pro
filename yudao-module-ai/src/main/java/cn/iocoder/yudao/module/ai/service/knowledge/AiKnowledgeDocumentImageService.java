@@ -3,15 +3,12 @@ package cn.iocoder.yudao.module.ai.service.knowledge;
 import cn.iocoder.yudao.module.ai.dal.dataobject.knowledge.AiKnowledgeDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.knowledge.AiKnowledgeDocumentDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.knowledge.AiKnowledgeDocumentImageDO;
-import cn.iocoder.yudao.module.ai.service.knowledge.index.bo.AiKnowledgeImageChunkBO;
-import cn.iocoder.yudao.module.ai.service.knowledge.index.bo.AiKnowledgeParsedImageBO;
+import cn.iocoder.yudao.module.ai.service.knowledge.index.bo.AiKnowledgeDocumentParseRespBO;
+import cn.iocoder.yudao.module.ai.service.knowledge.index.bo.AiKnowledgeImageChunkRespBO;
 
 import java.util.Collection;
 import java.util.List;
 
-// TODO @AI：动名词，不要缩写噢？
-// TODO @AI：数组方法，s 改成 List；其他类似方法也是噢；
-// TODO @AI：getXXXCountByXXX ；这个也 看看噢；
 /**
  * AI 知识库文档图片 Service
  *
@@ -30,8 +27,8 @@ public interface AiKnowledgeDocumentImageService {
      * @param images    解析出的图片，可空
      * @return 入库的图片，按 sort 升序
      */
-    List<AiKnowledgeDocumentImageDO> saveImages(AiKnowledgeDO knowledge, AiKnowledgeDocumentDO document,
-                                                List<AiKnowledgeParsedImageBO> images);
+    List<AiKnowledgeDocumentImageDO> saveKnowledgeDocumentImageList(AiKnowledgeDO knowledge, AiKnowledgeDocumentDO document,
+                                                                    List<AiKnowledgeDocumentParseRespBO.Image> images);
 
     /**
      * 构建图片派生分段内容：图号、图题、章节、图注；parseConfig.imageOcrEnabled 开启且配置了 ocr_model_id 时，
@@ -43,7 +40,7 @@ public interface AiKnowledgeDocumentImageService {
      * @param images    图片列表
      * @return 每张可检索的图片一条，content 长度受限
      */
-    List<AiKnowledgeImageChunkBO> buildImageChunks(AiKnowledgeDO knowledge, List<AiKnowledgeDocumentImageDO> images);
+    List<AiKnowledgeImageChunkRespBO> buildKnowledgeDocumentImageChunkList(AiKnowledgeDO knowledge, List<AiKnowledgeDocumentImageDO> images);
 
     /**
      * 绑定图片与其派生分段
@@ -51,28 +48,28 @@ public interface AiKnowledgeDocumentImageService {
      * @param imageId 图片编号
      * @param chunkId 分段编号
      */
-    void bindChunk(Long imageId, Long chunkId);
+    void updateKnowledgeDocumentImageChunkId(Long imageId, Long chunkId);
 
     /**
      * 清空分段关联：派生分段被删除时调用，图片保留
      *
      * @param chunkIds 分段编号
      */
-    void clearChunk(Collection<Long> chunkIds);
+    void clearKnowledgeDocumentImageChunkIdByChunkIds(Collection<Long> chunkIds);
 
     /**
      * 删除文档下全部图片及其文件
      *
      * @param documentId 文档编号
      */
-    void deleteByDocumentId(Long documentId);
+    void deleteKnowledgeDocumentImageByDocumentId(Long documentId);
 
     /**
      * 删除知识库下全部图片及其文件
      *
      * @param knowledgeId 知识库编号
      */
-    void deleteByKnowledgeId(Long knowledgeId);
+    void deleteKnowledgeDocumentImageByKnowledgeId(Long knowledgeId);
 
     /**
      * 获得图片
@@ -80,7 +77,7 @@ public interface AiKnowledgeDocumentImageService {
      * @param id 编号
      * @return 图片
      */
-    AiKnowledgeDocumentImageDO getImage(Long id);
+    AiKnowledgeDocumentImageDO getKnowledgeDocumentImage(Long id);
 
     /**
      * 获得文档的图片列表，按 sort、id 升序
@@ -88,7 +85,7 @@ public interface AiKnowledgeDocumentImageService {
      * @param documentId 文档编号
      * @return 图片列表
      */
-    List<AiKnowledgeDocumentImageDO> getImageListByDocumentId(Long documentId);
+    List<AiKnowledgeDocumentImageDO> getKnowledgeDocumentImageListByDocumentId(Long documentId);
 
     /**
      * 按分段批量获得图片列表（召回图证）
@@ -96,7 +93,7 @@ public interface AiKnowledgeDocumentImageService {
      * @param chunkIds 分段编号
      * @return 图片列表
      */
-    List<AiKnowledgeDocumentImageDO> getImageListByChunkIds(Collection<Long> chunkIds);
+    List<AiKnowledgeDocumentImageDO> getKnowledgeDocumentImageListByChunkIds(Collection<Long> chunkIds);
 
     /**
      * 文档的图片数量
@@ -104,6 +101,6 @@ public interface AiKnowledgeDocumentImageService {
      * @param documentId 文档编号
      * @return 数量
      */
-    int countByDocumentId(Long documentId);
+    int getKnowledgeDocumentImageCountByDocumentId(Long documentId);
 
 }

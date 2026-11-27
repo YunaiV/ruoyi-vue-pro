@@ -5,7 +5,7 @@ import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeChunkStrategyEnum;
 import cn.iocoder.yudao.module.ai.enums.model.AiModelTypeEnum;
 import cn.iocoder.yudao.module.ai.enums.model.AiPlatformEnum;
-import cn.iocoder.yudao.module.ai.service.knowledge.index.bo.AiKnowledgeChunkSplitResultBO;
+import cn.iocoder.yudao.module.ai.service.knowledge.index.bo.AiKnowledgeChunkSplitRespBO;
 import cn.iocoder.yudao.module.ai.service.model.AiModelService;
 import cn.iocoder.yudao.framework.common.exception.ErrorCode;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
@@ -130,7 +130,7 @@ public class AiKnowledgeChunkSplitterTest {
 
     @Test
     public void testSplit_auto_recordsSplitter() {
-        AiKnowledgeChunkSplitResultBO result = chunkSplitter.split(rule(1), "一段普通的文本。\n\n另一段文本。");
+        AiKnowledgeChunkSplitRespBO result = chunkSplitter.split(rule(1), "一段普通的文本。\n\n另一段文本。");
         assertFalse(result.getChunks().isEmpty());
         assertEquals("semantic", result.getSplitter());
         // 语义分段的默认重叠 50
@@ -141,7 +141,7 @@ public class AiKnowledgeChunkSplitterTest {
     public void testSplit_auto_markdownQa() {
         String md = "## 问题一\n答案一\n## 问题二\n答案二\n## 问题三\n答案三";
         AiKnowledgeDocumentDO document = rule(1).setUrl("https://x/qa.md");
-        AiKnowledgeChunkSplitResultBO result = chunkSplitter.split(document, md);
+        AiKnowledgeChunkSplitRespBO result = chunkSplitter.split(document, md);
         assertEquals("markdown_qa", result.getSplitter());
         assertEquals(0, result.getOverlapTokens()); // 不支持重叠
         assertTrue(result.getChunks().size() >= 3);
@@ -151,7 +151,7 @@ public class AiKnowledgeChunkSplitterTest {
     public void testSplit_delimiter_thenMaxTokens() {
         AiKnowledgeDocumentDO document = rule(2).setDelimiter("---").setChunkMaxTokens(20);
         String longPiece = "这是一个很长很长的句子。".repeat(10); // 超过 20 Token，需继续切
-        AiKnowledgeChunkSplitResultBO result = chunkSplitter.split(document, "短段---" + longPiece + "---尾段");
+        AiKnowledgeChunkSplitRespBO result = chunkSplitter.split(document, "短段---" + longPiece + "---尾段");
         assertEquals(0, result.getOverlapTokens()); // 分隔符默认不重叠
         assertEquals("短段", result.getChunks().get(0));
         assertEquals("尾段", result.getChunks().get(result.getChunks().size() - 1));
@@ -161,7 +161,7 @@ public class AiKnowledgeChunkSplitterTest {
     @Test
     public void testSplit_regex_keepHeadings() {
         AiKnowledgeDocumentDO document = rule(3).setChunkRegex("(?m)^# ");
-        AiKnowledgeChunkSplitResultBO result = chunkSplitter.split(document, "# 一\n甲\n# 二\n乙");
+        AiKnowledgeChunkSplitRespBO result = chunkSplitter.split(document, "# 一\n甲\n# 二\n乙");
         assertEquals(List.of("# 一\n甲", "# 二\n乙"), result.getChunks());
     }
 
@@ -183,7 +183,7 @@ public class AiKnowledgeChunkSplitterTest {
         when(chatModel.call(any(Prompt.class))).thenReturn(reply("[0, 2, 4]"));
         AiKnowledgeDocumentDO document = rule(4).setChunkModelId(MODEL_ID);
 
-        AiKnowledgeChunkSplitResultBO result = chunkSplitter.split(document, CONTENT);
+        AiKnowledgeChunkSplitRespBO result = chunkSplitter.split(document, CONTENT);
 
         assertEquals(List.of("第一行\n第二行", "第三行\n第四行", "第五行"), result.getChunks());
         verify(chatModel, times(1)).call(any(Prompt.class));

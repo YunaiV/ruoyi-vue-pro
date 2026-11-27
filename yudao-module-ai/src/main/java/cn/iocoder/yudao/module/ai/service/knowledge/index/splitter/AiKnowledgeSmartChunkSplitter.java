@@ -1,8 +1,10 @@
 package cn.iocoder.yudao.module.ai.service.knowledge.index.splitter;
 
 import cn.hutool.core.util.StrUtil;
-import com.fasterxml.jackson.databind.JsonNode;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
+import com.fasterxml.jackson.databind.JsonNode;
+import lombok.AllArgsConstructor;
+import lombok.Data;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -18,7 +20,7 @@ import java.util.regex.Pattern;
  *
  * @author 芋道源码
  */
-public class SmartChunkSplitter {
+public class AiKnowledgeSmartChunkSplitter {
 
     /**
      * 单个窗口的字数上限
@@ -48,19 +50,30 @@ public class SmartChunkSplitter {
     /**
      * 句段：原文中的 [start, end) 区间
      */
-    // TODO @AI：jdk8 兼容性；
-    public record Unit(int start, int end) {
+    @Data
+    @AllArgsConstructor
+    public static class Unit {
+
+        /**
+         * 起始位置，包含
+         */
+        private final int start;
+        /**
+         * 结束位置，不包含
+         */
+        private final int end;
+
     }
 
     /**
      * 把正文切成首尾相接的句段
      */
-    // TODO @AI：方法内注释；
-    public static List<Unit> toUnits(String content) {
+    public static List<Unit> buildUnitList(String content) {
         List<Unit> units = new ArrayList<>();
         if (StrUtil.isEmpty(content)) {
             return units;
         }
+        // 逐行切分：每行（含行尾换行符）至少是一个句段，过长的行再细分
         int lineStart = 0;
         int length = content.length();
         while (lineStart < length) {
@@ -72,12 +85,21 @@ public class SmartChunkSplitter {
         return units;
     }
 
-    // TODO @AI：方法内注释；方法注释；
+    /**
+     * 把一行切成句段：不超过 {@link #UNIT_MAX_CHARS} 字的行整体作为一个句段，过长的行按句末标点切分
+     *
+     * @param content 正文
+     * @param start   行的起始位置，包含
+     * @param end     行的结束位置，不包含
+     * @param units   句段列表，切出的句段追加到末尾
+     */
     private static void splitLine(String content, int start, int end, List<Unit> units) {
+        // 1. 不超过上限：整行作为一个句段
         if (end - start <= UNIT_MAX_CHARS) {
             units.add(new Unit(start, end));
             return;
         }
+        // 2. 按句末标点切分：累计达到上限的一半才切，避免句段过碎
         Matcher matcher = SENTENCE_END.matcher(content);
         matcher.region(start, end);
         int unitStart = start;
@@ -87,7 +109,7 @@ public class SmartChunkSplitter {
                 unitStart = matcher.end();
             }
         }
-        // 剩余部分：仍过长时按固定长度硬切
+        // 3. 剩余部分：仍过长时按固定长度硬切
         while (end - unitStart > UNIT_MAX_CHARS) {
             units.add(new Unit(unitStart, unitStart + UNIT_MAX_CHARS));
             unitStart += UNIT_MAX_CHARS;
@@ -101,7 +123,7 @@ public class SmartChunkSplitter {
      * 预计需要调用模型的次数
      */
     public static int estimateCalls(String content) {
-        return buildWindows(content, toUnits(content)).size();
+        return buildWindowList(content, buildUnitList(content)).size();
     }
 
     /**
@@ -109,19 +131,20 @@ public class SmartChunkSplitter {
      *
      * @throws IllegalStateException 模型返回的内容无法解析或不合法
      */
-    // TODO @AI：方法内注释；方法注释；
-    public static List<Integer> requestBoundaries(String content, List<Unit> units, BoundaryModel model) {
+    public static List<Integer> requestBoundaryList(String content, List<Unit> units, BoundaryModel model) {
         List<Integer> boundaries = new ArrayList<>();
-        for (int[] window : buildWindows(content, units)) {
+        for (int[] window : buildWindowList(content, units)) {
+            // 1. 拼接本窗口的用户提示词：每行一个带序号的句段，去掉句段末尾的换行
             StringBuilder user = new StringBuilder("请对下面的句段分段（序号范围 ")
                     .append(window[0]).append("-").append(window[1]).append("）：\n");
             for (int i = window[0]; i <= window[1]; i++) {
                 Unit unit = units.get(i);
-                int end = content.charAt(unit.end() - 1) == '\n' ? unit.end() - 1 : unit.end();
-                user.append('[').append(i).append("] ").append(content, unit.start(), end).append('\n');
+                int end = content.charAt(unit.getEnd() - 1) == '\n' ? unit.getEnd() - 1 : unit.getEnd();
+                user.append('[').append(i).append("] ").append(content, unit.getStart(), end).append('\n');
             }
+            // 2. 调用模型，解析并校验本窗口的边界
             String reply = model.call(SYSTEM_PROMPT, user.toString());
-            List<Integer> starts = parseStarts(reply, window[0], window[1]);
+            List<Integer> starts = parseStartList(reply, window[0], window[1]);
             boundaries.addAll(starts);
         }
         return boundaries;
@@ -130,8 +153,8 @@ public class SmartChunkSplitter {
     /**
      * 解析并校验模型回复：序号在窗口范围内且严格递增；窗口起点补进边界
      */
-    // TODO @AI：方法内注释；方法注释；
-    static List<Integer> parseStarts(String reply, int first, int last) {
+    static List<Integer> parseStartList(String reply, int first, int last) {
+        // 1. 截取回复里的 JSON 数组：模型可能在前后带说明文字
         if (StrUtil.isBlank(reply)) {
             throw new IllegalStateException("模型没有返回内容");
         }
@@ -149,6 +172,7 @@ public class SmartChunkSplitter {
         if (array == null || !array.isArray()) {
             throw new IllegalStateException("模型返回的内容不是 JSON 数组");
         }
+        // 2. 逐个校验序号：整数、在窗口范围内、严格递增；窗口起点一定是新段的开头
         List<Integer> starts = new ArrayList<>();
         starts.add(first);
         int previous = first;
@@ -178,13 +202,12 @@ public class SmartChunkSplitter {
      *
      * @throws IllegalStateException 边界不合法或拼接无法还原全文
      */
-    // TODO @AI：方法内注释；方法注释；
-    // TODO @AI：一般是 buildXXXList 把？
-    public static List<String> toPieces(String content, List<Unit> units, List<Integer> boundaries) {
+    public static List<String> buildPieceList(String content, List<Unit> units, List<Integer> boundaries) {
         List<String> pieces = new ArrayList<>();
         if (units.isEmpty()) {
             return pieces;
         }
+        // 1. 校验边界：从 0 开始、严格递增、不越界
         if (boundaries.isEmpty() || boundaries.get(0) != 0) {
             throw new IllegalStateException("边界必须从 0 开始");
         }
@@ -195,16 +218,18 @@ public class SmartChunkSplitter {
             }
             previous = boundary;
         }
+        // 2. 按边界从原文截取：空白段不输出，但仍参与拼接校验
         StringBuilder joined = new StringBuilder();
         for (int i = 0; i < boundaries.size(); i++) {
-            int from = units.get(boundaries.get(i)).start();
-            int to = i + 1 < boundaries.size() ? units.get(boundaries.get(i + 1)).start() : units.get(units.size() - 1).end();
+            int from = units.get(boundaries.get(i)).getStart();
+            int to = i + 1 < boundaries.size() ? units.get(boundaries.get(i + 1)).getStart() : units.get(units.size() - 1).getEnd();
             String piece = content.substring(from, to);
             joined.append(piece);
             if (StrUtil.isNotBlank(piece)) {
-                pieces.add(piece.strip());
+                pieces.add(StrUtil.trim(piece));
             }
         }
+        // 3. 拼接必须还原全文
         if (!content.contentEquals(joined)) {
             throw new IllegalStateException("分段拼接后无法还原全文");
         }
@@ -214,19 +239,20 @@ public class SmartChunkSplitter {
     /**
      * 按字数把句段分成窗口，返回 [首句段序号, 末句段序号]
      */
-    // TODO @AI：方法内注释；方法注释；
-    private static List<int[]> buildWindows(String content, List<Unit> units) {
+    private static List<int[]> buildWindowList(String content, List<Unit> units) {
         List<int[]> windows = new ArrayList<>();
         int first = 0;
         int chars = 0;
+        // 1. 累计字数达到上限就结束一个窗口
         for (int i = 0; i < units.size(); i++) {
-            chars += units.get(i).end() - units.get(i).start();
+            chars += units.get(i).getEnd() - units.get(i).getStart();
             if (chars >= WINDOW_CHARS) {
                 windows.add(new int[]{first, i});
                 first = i + 1;
                 chars = 0;
             }
         }
+        // 2. 剩余的句段作为最后一个窗口
         if (first < units.size()) {
             windows.add(new int[]{first, units.size() - 1});
         }

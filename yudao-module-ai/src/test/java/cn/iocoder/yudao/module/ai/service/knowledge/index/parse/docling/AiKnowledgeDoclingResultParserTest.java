@@ -1,8 +1,7 @@
 package cn.iocoder.yudao.module.ai.service.knowledge.index.parse.docling;
 
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
-import cn.iocoder.yudao.module.ai.service.knowledge.index.bo.AiKnowledgeParseResultBO;
-import cn.iocoder.yudao.module.ai.service.knowledge.index.bo.AiKnowledgeParsedImageBO;
+import cn.iocoder.yudao.module.ai.service.knowledge.index.bo.AiKnowledgeDocumentParseRespBO;
 import org.junit.jupiter.api.Test;
 
 import javax.imageio.ImageIO;
@@ -66,7 +65,7 @@ public class AiKnowledgeDoclingResultParserTest {
 
     @Test
     public void testParse_contentMetadataAndCounts() {
-        AiKnowledgeParseResultBO result = AiKnowledgeDoclingResultParser.parse(JsonUtils.parseTree(resultJson()));
+        AiKnowledgeDocumentParseRespBO result = AiKnowledgeDoclingResultParser.parse(JsonUtils.parseTree(resultJson()));
 
         // Markdown：base64 图片和占位注释被移除，空行折叠
         assertEquals("# 手册\n\n正文", result.getMdContent());
@@ -82,11 +81,11 @@ public class AiKnowledgeDoclingResultParserTest {
 
     @Test
     public void testParse_imagesInReadingOrder_withCaptionPageAndSection() {
-        AiKnowledgeParseResultBO result = AiKnowledgeDoclingResultParser.parse(JsonUtils.parseTree(resultJson()));
+        AiKnowledgeDocumentParseRespBO result = AiKnowledgeDoclingResultParser.parse(JsonUtils.parseTree(resultJson()));
 
         // 占位图被跳过：共 3 张，阅读顺序为 pictures/0（章节 2.3）、pictures/1（章节 2.4）、未被 body 引用的 pictures/2
         assertEquals(3, result.getImages().size());
-        AiKnowledgeParsedImageBO first = result.getImages().get(0);
+        AiKnowledgeDocumentParseRespBO.Image first = result.getImages().get(0);
         assertArrayEquals(PNG, first.getBytes());
         assertEquals("image/png", first.getMimeType());
         assertEquals(3, first.getPageNo());
@@ -96,13 +95,13 @@ public class AiKnowledgeDoclingResultParserTest {
         assertEquals("2.3 证照管理", first.getSectionTitle());
         assertEquals(1, first.getSort());
 
-        AiKnowledgeParsedImageBO second = result.getImages().get(1);
+        AiKnowledgeDocumentParseRespBO.Image second = result.getImages().get(1);
         assertEquals(4, second.getPageNo());
         assertNull(second.getCaption());
         assertEquals("2.4 其他", second.getSectionTitle());
         assertEquals(2, second.getSort());
 
-        AiKnowledgeParsedImageBO third = result.getImages().get(2);
+        AiKnowledgeDocumentParseRespBO.Image third = result.getImages().get(2);
         assertNull(third.getSectionTitle());
         assertNull(third.getPageNo());
         assertEquals(3, third.getSort());
@@ -114,7 +113,7 @@ public class AiKnowledgeDoclingResultParserTest {
         String result = "{\"status\":\"success\",\"document\":{\"md_content\":\"hi\",\"json_content\":"
                 + JsonUtils.toJsonString(json) + "}}";
 
-        AiKnowledgeParseResultBO bo = AiKnowledgeDoclingResultParser.parse(JsonUtils.parseTree(result));
+        AiKnowledgeDocumentParseRespBO bo = AiKnowledgeDoclingResultParser.parse(JsonUtils.parseTree(result));
 
         assertEquals("hi", bo.getContent());
         assertEquals(1, bo.getPageCount());
@@ -124,7 +123,7 @@ public class AiKnowledgeDoclingResultParserTest {
 
     @Test
     public void testParse_withoutJsonContent() {
-        AiKnowledgeParseResultBO bo = AiKnowledgeDoclingResultParser.parse(
+        AiKnowledgeDocumentParseRespBO bo = AiKnowledgeDoclingResultParser.parse(
                 JsonUtils.parseTree("{\"status\":\"success\",\"document\":{\"md_content\":\"only md\"}}"));
 
         assertEquals("only md", bo.getMdContent());
@@ -151,7 +150,7 @@ public class AiKnowledgeDoclingResultParserTest {
                 }
                 """.formatted(dataUri(), dataUri());
 
-        AiKnowledgeParseResultBO bo = assertTimeoutPreemptively(Duration.ofSeconds(5), () ->
+        AiKnowledgeDocumentParseRespBO bo = assertTimeoutPreemptively(Duration.ofSeconds(5), () ->
                 AiKnowledgeDoclingResultParser.parse(JsonUtils.parseTree(
                         "{\"document\":{\"md_content\":\"x\",\"json_content\":" + json + "}}")));
 
@@ -169,7 +168,7 @@ public class AiKnowledgeDoclingResultParserTest {
         String json = "{\"body\": {\"children\": [{\"$ref\": \"#/groups/0\"}]}, \"groups\": [" + groups
                 + "], \"texts\": [], \"tables\": [], \"pictures\": [{\"image\": {\"uri\": \"" + dataUri() + "\"}}]}";
 
-        AiKnowledgeParseResultBO bo = AiKnowledgeDoclingResultParser.parse(JsonUtils.parseTree(
+        AiKnowledgeDocumentParseRespBO bo = AiKnowledgeDoclingResultParser.parse(JsonUtils.parseTree(
                 "{\"document\":{\"md_content\":\"x\",\"json_content\":" + json + "}}"));
 
         assertEquals(1, bo.getImages().size());
@@ -197,7 +196,7 @@ public class AiKnowledgeDoclingResultParserTest {
         return ImageIO.read(new ByteArrayInputStream(bytes));
     }
 
-    private static AiKnowledgeParseResultBO parseJsonContent(String json, String md) {
+    private static AiKnowledgeDocumentParseRespBO parseJsonContent(String json, String md) {
         return AiKnowledgeDoclingResultParser.parse(JsonUtils.parseTree(
                 "{\"status\":\"success\",\"document\":{\"md_content\":\"" + md + "\",\"json_content\":" + json + "}}"));
     }
@@ -239,13 +238,13 @@ public class AiKnowledgeDoclingResultParserTest {
         String md = "# 手册\\n\\n![Image](" + page1 + ")\\n\\n正文";
 
         // 调用
-        AiKnowledgeParseResultBO result = parseJsonContent(json, md);
+        AiKnowledgeDocumentParseRespBO result = parseJsonContent(json, md);
 
         // 断言：Markdown 仍移除 base64 图片
         assertEquals("# 手册\n\n正文", result.getMdContent());
         // 断言：按阅读顺序裁出 2 张，元数据保留
         assertEquals(2, result.getImages().size());
-        AiKnowledgeParsedImageBO first = result.getImages().get(0);
+        AiKnowledgeDocumentParseRespBO.Image first = result.getImages().get(0);
         assertEquals("image/png", first.getMimeType());
         assertNull(first.getUrl());
         assertEquals(1, first.getPageNo());
@@ -260,7 +259,7 @@ public class AiKnowledgeDoclingResultParserTest {
         assertEquals(Color.RED.getRGB(), firstImage.getRGB(0, 0));
         assertEquals(Color.RED.getRGB(), firstImage.getRGB(39, 39));
 
-        AiKnowledgeParsedImageBO second = result.getImages().get(1);
+        AiKnowledgeDocumentParseRespBO.Image second = result.getImages().get(1);
         assertEquals(2, second.getPageNo());
         assertNull(second.getCaption());
         assertEquals("2.4 其他", second.getSectionTitle());
@@ -298,7 +297,7 @@ public class AiKnowledgeDoclingResultParserTest {
                 """.formatted(pageUri);
 
         // 调用
-        AiKnowledgeParseResultBO result = parseJsonContent(json, "x");
+        AiKnowledgeDocumentParseRespBO result = parseJsonContent(json, "x");
 
         // 断言：第一张为 pictures/1（下半页蓝），第二张为 pictures/0（上半页红）；page.image.size 缺失时按页面图实际像素换算
         assertEquals(2, result.getImages().size());
@@ -324,7 +323,7 @@ public class AiKnowledgeDoclingResultParserTest {
                 """.formatted(dataUri(), pageDataUri(200, 100, Color.RED, 0, 0, 1, 1));
 
         // 调用
-        AiKnowledgeParseResultBO result = parseJsonContent(json, "x");
+        AiKnowledgeDocumentParseRespBO result = parseJsonContent(json, "x");
 
         // 断言：直接使用图元自带的图片，不裁剪
         assertEquals(1, result.getImages().size());
@@ -349,7 +348,7 @@ public class AiKnowledgeDoclingResultParserTest {
                 """;
 
         // 调用
-        AiKnowledgeParseResultBO result = parseJsonContent(json, "# 手册\\n\\n<!-- image -->\\n\\n正文");
+        AiKnowledgeDocumentParseRespBO result = parseJsonContent(json, "# 手册\\n\\n<!-- image -->\\n\\n正文");
 
         // 断言
         assertTrue(result.getImages().isEmpty());
@@ -381,7 +380,7 @@ public class AiKnowledgeDoclingResultParserTest {
                 """.formatted(pageDataUri(200, 100, Color.RED, 0, 0, 200, 100));
 
         // 调用
-        AiKnowledgeParseResultBO result = parseJsonContent(json, "x");
+        AiKnowledgeDocumentParseRespBO result = parseJsonContent(json, "x");
 
         // 断言：只保留第 4 页的整页裁剪，sort 连续
         assertEquals(1, result.getImages().size());

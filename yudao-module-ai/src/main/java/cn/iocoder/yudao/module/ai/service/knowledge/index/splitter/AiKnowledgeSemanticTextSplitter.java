@@ -26,7 +26,7 @@ import java.util.regex.Pattern;
  * @author runzhen
  */
 @Slf4j
-public class SemanticTextSplitter extends TextSplitter {
+public class AiKnowledgeSemanticTextSplitter extends TextSplitter {
 
     /**
      * 分段的最大 Token 数
@@ -57,15 +57,15 @@ public class SemanticTextSplitter extends TextSplitter {
     /**
      * Token 估算器
      */
-    private final MarkdownQaSplitter.TokenEstimator tokenEstimator;
+    private final AiKnowledgeMarkdownQaSplitter.TokenEstimator tokenEstimator;
 
-    public SemanticTextSplitter(int chunkSize, int chunkOverlap) {
+    public AiKnowledgeSemanticTextSplitter(int chunkSize, int chunkOverlap) {
         this.chunkSize = chunkSize;
         this.chunkOverlap = Math.min(chunkOverlap, chunkSize / 2); // 重叠不超过一半
         this.tokenEstimator = new SimpleTokenEstimator();
     }
 
-    public SemanticTextSplitter(int chunkSize) {
+    public AiKnowledgeSemanticTextSplitter(int chunkSize) {
         this(chunkSize, 50); // 默认重叠 50 个 Token
     }
 
@@ -273,7 +273,7 @@ public class SemanticTextSplitter extends TextSplitter {
     /**
      * 简单的 Token 估算器实现
      */
-    private static class SimpleTokenEstimator implements MarkdownQaSplitter.TokenEstimator {
+    private static class SimpleTokenEstimator implements AiKnowledgeMarkdownQaSplitter.TokenEstimator {
 
         @Override
         public int estimate(String text) {

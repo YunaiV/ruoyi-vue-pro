@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai.service.knowledge.search;
 
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
@@ -18,12 +19,14 @@ import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeProcessStatusEnum;
 import cn.iocoder.yudao.module.ai.enums.model.AiModelTypeEnum;
 import cn.iocoder.yudao.module.ai.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai.framework.ai.config.YudaoAiProperties;
+import cn.iocoder.yudao.module.ai.service.knowledge.AiKnowledgeChunkService;
 import cn.iocoder.yudao.module.ai.service.knowledge.AiKnowledgeDocumentImageService;
+import cn.iocoder.yudao.module.ai.service.knowledge.AiKnowledgeDocumentService;
 import cn.iocoder.yudao.module.ai.service.knowledge.AiKnowledgeService;
 import cn.iocoder.yudao.module.ai.service.knowledge.index.AiKnowledgeKeywordIndexer;
 import cn.iocoder.yudao.module.ai.service.knowledge.search.bo.AiKnowledgeChunkSearchReqBO;
 import cn.iocoder.yudao.module.ai.service.knowledge.search.bo.AiKnowledgeKeywordHitBO;
-import cn.iocoder.yudao.module.ai.service.knowledge.search.bo.AiKnowledgeRerankResultBO;
+import cn.iocoder.yudao.module.ai.service.knowledge.search.bo.AiKnowledgeRerankRespBO;
 import cn.iocoder.yudao.module.ai.service.knowledge.search.rerank.AiKnowledgeRerankClient;
 import cn.iocoder.yudao.module.ai.service.model.AiModelProviderService;
 import cn.iocoder.yudao.module.ai.service.model.AiModelService;
@@ -49,6 +52,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -75,7 +79,7 @@ import static org.mockito.Mockito.*;
  *
  * @author 芋道源码
  */
-@Import(AiKnowledgeSearchServiceImpl.class)
+@Import({AiKnowledgeSearchServiceImpl.class, AiKnowledgeRerankClient.class})
 public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
 
     @MockitoSpyBean
@@ -95,6 +99,10 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
     private AiKnowledgeDocumentImageService documentImageService;
     @MockitoBean
     private AiKnowledgeKeywordIndexer keywordIndexer;
+    @MockitoBean
+    private AiKnowledgeChunkService chunkService;
+    @MockitoBean
+    private AiKnowledgeDocumentService documentService;
 
     private static final Long RERANK_MODEL_ID = 66L;
 
@@ -113,11 +121,41 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
     private volatile int rerankStatus = 200;
     private volatile String rerankResponseBody;
 
+    /**
+     * 分段、文档的 Service 委托给真实 Mapper：检索读写的仍是 H2 里的数据
+     */
+    private void mockChunkAndDocumentService() {
+        when(chunkService.getKnowledgeChunkList(any())).thenAnswer(invocation -> {
+            Collection<Long> ids = invocation.getArgument(0);
+            return ids.isEmpty() ? new ArrayList<>() : chunkMapper.selectByIds(ids);
+        });
+        when(chunkService.getKnowledgeChunkListByVectorIds(any())).thenAnswer(invocation -> {
+            Collection<String> vectorIds = invocation.getArgument(0);
+            return vectorIds.isEmpty() ? new ArrayList<>() : chunkMapper.selectListByVectorIds(vectorIds);
+        });
+        when(chunkService.getKnowledgeChunkNeighborList(any(), any(), any())).thenAnswer(invocation ->
+                chunkMapper.selectListNeighbor(invocation.getArgument(0), invocation.getArgument(1), invocation.getArgument(2),
+                        AiKnowledgeChunkSourceEnum.TEXT.getValue(), CommonStatusEnum.ENABLE.getStatus()));
+        doAnswer(invocation -> {
+            chunkMapper.updateRetrievalCountIncrByIds(invocation.getArgument(0));
+            return null;
+        }).when(chunkService).updateKnowledgeChunkRetrievalCountIncr(any());
+        when(documentService.getKnowledgeDocumentList(any())).thenAnswer(invocation -> {
+            Collection<Long> ids = invocation.getArgument(0);
+            return ids.isEmpty() ? new ArrayList<>() : documentMapper.selectByIds(ids);
+        });
+        doAnswer(invocation -> {
+            documentMapper.updateRetrievalCountIncrByIds(invocation.getArgument(0));
+            return null;
+        }).when(documentService).updateKnowledgeDocumentRetrievalCountIncr(any());
+    }
+
     @BeforeEach
     public void setUp() {
         knowledge = new AiKnowledgeDO().setId(1L).setName("库").setEmbeddingModelId(10L).setRetrievalMode("VECTOR")
                 .setSearchConfig(new AiKnowledgeDO.SearchConfig().setTopK(3).setSimilarityThreshold(0.5D));
         when(knowledgeService.validateKnowledgeExists(1L)).thenReturn(knowledge);
+        mockChunkAndDocumentService();
         when(modelService.getOrCreateVectorStore(eq(10L), anyMap())).thenReturn(vectorStore);
         when(vectorStore.similaritySearch(any(SearchRequest.class))).thenAnswer(invocation -> new ArrayList<>(vectorResults));
         when(keywordIndexer.isAvailable()).thenReturn(true);
@@ -502,7 +540,7 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
         ReflectionTestUtils.setField(realIndexer, "aiProperties", properties);
         AiKnowledgeSearchServiceImpl realService = new AiKnowledgeSearchServiceImpl();
         ReflectionTestUtils.setField(realService, "knowledgeService", knowledgeService);
-        ReflectionTestUtils.setField(realService, "keywordIndexer", realIndexer);
+        ReflectionTestUtils.setField(realService, "knowledgeKeywordIndexer", realIndexer);
 
         // 全文索引单独调用：空白查询直接返回空，不判断可用性
         assertTrue(realIndexer.search(knowledge, "  ", 5).isEmpty());
@@ -520,9 +558,9 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
         AiKnowledgeChunkDO b = textChunk("乙", 2);
         vectorHit(a, 0.9);
         vectorHit(b, 0.8);
-        AiKnowledgeRerankResultBO rerankResult = new AiKnowledgeRerankResultBO().setDegraded(false).setHits(List.of(
-                new AiKnowledgeRerankResultBO.Hit().setChunkId(b.getId()).setScore(0.95),
-                new AiKnowledgeRerankResultBO.Hit().setChunkId(a.getId()).setScore(0.4)));
+        AiKnowledgeRerankRespBO rerankResult = new AiKnowledgeRerankRespBO().setDegraded(false).setHits(List.of(
+                new AiKnowledgeRerankRespBO.Hit().setChunkId(b.getId()).setScore(0.95),
+                new AiKnowledgeRerankRespBO.Hit().setChunkId(a.getId()).setScore(0.4)));
         doReturn(rerankResult).when(searchService).rerank(eq(20L), eq("问题"), anyMap(), eq(3));
 
         AiKnowledgeChunkSearchRespVO resp = searchService.searchKnowledgeChunk(req("问题"));
@@ -546,7 +584,7 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
     public void testSearch_rerank_requestModelOverridesKnowledge() {
         knowledge.setRerankModelId(20L);
         vectorHit(textChunk("甲", 1), 0.9);
-        doReturn(new AiKnowledgeRerankResultBO().setDegraded(true).setDegradeReason("x"))
+        doReturn(new AiKnowledgeRerankRespBO().setDegraded(true).setDegradeReason("x"))
                 .when(searchService).rerank(anyLong(), anyString(), anyMap(), anyInt());
 
         AiKnowledgeChunkSearchRespVO resp = searchService.searchKnowledgeChunk(req("问题").setRerankModelId(21L));
@@ -561,7 +599,7 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
         knowledge.setRerankModelId(20L);
         AiKnowledgeChunkDO a = textChunk("甲", 1);
         vectorHit(a, 0.9);
-        doReturn(new AiKnowledgeRerankResultBO().setDegraded(true).setDegradeReason("服务超时"))
+        doReturn(new AiKnowledgeRerankRespBO().setDegraded(true).setDegradeReason("服务超时"))
                 .when(searchService).rerank(anyLong(), anyString(), anyMap(), anyInt());
 
         AiKnowledgeChunkSearchRespVO resp = searchService.searchKnowledgeChunk(req("问题"));
@@ -617,8 +655,8 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
         return map;
     }
 
-    private static List<Long> rerankIds(AiKnowledgeRerankResultBO result) {
-        return result.getHits().stream().map(AiKnowledgeRerankResultBO.Hit::getChunkId).collect(Collectors.toList());
+    private static List<Long> rerankIds(AiKnowledgeRerankRespBO result) {
+        return result.getHits().stream().map(AiKnowledgeRerankRespBO.Hit::getChunkId).collect(Collectors.toList());
     }
 
     @Test
@@ -626,7 +664,7 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
         givenRerankModel(AiPlatformEnum.SILICONFLOW, rerankBaseUrl() + "/v1", AiModelTypeEnum.RERANK.getType());
         rerankResponseBody = "{\"results\":[{\"index\":2,\"relevance_score\":0.91},{\"index\":0,\"relevance_score\":0.33},{\"index\":1,\"relevance_score\":0.05}]}";
 
-        AiKnowledgeRerankResultBO result = searchService.rerank(RERANK_MODEL_ID, "查询", rerankCandidates(), 2);
+        AiKnowledgeRerankRespBO result = searchService.rerank(RERANK_MODEL_ID, "查询", rerankCandidates(), 2);
 
         assertFalse(result.isDegraded());
         assertEquals(Arrays.asList(103L, 101L), rerankIds(result)); // 按分数降序并截断到 topN
@@ -646,7 +684,7 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
                 AiModelTypeEnum.RERANK.getType());
         rerankResponseBody = "{\"output\":{\"results\":[{\"index\":1,\"relevance_score\":0.8},{\"index\":0,\"relevance_score\":0.2}]}}";
 
-        AiKnowledgeRerankResultBO result = searchService.rerank(RERANK_MODEL_ID, "查询", rerankCandidates(), 5);
+        AiKnowledgeRerankRespBO result = searchService.rerank(RERANK_MODEL_ID, "查询", rerankCandidates(), 5);
 
         assertFalse(result.isDegraded());
         assertEquals(Arrays.asList(102L, 101L), rerankIds(result));
@@ -658,7 +696,7 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testRerank_noModelId_degradesKeepingOrder() {
-        AiKnowledgeRerankResultBO result = searchService.rerank(null, "查询", rerankCandidates(), 2);
+        AiKnowledgeRerankRespBO result = searchService.rerank(null, "查询", rerankCandidates(), 2);
 
         assertTrue(result.isDegraded());
         assertEquals(Arrays.asList(101L, 102L), rerankIds(result));
@@ -671,7 +709,7 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
     public void testRerank_notRerankModel_degrades() {
         givenRerankModel(AiPlatformEnum.SILICONFLOW, rerankBaseUrl() + "/v1", AiModelTypeEnum.CHAT.getType());
 
-        AiKnowledgeRerankResultBO result = searchService.rerank(RERANK_MODEL_ID, "查询", rerankCandidates(), 3);
+        AiKnowledgeRerankRespBO result = searchService.rerank(RERANK_MODEL_ID, "查询", rerankCandidates(), 3);
 
         assertTrue(result.isDegraded());
         assertEquals(Arrays.asList(101L, 102L, 103L), rerankIds(result));
@@ -681,7 +719,7 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
     public void testRerank_modelDisabled_degradesWithoutThrowing() {
         when(modelService.validateModel(RERANK_MODEL_ID)).thenThrow(new IllegalStateException("模型已禁用"));
 
-        AiKnowledgeRerankResultBO result = searchService.rerank(RERANK_MODEL_ID, "查询", rerankCandidates(), 3);
+        AiKnowledgeRerankRespBO result = searchService.rerank(RERANK_MODEL_ID, "查询", rerankCandidates(), 3);
 
         assertTrue(result.isDegraded());
         assertEquals(3, result.getHits().size());
@@ -693,7 +731,7 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
         rerankStatus = 500;
         rerankResponseBody = "{\"error\":\"internal secret details\"}";
 
-        AiKnowledgeRerankResultBO result = searchService.rerank(RERANK_MODEL_ID, "查询", rerankCandidates(), 3);
+        AiKnowledgeRerankRespBO result = searchService.rerank(RERANK_MODEL_ID, "查询", rerankCandidates(), 3);
 
         assertTrue(result.isDegraded());
         assertTrue(result.getDegradeReason().contains("500"));
@@ -719,7 +757,7 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
         givenRerankModel(AiPlatformEnum.SILICONFLOW, rerankBaseUrl() + "/v1", AiModelTypeEnum.RERANK.getType());
         rerankServer.stop(0);
 
-        AiKnowledgeRerankResultBO result = searchService.rerank(RERANK_MODEL_ID, "查询", rerankCandidates(), 3);
+        AiKnowledgeRerankRespBO result = searchService.rerank(RERANK_MODEL_ID, "查询", rerankCandidates(), 3);
 
         assertTrue(result.isDegraded());
         assertEquals(3, result.getHits().size());
@@ -727,7 +765,7 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testRerank_emptyCandidates() {
-        AiKnowledgeRerankResultBO result = searchService.rerank(RERANK_MODEL_ID, "查询", new LinkedHashMap<>(), 3);
+        AiKnowledgeRerankRespBO result = searchService.rerank(RERANK_MODEL_ID, "查询", new LinkedHashMap<>(), 3);
 
         assertFalse(result.isDegraded());
         assertTrue(result.getHits().isEmpty());
@@ -794,7 +832,7 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
         AiKnowledgeDocumentImageDO image = new AiKnowledgeDocumentImageDO().setId(7L).setChunkId(imageChunk.getId()).setPageNo(3)
                 .setUrl("https://oss/tmp/7.png").setCaption("图 5 合格证列表").setFigureNo("图 5")
                 .setFigureTitle("合格证列表").setSectionTitle("2.3").setOcrText("OCR");
-        when(documentImageService.getImageListByChunkIds(any())).thenReturn(List.of(image));
+        when(documentImageService.getKnowledgeDocumentImageListByChunkIds(any())).thenReturn(List.of(image));
 
         AiKnowledgeChunkSearchRespVO resp = searchService.searchKnowledgeChunk(req("合格证"));
 

@@ -33,7 +33,7 @@ import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.KNOWLEDGE_DOCU
 public class AiKnowledgeDocumentController {
 
     @Resource
-    private AiKnowledgeDocumentService documentService;
+    private AiKnowledgeDocumentService knowledgeDocumentService;
     @Resource
     private AiKnowledgeService knowledgeService;
 
@@ -42,7 +42,7 @@ public class AiKnowledgeDocumentController {
     public CommonResult<PageResult<AiKnowledgeDocumentRespVO>> getKnowledgeDocumentPage(
             @Valid AiKnowledgeDocumentPageReqVO pageReqVO) {
         knowledgeService.validateKnowledgeOwned(pageReqVO.getKnowledgeId(), getLoginUserId());
-        PageResult<AiKnowledgeDocumentDO> pageResult = documentService.getKnowledgeDocumentPage(pageReqVO);
+        PageResult<AiKnowledgeDocumentDO> pageResult = knowledgeDocumentService.getKnowledgeDocumentPage(pageReqVO);
         return success(BeanUtils.toBean(pageResult, AiKnowledgeDocumentRespVO.class));
     }
 
@@ -59,7 +59,7 @@ public class AiKnowledgeDocumentController {
     public CommonResult<List<AiKnowledgeDocumentProcessRespVO>> getKnowledgeDocumentProcessList(
             @RequestParam("ids") List<Long> ids) {
         validateDocumentListOwned(ids);
-        return success(documentService.getKnowledgeDocumentProcessList(ids));
+        return success(knowledgeDocumentService.getKnowledgeDocumentProcessList(ids));
     }
 
     @GetMapping("/preview")
@@ -69,7 +69,7 @@ public class AiKnowledgeDocumentController {
     public CommonResult<AiKnowledgeDocumentPreviewRespVO> previewKnowledgeDocument(
             @RequestParam("id") Long id, @RequestParam(value = "type", required = false) String type) {
         validateDocumentOwned(id);
-        return success(documentService.previewKnowledgeDocument(id, type));
+        return success(knowledgeDocumentService.previewKnowledgeDocument(id, type));
     }
 
     @PostMapping("/import-preview")
@@ -77,14 +77,14 @@ public class AiKnowledgeDocumentController {
     public CommonResult<List<AiKnowledgeDocumentImportPreviewRespVO>> previewKnowledgeDocumentImport(
             @RequestBody @Valid AiKnowledgeDocumentImportPreviewReqVO reqVO) {
         knowledgeService.validateKnowledgeOwned(reqVO.getKnowledgeId(), getLoginUserId());
-        return success(documentService.previewKnowledgeDocumentImport(reqVO));
+        return success(knowledgeDocumentService.previewKnowledgeDocumentImport(reqVO));
     }
 
     @PostMapping("/create")
     @Operation(summary = "新建文档（单个）", description = "被跳过时返回 null")
     public CommonResult<Long> createKnowledgeDocument(@RequestBody @Valid AiKnowledgeDocumentCreateReqVO reqVO) {
         knowledgeService.validateKnowledgeOwned(reqVO.getKnowledgeId(), getLoginUserId());
-        return success(documentService.createKnowledgeDocument(reqVO));
+        return success(knowledgeDocumentService.createKnowledgeDocument(reqVO));
     }
 
     @PostMapping("/create-list")
@@ -92,14 +92,14 @@ public class AiKnowledgeDocumentController {
     public CommonResult<AiKnowledgeDocumentCreateListRespVO> createKnowledgeDocumentList(
             @RequestBody @Valid AiKnowledgeDocumentCreateListReqVO reqVO) {
         knowledgeService.validateKnowledgeOwned(reqVO.getKnowledgeId(), getLoginUserId());
-        return success(documentService.createKnowledgeDocumentList(reqVO));
+        return success(knowledgeDocumentService.createKnowledgeDocumentList(reqVO));
     }
 
     @PutMapping("/update")
     @Operation(summary = "更新文档", description = "修改名称与分段规则；不会自动重切，重切请调用 rechunk")
     public CommonResult<Boolean> updateKnowledgeDocument(@Valid @RequestBody AiKnowledgeDocumentUpdateReqVO reqVO) {
         validateDocumentOwned(reqVO.getId());
-        documentService.updateKnowledgeDocument(reqVO);
+        knowledgeDocumentService.updateKnowledgeDocument(reqVO);
         return success(true);
     }
 
@@ -108,7 +108,7 @@ public class AiKnowledgeDocumentController {
     @Parameter(name = "id", description = "文档编号", required = true, example = "1024")
     public CommonResult<Boolean> rechunkKnowledgeDocument(@RequestParam("id") Long id) {
         validateDocumentOwned(id);
-        documentService.rechunkKnowledgeDocument(id);
+        knowledgeDocumentService.rechunkKnowledgeDocument(id);
         return success(true);
     }
 
@@ -117,7 +117,7 @@ public class AiKnowledgeDocumentController {
     @Parameter(name = "ids", description = "文档编号列表", required = true, example = "1,2,3")
     public CommonResult<Boolean> reprocessKnowledgeDocumentList(@RequestParam("ids") List<Long> ids) {
         validateDocumentListOwned(ids);
-        documentService.reprocessKnowledgeDocumentList(ids);
+        knowledgeDocumentService.reprocessKnowledgeDocumentList(ids);
         return success(true);
     }
 
@@ -126,7 +126,7 @@ public class AiKnowledgeDocumentController {
     @Parameter(name = "id", description = "文档编号", required = true, example = "1024")
     public CommonResult<Boolean> deleteKnowledgeDocument(@RequestParam("id") Long id) {
         validateDocumentOwned(id);
-        documentService.deleteKnowledgeDocument(id);
+        knowledgeDocumentService.deleteKnowledgeDocument(id);
         return success(true);
     }
 
@@ -135,7 +135,7 @@ public class AiKnowledgeDocumentController {
     @Parameter(name = "ids", description = "文档编号列表", required = true, example = "1,2,3")
     public CommonResult<Boolean> deleteKnowledgeDocumentList(@RequestParam("ids") List<Long> ids) {
         validateDocumentListOwned(ids);
-        documentService.deleteKnowledgeDocumentList(ids);
+        knowledgeDocumentService.deleteKnowledgeDocumentList(ids);
         return success(true);
     }
 
@@ -145,7 +145,7 @@ public class AiKnowledgeDocumentController {
      * 校验文档存在，且所属知识库属于当前用户：公开库的他人和管理员都不可操作文档
      */
     private AiKnowledgeDocumentDO validateDocumentOwned(Long documentId) {
-        AiKnowledgeDocumentDO document = documentService.validateKnowledgeDocumentExists(documentId);
+        AiKnowledgeDocumentDO document = knowledgeDocumentService.validateKnowledgeDocumentExists(documentId);
         knowledgeService.validateKnowledgeOwned(document.getKnowledgeId(), getLoginUserId());
         return document;
     }
@@ -154,7 +154,7 @@ public class AiKnowledgeDocumentController {
      * 批量校验文档存在，且所属知识库属于当前用户：按入参顺序逐个校验，最先出现的缺失或越权先报错；重复编号按同一文档处理
      */
     private void validateDocumentListOwned(Collection<Long> ids) {
-        Map<Long, AiKnowledgeDocumentDO> documentMap = documentService.getKnowledgeDocumentMap(ids);
+        Map<Long, AiKnowledgeDocumentDO> documentMap = knowledgeDocumentService.getKnowledgeDocumentMap(ids);
         Long userId = getLoginUserId();
         Set<Long> validatedKnowledgeIds = new HashSet<>();
         for (Long id : ids) {

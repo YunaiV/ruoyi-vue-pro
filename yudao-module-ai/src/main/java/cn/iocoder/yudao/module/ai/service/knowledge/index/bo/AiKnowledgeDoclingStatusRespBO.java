@@ -4,40 +4,13 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
-// TODO @AI：RespBO？
 /**
- * AI 知识库 Docling 服务状态 BO：不含 API Key 与请求头，只有是否配置和末 4 位
+ * AI 知识库 Docling 服务状态 Response BO：不含 API Key 与请求头，只有是否配置和末 4 位
  *
  * @author 芋道源码
  */
 @Data
-public class AiKnowledgeDoclingStatusBO {
-
-    // TODO @AI：需要搞成枚举么？不放在 BO 里？
-    /**
-     * 失败类别：未启用
-     */
-    public static final String FAILURE_DISABLED = "DISABLED";
-    /**
-     * 失败类别：连接失败
-     */
-    public static final String FAILURE_CONNECT = "CONNECT";
-    /**
-     * 失败类别：超时
-     */
-    public static final String FAILURE_TIMEOUT = "TIMEOUT";
-    /**
-     * 失败类别：鉴权失败（401）
-     */
-    public static final String FAILURE_UNAUTHORIZED = "UNAUTHORIZED";
-    /**
-     * 失败类别：未就绪
-     */
-    public static final String FAILURE_NOT_READY = "NOT_READY";
-    /**
-     * 失败类别：服务错误
-     */
-    public static final String FAILURE_SERVER_ERROR = "SERVER_ERROR";
+public class AiKnowledgeDoclingStatusRespBO {
 
     /**
      * 是否启用（yudao.ai.knowledge.docling.enabled）
@@ -55,8 +28,11 @@ public class AiKnowledgeDoclingStatusBO {
      * 本次检查耗时，毫秒
      */
     private Long costMillis;
+    // TODO DONE @AI：需要搞成枚举么？不放在 BO 里？已改为枚举 AiKnowledgeDoclingFailureTypeEnum，本类的 FAILURE_ 常量已删除
     /**
      * 失败类别，可用时为空
+     *
+     * 枚举 {@link cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeDoclingFailureTypeEnum}
      */
     private String failureType;
     /**

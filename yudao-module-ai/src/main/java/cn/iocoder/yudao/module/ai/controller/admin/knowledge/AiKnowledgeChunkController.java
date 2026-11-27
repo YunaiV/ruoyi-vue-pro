@@ -33,13 +33,13 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
 public class AiKnowledgeChunkController {
 
     @Resource
-    private AiKnowledgeChunkService chunkService;
+    private AiKnowledgeChunkService knowledgeChunkService;
     @Resource
-    private AiKnowledgeDocumentIndexService documentIndexService;
+    private AiKnowledgeDocumentIndexService knowledgeDocumentIndexService;
     @Resource
-    private AiKnowledgeSearchService searchService;
+    private AiKnowledgeSearchService knowledgeSearchService;
     @Resource
-    private AiKnowledgeDocumentService documentService;
+    private AiKnowledgeDocumentService knowledgeDocumentService;
     @Resource
     private AiKnowledgeService knowledgeService;
 
@@ -48,7 +48,7 @@ public class AiKnowledgeChunkController {
     @Parameter(name = "id", description = "分段编号", required = true, example = "1024")
     public CommonResult<AiKnowledgeChunkRespVO> getKnowledgeChunk(@RequestParam("id") Long id) {
         // 1. 获得分段
-        AiKnowledgeChunkDO chunk = chunkService.getKnowledgeChunk(id);
+        AiKnowledgeChunkDO chunk = knowledgeChunkService.getKnowledgeChunk(id);
         if (chunk == null) {
             return success(null);
         }
@@ -62,10 +62,10 @@ public class AiKnowledgeChunkController {
     public CommonResult<PageResult<AiKnowledgeChunkRespVO>> getKnowledgeChunkPage(
             @Valid AiKnowledgeChunkPageReqVO pageReqVO) {
         // 1. 校验文档存在，且所属知识库属于当前用户
-        AiKnowledgeDocumentDO document = documentService.validateKnowledgeDocumentExists(pageReqVO.getDocumentId());
+        AiKnowledgeDocumentDO document = knowledgeDocumentService.validateKnowledgeDocumentExists(pageReqVO.getDocumentId());
         knowledgeService.validateKnowledgeOwned(document.getKnowledgeId(), getLoginUserId());
         // 2. 分页查询：限定在该文档内，传了分段编号时精确过滤
-        PageResult<AiKnowledgeChunkDO> pageResult = chunkService.getKnowledgeChunkPage(pageReqVO);
+        PageResult<AiKnowledgeChunkDO> pageResult = knowledgeChunkService.getKnowledgeChunkPage(pageReqVO);
         return success(BeanUtils.toBean(pageResult, AiKnowledgeChunkRespVO.class));
     }
 
@@ -73,22 +73,22 @@ public class AiKnowledgeChunkController {
     @Operation(summary = "创建分段")
     public CommonResult<Long> createKnowledgeChunk(@Valid @RequestBody AiKnowledgeChunkSaveReqVO createReqVO) {
         // 1.1 校验文档存在
-        AiKnowledgeDocumentDO document = documentService.validateKnowledgeDocumentExists(createReqVO.getDocumentId());
+        AiKnowledgeDocumentDO document = knowledgeDocumentService.validateKnowledgeDocumentExists(createReqVO.getDocumentId());
         // 1.2 校验知识库属于当前用户
         knowledgeService.validateKnowledgeOwned(document.getKnowledgeId(), getLoginUserId());
         // 2. 创建分段
-        return success(chunkService.createKnowledgeChunk(createReqVO));
+        return success(knowledgeChunkService.createKnowledgeChunk(createReqVO));
     }
 
     @PutMapping("/update")
     @Operation(summary = "更新分段内容")
     public CommonResult<Boolean> updateKnowledgeChunk(@Valid @RequestBody AiKnowledgeChunkSaveReqVO reqVO) {
         // 1.1 校验分段存在
-        AiKnowledgeChunkDO chunk = chunkService.validateKnowledgeChunkExists(reqVO.getId());
+        AiKnowledgeChunkDO chunk = knowledgeChunkService.validateKnowledgeChunkExists(reqVO.getId());
         // 1.2 校验知识库属于当前用户
         knowledgeService.validateKnowledgeOwned(chunk.getKnowledgeId(), getLoginUserId());
         // 2. 更新分段内容
-        chunkService.updateKnowledgeChunk(reqVO);
+        knowledgeChunkService.updateKnowledgeChunk(reqVO);
         return success(true);
     }
 
@@ -96,11 +96,11 @@ public class AiKnowledgeChunkController {
     @Operation(summary = "启禁用分段")
     public CommonResult<Boolean> updateKnowledgeChunkStatus(@Valid @RequestBody AiKnowledgeChunkUpdateStatusReqVO reqVO) {
         // 1.1 校验分段存在
-        AiKnowledgeChunkDO chunk = chunkService.validateKnowledgeChunkExists(reqVO.getId());
+        AiKnowledgeChunkDO chunk = knowledgeChunkService.validateKnowledgeChunkExists(reqVO.getId());
         // 1.2 校验知识库属于当前用户
         knowledgeService.validateKnowledgeOwned(chunk.getKnowledgeId(), getLoginUserId());
         // 2. 更新分段状态
-        chunkService.updateKnowledgeChunkStatus(reqVO);
+        knowledgeChunkService.updateKnowledgeChunkStatus(reqVO);
         return success(true);
     }
 
@@ -109,11 +109,11 @@ public class AiKnowledgeChunkController {
     @Parameter(name = "id", description = "分段编号", required = true, example = "1024")
     public CommonResult<Boolean> deleteKnowledgeChunk(@RequestParam("id") Long id) {
         // 1.1 校验分段存在
-        AiKnowledgeChunkDO chunk = chunkService.validateKnowledgeChunkExists(id);
+        AiKnowledgeChunkDO chunk = knowledgeChunkService.validateKnowledgeChunkExists(id);
         // 1.2 校验知识库属于当前用户
         knowledgeService.validateKnowledgeOwned(chunk.getKnowledgeId(), getLoginUserId());
         // 2. 删除分段
-        chunkService.deleteKnowledgeChunk(id);
+        knowledgeChunkService.deleteKnowledgeChunk(id);
         return success(true);
     }
 
@@ -123,7 +123,7 @@ public class AiKnowledgeChunkController {
         // 1. 校验知识库属于当前用户
         knowledgeService.validateKnowledgeOwned(reqVO.getKnowledgeId(), getLoginUserId());
         // 2. 解析并切分，不落库
-        return success(BeanUtils.toBean(documentIndexService.splitContent(reqVO), AiKnowledgeChunkRespVO.class));
+        return success(BeanUtils.toBean(knowledgeDocumentIndexService.splitContent(reqVO), AiKnowledgeChunkRespVO.class));
     }
 
     @PostMapping("/split-estimate")
@@ -133,7 +133,7 @@ public class AiKnowledgeChunkController {
         knowledgeService.validateKnowledgeOwned(reqVO.getKnowledgeId(), getLoginUserId());
         // 2. 只解析、不调用模型，估算智能分段的模型调用次数
         AiKnowledgeChunkSplitEstimateRespVO respVO = new AiKnowledgeChunkSplitEstimateRespVO();
-        respVO.setEstimatedModelCalls(documentIndexService.estimateSplitModelCalls(reqVO));
+        respVO.setEstimatedModelCalls(knowledgeDocumentIndexService.estimateSplitModelCalls(reqVO));
         return success(respVO);
     }
 
@@ -144,7 +144,7 @@ public class AiKnowledgeChunkController {
         // 1. 校验知识库属于当前用户
         knowledgeService.validateKnowledgeOwned(reqVO.getKnowledgeId(), getLoginUserId());
         // 2. 召回：本次参数只随本次请求生效，逐字段回落到库配置
-        AiKnowledgeChunkSearchRespVO respVO = searchService.searchKnowledgeChunk(new AiKnowledgeChunkSearchReqBO()
+        AiKnowledgeChunkSearchRespVO respVO = knowledgeSearchService.searchKnowledgeChunk(new AiKnowledgeChunkSearchReqBO()
                 .setKnowledgeId(reqVO.getKnowledgeId()).setContent(reqVO.getContent())
                 .setSearchConfig(BeanUtils.toBean(reqVO.getSearchConfig(), AiKnowledgeDO.SearchConfig.class))
                 .setRerankModelId(reqVO.getRerankModelId()).setRetrievalMode(reqVO.getRetrievalMode()));

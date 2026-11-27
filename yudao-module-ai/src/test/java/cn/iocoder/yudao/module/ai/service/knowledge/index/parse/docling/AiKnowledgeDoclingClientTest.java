@@ -1,7 +1,8 @@
 package cn.iocoder.yudao.module.ai.service.knowledge.index.parse.docling;
 
+import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeDoclingFailureTypeEnum;
 import cn.iocoder.yudao.module.ai.framework.ai.config.YudaoAiProperties;
-import cn.iocoder.yudao.module.ai.service.knowledge.index.bo.AiKnowledgeDoclingStatusBO;
+import cn.iocoder.yudao.module.ai.service.knowledge.index.bo.AiKnowledgeDoclingStatusRespBO;
 import cn.iocoder.yudao.module.ai.service.knowledge.index.parse.docling.AiKnowledgeDoclingClient.DoclingException;
 import cn.iocoder.yudao.module.ai.service.knowledge.index.parse.docling.AiKnowledgeDoclingClient.DoclingOptions;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -120,15 +121,15 @@ public class AiKnowledgeDoclingClientTest {
     }
 
     private static DoclingOptions options() {
-        return new DoclingOptions().fromFormat("pdf").includeImages(true).doOcr(true).doTableStructure(true)
-                .ocrLang(List.of("ch_sim", "en")).pdfBackend("dlparse_v4");
+        return new DoclingOptions().setFromFormat("pdf").setIncludeImages(true).setDoOcr(true).setDoTableStructure(true)
+                .setOcrLang(List.of("ch_sim", "en")).setPdfBackend("dlparse_v4");
     }
 
     // ========== 成功流程 ==========
 
     @Test
     public void testConvert_success_submitPollResult() {
-        JsonNode result = newClient().convert("a.pdf", "PDFDATA".getBytes(StandardCharsets.UTF_8), options());
+        JsonNode result = newClient().convertDocument("a.pdf", "PDFDATA".getBytes(StandardCharsets.UTF_8), options());
 
         assertEquals("# Title\ntext", result.path("document").path("md_content").asText());
         // 每个请求都带 X-Api-Key
@@ -141,7 +142,7 @@ public class AiKnowledgeDoclingClientTest {
 
     @Test
     public void testConvert_requestParams_followProtocolDefinition() {
-        newClient().convert("合同.pdf", "PDFDATA".getBytes(StandardCharsets.UTF_8), options());
+        newClient().convertDocument("合同.pdf", "PDFDATA".getBytes(StandardCharsets.UTF_8), options());
 
         String body = submittedBodies.get(0);
         // 固定输出 md + json；提取图片时 embedded；OCR 语言逐个发送；后端按部署配置
@@ -160,10 +161,10 @@ public class AiKnowledgeDoclingClientTest {
 
     @Test
     public void testConvert_imageExtractOff_placeholder_ocrOff_noLangNoBackend() {
-        DoclingOptions options = new DoclingOptions().includeImages(false).doOcr(false).doTableStructure(false)
-                .ocrLang(List.of("ch_sim"));
+        DoclingOptions options = new DoclingOptions().setIncludeImages(false).setDoOcr(false).setDoTableStructure(false)
+                .setOcrLang(List.of("ch_sim"));
 
-        newClient().convert("a.docx", "X".getBytes(StandardCharsets.UTF_8), options);
+        newClient().convertDocument("a.docx", "X".getBytes(StandardCharsets.UTF_8), options);
 
         String body = submittedBodies.get(0);
         assertTrue(body.contains("name=\"image_export_mode\"\r\n\r\nplaceholder\r\n"));
@@ -176,7 +177,7 @@ public class AiKnowledgeDoclingClientTest {
     public void testConvert_noApiKey_noHeader() {
         config.setApiKey(null);
 
-        newClient().convert("a.pdf", "X".getBytes(StandardCharsets.UTF_8), options());
+        newClient().convertDocument("a.pdf", "X".getBytes(StandardCharsets.UTF_8), options());
 
         assertEquals(List.of("null"), receivedApiKeys.get("/v1/convert/file/async"));
     }
@@ -188,9 +189,9 @@ public class AiKnowledgeDoclingClientTest {
         submitStatus = 401;
 
         DoclingException ex = assertThrows(DoclingException.class,
-                () -> newClient().convert("a.pdf", "X".getBytes(StandardCharsets.UTF_8), options()));
+                () -> newClient().convertDocument("a.pdf", "X".getBytes(StandardCharsets.UTF_8), options()));
 
-        assertEquals(DoclingException.UNAUTHORIZED, ex.getType());
+        assertEquals(AiKnowledgeDoclingFailureTypeEnum.UNAUTHORIZED, ex.getType());
         assertFalse(ex.getMessage().contains(API_KEY), "异常信息不能包含 API Key");
     }
 
@@ -199,9 +200,9 @@ public class AiKnowledgeDoclingClientTest {
         submitStatus = 503;
 
         DoclingException ex = assertThrows(DoclingException.class,
-                () -> newClient().convert("a.pdf", "X".getBytes(StandardCharsets.UTF_8), options()));
+                () -> newClient().convertDocument("a.pdf", "X".getBytes(StandardCharsets.UTF_8), options()));
 
-        assertEquals(DoclingException.SERVER_ERROR, ex.getType());
+        assertEquals(AiKnowledgeDoclingFailureTypeEnum.SERVER_ERROR, ex.getType());
         assertTrue(ex.getMessage().contains("503"));
     }
 
@@ -210,9 +211,9 @@ public class AiKnowledgeDoclingClientTest {
         pollSequence = new String[]{"started", "failure"};
 
         DoclingException ex = assertThrows(DoclingException.class,
-                () -> newClient().convert("a.pdf", "X".getBytes(StandardCharsets.UTF_8), options()));
+                () -> newClient().convertDocument("a.pdf", "X".getBytes(StandardCharsets.UTF_8), options()));
 
-        assertEquals(DoclingException.TASK_FAILED, ex.getType());
+        assertEquals(AiKnowledgeDoclingFailureTypeEnum.TASK_FAILED, ex.getType());
     }
 
     @Test
@@ -220,9 +221,9 @@ public class AiKnowledgeDoclingClientTest {
         resultBody = "{\"status\":\"failure\",\"errors\":[{\"error_message\":\"bad pdf\"}],\"document\":{}}";
 
         DoclingException ex = assertThrows(DoclingException.class,
-                () -> newClient().convert("a.pdf", "X".getBytes(StandardCharsets.UTF_8), options()));
+                () -> newClient().convertDocument("a.pdf", "X".getBytes(StandardCharsets.UTF_8), options()));
 
-        assertEquals(DoclingException.TASK_FAILED, ex.getType());
+        assertEquals(AiKnowledgeDoclingFailureTypeEnum.TASK_FAILED, ex.getType());
         assertTrue(ex.getMessage().contains("bad pdf"));
     }
 
@@ -232,9 +233,9 @@ public class AiKnowledgeDoclingClientTest {
         config.setTimeout(Duration.ofMillis(400));
 
         DoclingException ex = assertThrows(DoclingException.class,
-                () -> newClient().convert("a.pdf", "X".getBytes(StandardCharsets.UTF_8), options()));
+                () -> newClient().convertDocument("a.pdf", "X".getBytes(StandardCharsets.UTF_8), options()));
 
-        assertEquals(DoclingException.TIMEOUT, ex.getType());
+        assertEquals(AiKnowledgeDoclingFailureTypeEnum.TIMEOUT, ex.getType());
         assertTrue(ex.getMessage().contains("超时"));
     }
 
@@ -244,9 +245,9 @@ public class AiKnowledgeDoclingClientTest {
         config.setReadTimeout(Duration.ofMillis(300));
 
         DoclingException ex = assertThrows(DoclingException.class,
-                () -> newClient().convert("a.pdf", "X".getBytes(StandardCharsets.UTF_8), options()));
+                () -> newClient().convertDocument("a.pdf", "X".getBytes(StandardCharsets.UTF_8), options()));
 
-        assertEquals(DoclingException.TIMEOUT, ex.getType());
+        assertEquals(AiKnowledgeDoclingFailureTypeEnum.TIMEOUT, ex.getType());
     }
 
     @Test
@@ -254,9 +255,9 @@ public class AiKnowledgeDoclingClientTest {
         server.stop(0);
 
         DoclingException ex = assertThrows(DoclingException.class,
-                () -> newClient().convert("a.pdf", "X".getBytes(StandardCharsets.UTF_8), options()));
+                () -> newClient().convertDocument("a.pdf", "X".getBytes(StandardCharsets.UTF_8), options()));
 
-        assertEquals(DoclingException.CONNECT, ex.getType());
+        assertEquals(AiKnowledgeDoclingFailureTypeEnum.CONNECT, ex.getType());
         assertFalse(ex.getMessage().contains("127.0.0.1"), "不暴露请求地址");
     }
 
@@ -268,7 +269,7 @@ public class AiKnowledgeDoclingClientTest {
 
         Thread[] threads = new Thread[5];
         for (int i = 0; i < threads.length; i++) {
-            threads[i] = new Thread(() -> client.convert("a.pdf", "X".getBytes(StandardCharsets.UTF_8), options()));
+            threads[i] = new Thread(() -> client.convertDocument("a.pdf", "X".getBytes(StandardCharsets.UTF_8), options()));
             threads[i].start();
         }
         for (Thread thread : threads) {
@@ -283,7 +284,7 @@ public class AiKnowledgeDoclingClientTest {
 
     @Test
     public void testCheck_ok_withVersionAndMaskedKey() {
-        AiKnowledgeDoclingStatusBO status = newClient().check();
+        AiKnowledgeDoclingStatusRespBO status = newClient().checkStatus();
 
         assertTrue(status.getAvailable());
         assertEquals("1.5.0", status.getVersion());
@@ -297,27 +298,27 @@ public class AiKnowledgeDoclingClientTest {
     public void testCheck_unauthorized() {
         healthStatus = 401;
 
-        AiKnowledgeDoclingStatusBO status = newClient().check();
+        AiKnowledgeDoclingStatusRespBO status = newClient().checkStatus();
 
         assertFalse(status.getAvailable());
-        assertEquals(AiKnowledgeDoclingStatusBO.FAILURE_UNAUTHORIZED, status.getFailureType());
+        assertEquals(AiKnowledgeDoclingFailureTypeEnum.UNAUTHORIZED.getValue(), status.getFailureType());
     }
 
     @Test
     public void testCheck_notReady() {
         readyStatus = 503;
 
-        AiKnowledgeDoclingStatusBO status = newClient().check();
+        AiKnowledgeDoclingStatusRespBO status = newClient().checkStatus();
 
         assertFalse(status.getAvailable());
-        assertEquals(AiKnowledgeDoclingStatusBO.FAILURE_NOT_READY, status.getFailureType());
+        assertEquals(AiKnowledgeDoclingFailureTypeEnum.NOT_READY.getValue(), status.getFailureType());
     }
 
     @Test
     public void testCheck_readyNotSupported_stillAvailable() {
         readyStatus = 404; // 旧版本没有 /ready，跳过
 
-        AiKnowledgeDoclingStatusBO status = newClient().check();
+        AiKnowledgeDoclingStatusRespBO status = newClient().checkStatus();
 
         assertTrue(status.getAvailable());
     }
@@ -326,28 +327,36 @@ public class AiKnowledgeDoclingClientTest {
     public void testCheck_serverError() {
         healthStatus = 500;
 
-        AiKnowledgeDoclingStatusBO status = newClient().check();
+        AiKnowledgeDoclingStatusRespBO status = newClient().checkStatus();
 
         assertFalse(status.getAvailable());
-        assertEquals(AiKnowledgeDoclingStatusBO.FAILURE_SERVER_ERROR, status.getFailureType());
+        assertEquals(AiKnowledgeDoclingFailureTypeEnum.SERVER_ERROR.getValue(), status.getFailureType());
     }
 
     @Test
     public void testCheck_connectFailure() {
         server.stop(0);
 
-        AiKnowledgeDoclingStatusBO status = newClient().check();
+        AiKnowledgeDoclingStatusRespBO status = newClient().checkStatus();
 
         assertFalse(status.getAvailable());
-        assertEquals(AiKnowledgeDoclingStatusBO.FAILURE_CONNECT, status.getFailureType());
+        assertEquals(AiKnowledgeDoclingFailureTypeEnum.CONNECT.getValue(), status.getFailureType());
     }
 
     @Test
-    public void testMaskApiKey() {
-        assertNull(AiKnowledgeDoclingClient.maskApiKey(null));
-        assertNull(AiKnowledgeDoclingClient.maskApiKey(""));
-        assertEquals("abc", AiKnowledgeDoclingClient.maskApiKey("abc"));
-        assertEquals("6789", AiKnowledgeDoclingClient.maskApiKey("123456789"));
+    public void testCheck_apiKeyLast4() {
+        // 未配置：不展示
+        config.setApiKey(null);
+        assertNull(newClient().checkStatus().getApiKeyLast4());
+        assertFalse(newClient().checkStatus().getApiKeyConfigured());
+        config.setApiKey("");
+        assertNull(newClient().checkStatus().getApiKeyLast4());
+        // 不足 4 位：原样
+        config.setApiKey("abc");
+        assertEquals("abc", newClient().checkStatus().getApiKeyLast4());
+        // 超过 4 位：只取末 4 位
+        config.setApiKey("123456789");
+        assertEquals("6789", newClient().checkStatus().getApiKeyLast4());
     }
 
 }

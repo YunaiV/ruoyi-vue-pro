@@ -31,7 +31,7 @@ import static org.mockito.Mockito.*;
 
 /**
  * {@link AiKnowledgeSearchToolProvider} 的单元测试：注册条件、knowledge_ids 范围校验、top_k 上限、每条回复 3 次、
- * 按分段去重与引用编号、结果截断、失败与未命中、运行时重新授权
+ * 按分段去重与引用编号、结果结构、结果截断、失败与未命中、运行时重新授权
  *
  * @author 芋道源码
  */
@@ -190,8 +190,8 @@ public class AiKnowledgeSearchToolProviderTest {
         verify(searchService, times(2)).searchKnowledgeChunk(any());
         // 按分数合并：运维内容(0.9) 排在前面，引用编号连续
         assertTrue(result.indexOf("运维内容") < result.indexOf("产品内容"));
-        assertTrue(result.contains("<Reference id=\"1\" knowledge=\"运维手册\""));
-        assertTrue(result.contains("<Reference id=\"2\" knowledge=\"产品手册\""));
+        assertTrue(result.startsWith(AiKnowledgeSearchToolProvider.RESULT_NOTICE + "\n\n来源：\n- [1] 手册.pdf（运维手册）\n"), result);
+        assertTrue(result.contains("- [2] 手册.pdf（产品手册）\n"), result);
         assertEquals(2, collected.size());
     }
 
@@ -258,10 +258,10 @@ public class AiKnowledgeSearchToolProviderTest {
         String second = callback.call("{\"query\":\"第二次\",\"knowledge_ids\":[1]}");
 
         // 再次命中已返回过的分段：只返回编号和“已提供”，不重复内容
-        assertTrue(second.contains("<Reference id=\"1\" status=\"已提供\"/>"), second);
+        assertTrue(second.contains("- [1] 已提供"), second);
         assertFalse(second.contains("甲内容"));
         // 新分段编号连续（接着 2）
-        assertTrue(second.contains("<Reference id=\"3\" knowledge=\"产品手册\""), second);
+        assertTrue(second.contains("- [3] 手册.pdf（产品手册）\n"), second);
         assertTrue(second.contains("丙内容"));
         // 引用只登记新分段
         assertEquals(3, collected.size());
@@ -275,8 +275,8 @@ public class AiKnowledgeSearchToolProviderTest {
         // 每条回复重新注册，去重状态与引用编号重新开始
         String first = register().call("{\"query\":\"问题\",\"knowledge_ids\":[1]}");
         String again = provider.getToolCallbacks(buildContext(agent)).get(0).call("{\"query\":\"问题\",\"knowledge_ids\":[1]}");
-        assertTrue(first.contains("<Reference id=\"1\" knowledge=\"产品手册\""));
-        assertTrue(again.contains("<Reference id=\"1\" knowledge=\"产品手册\""));
+        assertTrue(first.contains("- [1] 手册.pdf（产品手册）\n"), first);
+        assertTrue(again.contains("- [1] 手册.pdf（产品手册）\n"), again);
         assertTrue(again.contains("甲内容"));
     }
 
@@ -294,13 +294,13 @@ public class AiKnowledgeSearchToolProviderTest {
     }
 
     @Test
-    public void testCall_referenceAttributesEscaped() {
+    public void testCall_documentNameKeptAsIs() {
         mockSearch(1L, item(11L, 1L, "内容", 0.9).setDocumentName("a\"<b>.pdf"));
 
         String result = register().call("{\"query\":\"问题\",\"knowledge_ids\":[\"1\"]}");
 
-        // 文档名中的引号、尖括号转义，不破坏 Reference 标签；字符串形式的编号同样可用
-        assertTrue(result.contains("document=\"a&quot;&lt;b&gt;.pdf\""), result);
+        // 结果是纯文本，文档名原样返回，不需要转义；字符串形式的编号同样可用
+        assertTrue(result.contains("- [1] a\"<b>.pdf（产品手册）\n"), result);
         assertEquals("a\"<b>.pdf", collected.get(0).documentName()); // 引用登记保留原始名称
     }
 

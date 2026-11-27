@@ -1,15 +1,20 @@
 package cn.iocoder.yudao.module.ai.framework.ai.config;
 
 import cn.iocoder.yudao.module.ai.framework.ai.core.webserch.AiWebSearchPlatformEnum;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.validation.annotation.Validated;
 
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-// TODO @AI：其它属性也要注释下；
+// TODO DONE @AI：其它属性也要注释下；对话、Midjourney、联网搜索、Elasticsearch 等原先没有注释的属性已补充
 /**
  * 芋道 AI 配置类
  *
@@ -21,6 +26,7 @@ import java.util.List;
  * @since 1.0
  */
 @ConfigurationProperties(prefix = "yudao.ai")
+@Validated
 @Data
 public class YudaoAiProperties {
 
@@ -117,6 +123,7 @@ public class YudaoAiProperties {
     /**
      * 知识库：Docling 独立解析服务、文档图片、Elasticsearch 全文检索（部署级配置，默认全部关闭）
      */
+    @Valid
     private Knowledge knowledge = new Knowledge();
 
     /**
@@ -138,16 +145,34 @@ public class YudaoAiProperties {
     @Data
     public static class Chat {
 
+        /**
+         * 是否启用
+         */
         private String enable;
         /**
          * API 地址，为空时使用各平台的默认地址（部分平台支持自定义）
          */
         private String baseUrl;
+        /**
+         * API 密钥
+         */
         private String apiKey;
 
+        /**
+         * 模型标识
+         */
         private String model;
+        /**
+         * 温度参数，用于调整生成回复的随机性和多样性程度
+         */
         private Double temperature;
+        /**
+         * 单条回复的最大 Token 数量
+         */
         private Integer maxTokens;
+        /**
+         * Top P 采样参数
+         */
         private Double topP;
 
     }
@@ -165,10 +190,22 @@ public class YudaoAiProperties {
     @Data
     public static class MidjourneyImage {
 
+        /**
+         * 是否启用
+         */
         private String enable;
+        /**
+         * API 地址
+         */
         private String baseUrl;
 
+        /**
+         * API 密钥
+         */
         private String apiKey;
+        /**
+         * 绘图结果的回调地址
+         */
         private String notifyUrl;
 
     }
@@ -176,6 +213,9 @@ public class YudaoAiProperties {
     @Data
     public static class WebSearch {
 
+        /**
+         * 是否启用
+         */
         private boolean enable;
 
         /**
@@ -183,6 +223,9 @@ public class YudaoAiProperties {
          */
         private AiWebSearchPlatformEnum platform = AiWebSearchPlatformEnum.DEEPSEEK;
 
+        /**
+         * API 密钥
+         */
         private String apiKey;
 
     }
@@ -307,7 +350,7 @@ public class YudaoAiProperties {
          * MCP 配置（地址、请求头、命令、参数、环境变量）里 ${NAME} 占位符允许引用的变量名前缀；
          * 限制前缀，避免用户通过占位符读取数据库密码等服务端其他配置
          */
-        private List<String> placeholderPrefixes = new ArrayList<>(List.of("MCP_"));
+        private List<String> placeholderPrefixes = new ArrayList<>(Arrays.asList("MCP_"));
         /**
          * 工具调用结果返回给模型的最大字符数，超出截断
          */
@@ -338,16 +381,27 @@ public class YudaoAiProperties {
     public static class Knowledge {
 
         /**
+         * 文档处理超时：处理中的文档超过该时长没有更新（例如服务重启导致任务丢失），不再视为处理中，允许重试、删除
+         *
+         * 处理流程在解析、分段、图片 OCR、向量化各阶段开始前都会刷新更新时间（心跳），所以长耗时的 Docling 解析不会被误判为丢失
+         */
+        @NotNull(message = "文档处理超时不能为空")
+        private Duration documentProcessTimeout = Duration.ofMinutes(30);
+
+        /**
          * Docling 独立解析服务
          */
+        @Valid
         private Docling docling = new Docling();
         /**
          * 文档图片
          */
+        @Valid
         private Image image = new Image();
         /**
          * Elasticsearch 全文检索
          */
+        @Valid
         private Elasticsearch elasticsearch = new Elasticsearch();
 
         @Data
@@ -360,6 +414,7 @@ public class YudaoAiProperties {
             /**
              * docling-serve 地址，开启时必填
              */
+            @NotEmpty(message = "Docling 地址不能为空")
             private String url = "http://localhost:5001";
             /**
              * API Key，可空；非空时每个请求带 X-Api-Key 头。只来自部署配置（环境变量 / Secret），不入库、不写日志、不返回前端
@@ -368,18 +423,28 @@ public class YudaoAiProperties {
             /**
              * 连接超时：所有请求建立连接
              */
+            @NotNull(message = "Docling 连接超时不能为空")
             private Duration connectTimeout = Duration.ofSeconds(5);
             /**
              * 读取超时：提交、轮询、取结果的单个请求
              */
+            @NotNull(message = "Docling 读取超时不能为空")
             private Duration readTimeout = Duration.ofSeconds(30);
+            /**
+             * 健康检查的读取超时：/health、/ready、/version
+             */
+            @NotNull(message = "Docling 健康检查读取超时不能为空")
+            private Duration healthReadTimeout = Duration.ofSeconds(3);
             /**
              * 任务总超时：从提交到取回结果
              */
+            @NotNull(message = "Docling 任务总超时不能为空")
             private Duration timeout = Duration.ofMinutes(5);
             /**
              * 同时提交给 Docling 的文档数
              */
+            @NotNull(message = "Docling 并发数不能为空")
+            @Min(value = 1, message = "Docling 并发数不能小于 1")
             private Integer concurrency = 3;
             /**
              * PDF 解析后端；为空时不传，使用所部署 docling-serve 版本的默认后端
@@ -398,10 +463,14 @@ public class YudaoAiProperties {
             /**
              * 单份文档保存图片数上限
              */
+            @NotNull(message = "文档图片数上限不能为空")
+            @Min(value = 1, message = "文档图片数上限不能小于 1")
             private Integer maxCount = 100;
             /**
              * 单张图片最大字节数，默认 10 MB
              */
+            @NotNull(message = "单张图片最大字节数不能为空")
+            @Min(value = 1, message = "单张图片最大字节数不能小于 1")
             private Long maxBytes = 10L * 1024 * 1024;
 
         }
@@ -416,20 +485,47 @@ public class YudaoAiProperties {
             /**
              * ES 地址，多个用逗号分隔，仅使用第一个可达的
              */
+            @NotEmpty(message = "Elasticsearch 地址不能为空")
             private String uris = "http://127.0.0.1:9200";
+            /**
+             * 用户名，可空；非空时使用 Basic 认证
+             */
             private String username;
+            /**
+             * 密码
+             */
             private String password;
             /**
              * 索引名前缀；实际索引为 {indexPrefix}_chunk，全部知识库共用一个索引，按 tenant_id + knowledge_id 过滤隔离
              */
+            @NotEmpty(message = "Elasticsearch 索引名前缀不能为空")
             private String indexPrefix = "yudao_ai_knowledge";
             /**
              * 分词器：AUTO 优先 ik（已安装 analysis-ik 插件时）否则 standard；也可强制 IK、STANDARD
              */
+            @NotEmpty(message = "Elasticsearch 分词器不能为空")
             private String analyzer = "AUTO";
+            /**
+             * 连接超时
+             */
+            @NotNull(message = "Elasticsearch 连接超时不能为空")
             private Duration connectTimeout = Duration.ofSeconds(3);
+            /**
+             * 读取超时：单个请求
+             */
+            @NotNull(message = "Elasticsearch 读取超时不能为空")
             private Duration readTimeout = Duration.ofSeconds(10);
+            /**
+             * 创建索引时的主分片数
+             */
+            @NotNull(message = "Elasticsearch 主分片数不能为空")
+            @Min(value = 1, message = "Elasticsearch 主分片数不能小于 1")
             private Integer shards = 1;
+            /**
+             * 创建索引时的副本数
+             */
+            @NotNull(message = "Elasticsearch 副本数不能为空")
+            @Min(value = 0, message = "Elasticsearch 副本数不能小于 0")
             private Integer replicas = 0;
 
         }

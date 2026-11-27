@@ -15,6 +15,7 @@ import cn.iocoder.yudao.module.ai.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai.service.knowledge.index.AiKnowledgeKeywordIndexer;
 import cn.iocoder.yudao.module.ai.service.knowledge.search.AiKnowledgeSearchServiceImpl;
 import cn.iocoder.yudao.module.ai.service.knowledge.search.bo.AiKnowledgeChunkSearchReqBO;
+import cn.iocoder.yudao.module.ai.service.knowledge.search.rerank.AiKnowledgeRerankClient;
 import cn.iocoder.yudao.module.ai.service.model.AiModelProviderService;
 import cn.iocoder.yudao.module.ai.service.model.AiModelService;
 import jakarta.annotation.Resource;
@@ -32,6 +33,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -39,6 +41,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.when;
 
 /**
@@ -48,7 +51,7 @@ import static org.mockito.Mockito.when;
  * @author 芋道源码
  */
 @Import({AiKnowledgeChunkServiceImpl.class, AiKnowledgeSearchServiceImpl.class, AiKnowledgeKeywordIndexer.class,
-        YudaoAiProperties.class})
+        AiKnowledgeRerankClient.class, YudaoAiProperties.class})
 public class AiKnowledgeVectorFlowTest extends BaseDbUnitTest {
 
     @Resource
@@ -70,6 +73,8 @@ public class AiKnowledgeVectorFlowTest extends BaseDbUnitTest {
     private AiKnowledgeDocumentImageService documentImageService;
     @MockitoBean
     private TokenCountEstimator tokenCountEstimator;
+    @MockitoBean
+    private AiKnowledgeDocumentService documentService;
 
     private AiKnowledgeDO knowledge1;
     private AiKnowledgeDO knowledge2;
@@ -81,6 +86,15 @@ public class AiKnowledgeVectorFlowTest extends BaseDbUnitTest {
         VectorStore vectorStore = SimpleVectorStore.builder(new FakeEmbeddingModel()).build();
         when(modelService.getOrCreateVectorStore(eq(10L), anyMap())).thenReturn(vectorStore);
         when(tokenCountEstimator.estimate(anyString())).thenReturn(5);
+        // 文档 Service 委托给真实 Mapper：检索读写的仍是 H2 里的数据
+        when(documentService.getKnowledgeDocumentList(any())).thenAnswer(invocation -> {
+            Collection<Long> ids = invocation.getArgument(0);
+            return ids.isEmpty() ? new ArrayList<>() : documentMapper.selectByIds(ids);
+        });
+        doAnswer(invocation -> {
+            documentMapper.updateRetrievalCountIncrByIds(invocation.getArgument(0));
+            return null;
+        }).when(documentService).updateKnowledgeDocumentRetrievalCountIncr(any());
 
         knowledge1 = new AiKnowledgeDO().setId(1L).setName("库1").setEmbeddingModelId(10L).setRetrievalMode("VECTOR")
                 .setSearchConfig(new AiKnowledgeDO.SearchConfig().setTopK(3));
@@ -104,8 +118,8 @@ public class AiKnowledgeVectorFlowTest extends BaseDbUnitTest {
     }
 
     private List<AiKnowledgeChunkDO> index(AiKnowledgeDO knowledge, AiKnowledgeDocumentDO document, String... contents) {
-        List<AiKnowledgeChunkDO> chunks = chunkService.createChunks(document, List.of(contents), AiKnowledgeChunkSourceEnum.TEXT.getValue());
-        chunkService.indexChunks(knowledge, chunks);
+        List<AiKnowledgeChunkDO> chunks = chunkService.createKnowledgeChunkList(document, List.of(contents), AiKnowledgeChunkSourceEnum.TEXT.getValue());
+        chunkService.indexKnowledgeChunkList(knowledge, chunks);
         return chunks;
     }
 

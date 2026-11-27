@@ -167,16 +167,6 @@ public interface AiKnowledgeService {
     void rebuildKnowledgeKeywordIndex(Long id);
 
     /**
-     * 获得引用指定模型的知识库数量：嵌入模型、重排模型、文字识别模型任一命中
-     *
-     * @param modelId 模型编号
-     * @return 知识库数量
-     */
-    Long getKnowledgeCountByModelId(Long modelId);
-
-    // TODO DONE @AI：如果这里作为入口？我在想，是不是应该 search、index 不要暴露给其它逻辑，而是由于 AiKnowledgeService 统一包装封装，给 controller、其它 service 调用；（先讨论）；已确认不做统一包装：召回直连 AiKnowledgeSearchService，分段预览直连 AiKnowledgeDocumentIndexService，全文索引维护由知识库、分段 Service 内部直接使用 AiKnowledgeKeywordIndexer；整库重建仍以这里为业务入口。
-    // TODO @AI：这个是不是放到【同步】后面噢？
-    /**
      * 【异步】重建知识库的全文索引
      *
      * @param id 知识库编号
@@ -185,5 +175,13 @@ public interface AiKnowledgeService {
     default void rebuildKnowledgeKeywordIndexAsync(Long id) {
         rebuildKnowledgeKeywordIndex(id);
     }
+
+    /**
+     * 获得引用指定模型的知识库数量：嵌入模型、重排模型、文字识别模型任一命中
+     *
+     * @param modelId 模型编号
+     * @return 知识库数量
+     */
+    Long getKnowledgeCountByModelId(Long modelId);
 
 }

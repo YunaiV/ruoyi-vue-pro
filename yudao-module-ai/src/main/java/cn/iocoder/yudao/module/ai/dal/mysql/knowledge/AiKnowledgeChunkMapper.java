@@ -1,8 +1,6 @@
 package cn.iocoder.yudao.module.ai.dal.mysql.knowledge;
 
-import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.module.ai.controller.admin.knowledge.vo.chunk.AiKnowledgeChunkPageReqVO;
@@ -11,7 +9,6 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
 import java.util.Collection;
-import java.util.Collections;
 import java.util.List;
 
 /**
@@ -33,10 +30,7 @@ public interface AiKnowledgeChunkMapper extends BaseMapperX<AiKnowledgeChunkDO> 
     }
 
     default List<AiKnowledgeChunkDO> selectListByVectorIds(Collection<String> vectorIds) {
-        // TODO @AI：mapper 不做这个判断，交给 service 噢；
-        if (CollUtil.isEmpty(vectorIds)) {
-            return Collections.emptyList();
-        }
+        // TODO DONE @AI：mapper 不做这个判断，交给 service 噢；已去掉，调用方在向量无命中时已提前返回
         return selectList(new LambdaQueryWrapperX<AiKnowledgeChunkDO>()
                 .in(AiKnowledgeChunkDO::getVectorId, vectorIds)
                 .orderByDesc(AiKnowledgeChunkDO::getId));
@@ -53,13 +47,7 @@ public interface AiKnowledgeChunkMapper extends BaseMapperX<AiKnowledgeChunkDO> 
         return selectList(AiKnowledgeChunkDO::getKnowledgeId, knowledgeId);
     }
 
-
-    // TODO @AI：不用；就是完整查询。。。不会有性能的问题哈；（本身不是高概率的情况；）
-    default List<Long> selectIdListByKnowledgeId(Long knowledgeId) {
-        return CollectionUtils.convertList(selectList(new LambdaQueryWrapperX<AiKnowledgeChunkDO>()
-                .select(AiKnowledgeChunkDO::getId)
-                .eq(AiKnowledgeChunkDO::getKnowledgeId, knowledgeId)), AiKnowledgeChunkDO::getId);
-    }
+    // TODO DONE @AI：不用；就是完整查询。。。不会有性能的问题哈；（本身不是高概率的情况；）只查编号的 selectIdListByKnowledgeId 已无调用方，已删除，统一用上面的完整查询
 
     default List<AiKnowledgeChunkDO> selectListByKnowledgeIdAndStatus(Long knowledgeId, Integer status) {
         return selectList(AiKnowledgeChunkDO::getKnowledgeId, knowledgeId,
@@ -93,13 +81,8 @@ public interface AiKnowledgeChunkMapper extends BaseMapperX<AiKnowledgeChunkDO> 
     }
 
     default void updateRetrievalCountIncrByIds(Collection<Long> ids) {
-        // TODO @AI：mapper 不做这个判断，交给 service 噢；
-        if (CollUtil.isEmpty(ids)) {
-            return;
-        }
-        // TODO @AI：incr 噢；
         update(new LambdaUpdateWrapper<AiKnowledgeChunkDO>()
-                .setSql(" retrieval_count = retrieval_count + 1")
+                .setIncrBy(AiKnowledgeChunkDO::getRetrievalCount, 1)
                 .in(AiKnowledgeChunkDO::getId, ids));
     }
 

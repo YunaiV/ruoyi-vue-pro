@@ -17,7 +17,7 @@ import java.util.regex.PatternSyntaxException;
  *
  * @author 芋道源码
  */
-public class RegexChunkSplitter {
+public class AiKnowledgeRegexChunkSplitter {
 
     /**
      * 正则最大长度
@@ -60,8 +60,9 @@ public class RegexChunkSplitter {
      * @param regex 正则，需先通过 {@link #validate(String)}
      * @return 分段；超过 {@link #MAX_PIECE_COUNT} 段抛出 {@link IllegalArgumentException}
      */
-    // TODO @AI：方法内注释；
+    // TODO DONE @AI：方法内注释；
     public static List<String> split(String text, String regex) {
+        // 1. 校验正则
         String error = validate(regex);
         if (error != null) {
             throw new IllegalArgumentException(error);
@@ -70,6 +71,7 @@ public class RegexChunkSplitter {
         if (StrUtil.isEmpty(text)) {
             return pieces;
         }
+        // 2. 每次匹配的位置作为新段的开头
         Matcher matcher = PatternPool.get(regex).matcher(text);
         int start = 0;
         while (matcher.find()) {
@@ -81,6 +83,7 @@ public class RegexChunkSplitter {
                 start = matcher.start();
             }
         }
+        // 3. 最后一段
         addPiece(pieces, text.substring(start));
         return pieces;
     }
@@ -93,7 +96,7 @@ public class RegexChunkSplitter {
         if (pieces.size() >= MAX_PIECE_COUNT) {
             throw new IllegalArgumentException("按该正则切出的段数超过 " + MAX_PIECE_COUNT + " 段，请调整正则");
         }
-        pieces.add(piece.strip());
+        pieces.add(StrUtil.trim(piece));
     }
 
 }

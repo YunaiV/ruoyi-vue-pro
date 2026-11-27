@@ -12,6 +12,7 @@ import cn.iocoder.yudao.module.ai.dal.mysql.knowledge.AiKnowledgeChunkMapper;
 import cn.iocoder.yudao.module.ai.dal.mysql.knowledge.AiKnowledgeDocumentMapper;
 import cn.iocoder.yudao.module.ai.dal.mysql.knowledge.AiKnowledgeMapper;
 import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeChunkSourceEnum;
+import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeDoclingFailureTypeEnum;
 import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeParseEngineEnum;
 import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeProcessStatusEnum;
 import cn.iocoder.yudao.module.ai.framework.ai.config.YudaoAiProperties;
@@ -19,13 +20,13 @@ import cn.iocoder.yudao.module.ai.service.knowledge.AiKnowledgeChunkService;
 import cn.iocoder.yudao.module.ai.service.knowledge.AiKnowledgeDocumentImageService;
 import cn.iocoder.yudao.module.ai.service.knowledge.AiKnowledgeDocumentService;
 import cn.iocoder.yudao.module.ai.service.knowledge.AiKnowledgeService;
-import cn.iocoder.yudao.module.ai.service.knowledge.index.bo.AiKnowledgeChunkSplitResultBO;
-import cn.iocoder.yudao.module.ai.service.knowledge.index.bo.AiKnowledgeDoclingStatusBO;
-import cn.iocoder.yudao.module.ai.service.knowledge.index.bo.AiKnowledgeImageChunkBO;
-import cn.iocoder.yudao.module.ai.service.knowledge.index.bo.AiKnowledgeParseResultBO;
+import cn.iocoder.yudao.module.ai.service.knowledge.index.bo.AiKnowledgeChunkSplitRespBO;
+import cn.iocoder.yudao.module.ai.service.knowledge.index.bo.AiKnowledgeDoclingStatusRespBO;
+import cn.iocoder.yudao.module.ai.service.knowledge.index.bo.AiKnowledgeImageChunkRespBO;
+import cn.iocoder.yudao.module.ai.service.knowledge.index.bo.AiKnowledgeDocumentParseRespBO;
 import cn.iocoder.yudao.module.ai.service.knowledge.index.parse.AiKnowledgeParseCache;
 import cn.iocoder.yudao.module.ai.service.knowledge.index.splitter.AiKnowledgeChunkSplitter;
-import cn.iocoder.yudao.module.ai.service.knowledge.index.splitter.SmartChunkSplitter;
+import cn.iocoder.yudao.module.ai.service.knowledge.index.splitter.AiKnowledgeSmartChunkSplitter;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import jakarta.annotation.Resource;
@@ -110,7 +111,7 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
         knowledgeMapper.insert(knowledge);
         when(tokenCountEstimator.estimate(anyString0())).thenReturn(10);
         // 创建分段：按内容生成带编号的分段
-        when(chunkService.createChunks(any(), anyList(), any())).thenAnswer(invocation -> {
+        when(chunkService.createKnowledgeChunkList(any(), anyList(), any())).thenAnswer(invocation -> {
             List<String> contents = invocation.getArgument(1);
             Integer source = invocation.getArgument(2);
             List<AiKnowledgeChunkDO> chunks = new ArrayList<>();
@@ -121,10 +122,10 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
         });
         when(chunkSplitter.split(any(), any())).thenAnswer(invocation -> {
             String content = invocation.getArgument(1);
-            return new AiKnowledgeChunkSplitResultBO().setChunks(List.of(content.split("\n"))).setOverlapTokens(50)
+            return new AiKnowledgeChunkSplitRespBO().setChunks(List.of(content.split("\n"))).setOverlapTokens(50)
                     .setSplitter("semantic");
         });
-        when(documentImageService.saveImages(any(), any(), any())).thenReturn(new ArrayList<>());
+        when(documentImageService.saveKnowledgeDocumentImageList(any(), any(), any())).thenReturn(new ArrayList<>());
     }
 
     private static String anyString0() {
@@ -140,8 +141,8 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
         return document;
     }
 
-    private static AiKnowledgeParseResultBO parseResult(String content) {
-        return new AiKnowledgeParseResultBO().setContent(content).setMdContent("# " + content).setPageCount(2)
+    private static AiKnowledgeDocumentParseRespBO parseResult(String content) {
+        return new AiKnowledgeDocumentParseRespBO().setContent(content).setMdContent("# " + content).setPageCount(2)
                 .setElementCount(5).setTableCount(1).setParseSnapshot(Map.of("engine", 1))
                 .setEngineMetadata(Map.of("k", "v"));
     }
@@ -153,9 +154,9 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
         AiKnowledgeDocumentDO document = insertDocument(null, AiKnowledgeProcessStatusEnum.PENDING.getValue(), null);
         when(parseCache.parse(any(), any(), anyBoolean(), any())).thenReturn(parseResult("第一段\n第二段"));
         AiKnowledgeDocumentImageDO image = new AiKnowledgeDocumentImageDO().setId(7L);
-        when(documentImageService.saveImages(any(), any(), any())).thenReturn(new ArrayList<>(List.of(image)));
-        when(documentImageService.buildImageChunks(any(), any())).thenReturn(List.of(
-                new AiKnowledgeImageChunkBO().setImageId(7L).setContent("图 1 流程图")));
+        when(documentImageService.saveKnowledgeDocumentImageList(any(), any(), any())).thenReturn(new ArrayList<>(List.of(image)));
+        when(documentImageService.buildKnowledgeDocumentImageChunkList(any(), any())).thenReturn(List.of(
+                new AiKnowledgeImageChunkRespBO().setImageId(7L).setContent("图 1 流程图")));
 
         processService.process(document.getId(), true);
 
@@ -180,11 +181,11 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
         assertEquals(50, done.getChunkOverlapTokens());
         // 先清理旧分段 → 文本分段 → 图片分段（绑定）→ 向量化 + 索引
         verify(chunkService).deleteKnowledgeChunkByDocumentId(document.getId());
-        verify(chunkService).createChunks(any(), eq(List.of("第一段", "第二段")), eq(AiKnowledgeChunkSourceEnum.TEXT.getValue()));
-        verify(chunkService).createChunks(any(), eq(List.of("图 1 流程图")), eq(AiKnowledgeChunkSourceEnum.IMAGE.getValue()));
-        verify(documentImageService).bindChunk(eq(7L), any());
+        verify(chunkService).createKnowledgeChunkList(any(), eq(List.of("第一段", "第二段")), eq(AiKnowledgeChunkSourceEnum.TEXT.getValue()));
+        verify(chunkService).createKnowledgeChunkList(any(), eq(List.of("图 1 流程图")), eq(AiKnowledgeChunkSourceEnum.IMAGE.getValue()));
+        verify(documentImageService).updateKnowledgeDocumentImageChunkId(eq(7L), any());
         ArgumentCaptor<List<AiKnowledgeChunkDO>> indexed = ArgumentCaptor.forClass(List.class);
-        verify(chunkService).indexChunks(any(), indexed.capture());
+        verify(chunkService).indexKnowledgeChunkList(any(), indexed.capture());
         assertEquals(3, indexed.getValue().size());
     }
 
@@ -196,7 +197,7 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
             seen.add(documentMapper.selectById(document.getId()).getProcessStatus()); // 解析中
             return parseResult("内容");
         });
-        when(chunkService.createChunks(any(), anyList(), any())).thenAnswer(invocation -> {
+        when(chunkService.createKnowledgeChunkList(any(), anyList(), any())).thenAnswer(invocation -> {
             seen.add(documentMapper.selectById(document.getId()).getProcessStatus()); // 处理中
             return new ArrayList<>();
         });
@@ -211,12 +212,12 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testProcess_rechunkOnly_doesNotParse() {
         AiKnowledgeDocumentDO document = insertDocument("已有正文", AiKnowledgeProcessStatusEnum.PENDING.getValue(), null);
-        when(documentImageService.getImageListByDocumentId(document.getId())).thenReturn(new ArrayList<>());
+        when(documentImageService.getKnowledgeDocumentImageListByDocumentId(document.getId())).thenReturn(new ArrayList<>());
 
         processService.process(document.getId(), false);
 
         verify(parseCache, never()).parse(any(), any(), anyBoolean(), any());
-        verify(documentImageService, never()).saveImages(any(), any(), any());
+        verify(documentImageService, never()).saveKnowledgeDocumentImageList(any(), any(), any());
         verify(chunkSplitter).split(any(), eq("已有正文"));
         AiKnowledgeDocumentDO done = documentMapper.selectById(document.getId());
         assertEquals(AiKnowledgeProcessStatusEnum.COMPLETED.getValue(), done.getProcessStatus());
@@ -259,7 +260,7 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
         assertEquals("文件下载失败!", failed.getProcessErrorMessage()); // 业务异常的可展示消息
         assertNotNull(failed.getProcessDuration());
         verify(chunkService, atLeastOnce()).deleteKnowledgeChunkByDocumentId(document.getId()); // 清理半成品
-        verify(chunkService, never()).indexChunks(any(), any());
+        verify(chunkService, never()).indexKnowledgeChunkList(any(), any());
     }
 
     @Test
@@ -283,7 +284,7 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testProcess_emptyContentFails() {
         AiKnowledgeDocumentDO document = insertDocument(null, AiKnowledgeProcessStatusEnum.PENDING.getValue(), null);
-        when(parseCache.parse(any(), any(), anyBoolean(), any())).thenReturn(new AiKnowledgeParseResultBO().setContent("  "));
+        when(parseCache.parse(any(), any(), anyBoolean(), any())).thenReturn(new AiKnowledgeDocumentParseRespBO().setContent("  "));
 
         processService.process(document.getId(), true);
 
@@ -303,7 +304,7 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
         AiKnowledgeDocumentDO failed = documentMapper.selectById(document.getId());
         assertEquals(AiKnowledgeProcessStatusEnum.FAILED.getValue(), failed.getProcessStatus());
         assertTrue(failed.getProcessErrorMessage().contains("智能分段失败"));
-        verify(chunkService, never()).createChunks(any(), anyList(), any()); // 不静默回退
+        verify(chunkService, never()).createKnowledgeChunkList(any(), anyList(), any()); // 不静默回退
     }
 
     @Test
@@ -346,9 +347,10 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testSplitContent_preview() {
         when(knowledgeService.validateKnowledgeExists(knowledge.getId())).thenReturn(knowledge);
-        when(parseCache.parse(eq(knowledge), any(), eq(true), any())).thenReturn(new AiKnowledgeParseResultBO().setContent("甲乙丙"));
-        when(chunkSplitter.split(any(), eq("甲乙丙"))).thenReturn(
-                new AiKnowledgeChunkSplitResultBO().setChunks(List.of("甲", "乙丙")));
+        when(parseCache.parse(eq(knowledge), any(), eq(true), any())).thenReturn(new AiKnowledgeDocumentParseRespBO().setContent("甲乙丙"));
+        // setUp 已给 split 打了按行分段的桩，这里用 doReturn 覆盖，避免打桩时触发它
+        doReturn(new AiKnowledgeChunkSplitRespBO().setChunks(List.of("甲", "乙丙")))
+                .when(chunkSplitter).split(any(), eq("甲乙丙"));
         AiKnowledgeChunkSplitReqVO reqVO = new AiKnowledgeChunkSplitReqVO();
         reqVO.setKnowledgeId(knowledge.getId());
         reqVO.setUrl("https://x/a.txt");
@@ -373,7 +375,7 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
     public void testEstimateSplitModelCalls_smartUsesSplitterEstimateWithoutCallingModel() {
         String content = "这是一句话。".repeat(3000);
         when(knowledgeService.validateKnowledgeExists(knowledge.getId())).thenReturn(knowledge);
-        when(parseCache.parse(eq(knowledge), any(), eq(true), any())).thenReturn(new AiKnowledgeParseResultBO().setContent(content));
+        when(parseCache.parse(eq(knowledge), any(), eq(true), any())).thenReturn(new AiKnowledgeDocumentParseRespBO().setContent(content));
         AiKnowledgeChunkSplitReqVO reqVO = new AiKnowledgeChunkSplitReqVO();
         reqVO.setKnowledgeId(knowledge.getId());
         reqVO.setUrl("https://x/a.txt");
@@ -383,7 +385,7 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
 
         int calls = processService.estimateSplitModelCalls(reqVO);
 
-        assertEquals(SmartChunkSplitter.estimateCalls(content), calls);
+        assertEquals(AiKnowledgeSmartChunkSplitter.estimateCalls(content), calls);
         assertTrue(calls >= 1);
         verify(chunkSplitter, never()).split(any(), anyString()); // 只估算，不分段、不调用模型
     }
@@ -531,7 +533,7 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
 
         @Test
         public void testParse_builtin_defaultConfig() {
-            AiKnowledgeParseResultBO result = service.doParseDocument(knowledge(null, null), document("a.txt"));
+            AiKnowledgeDocumentParseRespBO result = service.doParseDocument(knowledge(null, null), document("a.txt"));
 
             assertTrue(result.getContent().contains("第一段正文"));
             assertNull(result.getMdContent());
@@ -551,7 +553,7 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
         public void testParse_builtin_markdownSource_keepsOriginalMarkdown() {
             fileBytes = "\uFEFF# 标题\n\n- 列表项 **加粗**\n".getBytes(StandardCharsets.UTF_8);
 
-            AiKnowledgeParseResultBO result = service.doParseDocument(knowledge(null, null), document("a.md"));
+            AiKnowledgeDocumentParseRespBO result = service.doParseDocument(knowledge(null, null), document("a.md"));
 
             // Markdown 源文件：Markdown 页签用原文（去掉 BOM），不是 Tika 抽取的纯文本
             assertEquals("# 标题\n\n- 列表项 **加粗**\n", result.getMdContent());
@@ -563,7 +565,7 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
             AiKnowledgeDO.ParseConfig config = new AiKnowledgeDO.ParseConfig().setOcrEnabled(true)
                     .setTableStructureEnabled(true).setImageOcrEnabled(true);
 
-            AiKnowledgeParseResultBO result = service.doParseDocument(knowledge(1, config), document("a.txt"));
+            AiKnowledgeDocumentParseRespBO result = service.doParseDocument(knowledge(1, config), document("a.txt"));
 
             assertEquals(false, result.getParseSnapshot().get("ocrEnabled"), "快照记录实际生效值：内置解析不支持扫描页 OCR");
             assertEquals(false, result.getParseSnapshot().get("tableStructureEnabled"));
@@ -595,7 +597,7 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
             AiKnowledgeDO.ParseConfig config = new AiKnowledgeDO.ParseConfig().setImageOcrEnabled(true);
             properties.getKnowledge().getDocling().setPdfBackend(null);
 
-            AiKnowledgeParseResultBO result = service.doParseDocument(knowledge(2, config), document("a.pdf"));
+            AiKnowledgeDocumentParseRespBO result = service.doParseDocument(knowledge(2, config), document("a.pdf"));
 
             assertEquals("# 标题\n\n正文", result.getMdContent());
             assertEquals(2, result.getPageCount());
@@ -628,7 +630,7 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
         public void testParse_docling_pdfBackendFromDeployConfig() {
             properties.getKnowledge().getDocling().setPdfBackend("dlparse_v4");
 
-            AiKnowledgeParseResultBO result = service.doParseDocument(knowledge(2, null), document("a.pdf"));
+            AiKnowledgeDocumentParseRespBO result = service.doParseDocument(knowledge(2, null), document("a.pdf"));
 
             assertEquals("dlparse_v4", result.getParseSnapshot().get("pdfBackend"));
             assertTrue(doclingSubmits.get(0).contains("name=\"pdf_backend\"\r\n\r\ndlparse_v4\r\n"));
@@ -638,7 +640,7 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
         public void testParse_docling_imageLimitsTrimAndCountSkipped() {
             properties.getKnowledge().getImage().setMaxCount(1);
 
-            AiKnowledgeParseResultBO result = service.doParseDocument(knowledge(2, null), document("a.pdf"));
+            AiKnowledgeDocumentParseRespBO result = service.doParseDocument(knowledge(2, null), document("a.pdf"));
 
             assertEquals(1, result.getImages().size());
             assertEquals(1, result.getParseSnapshot().get("imageSkippedCount"));
@@ -649,7 +651,7 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
         public void testParse_docling_imageBytesLimit() {
             properties.getKnowledge().getImage().setMaxBytes(3L);
 
-            AiKnowledgeParseResultBO result = service.doParseDocument(knowledge(2, null), document("a.pdf"));
+            AiKnowledgeDocumentParseRespBO result = service.doParseDocument(knowledge(2, null), document("a.pdf"));
 
             assertTrue(result.getImages().isEmpty());
             assertEquals(2, result.getParseSnapshot().get("imageSkippedCount"));
@@ -660,7 +662,7 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
             AiKnowledgeDO.ParseConfig config = new AiKnowledgeDO.ParseConfig().setImageExtractEnabled(false)
                     .setOcrEnabled(false).setTableStructureEnabled(false);
 
-            AiKnowledgeParseResultBO result = service.doParseDocument(knowledge(2, config), document("a.pdf"));
+            AiKnowledgeDocumentParseRespBO result = service.doParseDocument(knowledge(2, config), document("a.pdf"));
 
             assertTrue(result.getImages().isEmpty());
             assertEquals("placeholder", result.getParseSnapshot().get("imageExportMode"));
@@ -675,7 +677,7 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
 
         @Test
         public void testParse_docling_unsupportedType_fallsBackToBuiltin() {
-            AiKnowledgeParseResultBO result = service.doParseDocument(knowledge(2, null), document("notes.txt"));
+            AiKnowledgeDocumentParseRespBO result = service.doParseDocument(knowledge(2, null), document("notes.txt"));
 
             assertEquals(AiKnowledgeParseEngineEnum.BUILTIN.getValue(), result.getParseSnapshot().get("engine"), "快照记录实际使用的引擎");
             assertTrue(doclingSubmits.isEmpty());
@@ -713,7 +715,7 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
 
         @Test
         public void testCheckDocling_andAvailabilityCache() {
-            AiKnowledgeDoclingStatusBO status = service.checkDocling();
+            AiKnowledgeDoclingStatusRespBO status = service.checkDocling();
 
             assertTrue(status.getAvailable());
             assertEquals("1.5.0", status.getVersion());
@@ -730,11 +732,11 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
         public void testCheckDocling_disabled() {
             properties.getKnowledge().getDocling().setEnabled(false);
 
-            AiKnowledgeDoclingStatusBO status = service.checkDocling();
+            AiKnowledgeDoclingStatusRespBO status = service.checkDocling();
 
             assertFalse(status.getEnabled());
             assertFalse(status.getAvailable());
-            assertEquals(AiKnowledgeDoclingStatusBO.FAILURE_DISABLED, status.getFailureType());
+            assertEquals(AiKnowledgeDoclingFailureTypeEnum.DISABLED.getValue(), status.getFailureType());
             assertFalse(service.isDoclingAvailable());
         }
 
@@ -771,7 +773,7 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
             doclingHealthDelayMillis = 300;
             ExecutorService executor = Executors.newFixedThreadPool(3);
             CountDownLatch start = new CountDownLatch(1);
-            List<CompletableFuture<AiKnowledgeDoclingStatusBO>> futures = new ArrayList<>();
+            List<CompletableFuture<AiKnowledgeDoclingStatusRespBO>> futures = new ArrayList<>();
             for (int i = 0; i < 3; i++) {
                 futures.add(CompletableFuture.supplyAsync(() -> {
                     try {
