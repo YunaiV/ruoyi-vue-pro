@@ -773,7 +773,7 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         // 设计器仍能列出字段（上游跟进 UP-35）；数据行不补任何内容
         List<String> columns = new ArrayList<>();
         PageResult<JSONObject> result = execute(null, testReqVO.getType(), testReqVO.getSourceCode(), testReqVO.getQuery(),
-                testReqVO.getParams(), testReqVO.getTransforms(), null, true, columns);
+                testReqVO.getParams(), testReqVO.getTransforms(), null, true, false, columns);
         return new AjDataSetTestRespVO().setList(result.getList()).setTotal(result.getTotal())
                 .setColumns(columns.isEmpty() ? null : columns);
     }
@@ -787,6 +787,20 @@ public class AjDataSetServiceImpl implements AjDataSetService {
 
     @Override
     public PageResult<JSONObject> getDataSetDataPage(String setCode, Map<String, Object> contextData) {
+        return getDataSetDataPage(setCode, contextData, false);
+    }
+
+    @Override
+    public PageResult<JSONObject> getDataSetDataPageWithTotal(String setCode, Map<String, Object> contextData) {
+        return getDataSetDataPage(setCode, contextData, true);
+    }
+
+    /**
+     * 按数据集编码取数
+     *
+     * @param totalRequired 是否要求分页且有真实总数，见 {@link #getDataSetDataPageWithTotal(String, Map)}
+     */
+    private PageResult<JSONObject> getDataSetDataPage(String setCode, Map<String, Object> contextData, boolean totalRequired) {
         if (StrUtil.isBlank(setCode)) {
             return PageResult.empty();
         }
@@ -806,7 +820,8 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         if (AjShareSecurityUtils.isShareExecution()) {
             filterShareContext(context, params);
         }
-        return execute(setCode, dataSet.getType(), dataSet.getSourceCode(), dataSet.getQuery(), params, transforms, context, false, null);
+        return execute(setCode, dataSet.getType(), dataSet.getSourceCode(), dataSet.getQuery(), params, transforms, context,
+                false, totalRequired, null);
     }
 
     /**
@@ -833,11 +848,13 @@ public class AjDataSetServiceImpl implements AjDataSetService {
      * @param transforms  数据转换，已按执行顺序排列；按执行阶段分为前置处理、后置转换
      * @param preview     是否测试预览：参数值取示例值（同源 testTransform），不使用调用方传入的参数
      * @param contextData 查询参数；preview 为 true 时忽略
+     * @param totalRequired 是否要求分页且有真实总数，见 {@link #getDataSetDataPageWithTotal(String, Map)}
      * @param columns     不为 null 时，关系型数据源写入结果集的列名，见 {@link AjDataSourceQuery#getColumns()}
      */
     private PageResult<JSONObject> execute(String setCode, String setType, String sourceCode, String query,
                                            List<AjDataSetSaveReqVO.Param> params, List<AjDataSetSaveReqVO.Transform> transforms,
-                                           Map<String, Object> contextData, boolean preview, List<String> columns) {
+                                           Map<String, Object> contextData, boolean preview, boolean totalRequired,
+                                           List<String> columns) {
         validateSetType(StrUtil.blankToDefault(setType, AjDataSetTypeEnum.SQL.getType()));
         // 1.1 数据源：HTTP 数据集不需要数据源，其余按数据源类型执行
         boolean http = AjDataSetTypeEnum.HTTP.getType().equals(setType);
@@ -845,6 +862,10 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         AjDataSourceTypeEnum type = http ? null : AjDataSourceTypeEnum.of(dataSource.getType());
         if (!http && type == null) {
             throw exception(AJ_DATA_SOURCE_TYPE_NOT_SUPPORTED, dataSource.getType());
+        }
+        // 1.1.1 要求真实总数时：HTTP 数据集、HTTP 数据源不支持分页；Elasticsearch SQL 分页时 total 恒为 0，同样不支持
+        if (totalRequired && (http || type.isHttp())) {
+            throw exception(AJ_DATA_SET_PAGE_NOT_SUPPORTED, http ? AjDataSetTypeEnum.HTTP.getType() : type.getType());
         }
         // 1.2 查询参数：预览时没有调用方参数，取示例值。登录用户变量只用于关系型数据源的 SQL 绑定，以服务端为准，
         // 覆盖请求里同名的参数；HTTP、Elasticsearch SQL 的请求发往配置的外部服务，不写入登录身份，同名参数照旧按请求参数替换
@@ -864,6 +885,10 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         AjDataSourceQuery dataSourceQuery = new AjDataSourceQuery().setQuery(query).setParams(context)
                 .setRawParams(rawContext).setFragmentNames(fragmentNames).setServerParamNames(LOGIN_PARAM_NAMES)
                 .setColumns(columns);
+        // 要求真实总数时必须分页：前置处理之后 pageNo、pageSize 仍须同时存在，否则执行器按全部数据返回、total 为 0
+        if (totalRequired && !dataSourceQuery.containsPage()) {
+            throw exception(AJ_DATA_SET_PAGE_INVALID, AjDataSourceQuery.PAGE_NO + "、" + AjDataSourceQuery.PAGE_SIZE + " 必填");
+        }
         PageResult<JSONObject> result;
         if (http) {
             // HTTP 数据集不需要数据源：请求信息在 query 的 JSON 里（同源：把请求信息塞进数据源配置，请求体取其中的 body）

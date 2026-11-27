@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.report.controller.admin.ajreport.share;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.tenant.core.aop.TenantIgnore;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
@@ -108,6 +109,20 @@ public class AjShareAccessController {
         List<Map<String, Object>> data = TenantUtils.execute(tenantId,
                 () -> shareAccessService.getDashboardData(accessToken, reqVO));
         return success(data);
+    }
+
+    @PostMapping("/dashboard-data-page")
+    @Operation(summary = "匿名分页获取 AJ 大屏表格组件的数据",
+            description = "只支持表格组件；数据集必须是该大屏已保存组件引用的数据集；contextData 带 pageNo、pageSize")
+    public CommonResult<PageResult<Map<String, Object>>> getDashboardDataPage(
+            @RequestHeader(value = SHARE_TOKEN_HEADER_PLACEHOLDER, required = false) String accessToken,
+            @RequestBody AjDashboardChartReqVO reqVO) {
+        // 1. 按访问令牌定位分享所属的租户
+        Long tenantId = shareAccessService.getTenantIdByAccessToken(accessToken);
+        // 2. 切换到该租户，完整校验令牌后分页取数
+        PageResult<Map<String, Object>> page = TenantUtils.execute(tenantId,
+                () -> shareAccessService.getDashboardDataPage(accessToken, reqVO));
+        return success(page);
     }
 
     @GetMapping("/excel")

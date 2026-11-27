@@ -6,6 +6,7 @@ import cn.hutool.jwt.JWT;
 import cn.hutool.jwt.signers.JWTSignerUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.util.MyBatisUtils;
 import cn.iocoder.yudao.framework.security.core.service.SecurityFrameworkService;
 import cn.iocoder.yudao.framework.tenant.config.TenantProperties;
@@ -772,6 +773,41 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
         // 断言：没有取数，也没有读取引用的数据集
         verify(dashboardService, never()).getChartDataListForShare(any());
         verify(dashboardService, never()).getReferencedSetCodes(any());
+    }
+
+    @Test
+    public void testGetDashboardDataPage_setCodeScope() {
+        // mock 数据：报表和分享，并签发令牌
+        insertReport(reportMapper, "scr", SCREEN);
+        newShare("code1", "scr", null);
+        String token = tokenOf("code1", null);
+        // mock 方法：报表引用的数据集为 s1，分页取数返回预置结果
+        when(dashboardService.getReferencedSetCodes("scr")).thenReturn(new LinkedHashSet<>(Collections.singletonList("s1")));
+        PageResult<Map<String, Object>> page = new PageResult<>(Collections.singletonList(new HashMap<>()), 9L);
+        AjDashboardChartReqVO reqVO = new AjDashboardChartReqVO();
+        reqVO.setChartType("widget-table");
+        reqVO.setSetCode("s1");
+        when(dashboardService.getChartDataPageForShare(reqVO)).thenReturn(page);
+
+        // 数据集在该报表已保存组件的引用里：放行
+        assertSame(page, accessService.getDashboardDataPage(token, reqVO));
+
+        // 不在引用里、为空：拒绝，且不会取数
+        for (String setCode : new String[]{"secret_set", null, "S1"}) {
+            AjDashboardChartReqVO other = new AjDashboardChartReqVO();
+            other.setChartType("widget-table");
+            other.setSetCode(setCode);
+            assertServiceException(() -> accessService.getDashboardDataPage(token, other), AJ_SHARE_DATA_SET_NOT_ALLOWED);
+        }
+        // 令牌无效、Excel 分享的令牌：链接已失效，不读取引用、不取数
+        assertLinkInvalid(() -> accessService.getDashboardDataPage(null, reqVO));
+        insertReport(reportMapper, "xls", EXCEL);
+        newShare("code2", "xls", null);
+        assertLinkInvalid(() -> accessService.getDashboardDataPage(tokenOf("code2", null), reqVO));
+        // 断言：只分页取数一次，且走匿名分享的取数
+        verify(dashboardService, times(1)).getChartDataPageForShare(any());
+        verify(dashboardService, never()).getChartDataPage(any());
+        verify(dashboardService, times(4)).getReferencedSetCodes(any());
     }
 
     // ========== 默认签名密钥（未配置 token-secret） ==========

@@ -151,6 +151,20 @@ public interface AjDataSetService {
     PageResult<JSONObject> getDataSetDataPage(String setCode, Map<String, Object> contextData);
 
     /**
+     * 按数据集编码分页取数，total 为数据源给出的真实总数：大屏表格分页使用（上游跟进 UP-F23）
+     *
+     * 不做权限判断（由调用方负责）。流程同 {@link #getDataSetDataPage(String, Map)}，另要求：
+     * 1. 必须带分页参数 pageNo、pageSize（前置处理之后仍须同时存在），取值规则同上；缺少时报分页参数不合法，不按全部数据返回
+     * 2. 只支持能给出总数的数据源：关系型（支持分页的类型）、MongoDB、Redis。HTTP 数据集、HTTP 数据源不支持分页；
+     *    Elasticsearch SQL 分页时 total 恒为 0（同源），不采用。这些类型报不支持分页，不拉取全部数据再猜总数
+     *
+     * @param setCode     数据集编码
+     * @param contextData 查询参数，含 pageNo、pageSize
+     * @return 数据：list 为当页已经过数据转换的数据行，total 为数据转换前的总行数。数据集编码为空时返回空数据
+     */
+    PageResult<JSONObject> getDataSetDataPageWithTotal(String setCode, Map<String, Object> contextData);
+
+    /**
      * 导出数据集定义，用于大屏导出 ZIP 时附带数据集
      *
      * 每个元素是一个数据集的完整定义（主体、查询参数、数据转换），字段同新表；

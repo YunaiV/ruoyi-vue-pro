@@ -5,6 +5,7 @@ import cn.iocoder.yudao.framework.common.biz.infra.logger.ApiErrorLogCommonApi;
 import cn.iocoder.yudao.framework.common.biz.system.oauth2.OAuth2TokenCommonApi;
 import cn.iocoder.yudao.framework.common.biz.system.oauth2.dto.OAuth2AccessTokenCheckRespDTO;
 import cn.iocoder.yudao.framework.common.enums.UserTypeEnum;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.http.HttpUtils;
 import cn.iocoder.yudao.framework.security.config.SecurityProperties;
 import cn.iocoder.yudao.framework.security.config.YudaoWebSecurityConfigurerAdapter;
@@ -21,6 +22,7 @@ import cn.iocoder.yudao.framework.web.config.WebProperties;
 import cn.iocoder.yudao.framework.web.config.YudaoWebAutoConfiguration;
 import cn.iocoder.yudao.framework.web.core.util.WebFrameworkUtils;
 import cn.iocoder.yudao.framework.web.core.handler.GlobalExceptionHandler;
+import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.AjDashboardChartReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.excel.vo.AjExcelRespVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access.AjShareExcelReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access.AjShareExcelRespVO;
@@ -63,6 +65,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.enums.GlobalErrorCodeConstants.BAD_REQUEST;
@@ -323,6 +326,38 @@ public class AjShareAccessControllerTest extends BaseMockitoUnitTest {
                 .header("Authorization", "Bearer login-token").header("tenant-id", 3L));
         assertEquals(FORBIDDEN.getCode().intValue(), forbidden.getIntValue("code"), forbidden.toJSONString());
         assertEquals(Collections.singletonList(SHARE_TENANT_ID), tenantIdsInGate);
+    }
+
+    @Test
+    public void testHttp_dashboardDataPage_anonymousInShareTenant() throws Exception {
+        // mock 方法：分享属于 SHARE_TENANT_ID；分页取数记录所在的租户，返回当页 1 行、总数 21
+        when(shareAccessService.getTenantIdByAccessToken("good-token")).thenReturn(SHARE_TENANT_ID);
+        when(shareAccessService.getDashboardDataPage(eq("good-token"), any())).thenAnswer(invocation -> {
+            tenantIdsInGate.add(TenantContextHolder.getTenantId());
+            AjDashboardChartReqVO reqVO = invocation.getArgument(1);
+            assertEquals("widget-table", reqVO.getChartType());
+            assertEquals("s1", reqVO.getSetCode());
+            assertEquals(3, reqVO.getContextData().get("pageNo"));
+            return new PageResult<>(Collections.<Map<String, Object>>singletonList(Collections.singletonMap("name", "a")), 21L);
+        });
+        when(shareAccessService.getTenantIdByAccessToken(isNull())).thenThrow(exception(AJ_SHARE_LINK_INVALID));
+        MockMvc mvc = buildMockMvc(null);
+        String body = "{\"chartType\":\"widget-table\",\"setCode\":\"s1\",\"contextData\":{\"pageNo\":3,\"pageSize\":10}}";
+
+        // 匿名请求（带着其它租户的请求头）：按分享记录的租户取数，返回 {list, total}
+        JSONObject result = perform(mvc, post(API_PREFIX + "/dashboard-data-page").header("Aj-Share-Token", "good-token")
+                .header("tenant-id", OTHER_TENANT_ID).contentType(MediaType.APPLICATION_JSON).content(body));
+        assertEquals(0, result.getIntValue("code"), result.toJSONString());
+        assertEquals(21, result.getJSONObject("data").getIntValue("total"));
+        assertEquals("a", result.getJSONObject("data").getJSONArray("list").getJSONObject(0).getString("name"));
+        assertEquals(Collections.singletonList(SHARE_TENANT_ID), tenantIdsInGate);
+        assertNull(TenantContextHolder.getTenantId());
+
+        // 不带令牌：链接已失效，不取数
+        JSONObject invalid = perform(mvc, post(API_PREFIX + "/dashboard-data-page")
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+        assertEquals(AJ_SHARE_LINK_INVALID.getCode().intValue(), invalid.getIntValue("code"), invalid.toJSONString());
+        verify(shareAccessService, times(1)).getDashboardDataPage(any(), any());
     }
 
     // ========== 辅助 ==========

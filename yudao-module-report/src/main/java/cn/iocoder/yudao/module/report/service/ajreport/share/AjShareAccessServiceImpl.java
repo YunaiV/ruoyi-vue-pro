@@ -10,6 +10,7 @@ import cn.hutool.jwt.JWTValidator;
 import cn.hutool.jwt.signers.JWTSigner;
 import cn.hutool.jwt.signers.JWTSignerUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.tenant.core.service.TenantFrameworkService;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.AjDashboardChartReqVO;
@@ -182,16 +183,33 @@ public class AjShareAccessServiceImpl implements AjShareAccessService {
 
     @Override
     public List<Map<String, Object>> getDashboardData(String accessToken, AjDashboardChartReqVO reqVO) {
-        // 1.1 校验访问令牌
+        // 1. 校验访问令牌、数据集范围
+        validateDashboardDataAccess(accessToken, reqVO);
+
+        // 2. 取数：时间轴补全的点数有上限
+        return dashboardService.getChartDataListForShare(reqVO);
+    }
+
+    @Override
+    public PageResult<Map<String, Object>> getDashboardDataPage(String accessToken, AjDashboardChartReqVO reqVO) {
+        // 1. 校验访问令牌、数据集范围
+        validateDashboardDataAccess(accessToken, reqVO);
+
+        // 2. 表格组件分页取数
+        return dashboardService.getChartDataPageForShare(reqVO);
+    }
+
+    /**
+     * 校验匿名大屏取数：访问令牌对应一个有效的大屏分享，数据集必须是该报表已保存组件引用的数据集
+     */
+    private void validateDashboardDataAccess(String accessToken, AjDashboardChartReqVO reqVO) {
+        // 1. 校验访问令牌
         AjShareDO share = validateAccess(accessToken, AjReportTypeEnum.SCREEN.getType());
-        // 1.2 校验数据集：必须是该报表已保存组件引用的数据集
+        // 2. 校验数据集：必须是该报表已保存组件引用的数据集
         Set<String> setCodes = dashboardService.getReferencedSetCodes(share.getReportCode());
         if (reqVO.getSetCode() == null || !setCodes.contains(reqVO.getSetCode())) {
             throw exception(AJ_SHARE_DATA_SET_NOT_ALLOWED);
         }
-
-        // 2. 取数：时间轴补全的点数有上限
-        return dashboardService.getChartDataListForShare(reqVO);
     }
 
     /**

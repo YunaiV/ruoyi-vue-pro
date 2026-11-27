@@ -92,6 +92,7 @@ public interface ErrorCodeConstants {
     ErrorCode AJ_DASHBOARD_EXPORT_TYPE_INVALID = new ErrorCode(1_003_002_136, "导出方式 {} 不支持，只能是 0、1、2");
     ErrorCode AJ_DASHBOARD_EXPORT_PERMISSION_DENIED = new ErrorCode(1_003_002_137,
             "导出完整包（含数据集定义）需要权限 {}，当前账号没有该权限");
+    ErrorCode AJ_DASHBOARD_DATA_PAGE_TABLE_ONLY = new ErrorCode(1_003_002_138, "只有表格组件支持分页取数");
 
     // ========== AJ-Report Excel 1-003-002-160 ==========
     // 通用的参数校验（长度超限、必填）复用 AJ_PARAM_TOO_LONG、AJ_PARAM_REQUIRED

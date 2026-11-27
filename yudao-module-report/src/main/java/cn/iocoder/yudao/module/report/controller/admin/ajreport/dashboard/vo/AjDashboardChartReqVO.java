@@ -10,7 +10,8 @@ import java.util.Map;
 @Data
 public class AjDashboardChartReqVO implements Serializable {
 
-    @Schema(description = "图表类型；前端按它整形数据，服务端取数不使用", example = "widget-barchart")
+    @Schema(description = "图表类型；前端按它整形数据。普通取数（get-data）不按它区分；分页取数（get-data-page）用它确认是表格组件（widget-table）",
+            example = "widget-barchart")
     private String chartType;
 
     @Schema(description = "数据集编码", example = "order_amount")

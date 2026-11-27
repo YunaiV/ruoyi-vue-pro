@@ -1,7 +1,9 @@
 package cn.iocoder.yudao.module.report.service.ajreport.dashboard;
 
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.AjDashboardChartReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.AjDashboardObjectVO;
+import cn.iocoder.yudao.module.report.service.ajreport.dataset.AjDataSetService;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
@@ -50,6 +52,26 @@ public interface AjDashboardService {
      * @return 数据行：列名 -> 值，列由数据集决定
      */
     List<Map<String, Object>> getChartDataListForShare(AjDashboardChartReqVO reqVO);
+
+    /**
+     * 表格组件分页取数（上游跟进 UP-F23）：contextData 带 pageNo、pageSize，由数据源分页并返回真实总数，不补全时间轴
+     *
+     * 只允许图表类型为 widget-table；分页参数、支持的数据源类型见 {@link AjDataSetService#getDataSetDataPageWithTotal(String, Map)}。
+     * 不做权限判断，由调用方负责
+     *
+     * @return 当页数据行和总数
+     */
+    PageResult<Map<String, Object>> getChartDataPage(AjDashboardChartReqVO reqVO);
+
+    /**
+     * 匿名分享的表格组件分页取数：同 {@link #getChartDataPage(AjDashboardChartReqVO)}，按匿名分享执行
+     * （只接受数据集声明的参数和分页参数，不带后台登录身份）
+     *
+     * 不做权限判断，由调用方负责
+     *
+     * @return 当页数据行和总数
+     */
+    PageResult<Map<String, Object>> getChartDataPageForShare(AjDashboardChartReqVO reqVO);
 
     /**
      * 导出大屏 ZIP，并把下载次数加一

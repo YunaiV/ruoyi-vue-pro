@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard;
 
 import cn.hutool.core.io.IoUtil;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.http.HttpUtils;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.AjDashboardChartReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.AjDashboardObjectVO;
@@ -54,6 +55,14 @@ public class AjDashboardController {
     @PreAuthorize("@ss.hasAnyPermissions('report:aj:dashboard:query', 'report:aj:dashboard:design')")
     public CommonResult<List<Map<String, Object>>> getChartData(@RequestBody AjDashboardChartReqVO reqVO) {
         return success(dashboardService.getChartDataList(reqVO));
+    }
+
+    @PostMapping("/get-data-page")
+    @Operation(summary = "分页获取 AJ 大屏表格组件的数据",
+            description = "只支持表格组件；contextData 带 pageNo、pageSize，返回当页数据行和真实总数，不补全时间轴")
+    @PreAuthorize("@ss.hasAnyPermissions('report:aj:dashboard:query', 'report:aj:dashboard:design')")
+    public CommonResult<PageResult<Map<String, Object>>> getChartDataPage(@RequestBody AjDashboardChartReqVO reqVO) {
+        return success(dashboardService.getChartDataPage(reqVO));
     }
 
     @GetMapping("/export")

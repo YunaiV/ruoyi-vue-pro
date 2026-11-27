@@ -2674,6 +2674,141 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         assertEquals(3, result.getList().size());
     }
 
+    // ========== 分页且要求真实总数：getDataSetDataPageWithTotal（上游跟进 UP-F23） ==========
+
+    @Test
+    public void testGetDataPageWithTotal_pagesMatchFullData() {
+        // mock 方法：准备外部 H2 业务表，数据源 ds1 指向它
+        prepareBizOrderSource();
+        // mock 数据：创建按 status 动态过滤的数据集 pt1
+        AjDataSetSaveReqVO reqVO = sqlReq("pt1", "select id, status from biz_order where status = '${status}' order by id");
+        reqVO.setParams(params(param("status", "A", null)));
+        createDataSet(reqVO);
+        // 准备参数：不分页取到的全部行
+        List<Integer> fullIds = CollectionUtils.convertList(dataSetService.getDataSetDataPage("pt1", ctx("status", "A")).getList(),
+                row -> row.getIntValue("id"));
+        assertEquals(8, fullIds.size());
+
+        // 调用：每页 3 条，逐页取到第 3 页
+        List<Integer> pagedIds = new ArrayList<>();
+        for (int pageNo = 1; pageNo <= 3; pageNo++) {
+            PageResult<JSONObject> page = dataSetService.getDataSetDataPageWithTotal("pt1",
+                    ctx("status", "A", "pageNo", pageNo, "pageSize", 3));
+            // 断言：每页的总数都等于不分页的行数，当页 3、3、2 条
+            assertEquals(fullIds.size(), page.getTotal());
+            assertEquals(pageNo < 3 ? 3 : 2, page.getList().size());
+            pagedIds.addAll(CollectionUtils.convertList(page.getList(), row -> row.getIntValue("id")));
+        }
+        // 断言：逐页拼起来与不分页的行完全一致（同顺序、不重复、不遗漏）
+        assertEquals(fullIds, pagedIds);
+        // 断言：数据库分页，先 count 再 limit
+        assertTrue(executedSql.get(executedSql.size() - 2).startsWith("select count(1) as count from ("));
+        assertTrue(executedSql.get(executedSql.size() - 1).endsWith("limit 6,3"), executedSql.get(executedSql.size() - 1));
+
+        // 调用，并断言：页码超出时空页，总数不变
+        PageResult<JSONObject> beyond = dataSetService.getDataSetDataPageWithTotal("pt1", ctx("status", "A", "pageNo", 4, "pageSize", 3));
+        assertEquals(8, beyond.getTotal());
+        assertTrue(beyond.getList().isEmpty());
+        // 调用，并断言：动态过滤换条件，总数随条件变化；没有匹配时空页、总数 0
+        assertEquals(4, dataSetService.getDataSetDataPageWithTotal("pt1", ctx("status", "B", "pageNo", 1, "pageSize", 3)).getTotal());
+        PageResult<JSONObject> none = dataSetService.getDataSetDataPageWithTotal("pt1", ctx("status", "C", "pageNo", 1, "pageSize", 3));
+        assertEquals(0, none.getTotal());
+        assertTrue(none.getList().isEmpty());
+        // 调用，并断言：数据集编码为空时返回空数据
+        assertEquals(0, dataSetService.getDataSetDataPageWithTotal(" ", ctx("pageNo", 1, "pageSize", 3)).getTotal());
+    }
+
+    @Test
+    public void testGetDataPageWithTotal_pageParamsRequired() {
+        // mock 方法：准备外部 H2 业务表，数据源 ds1 指向它
+        prepareBizOrderSource();
+        // mock 数据：创建数据集 pt2
+        createDataSet(sqlReq("pt2", "select id from biz_order order by id"));
+        // 准备参数：sql.max-rows 设为 5
+        properties.getSql().setMaxRows(5);
+
+        // 调用，并断言异常：缺 pageNo、pageSize（或只带一个）时报分页参数不合法，不按全部数据返回
+        assertServiceExceptionCode(() -> dataSetService.getDataSetDataPageWithTotal("pt2", null), AJ_DATA_SET_PAGE_INVALID);
+        assertServiceExceptionCode(() -> dataSetService.getDataSetDataPageWithTotal("pt2", ctx("pageNo", 1)), AJ_DATA_SET_PAGE_INVALID);
+        assertServiceExceptionCode(() -> dataSetService.getDataSetDataPageWithTotal("pt2", ctx("pageSize", 3)), AJ_DATA_SET_PAGE_INVALID);
+        // 取值规则同普通分页：非正整数、超过 max-rows
+        assertServiceExceptionCode(() -> dataSetService.getDataSetDataPageWithTotal("pt2", ctx("pageNo", 0, "pageSize", 3)), AJ_DATA_SET_PAGE_INVALID);
+        assertServiceExceptionCode(() -> dataSetService.getDataSetDataPageWithTotal("pt2", ctx("pageNo", 1, "pageSize", 6)), AJ_DATA_SET_PAGE_INVALID);
+        // 断言：没有执行任何查询
+        assertTrue(executedSql.isEmpty(), "参数不合法时不能执行任何查询：" + executedSql);
+        // 调用，并断言：pageSize 恰好等于 max-rows 时允许
+        assertEquals(12, dataSetService.getDataSetDataPageWithTotal("pt2", ctx("pageNo", "1", "pageSize", "5")).getTotal());
+    }
+
+    @Test
+    public void testGetDataPageWithTotal_pageParamsRemovedByBeforeTransform() {
+        // mock 方法：准备外部 H2 业务表，数据源 ds1 指向它
+        prepareBizOrderSource();
+        // mock 数据：创建带前置处理的数据集 pt3，前置处理去掉了分页参数
+        AjDataSetSaveReqVO reqVO = sqlReq("pt3", "select id from biz_order order by id");
+        reqVO.setTransforms(transforms(transform("js", "function dataTransform(p){return {};}")
+                .setStage("before")));
+        createDataSet(reqVO);
+        when(scriptExecutor.transformParams(eq(false), anyString(), any())).thenReturn(new HashMap<>());
+
+        // 调用，并断言异常：前置处理之后没有分页参数，不按全部数据返回
+        assertServiceExceptionCode(() -> dataSetService.getDataSetDataPageWithTotal("pt3", ctx("pageNo", 1, "pageSize", 3)),
+                AJ_DATA_SET_PAGE_INVALID);
+        assertTrue(executedSql.isEmpty(), executedSql.toString());
+    }
+
+    @Test
+    public void testGetDataPageWithTotal_httpAndElasticsearchSqlNotSupported() {
+        // mock 数据：HTTP 数据源、Elasticsearch SQL 数据源上的数据集，以及 HTTP 数据集
+        useHttpSource("http", JSON.parseObject("{\"apiUrl\":\"https://gw.example.com/x\",\"method\":\"GET\",\"header\":\"\",\"body\":\"\"}"));
+        createDataSet(sqlReq("pt4", "{\"query\":\"select 1\"}"));
+        createDataSet(httpReq("pt5", "{\"apiUrl\":\"http://h/x\",\"method\":\"GET\"}"));
+
+        // 调用，并断言异常：都报不支持分页，不对上游发请求
+        assertServiceExceptionCode(() -> dataSetService.getDataSetDataPageWithTotal("pt4", ctx("pageNo", 1, "pageSize", 5)),
+                AJ_DATA_SET_PAGE_NOT_SUPPORTED);
+        useHttpSource("elasticsearch_sql", JSON.parseObject("{\"apiUrl\":\"http://es.example.com:9200/_sql\",\"method\":\"POST\","
+                + "\"header\":\"\",\"body\":\"\"}"));
+        assertServiceExceptionCode(() -> dataSetService.getDataSetDataPageWithTotal("pt4", ctx("pageNo", 1, "pageSize", 5)),
+                AJ_DATA_SET_PAGE_NOT_SUPPORTED);
+        assertServiceExceptionCode(() -> dataSetService.getDataSetDataPageWithTotal("pt5", ctx("pageNo", 1, "pageSize", 5)),
+                AJ_DATA_SET_PAGE_NOT_SUPPORTED);
+        verify(httpExecutor, never()).execute(anyString(), anyString(), any(), any());
+        verify(httpExecutor, never()).execute(anyString(), anyString(), any(), any(), any());
+    }
+
+    @Test
+    public void testGetDataPageWithTotal_executorPageNotTruncatedAgain() {
+        // mock 数据：MongoDB 数据源，执行器已按分页返回当页 2 行、总数 25
+        AjDataSourceDO mongo = new AjDataSourceDO().setCode("ds2").setName("文档库").setType("mongodb")
+                .setConfig("{\"connectUrl\":\"mongodb://h:27017\",\"database\":\"report\",\"username\":\"\",\"password\":\"\"}");
+        mongo.setId(2L);
+        when(dataSourceService.getRequiredDataSourceByCode("ds2")).thenReturn(mongo);
+        List<JSONObject> rows = new ArrayList<>();
+        for (int i = 0; i < 2; i++) {
+            JSONObject row = new JSONObject(true);
+            row.put("name", "n" + i);
+            rows.add(row);
+        }
+        when(mongoExecutor.query(any(AjMongoConnectionConfig.class), anyString(), any(), any()))
+                .thenReturn(new PageResult<>(rows, 25L));
+        AjDataSetSaveReqVO reqVO = sqlReq("pt6", "{\"collection\":\"orders\"}");
+        reqVO.setSourceCode("ds2");
+        createDataSet(reqVO);
+
+        // 调用：第 13 页、每页 2 条
+        PageResult<JSONObject> result = dataSetService.getDataSetDataPageWithTotal("pt6", ctx("pageNo", 13, "pageSize", 2));
+
+        // 断言：执行器收到解析后的分页参数；当页行、总数原样返回，不再按页码截取
+        ArgumentCaptor<PageParam> page = ArgumentCaptor.forClass(PageParam.class);
+        verify(mongoExecutor).query(any(AjMongoConnectionConfig.class), anyString(), any(), page.capture());
+        assertEquals(13, page.getValue().getPageNo());
+        assertEquals(2, page.getValue().getPageSize());
+        assertEquals(25L, result.getTotal());
+        assertEquals(2, result.getList().size());
+        assertEquals("n0", result.getList().get(0).getString("name"));
+    }
+
     // ========== 参数校验（JS） ==========
 
     @Test

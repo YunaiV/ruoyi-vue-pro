@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.report.service.ajreport.share;
 
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.AjDashboardChartReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.AjDashboardObjectVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access.AjShareInfoRespVO;
@@ -68,6 +69,15 @@ public interface AjShareAccessService {
      * @return 数据行：列名 -> 值
      */
     List<Map<String, Object>> getDashboardData(String accessToken, AjDashboardChartReqVO reqVO);
+
+    /**
+     * 匿名访问大屏表格组件分页取数（上游跟进 UP-F23）：令牌、数据集范围的校验同 {@link #getDashboardData}
+     *
+     * @param accessToken 访问令牌
+     * @param reqVO       取数请求，contextData 带 pageNo、pageSize
+     * @return 当页数据行和总数
+     */
+    PageResult<Map<String, Object>> getDashboardDataPage(String accessToken, AjDashboardChartReqVO reqVO);
 
     // ========== 多租户 ==========
 

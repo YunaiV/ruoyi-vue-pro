@@ -107,6 +107,8 @@ import static cn.iocoder.yudao.module.report.framework.ajreport.core.util.AjDash
  *    宿主没有源的文件表，图片要重新上传；数据集定义里有 SQL、脚本，导入等同新建数据集，所以要求数据集的新建权限，含脚本时还要脚本权限
  * 5. 设计器保存带主表版本号做乐观锁；保存、导入时锁定报表行，保证一个报表编码只有一条未删除的大屏；组件整组替换为先逻辑删除再插入
  *    为什么不对齐？源不校验版本号，并发保存会互相覆盖
+ * 6. 表格组件分页取数（上游跟进 UP-F23，源没有）：数据源分页并返回真实总数，不补全时间轴，见 {@link #getChartDataPage}
+ *    为什么不对齐？源的表格一次取回全部行，数据量大时请求慢、前端渲染卡顿
  *
  * @author 芋道源码
  */
@@ -122,6 +124,10 @@ public class AjDashboardServiceImpl implements AjDashboardService {
      * 分钟颗粒度（源没有）点数是按小时的 60 倍，管理后台也按这个上限，见 buildTimeLine
      */
     static final int SHARE_MAX_TIMELINE_POINTS = 10000;
+    /**
+     * 表格组件的图表类型，同前端组件编码；只有它可以分页取数
+     */
+    private static final String TABLE_CHART_TYPE = "widget-table";
     /**
      * 时间轴起止时间的格式：严格解析，2024-02-30 这类不存在的日期视为不合法，不自动修正
      */
@@ -315,6 +321,27 @@ public class AjDashboardServiceImpl implements AjDashboardService {
         PageResult<JSONObject> page = dataSetService.getDataSetDataPage(reqVO.getSetCode(), reqVO.getContextData());
         List<Map<String, Object>> data = new ArrayList<>(page.getList());
         return buildTimeLine(data, reqVO, maxPoints);
+    }
+
+    @Override
+    public PageResult<Map<String, Object>> getChartDataPage(AjDashboardChartReqVO reqVO) {
+        return getChartDataPage0(reqVO);
+    }
+
+    @Override
+    public PageResult<Map<String, Object>> getChartDataPageForShare(AjDashboardChartReqVO reqVO) {
+        // 按匿名分享取数：不采用调用方线程里的后台登录身份，见 AjShareSecurityUtils#executeAsShare
+        return AjShareSecurityUtils.executeAsShare(() -> getChartDataPage0(reqVO));
+    }
+
+    private PageResult<Map<String, Object>> getChartDataPage0(AjDashboardChartReqVO reqVO) {
+        // 1. 只有表格组件分页：其余图表要按全部数据整形、补全时间轴，只取一页会画出不完整的图
+        if (ObjUtil.notEqual(TABLE_CHART_TYPE, reqVO.getChartType())) {
+            throw exception(AJ_DASHBOARD_DATA_PAGE_TABLE_ONLY);
+        }
+        // 2. 分页取数：表格的行就是数据集的行，不补全时间轴（补出的行不在总数里）
+        PageResult<JSONObject> page = dataSetService.getDataSetDataPageWithTotal(reqVO.getSetCode(), reqVO.getContextData());
+        return new PageResult<>(new ArrayList<>(page.getList()), page.getTotal());
     }
 
     /**

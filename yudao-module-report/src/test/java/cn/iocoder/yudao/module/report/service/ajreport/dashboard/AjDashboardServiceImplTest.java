@@ -754,6 +754,61 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         assertFalse(AjShareSecurityUtils.isShareExecution());
     }
 
+    // ========== 表格组件分页取数（上游跟进 UP-F23） ==========
+
+    @Test
+    public void testGetChartDataPage_tableOnly() {
+        // mock 方法：数据集分页返回当页 2 行、总数 25
+        when(dataSetService.getDataSetDataPageWithTotal(eq("t1"), any())).thenReturn(
+                new PageResult<>(Arrays.asList(row("day", "2024-01-01", "cnt", 1), row("day", "2024-01-05", "cnt", 2)), 25L));
+        // 准备参数：表格组件，带分页参数和时间轴属性、起止时间
+        AjDashboardChartReqVO reqVO = timeLineReq("xAxis-day", "2024-01-01 00:00:00", "2024-01-31 00:00:00");
+        reqVO.setChartType("widget-table");
+        reqVO.getContextData().put("pageNo", 2);
+        reqVO.getContextData().put("pageSize", 2);
+
+        // 调用
+        PageResult<Map<String, Object>> page = dashboardService.getChartDataPage(reqVO);
+
+        // 断言：当页行、总数原样返回，不补全时间轴；分页参数随查询参数交给数据集
+        assertEquals(25L, page.getTotal());
+        assertEquals(2, page.getList().size());
+        assertEquals("2024-01-05", page.getList().get(1).get("day"));
+        verify(dataSetService).getDataSetDataPageWithTotal("t1", reqVO.getContextData());
+        // JSON 形状为 {list, total}
+        JSONObject json = JSON.parseObject(JsonUtils.toJsonString(page));
+        assertEquals(new HashSet<>(Arrays.asList("list", "total")), json.keySet());
+        assertEquals(25, json.getIntValue("total"));
+        assertEquals(1, json.getJSONArray("list").getJSONObject(0).getIntValue("cnt"));
+
+        // 调用，并断言异常：非表格组件（含空）不能分页取数，也不取数
+        for (String chartType : new String[]{"widget-barchart", null, "", "WIDGET-TABLE"}) {
+            AjDashboardChartReqVO other = chartReq(chartType, "t1");
+            assertServiceException(() -> dashboardService.getChartDataPage(other), AJ_DASHBOARD_DATA_PAGE_TABLE_ONLY);
+            assertServiceException(() -> dashboardService.getChartDataPageForShare(other), AJ_DASHBOARD_DATA_PAGE_TABLE_ONLY);
+        }
+        verify(dataSetService, times(1)).getDataSetDataPageWithTotal(any(), any());
+        verify(dataSetService, never()).getDataSetDataPage(any(), any());
+    }
+
+    @Test
+    public void testGetChartDataPageForShare_executesAsShare() {
+        // mock 方法：数据集分页取数时记下是否在执行匿名分享的取数
+        List<Boolean> shareFlags = new ArrayList<>();
+        when(dataSetService.getDataSetDataPageWithTotal(eq("t1"), any())).thenAnswer(invocation -> {
+            shareFlags.add(AjShareSecurityUtils.isShareExecution());
+            return new PageResult<>(new ArrayList<JSONObject>(), 0L);
+        });
+
+        // 调用：匿名分享分页取数，再后台分页取数
+        dashboardService.getChartDataPageForShare(chartReq("widget-table", "t1"));
+        dashboardService.getChartDataPage(chartReq("widget-table", "t1"));
+
+        // 断言：匿名分享的取数按匿名执行，结束后恢复
+        assertEquals(Arrays.asList(true, false), shareFlags);
+        assertFalse(AjShareSecurityUtils.isShareExecution());
+    }
+
     @Test
     public void testGetChartDataList_timeLineNotApplied() {
         // mock 方法：数据集返回一行
