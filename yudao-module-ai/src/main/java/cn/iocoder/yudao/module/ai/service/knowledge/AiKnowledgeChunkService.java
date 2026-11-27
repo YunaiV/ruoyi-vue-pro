@@ -5,9 +5,7 @@ import cn.iocoder.yudao.module.ai.controller.admin.knowledge.vo.chunk.AiKnowledg
 import cn.iocoder.yudao.module.ai.controller.admin.knowledge.vo.chunk.AiKnowledgeChunkSaveReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.knowledge.vo.chunk.AiKnowledgeChunkUpdateStatusReqVO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.knowledge.AiKnowledgeChunkDO;
-import cn.iocoder.yudao.module.ai.dal.dataobject.knowledge.AiKnowledgeDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.knowledge.AiKnowledgeDocumentDO;
-import org.springframework.scheduling.annotation.Async;
 
 import java.util.Collection;
 import java.util.List;
@@ -15,7 +13,6 @@ import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 
-// TODO @AI：s 改成 List 方法名。其它类似也是噢；
 /**
  * AI 知识库分段 Service 接口
  *
@@ -46,6 +43,31 @@ public interface AiKnowledgeChunkService {
      * @return 分段列表
      */
     List<AiKnowledgeChunkDO> getKnowledgeChunkList(Collection<Long> ids);
+
+    /**
+     * 按向量编号获取知识库分段列表
+     *
+     * @param vectorIds 向量编号列表
+     * @return 分段列表
+     */
+    List<AiKnowledgeChunkDO> getKnowledgeChunkListByVectorIds(Collection<String> vectorIds);
+
+    /**
+     * 获取同一文档内、排序落在区间内的启用的文本分段，用于检索时扩展邻近上下文
+     *
+     * @param documentId 文档编号
+     * @param minSort    最小排序（含）
+     * @param maxSort    最大排序（含）
+     * @return 分段列表
+     */
+    List<AiKnowledgeChunkDO> getKnowledgeChunkNeighborList(Long documentId, Integer minSort, Integer maxSort);
+
+    /**
+     * 知识库分段的召回次数加 1
+     *
+     * @param ids 分段编号列表
+     */
+    void updateKnowledgeChunkRetrievalCountIncr(Collection<Long> ids);
 
     /**
      * 获取知识库分段 Map
@@ -109,36 +131,6 @@ public interface AiKnowledgeChunkService {
      * @param source    来源，{@link cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeChunkSourceEnum}
      * @return 写入的分段，与 contents 一一对应（空白内容会被跳过，因此可能少于 contents）
      */
-    List<AiKnowledgeChunkDO> createChunks(AiKnowledgeDocumentDO document, List<String> contents, Integer source);
-
-    // TODO @AI：这个是不是对应的 index 方法？没必要转发噢？
-    /**
-     * 向量化并写入全文索引：向量失败抛异常；全文索引失败只记录（由全文索引的状态与重建兜底）
-     *
-     * @param knowledge 知识库
-     * @param chunks    分段
-     */
-    void indexChunks(AiKnowledgeDO knowledge, List<AiKnowledgeChunkDO> chunks);
-
-    // TODO @AI：这个是不是对应的 index 方法？没必要转发噢？
-    /**
-     * 重新索引知识库下的所有启用分段：向量重新写入，并按检索模式重建全文索引
-     *
-     * @param knowledgeId         知识库编号
-     * @param oldEmbeddingModelId 更换前的向量模型编号，用于清理旧向量；未更换传 null
-     */
-    void reindexKnowledgeChunkByKnowledgeId(Long knowledgeId, Long oldEmbeddingModelId);
-
-    // TODO @AI：这个是不是对应的 index 方法？没必要转发噢？
-    /**
-     * 【异步】重新索引知识库下的所有启用分段
-     *
-     * @param knowledgeId         知识库编号
-     * @param oldEmbeddingModelId 更换前的向量模型编号，未更换传 null
-     */
-    @Async
-    default void reindexKnowledgeChunkByKnowledgeIdAsync(Long knowledgeId, Long oldEmbeddingModelId) {
-        reindexKnowledgeChunkByKnowledgeId(knowledgeId, oldEmbeddingModelId);
-    }
+    List<AiKnowledgeChunkDO> createKnowledgeChunkList(AiKnowledgeDocumentDO document, List<String> contents, Integer source);
 
 }

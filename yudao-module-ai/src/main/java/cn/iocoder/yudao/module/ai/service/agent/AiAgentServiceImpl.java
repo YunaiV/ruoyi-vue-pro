@@ -329,6 +329,22 @@ public class AiAgentServiceImpl implements AiAgentService {
     }
 
     @Override
+    public Long getAgentCountBySkillIds(Collection<Long> skillIds) {
+        if (CollUtil.isEmpty(skillIds)) {
+            return 0L;
+        }
+        return agentMapper.selectCountBySkillIds(skillIds);
+    }
+
+    @Override
+    public Long getAgentCountByMcpIds(Collection<Long> mcpIds) {
+        if (CollUtil.isEmpty(mcpIds)) {
+            return 0L;
+        }
+        return agentMapper.selectCountByMcpIds(mcpIds);
+    }
+
+    @Override
     public List<AiAgentDO> getAgentListBySkillIds(Collection<Long> skillIds) {
         return agentMapper.selectListBySkillIds(skillIds);
     }

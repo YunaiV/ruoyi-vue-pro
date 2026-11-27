@@ -167,6 +167,22 @@ public interface AiAgentService {
     Long getAgentCountByModelIds(Collection<Long> modelIds);
 
     /**
+     * 获得引用指定技能的 Agent 数量
+     *
+     * @param skillIds 技能编号集合
+     * @return Agent 数量；集合为空时为 0
+     */
+    Long getAgentCountBySkillIds(Collection<Long> skillIds);
+
+    /**
+     * 获得引用指定 MCP 的 Agent 数量
+     *
+     * @param mcpIds MCP 编号集合
+     * @return Agent 数量；集合为空时为 0
+     */
+    Long getAgentCountByMcpIds(Collection<Long> mcpIds);
+
+    /**
      * 获得引用指定技能的 Agent 列表
      *
      * @param skillIds 技能编号集合

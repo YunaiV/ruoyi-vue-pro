@@ -14,7 +14,6 @@ import cn.iocoder.yudao.module.ai.dal.dataobject.mcp.AiMcpDO;
 import cn.iocoder.yudao.module.ai.dal.mysql.mcp.AiMcpMapper;
 import cn.iocoder.yudao.module.ai.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai.service.agent.AiAgentService;
-import cn.iocoder.yudao.module.ai.dal.mysql.agent.AiAgentMapper;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.sun.net.httpserver.HttpServer;
 import io.modelcontextprotocol.client.McpClient;
@@ -96,8 +95,6 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
 
     @MockitoBean
     private AiAgentService agentService;
-    @MockitoBean
-    private AiAgentMapper agentMapper;
     @MockitoBean
     private YudaoAiProperties aiProperties;
     @MockitoBean
@@ -514,7 +511,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testDeleteMcpMy_usedByAgent() {
         AiMcpDO mcp = insertMcp(OWNER_ID, false, CommonStatusEnum.ENABLE.getStatus());
-        when(agentMapper.selectCountByMcpIds(Collections.singleton(mcp.getId()))).thenReturn(1L);
+        when(agentService.getAgentCountByMcpIds(Collections.singleton(mcp.getId()))).thenReturn(1L);
 
         assertServiceException(() -> mcpService.deleteMcpMy(mcp.getId(), OWNER_ID), MCP_USED_BY_AGENT);
         assertNotNull(mcpMapper.selectById(mcp.getId()));

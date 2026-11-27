@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-// TODO @AI：还有优化空间么？对了，方法是不是要 AI 开头噢？
 /**
  * 语义化文本切片器
  *

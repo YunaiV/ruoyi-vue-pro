@@ -88,7 +88,12 @@ public class AiKnowledgeRegexChunkSplitter {
         return pieces;
     }
 
-    // TODO @AI：方法注释；
+    /**
+     * 添加一段：丢弃空白段，去掉首尾空白；超过 {@link #MAX_PIECE_COUNT} 段抛出 {@link IllegalArgumentException}
+     *
+     * @param pieces 已切出的分段
+     * @param piece  待添加的分段
+     */
     private static void addPiece(List<String> pieces, String piece) {
         if (StrUtil.isBlank(piece)) {
             return;

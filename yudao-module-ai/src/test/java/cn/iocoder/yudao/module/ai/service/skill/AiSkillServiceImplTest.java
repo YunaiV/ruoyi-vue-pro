@@ -14,7 +14,6 @@ import cn.iocoder.yudao.module.ai.dal.mysql.skill.AiSkillMapper;
 import cn.iocoder.yudao.module.ai.enums.model.AiModelTypeEnum;
 import cn.iocoder.yudao.module.ai.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai.service.agent.AiAgentService;
-import cn.iocoder.yudao.module.ai.dal.mysql.agent.AiAgentMapper;
 import cn.iocoder.yudao.module.ai.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai.tool.skill.AiSkillToolCallback;
 import jakarta.annotation.Resource;
@@ -71,8 +70,6 @@ public class AiSkillServiceImplTest extends BaseDbUnitTest {
     private AiSkillFileService skillFileService;
     @MockitoBean
     private AiAgentService agentService;
-    @MockitoBean
-    private AiAgentMapper agentMapper;
     @MockitoBean
     private AiModelService modelService;
     @MockitoBean
@@ -241,7 +238,7 @@ public class AiSkillServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         AiSkillDO used = insertSkill("order-analysis", CommonStatusEnum.ENABLE.getStatus());
         AiSkillDO other = insertSkill("other-skill", CommonStatusEnum.ENABLE.getStatus(), OTHER_USER_ID, false);
-        when(agentMapper.selectCountBySkillIds(eq(Collections.singleton(used.getId())))).thenReturn(1L);
+        when(agentService.getAgentCountBySkillIds(eq(Collections.singleton(used.getId())))).thenReturn(1L);
 
         // 调用，并断言异常
         assertServiceException(() -> skillService.deleteSkillMy(1000L, USER_ID), SKILL_NOT_EXISTS);

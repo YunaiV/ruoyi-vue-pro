@@ -34,7 +34,6 @@ import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionU
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.KNOWLEDGE_CHUNK_SMART_FAIL;
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.KNOWLEDGE_DOCUMENT_CHUNK_RULE_INVALID;
 
-// TODO @AI：jdk8 兼容性；
 /**
  * AI 知识库分段器：自动、分隔符、正则、智能四种分段方式
  *

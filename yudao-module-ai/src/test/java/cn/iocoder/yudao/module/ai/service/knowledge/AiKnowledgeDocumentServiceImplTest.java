@@ -19,7 +19,7 @@ import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeDocumentDuplicateTy
 import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeDocumentImportResultEnum;
 import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeProcessStatusEnum;
 import cn.iocoder.yudao.module.ai.framework.ai.config.YudaoAiProperties;
-import cn.iocoder.yudao.module.ai.service.knowledge.index.AiKnowledgeDocumentIndexService;
+import cn.iocoder.yudao.module.ai.service.knowledge.index.AiKnowledgeIndexService;
 import cn.iocoder.yudao.module.ai.service.knowledge.index.bo.AiKnowledgeDocumentParseRespBO;
 import cn.iocoder.yudao.module.ai.service.knowledge.index.splitter.AiKnowledgeChunkSplitter;
 import cn.iocoder.yudao.module.ai.service.model.AiModelService;
@@ -77,7 +77,7 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
     @MockitoBean
     private AiKnowledgeChunkService chunkService;
     @MockitoBean
-    private AiKnowledgeDocumentIndexService processService;
+    private AiKnowledgeIndexService processService;
     @MockitoBean
     private AiKnowledgeDocumentImageService documentImageService;
     @MockitoBean

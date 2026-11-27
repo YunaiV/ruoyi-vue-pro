@@ -362,7 +362,31 @@ public class AiKnowledgeDoclingClient {
         }
     }
 
-    // TODO @AI：变量注释；lombok 简化；
+    /**
+     * 是否鉴权失败：401、403
+     */
+    private static boolean isUnauthorized(int status) {
+        return status == HttpStatus.UNAUTHORIZED.value() || status == HttpStatus.FORBIDDEN.value();
+    }
+
+    /**
+     * 是否服务错误：500 及以上
+     */
+    private static boolean isServerError(int status) {
+        return status >= HttpStatus.INTERNAL_SERVER_ERROR.value();
+    }
+
+    /**
+     * 是否成功：2xx
+     */
+    private static boolean isSuccess(int status) {
+        return HttpStatus.Series.resolve(status) == HttpStatus.Series.SUCCESSFUL;
+    }
+
+    /**
+     * HTTP 响应
+     */
+    @AllArgsConstructor
     private static class Reply {
 
         /**

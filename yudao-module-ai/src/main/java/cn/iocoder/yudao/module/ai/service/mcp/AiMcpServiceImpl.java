@@ -17,7 +17,6 @@ import cn.iocoder.yudao.module.ai.controller.admin.mcp.vo.AiMcpPageReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.mcp.vo.AiMcpSaveReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.mcp.vo.AiMcpTestReqVO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.agent.AiAgentDO;
-import cn.iocoder.yudao.module.ai.dal.mysql.agent.AiAgentMapper;
 import cn.iocoder.yudao.module.ai.dal.dataobject.mcp.AiMcpDO;
 import cn.iocoder.yudao.module.ai.dal.mysql.mcp.AiMcpMapper;
 import cn.iocoder.yudao.module.ai.enums.AiPermissionConstants;
@@ -116,8 +115,6 @@ public class AiMcpServiceImpl implements AiMcpService {
     @Resource
     private AiMcpMapper mcpMapper;
 
-    @Resource
-    private AiAgentMapper agentMapper;
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private AiAgentService agentService;
@@ -229,7 +226,7 @@ public class AiMcpServiceImpl implements AiMcpService {
         // 1.1 校验所有者
         validateMcpEditable(id, userId);
         // 1.2 校验没有被 Agent 使用
-        if (agentMapper.selectCountByMcpIds(Collections.singleton(id)) > 0) {
+        if (agentService.getAgentCountByMcpIds(Collections.singleton(id)) > 0) {
             throw exception(MCP_USED_BY_AGENT);
         }
 

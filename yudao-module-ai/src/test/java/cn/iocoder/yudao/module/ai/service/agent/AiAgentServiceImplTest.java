@@ -514,6 +514,28 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
         return new ChatResponse(List.of(new Generation(new AssistantMessage(text))));
     }
 
+    // ========== 引用统计 ==========
+
+    @Test
+    public void testGetAgentCountBySkillIdsAndMcpIds() {
+        // mock 数据：两个 Agent 分别引用不同的技能、MCP
+        AiAgentDO first = insertAgent(OWNER_ID, true, CommonStatusEnum.ENABLE.getStatus());
+        agentMapper.updateById(new AiAgentDO().setId(first.getId()).setSkillIds(List.of(1L, 12L)).setMcpIds(List.of(5L)));
+        AiAgentDO second = insertAgent(OWNER_ID, true, CommonStatusEnum.ENABLE.getStatus());
+        agentMapper.updateById(new AiAgentDO().setId(second.getId()).setSkillIds(List.of(2L)).setMcpIds(List.of(5L, 6L)));
+
+        // 技能：按编号精确匹配，多个编号命中任意一个即计数
+        assertEquals(1L, agentService.getAgentCountBySkillIds(Collections.singleton(12L)));
+        assertEquals(2L, agentService.getAgentCountBySkillIds(List.of(1L, 2L)));
+        assertEquals(0L, agentService.getAgentCountBySkillIds(Collections.singleton(120L))); // 不是前缀匹配
+        assertEquals(0L, agentService.getAgentCountBySkillIds(Collections.emptyList()));
+        // MCP
+        assertEquals(2L, agentService.getAgentCountByMcpIds(Collections.singleton(5L)));
+        assertEquals(1L, agentService.getAgentCountByMcpIds(Collections.singleton(6L)));
+        assertEquals(0L, agentService.getAgentCountByMcpIds(Collections.singleton(7L)));
+        assertEquals(0L, agentService.getAgentCountByMcpIds(Collections.emptyList()));
+    }
+
     // ========== 工具方法 ==========
 
     private void mockManager(Long userId) {

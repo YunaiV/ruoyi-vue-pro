@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai.service.knowledge.index;
 
+import cn.hutool.crypto.digest.DigestUtil;
 import cn.hutool.http.HttpUtil;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
@@ -15,6 +16,7 @@ import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeChunkSourceEnum;
 import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeDoclingFailureTypeEnum;
 import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeParseEngineEnum;
 import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeProcessStatusEnum;
+import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeRetrievalModeEnum;
 import cn.iocoder.yudao.module.ai.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai.service.knowledge.AiKnowledgeChunkService;
 import cn.iocoder.yudao.module.ai.service.knowledge.AiKnowledgeDocumentImageService;
@@ -27,6 +29,7 @@ import cn.iocoder.yudao.module.ai.service.knowledge.index.bo.AiKnowledgeDocument
 import cn.iocoder.yudao.module.ai.service.knowledge.index.parse.AiKnowledgeParseCache;
 import cn.iocoder.yudao.module.ai.service.knowledge.index.splitter.AiKnowledgeChunkSplitter;
 import cn.iocoder.yudao.module.ai.service.knowledge.index.splitter.AiKnowledgeSmartChunkSplitter;
+import cn.iocoder.yudao.module.ai.service.model.AiModelService;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import jakarta.annotation.Resource;
@@ -36,7 +39,9 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
+import org.springframework.ai.document.Document;
 import org.springframework.ai.tokenizer.TokenCountEstimator;
+import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -69,16 +74,19 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /**
- * {@link AiKnowledgeDocumentIndexServiceImpl} 的单元测试：状态流转、耗时、失败消息、重试、仅重切、覆盖导入、分段预览与智能分段次数估算；
+ * {@link AiKnowledgeIndexServiceImpl} 的单元测试：
+ * 1. 文档处理：状态流转、耗时、失败消息、重试、仅重切、覆盖导入、分段预览与智能分段次数估算
+ * 2. 分段索引：向量与全文索引的写入、删除，全文检索不可用时新建与更新的不同处理
+ * 3. 知识库索引：更换向量模型后的重新索引、全文索引重建
  * 解析（下载、内置解析、Docling）与 Docling 状态见 {@link ParseTest}
  *
  * @author 芋道源码
  */
-@Import({AiKnowledgeDocumentIndexServiceImpl.class, YudaoAiProperties.class})
-public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
+@Import({AiKnowledgeIndexServiceImpl.class, YudaoAiProperties.class})
+public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
 
     @Resource
-    private AiKnowledgeDocumentIndexServiceImpl processService;
+    private AiKnowledgeIndexServiceImpl indexService;
     @Resource
     private AiKnowledgeMapper knowledgeMapper;
     @Resource
@@ -100,7 +108,12 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
     private AiKnowledgeDocumentService documentService;
     @MockitoBean
     private TokenCountEstimator tokenCountEstimator;
+    @MockitoBean
+    private AiModelService modelService;
+    @MockitoBean
+    private AiKnowledgeKeywordIndexer keywordIndexer;
 
+    private final VectorStore vectorStore = mock(VectorStore.class);
     private AiKnowledgeDO knowledge;
     private final AtomicLong chunkIdSeq = new AtomicLong(100);
 
@@ -110,13 +123,16 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
                 .setEmbeddingModelId(1L).setRetrievalMode("VECTOR").setSearchIndexStatus(0);
         knowledgeMapper.insert(knowledge);
         when(tokenCountEstimator.estimate(anyString0())).thenReturn(10);
+        when(modelService.getOrCreateVectorStore(eq(1L), any())).thenReturn(vectorStore);
         // 创建分段：按内容生成带编号的分段
         when(chunkService.createKnowledgeChunkList(any(), anyList(), any())).thenAnswer(invocation -> {
+            AiKnowledgeDocumentDO document = invocation.getArgument(0);
             List<String> contents = invocation.getArgument(1);
             Integer source = invocation.getArgument(2);
             List<AiKnowledgeChunkDO> chunks = new ArrayList<>();
             for (String content : contents) {
-                chunks.add(new AiKnowledgeChunkDO().setId(chunkIdSeq.incrementAndGet()).setContent(content).setSource(source).setStatus(0));
+                chunks.add(new AiKnowledgeChunkDO().setId(chunkIdSeq.incrementAndGet()).setKnowledgeId(document.getKnowledgeId())
+                        .setDocumentId(document.getId()).setContent(content).setSource(source).setStatus(0));
             }
             return chunks;
         });
@@ -158,7 +174,7 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
         when(documentImageService.buildKnowledgeDocumentImageChunkList(any(), any())).thenReturn(List.of(
                 new AiKnowledgeImageChunkRespBO().setImageId(7L).setContent("图 1 流程图")));
 
-        processService.process(document.getId(), true);
+        indexService.process(document.getId(), true);
 
         AiKnowledgeDocumentDO done = documentMapper.selectById(document.getId());
         assertEquals(AiKnowledgeProcessStatusEnum.COMPLETED.getValue(), done.getProcessStatus());
@@ -184,8 +200,8 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
         verify(chunkService).createKnowledgeChunkList(any(), eq(List.of("第一段", "第二段")), eq(AiKnowledgeChunkSourceEnum.TEXT.getValue()));
         verify(chunkService).createKnowledgeChunkList(any(), eq(List.of("图 1 流程图")), eq(AiKnowledgeChunkSourceEnum.IMAGE.getValue()));
         verify(documentImageService).updateKnowledgeDocumentImageChunkId(eq(7L), any());
-        ArgumentCaptor<List<AiKnowledgeChunkDO>> indexed = ArgumentCaptor.forClass(List.class);
-        verify(chunkService).indexKnowledgeChunkList(any(), indexed.capture());
+        ArgumentCaptor<List<Document>> indexed = ArgumentCaptor.forClass(List.class);
+        verify(vectorStore).add(indexed.capture());
         assertEquals(3, indexed.getValue().size());
     }
 
@@ -202,7 +218,7 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
             return new ArrayList<>();
         });
 
-        processService.process(document.getId(), true);
+        indexService.process(document.getId(), true);
 
         assertEquals(List.of(AiKnowledgeProcessStatusEnum.PARSING.getValue(), AiKnowledgeProcessStatusEnum.PROCESSING.getValue()), seen);
     }
@@ -214,7 +230,7 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
         AiKnowledgeDocumentDO document = insertDocument("已有正文", AiKnowledgeProcessStatusEnum.PENDING.getValue(), null);
         when(documentImageService.getKnowledgeDocumentImageListByDocumentId(document.getId())).thenReturn(new ArrayList<>());
 
-        processService.process(document.getId(), false);
+        indexService.process(document.getId(), false);
 
         verify(parseCache, never()).parse(any(), any(), anyBoolean(), any());
         verify(documentImageService, never()).saveKnowledgeDocumentImageList(any(), any(), any());
@@ -229,7 +245,7 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
         AiKnowledgeDocumentDO document = insertDocument(null, AiKnowledgeProcessStatusEnum.PENDING.getValue(), null);
         when(parseCache.parse(any(), any(), anyBoolean(), any())).thenReturn(parseResult("补解析"));
 
-        processService.process(document.getId(), false);
+        indexService.process(document.getId(), false);
 
         verify(parseCache).parse(any(), any(), eq(true), any()); // 重切不要求重新解析 → 使用缓存
         assertEquals(AiKnowledgeProcessStatusEnum.COMPLETED.getValue(), documentMapper.selectById(document.getId()).getProcessStatus());
@@ -240,7 +256,7 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
         AiKnowledgeDocumentDO document = insertDocument("旧正文", AiKnowledgeProcessStatusEnum.PENDING.getValue(), null);
         when(parseCache.parse(any(), any(), anyBoolean(), any())).thenReturn(parseResult("新正文"));
 
-        processService.process(document.getId(), true);
+        indexService.process(document.getId(), true);
 
         verify(parseCache).parse(any(), any(), eq(false), any()); // 重新解析不用缓存
         assertEquals("新正文", documentMapper.selectById(document.getId()).getContent());
@@ -253,14 +269,14 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
         AiKnowledgeDocumentDO document = insertDocument(null, AiKnowledgeProcessStatusEnum.PENDING.getValue(), null);
         when(parseCache.parse(any(), any(), anyBoolean(), any())).thenThrow(exception(KNOWLEDGE_DOCUMENT_FILE_DOWNLOAD_FAIL));
 
-        processService.process(document.getId(), true);
+        indexService.process(document.getId(), true);
 
         AiKnowledgeDocumentDO failed = documentMapper.selectById(document.getId());
         assertEquals(AiKnowledgeProcessStatusEnum.FAILED.getValue(), failed.getProcessStatus());
         assertEquals("文件下载失败!", failed.getProcessErrorMessage()); // 业务异常的可展示消息
         assertNotNull(failed.getProcessDuration());
         verify(chunkService, atLeastOnce()).deleteKnowledgeChunkByDocumentId(document.getId()); // 清理半成品
-        verify(chunkService, never()).indexKnowledgeChunkList(any(), any());
+        verify(vectorStore, never()).add(anyList()); // 没有走到向量化
     }
 
     @Test
@@ -268,14 +284,14 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
         AiKnowledgeDocumentDO document = insertDocument(null, AiKnowledgeProcessStatusEnum.PENDING.getValue(), null);
         when(parseCache.parse(any(), any(), anyBoolean(), any())).thenThrow(new IllegalStateException("连接被重置"));
 
-        processService.process(document.getId(), true);
+        indexService.process(document.getId(), true);
         AiKnowledgeDocumentDO failed = documentMapper.selectById(document.getId());
         assertEquals(AiKnowledgeProcessStatusEnum.FAILED.getValue(), failed.getProcessStatus());
         assertEquals("处理失败：连接被重置", failed.getProcessErrorMessage());
 
         // 重试：开始处理时清空失败消息，成功后依然为空
         doReturn(parseResult("正文")).when(parseCache).parse(any(), any(), anyBoolean(), any());
-        processService.process(document.getId(), true);
+        indexService.process(document.getId(), true);
         AiKnowledgeDocumentDO done = documentMapper.selectById(document.getId());
         assertEquals(AiKnowledgeProcessStatusEnum.COMPLETED.getValue(), done.getProcessStatus());
         assertEquals("", done.getProcessErrorMessage());
@@ -286,7 +302,7 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
         AiKnowledgeDocumentDO document = insertDocument(null, AiKnowledgeProcessStatusEnum.PENDING.getValue(), null);
         when(parseCache.parse(any(), any(), anyBoolean(), any())).thenReturn(new AiKnowledgeDocumentParseRespBO().setContent("  "));
 
-        processService.process(document.getId(), true);
+        indexService.process(document.getId(), true);
 
         AiKnowledgeDocumentDO failed = documentMapper.selectById(document.getId());
         assertEquals(AiKnowledgeProcessStatusEnum.FAILED.getValue(), failed.getProcessStatus());
@@ -299,7 +315,7 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
         doThrow(new ServiceException(1_040_009_204, "智能分段失败：模型返回的序号 9 超出范围，可改用自动分段后重试"))
                 .when(chunkSplitter).split(any(), any());
 
-        processService.process(document.getId(), false);
+        indexService.process(document.getId(), false);
 
         AiKnowledgeDocumentDO failed = documentMapper.selectById(document.getId());
         assertEquals(AiKnowledgeProcessStatusEnum.FAILED.getValue(), failed.getProcessStatus());
@@ -309,7 +325,7 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testProcess_documentGone_ignored() {
-        processService.process(9999L, true);
+        indexService.process(9999L, true);
         verifyNoInteractions(parseCache, chunkService);
     }
 
@@ -323,21 +339,21 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
 
         // 失败：旧文档保留，待替换标记保留以便重试
         when(parseCache.parse(any(), any(), anyBoolean(), any())).thenThrow(new IllegalStateException("x"));
-        processService.process(newer.getId(), true);
+        indexService.process(newer.getId(), true);
         verify(documentService, never()).deleteKnowledgeDocument(any());
         assertEquals(old.getId(), documentMapper.selectById(newer.getId()).getReplaceDocumentId());
 
         // 新文档成功、删除旧文档失败：新文档仍为处理完成，标记保留
         doReturn(parseResult("新")).when(parseCache).parse(any(), any(), anyBoolean(), any());
         doThrow(new IllegalStateException("删除失败")).when(documentService).deleteKnowledgeDocument(old.getId());
-        processService.process(newer.getId(), true);
+        indexService.process(newer.getId(), true);
         AiKnowledgeDocumentDO afterDeleteFail = documentMapper.selectById(newer.getId());
         assertEquals(AiKnowledgeProcessStatusEnum.COMPLETED.getValue(), afterDeleteFail.getProcessStatus());
         assertEquals(old.getId(), afterDeleteFail.getReplaceDocumentId());
 
         // 再次处理、删除成功：清空标记
         doNothing().when(documentService).deleteKnowledgeDocument(old.getId());
-        processService.process(newer.getId(), true);
+        indexService.process(newer.getId(), true);
         verify(documentService, times(2)).deleteKnowledgeDocument(old.getId());
         assertNull(documentMapper.selectById(newer.getId()).getReplaceDocumentId());
     }
@@ -358,7 +374,7 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
         reqVO.setChunkStrategy(2);
         reqVO.setDelimiter("|");
 
-        List<AiKnowledgeChunkDO> chunks = processService.splitContent(reqVO);
+        List<AiKnowledgeChunkDO> chunks = indexService.splitContent(reqVO);
 
         assertEquals(2, chunks.size());
         assertEquals("乙丙", chunks.get(1).getContent());
@@ -383,7 +399,7 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
         reqVO.setChunkStrategy(4);
         reqVO.setChunkModelId(7L);
 
-        int calls = processService.estimateSplitModelCalls(reqVO);
+        int calls = indexService.estimateSplitModelCalls(reqVO);
 
         assertEquals(AiKnowledgeSmartChunkSplitter.estimateCalls(content), calls);
         assertTrue(calls >= 1);
@@ -399,8 +415,214 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
         reqVO.setChunkMaxTokens(500);
         reqVO.setChunkStrategy(1);
 
-        assertEquals(0, processService.estimateSplitModelCalls(reqVO));
+        assertEquals(0, indexService.estimateSplitModelCalls(reqVO));
         verify(parseCache, never()).parse(any(), any(), anyBoolean(), any()); // 非智能不需要解析
+    }
+
+    // ========== 分段索引 ==========
+
+    private AiKnowledgeChunkDO insertChunk(Long documentId, String content, int sort, int status, String vectorId) {
+        AiKnowledgeChunkDO chunk = new AiKnowledgeChunkDO().setKnowledgeId(knowledge.getId()).setDocumentId(documentId)
+                .setContent(content).setContentLength(content.length()).setTokens(content.length()).setVectorId(vectorId)
+                .setRetrievalCount(0).setStatus(status).setSort(sort).setContentHash(DigestUtil.sha256Hex(content))
+                .setSource(AiKnowledgeChunkSourceEnum.TEXT.getValue());
+        chunkMapper.insert(chunk);
+        return chunk;
+    }
+
+    /**
+     * 把知识库切到混合检索，并设定全文检索是否可用
+     */
+    private void mockHybrid(boolean keywordAvailable) {
+        knowledge.setRetrievalMode(AiKnowledgeRetrievalModeEnum.HYBRID.getValue());
+        when(keywordIndexer.isAvailable()).thenReturn(keywordAvailable);
+        when(keywordIndexer.indexChunks(any(), anyList())).thenReturn(true);
+    }
+
+    @Test
+    public void testIndexKnowledgeChunkList_onlyEnabledBatchedAndWriteBack() {
+        mockHybrid(true);
+        List<AiKnowledgeChunkDO> chunks = new ArrayList<>();
+        for (int i = 1; i <= 25; i++) {
+            chunks.add(insertChunk(9L, "内容" + i, i, 0, ""));
+        }
+        AiKnowledgeChunkDO disabled = insertChunk(9L, "停用", 26, 1, "");
+        chunks.add(disabled);
+
+        indexService.indexKnowledgeChunkList(knowledge, chunks);
+
+        // 向量：25 条启用的，每批 10 条；停用的不向量化；向量编号回写
+        ArgumentCaptor<List<Document>> added = ArgumentCaptor.forClass(List.class);
+        verify(vectorStore, times(3)).add(added.capture());
+        assertEquals("", chunkMapper.selectById(disabled.getId()).getVectorId());
+        AiKnowledgeChunkDO first = chunkMapper.selectById(chunks.get(0).getId());
+        assertFalse(first.getVectorId().isEmpty());
+        assertFalse(chunkMapper.selectById(chunks.get(24).getId()).getVectorId().isEmpty());
+        // 向量元数据：knowledgeId、documentId、chunkId
+        Document vector = added.getAllValues().get(0).get(0);
+        assertEquals(first.getVectorId(), vector.getId());
+        assertEquals(String.valueOf(first.getId()), vector.getMetadata().get("chunkId"));
+        assertEquals("9", vector.getMetadata().get("documentId"));
+        assertEquals(String.valueOf(knowledge.getId()), vector.getMetadata().get("knowledgeId"));
+        // 全文索引：含停用的，写入的是回写向量编号之后重新读取的分段
+        ArgumentCaptor<List<AiKnowledgeChunkDO>> indexed = ArgumentCaptor.forClass(List.class);
+        verify(keywordIndexer).indexChunks(eq(knowledge), indexed.capture());
+        assertEquals(26, indexed.getValue().size());
+    }
+
+    @Test
+    public void testIndexKnowledgeChunkList_vectorModeDoesNotWriteKeywordIndex() {
+        AiKnowledgeChunkDO chunk = insertChunk(9L, "内容", 1, 0, "");
+
+        indexService.indexKnowledgeChunkList(knowledge, List.of(chunk));
+        indexService.indexKnowledgeChunkList(knowledge, List.of()); // 空列表：空操作
+
+        verify(vectorStore, times(1)).add(anyList());
+        verify(keywordIndexer, never()).indexChunks(any(), anyList()); // 向量模式不写，也就不会误报写入失败
+    }
+
+    @Test
+    public void testKeywordUnavailable_newChunkSkippedButReindexStillAttempts() {
+        mockHybrid(false); // 混合检索，但全文检索探测为不可用
+        AiKnowledgeChunkDO chunk = insertChunk(9L, "内容", 1, 0, "");
+
+        // 新分段（手动新增、文档处理）：只写向量，跳过全文索引
+        indexService.indexKnowledgeChunkList(knowledge, List.of(chunk));
+        verify(vectorStore, times(1)).add(anyList());
+        verify(keywordIndexer, never()).indexChunks(any(), anyList());
+
+        // 修改内容、启停之后的重新索引：不看探测结果，仍交给全文索引组件尝试写入
+        indexService.reindexKnowledgeChunk(knowledge, chunk);
+        verify(keywordIndexer, times(1)).indexChunks(eq(knowledge), anyList());
+    }
+
+    @Test
+    public void testReindexKnowledgeChunk_enabledWritesVector() {
+        AiKnowledgeChunkDO chunk = insertChunk(9L, "内容", 1, 0, "");
+
+        indexService.reindexKnowledgeChunk(knowledge, chunk);
+
+        verify(vectorStore).add(anyList());
+        verify(vectorStore, never()).delete(anyList());
+        String vectorId = chunkMapper.selectById(chunk.getId()).getVectorId();
+        assertFalse(vectorId.isEmpty());
+        // 全文索引：向量模式也交给全文索引组件判断；拿到的是回写向量编号之后的分段
+        ArgumentCaptor<List<AiKnowledgeChunkDO>> indexed = ArgumentCaptor.forClass(List.class);
+        verify(keywordIndexer).indexChunks(eq(knowledge), indexed.capture());
+        assertEquals(vectorId, indexed.getValue().get(0).getVectorId());
+    }
+
+    @Test
+    public void testReindexKnowledgeChunk_disabledDeletesVector() {
+        AiKnowledgeChunkDO chunk = insertChunk(9L, "内容", 1, 0, "v1");
+        chunkMapper.updateById(new AiKnowledgeChunkDO().setId(chunk.getId()).setStatus(1)); // 已停用，传入的是修改前的分段
+
+        indexService.reindexKnowledgeChunk(knowledge, chunk);
+
+        verify(vectorStore).delete(List.of("v1"));
+        verify(vectorStore, never()).add(anyList());
+        assertEquals("", chunkMapper.selectById(chunk.getId()).getVectorId()); // 停用即从向量库移除
+        ArgumentCaptor<List<AiKnowledgeChunkDO>> indexed = ArgumentCaptor.forClass(List.class);
+        verify(keywordIndexer).indexChunks(eq(knowledge), indexed.capture());
+        assertEquals(1, indexed.getValue().get(0).getStatus()); // 停用的分段带 status 写入全文索引
+    }
+
+    @Test
+    public void testDeleteKnowledgeChunkVectorList() {
+        AiKnowledgeChunkDO withVector = insertChunk(9L, "甲", 1, 0, "v1");
+        AiKnowledgeChunkDO withoutVector = insertChunk(9L, "乙", 2, 1, "");
+
+        indexService.deleteKnowledgeChunkVectorList(knowledge, List.of(withVector, withoutVector));
+
+        verify(vectorStore).delete(List.of("v1")); // 只处理有向量编号的
+        assertEquals("", chunkMapper.selectById(withVector.getId()).getVectorId());
+        assertEquals("", withVector.getVectorId()); // 入参上的向量编号同步清空
+        verifyNoInteractions(keywordIndexer); // 不处理全文索引
+    }
+
+    @Test
+    public void testValidateKnowledgeVectorStore() {
+        indexService.validateKnowledgeVectorStore(knowledge); // 可用：不抛异常
+
+        when(modelService.getOrCreateVectorStore(eq(99L), any())).thenThrow(new ServiceException(MODEL_NOT_EXISTS));
+        assertEquals(MODEL_NOT_EXISTS.getCode(), assertThrows(ServiceException.class,
+                () -> indexService.validateKnowledgeVectorStore(new AiKnowledgeDO().setEmbeddingModelId(99L))).getCode());
+    }
+
+    @Test
+    public void testDeleteKnowledgeChunkIndexList() {
+        when(knowledgeService.getKnowledge(knowledge.getId())).thenReturn(knowledge);
+        AiKnowledgeChunkDO a = insertChunk(9L, "甲", 1, 0, "va");
+        AiKnowledgeChunkDO b = insertChunk(9L, "乙", 2, 1, ""); // 停用的没有向量
+
+        indexService.deleteKnowledgeChunkIndexList(knowledge.getId(), List.of(a, b));
+        indexService.deleteKnowledgeChunkIndexList(knowledge.getId(), List.of()); // 空列表：空操作
+
+        verify(vectorStore).delete(List.of("va"));
+        verify(keywordIndexer, times(1)).deleteChunks(knowledge.getId(), List.of(a.getId(), b.getId()));
+    }
+
+    @Test
+    public void testDeleteKnowledgeChunkIndexList_knowledgeNotExistsStillDeletesKeywordIndex() {
+        when(knowledgeService.getKnowledge(knowledge.getId())).thenReturn(null);
+        AiKnowledgeChunkDO a = insertChunk(9L, "甲", 1, 0, "va");
+
+        indexService.deleteKnowledgeChunkIndexList(knowledge.getId(), List.of(a));
+
+        verify(modelService, never()).getOrCreateVectorStore(any(), any()); // 无法定位向量库，跳过向量
+        verify(vectorStore, never()).delete(anyList());
+        verify(keywordIndexer).deleteChunks(knowledge.getId(), List.of(a.getId())); // 全文索引仍然删除
+    }
+
+    // ========== 知识库索引 ==========
+
+    @Test
+    public void testReindexKnowledgeChunkByKnowledgeId_cleansOldModelVectorsAndRebuildsKeyword() {
+        mockHybrid(true);
+        when(knowledgeService.validateKnowledgeExists(knowledge.getId())).thenReturn(knowledge);
+        VectorStore oldStore = mock(VectorStore.class);
+        when(modelService.getOrCreateVectorStore(eq(5L), any())).thenReturn(oldStore);
+        AiKnowledgeChunkDO enabled = insertChunk(9L, "甲", 1, 0, "old-a");
+        insertChunk(9L, "乙", 2, 1, "");
+
+        indexService.reindexKnowledgeChunkByKnowledgeId(knowledge.getId(), 5L);
+
+        verify(oldStore).delete(List.of("old-a")); // 旧向量模型下的向量被清理
+        verify(vectorStore, times(1)).add(anyList()); // 只重写启用的
+        assertFalse(chunkMapper.selectById(enabled.getId()).getVectorId().isEmpty());
+        verify(keywordIndexer).rebuild(knowledge.getId());
+    }
+
+    @Test
+    public void testReindexKnowledgeChunkByKnowledgeId_sameModelNoOldStoreCleanup() {
+        when(knowledgeService.validateKnowledgeExists(knowledge.getId())).thenReturn(knowledge);
+        insertChunk(9L, "甲", 1, 0, "va");
+
+        indexService.reindexKnowledgeChunkByKnowledgeId(knowledge.getId(), null);
+
+        verify(modelService, never()).getOrCreateVectorStore(eq(5L), any());
+        verify(vectorStore).delete(List.of("va"));
+        verify(vectorStore).add(anyList());
+        verify(keywordIndexer, never()).rebuild(any()); // 向量模式不重建全文索引
+    }
+
+    @Test
+    public void testReindexKnowledgeChunkByKnowledgeId_keywordUnavailableSkipsRebuild() {
+        mockHybrid(false);
+        when(knowledgeService.validateKnowledgeExists(knowledge.getId())).thenReturn(knowledge);
+        insertChunk(9L, "甲", 1, 0, "va");
+
+        indexService.reindexKnowledgeChunkByKnowledgeId(knowledge.getId(), null);
+
+        verify(vectorStore).add(anyList());
+        verify(keywordIndexer, never()).rebuild(any()); // 全文检索不可用：只重写向量
+    }
+
+    @Test
+    public void testRebuildKnowledgeKeywordIndex() {
+        indexService.rebuildKnowledgeKeywordIndex(knowledge.getId());
+
+        verify(keywordIndexer).rebuild(knowledge.getId()); // 是否可用、失败状态由全文索引组件处理
     }
 
     // ========== 解析 ==========
@@ -408,7 +630,7 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
     /**
      * 解析（下载、内置解析、Docling）与 Docling 状态的单元测试
      *
-     * 与外层用例的差异：被测对象是每个用例新建的 {@link AiKnowledgeDocumentIndexServiceImpl}（不是容器里的单例），
+     * 与外层用例的差异：被测对象是每个用例新建的 {@link AiKnowledgeIndexServiceImpl}（不是容器里的单例），
      * 因为它持有 Docling 客户端与状态缓存，而每个用例的 Docling 地址、开关、图片上限都不同；解析也不经过外层 mock 的解析缓存。
      * 文件下载通过 Mock {@link HttpUtil#downloadBytes(String)} 模拟，docling-serve 由本地 HttpServer 模拟；不是真实 Docling 验收。
      */
@@ -425,7 +647,7 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
         private final AtomicInteger doclingHealthRequests = new AtomicInteger();
         private volatile long doclingHealthDelayMillis = 0;
 
-        private AiKnowledgeDocumentIndexServiceImpl service;
+        private AiKnowledgeIndexServiceImpl service;
         private YudaoAiProperties properties;
 
         @BeforeEach
@@ -443,7 +665,7 @@ public class AiKnowledgeDocumentIndexServiceImplTest extends BaseDbUnitTest {
             httpUtilMock = mockStatic(HttpUtil.class);
             httpUtilMock.when(() -> HttpUtil.downloadBytes(anyString())).thenAnswer(invocation -> fileBytes);
 
-            service = new AiKnowledgeDocumentIndexServiceImpl();
+            service = new AiKnowledgeIndexServiceImpl();
             ReflectionTestUtils.setField(service, "aiProperties", properties);
         }
 

@@ -10,7 +10,7 @@ import cn.iocoder.yudao.module.ai.dal.dataobject.knowledge.AiKnowledgeDocumentDO
 import cn.iocoder.yudao.module.ai.service.knowledge.AiKnowledgeChunkService;
 import cn.iocoder.yudao.module.ai.service.knowledge.AiKnowledgeDocumentService;
 import cn.iocoder.yudao.module.ai.service.knowledge.AiKnowledgeService;
-import cn.iocoder.yudao.module.ai.service.knowledge.index.AiKnowledgeDocumentIndexService;
+import cn.iocoder.yudao.module.ai.service.knowledge.index.AiKnowledgeIndexService;
 import cn.iocoder.yudao.module.ai.service.knowledge.search.AiKnowledgeSearchService;
 import cn.iocoder.yudao.module.ai.service.knowledge.search.bo.AiKnowledgeChunkSearchReqBO;
 import io.swagger.v3.oas.annotations.Operation;
@@ -35,7 +35,7 @@ public class AiKnowledgeChunkController {
     @Resource
     private AiKnowledgeChunkService knowledgeChunkService;
     @Resource
-    private AiKnowledgeDocumentIndexService knowledgeDocumentIndexService;
+    private AiKnowledgeIndexService knowledgeIndexService;
     @Resource
     private AiKnowledgeSearchService knowledgeSearchService;
     @Resource
@@ -123,7 +123,7 @@ public class AiKnowledgeChunkController {
         // 1. 校验知识库属于当前用户
         knowledgeService.validateKnowledgeOwned(reqVO.getKnowledgeId(), getLoginUserId());
         // 2. 解析并切分，不落库
-        return success(BeanUtils.toBean(knowledgeDocumentIndexService.splitContent(reqVO), AiKnowledgeChunkRespVO.class));
+        return success(BeanUtils.toBean(knowledgeIndexService.splitContent(reqVO), AiKnowledgeChunkRespVO.class));
     }
 
     @PostMapping("/split-estimate")
@@ -133,7 +133,7 @@ public class AiKnowledgeChunkController {
         knowledgeService.validateKnowledgeOwned(reqVO.getKnowledgeId(), getLoginUserId());
         // 2. 只解析、不调用模型，估算智能分段的模型调用次数
         AiKnowledgeChunkSplitEstimateRespVO respVO = new AiKnowledgeChunkSplitEstimateRespVO();
-        respVO.setEstimatedModelCalls(knowledgeDocumentIndexService.estimateSplitModelCalls(reqVO));
+        respVO.setEstimatedModelCalls(knowledgeIndexService.estimateSplitModelCalls(reqVO));
         return success(respVO);
     }
 

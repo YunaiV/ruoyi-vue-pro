@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-// TODO @AI：还有优化空间么？对了，方法是不是要 AI 开头噢？
+// TODO DONE @AI：还有优化空间么？对了，方法是不是要 AI 开头噢？类名已加 AiKnowledge 前缀（原 MarkdownQaSplitter）；切分算法本轮没有改，不为改名重写
 /**
  * Markdown QA 格式专用切片器
  *

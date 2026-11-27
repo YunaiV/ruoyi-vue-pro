@@ -2,7 +2,6 @@ package cn.iocoder.yudao.module.ai.service.knowledge;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
-import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
@@ -18,6 +17,7 @@ import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeRetrievalModeEnum;
 import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeSearchIndexStatusEnum;
 import cn.iocoder.yudao.module.ai.enums.model.AiModelTypeEnum;
 import cn.iocoder.yudao.module.ai.service.agent.AiAgentService;
+import cn.iocoder.yudao.module.ai.service.knowledge.index.AiKnowledgeIndexService;
 import cn.iocoder.yudao.module.ai.service.knowledge.index.AiKnowledgeKeywordIndexer;
 import cn.iocoder.yudao.module.ai.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai.util.AiCommonUtils;
@@ -51,11 +51,11 @@ public class AiKnowledgeServiceImpl implements AiKnowledgeService {
     @Resource
     private AiModelService modelService;
     @Resource
-    private AiKnowledgeChunkService knowledgeChunkService;
-    @Resource
     private AiKnowledgeDocumentService knowledgeDocumentService;
     @Resource
     private AiKnowledgeKeywordIndexer knowledgeKeywordIndexer;
+    @Resource
+    private AiKnowledgeIndexService knowledgeIndexService;
     @Resource
     private AiKnowledgeDocumentImageService knowledgeDocumentImageService;
     @Resource
@@ -85,10 +85,10 @@ public class AiKnowledgeServiceImpl implements AiKnowledgeService {
         // 3. 更换向量模型：重建所有向量（含全文索引）；检索模式切换到含全文：重建全文索引
         boolean embeddingChanged = ObjUtil.notEqual(oldKnowledge.getEmbeddingModelId(), updateObj.getEmbeddingModelId());
         if (embeddingChanged) {
-            knowledgeChunkService.reindexKnowledgeChunkByKnowledgeIdAsync(updateObj.getId(), oldKnowledge.getEmbeddingModelId());
+            knowledgeIndexService.reindexKnowledgeChunkByKnowledgeIdAsync(updateObj.getId(), oldKnowledge.getEmbeddingModelId());
         } else if (ObjUtil.notEqual(oldKnowledge.getRetrievalMode(), updateObj.getRetrievalMode())
                 && !AiKnowledgeRetrievalModeEnum.VECTOR.getValue().equals(updateObj.getRetrievalMode())) {
-            getSelf().rebuildKnowledgeKeywordIndexAsync(updateObj.getId()); // 通过代理调用，使 @Async 生效
+            knowledgeIndexService.rebuildKnowledgeKeywordIndexAsync(updateObj.getId());
         }
     }
 
@@ -151,17 +151,12 @@ public class AiKnowledgeServiceImpl implements AiKnowledgeService {
         knowledgeMapper.updateById(new AiKnowledgeDO().setId(id)
                 .setSearchIndexStatus(AiKnowledgeSearchIndexStatusEnum.BUILDING.getValue()));
         // 2.2 再后台重建：失败置为失败，可重试
-        getSelf().rebuildKnowledgeKeywordIndexAsync(id); // 通过代理调用，使 @Async 生效
+        knowledgeIndexService.rebuildKnowledgeKeywordIndexAsync(id);
     }
 
     @Override
     public Long getKnowledgeCountByModelId(Long modelId) {
         return knowledgeMapper.selectCountByModelId(modelId);
-    }
-
-    @Override
-    public void rebuildKnowledgeKeywordIndex(Long id) {
-        knowledgeKeywordIndexer.rebuild(id); // 不可用时由 rebuild 置为失败，便于在列表上看到并重试
     }
 
     // ========== 配置的校验与归一化 ==========
@@ -358,15 +353,6 @@ public class AiKnowledgeServiceImpl implements AiKnowledgeService {
      */
     private static boolean isKnowledgeUsable(AiKnowledgeDO knowledge, Long userId) {
         return AiCommonUtils.isResourceUsable(knowledge.getStatus(), knowledge.getPublicStatus(), knowledge.getUserId(), userId);
-    }
-
-    /**
-     * 获得自身的代理对象，解决 AOP 生效问题（例如 @Async）
-     *
-     * @return 自己
-     */
-    private AiKnowledgeServiceImpl getSelf() {
-        return SpringUtil.getBean(getClass());
     }
 
 }

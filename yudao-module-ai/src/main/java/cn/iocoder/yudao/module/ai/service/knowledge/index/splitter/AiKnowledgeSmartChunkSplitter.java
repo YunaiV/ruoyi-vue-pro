@@ -47,6 +47,7 @@ public class AiKnowledgeSmartChunkSplitter {
 
     }
 
+    // TODO DONE @AI：jdk8 兼容性；record 已改为普通静态类 + lombok
     /**
      * 句段：原文中的 [start, end) 区间
      */
@@ -65,6 +66,7 @@ public class AiKnowledgeSmartChunkSplitter {
 
     }
 
+    // TODO DONE @AI：方法内注释；
     /**
      * 把正文切成首尾相接的句段
      */
@@ -197,6 +199,7 @@ public class AiKnowledgeSmartChunkSplitter {
         return starts;
     }
 
+    // TODO DONE @AI：一般是 buildXXXList 把？已改名：toUnits、toPieces、buildWindows 改为 buildUnitList、buildPieceList、buildWindowList，requestBoundaries、parseStarts 改为 requestBoundaryList、parseStartList
     /**
      * 按边界从原文截取分段，拼接必须还原全文
      *

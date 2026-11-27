@@ -18,6 +18,7 @@ import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeRetrievalModeEnum;
 import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeSearchIndexStatusEnum;
 import cn.iocoder.yudao.module.ai.enums.model.AiModelTypeEnum;
 import cn.iocoder.yudao.module.ai.service.agent.AiAgentService;
+import cn.iocoder.yudao.module.ai.service.knowledge.index.AiKnowledgeIndexService;
 import cn.iocoder.yudao.module.ai.service.knowledge.index.AiKnowledgeKeywordIndexer;
 import cn.iocoder.yudao.module.ai.service.model.AiModelService;
 import jakarta.annotation.Resource;
@@ -61,7 +62,7 @@ public class AiKnowledgeServiceImplTest extends BaseDbUnitTest {
     @MockitoBean
     private AiModelService modelService;
     @MockitoBean
-    private AiKnowledgeChunkService chunkService;
+    private AiKnowledgeIndexService indexService;
     @MockitoBean
     private AiKnowledgeDocumentService documentService;
     @MockitoBean
@@ -250,7 +251,7 @@ public class AiKnowledgeServiceImplTest extends BaseDbUnitTest {
 
         knowledgeService.updateKnowledgeMy(buildSaveReqVO().setId(id).setEmbeddingModelId(EMBEDDING_MODEL_ID_2), OWNER_ID);
 
-        verify(chunkService).reindexKnowledgeChunkByKnowledgeIdAsync(id, EMBEDDING_MODEL_ID);
+        verify(indexService).reindexKnowledgeChunkByKnowledgeIdAsync(id, EMBEDDING_MODEL_ID);
     }
 
     @Test
@@ -261,8 +262,8 @@ public class AiKnowledgeServiceImplTest extends BaseDbUnitTest {
         knowledgeService.updateKnowledgeMy(buildSaveReqVO().setId(id)
                 .setRetrievalMode(AiKnowledgeRetrievalModeEnum.HYBRID.getValue()), OWNER_ID);
 
-        verify(keywordIndexer).rebuild(id);
-        verify(chunkService, never()).reindexKnowledgeChunkByKnowledgeIdAsync(any(), any());
+        verify(indexService).rebuildKnowledgeKeywordIndexAsync(id);
+        verify(indexService, never()).reindexKnowledgeChunkByKnowledgeIdAsync(any(), any());
     }
 
     @Test
@@ -275,8 +276,8 @@ public class AiKnowledgeServiceImplTest extends BaseDbUnitTest {
 
         AiKnowledgeDO knowledge = knowledgeMapper.selectById(id);
         assertEquals(AiKnowledgeSearchIndexStatusEnum.BUILDING.getValue(), knowledge.getSearchIndexStatus());
-        verify(keywordIndexer).rebuild(id);
-        verify(chunkService, never()).reindexKnowledgeChunkByKnowledgeIdAsync(any(), any()); // 只重建全文索引，不重写向量
+        verify(indexService).rebuildKnowledgeKeywordIndexAsync(id);
+        verify(indexService, never()).reindexKnowledgeChunkByKnowledgeIdAsync(any(), any()); // 只重建全文索引，不重写向量
     }
 
     @Test
@@ -288,7 +289,7 @@ public class AiKnowledgeServiceImplTest extends BaseDbUnitTest {
 
         assertServiceException(() -> knowledgeService.rebuildKnowledgeIndexMy(id, OWNER_ID), KNOWLEDGE_KEYWORD_INDEX_REBUILDING);
         assertEquals(AiKnowledgeSearchIndexStatusEnum.NOT_BUILT.getValue(), knowledgeMapper.selectById(id).getSearchIndexStatus());
-        verify(keywordIndexer, never()).rebuild(any());
+        verify(indexService, never()).rebuildKnowledgeKeywordIndexAsync(any());
     }
 
     @Test
@@ -303,15 +304,15 @@ public class AiKnowledgeServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> knowledgeService.rebuildKnowledgeIndexMy(id, OWNER_ID), KNOWLEDGE_KEYWORD_INDEX_UNAVAILABLE);
         // 不可用时不进入“构建中”，也不触发重建
         assertEquals(AiKnowledgeSearchIndexStatusEnum.NOT_BUILT.getValue(), knowledgeMapper.selectById(id).getSearchIndexStatus());
-        verify(keywordIndexer, never()).rebuild(any());
+        verify(indexService, never()).rebuildKnowledgeKeywordIndexAsync(any());
     }
 
     @Test
     public void testUpdateKnowledgeMy_unchangedModelNoReindex() {
         Long id = knowledgeService.createKnowledgeMy(buildSaveReqVO(), OWNER_ID);
         knowledgeService.updateKnowledgeMy(buildSaveReqVO().setId(id).setName("x"), OWNER_ID);
-        verify(chunkService, never()).reindexKnowledgeChunkByKnowledgeIdAsync(any(), any());
-        verify(keywordIndexer, never()).rebuild(any());
+        verify(indexService, never()).reindexKnowledgeChunkByKnowledgeIdAsync(any(), any());
+        verify(indexService, never()).rebuildKnowledgeKeywordIndexAsync(any());
     }
 
     // ========== 保存为库配置 ==========

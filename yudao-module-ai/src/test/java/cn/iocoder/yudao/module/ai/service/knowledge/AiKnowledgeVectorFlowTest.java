@@ -12,7 +12,10 @@ import cn.iocoder.yudao.module.ai.dal.mysql.knowledge.AiKnowledgeDocumentMapper;
 import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeChunkSourceEnum;
 import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeProcessStatusEnum;
 import cn.iocoder.yudao.module.ai.framework.ai.config.YudaoAiProperties;
+import cn.iocoder.yudao.module.ai.service.knowledge.index.AiKnowledgeIndexServiceImpl;
 import cn.iocoder.yudao.module.ai.service.knowledge.index.AiKnowledgeKeywordIndexer;
+import cn.iocoder.yudao.module.ai.service.knowledge.index.parse.AiKnowledgeParseCache;
+import cn.iocoder.yudao.module.ai.service.knowledge.index.splitter.AiKnowledgeChunkSplitter;
 import cn.iocoder.yudao.module.ai.service.knowledge.search.AiKnowledgeSearchServiceImpl;
 import cn.iocoder.yudao.module.ai.service.knowledge.search.bo.AiKnowledgeChunkSearchReqBO;
 import cn.iocoder.yudao.module.ai.service.knowledge.search.rerank.AiKnowledgeRerankClient;
@@ -45,17 +48,19 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.when;
 
 /**
- * 知识库向量链路的集成测试：真实的分段服务、检索服务 + Spring AI 的 {@link SimpleVectorStore} + 确定性的假向量模型，
+ * 知识库向量链路的集成测试：真实的分段服务、索引服务、检索服务 + Spring AI 的 {@link SimpleVectorStore} + 确定性的假向量模型，
  * 验证“写入向量 → 按知识库元数据过滤 → 阈值 → 启停/删除后不再召回”的端到端行为（不依赖外部向量库与模型）
  *
  * @author 芋道源码
  */
-@Import({AiKnowledgeChunkServiceImpl.class, AiKnowledgeSearchServiceImpl.class, AiKnowledgeKeywordIndexer.class,
-        AiKnowledgeRerankClient.class, YudaoAiProperties.class})
+@Import({AiKnowledgeChunkServiceImpl.class, AiKnowledgeIndexServiceImpl.class, AiKnowledgeSearchServiceImpl.class,
+        AiKnowledgeKeywordIndexer.class, AiKnowledgeRerankClient.class, YudaoAiProperties.class})
 public class AiKnowledgeVectorFlowTest extends BaseDbUnitTest {
 
     @Resource
     private AiKnowledgeChunkServiceImpl chunkService;
+    @Resource
+    private AiKnowledgeIndexServiceImpl indexService;
     @Resource
     private AiKnowledgeSearchServiceImpl searchService;
     @Resource
@@ -75,6 +80,10 @@ public class AiKnowledgeVectorFlowTest extends BaseDbUnitTest {
     private TokenCountEstimator tokenCountEstimator;
     @MockitoBean
     private AiKnowledgeDocumentService documentService;
+    @MockitoBean
+    private AiKnowledgeParseCache parseCache;
+    @MockitoBean
+    private AiKnowledgeChunkSplitter chunkSplitter;
 
     private AiKnowledgeDO knowledge1;
     private AiKnowledgeDO knowledge2;
@@ -119,7 +128,7 @@ public class AiKnowledgeVectorFlowTest extends BaseDbUnitTest {
 
     private List<AiKnowledgeChunkDO> index(AiKnowledgeDO knowledge, AiKnowledgeDocumentDO document, String... contents) {
         List<AiKnowledgeChunkDO> chunks = chunkService.createKnowledgeChunkList(document, List.of(contents), AiKnowledgeChunkSourceEnum.TEXT.getValue());
-        chunkService.indexKnowledgeChunkList(knowledge, chunks);
+        indexService.indexKnowledgeChunkList(knowledge, chunks);
         return chunks;
     }
 
@@ -216,7 +225,7 @@ public class AiKnowledgeVectorFlowTest extends BaseDbUnitTest {
         knowledge1.setEmbeddingModelId(20L);
         assertTrue(search(1L, "aaaa bbbb", new AiKnowledgeDO.SearchConfig().setSimilarityThreshold(0D)).isEmpty());
 
-        chunkService.reindexKnowledgeChunkByKnowledgeId(1L, 10L);
+        indexService.reindexKnowledgeChunkByKnowledgeId(1L, 10L);
 
         assertEquals(List.of("aaaa bbbb"), search(1L, "aaaa bbbb", null));
     }

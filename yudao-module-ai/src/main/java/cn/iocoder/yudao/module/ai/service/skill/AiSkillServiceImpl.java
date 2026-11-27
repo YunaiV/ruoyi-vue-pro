@@ -11,7 +11,6 @@ import cn.iocoder.yudao.module.ai.controller.admin.skill.vo.skill.AiSkillDraftRe
 import cn.iocoder.yudao.module.ai.controller.admin.skill.vo.skill.AiSkillPageReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.skill.vo.skill.AiSkillSaveReqVO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.agent.AiAgentDO;
-import cn.iocoder.yudao.module.ai.dal.mysql.agent.AiAgentMapper;
 import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.skill.AiSkillDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.skill.AiSkillFileDO;
@@ -107,8 +106,6 @@ public class AiSkillServiceImpl implements AiSkillService {
     @Resource
     private TransactionTemplate transactionTemplate;
     @Resource
-    private AiAgentMapper agentMapper;
-    @Resource
     @Lazy // 延迟加载，避免循环依赖
     private AiAgentService agentService;
 
@@ -163,7 +160,7 @@ public class AiSkillServiceImpl implements AiSkillService {
         // 1.1 校验归属
         validateSkillOwner(id, userId);
         // 1.2 校验没有被 Agent 使用
-        if (agentMapper.selectCountBySkillIds(Collections.singleton(id)) > 0) {
+        if (agentService.getAgentCountBySkillIds(Collections.singleton(id)) > 0) {
             throw exception(SKILL_USED_BY_AGENT);
         }
 

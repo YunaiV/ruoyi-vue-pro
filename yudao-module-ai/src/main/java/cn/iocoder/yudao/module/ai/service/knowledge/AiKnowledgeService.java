@@ -6,7 +6,6 @@ import cn.iocoder.yudao.module.ai.controller.admin.knowledge.vo.knowledge.AiKnow
 import cn.iocoder.yudao.module.ai.controller.admin.knowledge.vo.knowledge.AiKnowledgeUpdateSearchConfigReqVO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.knowledge.AiKnowledgeDO;
-import org.springframework.scheduling.annotation.Async;
 
 import java.util.Collection;
 import java.util.List;
@@ -158,23 +157,6 @@ public interface AiKnowledgeService {
      * @return 可用的知识库列表
      */
     List<AiKnowledgeDO> getUsableKnowledgeList(Collection<Long> ids, Long userId);
-
-    /**
-     * 重建知识库的全文索引（同步）
-     *
-     * @param id 知识库编号
-     */
-    void rebuildKnowledgeKeywordIndex(Long id);
-
-    /**
-     * 【异步】重建知识库的全文索引
-     *
-     * @param id 知识库编号
-     */
-    @Async
-    default void rebuildKnowledgeKeywordIndexAsync(Long id) {
-        rebuildKnowledgeKeywordIndex(id);
-    }
 
     /**
      * 获得引用指定模型的知识库数量：嵌入模型、重排模型、文字识别模型任一命中
