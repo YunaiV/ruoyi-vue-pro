@@ -18,7 +18,7 @@ public enum AiSessionStreamEventEnum {
     STREAM("stream", "结果流标识"), // 连接建立时下发，data 为助手消息编号
     DELTA("delta", "文本增量"), // data 为 {partId, partType, text}，按 partId 追加，未见过则新建
     PART("part", "分块整体替换"), // data 为完整 Part（目前只用于 tool），按 id 替换，未见过则追加
-    REFS("refs", "引用来源"), // data 为 {segments, webSearchPages}，当前完整的去重集合，替换语义
+    REFS("refs", "引用来源"), // data 为 {chunks, webSearchPages}，当前完整的去重集合，替换语义
     USAGE("usage", "用量与模型"), // data 为 {modelId, model, inputTokens, outputTokens, totalTokens}
     PING("ping", "空闲心跳"),
     DONE("done", "生成结束"), // data 为 {status}

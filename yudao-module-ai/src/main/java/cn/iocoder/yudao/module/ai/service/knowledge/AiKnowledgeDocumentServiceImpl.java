@@ -142,7 +142,7 @@ public class AiKnowledgeDocumentServiceImpl implements AiKnowledgeDocumentServic
                 AiKnowledgeDocumentDO document = iterator.next();
                 item.setDocumentId(document.getId());
                 respVO.getIds().add(document.getId());
-                knowledgeIndexService.processAsync(document.getId(), true);
+                knowledgeIndexService.processKnowledgeDocumentAsync(document.getId(), true);
             }
             respVO.getItems().add(item);
         }
@@ -202,7 +202,7 @@ public class AiKnowledgeDocumentServiceImpl implements AiKnowledgeDocumentServic
         // 2. 逐个解析（走解析缓存），取正文的哈希；失败记录原因，由判重结果带给前端
         for (ImportItem item : items) {
             try {
-                AiKnowledgeDocumentParseRespBO parsed = knowledgeIndexService.parseDocument(knowledge,
+                AiKnowledgeDocumentParseRespBO parsed = knowledgeIndexService.parseKnowledgeDocument(knowledge,
                         new AiKnowledgeDocumentDO().setName(item.name).setUrl(item.url).setFileType(item.fileType), true);
                 if (parsed != null && StrUtil.isNotBlank(parsed.getContent())) {
                     item.contentHash = DigestUtil.sha256Hex(parsed.getContent());
@@ -376,7 +376,7 @@ public class AiKnowledgeDocumentServiceImpl implements AiKnowledgeDocumentServic
         }
 
         // 3. 异步处理：仅重切，不重新解析
-        knowledgeIndexService.processAsync(id, false);
+        knowledgeIndexService.processKnowledgeDocumentAsync(id, false);
     }
 
     @Override
@@ -393,7 +393,7 @@ public class AiKnowledgeDocumentServiceImpl implements AiKnowledgeDocumentServic
 
         // 3. 逐个异步处理：重新解析 + 重切
         for (AiKnowledgeDocumentDO document : documents) {
-            knowledgeIndexService.processAsync(document.getId(), true);
+            knowledgeIndexService.processKnowledgeDocumentAsync(document.getId(), true);
         }
     }
 

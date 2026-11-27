@@ -376,6 +376,24 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testSearch_hybrid_keywordFailureWithoutMessage_showsExceptionClassName() {
+        knowledge.setRetrievalMode("HYBRID");
+        vectorHit(textChunk("甲", 1), 0.8);
+
+        // 全文路的异常没有消息：降级原因用异常类名，不能出现 null
+        doThrow(new IllegalStateException()).when(keywordIndexer).search(any(), anyString(), anyInt());
+        AiKnowledgeChunkSearchRespVO resp = searchService.searchKnowledgeChunk(req("问题"));
+        assertEquals("VECTOR", resp.getMode());
+        assertEquals(List.of("全文检索失败，本次仅返回向量检索结果：IllegalStateException"), resp.getDegradeReasons());
+        assertEquals(1, resp.getList().size());
+
+        // 消息为空白：同样用异常类名
+        doThrow(new IllegalStateException("  ")).when(keywordIndexer).search(any(), anyString(), anyInt());
+        resp = searchService.searchKnowledgeChunk(req("问题"));
+        assertEquals(List.of("全文检索失败，本次仅返回向量检索结果：IllegalStateException"), resp.getDegradeReasons());
+    }
+
+    @Test
     public void testSearch_keywordMode_skipsVectorWhenKeywordWorks() {
         knowledge.setRetrievalMode("KEYWORD");
         AiKnowledgeChunkDO chunk = textChunk("错误码 E1001", 1);

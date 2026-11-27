@@ -167,7 +167,7 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
     // ========== 成功 ==========
 
     @Test
-    public void testProcess_fullSuccess() {
+    public void testProcessKnowledgeDocument_fullSuccess() {
         AiKnowledgeDocumentDO document = insertDocument(null, AiKnowledgeProcessStatusEnum.PENDING.getValue(), null);
         when(parseCache.parse(any(), any(), anyBoolean(), any())).thenReturn(parseResult("第一段\n第二段"));
         AiKnowledgeDocumentImageDO image = new AiKnowledgeDocumentImageDO().setId(7L);
@@ -175,7 +175,7 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
         when(documentImageService.buildKnowledgeDocumentImageChunkList(any(), any())).thenReturn(List.of(
                 new AiKnowledgeImageChunkRespBO().setImageId(7L).setContent("图 1 流程图")));
 
-        indexService.process(document.getId(), true);
+        indexService.processKnowledgeDocument(document.getId(), true);
 
         AiKnowledgeDocumentDO done = documentMapper.selectById(document.getId());
         assertEquals(AiKnowledgeProcessStatusEnum.COMPLETED.getValue(), done.getProcessStatus());
@@ -207,7 +207,7 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testProcess_statusFlowParsingThenProcessing() {
+    public void testProcessKnowledgeDocument_statusFlowParsingThenProcessing() {
         AiKnowledgeDocumentDO document = insertDocument(null, AiKnowledgeProcessStatusEnum.PENDING.getValue(), null);
         List<Integer> seen = new ArrayList<>();
         when(parseCache.parse(any(), any(), anyBoolean(), any())).thenAnswer(invocation -> {
@@ -219,7 +219,7 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
             return new ArrayList<>();
         });
 
-        indexService.process(document.getId(), true);
+        indexService.processKnowledgeDocument(document.getId(), true);
 
         assertEquals(List.of(AiKnowledgeProcessStatusEnum.PARSING.getValue(), AiKnowledgeProcessStatusEnum.PROCESSING.getValue()), seen);
     }
@@ -227,11 +227,11 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
     // ========== 仅重切 ==========
 
     @Test
-    public void testProcess_rechunkOnly_doesNotParse() {
+    public void testProcessKnowledgeDocument_rechunkOnly_doesNotParse() {
         AiKnowledgeDocumentDO document = insertDocument("已有正文", AiKnowledgeProcessStatusEnum.PENDING.getValue(), null);
         when(documentImageService.getKnowledgeDocumentImageListByDocumentId(document.getId())).thenReturn(new ArrayList<>());
 
-        indexService.process(document.getId(), false);
+        indexService.processKnowledgeDocument(document.getId(), false);
 
         verify(parseCache, never()).parse(any(), any(), anyBoolean(), any());
         verify(documentImageService, never()).saveKnowledgeDocumentImageList(any(), any(), any());
@@ -242,22 +242,22 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testProcess_rechunkWithoutContentFallsBackToParse() {
+    public void testProcessKnowledgeDocument_rechunkWithoutContentFallsBackToParse() {
         AiKnowledgeDocumentDO document = insertDocument(null, AiKnowledgeProcessStatusEnum.PENDING.getValue(), null);
         when(parseCache.parse(any(), any(), anyBoolean(), any())).thenReturn(parseResult("补解析"));
 
-        indexService.process(document.getId(), false);
+        indexService.processKnowledgeDocument(document.getId(), false);
 
         verify(parseCache).parse(any(), any(), eq(true), any()); // 重切不要求重新解析 → 使用缓存
         assertEquals(AiKnowledgeProcessStatusEnum.COMPLETED.getValue(), documentMapper.selectById(document.getId()).getProcessStatus());
     }
 
     @Test
-    public void testProcess_reparseBypassesCache() {
+    public void testProcessKnowledgeDocument_reparseBypassesCache() {
         AiKnowledgeDocumentDO document = insertDocument("旧正文", AiKnowledgeProcessStatusEnum.PENDING.getValue(), null);
         when(parseCache.parse(any(), any(), anyBoolean(), any())).thenReturn(parseResult("新正文"));
 
-        indexService.process(document.getId(), true);
+        indexService.processKnowledgeDocument(document.getId(), true);
 
         verify(parseCache).parse(any(), any(), eq(false), any()); // 重新解析不用缓存
         assertEquals("新正文", documentMapper.selectById(document.getId()).getContent());
@@ -266,11 +266,11 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
     // ========== 失败 ==========
 
     @Test
-    public void testProcess_parseFailure_marksFailedWithMessage() {
+    public void testProcessKnowledgeDocument_parseFailure_marksFailedWithMessage() {
         AiKnowledgeDocumentDO document = insertDocument(null, AiKnowledgeProcessStatusEnum.PENDING.getValue(), null);
         when(parseCache.parse(any(), any(), anyBoolean(), any())).thenThrow(exception(KNOWLEDGE_DOCUMENT_FILE_DOWNLOAD_FAIL));
 
-        indexService.process(document.getId(), true);
+        indexService.processKnowledgeDocument(document.getId(), true);
 
         AiKnowledgeDocumentDO failed = documentMapper.selectById(document.getId());
         assertEquals(AiKnowledgeProcessStatusEnum.FAILED.getValue(), failed.getProcessStatus());
@@ -281,29 +281,29 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testProcess_unexpectedExceptionMessageAndRetryClearsError() {
+    public void testProcessKnowledgeDocument_unexpectedExceptionMessageAndRetryClearsError() {
         AiKnowledgeDocumentDO document = insertDocument(null, AiKnowledgeProcessStatusEnum.PENDING.getValue(), null);
         when(parseCache.parse(any(), any(), anyBoolean(), any())).thenThrow(new IllegalStateException("连接被重置"));
 
-        indexService.process(document.getId(), true);
+        indexService.processKnowledgeDocument(document.getId(), true);
         AiKnowledgeDocumentDO failed = documentMapper.selectById(document.getId());
         assertEquals(AiKnowledgeProcessStatusEnum.FAILED.getValue(), failed.getProcessStatus());
         assertEquals("处理失败：连接被重置", failed.getProcessErrorMessage());
 
         // 重试：开始处理时清空失败消息，成功后依然为空
         doReturn(parseResult("正文")).when(parseCache).parse(any(), any(), anyBoolean(), any());
-        indexService.process(document.getId(), true);
+        indexService.processKnowledgeDocument(document.getId(), true);
         AiKnowledgeDocumentDO done = documentMapper.selectById(document.getId());
         assertEquals(AiKnowledgeProcessStatusEnum.COMPLETED.getValue(), done.getProcessStatus());
         assertEquals("", done.getProcessErrorMessage());
     }
 
     @Test
-    public void testProcess_emptyContentFails() {
+    public void testProcessKnowledgeDocument_emptyContentFails() {
         AiKnowledgeDocumentDO document = insertDocument(null, AiKnowledgeProcessStatusEnum.PENDING.getValue(), null);
         when(parseCache.parse(any(), any(), anyBoolean(), any())).thenReturn(new AiKnowledgeDocumentParseRespBO().setContent("  "));
 
-        indexService.process(document.getId(), true);
+        indexService.processKnowledgeDocument(document.getId(), true);
 
         AiKnowledgeDocumentDO failed = documentMapper.selectById(document.getId());
         assertEquals(AiKnowledgeProcessStatusEnum.FAILED.getValue(), failed.getProcessStatus());
@@ -311,12 +311,12 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testProcess_smartChunkFailureMarksFailedWithoutFallback() {
+    public void testProcessKnowledgeDocument_smartChunkFailureMarksFailedWithoutFallback() {
         AiKnowledgeDocumentDO document = insertDocument("正文", AiKnowledgeProcessStatusEnum.PENDING.getValue(), null);
         doThrow(new ServiceException(1_040_009_204, "智能分段失败：模型返回的序号 9 超出范围，可改用自动分段后重试"))
                 .when(chunkSplitter).split(any(), any());
 
-        indexService.process(document.getId(), false);
+        indexService.processKnowledgeDocument(document.getId(), false);
 
         AiKnowledgeDocumentDO failed = documentMapper.selectById(document.getId());
         assertEquals(AiKnowledgeProcessStatusEnum.FAILED.getValue(), failed.getProcessStatus());
@@ -325,36 +325,36 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testProcess_documentGone_ignored() {
-        indexService.process(9999L, true);
+    public void testProcessKnowledgeDocument_documentGone_ignored() {
+        indexService.processKnowledgeDocument(9999L, true);
         verifyNoInteractions(parseCache, chunkService);
     }
 
     // ========== 覆盖导入 ==========
 
     @Test
-    public void testProcess_overwrite_deletesOldDocumentOnlyAfterSuccess() {
+    public void testProcessKnowledgeDocument_overwrite_deletesOldDocumentOnlyAfterSuccess() {
         AiKnowledgeDocumentDO old = insertDocument("旧", AiKnowledgeProcessStatusEnum.COMPLETED.getValue(), null);
         AiKnowledgeDocumentDO newer = insertDocument(null, AiKnowledgeProcessStatusEnum.PENDING.getValue(), null);
         documentMapper.updateById(new AiKnowledgeDocumentDO().setId(newer.getId()).setReplaceDocumentId(old.getId()));
 
         // 失败：旧文档保留，待替换标记保留以便重试
         when(parseCache.parse(any(), any(), anyBoolean(), any())).thenThrow(new IllegalStateException("x"));
-        indexService.process(newer.getId(), true);
+        indexService.processKnowledgeDocument(newer.getId(), true);
         verify(documentService, never()).deleteKnowledgeDocument(any());
         assertEquals(old.getId(), documentMapper.selectById(newer.getId()).getReplaceDocumentId());
 
         // 新文档成功、删除旧文档失败：新文档仍为处理完成，标记保留
         doReturn(parseResult("新")).when(parseCache).parse(any(), any(), anyBoolean(), any());
         doThrow(new IllegalStateException("删除失败")).when(documentService).deleteKnowledgeDocument(old.getId());
-        indexService.process(newer.getId(), true);
+        indexService.processKnowledgeDocument(newer.getId(), true);
         AiKnowledgeDocumentDO afterDeleteFail = documentMapper.selectById(newer.getId());
         assertEquals(AiKnowledgeProcessStatusEnum.COMPLETED.getValue(), afterDeleteFail.getProcessStatus());
         assertEquals(old.getId(), afterDeleteFail.getReplaceDocumentId());
 
         // 再次处理、删除成功：清空标记
         doNothing().when(documentService).deleteKnowledgeDocument(old.getId());
-        indexService.process(newer.getId(), true);
+        indexService.processKnowledgeDocument(newer.getId(), true);
         verify(documentService, times(2)).deleteKnowledgeDocument(old.getId());
         assertNull(documentMapper.selectById(newer.getId()).getReplaceDocumentId());
     }
@@ -362,7 +362,7 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
     // ========== 预览 ==========
 
     @Test
-    public void testSplitContent_preview() {
+    public void testPreviewKnowledgeChunkList() {
         when(knowledgeService.validateKnowledgeExists(knowledge.getId())).thenReturn(knowledge);
         when(parseCache.parse(eq(knowledge), any(), eq(true), any())).thenReturn(new AiKnowledgeDocumentParseRespBO().setContent("甲乙丙"));
         // setUp 已给 split 打了按行分段的桩，这里用 doReturn 覆盖，避免打桩时触发它
@@ -375,7 +375,7 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
         reqVO.setChunkStrategy(2);
         reqVO.setDelimiter("|");
 
-        List<AiKnowledgeChunkDO> chunks = indexService.splitContent(reqVO);
+        List<AiKnowledgeChunkDO> chunks = indexService.previewKnowledgeChunkList(reqVO);
 
         assertEquals(2, chunks.size());
         assertEquals("乙丙", chunks.get(1).getContent());
@@ -389,7 +389,7 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testEstimateSplitModelCalls_smartUsesSplitterEstimateWithoutCallingModel() {
+    public void testEstimateKnowledgeChunkSplitModelCallCount_smartUsesSplitterEstimateWithoutCallingModel() {
         String content = "这是一句话。".repeat(3000);
         when(knowledgeService.validateKnowledgeExists(knowledge.getId())).thenReturn(knowledge);
         when(parseCache.parse(eq(knowledge), any(), eq(true), any())).thenReturn(new AiKnowledgeDocumentParseRespBO().setContent(content));
@@ -400,7 +400,7 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
         reqVO.setChunkStrategy(4);
         reqVO.setChunkModelId(7L);
 
-        int calls = indexService.estimateSplitModelCalls(reqVO);
+        int calls = indexService.estimateKnowledgeChunkSplitModelCallCount(reqVO);
 
         assertEquals(AiKnowledgeSmartChunkSplitter.estimateCalls(content), calls);
         assertTrue(calls >= 1);
@@ -408,7 +408,7 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testEstimateSplitModelCalls_nonSmartIsZero() {
+    public void testEstimateKnowledgeChunkSplitModelCallCount_nonSmartIsZero() {
         when(knowledgeService.validateKnowledgeExists(knowledge.getId())).thenReturn(knowledge);
         AiKnowledgeChunkSplitReqVO reqVO = new AiKnowledgeChunkSplitReqVO();
         reqVO.setKnowledgeId(knowledge.getId());
@@ -416,7 +416,7 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
         reqVO.setChunkMaxTokens(500);
         reqVO.setChunkStrategy(1);
 
-        assertEquals(0, indexService.estimateSplitModelCalls(reqVO));
+        assertEquals(0, indexService.estimateKnowledgeChunkSplitModelCallCount(reqVO));
         verify(parseCache, never()).parse(any(), any(), anyBoolean(), any()); // 非智能不需要解析
     }
 

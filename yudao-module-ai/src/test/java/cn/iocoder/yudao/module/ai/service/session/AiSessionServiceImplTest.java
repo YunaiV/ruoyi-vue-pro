@@ -10,11 +10,13 @@ import cn.iocoder.yudao.module.ai.dal.dataobject.session.AiSessionDO;
 import cn.iocoder.yudao.module.ai.dal.mysql.session.AiSessionMapper;
 import cn.iocoder.yudao.module.ai.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai.service.model.AiModelService;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
@@ -94,6 +96,48 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
         session = sessionMapper.selectById(id);
         assertEquals("改标题", session.getTitle());
         assertFalse(session.getPinned());
+        assertNull(session.getPinnedTime());
+    }
+
+    @Test
+    public void testUpdateSessionMy_pinnedOnly() {
+        // mock 数据：更新时间改为较早的时间
+        Long id = sessionService.createSessionMy(100L, new AiSessionCreateMyReqVO().setAgentId(1L));
+        LocalDateTime oldTime = LocalDateTime.of(2020, 1, 1, 0, 0);
+        sessionMapper.update(new LambdaUpdateWrapper<AiSessionDO>().eq(AiSessionDO::getId, id)
+                .set(AiSessionDO::getUpdateTime, oldTime));
+
+        // 调用：只置顶
+        sessionService.updateSessionMy(100L, new AiSessionUpdateMyReqVO().setId(id).setPinned(true));
+        // 断言：标题不变，置顶时间写入，更新时间自动填充
+        AiSessionDO session = sessionMapper.selectById(id);
+        assertEquals(AiSessionDO.TITLE_DEFAULT, session.getTitle());
+        assertTrue(session.getPinned());
+        assertNotNull(session.getPinnedTime());
+        assertTrue(session.getUpdateTime().isAfter(oldTime));
+
+        // 调用：只取消置顶
+        sessionService.updateSessionMy(100L, new AiSessionUpdateMyReqVO().setId(id).setPinned(false));
+        // 断言：置顶时间清空
+        session = sessionMapper.selectById(id);
+        assertEquals(AiSessionDO.TITLE_DEFAULT, session.getTitle());
+        assertFalse(session.getPinned());
+        assertNull(session.getPinnedTime());
+    }
+
+    @Test
+    public void testUpdateSessionMy_titleOnly() {
+        // mock 数据：已置顶
+        Long id = sessionService.createSessionMy(100L, new AiSessionCreateMyReqVO().setAgentId(1L));
+        sessionService.updateSessionMy(100L, new AiSessionUpdateMyReqVO().setId(id).setPinned(true));
+
+        // 调用：只改标题
+        sessionService.updateSessionMy(100L, new AiSessionUpdateMyReqVO().setId(id).setTitle("改标题"));
+        // 断言：置顶、置顶时间不受影响
+        AiSessionDO session = sessionMapper.selectById(id);
+        assertEquals("改标题", session.getTitle());
+        assertTrue(session.getPinned());
+        assertNotNull(session.getPinnedTime());
     }
 
     @Test

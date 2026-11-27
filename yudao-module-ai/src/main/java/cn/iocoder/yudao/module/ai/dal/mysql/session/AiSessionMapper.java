@@ -8,6 +8,7 @@ import cn.iocoder.yudao.module.ai.dal.dataobject.session.AiSessionDO;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
@@ -51,6 +52,22 @@ public interface AiSessionMapper extends BaseMapperX<AiSessionDO> {
         return selectList(new LambdaQueryWrapperX<AiSessionDO>()
                 .eq(AiSessionDO::getAgentId, agentId)
                 .eq(AiSessionDO::getUserId, userId));
+    }
+
+    /**
+     * 更新标题、置顶：一次更新，实体触发更新时间、更新人的自动填充
+     *
+     * @param id 编号
+     * @param title 标题，为空时不修改
+     * @param pinned 是否置顶，为空时不修改
+     */
+    default void updateTitleAndPinned(Long id, String title, Boolean pinned) {
+        LambdaUpdateWrapper<AiSessionDO> wrapper = new LambdaUpdateWrapper<AiSessionDO>().eq(AiSessionDO::getId, id);
+        // 置顶时间显式写入，取消置顶时清空
+        if (pinned != null) {
+            wrapper.set(AiSessionDO::getPinnedTime, pinned ? LocalDateTime.now() : null);
+        }
+        update(new AiSessionDO().setTitle(title).setPinned(pinned), wrapper);
     }
 
     default void updateModelId(Long id, Long modelId) {
