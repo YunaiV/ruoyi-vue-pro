@@ -360,6 +360,33 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
         org.mockito.Mockito.verify(mysql).setString(1, "2024-01-01");
     }
 
+    @Test
+    public void testBind_domesticPostgresqlUrlsUntyped() throws SQLException {
+        // 准备参数：瀚高、GaussDB、MogDB 的原生驱动连接串（UP-F16），同 PostgreSQL 系
+        Set<String> serverNames = Collections.singleton("u");
+        Map<String, Object> nullValues = ctx("u", null);
+        for (String url : Arrays.asList(" JDBC:HIGHGO://h:5866/highgo", "jdbc:gaussdb://h:8000/postgres", "jdbc:opengauss://h:15432/postgres")) {
+            BoundSql boundSql = AjSqlTemplate.parse("select * from t where d >= '${d}' and n = '${n}'", url,
+                    ctx("d", "2024-01-01", "n", "a"), null, null);
+            PreparedStatement statement = org.mockito.Mockito.mock(PreparedStatement.class);
+
+            // 调用
+            AjSqlTemplate.bind(statement, boundSql);
+
+            // 断言：字符串字面量按未指定类型绑定
+            org.mockito.Mockito.verify(statement).setObject(1, "2024-01-01", java.sql.Types.OTHER);
+            org.mockito.Mockito.verify(statement).setObject(2, "a", java.sql.Types.OTHER);
+            // 断言：E'…' 按 PostgreSQL 系的字符串前缀，服务端参数为 null 时一并换成 NULL
+            assertEquals("select * from t where a = NULL", AjSqlTemplate.parse("select * from t where a = E'${u}'",
+                    url, nullValues, nullValues, null, serverNames).getSql(), url);
+        }
+        // 神通不是 PostgreSQL 系：字符串字面量按字符串绑定
+        PreparedStatement oscar = org.mockito.Mockito.mock(PreparedStatement.class);
+        AjSqlTemplate.bind(oscar, AjSqlTemplate.parse("select * from t where d >= '${d}'", "jdbc:oscar://h:2003/OSRDB",
+                ctx("d", "2024-01-01"), null, null));
+        org.mockito.Mockito.verify(oscar).setString(1, "2024-01-01");
+    }
+
     // ========== 绑定、包装 ==========
 
     @Test

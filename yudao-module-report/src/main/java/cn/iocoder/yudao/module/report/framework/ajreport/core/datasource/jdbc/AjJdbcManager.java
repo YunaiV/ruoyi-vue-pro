@@ -154,6 +154,10 @@ public class AjJdbcManager implements AjDataSourceExecutor {
      * Oracle 官方驱动的列类型 TIMESTAMP WITH LOCAL TIME ZONE（oracle.jdbc.OracleTypes#TIMESTAMPLTZ）
      */
     static final int ORACLE_TIMESTAMPLTZ = -102;
+    /**
+     * 神通的连接串前缀（com.oscar.Driver），通用 jdbc 类型按它分页，见 {@link #getPageType}
+     */
+    private static final String OSCAR_URL_PREFIX = "jdbc:oscar:";
 
     /**
      * 分页方言：MySQL 同源把 limit 写成文本，不在这里；PostgreSQL、Oracle（12c 起的 OFFSET FETCH）用宿主 MyBatis Plus 的方言；
@@ -163,7 +167,8 @@ public class AjJdbcManager implements AjDataSourceExecutor {
      * 无排序时补 ORDER BY CURRENT_TIMESTAMP 伪排序，不采用）；
      * 人大金仓、openGauss 同 MyBatis Plus 的 KINGBASE_ES、OPENGAUSS（PostgreSQL 系），用 PostgreDialect（LIMIT ? OFFSET ?）；
      * 达梦同 Oracle 用 12c 写法的 Oracle12cDialect（DM 支持 OFFSET ? ROWS FETCH NEXT ? ROWS ONLY；MyBatis Plus 对 DM 用的
-     * OracleDialect 是 ROWNUM 写法，结果多一列 ROW_ID，不采用）（上游跟进 UP-F16，方言单测覆盖，真库待验）
+     * OracleDialect 是 ROWNUM 写法，结果多一列 ROW_ID，不采用）（上游跟进 UP-F16，方言单测覆盖，真库待验）；
+     * 通用 jdbc 类型按连接串对应到这些类型，见 {@link #getPageType}
      */
     private static final Map<AjDataSourceTypeEnum, IDialect> PAGE_DIALECTS;
 
@@ -481,9 +486,13 @@ public class AjJdbcManager implements AjDataSourceExecutor {
      *    - 边界：派生表要求列都有名且不重名，计算表达式需起别名（如 qty * price AS amount）；UNION 分支里的 TOP 不按上一条处理；
      *      OPTION、FOR XML、主查询以括号开头的 CTE、Druid 解析不了的 SQL（如 TOP … WITH TIES）不改写，
      *      由 WallFilter 或数据库报错；不分页时照常执行
+     * 5. 通用 jdbc 类型（上游跟进 UP-F16）：按芋道国产信创数据库文档给出的连接串对应上面已支持的类型分页，
+     *    如 OceanBase、TiDB 的 jdbc:mysql:，瀚高、GaussDB、MogDB 的 jdbc:highgo:、jdbc:gaussdb:、jdbc:opengauss:，神通的 jdbc:oscar:；
+     *    另外 Apache Hive 的 jdbc:hive2: 同 MySQL 的 limit 偏移量,条数。见 {@link #getPageType}。其余连接串不支持分页，普通取数照常
      *
      * @param dataSourceId 数据源编号，连接池的键
-     * @param type         数据源类型，MySQL、PostgreSQL、Oracle、SAP HANA、SQL Server、人大金仓、openGauss、达梦支持分页
+     * @param type         数据源类型，MySQL、PostgreSQL、Oracle、SAP HANA、SQL Server、人大金仓、openGauss、达梦支持分页；
+     *                     通用 jdbc 类型按连接串，见 {@link #getPageType}
      * @param config       已保存的连接配置，不校验必填项
      * @param query        取数请求：查询 SQL 含 ${参数}
      * @return 数据：带分页参数时 total 为总数
@@ -504,11 +513,12 @@ public class AjJdbcManager implements AjDataSourceExecutor {
                 throw exception(AJ_DATA_SET_PAGE_NOT_SUPPORTED, type.getType());
             }
             PageParam page = query.buildPageParam(properties.getSql().getMaxRows());
-            // 换行隔开：语句末尾若是行注释，不会吞掉后面的 limit 或右括号；Oracle、HANA、达梦的表别名前不写 as，
-            // HANA、达梦的 count 列不起别名（按第一列读取总数）
-            boolean countAlias = pageType != AjDataSourceTypeEnum.SAP_HANA && pageType != AjDataSourceTypeEnum.DAMENG;
+            // 换行隔开：语句末尾若是行注释，不会吞掉后面的 limit 或右括号；Oracle、HANA、达梦、神通的表别名前不写 as，
+            // HANA、达梦、神通的 count 列不起别名（按第一列读取总数）
+            boolean oscar = isGenericOscar(type, connectionConfig.getJdbcUrl());
+            boolean countAlias = !oscar && pageType != AjDataSourceTypeEnum.SAP_HANA && pageType != AjDataSourceTypeEnum.DAMENG;
             String countPrefix = countAlias ? "select count(1) as count from (" : "select count(1) from (";
-            String countSuffix = pageType == AjDataSourceTypeEnum.ORACLE || pageType == AjDataSourceTypeEnum.SAP_HANA
+            String countSuffix = oscar || pageType == AjDataSourceTypeEnum.ORACLE || pageType == AjDataSourceTypeEnum.SAP_HANA
                     || pageType == AjDataSourceTypeEnum.DAMENG ? "\n) gaeaExecute" : "\n) as gaeaExecute";
             BoundSql countSql;
             if (pageType == AjDataSourceTypeEnum.SQL_SERVER) { // 见方法注释的 4；Druid 解析不了时按原 SQL
@@ -566,13 +576,53 @@ public class AjJdbcManager implements AjDataSourceExecutor {
     }
 
     /**
-     * 分页用的数据源类型：通用 jdbc 类型填 SAP HANA 的连接串（jdbc:sap:）时按 SAP HANA，其余为数据源类型本身
+     * 分页用的数据源类型：专用类型为类型本身；通用 jdbc 类型按连接串前缀（去首尾空白、不区分大小写）对应已支持的类型，
+     * 只认下列芋道国产信创数据库文档（UP-F16）给出的连接串及 Apache Hive，其余仍为 jdbc（不支持分页）：
+     * 1. jdbc:sap: → SAP HANA
+     * 2. jdbc:mysql:、jdbc:mariadb: → MySQL：含文档里用 MySQL 驱动连接的 OceanBase、TiDB、PolarDB MySQL 版、PolarDB-X
+     * 3. jdbc:postgresql:、jdbc:highgo:、jdbc:opengauss:、jdbc:gaussdb: → PostgreSQL：含瀚高、openGauss、MogDB、
+     *    GaussDB（PG 兼容库）、Vastbase G100（p 版驱动、PG 兼容模式）、PolarDB PostgreSQL 版；同宿主 JdbcUtils#getDbType 把
+     *    HIGH_GO、OPENGAUSS、GAUSS_DB 归为 POSTGRE_SQL
+     * 4. jdbc:kingbase8: → 人大金仓，jdbc:dm: → 达梦，同各自的专用类型
+     * 5. jdbc:oscar:（神通）→ MySQL 的 limit 偏移量,条数：同 MyBatis Plus 的 DbType.OSCAR（mysqlSameType，MySqlDialect）；
+     *    count 写法另见 {@link #isGenericOscar}
+     * 6. jdbc:hive2:（Apache Hive，HiveServer2 驱动 org.apache.hive.jdbc.HiveDriver）→ MySQL：Hive 2.0 起支持
+     *    LIMIT 偏移量,行数（两者须是非负整数常量），MySQL 分支写入的正是文本常量；count 同 MySQL。
+     *    不用 MyBatis Plus 的 Hive2Dialect：它包一层 ROW_NUMBER() OVER()（无排序），结果多一列 ROW_ID
+     *
+     * 不认：PolarDB PostgreSQL 版（兼容 Oracle）的 jdbc:polardb:，文档标明暂不支持；Vastbase v 版的 jdbc:vastbase:，文档未适配；
+     * TongRDS、BES CacheDB 是 Redis 协议，不走 JDBC。不用 MyBatis Plus 的 JdbcUtils#getDbType 识别：认不出的连接串会把完整 URL
+     * （可能带口令）打到 warn 日志，且会放开文档未验证的类型
      */
     private static AjDataSourceTypeEnum getPageType(AjDataSourceTypeEnum type, String jdbcUrl) {
-        if (type == AjDataSourceTypeEnum.JDBC && StrUtil.startWithIgnoreCase(StrUtil.trim(jdbcUrl), "jdbc:sap:")) {
+        if (type != AjDataSourceTypeEnum.JDBC) {
+            return type;
+        }
+        String url = StrUtil.trim(jdbcUrl);
+        if (StrUtil.startWithIgnoreCase(url, "jdbc:sap:")) {
             return AjDataSourceTypeEnum.SAP_HANA;
         }
+        if (StrUtil.startWithAnyIgnoreCase(url, "jdbc:mysql:", "jdbc:mariadb:", OSCAR_URL_PREFIX, "jdbc:hive2:")) {
+            return AjDataSourceTypeEnum.MYSQL;
+        }
+        if (StrUtil.startWithAnyIgnoreCase(url, "jdbc:postgresql:", "jdbc:highgo:", "jdbc:opengauss:", "jdbc:gaussdb:")) {
+            return AjDataSourceTypeEnum.POSTGRESQL;
+        }
+        if (StrUtil.startWithIgnoreCase(url, "jdbc:kingbase8:")) {
+            return AjDataSourceTypeEnum.KINGBASE;
+        }
+        if (StrUtil.startWithIgnoreCase(url, "jdbc:dm:")) {
+            return AjDataSourceTypeEnum.DAMENG;
+        }
         return type;
+    }
+
+    /**
+     * 是否通用 jdbc 类型连接神通（jdbc:oscar:）：分页按 MySQL（见 {@link #getPageType}），count 同 HANA、达梦，
+     * 列不起别名、表别名前不写 as（MyBatis Plus 的 count 也不在表别名前写 as），按第一列读取总数
+     */
+    private static boolean isGenericOscar(AjDataSourceTypeEnum type, String jdbcUrl) {
+        return type == AjDataSourceTypeEnum.JDBC && StrUtil.startWithIgnoreCase(StrUtil.trim(jdbcUrl), OSCAR_URL_PREFIX);
     }
 
     /**

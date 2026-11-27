@@ -40,7 +40,8 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_DATA_SE
  *    片段里的 ${参数名} 按 1、2 绑定，取参数校验前的原始值；脚本不要把参数值直接拼进片段
  * 4. 双引号里：MySQL 系按字符串处理，同 1；其他数据库是标识符。反引号里是标识符。标识符位置不能绑定参数值，报错
  * 5. 注释里的占位符原样保留，不取参数值
- * 6. PostgreSQL 系（PostgreSQL、openGauss、人大金仓）：1 的绑定值按未指定类型（Types.OTHER）传给驱动，由数据库按上下文推断类型，
+ * 6. PostgreSQL 系（PostgreSQL、openGauss、人大金仓，以及瀚高 jdbc:highgo:、GaussDB jdbc:gaussdb: 的原生驱动；
+ *    MogDB 用 jdbc:opengauss:）：1 的绑定值按未指定类型（Types.OTHER）传给驱动，由数据库按上下文推断类型，
  *    同字符串字面量；按 varchar 绑定时 timestamp、date、数字、布尔列与它比较会报 operator does not exist
  *
  * 与源的差异：源把参数值直接文本替换进 SQL，参数值可以改变语句结构（SQL 注入）；这里参数值不再拼进语句，
@@ -116,7 +117,8 @@ public class AjSqlTemplate {
                           Set<String> serverNames) {
         String url = StrUtil.trim(jdbcUrl);
         this.mysql = StrUtil.startWithAnyIgnoreCase(url, "jdbc:mysql:", "jdbc:mariadb:");
-        this.postgresql = StrUtil.startWithAnyIgnoreCase(url, "jdbc:postgresql:", "jdbc:opengauss:", "jdbc:kingbase8:");
+        this.postgresql = StrUtil.startWithAnyIgnoreCase(url, "jdbc:postgresql:", "jdbc:opengauss:", "jdbc:kingbase8:",
+                "jdbc:highgo:", "jdbc:gaussdb:");
         this.sqlServer = StrUtil.startWithAnyIgnoreCase(url, "jdbc:sqlserver:", "jdbc:jtds:sqlserver:");
         this.values = values == null ? Collections.emptyMap() : values;
         this.fragmentNames = fragmentNames == null ? Collections.emptySet() : fragmentNames;

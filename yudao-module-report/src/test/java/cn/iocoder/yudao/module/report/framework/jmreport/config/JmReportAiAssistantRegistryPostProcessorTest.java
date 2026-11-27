@@ -51,7 +51,7 @@ public class JmReportAiAssistantRegistryPostProcessorTest {
 
     @Test
     public void testIsJimuAiAvailable() {
-        // 测试 classpath 不含 Spring AI（积木依赖已排除 org.springframework.ai）
+        // 测试 classpath 有 Spring AI 2.x 的 ChatClient，但不含 Spring AI 1.x 的 OpenAiApi（积木依赖已排除 org.springframework.ai）
         assertFalse(JmReportAiAssistantRegistryPostProcessor.isJimuAiAvailable(getClass().getClassLoader()));
     }
 

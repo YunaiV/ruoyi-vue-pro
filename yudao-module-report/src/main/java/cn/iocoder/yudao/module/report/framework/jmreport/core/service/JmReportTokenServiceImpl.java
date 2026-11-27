@@ -109,7 +109,7 @@ public class JmReportTokenServiceImpl implements JmReportTokenServiceI {
      */
     @Override
     public HttpHeaders customApiHeader() {
-        // 读取积木标标系统的 token
+        // 读取积木报表系统的 token
         HttpServletRequest request = ServletUtils.getRequest();
         String token = request != null ? request.getHeader(JM_TOKEN_HEADER) : null;
 

@@ -4319,6 +4319,96 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         }
 
         @Test
+        public void testPage_genericJdbcDomesticUrls() {
+            // 准备参数：通用 jdbc 类型填芋道国产信创数据库文档给出的连接串（UP-F16）；只校验 SQL 和绑定顺序，真库由 QA 容器另验
+            String sql = "select id from biz_order where status = ? order by id";
+            String aliasCount = "select count(1) as count from (" + sql + "\n) as gaeaExecute";
+            String portableCount = "select count(1) from (" + sql + "\n) gaeaExecute";
+            String[][] cases = {
+                    // OceanBase、TiDB、PolarDB MySQL 版、PolarDB-X：MySQL 驱动，同 MySQL 的 limit 偏移量,条数
+                    {"jdbc:mysql://h:2881/test", aliasCount, sql + "\n limit 10,5", "[A]"},
+                    {"JDBC:MARIADB://h:3306/test", aliasCount, sql + "\n limit 10,5", "[A]"},
+                    // 瀚高、openGauss、Vastbase（p 版驱动）、PolarDB PostgreSQL 版：PostgreSQL 驱动，同 PostgreSQL
+                    {" jdbc:postgresql://h:5866/highgo", aliasCount, sql + "\n LIMIT ? OFFSET ?", "[A, 5, 10]"},
+                    // 瀚高、GaussDB、MogDB 的原生驱动：同 PostgreSQL
+                    {"jdbc:highgo://h:5866/highgo", aliasCount, sql + "\n LIMIT ? OFFSET ?", "[A, 5, 10]"},
+                    {"jdbc:gaussdb://h:8000/postgres", aliasCount, sql + "\n LIMIT ? OFFSET ?", "[A, 5, 10]"},
+                    {"jdbc:opengauss://h:15432/postgres", aliasCount, sql + "\n LIMIT ? OFFSET ?", "[A, 5, 10]"},
+                    // 人大金仓、达梦：同各自的专用类型
+                    {"jdbc:kingbase8://h:54321/test", aliasCount, sql + "\n LIMIT ? OFFSET ?", "[A, 5, 10]"},
+                    {"jdbc:dm://h:5236", portableCount, sql + "\n OFFSET ? ROWS FETCH NEXT ? ROWS ONLY", "[A, 10, 5]"},
+                    // 神通：limit 偏移量,条数（同 MyBatis Plus 的 DbType.OSCAR）；count 列不起别名、表别名前不写 as
+                    {"jdbc:oscar://h:2003/OSRDB", portableCount, sql + "\n limit 10,5", "[A]"},
+            };
+            for (int i = 0; i < cases.length; i++) {
+                String[] item = cases[i];
+                executedSql.clear();
+                executedArgs.clear();
+                useSource("jdbc", item[0]);
+                String code = "page_generic_" + i;
+                create(sqlReq(code, "select id from biz_order where status = '${status}' order by id"));
+
+                // 调用：第 3 页，每页 5 条
+                assertEquals(12L, dataSetService.getDataSetDataPage(code,
+                        context("status", "A", "pageNo", "3", "pageSize", "5")).getTotal(), item[0]);
+
+                // 断言：count 与分页 SQL；分页的绑定值排在模板的绑定值之后
+                assertEquals(item[1], executedSql.get(0), item[0]);
+                assertEquals(Collections.singletonList("A"), executedArgs.get(0), item[0]);
+                assertEquals(item[2], executedSql.get(1), item[0]);
+                assertEquals(item[3], String.valueOf(executedArgs.get(1)), item[0]);
+            }
+        }
+
+        @Test
+        public void testPage_genericJdbcHive() {
+            // mock 数据：通用 jdbc 类型填 Apache Hive（HiveServer2）的连接串；SQL 同 QA 容器实测（apache/hive:4.0.1）的派生表 + 顶层 ORDER BY，
+            // 末尾带行注释
+            useSource("jdbc", " JDBC:HIVE2://h:10000/default");
+            create(sqlReq("page_hive", "select x.qa_id as qa_id from (select 1 as qa_id union all select 2 as qa_id) x"
+                    + " where x.qa_id >= ${minimum} and x.name = '${name}' order by x.qa_id -- 末尾注释"));
+            String bound = "select x.qa_id as qa_id from (select 1 as qa_id union all select 2 as qa_id) x"
+                    + " where x.qa_id >= ? and x.name = ? order by x.qa_id -- 末尾注释";
+
+            // 调用：第 1 页、第 3 页，每页 3 条
+            assertEquals(12L, dataSetService.getDataSetDataPage("page_hive",
+                    context("minimum", "2", "name", "a", "pageNo", "1", "pageSize", "3")).getTotal());
+            dataSetService.getDataSetDataPage("page_hive", context("minimum", "2", "name", "a", "pageNo", "3", "pageSize", "3"));
+
+            // 断言：count 同 MySQL，包原查询（含派生表里的 ORDER BY），绑定值同原 SQL：数字按数字、字符串按字符串
+            assertEquals("select count(1) as count from (" + bound + "\n) as gaeaExecute", executedSql.get(0));
+            assertEquals(Arrays.asList(2L, "a"), executedArgs.get(0));
+            // 断言：LIMIT 偏移量,行数 写成非负整数常量（Hive 2.0 起支持），换行隔开不被行注释吞掉；第 1 页偏移量为 0；不增加绑定值
+            assertEquals(bound + "\n limit 0,3", executedSql.get(1));
+            assertEquals(Arrays.asList(2L, "a"), executedArgs.get(1));
+            assertEquals(bound + "\n limit 6,3", executedSql.get(3));
+            assertEquals(Arrays.asList(2L, "a"), executedArgs.get(3));
+        }
+
+        @Test
+        public void testPage_genericJdbcOtherUrlsNotSupported() {
+            // 准备参数：文档标明暂不支持的 PolarDB 兼容 Oracle、未适配的 Vastbase v 版与 OceanBase 原生驱动、通用类型的 SQL Server、
+            // HiveServer1 的 jdbc:hive:（只认 HiveServer2 的 jdbc:hive2:）、未知连接串
+            String[] urls = {"jdbc:polardb://h:1521/polardb", "jdbc:vastbase://h:5432/vastbase", "jdbc:oceanbase://h:2881/test",
+                    "jdbc:sqlserver://h:1433;databaseName=d", "jdbc:impala://h:21050/ods", "jdbc:hive://h:10000/default",
+                    "jdbc:unknown://h/d"};
+            for (int i = 0; i < urls.length; i++) {
+                executedSql.clear();
+                useSource("jdbc", urls[i]);
+                String code = "page_generic_other_" + i;
+                create(sqlReq(code, "select id from biz_order"));
+
+                // 调用，并断言异常：仍不支持分页，也不执行 count
+                assertServiceExceptionCode(() -> dataSetService.getDataSetDataPage(code, context("pageNo", "1", "pageSize", "5")),
+                        AJ_DATA_SET_PAGE_NOT_SUPPORTED);
+                assertTrue(executedSql.isEmpty(), urls[i]);
+                // 调用，并断言：不分页时照常取数，SQL 原样执行
+                dataSetService.getDataSetDataPage(code, context());
+                assertEquals(Collections.singletonList("select id from biz_order"), executedSql, urls[i]);
+            }
+        }
+
+        @Test
         public void testPage_sqlServer() {
             // mock 数据：只校验 SQL 和绑定顺序；派生表、开窗函数里也有 ORDER BY，顶层 ORDER BY 后面跟行注释
             useSource("mssqlserver", "jdbc:sqlserver://h:1433;databaseName=d");
