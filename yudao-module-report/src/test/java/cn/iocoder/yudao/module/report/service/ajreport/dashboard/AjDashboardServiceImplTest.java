@@ -21,8 +21,8 @@ import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.report.AjReportDO;
 import cn.iocoder.yudao.module.report.dal.mysql.ajreport.dashboard.AjDashboardMapper;
 import cn.iocoder.yudao.module.report.dal.mysql.ajreport.dashboard.AjDashboardWidgetMapper;
 import cn.iocoder.yudao.module.report.dal.mysql.ajreport.report.AjReportMapper;
-import cn.iocoder.yudao.module.report.framework.ajreport.core.dashboard.AjDashboardImageUtils;
-import cn.iocoder.yudao.module.report.framework.ajreport.core.web.AjServletUtils;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.security.AjShareSecurityUtils;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.util.AjDashboardImageUtils;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.AjDataSetService;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.bo.AjDataSetDefinitionBO;
 import cn.iocoder.yudao.module.report.service.ajreport.report.AjReportServiceImpl;
@@ -741,7 +741,7 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         // mock 方法：数据集取数时记下是否在执行匿名分享的取数
         List<Boolean> shareFlags = new ArrayList<>();
         when(dataSetService.getDataSetDataPage(eq("t1"), any())).thenAnswer(invocation -> {
-            shareFlags.add(AjServletUtils.isShareExecution());
+            shareFlags.add(AjShareSecurityUtils.isShareExecution());
             return new PageResult<>(new ArrayList<JSONObject>(), 0L);
         });
 
@@ -751,7 +751,7 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
 
         // 断言：匿名分享的取数按匿名执行，结束后恢复，随后的后台取数不受影响
         assertEquals(Arrays.asList(true, false), shareFlags);
-        assertFalse(AjServletUtils.isShareExecution());
+        assertFalse(AjShareSecurityUtils.isShareExecution());
     }
 
     @Test

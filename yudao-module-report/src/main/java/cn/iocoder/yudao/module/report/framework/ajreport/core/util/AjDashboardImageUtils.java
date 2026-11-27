@@ -1,4 +1,4 @@
-package cn.iocoder.yudao.module.report.framework.ajreport.core.dashboard;
+package cn.iocoder.yudao.module.report.framework.ajreport.core.util;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
@@ -8,7 +8,7 @@ import cn.iocoder.yudao.module.infra.dal.mysql.file.FileMapper;
 import cn.iocoder.yudao.module.infra.service.file.FileService;
 import lombok.extern.slf4j.Slf4j;
 
-// TODO @AI：挪到 core/util 包？
+// TODO @AI：挪到 core/util 包？DONE：已从 core/dashboard 挪到 core/util，Excel 导出（AjExcelServiceImpl）也读图片，不只属于大屏
 /**
  * 大屏导出时读取图片内容的工具类
  *

@@ -277,6 +277,22 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
     }
 
     @Test
+    public void testParse_standardDialects_damengAndOracle() {
+        // 达梦、Oracle 等没有单独区分的数据库，按标准 SQL 的词法：单引号是字符串（反斜杠不转义）、双引号是标识符、只认 -- 与 /* */ 注释
+        String template = "select \"NAME\" from t where p = 'C:\\' and a = '${a}' and b = ${b} -- ${a}\n# ${b} /* '${a}' */";
+        for (String url : new String[]{"jdbc:dm://127.0.0.1:5236", "jdbc:oracle:thin:@//127.0.0.1:1521/orcl"}) {
+            // 调用
+            BoundSql boundSql = AjSqlTemplate.parse(template, url, ctx("a", "x", "b", 2), null, null);
+            // 断言：反斜杠之后的 '${a}' 仍在引号外开始，绑定为字符串；# 不是注释
+            assertEquals("select \"NAME\" from t where p = 'C:\\' and a = ? and b = ? -- ${a}\n# ? /* '${a}' */", boundSql.getSql(), url);
+            assertEquals(Arrays.asList("x", 2, 2), AjSqlTemplate.getArgs(boundSql), url);
+            // 调用，并断言异常：双引号里是标识符，不能绑定
+            assertServiceExceptionCode(() -> AjSqlTemplate.parse("select \"${col}\" from t", url, ctx("col", "id"), null, null),
+                    AJ_DATA_SET_SQL_TEMPLATE_INVALID);
+        }
+    }
+
+    @Test
     public void testParse_commentsAndPlaceholderErrors() {
         // 调用，并断言：注释原样保留，不取参数值
         BoundSql boundSql = parse("select 1 -- ${a} '\n# ${a}\n/* '${a}' */ from t where a = ${a}", ctx("a", "x"));

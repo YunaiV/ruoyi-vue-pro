@@ -77,7 +77,6 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_DATA_SE
  *
  * @author 芋道源码
  */
-// TODO @AI：使用 sqltemplate，如果要兼容更多的 sql，例如说 dm 等等；是不是要抽象一下？
 public class AjSqlTemplate {
 
     /**

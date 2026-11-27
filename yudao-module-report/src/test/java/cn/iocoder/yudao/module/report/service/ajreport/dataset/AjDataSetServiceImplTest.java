@@ -6,6 +6,7 @@ import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.enums.UserTypeEnum;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
+import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
@@ -36,7 +37,7 @@ import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.redis.A
 import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.redis.AjRedisExecutor;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.jdbc.AjSqlTemplate;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjScriptExecutor;
-import cn.iocoder.yudao.module.report.framework.ajreport.core.web.AjServletUtils;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.security.AjShareSecurityUtils;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.bo.AjDataSetDefinitionBO;
 import cn.iocoder.yudao.module.report.service.ajreport.datasource.AjDataSourceService;
 import cn.iocoder.yudao.module.report.service.ajreport.datasource.AjDataSourceQueryTestUtils;
@@ -3920,6 +3921,25 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         }
 
         @Test
+        public void testAfterTransform_jsNestedArraysInResponseJson() {
+            // mock 数据：SQL 返回一行 {id: 1}；后置 JS 原样带上这一行，再加一行带混合嵌套数组、对象的数据（上游跟进 UP-23）
+            useSource("mysql", "jdbc:mysql://h:3306/d");
+            grantPermissions(PermissionConstants.AJ_DATA_SET_SCRIPT);
+            AjDataSetTestReqVO reqVO = previewReq("select id from biz_order");
+            reqVO.setTransforms(new ArrayList<>(Collections.singletonList(transform("after", "js",
+                    "function dataTransform(data) { return [data[0], {id: 2, tags: ['a', 'b'],"
+                            + " items: [{sku: 'p1', qty: 2}, [3, [4]]], meta: {path: [1, {z: true}]}, empty: [], note: null}]; }"))));
+
+            // 调用：测试预览，按接口返回的 CommonResult 序列化
+            String json = JsonUtils.toJsonString(CommonResult.success(dataSetService.testDataSet(reqVO)));
+
+            // 断言：行内的数组、对象是 JSON 数组、对象，不是 {"0":..} 这样的对象；原样带上的行、普通字段不变，null 字段不输出
+            assertEquals("{\"code\":0,\"msg\":\"\",\"data\":{\"list\":[{\"id\":1},{\"id\":2,\"tags\":[\"a\",\"b\"],"
+                    + "\"items\":[{\"sku\":\"p1\",\"qty\":2},[3,[4]]],\"meta\":{\"path\":[1,{\"z\":true}]},\"empty\":[]}],"
+                    + "\"total\":0}}", json);
+        }
+
+        @Test
         public void testPreview_paramVerification_nullSampleAndBeforeTransform() {
             // mock 数据：cond 声明为 sql，校验脚本区分示例值 null 与空串，返回不同的 SQL 片段
             useSource("mysql", "jdbc:mysql://h:3306/d");
@@ -4185,7 +4205,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
             login(101L, "alice", "爱丽丝", "report_viewer");
 
             // 调用
-            AjServletUtils.executeAsShare(() -> dataSetService.getDataSetDataPage("login3",
+            AjShareSecurityUtils.executeAsShare(() -> dataSetService.getDataSetDataPage("login3",
                     context("loginUserId", 101, "loginUsername", "alice", "loginRoleCodes", "report_viewer")));
 
             // 断言：约定为匿名：编号为 NULL、角色为 in (NULL)；只由登录变量组成的引号也是 NULL，不是文本 "null"；比较都不成立；不查宿主用户
@@ -4196,7 +4216,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
             verify(permissionApi, never()).getEnabledUserRoleCodeList(anyLong());
 
             // 调用，并断言：同一线程随后的后台取数恢复按登录用户取数
-            assertFalse(AjServletUtils.isShareExecution());
+            assertFalse(AjShareSecurityUtils.isShareExecution());
             dataSetService.getDataSetDataPage("login3", context());
             assertEquals(Arrays.asList(101L, "alice", "爱丽丝", "report_viewer"), executedArgs.get(1));
         }
@@ -4208,7 +4228,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
             create(sqlReq("login5", LOGIN_SQL));
 
             // 调用
-            AjServletUtils.executeAsShare(() -> dataSetService.getDataSetDataPage("login5", context()));
+            AjShareSecurityUtils.executeAsShare(() -> dataSetService.getDataSetDataPage("login5", context()));
 
             // 断言：同带登录身份的匿名分享
             assertEquals("select id from biz_order where owner_id = NULL and owner = NULL and owner_name = NULL and role_code in (NULL)",
@@ -4228,7 +4248,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
             create(reqVO);
 
             // 调用：按匿名分享取数，请求带声明的参数、未声明的参数和分页参数
-            AjServletUtils.executeAsShare(() -> dataSetService.getDataSetDataPage("share1",
+            AjShareSecurityUtils.executeAsShare(() -> dataSetService.getDataSetDataPage("share1",
                     context("status", "A", "region", "east", "pageNo", "2", "pageSize", "5")));
 
             // 断言：只绑定声明的参数，未声明的按缺省（文本 "null"，同参数缺失）；分页照常生效（count + limit 5,5）
@@ -4250,7 +4270,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
                     + " and remark like '%${loginNickname}%' and status = '${status}'"));
 
             // 调用
-            AjServletUtils.executeAsShare(() -> dataSetService.getDataSetDataPage("login6", context()));
+            AjShareSecurityUtils.executeAsShare(() -> dataSetService.getDataSetDataPage("login6", context()));
 
             // 断言：只有完全由登录变量组成的引号写成 NULL；混写的登录变量、普通参数仍按原约定拼入文本 "null"
             assertEquals("select id from biz_order where owner = NULL and remark like ? and status = ?", executedSql.get(0));
@@ -4857,7 +4877,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
             create(reqVO);
 
             // 调用：匿名分享、管理后台各取一次，请求都带 region
-            AjServletUtils.executeAsShare(() -> dataSetService.getDataSetDataPage("dyn3", context("status", "A", "region", "east")));
+            AjShareSecurityUtils.executeAsShare(() -> dataSetService.getDataSetDataPage("dyn3", context("status", "A", "region", "east")));
             dataSetService.getDataSetDataPage("dyn3", context("status", "A", "region", "east"));
 
             // 断言：匿名分享丢弃未声明的参数，region 的分支不保留；管理后台照常

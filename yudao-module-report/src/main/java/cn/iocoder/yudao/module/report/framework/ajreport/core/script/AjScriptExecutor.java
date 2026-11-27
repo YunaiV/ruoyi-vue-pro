@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.report.framework.ajreport.core.script;
 import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
+import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
 import groovy.lang.GroovyClassLoader;
 import lombok.Data;
@@ -13,6 +14,7 @@ import org.springframework.stereotype.Component;
 import javax.script.Invocable;
 import javax.script.ScriptContext;
 import javax.script.ScriptEngine;
+import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -260,7 +262,9 @@ public class AjScriptExecutor {
      * 转换 dataTransform 的返回值。同源：返回 List（例如直接返回入参）原样使用；
      * JS 数组返回给 Java 是 {"0":{...}} 这样的对象，按顺序取各个值作为数据行
      *
-     * 与源的差异：每一行统一转成 JSONObject（源原样保留 JS 对象，后续的字典转换会类型转换失败）
+     * 与源的差异：
+     * 1. 每一行统一转成 JSONObject（源原样保留 JS 对象，后续的字典转换会类型转换失败）
+     * 2. 行内字段的 JS 数组、对象逐层转成 JSONArray、JSONObject，见 {@link #toJavaValue}（上游跟进 UP-23）
      *
      * @param result 脚本返回值
      * @return 数据行
@@ -272,6 +276,7 @@ public class AjScriptExecutor {
         if (result instanceof List) {
             List<?> list = (List<?>) result;
             if (list.stream().allMatch(JSONObject.class::isInstance)) {
+                list.forEach(row -> convertJsFields((JSONObject) row));
                 return (List<JSONObject>) list;
             }
             values = list;
@@ -284,16 +289,78 @@ public class AjScriptExecutor {
         List<JSONObject> rows = new ArrayList<>();
         for (Object value : values) {
             if (value instanceof JSONObject) {
-                rows.add((JSONObject) value);
+                rows.add(convertJsFields((JSONObject) value));
             } else if (value instanceof Map) {
                 JSONObject row = new JSONObject(true);
-                row.putAll((Map<String, Object>) value);
+                ((Map<?, ?>) value).forEach((key, fieldValue) -> row.put(String.valueOf(key), toJavaValue(fieldValue)));
                 rows.add(row);
             } else {
                 throw new IllegalArgumentException("dataTransform 返回的每一行必须是对象");
             }
         }
         return rows;
+    }
+
+    /**
+     * 把 Java 数据行里脚本写入的 JS 数组、对象原地转成 JSONArray、JSONObject，见 {@link #toJavaValue}；其他字段不动
+     *
+     * @param row 数据行
+     * @return 同一行
+     */
+    private static JSONObject convertJsFields(JSONObject row) {
+        for (Map.Entry<String, Object> entry : row.entrySet()) {
+            if (isScriptObject(entry.getValue())) {
+                entry.setValue(toJavaValue(entry.getValue()));
+            }
+        }
+        return row;
+    }
+
+    /**
+     * 脚本返回的值转成 Java 值（上游跟进 UP-23），逐层转换：
+     * 1. JS 数组转成 JSONArray：同 JSON.stringify，按 length 取下标 0 到 length - 1（ScriptObjectMirror#getSlot），
+     *    空位、null、undefined 为 null；数组上另加的属性（如 a.note）不是元素，不输出；length 超过 Java 的 int 范围时报脚本错误
+     * 2. JS 对象转成 JSONObject：只取自身的可枚举属性（ScriptObjectMirror#getOwnKeys(false)），保持顺序，不含原型链上的属性
+     * 3. JS 的 undefined 为 null；字符串、数字、布尔、null，以及 Java 对象原样返回
+     * ScriptObjectMirror 的方法按反射调用，同时兼容 JDK 8 自带的 jdk.nashorn 与独立的 org.openjdk.nashorn
+     *
+     * 与源的差异：源原样保留 Nashorn 的 JS 对象，行内的数组被序列化成 {"0":..,"1":..} 这样的对象，取字符串是 [object Array]
+     *
+     * @param value 脚本返回的值
+     * @return Java 值
+     */
+    static Object toJavaValue(Object value) {
+        if (value != null && isUndefined(value)) {
+            return null;
+        }
+        if (!isScriptObject(value)) {
+            return value;
+        }
+        Map<?, ?> scriptObject = (Map<?, ?>) value;
+        try {
+            // 1. JS 数组：按 length 逐个下标取值；length 由脚本决定（稀疏数组可以很大），不按它预分配，超出 Java 数组下标范围时报错
+            if (isJsArray(value)) {
+                long length = ((Number) scriptObject.get("length")).longValue();
+                if (length > Integer.MAX_VALUE) {
+                    throw new IllegalArgumentException("dataTransform 返回的数组长度 " + length + " 超出范围");
+                }
+                Method getSlot = value.getClass().getMethod("getSlot", int.class);
+                JSONArray array = new JSONArray();
+                for (int i = 0; i < length; i++) {
+                    array.add(toJavaValue(getSlot.invoke(value, i)));
+                }
+                return array;
+            }
+            // 2. JS 对象：自身的可枚举属性；Map#get 已把 undefined 转成 null
+            String[] keys = (String[]) value.getClass().getMethod("getOwnKeys", boolean.class).invoke(value, false);
+            JSONObject object = new JSONObject(true);
+            for (String key : keys) {
+                object.put(key, toJavaValue(scriptObject.get(key)));
+            }
+            return object;
+        } catch (ReflectiveOperationException ex) {
+            throw new IllegalStateException("读取脚本返回的 JS 对象失败", ex);
+        }
     }
 
     private static boolean isUndefined(Object value) {
@@ -471,10 +538,17 @@ public class AjScriptExecutor {
     }
 
     /**
+     * 是否 Nashorn 的 JS 对象（ScriptObjectMirror，含 JS 数组）；按类名判断，不依赖具体的 Nashorn 包
+     */
+    private static boolean isScriptObject(Object value) {
+        return value instanceof Map && value.getClass().getName().endsWith(".ScriptObjectMirror");
+    }
+
+    /**
      * 是否 Nashorn 的 JS 数组（ScriptObjectMirror#isArray）；按反射调用，不依赖具体的 Nashorn 包
      */
     private static boolean isJsArray(Object value) {
-        if (!value.getClass().getName().endsWith(".ScriptObjectMirror")) {
+        if (!isScriptObject(value)) {
             return false;
         }
         try {

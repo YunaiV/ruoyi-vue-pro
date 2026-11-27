@@ -16,7 +16,7 @@ import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.excel.AjExcelDO;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.report.AjReportDO;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.share.AjShareDO;
 import cn.iocoder.yudao.module.report.enums.ajreport.report.AjReportTypeEnum;
-import cn.iocoder.yudao.module.report.framework.ajreport.core.web.AjServletUtils;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.util.AjServletUtils;
 import cn.iocoder.yudao.module.report.service.ajreport.excel.AjExcelService;
 import cn.iocoder.yudao.module.report.service.ajreport.excel.bo.AjExcelExportBO;
 import cn.iocoder.yudao.module.report.service.ajreport.report.AjReportService;

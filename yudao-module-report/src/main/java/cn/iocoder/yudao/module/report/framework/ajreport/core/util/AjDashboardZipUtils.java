@@ -1,4 +1,4 @@
-package cn.iocoder.yudao.module.report.framework.ajreport.core.dashboard;
+package cn.iocoder.yudao.module.report.framework.ajreport.core.util;
 
 import cn.hutool.core.io.NullOutputStream;
 import cn.hutool.core.util.StrUtil;
@@ -20,7 +20,7 @@ import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionU
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_DASHBOARD_IMPORT_FILE_INVALID;
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_DASHBOARD_IMPORT_LIMIT_EXCEEDED;
 
-// TODO @AI：挪到 core/util 包？
+// TODO @AI：挪到 core/util 包？DONE：已从 core/dashboard 挪到 core/util，同 AjDashboardImageUtils；core/dashboard 只剩这两个工具类，随之去掉
 /**
  * 大屏导入导出 ZIP 的工具类：安全解包、图片类型识别
  *

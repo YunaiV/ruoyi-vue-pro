@@ -31,7 +31,7 @@ import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.http.Aj
 import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.http.AjHttpRequestConfig;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.jdbc.AjSqlTemplate;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjScriptExecutor;
-import cn.iocoder.yudao.module.report.framework.ajreport.core.web.AjServletUtils;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.security.AjShareSecurityUtils;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.bo.AjDataSetDefinitionBO;
 import cn.iocoder.yudao.module.report.service.ajreport.datasource.AjDataSourceService;
 import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
@@ -803,7 +803,7 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         // 调用方没传参数时按空参数处理（同源 contextData.getOrDefault(参数名, "")），JS 校验返回的替换值才能用于参数替换
         Map<String, Object> context = contextData == null ? new LinkedHashMap<>() : new LinkedHashMap<>(contextData);
         // 匿名分享（大屏、Excel）只接受数据集声明的参数和分页参数，见 filterShareContext
-        if (AjServletUtils.isShareExecution()) {
+        if (AjShareSecurityUtils.isShareExecution()) {
             filterShareContext(context, params);
         }
         return execute(setCode, dataSet.getType(), dataSet.getSourceCode(), dataSet.getQuery(), params, transforms, context, false, null);
@@ -917,7 +917,7 @@ public class AjDataSetServiceImpl implements AjDataSetService {
      * 引号外原样绑定：角色标识 001、1 都是字符串，不按数字串转换。只写入关系型数据源的取数：HTTP 数据集、HTTP、
      * Elasticsearch SQL 数据源的请求发往配置的外部服务，不带登录身份，见 {@link #execute}
      *
-     * 匿名分享（见 {@link AjServletUtils#executeAsShare}）、没有登录用户、登录用户不是管理后台用户时：
+     * 匿名分享（见 {@link AjShareSecurityUtils#executeAsShare}）、没有登录用户、登录用户不是管理后台用户时：
      * 编号、账号、昵称为 null，角色为空列表。按 {@link AjSqlTemplate} 的规则，引号外的 ${loginUserId} 为 NULL、
      * in (${loginRoleCodes}) 为 in (NULL)；只由登录用户变量组成的 '${loginUsername}' 也写成 NULL，
      * 比较都不成立，查不到数据；与其他文字写在同一个引号里时（如 '%${loginUsername}%'）同其他参数，拼入文本 "null"
@@ -932,7 +932,7 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         params.put(LOGIN_NICKNAME, null);
         params.put(LOGIN_ROLE_CODES, Collections.emptyList());
         // 2. 匿名分享不采用请求里碰巧带着的宿主登录身份；只认管理后台用户
-        if (AjServletUtils.isShareExecution()) {
+        if (AjShareSecurityUtils.isShareExecution()) {
             return params;
         }
         LoginUser loginUser = SecurityFrameworkUtils.getLoginUser();

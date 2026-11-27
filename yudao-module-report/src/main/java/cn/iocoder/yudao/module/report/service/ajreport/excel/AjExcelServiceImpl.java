@@ -14,12 +14,12 @@ import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.report.AjReportDO;
 import cn.iocoder.yudao.module.report.dal.mysql.ajreport.excel.AjExcelMapper;
 import cn.iocoder.yudao.module.report.enums.ajreport.report.AjReportTypeEnum;
 import cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperties;
-import cn.iocoder.yudao.module.report.framework.ajreport.core.dashboard.AjDashboardImageUtils;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjExcelSheetExpander;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjPdfSystemFontFinder;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjXlsExportUtil;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjXlsPdfWriter;
-import cn.iocoder.yudao.module.report.framework.ajreport.core.web.AjServletUtils;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.security.AjShareSecurityUtils;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.util.AjDashboardImageUtils;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.AjDataSetService;
 import cn.iocoder.yudao.module.report.service.ajreport.excel.bo.AjExcelExportBO;
 import cn.iocoder.yudao.module.report.service.ajreport.report.AjReportService;
@@ -215,15 +215,15 @@ public class AjExcelServiceImpl implements AjExcelService {
 
     @Override
     public AjExcelRespVO previewExcelForShare(String reportCode, String setParam) {
-        // 按匿名分享取数：不采用调用方线程里的后台登录身份，见 AjServletUtils#executeAsShare
-        Expanded expanded = AjServletUtils.executeAsShare(() -> expand(reportCode, setParam, true, true));
+        // 按匿名分享取数：不采用调用方线程里的后台登录身份，见 AjShareSecurityUtils#executeAsShare
+        Expanded expanded = AjShareSecurityUtils.executeAsShare(() -> expand(reportCode, setParam, true, true));
         return buildPreviewRespVO(expanded);
     }
 
     @Override
     public AjExcelExportBO exportExcelForShare(String reportCode, String setParam, String exportType) {
         validateExportType(exportType);
-        return export(AjServletUtils.executeAsShare(() -> expand(reportCode, setParam, false, true)), exportType);
+        return export(AjShareSecurityUtils.executeAsShare(() -> expand(reportCode, setParam, false, true)), exportType);
     }
 
     /**

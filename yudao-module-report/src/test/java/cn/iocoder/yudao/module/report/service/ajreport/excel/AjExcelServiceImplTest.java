@@ -12,6 +12,7 @@ import cn.iocoder.yudao.framework.security.core.service.SecurityFrameworkService
 import cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dataset.vo.AjDataSetSaveReqVO;
+import cn.iocoder.yudao.module.report.controller.admin.ajreport.excel.AjExcelController;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.excel.vo.AjExcelReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.excel.vo.AjExcelRespVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.AjShareAccessController;
@@ -32,7 +33,7 @@ import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjPdfFont;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjPdfFontLoader;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjPdfSystemFontFinder;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjScriptExecutor;
-import cn.iocoder.yudao.module.report.framework.ajreport.core.web.AjServletUtils;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.security.AjShareSecurityUtils;
 import cn.iocoder.yudao.module.report.service.ajreport.dashboard.AjDashboardService;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.AjDataSetService;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.AjDataSetServiceImpl;
@@ -115,7 +116,7 @@ import static org.mockito.Mockito.*;
  * @author 芋道源码
  */
 @Slf4j
-@Import({AjExcelServiceImpl.class, AjReportServiceImpl.class, AjExcelServiceImplTest.TestConfig.class})
+@Import({AjExcelServiceImpl.class, AjReportServiceImpl.class, AjExcelController.class, AjExcelServiceImplTest.TestConfig.class})
 public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
     @Configuration(proxyBeanMethods = false)
@@ -164,6 +165,8 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
     @Resource
     private AjExcelServiceImpl excelService;
+    @Resource
+    private AjExcelController excelController;
     @Resource
     private AjExcelMapper excelMapper;
     @Resource
@@ -280,6 +283,42 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
         assertNull(excelService.getExcel(REPORT_CODE));
         assertNull(excelService.getExcel(null));
         assertNull(excelService.getExcel("no_such_code"));
+    }
+
+    @Test
+    public void testGetExcelController_notSavedYet_basicInfoThenSavedContent() {
+        // mock 数据：新建的 Excel 报表还没有内容；另有一个大屏报表
+        insertReport(REPORT_CODE, "excel");
+        insertReport("screen_demo", "screen");
+
+        // 调用：/report/aj/excel/get 读未保存内容的 Excel 报表
+        AjExcelRespVO unsaved = excelController.getExcel(REPORT_CODE).getData();
+        // 断言：只有报表编码、名称、类型；内容、数据集、查询参数、版本号等为空（total 是基本类型，固定 0）
+        assertEquals("{\"reportName\":\"销售报表\",\"reportCode\":\"excel_sales\",\"reportType\":\"excel\",\"total\":0}",
+                JsonUtils.toJsonString(unsaved));
+        assertNull(unsaved.getId());
+        assertNull(unsaved.getContent());
+        assertNull(unsaved.getSetCodes());
+        assertNull(unsaved.getSetParam());
+        assertNull(unsaved.getVersion());
+        // 断言：报表不存在、不是 Excel 类型、编码为空时仍返回 null
+        assertNull(excelController.getExcel("no_such_code").getData());
+        assertNull(excelController.getExcel("screen_demo").getData());
+        assertNull(excelController.getExcel("").getData());
+
+        // 调用：设计器按返回的空版本号首次保存，再读取
+        excelService.saveExcel(saveReq(REPORT_CODE, codes("sales"), SET_PARAM, SALES_JSON, unsaved.getVersion()));
+        AjExcelRespVO saved = excelController.getExcel(REPORT_CODE).getData();
+        // 断言：已有内容时同原来，返回保存的内容与版本号
+        assertEquals(SALES_JSON, saved.getContent());
+        assertEquals(codes("sales"), saved.getSetCodes());
+        assertEquals(0, saved.getVersion());
+        assertEquals("销售报表", saved.getReportName());
+
+        // 调用：报表删除后（Excel 内容一并删除）；断言：返回 null
+        reportMapper.delete(AjReportDO::getCode, REPORT_CODE);
+        excelMapper.deleteByReportCode(REPORT_CODE);
+        assertNull(excelController.getExcel(REPORT_CODE).getData());
     }
 
     @Test
@@ -1019,6 +1058,100 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
             assertTrue(text.contains("6"), text);
             assertFalse(text.contains("隐藏"), text);
             assertEquals(text, new PDFTextStripper().getText(sharePdf));
+        }
+    }
+
+    /**
+     * 200 行的模板（上游跟进 UP-27）：A1:C1 标题合并；A2 姓名占位符每行合并 2 行（A2:A3）、B2 金额占位符；
+     * D 列是不扩展的固定区（D2、D151）；B198 是公式，对金额求和、对姓名计数；
+     * 最后两行 A199:B200 是「合计」合并（被覆盖格没有值），模板的末行就是它的末行
+     */
+    private static final String TALL_TEMPLATE_JSON = "[{\"name\":\"扩行\",\"row\":200,\"column\":10,\"config\":{\"merge\":{"
+            + "\"0_0\":{\"r\":0,\"c\":0,\"rs\":1,\"cs\":3},\"1_0\":{\"r\":1,\"c\":0,\"rs\":2,\"cs\":1},"
+            + "\"198_0\":{\"r\":198,\"c\":0,\"rs\":2,\"cs\":2}}},\"celldata\":["
+            + "{\"r\":0,\"c\":0,\"v\":{\"v\":\"标题\",\"m\":\"标题\",\"mc\":{\"r\":0,\"c\":0,\"rs\":1,\"cs\":3}}},"
+            + "{\"r\":0,\"c\":1,\"v\":{\"mc\":{\"r\":0,\"c\":0}}},{\"r\":0,\"c\":2,\"v\":{\"mc\":{\"r\":0,\"c\":0}}},"
+            + "{\"r\":1,\"c\":0,\"v\":{\"v\":\"#{sales.name}\",\"m\":\"#{sales.name}\",\"mc\":{\"r\":1,\"c\":0,\"rs\":2,\"cs\":1}}},"
+            + "{\"r\":1,\"c\":1,\"v\":{\"v\":\"#{sales.amount}\",\"m\":\"#{sales.amount}\"}},"
+            + "{\"r\":1,\"c\":3,\"v\":{\"v\":\"固定区\",\"m\":\"固定区\"}},"
+            + "{\"r\":2,\"c\":0,\"v\":{\"mc\":{\"r\":1,\"c\":0}}},"
+            + "{\"r\":150,\"c\":3,\"v\":{\"v\":\"固定151\",\"m\":\"固定151\"}},"
+            + "{\"r\":197,\"c\":1,\"v\":{\"v\":0,\"m\":\"0\",\"f\":\"=SUM(B2:B2)+COUNTA(A2:A3)\",\"ct\":{\"fa\":\"General\",\"t\":\"n\"}}},"
+            + "{\"r\":198,\"c\":0,\"v\":{\"v\":\"合计\",\"m\":\"合计\",\"mc\":{\"r\":198,\"c\":0,\"rs\":2,\"cs\":2}}},"
+            + "{\"r\":198,\"c\":1,\"v\":{\"mc\":{\"r\":198,\"c\":0}}},{\"r\":199,\"c\":0,\"v\":{\"mc\":{\"r\":198,\"c\":0}}},"
+            + "{\"r\":199,\"c\":1,\"v\":{\"mc\":{\"r\":198,\"c\":0}}}"
+            + "]}]";
+
+    @Test
+    public void testPreviewAndExport_expandBeyondTemplateRows_rowCountCoversMerges() throws IOException {
+        // mock 数据：保存 200 行的模板；sales 返回 150 行，A 列每行占 2 行，展开后超过模板的行数
+        insertReport(REPORT_CODE, "excel");
+        excelService.saveExcel(saveReq(REPORT_CODE, codes("sales"), "{}", TALL_TEMPLATE_JSON));
+        List<JSONObject> rows = new ArrayList<>();
+        for (int i = 1; i <= 150; i++) {
+            rows.add(row("name", "姓名" + i, "amount", i));
+        }
+        when(dataSetService.getDataSetDataPage(eq("sales"), any())).thenReturn(new PageResult<>(rows, 0L));
+
+        // 调用：后台、匿名预览
+        AjExcelRespVO adminResp = excelService.previewExcel(previewReq(REPORT_CODE, null));
+        AjExcelRespVO shareResp = excelService.previewExcelForShare(REPORT_CODE, null);
+        JSONObject sheet = JSON.parseArray(adminResp.getContent()).getJSONObject(0);
+        Map<String, JSONObject> cells = cells(adminResp);
+        // 断言：A 列按源的规则扩展 2 * 150 - 1 = 299 行，末行数据合并在 A300:A301，合计下移到 A498:B499
+        assertEquals("姓名150", value(cells, 299, 0));
+        assertEquals("150", value(cells, 150, 1));
+        assertEquals("合计", value(cells, 497, 0));
+        JSONObject merge = sheet.getJSONObject("config").getJSONObject("merge");
+        assertEquals(JSON.parseObject("{\"r\":299,\"c\":0,\"rs\":2,\"cs\":1}"), merge.getJSONObject("299_0"));
+        assertEquals(JSON.parseObject("{\"r\":497,\"c\":0,\"rs\":2,\"cs\":2}"), merge.getJSONObject("497_0"));
+        assertEquals(JSON.parseObject("{\"r\":0,\"c\":0,\"rs\":1,\"cs\":3}"), merge.getJSONObject("0_0"));
+        // 断言：不扩展的固定区原位不动
+        assertEquals("固定区", value(cells, 1, 3));
+        assertEquals("固定151", value(cells, 150, 3));
+        // 断言：B198 的公式随 B 列下移 149 行到 B347（超过模板的 200 行），区间延伸到展开后的末行（A 列跨过第 200 行到 A301），
+        // 按展开后的数据重算：1 + … + 150 = 11325，姓名 150 个
+        JSONObject formula = cells.get("346,1").getJSONObject("v");
+        assertEquals("=SUM(B2:B151)+COUNTA(A2:A301)", formula.getString("f"));
+        assertEquals("11475", formula.getString("m"));
+        // 断言：工作表行数扩到合计合并的末行（第 499 行），所有单元格、合并都落在行数之内；列数不变
+        assertEquals(499, sheet.getIntValue("row"));
+        assertEquals(10, sheet.getIntValue("column"));
+        for (JSONObject cell : cells.values()) {
+            assertTrue(cell.getIntValue("r") < 499, cell.toJSONString());
+        }
+        for (Object item : merge.values()) {
+            JSONObject mc = (JSONObject) item;
+            assertTrue(mc.getIntValue("r") + mc.getIntValue("rs") <= 499, mc.toJSONString());
+        }
+        // 断言：后台、匿名一致
+        assertEquals(adminResp.getContent(), shareResp.getContent());
+
+        // 调用：导出 xlsx；断言：单元格、合并区域与预览的位置一致，公式与预览的公式、显示结果一致
+        AjExcelReqVO reqVO = previewReq(REPORT_CODE, null);
+        reqVO.setExportType("gaea_template_excel");
+        try (XSSFWorkbook wb = readXlsx(excelService.exportExcel(reqVO))) {
+            Sheet xlsx = wb.getSheetAt(0);
+            DataFormatter formatter = new DataFormatter(Locale.CHINA);
+            formatter.setUseCachedValuesForFormulaCells(true);
+            for (JSONObject cell : cells.values()) {
+                String text = cell.getJSONObject("v").getString("v");
+                if (text != null && !cell.getJSONObject("v").containsKey("f")) {
+                    assertEquals(text, formatter.formatCellValue(
+                            xlsx.getRow(cell.getIntValue("r")).getCell(cell.getIntValue("c"))), cell.toJSONString());
+                }
+            }
+            Cell formulaCell = xlsx.getRow(346).getCell(1);
+            assertEquals("SUM(B2:B151)+COUNTA(A2:A301)", formulaCell.getCellFormula());
+            assertEquals(11475, formulaCell.getNumericCellValue());
+            assertEquals(formula.getString("m"), formatter.formatCellValue(formulaCell));
+            Set<String> regions = new HashSet<>();
+            xlsx.getMergedRegions().forEach(region -> regions.add(region.formatAsString()));
+            assertTrue(regions.contains("A1:C1"), regions.toString());
+            assertTrue(regions.contains("A300:A301"), regions.toString());
+            assertTrue(regions.contains("A498:B499"), regions.toString());
+            assertEquals(merge.size(), regions.size());
+            assertEquals("合计", xlsx.getRow(497).getCell(0).getStringCellValue());
         }
     }
 
@@ -1829,7 +1962,7 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
                 // 断言：按匿名取数，登录用户变量为 NULL，不查询后台用户、角色；匿名分享的执行范围随调用结束
                 assertEquals(Collections.singletonList("0"), column(preview, 0));
                 verifyNoInteractions(adminUserApi, permissionApi);
-                assertFalse(AjServletUtils.isShareExecution());
+                assertFalse(AjShareSecurityUtils.isShareExecution());
                 // 断言：对照，同一线程的后台取数仍带着登录身份，说明上面不是因为线程里没有登录用户
                 Map<String, Object> contextData = new HashMap<>();
                 contextData.put("yr", "2025");

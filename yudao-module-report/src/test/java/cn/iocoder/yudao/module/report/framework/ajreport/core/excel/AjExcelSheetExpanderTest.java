@@ -976,4 +976,45 @@ public class AjExcelSheetExpanderTest {
         assertEquals("=COUNTA(A2:A6)+COUNTA(A2:A6)", formulaInColumn(grow.get(0), 6, 0));
     }
 
+    // ========== 上游跟进：展开超过工作表行数 ==========
+
+    @Test
+    public void testExpand_rowCount_coversExpandedMergesAndKeepsLargerTemplate() {
+        // 准备参数：A1 动态、每行数据合并 2 行；模板行数 10，另有不带 row 的同样模板
+        String dynamicMerge = cell(0, 0, "#{s.v}", "\"mc\":{\"r\":0,\"c\":0,\"rs\":2,\"cs\":1}");
+        // mock 方法：s 有 100 行，A 列占到第 200 行（末行数据合并在 A199:A200，最后一个单元格在第 199 行）
+        JSONObject[] rows = new JSONObject[100];
+        for (int i = 0; i < rows.length; i++) {
+            rows[i] = rowOf("v", i);
+        }
+        mockData("s", rows);
+
+        // 调用：模板行数 10，小于展开后占到的行数
+        List<JSONObject> small = sheets(dynamicMerge);
+        small.get(0).put("row", 10);
+        expander(null).expand(small);
+        // 断言：行数扩到末行合并的最后一行，不只到最后一个单元格
+        assertEquals(198, small.get(0).getJSONArray("celldata").getJSONObject(99).getIntValue("r"));
+        assertEquals(200, small.get(0).getIntValue("row"));
+
+        // 调用：模板行数 1000，大于展开后占到的行数
+        List<JSONObject> large = sheets(dynamicMerge);
+        large.get(0).put("row", 1000);
+        expander(null).expand(large);
+        // 断言：保持模板的行数，留出的空白行照常显示
+        assertEquals(1000, large.get(0).getIntValue("row"));
+
+        // 调用：没有 row，按 Luckysheet 默认的 84 行比较
+        List<JSONObject> missing = sheets(dynamicMerge);
+        expander(null).expand(missing);
+        // 断言：超过默认行数时写入
+        assertEquals(200, missing.get(0).getIntValue("row"));
+
+        // 调用：没有 row、展开后不超过默认行数
+        List<JSONObject> fits = sheets(cell(0, 0, "a"), cell(83, 0, "b"));
+        expander(null).expand(fits);
+        // 断言：不写入 row，同源
+        assertFalse(fits.get(0).containsKey("row"));
+    }
+
 }

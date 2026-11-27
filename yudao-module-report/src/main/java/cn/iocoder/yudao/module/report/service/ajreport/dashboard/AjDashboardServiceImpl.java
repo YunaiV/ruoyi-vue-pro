@@ -28,9 +28,9 @@ import cn.iocoder.yudao.module.report.enums.ajreport.dashboard.AjDashboardExport
 import cn.iocoder.yudao.module.report.enums.ajreport.dashboard.AjDashboardImageWidgetEnum;
 import cn.iocoder.yudao.module.report.enums.ajreport.dashboard.AjDashboardTimeLineEnum;
 import cn.iocoder.yudao.module.report.enums.ajreport.report.AjReportTypeEnum;
-import cn.iocoder.yudao.module.report.framework.ajreport.core.dashboard.AjDashboardImageUtils;
-import cn.iocoder.yudao.module.report.framework.ajreport.core.dashboard.AjDashboardZipUtils.ZipContent;
-import cn.iocoder.yudao.module.report.framework.ajreport.core.web.AjServletUtils;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.security.AjShareSecurityUtils;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.util.AjDashboardImageUtils;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.util.AjDashboardZipUtils.ZipContent;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.AjDataSetService;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.bo.AjDataSetDefinitionBO;
 import cn.iocoder.yudao.module.report.service.ajreport.report.AjReportService;
@@ -77,7 +77,7 @@ import static cn.iocoder.yudao.module.report.enums.LogRecordConstants.*;
 import static cn.iocoder.yudao.module.report.enums.PermissionConstants.AJ_DATA_SET_CREATE;
 import static cn.iocoder.yudao.module.report.enums.PermissionConstants.AJ_DATA_SET_QUERY;
 import static cn.iocoder.yudao.module.report.enums.PermissionConstants.AJ_DATA_SET_SCRIPT;
-import static cn.iocoder.yudao.module.report.framework.ajreport.core.dashboard.AjDashboardZipUtils.*;
+import static cn.iocoder.yudao.module.report.framework.ajreport.core.util.AjDashboardZipUtils.*;
 
 /**
  * AJ 大屏 Service 实现类，移植自 AJ-Report 的 ReportDashboardServiceImpl
@@ -307,8 +307,8 @@ public class AjDashboardServiceImpl implements AjDashboardService {
 
     @Override
     public List<Map<String, Object>> getChartDataListForShare(AjDashboardChartReqVO reqVO) {
-        // 按匿名分享取数：不采用调用方线程里的后台登录身份，见 AjServletUtils#executeAsShare
-        return AjServletUtils.executeAsShare(() -> getChartDataList(reqVO, SHARE_MAX_TIMELINE_POINTS));
+        // 按匿名分享取数：不采用调用方线程里的后台登录身份，见 AjShareSecurityUtils#executeAsShare
+        return AjShareSecurityUtils.executeAsShare(() -> getChartDataList(reqVO, SHARE_MAX_TIMELINE_POINTS));
     }
 
     private List<Map<String, Object>> getChartDataList(AjDashboardChartReqVO reqVO, int maxPoints) {

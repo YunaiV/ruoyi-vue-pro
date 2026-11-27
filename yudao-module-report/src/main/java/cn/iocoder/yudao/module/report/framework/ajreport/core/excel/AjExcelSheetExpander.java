@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.report.framework.ajreport.core.excel;
 
+import cn.hutool.core.convert.Convert;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
@@ -64,6 +65,8 @@ import static cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjLuc
  *    为什么不对齐？源原样保留公式，引用仍指向模板里的位置，合计算到错误的区间（上游跟进 UP-30）
  * 7. 占位符按第一个点号切分数据集编码与字段，见 {@link #parseRef}
  *    为什么不对齐？源按全部点号切分，字段名带点号时取不到值（上游跟进 UP-05）
+ * 8. 展开后超过工作表的行数 row 时，row 扩到实际占到的行数（含合并区域），见 {@link #expandRowCount}
+ *    为什么不对齐？源不改 row，靠下的合并区域超出 Luckysheet 的表格范围，预览报错、整张表打不开（上游跟进 UP-27）
  *
  * @author 芋道源码
  */
@@ -86,6 +89,14 @@ public class AjExcelSheetExpander {
      * xlsx 的最大行下标（从 0 开始）：公式引用改写后不超过它
      */
     private static final int MAX_ROW_INDEX = 1_048_575;
+    /**
+     * 工作表：行数，Luckysheet 按它建表格，见 {@link #expandRowCount}
+     */
+    private static final String KEY_SHEET_ROW = "row";
+    /**
+     * 工作表没有 row 时 Luckysheet 的默认行数（Store.defaultrowNum）
+     */
+    private static final int LUCKYSHEET_DEFAULT_ROW_COUNT = 84;
 
     /**
      * 数据集服务，按数据集编码取数
@@ -216,7 +227,32 @@ public class AjExcelSheetExpander {
         if (mergeMissing && !merge.isEmpty()) {
             config.put(KEY_MERGE, merge);
         }
+        // 5. 工作表的行数扩到展开后实际占到的行数
+        expandRowCount(sheet, output, merge);
         return rowShifts;
+    }
+
+    /**
+     * 工作表的行数 row 扩到展开后单元格、合并区域实际占到的行数（上游跟进 UP-27），预览与导出共用；
+     * 原来的行数更大时保持不变（模板留出的空白行照常显示）；没有 row 时按 Luckysheet 默认的行数比较，不超过时不写入
+     *
+     * 与源的差异：源不改 row，展开后超过模板行数时，Luckysheet 只按 celldata 补到最后一个单元格所在的行，
+     * 更靠下的合并区域（末行数据的纵向合并、尾部没有值的被覆盖格）在 mergeCalculation 里访问不存在的行而报错，整张表打不开
+     */
+    private static void expandRowCount(JSONObject sheet, JSONArray output, JSONObject merge) {
+        // 1. 展开后占到的行数：单元格所在的行、合并区域的最后一行
+        int usedRows = 0;
+        for (int i = 0; i < output.size(); i++) {
+            usedRows = Math.max(usedRows, output.getJSONObject(i).getIntValue(KEY_ROW) + 1);
+        }
+        for (Object item : merge.values()) {
+            JSONObject mc = (JSONObject) item;
+            usedRows = Math.max(usedRows, mc.getIntValue(KEY_ROW) + Math.max(getInt(mc, KEY_ROW_SPAN, 1), 1));
+        }
+        // 2. 超过原来的行数时才改
+        if (usedRows > Convert.toInt(sheet.get(KEY_SHEET_ROW), LUCKYSHEET_DEFAULT_ROW_COUNT)) {
+            sheet.put(KEY_SHEET_ROW, usedRows);
+        }
     }
 
     /**

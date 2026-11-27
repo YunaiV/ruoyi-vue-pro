@@ -1,8 +1,11 @@
 package cn.iocoder.yudao.module.report.framework.ajreport.core.script;
 
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
+import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import com.alibaba.fastjson.JSON;
+import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson.serializer.SerializerFeature;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -110,6 +113,102 @@ public class AjScriptExecutorTest {
         assertEquals("a", result.get(0).getString("name"));
         assertEquals("b", result.get(1).getString("name"));
         assertEquals(1, result.get(1).getIntValue("v"));
+    }
+
+    @Test
+    public void testTransformJs_nestedArraysAndObjects_serializedAsJson() {
+        // 准备参数：返回 JS 数组，第一行原样返回入参的 Java 行，第二行是带混合嵌套数组、对象的 JS 对象（上游跟进 UP-23）
+        List<JSONObject> data = rows("[{\"id\":1,\"keep\":[1,2],\"o\":{\"q\":\"w\"}}]");
+        JSONObject first = data.get(0);
+        String script = "function dataTransform(data){ return [data[0], {name: 'a', n: 1, f: 1.5, tags: ['x', 'y'],"
+                + " items: [{sku: 'p1', qty: 2}, [3, [4]]], meta: {level: 1, path: [1, {z: true}]},"
+                + " empty: [], obj: {}, nul: null, und: undefined, holes: [1, null, undefined]}]; }";
+
+        // 调用
+        List<JSONObject> result = executor.transformJs(script, data);
+
+        // 断言：原样返回的行仍是入参对象，字段不变
+        assertEquals(2, result.size());
+        assertSame(first, result.get(0));
+        assertEquals(JSON.parseObject("{\"id\":1,\"keep\":[1,2],\"o\":{\"q\":\"w\"}}"),
+                JSON.parseObject(JsonUtils.toJsonString(result.get(0))));
+        // 断言：行内的 JS 数组、对象逐层转成 JSONArray、JSONObject；普通字段、null 不变，undefined 为 null
+        JSONObject row = result.get(1);
+        assertEquals(JSONArray.class, row.get("tags").getClass());
+        assertEquals("[\"x\",\"y\"]", row.getString("tags"));
+        assertEquals(JSONObject.class, row.getJSONObject("meta").getClass());
+        assertEquals(JSONArray.class, row.getJSONArray("items").get(1).getClass());
+        assertTrue(row.containsKey("nul") && row.get("nul") == null);
+        assertTrue(row.containsKey("und") && row.get("und") == null);
+        // 断言：接口的 Jackson 序列化（JsonUtils，忽略 null 值的字段）与 fastjson 得到同样的 JSON 数组、对象
+        String expected = "{\"name\":\"a\",\"n\":1,\"f\":1.5,\"tags\":[\"x\",\"y\"],"
+                + "\"items\":[{\"sku\":\"p1\",\"qty\":2},[3,[4]]],\"meta\":{\"level\":1,\"path\":[1,{\"z\":true}]},"
+                + "\"empty\":[],\"obj\":{},\"holes\":[1,null,null]}";
+        assertEquals(expected, JsonUtils.toJsonString(row));
+        assertEquals(expected, JSON.toJSONString(row));
+    }
+
+    @Test
+    public void testTransformJs_sparseArrayByLengthAndSlot() {
+        // 准备参数：真正的稀疏数组（a[3] 赋值留下 1、2 两个空位，字面量 [, x] 的空位），数组上另加属性 note，末尾显式 undefined、null
+        String script = "function dataTransform(data){ var a = [1]; a[3] = 'x'; a.note = 'private';"
+                + " var b = [, {k: 1}]; var c = [null, undefined]; c.length = 4;"
+                + " return [{a: a, b: b, c: c, n: a.length}]; }";
+
+        // 调用
+        JSONObject row = executor.transformJs(script, rows("[]")).get(0);
+
+        // 断言：按 length 逐个下标输出，空位、null、undefined 为 null，顺序不变；附加属性 note 不作为元素
+        assertEquals("[1,null,null,\"x\"]", JsonUtils.toJsonString(row.get("a")));
+        assertEquals("[null,{\"k\":1}]", JsonUtils.toJsonString(row.get("b")));
+        assertEquals("[null,null,null,null]", JsonUtils.toJsonString(row.get("c")));
+        assertEquals(4, row.getIntValue("n"));
+        assertEquals("[1,null,null,\"x\"]", JSON.toJSONString(row.get("a"), SerializerFeature.WriteMapNullValue));
+
+        // 调用，并断言异常：只设 length、没有元素的稀疏数组，length 超出 Java 的 int 范围（JS 允许到 2^32 - 1），报脚本错误，不截断
+        for (String length : new String[]{"2147483648", "4294967295"}) {
+            ServiceException ex = assertThrows(ServiceException.class, () -> executor.transformJs("function dataTransform(data){"
+                    + " var a = []; a.length = " + length + "; return [{a: a}]; }", rows("[]")));
+            assertEquals(AJ_SCRIPT_EXECUTE_ERROR.getCode(), ex.getCode());
+            assertTrue(ex.getMessage().contains("数组长度 " + length + " 超出范围"), ex.getMessage());
+        }
+    }
+
+    @Test
+    public void testTransformJs_nestedObjectOwnEnumerableKeysOnly() {
+        // 准备参数：嵌套对象以 {inherited} 为原型，自身有 own、值为 undefined 的 und，另有不可枚举的 hidden
+        String script = "function dataTransform(data){ var proto = {inherited: 'p'}; var o = Object.create(proto);"
+                + " o.own = 2; o.und = undefined; Object.defineProperty(o, 'hidden', {value: 3, enumerable: false});"
+                + " return [{o: o, list: [o]}]; }";
+
+        // 调用
+        JSONObject row = executor.transformJs(script, rows("[]")).get(0);
+
+        // 断言：只有自身的可枚举属性，原型上的 inherited、不可枚举的 hidden 不混入；undefined 为 null
+        JSONObject o = row.getJSONObject("o");
+        assertEquals(Arrays.asList("own", "und"), new ArrayList<>(o.keySet()));
+        assertEquals(2, o.getIntValue("own"));
+        assertNull(o.get("und"));
+        assertEquals("[{\"own\":2}]", JsonUtils.toJsonString(row.get("list")));
+    }
+
+    @Test
+    public void testTransformJs_jsValuesWrittenIntoJavaRows() {
+        // 准备参数：直接返回入参（Java List），脚本往 Java 行里写入 JS 数组、对象，另一行不动
+        List<JSONObject> data = rows("[{\"id\":1},{\"id\":2,\"keep\":[1,2]}]");
+        JSONArray keep = data.get(1).getJSONArray("keep");
+        String script = "function dataTransform(data){ data[0].tags = ['x']; data[0].obj = {k: [1, {z: 2}]};"
+                + " data[0].s = 'v'; return data; }";
+
+        // 调用
+        List<JSONObject> result = executor.transformJs(script, data);
+
+        // 断言：仍是入参列表；写入的 JS 值转成 JSON 数组、对象，字符串与另一行原样保留
+        assertSame(data, result);
+        assertEquals("[\"x\"]", JsonUtils.toJsonString(result.get(0).get("tags")));
+        assertEquals("{\"k\":[1,{\"z\":2}]}", JsonUtils.toJsonString(result.get(0).get("obj")));
+        assertEquals("v", result.get(0).getString("s"));
+        assertSame(keep, result.get(1).get("keep"));
     }
 
     @Test
