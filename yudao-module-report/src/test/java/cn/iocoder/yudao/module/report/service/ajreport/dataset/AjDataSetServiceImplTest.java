@@ -3330,6 +3330,106 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         assertServiceExceptionCode(() -> dataSetService.testDataSet(reqVO), AJ_DATA_SET_PAGE_INVALID);
     }
 
+    // ========== 动态 SQL（UP-F15） ==========
+
+    /**
+     * 动态 SQL：状态有值时按状态过滤，否则走 --#else；编号列表有值时按编号逐个 or
+     */
+    private static final String DYNAMIC_SQL = "--#dynamic\n"
+            + "select id, status from biz_order where 1 = 1\n"
+            + "--#if status\n"
+            + "  and status = '${status}'\n"
+            + "--#else\n"
+            + "  and status <> 'X'\n"
+            + "--#end\n"
+            + "--#if ids\n"
+            + "  and (\n"
+            + "  --#for id in ids join or\n"
+            + "    id = ${id}\n"
+            + "  --#end\n"
+            + "  )\n"
+            + "--#end\n"
+            + "order by id";
+
+    @Test
+    public void testTestDataSet_dynamicSqlPreviewPaging() {
+        // mock 方法：准备外部 H2 业务表，数据源 ds1 指向它；没有脚本权限
+        prepareBizOrderSource();
+        grantScriptPermission(false);
+        // 准备参数：示例值 status 为空串（走 --#else）、ids 为逗号分隔的编号，第 1 页每页 2 条
+        AjDataSetTestReqVO reqVO = testReq(DYNAMIC_SQL);
+        reqVO.setParams(params(param("status", "", null), param("ids", "9, 3, 6, 1", null),
+                param("pageNo", "1", null), param("pageSize", "2", null)));
+
+        // 调用
+        AjDataSetTestRespVO result = dataSetService.testDataSet(reqVO);
+
+        // 断言：总数、当页按 SQL 的排序；count 与当页是同一段 SQL、同一组绑定值，编号按示例值的顺序绑定
+        assertEquals(4, result.getTotal());
+        assertEquals(Arrays.asList(1, 3), Arrays.asList(result.getList().get(0).getIntValue("id"),
+                result.getList().get(1).getIntValue("id")));
+        String body = "select id, status from biz_order where 1 = 1\n  and status <> 'X'\n"
+                + "  and (\n    id = ?\n or id = ?\n or id = ?\n or id = ?\n  )\norder by id";
+        assertEquals("select count(1) as count from (" + body + "\n) as gaeaExecute", executedSql.get(0));
+        assertEquals(body + "\n limit 0,2", executedSql.get(1));
+        assertEquals(Arrays.asList(9L, 3L, 6L, 1L), executedArgs.get(0));
+        assertEquals(executedArgs.get(0), executedArgs.get(1));
+    }
+
+    @Test
+    public void testGetData_dynamicSqlPaging() {
+        // mock 方法：准备外部 H2 业务表，数据源 ds1 指向它
+        prepareBizOrderSource();
+        // mock 数据：没有脚本权限也能保存动态 SQL 数据集，声明参数 status、ids
+        grantScriptPermission(false);
+        AjDataSetSaveReqVO reqVO = sqlReq("dyn1", DYNAMIC_SQL);
+        reqVO.setParams(params(param("status", "A", null), param("ids", "1", null)));
+        dataSetService.createDataSet(reqVO);
+
+        // 调用：status 为 A、编号列表 [6, 5, 4, 2, 1]（6 的 status 为 B），第 2 页每页 2 条
+        PageResult<JSONObject> page = dataSetService.getDataSetDataPage("dyn1",
+                ctx("status", "A", "ids", Arrays.asList(6, 5, 4, 2, 1), "pageNo", 2, "pageSize", 2));
+
+        // 断言：保留 --#if 分支，循环项按列表顺序绑定；count、当页同一段 SQL、同一组绑定值
+        assertEquals(4, page.getTotal()); // 1、2、4、5
+        assertEquals(Arrays.asList(4, 5), Arrays.asList(page.getList().get(0).getIntValue("id"),
+                page.getList().get(1).getIntValue("id")));
+        String body = "select id, status from biz_order where 1 = 1\n  and status = ?\n"
+                + "  and (\n    id = ?\n or id = ?\n or id = ?\n or id = ?\n or id = ?\n  )\norder by id";
+        assertEquals("select count(1) as count from (" + body + "\n) as gaeaExecute", executedSql.get(0));
+        assertEquals(body + "\n limit 2,2", executedSql.get(1));
+        assertEquals(Arrays.asList("A", 6, 5, 4, 2, 1), executedArgs.get(0));
+        assertEquals(executedArgs.get(0), executedArgs.get(1));
+
+        // 调用，并断言：参数都没传（null）时走 --#else、去掉编号条件，返回全部 12 行，没有绑定值
+        assertEquals(12, dataSetService.getDataSetDataPage("dyn1", ctx()).getList().size());
+        assertEquals("select id, status from biz_order where 1 = 1\n  and status <> 'X'\norder by id", executedSql.get(2));
+        assertTrue(executedArgs.get(2).isEmpty());
+        // 调用，并断言：空列表同样去掉编号条件；0 有值，保留条件（没有 status 为 0 的行；引号里的参数按字符串绑定）
+        assertEquals(12, dataSetService.getDataSetDataPage("dyn1", ctx("ids", Collections.emptyList())).getList().size());
+        assertEquals(0, dataSetService.getDataSetDataPage("dyn1", ctx("status", 0)).getList().size());
+        assertEquals(Collections.singletonList("0"), executedArgs.get(4));
+    }
+
+    @Test
+    public void testGetData_notDynamicSqlUnchanged() {
+        // mock 方法：准备外部 H2 业务表，数据源 ds1 指向它
+        prepareBizOrderSource();
+        // mock 数据：旧 SQL 没有 --#dynamic，碰巧写了 --# 注释
+        createDataSet(sqlReq("old1", "select id from biz_order where id in (${ids})\n--#if ids\nor 1 = 1\n--#end\norder by id"));
+
+        // 调用：空列表，带分页
+        PageResult<JSONObject> page = dataSetService.getDataSetDataPage("old1",
+                ctx("ids", Collections.emptyList(), "pageNo", 1, "pageSize", 5));
+
+        // 断言：--# 仍是注释，SQL 与原来相同；空列表照旧为 in (NULL)，or 1 = 1 不是注释，照常生效
+        String body = "select id from biz_order where id in (NULL)\n--#if ids\nor 1 = 1\n--#end\norder by id";
+        assertEquals("select count(1) as count from (" + body + "\n) as gaeaExecute", executedSql.get(0));
+        assertEquals(body + "\n limit 0,5", executedSql.get(1));
+        assertEquals(12, page.getTotal());
+        assertEquals(5, page.getList().size());
+    }
+
     @Test
     public void testTestDataSet_scriptsWithPermission() {
         // mock 方法：准备外部 H2 业务表，数据源 ds1 指向它
@@ -4702,6 +4802,81 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
                             && config.getPort() == 6379 && config.getDatabase() == 0 && !config.getSsl()),
                     eq(query), argThat(map -> "2026-11".equals(map.get("month"))), isNull());
             verifyNoInteractions(jdbcManager, mongoExecutor);
+        }
+
+        // ========== UP-F15 动态 SQL ==========
+
+        @Test
+        public void testDynamicSql_beforeTransformLoginRolesAndPostgresqlPage() {
+            // mock 数据：前置处理把查询词拆成列表；循环关键字、登录用户的角色标识
+            useSource("postgresql", "jdbc:postgresql://h:5432/d");
+            login(101L, "alice", "爱丽丝", "r2", "r1");
+            create(sqlReq("dyn2", "--#dynamic\n"
+                            + "select id from biz_order where 1 = 1\n"
+                            + "--#if kws\n"
+                            + "and (\n"
+                            + "  --#for kw in kws join or\n"
+                            + "  name like '%${kw}%'\n"
+                            + "  --#end\n"
+                            + ")\n"
+                            + "--#end\n"
+                            + "--#if loginRoleCodes\n"
+                            + "and role in (${loginRoleCodes})\n"
+                            + "--#end\n"
+                            + "order by id",
+                    transform("before", "js", "function dataTransform(data) { data[0].kws = String(data[0].q).split(' '); return data; }")));
+
+            // 调用：第 2 页、每页 5 条
+            PageResult<JSONObject> result = dataSetService.getDataSetDataPage("dyn2", context("q", "b a", "pageNo", "2", "pageSize", "5"));
+
+            // 断言：前置处理生成的列表按顺序重复；角色按服务端参数绑定；count 与当页同一段 SQL，分页的绑定值追加在后
+            assertEquals(12L, result.getTotal());
+            String body = "select id from biz_order where 1 = 1\nand (\n  name like ?\n or name like ?\n)\n"
+                    + "and role in (?, ?)\norder by id";
+            assertEquals("select count(1) as count from (" + body + "\n) as gaeaExecute", executedSql.get(0));
+            assertEquals(Arrays.asList("%b%", "%a%", "r1", "r2"), executedArgs.get(0));
+            assertEquals(body + "\n LIMIT ? OFFSET ?", executedSql.get(1));
+            assertEquals(Arrays.asList("%b%", "%a%", "r1", "r2", 5L, 5L), executedArgs.get(1));
+        }
+
+        @Test
+        public void testDynamicSql_shareOnlyDeclaredParams() {
+            // mock 数据：数据集只声明了 status；SQL 里另按未声明的 region 判断
+            useSource("mysql", "jdbc:mysql://h:3306/d");
+            AjDataSetSaveReqVO reqVO = sqlReq("dyn3", "--#dynamic\n"
+                    + "select id from biz_order where 1 = 1\n"
+                    + "--#if status\n"
+                    + "and status = '${status}'\n"
+                    + "--#end\n"
+                    + "--#if region\n"
+                    + "and region = '${region}'\n"
+                    + "--#end");
+            AjDataSetSaveReqVO.Param status = new AjDataSetSaveReqVO.Param();
+            status.setName("status").setRequired(false);
+            reqVO.getParams().add(status);
+            create(reqVO);
+
+            // 调用：匿名分享、管理后台各取一次，请求都带 region
+            AjServletUtils.executeAsShare(() -> dataSetService.getDataSetDataPage("dyn3", context("status", "A", "region", "east")));
+            dataSetService.getDataSetDataPage("dyn3", context("status", "A", "region", "east"));
+
+            // 断言：匿名分享丢弃未声明的参数，region 的分支不保留；管理后台照常
+            assertEquals("select id from biz_order where 1 = 1\nand status = ?\n", executedSql.get(0));
+            assertEquals(Collections.singletonList("A"), executedArgs.get(0));
+            assertEquals("select id from biz_order where 1 = 1\nand status = ?\nand region = ?\n", executedSql.get(1));
+            assertEquals(Arrays.asList("A", "east"), executedArgs.get(1));
+        }
+
+        @Test
+        public void testDynamicSql_invalidDirective() {
+            // mock 数据
+            useSource("mysql", "jdbc:mysql://h:3306/d");
+            create(sqlReq("dyn4", "--#dynamic\nselect id from biz_order\n--#if status\nwhere status = '${status}'"));
+
+            // 调用，并断言异常：没有 --#end，不执行查询
+            assertServiceExceptionCode(() -> dataSetService.getDataSetDataPage("dyn4", context("status", "A")),
+                    AJ_DATA_SET_SQL_DYNAMIC_INVALID);
+            assertTrue(executedSql.isEmpty());
         }
 
     }

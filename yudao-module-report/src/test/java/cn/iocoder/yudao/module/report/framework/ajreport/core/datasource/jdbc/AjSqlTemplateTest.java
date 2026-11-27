@@ -1,7 +1,9 @@
 package cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.jdbc;
 
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
+import com.baomidou.mybatisplus.extension.plugins.pagination.dialects.PostgreDialect;
 import org.apache.ibatis.mapping.BoundSql;
+import org.apache.ibatis.type.JdbcType;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -16,6 +18,7 @@ import java.util.*;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceExceptionCode;
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_DATA_SET_PARAM_INCOMPLETE;
+import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_DATA_SET_SQL_DYNAMIC_INVALID;
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_DATA_SET_SQL_TEMPLATE_INVALID;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -385,6 +388,391 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
         AjSqlTemplate.bind(oscar, AjSqlTemplate.parse("select * from t where d >= '${d}'", "jdbc:oscar://h:2003/OSRDB",
                 ctx("d", "2024-01-01"), null, null));
         org.mockito.Mockito.verify(oscar).setString(1, "2024-01-01");
+    }
+
+    // ========== 动态 SQL（UP-F15） ==========
+
+    @Test
+    public void testParse_dynamic_ifKeepsWhenHasValue() {
+        // 准备参数：可选条件，--#if 独占一行、带缩进
+        String template = "--#dynamic\n"
+                + "select id from t\n"
+                + "where 1 = 1\n"
+                + "  --#if status\n"
+                + "  and status = ${status}\n"
+                + "  --#end\n"
+                + "  --#if flag\n"
+                + "  and flag = ${flag}\n"
+                + "  --#end\n"
+                + "  --#if name\n"
+                + "  and name like '%${name}%'\n"
+                + "  --#end\n"
+                + "  --#if ids\n"
+                + "  and id in (${ids})\n"
+                + "  --#end\n"
+                + "order by id";
+
+        // 调用：0、false 有值；空白字符串、空列表没有值
+        BoundSql zero = parse(template, ctx("status", 0, "flag", false, "name", "  ", "ids", Collections.emptyList()));
+        // 调用：都没有值（缺失、null）
+        BoundSql none = parse(template, ctx("status", null));
+        // 调用：字符串、列表有值
+        BoundSql all = parse(template, ctx("name", "张", "ids", Arrays.asList(1, 2)));
+
+        // 断言：只保留有值的条件，指令行整行去掉；参数值仍是绑定值
+        assertEquals("select id from t\nwhere 1 = 1\n  and status = ?\n  and flag = ?\norder by id", zero.getSql());
+        assertEquals(Arrays.asList(0, false), AjSqlTemplate.getArgs(zero));
+        assertEquals("select id from t\nwhere 1 = 1\norder by id", none.getSql());
+        assertTrue(AjSqlTemplate.getArgs(none).isEmpty());
+        assertEquals("select id from t\nwhere 1 = 1\n  and name like ?\n  and id in (?, ?)\norder by id", all.getSql());
+        assertEquals(Arrays.asList("%张%", 1, 2), AjSqlTemplate.getArgs(all));
+    }
+
+    @Test
+    public void testParse_dynamic_nestedIfElseifElse() {
+        // 准备参数：嵌套的 --#if !、--#else，外层 --#elseif、--#else
+        String template = "--#dynamic\n"
+                + "select id from t where 1 = 1\n"
+                + "--#if type\n"
+                + "  --#if !sub\n"
+                + "  and type = ${type}\n"
+                + "  --#else\n"
+                + "  and type = ${type} and sub = '${sub}'\n"
+                + "  --#end\n"
+                + "--#elseif kw\n"
+                + "  and name like '%${kw}%'\n"
+                + "--#else\n"
+                + "  and status = 'A'\n"
+                + "--#end\n"
+                + "order by id";
+
+        // 调用
+        BoundSql typeOnly = parse(template, ctx("type", 1, "kw", "k"));
+        BoundSql typeAndSub = parse(template, ctx("type", "2", "sub", "x"));
+        BoundSql kwOnly = parse(template, ctx("kw", "k"));
+        BoundSql none = parse(template, ctx());
+
+        // 断言：只保留第一个成立的分支；内层分支按 sub 选择；都不成立时保留 --#else
+        assertEquals("select id from t where 1 = 1\n  and type = ?\norder by id", typeOnly.getSql());
+        assertEquals(Collections.singletonList(1), AjSqlTemplate.getArgs(typeOnly));
+        assertEquals("select id from t where 1 = 1\n  and type = ? and sub = ?\norder by id", typeAndSub.getSql());
+        assertEquals(Arrays.asList(2L, "x"), AjSqlTemplate.getArgs(typeAndSub));
+        assertEquals("select id from t where 1 = 1\n  and name like ?\norder by id", kwOnly.getSql());
+        assertEquals(Collections.singletonList("%k%"), AjSqlTemplate.getArgs(kwOnly));
+        assertEquals("select id from t where 1 = 1\n  and status = 'A'\norder by id", none.getSql());
+        assertTrue(AjSqlTemplate.getArgs(none).isEmpty());
+    }
+
+    @Test
+    public void testParse_dynamic_forKeepsItemOrder() {
+        // 准备参数：按关键字列表重复 like 条件，用 or 连接；前后各有普通参数
+        String template = "--#dynamic\n"
+                + "select id from t where status = '${status}'\n"
+                + "--#if kws\n"
+                + "and (\n"
+                + "  --#for kw in kws join or\n"
+                + "  name like '%${kw}%'\n"
+                + "  --#end\n"
+                + ")\n"
+                + "--#end\n"
+                + "and id > ${min}";
+        String expectedSql = "select id from t where status = ?\nand (\n  name like ?\n or name like ?\n or name like ?\n)\nand id > ?";
+        List<Object> expectedArgs = Arrays.asList("A", "%b%", "%a%", "%c%", 5);
+
+        // 调用，并断言：列表、数组、逗号分隔的字符串（预览的示例值）结果相同，绑定值按列表顺序，循环体里的值不拼进 SQL
+        for (Object kws : new Object[]{Arrays.asList("b", "a", "c"), new String[]{"b", "a", "c"}, "b, a,'c'"}) {
+            BoundSql boundSql = parse(template, ctx("status", "A", "kws", kws, "min", 5));
+            assertEquals(expectedSql, boundSql.getSql());
+            assertEquals(expectedArgs, AjSqlTemplate.getArgs(boundSql));
+        }
+        // 调用，并断言：列表项是 SQL 文本时仍只是绑定值
+        BoundSql injected = parse(template, ctx("status", "A", "kws", Collections.singletonList("x' or '1'='1"), "min", 5));
+        assertEquals("select id from t where status = ?\nand (\n  name like ?\n)\nand id > ?", injected.getSql());
+        assertEquals(Arrays.asList("A", "%x' or '1'='1%", 5), AjSqlTemplate.getArgs(injected));
+        // 调用，并断言：空列表、空串时整段条件去掉
+        assertEquals("select id from t where status = ?\nand id > ?",
+                parse(template, ctx("status", "A", "kws", "", "min", 5)).getSql());
+    }
+
+    @Test
+    public void testParse_dynamic_forWithIfSkipsBlankItems() {
+        // 准备参数：循环体里按当前项判断；数字串按数字绑定
+        String template = "--#dynamic\n"
+                + "select id from t where\n"
+                + "--#for v in vals join or\n"
+                + "  --#if v\n"
+                + "  id = ${v}\n"
+                + "  --#end\n"
+                + "--#end";
+
+        // 调用
+        BoundSql boundSql = parse(template, ctx("vals", Arrays.asList(3, null, "", 0, "7")));
+
+        // 断言：null、空串这两项的循环体为空，不留下连续的 or；0 有值
+        assertEquals("select id from t where\n  id = ?\n or id = ?\n or id = ?\n", boundSql.getSql());
+        assertEquals(Arrays.asList(3, 0, 7L), AjSqlTemplate.getArgs(boundSql));
+    }
+
+    @Test
+    public void testParse_dynamic_nestedForAndShadow() {
+        // 准备参数：嵌套循环，内层用同名变量；循环结束后变量恢复为同名参数
+        String template = "--#dynamic\n"
+                + "select ${x} as a from t where\n"
+                + "--#for x in groups join and\n"
+                + "(\n"
+                + "--#for x in x join ,\n"
+                + "${x}\n"
+                + "--#end\n"
+                + ")\n"
+                + "--#end\n"
+                + "and b = ${x}";
+
+        // 调用
+        BoundSql boundSql = parse(template, ctx("x", "p", "groups", Arrays.asList(Arrays.asList(1, 2), Collections.singletonList(3))));
+
+        // 断言：外层按组、内层按组内元素，绑定顺序同列表顺序
+        assertEquals("select ? as a from t where\n(\n?\n , ?\n)\n and (\n?\n)\nand b = ?", boundSql.getSql());
+        assertEquals(Arrays.asList("p", 1, 2, 3, "p"), AjSqlTemplate.getArgs(boundSql));
+    }
+
+    @Test
+    public void testParse_dynamic_serverListItemsBoundAsServerValues() {
+        // 准备参数：登录用户的角色标识列表，与普通参数列表对比
+        String template = "--#dynamic\n"
+                + "select id from t where\n"
+                + "--#for r in %s join or\n"
+                + "role = ${r}\n"
+                + "--#end";
+        Map<String, Object> values = ctx("loginRoleCodes", Arrays.asList("001", "1"), "codes", "001, 1");
+
+        // 调用
+        BoundSql server = AjSqlTemplate.parse(String.format(template, "loginRoleCodes"), MYSQL_URL, values, values, null,
+                Collections.singleton("loginRoleCodes"));
+        BoundSql normal = AjSqlTemplate.parse(String.format(template, "codes"), MYSQL_URL, values, values, null,
+                Collections.singleton("loginRoleCodes"));
+
+        // 断言：服务端参数的项原样按字符串绑定；普通参数的项同引号外的规则，数字串转数字
+        assertEquals("select id from t where\nrole = ?\n or role = ?\n", server.getSql());
+        assertEquals(Arrays.asList("001", "1"), AjSqlTemplate.getArgs(server));
+        assertEquals(Arrays.asList(1L, 1L), AjSqlTemplate.getArgs(normal));
+    }
+
+    @Test
+    public void testParse_dynamic_emptyListInStillNull() {
+        // 调用，并断言：动态 SQL 里没有用 --#if 包起来的 in 列表，空列表照旧为 in (NULL)
+        BoundSql boundSql = parse("--#dynamic\nselect id from t where id in (${ids})", ctx("ids", Collections.emptyList()));
+        assertEquals("select id from t where id in (NULL)", boundSql.getSql());
+        assertTrue(AjSqlTemplate.getArgs(boundSql).isEmpty());
+    }
+
+    @Test
+    public void testParse_notDynamic_unchanged() {
+        // 准备参数：没有 --#dynamic 的旧 SQL 里碰巧有 --# 注释
+        String template = "select id from t where 1 = 1\n--#if a\n and a = ${a}\n--#end\n and id in (${ids})";
+        Map<String, Object> values = ctx("a", null, "ids", Collections.emptyList());
+
+        // 调用，并断言：注释原样保留，占位符同原来绑定（null 为 NULL、空列表为 NULL）
+        BoundSql old = parse(template, values);
+        assertEquals("select id from t where 1 = 1\n--#if a\n and a = NULL\n--#end\n and id in (NULL)", old.getSql());
+        assertTrue(AjSqlTemplate.getArgs(old).isEmpty());
+        // 调用，并断言：--#dynamic 不在第一行、后面还有其他文字时都不开启
+        assertEquals("select 1\n--#dynamic\n" + old.getSql(), parse("select 1\n--#dynamic\n" + template, values).getSql());
+        assertEquals("--#dynamic on\n" + old.getSql(), parse("--#dynamic on\n" + template, values).getSql());
+    }
+
+    @Test
+    public void testParse_dynamic_directiveOnlyOutsideStringsAndComments() {
+        // 调用：字符串、块注释、普通行注释里的 --#，以及 SQL 片段里的 --#
+        BoundSql boundSql = parse("--#dynamic\nselect '--#if x' as a /* --#end */ from t\n-- --#else\nwhere b = ${b}", ctx("b", 1));
+        Map<String, Object> values = ctx("cond", "and c = ${c} --#end", "c", 2);
+        BoundSql fragment = AjSqlTemplate.parse("--#dynamic\nselect id from t where 1 = 1 ${cond}", MYSQL_URL, values,
+                values, Collections.singleton("cond"));
+
+        // 断言：都不是指令，原样保留
+        assertEquals("select '--#if x' as a /* --#end */ from t\n-- --#else\nwhere b = ?", boundSql.getSql());
+        assertEquals("select id from t where 1 = 1 and c = ? --#end", fragment.getSql());
+        assertEquals(Collections.singletonList(2), AjSqlTemplate.getArgs(fragment));
+    }
+
+    @Test
+    public void testParse_dynamic_invalid() {
+        // 调用，并断言异常：没有闭合、多余的结束、else 之后的分支、无法识别的指令、循环里的 else、不支持的分隔符
+        String[] templates = {
+                "select 1\n--#if a\nand 1",
+                "select 1\n--#end",
+                "select 1\n--#if a\n--#else\n--#elseif b\n--#end",
+                "select 1\n--#unless a\n--#end",
+                "select 1\n--#if ${a}\n--#end",
+                "select 1\n--#for x in xs\n${x}\n--#else\n--#end",
+                "select 1\n--#for x in xs join ;\n--#end",
+                "select 1\n--#for x in xs\n${x}",
+                // 外层 --#if 不成立、内层列表为空：结构错误照样报出，不随参数值时有时无
+                "select 1\n--#if a\n--#for x in xs\n--#end",
+        };
+        for (String template : templates) {
+            assertServiceExceptionCode(() -> parse("--#dynamic\n" + template, ctx()), AJ_DATA_SET_SQL_DYNAMIC_INVALID);
+        }
+        // 调用，并断言异常：不成立的分支里的绑定错误同样报出
+        assertServiceExceptionCode(() -> parse("--#dynamic\nselect 1\n--#if a\nselect `${a}`\n--#end", ctx()),
+                AJ_DATA_SET_SQL_TEMPLATE_INVALID);
+    }
+
+    @Test
+    public void testParse_dynamic_inListDecidedAfterExpansion() {
+        // 准备参数：指令写在 in 括号里，保留的分支只有 ${ids}
+        String template = "--#dynamic\nselect id from t where id in (\n--#if ids\n${ids}\n--#else\nNULL\n--#end\n) order by id";
+
+        // 调用，并断言：展开后是 in 括号里的唯一元素，逗号分隔的字符串照旧拆成多个值，带引号的元素按字符串
+        BoundSql csv = parse(template, ctx("ids", "2,3"));
+        assertEquals("select id from t where id in (\n?, ?\n) order by id", csv.getSql());
+        assertEquals(Arrays.asList(2L, 3L), AjSqlTemplate.getArgs(csv));
+        assertEquals(Arrays.asList("007", "a"), AjSqlTemplate.getArgs(parse(template, ctx("ids", "'007', 'a'"))));
+        // 调用，并断言：没有值时走 --#else
+        BoundSql none = parse(template, ctx("ids", ""));
+        assertEquals("select id from t where id in (\nNULL\n) order by id", none.getSql());
+        assertTrue(AjSqlTemplate.getArgs(none).isEmpty());
+
+        // 准备参数：括号里另有按条件保留的元素
+        String withExtra = "--#dynamic\nselect id from t where id in (\n${ids}\n--#if extra\n, ${extra}\n--#end\n)";
+        // 调用，并断言：保留了其他元素时同单个值（同 in (${ids}, ${extra})）；没有保留时仍是唯一元素
+        BoundSql extra = parse(withExtra, ctx("ids", "2,3", "extra", 9));
+        assertEquals("select id from t where id in (\n?\n, ?\n)", extra.getSql());
+        assertEquals(Arrays.asList("2,3", 9), AjSqlTemplate.getArgs(extra));
+        BoundSql noExtra = parse(withExtra, ctx("ids", "2,3"));
+        assertEquals("select id from t where id in (\n?, ?\n)", noExtra.getSql());
+        assertEquals(Arrays.asList(2L, 3L), AjSqlTemplate.getArgs(noExtra));
+
+        // 调用，并断言：in 括号里用 --#for 逐项写时，每一项都不是唯一元素，同单个值
+        BoundSql loop = parse("--#dynamic\nselect id from t where id in (\n--#for i in ids join ,\n${i}\n--#end\n)",
+                ctx("ids", "2,3"));
+        assertEquals("select id from t where id in (\n?\n , ?\n)", loop.getSql());
+        assertEquals(Arrays.asList(2L, 3L), AjSqlTemplate.getArgs(loop));
+    }
+
+    @Test
+    public void testParse_dynamic_forQuotedCsvItemsKeepStrings() {
+        // 准备参数：循环项在引号外、引号里各用一次；逗号分隔的字符串里有带引号、不带引号、空的元素
+        String template = "--#dynamic\n"
+                + "select id from t where\n"
+                + "--#for c in codes join or\n"
+                + "--#if c\n"
+                + "(code = ${c} or name = '${c}')\n"
+                + "--#end\n"
+                + "--#end";
+
+        // 调用
+        BoundSql boundSql = parse(template, ctx("codes", "'007', 008, '', 'O''Brien'"));
+
+        // 断言：带引号的元素引号内外都按字符串（保留前导零、还原转义的引号），'' 没有值；不带引号的元素引号外按数字
+        assertEquals("select id from t where\n(code = ? or name = ?)\n or (code = ? or name = ?)\n or (code = ? or name = ?)\n",
+                boundSql.getSql());
+        assertEquals(Arrays.asList("007", "007", 8L, "008", "O'Brien", "O'Brien"), AjSqlTemplate.getArgs(boundSql));
+        // 断言：PostgreSQL 系同 in 列表的带引号元素，按未指定类型绑定
+        BoundSql pg = AjSqlTemplate.parse(template, PG_URL, ctx("codes", "'007'"), null, null);
+        assertEquals(JdbcType.OTHER, pg.getParameterMappings().get(0).getJdbcType());
+    }
+
+    @Test
+    public void testParse_dynamic_postgresqlDollarQuoted() {
+        // 准备参数：不带 tag、带 tag 的美元引用里有 --# 指令、单引号、换行
+        String template = "--#dynamic\nselect $$ a --#end ' $$ as a, $fn$ x\n--#else\n--#end\n $fn$ as b from t\n"
+                + "--#if id\nwhere id = ${id}\n--#end";
+
+        // 调用，并断言：美元引用原样保留，里面的 --# 不是指令；外面的指令照常
+        BoundSql boundSql = AjSqlTemplate.parse(template, PG_URL, ctx("id", 1), null, null);
+        assertEquals("select $$ a --#end ' $$ as a, $fn$ x\n--#else\n--#end\n $fn$ as b from t\nwhere id = ?\n", boundSql.getSql());
+        assertEquals(Collections.singletonList(1), AjSqlTemplate.getArgs(boundSql));
+        // 调用，并断言异常：美元引用里的占位符绑定不上，报错
+        assertServiceExceptionCode(() -> AjSqlTemplate.parse("--#dynamic\nselect $q$ ${id} $q$", PG_URL, ctx("id", 1), null, null),
+                AJ_DATA_SET_SQL_TEMPLATE_INVALID);
+        // 调用，并断言：旧模式（没有 --#dynamic）同原来，美元引用不单独识别
+        BoundSql old = AjSqlTemplate.parse("select $$ '${id}' $$", PG_URL, ctx("id", 1), null, null);
+        assertEquals("select $$ ? $$", old.getSql());
+        // 调用，并断言：${ 是占位符，不是美元引用
+        assertEquals("select ?", AjSqlTemplate.parse("--#dynamic\nselect ${id}", PG_URL, ctx("id", 1), null, null).getSql());
+    }
+
+    @Test
+    public void testParse_dynamic_discardedNotExpanded() {
+        // 准备参数：记录取值；不成立的分支里有大列表的循环、SQL 片段、引号里的占位符、嵌套的 --#if
+        List<Object> big = new ArrayList<>();
+        for (int i = 0; i < 100000; i++) {
+            big.add(i);
+        }
+        List<Object> readNames = new ArrayList<>();
+        Map<String, Object> values = new HashMap<String, Object>() {
+            @Override
+            public Object get(Object key) {
+                readNames.add(key);
+                return super.get(key);
+            }
+        };
+        values.put("big", big);
+        values.put("frag", "and 1 = 1");
+        values.put("inner", "x");
+        values.put("loginUsername", null);
+        String template = "--#dynamic\nselect 1\n--#if flag\n--#for i in big join or\nid = ${i} ${frag}\n--#end\n"
+                + "and name like '%${name}%' and owner = '${loginUsername}'\n"
+                + "--#if inner\nand a = '${inner}'\n--#elseif !other\nand b = 1\n--#end\n--#end";
+
+        // 调用
+        BoundSql boundSql = AjSqlTemplate.parse(template, MYSQL_URL, values, ctx("frag", "and 1 = 1"), Collections.singleton("frag"),
+                Collections.singleton("loginUsername"));
+
+        // 断言：只取了外层条件的值；循环列表、片段、引号里的占位符、嵌套 --#if 的条件都没有取值
+        assertTrue(AjSqlTemplate.getArgs(boundSql).isEmpty());
+        assertEquals("select 1\n", boundSql.getSql());
+        assertEquals(Collections.singletonList("flag"), readNames);
+    }
+
+    @Test
+    public void testParse_dynamic_executeOnH2() throws SQLException {
+        // 准备参数：H2 内存库，编号字符串带前导零
+        String url = "jdbc:h2:mem:ajsqldyn_" + UUID.randomUUID().toString().replace("-", "") + ";DB_CLOSE_DELAY=-1";
+        try (Connection connection = DriverManager.getConnection(url, "sa", "")) {
+            try (Statement statement = connection.createStatement()) {
+                statement.execute("create table t(id int, code varchar(10))");
+                statement.execute("insert into t values (1, '007'), (2, '7'), (3, '008'), (4, '8')");
+            }
+            BoundSql in = AjSqlTemplate.parse("--#dynamic\nselect id from t where id in (\n--#if ids\n${ids}\n--#else\nNULL\n--#end\n)"
+                    + " order by id", url, ctx("ids", "2,3"), null, null);
+            BoundSql loop = AjSqlTemplate.parse("--#dynamic\nselect id from t where\n--#for c in codes join or\ncode = ${c}\n--#end\n"
+                    + "order by id", url, ctx("codes", "'007', '008'"), null, null);
+
+            // 调用，并断言：in 括号里的指令不影响拆分；带引号的循环项按字符串比较，不会匹配 7、8
+            assertEquals(Arrays.asList(2, 3), queryIds(connection, in));
+            assertEquals(Arrays.asList(1, 3), queryIds(connection, loop));
+        }
+    }
+
+    @Test
+    public void testParse_dynamic_countAndPageShareBinding() {
+        // 准备参数：PostgreSQL，分支 + 循环
+        String template = "--#dynamic\n"
+                + "select id from t where 1 = 1\n"
+                + "--#if status\n"
+                + "and status = '${status}'\n"
+                + "--#end\n"
+                + "--#if ids\n"
+                + "and id in (\n"
+                + "--#for id in ids join ,\n"
+                + "${id}\n"
+                + "--#end\n"
+                + ")\n"
+                + "--#end\n"
+                + "order by id";
+        BoundSql boundSql = AjSqlTemplate.parse(template, PG_URL, ctx("status", "A", "ids", Arrays.asList(9, 8)), null, null);
+
+        // 调用：同 AjJdbcManager#query，count 与当页基于同一次解析
+        BoundSql count = AjSqlTemplate.wrap(boundSql, "select count(1) as count from (", "\n) as gaeaExecute");
+        BoundSql page = AjSqlTemplate.paginate(boundSql, new PostgreDialect(), 10, 5);
+
+        // 断言：count、当页的模板部分完全相同；分页的绑定值追加在模板的绑定值之后
+        String body = "select id from t where 1 = 1\nand status = ?\nand id in (\n?\n , ?\n)\norder by id";
+        assertEquals("select count(1) as count from (" + body + "\n) as gaeaExecute", count.getSql());
+        assertEquals(body + "\n LIMIT ? OFFSET ?", page.getSql());
+        assertEquals(Arrays.asList("A", 9, 8), AjSqlTemplate.getArgs(count));
+        assertEquals(Arrays.asList("A", 9, 8, 5L, 10L), AjSqlTemplate.getArgs(page));
     }
 
     // ========== 绑定、包装 ==========

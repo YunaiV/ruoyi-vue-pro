@@ -56,6 +56,7 @@ public interface ErrorCodeConstants {
     ErrorCode AJ_DATA_SET_PARAM_VERIFY_FAILED = new ErrorCode(1_003_002_058, "查询参数校验未通过");
     ErrorCode AJ_DATA_SET_PARAM_INCOMPLETE = new ErrorCode(1_003_002_059, "查询参数替换不完整，请检查占位符对应的参数");
     ErrorCode AJ_DATA_SET_SQL_TEMPLATE_INVALID = new ErrorCode(1_003_002_060, "SQL 里的参数无法绑定：{}");
+    ErrorCode AJ_DATA_SET_SQL_DYNAMIC_INVALID = new ErrorCode(1_003_002_061, "动态 SQL 指令不合法：{}");
     ErrorCode AJ_DATA_SET_PAGE_INVALID = new ErrorCode(1_003_002_064, "分页参数不合法：{}");
     ErrorCode AJ_DATA_SET_PAGE_NOT_SUPPORTED = new ErrorCode(1_003_002_065, "数据源类型 {} 不支持分页取数");
     ErrorCode AJ_DATA_SET_HTTP_CONFIG_INVALID = new ErrorCode(1_003_002_066, "HTTP 数据集配置不合法：{}");

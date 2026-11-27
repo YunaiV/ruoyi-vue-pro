@@ -88,7 +88,9 @@ import static cn.iocoder.yudao.module.report.enums.LogRecordConstants.*;
  *    旧模板的写法（引号里的参数、数字、in 列表）照常可用；校验脚本返回的条件片段需要把参数类型声明为 sql
  *    （沿用已有的开放类型字段，不改表）。带校验规则的参数改为或改离 sql 需要脚本权限，它决定脚本返回值会不会成为 SQL 结构，
  *    保存、测试预览同样校验，见 {@link #validateScriptUnchanged}。匿名分享取数只接受数据集声明的参数和分页参数，见 {@link #filterShareContext}。
- *    HTTP、Elasticsearch SQL 的请求仍按源文本替换
+ *    HTTP、Elasticsearch SQL 的请求仍按源文本替换。
+ *    SQL 第一行写 --#dynamic 时可用 --#if、--#else、--#for 等注释指令按参数值保留条件、重复表达式（上游跟进 UP-F15），
+ *    只操作普通数据集参数、不需要脚本权限，参数值和循环项仍是绑定值；预览、正式取数、分享、分页的总数与当页共用同一次解析
  *    为什么不对齐？后台预览和匿名分享取数都会把访问者传来的参数值带进 SQL，文本替换可以改变语句结构（上游跟进 UP-01）
  * 7. HTTP 请求头 Accept 允许文本（text/html、text/plain 等，q 大于 0）时按文本接收响应体，须是完整的 JSON（源只认 JSON 类型的响应），
  *    见 {@link AjHttpExecutor#acceptsText}、AjHttpExecutor#parseHttpText

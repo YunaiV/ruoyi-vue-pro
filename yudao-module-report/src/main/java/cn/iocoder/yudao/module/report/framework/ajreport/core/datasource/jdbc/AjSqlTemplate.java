@@ -14,10 +14,12 @@ import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Types;
 import java.util.*;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_DATA_SET_PARAM_INCOMPLETE;
+import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_DATA_SET_SQL_DYNAMIC_INVALID;
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_DATA_SET_SQL_TEMPLATE_INVALID;
 
 /**
@@ -43,6 +45,27 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_DATA_SE
  * 6. PostgreSQL 系（PostgreSQL、openGauss、人大金仓，以及瀚高 jdbc:highgo:、GaussDB jdbc:gaussdb: 的原生驱动；
  *    MogDB 用 jdbc:opengauss:）：1 的绑定值按未指定类型（Types.OTHER）传给驱动，由数据库按上下文推断类型，
  *    同字符串字面量；按 varchar 绑定时 timestamp、date、数字、布尔列与它比较会报 operator does not exist
+ * 7. 动态 SQL（上游跟进 UP-F15）：SQL 的第一行写 --#dynamic 显式开启，之后以 --# 开头的行注释是指令，按参数值决定保留哪段 SQL、
+ *    重复几次；指令本身不进入执行的 SQL（独占一行时连同缩进、换行一起去掉）。没有开启时 --# 只是普通注释，按 5 原样保留
+ *    - --#if 参数名、--#if !参数名：参数有值、没有值时，保留到对应的 --#elseif、--#else 或 --#end 之间的 SQL；可以嵌套。
+ *      有值：不为 null、不是空白字符串、不是空集合或空数组；0、false 算有值
+ *    - --#elseif 参数名（同样可写 !）、--#else：分支，只保留第一个成立的分支
+ *    - --#for 变量名 in 参数名 [join 分隔符]：按列表的每一项依次重复一遍循环体，循环体里的 ${变量名} 是当前项，同其他参数按 1、2 绑定，
+ *      --#if 变量名 同样取当前项；循环里的变量名优先于同名参数。分隔符只能是逗号或关键字（如 or、and、union all），写在两次重复之间，
+ *      只有空白的循环体（如里面的 --#if 不成立）不计入，不会留下连续的分隔符。
+ *      列表取值：没有值时为空列表，循环体不出现；集合、数组按元素；字符串按逗号拆分，同 2 的 in 列表：元素去掉首尾空白，
+ *      两侧带单引号的元素去掉引号后按字符串绑定（'007' 引号内外都是字符串 007，'' 没有值），不带引号的元素同普通参数
+ *      （引号外数字串按数字，007 为 7；引号里原样）；其他单个值为一项。服务端参数（登录用户变量）的项按服务端参数绑定，字符串不拆分
+ *    - 指令只来自保存的 SQL 模板，参数值、循环项只决定保留哪段、重复几次，本身仍按 1、2 绑定；3 的 SQL 片段里的 --# 不是指令。
+ *      2 的空列表照旧为 NULL：in (${ids}) 的 ids 为空时仍是 in (NULL)，需要「为空不过滤」时用 --#if ids 包起来
+ *    - 2 的「in (${ids}) 的唯一元素」按展开后的 SQL 判断：指令写在 in 括号里（如 in ( --#if ids / ${ids} / --#else / NULL / --#end )）、
+ *      保留的分支里只有 ${ids} 时，字符串仍按逗号拆分；展开后括号里还有其他内容时同单个值
+ *    - 字符串、注释同 1～5；PostgreSQL 系另认美元引用 $$…$$、$tag$…$tag$，里面的 --#、引号、注释都只是文本，
+ *      不能写 ${} 占位符（驱动不把其中的 ? 当参数），报错。没有开启动态 SQL 时美元引用按原来的规则扫描
+ *    - 不论参数值如何，每个分支、循环体都至少解析一遍（不成立的分支、空列表的循环体解析后丢弃），没有闭合等错误不随参数值时有时无；
+ *      丢弃的内容只检查结构：里面的 --#if 不判断条件、循环只解析一遍，引号内外的占位符都不取值、不展开 SQL 片段
+ *    为什么不用 MyBatis 动态 SQL 的 if、foreach 标签？它的 OGNL 表达式能调用任意静态方法，等同脚本；SQL 写进 XML 后小于号要转义；
+ *    它的 ${} 是文本替换，与这里的绑定规则冲突。这里只需要「有值」判断和列表重复，用注释指令保持 SQL 原样可编辑
  *
  * 与源的差异：源把参数值直接文本替换进 SQL，参数值可以改变语句结构（SQL 注入）；这里参数值不再拼进语句，
  * 也不再解析参数值里的 ${}。引号外的表名、列名、函数名等结构位置不能再由参数值决定，需要时用 3 的 SQL 片段；
@@ -79,6 +102,35 @@ public class AjSqlTemplate {
     private static final Pattern IN_LIST_SUFFIX = Pattern.compile("^\\s*\\)");
 
     /**
+     * 动态 SQL 的开关：第一行（前面可以有空白）只写 --#dynamic，见类注释的 7
+     */
+    private static final Pattern DYNAMIC_HEADER = Pattern.compile("^\\s*--#dynamic[ \\t]*(?:\\r\\n|\\r|\\n|$)",
+            Pattern.CASE_INSENSITIVE);
+    /**
+     * 动态 SQL 指令的开头
+     */
+    private static final String DIRECTIVE_PREFIX = "--#";
+    /**
+     * --#if 参数名、--#elseif 参数名，参数名前可以写 ! 表示没有值
+     */
+    private static final Pattern IF_DIRECTIVE = Pattern.compile("(if|elseif)\\s+(!?)\\s*([^\\s!${}]+)", Pattern.CASE_INSENSITIVE);
+    /**
+     * --#for 变量名 in 参数名 [join 分隔符]：分隔符只能是逗号或关键字
+     */
+    private static final Pattern FOR_DIRECTIVE = Pattern.compile(
+            "for\\s+([A-Za-z_][A-Za-z0-9_]*)\\s+in\\s+([^\\s!${}]+)(?:\\s+join\\s+(,|[A-Za-z]+(?:\\s+[A-Za-z]+)*))?",
+            Pattern.CASE_INSENSITIVE);
+    private static final String DIRECTIVE_IF = "if";
+    private static final String DIRECTIVE_ELSEIF = "elseif";
+    private static final String DIRECTIVE_ELSE = "else";
+    private static final String DIRECTIVE_END = "end";
+    private static final String DIRECTIVE_FOR = "for";
+    /**
+     * 动态 SQL 里待定的 in 列表在 SQL 中的标记，见 {@link #resolveInLists()}；模板、SQL 片段里不能有这个字符
+     */
+    private static final char IN_LIST_MARK = '\0';
+
+    /**
      * 是否 MySQL 系（MySQL、MariaDB）：双引号是字符串、反斜杠是转义符、# 开始注释
      */
     private final boolean mysql;
@@ -106,6 +158,18 @@ public class AjSqlTemplate {
      * 服务端参数（登录用户变量）的参数名：引号外原样绑定，见类注释的 2；字符串只由它一个占位符组成且值为 null 时写成 NULL，见类注释的 1
      */
     private final Set<String> serverNames;
+    /**
+     * 是否动态 SQL：模板第一行写了 --#dynamic，见类注释的 7
+     */
+    private final boolean dynamic;
+    /**
+     * 动态 SQL 正在执行的循环：变量名 → 当前项
+     */
+    private final Map<String, LoopItem> loopItems = new HashMap<>();
+    /**
+     * 动态 SQL 正在解析不保留的内容（不成立的分支、空列表的循环体）：只检查结构，循环只解析一遍，引号外的占位符不取值
+     */
+    private boolean discarding;
 
     private final StringBuilder sql = new StringBuilder();
     /**
@@ -114,8 +178,9 @@ public class AjSqlTemplate {
     private final List<Object> args = new ArrayList<>();
 
     private AjSqlTemplate(String jdbcUrl, Map<String, Object> values, Map<String, Object> rawValues, Set<String> fragmentNames,
-                          Set<String> serverNames) {
+                          Set<String> serverNames, boolean dynamic) {
         String url = StrUtil.trim(jdbcUrl);
+        this.dynamic = dynamic;
         this.mysql = StrUtil.startWithAnyIgnoreCase(url, "jdbc:mysql:", "jdbc:mariadb:");
         this.postgresql = StrUtil.startWithAnyIgnoreCase(url, "jdbc:postgresql:", "jdbc:opengauss:", "jdbc:kingbase8:",
                 "jdbc:highgo:", "jdbc:gaussdb:");
@@ -152,8 +217,19 @@ public class AjSqlTemplate {
      */
     public static BoundSql parse(String template, String jdbcUrl, Map<String, Object> values,
                                  Map<String, Object> rawValues, Set<String> fragmentNames, Set<String> serverNames) {
-        AjSqlTemplate parser = new AjSqlTemplate(jdbcUrl, values, rawValues, fragmentNames, serverNames);
-        parser.append(StrUtil.nullToEmpty(template), true);
+        // 第一行是 --#dynamic 时按动态 SQL 解析，从它的下一行开始；否则同原来整段解析
+        String text = StrUtil.nullToEmpty(template);
+        Matcher header = DYNAMIC_HEADER.matcher(text);
+        boolean dynamic = header.lookingAt();
+        if (dynamic && text.indexOf(IN_LIST_MARK) >= 0) { // 标记字符用于待定的 in 列表，见 resolveInLists
+            throw exception(AJ_DATA_SET_SQL_TEMPLATE_INVALID, "动态 SQL 里不能有 NUL 字符");
+        }
+        AjSqlTemplate parser = new AjSqlTemplate(jdbcUrl, values, rawValues, fragmentNames, serverNames, dynamic);
+        Directive unmatched = parser.append(text, dynamic ? header.end() : 0, true);
+        if (unmatched != null) { // 顶层出现 --#elseif、--#else、--#end：前面没有对应的 --#if、--#for
+            throw exception(AJ_DATA_SET_SQL_DYNAMIC_INVALID, DIRECTIVE_PREFIX + unmatched.keyword + " 前面没有对应的 --#if 或 --#for");
+        }
+        parser.resolveInLists();
         return parser.build(parser.sql.toString());
     }
 
@@ -262,10 +338,12 @@ public class AjSqlTemplate {
      * 解析一段 SQL，结果追加到 {@link #sql}、{@link #args}
      *
      * @param text     SQL 模板或 SQL 片段
-     * @param topLevel 是否 SQL 模板本身：SQL 片段里的占位符不再按片段展开
+     * @param start    开始解析的位置
+     * @param topLevel 是否 SQL 模板本身：SQL 片段里的占位符不再按片段展开，--# 也不是指令
+     * @return 动态 SQL 遇到的 --#elseif、--#else、--#end，交给所在的 --#if、--#for 处理；解析到末尾时为 null
      */
-    private void append(String text, boolean topLevel) {
-        int i = 0;
+    private Directive append(String text, int start, boolean topLevel) {
+        int i = start;
         int length = text.length();
         while (i < length) {
             char c = text.charAt(i);
@@ -273,6 +351,14 @@ public class AjSqlTemplate {
                 i = appendString(text, i, topLevel);
             } else if (c == '"' || c == '`') { // 标识符
                 i = appendIdentifier(text, i);
+            } else if (c == '$' && dynamic && topLevel && postgresql && dollarTag(text, i) != null) { // 美元引用，见类注释的 7
+                i = appendDollarQuoted(text, i, dollarTag(text, i));
+            } else if (c == '-' && dynamic && topLevel && text.startsWith(DIRECTIVE_PREFIX, i)) { // 动态 SQL 指令，见类注释的 7
+                Directive directive = readDirective(text, i);
+                if (directive.isBranchEnd()) {
+                    return directive;
+                }
+                i = DIRECTIVE_IF.equals(directive.keyword) ? appendIf(text, directive) : appendFor(text, directive);
             } else if (c == '-' && text.startsWith("--", i) && sqlServer) { // 注释：原样保留
                 i = appendLineComment(text, i);
             } else if ((c == '-' && text.startsWith("--", i)) || (c == '#' && mysql)) {
@@ -289,6 +375,362 @@ public class AjSqlTemplate {
                 i++;
             }
         }
+        return null;
+    }
+
+    // ========== 动态 SQL ==========
+
+    /**
+     * PostgreSQL 系的美元引用开始标记 $tag$（tag 可为空，同不加引号的标识符，不能以数字开头）；不是时为 null。
+     * 前面紧挨着标识符的字符（如 a$b$）、$1（位置参数）、${（占位符）都不是
+     *
+     * @param start $ 的位置
+     */
+    private static String dollarTag(String text, int start) {
+        if (start > 0 && isIdentifierChar(text.charAt(start - 1))) {
+            return null;
+        }
+        int i = start + 1;
+        while (i < text.length() && (Character.isLetter(text.charAt(i)) || text.charAt(i) == '_'
+                || (i > start + 1 && Character.isDigit(text.charAt(i))))) {
+            i++;
+        }
+        return i < text.length() && text.charAt(i) == '$' ? text.substring(start, i + 1) : null;
+    }
+
+    /**
+     * 美元引用：到同样的结束标记（含）为止原样追加，里面的引号、注释、--# 都只是文本；没有结束标记时追加到末尾，交给数据库报错。
+     * 里面不能写占位符：驱动不会把美元引用里的 ? 当作参数，绑定不上
+     *
+     * @return 美元引用结束后的位置
+     */
+    private int appendDollarQuoted(String text, int start, String tag) {
+        int end = text.indexOf(tag, start + tag.length());
+        int stop = end < 0 ? text.length() : end + tag.length();
+        String quoted = text.substring(start, stop);
+        if (quoted.contains(PLACEHOLDER_PREFIX)) {
+            throw exception(AJ_DATA_SET_SQL_TEMPLATE_INVALID, "美元引用 " + tag + " 里的参数不能绑定，请写在美元引用之外");
+        }
+        sql.append(quoted);
+        return stop;
+    }
+
+    /**
+     * 读取一条指令：从 --# 到行尾。指令独占一行时，已追加的缩进去掉，指令后的换行一并跳过，执行的 SQL 不留空行；
+     * 与 SQL 写在同一行时（如 and a = 1 --#end）只去掉指令本身
+     *
+     * @param start --# 的位置
+     */
+    private Directive readDirective(String text, int start) {
+        // 1. 指令到行尾为止
+        int end = start;
+        while (end < text.length() && text.charAt(end) != '\r' && text.charAt(end) != '\n') {
+            end++;
+        }
+        String body = text.substring(start + DIRECTIVE_PREFIX.length(), end).trim();
+        // 2. 独占一行：去掉缩进、跳过换行
+        int lineStart = sql.length();
+        while (lineStart > 0 && (sql.charAt(lineStart - 1) == ' ' || sql.charAt(lineStart - 1) == '\t')) {
+            lineStart--;
+        }
+        if (lineStart == 0 || sql.charAt(lineStart - 1) == '\n' || sql.charAt(lineStart - 1) == '\r') {
+            sql.setLength(lineStart);
+            if (text.startsWith("\r\n", end)) {
+                end += 2;
+            } else if (end < text.length()) {
+                end++;
+            }
+        }
+        // 3. 解析指令
+        Matcher matcher = IF_DIRECTIVE.matcher(body);
+        if (matcher.matches()) {
+            return new Directive(matcher.group(1).toLowerCase(Locale.ROOT), matcher.group(3), !matcher.group(2).isEmpty(),
+                    null, null, end);
+        }
+        matcher = FOR_DIRECTIVE.matcher(body);
+        if (matcher.matches()) {
+            String join = matcher.group(3) == null ? null : matcher.group(3).replaceAll("\\s+", " ");
+            return new Directive(DIRECTIVE_FOR, matcher.group(2), false, matcher.group(1), join, end);
+        }
+        if (DIRECTIVE_ELSE.equalsIgnoreCase(body) || DIRECTIVE_END.equalsIgnoreCase(body)) {
+            return new Directive(body.toLowerCase(Locale.ROOT), null, false, null, null, end);
+        }
+        throw exception(AJ_DATA_SET_SQL_DYNAMIC_INVALID, "无法识别 " + DIRECTIVE_PREFIX + body
+                + "，支持 --#if、--#elseif、--#else、--#end、--#for 变量名 in 参数名 [join 分隔符]");
+    }
+
+    /**
+     * --#if：依次判断 --#if、--#elseif，保留第一个成立的分支，都不成立时保留 --#else。
+     * 每个分支都解析一遍，不成立的分支解析后丢弃，见类注释的 7
+     *
+     * @param directive --#if 指令
+     * @return 对应的 --#end 之后的位置
+     */
+    private int appendIf(String text, Directive directive) {
+        boolean matched = false;
+        Directive branch = directive;
+        while (true) {
+            // 1. 解析分支，直到下一个 --#elseif、--#else、--#end
+            // 所在的内容不保留时（外层分支不成立、空列表的循环体）不判断条件，只检查结构
+            boolean active = !discarding && !matched && (DIRECTIVE_ELSE.equals(branch.keyword)
+                    || hasValue(valueOf(branch.name, true)) != branch.negate);
+            int sqlMark = sql.length();
+            int argMark = args.size();
+            boolean outerDiscarding = discarding;
+            discarding = outerDiscarding || !active;
+            Directive next = append(text, branch.end, true);
+            discarding = outerDiscarding;
+            if (next == null) {
+                throw exception(AJ_DATA_SET_SQL_DYNAMIC_INVALID, "--#if " + directive.name + " 没有对应的 --#end");
+            }
+            // 2. 不成立的分支丢弃
+            if (!active) {
+                truncate(sqlMark, argMark);
+            }
+            matched |= active;
+            // 3. 下一个分支
+            if (DIRECTIVE_END.equals(next.keyword)) {
+                return next.end;
+            }
+            if (DIRECTIVE_ELSE.equals(branch.keyword)) {
+                throw exception(AJ_DATA_SET_SQL_DYNAMIC_INVALID, "--#else 之后只能是 --#end");
+            }
+            branch = next;
+        }
+    }
+
+    /**
+     * --#for：按列表的每一项重复解析循环体，两次之间写入分隔符；列表为空、或循环本身在不保留的内容里时，
+     * 只解析一遍（找到 --#end、检查结构），结果丢弃，见类注释的 7
+     *
+     * @param directive --#for 指令
+     * @return 对应的 --#end 之后的位置
+     */
+    private int appendFor(String text, Directive directive) {
+        boolean server = isServerName(directive.name, true);
+        List<Object> items = discarding ? Collections.emptyList() : toLoopItems(valueOf(directive.name, true), server);
+        LoopItem outer = loopItems.get(directive.var); // 嵌套循环用了同名变量：结束后还原
+        boolean outerDiscarding = discarding;
+        discarding = outerDiscarding || items.isEmpty();
+        int end = directive.end;
+        boolean written = false; // 是否已写入过非空的循环体：之后的循环体前面要加分隔符
+        for (int i = 0; i < Math.max(items.size(), 1); i++) {
+            // 1. 解析循环体，直到 --#end
+            int sqlMark = sql.length();
+            int argMark = args.size();
+            loopItems.put(directive.var, new LoopItem(items.isEmpty() ? null : items.get(i), server));
+            Directive next = append(text, directive.end, true);
+            if (next == null || !DIRECTIVE_END.equals(next.keyword)) {
+                throw exception(AJ_DATA_SET_SQL_DYNAMIC_INVALID, "--#for " + directive.var + " 需要以 --#end 结束"
+                        + (next == null ? "" : "，循环体里不能直接写 --#" + next.keyword));
+            }
+            end = next.end;
+            // 2. 列表为空：解析结果丢弃
+            if (items.isEmpty()) {
+                truncate(sqlMark, argMark);
+                continue;
+            }
+            // 3. 有分隔符时：只有空白的循环体（如里面的 --#if 不成立）跳过；之后的循环体把行首缩进换成分隔符
+            if (directive.join == null) {
+                continue;
+            }
+            int contentStart = sqlMark;
+            while (contentStart < sql.length() && Character.isWhitespace(sql.charAt(contentStart))) {
+                contentStart++;
+            }
+            if (contentStart == sql.length()) {
+                truncate(sqlMark, argMark);
+                continue;
+            }
+            if (written) {
+                sql.replace(sqlMark, contentStart, " " + directive.join + " ");
+            }
+            written = true;
+        }
+        discarding = outerDiscarding;
+        if (outer != null) {
+            loopItems.put(directive.var, outer);
+        } else {
+            loopItems.remove(directive.var);
+        }
+        return end;
+    }
+
+    /**
+     * 丢弃标记之后追加的 SQL 和绑定值
+     */
+    private void truncate(int sqlMark, int argMark) {
+        sql.setLength(sqlMark);
+        args.subList(argMark, args.size()).clear();
+    }
+
+    /**
+     * 占位符、指令里的名称对应的值：SQL 模板里循环变量优先，其次是参数值；SQL 片段里取片段使用的参数值
+     */
+    private Object valueOf(String name, boolean topLevel) {
+        if (!topLevel) {
+            return fragmentValues.get(name);
+        }
+        LoopItem item = loopItems.get(name);
+        return item != null ? item.value : values.get(name);
+    }
+
+    /**
+     * 是否按服务端参数绑定：循环变量取所循环列表的参数，其余按 {@link #serverNames}
+     */
+    private boolean isServerName(String name, boolean topLevel) {
+        LoopItem item = topLevel ? loopItems.get(name) : null;
+        return item != null ? item.server : serverNames.contains(name);
+    }
+
+    /**
+     * 是否有值：不为 null、不是空白字符串、不是空集合或空数组；0、false 算有值。
+     * 循环项是带引号的字符串（{@link StringLiteral}）时按引号里的内容判断，'' 没有值
+     */
+    private static boolean hasValue(Object value) {
+        if (value == null) {
+            return false;
+        }
+        if (value instanceof CharSequence || value instanceof StringLiteral) {
+            return StrUtil.isNotBlank(value.toString());
+        }
+        if (value instanceof Collection) {
+            return !((Collection<?>) value).isEmpty();
+        }
+        if (ArrayUtil.isArray(value)) {
+            return ArrayUtil.length(value) > 0;
+        }
+        return true;
+    }
+
+    /**
+     * 循环的列表：没有值时为空；集合、数组按元素；字符串按 {@link #splitList} 拆分（服务端参数不拆分）；其他单个值为一项
+     */
+    private static List<Object> toLoopItems(Object value, boolean server) {
+        if (!hasValue(value)) {
+            return Collections.emptyList();
+        }
+        if (value instanceof Collection) {
+            return new ArrayList<>((Collection<?>) value);
+        }
+        if (ArrayUtil.isArray(value)) {
+            return Arrays.asList(ArrayUtil.wrap(value));
+        }
+        if (value instanceof CharSequence && !server) {
+            return splitList(value.toString());
+        }
+        return Collections.singletonList(value);
+    }
+
+    /**
+     * 逗号分隔的字符串拆成列表（同源文本替换的列表写法），in (${ids}) 与 --#for 共用：元素去掉首尾空白；
+     * 两侧带单引号的元素是字符串字面量（{@link StringLiteral}），去掉引号、两个单引号还原成一个，按字符串绑定（'007' 保留前导零）；
+     * 其余元素是原样的字符串，由使用的位置决定怎么绑定（引号外数字串按数字）
+     */
+    private static List<Object> splitList(String text) {
+        List<Object> items = new ArrayList<>();
+        for (String item : StrUtil.split(text, ',')) {
+            item = item.trim();
+            if (item.length() >= 2 && item.startsWith("'") && item.endsWith("'")) {
+                items.add(new StringLiteral(item.substring(1, item.length() - 1).replace("''", "'")));
+            } else {
+                items.add(item);
+            }
+        }
+        return items;
+    }
+
+    /**
+     * 确定动态 SQL 里待定的 in 列表（见 {@link #appendBare} 的 3）：in ( 与 ${ids} 之间、或 ${ids} 与 ) 之间有指令时，
+     * 解析到占位符时还不知道它是不是 in 括号里的唯一元素，先写入标记 {@link #IN_LIST_MARK}；整段解析完后按最终的 SQL 判断，
+     * 标记后紧跟右括号时同 in 列表按逗号拆成多个值，否则同单个值。标记与绑定值同时写入、同时丢弃，先后一一对应
+     */
+    private void resolveInLists() {
+        if (!dynamic) {
+            return;
+        }
+        List<Object> resolved = new ArrayList<>(args.size());
+        int from = 0;
+        for (Object arg : args) {
+            if (!(arg instanceof InListCandidate)) {
+                resolved.add(arg);
+                continue;
+            }
+            InListCandidate candidate = (InListCandidate) arg;
+            int mark = sql.indexOf(String.valueOf(IN_LIST_MARK), from);
+            boolean inList = IN_LIST_SUFFIX.matcher(sql.subSequence(mark + 1, sql.length())).find();
+            String text = listText(inList ? candidate.items : Collections.singletonList(candidate.value), resolved);
+            sql.replace(mark, mark + 1, text);
+            from = mark + text.length();
+        }
+        args.clear();
+        args.addAll(resolved);
+    }
+
+    /**
+     * 动态 SQL 指令，见类注释的 7
+     */
+    private static final class Directive {
+
+        /**
+         * 指令：if、elseif、else、end、for
+         */
+        private final String keyword;
+        /**
+         * if、elseif 判断的名称；for 循环的列表参数名
+         */
+        private final String name;
+        /**
+         * if、elseif 是否写了 !：没有值时成立
+         */
+        private final boolean negate;
+        /**
+         * for 的循环变量名
+         */
+        private final String var;
+        /**
+         * for 的分隔符，没有时为 null
+         */
+        private final String join;
+        /**
+         * 指令之后的位置：指令独占一行时含换行
+         */
+        private final int end;
+
+        private Directive(String keyword, String name, boolean negate, String var, String join, int end) {
+            this.keyword = keyword;
+            this.name = name;
+            this.negate = negate;
+            this.var = var;
+            this.join = join;
+            this.end = end;
+        }
+
+        /**
+         * 是否结束当前分支或循环体：elseif、else、end
+         */
+        private boolean isBranchEnd() {
+            return DIRECTIVE_ELSEIF.equals(keyword) || DIRECTIVE_ELSE.equals(keyword) || DIRECTIVE_END.equals(keyword);
+        }
+
+    }
+
+    /**
+     * 循环的当前项
+     */
+    private static final class LoopItem {
+
+        private final Object value;
+        /**
+         * 所循环的列表是否服务端参数：是时当前项按服务端参数绑定
+         */
+        private final boolean server;
+
+        private LoopItem(Object value, boolean server) {
+            this.value = value;
+            this.server = server;
+        }
+
     }
 
     /**
@@ -362,8 +804,8 @@ public class AjSqlTemplate {
                 if (hasPlaceholder && backslashEscape) {
                     throw exception(AJ_DATA_SET_SQL_TEMPLATE_INVALID, "含参数的字符串里不能有 \\% \\_ 以外的反斜杠转义");
                 }
-                if (hasPlaceholder && !otherText && serverNames.contains(soleName)
-                        && (topLevel ? values : fragmentValues).get(soleName) == null) {
+                if (hasPlaceholder && !otherText && !discarding && isServerName(soleName, topLevel)
+                        && valueOf(soleName, topLevel) == null) {
                     // 服务端参数为 null：见类注释的 1。字符串的前缀一并换成 NULL，不留下 NNULL、ENULL；
                     // 与前后的关键字、列名之间补空格，如 then'${loginUsername}' 不写成 thenNULL
                     if (isStringPrefix(text, start)) {
@@ -396,8 +838,9 @@ public class AjSqlTemplate {
             if (text.startsWith(PLACEHOLDER_PREFIX, i)) {
                 int end = placeholderEnd(text, i);
                 String name = text.substring(i + 2, end);
-                Object value = (topLevel ? values : fragmentValues).get(name);
-                content.append(value); // 同源：null 拼入 "null"
+                if (!discarding) { // 动态 SQL 不保留的内容：结果会丢弃，只检查占位符闭合，不取值
+                    content.append(valueOf(name, topLevel)); // 同源：null 拼入 "null"
+                }
                 otherText |= hasPlaceholder; // 第二个占位符
                 soleName = name;
                 hasPlaceholder = true;
@@ -461,15 +904,23 @@ public class AjSqlTemplate {
      * @param after 占位符后面的文本，用于判断 in 列表
      */
     private void appendBare(String name, boolean topLevel, String after) {
-        // 1. SQL 片段：作者声明、脚本返回的文本作为语句结构，片段里的占位符再按值绑定
-        if (topLevel && fragmentNames.contains(name)) {
-            Object fragment = values.get(name);
-            append(fragment == null ? "" : fragment.toString(), false);
+        // 0. 动态 SQL 不保留的内容：结果会丢弃，不取值、不展开片段
+        if (discarding) {
             return;
         }
-        Object value = (topLevel ? values : fragmentValues).get(name);
-        // 服务端参数（登录用户变量）原样绑定，见类注释的 2
-        boolean server = serverNames.contains(name);
+        // 1. SQL 片段：作者声明、脚本返回的文本作为语句结构，片段里的占位符再按值绑定
+        if (topLevel && !loopItems.containsKey(name) && fragmentNames.contains(name)) { // 循环变量不是片段
+            Object fragment = values.get(name);
+            String text = fragment == null ? "" : fragment.toString();
+            if (dynamic && text.indexOf(IN_LIST_MARK) >= 0) { // 标记字符用于待定的 in 列表，见 resolveInLists
+                throw exception(AJ_DATA_SET_SQL_TEMPLATE_INVALID, "SQL 片段里不能有 NUL 字符");
+            }
+            append(text, 0, false);
+            return;
+        }
+        Object value = valueOf(name, topLevel);
+        // 服务端参数（登录用户变量）原样绑定，见类注释的 2；循环变量按所循环的列表
+        boolean server = isServerName(name, topLevel);
         // 2. 集合、数组：展开成多个值
         if (value instanceof Collection || ArrayUtil.isArray(value)) {
             List<Object> items = new ArrayList<>();
@@ -479,22 +930,27 @@ public class AjSqlTemplate {
             appendList(items);
             return;
         }
-        // 3. in (${ids}) 的唯一元素：字符串按逗号拆分
-        if (!server && value instanceof CharSequence && IN_LIST_PREFIX.matcher(sql).find()
-                && IN_LIST_SUFFIX.matcher(after).find()) {
+        // 3. in (${ids}) 的唯一元素：字符串按逗号拆分。动态 SQL 里后面先遇到指令时待定，整段解析完再判断，见 resolveInLists
+        if (!server && value instanceof CharSequence && IN_LIST_PREFIX.matcher(sql).find()) {
             List<Object> items = new ArrayList<>();
-            for (String item : StrUtil.split(value.toString(), ',')) {
-                item = item.trim();
-                if (item.length() >= 2 && item.startsWith("'") && item.endsWith("'")) { // 带引号的元素是字符串字面量
-                    items.add(new StringLiteral(item.substring(1, item.length() - 1).replace("''", "'")));
-                } else {
-                    items.add(toBareValue(item));
-                }
+            for (Object item : splitList(value.toString())) {
+                items.add(item instanceof StringLiteral ? item : toBareValue(item));
             }
-            appendList(items);
+            if (IN_LIST_SUFFIX.matcher(after).find()) {
+                appendList(items);
+                return;
+            }
+            if (dynamic && topLevel) {
+                sql.append(IN_LIST_MARK);
+                args.add(new InListCandidate(toBareValue(value), items));
+                return;
+            }
+        }
+        // 4. 单个值。--#for 从逗号分隔的字符串取出的带引号元素按字符串绑定，见 splitList
+        if (value instanceof StringLiteral) {
+            appendValue(value);
             return;
         }
-        // 4. 单个值
         appendValue(server ? toServerValue(value) : toBareValue(value));
     }
 
@@ -504,16 +960,50 @@ public class AjSqlTemplate {
      * @param items 已转换好的值
      */
     private void appendList(List<Object> items) {
+        sql.append(listText(items, args));
+    }
+
+    /**
+     * 列表的 SQL 文本：元素间用逗号分隔，null 写 NULL、其余写 ? 并把值追加到 target；空列表为 NULL
+     */
+    private static String listText(List<Object> items, List<Object> target) {
         if (items.isEmpty()) {
-            sql.append("NULL");
-            return;
+            return "NULL";
         }
-        for (int i = 0; i < items.size(); i++) {
-            if (i > 0) {
-                sql.append(", ");
+        StringBuilder text = new StringBuilder();
+        for (Object item : items) {
+            if (text.length() > 0) {
+                text.append(", ");
             }
-            appendValue(items.get(i));
+            if (item == null) {
+                text.append("NULL");
+                continue;
+            }
+            text.append('?');
+            target.add(item);
         }
+        return text.toString();
+    }
+
+    /**
+     * 动态 SQL 里待定的 in 列表，见 {@link #resolveInLists()}
+     */
+    private static final class InListCandidate {
+
+        /**
+         * 不是唯一元素时的绑定值，同单个值
+         */
+        private final Object value;
+        /**
+         * 是唯一元素时的绑定值，同 in 列表按逗号拆分
+         */
+        private final List<Object> items;
+
+        private InListCandidate(Object value, List<Object> items) {
+            this.value = value;
+            this.items = items;
+        }
+
     }
 
     /**
@@ -537,6 +1027,14 @@ public class AjSqlTemplate {
 
         private StringLiteral(String value) {
             this.value = value;
+        }
+
+        /**
+         * 字符串内容：--#for 的循环项写在引号里（如 '%${v}%'）时拼入的文本
+         */
+        @Override
+        public String toString() {
+            return value;
         }
 
     }
