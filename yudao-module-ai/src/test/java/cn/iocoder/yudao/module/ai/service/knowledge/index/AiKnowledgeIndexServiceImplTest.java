@@ -26,6 +26,7 @@ import cn.iocoder.yudao.module.ai.service.knowledge.index.bo.AiKnowledgeChunkSpl
 import cn.iocoder.yudao.module.ai.service.knowledge.index.bo.AiKnowledgeDoclingStatusRespBO;
 import cn.iocoder.yudao.module.ai.service.knowledge.index.bo.AiKnowledgeImageChunkRespBO;
 import cn.iocoder.yudao.module.ai.service.knowledge.index.bo.AiKnowledgeDocumentParseRespBO;
+import cn.iocoder.yudao.module.ai.service.knowledge.index.elasticsearch.AiKnowledgeKeywordIndexer;
 import cn.iocoder.yudao.module.ai.service.knowledge.index.parse.AiKnowledgeParseCache;
 import cn.iocoder.yudao.module.ai.service.knowledge.index.splitter.AiKnowledgeChunkSplitter;
 import cn.iocoder.yudao.module.ai.service.knowledge.index.splitter.AiKnowledgeSmartChunkSplitter;

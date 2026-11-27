@@ -1,4 +1,4 @@
-package cn.iocoder.yudao.module.ai.service.knowledge.index;
+package cn.iocoder.yudao.module.ai.service.knowledge.index.elasticsearch;
 
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
@@ -11,7 +11,6 @@ import cn.iocoder.yudao.module.ai.dal.mysql.knowledge.AiKnowledgeMapper;
 import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeSearchIndexStatusEnum;
 import cn.iocoder.yudao.module.ai.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai.service.knowledge.search.bo.AiKnowledgeKeywordHitBO;
-import cn.iocoder.yudao.module.ai.service.knowledge.search.elasticsearch.AiKnowledgeElasticsearchClient;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;

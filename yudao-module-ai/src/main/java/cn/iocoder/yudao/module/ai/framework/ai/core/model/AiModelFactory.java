@@ -5,6 +5,7 @@ import cn.iocoder.yudao.module.ai.framework.ai.core.model.midjourney.api.Midjour
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.suno.api.SunoApi;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.tencent.api.TencentTtsApi;
 import cn.iocoder.yudao.module.ai.framework.ai.core.ocr.OcrModel;
+import com.alibaba.cloud.ai.model.RerankModel;
 import com.volcengine.ark.runtime.service.ArkService;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.speech.AiSpeechModel;
 import org.springframework.ai.audio.transcription.TranscriptionModel;
@@ -170,6 +171,21 @@ public interface AiModelFactory {
      * @return OcrModel 对象
      */
     OcrModel getOrCreateOcrModel(AiPlatformEnum platform, String apiKey, String url, String model);
+
+    /**
+     * 基于指定配置，获得 RerankModel 对象：阿里云为 TongYiRerankModel，其它平台为通用协议的 CompatibleRerankModel
+     *
+     * 如果不存在，则进行创建。按平台、API KEY、URL、模型标识（以及请求 Header 指纹）缓存，配置变更后不会复用旧实例
+     *
+     * @param platform 平台
+     * @param apiKey   API KEY，可以包含 Spring 占位符
+     * @param url      API URL；阿里允许空（使用 DashScope 默认地址）
+     * @param headers  供应商的请求 Header，可为 null；值可以包含 Spring 占位符
+     * @param model    模型标识
+     * @return RerankModel 对象
+     */
+    RerankModel getOrCreateRerankModel(AiPlatformEnum platform, String apiKey, String url,
+                                       Map<String, String> headers, String model);
 
     /**
      * 基于指定配置，获得 EmbeddingModel 对象

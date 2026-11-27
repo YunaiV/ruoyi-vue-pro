@@ -16,6 +16,7 @@ import jakarta.validation.Valid;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.speech.AiSpeechModel;
 import org.springframework.ai.audio.transcription.TranscriptionModel;
 import org.springframework.ai.chat.model.ChatModel;
+import com.alibaba.cloud.ai.model.RerankModel;
 import com.volcengine.ark.runtime.service.ArkService;
 import org.springframework.ai.image.ImageModel;
 import org.springframework.ai.vectorstore.VectorStore;
@@ -238,6 +239,14 @@ public interface AiModelService {
      * @return OcrModel 对象
      */
     OcrModel getOcrModel(Long id);
+
+    /**
+     * 获得 RerankModel 对象
+     *
+     * @param id 编号
+     * @return RerankModel 对象
+     */
+    RerankModel getRerankModel(Long id);
 
     /**
      * 获得可用的文字识别模型列表

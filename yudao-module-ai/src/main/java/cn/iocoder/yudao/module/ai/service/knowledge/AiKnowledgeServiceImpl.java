@@ -18,7 +18,7 @@ import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeSearchIndexStatusEn
 import cn.iocoder.yudao.module.ai.enums.model.AiModelTypeEnum;
 import cn.iocoder.yudao.module.ai.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai.service.knowledge.index.AiKnowledgeIndexService;
-import cn.iocoder.yudao.module.ai.service.knowledge.index.AiKnowledgeKeywordIndexer;
+import cn.iocoder.yudao.module.ai.service.knowledge.index.elasticsearch.AiKnowledgeKeywordIndexer;
 import cn.iocoder.yudao.module.ai.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai.util.AiCommonUtils;
 import cn.iocoder.yudao.module.ai.util.AiKnowledgeUtils;

@@ -23,10 +23,13 @@ import cn.iocoder.yudao.module.ai.framework.ai.core.model.speech.AiSpeechModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.tencent.api.TencentTtsApi;
 import cn.iocoder.yudao.module.ai.framework.ai.core.ocr.OcrException;
 import cn.iocoder.yudao.module.ai.framework.ai.core.ocr.OcrModel;
+import cn.iocoder.yudao.module.ai.framework.ai.core.rerank.AiRerankException;
 import cn.iocoder.yudao.module.ai.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai.service.knowledge.AiKnowledgeService;
-import cn.iocoder.yudao.module.ai.service.knowledge.search.AiKnowledgeSearchService;
-import cn.iocoder.yudao.module.ai.service.knowledge.search.bo.AiKnowledgeRerankRespBO;
+import com.alibaba.cloud.ai.document.DocumentWithScore;
+import com.alibaba.cloud.ai.model.RerankModel;
+import com.alibaba.cloud.ai.model.RerankRequest;
+import com.alibaba.cloud.ai.model.RerankResponse;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
@@ -47,6 +50,7 @@ import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.document.Document;
 import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.ai.image.ImageModel;
 
@@ -98,8 +102,6 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
     private AiModelProviderService modelProviderService;
     @Mock
     private AiAgentService agentService;
-    @Mock
-    private AiKnowledgeSearchService knowledgeSearchService;
     @Mock
     private AiModelFactory modelFactory;
 
@@ -1333,22 +1335,48 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
     @Test
     public void testTestModel_rerank() {
         // mock 数据：重排成功
-        mockModelAndProvider(AiModelTypeEnum.RERANK);
-        AiKnowledgeRerankRespBO ok = new AiKnowledgeRerankRespBO();
-        ok.setHits(List.of(new AiKnowledgeRerankRespBO.Hit(), new AiKnowledgeRerankRespBO.Hit()));
-        when(knowledgeSearchService.rerank(eq(MODEL_ID), anyString(), anyMap(), anyInt())).thenReturn(ok);
-        // 调用 + 断言
-        assertTrue(modelService.testModel(MODEL_ID).getSuccess());
-
-        // mock 数据：重排降级，原因作为失败根因
-        AiKnowledgeRerankRespBO degraded = new AiKnowledgeRerankRespBO();
-        degraded.setDegraded(true);
-        degraded.setDegradeReason("重排服务返回 HTTP 401");
-        when(knowledgeSearchService.rerank(eq(MODEL_ID), anyString(), anyMap(), anyInt())).thenReturn(degraded);
+        AiModelProviderDO provider = mockModelAndProviderReturn(AiModelTypeEnum.RERANK);
+        RerankModel rerankModel = mock(RerankModel.class);
+        when(modelFactory.getOrCreateRerankModel(eq(AiPlatformEnum.OPENAI), eq(provider.getApiKey()), eq(provider.getUrl()),
+                eq(provider.getHeaders()), eq("test-model"))).thenReturn(rerankModel);
+        doReturn(new RerankResponse(List.of(
+                DocumentWithScore.builder().withDocument(new Document("甲")).withScore(0.9D).build(),
+                DocumentWithScore.builder().withDocument(new Document("乙")).withScore(0.1D).build())))
+                .when(rerankModel).call(any(RerankRequest.class));
         // 调用 + 断言
         AiModelTestRespVO respVO = modelService.testModel(MODEL_ID);
+        assertTrue(respVO.getSuccess());
+        assertEquals("重排正常，返回 2 条", respVO.getMessage());
+
+        // mock 数据：调用失败，重排模型抛出的脱敏消息作为失败根因
+        doThrow(new AiRerankException("重排服务返回 HTTP 401")).when(rerankModel).call(any(RerankRequest.class));
+        // 调用 + 断言
+        respVO = modelService.testModel(MODEL_ID);
         assertFalse(respVO.getSuccess());
         assertEquals("重排服务返回 HTTP 401", respVO.getMessage());
+
+        // mock 数据：调用成功但没有结果
+        doReturn(new RerankResponse(Collections.emptyList())).when(rerankModel).call(any(RerankRequest.class));
+        // 调用 + 断言
+        respVO = modelService.testModel(MODEL_ID);
+        assertFalse(respVO.getSuccess());
+        assertEquals("重排服务没有返回结果", respVO.getMessage());
+    }
+
+    @Test
+    public void testGetRerankModel() {
+        // mock 数据：重排模型
+        AiModelProviderDO provider = mockModelAndProviderReturn(AiModelTypeEnum.RERANK);
+        RerankModel rerankModel = mock(RerankModel.class);
+        when(modelFactory.getOrCreateRerankModel(eq(AiPlatformEnum.OPENAI), eq(provider.getApiKey()), eq(provider.getUrl()),
+                eq(provider.getHeaders()), eq("test-model"))).thenReturn(rerankModel);
+        // 调用 + 断言
+        assertSame(rerankModel, modelService.getRerankModel(MODEL_ID));
+
+        // mock 数据：不是重排模型
+        mockModelAndProvider(AiModelTypeEnum.CHAT);
+        // 调用 + 断言
+        assertServiceException(() -> modelService.getRerankModel(MODEL_ID), MODEL_USE_TYPE_ERROR);
     }
 
     @Test
@@ -1359,13 +1387,13 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         // 调用 + 断言：不发起调用
         AiModelTestRespVO respVO = modelService.testModel(MODEL_ID);
         assertFalse(respVO.getSuccess());
-        verifyNoInteractions(modelFactory, knowledgeSearchService);
+        verifyNoInteractions(modelFactory);
     }
 
     @Test
     public void testTestModel_notExists() {
         assertServiceException(() -> modelService.testModel(MODEL_ID), MODEL_NOT_EXISTS);
-        verifyNoInteractions(modelProviderService, modelFactory, knowledgeSearchService);
+        verifyNoInteractions(modelProviderService, modelFactory);
     }
 
     // ========== 测试数据 ==========
@@ -1383,6 +1411,11 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
 
     private void mockModelAndProvider(AiModelTypeEnum type) {
         mockModelAndProvider(AiPlatformEnum.OPENAI, "test-model", type, AiPlatformEnum.OPENAI);
+    }
+
+    private AiModelProviderDO mockModelAndProviderReturn(AiModelTypeEnum type) {
+        mockModelAndProvider(type);
+        return modelProviderService.validateModelProvider(PROVIDER_ID);
     }
 
     private void mockModelAndProvider(AiPlatformEnum modelPlatform, String model, AiModelTypeEnum type,

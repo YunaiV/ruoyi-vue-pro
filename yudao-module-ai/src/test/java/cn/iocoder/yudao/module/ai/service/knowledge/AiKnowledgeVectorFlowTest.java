@@ -13,12 +13,11 @@ import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeChunkSourceEnum;
 import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeProcessStatusEnum;
 import cn.iocoder.yudao.module.ai.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai.service.knowledge.index.AiKnowledgeIndexServiceImpl;
-import cn.iocoder.yudao.module.ai.service.knowledge.index.AiKnowledgeKeywordIndexer;
+import cn.iocoder.yudao.module.ai.service.knowledge.index.elasticsearch.AiKnowledgeKeywordIndexer;
 import cn.iocoder.yudao.module.ai.service.knowledge.index.parse.AiKnowledgeParseCache;
 import cn.iocoder.yudao.module.ai.service.knowledge.index.splitter.AiKnowledgeChunkSplitter;
 import cn.iocoder.yudao.module.ai.service.knowledge.search.AiKnowledgeSearchServiceImpl;
 import cn.iocoder.yudao.module.ai.service.knowledge.search.bo.AiKnowledgeChunkSearchReqBO;
-import cn.iocoder.yudao.module.ai.service.knowledge.search.rerank.AiKnowledgeRerankClient;
 import cn.iocoder.yudao.module.ai.service.model.AiModelProviderService;
 import cn.iocoder.yudao.module.ai.service.model.AiModelService;
 import jakarta.annotation.Resource;
@@ -54,7 +53,7 @@ import static org.mockito.Mockito.when;
  * @author 芋道源码
  */
 @Import({AiKnowledgeChunkServiceImpl.class, AiKnowledgeIndexServiceImpl.class, AiKnowledgeSearchServiceImpl.class,
-        AiKnowledgeKeywordIndexer.class, AiKnowledgeRerankClient.class, YudaoAiProperties.class})
+        AiKnowledgeKeywordIndexer.class, YudaoAiProperties.class})
 public class AiKnowledgeVectorFlowTest extends BaseDbUnitTest {
 
     @Resource

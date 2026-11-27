@@ -20,6 +20,8 @@ import cn.iocoder.yudao.module.ai.framework.ai.core.model.tencent.api.TencentTts
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.tongyi.TongYiSpeechModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.ocr.OcrException;
 import cn.iocoder.yudao.module.ai.framework.ai.core.ocr.OcrModel;
+import cn.iocoder.yudao.module.ai.framework.ai.core.rerank.CompatibleRerankModel;
+import cn.iocoder.yudao.module.ai.framework.ai.core.rerank.tongyi.TongYiRerankModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.ocr.baidu.BaiduOcrModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.ocr.siliconflow.SiliconFlowOcrModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.ocr.tencent.TencentOcrModel;
@@ -28,6 +30,7 @@ import cn.iocoder.yudao.module.ai.framework.ai.core.ocr.volcengine.VolcEngineOcr
 import cn.iocoder.yudao.module.ai.framework.ai.core.reasoning.AiRequestBodyPatcher;
 import cn.iocoder.yudao.module.ai.util.AiChatUtils;
 import cn.iocoder.yudao.module.ai.util.AiImageUtils;
+import com.alibaba.cloud.ai.model.RerankModel;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
@@ -720,6 +723,39 @@ public class AiModelFactoryImplTest {
         assertSame(withHeader, modelFactory.getOrCreateEmbeddingModel(AiPlatformEnum.OPENAI, "cache-key", baseUrl,
                 Map.of("X-Provider", "provider"), "m"));
         assertNotSame(withHeader, modelFactory.getOrCreateEmbeddingModel(AiPlatformEnum.OPENAI, "cache-key", baseUrl,
+                Map.of("X-Provider", "changed"), "m"));
+    }
+
+    @Test
+    public void testRerankModel_byPlatform() {
+        // 阿里云：TongYiRerankModel，地址允许为空；其它平台：通用协议的 CompatibleRerankModel
+        assertInstanceOf(TongYiRerankModel.class,
+                modelFactory.getOrCreateRerankModel(AiPlatformEnum.ALIBABA, "platform-key", null, null, "m"));
+        assertInstanceOf(CompatibleRerankModel.class,
+                modelFactory.getOrCreateRerankModel(AiPlatformEnum.SILICONFLOW, "platform-key", baseUrl, null, "m"));
+        assertInstanceOf(CompatibleRerankModel.class,
+                modelFactory.getOrCreateRerankModel(AiPlatformEnum.OPENAI, "platform-key", baseUrl, null, "m"));
+        // 平台也是缓存键：同样的密钥、地址、模型，不同平台不会互相复用
+        assertInstanceOf(TongYiRerankModel.class,
+                modelFactory.getOrCreateRerankModel(AiPlatformEnum.ALIBABA, "platform-key", baseUrl, null, "m"));
+    }
+
+    @Test
+    public void testRerankModelCache() {
+        // 准备参数
+        RerankModel plain = modelFactory.getOrCreateRerankModel(AiPlatformEnum.SILICONFLOW, "cache-key", baseUrl, null, "m");
+
+        // 断言：配置相同复用（空 Header 等同于没有）；密钥、地址、模型、Header 任一变化后是新实例
+        assertSame(plain, modelFactory.getOrCreateRerankModel(AiPlatformEnum.SILICONFLOW, "cache-key", baseUrl, Map.of(), "m"));
+        assertNotSame(plain, modelFactory.getOrCreateRerankModel(AiPlatformEnum.SILICONFLOW, "other-key", baseUrl, null, "m"));
+        assertNotSame(plain, modelFactory.getOrCreateRerankModel(AiPlatformEnum.SILICONFLOW, "cache-key", baseUrl + "/v1", null, "m"));
+        assertNotSame(plain, modelFactory.getOrCreateRerankModel(AiPlatformEnum.SILICONFLOW, "cache-key", baseUrl, null, "m2"));
+        RerankModel withHeader = modelFactory.getOrCreateRerankModel(AiPlatformEnum.SILICONFLOW, "cache-key", baseUrl,
+                Map.of("X-Provider", "provider"), "m");
+        assertNotSame(plain, withHeader);
+        assertSame(withHeader, modelFactory.getOrCreateRerankModel(AiPlatformEnum.SILICONFLOW, "cache-key", baseUrl,
+                Map.of("X-Provider", "provider"), "m"));
+        assertNotSame(withHeader, modelFactory.getOrCreateRerankModel(AiPlatformEnum.SILICONFLOW, "cache-key", baseUrl,
                 Map.of("X-Provider", "changed"), "m"));
     }
 

@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai.service.knowledge.search;
 
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
@@ -9,8 +10,6 @@ import cn.iocoder.yudao.module.ai.dal.dataobject.knowledge.AiKnowledgeChunkDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.knowledge.AiKnowledgeDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.knowledge.AiKnowledgeDocumentDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.knowledge.AiKnowledgeDocumentImageDO;
-import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelDO;
-import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelProviderDO;
 import cn.iocoder.yudao.module.ai.dal.mysql.knowledge.AiKnowledgeChunkMapper;
 import cn.iocoder.yudao.module.ai.dal.mysql.knowledge.AiKnowledgeDocumentMapper;
 import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeChunkSourceEnum;
@@ -18,17 +17,17 @@ import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeFusionStrategyEnum;
 import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeProcessStatusEnum;
 import cn.iocoder.yudao.module.ai.enums.model.AiModelTypeEnum;
 import cn.iocoder.yudao.module.ai.enums.model.AiPlatformEnum;
+import cn.iocoder.yudao.module.ai.framework.ai.core.rerank.CompatibleRerankModel;
+import cn.iocoder.yudao.module.ai.framework.ai.core.rerank.tongyi.TongYiRerankModel;
 import cn.iocoder.yudao.module.ai.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai.service.knowledge.AiKnowledgeChunkService;
 import cn.iocoder.yudao.module.ai.service.knowledge.AiKnowledgeDocumentImageService;
 import cn.iocoder.yudao.module.ai.service.knowledge.AiKnowledgeDocumentService;
 import cn.iocoder.yudao.module.ai.service.knowledge.AiKnowledgeService;
-import cn.iocoder.yudao.module.ai.service.knowledge.index.AiKnowledgeKeywordIndexer;
+import cn.iocoder.yudao.module.ai.service.knowledge.index.elasticsearch.AiKnowledgeKeywordIndexer;
 import cn.iocoder.yudao.module.ai.service.knowledge.search.bo.AiKnowledgeChunkSearchReqBO;
 import cn.iocoder.yudao.module.ai.service.knowledge.search.bo.AiKnowledgeKeywordHitBO;
 import cn.iocoder.yudao.module.ai.service.knowledge.search.bo.AiKnowledgeRerankRespBO;
-import cn.iocoder.yudao.module.ai.service.knowledge.search.rerank.AiKnowledgeRerankClient;
-import cn.iocoder.yudao.module.ai.service.model.AiModelProviderService;
 import cn.iocoder.yudao.module.ai.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai.util.AiKnowledgeUtils;
 import com.sun.net.httpserver.HttpExchange;
@@ -61,6 +60,7 @@ import java.util.stream.Collectors;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.KNOWLEDGE_KEYWORD_INDEX_UNAVAILABLE;
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.KNOWLEDGE_SEARCH_FAIL;
+import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.MODEL_USE_TYPE_ERROR;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -72,14 +72,14 @@ import static org.mockito.Mockito.*;
 
 /**
  * {@link AiKnowledgeSearchServiceImpl} 的单元测试：召回参数逐字段回落、向量 / 全文 / 混合路由与降级、失效命中过滤、
- * 重排与回退、邻近扩展、图片证据、召回次数；以及重排（{@link AiKnowledgeRerankClient}）调用重排服务的协议与降级
+ * 重排与回退、邻近扩展、图片证据、召回次数；以及经重排模型（{@link TongYiRerankModel}、{@link CompatibleRerankModel}）调用重排服务时的分段编号映射与降级
  *
  * 全文索引 {@link AiKnowledgeKeywordIndexer} 为 mock：可用性、命中、失败都在它上面打桩；检索服务保留 spy 用于重排断言。
  * 重排服务由本地 HttpServer 模拟
  *
  * @author 芋道源码
  */
-@Import({AiKnowledgeSearchServiceImpl.class, AiKnowledgeRerankClient.class})
+@Import(AiKnowledgeSearchServiceImpl.class)
 public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
 
     @MockitoSpyBean
@@ -93,8 +93,6 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
     private AiKnowledgeService knowledgeService;
     @MockitoBean
     private AiModelService modelService;
-    @MockitoBean
-    private AiModelProviderService modelProviderService;
     @MockitoBean
     private AiKnowledgeDocumentImageService documentImageService;
     @MockitoBean
@@ -639,12 +637,18 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
         exchange.close();
     }
 
+    /**
+     * 模型 Service 返回指向本地重排服务的重排模型；非重排类型的模型，按模型 Service 的行为抛出类型错误
+     */
     private void givenRerankModel(AiPlatformEnum platform, String providerUrl, int modelType) {
-        AiModelDO model = new AiModelDO().setId(RERANK_MODEL_ID).setProviderId(5L).setModel("rerank-model").setType(modelType);
-        AiModelProviderDO provider = new AiModelProviderDO().setId(5L).setPlatform(platform.getPlatform())
-                .setApiKey("sk-test").setUrl(providerUrl);
-        when(modelService.validateModel(RERANK_MODEL_ID)).thenReturn(model);
-        when(modelProviderService.validateModelProvider(5L)).thenReturn(provider);
+        if (ObjUtil.notEqual(modelType, AiModelTypeEnum.RERANK.getType())) {
+            when(modelService.getRerankModel(RERANK_MODEL_ID)).thenThrow(new ServiceException(MODEL_USE_TYPE_ERROR));
+            return;
+        }
+        // 与模型工厂一致：阿里云用 TongYiRerankModel，其它平台用通用协议的 CompatibleRerankModel
+        when(modelService.getRerankModel(RERANK_MODEL_ID)).thenReturn(platform == AiPlatformEnum.ALIBABA
+                ? new TongYiRerankModel("sk-test", providerUrl, null, "rerank-model")
+                : new CompatibleRerankModel("sk-test", providerUrl, null, "rerank-model"));
     }
 
     private static Map<Long, String> rerankCandidates() {
@@ -712,12 +716,13 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
         AiKnowledgeRerankRespBO result = searchService.rerank(RERANK_MODEL_ID, "查询", rerankCandidates(), 3);
 
         assertTrue(result.isDegraded());
+        assertEquals("所选模型不是重排序模型", result.getDegradeReason());
         assertEquals(Arrays.asList(101L, 102L, 103L), rerankIds(result));
     }
 
     @Test
     public void testRerank_modelDisabled_degradesWithoutThrowing() {
-        when(modelService.validateModel(RERANK_MODEL_ID)).thenThrow(new IllegalStateException("模型已禁用"));
+        when(modelService.getRerankModel(RERANK_MODEL_ID)).thenThrow(new IllegalStateException("模型已禁用"));
 
         AiKnowledgeRerankRespBO result = searchService.rerank(RERANK_MODEL_ID, "查询", rerankCandidates(), 3);
 
@@ -734,7 +739,7 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
         AiKnowledgeRerankRespBO result = searchService.rerank(RERANK_MODEL_ID, "查询", rerankCandidates(), 3);
 
         assertTrue(result.isDegraded());
-        assertTrue(result.getDegradeReason().contains("500"));
+        assertEquals("重排服务返回 HTTP 500", result.getDegradeReason());
         assertFalse(result.getDegradeReason().contains("secret"));
     }
 
@@ -743,10 +748,14 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
         givenRerankModel(AiPlatformEnum.SILICONFLOW, rerankBaseUrl() + "/v1", AiModelTypeEnum.RERANK.getType());
 
         rerankResponseBody = "{\"results\":[]}";
-        assertTrue(searchService.rerank(RERANK_MODEL_ID, "查询", rerankCandidates(), 3).isDegraded());
+        AiKnowledgeRerankRespBO empty = searchService.rerank(RERANK_MODEL_ID, "查询", rerankCandidates(), 3);
+        assertTrue(empty.isDegraded());
+        assertEquals("重排服务没有返回结果", empty.getDegradeReason());
 
         rerankResponseBody = "not json";
-        assertTrue(searchService.rerank(RERANK_MODEL_ID, "查询", rerankCandidates(), 3).isDegraded());
+        AiKnowledgeRerankRespBO malformed = searchService.rerank(RERANK_MODEL_ID, "查询", rerankCandidates(), 3);
+        assertTrue(malformed.isDegraded());
+        assertEquals("重排失败", malformed.getDegradeReason());
 
         rerankResponseBody = "{\"results\":[{\"index\":99,\"relevance_score\":1.0}]}"; // 下标越界
         assertTrue(searchService.rerank(RERANK_MODEL_ID, "查询", rerankCandidates(), 3).isDegraded());
@@ -760,6 +769,7 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
         AiKnowledgeRerankRespBO result = searchService.rerank(RERANK_MODEL_ID, "查询", rerankCandidates(), 3);
 
         assertTrue(result.isDegraded());
+        assertEquals("重排服务不可达或超时", result.getDegradeReason());
         assertEquals(3, result.getHits().size());
     }
 

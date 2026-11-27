@@ -12,6 +12,7 @@ import cn.iocoder.yudao.module.ai.framework.ai.core.model.suno.api.SunoApi;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.tencent.api.TencentTtsApi;
 import cn.iocoder.yudao.module.ai.framework.ai.core.ocr.OcrException;
 import cn.iocoder.yudao.module.ai.framework.ai.core.ocr.OcrModel;
+import cn.iocoder.yudao.module.ai.framework.ai.core.rerank.AiRerankOptions;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
@@ -22,8 +23,6 @@ import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelProviderDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai.dal.mysql.model.AiModelMapper;
 import cn.iocoder.yudao.module.ai.service.knowledge.AiKnowledgeService;
-import cn.iocoder.yudao.module.ai.service.knowledge.search.AiKnowledgeSearchService;
-import cn.iocoder.yudao.module.ai.service.knowledge.search.bo.AiKnowledgeRerankRespBO;
 import cn.iocoder.yudao.module.ai.util.AiChatUtils;
 import cn.iocoder.yudao.module.ai.util.AiReasoningUtils;
 import cn.iocoder.yudao.module.ai.util.AiSanitizerUtils;
@@ -36,7 +35,11 @@ import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.embedding.EmbeddingModel;
+import com.alibaba.cloud.ai.model.RerankModel;
+import com.alibaba.cloud.ai.model.RerankRequest;
+import com.alibaba.cloud.ai.model.RerankResponse;
 import com.volcengine.ark.runtime.service.ArkService;
+import org.springframework.ai.document.Document;
 import org.springframework.ai.image.ImageModel;
 import org.springframework.ai.vectorstore.SimpleVectorStore;
 import org.springframework.ai.vectorstore.VectorStore;
@@ -44,9 +47,9 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -88,9 +91,6 @@ public class AiModelServiceImpl implements AiModelService {
 
     @Resource
     private AiModelFactory modelFactory;
-    @Resource
-    @Lazy // 延迟加载，避免与知识库检索 Service 循环依赖
-    private AiKnowledgeSearchService knowledgeSearchService;
 
     @Resource
     @Lazy // 延迟加载，避免循环依赖
@@ -309,7 +309,7 @@ public class AiModelServiceImpl implements AiModelService {
             } else if (AiModelTypeEnum.EMBEDDING.getType().equals(model.getType())) {
                 testEmbeddingModel(model, provider, respVO);
             } else if (AiModelTypeEnum.RERANK.getType().equals(model.getType())) {
-                testRerankModel(model, respVO);
+                testRerankModel(model, provider, respVO);
             } else {
                 respVO.setSuccess(false).setMessage("暂不支持验证该类型的模型");
             }
@@ -350,18 +350,20 @@ public class AiModelServiceImpl implements AiModelService {
     }
 
     /**
-     * 验证重排模型：对两段候选文本重排一次，重排服务降级时按失败返回其原因
+     * 验证重排模型：对两段候选文本重排一次；调用失败时由模型抛出脱敏后的异常，没有结果按失败返回
      */
-    private void testRerankModel(AiModelDO model, AiModelTestRespVO respVO) {
-        Map<Long, String> candidates = new LinkedHashMap<>();
-        candidates.put(1L, "今天天气很好");
-        candidates.put(2L, "Spring AI 是一个 AI 应用开发框架");
-        AiKnowledgeRerankRespBO result = knowledgeSearchService.rerank(model.getId(), "什么是 Spring AI", candidates, 2);
-        if (result.isDegraded()) {
-            respVO.setSuccess(false).setMessage(StrUtil.blankToDefault(result.getDegradeReason(), "重排服务不可用"));
+    private void testRerankModel(AiModelDO model, AiModelProviderDO provider, AiModelTestRespVO respVO) {
+        AiPlatformEnum platform = AiPlatformEnum.validatePlatform(provider.getPlatform());
+        RerankModel rerankModel = modelFactory.getOrCreateRerankModel(platform, provider.getApiKey(), provider.getUrl(),
+                provider.getHeaders(), model.getModel());
+        List<Document> documents = Arrays.asList(new Document("今天天气很好"), new Document("Spring AI 是一个 AI 应用开发框架"));
+        RerankResponse response = rerankModel.call(new RerankRequest("什么是 Spring AI", documents,
+                new AiRerankOptions().setTopN(documents.size())));
+        if (CollUtil.isEmpty(response.getResults())) {
+            respVO.setSuccess(false).setMessage("重排服务没有返回结果");
             return;
         }
-        respVO.setSuccess(true).setMessage("重排正常，返回 " + (result.getHits() != null ? result.getHits().size() : 0) + " 条");
+        respVO.setSuccess(true).setMessage("重排正常，返回 " + response.getResults().size() + " 条");
     }
 
     /**
@@ -496,6 +498,22 @@ public class AiModelServiceImpl implements AiModelService {
         AiModelDO model = modelWithProvider.model();
         AiModelProviderDO provider = modelWithProvider.provider();
         return buildOcrModel(model, provider);
+    }
+
+    @Override
+    public RerankModel getRerankModel(Long id) {
+        // 1. 校验模型、供应商可用，且是重排模型
+        ModelWithProvider modelWithProvider = validateModelWithProvider(id);
+        AiModelDO model = modelWithProvider.model();
+        AiModelProviderDO provider = modelWithProvider.provider();
+        if (ObjUtil.notEqual(model.getType(), AiModelTypeEnum.RERANK.getType())) {
+            throw exception(MODEL_USE_TYPE_ERROR);
+        }
+
+        // 2. 创建或获取 RerankModel 对象
+        AiPlatformEnum platform = AiPlatformEnum.validatePlatform(provider.getPlatform());
+        return modelFactory.getOrCreateRerankModel(platform, provider.getApiKey(), provider.getUrl(),
+                provider.getHeaders(), model.getModel());
     }
 
     @Override

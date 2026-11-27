@@ -1,43 +1,46 @@
 package cn.iocoder.yudao.module.ai.service.knowledge;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.io.file.FileNameUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.crypto.digest.DigestUtil;
+import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
+import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
 import cn.iocoder.yudao.module.ai.controller.admin.knowledge.vo.document.*;
 import cn.iocoder.yudao.module.ai.dal.dataobject.knowledge.AiKnowledgeDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.knowledge.AiKnowledgeDocumentDO;
 import cn.iocoder.yudao.module.ai.dal.mysql.knowledge.AiKnowledgeDocumentMapper;
 import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeDedupActionEnum;
 import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeDedupStrategyEnum;
+import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeDocumentDuplicateTypeEnum;
+import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeDocumentImportResultEnum;
 import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeDocumentSourceEnum;
 import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeParseEngineEnum;
 import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeProcessStatusEnum;
+import cn.iocoder.yudao.module.ai.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai.dal.redis.knowledge.AiKnowledgeDocumentLockRedisDAO;
-import cn.iocoder.yudao.module.ai.service.knowledge.index.AiKnowledgeDocumentIndexService;
-import cn.iocoder.yudao.module.ai.service.knowledge.index.bo.AiKnowledgeParseResultBO;
+import cn.iocoder.yudao.module.ai.service.knowledge.index.AiKnowledgeIndexService;
+import cn.iocoder.yudao.module.ai.service.knowledge.index.bo.AiKnowledgeDocumentParseRespBO;
 import cn.iocoder.yudao.module.ai.service.knowledge.index.splitter.AiKnowledgeChunkSplitter;
+import cn.iocoder.yudao.module.ai.util.AiDocumentUtils;
 import cn.iocoder.yudao.module.ai.util.AiKnowledgeUtils;
 import jakarta.annotation.Resource;
+import lombok.Data;
+import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionTemplate;
 
-import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.*;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
-import static cn.iocoder.yudao.module.ai.controller.admin.knowledge.vo.document.AiKnowledgeDocumentImportPreviewRespVO.*;
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.*;
 
 /**
@@ -49,71 +52,62 @@ import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.*;
 @Slf4j
 public class AiKnowledgeDocumentServiceImpl implements AiKnowledgeDocumentService {
 
-    // TODO @AI：变量注释；
-    public static final String PREVIEW_TYPE_ORIGINAL = "ORIGINAL";
-    // TODO @AI：变量注释；
-    public static final String PREVIEW_TYPE_MARKDOWN = "MARKDOWN";
-    // TODO @AI：变量注释；
-    public static final String PREVIEW_TYPE_SUMMARY = "SUMMARY";
-
-    // TODO @AI：properties 里？！
     /**
-     * 处理中状态的过期时间：超过后（例如服务重启导致任务丢失）允许重试、删除
-     *
-     * 处理流程在解析、分段、图片 OCR、向量化各阶段开始前都会刷新更新时间（心跳），所以长耗时的 Docling 解析不会被误判为丢失
+     * 预览类型：原文，解析后的纯文本
      */
-    private static final Duration PROCESSING_STALE_DURATION = Duration.ofMinutes(30);
+    public static final String PREVIEW_TYPE_ORIGINAL = "ORIGINAL";
+    /**
+     * 预览类型：Markdown
+     */
+    public static final String PREVIEW_TYPE_MARKDOWN = "MARKDOWN";
+    /**
+     * 预览类型：摘要，页数、分段数等统计与解析快照
+     */
+    public static final String PREVIEW_TYPE_SUMMARY = "SUMMARY";
 
     @Resource
     private AiKnowledgeDocumentMapper documentMapper;
 
-    // TODO @AI：完整拼写，不缩写呢？
     @Resource
-    private AiKnowledgeChunkService chunkService;
+    private AiKnowledgeChunkService knowledgeChunkService;
     @Resource
-    private AiKnowledgeChunkSplitter chunkSplitter;
+    private AiKnowledgeChunkSplitter knowledgeChunkSplitter;
     @Resource
-    private AiKnowledgeDocumentIndexService processService;
+    private AiKnowledgeIndexService knowledgeIndexService;
     @Resource
-    private AiKnowledgeDocumentImageService documentImageService;
+    private AiKnowledgeDocumentImageService knowledgeDocumentImageService;
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private AiKnowledgeService knowledgeService;
     @Resource
     private AiKnowledgeDocumentLockRedisDAO documentLockRedisDAO;
 
-    // TODO @AI：可以有办法，不引入 TransactionTemplate 哇？
     @Resource
-    private TransactionTemplate transactionTemplate;
+    private YudaoAiProperties aiProperties;
 
     // ========== 导入、去重 ==========
 
-    // TODO @AI：方法内注释；
+    // TODO DONE @AI：方法内注释；
     @Override
     public List<AiKnowledgeDocumentImportPreviewRespVO> previewKnowledgeDocumentImport(
             AiKnowledgeDocumentImportPreviewReqVO reqVO) {
+        // 1. 构建导入项，按内容判重时预解析内容哈希
         AiKnowledgeDO knowledge = knowledgeService.validateKnowledgeExists(reqVO.getKnowledgeId());
         List<ImportItem> items = convertList(reqVO.getList(),
                 item -> new ImportItem(item.getName(), StrUtil.trim(item.getUrl())));
         parseContentHashes(knowledge, items);
-        List<Decision> decisions = decide(knowledge, items);
-        List<AiKnowledgeDocumentImportPreviewRespVO> result = new ArrayList<>(decisions.size());
-        for (Decision decision : decisions) {
-            // TODO @AI：beanutils 拷贝；
-            result.add(new AiKnowledgeDocumentImportPreviewRespVO().setName(decision.item.name).setUrl(decision.item.url)
-                    .setResult(decision.result).setDuplicated(decision.duplicated)
-                    .setDuplicateType(decision.duplicateType).setMatchedDocumentId(decision.matchedDocumentId)
-                    .setMatchedDocumentName(decision.matchedDocumentName).setContentHash(decision.contentHash)
-                    .setParseError(decision.parseError).setMessage(decision.message));
-        }
-        return result;
+
+        // 2. 判重，并转换为预览结果
+        return convertList(decide(knowledge, items), decision -> BeanUtils.toBean(decision, AiKnowledgeDocumentImportPreviewRespVO.class)
+                .setName(decision.getItem().getName()).setUrl(decision.getItem().getUrl()));
     }
 
-    // TODO @AI：方法内注释；
     @Override
     public Long createKnowledgeDocument(AiKnowledgeDocumentCreateReqVO createReqVO) {
+        // 1. 转换为只有一个文件的批量请求：分段规则在请求上，文件信息在列表项上
         AiKnowledgeDocumentCreateListReqVO listReqVO = BeanUtils.toBean(createReqVO, AiKnowledgeDocumentCreateListReqVO.class);
         listReqVO.setList(Collections.singletonList(BeanUtils.toBean(createReqVO, AiKnowledgeDocumentCreateListReqVO.Document.class)));
+        // 2. 复用批量导入
         AiKnowledgeDocumentCreateListRespVO respVO = createKnowledgeDocumentList(listReqVO);
         return CollUtil.getFirst(respVO.getIds());
     }
@@ -126,7 +120,7 @@ public class AiKnowledgeDocumentServiceImpl implements AiKnowledgeDocumentServic
                 .setChunkMaxTokens(reqVO.getChunkMaxTokens()).setChunkOverlapTokens(reqVO.getChunkOverlapTokens())
                 .setDelimiter(reqVO.getDelimiter()).setChunkRegex(reqVO.getChunkRegex())
                 .setChunkModelId(reqVO.getChunkModelId());
-        chunkSplitter.validateAndNormalizeChunkRule(rule);
+        knowledgeChunkSplitter.validateAndNormalizeChunkRule(rule);
         // 1.2 构建导入项，并在锁外预解析内容哈希
         List<ImportItem> items = convertList(reqVO.getList(), item -> new ImportItem(item.getName(), StrUtil.trim(item.getUrl()))
                 .setSource(item.getSource()).setFileType(item.getFileType()).setFileSize(item.getFileSize()));
@@ -135,21 +129,20 @@ public class AiKnowledgeDocumentServiceImpl implements AiKnowledgeDocumentServic
         // 2. 同一知识库串行：锁内同一事务完成「判重 + 入库」，REJECT / SKIP / OVERWRITE 不会被并发提交绕过；
         // 提交后才释放锁，后一个提交一定能看到前一个提交写入的文档
         ImportResult imported = documentLockRedisDAO.lockKnowledge(knowledge.getId(),
-                () -> transactionTemplate.execute(status -> importDocuments(knowledge, rule, items)));
+                () -> getSelf().importDocuments(knowledge, rule, items)); // 通过代理调用，使 @Transactional 生效
 
         // 3. 写入已提交，再逐个文件汇总结果、触发异步处理（避免异步任务读到未提交的文档）
         AiKnowledgeDocumentCreateListRespVO respVO = new AiKnowledgeDocumentCreateListRespVO()
                 .setIds(new ArrayList<>()).setItems(new ArrayList<>());
-        Iterator<AiKnowledgeDocumentDO> iterator = imported.documents.iterator();
-        Long tenantId = TenantContextHolder.getTenantId();
-        for (Decision decision : imported.decisions) {
+        Iterator<AiKnowledgeDocumentDO> iterator = imported.getDocuments().iterator();
+        for (Decision decision : imported.getDecisions()) {
             AiKnowledgeDocumentCreateListRespVO.Item item = new AiKnowledgeDocumentCreateListRespVO.Item()
                     .setName(decision.item.name).setResult(decision.result).setMessage(decision.message);
-            if (decision.result == RESULT_IMPORT || decision.result == RESULT_OVERWRITE) {
+            if (isImportDecision(decision)) {
                 AiKnowledgeDocumentDO document = iterator.next();
                 item.setDocumentId(document.getId());
                 respVO.getIds().add(document.getId());
-                processService.processAsync(tenantId, document.getId(), true);
+                knowledgeIndexService.processAsync(document.getId(), true);
             }
             respVO.getItems().add(item);
         }
@@ -157,12 +150,19 @@ public class AiKnowledgeDocumentServiceImpl implements AiKnowledgeDocumentServic
     }
 
     /**
-     * 判重并写入文档记录：需在知识库导入锁内、同一事务中调用
+     * 判重并写入文档记录：需在知识库导入锁内、通过代理调用，判重与入库在同一事务里，方法返回即提交
+     *
+     * @param knowledge 知识库
+     * @param rule      分段规则
+     * @param items     导入项
+     * @return 判重结论与已入库的文档
      */
-    private ImportResult importDocuments(AiKnowledgeDO knowledge, AiKnowledgeDocumentDO rule, List<ImportItem> items) {
+    @Transactional(rollbackFor = Exception.class)
+    public ImportResult importDocuments(AiKnowledgeDO knowledge, AiKnowledgeDocumentDO rule, List<ImportItem> items) {
         // 1. 提交时复查去重：拒绝动作下有重复，整批不提交
         List<Decision> decisions = decide(knowledge, items);
-        List<String> rejected = convertList(decisions, d -> d.result == RESULT_REJECT ? d.item.name : null);
+        List<String> rejected = convertList(decisions,
+                d -> ObjUtil.equal(d.result, AiKnowledgeDocumentImportResultEnum.REJECT.getValue()) ? d.item.name : null);
         if (CollUtil.isNotEmpty(rejected)) {
             throw exception(KNOWLEDGE_DOCUMENT_DUPLICATE, CollUtil.join(rejected, "、"));
         }
@@ -170,7 +170,7 @@ public class AiKnowledgeDocumentServiceImpl implements AiKnowledgeDocumentServic
         // 2. 文档记录入库
         List<AiKnowledgeDocumentDO> documents = new ArrayList<>();
         for (Decision decision : decisions) {
-            if (decision.result == RESULT_IMPORT || decision.result == RESULT_OVERWRITE) {
+            if (isImportDecision(decision)) {
                 documents.add(buildDocument(knowledge.getId(), rule, decision));
             }
         }
@@ -181,18 +181,28 @@ public class AiKnowledgeDocumentServiceImpl implements AiKnowledgeDocumentServic
     }
 
     /**
+     * 判重结论是否需要入库：正常导入、覆盖旧文档
+     */
+    private static boolean isImportDecision(Decision decision) {
+        return ObjectUtils.equalsAny(decision.getResult(), AiKnowledgeDocumentImportResultEnum.IMPORT.getValue(),
+                AiKnowledgeDocumentImportResultEnum.OVERWRITE.getValue());
+    }
+
+    /**
      * 预解析内容哈希（SHA-256）：只在内容判重策略下执行；解析失败不阻塞，只提示
      */
-    // TODO @AI：方法内注释；
+    // TODO DONE @AI：方法内注释；
     private void parseContentHashes(AiKnowledgeDO knowledge, List<ImportItem> items) {
+        // 1. 不按内容判重时不解析
         int strategy = AiKnowledgeUtils.getDedupStrategy(knowledge.getDedupConfig());
         if (strategy != AiKnowledgeDedupStrategyEnum.BY_CONTENT.getValue()
                 && strategy != AiKnowledgeDedupStrategyEnum.BY_NAME_OR_CONTENT.getValue()) {
             return;
         }
+        // 2. 逐个解析（走解析缓存），取正文的哈希；失败记录原因，由判重结果带给前端
         for (ImportItem item : items) {
             try {
-                AiKnowledgeParseResultBO parsed = processService.parseDocument(knowledge,
+                AiKnowledgeDocumentParseRespBO parsed = knowledgeIndexService.parseDocument(knowledge,
                         new AiKnowledgeDocumentDO().setName(item.name).setUrl(item.url).setFileType(item.fileType), true);
                 if (parsed != null && StrUtil.isNotBlank(parsed.getContent())) {
                     item.contentHash = DigestUtil.sha256Hex(parsed.getContent());
@@ -206,41 +216,30 @@ public class AiKnowledgeDocumentServiceImpl implements AiKnowledgeDocumentServic
         }
     }
 
-    // TODO @AI：beanutils 可以简化下这个方法么？
+    /**
+     * 构建待入库的文档：待处理状态，计数为 0；覆盖导入时记录待替换的旧文档
+     */
     private AiKnowledgeDocumentDO buildDocument(Long knowledgeId, AiKnowledgeDocumentDO rule, Decision decision) {
-        ImportItem item = decision.item;
-        AiKnowledgeDocumentDO document = new AiKnowledgeDocumentDO().setKnowledgeId(knowledgeId)
-                .setName(item.name).setUrl(item.url)
-                .setSource(ObjUtil.defaultIfNull(item.source, AiKnowledgeDocumentSourceEnum.UPLOAD.getValue()))
-                .setFileType(StrUtil.blankToDefault(item.fileType, resolveFileType(item.name, item.url)))
-                .setFileSize(item.fileSize)
+        ImportItem item = decision.getItem();
+        AiKnowledgeDocumentDO document = BeanUtils.toBean(rule, AiKnowledgeDocumentDO.class).setKnowledgeId(knowledgeId)
+                .setName(item.getName()).setUrl(item.getUrl())
+                .setSource(ObjUtil.defaultIfNull(item.getSource(), AiKnowledgeDocumentSourceEnum.UPLOAD.getValue()))
+                .setFileType(StrUtil.blankToDefault(item.getFileType(), AiDocumentUtils.getFileType(item.getName(), item.getUrl())))
+                .setFileSize(item.getFileSize())
                 .setContentLength(0).setTokens(0).setRetrievalCount(0).setChunkCount(0).setImageCount(0)
                 .setProcessStatus(AiKnowledgeProcessStatusEnum.PENDING.getValue())
-                .setChunkStrategy(rule.getChunkStrategy()).setChunkMaxTokens(rule.getChunkMaxTokens())
-                .setChunkOverlapTokens(rule.getChunkOverlapTokens()).setDelimiter(rule.getDelimiter())
-                .setChunkRegex(rule.getChunkRegex()).setChunkModelId(rule.getChunkModelId())
-                .setContentHash(decision.contentHash);
-        if (decision.result == RESULT_OVERWRITE) {
-            document.setReplaceDocumentId(decision.matchedDocumentId);
+                .setContentHash(decision.getContentHash());
+        if (ObjUtil.equal(decision.getResult(), AiKnowledgeDocumentImportResultEnum.OVERWRITE.getValue())) {
+            document.setReplaceDocumentId(decision.getMatchedDocumentId());
         }
         return document;
-    }
-
-    // TODO @AI：fileutils 是不是可以替代掉么？
-    // TODO @AI：aidocumentutils 吸收下这个方法？
-    private static String resolveFileType(String name, String url) {
-        String ext = FileUtil.extName(name);
-        if (StrUtil.isBlank(ext) && StrUtil.isNotBlank(url)) {
-            ext = FileUtil.extName(StrUtil.subBefore(StrUtil.subBefore(url, "?", false), "#", false));
-        }
-        return StrUtil.isBlank(ext) ? null : ext.toLowerCase();
     }
 
     /**
      * 判重：同库未删除的文档加本批其他文件；批内互相重复只导入第一份
      */
-    // TODO @AI：方法内注释？目前看着整个方法太空的感觉；
     private List<Decision> decide(AiKnowledgeDO knowledge, List<ImportItem> items) {
+        // 0.1 判重策略、冲突动作
         int strategy = AiKnowledgeUtils.getDedupStrategy(knowledge.getDedupConfig());
         int action = AiKnowledgeUtils.getDedupAction(knowledge.getDedupConfig());
         boolean byName = strategy == AiKnowledgeDedupStrategyEnum.BY_NAME.getValue()
@@ -248,6 +247,7 @@ public class AiKnowledgeDocumentServiceImpl implements AiKnowledgeDocumentServic
         boolean byContent = strategy == AiKnowledgeDedupStrategyEnum.BY_CONTENT.getValue()
                 || strategy == AiKnowledgeDedupStrategyEnum.BY_NAME_OR_CONTENT.getValue();
 
+        // 0.2 本批已登记的文件名、内容哈希 → 文件在本批的下标
         List<Decision> decisions = new ArrayList<>(items.size());
         Map<String, Integer> batchNames = new HashMap<>();
         Map<String, Integer> batchHashes = new HashMap<>();
@@ -271,9 +271,9 @@ public class AiKnowledgeDocumentServiceImpl implements AiKnowledgeDocumentServic
             Integer firstByHash = decision.contentHash != null ? batchHashes.get(decision.contentHash) : null;
             Integer first = firstByName != null ? firstByName : firstByHash;
             if (first != null) {
-                decision.result = RESULT_SKIP;
+                decision.result = AiKnowledgeDocumentImportResultEnum.SKIP.getValue();
                 decision.duplicated = true;
-                decision.duplicateType = DUPLICATE_TYPE_BATCH;
+                decision.duplicateType = AiKnowledgeDocumentDuplicateTypeEnum.BATCH.getValue();
                 decision.message = "与本批第 " + (first + 1) + " 个文件重复，只导入第一份";
                 continue;
             }
@@ -306,8 +306,8 @@ public class AiKnowledgeDocumentServiceImpl implements AiKnowledgeDocumentServic
                 continue;
             }
             decision.duplicated = true;
-            decision.duplicateType = nameMatched && contentMatched ? DUPLICATE_TYPE_NAME_AND_CONTENT
-                    : nameMatched ? DUPLICATE_TYPE_NAME : DUPLICATE_TYPE_CONTENT;
+            decision.duplicateType = nameMatched && contentMatched ? AiKnowledgeDocumentDuplicateTypeEnum.NAME_AND_CONTENT.getValue()
+                    : nameMatched ? AiKnowledgeDocumentDuplicateTypeEnum.NAME.getValue() : AiKnowledgeDocumentDuplicateTypeEnum.CONTENT.getValue();
             AiKnowledgeDocumentDO first0 = matched.values().iterator().next();
             decision.matchedDocumentId = first0.getId();
             decision.matchedDocumentName = first0.getName();
@@ -316,26 +316,142 @@ public class AiKnowledgeDocumentServiceImpl implements AiKnowledgeDocumentServic
 
             // 4. 按冲突动作
             if (action == AiKnowledgeDedupActionEnum.SKIP.getValue()) {
-                decision.result = RESULT_SKIP;
+                decision.result = AiKnowledgeDocumentImportResultEnum.SKIP.getValue();
                 decision.message = reason + "，将跳过";
             } else if (action == AiKnowledgeDedupActionEnum.OVERWRITE.getValue()) {
                 if (matched.size() > 1) {
-                    decision.result = RESULT_CONFLICT;
+                    decision.result = AiKnowledgeDocumentImportResultEnum.CONFLICT.getValue();
                     decision.matchedDocumentId = null;
                     decision.message = "命中多份已有文档，无法确定覆盖对象，该文件不会导入";
                 } else if (isProcessing(first0, true)) {
-                    decision.result = RESULT_CONFLICT;
+                    decision.result = AiKnowledgeDocumentImportResultEnum.CONFLICT.getValue();
                     decision.message = reason + "，但旧文档正在处理中，该文件不会导入";
                 } else {
-                    decision.result = RESULT_OVERWRITE;
+                    decision.result = AiKnowledgeDocumentImportResultEnum.OVERWRITE.getValue();
                     decision.message = reason + "，新文档处理成功后将替换旧文档";
                 }
             } else {
-                decision.result = RESULT_REJECT;
+                decision.result = AiKnowledgeDocumentImportResultEnum.REJECT.getValue();
                 decision.message = reason + "，请移除后再提交";
             }
         }
         return decisions;
+    }
+
+    // ========== 更新、重新处理 ==========
+
+    @Override
+    public void updateKnowledgeDocument(AiKnowledgeDocumentUpdateReqVO reqVO) {
+        // 1. 校验：存在、不在处理中
+        AiKnowledgeDocumentDO document = validateKnowledgeDocumentExists(reqVO.getId());
+        validateNotProcessing(document, false);
+
+        // 2. 合并分段规则：未传的字段沿用文档当前值；整体校验后，与当前方式无关的字段置空
+        AiKnowledgeDocumentDO rule = new AiKnowledgeDocumentDO()
+                .setChunkStrategy(ObjUtil.defaultIfNull(reqVO.getChunkStrategy(), document.getChunkStrategy()))
+                .setChunkMaxTokens(ObjUtil.defaultIfNull(reqVO.getChunkMaxTokens(), document.getChunkMaxTokens()))
+                .setChunkOverlapTokens(ObjUtil.defaultIfNull(reqVO.getChunkOverlapTokens(), document.getChunkOverlapTokens()))
+                .setDelimiter(ObjUtil.defaultIfNull(reqVO.getDelimiter(), document.getDelimiter()))
+                .setChunkRegex(ObjUtil.defaultIfNull(reqVO.getChunkRegex(), document.getChunkRegex()))
+                .setChunkModelId(ObjUtil.defaultIfNull(reqVO.getChunkModelId(), document.getChunkModelId()));
+        knowledgeChunkSplitter.validateAndNormalizeChunkRule(rule);
+
+        // 3. 更新：置空的字段需要显式写 null
+        documentMapper.updateNameAndChunkRule(document.getId(), StrUtil.blankToDefault(reqVO.getName(), document.getName()), rule);
+    }
+
+    @Override
+    public void rechunkKnowledgeDocument(Long id) {
+        // 1.1 校验存在、不在处理中（含待处理）
+        AiKnowledgeDocumentDO document = validateKnowledgeDocumentExists(id);
+        validateNotProcessing(document, true);
+        // 1.2 校验已有解析出的正文：没有时请使用重新处理
+        if (StrUtil.isBlank(document.getContent())) {
+            throw exception(KNOWLEDGE_DOCUMENT_NOT_COMPLETED);
+        }
+
+        // 2. 置为待处理：CAS，并发提交时只有一个能成功
+        if (!markPending(document)) {
+            throw exception(KNOWLEDGE_DOCUMENT_PROCESSING);
+        }
+
+        // 3. 异步处理：仅重切，不重新解析
+        knowledgeIndexService.processAsync(id, false);
+    }
+
+    @Override
+    public void reprocessKnowledgeDocumentList(Collection<Long> ids) {
+        // 1. 过滤：处理中（含待处理）的文档自动跳过
+        List<AiKnowledgeDocumentDO> documents = CollectionUtils.filterList(getKnowledgeDocumentList(ids),
+                document -> !isProcessing(document, true));
+
+        // 2. 置为待处理：CAS，并发提交时已被其他请求抢到的文档同样跳过；全部都在处理中时提示
+        documents = CollectionUtils.filterList(documents, this::markPending);
+        if (CollUtil.isEmpty(documents)) {
+            throw exception(KNOWLEDGE_DOCUMENT_PROCESSING);
+        }
+
+        // 3. 逐个异步处理：重新解析 + 重切
+        for (AiKnowledgeDocumentDO document : documents) {
+            knowledgeIndexService.processAsync(document.getId(), true);
+        }
+    }
+
+    /**
+     * 条件置为待处理：仅当文档不在处理中（或处理中已超时丢失）时成功，避免并发删除、重建分段
+     *
+     * @return 是否抢占成功
+     */
+    private boolean markPending(AiKnowledgeDocumentDO document) {
+        return documentMapper.updateByIdAndProcessStatusInOrUpdateTimeLt(new AiKnowledgeDocumentDO().setId(document.getId())
+                        .setProcessStatus(AiKnowledgeProcessStatusEnum.PENDING.getValue()).setProcessErrorMessage(""),
+                Arrays.asList(AiKnowledgeProcessStatusEnum.COMPLETED.getValue(), AiKnowledgeProcessStatusEnum.FAILED.getValue()),
+                LocalDateTime.now().minus(aiProperties.getKnowledge().getDocumentProcessTimeout())) > 0;
+    }
+
+    // ========== 删除 ==========
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteKnowledgeDocument(Long id) {
+        // 1. 校验存在、不在处理中
+        AiKnowledgeDocumentDO document = validateKnowledgeDocumentExists(id);
+        validateNotProcessing(document, false);
+
+        // 2. 删除
+        deleteDocument(document);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteKnowledgeDocumentList(Collection<Long> ids) {
+        // 1. 校验都不在处理中：有一个在处理中就整批不删
+        List<AiKnowledgeDocumentDO> documents = getKnowledgeDocumentList(ids);
+        documents.forEach(document -> validateNotProcessing(document, false));
+
+        // 2. 逐个删除
+        documents.forEach(this::deleteDocument);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteKnowledgeDocumentByKnowledgeId(Long knowledgeId) {
+        // 知识库整体删除：不再要求文档不在处理中
+        documentMapper.selectListByKnowledgeId(knowledgeId).forEach(this::deleteDocument);
+    }
+
+    /**
+     * 删除文档及其分段、图片：需在事务中调用
+     *
+     * @param document 文档
+     */
+    private void deleteDocument(AiKnowledgeDocumentDO document) {
+        // 1. 分段（含向量、全文索引、图片关联）
+        knowledgeChunkService.deleteKnowledgeChunkByDocumentId(document.getId());
+        // 2. 图片及其文件
+        knowledgeDocumentImageService.deleteKnowledgeDocumentImageByDocumentId(document.getId());
+        // 3. 文档
+        documentMapper.deleteById(document.getId());
     }
 
     // ========== 查询 ==========
@@ -368,6 +484,14 @@ public class AiKnowledgeDocumentServiceImpl implements AiKnowledgeDocumentServic
     }
 
     @Override
+    public void updateKnowledgeDocumentRetrievalCountIncr(Collection<Long> ids) {
+        if (CollUtil.isEmpty(ids)) {
+            return;
+        }
+        documentMapper.updateRetrievalCountIncrByIds(ids);
+    }
+
+    @Override
     public List<AiKnowledgeDocumentDO> getKnowledgeDocumentListByKnowledgeId(Long knowledgeId) {
         return documentMapper.selectListByKnowledgeId(knowledgeId);
     }
@@ -386,16 +510,13 @@ public class AiKnowledgeDocumentServiceImpl implements AiKnowledgeDocumentServic
             case PREVIEW_TYPE_MARKDOWN:
                 return buildMarkdownPreview(respVO, document);
             case PREVIEW_TYPE_SUMMARY:
+                AiKnowledgeDocumentPreviewRespVO.Summary summary = BeanUtils.toBean(document, AiKnowledgeDocumentPreviewRespVO.Summary.class);
                 AiKnowledgeDocumentDO.ProcessMetadata metadata = document.getProcessMetadata();
-                // TODO @AI：beanutils 简化下？
-                return respVO.setSummary(new AiKnowledgeDocumentPreviewRespVO.Summary()
-                        .setPageCount(document.getPageCount()).setElementCount(document.getElementCount())
-                        .setTableCount(document.getTableCount()).setImageCount(document.getImageCount())
-                        .setChunkCount(document.getChunkCount()).setContentLength(document.getContentLength())
-                        .setTokens(document.getTokens())
-                        .setParseSnapshot(metadata != null ? metadata.getParseSnapshot() : null)
-                        .setEngineMetadata(metadata != null ? metadata.getEngineMetadata() : null)
-                        .setSplitter(metadata != null ? metadata.getSplitter() : null));
+                if (metadata != null) {
+                    summary.setParseSnapshot(metadata.getParseSnapshot()).setEngineMetadata(metadata.getEngineMetadata())
+                            .setSplitter(metadata.getSplitter());
+                }
+                return respVO.setSummary(summary);
             default:
                 throw exception(KNOWLEDGE_DOCUMENT_PREVIEW_UNSUPPORTED, type);
         }
@@ -404,17 +525,19 @@ public class AiKnowledgeDocumentServiceImpl implements AiKnowledgeDocumentServic
     /**
      * Markdown 预览：标明来源（Docling 产出 / Markdown 源文件原文）；为空时给出原因，不把解析后的纯文本当作 Markdown
      */
-    // TODO @AI：方法内注释？
     static AiKnowledgeDocumentPreviewRespVO buildMarkdownPreview(AiKnowledgeDocumentPreviewRespVO respVO,
                                                                 AiKnowledgeDocumentDO document) {
+        // 1. 实际使用的解析引擎：取自解析快照
         AiKnowledgeDocumentDO.ProcessMetadata metadata = document.getProcessMetadata();
         Object engine = metadata != null && metadata.getParseSnapshot() != null
                 ? metadata.getParseSnapshot().get("engine") : null;
         boolean builtin = engine != null && String.valueOf(AiKnowledgeParseEngineEnum.BUILTIN.getValue()).equals(engine.toString());
+        // 2. 有 Markdown：标明来源
         if (StrUtil.isNotBlank(document.getMdContent())) {
             return respVO.setMdContent(document.getMdContent()).setMdSource(builtin && isMarkdownDocument(document)
                     ? AiKnowledgeDocumentPreviewRespVO.MD_SOURCE_ORIGINAL : AiKnowledgeDocumentPreviewRespVO.MD_SOURCE_DOCLING);
         }
+        // 3. 没有 Markdown：给出原因
         if (engine == null) {
             return respVO.setMdEmptyReason("文档尚未完成解析");
         }
@@ -424,11 +547,12 @@ public class AiKnowledgeDocumentServiceImpl implements AiKnowledgeDocumentServic
         return respVO.setMdEmptyReason("内置解析不产出 Markdown（仅 Markdown 源文件展示原文），解析文本请查看「原文」页签");
     }
 
-    // TODO @AI：md、markdown 看看哪里美剧侠？然后最好 equalsany 简化下判断；
+    /**
+     * 是否 Markdown 文档：优先按文件类型，其次按文件名的扩展名
+     */
     private static boolean isMarkdownDocument(AiKnowledgeDocumentDO document) {
-        String extension = StrUtil.blankToDefault(document.getFileType(), FileNameUtil.extName(document.getName()));
-        extension = StrUtil.removePrefix(StrUtil.nullToEmpty(extension).toLowerCase(Locale.ROOT), ".");
-        return "md".equals(extension) || "markdown".equals(extension);
+        return AiDocumentUtils.isMarkdownExtension(
+                StrUtil.blankToDefault(document.getFileType(), FileNameUtil.extName(document.getName())));
     }
 
     @Override
@@ -451,115 +575,9 @@ public class AiKnowledgeDocumentServiceImpl implements AiKnowledgeDocumentServic
     }
 
     @Override
-    public long getCompletedDocumentCount(Long knowledgeId) {
+    public long getKnowledgeDocumentCountByCompleted(Long knowledgeId) {
         return documentMapper.selectCountByKnowledgeIdAndProcessStatus(knowledgeId,
                 AiKnowledgeProcessStatusEnum.COMPLETED.getValue());
-    }
-
-    // ========== 更新、重新处理 ==========
-
-    @Override
-    public void updateKnowledgeDocument(AiKnowledgeDocumentUpdateReqVO reqVO) {
-        // 1. 校验：存在、不在处理中
-        AiKnowledgeDocumentDO document = validateKnowledgeDocumentExists(reqVO.getId());
-        validateNotProcessing(document, false);
-
-        // 2. 合并分段规则：未传的字段沿用文档当前值；整体校验后，与当前方式无关的字段置空
-        // TODO @AI：beanutils to简化下？
-        // TODO @AI：一些 ObjUtil.defaultIfNull( 会不会过度；这里只是问下哈？
-        AiKnowledgeDocumentDO rule = new AiKnowledgeDocumentDO()
-                .setChunkStrategy(ObjUtil.defaultIfNull(reqVO.getChunkStrategy(), document.getChunkStrategy()))
-                .setChunkMaxTokens(ObjUtil.defaultIfNull(reqVO.getChunkMaxTokens(), document.getChunkMaxTokens()))
-                .setChunkOverlapTokens(ObjUtil.defaultIfNull(reqVO.getChunkOverlapTokens(), document.getChunkOverlapTokens()))
-                .setDelimiter(ObjUtil.defaultIfNull(reqVO.getDelimiter(), document.getDelimiter()))
-                .setChunkRegex(ObjUtil.defaultIfNull(reqVO.getChunkRegex(), document.getChunkRegex()))
-                .setChunkModelId(ObjUtil.defaultIfNull(reqVO.getChunkModelId(), document.getChunkModelId()));
-        chunkSplitter.validateAndNormalizeChunkRule(rule);
-
-        // 3. 更新：置空的字段需要显式写 null
-        documentMapper.updateNameAndChunkRule(document.getId(), StrUtil.blankToDefault(reqVO.getName(), document.getName()), rule);
-    }
-
-    // TODO @AI：方法 内注释：
-    @Override
-    public void rechunkKnowledgeDocument(Long id) {
-        AiKnowledgeDocumentDO document = validateKnowledgeDocumentExists(id);
-        validateNotProcessing(document, true);
-        if (StrUtil.isBlank(document.getContent())) {
-            throw exception(KNOWLEDGE_DOCUMENT_NOT_COMPLETED); // 还没有解析出正文，请使用重新处理
-        }
-        if (!markPending(document)) { // CAS：并发提交时只有一个能进入待处理
-            throw exception(KNOWLEDGE_DOCUMENT_PROCESSING);
-        }
-        // TODO @AI：需要设置 TenantContextHolder.getTenantId() 么？我记得 ttl 已经处理 了这个情况了；不用手段传入 tenantid；
-        processService.processAsync(TenantContextHolder.getTenantId(), id, false);
-    }
-
-    // TODO @AI：方法 内注释：
-    @Override
-    public void reprocessKnowledgeDocumentList(Collection<Long> ids) {
-        // 处理中（含待处理）的文档自动跳过；全部都在处理中时提示
-        List<AiKnowledgeDocumentDO> documents = CollectionUtils.filterList(getKnowledgeDocumentList(ids),
-                document -> !isProcessing(document, true));
-        // CAS 抢占：并发提交时已被其他请求置为待处理的文档同样跳过
-        documents = CollectionUtils.filterList(documents, this::markPending);
-        if (CollUtil.isEmpty(documents)) {
-            throw exception(KNOWLEDGE_DOCUMENT_PROCESSING);
-        }
-        // TODO @AI：需要设置 TenantContextHolder.getTenantId() 么？我记得 ttl 已经处理 了这个情况了；不用手段传入 tenantid；
-        for (AiKnowledgeDocumentDO document : documents) {
-            processService.processAsync(TenantContextHolder.getTenantId(), document.getId(), true);
-        }
-    }
-
-    /**
-     * 条件置为待处理：仅当文档不在处理中（或处理中已超时丢失）时成功，避免并发删除、重建分段
-     *
-     * @return 是否抢占成功
-     */
-    private boolean markPending(AiKnowledgeDocumentDO document) {
-        return documentMapper.updateByIdIfNotProcessing(new AiKnowledgeDocumentDO().setId(document.getId())
-                        .setProcessStatus(AiKnowledgeProcessStatusEnum.PENDING.getValue()).setProcessErrorMessage(""),
-                LocalDateTime.now().minus(PROCESSING_STALE_DURATION)) > 0;
-    }
-
-    // ========== 删除 ==========
-
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    public void deleteKnowledgeDocument(Long id) {
-        // 1. 校验存在、不在处理中
-        AiKnowledgeDocumentDO document = validateKnowledgeDocumentExists(id);
-        validateNotProcessing(document, false);
-
-        // 2. 删除
-        deleteDocument(document);
-    }
-
-    // TODO @AI：方法内注释；
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    public void deleteKnowledgeDocumentList(Collection<Long> ids) {
-        List<AiKnowledgeDocumentDO> documents = getKnowledgeDocumentList(ids);
-        documents.forEach(document -> validateNotProcessing(document, false));
-        documents.forEach(this::deleteDocument);
-    }
-
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    public void deleteKnowledgeDocumentByKnowledgeId(Long knowledgeId) {
-        // 知识库整体删除：不再要求文档不在处理中
-        documentMapper.selectListByKnowledgeId(knowledgeId).forEach(this::deleteDocument);
-    }
-
-    // TODO @AI：方法注释；
-    private void deleteDocument(AiKnowledgeDocumentDO document) {
-        // 1. 分段（含向量、全文索引、图片关联）
-        chunkService.deleteKnowledgeChunkByDocumentId(document.getId());
-        // 2. 图片及其文件
-        documentImageService.deleteByDocumentId(document.getId());
-        // 3. 文档
-        documentMapper.deleteById(document.getId());
     }
 
     // ========== 状态校验 ==========
@@ -575,75 +593,143 @@ public class AiKnowledgeDocumentServiceImpl implements AiKnowledgeDocumentServic
         }
     }
 
-    // TODO @AI：方法注释；
-    private static boolean isProcessing(AiKnowledgeDocumentDO document, boolean includePending) {
+    /**
+     * 文档是否在处理中：解析中、处理中（以及按需包含待处理），且最近有更新
+     *
+     * 处理流程在解析、分段、图片 OCR、向量化各阶段开始前都会刷新更新时间（心跳）；超过 document-process-timeout 没有更新，
+     * 视为任务已丢失（例如服务重启），不再算处理中，允许重试、删除
+     *
+     * @param document       文档
+     * @param includePending 待处理是否也视为处理中
+     * @return 是否在处理中
+     */
+    private boolean isProcessing(AiKnowledgeDocumentDO document, boolean includePending) {
         Integer status = document.getProcessStatus();
-        boolean processing = ObjUtil.equal(status, AiKnowledgeProcessStatusEnum.PARSING.getValue())
-                || ObjUtil.equal(status, AiKnowledgeProcessStatusEnum.PROCESSING.getValue())
+        boolean processing = ObjectUtils.equalsAny(status, AiKnowledgeProcessStatusEnum.PARSING.getValue(),
+                AiKnowledgeProcessStatusEnum.PROCESSING.getValue())
                 || (includePending && ObjUtil.equal(status, AiKnowledgeProcessStatusEnum.PENDING.getValue()));
         if (!processing) {
             return false;
         }
-        // 长时间没有更新：任务已丢失（例如服务重启），允许重试、删除
         LocalDateTime updateTime = document.getUpdateTime();
-        return updateTime == null || updateTime.isAfter(LocalDateTime.now().minus(PROCESSING_STALE_DURATION));
+        return updateTime == null || updateTime.isAfter(
+                LocalDateTime.now().minus(aiProperties.getKnowledge().getDocumentProcessTimeout()));
+    }
+
+    /**
+     * 获得自身的代理对象，解决 AOP 生效问题（例如 @Transactional）
+     *
+     * @return 自己
+     */
+    private AiKnowledgeDocumentServiceImpl getSelf() {
+        return SpringUtil.getBean(getClass());
     }
 
     // ========== 内部类 ==========
 
-    // TODO @AI：jdk8 兼容性；lombok 简化下；
-    private static class ImportItem {
+    /**
+     * 导入项：一个待导入的文件
+     */
+    @Data
+    @Accessors(chain = true)
+    static class ImportItem {
 
+        /**
+         * 文件名
+         */
         private final String name;
+        /**
+         * 文件地址
+         */
         private final String url;
+        /**
+         * 来源
+         *
+         * 枚举 {@link AiKnowledgeDocumentSourceEnum}
+         */
         private Integer source;
+        /**
+         * 文件类型
+         */
         private String fileType;
+        /**
+         * 文件大小，字节
+         */
         private Long fileSize;
+        /**
+         * 内容哈希：解析后正文的 SHA-256，只在按内容判重时预解析
+         */
         private String contentHash;
+        /**
+         * 预解析失败的原因
+         */
         private String parseError;
 
-        ImportItem(String name, String url) {
-            this.name = name;
-            this.url = url;
-        }
+    }
 
-        ImportItem setSource(Integer source) {
-            this.source = source;
-            return this;
-        }
+    /**
+     * 导入结果
+     */
+    @Data
+    static class ImportResult {
 
-        ImportItem setFileType(String fileType) {
-            this.fileType = fileType;
-            return this;
-        }
-
-        ImportItem setFileSize(Long fileSize) {
-            this.fileSize = fileSize;
-            return this;
-        }
+        /**
+         * 每个文件的判重结论，与导入项一一对应
+         */
+        private final List<Decision> decisions;
+        /**
+         * 已入库的文档：只有结论为导入、覆盖的文件，按导入顺序
+         */
+        private final List<AiKnowledgeDocumentDO> documents;
 
     }
 
-    // TODO @AI：jdk8 兼容性；
-    private record ImportResult(List<Decision> decisions, List<AiKnowledgeDocumentDO> documents) {
-    }
+    /**
+     * 判重结论：一个文件导入、跳过、覆盖还是拒绝
+     */
+    @Data
+    static class Decision {
 
-    // TODO @AI：注释补全；
-    private static class Decision {
-
+        /**
+         * 导入项
+         */
         private final ImportItem item;
-        private int result = RESULT_IMPORT;
+        /**
+         * 结论，默认导入
+         *
+         * 枚举 {@link AiKnowledgeDocumentImportResultEnum}
+         */
+        private Integer result = AiKnowledgeDocumentImportResultEnum.IMPORT.getValue();
+        /**
+         * 是否重复
+         */
         private boolean duplicated;
-        private String duplicateType;
+        /**
+         * 重复类型
+         *
+         * 枚举 {@link AiKnowledgeDocumentDuplicateTypeEnum}
+         */
+        private Integer duplicateType;
+        /**
+         * 命中的已有文档编号；命中多份、无法确定覆盖对象时为空
+         */
         private Long matchedDocumentId;
+        /**
+         * 命中的已有文档名称
+         */
         private String matchedDocumentName;
+        /**
+         * 内容哈希
+         */
         private String contentHash;
+        /**
+         * 预解析失败的原因
+         */
         private String parseError;
+        /**
+         * 给用户的说明
+         */
         private String message;
-
-        Decision(ImportItem item) {
-            this.item = item;
-        }
 
     }
 

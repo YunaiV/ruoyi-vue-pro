@@ -45,6 +45,7 @@ import com.alibaba.cloud.ai.dashscope.chat.DashScopeChatOptions;
 import com.alibaba.cloud.ai.dashscope.embedding.text.DashScopeEmbeddingModel;
 import com.alibaba.cloud.ai.dashscope.embedding.text.DashScopeEmbeddingOptions;
 import com.alibaba.cloud.ai.dashscope.image.DashScopeImageModel;
+import com.alibaba.cloud.ai.model.RerankModel;
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
@@ -81,6 +82,8 @@ import cn.iocoder.yudao.module.ai.framework.ai.core.ocr.siliconflow.SiliconFlowO
 import cn.iocoder.yudao.module.ai.framework.ai.core.ocr.tencent.TencentOcrModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.ocr.tongyi.TongYiOcrModel;
 import cn.iocoder.yudao.module.ai.framework.ai.core.ocr.volcengine.VolcEngineOcrModel;
+import cn.iocoder.yudao.module.ai.framework.ai.core.rerank.CompatibleRerankModel;
+import cn.iocoder.yudao.module.ai.framework.ai.core.rerank.tongyi.TongYiRerankModel;
 import org.springframework.ai.image.ImageModel;
 import org.springframework.ai.model.anthropic.autoconfigure.AnthropicChatAutoConfiguration;
 import org.springframework.ai.model.deepseek.autoconfigure.DeepSeekChatAutoConfiguration;
@@ -564,6 +567,26 @@ public class AiModelFactoryImpl implements AiModelFactory {
                 default:
                     throw exception(OCR_MODEL_PLATFORM_NOT_SUPPORTED, platform.getPlatform());
             }
+        });
+    }
+
+    @Override
+    public RerankModel getOrCreateRerankModel(AiPlatformEnum platform, String rawApiKey, String rawUrl,
+                                              Map<String, String> rawHeaders, String model) {
+        // 1. 解析密钥、地址、请求 Header 中的环境变量占位符
+        final String apiKey = resolveSpringPlaceholders(rawApiKey);
+        final String url = resolveSpringPlaceholders(rawUrl);
+        final Map<String, String> headers = AiCommonUtils.resolveSpringPlaceholders(rawHeaders);
+
+        // 2. 按平台、密钥、地址、模型（以及 Header 指纹）缓存，配置变化后创建新实例
+        String cacheKey = CollUtil.isEmpty(headers) ? buildClientCacheKey(RerankModel.class, platform, apiKey, url, model)
+                : buildClientCacheKey(RerankModel.class, platform, apiKey, url, model, buildHeadersFingerprint(headers));
+        return Singleton.get(cacheKey, (Func0<RerankModel>) () -> {
+            // 阿里云：原生协议，或显式配置的 OpenAI 兼容地址；其它平台：通用的 /rerank 协议
+            if (platform == AiPlatformEnum.ALIBABA) {
+                return new TongYiRerankModel(apiKey, url, headers, model);
+            }
+            return new CompatibleRerankModel(apiKey, url, headers, model);
         });
     }
 
