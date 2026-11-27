@@ -25,6 +25,7 @@ public interface AiKnowledgeChunkMapper extends BaseMapperX<AiKnowledgeChunkDO> 
     default PageResult<AiKnowledgeChunkDO> selectPage(AiKnowledgeChunkPageReqVO reqVO) {
         return selectPage(reqVO, new LambdaQueryWrapperX<AiKnowledgeChunkDO>()
                 .eq(AiKnowledgeChunkDO::getDocumentId, reqVO.getDocumentId())
+                .eqIfPresent(AiKnowledgeChunkDO::getId, reqVO.getId())
                 .likeIfPresent(AiKnowledgeChunkDO::getContent, reqVO.getContent())
                 .eqIfPresent(AiKnowledgeChunkDO::getStatus, reqVO.getStatus())
                 .orderByAsc(AiKnowledgeChunkDO::getSort)

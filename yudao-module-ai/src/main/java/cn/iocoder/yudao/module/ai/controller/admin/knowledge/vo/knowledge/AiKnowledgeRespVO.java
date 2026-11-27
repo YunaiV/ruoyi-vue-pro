@@ -75,10 +75,10 @@ public class AiKnowledgeRespVO {
     @Schema(description = "分段数（仅处理完成的文档）", example = "100")
     private Integer chunkCount;
 
-    @Schema(description = "引用的 Agent 名称列表", example = "[\"订单助手\"]")
+    @Schema(description = "引用的 Agent 名称列表（控制台展示）", example = "[\"订单助手\"]")
     private List<String> agentNames;
 
-    @Schema(description = "引用的 Agent 数（市场摘要）", example = "3")
+    @Schema(description = "引用的 Agent 数", example = "3")
     private Integer agentCount;
 
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)

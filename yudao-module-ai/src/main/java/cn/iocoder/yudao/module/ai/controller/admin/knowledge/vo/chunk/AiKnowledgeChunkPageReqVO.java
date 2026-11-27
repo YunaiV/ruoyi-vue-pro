@@ -11,6 +11,9 @@ import lombok.Data;
 @Data
 public class AiKnowledgeChunkPageReqVO extends PageParam {
 
+    @Schema(description = "分段编号：精确定位某个分段，仍限定在该文档内", example = "1024")
+    private Long id;
+
     @Schema(description = "文档编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "文档编号不能为空")
     private Long documentId;

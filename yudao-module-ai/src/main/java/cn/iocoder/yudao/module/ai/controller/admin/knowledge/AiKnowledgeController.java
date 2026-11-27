@@ -116,7 +116,7 @@ public class AiKnowledgeController {
                 .setUserId(knowledge.getUserId()).setOwnerName(knowledge.getOwnerName())
                 .setRetrievalMode(knowledge.getRetrievalMode()).setEmbeddingModelName(knowledge.getEmbeddingModelName())
                 .setDocumentCount(knowledge.getDocumentCount()).setChunkCount(knowledge.getChunkCount())
-                .setAgentCount(knowledge.getAgentNames().size()).setUpdateTime(knowledge.getUpdateTime())),
+                .setAgentCount(knowledge.getAgentCount()).setUpdateTime(knowledge.getUpdateTime())),
                 pageResult.getTotal()));
     }
 
@@ -182,11 +182,13 @@ public class AiKnowledgeController {
             long[] stats = statsMap.getOrDefault(knowledge.getId(), new long[]{0, 0});
             AiModelDO model = modelMap.get(knowledge.getEmbeddingModelId());
             AdminUserRespDTO owner = userMap.get(knowledge.getUserId());
+            List<String> agentNames = convertList(agents, AiAgentDO::getName,
+                    agent -> CollUtil.contains(agent.getKnowledgeBaseIds(), knowledge.getId()));
             knowledge.setDocumentCount((int) stats[0]).setChunkCount((int) stats[1])
                     .setEmbeddingModel(model != null ? model.getModel() : null)
                     .setEmbeddingModelName(model != null ? model.getName() : null)
                     .setOwnerName(owner != null ? owner.getNickname() : null)
-                    .setAgentNames(convertList(agents, AiAgentDO::getName, agent -> CollUtil.contains(agent.getKnowledgeBaseIds(), knowledge.getId())));
+                    .setAgentNames(agentNames).setAgentCount(agentNames.size());
         });
     }
 
