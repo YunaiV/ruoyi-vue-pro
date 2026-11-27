@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.ai.controller.admin.knowledge.vo.knowledge;
 
 import cn.iocoder.yudao.module.ai.dal.dataobject.knowledge.AiKnowledgeDO;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -59,13 +60,13 @@ public class AiKnowledgeRespVO {
     @Schema(description = "全文索引状态：0 未构建、10 构建中、20 就绪、30 失败", example = "0")
     private Integer searchIndexStatus;
 
-    @Schema(description = "检索配置（已补全缺省值）")
+    @Schema(description = "检索配置（原样返回，保存时已补全缺省值）")
     private AiKnowledgeDO.SearchConfig searchConfig;
 
-    @Schema(description = "解析配置（已补全缺省值）")
+    @Schema(description = "解析配置（原样返回，保存时已补全缺省值）")
     private AiKnowledgeDO.ParseConfig parseConfig;
 
-    @Schema(description = "上传去重配置（已补全缺省值）")
+    @Schema(description = "上传去重配置（原样返回，保存时已补全缺省值）")
     private AiKnowledgeDO.DedupConfig dedupConfig;
 
     @Schema(description = "文档数（仅处理完成）", example = "10")
@@ -77,7 +78,13 @@ public class AiKnowledgeRespVO {
     @Schema(description = "引用的 Agent 名称列表", example = "[\"订单助手\"]")
     private List<String> agentNames;
 
+    @Schema(description = "引用的 Agent 数（市场摘要）", example = "3")
+    private Integer agentCount;
+
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime createTime;
+
+    @Schema(description = "更新时间")
+    private LocalDateTime updateTime;
 
 }
