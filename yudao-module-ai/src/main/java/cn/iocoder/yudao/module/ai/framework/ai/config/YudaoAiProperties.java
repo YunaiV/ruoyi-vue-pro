@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+// TODO @AI：其它属性也要注释下；
 /**
  * 芋道 AI 配置类
  *
@@ -348,28 +349,6 @@ public class YudaoAiProperties {
          * Elasticsearch 全文检索
          */
         private Elasticsearch elasticsearch = new Elasticsearch();
-        /**
-         * 文件读取上限（已上传文件、远程链接、外链图片、会话附件）：大小；远程链接另有超时与基本的内网地址边界
-         */
-        private Download download = new Download();
-
-        @Data
-        public static class Download {
-
-            /**
-             * 单个原文件最大字节数，默认 100 MB；超过时文档处理失败，不会整体读入内存
-             */
-            private Long maxBytes = 100L * 1024 * 1024;
-            /**
-             * 远程链接的连接超时
-             */
-            private Duration connectTimeout = Duration.ofSeconds(10);
-            /**
-             * 远程链接的读取超时：两次读到数据之间的最长等待，不是读完整个文件的总时长
-             */
-            private Duration readTimeout = Duration.ofSeconds(120);
-
-        }
 
         @Data
         public static class Docling {

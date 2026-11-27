@@ -99,9 +99,6 @@ public interface ErrorCodeConstants {
     ErrorCode KNOWLEDGE_DOCUMENT_NOT_COMPLETED = new ErrorCode(1_040_009_108, "只有处理完成的文档才能执行该操作!");
     ErrorCode KNOWLEDGE_DOCUMENT_PREVIEW_UNSUPPORTED = new ErrorCode(1_040_009_109, "不支持的预览类型：{}");
     ErrorCode KNOWLEDGE_DOCUMENT_OVERWRITE_CHANGED = new ErrorCode(1_040_009_110, "待覆盖的文档已变化，请重新预览：{}");
-    ErrorCode KNOWLEDGE_DOCUMENT_URL_FORBIDDEN = new ErrorCode(1_040_009_111, "文档地址不可访问：{}");
-    ErrorCode KNOWLEDGE_DOCUMENT_FILE_TOO_LARGE = new ErrorCode(1_040_009_112, "文档文件超过大小上限 {} MB");
-    ErrorCode FILE_URL_INVALID = new ErrorCode(1_040_024_001, "文件地址不合法，仅支持 http、https：{}");
 
     ErrorCode KNOWLEDGE_CHUNK_NOT_EXISTS = new ErrorCode(1_040_009_202, "分段不存在!");
     ErrorCode KNOWLEDGE_CHUNK_CONTENT_TOO_LONG = new ErrorCode(1_040_009_203, "内容 Token 数为 {}，超过最大限制 {}");
@@ -276,12 +273,5 @@ public interface ErrorCodeConstants {
     ErrorCode USAGE_HOUR_RANGE_TOO_LARGE = new ErrorCode(1_040_022_002, "按小时统计的时间范围不能超过 2 天");
     ErrorCode USAGE_DAY_RANGE_TOO_LARGE = new ErrorCode(1_040_022_003, "按日统计的时间范围不能超过 366 天");
     ErrorCode MEMORY_CONTENT_TOO_LONG = new ErrorCode(1_040_022_004, "记忆正文不能超过 {} 个字符，当前 {} 个字符");
-
-    // ========== AI 文件访问 1-040-024-000 ==========
-    // TODO @AI：到对应的模块；不要独立。。。
-    //  【部分完成】FILE_URL_INVALID 仅知识库文档使用，已移到「API 知识库」文档段（错误码不变）；
-    //  FILE_NOT_OWNER、FILE_URL_NOT_MANAGED 由知识库文档与 Session 附件共用，保留一份在此，避免复制出两套错误码
-    ErrorCode FILE_NOT_OWNER = new ErrorCode(1_040_024_000, "只能使用自己上传的文件：{}");
-    ErrorCode FILE_URL_NOT_MANAGED = new ErrorCode(1_040_024_002, "请先上传文件，不支持外部链接：{}");
 
 }

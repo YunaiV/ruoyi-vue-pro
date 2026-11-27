@@ -25,7 +25,7 @@ import cn.iocoder.yudao.module.ai.framework.ai.core.ocr.OcrException;
 import cn.iocoder.yudao.module.ai.framework.ai.core.ocr.OcrModel;
 import cn.iocoder.yudao.module.ai.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai.service.knowledge.AiKnowledgeService;
-import cn.iocoder.yudao.module.ai.service.knowledge.search.AiKnowledgeRerankService;
+import cn.iocoder.yudao.module.ai.service.knowledge.search.AiKnowledgeSearchService;
 import cn.iocoder.yudao.module.ai.service.knowledge.search.bo.AiKnowledgeRerankResultBO;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
@@ -99,7 +99,7 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
     @Mock
     private AiAgentService agentService;
     @Mock
-    private AiKnowledgeRerankService rerankService;
+    private AiKnowledgeSearchService knowledgeSearchService;
     @Mock
     private AiModelFactory modelFactory;
 
@@ -1336,7 +1336,7 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         mockModelAndProvider(AiModelTypeEnum.RERANK);
         AiKnowledgeRerankResultBO ok = new AiKnowledgeRerankResultBO();
         ok.setHits(List.of(new AiKnowledgeRerankResultBO.Hit(), new AiKnowledgeRerankResultBO.Hit()));
-        when(rerankService.rerank(eq(MODEL_ID), anyString(), anyMap(), anyInt())).thenReturn(ok);
+        when(knowledgeSearchService.rerank(eq(MODEL_ID), anyString(), anyMap(), anyInt())).thenReturn(ok);
         // 调用 + 断言
         assertTrue(modelService.testModel(MODEL_ID).getSuccess());
 
@@ -1344,7 +1344,7 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         AiKnowledgeRerankResultBO degraded = new AiKnowledgeRerankResultBO();
         degraded.setDegraded(true);
         degraded.setDegradeReason("重排服务返回 HTTP 401");
-        when(rerankService.rerank(eq(MODEL_ID), anyString(), anyMap(), anyInt())).thenReturn(degraded);
+        when(knowledgeSearchService.rerank(eq(MODEL_ID), anyString(), anyMap(), anyInt())).thenReturn(degraded);
         // 调用 + 断言
         AiModelTestRespVO respVO = modelService.testModel(MODEL_ID);
         assertFalse(respVO.getSuccess());
@@ -1359,13 +1359,13 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         // 调用 + 断言：不发起调用
         AiModelTestRespVO respVO = modelService.testModel(MODEL_ID);
         assertFalse(respVO.getSuccess());
-        verifyNoInteractions(modelFactory, rerankService);
+        verifyNoInteractions(modelFactory, knowledgeSearchService);
     }
 
     @Test
     public void testTestModel_notExists() {
         assertServiceException(() -> modelService.testModel(MODEL_ID), MODEL_NOT_EXISTS);
-        verifyNoInteractions(modelProviderService, modelFactory, rerankService);
+        verifyNoInteractions(modelProviderService, modelFactory, knowledgeSearchService);
     }
 
     // ========== 测试数据 ==========

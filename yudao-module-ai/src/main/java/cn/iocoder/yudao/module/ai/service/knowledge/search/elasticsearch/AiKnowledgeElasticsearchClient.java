@@ -1,4 +1,4 @@
-package cn.iocoder.yudao.module.ai.service.knowledge.search.es;
+package cn.iocoder.yudao.module.ai.service.knowledge.search.elasticsearch;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;

@@ -1,4 +1,4 @@
-package cn.iocoder.yudao.module.ai.service.knowledge.splitter;
+package cn.iocoder.yudao.module.ai.service.knowledge.index.splitter;
 
 import cn.hutool.core.util.StrUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+// TODO @AI：还有优化空间么？对了，方法是不是要 AI 开头噢？
 /**
  * 语义化文本切片器
  *
@@ -258,7 +259,8 @@ public class SemanticTextSplitter extends TextSplitter {
      */
     private List<String> forceSplitLongText(String text) {
         List<String> chunks = new ArrayList<>();
-        int charsPerChunk = (int) (chunkSize * 0.8); // 保守估计
+        // 保守估计；至少 1 个字符，避免 chunkSize 很小（例如 1）时步长为 0 死循环
+        int charsPerChunk = Math.max(1, (int) (chunkSize * 0.8));
         for (int i = 0; i < text.length(); i += charsPerChunk) {
             int end = Math.min(i + charsPerChunk, text.length());
             String chunk = text.substring(i, end);

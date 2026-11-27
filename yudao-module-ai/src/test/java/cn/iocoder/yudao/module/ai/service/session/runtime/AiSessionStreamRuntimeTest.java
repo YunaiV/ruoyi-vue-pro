@@ -21,9 +21,7 @@ import cn.iocoder.yudao.module.ai.service.requestlog.dto.AiRequestLogCreateReqDT
 import cn.iocoder.yudao.module.ai.service.session.AiSessionMessageService;
 import cn.iocoder.yudao.module.ai.service.session.AiSessionService;
 import cn.iocoder.yudao.module.ai.tool.AiToolProvider;
-import cn.iocoder.yudao.module.infra.dal.dataobject.file.FileDO;
-import cn.iocoder.yudao.module.infra.dal.mysql.file.FileMapper;
-import cn.iocoder.yudao.module.infra.service.file.FileService;
+import cn.iocoder.yudao.module.ai.util.AiDocumentUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -32,6 +30,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.Spy;
 import org.redisson.api.RBucket;
 import org.redisson.api.RLock;
@@ -124,10 +123,6 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
     private AiRequestLogService requestLogService;
     @Mock
     private AiMemoryTool memoryTool;
-    @Mock
-    private FileMapper fileMapper;
-    @Mock
-    private FileService fileService;
     @Mock
     private ChatModel chatModel;
 
@@ -943,35 +938,22 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
     }
 
     @Test
-    public void testBuildAttachmentUserMessage_readFromFileStorage() throws Exception {
-        // 文本附件从所属存储读取，再由文档解析；未登记（不会按地址下载）、读取失败的附件被跳过
+    public void testBuildAttachmentUserMessage_readFromUrl() {
         String ok = "https://s3.example.com/ai/note.txt";
         String bad = "https://s3.example.com/ai/bad.txt";
-        String external = "https://example.com/ai/external.txt";
-        FileDO okFile = new FileDO();
-        okFile.setId(1L);
-        okFile.setConfigId(10L);
-        okFile.setPath("ai/note.txt");
-        FileDO badFile = new FileDO();
-        badFile.setId(2L);
-        badFile.setConfigId(10L);
-        badFile.setPath("ai/bad.txt");
-        when(fileMapper.selectFirstOne(any(), eq(ok))).thenReturn(okFile);
-        when(fileMapper.selectFirstOne(any(), eq(bad))).thenReturn(badFile);
-        when(fileService.getFileStream(10L, "ai/note.txt")).thenReturn(new ByteArrayInputStream("附件正文内容".getBytes(StandardCharsets.UTF_8)));
-        when(fileService.getFileStream(10L, "ai/bad.txt")).thenThrow(new IllegalStateException("拒绝访问"));
         AiModelDO model = new AiModelDO();
 
-        UserMessage message = ReflectionTestUtils.invokeMethod(runtime, "buildAttachmentUserMessage", List.of(ok, bad, external), model);
+        UserMessage message;
+        try (MockedStatic<AiDocumentUtils> documentUtils = mockStatic(AiDocumentUtils.class)) {
+            documentUtils.when(() -> AiDocumentUtils.readUrl(ok)).thenReturn("附件正文内容");
+            documentUtils.when(() -> AiDocumentUtils.readUrl(bad)).thenThrow(new IllegalStateException("读取失败"));
+            message = ReflectionTestUtils.invokeMethod(runtime, "buildAttachmentUserMessage", List.of(ok, bad), model);
+        }
 
         assertNotNull(message);
         assertTrue(message.getText().contains("<Attachment name=\"note.txt\">"));
         assertTrue(message.getText().contains("附件正文内容"));
         assertFalse(message.getText().contains("bad.txt"));
-        assertFalse(message.getText().contains("external.txt"));
-        verify(fileService).getFileStream(10L, "ai/note.txt");
-        verify(fileService).getFileStream(10L, "ai/bad.txt");
-        verify(fileService, times(2)).getFileStream(any(), any()); // 未登记的外链不读取存储
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})

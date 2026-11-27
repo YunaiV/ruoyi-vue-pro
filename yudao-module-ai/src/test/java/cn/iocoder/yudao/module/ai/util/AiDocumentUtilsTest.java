@@ -16,7 +16,6 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.net.InetAddress;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -26,25 +25,11 @@ import static org.junit.jupiter.api.Assertions.*;
 /**
  * {@link AiDocumentUtils} 的单元测试类
  *
- * 生成：用 JDK 生成真实的图片，再用 POI、PDFBox 读回导出的文件，不启动 Spring 容器
- * 下载：只校验地址边界，不访问网络
+ * 用 JDK 生成真实的图片，再用 POI、PDFBox 读回导出的文件，不启动 Spring 容器
  *
  * @author 芋道源码
  */
 public class AiDocumentUtilsTest {
-
-    @Test
-    public void testIsPrivateAddress() throws Exception {
-        // 本机、内网、链路本地、组播、IPv6 唯一本地地址
-        for (String ip : List.of("127.0.0.1", "0.0.0.0", "10.1.2.3", "172.16.0.1", "192.168.1.1", "169.254.169.254",
-                "224.0.0.1", "::1", "fe80::1", "fd00::1", "fc00::1", "::ffff:10.0.0.1")) {
-            assertTrue(AiDocumentUtils.isPrivateAddress(InetAddress.getByName(ip)), ip);
-        }
-        // 公网地址
-        for (String ip : List.of("8.8.8.8", "2001:4860:4860::8888")) {
-            assertFalse(AiDocumentUtils.isPrivateAddress(InetAddress.getByName(ip)), ip);
-        }
-    }
 
     @Test
     public void testBuildPptx() throws IOException {

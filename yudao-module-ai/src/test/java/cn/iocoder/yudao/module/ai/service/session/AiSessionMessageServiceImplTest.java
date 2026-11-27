@@ -1,6 +1,5 @@
 package cn.iocoder.yudao.module.ai.service.session;
 
-import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.ai.controller.admin.session.vo.message.AiSessionMessagePageReqVO;
@@ -14,11 +13,6 @@ import cn.iocoder.yudao.module.ai.enums.session.AiSessionMessageRoleEnum;
 import cn.iocoder.yudao.module.ai.enums.session.AiSessionMessageStatusEnum;
 import cn.iocoder.yudao.module.ai.controller.admin.session.vo.message.AiSessionMessageRespVO;
 import cn.iocoder.yudao.module.ai.service.agent.AiAgentService;
-import cn.iocoder.yudao.framework.common.util.http.HttpUtils;
-import cn.iocoder.yudao.module.infra.dal.dataobject.file.FileDO;
-import cn.iocoder.yudao.module.infra.dal.mysql.file.FileMapper;
-import cn.iocoder.yudao.module.infra.framework.file.core.client.FileClient;
-import cn.iocoder.yudao.module.infra.service.file.FileConfigService;
 import cn.iocoder.yudao.module.ai.service.knowledge.AiKnowledgeDocumentService;
 import cn.iocoder.yudao.module.ai.service.knowledge.AiKnowledgeChunkService;
 import cn.iocoder.yudao.module.ai.service.session.runtime.AiSessionStreamRuntime;
@@ -76,10 +70,6 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
     private AiKnowledgeDocumentService knowledgeDocumentService;
     @MockitoBean
     private AiMemoryLockRedisDAO memoryLockRedisDAO;
-    @MockitoBean
-    private FileMapper fileMapper;
-    @MockitoBean
-    private FileConfigService fileConfigService;
 
     private final SseEmitter openEmitter = new SseEmitter();
     private final SseEmitter errorEmitter = new SseEmitter();
@@ -126,84 +116,32 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
     public void testSendSessionMessageStream_attachmentNormalized() {
         mockSession(AiSessionDO.TITLE_DEFAULT);
         mockAgent(false);
-        // 上传时的预签名地址：规范化为去掉签名参数的已登记地址后入库、投递，重复项去重
-        String signed = "https://s3.example.com/ai/a.pdf?X-Amz-Signature=abc";
-        String normalized = "https://s3.example.com/ai/a.pdf";
-        mockFile(signed, file(normalized, USER_ID)); // 查登记时去掉签名参数，两个地址命中同一条记录
+        String url = "https://s3.example.com/ai/a.pdf?X-Amz-Signature=abc";
 
-        sessionMessageService.sendSessionMessageStream(USER_ID, buildSendReqVO().setAttachmentUrls(List.of(signed, normalized)));
+        sessionMessageService.sendSessionMessageStream(USER_ID,
+                buildSendReqVO().setAttachmentUrls(List.of(" " + url + " ", url, "  ")));
 
         AiSessionMessageDO userMessage = sessionMessageMapper.selectListBySessionId(SESSION_ID).get(0);
-        assertEquals(List.of(normalized), userMessage.getAttachmentUrls());
+        assertEquals(List.of(url), userMessage.getAttachmentUrls());
         verify(sessionStreamRuntime).submit(any(), eq(AGENT_ID), eq(SESSION_ID), any(), eq(false),
-                eq(List.of(normalized)), isNull());
+                eq(List.of(url)), isNull());
     }
 
     @Test
-    public void testSendSessionMessageStream_attachmentNotOwner() {
-        mockSession(AiSessionDO.TITLE_DEFAULT);
-        mockAgent(false);
-        String other = "https://s3.example.com/ai/other.pdf";
-        mockFile(other, file(other, 200L));
-
-        // 非本人上传、外部链接：整体拒绝，不落库、不投递
-        assertSame(errorEmitter, sessionMessageService.sendSessionMessageStream(USER_ID,
-                buildSendReqVO().setAttachmentUrls(List.of(other))));
-        verify(sessionStreamRuntime).error(FILE_NOT_OWNER.getMsg().replace("{}", "other.pdf"));
-        assertEquals(0, sessionMessageMapper.selectCount());
-        verify(sessionStreamRuntime, never()).submit(any(), any(), any(), any(), anyBoolean(), any(), any());
-    }
-
-    @Test
-    public void testBuildSessionMessageRespList_attachmentsOnlyTemporaryUrl() {
-        String managed = "https://s3.example.com/ai/a.pdf";
-        String external = "http://169.254.169.254/latest/meta-data/secret.txt";
-        mockFile(managed, file(managed, USER_ID));
-        FileClient client = mock(FileClient.class);
-        when(fileConfigService.getFileClient(1L)).thenReturn(client);
-        when(client.presignGetUrl("ai/a.pdf", null)).thenReturn(managed + "?X-Amz-Signature=temp");
+    public void testBuildSessionMessageRespList_attachments() {
+        String signed = "https://s3.example.com/ai/a.pdf?X-Amz-Signature=temp";
+        String plain = "https://example.com/docs/guide.pdf";
         AiSessionMessageDO message = new AiSessionMessageDO().setSessionId(SESSION_ID).setRole(AiSessionMessageRoleEnum.USER.getRole())
-                .setStatus(AiSessionMessageStatusEnum.SUCCESS.getStatus()).setAttachmentUrls(List.of(managed, external));
+                .setStatus(AiSessionMessageStatusEnum.SUCCESS.getStatus()).setAttachmentUrls(List.of(signed, plain));
         sessionMessageMapper.insert(message);
 
         List<AiSessionMessageRespVO> list = sessionMessageService.buildSessionMessageRespList(List.of(message));
 
-        // 已登记文件：文件名 + 临时地址；非登记文件：只返回文件名，不回显、不签名
         List<AiSessionMessageRespVO.Attachment> attachments = list.get(0).getAttachments();
         assertEquals("a.pdf", attachments.get(0).getName());
-        assertEquals(managed + "?X-Amz-Signature=temp", attachments.get(0).getUrl());
-        assertEquals("secret.txt", attachments.get(1).getName());
-        assertNull(attachments.get(1).getUrl());
-        // 按文件所属存储、登记的存储路径签名，不走默认存储按地址签名
-        verify(client, times(1)).presignGetUrl(anyString(), any());
-        verify(fileConfigService, never()).getMasterFileClient();
-    }
-
-    @Test
-    public void testSendSessionMessageStream_externalAttachmentRejected() {
-        mockSession(AiSessionDO.TITLE_DEFAULT);
-        mockAgent(false);
-        String external = "https://example.com/docs/guide.pdf?token=secret";
-
-        // 附件只允许已登记文件：外部链接拒绝，提示中只回显文件名
-        assertSame(errorEmitter, sessionMessageService.sendSessionMessageStream(USER_ID,
-                buildSendReqVO().setAttachmentUrls(List.of(external))));
-        verify(sessionStreamRuntime).error(FILE_URL_NOT_MANAGED.getMsg().replace("{}", "guide.pdf"));
-        assertEquals(0, sessionMessageMapper.selectCount());
-    }
-
-    private void mockFile(String url, FileDO file) {
-        when(fileMapper.selectFirstOne(any(), eq(HttpUtils.removeUrlQuery(url)))).thenReturn(file);
-    }
-
-    private static FileDO file(String url, Long creator) {
-        FileDO file = new FileDO();
-        file.setId(10L);
-        file.setConfigId(1L);
-        file.setPath(StrUtil.subAfter(url, "s3.example.com/", false));
-        file.setUrl(url);
-        file.setCreator(String.valueOf(creator));
-        return file;
+        assertEquals(signed, attachments.get(0).getUrl());
+        assertEquals("guide.pdf", attachments.get(1).getName());
+        assertEquals(plain, attachments.get(1).getUrl());
     }
 
     @Test

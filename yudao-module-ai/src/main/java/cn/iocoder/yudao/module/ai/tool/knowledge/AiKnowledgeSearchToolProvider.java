@@ -1,30 +1,38 @@
 package cn.iocoder.yudao.module.ai.tool.knowledge;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.convert.Convert;
 import cn.hutool.core.map.MapUtil;
-import cn.hutool.core.util.NumberUtil;
+import cn.hutool.core.util.BooleanUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.hutool.core.util.XmlUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
 import cn.iocoder.yudao.module.ai.controller.admin.knowledge.vo.chunk.AiKnowledgeChunkSearchRespVO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.knowledge.AiKnowledgeDO;
 import cn.iocoder.yudao.module.ai.framework.ai.config.YudaoAiProperties;
-import cn.iocoder.yudao.module.ai.service.knowledge.AiKnowledgeSearchService;
 import cn.iocoder.yudao.module.ai.service.knowledge.AiKnowledgeService;
-import cn.iocoder.yudao.module.ai.service.knowledge.bo.AiKnowledgeChunkSearchReqBO;
+import cn.iocoder.yudao.module.ai.service.knowledge.search.AiKnowledgeSearchService;
+import cn.iocoder.yudao.module.ai.service.knowledge.search.bo.AiKnowledgeChunkSearchReqBO;
 import cn.iocoder.yudao.module.ai.tool.AiToolContext;
 import cn.iocoder.yudao.module.ai.tool.AiToolProvider;
 import jakarta.annotation.Resource;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.util.*;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 
 /**
  * 知识库检索工具提供者：Agent 开启知识库且存在可用的绑定知识库时，提供 knowledge_search
@@ -66,6 +74,9 @@ public class AiKnowledgeSearchToolProvider implements AiToolProvider {
               "required": ["query"]
             }""";
 
+    private static final String SYSTEM_PROMPT = "## 知识库\n回答前如需参考知识库，请调用 " + NAME
+            + " 检索；检索结果中没有的信息不要编造。";
+
     @Resource
     private AiKnowledgeService knowledgeService;
     @Resource
@@ -73,22 +84,24 @@ public class AiKnowledgeSearchToolProvider implements AiToolProvider {
     @Resource
     private YudaoAiProperties aiProperties;
 
-    // TODO @AI：方法内注释；
     @Override
     public List<ToolCallback> getToolCallbacks(AiToolContext context) {
-        // 绑定、启用、会话用户可读三者的交集为空时，不注册这个工具
-        List<AiKnowledgeDO> knowledges = getAuthorizedKnowledges(context);
-        if (CollUtil.isEmpty(knowledges)) {
+        // 1. 绑定、启用、会话用户可读三者的交集为空时，不注册这个工具
+        List<AiKnowledgeDO> authorizedKnowledges = getAuthorizedKnowledges(context);
+        if (CollUtil.isEmpty(authorizedKnowledges)) {
             return Collections.emptyList();
         }
         context.getToolTitles().put(NAME, TITLE);
+
+        // 2.1 拼接可用知识库目录：告诉模型 knowledge_ids 可以传哪些编号
         StringBuilder catalog = new StringBuilder();
-        for (AiKnowledgeDO knowledge : knowledges) {
+        for (AiKnowledgeDO knowledge : authorizedKnowledges) {
             catalog.append("\n- ").append(knowledge.getId()).append("：").append(knowledge.getName());
             if (StrUtil.isNotBlank(knowledge.getDescription())) {
                 catalog.append("（").append(StrUtil.maxLength(knowledge.getDescription(), 100)).append("）");
             }
         }
+        // 2.2 构建工具定义：每条回复新建回调，去重状态不跨回复
         ToolDefinition definition = ToolDefinition.builder().name(NAME)
                 .description("检索知识库中的相关分段。回答涉及这些知识库的内容时先调用本工具，可以换问法或用 knowledge_ids 缩小到某个库；"
                         + "不需要资料的问题不必检索。每条回复最多调用 "
@@ -99,96 +112,83 @@ public class AiKnowledgeSearchToolProvider implements AiToolProvider {
 
     @Override
     public String getSystemPrompt(AiToolContext context, List<ToolCallback> toolCallbacks) {
-        if (CollUtil.isEmpty(toolCallbacks)) {
-            return null;
-        }
-        // TODO @AI：枚举上去？
-        return "## 知识库\n回答前如需参考知识库，请调用 knowledge_search 检索；检索结果中没有的信息不要编造。";
+        return CollUtil.isEmpty(toolCallbacks) ? null : SYSTEM_PROMPT;
     }
 
     /**
      * 本次回复可检索的知识库：Agent 开启知识库并绑定 ∩ 启用 ∩ 会话用户可读（本人或已公开）；按绑定顺序
      */
-    // TODO @AI：方法内注释；
     List<AiKnowledgeDO> getAuthorizedKnowledges(AiToolContext context) {
+        // 1. Agent 未开启知识库，或没有绑定知识库
         AiAgentDO agent = context.getAgent();
-        // TODO @AI：!Boolean.TRUE.equals(agent.getKnowledgeEnabled()) falseq 去判断；别这样判断噢；
-        if (agent == null || !Boolean.TRUE.equals(agent.getKnowledgeEnabled()) || CollUtil.isEmpty(agent.getKnowledgeBaseIds())) {
+        if (agent == null || !BooleanUtil.isTrue(agent.getKnowledgeEnabled()) || CollUtil.isEmpty(agent.getKnowledgeBaseIds())) {
             return Collections.emptyList();
         }
-        // TODO @AI： knowledgeService.getUsableKnowledgeList(
-        //                agent.getKnowledgeBaseIds(), context.getUserId())) 先查询出变量？
-        List<AiKnowledgeDO> usable = runInTenant(context, () -> knowledgeService.getUsableKnowledgeList(
-                agent.getKnowledgeBaseIds(), context.getUserId()));
-        // TODO @AI：convertmap？
-        Map<Long, AiKnowledgeDO> usableMap = new HashMap<>();
-        usable.forEach(knowledge -> usableMap.put(knowledge.getId(), knowledge));
-        // TODO @AI：result 有没 collectionUtils 去简化的？
-        List<AiKnowledgeDO> result = new ArrayList<>();
-        for (Long id : new LinkedHashSet<>(agent.getKnowledgeBaseIds())) {
-            AiKnowledgeDO knowledge = usableMap.get(id);
-            if (knowledge != null) {
-                result.add(knowledge);
-            }
-        }
-        return result;
+        // 2. 查询绑定的知识库中，已启用且会话用户可读的：工具在模型线程中执行，需要显式指定租户
+        List<AiKnowledgeDO> usableKnowledges = TenantUtils.execute(context.getTenantId(),
+                () -> knowledgeService.getUsableKnowledgeList(agent.getKnowledgeBaseIds(), context.getUserId()));
+        // 3. 按绑定顺序返回，绑定编号重复时只保留一个
+        Map<Long, AiKnowledgeDO> usableKnowledgeMap = convertMap(usableKnowledges, AiKnowledgeDO::getId);
+        return convertList(new LinkedHashSet<>(agent.getKnowledgeBaseIds()), usableKnowledgeMap::get);
     }
 
     /**
      * 检索并登记引用
+     *
+     * 返回给模型的是 Spring AI 工具结果文本，分段用 Reference 标签包裹，不是 MCP structuredContent；
+     * 前端展示来源走 {@link AiToolContext.RefCollector} 登记的 {@link AiToolContext.ChunkRef}
      *
      * @param context 工具上下文
      * @param state   同一条回复内的去重状态
      * @param args    模型传入的参数
      * @return 返回给模型的文本
      */
-    // TODO @AI：看看 1.1 1.2 1.3 是不是在拆的更细？
     String search(AiToolContext context, SearchState state, Map<String, Object> args) {
-        // 1.1 校验参数与调用次数
+        // 1.1 校验 query
         String query = args != null ? MapUtil.getStr(args, "query") : null;
         if (StrUtil.isBlank(query)) {
             return "参数 query 不能为空";
         }
+        // 1.2 校验本条回复的调用次数
         int maxCalls = aiProperties.getSession().getTool().getKnowledgeSearchMaxCalls();
         if (context.incrementCallCount(NAME) > maxCalls) {
             return StrUtil.format("本条回复的知识库检索次数已达上限（{} 次），请基于已有检索结果回答", maxCalls);
         }
-        // 1.2 范围校验：运行时按会话用户重新计算，越界的编号明确报错，不静默忽略
-        // TODO @AI：authorized 按道理说，应该带上 Knowledges 呀；其他类似的 地方，也检查下；
-        List<AiKnowledgeDO> authorized = getAuthorizedKnowledges(context);
-        // TODO @AI：CollectionUtils isEmpty 判断噢；
-        if (authorized.isEmpty()) {
+        // 1.3 校验检索范围：运行时按会话用户重新计算
+        List<AiKnowledgeDO> authorizedKnowledges = getAuthorizedKnowledges(context);
+        if (CollUtil.isEmpty(authorizedKnowledges)) {
             return "当前没有可检索的知识库（可能已被停用、下架或不再可读），请基于已有信息回答";
         }
-        List<AiKnowledgeDO> targets = authorized;
-        List<Long> requestedIds = parseLongList(args.get("knowledge_ids"));
-        if (CollUtil.isNotEmpty(requestedIds)) {
-            // TODO @AI：为什么不 convertSet 直接？
-            Set<Long> authorizedIds = new HashSet<>(convertList(authorized, AiKnowledgeDO::getId));
-            List<Long> illegal = convertList(requestedIds, id -> authorizedIds.contains(id) ? null : id);
-            // TODO @AI：CollectionUtils isEmpty 判断噢；
-            if (!illegal.isEmpty()) {
-                return StrUtil.format("知识库编号 {} 不在可检索的范围内，可用的知识库：{}", illegal,
-                        CollUtil.join(convertList(authorized, k -> k.getId() + "：" + k.getName()), "；"));
+        // 1.4 校验 knowledge_ids：非整数、越界的编号明确报错，不静默忽略；不传则检索全部可用知识库
+        List<AiKnowledgeDO> targetKnowledges = authorizedKnowledges;
+        List<Object> rawKnowledgeIds = Convert.toList(Object.class, args.get("knowledge_ids"));
+        if (CollUtil.isNotEmpty(rawKnowledgeIds)) {
+            Set<Long> authorizedIds = convertSet(authorizedKnowledges, AiKnowledgeDO::getId);
+            List<Object> illegalIds = filterList(rawKnowledgeIds, id -> !authorizedIds.contains(parseLongExact(id)));
+            if (CollUtil.isNotEmpty(illegalIds)) {
+                return StrUtil.format("知识库编号 {} 不在可检索的范围内，可用的知识库：{}", illegalIds,
+                        CollUtil.join(convertList(authorizedKnowledges, k -> k.getId() + "：" + k.getName()), "；"));
             }
-            targets = convertList(authorized, k -> requestedIds.contains(k.getId()) ? k : null);
+            List<Long> requestedIds = convertList(rawKnowledgeIds, AiKnowledgeSearchToolProvider::parseLongExact);
+            targetKnowledges = filterList(authorizedKnowledges, k -> requestedIds.contains(k.getId()));
         }
-        // TODO @AI：这里一个单独代码段的注释？
-        Integer topK = parseInteger(args.get("top_k"));
-        if (args.get("top_k") != null && (topK == null || topK <= 0)) {
+        // 1.5 校验 top_k：传了就必须是正整数（分数、溢出同样拒绝）；不传时使用知识库自身的配置
+        Object topKArg = args.get("top_k");
+        Long topK = parseLongExact(topKArg);
+        if (topKArg != null && (topK == null || topK <= 0)) {
             return "参数 top_k 必须是正整数";
         }
 
-        // 2. 逐个知识库检索：某个库失败时跳过，并在结果里说明；top_k 不超过库配置
+        // 2.1 逐个知识库检索：某个库失败时跳过，并在结果里说明；top_k 不超过库配置
         List<AiKnowledgeChunkSearchRespVO.Item> items = new ArrayList<>();
         Map<Long, String> knowledgeNames = new HashMap<>();
         List<String> failures = new ArrayList<>();
-        for (AiKnowledgeDO knowledge : targets) {
+        for (AiKnowledgeDO knowledge : targetKnowledges) {
             knowledgeNames.put(knowledge.getId(), knowledge.getName());
             int configTopK = searchService.resolveSearchConfig(knowledge, null).getTopK();
-            int effectiveTopK = topK != null ? Math.min(topK, configTopK) : configTopK;
+            int effectiveTopK = topK != null ? (int) Math.min(topK, configTopK) : configTopK;
             try {
-                AiKnowledgeChunkSearchRespVO resp = runInTenant(context, () -> searchService.searchKnowledgeChunk(
+                AiKnowledgeChunkSearchRespVO resp = TenantUtils.execute(context.getTenantId(), () -> searchService.searchKnowledgeChunk(
                         new AiKnowledgeChunkSearchReqBO().setKnowledgeId(knowledge.getId()).setContent(query)
                                 .setSearchConfig(new AiKnowledgeDO.SearchConfig().setTopK(effectiveTopK))));
                 items.addAll(resp.getList());
@@ -197,20 +197,21 @@ public class AiKnowledgeSearchToolProvider implements AiToolProvider {
                 failures.add("知识库「" + knowledge.getName() + "」检索失败，已跳过");
             }
         }
-        if (failures.size() == targets.size()) {
+        // 2.2 全部失败、未命中时，明确告诉模型
+        if (failures.size() == targetKnowledges.size()) {
             return "知识库检索失败：" + CollUtil.join(failures, "；") + "。请基于已有信息回答，不要编造";
         }
-        String failureNote = failures.isEmpty() ? "" : "\n（" + CollUtil.join(failures, "；") + "）";
-        // TODO @AI：CollectionUtil empty 下噢；
-        if (items.isEmpty()) {
+        String failureNote = CollUtil.isEmpty(failures) ? "" : "\n（" + CollUtil.join(failures, "；") + "）";
+        if (CollUtil.isEmpty(items)) {
             return "未命中：知识库中没有找到相关内容" + failureNote;
         }
+        // 2.3 多个知识库的结果按分数合并排序
         items.sort(Comparator.comparing(AiKnowledgeChunkSearchRespVO.Item::getScore,
                 Comparator.nullsLast(Comparator.reverseOrder())));
 
-        // 3. 按分段去重、编号连续、结果截断；新提供的分段登记为引用
+        // 3.1 按分段去重、编号连续、结果截断
         StringBuilder result = new StringBuilder();
-        List<AiToolContext.ChunkRef> refs = new ArrayList<>();
+        List<AiToolContext.ChunkRef> chunkRefs = new ArrayList<>();
         int returned = 0;
         int omitted = 0;
         for (AiKnowledgeChunkSearchRespVO.Item item : items) {
@@ -219,7 +220,7 @@ public class AiKnowledgeSearchToolProvider implements AiToolProvider {
                 result.append("<Reference id=\"").append(number).append("\" status=\"已提供\"/>\n\n");
                 continue;
             }
-            String text = buildReferenceText(item);
+            String text = buildChunkTextWithNeighbors(item);
             if (returned > 0 && result.length() + text.length() > RESULT_MAX_CHARS) {
                 omitted++;
                 continue;
@@ -229,17 +230,19 @@ public class AiKnowledgeSearchToolProvider implements AiToolProvider {
             }
             number = ++state.nextNumber;
             state.numbers.put(item.getChunkId(), number);
-            // TODO @AI：现在是不是不用 Reference？json 返回？更符合预期吧？？？其他 search 啥，都检查下；看看最佳实践；也看看 claude code、codex 或者 deepwiki 之类的返回；
+            // TODO @AI：看看 claude code 的 web search 返回（或者 dsh、zcode），然后我们的知识库、网页搜索的结构，保持对齐噢
             result.append("<Reference id=\"").append(number).append("\" knowledge=\"")
-                    .append(StrUtil.nullToEmpty(knowledgeNames.get(item.getKnowledgeId()))).append("\" document=\"")
-                    .append(StrUtil.nullToEmpty(item.getDocumentName())).append("\">").append(text).append("</Reference>\n\n");
-            refs.add(new AiToolContext.ChunkRef(item.getChunkId(), item.getKnowledgeId(), item.getDocumentId(),
+                    .append(XmlUtil.escape(StrUtil.nullToEmpty(knowledgeNames.get(item.getKnowledgeId())))).append("\" document=\"")
+                    .append(XmlUtil.escape(StrUtil.nullToEmpty(item.getDocumentName()))).append("\">").append(text).append("</Reference>\n\n");
+            chunkRefs.add(new AiToolContext.ChunkRef(item.getChunkId(), item.getKnowledgeId(), item.getDocumentId(),
                     item.getDocumentName(), item.getContent(), item.getScore()));
             returned++;
         }
-        if (context.getRefCollector() != null && !refs.isEmpty()) {
-            context.getRefCollector().addChunks(refs);
+        // 3.2 新提供的分段登记为引用
+        if (context.getRefCollector() != null && CollUtil.isNotEmpty(chunkRefs)) {
+            context.getRefCollector().addChunks(chunkRefs);
         }
+        // 3.3 有截断时提示模型缩小范围
         if (omitted > 0) {
             result.append("（结果过长已截断：本次另有 ").append(omitted).append(" 条未显示，可缩小范围或换问法再检索）\n");
         }
@@ -247,10 +250,9 @@ public class AiKnowledgeSearchToolProvider implements AiToolProvider {
     }
 
     /**
-     * 引用文本：命中分段，及其前后相邻上下文（邻近分段数 &gt; 0 时）
+     * 拼接返回给模型的分段文本：命中分段，及其前后相邻上下文（邻近分段数 &gt; 0 时）
      */
-    // TODO @AI：换个名字？
-    private static String buildReferenceText(AiKnowledgeChunkSearchRespVO.Item item) {
+    private static String buildChunkTextWithNeighbors(AiKnowledgeChunkSearchRespVO.Item item) {
         List<String> parts = new ArrayList<>();
         item.getNeighborBefore().forEach(neighbor -> parts.add(neighbor.getContent()));
         parts.add(item.getContent());
@@ -258,41 +260,21 @@ public class AiKnowledgeSearchToolProvider implements AiToolProvider {
         return CollUtil.join(parts, "\n");
     }
 
-    // TODO @AI：TenantUtils.execute( 已经封装了呀；
-    private static <T> T runInTenant(AiToolContext context, java.util.concurrent.Callable<T> callable) {
-        if (context.getTenantId() == null) {
-            try {
-                return callable.call();
-            } catch (RuntimeException ex) {
-                throw ex;
-            } catch (Exception ex) {
-                throw new IllegalStateException(ex);
-            }
-        }
-        return TenantUtils.execute(context.getTenantId(), callable);
-    }
-
-    // TODO @AI：hutool 有没可以替代的方法噢；
-    private static List<Long> parseLongList(Object value) {
+    /**
+     * 精确解析整数：允许 5、"5"、5.0；分数、布尔、溢出等返回 null
+     *
+     * @param value 模型传入的值
+     * @return 整数，不是整数时返回 null
+     */
+    private static Long parseLongExact(Object value) {
         if (value == null) {
-            return Collections.emptyList();
-        }
-        Collection<?> collection = value instanceof Collection<?> c ? c : Collections.singletonList(value);
-        List<Long> result = new ArrayList<>();
-        for (Object item : collection) {
-            if (item != null && NumberUtil.isNumber(item.toString())) {
-                result.add(NumberUtil.parseLong(item.toString().replaceAll("\\.0+$", "")));
-            }
-        }
-        return result;
-    }
-
-    // TODO @AI：hutool 有没可以替代的方法噢；
-    private static Integer parseInteger(Object value) {
-        if (value == null || !NumberUtil.isNumber(value.toString())) {
             return null;
         }
-        return NumberUtil.parseInt(value.toString().replaceAll("\\.0+$", ""));
+        try {
+            return new BigDecimal(value.toString().trim()).longValueExact();
+        } catch (NumberFormatException | ArithmeticException ex) {
+            return null;
+        }
     }
 
     /**
@@ -300,9 +282,13 @@ public class AiKnowledgeSearchToolProvider implements AiToolProvider {
      */
     static class SearchState {
 
-        // TODO @AI：变量注释
+        /**
+         * 已提供给模型的分段：分段编号 → 引用编号
+         */
         final Map<Long, Integer> numbers = new HashMap<>();
-        // TODO @AI：变量注释
+        /**
+         * 最近分配的引用编号，下一个新分段使用 +1 后的值
+         */
         int nextNumber = 0;
 
     }
@@ -310,25 +296,22 @@ public class AiKnowledgeSearchToolProvider implements AiToolProvider {
     /**
      * knowledge_search 工具回调：每条回复新建一个，状态不跨回复
      */
-    // TODO @AI：lombok 简化？
+    @RequiredArgsConstructor
     private class KnowledgeSearchToolCallback implements ToolCallback {
 
-        // TODO @AI：变量注释
+        /**
+         * 工具定义：包含本次回复可用的知识库目录
+         */
+        @Getter
         private final ToolDefinition toolDefinition;
-        // TODO @AI：变量注释
+        /**
+         * 工具上下文
+         */
         private final AiToolContext context;
-        // TODO @AI：变量注释
+        /**
+         * 同一条回复内的去重状态
+         */
         private final SearchState state = new SearchState();
-
-        KnowledgeSearchToolCallback(ToolDefinition toolDefinition, AiToolContext context) {
-            this.toolDefinition = toolDefinition;
-            this.context = context;
-        }
-
-        @Override
-        public ToolDefinition getToolDefinition() {
-            return toolDefinition;
-        }
 
         @Override
         public String call(String toolInput, ToolContext toolContext) {

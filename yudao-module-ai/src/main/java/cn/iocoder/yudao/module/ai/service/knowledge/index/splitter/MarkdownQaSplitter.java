@@ -1,4 +1,4 @@
-package cn.iocoder.yudao.module.ai.service.knowledge.splitter;
+package cn.iocoder.yudao.module.ai.service.knowledge.index.splitter;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+// TODO @AI：还有优化空间么？对了，方法是不是要 AI 开头噢？
 /**
  * Markdown QA 格式专用切片器
  *
@@ -42,9 +43,9 @@ public class MarkdownQaSplitter extends TextSplitter {
     private static final String PARAGRAPH_SEPARATOR = "\n\n";
 
     /**
-     * 句子分隔符
+     * 句子分隔符：在句末标点之后切分，标点、空白保留在句子中，不会丢失
      */
-    private static final Pattern SENTENCE_PATTERN = Pattern.compile("[。！？.!?]\\s*");
+    private static final Pattern SENTENCE_PATTERN = Pattern.compile("(?<=[。！？.!?])");
 
     /**
      * 分段的最大 Token 数
@@ -102,6 +103,12 @@ public class MarkdownQaSplitter extends TextSplitter {
             return qaPairs;
         }
 
+        // 首个二级标题之前的前导内容不能丢：作为独立块（question 为 null，按段落切分）
+        String preamble = content.substring(0, headingPositions.get(0)).trim();
+        if (StrUtil.isNotEmpty(preamble)) {
+            qaPairs.add(new QaPair(null, preamble, preamble));
+        }
+
         // 提取每个 QA 对
         for (int i = 0; i < headingPositions.size(); i++) {
             int start = headingPositions.get(i);
@@ -111,7 +118,9 @@ public class MarkdownQaSplitter extends TextSplitter {
             String qaText = content.substring(start, end).trim();
             String question = questions.get(i);
             // 提取答案部分（去掉问题标题）
-            String answer = qaText.substring(qaText.indexOf('\n') + 1).trim();
+            // 文件末尾的标题行可能没有换行符：此时没有答案，不能把标题行当答案
+            int newlineIndex = qaText.indexOf('\n');
+            String answer = newlineIndex < 0 ? "" : qaText.substring(newlineIndex + 1).trim();
             qaPairs.add(new QaPair(question, answer, qaText));
         }
         return qaPairs;
@@ -126,6 +135,9 @@ public class MarkdownQaSplitter extends TextSplitter {
     private List<String> splitQaPair(QaPair qaPair) {
         // 如果整个 QA 对不超过限制，保持完整
         List<String> chunks = new ArrayList<>();
+        if (qaPair.question == null) {
+            return fallbackSplit(qaPair.fullText); // 前导内容
+        }
         String fullQa = qaPair.fullText;
         int qaTokens = tokenEstimator.estimate(fullQa);
         if (qaTokens <= chunkSize) {
@@ -133,12 +145,18 @@ public class MarkdownQaSplitter extends TextSplitter {
             return chunks;
         }
 
-        // 长答案需要切分
+        // 长答案需要切分；问题过长时先截断，保证每个片段（问题 + 正文）不超过上限
         log.debug("QA 对超过 Token 限制 ({} > {})，开始智能切分: {}", qaTokens, chunkSize, qaPair.question);
-        List<String> answerChunks = splitLongAnswer(qaPair.answer, qaPair.question);
+        String question = truncateQuestion(qaPair.question);
+        if (StrUtil.isEmpty(qaPair.answer)) {
+            // 只有一个超长标题、没有正文：仅保留截断后的标题
+            chunks.add("## " + question);
+            return chunks;
+        }
+        List<String> answerChunks = splitLongAnswer(qaPair.answer, question);
         for (String answerChunk : answerChunks) {
-            // 每个片段都包含完整问题
-            String chunkText = "## " + qaPair.question + "\n" + answerChunk;
+            // 每个片段都包含问题
+            String chunkText = "## " + question + "\n" + answerChunk;
             chunks.add(chunkText);
         }
         return chunks;
@@ -156,7 +174,8 @@ public class MarkdownQaSplitter extends TextSplitter {
         // 预留问题的 Token 空间
         String questionHeader = "## " + question + "\n";
         int questionTokens = tokenEstimator.estimate(questionHeader);
-        int availableTokens = chunkSize - questionTokens - 10; // 预留 10 个 Token 的缓冲
+        // 预留 10 个 Token 的缓冲；至少保留 1，避免 <=0 时死循环或每个句子都被判定超限
+        int availableTokens = Math.max(1, chunkSize - questionTokens - 10);
 
         // 先按段落切分
         String[] paragraphs = answer.split(PARAGRAPH_SEPARATOR);
@@ -227,7 +246,7 @@ public class MarkdownQaSplitter extends TextSplitter {
                     currentChunk = new StringBuilder();
                     currentTokens = 0;
                 }
-                chunks.add(sentence.trim());
+                chunks.addAll(hardSplit(sentence.trim(), availableTokens));
                 continue;
             }
             // 如果加上这个句子会超过限制
@@ -246,6 +265,47 @@ public class MarkdownQaSplitter extends TextSplitter {
             chunks.add(currentChunk.toString().trim());
         }
         return chunks.isEmpty() ? Collections.singletonList(paragraph) : chunks;
+    }
+
+    /**
+     * 问题（标题）过长时截断，最多占用 chunkSize 的 1/4，保证正文有足够空间
+     */
+    private String truncateQuestion(String question) {
+        int budget = Math.max(1, chunkSize / 4);
+        if (tokenEstimator.estimate("## " + question + "\n") <= budget) {
+            return question;
+        }
+        // 二分查找满足预算的最长前缀（至少保留 1 个字符）
+        int low = 1;
+        int high = question.length();
+        while (low < high) {
+            int mid = (low + high + 1) >>> 1;
+            if (tokenEstimator.estimate("## " + question.substring(0, mid) + "\n") <= budget) {
+                low = mid;
+            } else {
+                high = mid - 1;
+            }
+        }
+        return question.substring(0, low);
+    }
+
+    /**
+     * 单个句子仍超过上限时按字符窗口强制切分（窗口字符数 = 可用 Token 数，中文 1 字符 ≈ 1 Token，英文只会更小）
+     */
+    private List<String> hardSplit(String text, int availableTokens) {
+        List<String> parts = new ArrayList<>();
+        int window = Math.max(1, availableTokens);
+        int i = 0;
+        while (i < text.length()) {
+            int end = Math.min(text.length(), i + window);
+            // 避免把代理对（emoji 等）从中间切开
+            if (end < text.length() && Character.isHighSurrogate(text.charAt(end - 1)) && end - i > 1) {
+                end--;
+            }
+            parts.add(text.substring(i, end));
+            i = end;
+        }
+        return parts;
     }
 
     /**
