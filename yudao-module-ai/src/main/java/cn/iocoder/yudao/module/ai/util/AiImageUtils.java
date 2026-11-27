@@ -65,7 +65,7 @@ public class AiImageUtils {
     }
 
     /**
-     * 构建 AI 绘图的 ImageOptions：按平台从 {@link AiImageDO.Options} 显式映射；extra 等未登记的字段，不发送
+     * 构建 AI 绘图的 ImageOptions：按平台从 {@link AiImageDO.Options} 显式映射
      *
      * @param image 绘图记录
      * @return ImageOptions
