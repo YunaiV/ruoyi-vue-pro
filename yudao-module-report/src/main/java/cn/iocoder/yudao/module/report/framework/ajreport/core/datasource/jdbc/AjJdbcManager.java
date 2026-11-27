@@ -129,6 +129,12 @@ public class AjJdbcManager implements AjDataSourceExecutor {
      */
     private static final String DATE_TIME_ZONE = "GMT+8";
     /**
+     * 查 SQL Server 当前库默认排序规则的比较方式（COLLATIONPROPERTY 的 ComparisonStyle），第 1 位为 1 表示不区分大小写。
+     * 不用 CASE … COLLATE 写法：Druid 1.2.24 的 WallFilter 解析不了，会拒绝执行
+     */
+    public static final String SQL_SERVER_CASE_INSENSITIVE_SQL = "select convert(int, collationproperty("
+            + "convert(nvarchar(128), databasepropertyex(db_name(), 'Collation')), 'ComparisonStyle')) as style";
+    /**
      * Druid WallFilter 拒绝 SQL 时异常消息的前缀；它抛的是普通 SQLException，只能按消息识别
      */
     private static final String WALL_VIOLATION_PREFIX = "sql injection violation";
@@ -154,7 +160,10 @@ public class AjJdbcManager implements AjDataSourceExecutor {
      * SAP HANA 同 MyBatis Plus 的 DbType.SAP_HANA，用 PostgreDialect（LIMIT ? OFFSET ?，HANA 的 limit_clause）；
      * SQL Server 用 2012 起的 OFFSET ? ROWS FETCH NEXT ? ROWS ONLY（MyBatis Plus 的 SQLServerDialect，不补排序），
      * 2008 及更早没有 OFFSET FETCH，不支持（MyBatis Plus 的 SQLServer2005Dialect 改写成 ROW_NUMBER 的 CTE，结果多一列 __row_number__，
-     * 无排序时补 ORDER BY CURRENT_TIMESTAMP 伪排序，不采用）
+     * 无排序时补 ORDER BY CURRENT_TIMESTAMP 伪排序，不采用）；
+     * 人大金仓、openGauss 同 MyBatis Plus 的 KINGBASE_ES、OPENGAUSS（PostgreSQL 系），用 PostgreDialect（LIMIT ? OFFSET ?）；
+     * 达梦同 Oracle 用 12c 写法的 Oracle12cDialect（DM 支持 OFFSET ? ROWS FETCH NEXT ? ROWS ONLY；MyBatis Plus 对 DM 用的
+     * OracleDialect 是 ROWNUM 写法，结果多一列 ROW_ID，不采用）（上游跟进 UP-F16，方言单测覆盖，真库待验）
      */
     private static final Map<AjDataSourceTypeEnum, IDialect> PAGE_DIALECTS;
 
@@ -164,6 +173,9 @@ public class AjJdbcManager implements AjDataSourceExecutor {
         dialects.put(AjDataSourceTypeEnum.ORACLE, new Oracle12cDialect());
         dialects.put(AjDataSourceTypeEnum.SAP_HANA, new PostgreDialect());
         dialects.put(AjDataSourceTypeEnum.SQL_SERVER, new SQLServerDialect());
+        dialects.put(AjDataSourceTypeEnum.KINGBASE, new PostgreDialect());
+        dialects.put(AjDataSourceTypeEnum.OPENGAUSS, new PostgreDialect());
+        dialects.put(AjDataSourceTypeEnum.DAMENG, new Oracle12cDialect());
         PAGE_DIALECTS = Collections.unmodifiableMap(dialects);
     }
 
@@ -449,7 +461,8 @@ public class AjJdbcManager implements AjDataSourceExecutor {
      * 与源的差异：
      * 1. 参数改为 PreparedStatement 绑定值，见 {@link AjSqlTemplate}
      * 2. 分页在 MySQL 之外增加 PostgreSQL、Oracle（参考 AJ-Report Pro 的数据库适配），用宿主 MyBatis Plus 的分页方言，
-     *    偏移量、条数是绑定值；Oracle 用 12c 起的 OFFSET FETCH（ROWNUM 写法会多出一列行号）。其余类型同源不支持分页
+     *    偏移量、条数是绑定值；Oracle 用 12c 起的 OFFSET FETCH（ROWNUM 写法会多出一列行号）。
+     *    人大金仓、openGauss 同 PostgreSQL，达梦同 Oracle，见 {@link #PAGE_DIALECTS}。其余类型同源不支持分页
      * 3. SAP HANA（上游 !65）：sap_hana 类型、或通用 jdbc 类型填 jdbc:sap: 连接串时，分页追加 LIMIT ? OFFSET ?。
      *    追加在原 SQL 末尾，不包子查询，SQL 里的 ORDER BY 保留；翻页结果稳定需要 SQL 自己按唯一键排序（HANA 不保证无排序时的顺序）
      * 4. SQL Server（上游 !97，2012 起）：OFFSET ? ROWS FETCH NEXT ? ROWS ONLY 追加在 SQL 末尾，语法上必须跟在顶层 ORDER BY 后面。
@@ -462,14 +475,15 @@ public class AjJdbcManager implements AjDataSourceExecutor {
      *    - 顶层 TOP（含 TOP (?)、PERCENT）、已自带 OFFSET FETCH：SQL Server 不允许 TOP 与 OFFSET 同层（错误 10741），
      *      改为包一层派生表 select * from (原查询) as gaeaPage order by 结果列 再分页。原查询的 TOP、OFFSET FETCH、ORDER BY
      *      原样保留在派生表里（有 TOP、OFFSET 时派生表允许 ORDER BY），外层按同一顺序：顶层 ORDER BY 的每一项换成结果里的列
-     *      （列名、别名、序号，见 AjSqlServerPageSql#outerOrderBy），换不成时报错，不猜排序；count 直接包原查询，
+     *      （列名、别名、序号，见 AjSqlServerPageSql#outerOrderBy），换不成时报错，不猜排序。名称先按大小写敏感对应；对不上时用
+     *      {@link #SQL_SERVER_CASE_INSENSITIVE_SQL} 查库的默认排序规则，不区分大小写时再按忽略大小写对应（上游跟进 UP-F16）；count 直接包原查询，
      *      不再追加 OFFSET 0 ROWS，总数即 TOP、OFFSET FETCH 限定后的行数。绑定值先后不变：原查询的 ? 在前，分页的 ? 在后
      *    - 边界：派生表要求列都有名且不重名，计算表达式需起别名（如 qty * price AS amount）；UNION 分支里的 TOP 不按上一条处理；
      *      OPTION、FOR XML、主查询以括号开头的 CTE、Druid 解析不了的 SQL（如 TOP … WITH TIES）不改写，
      *      由 WallFilter 或数据库报错；不分页时照常执行
      *
      * @param dataSourceId 数据源编号，连接池的键
-     * @param type         数据源类型，MySQL、PostgreSQL、Oracle、SAP HANA、SQL Server 支持分页
+     * @param type         数据源类型，MySQL、PostgreSQL、Oracle、SAP HANA、SQL Server、人大金仓、openGauss、达梦支持分页
      * @param config       已保存的连接配置，不校验必填项
      * @param query        取数请求：查询 SQL 含 ${参数}
      * @return 数据：带分页参数时 total 为总数
@@ -484,17 +498,18 @@ public class AjJdbcManager implements AjDataSourceExecutor {
         // 2. 带分页参数时：先查总数，再拼分页
         PageResult<JSONObject> result = PageResult.empty();
         if (query.containsPage()) {
-            // 同源 DataSourceServiceImpl#total：只有 MySQL 类型支持分页；这里另外支持 PostgreSQL、Oracle、SAP HANA、SQL Server，其他关系型数据源抛错
+            // 同源 DataSourceServiceImpl#total：只有 MySQL 类型支持分页；这里另外支持 PAGE_DIALECTS 里的类型，其他关系型数据源抛错
             AjDataSourceTypeEnum pageType = getPageType(type, connectionConfig.getJdbcUrl());
             if (pageType != AjDataSourceTypeEnum.MYSQL && !PAGE_DIALECTS.containsKey(pageType)) {
                 throw exception(AJ_DATA_SET_PAGE_NOT_SUPPORTED, type.getType());
             }
             PageParam page = query.buildPageParam(properties.getSql().getMaxRows());
-            // 换行隔开：语句末尾若是行注释，不会吞掉后面的 limit 或右括号；Oracle、HANA 的表别名前不写 as，
-            // HANA 的 count 列不起别名（按第一列读取总数）
-            String countPrefix = pageType == AjDataSourceTypeEnum.SAP_HANA ? "select count(1) from (" : "select count(1) as count from (";
+            // 换行隔开：语句末尾若是行注释，不会吞掉后面的 limit 或右括号；Oracle、HANA、达梦的表别名前不写 as，
+            // HANA、达梦的 count 列不起别名（按第一列读取总数）
+            boolean countAlias = pageType != AjDataSourceTypeEnum.SAP_HANA && pageType != AjDataSourceTypeEnum.DAMENG;
+            String countPrefix = countAlias ? "select count(1) as count from (" : "select count(1) from (";
             String countSuffix = pageType == AjDataSourceTypeEnum.ORACLE || pageType == AjDataSourceTypeEnum.SAP_HANA
-                    ? "\n) gaeaExecute" : "\n) as gaeaExecute";
+                    || pageType == AjDataSourceTypeEnum.DAMENG ? "\n) gaeaExecute" : "\n) as gaeaExecute";
             BoundSql countSql;
             if (pageType == AjDataSourceTypeEnum.SQL_SERVER) { // 见方法注释的 4；Druid 解析不了时按原 SQL
                 AjSqlServerPageSql pageSql = AjSqlServerPageSql.parse(sql.getSql());
@@ -504,7 +519,15 @@ public class AjJdbcManager implements AjDataSourceExecutor {
                 String with = pageSql != null ? pageSql.getWith() : "";
                 String body = pageSql != null ? pageSql.getQuery() : sql.getSql();
                 if (pageSql != null && pageSql.isLimited()) {
-                    // 已用 TOP、OFFSET FETCH 限定行数：包一层派生表，外层按同一顺序分页；count 直接包原查询
+                    // 已用 TOP、OFFSET FETCH 限定行数：包一层派生表，外层按同一顺序分页；count 直接包原查询。
+                    // 排序项按大小写敏感对应不上、忽略大小写能对应上（如 QA_ID 与 ORDER BY qa_id）时，查库确认不区分大小写再采用
+                    if (pageSql.getOuterOrderBy() == null) {
+                        AjSqlServerPageSql ignoreCase = AjSqlServerPageSql.parse(sql.getSql(), true);
+                        if (ignoreCase != null && ignoreCase.getOuterOrderBy() != null
+                                && isSqlServerCaseInsensitive(dataSourceId, connectionConfig)) {
+                            pageSql = ignoreCase;
+                        }
+                    }
                     if (pageSql.getOuterOrderBy() == null) {
                         throw exception(AJ_DATA_SET_PAGE_ORDER_NOT_COLUMN, type.getType());
                     }
@@ -519,15 +542,27 @@ public class AjJdbcManager implements AjDataSourceExecutor {
             } else {
                 countSql = AjSqlTemplate.wrap(sql, countPrefix, countSuffix);
             }
-            List<JSONObject> count = query(dataSourceId, connectionConfig, countSql);
+            List<JSONObject> count = query(dataSourceId, connectionConfig, countSql, null);
             result.setTotal(readCount(count));
             long offset = (page.getPageNo() - 1L) * page.getPageSize();
             sql = pageType == AjDataSourceTypeEnum.MYSQL ? AjSqlTemplate.wrap(sql, "", "\n limit " + offset + "," + page.getPageSize())
                     : AjSqlTemplate.paginate(sql, PAGE_DIALECTS.get(pageType), offset, page.getPageSize());
         }
-        // 3. 查询数据行
-        result.setList(query(dataSourceId, connectionConfig, sql));
+        // 3. 查询数据行；调用方要列名时（测试预览）一并写入结果集的列名，0 行时也有
+        result.setList(query(dataSourceId, connectionConfig, sql, query.getColumns()));
         return result;
+    }
+
+    /**
+     * SQL Server 库的默认排序规则是否不区分大小写：经同一连接池执行固定查询 {@link #SQL_SERVER_CASE_INSENSITIVE_SQL}，
+     * 按数据库返回的排序规则属性判断，不按排序规则名称推断；查不到（null）按区分大小写处理。
+     * SQL Server 按库的排序规则解析查询里的列名、别名
+     */
+    private boolean isSqlServerCaseInsensitive(Long dataSourceId, AjJdbcConnectionConfig config) {
+        BoundSql sql = AjSqlTemplate.parse(SQL_SERVER_CASE_INSENSITIVE_SQL, config.getJdbcUrl(),
+                Collections.emptyMap(), Collections.emptyMap(), Collections.emptySet());
+        List<JSONObject> rows = query(dataSourceId, config, sql, null);
+        return CollUtil.isNotEmpty(rows) && (rows.get(0).getIntValue("style") & 1) == 1;
     }
 
     /**
@@ -562,9 +597,10 @@ public class AjJdbcManager implements AjDataSourceExecutor {
      * @param dataSourceId 数据源编号，连接池的键
      * @param config       连接配置
      * @param boundSql     语句及绑定值，见 {@link AjSqlTemplate#parse}
+     * @param columns      不为 null 时，依次写入结果集元数据的列名（getColumnLabel），查询 0 行时也写入，见 {@link AjDataSourceQuery#getColumns()}
      * @return 结果，列名取 getColumnLabel
      */
-    public List<JSONObject> query(Long dataSourceId, AjJdbcConnectionConfig config, BoundSql boundSql) {
+    public List<JSONObject> query(Long dataSourceId, AjJdbcConnectionConfig config, BoundSql boundSql, List<String> columns) {
         // 1.1 读取查询限制：行数、超时、只读，未配置时为 0 或 false（同源）
         String url = buildJdbcUrl(config);
         int maxRows = properties.getSql().getMaxRows();
@@ -601,6 +637,9 @@ public class AjJdbcManager implements AjDataSourceExecutor {
                     statement.setMaxRows(maxRows + 1);
                 }
                 try (ResultSet rs = statement.executeQuery()) {
+                    if (columns != null) {
+                        columns.addAll(readColumns(rs.getMetaData()));
+                    }
                     return readRows(rs, maxRows);
                 } finally {
                     if (mysqlFamily && maxRows > 0) { // MySQL 驱动的 setMaxRows 会改会话的 SQL_SELECT_LIMIT，连接归还前复原
@@ -671,6 +710,18 @@ public class AjJdbcManager implements AjDataSourceExecutor {
             list.add(row);
         }
         return list;
+    }
+
+    /**
+     * 结果集的列名，按列的顺序，同 {@link #readRows} 的列名（getColumnLabel）；不读取数据行
+     */
+    static List<String> readColumns(ResultSetMetaData metaData) throws SQLException {
+        int columnCount = metaData.getColumnCount();
+        List<String> columns = new ArrayList<>(columnCount);
+        for (int i = 1; i <= columnCount; i++) {
+            columns.add(metaData.getColumnLabel(i));
+        }
+        return columns;
     }
 
     /**

@@ -127,6 +127,21 @@ public class AjSqlServerPageSqlTest extends BaseMockitoUnitTest {
                 {"SELECT TOP 3 [t].[item_id] AS a FROM t ORDER BY t.item_id", "[a]"},
                 {"SELECT TOP 3 item_id AS a, -item_id AS item_id FROM dbo.t ORDER BY t.item_id", "[a]"},
                 {"SELECT TOP 3 t.*, s.y FROM t JOIN s ON t.id = s.id ORDER BY t.id DESC", "[id] DESC"},
+                // 大小写：只认写法完全相同的；有 * 时名称原样交给数据库解析
+                {"SELECT TOP (3) -t.n AS [ID], t.n AS [id] FROM t ORDER BY [id] DESC", "[id] DESC"},
+                {"SELECT TOP (3) -t.n AS [ID], t.n AS [id] FROM t ORDER BY [ID] DESC", "[ID] DESC"},
+                {"SELECT TOP (3) t.[ID] AS [ID] FROM t ORDER BY [ID] DESC", "[ID] DESC"},
+                {"SELECT TOP 3 *, n AS Id FROM t ORDER BY id", "[id]"},
+                {"SELECT TOP 3 -t.n AS n, t.N AS a, t.n AS b FROM t ORDER BY t.n", "[b]"},
+                {"SELECT TOP 5 QTY * price AS a, qty * price AS b FROM t ORDER BY qty * price", "[b]"},
+                // 含 ? 的表达式不比较，写成投影别名可以
+                {"SELECT TOP (?) id * ? AS item_id FROM t ORDER BY item_id DESC", "[item_id] DESC"},
+                // 没有来源限定的原列名：FROM 只有一个来源时对到该来源限定的列，投影别名仍优先；多来源时只认没有来源限定的列
+                {"SELECT TOP (3) t.item_id AS item_id_copy FROM (SELECT 1 AS item_id UNION ALL SELECT 2) t"
+                        + " ORDER BY item_id DESC", "[item_id_copy] DESC"},
+                {"SELECT TOP 3 t.item_id AS copy, -t.item_id AS item_id FROM t ORDER BY item_id", "[item_id]"},
+                {"SELECT TOP 3 t.x AS a FROM dbo.t ORDER BY x", "[a]"},
+                {"SELECT TOP 3 x AS a FROM t JOIN s ON t.id = s.id ORDER BY x", "[a]"},
         };
         for (String[] c : qualified) {
             AjSqlServerPageSql qualifiedSql = AjSqlServerPageSql.parse(c[0]);
@@ -149,7 +164,25 @@ public class AjSqlServerPageSqlTest extends BaseMockitoUnitTest {
                 "SELECT TOP 3 s.x FROM t JOIN s ON t.id = s.id ORDER BY t.x",
                 "SELECT TOP 3 s.* FROM t JOIN s ON t.id = s.id ORDER BY t.x",
                 "SELECT TOP 3 x FROM t JOIN s ON t.id = s.id ORDER BY t.x",
-                "SELECT TOP 3 -t.x AS x FROM t ORDER BY t.x")) {
+                "SELECT TOP 3 -t.x AS x FROM t ORDER BY t.x",
+                "SELECT TOP 3 T.x AS a FROM t JOIN s T ON t.id = T.id ORDER BY t.x",
+                // 含 ? 的表达式：写法相同、绑定的值也可能不同
+                "SELECT TOP (3) id * ? AS item_id FROM t ORDER BY id * ? DESC",
+                // 大小写不同：不知道库的大小写规则、表结构，不把仅大小写不同的已投影列当作要排的列
+                // （大小写敏感的库里 [id] 是未投影的另一列，实库复现过错页）
+                "SELECT TOP (3) t.[ID] AS [ID] FROM (SELECT 1 AS [ID], 3 AS [id] UNION ALL SELECT 2, 2"
+                        + " UNION ALL SELECT 3, 1) t ORDER BY [id] DESC",
+                "SELECT TOP 3 n AS Total FROM t ORDER BY total",
+                "SELECT TOP 3 T.n AS a FROM t ORDER BY t.n",
+                "SELECT TOP 3 t.N AS a FROM t ORDER BY t.n",
+                "SELECT TOP 5 QTY * price AS amount FROM t ORDER BY qty * price",
+                "SELECT TOP 3 a AS Total, b AS TOTAL FROM t ORDER BY total",
+                // 原列名完全同名、但有仅大小写不同的投影别名：大小写不敏感的库按别名解析
+                "SELECT TOP 3 n AS ID, t.id AS z FROM t ORDER BY id",
+                "SELECT TOP 5 QTY * price AS a, Qty * price AS b FROM t ORDER BY qty * price",
+                // 多来源、UNION 时，不按没有来源限定的原列名猜来源
+                "SELECT TOP 3 t.x AS a FROM t JOIN s ON t.id = s.id ORDER BY x",
+                "SELECT t.x AS a FROM t UNION ALL SELECT y FROM u ORDER BY x OFFSET 1 ROWS")) {
             pageSql = AjSqlServerPageSql.parse(sql);
             assertNotNull(pageSql, sql);
             assertTrue(pageSql.isLimited(), sql);
@@ -166,6 +199,33 @@ public class AjSqlServerPageSqlTest extends BaseMockitoUnitTest {
             assertFalse(pageSql.isLimited(), sql);
             assertNull(pageSql.getOuterOrderBy(), sql);
         }
+    }
+
+    @Test
+    public void testParse_limitedCaseInsensitive() {
+        // 调用，并断言：库不区分大小写时，名称（结果列名、原列名、来源）忽略大小写对应，结果列按投影里的写法
+        String[][] cases = {
+                {"SELECT TOP (7) x.qa_id AS QA_ID FROM (SELECT 1 AS qa_id) x WHERE x.qa_id >= ? ORDER BY qa_id", "[QA_ID]"},
+                {"SELECT TOP 3 n AS Total FROM t ORDER BY total DESC", "[Total] DESC"},
+                {"SELECT TOP (3) t.[ID] AS [ID] FROM t ORDER BY [id] DESC", "[ID] DESC"},
+                {"SELECT TOP 3 n AS ID, t.id AS z FROM t ORDER BY id", "[ID]"}, // 投影别名优先
+                {"SELECT TOP 3 T.n AS a FROM t ORDER BY t.n", "[a]"},
+                {"SELECT TOP 3 t.N AS a FROM t ORDER BY t.n", "[a]"},
+                {"SELECT TOP 3 X AS a FROM dbo.t ORDER BY x", "[a]"},
+        };
+        for (String[] c : cases) {
+            assertNull(AjSqlServerPageSql.parse(c[0]).getOuterOrderBy(), c[0]); // 默认大小写敏感：照旧不对应
+            assertEquals(c[1], AjSqlServerPageSql.parse(c[0], true).getOuterOrderBy(), c[0]);
+        }
+        // 调用，并断言：忽略大小写也不放宽其余规则——同名的投影别名不抢有来源限定的列，表达式按写法，多来源不猜
+        for (String sql : Arrays.asList("SELECT TOP 3 -t.x AS X FROM t ORDER BY T.x",
+                "SELECT TOP 5 QTY * price AS amount FROM t ORDER BY qty * price",
+                "SELECT TOP 3 t.x AS a FROM t JOIN s ON t.id = s.id ORDER BY X",
+                "SELECT TOP 5 id FROM t ORDER BY NAME")) {
+            assertNull(AjSqlServerPageSql.parse(sql, true).getOuterOrderBy(), sql);
+        }
+        // 调用，并断言：写法完全相同的，两种方式结果一致
+        assertEquals("[id] DESC", AjSqlServerPageSql.parse("SELECT TOP 3 id FROM t ORDER BY id DESC", true).getOuterOrderBy());
     }
 
     @Test

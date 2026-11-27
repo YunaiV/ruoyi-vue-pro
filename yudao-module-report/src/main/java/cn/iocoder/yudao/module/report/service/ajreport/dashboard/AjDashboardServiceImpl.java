@@ -2,6 +2,8 @@ package cn.iocoder.yudao.module.report.service.ajreport.dashboard;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.compress.ZipWriter;
+import cn.hutool.core.convert.Convert;
+import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.io.IORuntimeException;
@@ -87,7 +89,8 @@ import static cn.iocoder.yudao.module.report.framework.ajreport.core.dashboard.A
  * 1. 保存、导入、导出前校验报表存在且类型是大屏
  *    为什么不对齐？源保存时不查报表，任意编码（包括不存在的、Excel 报表的）都能写入大屏数据
  * 2. 时间轴补全：数据为空、起止时间不合法、起点晚于终点时原样返回数据；
- *    匿名分享补全的点数超过 {@link #SHARE_MAX_TIMELINE_POINTS} 时原样返回数据，管理后台不限制，同源
+ *    匿名分享补全的点数超过 {@link #SHARE_MAX_TIMELINE_POINTS} 时原样返回数据，管理后台不限制，同源；
+ *    分钟颗粒度（源没有）管理后台也按该上限
  *    为什么不对齐？源取 data.get(0) 时数据为空抛下标越界，时间解析失败得到 null 后抛空指针；先加一步再比较终点，
  *    起点晚于终点、或起止在同一天（月、年）时永远比不到终点，死循环直到内存溢出。这里先比较再加；
  *    匿名分享的起止时间、颗粒度来自访问者，点数上限是公开链接的资源保护
@@ -116,6 +119,7 @@ public class AjDashboardServiceImpl implements AjDashboardService {
      * 匿名分享时间轴最多补全的点数，超过时原样返回数据；管理后台不限制，同源
      *
      * 匿名分享的起止时间、颗粒度来自访问者，保留上限作为公开链接的资源保护
+     * 分钟颗粒度（源没有）点数是按小时的 60 倍，管理后台也按这个上限，见 buildTimeLine
      */
     static final int SHARE_MAX_TIMELINE_POINTS = 10000;
     /**
@@ -316,7 +320,7 @@ public class AjDashboardServiceImpl implements AjDashboardService {
     /**
      * 按时间颗粒度补全时间轴，移植自源的 buildTimeLine：区间内缺少的时间点补一行，时间字段为该时间点，其余字段为 0
      *
-     * @param maxPoints 最多补全的点数，超过时原样返回数据；小于等于 0 表示不限制
+     * @param maxPoints 最多补全的点数，超过时原样返回数据；小于等于 0 表示不限制（分钟颗粒度除外，按 {@link #SHARE_MAX_TIMELINE_POINTS}）
      */
     List<Map<String, Object>> buildTimeLine(List<Map<String, Object>> data, AjDashboardChartReqVO reqVO, int maxPoints) {
         // 1.1 没有数据、图表属性、查询参数时不补全
@@ -344,6 +348,10 @@ public class AjDashboardServiceImpl implements AjDashboardService {
         }
         String field = timeProperty.getKey();
         AjDashboardTimeLineEnum timeLine = AjDashboardTimeLineEnum.of(timeProperty.getValue());
+        // 分钟颗粒度：管理后台也按匿名分享的点数上限，超过时原样返回数据；时、天、月、年仍同源不限制
+        if (timeLine == AjDashboardTimeLineEnum.MINUTE && maxPoints <= 0) {
+            maxPoints = SHARE_MAX_TIMELINE_POINTS;
+        }
 
         // 1.4 起点晚于终点（按颗粒度比较）时不补全：源会一直补全到内存溢出
         DateTimeFormatter dataFormatter = timeLine.getDataFormatter();
@@ -365,10 +373,14 @@ public class AjDashboardServiceImpl implements AjDashboardService {
         }
 
         // 3. 按时间点取数据行；数据里没有的时间点，按第一行的字段补一行
+        // 分钟颗粒度：数据里的时间常带秒（数据库 datetime/timestamp），先按分钟归桶，见 groupRowsByMinute
+        Map<String, List<Map<String, Object>>> minuteRows = timeLine == AjDashboardTimeLineEnum.MINUTE
+                ? groupRowsByMinute(data, field) : null;
         Map<String, Object> template = data.get(0);
         List<Map<String, Object>> result = new ArrayList<>();
         for (String point : points) {
-            List<Map<String, Object>> rows = filterList(data, row -> Objects.equals(StrUtil.toStringOrNull(row.get(field)), point));
+            List<Map<String, Object>> rows = minuteRows != null ? minuteRows.get(point)
+                    : filterList(data, row -> Objects.equals(StrUtil.toStringOrNull(row.get(field)), point));
             if (CollUtil.isNotEmpty(rows)) {
                 result.addAll(rows);
                 continue;
@@ -376,6 +388,27 @@ public class AjDashboardServiceImpl implements AjDashboardService {
             Map<String, Object> row = new LinkedHashMap<>();
             template.keySet().forEach(key -> row.put(key, key.equals(field) ? point : 0));
             result.add(row);
+        }
+        return result;
+    }
+
+    /**
+     * 分钟颗粒度：数据行按时间字段所在的分钟分组，行内时间字段改为该分钟（yyyy-MM-dd HH:mm，同补的时间点），其余字段不变；
+     * 同一分钟的多行都保留，按原顺序；时间认不出的行不参与（同其他颗粒度匹配不上的行）
+     *
+     * 时间可以是 Date（含 JDBC Timestamp）、LocalDateTime，或带秒、毫秒、ISO 格式的文本，由 hutool 的 Convert 转换（时区不换算，取字面时间）
+     */
+    private static Map<String, List<Map<String, Object>>> groupRowsByMinute(List<Map<String, Object>> data, String field) {
+        Map<String, List<Map<String, Object>>> result = new HashMap<>();
+        for (Map<String, Object> row : data) {
+            LocalDateTime time = Convert.toLocalDateTime(row.get(field), null);
+            if (time == null) {
+                continue;
+            }
+            String minute = time.format(DatePattern.NORM_DATETIME_MINUTE_FORMATTER);
+            Map<String, Object> copy = new LinkedHashMap<>(row);
+            copy.put(field, minute);
+            result.computeIfAbsent(minute, key -> new ArrayList<>()).add(copy);
         }
         return result;
     }

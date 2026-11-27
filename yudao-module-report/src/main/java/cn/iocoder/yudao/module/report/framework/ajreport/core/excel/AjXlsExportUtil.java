@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.report.framework.ajreport.core.excel;
 
 import cn.hutool.core.util.NumberUtil;
+import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
@@ -13,17 +14,23 @@ import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.ss.util.NumberToTextConverter;
 import org.apache.poi.ss.util.WorkbookUtil;
 import org.apache.poi.util.IOUtils;
+import org.apache.poi.util.Units;
 import org.apache.poi.xssf.usermodel.XSSFCellStyle;
+import org.apache.poi.xssf.usermodel.XSSFClientAnchor;
 import org.apache.poi.xssf.usermodel.XSSFColor;
 import org.apache.poi.xssf.usermodel.XSSFFont;
+import org.apache.poi.xssf.usermodel.XSSFPicture;
 import org.apache.poi.xssf.usermodel.XSSFRichTextString;
+import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.openxmlformats.schemas.drawingml.x2006.main.CTRelativeRect;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.*;
+import java.util.function.Function;
 
 import static cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjLuckysheetConstants.*;
 
@@ -50,6 +57,10 @@ import static cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjLuc
  * 7. 富文本（ct.s）在 v.v 缺省、为 null 或空白时写入全部段落拼成的文字，各段保留自己的字体；不改写单元格 JSON 的 v.v
  *    （源只在没有 v.v 键时取第一段文字，并写回 v.v）
  *    为什么不对齐？源丢掉后续段落；预览重算公式时会把截断的文字写进返回给前端的 JSON，公式（如 LEN）按截断的文字计算
+ * 8. xlsx 写入工作表插入的图片（源不写），位置、大小同预览；PDF 仍不画图片，见 {@link #writeImages}
+ *    为什么不对齐？预览能看到的图片导出后消失（上游跟进 UP-06）
+ * 9. 查看设置选了纸张方向时，各工作表写入 A4 页面设置，PDF 按同一方向画，见 {@link #applyPageSetup}
+ *    为什么不对齐？源导出没有页面设置，宽表无法按 A4 横向打印（上游跟进 UP-F03）；没选时同源
  *
  * @author 芋道源码
  */
@@ -73,6 +84,11 @@ public final class AjXlsExportUtil {
      * Excel 工作表名称的长度上限
      */
     private static final int MAX_SHEET_NAME_LENGTH = 31;
+    /**
+     * 预览（Luckysheet）的默认列宽、行高，单位：像素；工作表没有 defaultColWidth、defaultRowHeight 时使用，换算图片位置用
+     */
+    private static final int PREVIEW_DEFAULT_COLUMN_WIDTH = 73;
+    private static final int PREVIEW_DEFAULT_ROW_HEIGHT = 19;
     /**
      * 画 PDF 时单元格没有指定字号的默认字号；同 AJ-Report PDF 导出的 new Font(baseFont, 10)
      */
@@ -119,11 +135,24 @@ public final class AjXlsExportUtil {
      * @return xlsx 内容
      */
     public static byte[] toXlsxBytes(List<JSONObject> sheets) throws IOException {
+        return toXlsxBytes(sheets, null);
+    }
+
+    /**
+     * 把工作簿 JSON 写成 xlsx 字节
+     *
+     * @param sheets      工作表数组
+     * @param imageReader 读取图片地址（不是 data: 嵌入的图片）的内容，读不到返回 null；为 null 时只写嵌入的图片，见 {@link #writeImages}
+     * @return xlsx 内容
+     */
+    public static byte[] toXlsxBytes(List<JSONObject> sheets, Function<String, byte[]> imageReader) throws IOException {
         try (XSSFWorkbook workbook = buildWorkbook(sheets);
              ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             // 1. 按展开后的数据重算公式的缓存值
             evaluateFormulas(workbook);
-            // 2. 写出 xlsx
+            // 2. 写入插入的图片：只有 xlsx 需要，预览重算公式、PDF 不建图片
+            writeImages(workbook, sheets, imageReader);
+            // 3. 写出 xlsx
             workbook.write(out);
             return out.toByteArray();
         }
@@ -303,7 +332,54 @@ public final class AjXlsExportUtil {
             workbook.createSheet();
         }
         workbook.setForceFormulaRecalculation(true);
+        // 3. 页面设置：查看设置选了纸张方向时才写，见 applyPageSetup
+        Boolean landscape = getLandscape(sheets);
+        if (landscape != null) {
+            for (Sheet sheet : workbook) {
+                applyPageSetup(sheet, landscape);
+            }
+        }
         return workbook;
+    }
+
+    /**
+     * 查看设置，见 {@link AjLuckysheetConstants#KEY_VIEW_CONFIG}：取第一个带它的工作表上的
+     *
+     * @return 查看设置；没有时返回 null
+     */
+    public static JSONObject getViewConfig(List<JSONObject> sheets) {
+        if (sheets == null) {
+            return null;
+        }
+        for (JSONObject sheet : sheets) {
+            JSONObject config = sheet == null ? null : toJson(sheet.get(KEY_VIEW_CONFIG));
+            if (config != null) {
+                return config;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * @return 查看设置里的纸张方向是否横向；没有设置（或不是 portrait、landscape）时返回 null
+     */
+    private static Boolean getLandscape(List<JSONObject> sheets) {
+        JSONObject viewConfig = getViewConfig(sheets);
+        String orientation = viewConfig == null ? null : getString(viewConfig, "pageOrientation");
+        return "landscape".equals(orientation) ? Boolean.TRUE : "portrait".equals(orientation) ? Boolean.FALSE : null;
+    }
+
+    /**
+     * 页面设置（上游跟进 UP-F03）：A4、指定的纸张方向，宽度缩放到一页、高度按内容自动分页，同 PDF 导出占满页宽的版面。
+     * 只在查看设置选了纸张方向时调用；没选时不写页面设置，打印按 Excel 的默认值，同源
+     */
+    private static void applyPageSetup(Sheet sheet, boolean landscape) {
+        PrintSetup printSetup = sheet.getPrintSetup();
+        printSetup.setPaperSize(PrintSetup.A4_PAPERSIZE);
+        printSetup.setLandscape(landscape);
+        sheet.setFitToPage(true);
+        printSetup.setFitWidth((short) 1);
+        printSetup.setFitHeight((short) 0);
     }
 
     // ========== 工作表 ==========
@@ -982,7 +1058,243 @@ public final class AjXlsExportUtil {
         }
     }
 
+    // ========== 图片 ==========
+
+    /**
+     * 写入各工作表插入的图片（上游跟进 UP-06；源导出 xlsx、PDF 都不写图片，与预览不一致）。图片在工作表 JSON 的 images 里，
+     * 位置、大小是预览里的像素，与单元格的展开无关，预览也按这个像素位置显示
+     *
+     * 1. 来源：data: 嵌入的 base64（设计器插入、导入 xlsx 时 Luckysheet 的默认存法）直接解码；其他地址只交给 imageReader
+     *    （服务端传入宿主文件服务登记过的文件，见 AjDashboardImageUtils），这里不按地址发起任何下载。按文件头只认 PNG、JPEG、GIF
+     * 2. 位置：左上角按预览的列宽、行高（每格另加 1 像素网格线，隐藏的行列不占位，同 Luckysheet）换算成所在单元格及格内的比例，
+     *    再落到 xlsx 的列宽、行高上；大小按预览的像素原样换算，不随 xlsx 列宽、行高与预览的差别拉伸。
+     *    裁剪过的图片（crop 与 default 大小不同）按可见区域摆放，并写入裁剪比例，同 Luckysheet 的显示
+     * 3. 单张图片读不到、格式不支持或位置数据有误时跳过并记日志，不中断导出
+     *
+     * PDF 不画图片，同源与已验收的 PDF 版面
+     */
+    private static void writeImages(XSSFWorkbook workbook, List<JSONObject> sheets, Function<String, byte[]> imageReader) {
+        if (sheets == null) {
+            return;
+        }
+        // 第 i 个工作表 JSON 对应工作簿的第 i 个工作表，见 buildWorkbook
+        for (int i = 0; i < sheets.size() && i < workbook.getNumberOfSheets(); i++) {
+            JSONObject sheetObj = sheets.get(i);
+            JSONObject images = sheetObj == null ? null : toJson(sheetObj.get(KEY_IMAGES));
+            if (images == null || images.isEmpty()) {
+                continue;
+            }
+            XSSFSheet sheet = workbook.getSheetAt(i);
+            JSONObject config = sheetObj.get(KEY_CONFIG) instanceof Map ? sheetObj.getJSONObject(KEY_CONFIG) : new JSONObject();
+            PreviewAxis columns = new PreviewAxis(toJson(config.get("columnlen")), toJson(config.get("colhidden")),
+                    ObjectUtil.defaultIfNull(toInt(sheetObj.get("defaultColWidth")), PREVIEW_DEFAULT_COLUMN_WIDTH), MAX_COLUMN_INDEX);
+            PreviewAxis rows = new PreviewAxis(toJson(config.get("rowlen")), toJson(config.get("rowhidden")),
+                    ObjectUtil.defaultIfNull(toInt(sheetObj.get("defaultRowHeight")), PREVIEW_DEFAULT_ROW_HEIGHT), MAX_ROW_INDEX);
+            for (Map.Entry<String, Object> entry : images.entrySet()) {
+                try {
+                    writeImage(workbook, sheet, columns, rows, toJson(entry.getValue()), imageReader);
+                } catch (RuntimeException ex) {
+                    log.warn("[writeImages][工作表({}) 图片({}) 写入失败，已跳过：{}]", sheet.getSheetName(), entry.getKey(), ex.getMessage());
+                }
+            }
+        }
+    }
+
+    /**
+     * 写入一张图片，见 {@link #writeImages}；数据不完整、读不到或格式不支持时跳过
+     */
+    private static void writeImage(XSSFWorkbook workbook, XSSFSheet sheet, PreviewAxis columns, PreviewAxis rows,
+                                   JSONObject image, Function<String, byte[]> imageReader) {
+        // 1. 位置、大小：默认是整张图片；裁剪过时取可见区域，同 Luckysheet 的 getImgItemParam
+        JSONObject box = image == null ? null : toJson(image.get("default"));
+        JSONObject crop = image == null ? null : toJson(image.get("crop"));
+        Double left = box == null ? null : toDouble(box.get("left"));
+        Double top = box == null ? null : toDouble(box.get("top"));
+        Double width = box == null ? null : toDouble(box.get("width"));
+        Double height = box == null ? null : toDouble(box.get("height"));
+        if (left == null || top == null || width == null || height == null || width <= 0 || height <= 0) {
+            return;
+        }
+        double cropLeft = 0;
+        double cropTop = 0;
+        double visibleWidth = width;
+        double visibleHeight = height;
+        Double cropWidth = crop == null ? null : toDouble(crop.get("width"));
+        Double cropHeight = crop == null ? null : toDouble(crop.get("height"));
+        boolean cropped = cropWidth != null && cropHeight != null && cropWidth > 0 && cropHeight > 0
+                && (!cropWidth.equals(width) || !cropHeight.equals(height));
+        if (cropped) {
+            cropLeft = ObjectUtil.defaultIfNull(toDouble(crop.get("offsetLeft")), 0d);
+            cropTop = ObjectUtil.defaultIfNull(toDouble(crop.get("offsetTop")), 0d);
+            visibleWidth = cropWidth;
+            visibleHeight = cropHeight;
+        }
+        // 2. 图片内容：嵌入的直接解码，其他地址交给 imageReader；按文件头判断格式
+        byte[] content = readImage(image.getString("src"), imageReader);
+        int pictureType = content == null ? -1 : pictureType(content);
+        if (pictureType < 0) {
+            log.warn("[writeImage][工作表({}) 的图片读不到或格式不支持（只写 PNG、JPEG、GIF），已跳过]", sheet.getSheetName());
+            return;
+        }
+
+        // 3. 锚点：左上角落在预览的哪一格、格内比例，换算到 xlsx 的单元格；右下角按像素大小在 xlsx 的列宽、行高上走出
+        double x = Math.max(0, left + cropLeft);
+        double y = Math.max(0, top + cropTop);
+        int col1 = columns.indexOf(x);
+        int row1 = rows.indexOf(y);
+        long dx1 = Math.round(columns.fraction(x, col1) * columnWidthEmu(sheet, col1));
+        long dy1 = Math.round(rows.fraction(y, row1) * rowHeightEmu(sheet, row1));
+        long[] colEnd = walkColumns(sheet, col1, dx1 + Math.round(visibleWidth * Units.EMU_PER_PIXEL));
+        long[] rowEnd = walkRows(sheet, row1, dy1 + Math.round(visibleHeight * Units.EMU_PER_PIXEL));
+        XSSFClientAnchor anchor = new XSSFClientAnchor((int) dx1, (int) dy1, (int) colEnd[1], (int) rowEnd[1],
+                col1, row1, (int) colEnd[0], (int) rowEnd[0]);
+        XSSFPicture picture = sheet.createDrawingPatriarch().createPicture(anchor, workbook.addPicture(content, pictureType));
+        // 4. 裁剪比例：单位是 1/1000 个百分点，分别是左、上、右、下被裁掉的部分占原图的比例
+        if (cropped) {
+            CTRelativeRect rect = picture.getCTPicture().getBlipFill().addNewSrcRect();
+            rect.setL((int) Math.round(cropLeft / width * 100_000));
+            rect.setT((int) Math.round(cropTop / height * 100_000));
+            rect.setR((int) Math.round((width - cropLeft - visibleWidth) / width * 100_000));
+            rect.setB((int) Math.round((height - cropTop - visibleHeight) / height * 100_000));
+        }
+    }
+
+    /**
+     * 图片内容：data:...;base64, 嵌入的直接解码；其他地址交给 imageReader，没有时不读
+     *
+     * @return 内容；读不到返回 null
+     */
+    private static byte[] readImage(String src, Function<String, byte[]> imageReader) {
+        if (StrUtil.isBlank(src)) {
+            return null;
+        }
+        String text = src.trim();
+        if (StrUtil.startWithIgnoreCase(text, "data:")) {
+            int comma = text.indexOf(',');
+            if (comma < 0 || !StrUtil.endWithIgnoreCase(text.substring(0, comma), ";base64")) {
+                return null;
+            }
+            try {
+                return Base64.getMimeDecoder().decode(text.substring(comma + 1));
+            } catch (IllegalArgumentException ex) {
+                return null;
+            }
+        }
+        return imageReader == null ? null : imageReader.apply(text);
+    }
+
+    /**
+     * @return 按文件头判断的 POI 图片类型；不是 PNG、JPEG、GIF 时返回 -1
+     */
+    private static int pictureType(byte[] content) {
+        if (content.length >= 4 && (content[0] & 0xFF) == 0x89 && content[1] == 'P' && content[2] == 'N' && content[3] == 'G') {
+            return Workbook.PICTURE_TYPE_PNG;
+        }
+        if (content.length >= 3 && (content[0] & 0xFF) == 0xFF && (content[1] & 0xFF) == 0xD8 && (content[2] & 0xFF) == 0xFF) {
+            return Workbook.PICTURE_TYPE_JPEG;
+        }
+        if (content.length >= 4 && content[0] == 'G' && content[1] == 'I' && content[2] == 'F' && content[3] == '8') {
+            return XSSFWorkbook.PICTURE_TYPE_GIF;
+        }
+        return -1;
+    }
+
+    private static long columnWidthEmu(Sheet sheet, int col) {
+        return Math.round(sheet.getColumnWidthInPixels(col) * Units.EMU_PER_PIXEL);
+    }
+
+    private static long rowHeightEmu(Sheet sheet, int rowIndex) {
+        Row row = sheet.getRow(rowIndex);
+        float points = row != null ? row.getHeightInPoints() : sheet.getDefaultRowHeightInPoints();
+        return Math.round(points * Units.EMU_PER_POINT);
+    }
+
+    /**
+     * 从 col 列的起点向右走过 length（EMU），列宽为 0 的列跳过
+     *
+     * @return {结束列, 结束列内的偏移}
+     */
+    private static long[] walkColumns(Sheet sheet, int col, long length) {
+        while (col < MAX_COLUMN_INDEX && length > columnWidthEmu(sheet, col)) {
+            length -= columnWidthEmu(sheet, col);
+            col++;
+        }
+        return new long[]{col, length};
+    }
+
+    /**
+     * 从 row 行的起点向下走过 length（EMU）
+     *
+     * @return {结束行, 结束行内的偏移}
+     */
+    private static long[] walkRows(Sheet sheet, int row, long length) {
+        while (row < MAX_ROW_INDEX && length > rowHeightEmu(sheet, row)) {
+            length -= rowHeightEmu(sheet, row);
+            row++;
+        }
+        return new long[]{row, length};
+    }
+
+    /**
+     * 预览（Luckysheet）里一个方向上的格子尺寸：列宽或行高取 columnlen/rowlen，没有时取默认值（不是数字的 auto 等也按默认值），
+     * 每格另占 1 像素网格线；隐藏的行列（colhidden/rowhidden）不占位
+     */
+    @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
+    private static final class PreviewAxis {
+
+        private final JSONObject lengths;
+        private final JSONObject hidden;
+        private final int defaultLength;
+        private final int maxIndex;
+
+        /**
+         * @return 第 index 格占的像素（含网格线），隐藏时为 0
+         */
+        private int size(int index) {
+            String key = String.valueOf(index);
+            if (hidden != null && hidden.get(key) != null) {
+                return 0;
+            }
+            Object length = lengths == null ? null : lengths.get(key);
+            Integer value = length instanceof Number ? toInt(length) : null;
+            return (value != null && value >= 0 ? value : defaultLength) + 1;
+        }
+
+        /**
+         * @return 像素位置所在的格子
+         */
+        private int indexOf(double position) {
+            int index = 0;
+            double start = 0;
+            while (index < maxIndex && start + size(index) <= position) {
+                start += size(index);
+                index++;
+            }
+            return index;
+        }
+
+        /**
+         * @return 像素位置在第 index 格里的比例，0 ~ 1
+         */
+        private double fraction(double position, int index) {
+            double start = 0;
+            for (int i = 0; i < index; i++) {
+                start += size(i);
+            }
+            int size = size(index);
+            return size <= 0 ? 0 : Math.min(1, Math.max(0, (position - start) / size));
+        }
+
+    }
+
     // ========== 取值工具 ==========
+
+    /**
+     * 转小数：只认数字，其他返回 null
+     */
+    private static Double toDouble(Object value) {
+        return value instanceof Number ? ((Number) value).doubleValue() : null;
+    }
 
     /**
      * @return 颜色的 RGB 值；无法解析返回 -1。支持 #rgb、#rrggbb、#aarrggbb、rrggbb、rgb(r, g, b)、rgba(r, g, b, a)

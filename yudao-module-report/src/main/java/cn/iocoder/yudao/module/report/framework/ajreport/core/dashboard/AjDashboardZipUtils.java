@@ -111,7 +111,7 @@ public final class AjDashboardZipUtils {
     /**
      * 安全解包：只读取预期的条目，不按条目名落盘（图片落到调用方给的临时目录下自己生成的文件名）
      *
-     * 限制：条目数 ≤ 500、单个条目解压后 ≤ 20 MB、总解压 ≤ 100 MB；拒绝绝对路径和含 .. 的条目名；
+     * 限制：条目数 ≤ 500、单个条目解压后 ≤ 20 MB、总解压 ≤ 100 MB（所有条目，含目录条目、忽略项）；拒绝绝对路径和含 .. 的条目名；
      * 只接受 dashboard.json、dataset.json 和 image 目录下的 png、jpg、jpeg、gif、bmp、webp
      *
      * @param in     ZIP 内容
@@ -131,7 +131,9 @@ public final class AjDashboardZipUtils {
                 }
                 String name = entry.getName();
                 validateEntryName(name);
+                // 目录条目不保留；正常没有内容，带了内容时同忽略项读完丢弃，字节同样计入单条、总量上限（上游跟进 UP-24）
                 if (entry.isDirectory()) {
+                    total = copyLimited(zip, NullOutputStream.NULL_OUTPUT_STREAM, total, name);
                     continue;
                 }
                 Kind kind = classify(name);

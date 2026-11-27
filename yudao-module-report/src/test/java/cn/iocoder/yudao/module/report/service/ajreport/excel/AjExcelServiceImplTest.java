@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.report.service.ajreport.excel;
 
+import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.framework.common.biz.system.dict.dto.DictDataRespDTO;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.enums.UserTypeEnum;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
@@ -40,6 +42,7 @@ import cn.iocoder.yudao.module.report.service.ajreport.excel.bo.AjExcelExportBO;
 import cn.iocoder.yudao.module.report.service.ajreport.report.AjReportServiceImpl;
 import cn.iocoder.yudao.module.report.service.ajreport.share.AjShareAccessServiceImpl;
 import cn.iocoder.yudao.module.report.service.ajreport.share.AjShareServiceImpl;
+import cn.iocoder.yudao.module.system.api.dict.DictDataApi;
 import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import com.alibaba.fastjson.JSON;
@@ -173,6 +176,8 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
     @MockitoBean
     private AjDataSetService dataSetService;
+    @MockitoBean
+    private DictDataApi dictDataApi;
 
     @AfterEach
     public void tearDown() {
@@ -447,30 +452,60 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testSaveExcel_contentOverTextLimit_rejectedWithClearErrorCode() {
+    public void testSaveExcel_contentOverColumnLimit_rejectedWithClearErrorCode() {
         // mock 数据：登记报表
         insertReport(REPORT_CODE, "excel");
+        int limit = AjExcelServiceImpl.CONTENT_MAX_BYTES;
+        assertEquals(16_777_215, limit, "content 列为 mediumtext（上游跟进 UP-08）");
 
-        // 恰好 65535 字节（ASCII）可以保存
+        // 恰好到上限（ASCII）可以保存
         String prefix = "[{\"name\":\"";
         String suffix = "\"}]";
-        String atLimit = prefix + String.join("", Collections.nCopies(65535 - prefix.length() - suffix.length(), "x")) + suffix;
-        assertEquals(65535, atLimit.getBytes(StandardCharsets.UTF_8).length);
+        String atLimit = prefix + StrUtil.repeat('x', limit - prefix.length() - suffix.length()) + suffix;
+        assertEquals(limit, atLimit.getBytes(StandardCharsets.UTF_8).length);
         assertDoesNotThrow(() -> excelService.saveExcel(saveReq(REPORT_CODE, codes("a"), "{}", atLimit)));
         assertEquals(atLimit, excelMapper.selectByReportCode(REPORT_CODE).getContent());
 
         // 超过 1 字节：明确的错误码
-        String over = prefix + String.join("", Collections.nCopies(65535 - prefix.length() - suffix.length() + 1, "x")) + suffix;
-        assertEquals(65536, over.getBytes(StandardCharsets.UTF_8).length);
+        String over = prefix + StrUtil.repeat('x', limit - prefix.length() - suffix.length() + 1) + suffix;
         assertServiceException(() -> excelService.saveExcel(saveReq(REPORT_CODE, codes("a"), "{}", over, 0)),
-                AJ_EXCEL_JSON_TOO_LARGE, 65536, 65535);
+                AJ_EXCEL_JSON_TOO_LARGE, limit + 1, limit);
         // 字符数不到上限，但 UTF-8 字节数超限（中文 3 字节）：按字节判断
-        String chinese = prefix + String.join("", Collections.nCopies(21846, "中")) + suffix;
-        assertTrue(chinese.length() < 65535);
+        String chinese = prefix + StrUtil.repeat('中', limit / 3 + 1) + suffix;
+        assertTrue(chinese.length() < limit);
         assertServiceException(() -> excelService.saveExcel(saveReq(REPORT_CODE, codes("a"), "{}", chinese, 0)),
-                AJ_EXCEL_JSON_TOO_LARGE, chinese.getBytes(StandardCharsets.UTF_8).length, 65535);
+                AJ_EXCEL_JSON_TOO_LARGE, chinese.getBytes(StandardCharsets.UTF_8).length, limit);
         // 已保存的内容没有被截断或覆盖
         assertEquals(atLimit, excelMapper.selectByReportCode(REPORT_CODE).getContent());
+    }
+
+    @Test
+    public void testSaveExcel_largeStyledTemplate_overOldTextLimit_savedAndPreviewed() {
+        // mock 数据：登记报表；600 行 × 5 列带样式的单元格，内容超过原 text 列的 65535 字节（上游跟进 UP-08）
+        insertReport(REPORT_CODE, "excel");
+        StringBuilder cells = new StringBuilder();
+        for (int r = 0; r < 600; r++) {
+            for (int c = 0; c < 5; c++) {
+                if (cells.length() > 0) {
+                    cells.append(',');
+                }
+                cells.append("{\"r\":").append(r).append(",\"c\":").append(c).append(",\"v\":{\"v\":\"单元格").append(r).append('-').append(c)
+                        .append("\",\"m\":\"单元格").append(r).append('-').append(c)
+                        .append("\",\"bg\":\"#d9e1f2\",\"fc\":\"#1f4e79\",\"bl\":1,\"fs\":11,\"ht\":0,\"vt\":0,\"ct\":{\"fa\":\"@\",\"t\":\"s\"}}}");
+            }
+        }
+        String content = "[{\"name\":\"大样式\",\"config\":{\"columnlen\":{\"0\":120}},\"celldata\":[" + cells + "]}]";
+        assertTrue(content.getBytes(StandardCharsets.UTF_8).length > 65535);
+
+        // 调用：保存、读回、预览
+        assertEquals(0, excelService.saveExcel(saveReq(REPORT_CODE, codes(), "{}", content)));
+        assertEquals(content, excelMapper.selectByReportCode(REPORT_CODE).getContent(), "完整回显，不截断");
+        Map<String, JSONObject> preview = cells(excelService.previewExcel(previewReq(REPORT_CODE, null)));
+
+        // 断言：全部单元格及样式都在
+        assertEquals(3000, preview.size());
+        assertEquals("单元格599-4", value(preview, 599, 4));
+        assertEquals("#d9e1f2", preview.get("599,4").getJSONObject("v").getString("bg"));
     }
 
     @Test
@@ -870,7 +905,8 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
     }
 
     /**
-     * 公式模板：A2 是金额占位符（向下展开），C1 合计、C2 计数是带设计器旧结果的公式，不在展开的列上，范围固定为 A2:A20
+     * 公式模板：A2 是金额占位符（向下展开），C1 合计、C2 计数是带设计器旧结果的公式，不在展开的列上，范围是模板里的 A2:A20，
+     * 展开后随 A 列扩展的行数延伸（上游跟进 UP-30）
      */
     private static final String FORMULA_JSON = "[{\"name\":\"公式\",\"celldata\":["
             + "{\"r\":0,\"c\":0,\"v\":{\"v\":\"金额\",\"m\":\"金额\"}},"
@@ -893,8 +929,8 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
         AjPdfSystemFontFinder finder = requireSystemFont();
         excelService.setFontFinder(finder);
 
-        // 同一个显式查询参数下，后台、匿名预览与 xlsx、PDF 显示同一个结果；行数变化后结果跟着变
-        String[][] cases = {{"2024", "4,110.75", "3"}, {"2025", "100.00", "1"}};
+        // 同一个显式查询参数下，后台、匿名预览与 xlsx、PDF 显示同一个结果；行数变化后结果跟着变，区间随展开延伸
+        String[][] cases = {{"2024", "4,110.75", "3", "=SUM(A2:A22)"}, {"2025", "100.00", "1", "=SUM(A2:A20)"}};
         for (String[] item : cases) {
             String setParam = "{\"sales\":{\"year\":\"" + item[0] + "\"}}";
             // 调用：后台、匿名预览
@@ -904,7 +940,7 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
             assertEquals(item[1], admin.get("0,2").getJSONObject("v").getString("m"), item[0]);
             assertEquals(item[2], admin.get("1,2").getJSONObject("v").getString("m"), item[0]);
             assertEquals("n", admin.get("1,2").getJSONObject("v").getJSONObject("ct").getString("t"));
-            assertEquals("=SUM(A2:A20)", admin.get("0,2").getJSONObject("v").getString("f"));
+            assertEquals(item[3], admin.get("0,2").getJSONObject("v").getString("f"));
             assertEquals(admin.toString(), share.toString());
 
             // 调用：同一个查询参数导出 xlsx；断言：缓存值显示与预览一致
@@ -1452,6 +1488,183 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
         }
     }
 
+    // ========== 上游跟进：数值与公式扩行、查看设置、图片 ==========
+
+    /**
+     * 合计模板：A2 是金额占位符（没有设置格式），A3 按模板位置写 SUM(A2:A2)；B3 引用 A3 的两倍
+     */
+    private static final String SUM_JSON = "[{\"name\":\"合计\",\"celldata\":["
+            + "{\"r\":0,\"c\":0,\"v\":{\"v\":\"金额\",\"m\":\"金额\"}},"
+            + "{\"r\":1,\"c\":0,\"v\":{\"v\":\"#{sales.amount}\",\"m\":\"#{sales.amount}\",\"ct\":{\"fa\":\"General\",\"t\":\"g\"}}},"
+            + "{\"r\":2,\"c\":0,\"v\":{\"v\":0,\"m\":\"0\",\"f\":\"=SUM(A2:A2)\",\"ct\":{\"fa\":\"#,##0.00\",\"t\":\"n\"}}},"
+            + "{\"r\":2,\"c\":1,\"v\":{\"v\":0,\"m\":\"0\",\"f\":\"=A3*2\",\"ct\":{\"fa\":\"General\",\"t\":\"n\"}}}"
+            + "]}]";
+
+    @Test
+    public void testPreviewAndExport_numericFieldsAndSumFollowExpandedRows() throws IOException {
+        // mock 数据：保存合计模板；数据集按 JDBC 的数值类型返回 3 行（上游跟进 UP-30）
+        insertReport(REPORT_CODE, "excel");
+        excelService.saveExcel(saveReq(REPORT_CODE, codes("sales"), "{}", SUM_JSON));
+        when(dataSetService.getDataSetDataPage(eq("sales"), any())).thenReturn(new PageResult<>(Arrays.asList(
+                row("amount", new java.math.BigDecimal("1234.5")), row("amount", 2000), row("amount", new java.math.BigDecimal("876.25"))), 0L));
+        AjPdfSystemFontFinder finder = requireSystemFont();
+        excelService.setFontFinder(finder);
+
+        // 调用：预览
+        Map<String, JSONObject> preview = cells(excelService.previewExcel(previewReq(REPORT_CODE, null)));
+        // 断言：展开的金额是数值；合计下移到 A5，区间延伸为 A2:A4，结果按数值求和；
+        // B 列没有扩展，B3 留在原位（同 AJ 按列扩展），它引用的 A3 改写为合计的新位置 A5
+        assertEquals(1234.5, ((Number) preview.get("1,0").getJSONObject("v").get("v")).doubleValue());
+        assertEquals("n", preview.get("1,0").getJSONObject("v").getJSONObject("ct").getString("t"));
+        assertEquals("=SUM(A2:A4)", preview.get("4,0").getJSONObject("v").getString("f"));
+        assertEquals("4,110.75", preview.get("4,0").getJSONObject("v").getString("m"));
+        assertEquals("=A5*2", preview.get("2,1").getJSONObject("v").getString("f"));
+        assertEquals("8221.5", preview.get("2,1").getJSONObject("v").getString("m"));
+        assertFalse(preview.containsKey("4,1"));
+
+        // 调用：导出 xlsx；断言：金额是数值单元格，合计的公式与缓存值同预览
+        AjExcelReqVO reqVO = previewReq(REPORT_CODE, null);
+        reqVO.setExportType("gaea_template_excel");
+        try (XSSFWorkbook wb = readXlsx(excelService.exportExcel(reqVO))) {
+            Sheet sheet = wb.getSheetAt(0);
+            assertEquals(CellType.NUMERIC, sheet.getRow(2).getCell(0).getCellType());
+            assertEquals(2000, sheet.getRow(2).getCell(0).getNumericCellValue(), 0.0001);
+            assertEquals("SUM(A2:A4)", sheet.getRow(4).getCell(0).getCellFormula());
+            assertEquals(4110.75, sheet.getRow(4).getCell(0).getNumericCellValue(), 0.0001);
+        }
+        // 调用：导出 PDF；断言：文本含同一个合计
+        reqVO.setExportType("gaea_template_pdf");
+        try (PDDocument pdf = Loader.loadPDF(excelService.exportExcel(reqVO).getContent())) {
+            String text = new PDFTextStripper().getText(pdf);
+            assertTrue(text.contains("4,110.75"), text);
+            assertTrue(text.contains("8221.5"), text);
+        }
+    }
+
+    @Test
+    public void testPreviewAndExport_largeIntegersAreNumbersInSum_highPrecisionStaysText() throws IOException {
+        // mock 数据：保存合计模板；数据集返回 DECIMAL(20) 的 ±10^19（超出 long、Excel 能准确表示）与 20 位有效数字的数（上游跟进 UP-30）
+        insertReport(REPORT_CODE, "excel");
+        excelService.saveExcel(saveReq(REPORT_CODE, codes("sales"), "{}", SUM_JSON));
+        when(dataSetService.getDataSetDataPage(eq("sales"), any())).thenReturn(new PageResult<>(Arrays.asList(
+                row("amount", new java.math.BigDecimal("10000000000000000000")),
+                row("amount", new java.math.BigInteger("-10000000000000000000")),
+                row("amount", new java.math.BigDecimal("10000000000000000000")),
+                row("amount", new java.math.BigDecimal("10000000000000000001"))), 0L));
+
+        // 调用：预览
+        Map<String, JSONObject> preview = cells(excelService.previewExcel(previewReq(REPORT_CODE, null)));
+        // 断言：±10^19 是数值，没有溢出成负数；20 位有效数字的保持原值文本；合计区间 A2:A5，只合计数值
+        assertEquals(1e19, ((Number) preview.get("1,0").getJSONObject("v").get("v")).doubleValue());
+        assertEquals(-1e19, ((Number) preview.get("2,0").getJSONObject("v").get("v")).doubleValue());
+        assertEquals("10000000000000000001", preview.get("4,0").getJSONObject("v").get("v"));
+        assertEquals("=SUM(A2:A5)", preview.get("5,0").getJSONObject("v").getString("f"));
+        assertEquals("10,000,000,000,000,000,000.00", preview.get("5,0").getJSONObject("v").getString("m"));
+
+        // 调用：导出 xlsx；断言：±10^19 是数值单元格，SUM 计入它们；20 位有效数字是文本单元格，SUM 不计入
+        AjExcelReqVO reqVO = previewReq(REPORT_CODE, null);
+        reqVO.setExportType("gaea_template_excel");
+        try (XSSFWorkbook wb = readXlsx(excelService.exportExcel(reqVO))) {
+            Sheet sheet = wb.getSheetAt(0);
+            assertEquals(CellType.NUMERIC, sheet.getRow(1).getCell(0).getCellType());
+            assertEquals(1e19, sheet.getRow(1).getCell(0).getNumericCellValue());
+            assertEquals(-1e19, sheet.getRow(2).getCell(0).getNumericCellValue());
+            assertEquals(CellType.STRING, sheet.getRow(4).getCell(0).getCellType());
+            assertEquals("10000000000000000001", sheet.getRow(4).getCell(0).getStringCellValue());
+            assertEquals("SUM(A2:A5)", sheet.getRow(5).getCell(0).getCellFormula());
+            assertEquals(1e19, sheet.getRow(5).getCell(0).getNumericCellValue());
+            wb.getCreationHelper().createFormulaEvaluator().evaluateAll();
+            assertEquals(1e19, sheet.getRow(5).getCell(0).getNumericCellValue());
+        }
+    }
+
+    /**
+     * 带查看设置的模板：年份参数用字典下拉，类型参数用固定选项
+     */
+    private static final String VIEW_CONFIG_JSON = "[{\"name\":\"设置\",\"ajViewConfig\":{\"hideHeaders\":true,\"params\":{\"sales\":{"
+            + "\"year\":{\"label\":\"年份\",\"type\":\"select\",\"dictType\":\"report_year\"},"
+            + "\"kind\":{\"label\":\"类型\",\"type\":\"select\",\"multiple\":true,\"options\":[{\"label\":\"甲\",\"value\":\"a\"}]}}}},"
+            + "\"celldata\":[{\"r\":0,\"c\":0,\"v\":{\"v\":\"#{sales.amount}\"}}]}]";
+
+    private static JSONObject viewParams(String content) {
+        return JSON.parseArray(content).getJSONObject(0).getJSONObject("ajViewConfig").getJSONObject("params").getJSONObject("sales");
+    }
+
+    @Test
+    public void testPreviewExcel_viewConfigDictOptions_fromHostDict_adminAndShare() {
+        // mock 数据：保存带查看设置的模板（上游跟进 UP-F01）
+        insertReport(REPORT_CODE, "excel");
+        excelService.saveExcel(saveReq(REPORT_CODE, codes("sales"), "{\"sales\":{\"year\":\"2024\",\"kind\":\"a\"}}", VIEW_CONFIG_JSON));
+        mockSales();
+        // mock 方法：字典有开启、停用各一条
+        DictDataRespDTO enabled = new DictDataRespDTO().setLabel("2024 年").setValue("2024").setStatus(CommonStatusEnum.ENABLE.getStatus());
+        DictDataRespDTO disabled = new DictDataRespDTO().setLabel("2023 年").setValue("2023").setStatus(CommonStatusEnum.DISABLE.getStatus());
+        when(dictDataApi.getDictDataList(eq("report_year"))).thenReturn(Arrays.asList(enabled, disabled));
+
+        // 调用：后台、匿名预览
+        AjExcelRespVO admin = excelService.previewExcel(previewReq(REPORT_CODE, null));
+        AjExcelRespVO share = excelService.previewExcelForShare(REPORT_CODE, null);
+
+        // 断言：字典参数填入开启的字典数据，固定选项不变，其他设置原样返回；后台、匿名一致
+        JSONObject params = viewParams(admin.getContent());
+        assertEquals("[{\"label\":\"2024 年\",\"value\":\"2024\"}]", params.getJSONObject("year").getJSONArray("options").toJSONString());
+        assertEquals("[{\"label\":\"甲\",\"value\":\"a\"}]", params.getJSONObject("kind").getJSONArray("options").toJSONString());
+        assertTrue(JSON.parseArray(admin.getContent()).getJSONObject(0).getJSONObject("ajViewConfig").getBooleanValue("hideHeaders"));
+        assertEquals(params, viewParams(share.getContent()));
+        assertEquals("{\"sales\":{\"year\":\"2024\",\"kind\":\"a\"}}", admin.getSetParam());
+        // 断言：保存的模板不变（字典选项只在返回给查看器的内容里）
+        assertEquals(VIEW_CONFIG_JSON, excelMapper.selectByReportCode(REPORT_CODE).getContent());
+    }
+
+    @Test
+    public void testPreviewExcel_viewConfigDictReadFailed_previewStillWorks() {
+        // mock 数据：保存带查看设置的模板；字典读取失败
+        insertReport(REPORT_CODE, "excel");
+        excelService.saveExcel(saveReq(REPORT_CODE, codes("sales"), "{}", VIEW_CONFIG_JSON));
+        mockSales();
+        when(dictDataApi.getDictDataList(eq("report_year"))).thenThrow(new IllegalStateException("字典服务不可用"));
+
+        // 调用
+        AjExcelRespVO preview = excelService.previewExcel(previewReq(REPORT_CODE, null));
+
+        // 断言：预览照常展开，字典参数不填选项（查看器按文本框显示）
+        assertEquals("1234.5", value(cells(preview), 0, 0));
+        assertFalse(viewParams(preview.getContent()).getJSONObject("year").containsKey("options"));
+    }
+
+    @Test
+    public void testExportExcel_insertedImageInXlsx_pdfUnchanged() throws IOException {
+        // mock 数据：保存销售报表并插入一张嵌入的图片（上游跟进 UP-06），另一张是外部地址（不读取）
+        insertReport(REPORT_CODE, "excel");
+        java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(8, 8, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(image, "png", png);
+        String images = ",\"images\":{\"img1\":{\"type\":\"3\",\"src\":\"data:image/png;base64,"
+                + Base64.getEncoder().encodeToString(png.toByteArray()) + "\",\"default\":{\"left\":0,\"top\":120,\"width\":8,\"height\":8}},"
+                + "\"img2\":{\"type\":\"3\",\"src\":\"http://127.0.0.1:1/x.png\",\"default\":{\"left\":0,\"top\":0,\"width\":8,\"height\":8}}}";
+        String content = SALES_JSON.substring(0, SALES_JSON.length() - 2) + images + "}]";
+        excelService.saveExcel(saveReq(REPORT_CODE, codes("sales"), SET_PARAM, content));
+        mockSales();
+        AjExcelReqVO reqVO = previewReq(REPORT_CODE, null);
+        reqVO.setExportType("gaea_template_excel");
+
+        // 调用：导出 xlsx
+        try (XSSFWorkbook wb = readXlsx(excelService.exportExcel(reqVO))) {
+            // 断言：嵌入的图片写在第 7 行（top 120 = 6 × 20），外部地址不是宿主文件，跳过；单元格内容照常
+            List<org.apache.poi.xssf.usermodel.XSSFShape> shapes = wb.getSheetAt(0).getDrawingPatriarch().getShapes();
+            assertEquals(1, shapes.size());
+            assertEquals(6, ((org.apache.poi.xssf.usermodel.XSSFPicture) shapes.get(0)).getClientAnchor().getRow1());
+            assertEquals("张三", wb.getSheetAt(0).getRow(2).getCell(1).getStringCellValue());
+        }
+        // 调用、断言：PDF 照常导出（不画图片，版面同已验收的 PDF）
+        AjPdfSystemFontFinder finder = requireSystemFont();
+        excelService.setFontFinder(finder);
+        reqVO.setExportType("gaea_template_pdf");
+        try (PDDocument pdf = Loader.loadPDF(excelService.exportExcel(reqVO).getContent())) {
+            assertTrue(new PDFTextStripper().getText(pdf).contains("张三"));
+        }
+    }
+
     // ========== PDF 字体、样例 ==========
 
     private static AjPdfSystemFontFinder requireSystemFont() {
@@ -1539,6 +1752,8 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
         private PermissionApi permissionApi;
         @MockitoBean
         private AjDataSourceService dataSourceService;
+        @MockitoBean
+        private DictDataApi dictDataApi;
 
         @BeforeEach
         public void setUp() throws SQLException {
@@ -1680,11 +1895,45 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
                 Sheet sheet = workbook.getSheetAt(0);
                 assertEquals("张三", sheet.getRow(0).getCell(0).getStringCellValue());
                 assertEquals("王五", sheet.getRow(2).getCell(0).getStringCellValue());
+                // JDBC 的整数列写成数值单元格（上游跟进 UP-30）
+                assertEquals(CellType.NUMERIC, sheet.getRow(0).getCell(1).getCellType());
+                assertEquals(300, sheet.getRow(0).getCell(1).getNumericCellValue(), 0.0001);
             }
             // 调用，并断言异常
             // 注入参数在导出链路同样被 JS 校验拦截
             assertServiceException(() -> controller.exportExcel(token,
                     excelReq("{\"sales\":{\"yr\":\"x\"}}", "gaea_template_excel"), new MockHttpServletResponse()), AJ_DATA_SET_PARAM_VERIFY_FAILED);
+        }
+
+        @Test
+        public void testPreview_dottedColumnLabelFromJdbc() {
+            // mock 数据：SQL 的列标签本身带点号（上游跟进 UP-05），另一列是普通别名；模板按 #{数据集.带点号的列名} 引用
+            AjDataSetSaveReqVO.Param param = new AjDataSetSaveReqVO.Param();
+            param.setName("yr").setDescription("年份").setType("string").setSampleValue("2024").setRequired(true);
+            AjDataSetSaveReqVO reqVO = new AjDataSetSaveReqVO();
+            reqVO.setCode("sales_dot").setName("sales_dot").setType("sql").setSourceCode(SOURCE_CODE)
+                    .setStatus(CommonStatusEnum.ENABLE.getStatus())
+                    .setQuery("select name as `t.name`, amount as amt from biz_sales where yr = '${yr}' order by amount desc")
+                    .setParams(new ArrayList<>(Collections.singletonList(param)));
+            dataSetService.createDataSet(reqVO);
+            createExcelShare("xls_dot", "sales_dot", "share_dot", null);
+            AjExcelDO excel = excelMapper.selectByReportCode("xls_dot");
+            excelMapper.updateById(excel.setContent("[{\"name\":\"s\",\"celldata\":[{\"r\":0,\"c\":0,\"v\":{\"v\":\"#{sales_dot.t.name}\"}},"
+                    + "{\"r\":0,\"c\":1,\"v\":{\"v\":\"#{sales_dot.amt}\"}}]}]"));
+            String token = verify("share_dot", null);
+
+            // 调用
+            AjShareExcelRespVO preview = controller.previewExcel(token, excelReq("{\"sales_dot\":{\"yr\":\"2024\"}}", null)).getData();
+
+            // 断言：带点号的列标签取到值，普通别名照常；整数列是数值（预览 JSON 解析后的 Java 类型不固定，按值断言；
+            // 导出 xlsx 的单元格类型见 testExport_xlsxContainsQueriedRows）
+            assertEquals(java.util.Arrays.asList("张三", "李四", "王五"), column(preview, 0));
+            assertEquals(java.util.Arrays.asList("300", "200", "100"), column(preview, 1));
+            JSONObject amount = JSON.parseArray(preview.getContent()).getJSONObject(0).getJSONArray("celldata").stream()
+                    .map(o -> (JSONObject) o).filter(cell -> cell.getIntValue("r") == 0 && cell.getIntValue("c") == 1)
+                    .findFirst().orElseThrow(IllegalStateException::new);
+            assertTrue(amount.getJSONObject("v").get("v") instanceof Number);
+            assertEquals(300, amount.getJSONObject("v").getIntValue("v"));
         }
 
         @Test

@@ -52,6 +52,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.zip.ZipEntry;
@@ -608,6 +609,85 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         // 断言
         assertEquals(Arrays.asList("2024-01-01 00", "2024-01-01 01", "2024-01-01 02"), column(hours, "day"));
         assertEquals(Arrays.asList(0, 9, 0), column(hours, "cnt"));
+    }
+
+    @Test
+    public void testGetChartDataList_timeLineByMinute() {
+        // mock 方法：只有 23:59 有数据
+        mockData("t1", row("day", "2024-01-01 23:59", "cnt", 4));
+        // 调用：按分钟补全，跨天
+        List<Map<String, Object>> minutes = dashboardService.getChartDataList(
+                timeLineReq("xAxis-minute", "2024-01-01 23:58:30", "2024-01-02 00:01:10"));
+        // 断言：秒数不参与，跨天连续
+        assertEquals(Arrays.asList("2024-01-01 23:58", "2024-01-01 23:59", "2024-01-02 00:00", "2024-01-02 00:01"),
+                column(minutes, "day"));
+        assertEquals(Arrays.asList(0, 4, 0, 0), column(minutes, "cnt"));
+
+        // 调用：匿名分享时按分钟补全超过点数上限，原样返回
+        List<Map<String, Object>> share = dashboardService.getChartDataListForShare(
+                timeLineReq("xAxis-minute", "2024-01-01 00:00:00", "2024-01-08 00:00:00"));
+        // 断言
+        assertEquals(1, share.size());
+    }
+
+    @Test
+    public void testGetChartDataList_timeLineMinuteBudget() {
+        // mock 方法
+        mockData("t1", row("day", "2024-01-01 00:00", "cnt", 1));
+        // 调用：管理后台按分钟补全，恰好 10000 个点（00:00 起 9999 分钟后为 01-07 22:39），照常补全
+        List<Map<String, Object>> full = dashboardService.getChartDataList(
+                timeLineReq("xAxis-minute", "2024-01-01 00:00:00", "2024-01-07 22:39:59"));
+        // 断言
+        assertEquals(AjDashboardServiceImpl.SHARE_MAX_TIMELINE_POINTS, full.size());
+        assertEquals("2024-01-07 22:39", full.get(full.size() - 1).get("day"));
+
+        // 调用：多一个点（10001），超过点数上限，原样返回实际取数
+        List<Map<String, Object>> over = dashboardService.getChartDataList(
+                timeLineReq("xAxis-minute", "2024-01-01 00:00:00", "2024-01-07 22:40:00"));
+        // 断言
+        assertEquals(1, over.size());
+        assertEquals("2024-01-01 00:00", over.get(0).get("day"));
+
+        // 调用：按天补全超过 10000 个点（1990-01-01 到 2024-01-01），管理后台仍同源不限制
+        mockData("t1", row("day", "2000-01-01", "cnt", 1));
+        List<Map<String, Object>> days = dashboardService.getChartDataList(
+                timeLineReq("xAxis-day", "1990-01-01 00:00:00", "2024-01-01 00:00:00"));
+        // 断言：34 年 12418 天，加终点
+        assertEquals(12419, days.size());
+    }
+
+    @Test
+    public void testGetChartDataList_timeLineMinuteWithSeconds() {
+        // mock 方法：数据库 datetime 取出的 Timestamp、带秒文本、ISO 文本、已是分钟的文本；同一分钟两行；一行时间认不出
+        mockData("t1",
+                row("day", Timestamp.valueOf("2024-01-01 10:00:59"), "cnt", 1, "region", "华东"),
+                row("day", "2024-01-01 10:00:05", "cnt", 2, "region", "华南"),
+                row("day", "2024-01-01 10:02:30.0", "cnt", 3, "region", "华北"),
+                row("day", "2024-01-01T10:03:00+08:00", "cnt", 4, "region", "西南"),
+                row("day", "2024-01-01 10:04", "cnt", 5, "region", "东北"),
+                row("day", "无效时间", "cnt", 9, "region", "坏数据"));
+        // 调用：按分钟补全 10:00 到 10:05
+        List<Map<String, Object>> data = dashboardService.getChartDataList(
+                timeLineReq("xAxis-minute", "2024-01-01 10:00:00", "2024-01-01 10:05:00"));
+
+        // 断言：按分钟归桶，时间字段输出为分钟（同补的点），同一分钟两行都保留、其余字段不变；认不出的行不参与
+        assertEquals(Arrays.asList("2024-01-01 10:00", "2024-01-01 10:00", "2024-01-01 10:01", "2024-01-01 10:02",
+                "2024-01-01 10:03", "2024-01-01 10:04", "2024-01-01 10:05"), column(data, "day"));
+        assertEquals(Arrays.asList(1, 2, 0, 3, 4, 5, 0), column(data, "cnt"));
+        assertEquals(Arrays.asList("华东", "华南", 0, "华北", "西南", "东北", 0), column(data, "region"));
+
+        // 调用：超过点数上限时原样返回实际取数（时间字段不改）
+        List<Map<String, Object>> over = dashboardService.getChartDataList(
+                timeLineReq("xAxis-minute", "2024-01-01 00:00:00", "2024-01-08 00:00:00"));
+        // 断言
+        assertEquals(6, over.size());
+        assertEquals("2024-01-01 10:00:05", over.get(1).get("day"));
+
+        // 调用：其他颗粒度不变，仍按时间字段原值精确匹配（带秒的行匹配不上按天的点）
+        List<Map<String, Object>> days = dashboardService.getChartDataList(
+                timeLineReq("xAxis-day", "2024-01-01 00:00:00", "2024-01-01 00:00:00"));
+        // 断言
+        assertEquals(Collections.singletonList(0), column(days, "cnt"));
     }
 
     @Test

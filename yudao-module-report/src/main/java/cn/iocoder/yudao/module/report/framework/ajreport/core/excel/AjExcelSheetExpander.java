@@ -3,15 +3,31 @@ package cn.iocoder.yudao.module.report.framework.ajreport.core.excel;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.AjDataSetService;
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
+import org.apache.poi.ss.formula.FormulaParser;
+import org.apache.poi.ss.formula.FormulaRenderer;
+import org.apache.poi.ss.formula.FormulaType;
+import org.apache.poi.ss.formula.ptg.AreaPtgBase;
+import org.apache.poi.ss.formula.ptg.Ptg;
+import org.apache.poi.ss.formula.ptg.Pxg;
+import org.apache.poi.ss.formula.ptg.Pxg3D;
+import org.apache.poi.ss.formula.ptg.RefPtgBase;
+import org.apache.poi.ss.usermodel.DataFormatter;
+import org.apache.poi.ss.util.NumberToTextConverter;
+import org.apache.poi.xssf.usermodel.XSSFEvaluationWorkbook;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
+import java.io.IOException;
+import java.math.BigDecimal;
 import java.util.*;
 import java.util.function.Predicate;
+import java.util.regex.Pattern;
 
 import static cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjLuckysheetConstants.*;
 
@@ -42,6 +58,12 @@ import static cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjLuc
  *    否则不输出，同没有值的被覆盖格（起始格是动态、自动扩展的，或两列扩展的行数不同，区域形状无法确定）
  *    为什么不对齐？源把它只有 r、c 的 mc 登记到 config.merge，覆盖起始格的合并定义（丢掉 rs、cs），合并区域失效；
  *    源按本格所在列下移，与起始格所在列扩展的行数不同时，隐藏值落在合并区域外，可能覆盖其他单元格
+ * 5. 单元格只有一个占位符、字段值是数值时写成数值（v 为数字、ct.t 为 n、m 按格式显示），见 {@link #putNumber}
+ *    为什么不对齐？源一律写成文本，预览、导出的公式对它求和为 0（上游跟进 UP-30）
+ * 6. 展开后按各列扩展的行数改写公式引用（含跨工作表引用），见 {@link #shiftFormulas}
+ *    为什么不对齐？源原样保留公式，引用仍指向模板里的位置，合计算到错误的区间（上游跟进 UP-30）
+ * 7. 占位符按第一个点号切分数据集编码与字段，见 {@link #parseRef}
+ *    为什么不对齐？源按全部点号切分，字段名带点号时取不到值（上游跟进 UP-05）
  *
  * @author 芋道源码
  */
@@ -56,6 +78,14 @@ public class AjExcelSheetExpander {
      * 数据集占位符的结束标记
      */
     private static final String PLACEHOLDER_END = "}";
+    /**
+     * 纯数字文本：数值格式的单元格按数值写入，同导出 xlsx（AjXlsExportUtil#toNumber）
+     */
+    private static final Pattern NUMBER_TEXT = Pattern.compile("-?\\d+(\\.\\d+)?");
+    /**
+     * xlsx 的最大行下标（从 0 开始）：公式引用改写后不超过它
+     */
+    private static final int MAX_ROW_INDEX = 1_048_575;
 
     /**
      * 数据集服务，按数据集编码取数
@@ -79,9 +109,23 @@ public class AjExcelSheetExpander {
      * 当前工作表已按静态合并输出的起始格：key 为原位置 "r,c"，value 为输出后的 mc（行号已下移）；每个工作表开始时清空
      */
     private final Map<String, JSONObject> staticMergeStarts = new HashMap<>();
+    /**
+     * 各工作表每一列的扩展记录，改写公式引用用，见 {@link #shiftFormulas}：下标同工作表的顺序（不按名称：名称可能重复、
+     * 为空，引用时大小写也可能不同），value 为「列号 -> (原行号 -> 扩展记录)」，只记扩展行数有变化的单元格；
+     * 扩展记录为 {此单元格之前本列已扩展的行数, 之后, 模板里纵向占的行数（合并的 rs）, 展开后实际占到的最后一行}
+     */
+    private final List<Map<Integer, TreeMap<Integer, int[]>>> sheetRowShifts = new ArrayList<>();
+    private static final int SHIFT_BEFORE = 0;
+    private static final int SHIFT_AFTER = 1;
+    private static final int SHIFT_SPAN = 2;
+    private static final int SHIFT_LAST_ROW = 3;
+    /**
+     * 数值单元格的显示文本，同导出 xlsx、PDF 的格式化（Locale.CHINA）
+     */
+    private final DataFormatter numberFormatter = new DataFormatter(Locale.CHINA);
 
     /**
-     * 展开全部工作表（原地修改）
+     * 展开全部工作表（原地修改），再按各列扩展的行数改写公式引用
      *
      * @param sheets 工作簿 JSON 的工作表数组
      */
@@ -89,22 +133,27 @@ public class AjExcelSheetExpander {
         if (sheets == null) {
             return;
         }
+        sheetRowShifts.clear();
         for (JSONObject sheet : sheets) {
-            expandSheet(sheet);
+            sheetRowShifts.add(expandSheet(sheet));
         }
+        shiftFormulas(sheets);
     }
 
     // ========== 单个工作表 ==========
 
     /**
      * 展开一个工作表：按 celldata 的顺序逐个展开单元格，重建 celldata 与 config.merge
+     *
+     * @return 各列的扩展记录，见 {@link #sheetRowShifts}
      */
     @SuppressWarnings("unchecked")
-    private void expandSheet(JSONObject sheet) {
+    private Map<Integer, TreeMap<Integer, int[]>> expandSheet(JSONObject sheet) {
+        Map<Integer, TreeMap<Integer, int[]>> rowShifts = new HashMap<>();
         // 1.1 清空 data 值，以 celldata 为准
         sheet.remove(KEY_DATA);
         if (!(sheet.get(KEY_CELL_DATA) instanceof List)) {
-            return;
+            return rowShifts;
         }
         List<JSONObject> cellData = new ArrayList<>();
         for (Object item : (List<?>) sheet.get(KEY_CELL_DATA)) {
@@ -136,19 +185,38 @@ public class AjExcelSheetExpander {
             merge.clear();
         }
 
-        // 3. 逐个展开单元格；缺少行号、列号的单元格丢弃
+        // 3. 逐个展开单元格；缺少行号、列号的单元格丢弃；记下改变了本列扩展行数的单元格，改写公式引用用
         Map<Integer, Integer> colAddCntMap = new HashMap<>(); // 每一列已经动态扩展的行数
         staticMergeStarts.clear();
         for (JSONObject cellObj : cellData) {
-            if (cellObj.getInteger(KEY_ROW) == null || cellObj.getInteger(KEY_COLUMN) == null) {
+            Integer r = cellObj.getInteger(KEY_ROW);
+            Integer c = cellObj.getInteger(KEY_COLUMN);
+            if (r == null || c == null) {
                 continue;
             }
+            int before = colAddCntMap.getOrDefault(c, 0);
+            int outputStart = output.size();
             expandCell(cellObj, cellObj.toJSONString(), colAddCntMap, merge, output, cellDataMap);
+            int after = colAddCntMap.getOrDefault(c, 0);
+            if (after != before) {
+                // 展开后实际占到的最后一行：本次输出的单元格（含合并的 rs）最靠下的一行；合并缩短时不会小于第一行
+                int lastRow = r + before;
+                for (int i = outputStart; i < output.size(); i++) {
+                    JSONObject added = output.getJSONObject(i);
+                    JSONObject mc = added.get(KEY_VALUE) instanceof Map ? added.getJSONObject(KEY_VALUE).getJSONObject(KEY_MERGE_CELL) : null;
+                    lastRow = Math.max(lastRow, added.getIntValue(KEY_ROW) + Math.max(getInt(mc, KEY_ROW_SPAN, 1), 1) - 1);
+                }
+                JSONObject templateValue = cellObj.get(KEY_VALUE) instanceof Map ? cellObj.getJSONObject(KEY_VALUE) : null;
+                JSONObject templateMc = templateValue == null ? null : templateValue.getJSONObject(KEY_MERGE_CELL);
+                int span = Math.max(getInt(templateMc, KEY_ROW_SPAN, 1), 1);
+                rowShifts.computeIfAbsent(c, k -> new TreeMap<>()).put(r, new int[]{before, after, span, lastRow});
+            }
         }
         // 4. 原来没有 config.merge：展开出了合并单元格才加上（源在这种情况下抛 NPE），否则保持没有，同源
         if (mergeMissing && !merge.isEmpty()) {
             config.put(KEY_MERGE, merge);
         }
+        return rowShifts;
     }
 
     /**
@@ -207,9 +275,10 @@ public class AjExcelSheetExpander {
             return;
         }
 
-        // 2. 每行数据一个新单元格：占位符替换成字段值，空值替换成空串
+        // 2. 每行数据一个新单元格：占位符替换成字段值，空值替换成空串；单元格只有占位符、字段值是数值时写成数值，见 putNumber
         String placeholder = ref.placeholder();
         for (int j = 0; j < rows.size(); j++) {
+            Object rawValue = rows.get(j) == null ? null : rows.get(j).get(ref.fieldLabel);
             String fieldValue = rows.get(j) == null ? null : rows.get(j).getString(ref.fieldLabel);
             if (isBlank(fieldValue)) {
                 fieldValue = "";
@@ -219,8 +288,10 @@ public class AjExcelSheetExpander {
             JSONObject addCell = JSON.parseObject(cellStr);
             addCell.put(KEY_ROW, cnt + r + j);
             addCell.put(KEY_COLUMN, c);
-            addCell.getJSONObject(KEY_VALUE).put(KEY_VALUE, replace);
-            addCell.getJSONObject(KEY_VALUE).put(KEY_DISPLAY, replace);
+            if (!text.equals(placeholder) || !putNumber(addCell.getJSONObject(KEY_VALUE), rawValue)) {
+                addCell.getJSONObject(KEY_VALUE).put(KEY_VALUE, replace);
+                addCell.getJSONObject(KEY_VALUE).put(KEY_DISPLAY, replace);
+            }
             // 3. 记录此列扩展的行数
             JSONObject cellMc = addCell.getJSONObject(KEY_VALUE).getJSONObject(KEY_MERGE_CELL);
             if (cellMc != null) {
@@ -237,6 +308,71 @@ public class AjExcelSheetExpander {
             }
             output.add(addCell);
         }
+    }
+
+    /**
+     * 把数值字段写成数值单元格（上游跟进 UP-30）：v 为数字，m 按单元格的格式 ct.fa 显示（同导出 xlsx、PDF），ct.t 改为 n。
+     * 只处理两种值：数据集返回的数字（JDBC 的数值列等）；模板把单元格设成数值格式（ct.t 为 n）时的纯数字文本（同导出 xlsx）。
+     * 其他文本（含 007 这样的前导零）、文本格式（ct.t 为 s）及日期等格式的单元格不处理；
+     * xlsx 存不准的数保持文本、显示原值：去掉末尾的 0 后超过 15 位有效数字（如 10000000000000000001），
+     * 以及 double 表示不了的极大、极小数（Infinity、下溢为 0）或转成 double 后值变了的数。
+     * 超出 long 但 Excel 能准确表示的整数（如 DECIMAL(20) 的 ±10^19，只有 1 位有效数字）存成 double，可参与 SUM
+     *
+     * 与源的差异：源一律写成文本，类型沿用模板，预览的公式按文本计算（SUM 为 0），导出 xlsx 也是文本
+     *
+     * @param v        新单元格的值对象
+     * @param rawValue 字段的原始值
+     * @return 是否已写成数值；否则调用方按文本写入
+     */
+    private boolean putNumber(JSONObject v, Object rawValue) {
+        // 1. 单元格格式：没有格式、常规或数值才写成数值
+        JSONObject ct = v.get(KEY_CELL_TYPE) instanceof Map ? v.getJSONObject(KEY_CELL_TYPE) : null;
+        String t = ct == null ? null : ct.getString("t");
+        if (t != null && !ObjectUtils.equalsAny(t, "g", "n", "u")) {
+            return false;
+        }
+        // 2. 取数值：数字，或数值格式下的纯数字文本；最多 15 位有效数字，double 能准确表示（不溢出、不下溢、往返值不变）
+        BigDecimal number = null;
+        try {
+            if (rawValue instanceof Number) {
+                number = new BigDecimal(rawValue.toString());
+            } else if ("n".equals(t) && rawValue instanceof String && NUMBER_TEXT.matcher(((String) rawValue).trim()).matches()) {
+                number = new BigDecimal(((String) rawValue).trim());
+            }
+        } catch (NumberFormatException ex) { // NaN、Infinity
+            return false;
+        }
+        if (number == null) {
+            return false;
+        }
+        BigDecimal stripped = number.stripTrailingZeros();
+        if (stripped.precision() > 15) {
+            return false;
+        }
+        double value = number.doubleValue();
+        if (Double.isInfinite(value) || BigDecimal.valueOf(value).compareTo(number) != 0) {
+            return false;
+        }
+        // 3. 写入：整数在 long 范围内存成整数，超出 long 的存成 double（不溢出成负数）；显示文本按格式 ct.fa（没有或常规时同 Excel 的常规显示）
+        String fa = ct == null ? null : ct.getString("fa");
+        Object cellValue = value;
+        if (number.signum() == 0 || stripped.scale() <= 0) {
+            try {
+                cellValue = number.longValueExact();
+            } catch (ArithmeticException ex) {
+                cellValue = value;
+            }
+        }
+        v.put(KEY_VALUE, cellValue);
+        v.put(KEY_DISPLAY, StrUtil.isEmpty(fa) || "General".equalsIgnoreCase(fa) ? NumberToTextConverter.toText(value)
+                : numberFormatter.formatRawCellContents(value, -1, fa));
+        if (ct == null) {
+            ct = new JSONObject();
+            ct.put("fa", "General");
+            v.put(KEY_CELL_TYPE, ct);
+        }
+        ct.put("t", "n");
+        return true;
     }
 
     // ========== 静态单元格 ==========
@@ -406,6 +542,181 @@ public class AjExcelSheetExpander {
         return rightCells;
     }
 
+    // ========== 公式引用 ==========
+
+    /**
+     * 按各列扩展的行数改写公式的引用（上游跟进 UP-30），在全部工作表展开之后执行；跨工作表的引用按被引用工作表的扩展改写：
+     * 1. 引用的单元格在扩展单元格的下方：行号跟着下移，与单元格展开后的实际位置一致；扩展单元格上方、没有扩展的列不变
+     * 2. 区域引用：起始行取起始格的新位置；结束行落在扩展的单元格上时延伸到展开后实际占到的最后一行，如 B2 展开 10 行后
+     *    SUM(B2:B2) 改为 SUM(B2:B11)、SUM(B2:B3) 改为 SUM(B2:B12)；跨多列的区域取各列中最早的起始行、最晚的结束行。
+     *    引用落在扩展单元格模板里的合并范围内（含自动扩展的合并缩短、变长）时，起始取展开后的第一行、结束取实际的最后一行，
+     *    不会出现负的、倒序的行号；改写后仍倒序或越界时整个公式不改写
+     * 3. 单格引用扩展单元格本身时指向展开后的第一行；整列引用（A:A）、引用其他工作簿或多个工作表的不变；
+     *    跨工作表的引用按工作表名称找被引用的工作表（不区分大小写，同 Excel），扩展记录按工作表的顺序取，名称重复或为空的工作表互不影响
+     * 4. 改写后的区域会包含公式单元格自身时（模板里就引用到自身，是按展开后的位置手写的旧公式，如合计行写 SUM(C3:C5)），整个公式不改写，
+     *    保持旧模板的结果；跨多列的区域取外接矩形后包含自身时同样不改写
+     * 公式无法解析（POI 不支持的写法、引用不存在的工作表等）时原样保留，重算时按 AjXlsExportUtil 的规则显示；引用没有变化的公式文本不变。
+     * 公式单元格自身的位置已在展开时下移；Luckysheet 的计算链 calcChain 记的是公式单元格的位置，同步改行号
+     *
+     * 与源的差异：源原样保留公式，展开后引用仍指向模板里的位置，合计等公式算到错误的区间
+     */
+    private void shiftFormulas(List<JSONObject> sheets) {
+        // 1. 没有任何列扩展时不改
+        if (sheetRowShifts.stream().allMatch(Map::isEmpty)) {
+            return;
+        }
+        // 2. 解析公式用的工作簿：按工作表名称建空工作表，供跨工作表的引用解析；名称不合法或重名时换成占位名称，引用它的公式无法解析、原样保留
+        try (XSSFWorkbook workbook = new XSSFWorkbook()) {
+            for (int i = 0; i < sheets.size(); i++) {
+                String name = StrUtil.toStringOrNull(sheets.get(i).get(KEY_NAME));
+                try {
+                    workbook.createSheet(name);
+                } catch (RuntimeException ex) {
+                    workbook.createSheet("aj_sheet_" + i);
+                }
+            }
+            XSSFEvaluationWorkbook evaluationWorkbook = XSSFEvaluationWorkbook.create(workbook);
+            // 3. 逐个工作表改写公式单元格的 f、计算链的行号
+            for (int i = 0; i < sheets.size(); i++) {
+                JSONObject sheet = sheets.get(i);
+                if (sheet.get(KEY_CELL_DATA) instanceof List) {
+                    for (Object item : (List<?>) sheet.get(KEY_CELL_DATA)) {
+                        JSONObject cell = item instanceof JSONObject ? (JSONObject) item : null;
+                        JSONObject v = cell != null && cell.get(KEY_VALUE) instanceof JSONObject ? cell.getJSONObject(KEY_VALUE) : null;
+                        String formula = v == null || !(v.get(KEY_FORMULA) instanceof String) ? null : v.getString(KEY_FORMULA);
+                        String shifted = StrUtil.isEmpty(formula) ? null : shiftFormula(evaluationWorkbook, i, formula,
+                                cell.getIntValue(KEY_ROW), cell.getIntValue(KEY_COLUMN));
+                        if (shifted != null) {
+                            v.put(KEY_FORMULA, shifted);
+                        }
+                    }
+                }
+                shiftCalcChain(sheet, sheetRowShifts.get(i));
+            }
+        } catch (IOException ex) {
+            // 内存工作簿的 close 不会抛出
+            throw new IllegalStateException(ex);
+        }
+    }
+
+    /**
+     * 改写一个公式的引用，规则见 {@link #shiftFormulas}
+     *
+     * @param row    公式单元格展开后的行号
+     * @param column 公式单元格的列号
+     * @return 改写后的公式（带 =）；无法解析、引用没有变化或改写后会引用到自身时返回 null
+     */
+    private String shiftFormula(XSSFEvaluationWorkbook workbook, int sheetIndex, String formula, int row, int column) {
+        // 1. 解析
+        Ptg[] ptgs;
+        try {
+            ptgs = FormulaParser.parse(formula.startsWith("=") ? formula.substring(1) : formula, workbook, FormulaType.CELL, sheetIndex);
+        } catch (RuntimeException ex) {
+            return null;
+        }
+        // 2. 逐个改写单格引用、区域引用
+        boolean changed = false;
+        for (Ptg ptg : ptgs) {
+            if (!(ptg instanceof RefPtgBase) && !(ptg instanceof AreaPtgBase)) {
+                continue;
+            }
+            // 引用的工作表：带工作表名的取它，引用其他工作簿或多个工作表的不改
+            if (ptg instanceof Pxg && (((Pxg) ptg).getExternalWorkbookNumber() > 0
+                    || (ptg instanceof Pxg3D && ((Pxg3D) ptg).getLastSheetName() != null))) {
+                continue;
+            }
+            int targetSheet = ptg instanceof Pxg ? workbook.getSheetIndex(((Pxg) ptg).getSheetName()) : sheetIndex;
+            Map<Integer, TreeMap<Integer, int[]>> shifts = targetSheet < 0 || targetSheet >= sheetRowShifts.size()
+                    ? null : sheetRowShifts.get(targetSheet);
+            if (shifts == null || shifts.isEmpty()) {
+                continue;
+            }
+            if (ptg instanceof RefPtgBase) {
+                RefPtgBase ref = (RefPtgBase) ptg;
+                int newRow = mapRow(shifts, ref.getColumn(), ref.getRow(), false);
+                if (newRow != ref.getRow()) {
+                    ref.setRow(newRow);
+                    changed = true;
+                }
+                continue;
+            }
+            AreaPtgBase area = (AreaPtgBase) ptg;
+            if (area.getFirstRow() == 0 && area.getLastRow() >= MAX_ROW_INDEX) { // 整列引用
+                continue;
+            }
+            // 区域：各列中最早的起始行、最晚的结束行；区域里有没扩展的列时，原行号也参与比较
+            int firstRow = Integer.MAX_VALUE;
+            int lastRow = Integer.MIN_VALUE;
+            int shiftedColumns = 0;
+            for (Integer shiftedColumn : shifts.keySet()) {
+                if (shiftedColumn >= area.getFirstColumn() && shiftedColumn <= area.getLastColumn()) {
+                    firstRow = Math.min(firstRow, mapRow(shifts, shiftedColumn, area.getFirstRow(), false));
+                    lastRow = Math.max(lastRow, mapRow(shifts, shiftedColumn, area.getLastRow(), true));
+                    shiftedColumns++;
+                }
+            }
+            if (shiftedColumns < area.getLastColumn() - area.getFirstColumn() + 1) {
+                firstRow = Math.min(firstRow, area.getFirstRow());
+                lastRow = Math.max(lastRow, area.getLastRow());
+            }
+            // 改写后包含公式单元格自身：按展开后的位置手写的旧公式，整个公式不改写，见 shiftFormulas 的规则 4
+            if (firstRow < 0 || firstRow > lastRow) { // 倒序、越界：不改写，见 shiftFormulas 的规则 2
+                return null;
+            }
+            if (targetSheet == sheetIndex && row >= firstRow && row <= lastRow
+                    && column >= area.getFirstColumn() && column <= area.getLastColumn()) {
+                return null;
+            }
+            if (firstRow != area.getFirstRow() || lastRow != area.getLastRow()) {
+                area.setFirstRow(firstRow);
+                area.setLastRow(lastRow);
+                changed = true;
+            }
+        }
+        // 3. 有变化时重新生成公式文本
+        return changed ? "=" + FormulaRenderer.toFormulaString(workbook, ptgs) : null;
+    }
+
+    /**
+     * 计算链里公式单元格的行号，按本列扩展的行数下移，同公式单元格自身展开后的位置
+     */
+    private static void shiftCalcChain(JSONObject sheet, Map<Integer, TreeMap<Integer, int[]>> shifts) {
+        if (shifts == null || shifts.isEmpty() || !(sheet.get(KEY_CALC_CHAIN) instanceof List)) {
+            return;
+        }
+        for (Object item : (List<?>) sheet.get(KEY_CALC_CHAIN)) {
+            if (!(item instanceof JSONObject)) {
+                continue;
+            }
+            JSONObject chain = (JSONObject) item;
+            Integer r = chain.getInteger(KEY_ROW);
+            Integer c = chain.getInteger(KEY_COLUMN);
+            if (r != null && c != null) {
+                chain.put(KEY_ROW, mapRow(shifts, c, r, false));
+            }
+        }
+    }
+
+    /**
+     * 模板里 (row, column) 在展开后的行号：本列在它上方扩展的行数累计下移；它落在扩展的单元格（含模板里该单元格合并的范围）上时，
+     * end 为 false 取展开后的第一行，为 true 取展开后实际占到的最后一行
+     */
+    private static int mapRow(Map<Integer, TreeMap<Integer, int[]>> shifts, int column, int row, boolean end) {
+        TreeMap<Integer, int[]> columnShifts = shifts.get(column);
+        if (columnShifts == null) {
+            return row;
+        }
+        Map.Entry<Integer, int[]> floor = columnShifts.floorEntry(row);
+        int result;
+        if (floor != null && row < floor.getKey() + floor.getValue()[SHIFT_SPAN]) {
+            int[] shift = floor.getValue();
+            result = end ? shift[SHIFT_LAST_ROW] : floor.getKey() + shift[SHIFT_BEFORE];
+        } else {
+            result = floor == null ? row : row + floor.getValue()[SHIFT_AFTER];
+        }
+        return Math.min(result, MAX_ROW_INDEX);
+    }
+
     // ========== 单元格类型、占位符、取数 ==========
 
     /**
@@ -480,7 +791,10 @@ public class AjExcelSheetExpander {
     }
 
     /**
-     * 解析 #{数据集编码.字段}：取第一个 "#{" 与第一个 "}" 之间的内容，按 "." 切分，同源
+     * 解析 #{数据集编码.字段}：取第一个 "#{" 与第一个 "}" 之间的内容，按第一个 "." 切成数据集编码与字段（上游跟进 UP-05）
+     *
+     * 与源的差异：源按全部 "." 切分、字段只取第二段，SQL 列标签本身带点号（未起别名的 t.name、FROM_UNIXTIME(t.c/1000) 等）时取不到值；
+     * 数据集编码同源取第一个点号之前的部分，之后整段都是字段名；不带点号的字段与源相同
      *
      * @return 数据集编码与字段；不合法或数据集编码不被允许时为 null
      */
@@ -494,20 +808,22 @@ public class AjExcelSheetExpander {
         if (start >= end) {
             return null;
         }
-        // 2. 按 . 切成数据集编码、字段，任一为空视为不合法
+        // 2. 按第一个 . 切成数据集编码、字段，任一为空视为不合法
         String substring = text.substring(start, end);
-        if (!substring.contains(".")) {
+        int dot = substring.indexOf('.');
+        if (dot < 0) {
             return null;
         }
-        String[] split = substring.split("\\.");
-        if (split.length < 2 || StrUtil.isBlank(split[0]) || StrUtil.isBlank(split[1])) {
+        String setCode = substring.substring(0, dot);
+        String fieldLabel = substring.substring(dot + 1);
+        if (StrUtil.isBlank(setCode) || StrUtil.isBlank(fieldLabel)) {
             return null;
         }
         // 3. 数据集编码不在允许范围（匿名分享时只允许 set_codes 里登记过的）
-        if (setCodeFilter != null && !setCodeFilter.test(split[0])) {
+        if (setCodeFilter != null && !setCodeFilter.test(setCode)) {
             return null;
         }
-        return new DataRef(split[0], split[1]);
+        return new DataRef(setCode, fieldLabel);
     }
 
     private List<JSONObject> getDynamicDataList(String text) {

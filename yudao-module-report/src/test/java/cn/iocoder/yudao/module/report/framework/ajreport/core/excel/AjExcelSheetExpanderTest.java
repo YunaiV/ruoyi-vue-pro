@@ -10,6 +10,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
+import java.math.BigDecimal;
 import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -702,6 +703,277 @@ public class AjExcelSheetExpanderTest {
         assertFalse(json.contains("$ref"), json);
         JSONArray reparsed = JSON.parseArray(json);
         assertEquals(2, reparsed.getJSONObject(0).getJSONObject("config").getJSONObject("merge").getJSONObject("1_0").getIntValue("rs"));
+    }
+
+    // ========== 上游跟进：字段名带点号、数值类型、公式引用 ==========
+
+    @Test
+    public void testExpand_fieldLabelWithDots_splitAtFirstDot() {
+        // 准备参数：字段名本身带点号（未起别名的表前缀、函数表达式），以及普通别名、带前缀文本的占位符（上游跟进 UP-05）
+        List<JSONObject> sheets = sheets(
+                cell(0, 0, "#{s.t.name}"),
+                cell(0, 1, "#{s.FROM_UNIXTIME(t.c/1000)}"),
+                cell(0, 2, "#{s.alias_name}"),
+                cell(0, 3, "时间：#{s.FROM_UNIXTIME(t.c/1000)}"));
+        // mock 方法
+        mockData("s", rowOf("t.name", "张三", "FROM_UNIXTIME(t.c/1000)", "2024-01-02 03:04:05", "alias_name", "别名"));
+
+        // 调用
+        expander(null).expand(sheets);
+
+        // 断言：只按第一个点号切出数据集编码，其后整段是字段名；同一数据集只取一次
+        Map<String, JSONObject> cells = cells(sheets.get(0));
+        assertEquals("张三", text(cells, 0, 0));
+        assertEquals("2024-01-02 03:04:05", text(cells, 0, 1));
+        assertEquals("别名", text(cells, 0, 2));
+        assertEquals("时间：2024-01-02 03:04:05", text(cells, 0, 3));
+        verify(dataSetService, times(1)).getDataSetDataPage(eq("s"), any());
+    }
+
+    @Test
+    public void testExpand_numericFields_writtenAsNumbersAndTextKept() {
+        // 准备参数：同一组字段放在不同格式的单元格里（上游跟进 UP-30）
+        List<JSONObject> sheets = sheets(
+                cell(0, 0, "#{s.amount}"), // 没有格式：数值，常规显示
+                cell(0, 1, "#{s.amount}", "\"ct\":{\"fa\":\"#,##0.00\",\"t\":\"n\"}"), // 数值格式：按格式显示
+                cell(0, 2, "#{s.code}"), // 前导零的文本：保持文本
+                cell(0, 3, "#{s.amount}", "\"ct\":{\"fa\":\"@\",\"t\":\"s\"}"), // 文本格式：保持文本
+                cell(0, 4, "金额#{s.amount}"), // 带前后缀：文本
+                cell(0, 5, "#{s.text}", "\"ct\":{\"fa\":\"0.0\",\"t\":\"n\"}"), // 数值格式下的数字文本：数值
+                cell(0, 6, "#{s.big}")); // 超过 15 位有效数字：文本
+        // mock 方法
+        mockData("s",
+                rowOf("amount", new BigDecimal("1234.5"), "code", "007", "text", "12", "big", new BigDecimal("1234567890123456.7")),
+                rowOf("amount", 2000, "code", null, "text", "x", "big", 1L));
+
+        // 调用
+        expander(null).expand(sheets);
+
+        // 断言：第一行
+        Map<String, JSONObject> cells = cells(sheets.get(0));
+        JSONObject number = cells.get("0,0").getJSONObject("v");
+        assertEquals(1234.5, ((Number) number.get("v")).doubleValue());
+        assertEquals("1234.5", number.getString("m"));
+        assertEquals("n", number.getJSONObject("ct").getString("t"));
+        assertEquals("General", number.getJSONObject("ct").getString("fa"));
+        assertEquals("1,234.50", cells.get("0,1").getJSONObject("v").getString("m"));
+        assertEquals("#,##0.00", cells.get("0,1").getJSONObject("v").getJSONObject("ct").getString("fa"));
+        assertEquals("007", cells.get("0,2").getJSONObject("v").get("v"));
+        assertNull(cells.get("0,2").getJSONObject("v").get("ct"));
+        assertEquals("1234.5", cells.get("0,3").getJSONObject("v").get("v"));
+        assertEquals("s", cells.get("0,3").getJSONObject("v").getJSONObject("ct").getString("t"));
+        assertEquals("金额1234.5", cells.get("0,4").getJSONObject("v").get("v"));
+        assertEquals(12L, cells.get("0,5").getJSONObject("v").get("v"));
+        assertEquals("12.0", cells.get("0,5").getJSONObject("v").getString("m"));
+        assertEquals("1234567890123456.7", cells.get("0,6").getJSONObject("v").get("v"));
+        // 断言：第二行，整数存成整数；数值格式下的非数字文本、空值仍是文本
+        assertEquals(2000L, cells.get("1,0").getJSONObject("v").get("v"));
+        assertEquals("2000", cells.get("1,0").getJSONObject("v").getString("m"));
+        assertEquals("", cells.get("1,2").getJSONObject("v").get("v"));
+        assertEquals("x", cells.get("1,5").getJSONObject("v").get("v"));
+        assertEquals(1L, cells.get("1,6").getJSONObject("v").get("v"));
+    }
+
+    @Test
+    public void testExpand_largeIntegersAsDouble_highPrecisionKeptAsText() {
+        // 准备参数：同一个金额占位符（数值格式）展开多行；另一列是文本格式（上游跟进 UP-30）
+        List<JSONObject> sheets = sheets(cell(0, 0, "#{s.amount}", "\"ct\":{\"fa\":\"General\",\"t\":\"n\"}"),
+                cell(0, 1, "#{s.amount}", "\"ct\":{\"fa\":\"@\",\"t\":\"s\"}"));
+        // mock 方法：DECIMAL(20) 的 ±10^19（BigDecimal、BigInteger 两种 JDBC 类型）、真正超过 15 位有效数字的数、
+        // double 溢出与下溢、Infinity、15 位整数、小数
+        mockData("s",
+                rowOf("amount", new BigDecimal("10000000000000000000")),
+                rowOf("amount", new java.math.BigInteger("-10000000000000000000")),
+                rowOf("amount", new BigDecimal("10000000000000000001")),
+                rowOf("amount", new BigDecimal("1E+400")),
+                rowOf("amount", new BigDecimal("1E-400")),
+                rowOf("amount", Double.POSITIVE_INFINITY),
+                rowOf("amount", new BigDecimal("999999999999999")),
+                rowOf("amount", new BigDecimal("-0.000001")));
+
+        // 调用
+        expander(null).expand(sheets);
+
+        // 断言：±10^19 超出 long 但 Excel 能准确表示，存成 double 数值，不溢出成负数
+        Map<String, JSONObject> cells = cells(sheets.get(0));
+        JSONObject positive = cells.get("0,0").getJSONObject("v");
+        assertEquals(1e19, positive.get("v"));
+        assertEquals("10000000000000000000", positive.getString("m")); // 常规格式显示完整数字（POI NumberToTextConverter）
+        assertEquals("n", positive.getJSONObject("ct").getString("t"));
+        assertEquals(-1e19, cells.get("1,0").getJSONObject("v").get("v"));
+        // 断言：真正超过 15 位有效数字、double 溢出或下溢、Infinity 的保持原值文本
+        assertEquals("10000000000000000001", cells.get("2,0").getJSONObject("v").get("v"));
+        assertTrue(cells.get("3,0").getJSONObject("v").get("v") instanceof String);
+        assertTrue(cells.get("4,0").getJSONObject("v").get("v") instanceof String);
+        assertEquals("Infinity", cells.get("5,0").getJSONObject("v").get("v"));
+        // 断言：15 位整数仍是整数，小数仍是数值
+        assertEquals(999999999999999L, cells.get("6,0").getJSONObject("v").get("v"));
+        assertEquals(-0.000001, ((Number) cells.get("7,0").getJSONObject("v").get("v")).doubleValue());
+        // 断言：文本格式的列不变，仍为原值文本
+        assertEquals("10000000000000000000", cells.get("0,1").getJSONObject("v").get("v"));
+        assertEquals("s", cells.get("0,1").getJSONObject("v").getJSONObject("ct").getString("t"));
+    }
+
+    /**
+     * 公式引用随展开改写的模板：A2 展开；A3 合计、A4 引用合计、B1 引用上方、B2 引用展开格本身、C3 跨两列的区域；第二个工作表跨表引用
+     */
+    private static List<JSONObject> formulaSheets() {
+        String sheet1 = "{\"name\":\"明细\",\"config\":{},\"calcChain\":[{\"r\":2,\"c\":0,\"index\":0},{\"r\":3,\"c\":0,\"index\":0},"
+                + "{\"r\":0,\"c\":1,\"index\":0},{\"r\":2,\"c\":2,\"index\":0}],\"celldata\":["
+                + cell(0, 0, "金额") + "," + cell(1, 0, "#{s.amount}") + ","
+                + "{\"r\":2,\"c\":0,\"v\":{\"v\":0,\"f\":\"=SUM(A2:A2)\"}},"
+                + "{\"r\":3,\"c\":0,\"v\":{\"v\":0,\"f\":\"=A3*2\"}},"
+                + "{\"r\":0,\"c\":1,\"v\":{\"v\":\"金额\",\"f\":\"=A1\"}},"
+                + "{\"r\":1,\"c\":1,\"v\":{\"v\":0,\"f\":\"=A2\"}},"
+                + "{\"r\":2,\"c\":2,\"v\":{\"v\":0,\"f\":\"=SUM(A2:B2)\"}},"
+                + "{\"r\":3,\"c\":2,\"v\":{\"v\":0,\"f\":\"=SUM(A3\"}}]}";
+        String sheet2 = "{\"name\":\"汇总\",\"celldata\":["
+                + "{\"r\":0,\"c\":0,\"v\":{\"v\":0,\"f\":\"=SUM(明细!A2:A2)\"}},"
+                + "{\"r\":1,\"c\":0,\"v\":{\"v\":0,\"f\":\"=明细!A3+A1\"}}]}";
+        return new ArrayList<>(JSON.parseArray("[" + sheet1 + "," + sheet2 + "]").toJavaList(JSONObject.class));
+    }
+
+    private static String formula(Map<String, JSONObject> cells, int r, int c) {
+        JSONObject cell = cells.get(r + "," + c);
+        assertNotNull(cell, "(" + r + "," + c + ") 应该有单元格，实际有 " + cells.keySet());
+        return cell.getJSONObject("v").getString("f");
+    }
+
+    @Test
+    public void testExpand_formulaReferencesFollowExpandedRows() {
+        // 准备参数：A2 展开 3 行（上游跟进 UP-30）
+        List<JSONObject> sheets = formulaSheets();
+        // mock 方法
+        mockData("s", rowOf("amount", 10), rowOf("amount", 20), rowOf("amount", 30));
+
+        // 调用
+        expander(null).expand(sheets);
+
+        // 断言：展开的数值
+        Map<String, JSONObject> cells = cells(sheets.get(0));
+        assertEquals(30L, cells.get("3,0").getJSONObject("v").get("v"));
+        // 断言：下方的公式单元格下移 2 行；合计区间延伸到展开后的最后一行，引用合计的公式跟着下移
+        assertEquals("=SUM(A2:A4)", formula(cells, 4, 0));
+        assertEquals("=A5*2", formula(cells, 5, 0));
+        // 断言：引用上方单元格、引用展开格本身（第一行）的公式不变
+        assertEquals("=A1", formula(cells, 0, 1));
+        assertEquals("=A2", formula(cells, 1, 1));
+        // 断言：跨两列的区域取最晚的结束行；无法解析的公式原样保留
+        assertEquals("=SUM(A2:B4)", formula(cells, 2, 2));
+        assertEquals("=SUM(A3", formula(cells, 3, 2));
+        // 断言：跨工作表引用按被引用工作表的扩展改写，本表引用不变
+        Map<String, JSONObject> summary = cells(sheets.get(1));
+        assertEquals("=SUM(明细!A2:A4)", formula(summary, 0, 0));
+        assertEquals("=明细!A5+A1", formula(summary, 1, 0));
+        // 断言：计算链的行号同公式单元格的新位置
+        JSONArray calcChain = sheets.get(0).getJSONArray("calcChain");
+        assertEquals(Arrays.asList(4, 5, 0, 2), calcChain.stream().map(o -> ((JSONObject) o).getInteger("r"))
+                .collect(java.util.stream.Collectors.toList()));
+    }
+
+    @Test
+    public void testExpand_formulaReferences_noRowsOrSingleRow_unchanged() {
+        // 准备参数、mock 方法：数据集 0 行（展开格消失、下方不上移）
+        List<JSONObject> empty = formulaSheets();
+        mockData("s");
+        expander(null).expand(empty);
+        // 断言：没有扩展，公式与位置都不变
+        Map<String, JSONObject> cells = cells(empty.get(0));
+        assertEquals("=SUM(A2:A2)", formula(cells, 2, 0));
+        assertEquals("=A3*2", formula(cells, 3, 0));
+        assertEquals("=SUM(明细!A2:A2)", formula(cells(empty.get(1)), 0, 0));
+
+        // 准备参数、mock 方法：数据集 1 行
+        List<JSONObject> single = formulaSheets();
+        mockData("s", rowOf("amount", 10));
+        expander(null).expand(single);
+        // 断言：1 行不扩展，公式与位置都不变
+        cells = cells(single.get(0));
+        assertEquals("=SUM(A2:A2)", formula(cells, 2, 0));
+        assertEquals("=A3*2", formula(cells, 3, 0));
+    }
+
+    @Test
+    public void testExpand_formulaReferences_mergedDynamicAndAutoCells() {
+        // 准备参数：A2 是纵向合并 2 行的动态单元格；B2 是自动扩展的静态格，右侧 C2 动态；A6 合计 A2:A3，C6 合计 C2
+        List<JSONObject> sheets = sheets(
+                cell(1, 0, "#{s.v}", "\"mc\":{\"r\":1,\"c\":0,\"rs\":2,\"cs\":1}"),
+                "{\"r\":2,\"c\":0,\"v\":{\"mc\":{\"r\":1,\"c\":0}}}",
+                cell(1, 1, "分组", "\"auto\":\"1\""),
+                cell(1, 2, "#{s.v}"),
+                "{\"r\":5,\"c\":0,\"v\":{\"v\":0,\"f\":\"=SUM(A2:A3)\"}}",
+                "{\"r\":5,\"c\":2,\"v\":{\"v\":0,\"f\":\"=SUM(C2:C2)\"}}");
+        // mock 方法
+        mockData("s", rowOf("v", 1), rowOf("v", 2));
+
+        // 调用
+        expander(null).expand(sheets);
+
+        // 断言：合并的动态格每行占 2 行，A 列扩展 2 * 2 - 1 = 3 行（同源）；合计跟着下移，区间到展开后实际占到的最后一行（A5，
+        // 第二行数据的合并 A4:A5），引用的 A3 在模板合并范围内，同样取实际的最后一行
+        Map<String, JSONObject> cells = cells(sheets.get(0));
+        assertEquals(2L, cells.get("3,0").getJSONObject("v").get("v"));
+        assertEquals("=SUM(A2:A5)", formula(cells, 8, 0));
+        // 断言：C 列扩展 1 行
+        assertEquals("=SUM(C2:C3)", formula(cells, 6, 2));
+    }
+
+    /**
+     * 展开后 A 列的公式单元格（按行号）：同一位置可能有合并留下的空格子，只取带公式的
+     */
+    private static String formulaInColumn(JSONObject sheet, int r, int c) {
+        for (Object o : sheet.getJSONArray("celldata")) {
+            JSONObject cell = (JSONObject) o;
+            if (cell.getIntValue("r") == r && cell.getIntValue("c") == c && cell.getJSONObject("v").get("f") != null) {
+                return cell.getJSONObject("v").getString("f");
+            }
+        }
+        return fail("(" + r + "," + c + ") 应该有公式单元格");
+    }
+
+    @Test
+    public void testExpand_formulaReferences_sheetNameCaseAndDuplicateNames() {
+        // 准备参数：Data 表 A2 展开；Summary 表用小写的 data! 跨表引用；两个没有名称（默认名）的工作表各自展开不同行数（上游跟进 UP-30）
+        String data = "{\"name\":\"Data\",\"celldata\":[" + cell(1, 0, "#{s.v}") + "]}";
+        String summary = "{\"name\":\"Summary\",\"celldata\":[{\"r\":0,\"c\":0,\"v\":{\"v\":0,\"f\":\"=SUM(data!A2:A2)\"}}]}";
+        String unnamed1 = "{\"celldata\":[" + cell(1, 0, "#{s.v}") + ",{\"r\":2,\"c\":0,\"v\":{\"v\":0,\"f\":\"=SUM(A2:A2)\"}}]}";
+        String unnamed2 = "{\"celldata\":[" + cell(1, 0, "#{t.v}") + ",{\"r\":2,\"c\":0,\"v\":{\"v\":0,\"f\":\"=SUM(A2:A2)\"}}]}";
+        List<JSONObject> sheets = new ArrayList<>(JSON.parseArray("[" + data + "," + summary + "," + unnamed1 + "," + unnamed2 + "]")
+                .toJavaList(JSONObject.class));
+        // mock 方法：s 3 行、t 2 行
+        mockData("s", rowOf("v", 1), rowOf("v", 2), rowOf("v", 3));
+        mockData("t", rowOf("v", 1), rowOf("v", 2));
+
+        // 调用
+        expander(null).expand(sheets);
+
+        // 断言：跨表引用的表名大小写不同也按 Data 的扩展改写，表名原样保留
+        assertEquals("=SUM(data!A2:A4)", formula(cells(sheets.get(1)), 0, 0));
+        // 断言：两个默认名工作表各按自己的扩展改写，互不覆盖
+        assertEquals("=SUM(A2:A4)", formula(cells(sheets.get(2)), 4, 0));
+        assertEquals("=SUM(A2:A3)", formula(cells(sheets.get(3)), 3, 0));
+    }
+
+    @Test
+    public void testExpand_formulaReferences_staticAutoMergeShrinkAndGrow() {
+        // 准备参数：A2 是自动扩展的静态合并格（模板占 A2:A4），右侧 B2 动态；A5 引用合并起始格与整个合并范围
+        String merged = cell(1, 0, "分组", "\"auto\":\"1\",\"mc\":{\"r\":1,\"c\":0,\"rs\":3,\"cs\":1}");
+        String covered1 = "{\"r\":2,\"c\":0,\"v\":{\"mc\":{\"r\":1,\"c\":0}}}";
+        String covered2 = "{\"r\":3,\"c\":0,\"v\":{\"mc\":{\"r\":1,\"c\":0}}}";
+        String formulas = "{\"r\":4,\"c\":0,\"v\":{\"v\":0,\"f\":\"=COUNTA(A2:A2)+COUNTA(A2:A4)\"}}";
+        // mock 方法：B2 只有 1 行，合并缩短为 1 行（A 列上移 2 行）
+        List<JSONObject> shrink = sheets(merged, covered1, covered2, cell(1, 1, "#{s.v}"), formulas);
+        mockData("s", rowOf("v", 1));
+        expander(null).expand(shrink);
+        // 断言：合计上移到第 3 行；引用合并范围的都落在实际的 A2，没有负的、倒序的行号
+        assertEquals("=COUNTA(A2:A2)+COUNTA(A2:A2)", formulaInColumn(shrink.get(0), 2, 0));
+
+        // mock 方法：B2 有 5 行，合并变长为 5 行（A 列下移 2 行）
+        List<JSONObject> grow = sheets(merged, covered1, covered2, cell(1, 1, "#{s.v}"), formulas);
+        mockData("s", rowOf("v", 1), rowOf("v", 2), rowOf("v", 3), rowOf("v", 4), rowOf("v", 5));
+        expander(null).expand(grow);
+        // 断言：合计下移到第 7 行；引用合并起始格的区间也延伸到实际的最后一行 A6
+        assertEquals("=COUNTA(A2:A6)+COUNTA(A2:A6)", formulaInColumn(grow.get(0), 6, 0));
     }
 
 }

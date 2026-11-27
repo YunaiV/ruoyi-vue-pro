@@ -149,6 +149,29 @@ public class AjDashboardZipUtilsTest extends BaseMockitoUnitTest {
     }
 
     @Test
+    public void testUnzip_directoryEntryBytesCounted() {
+        // 准备参数：5 个 19 MB 的图片（95 MB，未超限），另有一个带内容的目录条目 19 MB，合计超过 100 MB
+        byte[] each = new byte[19 * 1024 * 1024];
+        Map<String, byte[]> entries = new LinkedHashMap<>();
+        entries.put("top/", each);
+        for (int i = 0; i < 5; i++) {
+            entries.put("top/image/img" + i + ".png", each);
+        }
+        // 调用，并断言异常：目录条目的解包字节同样计入总量
+        assertServiceException(() -> unzip(entries), AJ_DASHBOARD_IMPORT_LIMIT_EXCEEDED, "总解压大小超过 100 MB");
+
+        // 调用，并断言异常：目录条目同样受单条上限约束
+        Map<String, byte[]> single = new LinkedHashMap<>();
+        single.put("top/image/", new byte[(int) AjDashboardZipUtils.MAX_ENTRY_BYTES + 1]);
+        assertServiceException(() -> unzip(single), AJ_DASHBOARD_IMPORT_LIMIT_EXCEEDED,
+                "条目 top/image/ 解压后超过 20 MB");
+
+        // 调用，并断言：去掉目录条目里的内容后同一个包照常导入
+        entries.put("top/", new byte[0]);
+        assertEquals(5, unzip(entries).images().size());
+    }
+
+    @Test
     public void testUnzip_pathTraversalAndAbsolutePath() {
         // 准备参数：路径穿越、绝对路径、反斜杠、盘符等非法条目名，逐个构造只含该条目的压缩包
         for (String name : new String[]{"../evil.json", "top/../../evil.png", "top/image/../../x.png", "/etc/dashboard.json",
@@ -217,16 +240,14 @@ public class AjDashboardZipUtilsTest extends BaseMockitoUnitTest {
     private static final byte[] PNG = new byte[]{(byte) 0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0, 1, 2, 3};
 
     /**
-     * @param entries 条目名 -> 内容，按迭代顺序写入；条目名以 / 结尾为目录条目
+     * @param entries 条目名 -> 内容，按迭代顺序写入；条目名以 / 结尾为目录条目，内容非空时同样写入
      */
     private static byte[] zip(Map<String, byte[]> entries) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try (ZipOutputStream zip = new ZipOutputStream(out, StandardCharsets.UTF_8)) {
             for (Map.Entry<String, byte[]> entry : entries.entrySet()) {
                 zip.putNextEntry(new ZipEntry(entry.getKey()));
-                if (!entry.getKey().endsWith("/")) {
-                    zip.write(entry.getValue());
-                }
+                zip.write(entry.getValue());
                 zip.closeEntry();
             }
         } catch (IOException ex) {

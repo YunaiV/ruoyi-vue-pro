@@ -44,7 +44,7 @@ public class AjExcelReqVO {
     @Size(max = 8192, message = "查询参数长度不能超过 8192") // 预览、导出时访问者可以改参数值；保存时另按列长度 1024 校验
     private String setParam;
 
-    @Schema(description = "报表（工作簿）JSON 串，保存时使用，UTF-8 编码后 ≤ 65535 字节")
+    @Schema(description = "报表（工作簿）JSON 串，保存时使用，UTF-8 编码后 ≤ 16777215 字节")
     private String content;
 
     @Schema(description = "版本号，保存时使用：首次保存为空，之后带回详情或上次保存返回的版本号", example = "0")

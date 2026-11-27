@@ -40,7 +40,15 @@ import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.MapperFeature;
+import com.fasterxml.jackson.databind.ObjectReader;
+import com.fasterxml.jackson.databind.cfg.CoercionAction;
+import com.fasterxml.jackson.databind.cfg.CoercionInputShape;
+import com.fasterxml.jackson.databind.json.JsonMapper;
+import com.fasterxml.jackson.databind.type.LogicalType;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.starter.annotation.LogRecord;
 import jakarta.annotation.Resource;
@@ -50,6 +58,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.function.Function;
 
@@ -77,7 +87,7 @@ import static cn.iocoder.yudao.module.report.enums.LogRecordConstants.*;
  * 6. SQL 数据集的 ${参数} 改为 PreparedStatement 绑定值，参数值不再拼进语句（源是文本替换），规则见 {@link AjSqlTemplate}；
  *    旧模板的写法（引号里的参数、数字、in 列表）照常可用；校验脚本返回的条件片段需要把参数类型声明为 sql
  *    （沿用已有的开放类型字段，不改表）。带校验规则的参数改为或改离 sql 需要脚本权限，它决定脚本返回值会不会成为 SQL 结构，
- *    保存、测试预览同样校验，见 {@link #validateScriptUnchanged}。
+ *    保存、测试预览同样校验，见 {@link #validateScriptUnchanged}。匿名分享取数只接受数据集声明的参数和分页参数，见 {@link #filterShareContext}。
  *    HTTP、Elasticsearch SQL 的请求仍按源文本替换
  *    为什么不对齐？后台预览和匿名分享取数都会把访问者传来的参数值带进 SQL，文本替换可以改变语句结构（上游跟进 UP-01）
  * 7. HTTP 请求头 Accept 允许文本（text/html、text/plain 等，q 大于 0）时按文本接收响应体，须是完整的 JSON（源只认 JSON 类型的响应），
@@ -130,6 +140,20 @@ public class AjDataSetServiceImpl implements AjDataSetService {
      */
     static final Set<String> LOGIN_PARAM_NAMES = Collections.unmodifiableSet(new LinkedHashSet<>(
             Arrays.asList(LOGIN_USER_ID, LOGIN_USERNAME, LOGIN_NICKNAME, LOGIN_ROLE_CODES)));
+
+    /**
+     * 数据集定义文件的读取器，同大屏导入 dataset.json 的读取器（AjDashboardServiceImpl）：独立于宿主 Web 的 ObjectMapper，
+     * 不做 XSS 等请求字符串清理，SQL、脚本等文本逐字保留；类型严格，末尾不能有多余内容
+     */
+    private static final ObjectReader DATA_SET_JSON_READER = JsonMapper.builder()
+            .disable(MapperFeature.ALLOW_COERCION_OF_SCALARS)
+            .disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
+            .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+            .withCoercionConfig(LogicalType.Textual, config -> config
+                    .setCoercion(CoercionInputShape.Integer, CoercionAction.Fail)
+                    .setCoercion(CoercionInputShape.Float, CoercionAction.Fail)
+                    .setCoercion(CoercionInputShape.Boolean, CoercionAction.Fail))
+            .build().readerFor(new TypeReference<List<AjDataSetDefinitionBO>>() {});
 
     @Resource
     private AjDataSetMapper dataSetMapper;
@@ -727,7 +751,7 @@ public class AjDataSetServiceImpl implements AjDataSetService {
     }
 
     @Override
-    public PageResult<JSONObject> testDataSet(AjDataSetTestReqVO testReqVO) {
+    public AjDataSetTestRespVO testDataSet(AjDataSetTestReqVO testReqVO) {
         // 1.1 校验脚本权限：请求里出现 JS/Groovy 转换或 JS 校验规则时，测试预览会执行脚本，需要脚本权限；
         // 例外：有修改权限、没有脚本权限的人修改已有数据集的非脚本字段后测试预览，提交的脚本和库里一致时放行
         // （执行的是有脚本权限的人保存过的脚本；保存时 updateDataSet 同样要求脚本不变）
@@ -743,9 +767,13 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         validateContent(testReqVO.getType(), testReqVO.getQuery());
         validateTransformStages(testReqVO.getTransforms());
 
-        // 2. 测试取数
-        return execute(null, testReqVO.getType(), testReqVO.getSourceCode(), testReqVO.getQuery(),
-                testReqVO.getParams(), testReqVO.getTransforms(), null, true);
+        // 2. 测试取数：关系型数据源另带回结果集的列名（后置转换之前的列），查询 0 行时前端据此保存只含字段名的结果样例，
+        // 设计器仍能列出字段（上游跟进 UP-35）；数据行不补任何内容
+        List<String> columns = new ArrayList<>();
+        PageResult<JSONObject> result = execute(null, testReqVO.getType(), testReqVO.getSourceCode(), testReqVO.getQuery(),
+                testReqVO.getParams(), testReqVO.getTransforms(), null, true, columns);
+        return new AjDataSetTestRespVO().setList(result.getList()).setTotal(result.getTotal())
+                .setColumns(columns.isEmpty() ? null : columns);
     }
 
     @Override
@@ -772,7 +800,27 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         // 复制一份：参数校验会改写参数值（JS 返回替换值），不改动调用方传入的 Map；
         // 调用方没传参数时按空参数处理（同源 contextData.getOrDefault(参数名, "")），JS 校验返回的替换值才能用于参数替换
         Map<String, Object> context = contextData == null ? new LinkedHashMap<>() : new LinkedHashMap<>(contextData);
-        return execute(setCode, dataSet.getType(), dataSet.getSourceCode(), dataSet.getQuery(), params, transforms, context, false);
+        // 匿名分享（大屏、Excel）只接受数据集声明的参数和分页参数，见 filterShareContext
+        if (AjServletUtils.isShareExecution()) {
+            filterShareContext(context, params);
+        }
+        return execute(setCode, dataSet.getType(), dataSet.getSourceCode(), dataSet.getQuery(), params, transforms, context, false, null);
+    }
+
+    /**
+     * 匿名分享取数的参数范围（上游跟进 UP-01）：只保留数据集已保存的参数（参数名完全相同）和分页参数 pageNo、pageSize，
+     * 其余请求参数丢弃，不进入前置处理、参数校验和 SQL 绑定；SQL 里写了、但没有声明为数据集参数的 ${变量} 按缺省（null）绑定。
+     * 联动、查询条件、表格翻页传的都是目标数据集声明的参数或分页参数，不受影响。
+     * 这里只限定「哪些参数可以由匿名访问者传入」，参数值仍按 {@link AjSqlTemplate} 只作为绑定值；登录用户变量照旧由服务端写入
+     *
+     * @param context 请求参数（已复制），原地移除其余参数
+     * @param params  数据集已保存的参数
+     */
+    private static void filterShareContext(Map<String, Object> context, List<AjDataSetSaveReqVO.Param> params) {
+        Set<String> allowNames = convertSet(params, AjDataSetSaveReqVO.Param::getName);
+        allowNames.add(AjDataSourceQuery.PAGE_NO);
+        allowNames.add(AjDataSourceQuery.PAGE_SIZE);
+        context.keySet().retainAll(allowNames);
     }
 
     /**
@@ -783,10 +831,11 @@ public class AjDataSetServiceImpl implements AjDataSetService {
      * @param transforms  数据转换，已按执行顺序排列；按执行阶段分为前置处理、后置转换
      * @param preview     是否测试预览：参数值取示例值（同源 testTransform），不使用调用方传入的参数
      * @param contextData 查询参数；preview 为 true 时忽略
+     * @param columns     不为 null 时，关系型数据源写入结果集的列名，见 {@link AjDataSourceQuery#getColumns()}
      */
     private PageResult<JSONObject> execute(String setCode, String setType, String sourceCode, String query,
                                            List<AjDataSetSaveReqVO.Param> params, List<AjDataSetSaveReqVO.Transform> transforms,
-                                           Map<String, Object> contextData, boolean preview) {
+                                           Map<String, Object> contextData, boolean preview, List<String> columns) {
         validateSetType(StrUtil.blankToDefault(setType, AjDataSetTypeEnum.SQL.getType()));
         // 1.1 数据源：HTTP 数据集不需要数据源，其余按数据源类型执行
         boolean http = AjDataSetTypeEnum.HTTP.getType().equals(setType);
@@ -811,7 +860,8 @@ public class AjDataSetServiceImpl implements AjDataSetService {
 
         // 2. 参数替换并执行：按数据源类型交给对应的执行器，参数绑定、分页、结果解析见各执行器
         AjDataSourceQuery dataSourceQuery = new AjDataSourceQuery().setQuery(query).setParams(context)
-                .setRawParams(rawContext).setFragmentNames(fragmentNames).setServerParamNames(LOGIN_PARAM_NAMES);
+                .setRawParams(rawContext).setFragmentNames(fragmentNames).setServerParamNames(LOGIN_PARAM_NAMES)
+                .setColumns(columns);
         PageResult<JSONObject> result;
         if (http) {
             // HTTP 数据集不需要数据源：请求信息在 query 的 JSON 里（同源：把请求信息塞进数据源配置，请求体取其中的 body）
@@ -823,8 +873,9 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         }
 
         // 3. 数据转换（后置）
-        // TODO @AI：是不是拆成多次调用；不然看着有点不够清晰；
-        result.setList(transform(filterList(transforms, transform -> !AjDataSetTransformStageEnum.isBefore(transform.getStage())), result.getList()));
+        List<AjDataSetSaveReqVO.Transform> afterTransforms = filterList(transforms,
+                transform -> !AjDataSetTransformStageEnum.isBefore(transform.getStage()));
+        result.setList(transform(afterTransforms, result.getList()));
         return result;
     }
 
@@ -1106,10 +1157,60 @@ public class AjDataSetServiceImpl implements AjDataSetService {
     }
 
     @Override
+    public List<AjDataSetDefinitionBO> exportDataSetList(Collection<Long> ids) {
+        // 按编号查出当前租户的数据集（租户插件过滤），按编码导出完整定义；不存在的编号跳过
+        List<AjDataSetDO> dataSets = CollUtil.isEmpty(ids) ? Collections.emptyList() : dataSetMapper.selectByIds(ids);
+        return exportDataSetDefinitionList(convertList(dataSets, AjDataSetDO::getCode));
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public AjDataSetImportRespVO importDataSetList(byte[] content) {
+        // 1.1 解析：同大屏 ZIP 里的 dataset.json，严格按数据集定义绑定
+        List<AjDataSetDefinitionBO> definitions = parseDataSetDefinitions(content);
+        if (CollUtil.isEmpty(definitions)) {
+            throw exception(AJ_DATA_SET_DEFINITION_INVALID, "文件里没有数据集");
+        }
+        // 1.2 含脚本时校验脚本权限：同大屏导入，在任何写入之前；定义不合法时在这里抛出
+        if (containsDataSetDefinitionScript(definitions)) {
+            requireScriptPermission();
+        }
+
+        // 2. 导入：已存在同编码的跳过（同 AJ-Report）；任一定义不合法、引用的数据源不存在时整批回滚
+        List<String> createCodes = importDataSetDefinitionList0(definitions);
+        List<String> existCodes = new ArrayList<>(new LinkedHashSet<>(convertList(definitions, AjDataSetDefinitionBO::getCode)));
+        existCodes.removeAll(createCodes);
+        return new AjDataSetImportRespVO().setCreateCodes(createCodes).setExistCodes(existCodes);
+    }
+
+    /**
+     * 解析数据集定义文件：同大屏导入的 dataset.json 读取器，文本逐字保留、类型严格；不是 JSON 数组等格式错误整体拒绝
+     */
+    private static List<AjDataSetDefinitionBO> parseDataSetDefinitions(byte[] content) {
+        if (content == null || StrUtil.isBlank(new String(content, StandardCharsets.UTF_8))) {
+            return Collections.emptyList();
+        }
+        try {
+            return DATA_SET_JSON_READER.readValue(content);
+        } catch (IOException ex) {
+            throw exception(AJ_DATA_SET_DEFINITION_INVALID, "文件不是合法的数据集定义 JSON");
+        }
+    }
+
+    @Override
     @Transactional(rollbackFor = Exception.class)
     public void importDataSetDefinitionList(List<AjDataSetDefinitionBO> definitions) {
+        importDataSetDefinitionList0(definitions);
+    }
+
+    /**
+     * 导入数据集定义：大屏导入、数据集管理的独立导入共用；权限由调用方负责
+     *
+     * @return 新建的数据集编码，按定义的顺序
+     */
+    private List<String> importDataSetDefinitionList0(List<AjDataSetDefinitionBO> definitions) {
         if (CollUtil.isEmpty(definitions)) {
-            return;
+            return Collections.emptyList();
         }
         // 1. 解析定义并校验：任一定义不合法时整体失败，不会导入一半
         List<AjDataSetSaveReqVO> reqVOs = buildDataSetSaveReqVOList(definitions);
@@ -1125,6 +1226,7 @@ public class AjDataSetServiceImpl implements AjDataSetService {
 
         // 4. 新增数据集
         createReqVOs.forEach(reqVO -> createDataSet0(reqVO, false)); // 权限由调用方负责
+        return convertList(createReqVOs, AjDataSetSaveReqVO::getCode);
     }
 
     @Override

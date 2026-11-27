@@ -5,16 +5,27 @@ import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.ss.util.CellRangeAddress;
+import org.apache.poi.util.Units;
+import org.apache.poi.xssf.usermodel.XSSFClientAnchor;
 import org.apache.poi.xssf.usermodel.XSSFColor;
+import org.apache.poi.xssf.usermodel.XSSFDrawing;
 import org.apache.poi.xssf.usermodel.XSSFFont;
+import org.apache.poi.xssf.usermodel.XSSFPicture;
 import org.apache.poi.xssf.usermodel.XSSFRichTextString;
+import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Base64;
+import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -501,6 +512,166 @@ public class AjXlsExportUtilTest {
         assertEquals(-1, AjXlsExportUtil.parseColor("rgb(300, 0, 0)"));
         assertEquals(-1, AjXlsExportUtil.parseColor("red"));
         assertEquals(-1, AjXlsExportUtil.parseColor(null));
+    }
+
+    // ========== 上游跟进：图片、页面设置 ==========
+
+    /**
+     * @return 指定大小的 PNG 图片内容
+     */
+    private static byte[] png(int width, int height) throws IOException {
+        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ImageIO.write(image, "png", out);
+        return out.toByteArray();
+    }
+
+    private static String image(String src, int left, int top, int width, int height, String crop) {
+        return "{\"type\":\"3\",\"src\":\"" + src + "\",\"default\":{\"left\":" + left + ",\"top\":" + top + ",\"width\":" + width
+                + ",\"height\":" + height + "}" + (crop == null ? "" : ",\"crop\":" + crop) + "}";
+    }
+
+    private static List<XSSFPicture> pictures(Sheet sheet) {
+        XSSFDrawing drawing = ((XSSFSheet) sheet).getDrawingPatriarch();
+        if (drawing == null) {
+            return new ArrayList<>();
+        }
+        return drawing.getShapes().stream().filter(shape -> shape instanceof XSSFPicture)
+                .map(shape -> (XSSFPicture) shape).collect(Collectors.toList());
+    }
+
+    /**
+     * @return 锚点覆盖的宽度（EMU），从起始格的偏移量走到结束格的偏移量
+     */
+    private static long anchorWidth(Sheet sheet, XSSFClientAnchor anchor) {
+        long width = 0;
+        for (int c = anchor.getCol1(); c < anchor.getCol2(); c++) {
+            width += Math.round(sheet.getColumnWidthInPixels(c) * Units.EMU_PER_PIXEL);
+        }
+        return width - anchor.getDx1() + anchor.getDx2();
+    }
+
+    private static long anchorHeight(Sheet sheet, XSSFClientAnchor anchor) {
+        long height = 0;
+        for (int r = anchor.getRow1(); r < anchor.getRow2(); r++) {
+            Row row = sheet.getRow(r);
+            height += Math.round((row != null ? row.getHeightInPoints() : sheet.getDefaultRowHeightInPoints()) * Units.EMU_PER_POINT);
+        }
+        return height - anchor.getDy1() + anchor.getDy2();
+    }
+
+    @Test
+    public void testToXlsx_images_embeddedAndReaderOnly_atPreviewPosition() throws IOException {
+        // 准备参数（上游跟进 UP-06）：预览默认列宽 73、行高 19，每格另加 1 像素网格线
+        // 1. 嵌入的 PNG：left 84 落在 B 列（74 起）内 10 像素，top 25 落在第 2 行（20 起）内 5 像素，40×20
+        // 2. 宿主文件服务的地址：由 imageReader 读取，放在 C5（left 148、top 80）
+        // 3. 裁剪过的嵌入图片：原图 100×50，可见区域为中间 50×50，放在 A8
+        // 4. 读不到的外部地址、坏的 base64、不是图片的内容、缺少位置：跳过，不中断导出
+        byte[] png = png(40, 20);
+        String dataUrl = "data:image/png;base64," + Base64.getEncoder().encodeToString(png);
+        String hostUrl = "https://example.com/admin-api/infra/file/4/get/a.png";
+        String json = "[{\"name\":\"图片\",\"celldata\":[{\"r\":0,\"c\":0,\"v\":{\"v\":\"标题\"}}],\"images\":{"
+                + "\"img1\":" + image(dataUrl, 84, 25, 40, 20, "{\"width\":40,\"height\":20,\"offsetLeft\":0,\"offsetTop\":0}") + ","
+                + "\"img2\":" + image(hostUrl, 148, 80, 30, 30, null) + ","
+                + "\"img3\":" + image(dataUrl, -25, 140, 100, 50, "{\"width\":50,\"height\":50,\"offsetLeft\":25,\"offsetTop\":0}") + ","
+                + "\"img4\":" + image("http://10.0.0.1/inner.png", 0, 0, 10, 10, null) + ","
+                + "\"img5\":" + image("data:image/png;base64,@@@", 0, 0, 10, 10, null) + ","
+                + "\"img6\":" + image("data:text/plain;base64,aGVsbG8=", 0, 0, 10, 10, null) + ","
+                + "\"img7\":{\"src\":\"" + dataUrl + "\"}}}]";
+        List<String> requested = new ArrayList<>();
+
+        // 调用
+        byte[] xlsx = AjXlsExportUtil.toXlsxBytes(parse(json), url -> {
+            requested.add(url);
+            return url.equals(hostUrl) ? png : null;
+        });
+
+        // 断言：只有非嵌入的地址交给 imageReader，工具本身不读地址
+        assertEquals(Arrays.asList("http://10.0.0.1/inner.png", hostUrl), requested.stream().sorted().collect(Collectors.toList()));
+        try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(xlsx))) {
+            Sheet sheet = wb.getSheetAt(0);
+            assertEquals("标题", sheet.getRow(0).getCell(0).getStringCellValue());
+            List<XSSFPicture> pictures = pictures(sheet);
+            assertEquals(3, pictures.size());
+            pictures.sort(Comparator.comparingInt((XSSFPicture p) -> p.getClientAnchor().getRow1())
+                    .thenComparingInt(p -> p.getClientAnchor().getCol1()));
+            // 嵌入的图片：B2，格内偏移按预览比例，大小 40×20 像素
+            XSSFClientAnchor anchor1 = pictures.get(0).getClientAnchor();
+            assertEquals(1, anchor1.getCol1());
+            assertEquals(1, anchor1.getRow1());
+            assertEquals(Math.round(10.0 / 74 * sheet.getColumnWidthInPixels(1) * Units.EMU_PER_PIXEL), anchor1.getDx1(), 1);
+            assertEquals(40L * Units.EMU_PER_PIXEL, anchorWidth(sheet, anchor1), 2);
+            assertEquals(20L * Units.EMU_PER_PIXEL, anchorHeight(sheet, anchor1), 2);
+            assertEquals(Workbook.PICTURE_TYPE_PNG, pictures.get(0).getPictureData().getPictureType());
+            assertArrayEquals(png, pictures.get(0).getPictureData().getData());
+            // 宿主文件服务的图片：C5 左上角
+            XSSFClientAnchor anchor2 = pictures.get(1).getClientAnchor();
+            assertEquals(2, anchor2.getCol1());
+            assertEquals(4, anchor2.getRow1());
+            assertEquals(0, anchor2.getDx1());
+            assertEquals(30L * Units.EMU_PER_PIXEL, anchorWidth(sheet, anchor2), 2);
+            // 裁剪过的图片：按可见区域摆放（-25 + 25 = 0 → A 列），写入左右各裁掉 25% 的比例
+            XSSFPicture cropped = pictures.get(2);
+            assertEquals(0, cropped.getClientAnchor().getCol1());
+            assertEquals(7, cropped.getClientAnchor().getRow1());
+            assertEquals(50L * Units.EMU_PER_PIXEL, anchorWidth(sheet, cropped.getClientAnchor()), 2);
+            assertEquals(25_000, cropped.getCTPicture().getBlipFill().getSrcRect().getL());
+            assertEquals(25_000, cropped.getCTPicture().getBlipFill().getSrcRect().getR());
+            assertEquals(0, cropped.getCTPicture().getBlipFill().getSrcRect().getT());
+        }
+
+        // 调用、断言：不传 imageReader 时只写嵌入的图片
+        try (XSSFWorkbook wb = roundTrip(parse(json))) {
+            assertEquals(2, pictures(wb.getSheetAt(0)).size());
+        }
+    }
+
+    @Test
+    public void testToXlsx_imagesFollowPreviewColumnWidthsAndHiddenRows() throws IOException {
+        // 准备参数：A 列预览宽 199（另加 1 像素网格线共 200），第 1 行隐藏、第 2 行高 39；图片 left 200、top 40
+        String dataUrl = "data:image/png;base64," + Base64.getEncoder().encodeToString(png(10, 10));
+        String json = "[{\"name\":\"s\",\"config\":{\"columnlen\":{\"0\":199},\"rowlen\":{\"1\":39},\"rowhidden\":{\"0\":0}},"
+                + "\"celldata\":[],\"images\":{\"img\":" + image(dataUrl, 200, 40, 10, 10, null) + "}}]";
+
+        // 调用
+        try (XSSFWorkbook wb = roundTrip(parse(json))) {
+            // 断言：隐藏的第 1 行不占位，第 2 行占 40 像素，图片落在 B3 的左上角
+            XSSFClientAnchor anchor = pictures(wb.getSheetAt(0)).get(0).getClientAnchor();
+            assertEquals(1, anchor.getCol1());
+            assertEquals(2, anchor.getRow1());
+            assertEquals(0, anchor.getDx1());
+            assertEquals(0, anchor.getDy1());
+        }
+    }
+
+    @Test
+    public void testToXlsx_pageOrientation_onlyWhenConfigured() throws IOException {
+        // 准备参数（上游跟进 UP-F03）：查看设置放在第一个工作表上，作用于全部工作表
+        String landscape = "[{\"name\":\"a\",\"ajViewConfig\":{\"pageOrientation\":\"landscape\"},\"celldata\":[]},"
+                + "{\"name\":\"b\",\"celldata\":[]}]";
+        String portrait = "[{\"name\":\"a\",\"ajViewConfig\":{\"pageOrientation\":\"portrait\"},\"celldata\":[]}]";
+        String none = "[{\"name\":\"a\",\"ajViewConfig\":{\"hideHeaders\":true},\"celldata\":[]}]";
+
+        // 调用、断言：横向，A4、宽度缩放到一页、高度自动分页
+        try (XSSFWorkbook wb = roundTrip(parse(landscape))) {
+            for (Sheet sheet : wb) {
+                assertTrue(sheet.getPrintSetup().getLandscape());
+                assertEquals(PrintSetup.A4_PAPERSIZE, sheet.getPrintSetup().getPaperSize());
+                assertTrue(sheet.getFitToPage());
+                assertEquals(1, sheet.getPrintSetup().getFitWidth());
+                assertEquals(0, sheet.getPrintSetup().getFitHeight());
+            }
+        }
+        // 调用、断言：纵向
+        try (XSSFWorkbook wb = roundTrip(parse(portrait))) {
+            assertFalse(wb.getSheetAt(0).getPrintSetup().getLandscape());
+            assertEquals(PrintSetup.A4_PAPERSIZE, wb.getSheetAt(0).getPrintSetup().getPaperSize());
+        }
+        // 调用、断言：没有选纸张方向，不写页面设置（同源）
+        try (XSSFWorkbook wb = roundTrip(parse(none))) {
+            assertFalse(((XSSFSheet) wb.getSheetAt(0)).getCTWorksheet().isSetPageSetup());
+            assertFalse(wb.getSheetAt(0).getFitToPage());
+        }
     }
 
 }

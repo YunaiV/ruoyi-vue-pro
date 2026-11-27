@@ -21,6 +21,7 @@ import cn.iocoder.yudao.module.report.dal.mysql.ajreport.excel.AjExcelMapper;
 import cn.iocoder.yudao.module.report.dal.mysql.ajreport.report.AjReportMapper;
 import cn.iocoder.yudao.module.report.dal.mysql.ajreport.share.AjShareMapper;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
+import cn.iocoder.yudao.module.system.api.dict.DictDataApi;
 import cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperties;
 import cn.iocoder.yudao.module.report.service.ajreport.dashboard.AjDashboardServiceImpl;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.AjDataSetService;
@@ -77,6 +78,8 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
     private SecurityFrameworkService securityFrameworkService;
     @MockitoBean
     private FileApi fileApi;
+    @MockitoBean
+    private DictDataApi dictDataApi;
     @MockitoBean
     private Validator beanValidator;
     @MockitoBean

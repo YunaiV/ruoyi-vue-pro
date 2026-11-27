@@ -11,6 +11,7 @@ import com.alibaba.druid.sql.ast.expr.SQLAllColumnExpr;
 import com.alibaba.druid.sql.ast.expr.SQLIdentifierExpr;
 import com.alibaba.druid.sql.ast.expr.SQLIntegerExpr;
 import com.alibaba.druid.sql.ast.expr.SQLPropertyExpr;
+import com.alibaba.druid.sql.ast.expr.SQLVariantRefExpr;
 import com.alibaba.druid.sql.ast.statement.SQLExprTableSource;
 import com.alibaba.druid.sql.ast.statement.SQLJoinTableSource;
 import com.alibaba.druid.sql.ast.statement.SQLSelect;
@@ -25,6 +26,7 @@ import com.alibaba.druid.sql.dialect.sqlserver.ast.SQLServerSelectQueryBlock;
 import com.alibaba.druid.sql.parser.Lexer;
 import com.alibaba.druid.sql.parser.SQLParserUtils;
 import com.alibaba.druid.sql.parser.Token;
+import com.alibaba.druid.sql.visitor.SQLASTVisitorAdapter;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
@@ -44,6 +46,8 @@ import java.util.List;
  * 5. 已限定行数：主查询顶层的 TOP（含 TOP (?)、PERCENT），或已自带的 OFFSET FETCH（含 UNION 的）。SQL Server 不允许 TOP 与 OFFSET
  *    在同一层（错误 10741），也不能再追加一个 OFFSET，由调用方包一层派生表分页；外层的排序由顶层 ORDER BY 换成结果里的列，
  *    见 {@link #outerOrderBy}。UNION 分支里的 TOP 不算（分支是各自的查询）；TOP … WITH TIES 等 Druid 解析不了的写法同 1
+ * 6. 名称的大小写：默认只认写法完全相同的（大小写敏感的库里，仅大小写不同的可能是另一列）；调用方查明库的排序规则不区分大小写时，
+ *    按 {@link #parse(String, boolean)} 忽略大小写对应，同 SQL Server 自身的解析（上游跟进 UP-F16）
  *
  * @author 芋道源码
  */
@@ -80,12 +84,23 @@ public class AjSqlServerPageSql {
     private final String outerOrderBy;
 
     /**
-     * 解析
+     * 解析：名称按大小写敏感对应
      *
      * @param sql 绑定好的 SQL，参数已是 ?
      * @return 结构；不是 Druid 能解析的单条 SELECT 时为 null
      */
     public static AjSqlServerPageSql parse(String sql) {
+        return parse(sql, false);
+    }
+
+    /**
+     * 解析
+     *
+     * @param sql             绑定好的 SQL，参数已是 ?
+     * @param caseInsensitive 库的排序规则是否不区分大小写：是时排序项与结果列、原列名、来源的名称忽略大小写对应
+     * @return 结构；不是 Druid 能解析的单条 SELECT 时为 null
+     */
+    public static AjSqlServerPageSql parse(String sql, boolean caseInsensitive) {
         // 1. 解析成 AST：单条 SELECT
         SQLStatement statement;
         try {
@@ -106,7 +121,7 @@ public class AjSqlServerPageSql {
         SQLOrderBy orderBy = select.getOrderBy() != null ? select.getOrderBy()
                 : query instanceof SQLSelectQueryBlock ? ((SQLSelectQueryBlock) query).getOrderBy()
                 : query instanceof SQLUnionQuery ? ((SQLUnionQuery) query).getOrderBy() : null;
-        String outerOrderBy = limited && orderBy != null ? buildOuterOrderBy(orderBy, getFirstBlock(query)) : null;
+        String outerOrderBy = limited && orderBy != null ? buildOuterOrderBy(orderBy, getFirstBlock(query), caseInsensitive) : null;
 
         // 2. 词法位置：括号、方括号外 WITH 之后的第一个 SELECT；最后一个 token 是否分号（注释不是 token）
         boolean cte = select.getWithSubQuery() != null;
@@ -166,7 +181,7 @@ public class AjSqlServerPageSql {
      *
      * @return 排序；有换不成结果列的项时为 null
      */
-    private static String buildOuterOrderBy(SQLOrderBy orderBy, SQLSelectQueryBlock block) {
+    private static String buildOuterOrderBy(SQLOrderBy orderBy, SQLSelectQueryBlock block, boolean caseInsensitive) {
         if (block == null) {
             return null;
         }
@@ -176,7 +191,7 @@ public class AjSqlServerPageSql {
                 return null;
             }
             String column = item.getExpr() instanceof SQLIntegerExpr ? item.getExpr().toString()
-                    : findColumn(item.getExpr(), block);
+                    : findColumn(item.getExpr(), block, caseInsensitive);
             if (column == null) {
                 return null;
             }
@@ -186,42 +201,104 @@ public class AjSqlServerPageSql {
     }
 
     /**
-     * 排序项对应的结果列，同 SQL Server 解析 ORDER BY 的先后：
+     * 排序项对应的结果列，同 SQL Server 解析 ORDER BY 的先后。不知道表结构；名称（结果列名、原列名、来源）默认只认写法完全相同的，
+     * 不把仅大小写不同的已投影列猜成要排的列（大小写敏感的库里可能是另一列，如未投影的 [id]）；
+     * caseInsensitive 为 true（调用方查明库不区分大小写）时名称忽略大小写对应，结果列按投影里的写法。表达式始终按写法完全相同：
      * 1. 有来源限定（t.列名）时只按来源对应，见 {@link #findQualifiedColumn}，同名的投影别名不抢先
-     * 2. 名称与某个选择项的结果列名（别名，或列名）相同：没有来源限定的名称，SQL Server 优先按投影别名解析
-     * 3. 与某个选择项的表达式相同，如 ORDER BY qty * price 对应 qty * price AS amount
-     * 4. 选择项有 *（含 t.*）时，名称按原样当作结果列名；不存在时由数据库报错
+     * 2. 名称与某个选择项的结果列名（别名，或列名）完全相同：没有来源限定的名称，SQL Server 优先按投影别名解析
+     * 3. 选择项有 *（含 t.*）时，名称按原样当作结果列名，由数据库按自身的大小写规则解析；不存在时由数据库报错
+     * 4. 名称是某个选择项的原列名：没有来源限定的列（id AS x）；FROM 只有一个来源、且不在 UNION 里时，也认该来源限定的列（t.id AS x）。
+     *    大小写敏感对应时，有仅大小写不同的结果列名（大小写不敏感的库按投影别名解析），不确定，返回 null
+     * 5. 与某个选择项的表达式相同，如 ORDER BY qty * price 对应 qty * price AS amount，见 {@link #findExprColumn}
+     * 对不上时返回 null，由调用方提示写成投影里同样大小写的别名或序号
      *
      * @return 方括号括起的列名；找不到时为 null
      */
-    private static String findColumn(SQLExpr expr, SQLSelectQueryBlock block) {
+    private static String findColumn(SQLExpr expr, SQLSelectQueryBlock block, boolean caseInsensitive) {
         if (expr instanceof SQLPropertyExpr) {
-            return findQualifiedColumn((SQLPropertyExpr) expr, block);
+            return findQualifiedColumn((SQLPropertyExpr) expr, block, caseInsensitive);
         }
+        if (expr instanceof SQLAllColumnExpr) {
+            return null;
+        }
+        if (!(expr instanceof SQLName)) {
+            return findExprColumn(expr, block.getSelectList());
+        }
+        String name = unquote(((SQLName) expr).getSimpleName());
+        // 各选择项的结果列名、原列名（不是列时为 null）
         List<SQLSelectItem> selectList = block.getSelectList();
-        String name = expr instanceof SQLName && !(expr instanceof SQLAllColumnExpr)
-                ? unquote(((SQLName) expr).getSimpleName()) : null;
-        // 1. 结果列名
-        if (name != null) {
-            for (SQLSelectItem item : selectList) {
-                String column = getColumnName(item);
-                if (name.equalsIgnoreCase(column)) {
-                    return quote(column);
-                }
+        String source = block.getParent() instanceof SQLUnionQuery ? null : getSingleSource(block.getFrom());
+        List<String> columns = new ArrayList<>();
+        List<String> names = new ArrayList<>();
+        boolean allColumns = false;
+        boolean caseColumn = false;
+        for (SQLSelectItem item : selectList) {
+            SQLExpr itemExpr = item.getExpr();
+            String column = getColumnName(item);
+            columns.add(column);
+            allColumns |= isAllColumns(itemExpr);
+            caseColumn |= name.equalsIgnoreCase(column);
+            String itemName = null;
+            if (itemExpr instanceof SQLIdentifierExpr) {
+                itemName = unquote(((SQLIdentifierExpr) itemExpr).getName());
+            } else if (source != null && itemExpr instanceof SQLPropertyExpr && !isAllColumns(itemExpr)
+                    && same(source, getOwnerName(((SQLPropertyExpr) itemExpr).getOwner()), caseInsensitive)) {
+                itemName = unquote(((SQLPropertyExpr) itemExpr).getName());
+            }
+            names.add(itemName);
+        }
+        // 1. 结果列名（同名）
+        int column = indexOf(columns, name, caseInsensitive);
+        if (column >= 0) {
+            return quote(columns.get(column));
+        }
+        // 2. *
+        if (allColumns) {
+            return quote(name);
+        }
+        // 3. 原列名（同名）；大小写敏感对应时，有仅大小写不同的结果列名时不确定
+        int origin = indexOf(names, name, caseInsensitive);
+        return origin >= 0 && (caseInsensitive || !caseColumn) ? quote(columns.get(origin)) : null;
+    }
+
+    /**
+     * 名称在列表里的位置：按大小写敏感或忽略大小写对应；列表里的 null 不对应
+     */
+    private static int indexOf(List<String> list, String name, boolean caseInsensitive) {
+        for (int i = 0; i < list.size(); i++) {
+            if (same(list.get(i), name, caseInsensitive)) {
+                return i;
             }
         }
-        // 2. 表达式
-        boolean allColumns = false;
+        return -1;
+    }
+
+    /**
+     * 两个名称是否相同：按大小写敏感或忽略大小写；null 不与任何名称相同
+     */
+    private static boolean same(String a, String b, boolean caseInsensitive) {
+        return a != null && b != null && (caseInsensitive ? a.equalsIgnoreCase(b) : a.equals(b));
+    }
+
+    /**
+     * 计算表达式的排序项对应的结果列：写法完全相同（含标识符大小写）的第一个选择项。
+     * 含 ? 等变量时，写法相同、绑定的值也可能不同（如 id * ? 与 id * ?），不比较，返回 null
+     *
+     * @return 方括号括起的列名；找不到时为 null
+     */
+    private static String findExprColumn(SQLExpr expr, List<SQLSelectItem> selectList) {
+        if (hasVariable(expr)) {
+            return null;
+        }
+        String sql = SQLUtils.toSQLString(expr, DbType.sqlserver);
         for (SQLSelectItem item : selectList) {
             String column = getColumnName(item);
-            if (column != null && expr.equals(item.getExpr())) {
+            if (column != null && !hasVariable(item.getExpr())
+                    && sql.equals(SQLUtils.toSQLString(item.getExpr(), DbType.sqlserver))) {
                 return quote(column);
             }
-            allColumns |= item.getExpr() instanceof SQLAllColumnExpr
-                    || (item.getExpr() instanceof SQLPropertyExpr && "*".equals(((SQLPropertyExpr) item.getExpr()).getName()));
         }
-        // 3. *
-        return allColumns && name != null ? quote(name) : null;
+        return null;
     }
 
     /**
@@ -229,27 +306,29 @@ public class AjSqlServerPageSql {
      * 1. 同一来源、同名的列，如 t.id AS actual_id；同名的投影别名（如 -t.id AS id）不算
      * 2. FROM 只有一个来源、且就是 t 时，没有来源限定的同名列（id、id AS x）
      * 3. t.* 或不带来源的 *：列名按原样当作结果列名；不存在、重名时由数据库报错
-     * 其余（如 t.x 没有投影、只有 s.x）不按同名猜测，返回 null
+     * 其余（如 t.x 没有投影、只有 s.x）不按同名猜测，返回 null。列名、来源的大小写同 {@link #findColumn}
      *
      * @return 方括号括起的列名；找不到时为 null
      */
-    private static String findQualifiedColumn(SQLPropertyExpr expr, SQLSelectQueryBlock block) {
+    private static String findQualifiedColumn(SQLPropertyExpr expr, SQLSelectQueryBlock block, boolean caseInsensitive) {
         String owner = getOwnerName(expr.getOwner());
         String name = unquote(expr.getName());
-        boolean singleSource = isSingleSource(block.getFrom(), owner);
+        boolean singleSource = same(owner, getSingleSource(block.getFrom()), caseInsensitive);
         boolean allColumns = false;
         for (SQLSelectItem item : block.getSelectList()) {
             SQLExpr itemExpr = item.getExpr();
-            if (itemExpr instanceof SQLAllColumnExpr) {
-                SQLExpr itemOwner = ((SQLAllColumnExpr) itemExpr).getOwner();
-                allColumns |= itemOwner == null || owner.equalsIgnoreCase(getOwnerName(itemOwner));
+            if (isAllColumns(itemExpr)) {
+                SQLExpr itemOwner = itemExpr instanceof SQLAllColumnExpr ? ((SQLAllColumnExpr) itemExpr).getOwner()
+                        : ((SQLPropertyExpr) itemExpr).getOwner();
+                allColumns |= itemOwner == null || same(owner, getOwnerName(itemOwner), caseInsensitive);
             } else if (itemExpr instanceof SQLPropertyExpr) {
                 SQLPropertyExpr property = (SQLPropertyExpr) itemExpr;
-                if (owner.equalsIgnoreCase(getOwnerName(property.getOwner())) && name.equalsIgnoreCase(unquote(property.getName()))) {
+                if (same(owner, getOwnerName(property.getOwner()), caseInsensitive)
+                        && same(name, unquote(property.getName()), caseInsensitive)) {
                     return quote(getColumnName(item));
                 }
             } else if (singleSource && itemExpr instanceof SQLIdentifierExpr
-                    && name.equalsIgnoreCase(unquote(((SQLIdentifierExpr) itemExpr).getName()))) {
+                    && same(name, unquote(((SQLIdentifierExpr) itemExpr).getName()), caseInsensitive)) {
                 return quote(getColumnName(item));
             }
         }
@@ -264,17 +343,42 @@ public class AjSqlServerPageSql {
     }
 
     /**
-     * FROM 是否只有一个来源、且别名（没有别名时为表名）是 owner
+     * FROM 只有一个来源时，它的名称：别名，没有别名时为表名（最后一段）；其余（JOIN、没有 FROM 等）为 null
      */
-    private static boolean isSingleSource(SQLTableSource from, String owner) {
+    private static String getSingleSource(SQLTableSource from) {
         if (from == null || from instanceof SQLJoinTableSource) {
-            return false;
+            return null;
         }
         if (from.getAlias() != null) {
-            return owner.equalsIgnoreCase(unquote(from.getAlias()));
+            return unquote(from.getAlias());
         }
         return from instanceof SQLExprTableSource && ((SQLExprTableSource) from).getExpr() instanceof SQLName
-                && owner.equalsIgnoreCase(unquote(((SQLName) ((SQLExprTableSource) from).getExpr()).getSimpleName()));
+                ? unquote(((SQLName) ((SQLExprTableSource) from).getExpr()).getSimpleName()) : null;
+    }
+
+    /**
+     * 是否 * 或 t.*
+     */
+    private static boolean isAllColumns(SQLExpr expr) {
+        return expr instanceof SQLAllColumnExpr
+                || (expr instanceof SQLPropertyExpr && "*".equals(((SQLPropertyExpr) expr).getName()));
+    }
+
+    /**
+     * 是否含 ? 等变量
+     */
+    private static boolean hasVariable(SQLExpr expr) {
+        final boolean[] found = {false};
+        expr.accept(new SQLASTVisitorAdapter() {
+
+            @Override
+            public boolean visit(SQLVariantRefExpr x) {
+                found[0] = true;
+                return false;
+            }
+
+        });
+        return found[0];
     }
 
     /**

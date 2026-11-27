@@ -3,20 +3,25 @@ package cn.iocoder.yudao.module.report.controller.admin.ajreport.dataset;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dataset.vo.*;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.dataset.AjDataSetDO;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.web.AjServletUtils;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.AjDataSetService;
-import com.alibaba.fastjson.JSONObject;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
@@ -91,8 +96,24 @@ public class AjDataSetController {
     @Operation(summary = "测试预览 AJ 数据集", description = "请求里出现 JS/Groovy 转换或 JS 校验规则时另需 report:aj:data-set:script；"
             + "例外：带编号、有 report:aj:data-set:update 权限，且提交的脚本与库里一致时不需要")
     @PreAuthorize("@ss.hasPermission('report:aj:data-set:query')")
-    public CommonResult<PageResult<JSONObject>> testDataSet(@Valid @RequestBody AjDataSetTestReqVO testReqVO) {
+    public CommonResult<AjDataSetTestRespVO> testDataSet(@Valid @RequestBody AjDataSetTestReqVO testReqVO) {
         return success(dataSetService.testDataSet(testReqVO));
+    }
+
+    @GetMapping("/export")
+    @Operation(summary = "导出 AJ 数据集", description = "返回 JSON 文件流，格式同大屏 ZIP 里的 dataset.json：数据集连同查询参数、数据转换，不含数据源的连接配置")
+    @Parameter(name = "ids", description = "编号数组", required = true)
+    @PreAuthorize("@ss.hasPermission('report:aj:data-set:query')")
+    public void exportDataSet(@RequestParam("ids") List<Long> ids, HttpServletResponse response) throws IOException {
+        byte[] content = JsonUtils.toJsonByte(dataSetService.exportDataSetList(ids));
+        AjServletUtils.writeAttachment(response, "dataset.json", MediaType.APPLICATION_OCTET_STREAM_VALUE, content);
+    }
+
+    @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "导入 AJ 数据集", description = "文件格式同导出；已存在同编码的跳过；含 JS/Groovy 脚本时另需 report:aj:data-set:script")
+    @PreAuthorize("@ss.hasPermission('report:aj:data-set:create')")
+    public CommonResult<AjDataSetImportRespVO> importDataSet(@RequestParam("file") MultipartFile file) throws IOException {
+        return success(dataSetService.importDataSetList(file.getBytes()));
     }
 
     @PostMapping("/verify-param")

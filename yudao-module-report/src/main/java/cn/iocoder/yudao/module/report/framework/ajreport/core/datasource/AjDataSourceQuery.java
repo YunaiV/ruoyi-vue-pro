@@ -4,6 +4,7 @@ import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import lombok.Data;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -25,11 +26,11 @@ public class AjDataSourceQuery {
     /**
      * 分页参数名：页码
      */
-    private static final String PAGE_NO = "pageNo";
+    public static final String PAGE_NO = "pageNo";
     /**
      * 分页参数名：每页条数
      */
-    private static final String PAGE_SIZE = "pageSize";
+    public static final String PAGE_SIZE = "pageSize";
 
     /**
      * 分页参数的合法取值：整数，允许 .0 结尾（前端数字转字符串）
@@ -56,6 +57,11 @@ public class AjDataSourceQuery {
      * 由服务端写入、不能作为 SQL 片段的参数名（登录用户变量）：关系型使用，其它类型不使用
      */
     private Set<String> serverParamNames;
+    /**
+     * 结果集的列名（输出）：测试预览时由调用方传入空列表，关系型执行器按数据行查询的结果集元数据（getColumnLabel）依次写入，
+     * 查询 0 行时也有（上游跟进 UP-35）；为 null 时不写入。其它类型不使用
+     */
+    private List<String> columns;
 
     /**
      * 是否带分页参数：pageNo、pageSize 同时存在

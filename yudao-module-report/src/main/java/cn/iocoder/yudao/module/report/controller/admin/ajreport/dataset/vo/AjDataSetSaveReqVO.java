@@ -26,6 +26,10 @@ public class AjDataSetSaveReqVO {
      * sample_result 是 text 列（65535 字节，按每字符最多 3 字节计）
      */
     public static final int SAMPLE_RESULT_MAX_LENGTH = 21845;
+    /**
+     * query 是 text 列，同 sample_result（原 varchar(2048) 放不下多表关联、CTE 的报表 SQL，上游跟进 UP-07）
+     */
+    public static final int QUERY_MAX_LENGTH = 21845;
 
     @Schema(description = "编号，修改时必填", example = "1024")
     private Long id;
@@ -54,7 +58,7 @@ public class AjDataSetSaveReqVO {
     private String sourceCode;
 
     @Schema(description = "查询内容：sql 类型为查询 SQL；http 类型为请求信息 JSON（apiUrl、method、header、body）")
-    @Size(max = 2048, message = "查询内容长度不能超过 2048")
+    @Size(max = QUERY_MAX_LENGTH, message = "查询内容长度不能超过 " + QUERY_MAX_LENGTH)
     private String query;
 
     @Schema(description = "结果样例，JSON 数组；保存时只保留第一行")

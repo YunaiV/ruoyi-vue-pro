@@ -686,6 +686,25 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
         assertEquals("scr", accessService.validateAccess(token, SCREEN).getReportCode());
     }
 
+    @Test
+    public void testVerify_customPasswordCreatedByService() {
+        // mock 数据：报表
+        insertReport(reportMapper, "scr", SCREEN);
+        // 准备参数：创建自定义口令的分享
+        AjShareCreateReqVO createReqVO = new AjShareCreateReqVO();
+        createReqVO.setReportCode("scr");
+        createReqVO.setValidDays(1);
+        createReqVO.setPasswordEnabled(true);
+        createReqVO.setPassword("Ab12xY9");
+        AjShareCreateRespVO created = shareService.createShare(createReqVO);
+
+        // 调用，并断言：口令区分大小写；分享编码不能当口令用；自定义口令换取的令牌可通过校验
+        assertServiceException(() -> accessService.verify(verifyReq(created.getCode(), "ab12xy9")), AJ_SHARE_VERIFY_FAILED);
+        assertServiceException(() -> accessService.verify(verifyReq(created.getCode(), created.getCode())), AJ_SHARE_VERIFY_FAILED);
+        String token = tokenOf(created.getCode(), "Ab12xY9");
+        assertEquals("scr", accessService.validateAccess(token, SCREEN).getReportCode());
+    }
+
     // ========== dashboard、dashboard-data ==========
 
     @Test

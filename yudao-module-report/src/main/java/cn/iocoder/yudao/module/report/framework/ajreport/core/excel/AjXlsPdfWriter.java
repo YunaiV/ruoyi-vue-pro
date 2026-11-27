@@ -24,7 +24,8 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_EXCEL_E
  * 用 PDFBox 把工作簿的第一个工作表画成 PDF，重写自 AJ-Report ReportExcelServiceImpl 的 convertExcelToPdf（源用 iText 的 PdfPTable）
  *
  * 版面同源：
- * 1. A4 纵向、36pt 页边距；表格占满可用宽度，各列等宽，不看 Excel 列宽、行高
+ * 1. A4 纵向、36pt 页边距；表格占满可用宽度，各列等宽，不看 Excel 列宽、行高。
+ *    差异：第一个工作表的页面设置是横向时（查看设置选了横向，见 AjXlsExportUtil#applyPageSetup）画成 A4 横向，其余版面不变（上游跟进 UP-F03）
  * 2. 列数取行的物理列数（getLastCellNum）；不还原合并单元格：合并的起始格按普通单元格画在自己那一列，被覆盖的格子是空白格
  * 3. 单元格内边距 2pt、行距 1 倍字号，文本按列宽自动换行，行高按文本所需高度
  * 4. 每个单元格（含空白格）画 0.5pt 黑色细边框（iText 的单元格默认带边框）；单元格自己设置了边框时再按其样式、颜色叠加
@@ -124,8 +125,6 @@ public final class AjXlsPdfWriter {
      */
     private static final class Renderer {
 
-        private static final PDRectangle PAGE_SIZE = PDRectangle.A4;
-
         private final Workbook workbook;
         private final PDDocument document;
         private final AjPdfFont font;
@@ -136,6 +135,10 @@ public final class AjXlsPdfWriter {
         private float columnWidth;
         private float[] rowHeight;
         private Sheet sheet;
+        /**
+         * 纸张：A4 纵向；页面设置是横向时为 A4 横向
+         */
+        private PDRectangle pageSize = PDRectangle.A4;
 
         private Renderer(Workbook workbook, PDDocument document, AjPdfFont font) {
             this.workbook = workbook;
@@ -149,13 +152,16 @@ public final class AjXlsPdfWriter {
         private void render() throws IOException {
             // 1. 已用区域；空表输出一张空白 A4
             sheet = workbook.getNumberOfSheets() > 0 ? workbook.getSheetAt(0) : null;
+            if (sheet != null && sheet.getPrintSetup().getLandscape()) {
+                pageSize = new PDRectangle(PDRectangle.A4.getHeight(), PDRectangle.A4.getWidth());
+            }
             computeUsedRange();
             if (rowCount == 0 || colCount == 0) {
-                document.addPage(new PDPage(PAGE_SIZE));
+                document.addPage(new PDPage(pageSize));
                 return;
             }
             // 2. 排版：各列等宽（同源 PdfPTable 宽度 100%），再排各单元格的文本行与行高
-            columnWidth = (PAGE_SIZE.getWidth() - 2 * MARGIN) / colCount;
+            columnWidth = (pageSize.getWidth() - 2 * MARGIN) / colCount;
             Map<Long, CellLayout> layouts = layoutCells();
             // 3. 分页并逐页绘制
             List<int[]> pages = paginate();
@@ -310,7 +316,7 @@ public final class AjXlsPdfWriter {
          */
         private List<int[]> paginate() {
             List<int[]> pages = new ArrayList<>();
-            float usable = PAGE_SIZE.getHeight() - 2 * MARGIN;
+            float usable = pageSize.getHeight() - 2 * MARGIN;
             int start = 0;
             float used = 0;
             for (int r = 0; r < rowCount; r++) {
@@ -331,10 +337,10 @@ public final class AjXlsPdfWriter {
          * 绘制一页：本页各行的全部单元格（含空白格）
          */
         private void drawPage(int firstRow, int lastRow, Map<Long, CellLayout> layouts) throws IOException {
-            PDPage page = new PDPage(PAGE_SIZE);
+            PDPage page = new PDPage(pageSize);
             document.addPage(page);
             try (PDPageContentStream cs = new PDPageContentStream(document, page)) {
-                float yTop = PAGE_SIZE.getHeight() - MARGIN;
+                float yTop = pageSize.getHeight() - MARGIN;
                 for (int r = firstRow; r <= lastRow; r++) {
                     for (int c = 0; c < colCount; c++) {
                         drawCell(cs, layouts.get(key(r, c)), MARGIN + c * columnWidth, yTop, columnWidth, rowHeight[r]);

@@ -41,7 +41,7 @@ import static cn.iocoder.yudao.module.report.enums.PermissionConstants.AJ_EXCEL_
  * 与 AJ 原版的差异：
  * 1. 分享的报表类型取自报表目录，不信任请求；创建时按类型校验大屏或 Excel 的分享权限，并把类型存进分享记录（report_type），之后不变
  *    为什么不对齐？源只有一个分享管理权限，类型只用来拼链接；这里按类型分别授权，类型取自请求就能绕过校验
- * 2. 分享码（password，源 share_password）原样存 4 位口令；token_seed 列（源 share_token）存随机令牌种子，
+ * 2. 分享码（password，源 share_password）原样存口令：随机 4 位，或创建时自定义的 4 ~ 10 位字母数字（上游跟进 UP-F31）；token_seed 列（源 share_token）存随机令牌种子，
  *    访问令牌由 {@link AjShareAccessServiceImpl} 按种子签发；延期不重新生成种子，同源不让已发令牌失效
  *    为什么不对齐？源把分享码放进 JWT 存库，这里库里只存口令和种子，不存令牌本身
  * 3. 链接（源 share_url，完整地址）只存应用内路径 /report/aj/share-link/{分享编码}，不含域名和前端部署路径
@@ -119,8 +119,9 @@ public class AjShareServiceImpl implements AjShareService {
         }
         validateSharePermission(report);
 
-        // 2.1 生成分享码（4 位口令）、令牌种子、有效期
-        String password = createReqVO.isPasswordEnabled() ? randomString(PASSWORD_CHARS, PASSWORD_LENGTH) : null;
+        // 2.1 生成分享码（口令：自定义的，或随机 4 位）、令牌种子、有效期；分享码与分享编码（链接）各自独立，链接仍随机生成
+        String password = createReqVO.isPasswordEnabled()
+                ? StrUtil.blankToDefault(createReqVO.getPassword(), randomString(PASSWORD_CHARS, PASSWORD_LENGTH)) : null;
         AjShareDO share = BeanUtils.toBean(createReqVO, AjShareDO.class, o -> o
                 .setExpireTime(calcExpireTime(LocalDateTime.now(), createReqVO.getValidDays()))
                 .setTokenSeed(newTokenSeed()).setPassword(password)

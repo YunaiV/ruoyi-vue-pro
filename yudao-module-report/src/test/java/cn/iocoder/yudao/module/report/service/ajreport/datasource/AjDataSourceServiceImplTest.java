@@ -163,7 +163,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
      */
     private void verifyNoConnection() {
         verify(jdbcManager, never()).testConnection(any());
-        verify(jdbcManager, never()).query(any(), any(), any());
+        verify(jdbcManager, never()).query(any(), any(AjJdbcConnectionConfig.class), any(), any());
         verify(httpExecutor, never()).execute(any(), any(), any(), any());
         verify(httpExecutor, never()).execute(any(), any(), any(), any(), any());
         verify(mongoExecutor, never()).testConnection(any());
@@ -1199,7 +1199,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         assertEquals("http://api.example.com/data", queryConfig(httpExecutor, mapper.selectById(http)).getString("apiUrl"));
         assertEquals("http://es.example.com/_sql", queryConfig(httpExecutor, mapper.selectById(es)).getString("apiUrl"));
         // 断言：不触达 JDBC 执行器
-        verify(jdbcManager, never()).query(any(), any(), any(), any());
+        verify(jdbcManager, never()).query(any(), any(AjDataSourceTypeEnum.class), any(), any());
 
         // 调用，并断言异常：枚举以外的类型不支持
         assertServiceExceptionCode(() -> query(new AjDataSourceDO().setType("nope").setConfig("{}")), AJ_DATA_SOURCE_TYPE_NOT_SUPPORTED);
@@ -1589,7 +1589,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         // 枚举以外的取值，仍报不支持
         assertServiceExceptionCode(() -> query(new AjDataSourceDO().setType("sqlite").setConfig("{}")), AJ_DATA_SOURCE_TYPE_NOT_SUPPORTED);
         // 断言：没有交给执行器
-        verify(jdbcManager, never()).query(any(), any(), any(), any());
+        verify(jdbcManager, never()).query(any(), any(AjDataSourceTypeEnum.class), any(), any());
         verify(httpExecutor, never()).query(any(), any(), any(), any());
     }
 

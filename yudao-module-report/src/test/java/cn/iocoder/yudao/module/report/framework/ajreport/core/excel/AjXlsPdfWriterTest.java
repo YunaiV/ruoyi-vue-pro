@@ -428,4 +428,23 @@ public class AjXlsPdfWriterTest {
         }
     }
 
+    @Test
+    public void testWrite_landscapePageSetup_a4Landscape() throws IOException {
+        // 准备参数：查看设置选了横向（上游跟进 UP-F03），同生产经 buildPdfWorkbook 写入页面设置
+        AjPdfSystemFontFinder finder = requireSystemFont();
+        String json = reportJson(3, 10).replaceFirst("\\{\"name\":\"销售报表\",", "{\"name\":\"销售报表\",\"ajViewConfig\":{\"pageOrientation\":\"landscape\"},");
+        try (XSSFWorkbook workbook = workbook(json)) {
+            // 调用
+            byte[] pdf = AjXlsPdfWriter.write(workbook, null, finder);
+            // 断言：A4 横向，各列按横向的可用宽度等分，内容同纵向
+            try (PDDocument document = Loader.loadPDF(pdf)) {
+                assertEquals(1, document.getNumberOfPages());
+                PDPage page = document.getPage(0);
+                assertEquals(PDRectangle.A4.getHeight(), page.getMediaBox().getWidth(), 0.01);
+                assertEquals(PDRectangle.A4.getWidth(), page.getMediaBox().getHeight(), 0.01);
+            }
+            assertTrue(text(pdf).contains("员工3号"));
+        }
+    }
+
 }

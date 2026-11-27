@@ -263,6 +263,41 @@ public class AjShareServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testCreateShare_customPassword() {
+        // mock 数据
+        insertReport(reportMapper, "scr", SCREEN);
+        // mock 方法：授予大屏分享权限
+        when(securityFrameworkService.hasPermission(AJ_DASHBOARD_SHARE)).thenReturn(true);
+
+        // 调用：开启分享码并自定义
+        AjShareCreateReqVO reqVO = createReq("scr", 1, true);
+        reqVO.setPassword("Ab12xY9");
+        AjShareCreateRespVO resp = shareService.createShare(reqVO);
+        // 断言：口令按自定义原样保存、返回；分享编码（链接）仍随机生成，与口令无关
+        assertEquals("Ab12xY9", resp.getPassword());
+        assertEquals("Ab12xY9", shareMapper.selectByCode(resp.getCode()).getPassword());
+        assertEquals(8, resp.getCode().length());
+        assertNotEquals("Ab12xY9", resp.getCode());
+        assertEquals(PREFIX + resp.getCode(), resp.getUrl());
+
+        // 调用，并断言：自定义口令相同的两次分享，分享编码各不相同
+        AjShareCreateRespVO other = shareService.createShare(reqVO);
+        assertNotEquals(resp.getCode(), other.getCode());
+        assertEquals("Ab12xY9", other.getPassword());
+
+        // 调用，并断言：自定义口令为空白时随机生成 4 位
+        reqVO.setPassword("");
+        assertTrue(shareService.createShare(reqVO).getPassword().matches("[0-9a-z]{4}"));
+
+        // 调用，并断言：没开启分享码时忽略自定义口令
+        AjShareCreateReqVO disabled = createReq("scr", 1, false);
+        disabled.setPassword("abcd1234");
+        AjShareCreateRespVO noPassword = shareService.createShare(disabled);
+        assertNull(noPassword.getPassword());
+        assertNull(shareMapper.selectByCode(noPassword.getCode()).getPassword());
+    }
+
+    @Test
     public void testCreateShare_permissionByReportType() {
         // mock 数据：大屏、Excel 两个报表
         insertReport(reportMapper, "scr", SCREEN);
@@ -348,6 +383,21 @@ public class AjShareServiceImplTest extends BaseDbUnitTest {
         AjShareCreateReqVO noType = createReq("scr", 1, false);
         noType.setValidDays(null);
         assertFalse(validator.validate(noType).isEmpty());
+        // 调用，并断言：自定义分享码可不填；填写时为 4 ~ 10 位字母或数字（password 列 varchar(10)）
+        for (String password : new String[]{null, "", "abcd", "AB12cd34Ef"}) {
+            AjShareCreateReqVO reqVO = createReq("scr", 1, true);
+            reqVO.setPassword(password);
+            assertTrue(validator.validate(reqVO).isEmpty(), password);
+        }
+        for (String password : new String[]{" ", "abc", "abcdefghijk", "ab cd", "ab-cd", "分享码12"}) {
+            AjShareCreateReqVO reqVO = createReq("scr", 1, true);
+            reqVO.setPassword(password);
+            assertFalse(validator.validate(reqVO).isEmpty(), password);
+        }
+        // 口令不进日志
+        AjShareCreateReqVO secret = createReq("scr", 1, true);
+        secret.setPassword("s3cret");
+        assertFalse(secret.toString().contains("s3cret"));
     }
 
     @Test

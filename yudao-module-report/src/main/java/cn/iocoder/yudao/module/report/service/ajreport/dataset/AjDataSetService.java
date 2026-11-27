@@ -3,11 +3,13 @@ package cn.iocoder.yudao.module.report.service.ajreport.dataset;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dataset.vo.AjDataSetCodeRespVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dataset.vo.AjDataSetCopyReqVO;
+import cn.iocoder.yudao.module.report.controller.admin.ajreport.dataset.vo.AjDataSetImportRespVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dataset.vo.AjDataSetPageReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dataset.vo.AjDataSetParamVerifyReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dataset.vo.AjDataSetRespVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dataset.vo.AjDataSetSaveReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dataset.vo.AjDataSetTestReqVO;
+import cn.iocoder.yudao.module.report.controller.admin.ajreport.dataset.vo.AjDataSetTestRespVO;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.dataset.AjDataSetDO;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.bo.AjDataSetDefinitionBO;
 import com.alibaba.fastjson.JSONObject;
@@ -104,9 +106,26 @@ public interface AjDataSetService {
      * 例外：修改已有数据集（请求带编号）时，脚本和库里一致即可，没有脚本权限也能测试非脚本字段的修改
      *
      * @param testReqVO 请求
-     * @return 数据，同 {@link #getDataSetDataPage(String, Map)}
+     * @return 数据，同 {@link #getDataSetDataPage(String, Map)}；关系型数据源另带结果集的列名（查询 0 行时也有）
      */
-    PageResult<JSONObject> testDataSet(@Valid AjDataSetTestReqVO testReqVO);
+    AjDataSetTestRespVO testDataSet(@Valid AjDataSetTestReqVO testReqVO);
+
+    /**
+     * 导出数据集定义：数据集管理的独立导出，格式同大屏 ZIP 里的 dataset.json（见 {@link #exportDataSetDefinitionList(Collection)}）
+     *
+     * @param ids 数据集编号；当前租户里不存在的跳过
+     * @return 数据集定义
+     */
+    List<AjDataSetDefinitionBO> exportDataSetList(Collection<Long> ids);
+
+    /**
+     * 导入数据集定义：数据集管理的独立导入，文件格式同大屏 ZIP 里的 dataset.json；整批在一个事务里，任一定义不合法、
+     * 引用的数据源在当前租户不存在时都不导入。已存在同编码的跳过（同 AJ-Report）；含 JS、Groovy 脚本时要求当前用户有脚本权限
+     *
+     * @param content 文件内容
+     * @return 新建、跳过的数据集编码
+     */
+    AjDataSetImportRespVO importDataSetList(byte[] content);
 
     /**
      * 校验数据集参数：执行 JS 校验规则

@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.report.service.ajreport.excel;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
@@ -13,6 +14,7 @@ import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.report.AjReportDO;
 import cn.iocoder.yudao.module.report.dal.mysql.ajreport.excel.AjExcelMapper;
 import cn.iocoder.yudao.module.report.enums.ajreport.report.AjReportTypeEnum;
 import cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperties;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.dashboard.AjDashboardImageUtils;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjExcelSheetExpander;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjPdfSystemFontFinder;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjXlsExportUtil;
@@ -21,6 +23,7 @@ import cn.iocoder.yudao.module.report.framework.ajreport.core.web.AjServletUtils
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.AjDataSetService;
 import cn.iocoder.yudao.module.report.service.ajreport.excel.bo.AjExcelExportBO;
 import cn.iocoder.yudao.module.report.service.ajreport.report.AjReportService;
+import cn.iocoder.yudao.module.system.api.dict.DictDataApi;
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONException;
 import com.alibaba.fastjson.JSONObject;
@@ -30,6 +33,7 @@ import com.mzt.logapi.starter.annotation.LogRecord;
 import jakarta.annotation.Resource;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
@@ -42,6 +46,7 @@ import java.util.*;
 import java.util.function.Predicate;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.*;
 import static cn.iocoder.yudao.module.report.enums.LogRecordConstants.*;
 
@@ -64,11 +69,14 @@ import static cn.iocoder.yudao.module.report.enums.LogRecordConstants.*;
  *    为什么不对齐？源不校验版本号，并发保存会互相覆盖
  * 6. 预览（含匿名分享）的公式结果按展开后的数据重算，与导出的 xlsx、PDF 走同一条 POI 计算路径，见 {@link AjXlsExportUtil#recalculateFormulas}
  *    为什么不对齐？源预览显示设计器保存的旧结果（对着未展开的占位符算出的 0、#VALUE!），与导出文件不一致
+ * 7. 芋道新增查看设置（存在工作簿 JSON 里，见 AjLuckysheetConstants#KEY_VIEW_CONFIG）：预览按宿主字典填入查询参数的下拉选项；
+ *    导出 xlsx 写入插入的图片、按选定的纸张方向写页面设置，PDF 按同一方向画（上游跟进 UP-F01、UP-06、UP-F03）
  *
  * @author 芋道源码
  */
 @Service
 @Validated
+@Slf4j
 public class AjExcelServiceImpl implements AjExcelService {
 
     /**
@@ -85,9 +93,11 @@ public class AjExcelServiceImpl implements AjExcelService {
      */
     static final int SET_PARAM_MAX_LENGTH = 1024;
     /**
-     * MySQL text 列上限：65535 字节
+     * 报表内容的上限：content 列的容量，MySQL mediumtext 16777215 字节（上游跟进 UP-08）
+     *
+     * 原为 text 的 65535 字节：样式较多、带嵌入图片的模板保存被拒绝；列已放宽为 mediumtext，旧内容原样可读
      */
-    static final int CONTENT_MAX_BYTES = 65535;
+    static final int CONTENT_MAX_BYTES = 16_777_215;
 
     @Resource
     private AjExcelMapper excelMapper;
@@ -98,6 +108,8 @@ public class AjExcelServiceImpl implements AjExcelService {
     private AjDataSetService dataSetService;
     @Resource
     private AjReportProperties properties;
+    @Resource
+    private DictDataApi dictDataApi;
 
     /**
      * 系统中文字体探测，可替换（测试用）
@@ -269,15 +281,53 @@ public class AjExcelServiceImpl implements AjExcelService {
     }
 
     /**
-     * 组装预览结果：公式结果按展开后的数据重算；total 同源不设置，固定为 0（源 preview 里 setTotal 那行被注释）
+     * 组装预览结果：公式结果按展开后的数据重算；查询参数的字典选项按宿主字典填入；total 同源不设置，固定为 0（源 preview 里 setTotal 那行被注释）
      */
-    private static AjExcelRespVO buildPreviewRespVO(Expanded expanded) {
+    private AjExcelRespVO buildPreviewRespVO(Expanded expanded) {
         AjXlsExportUtil.recalculateFormulas(expanded.getSheets());
+        fillDictOptions(expanded.getSheets());
         return BeanUtils.toBean(expanded.getExcel(), AjExcelRespVO.class, respVO -> respVO
                 .setReportName(expanded.getReport().getName()).setReportType(expanded.getReport().getType())
                 .setSetParam(expanded.getSetParam())
                 // fastjson $ref 循环引用：合并信息与单元格共用同一个对象
                 .setContent(JSON.toJSONString(expanded.getSheets(), SerializerFeature.DisableCircularReferenceDetect)));
+    }
+
+    /**
+     * 查看设置里配了字典类型的查询参数（见 AjLuckysheetConstants#KEY_VIEW_CONFIG），按宿主字典填入下拉选项 options，
+     * 只取开启的字典数据（上游跟进 UP-F01）。查看器（含匿名分享，它取不到字典接口）据此渲染下拉框；只改返回给查看器的内容，不改保存的模板。
+     * 字典读取失败时不填，查看器按文本框显示
+     */
+    private void fillDictOptions(List<JSONObject> sheets) {
+        // 1. 查看设置里的查询参数：{ 数据集编码: { 参数名: 设置 } }
+        JSONObject viewConfig = AjXlsExportUtil.getViewConfig(sheets);
+        JSONObject params = viewConfig != null && viewConfig.get("params") instanceof JSONObject
+                ? viewConfig.getJSONObject("params") : null;
+        if (params == null) {
+            return;
+        }
+        for (Object group : params.values()) {
+            if (!(group instanceof JSONObject)) {
+                continue;
+            }
+            for (Object item : ((JSONObject) group).values()) {
+                // 2. 只处理配了字典类型的参数
+                JSONObject paramConfig = item instanceof JSONObject ? (JSONObject) item : null;
+                String dictType = paramConfig != null && paramConfig.get("dictType") instanceof String
+                        ? paramConfig.getString("dictType") : null;
+                if (StrUtil.isBlank(dictType)) {
+                    continue;
+                }
+                // 3. 填入开启的字典数据；读取失败时不填，查看器按文本框显示
+                try {
+                    paramConfig.put("options", convertList(dictDataApi.getDictDataList(dictType),
+                            dictData -> new JSONObject().fluentPut("label", dictData.getLabel()).fluentPut("value", dictData.getValue()),
+                            dictData -> CommonStatusEnum.isEnable(dictData.getStatus())));
+                } catch (RuntimeException ex) {
+                    log.warn("[fillDictOptions][字典({}) 读取失败，查询参数按文本框显示]", dictType, ex);
+                }
+            }
+        }
     }
 
     /**
@@ -290,10 +340,12 @@ public class AjExcelServiceImpl implements AjExcelService {
     private AjExcelExportBO export(Expanded expanded, String exportType) {
         String fileName = expanded.getExcel().getReportCode();
         try {
-            // 1. Excel：直接把工作簿写成 xlsx
+            // 1. Excel：直接把工作簿写成 xlsx；插入的图片除嵌入的外，只读宿主文件服务登记过的文件（同大屏导出），
+            //    单张上限同内容列容量（嵌入图片能达到的大小），见 AjXlsExportUtil#writeImages
             if (EXPORT_TYPE_EXCEL.equals(exportType)) {
-                return new AjExcelExportBO(fileName + ".xlsx", AjXlsExportUtil.toXlsxBytes(expanded.getSheets()),
-                        MediaType.APPLICATION_OCTET_STREAM_VALUE);
+                byte[] xlsx = AjXlsExportUtil.toXlsxBytes(expanded.getSheets(),
+                        url -> AjDashboardImageUtils.read(url, CONTENT_MAX_BYTES));
+                return new AjExcelExportBO(fileName + ".xlsx", xlsx, MediaType.APPLICATION_OCTET_STREAM_VALUE);
             }
             // 2. PDF：先生成 POI 工作簿，再按第一个工作表渲染
             try (XSSFWorkbook workbook = AjXlsExportUtil.buildPdfWorkbook(expanded.getSheets())) {

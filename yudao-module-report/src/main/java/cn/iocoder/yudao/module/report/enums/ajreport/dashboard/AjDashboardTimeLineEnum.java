@@ -18,6 +18,9 @@ import java.util.Arrays;
 @AllArgsConstructor
 public enum AjDashboardTimeLineEnum {
 
+    // 分钟：源没有，按上游建议（I64MNA）补充；展示格式带年月日，避免跨天、跨年时提前结束补全；
+    // 数据行的时间常带秒，按分钟归桶匹配（见 AjDashboardServiceImpl#groupRowsByMinute）
+    MINUTE("xAxis-minute", "yyyy-MM-dd HH:mm", "yyyy-MM-dd HH:mm", ChronoUnit.MINUTES),
     HOUR("xAxis-hour", "yyyy-MM-dd HH", "MM-dd HH", ChronoUnit.HOURS),
     DAY("xAxis-day", "yyyy-MM-dd", "yyyy-MM-dd", ChronoUnit.DAYS),
     MONTH("xAxis-month", "yyyy-MM", "yyyy-MM", ChronoUnit.MONTHS),
