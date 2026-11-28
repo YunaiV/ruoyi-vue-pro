@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo;
 
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.report.enums.ajreport.dashboard.AjDashboardFitModeEnum;
 import com.alibaba.fastjson.JSONObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
@@ -76,6 +78,12 @@ public class AjDashboardObjectVO implements Serializable {
 
         @Schema(description = "自动刷新间隔，单位：秒")
         private Integer refreshSeconds;
+
+        // TODO @AI：使用 int 噢。按照项目的风格噢；
+        @Schema(description = "适配方式：contain 等比居中、width 定宽滚动、height 定高滚动、fill 拉伸铺满；为空按 contain",
+                example = "contain")
+        @InEnum(value = AjDashboardFitModeEnum.class, message = "适配方式必须是 {value}")
+        private String fitMode;
 
         @Schema(description = "组件")
         private List<Widget> widgets;
