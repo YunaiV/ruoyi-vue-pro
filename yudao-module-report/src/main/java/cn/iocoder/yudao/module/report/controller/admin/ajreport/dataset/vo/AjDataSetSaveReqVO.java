@@ -23,11 +23,12 @@ import java.util.List;
 public class AjDataSetSaveReqVO {
 
     /**
-     * sample_result 是 text 列（65535 字节，按每字符最多 3 字节计）
+     * sample_result 是 mediumtext 列（16777215 字节）：原 text 列放不下第一行带长文本字段的结果样例，上游跟进 I426AV。
+     * 按 UTF-16 字符计，每字符最多 3 字节，写满约 768KB，远在列容量内
      */
-    public static final int SAMPLE_RESULT_MAX_LENGTH = 21845;
+    public static final int SAMPLE_RESULT_MAX_LENGTH = 262144;
     /**
-     * query 是 text 列，同 sample_result（原 varchar(2048) 放不下多表关联、CTE 的报表 SQL，上游跟进 UP-07）
+     * query 是 text 列（65535 字节，按每字符最多 3 字节计；原 varchar(2048) 放不下多表关联、CTE 的报表 SQL，上游跟进 UP-07）
      */
     public static final int QUERY_MAX_LENGTH = 21845;
 

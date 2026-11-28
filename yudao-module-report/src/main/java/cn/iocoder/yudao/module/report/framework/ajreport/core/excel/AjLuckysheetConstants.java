@@ -59,6 +59,26 @@ interface AjLuckysheetConstants {
      */
     String KEY_AUTO = "auto";
     /**
+     * 值对象：动态单元格的扩展方向，h 为横向（向右），其他为纵向（向下），芋道新增（上游跟进 UP-F05）
+     */
+    String KEY_EXPAND = "expand";
+    /**
+     * 扩展方向：横向
+     */
+    String EXPAND_HORIZONTAL = "h";
+    /**
+     * 值对象：动态单元格是否分组（相同的值只出一格），1 为是，芋道新增（上游跟进 UP-F05）
+     */
+    String KEY_GROUP = "group";
+    /**
+     * 值对象：动态单元格的隐藏行条件，如 {@code <0}、{@code =0}、{@code 空}，满足时隐藏展开出的这一行，芋道新增（上游跟进 UP-F05）
+     */
+    String KEY_HIDE_IF = "hideIf";
+    /**
+     * 工作表 config：隐藏的行，{行号: 0}
+     */
+    String KEY_ROW_HIDDEN = "rowhidden";
+    /**
      * 值对象：单元格格式 {fa, t}；富文本单元格另带内联文本段 s
      */
     String KEY_CELL_TYPE = "ct";

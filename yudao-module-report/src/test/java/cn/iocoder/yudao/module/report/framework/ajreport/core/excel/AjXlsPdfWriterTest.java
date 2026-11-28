@@ -329,6 +329,31 @@ public class AjXlsPdfWriterTest {
     }
 
     @Test
+    public void testWrite_hiddenRows_skipped() throws IOException {
+        // 准备参数：取本机可用的中文字体（没有则跳过）
+        AjPdfSystemFontFinder finder = requireSystemFont();
+        // 准备参数：三行，第 2 行在 config.rowhidden 里（Excel 报表按条件隐藏的行）
+        String json = "[{\"name\":\"s\",\"config\":{\"rowhidden\":{\"1\":0}},\"celldata\":["
+                + "{\"r\":0,\"c\":0,\"v\":{\"v\":\"第一行\"}},{\"r\":1,\"c\":0,\"v\":{\"v\":\"隐藏行\"}},{\"r\":2,\"c\":0,\"v\":{\"v\":\"第三行\"}}]}]";
+        float hiddenRowY;
+        try (XSSFWorkbook wb = workbook(json.replace("\"rowhidden\":{\"1\":0}", ""));
+             PDDocument document = Loader.loadPDF(AjXlsPdfWriter.write(wb, null, finder))) {
+            hiddenRowY = find(glyphs(document), "隐藏行").get(0).getYDirAdj();
+        }
+        try (XSSFWorkbook wb = workbook(json)) {
+            // 调用：写出 PDF
+            byte[] pdf = AjXlsPdfWriter.write(wb, null, finder);
+            try (PDDocument document = Loader.loadPDF(pdf)) {
+                // 断言：隐藏行不输出，第三行占到隐藏行原来的位置（不隐藏时第二行的位置）
+                String text = new PDFTextStripper().getText(document);
+                assertTrue(text.contains("第一行") && text.contains("第三行"), text);
+                assertFalse(text.contains("隐藏行"), text);
+                assertEquals(hiddenRowY, find(glyphs(document), "第三行").get(0).getYDirAdj(), 0.5f);
+            }
+        }
+    }
+
+    @Test
     public void testWrite_formulaIsEvaluated_andUnsupportedCharsDoNotFail() throws IOException {
         // 准备参数：取本机可用的中文字体（没有则跳过）
         AjPdfSystemFontFinder finder = requireSystemFont();
@@ -444,6 +469,26 @@ public class AjXlsPdfWriterTest {
                 assertEquals(PDRectangle.A4.getWidth(), page.getMediaBox().getHeight(), 0.01);
             }
             assertTrue(text(pdf).contains("员工3号"));
+        }
+    }
+
+    @Test
+    public void testWrite_lineBreaks_crlfAndLoneCr() throws IOException {
+        // 准备参数：取本机可用的中文字体（没有则跳过）
+        AjPdfSystemFontFinder finder = requireSystemFont();
+        // 准备参数：CRLF、单独 CR 的换行（上游 ICC9BM、ICCAAJ）
+        String json = "[{\"name\":\"s\",\"celldata\":["
+                + "{\"r\":0,\"c\":0,\"v\":{\"v\":\"上行\\r\\n下行\"}},"
+                + "{\"r\":0,\"c\":1,\"v\":{\"v\":\"左段\\r右段\"}}]}]";
+        try (XSSFWorkbook wb = workbook(json)) {
+            // 调用
+            byte[] pdf = AjXlsPdfWriter.write(wb, null, finder);
+            try (PDDocument document = Loader.loadPDF(pdf)) {
+                List<TextPosition> glyphs = glyphs(document);
+                // 断言：两种换行都分成两行，第二行低一个行距（10pt）
+                assertEquals(10f, find(glyphs, "下行").get(0).getYDirAdj() - find(glyphs, "上行").get(0).getYDirAdj(), 0.5f);
+                assertEquals(10f, find(glyphs, "右段").get(0).getYDirAdj() - find(glyphs, "左段").get(0).getYDirAdj(), 0.5f);
+            }
         }
     }
 

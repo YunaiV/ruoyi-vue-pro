@@ -619,6 +619,40 @@ public class AjExcelSheetExpanderTest {
         assertEquals("静态", text(cells, 4, 1));
     }
 
+    @Test
+    public void testExpand_horizontalMergedDynamic_coveredColumnsShiftWithIt() {
+        // 准备参数：表一两层表头，数据行的姓名 (2,0) 横向合并 2 列（合并列），(2,2) 是成绩；
+        // 表二（第二表头）在第 4 行，A、B、C 三列各一个表头，第 5 行是数据和引用表一成绩的合计
+        List<JSONObject> sheets = sheets(
+                cell(0, 0, "学生", "\"mc\":{\"r\":0,\"c\":0,\"rs\":1,\"cs\":2}"), cell(0, 2, "成绩"),
+                cell(1, 0, "姓名", "\"mc\":{\"r\":1,\"c\":0,\"rs\":1,\"cs\":2}"), cell(1, 2, "分数"),
+                cell(2, 0, "#{s.name}", "\"mc\":{\"r\":2,\"c\":0,\"rs\":1,\"cs\":2}"),
+                "{\"r\":2,\"c\":1,\"v\":{\"mc\":{\"r\":2,\"c\":0}}}",
+                cell(2, 2, "#{s.score}"),
+                cell(4, 0, "班级"), cell(4, 1, "说明"), cell(4, 2, "人数"),
+                cell(5, 1, "备注"), cell(5, 2, "=SUM(B3:C3)", "\"f\":\"=SUM(B3:C3)\""));
+        // mock 方法：3 行数据
+        mockData("s", rowOf("name", "a", "score", 10), rowOf("name", "b", "score", 20), rowOf("name", "c", "score", 30));
+
+        // 调用
+        expander(null).expand(sheets);
+
+        // 断言：每行数据横向合并 2 列
+        JSONObject sheet = sheets.get(0);
+        Map<String, JSONObject> cells = cells(sheet);
+        assertEquals(new HashSet<>(Arrays.asList("0_0", "1_0", "2_0", "3_0", "4_0")),
+                sheet.getJSONObject("config").getJSONObject("merge").keySet());
+        assertEquals("c", text(cells, 4, 0));
+        // 断言：被合并覆盖的第 1 列与第 0、2 列同样下移 2 行，第二表头仍在同一行（源只下移第 0 列，「说明」留在第 4 行被遮住）
+        assertEquals("班级", text(cells, 6, 0));
+        assertEquals("说明", text(cells, 6, 1));
+        assertEquals("人数", text(cells, 6, 2));
+        assertEquals("备注", text(cells, 7, 1));
+        assertFalse(cells.containsKey("4,1"), "第 4 行第 1 列在合并区域里，不应有单元格");
+        // 断言：引用第 1 列的公式区域同样按扩展改写
+        assertEquals("=SUM(B3:C5)", cells.get("7,2").getJSONObject("v").getString("f"));
+    }
+
     // ========== 数据集与查询参数 ==========
 
     @Test

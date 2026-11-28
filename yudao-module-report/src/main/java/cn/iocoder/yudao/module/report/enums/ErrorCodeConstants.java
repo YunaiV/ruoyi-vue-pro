@@ -108,6 +108,7 @@ public interface ErrorCodeConstants {
             "导出 PDF 找不到可用的中文字体，请在服务器安装中文字体，或配置 yudao.report.ajreport.excel.pdf-font-path 指向一个带 TrueType 轮廓的中文字体文件（.ttf、.ttc，如文泉驿微米黑；CFF 轮廓的 .otf、Noto Sans CJK 不支持子集嵌入）");
     ErrorCode AJ_EXCEL_PDF_FONT_INVALID = new ErrorCode(1_003_002_170,
             "yudao.report.ajreport.excel.pdf-font-path 配置的字体文件无法使用：{}");
+    ErrorCode AJ_EXCEL_LAYOUT_UNSUPPORTED = new ErrorCode(1_003_002_171, "模板暂不支持：{}，请调整模板后重试");
 
     // ========== AJ-Report 分享 1-003-002-190 ==========
     ErrorCode AJ_SHARE_NOT_EXISTS = new ErrorCode(1_003_002_190, "分享不存在");

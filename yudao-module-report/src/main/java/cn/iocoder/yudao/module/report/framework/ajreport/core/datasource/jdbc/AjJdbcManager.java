@@ -34,8 +34,13 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
+import java.sql.SQLFeatureNotSupportedException;
+import java.sql.SQLNonTransientConnectionException;
+import java.sql.SQLRecoverableException;
 import java.sql.SQLTimeoutException;
+import java.sql.SQLTransientException;
 import java.sql.Statement;
+import java.sql.Types;
 import java.text.SimpleDateFormat;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -44,9 +49,13 @@ import java.time.OffsetDateTime;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Calendar;
 import java.util.Collections;
 import java.util.Date;
 import java.util.EnumMap;
+import java.util.GregorianCalendar;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
@@ -70,7 +79,8 @@ import static cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.
  * AJ-Report 关系型数据源的连接与查询，移植自 AJ-Report 的 JdbcServiceImpl、DataSourceServiceImpl#executeRelationalDb
  *
  * 1. 每个数据源一个 Druid 连接池，键为数据源编号；连接配置变化（按指纹判断）、数据源修改或删除后销毁旧池。
- *    池的容量、等待、空闲检测和 stat、wall 过滤器同 AJ-Report 的 spring.druid 默认配置（DruidProperties#dataSource）
+ *    池的容量、等待、空闲检测和 stat、wall 过滤器同 AJ-Report 的 spring.druid 默认配置（DruidProperties#dataSource）；
+ *    另外借出连接时检测，断线恢复后池里失效的连接不会逐个报错，见 createPool
  * 2. 查询同源：默认不设只读、超时、最大行数；yudao.report.ajreport.sql 配置了 read-only（只读、关闭自动提交，结束后回滚）、
  *    query-timeout-seconds、max-rows 时才生效。参数按 {@link AjSqlTemplate} 解析出的绑定值交给 PreparedStatement（源是文本替换后执行）
  * 3. 测试连接使用非池化连接，带连接超时
@@ -129,6 +139,14 @@ public class AjJdbcManager implements AjDataSourceExecutor {
      */
     private static final String DATE_TIME_ZONE = "GMT+8";
     /**
+     * 无时区的日期时间列转字符串的格式，同 {@link #DATE_TIME_PATTERN}，不经时区换算，见 {@link #readValue}
+     */
+    private static final DateTimeFormatter LOCAL_DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern(DATE_TIME_PATTERN);
+    /**
+     * 旧驱动按 getTimestamp 取无时区的日期时间列时用的固定时区，没有夏令时，见 {@link #formatLocalDateTime}
+     */
+    private static final TimeZone UTC_TIME_ZONE = TimeZone.getTimeZone("UTC");
+    /**
      * 查 SQL Server 当前库默认排序规则的比较方式（COLLATIONPROPERTY 的 ComparisonStyle），第 1 位为 1 表示不区分大小写。
      * 不用 CASE … COLLATE 写法：Druid 1.2.24 的 WallFilter 解析不了，会拒绝执行
      */
@@ -154,6 +172,44 @@ public class AjJdbcManager implements AjDataSourceExecutor {
      * Oracle 官方驱动的列类型 TIMESTAMP WITH LOCAL TIME ZONE（oracle.jdbc.OracleTypes#TIMESTAMPLTZ）
      */
     static final int ORACLE_TIMESTAMPLTZ = -102;
+    /**
+     * SQL Server 官方驱动的列类型 datetimeoffset（microsoft.sql.Types#DATETIMEOFFSET）
+     */
+    static final int SQL_SERVER_DATETIMEOFFSET = -155;
+    /**
+     * 无时区日期时间列的类型名（getColumnTypeName，不区分大小写），按连接串前缀区分数据库；只对列类型是 Types.TIMESTAMP 的列查。
+     * Oracle 连接设了 mapDateToTimestamp=false 时，DATE 列报 Types.DATE、getObject 返回 java.sql.Date，仍只输出日期
+     *
+     * 列里存的是不带时区的「墙上时间」，驱动按 JVM 默认时区解码成 Timestamp，再按 GMT+8 格式化，JVM 不是东八区时整体平移
+     * （如 SQL Server datetime2 的 09:12:34 在 UTC JVM 输出 17:12:34、洛杉矶输出次日 01:12:34；上游跟进 UP-29、I8I9N3、IBWUCD）。
+     * 这些列改按 LocalDateTime 取值、原样输出，见 {@link #readValue}。
+     * 只列复现过平移的数据库：SQL Server（mssql-jdbc 12.10）、PostgreSQL（pgJDBC 42.7）真库核对过列类型名和 getObject(LocalDateTime)；
+     * Oracle 的 DATE 在 UTC 后端预览同样差 8 小时（ojdbc11），列类型名 DATE、TIMESTAMP（带时区的类型名不同，且先按列类型识别）。
+     * MySQL 的 DATETIME 驱动本身返回 LocalDateTime、TIMESTAMP 是绝对时刻，不在这里；
+     * 其他数据库（含 PostgreSQL 系的人大金仓、openGauss）未复现，保持按 GMT+8 输出 Timestamp
+     */
+    private static final Map<String, List<String>> LOCAL_DATE_TIME_TYPE_NAMES;
+    /**
+     * 列值的读取方式，见 {@link #readValue}：按列名 getObject，再按 {@link #dealResult} 转换
+     */
+    private static final byte VALUE_OBJECT = 0;
+    /**
+     * 列值的读取方式：Oracle 带时区的列，getTimestamp 取绝对时刻
+     */
+    private static final byte VALUE_ORACLE_TIME_ZONE = 1;
+    /**
+     * 列值的读取方式：无时区的日期时间列，getObject(LocalDateTime) 取墙上时间，见 {@link #LOCAL_DATE_TIME_TYPE_NAMES}
+     */
+    private static final byte VALUE_LOCAL_DATE_TIME = 2;
+    /**
+     * 列值的读取方式：同 {@link #VALUE_LOCAL_DATE_TIME}，驱动不支持 getObject(LocalDateTime) 时退回按 UTC 日历 getTimestamp，
+     * 见 {@link #formatLocalDateTime}
+     */
+    private static final byte VALUE_LOCAL_DATE_TIME_LEGACY = 3;
+    /**
+     * 列值的读取方式：SQL Server 的 datetimeoffset，getObject(OffsetDateTime) 保留原偏移；驱动不支持时退回 {@link #VALUE_OBJECT}
+     */
+    private static final byte VALUE_OFFSET_DATE_TIME = 4;
     /**
      * 神通的连接串前缀（com.oscar.Driver），通用 jdbc 类型按它分页，见 {@link #getPageType}
      */
@@ -182,6 +238,11 @@ public class AjJdbcManager implements AjDataSourceExecutor {
         dialects.put(AjDataSourceTypeEnum.OPENGAUSS, new PostgreDialect());
         dialects.put(AjDataSourceTypeEnum.DAMENG, new Oracle12cDialect());
         PAGE_DIALECTS = Collections.unmodifiableMap(dialects);
+        Map<String, List<String>> localDateTimeTypeNames = new HashMap<>();
+        localDateTimeTypeNames.put("jdbc:sqlserver:", Arrays.asList("datetime", "datetime2", "smalldatetime"));
+        localDateTimeTypeNames.put("jdbc:oracle:", Arrays.asList("DATE", "TIMESTAMP"));
+        localDateTimeTypeNames.put("jdbc:postgresql:", Collections.singletonList("timestamp"));
+        LOCAL_DATE_TIME_TYPE_NAMES = Collections.unmodifiableMap(localDateTimeTypeNames);
     }
 
     private final AjReportProperties properties;
@@ -388,10 +449,12 @@ public class AjJdbcManager implements AjDataSourceExecutor {
         if (properties.getSql().isReadOnly()) {
             dataSource.setDefaultReadOnly(true);
         }
-        // 4. 空闲检测：只在空闲时检测，借出、归还时不检测；检测语句同 AJ-Report（Druid 没有内置检测的达梦、金仓等也能检测）
+        // 4. 连接检测：借出时检测，失效的物理连接（数据库重启、网络中断后池里留下的）在借出时丢弃、换下一个或新建，
+        //    不会让后续请求逐个取到失效连接而失败；与 AJ-Report 不同（源只在空闲超过检测间隔时检测）。归还时不检测。
+        //    检测语句同 AJ-Report（Druid 没有内置检测的达梦、金仓等也能检测）
         dataSource.setValidationQuery(buildValidationQuery(config.getDriverName()));
         dataSource.setTestWhileIdle(true);
-        dataSource.setTestOnBorrow(false);
+        dataSource.setTestOnBorrow(true);
         dataSource.setTestOnReturn(false);
         dataSource.setTimeBetweenEvictionRunsMillis(60_000);
         dataSource.setMinEvictableIdleTimeMillis(300_000);
@@ -690,7 +753,7 @@ public class AjJdbcManager implements AjDataSourceExecutor {
                     if (columns != null) {
                         columns.addAll(readColumns(rs.getMetaData()));
                     }
-                    return readRows(rs, maxRows);
+                    return readRows(rs, maxRows, url);
                 } finally {
                     if (mysqlFamily && maxRows > 0) { // MySQL 驱动的 setMaxRows 会改会话的 SQL_SELECT_LIMIT，连接归还前复原
                         resetMysqlSelectLimit(connection);
@@ -727,20 +790,29 @@ public class AjJdbcManager implements AjDataSourceExecutor {
      *         列名重复（含只差大小写，取决于驱动）时都取第一列的值；列名为空时按序号取
      */
     static List<JSONObject> readRows(ResultSet rs, int maxRows) throws SQLException {
-        // 1. 列名、列类型
+        return readRows(rs, maxRows, null);
+    }
+
+    /**
+     * 读取结果，同 {@link #readRows(ResultSet, int)}；按连接串区分数据库，无时区的日期时间列原样输出，见 {@link #LOCAL_DATE_TIME_TYPE_NAMES}
+     *
+     * @param jdbcUrl 连接串；为 null 时不区分数据库
+     */
+    static List<JSONObject> readRows(ResultSet rs, int maxRows, String jdbcUrl) throws SQLException {
+        // 1. 列名、列值的读取方式
         ResultSetMetaData metaData = rs.getMetaData();
         int columnCount = metaData.getColumnCount();
         List<String> columns = new ArrayList<>(columnCount);
-        int[] columnTypes = new int[columnCount];
-        boolean timeZone = false;
+        byte[] valueKinds = new byte[columnCount];
+        boolean special = false;
         for (int i = 1; i <= columnCount; i++) {
             columns.add(metaData.getColumnLabel(i));
-            columnTypes[i - 1] = metaData.getColumnType(i);
-            timeZone |= isOracleTimeZone(columnTypes[i - 1]);
+            valueKinds[i - 1] = getValueKind(metaData, i, jdbcUrl);
+            special |= valueKinds[i - 1] != VALUE_OBJECT;
         }
-        // 有 Oracle 带时区的列时，按列名定位实际取值的列（列名重复时是第一列），按那一列的类型取值；只在读行之前定位一次
-        int[] valueIndexes = timeZone ? new int[columnCount] : null;
-        if (timeZone) {
+        // 有特殊读取方式的列时，按列名定位实际取值的列（列名重复时是第一列），按那一列的读取方式取值；只在读行之前定位一次
+        int[] valueIndexes = special ? new int[columnCount] : null;
+        if (special) {
             for (int i = 1; i <= columnCount; i++) {
                 String label = columns.get(i - 1);
                 valueIndexes[i - 1] = StrUtil.isEmpty(label) ? i : rs.findColumn(label);
@@ -755,7 +827,7 @@ public class AjJdbcManager implements AjDataSourceExecutor {
             JSONObject row = new JSONObject(true);
             for (int i = 1; i <= columnCount; i++) {
                 String label = columns.get(i - 1);
-                row.put(label, dealResult(readValue(rs, i, label, columnTypes, valueIndexes)));
+                row.put(label, dealResult(readValue(rs, i, label, valueKinds, valueIndexes)));
             }
             list.add(row);
         }
@@ -779,24 +851,117 @@ public class AjJdbcManager implements AjDataSourceExecutor {
      *
      * Oracle 官方驱动的 TIMESTAMP WITH (LOCAL) TIME ZONE 列，getObject 返回的 oracle.sql.TIMESTAMPTZ、TIMESTAMPLTZ
      * 要带连接才能转换（源原样输出驱动对象），改用 getTimestamp 取同一时刻，再同其他时间格式化。
-     * 是否带时区看按列名实际取值的那一列（列名重复时是第一列），不是当前序号的列
+     * 无时区的日期时间列（见 {@link #LOCAL_DATE_TIME_TYPE_NAMES}）用 getObject(LocalDateTime) 取墙上时间，不经 JVM 时区，
+     * 按 yyyy-MM-dd HH:mm:ss 输出（同 Timestamp 原来的格式，东八区 JVM 下输出不变）；驱动不支持时退回按 UTC 日历 getTimestamp
+     * （见 {@link #formatLocalDateTime}），同一次读取的后续行不再尝试。SQL Server 的 datetimeoffset 用 getObject(OffsetDateTime)
+     * 保留原偏移，按 ISO 8601 输出（驱动对象 microsoft.sql.DateTimeOffset 原样交给 Jackson 会序列化成带毫秒数的对象）；
+     * 旧驱动不支持这种转换时（见 {@link #isUnsupportedConversion}）退回按列名 getObject，同改动前输出驱动对象，后续行不再尝试。
+     * 读取方式看按列名实际取值的那一列（列名重复时是第一列），不是当前序号的列
      *
-     * @param columnTypes  各列的类型
-     * @param valueIndexes 按列名实际取值的列序号；没有带时区的列时为 null，不需要定位
+     * @param valueKinds   各列值的读取方式，见 {@link #getValueKind}；退回旧方式时会改写
+     * @param valueIndexes 按列名实际取值的列序号；没有特殊读取方式的列时为 null，不需要定位
      */
-    private static Object readValue(ResultSet rs, int index, String label, int[] columnTypes, int[] valueIndexes)
+    private static Object readValue(ResultSet rs, int index, String label, byte[] valueKinds, int[] valueIndexes)
             throws SQLException {
         if (valueIndexes != null) {
             int valueIndex = valueIndexes[index - 1];
-            if (isOracleTimeZone(columnTypes[valueIndex - 1])) {
-                return rs.getTimestamp(valueIndex);
+            switch (valueKinds[valueIndex - 1]) {
+                case VALUE_ORACLE_TIME_ZONE:
+                    return rs.getTimestamp(valueIndex);
+                case VALUE_LOCAL_DATE_TIME:
+                    LocalDateTime localDateTime;
+                    try {
+                        localDateTime = rs.getObject(valueIndex, LocalDateTime.class);
+                    } catch (SQLException | AbstractMethodError ex) { // 旧驱动未实现 JDBC 4.2 的 getObject(int, Class)
+                        log.debug("[readValue][第 {} 列不支持 getObject(LocalDateTime)，改用 getTimestamp：{}]", valueIndex, brief(ex));
+                        valueKinds[valueIndex - 1] = VALUE_LOCAL_DATE_TIME_LEGACY;
+                        return formatLocalDateTime(rs, valueIndex);
+                    }
+                    return localDateTime != null ? LOCAL_DATE_TIME_FORMATTER.format(localDateTime) : null;
+                case VALUE_LOCAL_DATE_TIME_LEGACY:
+                    return formatLocalDateTime(rs, valueIndex);
+                case VALUE_OFFSET_DATE_TIME:
+                    try {
+                        return rs.getObject(valueIndex, OffsetDateTime.class);
+                    } catch (SQLException | AbstractMethodError ex) {
+                        if (!isUnsupportedConversion(ex)) {
+                            throw ex;
+                        }
+                        log.debug("[readValue][第 {} 列不支持 getObject(OffsetDateTime)，改用 getObject：{}]", valueIndex, brief(ex));
+                        valueKinds[valueIndex - 1] = VALUE_OBJECT;
+                    }
+                    break;
+                default:
+                    break;
             }
         }
         return StrUtil.isEmpty(label) ? rs.getObject(index) : rs.getObject(label);
     }
 
-    private static boolean isOracleTimeZone(int columnType) {
-        return columnType == ORACLE_TIMESTAMPTZ || columnType == ORACLE_TIMESTAMPLTZ;
+    /**
+     * 按 getTimestamp 取无时区的日期时间列（驱动不支持 getObject(LocalDateTime) 时）：驱动按固定的 UTC 日历解码，再按 UTC 取年月日时分秒。
+     * 不经 JVM 默认时区：按默认时区解码时，落在它夏令时跳过时段的墙上时间（如洛杉矶的 2026-03-08 02:30）会被顺延 1 小时
+     */
+    private static String formatLocalDateTime(ResultSet rs, int index) throws SQLException {
+        Calendar calendar = new GregorianCalendar(UTC_TIME_ZONE); // 驱动可能改写传入的日历，每次新建
+        java.sql.Timestamp timestamp = rs.getTimestamp(index, calendar);
+        if (timestamp == null) {
+            return null;
+        }
+        calendar.setTimeInMillis(timestamp.getTime());
+        return LOCAL_DATE_TIME_FORMATTER.format(LocalDateTime.of(calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH) + 1,
+                calendar.get(Calendar.DAY_OF_MONTH), calendar.get(Calendar.HOUR_OF_DAY),
+                calendar.get(Calendar.MINUTE), calendar.get(Calendar.SECOND)));
+    }
+
+    /**
+     * 是否是驱动不支持这种取值方式的错误：未实现 JDBC 4.1 的 getObject(int, Class)（如 sqljdbc4 抛 AbstractMethodError）、
+     * 明确不支持（SQLFeatureNotSupportedException），或不支持转成目标类型（mssql-jdbc 抛 SQLServerException，
+     * 12.x 的 SQLState 是 22005，8.x 是 null）。
+     * 连接中断（SQLState 08）、事务回滚（40）、超时、取消等不算，原样抛出，不掩盖真实的 IO 错误
+     */
+    private static boolean isUnsupportedConversion(Throwable ex) {
+        if (ex instanceof AbstractMethodError || ex instanceof SQLFeatureNotSupportedException) {
+            return true;
+        }
+        if (!(ex instanceof SQLException) || ex instanceof SQLTransientException
+                || ex instanceof SQLRecoverableException || ex instanceof SQLNonTransientConnectionException) {
+            return false;
+        }
+        String sqlState = ((SQLException) ex).getSQLState();
+        return sqlState == null || !(sqlState.startsWith("08") || sqlState.startsWith("40") || sqlState.startsWith("HYT")
+                || "HY008".equals(sqlState) || "57014".equals(sqlState));
+    }
+
+    /**
+     * 列值的读取方式
+     *
+     * @param jdbcUrl 连接串；为 null 时只识别 Oracle 带时区的列（列类型是 Oracle 驱动专有的）
+     */
+    private static byte getValueKind(ResultSetMetaData metaData, int index, String jdbcUrl) throws SQLException {
+        int columnType = metaData.getColumnType(index);
+        if (columnType == ORACLE_TIMESTAMPTZ || columnType == ORACLE_TIMESTAMPLTZ) {
+            return VALUE_ORACLE_TIME_ZONE;
+        }
+        if (jdbcUrl == null) {
+            return VALUE_OBJECT;
+        }
+        if (columnType == SQL_SERVER_DATETIMEOFFSET && StrUtil.startWithIgnoreCase(jdbcUrl, "jdbc:sqlserver:")) {
+            return VALUE_OFFSET_DATE_TIME;
+        }
+        // 只对 Types.TIMESTAMP 的列查类型名：Types.DATE 的列（如 Oracle mapDateToTimestamp=false 时的 DATE）保持只输出日期；
+        // 也不对每一列都调 getColumnTypeName（PostgreSQL 驱动遇到非内置类型要查 pg_catalog）
+        if (columnType != Types.TIMESTAMP) {
+            return VALUE_OBJECT;
+        }
+        for (Map.Entry<String, List<String>> entry : LOCAL_DATE_TIME_TYPE_NAMES.entrySet()) {
+            if (StrUtil.startWithIgnoreCase(jdbcUrl, entry.getKey())) {
+                String typeName = metaData.getColumnTypeName(index);
+                return CollUtil.contains(entry.getValue(), name -> name.equalsIgnoreCase(typeName))
+                        ? VALUE_LOCAL_DATE_TIME : VALUE_OBJECT;
+            }
+        }
+        return VALUE_OBJECT;
     }
 
     /**
@@ -807,7 +972,8 @@ public class AjJdbcManager implements AjDataSourceExecutor {
      *    且不把日期写成时间戳）。宿主的 Jackson 会把日期时间写成毫秒数，不转换的话图表、表格、Excel 里显示的都是数字：
      *    java.sql.Date → yyyy-MM-dd；java.sql.Time → HH:mm:ss；Timestamp、java.util.Date → yyyy-MM-dd HH:mm:ss，
      *    按 GMT+8 显示（同它的 time-zone: GMT+8，不随 JVM 时区变化）；
-     *    LocalDateTime → yyyy-MM-ddTHH:mm:ss；LocalDate → yyyy-MM-dd；LocalTime → HH:mm:ss；带时区的 → ISO 8601
+     *    LocalDateTime → yyyy-MM-ddTHH:mm:ss；LocalDate → yyyy-MM-dd；LocalTime → HH:mm:ss；带时区的 → ISO 8601。
+     *    按 GMT+8 显示只对绝对时刻成立；SQL Server、Oracle、PostgreSQL 无时区的日期时间列在 {@link #readValue} 按墙上时间转好，不到这里
      */
     public static Object dealResult(Object result) {
         if (result == null) {

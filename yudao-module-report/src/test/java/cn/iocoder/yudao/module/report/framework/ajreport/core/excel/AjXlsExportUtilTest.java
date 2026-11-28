@@ -674,4 +674,37 @@ public class AjXlsExportUtilTest {
         }
     }
 
+    @Test
+    public void testToXlsxBytes_lineBreakWrap() throws IOException {
+        // 准备参数：CRLF、单独 CR、LF 的未设 tb、tb 为 1（溢出）、0（截断）、2（自动换行），不带换行的（上游 ICC9BM、ICCAAJ）
+        List<JSONObject> sheets = parse("[{\"name\":\"s\",\"celldata\":["
+                + "{\"r\":0,\"c\":0,\"v\":{\"v\":\"甲\\r\\n乙\",\"m\":\"甲\\r\\n乙\"}},"
+                + "{\"r\":0,\"c\":1,\"v\":{\"v\":\"甲\\r乙\",\"ct\":{\"fa\":\"@\",\"t\":\"s\"}}},"
+                + "{\"r\":0,\"c\":2,\"v\":{\"v\":\"甲\\n乙\",\"tb\":\"1\"}},"
+                + "{\"r\":0,\"c\":3,\"v\":{\"v\":\"甲\\n乙\",\"tb\":0}},"
+                + "{\"r\":0,\"c\":4,\"v\":{\"v\":\"甲\\n乙\",\"tb\":\"2\"}},"
+                + "{\"r\":0,\"c\":5,\"v\":{\"v\":\"甲乙\"}}]}]");
+        assertTrue(AjXlsExportUtil.isStreamable(sheets));
+        ByteArrayOutputStream streamed = new ByteArrayOutputStream();
+        AjXlsExportUtil.writeXlsxStreaming(sheets, streamed);
+
+        // 调用：内存写出、流式写出
+        try (XSSFWorkbook wb = roundTrip(sheets);
+             XSSFWorkbook streaming = new XSSFWorkbook(new ByteArrayInputStream(streamed.toByteArray()))) {
+            for (XSSFWorkbook workbook : Arrays.asList(wb, streaming)) {
+                Row row = workbook.getSheetAt(0).getRow(0);
+                // 断言：值原样（CRLF、单独 CR 不改写）
+                assertEquals("甲\r\n乙", row.getCell(0).getStringCellValue());
+                assertEquals("甲\r乙", row.getCell(1).getStringCellValue());
+                // 断言：未设 tb 的带换行文字自动换行；tb 为 1、0 不换行，tb 为 2 换行，不带换行的不变
+                assertTrue(row.getCell(0).getCellStyle().getWrapText());
+                assertTrue(row.getCell(1).getCellStyle().getWrapText());
+                assertFalse(row.getCell(2).getCellStyle().getWrapText());
+                assertFalse(row.getCell(3).getCellStyle().getWrapText());
+                assertTrue(row.getCell(4).getCellStyle().getWrapText());
+                assertFalse(row.getCell(5).getCellStyle().getWrapText());
+            }
+        }
+    }
+
 }

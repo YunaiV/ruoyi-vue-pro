@@ -42,6 +42,8 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_EXCEL_E
  *    为什么不对齐？源按 ht 推断是缺陷，显式左、右对齐的单元格会被画成顶部、底部对齐
  * 4. 中文字体由 {@link AjPdfFontLoader} 子集嵌入（源用不嵌入的 STSong-Light）；字体里没有的字符用 ? 代替
  *    为什么不对齐？宿主用 PDFBox，没有 iText 的亚洲字体包；字形宽度不同，个别文本的换行位置可能与源不同
+ * 5. 文字里单独的 \r 同 \n、\r\n 换行（源丢掉单独的 \r，前后两行连成一行）；换行方式 tb 为 0、1 的单元格同样按换行与列宽分行（版面 3，同源）
+ *    为什么不对齐？预览把单独的 \r 当作换行（见 AjExcelPreviewUtil），PDF 应与之一致（上游 ICC9BM、ICCAAJ）
  *
  * 公式单元格与预览、xlsx 走同一条 POI 计算路径（{@link AjXlsExportUtil#evaluateFormulas}），全部工作表都参与计算，
  * 跨工作表的引用可以算出；无法计算时显示 {@link AjXlsExportUtil#FORMULA_FAILED_ERROR}
@@ -190,7 +192,8 @@ public final class AjXlsPdfWriter {
         }
 
         /**
-         * 排版各单元格的文本，算出行高：取本行各单元格文本所需高度的最大值；没有单元格的行保留一行默认字号的高度
+         * 排版各单元格的文本，算出行高：取本行各单元格文本所需高度的最大值；没有单元格的行保留一行默认字号的高度；
+         * 隐藏的行（xlsx 的隐藏行，如 Excel 报表按条件隐藏的行）高度为 0、不排版，绘制时跳过
          *
          * @return 位置 -> 单元格版面
          */
@@ -200,6 +203,10 @@ public final class AjXlsPdfWriter {
             for (int r = 0; r < rowCount; r++) {
                 float height = 0;
                 Row row = sheet.getRow(r);
+                if (row != null && row.getZeroHeight()) {
+                    rowHeight[r] = 0;
+                    continue;
+                }
                 if (row != null) {
                     for (Cell cell : row) {
                         CellLayout layout = new CellLayout(cell);
@@ -236,15 +243,13 @@ public final class AjXlsPdfWriter {
         }
 
         /**
-         * 去掉控制字符，字体里没有的字符换成 ?
+         * 去掉控制字符，字体里没有的字符换成 ?；\r\n、单独的 \r 都按 \n 换行，见类注释的差异 5
          */
         private String sanitize(String text) {
             StringBuilder sb = new StringBuilder(text.length());
-            text.codePoints().forEach(cp -> {
+            text.replace("\r\n", "\n").replace('\r', '\n').codePoints().forEach(cp -> {
                 if (cp == '\n') {
                     sb.append('\n');
-                } else if (cp == '\r') {
-                    // 忽略，\r\n 按 \n 处理
                 } else if (cp == '\t') {
                     sb.append(' ');
                 } else if (Character.isISOControl(cp) || Character.getType(cp) == Character.FORMAT) {
@@ -342,6 +347,9 @@ public final class AjXlsPdfWriter {
             try (PDPageContentStream cs = new PDPageContentStream(document, page)) {
                 float yTop = pageSize.getHeight() - MARGIN;
                 for (int r = firstRow; r <= lastRow; r++) {
+                    if (rowHeight[r] == 0) {
+                        continue;
+                    }
                     for (int c = 0; c < colCount; c++) {
                         drawCell(cs, layouts.get(key(r, c)), MARGIN + c * columnWidth, yTop, columnWidth, rowHeight[r]);
                     }

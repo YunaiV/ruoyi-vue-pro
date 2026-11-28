@@ -15,6 +15,8 @@ import org.apache.poi.ss.util.NumberToTextConverter;
 import org.apache.poi.ss.util.WorkbookUtil;
 import org.apache.poi.util.IOUtils;
 import org.apache.poi.util.Units;
+import org.apache.poi.xssf.streaming.SXSSFSheet;
+import org.apache.poi.xssf.streaming.SXSSFWorkbook;
 import org.apache.poi.xssf.usermodel.XSSFCellStyle;
 import org.apache.poi.xssf.usermodel.XSSFClientAnchor;
 import org.apache.poi.xssf.usermodel.XSSFColor;
@@ -27,6 +29,7 @@ import org.openxmlformats.schemas.drawingml.x2006.main.CTRelativeRect;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.*;
@@ -61,6 +64,19 @@ import static cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjLuc
  *    为什么不对齐？预览能看到的图片导出后消失（上游跟进 UP-06）
  * 9. 查看设置选了纸张方向时，各工作表写入 A4 页面设置，PDF 按同一方向画，见 {@link #applyPageSetup}
  *    为什么不对齐？源导出没有页面设置，宽表无法按 A4 横向打印（上游跟进 UP-F03）；没选时同源
+ * 10. 纯表格（没有公式、图片、图表、富文本）的大表按行流式写出 xlsx（SXSSF，临时文件压缩），延迟生成的动态单元格逐行生成后即释放，
+ *    见 {@link #writeXlsxStreaming}；单元格的值、格式、样式、合并、边框、列宽行高的写法与 {@link #toXlsxBytes} 相同
+ *    为什么不对齐？源用 XSSFWorkbook 在内存里建整个工作簿，十万行级别的导出内存溢出，并拖垮整个服务（上游 I9AKF7）
+ * 11. 导出 xlsx 时，config.rowhidden 里的行写成隐藏行：有内容的行设为隐藏；没有内容的行（空白夹行、最后一个单元格之后的行）只建一个空的隐藏行，
+ *    流式与非流式写出相同，见 {@link #setHiddenRows}；不隐藏的空白行不建。预览重算公式、PDF 的工作簿不处理隐藏行，同原来
+ *    为什么不对齐？源不处理隐藏行，预览里隐藏的行导出后显示出来
+ * 12. PDF 的工作簿同样写入 config.rowhidden 的隐藏行（只到最后一行，之后的不建，否则 PDF 多画空白行），{@link AjXlsPdfWriter} 不画隐藏行，
+ *    见 {@link #buildPdfWorkbook}
+ *    为什么不对齐？Excel 报表按条件隐藏的行（AjExcelSheetExpander 的差异 11）预览、xlsx 里隐藏，PDF 里不应出现（上游跟进 UP-F05）
+ * 13. 没有设置换行方式（tb）、文字里带换行（\r\n、\n、\r）的单元格开启自动换行，值原样写入；tb 明确为 0、1 时仍不换行；行高仍按 config.rowlen
+ *    为什么不对齐？源不开换行，Excel 里多行文字挤在一行显示，与预览（见 AjExcelPreviewUtil）、PDF 按换行分行不一致（上游 ICC9BM、ICCAAJ）
+ * 14. xlsx 写入工作表插入的图表（折线、柱状、条形、面积、饼图），数据引用展开后的数据区域，见 AjExcelChartUtil#writeCharts
+ *    为什么不对齐？源不写图表，预览里有的图表导出后消失（上游 IB74GZ）
  *
  * @author 芋道源码
  */
@@ -150,12 +166,299 @@ public final class AjXlsExportUtil {
              ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             // 1. 按展开后的数据重算公式的缓存值
             evaluateFormulas(workbook);
-            // 2. 写入插入的图片：只有 xlsx 需要，预览重算公式、PDF 不建图片
+            // 2. 写入插入的图片、图表：只有 xlsx 需要，预览重算公式、PDF 不建图片、图表
             writeImages(workbook, sheets, imageReader);
-            // 3. 写出 xlsx
+            // 3. 隐藏行：只有 xlsx 需要，放在最后，不影响上面按行计算的内容，见类注释的差异 11
+            if (sheets != null) {
+                for (int i = 0; i < sheets.size() && i < workbook.getNumberOfSheets(); i++) {
+                    setHiddenRows(workbook.getSheetAt(i), hiddenRows(sheets.get(i)));
+                }
+            }
+            // 4. 图表，见类注释的差异 14
+            AjExcelChartUtil.writeCharts(workbook, sheets);
+            // 5. 写出 xlsx
             workbook.write(out);
             return out.toByteArray();
         }
+    }
+
+    // ========== 流式写出 ==========
+
+    /**
+     * 流式写出时，每写这么多行刷一次到临时文件
+     */
+    private static final int STREAM_FLUSH_ROWS = 1000;
+
+    /**
+     * 工作簿模板能否流式写出 xlsx，见类注释的差异 10：没有公式（f）、富文本（ct.s）、插入的图片、图表。
+     * 这些内容需要整本工作簿在内存里（公式重算、富文本字体、图片锚点按行高换算），或流式写出还不支持，仍走 {@link #toXlsxBytes}
+     *
+     * @param sheets 展开前的工作表数组
+     */
+    // TODO @AI：方法内注释；
+    // TODO @AI：一些 CollUtil isEmpty 简化判断；其它 git diff 里也检查下；
+    public static boolean isStreamable(List<JSONObject> sheets) {
+        if (sheets == null) {
+            return false;
+        }
+        for (JSONObject sheetObj : sheets) {
+            if (sheetObj == null) {
+                continue;
+            }
+            JSONObject images = toJson(sheetObj.get(KEY_IMAGES));
+            Object chart = sheetObj.get("chart");
+            if ((images != null && !images.isEmpty()) || (chart instanceof Collection && !((Collection<?>) chart).isEmpty())) {
+                return false;
+            }
+            Object cellData = sheetObj.get(KEY_CELL_DATA);
+            if (!(cellData instanceof List)) {
+                continue;
+            }
+            for (Object item : (List<?>) cellData) {
+                JSONObject cellObj = toJson(item);
+                JSONObject v = cellObj == null ? null : toJson(cellObj.get(KEY_VALUE));
+                if (v == null) {
+                    continue;
+                }
+                JSONObject ct = toJson(v.get(KEY_CELL_TYPE));
+                Object inline = ct == null ? null : ct.get(KEY_INLINE_STRINGS);
+                if (StrUtil.isNotEmpty(getString(v, "f")) || (inline instanceof Collection && !((Collection<?>) inline).isEmpty())) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
+     * 流式写出 xlsx（见类注释的差异 10），只用于 {@link #isStreamable} 的工作簿：
+     * 1. 按行号从小到大逐行建行、写单元格；celldata 里延迟生成的 {@link AjExcelSheetExpander.DeferredCells} 写到哪一行才生成那一行的单元格，
+     *    同一位置有多个单元格时按 celldata 的顺序后写的覆盖先写的，同 {@link #toXlsxBytes}
+     * 2. 边框（config.borderInfo）的位置是模板里的位置：各条边框按涉及的行范围排队，写到哪一行才把覆盖这一行的边框
+     *    （按 borderInfo 的顺序）叠加到这一行的单元格上（只有边框的位置建行、建单元格），随即落样式；不预先建出整个边框范围的单元格，
+     *    每 {@link #STREAM_FLUSH_ROWS} 行刷到临时文件。结果同 {@link #toXlsxBytes} 整表叠加边框
+     * 3. 行高随建行设置（只设置有内容的行，同 {@link #toXlsxBytes}）；config.rowhidden 里的行（含没有内容、在最后一个单元格之后的行）写成隐藏行，
+     *    见类注释的差异 11；列宽、页面设置、工作表名称与显示状态同 {@link #toXlsxBytes}
+     *
+     * @param sheets 展开后的工作表数组
+     * @param out    输出流，调用方负责关闭
+     */
+    public static void writeXlsxStreaming(List<JSONObject> sheets, OutputStream out) throws IOException {
+        // 共享字符串表关闭（字符串内联写入），临时文件压缩
+        SXSSFWorkbook workbook = new SXSSFWorkbook(null, -1, true, false);
+        try {
+            Context ctx = new Context(workbook.getXSSFWorkbook());
+            ctx.implicitHorizontal = HorizontalAlignment.LEFT;
+            if (sheets != null) {
+                for (JSONObject sheet : sheets) {
+                    exportSheetStreaming(ctx, workbook, sheet);
+                }
+            }
+            if (workbook.getNumberOfSheets() == 0) {
+                workbook.createSheet();
+            }
+            workbook.setForceFormulaRecalculation(true);
+            Boolean landscape = getLandscape(sheets);
+            if (landscape != null) {
+                for (Sheet sheet : workbook) {
+                    applyPageSetup(sheet, landscape);
+                }
+            }
+            workbook.write(out);
+        } finally {
+            workbook.close(); // 同时删除临时文件
+        }
+    }
+
+    /**
+     * 流式写一个工作表，见 {@link #writeXlsxStreaming}
+     */
+    private static void exportSheetStreaming(Context ctx, SXSSFWorkbook wb, JSONObject sheetObj) throws IOException {
+        // 1. 创建工作表：同 exportSheet
+        int sheetIndex = wb.getNumberOfSheets();
+        SXSSFSheet sheet = wb.createSheet(uniqueSheetName(wb, sheetObj.get("name"), sheetIndex));
+        if (sheetObj.get("hide") != null && FLAG_TRUE.equals(sheetObj.get("hide").toString())) {
+            wb.setSheetHidden(sheetIndex, true);
+        }
+        if (sheetObj.get("status") != null && FLAG_TRUE.equals(sheetObj.get("status").toString())) {
+            sheet.setSelected(true);
+        }
+        JSONObject config = sheetObj.get(KEY_CONFIG) instanceof Map ? sheetObj.getJSONObject(KEY_CONFIG) : null;
+        JSONArray borderInfo = config != null && config.get("borderInfo") instanceof List
+                ? new JSONArray((List<Object>) config.get("borderInfo")) : null;
+        JSONObject rowLen = config != null && config.get("rowlen") instanceof Map ? config.getJSONObject("rowlen") : null;
+        TreeSet<Integer> hiddenRows = hiddenRows(sheetObj);
+
+        // 2. 单元格按行分组：普通单元格按行号登记（带 celldata 里的序号），延迟生成的按起始行排队
+        TreeMap<Integer, List<Object[]>> staticRows = new TreeMap<>();
+        List<Object[]> deferredList = new ArrayList<>();
+        int maxRow = -1;
+        if (sheetObj.get(KEY_CELL_DATA) instanceof List) {
+            List<?> cellData = (List<?>) sheetObj.get(KEY_CELL_DATA);
+            for (int i = 0; i < cellData.size(); i++) {
+                Object item = cellData.get(i);
+                if (item instanceof AjExcelSheetExpander.DeferredCells) {
+                    AjExcelSheetExpander.DeferredCells deferred = (AjExcelSheetExpander.DeferredCells) item;
+                    if (deferred.getStartRow() >= 0 && deferred.getStartRow() <= MAX_ROW_INDEX) {
+                        deferredList.add(new Object[]{i, deferred});
+                        maxRow = Math.max(maxRow, Math.min(deferred.getLastRow(), MAX_ROW_INDEX));
+                    }
+                    continue;
+                }
+                JSONObject cellObj = toJson(item);
+                Integer r = cellObj == null ? null : toInt(cellObj.get(KEY_ROW));
+                if (r != null && r >= 0 && r <= MAX_ROW_INDEX) {
+                    staticRows.computeIfAbsent(r, k -> new ArrayList<>()).add(new Object[]{i, cellObj});
+                    maxRow = Math.max(maxRow, r);
+                }
+            }
+        }
+        deferredList.sort(Comparator.comparingInt(o -> ((AjExcelSheetExpander.DeferredCells) o[1]).getStartRow()));
+        // 边框按起始行排队；边框涉及的行在最后一个单元格之后时，同样写到那一行
+        List<BorderRows> borderQueue = borderRows(borderInfo);
+        for (BorderRows border : borderQueue) {
+            maxRow = Math.max(maxRow, border.lastRow);
+        }
+        // 隐藏行在最后一个单元格、边框之后时，同样写到那一行，见类注释的差异 11
+        if (!hiddenRows.isEmpty()) {
+            maxRow = Math.max(maxRow, hiddenRows.last());
+        }
+
+        // 3. 逐行写：取本行的普通单元格与覆盖本行的延迟单元格，按 celldata 的顺序写；再叠加覆盖本行的边框
+        Map<Long, Slot> rowSlots = new HashMap<>();
+        List<Object[]> active = new ArrayList<>();
+        List<BorderRows> activeBorders = new ArrayList<>();
+        int nextDeferred = 0;
+        int nextBorder = 0;
+        for (int r = 0; r <= maxRow; r++) {
+            // 3.1 本行开始的延迟单元格、边框加入，已结束的移出；边框保持 borderInfo 的顺序
+            while (nextDeferred < deferredList.size()
+                    && ((AjExcelSheetExpander.DeferredCells) deferredList.get(nextDeferred)[1]).getStartRow() <= r) {
+                active.add(deferredList.get(nextDeferred++));
+            }
+            final int rowNum = r;
+            active.removeIf(o -> ((AjExcelSheetExpander.DeferredCells) o[1]).getLastRow() < rowNum);
+            if (nextBorder < borderQueue.size() && borderQueue.get(nextBorder).firstRow <= r) {
+                while (nextBorder < borderQueue.size() && borderQueue.get(nextBorder).firstRow <= r) {
+                    activeBorders.add(borderQueue.get(nextBorder++));
+                }
+                activeBorders.sort(Comparator.comparingInt(o -> o.order));
+            }
+            activeBorders.removeIf(o -> o.lastRow < rowNum);
+            List<Object[]> statics = staticRows.remove(r);
+            boolean hidden = hiddenRows.contains(r);
+            if (statics == null && active.isEmpty() && activeBorders.isEmpty() && !hidden) {
+                continue;
+            }
+            // 3.2 建行、写单元格
+            if (statics != null || !active.isEmpty()) {
+                List<Object[]> sources = new ArrayList<>(active.size() + (statics == null ? 0 : statics.size()));
+                if (statics != null) {
+                    sources.addAll(statics);
+                }
+                sources.addAll(active);
+                if (sources.size() > 1) {
+                    sources.sort(Comparator.comparingInt(o -> (Integer) o[0]));
+                }
+                Row row = sheet.getRow(r) != null ? sheet.getRow(r) : sheet.createRow(r);
+                for (Object[] source : sources) {
+                    JSONObject cellObj = source[1] instanceof AjExcelSheetExpander.DeferredCells
+                            ? ((AjExcelSheetExpander.DeferredCells) source[1]).cell(r - ((AjExcelSheetExpander.DeferredCells) source[1]).getStartRow())
+                            : (JSONObject) source[1];
+                    createCell(ctx, sheet, row, cellObj, rowSlots);
+                }
+            }
+            // 3.3 叠加覆盖本行的边框（只有边框的位置会建行、建单元格），行高随建行设置，落样式；定期刷盘
+            for (BorderRows border : activeBorders) {
+                applyBorder(sheet, border.info, rowSlots, r);
+            }
+            // 3.4 行高只设置有内容的行；隐藏行没有内容时只建一个空的隐藏行，同 toXlsxBytes 的 setHiddenRows
+            Row written = sheet.getRow(r);
+            setRowHeight(rowLen, written);
+            if (hidden) {
+                (written != null ? written : sheet.createRow(r)).setZeroHeight(true);
+            }
+            for (Slot slot : rowSlots.values()) {
+                slot.cell.setCellStyle(ctx.getStyle(slot.spec));
+            }
+            rowSlots.clear();
+            if (r % STREAM_FLUSH_ROWS == 0) {
+                sheet.flushRows(0);
+            }
+        }
+        // 4. 列宽
+        if (config != null) {
+            setColumnWidths(config, sheet);
+        }
+    }
+
+    /**
+     * 流式写出用：各条边框信息涉及的行范围（只认 cell 的 row_index 与 range 第一个范围的起止行，截到 xlsx 的行范围），按起始行排序；
+     * 不合法、不涉及任何行的边框信息跳过（同 {@link #applyBorders} 跳过并记日志）
+     */
+    private static List<BorderRows> borderRows(JSONArray borderInfo) {
+        List<BorderRows> rows = new ArrayList<>();
+        if (borderInfo == null) {
+            return rows;
+        }
+        for (int i = 0; i < borderInfo.size(); i++) {
+            JSONObject info = toJson(borderInfo.get(i));
+            if (info == null) {
+                continue;
+            }
+            try {
+                int first;
+                int last;
+                String rangeType = String.valueOf(info.get("rangeType"));
+                if ("cell".equals(rangeType)) {
+                    JSONObject value = info.getJSONObject("value");
+                    Integer rowIndex = value == null ? null : getInt(value, "row_index");
+                    if (rowIndex == null) {
+                        continue;
+                    }
+                    first = rowIndex;
+                    last = rowIndex;
+                } else if ("range".equals(rangeType)) {
+                    JSONArray ranges = info.getJSONArray("range");
+                    if (info.getString("borderType") == null || ranges == null || ranges.isEmpty()) {
+                        continue;
+                    }
+                    JSONArray rowList = toJson(ranges.get(0)).getJSONArray("row");
+                    first = rowList.getIntValue(0);
+                    last = rowList.getIntValue(rowList.size() - 1);
+                    toJson(ranges.get(0)).getJSONArray("column").getIntValue(0); // 列范围不合法时同 applyRangeBorder 跳过
+                } else {
+                    continue;
+                }
+                first = Math.max(first, 0);
+                last = Math.min(last, MAX_ROW_INDEX);
+                if (first <= last) {
+                    rows.add(new BorderRows(i, info, first, last));
+                }
+            } catch (RuntimeException ex) { // 边框信息不合法，跳过
+                log.warn("[borderRows][边框信息({}) 不合法，已忽略：{}]", info, ex.getMessage());
+            }
+        }
+        rows.sort(Comparator.comparingInt(o -> o.firstRow));
+        return rows;
+    }
+
+    /**
+     * 一条边框信息涉及的行范围，见 {@link #borderRows}
+     *
+     * @author 芋道源码
+     */
+    @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
+    private static final class BorderRows {
+
+        /**
+         * 在 borderInfo 里的顺序，同一单元格按它依次叠加
+         */
+        private final int order;
+        private final JSONObject info;
+        private final int firstRow;
+        private final int lastRow;
+
     }
 
     /**
@@ -306,7 +609,15 @@ public final class AjXlsExportUtil {
      * 没有 fs 时字号 10（AJ-Report 的 PDF 导出默认 new Font(baseFont, 10)，xlsx 用 POI 默认字号）
      */
     public static XSSFWorkbook buildPdfWorkbook(List<JSONObject> sheets) {
-        return buildWorkbook(sheets, HorizontalAlignment.GENERAL, PDF_IMPLICIT_FONT_SIZE);
+        XSSFWorkbook workbook = buildWorkbook(sheets, HorizontalAlignment.GENERAL, PDF_IMPLICIT_FONT_SIZE);
+        // 隐藏行：PDF 不画，见类注释的差异 12；只到最后一行（之后的空白隐藏行不建，PDF 按最后一行排版，建出来会多画空白行）；放在最后，同 toXlsxBytes
+        if (sheets != null) {
+            for (int i = 0; i < sheets.size() && i < workbook.getNumberOfSheets(); i++) {
+                Sheet sheet = workbook.getSheetAt(i);
+                setHiddenRows(sheet, new TreeSet<>(hiddenRows(sheets.get(i)).headSet(sheet.getLastRowNum(), true)));
+            }
+        }
+        return workbook;
     }
 
     /**
@@ -434,6 +745,36 @@ public final class AjXlsExportUtil {
     }
 
     /**
+     * 工作表 config.rowhidden（「行号 -> 0」）里隐藏的行号，升序；行号不合法、超出 xlsx 行范围的忽略
+     */
+    // TODO @AI：方法内注释；
+    private static TreeSet<Integer> hiddenRows(JSONObject sheetObj) {
+        TreeSet<Integer> rows = new TreeSet<>();
+        JSONObject config = sheetObj != null && sheetObj.get(KEY_CONFIG) instanceof Map ? sheetObj.getJSONObject(KEY_CONFIG) : null;
+        JSONObject rowHidden = config != null ? toJson(config.get(KEY_ROW_HIDDEN)) : null;
+        if (rowHidden == null) {
+            return rows;
+        }
+        for (String k : rowHidden.keySet()) {
+            Integer rowIndex = toInt(k);
+            if (rowIndex != null && rowIndex >= 0 && rowIndex <= MAX_ROW_INDEX) {
+                rows.add(rowIndex);
+            }
+        }
+        return rows;
+    }
+
+    /**
+     * 隐藏行（见类注释的差异 11）：已有的行设为隐藏；没有的行建一个空的隐藏行（不设行高、不建单元格），同流式写出
+     */
+    private static void setHiddenRows(Sheet sheet, TreeSet<Integer> hiddenRows) {
+        for (int rowIndex : hiddenRows) {
+            Row row = sheet.getRow(rowIndex) != null ? sheet.getRow(rowIndex) : sheet.createRow(rowIndex);
+            row.setZeroHeight(true);
+        }
+    }
+
+    /**
      * 工作表名称：去掉 Excel 不允许的字符；为空时用 sheet{序号}；重名时追加 (1)、(2)，总长不超过 31
      */
     private static String uniqueSheetName(Workbook wb, Object rawName, int sheetIndex) {
@@ -535,12 +876,14 @@ public final class AjXlsExportUtil {
                 spec.rotation = rotation(tr);
             }
         }
-        // tb 文本换行：0 截断、1 溢出、2 自动换行
+        // tb 文本换行：0 截断、1 溢出、2 自动换行；没有设置 tb、文字里带换行时自动换行，见类注释的差异 13
         if (v.containsKey("tb")) {
             Integer tb = getInt(v, "tb");
             if (tb != null) {
                 spec.wrap = tb >= 2;
             }
+        } else if (cell.getCellType() == CellType.STRING && AjExcelPreviewUtil.lineBreaks(cell.getStringCellValue()) > 0) {
+            spec.wrap = true;
         }
         // f 公式
         String formula = getString(v, "f");
@@ -859,26 +1202,34 @@ public final class AjXlsExportUtil {
         // 单条边框信息不合法时跳过，不影响其他
         for (int i = 0; i < borderInfo.size(); i++) {
             JSONObject info = toJson(borderInfo.get(i));
-            if (info == null) {
-                continue;
+            if (info != null) {
+                applyBorder(sheet, info, slots, -1);
             }
-            String rangeType = String.valueOf(info.get("rangeType"));
-            try {
-                if ("cell".equals(rangeType)) {
-                    applyCellBorder(sheet, info, slots);
-                } else if ("range".equals(rangeType)) {
-                    applyRangeBorder(sheet, info, slots);
-                }
-            } catch (RuntimeException ex) { // 边框信息不合法，跳过
-                log.warn("[applyBorders][边框信息({}) 不合法，已忽略：{}]", info, ex.getMessage());
+        }
+    }
+
+    /**
+     * 叠加一条边框信息；不合法时跳过并记日志
+     *
+     * @param onlyRow 只处理这一行（流式写出逐行叠加）；为 -1 时处理全部行
+     */
+    private static void applyBorder(Sheet sheet, JSONObject info, Map<Long, Slot> slots, int onlyRow) {
+        String rangeType = String.valueOf(info.get("rangeType"));
+        try {
+            if ("cell".equals(rangeType)) {
+                applyCellBorder(sheet, info, slots, onlyRow);
+            } else if ("range".equals(rangeType)) {
+                applyRangeBorder(sheet, info, slots, onlyRow);
             }
+        } catch (RuntimeException ex) { // 边框信息不合法，跳过
+            log.warn("[applyBorders][边框信息({}) 不合法，已忽略：{}]", info, ex.getMessage());
         }
     }
 
     /**
      * 单个单元格的边框：value 里分别给出左（l）、右（r）、上（t）、下（b）四条边的样式和颜色
      */
-    private static void applyCellBorder(Sheet sheet, JSONObject info, Map<Long, Slot> slots) {
+    private static void applyCellBorder(Sheet sheet, JSONObject info, Map<Long, Slot> slots, int onlyRow) {
         // 1. 定位单元格，必要时创建
         JSONObject value = info.getJSONObject("value");
         if (value == null) {
@@ -886,6 +1237,9 @@ public final class AjXlsExportUtil {
         }
         Integer rowIndex = getInt(value, "row_index");
         Integer colIndex = getInt(value, "col_index");
+        if (onlyRow >= 0 && (rowIndex == null || rowIndex != onlyRow)) {
+            return;
+        }
         Slot slot = ensureSlot(sheet, rowIndex, colIndex, slots);
         if (slot == null) {
             return;
@@ -913,7 +1267,7 @@ public final class AjXlsExportUtil {
      * 选区边框：对选区第一个范围内的每个单元格，按 borderType（全部、外框、内部、左右上下、清除）设置相应的边；
      * 选区不限大小（同源），只截取在 xlsx 行列范围内的部分
      */
-    private static void applyRangeBorder(Sheet sheet, JSONObject info, Map<Long, Slot> slots) {
+    private static void applyRangeBorder(Sheet sheet, JSONObject info, Map<Long, Slot> slots, int onlyRow) {
         // 1. 解析样式、颜色和选区范围
         BorderStyle style = borderStyle(getInt(info, "style"));
         String borderType = info.getString("borderType");
@@ -929,15 +1283,22 @@ public final class AjXlsExportUtil {
         int lastRow = rowList.getIntValue(rowList.size() - 1);
         int firstCol = columnList.getIntValue(0);
         int lastCol = columnList.getIntValue(columnList.size() - 1);
-        // 2. 逐个单元格设置边：外框只设在选区边缘，内部横竖线只设在非最后一行、一列；超出 xlsx 行列范围的部分不遍历
+        // 2. 逐个单元格设置边：外框只设在选区边缘，内部横竖线只设在非最后一行、一列；超出 xlsx 行列范围的部分不遍历；
+        //    只处理一行时只遍历这一行
+        int startRow = Math.max(firstRow, 0);
         int endRow = Math.min(lastRow, MAX_ROW_INDEX);
+        if (onlyRow >= 0) {
+            startRow = Math.max(startRow, onlyRow);
+            endRow = Math.min(endRow, onlyRow);
+        }
         int endCol = Math.min(lastCol, MAX_COLUMN_INDEX);
-        for (int row = Math.max(firstRow, 0); row <= endRow; row++) {
+        for (int row = startRow; row <= endRow; row++) {
             for (int col = Math.max(firstCol, 0); col <= endCol; col++) {
                 Slot slot = ensureSlot(sheet, row, col, slots);
                 if (slot == null) {
                     continue;
                 }
+                // TODO @AI：b 缩写优化下？叫 boders？
                 Border[] b = slot.spec.borders; // l, r, t, b
                 if ("border-left".equals(borderType) || "border-all".equals(borderType)) {
                     b[0].set(style, color);
@@ -1031,30 +1392,52 @@ public final class AjXlsExportUtil {
      */
     private static void setColumnAndRow(JSONObject config, Sheet sheet) {
         // 1. 列宽，不超过 POI 上限
+        setColumnWidths(config, sheet);
+        // 2. 行高，只设置已有的行，不超过 Excel 上限 409 磅
+        if (config.get("rowlen") instanceof Map) {
+            JSONObject rowLen = config.getJSONObject("rowlen");
+            for (String k : rowLen.keySet()) {
+                Integer rowIndex = toInt(k);
+                Row row = rowIndex == null ? null : sheet.getRow(rowIndex);
+                if (row != null) {
+                    setRowHeight(row, rowLen.get(k));
+                }
+            }
+        }
+    }
+
+    /**
+     * 列宽：config.columnlen 是「列号 -> 像素」，同源像素值乘以 32 近似为列宽单位，不超过 POI 上限
+     */
+    private static void setColumnWidths(JSONObject config, Sheet sheet) {
         if (config.get("columnlen") instanceof Map) {
             JSONObject columnLen = config.getJSONObject("columnlen");
             for (String k : columnLen.keySet()) {
                 Integer col = toInt(k);
                 Integer len = toInt(columnLen.get(k));
                 if (col != null && len != null && col >= 0 && col <= MAX_COLUMN_INDEX) {
-                    // 同源：像素值乘以 32 近似为列宽单位
                     sheet.setColumnWidth(col, Math.max(0, Math.min(len * 32, MAX_COLUMN_WIDTH)));
                 }
             }
         }
-        // 2. 行高，只设置已有的行，不超过 Excel 上限 409 磅
-        if (config.get("rowlen") instanceof Map) {
-            JSONObject rowLen = config.getJSONObject("rowlen");
-            for (String k : rowLen.keySet()) {
-                Integer rowIndex = toInt(k);
-                Integer len = toInt(rowLen.get(k));
-                if (rowIndex != null && len != null && len > 0) {
-                    Row row = sheet.getRow(rowIndex);
-                    if (row != null) {
-                        row.setHeightInPoints(Math.min(len, 409));
-                    }
-                }
-            }
+    }
+
+    /**
+     * 行高：config.rowlen 里这一行的像素值为正数时设置，不超过 Excel 上限 409 磅
+     */
+    private static void setRowHeight(Row row, Object rawLen) {
+        Integer len = toInt(rawLen);
+        if (row != null && len != null && len > 0) {
+            row.setHeightInPoints(Math.min(len, 409));
+        }
+    }
+
+    /**
+     * 流式写出用：按行号取 config.rowlen 里的行高并设置
+     */
+    private static void setRowHeight(JSONObject rowLen, Row row) {
+        if (rowLen != null && row != null) {
+            setRowHeight(row, rowLen.get(String.valueOf(row.getRowNum())));
         }
     }
 
@@ -1197,6 +1580,27 @@ public final class AjXlsExportUtil {
             return XSSFWorkbook.PICTURE_TYPE_GIF;
         }
         return -1;
+    }
+
+    /**
+     * 预览里的像素位置、大小换算成 xlsx 的锚点，同 {@link #writeImage}：左上角按预览的列宽、行高找到所在单元格及格内比例，
+     * 右下角按像素大小在 xlsx 的列宽、行高上走出
+     */
+    static XSSFClientAnchor previewAnchor(XSSFSheet sheet, JSONObject sheetObj, double left, double top, double width, double height) {
+        JSONObject config = sheetObj.get(KEY_CONFIG) instanceof Map ? sheetObj.getJSONObject(KEY_CONFIG) : new JSONObject();
+        PreviewAxis columns = new PreviewAxis(toJson(config.get("columnlen")), toJson(config.get("colhidden")),
+                ObjectUtil.defaultIfNull(toInt(sheetObj.get("defaultColWidth")), PREVIEW_DEFAULT_COLUMN_WIDTH), MAX_COLUMN_INDEX);
+        PreviewAxis rows = new PreviewAxis(toJson(config.get("rowlen")), toJson(config.get("rowhidden")),
+                ObjectUtil.defaultIfNull(toInt(sheetObj.get("defaultRowHeight")), PREVIEW_DEFAULT_ROW_HEIGHT), MAX_ROW_INDEX);
+        double x = Math.max(0, left);
+        double y = Math.max(0, top);
+        int col1 = columns.indexOf(x);
+        int row1 = rows.indexOf(y);
+        long dx1 = Math.round(columns.fraction(x, col1) * columnWidthEmu(sheet, col1));
+        long dy1 = Math.round(rows.fraction(y, row1) * rowHeightEmu(sheet, row1));
+        long[] colEnd = walkColumns(sheet, col1, dx1 + Math.round(width * Units.EMU_PER_PIXEL));
+        long[] rowEnd = walkRows(sheet, row1, dy1 + Math.round(height * Units.EMU_PER_PIXEL));
+        return new XSSFClientAnchor((int) dx1, (int) dy1, (int) colEnd[1], (int) rowEnd[1], col1, row1, (int) colEnd[0], (int) rowEnd[0]);
     }
 
     private static long columnWidthEmu(Sheet sheet, int col) {

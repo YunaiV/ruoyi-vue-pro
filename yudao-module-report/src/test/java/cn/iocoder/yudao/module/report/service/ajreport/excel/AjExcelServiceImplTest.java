@@ -63,12 +63,14 @@ import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.apache.poi.ss.util.CellRangeAddress;
+import org.apache.poi.xssf.usermodel.XSSFCell;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.openxmlformats.schemas.spreadsheetml.x2006.main.STCellType;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -800,6 +802,60 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
         }
     }
 
+    /**
+     * 纯表格大表：表头、两列占位符、页脚；隐藏表头（有内容）、数据与页脚之间的空白行、页脚之后的空白行（行号按 10001 行数据展开后的位置）
+     */
+    private static final String BIG_JSON = "[{\"name\":\"大表\",\"config\":{\"rowhidden\":{\"0\":0,\"10003\":0,\"20000\":0}},\"celldata\":["
+            + "{\"r\":0,\"c\":0,\"v\":{\"v\":\"姓名\",\"m\":\"姓名\"}},"
+            + "{\"r\":1,\"c\":0,\"v\":{\"v\":\"#{big.name}\",\"m\":\"#{big.name}\"}},"
+            + "{\"r\":1,\"c\":1,\"v\":{\"v\":\"#{big.amount}\",\"m\":\"#{big.amount}\"}},"
+            + "{\"r\":5,\"c\":0,\"v\":{\"v\":\"页脚\",\"m\":\"页脚\"}}"
+            + "]}]";
+
+    @Test
+    public void testExportExcel_bigTable_streamingKeepsHiddenRows() throws IOException {
+        // mock 数据：纯表格大表；同一模板另存一份带公式的（不能流式写出）
+        insertReport(REPORT_CODE, "excel");
+        excelService.saveExcel(saveReq(REPORT_CODE, codes("big"), "{}", BIG_JSON));
+        insertReport("excel_big_formula", "excel");
+        excelService.saveExcel(saveReq("excel_big_formula", codes("big"), "{}",
+                BIG_JSON.replace("{\"r\":5,\"c\":0,", "{\"r\":5,\"c\":1,\"v\":{\"v\":0,\"f\":\"=SUM(B2:B2)\"}},{\"r\":5,\"c\":0,")));
+        // mock 方法：10001 行，两列共 20002 个单元格，达到流式写出的阈值
+        List<JSONObject> rows = new ArrayList<>();
+        for (int i = 0; i < 10001; i++) {
+            rows.add(row("name", "名称" + i, "amount", i));
+        }
+        when(dataSetService.getDataSetDataPage(eq("big"), any())).thenReturn(new PageResult<>(rows, 0L));
+        AjExcelReqVO reqVO = previewReq(REPORT_CODE, null);
+        reqVO.setExportType("gaea_template_excel");
+        AjExcelReqVO formulaReqVO = previewReq("excel_big_formula", null);
+        formulaReqVO.setExportType("gaea_template_excel");
+
+        // 调用
+        try (XSSFWorkbook streamed = readXlsx(excelService.exportExcel(reqVO));
+             XSSFWorkbook inMemory = readXlsx(excelService.exportExcel(formulaReqVO))) {
+            for (XSSFWorkbook wb : Arrays.asList(streamed, inMemory)) {
+                // 断言：数据在第 2..10002 行，页脚下移到 10005；隐藏行（有内容的表头、空白夹行、页脚之后的空白行）都在，不隐藏的空白行不建
+                Sheet sheet = wb.getSheetAt(0);
+                assertEquals("名称10000", sheet.getRow(10001).getCell(0).getStringCellValue());
+                assertEquals("页脚", sheet.getRow(10005).getCell(0).getStringCellValue());
+                assertTrue(sheet.getRow(0).getZeroHeight());
+                assertTrue(sheet.getRow(10003).getZeroHeight());
+                assertEquals(0, sheet.getRow(10003).getPhysicalNumberOfCells());
+                assertTrue(sheet.getRow(20000).getZeroHeight());
+                assertEquals(20000, sheet.getLastRowNum());
+                assertNull(sheet.getRow(10004));
+                assertNull(sheet.getRow(10006));
+            }
+            // 断言：纯表格走流式写出（字符串内联）；带公式的仍在内存里写出（共享字符串），公式与缓存值保留
+            assertEquals(STCellType.INLINE_STR, ((XSSFCell) streamed.getSheetAt(0).getRow(1).getCell(0)).getCTCell().getT());
+            assertEquals(STCellType.S, ((XSSFCell) inMemory.getSheetAt(0).getRow(1).getCell(0)).getCTCell().getT());
+            Cell formula = inMemory.getSheetAt(0).getRow(10005).getCell(1);
+            assertEquals("SUM(B2:B10002)", formula.getCellFormula());
+            assertEquals(10000 * 10001 / 2.0, formula.getNumericCellValue(), 0.0001);
+        }
+    }
+
     @Test
     public void testExportExcel_pdf_chineseTextAndNumbers() throws IOException {
         // mock 数据：使用本机可用的中文字体，保存销售报表工作簿
@@ -1058,6 +1114,66 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
             assertTrue(text.contains("6"), text);
             assertFalse(text.contains("隐藏"), text);
             assertEquals(text, new PDFTextStripper().getText(sharePdf));
+        }
+    }
+
+    /**
+     * 单元格换行（上游 ICC9BM、ICCAAJ）：A 列未设 tb、B 列 tb 为 1（溢出，作者有意不换行），按数据集展开
+     */
+    private static final String LINE_BREAK_JSON = "[{\"name\":\"换行\",\"celldata\":["
+            + "{\"r\":0,\"c\":0,\"v\":{\"v\":\"说明\",\"m\":\"说明\"}},"
+            + "{\"r\":1,\"c\":0,\"v\":{\"v\":\"#{sales.note}\",\"m\":\"#{sales.note}\"}},"
+            + "{\"r\":1,\"c\":1,\"v\":{\"v\":\"#{sales.note}\",\"m\":\"#{sales.note}\",\"tb\":\"1\"}}"
+            + "]}]";
+
+    @Test
+    public void testPreviewAndExport_lineBreaks_crlfLoneCrAndNoWrap() throws IOException {
+        // mock 数据：保存模板；sales 返回 CRLF、单独 CR、单行三种备注
+        insertReport(REPORT_CODE, "excel");
+        excelService.saveExcel(saveReq(REPORT_CODE, codes("sales"), "{}", LINE_BREAK_JSON));
+        when(dataSetService.getDataSetDataPage(eq("sales"), any())).thenReturn(new PageResult<>(Arrays.asList(
+                row("note", "上行\r\n下行"), row("note", "左段\r右段"), row("note", "单行")), 0L));
+        AjPdfSystemFontFinder finder = requireSystemFont();
+        excelService.setFontFinder(finder);
+
+        // 调用：后台、匿名预览
+        AjExcelRespVO adminResp = excelService.previewExcel(previewReq(REPORT_CODE, null));
+        Map<String, JSONObject> admin = cells(adminResp);
+        // 断言：A 列带换行的转成一段富文本（换行统一为 \r\n），v 原样；单行的、B 列（tb 为 1）不转
+        JSONObject a2 = admin.get("1,0").getJSONObject("v");
+        assertEquals("上行\r\n下行", a2.getJSONObject("ct").getJSONArray("s").getJSONObject(0).getString("v"));
+        assertEquals("上行\r\n下行", a2.getString("v"));
+        assertEquals("@", a2.getJSONObject("ct").getString("fa"));
+        JSONObject a3 = admin.get("2,0").getJSONObject("v");
+        assertEquals("左段\r\n右段", a3.getJSONObject("ct").getJSONArray("s").getJSONObject(0).getString("v"));
+        assertEquals("左段\r右段", a3.getString("v"));
+        assertNull(admin.get("3,0").getJSONObject("v").get("ct"));
+        assertNull(admin.get("1,1").getJSONObject("v").get("ct"));
+        // 断言：带换行的两行撑高到两行文字的高度，单行的不变；后台与匿名一致；预览不改库里保存的模板
+        JSONObject rowLen = JSON.parseArray(adminResp.getContent()).getJSONObject(0).getJSONObject("config").getJSONObject("rowlen");
+        assertEquals(new HashSet<>(Arrays.asList("1", "2")), rowLen.keySet());
+        assertTrue(rowLen.getIntValue("1") > 19 && rowLen.getIntValue("1") == rowLen.getIntValue("2"), rowLen.toJSONString());
+        assertEquals(adminResp.getContent(), excelService.previewExcelForShare(REPORT_CODE, null).getContent());
+        assertEquals(LINE_BREAK_JSON, excelMapper.selectByReportCode(REPORT_CODE).getContent());
+
+        // 调用：导出 xlsx；断言：值原样，A 列自动换行，B 列（tb 为 1）不换行
+        AjExcelReqVO reqVO = previewReq(REPORT_CODE, null);
+        reqVO.setExportType("gaea_template_excel");
+        try (XSSFWorkbook wb = readXlsx(excelService.exportExcel(reqVO))) {
+            Sheet sheet = wb.getSheetAt(0);
+            assertEquals("上行\r\n下行", sheet.getRow(1).getCell(0).getStringCellValue());
+            assertEquals("左段\r右段", sheet.getRow(2).getCell(0).getStringCellValue());
+            assertTrue(sheet.getRow(1).getCell(0).getCellStyle().getWrapText());
+            assertTrue(sheet.getRow(2).getCell(0).getCellStyle().getWrapText());
+            assertFalse(sheet.getRow(3).getCell(0).getCellStyle().getWrapText());
+            assertFalse(sheet.getRow(1).getCell(1).getCellStyle().getWrapText());
+        }
+        // 调用：导出 PDF；断言：CRLF、单独 CR 都分成两行
+        reqVO.setExportType("gaea_template_pdf");
+        try (PDDocument pdf = Loader.loadPDF(excelService.exportExcel(reqVO).getContent())) {
+            List<org.apache.pdfbox.text.TextPosition> glyphs = glyphs(pdf);
+            assertTrue(find(glyphs, "下行").get(0).getYDirAdj() > find(glyphs, "上行").get(0).getYDirAdj());
+            assertTrue(find(glyphs, "右段").get(0).getYDirAdj() > find(glyphs, "左段").get(0).getYDirAdj());
         }
     }
 

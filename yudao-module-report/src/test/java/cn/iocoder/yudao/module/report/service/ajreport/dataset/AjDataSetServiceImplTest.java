@@ -396,6 +396,41 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testSaveDataSet_sampleResultLongerThanText() {
+        // 准备参数：第一行带长中文文本，超过原 21845 个字符、text 的 65535 字节；第二行保存时丢弃
+        String firstRow = "[{\"a\":\"" + StrUtil.repeat('中', 30000) + "\"}]";
+        assertTrue(firstRow.length() > 21845 && firstRow.getBytes(StandardCharsets.UTF_8).length > 65535);
+        AjDataSetSaveReqVO createReq = sqlReq("long_case", "select 1");
+        createReq.setSampleResult(firstRow.substring(0, firstRow.length() - 1) + ",{\"a\":\"x\"}]");
+
+        // 调用，并断言：新增通过长度校验，只保留第一行，原样读回
+        ValidationUtils.validate(createReq);
+        Long id = dataSetService.createDataSet(createReq);
+        assertEquals(firstRow, dataSetService.getDataSetDetail(id).getSampleResult());
+
+        // 调用，并断言：修改为新上限的结果样例，原样读回
+        String maxSample = "[{\"a\":\"" + StrUtil.repeat('文', AjDataSetSaveReqVO.SAMPLE_RESULT_MAX_LENGTH - 10) + "\"}]";
+        assertEquals(AjDataSetSaveReqVO.SAMPLE_RESULT_MAX_LENGTH, maxSample.length());
+        AjDataSetSaveReqVO updateReq = sqlReq("long_case", "select 1");
+        updateReq.setId(id).setVersion(dataSetMapper.selectById(id).getVersion()).setSampleResult(maxSample);
+        ValidationUtils.validate(updateReq);
+        dataSetService.updateDataSet(updateReq);
+        assertEquals(maxSample, dataSetService.getDataSetDetail(id).getSampleResult());
+
+        // 调用，并断言：导入定义同样放行，导出与导入一致
+        dataSetService.importDataSetDefinitionList(Arrays.asList(sqlDefinition("long_import").setSampleResult(firstRow)));
+        assertEquals(firstRow, dataSetMapper.selectByCode("long_import").getSampleResult());
+        assertEquals(firstRow, dataSetService.exportDataSetDefinitionList(Arrays.asList("long_import")).get(0).getSampleResult());
+
+        // 调用，并断言：超过新上限时按长度校验拦下，导入时整批不导入
+        updateReq.setSampleResult(maxSample + " ");
+        assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(updateReq));
+        AjDataSetDefinitionBO tooLong = sqlDefinition("too_long_case").setSampleResult(maxSample + " ");
+        assertServiceExceptionCode(() -> dataSetService.importDataSetDefinitionList(Arrays.asList(tooLong)), AJ_DATA_SET_DEFINITION_INVALID);
+        assertNull(dataSetMapper.selectByCode("too_long_case"));
+    }
+
+    @Test
     public void testCreateDataSet_transformOrderFollowsSubmission() {
         // 准备参数：三个转换，前两个带乱序的排序号，第三个不带
         AjDataSetSaveReqVO reqVO = sqlReq("order1", "select 1");

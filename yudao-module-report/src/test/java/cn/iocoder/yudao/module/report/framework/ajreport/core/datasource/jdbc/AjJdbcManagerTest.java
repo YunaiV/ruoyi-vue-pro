@@ -14,6 +14,7 @@ import org.apache.ibatis.mapping.BoundSql;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.stubbing.Answer;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
@@ -32,6 +33,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -39,6 +41,7 @@ import java.util.UUID;
 import java.util.TimeZone;
 import java.util.Arrays;
 import java.util.ArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 import cn.hutool.core.util.StrUtil;
 
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.*;
@@ -399,7 +402,8 @@ public class AjJdbcManagerTest extends BaseMockitoUnitTest {
         // 同 AJ-Report：默认不设只读、读超时；空闲检测语句 select 1
         assertNull(pool.getDefaultReadOnly());
         assertEquals(0, pool.getSocketTimeout());
-        assertFalse(pool.isTestOnBorrow());
+        // 与 AJ-Report 不同：借出时检测，断线恢复后不会逐个取到失效连接
+        assertTrue(pool.isTestOnBorrow());
         assertTrue(pool.isTestWhileIdle());
         assertEquals("select 1", pool.getValidationQuery());
         assertEquals(60_000, pool.getTimeBetweenEvictionRunsMillis());
@@ -888,6 +892,254 @@ public class AjJdbcManagerTest extends BaseMockitoUnitTest {
         // 断言：列名为空时按序号取，不按列名定位
         assertEquals("2024-02-29 13:06:07", rows.get(0).get(""));
         verify(rs, never()).findColumn(anyString());
+    }
+
+    // ========== readRows：无时区的日期时间列按墙上时间输出（上游跟进 UP-29、I8I9N3、IBWUCD） ==========
+
+    /**
+     * 模拟一列日期时间：列名、列类型、列类型名，列名定位到自身
+     */
+    private static ResultSet mockTemporalColumn(String label, int columnType, String typeName) throws SQLException {
+        ResultSet rs = mock(ResultSet.class);
+        ResultSetMetaData metaData = mock(ResultSetMetaData.class);
+        when(rs.getMetaData()).thenReturn(metaData);
+        when(metaData.getColumnCount()).thenReturn(1);
+        when(metaData.getColumnLabel(1)).thenReturn(label);
+        when(metaData.getColumnType(1)).thenReturn(columnType);
+        // 不区分数据库、不是特殊读取方式时不取类型名、不定位列，宽松桩
+        lenient().when(metaData.getColumnTypeName(1)).thenReturn(typeName);
+        lenient().when(rs.findColumn(label)).thenReturn(1);
+        when(rs.next()).thenReturn(true, false);
+        return rs;
+    }
+
+    @Test
+    public void testReadRows_sqlServerDatetime2_localDateTime() throws SQLException {
+        // 准备参数：SQL Server datetime2，驱动 getObject(LocalDateTime) 返回墙上时间（真库 mssql-jdbc 12.10 三个 JVM 时区一致）
+        ResultSet rs = mockTemporalColumn("QA_DATETIME", Types.TIMESTAMP, "datetime2");
+        when(rs.getObject(1, LocalDateTime.class)).thenReturn(LocalDateTime.of(2026, 11, 28, 9, 12, 34, 123_456_700));
+
+        // 调用
+        List<JSONObject> rows = AjJdbcManager.readRows(rs, 0, "jdbc:sqlserver://127.0.0.1:1433;databaseName=qa");
+
+        // 断言：原样输出到秒，同 Timestamp 原来的格式；不按 getObject 取 Timestamp
+        assertEquals("2026-11-28 09:12:34", rows.get(0).get("QA_DATETIME"));
+        verify(rs, never()).getObject("QA_DATETIME");
+        verify(rs, never()).getTimestamp(anyInt());
+    }
+
+    @Test
+    public void testReadRows_localDateTime_null() throws SQLException {
+        // 准备参数：Oracle DATE 列为 NULL
+        ResultSet rs = mockTemporalColumn("QA_DATE", Types.TIMESTAMP, "DATE");
+        when(rs.getObject(1, LocalDateTime.class)).thenReturn(null);
+
+        // 调用
+        List<JSONObject> rows = AjJdbcManager.readRows(rs, 0, "jdbc:oracle:thin:@//127.0.0.1:1521/FREEPDB1");
+
+        // 断言
+        assertTrue(rows.get(0).containsKey("QA_DATE"));
+        assertNull(rows.get(0).get("QA_DATE"));
+    }
+
+    /**
+     * 模拟驱动的 getTimestamp(int, Calendar)：按传入日历的时区把墙上时间解码成 Timestamp（同 JDBC 合同），依次返回
+     */
+    private static Answer<Timestamp> decodeWithCalendar(LocalDateTime... values) {
+        AtomicInteger next = new AtomicInteger();
+        return invocation -> {
+            LocalDateTime value = values[next.getAndIncrement()];
+            Calendar calendar = (Calendar) ((Calendar) invocation.getArgument(1)).clone();
+            calendar.clear();
+            calendar.set(value.getYear(), value.getMonthValue() - 1, value.getDayOfMonth(),
+                    value.getHour(), value.getMinute(), value.getSecond());
+            return new Timestamp(calendar.getTimeInMillis());
+        };
+    }
+
+    @Test
+    public void testReadRows_localDateTime_legacyDriverFallback() throws SQLException {
+        // 准备参数：PostgreSQL timestamp，两行；旧驱动不支持 getObject(LocalDateTime)，退回按日历 getTimestamp
+        ResultSet rs = mockTemporalColumn("qa_ts", Types.TIMESTAMP, "timestamp");
+        when(rs.next()).thenReturn(true, true, false);
+        when(rs.getObject(1, LocalDateTime.class)).thenThrow(new java.sql.SQLFeatureNotSupportedException("legacy"));
+        when(rs.getTimestamp(eq(1), any(Calendar.class))).thenAnswer(decodeWithCalendar(
+                LocalDateTime.of(2026, 11, 28, 9, 12, 34), LocalDateTime.of(2026, 11, 29, 23, 0, 1)));
+
+        // 调用
+        List<JSONObject> rows = AjJdbcManager.readRows(rs, 0, "jdbc:postgresql://127.0.0.1:5432/qa");
+
+        // 断言：还原墙上时间；同一次读取只尝试一次 getObject(LocalDateTime)；不按 JVM 时区 getTimestamp
+        assertEquals("2026-11-28 09:12:34", rows.get(0).get("qa_ts"));
+        assertEquals("2026-11-29 23:00:01", rows.get(1).get("qa_ts"));
+        verify(rs, times(1)).getObject(1, LocalDateTime.class);
+        verify(rs, never()).getTimestamp(1);
+    }
+
+    @Test
+    public void testReadRows_localDateTime_legacyDriverDstGap() throws SQLException {
+        // 准备参数：JVM 时区为洛杉矶，SQL Server datetime2 的 2026-03-08 02:30:00 落在它夏令时跳过的时段；
+        // 旧驱动未实现 getObject(int, Class)（sqljdbc4 抛 AbstractMethodError，真库核对）
+        TimeZone original = TimeZone.getDefault();
+        TimeZone.setDefault(TimeZone.getTimeZone("America/Los_Angeles"));
+        try {
+            ResultSet rs = mockTemporalColumn("QA_LA_DST_GAP", Types.TIMESTAMP, "datetime2");
+            when(rs.getObject(1, LocalDateTime.class)).thenThrow(new AbstractMethodError("legacy"));
+            when(rs.getTimestamp(eq(1), any(Calendar.class))).thenAnswer(decodeWithCalendar(LocalDateTime.of(2026, 3, 8, 2, 30)));
+
+            // 调用
+            List<JSONObject> rows = AjJdbcManager.readRows(rs, 0, "jdbc:sqlserver://127.0.0.1:1433");
+
+            // 断言：墙上时间不被顺延；对照：按 JVM 时区解码再 toLocalDateTime 会得到 03:30
+            assertEquals("2026-03-08 02:30:00", rows.get(0).get("QA_LA_DST_GAP"));
+            assertEquals(LocalDateTime.of(2026, 3, 8, 3, 30),
+                    Timestamp.valueOf(LocalDateTime.of(2026, 3, 8, 2, 30)).toLocalDateTime());
+            verify(rs, never()).getTimestamp(1);
+        } finally {
+            TimeZone.setDefault(original);
+        }
+    }
+
+    @Test
+    public void testReadRows_oracleDateMappedToDate_dateOnly() throws SQLException {
+        // 准备参数：Oracle 连接设了 mapDateToTimestamp=false，DATE 列报 Types.DATE、getObject 返回 java.sql.Date（ojdbc11 23）
+        ResultSet rs = mockTemporalColumn("QA_DATE", Types.DATE, "DATE");
+        ResultSetMetaData metaData = rs.getMetaData();
+        when(rs.getObject("QA_DATE")).thenReturn(java.sql.Date.valueOf("2026-11-28"));
+
+        // 调用
+        List<JSONObject> rows = AjJdbcManager.readRows(rs, 0, "jdbc:oracle:thin:@//127.0.0.1:1521/FREEPDB1");
+
+        // 断言：仍只输出日期；不取 LocalDateTime，也不查列类型名
+        assertEquals("2026-11-28", rows.get(0).get("QA_DATE"));
+        verify(rs, never()).getObject(anyInt(), eq(LocalDateTime.class));
+        verify(metaData, never()).getColumnTypeName(anyInt());
+    }
+
+    @Test
+    public void testReadRows_sqlServerDatetimeOffset_isoOffset() throws SQLException {
+        // 准备参数：SQL Server datetimeoffset（-155），驱动 getObject(OffsetDateTime) 保留原偏移
+        ResultSet rs = mockTemporalColumn("QA_OFFSET", AjJdbcManager.SQL_SERVER_DATETIMEOFFSET, "datetimeoffset");
+        when(rs.getObject(1, OffsetDateTime.class)).thenReturn(OffsetDateTime.of(2026, 11, 28, 9, 12, 34, 0, ZoneOffset.ofHours(8)));
+
+        // 调用
+        List<JSONObject> rows = AjJdbcManager.readRows(rs, 0, "jdbc:sqlserver://127.0.0.1:1433");
+
+        // 断言：ISO 8601 带原偏移，不输出驱动对象 microsoft.sql.DateTimeOffset
+        assertEquals("2026-11-28T09:12:34+08:00", rows.get(0).get("QA_OFFSET"));
+        verify(rs, never()).getObject("QA_OFFSET");
+    }
+
+    @Test
+    public void testReadRows_sqlServerDatetimeOffset_null() throws SQLException {
+        // 准备参数：datetimeoffset 列为 NULL
+        ResultSet rs = mockTemporalColumn("QA_OFFSET", AjJdbcManager.SQL_SERVER_DATETIMEOFFSET, "datetimeoffset");
+        when(rs.getObject(1, OffsetDateTime.class)).thenReturn(null);
+
+        // 调用
+        List<JSONObject> rows = AjJdbcManager.readRows(rs, 0, "jdbc:sqlserver://127.0.0.1:1433");
+
+        // 断言
+        assertTrue(rows.get(0).containsKey("QA_OFFSET"));
+        assertNull(rows.get(0).get("QA_OFFSET"));
+    }
+
+    @Test
+    public void testReadRows_sqlServerDatetimeOffset_legacyDriverFallback() throws SQLException {
+        // 准备参数：旧驱动不支持 getObject(OffsetDateTime)：sqljdbc4 未实现 getObject(int, Class)（AbstractMethodError，真库核对）、
+        // 明确不支持、mssql-jdbc 不支持的转换（12.x SQLState 22005、8.x 为 null，真库核对）；两行，退回按列名 getObject 取驱动对象
+        Object driverObject = new Object(); // 代表 microsoft.sql.DateTimeOffset
+        Throwable[] errors = {
+                new AbstractMethodError("legacy"),
+                new java.sql.SQLFeatureNotSupportedException("legacy"),
+                new SQLException("The conversion from datetimeoffset to DATETIMEOFFSET is unsupported.", "22005"),
+                new SQLException("不支持从 datetimeoffset 到 DATETIMEOFFSET 的转换。", (String) null),
+        };
+        for (Throwable error : errors) {
+            ResultSet rs = mockTemporalColumn("QA_OFFSET", AjJdbcManager.SQL_SERVER_DATETIMEOFFSET, "datetimeoffset");
+            when(rs.next()).thenReturn(true, true, false);
+            when(rs.getObject(1, OffsetDateTime.class)).thenThrow(error);
+            when(rs.getObject("QA_OFFSET")).thenReturn(driverObject, (Object) null);
+
+            // 调用
+            List<JSONObject> rows = AjJdbcManager.readRows(rs, 0, "jdbc:sqlserver://127.0.0.1:1433");
+
+            // 断言：查询不失败，同改动前输出驱动对象；同一次读取只尝试一次 getObject(OffsetDateTime)
+            assertSame(driverObject, rows.get(0).get("QA_OFFSET"), error.toString());
+            assertTrue(rows.get(1).containsKey("QA_OFFSET"));
+            assertNull(rows.get(1).get("QA_OFFSET"));
+            verify(rs, times(1)).getObject(1, OffsetDateTime.class);
+        }
+    }
+
+    @Test
+    public void testReadRows_sqlServerDatetimeOffset_ioErrorNotMasked() throws SQLException {
+        // 准备参数：取 datetimeoffset 时连接中断、超时，不是不支持转换
+        SQLException[] errors = {
+                new SQLException("Connection reset", "08S01"),
+                new SQLException("The query has timed out.", "HY008"),
+                new java.sql.SQLRecoverableException("socket closed"),
+        };
+        for (SQLException error : errors) {
+            ResultSet rs = mockTemporalColumn("QA_OFFSET", AjJdbcManager.SQL_SERVER_DATETIMEOFFSET, "datetimeoffset");
+            when(rs.getObject(1, OffsetDateTime.class)).thenThrow(error);
+
+            // 调用，并断言：原样抛出，不退回 getObject
+            SQLException ex = assertThrows(SQLException.class,
+                    () -> AjJdbcManager.readRows(rs, 0, "jdbc:sqlserver://127.0.0.1:1433"));
+            assertSame(error, ex);
+            verify(rs, never()).getObject("QA_OFFSET");
+        }
+    }
+
+    @Test
+    public void testReadRows_instantAndOtherDatabasesUnchanged() throws SQLException {
+        // 准备参数：同一绝对时刻 2024-02-29 05:06:07 UTC
+        Timestamp instant = Timestamp.from(Instant.parse("2024-02-29T05:06:07Z"));
+        // MySQL 的 TIMESTAMP（绝对时刻，类型名同为 TIMESTAMP）、PostgreSQL 的 timestamptz、人大金仓的 timestamp（未核对的数据库）、
+        // 不传连接串时
+        String[][] cases = {
+                {"jdbc:mysql://127.0.0.1:3306/qa", "TIMESTAMP"},
+                {"jdbc:postgresql://127.0.0.1:5432/qa", "timestamptz"},
+                {"jdbc:kingbase8://127.0.0.1:54321/qa", "timestamp"},
+                {null, "datetime2"},
+        };
+        for (String[] item : cases) {
+            ResultSet rs = mockTemporalColumn("T", Types.TIMESTAMP, item[1]);
+            when(rs.getObject("T")).thenReturn(instant);
+
+            // 调用
+            List<JSONObject> rows = AjJdbcManager.readRows(rs, 0, item[0]);
+
+            // 断言：仍按 GMT+8 输出 Timestamp，不取 LocalDateTime
+            assertEquals("2024-02-29 13:06:07", rows.get(0).get("T"), item[0] + " " + item[1]);
+            verify(rs, never()).getObject(anyInt(), eq(LocalDateTime.class));
+        }
+    }
+
+    @Test
+    public void testReadRows_duplicateLabelFirstColumnNotLocalDateTime() throws SQLException {
+        // 准备参数：两列同名 X，第一列是字符串，第二列是 SQL Server datetime2
+        ResultSet rs = mock(ResultSet.class);
+        ResultSetMetaData metaData = mock(ResultSetMetaData.class);
+        when(rs.getMetaData()).thenReturn(metaData);
+        when(metaData.getColumnCount()).thenReturn(2);
+        when(metaData.getColumnLabel(1)).thenReturn("X");
+        when(metaData.getColumnLabel(2)).thenReturn("X");
+        when(metaData.getColumnType(1)).thenReturn(Types.NVARCHAR);
+        when(metaData.getColumnType(2)).thenReturn(Types.TIMESTAMP);
+        when(metaData.getColumnTypeName(2)).thenReturn("datetime2");
+        when(rs.findColumn("X")).thenReturn(1);
+        when(rs.next()).thenReturn(true, false);
+        when(rs.getObject("X")).thenReturn("华东");
+
+        // 调用
+        List<JSONObject> rows = AjJdbcManager.readRows(rs, 0, "jdbc:sqlserver://127.0.0.1:1433");
+
+        // 断言：同源按列名取第一列的值，第一列不是时间；不是 Types.TIMESTAMP 的列不查类型名
+        assertEquals("华东", rows.get(0).get("X"));
+        verify(rs, never()).getObject(anyInt(), eq(LocalDateTime.class));
+        verify(metaData, never()).getColumnTypeName(1);
     }
 
 }

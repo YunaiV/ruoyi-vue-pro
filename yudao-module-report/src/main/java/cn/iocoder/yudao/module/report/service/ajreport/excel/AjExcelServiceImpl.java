@@ -14,6 +14,8 @@ import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.report.AjReportDO;
 import cn.iocoder.yudao.module.report.dal.mysql.ajreport.excel.AjExcelMapper;
 import cn.iocoder.yudao.module.report.enums.ajreport.report.AjReportTypeEnum;
 import cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperties;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjExcelChartUtil;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjExcelPreviewUtil;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjExcelSheetExpander;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjPdfSystemFontFinder;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjXlsExportUtil;
@@ -40,6 +42,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
@@ -67,10 +70,16 @@ import static cn.iocoder.yudao.module.report.enums.LogRecordConstants.*;
  *    为什么不对齐？源的分享预览会展开模板里引用的任意数据集；限定为设计时登记过的，是匿名访问的数据范围边界
  * 5. 保存带版本号做乐观锁（源不校验）；保存时锁定报表行，保证一个报表编码只有一条未删除的 Excel 内容
  *    为什么不对齐？源不校验版本号，并发保存会互相覆盖
- * 6. 预览（含匿名分享）的公式结果按展开后的数据重算，与导出的 xlsx、PDF 走同一条 POI 计算路径，见 {@link AjXlsExportUtil#recalculateFormulas}
+ * 6. 预览（含匿名分享）的公式结果按展开后的数据重算，与导出的 xlsx、PDF 走同一条 POI 计算路径，见 {@link AjXlsExportUtil#recalculateFormulas}；图表的 chartData 取重算后的单元格
  *    为什么不对齐？源预览显示设计器保存的旧结果（对着未展开的占位符算出的 0、#VALUE!），与导出文件不一致
  * 7. 芋道新增查看设置（存在工作簿 JSON 里，见 AjLuckysheetConstants#KEY_VIEW_CONFIG）：预览按宿主字典填入查询参数的下拉选项；
  *    导出 xlsx 写入插入的图片、按选定的纸张方向写页面设置，PDF 按同一方向画（上游跟进 UP-F01、UP-06、UP-F03）
+ * 8. 导出 xlsx 时，纯表格模板（没有公式、图片、图表、富文本，见 AjXlsExportUtil#isStreamable）的动态单元格延迟生成，
+ *    展开出的单元格数达到 {@link #STREAM_MIN_CELLS} 时流式写出（见 AjXlsExportUtil#writeXlsxStreaming），不到时原位展开后照旧写出；
+ *    其他模板、PDF、预览不变
+ *    为什么不对齐？源逐格深拷贝展开结果并在内存里建整个工作簿，十万行级别的导出内存溢出，拖垮整个服务（上游 I9AKF7）
+ * 9. 预览（含匿名分享）把单元格里的换行（\r\n、\n、\r）转成富文本并撑高所在行，见 {@link AjExcelPreviewUtil#applyLineBreaks}
+ *    为什么不对齐？源预览里普通文本的换行不换行、行高不变，多行内容只显示第一行（上游 ICC9BM），与导出的 xlsx、PDF 不一致
  *
  * @author 芋道源码
  */
@@ -98,6 +107,10 @@ public class AjExcelServiceImpl implements AjExcelService {
      * 原为 text 的 65535 字节：样式较多、带嵌入图片的模板保存被拒绝；列已放宽为 mediumtext，旧内容原样可读
      */
     static final int CONTENT_MAX_BYTES = 16_777_215;
+    /**
+     * 导出 xlsx 时改为流式写出的最少单元格数（延迟生成的动态单元格），见类注释的差异 8；不到时与原来的写出完全相同
+     */
+    static final int STREAM_MIN_CELLS = 20_000;
 
     @Resource
     private AjExcelMapper excelMapper;
@@ -182,7 +195,7 @@ public class AjExcelServiceImpl implements AjExcelService {
 
     @Override
     public AjExcelRespVO previewExcel(AjExcelReqVO reqVO) {
-        return buildPreviewRespVO(expand(reqVO.getReportCode(), reqVO.getSetParam(), true, false));
+        return buildPreviewRespVO(expand(reqVO.getReportCode(), reqVO.getSetParam(), true, false, false));
     }
 
     @Override
@@ -190,7 +203,8 @@ public class AjExcelServiceImpl implements AjExcelService {
             success = AJ_EXCEL_EXPORT_SUCCESS)
     public AjExcelExportBO exportExcel(AjExcelReqVO reqVO) {
         validateExportType(reqVO.getExportType());
-        Expanded expanded = expand(reqVO.getReportCode(), reqVO.getSetParam(), false, false);
+        Expanded expanded = expand(reqVO.getReportCode(), reqVO.getSetParam(), false, false,
+                EXPORT_TYPE_EXCEL.equals(reqVO.getExportType()));
         AjExcelExportBO file = export(expanded, reqVO.getExportType());
         LogRecordContext.putVariable("report", expanded.getReport());
         return file;
@@ -216,14 +230,15 @@ public class AjExcelServiceImpl implements AjExcelService {
     @Override
     public AjExcelRespVO previewExcelForShare(String reportCode, String setParam) {
         // 按匿名分享取数：不采用调用方线程里的后台登录身份，见 AjShareSecurityUtils#executeAsShare
-        Expanded expanded = AjShareSecurityUtils.executeAsShare(() -> expand(reportCode, setParam, true, true));
+        Expanded expanded = AjShareSecurityUtils.executeAsShare(() -> expand(reportCode, setParam, true, true, false));
         return buildPreviewRespVO(expanded);
     }
 
     @Override
     public AjExcelExportBO exportExcelForShare(String reportCode, String setParam, String exportType) {
         validateExportType(exportType);
-        return export(AjShareSecurityUtils.executeAsShare(() -> expand(reportCode, setParam, false, true)), exportType);
+        return export(AjShareSecurityUtils.executeAsShare(() -> expand(reportCode, setParam, false, true,
+                EXPORT_TYPE_EXCEL.equals(exportType))), exportType);
     }
 
     /**
@@ -257,8 +272,10 @@ public class AjExcelServiceImpl implements AjExcelService {
      *
      * @param useSavedSetParam 请求的查询参数为空时是否用库里保存的：预览是，导出否（同源）
      * @param forShare         是否匿名分享：是则数据集只取 set_codes 里登记过的
+     * @param forXlsx          是否导出 xlsx：是且模板可流式写出时，动态单元格延迟生成，见类注释的差异 8
      */
-    private Expanded expand(String reportCode, String requestSetParam, boolean useSavedSetParam, boolean forShare) {
+    private Expanded expand(String reportCode, String requestSetParam, boolean useSavedSetParam, boolean forShare,
+                            boolean forXlsx) {
         // 1. 校验报表、内容存在；报表编码、查询参数长度已由 VO 校验，匿名分享的报表编码取自分享记录
         AjReportDO report = validateExcelReport(reportCode, reportService.getReportByCode(reportCode));
         AjExcelDO excel = excelMapper.selectByReportCode(reportCode);
@@ -273,7 +290,8 @@ public class AjExcelServiceImpl implements AjExcelService {
 
         // 2.2 展开数据集数据：匿名分享只允许 set_codes 里登记过的数据集；单元格数不限制，同源
         Predicate<String> filter = forShare ? new HashSet<>(CollUtil.emptyIfNull(excel.getSetCodes()))::contains : null;
-        AjExcelSheetExpander expander = new AjExcelSheetExpander(dataSetService, setParam, filter);
+        AjExcelSheetExpander expander = new AjExcelSheetExpander(dataSetService, setParam, filter)
+                .setDeferDynamicCells(forXlsx && AjXlsExportUtil.isStreamable(sheets));
         expander.expand(sheets);
 
         // 3. 组装展开结果
@@ -281,10 +299,14 @@ public class AjExcelServiceImpl implements AjExcelService {
     }
 
     /**
-     * 组装预览结果：公式结果按展开后的数据重算；查询参数的字典选项按宿主字典填入；total 同源不设置，固定为 0（源 preview 里 setTotal 那行被注释）
+     * 组装预览结果：公式结果按展开后的数据重算；单元格里的换行转成 Luckysheet 能显示的富文本并撑高行，见 AjExcelPreviewUtil；
+     * 图表的 chartData 取重算后的单元格（在换行之后，同表格里显示的单元格），见 AjExcelChartUtil#refreshCharts；
+     * 查询参数的字典选项按宿主字典填入；total 同源不设置，固定为 0（源 preview 里 setTotal 那行被注释）
      */
     private AjExcelRespVO buildPreviewRespVO(Expanded expanded) {
         AjXlsExportUtil.recalculateFormulas(expanded.getSheets());
+        AjExcelPreviewUtil.applyLineBreaks(expanded.getSheets());
+        AjExcelChartUtil.refreshCharts(expanded.getSheets());
         fillDictOptions(expanded.getSheets());
         return BeanUtils.toBean(expanded.getExcel(), AjExcelRespVO.class, respVO -> respVO
                 .setReportName(expanded.getReport().getName()).setReportType(expanded.getReport().getType())
@@ -343,9 +365,7 @@ public class AjExcelServiceImpl implements AjExcelService {
             // 1. Excel：直接把工作簿写成 xlsx；插入的图片除嵌入的外，只读宿主文件服务登记过的文件（同大屏导出），
             //    单张上限同内容列容量（嵌入图片能达到的大小），见 AjXlsExportUtil#writeImages
             if (EXPORT_TYPE_EXCEL.equals(exportType)) {
-                byte[] xlsx = AjXlsExportUtil.toXlsxBytes(expanded.getSheets(),
-                        url -> AjDashboardImageUtils.read(url, CONTENT_MAX_BYTES));
-                return new AjExcelExportBO(fileName + ".xlsx", xlsx, MediaType.APPLICATION_OCTET_STREAM_VALUE);
+                return new AjExcelExportBO(fileName + ".xlsx", toXlsx(expanded.getSheets()), MediaType.APPLICATION_OCTET_STREAM_VALUE);
             }
             // 2. PDF：先生成 POI 工作簿，再按第一个工作表渲染
             try (XSSFWorkbook workbook = AjXlsExportUtil.buildPdfWorkbook(expanded.getSheets())) {
@@ -357,6 +377,24 @@ public class AjExcelServiceImpl implements AjExcelService {
         } catch (IOException | RuntimeException ex) {
             throw exception(AJ_EXCEL_EXPORT_FAILED, ex.getMessage());
         }
+    }
+
+    /**
+     * 写 xlsx：延迟生成的单元格达到 {@link #STREAM_MIN_CELLS} 时流式写出，否则原位展开后按原来的方式写出，见类注释的差异 8
+     */
+    // TODO @AI：是不是默认就开启流式噢？为什么要有个阈值噢？
+    private byte[] toXlsx(List<JSONObject> sheets) throws IOException {
+        // TODO @AI：方法注释；
+        long deferredCells = AjExcelSheetExpander.countDeferredCells(sheets);
+        if (deferredCells >= STREAM_MIN_CELLS) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            AjXlsExportUtil.writeXlsxStreaming(sheets, out);
+            log.info("[toXlsx][流式写出 xlsx，延迟生成的单元格 {} 个，文件 {} 字节]", deferredCells, out.size());
+            return out.toByteArray();
+        }
+        // TODO @AI：方法注释；
+        AjExcelSheetExpander.materialize(sheets);
+        return AjXlsExportUtil.toXlsxBytes(sheets, url -> AjDashboardImageUtils.read(url, CONTENT_MAX_BYTES));
     }
 
     private static void validateExportType(String exportType) {

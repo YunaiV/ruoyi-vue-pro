@@ -20,6 +20,8 @@ import org.apache.poi.ss.formula.ptg.Pxg;
 import org.apache.poi.ss.formula.ptg.Pxg3D;
 import org.apache.poi.ss.formula.ptg.RefPtgBase;
 import org.apache.poi.ss.usermodel.DataFormatter;
+import org.apache.poi.ss.util.CellRangeAddress;
+import org.apache.poi.ss.util.CellReference;
 import org.apache.poi.ss.util.NumberToTextConverter;
 import org.apache.poi.xssf.usermodel.XSSFEvaluationWorkbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -28,8 +30,11 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.*;
 import java.util.function.Predicate;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_EXCEL_LAYOUT_UNSUPPORTED;
 import static cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjLuckysheetConstants.*;
 
 /**
@@ -67,6 +72,30 @@ import static cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjLuc
  *    为什么不对齐？源按全部点号切分，字段名带点号时取不到值（上游跟进 UP-05）
  * 8. 展开后超过工作表的行数 row 时，row 扩到实际占到的行数（含合并区域），见 {@link #expandRowCount}
  *    为什么不对齐？源不改 row，靠下的合并区域超出 Luckysheet 的表格范围，预览报错、整张表打不开（上游跟进 UP-27）
+ * 9. 横向合并（cs > 1）的动态、自动扩展单元格扩展时，被它覆盖的右侧各列按同样的行数下移（含公式引用的改写）
+ *    为什么不对齐？源只下移起始格所在的列，右侧各列下方的单元格（如下方第二个表格的表头）留在原位，
+ *    落进展开出的合并区域里被遮住，同一行的表头错开（上游 I504ZB）
+ * 10. 可选的「延迟生成」：导出 xlsx 时，不合并的动态单元格不再逐行深拷贝出单元格，只在 celldata 的原位置放一个 {@link DeferredCells}，
+ *    由调用方按需逐个生成（流式写出）或用 {@link #materialize} 原位展开，见 {@link #setDeferDynamicCells}；位置、扩展行数与不延迟时相同
+ *    为什么不对齐？源逐格深拷贝 JSON，大表（数十万个单元格）展开的中间结果占用数百 MB 内存，导出 xlsx 时内存溢出（上游 I9AKF7）
+ * 11. 动态单元格（不合并的）的扩展方式，单元格上的 expand、group、hideIf 设置（芋道新增，源没有这些字段，不设置时行为不变），见 {@link #handleGroupedCell}：
+ *    1）横向扩展（expand=h）：每行数据一个单元格向右排列，同一模板行右侧的单元格整体右移，扩展出的列沿用模板列的列宽；
+ *    2）分组（group=1）：相同的值只出一格，纵向向下或横向向右；同一模板行左侧有同一数据集的纵向分组、或同一模板列上方有横向分组的单元格，
+ *       按分组汇总（数值求和，否则取第一个非空值），两者都有时即交叉表；交叉表向下扩展时，它覆盖的列在更下方的单元格同样下移；
+ *    3）条件隐藏行（hideIf，如 <0、=0、空）：纵向展开出的某一行满足条件时写入 config.rowhidden，预览隐藏、导出 xlsx 为隐藏行、PDF 不输出。
+ *    主从（主表字段一行、明细向下展开）用两个共享查询参数的数据集即可表达，不另加设置。
+ *    4）横向扩展使同一模板行右侧的单元格右移时，合并区域整体随起始格右移（被覆盖的格子同起始格）；跨行的合并区域右移时，
+ *       它跨到的下方各行在该列及右侧的单元格同样右移，不被移来的合并区域盖住，见 {@link ColumnShifts}；
+ *       公式引用、计算链、config.borderInfo 按右移改写列号，见 {@link #mapColumn}、{@link #shiftBorders}；
+ *       选区边框跨多个模板行且各行右移不同（不再是矩形）时不改写，保持模板原样。
+ *    不支持、预览与导出明确报错（AJ_EXCEL_LAYOUT_UNSUPPORTED，不静默算错、吞值）：公式的区域引用跨多个模板行且各行右移不同，
+ *       见 {@link #shiftFormulas} 的规则 5；跨行合并区域跨到的行，左侧自身的横向扩展伸进合并区域，见 {@link #prepareLayout}。
+ *    限制：边框不随扩展延伸（同纵向）；合并的动态单元格只支持纵向扩展、不分组（设计器不允许保存这种设置）；
+ *       交叉表只支持同一数据集的一个行分组、一个列分组
+ *    为什么不对齐？源只支持纵向扩展，交叉表、横向排列、按条件隐藏行都做不了（上游 IDP517、IC1MSV、IIB434）
+ * 12. 展开后改写工作表里插入的图表：数据区域按各列扩展的行数、横向扩展的右移改写（只有部分列扩展或各行右移不同时另记各单元格的有效位置），
+ *    图表位于扩展单元格下方时随之下移，见 {@link AjExcelChartUtil#expandCharts}；chartData、标题行列由预览在公式重算后、xlsx 按计算后的工作簿得出（PDF 不画图表，不生成）
+ *    为什么不对齐？源原样透传图表，数据区域仍是模板里的占位符行，图表显示占位符（空白），也不随表格下移（上游 IB74GZ）
  *
  * @author 芋道源码
  */
@@ -90,6 +119,10 @@ public class AjExcelSheetExpander {
      */
     private static final int MAX_ROW_INDEX = 1_048_575;
     /**
+     * xlsx 的最大列号（从 0 开始），公式改写后超出时不改写
+     */
+    private static final int MAX_COLUMN_INDEX = 16_383;
+    /**
      * 工作表：行数，Luckysheet 按它建表格，见 {@link #expandRowCount}
      */
     private static final String KEY_SHEET_ROW = "row";
@@ -97,6 +130,22 @@ public class AjExcelSheetExpander {
      * 工作表没有 row 时 Luckysheet 的默认行数（Store.defaultrowNum）
      */
     private static final int LUCKYSHEET_DEFAULT_ROW_COUNT = 84;
+    /**
+     * 工作表：列数，Luckysheet 按它建表格，见 {@link #expandColumnCount}
+     */
+    private static final String KEY_SHEET_COLUMN = "column";
+    /**
+     * 工作表没有 column 时 Luckysheet 的默认列数（Store.defaultcolumnNum）
+     */
+    private static final int LUCKYSHEET_DEFAULT_COLUMN_COUNT = 60;
+    /**
+     * 工作表 config：列宽，{列号: 像素}
+     */
+    private static final String KEY_COLUMN_LEN = "columnlen";
+    /**
+     * 隐藏行条件：比较运算符与比较值，见 {@link #matchesCondition}
+     */
+    private static final Pattern CONDITION = Pattern.compile("^(>=|<=|!=|<>|==|=|>|<)\\s*(.*)$");
 
     /**
      * 数据集服务，按数据集编码取数
@@ -126,17 +175,63 @@ public class AjExcelSheetExpander {
      * 扩展记录为 {此单元格之前本列已扩展的行数, 之后, 模板里纵向占的行数（合并的 rs）, 展开后实际占到的最后一行}
      */
     private final List<Map<Integer, TreeMap<Integer, int[]>>> sheetRowShifts = new ArrayList<>();
+    /**
+     * 各工作表横向扩展造成的右移（见 {@link ColumnShifts}），下标同 {@link #sheetRowShifts}，改写公式引用的列号用
+     */
+    private final List<ColumnShifts> sheetColumnShifts = new ArrayList<>();
     private static final int SHIFT_BEFORE = 0;
     private static final int SHIFT_AFTER = 1;
-    private static final int SHIFT_SPAN = 2;
+    static final int SHIFT_SPAN = 2;
     private static final int SHIFT_LAST_ROW = 3;
     /**
      * 数值单元格的显示文本，同导出 xlsx、PDF 的格式化（Locale.CHINA）
      */
     private final DataFormatter numberFormatter = new DataFormatter(Locale.CHINA);
+    /**
+     * 是否延迟生成不合并的动态单元格，见类注释的差异 10
+     */
+    private boolean deferDynamicCells;
+    /**
+     * 当前工作表的分组单元格（见类注释的差异 11）：纵向分组为「模板行号 -> (列号 -> 单元格)」，横向分组为「模板列号 -> (行号 -> 单元格)」
+     */
+    private final Map<Integer, TreeMap<Integer, JSONObject>> rowGroupCells = new HashMap<>();
+    private final Map<Integer, TreeMap<Integer, JSONObject>> columnGroupCells = new HashMap<>();
+    /**
+     * 当前工作表横向占多列的模板单元格：「模板行号 -> (列号 -> 列数)」，同一模板行右侧的单元格按它右移
+     */
+    private final Map<Integer, TreeMap<Integer, Integer>> rowWidths = new HashMap<>();
+    /**
+     * 当前工作表跨行合并区域右移带动的下方各行：「模板行号 -> (起始列号 -> 右移列数)」，该列及右侧的单元格右移，见 {@link #prepareLayout}
+     */
+    private final Map<Integer, TreeMap<Integer, Integer>> rowExtraShifts = new HashMap<>();
+    /**
+     * 当前工作表的右移，即 {@link #rowWidths} 与 {@link #rowExtraShifts}
+     */
+    private final ColumnShifts columnShifts = new ColumnShifts(rowWidths, rowExtraShifts);
+    /**
+     * 当前工作表交叉表向下扩展后，被它覆盖的其他列待下移的行数：「模板列号 -> [模板行号, 行数, 最后一行]」，处理到更下方的单元格时生效
+     */
+    private final Map<Integer, List<int[]>> pendingShifts = new HashMap<>();
+    /**
+     * 分组单元格按值分好的数据行，key 为分组单元格（按对象）
+     */
+    private final Map<JSONObject, LinkedHashMap<String, List<JSONObject>>> groupCache = new IdentityHashMap<>();
+    /**
+     * 当前工作表的 config.rowhidden，条件隐藏行写入；每个工作表开始时设置
+     */
+    private JSONObject rowHidden;
 
     /**
-     * 展开全部工作表（原地修改），再按各列扩展的行数改写公式引用
+     * 设置是否延迟生成不合并的动态单元格（见类注释的差异 10）：开启后 celldata 里会有 {@link DeferredCells}，
+     * 只适合导出 xlsx 的调用方，写出前必须逐个生成或调用 {@link #materialize}；预览、PDF 不要开启
+     */
+    public AjExcelSheetExpander setDeferDynamicCells(boolean deferDynamicCells) {
+        this.deferDynamicCells = deferDynamicCells;
+        return this;
+    }
+
+    /**
+     * 展开全部工作表（原地修改），再按各列扩展的行数改写公式引用、图表
      *
      * @param sheets 工作簿 JSON 的工作表数组
      */
@@ -145,10 +240,15 @@ public class AjExcelSheetExpander {
             return;
         }
         sheetRowShifts.clear();
+        sheetColumnShifts.clear();
         for (JSONObject sheet : sheets) {
+            rowWidths.clear();
+            rowExtraShifts.clear();
             sheetRowShifts.add(expandSheet(sheet));
+            sheetColumnShifts.add(new ColumnShifts(new HashMap<>(rowWidths), new HashMap<>(rowExtraShifts)));
         }
         shiftFormulas(sheets);
+        AjExcelChartUtil.expandCharts(sheets, sheetRowShifts, sheetColumnShifts);
     }
 
     // ========== 单个工作表 ==========
@@ -196,6 +296,10 @@ public class AjExcelSheetExpander {
             merge.clear();
         }
 
+        // 2.1 横向扩展、分组与交叉表、条件隐藏行的准备，见类注释的差异 11
+        rowHidden = config.get(KEY_ROW_HIDDEN) instanceof JSONObject ? config.getJSONObject(KEY_ROW_HIDDEN) : new JSONObject();
+        prepareLayout(cellData);
+
         // 3. 逐个展开单元格；缺少行号、列号的单元格丢弃；记下改变了本列扩展行数的单元格，改写公式引用用
         Map<Integer, Integer> colAddCntMap = new HashMap<>(); // 每一列已经动态扩展的行数
         staticMergeStarts.clear();
@@ -205,14 +309,26 @@ public class AjExcelSheetExpander {
             if (r == null || c == null) {
                 continue;
             }
+            applyPendingShifts(r, c, colAddCntMap, rowShifts);
             int before = colAddCntMap.getOrDefault(c, 0);
             int outputStart = output.size();
-            expandCell(cellObj, cellObj.toJSONString(), colAddCntMap, merge, output, cellDataMap);
+            // 同一模板行左侧有横向扩展时，本格输出后整体右移；合并信息先记在临时对象里，右移后再登记。
+            // 合并区域里被覆盖的格子跟随起始格的位置（见 handleCoveredCell），不按本行右移
+            int columnShift = isCoveredCell(cellObj) ? 0 : columnShift(r, c);
+            JSONObject cellMerge = columnShift == 0 ? merge : new JSONObject();
+            expandCell(cellObj, cellObj.toJSONString(), colAddCntMap, cellMerge, output, cellDataMap);
+            if (columnShift != 0) {
+                shiftColumns(output, outputStart, columnShift, cellMerge, merge);
+            }
             int after = colAddCntMap.getOrDefault(c, 0);
             if (after != before) {
                 // 展开后实际占到的最后一行：本次输出的单元格（含合并的 rs）最靠下的一行；合并缩短时不会小于第一行
                 int lastRow = r + before;
                 for (int i = outputStart; i < output.size(); i++) {
+                    if (output.get(i) instanceof DeferredCells) {
+                        lastRow = Math.max(lastRow, ((DeferredCells) output.get(i)).getLastRow());
+                        continue;
+                    }
                     JSONObject added = output.getJSONObject(i);
                     JSONObject mc = added.get(KEY_VALUE) instanceof Map ? added.getJSONObject(KEY_VALUE).getJSONObject(KEY_MERGE_CELL) : null;
                     lastRow = Math.max(lastRow, added.getIntValue(KEY_ROW) + Math.max(getInt(mc, KEY_ROW_SPAN, 1), 1) - 1);
@@ -221,14 +337,35 @@ public class AjExcelSheetExpander {
                 JSONObject templateMc = templateValue == null ? null : templateValue.getJSONObject(KEY_MERGE_CELL);
                 int span = Math.max(getInt(templateMc, KEY_ROW_SPAN, 1), 1);
                 rowShifts.computeIfAbsent(c, k -> new TreeMap<>()).put(r, new int[]{before, after, span, lastRow});
+                // 横向合并（cs > 1）的扩展单元格：被它覆盖的右侧各列同样下移，见类注释的差异 9
+                int columnSpan = Math.max(getInt(templateMc, KEY_COLUMN_SPAN, 1), 1);
+                for (int coveredColumn = c + 1; coveredColumn < c + columnSpan; coveredColumn++) {
+                    int coveredBefore = colAddCntMap.getOrDefault(coveredColumn, 0);
+                    int coveredAfter = coveredBefore + after - before;
+                    colAddCntMap.put(coveredColumn, coveredAfter);
+                    rowShifts.computeIfAbsent(coveredColumn, k -> new TreeMap<>())
+                            .put(r, new int[]{coveredBefore, coveredAfter, span, lastRow});
+                }
+                // 交叉表横向占多列、向下扩展时：它覆盖的其他列在更下方的单元格同样下移，见类注释的差异 11
+                int width = rowWidths.containsKey(r) ? rowWidths.get(r).getOrDefault(c, 1) : 1;
+                for (int coveredColumn = c + columnShift; coveredColumn < c + columnShift + width; coveredColumn++) {
+                    if (coveredColumn != c) {
+                        pendingShifts.computeIfAbsent(coveredColumn, k -> new ArrayList<>()).add(new int[]{r, after - before, lastRow});
+                    }
+                }
             }
         }
         // 4. 原来没有 config.merge：展开出了合并单元格才加上（源在这种情况下抛 NPE），否则保持没有，同源
         if (mergeMissing && !merge.isEmpty()) {
             config.put(KEY_MERGE, merge);
         }
-        // 5. 工作表的行数扩到展开后实际占到的行数
+        if (!rowHidden.isEmpty()) {
+            config.put(KEY_ROW_HIDDEN, rowHidden);
+        }
+        shiftBorders(config);
+        // 5. 工作表的行数、列数扩到展开后实际占到的行数、列数
         expandRowCount(sheet, output, merge);
+        expandColumnCount(sheet, output, merge, config);
         return rowShifts;
     }
 
@@ -243,7 +380,8 @@ public class AjExcelSheetExpander {
         // 1. 展开后占到的行数：单元格所在的行、合并区域的最后一行
         int usedRows = 0;
         for (int i = 0; i < output.size(); i++) {
-            usedRows = Math.max(usedRows, output.getJSONObject(i).getIntValue(KEY_ROW) + 1);
+            usedRows = Math.max(usedRows, output.get(i) instanceof DeferredCells
+                    ? ((DeferredCells) output.get(i)).getLastRow() + 1 : output.getJSONObject(i).getIntValue(KEY_ROW) + 1);
         }
         for (Object item : merge.values()) {
             JSONObject mc = (JSONObject) item;
@@ -252,6 +390,43 @@ public class AjExcelSheetExpander {
         // 2. 超过原来的行数时才改
         if (usedRows > Convert.toInt(sheet.get(KEY_SHEET_ROW), LUCKYSHEET_DEFAULT_ROW_COUNT)) {
             sheet.put(KEY_SHEET_ROW, usedRows);
+        }
+    }
+
+    /**
+     * 横向扩展后（见类注释的差异 11）：工作表的列数 column 扩到实际占到的列数，同 {@link #expandRowCount}；
+     * 横向扩展出的列没有列宽时，沿用模板单元格所在列的列宽
+     */
+    private void expandColumnCount(JSONObject sheet, JSONArray output, JSONObject merge, JSONObject config) {
+        if (rowWidths.isEmpty()) {
+            return;
+        }
+        // 1. 列数：单元格所在的列、合并区域的最后一列
+        int usedColumns = 0;
+        for (Object item : output) {
+            usedColumns = Math.max(usedColumns, (item instanceof DeferredCells ? ((DeferredCells) item).getColumn()
+                    : ((JSONObject) item).getIntValue(KEY_COLUMN)) + 1);
+        }
+        for (Object item : merge.values()) {
+            JSONObject mc = (JSONObject) item;
+            usedColumns = Math.max(usedColumns, mc.getIntValue(KEY_COLUMN) + Math.max(getInt(mc, KEY_COLUMN_SPAN, 1), 1));
+        }
+        if (usedColumns > Convert.toInt(sheet.get(KEY_SHEET_COLUMN), LUCKYSHEET_DEFAULT_COLUMN_COUNT)) {
+            sheet.put(KEY_SHEET_COLUMN, usedColumns);
+        }
+        // 2. 列宽：横向扩展出的列（模板单元格右移后的位置之后）沿用模板列的列宽
+        JSONObject columnLen = config.get(KEY_COLUMN_LEN) instanceof JSONObject ? config.getJSONObject(KEY_COLUMN_LEN) : null;
+        if (columnLen == null) {
+            return;
+        }
+        for (Map.Entry<Integer, TreeMap<Integer, Integer>> row : rowWidths.entrySet()) {
+            for (Map.Entry<Integer, Integer> cell : row.getValue().entrySet()) {
+                Object len = columnLen.get(String.valueOf(cell.getKey()));
+                int start = cell.getKey() + columnShift(row.getKey(), cell.getKey());
+                for (int col = start + 1; len != null && col < start + cell.getValue(); col++) {
+                    columnLen.putIfAbsent(String.valueOf(col), len);
+                }
+            }
         }
     }
 
@@ -285,6 +460,10 @@ public class AjExcelSheetExpander {
                     AjExcelCellTypeEnum staticType = cellType == AjExcelCellTypeEnum.DYNAMIC_MERGE
                             ? AjExcelCellTypeEnum.STATIC_MERGE : AjExcelCellTypeEnum.STATIC;
                     handleStaticCell(cellStr, cnt, r, c, cellDataMap, merge, colAddCntMap, staticType, output);
+                } else if (cellType == AjExcelCellTypeEnum.DYNAMIC
+                        && handleGroupedCell(ref, text, cellStr, cellObj, cnt, r, c, colAddCntMap, output)) {
+                    // 横向扩展、分组、按分组汇总的动态单元格已处理，见类注释的差异 11
+                    break;
                 } else {
                     handleDynamicCell(ref, text, cellStr, cnt, r, c, merge, colAddCntMap, output);
                 }
@@ -311,24 +490,30 @@ public class AjExcelSheetExpander {
             return;
         }
 
-        // 2. 每行数据一个新单元格：占位符替换成字段值，空值替换成空串；单元格只有占位符、字段值是数值时写成数值，见 putNumber
+        // 2. 条件隐藏行：字段值满足条件时，隐藏展开出的这一行（合并时为这几行），见类注释的差异 11
+        JSONObject templateValue = JSON.parseObject(cellStr).getJSONObject(KEY_VALUE);
+        String hideIf = templateValue.getString(KEY_HIDE_IF);
+        if (StrUtil.isNotBlank(hideIf)) {
+            JSONObject templateMc = templateValue.getJSONObject(KEY_MERGE_CELL);
+            int rs = Math.max(getInt(templateMc, KEY_ROW_SPAN, 1), 1);
+            for (int j = 0; j < rows.size(); j++) {
+                if (matchesCondition(hideIf, rows.get(j) == null ? null : rows.get(j).get(ref.fieldLabel))) {
+                    hideRows(cnt + r + rs * j, rs);
+                }
+            }
+        }
+
+        // 3. 不合并的单元格可延迟生成：原位置只放一个 DeferredCells，扩展行数照常记录，见类注释的差异 10
         String placeholder = ref.placeholder();
+        if (deferDynamicCells && !rows.isEmpty() && !hasMergeCell(cellStr)) {
+            output.add(new DeferredCells(this, ref, text, cellStr, cnt + r, c, rows));
+            colAddCntMap.put(c, cnt + rows.size() - 1);
+            return;
+        }
+        // 4. 每行数据一个新单元格：占位符替换成字段值，空值替换成空串；单元格只有占位符、字段值是数值时写成数值，见 putNumber
         for (int j = 0; j < rows.size(); j++) {
-            Object rawValue = rows.get(j) == null ? null : rows.get(j).get(ref.fieldLabel);
-            String fieldValue = rows.get(j) == null ? null : rows.get(j).getString(ref.fieldLabel);
-            if (isBlank(fieldValue)) {
-                fieldValue = "";
-            }
-            String replace = text.replace(placeholder, fieldValue);
-            // 转字符串再解析，实现深拷贝
-            JSONObject addCell = JSON.parseObject(cellStr);
-            addCell.put(KEY_ROW, cnt + r + j);
-            addCell.put(KEY_COLUMN, c);
-            if (!text.equals(placeholder) || !putNumber(addCell.getJSONObject(KEY_VALUE), rawValue)) {
-                addCell.getJSONObject(KEY_VALUE).put(KEY_VALUE, replace);
-                addCell.getJSONObject(KEY_VALUE).put(KEY_DISPLAY, replace);
-            }
-            // 3. 记录此列扩展的行数
+            JSONObject addCell = newDynamicCell(ref, text, placeholder, cellStr, rows.get(j), cnt + r + j, c);
+            // 5. 记录此列扩展的行数
             JSONObject cellMc = addCell.getJSONObject(KEY_VALUE).getJSONObject(KEY_MERGE_CELL);
             if (cellMc != null) {
                 // 合并单元格：每行数据占 rs 行
@@ -344,6 +529,150 @@ public class AjExcelSheetExpander {
             }
             output.add(addCell);
         }
+    }
+
+    /**
+     * 按一行数据生成动态单元格（深拷贝模板）：占位符替换成字段值，空值替换成空串；单元格只有占位符、字段值是数值时写成数值，见 {@link #putNumber}
+     *
+     * @param row    数据行
+     * @param rowNum 新单元格的行号
+     */
+    private JSONObject newDynamicCell(DataRef ref, String text, String placeholder, String cellStr, JSONObject row,
+                                      int rowNum, int c) {
+        Object rawValue = row == null ? null : row.get(ref.fieldLabel);
+        String fieldValue = row == null ? null : row.getString(ref.fieldLabel);
+        if (isBlank(fieldValue)) {
+            fieldValue = "";
+        }
+        String replace = text.replace(placeholder, fieldValue);
+        // 转字符串再解析，实现深拷贝
+        JSONObject addCell = JSON.parseObject(cellStr);
+        addCell.put(KEY_ROW, rowNum);
+        addCell.put(KEY_COLUMN, c);
+        if (!text.equals(placeholder) || !putNumber(addCell.getJSONObject(KEY_VALUE), rawValue)) {
+            addCell.getJSONObject(KEY_VALUE).put(KEY_VALUE, replace);
+            addCell.getJSONObject(KEY_VALUE).put(KEY_DISPLAY, replace);
+        }
+        return addCell;
+    }
+
+    /**
+     * 单元格模板是否带合并信息 mc
+     */
+    private static boolean hasMergeCell(String cellStr) {
+        JSONObject v = JSON.parseObject(cellStr).getJSONObject(KEY_VALUE);
+        return v != null && v.get(KEY_MERGE_CELL) != null;
+    }
+
+    /**
+     * 把 celldata 里延迟生成的 {@link DeferredCells} 原位展开成单元格，结果与不延迟时相同
+     *
+     * @param sheets 用延迟生成展开过的工作表数组，就地修改
+     */
+    public static void materialize(List<JSONObject> sheets) {
+        if (sheets == null) {
+            return;
+        }
+        for (JSONObject sheet : sheets) {
+            if (sheet == null || !(sheet.get(KEY_CELL_DATA) instanceof JSONArray)) {
+                continue;
+            }
+            JSONArray cellData = sheet.getJSONArray(KEY_CELL_DATA);
+            if (cellData.stream().noneMatch(item -> item instanceof DeferredCells)) {
+                continue;
+            }
+            JSONArray output = new JSONArray(cellData.size());
+            for (Object item : cellData) {
+                if (item instanceof DeferredCells) {
+                    DeferredCells deferred = (DeferredCells) item;
+                    for (int i = 0; i < deferred.size(); i++) {
+                        output.add(deferred.cell(i));
+                    }
+                } else {
+                    output.add(item);
+                }
+            }
+            sheet.put(KEY_CELL_DATA, output);
+        }
+    }
+
+    /**
+     * 统计 celldata 里延迟生成的单元格总数
+     */
+    public static long countDeferredCells(List<JSONObject> sheets) {
+        long count = 0;
+        if (sheets == null) {
+            return count;
+        }
+        for (JSONObject sheet : sheets) {
+            if (sheet != null && sheet.get(KEY_CELL_DATA) instanceof List) {
+                for (Object item : (List<?>) sheet.get(KEY_CELL_DATA)) {
+                    if (item instanceof DeferredCells) {
+                        count += ((DeferredCells) item).size();
+                    }
+                }
+            }
+        }
+        return count;
+    }
+
+    /**
+     * 一个不合并的动态单元格按数据行向下展开出的一列单元格，延迟生成：第 i 个单元格在 (startRow + i, column)，
+     * 内容与不延迟时逐行深拷贝出的单元格相同，见类注释的差异 10
+     *
+     * @author 芋道源码
+     */
+    public static final class DeferredCells {
+
+        private final AjExcelSheetExpander expander;
+        private final DataRef ref;
+        private final String text;
+        private final String cellStr;
+        private final int startRow;
+        private int column;
+        private final List<JSONObject> rows;
+
+        private DeferredCells(AjExcelSheetExpander expander, DataRef ref, String text, String cellStr, int startRow,
+                              int column, List<JSONObject> rows) {
+            this.expander = expander;
+            this.ref = ref;
+            this.text = text;
+            this.cellStr = cellStr;
+            this.startRow = startRow;
+            this.column = column;
+            this.rows = rows;
+        }
+
+        public int getStartRow() {
+            return startRow;
+        }
+
+        public int getLastRow() {
+            return startRow + rows.size() - 1;
+        }
+
+        public int getColumn() {
+            return column;
+        }
+
+        public int size() {
+            return rows.size();
+        }
+
+        /**
+         * 整体右移（同一模板行左侧有横向扩展时），见类注释的差异 11
+         */
+        private void shiftColumn(int shift) {
+            column += shift;
+        }
+
+        /**
+         * 生成第 index 个单元格（每次调用都是新的对象）
+         */
+        public JSONObject cell(int index) {
+            return expander.newDynamicCell(ref, text, ref.placeholder(), cellStr, rows.get(index), startRow + index, column);
+        }
+
     }
 
     /**
@@ -409,6 +738,512 @@ public class AjExcelSheetExpander {
         }
         ct.put("t", "n");
         return true;
+    }
+
+    // ========== 横向扩展、分组与交叉表、条件隐藏行（上游跟进 UP-F05） ==========
+
+    /**
+     * 展开一个工作表之前：找出分组单元格，算出横向占多列的模板单元格，见类注释的差异 11；
+     * 横向扩展伸进跨行合并区域（展开出的值会被盖住）时抛出 AJ_EXCEL_LAYOUT_UNSUPPORTED
+     */
+    private void prepareLayout(List<JSONObject> cellData) {
+        rowGroupCells.clear();
+        columnGroupCells.clear();
+        rowWidths.clear();
+        rowExtraShifts.clear();
+        pendingShifts.clear();
+        groupCache.clear();
+        // 1. 分组单元格：带 group=1 的动态单元格，横向的按列登记、纵向的按行登记
+        for (JSONObject cell : cellData) {
+            Integer r = cell.getInteger(KEY_ROW);
+            Integer c = cell.getInteger(KEY_COLUMN);
+            JSONObject v = r == null || c == null || getCellType(cell) != AjExcelCellTypeEnum.DYNAMIC ? null : cell.getJSONObject(KEY_VALUE);
+            if (v == null || !FLAG_TRUE.equals(v.getString(KEY_GROUP)) || parseRef(v.getString(KEY_VALUE)) == null) {
+                continue;
+            }
+            if (isHorizontal(v)) {
+                columnGroupCells.computeIfAbsent(c, k -> new TreeMap<>()).put(r, cell);
+            } else {
+                rowGroupCells.computeIfAbsent(r, k -> new TreeMap<>()).put(c, cell);
+            }
+        }
+        // 2. 横向占的列数：横向扩展的单元格为数据行数（分组时为不同值的个数），交叉表的数据格为列分组的值的个数
+        for (JSONObject cell : cellData) {
+            Integer r = cell.getInteger(KEY_ROW);
+            Integer c = cell.getInteger(KEY_COLUMN);
+            if (r == null || c == null || getCellType(cell) != AjExcelCellTypeEnum.DYNAMIC) {
+                continue;
+            }
+            // 不带横向、分组，上方也没有横向分组的普通单元格不涉及，不提前取数
+            JSONObject v = cell.getJSONObject(KEY_VALUE);
+            if (!isHorizontal(v) && !FLAG_TRUE.equals(v.getString(KEY_GROUP)) && !columnGroupCells.containsKey(c)) {
+                continue;
+            }
+            DataRef ref = parseRef(v.getString(KEY_VALUE));
+            List<JSONObject> rows = ref == null ? null : getDataRows(ref.setCode);
+            if (rows == null) {
+                continue;
+            }
+            int width = 1;
+            if (FLAG_TRUE.equals(v.getString(KEY_GROUP))) {
+                width = isHorizontal(v) ? groupRows(cell).size() : 1;
+            } else if (findColumnGroup(r, c, ref.setCode) != null) {
+                width = groupRows(findColumnGroup(r, c, ref.setCode)).size();
+            } else if (isHorizontal(v)) {
+                width = rows.size();
+            }
+            if (width > 1) {
+                rowWidths.computeIfAbsent(r, k -> new TreeMap<>()).put(c, width);
+            }
+        }
+        // 3. 跨行的合并区域随横向扩展右移时：它跨到的下方各行，该列及右侧的单元格同样右移，不被移来的合并区域盖住；
+        //    按起始行从上到下算，被带动右移的跨行合并区域再带动更下方的行
+        if (rowWidths.isEmpty()) {
+            return;
+        }
+        List<JSONObject> mergeStarts = new ArrayList<>();
+        for (JSONObject cell : cellData) {
+            JSONObject v = cell.get(KEY_VALUE) instanceof Map ? cell.getJSONObject(KEY_VALUE) : null;
+            if (cell.getInteger(KEY_ROW) != null && cell.getInteger(KEY_COLUMN) != null && v != null && isMergeStart(v)
+                    && getInt(v.getJSONObject(KEY_MERGE_CELL), KEY_ROW_SPAN, 1) > 1) {
+                mergeStarts.add(cell);
+            }
+        }
+        mergeStarts.sort(Comparator.comparingInt(cell -> cell.getIntValue(KEY_ROW)));
+        for (JSONObject cell : mergeStarts) {
+            int r = cell.getIntValue(KEY_ROW);
+            int c = cell.getIntValue(KEY_COLUMN);
+            int shift = columnShift(r, c);
+            int rs = getInt(cell.getJSONObject(KEY_VALUE).getJSONObject(KEY_MERGE_CELL), KEY_ROW_SPAN, 1);
+            for (int row = r + 1; shift != 0 && row < r + rs; row++) {
+                rowExtraShifts.computeIfAbsent(row, k -> new TreeMap<>()).merge(c, shift, Integer::sum);
+            }
+        }
+        // 4. 跨行合并区域跨到的行，左侧自身的横向扩展伸进合并区域时，展开出的值会被合并区域盖住：不支持，明确报错
+        for (JSONObject cell : mergeStarts) {
+            int r = cell.getIntValue(KEY_ROW);
+            int c = cell.getIntValue(KEY_COLUMN);
+            JSONObject mc = cell.getJSONObject(KEY_VALUE).getJSONObject(KEY_MERGE_CELL);
+            int rs = getInt(mc, KEY_ROW_SPAN, 1);
+            int mergeColumn = mapColumn(columnShifts, r, c, false);
+            for (int row = r + 1; row < r + rs; row++) {
+                TreeMap<Integer, Integer> widths = rowWidths.get(row);
+                for (Integer column : widths == null ? Collections.<Integer>emptySet() : widths.headMap(c, false).keySet()) {
+                    if (mapColumn(columnShifts, row, column, true) >= mergeColumn) {
+                        throw exception(AJ_EXCEL_LAYOUT_UNSUPPORTED, new CellReference(row, column).formatAsString()
+                                + " 横向扩展后与合并区域 " + new CellRangeAddress(r, r + rs - 1, c,
+                                c + Math.max(getInt(mc, KEY_COLUMN_SPAN, 1), 1) - 1).formatAsString() + " 重叠");
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * 展开横向扩展、分组，或要按分组汇总的动态单元格（不合并的），见类注释的差异 11：
+     * 1. 分组单元格：数据集里每个不同的值一个单元格，纵向向下、横向向右排列（按第一次出现的顺序）
+     * 2. 横向扩展、没有分组的：每行数据一个单元格，向右排列
+     * 3. 同一模板行左侧有同一数据集的纵向分组单元格（行分组）、或同一模板列上方有横向分组单元格（列分组）的：
+     *    行分组的每个值一行、列分组的每个值一列，值为同时属于这一行、这一列的数据行的汇总（数值求和，否则取第一个非空值），
+     *    两者都有时即交叉表；没有对应数据的格子输出空值（保留样式）
+     *
+     * @return 是否已处理；不属于以上情况时返回 false，按普通动态单元格向下展开
+     */
+    private boolean handleGroupedCell(DataRef ref, String text, String cellStr, JSONObject cellObj, int cnt, int r, int c,
+                                      Map<Integer, Integer> colAddCntMap, JSONArray output) {
+        // 1. 判断类型
+        JSONObject v = cellObj.getJSONObject(KEY_VALUE);
+        boolean group = FLAG_TRUE.equals(v.getString(KEY_GROUP));
+        boolean horizontal = isHorizontal(v);
+        JSONObject rowGroup = group ? null : findRowGroup(r, c, ref.setCode);
+        JSONObject columnGroup = group ? null : findColumnGroup(r, c, ref.setCode);
+        if (!group && !horizontal && rowGroup == null && columnGroup == null) {
+            return false;
+        }
+        List<JSONObject> rows = getDataRows(ref.setCode);
+        if (rows == null) {
+            return true;
+        }
+        String placeholder = ref.placeholder();
+        String hideIf = v.getString(KEY_HIDE_IF);
+        int top = cnt + r;
+
+        // 2. 分组单元格：每个不同的值一个单元格，用该值第一次出现的数据行生成
+        if (group) {
+            int index = 0;
+            for (List<JSONObject> groupRows : groupRows(cellObj).values()) {
+                JSONObject row = groupRows.get(0);
+                output.add(newDynamicCell(ref, text, placeholder, cellStr, row,
+                        horizontal ? top : top + index, horizontal ? c + index : c));
+                if (!horizontal && matchesCondition(hideIf, row == null ? null : row.get(ref.fieldLabel))) {
+                    hideRows(top + index, 1);
+                }
+                index++;
+            }
+            if (!horizontal && index > 0) {
+                colAddCntMap.put(c, cnt + index - 1);
+            }
+            return true;
+        }
+        // 3. 横向扩展、没有分组：每行数据一个单元格，向右排列
+        if (rowGroup == null && columnGroup == null) {
+            for (int j = 0; j < rows.size(); j++) {
+                output.add(newDynamicCell(ref, text, placeholder, cellStr, rows.get(j), top, c + j));
+            }
+            return true;
+        }
+        // 4. 按行分组、列分组汇总：先把数据行按 (行分组的值, 列分组的值) 归类
+        DataRef rowRef = rowGroup == null ? null : parseRef(rowGroup.getJSONObject(KEY_VALUE).getString(KEY_VALUE));
+        DataRef columnRef = columnGroup == null ? null : parseRef(columnGroup.getJSONObject(KEY_VALUE).getString(KEY_VALUE));
+        List<String> rowKeys = rowGroup == null ? Collections.singletonList(null) : new ArrayList<>(groupRows(rowGroup).keySet());
+        List<String> columnKeys = columnGroup == null ? Collections.singletonList(null) : new ArrayList<>(groupRows(columnGroup).keySet());
+        Map<List<String>, List<JSONObject>> buckets = new HashMap<>();
+        for (JSONObject row : rows) {
+            List<String> key = Arrays.asList(rowRef == null ? null : groupKey(row, rowRef.fieldLabel),
+                    columnRef == null ? null : groupKey(row, columnRef.fieldLabel));
+            buckets.computeIfAbsent(key, k -> new ArrayList<>()).add(row);
+        }
+        // 5. 逐格输出汇总值；只有行分组时可按条件隐藏行
+        for (int i = 0; i < rowKeys.size(); i++) {
+            for (int j = 0; j < columnKeys.size(); j++) {
+                Object value = aggregate(buckets.get(Arrays.asList(rowKeys.get(i), columnKeys.get(j))), ref.fieldLabel);
+                JSONObject row = new JSONObject();
+                row.put(ref.fieldLabel, value);
+                output.add(newDynamicCell(ref, text, placeholder, cellStr, row, top + i, c + j));
+                if (columnGroup == null && matchesCondition(hideIf, value)) {
+                    hideRows(top + i, 1);
+                }
+            }
+        }
+        if (rowGroup != null && !rowKeys.isEmpty() && !columnKeys.isEmpty()) {
+            colAddCntMap.put(c, cnt + rowKeys.size() - 1);
+        }
+        return true;
+    }
+
+    /**
+     * 是否横向扩展的单元格
+     */
+    private static boolean isHorizontal(JSONObject v) {
+        return EXPAND_HORIZONTAL.equals(v.getString(KEY_EXPAND));
+    }
+
+    /**
+     * 同一模板行、左侧最近的同一数据集的纵向分组单元格
+     */
+    private JSONObject findRowGroup(int r, int c, String setCode) {
+        TreeMap<Integer, JSONObject> cells = rowGroupCells.get(r);
+        return cells == null ? null : findGroup(cells.headMap(c, false), setCode);
+    }
+
+    /**
+     * 同一模板列、上方最近的同一数据集的横向分组单元格
+     */
+    private JSONObject findColumnGroup(int r, int c, String setCode) {
+        TreeMap<Integer, JSONObject> cells = columnGroupCells.get(c);
+        return cells == null ? null : findGroup(cells.headMap(r, false), setCode);
+    }
+
+    private JSONObject findGroup(NavigableMap<Integer, JSONObject> cells, String setCode) {
+        for (JSONObject cell : cells.descendingMap().values()) {
+            DataRef ref = parseRef(cell.getJSONObject(KEY_VALUE).getString(KEY_VALUE));
+            if (ref != null && ref.setCode.equals(setCode)) {
+                return cell;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 分组单元格的数据行按字段值分组，按值第一次出现的顺序；空值归为一组
+     */
+    private LinkedHashMap<String, List<JSONObject>> groupRows(JSONObject groupCell) {
+        return groupCache.computeIfAbsent(groupCell, cell -> {
+            LinkedHashMap<String, List<JSONObject>> groups = new LinkedHashMap<>();
+            DataRef ref = parseRef(cell.getJSONObject(KEY_VALUE).getString(KEY_VALUE));
+            List<JSONObject> rows = ref == null ? null : getDataRows(ref.setCode);
+            if (rows != null) {
+                for (JSONObject row : rows) {
+                    groups.computeIfAbsent(groupKey(row, ref.fieldLabel), k -> new ArrayList<>()).add(row);
+                }
+            }
+            return groups;
+        });
+    }
+
+    private static String groupKey(JSONObject row, String field) {
+        String value = row == null ? null : row.getString(field);
+        return isBlank(value) ? "" : value;
+    }
+
+    /**
+     * 汇总数据行的字段值：非空值都是数字时求和，否则取第一个非空值；没有非空值时为 null
+     */
+    static Object aggregate(List<JSONObject> rows, String field) {
+        if (rows == null) {
+            return null;
+        }
+        Object first = null;
+        BigDecimal sum = BigDecimal.ZERO;
+        boolean numeric = true;
+        for (JSONObject row : rows) {
+            Object value = row == null ? null : row.get(field);
+            if (value == null || isBlank(value.toString())) {
+                continue;
+            }
+            if (first == null) {
+                first = value;
+            }
+            if (numeric && value instanceof Number) {
+                try {
+                    sum = sum.add(new BigDecimal(value.toString()));
+                    continue;
+                } catch (NumberFormatException ignored) { // NaN、Infinity
+                }
+            }
+            numeric = false;
+        }
+        return first == null ? null : numeric ? sum : first;
+    }
+
+    /**
+     * 是否满足隐藏行条件，见类注释的差异 11：空 / 为空 / empty、非空 / 不为空 / notEmpty，或「运算符 值」
+     * （= == != <> > >= < <=）；两边都是数字时按数值比较，否则只支持按文本判断相等、不等；条件为空或无法识别时不满足
+     */
+    static boolean matchesCondition(String condition, Object value) {
+        if (StrUtil.isBlank(condition)) {
+            return false;
+        }
+        String cond = condition.trim();
+        String text = value == null ? "" : (value instanceof BigDecimal ? ((BigDecimal) value).toPlainString() : value.toString()).trim();
+        if (ObjectUtils.equalsAny(cond, "空", "为空", "empty")) {
+            return text.isEmpty();
+        }
+        if (ObjectUtils.equalsAny(cond, "非空", "不为空", "notEmpty")) {
+            return !text.isEmpty();
+        }
+        Matcher matcher = CONDITION.matcher(cond);
+        if (!matcher.matches()) {
+            return false;
+        }
+        String op = matcher.group(1);
+        String expected = matcher.group(2).trim();
+        BigDecimal left = NUMBER_TEXT.matcher(text).matches() ? new BigDecimal(text) : null;
+        BigDecimal right = NUMBER_TEXT.matcher(expected).matches() ? new BigDecimal(expected) : null;
+        if (left != null && right != null) {
+            int cmp = left.compareTo(right);
+            switch (op) {
+                case ">": return cmp > 0;
+                case ">=": return cmp >= 0;
+                case "<": return cmp < 0;
+                case "<=": return cmp <= 0;
+                case "!=":
+                case "<>": return cmp != 0;
+                default: return cmp == 0;
+            }
+        }
+        switch (op) {
+            case "=":
+            case "==": return text.equals(expected);
+            case "!=":
+            case "<>": return !text.equals(expected);
+            default: return false;
+        }
+    }
+
+    /**
+     * 隐藏展开后的行：写入 config.rowhidden（Luckysheet 预览隐藏，导出 xlsx 为隐藏行，PDF 不输出）
+     */
+    private void hideRows(int from, int count) {
+        for (int i = 0; i < count; i++) {
+            rowHidden.put(String.valueOf(from + i), 0);
+        }
+    }
+
+    /**
+     * 同一模板行、本格左侧的横向扩展使本格右移的列数
+     */
+    private int columnShift(int r, int c) {
+        return mapColumn(columnShifts, r, c, false) - c;
+    }
+
+    /**
+     * 是否合并区域里被覆盖的格子（mc 不带 rs）
+     */
+    private static boolean isCoveredCell(JSONObject cellObj) {
+        JSONObject v = cellObj.get(KEY_VALUE) instanceof Map ? cellObj.getJSONObject(KEY_VALUE) : null;
+        return v != null && v.get(KEY_MERGE_CELL) instanceof Map && !isMergeStart(v);
+    }
+
+    /**
+     * 模板里 (row, column) 在横向扩展后的列号（见类注释的差异 11）：同一模板行、左侧横向占多列的单元格累计右移，
+     * 再加上跨行合并区域带动的右移（起始列不在右侧的）；它就是横向扩展的单元格时，end 为 false 取展开后的第一列，为 true 取展开后的最后一列
+     *
+     * @param shifts 工作表横向扩展造成的右移，见 {@link ColumnShifts}
+     */
+    static int mapColumn(ColumnShifts shifts, int row, int column, boolean end) {
+        int result = column;
+        TreeMap<Integer, Integer> rowWidth = shifts.widths.get(row);
+        if (rowWidth != null) {
+            for (int width : rowWidth.headMap(column, false).values()) {
+                result += width - 1;
+            }
+            if (end && rowWidth.containsKey(column)) {
+                result += rowWidth.get(column) - 1;
+            }
+        }
+        TreeMap<Integer, Integer> rowExtra = shifts.extras.get(row);
+        if (rowExtra != null) {
+            for (int shift : rowExtra.headMap(column, true).values()) {
+                result += shift;
+            }
+        }
+        return result;
+    }
+
+    /**
+     * 一个工作表横向扩展造成的右移，见类注释的差异 11：
+     * widths 为横向占多列的模板单元格「模板行号 -> (列号 -> 列数)」，同一模板行右侧的单元格按它右移；
+     * extras 为跨行合并区域右移带动的下方各行「模板行号 -> (起始列号 -> 右移列数)」，该列及右侧的单元格右移
+     *
+     * @author 芋道源码
+     */
+    @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
+    static final class ColumnShifts {
+
+        private final Map<Integer, TreeMap<Integer, Integer>> widths;
+        private final Map<Integer, TreeMap<Integer, Integer>> extras;
+
+        boolean isEmpty() {
+            return widths.isEmpty() && extras.isEmpty();
+        }
+
+        /**
+         * 有右移的模板行（其他行的列号不变），图表按行映射列号用，见 AjExcelChartUtil#layoutRuns
+         */
+        Set<Integer> rows() {
+            Set<Integer> rows = new HashSet<>(widths.keySet());
+            rows.addAll(extras.keySet());
+            return rows;
+        }
+
+    }
+
+    /**
+     * 模板里 [firstRow, lastRow] × [firstColumn, lastColumn] 的区域在横向扩展后的起止列：各行的右移相同时返回 {起始列, 结束列}；
+     * 跨多个模板行且各行右移不同（不再是矩形）时返回 null
+     *
+     * @param endExtend 结束列落在横向扩展的单元格上时，是否延伸到展开后的最后一列（公式引用是，边框否）
+     */
+    private static int[] mapAreaColumns(ColumnShifts shifts, int firstRow, int lastRow,
+                                        int firstColumn, int lastColumn, boolean endExtend) {
+        int[] result = null;
+        int rowsWithShifts = 0;
+        Set<Integer> shiftedRows = new HashSet<>(shifts.widths.keySet());
+        shiftedRows.addAll(shifts.extras.keySet());
+        for (Integer row : shiftedRows) {
+            if (row < firstRow || row > lastRow) {
+                continue;
+            }
+            rowsWithShifts++;
+            int[] columns = {mapColumn(shifts, row, firstColumn, false), mapColumn(shifts, row, lastColumn, endExtend)};
+            if (result != null && !Arrays.equals(result, columns)) {
+                return null;
+            }
+            result = columns;
+        }
+        // 区域里还有没有右移的行：列号不变，也要一致
+        if ((long) lastRow - firstRow + 1 > rowsWithShifts) {
+            int[] columns = {firstColumn, lastColumn};
+            if (result != null && !Arrays.equals(result, columns)) {
+                return null;
+            }
+            result = columns;
+        }
+        return result;
+    }
+
+    /**
+     * 横向扩展后，config.borderInfo 里的列号按右移改写（见类注释的差异 11）：单格边框按所在行右移；选区边框各行右移相同时整体右移，
+     * 不同时保持原样；边框不随扩展延伸（同纵向扩展，边框留在模板位置）。不合法的边框信息原样保留，导出时跳过
+     */
+    private void shiftBorders(JSONObject config) {
+        if (columnShifts.isEmpty() || !(config.get("borderInfo") instanceof List)) {
+            return;
+        }
+        for (Object item : (List<?>) config.get("borderInfo")) {
+            if (!(item instanceof JSONObject)) {
+                continue;
+            }
+            JSONObject info = (JSONObject) item;
+            try {
+                if ("cell".equals(info.getString("rangeType"))) {
+                    JSONObject value = info.getJSONObject("value");
+                    Integer row = value == null ? null : value.getInteger("row_index");
+                    Integer column = value == null ? null : value.getInteger("col_index");
+                    if (row != null && column != null) {
+                        value.put("col_index", mapColumn(columnShifts, row, column, false));
+                    }
+                } else if ("range".equals(info.getString("rangeType")) && info.get("range") instanceof List) {
+                    for (Object rangeItem : info.getJSONArray("range")) {
+                        JSONObject range = (JSONObject) rangeItem;
+                        JSONArray rows = range.getJSONArray("row");
+                        JSONArray columns = range.getJSONArray("column");
+                        int[] mapped = mapAreaColumns(columnShifts, rows.getIntValue(0), rows.getIntValue(rows.size() - 1),
+                                columns.getIntValue(0), columns.getIntValue(columns.size() - 1), false);
+                        if (mapped != null) {
+                            columns.set(0, mapped[0]);
+                            columns.set(columns.size() - 1, mapped[1]);
+                        }
+                    }
+                }
+            } catch (RuntimeException ignored) { // 边框信息不合法：原样保留，导出时跳过并记日志（见 AjXlsExportUtil#applyBorders）
+            }
+        }
+    }
+
+    /**
+     * 本次输出的单元格整体右移，合并信息按新位置登记到 config.merge
+     */
+    private static void shiftColumns(JSONArray output, int from, int shift, JSONObject cellMerge, JSONObject merge) {
+        for (int i = from; i < output.size(); i++) {
+            if (output.get(i) instanceof DeferredCells) {
+                ((DeferredCells) output.get(i)).shiftColumn(shift);
+                continue;
+            }
+            JSONObject cell = output.getJSONObject(i);
+            cell.put(KEY_COLUMN, cell.getIntValue(KEY_COLUMN) + shift);
+            JSONObject mc = cell.get(KEY_VALUE) instanceof Map ? cell.getJSONObject(KEY_VALUE).getJSONObject(KEY_MERGE_CELL) : null;
+            if (mc != null && mc.get(KEY_ROW_SPAN) != null) {
+                mc.put(KEY_COLUMN, mc.getIntValue(KEY_COLUMN) + shift);
+            }
+        }
+        // 合并信息与单元格的 mc 是同一个对象，列号已改，按新位置重新登记
+        for (Object item : cellMerge.values()) {
+            JSONObject mc = (JSONObject) item;
+            merge.put(mc.getString(KEY_ROW) + "_" + mc.getString(KEY_COLUMN), mc);
+        }
+    }
+
+    /**
+     * 交叉表覆盖的列：处理到它下方的单元格时，本列按交叉表扩展的行数下移
+     */
+    private void applyPendingShifts(int r, int c, Map<Integer, Integer> colAddCntMap,
+                                    Map<Integer, TreeMap<Integer, int[]>> rowShifts) {
+        List<int[]> shifts = pendingShifts.get(c);
+        if (shifts == null) {
+            return;
+        }
+        for (Iterator<int[]> it = shifts.iterator(); it.hasNext(); ) {
+            int[] shift = it.next();
+            if (shift[0] >= r) {
+                continue;
+            }
+            it.remove();
+            int before = colAddCntMap.getOrDefault(c, 0);
+            colAddCntMap.put(c, before + shift[1]);
+            rowShifts.computeIfAbsent(c, k -> new TreeMap<>()).put(shift[0], new int[]{before, before + shift[1], 1, shift[2]});
+        }
     }
 
     // ========== 静态单元格 ==========
@@ -504,10 +1339,12 @@ public class AjExcelSheetExpander {
                 || startMc.getIntValue(KEY_ROW) - startRow != cnt) {
             return;
         }
-        // 3. 跟着起始格下移输出
+        // 3. 跟着起始格下移输出；起始格因横向扩展右移时，同样右移（见类注释的差异 11）
         JSONObject addCell = JSON.parseObject(cellStr);
         addCell.put(KEY_ROW, r + cnt);
+        addCell.put(KEY_COLUMN, c + startMc.getIntValue(KEY_COLUMN) - startColumn);
         addCell.getJSONObject(KEY_VALUE).getJSONObject(KEY_MERGE_CELL).put(KEY_ROW, startMc.getIntValue(KEY_ROW));
+        addCell.getJSONObject(KEY_VALUE).getJSONObject(KEY_MERGE_CELL).put(KEY_COLUMN, startMc.getIntValue(KEY_COLUMN));
         output.add(addCell);
     }
 
@@ -536,17 +1373,38 @@ public class AjExcelSheetExpander {
                     sumRows += getInt(rightCell.getJSONObject(KEY_VALUE).getJSONObject(KEY_MERGE_CELL), KEY_ROW_SPAN, 1);
                     break;
                 default:
-                    // 动态单元格占数据集的行数，至少 1 行
-                    List<JSONObject> rows = getDynamicDataList(rightCell.getJSONObject(KEY_VALUE).getString(KEY_VALUE));
-                    if (rows != null && rows.size() > 1) {
-                        sumRows += rows.size();
-                    } else {
-                        sumRows++;
-                    }
+                    // 动态单元格占数据集的行数（分组、按行分组汇总时为分组的个数，横向扩展时为 1 行），至少 1 行
+                    sumRows += Math.max(dynamicRowCount(rightCell, rightType), 1);
                     break;
             }
         }
         return sumRows;
+    }
+
+    /**
+     * 动态单元格向下展开的行数（不计合并的 rs，同源）：数据集的行数；纵向分组为不同值的个数，按行分组汇总为行分组的个数，
+     * 横向扩展、只按列分组汇总为 1 行，见类注释的差异 11；取不到数据时为 0
+     */
+    private int dynamicRowCount(JSONObject cell, AjExcelCellTypeEnum cellType) {
+        JSONObject v = cell.getJSONObject(KEY_VALUE);
+        DataRef ref = parseRef(v.getString(KEY_VALUE));
+        List<JSONObject> rows = ref == null ? null : getDataRows(ref.setCode);
+        if (rows == null) {
+            return 0;
+        }
+        Integer r = cell.getInteger(KEY_ROW);
+        Integer c = cell.getInteger(KEY_COLUMN);
+        if (cellType != AjExcelCellTypeEnum.DYNAMIC || r == null || c == null) {
+            return rows.size();
+        }
+        if (FLAG_TRUE.equals(v.getString(KEY_GROUP))) {
+            return isHorizontal(v) ? 1 : groupRows(cell).size();
+        }
+        JSONObject rowGroup = findRowGroup(r, c, ref.setCode);
+        if (rowGroup != null) {
+            return groupRows(rowGroup).size();
+        }
+        return isHorizontal(v) || findColumnGroup(r, c, ref.setCode) != null ? 1 : rows.size();
     }
 
     /**
@@ -591,14 +1449,16 @@ public class AjExcelSheetExpander {
      *    跨工作表的引用按工作表名称找被引用的工作表（不区分大小写，同 Excel），扩展记录按工作表的顺序取，名称重复或为空的工作表互不影响
      * 4. 改写后的区域会包含公式单元格自身时（模板里就引用到自身，是按展开后的位置手写的旧公式，如合计行写 SUM(C3:C5)），整个公式不改写，
      *    保持旧模板的结果；跨多列的区域取外接矩形后包含自身时同样不改写
+     * 5. 区域引用跨多个模板行、各行横向右移不同（如 A1 横向扩展后 B1 移到 D1、B2 不动，SUM(B1:B2) 不再是矩形）：
+     *    保留原公式会读到扩展出的值，拆成多段又会改变 INDEX、ROWS 等函数的语义，抛出 AJ_EXCEL_LAYOUT_UNSUPPORTED，预览与导出都报错
      * 公式无法解析（POI 不支持的写法、引用不存在的工作表等）时原样保留，重算时按 AjXlsExportUtil 的规则显示；引用没有变化的公式文本不变。
      * 公式单元格自身的位置已在展开时下移；Luckysheet 的计算链 calcChain 记的是公式单元格的位置，同步改行号
      *
      * 与源的差异：源原样保留公式，展开后引用仍指向模板里的位置，合计等公式算到错误的区间
      */
     private void shiftFormulas(List<JSONObject> sheets) {
-        // 1. 没有任何列扩展时不改
-        if (sheetRowShifts.stream().allMatch(Map::isEmpty)) {
+        // 1. 没有任何列扩展、也没有横向右移时不改
+        if (sheetRowShifts.stream().allMatch(Map::isEmpty) && sheetColumnShifts.stream().allMatch(ColumnShifts::isEmpty)) {
             return;
         }
         // 2. 解析公式用的工作簿：按工作表名称建空工作表，供跨工作表的引用解析；名称不合法或重名时换成占位名称，引用它的公式无法解析、原样保留
@@ -627,7 +1487,7 @@ public class AjExcelSheetExpander {
                         }
                     }
                 }
-                shiftCalcChain(sheet, sheetRowShifts.get(i));
+                shiftCalcChain(sheet, sheetRowShifts.get(i), sheetColumnShifts.get(i));
             }
         } catch (IOException ex) {
             // 内存工作簿的 close 不会抛出
@@ -664,14 +1524,21 @@ public class AjExcelSheetExpander {
             int targetSheet = ptg instanceof Pxg ? workbook.getSheetIndex(((Pxg) ptg).getSheetName()) : sheetIndex;
             Map<Integer, TreeMap<Integer, int[]>> shifts = targetSheet < 0 || targetSheet >= sheetRowShifts.size()
                     ? null : sheetRowShifts.get(targetSheet);
-            if (shifts == null || shifts.isEmpty()) {
+            ColumnShifts columns = shifts == null ? null : sheetColumnShifts.get(targetSheet);
+            if (shifts == null || (shifts.isEmpty() && columns.isEmpty())) {
                 continue;
             }
             if (ptg instanceof RefPtgBase) {
+                // 行号按模板列、列号按模板行改写（横向右移，见类注释的差异 11）
                 RefPtgBase ref = (RefPtgBase) ptg;
                 int newRow = mapRow(shifts, ref.getColumn(), ref.getRow(), false);
-                if (newRow != ref.getRow()) {
+                int newColumn = mapColumn(columns, ref.getRow(), ref.getColumn(), false);
+                if (newColumn > MAX_COLUMN_INDEX) {
+                    return null;
+                }
+                if (newRow != ref.getRow() || newColumn != ref.getColumn()) {
                     ref.setRow(newRow);
+                    ref.setColumn(newColumn);
                     changed = true;
                 }
                 continue;
@@ -699,13 +1566,27 @@ public class AjExcelSheetExpander {
             if (firstRow < 0 || firstRow > lastRow) { // 倒序、越界：不改写，见 shiftFormulas 的规则 2
                 return null;
             }
-            if (targetSheet == sheetIndex && row >= firstRow && row <= lastRow
-                    && column >= area.getFirstColumn() && column <= area.getLastColumn()) {
+            // 列号按横向右移（见类注释的差异 11）：结束列落在横向扩展的单元格上时延伸到展开后的最后一列；
+            // 各行右移不同时区域不再是矩形，保留原公式会静默算错、拆开又会改变函数语义，明确报错，见 shiftFormulas 的规则 5
+            int[] areaColumns = mapAreaColumns(columns, area.getFirstRow(), area.getLastRow(),
+                    area.getFirstColumn(), area.getLastColumn(), true);
+            if (areaColumns == null) {
+                throw exception(AJ_EXCEL_LAYOUT_UNSUPPORTED, "公式 " + formula + " 引用的区域 "
+                        + area.toFormulaString() + " 横向扩展后各行错位");
+            }
+            if (areaColumns[1] > MAX_COLUMN_INDEX) {
                 return null;
             }
-            if (firstRow != area.getFirstRow() || lastRow != area.getLastRow()) {
+            if (targetSheet == sheetIndex && row >= firstRow && row <= lastRow
+                    && column >= areaColumns[0] && column <= areaColumns[1]) {
+                return null;
+            }
+            if (firstRow != area.getFirstRow() || lastRow != area.getLastRow()
+                    || areaColumns[0] != area.getFirstColumn() || areaColumns[1] != area.getLastColumn()) {
                 area.setFirstRow(firstRow);
                 area.setLastRow(lastRow);
+                area.setFirstColumn(areaColumns[0]);
+                area.setLastColumn(areaColumns[1]);
                 changed = true;
             }
         }
@@ -714,10 +1595,11 @@ public class AjExcelSheetExpander {
     }
 
     /**
-     * 计算链里公式单元格的行号，按本列扩展的行数下移，同公式单元格自身展开后的位置
+     * 计算链里公式单元格的行号，按本列扩展的行数下移；列号按横向右移（见类注释的差异 11），同公式单元格自身展开后的位置
      */
-    private static void shiftCalcChain(JSONObject sheet, Map<Integer, TreeMap<Integer, int[]>> shifts) {
-        if (shifts == null || shifts.isEmpty() || !(sheet.get(KEY_CALC_CHAIN) instanceof List)) {
+    private static void shiftCalcChain(JSONObject sheet, Map<Integer, TreeMap<Integer, int[]>> shifts,
+                                       ColumnShifts columns) {
+        if ((shifts.isEmpty() && columns.isEmpty()) || !(sheet.get(KEY_CALC_CHAIN) instanceof List)) {
             return;
         }
         for (Object item : (List<?>) sheet.get(KEY_CALC_CHAIN)) {
@@ -729,6 +1611,7 @@ public class AjExcelSheetExpander {
             Integer c = chain.getInteger(KEY_COLUMN);
             if (r != null && c != null) {
                 chain.put(KEY_ROW, mapRow(shifts, c, r, false));
+                chain.put(KEY_COLUMN, mapColumn(columns, r, c, false));
             }
         }
     }
@@ -737,7 +1620,7 @@ public class AjExcelSheetExpander {
      * 模板里 (row, column) 在展开后的行号：本列在它上方扩展的行数累计下移；它落在扩展的单元格（含模板里该单元格合并的范围）上时，
      * end 为 false 取展开后的第一行，为 true 取展开后实际占到的最后一行
      */
-    private static int mapRow(Map<Integer, TreeMap<Integer, int[]>> shifts, int column, int row, boolean end) {
+    static int mapRow(Map<Integer, TreeMap<Integer, int[]>> shifts, int column, int row, boolean end) {
         TreeMap<Integer, int[]> columnShifts = shifts.get(column);
         if (columnShifts == null) {
             return row;
@@ -792,7 +1675,7 @@ public class AjExcelSheetExpander {
 
     /**
      * 没有值（v.v 为空）的单元格是否仍要输出：有样式（背景色、字体、对齐等）、富文本段（ct.s）、公式，或是合并区域的起始格。
-     * 只有显示文本 m、格式 ct（不带 s）、auto 的不算；合并区域里被覆盖的格子（mc 不带 rs）不输出，由起始格的合并信息覆盖，
+     * 只有显示文本 m、格式 ct（不带 s）、auto（及 expand、group、hideIf）的不算；合并区域里被覆盖的格子（mc 不带 rs）不输出，由起始格的合并信息覆盖，
      * 否则输出后会用不完整的 mc 改写 config.merge
      */
     private static boolean hasContentWithoutValue(JSONObject value) {
@@ -801,7 +1684,7 @@ public class AjExcelSheetExpander {
         }
         for (Map.Entry<String, Object> entry : value.entrySet()) {
             String key = entry.getKey();
-            if (entry.getValue() == null || KEY_VALUE.equals(key) || KEY_DISPLAY.equals(key) || KEY_AUTO.equals(key)) {
+            if (entry.getValue() == null || ObjectUtils.equalsAny(key, KEY_VALUE, KEY_DISPLAY, KEY_AUTO, KEY_EXPAND, KEY_GROUP, KEY_HIDE_IF)) {
                 continue;
             }
             if (KEY_CELL_TYPE.equals(key)) {
@@ -860,11 +1743,6 @@ public class AjExcelSheetExpander {
             return null;
         }
         return new DataRef(setCode, fieldLabel);
-    }
-
-    private List<JSONObject> getDynamicDataList(String text) {
-        DataRef ref = parseRef(text);
-        return ref == null ? null : getDataRows(ref.setCode);
     }
 
     /**
