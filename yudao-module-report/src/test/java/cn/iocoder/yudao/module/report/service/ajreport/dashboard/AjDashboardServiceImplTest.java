@@ -529,26 +529,26 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testObjectVO_validation_fitMode() {
-        // 调用，并断言：四种取值、为空都可以保存
-        for (Integer fitMode : new Integer[]{1, 2, 3, 4, null}) {
+        // 调用，并断言：五种取值、为空都可以保存
+        for (Integer fitMode : new Integer[]{1, 2, 3, 4, 5, null}) {
             AjDashboardObjectVO object = sampleObject("scr");
             object.getDashboard().setFitMode(fitMode);
             ValidationUtils.validate(object);
         }
         // 不认识的取值拒绝，不静默改成等比居中
-        for (Integer fitMode : new Integer[]{0, 5}) {
+        for (Integer fitMode : new Integer[]{0, 6}) {
             AjDashboardObjectVO invalid = sampleObject("scr");
             invalid.getDashboard().setFitMode(fitMode);
-            assertViolation(invalid, "适配方式必须是 [1, 2, 3, 4]");
+            assertViolation(invalid, "适配方式必须是 [1, 2, 3, 4, 5]");
         }
     }
 
     @Test
     public void testExportThenImport_fitMode() throws IOException {
-        // mock 数据：保存定宽滚动的大屏；目标报表已有拉伸铺满的大屏
+        // mock 数据：保存宽度自适应的大屏；目标报表已有拉伸铺满的大屏
         insertReport(reportMapper, "scr", SCREEN);
         AjDashboardObjectVO object = sampleObject("scr");
-        object.getDashboard().setFitMode(AjDashboardFitModeEnum.WIDTH.getMode());
+        object.getDashboard().setFitMode(AjDashboardFitModeEnum.FLUID.getMode());
         dashboardService.saveDashboard(object);
         insertReport(reportMapper, "target", SCREEN);
         AjDashboardObjectVO target = sampleObject("target");
@@ -560,7 +560,7 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         // 断言：dashboard.json 的 dashboard 里带整数的 fitMode
         String top = exported.keySet().iterator().next().split("/")[0];
         byte[] dashboardJson = exported.get(top + "/dashboard.json");
-        assertEquals(2, JSON.parseObject(new String(dashboardJson, StandardCharsets.UTF_8))
+        assertEquals(5, JSON.parseObject(new String(dashboardJson, StandardCharsets.UTF_8))
                 .getJSONObject("dashboard").get("fitMode"));
 
         // 调用：导入到目标报表
@@ -568,19 +568,19 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         entries.put("top/dashboard.json", dashboardJson);
         dashboardService.importDashboard("target", zipFile(entries));
         // 断言：覆盖为文件里的适配方式
-        assertEquals(2, dashboardService.getDashboard("target").getDashboard().getFitMode());
+        assertEquals(5, dashboardService.getDashboard("target").getDashboard().getFitMode());
 
         // 调用：导入 AJ-Report 导出的文件（没有 fitMode）
         entries.put("top/dashboard.json", utf8(dashboardJson("x", "导入的", "")));
         dashboardService.importDashboard("target", zipFile(entries));
         // 断言：其他字段已覆盖，适配方式同修改时为空的字段，保留原值
         assertEquals("导入的", dashboardMapper.selectByReportCode("target").getTitle());
-        assertEquals(2, dashboardMapper.selectByReportCode("target").getFitMode());
+        assertEquals(5, dashboardMapper.selectByReportCode("target").getFitMode());
 
         // 调用：文件里的适配方式不认识，并断言异常：按导入文件不合法拒绝，不写入
         entries.put("top/dashboard.json", utf8("{\"dashboard\":{\"title\":\"坏的\",\"fitMode\":9},\"widgets\":[]}"));
         assertServiceException(() -> dashboardService.importDashboard("target", zipFile(entries)),
-                AJ_DASHBOARD_IMPORT_FILE_INVALID, "dashboard.json 适配方式必须是 [1, 2, 3, 4]");
+                AJ_DASHBOARD_IMPORT_FILE_INVALID, "dashboard.json 适配方式必须是 [1, 2, 3, 4, 5]");
         // 调用：文件里的适配方式不是整数（如 contain），并断言异常：按导入文件不合法拒绝，不写入
         entries.put("top/dashboard.json", utf8("{\"dashboard\":{\"title\":\"坏的\",\"fitMode\":\"contain\"},\"widgets\":[]}"));
         assertServiceException(() -> dashboardService.importDashboard("target", zipFile(entries)),

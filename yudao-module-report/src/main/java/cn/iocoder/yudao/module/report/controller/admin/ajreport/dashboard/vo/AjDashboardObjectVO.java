@@ -79,7 +79,7 @@ public class AjDashboardObjectVO implements Serializable {
         @Schema(description = "自动刷新间隔，单位：秒")
         private Integer refreshSeconds;
 
-        @Schema(description = "适配方式：1 等比居中、2 定宽滚动、3 定高滚动、4 拉伸铺满；参见 AjDashboardFitModeEnum 枚举。" +
+        @Schema(description = "适配方式：1 等比居中、2 定宽滚动、3 定高滚动、4 拉伸铺满、5 宽度自适应；参见 AjDashboardFitModeEnum 枚举。" +
                 "新建时为空按库里默认 1，修改时为空保留原值", example = "1")
         @InEnum(value = AjDashboardFitModeEnum.class, message = "适配方式必须是 {value}")
         private Integer fitMode;

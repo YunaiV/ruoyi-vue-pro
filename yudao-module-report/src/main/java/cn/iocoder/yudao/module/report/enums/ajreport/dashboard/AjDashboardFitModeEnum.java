@@ -33,7 +33,11 @@ public enum AjDashboardFitModeEnum implements ArrayValuable<Integer> {
     /**
      * 拉伸铺满：宽高分别缩放到视口，不保持比例
      */
-    FILL(4, "拉伸铺满");
+    FILL(4, "拉伸铺满"),
+    /**
+     * 宽度自适应：不缩放，组件左边距、宽度按视口宽度同比伸缩，上边距、高度和字号保持设计值，超出时纵向滚动
+     */
+    FLUID(5, "宽度自适应");
 
     /**
      * 全部适配模式值
