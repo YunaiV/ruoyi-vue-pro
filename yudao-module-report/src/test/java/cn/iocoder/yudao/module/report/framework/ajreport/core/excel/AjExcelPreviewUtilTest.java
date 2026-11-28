@@ -10,7 +10,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-// TODO @AI：AjExcelPreviewUtil 所爱 的 Test 噢。
+// TODO @AI：AjExcelPreviewUtil 所爱 的 Test 噢。DONE：本类即 AjExcelPreviewUtil 对应的测试类，用例都只测它的 applyLineBreaks、lineBreaks、lineHeight，保持原位
 /**
  * {@link AjExcelPreviewUtil} 的单元测试：预览里单元格换行的显示（上游 ICC9BM、ICCAAJ）
  *

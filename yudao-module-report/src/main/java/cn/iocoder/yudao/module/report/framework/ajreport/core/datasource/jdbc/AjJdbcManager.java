@@ -682,20 +682,19 @@ public class AjJdbcManager implements AjDataSourceExecutor {
         if (type != AjDataSourceTypeEnum.JDBC) {
             return type;
         }
-        String url = StrUtil.trim(jdbcUrl);
-        if (StrUtil.startWithIgnoreCase(url, "jdbc:sap:")) {
+        if (StrUtil.startWithIgnoreCase(jdbcUrl, "jdbc:sap:")) {
             return AjDataSourceTypeEnum.SAP_HANA;
         }
-        if (StrUtil.startWithAnyIgnoreCase(url, "jdbc:mysql:", "jdbc:mariadb:", OSCAR_URL_PREFIX, "jdbc:hive2:")) {
+        if (StrUtil.startWithAnyIgnoreCase(jdbcUrl, "jdbc:mysql:", "jdbc:mariadb:", OSCAR_URL_PREFIX, "jdbc:hive2:")) {
             return AjDataSourceTypeEnum.MYSQL;
         }
-        if (StrUtil.startWithAnyIgnoreCase(url, "jdbc:postgresql:", "jdbc:highgo:", "jdbc:opengauss:", "jdbc:gaussdb:")) {
+        if (StrUtil.startWithAnyIgnoreCase(jdbcUrl, "jdbc:postgresql:", "jdbc:highgo:", "jdbc:opengauss:", "jdbc:gaussdb:")) {
             return AjDataSourceTypeEnum.POSTGRESQL;
         }
-        if (StrUtil.startWithIgnoreCase(url, "jdbc:kingbase8:")) {
+        if (StrUtil.startWithIgnoreCase(jdbcUrl, "jdbc:kingbase8:")) {
             return AjDataSourceTypeEnum.KINGBASE;
         }
-        if (StrUtil.startWithIgnoreCase(url, "jdbc:dm:")) {
+        if (StrUtil.startWithIgnoreCase(jdbcUrl, "jdbc:dm:")) {
             return AjDataSourceTypeEnum.DAMENG;
         }
         return type;
@@ -706,7 +705,7 @@ public class AjJdbcManager implements AjDataSourceExecutor {
      * 列不起别名、表别名前不写 as（MyBatis Plus 的 count 也不在表别名前写 as），按第一列读取总数
      */
     private static boolean isGenericOscar(AjDataSourceTypeEnum type, String jdbcUrl) {
-        return type == AjDataSourceTypeEnum.JDBC && StrUtil.startWithIgnoreCase(StrUtil.trim(jdbcUrl), OSCAR_URL_PREFIX);
+        return type == AjDataSourceTypeEnum.JDBC && StrUtil.startWithIgnoreCase(jdbcUrl, OSCAR_URL_PREFIX);
     }
 
     /**
@@ -714,8 +713,7 @@ public class AjJdbcManager implements AjDataSourceExecutor {
      */
     private static boolean isSqlServer(AjDataSourceTypeEnum type, String jdbcUrl) {
         return type == AjDataSourceTypeEnum.SQL_SERVER
-                // TODO @AI：不要过度的导出 trim 防护性；其它地方也检查下；
-                || (type == AjDataSourceTypeEnum.JDBC && StrUtil.startWithIgnoreCase(StrUtil.trim(jdbcUrl), "jdbc:sqlserver:"));
+                || (type == AjDataSourceTypeEnum.JDBC && StrUtil.startWithIgnoreCase(jdbcUrl, "jdbc:sqlserver:"));
     }
 
     /**
@@ -743,7 +741,6 @@ public class AjJdbcManager implements AjDataSourceExecutor {
      * @param columns      不为 null 时，依次写入结果集元数据的列名（getColumnLabel），查询 0 行时也写入，见 {@link AjDataSourceQuery#getColumns()}
      * @return 结果，列名取 getColumnLabel
      */
-    // TODO @AI：方法内注释，看看是不是还要加一些。类似 1.3 2.1 2.2 这种；
     public List<JSONObject> query(Long dataSourceId, AjJdbcConnectionConfig config, BoundSql boundSql, List<String> columns) {
         // 1.1 读取查询限制：行数、超时、只读，未配置时为 0 或 false（同源）
         String url = buildJdbcUrl(config);
@@ -758,6 +755,7 @@ public class AjJdbcManager implements AjDataSourceExecutor {
         try {
             connection = pool.getConnection();
         } catch (SQLException ex) {
+            // 1.3 取连接失败：等待超时保留池；池被关闭或建不了连接时记原因、移除池
             if (ex instanceof GetConnectionTimeoutException && ex.getCause() == null) {
                 // 池本身可用，销毁会断开其他请求正在用的连接；Druid 的错误信息附带运行中的 SQL，不返回给调用方
                 log.warn("[query][数据源({}) 等待连接超时：活跃连接 {}，上限 {}]", dataSourceId, pool.getActiveCount(), pool.getMaxActive());
@@ -777,10 +775,12 @@ public class AjJdbcManager implements AjDataSourceExecutor {
         }
         // 2. 执行查询：按配置设只读、超时、行数上限；行数多取一行，用来判断是否超限
         try {
+            // 2.1 只读：设只读并关闭自动提交，结束时回滚（见 4）
             if (readOnly) {
                 setReadOnlyQuietly(connection);
                 connection.setAutoCommit(false);
             }
+            // 2.2 预编译并绑定参数，设超时、行数上限
             try (PreparedStatement statement = connection.prepareStatement(boundSql.getSql())) {
                 AjSqlTemplate.bind(statement, boundSql);
                 if (timeoutSeconds > 0) {
@@ -789,25 +789,28 @@ public class AjJdbcManager implements AjDataSourceExecutor {
                 if (maxRows > 0) {
                     statement.setMaxRows(maxRows + 1);
                 }
+                // 2.3 执行并读取列名、数据行
                 try (ResultSet rs = statement.executeQuery()) {
                     if (columns != null) {
                         columns.addAll(readColumns(rs.getMetaData()));
                     }
                     return readRows(rs, maxRows, url);
                 } finally {
+                    // 2.4 复原会话的行数限制
                     if (mysqlFamily && maxRows > 0) { // MySQL 驱动的 setMaxRows 会改会话的 SQL_SELECT_LIMIT，连接归还前复原
                         resetMysqlSelectLimit(connection);
                     }
                 }
             }
         } catch (SQLTimeoutException ex) {
-            // 3. 失败处理：配置的超时给出专门的错误码，其余按执行失败返回最内层异常的消息
+            // 3.1 失败处理：配置的超时给出专门的错误码，其余按执行失败返回最内层异常的消息
             if (timeoutSeconds > 0) {
                 throw exception(AJ_DATA_SOURCE_QUERY_TIMEOUT, timeoutSeconds);
             }
             log.warn("[query][数据源({}) 执行超时：{}]", dataSourceId, brief(ex));
             throw exception(AJ_DATA_SOURCE_EXECUTE_FAILED, brief(ex));
         } catch (SQLException ex) {
+            // 3.2 执行失败：WallFilter 拒绝时返回固定文案，其余返回最内层异常的消息
             if (StrUtil.startWith(ex.getMessage(), WALL_VIOLATION_PREFIX)) {
                 // WallFilter 拒绝：消息里有完整 SQL 和参数（分享页匿名可见），详情只记日志，返回固定文案；语法无法解析时原因在 cause 里
                 log.warn("[query][数据源({}) SQL 被 WallFilter 拒绝：{}，原因：{}]", dataSourceId, ex.getMessage(), brief(ex));
@@ -1121,13 +1124,13 @@ public class AjJdbcManager implements AjDataSourceExecutor {
     }
 
     /**
-     * 连接用的 JDBC URL：只校验非空并去掉首尾空白
+     * 连接用的 JDBC URL：只校验非空；首尾空白已由 {@link AjJdbcConnectionConfig#of} 去掉
      */
     private static String buildJdbcUrl(AjJdbcConnectionConfig config) {
         if (StrUtil.isBlank(config.getJdbcUrl())) {
             throw exception(AJ_PARAM_REQUIRED, "jdbcUrl");
         }
-        return config.getJdbcUrl().trim();
+        return config.getJdbcUrl();
     }
 
     /**

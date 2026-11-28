@@ -185,11 +185,10 @@ public class AjSqlTemplate {
     private AjSqlTemplate(String jdbcUrl, Map<String, Object> values, Map<String, Object> rawValues, Set<String> fragmentNames,
                           Set<String> serverNames, boolean dynamic, Map<String, Object> internalValues,
                           Set<String> internalServerNames) {
-        String url = StrUtil.trim(jdbcUrl);
         this.dynamic = dynamic;
-        this.mysql = isMysql(url);
-        this.postgresql = isPostgresql(url);
-        this.sqlServer = isSqlServer(url);
+        this.mysql = isMysql(jdbcUrl);
+        this.postgresql = isPostgresql(jdbcUrl);
+        this.sqlServer = isSqlServer(jdbcUrl);
         this.values = values == null ? Collections.emptyMap() : values;
         this.fragmentNames = fragmentNames == null ? Collections.emptySet() : fragmentNames;
         this.serverNames = serverNames == null ? Collections.emptySet() : serverNames;
@@ -224,12 +223,14 @@ public class AjSqlTemplate {
      */
     public static BoundSql parse(String template, String jdbcUrl, Map<String, Object> values,
                                  Map<String, Object> rawValues, Set<String> fragmentNames, Set<String> serverNames) {
+        // JDBC URL 在入口去一次首尾空白，之后 MySQL、PostgreSQL、SQL Server 等方言判断都读这个值
+        String url = StrUtil.trim(jdbcUrl);
         // 含 MyBatis 动态标签、#{参数} 时先展开（见类注释的 8），得到只含 ${占位符} 的 SQL 和内部占位符的值；否则原样
         String text = StrUtil.nullToEmpty(template);
         Map<String, Object> internalValues = Collections.emptyMap();
         Set<String> internalServerNames = Collections.emptySet();
-        if (AjSqlXmlTemplate.isXmlTemplate(text, jdbcUrl)) {
-            AjSqlXmlTemplate.Result xml = AjSqlXmlTemplate.expand(text, jdbcUrl, values, serverNames);
+        if (AjSqlXmlTemplate.isXmlTemplate(text, url)) {
+            AjSqlXmlTemplate.Result xml = AjSqlXmlTemplate.expand(text, url, values, serverNames);
             text = xml.getSql();
             internalValues = xml.getInternalValues();
             internalServerNames = xml.getInternalServerNames();
@@ -240,7 +241,7 @@ public class AjSqlTemplate {
         if (dynamic && text.indexOf(IN_LIST_MARK) >= 0) { // 标记字符用于待定的 in 列表，见 resolveInLists
             throw exception(AJ_DATA_SET_SQL_TEMPLATE_INVALID, "动态 SQL 里不能有 NUL 字符");
         }
-        AjSqlTemplate parser = new AjSqlTemplate(jdbcUrl, values, rawValues, fragmentNames, serverNames, dynamic,
+        AjSqlTemplate parser = new AjSqlTemplate(url, values, rawValues, fragmentNames, serverNames, dynamic,
                 internalValues, internalServerNames);
         Directive unmatched = parser.append(text, dynamic ? header.end() : 0, true);
         if (unmatched != null) { // 顶层出现 --#elseif、--#else、--#end：前面没有对应的 --#if、--#for
@@ -254,14 +255,14 @@ public class AjSqlTemplate {
      * 是否 MySQL 系（MySQL、MariaDB）的 JDBC URL：双引号是字符串、反斜杠是转义符、# 开始注释
      */
     static boolean isMysql(String jdbcUrl) {
-        return StrUtil.startWithAnyIgnoreCase(StrUtil.trim(jdbcUrl), "jdbc:mysql:", "jdbc:mariadb:");
+        return StrUtil.startWithAnyIgnoreCase(jdbcUrl, "jdbc:mysql:", "jdbc:mariadb:");
     }
 
     /**
      * 是否 PostgreSQL 系（PostgreSQL、openGauss、人大金仓、瀚高、GaussDB 原生驱动）的 JDBC URL，见类注释的 6
      */
     static boolean isPostgresql(String jdbcUrl) {
-        return StrUtil.startWithAnyIgnoreCase(StrUtil.trim(jdbcUrl), "jdbc:postgresql:", "jdbc:opengauss:", "jdbc:kingbase8:",
+        return StrUtil.startWithAnyIgnoreCase(jdbcUrl, "jdbc:postgresql:", "jdbc:opengauss:", "jdbc:kingbase8:",
                 "jdbc:highgo:", "jdbc:gaussdb:");
     }
 
@@ -269,7 +270,7 @@ public class AjSqlTemplate {
      * 是否 SQL Server（微软驱动、jTDS）的 JDBC URL：单独的 CR 也结束 -- 行注释
      */
     static boolean isSqlServer(String jdbcUrl) {
-        return StrUtil.startWithAnyIgnoreCase(StrUtil.trim(jdbcUrl), "jdbc:sqlserver:", "jdbc:jtds:sqlserver:");
+        return StrUtil.startWithAnyIgnoreCase(jdbcUrl, "jdbc:sqlserver:", "jdbc:jtds:sqlserver:");
     }
 
     /**
@@ -1188,7 +1189,14 @@ public class AjSqlTemplate {
         return i < text.length() && text.charAt(i) == ')';
     }
 
-    // TODO @AI：方法注释；
+    // TODO @AI：方法注释；DONE：已补充
+    /**
+     * 从 end 往前跳过空白（见 {@link #isSpace}）
+     *
+     * @param text 文本
+     * @param end  开始往前找的位置（不含）
+     * @return 跳过空白后的位置：text[返回值 - 1] 是 end 之前最后一个非空白字符；全是空白时为 0
+     */
     private static int skipSpaceBackward(CharSequence text, int end) {
         int i = end;
         while (i > 0 && isSpace(text.charAt(i - 1))) {

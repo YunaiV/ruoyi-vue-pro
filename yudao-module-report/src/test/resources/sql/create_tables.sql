@@ -61,7 +61,7 @@ CREATE TABLE IF NOT EXISTS "report_aj_dashboard" (
     "background_image_url" varchar(254),
     "preset_line" varchar(4096),
     "refresh_seconds" int,
-    "fit_mode" varchar(16) NOT NULL DEFAULT 'contain',
+    "fit_mode" tinyint NOT NULL DEFAULT 1,
     "version" int NOT NULL DEFAULT 0,
     "creator" varchar(64) DEFAULT '',
     "create_time" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,

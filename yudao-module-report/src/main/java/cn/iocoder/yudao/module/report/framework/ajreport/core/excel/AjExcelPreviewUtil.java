@@ -12,7 +12,6 @@ import java.util.TreeMap;
 
 import static cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjLuckysheetConstants.*;
 
-// TODO @AI：按照我们项目的风格，补充必要的方法注释、方法内注释 ；
 /**
  * Excel 报表预览（含匿名分享）返回给 Luckysheet 之前的换行显示修正，只改返回给查看器的工作簿，不改保存的模板与导出（上游 ICC9BM、ICCAAJ）
  *
@@ -64,6 +63,11 @@ public final class AjExcelPreviewUtil {
         }
     }
 
+    /**
+     * 处理单个工作表：换行单元格转富文本，按行数撑高所在行，再让图片、图表随之下移
+     *
+     * @param sheet 工作表，就地修改
+     */
     private static void applyLineBreaks(JSONObject sheet) {
         // 1. 逐个单元格：转成富文本，记下所在行需要的行高
         TreeMap<Integer, Integer> neededHeights = new TreeMap<>();
@@ -124,6 +128,9 @@ public final class AjExcelPreviewUtil {
         }
     }
 
+    /**
+     * 取某一行的行高：config.rowlen 里没有（或为负数）时用工作表的默认行高
+     */
     private static int rowHeight(JSONObject rowLen, int row, int defaultRowHeight) {
         Object value = rowLen.get(String.valueOf(row));
         return value instanceof Number && ((Number) value).intValue() >= 0 ? ((Number) value).intValue() : defaultRowHeight;
@@ -150,6 +157,12 @@ public final class AjExcelPreviewUtil {
         }
     }
 
+    /**
+     * 累加上边缘以上（含）所有撑高行增加的高度，整体下移 box.top
+     *
+     * @param box   图表或图片的位置对象
+     * @param grows 撑高前该行的下边缘（像素）-> 增加的高度
+     */
     private static void shiftTop(JSONObject box, TreeMap<Double, Integer> grows) {
         if (!(box.get("top") instanceof Number)) {
             return;

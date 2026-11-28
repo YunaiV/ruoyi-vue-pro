@@ -143,31 +143,11 @@ public class AjDataSetServiceImpl implements AjDataSetService {
      * 登录用户变量：已开启角色的角色标识（system_role.code）列表，SQL 里写 in (${loginRoleCodes})
      */
     public static final String LOGIN_ROLE_CODES = "loginRoleCodes";
-    // TODO @AI：字面量改成我们的；要么 yudaoUserId；要么更简化，userId、username 这种，更简化的，看看哪个更合适；
     /**
-     * AJ-Report Pro 的登录用户变量（AF.36）：用户编号，同 Pro ReportDataSetServiceImpl#initSystemParams 的 String 类型，
-     * 值为 {@link #LOGIN_USER_ID} 的十进制文本；Pro 模板写 #{ajReportUserId}
-     */
-    public static final String PRO_USER_ID = "ajReportUserId";
-    /**
-     * AJ-Report Pro 的登录用户变量：用户账号（String），同 {@link #LOGIN_USERNAME}
-     */
-    public static final String PRO_USERNAME = "ajReportUsername";
-    /**
-     * AJ-Report Pro 的登录用户变量：用户昵称（String），同 {@link #LOGIN_NICKNAME}；注意 Pro 的拼写是 NickName
-     */
-    public static final String PRO_NICK_NAME = "ajReportNickName";
-    /**
-     * AJ-Report Pro 的登录用户变量：角色编码列表（List&lt;String&gt;），同 {@link #LOGIN_ROLE_CODES}
-     */
-    public static final String PRO_ROLES = "ajReportRoles";
-    /**
-     * 登录用户变量的参数名：关系型数据源取数时由服务端写入，请求参数、参数默认值、前置处理、校验脚本都不能改写。
-     * 含 AJ-Report Pro 的同义变量，导入的 Pro 模板不用改名
+     * 登录用户变量的参数名：关系型数据源取数时由服务端写入，请求参数、参数默认值、前置处理、校验脚本都不能改写
      */
     static final Set<String> LOGIN_PARAM_NAMES = Collections.unmodifiableSet(new LinkedHashSet<>(
-            Arrays.asList(LOGIN_USER_ID, LOGIN_USERNAME, LOGIN_NICKNAME, LOGIN_ROLE_CODES,
-                    PRO_USER_ID, PRO_USERNAME, PRO_NICK_NAME, PRO_ROLES)));
+            Arrays.asList(LOGIN_USER_ID, LOGIN_USERNAME, LOGIN_NICKNAME, LOGIN_ROLE_CODES)));
 
     /**
      * 数据集定义文件的读取器，同大屏导入 dataset.json 的读取器（AjDashboardServiceImpl）：独立于宿主 Web 的 ObjectMapper，
@@ -1062,9 +1042,6 @@ public class AjDataSetServiceImpl implements AjDataSetService {
      * in (${loginRoleCodes}) 为 in (NULL)；只由登录用户变量组成的 '${loginUsername}' 也写成 NULL，
      * 比较都不成立，查不到数据；与其他文字写在同一个引号里时（如 '%${loginUsername}%'）同其他参数，拼入文本 "null"
      *
-     * AJ-Report Pro 的 ajReportUserId、ajReportUsername、ajReportNickName、ajReportRoles（AF.36）与上面四个同源、同优先级写入，
-     * 值取自同一次解析：编号按 Pro 的类型为十进制文本，角色为同一个列表；匿名时同样为 null、空列表（Pro 匿名取数会空指针）
-     *
      * @return 参数名 → 值，各个值不可修改
      */
     private Map<String, Object> buildLoginParams() {
@@ -1091,12 +1068,6 @@ public class AjDataSetServiceImpl implements AjDataSetService {
                 params.put(LOGIN_ROLE_CODES, Collections.unmodifiableList(roleCodes));
             }
         }
-        // 4. AJ-Report Pro 的同义变量：与上面同一来源
-        Object userId = params.get(LOGIN_USER_ID);
-        params.put(PRO_USER_ID, userId == null ? null : userId.toString());
-        params.put(PRO_USERNAME, params.get(LOGIN_USERNAME));
-        params.put(PRO_NICK_NAME, params.get(LOGIN_NICKNAME));
-        params.put(PRO_ROLES, params.get(LOGIN_ROLE_CODES));
         return params;
     }
 

@@ -4409,60 +4409,61 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
             assertEquals(Collections.emptyList(), executedArgs.get(0));
         }
 
-        // ========== AF.36 AJ-Report Pro 登录用户变量 ==========
+        // ========== 登录用户变量的 MyBatis 标签写法 ==========
 
         /**
-         * Pro 模板的写法：#{} 绑定、foreach 角色列表（同 Pro ReportDataSetServiceImpl#initSystemParams 的四个变量）
+         * MyBatis 标签的写法：#{} 绑定、foreach 角色列表（原 AF.36 的 Pro 别名用例，别名去掉后改用 login 前缀的变量）
          */
-        private static final String PRO_LOGIN_SQL = "select id from biz_order where owner_id = #{ajReportUserId}"
-                + " and owner = #{ajReportUsername} and owner_name = #{ajReportNickName}"
-                + " <if test=\"ajReportRoles != null and ajReportRoles.size() > 0\">and role_code in"
-                + " <foreach collection=\"ajReportRoles\" item=\"r\" open=\"(\" separator=\",\" close=\")\">#{r}</foreach></if>";
+        private static final String LOGIN_MYBATIS_SQL = "select id from biz_order where owner_id = #{loginUserId}"
+                + " and owner = #{loginUsername} and owner_name = #{loginNickname}"
+                + " <if test=\"loginRoleCodes != null and loginRoleCodes.size() > 0\">and role_code in"
+                + " <foreach collection=\"loginRoleCodes\" item=\"r\" open=\"(\" separator=\",\" close=\")\">#{r}</foreach></if>";
 
         @Test
-        public void testProLoginParams_aliasesFromServer() {
-            // mock 数据：请求伪造 Pro 同名变量
+        public void testLoginParams_mybatisFromServer() {
+            // mock 数据：请求伪造同名的登录用户变量
             useSource("mysql", "jdbc:mysql://h:3306/d");
-            create(sqlReq("prologin1", PRO_LOGIN_SQL));
+            create(sqlReq("mblogin1", LOGIN_MYBATIS_SQL));
             login(101L, "alice", "爱丽丝", "sales", "001");
 
             // 调用
-            dataSetService.getDataSetDataPage("prologin1", context("ajReportUserId", "1", "ajReportUsername", "admin",
-                    "ajReportNickName", "管理员", "ajReportRoles", Arrays.asList("super_admin")));
+            dataSetService.getDataSetDataPage("mblogin1", context("loginUserId", "1", "loginUsername", "admin",
+                    "loginNickname", "管理员", "loginRoleCodes", Arrays.asList("super_admin")));
 
-            // 断言：取服务端的登录用户；编号同 Pro 为文本，角色按标识排序、原样绑定
+            // 断言：取服务端的登录用户；角色按标识排序、原样绑定
             assertEquals("select id from biz_order where owner_id = ? and owner = ? and owner_name = ? and role_code in ( ? , ? )",
                     executedSql.get(0).replaceAll("\\s+", " "));
-            assertEquals(Arrays.asList("101", "alice", "爱丽丝", "001", "sales"), executedArgs.get(0));
+            assertEquals(Arrays.asList(101L, "alice", "爱丽丝", "001", "sales"), executedArgs.get(0));
         }
 
         @Test
-        public void testProLoginParams_dollarSyntaxAndBeforeTransform() {
-            // mock 数据：芋道的 ${} 写法引用 Pro 变量；前置处理想改写它
+        public void testLoginParams_mybatisNotOverriddenByBeforeTransform() {
+            // mock 数据：MyBatis 标签引用登录用户变量；前置处理想改写编号和角色
             useSource("postgresql", "jdbc:postgresql://h:5432/d");
-            create(sqlReq("prologin2", "select id from biz_order where owner_id = ${ajReportUserId} and owner = '${ajReportUsername}'"
-                            + " and role_code in (${ajReportRoles})",
-                    transform("before", "js", "function dataTransform(data) { data[0].ajReportUserId = '1'; data[0].ajReportRoles = ['x']; return data; }")));
+            create(sqlReq("mblogin2", "select id from biz_order where owner_id = #{loginUserId} and role_code in"
+                            + " <foreach collection=\"loginRoleCodes\" item=\"r\" open=\"(\" separator=\",\" close=\")\">#{r}</foreach>",
+                    transform("before", "js", "function dataTransform(data) { data[0].loginUserId = 1; data[0].loginRoleCodes = ['x']; return data; }")));
             login(101L, "alice", "爱丽丝", "1");
 
             // 调用
-            dataSetService.getDataSetDataPage("prologin2", context());
+            dataSetService.getDataSetDataPage("mblogin2", context());
 
-            // 断言：服务端参数原样绑定（编号文本不转数字），前置处理改不了
-            assertEquals("select id from biz_order where owner_id = ? and owner = ? and role_code in (?)", executedSql.get(0));
-            assertEquals(Arrays.asList("101", "alice", "1"), executedArgs.get(0));
+            // 断言：服务端参数原样绑定（角色标识 1 是字符串），前置处理改不了
+            assertEquals("select id from biz_order where owner_id = ? and role_code in ( ? )",
+                    executedSql.get(0).replaceAll("\\s+", " ").trim());
+            assertEquals(Arrays.asList(101L, "1"), executedArgs.get(0));
         }
 
         @Test
-        public void testProLoginParams_anonymousShare() {
-            // mock 数据：线程带着宿主的登录身份，按匿名分享执行；请求伪造 Pro 变量
+        public void testLoginParams_mybatisAnonymousShare() {
+            // mock 数据：线程带着宿主的登录身份，按匿名分享执行；请求伪造登录用户变量
             useSource("mysql", "jdbc:mysql://h:3306/d");
-            create(sqlReq("prologin3", PRO_LOGIN_SQL));
+            create(sqlReq("mblogin3", LOGIN_MYBATIS_SQL));
             login(101L, "alice", "爱丽丝", "sales");
 
             // 调用
-            AjShareSecurityUtils.executeAsShare(() -> dataSetService.getDataSetDataPage("prologin3",
-                    context("ajReportUserId", "101", "ajReportUsername", "alice", "ajReportRoles", Arrays.asList("sales"))));
+            AjShareSecurityUtils.executeAsShare(() -> dataSetService.getDataSetDataPage("mblogin3",
+                    context("loginUserId", "101", "loginUsername", "alice", "loginRoleCodes", Arrays.asList("sales"))));
 
             // 断言：匿名值：编号、账号、昵称为 NULL，角色为空列表（if 不成立，整段不出现）；不查宿主用户
             assertEquals("select id from biz_order where owner_id = NULL and owner = NULL and owner_name = NULL",

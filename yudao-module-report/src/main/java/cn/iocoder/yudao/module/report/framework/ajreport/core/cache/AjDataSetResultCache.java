@@ -6,6 +6,7 @@ import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
+import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
@@ -33,10 +34,14 @@ import java.util.concurrent.TimeUnit;
 @Slf4j
 public class AjDataSetResultCache {
 
-    // TODO @AI：注释
+    /**
+     * 缓存配置：单条行数上限、总行数上限、时长上限，见 yudao.report.ajreport.cache
+     */
     private final AjReportProperties.Cache properties;
 
-    // TODO @AI：注释
+    /**
+     * 缓存：键 → 结果；按总行数（每条行数 + 1）限容，最久未用淘汰
+     */
     private final Cache<String, Entry> cache;
 
     public AjDataSetResultCache(AjReportProperties properties) {
@@ -68,16 +73,18 @@ public class AjDataSetResultCache {
      * @param key 键
      * @return 结果的副本；没有或已过期时为 null
      */
-    // TODO @AI：方法内注释；
     public PageResult<JSONObject> get(String key) {
+        // 1. 查找：没有缓存时返回 null
         Entry entry = cache.getIfPresent(key);
         if (entry == null) {
             return null;
         }
+        // 2. 已过各条自己的时长（Guava 只按上限统一过期）时移除，按没有缓存处理
         if (System.nanoTime() - entry.expireAt >= 0) {
             cache.invalidate(key);
             return null;
         }
+        // 3. 返回副本：调用方改动返回的行不影响缓存
         return new PageResult<>(copyRows(entry.rows), entry.total);
     }
 
@@ -90,19 +97,21 @@ public class AjDataSetResultCache {
      * @param ttlSeconds   缓存时长，见 {@link #getTtlSeconds(Integer)}
      * @param result       结果，存入副本
      */
-    // TODO @AI：方法内注释；
     public void put(String key, Long dataSetId, Long dataSourceId, int ttlSeconds, PageResult<JSONObject> result) {
+        // 1. 不缓存：时长为 0，或没有结果
         if (ttlSeconds <= 0 || result == null) {
             return;
         }
+        // 2. 行数超过单条上限时不缓存，避免一条大结果挤掉其它缓存
         List<JSONObject> rows = result.getList() == null ? Collections.emptyList() : result.getList();
         if (rows.size() > properties.getMaxEntryRows()) {
             log.debug("[put][数据集({}) 结果 {} 行，超过 max-entry-rows，不缓存]", dataSetId, rows.size());
             return;
         }
-        // TODO @AI：创建出变量；，在进行 put 噢；
-        cache.put(key, new Entry(dataSetId, dataSourceId, System.nanoTime() + TimeUnit.SECONDS.toNanos(ttlSeconds),
-                copyRows(rows), result.getTotal()));
+        // 3. 存入副本：过期时刻按本条的时长计算；调用方之后改动结果不影响缓存
+        long expireAt = System.nanoTime() + TimeUnit.SECONDS.toNanos(ttlSeconds);
+        Entry entry = new Entry(dataSetId, dataSourceId, expireAt, copyRows(rows), result.getTotal());
+        cache.put(key, entry);
     }
 
     /**
@@ -169,26 +178,29 @@ public class AjDataSetResultCache {
     /**
      * 缓存的一条结果
      */
-    // TODO @AI：注释；
-    // TODO @AI：lombok 简化？
+    @AllArgsConstructor
     private static final class Entry {
 
+        /**
+         * 数据集编号，数据集改动时按它释放
+         */
         private final Long dataSetId;
+        /**
+         * 数据源编号，数据源改动时按它释放
+         */
         private final Long dataSourceId;
         /**
          * 过期时刻，System.nanoTime()
          */
         private final long expireAt;
+        /**
+         * 结果行的副本
+         */
         private final List<JSONObject> rows;
+        /**
+         * 总数
+         */
         private final Long total;
-
-        private Entry(Long dataSetId, Long dataSourceId, long expireAt, List<JSONObject> rows, Long total) {
-            this.dataSetId = dataSetId;
-            this.dataSourceId = dataSourceId;
-            this.expireAt = expireAt;
-            this.rows = rows;
-            this.total = total;
-        }
 
     }
 

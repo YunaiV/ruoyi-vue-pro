@@ -29,7 +29,6 @@ import java.util.*;
 
 import static cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjLuckysheetConstants.*;
 
-// TODO @AI：按照我们项目的风格，补充必要的方法注释、方法内注释 ；
 /**
  * Excel 报表里 Luckysheet 插入的图表（工作表的 chart 数组，上游 IB74GZ）：
  * 1. 展开数据集后，图表的数据区域按各列扩展的行数改写，图表位于扩展单元格下方时随之下移，见 {@link #expandCharts}；
@@ -124,6 +123,9 @@ public final class AjExcelChartUtil {
         }
     }
 
+    /**
+     * 展开单个图表：改写数据区域（含暂存按模板行配对的布局），并让图表随扩展下移，规则见 {@link #expandCharts}
+     */
     private static void expandChart(JSONObject sheet, JSONObject chart, Map<Integer, TreeMap<Integer, int[]>> shifts,
                                     AjExcelSheetExpander.ColumnShifts columns) {
         // 1. 数据区域：只处理一个范围的
@@ -337,6 +339,10 @@ public final class AjExcelChartUtil {
          */
         private final Map<Integer, TreeMap<Integer, int[]>> bySheet = new HashMap<>();
 
+        /**
+         * @param runs   第 i 列的各段 {chartData 起始行, 工作表起始行, 行数, 工作表列}
+         * @param extent 工作表的有效范围 {行数, 列数}，超出的部分截掉
+         */
         private Layout(List<List<int[]>> runs, int[] extent) {
             columns = runs.size();
             byIndex = new ArrayList<>(columns);
@@ -439,10 +445,16 @@ public final class AjExcelChartUtil {
             return !column.isEmpty();
         }
 
+        /**
+         * chartData 的行数
+         */
         int rows() {
             return rows;
         }
 
+        /**
+         * chartData 的列数
+         */
         int columns() {
             return columns;
         }
@@ -535,6 +547,9 @@ public final class AjExcelChartUtil {
         }
     }
 
+    /**
+     * 刷新单个图表：生成 chartData，得出标题行列、区域划分，并处理系列顺序，规则见 {@link #refreshCharts}
+     */
     private static void refreshChart(JSONObject sheet, JSONObject chart, int[] extent) {
         // 1. 数据区域：只处理一个范围的，截到工作表的有效范围
         JSONObject options = chart.get("chartOptions") instanceof JSONObject ? chart.getJSONObject("chartOptions") : null;
@@ -661,6 +676,9 @@ public final class AjExcelChartUtil {
         return chartData;
     }
 
+    /**
+     * 一行全是 null 的 chartData 行
+     */
     private static JSONArray nullLine(int columnCount) {
         return new JSONArray(new ArrayList<>(Collections.nCopies(columnCount, null)));
     }
@@ -728,6 +746,9 @@ public final class AjExcelChartUtil {
         return false;
     }
 
+    /**
+     * 文本是否带 #{...} 占位符
+     */
     private static boolean isPlaceholder(Object text) {
         return text instanceof String && ((String) text).contains("#{") && ((String) text).contains("}");
     }
@@ -748,6 +769,9 @@ public final class AjExcelChartUtil {
         return check(check.getBooleanValue("exits"), ((Number) ((List<?>) range).get(1)).intValue());
     }
 
+    /**
+     * 两个标题设置是否相同：是否存在、结束下标都一致
+     */
     private static boolean sameCheck(JSONObject a, JSONObject b) {
         return a.getBooleanValue("exits") == b.getBooleanValue("exits")
                 && a.getJSONArray("range").getIntValue(1) == b.getJSONArray("range").getIntValue(1);
@@ -815,6 +839,9 @@ public final class AjExcelChartUtil {
         return "".equals(o) || isNumber(o);
     }
 
+    /**
+     * 是否数值：数值、布尔，或可解析成 double 的非空文本
+     */
     private static boolean isNumber(Object v) {
         if (v instanceof Number || v instanceof Boolean) {
             return true;
@@ -830,6 +857,9 @@ public final class AjExcelChartUtil {
         }
     }
 
+    /**
+     * 单元格的格式是否日期（ct.fa 为 yyyy-MM-dd）：日期的值是数值，但 chartmix 把它当标题
+     */
     private static boolean isDateFormat(Object o) {
         Object ct = o instanceof Map ? ((Map<?, ?>) o).get(KEY_CELL_TYPE) : null;
         return ct instanceof Map && "yyyy-MM-dd".equals(((Map<?, ?>) ct).get("fa"));
@@ -900,6 +930,9 @@ public final class AjExcelChartUtil {
         return new JSONObject[]{rowCheck, columnCheck};
     }
 
+    /**
+     * 构造标题设置 {exits, range: [0, end]}
+     */
     private static JSONObject check(boolean exits, int end) {
         return new JSONObject(new LinkedHashMap<>()).fluentPut("exits", exits).fluentPut("range", new JSONArray(Arrays.asList(0, end)));
     }
@@ -952,6 +985,9 @@ public final class AjExcelChartUtil {
         return split;
     }
 
+    /**
+     * 构造区域 {row: [起, 止], column: [起, 止]}
+     */
     private static JSONObject area(int firstRow, int lastRow, int firstColumn, int lastColumn) {
         return new JSONObject(new LinkedHashMap<>())
                 .fluentPut("row", new JSONArray(Arrays.asList(firstRow, lastRow)))
@@ -1004,6 +1040,9 @@ public final class AjExcelChartUtil {
         }
     }
 
+    /**
+     * 写入单个图表：不支持的类型、没有数据区域、位置大小不合法时直接返回，规则见 {@link #writeCharts}
+     */
     private static void writeChart(XSSFSheet sheet, JSONObject sheetObj, JSONObject chartObj, int[] extent, DataFormatter formatter) {
         // 1. 类型、数据区域、标题行列与区域划分
         JSONObject options = chartObj.getJSONObject("chartOptions");
@@ -1151,6 +1190,9 @@ public final class AjExcelChartUtil {
         return name.toString();
     }
 
+    /**
+     * 取区域在某个方向（row 或 column）上的 [起, 止]
+     */
     private static Line line(JSONObject area, String key) {
         JSONArray range = area.getJSONArray(key);
         return new Line(range.getIntValue(0), range.getIntValue(1));
@@ -1201,6 +1243,9 @@ public final class AjExcelChartUtil {
             return layout.columns();
         }
 
+        /**
+         * chartData 的 (r, c) 对应的工作簿单元格；本列这一行没有单元格时返回 null
+         */
         private Cell cell(int r, int c) {
             int[] position = r < 0 || r >= layout.rows() ? null : layout.cellOf(r, c);
             if (position == null) {
@@ -1210,6 +1255,9 @@ public final class AjExcelChartUtil {
             return row == null ? null : row.getCell(position[1]);
         }
 
+        /**
+         * 单元格的值类型：公式取缓存结果的类型
+         */
         private static CellType type(Cell cell) {
             return cell.getCellType() == CellType.FORMULA ? cell.getCachedFormulaResultType() : cell.getCellType();
         }
@@ -1248,6 +1296,9 @@ public final class AjExcelChartUtil {
             return v;
         }
 
+        /**
+         * 单元格是否数值类型（数值文本不算）
+         */
         private boolean isNumeric(int r, int c) {
             Cell cell = cell(r, c);
             return cell != null && type(cell) == CellType.NUMERIC;
@@ -1268,6 +1319,9 @@ public final class AjExcelChartUtil {
             return type == CellType.STRING ? toNumber(cell.getStringCellValue()) : null;
         }
 
+        /**
+         * 单元格按格式显示的文本；没有单元格时为空串
+         */
         private String text(int r, int c) {
             Cell cell = cell(r, c);
             return cell == null ? "" : formatter.formatCellValue(cell);
@@ -1324,6 +1378,9 @@ public final class AjExcelChartUtil {
 
     // ========== 工具 ==========
 
+    /**
+     * 转成数值：数值或数值文本，其他为 null
+     */
     private static Double toNumber(Object v) {
         if (v instanceof Number) {
             return ((Number) v).doubleValue();
@@ -1334,15 +1391,24 @@ public final class AjExcelChartUtil {
         return null;
     }
 
+    /**
+     * 只认 Number，其他（含文本）为 null
+     */
     private static Double toDouble(Object value) {
         return value instanceof Number ? ((Number) value).doubleValue() : null;
     }
 
+    /**
+     * 预览里行方向的尺寸（行高）
+     */
     private static Axis rowAxis(JSONObject sheet) {
         JSONObject config = sheet.get(KEY_CONFIG) instanceof JSONObject ? sheet.getJSONObject(KEY_CONFIG) : new JSONObject();
         return new Axis(config.get("rowlen"), config.get("rowhidden"), sheet.get("defaultRowHeight"), PREVIEW_DEFAULT_ROW_HEIGHT);
     }
 
+    /**
+     * 预览里列方向的尺寸（列宽）
+     */
     private static Axis columnAxis(JSONObject sheet) {
         JSONObject config = sheet.get(KEY_CONFIG) instanceof JSONObject ? sheet.getJSONObject(KEY_CONFIG) : new JSONObject();
         return new Axis(config.get("columnlen"), config.get("colhidden"), sheet.get("defaultColWidth"), PREVIEW_DEFAULT_COLUMN_WIDTH);
@@ -1363,6 +1429,9 @@ public final class AjExcelChartUtil {
             this.defaultLength = defaultLength instanceof Number ? ((Number) defaultLength).intValue() : fallback;
         }
 
+        /**
+         * 第 index 格占的像素（含网格线）；隐藏的为 0
+         */
         private int size(int index) {
             String key = String.valueOf(index);
             if (hidden != null && hidden.get(key) != null) {
@@ -1372,6 +1441,9 @@ public final class AjExcelChartUtil {
             return (length instanceof Number && ((Number) length).intValue() >= 0 ? ((Number) length).intValue() : defaultLength) + 1;
         }
 
+        /**
+         * 像素位置落在第几格
+         */
         private int indexOf(double position) {
             int index = 0;
             double start = 0;
@@ -1382,6 +1454,9 @@ public final class AjExcelChartUtil {
             return index;
         }
 
+        /**
+         * 第 index 格的起始像素位置
+         */
         private double start(int index) {
             double start = 0;
             for (int i = 0; i < index; i++) {

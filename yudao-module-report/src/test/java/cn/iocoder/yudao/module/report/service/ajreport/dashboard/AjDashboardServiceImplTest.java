@@ -21,6 +21,7 @@ import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.report.AjReportDO;
 import cn.iocoder.yudao.module.report.dal.mysql.ajreport.dashboard.AjDashboardMapper;
 import cn.iocoder.yudao.module.report.dal.mysql.ajreport.dashboard.AjDashboardWidgetMapper;
 import cn.iocoder.yudao.module.report.dal.mysql.ajreport.report.AjReportMapper;
+import cn.iocoder.yudao.module.report.enums.ajreport.dashboard.AjDashboardFitModeEnum;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.security.AjShareSecurityUtils;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.util.AjDashboardImageUtils;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.AjDataSetService;
@@ -496,49 +497,50 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         // mock 数据：登记大屏报表
         insertReport(reportMapper, "scr", SCREEN);
         AjDashboardObjectVO object = sampleObject("scr");
-        object.getDashboard().setFitMode("height");
+        object.getDashboard().setFitMode(AjDashboardFitModeEnum.HEIGHT.getMode());
 
         // 调用：保存带适配方式的大屏
         dashboardService.saveDashboard(object);
 
-        // 断言：作为普通字段落库、回读；复制报表时随大屏一起复制
-        assertEquals("height", dashboardMapper.selectByReportCode("scr").getFitMode());
-        assertEquals("height", dashboardService.getDashboard("scr").getDashboard().getFitMode());
+        // 断言：作为普通字段按整数落库、回读；复制报表时随大屏一起复制
+        assertEquals(3, dashboardMapper.selectByReportCode("scr").getFitMode());
+        assertEquals(3, dashboardService.getDashboard("scr").getDashboard().getFitMode());
         dashboardService.copyDashboard("scr", "scr_copy");
-        assertEquals("height", dashboardService.getDashboard("scr_copy").getDashboard().getFitMode());
+        assertEquals(3, dashboardService.getDashboard("scr_copy").getDashboard().getFitMode());
 
-        // 调用：旧版设计器再保存，不带适配方式
+        // 调用：再保存，不带适配方式
         dashboardService.saveDashboard(sampleObject("scr", 0));
-        // 断言：按等比居中保存，同其他大屏字段整份覆盖，不保留旧值
-        assertEquals("contain", dashboardMapper.selectByReportCode("scr").getFitMode());
+        // 断言：同其他为空的字段，修改时不更新该列，保留原值
+        assertEquals(3, dashboardMapper.selectByReportCode("scr").getFitMode());
     }
 
     @Test
-    public void testGetDashboard_legacyRowFitModeDefaultsContain() {
-        // mock 数据：加列前保存的大屏，插入时不写 fit_mode，由列默认值回填（同 MySQL 增量脚本对已有行的效果）
-        new JdbcTemplate(dataSource).update("insert into \"report_aj_dashboard\" (\"report_code\", \"title\") values (?, ?)",
-                "old", "旧大屏");
-        // 调用，并断言：回读为 contain
-        assertEquals("contain", dashboardService.getDashboard("old").getDashboard().getFitMode());
+    public void testSaveDashboard_fitModeNullUsesColumnDefault() {
+        // mock 数据：登记大屏报表
+        insertReport(reportMapper, "scr", SCREEN);
 
-        // mock 数据：列里是空串（非本项目写入的数据）
-        new JdbcTemplate(dataSource).update("update \"report_aj_dashboard\" set \"fit_mode\" = '' where \"report_code\" = ?", "old");
-        // 调用，并断言：同样按 contain 返回，管理后台、匿名分享都走这里
-        assertEquals("contain", dashboardService.getDashboard("old").getDashboard().getFitMode());
+        // 调用：首次保存不带适配方式
+        dashboardService.saveDashboard(sampleObject("scr"));
+
+        // 断言：由库列默认值写入等比居中，回读即库里的值
+        assertEquals(AjDashboardFitModeEnum.CONTAIN.getMode(), dashboardMapper.selectByReportCode("scr").getFitMode());
+        assertEquals(AjDashboardFitModeEnum.CONTAIN.getMode(), dashboardService.getDashboard("scr").getDashboard().getFitMode());
     }
 
     @Test
     public void testObjectVO_validation_fitMode() {
         // 调用，并断言：四种取值、为空都可以保存
-        for (String fitMode : new String[]{"contain", "width", "height", "fill", null}) {
+        for (Integer fitMode : new Integer[]{1, 2, 3, 4, null}) {
             AjDashboardObjectVO object = sampleObject("scr");
             object.getDashboard().setFitMode(fitMode);
             ValidationUtils.validate(object);
         }
-        // 不认识的取值（如 DataReport 的 adaptive、前端临时参数以外的拼写）拒绝，不静默改成 contain
-        AjDashboardObjectVO invalid = sampleObject("scr");
-        invalid.getDashboard().setFitMode("adaptive");
-        assertViolation(invalid, "适配方式必须是 [contain, width, height, fill]");
+        // 不认识的取值拒绝，不静默改成等比居中
+        for (Integer fitMode : new Integer[]{0, 5}) {
+            AjDashboardObjectVO invalid = sampleObject("scr");
+            invalid.getDashboard().setFitMode(fitMode);
+            assertViolation(invalid, "适配方式必须是 [1, 2, 3, 4]");
+        }
     }
 
     @Test
@@ -546,38 +548,43 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
         // mock 数据：保存定宽滚动的大屏；目标报表已有拉伸铺满的大屏
         insertReport(reportMapper, "scr", SCREEN);
         AjDashboardObjectVO object = sampleObject("scr");
-        object.getDashboard().setFitMode("width");
+        object.getDashboard().setFitMode(AjDashboardFitModeEnum.WIDTH.getMode());
         dashboardService.saveDashboard(object);
         insertReport(reportMapper, "target", SCREEN);
         AjDashboardObjectVO target = sampleObject("target");
-        target.getDashboard().setFitMode("fill");
+        target.getDashboard().setFitMode(AjDashboardFitModeEnum.FILL.getMode());
         dashboardService.saveDashboard(target);
 
         // 调用：导出（包含数据集）
         Map<String, byte[]> exported = readZip(dashboardService.exportDashboard("scr", 1));
-        // 断言：dashboard.json 的 dashboard 里带 fitMode
+        // 断言：dashboard.json 的 dashboard 里带整数的 fitMode
         String top = exported.keySet().iterator().next().split("/")[0];
         byte[] dashboardJson = exported.get(top + "/dashboard.json");
-        assertEquals("width", JSON.parseObject(new String(dashboardJson, StandardCharsets.UTF_8))
-                .getJSONObject("dashboard").getString("fitMode"));
+        assertEquals(2, JSON.parseObject(new String(dashboardJson, StandardCharsets.UTF_8))
+                .getJSONObject("dashboard").get("fitMode"));
 
         // 调用：导入到目标报表
         Map<String, byte[]> entries = new LinkedHashMap<>();
         entries.put("top/dashboard.json", dashboardJson);
         dashboardService.importDashboard("target", zipFile(entries));
         // 断言：覆盖为文件里的适配方式
-        assertEquals("width", dashboardService.getDashboard("target").getDashboard().getFitMode());
+        assertEquals(2, dashboardService.getDashboard("target").getDashboard().getFitMode());
 
         // 调用：导入 AJ-Report 导出的文件（没有 fitMode）
         entries.put("top/dashboard.json", utf8(dashboardJson("x", "导入的", "")));
         dashboardService.importDashboard("target", zipFile(entries));
-        // 断言：按等比居中
-        assertEquals("contain", dashboardMapper.selectByReportCode("target").getFitMode());
+        // 断言：其他字段已覆盖，适配方式同修改时为空的字段，保留原值
+        assertEquals("导入的", dashboardMapper.selectByReportCode("target").getTitle());
+        assertEquals(2, dashboardMapper.selectByReportCode("target").getFitMode());
 
         // 调用：文件里的适配方式不认识，并断言异常：按导入文件不合法拒绝，不写入
-        entries.put("top/dashboard.json", utf8("{\"dashboard\":{\"title\":\"坏的\",\"fitMode\":\"scrollX\"},\"widgets\":[]}"));
+        entries.put("top/dashboard.json", utf8("{\"dashboard\":{\"title\":\"坏的\",\"fitMode\":9},\"widgets\":[]}"));
         assertServiceException(() -> dashboardService.importDashboard("target", zipFile(entries)),
-                AJ_DASHBOARD_IMPORT_FILE_INVALID, "dashboard.json 适配方式必须是 [contain, width, height, fill]");
+                AJ_DASHBOARD_IMPORT_FILE_INVALID, "dashboard.json 适配方式必须是 [1, 2, 3, 4]");
+        // 调用：文件里的适配方式不是整数（如 contain），并断言异常：按导入文件不合法拒绝，不写入
+        entries.put("top/dashboard.json", utf8("{\"dashboard\":{\"title\":\"坏的\",\"fitMode\":\"contain\"},\"widgets\":[]}"));
+        assertServiceException(() -> dashboardService.importDashboard("target", zipFile(entries)),
+                AJ_DASHBOARD_IMPORT_FILE_INVALID, "dashboard.json 不是合法的大屏配置");
         assertEquals("导入的", dashboardMapper.selectByReportCode("target").getTitle());
     }
 

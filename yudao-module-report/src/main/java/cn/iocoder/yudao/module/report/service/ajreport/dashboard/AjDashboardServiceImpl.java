@@ -111,7 +111,7 @@ import static cn.iocoder.yudao.module.report.framework.ajreport.core.util.AjDash
  * 6. 表格组件分页取数（上游跟进 UP-F23，源没有）：数据源分页并返回真实总数，不补全时间轴，见 {@link #getChartDataPage}
  *    为什么不对齐？源的表格一次取回全部行，数据量大时请求慢、前端渲染卡顿
  * 7. 大屏适配方式 fitMode（源没有，对标 DataReport 的 screenMode）：作为大屏的普通字段保存、回读、随 ZIP 导出导入，
- *    为空时按等比居中，见 {@link AjDashboardFitModeEnum}；AJ-Report 导入本项目的 ZIP 时忽略该键
+ *    取值见 {@link AjDashboardFitModeEnum}；不传时新建按库列默认（等比居中）、修改保留原值；AJ-Report 导入本项目的 ZIP 时忽略该键
  *
  * @author 芋道源码
  */
@@ -209,10 +209,7 @@ public class AjDashboardServiceImpl implements AjDashboardService {
     }
 
     private static AjDashboardObjectVO.Dashboard buildDashboard(AjDashboardDO dashboard, List<AjDashboardWidgetDO> widgets) {
-        // 适配方式为空（加列前的旧数据）时按等比居中返回，管理后台、匿名分享、导出读到的都一致
-        // TODO @AI：不用考虑旧数据噢；数据库默认好噢；
         return BeanUtils.toBean(dashboard, AjDashboardObjectVO.Dashboard.class)
-                .setFitMode(AjDashboardFitModeEnum.defaultIfBlank(dashboard.getFitMode()))
                 .setWidgets(convertList(widgets, AjDashboardServiceImpl::buildWidget));
     }
 
@@ -256,12 +253,9 @@ public class AjDashboardServiceImpl implements AjDashboardService {
         validateDashboardReport(reportService.getReportByCodeForUpdate(reportCode), reportCode);
 
         // 2.1 更新或新建大屏主记录：更新带乐观锁，版本号不一致时不更新；编号、版本号、创建更新时间不取请求里的；
-        // 适配方式不传（旧版设计器、AJ-Report 导出的文件）时按等比居中保存，不保留库里的旧值，同其他大屏字段整份覆盖
-        // TODO @AI：不用考虑旧数据噢；mysql 迁移掉；相关的代码都可以简化下；
         AjDashboardObjectVO.Dashboard dashboardVO = objectVO.getDashboard();
         AjDashboardDO dashboard = BeanUtils.toBean(dashboardVO, AjDashboardDO.class, o -> o.setId(null).setVersion(null)
-                .setReportCode(reportCode).setFitMode(AjDashboardFitModeEnum.defaultIfBlank(dashboardVO.getFitMode()))
-                .setCreateTime(null).setUpdateTime(null));
+                .setReportCode(reportCode).setCreateTime(null).setUpdateTime(null));
         AjDashboardDO existing = dashboardMapper.selectByReportCode(reportCode);
         Integer version = checkVersion ? dashboardVO.getVersion() : (existing != null ? existing.getVersion() : null);
         if (existing == null) {

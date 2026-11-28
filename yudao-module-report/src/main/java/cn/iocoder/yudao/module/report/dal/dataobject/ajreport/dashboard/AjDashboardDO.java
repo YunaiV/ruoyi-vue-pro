@@ -67,9 +67,9 @@ public class AjDashboardDO extends BaseDO {
     /**
      * 适配方式，查看器（后台预览、匿名分享）按它铺满视口
      *
-     * 枚举 {@link AjDashboardFitModeEnum}；没有保存过的旧大屏按 {@link AjDashboardFitModeEnum#CONTAIN}
+     * 枚举 {@link AjDashboardFitModeEnum}；列默认 {@link AjDashboardFitModeEnum#CONTAIN}
      */
-    private String fitMode;
+    private Integer fitMode;
     /**
      * 版本号，乐观锁；组件随大屏整组替换，由这里的版本号一并保护
      */

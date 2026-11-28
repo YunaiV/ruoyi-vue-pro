@@ -2,6 +2,10 @@ package cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.jdbc;
 
 import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.StrUtil;
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
 
 import java.math.BigDecimal;
 import java.util.*;
@@ -11,7 +15,7 @@ import java.util.regex.Pattern;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_DATA_SET_SQL_XML_INVALID;
 
-// TODO  @AI：是不是我们也可以参考 Pro 的做法，简化下这个。因为我们也是强绑定 mybatis 框架的；
+// TODO @AI：一些类的变量，补充下注释；其它类似的，也记得补充下，尽量不要漏；
 /**
  * AJ 数据集 SQL 的 MyBatis 动态标签（AF.35，兼容 AJ-Report Pro 的 SQL 模板）：展开 if、where、trim、choose/when/otherwise、
  * foreach、bind 标签和 #{参数}，得到只含 ${占位符} 的 SQL，再交给 {@link AjSqlTemplate} 按原规则绑定成 PreparedStatement 的 ? 参数。
@@ -72,7 +76,9 @@ public final class AjSqlXmlTemplate {
      */
     private static final String TAG_SHAPE_REGEX = "<(?:/(?:" + TAG_NAMES + ")\\s*+>|(?:" + TAG_NAMES + ")"
             + "(?:\\s++[A-Za-z_][A-Za-z0-9_.:-]*+\\s*+=\\s*+(?:\"[^\"]*+\"|'[^']*+'))*+\\s*+/?>)";
-    // TODO @AI：注释；
+    /**
+     * {@link #TAG_SHAPE_REGEX} 编译后的 Pattern：解析时在当前位置判断 &lt; 是否完整的标签形态
+     */
     private static final Pattern TAG_SHAPE = Pattern.compile(TAG_SHAPE_REGEX);
     /**
      * 是否按本类展开：SQL 的字符串、标识符、注释、美元引用之外含 MyBatis 的完整标签（开始或结束，含 script 与不支持的，展开时报错）、#{，
@@ -165,7 +171,8 @@ public final class AjSqlXmlTemplate {
     /**
      * 展开结果
      */
-    // TODO@AI：lombok 简化下；
+    @Getter
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
     public static final class Result {
 
         /**
@@ -180,24 +187,6 @@ public final class AjSqlXmlTemplate {
          * 按服务端参数原样绑定的内部占位符：#{} 的、来自服务端参数的循环项
          */
         private final Set<String> internalServerNames;
-
-        private Result(String sql, Map<String, Object> internalValues, Set<String> internalServerNames) {
-            this.sql = sql;
-            this.internalValues = internalValues;
-            this.internalServerNames = internalServerNames;
-        }
-
-        public String getSql() {
-            return sql;
-        }
-
-        public Map<String, Object> getInternalValues() {
-            return internalValues;
-        }
-
-        public Set<String> getInternalServerNames() {
-            return internalServerNames;
-        }
 
     }
 
@@ -216,25 +205,29 @@ public final class AjSqlXmlTemplate {
      * @param jdbcUrl JDBC URL，决定字符串、注释的方言（MySQL 系的双引号字符串与 # 注释、SQL Server 的方括号标识符、
      *                PostgreSQL 系的美元引用）；可为 null
      */
-    // TODO @AI：方法内注释；
     public static boolean isXmlTemplate(String template, String jdbcUrl) {
+        // 1. 空模板不需要展开
         if (template == null) {
             return false;
         }
+        // 2. 显式开启：以 <script> 开头
         if (SCRIPT_HEADER.matcher(template).lookingAt()) {
             return true;
         }
+        // 3. 隐式开启：逐字符扫描，跳过 SQL 的字符串、标识符、注释、美元引用，只在其之外找标签、#{ 等
         boolean mysql = AjSqlTemplate.isMysql(jdbcUrl);
         boolean sqlServer = AjSqlTemplate.isSqlServer(jdbcUrl);
         boolean postgresql = AjSqlTemplate.isPostgresql(jdbcUrl);
         Matcher matcher = XML_DETECT.matcher(template);
         int i = 0;
         while (i < template.length()) {
+            // 3.1 SQL 字面量整段跳过，里面的标签、#{ 都是文字
             int end = sqlLiteralEnd(template, i, mysql, sqlServer, postgresql);
             if (end > i) {
                 i = end;
                 continue;
             }
+            // 3.2 字面量之外，当前位置匹配到标签形态、#{、DOCTYPE 等即需要展开
             char c = template.charAt(i);
             if ((c == '<' || c == '#') && matcher.region(i, template.length()).lookingAt()) {
                 return true;
@@ -282,10 +275,15 @@ public final class AjSqlXmlTemplate {
     /**
      * 按字符扫描识别标签：只认 {@link #TAGS}，不认识的 &lt; 原样作为文本
      */
-    // TODO @AI：lombok 简化；补充下注释；
     private static final class Parser {
 
+        /**
+         * 模板全文
+         */
         private final String text;
+        /**
+         * 方言：决定隐式开启时 SQL 字符串、注释、美元引用的边界
+         */
         private final boolean mysql;
         private final boolean sqlServer;
         private final boolean postgresql;
@@ -293,6 +291,9 @@ public final class AjSqlXmlTemplate {
          * 是否隐式开启（没有 &lt;script&gt;）：SQL 的字符串、标识符、注释原样作为文本段，见类注释
          */
         private boolean implicit;
+        /**
+         * 当前扫描位置
+         */
         private int pos;
         /**
          * 当前标签嵌套的层数
@@ -302,7 +303,13 @@ public final class AjSqlXmlTemplate {
          * 正在收集的文本：已完成的文本段，以及 buffer 里标签之间的文本
          */
         private final List<String> segments = new ArrayList<>();
+        /**
+         * segments 各段的种类：{@link #SEGMENT_XML}、{@link #SEGMENT_STRING}、{@link #SEGMENT_RAW}
+         */
         private final List<Integer> segmentKinds = new ArrayList<>();
+        /**
+         * 标签之间尚未结束的普通文本（已解码实体）
+         */
         private final StringBuilder buffer = new StringBuilder();
 
         private Parser(String text, String jdbcUrl) {
@@ -471,7 +478,11 @@ public final class AjSqlXmlTemplate {
             }
         }
 
-        // TODO @AI：注释；
+        /**
+         * 组装 choose：子节点只能是 when、otherwise（空白文本忽略），when 在 otherwise 之前，otherwise 至多一个
+         *
+         * @param body choose 标签的内容
+         */
         private Node buildChoose(MixedNode body) {
             List<IfNode> whens = new ArrayList<>();
             MixedNode otherwise = null;
@@ -496,7 +507,12 @@ public final class AjSqlXmlTemplate {
             return new ChooseNode(whens, otherwise);
         }
 
-        // TODO @AI：注释；
+        /**
+         * 组装 foreach：item、index 至少有一个，collection 必填，item、index 须是合法变量名，nullable 为 true 时 null 当作空集合
+         *
+         * @param attributes foreach 标签的属性
+         * @param body       循环体
+         */
         private Node buildForeach(Map<String, String> attributes, MixedNode body) {
             String item = attributes.get("item");
             String index = attributes.get("index");
@@ -516,13 +532,14 @@ public final class AjSqlXmlTemplate {
          *
          * @return 是否自闭合
          */
-        // TODO @AI：方法内注释；
         private boolean readAttributes(String tag, Map<String, String> attributes) {
             while (true) {
+                // 1. 跳过空白；到末尾仍没有 > 报错
                 pos = skipWhitespace(pos);
                 if (pos >= text.length()) {
                     throw invalid("<" + tag + " 缺少 >");
                 }
+                // 2. 标签结束：/> 是自闭合，> 后面还有内容
                 if (text.startsWith("/>", pos)) {
                     pos += 2;
                     return true;
@@ -531,6 +548,7 @@ public final class AjSqlXmlTemplate {
                     pos++;
                     return false;
                 }
+                // 3. 属性名，之后必须是 =
                 Matcher matcher = Pattern.compile("[A-Za-z_][A-Za-z0-9_.:-]*").matcher(text);
                 if (!matcher.find(pos) || matcher.start() != pos) {
                     throw invalid("<" + tag + "> 的属性不合法");
@@ -540,6 +558,7 @@ public final class AjSqlXmlTemplate {
                 if (pos >= text.length() || text.charAt(pos) != '=') {
                     throw invalid("<" + tag + "> 的属性 " + name + " 缺少 =");
                 }
+                // 4. 属性值：必须写在单引号或双引号里
                 pos = skipWhitespace(pos + 1);
                 char quote = pos < text.length() ? text.charAt(pos) : 0;
                 if (quote != '"' && quote != '\'') {
@@ -549,6 +568,7 @@ public final class AjSqlXmlTemplate {
                 if (end < 0) {
                     throw invalid("<" + tag + "> 的属性 " + name + " 的引号没有闭合");
                 }
+                // 5. 解码实体，检查保留写法与重复属性，再保存
                 StringBuilder value = new StringBuilder();
                 String raw = text.substring(pos + 1, end);
                 for (int i = 0; i < raw.length(); ) {
@@ -579,7 +599,11 @@ public final class AjSqlXmlTemplate {
             return !implicit || TAG_SHAPE.matcher(text).region(pos, text.length()).lookingAt();
         }
 
-        // TODO @AI：方法注释；
+        /**
+         * 标签名之后是否是边界：空白、&gt;、/，用来排除 &lt;choosex 这类名称只是前缀相同的情况
+         *
+         * @param index 标签名之后的位置
+         */
         private boolean isTagBoundary(int index) {
             if (index >= text.length()) {
                 return false;
@@ -588,7 +612,11 @@ public final class AjSqlXmlTemplate {
             return Character.isWhitespace(c) || c == '>' || c == '/';
         }
 
-        // TODO @AI：方法注释；
+        /**
+         * 跳过空白
+         *
+         * @return 第一个非空白字符的位置；全是空白时为文本末尾
+         */
         private int skipWhitespace(int index) {
             while (index < text.length() && Character.isWhitespace(text.charAt(index))) {
                 index++;
@@ -599,13 +627,14 @@ public final class AjSqlXmlTemplate {
         /**
          * 结束 buffer 里标签之间的文本，追加一个文本段
          */
-        // TODO @AI：方法内注释；
         private void addSegment(String segment, int kind) {
+            // 1. 先把 buffer 里标签之间的普通文本结束成一段
             if (buffer.length() > 0) {
                 segments.add(buffer.toString());
                 segmentKinds.add(SEGMENT_XML);
                 buffer.setLength(0);
             }
+            // 2. 再追加这一段
             segments.add(segment);
             segmentKinds.add(kind);
         }
@@ -613,13 +642,14 @@ public final class AjSqlXmlTemplate {
         /**
          * 收集的文本作为一个文本节点：同一段连续文本的各段之间直接相接，不补空格（如 N'…' 的前缀与字符串）
          */
-        // TODO @AI：方法内注释；
         private void flushText(List<Node> children) {
+            // 1. 先把 buffer 里的普通文本结束成一段
             if (buffer.length() > 0) {
                 segments.add(buffer.toString());
                 segmentKinds.add(SEGMENT_XML);
                 buffer.setLength(0);
             }
+            // 2. 各段合成一个文本节点，并清空，供下一段文本使用
             if (!segments.isEmpty()) {
                 children.add(new TextNode(new ArrayList<>(segments), new ArrayList<>(segmentKinds)));
                 segments.clear();
@@ -634,12 +664,13 @@ public final class AjSqlXmlTemplate {
      *
      * @return 实体之后的位置
      */
-    // TODO @AI：方法内注释；
     private static int decodeEntity(String text, int start, StringBuilder out) {
+        // 1. 找实体的结束 ;，实体名过长的不是实体
         int end = text.indexOf(';', start + 1);
         if (end > start + 1 && end - start <= 10) {
             String name = text.substring(start + 1, end);
             String decoded = null;
+            // 2. 预定义实体，或数字字符引用（十进制、十六进制）
             switch (name) {
                 case "lt": decoded = "<"; break;
                 case "gt": decoded = ">"; break;
@@ -653,16 +684,20 @@ public final class AjSqlXmlTemplate {
                         decoded = codePoint(Integer.parseInt(name.substring(2), 16));
                     }
             }
+            // 3. 识别出的实体写入解码后的字符
             if (decoded != null) {
                 out.append(decoded);
                 return end + 1;
             }
         }
+        // 4. 不是实体：& 原样保留，从下一个字符继续
         out.append('&');
         return start + 1;
     }
 
-    // TODO @AI：方法注释；
+    /**
+     * 字符引用的码点转字符串：0 和非法码点报错
+     */
     private static String codePoint(int codePoint) {
         if (codePoint == 0 || !Character.isValidCodePoint(codePoint)) {
             throw invalid("字符引用 &#" + codePoint + "; 不合法");
@@ -670,7 +705,12 @@ public final class AjSqlXmlTemplate {
         return new String(Character.toChars(codePoint));
     }
 
-    // TODO @AI：方法注释；
+    /**
+     * 取必填属性：缺失或空白时报错
+     *
+     * @param tag  标签名，用于报错信息
+     * @param name 属性名
+     */
     private static String required(String tag, Map<String, String> attributes, String name) {
         String value = attributes.get(name);
         if (StrUtil.isBlank(value)) {
@@ -679,7 +719,12 @@ public final class AjSqlXmlTemplate {
         return value;
     }
 
-    // TODO @AI：方法注释；
+    /**
+     * 校验变量名（foreach 的 item、index，bind 的 name）：去空白后须匹配 {@link #IDENTIFIER}
+     *
+     * @param what 属性说明，用于报错信息
+     * @return 去空白后的变量名
+     */
     private static String identifier(String value, String what) {
         String name = StrUtil.trim(value);
         if (name == null || !IDENTIFIER.matcher(name).matches()) {
@@ -713,12 +758,19 @@ public final class AjSqlXmlTemplate {
         return list;
     }
 
-    // TODO @AI：方法注释；
+    /**
+     * 编译受限表达式，见 {@link ExpressionParser}
+     *
+     * @param expression 表达式文本
+     * @param tag        所在标签名，用于报错信息
+     */
     private static Expr compile(String expression, String tag) {
         return new ExpressionParser(expression, tag).parse();
     }
 
-    // TODO @AI：方法注释；
+    /**
+     * 模板不合法的异常：错误码 {@code AJ_DATA_SET_SQL_XML_INVALID}
+     */
     private static RuntimeException invalid(String message) {
         return exception(AJ_DATA_SET_SQL_XML_INVALID, message);
     }
@@ -728,10 +780,16 @@ public final class AjSqlXmlTemplate {
     /**
      * 展开时的状态：参数值、foreach 与 bind 的变量、内部占位符
      */
-    // TODO @AI：方法注释；lombok 简化
+    @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
     private static final class Evaluation {
 
+        /**
+         * 调用方的参数值：只读
+         */
         private final Map<String, Object> values;
+        /**
+         * 服务端参数（登录用户变量）的参数名
+         */
         private final Set<String> serverNames;
         /**
          * foreach 的 item、index 和 bind 的变量：优先于同名参数
@@ -749,7 +807,9 @@ public final class AjSqlXmlTemplate {
          * 按服务端参数原样绑定的内部占位符
          */
         private final Set<String> extraServerNames = new HashSet<>();
-        // TODO @AI：方法注释；
+        /**
+         * 内部占位符的序号：# 加序号即占位符名
+         */
         private int counter;
         /**
          * 已展开的 foreach 循环体次数、SQL 字符数：本次展开共计，见 {@link #MAX_ITERATIONS}、{@link #MAX_SQL_LENGTH}
@@ -757,15 +817,16 @@ public final class AjSqlXmlTemplate {
         private int iterations;
         private long sqlLength;
 
-        private Evaluation(Map<String, Object> values, Set<String> serverNames) {
-            this.values = values;
-            this.serverNames = serverNames;
-        }
-
+        /**
+         * 变量的值：foreach、bind 的变量优先于同名参数
+         */
         private Object lookup(String name) {
             return bindings.containsKey(name) ? bindings.get(name) : values.get(name);
         }
 
+        /**
+         * 变量是否按服务端参数绑定：foreach、bind 的变量看 serverBindings，其余看 serverNames
+         */
         private boolean isServer(String name) {
             return bindings.containsKey(name) ? serverBindings.contains(name) : serverNames.contains(name);
         }
@@ -830,8 +891,8 @@ public final class AjSqlXmlTemplate {
          *
          * @param hashParams 是否展开 #{}：隐式开启时 SQL 字符串里的 #{…} 是文字，为 false
          */
-        // TODO @AI：方法内注释；
         private String render(String text, boolean hashParams) {
+            // 1. 没有 { 就没有占位符；有则先检查 ${# 开头的保留写法
             if (text.indexOf('{') < 0) {
                 return text;
             }
@@ -839,6 +900,7 @@ public final class AjSqlXmlTemplate {
             StringBuilder out = new StringBuilder(text.length());
             int i = 0;
             while (i < text.length()) {
+                // 2. #{属性路径[,选项]}：取值后换成按服务端参数绑定的内部占位符
                 if (hashParams && text.startsWith("#{", i)) {
                     int end = text.indexOf('}', i + 2);
                     if (end < 0) {
@@ -854,6 +916,7 @@ public final class AjSqlXmlTemplate {
                     i = end + 1;
                     continue;
                 }
+                // 3. ${名称}：foreach、bind 的变量或属性路径换成内部占位符，其余原样交给 AjSqlTemplate
                 if (text.startsWith("${", i)) {
                     int end = text.indexOf('}', i + 2);
                     if (end < 0) { // 交给 AjSqlTemplate 报占位符不完整
@@ -870,6 +933,7 @@ public final class AjSqlXmlTemplate {
                     i = end + 1;
                     continue;
                 }
+                // 4. 其它字符原样
                 out.append(text.charAt(i++));
             }
             return out.toString();
@@ -880,14 +944,10 @@ public final class AjSqlXmlTemplate {
     /**
      * foreach 从逗号分隔的字符串取出、两侧带单引号的元素：按字符串原样绑定
      */
-    // TODO @AI：lombok 简化；
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
     private static final class QuotedItem {
 
         private final String value;
-
-        private QuotedItem(String value) {
-            this.value = value;
-        }
 
         @Override
         public String toString() {
@@ -896,12 +956,20 @@ public final class AjSqlXmlTemplate {
 
     }
 
-    // TODO @AI：方法注释；
+    /**
+     * 去掉 {@link QuotedItem} 的包装，取原始字符串；其它值原样返回
+     */
     private static Object unwrap(Object value) {
         return value instanceof QuotedItem ? ((QuotedItem) value).value : value;
     }
 
-    // TODO @AI：方法注释；
+    /**
+     * 取属性：只能从 Map 取键，其它类型报错
+     *
+     * @param target 取属性的对象
+     * @param name   属性名
+     * @param owner  target 的路径名，用于报错信息
+     */
     private static Object property(Object target, String name, String owner) {
         if (target instanceof Map) {
             return ((Map<?, ?>) target).get(name);
@@ -912,10 +980,11 @@ public final class AjSqlXmlTemplate {
     /**
      * 拼接 SQL 的上下文，同 MyBatis DynamicContext 及其子类
      */
-    // TODO @AI：方法注释；
     private interface Context {
 
-        // TODO @AI：方法注释；
+        /**
+         * 追加一段展开后的 SQL
+         */
         void append(String sql);
 
     }
@@ -943,7 +1012,9 @@ public final class AjSqlXmlTemplate {
      */
     private static final class BufferContext implements Context {
 
-        // TODO @AI：方法内注释；
+        /**
+         * 已收集的内容，trim、where 展开完后整体处理
+         */
         private final StringBuilder buffer = new StringBuilder();
 
         @Override
@@ -956,20 +1027,21 @@ public final class AjSqlXmlTemplate {
     /**
      * foreach 的一次循环体：第一段非空白内容之前写入分隔符，同 MyBatis ForEachSqlNode.PrefixedContext
      */
-    // TODO @AI：lombok
+    @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
     private static final class PrefixedContext implements Context {
 
-        // TODO @AI：方法内注释；
+        /**
+         * 外层上下文，内容最终写到这里
+         */
         private final Context delegate;
-        // TODO @AI：方法内注释；
+        /**
+         * 分隔符：第一个循环体为空串
+         */
         private final String prefix;
-        // TODO @AI：方法内注释；
+        /**
+         * 分隔符是否已写入：只在第一段非空白内容之前写一次
+         */
         private boolean prefixApplied;
-
-        private PrefixedContext(Context delegate, String prefix) {
-            this.delegate = delegate;
-            this.prefix = prefix;
-        }
 
         @Override
         public void append(String sql) {
@@ -982,30 +1054,34 @@ public final class AjSqlXmlTemplate {
 
     }
 
-    // TODO @AI：方法内注释；
+    /**
+     * 模板的语法树节点
+     */
     private abstract static class Node {
 
-        // TODO @AI：方法内注释；
+        /**
+         * 按参数值展开，结果写入 context
+         */
         abstract void apply(Evaluation evaluation, Context context);
 
     }
 
-    // TODO @AI：方法内注释；
-    // TODO @AI：lombok
+    /**
+     * 一组子节点：标签的内容，按顺序展开
+     */
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
     private static final class MixedNode extends Node {
 
         private final List<Node> children;
 
-        private MixedNode(List<Node> children) {
-            this.children = children;
-        }
-
         @Override
         void apply(Evaluation evaluation, Context context) {
             for (Node child : children) {
+                // 1. when、otherwise 只能由 choose 处理，出现在其它位置报错
                 if (child instanceof WhenNode || child instanceof OtherwiseNode) {
                     throw invalid("<when>、<otherwise> 只能写在 <choose> 里");
                 }
+                // 2. 按顺序展开
                 child.apply(evaluation, context);
             }
         }
@@ -1015,8 +1091,7 @@ public final class AjSqlXmlTemplate {
     /**
      * 一段连续的文本：标签之间的文本，隐式开启时另有 SQL 的字符串、注释、带引号的标识符，各段按种类展开后直接相接
      */
-    // TODO @AI：方法内注释；
-    // TODO @AI：lombok
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
     private static final class TextNode extends Node {
 
         private final List<String> segments;
@@ -1024,11 +1099,6 @@ public final class AjSqlXmlTemplate {
          * 各段的种类：{@link #SEGMENT_XML}、{@link #SEGMENT_STRING}、{@link #SEGMENT_RAW}
          */
         private final List<Integer> kinds;
-
-        private TextNode(List<String> segments, List<Integer> kinds) {
-            this.segments = segments;
-            this.kinds = kinds;
-        }
 
         private boolean isBlank() {
             for (String segment : segments) {
@@ -1041,30 +1111,28 @@ public final class AjSqlXmlTemplate {
 
         @Override
         void apply(Evaluation evaluation, Context context) {
+            // 1. 各段按种类展开：RAW 原样；XML 展开 #{}、${}；STRING 只展开 ${}
             StringBuilder sql = new StringBuilder();
             for (int i = 0; i < segments.size(); i++) {
                 int kind = kinds.get(i);
                 String segment = segments.get(i);
                 sql.append(kind == SEGMENT_RAW ? segment : evaluation.render(segment, kind == SEGMENT_XML));
             }
+            // 2. 计入 SQL 长度（超限报错）后追加
             context.append(evaluation.count(sql.toString()));
         }
 
     }
 
-    // TODO @AI：方法内注释；
-    // TODO @AI：lombok
+    /**
+     * if（及 when 里的条件）：test 成立时展开内容
+     */
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
     private static final class IfNode extends Node {
 
         private final String tag;
         private final Expr test;
         private final MixedNode body;
-
-        private IfNode(String tag, Expr test, MixedNode body) {
-            this.tag = tag;
-            this.test = test;
-            this.body = body;
-        }
 
         private boolean matches(Evaluation evaluation) {
             return toBoolean(test.eval(evaluation));
@@ -1072,6 +1140,7 @@ public final class AjSqlXmlTemplate {
 
         @Override
         void apply(Evaluation evaluation, Context context) {
+            // 1. test 成立才展开内容
             if (matches(evaluation)) {
                 body.apply(evaluation, context);
             }
@@ -1082,60 +1151,54 @@ public final class AjSqlXmlTemplate {
     /**
      * when：只在 choose 里使用，解析时包一层，便于检查位置
      */
-    // TODO @AI：方法内注释；
-    // TODO @AI：lombok
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
     private static final class WhenNode extends Node {
 
         private final IfNode node;
 
-        private WhenNode(IfNode node) {
-            this.node = node;
-        }
-
         @Override
         void apply(Evaluation evaluation, Context context) {
+            // 1. 正常由 choose 取走 node 处理；直接被展开说明位置不对
             throw invalid("<when> 只能写在 <choose> 里");
         }
 
     }
 
-    // TODO @AI：方法内注释；
-    // TODO @AI：lombo
+    /**
+     * otherwise：只在 choose 里使用，解析时单独成节点，便于检查位置
+     */
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
     private static final class OtherwiseNode extends Node {
 
         private final MixedNode body;
 
-        private OtherwiseNode(MixedNode body) {
-            this.body = body;
-        }
-
         @Override
         void apply(Evaluation evaluation, Context context) {
+            // 1. 正常由 choose 取走 body 处理；直接被展开说明位置不对
             throw invalid("<otherwise> 只能写在 <choose> 里");
         }
 
     }
 
-    // TODO @AI：方法内注释；
-    // TODO @AI：lombok
+    /**
+     * choose：只展开第一个成立的 when，都不成立时展开 otherwise
+     */
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
     private static final class ChooseNode extends Node {
 
         private final List<IfNode> whens;
         private final MixedNode otherwise;
 
-        private ChooseNode(List<IfNode> whens, MixedNode otherwise) {
-            this.whens = whens;
-            this.otherwise = otherwise;
-        }
-
         @Override
         void apply(Evaluation evaluation, Context context) {
+            // 1. 第一个成立的 when，展开后结束
             for (IfNode when : whens) {
                 if (when.matches(evaluation)) {
                     when.body.apply(evaluation, context);
                     return;
                 }
             }
+            // 2. 都不成立时展开 otherwise
             if (otherwise != null) {
                 otherwise.apply(evaluation, context);
             }
@@ -1146,8 +1209,7 @@ public final class AjSqlXmlTemplate {
     /**
      * trim、where，同 MyBatis TrimSqlNode
      */
-    // TODO @AI：方法内注释；
-    // TODO @AI：lombok
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
     private static final class TrimNode extends Node {
 
         private final String prefix;
@@ -1156,22 +1218,16 @@ public final class AjSqlXmlTemplate {
         private final List<String> suffixOverrides;
         private final MixedNode body;
 
-        private TrimNode(String prefix, String suffix, List<String> prefixOverrides, List<String> suffixOverrides,
-                         MixedNode body) {
-            this.prefix = prefix;
-            this.suffix = suffix;
-            this.prefixOverrides = prefixOverrides;
-            this.suffixOverrides = suffixOverrides;
-            this.body = body;
-        }
-
         @Override
         void apply(Evaluation evaluation, Context context) {
+            // 1. 内容先展开到缓冲（直接相接），去首尾空白
             BufferContext buffer = new BufferContext();
             body.apply(evaluation, buffer);
             StringBuilder sql = new StringBuilder(buffer.buffer.toString().trim());
             String upper = sql.toString().toUpperCase(Locale.ENGLISH);
+            // 2. 内容为空则整段不出现
             if (upper.length() > 0) {
+                // 2.1 去掉匹配的开头
                 if (prefixOverrides != null) {
                     for (String override : prefixOverrides) {
                         if (upper.startsWith(override)) {
@@ -1180,9 +1236,11 @@ public final class AjSqlXmlTemplate {
                         }
                     }
                 }
+                // 2.2 加 prefix
                 if (prefix != null) {
                     sql.insert(0, " ").insert(0, evaluation.count(prefix));
                 }
+                // 2.3 去掉匹配的结尾（按去开头之前的内容判断，同 MyBatis）
                 if (suffixOverrides != null) {
                     for (String override : suffixOverrides) {
                         if (upper.endsWith(override)) {
@@ -1192,10 +1250,12 @@ public final class AjSqlXmlTemplate {
                         }
                     }
                 }
+                // 2.4 加 suffix
                 if (suffix != null) {
                     sql.append(' ').append(evaluation.count(suffix));
                 }
             }
+            // 3. 追加到外层
             context.append(sql.toString());
         }
 
@@ -1204,8 +1264,7 @@ public final class AjSqlXmlTemplate {
     /**
      * foreach，同 MyBatis ForEachSqlNode
      */
-    // TODO @AI：方法内注释；
-    // TODO @AI：lombok
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
     private static final class ForeachNode extends Node {
 
         private final Expr collection;
@@ -1217,19 +1276,6 @@ public final class AjSqlXmlTemplate {
         private final String separator;
         private final boolean nullable;
         private final MixedNode body;
-
-        private ForeachNode(Expr collection, String collectionText, String item, String index, String open, String close,
-                            String separator, boolean nullable, MixedNode body) {
-            this.collection = collection;
-            this.collectionText = collectionText;
-            this.item = item;
-            this.index = index;
-            this.open = open;
-            this.close = close;
-            this.separator = separator;
-            this.nullable = nullable;
-            this.body = body;
-        }
 
         @Override
         void apply(Evaluation evaluation, Context context) {
@@ -1253,6 +1299,7 @@ public final class AjSqlXmlTemplate {
                     }
                 }
             }
+            // 2.1 open；之后逐项展开循环体，separator 只写在两次非空白的循环体之间
             if (open != null) {
                 context.append(evaluation.count(open));
             }
@@ -1277,9 +1324,11 @@ public final class AjSqlXmlTemplate {
                     first = !itemContext.prefixApplied;
                 }
             }
+            // 3. close
             if (close != null) {
                 context.append(evaluation.count(close));
             }
+            // 4. 移除 item、index，并还原同名的外层变量
             for (String name : Arrays.asList(item, index)) {
                 if (name == null) {
                     continue;
@@ -1330,21 +1379,20 @@ public final class AjSqlXmlTemplate {
 
     }
 
-    // TODO @AI：方法内注释；
-    // TODO @AI：lombok
+    /**
+     * bind：把表达式的值绑定为变量，不输出 SQL
+     */
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
     private static final class BindNode extends Node {
 
         private final String name;
         private final Expr value;
 
-        private BindNode(String name, Expr value) {
-            this.name = name;
-            this.value = value;
-        }
-
         @Override
         void apply(Evaluation evaluation, Context context) {
+            // 1. 求值后绑定为变量，优先于同名参数
             evaluation.bindings.put(name, value.eval(evaluation));
+            // 2. bind 的值不是服务端参数，清除可能残留的服务端标记
             evaluation.serverBindings.remove(name);
         }
 
