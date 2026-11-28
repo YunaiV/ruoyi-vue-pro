@@ -58,6 +58,13 @@ public class AiSessionDO extends TenantBaseDO {
      */
     private String title;
     /**
+     * 会话模型编号
+     *
+     * 关联 {@link AiModelDO#getId()}；为空时使用 Agent 的默认模型。
+     * 有值时按该模型关联的供应商路由，可跨供应商，只影响当前会话
+     */
+    private Long modelId;
+    /**
      * 是否置顶
      */
     private Boolean pinned;
@@ -65,12 +72,5 @@ public class AiSessionDO extends TenantBaseDO {
      * 置顶时间
      */
     private LocalDateTime pinnedTime;
-    /**
-     * 会话模型编号
-     *
-     * 关联 {@link AiModelDO#getId()}；为空时使用 Agent 的默认模型。
-     * 有值时按该模型关联的供应商路由，可跨供应商，只影响当前会话
-     */
-    private Long modelId;
 
 }

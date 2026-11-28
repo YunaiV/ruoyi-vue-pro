@@ -53,14 +53,7 @@ public interface RedisKeyConstants {
     String SESSION_STOP_TOPIC = "ai:session:stop";
 
     /**
-     * 长期记忆归档锁，按租户互斥；使用 Redisson 看门狗续期
-     * <p>
-     * KEY 格式：ai:memory:archive-lock:{tenantId}
-     */
-    String MEMORY_ARCHIVE_LOCK = "ai:memory:archive-lock:%s";
-
-    /**
-     * 长期记忆快照锁：消息落库事务与归档读取互斥，避免低编号消息晚提交后落在水位线之前
+     * 长期记忆写入锁：人工编辑、清空与归档写入互斥；使用 Redisson 看门狗续期
      * <p>
      * KEY 格式：ai:memory:snapshot-lock:{agentId}:{userId}；Agent 编号全局唯一，KEY 不带 tenantId
      */

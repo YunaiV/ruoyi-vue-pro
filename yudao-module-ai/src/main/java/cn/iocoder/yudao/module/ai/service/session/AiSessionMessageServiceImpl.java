@@ -17,7 +17,6 @@ import cn.iocoder.yudao.module.ai.dal.dataobject.knowledge.AiKnowledgeChunkDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.session.AiSessionDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.session.AiSessionMessageDO;
 import cn.iocoder.yudao.module.ai.dal.mysql.session.AiSessionMessageMapper;
-import cn.iocoder.yudao.module.ai.dal.redis.memory.AiMemoryLockRedisDAO;
 import cn.iocoder.yudao.module.ai.enums.session.AiSessionMessageRoleEnum;
 import cn.iocoder.yudao.module.ai.enums.session.AiSessionMessageStatusEnum;
 import cn.iocoder.yudao.module.ai.service.agent.AiAgentService;
@@ -68,9 +67,6 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
     @Resource
     private AiSessionStreamRuntime sessionStreamRuntime;
 
-    @Resource
-    private AiMemoryLockRedisDAO memoryLockRedisDAO;
-
     // ========== 我的：发送、续传、停止 ==========
 
     @Override
@@ -84,25 +80,15 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
             if (webSearch && !Boolean.TRUE.equals(agent.getWebSearchEnabled())) {
                 throw exception(SESSION_WEB_SEARCH_DISABLED);
             }
-            // 1.3 同一会话同时只生成一条回复：先快速拒绝，并发的发送在 2. 的快照锁内重新校验
+            // 1.3 同一会话同时只生成一条回复：先快速拒绝，并发的发送在 2. 的事务内重新校验
             if (CollUtil.isNotEmpty(getGeneratingAssistantMessageIdList(session.getId()))) {
                 throw exception(SESSION_MESSAGE_GENERATING);
             }
             // 1.4 整理附件地址（去空白、去重）
             List<String> attachmentUrls = normalizeAttachmentUrls(sendReqVO.getAttachmentUrls());
 
-            // 2. 同一事务内落库用户消息与助手占位；持有记忆快照锁至事务提交。
-            // 生成中校验在锁内重做：并发的发送、重新生成、编辑后重发在同一 Agent + 用户下串行，后到者读到先到者已提交的占位，返回明确错误码
-            // TODO @AI：不要加锁吧，memory 这个锁有点怪啊；（保留已有的快照锁，不是新增锁：长期记忆归档按消息编号推进水位线，
-            // 需与同一 Agent + 用户下「全部会话（含新建会话）」的消息落库互斥。实测改为会话行锁后，归档等待行锁期间新建会话写入的
-            // 低编号消息不在锁定范围内，水位线会越过它，该消息之后不再归档）
-            // TODO @AI：忽略这种，没必要噢；
-            Long messageId = memoryLockRedisDAO.lockSnapshot(session.getAgentId(), session.getUserId(), () -> {
-                if (CollUtil.isNotEmpty(getGeneratingAssistantMessageIdList(session.getId()))) {
-                    throw exception(SESSION_MESSAGE_GENERATING);
-                }
-                return getSelf().createRoundMessages(session, sendReqVO.getContent(), attachmentUrls);
-            });
+            // 2. 同一事务内落库用户消息与助手占位
+            Long messageId = getSelf().createRoundMessages(session, sendReqVO.getContent(), attachmentUrls);
 
             // 3. 投递生成任务，并打开 SSE 连接
             try {
@@ -159,7 +145,7 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
     }
 
     /**
-     * 开启一轮会话：首条消息自动生成标题 → 落库用户消息（完成）与助手占位（生成中）→ 刷新会话活跃时间
+     * 开启一轮会话：锁定会话并校验没有生成中的回复 → 首条消息自动生成标题 → 落库用户消息（完成）与助手占位（生成中）
      *
      * @param session 已校验归属的会话
      * @param content 提问内容
@@ -168,7 +154,14 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
      */
     @Transactional(rollbackFor = Exception.class)
     public Long createRoundMessages(AiSessionDO session, String content, List<String> attachmentUrls) {
-        // 1. 首条消息时，使用提问内容作为标题（超长截断）
+        // 1.1 刷新会话活跃时间：更新语句同时取得会话行锁，持有到事务提交，同一会话并发的发送在此串行
+        sessionService.touchSession(session.getId());
+        // 1.2 重新校验同一会话没有生成中的回复：后到者读到先到者已提交的占位，返回明确错误码
+        if (CollUtil.isNotEmpty(getGeneratingAssistantMessageIdList(session.getId()))) {
+            throw exception(SESSION_MESSAGE_GENERATING);
+        }
+
+        // 2. 首条消息时，使用提问内容作为标题（超长截断）
         if (AiSessionDO.TITLE_DEFAULT.equals(session.getTitle())
                 && sessionMessageMapper.selectCountBySessionId(session.getId()) == 0) {
             String title = StrUtil.cleanBlank(content);
@@ -176,7 +169,7 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
                     ? StrUtil.sub(title, 0, AiSessionDO.TITLE_MAX_LENGTH - 3) + "..." : title);
         }
 
-        // 2. 用户消息 + 助手占位；刷新页面后，前端按生成中的助手消息编号续传
+        // 3. 用户消息 + 助手占位；刷新页面后，前端按生成中的助手消息编号续传
         sessionMessageMapper.insert(new AiSessionMessageDO().setSessionId(session.getId())
                 .setRole(AiSessionMessageRoleEnum.USER.getRole()).setParts(AiSessionUtils.buildTextParts(content))
                 .setAttachmentUrls(attachmentUrls).setStatus(AiSessionMessageStatusEnum.SUCCESS.getStatus()));
@@ -184,9 +177,6 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
                 .setRole(AiSessionMessageRoleEnum.ASSISTANT.getRole()).setParts(new ArrayList<>())
                 .setStatus(AiSessionMessageStatusEnum.GENERATING.getStatus());
         sessionMessageMapper.insert(assistantMessage);
-
-        // 3. 刷新会话活跃时间
-        sessionService.touchSession(session.getId());
         return assistantMessage.getId();
     }
 
@@ -312,8 +302,9 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
 
     @Override
     public boolean failGeneratingAssistantMessage(Long id) {
-        return sessionMessageMapper.updateStatusByIdAndRoleAndStatus(id, AiSessionMessageRoleEnum.ASSISTANT.getRole(),
-                AiSessionMessageStatusEnum.GENERATING.getStatus(), AiSessionMessageStatusEnum.FAILED.getStatus()) > 0;
+        // 调用方只传已定位到的助手消息编号；仅当仍是生成中时更新，避免覆盖其他执行方已回填的终态
+        return sessionMessageMapper.updateByIdAndStatus(id, AiSessionMessageStatusEnum.GENERATING.getStatus(),
+                new AiSessionMessageDO().setStatus(AiSessionMessageStatusEnum.FAILED.getStatus())) > 0;
     }
 
     // ========== 内部：长期记忆归档使用 ==========

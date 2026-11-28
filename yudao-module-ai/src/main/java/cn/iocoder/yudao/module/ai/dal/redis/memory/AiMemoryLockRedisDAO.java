@@ -7,10 +7,9 @@ import org.springframework.stereotype.Repository;
 
 import java.util.function.Supplier;
 
-import static cn.iocoder.yudao.module.ai.dal.redis.RedisKeyConstants.MEMORY_ARCHIVE_LOCK;
 import static cn.iocoder.yudao.module.ai.dal.redis.RedisKeyConstants.MEMORY_SNAPSHOT_LOCK;
 
-// TODO @AI：这个锁是否必须？因为 quartz 本身已经自身加锁了。感觉无需额外把？？？
+// TODO DONE @AI：这个锁是否必须？因为 quartz 本身已经自身加锁了。感觉无需额外把？？？（已去掉归档锁；只保留记忆写入锁）
 /**
  * AI 长期记忆的锁 Redis DAO
  *
@@ -25,28 +24,7 @@ public class AiMemoryLockRedisDAO {
     private RedissonClient redissonClient;
 
     /**
-     * 按租户尝试获取归档锁并执行；其他节点归档中时不等待、不执行
-     *
-     * @param tenantId 租户编号
-     * @param supplier 归档逻辑
-     * @return 执行结果；未获取到锁时返回 null
-     */
-    public <V> V tryLockArchive(Long tenantId, Supplier<V> supplier) {
-        RLock lock = redissonClient.getLock(formatArchiveKey(tenantId));
-        if (!lock.tryLock()) {
-            return null;
-        }
-        try {
-            return supplier.get();
-        } finally {
-            if (lock.isHeldByCurrentThread()) {
-                lock.unlock();
-            }
-        }
-    }
-
-    /**
-     * 获取用户在 Agent 下的快照锁并执行：消息落库事务与归档读取新消息互斥
+     * 获取用户在 Agent 下的记忆写入锁并执行：人工编辑、清空与归档写入互斥
      *
      * @param agentId  Agent 编号
      * @param userId   用户编号
@@ -61,10 +39,6 @@ public class AiMemoryLockRedisDAO {
         } finally {
             lock.unlock();
         }
-    }
-
-    private static String formatArchiveKey(Long tenantId) {
-        return String.format(MEMORY_ARCHIVE_LOCK, tenantId);
     }
 
     private static String formatSnapshotKey(Long agentId, Long userId) {

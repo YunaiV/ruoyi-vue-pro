@@ -165,7 +165,7 @@ public class AiAgentDO extends TenantBaseDO {
     @TableField(typeHandler = LongListTypeHandler.class)
     private List<Long> knowledgeBaseIds;
     /**
-     * 是否启用联网搜索：开启后对话输入框显示联网按钮，按钮决定本轮是否提供 web_search
+     * 是否启用联网搜索：开启后对话输入框显示联网按钮，按钮决定本轮是否提供 web_search、web_fetch
      */
     private Boolean webSearchEnabled;
     /**

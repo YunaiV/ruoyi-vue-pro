@@ -2,9 +2,7 @@ package cn.iocoder.yudao.module.ai1.service.skill;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
-import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.module.ai1.controller.admin.skill.vo.skill.Ai1SkillPageReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.skill.vo.skill.Ai1SkillSaveReqVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.skill.Ai1SkillDO;
 import cn.iocoder.yudao.module.ai1.dal.mysql.skill.Ai1SkillMapper;
@@ -81,27 +79,12 @@ public class Ai1SkillServiceImpl implements Ai1SkillService {
     }
 
     @Override
-    public Ai1SkillDO getSkill(Long id) {
-        return skillMapper.selectById(id);
-    }
-
-    @Override
     public Ai1SkillDO validateSkillExists(Long id) {
         Ai1SkillDO skill = skillMapper.selectById(id);
         if (skill == null) {
             throw exception(SKILL_NOT_EXISTS);
         }
         return skill;
-    }
-
-    @Override
-    public PageResult<Ai1SkillDO> getSkillPage(Ai1SkillPageReqVO pageReqVO) {
-        return skillMapper.selectPage(pageReqVO);
-    }
-
-    @Override
-    public List<Ai1SkillDO> getSkillListByStatus(Integer status) {
-        return skillMapper.selectListByStatus(status);
     }
 
     @Override

@@ -86,16 +86,14 @@ public interface AiSessionMessageMapper extends BaseMapperX<AiSessionMessageDO> 
     }
 
     /**
-     * 按「编号 + 角色 + 原状态」更新状态：原状态已变化时不更新，避免覆盖其他执行方已回填的终态
+     * 按「编号 + 原状态」更新：原状态已变化时不更新，避免覆盖其他执行方已回填的终态
      *
      * @return 影响行数
      */
-    // TODO @AI：role 不要判断吧？就 id + whereStatus，然后更新为 updateObj 更符合，更通用呀；
-    default int updateStatusByIdAndRoleAndStatus(Long id, String role, Integer fromStatus, Integer toStatus) {
-        return update(new AiSessionMessageDO().setStatus(toStatus), new LambdaQueryWrapperX<AiSessionMessageDO>()
+    default int updateByIdAndStatus(Long id, Integer whereStatus, AiSessionMessageDO updateObj) {
+        return update(updateObj, new LambdaQueryWrapperX<AiSessionMessageDO>()
                 .eq(AiSessionMessageDO::getId, id)
-                .eq(AiSessionMessageDO::getRole, role)
-                .eq(AiSessionMessageDO::getStatus, fromStatus));
+                .eq(AiSessionMessageDO::getStatus, whereStatus));
     }
 
     default int deleteBySessionIds(Collection<Long> sessionIds) {

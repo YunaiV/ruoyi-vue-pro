@@ -70,6 +70,7 @@ import org.springframework.ai.tool.ToolCallback;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.task.TaskRejectedException;
 import org.springframework.util.MimeTypeUtils;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -1022,7 +1023,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         } finally {
             result.setInputTokens(requestLog.getInputTokens()).setOutputTokens(requestLog.getOutputTokens())
                     .setTotalTokens(requestLog.getTotalTokens());
-            finishRequestLog(requestLog, logStatus, logError);
+            createRequestLogAsync(requestLog, logStatus, logError);
         }
 
         // 7. 下发用量与实际模型
@@ -1104,18 +1105,17 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     }
 
     /**
-     * 异步记录请求日志；失败（含线程池拒绝）不影响生成结果
+     * 异步记录请求日志：写入失败由请求日志服务在后台记录
      *
      * 租户、用户取自请求日志的创建快照，独立于 worker 线程的上下文
      */
-    // TODO @AI：finishRequestLog 是不是都不要教 finish xxx 其它类似的地方也是，而是换成 createRequestLogAsync 这种哈；
-    private void finishRequestLog(AiRequestLogCreateReqDTO requestLog, AiRequestLogStatusEnum status, Throwable error) {
+    private void createRequestLogAsync(AiRequestLogCreateReqDTO requestLog, AiRequestLogStatusEnum status, Throwable error) {
         requestLog.setStatus(status.getStatus()).setErrorMessage(error != null
                 ? StrUtil.maxLength(StrUtil.blankToDefault(error.getMessage(), error.getClass().getName()), 2000) : null);
         try {
             requestLogService.createRequestLogAsync(requestLog);
-        } catch (Exception ex) {
-            log.error("[finishRequestLog][requestId({}) 记录请求日志失败]", requestLog.getRequestId(), ex);
+        } catch (TaskRejectedException ex) {
+            log.error("[createRequestLogAsync][requestId({}) 请求日志任务被拒绝]", requestLog.getRequestId(), ex);
         }
     }
 

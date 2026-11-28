@@ -8,7 +8,6 @@ import cn.iocoder.yudao.module.ai.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.session.AiSessionDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.session.AiSessionMessageDO;
 import cn.iocoder.yudao.module.ai.dal.mysql.session.AiSessionMessageMapper;
-import cn.iocoder.yudao.module.ai.dal.redis.memory.AiMemoryLockRedisDAO;
 import cn.iocoder.yudao.module.ai.enums.session.AiSessionMessageRoleEnum;
 import cn.iocoder.yudao.module.ai.enums.session.AiSessionMessageStatusEnum;
 import cn.iocoder.yudao.module.ai.controller.admin.session.vo.message.AiSessionMessageRespVO;
@@ -27,10 +26,12 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Supplier;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.*;
@@ -57,6 +58,9 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
     @MockitoSpyBean
     private AiSessionMessageMapper sessionMessageMapper;
 
+    @Resource
+    private PlatformTransactionManager transactionManager;
+
     @MockitoBean
     private AiSessionService sessionService;
     @MockitoBean
@@ -67,17 +71,12 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
     private AiKnowledgeChunkService knowledgeChunkService;
     @MockitoBean
     private AiKnowledgeDocumentService knowledgeDocumentService;
-    @MockitoBean
-    private AiMemoryLockRedisDAO memoryLockRedisDAO;
 
     private final SseEmitter openEmitter = new SseEmitter();
     private final SseEmitter errorEmitter = new SseEmitter();
 
     @BeforeEach
-    @SuppressWarnings("unchecked")
     public void setUp() {
-        when(memoryLockRedisDAO.lockSnapshot(any(), any(), any())).thenAnswer(invocation ->
-                ((Supplier<Object>) invocation.getArgument(2)).get());
         when(sessionStreamRuntime.open(any(), any())).thenReturn(openEmitter);
         when(sessionStreamRuntime.error(anyString())).thenReturn(errorEmitter);
     }
@@ -216,17 +215,19 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    @SuppressWarnings("unchecked")
     public void testSendSessionMessageStream_concurrentGenerating() {
         mockSession("已有标题");
         mockAgent(false);
-        // 模拟并发：第一次检查（锁外）时没有生成中的回复，等本请求拿到快照锁时，另一个请求已提交了生成中的占位
+        // 模拟并发：第一次检查（事务外）时没有生成中的回复，等本请求拿到会话行锁（刷新活跃时间）时，另一个请求已提交了生成中的占位
+        // 另一个请求的占位在独立事务中提交，不随本请求的事务回滚
+        TransactionTemplate otherTransaction = new TransactionTemplate(transactionManager);
+        otherTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         doAnswer(invocation -> {
-            sessionMessageMapper.insert(new AiSessionMessageDO().setSessionId(SESSION_ID)
-                    .setRole(AiSessionMessageRoleEnum.ASSISTANT.getRole()).setParts(new ArrayList<>())
-                    .setStatus(AiSessionMessageStatusEnum.GENERATING.getStatus()));
-            return ((Supplier<Object>) invocation.getArgument(2)).get();
-        }).when(memoryLockRedisDAO).lockSnapshot(any(), any(), any());
+            otherTransaction.executeWithoutResult(status -> sessionMessageMapper.insert(new AiSessionMessageDO()
+                    .setSessionId(SESSION_ID).setRole(AiSessionMessageRoleEnum.ASSISTANT.getRole()).setParts(new ArrayList<>())
+                    .setStatus(AiSessionMessageStatusEnum.GENERATING.getStatus())));
+            return null;
+        }).when(sessionService).touchSession(SESSION_ID);
 
         assertSame(errorEmitter, sessionMessageService.sendSessionMessageStream(USER_ID, buildSendReqVO()));
         // 断言：第二个请求返回明确错误，不落库用户消息与第二条占位，也不投递生成任务
@@ -362,7 +363,7 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
         doThrow(exception(SESSION_NOT_EXISTS)).when(sessionStreamRuntime)
                 .submit(any(), any(), any(), any(), anyBoolean(), any(), any());
         doThrow(new IllegalStateException("数据库不可用")).when(sessionMessageMapper)
-                .updateStatusByIdAndRoleAndStatus(any(), any(), any(), any());
+                .updateByIdAndStatus(any(), any(), any());
 
         sessionMessageService.sendSessionMessageStream(USER_ID, buildSendReqVO());
 

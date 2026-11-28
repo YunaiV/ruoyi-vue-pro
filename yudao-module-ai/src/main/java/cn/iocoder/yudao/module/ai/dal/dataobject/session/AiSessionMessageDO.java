@@ -56,16 +56,36 @@ public class AiSessionMessageDO extends TenantBaseDO {
      */
     private String role;
     /**
-     * 内容分块：按到达顺序保存正文、思考与工具调用
-     */
-    @TableField(typeHandler = JacksonTypeHandler.class)
-    private List<Part> parts;
-    /**
      * 生成状态
      *
      * 枚举 {@link AiSessionMessageStatusEnum}
      */
     private Integer status;
+    /**
+     * 内容分块：按到达顺序保存正文、思考与工具调用
+     */
+    @TableField(typeHandler = JacksonTypeHandler.class)
+    private List<Part> parts;
+
+    // ========== 附件与引用 ==========
+
+    /**
+     * 附件地址数组，仅用户消息
+     */
+    @TableField(typeHandler = StringListTypeHandler.class)
+    private List<String> attachmentUrls;
+    /**
+     * 引用的知识库分块编号数组，由 knowledge_search 登记
+     *
+     * 关联 {@link AiKnowledgeChunkDO#getId()}
+     */
+    @TableField(typeHandler = LongListTypeHandler.class)
+    private List<Long> chunkIds;
+    /**
+     * 联网搜索的来源网页，由 web_search、web_fetch 登记
+     */
+    @TableField(typeHandler = JacksonTypeHandler.class)
+    private List<AiWebSearchResponse.WebPage> webSearchPages;
 
     // ========== 助手消息：模型、请求与用量 ==========
 
@@ -95,26 +115,6 @@ public class AiSessionMessageDO extends TenantBaseDO {
      * 合计 Token 数：输入、输出都已知时才记录
      */
     private Long totalTokens;
-
-    // ========== 附件与引用 ==========
-
-    /**
-     * 附件地址数组，仅用户消息
-     */
-    @TableField(typeHandler = StringListTypeHandler.class)
-    private List<String> attachmentUrls;
-    /**
-     * 引用的知识库分块编号数组，由 knowledge_search 登记
-     *
-     * 关联 {@link AiKnowledgeChunkDO#getId()}
-     */
-    @TableField(typeHandler = LongListTypeHandler.class)
-    private List<Long> chunkIds;
-    /**
-     * 联网搜索的来源网页，由 web_search 登记
-     */
-    @TableField(typeHandler = JacksonTypeHandler.class)
-    private List<AiWebSearchResponse.WebPage> webSearchPages;
 
     /**
      * 内容分块

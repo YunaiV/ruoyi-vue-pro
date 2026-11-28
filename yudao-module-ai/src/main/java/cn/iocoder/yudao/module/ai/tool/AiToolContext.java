@@ -47,7 +47,7 @@ public class AiToolContext {
      */
     private final boolean webSearch;
     /**
-     * 引用登记：knowledge_search、web_search 通过它登记结构化来源
+     * 引用登记：knowledge_search、web_search、web_fetch 通过它登记结构化来源
      */
     private final RefCollector refCollector;
 

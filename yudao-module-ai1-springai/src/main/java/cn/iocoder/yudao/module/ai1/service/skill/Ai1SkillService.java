@@ -1,7 +1,5 @@
 package cn.iocoder.yudao.module.ai1.service.skill;
 
-import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.ai1.controller.admin.skill.vo.skill.Ai1SkillPageReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.skill.vo.skill.Ai1SkillSaveReqVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.skill.Ai1SkillDO;
 import jakarta.validation.Valid;
@@ -46,36 +44,12 @@ public interface Ai1SkillService {
     void deleteSkillListByIds(List<Long> ids);
 
     /**
-     * 获得 SKILL
-     *
-     * @param id 编号
-     * @return SKILL
-     */
-    Ai1SkillDO getSkill(Long id);
-
-    /**
      * 校验 SKILL 是否存在
      *
      * @param id 编号
      * @return SKILL
      */
     Ai1SkillDO validateSkillExists(Long id);
-
-    /**
-     * 获得 SKILL 分页
-     *
-     * @param pageReqVO 分页查询
-     * @return SKILL 分页
-     */
-    PageResult<Ai1SkillDO> getSkillPage(Ai1SkillPageReqVO pageReqVO);
-
-    /**
-     * 获得指定状态的 SKILL 列表
-     *
-     * @param status 状态
-     * @return SKILL 列表
-     */
-    List<Ai1SkillDO> getSkillListByStatus(Integer status);
 
     /**
      * 获得 SKILL 列表

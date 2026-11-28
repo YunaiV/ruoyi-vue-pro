@@ -27,6 +27,7 @@ import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.core.task.TaskRejectedException;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -159,25 +160,23 @@ public class AiMemoryTool {
                     .setErrorMessage(StrUtil.maxLength(StrUtil.blankToDefault(e.getMessage(), e.getClass().getName()), 2000));
             throw e;
         } finally {
-            createRequestLog(requestLog);
+            createRequestLogAsync(requestLog);
         }
 
         // 3. 规范化格式并截断：自动归档生成的记忆按上限截断（只用于模型输出，不影响用户编辑口径，用户编辑超长会被拒绝）
         return AiCommonUtils.limitLength(AiCommonUtils.normalizeMemoryMarkdown(content, MEMORY_SECTIONS), limit);
     }
 
-    // TODO DONE @AI：createRequestLog 类似这种，是不是都替换成异步的？！（已改为 createRequestLogAsync；会话生成的请求日志同样处理）
     /**
-     * 异步记录请求日志：记忆生成已结束，日志失败（含线程池拒绝）只记录错误，不影响生成结果或原始异常
+     * 异步记录请求日志：写入失败由请求日志服务在后台记录
      *
      * 租户、用户取自请求日志的创建快照，独立于归档线程的上下文
      */
-    // TODO @AI：异步后，            log.error("[createRequestLog][requestId({}) 记录请求日志失败]", requestLog.getRequestId(), e); 可以去掉了；
-    private void createRequestLog(AiRequestLogCreateReqDTO requestLog) {
+    private void createRequestLogAsync(AiRequestLogCreateReqDTO requestLog) {
         try {
             requestLogService.createRequestLogAsync(requestLog);
-        } catch (Exception e) {
-            log.error("[createRequestLog][requestId({}) 记录请求日志失败]", requestLog.getRequestId(), e);
+        } catch (TaskRejectedException e) {
+            log.error("[createRequestLogAsync][requestId({}) 请求日志任务被拒绝]", requestLog.getRequestId(), e);
         }
     }
 
