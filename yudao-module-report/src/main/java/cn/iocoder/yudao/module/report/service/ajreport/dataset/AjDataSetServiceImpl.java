@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.report.service.ajreport.dataset;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.crypto.digest.DigestUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.spring.SpringUtil;
@@ -13,6 +14,7 @@ import cn.iocoder.yudao.framework.common.util.validation.ValidationUtils;
 import cn.iocoder.yudao.framework.security.core.LoginUser;
 import cn.iocoder.yudao.framework.security.core.service.SecurityFrameworkService;
 import cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils;
+import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dataset.vo.*;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.dataset.AjDataSetDO;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.dataset.AjDataSetParamDO;
@@ -26,6 +28,7 @@ import cn.iocoder.yudao.module.report.enums.ajreport.dataset.AjDataSetTransformS
 import cn.iocoder.yudao.module.report.enums.ajreport.dataset.AjDataSetTransformTypeEnum;
 import cn.iocoder.yudao.module.report.enums.ajreport.dataset.AjDataSetTypeEnum;
 import cn.iocoder.yudao.module.report.enums.ajreport.datasource.AjDataSourceTypeEnum;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.cache.AjDataSetResultCache;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.AjDataSourceQuery;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.http.AjHttpExecutor;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.http.AjHttpRequestConfig;
@@ -40,11 +43,14 @@ import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.MapperFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectReader;
+import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.cfg.CoercionAction;
 import com.fasterxml.jackson.databind.cfg.CoercionInputShape;
 import com.fasterxml.jackson.databind.json.JsonMapper;
@@ -137,11 +143,31 @@ public class AjDataSetServiceImpl implements AjDataSetService {
      * 登录用户变量：已开启角色的角色标识（system_role.code）列表，SQL 里写 in (${loginRoleCodes})
      */
     public static final String LOGIN_ROLE_CODES = "loginRoleCodes";
+    // TODO @AI：字面量改成我们的；要么 yudaoUserId；要么更简化，userId、username 这种，更简化的，看看哪个更合适；
     /**
-     * 登录用户变量的参数名：关系型数据源取数时由服务端写入，请求参数、参数默认值、前置处理、校验脚本都不能改写
+     * AJ-Report Pro 的登录用户变量（AF.36）：用户编号，同 Pro ReportDataSetServiceImpl#initSystemParams 的 String 类型，
+     * 值为 {@link #LOGIN_USER_ID} 的十进制文本；Pro 模板写 #{ajReportUserId}
+     */
+    public static final String PRO_USER_ID = "ajReportUserId";
+    /**
+     * AJ-Report Pro 的登录用户变量：用户账号（String），同 {@link #LOGIN_USERNAME}
+     */
+    public static final String PRO_USERNAME = "ajReportUsername";
+    /**
+     * AJ-Report Pro 的登录用户变量：用户昵称（String），同 {@link #LOGIN_NICKNAME}；注意 Pro 的拼写是 NickName
+     */
+    public static final String PRO_NICK_NAME = "ajReportNickName";
+    /**
+     * AJ-Report Pro 的登录用户变量：角色编码列表（List&lt;String&gt;），同 {@link #LOGIN_ROLE_CODES}
+     */
+    public static final String PRO_ROLES = "ajReportRoles";
+    /**
+     * 登录用户变量的参数名：关系型数据源取数时由服务端写入，请求参数、参数默认值、前置处理、校验脚本都不能改写。
+     * 含 AJ-Report Pro 的同义变量，导入的 Pro 模板不用改名
      */
     static final Set<String> LOGIN_PARAM_NAMES = Collections.unmodifiableSet(new LinkedHashSet<>(
-            Arrays.asList(LOGIN_USER_ID, LOGIN_USERNAME, LOGIN_NICKNAME, LOGIN_ROLE_CODES)));
+            Arrays.asList(LOGIN_USER_ID, LOGIN_USERNAME, LOGIN_NICKNAME, LOGIN_ROLE_CODES,
+                    PRO_USER_ID, PRO_USERNAME, PRO_NICK_NAME, PRO_ROLES)));
 
     /**
      * 数据集定义文件的读取器，同大屏导入 dataset.json 的读取器（AjDashboardServiceImpl）：独立于宿主 Web 的 ObjectMapper，
@@ -157,6 +183,12 @@ public class AjDataSetServiceImpl implements AjDataSetService {
                     .setCoercion(CoercionInputShape.Boolean, CoercionAction.Fail))
             .build().readerFor(new TypeReference<List<AjDataSetDefinitionBO>>() {});
 
+    /**
+     * 结果缓存键的序列化：Map 按键排序，同样的参数得到同样的文本，见 {@link #buildResultCacheKey}
+     */
+    private static final ObjectMapper CACHE_KEY_MAPPER = JsonMapper.builder()
+            .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS).build();
+
     @Resource
     private AjDataSetMapper dataSetMapper;
     @Resource
@@ -171,6 +203,8 @@ public class AjDataSetServiceImpl implements AjDataSetService {
 
     @Resource
     private AjScriptExecutor scriptExecutor;
+    @Resource
+    private AjDataSetResultCache dataSetResultCache;
 
     @Resource
     private AdminUserApi adminUserApi;
@@ -212,7 +246,8 @@ public class AjDataSetServiceImpl implements AjDataSetService {
 
         // 2.1 插入数据集：编号由数据库生成，忽略请求里的编号；版本号由数据库默认值置为 0
         AjDataSetDO dataSet = BeanUtils.toBean(reqVO, AjDataSetDO.class).setId(null)
-                .setSampleResult(buildSampleResult(reqVO.getSampleResult())).setVersion(null);
+                .setSampleResult(buildSampleResult(reqVO.getSampleResult())).setVersion(null)
+                .setCacheTime(ObjUtil.defaultIfNull(reqVO.getCacheTime(), 0));
         dataSetMapper.insert(dataSet);
         // 2.2 插入参数、转换
         createDataSetParamList(dataSet.getCode(), reqVO.getParams());
@@ -248,13 +283,16 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         // 2.1 更新数据集：先更新主表，带乐观锁，版本冲突时抛出，不会动到参数、转换
         // 可清空的字段（描述、数据源编码、查询内容、结果样例）由 updateForSave 在为 null 时写入 null
         AjDataSetDO updateObj = BeanUtils.toBean(updateReqVO, AjDataSetDO.class)
-                .setSampleResult(buildSampleResult(updateReqVO.getSampleResult()));
+                .setSampleResult(buildSampleResult(updateReqVO.getSampleResult()))
+                .setCacheTime(ObjUtil.defaultIfNull(updateReqVO.getCacheTime(), 0));
         if (dataSetMapper.updateForSave(updateObj) == 0) {
             throw exception(AJ_DATA_VERSION_CONFLICT);
         }
         // 2.2 更新参数、转换：按编号比对，新增、修改、删除
         updateDataSetParamList(oldDataSet.getCode(), updateReqVO.getParams());
         updateDataSetTransformList(oldDataSet.getCode(), updateReqVO.getTransforms());
+        // 2.3 释放结果缓存：版本号已变，旧结果本就取不到，这里只是提前释放内存
+        dataSetResultCache.invalidateDataSet(oldDataSet.getId());
 
         // 3. 记录操作日志上下文
         LogRecordContext.putVariable("dataSet", oldDataSet.setName(updateReqVO.getName()));
@@ -273,6 +311,8 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         // 2.2 删除参数、转换：一并逻辑删除，同编码重新创建时不会带出旧明细
         deleteDataSetParamBySetCode(dataSet.getCode());
         deleteDataSetTransformBySetCode(dataSet.getCode());
+        // 2.3 释放结果缓存：删除后按编码取不到数据集，旧结果本就取不到，这里只是提前释放内存
+        dataSetResultCache.invalidateDataSet(id);
 
         // 3. 记录操作日志上下文
         LogRecordContext.putVariable("dataSet", dataSet);
@@ -772,7 +812,7 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         // 2. 测试取数：关系型数据源另带回结果集的列名（后置转换之前的列），查询 0 行时前端据此保存只含字段名的结果样例，
         // 设计器仍能列出字段（上游跟进 UP-35）；数据行不补任何内容
         List<String> columns = new ArrayList<>();
-        PageResult<JSONObject> result = execute(null, testReqVO.getType(), testReqVO.getSourceCode(), testReqVO.getQuery(),
+        PageResult<JSONObject> result = execute(null, null, testReqVO.getType(), testReqVO.getSourceCode(), testReqVO.getQuery(),
                 testReqVO.getParams(), testReqVO.getTransforms(), null, true, false, columns);
         return new AjDataSetTestRespVO().setList(result.getList()).setTotal(result.getTotal())
                 .setColumns(columns.isEmpty() ? null : columns);
@@ -820,8 +860,8 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         if (AjShareSecurityUtils.isShareExecution()) {
             filterShareContext(context, params);
         }
-        return execute(setCode, dataSet.getType(), dataSet.getSourceCode(), dataSet.getQuery(), params, transforms, context,
-                false, totalRequired, null);
+        return execute(setCode, dataSet, dataSet.getType(), dataSet.getSourceCode(), dataSet.getQuery(), params, transforms,
+                context, false, totalRequired, null);
     }
 
     /**
@@ -845,13 +885,14 @@ public class AjDataSetServiceImpl implements AjDataSetService {
      * 在源的基础上增加（参考 AJ-Report Pro）：参数校验前执行前置处理；关系型数据源写入登录用户变量
      *
      * @param setCode     数据集编码，传给 JS 参数校验；测试预览时为 null
+     * @param dataSet     已保存的数据集，结果缓存用（版本号、缓存时长）；测试预览时为 null，不走缓存
      * @param transforms  数据转换，已按执行顺序排列；按执行阶段分为前置处理、后置转换
      * @param preview     是否测试预览：参数值取示例值（同源 testTransform），不使用调用方传入的参数
      * @param contextData 查询参数；preview 为 true 时忽略
      * @param totalRequired 是否要求分页且有真实总数，见 {@link #getDataSetDataPageWithTotal(String, Map)}
      * @param columns     不为 null 时，关系型数据源写入结果集的列名，见 {@link AjDataSourceQuery#getColumns()}
      */
-    private PageResult<JSONObject> execute(String setCode, String setType, String sourceCode, String query,
+    private PageResult<JSONObject> execute(String setCode, AjDataSetDO dataSet, String setType, String sourceCode, String query,
                                            List<AjDataSetSaveReqVO.Param> params, List<AjDataSetSaveReqVO.Transform> transforms,
                                            Map<String, Object> contextData, boolean preview, boolean totalRequired,
                                            List<String> columns) {
@@ -872,9 +913,23 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         Map<String, Object> loginParams = type != null && type.isJdbc() ? buildLoginParams() : Collections.emptyMap();
         Map<String, Object> context = new LinkedHashMap<>(preview ? buildSampleContext(params) : contextData);
         context.putAll(loginParams);
-        // 1.3 前置处理：按排序执行，改写查询参数
+        // 1.3 结果缓存（AF.07）：命中时直接返回；数据集、数据源已按当前租户查到，授权已由调用方完成，
+        // 键里带登录身份，生效范围见 buildResultCacheKey。不满足时 cacheKey 为 null，照常取数
+        int cacheTtl = preview || dataSet == null ? 0 : dataSetResultCache.getTtlSeconds(dataSet.getCacheTime());
+        String cacheKey = cacheTtl > 0 ? buildResultCacheKey(dataSet, dataSource, type, params, transforms,
+                loginParams, context, totalRequired) : null;
+        if (cacheKey != null) {
+            // 查缓存前先做取数同样的可用性校验：宿主字典停用了数据源类型时，已缓存的结果同样不返回（同 dataSourceService.query）
+            dataSourceService.validateDataSourceQueryable(dataSource);
+            PageResult<JSONObject> cached = dataSetResultCache.get(cacheKey);
+            if (cached != null) {
+                log.debug("[execute][数据集({}) 结果缓存命中]", setCode);
+                return cached;
+            }
+        }
+        // 1.4 前置处理：按排序执行，改写查询参数
         context = transformBefore(filterList(transforms, transform -> AjDataSetTransformStageEnum.isBefore(transform.getStage())), context, loginParams);
-        // 1.4 校验参数（JS 校验规则）。另记下校验前的原始值，SQL 片段里的占位符使用；
+        // 1.5 校验参数（JS 校验规则）。另记下校验前的原始值，SQL 片段里的占位符使用；
         // 登录用户变量不会成为 SQL 片段，也不采用校验脚本的替换值
         Map<String, Object> rawContext = new HashMap<>(context);
         Set<String> fragmentNames = verifyParams(setCode, params, context, preview);
@@ -903,7 +958,67 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         List<AjDataSetSaveReqVO.Transform> afterTransforms = filterList(transforms,
                 transform -> !AjDataSetTransformStageEnum.isBefore(transform.getStage()));
         result.setList(transform(afterTransforms, result.getList()));
+        // 4. 写入结果缓存
+        if (cacheKey != null) {
+            dataSetResultCache.put(cacheKey, dataSet.getId(), dataSource.getId(), cacheTtl, result);
+        }
         return result;
+    }
+
+    /**
+     * 结果缓存的键（AF.07）：不满足生效范围时为 null，不走缓存。
+     *
+     * 生效范围：已保存的 SQL 数据集，经关系型数据源取数，由管理后台的真实登录用户发起（大屏设计与预览、Excel 预览与导出等后台取数）。
+     * 以下一律绕过（照常取数、不写入）：
+     * 1. 测试预览：配置未保存，没有版本基线
+     * 2. 匿名分享（大屏、Excel 分享取数）：分享按令牌授权、没有登录身份，暂不缓存，不把分享访问当成某个登录用户；
+     *    没有登录用户、登录用户不是管理后台用户时同样绕过
+     * 3. 含 JS、Groovy 的数据集（前置处理、后置转换、参数校验规则任一含脚本）：脚本的输出可能取决于脚本外部的状态，
+     *    缓存后无法判断是否仍然成立；dict 转换只依赖保存的配置，可以缓存
+     * 4. HTTP 数据集、HTTP 类、MongoDB、Redis 数据源：先只覆盖关系型数据源
+     *
+     * 键是以下内容的 SHA-256，任一不同即不同的键：
+     * 1. 当前租户（及是否忽略租户）
+     * 2. 数据集编号、编码、版本号、缓存时长，以及查询、数据源编码、参数、转换的内容（修改数据集会递增版本号，内容摘要再兜底）
+     * 3. 数据源编号、版本号、类型、连接配置（修改数据源会递增版本号）
+     * 4. 登录身份：用户类型、编号、所属租户，以及服务端写入的全部登录用户变量（账号、昵称、角色标识）；角色变化即不同的键
+     * 5. 本次请求参数（已按匿名分享规则过滤、含分页参数 pageNo、pageSize），以及是否要求总数
+     *
+     * @return 键；不走缓存时为 null
+     */
+    private String buildResultCacheKey(AjDataSetDO dataSet, AjDataSourceDO dataSource, AjDataSourceTypeEnum type,
+                                       List<AjDataSetSaveReqVO.Param> params, List<AjDataSetSaveReqVO.Transform> transforms,
+                                       Map<String, Object> loginParams, Map<String, Object> context, boolean totalRequired) {
+        // 1. 生效范围
+        if (dataSource == null || type == null || !type.isJdbc() || AjShareSecurityUtils.isShareExecution()
+                || containsScript(params, transforms)) {
+            return null;
+        }
+        LoginUser loginUser = SecurityFrameworkUtils.getLoginUser();
+        if (loginUser == null || ObjUtil.notEqual(loginUser.getUserType(), UserTypeEnum.ADMIN.getValue())) {
+            return null;
+        }
+        // 2. 计算键：各部分按「长度:内容」拼接，见 buildSignatureEntry
+        try {
+            String text = buildSignatureEntry("ajds-v1",
+                    String.valueOf(TenantContextHolder.getTenantId()), String.valueOf(TenantContextHolder.isIgnore()),
+                    String.valueOf(dataSet.getId()), dataSet.getCode(), String.valueOf(dataSet.getVersion()),
+                    String.valueOf(dataSet.getCacheTime()),
+                    dataSet.getType(), dataSet.getSourceCode(), dataSet.getQuery(),
+                    CACHE_KEY_MAPPER.writeValueAsString(convertList(params, param -> Arrays.asList(param.getName(),
+                            param.getType(), param.getRequired(), param.getSampleValue(), param.getValidationScript()))),
+                    CACHE_KEY_MAPPER.writeValueAsString(convertList(transforms, transform -> Arrays.asList(transform.getType(),
+                            transform.getTransformScript(), normalizeStage(transform.getStage())))),
+                    String.valueOf(dataSource.getId()), String.valueOf(dataSource.getVersion()), dataSource.getType(),
+                    dataSource.getConfig(),
+                    String.valueOf(loginUser.getUserType()), String.valueOf(loginUser.getId()),
+                    String.valueOf(loginUser.getTenantId()), CACHE_KEY_MAPPER.writeValueAsString(loginParams),
+                    CACHE_KEY_MAPPER.writeValueAsString(context), String.valueOf(totalRequired));
+            return DigestUtil.sha256Hex(text);
+        } catch (JsonProcessingException | RuntimeException ex) { // 参数里有无法序列化的值：不走缓存
+            log.warn("[buildResultCacheKey][数据集({}) 无法计算结果缓存的键，不走缓存：{}]", dataSet.getCode(), ex.getMessage());
+            return null;
+        }
     }
 
     /**
@@ -947,6 +1062,9 @@ public class AjDataSetServiceImpl implements AjDataSetService {
      * in (${loginRoleCodes}) 为 in (NULL)；只由登录用户变量组成的 '${loginUsername}' 也写成 NULL，
      * 比较都不成立，查不到数据；与其他文字写在同一个引号里时（如 '%${loginUsername}%'）同其他参数，拼入文本 "null"
      *
+     * AJ-Report Pro 的 ajReportUserId、ajReportUsername、ajReportNickName、ajReportRoles（AF.36）与上面四个同源、同优先级写入，
+     * 值取自同一次解析：编号按 Pro 的类型为十进制文本，角色为同一个列表；匿名时同样为 null、空列表（Pro 匿名取数会空指针）
+     *
      * @return 参数名 → 值，各个值不可修改
      */
     private Map<String, Object> buildLoginParams() {
@@ -957,26 +1075,28 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         params.put(LOGIN_NICKNAME, null);
         params.put(LOGIN_ROLE_CODES, Collections.emptyList());
         // 2. 匿名分享不采用请求里碰巧带着的宿主登录身份；只认管理后台用户
-        if (AjShareSecurityUtils.isShareExecution()) {
-            return params;
+        LoginUser loginUser = AjShareSecurityUtils.isShareExecution() ? null : SecurityFrameworkUtils.getLoginUser();
+        if (loginUser != null && ObjUtil.equal(loginUser.getUserType(), UserTypeEnum.ADMIN.getValue())) {
+            // 3. 用户信息、角色标识：角色只取开启的，按标识排序，结果稳定
+            params.put(LOGIN_USER_ID, loginUser.getId());
+            AdminUserRespDTO user = adminUserApi.getUser(loginUser.getId());
+            if (user != null) {
+                params.put(LOGIN_USERNAME, user.getUsername());
+                params.put(LOGIN_NICKNAME, user.getNickname());
+            }
+            Set<String> roleCodeSet = permissionApi.getEnabledUserRoleCodeList(loginUser.getId());
+            if (CollUtil.isNotEmpty(roleCodeSet)) {
+                List<String> roleCodes = filterList(roleCodeSet, StrUtil::isNotBlank);
+                Collections.sort(roleCodes);
+                params.put(LOGIN_ROLE_CODES, Collections.unmodifiableList(roleCodes));
+            }
         }
-        LoginUser loginUser = SecurityFrameworkUtils.getLoginUser();
-        if (loginUser == null || ObjUtil.notEqual(loginUser.getUserType(), UserTypeEnum.ADMIN.getValue())) {
-            return params;
-        }
-        // 3. 用户信息、角色标识：角色只取开启的，按标识排序，结果稳定
-        params.put(LOGIN_USER_ID, loginUser.getId());
-        AdminUserRespDTO user = adminUserApi.getUser(loginUser.getId());
-        if (user != null) {
-            params.put(LOGIN_USERNAME, user.getUsername());
-            params.put(LOGIN_NICKNAME, user.getNickname());
-        }
-        Set<String> roleCodeSet = permissionApi.getEnabledUserRoleCodeList(loginUser.getId());
-        if (CollUtil.isNotEmpty(roleCodeSet)) {
-            List<String> roleCodes = filterList(roleCodeSet, StrUtil::isNotBlank);
-            Collections.sort(roleCodes);
-            params.put(LOGIN_ROLE_CODES, Collections.unmodifiableList(roleCodes));
-        }
+        // 4. AJ-Report Pro 的同义变量：与上面同一来源
+        Object userId = params.get(LOGIN_USER_ID);
+        params.put(PRO_USER_ID, userId == null ? null : userId.toString());
+        params.put(PRO_USERNAME, params.get(LOGIN_USERNAME));
+        params.put(PRO_NICK_NAME, params.get(LOGIN_NICKNAME));
+        params.put(PRO_ROLES, params.get(LOGIN_ROLE_CODES));
         return params;
     }
 

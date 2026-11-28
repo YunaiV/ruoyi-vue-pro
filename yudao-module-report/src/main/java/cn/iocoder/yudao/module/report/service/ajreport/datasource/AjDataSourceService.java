@@ -113,6 +113,16 @@ public interface AjDataSourceService {
     PageResult<JSONObject> query(AjDataSourceDO dataSource, AjDataSourceQuery query);
 
     /**
+     * 校验数据源可以取数，同 {@link #query(AjDataSourceDO, AjDataSourceQuery)} 的第 1 步：类型在 {@link AjDataSourceTypeEnum} 里、
+     * 且在宿主字典中启用，否则抛出业务异常。用于不经过 query 返回结果的路径（如数据集结果缓存命中），保持字典停用类型的语义；
+     * 不校验数据源自身的状态（同 query）
+     *
+     * @param dataSource 数据源
+     * @return 数据源类型
+     */
+    AjDataSourceTypeEnum validateDataSourceQueryable(AjDataSourceDO dataSource);
+
+    /**
      * 按给定的连接配置取数：用于 HTTP 数据集，请求信息在数据集自身，没有已保存的数据源，同源不校验字典
      *
      * @param type   数据源类型

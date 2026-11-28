@@ -54,6 +54,10 @@ public class AjDataSetDefinitionBO {
      */
     private Integer status;
     /**
+     * 结果缓存时长，单位：秒；缺省按 0（不缓存）
+     */
+    private Integer cacheTime;
+    /**
      * 查询参数；缺省按空列表处理，元素不能为 null
      */
     private List<Param> dataSetParams;

@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.report.framework.ajreport.core.excel;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.NumberUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
@@ -64,7 +65,7 @@ import static cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjLuc
  *    为什么不对齐？预览能看到的图片导出后消失（上游跟进 UP-06）
  * 9. 查看设置选了纸张方向时，各工作表写入 A4 页面设置，PDF 按同一方向画，见 {@link #applyPageSetup}
  *    为什么不对齐？源导出没有页面设置，宽表无法按 A4 横向打印（上游跟进 UP-F03）；没选时同源
- * 10. 纯表格（没有公式、图片、图表、富文本）的大表按行流式写出 xlsx（SXSSF，临时文件压缩），延迟生成的动态单元格逐行生成后即释放，
+ * 10. 纯表格（没有公式、图片、图表、富文本）按行流式写出 xlsx（SXSSF，临时文件压缩），延迟生成的动态单元格逐行生成后即释放，
  *    见 {@link #writeXlsxStreaming}；单元格的值、格式、样式、合并、边框、列宽行高的写法与 {@link #toXlsxBytes} 相同
  *    为什么不对齐？源用 XSSFWorkbook 在内存里建整个工作簿，十万行级别的导出内存溢出，并拖垮整个服务（上游 I9AKF7）
  * 11. 导出 xlsx 时，config.rowhidden 里的行写成隐藏行：有内容的行设为隐藏；没有内容的行（空白夹行、最后一个单元格之后的行）只建一个空的隐藏行，
@@ -191,12 +192,15 @@ public final class AjXlsExportUtil {
 
     /**
      * 工作簿模板能否流式写出 xlsx，见类注释的差异 10：没有公式（f）、富文本（ct.s）、插入的图片、图表。
-     * 这些内容需要整本工作簿在内存里（公式重算、富文本字体、图片锚点按行高换算），或流式写出还不支持，仍走 {@link #toXlsxBytes}
+     * 有这些内容的仍走 {@link #toXlsxBytes} 在内存里建整本工作簿，流式写出（已刷盘的行读不回来）做不到：
+     * 1. 公式：缓存值要按整本工作簿重算，引用可指向任意行、其他工作表，见 {@link #evaluateFormulas}
+     * 2. 富文本：流式写出关闭了共享字符串表，内联字符串只能写纯文本，各段的字体会丢失
+     * 3. 图片：锚点按各行的行高换算位置，见 {@link #writeImages}
+     * 4. 图表：数据取写好的（公式计算后的）单元格，见 AjExcelChartUtil#writeCharts
+     * 判断口径与上面各处写出时相同或更宽，有这些内容的模板不会误走流式写出
      *
      * @param sheets 展开前的工作表数组
      */
-    // TODO @AI：方法内注释；
-    // TODO @AI：一些 CollUtil isEmpty 简化判断；其它 git diff 里也检查下；
     public static boolean isStreamable(List<JSONObject> sheets) {
         if (sheets == null) {
             return false;
@@ -205,11 +209,13 @@ public final class AjXlsExportUtil {
             if (sheetObj == null) {
                 continue;
             }
+            // 1. 工作表上插入的图片、图表
             JSONObject images = toJson(sheetObj.get(KEY_IMAGES));
             Object chart = sheetObj.get("chart");
-            if ((images != null && !images.isEmpty()) || (chart instanceof Collection && !((Collection<?>) chart).isEmpty())) {
+            if (CollUtil.isNotEmpty(images) || (chart instanceof Collection && !((Collection<?>) chart).isEmpty())) {
                 return false;
             }
+            // 2. 逐个单元格：公式、富文本
             Object cellData = sheetObj.get(KEY_CELL_DATA);
             if (!(cellData instanceof List)) {
                 continue;
@@ -286,7 +292,7 @@ public final class AjXlsExportUtil {
         JSONObject config = sheetObj.get(KEY_CONFIG) instanceof Map ? sheetObj.getJSONObject(KEY_CONFIG) : null;
         JSONArray borderInfo = config != null && config.get("borderInfo") instanceof List
                 ? new JSONArray((List<Object>) config.get("borderInfo")) : null;
-        JSONObject rowLen = config != null && config.get("rowlen") instanceof Map ? config.getJSONObject("rowlen") : null;
+        Map<Integer, Integer> rowHeights = rowHeights(config);
         TreeSet<Integer> hiddenRows = hiddenRows(sheetObj);
 
         // 2. 单元格按行分组：普通单元格按行号登记（带 celldata 里的序号），延迟生成的按起始行排队
@@ -374,7 +380,7 @@ public final class AjXlsExportUtil {
             }
             // 3.4 行高只设置有内容的行；隐藏行没有内容时只建一个空的隐藏行，同 toXlsxBytes 的 setHiddenRows
             Row written = sheet.getRow(r);
-            setRowHeight(rowLen, written);
+            setRowHeight(written, rowHeights.get(r));
             if (hidden) {
                 (written != null ? written : sheet.createRow(r)).setZeroHeight(true);
             }
@@ -394,7 +400,8 @@ public final class AjXlsExportUtil {
 
     /**
      * 流式写出用：各条边框信息涉及的行范围（只认 cell 的 row_index 与 range 第一个范围的起止行，截到 xlsx 的行范围），按起始行排序；
-     * 不合法、不涉及任何行的边框信息跳过（同 {@link #applyBorders} 跳过并记日志）
+     * 不合法（range 的首尾行、首尾列取不出整数等，同 {@link #applyRangeBorder} 的取值）、不涉及任何行的边框信息在入队前跳过，
+     * 只记一次日志（同 {@link #applyBorders}）
      */
     private static List<BorderRows> borderRows(JSONArray borderInfo) {
         List<BorderRows> rows = new ArrayList<>();
@@ -420,13 +427,16 @@ public final class AjXlsExportUtil {
                     last = rowIndex;
                 } else if ("range".equals(rangeType)) {
                     JSONArray ranges = info.getJSONArray("range");
-                    if (info.getString("borderType") == null || ranges == null || ranges.isEmpty()) {
+                    if (info.getString("borderType") == null || CollUtil.isEmpty(ranges)) {
                         continue;
                     }
                     JSONArray rowList = toJson(ranges.get(0)).getJSONArray("row");
                     first = rowList.getIntValue(0);
                     last = rowList.getIntValue(rowList.size() - 1);
-                    toJson(ranges.get(0)).getJSONArray("column").getIntValue(0); // 列范围不合法时同 applyRangeBorder 跳过
+                    // 首尾列同 applyRangeBorder 先取一次：不合法时在这里跳过、只记一次日志，不在逐行叠加时每行记一次
+                    JSONArray columnList = toJson(ranges.get(0)).getJSONArray("column");
+                    columnList.getIntValue(0);
+                    columnList.getIntValue(columnList.size() - 1);
                 } else {
                     continue;
                 }
@@ -747,14 +757,15 @@ public final class AjXlsExportUtil {
     /**
      * 工作表 config.rowhidden（「行号 -> 0」）里隐藏的行号，升序；行号不合法、超出 xlsx 行范围的忽略
      */
-    // TODO @AI：方法内注释；
     private static TreeSet<Integer> hiddenRows(JSONObject sheetObj) {
+        // 1. 没有 config.rowhidden 时没有隐藏行
         TreeSet<Integer> rows = new TreeSet<>();
         JSONObject config = sheetObj != null && sheetObj.get(KEY_CONFIG) instanceof Map ? sheetObj.getJSONObject(KEY_CONFIG) : null;
         JSONObject rowHidden = config != null ? toJson(config.get(KEY_ROW_HIDDEN)) : null;
         if (rowHidden == null) {
             return rows;
         }
+        // 2. 键是行号（值固定为 0，不看）；不是整数、负数、超出 xlsx 行范围的忽略
         for (String k : rowHidden.keySet()) {
             Integer rowIndex = toInt(k);
             if (rowIndex != null && rowIndex >= 0 && rowIndex <= MAX_ROW_INDEX) {
@@ -1298,42 +1309,41 @@ public final class AjXlsExportUtil {
                 if (slot == null) {
                     continue;
                 }
-                // TODO @AI：b 缩写优化下？叫 boders？
-                Border[] b = slot.spec.borders; // l, r, t, b
+                Border[] borders = slot.spec.borders; // 左、右、上、下，同 applyCellBorder 的 l、r、t、b
                 if ("border-left".equals(borderType) || "border-all".equals(borderType)) {
-                    b[0].set(style, color);
+                    borders[0].set(style, color);
                 }
                 if ("border-right".equals(borderType) || "border-all".equals(borderType)) {
-                    b[1].set(style, color);
+                    borders[1].set(style, color);
                 }
                 if ("border-top".equals(borderType) || "border-all".equals(borderType)) {
-                    b[2].set(style, color);
+                    borders[2].set(style, color);
                 }
                 if ("border-bottom".equals(borderType) || "border-all".equals(borderType)) {
-                    b[3].set(style, color);
+                    borders[3].set(style, color);
                 }
                 if ("border-outside".equals(borderType)) {
                     if (row == firstRow) {
-                        b[2].set(style, color);
+                        borders[2].set(style, color);
                     }
                     if (col == firstCol) {
-                        b[0].set(style, color);
+                        borders[0].set(style, color);
                     }
                     if (row == lastRow) {
-                        b[3].set(style, color);
+                        borders[3].set(style, color);
                     }
                     if (col == lastCol) {
-                        b[1].set(style, color);
+                        borders[1].set(style, color);
                     }
                 }
                 if (("border-horizontal".equals(borderType) || "border-inside".equals(borderType)) && row < lastRow) {
-                    b[3].set(style, color); // 内部横线
+                    borders[3].set(style, color); // 内部横线
                 }
                 if (("border-vertical".equals(borderType) || "border-inside".equals(borderType)) && col < lastCol) {
-                    b[1].set(style, color); // 内部竖线
+                    borders[1].set(style, color); // 内部竖线
                 }
                 if ("border-none".equals(borderType)) {
-                    for (Border border : b) {
+                    for (Border border : borders) {
                         border.style = BorderStyle.NONE;
                     }
                 }
@@ -1433,12 +1443,23 @@ public final class AjXlsExportUtil {
     }
 
     /**
-     * 流式写出用：按行号取 config.rowlen 里的行高并设置
+     * 流式写出用：config.rowlen 按行号归一，口径同 {@link #setColumnAndRow}：键按 toInt 解析（兼容 "0.0"、"00"、"4px" 等旧存法），
+     * 只收正数的行高；同一行号有多个键时取遍历顺序上最后一个有效值，同内存写出逐个设置、后设的覆盖先设的
      */
-    private static void setRowHeight(JSONObject rowLen, Row row) {
-        if (rowLen != null && row != null) {
-            setRowHeight(row, rowLen.get(String.valueOf(row.getRowNum())));
+    private static Map<Integer, Integer> rowHeights(JSONObject config) {
+        Map<Integer, Integer> heights = new HashMap<>();
+        JSONObject rowLen = config != null && config.get("rowlen") instanceof Map ? config.getJSONObject("rowlen") : null;
+        if (rowLen == null) {
+            return heights;
         }
+        for (String k : rowLen.keySet()) {
+            Integer rowIndex = toInt(k);
+            Integer len = toInt(rowLen.get(k));
+            if (rowIndex != null && len != null && len > 0) {
+                heights.put(rowIndex, len);
+            }
+        }
+        return heights;
     }
 
     // ========== 图片 ==========
@@ -1926,29 +1947,29 @@ public final class AjXlsExportUtil {
                 style.setWrapText(spec.wrap);
             }
             // 3. 四条边：左、右、上、下
-            Border[] b = spec.borders;
-            if (b[0].style != null) {
-                style.setBorderLeft(b[0].style);
-                if (b[0].color >= 0) {
-                    style.setLeftBorderColor(color(b[0].color));
+            Border[] borders = spec.borders;
+            if (borders[0].style != null) {
+                style.setBorderLeft(borders[0].style);
+                if (borders[0].color >= 0) {
+                    style.setLeftBorderColor(color(borders[0].color));
                 }
             }
-            if (b[1].style != null) {
-                style.setBorderRight(b[1].style);
-                if (b[1].color >= 0) {
-                    style.setRightBorderColor(color(b[1].color));
+            if (borders[1].style != null) {
+                style.setBorderRight(borders[1].style);
+                if (borders[1].color >= 0) {
+                    style.setRightBorderColor(color(borders[1].color));
                 }
             }
-            if (b[2].style != null) {
-                style.setBorderTop(b[2].style);
-                if (b[2].color >= 0) {
-                    style.setTopBorderColor(color(b[2].color));
+            if (borders[2].style != null) {
+                style.setBorderTop(borders[2].style);
+                if (borders[2].color >= 0) {
+                    style.setTopBorderColor(color(borders[2].color));
                 }
             }
-            if (b[3].style != null) {
-                style.setBorderBottom(b[3].style);
-                if (b[3].color >= 0) {
-                    style.setBottomBorderColor(color(b[3].color));
+            if (borders[3].style != null) {
+                style.setBorderBottom(borders[3].style);
+                if (borders[3].color >= 0) {
+                    style.setBottomBorderColor(color(borders[3].color));
                 }
             }
             return style;

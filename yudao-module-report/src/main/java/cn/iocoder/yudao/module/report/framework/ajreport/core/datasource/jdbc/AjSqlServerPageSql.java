@@ -12,8 +12,12 @@ import com.alibaba.druid.sql.ast.expr.SQLIdentifierExpr;
 import com.alibaba.druid.sql.ast.expr.SQLIntegerExpr;
 import com.alibaba.druid.sql.ast.expr.SQLPropertyExpr;
 import com.alibaba.druid.sql.ast.expr.SQLVariantRefExpr;
+import com.alibaba.druid.sql.ast.statement.SQLDDLStatement;
+import com.alibaba.druid.sql.ast.statement.SQLDeleteStatement;
 import com.alibaba.druid.sql.ast.statement.SQLExprTableSource;
+import com.alibaba.druid.sql.ast.statement.SQLInsertStatement;
 import com.alibaba.druid.sql.ast.statement.SQLJoinTableSource;
+import com.alibaba.druid.sql.ast.statement.SQLMergeStatement;
 import com.alibaba.druid.sql.ast.statement.SQLSelect;
 import com.alibaba.druid.sql.ast.statement.SQLSelectItem;
 import com.alibaba.druid.sql.ast.statement.SQLSelectOrderByItem;
@@ -21,7 +25,9 @@ import com.alibaba.druid.sql.ast.statement.SQLSelectQuery;
 import com.alibaba.druid.sql.ast.statement.SQLSelectQueryBlock;
 import com.alibaba.druid.sql.ast.statement.SQLSelectStatement;
 import com.alibaba.druid.sql.ast.statement.SQLTableSource;
+import com.alibaba.druid.sql.ast.statement.SQLTruncateStatement;
 import com.alibaba.druid.sql.ast.statement.SQLUnionQuery;
+import com.alibaba.druid.sql.ast.statement.SQLUpdateStatement;
 import com.alibaba.druid.sql.dialect.sqlserver.ast.SQLServerSelectQueryBlock;
 import com.alibaba.druid.sql.parser.Lexer;
 import com.alibaba.druid.sql.parser.SQLParserUtils;
@@ -91,6 +97,48 @@ public class AjSqlServerPageSql {
      */
     public static AjSqlServerPageSql parse(String sql) {
         return parse(sql, false);
+    }
+
+    /**
+     * 是否为修改数据或结构的单条语句：INSERT、UPDATE、DELETE、MERGE、TRUNCATE、CREATE / ALTER / DROP 等 DDL，以及 SELECT … INTO 建表
+     *
+     * SQL Server 驱动的 executeQuery 先在库里执行完语句，再报「The statement did not return a result set.」，
+     * 默认自动提交时修改已经生效（上游 I93S4B），调用方据此在执行前拒绝。只认 Druid 能解析的单条语句；
+     * 解析不了、多条语句、EXEC 存储过程等返回 false，照旧交给 WallFilter、数据库
+     *
+     * @param sql 绑定好的 SQL，参数已是 ?
+     * @return 是否修改数据或结构
+     */
+    public static boolean isModify(String sql) {
+        SQLStatement statement;
+        try {
+            statement = SQLUtils.parseSingleStatement(sql, DbType.sqlserver);
+        } catch (RuntimeException ex) { // ParserException 等：语法不支持、多条语句
+            return false;
+        }
+        if (statement instanceof SQLSelectStatement) {
+            return hasInto(((SQLSelectStatement) statement).getSelect().getQuery());
+        }
+        return statement instanceof SQLInsertStatement || statement instanceof SQLUpdateStatement
+                || statement instanceof SQLDeleteStatement || statement instanceof SQLMergeStatement
+                || statement instanceof SQLTruncateStatement || statement instanceof SQLDDLStatement;
+    }
+
+    /**
+     * 查询是否带 INTO（建表）：集合查询（UNION、UNION ALL、EXCEPT、INTERSECT，可嵌套）的 INTO 在 Druid 里留在分支上，逐个分支查
+     */
+    private static boolean hasInto(SQLSelectQuery query) {
+        if (query instanceof SQLSelectQueryBlock) {
+            return ((SQLSelectQueryBlock) query).getInto() != null;
+        }
+        if (query instanceof SQLUnionQuery) {
+            for (SQLSelectQuery relation : ((SQLUnionQuery) query).getRelations()) {
+                if (hasInto(relation)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**

@@ -145,12 +145,58 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
         // 调用
         BoundSql boundSql = AjSqlTemplate.parse(template, PG_URL, values, values, null, serverNames);
 
-        // 断言：PostgreSQL 系的 E'…' 前缀一并换成 NULL；有值时同原约定
-        assertEquals("select * from t where a = NULL and b = NULL and c = E? and d = 'x'||NULL", boundSql.getSql());
+        // 断言：PostgreSQL 系的 E'…' 前缀一并换成 NULL；有值时前缀一并换成 ?
+        assertEquals("select * from t where a = NULL and b = NULL and c = ? and d = 'x'||NULL", boundSql.getSql());
         assertEquals(Collections.singletonList("alice"), AjSqlTemplate.getArgs(boundSql));
         // 断言：E 前缀只认 PostgreSQL 系；MySQL 的 E'…' 不是字符串前缀，原样保留
         assertEquals("select * from t where a = E NULL", AjSqlTemplate.parse("select * from t where a = E'${u}'",
                 MYSQL_URL, values, values, null, serverNames).getSql());
+    }
+
+    @Test
+    public void testParse_postgresEscapeString_boundValue() {
+        // 调用：含参数的 E'…'、e'…' 整段换成一个 ?；不含参数的 E'…' 原样
+        BoundSql boundSql = AjSqlTemplate.parse("select E'it\\'s' as a from t where b = e'${v}' and c like E'%${v}%'",
+                PG_URL, ctx("v", "it's"), null, null);
+
+        // 断言：不留下 E?，绑定值保留原值和整段文字
+        assertEquals("select E'it\\'s' as a from t where b = ? and c like ?", boundSql.getSql());
+        assertEquals(Arrays.asList("it's", "%it's%"), AjSqlTemplate.getArgs(boundSql));
+    }
+
+    @Test
+    public void testParse_postgresEscapeString_skippedAsLiteral() {
+        // 调用：PostgreSQL 系的 E'…'（大小写均可）里反斜杠转义引号、反斜杠；普通字符串里的反斜杠只是文字
+        String template = "select E'it\\'s' as a, e'C:\\\\' as b, 'C:\\' as c, E'\\'' as d from t"
+                + " where id = ${id} and name = '${name}'";
+        for (String url : Arrays.asList(PG_URL, "jdbc:opengauss://h:5432/d", "jdbc:kingbase8://h:54321/d")) {
+            BoundSql boundSql = AjSqlTemplate.parse(template, url, ctx("id", 1, "name", "n"), null, null);
+
+            // 断言：E'…' 整段原样，之后的占位符照常绑定
+            assertEquals("select E'it\\'s' as a, e'C:\\\\' as b, 'C:\\' as c, E'\\'' as d from t where id = ? and name = ?",
+                    boundSql.getSql(), url);
+            assertEquals(Arrays.asList(1, "n"), AjSqlTemplate.getArgs(boundSql), url);
+        }
+
+        // 调用，并断言：前缀须完整，LIKE'C:\' 的 E 属于关键字，字符串仍到 \' 结束
+        BoundSql like = AjSqlTemplate.parse("select * from t where p LIKE'C:\\' and id = ${id}", PG_URL, ctx("id", 1), null, null);
+        assertEquals("select * from t where p LIKE'C:\\' and id = ?", like.getSql());
+        assertEquals(Collections.singletonList(1), AjSqlTemplate.getArgs(like));
+        // 调用，并断言：动态 SQL 同样跳过 E'…'，里面的 --# 只是文字
+        BoundSql dynamic = AjSqlTemplate.parse("--#dynamic\nselect E'--#if \\'' as a from t\n--#if id\nwhere id = ${id}\n--#end",
+                PG_URL, ctx("id", 1), null, null);
+        assertEquals("select E'--#if \\'' as a from t\nwhere id = ?\n", dynamic.getSql());
+        assertEquals(Collections.singletonList(1), AjSqlTemplate.getArgs(dynamic));
+
+        // 调用，并断言：E'…' 含参数时没有反斜杠转义照常绑定；有反斜杠转义时报错（E'\%' 是 %，换成绑定值含义会变）
+        BoundSql escaped = AjSqlTemplate.parse("select * from t where a like E'%${k}%'", PG_URL, ctx("k", "x"), null, null);
+        assertEquals("select * from t where a like ?", escaped.getSql());
+        assertEquals(Collections.singletonList("%x%"), AjSqlTemplate.getArgs(escaped));
+        assertServiceExceptionCode(() -> AjSqlTemplate.parse("select * from t where a like E'\\%${k}'", PG_URL,
+                ctx("k", "x"), null, null), AJ_DATA_SET_SQL_TEMPLATE_INVALID);
+        // 断言：非 PostgreSQL 系没有 E'…'，同原来
+        assertEquals("select * from t where a like E?", AjSqlTemplate.parse("select * from t where a like E'\\%${k}'",
+                "jdbc:oracle:thin:@//127.0.0.1:1521/orcl", ctx("k", "x"), null, null).getSql());
     }
 
     @Test
@@ -789,6 +835,84 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
         assertEquals(body + "\n LIMIT ? OFFSET ?", page.getSql());
         assertEquals(Arrays.asList("A", 9, 8), AjSqlTemplate.getArgs(count));
         assertEquals(Arrays.asList("A", 9, 8, 5L, 10L), AjSqlTemplate.getArgs(page));
+    }
+
+    @Test
+    public void testParse_manyPlaceholders_inListAndPageUnchanged() {
+        // 准备参数：常见批量查询规模的长 SQL，10000 个引号外占位符：in 括号里的唯一元素、单值、
+        // 前面是 bin ( 的单值（in 前紧挨标识符字符不是 in 列表）、in 括号里还有其他元素的单值
+        StringBuilder template = new StringBuilder("select id from t where 1 = 1");
+        StringBuilder expected = new StringBuilder("select id from t where 1 = 1");
+        Map<String, Object> values = new HashMap<>();
+        List<Object> expectedArgs = new ArrayList<>();
+        for (int i = 0; i < 10000; i++) {
+            String name = "p" + i;
+            if (i % 100 == 0) {
+                template.append("\n or id IN ( ${").append(name).append("} )");
+                expected.append("\n or id IN ( ?, ? )");
+                values.put(name, i + ",'" + i + "'");
+                expectedArgs.add((long) i);
+                expectedArgs.add(String.valueOf(i));
+            } else if (i % 3 == 1) {
+                template.append(" or code = ${").append(name).append('}');
+                expected.append(" or code = ?");
+                values.put(name, "c" + i);
+                expectedArgs.add("c" + i);
+            } else if (i % 3 == 2) {
+                template.append(" or bin (${").append(name).append("})");
+                expected.append(" or bin (?)");
+                values.put(name, "1,2");
+                expectedArgs.add("1,2");
+            } else {
+                template.append(" or code in(x, ${").append(name).append("})");
+                expected.append(" or code in(x, ?)");
+                values.put(name, "a,b");
+                expectedArgs.add("a,b");
+            }
+        }
+
+        // 调用：同 AjJdbcManager#query，解析后分页
+        BoundSql boundSql = AjSqlTemplate.parse(template.toString(), PG_URL, values, null, null);
+        BoundSql page = AjSqlTemplate.paginate(boundSql, new PostgreDialect(), 10, 5);
+
+        // 断言：结果同逐个绑定；分页的绑定值追加在模板的绑定值之后
+        assertEquals(expected.toString(), boundSql.getSql());
+        assertEquals(expectedArgs, AjSqlTemplate.getArgs(boundSql));
+        assertEquals(expected + "\n LIMIT ? OFFSET ?", page.getSql());
+        List<Object> pageArgs = new ArrayList<>(expectedArgs);
+        pageArgs.addAll(Arrays.asList(5L, 10L));
+        assertEquals(pageArgs, AjSqlTemplate.getArgs(page));
+    }
+
+    @Test
+    public void testParse_dynamic_manyInListsDecidedAfterExpansion() {
+        // 准备参数：动态 SQL 里 2000 处待定的 in 列表，交替为括号里的唯一元素、括号里另有元素
+        StringBuilder template = new StringBuilder("--#dynamic\nselect id from t where 1 = 1");
+        StringBuilder expected = new StringBuilder("select id from t where 1 = 1");
+        Map<String, Object> values = new HashMap<>();
+        List<Object> expectedArgs = new ArrayList<>();
+        for (int i = 0; i < 2000; i++) {
+            String name = "p" + i;
+            values.put(name, i + "," + (i + 1));
+            template.append("\nor id in (\n--#if ").append(name).append("\n${").append(name).append("}\n--#end\n");
+            if (i % 2 == 0) {
+                template.append(')');
+                expected.append("\nor id in (\n?, ?\n)");
+                expectedArgs.add((long) i);
+                expectedArgs.add((long) (i + 1));
+            } else {
+                template.append(", 0)");
+                expected.append("\nor id in (\n?\n, 0)");
+                expectedArgs.add(i + "," + (i + 1));
+            }
+        }
+
+        // 调用
+        BoundSql boundSql = AjSqlTemplate.parse(template.toString(), MYSQL_URL, values, values, null);
+
+        // 断言：每处按展开后的 SQL 判断，标记与绑定值一一对应
+        assertEquals(expected.toString(), boundSql.getSql());
+        assertEquals(expectedArgs, AjSqlTemplate.getArgs(boundSql));
     }
 
     // ========== 绑定、包装 ==========

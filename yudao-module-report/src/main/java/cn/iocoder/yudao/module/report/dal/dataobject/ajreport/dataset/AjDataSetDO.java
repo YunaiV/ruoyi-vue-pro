@@ -72,6 +72,12 @@ public class AjDataSetDO extends BaseDO {
      */
     private Integer status;
     /**
+     * 结果缓存时长，单位：秒；0 表示不缓存（默认）
+     *
+     * 对应 AJ-Report Pro 的 cache_time（Pro 只有字段、取数链没有使用）。生效范围见 AjDataSetResultCache
+     */
+    private Integer cacheTime;
+    /**
      * 版本号，乐观锁
      */
     @Version

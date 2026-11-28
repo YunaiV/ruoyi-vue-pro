@@ -29,6 +29,7 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_DATA_SE
  * 兼容 AJ 原版模板的写法（P2.T3.C01：旧模板的参数写法照常可用），按占位符所在的位置决定怎么绑定：
  * 1. 单引号字符串里：整个字符串换成一个 ?，绑定值是替换后的字符串内容，例如 '${startTime}'、'%${name}%'；
  *    参数缺失或为 null 时同源拼入文本 "null"；MySQL 系的字符串含参数时，除 \% \_ 外不能有反斜杠转义（转义后的含义无法等价换成绑定值）。
+ *    PostgreSQL 系的 E'…'（前缀前面不是标识符的字符）同样按反斜杠转义识别字符串的结束，含参数时不能有反斜杠转义；其余字符串反斜杠只是文字。
  *    例外：调用方指定的服务端参数（登录用户变量），字符串只由它一个占位符组成且值为 null 时，整个字符串写成 NULL 关键字，
  *    比较不成立，不会匹配到值恰好是文本 "null" 的行；与其他文字写在同一个字符串里时仍拼入文本 "null"。
  *    写成 NULL 时字符串的前缀 N（如 N'${loginUsername}'）、PostgreSQL 系的 E 一并换掉
@@ -64,8 +65,13 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_DATA_SE
  *      不能写 ${} 占位符（驱动不把其中的 ? 当参数），报错。没有开启动态 SQL 时美元引用按原来的规则扫描
  *    - 不论参数值如何，每个分支、循环体都至少解析一遍（不成立的分支、空列表的循环体解析后丢弃），没有闭合等错误不随参数值时有时无；
  *      丢弃的内容只检查结构：里面的 --#if 不判断条件、循环只解析一遍，引号内外的占位符都不取值、不展开 SQL 片段
- *    为什么不用 MyBatis 动态 SQL 的 if、foreach 标签？它的 OGNL 表达式能调用任意静态方法，等同脚本；SQL 写进 XML 后小于号要转义；
- *    它的 ${} 是文本替换，与这里的绑定规则冲突。这里只需要「有值」判断和列表重复，用注释指令保持 SQL 原样可编辑
+ *    为什么不直接用 MyBatis 的 XMLLanguageDriver？它的 OGNL 表达式能调用任意静态方法，等同脚本；它的 ${} 是文本替换，
+ *    与这里的绑定规则冲突。注释指令保持 SQL 原样可编辑；需要兼容 AJ-Report Pro 模板的标签写法时见 8
+ * 8. MyBatis 动态标签（AF.35，兼容 AJ-Report Pro 的 SQL 模板）：模板以 &lt;script&gt; 开头，或在 SQL 的字符串、带引号的标识符、注释、
+ *    PostgreSQL 系的美元引用之外含 if、where、trim、choose、foreach、bind 的完整标签、#{参数名} 时，先由 {@link AjSqlXmlTemplate} 按受限表达式展开（不用 XML 解析器、
+ *    不用 OGNL），再按 1～7 绑定；#{参数} 按服务端参数原样绑定，${参数} 仍是这里的绑定规则，SQL 片段仍只来自校验脚本，
+ *    片段里的文本不再按标签展开。展开生成的内部占位符（# 开头）的值单独存放，只在模板的占位符处取用：不是 SQL 片段、
+ *    不与同名的调用方参数互相覆盖，SQL 片段、--# 指令里同名的引用仍取调用方参数
  *
  * 与源的差异：源把参数值直接文本替换进 SQL，参数值可以改变语句结构（SQL 注入）；这里参数值不再拼进语句，
  * 也不再解析参数值里的 ${}。引号外的表名、列名、函数名等结构位置不能再由参数值决定，需要时用 3 的 SQL 片段；
@@ -91,14 +97,6 @@ public class AjSqlTemplate {
      * 按数字绑定的取值：十进制整数或小数，不认指数、十六进制
      */
     private static final Pattern NUMBER_PATTERN = Pattern.compile("[+-]?[0-9]+(?:\\.[0-9]+)?");
-    /**
-     * in 列表的开头：占位符前面是 in (
-     */
-    private static final Pattern IN_LIST_PREFIX = Pattern.compile("(?:^|[^\\w$])in\\s*\\(\\s*$", Pattern.CASE_INSENSITIVE);
-    /**
-     * in 列表的结尾：占位符后面是 )
-     */
-    private static final Pattern IN_LIST_SUFFIX = Pattern.compile("^\\s*\\)");
 
     /**
      * 动态 SQL 的开关：第一行（前面可以有空白）只写 --#dynamic，见类注释的 7
@@ -158,6 +156,14 @@ public class AjSqlTemplate {
      */
     private final Set<String> serverNames;
     /**
+     * MyBatis 动态标签展开生成的内部占位符的值，见类注释的 8：与 {@link #values} 分开存放，只在 SQL 模板本身的占位符处取用
+     */
+    private final Map<String, Object> internalValues;
+    /**
+     * 按服务端参数原样绑定的内部占位符，见 {@link #internalValues}
+     */
+    private final Set<String> internalServerNames;
+    /**
      * 是否动态 SQL：模板第一行写了 --#dynamic，见类注释的 7
      */
     private final boolean dynamic;
@@ -177,16 +183,18 @@ public class AjSqlTemplate {
     private final List<Object> args = new ArrayList<>();
 
     private AjSqlTemplate(String jdbcUrl, Map<String, Object> values, Map<String, Object> rawValues, Set<String> fragmentNames,
-                          Set<String> serverNames, boolean dynamic) {
+                          Set<String> serverNames, boolean dynamic, Map<String, Object> internalValues,
+                          Set<String> internalServerNames) {
         String url = StrUtil.trim(jdbcUrl);
         this.dynamic = dynamic;
-        this.mysql = StrUtil.startWithAnyIgnoreCase(url, "jdbc:mysql:", "jdbc:mariadb:");
-        this.postgresql = StrUtil.startWithAnyIgnoreCase(url, "jdbc:postgresql:", "jdbc:opengauss:", "jdbc:kingbase8:",
-                "jdbc:highgo:", "jdbc:gaussdb:");
-        this.sqlServer = StrUtil.startWithAnyIgnoreCase(url, "jdbc:sqlserver:", "jdbc:jtds:sqlserver:");
+        this.mysql = isMysql(url);
+        this.postgresql = isPostgresql(url);
+        this.sqlServer = isSqlServer(url);
         this.values = values == null ? Collections.emptyMap() : values;
         this.fragmentNames = fragmentNames == null ? Collections.emptySet() : fragmentNames;
         this.serverNames = serverNames == null ? Collections.emptySet() : serverNames;
+        this.internalValues = internalValues;
+        this.internalServerNames = internalServerNames;
         this.fragmentValues = new HashMap<>(this.values);
         for (String name : this.fragmentNames) {
             this.fragmentValues.put(name, rawValues == null ? null : rawValues.get(name));
@@ -216,20 +224,161 @@ public class AjSqlTemplate {
      */
     public static BoundSql parse(String template, String jdbcUrl, Map<String, Object> values,
                                  Map<String, Object> rawValues, Set<String> fragmentNames, Set<String> serverNames) {
-        // 第一行是 --#dynamic 时按动态 SQL 解析，从它的下一行开始；否则同原来整段解析
+        // 含 MyBatis 动态标签、#{参数} 时先展开（见类注释的 8），得到只含 ${占位符} 的 SQL 和内部占位符的值；否则原样
         String text = StrUtil.nullToEmpty(template);
+        Map<String, Object> internalValues = Collections.emptyMap();
+        Set<String> internalServerNames = Collections.emptySet();
+        if (AjSqlXmlTemplate.isXmlTemplate(text, jdbcUrl)) {
+            AjSqlXmlTemplate.Result xml = AjSqlXmlTemplate.expand(text, jdbcUrl, values, serverNames);
+            text = xml.getSql();
+            internalValues = xml.getInternalValues();
+            internalServerNames = xml.getInternalServerNames();
+        }
+        // 第一行是 --#dynamic 时按动态 SQL 解析，从它的下一行开始；否则同原来整段解析
         Matcher header = DYNAMIC_HEADER.matcher(text);
         boolean dynamic = header.lookingAt();
         if (dynamic && text.indexOf(IN_LIST_MARK) >= 0) { // 标记字符用于待定的 in 列表，见 resolveInLists
             throw exception(AJ_DATA_SET_SQL_TEMPLATE_INVALID, "动态 SQL 里不能有 NUL 字符");
         }
-        AjSqlTemplate parser = new AjSqlTemplate(jdbcUrl, values, rawValues, fragmentNames, serverNames, dynamic);
+        AjSqlTemplate parser = new AjSqlTemplate(jdbcUrl, values, rawValues, fragmentNames, serverNames, dynamic,
+                internalValues, internalServerNames);
         Directive unmatched = parser.append(text, dynamic ? header.end() : 0, true);
         if (unmatched != null) { // 顶层出现 --#elseif、--#else、--#end：前面没有对应的 --#if、--#for
             throw exception(AJ_DATA_SET_SQL_DYNAMIC_INVALID, DIRECTIVE_PREFIX + unmatched.keyword + " 前面没有对应的 --#if 或 --#for");
         }
         parser.resolveInLists();
         return parser.build(parser.sql.toString());
+    }
+
+    /**
+     * 是否 MySQL 系（MySQL、MariaDB）的 JDBC URL：双引号是字符串、反斜杠是转义符、# 开始注释
+     */
+    static boolean isMysql(String jdbcUrl) {
+        return StrUtil.startWithAnyIgnoreCase(StrUtil.trim(jdbcUrl), "jdbc:mysql:", "jdbc:mariadb:");
+    }
+
+    /**
+     * 是否 PostgreSQL 系（PostgreSQL、openGauss、人大金仓、瀚高、GaussDB 原生驱动）的 JDBC URL，见类注释的 6
+     */
+    static boolean isPostgresql(String jdbcUrl) {
+        return StrUtil.startWithAnyIgnoreCase(StrUtil.trim(jdbcUrl), "jdbc:postgresql:", "jdbc:opengauss:", "jdbc:kingbase8:",
+                "jdbc:highgo:", "jdbc:gaussdb:");
+    }
+
+    /**
+     * 是否 SQL Server（微软驱动、jTDS）的 JDBC URL：单独的 CR 也结束 -- 行注释
+     */
+    static boolean isSqlServer(String jdbcUrl) {
+        return StrUtil.startWithAnyIgnoreCase(StrUtil.trim(jdbcUrl), "jdbc:sqlserver:", "jdbc:jtds:sqlserver:");
+    }
+
+    /**
+     * 从 start 开始的字符串、带引号的标识符或注释的结束位置，供 {@link AjSqlXmlTemplate} 区分 SQL 可执行结构与其中的文字。
+     * 边界同 {@link #append}：单引号字符串（两个引号转义一个；MySQL 系、PostgreSQL 系的 E'…' 另认反斜杠转义；
+     * 里面的 ${…} 整体跳过，同 appendString）、
+     * MySQL 系的双引号字符串、其他数据库的双引号标识符、反引号标识符、-- 行注释（SQL Server 单独的 CR 也结束）、
+     * MySQL 系的 # 注释、块注释。另认 SQL Server 的 [标识符]（]] 转义一个 ]），PostgreSQL 系的美元引用 $$…$$、$tag$…$tag$
+     * （同动态 SQL 的 {@link #dollarTag}；这里的绑定只在动态 SQL 里区分美元引用，其余两种只在识别动态标签时跳过）
+     *
+     * @return 结束后的位置（没有闭合时为末尾）；start 处不是字符串、标识符、注释时返回 -1
+     */
+    static int skipQuotedOrComment(String text, int start, boolean mysql, boolean sqlServer, boolean postgresql) {
+        char c = text.charAt(start);
+        if (c == '$' && postgresql) {
+            String tag = dollarTag(text, start);
+            if (tag != null) {
+                return dollarQuotedEnd(text, start, tag);
+            }
+        }
+        if (c == '\'' || (c == '"' && mysql)) {
+            return stringEnd(text, start, mysql || isEscapeString(text, start, postgresql));
+        }
+        if (c == '"' || c == '`') {
+            return identifierEnd(text, start, c);
+        }
+        if (c == '[' && sqlServer) {
+            return identifierEnd(text, start, ']');
+        }
+        if (c == '-' && text.startsWith("--", start)) {
+            return sqlServer ? lineCommentEnd(text, start) : commentEnd(text, start, "\n", 1);
+        }
+        if (c == '#' && mysql) {
+            return commentEnd(text, start, "\n", 1);
+        }
+        if (c == '/' && text.startsWith("/*", start)) {
+            return commentEnd(text, start, "*/", 2);
+        }
+        return -1;
+    }
+
+    /**
+     * 字符串的结束位置，同 {@link #appendString} 的扫描：两个引号转义一个，${…} 整体跳过；没有闭合时为末尾
+     *
+     * @param backslash 反斜杠是否转义下一个字符：MySQL 系的字符串、PostgreSQL 系的 E'…'（见 {@link #isEscapeString}）
+     */
+    private static int stringEnd(String text, int start, boolean backslash) {
+        char quote = text.charAt(start);
+        int i = start + 1;
+        while (i < text.length()) {
+            char c = text.charAt(i);
+            if (c == quote) {
+                if (i + 1 < text.length() && text.charAt(i + 1) == quote) {
+                    i += 2;
+                    continue;
+                }
+                return i + 1;
+            }
+            if (c == '\\' && backslash && i + 1 < text.length()) {
+                i += 2;
+                continue;
+            }
+            if (text.startsWith(PLACEHOLDER_PREFIX, i)) {
+                int end = text.indexOf(PLACEHOLDER_SUFFIX, i + PLACEHOLDER_PREFIX.length());
+                if (end >= 0) {
+                    i = end + 1;
+                    continue;
+                }
+            }
+            i++;
+        }
+        return text.length();
+    }
+
+    /**
+     * 带引号的标识符的结束位置：到结束引号（含）为止，两个结束引号转义一个（如 "a""b"、[a]]b]）；没有时为末尾
+     */
+    private static int identifierEnd(String text, int start, char closeQuote) {
+        int i = start + 1;
+        while (true) {
+            int end = text.indexOf(closeQuote, i);
+            if (end < 0) {
+                return text.length();
+            }
+            if (end + 1 < text.length() && text.charAt(end + 1) == closeQuote) {
+                i = end + 2;
+                continue;
+            }
+            return end + 1;
+        }
+    }
+
+    /**
+     * 注释的结束位置：到结束标记（含）为止，没有时为末尾
+     */
+    private static int commentEnd(String text, int start, String endMark, int startLength) {
+        int end = text.indexOf(endMark, start + startLength);
+        return end < 0 ? text.length() : end + endMark.length();
+    }
+
+    /**
+     * SQL Server 的 -- 行注释的结束位置：到 CR 或 LF（含）为止，没有换行时为末尾
+     */
+    private static int lineCommentEnd(String text, int start) {
+        int stop = start + 2;
+        while (stop < text.length() && text.charAt(stop) != '\r' && text.charAt(stop) != '\n') {
+            stop++;
+        }
+        return Math.min(stop + 1, text.length());
     }
 
     /**
@@ -367,7 +516,7 @@ public class AjSqlTemplate {
             } else if (text.startsWith(PLACEHOLDER_PREFIX, i)) { // 引号外的占位符
                 int end = placeholderEnd(text, i);
                 String name = text.substring(i + 2, end);
-                appendBare(name, topLevel, text.substring(end + 1));
+                appendBare(name, topLevel, text, end + 1);
                 i = end + 1;
             } else {
                 sql.append(c);
@@ -404,14 +553,21 @@ public class AjSqlTemplate {
      * @return 美元引用结束后的位置
      */
     private int appendDollarQuoted(String text, int start, String tag) {
-        int end = text.indexOf(tag, start + tag.length());
-        int stop = end < 0 ? text.length() : end + tag.length();
+        int stop = dollarQuotedEnd(text, start, tag);
         String quoted = text.substring(start, stop);
         if (quoted.contains(PLACEHOLDER_PREFIX)) {
             throw exception(AJ_DATA_SET_SQL_TEMPLATE_INVALID, "美元引用 " + tag + " 里的参数不能绑定，请写在美元引用之外");
         }
         sql.append(quoted);
         return stop;
+    }
+
+    /**
+     * 美元引用的结束位置：到同样的结束标记（含）为止，没有时为末尾
+     */
+    private static int dollarQuotedEnd(String text, int start, String tag) {
+        int end = text.indexOf(tag, start + tag.length());
+        return end < 0 ? text.length() : end + tag.length();
     }
 
     /**
@@ -583,6 +739,27 @@ public class AjSqlTemplate {
     }
 
     /**
+     * 是否 MyBatis 动态标签展开生成的内部占位符（见类注释的 8）：只认 SQL 模板本身，SQL 片段里同名的占位符仍是调用方参数
+     */
+    private boolean isInternalName(String name, boolean topLevel) {
+        return topLevel && internalValues.containsKey(name);
+    }
+
+    /**
+     * 占位符的值：内部占位符取 {@link #internalValues}，其余同 {@link #valueOf}
+     */
+    private Object placeholderValue(String name, boolean topLevel) {
+        return isInternalName(name, topLevel) ? internalValues.get(name) : valueOf(name, topLevel);
+    }
+
+    /**
+     * 占位符是否按服务端参数绑定：内部占位符按 {@link #internalServerNames}，其余同 {@link #isServerName}
+     */
+    private boolean isServerPlaceholder(String name, boolean topLevel) {
+        return isInternalName(name, topLevel) ? internalServerNames.contains(name) : isServerName(name, topLevel);
+    }
+
+    /**
      * 是否有值：不为 null、不是空白字符串、不是空集合或空数组；0、false 算有值。
      * 循环项是带引号的字符串（{@link StringLiteral}）时按引号里的内容判断，'' 没有值
      */
@@ -648,7 +825,9 @@ public class AjSqlTemplate {
         if (!dynamic) {
             return;
         }
+        // 一遍拼出替换后的 SQL：标记之后的判断看原 SQL，后面尚未替换的标记同原来仍是标记字符
         List<Object> resolved = new ArrayList<>(args.size());
+        StringBuilder result = null;
         int from = 0;
         for (Object arg : args) {
             if (!(arg instanceof InListCandidate)) {
@@ -657,10 +836,18 @@ public class AjSqlTemplate {
             }
             InListCandidate candidate = (InListCandidate) arg;
             int mark = sql.indexOf(String.valueOf(IN_LIST_MARK), from);
-            boolean inList = IN_LIST_SUFFIX.matcher(sql.subSequence(mark + 1, sql.length())).find();
-            String text = listText(inList ? candidate.items : Collections.singletonList(candidate.value), resolved);
-            sql.replace(mark, mark + 1, text);
-            from = mark + text.length();
+            boolean inList = isInListSuffix(sql, mark + 1);
+            if (result == null) {
+                result = new StringBuilder(sql.length());
+            }
+            result.append(sql, from, mark)
+                    .append(listText(inList ? candidate.items : Collections.singletonList(candidate.value), resolved));
+            from = mark + 1;
+        }
+        if (result != null) {
+            result.append(sql, from, sql.length());
+            sql.setLength(0);
+            sql.append(result);
         }
         args.clear();
         args.addAll(resolved);
@@ -739,11 +926,7 @@ public class AjSqlTemplate {
      * @return 注释结束后的位置
      */
     private int appendLineComment(String text, int start) {
-        int stop = start + 2;
-        while (stop < text.length() && text.charAt(stop) != '\r' && text.charAt(stop) != '\n') {
-            stop++;
-        }
-        stop = Math.min(stop + 1, text.length());
+        int stop = lineCommentEnd(text, start);
         sql.append(text, start, stop);
         return stop;
     }
@@ -755,8 +938,7 @@ public class AjSqlTemplate {
      * @return 注释结束后的位置
      */
     private int appendComment(String text, int start, String endMark, int startLength) {
-        int end = text.indexOf(endMark, start + startLength);
-        int stop = end < 0 ? text.length() : end + endMark.length();
+        int stop = commentEnd(text, start, endMark, startLength);
         sql.append(text, start, stop);
         return stop;
     }
@@ -783,6 +965,9 @@ public class AjSqlTemplate {
      */
     private int appendString(String text, int start, boolean topLevel) {
         char quote = text.charAt(start);
+        // PostgreSQL 系的 E'…'：反斜杠转义下一个字符，同 MySQL 系的字符串
+        boolean escapeString = isEscapeString(text, start, postgresql);
+        boolean backslash = mysql || escapeString;
         StringBuilder content = new StringBuilder();
         boolean hasPlaceholder = false;
         boolean backslashEscape = false;
@@ -801,10 +986,11 @@ public class AjSqlTemplate {
                 }
                 // 字符串结束
                 if (hasPlaceholder && backslashEscape) {
-                    throw exception(AJ_DATA_SET_SQL_TEMPLATE_INVALID, "含参数的字符串里不能有 \\% \\_ 以外的反斜杠转义");
+                    throw exception(AJ_DATA_SET_SQL_TEMPLATE_INVALID, escapeString ? "含参数的 E'…' 字符串里不能有反斜杠转义"
+                            : "含参数的字符串里不能有 \\% \\_ 以外的反斜杠转义");
                 }
-                if (hasPlaceholder && !otherText && !discarding && isServerName(soleName, topLevel)
-                        && valueOf(soleName, topLevel) == null) {
+                if (hasPlaceholder && !otherText && !discarding && isServerPlaceholder(soleName, topLevel)
+                        && placeholderValue(soleName, topLevel) == null) {
                     // 服务端参数为 null：见类注释的 1。字符串的前缀一并换成 NULL，不留下 NNULL、ENULL；
                     // 与前后的关键字、列名之间补空格，如 then'${loginUsername}' 不写成 thenNULL
                     if (isStringPrefix(text, start)) {
@@ -818,6 +1004,9 @@ public class AjSqlTemplate {
                         sql.append(' ');
                     }
                 } else if (hasPlaceholder) {
+                    if (escapeString) { // E'…' 的 E 前缀一并去掉，不留下数据库无法执行的 E?
+                        sql.setLength(sql.length() - 1);
+                    }
                     sql.append('?');
                     args.add(new StringLiteral(content.toString()));
                 } else {
@@ -825,10 +1014,11 @@ public class AjSqlTemplate {
                 }
                 return i + 1;
             }
-            if (c == '\\' && mysql && i + 1 < text.length()) { // MySQL 的反斜杠转义
+            if (c == '\\' && backslash && i + 1 < text.length()) { // MySQL、PostgreSQL E'…' 的反斜杠转义
                 char next = text.charAt(i + 1);
-                // \% \_ 在 MySQL 里保留反斜杠，绑定值同样保留；其余转义换成绑定值时含义会变，含参数时报错
-                backslashEscape |= next != '%' && next != '_';
+                // \% \_ 在 MySQL 里保留反斜杠，绑定值同样保留；其余转义换成绑定值时含义会变，含参数时报错。
+                // E'…' 的任何反斜杠转义都会被数据库处理（E'\%' 是 %），含参数时都报错
+                backslashEscape |= escapeString || (next != '%' && next != '_');
                 content.append(c).append(next);
                 otherText = true;
                 i += 2;
@@ -838,7 +1028,7 @@ public class AjSqlTemplate {
                 int end = placeholderEnd(text, i);
                 String name = text.substring(i + 2, end);
                 if (!discarding) { // 动态 SQL 不保留的内容：结果会丢弃，只检查占位符闭合，不取值
-                    content.append(valueOf(name, topLevel)); // 同源：null 拼入 "null"
+                    content.append(placeholderValue(name, topLevel)); // 同源：null 拼入 "null"
                 }
                 otherText |= hasPlaceholder; // 第二个占位符
                 soleName = name;
@@ -865,17 +1055,28 @@ public class AjSqlTemplate {
      * @param quoteIndex 字符串开始的引号的下标
      */
     private boolean isStringPrefix(String text, int quoteIndex) {
-        if (quoteIndex == 0 || text.charAt(quoteIndex) != '\'') {
+        return hasStringPrefix(text, quoteIndex, 'N') || isEscapeString(text, quoteIndex, postgresql);
+    }
+
+    /**
+     * 是否 PostgreSQL 系的转义字符串 E'…'（大小写均可）：里面的反斜杠转义下一个字符（如 E'it\'s'），
+     * 同 standard_conforming_strings 下 PostgreSQL 的词法。前缀前面不能是标识符的字符，如 LIKE'C:\' 的 E 不是前缀
+     *
+     * @param quoteIndex 字符串开始的引号的下标
+     */
+    private static boolean isEscapeString(String text, int quoteIndex, boolean postgresql) {
+        return postgresql && hasStringPrefix(text, quoteIndex, 'E');
+    }
+
+    /**
+     * 单引号前是否紧挨着完整的字符串前缀 prefix（大小写均可）：前缀前面是开头或不是标识符的字符
+     */
+    private static boolean hasStringPrefix(String text, int quoteIndex, char prefix) {
+        if (quoteIndex == 0 || text.charAt(quoteIndex) != '\''
+                || Character.toUpperCase(text.charAt(quoteIndex - 1)) != prefix) {
             return false;
         }
-        char prefix = Character.toUpperCase(text.charAt(quoteIndex - 1));
-        if (prefix != 'N' && !(prefix == 'E' && postgresql)) {
-            return false;
-        }
-        if (quoteIndex == 1) {
-            return true;
-        }
-        return !isIdentifierChar(text.charAt(quoteIndex - 2));
+        return quoteIndex == 1 || !isIdentifierChar(text.charAt(quoteIndex - 2));
     }
 
     private static boolean isIdentifierChar(char c) {
@@ -886,9 +1087,7 @@ public class AjSqlTemplate {
      * 标识符：原样追加；含占位符时报错，标识符位置不能绑定参数值
      */
     private int appendIdentifier(String text, int start) {
-        char quote = text.charAt(start);
-        int end = text.indexOf(quote, start + 1);
-        int stop = end < 0 ? text.length() : end + 1;
+        int stop = identifierEnd(text, start, text.charAt(start));
         String identifier = text.substring(start, stop);
         if (identifier.contains(PLACEHOLDER_PREFIX)) {
             throw exception(AJ_DATA_SET_SQL_TEMPLATE_INVALID, "标识符 " + identifier + " 里的参数不能绑定，表名、列名不能由参数值决定");
@@ -900,26 +1099,29 @@ public class AjSqlTemplate {
     /**
      * 引号外的占位符：SQL 片段、列表或单个值，见类注释的 2、3
      *
-     * @param after 占位符后面的文本，用于判断 in 列表
+     * @param text  占位符所在的 SQL 模板或片段
+     * @param after 占位符之后的位置，用于判断 in 列表；按位置判断，不复制之后的文本（长 SQL 的每个占位符都复制会重复分配）
      */
-    private void appendBare(String name, boolean topLevel, String after) {
+    private void appendBare(String name, boolean topLevel, String text, int after) {
         // 0. 动态 SQL 不保留的内容：结果会丢弃，不取值、不展开片段
         if (discarding) {
             return;
         }
-        // 1. SQL 片段：作者声明、脚本返回的文本作为语句结构，片段里的占位符再按值绑定
-        if (topLevel && !loopItems.containsKey(name) && fragmentNames.contains(name)) { // 循环变量不是片段
+        // 1. SQL 片段：作者声明、脚本返回的文本作为语句结构，片段里的占位符再按值绑定。
+        // 循环变量、动态标签的内部占位符不是片段：即使与声明为 sql 的参数同名，也只按值绑定
+        boolean internal = isInternalName(name, topLevel);
+        if (topLevel && !internal && !loopItems.containsKey(name) && fragmentNames.contains(name)) {
             Object fragment = values.get(name);
-            String text = fragment == null ? "" : fragment.toString();
-            if (dynamic && text.indexOf(IN_LIST_MARK) >= 0) { // 标记字符用于待定的 in 列表，见 resolveInLists
+            String fragmentText = fragment == null ? "" : fragment.toString();
+            if (dynamic && fragmentText.indexOf(IN_LIST_MARK) >= 0) { // 标记字符用于待定的 in 列表，见 resolveInLists
                 throw exception(AJ_DATA_SET_SQL_TEMPLATE_INVALID, "SQL 片段里不能有 NUL 字符");
             }
-            append(text, 0, false);
+            append(fragmentText, 0, false);
             return;
         }
-        Object value = valueOf(name, topLevel);
+        Object value = placeholderValue(name, topLevel);
         // 服务端参数（登录用户变量）原样绑定，见类注释的 2；循环变量按所循环的列表
-        boolean server = isServerName(name, topLevel);
+        boolean server = isServerPlaceholder(name, topLevel);
         // 2. 集合、数组：展开成多个值
         if (value instanceof Collection || ArrayUtil.isArray(value)) {
             List<Object> items = new ArrayList<>();
@@ -930,12 +1132,12 @@ public class AjSqlTemplate {
             return;
         }
         // 3. in (${ids}) 的唯一元素：字符串按逗号拆分。动态 SQL 里后面先遇到指令时待定，整段解析完再判断，见 resolveInLists
-        if (!server && value instanceof CharSequence && IN_LIST_PREFIX.matcher(sql).find()) {
+        if (!server && value instanceof CharSequence && isInListPrefix(sql)) {
             List<Object> items = new ArrayList<>();
             for (Object item : splitList(value.toString())) {
                 items.add(item instanceof StringLiteral ? item : toBareValue(item));
             }
-            if (IN_LIST_SUFFIX.matcher(after).find()) {
+            if (isInListSuffix(text, after)) {
                 appendList(items);
                 return;
             }
@@ -951,6 +1153,55 @@ public class AjSqlTemplate {
             return;
         }
         appendValue(server ? toServerValue(value) : toBareValue(value));
+    }
+
+    /**
+     * in 列表的开头：已追加的 SQL 以 in ( 结尾（in 不区分大小写，前面不是标识符的字符，括号前后可有空白）。
+     * 从末尾往前扫描，不随 SQL 变长而重新扫描整段
+     */
+    private static boolean isInListPrefix(CharSequence sql) {
+        int i = skipSpaceBackward(sql, sql.length());
+        if (i == 0 || sql.charAt(i - 1) != '(') {
+            return false;
+        }
+        i = skipSpaceBackward(sql, i - 1);
+        char in1 = i < 2 ? 0 : sql.charAt(i - 2);
+        char in2 = i < 2 ? 0 : sql.charAt(i - 1);
+        if ((in1 != 'i' && in1 != 'I') || (in2 != 'n' && in2 != 'N')) {
+            return false;
+        }
+        if (i == 2) {
+            return true;
+        }
+        char before = sql.charAt(i - 3);
+        return !(before == '$' || before == '_' || (before < 128 && Character.isLetterOrDigit(before)));
+    }
+
+    /**
+     * in 列表的结尾：from 开始（可有空白）是 )
+     */
+    private static boolean isInListSuffix(CharSequence text, int from) {
+        int i = from;
+        while (i < text.length() && isSpace(text.charAt(i))) {
+            i++;
+        }
+        return i < text.length() && text.charAt(i) == ')';
+    }
+
+    // TODO @AI：方法注释；
+    private static int skipSpaceBackward(CharSequence text, int end) {
+        int i = end;
+        while (i > 0 && isSpace(text.charAt(i - 1))) {
+            i--;
+        }
+        return i;
+    }
+
+    /**
+     * 空白：空格、制表符、换行等 ASCII 空白（同正则的 \s）
+     */
+    private static boolean isSpace(char c) {
+        return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '\u000B';
     }
 
     /**

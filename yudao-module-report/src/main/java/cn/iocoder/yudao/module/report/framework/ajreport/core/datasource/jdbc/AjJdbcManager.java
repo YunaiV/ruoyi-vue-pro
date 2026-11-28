@@ -13,6 +13,8 @@ import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.AjDataS
 import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.AjDataSourceQuery;
 import com.alibaba.druid.filter.Filter;
 import com.alibaba.druid.filter.stat.StatFilter;
+import com.alibaba.druid.pool.DataSourceClosedException;
+import com.alibaba.druid.pool.DataSourceDisableException;
 import com.alibaba.druid.pool.DruidDataSource;
 import com.alibaba.druid.pool.GetConnectionTimeoutException;
 import com.alibaba.druid.wall.WallFilter;
@@ -22,8 +24,8 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.dialects.Oracle12cD
 import com.baomidou.mybatisplus.extension.plugins.pagination.dialects.PostgreDialect;
 import com.baomidou.mybatisplus.extension.plugins.pagination.dialects.SQLServerDialect;
 import jakarta.annotation.PreDestroy;
-import lombok.AllArgsConstructor;
 import lombok.Getter;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.ibatis.mapping.BoundSql;
 import org.springframework.stereotype.Component;
@@ -68,6 +70,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO.CONFIG_KEY_DRIVER_NAME;
@@ -160,6 +163,10 @@ public class AjJdbcManager implements AjDataSourceExecutor {
      * WallFilter 拒绝时返回给调用方的错误信息：原始消息带完整 SQL 和替换进去的参数，只记日志、不返回
      */
     public static final String WALL_VIOLATION_MESSAGE = "SQL 未通过安全检查（如多条语句、恒真条件、语法无法解析等），请检查数据集 SQL 或参数";
+    /**
+     * 数据集写了增删改、DDL 等语句时的错误信息，见 {@link AjSqlServerPageSql#isModify}
+     */
+    public static final String QUERY_ONLY_MESSAGE = "数据集只支持返回结果的查询语句（如 SELECT），不支持 INSERT、UPDATE、DELETE、建表等修改数据或结构的语句";
     /**
      * MySQL 驱动的 setMaxRows 通过会话变量 SQL_SELECT_LIMIT 实现，查询后复原，避免影响连接池中该连接的后续查询
      */
@@ -387,6 +394,15 @@ public class AjJdbcManager implements AjDataSourceExecutor {
     }
 
     /**
+     * 销毁指定的连接池：仍是该数据源当前的池时才移除并关闭；已被其他请求换成新池时不动新池
+     */
+    private void removePool(Long dataSourceId, PoolHolder holder) {
+        if (pools.remove(dataSourceId, holder)) {
+            closeQuietly(holder.getDataSource());
+        }
+    }
+
+    /**
      * @return 当前是否存在该数据源的连接池；用于测试
      */
     boolean hasPool(Long dataSourceId) {
@@ -399,14 +415,14 @@ public class AjJdbcManager implements AjDataSourceExecutor {
      * @param dataSourceId 数据源编号，连接池的键
      * @param config       连接配置
      * @param url          JDBC URL
-     * @return 连接池
+     * @return 连接池及其指纹
      */
-    private DruidDataSource getPool(Long dataSourceId, AjJdbcConnectionConfig config, String url) {
+    private PoolHolder getPool(Long dataSourceId, AjJdbcConnectionConfig config, String url) {
         // 1. 连接配置的指纹：类型、驱动、URL、账号、密码任一变化都换池；只存摘要，不在内存里多留一份明文密码
         String fingerprint = DigestUtil.sha256Hex(StrUtil.join("\n", config.getSourceType(), config.getDriverName(),
                 url, config.getUsername(), config.getPassword()));
         // 2. 原子地复用或替换：同一数据源并发查询时只会创建一个池
-        PoolHolder holder = pools.compute(dataSourceId, (id, old) -> {
+        return pools.compute(dataSourceId, (id, old) -> {
             if (old != null && old.getFingerprint().equals(fingerprint) && !old.getDataSource().isClosed()) {
                 return old;
             }
@@ -415,7 +431,6 @@ public class AjJdbcManager implements AjDataSourceExecutor {
             }
             return new PoolHolder(fingerprint, createPool(dataSourceId, config, url));
         });
-        return holder.getDataSource();
     }
 
     /**
@@ -552,6 +567,7 @@ public class AjJdbcManager implements AjDataSourceExecutor {
      * 5. 通用 jdbc 类型（上游跟进 UP-F16）：按芋道国产信创数据库文档给出的连接串对应上面已支持的类型分页，
      *    如 OceanBase、TiDB 的 jdbc:mysql:，瀚高、GaussDB、MogDB 的 jdbc:highgo:、jdbc:gaussdb:、jdbc:opengauss:，神通的 jdbc:oscar:；
      *    另外 Apache Hive 的 jdbc:hive2: 同 MySQL 的 limit 偏移量,条数。见 {@link #getPageType}。其余连接串不支持分页，普通取数照常
+     * 6. SQL Server（上游 I93S4B）：Druid 能解析出的增删改、DDL、SELECT … INTO 语句执行前拒绝，见 {@link AjSqlServerPageSql#isModify}
      *
      * @param dataSourceId 数据源编号，连接池的键
      * @param type         数据源类型，MySQL、PostgreSQL、Oracle、SAP HANA、SQL Server、人大金仓、openGauss、达梦支持分页；
@@ -562,10 +578,15 @@ public class AjJdbcManager implements AjDataSourceExecutor {
      */
     @Override
     public PageResult<JSONObject> query(Long dataSourceId, AjDataSourceTypeEnum type, JSONObject config, AjDataSourceQuery query) {
-        // 1. 解析连接配置；参数解析成绑定值，不校验语句类型（同源）
+        // 1.1 解析连接配置；参数解析成绑定值，不校验语句类型（同源），SQL Server 除外，见 1.2
         AjJdbcConnectionConfig connectionConfig = AjJdbcConnectionConfig.of(type, config);
         BoundSql sql = AjSqlTemplate.parse(query.getQuery(), connectionConfig.getJdbcUrl(), query.getParams(),
                 query.getRawParams(), query.getFragmentNames(), query.getServerParamNames());
+        // 1.2 SQL Server：增删改、DDL 等语句执行前拒绝（上游 I93S4B）。其驱动的 executeQuery 先执行完语句再报没有结果集，
+        //     默认自动提交时修改已生效；MySQL 驱动则在发送前拒绝，不受影响
+        if (isSqlServer(type, connectionConfig.getJdbcUrl()) && AjSqlServerPageSql.isModify(sql.getSql())) {
+            throw exception(AJ_DATA_SOURCE_EXECUTE_FAILED, QUERY_ONLY_MESSAGE);
+        }
 
         // 2. 带分页参数时：先查总数，再拼分页
         PageResult<JSONObject> result = PageResult.empty();
@@ -689,6 +710,15 @@ public class AjJdbcManager implements AjDataSourceExecutor {
     }
 
     /**
+     * 是否 SQL Server：专用类型，或通用 jdbc 类型填微软驱动的 jdbc:sqlserver: 连接串
+     */
+    private static boolean isSqlServer(AjDataSourceTypeEnum type, String jdbcUrl) {
+        return type == AjDataSourceTypeEnum.SQL_SERVER
+                // TODO @AI：不要过度的导出 trim 防护性；其它地方也检查下；
+                || (type == AjDataSourceTypeEnum.JDBC && StrUtil.startWithIgnoreCase(StrUtil.trim(jdbcUrl), "jdbc:sqlserver:"));
+    }
+
+    /**
      * 读取 count 查询的结果：优先取 count 列，否则取第一列；没有结果为 0
      */
     private static long readCount(List<JSONObject> rows) {
@@ -713,6 +743,7 @@ public class AjJdbcManager implements AjDataSourceExecutor {
      * @param columns      不为 null 时，依次写入结果集元数据的列名（getColumnLabel），查询 0 行时也写入，见 {@link AjDataSourceQuery#getColumns()}
      * @return 结果，列名取 getColumnLabel
      */
+    // TODO @AI：方法内注释，看看是不是还要加一些。类似 1.3 2.1 2.2 这种；
     public List<JSONObject> query(Long dataSourceId, AjJdbcConnectionConfig config, BoundSql boundSql, List<String> columns) {
         // 1.1 读取查询限制：行数、超时、只读，未配置时为 0 或 false（同源）
         String url = buildJdbcUrl(config);
@@ -721,7 +752,8 @@ public class AjJdbcManager implements AjDataSourceExecutor {
         boolean readOnly = properties.getSql().isReadOnly();
         boolean mysqlFamily = StrUtil.startWithAnyIgnoreCase(url, "jdbc:mysql:", "jdbc:mariadb:");
         // 1.2 从连接池取连接：连接都被占用、等待超时时保留这个池；建不了连接时销毁这个池，下次重新创建
-        DruidDataSource pool = getPool(dataSourceId, config, url);
+        PoolHolder holder = getPool(dataSourceId, config, url);
+        DruidDataSource pool = holder.getDataSource();
         Connection connection;
         try {
             connection = pool.getConnection();
@@ -731,9 +763,17 @@ public class AjJdbcManager implements AjDataSourceExecutor {
                 log.warn("[query][数据源({}) 等待连接超时：活跃连接 {}，上限 {}]", dataSourceId, pool.getActiveCount(), pool.getMaxActive());
                 throw exception(AJ_DATA_SOURCE_CONNECTION_FAILED, "连接池繁忙，等待 " + POOL_MAX_WAIT_MS + " 毫秒仍没有空闲连接");
             }
-            removePool(dataSourceId); // 连不上的池不保留，下次重新创建
-            log.warn("[query][数据源({}) 获取连接失败：{}]", dataSourceId, brief(ex));
-            throw exception(AJ_DATA_SOURCE_CONNECTION_FAILED, brief(ex));
+            // 池已被关闭：其他请求建不了连接、销毁了这个池（或数据源已修改、删除），Druid 只抛 DataSourceDisableException、
+            // DataSourceClosedException。Druid 关闭时先置 enable=false 再置 closed=true，这时 isClosed() 可能还是 false，按异常类型识别。
+            // 按记录的销毁原因报错，没有记录时报 Druid 的原异常；不覆盖已记录的原因
+            boolean closedByOthers = ex instanceof DataSourceDisableException || ex instanceof DataSourceClosedException || pool.isClosed();
+            String reason = closedByOthers ? StrUtil.blankToDefault(holder.getFailure(), brief(ex)) : brief(ex);
+            if (!closedByOthers) {
+                holder.recordFailure(reason); // 先记原因再关闭，等这个池的请求被唤醒时能读到；并发失败时保留先记的
+            }
+            removePool(dataSourceId, holder); // 连不上的池不保留，下次重新创建；只移除这个池，已换成新池时不动
+            log.warn("[query][数据源({}) 获取连接失败：{}]", dataSourceId, reason);
+            throw exception(AJ_DATA_SOURCE_CONNECTION_FAILED, reason);
         }
         // 2. 执行查询：按配置设只读、超时、行数上限；行数多取一行，用来判断是否超限
         try {
@@ -1094,7 +1134,7 @@ public class AjJdbcManager implements AjDataSourceExecutor {
      * 连接池及其连接配置的指纹
      */
     @Getter
-    @AllArgsConstructor
+    @RequiredArgsConstructor
     private static final class PoolHolder {
 
         /**
@@ -1105,6 +1145,21 @@ public class AjJdbcManager implements AjDataSourceExecutor {
          * 连接池
          */
         private final DruidDataSource dataSource;
+        /**
+         * 建立连接失败的原因：池因此销毁前设置，同时在等这个池的请求按它报错，见 {@link AjJdbcManager#query(Long, AjJdbcConnectionConfig, BoundSql, List)}
+         */
+        private final AtomicReference<String> failure = new AtomicReference<>();
+
+        public String getFailure() {
+            return failure.get();
+        }
+
+        /**
+         * 记录建立连接失败的原因：只记第一次，并发失败时保留先记的
+         */
+        public void recordFailure(String reason) {
+            failure.compareAndSet(null, reason);
+        }
 
     }
 

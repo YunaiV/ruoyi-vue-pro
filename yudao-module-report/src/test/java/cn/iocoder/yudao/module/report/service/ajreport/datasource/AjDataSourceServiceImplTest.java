@@ -14,6 +14,7 @@ import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataS
 import cn.iocoder.yudao.module.report.dal.mysql.ajreport.datasource.AjDataSourceMapper;
 import cn.iocoder.yudao.module.report.enums.ajreport.datasource.AjDataSourceTypeEnum;
 import cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperties;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.cache.AjDataSetResultCache;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.AjDataSourceExecutor;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.AjDataSourceQuery;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.http.AjHttpExecutor;
@@ -73,7 +74,7 @@ import static org.mockito.Mockito.*;
  *
  * @author 芋道源码
  */
-@Import({AjDataSourceServiceImpl.class,
+@Import({AjDataSourceServiceImpl.class, AjDataSetResultCache.class,
         AjDataSourceServiceImplTest.PropertiesConfig.class, AjDataSourceServiceImplTest.ExecutorConfig.class})
 public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
 
@@ -1621,6 +1622,24 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
 
     private static Set<Long> ids(List<AjDataSourceDO> list) {
         return list.stream().map(AjDataSourceDO::getId).collect(Collectors.toSet());
+    }
+
+    @Test
+    public void testValidateDataSourceQueryable_followsDictNotSourceStatus() {
+        // mock 数据：数据源自身关闭（status），类型 mysql
+        Long jdbc = createMysql("resQueryable", "p");
+        AjDataSourceDO dataSource = mapper.selectById(jdbc).setStatus(CommonStatusEnum.DISABLE.getStatus());
+
+        // 调用：字典启用 mysql，可以取数；数据源自身的状态不影响（同 query）
+        mockTypeDict(dictData("mysql", "MySQL", CommonStatusEnum.ENABLE));
+        assertEquals(AjDataSourceTypeEnum.MYSQL, service.validateDataSourceQueryable(dataSource));
+        // 调用：同一数据源，字典停用 mysql，拒绝，与 query 的错误码相同
+        mockTypeDict(dictData("mysql", "MySQL", CommonStatusEnum.DISABLE));
+        assertServiceExceptionCode(() -> service.validateDataSourceQueryable(dataSource), AJ_DATA_SOURCE_TYPE_DISABLED);
+        assertServiceExceptionCode(() -> query(dataSource), AJ_DATA_SOURCE_TYPE_DISABLED);
+        // 枚举以外的取值，仍报不支持
+        assertServiceExceptionCode(() -> service.validateDataSourceQueryable(new AjDataSourceDO().setType("sqlite")),
+                AJ_DATA_SOURCE_TYPE_NOT_SUPPORTED);
     }
 
     @Test

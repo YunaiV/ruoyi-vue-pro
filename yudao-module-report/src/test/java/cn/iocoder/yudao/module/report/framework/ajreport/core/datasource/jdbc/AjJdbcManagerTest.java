@@ -1,9 +1,11 @@
 package cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.jdbc;
 
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.report.enums.ajreport.datasource.AjDataSourceTypeEnum;
 import cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperties;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.AjDataSourceQuery;
 import com.alibaba.druid.filter.Filter;
 import com.alibaba.druid.filter.stat.StatFilter;
 import com.alibaba.druid.pool.DruidDataSource;
@@ -251,6 +253,209 @@ public class AjJdbcManagerTest extends BaseMockitoUnitTest {
 
         // 断言：连不上的池不保留
         assertFalse(manager.hasPool(5L), "连不上的池不保留");
+    }
+
+    /**
+     * 连接数已满的驱动：建立连接时稍等后报错，同 MySQL 连接数达到 max_connections 时的 Too many connections
+     *
+     * @author 芋道源码
+     */
+    public static class TooManyConnectionsDriver implements java.sql.Driver {
+
+        static final String MESSAGE = "Too many connections";
+
+        @Override
+        public Connection connect(String url, java.util.Properties info) throws SQLException {
+            if (!acceptsURL(url)) {
+                return null;
+            }
+            try {
+                Thread.sleep(100); // 建立连接需要时间：其他请求在这期间进来等待同一个池
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+            }
+            throw new SQLException(MESSAGE, "08004", 1040);
+        }
+
+        @Override
+        public boolean acceptsURL(String url) {
+            return url != null && url.startsWith("jdbc:h2:");
+        }
+
+        @Override
+        public java.sql.DriverPropertyInfo[] getPropertyInfo(String url, java.util.Properties info) {
+            return new java.sql.DriverPropertyInfo[0];
+        }
+
+        @Override
+        public int getMajorVersion() {
+            return 1;
+        }
+
+        @Override
+        public int getMinorVersion() {
+            return 0;
+        }
+
+        @Override
+        public boolean jdbcCompliant() {
+            return false;
+        }
+
+        @Override
+        public java.util.logging.Logger getParentLogger() {
+            return java.util.logging.Logger.getGlobal();
+        }
+
+    }
+
+    @Test
+    public void testQuery_concurrentConnectionFailed_eachReportsCause() throws Exception {
+        // 准备参数：4 个请求同时查询同一个数据源，数据库连接数已满
+        AjJdbcConnectionConfig config = new AjJdbcConnectionConfig("jdbc", TooManyConnectionsDriver.class.getName(), url, "sa", "");
+        int workers = 4;
+        java.util.concurrent.ExecutorService callers = java.util.concurrent.Executors.newFixedThreadPool(workers);
+        java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+        try {
+            // 调用：同时发起查询
+            List<java.util.concurrent.Future<String>> futures = new ArrayList<>();
+            for (int i = 0; i < workers; i++) {
+                futures.add(callers.submit(() -> {
+                    start.await();
+                    ServiceException ex = assertServiceExceptionCode(() -> query(9L, config, sql("select 1")), AJ_DATA_SOURCE_CONNECTION_FAILED);
+                    return ex.getMessage();
+                }));
+            }
+            start.countDown();
+            // 断言：每个请求都报数据库返回的原因；等待中的请求不因其他请求销毁连接池而报 DataSourceDisableException、DataSourceClosedException
+            for (java.util.concurrent.Future<String> future : futures) {
+                String message = future.get(30, java.util.concurrent.TimeUnit.SECONDS);
+                assertTrue(message.contains(TooManyConnectionsDriver.MESSAGE), message);
+            }
+        } finally {
+            callers.shutdownNow();
+        }
+        // 断言：连不上的池不保留
+        assertFalse(manager.hasPool(9L), "连不上的池不保留");
+    }
+
+    /**
+     * 把数据源当前的池换成 mock：沿用真实池的连接配置指纹，下次查询会复用它；返回换上的 holder
+     */
+    private Object replacePool(Long id, DruidDataSource mockPool, String failure) throws Exception {
+        query(id, config(), sql("select 1")); // 建一个真实的池，取它的指纹
+        @SuppressWarnings("unchecked")
+        Map<Long, Object> pools = (Map<Long, Object>) ReflectionTestUtils.getField(manager, "pools");
+        Object real = pools.get(id);
+        ((DruidDataSource) ReflectionTestUtils.getField(real, "dataSource")).close();
+        java.lang.reflect.Constructor<?> constructor = real.getClass().getDeclaredConstructor(String.class, DruidDataSource.class);
+        constructor.setAccessible(true);
+        Object holder = constructor.newInstance(ReflectionTestUtils.getField(real, "fingerprint"), mockPool);
+        if (failure != null) {
+            failureRef(holder).set(failure);
+        }
+        pools.put(id, holder);
+        return holder;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static java.util.concurrent.atomic.AtomicReference<String> failureRef(Object holder) {
+        return (java.util.concurrent.atomic.AtomicReference<String>) ReflectionTestUtils.getField(holder, "failure");
+    }
+
+    @Test
+    public void testQuery_poolClosingByOthers_keepsRecordedCause() throws Exception {
+        // 准备参数：Druid 关闭池时先置 enable=false 再置 closed=true，其间取连接抛 DataSourceDisableException、isClosed() 仍为 false；
+        // 先失败的请求已记下数据库给出的原因
+        DruidDataSource pool = mock(DruidDataSource.class);
+        when(pool.getConnection()).thenThrow(new com.alibaba.druid.pool.DataSourceDisableException());
+        when(pool.isClosed()).thenReturn(false);
+        Object holder = replacePool(12L, pool, TooManyConnectionsDriver.MESSAGE);
+
+        // 调用，并断言异常：按记录的原因报错
+        ServiceException ex = assertServiceExceptionCode(() -> query(12L, config(), sql("select 1")), AJ_DATA_SOURCE_CONNECTION_FAILED);
+        assertTrue(ex.getMessage().contains(TooManyConnectionsDriver.MESSAGE), ex.getMessage());
+        // 断言：记录的原因没被 DataSourceDisableException 覆盖；按 compare-and-remove 移除的是这个池
+        assertEquals(TooManyConnectionsDriver.MESSAGE, failureRef(holder).get());
+        assertFalse(manager.hasPool(12L));
+
+        // 准备参数：DataSourceClosedException 同样识别，不覆盖原因
+        DruidDataSource closedPool = mock(DruidDataSource.class);
+        when(closedPool.getConnection()).thenThrow(new com.alibaba.druid.pool.DataSourceClosedException("dataSource already closed"));
+        Object closedHolder = replacePool(13L, closedPool, TooManyConnectionsDriver.MESSAGE);
+        ServiceException closedEx = assertServiceExceptionCode(() -> query(13L, config(), sql("select 1")), AJ_DATA_SOURCE_CONNECTION_FAILED);
+        assertTrue(closedEx.getMessage().contains(TooManyConnectionsDriver.MESSAGE), closedEx.getMessage());
+        assertEquals(TooManyConnectionsDriver.MESSAGE, failureRef(closedHolder).get());
+    }
+
+    @Test
+    public void testQuery_poolClosedWithoutRecordedCause_reportsDruidError() throws Exception {
+        // 准备参数：池被关闭但没有记录原因（例如数据源修改、删除时销毁）
+        DruidDataSource pool = mock(DruidDataSource.class);
+        when(pool.getConnection()).thenThrow(new com.alibaba.druid.pool.DataSourceClosedException("dataSource already closed"));
+        Object holder = replacePool(14L, pool, null);
+
+        // 调用，并断言异常：报 Druid 的原异常，不翻译成别的文案，也不当作原因记下
+        ServiceException ex = assertServiceExceptionCode(() -> query(14L, config(), sql("select 1")), AJ_DATA_SOURCE_CONNECTION_FAILED);
+        assertTrue(ex.getMessage().contains("dataSource already closed"), ex.getMessage());
+        assertNull(failureRef(holder).get());
+    }
+
+    @Test
+    public void testQuery_concurrentRealFailures_keepFirstCause() throws Exception {
+        // 准备参数：已记下先失败请求的原因，本请求取连接遇到另一个实质错误（池仍未关闭）
+        DruidDataSource pool = mock(DruidDataSource.class);
+        when(pool.getConnection()).thenThrow(new SQLException("Access denied"));
+        when(pool.isClosed()).thenReturn(false);
+        Object holder = replacePool(15L, pool, TooManyConnectionsDriver.MESSAGE);
+
+        // 调用，并断言异常：本请求报自己的原因
+        ServiceException ex = assertServiceExceptionCode(() -> query(15L, config(), sql("select 1")), AJ_DATA_SOURCE_CONNECTION_FAILED);
+        assertTrue(ex.getMessage().contains("Access denied"), ex.getMessage());
+        // 断言：池上保留先记的原因
+        assertEquals(TooManyConnectionsDriver.MESSAGE, failureRef(holder).get());
+        assertFalse(manager.hasPool(15L));
+    }
+
+    @Test
+    public void testQuery_sqlServerModifyStatement_rejectedBeforeExecute() throws SQLException {
+        // 准备参数：SQL Server 类型（用 H2 当目标库，拒绝失效时语句会真的执行），以及通用 jdbc 类型填 jdbc:sqlserver: 连接串
+        JSONObject sqlServer = new JSONObject();
+        sqlServer.put("driverName", H2_DRIVER);
+        sqlServer.put("jdbcUrl", url);
+        sqlServer.put("username", "sa");
+        sqlServer.put("password", "");
+        JSONObject generic = new JSONObject();
+        generic.putAll(sqlServer);
+        generic.put("jdbcUrl", "jdbc:sqlserver://127.0.0.1:1;databaseName=qa");
+
+        // 调用，并断言异常：增删改执行前拒绝，提示只支持查询
+        for (String statement : Arrays.asList("delete from t_user where id = 1", "update t_user set age = 1",
+                "insert into t_user values (9, 'x', 1)", "drop table t_user",
+                "select id into t_copy from t_user union select 9")) {
+            AjDataSourceQuery query = new AjDataSourceQuery().setQuery(statement);
+            ServiceException ex = assertServiceExceptionCode(() -> manager.query(10L, AjDataSourceTypeEnum.SQL_SERVER, sqlServer, query),
+                    AJ_DATA_SOURCE_EXECUTE_FAILED);
+            assertTrue(ex.getMessage().contains(AjJdbcManager.QUERY_ONLY_MESSAGE), ex.getMessage());
+            // 通用 jdbc 类型：同样在连接之前拒绝，不是连接失败
+            assertServiceExceptionCode(() -> manager.query(11L, AjDataSourceTypeEnum.JDBC, generic, query), AJ_DATA_SOURCE_EXECUTE_FAILED);
+        }
+        // 断言：没有建池，数据未被修改
+        assertFalse(manager.hasPool(10L));
+        assertFalse(manager.hasPool(11L));
+        try (Statement statement = keeper.createStatement(); ResultSet rs = statement.executeQuery("select count(*), sum(age) from t_user")) {
+            assertTrue(rs.next());
+            assertEquals(4, rs.getInt(1));
+            assertEquals(80, rs.getInt(2));
+        }
+        // 断言：查询照常执行
+        PageResult<JSONObject> result = manager.query(10L, AjDataSourceTypeEnum.SQL_SERVER, sqlServer,
+                new AjDataSourceQuery().setQuery("select count(*) as c from t_user"));
+        assertEquals(4, result.getList().get(0).getIntValue("C"));
+        // 断言：普通集合查询照常执行
+        PageResult<JSONObject> union = manager.query(10L, AjDataSourceTypeEnum.SQL_SERVER, sqlServer,
+                new AjDataSourceQuery().setQuery("select id from t_user where id = 1 union all select id from t_user where id = 2"));
+        assertEquals(2, union.getList().size());
     }
 
     @Test

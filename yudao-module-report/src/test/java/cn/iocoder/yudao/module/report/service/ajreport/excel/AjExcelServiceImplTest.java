@@ -28,6 +28,7 @@ import cn.iocoder.yudao.module.report.dal.mysql.ajreport.report.AjReportMapper;
 import cn.iocoder.yudao.module.report.dal.mysql.ajreport.share.AjShareMapper;
 import cn.iocoder.yudao.module.report.dal.redis.ajreport.AjShareVerifyRedisDAO;
 import cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperties;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.cache.AjDataSetResultCache;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.jdbc.AjJdbcManager;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjPdfFont;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjPdfFontLoader;
@@ -56,6 +57,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
+import org.apache.poi.ss.usermodel.BorderStyle;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.DataFormatter;
@@ -820,7 +822,7 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
         insertReport("excel_big_formula", "excel");
         excelService.saveExcel(saveReq("excel_big_formula", codes("big"), "{}",
                 BIG_JSON.replace("{\"r\":5,\"c\":0,", "{\"r\":5,\"c\":1,\"v\":{\"v\":0,\"f\":\"=SUM(B2:B2)\"}},{\"r\":5,\"c\":0,")));
-        // mock 方法：10001 行，两列共 20002 个单元格，达到流式写出的阈值
+        // mock 方法：10001 行，两列共 20002 个单元格（大表回归：跨过多次刷盘）
         List<JSONObject> rows = new ArrayList<>();
         for (int i = 0; i < 10001; i++) {
             rows.add(row("name", "名称" + i, "amount", i));
@@ -853,6 +855,49 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
             Cell formula = inMemory.getSheetAt(0).getRow(10005).getCell(1);
             assertEquals("SUM(B2:B10002)", formula.getCellFormula());
             assertEquals(10000 * 10001 / 2.0, formula.getNumericCellValue(), 0.0001);
+        }
+    }
+
+    @Test
+    public void testExportExcel_smallPureTable_streamingByDefault() throws IOException {
+        // mock 数据：纯表格小表（表头合并、边框、数值格式）；同一模板另存一份带公式的（不能流式写出）
+        String json = "[{\"name\":\"小表\",\"config\":{\"borderInfo\":[{\"rangeType\":\"range\",\"borderType\":\"border-all\","
+                + "\"style\":1,\"range\":[{\"row\":[0,4],\"column\":[0,1]}]}]},\"celldata\":["
+                + "{\"r\":0,\"c\":0,\"v\":{\"v\":\"标题\",\"m\":\"标题\",\"mc\":{\"r\":0,\"c\":0,\"rs\":1,\"cs\":2}}},"
+                + "{\"r\":0,\"c\":1,\"v\":{\"mc\":{\"r\":0,\"c\":0}}},"
+                + "{\"r\":1,\"c\":0,\"v\":{\"v\":\"#{big.name}\",\"m\":\"#{big.name}\"}},"
+                + "{\"r\":1,\"c\":1,\"v\":{\"v\":\"#{big.amount}\",\"m\":\"#{big.amount}\",\"ct\":{\"fa\":\"#,##0.00\",\"t\":\"n\"}}}"
+                + "]}]";
+        insertReport(REPORT_CODE, "excel");
+        excelService.saveExcel(saveReq(REPORT_CODE, codes("big"), "{}", json));
+        insertReport("excel_small_formula", "excel");
+        excelService.saveExcel(saveReq("excel_small_formula", codes("big"), "{}",
+                json.substring(0, json.length() - "]}]".length()) + ",{\"r\":2,\"c\":1,\"v\":{\"v\":0,\"f\":\"=SUM(B2:B2)\"}}]}]"));
+        // mock 方法：只有 3 行，远少于原来 20000 个单元格的阈值
+        when(dataSetService.getDataSetDataPage(eq("big"), any())).thenReturn(new PageResult<>(Arrays.asList(
+                row("name", "甲", "amount", 1), row("name", "乙", "amount", 2), row("name", "丙", "amount", 3)), 0L));
+        AjExcelReqVO reqVO = previewReq(REPORT_CODE, null);
+        reqVO.setExportType("gaea_template_excel");
+        AjExcelReqVO formulaReqVO = previewReq("excel_small_formula", null);
+        formulaReqVO.setExportType("gaea_template_excel");
+
+        // 调用
+        try (XSSFWorkbook streamed = readXlsx(excelService.exportExcel(reqVO));
+             XSSFWorkbook inMemory = readXlsx(excelService.exportExcel(formulaReqVO))) {
+            // 断言：小表同样流式写出（字符串内联）；带公式的仍在内存里写出（共享字符串），公式随展开延伸
+            assertEquals(STCellType.INLINE_STR, ((XSSFCell) streamed.getSheetAt(0).getRow(1).getCell(0)).getCTCell().getT());
+            assertEquals(STCellType.S, ((XSSFCell) inMemory.getSheetAt(0).getRow(1).getCell(0)).getCTCell().getT());
+            assertEquals("SUM(B2:B4)", inMemory.getSheetAt(0).getRow(4).getCell(1).getCellFormula());
+            // 断言：两种写出的值、数值格式、合并、边框一致
+            for (XSSFWorkbook wb : Arrays.asList(streamed, inMemory)) {
+                Sheet sheet = wb.getSheetAt(0);
+                assertEquals("丙", sheet.getRow(3).getCell(0).getStringCellValue());
+                assertEquals(CellType.NUMERIC, sheet.getRow(2).getCell(1).getCellType());
+                assertEquals("#,##0.00", sheet.getRow(2).getCell(1).getCellStyle().getDataFormatString());
+                assertEquals(Collections.singletonList("A1:B1"), sheet.getMergedRegions().stream()
+                        .map(CellRangeAddress::formatAsString).collect(Collectors.toList()));
+                assertEquals(BorderStyle.THIN, sheet.getRow(3).getCell(1).getCellStyle().getBorderBottom());
+            }
         }
     }
 
@@ -1960,7 +2005,7 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
     @Nested
     @NestedTestConfiguration(NestedTestConfiguration.EnclosingConfiguration.OVERRIDE)
     @Import({AjShareAccessController.class, AjShareAccessServiceImpl.class, AjShareServiceImpl.class, AjReportServiceImpl.class,
-            AjShareVerifyRedisDAO.class, AjExcelServiceImpl.class, AjDataSetServiceImpl.class,
+            AjShareVerifyRedisDAO.class, AjExcelServiceImpl.class, AjDataSetServiceImpl.class, AjDataSetResultCache.class,
             AjJdbcManager.class, AjScriptExecutor.class,
             AjExcelServiceImplTest.ShareChainPropertiesConfig.class})
     @TestPropertySource(properties = {

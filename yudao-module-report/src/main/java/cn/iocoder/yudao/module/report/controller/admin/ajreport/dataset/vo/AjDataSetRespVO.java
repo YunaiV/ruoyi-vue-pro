@@ -43,6 +43,9 @@ public class AjDataSetRespVO {
     @Schema(description = "更新时间")
     private LocalDateTime updateTime;
 
+    @Schema(description = "结果缓存时长，单位：秒；0 表示不缓存", example = "60")
+    private Integer cacheTime;
+
     @Schema(description = "版本号，修改时带回")
     private Integer version;
 

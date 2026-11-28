@@ -241,6 +241,56 @@ public class AjSqlServerPageSqlTest extends BaseMockitoUnitTest {
     }
 
     @Test
+    public void testIsModify_true() {
+        // 断言：增删改、MERGE、TRUNCATE、DDL、SELECT … INTO 建表，含末尾分号、前导注释
+        for (String sql : Arrays.asList(
+                "DELETE FROM t WHERE id = ?",
+                "delete t where id in (select id from s);",
+                "INSERT INTO t (id, name) VALUES (?, ?)",
+                "INSERT INTO t SELECT id, name FROM s",
+                "UPDATE t SET name = ? WHERE id = ?",
+                "UPDATE t SET name = 'x' OUTPUT inserted.id WHERE id = 1",
+                "MERGE INTO t USING s ON t.id = s.id WHEN MATCHED THEN UPDATE SET t.name = s.name;",
+                "TRUNCATE TABLE t",
+                "CREATE TABLE t2 (id int)",
+                "ALTER TABLE t ADD c int",
+                "DROP TABLE t",
+                "SELECT id, name INTO #tmp FROM t",
+                // 集合查询：INTO 在第一个分支上，Druid 的顶层是 SQLUnionQuery；含括号分支、CTE、多层嵌套
+                "SELECT a INTO #t FROM x UNION SELECT b FROM y",
+                "SELECT a INTO #t FROM x UNION ALL SELECT b FROM y UNION ALL SELECT c FROM z",
+                "SELECT a INTO #t FROM x EXCEPT SELECT b FROM y",
+                "SELECT a INTO #t FROM x INTERSECT SELECT b FROM y ORDER BY 1",
+                "(SELECT a INTO #t FROM x) UNION SELECT b FROM y",
+                "WITH c AS (SELECT 1 AS a) SELECT a INTO #t FROM c UNION SELECT 2",
+                "SELECT * INTO #t FROM (SELECT a FROM x UNION SELECT b FROM y) u",
+                "/* 说明 */ -- 行注释\nDELETE FROM t")) {
+            assertTrue(AjSqlServerPageSql.isModify(sql), sql);
+        }
+    }
+
+    @Test
+    public void testIsModify_false() {
+        // 断言：查询（含 CTE、UNION、字符串里的 DELETE）、EXEC 存储过程、解析不了或多条语句的不算，照旧交给 WallFilter、数据库
+        for (String sql : Arrays.asList(
+                RAW,
+                RAW + " ORDER BY qa_id",
+                "WITH items AS (" + RAW + ") SELECT qa_id FROM items ORDER BY qa_id",
+                RAW + " UNION ALL SELECT 6 AS qa_id",
+                "SELECT a FROM x UNION SELECT b FROM y UNION ALL SELECT c FROM z ORDER BY 1",
+                "SELECT a FROM x EXCEPT SELECT b FROM y",
+                "(SELECT a FROM x) INTERSECT (SELECT b FROM y)",
+                "SELECT 'INTO #t' AS s FROM x UNION SELECT [into] FROM y",
+                "SELECT 'DELETE FROM t' AS s, [insert] FROM t",
+                "EXEC dbo.report_proc ?",
+                "SELECT TOP 3 WITH TIES id FROM t ORDER BY id",
+                "SELECT 1; DELETE FROM t",
+                "not a sql")) {
+            assertFalse(AjSqlServerPageSql.isModify(sql), sql);
+        }
+    }
+
+    @Test
     public void testWallFilter() {
         // 断言：末尾分号后再追加分页，被 WallFilter（SQL Server 方言的默认配置，同 AjJdbcManager）当作多条语句拒绝，即去掉分号的原因
         assertFalse(wallAllows(RAW + " ORDER BY qa_id;\n OFFSET ? ROWS FETCH NEXT ? ROWS ONLY"));

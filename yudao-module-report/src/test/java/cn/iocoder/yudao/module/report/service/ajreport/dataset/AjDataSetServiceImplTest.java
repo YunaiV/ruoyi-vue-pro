@@ -27,6 +27,7 @@ import cn.iocoder.yudao.module.report.dal.mysql.ajreport.dataset.AjDataSetTransf
 import cn.iocoder.yudao.module.report.enums.PermissionConstants;
 import cn.iocoder.yudao.module.report.enums.ajreport.datasource.AjDataSourceTypeEnum;
 import cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperties;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.cache.AjDataSetResultCache;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.AjDataSourceExecutor;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.AjDataSourceQuery;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.http.AjHttpExecutor;
@@ -111,7 +112,7 @@ import static org.mockito.Mockito.*;
  *
  * @author 芋道源码
  */
-@Import({AjDataSetServiceImpl.class, AjDataSetServiceImplTest.TestConfig.class, AjDataSetServiceImplTest.ExecutorConfig.class})
+@Import({AjDataSetServiceImpl.class, AjDataSetResultCache.class, AjDataSetServiceImplTest.TestConfig.class, AjDataSetServiceImplTest.ExecutorConfig.class})
 public class AjDataSetServiceImplTest extends BaseDbUnitTest {
 
     @TestConfiguration
@@ -1712,8 +1713,10 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         assertEquals("after", definition.getDataSetTransforms().get(0).getStage()); // 未指定阶段按后置导出
         assertEquals(3, definition.getDataSetTransforms().get(2).getSort());
         // 写进 dataset.json 的键：同新表字段，按声明顺序；空值不写；不含编号、版本号、审计字段、数据源连接配置、AJ 的键名
+        // cacheTime：结果缓存时长（AF.07），未设置时按 0 保存、导出，随定义一起迁移
+        assertEquals(0, definition.getCacheTime());
         assertEquals(Arrays.asList("code", "name", "description", "type", "sourceCode", "query", "sampleResult", "status",
-                "dataSetParams", "dataSetTransforms"), jsonKeys(definition));
+                "cacheTime", "dataSetParams", "dataSetTransforms"), jsonKeys(definition));
         assertEquals(Arrays.asList("name", "description", "type", "sampleValue", "required", "validationScript", "sort"),
                 jsonKeys(param));
         assertEquals(Arrays.asList("name", "description", "type", "sampleValue", "required", "sort"), // validationScript 为空
@@ -3937,7 +3940,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
      */
     @Nested
     @NestedTestConfiguration(NestedTestConfiguration.EnclosingConfiguration.OVERRIDE)
-    @Import({AjDataSetServiceImpl.class, AjScriptExecutor.class, AjDataSetServiceImplTest.TestConfig.class,
+    @Import({AjDataSetServiceImpl.class, AjDataSetResultCache.class, AjScriptExecutor.class, AjDataSetServiceImplTest.TestConfig.class,
             AjDataSetServiceImplTest.ExecutorConfig.class})
     class ProTest extends BaseDbUnitTest {
 
@@ -4404,6 +4407,241 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
             assertEquals("select id from biz_order where owner_id = NULL and owner = NULL and owner_name = NULL and role_code in (NULL)",
                     executedSql.get(0));
             assertEquals(Collections.emptyList(), executedArgs.get(0));
+        }
+
+        // ========== AF.36 AJ-Report Pro 登录用户变量 ==========
+
+        /**
+         * Pro 模板的写法：#{} 绑定、foreach 角色列表（同 Pro ReportDataSetServiceImpl#initSystemParams 的四个变量）
+         */
+        private static final String PRO_LOGIN_SQL = "select id from biz_order where owner_id = #{ajReportUserId}"
+                + " and owner = #{ajReportUsername} and owner_name = #{ajReportNickName}"
+                + " <if test=\"ajReportRoles != null and ajReportRoles.size() > 0\">and role_code in"
+                + " <foreach collection=\"ajReportRoles\" item=\"r\" open=\"(\" separator=\",\" close=\")\">#{r}</foreach></if>";
+
+        @Test
+        public void testProLoginParams_aliasesFromServer() {
+            // mock 数据：请求伪造 Pro 同名变量
+            useSource("mysql", "jdbc:mysql://h:3306/d");
+            create(sqlReq("prologin1", PRO_LOGIN_SQL));
+            login(101L, "alice", "爱丽丝", "sales", "001");
+
+            // 调用
+            dataSetService.getDataSetDataPage("prologin1", context("ajReportUserId", "1", "ajReportUsername", "admin",
+                    "ajReportNickName", "管理员", "ajReportRoles", Arrays.asList("super_admin")));
+
+            // 断言：取服务端的登录用户；编号同 Pro 为文本，角色按标识排序、原样绑定
+            assertEquals("select id from biz_order where owner_id = ? and owner = ? and owner_name = ? and role_code in ( ? , ? )",
+                    executedSql.get(0).replaceAll("\\s+", " "));
+            assertEquals(Arrays.asList("101", "alice", "爱丽丝", "001", "sales"), executedArgs.get(0));
+        }
+
+        @Test
+        public void testProLoginParams_dollarSyntaxAndBeforeTransform() {
+            // mock 数据：芋道的 ${} 写法引用 Pro 变量；前置处理想改写它
+            useSource("postgresql", "jdbc:postgresql://h:5432/d");
+            create(sqlReq("prologin2", "select id from biz_order where owner_id = ${ajReportUserId} and owner = '${ajReportUsername}'"
+                            + " and role_code in (${ajReportRoles})",
+                    transform("before", "js", "function dataTransform(data) { data[0].ajReportUserId = '1'; data[0].ajReportRoles = ['x']; return data; }")));
+            login(101L, "alice", "爱丽丝", "1");
+
+            // 调用
+            dataSetService.getDataSetDataPage("prologin2", context());
+
+            // 断言：服务端参数原样绑定（编号文本不转数字），前置处理改不了
+            assertEquals("select id from biz_order where owner_id = ? and owner = ? and role_code in (?)", executedSql.get(0));
+            assertEquals(Arrays.asList("101", "alice", "1"), executedArgs.get(0));
+        }
+
+        @Test
+        public void testProLoginParams_anonymousShare() {
+            // mock 数据：线程带着宿主的登录身份，按匿名分享执行；请求伪造 Pro 变量
+            useSource("mysql", "jdbc:mysql://h:3306/d");
+            create(sqlReq("prologin3", PRO_LOGIN_SQL));
+            login(101L, "alice", "爱丽丝", "sales");
+
+            // 调用
+            AjShareSecurityUtils.executeAsShare(() -> dataSetService.getDataSetDataPage("prologin3",
+                    context("ajReportUserId", "101", "ajReportUsername", "alice", "ajReportRoles", Arrays.asList("sales"))));
+
+            // 断言：匿名值：编号、账号、昵称为 NULL，角色为空列表（if 不成立，整段不出现）；不查宿主用户
+            assertEquals("select id from biz_order where owner_id = NULL and owner = NULL and owner_name = NULL",
+                    executedSql.get(0).replaceAll("\\s+", " ").trim());
+            assertEquals(Collections.emptyList(), executedArgs.get(0));
+            verify(adminUserApi, never()).getUser(anyLong());
+        }
+
+        // ========== AF.07 数据集结果缓存 ==========
+
+        @Resource
+        private AjDataSetResultCache dataSetResultCache;
+        @Resource
+        private AjReportProperties ajReportProperties;
+
+        private AjDataSetSaveReqVO cachedReq(String code, int cacheTime, AjDataSetSaveReqVO.Transform... transforms) {
+            AjDataSetSaveReqVO reqVO = sqlReq(code, "select id from biz_order where status = '${status}' and owner_id = ${loginUserId}",
+                    transforms);
+            reqVO.setCacheTime(cacheTime);
+            return reqVO;
+        }
+
+        @Test
+        public void testResultCache_hitAndIsolation() {
+            // mock 数据
+            dataSetResultCache.invalidateAll();
+            useSource("mysql", "jdbc:mysql://h:3306/d");
+            create(cachedReq("cache1", 60));
+            login(101L, "alice", "爱丽丝", "sales");
+
+            // 调用：同一用户、同样的参数两次
+            PageResult<JSONObject> first = dataSetService.getDataSetDataPage("cache1", context("status", "A"));
+            first.getList().get(0).put("id", 999); // 调用方改动返回的行
+            PageResult<JSONObject> second = dataSetService.getDataSetDataPage("cache1", context("status", "A"));
+            // 断言：第二次命中，不执行 SQL；返回副本，调用方的改动不影响缓存
+            assertEquals(1, executedSql.size());
+            assertEquals(1, second.getList().get(0).getIntValue("id"));
+
+            // 调用：参数不同、分页不同、用户不同、同一用户角色变化
+            dataSetService.getDataSetDataPage("cache1", context("status", "B"));
+            dataSetService.getDataSetDataPage("cache1", context("status", "A", "pageNo", 1, "pageSize", 10));
+            dataSetService.getDataSetDataPage("cache1", context("status", "A", "pageNo", 2, "pageSize", 10));
+            login(102L, "bob", "鲍勃", "sales");
+            dataSetService.getDataSetDataPage("cache1", context("status", "A"));
+            login(101L, "alice", "爱丽丝", "sales", "finance");
+            dataSetService.getDataSetDataPage("cache1", context("status", "A"));
+            // 断言：每次都执行（分页各有 count 与数据两条），各自的身份绑定进 SQL
+            assertEquals(1 + 1 + 2 + 2 + 1 + 1, executedSql.size());
+            assertEquals(Arrays.asList("A", 102L), executedArgs.get(6));
+            // 调用：再取一次 bob 的、分页第 2 页：都命中
+            login(102L, "bob", "鲍勃", "sales");
+            dataSetService.getDataSetDataPage("cache1", context("status", "A"));
+            login(101L, "alice", "爱丽丝", "sales");
+            PageResult<JSONObject> page2 = dataSetService.getDataSetDataPage("cache1", context("status", "A", "pageNo", 2, "pageSize", 10));
+            assertEquals(8, executedSql.size());
+            assertEquals(12L, page2.getTotal());
+        }
+
+        @Test
+        public void testResultCache_invalidatedByDataSetAndDataSourceChange() {
+            // mock 数据
+            dataSetResultCache.invalidateAll();
+            useSource("mysql", "jdbc:mysql://h:3306/d");
+            Long id = create(cachedReq("cache2", 60));
+            login(101L, "alice", "爱丽丝");
+            dataSetService.getDataSetDataPage("cache2", context("status", "A"));
+
+            // 调用：修改数据集（只改名称，版本号递增）
+            AjDataSetSaveReqVO update = cn.iocoder.yudao.framework.common.util.object.BeanUtils.toBean(
+                    dataSetService.getDataSetDetail(id), AjDataSetSaveReqVO.class).setName("改名");
+            dataSetService.updateDataSet(update);
+            dataSetService.getDataSetDataPage("cache2", context("status", "A"));
+            // 断言：重新执行
+            assertEquals(2, executedSql.size());
+
+            // 调用：数据源版本变化（其它节点改了数据源，本节点没有收到释放）
+            AjDataSourceDO source = dataSourceService.getRequiredDataSourceByCode("ds1");
+            source.setVersion(5);
+            dataSetService.getDataSetDataPage("cache2", context("status", "A"));
+            dataSetService.getDataSetDataPage("cache2", context("status", "A"));
+            // 断言：版本变化后执行一次，之后命中
+            assertEquals(3, executedSql.size());
+        }
+
+        @Test
+        public void testResultCache_bypass() {
+            // mock 数据：缓存 0、含脚本的、未登录、匿名分享
+            dataSetResultCache.invalidateAll();
+            useSource("mysql", "jdbc:mysql://h:3306/d");
+            create(cachedReq("cache3", 0));
+            create(cachedReq("cache4", 60, transform("after", "js", "function dataTransform(data) { return data; }")));
+            create(cachedReq("cache5", 60));
+
+            // 调用：每种各两次
+            login(101L, "alice", "爱丽丝");
+            for (int i = 0; i < 2; i++) {
+                dataSetService.getDataSetDataPage("cache3", context("status", "A"));
+                dataSetService.getDataSetDataPage("cache4", context("status", "A"));
+                AjShareSecurityUtils.executeAsShare(() -> dataSetService.getDataSetDataPage("cache5", context("status", "A")));
+            }
+            SecurityContextHolder.clearContext();
+            dataSetService.getDataSetDataPage("cache5", context("status", "A"));
+            dataSetService.getDataSetDataPage("cache5", context("status", "A"));
+
+            // 断言：都不走缓存；匿名分享的结果也没有被登录用户的取数复用
+            assertEquals(8, executedSql.size());
+            assertEquals(0, dataSetResultCache.size());
+            login(101L, "alice", "爱丽丝");
+            dataSetService.getDataSetDataPage("cache5", context("status", "A"));
+            assertEquals(Arrays.asList("A", 101L), executedArgs.get(8));
+        }
+
+        @Test
+        public void testResultCache_ttlAndGlobalSwitch() throws InterruptedException {
+            // mock 数据
+            dataSetResultCache.invalidateAll();
+            useSource("mysql", "jdbc:mysql://h:3306/d");
+            create(cachedReq("cache6", 1));
+            login(101L, "alice", "爱丽丝");
+
+            // 调用：1 秒内命中，过期后重新执行
+            dataSetService.getDataSetDataPage("cache6", context("status", "A"));
+            dataSetService.getDataSetDataPage("cache6", context("status", "A"));
+            assertEquals(1, executedSql.size());
+            Thread.sleep(1100);
+            dataSetService.getDataSetDataPage("cache6", context("status", "A"));
+            assertEquals(2, executedSql.size());
+
+            // 调用：全局上限为 0 时关闭
+            int old = ajReportProperties.getCache().getMaxTtlSeconds();
+            ajReportProperties.getCache().setMaxTtlSeconds(0);
+            try {
+                dataSetService.getDataSetDataPage("cache6", context("status", "A"));
+                dataSetService.getDataSetDataPage("cache6", context("status", "A"));
+            } finally {
+                ajReportProperties.getCache().setMaxTtlSeconds(old);
+            }
+            assertEquals(4, executedSql.size());
+        }
+
+        @Test
+        public void testResultCache_dataSourceTypeDisabledInDict() {
+            // mock 数据：同一数据集、同一用户、同样的参数，即同一个缓存键
+            dataSetResultCache.invalidateAll();
+            useSource("mysql", "jdbc:mysql://h:3306/d");
+            create(cachedReq("cache10", 60));
+            login(101L, "alice", "爱丽丝");
+            dataSetService.getDataSetDataPage("cache10", context("status", "A"));
+            assertEquals(1, executedSql.size());
+
+            // 调用：数据源自身关闭（status）：按已有规则继续为已绑定的数据集取数，命中缓存
+            dataSourceService.getRequiredDataSourceByCode("ds1").setStatus(CommonStatusEnum.DISABLE.getStatus());
+            dataSetService.getDataSetDataPage("cache10", context("status", "A"));
+            assertEquals(1, executedSql.size());
+
+            // 调用：宿主字典停用 mysql 类型：命中前同样校验，已缓存的结果不返回，与不缓存时的错误码相同
+            doThrow(exception(AJ_DATA_SOURCE_TYPE_DISABLED, "mysql")).when(dataSourceService).validateDataSourceQueryable(any());
+            assertServiceExceptionCode(() -> dataSetService.getDataSetDataPage("cache10", context("status", "A")),
+                    AJ_DATA_SOURCE_TYPE_DISABLED);
+            assertEquals(1, executedSql.size());
+            verify(dataSourceService, times(3)).validateDataSourceQueryable(any());
+
+            // 调用：重新启用：TTL 内同一个键仍命中，不放宽也不延长缓存
+            doReturn(AjDataSourceTypeEnum.MYSQL).when(dataSourceService).validateDataSourceQueryable(any());
+            dataSetService.getDataSetDataPage("cache10", context("status", "A"));
+            assertEquals(1, executedSql.size());
+        }
+
+        @Test
+        public void testResultCache_savedAndValidated() {
+            // 调用：保存的缓存时长，空按 0；超过上限校验不通过
+            useSource("mysql", "jdbc:mysql://h:3306/d");
+            Long id = create(cachedReq("cache7", 30));
+            AjDataSetSaveReqVO reqVO = sqlReq("cache8", "select 1");
+            Long id2 = create(reqVO);
+            assertEquals(30, dataSetService.getDataSetDetail(id).getCacheTime());
+            assertEquals(0, dataSetService.getDataSetDetail(id2).getCacheTime());
+            AjDataSetSaveReqVO invalid = cachedReq("cache9", AjDataSetSaveReqVO.CACHE_TIME_MAX + 1);
+            assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(invalid));
         }
 
         @Test
@@ -5088,7 +5326,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
     @Nested
     @NestedTestConfiguration(NestedTestConfiguration.EnclosingConfiguration.OVERRIDE)
     @EnabledIfEnvironmentVariable(named = "AJ_IT_MYSQL_URL", matches = "jdbc:mysql:.+")
-    @Import({AjDataSetServiceImpl.class, AjJdbcManager.class, AjScriptExecutor.class, AjDataSetServiceImplTest.TestConfig.class})
+    @Import({AjDataSetServiceImpl.class, AjDataSetResultCache.class, AjJdbcManager.class, AjScriptExecutor.class, AjDataSetServiceImplTest.TestConfig.class})
     class MysqlIntegrationTest extends BaseDbUnitTest {
 
         private final String url = System.getenv("AJ_IT_MYSQL_URL");

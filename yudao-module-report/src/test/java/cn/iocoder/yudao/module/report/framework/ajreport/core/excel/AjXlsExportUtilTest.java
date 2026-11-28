@@ -652,25 +652,31 @@ public class AjXlsExportUtilTest {
         String portrait = "[{\"name\":\"a\",\"ajViewConfig\":{\"pageOrientation\":\"portrait\"},\"celldata\":[]}]";
         String none = "[{\"name\":\"a\",\"ajViewConfig\":{\"hideHeaders\":true},\"celldata\":[]}]";
 
-        // 调用、断言：横向，A4、宽度缩放到一页、高度自动分页
-        try (XSSFWorkbook wb = roundTrip(parse(landscape))) {
-            for (Sheet sheet : wb) {
-                assertTrue(sheet.getPrintSetup().getLandscape());
-                assertEquals(PrintSetup.A4_PAPERSIZE, sheet.getPrintSetup().getPaperSize());
-                assertTrue(sheet.getFitToPage());
-                assertEquals(1, sheet.getPrintSetup().getFitWidth());
-                assertEquals(0, sheet.getPrintSetup().getFitHeight());
+        assertTrue(AjXlsExportUtil.isStreamable(parse(landscape)));
+
+        // 内存写出、流式写出（纯表格导出时默认走流式）的页面设置相同
+        for (boolean streaming : new boolean[]{false, true}) {
+            String writer = streaming ? "流式" : "内存";
+            // 调用、断言：横向，A4、宽度缩放到一页、高度自动分页
+            try (XSSFWorkbook wb = streaming ? streamingRoundTrip(parse(landscape)) : roundTrip(parse(landscape))) {
+                for (Sheet sheet : wb) {
+                    assertTrue(sheet.getPrintSetup().getLandscape(), writer);
+                    assertEquals(PrintSetup.A4_PAPERSIZE, sheet.getPrintSetup().getPaperSize(), writer);
+                    assertTrue(sheet.getFitToPage(), writer);
+                    assertEquals(1, sheet.getPrintSetup().getFitWidth(), writer);
+                    assertEquals(0, sheet.getPrintSetup().getFitHeight(), writer);
+                }
             }
-        }
-        // 调用、断言：纵向
-        try (XSSFWorkbook wb = roundTrip(parse(portrait))) {
-            assertFalse(wb.getSheetAt(0).getPrintSetup().getLandscape());
-            assertEquals(PrintSetup.A4_PAPERSIZE, wb.getSheetAt(0).getPrintSetup().getPaperSize());
-        }
-        // 调用、断言：没有选纸张方向，不写页面设置（同源）
-        try (XSSFWorkbook wb = roundTrip(parse(none))) {
-            assertFalse(((XSSFSheet) wb.getSheetAt(0)).getCTWorksheet().isSetPageSetup());
-            assertFalse(wb.getSheetAt(0).getFitToPage());
+            // 调用、断言：纵向
+            try (XSSFWorkbook wb = streaming ? streamingRoundTrip(parse(portrait)) : roundTrip(parse(portrait))) {
+                assertFalse(wb.getSheetAt(0).getPrintSetup().getLandscape(), writer);
+                assertEquals(PrintSetup.A4_PAPERSIZE, wb.getSheetAt(0).getPrintSetup().getPaperSize(), writer);
+            }
+            // 调用、断言：没有选纸张方向，不写页面设置（同源）
+            try (XSSFWorkbook wb = streaming ? streamingRoundTrip(parse(none)) : roundTrip(parse(none))) {
+                assertFalse(((XSSFSheet) wb.getSheetAt(0)).getCTWorksheet().isSetPageSetup(), writer);
+                assertFalse(wb.getSheetAt(0).getFitToPage(), writer);
+            }
         }
     }
 
@@ -704,6 +710,82 @@ public class AjXlsExportUtilTest {
                 assertTrue(row.getCell(4).getCellStyle().getWrapText());
                 assertFalse(row.getCell(5).getCellStyle().getWrapText());
             }
+        }
+    }
+
+    // ========== 上游 I9AKF7：流式写出 ==========
+
+    private static XSSFWorkbook streamingRoundTrip(List<JSONObject> sheets) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        AjXlsExportUtil.writeXlsxStreaming(sheets, out);
+        return new XSSFWorkbook(new ByteArrayInputStream(out.toByteArray()));
+    }
+
+    @Test
+    public void testIsStreamable() {
+        // 纯表格（合并、边框、格式、自动扩展）可以流式写出，见 AjExcelSheetExpanderTest#testExpand_deferred_streamingSameAsInMemory
+        // 有公式、富文本、图片、图表的不能流式写出
+        for (String extra : Arrays.asList(
+                "\"celldata\":[{\"r\":0,\"c\":0,\"v\":{\"v\":1,\"f\":\"=SUM(A2:A3)\"}}]",
+                "\"celldata\":[{\"r\":0,\"c\":0,\"v\":{\"ct\":{\"t\":\"inlineStr\",\"s\":[{\"v\":\"a\"}]}}}]",
+                "\"images\":{\"img1\":{\"src\":\"data:image/png;base64,AA==\"}}",
+                "\"chart\":[{\"chart_id\":\"c1\"}]")) {
+            List<JSONObject> sheets = parse("[{\"name\":\"s\"," + extra + "}]");
+            assertFalse(AjXlsExportUtil.isStreamable(sheets), extra);
+        }
+    }
+
+    @Test
+    public void testWriteXlsxStreaming_legacyRowLenKeysSameAsInMemory() throws IOException {
+        // 准备参数：rowlen 的旧存法键（"0.0"、"002"、"4px"）；同一行号有多个键时取遍历顺序上最后一个有效值，
+        // 0、负数、不是数字的行高不覆盖；没有内容的第 1 行不建；隐藏的空白第 3 行只建空的隐藏行，不设行高
+        List<JSONObject> sheets = parse("[{\"name\":\"s\",\"config\":{\"rowhidden\":{\"3\":0}},\"celldata\":["
+                + "{\"r\":0,\"c\":0,\"v\":{\"v\":\"a\"}},{\"r\":2,\"c\":0,\"v\":{\"v\":\"b\"}},"
+                + "{\"r\":4,\"c\":0,\"v\":{\"v\":\"c\"}},{\"r\":5,\"c\":0,\"v\":{\"v\":\"d\"}},"
+                + "{\"r\":6,\"c\":0,\"v\":{\"v\":\"e\"}}]}]");
+        JSONObject rowLen = new JSONObject(true);
+        rowLen.put("0.0", 36);
+        rowLen.put("002", 30);
+        rowLen.put("4px", 32);
+        rowLen.put("1", 50);
+        rowLen.put("3.0", 40);
+        rowLen.put("5", 20);
+        rowLen.put("5.0", 0);
+        rowLen.put("05", 26);
+        rowLen.put("5px", "bad");
+        rowLen.put("6", 28);
+        rowLen.put("6.9", -1);
+        sheets.get(0).getJSONObject("config").put("rowlen", rowLen);
+        assertTrue(AjXlsExportUtil.isStreamable(sheets));
+
+        // 调用：内存写出、流式写出
+        try (XSSFWorkbook memory = roundTrip(sheets);
+             XSSFWorkbook streaming = streamingRoundTrip(sheets)) {
+            for (XSSFWorkbook wb : Arrays.asList(memory, streaming)) {
+                // 断言：旧存法的键按行号生效，重复行号取最后一个有效值
+                Sheet sheet = wb.getSheetAt(0);
+                assertEquals(36f, sheet.getRow(0).getHeightInPoints());
+                assertEquals(30f, sheet.getRow(2).getHeightInPoints());
+                assertEquals(32f, sheet.getRow(4).getHeightInPoints());
+                assertEquals(26f, sheet.getRow(5).getHeightInPoints());
+                assertEquals(28f, sheet.getRow(6).getHeightInPoints());
+                // 断言：没有内容的行不建；隐藏的空白行不设行高
+                assertNull(sheet.getRow(1));
+                assertTrue(sheet.getRow(3).getZeroHeight());
+                assertEquals(sheet.getDefaultRowHeightInPoints(), sheet.getRow(3).getHeightInPoints());
+            }
+        }
+    }
+
+    @Test
+    public void testWriteXlsxStreaming_noCells() throws IOException {
+        // 没有工作表、空工作表也能写出合法的 xlsx
+        try (XSSFWorkbook workbook = streamingRoundTrip(null)) {
+            assertEquals(1, workbook.getNumberOfSheets());
+        }
+        List<JSONObject> sheets = parse("[{\"name\":\"空\",\"celldata\":[]}]");
+        try (XSSFWorkbook workbook = streamingRoundTrip(sheets)) {
+            assertEquals("空", workbook.getSheetName(0));
         }
     }
 

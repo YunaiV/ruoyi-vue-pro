@@ -48,6 +48,36 @@ public class AjReportProperties {
      * Excel 报表：只有可选的字体路径，没有需要启动时校验的取值
      */
     private Excel excel = new Excel();
+    /**
+     * 数据集结果缓存
+     */
+    @Valid
+    private Cache cache = new Cache();
+
+    /**
+     * 数据集结果缓存（AF.07）：每个数据集的缓存时长由数据集的 cacheTime 配置，默认 0 不缓存；这里是全局上限与容量。
+     * 当前节点内存缓存，生效范围见 AjDataSetResultCache
+     */
+    @Data
+    public static class Cache {
+
+        /**
+         * 缓存时长上限，单位：秒；数据集配置的时长超过它时按它生效；0 表示全局关闭结果缓存
+         */
+        @Min(value = 0, message = PREFIX + ".cache.max-ttl-seconds 不能小于 0（0 表示关闭结果缓存）")
+        private int maxTtlSeconds = 3600;
+        /**
+         * 所有缓存结果的总行数上限，超过时淘汰最久未用的
+         */
+        @Min(value = 1, message = PREFIX + ".cache.max-total-rows 不能小于 1")
+        private int maxTotalRows = 100000;
+        /**
+         * 单次结果的行数上限，超过时不缓存
+         */
+        @Min(value = 1, message = PREFIX + ".cache.max-entry-rows 不能小于 1")
+        private int maxEntryRows = 5000;
+
+    }
 
     /**
      * SQL 查询配置，默认值同 AJ-Report：不限行数、不设超时、不设只读

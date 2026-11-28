@@ -16,6 +16,7 @@ import cn.iocoder.yudao.module.report.controller.admin.ajreport.datasource.vo.Aj
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO;
 import cn.iocoder.yudao.module.report.dal.mysql.ajreport.datasource.AjDataSourceMapper;
 import cn.iocoder.yudao.module.report.enums.ajreport.datasource.AjDataSourceTypeEnum;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.cache.AjDataSetResultCache;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.AjDataSourceExecutor;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.AjDataSourceQuery;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.jdbc.AjJdbcManager;
@@ -70,6 +71,11 @@ public class AjDataSourceServiceImpl implements AjDataSourceService {
      */
     @Resource
     private AjJdbcManager jdbcManager;
+    /**
+     * 数据集结果缓存：修改、删除数据源后释放引用它的结果
+     */
+    @Resource
+    private AjDataSetResultCache dataSetResultCache;
 
     @Resource
     private DictDataApi dictDataApi;
@@ -127,8 +133,9 @@ public class AjDataSourceServiceImpl implements AjDataSourceService {
         if (dataSourceMapper.updateById(updateObj) == 0) {
             throw exception(AJ_DATA_VERSION_CONFLICT);
         }
-        // 2.2 销毁旧连接池
+        // 2.2 销毁旧连接池；释放结果缓存（版本号已变，旧结果本就取不到，这里只是提前释放内存）
         jdbcManager.removePool(oldDataSource.getId());
+        dataSetResultCache.invalidateDataSource(oldDataSource.getId());
 
         // 3. 记录操作日志上下文
         LogRecordContext.putVariable("dataSource", oldDataSource.setName(updateReqVO.getName()));
@@ -143,8 +150,9 @@ public class AjDataSourceServiceImpl implements AjDataSourceService {
 
         // 2.1 删除数据源（逻辑删除）
         dataSourceMapper.deleteById(id);
-        // 2.2 销毁连接池
+        // 2.2 销毁连接池、释放结果缓存
         jdbcManager.removePool(id);
+        dataSetResultCache.invalidateDataSource(id);
 
         // 3. 记录操作日志上下文
         LogRecordContext.putVariable("dataSource", dataSource);
@@ -257,11 +265,16 @@ public class AjDataSourceServiceImpl implements AjDataSourceService {
     @Override
     public PageResult<JSONObject> query(AjDataSourceDO dataSource, AjDataSourceQuery query) {
         // 1. 校验类型：在字典中启用
-        AjDataSourceTypeEnum type = validateTypeEnabled(validateType(dataSource.getType()));
+        AjDataSourceTypeEnum type = validateDataSourceQueryable(dataSource);
 
         // 2. 按已保存的连接配置取数
         JSONObject config = parseStoredConfig(dataSource);
         return getExecutor(type).query(dataSource.getId(), type, config, query);
+    }
+
+    @Override
+    public AjDataSourceTypeEnum validateDataSourceQueryable(AjDataSourceDO dataSource) {
+        return validateTypeEnabled(validateType(dataSource.getType()));
     }
 
     @Override

@@ -8,6 +8,8 @@ import cn.iocoder.yudao.module.report.enums.ajreport.dataset.AjDataSetTransformT
 import cn.iocoder.yudao.module.report.enums.ajreport.dataset.AjDataSetTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -31,6 +33,10 @@ public class AjDataSetSaveReqVO {
      * query 是 text 列（65535 字节，按每字符最多 3 字节计；原 varchar(2048) 放不下多表关联、CTE 的报表 SQL，上游跟进 UP-07）
      */
     public static final int QUERY_MAX_LENGTH = 21845;
+    /**
+     * 结果缓存时长的上限，单位：秒（1 天）；实际生效时长另受 yudao.report.ajreport.cache.max-ttl-seconds 限制
+     */
+    public static final int CACHE_TIME_MAX = 86400;
 
     @Schema(description = "编号，修改时必填", example = "1024")
     private Long id;
@@ -70,6 +76,11 @@ public class AjDataSetSaveReqVO {
     @NotNull(message = "状态不能为空")
     @InEnum(value = CommonStatusEnum.class, message = "状态必须是 {value}")
     private Integer status;
+
+    @Schema(description = "结果缓存时长，单位：秒；0 或空表示不缓存", example = "60")
+    @Min(value = 0, message = "结果缓存时长不能小于 0")
+    @Max(value = CACHE_TIME_MAX, message = "结果缓存时长不能超过 " + CACHE_TIME_MAX + " 秒")
+    private Integer cacheTime;
 
     @Schema(description = "版本号，修改时必填，取自详情", example = "1")
     private Integer version;
