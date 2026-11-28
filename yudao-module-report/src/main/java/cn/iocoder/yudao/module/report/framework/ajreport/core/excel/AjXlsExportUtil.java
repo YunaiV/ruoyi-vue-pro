@@ -66,7 +66,8 @@ import static cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjLuc
  * 9. 查看设置选了纸张方向时，各工作表写入 A4 页面设置，PDF 按同一方向画，见 {@link #applyPageSetup}
  *    为什么不对齐？源导出没有页面设置，宽表无法按 A4 横向打印（上游跟进 UP-F03）；没选时同源
  * 10. 纯表格（没有公式、图片、图表、富文本）按行流式写出 xlsx（SXSSF，临时文件压缩），延迟生成的动态单元格逐行生成后即释放，
- *    见 {@link #writeXlsxStreaming}；单元格的值、格式、样式、合并、边框、列宽行高的写法与 {@link #toXlsxBytes} 相同
+ *    见 {@link #writeXlsxStreaming}；单元格的值、格式、样式、合并、边框、列宽行高的写法与 {@link #toXlsxBytes} 相同。
+ *    其他模板在内存里建工作簿时，延迟生成的动态单元格同样建到哪一行才生成，见 {@link #exportSheet}
  *    为什么不对齐？源用 XSSFWorkbook 在内存里建整个工作簿，十万行级别的导出内存溢出，并拖垮整个服务（上游 I9AKF7）
  * 11. 导出 xlsx 时，config.rowhidden 里的行写成隐藏行：有内容的行设为隐藏；没有内容的行（空白夹行、最后一个单元格之后的行）只建一个空的隐藏行，
  *    流式与非流式写出相同，见 {@link #setHiddenRows}；不隐藏的空白行不建。预览重算公式、PDF 的工作簿不处理隐藏行，同原来
@@ -105,6 +106,9 @@ public final class AjXlsExportUtil {
      * 预览（Luckysheet）的默认列宽、行高，单位：像素；工作表没有 defaultColWidth、defaultRowHeight 时使用，换算图片位置用
      */
     private static final int PREVIEW_DEFAULT_COLUMN_WIDTH = 73;
+    /**
+     * 预览的默认行高，单位：像素，用法同 {@link #PREVIEW_DEFAULT_COLUMN_WIDTH}
+     */
     private static final int PREVIEW_DEFAULT_ROW_HEIGHT = 19;
     /**
      * 画 PDF 时单元格没有指定字号的默认字号；同 AJ-Report PDF 导出的 new Font(baseFont, 10)
@@ -465,8 +469,17 @@ public final class AjXlsExportUtil {
          * 在 borderInfo 里的顺序，同一单元格按它依次叠加
          */
         private final int order;
+        /**
+         * 边框信息：borderInfo 里的一条
+         */
         private final JSONObject info;
+        /**
+         * 涉及的第一行，已截到 xlsx 的行范围
+         */
         private final int firstRow;
+        /**
+         * 涉及的最后一行，已截到 xlsx 的行范围
+         */
         private final int lastRow;
 
     }
@@ -524,7 +537,9 @@ public final class AjXlsExportUtil {
             return;
         }
         // 2. 建工作簿并计算；第 i 个工作表 JSON 对应工作簿的第 i 个工作表，单元格按 r、c 对应
-        XSSFWorkbook workbook = buildWorkbook(sheets);
+        //    只为公式单元格设置样式（写回的显示文本按它的值格式），其他单元格只写值、不叠加边框：计算只用到值，
+        //    大表预览时不再为每个单元格留着样式规格（上游 I9AKF7）
+        XSSFWorkbook workbook = buildWorkbook(sheets, HorizontalAlignment.LEFT, null, true);
         try {
             evaluateFormulas(workbook);
             DataFormatter formatter = newFormulaResultFormatter();
@@ -609,7 +624,7 @@ public final class AjXlsExportUtil {
      * 构建工作簿；调用方负责关闭
      */
     public static XSSFWorkbook buildWorkbook(List<JSONObject> sheets) {
-        return buildWorkbook(sheets, HorizontalAlignment.LEFT, null);
+        return buildWorkbook(sheets, HorizontalAlignment.LEFT, null, false);
     }
 
     /**
@@ -619,7 +634,7 @@ public final class AjXlsExportUtil {
      * 没有 fs 时字号 10（AJ-Report 的 PDF 导出默认 new Font(baseFont, 10)，xlsx 用 POI 默认字号）
      */
     public static XSSFWorkbook buildPdfWorkbook(List<JSONObject> sheets) {
-        XSSFWorkbook workbook = buildWorkbook(sheets, HorizontalAlignment.GENERAL, PDF_IMPLICIT_FONT_SIZE);
+        XSSFWorkbook workbook = buildWorkbook(sheets, HorizontalAlignment.GENERAL, PDF_IMPLICIT_FONT_SIZE, false);
         // 隐藏行：PDF 不画，见类注释的差异 12；只到最后一行（之后的空白隐藏行不建，PDF 按最后一行排版，建出来会多画空白行）；放在最后，同 toXlsxBytes
         if (sheets != null) {
             for (int i = 0; i < sheets.size() && i < workbook.getNumberOfSheets(); i++) {
@@ -635,14 +650,16 @@ public final class AjXlsExportUtil {
      *
      * @param implicitHorizontal 单元格没有指定水平对齐（ht）时使用的对齐方式
      * @param implicitFontSize   单元格没有指定字号（fs）时使用的字号；为空时用 POI 默认字号
+     * @param formulaStylesOnly  是否只为公式单元格设置样式，见 {@link Context#formulaStylesOnly}
      */
     private static XSSFWorkbook buildWorkbook(List<JSONObject> sheets, HorizontalAlignment implicitHorizontal,
-                                              Short implicitFontSize) {
+                                              Short implicitFontSize, boolean formulaStylesOnly) {
         // 1. 逐个写入工作表，样式、字体在整个工作簿内去重
         XSSFWorkbook workbook = new XSSFWorkbook();
         Context ctx = new Context(workbook);
         ctx.implicitHorizontal = implicitHorizontal;
         ctx.implicitFontSize = implicitFontSize;
+        ctx.formulaStylesOnly = formulaStylesOnly;
         if (sheets != null) {
             for (JSONObject sheet : sheets) {
                 exportSheet(ctx, sheet);
@@ -723,25 +740,37 @@ public final class AjXlsExportUtil {
         // 2. 单元格：按行分组后逐行创建，样式规格先记在 slots 里
         Map<Long, Slot> slots = new HashMap<>();
         if (sheetObj.get(KEY_CELL_DATA) instanceof List) {
-            // 按行分组，行号升序
-            Map<Integer, List<JSONObject>> rowMap = new TreeMap<>();
+            // 按行分组，行号升序，同一行内保持 celldata 的顺序（同一位置后写的覆盖先写的）；
+            // 延迟生成的单元格（见 AjExcelSheetExpander 的差异 10）登记到覆盖的每一行，写到那一行才生成、写完即释放，
+            // 不必在内存里同时留着整份展开后的 JSON 与工作簿，结果同原位展开（AjExcelSheetExpander#materialize）后再写（上游 I9AKF7）
+            Map<Integer, List<Object>> rowMap = new TreeMap<>();
             for (Object item : (List<?>) sheetObj.get(KEY_CELL_DATA)) {
+                if (item instanceof AjExcelSheetExpander.DeferredCells) {
+                    AjExcelSheetExpander.DeferredCells deferred = (AjExcelSheetExpander.DeferredCells) item;
+                    for (int r = Math.max(deferred.getStartRow(), 0); r <= Math.min(deferred.getLastRow(), MAX_ROW_INDEX); r++) {
+                        rowMap.computeIfAbsent(r, k -> new ArrayList<>()).add(deferred);
+                    }
+                    continue;
+                }
                 JSONObject cellObj = toJson(item);
                 Integer r = cellObj == null ? null : toInt(cellObj.get(KEY_ROW));
                 if (r != null && r >= 0 && r <= MAX_ROW_INDEX) {
                     rowMap.computeIfAbsent(r, k -> new ArrayList<>()).add(cellObj);
                 }
             }
-            for (Map.Entry<Integer, List<JSONObject>> entry : rowMap.entrySet()) {
+            for (Map.Entry<Integer, List<Object>> entry : rowMap.entrySet()) {
                 Row row = sheet.createRow(entry.getKey());
-                for (JSONObject cellObj : entry.getValue()) {
+                for (Object item : entry.getValue()) {
+                    JSONObject cellObj = item instanceof AjExcelSheetExpander.DeferredCells
+                            ? ((AjExcelSheetExpander.DeferredCells) item).cell(entry.getKey() - ((AjExcelSheetExpander.DeferredCells) item).getStartRow())
+                            : (JSONObject) item;
                     createCell(ctx, sheet, row, cellObj, slots);
                 }
             }
         }
         // 3. 边框：叠加到各单元格自己的样式规格上
         JSONObject config = sheetObj.get(KEY_CONFIG) instanceof Map ? sheetObj.getJSONObject(KEY_CONFIG) : null;
-        if (config != null && config.get("borderInfo") instanceof List) {
+        if (config != null && config.get("borderInfo") instanceof List && !ctx.formulaStylesOnly) {
             applyBorders(sheet, new JSONArray((List<Object>) config.get("borderInfo")), slots);
         }
         // 4. 样式在边框处理完之后统一落到单元格上，规格相同的共用一个 POI 样式
@@ -835,7 +864,9 @@ public final class AjXlsExportUtil {
         // 3. v 是值对象：登记样式规格，再按各字段设置
         JSONObject v = toJson(obj);
         StyleSpec spec = new StyleSpec();
-        slots.put(slotKey(row.getRowNum(), c), new Slot(cell, spec));
+        if (!ctx.formulaStylesOnly || StrUtil.isNotEmpty(getString(v, "f"))) {
+            slots.put(slotKey(row.getRowNum(), c), new Slot(cell, spec));
+        }
 
         // mc 合并单元格
         if (v.containsKey(KEY_MERGE_CELL) && v.get(KEY_MERGE_CELL) instanceof Map) {
@@ -1266,10 +1297,10 @@ public final class AjXlsExportUtil {
             if (style == null) {
                 continue;
             }
-            slot.spec.borders[side].style = style;
+            slot.spec.borders()[side].style = style;
             int rgb = parseColor(getString(border, "color"));
             if (rgb >= 0) {
-                slot.spec.borders[side].color = rgb;
+                slot.spec.borders()[side].color = rgb;
             }
         }
     }
@@ -1309,7 +1340,7 @@ public final class AjXlsExportUtil {
                 if (slot == null) {
                     continue;
                 }
-                Border[] borders = slot.spec.borders; // 左、右、上、下，同 applyCellBorder 的 l、r、t、b
+                Border[] borders = slot.spec.borders(); // 左、右、上、下，同 applyCellBorder 的 l、r、t、b
                 if ("border-left".equals(borderType) || "border-all".equals(borderType)) {
                     borders[0].set(style, color);
                 }
@@ -1667,9 +1698,21 @@ public final class AjXlsExportUtil {
     @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
     private static final class PreviewAxis {
 
+        /**
+         * 各格的列宽或行高（columnlen、rowlen），「下标 -> 像素」；为 null 时都取默认值
+         */
         private final JSONObject lengths;
+        /**
+         * 隐藏的列或行（colhidden、rowhidden），「下标 -> 0」；为 null 时没有隐藏
+         */
         private final JSONObject hidden;
+        /**
+         * 没有设置时的列宽或行高，单位：像素，不含网格线
+         */
         private final int defaultLength;
+        /**
+         * 最大下标（xlsx 的最大列、行下标），按位置找格子时不超过它
+         */
         private final int maxIndex;
 
         /**
@@ -1819,7 +1862,13 @@ public final class AjXlsExportUtil {
     @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
     private static final class Slot {
 
+        /**
+         * 单元格
+         */
         private final Cell cell;
+        /**
+         * 样式规格，边框处理完之后转成 POI 样式
+         */
         private final StyleSpec spec;
 
     }
@@ -1829,7 +1878,13 @@ public final class AjXlsExportUtil {
      */
     private static final class Border {
 
+        /**
+         * 边框样式；null 表示未设置
+         */
         private BorderStyle style;
+        /**
+         * 边框颜色（RGB）；-1 表示未设置
+         */
         private int color = -1;
 
         /**
@@ -1851,21 +1906,90 @@ public final class AjXlsExportUtil {
      */
     private static final class StyleSpec {
 
+        /**
+         * 共用的 4 条未设置的边，见 {@link #bordersOrUnset()}
+         */
+        private static final Border[] UNSET_BORDERS = {new Border(), new Border(), new Border(), new Border()};
+
+        /**
+         * 内置的值格式编号（ct.fa 是内置格式时，0 为常规）；customFormat 有值时以 customFormat 为准
+         */
         private Integer builtinFormat;
+        /**
+         * 自定义的值格式（ct.fa 不是内置格式、日期等）；为 null 时用 builtinFormat
+         */
         private String customFormat;
+        /**
+         * 字体名称（ff）；为 null 时用 POI 默认字体
+         */
         private String fontName;
+        /**
+         * 字体颜色（fc，RGB）；-1 表示未设置
+         */
         private int fontColor = -1;
+        /**
+         * 是否加粗（bl）
+         */
         private boolean bold;
+        /**
+         * 是否斜体（it）
+         */
         private boolean italic;
+        /**
+         * 是否删除线（cl）
+         */
         private boolean strike;
+        /**
+         * 是否下划线（ul）
+         */
         private boolean underline;
+        /**
+         * 字号（fs）；为 null 时用 Context#implicitFontSize，再没有时用 POI 默认字号
+         */
         private Short fontSize;
+        /**
+         * 背景颜色（bg，RGB）；-1 表示未设置
+         */
         private int bg = -1;
+        /**
+         * 垂直对齐（vt），没有 vt 时居中；vt 不合法时为 null
+         */
         private VerticalAlignment vertical;
+        /**
+         * 水平对齐（ht），没有 ht 时为 Context#implicitHorizontal
+         */
         private HorizontalAlignment horizontal;
+        /**
+         * 文字旋转角度（tr，见 rotation）；null 表示未设置
+         */
         private Short rotation;
+        /**
+         * 是否自动换行（tb，或文字里带换行，见类注释的差异 13）；null 表示未设置
+         */
         private Boolean wrap;
-        private final Border[] borders = {new Border(), new Border(), new Border(), new Border()}; // l, r, t, b
+        /**
+         * 四条边：左、右、上、下；没有设置边框时为 null，用到时才创建，见 {@link #borders()}
+         *
+         * 大表（数十万个单元格）的样式规格在边框处理完之前都留在内存里，多数单元格没有边框，不为每个单元格都建 4 条边（上游 I9AKF7）
+         */
+        private Border[] borders;
+
+        /**
+         * @return 四条边，没有时创建；只读时用 {@link #bordersOrUnset()}
+         */
+        private Border[] borders() {
+            if (borders == null) {
+                borders = new Border[]{new Border(), new Border(), new Border(), new Border()};
+            }
+            return borders;
+        }
+
+        /**
+         * @return 四条边；没有设置时返回共用的 4 条未设置的边，只读、不能修改
+         */
+        private Border[] bordersOrUnset() {
+            return borders != null ? borders : UNSET_BORDERS;
+        }
 
         /**
          * @return 样式去重的键：值格式、字体、背景、对齐、旋转、换行、四条边
@@ -1875,7 +1999,7 @@ public final class AjXlsExportUtil {
             sb.append(builtinFormat).append('|').append(customFormat).append('|');
             sb.append(fontKey()).append('|').append(bg).append('|').append(vertical).append('|').append(horizontal)
                     .append('|').append(rotation).append('|').append(wrap);
-            for (Border border : borders) {
+            for (Border border : bordersOrUnset()) {
                 sb.append('|').append(border.style).append(':').append(border.color);
             }
             return sb.toString();
@@ -1895,9 +2019,21 @@ public final class AjXlsExportUtil {
      */
     private static final class Context {
 
+        /**
+         * 正在写的工作簿
+         */
         private final XSSFWorkbook wb;
+        /**
+         * 工作簿的值格式表，自定义格式按文本登记
+         */
         private final DataFormat dataFormat;
+        /**
+         * 已创建的字体，key 为 StyleSpec#fontKey
+         */
         private final Map<String, XSSFFont> fonts = new HashMap<>();
+        /**
+         * 已创建的样式，key 为 StyleSpec#key
+         */
         private final Map<String, XSSFCellStyle> styles = new HashMap<>();
         /**
          * 单元格没有指定水平对齐时使用的对齐方式
@@ -1907,6 +2043,11 @@ public final class AjXlsExportUtil {
          * 单元格没有指定字号时使用的字号；为空时用 POI 默认字号
          */
         private Short implicitFontSize;
+        /**
+         * 是否只为公式单元格设置样式、不叠加边框：预览重算公式用，计算只用到值，写回的显示文本只按公式单元格自己的值格式，
+         * 见 {@link #recalculateFormulas}
+         */
+        private boolean formulaStylesOnly;
 
         private Context(XSSFWorkbook wb) {
             this.wb = wb;
@@ -1947,7 +2088,7 @@ public final class AjXlsExportUtil {
                 style.setWrapText(spec.wrap);
             }
             // 3. 四条边：左、右、上、下
-            Border[] borders = spec.borders;
+            Border[] borders = spec.bordersOrUnset();
             if (borders[0].style != null) {
                 style.setBorderLeft(borders[0].style);
                 if (borders[0].color >= 0) {

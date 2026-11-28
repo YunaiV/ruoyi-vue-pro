@@ -127,15 +127,42 @@ public final class AjXlsPdfWriter {
      */
     private static final class Renderer {
 
+        /**
+         * 工作簿
+         */
         private final Workbook workbook;
+        /**
+         * PDF 文档
+         */
         private final PDDocument document;
+        /**
+         * PDF 字体
+         */
         private final AjPdfFont font;
+        /**
+         * 单元格显示文本的格式化器
+         */
         private final DataFormatter formatter = AjXlsExportUtil.newFormulaResultFormatter();
 
+        /**
+         * 已用区域的行数
+         */
         private int rowCount;
+        /**
+         * 已用区域的列数
+         */
         private int colCount;
+        /**
+         * 列宽
+         */
         private float columnWidth;
+        /**
+         * 各行行高
+         */
         private float[] rowHeight;
+        /**
+         * 当前绘制的工作表
+         */
         private Sheet sheet;
         /**
          * 纸张：A4 纵向；页面设置是横向时为 A4 横向

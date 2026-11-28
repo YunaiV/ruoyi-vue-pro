@@ -35,6 +35,9 @@ public enum AjDashboardFitModeEnum implements ArrayValuable<Integer> {
      */
     FILL(4, "拉伸铺满");
 
+    /**
+     * 全部适配模式值
+     */
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(AjDashboardFitModeEnum::getMode).toArray(Integer[]::new);
 
     /**

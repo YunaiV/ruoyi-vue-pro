@@ -27,6 +27,9 @@ public enum AjDataSetTransformStageEnum implements ArrayValuable<String> {
      */
     AFTER("after", "后置转换");
 
+    /**
+     * 全部阶段值
+     */
     public static final String[] ARRAYS = Arrays.stream(values()).map(AjDataSetTransformStageEnum::getStage).toArray(String[]::new);
 
     /**

@@ -135,6 +135,9 @@ public class AjMongoExecutor implements AjDataSourceExecutor {
      */
     private static final String DEFAULT_AUTH_SOURCE = "admin";
 
+    /**
+     * 报表配置
+     */
     private final AjReportProperties properties;
 
     public AjMongoExecutor(AjReportProperties properties) {

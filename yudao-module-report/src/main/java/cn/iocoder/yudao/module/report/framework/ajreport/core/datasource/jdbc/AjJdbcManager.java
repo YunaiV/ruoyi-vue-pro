@@ -252,6 +252,9 @@ public class AjJdbcManager implements AjDataSourceExecutor {
         LOCAL_DATE_TIME_TYPE_NAMES = Collections.unmodifiableMap(localDateTimeTypeNames);
     }
 
+    /**
+     * AJ 报表配置，取查询超时、结果行数上限等
+     */
     private final AjReportProperties properties;
 
     /**

@@ -92,6 +92,9 @@ public enum AjDataSourceTypeEnum implements ArrayValuable<String> {
                     new FormItem("username", "", "用户名"), new FormItem("password", "", "密码"),
                     new FormItem("ssl", "false", "SSL（true/false）"))));
 
+    /**
+     * 全部类型值
+     */
     public static final String[] ARRAYS = Arrays.stream(values()).map(AjDataSourceTypeEnum::getType).toArray(String[]::new);
 
     /**
@@ -166,8 +169,17 @@ public enum AjDataSourceTypeEnum implements ArrayValuable<String> {
     @AllArgsConstructor
     public static class FormItem {
 
+        /**
+         * 配置项的键
+         */
         private String label;
+        /**
+         * 默认值
+         */
         private String value;
+        /**
+         * 显示名
+         */
         private String labelValue;
 
     }

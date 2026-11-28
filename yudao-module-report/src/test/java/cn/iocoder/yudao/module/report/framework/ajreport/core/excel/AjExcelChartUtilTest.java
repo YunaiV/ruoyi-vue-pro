@@ -191,6 +191,42 @@ public class AjExcelChartUtilTest {
         }
     }
 
+    @Test
+    public void testWriteCharts_xlsx_deferredCellsBeyondDeclaredColumns() throws IOException {
+        // 准备参数：图表区域 B1:C1 超出模板声明的列数 column（1、2），两列都是纵向扩展的动态单元格
+        for (int declaredColumns : new int[]{1, 2}) {
+            List<List<JSONObject>> results = new ArrayList<>();
+            for (boolean defer : new boolean[]{false, true}) {
+                List<JSONObject> sheets = new ArrayList<>(JSON.parseArray("[{\"name\":\"图表\",\"config\":{},\"column\":" + declaredColumns
+                        + ",\"celldata\":[{\"r\":0,\"c\":1,\"v\":{\"v\":\"#{s.name}\",\"m\":\"#{s.name}\"}},"
+                        + "{\"r\":0,\"c\":2,\"v\":{\"v\":\"#{s.score}\",\"m\":\"#{s.score}\"}}],"
+                        + "\"chart\":[" + chart("c1", "echarts|column|default", "B1:C1", 1, 200, 200)
+                        .replace("\"column\":[0,1]", "\"column\":[1,2]") + "]}]").toJavaList(JSONObject.class));
+                new AjExcelSheetExpander(dataSetService, null, null).setDeferDynamicCells(defer).expand(sheets);
+                results.add(sheets);
+            }
+            List<JSONObject> eager = results.get(0);
+            List<JSONObject> deferred = results.get(1);
+            assertEquals(2 * 3, AjExcelSheetExpander.countDeferredCells(deferred));
+
+            // 调用、断言：有效范围计入延迟生成的单元格，同逐格展开
+            assertArrayEquals(AjExcelChartUtil.sheetExtent(eager.get(0)), AjExcelChartUtil.sheetExtent(deferred.get(0)));
+            assertEquals(3, AjExcelChartUtil.sheetExtent(deferred.get(0))[1]);
+            // 调用、断言：写出的图表与逐格展开时一致，数据区域含 C 列
+            try (XSSFWorkbook expected = new XSSFWorkbook(new ByteArrayInputStream(AjXlsExportUtil.toXlsxBytes(eager)));
+                 XSSFWorkbook actual = new XSSFWorkbook(new ByteArrayInputStream(AjXlsExportUtil.toXlsxBytes(deferred)))) {
+                assertEquals(30d, actual.getSheetAt(0).getRow(2).getCell(2).getNumericCellValue(), 0.001);
+                List<XSSFChart> expectedCharts = expected.getSheetAt(0).getDrawingPatriarch().getCharts();
+                XSSFDrawing drawing = actual.getSheetAt(0).getDrawingPatriarch();
+                assertNotNull(drawing, "声明列数 " + declaredColumns);
+                assertEquals(1, drawing.getCharts().size());
+                String chartXml = drawing.getCharts().get(0).getCTChart().xmlText();
+                assertEquals(expectedCharts.get(0).getCTChart().xmlText(), chartXml);
+                assertTrue(chartXml.contains("图表!$C$1:$C$3"), chartXml);
+            }
+        }
+    }
+
     // TODO @AI：应该AjDataSetService 所爱 的 Test 噢。DONE：（原 AjExcelChartPairingTest，并入为本类的 @Nested PairingTest；实际被测的是 AjExcelChartUtil.refreshCharts，AjDataSetService 只是 mock 的数据来源）
     /**
      * 图表（上游 IB74GZ）的配对与系列顺序：

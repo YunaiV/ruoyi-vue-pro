@@ -15,7 +15,6 @@ import java.util.regex.Pattern;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_DATA_SET_SQL_XML_INVALID;
 
-// TODO @AI：一些类的变量，补充下注释；其它类似的，也记得补充下，尽量不要漏；
 /**
  * AJ 数据集 SQL 的 MyBatis 动态标签（AF.35，兼容 AJ-Report Pro 的 SQL 模板）：展开 if、where、trim、choose/when/otherwise、
  * foreach、bind 标签和 #{参数}，得到只含 ${占位符} 的 SQL，再交给 {@link AjSqlTemplate} 按原规则绑定成 PreparedStatement 的 ? 参数。
@@ -87,14 +86,41 @@ public final class AjSqlXmlTemplate {
     private static final Pattern XML_DETECT = Pattern.compile(TAG_SHAPE_REGEX
             + "|#\\{|<!(?i:DOCTYPE|ENTITY)|<\\?(?i:xml)");
 
+    /**
+     * 标签名：script
+     */
     private static final String TAG_SCRIPT = "script";
+    /**
+     * 标签名：if
+     */
     private static final String TAG_IF = "if";
+    /**
+     * 标签名：where
+     */
     private static final String TAG_WHERE = "where";
+    /**
+     * 标签名：trim
+     */
     private static final String TAG_TRIM = "trim";
+    /**
+     * 标签名：choose
+     */
     private static final String TAG_CHOOSE = "choose";
+    /**
+     * 标签名：when
+     */
     private static final String TAG_WHEN = "when";
+    /**
+     * 标签名：otherwise
+     */
     private static final String TAG_OTHERWISE = "otherwise";
+    /**
+     * 标签名：foreach
+     */
     private static final String TAG_FOREACH = "foreach";
+    /**
+     * 标签名：bind
+     */
     private static final String TAG_BIND = "bind";
     /**
      * 支持的标签
@@ -285,7 +311,13 @@ public final class AjSqlXmlTemplate {
          * 方言：决定隐式开启时 SQL 字符串、注释、美元引用的边界
          */
         private final boolean mysql;
+        /**
+         * 方言是否 SQL Server
+         */
         private final boolean sqlServer;
+        /**
+         * 方言是否 PostgreSQL 系
+         */
         private final boolean postgresql;
         /**
          * 是否隐式开启（没有 &lt;script&gt;）：SQL 的字符串、标识符、注释原样作为文本段，见类注释
@@ -815,6 +847,9 @@ public final class AjSqlXmlTemplate {
          * 已展开的 foreach 循环体次数、SQL 字符数：本次展开共计，见 {@link #MAX_ITERATIONS}、{@link #MAX_SQL_LENGTH}
          */
         private int iterations;
+        /**
+         * 已展开的 SQL 字符数，见 {@link #MAX_SQL_LENGTH}
+         */
         private long sqlLength;
 
         /**
@@ -947,6 +982,9 @@ public final class AjSqlXmlTemplate {
     @AllArgsConstructor(access = AccessLevel.PRIVATE)
     private static final class QuotedItem {
 
+        /**
+         * 元素的字符串内容
+         */
         private final String value;
 
         @Override
@@ -994,6 +1032,9 @@ public final class AjSqlXmlTemplate {
      */
     private static final class RootContext implements Context {
 
+        /**
+         * 各段的拼接器：以空格连接
+         */
         private final StringJoiner joiner = new StringJoiner(" ");
 
         @Override
@@ -1072,6 +1113,9 @@ public final class AjSqlXmlTemplate {
     @AllArgsConstructor(access = AccessLevel.PRIVATE)
     private static final class MixedNode extends Node {
 
+        /**
+         * 按顺序展开的子节点
+         */
         private final List<Node> children;
 
         @Override
@@ -1094,6 +1138,9 @@ public final class AjSqlXmlTemplate {
     @AllArgsConstructor(access = AccessLevel.PRIVATE)
     private static final class TextNode extends Node {
 
+        /**
+         * 各段的文本
+         */
         private final List<String> segments;
         /**
          * 各段的种类：{@link #SEGMENT_XML}、{@link #SEGMENT_STRING}、{@link #SEGMENT_RAW}
@@ -1130,8 +1177,17 @@ public final class AjSqlXmlTemplate {
     @AllArgsConstructor(access = AccessLevel.PRIVATE)
     private static final class IfNode extends Node {
 
+        /**
+         * 标签名：if 或 when，用于报错提示
+         */
         private final String tag;
+        /**
+         * 条件表达式
+         */
         private final Expr test;
+        /**
+         * 条件成立时展开的内容
+         */
         private final MixedNode body;
 
         private boolean matches(Evaluation evaluation) {
@@ -1154,6 +1210,9 @@ public final class AjSqlXmlTemplate {
     @AllArgsConstructor(access = AccessLevel.PRIVATE)
     private static final class WhenNode extends Node {
 
+        /**
+         * when 的条件及内容
+         */
         private final IfNode node;
 
         @Override
@@ -1170,6 +1229,9 @@ public final class AjSqlXmlTemplate {
     @AllArgsConstructor(access = AccessLevel.PRIVATE)
     private static final class OtherwiseNode extends Node {
 
+        /**
+         * otherwise 的内容
+         */
         private final MixedNode body;
 
         @Override
@@ -1186,7 +1248,13 @@ public final class AjSqlXmlTemplate {
     @AllArgsConstructor(access = AccessLevel.PRIVATE)
     private static final class ChooseNode extends Node {
 
+        /**
+         * 按顺序判断的 when
+         */
         private final List<IfNode> whens;
+        /**
+         * 都不成立时展开的内容，可为 null
+         */
         private final MixedNode otherwise;
 
         @Override
@@ -1212,10 +1280,25 @@ public final class AjSqlXmlTemplate {
     @AllArgsConstructor(access = AccessLevel.PRIVATE)
     private static final class TrimNode extends Node {
 
+        /**
+         * 内容非空时加在前面的文本，可为 null
+         */
         private final String prefix;
+        /**
+         * 内容非空时加在后面的文本，可为 null
+         */
         private final String suffix;
+        /**
+         * 要去掉的内容开头，可为空
+         */
         private final List<String> prefixOverrides;
+        /**
+         * 要去掉的内容结尾，可为空
+         */
         private final List<String> suffixOverrides;
+        /**
+         * 标签的内容
+         */
         private final MixedNode body;
 
         @Override
@@ -1267,14 +1350,41 @@ public final class AjSqlXmlTemplate {
     @AllArgsConstructor(access = AccessLevel.PRIVATE)
     private static final class ForeachNode extends Node {
 
+        /**
+         * 集合表达式
+         */
         private final Expr collection;
+        /**
+         * 集合表达式的原文，用于报错提示
+         */
         private final String collectionText;
+        /**
+         * 当前项的变量名，可为 null
+         */
         private final String item;
+        /**
+         * 当前下标的变量名，可为 null
+         */
         private final String index;
+        /**
+         * 集合非空时加在前面的文本
+         */
         private final String open;
+        /**
+         * 集合非空时加在后面的文本
+         */
         private final String close;
+        /**
+         * 各项之间的分隔文本
+         */
         private final String separator;
+        /**
+         * 集合为 null 时是否当作空集合
+         */
         private final boolean nullable;
+        /**
+         * 每一项展开的内容
+         */
         private final MixedNode body;
 
         @Override
@@ -1385,7 +1495,13 @@ public final class AjSqlXmlTemplate {
     @AllArgsConstructor(access = AccessLevel.PRIVATE)
     private static final class BindNode extends Node {
 
+        /**
+         * 变量名
+         */
         private final String name;
+        /**
+         * 变量值的表达式
+         */
         private final Expr value;
 
         @Override
@@ -1433,6 +1549,9 @@ public final class AjSqlXmlTemplate {
      */
     private static final class PathExpr implements Expr {
 
+        /**
+         * 参数名
+         */
         private final String root;
         private final List<Object> segments; // String 属性名；Expr 下标
 
@@ -1491,6 +1610,9 @@ public final class AjSqlXmlTemplate {
      */
     private static final class LogicalExpr implements Expr {
 
+        /**
+         * 参与运算的各项
+         */
         private final List<Expr> operands;
         /**
          * true 为 or，false 为 and
@@ -1519,11 +1641,17 @@ public final class AjSqlXmlTemplate {
      */
     private static final class AddExpr implements Expr {
 
+        /**
+         * 第一项
+         */
         private final Expr first;
         /**
          * 每一项前的运算符：true 为 +，false 为 -
          */
         private final List<Boolean> pluses;
+        /**
+         * 第一项之后的各项，与 pluses 一一对应
+         */
         private final List<Expr> operands;
 
         private AddExpr(Expr first, List<Boolean> pluses, List<Expr> operands) {
@@ -1553,7 +1681,13 @@ public final class AjSqlXmlTemplate {
      */
     private static final class MethodsExpr implements Expr {
 
+        /**
+         * 被调用方法的对象表达式
+         */
         private final Expr target;
+        /**
+         * 依次调用的方法名
+         */
         private final List<String> methods;
 
         private MethodsExpr(Expr target, List<String> methods) {
@@ -1588,13 +1722,31 @@ public final class AjSqlXmlTemplate {
      */
     private static final class ExpressionParser {
 
+        /**
+         * 允许调用的方法
+         */
         private static final Set<String> METHODS = new HashSet<>(Arrays.asList("size", "length", "isEmpty", "trim"));
+        /**
+         * 表达式关键字，不能当作变量名
+         */
         private static final Set<String> KEYWORDS = new HashSet<>(Arrays.asList("and", "or", "not",
                 "eq", "neq", "lt", "lte", "gt", "gte", "null", "true", "false"));
 
+        /**
+         * 表达式原文
+         */
         private final String text;
+        /**
+         * 所在标签名，用于报错提示
+         */
         private final String tag;
+        /**
+         * 词法分析得到的记号
+         */
         private final List<String> tokens = new ArrayList<>();
+        /**
+         * 当前解析到的记号下标
+         */
         private int index;
         /**
          * 当前嵌套的层数：括号、下标、not、负号，见 {@link #MAX_EXPRESSION_DEPTH}

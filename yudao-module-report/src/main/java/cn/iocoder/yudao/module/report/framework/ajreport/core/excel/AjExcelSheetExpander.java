@@ -75,7 +75,7 @@ import static cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjLuc
  * 9. 横向合并（cs > 1）的动态、自动扩展单元格扩展时，被它覆盖的右侧各列按同样的行数下移（含公式引用的改写）
  *    为什么不对齐？源只下移起始格所在的列，右侧各列下方的单元格（如下方第二个表格的表头）留在原位，
  *    落进展开出的合并区域里被遮住，同一行的表头错开（上游 I504ZB）
- * 10. 可选的「延迟生成」：导出 xlsx 时，不合并的动态单元格不再逐行深拷贝出单元格，只在 celldata 的原位置放一个 {@link DeferredCells}，
+ * 10. 可选的「延迟生成」：导出 xlsx、PDF 时，不合并、不带公式的动态单元格不再逐行深拷贝出单元格，只在 celldata 的原位置放一个 {@link DeferredCells}，
  *    由调用方按需逐个生成（流式写出）或用 {@link #materialize} 原位展开，见 {@link #setDeferDynamicCells}；位置、扩展行数与不延迟时相同
  *    为什么不对齐？源逐格深拷贝 JSON，大表（数十万个单元格）展开的中间结果占用数百 MB 内存，导出 xlsx 时内存溢出（上游 I9AKF7）
  * 11. 动态单元格（不合并的）的扩展方式，单元格上的 expand、group、hideIf 设置（芋道新增，源没有这些字段，不设置时行为不变），见 {@link #handleGroupedCell}：
@@ -179,9 +179,21 @@ public class AjExcelSheetExpander {
      * 各工作表横向扩展造成的右移（见 {@link ColumnShifts}），下标同 {@link #sheetRowShifts}，改写公式引用的列号用
      */
     private final List<ColumnShifts> sheetColumnShifts = new ArrayList<>();
+    /**
+     * 扩展记录（见 {@link #sheetRowShifts}）的下标：此单元格之前本列已扩展的行数
+     */
     private static final int SHIFT_BEFORE = 0;
+    /**
+     * 扩展记录的下标：此单元格展开之后本列已扩展的行数
+     */
     private static final int SHIFT_AFTER = 1;
+    /**
+     * 扩展记录的下标：模板里纵向占的行数（合并的 rs）
+     */
     static final int SHIFT_SPAN = 2;
+    /**
+     * 扩展记录的下标：展开后实际占到的最后一行
+     */
     private static final int SHIFT_LAST_ROW = 3;
     /**
      * 数值单元格的显示文本，同导出 xlsx、PDF 的格式化（Locale.CHINA）
@@ -195,6 +207,9 @@ public class AjExcelSheetExpander {
      * 当前工作表的分组单元格（见类注释的差异 11）：纵向分组为「模板行号 -> (列号 -> 单元格)」，横向分组为「模板列号 -> (行号 -> 单元格)」
      */
     private final Map<Integer, TreeMap<Integer, JSONObject>> rowGroupCells = new HashMap<>();
+    /**
+     * 当前工作表的横向分组单元格：「模板列号 -> (行号 -> 单元格)」，见 {@link #rowGroupCells}
+     */
     private final Map<Integer, TreeMap<Integer, JSONObject>> columnGroupCells = new HashMap<>();
     /**
      * 当前工作表横向占多列的模板单元格：「模板行号 -> (列号 -> 列数)」，同一模板行右侧的单元格按它右移
@@ -223,7 +238,8 @@ public class AjExcelSheetExpander {
 
     /**
      * 设置是否延迟生成不合并的动态单元格（见类注释的差异 10）：开启后 celldata 里会有 {@link DeferredCells}，
-     * 只适合导出 xlsx 的调用方，写出前必须逐个生成或调用 {@link #materialize}；预览、PDF 不要开启
+     * 只适合直接建工作簿的导出（xlsx、PDF，AjXlsExportUtil 建工作簿、流式写出时逐个生成），其他读取 celldata 的调用方要先调用
+     * {@link #materialize}；预览不要开启（要把单元格 JSON 返回给前端）
      */
     public AjExcelSheetExpander setDeferDynamicCells(boolean deferDynamicCells) {
         this.deferDynamicCells = deferDynamicCells;
@@ -249,6 +265,12 @@ public class AjExcelSheetExpander {
         }
         shiftFormulas(sheets);
         AjExcelChartUtil.expandCharts(sheets, sheetRowShifts, sheetColumnShifts);
+        // 延迟生成时，DeferredCells 持有本展开器直到写出，但只用到自己的数据行（rows）：展开完成后清掉数据集与分组缓存，
+        // 只被逐格展开用到的数据集结果不必留到写出（上游 I9AKF7）
+        if (deferDynamicCells) {
+            setMap.clear();
+            groupCache.clear();
+        }
     }
 
     // ========== 单个工作表 ==========
@@ -503,9 +525,9 @@ public class AjExcelSheetExpander {
             }
         }
 
-        // 3. 不合并的单元格可延迟生成：原位置只放一个 DeferredCells，扩展行数照常记录，见类注释的差异 10
+        // 3. 不合并、不带公式的单元格可延迟生成：原位置只放一个 DeferredCells，扩展行数照常记录，见类注释的差异 10
         String placeholder = ref.placeholder();
-        if (deferDynamicCells && !rows.isEmpty() && !hasMergeCell(cellStr)) {
+        if (deferDynamicCells && !rows.isEmpty() && isDeferrable(cellStr)) {
             output.add(new DeferredCells(this, ref, text, cellStr, cnt + r, c, rows));
             colAddCntMap.put(c, cnt + rows.size() - 1);
             return;
@@ -557,11 +579,11 @@ public class AjExcelSheetExpander {
     }
 
     /**
-     * 单元格模板是否带合并信息 mc
+     * 单元格模板能否延迟生成：不带合并信息 mc（合并要登记到 config.merge）、不带公式 f（展开后的公式要逐个改写引用，见 {@link #shiftFormulas}）
      */
-    private static boolean hasMergeCell(String cellStr) {
+    private static boolean isDeferrable(String cellStr) {
         JSONObject v = JSON.parseObject(cellStr).getJSONObject(KEY_VALUE);
-        return v != null && v.get(KEY_MERGE_CELL) != null;
+        return v == null || (v.get(KEY_MERGE_CELL) == null && StrUtil.isEmpty(v.getString(KEY_FORMULA)));
     }
 
     /**
@@ -624,12 +646,33 @@ public class AjExcelSheetExpander {
      */
     public static final class DeferredCells {
 
+        /**
+         * 生成单元格的展开器（取数值格式化等设置）
+         */
         private final AjExcelSheetExpander expander;
+        /**
+         * 占位符引用的数据集字段
+         */
         private final DataRef ref;
+        /**
+         * 模板单元格的文本（含占位符）
+         */
         private final String text;
+        /**
+         * 模板单元格的 JSON 文本，生成时深拷贝
+         */
         private final String cellStr;
+        /**
+         * 第一个单元格所在的行
+         */
         private final int startRow;
+        /**
+         * 所在的列；同一模板行左侧有横向扩展时整体右移，见 {@link #shiftColumn}
+         */
         private int column;
+        /**
+         * 数据行，第 i 行生成第 i 个单元格
+         */
         private final List<JSONObject> rows;
 
         private DeferredCells(AjExcelSheetExpander expander, DataRef ref, String text, String cellStr, int startRow,
@@ -1111,7 +1154,13 @@ public class AjExcelSheetExpander {
     @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
     static final class ColumnShifts {
 
+        /**
+         * 横向占多列的模板单元格：「模板行号 -> (列号 -> 列数)」
+         */
         private final Map<Integer, TreeMap<Integer, Integer>> widths;
+        /**
+         * 跨行合并区域右移带动的下方各行：「模板行号 -> (起始列号 -> 右移列数)」
+         */
         private final Map<Integer, TreeMap<Integer, Integer>> extras;
 
         boolean isEmpty() {

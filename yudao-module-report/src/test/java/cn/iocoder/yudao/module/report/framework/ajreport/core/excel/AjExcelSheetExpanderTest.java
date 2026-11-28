@@ -15,8 +15,10 @@ import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.xssf.usermodel.XSSFCellStyle;
+import org.apache.poi.xssf.usermodel.XSSFChart;
 import org.apache.poi.xssf.usermodel.XSSFColor;
 import org.apache.poi.xssf.usermodel.XSSFFont;
+import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -1263,6 +1265,100 @@ public class AjExcelSheetExpanderTest {
             assertTrue(pdf.getSheetAt(0).getRow(124).getZeroHeight());
             assertTrue(pdf.getSheetAt(0).getRow(129).getZeroHeight());
             assertFalse(pdf.getSheetAt(0).getRow(4).getZeroHeight());
+        }
+    }
+
+    /**
+     * 不能流式写出的模板：在 {@link #deferTemplate} 上加公式（同表整列求和、跨工作表引用）、富文本、嵌入图片、图表，
+     * 以及第二个工作表里带公式的动态单元格（不延迟生成）
+     */
+    private static List<JSONObject> complexTemplate() {
+        List<JSONObject> sheets = deferTemplate();
+        JSONObject sheet = sheets.get(0);
+        JSONArray cellData = sheet.getJSONArray("celldata");
+        cellData.add(JSON.parseObject("{\"r\":4,\"c\":2,\"v\":{\"f\":\"=SUM(C3:C3)\",\"v\":0,\"m\":\"0\",\"ct\":{\"fa\":\"#,##0.00\",\"t\":\"n\"},\"bl\":1}}"));
+        cellData.add(JSON.parseObject("{\"r\":12,\"c\":3,\"v\":{\"ct\":{\"fa\":\"General\",\"t\":\"inlineStr\",\"s\":[{\"v\":\"粗\",\"bl\":1},{\"v\":\"体\"}]}}}"));
+        sheet.put("images", JSON.parseObject("{\"img\":{\"type\":\"3\",\"src\":\"data:image/png;base64,"
+                + "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==\","
+                + "\"default\":{\"left\":500,\"top\":30,\"width\":40,\"height\":20}}}"));
+        sheet.put("chart", JSON.parseArray("[{\"chart_id\":\"c1\",\"width\":400,\"height\":250,\"left\":600,\"top\":0,"
+                + "\"chartOptions\":{\"chart_id\":\"c1\",\"chartAllType\":\"echarts|column|default\",\"rangeTxt\":\"B2:C3\","
+                + "\"rangeArray\":[{\"row\":[1,2],\"column\":[1,2]}],"
+                + "\"rangeColCheck\":{\"exits\":true,\"range\":[0,0]},\"rangeRowCheck\":{\"exits\":true,\"range\":[0,0]},"
+                + "\"defaultOption\":{\"title\":{\"show\":true,\"text\":\"金额\"},\"legend\":{\"show\":true}}}}]"));
+        sheets.add(JSON.parseObject("{\"name\":\"汇总\",\"config\":{},\"celldata\":["
+                + "{\"r\":0,\"c\":0,\"v\":{\"v\":\"明细合计\",\"m\":\"明细合计\"}},"
+                + "{\"r\":0,\"c\":1,\"v\":{\"f\":\"=SUM(明细!C3:C3)\",\"v\":0,\"m\":\"0\"}},"
+                + "{\"r\":1,\"c\":0,\"v\":{\"v\":\"#{sub.label}\",\"m\":\"#{sub.label}\"}},"
+                + "{\"r\":1,\"c\":1,\"v\":{\"v\":\"#{sub.value}\",\"m\":\"#{sub.value}\",\"f\":\"=A2\"}}]}"));
+        return sheets;
+    }
+
+    @Test
+    public void testExpand_deferred_complexInMemorySameAsEager() throws IOException {
+        // 准备参数：有公式、富文本、图片、图表，不能流式写出
+        assertFalse(AjXlsExportUtil.isStreamable(complexTemplate()));
+        mockBigData(300);
+
+        // 调用：原来的逐格展开 + 内存写出、延迟生成 + 内存写出（建到哪一行才生成）
+        List<JSONObject> eager = complexTemplate();
+        new AjExcelSheetExpander(dataSetService, null, null).expand(eager);
+        List<JSONObject> deferred = complexTemplate();
+        new AjExcelSheetExpander(dataSetService, null, null).setDeferDynamicCells(true).expand(deferred);
+        // 断言：不合并的动态列延迟生成；带公式的动态单元格（汇总!B2）不延迟，同公式一样逐个改写引用
+        assertEquals(5 * 300 + 2 * 3 + 3, AjExcelSheetExpander.countDeferredCells(deferred));
+        try (XSSFWorkbook expected = inMemoryXlsx(eager);
+             XSSFWorkbook actual = inMemoryXlsx(deferred)) {
+            // 断言：逐个单元格的值（公式单元格比公式文本）、样式、合并、行高列宽一致
+            assertWorkbookEquals(expected, actual);
+            // 断言：公式按展开后的数据改写、缓存值一致
+            for (int i = 0; i < expected.getNumberOfSheets(); i++) {
+                for (Row row : expected.getSheetAt(i)) {
+                    for (Cell cell : row) {
+                        if (cell.getCellType() != CellType.FORMULA) {
+                            continue;
+                        }
+                        Cell other = actual.getSheetAt(i).getRow(cell.getRowIndex()).getCell(cell.getColumnIndex());
+                        assertEquals(cell.getCachedFormulaResultType(), other.getCachedFormulaResultType());
+                        assertEquals(String.valueOf(cell), String.valueOf(other));
+                        if (cell.getCachedFormulaResultType() == CellType.NUMERIC) {
+                            assertEquals(cell.getNumericCellValue(), other.getNumericCellValue(), 0.000001);
+                        }
+                    }
+                }
+            }
+            Sheet detail = actual.getSheetAt(0);
+            double total = 0;
+            for (int r = 2; r < 2 + 300; r++) {
+                total += detail.getRow(r).getCell(2).getNumericCellValue();
+            }
+            Cell sum = null;
+            boolean richText = false;
+            for (Row row : detail) {
+                Cell amount = row.getCell(2);
+                if (amount != null && amount.getCellType() == CellType.FORMULA) {
+                    sum = amount;
+                }
+                Cell memo = row.getCell(3);
+                richText |= memo != null && memo.getCellType() == CellType.STRING && "粗体".equals(memo.getStringCellValue());
+            }
+            assertNotNull(sum);
+            assertEquals("SUM(C3:C302)", sum.getCellFormula());
+            assertEquals(total, sum.getNumericCellValue(), 0.000001);
+            assertEquals(total, actual.getSheetAt(1).getRow(0).getCell(1).getNumericCellValue(), 0.000001);
+            assertTrue(richText);
+            // 断言：图片、图表一致，图表的数据区域随展开延伸
+            assertEquals(1, actual.getAllPictures().size());
+            List<XSSFChart> expectedCharts = ((XSSFSheet) expected.getSheetAt(0)).getDrawingPatriarch().getCharts();
+            List<XSSFChart> actualCharts = ((XSSFSheet) detail).getDrawingPatriarch().getCharts();
+            assertEquals(1, actualCharts.size());
+            assertEquals(expectedCharts.get(0).getCTChart().toString(), actualCharts.get(0).getCTChart().toString());
+            assertTrue(actualCharts.get(0).getCTChart().toString().contains("$C$3:$C$302"));
+        }
+        // 断言：PDF 的工作簿同样直接按延迟生成的单元格建，与逐格展开时一致
+        try (XSSFWorkbook expected = AjXlsExportUtil.buildPdfWorkbook(eager);
+             XSSFWorkbook actual = AjXlsExportUtil.buildPdfWorkbook(deferred)) {
+            assertWorkbookEquals(expected, actual);
         }
     }
 

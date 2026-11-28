@@ -62,12 +62,18 @@ public final class AjExcelChartUtil {
      * 预览（Luckysheet）的默认列宽、行高，单位：像素，同 AjXlsExportUtil
      */
     private static final int PREVIEW_DEFAULT_COLUMN_WIDTH = 73;
+    /**
+     * 预览的默认行高，单位：像素
+     */
     private static final int PREVIEW_DEFAULT_ROW_HEIGHT = 19;
     /**
      * 工作表没有 row、column 时 Luckysheet 的默认行数、列数（Store.defaultrowNum、defaultcolumnNum），
      * 同 AjExcelSheetExpander 的 LUCKYSHEET_DEFAULT_ROW_COUNT
      */
     private static final int LUCKYSHEET_DEFAULT_ROW_COUNT = 84;
+    /**
+     * 工作表没有 column 时 Luckysheet 的默认列数
+     */
     private static final int LUCKYSHEET_DEFAULT_COLUMN_COUNT = 60;
     /**
      * chartOptions 里暂存的布局：第 i 项是数据区域模板第 i 列的各段 [[chartData 起始行, 工作表起始行, 行数, 工作表列], ...]，
@@ -187,8 +193,17 @@ public final class AjExcelChartUtil {
      * 布局里一段的字段下标：{chartData 起始行, 工作表起始行, 行数, 工作表列}
      */
     private static final int RUN_INDEX = 0;
+    /**
+     * 工作表起始行
+     */
     private static final int RUN_ROW = 1;
+    /**
+     * 行数
+     */
     private static final int RUN_LENGTH = 2;
+    /**
+     * 工作表列
+     */
     private static final int RUN_COLUMN = 3;
 
     /**
@@ -329,6 +344,9 @@ public final class AjExcelChartUtil {
          * chartData 的行数、列数
          */
         private final int rows;
+        /**
+         * 列数
+         */
         private final int columns;
         /**
          * 第 i 列：chartData 起始行 -> 段
@@ -616,15 +634,25 @@ public final class AjExcelChartUtil {
 
     /**
      * 工作表的有效范围：行数取 row（展开后已扩到实际占到的行数，见 AjExcelSheetExpander#expandRowCount）、列数取 column，
-     * 没有时按 Luckysheet 的默认值；单元格超出时取到最后一个单元格
+     * 没有时按 Luckysheet 的默认值；单元格超出时取到最后一个单元格（含导出时延迟生成的单元格，
+     * 按 AjExcelSheetExpander.DeferredCells 实际占到的最后一行、所在的列，同逐格展开时）
      *
      * @return {行数, 列数}
      */
+    // TODO @AI：方法内注释；
     static int[] sheetExtent(JSONObject sheet) {
         int rows = Math.max(Convert.toInt(sheet.get("row"), LUCKYSHEET_DEFAULT_ROW_COUNT), 0);
         int columns = Math.max(Convert.toInt(sheet.get("column"), LUCKYSHEET_DEFAULT_COLUMN_COUNT), 0);
         if (sheet.get(KEY_CELL_DATA) instanceof List) {
             for (Object item : (List<?>) sheet.get(KEY_CELL_DATA)) {
+                if (item instanceof AjExcelSheetExpander.DeferredCells) {
+                    AjExcelSheetExpander.DeferredCells deferred = (AjExcelSheetExpander.DeferredCells) item;
+                    if (deferred.size() > 0) {
+                        rows = Math.max(rows, deferred.getLastRow() + 1);
+                        columns = Math.max(columns, deferred.getColumn() + 1);
+                    }
+                    continue;
+                }
                 JSONObject cell = item instanceof JSONObject ? (JSONObject) item : null;
                 Integer r = cell == null ? null : cell.getInteger(KEY_ROW);
                 Integer c = cell == null ? null : cell.getInteger(KEY_COLUMN);
@@ -795,6 +823,9 @@ public final class AjExcelChartUtil {
      */
     private static final class JsonGrid implements Grid {
 
+        /**
+         * chartData 数据
+         */
         private final JSONArray data;
 
         private JsonGrid(JSONArray data) {
@@ -1203,7 +1234,13 @@ public final class AjExcelChartUtil {
      */
     private static final class Line {
 
+        /**
+         * 起始下标
+         */
         private final int first;
+        /**
+         * 结束下标
+         */
         private final int last;
 
         private Line(int first, int last) {
@@ -1223,8 +1260,17 @@ public final class AjExcelChartUtil {
      */
     private static final class SheetGrid implements Grid {
 
+        /**
+         * 工作表
+         */
         private final XSSFSheet sheet;
+        /**
+         * 模板区域的布局
+         */
         private final Layout layout;
+        /**
+         * 单元格显示文本的格式化器
+         */
         private final DataFormatter formatter;
 
         private SheetGrid(XSSFSheet sheet, Layout layout, DataFormatter formatter) {
@@ -1419,8 +1465,17 @@ public final class AjExcelChartUtil {
      */
     private static final class Axis {
 
+        /**
+         * 各行（列）的长度，key 为下标，没有时取默认值
+         */
         private final Map<?, ?> lengths;
+        /**
+         * 各行（列）是否隐藏，key 为下标
+         */
         private final Map<?, ?> hidden;
+        /**
+         * 默认长度
+         */
         private final int defaultLength;
 
         private Axis(Object lengths, Object hidden, Object defaultLength, int fallback) {

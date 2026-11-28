@@ -26,6 +26,9 @@ public enum AjDataSetTypeEnum implements ArrayValuable<String> {
      */
     HTTP("http", "HTTP");
 
+    /**
+     * 全部类型值
+     */
     public static final String[] ARRAYS = Arrays.stream(values()).map(AjDataSetTypeEnum::getType).toArray(String[]::new);
 
     /**

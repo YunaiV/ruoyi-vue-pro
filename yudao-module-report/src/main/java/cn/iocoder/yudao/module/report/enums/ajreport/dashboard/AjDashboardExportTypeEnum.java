@@ -31,6 +31,9 @@ public enum AjDashboardExportTypeEnum implements ArrayValuable<Integer> {
      */
     WITH_DATA_SET(2, "完整包");
 
+    /**
+     * 全部类型值
+     */
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(AjDashboardExportTypeEnum::getType).toArray(Integer[]::new);
 
     /**

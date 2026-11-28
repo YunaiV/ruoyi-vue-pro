@@ -22,6 +22,9 @@ import java.util.Map;
 @Data
 public class AjReportProperties {
 
+    /**
+     * 配置前缀
+     */
     public static final String PREFIX = "yudao.report.ajreport";
 
     /**

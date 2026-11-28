@@ -141,14 +141,26 @@ public class AjDashboardServiceImpl implements AjDashboardService {
      * 大屏背景图：接口、库里叫 backgroundImageUrl，导入导出文件沿用 AJ-Report 的 backgroundImage
      */
     private static final String KEY_BACKGROUND_IMAGE_URL = "backgroundImageUrl";
+    /**
+     * AJ-Report 导出文件里的背景图字段名
+     */
     private static final String AJ_KEY_BACKGROUND_IMAGE = "backgroundImage";
     /**
      * 背景图地址在 AjDashboardObjectVO 校验结果里的属性路径
      */
     private static final String BACKGROUND_IMAGE_URL_PATH = "dashboard." + KEY_BACKGROUND_IMAGE_URL;
 
+    /**
+     * 组件里的数据集编号字段名
+     */
     private static final String KEY_SET_CODE = "setCode";
+    /**
+     * 组件里的数据类型字段名
+     */
     private static final String KEY_DATA_TYPE = "dataType";
+    /**
+     * 组件的静态数据类型值
+     */
     private static final String STATIC_DATA = "staticData";
 
     /**

@@ -90,7 +90,13 @@ public class AjSqlTemplate {
      */
     private static final Configuration CONFIGURATION = new Configuration();
 
+    /**
+     * 占位符的开头
+     */
     private static final String PLACEHOLDER_PREFIX = "${";
+    /**
+     * 占位符的结尾
+     */
     private static final char PLACEHOLDER_SUFFIX = '}';
 
     /**
@@ -117,10 +123,25 @@ public class AjSqlTemplate {
     private static final Pattern FOR_DIRECTIVE = Pattern.compile(
             "for\\s+([A-Za-z_][A-Za-z0-9_]*)\\s+in\\s+([^\\s!${}]+)(?:\\s+join\\s+(,|[A-Za-z]+(?:\\s+[A-Za-z]+)*))?",
             Pattern.CASE_INSENSITIVE);
+    /**
+     * 指令：if
+     */
     private static final String DIRECTIVE_IF = "if";
+    /**
+     * 指令：elseif
+     */
     private static final String DIRECTIVE_ELSEIF = "elseif";
+    /**
+     * 指令：else
+     */
     private static final String DIRECTIVE_ELSE = "else";
+    /**
+     * 指令：end
+     */
     private static final String DIRECTIVE_END = "end";
+    /**
+     * 指令：for
+     */
     private static final String DIRECTIVE_FOR = "for";
     /**
      * 动态 SQL 里待定的 in 列表在 SQL 中的标记，见 {@link #resolveInLists()}；模板、SQL 片段里不能有这个字符
@@ -176,6 +197,9 @@ public class AjSqlTemplate {
      */
     private boolean discarding;
 
+    /**
+     * 已生成的 SQL
+     */
     private final StringBuilder sql = new StringBuilder();
     /**
      * 绑定值；字符串字面量换成的绑定值用 {@link StringLiteral} 标记
@@ -907,6 +931,9 @@ public class AjSqlTemplate {
      */
     private static final class LoopItem {
 
+        /**
+         * 当前项的值
+         */
         private final Object value;
         /**
          * 所循环的列表是否服务端参数：是时当前项按服务端参数绑定
@@ -1281,6 +1308,9 @@ public class AjSqlTemplate {
      */
     private static final class StringLiteral {
 
+        /**
+         * 字符串内容
+         */
         private final String value;
 
         private StringLiteral(String value) {

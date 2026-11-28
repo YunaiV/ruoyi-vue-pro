@@ -30,6 +30,9 @@ public enum AjDataSetTransformTypeEnum implements ArrayValuable<String> {
      */
     DICT("dict", "字典翻译", false);
 
+    /**
+     * 全部类型值
+     */
     public static final String[] ARRAYS = Arrays.stream(values()).map(AjDataSetTransformTypeEnum::getType).toArray(String[]::new);
 
     /**

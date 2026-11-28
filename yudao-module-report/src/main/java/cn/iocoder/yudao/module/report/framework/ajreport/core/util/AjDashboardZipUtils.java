@@ -208,7 +208,13 @@ public final class AjDashboardZipUtils {
 
     private static final class Kind {
 
+        /**
+         * 条目类型
+         */
         private final Type type;
+        /**
+         * 图片编号，仅图片条目有值
+         */
         private final String imageKey;
 
         private Kind(Type type, String imageKey) {

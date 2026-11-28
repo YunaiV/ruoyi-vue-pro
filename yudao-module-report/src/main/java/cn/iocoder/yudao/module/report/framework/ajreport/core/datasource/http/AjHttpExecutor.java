@@ -1106,6 +1106,9 @@ public class AjHttpExecutor implements AjDataSourceExecutor {
      */
     static class AjKeepAliveStrategy implements ConnectionKeepAliveStrategy {
 
+        /**
+         * HTTP 数据源配置
+         */
         private final AjReportProperties.Http http;
 
         AjKeepAliveStrategy(AjReportProperties.Http http) {
@@ -1151,6 +1154,9 @@ public class AjHttpExecutor implements AjDataSourceExecutor {
         private static final List<Class<? extends IOException>> NON_RETRIABLE = Arrays.asList(
                 InterruptedIOException.class, UnknownHostException.class, ConnectException.class, SSLException.class);
 
+        /**
+         * 最大重试次数
+         */
         private final int retryTimes;
 
         AjRetryStrategy(int retryTimes) {

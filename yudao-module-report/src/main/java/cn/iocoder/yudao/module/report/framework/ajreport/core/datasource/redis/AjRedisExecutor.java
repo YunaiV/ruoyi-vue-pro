@@ -93,10 +93,25 @@ public class AjRedisExecutor implements AjDataSourceExecutor {
     private static final Set<String> QUERY_KEYS = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(
             QUERY_KEY_DATA_TYPE, QUERY_KEY_KEY, QUERY_KEY_FIELD, QUERY_KEY_REVERSE)));
 
+    /**
+     * 数据类型：string
+     */
     static final String DATA_TYPE_STRING = "string";
+    /**
+     * 数据类型：list
+     */
     static final String DATA_TYPE_LIST = "list";
+    /**
+     * 数据类型：hash
+     */
     static final String DATA_TYPE_HASH = "hash";
+    /**
+     * 数据类型：set
+     */
     static final String DATA_TYPE_SET = "set";
+    /**
+     * 数据类型：zset
+     */
     static final String DATA_TYPE_ZSET = "zset";
     private static final Set<String> DATA_TYPES = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(
             DATA_TYPE_STRING, DATA_TYPE_LIST, DATA_TYPE_HASH, DATA_TYPE_SET, DATA_TYPE_ZSET)));
@@ -119,12 +134,21 @@ public class AjRedisExecutor implements AjDataSourceExecutor {
      */
     private static final Pattern PLACEHOLDER = Pattern.compile("\\$\\{([^}]+)}");
 
+    /**
+     * 报表配置
+     */
     private final AjReportProperties properties;
 
     // 共用的 Netty 线程、回调线程、超时定时器：每次请求的 RedisClient 关闭时不会释放它们（不传时 Redisson 每个客户端各建一套）
     private final EventLoopGroup eventLoopGroup = new MultiThreadIoEventLoopGroup(2,
             new DefaultThreadFactory("aj-redis-io", true), NioIoHandler.newFactory());
+    /**
+     * 共用的回调线程池
+     */
     private final ExecutorService executor = Executors.newFixedThreadPool(2, new DefaultThreadFactory("aj-redis-executor", true));
+    /**
+     * 共用的超时定时器
+     */
     private final HashedWheelTimer timer = new HashedWheelTimer(new DefaultThreadFactory("aj-redis-timer", true));
 
     public AjRedisExecutor(AjReportProperties properties) {

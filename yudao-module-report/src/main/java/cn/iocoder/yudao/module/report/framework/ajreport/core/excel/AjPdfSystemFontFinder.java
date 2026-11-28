@@ -36,6 +36,9 @@ public interface AjPdfSystemFontFinder {
      */
     final class Default implements AjPdfSystemFontFinder {
 
+        /**
+         * 单例
+         */
         private static final Default INSTANCE = new Default();
 
         /**

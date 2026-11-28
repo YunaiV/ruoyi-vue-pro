@@ -28,6 +28,9 @@ public enum AjReportTypeEnum implements ArrayValuable<String> {
      */
     EXCEL("excel", "excel报表");
 
+    /**
+     * 全部类型值
+     */
     public static final String[] ARRAYS = Arrays.stream(values()).map(AjReportTypeEnum::getType).toArray(String[]::new);
 
     /**
