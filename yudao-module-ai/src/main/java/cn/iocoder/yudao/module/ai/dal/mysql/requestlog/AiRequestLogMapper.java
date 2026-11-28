@@ -25,8 +25,24 @@ import java.util.Map;
 @Mapper
 public interface AiRequestLogMapper extends BaseMapperX<AiRequestLogDO> {
 
-    // TODO @AI：这个是否过度了？感觉非必要把？
-    String USAGE_KNOWN_CONDITION = "input_tokens IS NOT NULL AND output_tokens IS NOT NULL AND total_tokens IS NOT NULL";
+    /**
+     * 请求统计列：请求数、成功 / 失败 / 取消数、已知 Token 合计、用量已知条数
+     *
+     * 合计 Token 只在输入、输出都已知时落库，因此 total_tokens 非空即用量已知
+     */
+    String REQUEST_COLUMNS = "COUNT(*) AS request_count, "
+            + "SUM(CASE WHEN status = " + AiRequestLogStatusEnum.SUCCESS.getStatus() + " THEN 1 ELSE 0 END) AS success_count, "
+            + "SUM(CASE WHEN status = " + AiRequestLogStatusEnum.FAIL.getStatus() + " THEN 1 ELSE 0 END) AS fail_count, "
+            + "SUM(CASE WHEN status = " + AiRequestLogStatusEnum.CANCEL.getStatus() + " THEN 1 ELSE 0 END) AS cancel_count, "
+            + "SUM(input_tokens) AS input_tokens, SUM(output_tokens) AS output_tokens, "
+            + "SUM(total_tokens) AS total_tokens, COUNT(total_tokens) AS known_usage_count";
+
+    /**
+     * 用量分析的请求列：在请求统计列基础上，增加成功请求的平均耗时、产生模型请求的去重会话数
+     */
+    String USAGE_REQUEST_COLUMNS = REQUEST_COLUMNS + ", "
+            + "AVG(CASE WHEN status = " + AiRequestLogStatusEnum.SUCCESS.getStatus() + " THEN duration END) AS avg_duration, "
+            + "COUNT(DISTINCT session_id) AS session_count";
 
     default PageResult<AiRequestLogDO> selectPage(AiRequestLogPageReqVO reqVO) {
         return selectPage(reqVO, buildQueryWrapper(reqVO).orderByDesc("id"));
@@ -35,14 +51,7 @@ public interface AiRequestLogMapper extends BaseMapperX<AiRequestLogDO> {
     default AiRequestLogStatisticsRespVO selectStatistics(AiRequestLogPageReqVO reqVO) {
         // SQL 聚合查询：与分页使用相同的筛选条件
         QueryWrapperX<AiRequestLogDO> queryWrapper = buildQueryWrapper(reqVO);
-        queryWrapper.select("COUNT(*) AS request_count",
-                "SUM(CASE WHEN status = " + AiRequestLogStatusEnum.SUCCESS.getStatus() + " THEN 1 ELSE 0 END) AS success_count",
-                "SUM(CASE WHEN status = " + AiRequestLogStatusEnum.FAIL.getStatus() + " THEN 1 ELSE 0 END) AS fail_count",
-                "SUM(CASE WHEN status = " + AiRequestLogStatusEnum.CANCEL.getStatus() + " THEN 1 ELSE 0 END) AS cancel_count",
-                "SUM(input_tokens) AS input_tokens",
-                "SUM(output_tokens) AS output_tokens",
-                "SUM(CASE WHEN " + USAGE_KNOWN_CONDITION + " THEN total_tokens END) AS total_tokens",
-                "SUM(CASE WHEN " + USAGE_KNOWN_CONDITION + " THEN 1 ELSE 0 END) AS known_usage_count");
+        queryWrapper.select(REQUEST_COLUMNS);
         // 转换数据：计数没有记录时为 0；SUM 没有已知值时为 null
         Map<String, Object> result = CollUtil.getFirst(selectMaps(queryWrapper));
         Long requestCount = MapUtil.getLong(result, "request_count", 0L);
@@ -59,56 +68,32 @@ public interface AiRequestLogMapper extends BaseMapperX<AiRequestLogDO> {
                 .setUnknownUsageCount(requestCount - knownUsageCount);
     }
 
-    // ========== 用量分析：请求侧，直接查请求日志，不建日汇总表 ========== TODO @AI：这一行注释去掉吧。
-
-    // TODO @AI：是不是拿到上面？
-
-    String USAGE_TOKEN_COLUMNS = "SUM(input_tokens) AS input_tokens, SUM(output_tokens) AS output_tokens, "
-            + "SUM(CASE WHEN " + USAGE_KNOWN_CONDITION + " THEN total_tokens END) AS total_tokens, "
-            + "SUM(CASE WHEN " + USAGE_KNOWN_CONDITION + " THEN 1 ELSE 0 END) AS known_usage_count";
-
-    // TODO @AI：能不能抽成一个方法？因为 20、/30、/40 想尽量用 status 静态变量噢；（或者里面用上 + 拼接。）
-    // TODO @AI：是不是拿到上面？
-    String USAGE_REQUEST_COLUMNS = "COUNT(*) AS request_count, "
-            + "SUM(CASE WHEN status = 20 THEN 1 ELSE 0 END) AS success_count, "
-            + "SUM(CASE WHEN status = 30 THEN 1 ELSE 0 END) AS fail_count, "
-            + "SUM(CASE WHEN status = 40 THEN 1 ELSE 0 END) AS cancel_count, "
-            + USAGE_TOKEN_COLUMNS + ", "
-            + "AVG(CASE WHEN status = 20 THEN duration END) AS avg_duration, "
-            + "COUNT(DISTINCT session_id) AS session_count";
-
     /**
-     * 活跃用户：产生模型请求的去重用户
-     */
-    // TODO @AI：一次性，是不是不用静态枚举噢？
-    String USAGE_ACTIVE_USER_COLUMN = "COUNT(DISTINCT user_id) AS active_user_count";
-
-    /**
-     * 请求侧汇总：只取对话业务类型，按 begin_time 过滤；平均耗时只算成功记录；
+     * 用量分析的请求侧汇总：只取对话业务类型，按 begin_time 过滤；平均耗时只算成功记录；
      * 活跃用户、会话数为产生模型请求的去重 user_id、session_id
      */
     default Map<String, Object> selectUsageSummaryMap(AiUsageReqVO reqVO) {
         QueryWrapperX<AiRequestLogDO> queryWrapper = buildUsageQueryWrapper(reqVO);
-        queryWrapper.select(USAGE_REQUEST_COLUMNS, USAGE_ACTIVE_USER_COLUMN);
+        queryWrapper.select(USAGE_REQUEST_COLUMNS, "COUNT(DISTINCT user_id) AS active_user_count");
         return CollUtil.getFirst(selectMaps(queryWrapper));
     }
 
     /**
-     * 请求侧趋势：按日分组，hour 为 true 时按日期加小时分组；只返回有请求的时间点，补零由调用方完成
+     * 用量分析的请求侧趋势：按日分组，hour 为 true 时按日期加小时分组；只返回有请求的时间点，补零由调用方完成
      */
     default List<Map<String, Object>> selectUsageTrendMapList(AiUsageReqVO reqVO, boolean hour) {
         String dateColumn = SqlDialectUtils.castDateText("begin_time");
+        String hourColumn = SqlDialectUtils.hour("begin_time");
         QueryWrapperX<AiRequestLogDO> queryWrapper = buildUsageQueryWrapper(reqVO);
-        queryWrapper.select(dateColumn + " AS stat_date", hour ? SqlDialectUtils.hour("begin_time") + " AS stat_hour" : "0 AS stat_hour",
-                USAGE_REQUEST_COLUMNS, USAGE_ACTIVE_USER_COLUMN).groupBy(dateColumn);
-        if (hour) {
-            queryWrapper.groupBy(SqlDialectUtils.hour("begin_time"));
-        }
+        queryWrapper.select(dateColumn + " AS stat_date", (hour ? hourColumn : "0") + " AS stat_hour",
+                USAGE_REQUEST_COLUMNS, "COUNT(DISTINCT user_id) AS active_user_count")
+                .groupBy(dateColumn)
+                .groupBy(hour, hourColumn);
         return selectMaps(queryWrapper);
     }
 
     /**
-     * 请求侧明细：按维度 GROUP BY，维度为空的记录不计入
+     * 用量分析的请求侧明细：按维度 GROUP BY
      *
      * @param dimension 用户、Agent、模型或日期，见 {@link AiUsageReqVO#DIMENSION_USER} 等
      */
@@ -130,7 +115,6 @@ public interface AiRequestLogMapper extends BaseMapperX<AiRequestLogDO> {
         QueryWrapperX<AiRequestLogDO> queryWrapper = buildUsageQueryWrapper(reqVO);
         queryWrapper.select(keyColumn + " AS group_key", USAGE_REQUEST_COLUMNS, "MAX(begin_time) AS last_time")
                 .groupBy(keyColumn);
-        // TODO @AI：这个判断，是不是不用噢？会存在这个情况么？
         if (!AiUsageReqVO.DIMENSION_DATE.equals(dimension)) {
             queryWrapper.isNotNull(keyColumn);
         }
