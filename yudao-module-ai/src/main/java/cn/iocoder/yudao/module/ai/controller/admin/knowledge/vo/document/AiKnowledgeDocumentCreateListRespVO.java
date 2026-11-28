@@ -31,6 +31,9 @@ public class AiKnowledgeDocumentCreateListRespVO {
         @Schema(description = "提示", example = "已导入")
         private String message;
 
+        @Schema(description = "是否与导入预览时的预期不一致（处理结果、命中的文档或知识库去重设置已变化）；true 时该文件未导入，需重新预览确认", example = "false")
+        private Boolean changed;
+
     }
 
 }

@@ -1,6 +1,9 @@
 package cn.iocoder.yudao.module.ai.controller.admin.knowledge.vo.document;
 
 import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeDedupActionEnum;
+import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeDedupStrategyEnum;
+import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeDocumentImportResultEnum;
 import cn.iocoder.yudao.module.ai.enums.knowledge.AiKnowledgeDocumentSourceEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
@@ -22,6 +25,14 @@ public class AiKnowledgeDocumentCreateListReqVO extends AiKnowledgeChunkRuleReqV
     @Schema(description = "知识库编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1204")
     @NotNull(message = "知识库编号不能为空")
     private Long knowledgeId;
+
+    @Schema(description = "导入预览时的去重策略，取自预览结果；传入时提交会核对，与知识库当前设置不一致则整批不导入、需重新预览", example = "2")
+    @InEnum(AiKnowledgeDedupStrategyEnum.class)
+    private Integer expectedDedupStrategy;
+
+    @Schema(description = "导入预览时的冲突动作，取自预览结果；传入时提交会核对，与知识库当前设置不一致则整批不导入、需重新预览", example = "1")
+    @InEnum(AiKnowledgeDedupActionEnum.class)
+    private Integer expectedDedupAction;
 
     @Schema(description = "文档列表", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotEmpty(message = "文档列表不能为空")
@@ -52,6 +63,13 @@ public class AiKnowledgeDocumentCreateListReqVO extends AiKnowledgeChunkRuleReqV
 
         @Schema(description = "原文件字节数", example = "1024")
         private Long fileSize;
+
+        @Schema(description = "导入预览时该文件的处理结果，取自预览结果；传入时提交会核对结果与命中的文档，不一致则该文件不导入、需重新预览", example = "3")
+        @InEnum(AiKnowledgeDocumentImportResultEnum.class)
+        private Integer expectedResult;
+
+        @Schema(description = "导入预览时命中的已有文档编号，取自预览结果；预览没有命中时不传", example = "1024")
+        private Long expectedMatchedDocumentId;
 
     }
 

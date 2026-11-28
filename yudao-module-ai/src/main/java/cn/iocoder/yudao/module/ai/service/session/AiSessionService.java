@@ -11,13 +11,14 @@ import jakarta.validation.Valid;
 import java.util.Collection;
 import java.util.List;
 
-// TODO @AI：要不要像别的 service 有分块？
 /**
  * AI 会话 Service 接口
  *
  * @author 芋道源码
  */
 public interface AiSessionService {
+
+    // ========== 我的 ==========
 
     /**
      * 创建【我的】会话：Agent 需启用，且已公开或属于当前用户
@@ -62,6 +63,17 @@ public interface AiSessionService {
     AiSessionDO validateSessionMy(Long userId, Long id);
 
     /**
+     * 获得用户的会话列表：置顶在前，其余按最近活跃时间倒序
+     *
+     * @param userId  用户编号
+     * @param agentId Agent 编号，允许空
+     * @return 会话列表
+     */
+    List<AiSessionDO> getSessionListByUserId(Long userId, Long agentId);
+
+    // ========== 查询 ==========
+
+    /**
      * 获得会话
      *
      * @param id 编号
@@ -78,13 +90,12 @@ public interface AiSessionService {
     List<AiSessionDO> getSessionList(Collection<Long> ids);
 
     /**
-     * 获得用户的会话列表：置顶在前，其余按最近活跃时间倒序
+     * 获得会话分页（管理后台）
      *
-     * @param userId  用户编号
-     * @param agentId Agent 编号，允许空
-     * @return 会话列表
+     * @param pageReqVO 分页查询
+     * @return 会话分页
      */
-    List<AiSessionDO> getSessionListByUserId(Long userId, Long agentId);
+    PageResult<AiSessionDO> getSessionPage(AiSessionPageReqVO pageReqVO);
 
     /**
      * 获得用户在 Agent 下的会话列表
@@ -103,13 +114,7 @@ public interface AiSessionService {
      */
     List<Long> getUserIdListByAgentId(Long agentId);
 
-    /**
-     * 获得会话分页（管理后台）
-     *
-     * @param pageReqVO 分页查询
-     * @return 会话分页
-     */
-    PageResult<AiSessionDO> getSessionPage(AiSessionPageReqVO pageReqVO);
+    // ========== 内部：消息落库、长期记忆归档使用 ==========
 
     /**
      * 修改会话标题

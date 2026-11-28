@@ -23,7 +23,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.redisson.client.RedisTimeoutException;
-import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
@@ -357,14 +356,13 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    @SuppressWarnings("unchecked")
     public void testSendSessionMessageStream_compensationFailedKeepsOriginalError() {
         mockSession(AiSessionDO.TITLE_DEFAULT);
         mockAgent(false);
         doThrow(exception(SESSION_NOT_EXISTS)).when(sessionStreamRuntime)
                 .submit(any(), any(), any(), any(), anyBoolean(), any(), any());
         doThrow(new IllegalStateException("数据库不可用")).when(sessionMessageMapper)
-                .update(any(AiSessionMessageDO.class), any(Wrapper.class));
+                .updateStatusByIdAndRoleAndStatus(any(), any(), any(), any());
 
         sessionMessageService.sendSessionMessageStream(USER_ID, buildSendReqVO());
 
@@ -395,6 +393,28 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
         sessionMessageService.createRoundMessages(session, "已有消息不覆盖标题", null);
 
         verify(sessionService, never()).updateSessionTitle(anyLong(), anyString());
+    }
+
+    @Test
+    public void testFailGeneratingAssistantMessage() {
+        AiSessionMessageDO generating = new AiSessionMessageDO().setSessionId(SESSION_ID)
+                .setRole(AiSessionMessageRoleEnum.ASSISTANT.getRole()).setParts(new ArrayList<>())
+                .setStatus(AiSessionMessageStatusEnum.GENERATING.getStatus());
+        sessionMessageMapper.insert(generating);
+        AiSessionMessageDO stopped = new AiSessionMessageDO().setSessionId(SESSION_ID)
+                .setRole(AiSessionMessageRoleEnum.ASSISTANT.getRole()).setParts(new ArrayList<>())
+                .setStatus(AiSessionMessageStatusEnum.STOPPED.getStatus());
+        sessionMessageMapper.insert(stopped);
+        AiSessionMessageDO user = insertMessage(SESSION_ID, AiSessionMessageRoleEnum.USER);
+
+        // 只把生成中的助手消息标记为失败；已有终态、非助手消息不改动
+        assertTrue(sessionMessageService.failGeneratingAssistantMessage(generating.getId()));
+        assertFalse(sessionMessageService.failGeneratingAssistantMessage(generating.getId()));
+        assertFalse(sessionMessageService.failGeneratingAssistantMessage(stopped.getId()));
+        assertFalse(sessionMessageService.failGeneratingAssistantMessage(user.getId()));
+        assertEquals(AiSessionMessageStatusEnum.FAILED.getStatus(), sessionMessageMapper.selectById(generating.getId()).getStatus());
+        assertEquals(AiSessionMessageStatusEnum.STOPPED.getStatus(), sessionMessageMapper.selectById(stopped.getId()).getStatus());
+        assertEquals(AiSessionMessageStatusEnum.SUCCESS.getStatus(), sessionMessageMapper.selectById(user.getId()).getStatus());
     }
 
     @Test

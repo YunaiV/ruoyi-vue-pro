@@ -34,6 +34,12 @@ public class AiKnowledgeDocumentImportPreviewRespVO {
     @Schema(description = "预解析失败的原因；失败时不影响提交，提交后该文档会标记为处理失败", example = "文档加载失败!")
     private String parseError;
 
+    @Schema(description = "本次预览实际使用的去重策略，参见 AiKnowledgeDedupStrategyEnum 枚举；提交时作为 expectedDedupStrategy 带回", example = "2")
+    private Integer dedupStrategy;
+
+    @Schema(description = "本次预览实际使用的冲突动作，参见 AiKnowledgeDedupActionEnum 枚举；提交时作为 expectedDedupAction 带回", example = "1")
+    private Integer dedupAction;
+
     @Schema(description = "面向用户的提示", requiredMode = Schema.RequiredMode.REQUIRED, example = "文件名与已有文档重复，将被跳过")
     private String message;
 

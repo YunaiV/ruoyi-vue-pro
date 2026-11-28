@@ -113,7 +113,7 @@ public class AiMemoryToolTest extends BaseMockitoUnitTest {
         assertTrue(instructions.get(0).getText().endsWith("总长度不超过 500 字。"));
         assertEquals("【历史记忆】\n旧记忆\n\n【最新对话】\n用户：我是程序员\n助手：好的\n", instructions.get(1).getText());
         // 断言：写一行长期记忆请求日志，成功
-        verify(requestLogService).createRequestLog(argThatLog(AiRequestLogStatusEnum.SUCCESS));
+        verify(requestLogService).createRequestLogAsync(argThatLog(AiRequestLogStatusEnum.SUCCESS));
     }
 
     @Test
@@ -159,7 +159,7 @@ public class AiMemoryToolTest extends BaseMockitoUnitTest {
 
         // 调用，并断言：异常抛出，请求日志记为失败
         assertThrows(IllegalStateException.class, () -> memoryTool.generate(buildAgent(), 100L, null, List.of(), 2000));
-        verify(requestLogService).createRequestLog(argThatLog(AiRequestLogStatusEnum.FAIL));
+        verify(requestLogService).createRequestLogAsync(argThatLog(AiRequestLogStatusEnum.FAIL));
     }
 
     // ========== mock 方法 ==========

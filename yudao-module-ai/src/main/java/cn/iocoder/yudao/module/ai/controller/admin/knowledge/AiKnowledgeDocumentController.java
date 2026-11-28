@@ -88,7 +88,8 @@ public class AiKnowledgeDocumentController {
     }
 
     @PostMapping("/create-list")
-    @Operation(summary = "新建文档（多个）", description = "提交时重新复查去重；动作为拒绝且有重复时整批不提交")
+    @Operation(summary = "新建文档（多个）", description = "提交时重新复查去重；带了导入预览的预期时，与预期不一致的文件不导入并标记 changed；"
+            + "没带预期时，动作为拒绝且有重复则整批不提交并报错")
     public CommonResult<AiKnowledgeDocumentCreateListRespVO> createKnowledgeDocumentList(
             @RequestBody @Valid AiKnowledgeDocumentCreateListReqVO reqVO) {
         knowledgeService.validateKnowledgeOwned(reqVO.getKnowledgeId(), getLoginUserId());

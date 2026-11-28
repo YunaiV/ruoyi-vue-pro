@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.ai.service.memory;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.ai.controller.admin.agent.memory.vo.AiAgentMemoryPageReqVO;
 import cn.iocoder.yudao.module.ai.controller.admin.agent.memory.vo.AiAgentMemoryUpdateReqVO;
@@ -8,6 +9,7 @@ import cn.iocoder.yudao.module.ai.controller.admin.agent.memory.vo.AiAgentMemory
 import cn.iocoder.yudao.module.ai.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.memory.AiAgentMemoryDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.session.AiSessionDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.session.AiSessionMessageDO;
 import cn.iocoder.yudao.module.ai.dal.mysql.memory.AiAgentMemoryMapper;
 import cn.iocoder.yudao.module.ai.dal.redis.memory.AiMemoryLockRedisDAO;
 import cn.iocoder.yudao.module.ai.enums.session.AiSessionMessageStatusEnum;
@@ -15,11 +17,19 @@ import cn.iocoder.yudao.module.ai.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai.service.session.AiSessionMessageService;
 import cn.iocoder.yudao.module.ai.service.session.AiSessionService;
+import cn.iocoder.yudao.module.ai.service.session.runtime.AiSessionStreamRuntime;
+import cn.iocoder.yudao.module.ai.util.AiSessionUtils;
 import jakarta.annotation.Resource;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
+import org.redisson.api.RLock;
+import org.redisson.api.RedissonClient;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.Arrays;
@@ -36,7 +46,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /**
- * {@link AiAgentMemoryServiceImpl} 的单元测试：覆盖"我的"记忆读写与 Agent 可用性校验
+ * {@link AiAgentMemoryServiceImpl} 的单元测试：覆盖"我的"记忆读写与 Agent 可用性校验、归档（{@link ArchiveTest}）
  *
  * @author 芋道源码
  */
@@ -62,6 +72,10 @@ public class AiAgentMemoryServiceImplTest extends BaseDbUnitTest {
     private AiMemoryLockRedisDAO memoryLockRedisDAO;
     @MockitoBean
     private YudaoAiProperties aiProperties;
+    @MockitoBean
+    private AiMemoryTool memoryTool;
+    @MockitoBean
+    private AiSessionStreamRuntime sessionStreamRuntime;
 
     @BeforeEach
     @SuppressWarnings("unchecked")
@@ -402,6 +416,278 @@ public class AiAgentMemoryServiceImplTest extends BaseDbUnitTest {
     private void mockAgent(boolean memoryEnabled) {
         when(agentService.validateAgentUsable(AGENT_ID, USER_ID))
                 .thenReturn(new AiAgentDO().setId(AGENT_ID).setMemoryEnabled(memoryEnabled));
+    }
+
+    // ========== 归档 ==========
+
+    /**
+     * 归档的单元测试：不依赖数据库，Service 与归档锁、快照锁都使用 Mockito 的 mock、spy
+     */
+    @Nested
+    class ArchiveTest {
+
+        private static final Long TENANT_ID = 1L;
+        private static final Long ARCHIVE_AGENT_ID = 1L;
+        private static final Long ARCHIVE_USER_ID = 100L;
+        private static final List<Long> SESSION_IDS = List.of(10L, 11L);
+
+        /**
+         * 被测对象：spy，归档写入（createMemoryIfAgentExists、updateMemoryIfUnchanged）按用例打桩
+         */
+        private AiAgentMemoryServiceImpl archiveService;
+
+        private AiMemoryLockRedisDAO archiveLockRedisDAO;
+        private RedissonClient redissonClient;
+        private RLock archiveLock;
+        private RLock snapshotLock;
+
+        private AiAgentMemoryMapper archiveMemoryMapper;
+        private AiAgentService archiveAgentService;
+        private AiSessionService archiveSessionService;
+        private AiSessionMessageService archiveSessionMessageService;
+        private AiMemoryTool archiveMemoryTool;
+        private AiSessionStreamRuntime archiveSessionStreamRuntime;
+
+        @BeforeEach
+        public void before() {
+            TenantContextHolder.setTenantId(TENANT_ID);
+            // mock 依赖
+            redissonClient = mock(RedissonClient.class);
+            archiveLock = mock(RLock.class);
+            snapshotLock = mock(RLock.class);
+            archiveMemoryMapper = mock(AiAgentMemoryMapper.class);
+            archiveAgentService = mock(AiAgentService.class);
+            archiveSessionService = mock(AiSessionService.class);
+            archiveSessionMessageService = mock(AiSessionMessageService.class);
+            archiveMemoryTool = mock(AiMemoryTool.class);
+            archiveSessionStreamRuntime = mock(AiSessionStreamRuntime.class);
+            // mock 归档锁、快照锁
+            archiveLockRedisDAO = spy(new AiMemoryLockRedisDAO());
+            ReflectionTestUtils.setField(archiveLockRedisDAO, "redissonClient", redissonClient);
+            when(redissonClient.getLock("ai:memory:archive-lock:" + TENANT_ID)).thenReturn(archiveLock);
+            when(archiveLock.tryLock()).thenReturn(true);
+            when(archiveLock.isHeldByCurrentThread()).thenReturn(true);
+            when(redissonClient.getLock("ai:memory:snapshot-lock:" + ARCHIVE_AGENT_ID + ":" + ARCHIVE_USER_ID)).thenReturn(snapshotLock);
+            when(archiveSessionService.getSessionListByAgentIdAndUserId(ARCHIVE_AGENT_ID, ARCHIVE_USER_ID)).thenReturn(List.of(
+                    new AiSessionDO().setId(10L), new AiSessionDO().setId(11L)));
+            // 被测对象
+            archiveService = spy(new AiAgentMemoryServiceImpl());
+            ReflectionTestUtils.setField(archiveService, "memoryMapper", archiveMemoryMapper);
+            ReflectionTestUtils.setField(archiveService, "agentService", archiveAgentService);
+            ReflectionTestUtils.setField(archiveService, "sessionService", archiveSessionService);
+            ReflectionTestUtils.setField(archiveService, "sessionMessageService", archiveSessionMessageService);
+            ReflectionTestUtils.setField(archiveService, "memoryTool", archiveMemoryTool);
+            ReflectionTestUtils.setField(archiveService, "sessionStreamRuntime", archiveSessionStreamRuntime);
+            ReflectionTestUtils.setField(archiveService, "memoryLockRedisDAO", archiveLockRedisDAO);
+            ReflectionTestUtils.setField(archiveService, "aiProperties", new YudaoAiProperties());
+        }
+
+        @AfterEach
+        public void after() {
+            TenantContextHolder.clear();
+        }
+
+        @Test
+        public void testArchive_locked() {
+            // mock 其他节点归档中
+            when(archiveLock.tryLock()).thenReturn(false);
+
+            // 调用，并断言
+            assertEquals(0, archiveService.archiveMemory());
+            verifyNoInteractions(archiveAgentService, archiveMemoryTool);
+            verify(archiveLock, never()).unlock();
+        }
+
+        @Test
+        public void testArchive_lockNotHeld() {
+            // mock 方法：归档结束时锁已不属于当前线程
+            when(archiveAgentService.getAgentListByMemoryEnabled()).thenReturn(List.of());
+            when(archiveLock.isHeldByCurrentThread()).thenReturn(false);
+
+            // 调用，并断言：不释放其他线程持有的锁
+            assertEquals(0, archiveService.archiveMemory());
+            verify(archiveLock, never()).unlock();
+        }
+
+        @Test
+        public void testArchive_onlyMemoryEnabled() {
+            // mock 方法：只遍历开启记忆的 Agent（由 Service 过滤）
+            AiAgentDO agent = buildAgent();
+            when(archiveAgentService.getAgentListByMemoryEnabled()).thenReturn(List.of(agent));
+            when(archiveSessionService.getUserIdListByAgentId(ARCHIVE_AGENT_ID)).thenReturn(List.of(ARCHIVE_USER_ID));
+            mockNewMessages(0L, null, List.of(buildMessage(12L), buildMessage(13L)));
+            when(archiveMemoryTool.generate(eq(agent), eq(ARCHIVE_USER_ID), isNull(), anyList(), eq(2000))).thenReturn("## 用户画像\n- 程序员");
+            doReturn(true).when(archiveService).createMemoryIfAgentExists(any());
+
+            // 调用
+            int count = archiveService.archiveMemory();
+            // 断言：首次归档插入，水位线为本批最后一条
+            assertEquals(1, count);
+            verify(archiveSessionService, never()).getUserIdListByAgentId(2L);
+            verify(archiveSessionService, never()).getUserIdListByAgentId(3L);
+            verify(archiveService).createMemoryIfAgentExists(argThat(memory -> ARCHIVE_AGENT_ID.equals(memory.getAgentId())
+                    && ARCHIVE_USER_ID.equals(memory.getUserId()) && "## 用户画像\n- 程序员".equals(memory.getContent())
+                    && Long.valueOf(13L).equals(memory.getLastMessageId())));
+            verify(archiveLock).unlock();
+        }
+
+        @Test
+        public void testArchive_userFailedNotAffectOthers() {
+            // mock 方法：第一个用户生成失败，第二个用户无新消息
+            when(archiveAgentService.getAgentListByMemoryEnabled()).thenReturn(List.of(buildAgent()));
+            when(archiveSessionService.getUserIdListByAgentId(ARCHIVE_AGENT_ID)).thenReturn(List.of(ARCHIVE_USER_ID, 200L));
+            mockNewMessages(0L, null, List.of(buildMessage(12L)));
+            when(archiveMemoryTool.generate(any(), any(), any(), anyList(), anyInt())).thenThrow(new IllegalStateException("模型超时"));
+            when(redissonClient.getLock("ai:memory:snapshot-lock:" + ARCHIVE_AGENT_ID + ":200")).thenReturn(snapshotLock);
+
+            // 调用
+            int count = archiveService.archiveMemory();
+            // 断言：不推进水位线，下次重试
+            assertEquals(0, count);
+            verify(archiveService).getMemoryByAgentIdAndUserId(ARCHIVE_AGENT_ID, 200L);
+            verify(archiveService, never()).createMemoryIfAgentExists(any());
+            verify(archiveService, never()).updateMemoryIfUnchanged(any(), any(), any());
+            verify(archiveLock).unlock();
+        }
+
+        @Test
+        public void testArchiveOne_safePrefix() {
+            // mock 方法：水位线之后有生成中的消息，只读取它之前的已完成消息
+            AiAgentMemoryDO memory = AiAgentMemoryDO.builder().id(1L).agentId(ARCHIVE_AGENT_ID).userId(ARCHIVE_USER_ID)
+                    .content("旧记忆").lastMessageId(11L).build();
+            when(archiveMemoryMapper.selectByAgentIdAndUserId(ARCHIVE_AGENT_ID, ARCHIVE_USER_ID)).thenReturn(memory);
+            mockNewMessages(11L, 20L, List.of(buildMessage(12L), buildMessage(13L)));
+            when(archiveMemoryTool.generate(any(), eq(ARCHIVE_USER_ID), eq("旧记忆"), anyList(), eq(2000))).thenReturn("新记忆");
+            doReturn(true).when(archiveService).updateMemoryIfUnchanged(memory, "新记忆", 13L);
+
+            // 调用，并断言
+            assertTrue(archiveService.archiveOne(buildAgent(), ARCHIVE_USER_ID, 2000));
+            // 断言：孤儿收尾在快照锁外，持有快照锁读取，模型在锁外调用
+            InOrder inOrder = inOrder(archiveSessionStreamRuntime, snapshotLock, archiveSessionMessageService, archiveMemoryTool);
+            inOrder.verify(archiveSessionStreamRuntime).failStaleMessage(argThat(message -> Long.valueOf(20L).equals(message.getId())));
+            inOrder.verify(snapshotLock).lock();
+            inOrder.verify(archiveSessionMessageService).getSessionMessageListBySessionIdsAndStatusAndIdBetween(SESSION_IDS,
+                    AiSessionMessageStatusEnum.SUCCESS.getStatus(), 11L, 20L, AiAgentMemoryServiceImpl.ARCHIVE_BATCH_SIZE);
+            inOrder.verify(snapshotLock).unlock();
+            inOrder.verify(archiveMemoryTool).generate(any(), any(), any(), anyList(), anyInt());
+        }
+
+        @Test
+        public void testArchiveOne_snapshotReadFailed() {
+            // mock 方法：持有快照锁读取新消息时失败
+            when(archiveSessionMessageService.getSessionMessageListBySessionIdsAndStatusAndIdBetween(SESSION_IDS,
+                    AiSessionMessageStatusEnum.SUCCESS.getStatus(), 0L, null, AiAgentMemoryServiceImpl.ARCHIVE_BATCH_SIZE))
+                    .thenThrow(new IllegalStateException("数据库超时"));
+
+            // 调用，并断言：异常抛出，快照锁仍释放
+            assertThrows(IllegalStateException.class, () -> archiveService.archiveOne(buildAgent(), ARCHIVE_USER_ID, 2000));
+            verify(snapshotLock).lock();
+            verify(snapshotLock).unlock();
+            verifyNoInteractions(archiveMemoryTool);
+        }
+
+        @Test
+        public void testArchiveOne_noNewMessages() {
+            // mock 方法
+            mockNewMessages(0L, null, List.of());
+
+            // 调用，并断言
+            assertFalse(archiveService.archiveOne(buildAgent(), ARCHIVE_USER_ID, 2000));
+            verifyNoInteractions(archiveMemoryTool, archiveSessionStreamRuntime);
+        }
+
+        @Test
+        public void testArchiveOne_staleGeneratingRecovered() {
+            // mock 数据：孤儿生成之后有已完成的消息
+            AiAgentMemoryDO memory = AiAgentMemoryDO.builder().id(1L).content("旧记忆").lastMessageId(11L).build();
+            when(archiveMemoryMapper.selectByAgentIdAndUserId(ARCHIVE_AGENT_ID, ARCHIVE_USER_ID)).thenReturn(memory);
+            // mock 方法：孤儿生成收尾后，不再有生成中的消息
+            AiSessionMessageDO generatingMessage = buildMessage(20L);
+            when(archiveSessionMessageService.getFirstSessionMessageBySessionIdsAndStatusAndIdGt(SESSION_IDS,
+                    AiSessionMessageStatusEnum.GENERATING.getStatus(), 11L)).thenReturn(generatingMessage, (AiSessionMessageDO) null);
+            when(archiveSessionStreamRuntime.failStaleMessage(generatingMessage)).thenReturn(true);
+            when(archiveSessionMessageService.getSessionMessageListBySessionIdsAndStatusAndIdBetween(SESSION_IDS,
+                    AiSessionMessageStatusEnum.SUCCESS.getStatus(), 11L, null, AiAgentMemoryServiceImpl.ARCHIVE_BATCH_SIZE))
+                    .thenReturn(List.of(buildMessage(12L), buildMessage(21L)));
+            when(archiveMemoryTool.generate(any(), eq(ARCHIVE_USER_ID), eq("旧记忆"), anyList(), eq(2000))).thenReturn("新记忆");
+            doReturn(true).when(archiveService).updateMemoryIfUnchanged(memory, "新记忆", 21L);
+
+            // 调用，并断言：水位线越过已收尾的孤儿生成
+            assertTrue(archiveService.archiveOne(buildAgent(), ARCHIVE_USER_ID, 2000));
+            InOrder inOrder = inOrder(archiveSessionStreamRuntime, snapshotLock);
+            inOrder.verify(archiveSessionStreamRuntime).failStaleMessage(generatingMessage);
+            inOrder.verify(snapshotLock).lock();
+        }
+
+        @Test
+        public void testArchiveOne_activeGeneratingBlocks() {
+            // mock 方法：生成仍在执行或未超时，安全前缀为空
+            mockNewMessages(0L, 12L, List.of());
+
+            // 调用，并断言：不收尾，也不调用模型
+            assertFalse(archiveService.archiveOne(buildAgent(), ARCHIVE_USER_ID, 2000));
+            verify(archiveSessionStreamRuntime).failStaleMessage(argThat(message -> Long.valueOf(12L).equals(message.getId())));
+            verifyNoInteractions(archiveMemoryTool);
+        }
+
+        @Test
+        public void testArchiveOne_blankMemory() {
+            // mock 方法
+            mockNewMessages(0L, null, List.of(buildMessage(12L)));
+            when(archiveMemoryTool.generate(any(), any(), any(), anyList(), anyInt())).thenReturn(" ");
+
+            // 调用，并断言：模型无输出时不写入，水位线不前进
+            assertFalse(archiveService.archiveOne(buildAgent(), ARCHIVE_USER_ID, 2000));
+            verify(archiveService, never()).createMemoryIfAgentExists(any());
+        }
+
+        @Test
+        public void testArchiveOne_changedDuringArchive() {
+            // mock 方法：归档期间记忆被人工修改或删除
+            AiAgentMemoryDO memory = AiAgentMemoryDO.builder().id(1L).content("旧记忆").lastMessageId(11L).build();
+            when(archiveMemoryMapper.selectByAgentIdAndUserId(ARCHIVE_AGENT_ID, ARCHIVE_USER_ID)).thenReturn(memory);
+            mockNewMessages(11L, null, List.of(buildMessage(12L)));
+            when(archiveMemoryTool.generate(any(), any(), any(), anyList(), anyInt())).thenReturn("新记忆");
+            doReturn(false).when(archiveService).updateMemoryIfUnchanged(memory, "新记忆", 12L);
+
+            // 调用，并断言：放弃本次结果，不重新插入
+            assertFalse(archiveService.archiveOne(buildAgent(), ARCHIVE_USER_ID, 2000));
+            verify(archiveService, never()).createMemoryIfAgentExists(any());
+        }
+
+        @Test
+        public void testArchiveOne_insertConflict() {
+            // mock 方法：其他归档已插入，或 Agent 已删除
+            mockNewMessages(0L, null, List.of(buildMessage(12L)));
+            when(archiveMemoryTool.generate(any(), any(), any(), anyList(), anyInt())).thenReturn("新记忆");
+            doReturn(false).when(archiveService).createMemoryIfAgentExists(any());
+
+            // 调用，并断言：放弃本次结果
+            assertFalse(archiveService.archiveOne(buildAgent(), ARCHIVE_USER_ID, 2000));
+            verify(archiveService, never()).updateMemoryIfUnchanged(any(), any(), any());
+        }
+
+        // ========== mock 方法 ==========
+
+        private void mockNewMessages(Long lastMessageId, Long generatingMessageId, List<AiSessionMessageDO> messages) {
+            when(archiveSessionMessageService.getFirstSessionMessageBySessionIdsAndStatusAndIdGt(SESSION_IDS,
+                    AiSessionMessageStatusEnum.GENERATING.getStatus(), lastMessageId))
+                    .thenReturn(generatingMessageId != null ? buildMessage(generatingMessageId) : null);
+            when(archiveSessionMessageService.getSessionMessageListBySessionIdsAndStatusAndIdBetween(SESSION_IDS,
+                    AiSessionMessageStatusEnum.SUCCESS.getStatus(), lastMessageId, generatingMessageId, AiAgentMemoryServiceImpl.ARCHIVE_BATCH_SIZE))
+                    .thenReturn(messages);
+        }
+
+        // ========== 测试数据 ==========
+
+        private AiAgentDO buildAgent() {
+            return new AiAgentDO().setId(ARCHIVE_AGENT_ID).setProviderId(1L).setModelId(2L).setMemoryEnabled(true);
+        }
+
+        private AiSessionMessageDO buildMessage(Long id) {
+            return new AiSessionMessageDO().setId(id).setRole("user").setParts(AiSessionUtils.buildTextParts("消息" + id));
+        }
+
     }
 
 }

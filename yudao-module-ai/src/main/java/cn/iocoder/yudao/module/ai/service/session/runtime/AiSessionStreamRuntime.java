@@ -88,7 +88,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.SESSION_MESSAGE_IMAGE_READ_FAIL;
 
-// TODO @AI：让 fable5.2 在看看 ，有没优化的空间；
 /**
  * AI 会话流运行时：会话流的「投递 / 续传入口 + 生成 worker + 结果流 + SSE 转发」一体
  *
@@ -176,6 +175,8 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
 
     /**
      * 结果流丢失判定：转发到连接超时前该时长，结果流仍不存在时，判定任务丢失（预留两个阻塞读窗口，保证 error 能在连接超时前送达）
+     *
+     * 注意：结果流在 worker 开始执行时才创建，任务仍在队列中排队、等待超过该时长时，同样按任务丢失收尾，之后 worker 取到任务不再调用模型
      */
     private static final long LOST_CHECK_ADVANCE_MILLIS = READ_BLOCK_MILLIS * 2;
 
@@ -794,19 +795,15 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
             buffer.freeze();
         }
 
-        // 5. 先回填终态，再下发 error / done；每次写入前校验执行权
+        // 5. 判定终态：停止、失败、成功
         Integer status;
+        String errorNotice = null;
         if (stopNotice != null) {
             // 5.1 停止：保留已生成的内容；人工停止为「已停止」，节点停机中断为「失败」并另写 error
             log.info("[executeTask][助手消息({}) 生成已停止：{}]", messageId, stopNotice);
-            status = TERMINATED_NOTICE.equals(stopNotice) ? AiSessionMessageStatusEnum.STOPPED.getStatus()
-                    : AiSessionMessageStatusEnum.FAILED.getStatus();
-            checkTaskLock(lock, workerThreadId);
-            saveAssistantMessage(messageId, sessionId, buffer, result, status);
-            if (!TERMINATED_NOTICE.equals(stopNotice)) {
-                checkTaskLock(lock, workerThreadId);
-                appendError(messageId, stopNotice);
-            }
+            boolean terminated = TERMINATED_NOTICE.equals(stopNotice);
+            status = terminated ? AiSessionMessageStatusEnum.STOPPED.getStatus() : AiSessionMessageStatusEnum.FAILED.getStatus();
+            errorNotice = terminated ? null : stopNotice;
         } else if (failure != null) {
             // 5.2 失败：失去锁的旧 worker 不得再写结果、终态或 XACK，留给新持有者处理
             if (!lock.isHeldByThread(workerThreadId)) {
@@ -814,34 +811,43 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
             }
             log.warn("[executeTask][助手消息({}) 生成失败]", messageId, failure);
             status = AiSessionMessageStatusEnum.FAILED.getStatus();
-            saveAssistantMessage(messageId, sessionId, buffer, result, status);
-            checkTaskLock(lock, workerThreadId);
-            appendError(messageId, FAILED_NOTICE);
+            errorNotice = FAILED_NOTICE;
         } else {
             // 5.3 成功：回填完整结果
             status = AiSessionMessageStatusEnum.SUCCESS.getStatus();
-            checkTaskLock(lock, workerThreadId);
-            saveAssistantMessage(messageId, sessionId, buffer, result, status);
         }
-        // 6. 回填后写终态并确认；失败时由后续接管清理，不能在 finally 中无条件确认
-        checkTaskLock(lock, workerThreadId);
-        appendDone(messageId, status);
+        // 6. 统一收尾后确认任务；失败时由后续接管清理，不能在 finally 中无条件确认
+        finishMessage(messageId, sessionId, buffer, result, status, errorNotice, lock, workerThreadId);
         checkTaskLock(lock, workerThreadId);
         ackTask(recordId);
     }
 
     /**
      * 收尾中断的任务：按结果流还原部分结果并标记失败，再写入 error、done
-     *
-     * 每次写入前校验执行权，防止旧 worker 继续写入
      */
     private void interruptTask(Long messageId, Long sessionId, RLock lock, long ownerThreadId) {
-        AiSessionMessagePartBuffer partial = readPartialResult(messageId);
-        Integer status = AiSessionMessageStatusEnum.FAILED.getStatus();
+        finishMessage(messageId, sessionId, readPartialResult(messageId), null,
+                AiSessionMessageStatusEnum.FAILED.getStatus(), INTERRUPTED_MESSAGE, lock, ownerThreadId);
+    }
+
+    /**
+     * 助手消息的统一收尾：先回填终态，再下发 error（可选）、done；生成结束、停止、失败、中断接管都经由这里
+     *
+     * 每次写入前校验执行权，失去执行权的旧持有者不再改动消息或结果流；回填先于 done，保证前端收到 done 后能读到完整消息
+     *
+     * @param buffer      内容分块缓冲
+     * @param result      生成结果；没有调用模型（中断接管）时为空
+     * @param status      终态
+     * @param errorNotice 错误提示，为空时不下发 error
+     */
+    private void finishMessage(Long messageId, Long sessionId, AiSessionMessagePartBuffer buffer, GenerateResult result,
+                               Integer status, String errorNotice, RLock lock, long ownerThreadId) {
         checkTaskLock(lock, ownerThreadId);
-        saveAssistantMessage(messageId, sessionId, partial, null, status);
-        checkTaskLock(lock, ownerThreadId);
-        appendError(messageId, INTERRUPTED_MESSAGE);
+        saveAssistantMessage(messageId, sessionId, buffer, result, status);
+        if (errorNotice != null) {
+            checkTaskLock(lock, ownerThreadId);
+            appendError(messageId, errorNotice);
+        }
         checkTaskLock(lock, ownerThreadId);
         appendDone(messageId, status);
     }
@@ -1098,13 +1104,16 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     }
 
     /**
-     * 记录请求日志；失败不影响生成结果
+     * 异步记录请求日志；失败（含线程池拒绝）不影响生成结果
+     *
+     * 租户、用户取自请求日志的创建快照，独立于 worker 线程的上下文
      */
+    // TODO @AI：finishRequestLog 是不是都不要教 finish xxx 其它类似的地方也是，而是换成 createRequestLogAsync 这种哈；
     private void finishRequestLog(AiRequestLogCreateReqDTO requestLog, AiRequestLogStatusEnum status, Throwable error) {
         requestLog.setStatus(status.getStatus()).setErrorMessage(error != null
                 ? StrUtil.maxLength(StrUtil.blankToDefault(error.getMessage(), error.getClass().getName()), 2000) : null);
         try {
-            requestLogService.createRequestLog(requestLog);
+            requestLogService.createRequestLogAsync(requestLog);
         } catch (Exception ex) {
             log.error("[finishRequestLog][requestId({}) 记录请求日志失败]", requestLog.getRequestId(), ex);
         }
@@ -1308,9 +1317,8 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
                 // 回写失败并下发 error 终态，避免消息永远停在生成中、前端反复续传
                 if (!lostChecked && System.currentTimeMillis() >= lostCheckTime) {
                     lostChecked = true;
-                    if (!getResultStream(messageId).isExists()) {
+                    if (!getResultStream(messageId).isExists() && failLostMessage(messageId, tenantId)) {
                         log.warn("[streamResult][助手消息({}) 结果流不存在，判定生成任务丢失]", messageId);
-                        failLostMessage(messageId, tenantId);
                         sendEvent(emitter, AiSessionStreamEventEnum.ERROR.getEvent(), JsonUtils.toJsonString(LOST_MESSAGE),
                                 null, cancelled);
                         return !cancelled.get();
@@ -1334,19 +1342,33 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
 
     /**
      * 任务丢失时，把仍处于生成中的助手消息回写为失败；已完成或已失败的消息不改动
+     *
+     * 持有执行锁复核：worker 正在执行（刚开始生成）或结果流已出现时不是丢失，不改动消息，继续转发
+     *
+     * @return 是否判定为丢失；false 表示生成仍在进行，调用方继续转发
      */
-    void failLostMessage(Long messageId, Long tenantId) {
+    boolean failLostMessage(Long messageId, Long tenantId) {
+        // 1. 抢不到执行锁：worker 正在执行，结果流随后出现
+        RLock lock = redissonClient.getLock(String.format(RedisKeyConstants.SESSION_TASK_LOCK, messageId));
+        if (!lock.tryLock()) {
+            return false;
+        }
         try {
-            TenantUtils.execute(tenantId, () -> {
-                AiSessionMessageDO message = sessionMessageService.getSessionMessage(messageId);
-                if (message == null || !AiSessionMessageStatusEnum.isGenerating(message.getStatus())) {
-                    return;
-                }
-                sessionMessageService.updateSessionMessage(new AiSessionMessageDO().setId(messageId)
-                        .setStatus(AiSessionMessageStatusEnum.FAILED.getStatus()));
-            });
-        } catch (Exception e) {
-            log.error("[failLostMessage][助手消息({}) 回写失败状态失败]", messageId, e);
+            // 2. 锁内复核：判定之后 worker 已执行过（结果流已出现）时不是丢失
+            if (getResultStream(messageId).isExists()) {
+                return false;
+            }
+            // 3. 只更新仍在生成中的助手消息；持锁期间 worker 跳过该任务，之后取到时按「已回填」补齐终态
+            try {
+                TenantUtils.execute(tenantId, () -> sessionMessageService.failGeneratingAssistantMessage(messageId));
+            } catch (Exception e) {
+                log.error("[failLostMessage][助手消息({}) 回写失败状态失败]", messageId, e);
+            }
+            return true;
+        } finally {
+            if (lock.isHeldByCurrentThread()) {
+                lock.unlock();
+            }
         }
     }
 

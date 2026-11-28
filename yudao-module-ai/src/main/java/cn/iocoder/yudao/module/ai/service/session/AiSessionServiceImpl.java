@@ -47,6 +47,8 @@ public class AiSessionServiceImpl implements AiSessionService {
     @Lazy // 延迟加载，避免循环依赖
     private AiSessionMessageService sessionMessageService;
 
+    // ========== 我的 ==========
+
     @Override
     public Long createSessionMy(Long userId, AiSessionCreateMyReqVO createReqVO) {
         // 1. 校验 Agent 可用
@@ -91,10 +93,12 @@ public class AiSessionServiceImpl implements AiSessionService {
         // 1. 校验归属
         validateSessionMy(userId, id);
 
-        // 2. 先取消仍在生成的回复，再删除会话与消息
-        // TODO @AI：2.1 2.2 2.3？
+        // TODO DONE @AI：2.1 2.2 2.3？
+        // 2.1 取消仍在生成的回复
         sessionMessageService.cancelSessionMessageGeneration(Collections.singletonList(id));
+        // 2.2 删除会话
         sessionMapper.deleteById(id);
+        // 2.3 删除会话下的消息
         sessionMessageService.deleteSessionMessageListBySessionIds(Collections.singletonList(id));
     }
 
@@ -106,6 +110,13 @@ public class AiSessionServiceImpl implements AiSessionService {
         }
         return session;
     }
+
+    @Override
+    public List<AiSessionDO> getSessionListByUserId(Long userId, Long agentId) {
+        return sessionMapper.selectListByUserId(userId, agentId);
+    }
+
+    // ========== 查询 ==========
 
     @Override
     public AiSessionDO getSession(Long id) {
@@ -121,8 +132,8 @@ public class AiSessionServiceImpl implements AiSessionService {
     }
 
     @Override
-    public List<AiSessionDO> getSessionListByUserId(Long userId, Long agentId) {
-        return sessionMapper.selectListByUserId(userId, agentId);
+    public PageResult<AiSessionDO> getSessionPage(AiSessionPageReqVO pageReqVO) {
+        return sessionMapper.selectPage(pageReqVO);
     }
 
     @Override
@@ -135,10 +146,7 @@ public class AiSessionServiceImpl implements AiSessionService {
         return sessionMapper.selectUserIdListByAgentId(agentId);
     }
 
-    @Override
-    public PageResult<AiSessionDO> getSessionPage(AiSessionPageReqVO pageReqVO) {
-        return sessionMapper.selectPage(pageReqVO);
-    }
+    // ========== 内部：消息落库、长期记忆归档使用 ==========
 
     @Override
     public void updateSessionTitle(Long id, String title) {
@@ -147,7 +155,9 @@ public class AiSessionServiceImpl implements AiSessionService {
 
     @Override
     public void touchSession(Long id) {
-        sessionMapper.updateById(new AiSessionDO().setId(id).setUpdateTime(LocalDateTime.now()));
+        AiSessionDO updateObj = new AiSessionDO().setId(id);
+        updateObj.setUpdateTime(LocalDateTime.now());
+        sessionMapper.updateById(updateObj);
     }
 
 }

@@ -199,26 +199,51 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
     @Test
     public void testFailLostMessage_generating() {
         AtomicReference<Long> tenantRef = new AtomicReference<>();
-        when(sessionMessageService.getSessionMessage(MESSAGE_ID)).thenAnswer(invocation -> {
+        when(taskLock.isHeldByCurrentThread()).thenReturn(true);
+        when(sessionMessageService.failGeneratingAssistantMessage(MESSAGE_ID)).thenAnswer(invocation -> {
             tenantRef.set(TenantContextHolder.getTenantId());
-            return new AiSessionMessageDO().setId(MESSAGE_ID).setStatus(AiSessionMessageStatusEnum.GENERATING.getStatus());
+            return true;
         });
 
-        runtime.failLostMessage(MESSAGE_ID, TENANT_ID);
+        // 没有 worker 执行、结果流不存在：判定丢失，按任务的租户只更新仍在生成中的助手消息
+        assertTrue(runtime.failLostMessage(MESSAGE_ID, TENANT_ID));
 
         assertEquals(TENANT_ID, tenantRef.get());
-        verify(sessionMessageService).updateSessionMessage(argThat(message -> MESSAGE_ID.equals(message.getId())
-                && AiSessionMessageStatusEnum.FAILED.getStatus().equals(message.getStatus())));
+        verify(sessionMessageService, never()).updateSessionMessage(any());
+        verify(taskLock).unlock();
     }
 
     @Test
-    public void testFailLostMessage_finished() {
-        when(sessionMessageService.getSessionMessage(MESSAGE_ID)).thenReturn(
-                new AiSessionMessageDO().setId(MESSAGE_ID).setStatus(AiSessionMessageStatusEnum.SUCCESS.getStatus()));
+    public void testFailLostMessage_updateFailedStillLost() {
+        when(taskLock.isHeldByCurrentThread()).thenReturn(true);
+        when(sessionMessageService.failGeneratingAssistantMessage(MESSAGE_ID)).thenThrow(new IllegalStateException("数据库超时"));
 
-        runtime.failLostMessage(MESSAGE_ID, TENANT_ID);
+        // 回写失败不抛出，仍按丢失结束连接；执行锁释放
+        assertTrue(runtime.failLostMessage(MESSAGE_ID, TENANT_ID));
+        verify(taskLock).unlock();
+    }
 
-        verify(sessionMessageService, never()).updateSessionMessage(any());
+    @Test
+    public void testFailLostMessage_workerExecuting() {
+        // worker 持有执行锁（刚开始生成，结果流尚未出现）：不是丢失，不改动消息
+        when(taskLock.tryLock()).thenReturn(false);
+
+        assertFalse(runtime.failLostMessage(MESSAGE_ID, TENANT_ID));
+
+        verify(sessionMessageService, never()).failGeneratingAssistantMessage(any());
+        verify(taskLock, never()).unlock();
+    }
+
+    @Test
+    public void testFailLostMessage_resultStreamAppeared() {
+        // 判定之后、拿到执行锁之前 worker 已执行过：结果流已出现，不是丢失
+        when(taskLock.isHeldByCurrentThread()).thenReturn(true);
+        when(resultStream.isExists()).thenReturn(true);
+
+        assertFalse(runtime.failLostMessage(MESSAGE_ID, TENANT_ID));
+
+        verify(sessionMessageService, never()).failGeneratingAssistantMessage(any());
+        verify(taskLock).unlock();
     }
 
     // ========== 任务消费：生成 ==========
@@ -302,7 +327,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         // 一次生成一行请求日志：biz_id 指向助手消息，带 Agent、会话维度
         assertEquals(AGENT_ID, requestLog.getAgentId());
         assertEquals(SESSION_ID, requestLog.getSessionId());
-        verify(requestLogService).createRequestLog(same(requestLog));
+        verify(requestLogService).createRequestLogAsync(same(requestLog));
         assertEquals(AiRequestLogStatusEnum.SUCCESS.getStatus(), requestLog.getStatus(), requestLog.getErrorMessage());
     }
 

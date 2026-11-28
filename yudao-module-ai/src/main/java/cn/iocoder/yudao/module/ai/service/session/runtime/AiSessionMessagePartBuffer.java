@@ -12,10 +12,11 @@ import cn.iocoder.yudao.module.ai.framework.ai.core.webserch.AiWebSearchResponse
 import cn.iocoder.yudao.module.ai.tool.AiToolContext;
 import cn.iocoder.yudao.module.ai.util.AiSessionUtils;
 import lombok.Data;
+import lombok.RequiredArgsConstructor;
+import lombok.experimental.Accessors;
 
 import java.util.*;
 
-// TODO @AI：让 fable5.2 在看看 ，有没优化的空间；
 /**
  * AI 会话消息的内容分块缓冲：一条助手消息一个实例
  *
@@ -28,6 +29,7 @@ import java.util.*;
  *
  * @author 芋道源码
  */
+@RequiredArgsConstructor
 public class AiSessionMessagePartBuffer implements AiToolContext.RefCollector {
 
     /**
@@ -62,49 +64,85 @@ public class AiSessionMessagePartBuffer implements AiToolContext.RefCollector {
 
     }
 
-    // TODO @AI：类注释；属性注释；
+    // TODO DONE @AI：类注释；属性注释；
     /**
-     * 正文、思考增量事件
+     * 正文、思考增量事件（delta 事件的数据）：前端按分块编号把增量追加到对应分块
      */
     @Data
+    @Accessors(chain = true)
     public static class Delta {
 
+        /**
+         * 分块编号
+         */
         private String partId;
+        /**
+         * 分块类型：text、reasoning，见 {@link AiSessionMessagePartTypeEnum}
+         */
         private String partType;
+        /**
+         * 本次增量文本
+         */
         private String text;
 
     }
 
-    // TODO @AI：类注释；属性注释；
-
+    // TODO DONE @AI：类注释；属性注释；
     /**
-     * 引用事件：当前完整的去重集合，替换语义
+     * 引用事件（refs 事件的数据）：每次下发当前完整的去重集合，前端整体替换而不是追加
      */
     @Data
+    @Accessors(chain = true)
     public static class Refs {
 
+        /**
+         * 引用的知识库段落，按首次登记顺序
+         */
         private List<AiToolContext.ChunkRef> chunks;
+        /**
+         * 引用的网页，按首次登记顺序
+         */
         private List<AiWebSearchResponse.WebPage> webSearchPages;
 
     }
 
-    // TODO @AI：变量注释；
+    /**
+     * 事件下发；为空时只缓冲、不下发（结果流回放）
+     */
     private final EventSink sink;
 
-    // TODO @AI：变量注释；
+    /**
+     * 内容分块，按生成顺序
+     */
     private final List<AiSessionMessageDO.Part> parts = new ArrayList<>();
+    /**
+     * 引用的知识库段落：段落编号 → 段落，按首次登记顺序
+     */
     private final LinkedHashMap<Long, AiToolContext.ChunkRef> chunks = new LinkedHashMap<>();
+    /**
+     * 引用的网页：URL → 网页，按首次登记顺序
+     */
     private final LinkedHashMap<String, AiWebSearchResponse.WebPage> webPages = new LinkedHashMap<>();
+    /**
+     * 分块序号，用于生成分块编号
+     */
     private int partSequence;
+    /**
+     * 已占用的工具展示预算（入参 + 结果的字符数）
+     */
     private int toolDisplayLength;
+    /**
+     * 已占用的思考预算（字符数）
+     */
     private int reasoningLength;
+    /**
+     * 思考是否已截断；截断后的思考增量全部丢弃
+     */
     private boolean reasoningTruncated;
+    /**
+     * 是否已冻结；冻结后的修改全部忽略
+     */
     private boolean frozen;
-
-    // TODO @AI：lombok？
-    public AiSessionMessagePartBuffer(EventSink sink) {
-        this.sink = sink;
-    }
 
     // ==================== 修改 ====================
 
@@ -114,7 +152,6 @@ public class AiSessionMessagePartBuffer implements AiToolContext.RefCollector {
      * @param partType 分块类型：text、reasoning
      * @param text     增量
      */
-    // TODO @AI：链式调用；
     public synchronized void appendDelta(String partType, String text) {
         if (frozen || StrUtil.isEmpty(text)) {
             return;
@@ -139,11 +176,8 @@ public class AiSessionMessagePartBuffer implements AiToolContext.RefCollector {
         }
         last.setText(last.getText() + text);
         // 3. 下发增量
-        Delta delta = new Delta();
-        delta.setPartId(last.getId());
-        delta.setPartType(partType);
-        delta.setText(text);
-        emit(AiSessionStreamEventEnum.DELTA.getEvent(), delta);
+        emit(AiSessionStreamEventEnum.DELTA.getEvent(),
+                new Delta().setPartId(last.getId()).setPartType(partType).setText(text));
     }
 
     /**
@@ -154,12 +188,11 @@ public class AiSessionMessagePartBuffer implements AiToolContext.RefCollector {
      * @param input 展示用的入参，已脱敏
      * @return 分块编号；已冻结时返回 null，调用方不应再执行工具
      */
-    // TODO @AI：方法注释。
     public synchronized String startTool(String name, String title, Map<String, Object> input) {
         if (frozen) {
             return null;
         }
-        // 超出工具展示预算后，只记录名称与状态
+        // 1. 工具展示预算：超出后入参改为占位，只记录名称与状态
         int inputLength = JsonUtils.toJsonString(input).length();
         if (toolDisplayLength + inputLength > TOOL_DISPLAY_MAX_LENGTH) {
             input = new LinkedHashMap<>();
@@ -168,6 +201,7 @@ public class AiSessionMessagePartBuffer implements AiToolContext.RefCollector {
         } else {
             toolDisplayLength += inputLength;
         }
+        // 2. 新建「执行中」的工具分块并下发
         AiSessionMessageDO.ToolCall toolCall = new AiSessionMessageDO.ToolCall()
                 .setName(name).setTitle(StrUtil.maxLength(title, AiSessionUtils.TITLE_MAX_LENGTH))
                 .setStatus(AiSessionMessageToolStatusEnum.RUNNING.getStatus())
@@ -187,7 +221,6 @@ public class AiSessionMessagePartBuffer implements AiToolContext.RefCollector {
      * @param output  成功时的结果
      * @param error   失败时的错误
      */
-    // TODO @AI：方法注释。
     public synchronized void finishTool(String partId, boolean success, String output, String error) {
         if (frozen || partId == null) {
             return;
@@ -199,6 +232,7 @@ public class AiSessionMessagePartBuffer implements AiToolContext.RefCollector {
         AiSessionMessageDO.ToolCall toolCall = part.getToolCall();
         toolCall.setEndTime(System.currentTimeMillis());
         if (success) {
+            // 成功：结果先按单次上限截断，再计入工具展示预算，超出预算时不展示结果
             toolCall.setStatus(AiSessionMessageToolStatusEnum.SUCCESS.getStatus());
             String display = AiSessionUtils.truncate(output, AiSessionUtils.OUTPUT_MAX_LENGTH);
             int outputLength = StrUtil.length(display);
@@ -209,6 +243,7 @@ public class AiSessionMessagePartBuffer implements AiToolContext.RefCollector {
                 toolCall.setOutput(display);
             }
         } else {
+            // 失败：只记录截断后的错误
             toolCall.setStatus(AiSessionMessageToolStatusEnum.FAIL.getStatus());
             toolCall.setError(StrUtil.maxLength(StrUtil.blankToDefault(error, "工具执行失败"),
                     AiSessionUtils.ERROR_MAX_LENGTH));
@@ -216,7 +251,11 @@ public class AiSessionMessagePartBuffer implements AiToolContext.RefCollector {
         emit(AiSessionStreamEventEnum.PART.getEvent(), copyPart(part));
     }
 
-    // TODO @AI：方法注释。
+    /**
+     * 登记引用的知识库段落：按段落编号去重，有新增时下发完整引用集合
+     *
+     * @param list 知识库段落
+     */
     @Override
     public synchronized void addChunks(List<AiToolContext.ChunkRef> list) {
         if (frozen || CollUtil.isEmpty(list)) {
@@ -234,7 +273,11 @@ public class AiSessionMessagePartBuffer implements AiToolContext.RefCollector {
         }
     }
 
-    // TODO @AI：方法注释。
+    /**
+     * 登记引用的网页：按 URL 去重，有新增时下发完整引用集合
+     *
+     * @param pages 网页
+     */
     @Override
     public synchronized void addWebPages(List<AiWebSearchResponse.WebPage> pages) {
         if (frozen || CollUtil.isEmpty(pages)) {
@@ -257,7 +300,6 @@ public class AiSessionMessagePartBuffer implements AiToolContext.RefCollector {
      *
      * @return 冻结时的分块快照
      */
-    // TODO @AI：方法注释。
     public synchronized List<AiSessionMessageDO.Part> freeze() {
         if (!frozen) {
             frozen = true;
@@ -273,7 +315,11 @@ public class AiSessionMessagePartBuffer implements AiToolContext.RefCollector {
 
     // ==================== 查询 ====================
 
-    // TODO @AI：方法注释。
+    /**
+     * 是否已冻结
+     *
+     * @return 是否已冻结
+     */
     public synchronized boolean isFrozen() {
         return frozen;
     }
@@ -289,17 +335,29 @@ public class AiSessionMessagePartBuffer implements AiToolContext.RefCollector {
         return result;
     }
 
-    // TODO @AI：方法注释。
+    /**
+     * 获得引用的知识库段落编号
+     *
+     * @return 段落编号列表，按首次登记顺序
+     */
     public synchronized List<Long> getChunkIds() {
         return new ArrayList<>(chunks.keySet());
     }
 
-    // TODO @AI：方法注释。
+    /**
+     * 获得引用的知识库段落
+     *
+     * @return 段落列表，按首次登记顺序
+     */
     public synchronized List<AiToolContext.ChunkRef> getChunks() {
         return new ArrayList<>(chunks.values());
     }
 
-    // TODO @AI：方法注释。
+    /**
+     * 获得引用的网页
+     *
+     * @return 网页列表，按首次登记顺序
+     */
     public synchronized List<AiWebSearchResponse.WebPage> getWebPages() {
         return new ArrayList<>(webPages.values());
     }
@@ -312,7 +370,6 @@ public class AiSessionMessagePartBuffer implements AiToolContext.RefCollector {
      * @param events 结果流事件（type、data），按条目编号升序
      * @return 还原后的缓冲，已冻结
      */
-    // TODO @AI：方法注释。
     public static AiSessionMessagePartBuffer replay(List<Map.Entry<String, String>> events) {
         AiSessionMessagePartBuffer buffer = new AiSessionMessagePartBuffer(null);
         for (Map.Entry<String, String> event : events) {
@@ -341,59 +398,76 @@ public class AiSessionMessagePartBuffer implements AiToolContext.RefCollector {
         return buffer;
     }
 
-    // TODO @AI：方法注释。方法内注释；
+    /**
+     * 回放增量事件：按分块编号追加到已有分块，不存在时新建
+     */
     private synchronized void replayDelta(Delta delta) {
         if (delta == null || delta.getPartId() == null) {
             return;
         }
+        // 1. 按分块编号定位；保留原分块编号，与结果流中的后续事件保持一致
         AiSessionMessageDO.Part part = CollUtil.findOne(parts, item -> delta.getPartId().equals(item.getId()));
         if (part == null) {
             part = AiSessionMessageDO.Part.builder().id(delta.getPartId()).type(delta.getPartType()).text("").build();
             parts.add(part);
         }
+        // 2. 追加增量
         part.setText(StrUtil.nullToEmpty(part.getText()) + StrUtil.nullToEmpty(delta.getText()));
     }
 
-    // TODO @AI：方法注释。方法内注释；
+    /**
+     * 回放分块事件（工具调用的开始、结束）：同编号的分块整体替换为最新状态，不存在时追加
+     */
     private synchronized void replayPart(AiSessionMessageDO.Part part) {
         if (part == null || part.getId() == null) {
             return;
         }
+        // 1. 已存在：工具结束事件覆盖开始事件
         for (int i = 0; i < parts.size(); i++) {
             if (part.getId().equals(parts.get(i).getId())) {
                 parts.set(i, part);
                 return;
             }
         }
+        // 2. 不存在：追加
         parts.add(part);
     }
 
     // ==================== 内部方法 ====================
 
-    // TODO @AI：方法注释。方法内注释；
+    /**
+     * 生成下一个分块编号：前缀 + 消息内自增序号
+     */
     private String nextPartId() {
         return AiSessionUtils.PART_ID_PREFIX + (++partSequence);
     }
 
-    // TODO @AI：方法注释。方法内注释；
+    // TODO DONE @AI：方法注释。方法内注释；
+    /**
+     * 下发引用事件：当前完整的知识库段落与网页集合（拷贝，避免下发后被后续登记修改）
+     */
     private void emitRefs() {
-        Refs refs = new Refs();
-        refs.setChunks(new ArrayList<>(chunks.values()));
-        refs.setWebSearchPages(new ArrayList<>(webPages.values()));
-        emit(AiSessionStreamEventEnum.REFS.getEvent(), refs);
+        emit(AiSessionStreamEventEnum.REFS.getEvent(), new Refs()
+                .setChunks(new ArrayList<>(chunks.values())).setWebSearchPages(new ArrayList<>(webPages.values())));
     }
 
-    // TODO @AI：方法注释。方法内注释；
+    /**
+     * 下发事件；回放时没有下发方，直接忽略
+     */
     private void emit(String event, Object data) {
         if (sink != null) {
             sink.emit(event, data);
         }
     }
 
-    // TODO @AI：方法注释。方法内注释；
+    /**
+     * 深拷贝分块：下发、快照使用拷贝，之后的追加与工具状态变化不影响已交出的对象
+     */
     private static AiSessionMessageDO.Part copyPart(AiSessionMessageDO.Part part) {
+        // 1. 文本分块：编号、类型、文本
         AiSessionMessageDO.Part copy = AiSessionMessageDO.Part.builder().id(part.getId()).type(part.getType())
                 .text(part.getText()).build();
+        // 2. 工具分块：另拷贝工具调用与入参
         AiSessionMessageDO.ToolCall toolCall = part.getToolCall();
         if (toolCall != null) {
             copy.setToolCall(new AiSessionMessageDO.ToolCall().setName(toolCall.getName()).setTitle(toolCall.getTitle())

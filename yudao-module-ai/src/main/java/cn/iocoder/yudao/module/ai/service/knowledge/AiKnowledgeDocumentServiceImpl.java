@@ -97,9 +97,12 @@ public class AiKnowledgeDocumentServiceImpl implements AiKnowledgeDocumentServic
                 item -> new ImportItem(item.getName(), StrUtil.trim(item.getUrl())));
         parseContentHashes(knowledge, items);
 
-        // 2. 判重，并转换为预览结果
+        // 2. 判重，并转换为预览结果；带上本次实际使用的去重设置，提交时原样带回用于核对
+        int strategy = AiKnowledgeUtils.getDedupStrategy(knowledge.getDedupConfig());
+        int action = AiKnowledgeUtils.getDedupAction(knowledge.getDedupConfig());
         return convertList(decide(knowledge, items), decision -> BeanUtils.toBean(decision, AiKnowledgeDocumentImportPreviewRespVO.class)
-                .setName(decision.getItem().getName()).setUrl(decision.getItem().getUrl()));
+                .setName(decision.getItem().getName()).setUrl(decision.getItem().getUrl())
+                .setDedupStrategy(strategy).setDedupAction(action));
     }
 
     @Override
@@ -123,13 +126,15 @@ public class AiKnowledgeDocumentServiceImpl implements AiKnowledgeDocumentServic
         knowledgeChunkSplitter.validateAndNormalizeChunkRule(rule);
         // 1.2 构建导入项，并在锁外预解析内容哈希
         List<ImportItem> items = convertList(reqVO.getList(), item -> new ImportItem(item.getName(), StrUtil.trim(item.getUrl()))
-                .setSource(item.getSource()).setFileType(item.getFileType()).setFileSize(item.getFileSize()));
+                .setSource(item.getSource()).setFileType(item.getFileType()).setFileSize(item.getFileSize())
+                .setExpectedResult(item.getExpectedResult()).setExpectedMatchedDocumentId(item.getExpectedMatchedDocumentId()));
         parseContentHashes(knowledge, items);
 
-        // 2. 同一知识库串行：锁内同一事务完成「判重 + 入库」，REJECT / SKIP / OVERWRITE 不会被并发提交绕过；
+        // 2. 同一知识库串行：锁内同一事务完成「判重 + 核对预期 + 入库」，REJECT / SKIP / OVERWRITE 不会被并发提交绕过；
         // 提交后才释放锁，后一个提交一定能看到前一个提交写入的文档
         ImportResult imported = documentLockRedisDAO.lockKnowledge(knowledge.getId(),
-                () -> getSelf().importDocuments(knowledge, rule, items)); // 通过代理调用，使 @Transactional 生效
+                () -> getSelf().importDocuments(knowledge.getId(), rule, items,
+                        reqVO.getExpectedDedupStrategy(), reqVO.getExpectedDedupAction())); // 通过代理调用，使 @Transactional 生效
 
         // 3. 写入已提交，再逐个文件汇总结果、触发异步处理（避免异步任务读到未提交的文档）
         AiKnowledgeDocumentCreateListRespVO respVO = new AiKnowledgeDocumentCreateListRespVO()
@@ -137,7 +142,8 @@ public class AiKnowledgeDocumentServiceImpl implements AiKnowledgeDocumentServic
         Iterator<AiKnowledgeDocumentDO> iterator = imported.getDocuments().iterator();
         for (Decision decision : imported.getDecisions()) {
             AiKnowledgeDocumentCreateListRespVO.Item item = new AiKnowledgeDocumentCreateListRespVO.Item()
-                    .setName(decision.item.name).setResult(decision.result).setMessage(decision.message);
+                    .setName(decision.item.name).setResult(decision.result).setMessage(decision.message)
+                    .setChanged(decision.changed);
             if (isImportDecision(decision)) {
                 AiKnowledgeDocumentDO document = iterator.next();
                 item.setDocumentId(document.getId());
@@ -150,28 +156,65 @@ public class AiKnowledgeDocumentServiceImpl implements AiKnowledgeDocumentServic
     }
 
     /**
-     * 判重并写入文档记录：需在知识库导入锁内、通过代理调用，判重与入库在同一事务里，方法返回即提交
+     * 判重、核对预期并写入文档记录：需在知识库导入锁内、通过代理调用，判重与入库在同一事务里，方法返回即提交
      *
-     * @param knowledge 知识库
-     * @param rule      分段规则
-     * @param items     导入项
+     * 提交方带了导入预览时的预期（去重设置、每个文件的结论与命中文档）时，与锁内复查的结果核对：
+     * 不一致的文件标记为已变化，不入库、不替换旧文档，由提交方重新预览确认；没带预期时不核对
+     *
+     * @param knowledgeId           知识库编号
+     * @param rule                  分段规则
+     * @param items                 导入项
+     * @param expectedDedupStrategy 预览时的去重策略，可空
+     * @param expectedDedupAction   预览时的冲突动作，可空
      * @return 判重结论与已入库的文档
      */
     @Transactional(rollbackFor = Exception.class)
-    public ImportResult importDocuments(AiKnowledgeDO knowledge, AiKnowledgeDocumentDO rule, List<ImportItem> items) {
-        // 1. 提交时复查去重：拒绝动作下有重复，整批不提交
+    public ImportResult importDocuments(Long knowledgeId, AiKnowledgeDocumentDO rule, List<ImportItem> items,
+                                        Integer expectedDedupStrategy, Integer expectedDedupAction) {
+        // 1. 锁内重新读取知识库，按最新的去重设置复查
+        AiKnowledgeDO knowledge = knowledgeService.validateKnowledgeExists(knowledgeId);
         List<Decision> decisions = decide(knowledge, items);
+
+        // 2.1 核对去重设置：策略或动作与预览时不同，整批需要重新确认
+        boolean expected = expectedDedupStrategy != null || expectedDedupAction != null
+                || CollUtil.contains(items, item -> item.getExpectedResult() != null);
+        if ((expectedDedupStrategy != null
+                && expectedDedupStrategy != AiKnowledgeUtils.getDedupStrategy(knowledge.getDedupConfig()))
+                || (expectedDedupAction != null
+                && expectedDedupAction != AiKnowledgeUtils.getDedupAction(knowledge.getDedupConfig()))) {
+            decisions.forEach(decision -> decision.setChanged(true)
+                    .setMessage("知识库的去重设置已变化，该文件未导入，请重新确认"));
+            return new ImportResult(decisions, Collections.emptyList());
+        }
+        // 2.2 拒绝动作下有重复，整批不提交：带了预期时交回重新确认，没带时保持原有的报错
         List<String> rejected = convertList(decisions,
                 d -> ObjUtil.equal(d.result, AiKnowledgeDocumentImportResultEnum.REJECT.getValue()) ? d.item.name : null);
         if (CollUtil.isNotEmpty(rejected)) {
-            throw exception(KNOWLEDGE_DOCUMENT_DUPLICATE, CollUtil.join(rejected, "、"));
+            if (!expected) {
+                throw exception(KNOWLEDGE_DOCUMENT_DUPLICATE, CollUtil.join(rejected, "、"));
+            }
+            for (Decision decision : decisions) {
+                decision.setChanged(true);
+                if (ObjUtil.notEqual(decision.result, AiKnowledgeDocumentImportResultEnum.REJECT.getValue())) {
+                    decision.setMessage("同批有重复文件被拒绝，整批未提交，请重新确认");
+                }
+            }
+            return new ImportResult(decisions, Collections.emptyList());
+        }
+        // 2.3 逐个文件核对结论与命中的文档：新出现重复、覆盖对象换了、重复已消失等，都需要重新确认
+        for (Decision decision : decisions) {
+            ImportItem item = decision.getItem();
+            if (item.getExpectedResult() != null && (ObjUtil.notEqual(item.getExpectedResult(), decision.result)
+                    || ObjUtil.notEqual(item.getExpectedMatchedDocumentId(), decision.matchedDocumentId))) {
+                decision.setChanged(true).setMessage("判重结果已变化，该文件未导入，请重新确认：" + decision.message);
+            }
         }
 
-        // 2. 文档记录入库
+        // 3. 文档记录入库
         List<AiKnowledgeDocumentDO> documents = new ArrayList<>();
         for (Decision decision : decisions) {
             if (isImportDecision(decision)) {
-                documents.add(buildDocument(knowledge.getId(), rule, decision));
+                documents.add(buildDocument(knowledgeId, rule, decision));
             }
         }
         if (CollUtil.isNotEmpty(documents)) {
@@ -181,11 +224,11 @@ public class AiKnowledgeDocumentServiceImpl implements AiKnowledgeDocumentServic
     }
 
     /**
-     * 判重结论是否需要入库：正常导入、覆盖旧文档
+     * 判重结论是否需要入库：正常导入、覆盖旧文档，且没有被标记为已变化
      */
     private static boolean isImportDecision(Decision decision) {
-        return ObjectUtils.equalsAny(decision.getResult(), AiKnowledgeDocumentImportResultEnum.IMPORT.getValue(),
-                AiKnowledgeDocumentImportResultEnum.OVERWRITE.getValue());
+        return !decision.isChanged() && ObjectUtils.equalsAny(decision.getResult(),
+                AiKnowledgeDocumentImportResultEnum.IMPORT.getValue(), AiKnowledgeDocumentImportResultEnum.OVERWRITE.getValue());
     }
 
     /**
@@ -448,7 +491,7 @@ public class AiKnowledgeDocumentServiceImpl implements AiKnowledgeDocumentServic
     private void deleteDocument(AiKnowledgeDocumentDO document) {
         // 1. 分段（含向量、全文索引、图片关联）
         knowledgeChunkService.deleteKnowledgeChunkByDocumentId(document.getId());
-        // 2. 图片及其文件
+        // 2. 图片记录
         knowledgeDocumentImageService.deleteKnowledgeDocumentImageByDocumentId(document.getId());
         // 3. 文档
         documentMapper.deleteById(document.getId());
@@ -664,6 +707,16 @@ public class AiKnowledgeDocumentServiceImpl implements AiKnowledgeDocumentServic
          * 预解析失败的原因
          */
         private String parseError;
+        /**
+         * 导入预览时的结论，可空；为空时提交不核对该文件
+         *
+         * 枚举 {@link AiKnowledgeDocumentImportResultEnum}
+         */
+        private Integer expectedResult;
+        /**
+         * 导入预览时命中的已有文档编号，可空
+         */
+        private Long expectedMatchedDocumentId;
 
     }
 
@@ -688,6 +741,7 @@ public class AiKnowledgeDocumentServiceImpl implements AiKnowledgeDocumentServic
      * 判重结论：一个文件导入、跳过、覆盖还是拒绝
      */
     @Data
+    @Accessors(chain = true)
     static class Decision {
 
         /**
@@ -730,6 +784,10 @@ public class AiKnowledgeDocumentServiceImpl implements AiKnowledgeDocumentServic
          * 给用户的说明
          */
         private String message;
+        /**
+         * 是否与导入预览时的预期不一致：true 时不入库，由提交方重新预览确认
+         */
+        private boolean changed;
 
     }
 

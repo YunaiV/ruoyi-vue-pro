@@ -17,7 +17,7 @@ import java.util.List;
 public interface AiKnowledgeDocumentImageService {
 
     /**
-     * 保存文档的图片：先清理该文档旧图及其文件，再按部署上限（image.max-count、image.max-bytes）裁剪后上传并入库
+     * 保存文档的图片：先删除该文档的旧图片记录，再按部署上限（image.max-count、image.max-bytes）裁剪后上传并入库
      *
      * 超出张数或大小的图片不保存（解析层已先裁剪并把跳过张数写入 parseSnapshot，这里再兜底一次）。
      * parseConfig.imageExtractEnabled 为 false 时只清理旧图，不保存。
@@ -58,14 +58,14 @@ public interface AiKnowledgeDocumentImageService {
     void clearKnowledgeDocumentImageChunkIdByChunkIds(Collection<Long> chunkIds);
 
     /**
-     * 删除文档下全部图片及其文件
+     * 删除文档下全部图片记录
      *
      * @param documentId 文档编号
      */
     void deleteKnowledgeDocumentImageByDocumentId(Long documentId);
 
     /**
-     * 删除知识库下全部图片及其文件
+     * 删除知识库下全部图片记录
      *
      * @param knowledgeId 知识库编号
      */

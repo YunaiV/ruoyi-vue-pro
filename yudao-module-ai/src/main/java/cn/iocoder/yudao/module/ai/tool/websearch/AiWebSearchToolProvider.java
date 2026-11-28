@@ -20,7 +20,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
-// TODO @AI：非这个类，只是说下；是不是还有个 web fetch provider？
 /**
  * 联网搜索工具提供者：Agent 开启联网搜索，且本轮输入框的联网按钮打开时，提供 web_search
  *
@@ -93,7 +92,15 @@ public class AiWebSearchToolProvider implements AiToolProvider {
         return webSearchClient != null;
     }
 
-    // TODO @AI：方法注释；
+    /**
+     * 执行联网搜索：搜索 → 登记网页引用 → 组装返回给模型的文本
+     *
+     * 只返回搜索结果的标题、链接与摘要，不抓取网页正文；单条摘要超过 {@link #PAGE_CONTENT_MAX_LENGTH} 时截断
+     *
+     * @param context 工具上下文，用于登记网页引用
+     * @param query   搜索关键词
+     * @return 返回给模型的文本；关键词为空、没有结果时返回提示语
+     */
     String search(AiToolContext context, String query) {
         // 1. 搜索
         if (StrUtil.isBlank(query)) {
@@ -112,7 +119,6 @@ public class AiWebSearchToolProvider implements AiToolProvider {
         StringBuilder result = new StringBuilder(RESULT_NOTICE).append("\n\n来源：\n");
         for (AiWebSearchResponse.WebPage page : response.getLists()) {
             // 每条：- [标题](地址) — 摘要；没有标题时用地址
-            // TODO @AI：这里对齐了 dsh 的 websearch 没？
             String title = StrUtil.blankToDefault(page.getTitle(), StrUtil.nullToEmpty(page.getUrl()));
             String content = StrUtil.maxLength(StrUtil.blankToDefault(page.getSummary(), page.getSnippet()), PAGE_CONTENT_MAX_LENGTH);
             result.append("- [").append(title).append("](").append(StrUtil.nullToEmpty(page.getUrl())).append(")");

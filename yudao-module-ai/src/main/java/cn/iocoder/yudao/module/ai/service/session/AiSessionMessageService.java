@@ -12,7 +12,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
-// TODO @AI：要不要像别的 service 有分块？
+// TODO DONE @AI：要不要像别的 service 有分块？（已按「我的 / 查询 / 内部」分块）
 /**
  * AI 会话消息 Service 接口
  *
@@ -20,70 +20,7 @@ import java.util.Map;
  */
 public interface AiSessionMessageService {
 
-    /**
-     * 获得会话的消息列表，按编号升序
-     *
-     * @param sessionId 会话编号
-     * @return 消息列表
-     */
-    List<AiSessionMessageDO> getSessionMessageListBySessionId(Long sessionId);
-
-    /**
-     * 获得会话的消息数
-     *
-     * @param sessionIds 会话编号集合
-     * @return 会话编号 => 消息数
-     */
-    Map<Long, Long> getSessionMessageCountMap(Collection<Long> sessionIds);
-
-    /**
-     * 获得会话消息分页，按编号倒序取最新页，页内按时间正序
-     *
-     * @param pageReqVO 分页查询
-     * @return 消息分页
-     */
-    PageResult<AiSessionMessageDO> getSessionMessagePage(AiSessionMessagePageReqVO pageReqVO);
-
-    /**
-     * 获得会话中指定消息之前最近的若干条消息，按编号倒序
-     *
-     * @param sessionId 会话编号
-     * @param id             消息编号（不含）
-     * @param limit          数量上限
-     * @return 消息列表
-     */
-    List<AiSessionMessageDO> getSessionMessageListBySessionIdAndIdLessThan(Long sessionId, Long id, Integer limit);
-
-    /**
-     * 获得会话中生成中的助手消息编号列表
-     *
-     * @param sessionId 会话编号
-     * @return 消息编号列表
-     */
-    List<Long> getGeneratingAssistantMessageIdList(Long sessionId);
-
-    /**
-     * 获得多个会话中，编号大于 id 的第一条指定状态的消息
-     *
-     * @param sessionIds 会话编号集合
-     * @param status     状态
-     * @param id         消息编号（不含）
-     * @return 消息
-     */
-    AiSessionMessageDO getFirstSessionMessageBySessionIdsAndStatusAndIdGt(Collection<Long> sessionIds, Integer status, Long id);
-
-    /**
-     * 获得多个会话中，编号在 (minId, maxId) 之间的指定状态消息，按编号升序
-     *
-     * @param sessionIds 会话编号集合
-     * @param status     状态
-     * @param minId      最小编号（不含）
-     * @param maxId      最大编号（不含），为空时不限
-     * @param limit      数量上限
-     * @return 消息列表
-     */
-    List<AiSessionMessageDO> getSessionMessageListBySessionIdsAndStatusAndIdBetween(Collection<Long> sessionIds, Integer status,
-                                                                                    Long minId, Long maxId, Integer limit);
+    // ========== 我的：发送、续传、停止 ==========
 
     /**
      * 发送消息（SSE 流式）：校验会话归属 → 落库用户消息与助手占位 → 投递生成任务 → 打开 SSE 连接
@@ -114,6 +51,8 @@ public interface AiSessionMessageService {
      */
     void stopSessionMessageMy(Long userId, Long sessionId);
 
+    // ========== 查询 ==========
+
     /**
      * 获得消息
      *
@@ -121,6 +60,98 @@ public interface AiSessionMessageService {
      * @return 消息
      */
     AiSessionMessageDO getSessionMessage(Long id);
+
+    /**
+     * 获得会话的消息列表，按编号升序
+     *
+     * @param sessionId 会话编号
+     * @return 消息列表
+     */
+    List<AiSessionMessageDO> getSessionMessageListBySessionId(Long sessionId);
+
+    /**
+     * 获得会话消息分页，按编号倒序取最新页，页内按时间正序
+     *
+     * @param pageReqVO 分页查询
+     * @return 消息分页
+     */
+    PageResult<AiSessionMessageDO> getSessionMessagePage(AiSessionMessagePageReqVO pageReqVO);
+
+    /**
+     * 获得会话的消息数
+     *
+     * @param sessionIds 会话编号集合
+     * @return 会话编号 => 消息数
+     */
+    Map<Long, Long> getSessionMessageCountMap(Collection<Long> sessionIds);
+
+    /**
+     * 构建消息响应：补全引用的知识库段落与文档名
+     *
+     * @param messages 消息列表
+     * @return 响应列表
+     */
+    List<AiSessionMessageRespVO> buildSessionMessageRespList(List<AiSessionMessageDO> messages);
+
+    // ========== 内部：生成 worker 使用 ==========
+
+    /**
+     * 获得会话中指定消息之前最近的若干条消息，按编号倒序
+     *
+     * @param sessionId 会话编号
+     * @param id             消息编号（不含）
+     * @param limit          数量上限
+     * @return 消息列表
+     */
+    List<AiSessionMessageDO> getSessionMessageListBySessionIdAndIdLessThan(Long sessionId, Long id, Integer limit);
+
+    /**
+     * 获得会话中生成中的助手消息编号列表
+     *
+     * @param sessionId 会话编号
+     * @return 消息编号列表
+     */
+    List<Long> getGeneratingAssistantMessageIdList(Long sessionId);
+
+    /**
+     * 更新消息（worker 回填助手消息）
+     *
+     * @param updateObj 更新对象
+     */
+    void updateSessionMessage(AiSessionMessageDO updateObj);
+
+    /**
+     * 把仍在生成中的助手消息标记为失败；已有终态（成功、失败、已停止）时不改动，避免覆盖 worker 已回填的结果
+     *
+     * @param id 助手消息编号
+     * @return 是否标记成功
+     */
+    boolean failGeneratingAssistantMessage(Long id);
+
+    // ========== 内部：长期记忆归档使用 ==========
+
+    /**
+     * 获得多个会话中，编号大于 id 的第一条指定状态的消息
+     *
+     * @param sessionIds 会话编号集合
+     * @param status     状态
+     * @param id         消息编号（不含）
+     * @return 消息
+     */
+    AiSessionMessageDO getFirstSessionMessageBySessionIdsAndStatusAndIdGt(Collection<Long> sessionIds, Integer status, Long id);
+
+    /**
+     * 获得多个会话中，编号在 (minId, maxId) 之间的指定状态消息，按编号升序
+     *
+     * @param sessionIds 会话编号集合
+     * @param status     状态
+     * @param minId      最小编号（不含）
+     * @param maxId      最大编号（不含），为空时不限
+     * @param limit      数量上限
+     * @return 消息列表
+     */
+    List<AiSessionMessageDO> getSessionMessageListBySessionIdsAndStatusAndIdBetween(Collection<Long> sessionIds, Integer status,
+                                                                                    Long minId, Long maxId, Integer limit);
 
     /**
      * 获得多个会话中指定状态的最大消息编号
@@ -131,20 +162,7 @@ public interface AiSessionMessageService {
      */
     Long getMaxSessionMessageId(Collection<Long> sessionIds, Integer status);
 
-    /**
-     * 构建消息响应：补全引用的知识库段落与文档名
-     *
-     * @param messages 消息列表
-     * @return 响应列表
-     */
-    List<AiSessionMessageRespVO> buildSessionMessageRespList(List<AiSessionMessageDO> messages);
-
-    /**
-     * 更新消息（worker 回填助手消息）
-     *
-     * @param updateObj 更新对象
-     */
-    void updateSessionMessage(AiSessionMessageDO updateObj);
+    // ========== 内部：会话删除使用 ==========
 
     /**
      * 取消会话下仍在生成的助手消息，用于删除会话前终止后台生成；单个会话取消失败只记录日志，不阻断删除

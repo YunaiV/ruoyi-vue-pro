@@ -38,7 +38,7 @@ import java.util.List;
  * 2. {@link #mergePrompt}：把记忆追加到系统指令，供对话注入
  * 3. {@link #generate}：以「历史记忆 + 最新对话」为输入，经模型按固定维度生成最新记忆
  *
- * 记忆的持久化由归档 {@link AiAgentMemoryArchiveService} 完成
+ * 记忆的持久化由归档 {@link AiAgentMemoryService#archiveMemory()} 完成
  *
  * @author 芋道源码
  */
@@ -166,10 +166,16 @@ public class AiMemoryTool {
         return AiCommonUtils.limitLength(AiCommonUtils.normalizeMemoryMarkdown(content, MEMORY_SECTIONS), limit);
     }
 
-    // TODO @AI：createRequestLog 类似这种，是不是都替换成异步的？！
+    // TODO DONE @AI：createRequestLog 类似这种，是不是都替换成异步的？！（已改为 createRequestLogAsync；会话生成的请求日志同样处理）
+    /**
+     * 异步记录请求日志：记忆生成已结束，日志失败（含线程池拒绝）只记录错误，不影响生成结果或原始异常
+     *
+     * 租户、用户取自请求日志的创建快照，独立于归档线程的上下文
+     */
+    // TODO @AI：异步后，            log.error("[createRequestLog][requestId({}) 记录请求日志失败]", requestLog.getRequestId(), e); 可以去掉了；
     private void createRequestLog(AiRequestLogCreateReqDTO requestLog) {
         try {
-            requestLogService.createRequestLog(requestLog);
+            requestLogService.createRequestLogAsync(requestLog);
         } catch (Exception e) {
             log.error("[createRequestLog][requestId({}) 记录请求日志失败]", requestLog.getRequestId(), e);
         }

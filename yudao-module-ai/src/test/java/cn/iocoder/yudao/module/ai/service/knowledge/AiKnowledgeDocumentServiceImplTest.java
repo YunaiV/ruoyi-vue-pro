@@ -411,6 +411,115 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         assertEquals(500, created.getChunkMaxTokens());
     }
 
+    // ========== 提交：核对导入预览的预期 ==========
+
+    /**
+     * 按导入预览的结果构造提交请求：带上预览时的去重设置、每个文件的结论与命中文档
+     */
+    private AiKnowledgeDocumentCreateListReqVO createListReqByPreview(String... namesAndUrls) {
+        List<AiKnowledgeDocumentImportPreviewRespVO> preview = documentService.previewKnowledgeDocumentImport(previewReq(namesAndUrls));
+        AiKnowledgeDocumentCreateListReqVO reqVO = createListReq(namesAndUrls);
+        reqVO.setExpectedDedupStrategy(preview.get(0).getDedupStrategy());
+        reqVO.setExpectedDedupAction(preview.get(0).getDedupAction());
+        for (int i = 0; i < preview.size(); i++) {
+            reqVO.getList().get(i).setExpectedResult(preview.get(i).getResult());
+            reqVO.getList().get(i).setExpectedMatchedDocumentId(preview.get(i).getMatchedDocumentId());
+        }
+        return reqVO;
+    }
+
+    @Test
+    public void testCreateList_expected_unchanged_importsAndOverwrites() {
+        dedup(AiKnowledgeDedupStrategyEnum.BY_CONTENT, AiKnowledgeDedupActionEnum.OVERWRITE);
+        AiKnowledgeDocumentDO old = insertDocument("old.txt", TEXT_A, 3);
+        AiKnowledgeDocumentCreateListReqVO reqVO = createListReqByPreview("new.txt", "https://x/a.txt", "ok.txt", "https://x/b.txt");
+
+        AiKnowledgeDocumentCreateListRespVO resp = documentService.createKnowledgeDocumentList(reqVO);
+
+        assertEquals(2, resp.getIds().size());
+        assertFalse(resp.getItems().get(0).getChanged());
+        assertFalse(resp.getItems().get(1).getChanged());
+        assertEquals(old.getId(), documentMapper.selectById(resp.getIds().get(0)).getReplaceDocumentId());
+    }
+
+    @Test
+    public void testCreateList_expected_newDuplicateAppears_onlyThatFileNotImported() {
+        dedup(AiKnowledgeDedupStrategyEnum.BY_CONTENT, AiKnowledgeDedupActionEnum.OVERWRITE);
+        // 预览时两个文件都没有重复
+        AiKnowledgeDocumentCreateListReqVO reqVO = createListReqByPreview("a.txt", "https://x/a.txt", "b.txt", "https://x/b.txt");
+        // 预览之后，库里新增了一份与 a.txt 内容相同的文档
+        AiKnowledgeDocumentDO appeared = insertDocument("appeared.txt", TEXT_A, 3);
+
+        AiKnowledgeDocumentCreateListRespVO resp = documentService.createKnowledgeDocumentList(reqVO);
+
+        // a.txt：结论由导入变为覆盖，不入库、不记录待替换、不触发处理
+        AiKnowledgeDocumentCreateListRespVO.Item changed = resp.getItems().get(0);
+        assertTrue(changed.getChanged());
+        assertNull(changed.getDocumentId());
+        assertEquals(AiKnowledgeDocumentImportResultEnum.OVERWRITE.getValue(), changed.getResult());
+        // b.txt：没有变化，正常导入
+        assertFalse(resp.getItems().get(1).getChanged());
+        assertEquals(List.of(resp.getItems().get(1).getDocumentId()), resp.getIds());
+        assertEquals(2L, documentMapper.selectCount());
+        assertNotNull(documentMapper.selectById(appeared.getId()));
+        verify(processService, times(1)).processKnowledgeDocumentAsync(any(), anyBoolean());
+
+        // 重新预览确认后，只提交变化的文件：按新的结论覆盖
+        AiKnowledgeDocumentCreateListRespVO retry = documentService.createKnowledgeDocumentList(
+                createListReqByPreview("a.txt", "https://x/a.txt"));
+        assertFalse(retry.getItems().get(0).getChanged());
+        assertEquals(appeared.getId(), documentMapper.selectById(retry.getIds().get(0)).getReplaceDocumentId());
+    }
+
+    @Test
+    public void testCreateList_expected_overwriteTargetChanged_notImported() {
+        dedup(AiKnowledgeDedupStrategyEnum.BY_CONTENT, AiKnowledgeDedupActionEnum.OVERWRITE);
+        AiKnowledgeDocumentDO targetA = insertDocument("target-a.txt", TEXT_A, 3);
+        AiKnowledgeDocumentCreateListReqVO reqVO = createListReqByPreview("new.txt", "https://x/a.txt");
+        assertEquals(targetA.getId(), reqVO.getList().get(0).getExpectedMatchedDocumentId());
+        // 预览之后，覆盖对象由 A 换成 B：结论仍是覆盖，但命中的文档变了
+        documentMapper.deleteById(targetA.getId());
+        AiKnowledgeDocumentDO targetB = insertDocument("target-b.txt", TEXT_A, 3);
+
+        AiKnowledgeDocumentCreateListRespVO resp = documentService.createKnowledgeDocumentList(reqVO);
+
+        assertTrue(resp.getItems().get(0).getChanged());
+        assertTrue(resp.getIds().isEmpty());
+        assertEquals(1L, documentMapper.selectCount());
+        assertNotNull(documentMapper.selectById(targetB.getId()));
+        verify(processService, never()).processKnowledgeDocumentAsync(any(), anyBoolean());
+    }
+
+    @Test
+    public void testCreateList_expected_dedupConfigChanged_wholeBatchNotImported() {
+        dedup(AiKnowledgeDedupStrategyEnum.BY_NAME, AiKnowledgeDedupActionEnum.SKIP);
+        AiKnowledgeDocumentCreateListReqVO reqVO = createListReqByPreview("a.txt", "https://x/a.txt", "b.txt", "https://x/b.txt");
+        // 预览之后，知识库的冲突动作被修改：每个文件的结论没变，也要重新确认
+        dedup(AiKnowledgeDedupStrategyEnum.BY_NAME, AiKnowledgeDedupActionEnum.OVERWRITE);
+
+        AiKnowledgeDocumentCreateListRespVO resp = documentService.createKnowledgeDocumentList(reqVO);
+
+        assertTrue(resp.getIds().isEmpty());
+        assertTrue(resp.getItems().stream().allMatch(AiKnowledgeDocumentCreateListRespVO.Item::getChanged));
+        assertEquals(0L, documentMapper.selectCount());
+        verify(processService, never()).processKnowledgeDocumentAsync(any(), anyBoolean());
+    }
+
+    @Test
+    public void testCreateList_expected_rejectAppears_returnsChangedInsteadOfError() {
+        dedup(AiKnowledgeDedupStrategyEnum.BY_CONTENT, AiKnowledgeDedupActionEnum.REJECT);
+        AiKnowledgeDocumentCreateListReqVO reqVO = createListReqByPreview("a.txt", "https://x/a.txt", "b.txt", "https://x/b.txt");
+        insertDocument("appeared.txt", TEXT_A, 3);
+
+        AiKnowledgeDocumentCreateListRespVO resp = documentService.createKnowledgeDocumentList(reqVO);
+
+        // 拒绝动作：整批不提交，全部交回重新确认
+        assertTrue(resp.getIds().isEmpty());
+        assertTrue(resp.getItems().stream().allMatch(AiKnowledgeDocumentCreateListRespVO.Item::getChanged));
+        assertEquals(AiKnowledgeDocumentImportResultEnum.REJECT.getValue(), resp.getItems().get(0).getResult());
+        assertEquals(1L, documentMapper.selectCount());
+    }
+
     // ========== 并发：判重加锁、提交后才触发异步 ==========
 
     @Test
