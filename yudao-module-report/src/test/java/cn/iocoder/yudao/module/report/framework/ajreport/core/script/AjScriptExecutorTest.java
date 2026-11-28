@@ -212,6 +212,36 @@ public class AjScriptExecutorTest {
     }
 
     @Test
+    public void testTransformJs_arrayPushedIntoRowByLengthLoop() {
+        // 准备参数：上游 I8Z72F 原帖脚本，按 data.length 遍历入参，给每行的 value 赋一个 push 出来的 JS 数组
+        List<JSONObject> data = rows("[{\"create_time\":\"2023-05-05\",\"sum_nums\":25}]");
+        String script = "function dataTransform(data){\n"
+                + "\tfor(var i = 0;i<data.length;i++){\n"
+                + "\t\t//自定义脚本内容\n"
+                + "\t\t//var obj = eval(data[i]);\n"
+                + "\t\tvar obj = data[i];\n"
+                + "\t\tvar arr = [];\n"
+                + "\t\tarr.push(1);\n"
+                + "\t\tarr.push(2);\n"
+                + "\t\tobj.value =  arr;\n"
+                + "\n"
+                + "\t}\n"
+                + "\treturn data;\n"
+                + "}";
+
+        // 调用
+        List<JSONObject> result = executor.transformJs(script, data);
+
+        // 断言：value 是数组 [1,2]，不是原帖的 {"0":1,"1":2}；其余字段不变
+        assertEquals(1, result.size());
+        JSONObject row = result.get(0);
+        assertEquals(JSONArray.class, row.get("value").getClass());
+        assertEquals("[1,2]", JsonUtils.toJsonString(row.get("value")));
+        assertEquals(JSON.parseObject("{\"create_time\":\"2023-05-05\",\"sum_nums\":25,\"value\":[1,2]}"),
+                JSON.parseObject(JsonUtils.toJsonString(row)));
+    }
+
+    @Test
     public void testTransformJs_blackListedClassesDenied() {
         // 调用，并断言异常：黑名单类（含字符串拼接的类名）无法访问
         // 同源 ClassFilter：Runtime、ProcessBuilder 不能访问；脚本文本里的类名也会被去掉
