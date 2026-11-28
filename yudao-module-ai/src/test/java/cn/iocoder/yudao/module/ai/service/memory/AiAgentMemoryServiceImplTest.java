@@ -10,7 +10,6 @@ import cn.iocoder.yudao.module.ai.dal.dataobject.memory.AiAgentMemoryDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.session.AiSessionDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.session.AiSessionMessageDO;
 import cn.iocoder.yudao.module.ai.dal.mysql.memory.AiAgentMemoryMapper;
-import cn.iocoder.yudao.module.ai.dal.redis.memory.AiMemoryLockRedisDAO;
 import cn.iocoder.yudao.module.ai.enums.session.AiSessionMessageStatusEnum;
 import cn.iocoder.yudao.module.ai.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai.service.agent.AiAgentService;
@@ -23,17 +22,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
-import org.redisson.api.RLock;
-import org.redisson.api.RedissonClient;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.function.Supplier;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
@@ -67,8 +62,6 @@ public class AiAgentMemoryServiceImplTest extends BaseDbUnitTest {
     @MockitoBean
     private AiSessionMessageService sessionMessageService;
     @MockitoBean
-    private AiMemoryLockRedisDAO memoryLockRedisDAO;
-    @MockitoBean
     private YudaoAiProperties aiProperties;
     @MockitoBean
     private AiMemoryTool memoryTool;
@@ -76,11 +69,7 @@ public class AiAgentMemoryServiceImplTest extends BaseDbUnitTest {
     private AiSessionStreamRuntime sessionStreamRuntime;
 
     @BeforeEach
-    @SuppressWarnings("unchecked")
     public void setUp() {
-        // 记忆写入锁直接执行回调
-        when(memoryLockRedisDAO.lockSnapshot(any(), any(), any())).thenAnswer(invocation ->
-                ((Supplier<Object>) invocation.getArgument(2)).get());
         YudaoAiProperties.Memory memory = new YudaoAiProperties.Memory();
         memory.setMaxLength(20);
         when(aiProperties.getMemory()).thenReturn(memory);
@@ -166,6 +155,21 @@ public class AiAgentMemoryServiceImplTest extends BaseDbUnitTest {
         assertEquals("", memory.getContent());
         assertEquals(30L, memory.getLastMessageId());
         verify(agentService).validateAgentUsable(AGENT_ID, USER_ID);
+    }
+
+    @Test
+    public void testClearMemoryMy_watermarkNotBackward() {
+        // 归档已把水位线推进到 50，晚于清空时读到的最新已完成消息（30）
+        memoryMapper.insert(AiAgentMemoryDO.builder().agentId(AGENT_ID).userId(USER_ID).content("旧").lastMessageId(50L).build());
+        when(sessionService.getSessionListByAgentIdAndUserId(AGENT_ID, USER_ID)).thenReturn(List.of(new AiSessionDO().setId(1L)));
+        when(sessionMessageService.getMaxSessionMessageId(eq(List.of(1L)),
+                eq(AiSessionMessageStatusEnum.SUCCESS.getStatus()))).thenReturn(30L);
+
+        memoryService.clearMemoryMy(USER_ID, AGENT_ID);
+        // 断言：正文清空，水位线不回退
+        AiAgentMemoryDO memory = memoryMapper.selectByAgentIdAndUserId(AGENT_ID, USER_ID);
+        assertEquals("", memory.getContent());
+        assertEquals(50L, memory.getLastMessageId());
     }
 
     @Test
@@ -297,8 +301,6 @@ public class AiAgentMemoryServiceImplTest extends BaseDbUnitTest {
         assertFalse(memoryService.createMemoryIfAgentExists(AiAgentMemoryDO.builder().agentId(1L)
                 .userId(100L).content("重复归档").lastMessageId(30L).build()));
         assertEquals(1, memoryMapper.selectCount(AiAgentMemoryDO::getAgentId, 1L));
-        // 校验与插入持有同一把记忆写入锁，和手动纠正互斥，避免重复创建
-        verify(memoryLockRedisDAO, times(3)).lockSnapshot(any(), any(), any());
     }
 
     @Test
@@ -345,7 +347,7 @@ public class AiAgentMemoryServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testUpdateMemoryIfUnchanged_caseOnlyEdited() {
-        // 归档读取后，人工只改了大小写（不区分大小写的排序规则下数据库比较相等）：锁内按 Java 精确比较，放弃写入
+        // 归档读取后，人工只改了大小写（不区分大小写的排序规则下数据库比较相等）：按 Java 精确比较，放弃写入
         AiAgentMemoryDO original = AiAgentMemoryDO.builder().agentId(1L).userId(100L)
                 .content("Prefers Vue").lastMessageId(10L).build();
         memoryMapper.insert(original);
@@ -355,40 +357,6 @@ public class AiAgentMemoryServiceImplTest extends BaseDbUnitTest {
         AiAgentMemoryDO memory = memoryMapper.selectById(original.getId());
         assertEquals("prefers vue", memory.getContent());
         assertEquals(10L, memory.getLastMessageId());
-        // 校验与写入持有该用户在 Agent 下的记忆写入锁，与用户编辑、清空、管理员修改互斥
-        verify(memoryLockRedisDAO).lockSnapshot(eq(1L), eq(100L), any());
-    }
-
-    @Test
-    public void testUpdateMemory_holdSnapshotLock() {
-        AiAgentMemoryDO memory = insertMemory(1L, 100L);
-
-        AiAgentMemoryUpdateReqVO reqVO = new AiAgentMemoryUpdateReqVO();
-        reqVO.setId(memory.getId());
-        reqVO.setContent("管理员修改");
-        memoryService.updateMemory(reqVO);
-        // 断言：管理员修改与归档写入持有同一把记忆写入锁
-        assertEquals("管理员修改", memoryMapper.selectById(memory.getId()).getContent());
-        verify(memoryLockRedisDAO).lockSnapshot(eq(1L), eq(100L), any());
-    }
-
-    @Test
-    @SuppressWarnings("unchecked")
-    public void testCreateMemoryIfAgentExists_committedBeforeUnlock() {
-        // mock 记忆写入锁：执行回调后、释放锁之前，新记忆已提交（没有未提交的事务），其他节点拿到锁时能读到
-        // 使用 doAnswer：when(...) 重新设置时会先调用 setUp 中的 stub，回调参数为 null
-        doAnswer(invocation -> {
-            Object result = ((Supplier<Object>) invocation.getArgument(2)).get();
-            assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
-            assertNotNull(memoryMapper.selectByAgentIdAndUserId(1L, 100L));
-            return result;
-        }).when(memoryLockRedisDAO).lockSnapshot(eq(1L), eq(100L), any());
-        when(agentService.getAgent(1L)).thenReturn(new AiAgentDO().setId(1L).setName("客服"));
-
-        assertTrue(memoryService.createMemoryIfAgentExists(AiAgentMemoryDO.builder().agentId(1L)
-                .userId(100L).content("用户偏好").lastMessageId(20L).build()));
-        assertEquals("用户偏好", memoryMapper.selectByAgentIdAndUserId(1L, 100L).getContent());
-        verify(agentService).getAgent(1L);
     }
 
     @Test
@@ -416,7 +384,7 @@ public class AiAgentMemoryServiceImplTest extends BaseDbUnitTest {
     // ========== 归档 ==========
 
     /**
-     * 归档的单元测试：不依赖数据库，Service 与记忆写入锁都使用 Mockito 的 mock、spy
+     * 归档的单元测试：不依赖数据库，Service 使用 Mockito 的 mock、spy
      */
     @Nested
     class ArchiveTest {
@@ -430,10 +398,6 @@ public class AiAgentMemoryServiceImplTest extends BaseDbUnitTest {
          */
         private AiAgentMemoryServiceImpl archiveService;
 
-        private AiMemoryLockRedisDAO archiveLockRedisDAO;
-        private RedissonClient redissonClient;
-        private RLock snapshotLock;
-
         private AiAgentMemoryMapper archiveMemoryMapper;
         private AiAgentService archiveAgentService;
         private AiSessionService archiveSessionService;
@@ -444,18 +408,12 @@ public class AiAgentMemoryServiceImplTest extends BaseDbUnitTest {
         @BeforeEach
         public void before() {
             // mock 依赖
-            redissonClient = mock(RedissonClient.class);
-            snapshotLock = mock(RLock.class);
             archiveMemoryMapper = mock(AiAgentMemoryMapper.class);
             archiveAgentService = mock(AiAgentService.class);
             archiveSessionService = mock(AiSessionService.class);
             archiveSessionMessageService = mock(AiSessionMessageService.class);
             archiveMemoryTool = mock(AiMemoryTool.class);
             archiveSessionStreamRuntime = mock(AiSessionStreamRuntime.class);
-            // mock 记忆写入锁
-            archiveLockRedisDAO = spy(new AiMemoryLockRedisDAO());
-            ReflectionTestUtils.setField(archiveLockRedisDAO, "redissonClient", redissonClient);
-            when(redissonClient.getLock("ai:memory:snapshot-lock:" + ARCHIVE_AGENT_ID + ":" + ARCHIVE_USER_ID)).thenReturn(snapshotLock);
             when(archiveSessionService.getSessionListByAgentIdAndUserId(ARCHIVE_AGENT_ID, ARCHIVE_USER_ID)).thenReturn(List.of(
                     new AiSessionDO().setId(10L), new AiSessionDO().setId(11L)));
             // 被测对象
@@ -466,7 +424,6 @@ public class AiAgentMemoryServiceImplTest extends BaseDbUnitTest {
             ReflectionTestUtils.setField(archiveService, "sessionMessageService", archiveSessionMessageService);
             ReflectionTestUtils.setField(archiveService, "memoryTool", archiveMemoryTool);
             ReflectionTestUtils.setField(archiveService, "sessionStreamRuntime", archiveSessionStreamRuntime);
-            ReflectionTestUtils.setField(archiveService, "memoryLockRedisDAO", archiveLockRedisDAO);
             ReflectionTestUtils.setField(archiveService, "aiProperties", new YudaoAiProperties());
         }
 
@@ -498,7 +455,6 @@ public class AiAgentMemoryServiceImplTest extends BaseDbUnitTest {
             when(archiveSessionService.getUserIdListByAgentId(ARCHIVE_AGENT_ID)).thenReturn(List.of(ARCHIVE_USER_ID, 200L));
             mockNewMessages(0L, null, List.of(buildMessage(12L)));
             when(archiveMemoryTool.generate(any(), any(), any(), anyList(), anyInt())).thenThrow(new IllegalStateException("模型超时"));
-            when(redissonClient.getLock("ai:memory:snapshot-lock:" + ARCHIVE_AGENT_ID + ":200")).thenReturn(snapshotLock);
 
             // 调用
             int count = archiveService.archiveMemory();
@@ -521,13 +477,12 @@ public class AiAgentMemoryServiceImplTest extends BaseDbUnitTest {
 
             // 调用，并断言
             assertTrue(archiveService.archiveMemory(buildAgent(), ARCHIVE_USER_ID, 2000));
-            // 断言：先收尾孤儿生成，再读取生成中消息之前的已完成消息，最后调用模型；读取、收尾、调用模型都不持有记忆写入锁
+            // 断言：先收尾孤儿生成，再读取生成中消息之前的已完成消息，最后调用模型
             InOrder inOrder = inOrder(archiveSessionStreamRuntime, archiveSessionMessageService, archiveMemoryTool);
             inOrder.verify(archiveSessionStreamRuntime).failStaleMessage(argThat(message -> Long.valueOf(20L).equals(message.getId())));
             inOrder.verify(archiveSessionMessageService).getSessionMessageListBySessionIdsAndStatusAndIdBetween(SESSION_IDS,
                     AiSessionMessageStatusEnum.SUCCESS.getStatus(), 11L, 20L, AiAgentMemoryServiceImpl.ARCHIVE_BATCH_SIZE);
             inOrder.verify(archiveMemoryTool).generate(any(), any(), any(), anyList(), anyInt());
-            verifyNoInteractions(snapshotLock);
         }
 
         @Test
@@ -539,7 +494,7 @@ public class AiAgentMemoryServiceImplTest extends BaseDbUnitTest {
 
             // 调用，并断言：异常抛出，不调用模型、不写入
             assertThrows(IllegalStateException.class, () -> archiveService.archiveMemory(buildAgent(), ARCHIVE_USER_ID, 2000));
-            verifyNoInteractions(archiveMemoryTool, snapshotLock);
+            verifyNoInteractions(archiveMemoryTool);
         }
 
         @Test

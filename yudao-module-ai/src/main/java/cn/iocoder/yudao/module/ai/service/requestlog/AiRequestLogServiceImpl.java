@@ -15,12 +15,14 @@ import cn.iocoder.yudao.module.ai.dal.dataobject.requestlog.AiRequestLogDO;
 import cn.iocoder.yudao.module.ai.dal.mysql.requestlog.AiRequestLogMapper;
 import cn.iocoder.yudao.module.ai.enums.requestlog.AiRequestLogBizTypeEnum;
 import cn.iocoder.yudao.module.ai.service.requestlog.dto.AiRequestLogCreateReqDTO;
+import cn.iocoder.yudao.module.ai.util.AiSanitizerUtils;
 import cn.iocoder.yudao.module.ai.util.AiUsageUtils;
 import cn.iocoder.yudao.module.ai.util.AiUsageUtils.UsageSnapshot;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.metadata.Usage;
 import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,10 +31,12 @@ import org.springframework.validation.annotation.Validated;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Function;
 
 /**
  * AI 请求日志 Service 实现类
@@ -68,12 +72,19 @@ public class AiRequestLogServiceImpl implements AiRequestLogService {
                 return;
             }
             try {
-                // 1. 用量：有效 usage 作为当前整体快照；合计 Token 由 createReqDTO 按输入、输出计算
+                // 1. 用量：有效 usage 作为「该次模型调用」的快照（同一次调用的流式 chunk 按响应编号覆盖），
+                // 多轮模型调用（如工具调用后继续生成）的输入、输出 Token 累加；合计 Token 由 createReqDTO 按输入、输出计算
                 Usage usage = response.getMetadata() != null ? response.getMetadata().getUsage() : null;
                 boolean usagePresent = AiUsageUtils.isUsagePresent(usage);
                 if (usagePresent) {
                     UsageSnapshot snapshot = AiUsageUtils.extractUsage(response, createReqDTO.getPlatform());
-                    createReqDTO.setInputTokens(snapshot.getInputTokens()).setOutputTokens(snapshot.getOutputTokens());
+                    String responseId = response.getMetadata().getId();
+                    if (StrUtil.isNotBlank(responseId)) {
+                        createReqDTO.setLastResponseId(responseId);
+                    }
+                    createReqDTO.getUsageSnapshots().put(StrUtil.nullToEmpty(createReqDTO.getLastResponseId()), snapshot);
+                    createReqDTO.setInputTokens(sumTokens(createReqDTO.getUsageSnapshots().values(), UsageSnapshot::getInputTokens))
+                            .setOutputTokens(sumTokens(createReqDTO.getUsageSnapshots().values(), UsageSnapshot::getOutputTokens));
                 }
 
                 // 2. 元数据
@@ -105,6 +116,17 @@ public class AiRequestLogServiceImpl implements AiRequestLogService {
     }
 
     @Override
+    @Async
+    public void createRequestLogAsync(AiRequestLogCreateReqDTO createReqDTO) {
+        // 结束时间在后台开始写入时记录，耗时可能包含线程池排队时间
+        try {
+            createRequestLog(createReqDTO);
+        } catch (Exception ex) {
+            log.error("[createRequestLogAsync][requestId({}) 记录请求日志失败]", createReqDTO.getRequestId(), ex);
+        }
+    }
+
+    @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW, rollbackFor = Exception.class)
     public void createRequestLog(AiRequestLogCreateReqDTO createReqDTO) {
         // 1. 设置结束时间，并生成日志：耗时、合计 Token 在保存时计算
@@ -120,6 +142,9 @@ public class AiRequestLogServiceImpl implements AiRequestLogService {
                     .setTotalTokens(createReqDTO.getTotalTokens()) // 只有 getter，BeanUtils 不会复制，需要手动设置
                     .setResponseMetadata(MapUtil.isEmpty(createReqDTO.getResponseMetadata()) ? null
                             : createReqDTO.getResponseMetadata()));
+            // 1.2 落库前统一脱敏：apiKey、Authorization、Bearer token、MCP headers / env 等秘密值不得明文落库
+            requestLog.setErrorMessage(AiSanitizerUtils.sanitizeText(requestLog.getErrorMessage()))
+                    .setResponseMetadata(AiSanitizerUtils.sanitizeMetadata(requestLog.getResponseMetadata()));
         }
         // 2.1 异步结束时没有登录上下文，使用请求开始时捕获的用户作为创建者、更新者
         String operator = StrUtil.toStringOrNull(createReqDTO.getUserId());
@@ -141,6 +166,20 @@ public class AiRequestLogServiceImpl implements AiRequestLogService {
     @Override
     public AiRequestLogStatisticsRespVO getRequestLogStatistics(AiRequestLogPageReqVO pageReqVO) {
         return requestLogMapper.selectStatistics(pageReqVO);
+    }
+
+    /**
+     * 累加各次模型调用的 Token：全部未知时为 null；存在已知值时，未知的调用按 0 计
+     */
+    private static Long sumTokens(Collection<UsageSnapshot> snapshots, Function<UsageSnapshot, Long> getter) {
+        Long sum = null;
+        for (UsageSnapshot snapshot : snapshots) {
+            Long value = getter.apply(snapshot);
+            if (value != null) {
+                sum = (sum == null ? 0L : sum) + value;
+            }
+        }
+        return sum;
     }
 
     /**

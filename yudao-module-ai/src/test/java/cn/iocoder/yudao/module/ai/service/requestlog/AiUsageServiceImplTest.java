@@ -54,8 +54,8 @@ public class AiUsageServiceImplTest extends BaseDbUnitTest {
      *
      * 会话侧：Agent 1 下用户 1 两个会话（第一天 2 条消息、第二天 1 条）、用户 2 一个会话（第二天 2 条）；
      * 已删除会话下的消息不计入；
-     * 请求侧：用户 1 两条成功（Agent 1，模型 7）、用户 2 一条失败（Agent 1，模型 8，用量未知）；
-     * 非对话业务类型、无 Agent 的请求不计入 Agent 维度
+     * 请求侧：用户 1 两条成功（Agent 1，模型 7，分属两个会话）、用户 2 一条失败（Agent 1，模型 8，用量未知）；
+     * 非对话业务类型、无 Agent 的请求不计入 Agent 维度；活跃用户、会话数按请求日志去重
      */
     private void mockData() {
         Long session11 = insertSession(1L, 1L);
@@ -70,10 +70,10 @@ public class AiUsageServiceImplTest extends BaseDbUnitTest {
         insertMessage(deletedSession, DAY_2, 7L);
         sessionMapper.deleteById(deletedSession);
 
-        insertLog(1L, 1L, 7L, DAY_1, 10L, 20L, 30L, AiRequestLogStatusEnum.SUCCESS, AiRequestLogBizTypeEnum.CHAT, 1000L);
-        insertLog(1L, 1L, 7L, DAY_2, 1L, 2L, 3L, AiRequestLogStatusEnum.SUCCESS, AiRequestLogBizTypeEnum.CHAT, 3000L);
-        insertLog(2L, 1L, 8L, DAY_2, null, null, null, AiRequestLogStatusEnum.FAIL, AiRequestLogBizTypeEnum.CHAT, 500L);
-        insertLog(2L, 1L, 8L, DAY_2, 5L, 5L, 10L, AiRequestLogStatusEnum.SUCCESS, AiRequestLogBizTypeEnum.MEMORY, 100L);
+        insertLog(1L, session11, 1L, 7L, DAY_1, 10L, 20L, 30L, AiRequestLogStatusEnum.SUCCESS, AiRequestLogBizTypeEnum.CHAT, 1000L);
+        insertLog(1L, session12, 1L, 7L, DAY_2, 1L, 2L, 3L, AiRequestLogStatusEnum.SUCCESS, AiRequestLogBizTypeEnum.CHAT, 3000L);
+        insertLog(2L, session21, 1L, 8L, DAY_2, null, null, null, AiRequestLogStatusEnum.FAIL, AiRequestLogBizTypeEnum.CHAT, 500L);
+        insertLog(2L, session21, 1L, 8L, DAY_2, 5L, 5L, 10L, AiRequestLogStatusEnum.SUCCESS, AiRequestLogBizTypeEnum.MEMORY, 100L);
     }
 
     @Test
@@ -84,7 +84,7 @@ public class AiUsageServiceImplTest extends BaseDbUnitTest {
         // 调用：不筛选
         AiUsageReqVO reqVO = new AiUsageReqVO();
         AiUsageSummaryRespVO summary = usageService.getUsageSummary(reqVO);
-        // 断言：会话侧
+        // 断言：活跃用户、会话数来自请求日志，消息数来自消息表
         assertEquals(2L, summary.getActiveUserCount());
         assertEquals(3L, summary.getSessionCount());
         assertEquals(5L, summary.getMessageCount());
@@ -114,11 +114,64 @@ public class AiUsageServiceImplTest extends BaseDbUnitTest {
         assertEquals(1L, summary.getRequestCount());
     }
 
+    /**
+     * 同一会话多次模型请求时会话、用户只计一次；没有模型请求的会话消息仍计入消息数
+     */
+    @Test
+    public void testGetUsage_logScope() {
+        // mock 数据：用户 1 的会话产生两次请求；用户 2 的会话只有消息、没有请求；非对话请求不计入
+        Long requestSession = insertSession(1L, 1L);
+        Long messageOnlySession = insertSession(1L, 2L);
+        insertMessage(requestSession, DAY_1, null);
+        insertMessage(requestSession, DAY_1.plusMinutes(1), 7L);
+        insertMessage(messageOnlySession, DAY_1, null);
+        insertMessage(messageOnlySession, DAY_1.plusMinutes(1), 7L);
+        insertLog(1L, requestSession, 1L, 7L, DAY_1, 1L, 1L, 2L, AiRequestLogStatusEnum.SUCCESS, AiRequestLogBizTypeEnum.CHAT, 100L);
+        insertLog(1L, requestSession, 1L, 7L, DAY_1.plusSeconds(10), 1L, 1L, 2L, AiRequestLogStatusEnum.SUCCESS, AiRequestLogBizTypeEnum.CHAT, 100L);
+        insertLog(3L, messageOnlySession, 1L, 7L, DAY_1, 1L, 1L, 2L, AiRequestLogStatusEnum.SUCCESS, AiRequestLogBizTypeEnum.MEMORY, 100L);
+
+        // 调用：汇总
+        AiUsageSummaryRespVO summary = usageService.getUsageSummary(new AiUsageReqVO());
+        assertEquals(1L, summary.getActiveUserCount());
+        assertEquals(1L, summary.getSessionCount());
+        assertEquals(4L, summary.getMessageCount());
+        assertEquals(2L, summary.getRequestCount());
+
+        // 调用：趋势
+        AiUsageReqVO reqVO = new AiUsageReqVO();
+        reqVO.setBeginTime(new LocalDateTime[]{LocalDateTime.of(2026, 11, 20, 0, 0, 0), LocalDateTime.of(2026, 11, 20, 23, 59, 59)});
+        List<AiUsageTrendRespVO> list = usageService.getUsageTrendList(reqVO);
+        assertEquals(1, list.size());
+        assertEquals(1L, list.get(0).getActiveUserCount());
+        assertEquals(1L, list.get(0).getSessionCount());
+        assertEquals(4L, list.get(0).getMessageCount());
+
+        // 调用：按用户明细，只有消息的用户仍出现在明细中
+        reqVO = new AiUsageReqVO();
+        reqVO.setDimension(AiUsageReqVO.DIMENSION_USER);
+        reqVO.setPageSize(PageParam.PAGE_SIZE_NONE);
+        PageResult<AiUsageDetailRespVO> page = usageService.getUsageDetailPage(reqVO);
+        assertEquals(2L, page.getTotal());
+        AiUsageDetailRespVO user1 = page.getList().get(0);
+        assertEquals(1L, user1.getUserId());
+        assertEquals(1L, user1.getSessionCount());
+        assertEquals(2L, user1.getMessageCount());
+        assertEquals(2L, user1.getRequestCount());
+        AiUsageDetailRespVO user2 = page.getList().get(1);
+        assertEquals(2L, user2.getUserId());
+        assertEquals(0L, user2.getSessionCount());
+        assertEquals(2L, user2.getMessageCount());
+        assertEquals(0L, user2.getRequestCount());
+        assertNotNull(user2.getLastUsedTime());
+    }
+
     @Test
     public void testGetUsageSummary_empty() {
         AiUsageSummaryRespVO summary = usageService.getUsageSummary(new AiUsageReqVO());
         assertEquals(0L, summary.getRequestCount());
         assertEquals(0L, summary.getMessageCount());
+        assertEquals(0L, summary.getActiveUserCount());
+        assertEquals(0L, summary.getSessionCount());
         assertEquals(0L, summary.getUnknownUsageCount());
         assertNull(summary.getTotalTokens());
         assertNull(summary.getAvgDuration());
@@ -251,11 +304,11 @@ public class AiUsageServiceImplTest extends BaseDbUnitTest {
         sessionMessageMapper.insert(message);
     }
 
-    private void insertLog(Long userId, Long agentId, Long modelId, LocalDateTime beginTime,
+    private void insertLog(Long userId, Long sessionId, Long agentId, Long modelId, LocalDateTime beginTime,
                            Long inputTokens, Long outputTokens, Long totalTokens, AiRequestLogStatusEnum status,
                            AiRequestLogBizTypeEnum bizType, Long duration) {
         requestLogMapper.insert(AiRequestLogDO.builder().requestId(String.valueOf(System.nanoTime()))
-                .userId(userId).agentId(agentId).modelId(modelId)
+                .userId(userId).sessionId(sessionId).agentId(agentId).modelId(modelId)
                 .bizType(bizType.getType()).status(status.getStatus())
                 .beginTime(beginTime).endTime(beginTime.plusSeconds(1)).duration(duration)
                 .inputTokens(inputTokens).outputTokens(outputTokens).totalTokens(totalTokens).build());

@@ -13,7 +13,6 @@ import cn.iocoder.yudao.module.ai.dal.dataobject.memory.AiAgentMemoryDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.session.AiSessionDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.session.AiSessionMessageDO;
 import cn.iocoder.yudao.module.ai.dal.mysql.memory.AiAgentMemoryMapper;
-import cn.iocoder.yudao.module.ai.dal.redis.memory.AiMemoryLockRedisDAO;
 import cn.iocoder.yudao.module.ai.enums.session.AiSessionMessageStatusEnum;
 import cn.iocoder.yudao.module.ai.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai.service.agent.AiAgentService;
@@ -48,7 +47,7 @@ import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.MEMORY_NOT_EXI
  * 3. 单次最多归档 {@link #ARCHIVE_BATCH_SIZE} 条，剩余的由下次执行继续
  * 4. 写入前校验：记忆被人工修改、删除，或 Agent 已删除时放弃本次结果
  * 5. 同一租户的归档不并发：由 Quartz 保证同一个 Job 不并发执行，这里不再加归档锁
- * 6. 记忆写入锁只用于记忆的写入：人工编辑、清空与归档写入互斥；读取消息、收尾、调用模型都不持有
+ * 6. 记忆的写入不加锁：归档按「编号 + 原水位线 + 原正文」条件更新，人工修改、清空、删除后放弃本次结果；清空的水位线只增不减
  *
  * @author 芋道源码
  */
@@ -83,9 +82,6 @@ public class AiAgentMemoryServiceImpl implements AiAgentMemoryService {
     private AiSessionStreamRuntime sessionStreamRuntime;
 
     @Resource
-    private AiMemoryLockRedisDAO memoryLockRedisDAO;
-
-    @Resource
     private YudaoAiProperties aiProperties;
 
     // ========== 管理后台 ==========
@@ -93,13 +89,11 @@ public class AiAgentMemoryServiceImpl implements AiAgentMemoryService {
     @Override
     public void updateMemory(AiAgentMemoryUpdateReqVO updateReqVO) {
         // 1. 校验存在、正文长度（与用户编辑同一上限，超长拒绝）
-        AiAgentMemoryDO memory = validateMemoryExists(updateReqVO.getId());
+        validateMemoryExists(updateReqVO.getId());
         String content = validateContentLength(updateReqVO.getContent());
 
         // 2. 更新正文；水位线不变，之后的归档写入前校验到正文变化时放弃
-        // 与用户编辑、归档写入持有同一把记忆写入锁：归档的正文校验与写入期间不会被管理员修改交错
-        AiAgentMemoryDO updateObj = BeanUtils.toBean(updateReqVO, AiAgentMemoryDO.class).setContent(content);
-        memoryLockRedisDAO.lockSnapshot(memory.getAgentId(), memory.getUserId(), () -> memoryMapper.updateById(updateObj));
+        memoryMapper.updateById(BeanUtils.toBean(updateReqVO, AiAgentMemoryDO.class).setContent(content));
     }
 
     @Override
@@ -150,18 +144,17 @@ public class AiAgentMemoryServiceImpl implements AiAgentMemoryService {
         // 1. 校验 Agent 可用，且开启了长期记忆
         validateMemoryAgent(userId, updateReqVO.getAgentId());
 
-        // 2. 规范化并校验长度：超长直接拒绝，不静默截断；与归档持有同一把记忆写入锁，避免与归档写入交错
+        // 2. 规范化并校验长度：超长直接拒绝，不静默截断
         String content = validateContentLength(updateReqVO.getContent());
-        memoryLockRedisDAO.lockSnapshot(updateReqVO.getAgentId(), userId, () -> {
-            AiAgentMemoryDO memory = memoryMapper.selectByAgentIdAndUserId(updateReqVO.getAgentId(), userId);
-            if (memory == null) {
-                memoryMapper.insert(AiAgentMemoryDO.builder().agentId(updateReqVO.getAgentId()).userId(userId)
-                        .content(content).lastMessageId(0L).build());
-            } else {
-                memoryMapper.updateById(new AiAgentMemoryDO().setId(memory.getId()).setContent(content));
-            }
-            return null;
-        });
+
+        // 3. 不存在则插入，存在则只更新正文；水位线不变，之后的归档写入前校验到正文变化时放弃
+        AiAgentMemoryDO memory = memoryMapper.selectByAgentIdAndUserId(updateReqVO.getAgentId(), userId);
+        if (memory == null) {
+            memoryMapper.insert(AiAgentMemoryDO.builder().agentId(updateReqVO.getAgentId()).userId(userId)
+                    .content(content).lastMessageId(0L).build());
+        } else {
+            memoryMapper.updateById(new AiAgentMemoryDO().setId(memory.getId()).setContent(content));
+        }
     }
 
     @Override
@@ -170,21 +163,19 @@ public class AiAgentMemoryServiceImpl implements AiAgentMemoryService {
         agentService.validateAgentUsable(agentId, userId);
 
         // 2. 水位线只推进到该用户在 Agent 下「当时最新的已完成（SUCCESS）消息」，不推进到生成中、失败的消息，
-        // 避免生成中的回复完成后被水位线跳过；持有记忆写入锁，避免与归档写入交错
-        memoryLockRedisDAO.lockSnapshot(agentId, userId, () -> {
-            Long lastMessageId = ObjUtil.defaultIfNull(sessionMessageService.getMaxSessionMessageId(convertList(
-                    sessionService.getSessionListByAgentIdAndUserId(agentId, userId), AiSessionDO::getId),
-                    AiSessionMessageStatusEnum.SUCCESS.getStatus()), 0L);
-            AiAgentMemoryDO memory = memoryMapper.selectByAgentIdAndUserId(agentId, userId);
-            if (memory == null) {
-                memoryMapper.insert(AiAgentMemoryDO.builder().agentId(agentId).userId(userId)
-                        .content("").lastMessageId(lastMessageId).build());
-            } else {
-                memoryMapper.updateById(new AiAgentMemoryDO().setId(memory.getId()).setContent("")
-                        .setLastMessageId(Math.max(lastMessageId, ObjUtil.defaultIfNull(memory.getLastMessageId(), 0L))));
-            }
-            return null;
-        });
+        // 避免生成中的回复完成后被水位线跳过
+        Long lastMessageId = ObjUtil.defaultIfNull(sessionMessageService.getMaxSessionMessageId(convertList(
+                sessionService.getSessionListByAgentIdAndUserId(agentId, userId), AiSessionDO::getId),
+                AiSessionMessageStatusEnum.SUCCESS.getStatus()), 0L);
+
+        // 3. 不存在则插入，存在则清空正文；水位线只增不减，归档已推进到更后时保留归档的水位线
+        AiAgentMemoryDO memory = memoryMapper.selectByAgentIdAndUserId(agentId, userId);
+        if (memory == null) {
+            memoryMapper.insert(AiAgentMemoryDO.builder().agentId(agentId).userId(userId)
+                    .content("").lastMessageId(lastMessageId).build());
+        } else {
+            memoryMapper.updateContentAndLastMessageIdMax(memory.getId(), "", lastMessageId);
+        }
     }
 
     private void validateMemoryAgent(Long userId, Long agentId) {
@@ -282,8 +273,6 @@ public class AiAgentMemoryServiceImpl implements AiAgentMemoryService {
 
     /**
      * 收尾水位线之后超时的孤儿生成，直到遇到仍在执行或未超时的生成
-     *
-     * 收尾需抢消息执行锁并读写结果流，不持有记忆写入锁
      */
     private void failStaleSessionMessageList(Long agentId, Long userId, Long lastMessageId) {
         // 1. 获得用户在 Agent 下的全部会话，无会话时不处理
@@ -327,24 +316,24 @@ public class AiAgentMemoryServiceImpl implements AiAgentMemoryService {
     /**
      * 创建归档的长期记忆；写入前校验，Agent 已删除，或同一用户已有未删除的记忆时不创建
      *
+     * 校验与插入之间不加锁：极少数情况下与人工首次写入同时插入，会产生重复记录，读取时取其中一条
+     *
      * @param memory 长期记忆
      * @return 是否创建成功
      */
     boolean createMemoryIfAgentExists(AiAgentMemoryDO memory) {
-        return memoryLockRedisDAO.lockSnapshot(memory.getAgentId(), memory.getUserId(), () -> {
-            // 1.1 校验 Agent 存在：已删除时放弃
-            if (agentService.getAgent(memory.getAgentId()) == null) {
-                return false;
-            }
-            // 1.2 校验该用户没有未删除的记忆
-            if (memoryMapper.selectByAgentIdAndUserId(memory.getAgentId(), memory.getUserId()) != null) {
-                return false;
-            }
+        // 1.1 校验 Agent 存在：已删除时放弃
+        if (agentService.getAgent(memory.getAgentId()) == null) {
+            return false;
+        }
+        // 1.2 校验该用户没有未删除的记忆
+        if (memoryMapper.selectByAgentIdAndUserId(memory.getAgentId(), memory.getUserId()) != null) {
+            return false;
+        }
 
-            // 2. 插入
-            memoryMapper.insert(memory);
-            return true;
-        });
+        // 2. 插入
+        memoryMapper.insert(memory);
+        return true;
     }
 
     /**
@@ -356,19 +345,15 @@ public class AiAgentMemoryServiceImpl implements AiAgentMemoryService {
      * @return 是否更新成功
      */
     boolean updateMemoryIfUnchanged(AiAgentMemoryDO old, String content, Long lastMessageId) {
-        // 持有与用户编辑、清空、管理员修改相同的记忆写入锁：校验与写入之间不会有正文修改，
-        // 正文以锁内的 Java 精确比较为准，不受数据库排序规则（忽略大小写、重音、末尾空格）影响
-        return memoryLockRedisDAO.lockSnapshot(old.getAgentId(), old.getUserId(), () -> {
-            // 1. 精确校验记忆未删除，且水位线与正文都未变化
-            AiAgentMemoryDO memory = memoryMapper.selectById(old.getId());
-            if (memory == null || ObjUtil.notEqual(memory.getLastMessageId(), old.getLastMessageId())
-                    || ObjUtil.notEqual(memory.getContent(), old.getContent())) {
-                return false;
-            }
+        // 1. 精确校验记忆未删除，且水位线与正文都未变化；正文按 Java 精确比较，不受数据库排序规则（忽略大小写、重音、末尾空格）影响
+        AiAgentMemoryDO memory = memoryMapper.selectById(old.getId());
+        if (memory == null || ObjUtil.notEqual(memory.getLastMessageId(), old.getLastMessageId())
+                || ObjUtil.notEqual(memory.getContent(), old.getContent())) {
+            return false;
+        }
 
-            // 2. 水位线与正文仍作为更新条件：校验之后被删除（逻辑删除）、其他节点的归档推进都会使影响行数为 0，放弃本次结果
-            return memoryMapper.updateContentAndLastMessageIdIfUnchanged(old, content, lastMessageId) > 0;
-        });
+        // 2. 水位线与正文仍作为更新条件：校验之后被人工修改、清空、删除（逻辑删除），或被其他节点的归档推进，都会使影响行数为 0，放弃本次结果
+        return memoryMapper.updateContentAndLastMessageIdIfUnchanged(old, content, lastMessageId) > 0;
     }
 
 }

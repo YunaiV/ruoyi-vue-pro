@@ -16,6 +16,7 @@ import java.util.function.Function;
 
 import static cn.hutool.core.date.DatePattern.NORM_DATETIME_PATTERN;
 
+// TODO @AI：这块看看，是不是改成 demo？（等 doc 里一起改。先不着急）
 /**
  * 工具：查询指定城市的天气信息
  *
