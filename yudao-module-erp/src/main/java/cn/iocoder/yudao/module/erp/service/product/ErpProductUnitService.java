@@ -1,8 +1,10 @@
 package cn.iocoder.yudao.module.erp.service.product;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.module.erp.controller.admin.product.vo.unit.ErpProductUnitImportExcelVO;
 import cn.iocoder.yudao.module.erp.controller.admin.product.vo.unit.ErpProductUnitPageReqVO;
 import cn.iocoder.yudao.module.erp.controller.admin.product.vo.unit.ErpProductUnitSaveReqVO;
+import cn.iocoder.yudao.module.erp.controller.admin.common.vo.ErpImportRespVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.product.ErpProductUnitDO;
 import jakarta.validation.Valid;
 
@@ -82,5 +84,22 @@ public interface ErpProductUnitService {
     default Map<Long, ErpProductUnitDO> getProductUnitMap(Collection<Long> ids) {
         return convertMap(getProductUnitList(ids), ErpProductUnitDO::getId);
     }
+
+    /**
+     * 根据名称获得产品单位
+     *
+     * @param name 单位名称
+     * @return 产品单位
+     */
+    ErpProductUnitDO getProductUnitByName(String name);
+
+    /**
+     * 导入产品单位
+     *
+     * @param list           Excel 数据
+     * @param updateSupport 是否支持更新已存在的单位
+     * @return 导入结果
+     */
+    ErpImportRespVO importProductUnitList(List<ErpProductUnitImportExcelVO> list, boolean updateSupport);
 
 }
