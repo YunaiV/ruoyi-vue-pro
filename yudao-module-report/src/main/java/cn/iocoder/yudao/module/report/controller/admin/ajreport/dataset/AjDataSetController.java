@@ -95,7 +95,7 @@ public class AjDataSetController {
     @PostMapping("/test")
     @Operation(summary = "测试预览 AJ 数据集", description = "请求里出现 JS/Groovy 转换或 JS 校验规则时另需 report:aj:data-set:script；"
             + "例外：带编号、有 report:aj:data-set:update 权限，且提交的脚本与库里一致时不需要")
-    @PreAuthorize("@ss.hasPermission('report:aj:data-set:query')")
+    @PreAuthorize("@ss.hasAnyPermissions('report:aj:data-set:create', 'report:aj:data-set:update')")
     public CommonResult<AjDataSetTestRespVO> testDataSet(@Valid @RequestBody AjDataSetTestReqVO testReqVO) {
         return success(dataSetService.testDataSet(testReqVO));
     }

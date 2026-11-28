@@ -16,6 +16,7 @@ import cn.iocoder.yudao.framework.security.core.LoginUser;
 import cn.iocoder.yudao.framework.security.core.service.SecurityFrameworkService;
 import cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.module.report.controller.admin.ajreport.dataset.AjDataSetController;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dataset.vo.*;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.dataset.AjDataSetDO;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.dataset.AjDataSetParamDO;
@@ -67,8 +68,11 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.expression.spel.standard.SpelExpressionParser;
+import org.springframework.expression.spel.support.StandardEvaluationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.NestedTestConfiguration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -1498,8 +1502,9 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         // 4. 编号不存在
         AjDataSetTestReqVO notExists = testReqFrom(scriptReq("tp1")).setId(9999L);
         assertServiceException(() -> dataSetService.testDataSet(notExists), AJ_DATA_SET_NOT_EXISTS);
-        // 5. 只有查询权限（没有修改权限）：即使脚本未改动也拒绝
-        grantScriptPermission(false);
+        // 5. 只有新增权限（没有修改、脚本权限）：即使脚本未改动也拒绝
+        when(securityFrameworkService.hasPermission(anyString())).thenAnswer(invocation ->
+                PermissionConstants.AJ_DATA_SET_CREATE.equals(invocation.getArgument(0)));
         assertServiceException(() -> dataSetService.testDataSet(unchanged), AJ_DATA_SET_SCRIPT_FORBIDDEN);
     }
 
@@ -3627,6 +3632,37 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         // 预览请求里的参数对象不应被调用方感知到副作用以外的改动：示例项被替换是源行为（verification 写回 dto）
     }
 
+    @Test
+    public void testTestDataSet_controllerPermission() throws NoSuchMethodException {
+        // 调用，并断言：测试预览只在新增、修改表单里请求，有新增或修改权限任一即可；只有查询、脚本权限时拒绝
+        assertTrue(hasControllerPermission("testDataSet", AjDataSetTestReqVO.class, PermissionConstants.AJ_DATA_SET_CREATE));
+        assertTrue(hasControllerPermission("testDataSet", AjDataSetTestReqVO.class, PermissionConstants.AJ_DATA_SET_UPDATE));
+        assertFalse(hasControllerPermission("testDataSet", AjDataSetTestReqVO.class, PermissionConstants.AJ_DATA_SET_QUERY));
+        assertFalse(hasControllerPermission("testDataSet", AjDataSetTestReqVO.class, PermissionConstants.AJ_DATA_SET_SCRIPT));
+        assertFalse(hasControllerPermission("testDataSet", AjDataSetTestReqVO.class));
+        // 调用，并断言：列表预览读取已保存的结果样例（详情接口），仍只需要查询权限
+        assertTrue(hasControllerPermission("getDataSet", Long.class, PermissionConstants.AJ_DATA_SET_QUERY));
+        assertFalse(hasControllerPermission("getDataSet", Long.class,
+                PermissionConstants.AJ_DATA_SET_CREATE, PermissionConstants.AJ_DATA_SET_UPDATE));
+    }
+
+    /**
+     * 按 Spring Security 的方式求值 {@link AjDataSetController} 接口上 @PreAuthorize 的表达式：@ss 只授予指定权限
+     */
+    private boolean hasControllerPermission(String methodName, Class<?> parameterType, String... permissions)
+            throws NoSuchMethodException {
+        Set<String> granted = new HashSet<>(Arrays.asList(permissions));
+        when(securityFrameworkService.hasPermission(anyString())).thenAnswer(invocation ->
+                granted.contains(invocation.<String>getArgument(0)));
+        when(securityFrameworkService.hasAnyPermissions(any(String[].class))).thenAnswer(invocation ->
+                Arrays.stream(invocation.getArguments()).anyMatch(granted::contains));
+        String expression = AjDataSetController.class.getMethod(methodName, parameterType)
+                .getAnnotation(PreAuthorize.class).value();
+        StandardEvaluationContext context = new StandardEvaluationContext();
+        context.setBeanResolver((evaluationContext, beanName) -> securityFrameworkService);
+        return Boolean.TRUE.equals(new SpelExpressionParser().parseExpression(expression).getValue(context, Boolean.class));
+    }
+
     @SuppressWarnings("unchecked")
     @Test
     public void testTestDataSet_httpType() {
@@ -4707,7 +4743,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
             // mock 数据
             useSource("mysql", "jdbc:mysql://h:3306/d");
             login(101L, "alice", "爱丽丝", "report_viewer");
-            grantPermissions(PermissionConstants.AJ_DATA_SET_QUERY);
+            grantPermissions(PermissionConstants.AJ_DATA_SET_UPDATE);
             AjDataSetTestReqVO reqVO = new AjDataSetTestReqVO();
             reqVO.setType("sql").setSourceCode("ds1").setQuery("select id from biz_order where owner_id = ${loginUserId}");
 
