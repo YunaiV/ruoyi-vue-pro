@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.report.framework.ureport2.core.util;
 
+import cn.hutool.core.util.StrUtil;
+
 /**
  * UReport2 模板名称的工具类
  *
@@ -14,6 +16,31 @@ package cn.iocoder.yudao.module.report.framework.ureport2.core.util;
  * @author 芋道源码
  */
 public class UReport2FileNameUtils {
+
+    /**
+     * 数据库存储的模板名称前缀，例如说 db:demo.ureport.xml
+     */
+    public static final String PREFIX = "db:";
+
+    /**
+     * 增加存储前缀
+     *
+     * @param name 模板名称，不包含存储前缀
+     * @return 包含存储前缀的模板名称
+     */
+    public static String addPrefix(String name) {
+        return PREFIX + name;
+    }
+
+    /**
+     * 移除存储前缀；不以前缀开头时，原样返回
+     *
+     * @param file 模板名称，可能包含存储前缀
+     * @return 不包含存储前缀的模板名称
+     */
+    public static String removePrefix(String file) {
+        return StrUtil.removePrefix(file, PREFIX);
+    }
 
     /**
      * 规范化模板名称：去掉尾部的 ASCII 空格

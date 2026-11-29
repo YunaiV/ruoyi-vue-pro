@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.report.framework.jmreport.config;
 
 import cn.iocoder.yudao.module.report.framework.jmreport.core.service.JmReportAiAssistantDisabledServiceImpl;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jeecg.modules.jmreport.ai.service.IJimuAiAssistantService;
 import org.springframework.beans.factory.annotation.AnnotatedBeanDefinition;
@@ -29,6 +30,7 @@ import java.util.List;
  * @author 芋道源码
  */
 @Slf4j
+@RequiredArgsConstructor
 public class JmReportAiAssistantRegistryPostProcessor implements BeanDefinitionRegistryPostProcessor {
 
     static final String DISABLED_BEAN_NAME = "jmReportAiAssistantDisabledService";
@@ -39,10 +41,6 @@ public class JmReportAiAssistantRegistryPostProcessor implements BeanDefinitionR
      * 积木内置 AI 是否可用，即 JimuAiAutoConfiguration 的 @ConditionalOnClass 是否满足
      */
     private final boolean jimuAiAvailable;
-
-    public JmReportAiAssistantRegistryPostProcessor(boolean jimuAiAvailable) {
-        this.jimuAiAvailable = jimuAiAvailable;
-    }
 
     public static boolean isJimuAiAvailable(ClassLoader classLoader) {
         return ClassUtils.isPresent("org.springframework.ai.chat.client.ChatClient", classLoader)

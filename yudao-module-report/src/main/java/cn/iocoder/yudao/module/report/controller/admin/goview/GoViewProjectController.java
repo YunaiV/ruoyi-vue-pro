@@ -3,16 +3,15 @@ package cn.iocoder.yudao.module.report.controller.admin.goview;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.report.controller.admin.goview.vo.project.GoViewProjectCreateReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.goview.vo.project.GoViewProjectRespVO;
 import cn.iocoder.yudao.module.report.controller.admin.goview.vo.project.GoViewProjectUpdateReqVO;
-import cn.iocoder.yudao.module.report.convert.goview.GoViewProjectConvert;
 import cn.iocoder.yudao.module.report.dal.dataobject.goview.GoViewProjectDO;
 import cn.iocoder.yudao.module.report.service.goview.GoViewProjectService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
@@ -62,7 +61,7 @@ public class GoViewProjectController {
     @PreAuthorize("@ss.hasPermission('report:go-view-project:query')")
     public CommonResult<GoViewProjectRespVO> getProject(@RequestParam("id") Long id) {
         GoViewProjectDO project = goViewProjectService.getProject(id);
-        return success(GoViewProjectConvert.INSTANCE.convert(project));
+        return success(BeanUtils.toBean(project, GoViewProjectRespVO.class));
     }
 
     @GetMapping("/my-page")
@@ -71,7 +70,7 @@ public class GoViewProjectController {
     public CommonResult<PageResult<GoViewProjectRespVO>> getMyProjectPage(@Valid PageParam pageVO) {
         PageResult<GoViewProjectDO> pageResult = goViewProjectService.getMyProjectPage(
                 pageVO, getLoginUserId());
-        return success(GoViewProjectConvert.INSTANCE.convertPage(pageResult));
+        return success(BeanUtils.toBean(pageResult, GoViewProjectRespVO.class));
     }
 
 }

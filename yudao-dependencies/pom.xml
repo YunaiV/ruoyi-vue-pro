@@ -38,6 +38,7 @@
         <kingbase.jdbc.version>9.0.1.jre7</kingbase.jdbc.version>
         <opengauss.jdbc.version>7.0.0-og</opengauss.jdbc.version>
         <taos.version>3.10.0</taos.version>
+        <sap.hana.jdbc.version>2.30.12</sap.hana.jdbc.version>
         <iotdb.version>2.0.8</iotdb.version>  <!-- TODO 特殊：暂不升级 2.0.10/2.0.11，其 TablePreparedStatement.execute 不设置 ResultSet，导致 Mapper 的 SELECT 为空、COUNT 为 null -->
         <!-- 消息队列 -->
         <rocketmq-spring.version>2.3.6</rocketmq-spring.version>
@@ -84,6 +85,7 @@
         <j2mod.version>3.4.0</j2mod.version>
         <yudao-milo.version>1.2.0-RC3-preview-20261123</yudao-milo.version>
         <rhino.version>1.9.2</rhino.version>
+        <nashorn.version>15.6</nashorn.version>
         <!-- 三方云服务相关 -->
         <awssdk.version>2.59.4</awssdk.version>
         <justauth.version>1.16.7</justauth.version>
@@ -359,6 +361,12 @@
                 <groupId>com.taosdata.jdbc</groupId>
                 <artifactId>taos-jdbcdriver</artifactId>
                 <version>${taos.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>com.sap.cloud.db.jdbc</groupId>
+                <artifactId>ngdbc</artifactId>
+                <version>${sap.hana.jdbc.version}</version>
             </dependency>
 
             <dependency>
@@ -734,6 +742,11 @@
                 <groupId>org.mozilla</groupId>
                 <artifactId>rhino</artifactId>
                 <version>${rhino.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.openjdk.nashorn</groupId>
+                <artifactId>nashorn-core</artifactId> <!-- AJ-Report 数据集的 JS 参数校验、JS 数据转换 -->
+                <version>${nashorn.version}</version>
             </dependency>
 
             <!-- 三方云服务相关 -->
