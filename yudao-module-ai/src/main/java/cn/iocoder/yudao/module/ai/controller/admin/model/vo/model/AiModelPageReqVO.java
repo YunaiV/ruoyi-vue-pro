@@ -17,4 +17,10 @@ public class AiModelPageReqVO extends PageParam {
     @Schema(description = "模型平台", example = "OPENAI")
     private String platform;
 
+    @Schema(description = "模型供应商编号", example = "1024")
+    private Long providerId;
+
+    @Schema(description = "模型类型", example = "1")
+    private Integer type;
+
 }

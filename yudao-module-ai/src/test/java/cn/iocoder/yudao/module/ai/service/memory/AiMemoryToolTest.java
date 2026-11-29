@@ -1,0 +1,190 @@
+package cn.iocoder.yudao.module.ai.service.memory;
+
+import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
+import cn.iocoder.yudao.module.ai.dal.dataobject.agent.AiAgentDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.memory.AiAgentMemoryDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.session.AiSessionMessageDO;
+import cn.iocoder.yudao.module.ai.enums.model.AiPlatformEnum;
+import cn.iocoder.yudao.module.ai.enums.requestlog.AiRequestLogBizTypeEnum;
+import cn.iocoder.yudao.module.ai.enums.requestlog.AiRequestLogStatusEnum;
+import cn.iocoder.yudao.module.ai.service.model.AiModelService;
+import cn.iocoder.yudao.module.ai.service.requestlog.AiRequestLogService;
+import cn.iocoder.yudao.module.ai.service.requestlog.dto.AiRequestLogCreateReqDTO;
+import cn.iocoder.yudao.module.ai.util.AiSessionUtils;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.messages.SystemMessage;
+import org.springframework.ai.chat.messages.UserMessage;
+import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.model.Generation;
+import org.springframework.ai.chat.prompt.ChatOptions;
+import org.springframework.ai.chat.prompt.Prompt;
+
+import java.util.List;
+
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.MODEL_TYPE_NOT_CHAT;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.*;
+
+/**
+ * {@link AiMemoryTool} 的单元测试
+ *
+ * @author 芋道源码
+ */
+public class AiMemoryToolTest extends BaseMockitoUnitTest {
+
+    @InjectMocks
+    private AiMemoryTool memoryTool;
+
+    @Mock
+    private AiAgentMemoryService memoryService;
+    @Mock
+    private AiModelService modelService;
+    @Mock
+    private AiRequestLogService requestLogService;
+    @Mock
+    private ChatModel chatModel;
+
+    @Test
+    public void testLoadMemory() {
+        // mock 方法
+        when(memoryService.getMemoryByAgentIdAndUserId(1L, 100L))
+                .thenReturn(AiAgentMemoryDO.builder().content("## 用户画像\n- 程序员").build());
+
+        // 调用，并断言
+        assertEquals("## 用户画像\n- 程序员", memoryTool.loadMemory(1L, 100L));
+        // 调用，并断言：编号为空时不查询
+        assertNull(memoryTool.loadMemory(null, 100L));
+        verify(memoryService, never()).getMemoryByAgentIdAndUserId(isNull(), any());
+    }
+
+    @Test
+    public void testMergePrompt() {
+        // 调用，并断言：按模板合入记忆
+        assertEquals("你是客服\n\n以下是该用户的历史长期记忆（Markdown），请在回答时结合这些信息；"
+                + "若与用户当前表述冲突，以当前表述为准：\n## 用户画像\n- 程序员",
+                memoryTool.mergePrompt("你是客服", "  ## 用户画像\n- 程序员 \n"));
+        // 调用，并断言：记忆为空时原样返回
+        assertEquals("你是客服", memoryTool.mergePrompt("你是客服", " "));
+        assertEquals("", memoryTool.mergePrompt(null, null));
+    }
+
+    @Test
+    public void testGenerate_modelNotChat() {
+        // mock 方法
+        when(modelService.validateChatModel(1L, 2L)).thenThrow(
+                cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception(MODEL_TYPE_NOT_CHAT));
+
+        // 调用，并断言异常
+        assertServiceException(() -> memoryTool.generate(buildAgent(), 100L, null, List.of(), 2000), MODEL_TYPE_NOT_CHAT);
+        verifyNoInteractions(requestLogService);
+    }
+
+    @Test
+    public void testGenerate_prompt() {
+        // mock 方法
+        mockChat("## 用户画像\n- 程序员");
+        // 准备参数：只取 text 分块，工具分块不进入归档
+        AiSessionMessageDO.Part toolPart = AiSessionMessageDO.Part.builder().type("tool").text("工具调用不应出现").build();
+        List<AiSessionMessageDO> messages = List.of(
+                new AiSessionMessageDO().setRole("user").setParts(AiSessionUtils.buildTextParts("我是程序员")),
+                new AiSessionMessageDO().setRole("assistant").setParts(List.of(toolPart,
+                        AiSessionUtils.buildTextParts("好的").get(0))));
+
+        // 调用
+        String memory = memoryTool.generate(buildAgent(), 100L, " 旧记忆 ", messages, 500);
+        // 断言
+        assertEquals("## 用户画像\n- 程序员", memory);
+        ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel).call(promptCaptor.capture());
+        List<org.springframework.ai.chat.messages.Message> instructions = promptCaptor.getValue().getInstructions();
+        assertEquals(2, instructions.size());
+        assertInstanceOf(SystemMessage.class, instructions.get(0));
+        assertInstanceOf(UserMessage.class, instructions.get(1));
+        assertTrue(instructions.get(0).getText().endsWith("总长度不超过 500 字。"));
+        assertEquals("【历史记忆】\n旧记忆\n\n【最新对话】\n用户：我是程序员\n助手：好的\n", instructions.get(1).getText());
+        // 断言：写一行长期记忆请求日志，成功
+        verify(requestLogService).createRequestLogAsync(argThatLog(AiRequestLogStatusEnum.SUCCESS));
+    }
+
+    @Test
+    public void testGenerate_normalizeSections() {
+        // mock 方法：标题与内容压成一行
+        mockChat("##用户画像-后端工程师##偏好习惯-简洁回答");
+
+        // 调用，并断言
+        assertEquals("## 用户画像\n- 后端工程师\n\n## 偏好习惯\n- 简洁回答",
+                memoryTool.generate(buildAgent(), 100L, null, List.of(), 2000));
+    }
+
+    @Test
+    public void testGenerate_defaultMaxLength() {
+        // mock 方法
+        mockChat("用户喜欢😀表情");
+
+        // 调用：未配置长度上限时使用默认值
+        String memory = memoryTool.generate(buildAgent(), 100L, null, List.of(), 0);
+        // 断言
+        assertEquals("用户喜欢😀表情", memory);
+        ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel).call(promptCaptor.capture());
+        assertTrue(promptCaptor.getValue().getInstructions().get(0).getText().endsWith("总长度不超过 2000 字。"));
+        // 调用，并断言：按长度上限截断，不拆开代理对
+        assertEquals("用户喜欢", memoryTool.generate(buildAgent(), 100L, null, List.of(), 5));
+    }
+
+    @Test
+    public void testGenerate_empty() {
+        // mock 方法
+        mockChat("  ");
+
+        // 调用，并断言：模型无输出时返回空，由调用方跳过写入
+        assertTrue(memoryTool.generate(buildAgent(), 100L, null, List.of(), 2000).isBlank());
+    }
+
+    @Test
+    public void testGenerate_modelFail() {
+        // mock 方法
+        mockChat("x");
+        when(chatModel.call(any(Prompt.class))).thenThrow(new IllegalStateException("模型超时"));
+
+        // 调用，并断言：异常抛出，请求日志记为失败
+        assertThrows(IllegalStateException.class, () -> memoryTool.generate(buildAgent(), 100L, null, List.of(), 2000));
+        verify(requestLogService).createRequestLogAsync(argThatLog(AiRequestLogStatusEnum.FAIL));
+    }
+
+    // ========== mock 方法 ==========
+
+    private void mockChat(String content) {
+        AiModelDO model = new AiModelDO().setId(2L).setProviderId(1L).setPlatform(AiPlatformEnum.OPENAI.getPlatform())
+                .setModel("gpt-4o").setType(1);
+        when(modelService.validateChatModel(1L, 2L)).thenReturn(model);
+        when(modelService.getChatModel(2L)).thenReturn(chatModel);
+        when(requestLogService.buildCreateReqDTO(any(), eq(100L), eq(AiRequestLogBizTypeEnum.MEMORY), eq(1L), eq(model)))
+                .thenReturn(new AiRequestLogCreateReqDTO());
+        lenient().when(chatModel.getOptions()).thenReturn(ChatOptions.builder().build());
+        lenient().when(chatModel.call(any(Prompt.class)))
+                .thenReturn(new ChatResponse(List.of(new Generation(new AssistantMessage(content)))));
+    }
+
+    private static AiRequestLogCreateReqDTO argThatLog(AiRequestLogStatusEnum status) {
+        return org.mockito.ArgumentMatchers.argThat(log -> status.getStatus().equals(log.getStatus())
+                && Long.valueOf(1L).equals(log.getAgentId()));
+    }
+
+    // ========== 测试数据 ==========
+
+    private static AiAgentDO buildAgent() {
+        return new AiAgentDO().setId(1L).setProviderId(1L).setModelId(2L);
+    }
+
+}

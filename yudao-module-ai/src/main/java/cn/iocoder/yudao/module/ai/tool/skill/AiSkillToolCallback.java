@@ -1,110 +1,74 @@
 package cn.iocoder.yudao.module.ai.tool.skill;
 
-import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
 import cn.iocoder.yudao.module.ai.dal.dataobject.skill.AiSkillDO;
 import cn.iocoder.yudao.module.ai.service.skill.AiSkillService;
-import lombok.Getter;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
 
-import java.util.Arrays;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 /**
- * 技能只读工具：read_skill 读取 SKILL.md，read_skill_file 读取技能内的文本文件
+ * 技能只读工具 read_skill(name, path?)：不传 path 读取 SKILL.md 与文件列表，传 path 读取技能内的文本文件
  *
- * 1. 每次读取都通过 {@link AiSkillService#readSkillFile(Long, String, String)} 重新校验角色绑定、技能启用、文件存在
+ * 1. 每次读取都通过 {@link AiSkillService#readSkillFile(Long, Long, String, String)} 按会话用户重新校验 Agent 绑定、技能可读、文件存在
  * 2. 只读：不物化到磁盘、不执行 scripts/ 下的内容
  *
  * @author 芋道源码
  */
 @Slf4j
+@RequiredArgsConstructor
 public class AiSkillToolCallback implements ToolCallback {
 
     /**
-     * 工具名：读取 SKILL.md
+     * 工具名
      */
-    public static final String NAME_READ_SKILL = "read_skill";
+    public static final String NAME = "read_skill";
     /**
-     * 工具名：读取技能内的文件
+     * 工具标题
      */
-    public static final String NAME_READ_SKILL_FILE = "read_skill_file";
+    public static final String TITLE = "读取技能";
 
     /**
      * 可用技能清单的最大长度
      */
     public static final int SKILL_PROMPT_MAX_LENGTH = 2000;
 
-    private static final String READ_SKILL_INPUT_SCHEMA = "{\n"
-            + "  \"type\": \"object\",\n"
-            + "  \"properties\": {\n"
-            + "    \"name\": { \"type\": \"string\", \"description\": \"技能名称，取自系统设定中的“可用技能”清单\" }\n"
-            + "  },\n"
-            + "  \"required\": [\"name\"]\n"
-            + "}";
-    private static final String READ_SKILL_FILE_INPUT_SCHEMA = "{\n"
-            + "  \"type\": \"object\",\n"
-            + "  \"properties\": {\n"
-            + "    \"name\": { \"type\": \"string\", \"description\": \"技能名称，取自系统设定中的“可用技能”清单\" },\n"
-            + "    \"path\": { \"type\": \"string\", \"description\": \"技能内文件的相对路径，例如 reference/guide.md\" }\n"
-            + "  },\n"
-            + "  \"required\": [\"name\", \"path\"]\n"
-            + "}";
+    private static final String INPUT_SCHEMA = """
+            {
+              "type": "object",
+              "properties": {
+                "name": { "type": "string", "description": "技能名称，取自系统设定中的“可用技能”清单" },
+                "path": { "type": "string", "description": "技能内文件的相对路径，例如 reference/guide.md；不传时读取 SKILL.md 与文件列表" }
+              },
+              "required": ["name"]
+            }""";
 
-    private final ToolDefinition toolDefinition;
+    private final ToolDefinition toolDefinition = ToolDefinition.builder().name(NAME)
+            .description("读取技能：不传 path 时返回 SKILL.md 正文与技能内的文件列表；传 path 时读取技能内的文本文件。"
+                    + "需要使用“可用技能”清单中的技能时，先调用本工具。")
+            .inputSchema(INPUT_SCHEMA).build();
+
     /**
-     * 角色编号
+     * Agent 编号
      */
-    private final Long roleId;
+    private final Long agentId;
     /**
-     * 租户编号：流式回调中没有租户上下文，按请求开始时的租户读取
+     * 会话发起用户编号：每次读取都按该用户复查技能可读范围
+     */
+    private final Long userId;
+    /**
+     * 租户编号：工具在模型线程中执行，没有租户上下文
      */
     private final Long tenantId;
-    /**
-     * 本次回复的可用技能，仅用于生成系统设定中的清单
-     */
-    @Getter
-    private final List<AiSkillDO> skills;
 
     private final AiSkillService skillService;
-
-    private AiSkillToolCallback(ToolDefinition toolDefinition, Long roleId, Long tenantId, List<AiSkillDO> skills,
-                                AiSkillService skillService) {
-        this.toolDefinition = toolDefinition;
-        this.roleId = roleId;
-        this.tenantId = tenantId;
-        this.skills = skills;
-        this.skillService = skillService;
-    }
-
-    /**
-     * 创建本次回复的技能工具：read_skill、read_skill_file
-     *
-     * @param roleId       角色编号
-     * @param tenantId     租户编号
-     * @param skills       角色绑定且启用的技能
-     * @param skillService 技能 Service
-     * @return 技能工具列表
-     */
-    public static List<ToolCallback> buildList(Long roleId, Long tenantId, List<AiSkillDO> skills,
-                                               AiSkillService skillService) {
-        ToolDefinition readSkill = ToolDefinition.builder().name(NAME_READ_SKILL)
-                .description("读取技能的 SKILL.md 正文与文件列表。需要使用“可用技能”清单中的技能时，先调用本工具。")
-                .inputSchema(READ_SKILL_INPUT_SCHEMA).build();
-        ToolDefinition readSkillFile = ToolDefinition.builder().name(NAME_READ_SKILL_FILE)
-                .description("读取技能内的文本文件，例如 SKILL.md 中提到的 reference/guide.md。path 为相对技能根目录的路径。")
-                .inputSchema(READ_SKILL_FILE_INPUT_SCHEMA).build();
-        return Arrays.asList(
-                new AiSkillToolCallback(readSkill, roleId, tenantId, skills, skillService),
-                new AiSkillToolCallback(readSkillFile, roleId, tenantId, skills, skillService));
-    }
 
     @Override
     public ToolDefinition getToolDefinition() {
@@ -121,20 +85,13 @@ public class AiSkillToolCallback implements ToolCallback {
         // 1. 解析参数
         Map<String, Object> args = JsonUtils.parseMap(toolInput);
         String name = args != null ? MapUtil.getStr(args, "name") : null;
-        String path = null;
-        if (NAME_READ_SKILL_FILE.equals(toolDefinition.name())) {
-            path = args != null ? MapUtil.getStr(args, "path") : null;
-            if (StrUtil.isBlank(path)) {
-                return "参数 path 不能为空，请传入技能内文件的相对路径，例如 reference/guide.md";
-            }
-        }
+        String path = args != null ? StrUtil.emptyToNull(StrUtil.trim(MapUtil.getStr(args, "path"))) : null;
 
-        // 2. 读取：按请求开始时的租户执行，每次都重新校验绑定、启用与文件
-        String finalPath = path;
+        // 2. 读取：按会话租户执行，每次都重新校验绑定、可用与文件
         try {
-            return TenantUtils.execute(tenantId, () -> skillService.readSkillFile(roleId, name, finalPath));
+            return TenantUtils.execute(tenantId, () -> skillService.readSkillFile(agentId, userId, name, path));
         } catch (Exception ex) {
-            log.error("[call][角色({}) 读取技能({}) 文件({}) 失败]", roleId, name, finalPath, ex);
+            log.error("[call][Agent({}) 读取技能({}) 文件({}) 失败]", agentId, name, path, ex);
             return "读取技能失败，请稍后重试";
         }
     }
@@ -142,52 +99,84 @@ public class AiSkillToolCallback implements ToolCallback {
     // ========== 可用技能清单 ==========
 
     /**
-     * 在系统设定末尾追加可用技能清单：仅名称与描述，合计不超过 {@link #SKILL_PROMPT_MAX_LENGTH} 字
-     *
-     * @param systemMessage 角色设定
-     * @param toolCallbacks 本次回复的工具列表；没有技能工具时，原样返回
-     * @return 系统设定
+     * 清单省略提示预留的字数
      */
-    public static String appendSkillPrompt(String systemMessage, List<ToolCallback> toolCallbacks) {
-        AiSkillToolCallback skillToolCallback = findSkillToolCallback(toolCallbacks);
-        if (skillToolCallback == null || CollUtil.isEmpty(skillToolCallback.getSkills())) {
-            return systemMessage;
-        }
-        String skillPrompt = buildSkillPrompt(skillToolCallback.getSkills());
-        return StrUtil.isBlank(systemMessage) ? skillPrompt : systemMessage + "\n\n" + skillPrompt;
-    }
+    private static final int OMITTED_NOTICE_RESERVE = 50;
 
     /**
-     * 是否包含技能工具
+     * 构建可用技能清单，合计不超过 {@link #SKILL_PROMPT_MAX_LENGTH} 字
      *
-     * @param toolCallbacks 工具列表
-     * @return 是否包含
+     * 先保证技能名称，再按剩余预算均摊给描述，描述过长的逐条裁短，避免少数长描述挤掉其他技能；
+     * 名称合计就超预算时，明确提示省略的数量
+     *
+     * @param skills       可用技能
+     * @param descriptions 模型说明，即 SKILL.md 头信息的 description，key 为技能编号；缺失时回退到技能简介
+     * @return 技能清单
      */
-    public static boolean contains(List<ToolCallback> toolCallbacks) {
-        return findSkillToolCallback(toolCallbacks) != null;
-    }
-
-    private static AiSkillToolCallback findSkillToolCallback(List<ToolCallback> toolCallbacks) {
-        return (AiSkillToolCallback) CollUtil.findOne(toolCallbacks, callback -> callback instanceof AiSkillToolCallback);
-    }
-
-    private static String buildSkillPrompt(List<AiSkillDO> skills) {
-        StringBuilder skillList = new StringBuilder();
-        int count = 0;
+    public static String buildSkillPrompt(List<AiSkillDO> skills, Map<Long, String> descriptions) {
+        // 1. 先放名称：全部放得下则不预留省略提示，否则预留后截断
+        int used = 0;
+        List<AiSkillDO> listed = new ArrayList<>();
         for (AiSkillDO skill : skills) {
-            String line = "- " + skill.getName() + "：" + StrUtil.nullToEmpty(skill.getDescription()) + "\n";
-            if (skillList.length() + line.length() > SKILL_PROMPT_MAX_LENGTH) {
+            int need = ("- " + skill.getName() + "\n").length();
+            if (used + need > SKILL_PROMPT_MAX_LENGTH) {
+                listed.clear();
+                used = 0;
                 break;
             }
-            skillList.append(line);
-            count++;
+            used += need;
+            listed.add(skill);
         }
-        if (count < skills.size()) {
-            skillList.append(StrUtil.format("- （清单长度受限，其余 {} 个技能未列出）\n", skills.size() - count));
+        int omitted = 0;
+        int budget = SKILL_PROMPT_MAX_LENGTH;
+        if (listed.size() < skills.size()) {
+            budget -= OMITTED_NOTICE_RESERVE;
+            for (AiSkillDO skill : skills) {
+                int need = ("- " + skill.getName() + "\n").length();
+                if (used + need > budget) {
+                    break;
+                }
+                used += need;
+                listed.add(skill);
+            }
+            omitted = skills.size() - listed.size();
+        }
+
+        // 2. 剩余预算按描述长度由短到长均摊：短描述全文保留，长描述分得余量
+        Map<Long, String> lines = new HashMap<>();
+        List<AiSkillDO> sorted = new ArrayList<>(listed);
+        sorted.sort(Comparator.comparingInt(skill -> descriptionOf(skill, descriptions).length()));
+        int remaining = budget - used;
+        for (int i = 0; i < sorted.size(); i++) {
+            AiSkillDO skill = sorted.get(i);
+            String description = descriptionOf(skill, descriptions);
+            int allowed = Math.min(description.length() + 1, remaining / (sorted.size() - i)); // 含“：”
+            String suffix = "";
+            if (!description.isEmpty() && allowed > 1) {
+                suffix = "：" + (description.length() + 1 <= allowed ? description
+                        : description.substring(0, Math.max(0, allowed - 2)) + "…");
+            }
+            remaining -= suffix.length();
+            lines.put(skill.getId(), "- " + skill.getName() + suffix + "\n");
+        }
+
+        // 3. 按原顺序输出
+        StringBuilder skillList = new StringBuilder();
+        for (AiSkillDO skill : listed) {
+            skillList.append(lines.get(skill.getId()));
+        }
+        if (omitted > 0) {
+            skillList.append(StrUtil.format("- （清单长度受限，其余 {} 个技能未列出）\n", omitted));
         }
         return "## 可用技能\n"
-                + "需要时先调用 read_skill 读取技能说明，再按说明调用 read_skill_file 读取所需文件，只读取必要的内容。\n"
+                + "需要时先调用 read_skill 读取技能说明，再按说明传入 path 读取所需文件，只读取必要的内容。\n"
                 + skillList;
+    }
+
+    private static String descriptionOf(AiSkillDO skill, Map<Long, String> descriptions) {
+        String description = descriptions != null ? descriptions.get(skill.getId()) : null;
+        return StrUtil.trim(StrUtil.replaceChars(StrUtil.blankToDefault(description, StrUtil.nullToEmpty(skill.getDescription())),
+                new char[]{'\r', '\n'}, " "));
     }
 
 }

@@ -216,11 +216,6 @@ public class Ai1SkillFileServiceImpl implements Ai1SkillFileService {
     }
 
     @Override
-    public Ai1SkillFileDO getSkillFile(Long id) {
-        return skillFileMapper.selectById(id);
-    }
-
-    @Override
     public List<Ai1SkillFileDO> getSkillFileListBySkillId(Long skillId) {
         return skillFileMapper.selectListBySkillId(skillId);
     }

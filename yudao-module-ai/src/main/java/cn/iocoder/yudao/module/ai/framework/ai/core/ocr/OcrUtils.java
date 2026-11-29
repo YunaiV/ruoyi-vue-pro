@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.exceptions.ExceptionUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
+import cn.iocoder.yudao.module.ai.util.AiSanitizerUtils;
 import com.fasterxml.jackson.databind.JsonNode;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
@@ -41,8 +42,6 @@ public final class OcrUtils {
      * 写进异常消息的厂商错误信息的最大长度
      */
     private static final int MAX_MESSAGE_LENGTH = 300;
-
-    private static final String REDACTED = "******";
 
     // ========== 图片 ==========
 
@@ -135,13 +134,8 @@ public final class OcrUtils {
         if (StrUtil.isBlank(message)) {
             return "";
         }
-        String result = message;
-        for (String secret : secrets) {
-            if (StrUtil.isNotEmpty(secret)) {
-                result = result.replace(secret, REDACTED);
-            }
-        }
-        return StrUtil.maxLength(StrUtil.trim(result.replaceAll("\\s+", " "), 0, Character::isWhitespace), MAX_MESSAGE_LENGTH);
+        // OCR 特有：压缩空白；已知密钥、通用凭证、长度复用通用脱敏
+        return AiSanitizerUtils.sanitizeMessage(message.replaceAll("\\s+", " "), MAX_MESSAGE_LENGTH, secrets);
     }
 
     /**

@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.ai.framework.ai.core.video;
 import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
+import cn.iocoder.yudao.module.ai.util.AiSanitizerUtils;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
@@ -29,20 +30,10 @@ public class AiVideoUtils {
      * 地址中的查询参数：服务商返回的视频地址带临时签名
      */
     private static final Pattern URL_QUERY_PATTERN = Pattern.compile("(https?://[^\\s?#\"'<>]+)\\?[^\\s\"'<>]*");
-    private static final Pattern BEARER_PATTERN = Pattern.compile("(?i)bearer\\s+[^\\s\"',;]+");
     /**
      * 火山引擎签名：Credential=AK/..., Signature=...
      */
     private static final Pattern CREDENTIAL_PATTERN = Pattern.compile("(?i)(credential|signature)=[^\\s\"',;]+");
-    /**
-     * Google OAuth 访问令牌
-     */
-    private static final Pattern GOOGLE_TOKEN_PATTERN = Pattern.compile("ya29\\.[A-Za-z0-9_\\-.]+");
-    private static final Pattern CONTROL_PATTERN = Pattern.compile("[\\p{Cntrl}]+");
-    /**
-     * data URL 中的 base64 内容：错误信息里可能回显素材，截断
-     */
-    private static final Pattern DATA_URL_PATTERN = Pattern.compile("data:[^;,\\s\"]*;base64,[A-Za-z0-9+/=]{16,}");
 
     private AiVideoUtils() {
     }
@@ -213,21 +204,10 @@ public class AiVideoUtils {
         if (StrUtil.isBlank(text)) {
             return "";
         }
-        String result = text;
-        if (secrets != null) {
-            for (String secret : secrets) {
-                if (StrUtil.isNotBlank(secret)) {
-                    result = result.replace(secret, "***");
-                }
-            }
-        }
-        result = DATA_URL_PATTERN.matcher(result).replaceAll("data:***");
-        result = URL_QUERY_PATTERN.matcher(result).replaceAll("$1?***");
-        result = BEARER_PATTERN.matcher(result).replaceAll("Bearer ***");
+        // 视频特有：地址查询参数（临时签名）、火山引擎签名；其余（已知凭证、Bearer、Google 令牌、data URL、控制字符、长度）复用通用脱敏
+        String result = URL_QUERY_PATTERN.matcher(text).replaceAll("$1?***");
         result = CREDENTIAL_PATTERN.matcher(result).replaceAll("$1=***");
-        result = GOOGLE_TOKEN_PATTERN.matcher(result).replaceAll("ya29.***");
-        result = CONTROL_PATTERN.matcher(result).replaceAll(" ").trim();
-        return StrUtil.maxLength(result, MAX_ERROR_LENGTH);
+        return AiSanitizerUtils.sanitizeMessage(result, MAX_ERROR_LENGTH, secrets);
     }
 
     /**

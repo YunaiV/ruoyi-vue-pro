@@ -69,14 +69,6 @@ public interface Ai1SkillFileService {
     void deleteSkillFileListBySkillIds(Collection<Long> skillIds);
 
     /**
-     * 获得节点
-     *
-     * @param id 编号
-     * @return 节点
-     */
-    Ai1SkillFileDO getSkillFile(Long id);
-
-    /**
      * 获得 SKILL 下的全部节点，目录优先、按排序号升序
      *
      * @param skillId SKILL 编号

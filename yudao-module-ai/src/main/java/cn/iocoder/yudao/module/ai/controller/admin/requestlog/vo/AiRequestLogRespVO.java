@@ -29,6 +29,12 @@ public class AiRequestLogRespVO {
     @Schema(description = "业务编号", example = "2048")
     private Long bizId;
 
+    @Schema(description = "Agent 编号，非 Session 请求为空", example = "1")
+    private Long agentId;
+
+    @Schema(description = "会话编号，非 Session 请求为空", example = "1024")
+    private Long sessionId;
+
     @Schema(description = "平台", example = "ALIBABA")
     private String platform;
 

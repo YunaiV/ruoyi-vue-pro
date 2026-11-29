@@ -34,12 +34,27 @@ public interface AiRequestLogService {
      * 根据模型响应（同步结果或流式 chunk），设置创建快照的用量与响应元数据；只修改内存中的快照，不写数据库
      *
      * null / EmptyUsage 不覆盖已有用量；有效用量整体替换，不逐块累加；解析失败不影响生成。
+     * 缓存读取 Token 只在每一轮模型调用的输入、输出与缓存读取都已知时才累加，否则为 null。
      * 请求日志创建后，不再设置
      *
      * @param createReqDTO 请求日志的创建快照
      * @param response     模型响应
      */
-    void setCreateReqDTO(AiRequestLogCreateReqDTO createReqDTO, ChatResponse response);
+    default void setCreateReqDTO(AiRequestLogCreateReqDTO createReqDTO, ChatResponse response) {
+        setCreateReqDTO(createReqDTO, response, null);
+    }
+
+    /**
+     * 按模型调用轮次，设置创建快照的用量与响应元数据，规则同 {@link #setCreateReqDTO(AiRequestLogCreateReqDTO, ChatResponse)}
+     *
+     * 由 {@link cn.iocoder.yudao.module.ai.service.requestlog.advisor.AiRequestLogAdvisor} 在每一次模型调用的原生响应上调用，
+     * 同一轮的流式 chunk 使用同一个轮次键。ChatClient 工具调用时对调用方返回的响应会被改写为各轮累计用量并丢失原生用量，不能用于采集
+     *
+     * @param createReqDTO 请求日志的创建快照
+     * @param response     模型响应；为空时只登记该轮次（轮次开始时调用，使没有用量就结束的轮次也会让缓存读取未知）
+     * @param roundKey     模型调用轮次键；为空时按模型响应编号区分轮次
+     */
+    void setCreateReqDTO(AiRequestLogCreateReqDTO createReqDTO, ChatResponse response, String roundKey);
 
     /**
      * 创建请求日志
@@ -49,6 +64,15 @@ public interface AiRequestLogService {
      * @param createReqDTO 请求日志的创建快照，调用方需设置状态、错误信息
      */
     void createRequestLog(AiRequestLogCreateReqDTO createReqDTO);
+
+    /**
+     * 异步创建请求日志：后台线程写入，失败时只记录错误日志、不抛出；用于业务主流程已结束、计量失败不应影响结果的场景
+     *
+     * 注意：线程池拒绝任务时，{@link org.springframework.core.task.TaskRejectedException} 在调用线程抛出，调用方需自行捕获
+     *
+     * @param createReqDTO 请求日志的创建快照，调用方需设置状态、错误信息；提交后不再修改
+     */
+    void createRequestLogAsync(AiRequestLogCreateReqDTO createReqDTO);
 
     /**
      * 获得请求日志

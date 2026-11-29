@@ -3,7 +3,6 @@ package cn.iocoder.yudao.module.ai1.harness.skill;
 import cn.hutool.core.io.FileUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
-import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.Ai1AgentDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.skill.Ai1SkillDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.skill.Ai1SkillFileDO;
 import cn.iocoder.yudao.module.ai1.enums.skill.Ai1SkillFileTypeEnum;
@@ -81,7 +80,7 @@ public class Ai1SkillToolFactoryTest extends BaseMockitoUnitTest {
         // mock skillService 和 skillFileService 的方法
         mockSkill(CommonStatusEnum.ENABLE.getStatus(), LocalDateTime.of(2026, 10, 1, 10, 0));
         mockSkillFiles("echo v1");
-        Ai1AgentDO agent = buildAgent();
+        TestAgent agent = buildAgent();
 
         // 调用
         buildTools(agent);
@@ -108,7 +107,7 @@ public class Ai1SkillToolFactoryTest extends BaseMockitoUnitTest {
         // mock skillService 和 skillFileService 的方法
         mockSkill(CommonStatusEnum.ENABLE.getStatus(), LocalDateTime.of(2026, 10, 1, 10, 0));
         mockSkillFiles("echo hi");
-        Ai1AgentDO agent = buildAgent();
+        TestAgent agent = buildAgent();
         buildTools(agent);
 
         // mock 物化目录被删除
@@ -138,7 +137,7 @@ public class Ai1SkillToolFactoryTest extends BaseMockitoUnitTest {
     @Test
     public void testBuildTools_noSkill() {
         // 调用，并断言
-        assertTrue(buildTools(new Ai1AgentDO().setId(AGENT_ID).setSkillIds(List.of())).isEmpty());
+        assertTrue(buildTools(new TestAgent(AGENT_ID, List.of())).isEmpty());
         verify(skillService, never()).getSkillList(anyCollection());
     }
 
@@ -147,7 +146,7 @@ public class Ai1SkillToolFactoryTest extends BaseMockitoUnitTest {
         // mock skillService 和 skillFileService 的方法
         mockSkill(CommonStatusEnum.ENABLE.getStatus(), LocalDateTime.of(2026, 10, 1, 10, 0));
         mockSkillFiles("echo hi");
-        Ai1AgentDO agent = buildAgent();
+        TestAgent agent = buildAgent();
         buildTools(agent);
         assertTrue(FileUtil.exist(agentRoot().toFile()));
 
@@ -167,9 +166,9 @@ public class Ai1SkillToolFactoryTest extends BaseMockitoUnitTest {
         // 准备参数
         Ai1SkillDO first = new Ai1SkillDO().setId(10L).setName("first").setStatus(CommonStatusEnum.ENABLE.getStatus());
         Ai1SkillDO second = new Ai1SkillDO().setId(20L).setName("second").setStatus(CommonStatusEnum.ENABLE.getStatus());
-        Ai1AgentDO agent = new Ai1AgentDO().setId(AGENT_ID).setSkillIds(List.of(20L, 10L));
+        TestAgent agent = new TestAgent(AGENT_ID, List.of(20L, 10L));
         // mock skillService 和 skillFileService 的方法
-        when(skillService.getSkillList(agent.getSkillIds())).thenReturn(List.of(second, first));
+        when(skillService.getSkillList(agent.skillIds())).thenReturn(List.of(second, first));
         for (Ai1SkillDO skill : List.of(first, second)) {
             String content = "---\nname: same\ndescription: " + skill.getName() + "\n---\n" + skill.getName() + "-content\n";
             when(skillFileService.getSkillFileListBySkillId(skill.getId())).thenReturn(List.of(
@@ -209,16 +208,22 @@ public class Ai1SkillToolFactoryTest extends BaseMockitoUnitTest {
 
     // ========== 测试数据 ==========
 
-    private List<Object> buildTools(Ai1AgentDO agent) {
-        return skillToolFactory.buildTools(agent, skillToolFactory.newShellTracker(agent.getId()));
+    /**
+     * Agent 的最小投影：编号 + 绑定的 SKILL 编号列表
+     */
+    private record TestAgent(Long id, List<Long> skillIds) {
+    }
+
+    private List<Object> buildTools(TestAgent agent) {
+        return skillToolFactory.buildTools(agent.id(), agent.skillIds(), skillToolFactory.newShellTracker(agent.id()));
     }
 
     private Path agentRoot() {
         return tempDir.resolve("agent_" + AGENT_ID);
     }
 
-    private static Ai1AgentDO buildAgent() {
-        return new Ai1AgentDO().setId(AGENT_ID).setSkillIds(List.of(SKILL_ID));
+    private static TestAgent buildAgent() {
+        return new TestAgent(AGENT_ID, List.of(SKILL_ID));
     }
 
     // ========== mock 方法 ==========

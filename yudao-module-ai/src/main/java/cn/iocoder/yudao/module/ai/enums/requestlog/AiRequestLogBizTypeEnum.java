@@ -17,7 +17,9 @@ public enum AiRequestLogBizTypeEnum implements ArrayValuable<Integer> {
 
     CHAT(1, "聊天"),
     WRITE(2, "写作"),
-    MIND_MAP(3, "思维导图");
+    MIND_MAP(3, "思维导图"),
+    AGENT_DRAFT(4, "Agent 草稿"),
+    MEMORY(5, "长期记忆");
 
     /**
      * 类型

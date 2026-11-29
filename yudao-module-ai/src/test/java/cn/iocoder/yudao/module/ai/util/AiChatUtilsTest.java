@@ -112,7 +112,7 @@ public class AiChatUtilsTest {
                 .openAiClientAsync(clientAsync).build();
         ChatModel chatModel = platform == AiPlatformEnum.GROK ? new GrokChatModel(openAiChatModel) : openAiChatModel;
 
-        // 调用：与 AiChatMessageServiceImpl 一样经 ChatClient 流式调用；捕获请求后的失败忽略
+        // 调用：与 AiSessionStreamRuntime 一样经 ChatClient 流式调用；捕获请求后的失败忽略
         Prompt prompt = new Prompt("你好", AiChatUtils.buildChatOptions(platform, model, 0.7, 1024));
         ChatClient.create(chatModel).prompt(prompt).stream().chatResponse()
                 .onErrorResume(ex -> Flux.empty()).blockLast();

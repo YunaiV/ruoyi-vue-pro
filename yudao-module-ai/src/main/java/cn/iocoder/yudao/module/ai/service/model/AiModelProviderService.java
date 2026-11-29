@@ -1,0 +1,131 @@
+package cn.iocoder.yudao.module.ai.service.model;
+
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.module.ai.controller.admin.model.vo.provider.AiModelProviderConnectRespVO;
+import cn.iocoder.yudao.module.ai.controller.admin.model.vo.provider.AiModelProviderImportModelsReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.model.vo.provider.AiModelProviderPageReqVO;
+import cn.iocoder.yudao.module.ai.controller.admin.model.vo.provider.AiModelProviderSaveReqVO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelProviderDO;
+import jakarta.validation.Valid;
+
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
+
+/**
+ * AI API 密钥 Service 接口
+ *
+ * @author 芋道源码
+ */
+public interface AiModelProviderService {
+
+    /**
+     * 创建 API 密钥
+     *
+     * @param createReqVO 创建信息
+     * @return 编号
+     */
+    Long createModelProvider(@Valid AiModelProviderSaveReqVO createReqVO);
+
+    /**
+     * 更新 API 密钥
+     *
+     * @param updateReqVO 更新信息
+     */
+    void updateModelProvider(@Valid AiModelProviderSaveReqVO updateReqVO);
+
+    /**
+     * 删除 API 密钥
+     *
+     * @param id 编号
+     */
+    void deleteModelProvider(Long id);
+
+    /**
+     * 获得 API 密钥
+     *
+     * @param id 编号
+     * @return API 密钥
+     */
+    AiModelProviderDO getModelProvider(Long id);
+
+    /**
+     * 校验 API 密钥
+     *
+     * @param id 比那好
+     * @return API 密钥
+     */
+    AiModelProviderDO validateModelProvider(Long id);
+
+    /**
+     * 获得 API 密钥分页
+     *
+     * @param pageReqVO 分页查询
+     * @return API 密钥分页
+     */
+    PageResult<AiModelProviderDO> getModelProviderPage(AiModelProviderPageReqVO pageReqVO);
+
+    /**
+     * 获得 API 密钥列表
+     *
+     * @return API 密钥列表
+     */
+    List<AiModelProviderDO> getModelProviderList();
+
+    /**
+     * 获得模型供应商列表
+     *
+     * @param ids 编号集合
+     * @return 模型供应商列表
+     */
+    List<AiModelProviderDO> getModelProviderList(Collection<Long> ids);
+
+    /**
+     * 获得模型供应商 Map
+     *
+     * @param ids 编号集合
+     * @return 模型供应商 Map
+     */
+    default Map<Long, AiModelProviderDO> getModelProviderMap(Collection<Long> ids) {
+        return convertMap(getModelProviderList(ids), AiModelProviderDO::getId);
+    }
+
+    /**
+     * 获得默认的 API 密钥
+     *
+     * @param platform 平台
+     * @param status 状态
+     * @return API 密钥
+     */
+    AiModelProviderDO getRequiredDefaultModelProvider(String platform, Integer status);
+
+
+    // ========== 连通测试、远程模型 ==========
+
+    /**
+     * 测试供应商连通性：用供应商自己的密钥、地址、Header 创建对话客户端，按 SDK 默认模型真实调用一次
+     *
+     * @param id 编号
+     * @return 测试结果
+     */
+    AiModelProviderConnectRespVO testModelProvider(Long id);
+
+    /**
+     * 拉取供应商的远程模型标识列表
+     *
+     * @param id 编号
+     * @return 模型标识列表
+     */
+    List<String> getRemoteModelList(Long id);
+
+    /**
+     * 导入远程模型为对话模型；已存在的模型标识跳过
+     *
+     * @param reqVO 导入信息
+     * @return 导入数量
+     */
+    int importRemoteModelList(@Valid AiModelProviderImportModelsReqVO reqVO);
+
+}

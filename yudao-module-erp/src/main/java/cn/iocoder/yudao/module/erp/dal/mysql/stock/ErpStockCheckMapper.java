@@ -10,7 +10,7 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
 /**
- * ERP 库存调拨单 Mapper
+ * ERP 库存盘点单 Mapper
  *
  * @author 芋道源码
  */

@@ -18,6 +18,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+// TODO @AI：这块看看，是不是改成 demo？（等 doc 里一起改。先不着急）
 /**
  * 来自 Spring AI 官方文档
  *

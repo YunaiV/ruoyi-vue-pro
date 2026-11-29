@@ -291,8 +291,34 @@ yudao:
         notify-url: http://java.nat300.top/admin-api/ai/image/midjourney/notify
     web-search:
       enable: true
-      platform: deepseek # 联网搜索平台：deepseek（默认）、bocha、baidu、parallel（匿名访问 search.parallel.ai，无需 API Key）
-      api-key: ${WEB_SEARCH_API_KEY:sk-xxxx} # 对应平台的 API Key：DeepSeek、博查、百度千帆
+      platform: deepseek # 联网搜索平台：deepseek（默认）、bocha、baidu、parallel（匿名访问 mcp.parallel.ai，无需 API Key）、keenable（未配置 API Key 时匿名访问 api.keenable.ai，有使用限额）
+      api-key: ${WEB_SEARCH_API_KEY:sk-xxxx} # 对应平台的 API Key：DeepSeek、博查、百度千帆；Keenable 可选
+    mcp: # MCP 服务
+      stdio-enabled: false # 是否允许本地进程（STDIO）MCP
+      placeholder-prefixes: [MCP_] # 配置里 ${NAME} 只允许引用 MCP_ 前缀的变量
+      max-request-timeout-ms: 600000 # 单次请求超时上限
+      max-result-length: 100000 # 工具结果返回给模型的最大字符数，超出截断
+    knowledge: # 知识库：Docling 独立解析服务、文档图片、Elasticsearch 全文检索（均为部署级配置，默认关闭；启动方式见 script/ai-knowledge/README.md）
+      docling:
+        enabled: false # 总开关；关闭时知识库“解析引擎”不能选 Docling，内置解析（Tika / PDFBox）不受影响
+        url: http://localhost:5001 # docling-serve 地址，可以是内网地址；yudao-server 与它在同一个 Docker 网络时用 http://docling-serve:5001
+        api-key: ${DOCLING_API_KEY:} # 可选，与 docling-serve 的 DOCLING_SERVE_API_KEY 一致；只来自环境变量 / Secret，不写明文
+        connect-timeout: 5s # 所有请求建连
+        read-timeout: 30s # 提交、轮询、取结果的单个请求
+        timeout: 5m # 任务总超时：提交到取回结果；docling-serve 的 DOCLING_SERVE_MAX_DOCUMENT_TIMEOUT 应不小于该值
+        concurrency: 3 # 同时提交给 Docling 的文档数；生产上不宜超过“副本数 × 每副本线程数”
+        pdf-backend: # 可空：为空不传，使用所部署版本的默认后端（例如 dlparse_v4）
+        ocr-lang: [ch_sim, en] # 扫描页 OCR 语言代码，取决于 Docling 部署时选用的 OCR 引擎（EasyOCR 为 ch_sim、en）
+      image:
+        max-count: 100 # 单份文档保存图片数上限（内置解析与 Docling 共用），超出的不保存
+        max-bytes: 10485760 # 单张图片最大字节数，默认 10 MB
+      elasticsearch:
+        enabled: false # 总开关；关闭时知识库的全文、混合检索不可用，向量检索不受影响
+        uris: http://127.0.0.1:9200 # 多个用逗号分隔，仅使用第一个
+        username: ${ELASTICSEARCH_USERNAME:}
+        password: ${ELASTICSEARCH_PASSWORD:}
+        index-prefix: yudao_ai_knowledge # 实际索引为 {index-prefix}_chunk，全部知识库共用，按 tenant_id + knowledge_id 过滤隔离
+        analyzer: AUTO # AUTO：已装 analysis-ik 插件则用 ik，否则 standard；也可强制 IK、STANDARD
 
 --- #################### 芋道相关配置 ####################
 
@@ -322,6 +348,7 @@ yudao:
     enable: true # websocket的开关
     path: /infra/ws # 路径
     sender-type: local # 消息发送的类型，可选值为 local、redis、rocketmq、kafka、rabbitmq
+    # 下面 sender-rocketmq、sender-rabbitmq、sender-kafka 为 WebSocket 消息广播的 MQ 配置
     sender-rocketmq:
       topic: ${spring.application.name}-websocket # 消息发送的 RocketMQ Topic
       consumer-group: ${spring.application.name}-websocket-consumer # 消息发送的 RocketMQ Consumer Group
@@ -331,6 +358,25 @@ yudao:
     sender-kafka:
       topic: ${spring.application.name}-websocket # 消息发送的 Kafka Topic
       consumer-group: ${spring.application.name}-websocket-consumer # 消息发送的 Kafka Consumer Group
+  sse: # SSE 与 WebSocket 相互独立：开关、路径、sender-type、MQ 配置、心跳与超时均独立配置
+    enable: false # SSE 的开关，默认关闭
+    path: /infra/sse # 路径，提供 {path}/connect、{path}/close 两个接口
+    sender-type: local # 消息发送的类型，可选值为 local、redis、rocketmq、kafka、rabbitmq；redis 复用 spring.data.redis 配置
+    heartbeat-interval: 25s # 心跳间隔，需小于代理（例如说 Nginx）的空闲超时
+    emitter-timeout: 30m # 连接超时时间，到期后客户端按 retry 自动重连
+    retry-interval: 5s # 客户端断线后的重连间隔，通过 retry 字段下发
+    send-timeout: 3s # 单次发送等待连接锁的超时时间
+    max-send-failures: 3 # 连续发送失败多少次后断开连接
+    # 下面 sender-rocketmq、sender-rabbitmq、sender-kafka 为 SSE 消息广播的 MQ 配置；默认 topic、exchange 与 WebSocket 不同
+    sender-rocketmq:
+      topic: ${spring.application.name}-sse # 消息发送的 RocketMQ Topic
+      consumer-group: ${spring.application.name}-sse-consumer # 消息发送的 RocketMQ Consumer Group
+    sender-rabbitmq:
+      exchange: ${spring.application.name}-sse-exchange # 消息发送的 RabbitMQ Exchange
+      queue: ${spring.application.name}-sse-queue # 消息发送的 RabbitMQ Queue
+    sender-kafka:
+      topic: ${spring.application.name}-sse # 消息发送的 Kafka Topic
+      consumer-group: ${spring.application.name}-sse-consumer # 消息发送的 Kafka Consumer Group
   swagger:
     title: 芋道快速开发平台
     description: 提供管理后台、用户 App 的所有功能

@@ -30,6 +30,12 @@ public class AiRequestLogPageReqVO extends PageParam {
     @InEnum(value = AiRequestLogBizTypeEnum.class, message = "业务类型必须是 {value}")
     private Integer bizType;
 
+    @Schema(description = "Agent 编号", example = "1")
+    private Long agentId;
+
+    @Schema(description = "会话编号", example = "1024")
+    private Long sessionId;
+
     @Schema(description = "平台", example = "ALIBABA")
     private String platform;
 

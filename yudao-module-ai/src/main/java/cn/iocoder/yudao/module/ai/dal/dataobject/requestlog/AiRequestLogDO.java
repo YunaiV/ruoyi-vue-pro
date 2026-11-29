@@ -1,10 +1,12 @@
 package cn.iocoder.yudao.module.ai.dal.dataobject.requestlog;
 
 import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
-import cn.iocoder.yudao.module.ai.dal.dataobject.chat.AiChatMessageDO;
-import cn.iocoder.yudao.module.ai.dal.dataobject.mindmap.AiMindMapDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.agent.AiAgentDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.session.AiSessionDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.session.AiSessionMessageDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.mindmap.AiMindMapDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelDO;
-import cn.iocoder.yudao.module.ai.dal.dataobject.write.AiWriteDO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.write.AiWriteDO;
 import cn.iocoder.yudao.module.ai.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai.enums.requestlog.AiRequestLogBizTypeEnum;
 import cn.iocoder.yudao.module.ai.enums.requestlog.AiRequestLogStatusEnum;
@@ -63,11 +65,23 @@ public class AiRequestLogDO extends BaseDO {
      * 业务编号
      *
      * 根据 {@link #bizType} 不同，关联：
-     * 1. {@link AiRequestLogBizTypeEnum#CHAT}：{@link AiChatMessageDO#getId()} 的 assistant 消息
+     * 1. {@link AiRequestLogBizTypeEnum#CHAT}：{@link AiSessionMessageDO#getId()} 的 assistant 消息
      * 2. {@link AiRequestLogBizTypeEnum#WRITE}：{@link AiWriteDO#getId()}
      * 3. {@link AiRequestLogBizTypeEnum#MIND_MAP}：{@link AiMindMapDO#getId()}
      */
     private Long bizId;
+    /**
+     * Agent 编号
+     *
+     * 关联 {@link AiAgentDO#getId()}；非 Session 请求为空
+     */
+    private Long agentId;
+    /**
+     * 会话编号
+     *
+     * 关联 {@link AiSessionDO#getId()}；非 Session 请求为空
+     */
+    private Long sessionId;
     /**
      * 平台
      *
@@ -126,6 +140,13 @@ public class AiRequestLogDO extends BaseDO {
      * 固定为 {@link #inputTokens} + {@link #outputTokens}，仅两者都已知时计算；否则为 null
      */
     private Long totalTokens;
+    /**
+     * 缓存读取 Token 数
+     *
+     * {@link #inputTokens} 中命中缓存读取的部分，是其子集，不含缓存写入；
+     * 仅当每一轮模型调用的完整输入、输出与缓存读取都明确返回时记录（厂商明确返回 0 时为 0），否则为 null，历史数据为 null
+     */
+    private Long cacheReadInputTokens;
     /**
      * 响应元数据
      *
