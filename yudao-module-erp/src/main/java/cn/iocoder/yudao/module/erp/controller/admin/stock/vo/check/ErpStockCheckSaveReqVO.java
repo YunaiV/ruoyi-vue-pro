@@ -14,7 +14,7 @@ import java.util.List;
 @Data
 public class ErpStockCheckSaveReqVO {
 
-    @Schema(description = "盘点编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "11756")
+    @Schema(description = "盘点编号", example = "11756")
     private Long id;
 
     @Schema(description = "盘点时间", requiredMode = Schema.RequiredMode.REQUIRED)
