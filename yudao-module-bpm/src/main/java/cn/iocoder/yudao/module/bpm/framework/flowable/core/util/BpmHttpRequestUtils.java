@@ -11,7 +11,8 @@ import cn.iocoder.yudao.module.bpm.api.event.BpmProcessInstanceStatusEvent;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.simple.BpmSimpleModelNodeVO;
 import cn.iocoder.yudao.module.bpm.enums.definition.BpmHttpRequestParamTypeEnum;
 import cn.iocoder.yudao.module.bpm.framework.flowable.config.BpmHttpRequestProperties;
-import cn.iocoder.yudao.module.bpm.service.task.BpmProcessInstanceService;
+import cn.iocoder.yudao.module.bpm.service.task.BpmProcessInstanceQueryService;
+import cn.iocoder.yudao.module.bpm.service.task.BpmProcessInstanceUpdateService;
 import tools.jackson.core.type.TypeReference;
 import lombok.extern.slf4j.Slf4j;
 import org.flowable.engine.runtime.ProcessInstance;
@@ -49,16 +50,16 @@ public class BpmHttpRequestUtils {
                                              List<KeyValue<String, String>> response) {
         // 0. 校验请求地址的域名 / IP 黑白名单（默认关闭）
         validateHttpRequestUrl(url);
-        BpmProcessInstanceService processInstanceService = SpringUtils.getBean(BpmProcessInstanceService.class);
+        BpmProcessInstanceUpdateService processInstanceUpdateService = SpringUtils.getBean(BpmProcessInstanceUpdateService.class);
 
         // 1.1 设置请求头
-        HttpHeaders headers = buildHttpHeaders(processInstance, headerParams);
+        MultiValueMap<String, String> headers = buildHttpHeaders(processInstance, headerParams);
         // 1.2 设置请求体
         MultiValueMap<String, String> body = buildHttpBody(processInstance, bodyParams);
 
         // 2. 发起请求
         RestTemplate restTemplate = SpringUtils.getBean(RestTemplate.class);
-        ResponseEntity<String> responseEntity = sendHttpRequest(url, headers, body, restTemplate);
+        ResponseEntity<String> responseEntity = sendHttpRequest(url, new HttpHeaders(headers), body, restTemplate);
 
         // 3. 处理返回
         if (Boolean.FALSE.equals(handleResponse)) {
@@ -81,7 +82,7 @@ public class BpmHttpRequestUtils {
         Map<String, Object> updateVariables = getNeedUpdatedVariablesFromResponse(respResult.getData(), response);
         // 3.4 更新流程变量
         if (CollUtil.isNotEmpty(updateVariables)) {
-            processInstanceService.updateProcessInstanceVariables(processInstance.getId(), updateVariables);
+            processInstanceUpdateService.updateProcessInstanceVariables(processInstance.getId(), updateVariables);
         }
     }
 
@@ -93,8 +94,8 @@ public class BpmHttpRequestUtils {
         if (TenantContextHolder.getTenantId() != null) {
             headers.add(HEADER_TENANT_ID, String.valueOf(TenantContextHolder.getTenantId()));
         } else {
-            BpmProcessInstanceService processInstanceService = SpringUtils.getBean(BpmProcessInstanceService.class);
-            ProcessInstance processInstance = processInstanceService.getProcessInstance(event.getId());
+            BpmProcessInstanceQueryService processInstanceQueryService = SpringUtils.getBean(BpmProcessInstanceQueryService.class);
+            ProcessInstance processInstance = processInstanceQueryService.getProcessInstance(event.getId());
             if (processInstance != null) {
                 headers.add(HEADER_TENANT_ID, processInstance.getTenantId());
             }
@@ -129,12 +130,12 @@ public class BpmHttpRequestUtils {
         return responseEntity;
     }
 
-    public static HttpHeaders buildHttpHeaders(ProcessInstance processInstance,
-                                               List<BpmSimpleModelNodeVO.HttpRequestParam> headerSettings) {
-        HttpHeaders headers = new HttpHeaders();
+    public static MultiValueMap<String, String> buildHttpHeaders(ProcessInstance processInstance,
+                                                                 List<BpmSimpleModelNodeVO.HttpRequestParam> headerSettings) {
+        MultiValueMap<String, String> headers = new LinkedMultiValueMap<>();
         headers.add(HEADER_TENANT_ID, processInstance.getTenantId());
         Map<String, Object> processVariables = processInstance.getProcessVariables();
-        addHttpRequestHeader(headers, headerSettings, processVariables);
+        addHttpRequestParam(headers, headerSettings, processVariables);
         return headers;
     }
 
@@ -173,25 +174,10 @@ public class BpmHttpRequestUtils {
     /**
      * 添加 HTTP 请求参数。请求头或者请求体
      *
-     * @param headers          HTTP 请求头
+     * @param params           HTTP 请求参数
      * @param paramSettings    HTTP 请求参数设置
      * @param processVariables 流程变量
      */
-    public static void addHttpRequestHeader(HttpHeaders headers,
-                                            List<BpmSimpleModelNodeVO.HttpRequestParam> paramSettings,
-                                            Map<String, Object> processVariables) {
-        if (CollUtil.isEmpty(paramSettings)) {
-            return;
-        }
-        paramSettings.forEach(item -> {
-            if (item.getType().equals(BpmHttpRequestParamTypeEnum.FIXED_VALUE.getType())) {
-                headers.add(item.getKey(), item.getValue());
-            } else if (item.getType().equals(BpmHttpRequestParamTypeEnum.FROM_FORM.getType())) {
-                headers.add(item.getKey(), processVariables.get(item.getValue()).toString());
-            }
-        });
-    }
-
     public static void addHttpRequestParam(MultiValueMap<String, String> params,
                                            List<BpmSimpleModelNodeVO.HttpRequestParam> paramSettings,
                                            Map<String, Object> processVariables) {

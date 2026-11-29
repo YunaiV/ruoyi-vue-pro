@@ -7,9 +7,11 @@ import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
+import cn.iocoder.yudao.module.erp.controller.admin.stock.vo.warehouse.ErpWarehouseImportExcelVO;
 import cn.iocoder.yudao.module.erp.controller.admin.stock.vo.warehouse.ErpWarehousePageReqVO;
 import cn.iocoder.yudao.module.erp.controller.admin.stock.vo.warehouse.ErpWarehouseRespVO;
 import cn.iocoder.yudao.module.erp.controller.admin.stock.vo.warehouse.ErpWarehouseSaveReqVO;
+import cn.iocoder.yudao.module.erp.controller.admin.common.vo.ErpImportRespVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.stock.ErpWarehouseDO;
 import cn.iocoder.yudao.module.erp.service.stock.ErpWarehouseService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -22,8 +24,10 @@ import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.apilog.core.enums.OperateTypeEnum.EXPORT;
@@ -111,6 +115,34 @@ public class ErpWarehouseController {
         // 导出 Excel
         ExcelUtils.write(response, "仓库.xls", "数据", ErpWarehouseRespVO.class,
                         BeanUtils.toBean(list, ErpWarehouseRespVO.class));
+    }
+
+    @GetMapping("/get-import-template")
+    @Operation(summary = "获得仓库导入模板")
+    public void importTemplate(HttpServletResponse response) throws IOException {
+        // 手动创建导入 demo；是否默认同一时间只允许一个仓库为 true
+        List<ErpWarehouseImportExcelVO> list = Arrays.asList(
+                ErpWarehouseImportExcelVO.builder().name("示例仓库").address("示例地址").principal("张三")
+                        .sort(1L).defaultStatus(true).status(CommonStatusEnum.ENABLE.getStatus()).build(),
+                ErpWarehouseImportExcelVO.builder().name("示例仓库2").address("示例地址2").principal("李四")
+                        .sort(2L).defaultStatus(false).status(CommonStatusEnum.ENABLE.getStatus()).build()
+        );
+        // 输出
+        ExcelUtils.write(response, "仓库导入模板.xls", "数据", ErpWarehouseImportExcelVO.class, list);
+    }
+
+    @PostMapping("/import")
+    @Operation(summary = "导入仓库")
+    @Parameters({
+            @Parameter(name = "file", description = "Excel 文件", required = true),
+            @Parameter(name = "updateSupport", description = "是否支持更新，默认为 false", example = "true")
+    })
+    @PreAuthorize("@ss.hasPermission('erp:warehouse:create')")
+    public CommonResult<ErpImportRespVO> importExcel(@RequestParam("file") MultipartFile file,
+                                                     @RequestParam(value = "updateSupport", required = false,
+                                                             defaultValue = "false") Boolean updateSupport) throws Exception {
+        List<ErpWarehouseImportExcelVO> list = ExcelUtils.read(file, ErpWarehouseImportExcelVO.class);
+        return success(warehouseService.importWarehouseList(list, updateSupport));
     }
 
 }

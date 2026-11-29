@@ -3,9 +3,9 @@ package cn.iocoder.yudao.module.report.service.goview;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.report.controller.admin.goview.vo.project.GoViewProjectCreateReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.goview.vo.project.GoViewProjectUpdateReqVO;
-import cn.iocoder.yudao.module.report.convert.goview.GoViewProjectConvert;
 import cn.iocoder.yudao.module.report.dal.dataobject.goview.GoViewProjectDO;
 import cn.iocoder.yudao.module.report.dal.mysql.goview.GoViewProjectMapper;
 import org.springframework.stereotype.Service;
@@ -31,7 +31,7 @@ public class GoViewProjectServiceImpl implements GoViewProjectService {
     @Override
     public Long createProject(GoViewProjectCreateReqVO createReqVO) {
         // 插入
-        GoViewProjectDO goViewProject = GoViewProjectConvert.INSTANCE.convert(createReqVO)
+        GoViewProjectDO goViewProject = BeanUtils.toBean(createReqVO, GoViewProjectDO.class)
                 .setStatus(CommonStatusEnum.DISABLE.getStatus());
         goViewProjectMapper.insert(goViewProject);
         // 返回
@@ -43,7 +43,7 @@ public class GoViewProjectServiceImpl implements GoViewProjectService {
         // 校验存在
         validateProjectExists(updateReqVO.getId());
         // 更新
-        GoViewProjectDO updateObj = GoViewProjectConvert.INSTANCE.convert(updateReqVO);
+        GoViewProjectDO updateObj = BeanUtils.toBean(updateReqVO, GoViewProjectDO.class);
         goViewProjectMapper.updateById(updateObj);
     }
 

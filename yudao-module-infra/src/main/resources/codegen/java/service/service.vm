@@ -6,7 +6,7 @@ import ${basePackage}.module.${table.moduleName}.controller.${sceneEnum.basePack
 import ${basePackage}.module.${table.moduleName}.dal.dataobject.${table.businessName}.${table.className}DO;
 ## 特殊：主子表专属逻辑
 #foreach ($subTable in $subTables)
-import ${basePackage}.module.${subTable.moduleName}.dal.dataobject.${subTable.businessName}.${subTable.className}DO;
+import ${basePackage}.module.${table.moduleName}.dal.dataobject.${table.businessName}.${subTable.className}DO;
 #end
 import ${PageResultClassName};
 import ${PageParamClassName};

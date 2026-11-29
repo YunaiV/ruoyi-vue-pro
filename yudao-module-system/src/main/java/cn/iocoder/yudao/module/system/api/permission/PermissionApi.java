@@ -20,4 +20,12 @@ public interface PermissionApi extends PermissionCommonApi {
      */
     Set<Long> getUserRoleIdListByRoleIds(Collection<Long> roleIds);
 
+    /**
+     * 获得用户拥有的、开启状态的角色标识集合
+     *
+     * @param userId 用户编号
+     * @return 角色标识集合
+     */
+    Set<String> getEnabledUserRoleCodeList(Long userId);
+
 }

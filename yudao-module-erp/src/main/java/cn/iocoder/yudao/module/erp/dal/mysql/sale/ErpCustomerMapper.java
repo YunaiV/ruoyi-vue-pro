@@ -29,4 +29,8 @@ public interface ErpCustomerMapper extends BaseMapperX<ErpCustomerDO> {
         return selectList(ErpCustomerDO::getStatus, status);
     }
 
+    default ErpCustomerDO selectByName(String name) {
+        return selectFirstOne(ErpCustomerDO::getName, name);
+    }
+
 }

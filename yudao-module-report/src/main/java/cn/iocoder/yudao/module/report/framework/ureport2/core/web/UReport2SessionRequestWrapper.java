@@ -6,6 +6,8 @@ import jakarta.servlet.ServletContext;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpSession;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
 import org.springframework.web.util.WebUtils;
 
 import java.util.Enumeration;
@@ -94,15 +96,11 @@ public class UReport2SessionRequestWrapper extends HttpServletRequestWrapper {
      *
      * @author 芋道源码
      */
+    @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
     static class UReport2HttpSession implements HttpSession {
 
         private final HttpSession session;
         private final String id;
-
-        UReport2HttpSession(HttpSession session, String id) {
-            this.session = session;
-            this.id = id;
-        }
 
         @Override
         public String getId() {

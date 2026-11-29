@@ -1630,7 +1630,7 @@ public class PayOrderServiceTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
-    public void testExpireOrder_getOrder_isRefund() {
+    public void testExpireOrder_closeOrder_isRefund() {
         // mock 数据（PayOrderDO）
         PayOrderDO order = randomPojo(PayOrderDO.class,
                 o -> o.setStatus(PayOrderStatusEnum.WAITING.getStatus())
@@ -1645,21 +1645,124 @@ public class PayOrderServiceTest extends BaseDbAndRedisUnitTest {
         // mock 方法（PayClient）
         PayClient<?> client = mock(PayClient.class);
         when(channelService.getPayClient(eq(10L))).thenReturn(client);
-        // mock 方法（PayClient 退款返回）
+        // mock 方法（PayClient 关闭失败，查询为已退款）
         PayOrderRespDTO respDTO = randomPojo(PayOrderRespDTO.class,
                 o -> o.setStatus(PayOrderStatusEnum.REFUND.getStatus()));
-        when(client.getOrder(eq("P110"))).thenReturn(respDTO);
+        when(client.closeOrder(eq("P110"))).thenReturn(respDTO);
 
         // 调用
         int count = orderService.expireOrder();
         // 断言
         assertEquals(count, 0);
+        // 断言 order、extension 没有变化，因为没更新
+        assertPojoEquals(order, orderMapper.selectOne(null));
+        assertPojoEquals(orderExtension, orderExtensionMapper.selectOne(null));
+    }
+
+    /**
+     * 过期时渠道订单仍待支付（例如说：用户正在支付），渠道关单也无法确认关闭，不能关闭本地支付单，否则渠道随后扣款成功会漏单
+     */
+    @Test
+    public void testExpireOrder_closeOrder_isWaiting() {
+        // mock 数据（PayOrderDO）
+        PayOrderDO order = randomPojo(PayOrderDO.class,
+                o -> o.setStatus(PayOrderStatusEnum.WAITING.getStatus())
+                        .setExpireTime(addTime(Duration.ofMinutes(-1))));
+        orderMapper.insert(order);
+        // mock 数据（PayOrderExtensionDO 等待中）
+        PayOrderExtensionDO orderExtension = randomPojo(PayOrderExtensionDO.class,
+                o -> o.setStatus(PayOrderStatusEnum.WAITING.getStatus())
+                        .setOrderId(order.getId()).setNo("P110")
+                        .setChannelId(10L));
+        orderExtensionMapper.insert(orderExtension);
+        // mock 方法（PayClient）
+        PayClient<?> client = mock(PayClient.class);
+        when(channelService.getPayClient(eq(10L))).thenReturn(client);
+        // mock 方法（PayClient 查询、关闭都返回待支付，例如说：用户支付中、渠道系统异常）
+        when(client.getOrder(eq("P110"))).thenReturn(randomPojo(PayOrderRespDTO.class,
+                o -> o.setStatus(PayOrderStatusEnum.WAITING.getStatus())));
+        when(client.closeOrder(eq("P110"))).thenReturn(randomPojo(PayOrderRespDTO.class,
+                o -> o.setStatus(PayOrderStatusEnum.WAITING.getStatus())));
+
+        // 调用
+        int count = orderService.expireOrder();
+        // 断言
+        assertEquals(count, 0);
+        // 断言 order、extension 没有变化，保持待支付，交由回调或下次过期任务处理
+        assertPojoEquals(order, orderMapper.selectOne(null));
+        assertPojoEquals(orderExtension, orderExtensionMapper.selectOne(null));
+    }
+
+    @Test
+    public void testExpireOrder_closeOrder_exception() {
+        // mock 数据（PayOrderDO）
+        PayOrderDO order = randomPojo(PayOrderDO.class,
+                o -> o.setStatus(PayOrderStatusEnum.WAITING.getStatus())
+                        .setExpireTime(addTime(Duration.ofMinutes(-1))));
+        orderMapper.insert(order);
+        // mock 数据（PayOrderExtensionDO 等待中）
+        PayOrderExtensionDO orderExtension = randomPojo(PayOrderExtensionDO.class,
+                o -> o.setStatus(PayOrderStatusEnum.WAITING.getStatus())
+                        .setOrderId(order.getId()).setNo("P110")
+                        .setChannelId(10L));
+        orderExtensionMapper.insert(orderExtension);
+        // mock 方法（PayClient 关闭异常）
+        PayClient<?> client = mock(PayClient.class);
+        when(channelService.getPayClient(eq(10L))).thenReturn(client);
+        when(client.closeOrder(eq("P110"))).thenThrow(new PayClientException(new RuntimeException("网络超时")));
+
+        // 调用
+        int count = orderService.expireOrder();
+        // 断言
+        assertEquals(count, 0);
+        // 断言 order、extension 没有变化，因为没更新
+        assertPojoEquals(order, orderMapper.selectOne(null));
+        assertPojoEquals(orderExtension, orderExtensionMapper.selectOne(null));
+    }
+
+    /**
+     * 渠道关单期间，并发提交创建了新的待支付拓展单：已确认关闭的拓展单照常关闭，但不关闭支付单
+     */
+    @Test
+    public void testExpireOrder_newOrderExtensionWhenClosing() {
+        // mock 数据（PayOrderDO）
+        PayOrderDO order = randomPojo(PayOrderDO.class,
+                o -> o.setStatus(PayOrderStatusEnum.WAITING.getStatus())
+                        .setExpireTime(addTime(Duration.ofMinutes(-1))));
+        orderMapper.insert(order);
+        // mock 数据（PayOrderExtensionDO 等待中）
+        PayOrderExtensionDO orderExtension = randomPojo(PayOrderExtensionDO.class,
+                o -> o.setStatus(PayOrderStatusEnum.WAITING.getStatus())
+                        .setOrderId(order.getId()).setNo("P110")
+                        .setChannelId(10L));
+        orderExtensionMapper.insert(orderExtension);
+        // mock 方法（PayClient 关闭成功；关闭期间，并发提交创建新的拓展单）
+        PayClient<?> client = mock(PayClient.class);
+        when(channelService.getPayClient(eq(10L))).thenReturn(client);
+        PayOrderExtensionDO newOrderExtension = randomPojo(PayOrderExtensionDO.class,
+                o -> o.setStatus(PayOrderStatusEnum.WAITING.getStatus())
+                        .setOrderId(order.getId()).setNo("P111")
+                        .setChannelId(10L));
+        when(client.closeOrder(eq("P110"))).thenAnswer(invocation -> {
+            orderExtensionMapper.insert(newOrderExtension);
+            return PayOrderRespDTO.closedOf(null, null, "P110", null);
+        });
+
+        // 调用
+        int count = orderService.expireOrder();
+        // 断言
+        assertEquals(count, 0);
+        // 断言 extension：原拓展单已关闭，新拓展单仍待支付
+        assertEquals(PayOrderStatusEnum.CLOSED.getStatus(),
+                orderExtensionMapper.selectById(orderExtension.getId()).getStatus());
+        assertEquals(PayOrderStatusEnum.WAITING.getStatus(),
+                orderExtensionMapper.selectById(newOrderExtension.getId()).getStatus());
         // 断言 order 没有变化，因为没更新
         assertPojoEquals(order, orderMapper.selectOne(null));
     }
 
     @Test
-    public void testExpireOrder_getOrder_isSuccess() {
+    public void testExpireOrder_closeOrder_isSuccess() {
         PayOrderServiceImpl payOrderServiceImpl = mock(PayOrderServiceImpl.class);
         try (MockedStatic<SpringUtil> springUtilMockedStatic = mockStatic(SpringUtil.class)) {
             springUtilMockedStatic.when(() -> SpringUtil.getBean(eq(PayOrderServiceImpl.class)))
@@ -1679,10 +1782,10 @@ public class PayOrderServiceTest extends BaseDbAndRedisUnitTest {
             // mock 方法（PayClient）
             PayClient<?> client = mock(PayClient.class);
             when(channelService.getPayClient(eq(10L))).thenReturn(client);
-            // mock 方法（PayClient 成功返回）
+            // mock 方法（PayClient 关闭失败，查询为已支付）
             PayOrderRespDTO respDTO = randomPojo(PayOrderRespDTO.class,
                     o -> o.setStatus(PayOrderStatusEnum.SUCCESS.getStatus()));
-            when(client.getOrder(eq("P110"))).thenReturn(respDTO);
+            when(client.closeOrder(eq("P110"))).thenReturn(respDTO);
             // mock 方法（PayChannelDO）
             PayChannelDO channel = randomPojo(PayChannelDO.class, o -> o.setId(10L));
             when(channelService.validPayChannel(eq(10L))).thenReturn(channel);
@@ -1691,8 +1794,9 @@ public class PayOrderServiceTest extends BaseDbAndRedisUnitTest {
             int count = orderService.expireOrder();
             // 断言
             assertEquals(count, 0);
-            // 断言 order 没有变化，因为没更新
+            // 断言 order、extension 没有变化，由支付通知更新为已支付
             assertPojoEquals(order, orderMapper.selectOne(null));
+            assertPojoEquals(orderExtension, orderExtensionMapper.selectOne(null));
             verify(payOrderServiceImpl).notifyOrder(same(channel), same(respDTO));
         }
     }
@@ -1716,7 +1820,7 @@ public class PayOrderServiceTest extends BaseDbAndRedisUnitTest {
         // mock 方法（PayClient 关闭返回）
         PayOrderRespDTO respDTO = randomPojo(PayOrderRespDTO.class,
                 o -> o.setStatus(PayOrderStatusEnum.CLOSED.getStatus()));
-        when(client.getOrder(eq("P110"))).thenReturn(respDTO);
+        when(client.closeOrder(eq("P110"))).thenReturn(respDTO);
 
         // 调用
         int count = orderService.expireOrder();
@@ -1724,6 +1828,8 @@ public class PayOrderServiceTest extends BaseDbAndRedisUnitTest {
         assertEquals(count, 1);
         // 断言 extension 变化
         orderExtension.setStatus(PayOrderStatusEnum.CLOSED.getStatus())
+                .setChannelErrorCode(respDTO.getChannelErrorCode())
+                .setChannelErrorMsg(respDTO.getChannelErrorMsg())
                 .setChannelNotifyData(toJsonString(respDTO));
         assertPojoEquals(orderExtension, orderExtensionMapper.selectOne(null),
                 "updateTime", "updater");

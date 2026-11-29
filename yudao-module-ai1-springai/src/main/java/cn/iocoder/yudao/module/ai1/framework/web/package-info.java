@@ -1,4 +1,4 @@
 /**
- * ai1 模块的 web 配置
+ * ai 模块的 web 拓展封装
  */
 package cn.iocoder.yudao.module.ai1.framework.web;

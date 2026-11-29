@@ -20,6 +20,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
@@ -32,15 +33,19 @@ import org.springframework.util.StreamUtils;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicReference;
 
+import static cn.iocoder.yudao.framework.common.exception.enums.GlobalErrorCodeConstants.BAD_REQUEST;
 import static cn.iocoder.yudao.framework.common.exception.enums.GlobalErrorCodeConstants.FORBIDDEN;
 import static cn.iocoder.yudao.framework.common.exception.enums.GlobalErrorCodeConstants.INTERNAL_SERVER_ERROR;
+import static cn.iocoder.yudao.framework.common.exception.enums.GlobalErrorCodeConstants.UNAUTHORIZED;
 import static cn.iocoder.yudao.module.report.enums.PermissionConstants.UREPORT2_DESIGN;
 import static cn.iocoder.yudao.module.report.enums.PermissionConstants.UREPORT2_QUERY;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.same;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
@@ -226,6 +231,107 @@ public class UReport2SecurityFilterTest extends BaseMockitoUnitTest {
     }
 
     @Test
+    public void testDoFilter_notLogin() throws Exception {
+        // 准备参数：未登录
+        SecurityContextHolder.clearContext();
+        MockHttpServletRequest request = buildRequest("/ureport/preview", SAVED_FILE);
+
+        // 调用，并断言：不放行，也不校验权限
+        assertRejected(request, UNAUTHORIZED.getCode());
+        verify(securityFrameworkService, never()).hasPermission(any());
+    }
+
+    @Test
+    public void testDoFilter_notAdmin() throws Exception {
+        // 准备参数：非管理后台用户
+        SecurityFrameworkUtils.setLoginUser(new LoginUser().setId(1L).setTenantId(1L)
+                .setUserType(UserTypeEnum.MEMBER.getValue()), new MockHttpServletRequest());
+        MockHttpServletRequest request = buildRequest("/ureport/preview", SAVED_FILE);
+
+        // 调用，并断言：不放行，也不校验权限
+        assertRejected(request, FORBIDDEN.getCode());
+        verify(securityFrameworkService, never()).hasPermission(any());
+    }
+
+    @Test
+    public void testDoFilter_tenantIdNull() throws Exception {
+        // 准备参数：开启多租户，登录用户未关联租户，并设置请求之前的租户上下文
+        filter = new UReport2SecurityFilter(securityFrameworkService, tenantFrameworkService, globalExceptionHandler);
+        SecurityFrameworkUtils.setLoginUser(new LoginUser().setId(1L)
+                .setUserType(UserTypeEnum.ADMIN.getValue()), new MockHttpServletRequest());
+        TenantContextHolder.setTenantId(OLD_TENANT_ID);
+        TenantContextHolder.setIgnore(true);
+        MockHttpServletRequest request = buildRequest("/ureport/preview", SAVED_FILE);
+
+        // 调用，并断言：不放行，也不校验租户、权限
+        assertRejected(request, BAD_REQUEST.getCode());
+        verify(tenantFrameworkService, never()).validTenant(any());
+        verify(securityFrameworkService, never()).hasPermission(any());
+        // 断言：恢复请求之前的租户上下文
+        assertEquals(OLD_TENANT_ID, TenantContextHolder.getTenantId());
+        assertTrue(TenantContextHolder.isIgnore());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            // tenant-id Header、tenantId 参数，与登录用户的租户（1）不一致；为空表示不传递
+            "2,", ",2", "1,2", "2,1"
+    })
+    public void testDoFilter_tenantMismatch(String headerTenantId, String paramTenantId) throws Exception {
+        // 准备参数：开启多租户，并设置请求之前的租户上下文
+        filter = new UReport2SecurityFilter(securityFrameworkService, tenantFrameworkService, globalExceptionHandler);
+        TenantContextHolder.setTenantId(OLD_TENANT_ID);
+        TenantContextHolder.setIgnore(true);
+        MockHttpServletRequest request = buildRequest("/ureport/preview", SAVED_FILE);
+        if (headerTenantId != null) {
+            request.addHeader(WebFrameworkUtils.HEADER_TENANT_ID, headerTenantId);
+        }
+        if (paramTenantId != null) {
+            request.addParameter("tenantId", paramTenantId);
+        }
+
+        // 调用，并断言：不放行，也不校验租户、权限
+        assertRejected(request, FORBIDDEN.getCode());
+        verify(tenantFrameworkService, never()).validTenant(any());
+        verify(securityFrameworkService, never()).hasPermission(any());
+        // 断言：恢复请求之前的租户上下文
+        assertEquals(OLD_TENANT_ID, TenantContextHolder.getTenantId());
+        assertTrue(TenantContextHolder.isIgnore());
+    }
+
+    @Test
+    public void testDoFilter_tenantMatched() throws Exception {
+        // 准备参数：开启多租户，并设置请求之前的租户上下文；tenant-id Header、tenantId 参数与登录用户的租户一致
+        filter = new UReport2SecurityFilter(securityFrameworkService, tenantFrameworkService, globalExceptionHandler);
+        TenantContextHolder.setTenantId(OLD_TENANT_ID);
+        TenantContextHolder.setIgnore(true);
+        MockHttpServletRequest request = buildRequest("/ureport/preview", SAVED_FILE);
+        request.addHeader(WebFrameworkUtils.HEADER_TENANT_ID, "1");
+        request.addParameter("tenantId", "1");
+        // mock 方法：只有查看权限；记录过滤链执行时的租户上下文
+        mockPermissions(false, true);
+        FilterChain chain = mock(FilterChain.class);
+        AtomicReference<Long> chainTenantId = new AtomicReference<>();
+        AtomicReference<Boolean> chainIgnore = new AtomicReference<>();
+        doAnswer(invocation -> {
+            chainTenantId.set(TenantContextHolder.getTenantId());
+            chainIgnore.set(TenantContextHolder.isIgnore());
+            return null;
+        }).when(chain).doFilter(any(), any());
+
+        // 调用
+        filter.doFilter(request, new MockHttpServletResponse(), chain);
+        // 断言：校验租户后放行，过滤链在登录用户的租户下执行
+        verify(tenantFrameworkService).validTenant(eq(1L));
+        verify(chain).doFilter(any(UReport2SessionRequestWrapper.class), any());
+        assertEquals(1L, chainTenantId.get());
+        assertFalse(chainIgnore.get());
+        // 断言：恢复请求之前的租户上下文
+        assertEquals(OLD_TENANT_ID, TenantContextHolder.getTenantId());
+        assertTrue(TenantContextHolder.isIgnore());
+    }
+
+    @Test
     public void testDoFilter_permissionException() throws Exception {
         // 准备参数：开启多租户，并设置请求之前的租户上下文
         filter = new UReport2SecurityFilter(securityFrameworkService, tenantFrameworkService, globalExceptionHandler);
@@ -388,6 +494,16 @@ public class UReport2SecurityFilterTest extends BaseMockitoUnitTest {
         CommonResult<?> result = JsonUtils.parseObject(response.getContentAsString(), CommonResult.class);
         assertNotNull(result);
         assertEquals(FORBIDDEN.getCode(), result.getCode());
+    }
+
+    private void assertRejected(MockHttpServletRequest request, Integer code) throws Exception {
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+        filter.doFilter(request, response, chain);
+        assertNull(chain.getRequest());
+        CommonResult<?> result = JsonUtils.parseObject(response.getContentAsString(), CommonResult.class);
+        assertNotNull(result);
+        assertEquals(code, result.getCode());
     }
 
 }

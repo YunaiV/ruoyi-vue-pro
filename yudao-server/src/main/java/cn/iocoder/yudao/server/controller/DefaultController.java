@@ -100,10 +100,10 @@ public class DefaultController {
                 "[OA 协同办公 yudao-module-oa - 已禁用][参考 https://doc.iocoder.cn/oa/build/ 开启]");
     }
 
-    @RequestMapping(value = { "/admin-api/ai/**"})
+    @RequestMapping(value = { "/admin-api/ai1/**"})
     public CommonResult<Boolean> ai404() {
         return CommonResult.error(NOT_IMPLEMENTED.getCode(),
-                "[AI 大模型 yudao-module-ai - 已禁用][参考 https://doc.iocoder.cn/ai/build/ 开启]");
+                "[AI Agent 平台（SpringAI） yudao-module-ai1-springai - 已禁用][参考 https://doc.iocoder.cn/ai/build/ 开启]");
     }
 
     @RequestMapping(value = { "/admin-api/iot/**"})
