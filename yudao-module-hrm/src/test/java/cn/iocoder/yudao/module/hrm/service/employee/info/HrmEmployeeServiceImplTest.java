@@ -874,15 +874,19 @@ public class HrmEmployeeServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testUpdateEmployee_leaderDescendantInvalid() {
         // mock 数据
-        HrmEmployeeDO employee = randomEmployeeDO(o -> o.setLeaderEmployeeId(null));
+        HrmEmployeeDO employee = randomEmployeeDO(o -> o.setLeaderEmployeeId(null)
+                .setJobNumber("HRM001").setMobile("13800138001"));
         employeeMapper.insert(employee);
-        HrmEmployeeDO childEmployee = randomEmployeeDO(o -> o.setLeaderEmployeeId(employee.getId()));
+        HrmEmployeeDO childEmployee = randomEmployeeDO(o -> o.setLeaderEmployeeId(employee.getId())
+                .setJobNumber("HRM002").setMobile("13800138002"));
         employeeMapper.insert(childEmployee);
-        HrmEmployeeDO grandchildEmployee = randomEmployeeDO(o -> o.setLeaderEmployeeId(childEmployee.getId()));
+        HrmEmployeeDO grandchildEmployee = randomEmployeeDO(o -> o.setLeaderEmployeeId(childEmployee.getId())
+                .setJobNumber("HRM003").setMobile("13800138003"));
         employeeMapper.insert(grandchildEmployee);
         // 准备参数
         HrmEmployeeSaveReqVO reqVO = randomEmployeeSaveReqVO(o -> o
-                .setId(employee.getId()).setLeaderEmployeeId(grandchildEmployee.getId()));
+                .setId(employee.getId()).setJobNumber(employee.getJobNumber()).setMobile(employee.getMobile())
+                .setLeaderEmployeeId(grandchildEmployee.getId()));
 
         // 调用，并断言异常
         assertServiceException(() -> employeeService.updateEmployee(reqVO), EMPLOYEE_LEADER_INVALID);
