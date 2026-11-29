@@ -466,7 +466,7 @@ public class PayRefundServiceImpl implements PayRefundService {
                 PayRefundStatusEnum.WAITING.getStatus()) > 0) {
             throw exception(REFUND_HAS_REFUNDING);
         }
-        PayRefundDO refund = refundMapper.selectByAppIdAndMerchantRefundId(appId, reqDTO.getMerchantRefundId());
+        PayRefundDO refund = refundMapper.selectLatestByAppIdAndMerchantRefundId(appId, reqDTO.getMerchantRefundId());
         if (refund == null) {
             return null;
         }

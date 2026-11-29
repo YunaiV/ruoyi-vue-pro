@@ -75,6 +75,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.NestedTestConfiguration;
+import org.springframework.test.context.junit.jupiter.SpringExtensionConfig;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -116,6 +117,7 @@ import static org.mockito.Mockito.*;
  *
  * @author 芋道源码
  */
+@SpringExtensionConfig(useTestClassScopedExtensionContext = true)
 @Import({AjDataSetServiceImpl.class, AjDataSetResultCache.class, AjDataSetServiceImplTest.TestConfig.class, AjDataSetServiceImplTest.ExecutorConfig.class})
 public class AjDataSetServiceImplTest extends BaseDbUnitTest {
 
@@ -4143,9 +4145,9 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
             String json = JsonUtils.toJsonString(CommonResult.success(dataSetService.testDataSet(reqVO)));
 
             // 断言：行内的数组、对象是 JSON 数组、对象，不是 {"0":..} 这样的对象；原样带上的行、普通字段不变，null 字段不输出
-            assertEquals("{\"code\":0,\"msg\":\"\",\"data\":{\"list\":[{\"id\":1},{\"id\":2,\"tags\":[\"a\",\"b\"],"
+            assertEquals(JSON.parseObject("{\"code\":0,\"msg\":\"\",\"data\":{\"list\":[{\"id\":1},{\"id\":2,\"tags\":[\"a\",\"b\"],"
                     + "\"items\":[{\"sku\":\"p1\",\"qty\":2},[3,[4]]],\"meta\":{\"path\":[1,{\"z\":true}]},\"empty\":[]}],"
-                    + "\"total\":0}}", json);
+                    + "\"total\":0}}"), JSON.parseObject(json));
         }
 
         @Test

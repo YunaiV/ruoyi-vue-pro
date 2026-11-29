@@ -53,6 +53,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.NestedTestConfiguration;
+import org.springframework.test.context.junit.jupiter.SpringExtensionConfig;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
@@ -79,6 +80,7 @@ import static org.mockito.Mockito.*;
  *
  * @author 芋道源码
  */
+@SpringExtensionConfig(useTestClassScopedExtensionContext = true)
 @Import({AjShareAccessServiceImpl.class, AjShareServiceImpl.class, AjReportServiceImpl.class,
         AjShareVerifyRedisDAO.class, AjShareAccessServiceImplTest.PropertiesConfig.class})
 @TestPropertySource(properties = {

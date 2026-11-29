@@ -84,6 +84,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.NestedTestConfiguration;
+import org.springframework.test.context.junit.jupiter.SpringExtensionConfig;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
@@ -120,6 +121,7 @@ import static org.mockito.Mockito.*;
  * @author 芋道源码
  */
 @Slf4j
+@SpringExtensionConfig(useTestClassScopedExtensionContext = true)
 @Import({AjExcelServiceImpl.class, AjReportServiceImpl.class, AjExcelController.class, AjExcelServiceImplTest.TestConfig.class})
 public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
