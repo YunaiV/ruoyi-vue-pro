@@ -15,10 +15,10 @@ public class GoViewProjectUpdateReqVO {
     @NotNull(message = "编号不能为空")
     private Long id;
 
-    @Schema(description = "项目名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "王五")
+    @Schema(description = "项目名称", example = "王五")
     private String name;
 
-    @Schema(description = "发布状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "发布状态", example = "1")
     @InEnum(value = CommonStatusEnum.class, message = "发布状态必须是 {value}")
     private Integer status;
 

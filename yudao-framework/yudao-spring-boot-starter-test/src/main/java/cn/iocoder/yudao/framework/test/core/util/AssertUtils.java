@@ -90,12 +90,29 @@ public class AssertUtils {
      * @param messageParams 消息参数
      */
     public static void assertServiceException(Executable executable, ErrorCode errorCode, Object... messageParams) {
+        // 调用方法，并校验错误码
+        ServiceException serviceException = assertServiceExceptionCode(executable, errorCode);
+        // 校验错误提示
+        String message = ServiceExceptionUtil.doFormat(errorCode.getCode(), errorCode.getMsg(), messageParams);
+        Assertions.assertEquals(message, serviceException.getMessage(), "错误提示不匹配");
+    }
+
+    /**
+     * 执行方法，校验抛出的 Service 异常的错误码；只校验错误码，不校验错误提示
+     *
+     * 适用于错误提示带运行时信息（例如说，数据库驱动、脚本引擎的报错）的场景，可通过返回的异常继续断言提示中的片段
+     *
+     * @param executable 业务异常
+     * @param errorCode 错误码对象
+     * @return 业务异常
+     */
+    public static ServiceException assertServiceExceptionCode(Executable executable, ErrorCode errorCode) {
         // 调用方法
         ServiceException serviceException = assertThrows(ServiceException.class, executable);
         // 校验错误码
-        Assertions.assertEquals(errorCode.getCode(), serviceException.getCode(), "错误码不匹配");
-        String message = ServiceExceptionUtil.doFormat(errorCode.getCode(), errorCode.getMsg(), messageParams);
-        Assertions.assertEquals(message, serviceException.getMessage(), "错误提示不匹配");
+        Assertions.assertEquals(errorCode.getCode(), serviceException.getCode(),
+                "错误码不匹配，实际提示：" + serviceException.getMessage());
+        return serviceException;
     }
 
 }

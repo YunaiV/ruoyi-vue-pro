@@ -1,10 +1,10 @@
 package cn.iocoder.yudao.module.report.framework.ureport2.core.provider;
 
-import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.date.DateUtils;
 import cn.iocoder.yudao.module.report.controller.admin.ureport2.vo.UReport2FileSaveReqVO;
 import cn.iocoder.yudao.module.report.dal.dataobject.ureport2.UReport2FileDO;
 import cn.iocoder.yudao.module.report.framework.ureport2.core.cache.UReport2ReportDefinitionCache;
+import cn.iocoder.yudao.module.report.framework.ureport2.core.util.UReport2FileNameUtils;
 import cn.iocoder.yudao.module.report.service.ureport2.UReport2FileService;
 import com.bstek.ureport.provider.report.ReportFile;
 import com.bstek.ureport.provider.report.ReportProvider;
@@ -33,7 +33,7 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.UREPORT2_F
 @RequiredArgsConstructor
 public class UReport2DatabaseReportProvider implements ReportProvider {
 
-    public static final String PREFIX = "db:";
+    public static final String PREFIX = UReport2FileNameUtils.PREFIX;
 
     private static final String NAME = "数据库";
 
@@ -42,7 +42,7 @@ public class UReport2DatabaseReportProvider implements ReportProvider {
 
     @Override
     public InputStream loadReport(String file) {
-        UReport2FileDO reportFile = ureport2FileService.getFileByName(removePrefix(file));
+        UReport2FileDO reportFile = ureport2FileService.getFileByName(UReport2FileNameUtils.removePrefix(file));
         if (reportFile == null) {
             throw exception(UREPORT2_FILE_NOT_EXISTS);
         }
@@ -52,7 +52,7 @@ public class UReport2DatabaseReportProvider implements ReportProvider {
     @Override
     public void deleteReport(String file) {
         // 删除模板，并发布新的版本号，让所有实例的缓存失效；本实例的缓存，由 Service 在删除时移除，与管理后台的删除一致
-        ureport2FileService.deleteFileByName(removePrefix(file));
+        ureport2FileService.deleteFileByName(UReport2FileNameUtils.removePrefix(file));
     }
 
     @Override
@@ -64,7 +64,7 @@ public class UReport2DatabaseReportProvider implements ReportProvider {
     @Override
     public void saveReport(String file, String content) {
         // 保存模板，并发布新的版本号，让所有实例的缓存失效
-        String version = ureport2FileService.saveFile(new UReport2FileSaveReqVO().setName(removePrefix(file)).setContent(content));
+        String version = ureport2FileService.saveFile(new UReport2FileSaveReqVO().setName(UReport2FileNameUtils.removePrefix(file)).setContent(content));
         // 设计器随后会缓存本次解析的模板定义，所以使用本次保存发布的版本号，不能重新读取 Redis 中的最新版本号
         reportDefinitionCache.onFileSaved(file, version);
     }
@@ -82,10 +82,6 @@ public class UReport2DatabaseReportProvider implements ReportProvider {
     @Override
     public String getPrefix() {
         return PREFIX;
-    }
-
-    private static String removePrefix(String file) {
-        return StrUtil.removePrefix(file, PREFIX);
     }
 
 }

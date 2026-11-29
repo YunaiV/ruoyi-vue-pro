@@ -1,8 +1,10 @@
 package cn.iocoder.yudao.module.erp.service.stock;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.module.erp.controller.admin.stock.vo.warehouse.ErpWarehouseImportExcelVO;
 import cn.iocoder.yudao.module.erp.controller.admin.stock.vo.warehouse.ErpWarehouseSaveReqVO;
 import cn.iocoder.yudao.module.erp.controller.admin.stock.vo.warehouse.ErpWarehousePageReqVO;
+import cn.iocoder.yudao.module.erp.controller.admin.common.vo.ErpImportRespVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.stock.ErpWarehouseDO;
 import jakarta.validation.Valid;
 
@@ -92,11 +94,38 @@ public interface ErpWarehouseService {
     }
 
     /**
+     * 获得仓库列表（按仓库名称）
+     *
+     * @param names 仓库名称数组
+     * @return 仓库列表
+     */
+    List<ErpWarehouseDO> getWarehouseListByNames(Collection<String> names);
+
+    /**
+     * 获得仓库 Map（按仓库名称）
+     *
+     * @param names 仓库名称数组
+     * @return 仓库 Map，key 为仓库名称
+     */
+    default Map<String, ErpWarehouseDO> getWarehouseMapByNames(Collection<String> names) {
+        return convertMap(getWarehouseListByNames(names), ErpWarehouseDO::getName);
+    }
+
+    /**
      * 获得仓库分页
      *
      * @param pageReqVO 分页查询
      * @return 仓库分页
      */
     PageResult<ErpWarehouseDO> getWarehousePage(ErpWarehousePageReqVO pageReqVO);
+
+    /**
+     * 导入仓库
+     *
+     * @param list           Excel 数据
+     * @param updateSupport 是否支持更新已存在的仓库
+     * @return 导入结果
+     */
+    ErpImportRespVO importWarehouseList(List<ErpWarehouseImportExcelVO> list, boolean updateSupport);
 
 }

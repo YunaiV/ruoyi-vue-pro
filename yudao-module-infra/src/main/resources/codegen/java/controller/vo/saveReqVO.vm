@@ -21,7 +21,7 @@ import java.time.LocalDateTime;
 #end
 ## 特殊：主子表专属逻辑
 #foreach ($subTable in $subTables)
-import ${basePackage}.module.${subTable.moduleName}.dal.dataobject.${subTable.businessName}.${subTable.className}DO;
+import ${basePackage}.module.${table.moduleName}.dal.dataobject.${table.businessName}.${subTable.className}DO;
 #end
 
 @Schema(description = "${sceneEnum.name} - ${table.classComment}新增/修改 Request VO")

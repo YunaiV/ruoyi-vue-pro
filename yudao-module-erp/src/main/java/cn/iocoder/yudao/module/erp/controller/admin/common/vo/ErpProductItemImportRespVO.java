@@ -1,0 +1,83 @@
+package cn.iocoder.yudao.module.erp.controller.admin.common.vo;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.math.BigDecimal;
+
+/**
+ * ERP 单据产品明细 Excel 导入解析结果 VO
+ *
+ * 字段名与前端明细表格的行字段保持一致，便于直接回填
+ */
+@Schema(description = "管理后台 - ERP 单据产品明细导入结果 VO")
+@Data
+@Builder
+@AllArgsConstructor
+@NoArgsConstructor
+public class ErpProductItemImportRespVO {
+
+    @Schema(description = "明细编号，导入解析时为空")
+    private Long id;
+
+    @Schema(description = "产品编号")
+    private Long productId;
+
+    @Schema(description = "产品单位编号")
+    private Long productUnitId;
+
+    @Schema(description = "产品单位名称")
+    private String productUnitName;
+
+    @Schema(description = "产品条码")
+    private String productBarCode;
+
+    @Schema(description = "产品单价")
+    private BigDecimal productPrice;
+
+    @Schema(description = "库存数量")
+    private BigDecimal stockCount;
+
+    @Schema(description = "数量")
+    private BigDecimal count;
+
+    @Schema(description = "实盘数量")
+    private BigDecimal actualCount;
+
+    @Schema(description = "备注")
+    private String remark;
+
+    @Schema(description = "仓库编号")
+    private Long warehouseId;
+
+    @Schema(description = "仓库名称")
+    private String warehouseName;
+
+    @Schema(description = "调出仓库编号")
+    private Long fromWarehouseId;
+
+    @Schema(description = "调出仓库名称")
+    private String fromWarehouseName;
+
+    @Schema(description = "调入仓库编号")
+    private Long toWarehouseId;
+
+    @Schema(description = "调入仓库名称")
+    private String toWarehouseName;
+
+    @Schema(description = "税率")
+    private BigDecimal taxPercent;
+
+    @Schema(description = "产品金额")
+    private BigDecimal totalProductPrice;
+
+    @Schema(description = "税额")
+    private BigDecimal taxPrice;
+
+    @Schema(description = "总金额")
+    private BigDecimal totalPrice;
+
+}

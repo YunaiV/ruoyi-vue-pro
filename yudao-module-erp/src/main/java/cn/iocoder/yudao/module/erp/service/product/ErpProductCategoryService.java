@@ -1,7 +1,9 @@
 package cn.iocoder.yudao.module.erp.service.product;
 
+import cn.iocoder.yudao.module.erp.controller.admin.product.vo.category.ErpProductCategoryImportExcelVO;
 import cn.iocoder.yudao.module.erp.controller.admin.product.vo.category.ErpProductCategoryListReqVO;
 import cn.iocoder.yudao.module.erp.controller.admin.product.vo.category.ErpProductCategorySaveReqVO;
+import cn.iocoder.yudao.module.erp.controller.admin.common.vo.ErpImportRespVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.product.ErpProductCategoryDO;
 import jakarta.validation.Valid;
 
@@ -73,5 +75,30 @@ public interface ErpProductCategoryService {
     default Map<Long, ErpProductCategoryDO> getProductCategoryMap(Collection<Long> ids) {
         return convertMap(getProductCategoryList(ids), ErpProductCategoryDO::getId);
     }
+
+    /**
+     * 根据编码获得产品分类
+     *
+     * @param code 分类编码
+     * @return 产品分类
+     */
+    ErpProductCategoryDO getProductCategoryByCode(String code);
+
+    /**
+     * 根据名称获得产品分类列表
+     *
+     * @param name 分类名称
+     * @return 产品分类列表
+     */
+    List<ErpProductCategoryDO> getProductCategoryListByName(String name);
+
+    /**
+     * 导入产品分类
+     *
+     * @param list           Excel 数据
+     * @param updateSupport 是否支持更新已存在的分类
+     * @return 导入结果
+     */
+    ErpImportRespVO importProductCategoryList(List<ErpProductCategoryImportExcelVO> list, boolean updateSupport);
 
 }

@@ -5,7 +5,6 @@ import cn.iocoder.yudao.framework.common.biz.system.permission.PermissionCommonA
 import cn.iocoder.yudao.framework.security.config.SecurityProperties;
 import cn.iocoder.yudao.module.report.framework.jmreport.core.service.JmOnlDragExternalServiceImpl;
 import cn.iocoder.yudao.module.report.framework.jmreport.core.service.JmReportTokenServiceImpl;
-import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
 import org.jeecg.modules.jmreport.api.JmReportTokenServiceI;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
@@ -28,7 +27,11 @@ public class JmReportConfiguration {
         return new JmReportTokenServiceImpl(oAuth2TokenApi, permissionApi, securityProperties);
     }
 
-    @Bean // 暂时注释：可以按需实现后打开
+    /**
+     * 积木仪表盘的外部数据服务（IOnlDragExternalService）：已注册，并用 @Primary 优先采用芋道的实现，
+     * 需要对接字典、日志等数据时在 {@link JmOnlDragExternalServiceImpl} 中扩展
+     */
+    @Bean
     @Primary
     public JmOnlDragExternalServiceImpl jmOnlDragExternalService2() {
         return new JmOnlDragExternalServiceImpl();

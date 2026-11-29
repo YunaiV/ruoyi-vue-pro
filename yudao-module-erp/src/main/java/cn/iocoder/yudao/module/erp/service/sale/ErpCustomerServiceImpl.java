@@ -1,22 +1,31 @@
 package cn.iocoder.yudao.module.erp.service.sale;
 
+import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.customer.ErpCustomerImportExcelVO;
 import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.customer.ErpCustomerPageReqVO;
 import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.customer.ErpCustomerSaveReqVO;
+import cn.iocoder.yudao.module.erp.controller.admin.common.vo.ErpImportRespVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpCustomerDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpCustomerMapper;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.CUSTOMER_NOT_ENABLE;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.CUSTOMER_NOT_EXISTS;
+import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.ERP_IMPORT_LIST_IS_EMPTY;
 
 /**
  * ERP 客户 Service 实现类
@@ -92,6 +101,55 @@ public class ErpCustomerServiceImpl implements ErpCustomerService {
     @Override
     public List<ErpCustomerDO> getCustomerListByStatus(Integer status) {
         return customerMapper.selectListByStatus(status);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public ErpImportRespVO importCustomerList(List<ErpCustomerImportExcelVO> importList, boolean updateSupport) {
+        // 1. 参数校验
+        if (CollUtil.isEmpty(importList)) {
+            throw exception(ERP_IMPORT_LIST_IS_EMPTY);
+        }
+
+        // 2. 遍历，逐个创建或更新；单行失败不影响后续行（逐行等值查询，避免 IN 条件超过 1000 条）
+        ErpImportRespVO respVO = ErpImportRespVO.builder()
+                .createNames(new ArrayList<>()).updateNames(new ArrayList<>())
+                .failureNames(new LinkedHashMap<>()).build();
+        for (int i = 0; i < importList.size(); i++) {
+            ErpCustomerImportExcelVO item = importList.get(i);
+            String name = StrUtil.trimToEmpty(item.getName());
+            String key = StrUtil.isNotBlank(name) ? name : "第" + (i + 1) + "行";
+            try {
+                // 3.1 校验必填字段
+                if (StrUtil.isBlank(name)) {
+                    respVO.getFailureNames().put(key, "客户名称不能为空");
+                    continue;
+                }
+                // 3.2 状态为空时默认启用
+                if (item.getStatus() == null) {
+                    item.setStatus(CommonStatusEnum.ENABLE.getStatus());
+                }
+                ErpCustomerSaveReqVO saveReqVO = BeanUtils.toBean(item, ErpCustomerSaveReqVO.class);
+                saveReqVO.setName(name);
+                // 3.3 判断创建 or 更新
+                ErpCustomerDO existCustomer = customerMapper.selectByName(name);
+                if (existCustomer != null) {
+                    if (!updateSupport) {
+                        respVO.getFailureNames().put(key, "客户已存在");
+                        continue;
+                    }
+                    saveReqVO.setId(existCustomer.getId());
+                    updateCustomer(saveReqVO);
+                    respVO.getUpdateNames().add(name);
+                } else {
+                    createCustomer(saveReqVO);
+                    respVO.getCreateNames().add(name);
+                }
+            } catch (ServiceException ex) {
+                respVO.getFailureNames().put(key, ex.getMessage());
+            }
+        }
+        return respVO;
     }
 
 }

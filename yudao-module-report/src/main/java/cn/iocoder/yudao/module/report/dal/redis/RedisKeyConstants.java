@@ -17,4 +17,14 @@ public interface RedisKeyConstants {
      */
     String UREPORT2_FILE_VERSION = "report:ureport2_file_version:%d:%s";
 
+    /**
+     * AJ-Report 分享码（口令）输错次数
+     *
+     * 第一次输错时设置过期时间；达到上限后刷新为锁定时长，锁定期间拒绝一切校验
+     *
+     * KEY 格式：report:aj:share_verify_fail:{shareCode}
+     * VALUE 数据格式：String 输错次数
+     */
+    String AJ_SHARE_VERIFY_FAIL = "report:aj:share_verify_fail:%s";
+
 }
