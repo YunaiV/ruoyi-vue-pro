@@ -60,6 +60,18 @@ public interface PayRefundMapper extends BaseMapperX<PayRefundDO> {
     @Options(flushCache = Options.FlushCachePolicy.TRUE)
     PayRefundDO selectLatestById(@Param("id") Long id);
 
+    /**
+     * 在退款锁内重新读取商户退款单，跳过锁外查询留下的 MyBatis 一级缓存
+     *
+     * @param appId 应用编号
+     * @param merchantRefundId 商户退款编号
+     * @return 最新退款单
+     */
+    @Select("SELECT * FROM pay_refund WHERE app_id = #{appId} AND merchant_refund_id = #{merchantRefundId} AND deleted = 0")
+    @Options(flushCache = Options.FlushCachePolicy.TRUE)
+    PayRefundDO selectLatestByAppIdAndMerchantRefundId(@Param("appId") Long appId,
+                                                      @Param("merchantRefundId") String merchantRefundId);
+
     default int updateByIdAndStatus(Long id, Integer status, PayRefundDO update) {
         return update(update, new LambdaQueryWrapper<PayRefundDO>()
                 .eq(PayRefundDO::getId, id).eq(PayRefundDO::getStatus, status));

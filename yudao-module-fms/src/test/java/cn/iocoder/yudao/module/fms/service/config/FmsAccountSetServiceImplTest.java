@@ -23,6 +23,7 @@ import cn.iocoder.yudao.module.fms.service.config.FmsVoucherWordService;
 import javax.annotation.Resource;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.boot.test.mock.mockito.MockBean;
 
 import java.time.LocalDateTime;
@@ -199,6 +200,7 @@ public class FmsAccountSetServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    @Transactional
     public void testLockAccountSet_success() {
         // mock 数据
         FmsAccountSetDO accountSet = buildAccountSetDO("WK001", true);
@@ -212,6 +214,7 @@ public class FmsAccountSetServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    @Transactional
     public void testLockAccountSet_notExists() {
         // 调用，并断言异常
         assertServiceException(() -> accountSetService.lockAccountSet(randomLongId()),
