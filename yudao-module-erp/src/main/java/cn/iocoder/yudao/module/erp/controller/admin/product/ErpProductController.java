@@ -7,22 +7,28 @@ import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
+import cn.iocoder.yudao.module.erp.controller.admin.product.vo.product.ErpProductImportExcelVO;
 import cn.iocoder.yudao.module.erp.controller.admin.product.vo.product.ErpProductPageReqVO;
 import cn.iocoder.yudao.module.erp.controller.admin.product.vo.product.ErpProductRespVO;
 import cn.iocoder.yudao.module.erp.controller.admin.product.vo.product.ProductSaveReqVO;
+import cn.iocoder.yudao.module.erp.controller.admin.common.vo.ErpImportRespVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.product.ErpProductDO;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.Parameters;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import javax.annotation.Resource;
 import javax.servlet.http.HttpServletResponse;
 import javax.validation.Valid;
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.util.Arrays;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.apilog.core.enums.OperateTypeEnum.EXPORT;
@@ -100,6 +106,38 @@ public class ErpProductController {
         // 导出 Excel
         ExcelUtils.write(response, "产品.xls", "数据", ErpProductRespVO.class,
                 pageResult.getList());
+    }
+
+    @GetMapping("/get-import-template")
+    @Operation(summary = "获得产品导入模板")
+    public void importTemplate(HttpServletResponse response) throws IOException {
+        // 手动创建导入 demo；分类编码、分类名称、单位名称请按系统中已有的实际数据填写
+        // 分类编码与分类名称至少填一个：填了编码按编码唯一定位；只填名称时若存在同名分类会提示改填编码
+        List<ErpProductImportExcelVO> list = Arrays.asList(
+                ErpProductImportExcelVO.builder().barCode("SP001").name("示例产品").standard("默认规格")
+                        .unitName("示例单位").categoryCode("FL001").categoryName("示例分类")
+                        .status(CommonStatusEnum.ENABLE.getStatus()).remark("示例数据").build(),
+                ErpProductImportExcelVO.builder().barCode("SP002").name("示例产品2")
+                        .unitName("示例单位").categoryName("示例分类")
+                        .salePrice(new BigDecimal("10.00"))
+                        .status(CommonStatusEnum.ENABLE.getStatus()).build()
+        );
+        // 输出
+        ExcelUtils.write(response, "产品导入模板.xls", "数据", ErpProductImportExcelVO.class, list);
+    }
+
+    @PostMapping("/import")
+    @Operation(summary = "导入产品")
+    @Parameters({
+            @Parameter(name = "file", description = "Excel 文件", required = true),
+            @Parameter(name = "updateSupport", description = "是否支持更新，默认为 false", example = "true")
+    })
+    @PreAuthorize("@ss.hasPermission('erp:product:create')")
+    public CommonResult<ErpImportRespVO> importExcel(@RequestParam("file") MultipartFile file,
+                                                     @RequestParam(value = "updateSupport", required = false,
+                                                             defaultValue = "false") Boolean updateSupport) throws Exception {
+        List<ErpProductImportExcelVO> list = ExcelUtils.read(file, ErpProductImportExcelVO.class);
+        return success(productService.importProductList(list, updateSupport));
     }
 
 }

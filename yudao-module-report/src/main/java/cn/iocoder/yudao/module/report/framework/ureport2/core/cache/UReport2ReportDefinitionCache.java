@@ -7,6 +7,7 @@ import cn.iocoder.yudao.module.report.dal.redis.ureport2.UReport2FileVersionRedi
 import cn.iocoder.yudao.module.report.framework.ureport2.core.util.UReport2FileNameUtils;
 import com.bstek.ureport.cache.ReportDefinitionCache;
 import com.bstek.ureport.definition.ReportDefinition;
+import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 
 import java.util.HashMap;
@@ -135,15 +136,11 @@ public class UReport2ReportDefinitionCache implements ReportDefinitionCache {
      *
      * @author 芋道源码
      */
+    @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
     private static class CachedReportDefinition {
 
         private final String version;
         private final ReportDefinition reportDefinition;
-
-        private CachedReportDefinition(String version, ReportDefinition reportDefinition) {
-            this.version = version;
-            this.reportDefinition = reportDefinition;
-        }
 
     }
 

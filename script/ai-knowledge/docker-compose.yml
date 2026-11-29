@@ -1,0 +1,50 @@
+# AI 知识库增强组件：Docling 独立解析服务 + Elasticsearch 全文检索
+# 用法、配置、验证见同目录 README.md；在本目录执行：docker compose up -d
+
+name: yudao-ai-knowledge
+
+services:
+  docling-serve:
+    # 官方 CPU 镜像；有 GPU 时换成 docling-serve-cu128 等镜像。版本固定后再升级，pdf-backend 名称随版本变化
+    image: ghcr.io/docling-project/docling-serve:${DOCLING_SERVE_VERSION:-latest}
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Shanghai
+      # 与芋道 yudao.ai1.knowledge.docling.api-key 取同一个值（同一个 Secret 注入两边）；留空表示不鉴权
+      DOCLING_SERVE_API_KEY: ${DOCLING_API_KEY:-}
+      # 单文档最长处理时间，应不小于芋道的任务总超时（默认 5 分钟）
+      DOCLING_SERVE_MAX_DOCUMENT_TIMEOUT: ${DOCLING_MAX_DOCUMENT_TIMEOUT:-600}
+      # 处理线程数；芋道 concurrency 不宜超过“副本数 × 每副本线程数”
+      DOCLING_SERVE_ENG_LOC_NUM_WORKERS: ${DOCLING_WORKERS:-3}
+    # 只绑定本机回环地址，供本机运行的 yudao-server 访问；不要直接暴露到公网
+    ports:
+      - "127.0.0.1:${DOCLING_PORT:-5001}:5001"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:5001/health', timeout=3).status == 200 else 1)\""]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:${ELASTICSEARCH_VERSION:-8.5.3}
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Shanghai
+      discovery.type: single-node
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+      # 体验环境关闭安全；生产请开启并在 yudao.ai1.knowledge.elasticsearch 配置 username / password
+      xpack.security.enabled: "false"
+    volumes:
+      - elasticsearch-data:/usr/share/elasticsearch/data
+    ports:
+      - "127.0.0.1:${ELASTICSEARCH_PORT:-9200}:9200"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9200/_cluster/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+volumes:
+  elasticsearch-data:

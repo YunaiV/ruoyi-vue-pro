@@ -1,18 +1,27 @@
 package cn.iocoder.yudao.module.erp.service.product;
 
+import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.module.erp.controller.admin.product.vo.unit.ErpProductUnitImportExcelVO;
 import cn.iocoder.yudao.module.erp.controller.admin.product.vo.unit.ErpProductUnitPageReqVO;
 import cn.iocoder.yudao.module.erp.controller.admin.product.vo.unit.ErpProductUnitSaveReqVO;
+import cn.iocoder.yudao.module.erp.controller.admin.common.vo.ErpImportRespVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.product.ErpProductUnitDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.product.ErpProductUnitMapper;
 import com.google.common.annotations.VisibleForTesting;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import javax.annotation.Resource;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -106,6 +115,60 @@ public class ErpProductUnitServiceImpl implements ErpProductUnitService {
     @Override
     public List<ErpProductUnitDO> getProductUnitList(Collection<Long> ids) {
          return productUnitMapper.selectByIds(ids);
+    }
+
+    @Override
+    public ErpProductUnitDO getProductUnitByName(String name) {
+        return productUnitMapper.selectByName(name);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public ErpImportRespVO importProductUnitList(List<ErpProductUnitImportExcelVO> importList, boolean updateSupport) {
+        // 1. 参数校验
+        if (CollUtil.isEmpty(importList)) {
+            throw exception(ERP_IMPORT_LIST_IS_EMPTY);
+        }
+
+        // 2. 遍历，逐个创建或更新；单行失败不影响后续行（逐行等值查询，避免 IN 条件超过 1000 条）
+        ErpImportRespVO respVO = ErpImportRespVO.builder()
+                .createNames(new ArrayList<>()).updateNames(new ArrayList<>())
+                .failureNames(new LinkedHashMap<>()).build();
+        for (int i = 0; i < importList.size(); i++) {
+            ErpProductUnitImportExcelVO item = importList.get(i);
+            String name = StrUtil.trimToEmpty(item.getName());
+            String key = StrUtil.isNotBlank(name) ? name : "第" + (i + 1) + "行";
+            try {
+                // 3.1 校验必填字段
+                if (StrUtil.isBlank(name)) {
+                    respVO.getFailureNames().put(key, "单位名称不能为空");
+                    continue;
+                }
+                // 3.2 状态为空时默认启用
+                if (item.getStatus() == null) {
+                    item.setStatus(CommonStatusEnum.ENABLE.getStatus());
+                }
+                ErpProductUnitSaveReqVO saveReqVO = BeanUtils.toBean(item, ErpProductUnitSaveReqVO.class);
+                saveReqVO.setName(name);
+                // 3.3 判断创建 or 更新
+                ErpProductUnitDO existUnit = productUnitMapper.selectByName(name);
+                if (existUnit != null) {
+                    if (!updateSupport) {
+                        respVO.getFailureNames().put(key, "单位名称已存在");
+                        continue;
+                    }
+                    saveReqVO.setId(existUnit.getId());
+                    updateProductUnit(saveReqVO);
+                    respVO.getUpdateNames().add(name);
+                } else {
+                    createProductUnit(saveReqVO);
+                    respVO.getCreateNames().add(name);
+                }
+            } catch (ServiceException ex) {
+                respVO.getFailureNames().put(key, ex.getMessage());
+            }
+        }
+        return respVO;
     }
 
 }

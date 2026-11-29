@@ -1,10 +1,9 @@
 package cn.iocoder.yudao.module.bpm.api.task;
 
-import cn.iocoder.yudao.module.bpm.service.task.BpmTaskService;
+import cn.iocoder.yudao.module.bpm.service.task.BpmTaskUpdateService;
+import javax.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
-
-import javax.annotation.Resource;
 
 /**
  * 流程任务 Api 实现类
@@ -16,11 +15,11 @@ import javax.annotation.Resource;
 public class BpmProcessTaskApiImpl implements BpmProcessTaskApi {
 
     @Resource
-    private BpmTaskService bpmTaskService;
+    private BpmTaskUpdateService taskUpdateService;
 
     @Override
     public void triggerTask(String processInstanceId, String taskDefineKey) {
-        bpmTaskService.triggerTask(processInstanceId, taskDefineKey);
+        taskUpdateService.triggerTask(processInstanceId, taskDefineKey);
     }
 
 }

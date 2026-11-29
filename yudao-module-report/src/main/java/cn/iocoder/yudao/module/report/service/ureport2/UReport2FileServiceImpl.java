@@ -10,7 +10,6 @@ import cn.iocoder.yudao.module.report.dal.dataobject.ureport2.UReport2FileDO;
 import cn.iocoder.yudao.module.report.dal.mysql.ureport2.UReport2FileMapper;
 import cn.iocoder.yudao.module.report.dal.redis.ureport2.UReport2FileVersionRedisDAO;
 import cn.iocoder.yudao.module.report.framework.ureport2.core.cache.UReport2ReportDefinitionCache;
-import cn.iocoder.yudao.module.report.framework.ureport2.core.provider.UReport2DatabaseReportProvider;
 import cn.iocoder.yudao.module.report.framework.ureport2.core.util.UReport2FileNameUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -97,7 +96,7 @@ public class UReport2FileServiceImpl implements UReport2FileService {
         } finally {
             // 移除本实例的模板缓存（没有过期时间），即使发布版本号失败，也不再保留已删除模板的缓存
             if (reportDefinitionCache != null) {
-                reportDefinitionCache.onFileDeleted(UReport2DatabaseReportProvider.PREFIX + name);
+                reportDefinitionCache.onFileDeleted(UReport2FileNameUtils.addPrefix(name));
             }
         }
     }
@@ -126,7 +125,7 @@ public class UReport2FileServiceImpl implements UReport2FileService {
      */
     private String publishVersion(Long tenantId, String name) {
         // 版本号与 UReport2 的模板缓存共用，按包含存储前缀的模板名称存储
-        return ureport2FileVersionRedisDAO.refresh(tenantId, UReport2DatabaseReportProvider.PREFIX + name);
+        return ureport2FileVersionRedisDAO.refresh(tenantId, UReport2FileNameUtils.addPrefix(name));
     }
 
     private static Long getTenantId() {

@@ -2,6 +2,12 @@ package cn.iocoder.yudao.module.report.framework.ureport2.core.web;
 
 import cn.hutool.core.util.IdUtil;
 import cn.iocoder.yudao.framework.security.core.LoginUser;
+import javax.servlet.ServletContext;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletRequestWrapper;
+import javax.servlet.http.HttpSession;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
 import org.springframework.web.util.WebUtils;
 
 import javax.servlet.ServletContext;
@@ -96,15 +102,11 @@ public class UReport2SessionRequestWrapper extends HttpServletRequestWrapper {
      *
      * @author 芋道源码
      */
+    @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
     static class UReport2HttpSession implements HttpSession {
 
         private final HttpSession session;
         private final String id;
-
-        UReport2HttpSession(HttpSession session, String id) {
-            this.session = session;
-            this.id = id;
-        }
 
         @Override
         public String getId() {

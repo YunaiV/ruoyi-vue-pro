@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.report.service.goview;
 
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
@@ -45,6 +46,7 @@ public class GoViewProjectServiceImplTest extends BaseDbUnitTest {
         // 校验记录的属性是否正确
         GoViewProjectDO goViewProject = goViewProjectMapper.selectById(goViewProjectId);
         assertPojoEquals(reqVO, goViewProject);
+        assertEquals(CommonStatusEnum.DISABLE.getStatus(), goViewProject.getStatus());
     }
 
     @Test
@@ -112,7 +114,7 @@ public class GoViewProjectServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testGetMyGoViewProjectPage() {
+    public void testGetMyProjectPage() {
         // mock 数据
         GoViewProjectDO dbGoViewProject = randomPojo(GoViewProjectDO.class, o -> { // 等会查询到
             o.setCreator("1");
@@ -130,6 +132,20 @@ public class GoViewProjectServiceImplTest extends BaseDbUnitTest {
         assertEquals(1, pageResult.getTotal());
         assertEquals(1, pageResult.getList().size());
         assertPojoEquals(dbGoViewProject, pageResult.getList().get(0));
+    }
+
+    @Test
+    public void testGetMyProjectPage_userIdNull() {
+        // mock 数据：creator 为字面量 "null"
+        goViewProjectMapper.insert(randomPojo(GoViewProjectDO.class, o -> o.setCreator("null")));
+        // 准备参数
+        PageParam reqVO = new PageParam();
+
+        // 调用
+        PageResult<GoViewProjectDO> pageResult = goViewProjectService.getMyProjectPage(reqVO, null);
+        // 断言：null 按 SQL NULL 比较，不会匹配字面量 "null"
+        assertEquals(0, pageResult.getTotal());
+        assertTrue(pageResult.getList().isEmpty());
     }
 
 }

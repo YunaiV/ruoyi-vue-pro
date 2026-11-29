@@ -7,22 +7,27 @@ import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
+import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.customer.ErpCustomerImportExcelVO;
 import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.customer.ErpCustomerPageReqVO;
 import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.customer.ErpCustomerRespVO;
 import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.customer.ErpCustomerSaveReqVO;
+import cn.iocoder.yudao.module.erp.controller.admin.common.vo.ErpImportRespVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpCustomerDO;
 import cn.iocoder.yudao.module.erp.service.sale.ErpCustomerService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.Parameters;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import javax.annotation.Resource;
 import javax.servlet.http.HttpServletResponse;
 import javax.validation.Valid;
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.apilog.core.enums.OperateTypeEnum.EXPORT;
@@ -97,6 +102,34 @@ public class ErpCustomerController {
         // 导出 Excel
         ExcelUtils.write(response, "客户.xls", "数据", ErpCustomerRespVO.class,
                         BeanUtils.toBean(list, ErpCustomerRespVO.class));
+    }
+
+    @GetMapping("/get-import-template")
+    @Operation(summary = "获得客户导入模板")
+    public void importTemplate(HttpServletResponse response) throws IOException {
+        // 手动创建导入 demo
+        List<ErpCustomerImportExcelVO> list = Arrays.asList(
+                ErpCustomerImportExcelVO.builder().name("示例客户").contact("王五").mobile("15601691300")
+                        .status(CommonStatusEnum.ENABLE.getStatus()).sort(1).build(),
+                ErpCustomerImportExcelVO.builder().name("示例客户2").contact("赵六").telephone("021-12345678")
+                        .status(CommonStatusEnum.ENABLE.getStatus()).sort(2).build()
+        );
+        // 输出
+        ExcelUtils.write(response, "客户导入模板.xls", "数据", ErpCustomerImportExcelVO.class, list);
+    }
+
+    @PostMapping("/import")
+    @Operation(summary = "导入客户")
+    @Parameters({
+            @Parameter(name = "file", description = "Excel 文件", required = true),
+            @Parameter(name = "updateSupport", description = "是否支持更新，默认为 false", example = "true")
+    })
+    @PreAuthorize("@ss.hasPermission('erp:customer:create')")
+    public CommonResult<ErpImportRespVO> importExcel(@RequestParam("file") MultipartFile file,
+                                                     @RequestParam(value = "updateSupport", required = false,
+                                                             defaultValue = "false") Boolean updateSupport) throws Exception {
+        List<ErpCustomerImportExcelVO> list = ExcelUtils.read(file, ErpCustomerImportExcelVO.class);
+        return success(customerService.importCustomerList(list, updateSupport));
     }
 
 }

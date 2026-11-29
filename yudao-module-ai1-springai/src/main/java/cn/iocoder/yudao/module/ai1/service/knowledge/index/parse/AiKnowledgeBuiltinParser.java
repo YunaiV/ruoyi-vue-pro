@@ -1,0 +1,305 @@
+package cn.iocoder.yudao.module.ai1.service.knowledge.index.parse;
+
+import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.io.FileUtil;
+import cn.hutool.core.util.StrUtil;
+import cn.hutool.crypto.SecureUtil;
+import cn.iocoder.yudao.module.ai1.service.knowledge.index.bo.AiKnowledgeDocumentParseRespBO;
+import cn.iocoder.yudao.module.ai1.service.knowledge.index.parse.docling.AiKnowledgeDoclingResultParser;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDResources;
+import org.apache.pdfbox.pdmodel.graphics.PDXObject;
+import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
+import org.apache.poi.xslf.usermodel.XMLSlideShow;
+import org.apache.poi.xslf.usermodel.XSLFGroupShape;
+import org.apache.poi.xslf.usermodel.XSLFPictureShape;
+import org.apache.poi.xslf.usermodel.XSLFShape;
+import org.apache.poi.xslf.usermodel.XSLFSlide;
+import org.apache.poi.xwpf.usermodel.IBodyElement;
+import org.apache.poi.xwpf.usermodel.XWPFDocument;
+import org.apache.poi.xwpf.usermodel.XWPFParagraph;
+import org.apache.poi.xwpf.usermodel.XWPFPicture;
+import org.apache.poi.xwpf.usermodel.XWPFPictureData;
+import org.apache.poi.xwpf.usermodel.XWPFRun;
+import org.springframework.ai.document.Document;
+import org.springframework.ai.reader.tika.TikaDocumentReader;
+import org.springframework.core.io.ByteArrayResource;
+
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+// TODO @AI：是不是不要叫内置，而是 Tika 这样更统一点？
+/**
+ * 内置解析器：正文由 Tika 读取；PDF（PDFBox）、DOCX、PPTX（POI）可抽取内嵌图片
+ *
+ * 做不到的：旧版 .doc / .ppt 的内嵌图、PDF 中嵌套在 Form XObject 里的图、EMF / WMF 矢量图、扫描页 OCR（需要 Docling）。
+ * 抽取图片的开销按上限控制：超过 maxCount 的只计数不解码。
+ *
+ * @author 芋道源码
+ */
+@Slf4j
+public class AiKnowledgeBuiltinParser {
+
+    /**
+     * 过小的图片（图标、分隔线、装饰）不提取，也不计入跳过
+     */
+    static final int MIN_IMAGE_SIZE = 48;
+
+    /**
+     * 图片抽取结果
+     */
+    public static class ExtractedImages {
+
+        // TODO @AI：注释；
+        public final List<AiKnowledgeDocumentParseRespBO.Image> images = new ArrayList<>();
+        /**
+         * 因超出张数或大小而跳过的图片数
+         */
+        public int skipped;
+        /**
+         * 页数，未知为 null
+         */
+        public Integer pageCount;
+
+    }
+
+    /**
+     * 读取正文：Tika，与现有知识库文档读取一致；内容为空时返回 null，由调用方抛业务异常
+     */
+    public static String readText(byte[] bytes) {
+        TikaDocumentReader reader = new TikaDocumentReader(new ByteArrayResource(bytes));
+        Document document = CollUtil.getFirst(reader.get());
+        return document != null ? document.getText() : null;
+    }
+
+    /**
+     * 抽取内嵌图片：按文件扩展名选择；其它格式返回空
+     */
+    public static ExtractedImages extractImages(String fileName, byte[] bytes, int maxCount, long maxBytes) {
+        String extension = StrUtil.blankToDefault(FileUtil.extName(fileName), "").toLowerCase(Locale.ROOT);
+        ExtractedImages result = new ExtractedImages();
+        try {
+            switch (extension) {
+                case "pdf":
+                    extractFromPdf(bytes, maxCount, maxBytes, result);
+                    break;
+                case "docx":
+                    extractFromDocx(bytes, maxCount, maxBytes, result);
+                    break;
+                case "pptx":
+                    extractFromPptx(bytes, maxCount, maxBytes, result);
+                    break;
+                default:
+                    break;
+            }
+        } catch (Exception ex) {
+            // 提图失败不影响正文入库
+            log.warn("[extractImages][fileName({}) 提取图片失败: {}]", fileName, ex.getClass().getSimpleName());
+        }
+        for (int i = 0; i < result.images.size(); i++) {
+            result.images.get(i).setSort(i + 1);
+        }
+        return result;
+    }
+
+    // ========== PDF ==========
+
+    // TODO @AI：方法注释；TODO @AI：方法内注释；
+    private static void extractFromPdf(byte[] bytes, int maxCount, long maxBytes, ExtractedImages result) throws Exception {
+        Set<String> seen = new HashSet<>();
+        try (PDDocument document = Loader.loadPDF(bytes)) {
+            result.pageCount = document.getNumberOfPages();
+            int pageNo = 0;
+            for (PDPage page : document.getPages()) {
+                pageNo++;
+                PDResources resources = page.getResources();
+                if (resources == null) {
+                    continue;
+                }
+                for (COSName name : resources.getXObjectNames()) {
+                    PDXObject xObject = resources.getXObject(name);
+                    if (!(xObject instanceof PDImageXObject)) {
+                        continue;
+                    }
+                    PDImageXObject image = (PDImageXObject) xObject;
+                    if (image.getWidth() < MIN_IMAGE_SIZE || image.getHeight() < MIN_IMAGE_SIZE) {
+                        continue;
+                    }
+                    if (result.images.size() >= maxCount) {
+                        result.skipped++; // 只计数，不解码
+                        continue;
+                    }
+                    byte[] png = toPng(image.getImage());
+                    if (png == null || png.length > maxBytes) {
+                        result.skipped++;
+                        continue;
+                    }
+                    if (!seen.add(SecureUtil.md5(new ByteArrayInputStream(png)))) {
+                        continue; // 同一张图在多页重复出现（页眉 Logo 等）
+                    }
+                    result.images.add(new AiKnowledgeDocumentParseRespBO.Image().setBytes(png).setMimeType("image/png").setPageNo(pageNo));
+                }
+            }
+        }
+    }
+
+    // TODO @AI：是不是挪到 fileutils 里？
+    private static byte[] toPng(BufferedImage image) throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        return ImageIO.write(image, "png", out) ? out.toByteArray() : null;
+    }
+
+    // ========== DOCX ==========
+
+    // TODO @AI：方法注释；TODO @AI：方法内注释；
+    private static void extractFromDocx(byte[] bytes, int maxCount, long maxBytes, ExtractedImages result) throws Exception {
+        try (XWPFDocument document = new XWPFDocument(new ByteArrayInputStream(bytes))) {
+            List<IBodyElement> elements = document.getBodyElements();
+            String section = null;
+            for (int i = 0; i < elements.size(); i++) {
+                if (!(elements.get(i) instanceof XWPFParagraph)) {
+                    continue;
+                }
+                XWPFParagraph paragraph = (XWPFParagraph) elements.get(i);
+                if (isHeading(paragraph) && StrUtil.isNotBlank(paragraph.getText())) {
+                    section = paragraph.getText().trim();
+                    continue;
+                }
+                for (XWPFRun run : paragraph.getRuns()) {
+                    for (XWPFPicture picture : run.getEmbeddedPictures()) {
+                        XWPFPictureData data = picture.getPictureData();
+                        if (data == null) {
+                            continue;
+                        }
+                        String mimeType = mimeOf(data.suggestFileExtension());
+                        if (mimeType == null) {
+                            continue; // EMF / WMF 等矢量图不提取
+                        }
+                        if (result.images.size() >= maxCount || data.getData().length > maxBytes) {
+                            result.skipped++;
+                            continue;
+                        }
+                        AiKnowledgeDocumentParseRespBO.Image image = new AiKnowledgeDocumentParseRespBO.Image().setBytes(data.getData())
+                                .setMimeType(mimeType).setSectionTitle(section);
+                        applyCaption(image, nextParagraphText(elements, i));
+                        result.images.add(image);
+                    }
+                }
+            }
+        }
+    }
+
+    // TODO @AI：方法注释；TODO @AI：方法内注释；
+    private static boolean isHeading(XWPFParagraph paragraph) {
+        String style = StrUtil.nullToEmpty(paragraph.getStyle()).toLowerCase(Locale.ROOT);
+        return style.startsWith("heading") || style.startsWith("标题") || "title".equals(style);
+    }
+
+    // TODO @AI：方法注释；TODO @AI：方法内注释；
+    private static String nextParagraphText(List<IBodyElement> elements, int index) {
+        // 图下方的图注：同一段落（图文混排）或紧随其后的非空段落
+        for (int i = index; i < Math.min(elements.size(), index + 3); i++) {
+            if (!(elements.get(i) instanceof XWPFParagraph)) {
+                continue;
+            }
+            String text = ((XWPFParagraph) elements.get(i)).getText();
+            if (StrUtil.isNotBlank(text)) {
+                return text;
+            }
+        }
+        return null;
+    }
+
+    // TODO @AI：方法注释；TODO @AI：方法内注释；
+    private static void applyCaption(AiKnowledgeDocumentParseRespBO.Image image, String text) {
+        String[] split = AiKnowledgeDoclingResultParser.splitCaption(text);
+        if (split[0] != null) { // 只有形如「图 N …」的文字才认定为图注，避免把正文误当图注
+            image.setCaption(text.trim()).setFigureNo(split[0]).setFigureTitle(split[1]);
+        }
+    }
+
+    // ========== PPTX ==========
+
+    // TODO @AI：方法注释；TODO @AI：方法内注释；
+    private static void extractFromPptx(byte[] bytes, int maxCount, long maxBytes, ExtractedImages result) throws Exception {
+        try (XMLSlideShow slideShow = new XMLSlideShow(new ByteArrayInputStream(bytes))) {
+            List<XSLFSlide> slides = slideShow.getSlides();
+            result.pageCount = slides.size();
+            for (int i = 0; i < slides.size(); i++) {
+                XSLFSlide slide = slides.get(i);
+                collectPictures(slide.getShapes(), i + 1, StrUtil.trimToNull(slide.getTitle()), maxCount, maxBytes, result);
+            }
+        }
+    }
+
+    // TODO @AI：方法注释；TODO @AI：方法内注释；
+    private static void collectPictures(List<XSLFShape> shapes, int slideNo, String title, int maxCount,
+                                        long maxBytes, ExtractedImages result) {
+        for (XSLFShape shape : shapes) {
+            if (shape instanceof XSLFGroupShape) {
+                collectPictures(((XSLFGroupShape) shape).getShapes(), slideNo, title, maxCount, maxBytes, result);
+            } else if (shape instanceof XSLFPictureShape && ((XSLFPictureShape) shape).getPictureData() != null) {
+                XSLFPictureShape picture = (XSLFPictureShape) shape;
+                byte[] data = picture.getPictureData().getData();
+                String mimeType = mimeOf(picture.getPictureData().suggestFileExtension());
+                if (mimeType == null) {
+                    continue;
+                }
+                if (result.images.size() >= maxCount || data.length > maxBytes) {
+                    result.skipped++;
+                    continue;
+                }
+                result.images.add(new AiKnowledgeDocumentParseRespBO.Image().setBytes(data).setMimeType(mimeType)
+                        .setPageNo(slideNo).setSectionTitle(title));
+            }
+        }
+    }
+
+    // TODO @AI：感觉抽到 fileutils 或者哪里？更统一点呀；
+    private static String mimeOf(String extension) {
+        if (extension == null) {
+            return null;
+        }
+        switch (extension.toLowerCase(Locale.ROOT).replace(".", "")) {
+            case "png":
+                return "image/png";
+            case "jpg":
+            case "jpeg":
+                return "image/jpeg";
+            case "gif":
+                return "image/gif";
+            case "bmp":
+                return "image/bmp";
+            case "tif":
+            case "tiff":
+                return "image/tiff";
+            case "webp":
+                return "image/webp";
+            default:
+                return null;
+        }
+    }
+
+    /**
+     * 构造仅含正文的结果
+     */
+    // TODO @AI：链式调用！
+    public static AiKnowledgeDocumentParseRespBO buildResult(String text, ExtractedImages extracted) {
+        AiKnowledgeDocumentParseRespBO result = new AiKnowledgeDocumentParseRespBO();
+        result.setContent(text).setMdContent(null).setPageCount(extracted != null ? extracted.pageCount : null);
+        result.setImages(extracted != null ? extracted.images : new ArrayList<>());
+        return result;
+    }
+
+}

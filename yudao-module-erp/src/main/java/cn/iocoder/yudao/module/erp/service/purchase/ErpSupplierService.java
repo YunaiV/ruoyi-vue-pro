@@ -1,8 +1,10 @@
 package cn.iocoder.yudao.module.erp.service.purchase;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.supplier.ErpSupplierImportExcelVO;
 import cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.supplier.ErpSupplierPageReqVO;
 import cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.supplier.ErpSupplierSaveReqVO;
+import cn.iocoder.yudao.module.erp.controller.admin.common.vo.ErpImportRespVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpSupplierDO;
 
 import javax.validation.Valid;
@@ -90,5 +92,14 @@ public interface ErpSupplierService {
      * @return 供应商列表
      */
     List<ErpSupplierDO> getSupplierListByStatus(Integer status);
+
+    /**
+     * 导入供应商
+     *
+     * @param list           Excel 数据
+     * @param updateSupport 是否支持更新已存在的供应商
+     * @return 导入结果
+     */
+    ErpImportRespVO importSupplierList(List<ErpSupplierImportExcelVO> list, boolean updateSupport);
 
 }

@@ -45,3 +45,7 @@ mybatis:
 yudao:
   info:
     base-package: cn.iocoder.yudao.module
+  report:
+    ajreport:
+      share:
+        token-secret: unit-test-only-ajreport-share-token-secret # 单测用的固定密钥，满足至少 32 个字符的校验

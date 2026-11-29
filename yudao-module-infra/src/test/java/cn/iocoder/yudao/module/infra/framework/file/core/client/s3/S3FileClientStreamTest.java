@@ -83,7 +83,7 @@ public class S3FileClientStreamTest {
         // 调用
         try (InputStream input = fileClient.getStream("docs/a.txt")) {
             assertSame(response, input);
-            assertArrayEquals(new byte[]{1, 2}, cn.hutool.core.io.IoUtil.readBytes(input));
+            assertArrayEquals(new byte[]{1, 2}, cn.hutool.core.io.IoUtil.readBytes(input, false));
         }
 
         // 断言：调用方关闭时释放 SDK 响应流

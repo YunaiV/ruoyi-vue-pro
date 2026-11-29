@@ -7,6 +7,8 @@ import org.springframework.validation.annotation.Validated;
 import javax.validation.constraints.NotNull;
 import java.time.Duration;
 
+import java.time.Duration;
+
 /**
  * IoT 消息总线配置属性
  *

@@ -52,7 +52,7 @@ public class FtpFileClientStreamTest {
 
         // 调用
         try (InputStream input = client.getStream("docs/a.txt")) {
-            assertArrayEquals(new byte[]{1, 2}, cn.hutool.core.io.IoUtil.readBytes(input));
+            assertArrayEquals(new byte[]{1, 2}, cn.hutool.core.io.IoUtil.readBytes(input, false));
             verify(streamFtp, never()).close();
         }
 

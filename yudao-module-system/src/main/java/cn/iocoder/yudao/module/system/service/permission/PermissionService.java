@@ -1,8 +1,10 @@
 package cn.iocoder.yudao.module.system.service.permission;
 
 import cn.iocoder.yudao.framework.common.biz.system.permission.dto.DeptDataPermissionRespDTO;
+import cn.iocoder.yudao.module.system.dal.dataobject.permission.RoleDO;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Set;
 
 import static java.util.Collections.singleton;
@@ -123,6 +125,14 @@ public interface PermissionService {
      * @return 角色编号集合
      */
     Set<Long> getUserRoleIdListByUserIdFromCache(Long userId);
+
+    /**
+     * 获得用户拥有的角色，并且这些角色是开启状态的，从缓存中获取
+     *
+     * @param userId 用户编号
+     * @return 用户拥有的角色
+     */
+    List<RoleDO> getEnableUserRoleListByUserIdFromCache(Long userId);
 
     // ========== 用户-部门的相关方法  ==========
 

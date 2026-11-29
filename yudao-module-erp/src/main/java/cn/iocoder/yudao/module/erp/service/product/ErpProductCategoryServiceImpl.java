@@ -1,16 +1,25 @@
 package cn.iocoder.yudao.module.erp.service.product;
 
+import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.module.erp.controller.admin.product.vo.category.ErpProductCategoryImportExcelVO;
 import cn.iocoder.yudao.module.erp.controller.admin.product.vo.category.ErpProductCategoryListReqVO;
 import cn.iocoder.yudao.module.erp.controller.admin.product.vo.category.ErpProductCategorySaveReqVO;
+import cn.iocoder.yudao.module.erp.controller.admin.common.vo.ErpImportRespVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.product.ErpProductCategoryDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.product.ErpProductCategoryMapper;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import javax.annotation.Resource;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
 
@@ -144,6 +153,89 @@ public class ErpProductCategoryServiceImpl implements ErpProductCategoryService 
     @Override
     public List<ErpProductCategoryDO> getProductCategoryList(Collection<Long> ids) {
         return erpProductCategoryMapper.selectByIds(ids);
+    }
+
+    @Override
+    public ErpProductCategoryDO getProductCategoryByCode(String code) {
+        return erpProductCategoryMapper.selectByCode(code);
+    }
+
+    @Override
+    public List<ErpProductCategoryDO> getProductCategoryListByName(String name) {
+        return erpProductCategoryMapper.selectListByName(name);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public ErpImportRespVO importProductCategoryList(List<ErpProductCategoryImportExcelVO> importList,
+                                                     boolean updateSupport) {
+        // 1. 参数校验
+        if (CollUtil.isEmpty(importList)) {
+            throw exception(ERP_IMPORT_LIST_IS_EMPTY);
+        }
+
+        // 2. 遍历，逐个创建或更新；单行失败不影响后续行（逐行等值查询，避免 IN 条件超过 1000 条）
+        ErpImportRespVO respVO = ErpImportRespVO.builder()
+                .createNames(new ArrayList<>()).updateNames(new ArrayList<>())
+                .failureNames(new LinkedHashMap<>()).build();
+        for (int i = 0; i < importList.size(); i++) {
+            ErpProductCategoryImportExcelVO item = importList.get(i);
+            String name = StrUtil.trimToEmpty(item.getName());
+            String code = StrUtil.trimToEmpty(item.getCode());
+            String parentCode = StrUtil.trimToEmpty(item.getParentCode());
+            String key = StrUtil.isNotBlank(name) ? name : (StrUtil.isNotBlank(code) ? code : "第" + (i + 1) + "行");
+            try {
+                // 3.1 校验必填字段与父分类
+                if (StrUtil.isBlank(name)) {
+                    respVO.getFailureNames().put(key, "分类名称不能为空");
+                    continue;
+                }
+                if (StrUtil.isBlank(code)) {
+                    respVO.getFailureNames().put(key, "分类编码不能为空");
+                    continue;
+                }
+                Long parentId = ErpProductCategoryDO.PARENT_ID_ROOT;
+                if (StrUtil.isNotBlank(parentCode)) {
+                    ErpProductCategoryDO parentCategory = erpProductCategoryMapper.selectByCode(parentCode);
+                    if (parentCategory == null) {
+                        respVO.getFailureNames().put(key, "父分类编码[" + parentCode + "]不存在");
+                        continue;
+                    }
+                    parentId = parentCategory.getId();
+                }
+                // 3.2 状态为空时默认启用
+                if (item.getStatus() == null) {
+                    item.setStatus(CommonStatusEnum.ENABLE.getStatus());
+                }
+                ErpProductCategorySaveReqVO saveReqVO = BeanUtils.toBean(item, ErpProductCategorySaveReqVO.class);
+                saveReqVO.setName(name);
+                saveReqVO.setCode(code);
+                saveReqVO.setParentId(parentId);
+                // 3.3 按分类编码判断创建 or 更新，并校验同一父分类下名称唯一
+                ErpProductCategoryDO existCategory = erpProductCategoryMapper.selectByCode(code);
+                ErpProductCategoryDO sameNameCategory = erpProductCategoryMapper.selectByParentIdAndName(parentId, name);
+                if (sameNameCategory != null
+                        && (existCategory == null || !sameNameCategory.getId().equals(existCategory.getId()))) {
+                    respVO.getFailureNames().put(key, "分类名称[" + name + "]已存在");
+                    continue;
+                }
+                if (existCategory != null) {
+                    if (!updateSupport) {
+                        respVO.getFailureNames().put(key, "分类编码已存在");
+                        continue;
+                    }
+                    saveReqVO.setId(existCategory.getId());
+                    updateProductCategory(saveReqVO);
+                    respVO.getUpdateNames().add(name);
+                } else {
+                    createProductCategory(saveReqVO);
+                    respVO.getCreateNames().add(name);
+                }
+            } catch (ServiceException ex) {
+                respVO.getFailureNames().put(key, ex.getMessage());
+            }
+        }
+        return respVO;
     }
 
 }

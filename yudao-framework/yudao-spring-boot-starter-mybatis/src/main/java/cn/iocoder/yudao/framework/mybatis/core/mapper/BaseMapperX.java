@@ -58,6 +58,12 @@ public interface BaseMapperX<T> extends MPJBaseMapper<T> {
      * 原因：同 {@link #JDBC_TYPE_VARCHAR}；整数字段不能用 VARCHAR，否则 PostgreSQL 等强类型数据库会报类型不匹配
      */
     String JDBC_TYPE_INTEGER = "jdbcType=INTEGER";
+    /**
+     * Wrapper 的 set(column, null, mapping) 使用：显式声明 DOUBLE 类型，用于浮点数字段
+     *
+     * 原因：同 {@link #JDBC_TYPE_INTEGER}
+     */
+    String JDBC_TYPE_DOUBLE = "jdbcType=DOUBLE";
 
     default PageResult<T> selectPage(SortablePageParam pageParam, @Param("ew") Wrapper<T> queryWrapper) {
         return selectPage(pageParam, pageParam.getSortingFields(), queryWrapper);

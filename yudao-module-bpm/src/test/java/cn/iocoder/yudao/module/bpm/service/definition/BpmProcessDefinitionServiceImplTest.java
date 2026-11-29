@@ -1,8 +1,8 @@
 package cn.iocoder.yudao.module.bpm.service.definition;
 
+import com.google.common.collect.ImmutableSet;
 import cn.hutool.core.collection.ListUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.framework.common.util.collection.SetUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.process.BpmProcessDefinitionPageReqVO;
 import cn.iocoder.yudao.module.bpm.dal.dataobject.definition.BpmProcessDefinitionInfoDO;
@@ -20,6 +20,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 
 import java.util.Collections;
+import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -125,7 +127,7 @@ public class BpmProcessDefinitionServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用，并断言
         assertEquals(Collections.singletonList(deployment),
-                processDefinitionService.getDeploymentList(SetUtils.asSet("deployment-1", "deployment-2")));
+                processDefinitionService.getDeploymentList(ImmutableSet.of("deployment-1", "deployment-2")));
     }
 
     @Test

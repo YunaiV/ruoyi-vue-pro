@@ -16,6 +16,7 @@
         report 模块，主要实现数据可视化报表等功能。
         1. 基于「积木报表」实现，打印设计、报表设计、图形设计、大屏设计等。
         2. 基于「UReport2」实现，中国式报表设计、预览、导出等。
+        3. 基于「AJ-Report」迁移实现，数据源、数据集、大屏设计、Excel 报表、报表分享等。
     </description>
 
     <dependencies>
@@ -77,6 +78,29 @@
         <dependency>
             <groupId>cn.iocoder.boot</groupId>
             <artifactId>yudao-spring-boot-starter-excel</artifactId>
+        </dependency>
+
+        <!-- AJ-Report 报表 -->
+
+        <dependency>
+            <groupId>org.codehaus.groovy</groupId>
+            <artifactId>groovy</artifactId> <!-- 数据集的 Groovy（javaBean）数据转换（同 AJ-Report，本进程执行）-->
+        </dependency>
+        <dependency>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>pdfbox</artifactId> <!-- Excel 报表导出 PDF -->
+        </dependency>
+
+        <!-- 数据源 -->
+        <dependency>
+            <groupId>org.mongodb</groupId>
+            <artifactId>mongodb-driver-sync</artifactId> <!-- MongoDB 数据源：只读文档查询，版本由 Spring Boot 管理；需要时在 yudao-server 引入 -->
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>com.sap.cloud.db.jdbc</groupId>
+            <artifactId>ngdbc</artifactId> <!-- SAP Developer License -->
+            <optional>true</optional>
         </dependency>
 
     </dependencies>
