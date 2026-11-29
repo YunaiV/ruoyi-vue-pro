@@ -25,9 +25,9 @@ public interface AiUsageService {
     AiUsageSummaryRespVO getUsageSummary(AiUsageReqVO reqVO);
 
     /**
-     * 获得用量趋势：默认按日，时间范围不超过 2 天时可按小时；没有数据的日期或小时计数补 0、缓存命中率为空
+     * 获得用量趋势：默认按日，可按小时；没有数据的日期或小时计数补 0、缓存命中率为空
      *
-     * 未传时间范围时默认最近 7 天
+     * 未传时间范围时默认最近 7 天；时间点超过 1000 个时不补零，只返回有数据的时间点
      *
      * @param reqVO 筛选条件
      * @return 按时间升序的趋势

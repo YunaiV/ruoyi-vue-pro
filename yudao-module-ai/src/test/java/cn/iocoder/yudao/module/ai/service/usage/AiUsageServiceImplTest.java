@@ -32,7 +32,6 @@ import static cn.iocoder.yudao.framework.common.exception.enums.GlobalErrorCodeC
 import static cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils.getDayBeginTime;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.USAGE_DAYS_INVALID;
-import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.USAGE_HOUR_RANGE_TOO_LARGE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -248,9 +247,52 @@ public class AiUsageServiceImplTest extends BaseDbUnitTest {
         assertEquals(2L, list.get(10).getRequestCount());
         assertEquals(0L, list.get(11).getMessageCount());
 
-        // 调用：超过 2 天不允许按小时
+        // 调用：按小时，范围 4 天，不再限制范围，仍连续补零
         reqVO.setBeginTime(new LocalDateTime[]{LocalDateTime.of(2026, 11, 18, 0, 0, 0), LocalDateTime.of(2026, 11, 21, 23, 59, 59)});
-        assertServiceException(() -> usageService.getUsageTrendList(reqVO), USAGE_HOUR_RANGE_TOO_LARGE);
+        list = usageService.getUsageTrendList(reqVO);
+        assertEquals(96, list.size());
+        assertEquals("2026-11-21 10:00", list.get(82).getTime());
+        assertEquals(3L, list.get(82).getMessageCount());
+    }
+
+    /**
+     * 时间点不超过 1000 个时补零；超过时只返回有数据的时间点，按时间升序
+     */
+    @Test
+    public void testGetUsageTrendList_fillBoundary() {
+        // mock 数据
+        mockData();
+
+        // 调用：按日恰好 1000 个点，补零
+        LocalDateTime endTime = LocalDateTime.of(2026, 11, 21, 23, 59, 59);
+        AiUsageReqVO reqVO = new AiUsageReqVO();
+        reqVO.setBeginTime(new LocalDateTime[]{getDayBeginTime(endTime.minusDays(999)), endTime});
+        List<AiUsageTrendRespVO> list = usageService.getUsageTrendList(reqVO);
+        assertEquals(1000, list.size());
+        assertEquals("2026-11-21", list.get(999).getTime());
+        assertEquals(3L, list.get(999).getMessageCount());
+
+        // 调用：按日 1001 个点，只返回有数据的两天
+        reqVO.setBeginTime(new LocalDateTime[]{getDayBeginTime(endTime.minusDays(1000)), endTime});
+        list = usageService.getUsageTrendList(reqVO);
+        assertEquals(2, list.size());
+        assertEquals("2026-11-20", list.get(0).getTime());
+        assertEquals(2L, list.get(0).getMessageCount());
+        assertEquals(1L, list.get(0).getRequestCount());
+        assertEquals(30L, list.get(0).getTotalTokens());
+        assertEquals("2026-11-21", list.get(1).getTime());
+        assertEquals(3L, list.get(1).getMessageCount());
+        assertEquals(2L, list.get(1).getRequestCount());
+        assertEquals(1L, list.get(1).getFailCount());
+
+        // 调用：按小时超过 1000 个点（约 61 天），只返回有数据的两个小时
+        reqVO.setGranularity(AiUsageReqVO.GRANULARITY_HOUR);
+        reqVO.setBeginTime(new LocalDateTime[]{LocalDateTime.of(2026, 10, 1, 0, 0, 0), LocalDateTime.of(2026, 11, 30, 23, 59, 59)});
+        list = usageService.getUsageTrendList(reqVO);
+        assertEquals(2, list.size());
+        assertEquals("2026-11-20 10:00", list.get(0).getTime());
+        assertEquals("2026-11-21 10:00", list.get(1).getTime());
+        assertEquals(3L, list.get(1).getMessageCount());
     }
 
     @Test

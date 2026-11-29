@@ -45,7 +45,7 @@ public class AiUsageReqVO extends PageParam {
     @Schema(description = "用户编号", example = "1024")
     private Long userId;
 
-    @Schema(description = "趋势粒度：day 按日（默认）、hour 按小时（时间范围不超过 2 天）", example = "day")
+    @Schema(description = "趋势粒度：day 按日（默认）、hour 按小时", example = "day")
     private String granularity;
 
     @Schema(description = "明细维度：user 用户（默认）、agent、model、date", example = "user")

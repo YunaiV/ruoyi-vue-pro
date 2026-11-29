@@ -65,7 +65,7 @@ public class AiUsageController {
     }
 
     @GetMapping("/trend")
-    @Operation(summary = "获得用量趋势", description = "按日；时间范围不超过 2 天时可通过 granularity=hour 按小时；没有数据的时间点计数补 0")
+    @Operation(summary = "获得用量趋势", description = "默认按日，可通过 granularity=hour 按小时；没有数据的时间点计数补 0，时间点超过 1000 个时只返回有数据的时间点")
     @PreAuthorize("@ss.hasPermission('ai:usage:query')")
     public CommonResult<List<AiUsageTrendRespVO>> getUsageTrendList(@Valid AiUsageReqVO reqVO) {
         return success(usageService.getUsageTrendList(reqVO));

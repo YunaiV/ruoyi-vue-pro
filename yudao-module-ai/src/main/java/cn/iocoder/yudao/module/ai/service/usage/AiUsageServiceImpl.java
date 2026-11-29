@@ -26,7 +26,6 @@ import org.springframework.validation.annotation.Validated;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -36,6 +35,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 import static cn.iocoder.yudao.framework.common.exception.enums.GlobalErrorCodeConstants.UNAUTHORIZED;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -46,8 +46,6 @@ import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_
 import static cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils.getDayBeginTime;
 import static cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils.getDayEndTime;
 import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.USAGE_DAYS_INVALID;
-import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.USAGE_DAY_RANGE_TOO_LARGE;
-import static cn.iocoder.yudao.module.ai.enums.ErrorCodeConstants.USAGE_HOUR_RANGE_TOO_LARGE;
 
 /**
  * AI 用量分析 Service 实现类
@@ -63,17 +61,20 @@ public class AiUsageServiceImpl implements AiUsageService {
      */
     private static final int DEFAULT_TREND_DAYS = 7;
     /**
-     * 用量趋势按小时统计允许的最大时间范围
+     * 用量趋势补零的最大点数：超过时只返回有数据的时间点，避免按超大时间范围生成大量空点
      */
-    private static final Duration MAX_HOUR_RANGE = Duration.ofDays(2);
+    // TODO @AI：是不是忽略掉这个；有点过度了；别的模块都没有的；
+    private static final long MAX_TREND_FILL_POINTS = 1000;
     /**
-     * 用量趋势按日统计允许的最大天数，限制补零后的点数
+     * 【我的】使用概览允许的最大统计天数
      */
-    private static final long MAX_DAY_RANGE = 366;
+    // TODO @AI：不限制噢；
+    private static final long MAX_MY_DAYS = 366;
 
     /**
      * 用量趋势按小时统计的时间轴格式
      */
+    // TODO @AI：是不是 dateutils 里面有个 HOUR_FORMATTER
     private static final DateTimeFormatter HOUR_FORMATTER = DateTimeFormatter.ofPattern(FORMAT_YEAR_MONTH_DAY_HOUR);
 
     @Resource
@@ -119,7 +120,7 @@ public class AiUsageServiceImpl implements AiUsageService {
 
     @Override
     public List<AiUsageTrendRespVO> getUsageTrendList(AiUsageReqVO reqVO) {
-        // 1.1 补全并校验时间范围：缺省最近 7 天
+        // 1.1 补全时间范围：缺省最近 7 天
         boolean hour = AiUsageReqVO.GRANULARITY_HOUR.equals(reqVO.getGranularity());
         LocalDateTime beginTime = ArrayUtil.get(reqVO.getBeginTime(), 0);
         LocalDateTime endTime = ArrayUtil.get(reqVO.getBeginTime(), 1);
@@ -128,21 +129,19 @@ public class AiUsageServiceImpl implements AiUsageService {
             beginTime = getDayBeginTime(endTime.minusDays(DEFAULT_TREND_DAYS - 1L));
             reqVO.setBeginTime(new LocalDateTime[]{beginTime, endTime});
         }
-        if (hour && Duration.between(beginTime, endTime).compareTo(MAX_HOUR_RANGE) > 0) {
-            throw exception(USAGE_HOUR_RANGE_TOO_LARGE);
-        }
-        if (!hour && ChronoUnit.DAYS.between(beginTime.toLocalDate(), endTime.toLocalDate()) >= MAX_DAY_RANGE) {
-            throw exception(USAGE_DAY_RANGE_TOO_LARGE);
-        }
 
-        // 1.2 生成连续的时间轴：没有数据的时间点计数补 0，缓存命中率、缓存 Token 保持为空
-        Map<String, AiUsageTrendRespVO> trendMap = new LinkedHashMap<>();
-        if (hour) {
+        // 1.2 生成连续的时间轴：没有数据的时间点计数补 0，缓存命中率、缓存 Token 保持为空。
+        // 点数超过上限时不补零，只返回有数据的时间点（由下方统计结果按需创建）；时间键的字典序即时间顺序，用 TreeMap 保持升序
+        long pointCount = hour ? ChronoUnit.HOURS.between(beginTime.truncatedTo(ChronoUnit.HOURS), endTime) + 1
+                : ChronoUnit.DAYS.between(beginTime.toLocalDate(), endTime.toLocalDate()) + 1;
+        boolean fill = pointCount <= MAX_TREND_FILL_POINTS;
+        Map<String, AiUsageTrendRespVO> trendMap = new TreeMap<>();
+        if (fill && hour) {
             for (LocalDateTime time = beginTime.truncatedTo(ChronoUnit.HOURS); !time.isAfter(endTime); time = time.plusHours(1)) {
                 String key = time.format(HOUR_FORMATTER);
                 trendMap.put(key, new AiUsageTrendRespVO().setTime(key));
             }
-        } else {
+        } else if (fill) {
             for (LocalDate date = beginTime.toLocalDate(); !date.isAfter(endTime.toLocalDate()); date = date.plusDays(1)) {
                 String key = date.toString();
                 trendMap.put(key, new AiUsageTrendRespVO().setTime(key));
@@ -151,7 +150,7 @@ public class AiUsageServiceImpl implements AiUsageService {
 
         // 2.1 消息侧：用户与助手消息数
         for (Map<String, Object> row : ignoreCaseList(usageMessageMapper.selectUsageTrendMapList(reqVO, hour))) {
-            AiUsageTrendRespVO trend = trendMap.get(buildTrendKey(row, hour));
+            AiUsageTrendRespVO trend = getTrend(trendMap, buildTrendKey(row, hour), fill);
             if (trend != null) {
                 trend.setMessageCount(MapUtil.getLong(row, "message_count", 0L));
             }
@@ -159,7 +158,7 @@ public class AiUsageServiceImpl implements AiUsageService {
         // 2.2 请求侧：产生模型请求的活跃用户、会话，以及请求、失败、Token、缓存命中。
         // 有请求但用量全部未知时 Token 合计为空（不显示为 0）；没有请求的时间点保持补零，明确为 0 的用量仍为 0
         for (Map<String, Object> row : ignoreCaseList(usageMapper.selectTrendMapList(reqVO, hour))) {
-            AiUsageTrendRespVO trend = trendMap.get(buildTrendKey(row, hour));
+            AiUsageTrendRespVO trend = getTrend(trendMap, buildTrendKey(row, hour), fill);
             if (trend == null) {
                 continue;
             }
@@ -179,6 +178,13 @@ public class AiUsageServiceImpl implements AiUsageService {
                     .setCacheHitRate(calculateCacheHitRate(cacheReadTokens, cacheCoveredInputTokens));
         }
         return new ArrayList<>(trendMap.values());
+    }
+
+    /**
+     * 获得统计结果对应的时间点：已补零时只取时间轴上的点；未补零时按需创建
+     */
+    private static AiUsageTrendRespVO getTrend(Map<String, AiUsageTrendRespVO> trendMap, String key, boolean fill) {
+        return fill ? trendMap.get(key) : trendMap.computeIfAbsent(key, k -> new AiUsageTrendRespVO().setTime(k));
     }
 
     private static String buildTrendKey(Map<String, Object> row, boolean hour) {
@@ -239,8 +245,8 @@ public class AiUsageServiceImpl implements AiUsageService {
         if (userId == null) {
             throw exception(UNAUTHORIZED);
         }
-        if (days == null || days < 1 || days > MAX_DAY_RANGE) {
-            throw exception(USAGE_DAYS_INVALID, MAX_DAY_RANGE);
+        if (days == null || days < 1 || days > MAX_MY_DAYS) {
+            throw exception(USAGE_DAYS_INVALID, MAX_MY_DAYS);
         }
         // 1.2 时间范围：含今天的最近 days 天；上一周期为紧邻的前 days 天。用户范围固定为传入的用户
         LocalDateTime endTime = getDayEndTime(LocalDateTime.now());
