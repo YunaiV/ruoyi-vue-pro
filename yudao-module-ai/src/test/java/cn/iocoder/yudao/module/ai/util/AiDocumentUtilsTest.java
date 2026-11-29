@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.*;
 /**
  * {@link AiDocumentUtils} 的单元测试类
  *
- * 生成：用 JDK 生成真实的图片，再用 POI、PDFBox 读回导出的文件，不启动 Spring 容器
+ * 用 JDK 生成真实的图片，再用 POI、PDFBox 读回导出的文件，不启动 Spring 容器
  *
  * @author 芋道源码
  */

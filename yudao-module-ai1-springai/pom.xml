@@ -12,18 +12,10 @@
     <artifactId>yudao-module-ai1-springai</artifactId>
 
     <name>${project.artifactId}</name>
-    <description>
-        ai1 模块，参考 XXL-AI 优化实现的 AI Agent 能力，基于 Spring AI 接入芋道：
-        1、Agent 编排：模型、系统指令、知识库、MCP、SKILL 组合成 Agent，资源支持多选绑定
-        2、多供应商：统一接入 OpenAI 兼容协议的对话与嵌入模型，支持连通测试和远程模型导入
-        3、MCP、SKILL、RAG：远程与本地 MCP、SKILL.md 技能物化执行、Milvus 知识库检索并注入对话
-        4、流式对话：SSE 输出思考过程与回复，Redis Stream 支持集群部署和断线续传
-    </description>
+    <description>AI1 遗留的技能文件物化和执行工具</description>
     <properties>
         <!-- 以下依赖不在 spring-ai-bom 中，需显式声明版本 -->
-        <mcp-sdk.version>2.0.1</mcp-sdk.version>
         <spring-ai-agent-utils.version>0.13.0</spring-ai-agent-utils.version>
-        <milvus-sdk.version>3.0.10</milvus-sdk.version>
     </properties>
 
     <dependencies>
@@ -66,67 +58,16 @@
             <artifactId>yudao-spring-boot-starter-test</artifactId>
         </dependency>
 
-        <!-- Spring AI：模型（chat / embedding，OpenAI 兼容协议）；使用 yudao-dependencies 管理的 yudao-spring-ai（cn.iocoder.spring-ai） -->
-        <dependency>
-            <groupId>cn.iocoder.spring-ai</groupId>
-            <artifactId>spring-ai-openai</artifactId>
-            <exclusions>
-                <exclusion>
-                    <groupId>io.swagger.core.v3</groupId>
-                    <artifactId>swagger-annotations-jakarta</artifactId>
-                </exclusion>
-            </exclusions>
-        </dependency>
-        <!-- OpenAI 官方 SDK 的 HTTP 客户端：okhttp 5.x 由 okhttp-bom 管理，JVM 实现在 okhttp-jvm 构件中 -->
-        <dependency>
-            <groupId>com.squareup.okhttp3</groupId>
-            <artifactId>okhttp-jvm</artifactId>
-        </dependency>
         <!-- agent-utils 的 Spring AI 依赖为 provided，显式使用 yudao-spring-ai 的 ChatClient -->
         <dependency>
             <groupId>cn.iocoder.spring-ai</groupId>
             <artifactId>spring-ai-client-chat</artifactId>
-        </dependency>
-        <!-- Spring AI：RAG Advisor（QuestionAnswerAdvisor） -->
-        <dependency>
-            <groupId>cn.iocoder.spring-ai</groupId>
-            <artifactId>spring-ai-vector-store-advisor</artifactId>
-        </dependency>
-        <!-- Spring AI：Milvus 向量存储（非 starter 构件） -->
-        <dependency>
-            <groupId>cn.iocoder.spring-ai</groupId>
-            <artifactId>spring-ai-milvus-store</artifactId>
-            <exclusions>
-                <!-- 解决和 logback 的日志冲突 -->
-                <exclusion>
-                    <groupId>org.slf4j</groupId>
-                    <artifactId>slf4j-reload4j</artifactId>
-                </exclusion>
-            </exclusions>
-        </dependency>
-        <dependency>
-            <groupId>io.milvus</groupId>
-            <artifactId>milvus-sdk-java</artifactId>
-            <version>${milvus-sdk.version}</version>
-            <exclusions>
-                <!-- 解决和 logback 的日志冲突 -->
-                <exclusion>
-                    <groupId>org.slf4j</groupId>
-                    <artifactId>slf4j-reload4j</artifactId>
-                </exclusion>
-            </exclusions>
         </dependency>
         <!-- spring-ai-agent-utils：SkillsTool 技能系统（SKILL.md）及 Shell / FileSystem 等执行工具 -->
         <dependency>
             <groupId>org.springaicommunity</groupId>
             <artifactId>spring-ai-agent-utils</artifactId>
             <version>${spring-ai-agent-utils.version}</version>
-        </dependency>
-        <!-- MCP：官方 Java MCP SDK（stdio / Streamable HTTP 客户端） -->
-        <dependency>
-            <groupId>io.modelcontextprotocol.sdk</groupId>
-            <artifactId>mcp-json-jackson2</artifactId>
-            <version>${mcp-sdk.version}</version>
         </dependency>
     </dependencies>
 

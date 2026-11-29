@@ -4,6 +4,7 @@ import cn.hutool.core.util.StrUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.tika.Tika;
 
+// TODO @AI：AI 开头噢；
 /**
  * 文件类型 Utils
  *

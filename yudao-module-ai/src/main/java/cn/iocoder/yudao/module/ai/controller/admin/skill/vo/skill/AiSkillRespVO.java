@@ -16,7 +16,7 @@ public class AiSkillRespVO {
     @Schema(description = "技能名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "order-analysis")
     private String name;
 
-    @Schema(description = "技能描述，以 SKILL.md 头信息为准", requiredMode = Schema.RequiredMode.REQUIRED, example = "订单统计口径与报表格式")
+    @Schema(description = "技能简介", requiredMode = Schema.RequiredMode.REQUIRED, example = "订单统计口径与报表格式")
     private String description;
 
     @Schema(description = "版本", requiredMode = Schema.RequiredMode.REQUIRED, example = "1.0.0")
@@ -25,8 +25,11 @@ public class AiSkillRespVO {
     @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     private Integer status;
 
-    @Schema(description = "备注", example = "订单相关")
-    private String remark;
+    @Schema(description = "所有者编号", example = "1")
+    private Long userId;
+
+    @Schema(description = "是否公开到市场", example = "false")
+    private Boolean publicStatus;
 
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime createTime;
@@ -39,7 +42,7 @@ public class AiSkillRespVO {
     @Schema(description = "文件数量", example = "3")
     private Integer fileCount;
 
-    @Schema(description = "引用的角色名称列表", example = "[\"订单助手\"]")
-    private List<String> roleNames;
+    @Schema(description = "引用的 Agent 名称列表", example = "[\"订单助手\"]")
+    private List<String> agentNames;
 
 }

@@ -26,4 +26,10 @@ public class AiKnowledgePageReqVO extends PageParam {
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
     private LocalDateTime[] createTime;
 
+    @Schema(description = "是否公开（仅控制台筛选）", example = "true")
+    private Boolean publicStatus;
+
+    @Schema(description = "创建用户编号（【我的】分页由服务端写入；控制台可筛选）", example = "1")
+    private Long userId;
+
 }

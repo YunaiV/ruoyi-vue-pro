@@ -28,6 +28,11 @@ public class DateUtils {
     public static final String FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND = "yyyy-MM-dd HH:mm:ss";
 
     /**
+     * 整点格式：分钟固定输出 00，例如 2026-01-01 08:00
+     */
+    public static final String FORMAT_YEAR_MONTH_DAY_HOUR = "yyyy-MM-dd HH:00";
+
+    /**
      * 将 LocalDateTime 转换成 Date
      *
      * @param date LocalDateTime

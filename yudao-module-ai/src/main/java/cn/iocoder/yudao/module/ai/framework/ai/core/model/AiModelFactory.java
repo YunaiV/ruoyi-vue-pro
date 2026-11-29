@@ -5,6 +5,7 @@ import cn.iocoder.yudao.module.ai.framework.ai.core.model.midjourney.api.Midjour
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.suno.api.SunoApi;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.tencent.api.TencentTtsApi;
 import cn.iocoder.yudao.module.ai.framework.ai.core.ocr.OcrModel;
+import com.alibaba.cloud.ai.model.RerankModel;
 import com.volcengine.ark.runtime.service.ArkService;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.speech.AiSpeechModel;
 import org.springframework.ai.audio.transcription.TranscriptionModel;
@@ -34,7 +35,28 @@ public interface AiModelFactory {
      * @param reasoningOptions 思考参数，可为 null
      * @return ChatModel 对象
      */
-    ChatModel getOrCreateChatModel(AiPlatformEnum platform, String apiKey, String url, Map<String, Object> reasoningOptions);
+    default ChatModel getOrCreateChatModel(AiPlatformEnum platform, String apiKey, String url,
+                                           Map<String, Object> reasoningOptions) {
+        return getOrCreateChatModel(platform, apiKey, url, null, null, reasoningOptions);
+    }
+
+    /**
+     * 基于指定配置、请求 Header 和思考参数，获得 ChatModel 对象
+     *
+     * 请求 Header 的 {session} 占位符替换为会话编号；会话编号为空时跳过带占位符的 Header。
+     * 没有实际发出的 Header 时，与 {@link #getOrCreateChatModel(AiPlatformEnum, String, String, Map)} 一致；
+     * 否则缓存键追加 Header 指纹，使用 {session} 占位符的模型按会话隔离，并在一段时间未使用后回收
+     *
+     * @param platform 平台
+     * @param apiKey API KEY
+     * @param url API URL
+     * @param headers 供应商的请求 Header，可为 null；值可以包含 Spring 占位符、{session} 占位符
+     * @param sessionId 会话编号，可为 null
+     * @param reasoningOptions 思考参数，可为 null
+     * @return ChatModel 对象
+     */
+    ChatModel getOrCreateChatModel(AiPlatformEnum platform, String apiKey, String url, Map<String, String> headers,
+                                   Long sessionId, Map<String, Object> reasoningOptions);
 
     /**
      * 基于默认配置，获得 ChatModel 对象
@@ -151,6 +173,21 @@ public interface AiModelFactory {
     OcrModel getOrCreateOcrModel(AiPlatformEnum platform, String apiKey, String url, String model);
 
     /**
+     * 基于指定配置，获得 RerankModel 对象：阿里云为 TongYiRerankModel，其它平台为通用协议的 CompatibleRerankModel
+     *
+     * 如果不存在，则进行创建。按平台、API KEY、URL、模型标识（以及请求 Header 指纹）缓存，配置变更后不会复用旧实例
+     *
+     * @param platform 平台
+     * @param apiKey   API KEY，可以包含 Spring 占位符
+     * @param url      API URL；阿里允许空（使用 DashScope 默认地址）
+     * @param headers  供应商的请求 Header，可为 null；值可以包含 Spring 占位符
+     * @param model    模型标识
+     * @return RerankModel 对象
+     */
+    RerankModel getOrCreateRerankModel(AiPlatformEnum platform, String apiKey, String url,
+                                       Map<String, String> headers, String model);
+
+    /**
      * 基于指定配置，获得 EmbeddingModel 对象
      *
      * 如果不存在，则进行创建
@@ -161,7 +198,24 @@ public interface AiModelFactory {
      * @param model     模型
      * @return ChatModel 对象
      */
-    EmbeddingModel getOrCreateEmbeddingModel(AiPlatformEnum platform, String apiKey, String url, String model);
+    default EmbeddingModel getOrCreateEmbeddingModel(AiPlatformEnum platform, String apiKey, String url, String model) {
+        return getOrCreateEmbeddingModel(platform, apiKey, url, null, model);
+    }
+
+    /**
+     * 基于指定配置和请求 Header，获得 EmbeddingModel 对象
+     *
+     * 向量化不属于会话，带 {session} 占位符的 Header 不会发出；缓存键追加实际发出的 Header 指纹
+     *
+     * @param platform 平台
+     * @param apiKey   API KEY
+     * @param url      API URL
+     * @param headers  供应商的请求 Header，可为 null；值可以包含 Spring 占位符
+     * @param model    模型
+     * @return EmbeddingModel 对象
+     */
+    EmbeddingModel getOrCreateEmbeddingModel(AiPlatformEnum platform, String apiKey, String url,
+                                             Map<String, String> headers, String model);
 
     /**
      * 基于指定配置，获得 VectorStore 对象

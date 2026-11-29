@@ -18,6 +18,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.function.BiFunction;
 
+// TODO @AI：这块看看，是不是改成 demo？（等 doc 里一起改。先不着急）
 /**
  * 工具：用户信息查询
  *

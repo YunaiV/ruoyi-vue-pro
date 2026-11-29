@@ -10,6 +10,7 @@ import cn.iocoder.yudao.module.ai.dal.dataobject.skill.AiSkillDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.skill.AiSkillFileDO;
 import cn.iocoder.yudao.module.ai.dal.mysql.skill.AiSkillFileMapper;
 import cn.iocoder.yudao.module.ai.enums.skill.AiSkillFileTypeEnum;
+import cn.iocoder.yudao.module.ai.util.AiSkillUtils;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -70,7 +71,7 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
         AiSkillFileDO skillFile = skillFileMapper.selectBySkillIdAndParentIdAndName(
                 SKILL_ID, AiSkillFileDO.PARENT_ID_ROOT, AiSkillFileDO.NAME_SKILL);
         assertTrue(skillFile.getContent().startsWith("---\nname: order-analysis\ndescription: 订单统计  口径\n---"));
-        assertEquals(StrUtil.utf8Bytes(skillFile.getContent()).length, skillFile.getSize());
+        assertEquals(StrUtil.utf8Bytes(skillFile.getContent()).length, skillFile.getFileSize());
         assertEquals("订单统计  口径", AiSkillFileServiceImpl.validateSkillFrontmatter(
                 new AiSkillDO().setName(SKILL_NAME), skillFile.getContent()));
     }
@@ -102,7 +103,7 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
         assertEquals("guide.MD", file.getName());
         assertEquals("md", file.getFileType());
         assertTrue(file.getContent().startsWith("# 新文档"));
-        assertEquals(StrUtil.utf8Bytes(file.getContent()).length, file.getSize());
+        assertEquals(StrUtil.utf8Bytes(file.getContent()).length, file.getFileSize());
         assertFalse(file.getLocked());
     }
 
@@ -121,9 +122,9 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
     public void testCreateSkillFile_nameInvalid() {
         // 调用，并断言异常
         assertServiceException(() -> skillFileService.createSkillFile(buildCreateReqVO(AiSkillFileDO.PARENT_ID_ROOT,
-                "..", AiSkillFileTypeEnum.DIRECTORY.getType())), SKILL_FILE_NAME_INVALID, 100);
+                "..", AiSkillFileTypeEnum.DIRECTORY.getType())), SKILL_FILE_NAME_INVALID, 200);
         assertServiceException(() -> skillFileService.createSkillFile(buildCreateReqVO(AiSkillFileDO.PARENT_ID_ROOT,
-                "a/b.md", AiSkillFileTypeEnum.FILE.getType())), SKILL_FILE_NAME_INVALID, 100);
+                "a/b.md", AiSkillFileTypeEnum.FILE.getType())), SKILL_FILE_NAME_INVALID, 200);
     }
 
     @Test
@@ -134,6 +135,46 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> skillFileService.createSkillFile(buildCreateReqVO(AiSkillFileDO.PARENT_ID_ROOT,
                 "a.md", AiSkillFileTypeEnum.FILE.getType())), SKILL_FILE_NAME_DUPLICATE, "a.md");
+    }
+
+    @Test
+    public void testCreateSkillFile_duplicateIgnoreCase() {
+        // mock 数据
+        insertSkillFile(AiSkillFileDO.PARENT_ID_ROOT, "Guide", AiSkillFileTypeEnum.DIRECTORY.getType(), false);
+        insertSkillFile(AiSkillFileDO.PARENT_ID_ROOT, "a.md", AiSkillFileTypeEnum.FILE.getType(), false);
+
+        // 调用，并断言：仅大小写不同视为重名
+        assertServiceException(() -> skillFileService.createSkillFile(buildCreateReqVO(AiSkillFileDO.PARENT_ID_ROOT,
+                "guide", AiSkillFileTypeEnum.DIRECTORY.getType())), SKILL_FILE_NAME_DUPLICATE, "guide");
+        assertServiceException(() -> skillFileService.createSkillFile(buildCreateReqVO(AiSkillFileDO.PARENT_ID_ROOT,
+                "A.md", AiSkillFileTypeEnum.FILE.getType())), SKILL_FILE_NAME_DUPLICATE, "A.md");
+        // 文件与目录同名
+        assertServiceException(() -> skillFileService.createSkillFile(buildCreateReqVO(AiSkillFileDO.PARENT_ID_ROOT,
+                "a.md", AiSkillFileTypeEnum.DIRECTORY.getType())), SKILL_FILE_NAME_DUPLICATE, "a.md");
+    }
+
+    @Test
+    public void testRenameAndMoveSkillFile_conflict() {
+        // mock 数据
+        AiSkillFileDO dir = insertSkillFile(AiSkillFileDO.PARENT_ID_ROOT, "docs", AiSkillFileTypeEnum.DIRECTORY.getType(), false);
+        insertSkillFile(dir.getId(), "B.md", AiSkillFileTypeEnum.FILE.getType(), false);
+        AiSkillFileDO file = insertSkillFile(AiSkillFileDO.PARENT_ID_ROOT, "a.md", AiSkillFileTypeEnum.FILE.getType(), false);
+        AiSkillFileDO other = insertSkillFile(AiSkillFileDO.PARENT_ID_ROOT, "b.md", AiSkillFileTypeEnum.FILE.getType(), false);
+
+        // 重命名为仅大小写不同的已有名称
+        AiSkillFileRenameReqVO renameReqVO = new AiSkillFileRenameReqVO();
+        renameReqVO.setId(file.getId());
+        renameReqVO.setName("Docs.md");
+        skillFileService.renameSkillFile(renameReqVO); // 与目录 docs 名称不同，允许
+        // 目录重命名为与文件仅大小写不同
+        renameReqVO.setId(dir.getId());
+        renameReqVO.setName("DOCS.MD");
+        assertServiceException(() -> skillFileService.renameSkillFile(renameReqVO), SKILL_FILE_NAME_DUPLICATE, "DOCS.MD");
+        // 移动到目标目录，与其中已有文件仅大小写不同
+        AiSkillFileMoveReqVO moveReqVO = new AiSkillFileMoveReqVO();
+        moveReqVO.setId(other.getId());
+        moveReqVO.setParentId(dir.getId());
+        assertServiceException(() -> skillFileService.moveSkillFile(moveReqVO), SKILL_FILE_NAME_DUPLICATE, "b.md");
     }
 
     @Test
@@ -194,6 +235,74 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
         assertNull(skillFileMapper.selectById(b.getId()));
     }
 
+    @Test
+    public void testCreateSkillFile_parentInvalid() {
+        // mock 数据：父节点是文件
+        AiSkillFileDO parent = insertSkillFile(AiSkillFileDO.PARENT_ID_ROOT, "a.txt", AiSkillFileTypeEnum.FILE.getType(), false);
+
+        // 调用，并断言异常：父节点是文件、父节点不存在
+        assertServiceException(() -> skillFileService.createSkillFile(buildCreateReqVO(parent.getId(), "b.txt",
+                AiSkillFileTypeEnum.FILE.getType())), SKILL_FILE_PARENT_INVALID);
+        assertServiceException(() -> skillFileService.createSkillFile(buildCreateReqVO(99999L, "b.txt",
+                AiSkillFileTypeEnum.FILE.getType())), SKILL_FILE_PARENT_NOT_EXISTS);
+    }
+
+    @Test
+    public void testMoveSkillFile_success() {
+        // mock 数据
+        AiSkillFileDO a = insertSkillFile(AiSkillFileDO.PARENT_ID_ROOT, "a", AiSkillFileTypeEnum.DIRECTORY.getType(), false);
+        AiSkillFileDO c = insertSkillFile(AiSkillFileDO.PARENT_ID_ROOT, "c.txt", AiSkillFileTypeEnum.FILE.getType(), false);
+        // 准备参数
+        AiSkillFileMoveReqVO reqVO = new AiSkillFileMoveReqVO();
+        reqVO.setId(c.getId());
+        reqVO.setParentId(a.getId());
+
+        // 调用
+        skillFileService.moveSkillFile(reqVO);
+        // 断言
+        assertEquals(a.getId(), skillFileMapper.selectById(c.getId()).getParentId());
+    }
+
+    @Test
+    public void testMoveSkillFile_toSelf() {
+        // mock 数据
+        AiSkillFileDO a = insertSkillFile(AiSkillFileDO.PARENT_ID_ROOT, "a", AiSkillFileTypeEnum.DIRECTORY.getType(), false);
+        AiSkillFileMoveReqVO reqVO = new AiSkillFileMoveReqVO();
+        reqVO.setId(a.getId());
+        reqVO.setParentId(a.getId());
+
+        // 调用，并断言异常
+        assertServiceException(() -> skillFileService.moveSkillFile(reqVO), SKILL_FILE_MOVE_TO_SELF);
+    }
+
+    @Test
+    public void testUpdateSkillFileContent_directory() {
+        // mock 数据
+        AiSkillFileDO a = insertSkillFile(AiSkillFileDO.PARENT_ID_ROOT, "a", AiSkillFileTypeEnum.DIRECTORY.getType(), false);
+
+        // 调用，并断言异常
+        assertServiceException(() -> skillFileService.updateSkillFileContent(buildContentReqVO(a.getId(), "x")),
+                SKILL_FILE_NOT_FILE);
+    }
+
+    @Test
+    public void testDeleteSkillFile_cascadeAndRecreate() {
+        // mock 数据：a/ → a/b/ → a/b/c.txt，以及同级 d.txt
+        AiSkillFileDO a = insertSkillFile(AiSkillFileDO.PARENT_ID_ROOT, "a", AiSkillFileTypeEnum.DIRECTORY.getType(), false);
+        AiSkillFileDO b = insertSkillFile(a.getId(), "b", AiSkillFileTypeEnum.DIRECTORY.getType(), false);
+        insertSkillFile(b.getId(), "c.txt", AiSkillFileTypeEnum.FILE.getType(), false);
+        AiSkillFileDO d = insertSkillFile(AiSkillFileDO.PARENT_ID_ROOT, "d.txt", AiSkillFileTypeEnum.FILE.getType(), false);
+
+        // 调用：递归删除后，同名目录可再次创建
+        skillFileService.deleteSkillFile(a.getId());
+        Long newId = skillFileService.createSkillFile(buildCreateReqVO(AiSkillFileDO.PARENT_ID_ROOT, "a",
+                AiSkillFileTypeEnum.DIRECTORY.getType()));
+        // 断言
+        List<AiSkillFileDO> files = skillFileMapper.selectListBySkillId(SKILL_ID);
+        assertEquals(2, files.size());
+        assertTrue(files.stream().map(AiSkillFileDO::getId).toList().containsAll(asList(d.getId(), newId)));
+    }
+
     // ========== 保存内容 ==========
 
     @Test
@@ -209,9 +318,9 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
         // 断言：内容、大小
         AiSkillFileDO dbFile = skillFileMapper.selectById(file.getId());
         assertEquals(content, dbFile.getContent());
-        assertEquals(StrUtil.utf8Bytes(content).length, dbFile.getSize());
-        // 断言：描述同步到技能
-        verify(skillService).updateSkillDescription(eq(SKILL_ID), eq("订单统计口径与报表格式"));
+        assertEquals(StrUtil.utf8Bytes(content).length, dbFile.getFileSize());
+        // 断言：头信息的 description 只是模型说明，不回写技能简介
+        verify(skillService, never()).validateSkillOwner(any(), any());
     }
 
     @Test
@@ -230,7 +339,6 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常：没有头信息
         assertServiceException(() -> skillFileService.updateSkillFileContent(buildContentReqVO(file.getId(),
                 "# 订单统计\n")), SKILL_FILE_SKILL_MD_INVALID, "必须以 --- 开头");
-        verify(skillService, never()).updateSkillDescription(any(), any());
     }
 
     @Test
@@ -301,6 +409,47 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
                 "a:guide.md"));
     }
 
+    // ========== 导入、模型说明 ==========
+
+    @Test
+    public void testCreateImportedSkillFileList() {
+        // 准备参数
+        AiSkillDO skill = new AiSkillDO().setId(SKILL_ID).setName(SKILL_NAME);
+        String skillMd = "---\nname: order-analysis\ndescription: 订单统计\n---\n# 正文\n";
+        AiSkillUtils.ParsedSkill parsed = new AiSkillUtils.ParsedSkill(SKILL_NAME, "订单统计",
+                asList("reference", "reference/sub", "docs"),
+                asList(new AiSkillUtils.ParsedFile("SKILL.md", skillMd),
+                        new AiSkillUtils.ParsedFile("reference/sub/a.md", "# a"),
+                        new AiSkillUtils.ParsedFile("docs/b.txt", "bb")));
+
+        // 调用
+        skillFileService.createImportedSkillFileList(skill, parsed);
+        // 断言：固定节点锁定，导入的其它节点不锁定，路径与大小正确
+        List<AiSkillFileDO> files = skillFileMapper.selectListBySkillId(SKILL_ID);
+        assertEquals(7, files.size());
+        assertTrue(files.stream().filter(f -> asList("SKILL.md", "scripts", "reference").contains(f.getName()))
+                .allMatch(AiSkillFileDO::getLocked));
+        assertTrue(files.stream().filter(f -> asList("sub", "docs", "a.md", "b.txt").contains(f.getName()))
+                .noneMatch(AiSkillFileDO::getLocked));
+        assertEquals(StrUtil.utf8Bytes(skillMd).length, files.stream()
+                .filter(f -> "SKILL.md".equals(f.getName())).findFirst().get().getFileSize());
+        assertTrue(skillFileService.getSkillFilePathList(SKILL_ID).containsAll(
+                asList("SKILL.md", "reference/sub/a.md", "docs/b.txt")));
+        assertEquals("# a", skillFileService.readSkillFile(skill, "reference/sub/a.md"));
+    }
+
+    @Test
+    public void testGetSkillDescriptionMap() {
+        // mock 数据：SKILL.md 头信息的 description 是模型说明
+        AiSkillFileDO file = insertSkillFile(AiSkillFileDO.PARENT_ID_ROOT, AiSkillFileDO.NAME_SKILL,
+                AiSkillFileTypeEnum.FILE.getType(), true);
+        skillFileMapper.updateById(new AiSkillFileDO().setId(file.getId())
+                .setContent("---\nname: order-analysis\ndescription: 给模型看的说明\n---\n"));
+
+        // 调用，并断言
+        assertEquals("给模型看的说明", skillFileService.getSkillDescriptionMap(java.util.Collections.singletonList(SKILL_ID)).get(SKILL_ID));
+    }
+
     // ========== 辅助方法 ==========
 
     private static AiSkillFileCreateReqVO buildCreateReqVO(Long parentId, String name, Integer type) {
@@ -326,7 +475,7 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
     private AiSkillFileDO insertSkillFile(Long parentId, String name, Integer type, boolean locked, int size) {
         AiSkillFileDO file = AiSkillFileDO.builder().skillId(SKILL_ID).parentId(parentId).name(name).type(type)
                 .fileType(AiSkillFileTypeEnum.isFile(type) ? StrUtil.subAfter(name, '.', true) : null)
-                .content(AiSkillFileTypeEnum.isFile(type) ? "" : null).size(size).locked(locked).sort(1).build();
+                .content(AiSkillFileTypeEnum.isFile(type) ? "" : null).fileSize(size).locked(locked).sort(1).build();
         skillFileMapper.insert(file);
         return file;
     }

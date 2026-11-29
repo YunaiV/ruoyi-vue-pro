@@ -1,6 +1,6 @@
 package cn.iocoder.yudao.module.ai.util;
 
-import cn.iocoder.yudao.module.ai.enums.drama.AiDramaTransitionTypeEnum;
+import cn.iocoder.yudao.module.ai.enums.creation.drama.AiDramaTransitionTypeEnum;
 import org.junit.jupiter.api.Test;
 
 import java.util.*;

@@ -3,9 +3,11 @@ package cn.iocoder.yudao.module.ai.util;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.img.ImgUtil;
 import cn.hutool.core.io.FileMagicNumber;
+import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.io.IoUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.http.HttpUtil;
+import cn.iocoder.yudao.framework.common.util.http.HttpUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -62,20 +64,19 @@ public class AiDocumentUtils {
      */
     public static String readUrl(String url) {
         // 下载文件
-        ByteArrayResource resource;
+        byte[] bytes;
         try {
-            byte[] bytes = HttpUtil.downloadBytes(url);
-            if (bytes.length == 0) {
-                throw exception(KNOWLEDGE_DOCUMENT_FILE_EMPTY);
-            }
-            resource = new ByteArrayResource(bytes);
+            bytes = HttpUtil.downloadBytes(url);
         } catch (Exception e) {
             log.error("[readUrl][url({}) 读取失败]", url, e);
             throw exception(KNOWLEDGE_DOCUMENT_FILE_DOWNLOAD_FAIL);
         }
+        if (bytes.length == 0) {
+            throw exception(KNOWLEDGE_DOCUMENT_FILE_EMPTY);
+        }
 
         // 读取文件
-        TikaDocumentReader loader = new TikaDocumentReader(resource);
+        TikaDocumentReader loader = new TikaDocumentReader(new ByteArrayResource(bytes));
         List<Document> documents = loader.get();
         Document document = CollUtil.getFirst(documents);
         if (document == null || StrUtil.isEmpty(document.getText())) {
@@ -169,6 +170,33 @@ public class AiDocumentUtils {
             throw new IllegalArgumentException(StrUtil.format("第 {} 页图片格式不支持（仅支持 PNG、JPEG、GIF、BMP）", index));
         }
         return ImgUtil.toBytes(bufferedImage, ImgUtil.IMAGE_TYPE_PNG);
+    }
+
+    // ========== 文件类型 ==========
+
+    /**
+     * 获得文件类型（小写的扩展名）：优先取文件名的扩展名，其次取 URL 路径的扩展名
+     *
+     * @param name 文件名
+     * @param url  文件地址
+     * @return 文件类型；都取不到时返回 null
+     */
+    public static String getFileType(String name, String url) {
+        String extension = FileUtil.extName(name);
+        if (StrUtil.isBlank(extension) && StrUtil.isNotBlank(url)) {
+            extension = FileUtil.extName(HttpUtils.removeUrlPathQueryAndFragment(url));
+        }
+        return StrUtil.isBlank(extension) ? null : extension.toLowerCase();
+    }
+
+    /**
+     * 是否 Markdown 的扩展名：md、markdown，忽略大小写与开头的点
+     *
+     * @param extension 扩展名
+     * @return 是否 Markdown
+     */
+    public static boolean isMarkdownExtension(String extension) {
+        return StrUtil.equalsAnyIgnoreCase(StrUtil.removePrefix(extension, "."), "md", "markdown");
     }
 
 }

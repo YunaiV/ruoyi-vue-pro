@@ -6,8 +6,8 @@ import cn.hutool.core.util.NumberUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.http.HttpUtil;
-import cn.iocoder.yudao.module.ai.controller.admin.image.vo.midjourney.AiMidjourneyImagineReqVO;
-import cn.iocoder.yudao.module.ai.dal.dataobject.image.AiImageDO;
+import cn.iocoder.yudao.module.ai.controller.admin.creation.image.vo.midjourney.AiMidjourneyImagineReqVO;
+import cn.iocoder.yudao.module.ai.dal.dataobject.creation.image.AiImageDO;
 import cn.iocoder.yudao.module.ai.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai.framework.ai.core.model.siliconflow.SiliconFlowImageOptions;
 import com.alibaba.cloud.ai.dashscope.image.DashScopeImageOptions;
@@ -65,7 +65,7 @@ public class AiImageUtils {
     }
 
     /**
-     * 构建 AI 绘图的 ImageOptions：按平台从 {@link AiImageDO.Options} 显式映射；extra 等未登记的字段，不发送
+     * 构建 AI 绘图的 ImageOptions：按平台从 {@link AiImageDO.Options} 显式映射
      *
      * @param image 绘图记录
      * @return ImageOptions

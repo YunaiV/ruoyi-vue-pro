@@ -40,7 +40,7 @@ public enum AiModelInputModalityEnum implements ArrayValuable<String> {
     }
 
     /**
-     * 判断是否支持该输入模态；为空时（历史数据），视为仅支持 text
+     * 判断是否支持该输入模态；为空时（未配置，例如文字识别模型），视为仅支持 text
      *
      * @param modalities 模型配置的输入模态数组
      * @param modality 输入模态

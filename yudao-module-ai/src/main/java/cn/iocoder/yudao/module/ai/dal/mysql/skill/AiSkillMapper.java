@@ -21,16 +21,17 @@ public interface AiSkillMapper extends BaseMapperX<AiSkillDO> {
         return selectPage(reqVO, new LambdaQueryWrapperX<AiSkillDO>()
                 .likeIfPresent(AiSkillDO::getName, reqVO.getName())
                 .eqIfPresent(AiSkillDO::getStatus, reqVO.getStatus())
+                .eqIfPresent(AiSkillDO::getPublicStatus, reqVO.getPublicStatus())
+                .eqIfPresent(AiSkillDO::getUserId, reqVO.getUserId())
                 .orderByDesc(AiSkillDO::getId));
     }
-
-    default AiSkillDO selectByName(String name) {
-        return selectOne(AiSkillDO::getName, name);
-    }
-
-    default List<AiSkillDO> selectListByStatus(Integer status) {
+    
+    default List<AiSkillDO> selectListByStatusAndOwnerOrPublic(Integer status, Long userId) {
         return selectList(new LambdaQueryWrapperX<AiSkillDO>()
                 .eq(AiSkillDO::getStatus, status)
+                .eq(userId == null, AiSkillDO::getPublicStatus, true)
+                .and(userId != null, w -> w.eq(AiSkillDO::getPublicStatus, true).or()
+                        .eq(AiSkillDO::getUserId, userId))
                 .orderByAsc(AiSkillDO::getId));
     }
 

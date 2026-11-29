@@ -2,13 +2,10 @@ package cn.iocoder.yudao.module.ai1.service.skill;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
-import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.module.ai1.controller.admin.skill.vo.skill.Ai1SkillPageReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.skill.vo.skill.Ai1SkillSaveReqVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.skill.Ai1SkillDO;
 import cn.iocoder.yudao.module.ai1.dal.mysql.skill.Ai1SkillMapper;
-import cn.iocoder.yudao.module.ai1.service.agent.Ai1AgentService;
 import jakarta.annotation.Resource;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -37,9 +34,6 @@ public class Ai1SkillServiceImpl implements Ai1SkillService {
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private Ai1SkillFileService skillFileService;
-    @Resource
-    @Lazy // 延迟加载，避免循环依赖
-    private Ai1AgentService agentService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -76,21 +70,12 @@ public class Ai1SkillServiceImpl implements Ai1SkillService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void deleteSkillListByIds(List<Long> ids) {
-        // 1.1 校验存在
+        // 1. 校验存在
         ids.forEach(this::validateSkillExists);
-        // 1.2 校验未被 Agent 绑定
-        if (agentService.getAgentCountBySkillIds(ids) > 0) {
-            throw exception(SKILL_USED_BY_AGENT);
-        }
 
         // 2. 删除 SKILL，并级联删除内容文件
         skillMapper.deleteByIds(ids);
         skillFileService.deleteSkillFileListBySkillIds(ids);
-    }
-
-    @Override
-    public Ai1SkillDO getSkill(Long id) {
-        return skillMapper.selectById(id);
     }
 
     @Override
@@ -100,16 +85,6 @@ public class Ai1SkillServiceImpl implements Ai1SkillService {
             throw exception(SKILL_NOT_EXISTS);
         }
         return skill;
-    }
-
-    @Override
-    public PageResult<Ai1SkillDO> getSkillPage(Ai1SkillPageReqVO pageReqVO) {
-        return skillMapper.selectPage(pageReqVO);
-    }
-
-    @Override
-    public List<Ai1SkillDO> getSkillListByStatus(Integer status) {
-        return skillMapper.selectListByStatus(status);
     }
 
     @Override

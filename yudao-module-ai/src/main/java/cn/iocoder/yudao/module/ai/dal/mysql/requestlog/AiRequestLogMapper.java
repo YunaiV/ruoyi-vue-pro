@@ -21,7 +21,17 @@ import java.util.Map;
 @Mapper
 public interface AiRequestLogMapper extends BaseMapperX<AiRequestLogDO> {
 
-    String USAGE_KNOWN_CONDITION = "input_tokens IS NOT NULL AND output_tokens IS NOT NULL AND total_tokens IS NOT NULL";
+    /**
+     * 请求统计列：请求数、成功 / 失败 / 取消数、已知 Token 合计、用量已知条数
+     *
+     * 合计 Token 只在输入、输出都已知时落库，因此 total_tokens 非空即用量已知
+     */
+    String REQUEST_COLUMNS = "COUNT(*) AS request_count, "
+            + "SUM(CASE WHEN status = " + AiRequestLogStatusEnum.SUCCESS.getStatus() + " THEN 1 ELSE 0 END) AS success_count, "
+            + "SUM(CASE WHEN status = " + AiRequestLogStatusEnum.FAIL.getStatus() + " THEN 1 ELSE 0 END) AS fail_count, "
+            + "SUM(CASE WHEN status = " + AiRequestLogStatusEnum.CANCEL.getStatus() + " THEN 1 ELSE 0 END) AS cancel_count, "
+            + "SUM(input_tokens) AS input_tokens, SUM(output_tokens) AS output_tokens, "
+            + "SUM(total_tokens) AS total_tokens, COUNT(total_tokens) AS known_usage_count";
 
     default PageResult<AiRequestLogDO> selectPage(AiRequestLogPageReqVO reqVO) {
         return selectPage(reqVO, buildQueryWrapper(reqVO).orderByDesc("id"));
@@ -30,14 +40,7 @@ public interface AiRequestLogMapper extends BaseMapperX<AiRequestLogDO> {
     default AiRequestLogStatisticsRespVO selectStatistics(AiRequestLogPageReqVO reqVO) {
         // SQL 聚合查询：与分页使用相同的筛选条件
         QueryWrapperX<AiRequestLogDO> queryWrapper = buildQueryWrapper(reqVO);
-        queryWrapper.select("COUNT(*) AS request_count",
-                "SUM(CASE WHEN status = " + AiRequestLogStatusEnum.SUCCESS.getStatus() + " THEN 1 ELSE 0 END) AS success_count",
-                "SUM(CASE WHEN status = " + AiRequestLogStatusEnum.FAIL.getStatus() + " THEN 1 ELSE 0 END) AS fail_count",
-                "SUM(CASE WHEN status = " + AiRequestLogStatusEnum.CANCEL.getStatus() + " THEN 1 ELSE 0 END) AS cancel_count",
-                "SUM(input_tokens) AS input_tokens",
-                "SUM(output_tokens) AS output_tokens",
-                "SUM(CASE WHEN " + USAGE_KNOWN_CONDITION + " THEN total_tokens END) AS total_tokens",
-                "SUM(CASE WHEN " + USAGE_KNOWN_CONDITION + " THEN 1 ELSE 0 END) AS known_usage_count");
+        queryWrapper.select(REQUEST_COLUMNS);
         // 转换数据：计数没有记录时为 0；SUM 没有已知值时为 null
         Map<String, Object> result = CollUtil.getFirst(selectMaps(queryWrapper));
         Long requestCount = MapUtil.getLong(result, "request_count", 0L);
@@ -59,6 +62,8 @@ public interface AiRequestLogMapper extends BaseMapperX<AiRequestLogDO> {
                 .eqIfPresent("request_id", reqVO.getRequestId())
                 .eqIfPresent("user_id", reqVO.getUserId())
                 .eqIfPresent("biz_type", reqVO.getBizType())
+                .eqIfPresent("agent_id", reqVO.getAgentId())
+                .eqIfPresent("session_id", reqVO.getSessionId())
                 .eqIfPresent("platform", reqVO.getPlatform())
                 .eqIfPresent("model_id", reqVO.getModelId())
                 .likeIfPresent("model", reqVO.getModel())

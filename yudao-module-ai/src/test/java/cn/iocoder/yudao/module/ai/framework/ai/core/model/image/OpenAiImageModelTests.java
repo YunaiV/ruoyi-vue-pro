@@ -9,7 +9,7 @@ import org.springframework.ai.image.ImageResponse;
 import org.springframework.ai.openai.OpenAiImageModel;
 import org.springframework.ai.openai.OpenAiImageOptions;
 
-import static cn.iocoder.yudao.module.ai.framework.ai.core.model.AiModelTestUtils.validateApiKey;
+import static cn.iocoder.yudao.module.ai.framework.ai.core.model.AiModelTestUtils.validateModelProvider;
 
 /**
  * {@link OpenAiImageModel} 集成测试类
@@ -28,7 +28,7 @@ public class OpenAiImageModelTests {
     @Test
     @Disabled
     public void testCall() {
-        validateApiKey(API_KEY);
+        validateModelProvider(API_KEY);
         // 准备参数
         ImageOptions options = OpenAiImageOptions.builder()
                 .model("gpt-image-1")

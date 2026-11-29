@@ -31,7 +31,7 @@ public class AiSkillFileRespVO {
     private String content;
 
     @Schema(description = "文件大小，单位：字节", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
-    private Integer size;
+    private Integer fileSize;
 
     @Schema(description = "是否固定：固定节点不可删除、改名、移动", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     private Boolean locked;
