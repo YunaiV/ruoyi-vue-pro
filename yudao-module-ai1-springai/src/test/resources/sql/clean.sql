@@ -1,2 +1,17 @@
+DELETE FROM "ai1_ppt";
+DELETE FROM "ai1_speech";
+DELETE FROM "ai1_write";
+DELETE FROM "ai1_request_log";
 DELETE FROM "ai1_skill";
 DELETE FROM "ai1_skill_file";
+DELETE FROM "ai1_agent";
+DELETE FROM "ai1_session";
+DELETE FROM "ai1_session_message";
+DELETE FROM "ai1_mcp";
+DELETE FROM "ai1_agent_memory";
+DELETE FROM "ai1_model_provider";
+DELETE FROM "ai1_model";
+DELETE FROM "ai1_knowledge";
+DELETE FROM "ai1_knowledge_document";
+DELETE FROM "ai1_knowledge_chunk";
+DELETE FROM "ai1_knowledge_document_image";

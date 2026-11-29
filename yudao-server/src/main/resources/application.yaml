@@ -216,7 +216,7 @@ spring:
           enabled: false # TODO @芋艿：有 bug https://github.com/spring-projects/spring-ai/issues/4917 需要官方修复
 
 yudao:
-  ai: # 按「提供方 + 能力」分层，对齐 spring.ai.{provider}.{capability}
+  ai1: # 按「提供方 + 能力」分层，对齐 spring.ai.{provider}.{capability}
     gemini: # 谷歌：Gemini
       chat:
         enable: true
@@ -288,7 +288,7 @@ yudao:
   #      base-url: https://api.holdai.top/mj-relax/mj
         base-url: https://api.holdai.top/mj
         api-key: ${MIDJOURNEY_API_KEY:sk-xxxx}
-        notify-url: http://java.nat300.top/admin-api/ai/image/midjourney/notify
+        notify-url: http://java.nat300.top/admin-api/ai1/image/midjourney/notify
     web-search:
       enable: true
       platform: deepseek # 联网搜索平台：deepseek（默认）、bocha、baidu、parallel（匿名访问 mcp.parallel.ai，无需 API Key）、keenable（未配置 API Key 时匿名访问 api.keenable.ai，有使用限额）
@@ -317,7 +317,7 @@ yudao:
         uris: http://127.0.0.1:9200 # 多个用逗号分隔，仅使用第一个
         username: ${ELASTICSEARCH_USERNAME:}
         password: ${ELASTICSEARCH_PASSWORD:}
-        index-prefix: yudao_ai_knowledge # 实际索引为 {index-prefix}_chunk，全部知识库共用，按 tenant_id + knowledge_id 过滤隔离
+        index-prefix: yudao_ai1_knowledge # 实际索引为 {index-prefix}_chunk，全部知识库共用，按 tenant_id + knowledge_id 过滤隔离
         analyzer: AUTO # AUTO：已装 analysis-ik 插件则用 ik，否则 standard；也可强制 IK、STANDARD
 
 --- #################### 芋道相关配置 ####################

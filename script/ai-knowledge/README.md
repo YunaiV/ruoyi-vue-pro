@@ -42,7 +42,7 @@ docker compose ps
 
 ## 芋道配置
 
-在 `yudao-server` 的 `application-local.yaml`（或环境变量）中打开，其它项见 `application.yaml` 的 `yudao.ai.knowledge` 段：
+在 `yudao-server` 的 `application-local.yaml`（或环境变量）中打开，其它项见 `application.yaml` 的 `yudao.ai1.knowledge` 段：
 
 ```yaml
 yudao:

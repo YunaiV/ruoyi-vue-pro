@@ -10,7 +10,7 @@ services:
     restart: unless-stopped
     environment:
       TZ: Asia/Shanghai
-      # 与芋道 yudao.ai.knowledge.docling.api-key 取同一个值（同一个 Secret 注入两边）；留空表示不鉴权
+      # 与芋道 yudao.ai1.knowledge.docling.api-key 取同一个值（同一个 Secret 注入两边）；留空表示不鉴权
       DOCLING_SERVE_API_KEY: ${DOCLING_API_KEY:-}
       # 单文档最长处理时间，应不小于芋道的任务总超时（默认 5 分钟）
       DOCLING_SERVE_MAX_DOCUMENT_TIMEOUT: ${DOCLING_MAX_DOCUMENT_TIMEOUT:-600}
@@ -33,7 +33,7 @@ services:
       TZ: Asia/Shanghai
       discovery.type: single-node
       ES_JAVA_OPTS: -Xms512m -Xmx512m
-      # 体验环境关闭安全；生产请开启并在 yudao.ai.knowledge.elasticsearch 配置 username / password
+      # 体验环境关闭安全；生产请开启并在 yudao.ai1.knowledge.elasticsearch 配置 username / password
       xpack.security.enabled: "false"
     volumes:
       - elasticsearch-data:/usr/share/elasticsearch/data

@@ -506,10 +506,10 @@ public class GlobalExceptionHandler {
                     "[OA 协同办公 yudao-module-oa - 表结构未导入][参考 https://doc.iocoder.cn/oa/build/ 开启]");
         }
         // 14. AI 大模型
-        if (message.contains("ai_")) {
-            log.error("[AI 大模型 yudao-module-ai - 表结构未导入][参考 https://cloud.iocoder.cn/ai/build/ 开启]");
+        if (message.contains("ai1_")) {
+            log.error("[AI Agent 平台（SpringAI） yudao-module-ai1-springai - 表结构未导入][参考 https://cloud.iocoder.cn/ai/build/ 开启]");
             return CommonResult.error(NOT_IMPLEMENTED.getCode(),
-                    "[AI 大模型 yudao-module-ai - 表结构未导入][参考 https://cloud.iocoder.cn/ai/build/ 开启]");
+                    "[AI Agent 平台（SpringAI） yudao-module-ai1-springai - 表结构未导入][参考 https://cloud.iocoder.cn/ai/build/ 开启]");
         }
         // 15. IoT 物联网
         if (message.contains("iot_")) {
