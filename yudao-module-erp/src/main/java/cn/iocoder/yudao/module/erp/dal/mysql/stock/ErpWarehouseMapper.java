@@ -7,6 +7,7 @@ import cn.iocoder.yudao.module.erp.controller.admin.stock.vo.warehouse.ErpWareho
 import cn.iocoder.yudao.module.erp.dal.dataobject.stock.ErpWarehouseDO;
 import org.apache.ibatis.annotations.Mapper;
 
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -30,6 +31,14 @@ public interface ErpWarehouseMapper extends BaseMapperX<ErpWarehouseDO> {
 
     default List<ErpWarehouseDO> selectListByStatus(Integer status) {
         return selectList(ErpWarehouseDO::getStatus, status);
+    }
+
+    default ErpWarehouseDO selectByName(String name) {
+        return selectFirstOne(ErpWarehouseDO::getName, name);
+    }
+
+    default List<ErpWarehouseDO> selectListByNames(Collection<String> names) {
+        return selectList(ErpWarehouseDO::getName, names);
     }
 
 }

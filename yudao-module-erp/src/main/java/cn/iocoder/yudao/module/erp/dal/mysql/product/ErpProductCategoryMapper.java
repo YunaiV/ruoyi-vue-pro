@@ -31,4 +31,15 @@ public interface ErpProductCategoryMapper extends BaseMapperX<ErpProductCategory
         return selectCount(ErpProductCategoryDO::getParentId, parentId);
     }
 
+    default ErpProductCategoryDO selectByCode(String code) {
+        return selectFirstOne(ErpProductCategoryDO::getCode, code);
+    }
+
+    /**
+     * 按分类名称查询所有同名分类，用于导入时判断名称是否唯一
+     */
+    default List<ErpProductCategoryDO> selectListByName(String name) {
+        return selectList(ErpProductCategoryDO::getName, name);
+    }
+
 }
