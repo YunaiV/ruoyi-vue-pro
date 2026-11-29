@@ -14,6 +14,7 @@ import cn.iocoder.yudao.module.ai.enums.session.AiSessionMessageRoleEnum;
 import cn.iocoder.yudao.module.ai.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai.service.requestlog.AiRequestLogService;
+import cn.iocoder.yudao.module.ai.service.requestlog.advisor.AiRequestLogAdvisor;
 import cn.iocoder.yudao.module.ai.service.requestlog.dto.AiRequestLogCreateReqDTO;
 import cn.iocoder.yudao.module.ai.util.AiChatUtils;
 import cn.iocoder.yudao.module.ai.util.AiSessionUtils;
@@ -150,9 +151,9 @@ public class AiMemoryTool {
         AiRequestLogCreateReqDTO requestLog = requestLogService.buildCreateReqDTO(IdUtil.fastSimpleUUID(), userId,
                 AiRequestLogBizTypeEnum.MEMORY, agent.getId(), model).setAgentId(agent.getId());
         String content;
-        try {
-            ChatResponse response = ChatClient.create(chatModel).prompt(prompt).call().chatResponse();
-            requestLogService.setCreateReqDTO(requestLog, response);
+        // 用量由同一请求的采集 Advisor 按每一轮模型调用记录；离开 try 时先关闭采集，再由 finally 异步记录请求日志
+        try (AiRequestLogAdvisor requestLogAdvisor = new AiRequestLogAdvisor(requestLogService, requestLog)) {
+            ChatResponse response = ChatClient.create(chatModel).prompt(prompt).advisors(requestLogAdvisor).call().chatResponse();
             content = AiChatUtils.getChatResponseContent(response);
             requestLog.setStatus(AiRequestLogStatusEnum.SUCCESS.getStatus());
         } catch (RuntimeException e) {

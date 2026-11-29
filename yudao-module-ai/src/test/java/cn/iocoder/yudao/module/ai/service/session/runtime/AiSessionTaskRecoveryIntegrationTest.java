@@ -140,21 +140,22 @@ public class AiSessionTaskRecoveryIntegrationTest extends BaseMockitoUnitTest {
                 .thenReturn(new ArrayList<>());
         lenient().when(requestLogService.buildCreateReqDTO(anyString(), any(), any(), any(), any()))
                 .thenAnswer(invocation -> new AiRequestLogCreateReqDTO());
-        // 输出第一段，处理第二段前阻塞，直到释放（或被中断）；阻塞点放在消费侧，保证第一段已经落到结果流
+        // 输出第一段，第二段交给 worker 前阻塞，直到释放：请求日志在 ChatClient 内按原生 chunk 采集（Reactor 线程），
+        // 收到第二段时先等待 worker 把第一段写入结果流，再阻塞上游；worker 停在等待第二段，停止时被中断
         lenient().when(chatModel.stream(any(Prompt.class))).thenAnswer(invocation ->
                 Flux.just(chunk("第一段"), chunk("第二段")));
         AtomicInteger chunkCount = new AtomicInteger();
         lenient().doAnswer(invocation -> {
             if (chunkCount.incrementAndGet() == 2) {
-                generated.countDown();
-                try {
-                    assertTrue(release.await(15, TimeUnit.SECONDS));
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
+                long deadline = System.currentTimeMillis() + 5000;
+                while (!resultTypes().contains("delta") && System.currentTimeMillis() < deadline) {
+                    Thread.sleep(20);
                 }
+                generated.countDown();
+                assertTrue(release.await(15, TimeUnit.SECONDS));
             }
             return null;
-        }).when(requestLogService).setCreateReqDTO(any(), any(ChatResponse.class));
+        }).when(requestLogService).setCreateReqDTO(any(), any(ChatResponse.class), any());
     }
 
     @AfterEach

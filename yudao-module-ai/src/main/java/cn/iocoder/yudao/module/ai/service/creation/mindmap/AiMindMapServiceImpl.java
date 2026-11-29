@@ -20,6 +20,7 @@ import cn.iocoder.yudao.module.ai.enums.requestlog.AiRequestLogBizTypeEnum;
 import cn.iocoder.yudao.module.ai.enums.requestlog.AiRequestLogStatusEnum;
 import cn.iocoder.yudao.module.ai.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai.service.requestlog.AiRequestLogService;
+import cn.iocoder.yudao.module.ai.service.requestlog.advisor.AiRequestLogAdvisor;
 import cn.iocoder.yudao.module.ai.service.requestlog.dto.AiRequestLogCreateReqDTO;
 import cn.iocoder.yudao.module.ai.util.AiChatUtils;
 import jakarta.annotation.Resource;
@@ -100,15 +101,16 @@ public class AiMindMapServiceImpl implements AiMindMapService {
         // 2.2 构建请求日志
         AiRequestLogCreateReqDTO requestLog = requestLogService.buildCreateReqDTO(requestId, userId,
                 AiRequestLogBizTypeEnum.MIND_MAP, mindMapDO.getId(), model);
+        AiRequestLogAdvisor requestLogAdvisor = new AiRequestLogAdvisor(requestLogService, requestLog);
         AtomicBoolean finished = new AtomicBoolean(false);
 
-        // 3.1 构建 Prompt，并进行调用：系统提示词由思维导图自身持有，使用内置文本
+        // 3.1 构建 Prompt，并进行调用：系统提示词由思维导图自身持有，使用内置文本；用量由采集 Advisor 在 chunk 交给下游前记录
         Flux<ChatResponse> streamResponse;
         try {
             Prompt prompt = buildPrompt(generateReqVO, model, SYSTEM_MESSAGE);
-            streamResponse = chatModel.stream(prompt);
+            streamResponse = requestLogAdvisor.stream(chatModel, prompt);
         } catch (RuntimeException ex) {
-            finishMindMap(requestLog, finished, mindMapDO.getId(), null, AiRequestLogStatusEnum.FAIL, ex);
+            finishMindMap(requestLog, requestLogAdvisor, finished, mindMapDO.getId(), null, AiRequestLogStatusEnum.FAIL, ex);
             throw ex;
         }
 
@@ -120,20 +122,19 @@ public class AiMindMapServiceImpl implements AiMindMapService {
             contentBuffer.append(newContent);
             // 响应结果：用量为请求日志的最新快照，与取消并发时保持一致
             synchronized (requestLog) {
-                requestLogService.setCreateReqDTO(requestLog, chunk);
                 return success(new AiMindMapGenerateRespVO().setId(mindMapDO.getId()).setContent(newContent)
                         .setInputTokens(requestLog.getInputTokens()).setOutputTokens(requestLog.getOutputTokens()).setTotalTokens(requestLog.getTotalTokens()));
             }
-        }).doOnComplete(() -> finishMindMap(requestLog, finished, mindMapDO.getId(), contentBuffer.toString(),
+        }).doOnComplete(() -> finishMindMap(requestLog, requestLogAdvisor, finished, mindMapDO.getId(), contentBuffer.toString(),
                 AiRequestLogStatusEnum.SUCCESS, null)
         ).doOnError(throwable -> {
             // 不打印请求对象：需求可能是很长的原文
             log.error("[generateMindMap][mindMapId({}) requestId({}) 发生异常]",
                     mindMapDO.getId(), requestId, throwable);
-            finishMindMap(requestLog, finished, mindMapDO.getId(), null, AiRequestLogStatusEnum.FAIL, throwable);
+            finishMindMap(requestLog, requestLogAdvisor, finished, mindMapDO.getId(), null, AiRequestLogStatusEnum.FAIL, throwable);
         }).doOnCancel(() -> {
             log.info("[generateMindMap][requestId({}) 取消请求]", requestId);
-            finishMindMap(requestLog, finished, mindMapDO.getId(), null, AiRequestLogStatusEnum.CANCEL, null);
+            finishMindMap(requestLog, requestLogAdvisor, finished, mindMapDO.getId(), null, AiRequestLogStatusEnum.CANCEL, null);
         }).onErrorResume(error -> Flux.just(error(MIND_MAP_GENERATE_FAIL,
                 StrUtil.blankToDefault(error.getMessage(), error.getClass().getName()))));
     }
@@ -157,14 +158,16 @@ public class AiMindMapServiceImpl implements AiMindMapService {
      *
      * 同一请求仅第一次调用生效；两次写入相互独立，失败只记录日志，不影响已返回的生成内容
      */
-    private void finishMindMap(AiRequestLogCreateReqDTO requestLog, AtomicBoolean finished, Long mindMapId,
-                               String generatedContent, AiRequestLogStatusEnum status, Throwable error) {
+    private void finishMindMap(AiRequestLogCreateReqDTO requestLog, AiRequestLogAdvisor requestLogAdvisor, AtomicBoolean finished,
+                               Long mindMapId, String generatedContent, AiRequestLogStatusEnum status, Throwable error) {
         // 1. 记录请求日志：与 chunk 的用量更新互斥，保证思维导图与日志的用量一致
         AiMindMapDO updateObj;
         synchronized (requestLog) {
             if (!finished.compareAndSet(false, true)) {
                 return;
             }
+            // 先关闭采集：取消后上游迟到的 chunk 不再写入
+            requestLogAdvisor.close();
             requestLog.setStatus(status.getStatus()).setErrorMessage(error != null
                     ? StrUtil.blankToDefault(error.getMessage(), error.getClass().getName()) : null);
             try {

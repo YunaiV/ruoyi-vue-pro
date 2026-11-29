@@ -102,6 +102,7 @@ CREATE TABLE IF NOT EXISTS "ai_request_log" (
     "input_tokens" bigint DEFAULT NULL,
     "output_tokens" bigint DEFAULT NULL,
     "total_tokens" bigint DEFAULT NULL,
+    "cache_read_input_tokens" bigint DEFAULT NULL,
     "response_metadata" varchar(65535) DEFAULT NULL,
     "creator" varchar(64) DEFAULT '',
     "create_time" timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,

@@ -270,8 +270,11 @@ public interface ErrorCodeConstants {
     // ========== AI 长期记忆 1-040-022-000 ==========
     ErrorCode MEMORY_NOT_EXISTS = new ErrorCode(1_040_022_000, "长期记忆不存在");
     ErrorCode MEMORY_DISABLED = new ErrorCode(1_040_022_001, "当前 Agent 未开启长期记忆");
-    ErrorCode USAGE_HOUR_RANGE_TOO_LARGE = new ErrorCode(1_040_022_002, "按小时统计的时间范围不能超过 2 天");
-    ErrorCode USAGE_DAY_RANGE_TOO_LARGE = new ErrorCode(1_040_022_003, "按日统计的时间范围不能超过 366 天");
     ErrorCode MEMORY_CONTENT_TOO_LONG = new ErrorCode(1_040_022_004, "记忆正文不能超过 {} 个字符，当前 {} 个字符");
+
+    // ========== AI 用量分析 1-040-024-000 ==========
+    ErrorCode USAGE_HOUR_RANGE_TOO_LARGE = new ErrorCode(1_040_024_000, "按小时统计的时间范围不能超过 2 天");
+    ErrorCode USAGE_DAY_RANGE_TOO_LARGE = new ErrorCode(1_040_024_001, "按日统计的时间范围不能超过 366 天");
+    ErrorCode USAGE_DAYS_INVALID = new ErrorCode(1_040_024_002, "统计天数必须在 1 到 {} 天之间");
 
 }

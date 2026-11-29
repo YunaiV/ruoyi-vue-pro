@@ -26,6 +26,7 @@ import cn.iocoder.yudao.module.ai.service.knowledge.AiKnowledgeService;
 import cn.iocoder.yudao.module.ai.service.mcp.AiMcpService;
 import cn.iocoder.yudao.module.ai.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai.service.requestlog.AiRequestLogService;
+import cn.iocoder.yudao.module.ai.service.requestlog.advisor.AiRequestLogAdvisor;
 import cn.iocoder.yudao.module.ai.service.requestlog.dto.AiRequestLogCreateReqDTO;
 import cn.iocoder.yudao.module.ai.service.skill.AiSkillService;
 import cn.iocoder.yudao.module.ai.util.AiChatUtils;
@@ -183,11 +184,10 @@ public class AiAgentServiceImpl implements AiAgentService {
         AiRequestLogCreateReqDTO requestLog = requestLogService.buildCreateReqDTO(IdUtil.fastUUID(), getLoginUserId(),
                 AiRequestLogBizTypeEnum.AGENT_DRAFT, null, model);
 
-        // 2. 同步调用模型，记录用量
+        // 2. 同步调用模型，由同一请求的采集 Advisor 记录用量；离开 try 时先关闭采集，再记录请求日志
         String content;
-        try {
-            ChatResponse response = chatModel.call(prompt);
-            requestLogService.setCreateReqDTO(requestLog, response);
+        try (AiRequestLogAdvisor requestLogAdvisor = new AiRequestLogAdvisor(requestLogService, requestLog)) {
+            ChatResponse response = requestLogAdvisor.call(chatModel, prompt);
             content = AiChatUtils.getChatResponseContent(response);
         } catch (Exception ex) {
             log.warn("[generateAgentDraft][模型({}) 生成草稿失败]", model.getId(), ex);

@@ -51,6 +51,8 @@ public class AiRequestLogServiceImpl implements AiRequestLogService {
     @Resource
     private AiRequestLogMapper requestLogMapper;
 
+    // ========== 采集：创建快照、按响应记录用量与元数据 ==========
+
     @Override
     public AiRequestLogCreateReqDTO buildCreateReqDTO(String requestId, Long userId, AiRequestLogBizTypeEnum bizType, Long bizId, AiModelDO model) {
         return new AiRequestLogCreateReqDTO().setRequestId(requestId).setUserId(userId)
@@ -61,31 +63,48 @@ public class AiRequestLogServiceImpl implements AiRequestLogService {
     }
 
     @Override
-    public void setCreateReqDTO(AiRequestLogCreateReqDTO createReqDTO, ChatResponse response) {
-        if (response == null) {
+    public void setCreateReqDTO(AiRequestLogCreateReqDTO createReqDTO, ChatResponse response, String roundKey) {
+        if (response == null && roundKey == null) {
             return;
         }
-        // 流式 chunk 与取消可能并发，按单个请求加锁
+        // 流式 chunk（ChatClient 工具调用时在 Reactor 线程回调）与取消、收尾可能并发，按单个请求加锁，同时保证跨线程可见
         synchronized (createReqDTO) {
             // 已创建请求日志（endTime 已设置），不再设置
             if (createReqDTO.getEndTime() != null) {
                 return;
             }
             try {
-                // 1. 用量：有效 usage 作为「该次模型调用」的快照（同一次调用的流式 chunk 按响应编号覆盖），
-                // 多轮模型调用（如工具调用后继续生成）的输入、输出 Token 累加；合计 Token 由 createReqDTO 按输入、输出计算
+                // 1.1 轮次：按轮次采集时直接使用轮次键（轮次开始即登记）；否则按响应编号区分，带编号的 chunk（无论有没有 usage）都更新，
+                // 没有编号的后续 chunk 沿用（部分厂商只有首个 chunk 带编号）。出现过的轮次用于判断缓存读取是否覆盖了每一轮
+                String responseId = response != null && response.getMetadata() != null ? response.getMetadata().getId() : null;
+                if (roundKey != null) {
+                    createReqDTO.getRoundKeys().add(roundKey);
+                } else if (StrUtil.isNotBlank(responseId)) {
+                    createReqDTO.setLastResponseId(responseId);
+                    createReqDTO.getRoundKeys().add(responseId);
+                }
+                if (response == null) {
+                    createReqDTO.setCacheReadInputTokens(sumCacheReadTokens(createReqDTO));
+                    return;
+                }
+                // 1.2 用量：有效 usage 作为「该轮模型调用」的快照（同一轮的流式 chunk 覆盖同一项，只保留最新一份），
+                // 多轮模型调用（如工具调用后继续生成）的输入、输出 Token 累加；合计 Token 由 createReqDTO 按输入、输出计算。
+                // 输入、输出、缓存读取都未知的快照（全 null / 空原生用量）不覆盖同一轮已有的快照
                 Usage usage = response.getMetadata() != null ? response.getMetadata().getUsage() : null;
                 boolean usagePresent = AiUsageUtils.isUsagePresent(usage);
+                boolean usageKnown = false;
                 if (usagePresent) {
+                    String snapshotKey = roundKey != null ? roundKey : StrUtil.nullToEmpty(createReqDTO.getLastResponseId());
                     UsageSnapshot snapshot = AiUsageUtils.extractUsage(response, createReqDTO.getPlatform());
-                    String responseId = response.getMetadata().getId();
-                    if (StrUtil.isNotBlank(responseId)) {
-                        createReqDTO.setLastResponseId(responseId);
+                    usageKnown = !isUnknown(snapshot);
+                    if (usageKnown || !createReqDTO.getUsageSnapshots().containsKey(snapshotKey)) {
+                        createReqDTO.getUsageSnapshots().put(snapshotKey, snapshot);
                     }
-                    createReqDTO.getUsageSnapshots().put(StrUtil.nullToEmpty(createReqDTO.getLastResponseId()), snapshot);
                     createReqDTO.setInputTokens(sumTokens(createReqDTO.getUsageSnapshots().values(), UsageSnapshot::getInputTokens))
                             .setOutputTokens(sumTokens(createReqDTO.getUsageSnapshots().values(), UsageSnapshot::getOutputTokens));
                 }
+                // 1.3 缓存读取：每个 chunk 都重新判定。新一轮模型调用已出现、但还没有用量时为 null，不把之前各轮的缓存读取当作整次结果
+                createReqDTO.setCacheReadInputTokens(sumCacheReadTokens(createReqDTO));
 
                 // 2. 元数据
                 // 2.1 转换本次响应的元数据快照
@@ -98,9 +117,10 @@ public class AiRequestLogServiceImpl implements AiRequestLogService {
                     target = new LinkedHashMap<>();
                     createReqDTO.setResponseMetadata(target);
                 }
-                // 2.2 usage：有效 usage 整体替换；无效 usage（null、EmptyUsage 等）不覆盖已有快照
+                // 2.2 usage：与用量快照同一判定，已知 usage（含明确 0）整体替换；无效 usage（null、EmptyUsage 等）不覆盖，
+                // 全未知 usage（全 null / 空原生用量）只在还没有 usage 时记录，不抹掉之前的有效 usage
                 Object usageNode = metadata.remove(AiUsageUtils.USAGE_KEY);
-                if (usagePresent) {
+                if (usageKnown || (usagePresent && !target.containsKey(AiUsageUtils.USAGE_KEY))) {
                     target.put(AiUsageUtils.USAGE_KEY, usageNode);
                 }
                 // 2.3 generations：按 index 合并到同一项
@@ -114,6 +134,8 @@ public class AiRequestLogServiceImpl implements AiRequestLogService {
             }
         }
     }
+
+    // ========== 落库 ==========
 
     @Override
     @Async
@@ -142,7 +164,13 @@ public class AiRequestLogServiceImpl implements AiRequestLogService {
                     .setTotalTokens(createReqDTO.getTotalTokens()) // 只有 getter，BeanUtils 不会复制，需要手动设置
                     .setResponseMetadata(MapUtil.isEmpty(createReqDTO.getResponseMetadata()) ? null
                             : createReqDTO.getResponseMetadata()));
-            // 1.2 落库前统一脱敏：apiKey、Authorization、Bearer token、MCP headers / env 等秘密值不得明文落库
+            // 1.2 缓存读取只在用量完整（合计 Token 已知）且落在 [0, 完整输入] 内时落库，否则为 null，不按 0 处理
+            Long cacheReadTokens = requestLog.getCacheReadInputTokens();
+            if (cacheReadTokens != null && (requestLog.getTotalTokens() == null
+                    || cacheReadTokens < 0 || cacheReadTokens > requestLog.getInputTokens())) {
+                requestLog.setCacheReadInputTokens(null);
+            }
+            // 1.3 落库前统一脱敏：apiKey、Authorization、Bearer token、MCP headers / env 等秘密值不得明文落库
             requestLog.setErrorMessage(AiSanitizerUtils.sanitizeText(requestLog.getErrorMessage()))
                     .setResponseMetadata(AiSanitizerUtils.sanitizeMetadata(requestLog.getResponseMetadata()));
         }
@@ -152,6 +180,8 @@ public class AiRequestLogServiceImpl implements AiRequestLogService {
         // 2.2 按请求开始时捕获的租户插入
         TenantUtils.execute(createReqDTO.getTenantId(), () -> requestLogMapper.insert(requestLog));
     }
+
+    // ========== 查询 ==========
 
     @Override
     public AiRequestLogDO getRequestLog(Long id) {
@@ -168,9 +198,12 @@ public class AiRequestLogServiceImpl implements AiRequestLogService {
         return requestLogMapper.selectStatistics(pageReqVO);
     }
 
+    // ========== 辅助：用量累加 ==========
+
     /**
      * 累加各次模型调用的 Token：全部未知时为 null；存在已知值时，未知的调用按 0 计
      */
+    // TODO @AI：CollectionUtils sum；
     private static Long sumTokens(Collection<UsageSnapshot> snapshots, Function<UsageSnapshot, Long> getter) {
         Long sum = null;
         for (UsageSnapshot snapshot : snapshots) {
@@ -181,6 +214,49 @@ public class AiRequestLogServiceImpl implements AiRequestLogService {
         }
         return sum;
     }
+
+    /**
+     * 是否为完全未知的用量快照：输入、输出、缓存读取都为 null
+     */
+    private static boolean isUnknown(UsageSnapshot snapshot) {
+        return snapshot.getInputTokens() == null && snapshot.getOutputTokens() == null
+                && snapshot.getCacheReadInputTokens() == null;
+    }
+
+    /**
+     * 累加各次模型调用的缓存读取 Token
+     *
+     * 与输入、输出「已知部分按 0 补齐」不同，缓存读取只在整次请求完整时才返回，保证它是落库输入 Token 的子集：
+     * 1. 整次请求的输入、输出都已知
+     * 2. 出现过的每一轮模型调用都有用量快照：新一轮模型调用已开始、但最终没有用量时，不把之前各轮的缓存读取当作整次结果
+     * 3. 每一轮的输入、输出、缓存读取都已知（同一轮最终快照配齐），且缓存读取落在 [0, 该轮完整输入] 内
+     *
+     * @param createReqDTO 请求日志的创建快照
+     * @return 缓存读取 Token 合计；不满足以上条件时为 null，厂商明确返回 0 时为 0
+     */
+    private static Long sumCacheReadTokens(AiRequestLogCreateReqDTO createReqDTO) {
+        // 1. 整次请求覆盖检查：输入、输出都已知，且出现过的每一轮都有用量快照
+        Map<String, UsageSnapshot> snapshots = createReqDTO.getUsageSnapshots();
+        if (createReqDTO.getInputTokens() == null || createReqDTO.getOutputTokens() == null || snapshots.isEmpty()
+                || !snapshots.keySet().containsAll(createReqDTO.getRoundKeys())) {
+            return null;
+        }
+        long sum = 0L;
+        for (UsageSnapshot snapshot : snapshots.values()) {
+            // 2. 逐轮校验：任一轮输入、输出、缓存读取未知，或缓存读取超出 [0, 该轮完整输入]，整次结果为 null
+            Long inputTokens = snapshot.getInputTokens();
+            Long cacheReadTokens = snapshot.getCacheReadInputTokens();
+            if (inputTokens == null || snapshot.getOutputTokens() == null || cacheReadTokens == null
+                    || cacheReadTokens < 0 || cacheReadTokens > inputTokens) {
+                return null;
+            }
+            // 3. 累加：明确返回的 0 照常计入
+            sum += cacheReadTokens;
+        }
+        return sum;
+    }
+
+    // ========== 辅助：元数据合并 ==========
 
     /**
      * 合并 generations 元数据

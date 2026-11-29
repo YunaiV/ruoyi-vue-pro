@@ -418,9 +418,9 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
         assertEquals("你好", draft.getWelcomeMessage());
         assertEquals(List.of("如何退货？", " ", "运费谁出？"), draft.getPresetQuestions());
         assertEquals("你是售后客服\n- 先确认订单号", draft.getSystemPrompt());
-        // 只调用一次模型；用量按响应填充，成功日志只记一次
+        // 只调用一次模型；用量由采集 Advisor 按第一轮填充，成功日志只记一次
         verify(chatModel, times(1)).call(any(Prompt.class));
-        verify(requestLogService).setCreateReqDTO(same(requestLog), same(response));
+        verify(requestLogService).setCreateReqDTO(same(requestLog), same(response), eq("round:1"));
         verify(requestLogService, times(1)).createRequestLogAsync(same(requestLog));
         assertEquals(AiRequestLogStatusEnum.SUCCESS.getStatus(), requestLog.getStatus());
         // 草稿不落库
@@ -437,7 +437,7 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> agentService.generateAgentDraft(new AiAgentDraftGenerateReqVO().setDescription("售后")),
                 AGENT_DRAFT_GENERATE_FAIL, "模型返回的内容无法解析，请重试");
         // 用量照常填充，失败日志只记一次；草稿不落库
-        verify(requestLogService).setCreateReqDTO(same(requestLog), same(response));
+        verify(requestLogService).setCreateReqDTO(same(requestLog), same(response), eq("round:1"));
         verify(requestLogService, times(1)).createRequestLogAsync(same(requestLog));
         assertEquals(AiRequestLogStatusEnum.FAIL.getStatus(), requestLog.getStatus());
         assertEquals("模型返回的内容无法解析", requestLog.getErrorMessage());
@@ -468,7 +468,7 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
         // 返回用户可读的文案，不透出提供商的异常信息
         assertServiceException(() -> agentService.generateAgentDraft(new AiAgentDraftGenerateReqVO().setDescription("售后")),
                 AGENT_DRAFT_GENERATE_FAIL, "模型调用失败，请稍后重试");
-        verify(requestLogService, never()).setCreateReqDTO(any(), any());
+        verify(requestLogService, never()).setCreateReqDTO(any(), any(ChatResponse.class), any());
         verify(requestLogService, times(1)).createRequestLogAsync(same(requestLog));
         assertEquals(AiRequestLogStatusEnum.FAIL.getStatus(), requestLog.getStatus());
         assertEquals("provider boom", requestLog.getErrorMessage());

@@ -5,10 +5,13 @@ import cn.iocoder.yudao.module.ai.controller.admin.requestlog.vo.AiRequestLogPag
 import cn.iocoder.yudao.module.ai.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai.dal.dataobject.requestlog.AiRequestLogDO;
 import cn.iocoder.yudao.module.ai.dal.mysql.requestlog.AiRequestLogMapper;
+import cn.iocoder.yudao.module.ai.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai.enums.requestlog.AiRequestLogBizTypeEnum;
 import cn.iocoder.yudao.module.ai.enums.requestlog.AiRequestLogStatusEnum;
 import cn.iocoder.yudao.module.ai.service.requestlog.dto.AiRequestLogCreateReqDTO;
+import com.openai.models.completions.CompletionUsage;
 import jakarta.annotation.Resource;
+import lombok.SneakyThrows;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
 
@@ -19,6 +22,7 @@ import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -111,6 +115,268 @@ public class AiRequestLogServiceImplUsageTest extends BaseDbUnitTest {
         assertEquals(40L, createReqDTO.getInputTokens());
         assertEquals(14L, createReqDTO.getOutputTokens());
         assertEquals(54L, createReqDTO.getTotalTokens());
+    }
+
+    @Test
+    public void testSetCreateReqDTO_multiRoundCacheReadAccumulated() {
+        AiRequestLogCreateReqDTO createReqDTO = buildOpenAiCreateReqDTO("req-cache-multi-round");
+
+        // 第一轮：同一次调用的流式 chunk 按响应编号覆盖；没有 usage 的普通 chunk 不新增一轮
+        requestLogService.setCreateReqDTO(createReqDTO, cacheUsageResponse("round-1", 10, 2, 4));
+        requestLogService.setCreateReqDTO(createReqDTO, noUsageResponse("round-1"));
+        requestLogService.setCreateReqDTO(createReqDTO, cacheUsageResponse("round-1", 10, 5, 4));
+        requestLogService.setCreateReqDTO(createReqDTO, noUsageResponse(null));
+        assertEquals(4L, createReqDTO.getCacheReadInputTokens());
+        // 第二轮：缓存读取明确为 0，仍然完整，累加
+        requestLogService.setCreateReqDTO(createReqDTO, cacheUsageResponse("round-2", 30, 8, 0));
+        assertEquals(40L, createReqDTO.getInputTokens());
+        assertEquals(4L, createReqDTO.getCacheReadInputTokens());
+
+        // 调用：落库
+        createReqDTO.setStatus(AiRequestLogStatusEnum.SUCCESS.getStatus());
+        requestLogService.createRequestLog(createReqDTO);
+        AiRequestLogDO requestLog = requestLogMapper.selectOne(AiRequestLogDO::getRequestId, "req-cache-multi-round");
+        assertEquals(40L, requestLog.getInputTokens());
+        assertEquals(53L, requestLog.getTotalTokens());
+        assertEquals(4L, requestLog.getCacheReadInputTokens());
+    }
+
+    @Test
+    public void testSetCreateReqDTO_cacheReadExplicitZero() {
+        AiRequestLogCreateReqDTO createReqDTO = buildOpenAiCreateReqDTO("req-cache-zero");
+
+        // 调用：缓存读取明确返回 0
+        requestLogService.setCreateReqDTO(createReqDTO, cacheUsageResponse("round-1", 10, 2, 0));
+        createReqDTO.setStatus(AiRequestLogStatusEnum.SUCCESS.getStatus());
+        requestLogService.createRequestLog(createReqDTO);
+        // 断言：0 落库，不是 null
+        AiRequestLogDO requestLog = requestLogMapper.selectOne(AiRequestLogDO::getRequestId, "req-cache-zero");
+        assertEquals(0L, requestLog.getCacheReadInputTokens());
+    }
+
+    @Test
+    public void testSetCreateReqDTO_cacheReadNotProvided() {
+        AiRequestLogCreateReqDTO createReqDTO = buildOpenAiCreateReqDTO("req-cache-null");
+
+        // 调用：缓存读取未返回
+        requestLogService.setCreateReqDTO(createReqDTO, cacheUsageResponse("round-1", 10, 2, null));
+        createReqDTO.setStatus(AiRequestLogStatusEnum.SUCCESS.getStatus());
+        requestLogService.createRequestLog(createReqDTO);
+        // 断言：null 落库，不按 0 处理；输入、输出照常
+        AiRequestLogDO requestLog = requestLogMapper.selectOne(AiRequestLogDO::getRequestId, "req-cache-null");
+        assertEquals(12L, requestLog.getTotalTokens());
+        assertNull(requestLog.getCacheReadInputTokens());
+    }
+
+    @Test
+    public void testSetCreateReqDTO_cacheReadRoundMissing() {
+        AiRequestLogCreateReqDTO createReqDTO = buildOpenAiCreateReqDTO("req-cache-round-missing");
+
+        // 调用：第二轮没有返回缓存读取，整次请求不完整
+        requestLogService.setCreateReqDTO(createReqDTO, cacheUsageResponse("round-1", 10, 2, 4));
+        requestLogService.setCreateReqDTO(createReqDTO, cacheUsageResponse("round-2", 30, 8, null));
+        assertEquals(40L, createReqDTO.getInputTokens());
+        assertNull(createReqDTO.getCacheReadInputTokens());
+
+        // 调用：落库为 null，不把第一轮的值当作整次结果
+        createReqDTO.setStatus(AiRequestLogStatusEnum.SUCCESS.getStatus());
+        requestLogService.createRequestLog(createReqDTO);
+        assertNull(requestLogMapper.selectOne(AiRequestLogDO::getRequestId, "req-cache-round-missing")
+                .getCacheReadInputTokens());
+    }
+
+    @Test
+    public void testSetCreateReqDTO_cacheReadNewRoundWithoutUsage() {
+        AiRequestLogCreateReqDTO createReqDTO = buildOpenAiCreateReqDTO("req-cache-new-round");
+
+        // 调用：第一轮完整
+        requestLogService.setCreateReqDTO(createReqDTO, cacheUsageResponse("round-1", 10, 2, 4));
+        assertEquals(4L, createReqDTO.getCacheReadInputTokens());
+        // 调用：第二轮已开始、还没有 usage，缓存读取不完整
+        requestLogService.setCreateReqDTO(createReqDTO, noUsageResponse("round-2"));
+        assertNull(createReqDTO.getCacheReadInputTokens());
+        // 调用：第二轮返回 usage 后恢复完整
+        requestLogService.setCreateReqDTO(createReqDTO, cacheUsageResponse("round-2", 30, 8, 6));
+        assertEquals(10L, createReqDTO.getCacheReadInputTokens());
+
+        // 调用：第三轮开始后取消（没有 usage 就结束），落库为 null
+        requestLogService.setCreateReqDTO(createReqDTO, noUsageResponse("round-3"));
+        createReqDTO.setStatus(AiRequestLogStatusEnum.CANCEL.getStatus());
+        requestLogService.createRequestLog(createReqDTO);
+        AiRequestLogDO requestLog = requestLogMapper.selectOne(AiRequestLogDO::getRequestId, "req-cache-new-round");
+        assertEquals(40L, requestLog.getInputTokens());
+        assertNull(requestLog.getCacheReadInputTokens());
+    }
+
+    @Test
+    public void testSetCreateReqDTO_cacheReadInvalid() {
+        // 调用：缓存读取超过完整输入，无效
+        AiRequestLogCreateReqDTO createReqDTO = buildOpenAiCreateReqDTO("req-cache-over-input");
+        requestLogService.setCreateReqDTO(createReqDTO, cacheUsageResponse("round-1", 10, 2, 20));
+        assertNull(createReqDTO.getCacheReadInputTokens());
+
+        // 调用：落库前兜底，用量不完整（输出未知）或超过完整输入时不落库
+        createReqDTO = buildOpenAiCreateReqDTO("req-cache-incomplete");
+        createReqDTO.setInputTokens(10L).setCacheReadInputTokens(4L).setStatus(AiRequestLogStatusEnum.FAIL.getStatus());
+        requestLogService.createRequestLog(createReqDTO);
+        assertNull(requestLogMapper.selectOne(AiRequestLogDO::getRequestId, "req-cache-incomplete").getCacheReadInputTokens());
+        createReqDTO = buildOpenAiCreateReqDTO("req-cache-guard");
+        createReqDTO.setInputTokens(10L).setOutputTokens(2L).setCacheReadInputTokens(11L)
+                .setStatus(AiRequestLogStatusEnum.SUCCESS.getStatus());
+        requestLogService.createRequestLog(createReqDTO);
+        assertNull(requestLogMapper.selectOne(AiRequestLogDO::getRequestId, "req-cache-guard").getCacheReadInputTokens());
+    }
+
+    @Test
+    public void testSetCreateReqDTO_unknownUsageNotOverrideSameRound() {
+        AiRequestLogCreateReqDTO createReqDTO = buildOpenAiCreateReqDTO("req-unknown-same-round");
+        requestLogService.setCreateReqDTO(createReqDTO, cacheUsageResponse("round-1", 10, 2, 4));
+
+        // 调用：同一轮后续 chunk 的原生用量为空 Map、字段全为 null
+        requestLogService.setCreateReqDTO(createReqDTO, nativeMapUsageResponse("round-1", new HashMap<>()));
+        Map<String, Object> allNull = new HashMap<>();
+        allNull.put("prompt_tokens", null);
+        allNull.put("completion_tokens", null);
+        requestLogService.setCreateReqDTO(createReqDTO, nativeMapUsageResponse("round-1", allNull));
+        // 断言：已找到的同轮快照不被未知覆盖
+        assertEquals(10L, createReqDTO.getInputTokens());
+        assertEquals(2L, createReqDTO.getOutputTokens());
+        assertEquals(4L, createReqDTO.getCacheReadInputTokens());
+
+        // 调用：新的一轮只有未知用量，仍登记为一轮，缓存读取不完整
+        requestLogService.setCreateReqDTO(createReqDTO, nativeMapUsageResponse("round-2", new HashMap<>()));
+        assertEquals(10L, createReqDTO.getInputTokens());
+        assertNull(createReqDTO.getCacheReadInputTokens());
+    }
+
+    @Test
+    public void testSetCreateReqDTO_unknownUsageNotOverrideMetadata() {
+        AiRequestLogCreateReqDTO createReqDTO = buildOpenAiCreateReqDTO("req-unknown-metadata");
+        requestLogService.setCreateReqDTO(createReqDTO, cacheUsageResponse("round-1", 10, 2, 4));
+
+        // 调用：同一轮后续 chunk 为 DefaultUsage(0, 0, 0, 空 Map)
+        requestLogService.setCreateReqDTO(createReqDTO, nativeMapUsageResponse("round-1", Map.of()));
+        // 断言：用量与元数据 usage 都保留上一份有效值；其余元数据照常合并
+        assertEquals(10L, createReqDTO.getInputTokens());
+        assertEquals(2L, createReqDTO.getOutputTokens());
+        assertEquals(4L, createReqDTO.getCacheReadInputTokens());
+        assertEquals(10L, metadataUsageLong(createReqDTO.getResponseMetadata(), "promptTokens"));
+        assertEquals("round-1", createReqDTO.getResponseMetadata().get("id"));
+
+        // 调用：落库
+        createReqDTO.setStatus(AiRequestLogStatusEnum.SUCCESS.getStatus());
+        requestLogService.createRequestLog(createReqDTO);
+        AiRequestLogDO requestLog = requestLogMapper.selectOne(AiRequestLogDO::getRequestId, "req-unknown-metadata");
+        assertEquals(12L, requestLog.getTotalTokens());
+        assertEquals(10L, metadataUsageLong(requestLog.getResponseMetadata(), "promptTokens"));
+        assertEquals(2L, metadataUsageLong(requestLog.getResponseMetadata(), "completionTokens"));
+
+        // 调用，并断言：另一次请求，明确返回 0 的 usage 仍是有效值，替换用量与元数据
+        createReqDTO = buildOpenAiCreateReqDTO("req-zero-metadata");
+        requestLogService.setCreateReqDTO(createReqDTO, cacheUsageResponse("round-1", 10, 2, 4));
+        requestLogService.setCreateReqDTO(createReqDTO, new ChatResponse(List.of(new Generation(new AssistantMessage("x"))),
+                ChatResponseMetadata.builder().id("round-1").usage(new DefaultUsage(0, 0, 0)).build()));
+        assertEquals(0L, createReqDTO.getInputTokens());
+        assertEquals(0L, createReqDTO.getOutputTokens());
+        assertEquals(0L, metadataUsageLong(createReqDTO.getResponseMetadata(), "promptTokens"));
+    }
+
+    @Test
+    public void testSetCreateReqDTO_malformedCacheNotReused() {
+        AiRequestLogCreateReqDTO createReqDTO = buildOpenAiCreateReqDTO("req-malformed-cache");
+        requestLogService.setCreateReqDTO(createReqDTO, cacheUsageResponse("round-1", 10, 2, 4));
+
+        // 调用：同一轮后续 chunk 的缓存字段无法解析，输入、输出有效
+        requestLogService.setCreateReqDTO(createReqDTO, malformedCacheUsageResponse("round-1", 10, 5));
+        // 断言：输入、输出取最新快照，缓存读取未知，不沿用之前解析到的 4
+        assertEquals(10L, createReqDTO.getInputTokens());
+        assertEquals(5L, createReqDTO.getOutputTokens());
+        assertNull(createReqDTO.getCacheReadInputTokens());
+
+        // 调用：另一次请求，第二轮缓存字段无法解析，第一轮的值不当作整次结果
+        createReqDTO = buildOpenAiCreateReqDTO("req-malformed-cache-2");
+        requestLogService.setCreateReqDTO(createReqDTO, cacheUsageResponse("round-1", 10, 2, 4));
+        requestLogService.setCreateReqDTO(createReqDTO, malformedCacheUsageResponse("round-2", 30, 8));
+        assertEquals(40L, createReqDTO.getInputTokens());
+        assertEquals(10L, createReqDTO.getOutputTokens());
+        assertNull(createReqDTO.getCacheReadInputTokens());
+    }
+
+    @Test
+    public void testSetCreateReqDTO_roundKey() {
+        AiRequestLogCreateReqDTO createReqDTO = buildOpenAiCreateReqDTO("req-round-key");
+
+        // 调用：只登记第一轮，尚无用量
+        requestLogService.setCreateReqDTO(createReqDTO, null, "round:1");
+        assertNull(createReqDTO.getInputTokens());
+        assertNull(createReqDTO.getCacheReadInputTokens());
+        // 调用：两轮响应编号相同，按显式轮次区分，累加而不是覆盖
+        requestLogService.setCreateReqDTO(createReqDTO, cacheUsageResponse("same-id", 10, 3, 0), "round:1");
+        requestLogService.setCreateReqDTO(createReqDTO, null, "round:2");
+        assertEquals(10L, createReqDTO.getInputTokens());
+        assertNull(createReqDTO.getCacheReadInputTokens());
+        requestLogService.setCreateReqDTO(createReqDTO, cacheUsageResponse("same-id", 30, 3, 9), "round:2");
+        // 断言
+        assertEquals(40L, createReqDTO.getInputTokens());
+        assertEquals(6L, createReqDTO.getOutputTokens());
+        assertEquals(9L, createReqDTO.getCacheReadInputTokens());
+    }
+
+    private static long metadataUsageLong(Map<String, Object> metadata, String key) {
+        return ((Number) ((Map<?, ?>) metadata.get("usage")).get(key)).longValue();
+    }
+
+    private AiRequestLogCreateReqDTO buildOpenAiCreateReqDTO(String requestId) {
+        AiModelDO model = new AiModelDO().setId(7L).setPlatform(AiPlatformEnum.OPENAI.getPlatform()).setModel("gpt-4o");
+        return requestLogService.buildCreateReqDTO(requestId, 100L, AiRequestLogBizTypeEnum.CHAT, 2004L, model);
+    }
+
+    /**
+     * 构建 OpenAI 官方 SDK 原生用量的响应
+     *
+     * @param cachedTokens 缓存读取；null 表示厂商未返回 prompt_tokens_details
+     */
+    private static ChatResponse cacheUsageResponse(String id, int inputTokens, int outputTokens, Integer cachedTokens) {
+        CompletionUsage.Builder usageBuilder = CompletionUsage.builder().promptTokens(inputTokens)
+                .completionTokens(outputTokens).totalTokens(inputTokens + outputTokens);
+        if (cachedTokens != null) {
+            usageBuilder.promptTokensDetails(CompletionUsage.PromptTokensDetails.builder().cachedTokens(cachedTokens).build());
+        }
+        DefaultUsage usage = new DefaultUsage(inputTokens, outputTokens, inputTokens + outputTokens, usageBuilder.build());
+        return new ChatResponse(List.of(new Generation(new AssistantMessage("x"))),
+                ChatResponseMetadata.builder().id(id).usage(usage).build());
+    }
+
+    /**
+     * 构建 OpenAI 官方 SDK 原生用量的响应，prompt_tokens_details.cached_tokens 类型不符，SDK 访问器会抛异常
+     */
+    @SneakyThrows
+    private static ChatResponse malformedCacheUsageResponse(String id, int inputTokens, int outputTokens) {
+        CompletionUsage nativeUsage = com.openai.core.ObjectMappers.jsonMapper().readValue("{\"prompt_tokens\":" + inputTokens
+                + ",\"completion_tokens\":" + outputTokens + ",\"total_tokens\":" + (inputTokens + outputTokens)
+                + ",\"prompt_tokens_details\":{\"cached_tokens\":{\"bad\":true}}}", CompletionUsage.class);
+        DefaultUsage usage = new DefaultUsage(inputTokens, outputTokens, inputTokens + outputTokens, nativeUsage);
+        return new ChatResponse(List.of(new Generation(new AssistantMessage("x"))),
+                ChatResponseMetadata.builder().id(id).usage(usage).build());
+    }
+
+    /**
+     * 构建原生用量为 Map 的响应，标准 getter 为 0
+     */
+    private static ChatResponse nativeMapUsageResponse(String id, Map<String, Object> nativeUsage) {
+        return new ChatResponse(List.of(new Generation(new AssistantMessage("x"))),
+                ChatResponseMetadata.builder().id(id).usage(new DefaultUsage(0, 0, 0, nativeUsage)).build());
+    }
+
+    /**
+     * 构建没有 usage 的普通流式 chunk
+     */
+    private static ChatResponse noUsageResponse(String id) {
+        ChatResponseMetadata.Builder builder = ChatResponseMetadata.builder();
+        if (id != null) {
+            builder.id(id);
+        }
+        return new ChatResponse(List.of(new Generation(new AssistantMessage("x"))), builder.build());
     }
 
     private static ChatResponse usageResponse(String id, int inputTokens, int outputTokens) {

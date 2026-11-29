@@ -141,6 +141,13 @@ public class AiRequestLogDO extends BaseDO {
      */
     private Long totalTokens;
     /**
+     * 缓存读取 Token 数
+     *
+     * {@link #inputTokens} 中命中缓存读取的部分，是其子集，不含缓存写入；
+     * 仅当每一轮模型调用的完整输入、输出与缓存读取都明确返回时记录（厂商明确返回 0 时为 0），否则为 null，历史数据为 null
+     */
+    private Long cacheReadInputTokens;
+    /**
      * 响应元数据
      *
      * 框架取得的响应 JSON 快照，包括 id、model、usage（含 nativeUsage）、rateLimit、promptMetadata、扩展属性、每个 generation 的 finishReason 等

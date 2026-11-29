@@ -648,13 +648,15 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
     public void testHandleTask_stoppedDuringGenerate() {
         // 输出第一段后停止：保留已生成内容，状态为已停止，只提交一个终态；停止后的增量不再下发
         mockGenerate(new AiAgentDO().setId(AGENT_ID).setName("客服").setProviderId(1L).setModelId(2L), "第一段", "第二段", "第三段");
-        AtomicInteger chunkCount = new AtomicInteger();
+        // 第一段增量在 worker 线程写入结果流后停止（请求日志在 ChatClient 内的 Reactor 线程采集，不能作为消费侧的停止时机）
+        AtomicInteger deltaCount = new AtomicInteger();
         doAnswer(invocation -> {
-            if (chunkCount.incrementAndGet() == 2) {
+            StreamAddArgs<String, String> args = invocation.getArgument(0);
+            if ("delta".equals(readEntries(args).get("type")) && deltaCount.incrementAndGet() == 1) {
                 ReflectionTestUtils.invokeMethod(runtime, "cancelRunContext", MESSAGE_ID);
             }
             return null;
-        }).when(requestLogService).setCreateReqDTO(any(), any(ChatResponse.class));
+        }).when(resultStream).add(any());
 
         runtime.handleTask(RECORD_ID, buildTaskFields());
 

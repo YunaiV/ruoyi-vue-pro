@@ -1,4 +1,4 @@
-package cn.iocoder.yudao.module.ai.controller.admin.home.vo;
+package cn.iocoder.yudao.module.ai.controller.admin.usage.vo;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
@@ -8,14 +8,14 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * 管理后台 - AI 首页【我的】使用概览 Response VO
+ * 管理后台 - AI【我的】使用概览 Response VO
  *
  * @author 芋道源码
  */
-@Schema(description = "管理后台 - AI 首页【我的】使用概览 Response VO，只统计当前登录用户")
+@Schema(description = "管理后台 - AI【我的】使用概览 Response VO，只统计当前登录用户")
 @Data
 @Accessors(chain = true)
-public class AiHomeUsageRespVO {
+public class AiUsageMyRespVO {
 
     @Schema(description = "统计天数，含今天", requiredMode = Schema.RequiredMode.REQUIRED, example = "7")
     private Integer days;
@@ -63,7 +63,7 @@ public class AiHomeUsageRespVO {
     @Schema(description = "按 Agent 的消息分布，按消息数倒序；只包含范围内有消息的 Agent", requiredMode = Schema.RequiredMode.REQUIRED)
     private List<Agent> agents;
 
-    @Schema(description = "管理后台 - AI 首页【我的】使用概览的按日趋势")
+    @Schema(description = "管理后台 - AI【我的】使用概览的按日趋势")
     @Data
     @Accessors(chain = true)
     public static class Trend {
@@ -79,7 +79,7 @@ public class AiHomeUsageRespVO {
 
     }
 
-    @Schema(description = "管理后台 - AI 首页【我的】使用概览的 Agent 分布")
+    @Schema(description = "管理后台 - AI【我的】使用概览的 Agent 分布")
     @Data
     @Accessors(chain = true)
     public static class Agent {

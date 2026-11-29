@@ -35,6 +35,7 @@ import cn.iocoder.yudao.module.ai.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai.service.memory.AiMemoryTool;
 import cn.iocoder.yudao.module.ai.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai.service.requestlog.AiRequestLogService;
+import cn.iocoder.yudao.module.ai.service.requestlog.advisor.AiRequestLogAdvisor;
 import cn.iocoder.yudao.module.ai.service.requestlog.dto.AiRequestLogCreateReqDTO;
 import cn.iocoder.yudao.module.ai.service.session.AiSessionMessageService;
 import cn.iocoder.yudao.module.ai.service.session.AiSessionService;
@@ -990,18 +991,19 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
                         && CollUtil.isNotEmpty(userMessage.getMedia())), reasoningOptions);
         Prompt prompt = new Prompt(messages, chatOptions);
 
-        // 6. 流式会话：一次生成写一行请求日志，biz_id 指向助手消息，并记录 Agent 与会话维度
+        // 6. 流式会话：一次生成写一行请求日志，biz_id 指向助手消息，并记录 Agent 与会话维度。
+        // 用量、响应元数据由 Advisor 在 ChatClient 内按每一轮原生模型调用采集；这里拿到的 chunk 已被工具调用改写为累计用量，只用于正文
         String requestId = IdUtil.fastSimpleUUID();
         result.setRequestId(requestId);
         AiRequestLogCreateReqDTO requestLog = requestLogService.buildCreateReqDTO(requestId, session.getUserId(),
                 AiRequestLogBizTypeEnum.CHAT, messageId, model).setAgentId(agentId).setSessionId(sessionId);
+        AiRequestLogAdvisor requestLogAdvisor = new AiRequestLogAdvisor(requestLogService, requestLog);
         AiRequestLogStatusEnum logStatus = AiRequestLogStatusEnum.FAIL;
         Throwable logError = null;
         try {
             context.checkActive();
-            for (ChatResponse chunk : ChatClient.create(chatModel).prompt(prompt).stream().chatResponse().toIterable()) {
-                context.checkActive();
-                requestLogService.setCreateReqDTO(requestLog, chunk);
+            for (ChatResponse chunk : ChatClient.create(chatModel).prompt(prompt).advisors(requestLogAdvisor)
+                    .stream().chatResponse().toIterable()) {
                 // 停止后不再写入增量：已收到停止时，当前分块不追加到消息
                 context.checkActive();
                 buffer.appendDelta(AiSessionMessagePartTypeEnum.REASONING.getType(),
@@ -1021,6 +1023,8 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
             }
             throw e;
         } finally {
+            // 先关闭采集：停止时上游可能仍在 Reactor 线程返回 chunk，关闭后不再写入；同锁保证已采集的用量在 worker 线程可见
+            requestLogAdvisor.close();
             result.setInputTokens(requestLog.getInputTokens()).setOutputTokens(requestLog.getOutputTokens())
                     .setTotalTokens(requestLog.getTotalTokens());
             createRequestLogAsync(requestLog, logStatus, logError);
