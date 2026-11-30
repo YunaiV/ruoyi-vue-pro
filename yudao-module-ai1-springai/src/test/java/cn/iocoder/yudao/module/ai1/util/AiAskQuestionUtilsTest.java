@@ -1,0 +1,77 @@
+package cn.iocoder.yudao.module.ai1.util;
+
+import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
+import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionMessageDO;
+import org.junit.jupiter.api.Test;
+import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.messages.Message;
+import org.springframework.ai.chat.messages.ToolResponseMessage;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * {@link AiAskQuestionUtils} 的单元测试：已回答的判断、旧数据兼容、按原 tool call 回放
+ *
+ * @author 芋道源码
+ */
+public class AiAskQuestionUtilsTest {
+
+    @Test
+    public void testIsAnswered_legacyJson() {
+        // 旧数据带 status 字段：忽略未知字段照常读取，按 answers 判断是否已回答
+        AiSessionMessageDO.Ask pending = JsonUtils.parseObject("{\"toolCallId\":\"call_1\",\"toolName\":\"ask_question\","
+                + "\"status\":10,\"questions\":[{\"question\":\"选哪个？\"}]}", AiSessionMessageDO.Ask.class);
+        assertFalse(AiAskQuestionUtils.isAnswered(pending));
+        assertFalse(AiAskQuestionUtils.isReplayable(pending));
+        AiSessionMessageDO.Ask answered = JsonUtils.parseObject("{\"toolCallId\":\"call_1\",\"toolName\":\"ask_question\","
+                + "\"status\":20,\"questions\":[{\"question\":\"选哪个？\"}],\"answers\":[{\"options\":[\"A\"]}]}",
+                AiSessionMessageDO.Ask.class);
+        assertTrue(AiAskQuestionUtils.isAnswered(answered));
+        assertTrue(AiAskQuestionUtils.isReplayable(answered));
+        // 原始调用不完整：不按 tool call 回放
+        assertFalse(AiAskQuestionUtils.isReplayable(answered.setToolCallId(" ")));
+    }
+
+    @Test
+    public void testBuildToolCallMessages() {
+        String arguments = "{\"questions\":[{\"question\":\"选哪个？\"},{\"question\":\"什么时候？\"}]}";
+        AiSessionMessageDO.Ask ask = new AiSessionMessageDO.Ask().setToolCallId("toolu_01AbC").setToolName("ask_question")
+                .setArguments(arguments)
+                .setQuestions(List.of(new AiSessionMessageDO.AskQuestion("选哪个？", null, List.of(), true),
+                        new AiSessionMessageDO.AskQuestion("什么时候？", null, List.of(), false)))
+                .setAnswers(List.of(new AiSessionMessageDO.AskAnswer(List.of("A", "B"), null),
+                        new AiSessionMessageDO.AskAnswer(null, " 下周\"一\"🚀 ")));
+
+        List<Message> messages = AiAskQuestionUtils.buildToolCallMessages("我先确认一下", ask);
+
+        // 相邻的一对：原 tool call（编号、名称、入参原样）+ 同一编号的工具结果；回答是 JSON，转义正确、不丢多字节
+        assertEquals(2, messages.size());
+        AssistantMessage assistantMessage = assertInstanceOf(AssistantMessage.class, messages.get(0));
+        assertEquals("我先确认一下", assistantMessage.getText());
+        assertEquals(new AssistantMessage.ToolCall("toolu_01AbC", "function", "ask_question", arguments),
+                assistantMessage.getToolCalls().get(0));
+        ToolResponseMessage toolResponseMessage = assertInstanceOf(ToolResponseMessage.class, messages.get(1));
+        assertEquals(1, toolResponseMessage.getResponses().size());
+        ToolResponseMessage.ToolResponse response = toolResponseMessage.getResponses().get(0);
+        assertEquals("toolu_01AbC", response.id());
+        assertEquals("ask_question", response.name());
+        assertTrue(response.responseData().startsWith(AiAskQuestionUtils.TOOL_RESPONSE_PREFIX));
+        assertEquals("{\"选哪个？\":\"A、B\",\"什么时候？\":\"下周\\\"一\\\"🚀\"}",
+                response.responseData().substring(AiAskQuestionUtils.TOOL_RESPONSE_PREFIX.length()));
+    }
+
+    @Test
+    public void testBuildText() {
+        AiSessionMessageDO.Ask ask = new AiSessionMessageDO.Ask().setQuestions(List.of(new AiSessionMessageDO.AskQuestion(
+                "选哪个？", null, List.of(new AiSessionMessageDO.AskOption("A", null), new AiSessionMessageDO.AskOption("B", null)), false)));
+        // 没回答：注明
+        assertEquals("【向用户提问】\n1. 选哪个？（选项：A / B）\n（用户没有回答）", AiAskQuestionUtils.buildText(ask));
+        // 已回答：附上回答
+        ask.setAnswers(List.of(new AiSessionMessageDO.AskAnswer(List.of("B"), null)));
+        assertEquals("【向用户提问】\n1. 选哪个？（选项：A / B）\n   回答：B", AiAskQuestionUtils.buildText(ask));
+        assertEquals("", AiAskQuestionUtils.buildText(null));
+    }
+
+}

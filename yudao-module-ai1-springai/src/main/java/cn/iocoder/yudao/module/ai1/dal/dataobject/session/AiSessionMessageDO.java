@@ -223,6 +223,155 @@ public class AiSessionMessageDO extends TenantBaseDO {
          */
         private Long endTime;
 
+        // ========== 结构化数据：不经入参、结果的通用裁剪，各自有长度预算 ==========
+
+        /**
+         * 提问，仅 ask_question 使用
+         */
+        private Ask ask;
+        /**
+         * 计划清单的快照，仅 todo_write 使用
+         */
+        private List<Todo> todos;
+
+    }
+
+    /**
+     * ask_question 的提问：题目与原始调用，以及用户的回答
+     *
+     * 原始调用（toolCallId、toolName、arguments）来自模型响应，用于回答后按原 tool call 续接，不能用分块编号代替
+     */
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class Ask {
+
+        /**
+         * 模型给出的工具调用编号
+         */
+        private String toolCallId;
+        /**
+         * 模型调用的工具名
+         */
+        private String toolName;
+        /**
+         * 模型给出的原始入参（JSON 字符串）
+         */
+        private String arguments;
+        /**
+         * 题目
+         */
+        private List<AskQuestion> questions;
+        /**
+         * 回答，与 {@link #questions} 一一对应
+         *
+         * 为空时待回答；非空时已回答，不再改写
+         */
+        private List<AskAnswer> answers;
+        /**
+         * 回答时间，毫秒时间戳
+         */
+        private Long answerTime;
+        /**
+         * 续接的助手消息编号：回答时创建，投递失败后按它恢复同一占位
+         */
+        private Long continuationMessageId;
+
+    }
+
+    /**
+     * ask_question 的单个题目
+     */
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class AskQuestion {
+
+        /**
+         * 题目
+         */
+        private String question;
+        /**
+         * 简短标签
+         */
+        private String header;
+        /**
+         * 选项
+         */
+        private List<AskOption> options;
+        /**
+         * 是否多选
+         */
+        private Boolean multiSelect;
+
+    }
+
+    /**
+     * ask_question 的选项
+     */
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class AskOption {
+
+        /**
+         * 选项文字
+         */
+        private String label;
+        /**
+         * 选项说明
+         */
+        private String description;
+
+    }
+
+    /**
+     * ask_question 的单题回答
+     */
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class AskAnswer {
+
+        /**
+         * 选中的选项文字；单选时最多一项
+         */
+        private List<String> options;
+        /**
+         * 自由输入
+         */
+        private String text;
+
+    }
+
+    /**
+     * todo_write 的计划项
+     */
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class Todo {
+
+        /**
+         * 事项
+         */
+        private String content;
+        /**
+         * 进行中的描述
+         */
+        private String activeForm;
+        /**
+         * 状态
+         *
+         * 枚举 {@link cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageTodoStatusEnum}
+         */
+        private String status;
+
     }
 
 }

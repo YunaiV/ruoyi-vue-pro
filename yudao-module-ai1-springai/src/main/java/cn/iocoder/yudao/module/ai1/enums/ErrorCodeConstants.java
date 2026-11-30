@@ -253,6 +253,9 @@ public interface ErrorCodeConstants {
     ErrorCode SESSION_MESSAGE_IMAGE_READ_FAIL = new ErrorCode(1_040_020_102, "读取图片附件({})失败，请重新上传后重试");
     ErrorCode SESSION_WEB_SEARCH_DISABLED = new ErrorCode(1_040_020_103, "当前 Agent 未开启联网搜索");
     ErrorCode SESSION_MESSAGE_COMPACTING = new ErrorCode(1_040_020_104, "正在整理上下文，请稍后再试");
+    ErrorCode SESSION_MESSAGE_ASK_NOT_PENDING = new ErrorCode(1_040_020_105, "该提问已失效，请直接发送新消息");
+    ErrorCode SESSION_MESSAGE_ASK_ANSWER_INVALID = new ErrorCode(1_040_020_106, "回答无效：{}");
+    ErrorCode SESSION_MESSAGE_ANSWER_SUBMIT_FAIL = new ErrorCode(1_040_020_107, "回答已保存，继续回复的任务提交失败，请重试");
 
     // ========== AI MCP 1-040-021-000 ==========
     ErrorCode MCP_NOT_EXISTS = new ErrorCode(1_040_021_000, "MCP 不存在");
