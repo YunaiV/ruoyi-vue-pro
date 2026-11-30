@@ -255,13 +255,13 @@ public class YudaoAiProperties {
          */
         private Sse sse = new Sse();
         /**
-         * 上下文历史
-         */
-        private History history = new History();
-        /**
          * 工具调用
          */
         private Tool tool = new Tool();
+        /**
+         * 上下文压缩
+         */
+        private Compaction compaction = new Compaction();
 
         @Data
         public static class Stream {
@@ -297,17 +297,55 @@ public class YudaoAiProperties {
 
         }
 
+        /**
+         * 上下文压缩的配置
+         *
+         * 历史不设固定的 Token、条数上限，也不截断：从最新摘要的覆盖边界之后完整读取，能不能发送只看实际模型的输入预算。
+         * 输入预算 = 模型的上下文窗口 - 本轮的输出预留 - 本轮的固定内容（系统指令、工具定义、当前提问、附件正文）：
+         * 1. 固定内容已经超出输入上限，或历史超出输入预算（压缩之后仍然超出）：本轮以“上下文过长”结束
+         * 2. 主动压缩的 Token 阈值、保留的近期原文预算：取各自的配置值与输入预算中较小的
+         * 模型没有配置上下文窗口（历史数据）时，只按这里的配置值触发压缩；实际超窗由供应商的精确错误码识别，再补救一次
+         */
         @Data
-        public static class History {
+        public static class Compaction {
 
             /**
-             * 历史上下文的 Token 预算：超出时从最早的整轮开始丢弃（F7 护栏）
+             * 是否开启：关闭后不再生成新的摘要，已有的摘要照常使用
              */
-            private Integer maxTokens = 24000;
+            private Boolean enabled = true;
             /**
-             * 读取历史消息的最大条数，仅用于限制单次查询的数据量
+             * 主动压缩的 Token 阈值（估算值）：摘要加其后的原文达到时，在首个对话请求之前压缩。
+             * 实际模型的输入预算更小时取输入预算，见类注释
              */
-            private Integer maxMessages = 200;
+            private Integer triggerTokens = 18000;
+            /**
+             * 主动压缩的消息条数阈值：覆盖边界之后的原文达到时同样触发
+             */
+            private Integer triggerMessages = 160;
+            /**
+             * 压缩后原样保留的近期原文 Token 预算（估算值），按整轮保留，最近一轮始终保留
+             */
+            private Integer keepTokens = 10000;
+            /**
+             * 压缩后原样保留的近期原文条数上限
+             */
+            private Integer keepMessages = 80;
+            /**
+             * 单次摘要调用的输入 Token 上限（估算值）：系统指令、已有摘要、待整理的对话都计入；超出时缩短本次覆盖的上界，不跳过任何一轮
+             */
+            private Integer inputMaxTokens = 16000;
+            /**
+             * 单次摘要调用的输出 Token 上限：对话模型配置的上限更小时取更小的
+             */
+            private Integer outputMaxTokens = 1024;
+            /**
+             * 摘要正文的最大长度（字符），超出截断；要求模型控制的字数取它与输出 Token 上限中较小的
+             */
+            private Integer summaryMaxLength = 3000;
+            /**
+             * 单次摘要调用的超时，单位：毫秒；超时按摘要失败处理
+             */
+            private Long timeoutMs = 60000L;
 
         }
 

@@ -49,7 +49,7 @@ public class AiSessionMessageController {
     }
 
     @PostMapping(value = "/send-stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    @Operation(summary = "发送消息（流式）", description = "SSE 事件：stream（助手消息编号）、delta、part、refs、usage、ping、done、error；"
+    @Operation(summary = "发送消息（流式）", description = "SSE 事件：stream（助手消息编号）、delta、part、refs、compaction（上下文压缩 started / finished）、usage、ping、done、error；"
             + "事件 data 均为 JSON 字符串，事件 id 为结果流条目编号，可用于续传")
     public SseEmitter sendSessionMessageStream(@Valid @RequestBody AiSessionMessageSendReqVO sendReqVO) {
         return sessionMessageService.sendSessionMessageStream(getLoginUserId(), sendReqVO);

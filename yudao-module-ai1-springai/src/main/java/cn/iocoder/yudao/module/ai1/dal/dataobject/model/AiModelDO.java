@@ -92,9 +92,17 @@ public class AiModelDO extends BaseDO {
      */
     private Double temperature;
     /**
-     * 单条回复的最大 Token 数量
+     * 上下文窗口 Token 数：一次请求输入、输出合计的上限
+     *
+     * 仅 {@link AiModelTypeEnum#CHAT} 使用，必填。会话每轮的输入预算是「上下文窗口 - 本轮的输出预留」
      */
-    private Integer maxTokens;
+    private Integer contextTokens;
+    /**
+     * 输出 Token 上限：单条回复的最大 Token 数量
+     *
+     * {@link AiModelTypeEnum#CHAT} 必填，且小于上下文窗口；Agent 配置的最大 Token 数不能超过它
+     */
+    private Integer maxOutputTokens;
     /**
      * 输入模态数组
      *

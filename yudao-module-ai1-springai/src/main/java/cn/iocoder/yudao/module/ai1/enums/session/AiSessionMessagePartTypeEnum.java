@@ -18,7 +18,8 @@ public enum AiSessionMessagePartTypeEnum implements ArrayValuable<String> {
 
     TEXT("text", "正文"),
     REASONING("reasoning", "思考"),
-    TOOL("tool", "工具调用");
+    TOOL("tool", "工具调用"),
+    COMPACTION("compaction", "上下文压缩"); // 仅摘要消息使用，记录触发方式与覆盖边界
 
     public static final String[] ARRAYS = Arrays.stream(values()).map(AiSessionMessagePartTypeEnum::getType).toArray(String[]::new);
 
@@ -46,6 +47,10 @@ public enum AiSessionMessagePartTypeEnum implements ArrayValuable<String> {
 
     public static boolean isTool(String type) {
         return ObjUtil.equal(TOOL.type, type);
+    }
+
+    public static boolean isCompaction(String type) {
+        return ObjUtil.equal(COMPACTION.type, type);
     }
 
 }

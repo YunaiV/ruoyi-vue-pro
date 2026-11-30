@@ -225,7 +225,7 @@ public class AiWriteServiceImpl implements AiWriteService {
         chatMessages.add(new UserMessage(buildUserMessage(type, write)));
         // 2. 构建 options 对象
         AiPlatformEnum platform = AiPlatformEnum.validatePlatform(model.getPlatform());
-        ChatOptions options = AiChatUtils.buildChatOptions(platform, model.getModel(), model.getTemperature(), model.getMaxTokens());
+        ChatOptions options = AiChatUtils.buildChatOptions(platform, model.getModel(), model.getTemperature(), model.getMaxOutputTokens());
         return new Prompt(chatMessages, options);
     }
 

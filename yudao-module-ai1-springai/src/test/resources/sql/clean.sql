@@ -8,7 +8,7 @@ DELETE FROM "ai1_agent";
 DELETE FROM "ai1_session";
 DELETE FROM "ai1_session_message";
 DELETE FROM "ai1_mcp";
-DELETE FROM "ai1_agent_memory";
+DELETE FROM "ai1_memory";
 DELETE FROM "ai1_model_provider";
 DELETE FROM "ai1_model";
 DELETE FROM "ai1_knowledge";

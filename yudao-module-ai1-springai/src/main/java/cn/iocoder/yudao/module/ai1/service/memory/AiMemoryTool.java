@@ -54,7 +54,7 @@ public class AiMemoryTool {
     private static final List<String> MEMORY_SECTIONS = List.of("用户画像", "偏好习惯", "关键事实", "目标与意图", "近期进展");
 
     /**
-     * 记忆维度与生成约束（系统指令，{maxLen} 为长度上限占位符）
+     * 记忆维度与生成约束（系统指令，{maxLength} 为长度上限占位符）
      */
     private static final String MEMORY_SYSTEM_PROMPT = """
             你是长期记忆归档助手。请基于【历史记忆】与【最新对话】，按下列维度抽取并更新用户长期记忆。
@@ -78,9 +78,9 @@ public class AiMemoryTool {
             ## 近期进展
             - 最近对话中已推进的事项、结论与下一步
 
-            要求：合并历史记忆与新对话信息，删除重复与已过时内容，保持精炼；总长度不超过 {maxLen} 字。""";
+            要求：合并历史记忆与新对话信息，删除重复与已过时内容，保持精炼；总长度不超过 {maxLength} 字。""";
 
-    private static final String PLACEHOLDER_MAX_LEN = "{maxLen}";
+    private static final String PLACEHOLDER_MAX_LENGTH = "{maxLength}";
 
     /**
      * 合并进系统指令时，记忆正文前的引导语
@@ -142,11 +142,11 @@ public class AiMemoryTool {
 
         // 2. 单轮会话，聚合为完整文本；不装配历史、工具，也不开启思考
         int limit = maxLength > 0 ? maxLength : YudaoAiProperties.Memory.DEFAULT_MAX_LENGTH;
-        String systemPrompt = MEMORY_SYSTEM_PROMPT.replace(PLACEHOLDER_MAX_LEN, String.valueOf(limit));
+        String systemPrompt = MEMORY_SYSTEM_PROMPT.replace(PLACEHOLDER_MAX_LENGTH, String.valueOf(limit));
         List<Message> messages = List.of(new SystemMessage(systemPrompt),
                 new UserMessage(buildUserPrompt(oldMemory, newMessages)));
         Prompt prompt = new Prompt(messages, AiChatUtils.buildChatOptions(AiPlatformEnum.validatePlatform(model.getPlatform()),
-                model.getModel(), model.getTemperature(), model.getMaxTokens()));
+                model.getModel(), model.getTemperature(), model.getMaxOutputTokens()));
         // 一次生成写一行请求日志：业务类型为长期记忆，记录 Agent 维度，不关联会话
         AiRequestLogCreateReqDTO requestLog = requestLogService.buildCreateReqDTO(IdUtil.fastSimpleUUID(), userId,
                 AiRequestLogBizTypeEnum.MEMORY, agent.getId(), model).setAgentId(agent.getId());

@@ -5,8 +5,12 @@ import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.grok.GrokChatModel;
 import com.alibaba.cloud.ai.dashscope.chat.DashScopeChatOptions;
+import com.alibaba.cloud.ai.dashscope.common.DashScopeException;
 import com.openai.client.OpenAIClient;
 import com.openai.client.OpenAIClientAsync;
+import com.openai.core.JsonValue;
+import com.openai.core.http.Headers;
+import com.openai.errors.OpenAIServiceException;
 import com.openai.models.chat.completions.ChatCompletionCreateParams;
 import com.openai.services.async.chat.ChatCompletionServiceAsync;
 import org.junit.jupiter.api.Test;
@@ -17,10 +21,14 @@ import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.deepseek.DeepSeekChatOptions;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
+import org.springframework.http.HttpHeaders;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
 import reactor.core.publisher.Flux;
 
+import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -234,6 +242,129 @@ public class AiChatUtilsTest {
         assertEquals("mimo-v2.6-flash", options.getModel());
         assertEquals(0.7, options.getTemperature());
         assertEquals(1024, options.getMaxTokens());
+    }
+
+    // ========== isContextLengthExceeded：只认各平台结构化返回的精确错误码 ==========
+
+    @Test
+    public void testIsContextLengthExceeded_openAiSdk() {
+        // OpenAI、Azure，以及复用同一 SDK 的 Gemini、Grok：只认精确错误码
+        RuntimeException exceeded = new IllegalStateException("包装", buildOpenAiException("context_length_exceeded"));
+        assertTrue(AiChatUtils.isContextLengthExceeded(AiPlatformEnum.OPENAI, exceeded));
+        assertTrue(AiChatUtils.isContextLengthExceeded(AiPlatformEnum.AZURE, exceeded));
+        assertTrue(AiChatUtils.isContextLengthExceeded(AiPlatformEnum.GEMINI, exceeded));
+        assertTrue(AiChatUtils.isContextLengthExceeded(AiPlatformEnum.GROK, exceeded));
+        // 其他错误码、没有错误码：不算
+        assertFalse(AiChatUtils.isContextLengthExceeded(AiPlatformEnum.OPENAI, buildOpenAiException("invalid_request_error")));
+        assertFalse(AiChatUtils.isContextLengthExceeded(AiPlatformEnum.OPENAI, buildOpenAiException(null)));
+        // 没有结构化错误码、只有文案：不算
+        assertFalse(AiChatUtils.isContextLengthExceeded(AiPlatformEnum.OPENAI,
+                new IllegalStateException("This model's maximum context length is 8192 tokens, context_length_exceeded")));
+    }
+
+    @Test
+    public void testIsContextLengthExceeded_zhipu() {
+        assertTrue(AiChatUtils.isContextLengthExceeded(AiPlatformEnum.ZHIPU,
+                buildWebClientException(400, "{\"error\":{\"code\":\"1261\",\"message\":\"Prompt 超长\"}}")));
+        // 1210 是通用参数错误
+        assertFalse(AiChatUtils.isContextLengthExceeded(AiPlatformEnum.ZHIPU,
+                buildWebClientException(400, "{\"error\":{\"code\":\"1210\",\"message\":\"参数有误\"}}")));
+        // 别的平台的错误码出现在智谱路径上：不算
+        assertFalse(AiChatUtils.isContextLengthExceeded(AiPlatformEnum.ZHIPU,
+                buildWebClientException(400, "{\"error\":{\"code\":\"context_length_exceeded\"}}")));
+    }
+
+    @Test
+    public void testIsContextLengthExceeded_bytedance() {
+        assertTrue(AiChatUtils.isContextLengthExceeded(AiPlatformEnum.BYTEDANCE,
+                buildWebClientException(400, "{\"error\":{\"code\":\"context_length_exceeded\",\"message\":\"too long\"}}")));
+        assertFalse(AiChatUtils.isContextLengthExceeded(AiPlatformEnum.BYTEDANCE,
+                buildWebClientException(400, "{\"error\":{\"code\":\"InvalidParameter\"}}")));
+    }
+
+    @Test
+    public void testIsContextLengthExceeded_alibaba() {
+        // 阿里百炼：错误码在响应体的根节点
+        assertTrue(AiChatUtils.isContextLengthExceeded(AiPlatformEnum.ALIBABA,
+                buildWebClientException(400, "{\"code\":\"context_length_exceeded\",\"message\":\"too long\"}")));
+        assertFalse(AiChatUtils.isContextLengthExceeded(AiPlatformEnum.ALIBABA,
+                buildWebClientException(400, "{\"code\":\"InvalidParameter\",\"message\":\"Range of input length should be [1, 30720]\"}")));
+        // 结构不同（错误码不在根节点）：不算
+        assertFalse(AiChatUtils.isContextLengthExceeded(AiPlatformEnum.ALIBABA,
+                buildWebClientException(400, "{\"error\":{\"code\":\"context_length_exceeded\"}}")));
+    }
+
+    @Test
+    public void testIsContextLengthExceeded_alibabaStreamError() {
+        // 阿里百炼：HTTP 200 的流内错误帧，客户端按帧里的 code 抛出 DashScopeException
+        assertTrue(AiChatUtils.isContextLengthExceeded(AiPlatformEnum.ALIBABA, new IllegalStateException("包装",
+                new DashScopeException("context_length_exceeded", "[context_length_exceeded] too long (requestId: 1)"))));
+        // 通用参数错误，输入超长只体现在文案里：不算
+        assertFalse(AiChatUtils.isContextLengthExceeded(AiPlatformEnum.ALIBABA,
+                new DashScopeException("InvalidParameter", "Range of input length should be [1, 30720]")));
+        // 客户端自身的错误没有服务端错误码，文案里出现同名字样也不算
+        assertFalse(AiChatUtils.isContextLengthExceeded(AiPlatformEnum.ALIBABA,
+                new DashScopeException("context_length_exceeded")));
+        // 别的平台的路径上出现 DashScopeException：不算
+        assertFalse(AiChatUtils.isContextLengthExceeded(AiPlatformEnum.OPENAI,
+                new DashScopeException("context_length_exceeded", "too long")));
+    }
+
+    @Test
+    public void testIsContextLengthExceeded_notRecognized() {
+        // 普通 400、422，响应体不是 JSON 或没有错误码：不算
+        assertFalse(AiChatUtils.isContextLengthExceeded(AiPlatformEnum.BYTEDANCE, buildWebClientException(400, "Bad Request")));
+        assertFalse(AiChatUtils.isContextLengthExceeded(AiPlatformEnum.BYTEDANCE, buildWebClientException(422, "{}")));
+        assertFalse(AiChatUtils.isContextLengthExceeded(AiPlatformEnum.BYTEDANCE, buildWebClientException(400, "")));
+        // 没有纳入识别范围的平台：即使返回同名错误码也不算
+        WebClientResponseException exceeded = buildWebClientException(400, "{\"error\":{\"code\":\"context_length_exceeded\"}}");
+        assertFalse(AiChatUtils.isContextLengthExceeded(AiPlatformEnum.DEEPSEEK, exceeded));
+        assertFalse(AiChatUtils.isContextLengthExceeded(AiPlatformEnum.TENCENT, exceeded));
+        assertFalse(AiChatUtils.isContextLengthExceeded(AiPlatformEnum.SILICONFLOW, exceeded));
+        assertFalse(AiChatUtils.isContextLengthExceeded(AiPlatformEnum.ANTHROPIC, exceeded));
+        // WebClient 的异常出现在 OpenAI SDK 路径上：不算
+        assertFalse(AiChatUtils.isContextLengthExceeded(AiPlatformEnum.OPENAI, exceeded));
+        assertFalse(AiChatUtils.isContextLengthExceeded(null, exceeded));
+        assertFalse(AiChatUtils.isContextLengthExceeded(AiPlatformEnum.OPENAI, null));
+    }
+
+    private static WebClientResponseException buildWebClientException(int status, String body) {
+        return WebClientResponseException.create(status, "", new HttpHeaders(),
+                body.getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8);
+    }
+
+    private static OpenAIServiceException buildOpenAiException(String code) {
+        return new OpenAIServiceException("请求被拒绝", null) {
+            @Override
+            public int statusCode() {
+                return 400;
+            }
+
+            @Override
+            public Headers headers() {
+                return Headers.builder().build();
+            }
+
+            @Override
+            public JsonValue body() {
+                return JsonValue.from(Map.of());
+            }
+
+            @Override
+            public Optional<String> code() {
+                return Optional.ofNullable(code);
+            }
+
+            @Override
+            public Optional<String> param() {
+                return Optional.empty();
+            }
+
+            @Override
+            public Optional<String> type() {
+                return Optional.empty();
+            }
+        };
     }
 
 }

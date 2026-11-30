@@ -43,8 +43,11 @@ public class AiModelRespVO {
     @Schema(description = "温度参数", example = "1")
     private Double temperature;
 
-    @Schema(description = "单条回复的最大 Token 数量", example = "4096")
-    private Integer maxTokens;
+    @Schema(description = "上下文窗口 Token 数", example = "128000")
+    private Integer contextTokens;
+
+    @Schema(description = "输出 Token 上限", example = "16384")
+    private Integer maxOutputTokens;
 
     @Schema(description = "输入模态数组", example = "[\"text\", \"image\"]")
     private List<String> inputModalities;

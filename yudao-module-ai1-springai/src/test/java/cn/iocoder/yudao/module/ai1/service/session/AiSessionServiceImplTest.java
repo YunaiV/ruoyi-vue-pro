@@ -25,6 +25,7 @@ import java.util.List;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.AGENT_NOT_EXISTS;
+import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SESSION_MESSAGE_COMPACTING;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SESSION_NOT_EXISTS;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -207,6 +208,37 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
         // 删除前先取消仍在生成的回复
         verify(sessionMessageService).cancelSessionMessageGeneration(Collections.singletonList(id));
         verify(sessionMessageService).deleteSessionMessageListBySessionIds(Collections.singletonList(id));
+    }
+
+    @Test
+    public void testDeleteSessionMy_compacting() {
+        // mock 数据：正在整理上下文，取消生成被拒绝
+        Long id = sessionService.createSessionMy(100L, new AiSessionCreateMyReqVO().setAgentId(1L));
+        doThrow(exception(SESSION_MESSAGE_COMPACTING)).when(sessionMessageService)
+                .cancelSessionMessageGeneration(Collections.singletonList(id));
+
+        // 调用，并断言异常
+        assertServiceException(() -> sessionService.deleteSessionMy(100L, id), SESSION_MESSAGE_COMPACTING);
+        // 断言：停止意图没有落地，本次删除失败，会话与消息都保留，后台生成结束后可以重试
+        assertNotNull(sessionMapper.selectById(id));
+        verify(sessionMessageService, never()).deleteSessionMessageListBySessionIds(any());
+    }
+
+    @Test
+    public void testLockSession() {
+        // mock 数据
+        Long id = sessionService.createSessionMy(100L, new AiSessionCreateMyReqVO().setAgentId(1L));
+        LocalDateTime updateTime = LocalDateTime.of(2026, 1, 1, 0, 0);
+        AiSessionDO updateObj = new AiSessionDO().setId(id);
+        updateObj.setUpdateTime(updateTime);
+        sessionMapper.updateById(updateObj);
+
+        // 会话存在：锁定成功，不刷新活跃时间
+        assertTrue(sessionService.lockSession(id));
+        assertEquals(updateTime, sessionMapper.selectById(id).getUpdateTime());
+        // 会话已删除：返回 false
+        sessionMapper.deleteById(id);
+        assertFalse(sessionService.lockSession(id));
     }
 
     @Test

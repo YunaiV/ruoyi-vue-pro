@@ -96,14 +96,46 @@ public interface AiSessionMessageService {
     // ========== 内部：生成 worker 使用 ==========
 
     /**
-     * 获得会话中指定消息之前最近的若干条消息，按编号倒序
+     * 获得会话中编号在 (minId, maxId) 之间的全部普通消息，不含上下文摘要
      *
      * @param sessionId 会话编号
-     * @param id             消息编号（不含）
-     * @param limit          数量上限
-     * @return 消息列表
+     * @param minId     最小编号（不含），即摘要的覆盖边界；没有摘要时传 0
+     * @param maxId     最大编号（不含）
+     * @return 消息列表，按编号升序
      */
-    List<AiSessionMessageDO> getSessionMessageListBySessionIdAndIdLessThan(Long sessionId, Long id, Integer limit);
+    List<AiSessionMessageDO> getNormalSessionMessageList(Long sessionId, Long minId, Long maxId);
+
+    /**
+     * 获得会话最新的一条上下文摘要
+     *
+     * @param sessionId 会话编号
+     * @return 摘要消息；没有时返回 null
+     */
+    AiSessionMessageDO getLatestCompactSummaryMessage(Long sessionId);
+
+    /**
+     * 追加上下文摘要消息：短事务内先锁定会话、再锁定本轮助手消息，校验通过后才插入
+     *
+     * 1. 会话仍存在、本轮助手消息仍在生成中；助手消息的终态写入与这里在同一行上串行
+     * 2. 同一请求编号的摘要已存在时直接复用，不重复插入
+     * 3. 最新摘要与生成本摘要时的基线一致，且覆盖边界前进；其他执行方已落下覆盖不小于本次的摘要时复用它
+     * 4. 两把行锁都取得之后、插入之前，调用 executionChecker 校验执行权；它抛出异常时事务回滚，不落摘要
+     *
+     * @param assistantMessageId 本轮助手消息编号
+     * @param summary            摘要消息：已设置会话、分块、请求编号等
+     * @param executionChecker   执行权校验：调用方已失去执行权（生成已停止、执行锁已不属于它）时抛出异常
+     * @return 生效的摘要消息；校验不通过、没有摘要可用时返回 null
+     */
+    AiSessionMessageDO createCompactSummaryMessage(Long assistantMessageId, AiSessionMessageDO summary, Runnable executionChecker);
+
+    /**
+     * 按请求编号获得会话的上下文摘要，用于摘要落库结果未知时的确认
+     *
+     * @param sessionId 会话编号
+     * @param requestId 请求编号
+     * @return 摘要消息；没有时返回 null
+     */
+    AiSessionMessageDO getCompactSummaryMessageByRequestId(Long sessionId, String requestId);
 
     /**
      * 获得会话中生成中的助手消息编号列表
@@ -114,11 +146,12 @@ public interface AiSessionMessageService {
     List<Long> getGeneratingAssistantMessageIdList(Long sessionId);
 
     /**
-     * 更新消息（worker 回填助手消息）
+     * 回填仍在生成中的助手消息；已有终态（成功、失败、已停止）时不改动，避免覆盖其他执行方已写入的结果
      *
      * @param updateObj 更新对象
+     * @return 是否回填成功
      */
-    void updateSessionMessage(AiSessionMessageDO updateObj);
+    boolean updateGeneratingAssistantMessage(AiSessionMessageDO updateObj);
 
     /**
      * 把仍在生成中的助手消息标记为失败；已有终态（成功、失败、已停止）时不改动，避免覆盖 worker 已回填的结果
@@ -165,7 +198,9 @@ public interface AiSessionMessageService {
     // ========== 内部：会话删除使用 ==========
 
     /**
-     * 取消会话下仍在生成的助手消息，用于删除会话前终止后台生成；单个会话取消失败只记录日志，不阻断删除
+     * 取消会话下仍在生成的助手消息，用于删除会话前终止后台生成
+     *
+     * 取消失败时原样抛出、阻断删除：正在整理上下文时不打断摘要，停止不能立即落地，此时拒绝删除，等这一轮结束后再删
      *
      * @param sessionIds 会话编号集合
      */

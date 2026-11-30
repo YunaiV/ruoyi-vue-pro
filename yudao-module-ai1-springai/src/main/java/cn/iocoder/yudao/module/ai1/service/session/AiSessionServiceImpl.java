@@ -160,4 +160,9 @@ public class AiSessionServiceImpl implements AiSessionService {
         sessionMapper.updateById(updateObj);
     }
 
+    @Override
+    public boolean lockSession(Long id) {
+        return sessionMapper.updateForLockById(id) > 0;
+    }
+
 }

@@ -177,7 +177,7 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         reqVO.setSort(1);
         reqVO.setStatus(CommonStatusEnum.ENABLE.getStatus());
         reqVO.setTemperature(0.8);
-        reqVO.setMaxTokens(4096);
+        reqVO.setMaxOutputTokens(4096);
         reqVO.setInputModalities(Collections.singletonList("image"));
 
         // 调用
@@ -188,7 +188,7 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         AiModelDO model = captor.getValue();
         assertEquals("accurate_basic", model.getModel());
         assertNull(model.getTemperature());
-        assertNull(model.getMaxTokens());
+        assertNull(model.getMaxOutputTokens());
         assertNull(model.getInputModalities());
         assertNull(model.getReasoningConfig());
         // 断言：保存时不创建 OcrModel
@@ -381,7 +381,7 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         reqVO.setSort(1);
         reqVO.setStatus(CommonStatusEnum.ENABLE.getStatus());
         reqVO.setTemperature(0.5);
-        reqVO.setMaxTokens(1024);
+        reqVO.setMaxOutputTokens(1024);
 
         // 调用
         modelService.updateModel(reqVO);
@@ -390,7 +390,7 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         verify(modelMapper).updateForSave(captor.capture());
         assertEquals(MODEL_ID, captor.getValue().getId());
         assertNull(captor.getValue().getTemperature());
-        assertNull(captor.getValue().getMaxTokens());
+        assertNull(captor.getValue().getMaxOutputTokens());
         // 断言：保存时不创建 OcrModel
         verifyNoInteractions(modelFactory);
     }
@@ -419,9 +419,10 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         mockUpdateForSaveCallRealMethod();
         // mock 数据：库里原有简介、图标、温度等
         Long id = randomLongId();
-        when(modelMapper.selectById(eq(id))).thenReturn(new AiModelDO().setId(id).setType(AiModelTypeEnum.CHAT.getType()).setDescription("旧简介").setTemperature(0.5));
-        // 准备参数：可空字段全部不提交，表示清空
-        AiModelSaveReqVO reqVO = buildSaveReqVO(id);
+        when(modelMapper.selectById(eq(id))).thenReturn(new AiModelDO().setId(id).setType(AiModelTypeEnum.EMBEDDING.getType()).setDescription("旧简介").setTemperature(0.5));
+        // 准备参数：可空字段全部不提交，表示清空；模型改为向量类型，它不要求 Token 上限
+        AiModelSaveReqVO reqVO = buildSaveReqVO(id).setType(AiModelTypeEnum.EMBEDDING.getType())
+                .setContextTokens(null).setMaxOutputTokens(null);
         mockProvider(reqVO.getProviderId(), AiPlatformEnum.DEEPSEEK);
 
         // 调用
@@ -431,7 +432,7 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         ArgumentCaptor<Wrapper<AiModelDO>> wrapperCaptor = ArgumentCaptor.forClass(Wrapper.class);
         verify(modelMapper).update(any(AiModelDO.class), wrapperCaptor.capture());
         String sqlSet = ((LambdaUpdateWrapper<AiModelDO>) wrapperCaptor.getValue()).getSqlSet();
-        for (String column : List.of("description=", "icon_url=", "temperature=", "max_tokens=",
+        for (String column : List.of("description=", "icon_url=", "temperature=", "context_tokens=", "max_output_tokens=",
                 "input_modalities=", "reasoning_config=")) {
             assertTrue(sqlSet.contains(column), column + " -> " + sqlSet);
         }
@@ -442,7 +443,7 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         mockUpdateForSaveCallRealMethod();
         Long id = randomLongId();
         when(modelMapper.selectById(eq(id))).thenReturn(new AiModelDO().setId(id).setType(AiModelTypeEnum.CHAT.getType()));
-        AiModelSaveReqVO reqVO = buildSaveReqVO(id).setDescription("新简介").setTemperature(0.7).setMaxTokens(1024);
+        AiModelSaveReqVO reqVO = buildSaveReqVO(id).setDescription("新简介").setTemperature(0.7).setMaxOutputTokens(1024);
         mockProvider(reqVO.getProviderId(), AiPlatformEnum.DEEPSEEK);
 
         modelService.updateModel(reqVO);
@@ -600,11 +601,58 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
     }
 
     @Test
+    public void testCreateModel_chatTokenLimitRequired() {
+        // 对话模型：上下文窗口、输出上限缺一不可
+        when(modelProviderService.validateModelProvider(100L)).thenReturn(buildProvider(100L, AiPlatformEnum.DEEPSEEK, CommonStatusEnum.ENABLE));
+
+        assertServiceException(() -> modelService.createModel(buildSaveReqVO(null).setContextTokens(null)), MODEL_CHAT_TOKEN_LIMIT_REQUIRED);
+        assertServiceException(() -> modelService.createModel(buildSaveReqVO(null).setMaxOutputTokens(null)), MODEL_CHAT_TOKEN_LIMIT_REQUIRED);
+        // 0、负数同样不行：历史数据里的 0 在下次保存时必须改成正数
+        assertServiceException(() -> modelService.createModel(buildSaveReqVO(null).setMaxOutputTokens(0)), MODEL_CHAT_TOKEN_LIMIT_REQUIRED);
+        assertServiceException(() -> modelService.createModel(buildSaveReqVO(null).setContextTokens(0)), MODEL_CHAT_TOKEN_LIMIT_REQUIRED);
+        assertServiceException(() -> modelService.createModel(buildSaveReqVO(null).setContextTokens(-1)), MODEL_CHAT_TOKEN_LIMIT_REQUIRED);
+        verify(modelMapper, never()).insert(any(AiModelDO.class));
+    }
+
+    @Test
+    public void testCreateModel_chatTokenLimitExceedContext() {
+        // 输出上限必须小于上下文窗口（等于也不行：输出占满窗口时没有输入预算）
+        when(modelProviderService.validateModelProvider(100L)).thenReturn(buildProvider(100L, AiPlatformEnum.DEEPSEEK, CommonStatusEnum.ENABLE));
+
+        assertServiceException(() -> modelService.createModel(buildSaveReqVO(null).setContextTokens(8000).setMaxOutputTokens(8001)),
+                MODEL_CHAT_TOKEN_LIMIT_EXCEED_CONTEXT);
+        assertServiceException(() -> modelService.createModel(buildSaveReqVO(null).setContextTokens(8000).setMaxOutputTokens(8000)),
+                MODEL_CHAT_TOKEN_LIMIT_EXCEED_CONTEXT);
+        verify(modelMapper, never()).insert(any(AiModelDO.class));
+
+        modelService.createModel(buildSaveReqVO(null).setContextTokens(8000).setMaxOutputTokens(7999));
+        ArgumentCaptor<AiModelDO> captor = ArgumentCaptor.forClass(AiModelDO.class);
+        verify(modelMapper).insert(captor.capture());
+        assertEquals(Integer.valueOf(8000), captor.getValue().getContextTokens());
+        assertEquals(Integer.valueOf(7999), captor.getValue().getMaxOutputTokens());
+    }
+
+    @Test
+    public void testCreateModel_nonChatTokenLimitNotRequired() {
+        // 其它类型不要求 Token 上限，输出上限保持原有的取值范围（0 合法）；上下文窗口只有对话模型使用，归一为 null
+        when(modelProviderService.validateModelProvider(100L)).thenReturn(buildProvider(100L, AiPlatformEnum.DEEPSEEK, CommonStatusEnum.ENABLE));
+
+        modelService.createModel(buildSaveReqVO(null).setType(AiModelTypeEnum.EMBEDDING.getType()).setMaxOutputTokens(0).setContextTokens(16000));
+
+        ArgumentCaptor<AiModelDO> captor = ArgumentCaptor.forClass(AiModelDO.class);
+        verify(modelMapper).insert(captor.capture());
+        assertEquals(Integer.valueOf(0), captor.getValue().getMaxOutputTokens());
+        assertNull(captor.getValue().getContextTokens());
+    }
+
+    @Test
     public void testSaveReqVO_numericRanges() {
-        // 与前端表单一致：温度 0~2，回复 Token 0~8192
-        assertDoesNotThrow(() -> ValidationUtils.validate(buildSaveReqVO(null).setTemperature(2.0).setMaxTokens(8192)));
+        // 与前端表单一致：温度 0~2；输入、输出 Token 上限为正数，不设固定的最大值（各模型差别很大）
+        assertDoesNotThrow(() -> ValidationUtils.validate(buildSaveReqVO(null).setTemperature(2.0).setMaxOutputTokens(393216).setContextTokens(1048576)));
         assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(buildSaveReqVO(null).setTemperature(2.1)));
-        assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(buildSaveReqVO(null).setMaxTokens(8193)));
+        // 参数校验只拦负数：0 对其它模型类型一直是合法输入；对话模型必须为正数，由服务层按类型校验
+        assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(buildSaveReqVO(null).setMaxOutputTokens(-1)));
+        assertDoesNotThrow(() -> ValidationUtils.validate(buildSaveReqVO(null).setType(AiModelTypeEnum.EMBEDDING.getType()).setMaxOutputTokens(0)));
         assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(buildSaveReqVO(null).setModel("m".repeat(101))));
     }
 
@@ -713,7 +761,8 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         // 准备参数：从请求 JSON 反序列化，思考参数含嵌套对象、数组、整数、布尔
         String json = "{\"providerId\":1,\"name\":\"DeepSeek 对话\",\"model\":\"deepseek-chat\",\"platform\":\""
                 + AiPlatformEnum.DEEPSEEK.getPlatform() + "\",\"type\":" + AiModelTypeEnum.CHAT.getType()
-                + ",\"sort\":1,\"status\":" + CommonStatusEnum.ENABLE.getStatus() + ",\"reasoningConfig\":{\"levels\":["
+                + ",\"sort\":1,\"status\":" + CommonStatusEnum.ENABLE.getStatus()
+                + ",\"contextTokens\":64096,\"maxOutputTokens\":4096,\"reasoningConfig\":{\"levels\":["
                 + "{\"level\":\"off\",\"options\":{\"thinking\":{\"type\":\"disabled\"}}},"
                 + "{\"level\":\"1\",\"options\":{\"thinking\":{\"type\":\"enabled\",\"budget_tokens\":1024},"
                 + "\"tags\":[\"a\",\"b\"],\"stream_reasoning\":true}}],\"defaultLevel\":\"1\"}}";
@@ -1574,6 +1623,9 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         reqVO.setType(AiModelTypeEnum.CHAT.getType());
         reqVO.setSort(1);
         reqVO.setStatus(CommonStatusEnum.ENABLE.getStatus());
+        // 对话模型必填：输出上限、输入上限
+        reqVO.setMaxOutputTokens(4096);
+        reqVO.setContextTokens(64096);
         return reqVO;
     }
 
@@ -1587,6 +1639,10 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         reqVO.setType(type.getType());
         reqVO.setSort(1);
         reqVO.setStatus(CommonStatusEnum.ENABLE.getStatus());
+        if (type == AiModelTypeEnum.CHAT) {
+            reqVO.setMaxOutputTokens(4096);
+            reqVO.setContextTokens(64096);
+        }
         return reqVO;
     }
 
@@ -1599,6 +1655,8 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         reqVO.setType(AiModelTypeEnum.CHAT.getType());
         reqVO.setSort(1);
         reqVO.setStatus(CommonStatusEnum.ENABLE.getStatus());
+        reqVO.setMaxOutputTokens(4096);
+        reqVO.setContextTokens(64096);
         return reqVO;
     }
 

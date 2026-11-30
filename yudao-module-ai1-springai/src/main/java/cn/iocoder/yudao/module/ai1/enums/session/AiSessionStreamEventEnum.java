@@ -20,6 +20,7 @@ public enum AiSessionStreamEventEnum {
     PART("part", "分块整体替换"), // data 为完整 Part（目前只用于 tool），按 id 替换，未见过则追加
     REFS("refs", "引用来源"), // data 为 {chunks, webSearchPages}，当前完整的去重集合，替换语义
     USAGE("usage", "用量与模型"), // data 为 {modelId, model, inputTokens, outputTokens, totalTokens}
+    COMPACTION("compaction", "上下文压缩"), // data 为 {status, summaryMessageId}：status 只有 started、finished；摘要成功落库时 finished 才带 summaryMessageId
     PING("ping", "空闲心跳"),
     DONE("done", "生成结束"), // data 为 {status}
     ERROR("error", "生成失败"); // data 为错误提示

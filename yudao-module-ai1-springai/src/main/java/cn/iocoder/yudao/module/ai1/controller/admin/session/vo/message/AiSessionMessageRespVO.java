@@ -20,7 +20,7 @@ public class AiSessionMessageRespVO {
     @Schema(description = "会话编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Long sessionId;
 
-    @Schema(description = "角色", requiredMode = Schema.RequiredMode.REQUIRED, example = "assistant")
+    @Schema(description = "角色：user 用户、assistant 助手、summary 上下文摘要", requiredMode = Schema.RequiredMode.REQUIRED, example = "assistant")
     private String role;
 
     @Schema(description = "内容分块：正文（text）、思考（reasoning）、工具调用（tool）", requiredMode = Schema.RequiredMode.REQUIRED)

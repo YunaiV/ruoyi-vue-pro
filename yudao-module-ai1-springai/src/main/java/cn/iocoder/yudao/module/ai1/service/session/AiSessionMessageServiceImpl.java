@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.ai1.service.session;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.io.file.FileNameUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
@@ -285,8 +286,66 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
     // ========== 内部：生成 worker 使用 ==========
 
     @Override
-    public List<AiSessionMessageDO> getSessionMessageListBySessionIdAndIdLessThan(Long sessionId, Long id, Integer limit) {
-        return sessionMessageMapper.selectListBySessionIdAndIdLessThan(sessionId, id, limit);
+    public List<AiSessionMessageDO> getNormalSessionMessageList(Long sessionId, Long minId, Long maxId) {
+        return sessionMessageMapper.selectNormalListBySessionIdAndIdBetween(sessionId, minId, maxId);
+    }
+
+    @Override
+    public AiSessionMessageDO getLatestCompactSummaryMessage(Long sessionId) {
+        return sessionMessageMapper.selectLatestCompactSummaryBySessionId(sessionId);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public AiSessionMessageDO createCompactSummaryMessage(Long assistantMessageId, AiSessionMessageDO summary, Runnable executionChecker) {
+        // 1.1 锁定会话：与发送消息取同一把行锁，同一会话的发送与摘要追加在此串行；会话已删除时放弃
+        Long sessionId = summary.getSessionId();
+        if (!sessionService.lockSession(sessionId)) {
+            return null;
+        }
+        // 1.2 锁定本轮助手消息，并确认仍在生成中：已被停止、接管或判定丢失时放弃，失去执行权的旧 worker 不再落摘要。
+        // 用条件更新而不是普通读取：普通读取可能读到事务快照里的旧状态，也挡不住随后写入的终态；
+        // 条件更新取得行锁，终态写入（同样是「仍在生成中」的条件更新）要等本事务提交之后才能执行。
+        // 加锁顺序固定为「会话 → 消息」，与删除会话一致
+        if (sessionMessageMapper.updateForLockByIdAndSessionIdAndStatus(assistantMessageId, sessionId,
+                AiSessionMessageStatusEnum.GENERATING.getStatus()) == 0) {
+            return null;
+        }
+        // 1.3 同一请求编号已落库（例如提交结果未知后的重试）：直接复用
+        AiSessionMessageDO existing = sessionMessageMapper.selectCompactSummaryBySessionIdAndRequestId(sessionId, summary.getRequestId());
+        if (existing != null) {
+            return existing;
+        }
+
+        // 2.1 重查最新摘要：与生成本摘要时的基线不一致，说明其他执行方已落下新的摘要
+        AiSessionMessageDO.Compaction compaction = AiSessionUtils.getCompaction(summary.getParts());
+        AiSessionMessageDO latest = sessionMessageMapper.selectLatestCompactSummaryBySessionId(sessionId);
+        AiSessionMessageDO.Compaction latestCompaction = latest != null ? AiSessionUtils.getCompaction(latest.getParts()) : null;
+        long latestSummaryId = latest != null ? latest.getId() : 0L;
+        long latestCovered = latestCompaction != null && latestCompaction.getCoveredThroughMessageId() != null
+                ? latestCompaction.getCoveredThroughMessageId() : 0L;
+        if (compaction == null || compaction.getCoveredThroughMessageId() == null) {
+            return null;
+        }
+        if (latestSummaryId != ObjUtil.defaultIfNull(compaction.getBaseSummaryMessageId(), 0L)) {
+            // 已有摘要的覆盖范围不小于本次时复用，否则放弃
+            return latest != null && latestCovered >= compaction.getCoveredThroughMessageId() ? latest : null;
+        }
+        // 2.2 覆盖边界必须前进
+        if (compaction.getCoveredThroughMessageId() <= latestCovered) {
+            return null;
+        }
+
+        // 3.1 校验执行权：两把行锁都已取得（等锁期间执行权可能已失效），紧挨着插入；失去执行权时抛出异常、事务回滚
+        executionChecker.run();
+        // 3.2 追加摘要消息：只落成功的摘要，之后不再修改
+        sessionMessageMapper.insert(summary);
+        return summary;
+    }
+
+    @Override
+    public AiSessionMessageDO getCompactSummaryMessageByRequestId(Long sessionId, String requestId) {
+        return sessionMessageMapper.selectCompactSummaryBySessionIdAndRequestId(sessionId, requestId);
     }
 
     @Override
@@ -296,8 +355,10 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
     }
 
     @Override
-    public void updateSessionMessage(AiSessionMessageDO updateObj) {
-        sessionMessageMapper.updateById(updateObj);
+    public boolean updateGeneratingAssistantMessage(AiSessionMessageDO updateObj) {
+        // 仅当仍是生成中时回填，避免覆盖其他执行方已写入的终态
+        return sessionMessageMapper.updateByIdAndStatus(updateObj.getId(), AiSessionMessageStatusEnum.GENERATING.getStatus(),
+                updateObj) > 0;
     }
 
     @Override
@@ -341,13 +402,9 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
         if (CollUtil.isEmpty(sessionIds)) {
             return;
         }
-        for (Long sessionId : sessionIds) {
-            try {
-                sessionStreamRuntime.cancel(sessionId);
-            } catch (Exception e) {
-                log.warn("[cancelSessionMessageGeneration][会话({}) 取消生成失败]", sessionId, e);
-            }
-        }
+        // 取消失败不吞掉：停止没有立即落地时不能继续删除，否则会话已删、后台还在继续执行。
+        // 正在整理上下文时不接受延后生效的停止，直接拒绝，等这一轮结束后再删
+        sessionIds.forEach(sessionId -> sessionStreamRuntime.cancel(sessionId, false));
     }
 
     @Override

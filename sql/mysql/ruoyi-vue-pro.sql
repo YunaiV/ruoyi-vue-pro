@@ -541,7 +541,7 @@ CREATE TABLE `system_dict_data`  (
   `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   `deleted` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否删除',
   PRIMARY KEY (`id`) USING BTREE
-) ENGINE = InnoDB AUTO_INCREMENT = 3192 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '字典数据表';
+) ENGINE = InnoDB AUTO_INCREMENT = 3195 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '字典数据表';
 
 -- ----------------------------
 -- Records of system_dict_data
@@ -2735,6 +2735,9 @@ INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `st
 INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (3189, 1, 'mysql', 'mysql', 'report_aj_data_source_type', 0, '', '', '', '1', '2026-11-22 00:00:00', '1', '2026-11-22 00:00:00', b'0');
 INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (3190, 2, 'oracle', 'oracle', 'report_aj_data_source_type', 0, '', '', '', '1', '2026-11-22 00:00:00', '1', '2026-11-22 00:00:00', b'0');
 INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (3191, 3, 'mssqlserver', 'mssqlserver', 'report_aj_data_source_type', 0, '', '', '', '1', '2026-11-22 00:00:00', '1', '2026-11-22 00:00:00', b'0');
+INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (3192, 6, '会话摘要', '6', 'ai1_request_log_biz_type', 0, 'info', '', '', '1', '2026-11-29 21:00:00', '1', '2026-11-29 21:00:00', b'0');
+INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (3193, 4, '上下文压缩', 'compaction', 'ai1_session_message_part_type', 0, '', '', '仅上下文摘要消息使用', '1', '2026-11-29 21:00:00', '1', '2026-11-29 21:00:00', b'0');
+INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (3194, 3, '上下文摘要', 'summary', 'ai1_session_message_role', 0, 'info', '', '压缩成功后追加，发给模型时转成 user 消息', '1', '2026-11-29 21:00:00', '1', '2026-11-29 21:00:00', b'0');
 COMMIT;
 
 -- ----------------------------

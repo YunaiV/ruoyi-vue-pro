@@ -212,7 +212,7 @@ public class AiMusicServiceImpl implements AiMusicService {
         ChatModel chatModel = modelService.getChatModel(model.getId());
         // 1.2 构建提示词
         AiPlatformEnum platform = AiPlatformEnum.validatePlatform(model.getPlatform());
-        ChatOptions options = AiChatUtils.buildChatOptions(platform, model.getModel(), model.getTemperature(), model.getMaxTokens());
+        ChatOptions options = AiChatUtils.buildChatOptions(platform, model.getModel(), model.getTemperature(), model.getMaxOutputTokens());
         Prompt prompt = new Prompt(Collections.singletonList(
                 new UserMessage(StrUtil.format(LYRIC_PROMPT_TEMPLATE, reqVO.getPrompt()))), options);
 

@@ -4,11 +4,15 @@ import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.collection.SetUtils;
+import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.openai.OpenAiDelegateChatModel;
 import com.alibaba.cloud.ai.dashscope.chat.DashScopeChatOptions;
+import com.alibaba.cloud.ai.dashscope.common.DashScopeException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.openai.errors.OpenAIServiceException;
 import org.springframework.ai.anthropic.AnthropicChatOptions;
 import org.springframework.ai.chat.messages.*;
 import org.springframework.ai.chat.model.ChatResponse;
@@ -18,13 +22,14 @@ import org.springframework.ai.deepseek.DeepSeekChatOptions;
 import org.springframework.ai.ollama.api.OllamaChatOptions;
 import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.tool.ToolCallback;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
 
 import java.util.*;
 
 /**
  * AI 对话的工具类
  *
- * 构建对话的 ChatOptions、Message、工具上下文，读取对话响应的内容。
+ * 构建对话的 ChatOptions、Message、工具上下文，读取对话响应的内容，识别供应商拒绝的「输入上下文超窗」。
  * 思考档位见 {@link AiReasoningUtils}，Token 用量与响应元数据见 {@link AiUsageUtils}
  *
  * @author 芋道源码
@@ -210,6 +215,114 @@ public class AiChatUtils {
         }
         // 通义千问等通过 metadata 透传 reasoningContent
         return MapUtil.getStr(output.getMetadata(), OpenAiDelegateChatModel.REASONING_CONTENT);
+    }
+
+    // ========== 输入上下文超窗的识别 ==========
+    // 只认各平台结构化返回的精确错误码：
+    // 1. 取码入口只有四种：OpenAI Java SDK 的类型化异常、WebClient 响应体的 /error/code、DashScope 响应体根节点的 /code、
+    //    DashScope 流内错误帧转成的 DashScopeException
+    // 2. 按「平台 + 精确错误码」匹配：不根据 HTTP 状态码、错误文案或 finish_reason 推断，没有返回该字段时一律不算
+    // 3. 没有列出的平台不识别：未证实不等于不支持，拿到实证后再加
+
+    /**
+     * 输入上下文超窗的错误码：OpenAI、Azure OpenAI、豆包（火山方舟）、阿里百炼
+     */
+    private static final String CODE_CONTEXT_LENGTH_EXCEEDED = "context_length_exceeded";
+    /**
+     * 智谱：Prompt 超长；1210 是通用参数错误，不算
+     */
+    private static final String CODE_ZHIPU_PROMPT_TOO_LONG = "1261";
+
+    /**
+     * 异常链的最大遍历层数，避免循环引用
+     */
+    private static final int CAUSE_MAX_DEPTH = 16;
+
+    /**
+     * 判断模型调用的异常，是否为供应商明确拒绝的「输入上下文超窗」
+     *
+     * @param platform 平台
+     * @param e        模型调用抛出的异常
+     * @return 是否为输入上下文超窗
+     */
+    public static boolean isContextLengthExceeded(AiPlatformEnum platform, Throwable e) {
+        if (platform == null || e == null) {
+            return false;
+        }
+        // noinspection EnhancedSwitchMigration
+        switch (platform) {
+            // OpenAI Java SDK：Gemini、Grok 复用同一 SDK，同样只在返回精确错误码时才算
+            case OPENAI:
+            case AZURE:
+            case GEMINI:
+            case GROK:
+                return CODE_CONTEXT_LENGTH_EXCEEDED.equals(getOpenAiErrorCode(e));
+            case ZHIPU:
+                return CODE_ZHIPU_PROMPT_TOO_LONG.equals(getWebClientErrorCode(e, "/error/code"));
+            case BYTEDANCE:
+                return CODE_CONTEXT_LENGTH_EXCEEDED.equals(getWebClientErrorCode(e, "/error/code"));
+            case ALIBABA:
+                // 两条路径取的是同一个结构化错误码：HTTP 非 2xx 的响应体根节点，以及 HTTP 200 的流内错误帧（客户端转成 DashScopeException）。
+                // InvalidParameter 是通用参数错误，输入超长只体现在文案里，不识别
+                return CODE_CONTEXT_LENGTH_EXCEEDED.equals(getWebClientErrorCode(e, "/code"))
+                        || CODE_CONTEXT_LENGTH_EXCEEDED.equals(getDashScopeErrorCode(e));
+            default:
+                return false;
+        }
+    }
+
+    /**
+     * 从异常链中取 OpenAI Java SDK 的错误码
+     */
+    private static String getOpenAiErrorCode(Throwable e) {
+        int depth = 0;
+        for (Throwable cause = e; cause != null && depth < CAUSE_MAX_DEPTH; cause = cause.getCause(), depth++) {
+            if (cause instanceof OpenAIServiceException) {
+                return ((OpenAIServiceException) cause).code().orElse(null);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 从异常链中取 DashScope 客户端的错误码：流内错误帧带 code 时，客户端按该 code 抛出 DashScopeException；
+     * 客户端自身的错误（没有服务端错误码）固定是 DashScopeError，不会命中
+     */
+    private static String getDashScopeErrorCode(Throwable e) {
+        int depth = 0;
+        for (Throwable cause = e; cause != null && depth < CAUSE_MAX_DEPTH; cause = cause.getCause(), depth++) {
+            if (cause instanceof DashScopeException) {
+                return ((DashScopeException) cause).getCode();
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 从异常链中取 WebClient 响应体里的错误码
+     *
+     * @param pointer 错误码在响应体 JSON 中的位置，例如 /error/code
+     */
+    private static String getWebClientErrorCode(Throwable e, String pointer) {
+        int depth = 0;
+        for (Throwable cause = e; cause != null && depth < CAUSE_MAX_DEPTH; cause = cause.getCause(), depth++) {
+            if (!(cause instanceof WebClientResponseException)) {
+                continue;
+            }
+            String body = ((WebClientResponseException) cause).getResponseBodyAsString();
+            if (StrUtil.isBlank(body)) {
+                return null;
+            }
+            try {
+                JsonNode node = JsonUtils.parseTree(body).at(pointer);
+                // 只取标量：字符串或数字都按文本比较
+                return node.isValueNode() && !node.isNull() ? node.asText() : null;
+            } catch (Exception ignored) {
+                // 响应体不是 JSON：不算
+                return null;
+            }
+        }
+        return null;
     }
 
 }

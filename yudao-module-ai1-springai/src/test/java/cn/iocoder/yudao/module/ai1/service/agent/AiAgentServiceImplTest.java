@@ -203,6 +203,23 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testCreateAgentMy_maxTokensLimitedByModel() {
+        // 最大 Token 数不能超过默认模型的输出上限；等于上限可以保存
+        when(modelService.validateChatModel(10L, 20L)).thenReturn(new AiModelDO().setId(20L).setMaxOutputTokens(4096));
+        AiAgentSaveReqVO reqVO = buildSaveReqVO();
+        reqVO.setMaxTokens(4097);
+        assertServiceException(() -> agentService.createAgentMy(reqVO, OWNER_ID), AGENT_MAX_TOKENS_EXCEED, 4096);
+
+        reqVO.setMaxTokens(4096);
+        assertEquals(Integer.valueOf(4096), agentMapper.selectById(agentService.createAgentMy(reqVO, OWNER_ID)).getMaxTokens());
+
+        // 历史数据里模型的上限是 0：按没有配置处理，不拦截 Agent 的保存
+        when(modelService.validateChatModel(10L, 20L)).thenReturn(new AiModelDO().setId(20L).setMaxOutputTokens(0));
+        reqVO.setMaxTokens(8000);
+        assertEquals(Integer.valueOf(8000), agentMapper.selectById(agentService.createAgentMy(reqVO, OWNER_ID)).getMaxTokens());
+    }
+
+    @Test
     public void testCreateAgentMy_keepDisabledCapabilityBinding() {
         // 能力关闭时保留绑定（HTML：关闭时保留已选绑定），新增的绑定仍须是本人或已公开的资源
         Long id = agentService.createAgentMy(buildSaveReqVO().setSkillEnabled(false).setSkillIds(List.of(1L, 2L))

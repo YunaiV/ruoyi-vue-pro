@@ -70,6 +70,19 @@ public interface AiSessionMapper extends BaseMapperX<AiSessionDO> {
         update(new AiSessionDO().setTitle(title).setPinned(pinned), wrapper);
     }
 
+    /**
+     * 取得会话行锁，持有到事务提交；不改任何字段，会话的活跃时间保持不变
+     *
+     * 使用更新语句而不是 FOR UPDATE：各数据库通用，并与发送消息时刷新活跃时间取的是同一把行锁
+     *
+     * @param id 编号
+     * @return 匹配行数；为 0 表示会话不存在或已删除。MySQL 驱动需保持默认的 useAffectedRows=false
+     */
+    default int updateForLockById(Long id) {
+        return update(new LambdaUpdateWrapper<AiSessionDO>().eq(AiSessionDO::getId, id)
+                .setSql("update_time = update_time"));
+    }
+
     default void updateModelId(Long id, Long modelId) {
         update(new LambdaUpdateWrapper<AiSessionDO>().eq(AiSessionDO::getId, id)
                 .set(AiSessionDO::getModelId, modelId));

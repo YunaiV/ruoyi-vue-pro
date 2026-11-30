@@ -376,7 +376,7 @@ public class AiSkillServiceImpl implements AiSkillService {
             AiModelDO model = modelService.getRequiredDefaultModel(AiModelTypeEnum.CHAT.getType());
             ChatModel chatModel = modelService.getChatModel(model.getId());
             ChatOptions options = AiChatUtils.buildChatOptions(AiPlatformEnum.validatePlatform(model.getPlatform()),
-                    model.getModel(), model.getTemperature(), model.getMaxTokens());
+                    model.getModel(), model.getTemperature(), model.getMaxOutputTokens());
             Prompt prompt = new Prompt(Arrays.asList(new SystemMessage(DRAFT_SYSTEM_PROMPT),
                     new UserMessage(user)), options);
             ChatResponse response = chatModel.call(prompt);

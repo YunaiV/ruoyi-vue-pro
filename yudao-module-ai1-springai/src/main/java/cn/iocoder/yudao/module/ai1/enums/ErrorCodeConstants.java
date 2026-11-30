@@ -40,6 +40,8 @@ public interface ErrorCodeConstants {
     ErrorCode MODEL_USED_BY_KNOWLEDGE = new ErrorCode(1_040_001_015, "模型已被知识库使用，禁止删除");
     ErrorCode MODEL_TYPE_UPDATE_NOT_ALLOWED = new ErrorCode(1_040_001_016, "模型类型不允许修改");
     ErrorCode MODEL_PLATFORM_NOT_MATCH_PROVIDER = new ErrorCode(1_040_001_018, "模型平台({})与所属供应商平台({})不一致");
+    ErrorCode MODEL_CHAT_TOKEN_LIMIT_REQUIRED = new ErrorCode(1_040_001_019, "对话模型的上下文窗口、输出 Token 上限必须填写，且大于 0");
+    ErrorCode MODEL_CHAT_TOKEN_LIMIT_EXCEED_CONTEXT = new ErrorCode(1_040_001_020, "对话模型的输出 Token 上限必须小于上下文窗口");
 
     // ========== API 绘画 1-040-005-000 ==========
     ErrorCode IMAGE_NOT_EXISTS = new ErrorCode(1_040_005_000, "图片不存在!");
@@ -242,6 +244,7 @@ public interface ErrorCodeConstants {
     ErrorCode AGENT_PRESET_QUESTION_INVALID = new ErrorCode(1_040_019_008, "预设问题最多 {} 条，每条不超过 {} 字");
     ErrorCode AGENT_DRAFT_GENERATE_FAIL = new ErrorCode(1_040_019_009, "生成 Agent 草稿失败：{}");
     ErrorCode AGENT_USED_BY_SESSION = new ErrorCode(1_040_019_010, "Agent 已存在会话，请先停用");
+    ErrorCode AGENT_MAX_TOKENS_EXCEED = new ErrorCode(1_040_019_011, "最大 Token 数不能超过所选模型的上限({})");
 
     // ========== AI 会话 1-040-020-000 ==========
     ErrorCode SESSION_NOT_EXISTS = new ErrorCode(1_040_020_000, "会话不存在");
@@ -249,6 +252,7 @@ public interface ErrorCodeConstants {
     ErrorCode SESSION_MESSAGE_GENERATING = new ErrorCode(1_040_020_101, "上一条回复仍在生成中，请稍后再发送");
     ErrorCode SESSION_MESSAGE_IMAGE_READ_FAIL = new ErrorCode(1_040_020_102, "读取图片附件({})失败，请重新上传后重试");
     ErrorCode SESSION_WEB_SEARCH_DISABLED = new ErrorCode(1_040_020_103, "当前 Agent 未开启联网搜索");
+    ErrorCode SESSION_MESSAGE_COMPACTING = new ErrorCode(1_040_020_104, "正在整理上下文，请稍后再试");
 
     // ========== AI MCP 1-040-021-000 ==========
     ErrorCode MCP_NOT_EXISTS = new ErrorCode(1_040_021_000, "MCP 不存在");

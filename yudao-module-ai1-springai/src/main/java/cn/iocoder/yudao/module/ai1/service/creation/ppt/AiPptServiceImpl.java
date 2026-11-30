@@ -319,7 +319,7 @@ public class AiPptServiceImpl implements AiPptService {
         AiModelDO model = modelService.validateModel(ppt.getChatModelId());
         ChatModel chatModel = modelService.getChatModel(model.getId());
         ChatOptions options = AiChatUtils.buildChatOptions(AiPlatformEnum.validatePlatform(model.getPlatform()),
-                model.getModel(), model.getTemperature(), model.getMaxTokens());
+                model.getModel(), model.getTemperature(), model.getMaxOutputTokens());
         List<Message> messages = Arrays.asList(
                 new SystemMessage(StrUtil.format(SLIDES_SYSTEM_PROMPT, ppt.getPageCount(), ppt.getPageCount())),
                 new UserMessage(buildSlidesUserPrompt(ppt)));

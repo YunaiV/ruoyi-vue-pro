@@ -6,6 +6,7 @@ import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.ai1.controller.admin.model.vo.provider.AiModelProviderSaveReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.model.vo.provider.AiModelProviderConnectRespVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.model.vo.provider.AiModelProviderImportModelsReqVO;
+import cn.iocoder.yudao.module.ai1.controller.admin.model.vo.provider.AiModelProviderRemoteModelRespVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelProviderDO;
 import cn.iocoder.yudao.module.ai1.enums.model.AiModelTypeEnum;
@@ -20,10 +21,13 @@ import cn.iocoder.yudao.module.ai1.util.AiCommonUtils;
 import com.openai.core.http.Headers;
 import com.openai.errors.UnauthorizedException;
 import com.sun.net.httpserver.HttpServer;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.springframework.transaction.TransactionStatus;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.retry.NonTransientAiException;
@@ -57,6 +61,8 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
      */
     private static final String UNREACHABLE_BASE_URL = "http://127.0.0.1:1/v1";
 
+    @Mock
+    private TransactionTemplate transactionTemplate;
     @InjectMocks
     private AiModelProviderServiceImpl modelProviderService;
 
@@ -66,6 +72,15 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
     private AiModelMapper modelMapper;
     @Mock
     private AiModelFactory modelFactory;
+
+    @BeforeEach
+    public void before() {
+        // 事务：单元测试中直接执行
+        lenient().doAnswer(invocation -> {
+            invocation.<java.util.function.Consumer<TransactionStatus>>getArgument(0).accept(null);
+            return null;
+        }).when(transactionTemplate).executeWithoutResult(any());
+    }
 
     @Test
     public void testCreateModelProvider_success() {
@@ -206,7 +221,7 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
             mockProvider(baseUrl(server) + "/v1", API_KEY, null);
 
             // 调用，并断言
-            assertEquals(List.of("a", "b"), modelProviderService.getRemoteModelList(PROVIDER_ID));
+            assertEquals(List.of("a", "b"), getModelIds(modelProviderService.getRemoteModelList(PROVIDER_ID)));
             assertEquals(1, received.size());
         } finally {
             server.stop(0);
@@ -252,9 +267,9 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
             mockProvider(baseUrl(server) + "/proxy/v1/", "synthetic-key", Map.of("X-App", "a\"b\\c", "X-Session", "{session}"));
 
             // 调用
-            List<String> models = modelProviderService.getRemoteModelList(PROVIDER_ID);
+            List<AiModelProviderRemoteModelRespVO> models = modelProviderService.getRemoteModelList(PROVIDER_ID);
             // 断言
-            assertEquals(List.of("a", "b"), models);
+            assertEquals(List.of("a", "b"), getModelIds(models));
             assertEquals(List.of(Map.of("auth", "Bearer synthetic-key", "app", "a\"b\\c", "session", "null")), received);
         } finally {
             server.stop(0);
@@ -304,8 +319,8 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
     @Test
     public void testParseRemoteModelList() {
         // 调用，并断言过滤无效模型
-        assertEquals(List.of("gpt-4o", "qwen3"), AiModelProviderServiceImpl.parseRemoteModelList(
-                "{\"data\":[{\"id\":\"gpt-4o\"},{\"id\":\"\"},\"x\",{\"id\":\"qwen3\"}]}"));
+        assertEquals(List.of("gpt-4o", "qwen3"), getModelIds(AiModelProviderServiceImpl.parseRemoteModelList(
+                "{\"data\":[{\"id\":\"gpt-4o\"},{\"id\":\"\"},\"x\",{\"id\":\"qwen3\"}]}")));
         // 调用，并断言空列表
         assertTrue(AiModelProviderServiceImpl.parseRemoteModelList("{\"object\":\"list\"}").isEmpty());
         assertTrue(AiModelProviderServiceImpl.parseRemoteModelList("{\"data\":[]}").isEmpty());
@@ -321,14 +336,17 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
         when(modelMapper.selectListByProviderId(PROVIDER_ID)).thenReturn(List.of(new AiModelDO().setModel("b")));
         AiModelProviderImportModelsReqVO reqVO = new AiModelProviderImportModelsReqVO();
         reqVO.setProviderId(PROVIDER_ID);
-        reqVO.setModels(List.of("a", "b", "c", "a", " "));
+        reqVO.setModels(List.of(buildImportModel("a"), buildImportModel("b"), buildImportModel("c"),
+                buildImportModel("a"), buildImportModel(" ")));
 
         // 调用
         int count = modelProviderService.importRemoteModelList(reqVO);
-        // 断言：只导入 a、c，默认对话模型、启用，平台随供应商
+        // 断言：只导入 a、c，默认对话模型、启用，平台随供应商，带上提交的 Token 上限
         assertEquals(2, count);
         ArgumentCaptor<List<AiModelDO>> captor = ArgumentCaptor.forClass(List.class);
         verify(modelMapper).insertBatch(captor.capture());
+        // 批量插入在短事务里执行
+        verify(transactionTemplate).executeWithoutResult(any());
         List<AiModelDO> list = captor.getValue();
         assertEquals(List.of("a", "c"), list.stream().map(AiModelDO::getModel).toList());
         list.forEach(model -> {
@@ -336,7 +354,78 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
             assertEquals(AiPlatformEnum.OPENAI.getPlatform(), model.getPlatform());
             assertEquals(AiModelTypeEnum.CHAT.getType(), model.getType());
             assertEquals(CommonStatusEnum.ENABLE.getStatus(), model.getStatus());
+            assertEquals(Integer.valueOf(4096), model.getMaxOutputTokens());
+            assertEquals(Integer.valueOf(132096), model.getContextTokens());
         });
+    }
+
+    @Test
+    public void testParseRemoteModelList_tokenLimits() {
+        List<AiModelProviderRemoteModelRespVO> models = AiModelProviderServiceImpl.parseRemoteModelList("{\"data\":["
+                // 两项都返回：按别名顺序各取第一个有效的正数；输入上限不解析
+                + "{\"id\":\"full\",\"context_window\":200000,\"context_length\":1,\"max_output_tokens\":8000,"
+                + "\"max_tokens\":2,\"max_input_tokens\":150000,\"max_prompt_tokens\":3},"
+                // 后面的别名；带 k、m 后缀按十进制
+                + "{\"id\":\"alias\",\"context_window\":0,\"max_model_len\":\"128k\",\"max_completion_tokens\":\"16k\"},"
+                + "{\"id\":\"suffix\",\"context_length\":\"1m\",\"max_tokens\":32000},"
+                // 顶层没有时看 top_provider
+                + "{\"id\":\"top\",\"top_provider\":{\"context_length\":100000,\"max_completion_tokens\":4000}},"
+                // 只有 id：窗口、输出用默认值 1m、128k
+                + "{\"id\":\"plain\"},"
+                // 只返回了窗口：输出用默认值
+                + "{\"id\":\"window\",\"context_length\":400000,\"max_completion_tokens\":null},"
+                // 小窗口与默认的输出上限冲突：输出留空，由管理员填写
+                + "{\"id\":\"small\",\"context_length\":32768},"
+                // 无效值（负数、小数、文本）按没有返回处理
+                + "{\"id\":\"invalid\",\"context_length\":-1,\"max_tokens\":\"abc\",\"max_output_tokens\":1.5}]}");
+
+        assertRemoteModel(models.get(0), "full", 200000, 8000);
+        assertRemoteModel(models.get(1), "alias", 128000, 16000);
+        assertRemoteModel(models.get(2), "suffix", 1000000, 32000);
+        assertRemoteModel(models.get(3), "top", 100000, 4000);
+        assertRemoteModel(models.get(4), "plain", 1000000, 128000);
+        assertRemoteModel(models.get(5), "window", 400000, 128000);
+        assertRemoteModel(models.get(6), "small", 32768, null);
+        assertRemoteModel(models.get(7), "invalid", 1000000, 128000);
+        assertEquals(8, models.size());
+    }
+
+    @Test
+    public void testImportRemoteModels_tokenLimitRequired() {
+        // 上下文窗口、输出 Token 上限缺失或不是正数：拒绝导入，不补默认值
+        mockProvider();
+        when(modelMapper.selectListByProviderId(PROVIDER_ID)).thenReturn(List.of());
+        for (AiModelProviderImportModelsReqVO.Model model : List.of(
+                buildImportModel("a").setMaxOutputTokens(null), buildImportModel("a").setMaxOutputTokens(0),
+                buildImportModel("a").setContextTokens(null), buildImportModel("a").setContextTokens(0))) {
+            AiModelProviderImportModelsReqVO reqVO = new AiModelProviderImportModelsReqVO();
+            reqVO.setProviderId(PROVIDER_ID);
+            reqVO.setModels(List.of(model));
+            assertServiceException(() -> modelProviderService.importRemoteModelList(reqVO), MODEL_CHAT_TOKEN_LIMIT_REQUIRED);
+        }
+        // 输出上限不小于上下文窗口：同样拒绝
+        for (AiModelProviderImportModelsReqVO.Model model : List.of(
+                buildImportModel("a").setMaxOutputTokens(132097), buildImportModel("a").setMaxOutputTokens(132096))) {
+            AiModelProviderImportModelsReqVO reqVO = new AiModelProviderImportModelsReqVO();
+            reqVO.setProviderId(PROVIDER_ID);
+            reqVO.setModels(List.of(model));
+            assertServiceException(() -> modelProviderService.importRemoteModelList(reqVO), MODEL_CHAT_TOKEN_LIMIT_EXCEED_CONTEXT);
+        }
+        verify(modelMapper, never()).insertBatch(any());
+    }
+
+    @Test
+    public void testImportRemoteModels_importedIncludesDisabledAndTrim() {
+        // 已导入的判断含已停用的模型，两边都去掉首尾空白；与导入弹窗用的是同一个来源
+        mockProvider();
+        when(modelMapper.selectListByProviderId(PROVIDER_ID)).thenReturn(List.of(
+                new AiModelDO().setModel("a ").setStatus(CommonStatusEnum.DISABLE.getStatus())));
+        assertEquals(List.of("a"), modelProviderService.getImportedModelList(PROVIDER_ID));
+
+        AiModelProviderImportModelsReqVO reqVO = new AiModelProviderImportModelsReqVO();
+        reqVO.setProviderId(PROVIDER_ID);
+        reqVO.setModels(List.of(buildImportModel(" a")));
+        assertServiceException(() -> modelProviderService.importRemoteModelList(reqVO), MODEL_IMPORT_ALL_EXISTS);
     }
 
     @Test
@@ -346,7 +435,7 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
         when(modelMapper.selectListByProviderId(PROVIDER_ID)).thenReturn(List.of(new AiModelDO().setModel("a")));
         AiModelProviderImportModelsReqVO reqVO = new AiModelProviderImportModelsReqVO();
         reqVO.setProviderId(PROVIDER_ID);
-        reqVO.setModels(List.of("a"));
+        reqVO.setModels(List.of(buildImportModel("a")));
 
         // 调用，并断言异常
         assertServiceException(() -> modelProviderService.importRemoteModelList(reqVO), MODEL_IMPORT_ALL_EXISTS);
@@ -386,7 +475,7 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
             when(modelProviderMapper.selectById(PROVIDER_ID)).thenReturn(new AiModelProviderDO().setId(PROVIDER_ID)
                     .setPlatform("Ollama").setUrl(baseUrl(server)).setApiKey(API_KEY));
 
-            assertEquals(List.of("a", "b"), modelProviderService.getRemoteModelList(PROVIDER_ID));
+            assertEquals(List.of("a", "b"), getModelIds(modelProviderService.getRemoteModelList(PROVIDER_ID)));
             assertEquals(1, received.size());
         } finally {
             server.stop(0);
@@ -402,7 +491,7 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
         String nameLongId = "n".repeat(80);
         AiModelProviderImportModelsReqVO reqVO = new AiModelProviderImportModelsReqVO();
         reqVO.setProviderId(PROVIDER_ID);
-        reqVO.setModels(List.of(longId, nameLongId));
+        reqVO.setModels(List.of(buildImportModel(longId), buildImportModel(nameLongId)));
 
         assertEquals(2, modelProviderService.importRemoteModelList(reqVO));
         ArgumentCaptor<List<AiModelDO>> captor = ArgumentCaptor.forClass(List.class);
@@ -410,6 +499,25 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
         List<AiModelDO> list = captor.getValue();
         assertEquals(List.of(longId, nameLongId), list.stream().map(AiModelDO::getModel).toList());
         assertEquals(List.of(longId, nameLongId), list.stream().map(AiModelDO::getName).toList());
+    }
+
+    private static AiModelProviderImportModelsReqVO.Model buildImportModel(String model) {
+        AiModelProviderImportModelsReqVO.Model importModel = new AiModelProviderImportModelsReqVO.Model();
+        importModel.setModel(model);
+        importModel.setContextTokens(132096);
+        importModel.setMaxOutputTokens(4096);
+        return importModel;
+    }
+
+    private static List<String> getModelIds(List<AiModelProviderRemoteModelRespVO> models) {
+        return models.stream().map(AiModelProviderRemoteModelRespVO::getModel).toList();
+    }
+
+    private static void assertRemoteModel(AiModelProviderRemoteModelRespVO model, String id, Integer contextTokens,
+                                          Integer maxOutputTokens) {
+        assertEquals(id, model.getModel());
+        assertEquals(contextTokens, model.getContextTokens(), id);
+        assertEquals(maxOutputTokens, model.getMaxOutputTokens(), id);
     }
 
     private void mockProvider() {

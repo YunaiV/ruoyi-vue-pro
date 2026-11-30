@@ -26,6 +26,7 @@ import cn.iocoder.yudao.module.ai1.enums.model.AiModelInputModalityEnum;
 import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai1.enums.requestlog.AiRequestLogBizTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.requestlog.AiRequestLogStatusEnum;
+import cn.iocoder.yudao.module.ai1.enums.session.AiSessionCompactionTriggerEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessagePartTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageRoleEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageStatusEnum;
@@ -46,19 +47,19 @@ import cn.iocoder.yudao.module.ai1.util.AiChatUtils;
 import cn.iocoder.yudao.module.ai1.util.AiDocumentUtils;
 import cn.iocoder.yudao.module.ai1.util.FileTypeUtils;
 import cn.iocoder.yudao.module.ai1.util.AiReasoningUtils;
-import cn.iocoder.yudao.module.ai1.util.AiSessionUtils;
 import jakarta.annotation.Resource;
 import lombok.Data;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.redisson.api.RBucket;
 import org.redisson.api.RLock;
+import org.redisson.api.RScript;
 import org.redisson.api.RStream;
 import org.redisson.api.RTopic;
 import org.redisson.api.RedissonClient;
 import org.redisson.api.stream.*;
 import org.redisson.client.codec.StringCodec;
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
@@ -68,6 +69,7 @@ import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.content.Media;
 import org.springframework.ai.tool.ToolCallback;
+import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.core.io.ByteArrayResource;
@@ -88,6 +90,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SESSION_MESSAGE_COMPACTING;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SESSION_MESSAGE_IMAGE_READ_FAIL;
 
 /**
@@ -99,6 +102,8 @@ import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SESSION_MESSA
  *    内容分块经 {@link AiSessionMessagePartBuffer} 增量写入结果流，结束后回填助手消息并 XACK
  * 3. 下发与续传（连接侧）：{@link #streamResult} 从结果流 XREAD 转发为 SSE；携带 lastEventId 时从断点之后重放，不重新生成
  * 4. 停止（请求侧）：{@link #cancel} 按助手消息写入停止意图并广播，执行节点中断生成；排队中的任务直接收尾
+ * 5. 上下文压缩（worker 侧）：{@link #generate} 在首个对话请求之前按阈值同步压缩，或在首个请求被拒为输入超窗后补救一次，
+ *    见 {@link #compact}；同一轮合计最多一次摘要，压缩阶段不接受用户停止
  *
  * 【关键约定】
  * 1. 助手消息编号同时作为结果流标识；生成与连接解耦，任意节点都可以转发、续传，worker 可独立扩容
@@ -183,9 +188,41 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     private static final long LOST_CHECK_ADVANCE_MILLIS = READ_BLOCK_MILLIS * 2;
 
     /**
-     * 估算 Token 数时，每个 Token 对应的字符数：中英文混合按 2 个字符估算，宁可少带历史也不超出上下文
+     * 压缩阶段标记的过期缓冲，单位：毫秒；过期时间 = 摘要调用超时 + 缓冲，worker 异常退出后自动释放
      */
-    private static final int CHARS_PER_TOKEN = 2;
+    private static final long COMPACTION_PHASE_BUFFER_MILLIS = 30_000;
+
+    /**
+     * 停止意图键的取值：用户已请求停止
+     */
+    static final String STOP_VALUE_REQUESTED = "1";
+    /**
+     * 停止意图键的取值前缀：worker 正在压缩上下文；与停止意图共用一个键、先到先得。
+     * 完整取值为「前缀 + 本次压缩的唯一标识」，退出时只释放自己写入的那一个，不会清掉其他执行方的标记
+     */
+    static final String STOP_VALUE_COMPACTING_PREFIX = "compacting:";
+    /**
+     * 压缩阶段标记的后缀：压缩期间收到了用户的停止请求。摘要不被打断，压缩结束后由 worker 改写为停止意图，再停止本轮
+     */
+    static final String STOP_VALUE_COMPACTING_STOP_SUFFIX = ":stop";
+    /**
+     * 停止意图键写入时，与压缩阶段标记竞争的最大重试次数
+     */
+    private static final int STOP_VALUE_SET_MAX_ATTEMPTS = 3;
+    /**
+     * 停止标记的“比较并替换 + 过期时间”脚本：KEYS[1] 停止标记，ARGV 依次是期望值、新值、过期毫秒数
+     */
+    private static final String STOP_VALUE_COMPARE_AND_SET_SCRIPT = "if redis.call('get', KEYS[1]) == ARGV[1] then "
+            + "redis.call('set', KEYS[1], ARGV[2], 'PX', ARGV[3]) return 1 end return 0";
+
+    /**
+     * 上下文压缩事件的状态：开始
+     */
+    static final String COMPACTION_STATUS_STARTED = "started";
+    /**
+     * 上下文压缩事件的状态：结束，不论摘要成功还是失败
+     */
+    static final String COMPACTION_STATUS_FINISHED = "finished";
 
     /**
      * 结果流丢失时的错误提示
@@ -205,6 +242,11 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
      * 生成失败的提示；不拼接原始异常
      */
     static final String FAILED_NOTICE = "本条回复生成失败";
+
+    /**
+     * 上下文过长的提示：本轮的固定内容或历史超出实际模型的输入预算，或供应商明确以输入超窗拒绝
+     */
+    static final String CONTEXT_TOO_LONG_MESSAGE = "上下文过长，本轮无法继续，请缩短输入或新开会话";
 
     /**
      * SSE 转发异常的提示；只是连接异常，后台生成不受影响，可刷新后续传
@@ -253,6 +295,8 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     private AiRequestLogService requestLogService;
     @Resource
     private AiMemoryTool memoryTool;
+    @Resource
+    private AiSessionCompactor sessionCompactor;
 
     /**
      * 工具提供方：Skills、MCP、知识库、联网等，按 Spring 注入顺序装配
@@ -487,24 +531,89 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     // ==================== 停止 ====================
 
     /**
-     * 停止会话中生成中的助手消息
+     * 停止会话中生成中的助手消息：用户主动停止
      *
-     * 按助手消息写入停止意图并广播，覆盖其他节点执行中、排队中的任务
+     * 正在压缩上下文时不打断摘要：停止请求照常受理并记录，压缩结束后再停止本轮
      *
      * @param sessionId 会话编号
      */
     public void cancel(Long sessionId) {
+        cancel(sessionId, true);
+    }
+
+    /**
+     * 停止会话中生成中的助手消息
+     *
+     * 按助手消息写入停止意图并广播，覆盖其他节点执行中、排队中的任务
+     *
+     * @param sessionId  会话编号
+     * @param deferrable 正在压缩上下文时，是否把停止记录下来、等压缩结束后再生效。
+     *                   用户主动停止传 true；删除会话传 false：压缩中直接拒绝，避免会话已删、后台还在继续执行
+     */
+    public void cancel(Long sessionId, boolean deferrable) {
         // 1. 按请求时刻定位生成中的助手消息；之后发送的新一轮不受影响
         List<Long> messageIds = sessionMessageService.getGeneratingAssistantMessageIdList(sessionId);
         Duration ttl = Duration.ofSeconds(aiProperties.getSession().getStream().getTtlSeconds());
         for (Long messageId : messageIds) {
             // 2.1 写入停止意图：worker 执行前、执行中都会检查，与结果流的过期时间一致
-            getStopBucket(messageId).set("1", ttl);
-            // 2.2 广播停止通知，执行节点即时中断
-            getStopTopic().publish(String.valueOf(messageId));
-            // 2.3 没有 worker 执行时（排队中，或 worker 已退出），直接收尾
+            // 2.2 广播停止通知，执行节点即时中断。记在压缩阶段标记上的停止不广播：摘要不被打断，由 worker 在压缩结束后处理
+            if (requestStop(messageId, ttl, deferrable)) {
+                getStopTopic().publish(String.valueOf(messageId));
+            }
+            // 2.3 没有 worker 执行时（排队中，或 worker 已退出、只留下还没过期的压缩阶段标记），直接收尾
             cancelQueuedTask(messageId);
         }
+    }
+
+    /**
+     * 写入停止意图：停止意图必须落到 Redis，不能只依赖广播
+     *
+     * 只用 NX 写入，不覆盖已有取值。写入失败时按键的当前取值处理：
+     * 1. 已是停止意图：完成
+     * 2. 是压缩阶段标记：允许延后时，用 CAS 给标记追加停止后缀，摘要不被打断，由 worker 在压缩结束后改写为停止意图；
+     *    不允许延后时明确拒绝
+     * 3. 读取为空、或 CAS 失败：标记刚被释放、过期或改写，重试
+     * 重试用尽仍未写入时拒绝、由用户稍后重试：直接写入会覆盖 worker 刚写入的压缩阶段标记，停止意图没有落地时也不能广播
+     *
+     * @return true 停止意图已写入，可以广播；false 停止已记在压缩阶段标记上，等压缩结束后生效
+     */
+    private boolean requestStop(Long messageId, Duration ttl, boolean deferrable) {
+        RBucket<String> stopBucket = getStopBucket(messageId);
+        for (int i = 0; i < STOP_VALUE_SET_MAX_ATTEMPTS; i++) {
+            // 1. 键不存在：NX 写入停止意图
+            if (stopBucket.setIfAbsent(STOP_VALUE_REQUESTED, ttl)) {
+                return true;
+            }
+            // 2. 键已存在：按当前取值处理
+            String value = stopBucket.get();
+            // 2.1 已是停止意图（重复停止）：完成
+            if (STOP_VALUE_REQUESTED.equals(value)) {
+                return true;
+            }
+            // 2.2 读取为空或是其它取值：键刚被释放、过期，重试写入
+            if (!StrUtil.startWith(value, STOP_VALUE_COMPACTING_PREFIX)) {
+                continue;
+            }
+            // 3. 是压缩阶段标记：不允许延后（删除会话）时拒绝
+            if (!deferrable) {
+                throw ServiceExceptionUtil.exception(SESSION_MESSAGE_COMPACTING);
+            }
+            // 3.1 标记上已经记了停止（压缩期间重复停止）：不再改写
+            if (value.endsWith(STOP_VALUE_COMPACTING_STOP_SUFFIX)) {
+                return false;
+            }
+            // 3.2 给标记追加停止后缀；CAS 失败说明标记刚被释放或改写，重试。
+            // 改写与过期时间在同一条原子命令里：不会出现“已受理但没有过期时间”的中间状态，worker 异常退出后标记仍会自动释放。
+            // 已受理的停止用停止意图的过期时间（不短于压缩阶段的）：压缩除了摘要调用还有行锁等待与提交，
+            // 标记不能在压缩结束前过期，否则已受理的停止会丢失
+            Duration phaseTtl = getCompactionPhaseTtl();
+            if (compareAndSetStopValue(messageId, value, value + STOP_VALUE_COMPACTING_STOP_SUFFIX,
+                    ttl.compareTo(phaseTtl) > 0 ? ttl : phaseTtl)) {
+                return false;
+            }
+        }
+        // 4. 重试用尽仍未写入：拒绝，由用户稍后重试
+        throw ServiceExceptionUtil.exception(SESSION_MESSAGE_COMPACTING);
     }
 
     /**
@@ -513,18 +622,22 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
      * 任务记录仍在队列中，之后由 worker 按「已回填」补齐终态并确认，不再调用模型
      */
     private void cancelQueuedTask(Long messageId) {
+        // 1. 抢执行锁：抢不到说明有 worker 正在生成，由它收到停止后自己收尾
         RLock lock = redissonClient.getLock(String.format(RedisKeyConstants.SESSION_TASK_LOCK, messageId));
         if (!lock.tryLock()) {
             return;
         }
         try {
+            // 2. 消息已不在生成中（已被其他执行方收尾）：不处理
             AiSessionMessageDO message = sessionMessageService.getSessionMessage(messageId);
             if (message == null || !AiSessionMessageStatusEnum.isGenerating(message.getStatus())) {
                 return;
             }
+            // 3. 保留结果流里已有的内容，回填为已停止；回填成功后再发 done，前端收到 done 时能读到完整消息
             Integer status = AiSessionMessageStatusEnum.STOPPED.getStatus();
-            saveAssistantMessage(messageId, message.getSessionId(), readPartialResult(messageId), null, status);
-            appendDone(messageId, status);
+            if (saveAssistantMessage(messageId, message.getSessionId(), readPartialResult(messageId), null, status)) {
+                appendDone(messageId, status);
+            }
         } finally {
             if (lock.isHeldByCurrentThread()) {
                 lock.unlock();
@@ -613,7 +726,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     private void checkStopRequests() {
         runContexts.keySet().forEach(messageId -> {
             try {
-                if (getStopBucket(messageId).isExists()) {
+                if (isStopRequested(messageId)) {
                     cancelRunContext(messageId);
                 }
             } catch (Exception e) {
@@ -779,7 +892,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         try {
             // 4.1 节点已停机，或排队期间已被停止时，不再调用模型
             context.checkActive();
-            if (getStopBucket(messageId).isExists()) {
+            if (isStopRequested(messageId)) {
                 context.cancel(TERMINATED_NOTICE);
             }
             context.checkActive();
@@ -787,7 +900,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
             checkTaskLock(lock, workerThreadId);
             appendResult(messageId, AiSessionStreamEventEnum.PING.getEvent(), EMPTY_DATA);
             generate(context, buffer, result, messageId, agentId, sessionId, content, webSearch,
-                    attachmentUrls, reasoningLevel);
+                    attachmentUrls, reasoningLevel, lock, workerThreadId);
         } catch (Exception e) {
             failure = e;
         } finally {
@@ -813,7 +926,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
             }
             log.warn("[executeTask][助手消息({}) 生成失败]", messageId, failure);
             status = AiSessionMessageStatusEnum.FAILED.getStatus();
-            errorNotice = FAILED_NOTICE;
+            errorNotice = failure instanceof ContextTooLongException ? CONTEXT_TOO_LONG_MESSAGE : FAILED_NOTICE;
         } else {
             // 5.3 成功：回填完整结果
             status = AiSessionMessageStatusEnum.SUCCESS.getStatus();
@@ -835,7 +948,8 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     /**
      * 助手消息的统一收尾：先回填终态，再下发 error（可选）、done；生成结束、停止、失败、中断接管都经由这里
      *
-     * 每次写入前校验执行权，失去执行权的旧持有者不再改动消息或结果流；回填先于 done，保证前端收到 done 后能读到完整消息
+     * 每次写入前校验执行权，失去执行权的旧持有者不再改动消息或结果流；回填先于 done，保证前端收到 done 后能读到完整消息。
+     * 回填只在消息仍为生成中时生效：已被其他执行方写入终态时不覆盖，只按库里的终态补齐缺失的 error、done
      *
      * @param buffer      内容分块缓冲
      * @param result      生成结果；没有调用模型（中断接管）时为空
@@ -844,12 +958,22 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
      */
     private void finishMessage(Long messageId, Long sessionId, AiSessionMessagePartBuffer buffer, GenerateResult result,
                                Integer status, String errorNotice, RLock lock, long ownerThreadId) {
+        // 1. 回填终态：只在消息仍为生成中时生效
         checkTaskLock(lock, ownerThreadId);
-        saveAssistantMessage(messageId, sessionId, buffer, result, status);
+        if (!saveAssistantMessage(messageId, sessionId, buffer, result, status)) {
+            // 已被其他执行方写入终态：不覆盖，按库里的终态补齐缺失的 error、done
+            AiSessionMessageDO current = sessionMessageService.getSessionMessage(messageId);
+            if (current != null) {
+                completeTaskResult(current, lock, ownerThreadId);
+            }
+            return;
+        }
+        // 2. 下发 error：有错误提示时才发
         if (errorNotice != null) {
             checkTaskLock(lock, ownerThreadId);
             appendError(messageId, errorNotice);
         }
+        // 3. 下发 done：排在回填之后
         checkTaskLock(lock, ownerThreadId);
         appendDone(messageId, status);
     }
@@ -908,7 +1032,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     // ==================== 生成编排 ====================
 
     /**
-     * 执行一次生成：校验 Agent 与模型 → 装配历史、长期记忆、工具 → 流式会话 → 记录用量与请求日志
+     * 执行一次生成：校验 Agent 与模型 → 装配长期记忆、工具 → 读取上下文视图（需要时压缩） → 流式会话 → 记录用量与请求日志
      *
      * @param context   运行上下文
      * @param buffer    内容分块缓冲
@@ -920,10 +1044,12 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
      * @param webSearch 本轮是否提供联网搜索
      * @param attachmentUrls 本轮附件地址数组
      * @param reasoningLevel 本轮思考档位
+     * @param lock           执行锁
+     * @param workerThreadId worker 线程编号，用于校验执行锁归属
      */
     private void generate(RunContext context, AiSessionMessagePartBuffer buffer, GenerateResult result,
                           Long messageId, Long agentId, Long sessionId, String content, boolean webSearch,
-                          List<String> attachmentUrls, String reasoningLevel) {
+                          List<String> attachmentUrls, String reasoningLevel, RLock lock, long workerThreadId) {
         // 1.1 生成可能发生在其他节点，重新校验会话存在、Agent 对会话用户仍可用（开启，且公开或本人创建）
         AiSessionDO session = sessionService.getSession(sessionId);
         if (session == null) {
@@ -967,36 +1093,143 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         toolCallbacks = AiToolCallbackRecorder.wrap(toolCallbacks, buffer, toolContext,
                 aiProperties.getSession().getTool().getMaxCallsPerReply(), toolContext.getToolTitles());
 
-        // 4. 消息：系统指令 + 按 Token 预算截取的历史 + 当前提问
-        List<Message> messages = new ArrayList<>();
-        messages.add(new SystemMessage(systemPromptBuilder.toString()));
-        messages.addAll(buildHistoryMessages(sessionId, messageId));
-        messages.add(buildUserMessage(content, attachmentUrls, model));
+        // 4.1 当前提问：先于上下文视图构建，它和系统指令、工具定义一起占用模型的输入上限
+        SystemMessage systemMessage = new SystemMessage(systemPromptBuilder.toString());
+        UserMessage userMessage = buildUserMessage(content, attachmentUrls, model);
         UserMessage attachmentMessage = buildAttachmentUserMessage(attachmentUrls, model);
-        if (attachmentMessage != null) {
-            messages.add(attachmentMessage);
+        // 4.2 上下文视图：最新摘要 + 覆盖边界之后的原文。主动压缩在首个对话请求之前，达到阈值才尝试；
+        // 同一轮合计最多发起一次摘要调用，由运行上下文记录：没有真正发起调用的不算（没有进入压缩阶段、调用前的准备失败），之后仍可补救
+        AiPlatformEnum platform = AiPlatformEnum.validatePlatform(model.getPlatform());
+        boolean compactionEnabled = Boolean.TRUE.equals(aiProperties.getSession().getCompaction().getEnabled());
+        // 本轮的输出预留：对话请求的最大 Token 数。上下文窗口是输入、输出共用的，输入预算要把它扣掉
+        Integer maxTokens = resolveMaxTokens(agent, model);
+        AiSessionCompactor.View view = sessionCompactor.loadView(sessionId, messageId, model, maxTokens,
+                getPromptOverheadChars(systemMessage, userMessage, attachmentMessage, toolCallbacks));
+        // 本轮的固定占用已经超过模型的输入上限：没有历史也发不出去，不调用摘要与对话模型，直接以“上下文过长”结束
+        if (sessionCompactor.isPromptTooLong(view)) {
+            throw new ContextTooLongException(null);
+        }
+        if (compactionEnabled && sessionCompactor.isCompactionRequired(view)) {
+            AiSessionCompactor.Plan plan = sessionCompactor.plan(view);
+            if (plan != null) {
+                view = ObjUtil.defaultIfNull(compact(context, lock, workerThreadId, messageId, session, agent, model,
+                        view, plan, AiSessionCompactionTriggerEnum.AUTO), view);
+            }
+        }
+        // 不丢弃旧轮：视图超出实际模型的输入预算时，本轮以“上下文过长”结束
+        if (sessionCompactor.isContextTooLong(view)) {
+            throw new ContextTooLongException(null);
         }
 
-        // 5. 构建 Prompt：思考参数与模型客户端是同一份；供应商请求 Header 的 {session} 占位符替换为会话编号
+        // 5. 模型参数：思考参数与模型客户端是同一份；供应商请求 Header 的 {session} 占位符替换为会话编号
         Map<String, Object> reasoningOptions = resolveReasoningOptions(model, reasoningLevel);
         ChatModel chatModel = modelService.getChatModel(model.getId(), reasoningOptions, sessionId);
         Map<String, Object> toolContextMap = new HashMap<>();
         toolContextMap.put(AiToolContext.TOOL_CONTEXT_KEY, toolContext);
         toolContextMap.put(AiChatUtils.TOOL_CONTEXT_TENANT_ID, toolContext.getTenantId());
-        ChatOptions chatOptions = AiChatUtils.buildChatOptions(AiPlatformEnum.validatePlatform(model.getPlatform()),
+        ChatOptions chatOptions = AiChatUtils.buildChatOptions(platform,
                 model.getModel(), ObjUtil.defaultIfNull(agent.getTemperature(), model.getTemperature()),
-                ObjUtil.defaultIfNull(agent.getMaxTokens(), model.getMaxTokens()),
+                maxTokens,
                 toolCallbacks, CollUtil.isNotEmpty(toolCallbacks) ? toolContextMap : null,
-                CollUtil.anyMatch(messages, message -> message instanceof UserMessage userMessage
-                        && CollUtil.isNotEmpty(userMessage.getMedia())), reasoningOptions);
-        Prompt prompt = new Prompt(messages, chatOptions);
+                CollUtil.isNotEmpty(userMessage.getMedia()), reasoningOptions);
 
-        // 6. 流式会话：一次生成写一行请求日志，biz_id 指向助手消息，并记录 Agent 与会话维度。
-        // 用量、响应元数据由 Advisor 在 ChatClient 内按每一轮原生模型调用采集；这里拿到的 chunk 已被工具调用改写为累计用量，只用于正文
+        // 6. 流式会话。首个对话请求被供应商明确拒为输入超窗时，补救压缩一次，并在同一占位上重发一次
+        try {
+            streamChat(context, buffer, result, messageId, agentId, session, model, chatModel,
+                    buildPrompt(systemMessage, view, userMessage, attachmentMessage, chatOptions));
+        } catch (RuntimeException e) {
+            // 6.1 只按平台的精确错误码识别，不根据状态码、错误文案或 finish_reason 推断
+            if (context.isStopped() || !AiChatUtils.isContextLengthExceeded(platform, e)) {
+                throw e;
+            }
+            // 6.2 补救条件：还没有正文、思考增量，也没有执行过工具；开关开启；本轮还没用过摘要机会；有可压缩的完整前缀
+            AiSessionCompactor.Plan plan = compactionEnabled && !context.isSummaryAttempted() && CollUtil.isEmpty(buffer.getParts())
+                    ? sessionCompactor.plan(view) : null;
+            AiSessionCompactor.View compactedView = plan != null ? compact(context, lock, workerThreadId, messageId,
+                    session, agent, model, view, plan, AiSessionCompactionTriggerEnum.REACTIVE) : null;
+            // 6.3 没有补救，或视图没有缩短：以“上下文过长”结束，不重发
+            if (compactedView == null || compactedView.getTokens() >= view.getTokens()
+                    || sessionCompactor.isContextTooLong(compactedView)) {
+                throw new ContextTooLongException(e);
+            }
+            // 6.4 复用同一占位、模型与供应商，重发一次，不再压缩；
+            // 仍被明确拒为输入超窗时以“上下文过长”结束，其他错误按原失败收尾
+            log.info("[generate][助手消息({}) 首个请求被拒为输入超窗，已补救压缩并重发]", messageId);
+            try {
+                streamChat(context, buffer, result, messageId, agentId, session, model, chatModel,
+                        buildPrompt(systemMessage, compactedView, userMessage, attachmentMessage, chatOptions));
+            } catch (RuntimeException retryException) {
+                if (!context.isStopped() && AiChatUtils.isContextLengthExceeded(platform, retryException)) {
+                    throw new ContextTooLongException(retryException);
+                }
+                throw retryException;
+            }
+        }
+
+        // 7. 下发用量与实际模型
+        context.checkActive();
+        appendResult(messageId, AiSessionStreamEventEnum.USAGE.getEvent(), JsonUtils.toJsonString(result.toUsage()));
+    }
+
+    /**
+     * 本轮回复的最大 Token 数：Agent 配置优先，但不超过本轮实际模型的输出上限（会话改选模型后，Agent 的配置可能比新模型的上限大）
+     */
+    private static Integer resolveMaxTokens(AiAgentDO agent, AiModelDO model) {
+        // 历史数据里模型的上限可能是 0：按没有配置处理，不拿它覆盖 Agent 的配置
+        Integer modelMaxOutputTokens = model.getMaxOutputTokens() != null && model.getMaxOutputTokens() > 0
+                ? model.getMaxOutputTokens() : null;
+        if (agent.getMaxTokens() == null || modelMaxOutputTokens == null) {
+            return ObjUtil.defaultIfNull(agent.getMaxTokens(), modelMaxOutputTokens);
+        }
+        return Math.min(agent.getMaxTokens(), modelMaxOutputTokens);
+    }
+
+    /**
+     * 本轮固定占用模型输入的字符数：系统指令、当前提问、附件正文、工具定义；图片等媒体无法按字符估算，不计入
+     */
+    private static long getPromptOverheadChars(SystemMessage systemMessage, UserMessage userMessage, UserMessage attachmentMessage,
+                                               List<ToolCallback> toolCallbacks) {
+        // 1. 系统指令、当前提问
+        long chars = StrUtil.length(systemMessage.getText()) + StrUtil.length(userMessage.getText());
+        // 2. 附件正文：没有附件时为空
+        if (attachmentMessage != null) {
+            chars += StrUtil.length(attachmentMessage.getText());
+        }
+        // 3. 工具定义：名称、描述、入参结构都会随请求发给模型
+        for (ToolCallback toolCallback : toolCallbacks) {
+            ToolDefinition definition = toolCallback.getToolDefinition();
+            chars += StrUtil.length(definition.name()) + StrUtil.length(definition.description())
+                    + StrUtil.length(definition.inputSchema());
+        }
+        return chars;
+    }
+
+    /**
+     * 构建 Prompt：系统指令 + 上下文视图（摘要、原文） + 当前提问（只加一次） + 附件
+     */
+    private Prompt buildPrompt(SystemMessage systemMessage, AiSessionCompactor.View view, UserMessage userMessage,
+                               UserMessage attachmentMessage, ChatOptions chatOptions) {
+        List<Message> messages = new ArrayList<>();
+        messages.add(systemMessage);
+        messages.addAll(sessionCompactor.buildHistoryMessages(view));
+        messages.add(userMessage);
+        if (attachmentMessage != null) {
+            messages.add(attachmentMessage);
+        }
+        return new Prompt(messages, chatOptions);
+    }
+
+    /**
+     * 流式会话一次：每次对话请求写一行请求日志，biz_id 指向助手消息，并记录 Agent 与会话维度；助手消息记录最近一次的请求编号。
+     * 用量、响应元数据由 Advisor 在 ChatClient 内按每一轮原生模型调用采集；这里拿到的 chunk 已被工具调用改写为累计用量，只用于正文
+     */
+    private void streamChat(RunContext context, AiSessionMessagePartBuffer buffer, GenerateResult result,
+                            Long messageId, Long agentId, AiSessionDO session, AiModelDO model,
+                            ChatModel chatModel, Prompt prompt) {
         String requestId = IdUtil.fastSimpleUUID();
         result.setRequestId(requestId);
         AiRequestLogCreateReqDTO requestLog = requestLogService.buildCreateReqDTO(requestId, session.getUserId(),
-                AiRequestLogBizTypeEnum.CHAT, messageId, model).setAgentId(agentId).setSessionId(sessionId);
+                AiRequestLogBizTypeEnum.CHAT, messageId, model).setAgentId(agentId).setSessionId(session.getId());
         AiRequestLogAdvisor requestLogAdvisor = new AiRequestLogAdvisor(requestLogService, requestLog);
         AiRequestLogStatusEnum logStatus = AiRequestLogStatusEnum.FAIL;
         Throwable logError = null;
@@ -1029,58 +1262,189 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
                     .setTotalTokens(requestLog.getTotalTokens());
             createRequestLogAsync(requestLog, logStatus, logError);
         }
+    }
 
-        // 7. 下发用量与实际模型
+    // ==================== 上下文压缩 ====================
+
+    /**
+     * 同步压缩上下文：进入压缩阶段 → started → 生成摘要并落库 → 离开压缩阶段 → finished
+     *
+     * 1. 压缩阶段与停止意图共用一个键、先到先得：停止意图先到时不压缩，按已停止收尾；进入之后收到的用户停止不打断摘要，
+     *    记在压缩阶段标记上，压缩结束后先发 finished、再按已停止收尾，不再发起对话请求。
+     *    没有写入自己的压缩阶段标记时（键上是其他执行方残留的标记，或多次竞争都没有写入）不压缩：不发 started、不生成摘要
+     * 2. 没有压缩、摘要失败（含超时、落库校验不过）时不落摘要，由调用方按原视图继续或以“上下文过长”结束
+     * 3. started 写入失败时按结果流写入失败处理：直接抛出，不调用摘要模型，也不发 finished。
+     *    发出过 started 的，正常收尾时都会发一次 finished；只有摘要成功落库时才带摘要消息编号。
+     *    节点停机、执行权失效这类强制中断不保证 finished 能发出，沿用现有的回合终态处理
+     * 4. 释放压缩阶段标记与写入 finished 在同一把运行上下文锁内：压缩期间记录的停止、标记释放后才写入的停止，
+     *    都要等 finished 写入之后才生效，不会吞掉 finished；之后照常按已停止收尾
+     * 5. 真正发起摘要模型调用才算用掉本轮的摘要机会：没有进入压缩阶段，或调用之前的准备就失败时，本轮仍可以再尝试一次
+     *
+     * @param view    压缩前的上下文视图
+     * @param plan    覆盖范围
+     * @param trigger 触发方式
+     * @return 压缩后的上下文视图；没有落下摘要时返回 null
+     */
+    private AiSessionCompactor.View compact(RunContext context, RLock lock, long workerThreadId, Long messageId,
+                                            AiSessionDO session, AiAgentDO agent, AiModelDO model,
+                                            AiSessionCompactor.View view, AiSessionCompactor.Plan plan,
+                                            AiSessionCompactionTriggerEnum trigger) {
+        // 1. 进入压缩阶段：停止意图先到时不压缩；没有写入自己的标记时也不压缩
+        Runnable executionChecker = () -> {
+            synchronized (context) {
+                context.checkActive();
+                checkTaskLock(lock, workerThreadId);
+            }
+        };
+        executionChecker.run();
+        RBucket<String> stopBucket = getStopBucket(messageId);
+        String phaseValue = enterCompactionPhase(context, messageId, stopBucket);
+        if (phaseValue == null) {
+            log.warn("[compact][助手消息({}) 未能进入压缩阶段，本次不压缩]", messageId);
+            return null;
+        }
+
+        AiSessionMessageDO summary = null;
+        boolean released = false;
+        try {
+            // 2. started：写入失败时直接抛出，不调用摘要模型、不发 finished
+            appendCompaction(context, lock, workerThreadId, messageId, COMPACTION_STATUS_STARTED, null);
+
+            // 3. 生成摘要并落库：调用模型前、落库前都会校验执行权，失去执行权的旧 worker 不落摘要。
+            // 真正发起摘要模型调用时才记为用掉本轮的摘要机会；之前的准备（例如取模型客户端）失败时不算，本轮仍可补救
+            try {
+                summary = sessionCompactor.compact(session, agent, model, messageId, view, plan, trigger, executionChecker,
+                        context::markSummaryAttempted);
+            } catch (CancellationException e) {
+                throw e;
+            } catch (Exception e) {
+                log.warn("[compact][助手消息({}) 上下文压缩失败，本次不落摘要]", messageId, e);
+            }
+
+            // 4. 离开压缩阶段并写入 finished：两步在同一把运行上下文锁内，停止的取消排在 finished 之后。
+            // finished 在摘要成功落库时带摘要消息编号；正文从消息列表读取，不走结果流。
+            // 压缩期间收到过用户的停止：finished 写入之后再取消本轮。
+            // 离开压缩阶段失败（Redis 异常）时无法确认有没有收到停止：直接抛出，本轮按失败收尾，不再发起对话请求
+            synchronized (context) {
+                boolean stopRequested = exitCompactionPhase(messageId, stopBucket, phaseValue);
+                released = true;
+                appendCompaction(context, lock, workerThreadId, messageId, COMPACTION_STATUS_FINISHED,
+                        summary != null ? summary.getId() : null);
+                if (stopRequested) {
+                    context.cancel(TERMINATED_NOTICE);
+                }
+            }
+        } finally {
+            // 异常退出（started 写入失败、强制中断、离开压缩阶段失败）时再尝试释放一次标记，失败则等待过期
+            if (!released) {
+                try {
+                    exitCompactionPhase(messageId, stopBucket, phaseValue);
+                } catch (Exception e) {
+                    log.warn("[compact][助手消息({}) 压缩阶段标记释放失败，等待过期]", messageId, e);
+                }
+            }
+        }
+        // 5. 压缩期间、或标记刚释放时收到的停止在这里生效：不再读取视图，也不发起对话请求。
+        // 标记释放后才写入的停止意图，广播可能还没送达：这里直接读一次停止意图键
+        if (isStopRequested(messageId)) {
+            context.cancel(TERMINATED_NOTICE);
+        }
         context.checkActive();
-        appendResult(messageId, AiSessionStreamEventEnum.USAGE.getEvent(), JsonUtils.toJsonString(result.toUsage()));
+        return summary != null ? sessionCompactor.reloadView(view) : null;
     }
 
     /**
-     * 历史消息：按编号倒序取最近若干条，再按 Token 预算从最早的整轮开始丢弃
+     * 离开压缩阶段：只处理自己写入的标记
      *
-     * 1. 跳过未完成的助手占位（如异常残留），避免把半截回复带入上下文
-     * 2. 只回放正文分块，思考、工具过程不进入上下文
-     * 3. 移除末尾的当前提问（本轮刚落库），由调用方另行追加
+     * 1. 标记没有被改动：释放
+     * 2. 标记被追加了停止后缀（压缩期间收到用户的停止）：改写为停止意图，过期时间与普通的停止意图一致；
+     *    改写与过期时间在同一条原子命令里
+     *
+     * 3. 两种取值都不是（标记已过期或被改动）：已是普通的停止意图时按停止处理；
+     *    否则无法确认压缩期间有没有收到停止，抛出异常，本轮按失败收尾
+     *
+     * Redis 异常时原样抛出：调用方无法确认有没有收到停止，不能当作没有收到而继续
+     *
+     * @return 压缩期间是否收到了用户的停止
      */
-    @SuppressWarnings("SequencedCollectionMethodCanBeUsed")
-    private List<Message> buildHistoryMessages(Long sessionId, Long messageId) {
-        // 1. 取最近的消息，升序还原为会话顺序
-        YudaoAiProperties.Session.History history = aiProperties.getSession().getHistory();
-        List<AiSessionMessageDO> recentMessages = new ArrayList<>(sessionMessageService.getSessionMessageListBySessionIdAndIdLessThan(
-                sessionId, messageId, history.getMaxMessages()));
-        recentMessages.sort(Comparator.comparing(AiSessionMessageDO::getId));
-        recentMessages.removeIf(message -> AiSessionMessageRoleEnum.isAssistant(message.getRole())
-                && AiSessionMessageStatusEnum.isGenerating(message.getStatus()));
-        AiSessionMessageDO lastMessage = CollUtil.getLast(recentMessages);
-        if (lastMessage != null && AiSessionMessageRoleEnum.isUser(lastMessage.getRole())) {
-            recentMessages.remove(recentMessages.size() - 1);
+    private boolean exitCompactionPhase(Long messageId, RBucket<String> stopBucket, String phaseValue) {
+        if (stopBucket.compareAndSet(phaseValue, null)) {
+            return false;
         }
+        if (compareAndSetStopValue(messageId, phaseValue + STOP_VALUE_COMPACTING_STOP_SUFFIX, STOP_VALUE_REQUESTED,
+                Duration.ofSeconds(aiProperties.getSession().getStream().getTtlSeconds()))) {
+            return true;
+        }
+        if (STOP_VALUE_REQUESTED.equals(stopBucket.get())) {
+            return true;
+        }
+        throw new IllegalStateException("压缩阶段标记已丢失，无法确认是否收到停止");
+    }
 
-        // 2. 按 Token 预算倒序累计，超出后丢弃更早的消息；再从开头丢弃到第一条用户消息，保证整轮
-        long budget = (long) history.getMaxTokens() * CHARS_PER_TOKEN;
-        int start = recentMessages.size();
-        for (int i = recentMessages.size() - 1; i >= 0; i--) {
-            budget -= AiSessionUtils.getText(recentMessages.get(i).getParts()).length();
-            if (budget < 0) {
-                break;
-            }
-            start = i;
-        }
-        while (start < recentMessages.size() && !AiSessionMessageRoleEnum.isUser(recentMessages.get(start).getRole())) {
-            start++;
-        }
+    /**
+     * 停止标记的“比较并替换 + 过期时间”：一条 Lua 原子执行，不会出现改写成功但没有过期时间的中间状态
+     *
+     * 不用 {@code RBucket#compareAndSet(CompareAndSetArgs)}：Redisson 4.8.0 的该实现按未映射的名字操作键，
+     * 配置了 NameMapper（键前缀）时比较的不是同一个键、恒返回 false；RScript 会对 keys 做映射
+     */
+    private boolean compareAndSetStopValue(Long messageId, String expected, String value, Duration ttl) {
+        Boolean updated = redissonClient.getScript(StringCodec.INSTANCE).eval(RScript.Mode.READ_WRITE,
+                STOP_VALUE_COMPARE_AND_SET_SCRIPT, RScript.ReturnType.BOOLEAN,
+                List.of(String.format(RedisKeyConstants.SESSION_STOP, messageId)), expected, value, String.valueOf(ttl.toMillis()));
+        return Boolean.TRUE.equals(updated);
+    }
 
-        // 3. 转换为模型消息
-        List<Message> messages = new ArrayList<>();
-        for (AiSessionMessageDO message : recentMessages.subList(start, recentMessages.size())) {
-            String text = AiSessionUtils.getText(message.getParts());
-            if (AiSessionMessageRoleEnum.isUser(message.getRole())) {
-                messages.add(new UserMessage(text));
-            } else if (StrUtil.isNotEmpty(text)) {
-                messages.add(new AssistantMessage(text));
+    /**
+     * 压缩阶段标记的过期时间：摘要调用超时 + 缓冲，worker 异常退出后自动释放
+     */
+    private Duration getCompactionPhaseTtl() {
+        return Duration.ofMillis(aiProperties.getSession().getCompaction().getTimeoutMs() + COMPACTION_PHASE_BUFFER_MILLIS);
+    }
+
+    /**
+     * 进入压缩阶段：写入本次压缩的唯一标记
+     *
+     * 只用 NX 写入，写入成功才算进入。写入失败时按键的当前取值处理：停止意图先到则不压缩，按已停止收尾；
+     * 读取为空说明刚被释放或过期，重试写入；是其他执行方残留的标记时不抢占，由它自己释放或过期
+     *
+     * @return 本次压缩的标记取值，退出时只按它释放；没有写入（其他执行方的标记仍在，或重试用尽）时返回 null，本次不压缩
+     */
+    private String enterCompactionPhase(RunContext context, Long messageId, RBucket<String> stopBucket) {
+        String phaseValue = STOP_VALUE_COMPACTING_PREFIX + IdUtil.fastSimpleUUID();
+        Duration phaseTtl = getCompactionPhaseTtl();
+        for (int i = 0; i < STOP_VALUE_SET_MAX_ATTEMPTS; i++) {
+            if (stopBucket.setIfAbsent(phaseValue, phaseTtl)) {
+                return phaseValue;
+            }
+            String value = stopBucket.get();
+            if (STOP_VALUE_REQUESTED.equals(value)) {
+                context.cancel(TERMINATED_NOTICE);
+                context.checkActive();
+            }
+            if (value != null) {
+                return null;
             }
         }
-        return messages;
+        return null;
+    }
+
+    /**
+     * 追加上下文压缩事件：写入前校验生成仍在进行、执行权仍属于原 worker
+     *
+     * @param summaryMessageId 摘要消息编号，只在摘要成功落库的 finished 事件中有值
+     */
+    private void appendCompaction(RunContext context, RLock lock, long workerThreadId, Long messageId,
+                                  String status, Long summaryMessageId) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("status", status);
+        if (summaryMessageId != null) {
+            data.put("summaryMessageId", String.valueOf(summaryMessageId));
+        }
+        synchronized (context) {
+            context.checkActive();
+            checkTaskLock(lock, workerThreadId);
+            appendResult(messageId, AiSessionStreamEventEnum.COMPACTION.getEvent(), JsonUtils.toJsonString(data));
+        }
     }
 
     /**
@@ -1207,8 +1571,10 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
 
     /**
      * 回填助手消息（占位记录）的内容分块、引用、模型与用量、生成状态，并刷新会话活跃时间
+     *
+     * @return 是否回填成功；消息已不在生成中（其他执行方已写入终态）时不改动，返回 false
      */
-    private void saveAssistantMessage(Long messageId, Long sessionId, AiSessionMessagePartBuffer buffer,
+    private boolean saveAssistantMessage(Long messageId, Long sessionId, AiSessionMessagePartBuffer buffer,
                                       GenerateResult result, Integer status) {
         AiSessionMessageDO updateObj = new AiSessionMessageDO().setId(messageId)
                 .setParts(buffer.getParts()).setChunkIds(buffer.getChunkIds()).setWebSearchPages(buffer.getWebPages())
@@ -1218,10 +1584,13 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
                     .setInputTokens(result.getInputTokens()).setOutputTokens(result.getOutputTokens())
                     .setTotalTokens(result.getTotalTokens());
         }
-        sessionMessageService.updateSessionMessage(updateObj);
+        if (!sessionMessageService.updateGeneratingAssistantMessage(updateObj)) {
+            return false;
+        }
         if (sessionId != null) {
             sessionService.touchSession(sessionId);
         }
+        return true;
     }
 
     // ==================== 结果流 ====================
@@ -1421,6 +1790,13 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         return redissonClient.getBucket(String.format(RedisKeyConstants.SESSION_STOP, messageId), StringCodec.INSTANCE);
     }
 
+    /**
+     * 是否已请求停止：按取值判断，压缩阶段的标记不算停止
+     */
+    private boolean isStopRequested(Long messageId) {
+        return STOP_VALUE_REQUESTED.equals(getStopBucket(messageId).get());
+    }
+
     private RTopic getStopTopic() {
         return redissonClient.getTopic(RedisKeyConstants.SESSION_STOP_TOPIC, StringCodec.INSTANCE);
     }
@@ -1468,10 +1844,23 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     }
 
     /**
+     * 上下文过长：本轮的固定内容或历史超出实际模型的输入预算，或供应商明确以输入超窗拒绝且无法补救；按 {@link #CONTEXT_TOO_LONG_MESSAGE} 提示
+     */
+    static class ContextTooLongException extends RuntimeException {
+
+        ContextTooLongException(Throwable cause) {
+            super("上下文过长", cause);
+        }
+
+    }
+
+    /**
      * 生成的运行上下文
      *
-     * 停止与结束互斥，结束后迟到的停止不再中断线程
+     * 停止与结束互斥，结束后迟到的停止不再中断线程。
+     * 只用 Lombok 生成构造方法：各字段的读写都要在同一把锁内，不用自动生成的 getter、setter
      */
+    @RequiredArgsConstructor
     static class RunContext {
 
         /**
@@ -1486,9 +1875,17 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
          * 停止提示；为空表示未停止
          */
         private String stopNotice;
+        /**
+         * 本轮是否已用掉摘要机会：发起过一次摘要调用就算，不论成败；同一轮至多一次
+         */
+        private boolean summaryAttempted;
 
-        RunContext(Thread thread) {
-            this.thread = thread;
+        synchronized void markSummaryAttempted() {
+            summaryAttempted = true;
+        }
+
+        synchronized boolean isSummaryAttempted() {
+            return summaryAttempted;
         }
 
         /**

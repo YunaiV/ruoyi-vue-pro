@@ -32,8 +32,11 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -144,14 +147,23 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCancelSessionMessageGeneration() {
-        doThrow(new IllegalStateException("redis down")).when(sessionStreamRuntime).cancel(1L);
-
-        // 单个会话取消失败不影响其他会话，也不抛出（不阻断删除）
         sessionMessageService.cancelSessionMessageGeneration(List.of(1L, 2L));
-        verify(sessionStreamRuntime).cancel(1L);
-        verify(sessionStreamRuntime).cancel(2L);
+        // 删除会话前的取消不接受延后生效
+        verify(sessionStreamRuntime).cancel(1L, false);
+        verify(sessionStreamRuntime).cancel(2L, false);
         sessionMessageService.cancelSessionMessageGeneration(List.of());
-        verify(sessionStreamRuntime, times(2)).cancel(any());
+        verify(sessionStreamRuntime, times(2)).cancel(any(), anyBoolean());
+    }
+
+    @Test
+    public void testCancelSessionMessageGeneration_failedNotSwallowed() {
+        // 正在整理上下文，停止被拒绝：原样抛出，由删除会话的调用方中止删除
+        doThrow(exception(SESSION_MESSAGE_COMPACTING)).when(sessionStreamRuntime).cancel(1L, false);
+        assertServiceException(() -> sessionMessageService.cancelSessionMessageGeneration(List.of(1L)), SESSION_MESSAGE_COMPACTING);
+
+        // 停止意图没有落地的其他失败同样不吞掉
+        doThrow(new IllegalStateException("redis down")).when(sessionStreamRuntime).cancel(2L, false);
+        assertThrows(IllegalStateException.class, () -> sessionMessageService.cancelSessionMessageGeneration(List.of(2L)));
     }
 
     @Test
@@ -471,18 +483,144 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testGetSessionMessageListBySessionIdAndIdLessThan() {
+    public void testGetNormalSessionMessageList() {
         AiSessionMessageDO message1 = insertMessage(SESSION_ID, AiSessionMessageRoleEnum.USER);
         AiSessionMessageDO message2 = insertMessage(SESSION_ID, AiSessionMessageRoleEnum.ASSISTANT);
+        insertSummary(message2.getId(), 0L, "req-1");
         AiSessionMessageDO message3 = insertMessage(SESSION_ID, AiSessionMessageRoleEnum.USER);
+        AiSessionMessageDO message4 = insertMessage(SESSION_ID, AiSessionMessageRoleEnum.ASSISTANT);
+        AiSessionMessageDO summary2 = insertSummary(message2.getId(), 0L, "req-2");
         insertMessage(SESSION_ID + 1, AiSessionMessageRoleEnum.USER);
 
-        // 编号小于指定值的最近 N 条，按编号倒序
-        List<AiSessionMessageDO> list = sessionMessageService.getSessionMessageListBySessionIdAndIdLessThan(SESSION_ID, message3.getId(), 10);
-        assertEquals(List.of(message2.getId(), message1.getId()), list.stream().map(AiSessionMessageDO::getId).toList());
-        assertEquals(List.of(message2.getId()),
-                sessionMessageService.getSessionMessageListBySessionIdAndIdLessThan(SESSION_ID, message3.getId(), 1)
-                        .stream().map(AiSessionMessageDO::getId).toList());
+        // 按编号升序完整读取：不含上界，也不含上下文摘要
+        assertEquals(List.of(message1.getId(), message2.getId(), message3.getId()), convertList(
+                sessionMessageService.getNormalSessionMessageList(SESSION_ID, 0L, message4.getId()), AiSessionMessageDO::getId));
+        // 覆盖边界之后：不含边界本身
+        assertEquals(List.of(message3.getId()), convertList(
+                sessionMessageService.getNormalSessionMessageList(SESSION_ID, message2.getId(), message4.getId()), AiSessionMessageDO::getId));
+        // 最新摘要按编号倒序取一条
+        assertEquals(summary2.getId(), sessionMessageService.getLatestCompactSummaryMessage(SESSION_ID).getId());
+        // 消息数、长期记忆归档读取、最大编号都不含摘要；会话展示的列表包含摘要
+        assertEquals(4L, sessionMessageService.getSessionMessageCountMap(List.of(SESSION_ID)).get(SESSION_ID));
+        assertEquals(List.of(message1.getId(), message2.getId(), message3.getId(), message4.getId()), convertList(
+                sessionMessageService.getSessionMessageListBySessionIdsAndStatusAndIdBetween(List.of(SESSION_ID),
+                        AiSessionMessageStatusEnum.SUCCESS.getStatus(), 0L, null, 10), AiSessionMessageDO::getId));
+        assertEquals(message4.getId(), sessionMessageService.getMaxSessionMessageId(List.of(SESSION_ID),
+                AiSessionMessageStatusEnum.SUCCESS.getStatus()));
+        assertEquals(6, sessionMessageService.getSessionMessageListBySessionId(SESSION_ID).size());
+    }
+
+    @Test
+    public void testCreateCompactSummaryMessage() {
+        when(sessionService.lockSession(SESSION_ID)).thenReturn(true);
+        AiSessionMessageDO question = insertMessage(SESSION_ID, AiSessionMessageRoleEnum.USER);
+        AiSessionMessageDO answer = insertMessage(SESSION_ID, AiSessionMessageRoleEnum.ASSISTANT);
+        insertMessage(SESSION_ID, AiSessionMessageRoleEnum.USER);
+        AiSessionMessageDO assistant = new AiSessionMessageDO().setSessionId(SESSION_ID)
+                .setRole(AiSessionMessageRoleEnum.ASSISTANT.getRole()).setStatus(AiSessionMessageStatusEnum.GENERATING.getStatus());
+        sessionMessageMapper.insert(assistant);
+
+        // 1. 校验通过：追加摘要消息，编号大于本轮已落库的消息；执行权在锁定会话之后、插入之前校验一次
+        AtomicInteger checked = new AtomicInteger();
+        Runnable checker = () -> {
+            verify(sessionService, atLeastOnce()).lockSession(SESSION_ID);
+            checked.incrementAndGet();
+        };
+        AiSessionMessageDO summary = sessionMessageService.createCompactSummaryMessage(assistant.getId(),
+                buildSummary(answer.getId(), 0L, "req-1"), checker);
+        assertTrue(summary.getId() > assistant.getId());
+        assertEquals(AiSessionMessageRoleEnum.SUMMARY.getRole(), sessionMessageMapper.selectById(summary.getId()).getRole());
+        assertEquals(1, checked.get());
+        // 2. 同一请求编号：复用，不重复插入
+        assertEquals(summary.getId(), sessionMessageService.createCompactSummaryMessage(assistant.getId(),
+                buildSummary(answer.getId(), 0L, "req-1"), checker).getId());
+        // 3.1 基线已过期，已有摘要的覆盖范围不小于本次：复用已有的
+        assertEquals(summary.getId(), sessionMessageService.createCompactSummaryMessage(assistant.getId(),
+                buildSummary(question.getId(), 0L, "req-2"), checker).getId());
+        // 3.2 基线已过期，本次覆盖得更多：放弃
+        assertNull(sessionMessageService.createCompactSummaryMessage(assistant.getId(),
+                buildSummary(answer.getId() + 1, 0L, "req-3"), checker));
+        // 4. 基线一致，但覆盖边界没有前进：放弃
+        assertNull(sessionMessageService.createCompactSummaryMessage(assistant.getId(),
+                buildSummary(answer.getId(), summary.getId(), "req-4"), checker));
+        // 5. 本轮助手消息不属于该会话：放弃
+        AiSessionMessageDO other = new AiSessionMessageDO().setSessionId(SESSION_ID + 1)
+                .setRole(AiSessionMessageRoleEnum.ASSISTANT.getRole()).setStatus(AiSessionMessageStatusEnum.GENERATING.getStatus());
+        sessionMessageMapper.insert(other);
+        assertNull(sessionMessageService.createCompactSummaryMessage(other.getId(),
+                buildSummary(answer.getId() + 1, summary.getId(), "req-5"), checker));
+        // 6. 本轮助手消息已有终态：放弃
+        assertTrue(sessionMessageService.failGeneratingAssistantMessage(assistant.getId()));
+        assertNull(sessionMessageService.createCompactSummaryMessage(assistant.getId(),
+                buildSummary(answer.getId() + 1, summary.getId(), "req-6"), checker));
+
+        // 只落下一条摘要；没有走到插入的，都不需要校验执行权
+        assertEquals(1, sessionMessageMapper.selectList().stream()
+                .filter(message -> AiSessionMessageRoleEnum.isSummary(message.getRole())).count());
+        assertEquals(1, checked.get());
+    }
+
+    @Test
+    public void testCreateCompactSummaryMessage_executionLost() {
+        // 等行锁期间执行权已失效（被接管、已停止）：锁内的校验抛出异常，不落摘要
+        when(sessionService.lockSession(SESSION_ID)).thenReturn(true);
+        AiSessionMessageDO answer = insertMessage(SESSION_ID, AiSessionMessageRoleEnum.ASSISTANT);
+        AiSessionMessageDO assistant = new AiSessionMessageDO().setSessionId(SESSION_ID)
+                .setRole(AiSessionMessageRoleEnum.ASSISTANT.getRole()).setStatus(AiSessionMessageStatusEnum.GENERATING.getStatus());
+        sessionMessageMapper.insert(assistant);
+
+        assertThrows(IllegalStateException.class, () -> sessionMessageService.createCompactSummaryMessage(assistant.getId(),
+                buildSummary(answer.getId(), 0L, "req-1"), () -> {
+                    throw new IllegalStateException("生成任务执行权已失效");
+                }));
+
+        assertNull(sessionMessageService.getLatestCompactSummaryMessage(SESSION_ID));
+        assertNull(sessionMessageService.getCompactSummaryMessageByRequestId(SESSION_ID, "req-1"));
+    }
+
+    @Test
+    public void testLockByIdAndSessionIdAndStatus() {
+        // 助手消息的行锁：只匹配指定会话下仍在生成中的消息，不改任何字段
+        AiSessionMessageDO assistant = new AiSessionMessageDO().setSessionId(SESSION_ID)
+                .setRole(AiSessionMessageRoleEnum.ASSISTANT.getRole()).setStatus(AiSessionMessageStatusEnum.GENERATING.getStatus());
+        sessionMessageMapper.insert(assistant);
+        AiSessionMessageDO before = sessionMessageMapper.selectById(assistant.getId());
+        Integer generating = AiSessionMessageStatusEnum.GENERATING.getStatus();
+
+        assertEquals(1, sessionMessageMapper.updateForLockByIdAndSessionIdAndStatus(assistant.getId(), SESSION_ID, generating));
+        assertEquals(before, sessionMessageMapper.selectById(assistant.getId()));
+        // 其他会话、已有终态：匹配不到
+        assertEquals(0, sessionMessageMapper.updateForLockByIdAndSessionIdAndStatus(assistant.getId(), SESSION_ID + 1, generating));
+        assertTrue(sessionMessageService.failGeneratingAssistantMessage(assistant.getId()));
+        assertEquals(0, sessionMessageMapper.updateForLockByIdAndSessionIdAndStatus(assistant.getId(), SESSION_ID, generating));
+    }
+
+    @Test
+    public void testCreateCompactSummaryMessage_sessionDeleted() {
+        // 会话已删除：不落摘要
+        when(sessionService.lockSession(SESSION_ID)).thenReturn(false);
+        AiSessionMessageDO assistant = new AiSessionMessageDO().setSessionId(SESSION_ID)
+                .setRole(AiSessionMessageRoleEnum.ASSISTANT.getRole()).setStatus(AiSessionMessageStatusEnum.GENERATING.getStatus());
+        sessionMessageMapper.insert(assistant);
+
+        assertNull(sessionMessageService.createCompactSummaryMessage(assistant.getId(), buildSummary(1L, 0L, "req-1"),
+                () -> fail("会话已删除时不会走到执行权校验")));
+        assertNull(sessionMessageService.getLatestCompactSummaryMessage(SESSION_ID));
+    }
+
+    @Test
+    public void testUpdateGeneratingAssistantMessage() {
+        AiSessionMessageDO assistant = new AiSessionMessageDO().setSessionId(SESSION_ID)
+                .setRole(AiSessionMessageRoleEnum.ASSISTANT.getRole()).setStatus(AiSessionMessageStatusEnum.GENERATING.getStatus());
+        sessionMessageMapper.insert(assistant);
+
+        // 仍在生成中：回填成功
+        assertTrue(sessionMessageService.updateGeneratingAssistantMessage(new AiSessionMessageDO().setId(assistant.getId())
+                .setStatus(AiSessionMessageStatusEnum.STOPPED.getStatus())));
+        // 已有终态：不覆盖
+        assertFalse(sessionMessageService.updateGeneratingAssistantMessage(new AiSessionMessageDO().setId(assistant.getId())
+                .setStatus(AiSessionMessageStatusEnum.SUCCESS.getStatus())));
+        assertEquals(AiSessionMessageStatusEnum.STOPPED.getStatus(), sessionMessageMapper.selectById(assistant.getId()).getStatus());
     }
 
     @Test
@@ -498,6 +636,20 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
     }
 
     // ========== 工具方法 ==========
+
+    private AiSessionMessageDO insertSummary(Long coveredThroughMessageId, Long baseSummaryMessageId, String requestId) {
+        AiSessionMessageDO summary = buildSummary(coveredThroughMessageId, baseSummaryMessageId, requestId);
+        sessionMessageMapper.insert(summary);
+        return summary;
+    }
+
+    private static AiSessionMessageDO buildSummary(Long coveredThroughMessageId, Long baseSummaryMessageId, String requestId) {
+        return new AiSessionMessageDO().setSessionId(SESSION_ID).setRole(AiSessionMessageRoleEnum.SUMMARY.getRole())
+                .setStatus(AiSessionMessageStatusEnum.SUCCESS.getStatus())
+                .setRequestId(requestId)
+                .setParts(AiSessionUtils.buildCompactSummaryParts("摘要正文", AiSessionMessageDO.Compaction.builder().trigger("auto")
+                        .coveredThroughMessageId(coveredThroughMessageId).baseSummaryMessageId(baseSummaryMessageId).build()));
+    }
 
     private AiSessionMessageDO insertMessage(Long sessionId, AiSessionMessageRoleEnum role) {
         AiSessionMessageDO message = new AiSessionMessageDO().setSessionId(sessionId).setRole(role.getRole())

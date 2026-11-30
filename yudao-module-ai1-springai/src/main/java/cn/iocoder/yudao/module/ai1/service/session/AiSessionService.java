@@ -131,4 +131,14 @@ public interface AiSessionService {
      */
     void touchSession(Long id);
 
+    /**
+     * 锁定会话，持有到事务提交；不刷新会话的活跃时间
+     *
+     * 与发送消息时刷新活跃时间取的是同一把行锁，同一会话的发送与摘要追加在此串行
+     *
+     * @param id 编号
+     * @return 会话是否存在；已删除时返回 false
+     */
+    boolean lockSession(Long id);
+
 }

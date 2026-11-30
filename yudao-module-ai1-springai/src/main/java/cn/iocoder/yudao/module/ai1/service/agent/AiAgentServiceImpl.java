@@ -368,8 +368,14 @@ public class AiAgentServiceImpl implements AiAgentService {
      * @param agent    待保存的 Agent，归属已赋值
      */
     private void validateAgentConfig(AiAgentDO existing, AiAgentDO agent) {
-        // 1. 校验默认模型：启用的对话模型，且属于默认供应商
-        modelService.validateChatModel(agent.getProviderId(), agent.getModelId());
+        // 1.1 校验默认模型：启用的对话模型，且属于默认供应商
+        AiModelDO model = modelService.validateChatModel(agent.getProviderId(), agent.getModelId());
+        // 1.2 最大 Token 数不能超过默认模型的输出上限；会话改选其它模型时，运行时再按实际模型收紧。
+        // 历史数据里模型的上限可能为空或 0：按没有配置处理，不拦截
+        if (agent.getMaxTokens() != null && model.getMaxOutputTokens() != null && model.getMaxOutputTokens() > 0
+                && agent.getMaxTokens() > model.getMaxOutputTokens()) {
+            throw exception(AGENT_MAX_TOKENS_EXCEED, model.getMaxOutputTokens());
+        }
         // 2. 校验绑定的资源：开启的能力至少选择一个，且资源可被 Agent 创建者使用
         validateAgentResourceList(existing, agent);
         // 3. 已公开的 Agent 编辑时，新增的绑定只允许公开资源

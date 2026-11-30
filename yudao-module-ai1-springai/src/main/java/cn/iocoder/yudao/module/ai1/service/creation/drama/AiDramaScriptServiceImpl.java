@@ -1353,7 +1353,7 @@ public class AiDramaScriptServiceImpl implements AiDramaScriptService {
     private static Prompt buildPrompt(AiModelDO model, boolean jsonObject, String content,
                                       Map<String, Object> reasoningOptions) {
         AiPlatformEnum platform = AiPlatformEnum.validatePlatform(model.getPlatform());
-        ChatOptions options = AiChatUtils.buildChatOptions(platform, model.getModel(), model.getTemperature(), model.getMaxTokens(),
+        ChatOptions options = AiChatUtils.buildChatOptions(platform, model.getModel(), model.getTemperature(), model.getMaxOutputTokens(),
                 null, null, false, reasoningOptions);
         // JSON 输出：DeepSeek 开启 json_object，保证返回合法的 JSON 对象（提示词已包含“JSON”及格式示例，符合其要求）；
         // 它只约束顶层为对象，所以输出数组的拆分分镜不开启。其它平台的参数不统一，仍只靠提示词约束，由 parseJson 容错解析

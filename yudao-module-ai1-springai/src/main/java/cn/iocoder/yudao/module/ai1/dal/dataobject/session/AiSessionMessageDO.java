@@ -25,6 +25,7 @@ import java.util.Map;
  *
  * 1. 正文、思考、工具过程统一保存在 {@link #parts} 中，不再单独保存正文列与思考列
  * 2. 助手消息的编号同时作为 Redis 结果流标识，用于断线续传
+ * 3. 上下文摘要也是一条消息：角色为 {@link AiSessionMessageRoleEnum#SUMMARY}，只在压缩成功后追加，之后不再修改；被摘要覆盖的原消息保留不动
  *
  * @author 芋道源码
  */
@@ -143,6 +144,38 @@ public class AiSessionMessageDO extends TenantBaseDO {
          * 工具调用，仅 tool 使用
          */
         private ToolCall toolCall;
+        /**
+         * 上下文压缩，仅 compaction 使用
+         */
+        private Compaction compaction;
+
+    }
+
+    /**
+     * 上下文压缩的记录：只存在于摘要消息上
+     */
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class Compaction {
+
+        /**
+         * 触发方式
+         *
+         * 枚举 {@link cn.iocoder.yudao.module.ai1.enums.session.AiSessionCompactionTriggerEnum}
+         */
+        private String trigger;
+        /**
+         * 覆盖边界：本摘要已代表到哪条消息（含）；发给模型的原文从它之后开始
+         *
+         * 注意：摘要消息自身的编号不是覆盖边界
+         */
+        private Long coveredThroughMessageId;
+        /**
+         * 生成本摘要时所依据的上一条摘要编号；没有时为 0
+         */
+        private Long baseSummaryMessageId;
 
     }
 
