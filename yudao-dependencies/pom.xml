@@ -83,7 +83,6 @@
         <okio.version>3.18.1</okio.version>
         <californium.version>3.14.0</californium.version>
         <j2mod.version>3.4.0</j2mod.version>
-        <yudao-milo.version>1.2.0-RC3-preview-20261123</yudao-milo.version>
         <rhino.version>1.9.2</rhino.version>
         <nashorn.version>15.6</nashorn.version>
         <!-- 三方云服务相关 -->
@@ -726,15 +725,6 @@
                 <groupId>com.ghgande</groupId>
                 <artifactId>j2mod</artifactId>
                 <version>${j2mod.version}</version>
-            </dependency>
-
-            <!-- OPC UA 相关 - 芋道 Milo（JDK 17/25 使用 yudao-milo-bom；JDK 8 分支使用 yudao-milo-jdk8-bom 及 -jdk8 版本） -->
-            <dependency>
-                <groupId>cn.iocoder.boot</groupId>
-                <artifactId>yudao-milo-bom</artifactId>
-                <version>${yudao-milo.version}</version>
-                <type>pom</type>
-                <scope>import</scope>
             </dependency>
 
             <!-- JS 脚本引擎 -->
