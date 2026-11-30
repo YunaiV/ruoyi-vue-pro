@@ -12,6 +12,7 @@ import cn.iocoder.yudao.module.ai1.enums.requestlog.AiRequestLogBizTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.requestlog.AiRequestLogStatusEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageRoleEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageStatusEnum;
+import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageToolStatusEnum;
 import cn.iocoder.yudao.module.ai1.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai1.service.memory.AiMemoryTool;
@@ -21,7 +22,9 @@ import cn.iocoder.yudao.module.ai1.service.requestlog.dto.AiRequestLogCreateReqD
 import cn.iocoder.yudao.module.ai1.service.session.AiSessionMessageService;
 import cn.iocoder.yudao.module.ai1.service.session.AiSessionService;
 import cn.iocoder.yudao.module.ai1.tool.AiToolProvider;
+import cn.iocoder.yudao.module.ai1.tool.ask.AiAskQuestionToolProvider;
 import cn.iocoder.yudao.module.ai1.util.AiDocumentUtils;
+import cn.iocoder.yudao.module.ai1.util.AiSessionUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -50,6 +53,7 @@ import org.redisson.client.codec.Codec;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.SystemMessage;
+import org.springframework.ai.chat.messages.ToolResponseMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
@@ -843,7 +847,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         mockStopValueCompareAndSet(true);
         when(taskLock.tryLock()).thenReturn(false);
 
-        runtime.cancel(SESSION_ID);
+        runtime.cancel(SESSION_ID, true);
 
         // 改写与过期时间是同一条原子命令：不再单独设置过期时间，也不用普通的 CAS、SET
         // 已受理的停止用停止意图的过期时间，比压缩阶段标记的（90 秒）长
@@ -865,7 +869,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         when(taskLock.isHeldByCurrentThread()).thenReturn(true);
         when(resultStream.range(any())).thenReturn(Map.of());
 
-        runtime.cancel(SESSION_ID);
+        runtime.cancel(SESSION_ID, true);
 
         verifyNoInteractions(stopTopic);
         verify(sessionMessageService).updateGeneratingAssistantMessage(argThat(message ->
@@ -882,7 +886,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         when(stopBucket.get()).thenReturn("compacting:6f1c:stop");
         when(taskLock.tryLock()).thenReturn(false);
 
-        runtime.cancel(SESSION_ID);
+        runtime.cancel(SESSION_ID, true);
 
         verify(redissonClient, never()).getScript(any(Codec.class));
         verifyNoInteractions(stopTopic);
@@ -897,10 +901,36 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         mockStopValueCompareAndSet(false);
         when(taskLock.tryLock()).thenReturn(false);
 
-        runtime.cancel(SESSION_ID);
+        runtime.cancel(SESSION_ID, true);
 
         verify(stopBucket, times(2)).setIfAbsent("1", Duration.ofSeconds(3600));
         verify(stopTopic).publish(String.valueOf(MESSAGE_ID));
+    }
+
+    @Test
+    public void testCancelMessage() {
+        // 指定消息：只写这一条的停止意图并广播，不按会话查找生成中的消息
+        when(stopBucket.setIfAbsent("1", Duration.ofSeconds(3600))).thenReturn(true);
+        when(taskLock.tryLock()).thenReturn(false);
+
+        runtime.cancelMessage(MESSAGE_ID, true);
+
+        verify(stopTopic).publish(String.valueOf(MESSAGE_ID));
+        verify(sessionMessageService, never()).getGeneratingAssistantMessageIdList(any());
+    }
+
+    @Test
+    public void testCancelMessage_compacting() {
+        // 指定消息、正在压缩上下文：与按会话停止一致，记在压缩阶段标记上，不广播，压缩结束后生效
+        when(stopBucket.setIfAbsent("1", Duration.ofSeconds(3600))).thenReturn(false);
+        when(stopBucket.get()).thenReturn("compacting:6f1c");
+        mockStopValueCompareAndSet(true);
+        when(taskLock.tryLock()).thenReturn(false);
+
+        runtime.cancelMessage(MESSAGE_ID, true);
+
+        verifyStopValueCompareAndSet("compacting:6f1c", "compacting:6f1c:stop", "3600000");
+        verifyNoInteractions(stopTopic);
     }
 
     @Test
@@ -1142,7 +1172,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         when(stopBucket.get()).thenReturn(null);
         when(taskLock.tryLock()).thenReturn(false);
 
-        runtime.cancel(SESSION_ID);
+        runtime.cancel(SESSION_ID, true);
 
         verify(stopBucket, times(2)).setIfAbsent("1", Duration.ofSeconds(3600));
         verify(stopTopic).publish(String.valueOf(MESSAGE_ID));
@@ -1156,7 +1186,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         when(stopBucket.setIfAbsent("1", Duration.ofSeconds(3600))).thenReturn(false);
         when(stopBucket.get()).thenReturn(null);
 
-        assertServiceException(() -> runtime.cancel(SESSION_ID), SESSION_MESSAGE_COMPACTING);
+        assertServiceException(() -> runtime.cancel(SESSION_ID, true), SESSION_MESSAGE_COMPACTING);
 
         verify(stopBucket, times(3)).setIfAbsent("1", Duration.ofSeconds(3600));
         verify(stopBucket, never()).set(any(), any(Duration.class));
@@ -1581,7 +1611,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         when(taskLock.isHeldByCurrentThread()).thenReturn(true);
         when(stopBucket.setIfAbsent("1", Duration.ofSeconds(3600))).thenReturn(true);
 
-        runtime.cancel(SESSION_ID);
+        runtime.cancel(SESSION_ID, true);
 
         verify(stopBucket).setIfAbsent("1", Duration.ofSeconds(3600));
         verify(stopTopic).publish(String.valueOf(MESSAGE_ID));
@@ -1600,7 +1630,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         when(taskLock.tryLock()).thenReturn(false);
         when(stopBucket.setIfAbsent("1", Duration.ofSeconds(3600))).thenReturn(true);
 
-        runtime.cancel(SESSION_ID);
+        runtime.cancel(SESSION_ID, true);
 
         verify(stopBucket).setIfAbsent("1", Duration.ofSeconds(3600));
         verify(stopTopic).publish(String.valueOf(MESSAGE_ID));
@@ -1612,7 +1642,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
     public void testCancel_noGenerating() {
         when(sessionMessageService.getGeneratingAssistantMessageIdList(SESSION_ID)).thenReturn(List.of());
 
-        runtime.cancel(SESSION_ID);
+        runtime.cancel(SESSION_ID, true);
 
         verifyNoInteractions(stopBucket, stopTopic, taskLock);
     }
@@ -1723,6 +1753,93 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         verify(sessionService, never()).touchSession(any());
         verify(resultStream, never()).add(any());
         verify(taskLock, never()).unlock();
+    }
+
+    // ========== 工具：ask_question ==========
+
+    @Test
+    public void testHandleTask_askQuestionInterrupt() {
+        // ask_question：记录模型的原始调用并登记提问，InterruptAdvisor 在下一次模型请求之前结束本轮，按成功收尾
+        AiAskQuestionToolProvider askProvider = new AiAskQuestionToolProvider();
+        ReflectionTestUtils.setField(askProvider, "aiProperties", aiProperties);
+        ReflectionTestUtils.setField(runtime, "toolProviders", List.<AiToolProvider>of(askProvider));
+        mockGenerate(new AiAgentDO().setId(AGENT_ID).setName("客服").setProviderId(1L).setModelId(2L));
+        String arguments = "{\"questions\":[{\"question\":\"选哪个方案？\",\"header\":\"方案\","
+                + "\"options\":[{\"label\":\"A\",\"description\":\"快\"},{\"label\":\"B\",\"description\":\"稳\"}],"
+                + "\"multiSelect\":false}]}";
+        ChatResponse toolCallChunk = new ChatResponse(List.of(new Generation(AssistantMessage.builder().content("")
+                .toolCalls(List.of(new AssistantMessage.ToolCall("call_1", "function", "ask_question", arguments))).build())));
+        when(chatModel.stream(any(Prompt.class))).thenReturn(Flux.just(buildChunk("我先确认一下"), toolCallChunk),
+                Flux.just(buildChunk("不应再请求模型")));
+
+        runtime.handleTask(RECORD_ID, buildTaskFields());
+
+        // 只请求了一次模型
+        verify(chatModel, times(1)).stream(any(Prompt.class));
+        ArgumentCaptor<AiSessionMessageDO> captor = ArgumentCaptor.forClass(AiSessionMessageDO.class);
+        verify(sessionMessageService).updateGeneratingAssistantMessage(captor.capture());
+        AiSessionMessageDO saved = captor.getValue();
+        assertEquals(AiSessionMessageStatusEnum.SUCCESS.getStatus(), saved.getStatus());
+        assertEquals("我先确认一下", saved.getParts().get(0).getText());
+        AiSessionMessageDO.ToolCall toolCall = saved.getParts().get(1).getToolCall();
+        assertEquals("ask_question", toolCall.getName());
+        assertEquals(AiSessionMessageToolStatusEnum.SUCCESS.getStatus(), toolCall.getStatus());
+        AiSessionMessageDO.Ask ask = toolCall.getAsk();
+        assertEquals("call_1", ask.getToolCallId());
+        assertEquals(arguments, ask.getArguments());
+        assertNull(ask.getAnswers());
+        assertEquals("选哪个方案？", ask.getQuestions().get(0).getQuestion());
+        List<String> types = captureResultTypes();
+        assertFalse(types.contains("error"));
+        assertEquals("done", types.get(types.size() - 1));
+    }
+
+    @Test
+    public void testHandleTask_askContinuation() {
+        // 续接：不追加当前提问，Prompt 末尾是原提问 + 同一编号、相邻的 tool call 与工具结果
+        mockGenerate(new AiAgentDO().setId(AGENT_ID).setName("客服").setProviderId(1L).setModelId(2L), "好的，按方案 A");
+        // 原始调用：模型给出的编号、名称、入参原样回放；回答含多字节与 emoji
+        String arguments = "{\"questions\":[{\"question\":\"选哪个方案？\"}]}";
+        AiSessionMessageDO.Ask ask = new AiSessionMessageDO.Ask().setToolCallId("toolu_01AbC").setToolName("ask_question")
+                .setArguments(arguments)
+                .setQuestions(List.of(new AiSessionMessageDO.AskQuestion("选哪个方案？", "方案", List.of(), false)))
+                .setAnswers(List.of(new AiSessionMessageDO.AskAnswer(List.of("A"), "尽快🚀")));
+        AiSessionMessageDO asked = new AiSessionMessageDO().setId(MESSAGE_ID - 1).setSessionId(SESSION_ID)
+                .setRole(AiSessionMessageRoleEnum.ASSISTANT.getRole()).setStatus(AiSessionMessageStatusEnum.SUCCESS.getStatus())
+                .setParts(List.of(new AiSessionMessageDO.Part().setType("tool")
+                        .setToolCall(new AiSessionMessageDO.ToolCall().setName("ask_question").setAsk(ask))));
+        AiSessionMessageDO question = new AiSessionMessageDO().setId(MESSAGE_ID - 2).setSessionId(SESSION_ID)
+                .setRole(AiSessionMessageRoleEnum.USER.getRole()).setStatus(AiSessionMessageStatusEnum.SUCCESS.getStatus())
+                .setParts(AiSessionUtils.buildTextParts("帮我选个方案"));
+        when(sessionMessageService.getNormalSessionMessageList(eq(SESSION_ID), anyLong(), eq(MESSAGE_ID)))
+                .thenReturn(new ArrayList<>(List.of(question, asked)));
+        Map<String, String> fields = buildTaskFields();
+        fields.put("content", "");
+        fields.put("continuation", "true");
+
+        runtime.handleTask(RECORD_ID, fields);
+
+        ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel).stream(promptCaptor.capture());
+        List<Message> messages = promptCaptor.getValue().getInstructions();
+        assertEquals(4, messages.size());
+        assertEquals("帮我选个方案", messages.get(1).getText());
+        // 末尾两条相邻：tool call 与同一编号的工具结果，中间没有普通 user 消息，工具结果只有一条
+        AssistantMessage toolCallMessage = assertInstanceOf(AssistantMessage.class, messages.get(2));
+        assertEquals(1, toolCallMessage.getToolCalls().size());
+        assertEquals("toolu_01AbC", toolCallMessage.getToolCalls().get(0).id());
+        assertEquals("ask_question", toolCallMessage.getToolCalls().get(0).name());
+        assertEquals(arguments, toolCallMessage.getToolCalls().get(0).arguments());
+        ToolResponseMessage toolResponseMessage = assertInstanceOf(ToolResponseMessage.class, messages.get(3));
+        assertEquals(1, toolResponseMessage.getResponses().size());
+        assertEquals("toolu_01AbC", toolResponseMessage.getResponses().get(0).id());
+        assertEquals("ask_question", toolResponseMessage.getResponses().get(0).name());
+        assertEquals("用户已回答你的问题：{\"选哪个方案？\":\"A、尽快🚀\"}", toolResponseMessage.getResponses().get(0).responseData());
+        assertEquals(1, messages.stream().filter(message -> message instanceof ToolResponseMessage).count());
+        ArgumentCaptor<AiSessionMessageDO> captor = ArgumentCaptor.forClass(AiSessionMessageDO.class);
+        verify(sessionMessageService).updateGeneratingAssistantMessage(captor.capture());
+        assertEquals(AiSessionMessageStatusEnum.SUCCESS.getStatus(), captor.getValue().getStatus());
+        assertEquals("好的，按方案 A", captor.getValue().getParts().get(0).getText());
     }
 
     // ========== mock 方法 ==========

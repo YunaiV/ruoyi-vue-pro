@@ -248,7 +248,7 @@ public class AiSessionTaskRecoveryIntegrationTest extends BaseMockitoUnitTest {
 
         try {
             // 调用：请求落在第二个节点
-            secondWorker.cancel(SESSION_ID);
+            secondWorker.cancel(SESSION_ID, true);
             generation.get(5, TimeUnit.SECONDS);
 
             // 断言：保留已生成内容，人工停止为「已停止」，只写 done，并确认任务
@@ -312,7 +312,7 @@ public class AiSessionTaskRecoveryIntegrationTest extends BaseMockitoUnitTest {
         assertTrue(enterTtl > 0 && enterTtl <= 90_000, "enterTtl=" + enterTtl);
 
         // 调用：用户的停止落在第二个节点
-        secondWorker.cancel(SESSION_ID);
+        secondWorker.cancel(SESSION_ID, true);
 
         // 断言：停止记在压缩阶段标记上，过期时间原子改写为停止意图的（比压缩阶段标记的 90 秒长，压缩结束前不会过期）；
         // 摘要没有被打断，旧轮还在执行
@@ -322,7 +322,7 @@ public class AiSessionTaskRecoveryIntegrationTest extends BaseMockitoUnitTest {
         assertFalse(generation.isDone());
         assertEquals(List.of("ping", "compaction"), resultTypes());
         // 重复停止不改写标记；删除会话的取消在压缩中仍被拒绝，也不改写标记
-        secondWorker.cancel(SESSION_ID);
+        secondWorker.cancel(SESSION_ID, true);
         assertThrows(ServiceException.class, () -> secondWorker.cancel(SESSION_ID, false));
         assertEquals(phaseValue + ":stop", stopBucket.get());
 
@@ -360,7 +360,7 @@ public class AiSessionTaskRecoveryIntegrationTest extends BaseMockitoUnitTest {
 
         try {
             // 调用：停止通知丢失，由定时检查停止意图兜底
-            secondWorker.cancel(SESSION_ID);
+            secondWorker.cancel(SESSION_ID, true);
             generation.get(5, TimeUnit.SECONDS);
 
             // 断言
@@ -378,7 +378,7 @@ public class AiSessionTaskRecoveryIntegrationTest extends BaseMockitoUnitTest {
         StreamMessageId recordId = addTask();
 
         // 调用：无人执行时由请求节点直接收尾
-        secondWorker.cancel(SESSION_ID);
+        secondWorker.cancel(SESSION_ID, true);
         // 断言
         assertEquals(AiSessionMessageStatusEnum.STOPPED.getStatus(), message.get().getStatus());
         assertEquals(List.of("done"), resultTypes());

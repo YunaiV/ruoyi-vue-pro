@@ -1,14 +1,19 @@
 package cn.iocoder.yudao.module.ai1.tool;
 
 import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
+import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionMessageDO;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.webserch.AiWebSearchResponse;
 import lombok.Builder;
 import lombok.Getter;
+import org.springframework.ai.chat.messages.AssistantMessage;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 // TODO @AI：jdk8 兼容性；
 /**
@@ -63,6 +68,24 @@ public class AiToolContext {
     private final Map<String, String> toolTitles = new ConcurrentHashMap<>();
 
     /**
+     * 当前这批工具调用：模型响应中的原始调用（编号、名称、入参），在执行这批工具之前由
+     * {@link AiToolCallCaptureManager} 记录。工具回调拿不到调用编号，ask_question 据此取得原始调用、判断是否单独调用
+     */
+    @Builder.Default
+    private final AtomicReference<List<AssistantMessage.ToolCall>> currentToolCalls = new AtomicReference<>(Collections.emptyList());
+    /**
+     * 工具交给记录器的结构化数据（提问、计划清单）：工具在执行线程内写入，
+     * {@link AiToolCallbackRecorder} 登记成功时随分块一起保存，执行结束后清除
+     */
+    @Builder.Default
+    private final ThreadLocal<AiSessionMessageDO.ToolCall> toolCallData = new ThreadLocal<>();
+    /**
+     * 本轮是否已登记待回答的提问：InterruptAdvisor 据此在下一次模型请求之前结束本轮
+     */
+    @Builder.Default
+    private final AtomicBoolean askPending = new AtomicBoolean();
+
+    /**
      * 递增并返回指定工具在本条回复中的调用次数
      *
      * @param toolName 工具名
@@ -70,6 +93,26 @@ public class AiToolContext {
      */
     public int incrementCallCount(String toolName) {
         return callCounts.computeIfAbsent(toolName, key -> new AtomicInteger()).incrementAndGet();
+    }
+
+    /**
+     * 取出并清除工具交给记录器的结构化数据
+     *
+     * @return 结构化数据；没有时为 null
+     */
+    public AiSessionMessageDO.ToolCall takeToolCallData() {
+        AiSessionMessageDO.ToolCall data = toolCallData.get();
+        toolCallData.remove();
+        return data;
+    }
+
+    /**
+     * 本轮是否已登记待回答的提问
+     *
+     * @return 是否待回答
+     */
+    public boolean isAskPending() {
+        return askPending.get();
     }
 
     /**

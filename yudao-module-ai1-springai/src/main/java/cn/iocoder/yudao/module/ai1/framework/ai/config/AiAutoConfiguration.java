@@ -23,6 +23,7 @@ import cn.iocoder.yudao.module.ai1.framework.ai.core.reasoning.AiRequestBodyPatc
 import cn.iocoder.yudao.module.ai1.framework.ai.core.webserch.AiWebSearchClient;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.webserch.baidu.AiBaiduWebSearchClient;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.webserch.bocha.AiBoChaWebSearchClient;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.webserch.brave.AiBraveWebSearchClient;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.webserch.deepseek.AiDeepSeekWebSearchClient;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.webserch.keenable.AiKeenableWebSearchClient;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.webserch.parallel.AiParallelWebSearchClient;
@@ -507,6 +508,8 @@ public class AiAutoConfiguration {
                 return new AiParallelWebSearchClient();
             case KEENABLE:
                 return new AiKeenableWebSearchClient(properties.getApiKey());
+            case BRAVE:
+                return new AiBraveWebSearchClient(properties.getApiKey());
             default:
                 return new AiDeepSeekWebSearchClient(properties.getApiKey());
         }

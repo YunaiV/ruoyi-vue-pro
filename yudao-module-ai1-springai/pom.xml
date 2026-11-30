@@ -257,6 +257,19 @@
             <artifactId>spring-ai-starter-mcp-client</artifactId>
         </dependency>
 
+        <!-- Agent 工具：ask_question、todo_write 复用 AskUserQuestionTool、TodoWriteTool、InterruptAdvisor、ToolCallListeners -->
+        <dependency>
+            <groupId>cn.iocoder.spring-ai</groupId>
+            <artifactId>yudao-spring-ai-agent-utils</artifactId>
+            <exclusions>
+                <!-- 只有 SmartWebFetchTool 使用；网页读取继续由搜索服务商代读，不引入 -->
+                <exclusion>
+                    <groupId>com.vladsch.flexmark</groupId>
+                    <artifactId>flexmark-html2md-converter</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+
         <!-- TinyFlow：AI 工作流 -->
         <dependency>
             <groupId>dev.tinyflow</groupId>
