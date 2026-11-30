@@ -21,7 +21,7 @@ public class AjShareExcelRespVO {
     @Schema(description = "数据集查询参数 JSON；预览时是本次实际使用的参数")
     private String setParam;
 
-    @Schema(description = "报表（工作簿）JSON 串；预览时是展开数据集之后可直接渲染的工作簿")
+    @Schema(description = "报表内容：Univer 工作簿快照的 JSON 串；预览时是展开数据集之后可直接渲染的快照，公式格只带重算后的值")
     private String content;
 
     @Schema(description = "报表类型，取自报表目录，参见 AjReportTypeEnum 枚举", example = "excel")

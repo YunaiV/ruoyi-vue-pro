@@ -27,7 +27,7 @@ import javax.xml.namespace.QName;
 
 import java.util.*;
 
-import static cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjLuckysheetConstants.*;
+import static cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjExcelSheetConstants.*;
 
 /**
  * Excel 报表里 Luckysheet 插入的图表（工作表的 chart 数组，上游 IB74GZ）：

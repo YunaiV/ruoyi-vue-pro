@@ -54,7 +54,7 @@ public class AjExcelDO extends BaseDO {
      */
     private String setParam;
     /**
-     * 表格内容 JSON（Luckysheet sheets）
+     * 表格内容 JSON：Univer 工作簿快照，见 AjUniverSnapshotUtil（上游跟进 AF.24，原为 Luckysheet 的工作表数组）
      */
     private String content;
     /**

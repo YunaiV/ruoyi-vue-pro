@@ -44,7 +44,7 @@ public class AjExcelReqVO {
     @Size(max = 8192, message = "查询参数长度不能超过 8192") // 预览、导出时访问者可以改参数值；保存时另按列长度 1024 校验
     private String setParam;
 
-    @Schema(description = "报表（工作簿）JSON 串，保存时使用，UTF-8 编码后 ≤ 16777215 字节")
+    @Schema(description = "报表内容：Univer 工作簿快照的 JSON 串，保存时使用，UTF-8 编码后 ≤ 16777215 字节")
     private String content;
 
     @Schema(description = "版本号，保存时使用：首次保存为空，之后带回详情或上次保存返回的版本号", example = "0")
@@ -56,7 +56,8 @@ public class AjExcelReqVO {
     @Schema(description = "数据总计，仅作兼容，不使用")
     private Long total;
 
-    @Schema(description = "导出类型：gaea_template_excel、gaea_template_pdf，仅导出使用", example = "gaea_template_excel")
+    // TODO @AI：是不是可以是枚举噢？excel、word、pdf 噢；更符合，更简洁噢。
+    @Schema(description = "导出类型：gaea_template_excel、gaea_template_pdf、gaea_template_word，仅导出使用", example = "gaea_template_excel")
     private String exportType;
 
     @AssertTrue(message = "数据集编码不能为空白，首尾不能有空白字符（含全角空格），且不能包含逗号")

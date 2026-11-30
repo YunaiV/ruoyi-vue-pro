@@ -41,7 +41,16 @@ public interface AjExcelService {
     AjExcelRespVO previewExcel(AjExcelReqVO reqVO);
 
     /**
-     * 导出 Excel（xlsx）或 PDF
+     * 导入 xlsx：用 POI 读取上传的文件，直接转成 Univer 工作簿快照返回；只做转换，不写库，
+     * 设计器把快照载入表格后，用户点保存才落库（上游跟进 AF.24）
+     *
+     * @param content xlsx 文件内容
+     * @return 快照的 JSON 字符串
+     */
+    String importExcel(byte[] content);
+
+    /**
+     * 导出 Excel（xlsx）、PDF 或 Word（docx）
      *
      * 只用请求的 setParam，为空时不带查询参数，不回退库里保存的（同源）
      *
@@ -80,7 +89,7 @@ public interface AjExcelService {
      *
      * @param reportCode 报表编码
      * @param setParam   查询参数 JSON，可为空
-     * @param exportType gaea_template_excel、gaea_template_pdf
+     * @param exportType gaea_template_excel、gaea_template_pdf、gaea_template_word
      * @return 文件内容和文件名
      */
     AjExcelExportBO exportExcelForShare(String reportCode, String setParam, String exportType);

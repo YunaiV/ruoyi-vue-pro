@@ -1,13 +1,14 @@
 package cn.iocoder.yudao.module.report.framework.ajreport.core.excel;
 
 /**
- * Luckysheet 工作簿 JSON 里的常用键，{@link AjExcelSheetExpander} 展开数据集、{@link AjXlsExportUtil} 写 xlsx 共用
+ * 内部工作表模型（工作表数组，结构沿用源 AJ-Report 的工作簿 JSON）里的常用键，{@link AjExcelSheetExpander} 展开数据集、
+ * {@link AjXlsExportUtil} 写 xlsx、{@link AjUniverSnapshotReader} 与 {@link AjUniverSnapshotWriter} 读写快照共用
  *
  * 只收录两边都要读写的结构键；字体、对齐、边框等样式键只在导出处使用一次，就近写在注释旁
  *
  * @author 芋道源码
  */
-interface AjLuckysheetConstants {
+interface AjExcelSheetConstants {
 
     /**
      * 工作表：单元格数组，每个元素是 {r, c, v}

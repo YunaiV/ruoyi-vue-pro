@@ -110,6 +110,7 @@ public interface ErrorCodeConstants {
     ErrorCode AJ_EXCEL_PDF_FONT_INVALID = new ErrorCode(1_003_002_170,
             "yudao.report.ajreport.excel.pdf-font-path 配置的字体文件无法使用：{}");
     ErrorCode AJ_EXCEL_LAYOUT_UNSUPPORTED = new ErrorCode(1_003_002_171, "模板暂不支持：{}，请调整模板后重试");
+    ErrorCode AJ_EXCEL_IMPORT_FAILED = new ErrorCode(1_003_002_172, "Excel 文件导入失败：{}");
 
     // ========== AJ-Report 分享 1-003-002-190 ==========
     ErrorCode AJ_SHARE_NOT_EXISTS = new ErrorCode(1_003_002_190, "分享不存在");

@@ -18,6 +18,11 @@ import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjExcelChart
 import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjExcelPreviewUtil;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjExcelSheetExpander;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjPdfSystemFontFinder;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjUniverSnapshotReader;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjUniverSnapshotUtil;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjUniverSnapshotWriter;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjXlsxSnapshotImporter;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjXlsDocxWriter;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjXlsExportUtil;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjXlsPdfWriter;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.security.AjShareSecurityUtils;
@@ -29,7 +34,6 @@ import cn.iocoder.yudao.module.system.api.dict.DictDataApi;
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONException;
 import com.alibaba.fastjson.JSONObject;
-import com.alibaba.fastjson.serializer.SerializerFeature;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.starter.annotation.LogRecord;
 import jakarta.annotation.Resource;
@@ -57,7 +61,8 @@ import static cn.iocoder.yudao.module.report.enums.LogRecordConstants.*;
  * AJ Excel 报表 Service 实现类，移植自 AJ-Report 的 ReportExcelServiceImpl
  *
  * 与 AJ 原版的差异：
- * 1. 保存：POST 新增、PUT 更新合并为按 reportCode 新增或更新；保存前校验报表目录里存在该编码且类型是 Excel；超长拒绝，不截断；content 必须是工作表数组
+ * 1. 保存：POST 新增、PUT 更新合并为按 reportCode 新增或更新；保存前校验报表目录里存在该编码且类型是 Excel；超长拒绝，不截断；
+ *    content 必须是带格式版本标记的 Univer 工作簿快照，见差异 11
  *    为什么不对齐？源新增时先删掉同编码的旧记录再插入，不查报表目录，任意编码都能写入；设计器只有一个保存入口，长度上限见 VO 与下面的常量
  * 2. 预览、导出：数据集编码与工作簿以库里保存的为准（源的预览也是用库里的覆盖请求体，导出也只取库里的工作簿）；
  *    请求体只取 setParam，缺省规则同源：预览在 setParam 为空（null、空白）时用库里保存的，非空（含 {}）时用请求的；
@@ -72,7 +77,7 @@ import static cn.iocoder.yudao.module.report.enums.LogRecordConstants.*;
  *    为什么不对齐？源不校验版本号，并发保存会互相覆盖
  * 6. 预览（含匿名分享）的公式结果按展开后的数据重算，与导出的 xlsx、PDF 走同一条 POI 计算路径，见 {@link AjXlsExportUtil#recalculateFormulas}；图表的 chartData 取重算后的单元格
  *    为什么不对齐？源预览显示设计器保存的旧结果（对着未展开的占位符算出的 0、#VALUE!），与导出文件不一致
- * 7. 芋道新增查看设置（存在工作簿 JSON 里，见 AjLuckysheetConstants#KEY_VIEW_CONFIG）：预览按宿主字典填入查询参数的下拉选项；
+ * 7. 芋道新增查看设置（存在工作簿 JSON 里，见 AjExcelSheetConstants#KEY_VIEW_CONFIG）：预览按宿主字典填入查询参数的下拉选项；
  *    导出 xlsx 写入插入的图片、按选定的纸张方向写页面设置，PDF 按同一方向画（上游跟进 UP-F01、UP-06、UP-F03）
  * 8. 导出 xlsx 时，纯表格模板（没有公式、图片、图表、富文本，见 AjXlsExportUtil#isStreamable）不论数据多少都流式写出：
  *    动态单元格延迟生成，写到哪一行才生成（见 AjXlsExportUtil#writeXlsxStreaming），值、样式、合并、边框、隐藏行同内存写出；
@@ -81,6 +86,15 @@ import static cn.iocoder.yudao.module.report.enums.LogRecordConstants.*;
  *    为什么不对齐？源逐格深拷贝展开结果并在内存里建整个工作簿，十万行级别的导出内存溢出，拖垮整个服务（上游 I9AKF7）
  * 9. 预览（含匿名分享）把单元格里的换行（\r\n、\n、\r）转成富文本并撑高所在行，见 {@link AjExcelPreviewUtil#applyLineBreaks}
  *    为什么不对齐？源预览里普通文本的换行不换行、行高不变，多行内容只显示第一行（上游 ICC9BM），与导出的 xlsx、PDF 不一致
+ * 10. 芋道新增导出 Word（exportType 为 gaea_template_word，文件名 {reportCode}.docx）：后台与匿名分享同 xlsx、PDF 的取数、展开与参数校验，
+ *    工作簿同 PDF 再写入插入的图片，第一个工作表写成可编辑的表格，见 {@link AjXlsDocxWriter}
+ *    为什么不对齐？源没有 Word 导出；产品行为参考积木报表的「导出 Word」，图表等能力边界见 AjXlsDocxWriter
+ * 11. 表格引擎由 Luckysheet 换成 Univer（上游跟进 AF.24）：content 落库与接口都是 Univer 工作簿快照（IWorkbookData），
+ *    保存、详情是模板快照，预览（含匿名分享）返回展开后的快照，其中公式格只带服务端重算后的值。
+ *    展开、公式重算、图表、xlsx、PDF、Word 的算法不变，仍在内部模型（工作表数组）上运行：读模板经 {@link AjUniverSnapshotReader}，
+ *    出预览经 {@link AjUniverSnapshotWriter}。保存与读取都只认带格式版本标记的快照，其他内容按格式不正确处理；
+ *    另有导入：上传的 xlsx 由服务端用 POI 直接转成快照返回，不落库，见 {@link #importExcel}
+ *    为什么不对齐？源的设计器、查看器是 Luckysheet（已停止维护并归档），content 是它的工作表数组
  *
  * @author 芋道源码
  */
@@ -93,10 +107,19 @@ public class AjExcelServiceImpl implements AjExcelService {
      * 导出类型，同 AJ-Report 的 ExportTypeEnum
      */
     static final String EXPORT_TYPE_EXCEL = "gaea_template_excel";
+    // TODO @AI：枚举类？
     /**
      * 导出类型：PDF
      */
     static final String EXPORT_TYPE_PDF = "gaea_template_pdf";
+    /**
+     * 导出类型：Word（docx），芋道新增，取值沿用 gaea_template_ 前缀，见类注释的差异 10
+     */
+    static final String EXPORT_TYPE_WORD = "gaea_template_word";
+    /**
+     * Word（docx）文件的 Content-Type
+     */
+    static final String DOCX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
     /**
      * 保存时查询参数的长度上限：set_param 列长度
@@ -195,6 +218,31 @@ public class AjExcelServiceImpl implements AjExcelService {
         return buildPreviewRespVO(expand(reqVO.getReportCode(), reqVO.getSetParam(), true, false, null));
     }
 
+    // TODO @AI：方法内注释；
+    // TODO @AI：不需要 com.alibaba.fastjson2.JSON. 全包把？
+    @Override
+    public String importExcel(byte[] content) {
+        if (content == null || content.length == 0) {
+            throw exception(AJ_PARAM_REQUIRED, "Excel 文件");
+        }
+        if (content.length > CONTENT_MAX_BYTES) { // 文件本身就超过内容列的容量时，转出的快照也存不下
+            throw exception(AJ_EXCEL_JSON_TOO_LARGE, content.length, CONTENT_MAX_BYTES);
+        }
+        String snapshot;
+        try {
+            snapshot = com.alibaba.fastjson2.JSON.toJSONString(AjXlsxSnapshotImporter.importXlsx(content));
+        } catch (IOException | RuntimeException ex) {
+            log.warn("[importExcel][xlsx 解析失败]", ex);
+            throw exception(AJ_EXCEL_IMPORT_FAILED, "不是有效的 xlsx 文件，或内容无法解析");
+        }
+        // 转出的快照超过内容列的容量时保存不了（图片转成文本后会比文件大）：导入时就提示，不等到编辑完保存才报
+        int bytes = snapshot.getBytes(StandardCharsets.UTF_8).length;
+        if (bytes > CONTENT_MAX_BYTES) {
+            throw exception(AJ_EXCEL_JSON_TOO_LARGE, bytes, CONTENT_MAX_BYTES);
+        }
+        return snapshot;
+    }
+
     @Override
     @LogRecord(type = AJ_EXCEL_TYPE, subType = AJ_EXCEL_EXPORT_SUB_TYPE, bizNo = "{{#report.id}}",
             success = AJ_EXCEL_EXPORT_SUCCESS)
@@ -286,7 +334,7 @@ public class AjExcelServiceImpl implements AjExcelService {
         // 2.1 解析查询参数、工作簿：请求带了查询参数（含 {}）就用请求的；为空时预览用库里保存的，导出不带参数（同源）
         String setParamText = StrUtil.isNotBlank(requestSetParam) || !useSavedSetParam ? requestSetParam : excel.getSetParam();
         JSONObject setParam = parseSetParam(setParamText);
-        List<JSONObject> sheets = parseSheets(excel.getContent());
+        List<JSONObject> sheets = readSheets(excel.getContent());
 
         // 2.2 展开数据集数据：匿名分享只允许 set_codes 里登记过的数据集；单元格数不限制，同源
         //     导出（xlsx、PDF）时动态单元格延迟生成（建工作簿时才逐个生成），xlsx 且模板可流式写出时流式写出，见类注释的差异 8
@@ -301,9 +349,10 @@ public class AjExcelServiceImpl implements AjExcelService {
     }
 
     /**
-     * 组装预览结果：公式结果按展开后的数据重算；单元格里的换行转成 Luckysheet 能显示的富文本并撑高行，见 AjExcelPreviewUtil；
+     * 组装预览结果：公式结果按展开后的数据重算；单元格里的换行转成富文本并撑高行，见 AjExcelPreviewUtil；
      * 图表的 chartData 取重算后的单元格（在换行之后，同表格里显示的单元格），见 AjExcelChartUtil#refreshCharts；
-     * 查询参数的字典选项按宿主字典填入；total 同源不设置，固定为 0（源 preview 里 setTotal 那行被注释）
+     * 查询参数的字典选项按宿主字典填入；total 同源不设置，固定为 0（源 preview 里 setTotal 那行被注释）；
+     * 最后把内部模型写成 Univer 工作簿快照，公式格只带重算后的值，见类注释的差异 11
      */
     private AjExcelRespVO buildPreviewRespVO(Expanded expanded) {
         AjXlsExportUtil.recalculateFormulas(expanded.getSheets());
@@ -313,12 +362,11 @@ public class AjExcelServiceImpl implements AjExcelService {
         return BeanUtils.toBean(expanded.getExcel(), AjExcelRespVO.class, respVO -> respVO
                 .setReportName(expanded.getReport().getName()).setReportType(expanded.getReport().getType())
                 .setSetParam(expanded.getSetParam())
-                // fastjson $ref 循环引用：合并信息与单元格共用同一个对象
-                .setContent(JSON.toJSONString(expanded.getSheets(), SerializerFeature.DisableCircularReferenceDetect)));
+                .setContent(com.alibaba.fastjson2.JSON.toJSONString(AjUniverSnapshotWriter.writePreview(expanded.getSheets()))));
     }
 
     /**
-     * 查看设置里配了字典类型的查询参数（见 AjLuckysheetConstants#KEY_VIEW_CONFIG），按宿主字典填入下拉选项 options，
+     * 查看设置里配了字典类型的查询参数（见 AjExcelSheetConstants#KEY_VIEW_CONFIG），按宿主字典填入下拉选项 options，
      * 只取开启的字典数据（上游跟进 UP-F01）。查看器（含匿名分享，它取不到字典接口）据此渲染下拉框；只改返回给查看器的内容，不改保存的模板。
      * 字典读取失败时不填，查看器按文本框显示
      */
@@ -355,7 +403,7 @@ public class AjExcelServiceImpl implements AjExcelService {
     }
 
     /**
-     * 把展开后的工作簿写成 xlsx 或 PDF 文件，文件名为报表编码
+     * 把展开后的工作簿写成 xlsx、PDF 或 Word（docx）文件，文件名为报表编码
      *
      * @param expanded   展开后的报表
      * @param exportType 导出类型，调用前已校验
@@ -369,7 +417,14 @@ public class AjExcelServiceImpl implements AjExcelService {
             if (EXPORT_TYPE_EXCEL.equals(exportType)) {
                 return new AjExcelExportBO(fileName + ".xlsx", toXlsx(expanded), MediaType.APPLICATION_OCTET_STREAM_VALUE);
             }
-            // 2. PDF：先生成 POI 工作簿，再按第一个工作表渲染
+            // 2. Word：工作簿同 PDF，另写入插入的图片（读取同 xlsx），再把第一个工作表写成表格，见类注释的差异 10
+            if (EXPORT_TYPE_WORD.equals(exportType)) {
+                try (XSSFWorkbook workbook = AjXlsExportUtil.buildDocxWorkbook(expanded.getSheets(),
+                        url -> AjDashboardImageUtils.read(url, CONTENT_MAX_BYTES))) {
+                    return new AjExcelExportBO(fileName + ".docx", AjXlsDocxWriter.write(workbook), DOCX_CONTENT_TYPE);
+                }
+            }
+            // 3. PDF：先生成 POI 工作簿，再按第一个工作表渲染
             try (XSSFWorkbook workbook = AjXlsExportUtil.buildPdfWorkbook(expanded.getSheets())) {
                 byte[] pdf = AjXlsPdfWriter.write(workbook, properties.getExcel().getPdfFontPath(), fontFinder);
                 return new AjExcelExportBO(fileName + ".pdf", pdf, MediaType.APPLICATION_OCTET_STREAM_VALUE);
@@ -396,7 +451,7 @@ public class AjExcelServiceImpl implements AjExcelService {
     }
 
     private static void validateExportType(String exportType) {
-        if (!ObjectUtils.equalsAny(exportType, EXPORT_TYPE_EXCEL, EXPORT_TYPE_PDF)) {
+        if (!ObjectUtils.equalsAny(exportType, EXPORT_TYPE_EXCEL, EXPORT_TYPE_PDF, EXPORT_TYPE_WORD)) {
             throw exception(AJ_EXCEL_EXPORT_TYPE_UNSUPPORTED, exportType);
         }
     }
@@ -431,35 +486,28 @@ public class AjExcelServiceImpl implements AjExcelService {
     }
 
     /**
-     * 校验工作簿 JSON 是工作表的数组，见 {@link #parseSheets(String)}
+     * 校验保存的内容是 Univer 工作簿快照，见 {@link #parseSnapshot(String)}
      */
     private static void validateContent(String content) {
-        parseSheets(content);
+        parseSnapshot(content);
     }
 
     /**
-     * 工作簿 JSON 必须是工作表（对象）的数组
+     * 内容必须是带格式版本标记的 Univer 工作簿快照，见类注释的差异 11
      */
-    @SuppressWarnings("unchecked")
-    private static List<JSONObject> parseSheets(String content) {
+    private static com.alibaba.fastjson2.JSONObject parseSnapshot(String content) {
         try {
-            // 1. 顶层必须是数组
-            Object parsed = JSON.parse(content);
-            if (!(parsed instanceof List)) {
-                throw exception(AJ_EXCEL_JSON_INVALID);
-            }
-            // 2. 每一项必须是对象（工作表），统一转成 JSONObject
-            List<JSONObject> sheets = new ArrayList<>();
-            for (Object item : (List<?>) parsed) {
-                if (!(item instanceof Map)) {
-                    throw exception(AJ_EXCEL_JSON_INVALID);
-                }
-                sheets.add(item instanceof JSONObject ? (JSONObject) item : new JSONObject((Map<String, Object>) item));
-            }
-            return sheets;
-        } catch (JSONException ex) {
+            return AjUniverSnapshotUtil.parse(content);
+        } catch (IllegalArgumentException ex) {
             throw exception(AJ_EXCEL_JSON_INVALID);
         }
+    }
+
+    /**
+     * 库里保存的快照读成内部模型的工作表数组，供展开、重算、导出使用
+     */
+    private static List<JSONObject> readSheets(String content) {
+        return AjUniverSnapshotUtil.toInternalSheets(AjUniverSnapshotReader.read(parseSnapshot(content)));
     }
 
     /**

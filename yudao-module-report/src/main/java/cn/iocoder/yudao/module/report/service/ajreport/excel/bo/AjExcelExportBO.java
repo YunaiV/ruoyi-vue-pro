@@ -15,7 +15,7 @@ import lombok.NoArgsConstructor;
 public class AjExcelExportBO {
 
     /**
-     * 文件名，如 {reportCode}.xlsx、{reportCode}.pdf
+     * 文件名，如 {reportCode}.xlsx、{reportCode}.pdf、{reportCode}.docx
      */
     private String fileName;
     /**

@@ -36,7 +36,7 @@ import java.text.SimpleDateFormat;
 import java.util.*;
 import java.util.function.Function;
 
-import static cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjLuckysheetConstants.*;
+import static cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjExcelSheetConstants.*;
 
 /**
  * 用 POI 把（已展开数据集的）工作簿 JSON 写成 xlsx，移植自 AJ-Report 的 XlsUtil.exportXlsFile、XlsSheetUtil、ConstantUtil、ColorUtil
@@ -61,7 +61,7 @@ import static cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjLuc
  * 7. 富文本（ct.s）在 v.v 缺省、为 null 或空白时写入全部段落拼成的文字，各段保留自己的字体；不改写单元格 JSON 的 v.v
  *    （源只在没有 v.v 键时取第一段文字，并写回 v.v）
  *    为什么不对齐？源丢掉后续段落；预览重算公式时会把截断的文字写进返回给前端的 JSON，公式（如 LEN）按截断的文字计算
- * 8. xlsx 写入工作表插入的图片（源不写），位置、大小同预览；PDF 仍不画图片，见 {@link #writeImages}
+ * 8. xlsx 写入工作表插入的图片（源不写），位置、大小同预览；PDF 仍不画图片，见 {@link #writeImages}；芋道新增的 Word 导出同样写入，见 {@link #buildDocxWorkbook}
  *    为什么不对齐？预览能看到的图片导出后消失（上游跟进 UP-06）
  * 9. 查看设置选了纸张方向时，各工作表写入 A4 页面设置，PDF 按同一方向画，见 {@link #applyPageSetup}
  *    为什么不对齐？源导出没有页面设置，宽表无法按 A4 横向打印（上游跟进 UP-F03）；没选时同源
@@ -592,6 +592,17 @@ public final class AjXlsExportUtil {
     }
 
     /**
+     * 错误文本对应的错误值；不是错误文本时返回 #VALUE!
+     */
+    private static FormulaError toFormulaError(Object value) {
+        try {
+            return FormulaError.forString(value.toString().trim());
+        } catch (IllegalArgumentException ex) {
+            return FormulaError.VALUE;
+        }
+    }
+
+    /**
      * 把公式单元格的缓存结果写回 Luckysheet 的值对象：v 为原始值（数字、日期序列号、布尔、文本、错误值），m 为按值格式显示的文本；
      * 值类型 ct.t 只在结果与错误值之间变化时修正
      *
@@ -634,7 +645,26 @@ public final class AjXlsExportUtil {
      * 没有 fs 时字号 10（AJ-Report 的 PDF 导出默认 new Font(baseFont, 10)，xlsx 用 POI 默认字号）
      */
     public static XSSFWorkbook buildPdfWorkbook(List<JSONObject> sheets) {
+        return buildPdfWorkbook(sheets, null, false);
+    }
+
+    /**
+     * 构建给 {@link AjXlsDocxWriter} 写 Word 的工作簿；调用方负责关闭
+     *
+     * 同 {@link #buildPdfWorkbook}（没有指定的对齐、字号与隐藏行的处理相同），另写入插入的图片（同 xlsx，见 {@link #writeImages}），图表不写
+     *
+     * @param imageReader 读取图片地址的内容，同 {@link #toXlsxBytes(List, Function)}
+     */
+    public static XSSFWorkbook buildDocxWorkbook(List<JSONObject> sheets, Function<String, byte[]> imageReader) {
+        return buildPdfWorkbook(sheets, imageReader, true);
+    }
+
+    private static XSSFWorkbook buildPdfWorkbook(List<JSONObject> sheets, Function<String, byte[]> imageReader, boolean withImages) {
         XSSFWorkbook workbook = buildWorkbook(sheets, HorizontalAlignment.GENERAL, PDF_IMPLICIT_FONT_SIZE, false);
+        // 图片：只有 Word 需要，在隐藏行之前写，同 toXlsxBytes
+        if (withImages) {
+            writeImages(workbook, sheets, imageReader);
+        }
         // 隐藏行：PDF 不画，见类注释的差异 12；只到最后一行（之后的空白隐藏行不建，PDF 按最后一行排版，建出来会多画空白行）；放在最后，同 toXlsxBytes
         if (sheets != null) {
             for (int i = 0; i < sheets.size() && i < workbook.getNumberOfSheets(); i++) {
@@ -681,7 +711,7 @@ public final class AjXlsExportUtil {
     }
 
     /**
-     * 查看设置，见 {@link AjLuckysheetConstants#KEY_VIEW_CONFIG}：取第一个带它的工作表上的
+     * 查看设置，见 {@link AjExcelSheetConstants#KEY_VIEW_CONFIG}：取第一个带它的工作表上的
      *
      * @return 查看设置；没有时返回 null
      */
@@ -1016,9 +1046,9 @@ public final class AjXlsExportUtil {
                 }
                 setFormat(spec, builtin, fa);
                 break;
-            case "e": // 错误
+            case "e": // 错误：值是错误文本（如 #N/A）时写成对应的错误，认不出的写 #VALUE!
                 if (hasValue) {
-                    cell.setCellErrorValue(FormulaError.VALUE.getCode());
+                    cell.setCellErrorValue(toFormulaError(value).getCode());
                 }
                 setFormat(spec, builtin, fa);
                 break;

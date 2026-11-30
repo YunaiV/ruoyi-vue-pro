@@ -22,6 +22,7 @@ import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 
@@ -31,7 +32,8 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 /**
  * 管理后台 - AJ Excel 报表
  *
- * 迁移自 AJ-Report 的 ReportExcelController：详情、保存（新增与更新合并）、预览、导出（Excel、PDF）
+ * 迁移自 AJ-Report 的 ReportExcelController：详情、保存（新增与更新合并）、预览、导出（Excel、PDF）；
+ * 芋道新增导入 xlsx（服务端用 POI 转成 Univer 工作簿快照，不落库，上游跟进 AF.24）
  *
  * @author 芋道源码
  */
@@ -95,8 +97,16 @@ public class AjExcelController {
         return success(excelService.previewExcel(reqVO));
     }
 
+    @PostMapping("/import")
+    @Operation(summary = "导入 xlsx 为 AJ Excel 报表内容", description = "服务端用 POI 读取文件，转成 Univer 工作簿快照的 JSON 字符串返回；只做转换，不保存")
+    @Parameter(name = "file", description = "xlsx 文件", required = true)
+    @PreAuthorize("@ss.hasPermission('report:aj:excel:design')")
+    public CommonResult<String> importExcel(@RequestParam("file") MultipartFile file) throws IOException {
+        return success(excelService.importExcel(file.getBytes()));
+    }
+
     @PostMapping("/export")
-    @Operation(summary = "导出 AJ Excel 报表", description = "exportType：gaea_template_excel 导出 xlsx，gaea_template_pdf 导出 PDF")
+    @Operation(summary = "导出 AJ Excel 报表", description = "exportType：gaea_template_excel 导出 xlsx，gaea_template_pdf 导出 PDF，gaea_template_word 导出 Word（docx）")
     @PreAuthorize("@ss.hasAnyPermissions('report:aj:excel:query', 'report:aj:excel:design')")
     @ApiAccessLog(operateType = EXPORT)
     public void exportExcel(@Valid @RequestBody AjExcelReqVO reqVO, HttpServletResponse response) throws IOException {
