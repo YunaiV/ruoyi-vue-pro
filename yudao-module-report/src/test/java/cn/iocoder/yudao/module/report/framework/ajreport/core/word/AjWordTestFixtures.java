@@ -1,16 +1,23 @@
 package cn.iocoder.yudao.module.report.framework.ajreport.core.word;
 
 import cn.hutool.core.io.resource.ResourceUtil;
+import cn.iocoder.yudao.framework.common.exception.ServiceException;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjPdfFont;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjPdfFontLoader;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjPdfSystemFontFinder;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
+import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.poi.common.usermodel.PictureType;
 import org.apache.poi.util.Units;
 import org.apache.poi.wp.usermodel.HeaderFooterType;
 import org.apache.poi.xwpf.usermodel.*;
+import org.junit.jupiter.api.Assumptions;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.*;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
+import java.io.File;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.BigInteger;
@@ -35,10 +42,13 @@ import java.util.zip.ZipOutputStream;
  * 4. {@link #edgeDocx()}：手写 OOXML 的边界文件（两节、分栏符、不安全的超链接、软分页、空内容控件、块级内容控件、
  *    包在 w:sdt 里且含嵌套表格的行），同样没有 settings.xml
  *
+ * 打印（PDF）的用例要系统里有中文字体：{@link #requireSystemFont()} 找不到时用 Assumptions 跳过（同 Excel 导出 PDF 的单测）
+ *
  * 指定系统属性 ajword.sample.dir 时，{@link #writeSample(String, byte[])} 把生成的文件存到该目录，供人工查看和 yudao-univer 对照
  *
  * @author 芋道源码
  */
+// TODO @AI：不用考虑这个把，不符合项目的单测风格呀；
 public final class AjWordTestFixtures {
 
     private AjWordTestFixtures() {
@@ -172,6 +182,23 @@ public final class AjWordTestFixtures {
         rows.add(new String[]{"合计", "", "600"});
         return "销售报告 2024\r负责人：王经理，地区：华东\r销售总额：600 元\r" + table(rows.toArray(new String[0][]))
                 + "未登记的数据集保持原样：#{other.name}\r\n";
+    }
+
+    /**
+     * 系统探测到的、真正能加载的中文字体；找不到时跳过测试，同 AjXlsPdfWriterTest#requireSystemFont
+     */
+    public static AjPdfSystemFontFinder requireSystemFont() {
+        List<File> candidates = AjPdfSystemFontFinder.defaultFinder().find();
+        for (File candidate : candidates) {
+            try (PDDocument document = new PDDocument();
+                 AjPdfFont ignored = AjPdfFontLoader.load(document, candidate.getPath(), Collections::emptyList)) {
+                return () -> Collections.singletonList(candidate);
+            } catch (ServiceException | IOException ex) {
+                // 不可用，试下一个
+            }
+        }
+        Assumptions.assumeTrue(false, "本机找不到可用的中文字体，跳过 PDF 内容测试");
+        return null;
     }
 
     public static void writeSample(String fileName, byte[] content) throws IOException {

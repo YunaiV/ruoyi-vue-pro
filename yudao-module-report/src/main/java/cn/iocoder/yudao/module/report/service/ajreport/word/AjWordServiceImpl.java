@@ -15,10 +15,13 @@ import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.report.AjReportDO;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.word.AjWordDO;
 import cn.iocoder.yudao.module.report.dal.mysql.ajreport.word.AjWordMapper;
 import cn.iocoder.yudao.module.report.enums.ajreport.report.AjReportTypeEnum;
+import cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperties;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjPdfSystemFontFinder;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.security.AjShareSecurityUtils;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.util.AjDashboardImageUtils;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.word.AjWordDocxImporter;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.word.AjWordDocxWriter;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.word.AjWordPdfWriter;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.word.AjWordSnapshotFiller;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.AjDataSetService;
 import cn.iocoder.yudao.module.report.service.ajreport.report.AjReportService;
@@ -62,6 +65,8 @@ import static cn.iocoder.yudao.module.report.enums.LogRecordConstants.*;
  *    预览、导出相同（Excel 导出不用库里保存的）
  *    为什么不对齐？Word 的导出要与预览一致；后台与匿名分享按同一范围取数
  * 5. 导入 docx 用 POI 转成快照，另返回不保留、降级的元素清单，见 {@link AjWordDocxImporter}；只做转换，不保存
+ * 6. 打印（含匿名分享）用同一份填好数据的快照排版成 PDF，见 {@link AjWordPdfWriter}；取数同导出。
+ *    中文字体同 Excel 导出 PDF（yudao.report.ajreport.excel.pdf-font-path，没有时探测系统字体）
  *
  * @author 芋道源码
  */
@@ -83,6 +88,10 @@ public class AjWordServiceImpl implements AjWordService {
      * （Tika 的 MediaType 只有 zip、xml 等通用类型，没有 docx 的常量；报表模块也不依赖 Tika）
      */
     static final String DOCX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    /**
+     * PDF 的文件类型：打印时浏览器直接打开（inline），不下载
+     */
+    static final String PDF_CONTENT_TYPE = "application/pdf";
 
     /**
      * 严格 JSON 的解析器工厂：Jackson 默认不接受单引号、不带引号的键、注释、尾逗号、NaN 等非标准写法
@@ -96,6 +105,17 @@ public class AjWordServiceImpl implements AjWordService {
     private AjReportService reportService;
     @Resource
     private AjDataSetService dataSetService;
+    @Resource
+    private AjReportProperties properties;
+
+    /**
+     * 系统中文字体探测，可替换（测试用），同 AjExcelServiceImpl
+     */
+    private AjPdfSystemFontFinder fontFinder = AjPdfSystemFontFinder.defaultFinder();
+
+    public void setFontFinder(AjPdfSystemFontFinder fontFinder) {
+        this.fontFinder = fontFinder;
+    }
 
     @Override
     public AjWordDO getWord(String reportCode) {
@@ -193,6 +213,19 @@ public class AjWordServiceImpl implements AjWordService {
     }
 
     @Override
+    @LogRecord(type = AJ_WORD_TYPE, subType = AJ_WORD_PRINT_SUB_TYPE, bizNo = "{{#report.id}}",
+            success = AJ_WORD_PRINT_SUCCESS)
+    public AjWordExportBO printWord(AjWordPreviewReqVO reqVO) {
+        // 1. 按库里保存的文档重新取数、填数，同预览、导出
+        Expanded expanded = expand(reqVO.getReportCode(), reqVO.getSetParam());
+        // 2. 排版成 PDF
+        AjWordExportBO file = print(expanded);
+        // 3. 记录操作日志：业务编号为报表编号
+        LogRecordContext.putVariable("report", expanded.getReport());
+        return file;
+    }
+
+    @Override
     public AjWordImportRespVO importWord(byte[] content, String fileName) {
         // 1. 校验文件非空；文件大小由宿主的上传配置限制，docx 里可能有不导入的部件，不按快照容量拦文件本身
         if (content == null || content.length == 0) {
@@ -227,6 +260,12 @@ public class AjWordServiceImpl implements AjWordService {
     @Override
     public AjWordExportBO exportWordForShare(String reportCode, String setParam) {
         return export(AjShareSecurityUtils.executeAsShare(() -> expand(reportCode, setParam)));
+    }
+
+    @Override
+    public AjWordExportBO printWordForShare(String reportCode, String setParam) {
+        // 取数同匿名导出；排版不取数，在匿名分享取数之外执行
+        return print(AjShareSecurityUtils.executeAsShare(() -> expand(reportCode, setParam)));
     }
 
     /**
@@ -317,6 +356,23 @@ public class AjWordServiceImpl implements AjWordService {
         } catch (ServiceException ex) {
             throw ex;
         } catch (IOException | RuntimeException ex) {
+            throw exception(AJ_WORD_EXPORT_FAILED, ex.getMessage());
+        }
+    }
+
+    /**
+     * 把填好数据的快照排版成 PDF，文件名为报表编码；图片读取同 docx 导出；找不到中文字体时报错（同 Excel 导出 PDF）
+     */
+    private AjWordExportBO print(Expanded expanded) {
+        try {
+            String fontPath = properties.getExcel() != null ? properties.getExcel().getPdfFontPath() : null;
+            byte[] pdf = AjWordPdfWriter.write(expanded.getSnapshot(), url -> AjDashboardImageUtils.read(url, CONTENT_MAX_BYTES),
+                    fontPath, fontFinder);
+            return new AjWordExportBO(expanded.getWord().getReportCode() + ".pdf", pdf, PDF_CONTENT_TYPE);
+        } catch (ServiceException ex) {
+            throw ex;
+        } catch (IOException | RuntimeException ex) {
+            log.warn("[print][报表({}) 排版 PDF 失败]", expanded.getWord().getReportCode(), ex);
             throw exception(AJ_WORD_EXPORT_FAILED, ex.getMessage());
         }
     }

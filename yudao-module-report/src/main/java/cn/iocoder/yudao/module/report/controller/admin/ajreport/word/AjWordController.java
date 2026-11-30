@@ -104,4 +104,13 @@ public class AjWordController {
         AjServletUtils.writeAttachment(response, file.getFileName(), file.getContentType(), file.getContent());
     }
 
+    @PostMapping("/print")
+    @Operation(summary = "打印 AJ Word 报表", description = "返回 PDF 文件流（inline），内容同预览；权限、取数同导出")
+    @PreAuthorize("@ss.hasAnyPermissions('report:aj:word:query', 'report:aj:word:design')")
+    @ApiAccessLog(operateType = EXPORT)
+    public void printWord(@Valid @RequestBody AjWordPreviewReqVO reqVO, HttpServletResponse response) throws IOException {
+        AjWordExportBO file = wordService.printWord(reqVO);
+        AjServletUtils.writeInline(response, file.getFileName(), file.getContentType(), file.getContent());
+    }
+
 }

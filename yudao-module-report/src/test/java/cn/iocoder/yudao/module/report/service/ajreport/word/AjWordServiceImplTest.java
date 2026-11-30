@@ -25,6 +25,7 @@ import cn.iocoder.yudao.module.report.dal.mysql.ajreport.share.AjShareMapper;
 import cn.iocoder.yudao.module.report.dal.mysql.ajreport.word.AjWordMapper;
 import cn.iocoder.yudao.module.report.dal.redis.ajreport.AjShareVerifyRedisDAO;
 import cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperties;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjPdfSystemFontFinder;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.security.AjShareSecurityUtils;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.word.AjWordTestFixtures;
 import cn.iocoder.yudao.module.report.service.ajreport.dashboard.AjDashboardService;
@@ -40,6 +41,9 @@ import com.alibaba.fastjson2.JSONObject;
 import jakarta.annotation.Resource;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.text.PDFTextStripper;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.apache.poi.xwpf.usermodel.XWPFTable;
 import org.junit.jupiter.api.AfterEach;
@@ -84,7 +88,7 @@ import static org.mockito.Mockito.*;
  *
  * @author 芋道源码
  */
-@Import({AjWordServiceImpl.class, AjReportServiceImpl.class, AjWordController.class})
+@Import({AjWordServiceImpl.class, AjReportServiceImpl.class, AjWordController.class, AjWordServiceImplTest.SharePropertiesConfig.class})
 public class AjWordServiceImplTest extends BaseDbUnitTest {
 
     private static final Long TENANT_ID = 2L;
@@ -524,6 +528,49 @@ public class AjWordServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testPrintWord_pdfInlineSameDataAsExport() throws Exception {
+        // mock 数据：明细 3 行；系统中文字体
+        saveTemplate(null);
+        mockData(AjWordTestFixtures.salesRows());
+        wordService.setFontFinder(AjWordTestFixtures.requireSystemFont());
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        // 调用：通过接口打印
+        wordController.printWord(previewReq(REPORT_CODE, null), response);
+
+        // 断言：PDF，浏览器直接打开（inline），文件名为报表编码
+        assertEquals("application/pdf", response.getContentType());
+        assertTrue(response.getHeader("Content-Disposition").startsWith("inline;"), response.getHeader("Content-Disposition"));
+        assertTrue(response.getHeader("Content-Disposition").contains("word_sales.pdf"));
+        byte[] pdf = response.getContentAsByteArray();
+        AjWordTestFixtures.writeSample("print-word_sales.pdf", pdf);
+        // 断言：内容是同一份填好数据的快照（文字可提取）
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            String text = new PDFTextStripper().getText(document);
+            assertTrue(text.contains("销售报告 2024"), text);
+            assertTrue(text.contains("页眉 华东 销售报告"), text);
+            assertTrue(text.contains("张三") && text.contains("李四") && text.contains("王五") && text.contains("600"), text);
+        }
+    }
+
+    @Test
+    public void testPrintWord_errors() {
+        // 调用，并断言异常：报表不存在、尚未保存内容，同预览
+        assertServiceException(() -> wordService.printWord(previewReq("no_such_code", null)), AJ_WORD_REPORT_NOT_EXISTS);
+        insertReport(REPORT_CODE, WORD);
+        assertServiceException(() -> wordService.printWord(previewReq(REPORT_CODE, null)), AJ_WORD_CONTENT_NOT_EXISTS);
+        // 调用，并断言异常：找不到中文字体，同 Excel 导出 PDF
+        wordService.saveWord(saveReq(REPORT_CODE, codes("summary", "sales"), null, AjWordTestFixtures.templateJson(), null));
+        mockData(AjWordTestFixtures.salesRows());
+        wordService.setFontFinder(Collections::emptyList);
+        try {
+            assertServiceException(() -> wordService.printWord(previewReq(REPORT_CODE, null)), AJ_EXCEL_PDF_FONT_NOT_FOUND);
+        } finally {
+            wordService.setFontFinder(AjPdfSystemFontFinder.defaultFinder());
+        }
+    }
+
+    @Test
     public void testPreviewWord_errors() {
         // 调用，并断言异常：报表不存在、不是 Word
         assertServiceException(() -> wordService.previewWord(previewReq("no_such_code", null)), AJ_WORD_REPORT_NOT_EXISTS);
@@ -583,7 +630,7 @@ public class AjWordServiceImplTest extends BaseDbUnitTest {
     @Nested
     @NestedTestConfiguration(NestedTestConfiguration.EnclosingConfiguration.OVERRIDE)
     @Import({AjWordServiceImpl.class, AjReportServiceImpl.class, AjWordController.class,
-            AjShareAccessServiceImplTest.TenantPluginConfig.class})
+            AjShareAccessServiceImplTest.TenantPluginConfig.class, AjWordServiceImplTest.SharePropertiesConfig.class})
     class TenantTest extends BaseDbUnitTest {
 
         @Resource
@@ -657,7 +704,7 @@ public class AjWordServiceImplTest extends BaseDbUnitTest {
     // ========== 匿名分享 ==========
 
     /**
-     * {@link ShareTest} 的配置：按 @TestPropertySource 绑定 AjReportProperties（分享令牌密钥）
+     * 绑定 AjReportProperties：{@link ShareTest} 按 @TestPropertySource 设置分享令牌密钥；其余分组用默认值（打印的字体路径为空，探测系统字体）
      */
     @TestConfiguration
     @EnableConfigurationProperties(AjReportProperties.class)
@@ -779,6 +826,28 @@ public class AjWordServiceImplTest extends BaseDbUnitTest {
         }
 
         @Test
+        public void testShare_print_pdfInlineSameDataAsExport() throws Exception {
+            // 准备参数：正常创建分享、换取访问令牌；系统中文字体
+            String token = createShareAndVerify();
+            wordService.setFontFinder(AjWordTestFixtures.requireSystemFont());
+            MockHttpServletResponse response = new MockHttpServletResponse();
+
+            // 调用：匿名打印
+            controller.printWord(token, shareReq("{\"sales\":{\"year\":\"2025\"}}"), response);
+
+            // 断言：PDF inline；取数处于匿名分享，参数同匿名导出
+            assertEquals("application/pdf", response.getContentType());
+            assertTrue(response.getHeader("Content-Disposition").startsWith("inline;"));
+            assertTrue(response.getHeader("Content-Disposition").contains("word_sales.pdf"));
+            assertEquals(Arrays.asList(true, true), shareExecutions);
+            verify(dataSetService).getDataSetDataPage(eq("sales"), eq(params("year", "2025")));
+            try (PDDocument document = Loader.loadPDF(response.getContentAsByteArray())) {
+                String text = new PDFTextStripper().getText(document);
+                assertTrue(text.contains("李四") && text.contains("销售报告 2024"), text);
+            }
+        }
+
+        @Test
         public void testShare_closedExpiredCrossTypeRejected() {
             // 准备参数：Word 分享的令牌；另有 Excel 报表的分享与令牌
             String token = createShareAndVerify();
@@ -798,6 +867,7 @@ public class AjWordServiceImplTest extends BaseDbUnitTest {
             assertServiceException(() -> controller.getWord(excelToken), AJ_SHARE_LINK_INVALID);
             assertServiceException(() -> controller.previewWord(excelToken, null), AJ_SHARE_LINK_INVALID);
             assertServiceException(() -> controller.exportWord(excelToken, null, response), AJ_SHARE_LINK_INVALID);
+            assertServiceException(() -> controller.printWord(excelToken, null, response), AJ_SHARE_LINK_INVALID);
             assertServiceException(() -> controller.previewExcel(token, null), AJ_SHARE_LINK_INVALID);
             verifyNoInteractions(excelService);
             // 调用，并断言异常：分享过期
@@ -810,6 +880,7 @@ public class AjWordServiceImplTest extends BaseDbUnitTest {
             shareService.deleteShare(share.getId());
             assertServiceException(() -> controller.previewWord(token, null), AJ_SHARE_LINK_INVALID);
             assertServiceException(() -> controller.exportWord(token, null, response), AJ_SHARE_LINK_INVALID);
+            assertServiceException(() -> controller.printWord(token, null, response), AJ_SHARE_LINK_INVALID);
             // 断言：被拒绝的请求都没有取数、没有写文件
             verifyNoInteractions(dataSetService);
             assertEquals(0, response.getContentAsByteArray().length);

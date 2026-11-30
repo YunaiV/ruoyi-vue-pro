@@ -86,8 +86,8 @@ public class AjReportController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得 AJ 报表分页", description = "报表、大屏、Excel 三个菜单的查询权限任一即可")
-    @PreAuthorize("@ss.hasAnyPermissions('report:aj:report:query', 'report:aj:dashboard:query', 'report:aj:excel:query')")
+    @Operation(summary = "获得 AJ 报表分页", description = "报表、大屏、Excel、Word 四个菜单的查询权限任一即可")
+    @PreAuthorize("@ss.hasAnyPermissions('report:aj:report:query', 'report:aj:dashboard:query', 'report:aj:excel:query', 'report:aj:word:query')")
     public CommonResult<PageResult<AjReportRespVO>> getReportPage(@Valid AjReportPageReqVO pageReqVO) {
         return success(BeanUtils.toBean(reportService.getReportPage(pageReqVO), AjReportRespVO.class));
     }

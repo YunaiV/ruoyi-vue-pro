@@ -54,7 +54,8 @@ import static cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportP
  * Excel 的三个匿名接口先用 {@link AjShareAccessService#validateAccess(String, String)} 校验令牌，
  * 报表编码取自分享记录；数据集和工作簿只用库里保存的，请求体只接受查询参数
  *
- * Word 的三个匿名接口同 Excel，差异：详情只返回报表名称、类型，不返回模板原文、查询参数；预览只返回填好数据的文档
+ * Word 的匿名接口同 Excel，差异：详情只返回报表名称、类型，不返回模板原文、查询参数；预览只返回填好数据的文档；
+ * 打印（word-print）同导出，返回在浏览器里直接打开的 PDF
  *
  * @author 芋道源码
  */
@@ -229,6 +230,20 @@ public class AjShareAccessController {
                 () -> wordService.exportWordForShare(validateWordAccess(accessToken), setParam));
         // 3. 写出文件
         AjServletUtils.writeAttachment(response, file.getFileName(), file.getContentType(), file.getContent());
+    }
+
+    @PostMapping("/word-print")
+    @Operation(summary = "匿名打印 AJ Word 报表", description = "返回 PDF 文件流（inline），内容同匿名预览；校验、取数同匿名导出")
+    public void printWord(@RequestHeader(value = SHARE_TOKEN_HEADER_PLACEHOLDER, required = false) String accessToken,
+                          @Valid @RequestBody(required = false) AjShareWordReqVO reqVO, HttpServletResponse response) throws IOException {
+        String setParam = reqVO == null ? null : reqVO.getSetParam();
+        // 1. 按访问令牌定位分享所属的租户
+        Long tenantId = shareAccessService.getTenantIdByAccessToken(accessToken);
+        // 2. 切换到该租户，完整校验令牌后排版 PDF
+        AjWordExportBO file = TenantUtils.execute(tenantId,
+                () -> wordService.printWordForShare(validateWordAccess(accessToken), setParam));
+        // 3. 写出文件：浏览器直接打开，放进 iframe 打印
+        AjServletUtils.writeInline(response, file.getFileName(), file.getContentType(), file.getContent());
     }
 
     /**

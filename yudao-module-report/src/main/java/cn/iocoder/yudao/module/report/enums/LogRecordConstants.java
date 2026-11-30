@@ -68,6 +68,8 @@ public interface LogRecordConstants {
     String AJ_WORD_SAVE_SUCCESS = "保存了 Word 报表【{{#reqVO.reportCode}}】";
     String AJ_WORD_EXPORT_SUB_TYPE = "导出 Word 报表";
     String AJ_WORD_EXPORT_SUCCESS = "导出了 Word 报表【{{#reqVO.reportCode}}】";
+    String AJ_WORD_PRINT_SUB_TYPE = "打印 Word 报表";
+    String AJ_WORD_PRINT_SUCCESS = "打印了 Word 报表【{{#reqVO.reportCode}}】";
 
     // ======================= AJ_SHARE 分享 =======================
 

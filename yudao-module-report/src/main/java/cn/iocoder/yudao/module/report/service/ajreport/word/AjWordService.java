@@ -67,6 +67,14 @@ public interface AjWordService {
     AjWordExportBO exportWord(AjWordPreviewReqVO reqVO);
 
     /**
+     * 打印 Word 报表：同预览填好数据，再用 PDFBox 排版成 PDF（中文字体同 Excel 导出 PDF），文件名为报表编码
+     *
+     * @param reqVO 请求：报表编码、查询参数
+     * @return PDF 文件
+     */
+    AjWordExportBO printWord(AjWordPreviewReqVO reqVO);
+
+    /**
      * 导入 docx：用 POI 转成 Univer 文档快照，同时给出不保留、降级的元素；只做转换，不保存
      *
      * @param content  docx 文件内容
@@ -92,5 +100,14 @@ public interface AjWordService {
      * @return 文件
      */
     AjWordExportBO exportWordForShare(String reportCode, String setParam);
+
+    /**
+     * 匿名分享打印：同 {@link #printWord(AjWordPreviewReqVO)}，按匿名分享取数
+     *
+     * @param reportCode 报表编码，取自分享记录
+     * @param setParam   查询参数，可为 null
+     * @return PDF 文件
+     */
+    AjWordExportBO printWordForShare(String reportCode, String setParam);
 
 }
