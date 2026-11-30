@@ -61,6 +61,12 @@ public interface LogRecordConstants {
     String AJ_EXCEL_EXPORT_SUB_TYPE = "导出 Excel 报表";
     String AJ_EXCEL_EXPORT_SUCCESS = "导出了 Excel 报表【{{#reqVO.reportCode}}】，导出类型 {{#reqVO.exportType}}";
 
+    // ======================= AJ_WORD Word 报表 =======================
+
+    String AJ_WORD_TYPE = "AJ Word 报表";
+    String AJ_WORD_SAVE_SUB_TYPE = "保存 Word 报表";
+    String AJ_WORD_SAVE_SUCCESS = "保存了 Word 报表【{{#reqVO.reportCode}}】";
+
     // ======================= AJ_SHARE 分享 =======================
 
     String AJ_SHARE_TYPE = "AJ 报表分享";

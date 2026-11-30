@@ -94,11 +94,11 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
     }
 
     /**
-     * {@link TenantTest} 的配置：绑定 AjReportProperties，并为 MyBatis Plus 增加宿主的租户插件
+     * {@link TenantTest} 的配置：绑定 AjReportProperties，并为 MyBatis Plus 增加宿主的租户插件；AjWordServiceImplTest 的租户用例复用
      */
     @TestConfiguration(proxyBeanMethods = false)
     @EnableConfigurationProperties(AjReportProperties.class)
-    static class TenantPluginConfig {
+    public static class TenantPluginConfig {
 
         @Bean
         static BeanPostProcessor tenantMybatisPlusInterceptorPostProcessor() {

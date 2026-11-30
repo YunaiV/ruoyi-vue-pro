@@ -10,4 +10,5 @@ DELETE FROM "report_aj_data_set_param";
 DELETE FROM "report_aj_data_set_transform";
 DELETE FROM "report_aj_data_source";
 DELETE FROM "report_aj_excel";
+DELETE FROM "report_aj_word";
 DELETE FROM "report_aj_share";

@@ -13,6 +13,8 @@ import java.util.Arrays;
  * 也是报表接口、匿名分享接口返回的 reportType，前端大屏、Excel 列表的筛选、分享权限分组和分享页的展示分支，
  * 以及宿主字典 report_aj_report_type 的取值；已有数据按 sql 迁移语句一次性转换
  *
+ * 芋道新增 word：Word 报表，内容存在 report_aj_word；分享暂不开放，见 AjShareServiceImpl#validateSharePermission
+ *
  * @author 芋道源码
  */
 @Getter
@@ -26,7 +28,11 @@ public enum AjReportTypeEnum implements ArrayValuable<String> {
     /**
      * Excel 报表
      */
-    EXCEL("excel", "excel报表");
+    EXCEL("excel", "excel报表"),
+    /**
+     * Word 报表
+     */
+    WORD("word", "word报表");
 
     /**
      * 全部类型值

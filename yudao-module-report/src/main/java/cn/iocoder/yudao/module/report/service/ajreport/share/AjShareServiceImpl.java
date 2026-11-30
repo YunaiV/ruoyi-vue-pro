@@ -161,12 +161,15 @@ public class AjShareServiceImpl implements AjShareService {
     /**
      * 校验当前用户有该报表类型的分享权限：大屏要 {@code AJ_DASHBOARD_SHARE}，Excel 要 {@code AJ_EXCEL_SHARE}
      *
+     * Word 还没有匿名访问链路，暂不支持分享，按不支持的类型拒绝，不套用大屏、Excel 的权限
+     *
      * @param report 报表，类型取自报表目录
      */
     private void validateSharePermission(AjReportDO report) {
-        // 1. 报表类型必须是已知的
+        // 1. 报表类型必须是可分享的：大屏、Excel
         AjReportTypeEnum type = AjReportTypeEnum.of(report.getType());
-        if (type == null) {
+        // TODO @AI：word 也要支持呀。接通 Word 匿名访问后一起开放
+        if (type != AjReportTypeEnum.SCREEN && type != AjReportTypeEnum.EXCEL) {
             throw exception(AJ_REPORT_TYPE_NOT_SUPPORTED, StrUtil.maxLength(report.getType(), 20));
         }
         // 2. 按类型校验分享权限

@@ -10,16 +10,19 @@ import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.report.vo.AjReportCopyReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.report.vo.AjReportPageReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.report.vo.AjReportSaveReqVO;
+import cn.iocoder.yudao.module.report.controller.admin.ajreport.word.vo.AjWordSaveReqVO;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.dashboard.AjDashboardDO;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.dashboard.AjDashboardWidgetDO;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.excel.AjExcelDO;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.report.AjReportDO;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.share.AjShareDO;
+import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.word.AjWordDO;
 import cn.iocoder.yudao.module.report.dal.mysql.ajreport.dashboard.AjDashboardMapper;
 import cn.iocoder.yudao.module.report.dal.mysql.ajreport.dashboard.AjDashboardWidgetMapper;
 import cn.iocoder.yudao.module.report.dal.mysql.ajreport.excel.AjExcelMapper;
 import cn.iocoder.yudao.module.report.dal.mysql.ajreport.report.AjReportMapper;
 import cn.iocoder.yudao.module.report.dal.mysql.ajreport.share.AjShareMapper;
+import cn.iocoder.yudao.module.report.dal.mysql.ajreport.word.AjWordMapper;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
 import cn.iocoder.yudao.module.system.api.dict.DictDataApi;
 import cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperties;
@@ -27,6 +30,7 @@ import cn.iocoder.yudao.module.report.service.ajreport.dashboard.AjDashboardServ
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.AjDataSetService;
 import cn.iocoder.yudao.module.report.service.ajreport.excel.AjExcelServiceImpl;
 import cn.iocoder.yudao.module.report.service.ajreport.share.AjShareServiceImpl;
+import cn.iocoder.yudao.module.report.service.ajreport.word.AjWordServiceImpl;
 import cn.iocoder.yudao.framework.security.core.service.SecurityFrameworkService;
 import jakarta.annotation.Resource;
 import jakarta.validation.Validation;
@@ -38,11 +42,18 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import javax.sql.DataSource;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.*;
@@ -53,7 +64,8 @@ import static org.junit.jupiter.api.Assertions.*;
  *
  * @author 芋道源码
  */
-@Import({AjReportServiceImpl.class, AjDashboardServiceImpl.class, AjExcelServiceImpl.class, AjShareServiceImpl.class})
+@Import({AjReportServiceImpl.class, AjDashboardServiceImpl.class, AjExcelServiceImpl.class, AjWordServiceImpl.class,
+        AjShareServiceImpl.class})
 public class AjReportServiceImplTest extends BaseDbUnitTest {
 
     @Resource
@@ -67,9 +79,15 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
     @Resource
     private AjExcelMapper excelMapper;
     @Resource
+    private AjWordMapper wordMapper;
+    @Resource
     private AjShareMapper shareMapper;
     @Resource
     private DataSource dataSource;
+    @Resource
+    private AjWordServiceImpl wordService;
+    @Resource
+    private PlatformTransactionManager transactionManager;
 
     // 删除、复制报表走大屏、Excel、分享各自的 Service；它们其余的依赖与本类无关
     @MockitoBean
@@ -201,6 +219,7 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
         // 类型只能是 AjReportTypeEnum 的取值
         assertFalse(validator.validate(newSaveReq("a", "report_unknown")).isEmpty());
         assertTrue(validator.validate(newSaveReq("a", "excel")).isEmpty());
+        assertTrue(validator.validate(newSaveReq("a", WORD)).isEmpty());
         AjReportCopyReqVO copyReqVO = new AjReportCopyReqVO();
         copyReqVO.setId(1L);
         copyReqVO.setName("n");
@@ -350,6 +369,97 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
         // 同编码重建：旧 Excel 内容不会挂到新报表上
         reportService.createReport(newSaveReq("excel1", EXCEL));
         assertNull(excelMapper.selectByReportCode("excel1"));
+    }
+
+    @Test
+    public void testDeleteReport_word_cascade() {
+        // mock 数据：Word 报表、Word 内容和一条分享
+        AjReportDO report = insertReport(reportMapper, "word1", WORD);
+        insertWord(wordMapper, "word1");
+        insertShare(shareMapper, "w1", "word1", null, LocalDateTime.now().plusDays(1), "seed");
+
+        // 调用
+        reportService.deleteReport(report.getId());
+
+        // 断言：报表、Word 内容逻辑删除，分享保留原样
+        assertNull(reportMapper.selectById(report.getId()));
+        assertEquals(1, countRows("word1", true));
+        assertNull(wordMapper.selectByReportCode("word1"));
+        assertEquals(1, countRows("report_aj_word", "word1", true)); // Word 内容逻辑删除
+        assertEquals(0, countRows("report_aj_word", "word1", false));
+        assertEquals("seed", shareMapper.selectByCode("w1").getTokenSeed()); // 分享同源保留原样
+
+        // 同编码重建：旧 Word 内容不会挂到新报表上
+        reportService.createReport(newSaveReq("word1", WORD));
+        assertNull(wordMapper.selectByReportCode("word1"));
+    }
+
+    @Test
+    public void testDeleteReport_word_concurrentFirstSave_noOrphan() throws Exception {
+        // mock 数据：Word 报表，还没有内容
+        AjReportDO report = insertReport(reportMapper, "word_race", WORD);
+
+        // 调用：首次保存已锁定报表行、还没写内容时，删除报表
+        raceSaveAndDelete(report, null);
+
+        // 断言：删除等保存提交后才删内容，报表和刚保存的内容都已删除，不留孤立的 Word 内容
+        assertNull(reportMapper.selectById(report.getId()));
+        assertEquals(1, countRows("report_aj_word", "word_race", true));
+        assertEquals(0, countRows("report_aj_word", "word_race", false));
+    }
+
+    @Test
+    public void testDeleteReport_word_concurrentUpdate_noOrphan() throws Exception {
+        // mock 数据：Word 报表，已有版本 0 的内容
+        AjReportDO report = insertReport(reportMapper, "word_race", WORD);
+        insertWord(wordMapper, "word_race");
+
+        // 调用：再次保存已锁定报表行、还没更新内容时，删除报表
+        raceSaveAndDelete(report, 0);
+
+        // 断言：保存、删除依次完成（不死锁），内容是更新后的版本且已删除
+        assertNull(reportMapper.selectById(report.getId()));
+        assertEquals(0, countRows("report_aj_word", "word_race", false));
+        assertEquals(1, new JdbcTemplate(dataSource).queryForObject("select \"version\" from \"report_aj_word\""
+                + " where \"report_code\" = ? and \"deleted\" = ?", Integer.class, "word_race", true));
+    }
+
+    /**
+     * 并发保存 Word 与删除报表：保存先在事务里锁定报表行，删除在保存写内容之前开始；保存与删除都应成功
+     *
+     * @param version 保存带的版本号：首次保存为 null
+     */
+    private void raceSaveAndDelete(AjReportDO report, Integer version) throws Exception {
+        AjWordSaveReqVO reqVO = new AjWordSaveReqVO();
+        reqVO.setReportId(report.getId());
+        reqVO.setReportCode(report.getCode());
+        reqVO.setContent("{\"id\":\"saved\"}");
+        reqVO.setVersion(version);
+        CountDownLatch locked = new CountDownLatch(1);
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            // 1. 保存：同 saveWord 先锁报表行；停一会儿，让删除在写内容之前开始
+            Future<Integer> save = executor.submit(() -> new TransactionTemplate(transactionManager).execute(status -> {
+                reportService.getReportByCodeForUpdate(report.getCode());
+                locked.countDown();
+                sleepQuietly(300);
+                return wordService.saveWord(reqVO);
+            }));
+            assertTrue(locked.await(5, TimeUnit.SECONDS));
+            // 2. 删除：等保存提交后再删内容和报表
+            reportService.deleteReport(report.getId());
+            assertNotNull(save.get(5, TimeUnit.SECONDS));
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    private static void sleepQuietly(long millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     @Test
@@ -515,25 +625,61 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testCopyReport_word() {
+        // mock 数据：Word 源报表和内容，审计字段固定为其他用户和过去的时间
+        AjReportDO source = fixSourceAudit(newReport("wsrc", WORD));
+        reportMapper.insert(source);
+        // 源 Word 改过一次（版本 1），验证复制后版本号重置
+        AjWordDO sourceWord = fixSourceAudit(newWord("wsrc").setVersion(1));
+        wordMapper.insert(sourceWord);
+
+        // 调用
+        Long newId = reportService.copyReport(newCopyReq(source.getId(), "wcopy"));
+
+        // 断言
+        assertNotNull(reportMapper.selectById(newId));
+        AjWordDO word = wordMapper.selectByReportCode("wcopy");
+        assertNotNull(word);
+        assertNotEquals(sourceWord.getId(), word.getId());
+        assertEquals(Arrays.asList("a", "b"), word.getSetCodes());
+        assertEquals("{}", word.getSetParam());
+        assertEquals(sourceWord.getContent(), word.getContent());
+        assertEquals(0, word.getVersion()); // 版本号重置
+        assertNotEquals(SOURCE_USER, word.getCreator()); // 审计字段不沿用源内容
+        assertNotEquals(SOURCE_USER, word.getUpdater());
+        assertNotEquals(SOURCE_TIME, word.getCreateTime());
+        assertNotEquals(SOURCE_TIME, word.getUpdateTime());
+        assertFalse(word.getDeleted());
+        AjWordDO sourceWordAfter = wordMapper.selectByReportCode("wsrc"); // 源内容不受影响
+        assertEquals(1, sourceWordAfter.getVersion());
+        assertEquals(SOURCE_USER, sourceWordAfter.getCreator());
+        assertEquals(SOURCE_TIME, sourceWordAfter.getUpdateTime());
+    }
+
+    @Test
     public void testCopyReport_undesignedAndShareNotCopied() {
-        // 未设计的大屏、Excel，各有一条分享
+        // 未设计的大屏、Excel，各有一条分享；另有未设计的 Word
         // mock 数据
         AjReportDO screen = insertReport(reportMapper, "u_screen", SCREEN);
         AjReportDO excel = insertReport(reportMapper, "u_excel", EXCEL);
+        AjReportDO word = insertReport(reportMapper, "u_word", WORD);
         insertShare(shareMapper, "us1", "u_screen", null, LocalDateTime.now().plusDays(1), "seed1");
         insertShare(shareMapper, "ue1", "u_excel", "abcd", LocalDateTime.now().plusDays(1), "seed2");
 
-        // 调用：复制两个未设计内容的报表
+        // 调用：复制三个未设计内容的报表
         Long screenCopyId = reportService.copyReport(newCopyReq(screen.getId(), "u_screen_copy"));
         Long excelCopyId = reportService.copyReport(newCopyReq(excel.getId(), "u_excel_copy"));
+        Long wordCopyId = reportService.copyReport(newCopyReq(word.getId(), "u_word_copy"));
 
         // 断言
-        // 同源：只复制目录，没有设计内容时不生成空的大屏、组件或 Excel
+        // 同源：只复制目录，没有设计内容时不生成空的大屏、组件或 Excel；Word 同 Excel
         assertEquals(SCREEN, reportMapper.selectById(screenCopyId).getType());
         assertEquals(EXCEL, reportMapper.selectById(excelCopyId).getType());
+        assertEquals(WORD, reportMapper.selectById(wordCopyId).getType());
         assertNull(dashboardMapper.selectByReportCode("u_screen_copy"));
         assertTrue(widgetMapper.selectListByReportCode("u_screen_copy").isEmpty());
         assertNull(excelMapper.selectByReportCode("u_excel_copy"));
+        assertNull(wordMapper.selectByReportCode("u_word_copy"));
         // 同源：分享不复制；源报表的分享保持原样
         assertEquals(0L, shareMapper.selectCount(AjShareDO::getReportCode, "u_screen_copy"));
         assertEquals(0L, shareMapper.selectCount(AjShareDO::getReportCode, "u_excel_copy"));
@@ -757,6 +903,7 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
 
     private static final String SCREEN = "screen";
     private static final String EXCEL = "excel";
+    private static final String WORD = "word";
 
     // 复制、下载用例中源记录的审计字段：其他用户、过去的时间
     private static final String SOURCE_USER = "100";
@@ -817,6 +964,17 @@ public class AjReportServiceImplTest extends BaseDbUnitTest {
         AjExcelDO excel = newExcel(code);
         mapper.insert(excel);
         return excel;
+    }
+
+    private static AjWordDO newWord(String code) {
+        return new AjWordDO().setReportCode(code).setSetCodes(Arrays.asList("a", "b")).setSetParam("{}")
+                .setContent("{\"id\":\"doc\",\"body\":{\"dataStream\":\"正文\\r\\n\"}}");
+    }
+
+    private static AjWordDO insertWord(AjWordMapper mapper, String code) {
+        AjWordDO word = newWord(code);
+        mapper.insert(word);
+        return word;
     }
 
     private static AjShareDO insertShare(AjShareMapper mapper, String shareCode, String reportCode, String password,

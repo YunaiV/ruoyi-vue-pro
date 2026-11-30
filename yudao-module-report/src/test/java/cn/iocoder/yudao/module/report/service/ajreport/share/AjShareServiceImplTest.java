@@ -49,6 +49,9 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.*;
 import static cn.iocoder.yudao.module.report.enums.PermissionConstants.AJ_DASHBOARD_SHARE;
 import static cn.iocoder.yudao.module.report.enums.PermissionConstants.AJ_EXCEL_SHARE;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -320,6 +323,19 @@ public class AjShareServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> shareService.createShare(createReq("scr", 1, false)), AJ_SHARE_NO_PERMISSION);
         // 断言：共创建 2 条分享
         assertEquals(2, shareMapper.selectCount());
+    }
+
+    @Test
+    public void testCreateShare_wordNotSupported() {
+        // mock 数据：Word 报表；mock 方法：授予全部分享权限
+        insertReport(reportMapper, "doc", WORD);
+        when(securityFrameworkService.hasPermission(anyString())).thenReturn(true);
+
+        // 调用，并断言异常：Word 暂不支持分享，不按大屏、Excel 的权限放行，也不落库
+        assertServiceException(() -> shareService.createShare(createReq("doc", 1, false)),
+                AJ_REPORT_TYPE_NOT_SUPPORTED, WORD);
+        verify(securityFrameworkService, never()).hasPermission(anyString());
+        assertEquals(0, shareMapper.selectCount());
     }
 
     @Test
@@ -636,6 +652,7 @@ public class AjShareServiceImplTest extends BaseDbUnitTest {
 
     private static final String SCREEN = "screen";
     private static final String EXCEL = "excel";
+    private static final String WORD = "word";
 
     private static AjReportDO insertReport(AjReportMapper mapper, String code, String type) {
         AjReportDO report = new AjReportDO().setName("名称-" + code).setCode(code).setType(type)
