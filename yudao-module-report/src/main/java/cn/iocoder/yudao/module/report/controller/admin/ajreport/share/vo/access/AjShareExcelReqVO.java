@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access;
 
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.report.enums.ajreport.excel.AjExcelExportTypeEnum;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Size;
@@ -14,9 +16,8 @@ public class AjShareExcelReqVO {
     @Size(max = 8192, message = "查询参数长度不能超过 8192")
     private String setParam;
 
-    @Schema(description = "导出类型，仅导出时使用：gaea_template_excel 导出 xlsx，gaea_template_pdf 导出 PDF，gaea_template_word 导出 Word（docx）",
-            example = "gaea_template_excel")
-    @Size(max = 50, message = "导出类型长度不能超过 50")
+    @Schema(description = "导出类型，仅导出时使用：excel 导出 xlsx，pdf 导出 PDF，word 导出 Word（docx）", example = "excel")
+    @InEnum(value = AjExcelExportTypeEnum.class, message = "导出类型必须是 {value}")
     private String exportType;
 
 }

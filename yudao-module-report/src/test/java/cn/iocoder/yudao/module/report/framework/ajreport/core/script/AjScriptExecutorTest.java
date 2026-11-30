@@ -2,10 +2,10 @@ package cn.iocoder.yudao.module.report.framework.ajreport.core.script;
 
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
-import com.alibaba.fastjson.JSON;
-import com.alibaba.fastjson.JSONArray;
-import com.alibaba.fastjson.JSONObject;
-import com.alibaba.fastjson.serializer.SerializerFeature;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSONObject;
+import com.alibaba.fastjson2.JSONWriter;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -87,7 +87,7 @@ public class AjScriptExecutorTest {
         // 准备参数
         // 同源：可以访问 Java（Java.type），只禁止黑名单里的类
         String script = "function dataTransform(data){"
-                + " var ArrayList = Java.type('java.util.ArrayList'); var JSONObject = Java.type('com.alibaba.fastjson.JSONObject');"
+                + " var ArrayList = Java.type('java.util.ArrayList'); var JSONObject = Java.type('com.alibaba.fastjson2.JSONObject');"
                 + " var list = new ArrayList(); var row = new JSONObject(); row.put('n', data.size()); list.add(row); return list; }";
 
         // 调用
@@ -163,7 +163,7 @@ public class AjScriptExecutorTest {
         assertEquals("[null,{\"k\":1}]", JsonUtils.toJsonString(row.get("b")));
         assertEquals("[null,null,null,null]", JsonUtils.toJsonString(row.get("c")));
         assertEquals(4, row.getIntValue("n"));
-        assertEquals("[1,null,null,\"x\"]", JSON.toJSONString(row.get("a"), SerializerFeature.WriteMapNullValue));
+        assertEquals("[1,null,null,\"x\"]", JSON.toJSONString(row.get("a"), JSONWriter.Feature.WriteNulls));
 
         // 调用，并断言异常：只设 length、没有元素的稀疏数组，length 超出 Java 的 int 范围（JS 允许到 2^32 - 1），报脚本错误，不截断
         for (String length : new String[]{"2147483648", "4294967295"}) {
@@ -355,7 +355,7 @@ public class AjScriptExecutorTest {
     // ========== Groovy ==========
 
     private static final String GROOVY_OLD_PACKAGE = "package com;\n\n"
-            + "import com.alibaba.fastjson.JSONObject;\n"
+            + "import com.alibaba.fastjson2.JSONObject;\n"
             + "import com.anjiplus.template.gaea.business.modules.datasettransform.service.IGroovyHandler;\n\n"
             + "import java.util.List;\n\n"
             + "public class DemoGroovyHandler implements IGroovyHandler {\n\n"
@@ -384,7 +384,7 @@ public class AjScriptExecutorTest {
         // 同源：在本进程执行，可以使用 Java 类
         // 准备参数
         String script = "import cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjGroovyHandler\n"
-                + "import com.alibaba.fastjson.JSONObject\n"
+                + "import com.alibaba.fastjson2.JSONObject\n"
                 + "class H implements AjGroovyHandler {\n"
                 + "  List<JSONObject> transform(List<JSONObject> data) {\n"
                 + "    def row = new JSONObject(); row.put('n', data.size()); row.put('p', System.getProperty('java.version') != null)\n"
@@ -447,7 +447,7 @@ public class AjScriptExecutorTest {
      */
     private static String oldHandlerClass(String header, String implementsName, String tag) {
         return header + "\n"
-                + "import com.alibaba.fastjson.JSONObject\n"
+                + "import com.alibaba.fastjson2.JSONObject\n"
                 + "class Tag" + tag + "Handler implements " + implementsName + " {\n"
                 + "  List<JSONObject> transform(List<JSONObject> data) {\n"
                 + "    data.each { it.put('tag', '" + tag + "') }\n"
@@ -571,7 +571,7 @@ public class AjScriptExecutorTest {
     public void testTransformParams_groovy() {
         // 准备参数：Groovy 处理器，入口同数据转换
         String script = "import cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjGroovyHandler\n"
-                + "import com.alibaba.fastjson.JSONObject\n"
+                + "import com.alibaba.fastjson2.JSONObject\n"
                 + "class P implements AjGroovyHandler {\n"
                 + "  List<JSONObject> transform(List<JSONObject> data) { data[0].put('status', data[0].getString('status') + 'G'); data }\n"
                 + "}";
@@ -584,7 +584,7 @@ public class AjScriptExecutorTest {
     public void testTransformParams_groovyPrimitiveArray() {
         // 准备参数：Groovy 返回基本类型数组 int[]，同 Object[] 作为简单值的数组
         String script = "import cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjGroovyHandler\n"
-                + "import com.alibaba.fastjson.JSONObject\n"
+                + "import com.alibaba.fastjson2.JSONObject\n"
                 + "class P implements AjGroovyHandler {\n"
                 + "  List<JSONObject> transform(List<JSONObject> data) {\n"
                 + "    data[0].put('ids', [1, 2] as int[]); data[0].put('names', ['a', 'b'] as String[]); data\n"

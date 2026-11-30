@@ -1,7 +1,6 @@
 package cn.iocoder.yudao.module.ai1.service.session;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.message.AiSessionMessageAnswerReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.message.AiSessionMessagePageReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.message.AiSessionMessageRespVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.message.AiSessionMessageSendReqVO;
@@ -45,26 +44,12 @@ public interface AiSessionMessageService {
     SseEmitter resumeSessionMessageStream(Long userId, Long messageId, String lastEventId);
 
     /**
-     * 回答 ask_question 的提问：校验会话归属与待回答的提问 → 登记回答并创建续接占位 → 投递续接任务
-     *
-     * 1. 不打开 SSE 连接：调用方拿返回的续接占位编号，走 {@link #resumeSessionMessageStream} 接收流式结果
-     * 2. 同一提问只登记一次回答：已回答时不再改写，返回原来的续接占位；它仍在生成中、但还没开始执行（投递失败、提交后中断）时重新投递
-     *
-     * @param userId      用户编号
-     * @param answerReqVO 回答信息
-     * @return 续接占位的助手消息编号，即结果流标识
-     */
-    Long answerSessionMessage(Long userId, @Valid AiSessionMessageAnswerReqVO answerReqVO);
-
-    /**
-     * 停止【我的】助手消息生成：校验消息所属会话归属当前用户后，只停止这一条，跨节点生效
-     *
-     * 消息已结束时不处理：迟到的请求不会停掉之后的新一轮
+     * 停止【我的】会话生成：校验会话归属后，终止会话中生成中的助手消息，跨节点生效
      *
      * @param userId    用户编号
-     * @param messageId 助手消息编号
+     * @param sessionId 会话编号
      */
-    void stopSessionMessageMy(Long userId, Long messageId);
+    void stopSessionMessageMy(Long userId, Long sessionId);
 
     // ========== 查询 ==========
 

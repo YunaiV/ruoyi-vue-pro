@@ -7,18 +7,15 @@ import com.alibaba.fastjson2.JSONObject;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-// TODO @AI：能都使用 fastjosn2 么？jdk8 也是。。。可以评估下；
 /**
- * Excel 报表落库格式（Univer 工作簿快照 IWorkbookData）的公共部分：键名、格式版本标记、结构校验，
- * 以及快照与内部模型之间的 JSON 类型桥接（上游跟进 AF.24）
+ * Excel 报表的 Univer 工作簿快照（IWorkbookData）：字段名、格式版本标记和结构校验
  *
  * 落库与接口只有快照一种格式；展开、公式重算、图表、xlsx、PDF、Word 的既有算法仍在内部模型（工作表数组）上运行，
  * 由 {@link AjUniverSnapshotReader} 读入、{@link AjUniverSnapshotWriter} 写出，算法本身不改。
- * 新代码用 fastjson2；内部模型是既有算法使用的 com.alibaba.fastjson 类型，只在 {@link #toInternalSheets} 这一处转换
+ * Univer 快照和报表内部对象统一使用 Fastjson2。
  *
  * @author 芋道源码
  */
@@ -48,6 +45,65 @@ public final class AjUniverSnapshotUtil {
     public static final String KEY_CUSTOM_VIEW_CONFIG = AjExcelSheetConstants.KEY_VIEW_CONFIG;
 
     /**
+     * 快照工作簿：样式表，{样式编号: 样式}。
+     * 快照的结构键只收录读取器、写出器、校验共用的；单元格、样式、绘图项里的短键只在一处读写，就近写字面量
+     */
+    static final String KEY_STYLES = "styles";
+    /**
+     * 工作簿：工作表，{工作表编号: 工作表}
+     */
+    static final String KEY_SHEETS = "sheets";
+    /**
+     * 工作簿：工作表编号的顺序
+     */
+    static final String KEY_SHEET_ORDER = "sheetOrder";
+    /**
+     * 工作簿：插件资源数组，每项 {name, data}，data 是 JSON 文本
+     */
+    static final String KEY_RESOURCES = "resources";
+    /**
+     * 工作簿、单元格：自定义数据，Univer 原样保存
+     */
+    static final String KEY_CUSTOM = "custom";
+    /**
+     * 工作簿、工作表：默认样式，样式编号或样式对象
+     */
+    static final String KEY_DEFAULT_STYLE = "defaultStyle";
+    /**
+     * 工作表：单元格矩阵，{行号: {列号: 单元格}}；不同于内部模型的 celldata 数组
+     */
+    static final String KEY_SHEET_CELL_DATA = "cellData";
+    /**
+     * 工作表：合并区域数组，每项 {startRow, endRow, startColumn, endColumn}
+     */
+    static final String KEY_MERGE_DATA = "mergeData";
+    /**
+     * 工作表：行信息，{行号: {h 行高, ia 是否自动行高, ah 自动行高, hd 隐藏, s 行样式}}
+     */
+    static final String KEY_ROW_DATA = "rowData";
+    /**
+     * 工作表：列信息，{列号: {w 列宽, hd 隐藏, s 列样式}}
+     */
+    static final String KEY_COLUMN_DATA = "columnData";
+
+    /**
+     * 单元格的值类型 t：文本
+     */
+    static final int VALUE_TYPE_STRING = 1;
+    /**
+     * 单元格的值类型 t：数值
+     */
+    static final int VALUE_TYPE_NUMBER = 2;
+    /**
+     * 单元格的值类型 t：逻辑值，v 为 1 或 0
+     */
+    static final int VALUE_TYPE_BOOLEAN = 3;
+    /**
+     * 单元格的值类型 t：强制文本，像数字的文本不按数值处理
+     */
+    static final int VALUE_TYPE_FORCE_STRING = 4;
+
+    /**
      * 内部模型的工作表：读取器暂存的、内部模型用不到的 Univer 工作表键（冻结、缩放、默认样式等），写出器原样写回
      */
     static final String KEY_SHEET_STASH = "ajUniverSheet";
@@ -59,11 +115,6 @@ public final class AjUniverSnapshotUtil {
      * 内部模型的图片：读取器暂存的 Univer 绘图项原文，写出器在它之上改写位置
      */
     static final String KEY_DRAWING_STASH = "ajUniverDrawing";
-    /**
-     * 单元格 custom：迁移时记下的旧字体编号 {i: 旧编号, n: 迁移时换成的字体名}。
-     * 旧预览与旧导出对同一编号用的是两张不同的字体表；读取器在样式里的字体名仍是 n 时还原成编号（导出不变），被改过则以新字体名为准
-     */
-    static final String KEY_LEGACY_FONT = "ajFf";
     /**
      * 单元格 custom：内部模型的值类型 ct.t（n 数值、s 字符串、d 日期、e 错误、b 逻辑、g 常规）。
      * 值类型决定展开、导出时怎么处理值（如数值类型的模板格，展开出的数字文本才写成数值），而 Univer 的值类型只有数值、文本、逻辑，
@@ -107,11 +158,6 @@ public final class AjUniverSnapshotUtil {
      */
     static final String CHART_COMPONENT_KEY = "AjExcelChart";
 
-    /**
-     * 旧设计器（Luckysheet）的字体表：下标即单元格 ff 的编号。取自一期验收用的资源包 luckysheet.umd.js 的 fontarray
-     */
-    static final String[] LEGACY_PREVIEW_FONTS = {"Times New Roman", "Arial", "Tahoma", "Verdana", "微软雅黑", "宋体", "黑体",
-            "楷体", "仿宋", "新宋体", "华文新魏", "华文行楷", "华文隶书"};
     /**
      * 内部模型的默认行高、列宽（像素，不含 1 像素网格线），同 AjXlsExportUtil 的 PREVIEW_DEFAULT_*
      */
@@ -166,7 +212,7 @@ public final class AjUniverSnapshotUtil {
      */
     public static void validate(JSONObject snapshot) {
         // 1. 格式版本标记
-        JSONObject custom = object(snapshot.get("custom"));
+        JSONObject custom = object(snapshot.get(KEY_CUSTOM));
         JSONObject format = custom == null ? null : object(custom.get(KEY_FORMAT));
         if (format == null || !FORMAT_TYPE.equals(format.get("type"))) {
             throw new IllegalArgumentException("缺少格式版本标记 custom." + KEY_FORMAT);
@@ -176,8 +222,8 @@ public final class AjUniverSnapshotUtil {
             throw new IllegalArgumentException("不支持的格式版本 " + format.get("version"));
         }
         // 2. 工作表：sheetOrder 是非空的字符串数组，每个编号在 sheets 里是对象
-        JSONObject sheets = object(snapshot.get("sheets"));
-        Object order = snapshot.get("sheetOrder");
+        JSONObject sheets = object(snapshot.get(KEY_SHEETS));
+        Object order = snapshot.get(KEY_SHEET_ORDER);
         if (sheets == null || !(order instanceof List) || ((List<?>) order).isEmpty()) {
             throw new IllegalArgumentException("缺少工作表（sheets、sheetOrder）");
         }
@@ -199,39 +245,8 @@ public final class AjUniverSnapshotUtil {
      * 快照里的查看设置；没有时返回 null
      */
     public static JSONObject getViewConfig(JSONObject snapshot) {
-        JSONObject custom = snapshot == null ? null : object(snapshot.get("custom"));
+        JSONObject custom = snapshot == null ? null : object(snapshot.get(KEY_CUSTOM));
         return custom == null ? null : object(custom.get(KEY_CUSTOM_VIEW_CONFIG));
-    }
-
-    // ========== 与内部模型的类型桥接 ==========
-
-    /**
-     * 读取器的结果转成内部模型的类型（com.alibaba.fastjson）：既有算法按该类型判断对象、数组，逐层转换
-     */
-    public static List<com.alibaba.fastjson.JSONObject> toInternalSheets(List<JSONObject> sheets) {
-        List<com.alibaba.fastjson.JSONObject> result = new ArrayList<>(sheets.size());
-        for (JSONObject sheet : sheets) {
-            result.add((com.alibaba.fastjson.JSONObject) toInternal(sheet));
-        }
-        return result;
-    }
-
-    private static Object toInternal(Object value) {
-        if (value instanceof Map) {
-            com.alibaba.fastjson.JSONObject object = new com.alibaba.fastjson.JSONObject(true);
-            for (Map.Entry<?, ?> entry : ((Map<?, ?>) value).entrySet()) {
-                object.put(String.valueOf(entry.getKey()), toInternal(entry.getValue()));
-            }
-            return object;
-        }
-        if (value instanceof List) {
-            com.alibaba.fastjson.JSONArray array = new com.alibaba.fastjson.JSONArray();
-            for (Object item : (List<?>) value) {
-                array.add(toInternal(item));
-            }
-            return array;
-        }
-        return value;
     }
 
     // ========== 值类型 ==========
@@ -245,13 +260,13 @@ public final class AjUniverSnapshotUtil {
      * @param fa    数字格式，没有时为 General
      */
     static String naturalType(Object value, Integer type, String fa) {
-        if ((type != null && type == 3) || value instanceof Boolean) {
+        if ((type != null && type == VALUE_TYPE_BOOLEAN) || value instanceof Boolean) {
             return "b";
         }
-        if (value instanceof Number && (type == null || type == 2)) {
+        if (value instanceof Number && (type == null || type == VALUE_TYPE_NUMBER)) {
             return "n";
         }
-        if ("@".equals(fa) || (type != null && type == 4)) {
+        if ("@".equals(fa) || (type != null && type == VALUE_TYPE_FORCE_STRING)) {
             return "s";
         }
         if (fa == null || fa.isEmpty() || "General".equalsIgnoreCase(fa)) {
@@ -357,16 +372,30 @@ public final class AjUniverSnapshotUtil {
     }
 
     /**
-     * 单元格位置的键：行号在高位
+     * 像素值保留两位小数，整数写成整数：绘图项的位置、锚点偏移、裁剪框都用它，快照里不出现 12.000000001 这类浮点尾数
+     */
+    static Object round(double value) {
+        double rounded = Math.round(value * 100) / 100d;
+        return rounded == Math.rint(rounded) ? (Object) (long) rounded : (Object) rounded;
+    }
+
+    /**
+     * 单元格位置的键：行号在高位、列号在低 16 位（列下标最大 16383），按键排序即按行、再按列
      */
     static long cellKey(int row, int column) {
         return ((long) row << 16) | column;
     }
 
+    /**
+     * @return {@link #cellKey} 里的行号
+     */
     static int keyRow(long key) {
         return (int) (key >> 16);
     }
 
+    /**
+     * @return {@link #cellKey} 里的列号
+     */
     static int keyColumn(long key) {
         return (int) (key & 0xFFFF);
     }

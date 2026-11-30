@@ -40,8 +40,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.Collections;
 import java.util.Arrays;
 import cn.hutool.core.util.StrUtil;
-import com.alibaba.fastjson.JSON;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONObject;
 import cn.hutool.core.io.IoUtil;
 import com.fasterxml.jackson.core.JacksonException;
 
@@ -547,7 +547,7 @@ public class AjHttpExecutorTest {
         }
         // Elasticsearch SQL 的 JSONObject：JSON 数组无法转换
         ServiceException ex = assertServiceExceptionCode(() -> executor.execute(base + "/jsonArray", "GET", null, null, JSONObject.class), AJ_DATA_SOURCE_CONNECTION_FAILED);
-        assertTrue(ex.getMessage().contains("Error while extracting response for type [class com.alibaba.fastjson.JSONObject]"), ex.getMessage());
+        assertTrue(ex.getMessage().contains("Error while extracting response for type [" + JSONObject.class + "]"), ex.getMessage());
     }
 
     @Test

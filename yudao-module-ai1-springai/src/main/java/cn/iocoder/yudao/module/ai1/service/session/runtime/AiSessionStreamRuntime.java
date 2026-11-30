@@ -40,7 +40,6 @@ import cn.iocoder.yudao.module.ai1.service.requestlog.advisor.AiRequestLogAdviso
 import cn.iocoder.yudao.module.ai1.service.requestlog.dto.AiRequestLogCreateReqDTO;
 import cn.iocoder.yudao.module.ai1.service.session.AiSessionMessageService;
 import cn.iocoder.yudao.module.ai1.service.session.AiSessionService;
-import cn.iocoder.yudao.module.ai1.tool.AiToolCallCaptureManager;
 import cn.iocoder.yudao.module.ai1.tool.AiToolCallbackRecorder;
 import cn.iocoder.yudao.module.ai1.tool.AiToolContext;
 import cn.iocoder.yudao.module.ai1.tool.AiToolProvider;
@@ -60,10 +59,7 @@ import org.redisson.api.RTopic;
 import org.redisson.api.RedissonClient;
 import org.redisson.api.stream.*;
 import org.redisson.client.codec.StringCodec;
-import org.springaicommunity.agent.advisors.InterruptAdvisor;
-import org.springaicommunity.agent.advisors.TurnInterruptedException;
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.chat.client.advisor.ToolCallingAdvisor;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
@@ -105,7 +101,7 @@ import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SESSION_MESSA
  * 2. 生成（worker 侧，{@link #start} 拉起的消费线程）：{@link #consumeLoop} → {@link #handleTask} → {@link #generate}；
  *    内容分块经 {@link AiSessionMessagePartBuffer} 增量写入结果流，结束后回填助手消息并 XACK
  * 3. 下发与续传（连接侧）：{@link #streamResult} 从结果流 XREAD 转发为 SSE；携带 lastEventId 时从断点之后重放，不重新生成
- * 4. 停止（请求侧）：{@link #cancelMessage} 按助手消息写入停止意图并广播，执行节点中断生成；排队中的任务直接收尾
+ * 4. 停止（请求侧）：{@link #cancel} 按助手消息写入停止意图并广播，执行节点中断生成；排队中的任务直接收尾
  * 5. 上下文压缩（worker 侧）：{@link #generate} 在首个对话请求之前按阈值同步压缩，或在首个请求被拒为输入超窗后补救一次，
  *    见 {@link #compact}；同一轮合计最多一次摘要，压缩阶段不接受用户停止
  *
@@ -276,10 +272,6 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     private static final String FIELD_ATTACHMENT_URLS = "attachmentUrls";
     private static final String FIELD_REASONING_LEVEL = "reasoningLevel";
     private static final String FIELD_TENANT_ID = "tenantId";
-    /**
-     * 续接任务标记：用户回答 ask_question 后，按原 tool call 续接，不再追加当前提问与附件
-     */
-    private static final String FIELD_CONTINUATION = "continuation";
     private static final String FIELD_TYPE = "type";
     private static final String FIELD_DATA = "data";
 
@@ -445,21 +437,6 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         }
     }
 
-    /**
-     * 是否为 InterruptAdvisor 结束本轮：流式时会被包装（例如 IllegalStateException），按异常链判定
-     */
-    static boolean isTurnInterrupted(Throwable e) {
-        for (Throwable cause = e; cause != null; cause = cause.getCause()) {
-            if (cause instanceof TurnInterruptedException) {
-                return true;
-            }
-            if (cause.getCause() == cause) {
-                break;
-            }
-        }
-        return false;
-    }
-
     private static boolean isRedisError(Throwable e, String code) {
         for (Throwable cause = e; cause != null; cause = cause.getCause()) {
             if (StrUtil.contains(cause.getMessage(), code)) {
@@ -484,27 +461,6 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
      */
     public void submit(Long messageId, Long agentId, Long sessionId, String content, boolean webSearch,
                        List<String> attachmentUrls, String reasoningLevel) {
-        submit(messageId, agentId, sessionId, content, webSearch, attachmentUrls, reasoningLevel, false);
-    }
-
-    /**
-     * 投递续接任务：用户回答 ask_question 后，在续接占位上按原 tool call 继续生成
-     *
-     * 与普通任务共用队列、执行锁与收尾；上下文按会话历史还原（原提问 + 带回答的 tool call），不再追加当前提问与附件。
-     * 同一占位重复投递是安全的：执行锁、消息状态与结果流保证只生成一次
-     *
-     * @param messageId      续接占位的助手消息编号，即结果流标识
-     * @param agentId        Agent 编号
-     * @param sessionId      会话编号
-     * @param webSearch      本轮是否提供联网搜索
-     * @param reasoningLevel 本轮思考档位，为空时使用模型默认档位
-     */
-    public void submitContinuation(Long messageId, Long agentId, Long sessionId, boolean webSearch, String reasoningLevel) {
-        submit(messageId, agentId, sessionId, "", webSearch, null, reasoningLevel, true);
-    }
-
-    private void submit(Long messageId, Long agentId, Long sessionId, String content, boolean webSearch,
-                        List<String> attachmentUrls, String reasoningLevel, boolean continuation) {
         // 1. 组装任务字段
         Map<String, String> fields = new LinkedHashMap<>();
         // 1.1 租户可选：存在租户才携带，关闭多租户时 worker 直接执行
@@ -524,24 +480,9 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         if (StrUtil.isNotBlank(reasoningLevel)) {
             fields.put(FIELD_REASONING_LEVEL, reasoningLevel);
         }
-        if (continuation) {
-            fields.put(FIELD_CONTINUATION, Boolean.TRUE.toString());
-        }
 
         // 2. 投递到任务队列，超过最大长度时近似裁剪最早的任务
         getTaskStream().add(StreamAddArgs.entries(fields).trimNonStrict().maxLen(TASK_STREAM_MAX_LENGTH).noLimit());
-    }
-
-    /**
-     * 助手消息的结果流是否存在：存在说明 worker 已开始执行（或已执行完）
-     *
-     * 用于续接投递的恢复：回答已提交、续接占位仍在生成中且结果流不存在时，可以重新投递同一占位
-     *
-     * @param messageId 助手消息编号
-     * @return 是否存在
-     */
-    public boolean isResultStreamExists(Long messageId) {
-        return getResultStream(messageId).isExists();
     }
 
     /**
@@ -590,39 +531,38 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     // ==================== 停止 ====================
 
     /**
+     * 停止会话中生成中的助手消息：用户主动停止
+     *
+     * 正在压缩上下文时不打断摘要：停止请求照常受理并记录，压缩结束后再停止本轮
+     *
+     * @param sessionId 会话编号
+     */
+    public void cancel(Long sessionId) {
+        cancel(sessionId, true);
+    }
+
+    /**
      * 停止会话中生成中的助手消息
      *
      * 按助手消息写入停止意图并广播，覆盖其他节点执行中、排队中的任务
      *
      * @param sessionId  会话编号
      * @param deferrable 正在压缩上下文时，是否把停止记录下来、等压缩结束后再生效。
-     *                   删除会话传 false：压缩中直接拒绝，避免会话已删、后台还在继续执行
+     *                   用户主动停止传 true；删除会话传 false：压缩中直接拒绝，避免会话已删、后台还在继续执行
      */
     public void cancel(Long sessionId, boolean deferrable) {
         // 1. 按请求时刻定位生成中的助手消息；之后发送的新一轮不受影响
         List<Long> messageIds = sessionMessageService.getGeneratingAssistantMessageIdList(sessionId);
-        // 2. 逐条停止
-        messageIds.forEach(messageId -> cancelMessage(messageId, deferrable));
-    }
-
-    /**
-     * 停止指定的助手消息：用户主动停止时调用方已确认消息归属、在请求时刻仍在生成中
-     *
-     * 只作用于这一条消息：迟到的请求不会停掉之后的新一轮；消息已结束时，停止意图随过期时间清除，不影响其它消息
-     *
-     * @param messageId  助手消息编号
-     * @param deferrable 正在压缩上下文时，是否把停止记录下来、等压缩结束后再生效：用户主动停止传 true，
-     *                   摘要不被打断，压缩结束后再停止本轮；删除会话传 false，见 {@link #cancel(Long, boolean)}
-     */
-    public void cancelMessage(Long messageId, boolean deferrable) {
         Duration ttl = Duration.ofSeconds(aiProperties.getSession().getStream().getTtlSeconds());
-        // 1.1 写入停止意图：worker 执行前、执行中都会检查，与结果流的过期时间一致
-        // 1.2 广播停止通知，执行节点即时中断。记在压缩阶段标记上的停止不广播：摘要不被打断，由 worker 在压缩结束后处理
-        if (requestStop(messageId, ttl, deferrable)) {
-            getStopTopic().publish(String.valueOf(messageId));
+        for (Long messageId : messageIds) {
+            // 2.1 写入停止意图：worker 执行前、执行中都会检查，与结果流的过期时间一致
+            // 2.2 广播停止通知，执行节点即时中断。记在压缩阶段标记上的停止不广播：摘要不被打断，由 worker 在压缩结束后处理
+            if (requestStop(messageId, ttl, deferrable)) {
+                getStopTopic().publish(String.valueOf(messageId));
+            }
+            // 2.3 没有 worker 执行时（排队中，或 worker 已退出、只留下还没过期的压缩阶段标记），直接收尾
+            cancelQueuedTask(messageId);
         }
-        // 2. 没有 worker 执行时（排队中，或 worker 已退出、只留下还没过期的压缩阶段标记），直接收尾
-        cancelQueuedTask(messageId);
     }
 
     /**
@@ -932,7 +872,6 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         List<String> attachmentUrls = StrUtil.isNotBlank(fields.get(FIELD_ATTACHMENT_URLS))
                 ? JsonUtils.parseArray(fields.get(FIELD_ATTACHMENT_URLS), String.class) : Collections.emptyList();
         String reasoningLevel = fields.get(FIELD_REASONING_LEVEL);
-        boolean continuation = Boolean.parseBoolean(fields.get(FIELD_CONTINUATION));
 
         // 3. 登记运行上下文，供停止时中断生成线程
         RunContext context = new RunContext(Thread.currentThread());
@@ -961,7 +900,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
             checkTaskLock(lock, workerThreadId);
             appendResult(messageId, AiSessionStreamEventEnum.PING.getEvent(), EMPTY_DATA);
             generate(context, buffer, result, messageId, agentId, sessionId, content, webSearch,
-                    attachmentUrls, reasoningLevel, continuation, lock, workerThreadId);
+                    attachmentUrls, reasoningLevel, lock, workerThreadId);
         } catch (Exception e) {
             failure = e;
         } finally {
@@ -1105,14 +1044,12 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
      * @param webSearch 本轮是否提供联网搜索
      * @param attachmentUrls 本轮附件地址数组
      * @param reasoningLevel 本轮思考档位
-     * @param continuation   是否为回答 ask_question 后的续接：上下文按会话历史还原，不追加当前提问与附件
      * @param lock           执行锁
      * @param workerThreadId worker 线程编号，用于校验执行锁归属
      */
     private void generate(RunContext context, AiSessionMessagePartBuffer buffer, GenerateResult result,
                           Long messageId, Long agentId, Long sessionId, String content, boolean webSearch,
-                          List<String> attachmentUrls, String reasoningLevel, boolean continuation,
-                          RLock lock, long workerThreadId) {
+                          List<String> attachmentUrls, String reasoningLevel, RLock lock, long workerThreadId) {
         // 1.1 生成可能发生在其他节点，重新校验会话存在、Agent 对会话用户仍可用（开启，且公开或本人创建）
         AiSessionDO session = sessionService.getSession(sessionId);
         if (session == null) {
@@ -1156,11 +1093,10 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         toolCallbacks = AiToolCallbackRecorder.wrap(toolCallbacks, buffer, toolContext,
                 aiProperties.getSession().getTool().getMaxCallsPerReply(), toolContext.getToolTitles());
 
-        // 4.1 当前提问：先于上下文视图构建，它和系统指令、工具定义一起占用模型的输入上限。
-        // 续接时没有当前提问：原提问与带回答的 tool call 都在会话历史的末尾（最新一轮），由上下文视图还原
+        // 4.1 当前提问：先于上下文视图构建，它和系统指令、工具定义一起占用模型的输入上限
         SystemMessage systemMessage = new SystemMessage(systemPromptBuilder.toString());
-        UserMessage userMessage = continuation ? null : buildUserMessage(content, attachmentUrls, model);
-        UserMessage attachmentMessage = continuation ? null : buildAttachmentUserMessage(attachmentUrls, model);
+        UserMessage userMessage = buildUserMessage(content, attachmentUrls, model);
+        UserMessage attachmentMessage = buildAttachmentUserMessage(attachmentUrls, model);
         // 4.2 上下文视图：最新摘要 + 覆盖边界之后的原文。主动压缩在首个对话请求之前，达到阈值才尝试；
         // 同一轮合计最多发起一次摘要调用，由运行上下文记录：没有真正发起调用的不算（没有进入压缩阶段、调用前的准备失败），之后仍可补救
         AiPlatformEnum platform = AiPlatformEnum.validatePlatform(model.getPlatform());
@@ -1195,11 +1131,11 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
                 model.getModel(), ObjUtil.defaultIfNull(agent.getTemperature(), model.getTemperature()),
                 maxTokens,
                 toolCallbacks, CollUtil.isNotEmpty(toolCallbacks) ? toolContextMap : null,
-                userMessage != null && CollUtil.isNotEmpty(userMessage.getMedia()), reasoningOptions);
+                CollUtil.isNotEmpty(userMessage.getMedia()), reasoningOptions);
 
         // 6. 流式会话。首个对话请求被供应商明确拒为输入超窗时，补救压缩一次，并在同一占位上重发一次
         try {
-            streamChat(context, buffer, result, toolContext, messageId, agentId, session, model, chatModel,
+            streamChat(context, buffer, result, messageId, agentId, session, model, chatModel,
                     buildPrompt(systemMessage, view, userMessage, attachmentMessage, chatOptions));
         } catch (RuntimeException e) {
             // 6.1 只按平台的精确错误码识别，不根据状态码、错误文案或 finish_reason 推断
@@ -1220,7 +1156,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
             // 仍被明确拒为输入超窗时以“上下文过长”结束，其他错误按原失败收尾
             log.info("[generate][助手消息({}) 首个请求被拒为输入超窗，已补救压缩并重发]", messageId);
             try {
-                streamChat(context, buffer, result, toolContext, messageId, agentId, session, model, chatModel,
+                streamChat(context, buffer, result, messageId, agentId, session, model, chatModel,
                         buildPrompt(systemMessage, compactedView, userMessage, attachmentMessage, chatOptions));
             } catch (RuntimeException retryException) {
                 if (!context.isStopped() && AiChatUtils.isContextLengthExceeded(platform, retryException)) {
@@ -1253,8 +1189,8 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
      */
     private static long getPromptOverheadChars(SystemMessage systemMessage, UserMessage userMessage, UserMessage attachmentMessage,
                                                List<ToolCallback> toolCallbacks) {
-        // 1. 系统指令、当前提问：续接时没有当前提问
-        long chars = StrUtil.length(systemMessage.getText()) + (userMessage != null ? StrUtil.length(userMessage.getText()) : 0);
+        // 1. 系统指令、当前提问
+        long chars = StrUtil.length(systemMessage.getText()) + StrUtil.length(userMessage.getText());
         // 2. 附件正文：没有附件时为空
         if (attachmentMessage != null) {
             chars += StrUtil.length(attachmentMessage.getText());
@@ -1269,16 +1205,14 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     }
 
     /**
-     * 构建 Prompt：系统指令 + 上下文视图（摘要、原文） + 当前提问（只加一次） + 附件；续接时没有当前提问与附件
+     * 构建 Prompt：系统指令 + 上下文视图（摘要、原文） + 当前提问（只加一次） + 附件
      */
     private Prompt buildPrompt(SystemMessage systemMessage, AiSessionCompactor.View view, UserMessage userMessage,
                                UserMessage attachmentMessage, ChatOptions chatOptions) {
         List<Message> messages = new ArrayList<>();
         messages.add(systemMessage);
         messages.addAll(sessionCompactor.buildHistoryMessages(view));
-        if (userMessage != null) {
-            messages.add(userMessage);
-        }
+        messages.add(userMessage);
         if (attachmentMessage != null) {
             messages.add(attachmentMessage);
         }
@@ -1288,28 +1222,20 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     /**
      * 流式会话一次：每次对话请求写一行请求日志，biz_id 指向助手消息，并记录 Agent 与会话维度；助手消息记录最近一次的请求编号。
      * 用量、响应元数据由 Advisor 在 ChatClient 内按每一轮原生模型调用采集；这里拿到的 chunk 已被工具调用改写为累计用量，只用于正文
-     *
-     * 工具循环显式使用 ToolCallingAdvisor（与 ChatClient 自动注册的默认配置一致），换用 {@link AiToolCallCaptureManager}
-     * 在执行每批工具之前记录模型的原始调用；InterruptAdvisor 位于工具循环之内，ask_question 登记提问后，
-     * 在下一次模型请求之前抛出 {@link TurnInterruptedException} 结束本轮，按成功收尾
      */
     private void streamChat(RunContext context, AiSessionMessagePartBuffer buffer, GenerateResult result,
-                            AiToolContext toolContext, Long messageId, Long agentId, AiSessionDO session, AiModelDO model,
+                            Long messageId, Long agentId, AiSessionDO session, AiModelDO model,
                             ChatModel chatModel, Prompt prompt) {
         String requestId = IdUtil.fastSimpleUUID();
         result.setRequestId(requestId);
         AiRequestLogCreateReqDTO requestLog = requestLogService.buildCreateReqDTO(requestId, session.getUserId(),
                 AiRequestLogBizTypeEnum.CHAT, messageId, model).setAgentId(agentId).setSessionId(session.getId());
         AiRequestLogAdvisor requestLogAdvisor = new AiRequestLogAdvisor(requestLogService, requestLog);
-        ToolCallingAdvisor toolCallingAdvisor = ToolCallingAdvisor.builder().toolCallingManager(
-                new AiToolCallCaptureManager(AiToolCallCaptureManager.DEFAULT_DELEGATE, toolContext)).build();
-        InterruptAdvisor interruptAdvisor = InterruptAdvisor.builder().interruptSignal(toolContext::isAskPending).build();
         AiRequestLogStatusEnum logStatus = AiRequestLogStatusEnum.FAIL;
         Throwable logError = null;
         try {
             context.checkActive();
-            for (ChatResponse chunk : ChatClient.create(chatModel).prompt(prompt)
-                    .advisors(requestLogAdvisor, toolCallingAdvisor, interruptAdvisor)
+            for (ChatResponse chunk : ChatClient.create(chatModel).prompt(prompt).advisors(requestLogAdvisor)
                     .stream().chatResponse().toIterable()) {
                 // 停止后不再写入增量：已收到停止时，当前分块不追加到消息
                 context.checkActive();
@@ -1322,18 +1248,12 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
             logStatus = AiRequestLogStatusEnum.CANCEL;
             throw e;
         } catch (RuntimeException e) {
-            // 停止时中断模型线程，异常类型不确定，按运行上下文判定；停止优先于提问
+            // 停止时中断模型线程，异常类型不确定，按运行上下文判定
             if (context.isStopped()) {
                 logStatus = AiRequestLogStatusEnum.CANCEL;
-                throw e;
+            } else {
+                logError = e;
             }
-            // ask_question 已登记提问并随分块保存：InterruptAdvisor 结束本轮，按成功收尾，等用户回答后续接
-            if (toolContext.isAskPending() && buffer.hasPendingAsk() && isTurnInterrupted(e)) {
-                log.info("[streamChat][助手消息({}) 已向用户提问，本轮结束等待回答]", messageId);
-                logStatus = AiRequestLogStatusEnum.SUCCESS;
-                return;
-            }
-            logError = e;
             throw e;
         } finally {
             // 先关闭采集：停止时上游可能仍在 Reactor 线程返回 chunk，关闭后不再写入；同锁保证已采集的用量在 worker 线程可见

@@ -37,8 +37,8 @@ import cn.iocoder.yudao.module.report.service.ajreport.excel.AjExcelService;
 import cn.iocoder.yudao.module.report.service.ajreport.excel.bo.AjExcelExportBO;
 import cn.iocoder.yudao.module.report.service.ajreport.report.AjReportService;
 import cn.iocoder.yudao.module.report.service.ajreport.share.AjShareAccessService;
-import com.alibaba.fastjson.JSON;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONObject;
 import jakarta.servlet.Filter;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -163,7 +163,7 @@ public class AjShareAccessControllerTest extends BaseMockitoUnitTest {
     public void testExportExcel_validToken() throws Exception {
         // mock 方法：令牌有效，导出返回预置的文件
         mockValidToken("good-token");
-        when(excelService.exportExcelForShare("xls", "{\"sales\":{\"year\":\"2026\"}}", "gaea_template_excel"))
+        when(excelService.exportExcelForShare("xls", "{\"sales\":{\"year\":\"2026\"}}", "excel"))
                 .thenReturn(new AjExcelExportBO("销售报表.xlsx", new byte[]{1, 2},
                         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
         MockHttpServletResponse response = new MockHttpServletResponse();
@@ -365,7 +365,7 @@ public class AjShareAccessControllerTest extends BaseMockitoUnitTest {
     private static AjShareExcelReqVO exportReq() {
         AjShareExcelReqVO reqVO = new AjShareExcelReqVO();
         reqVO.setSetParam("{\"sales\":{\"year\":\"2026\"}}");
-        reqVO.setExportType("gaea_template_excel");
+        reqVO.setExportType("excel");
         return reqVO;
     }
 

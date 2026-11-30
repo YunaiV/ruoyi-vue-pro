@@ -2,6 +2,8 @@ package cn.iocoder.yudao.module.report.controller.admin.ajreport.excel.vo;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.report.enums.ajreport.excel.AjExcelExportTypeEnum;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -56,8 +58,8 @@ public class AjExcelReqVO {
     @Schema(description = "数据总计，仅作兼容，不使用")
     private Long total;
 
-    // TODO @AI：是不是可以是枚举噢？excel、word、pdf 噢；更符合，更简洁噢。
-    @Schema(description = "导出类型：gaea_template_excel、gaea_template_pdf、gaea_template_word，仅导出使用", example = "gaea_template_excel")
+    @Schema(description = "导出类型：excel、pdf、word，仅导出使用", example = "excel")
+    @InEnum(value = AjExcelExportTypeEnum.class, message = "导出类型必须是 {value}")
     private String exportType;
 
     @AssertTrue(message = "数据集编码不能为空白，首尾不能有空白字符（含全角空格），且不能包含逗号")

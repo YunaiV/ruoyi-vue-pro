@@ -30,12 +30,12 @@ import cn.iocoder.yudao.module.report.dal.redis.ajreport.AjShareVerifyRedisDAO;
 import cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperties;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.cache.AjDataSetResultCache;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.jdbc.AjJdbcManager;
-import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjExcelLegacyConverter;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjPdfFont;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjPdfFontLoader;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjPdfSystemFontFinder;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjUniverSnapshotReader;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjUniverSnapshotUtil;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjUniverSnapshotWriter;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjScriptExecutor;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.security.AjShareSecurityUtils;
 import cn.iocoder.yudao.module.report.service.ajreport.dashboard.AjDashboardService;
@@ -50,9 +50,9 @@ import cn.iocoder.yudao.module.report.service.ajreport.share.AjShareServiceImpl;
 import cn.iocoder.yudao.module.system.api.dict.DictDataApi;
 import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
-import com.alibaba.fastjson.JSON;
-import com.alibaba.fastjson.JSONArray;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSONObject;
 import jakarta.annotation.Resource;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
@@ -215,8 +215,8 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
     }
 
     /**
-     * 测试里的模板沿用旧格式的工作表数组书写（内部模型的形状，便于对照既有断言），保存、落库前写成 Univer 工作簿快照，
-     * 同存量迁移的转换（上游跟进 AF.24）；不是工作表数组的内容（各种非法内容的用例）原样返回
+     * 测试里的模板按内部模型的工作表数组书写（便于对照既有断言），保存、落库前写成 Univer 工作簿快照（上游跟进 AF.24）：
+     * 经写出器写出，公式放回 f，工作表带设计器新建工作簿的默认样式；不是工作表数组的内容（各种非法内容的用例）原样返回
      */
     static String snapshot(String content) {
         List<JSONObject> sheets;
@@ -235,7 +235,39 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
         } catch (RuntimeException ex) {
             return content;
         }
-        return com.alibaba.fastjson2.JSON.toJSONString(AjExcelLegacyConverter.toSnapshot(sheets));
+        // 写出器只有预览这一种写法（公式格只带值，公式文本在 custom.ajFormula）：把公式放回 f，就是设计器保存的模板的形状
+        JSONObject snapshot = withDesignerDefaults(AjUniverSnapshotWriter.writePreview(sheets));
+        for (Object sheet : snapshot.getJSONObject("sheets").values()) {
+            JSONObject cellData = ((JSONObject) sheet).getJSONObject("cellData");
+            if (cellData == null) {
+                continue;
+            }
+            for (Object row : cellData.values()) {
+                for (Object item : ((JSONObject) row).values()) {
+                    JSONObject cell = (JSONObject) item;
+                    JSONObject custom = cell.getJSONObject("custom");
+                    if (custom != null && custom.get(AjUniverSnapshotUtil.KEY_PREVIEW_FORMULA) != null) {
+                        cell.put("f", custom.remove(AjUniverSnapshotUtil.KEY_PREVIEW_FORMULA));
+                        if (custom.isEmpty()) {
+                            cell.remove("custom");
+                        }
+                    }
+                }
+            }
+        }
+        return com.alibaba.fastjson2.JSON.toJSONString(snapshot);
+    }
+
+    /**
+     * 工作表带上设计器新建工作簿的默认样式（垂直居中、水平靠左，同前端运行时的 createEmptySnapshot）：
+     * 没有默认样式的工作表，读取器会把数值、逻辑值的常规对齐写成显式对齐，按工作表数组写的期望值里没有这些
+     */
+    private static JSONObject withDesignerDefaults(JSONObject snapshot) {
+        for (Object sheet : snapshot.getJSONObject("sheets").values()) {
+            ((JSONObject) sheet).put("defaultStyle",
+                    new JSONObject().fluentPut("vt", 2).fluentPut("ht", 1));
+        }
+        return snapshot;
     }
 
     /**
@@ -243,16 +275,16 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
      * 预览快照的公式格只带重算后的值，公式文本在 custom.ajFormula，这里放回 f，便于断言公式随展开的改写
      */
     static JSONArray sheets(String content) {
-        com.alibaba.fastjson2.JSONObject snapshot = AjUniverSnapshotUtil.parse(content);
+        JSONObject snapshot = AjUniverSnapshotUtil.parse(content);
         for (Object sheet : snapshot.getJSONObject("sheets").values()) {
-            com.alibaba.fastjson2.JSONObject cellData = ((com.alibaba.fastjson2.JSONObject) sheet).getJSONObject("cellData");
+            JSONObject cellData = ((JSONObject) sheet).getJSONObject("cellData");
             if (cellData == null) {
                 continue;
             }
             for (Object row : cellData.values()) {
-                for (Object item : ((com.alibaba.fastjson2.JSONObject) row).values()) {
-                    com.alibaba.fastjson2.JSONObject cell = (com.alibaba.fastjson2.JSONObject) item;
-                    com.alibaba.fastjson2.JSONObject custom = cell.getJSONObject("custom");
+                for (Object item : ((JSONObject) row).values()) {
+                    JSONObject cell = (JSONObject) item;
+                    JSONObject custom = cell.getJSONObject("custom");
                     if (custom != null && custom.get(AjUniverSnapshotUtil.KEY_PREVIEW_FORMULA) != null) {
                         assertFalse(cell.containsKey("f"), "预览快照不带公式");
                         cell.put("f", custom.get(AjUniverSnapshotUtil.KEY_PREVIEW_FORMULA));
@@ -260,7 +292,7 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
                 }
             }
         }
-        return new JSONArray(new ArrayList<Object>(AjUniverSnapshotUtil.toInternalSheets(AjUniverSnapshotReader.read(snapshot))));
+        return new JSONArray(new ArrayList<Object>(AjUniverSnapshotReader.read(snapshot)));
     }
 
     /**
@@ -271,7 +303,7 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
         for (Object item : expected) {
             sheets.add((JSONObject) item);
         }
-        return com.alibaba.fastjson2.JSON.toJSONString(AjExcelLegacyConverter.toPreviewSnapshot(sheets));
+        return com.alibaba.fastjson2.JSON.toJSONString(withDesignerDefaults(AjUniverSnapshotWriter.writePreview(sheets)));
     }
 
     private static List<String> codes(String... codes) {
@@ -852,7 +884,7 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
         mockSales();
         // 准备参数：导出 xlsx
         AjExcelReqVO reqVO = previewReq(REPORT_CODE, null);
-        reqVO.setExportType("gaea_template_excel");
+        reqVO.setExportType("excel");
 
         // 调用
         AjExcelExportBO file = excelService.exportExcel(reqVO);
@@ -917,9 +949,9 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
         }
         when(dataSetService.getDataSetDataPage(eq("big"), any())).thenReturn(new PageResult<>(rows, 0L));
         AjExcelReqVO reqVO = previewReq(REPORT_CODE, null);
-        reqVO.setExportType("gaea_template_excel");
+        reqVO.setExportType("excel");
         AjExcelReqVO formulaReqVO = previewReq("excel_big_formula", null);
-        formulaReqVO.setExportType("gaea_template_excel");
+        formulaReqVO.setExportType("excel");
 
         // 调用
         try (XSSFWorkbook streamed = readXlsx(excelService.exportExcel(reqVO));
@@ -965,9 +997,9 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
         when(dataSetService.getDataSetDataPage(eq("big"), any())).thenReturn(new PageResult<>(Arrays.asList(
                 row("name", "甲", "amount", 1), row("name", "乙", "amount", 2), row("name", "丙", "amount", 3)), 0L));
         AjExcelReqVO reqVO = previewReq(REPORT_CODE, null);
-        reqVO.setExportType("gaea_template_excel");
+        reqVO.setExportType("excel");
         AjExcelReqVO formulaReqVO = previewReq("excel_small_formula", null);
-        formulaReqVO.setExportType("gaea_template_excel");
+        formulaReqVO.setExportType("excel");
 
         // 调用
         try (XSSFWorkbook streamed = readXlsx(excelService.exportExcel(reqVO));
@@ -999,7 +1031,7 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
         mockSales();
         // 准备参数：导出 PDF
         AjExcelReqVO reqVO = previewReq(REPORT_CODE, null);
-        reqVO.setExportType("gaea_template_pdf");
+        reqVO.setExportType("pdf");
 
         // 调用
         AjExcelExportBO file = excelService.exportExcel(reqVO);
@@ -1030,12 +1062,12 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
         excelService.setFontFinder(Collections::emptyList);
         // 准备参数：导出 PDF
         AjExcelReqVO reqVO = previewReq(REPORT_CODE, null);
-        reqVO.setExportType("gaea_template_pdf");
+        reqVO.setExportType("pdf");
 
         // 调用，并断言异常：PDF 找不到中文字体
         assertServiceException(() -> excelService.exportExcel(reqVO), AJ_EXCEL_PDF_FONT_NOT_FOUND);
         // xlsx 不受影响
-        reqVO.setExportType("gaea_template_excel");
+        reqVO.setExportType("excel");
         assertEquals(REPORT_CODE + ".xlsx", excelService.exportExcel(reqVO).getFileName());
     }
 
@@ -1048,8 +1080,8 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
         // 调用，并断言异常：导出类型为空或不支持
         reqVO.setExportType(null);
         assertServiceException(() -> excelService.exportExcel(reqVO), AJ_EXCEL_EXPORT_TYPE_UNSUPPORTED, (Object) null);
-        reqVO.setExportType("pdf");
-        assertServiceException(() -> excelService.exportExcel(reqVO), AJ_EXCEL_EXPORT_TYPE_UNSUPPORTED, "pdf");
+        reqVO.setExportType("gaea_template_pdf"); // 源 AJ-Report 的取值不再接受
+        assertServiceException(() -> excelService.exportExcel(reqVO), AJ_EXCEL_EXPORT_TYPE_UNSUPPORTED, "gaea_template_pdf");
         verifyNoInteractions(dataSetService); // 类型不对时不取数
     }
 
@@ -1063,11 +1095,11 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
         AjExcelDO before = excelMapper.selectByReportCode(REPORT_CODE);
         AjReportDO reportBefore = reportMapper.selectByCode(REPORT_CODE);
         AjExcelReqVO reqVO = previewReq(REPORT_CODE, null);
-        reqVO.setExportType("gaea_template_excel");
+        reqVO.setExportType("excel");
 
         // 调用：后台导出、匿名导出、预览各一次
         excelService.exportExcel(reqVO);
-        excelService.exportExcelForShare(REPORT_CODE, null, "gaea_template_excel");
+        excelService.exportExcelForShare(REPORT_CODE, null, "excel");
         excelService.previewExcel(previewReq(REPORT_CODE, null));
 
         // 断言
@@ -1089,7 +1121,7 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
         mockSales();
         // 准备参数
         // 旧前端（同源）导出时还提交 rowDatas、content：请求 VO 没有 rowDatas 字段，按未知字段忽略；工作簿只取库里保存的
-        AjExcelReqVO reqVO = JsonUtils.parseObject("{\"reportCode\":\"" + REPORT_CODE + "\",\"exportType\":\"gaea_template_excel\","
+        AjExcelReqVO reqVO = JsonUtils.parseObject("{\"reportCode\":\"" + REPORT_CODE + "\",\"exportType\":\"excel\","
                 + "\"rowDatas\":\"{\\\"0\\\":[{\\\"v\\\":\\\"伪造\\\"}]}\",\"content\":\"[{\\\"name\\\":\\\"伪造\\\"}]\"}", AjExcelReqVO.class);
 
         // 调用，并断言：导出的工作簿取库里保存的，忽略请求里的伪造内容
@@ -1110,9 +1142,9 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
         AjExcelReqVO reqVO = previewReq(REPORT_CODE, setParam);
 
         // xlsx：后台与匿名都按保存的模板和请求的查询参数在服务端生成，单元格内容、样式格式、合并区域一致
-        reqVO.setExportType("gaea_template_excel");
+        reqVO.setExportType("excel");
         try (XSSFWorkbook admin = readXlsx(excelService.exportExcel(reqVO));
-             XSSFWorkbook share = readXlsx(excelService.exportExcelForShare(REPORT_CODE, setParam, "gaea_template_excel"))) {
+             XSSFWorkbook share = readXlsx(excelService.exportExcelForShare(REPORT_CODE, setParam, "excel"))) {
             List<String> adminCells = cellTexts(admin);
             assertTrue(adminCells.contains("C3=1234.5|#,##0.00"), adminCells.toString());
             assertEquals(adminCells, cellTexts(share));
@@ -1121,9 +1153,9 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
         // PDF：两边的文本一致
         excelService.setFontFinder(requireSystemFont());
-        reqVO.setExportType("gaea_template_pdf");
+        reqVO.setExportType("pdf");
         try (PDDocument admin = Loader.loadPDF(excelService.exportExcel(reqVO).getContent());
-             PDDocument share = Loader.loadPDF(excelService.exportExcelForShare(REPORT_CODE, setParam, "gaea_template_pdf").getContent())) {
+             PDDocument share = Loader.loadPDF(excelService.exportExcelForShare(REPORT_CODE, setParam, "pdf").getContent())) {
             String adminText = new PDFTextStripper().getText(admin);
             assertTrue(adminText.contains("销售报表"), adminText);
             assertEquals(adminText, new PDFTextStripper().getText(share));
@@ -1141,11 +1173,11 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
         // 准备参数：后台、匿名使用同一个查询参数，导出 Word
         String setParam = "{\"sales\":{\"year\":\"2030\"}}";
         AjExcelReqVO reqVO = previewReq(REPORT_CODE, setParam);
-        reqVO.setExportType("gaea_template_word");
+        reqVO.setExportType("word");
 
         // 调用
         AjExcelExportBO admin = excelService.exportExcel(reqVO);
-        AjExcelExportBO share = excelService.exportExcelForShare(REPORT_CODE, setParam, "gaea_template_word");
+        AjExcelExportBO share = excelService.exportExcelForShare(REPORT_CODE, setParam, "word");
 
         // 断言：文件名、Content-Type
         assertEquals(REPORT_CODE + ".docx", admin.getFileName());
@@ -1211,7 +1243,7 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
             // 调用：同一个查询参数导出 xlsx；断言：缓存值显示与预览一致
             AjExcelReqVO reqVO = previewReq(REPORT_CODE, setParam);
-            reqVO.setExportType("gaea_template_excel");
+            reqVO.setExportType("excel");
             try (XSSFWorkbook wb = readXlsx(excelService.exportExcel(reqVO))) {
                 DataFormatter formatter = new DataFormatter(Locale.CHINA);
                 formatter.setUseCachedValuesForFormulaCells(true);
@@ -1219,10 +1251,10 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
                 assertEquals(item[2], formatter.formatCellValue(wb.getSheetAt(0).getRow(1).getCell(2)));
             }
             // 调用：同一个查询参数导出 PDF（后台、匿名）；断言：文本含预览的结果
-            reqVO.setExportType("gaea_template_pdf");
+            reqVO.setExportType("pdf");
             try (PDDocument pdf = Loader.loadPDF(excelService.exportExcel(reqVO).getContent());
                  PDDocument sharePdf = Loader.loadPDF(excelService.exportExcelForShare(REPORT_CODE, setParam,
-                         "gaea_template_pdf").getContent())) {
+                         "pdf").getContent())) {
                 String text = new PDFTextStripper().getText(pdf);
                 assertTrue(text.contains(item[1]), text);
                 assertEquals(text, new PDFTextStripper().getText(sharePdf));
@@ -1268,7 +1300,7 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
         // 调用：导出 xlsx；断言：完整文字、公式缓存值、合并
         AjExcelReqVO reqVO = previewReq(REPORT_CODE, null);
-        reqVO.setExportType("gaea_template_excel");
+        reqVO.setExportType("excel");
         try (XSSFWorkbook wb = readXlsx(excelService.exportExcel(reqVO))) {
             Sheet sheet = wb.getSheetAt(0);
             assertEquals("富文本第二段", sheet.getRow(0).getCell(0).getStringCellValue());
@@ -1276,10 +1308,10 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
             assertEquals("A1:B1", sheet.getMergedRegion(0).formatAsString());
         }
         // 调用：导出 PDF（后台、匿名）；断言：完整文字，不含被覆盖格子的隐藏值
-        reqVO.setExportType("gaea_template_pdf");
+        reqVO.setExportType("pdf");
         try (PDDocument pdf = Loader.loadPDF(excelService.exportExcel(reqVO).getContent());
              PDDocument sharePdf = Loader.loadPDF(excelService.exportExcelForShare(REPORT_CODE, null,
-                     "gaea_template_pdf").getContent())) {
+                     "pdf").getContent())) {
             String text = new PDFTextStripper().getText(pdf);
             assertTrue(text.contains("富文本第二段"), text);
             assertTrue(text.contains("6"), text);
@@ -1331,7 +1363,7 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
         // 调用：导出 xlsx；断言：值原样，A 列自动换行，B 列（tb 为 1）不换行
         AjExcelReqVO reqVO = previewReq(REPORT_CODE, null);
-        reqVO.setExportType("gaea_template_excel");
+        reqVO.setExportType("excel");
         try (XSSFWorkbook wb = readXlsx(excelService.exportExcel(reqVO))) {
             Sheet sheet = wb.getSheetAt(0);
             assertEquals("上行\r\n下行", sheet.getRow(1).getCell(0).getStringCellValue());
@@ -1342,7 +1374,7 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
             assertFalse(sheet.getRow(1).getCell(1).getCellStyle().getWrapText());
         }
         // 调用：导出 PDF；断言：CRLF、单独 CR 都分成两行
-        reqVO.setExportType("gaea_template_pdf");
+        reqVO.setExportType("pdf");
         try (PDDocument pdf = Loader.loadPDF(excelService.exportExcel(reqVO).getContent())) {
             List<org.apache.pdfbox.text.TextPosition> glyphs = glyphs(pdf);
             assertTrue(find(glyphs, "下行").get(0).getYDirAdj() > find(glyphs, "上行").get(0).getYDirAdj());
@@ -1418,7 +1450,7 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
         // 调用：导出 xlsx；断言：单元格、合并区域与预览的位置一致，公式与预览的公式、显示结果一致
         AjExcelReqVO reqVO = previewReq(REPORT_CODE, null);
-        reqVO.setExportType("gaea_template_excel");
+        reqVO.setExportType("excel");
         try (XSSFWorkbook wb = readXlsx(excelService.exportExcel(reqVO))) {
             Sheet xlsx = wb.getSheetAt(0);
             DataFormatter formatter = new DataFormatter(Locale.CHINA);
@@ -1640,7 +1672,7 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
         mockSales();
 
         // 调用：匿名导出 xlsx
-        AjExcelExportBO xlsx = excelService.exportExcelForShare(REPORT_CODE, "{\"sales\":{\"year\":\"2030\"}}", "gaea_template_excel");
+        AjExcelExportBO xlsx = excelService.exportExcelForShare(REPORT_CODE, "{\"sales\":{\"year\":\"2030\"}}", "excel");
 
         // 断言：文件名、取数参数、xlsx 内容
         assertEquals(REPORT_CODE + ".xlsx", xlsx.getFileName());
@@ -1656,7 +1688,7 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
         AjPdfSystemFontFinder finder = requireSystemFont();
         excelService.setFontFinder(finder);
         // 调用，并断言：匿名导出 PDF
-        AjExcelExportBO pdf = excelService.exportExcelForShare(REPORT_CODE, null, "gaea_template_pdf");
+        AjExcelExportBO pdf = excelService.exportExcelForShare(REPORT_CODE, null, "pdf");
         assertEquals(REPORT_CODE + ".pdf", pdf.getFileName());
         try (PDDocument document = Loader.loadPDF(pdf.getContent())) {
             assertTrue(new PDFTextStripper().getText(document).contains("销售报表"));
@@ -1675,7 +1707,7 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
         mockSales();
 
         // 调用：匿名导出 xlsx
-        AjExcelExportBO xlsx = excelService.exportExcelForShare(REPORT_CODE, null, "gaea_template_excel");
+        AjExcelExportBO xlsx = excelService.exportExcelForShare(REPORT_CODE, null, "excel");
 
         // 断言：hidden 不取数，占位符原样写入单元格
         verify(dataSetService, never()).getDataSetDataPage(eq("hidden"), any());
@@ -1724,7 +1756,7 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
         AjExcelReqVO reqVO = previewReq("vx_excel", "{\"sales_detail\":{\"region\":\"华南\"}}");
 
         // xlsx：真实合并、列数不变
-        reqVO.setExportType("gaea_template_excel");
+        reqVO.setExportType("excel");
         AjExcelExportBO xlsx = excelService.exportExcel(reqVO);
         writeSample(xlsx);
         try (XSSFWorkbook wb = readXlsx(xlsx)) {
@@ -1736,7 +1768,7 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
         }
 
         // PDF
-        reqVO.setExportType("gaea_template_pdf");
+        reqVO.setExportType("pdf");
         AjExcelExportBO pdf = excelService.exportExcel(reqVO);
         writeSample(pdf);
         try (PDDocument document = Loader.loadPDF(pdf.getContent())) {
@@ -1894,10 +1926,10 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
         clearInvocations(dataSetService);
         AjExcelExportBO file;
         if (share) {
-            file = excelService.exportExcelForShare(REPORT_CODE, requestSetParam, "gaea_template_excel");
+            file = excelService.exportExcelForShare(REPORT_CODE, requestSetParam, "excel");
         } else {
             AjExcelReqVO reqVO = previewReq(REPORT_CODE, requestSetParam);
-            reqVO.setExportType("gaea_template_excel");
+            reqVO.setExportType("excel");
             file = excelService.exportExcel(reqVO);
         }
         String message = (share ? "匿名" : "管理") + "导出，请求 setParam=" + requestSetParam;
@@ -1948,7 +1980,7 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
         // 调用：导出 xlsx；断言：金额是数值单元格，合计的公式与缓存值同预览
         AjExcelReqVO reqVO = previewReq(REPORT_CODE, null);
-        reqVO.setExportType("gaea_template_excel");
+        reqVO.setExportType("excel");
         try (XSSFWorkbook wb = readXlsx(excelService.exportExcel(reqVO))) {
             Sheet sheet = wb.getSheetAt(0);
             assertEquals(CellType.NUMERIC, sheet.getRow(2).getCell(0).getCellType());
@@ -1957,7 +1989,7 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
             assertEquals(4110.75, sheet.getRow(4).getCell(0).getNumericCellValue(), 0.0001);
         }
         // 调用：导出 PDF；断言：文本含同一个合计
-        reqVO.setExportType("gaea_template_pdf");
+        reqVO.setExportType("pdf");
         try (PDDocument pdf = Loader.loadPDF(excelService.exportExcel(reqVO).getContent())) {
             String text = new PDFTextStripper().getText(pdf);
             assertTrue(text.contains("4,110.75"), text);
@@ -1987,7 +2019,7 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
         // 调用：导出 xlsx；断言：±10^19 是数值单元格，SUM 计入它们；20 位有效数字是文本单元格，SUM 不计入
         AjExcelReqVO reqVO = previewReq(REPORT_CODE, null);
-        reqVO.setExportType("gaea_template_excel");
+        reqVO.setExportType("excel");
         try (XSSFWorkbook wb = readXlsx(excelService.exportExcel(reqVO))) {
             Sheet sheet = wb.getSheetAt(0);
             assertEquals(CellType.NUMERIC, sheet.getRow(1).getCell(0).getCellType());
@@ -2070,7 +2102,7 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
         excelService.saveExcel(saveReq(REPORT_CODE, codes("sales"), SET_PARAM, content));
         mockSales();
         AjExcelReqVO reqVO = previewReq(REPORT_CODE, null);
-        reqVO.setExportType("gaea_template_excel");
+        reqVO.setExportType("excel");
 
         // 调用：导出 xlsx
         try (XSSFWorkbook wb = readXlsx(excelService.exportExcel(reqVO))) {
@@ -2083,7 +2115,7 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
         // 调用、断言：PDF 照常导出（不画图片，版面同已验收的 PDF）
         AjPdfSystemFontFinder finder = requireSystemFont();
         excelService.setFontFinder(finder);
-        reqVO.setExportType("gaea_template_pdf");
+        reqVO.setExportType("pdf");
         try (PDDocument pdf = Loader.loadPDF(excelService.exportExcel(reqVO).getContent())) {
             assertTrue(new PDFTextStripper().getText(pdf).contains("张三"));
         }
@@ -2309,7 +2341,7 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
             MockHttpServletResponse response = new MockHttpServletResponse();
 
             // 调用：导出 xlsx
-            controller.exportExcel(token, excelReq("{\"sales\":{\"yr\":\"2024\"}}", "gaea_template_excel"), response);
+            controller.exportExcel(token, excelReq("{\"sales\":{\"yr\":\"2024\"}}", "excel"), response);
 
             // 断言：响应头是附件，xlsx 里是查到的行
             assertTrue(response.getHeader("Content-Disposition").startsWith("attachment;filename="));
@@ -2326,7 +2358,7 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
             // 调用，并断言异常
             // 注入参数在导出链路同样被 JS 校验拦截
             assertServiceException(() -> controller.exportExcel(token,
-                    excelReq("{\"sales\":{\"yr\":\"x\"}}", "gaea_template_excel"), new MockHttpServletResponse()), AJ_DATA_SET_PARAM_VERIFY_FAILED);
+                    excelReq("{\"sales\":{\"yr\":\"x\"}}", "excel"), new MockHttpServletResponse()), AJ_DATA_SET_PARAM_VERIFY_FAILED);
         }
 
         @Test
@@ -2365,7 +2397,7 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
             // 调用，并断言异常：缺少令牌或令牌非法，预览与导出都被拒绝
             assertServiceException(() -> controller.previewExcel(null, excelReq("{}", null)), AJ_SHARE_LINK_INVALID);
             assertServiceException(() -> controller.previewExcel("bad-token", excelReq("{}", null)), AJ_SHARE_LINK_INVALID);
-            assertServiceException(() -> controller.exportExcel("bad-token", excelReq("{}", "gaea_template_excel"),
+            assertServiceException(() -> controller.exportExcel("bad-token", excelReq("{}", "excel"),
                     new MockHttpServletResponse()), AJ_SHARE_LINK_INVALID);
             // 调用，并断言
             // 令牌对应的报表以分享记录为准；获取的详情是匿名公开字段（AjShareExcelRespVO 没有编号、版本号、审计字段）

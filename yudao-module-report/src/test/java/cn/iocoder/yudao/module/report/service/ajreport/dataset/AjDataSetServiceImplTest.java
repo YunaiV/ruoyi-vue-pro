@@ -48,8 +48,8 @@ import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import com.alibaba.druid.pool.DruidDataSource;
 import com.alibaba.druid.wall.spi.SQLServerWallProvider;
-import com.alibaba.fastjson.JSON;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONObject;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.Resource;
@@ -1574,7 +1574,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         create(scriptReq("run1"));
         // mock 方法：取数的人没有脚本权限，数据源、脚本执行器放行
         grantScriptPermission(false); // 取数的人没有脚本权限
-        com.alibaba.fastjson.JSONObject row = new com.alibaba.fastjson.JSONObject();
+        JSONObject row = new JSONObject();
         row.put("a", 1);
         prepareSqlSource(Arrays.asList(row));
         when(scriptExecutor.validateParam(anyString(), any())).thenReturn(true);
@@ -2271,7 +2271,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
      * 关系型数据源的连接配置 JSON
      */
     static String jdbcConfig(String jdbcUrl) {
-        JSONObject config = new JSONObject(true);
+        JSONObject config = new JSONObject();
         config.put("driverName", "x.Driver");
         config.put("jdbcUrl", jdbcUrl);
         config.put("username", "u");
@@ -2298,7 +2298,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
             }
             List<JSONObject> rows = new ArrayList<>();
             while (rs.next()) {
-                JSONObject row = new JSONObject(true);
+                JSONObject row = new JSONObject();
                 for (int i = 1; i <= metaData.getColumnCount(); i++) {
                     row.put(metaData.getColumnLabel(i), rs.getObject(i));
                 }
@@ -2829,7 +2829,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         when(dataSourceService.getRequiredDataSourceByCode("ds2")).thenReturn(mongo);
         List<JSONObject> rows = new ArrayList<>();
         for (int i = 0; i < 2; i++) {
-            JSONObject row = new JSONObject(true);
+            JSONObject row = new JSONObject();
             row.put("name", "n" + i);
             rows.add(row);
         }
@@ -3056,7 +3056,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
     // ========== HTTP 数据集 ==========
 
     private static String httpConfig(String url, String method, String header, String body) {
-        JSONObject config = new JSONObject(true);
+        JSONObject config = new JSONObject();
         config.put("apiUrl", url);
         config.put("method", method);
         config.put("header", header);
@@ -3790,7 +3790,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
     /**
      * Groovy：旧接口别名导入；label 依赖 JS 算出的 total 和字典翻译后的 status，验证执行顺序
      */
-    private static final String GROOVY_LABEL = "import com.alibaba.fastjson.JSONObject\n"
+    private static final String GROOVY_LABEL = "import com.alibaba.fastjson2.JSONObject\n"
             + "import " + OLD_GROOVY_HANDLER + " as LegacyHandler\n"
             + "class LabelHandler implements LegacyHandler {\n"
             + "  List<JSONObject> transform(List<JSONObject> data) {\n"
@@ -3800,7 +3800,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
     /**
      * Groovy：新接口，显式返回 null
      */
-    private static final String GROOVY_RETURN_NULL = "import com.alibaba.fastjson.JSONObject\n"
+    private static final String GROOVY_RETURN_NULL = "import com.alibaba.fastjson2.JSONObject\n"
             + "import cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjGroovyHandler\n"
             + "class NullHandler implements AjGroovyHandler {\n"
             + "  List<JSONObject> transform(List<JSONObject> data) {\n"
@@ -3981,7 +3981,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
     class ProTest extends BaseDbUnitTest {
 
         private static final String GROOVY_APPEND_B = "import cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjGroovyHandler\n"
-                + "import com.alibaba.fastjson.JSONObject\n"
+                + "import com.alibaba.fastjson2.JSONObject\n"
                 + "class P implements AjGroovyHandler {\n"
                 + "  List<JSONObject> transform(List<JSONObject> data) { data[0].put('status', data[0].getString('status') + 'B'); data }\n"
                 + "}";
@@ -4039,7 +4039,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
                 BoundSql boundSql = invocation.getArgument(2);
                 executedSql.add(boundSql.getSql());
                 executedArgs.add(AjSqlTemplate.getArgs(boundSql));
-                JSONObject row = new JSONObject(true);
+                JSONObject row = new JSONObject();
                 if (boundSql.getSql().startsWith("select count(1)") || boundSql.getSql().contains("select count_big(1) as count from (")) {
                     row.put("count", 12);
                 } else {
@@ -4351,7 +4351,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         @Test
         public void testLoginParams_notSentToElasticsearchSql() {
             // mock 数据：Elasticsearch SQL 数据源，请求头、查询都引用与登录用户变量同名的参数；当前是登录的管理后台用户
-            JSONObject config = new JSONObject(true);
+            JSONObject config = new JSONObject();
             config.put("apiUrl", "http://es.example.com:9200/_sql");
             config.put("method", "POST");
             config.put("header", "{\"X-User\":\"${loginUsername}\"}");
@@ -5197,7 +5197,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
                 BoundSql boundSql = invocation.getArgument(2);
                 executedSql.add(boundSql.getSql());
                 executedArgs.add(AjSqlTemplate.getArgs(boundSql));
-                JSONObject row = new JSONObject(true);
+                JSONObject row = new JSONObject();
                 if (AjJdbcManager.SQL_SERVER_CASE_INSENSITIVE_SQL.equals(boundSql.getSql())) {
                     row.put("style", style);
                 } else if (boundSql.getSql().contains("select count_big(1) as count from (")) {
@@ -5216,7 +5216,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
                     .setConfig("{\"connectUrl\":\" mongodb://h:27017 \",\"database\":\"report\",\"username\":\"\",\"password\":\"\"}");
             source.setId(2L);
             when(dataSourceService.getRequiredDataSourceByCode("ds2")).thenReturn(source);
-            JSONObject row = new JSONObject(true);
+            JSONObject row = new JSONObject();
             row.put("name", "a");
             when(mongoExecutor.query(any(AjMongoConnectionConfig.class), anyString(), any(), any()))
                     .thenReturn(new PageResult<>(new ArrayList<>(Collections.singletonList(row)), 7L));

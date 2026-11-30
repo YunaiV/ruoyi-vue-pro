@@ -9,6 +9,7 @@ import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -25,7 +26,7 @@ import static cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjUni
  * 1. 预览（含匿名分享）：展开、重算之后的工作表写成快照返回给查看器，见 {@link #writePreview}。
  *    公式格只下发重算后的值，不下发公式：查看器不在浏览器里重算，显示的值与 xlsx、PDF、Word 同出自服务端的 POI；
  *    公式文本另放在单元格 custom.ajFormula，仅供查看
- * 2. 保留公式的写法见 {@link #write}：设计器保存的内容不经过这里，只有测试与测试侧的一次性存量迁移使用
+ *    设计器保存的模板不经过这里（前端提交的快照原样落库），所以只有预览这一种写法
  *
  * 对应关系（内部模型 → 快照）：
  * 1. 行高、列宽：内部模型的 rowlen、columnlen 不含 1 像素网格线，旧预览里一格实际占「值 + 1」像素；快照的 h、w 是整格间距，
@@ -53,17 +54,6 @@ public final class AjUniverSnapshotWriter {
      * @return 快照
      */
     public static JSONObject writePreview(List<? extends Map<String, Object>> sheets) {
-        return write(sheets, true);
-    }
-
-    /**
-     * 内部模型写成快照
-     *
-     * @param sheets     工作表（内部模型）
-     * @param valuesOnly 是否只下发值：预览为 true；false 时保留公式，见类注释
-     * @return 快照
-     */
-    static JSONObject write(List<? extends Map<String, Object>> sheets, boolean valuesOnly) {
         // 1. 工作簿：读取器暂存的键原样写回，没有时用默认值
         JSONObject stash = sheets.isEmpty() || sheets.get(0) == null ? null : object(sheets.get(0).get(KEY_WORKBOOK_STASH));
         JSONObject snapshot = new JSONObject();
@@ -73,7 +63,7 @@ public final class AjUniverSnapshotWriter {
         snapshot.put("appVersion", stash != null && stash.get("appVersion") instanceof String ? stash.getString("appVersion") : APP_VERSION);
         snapshot.put("locale", stash != null && stash.get("locale") instanceof String ? stash.getString("locale") : "zhCN");
         if (stash != null) {
-            for (String key : new String[]{"defaultStyle", "calculationSettings", "dateSystem"}) {
+            for (String key : new String[]{KEY_DEFAULT_STYLE, "calculationSettings", "dateSystem"}) {
                 if (stash.get(key) != null) {
                     snapshot.put(key, copy(stash.get(key)));
                 }
@@ -93,22 +83,22 @@ public final class AjUniverSnapshotWriter {
             }
             String sheetId = sheetId(sheet, i, usedIds);
             sheetOrder.add(sheetId);
-            sheetMap.put(sheetId, writeSheet(sheet, sheetId, unitId, styles, drawings, valuesOnly));
+            sheetMap.put(sheetId, writeSheet(sheet, sheetId, unitId, styles, drawings));
         }
         if (sheetOrder.isEmpty()) { // 至少一个工作表
             sheetOrder.add("sheet-1");
             sheetMap.put("sheet-1", new JSONObject().fluentPut("id", "sheet-1").fluentPut("name", "Sheet1")
                     .fluentPut("rowCount", INTERNAL_DEFAULT_ROW_COUNT).fluentPut("columnCount", INTERNAL_DEFAULT_COLUMN_COUNT)
-                    .fluentPut("cellData", new JSONObject()));
+                    .fluentPut(KEY_SHEET_CELL_DATA, new JSONObject()));
         }
-        snapshot.put("styles", styles.toJson());
-        snapshot.put("sheetOrder", sheetOrder);
-        snapshot.put("sheets", sheetMap);
+        snapshot.put(KEY_STYLES, styles.toJson());
+        snapshot.put(KEY_SHEET_ORDER, sheetOrder);
+        snapshot.put(KEY_SHEETS, sheetMap);
 
         // 3. 资源：其他插件的原样写回；绘图资源按图片、图表重建
         JSONArray resources = new JSONArray();
-        if (stash != null && stash.get("resources") instanceof List) {
-            for (Object item : (List<?>) stash.get("resources")) {
+        if (stash != null && stash.get(KEY_RESOURCES) instanceof List) {
+            for (Object item : (List<?>) stash.get(KEY_RESOURCES)) {
                 JSONObject resource = object(item);
                 if (resource != null && !RESOURCE_DRAWING.equals(resource.get("name"))) {
                     resources.add(copy(resource));
@@ -118,10 +108,10 @@ public final class AjUniverSnapshotWriter {
         if (!drawings.isEmpty()) {
             resources.add(new JSONObject().fluentPut("name", RESOURCE_DRAWING).fluentPut("data", JSON.toJSONString(drawings)));
         }
-        snapshot.put("resources", resources);
+        snapshot.put(KEY_RESOURCES, resources);
 
         // 4. custom：格式版本标记、查看设置
-        JSONObject custom = stash != null && object(stash.get("custom")) != null ? (JSONObject) copy(stash.get("custom")) : new JSONObject();
+        JSONObject custom = stash != null && object(stash.get(KEY_CUSTOM)) != null ? (JSONObject) copy(stash.get(KEY_CUSTOM)) : new JSONObject();
         markFormat(custom);
         Object viewConfig = viewConfig(sheets);
         if (viewConfig != null) {
@@ -129,7 +119,7 @@ public final class AjUniverSnapshotWriter {
         } else {
             custom.remove(KEY_CUSTOM_VIEW_CONFIG);
         }
-        snapshot.put("custom", custom);
+        snapshot.put(KEY_CUSTOM, custom);
         return snapshot;
     }
 
@@ -146,7 +136,7 @@ public final class AjUniverSnapshotWriter {
     }
 
     /**
-     * 工作表编号：读取器暂存的编号优先，其次旧格式的 index，都没有或重复时按序号生成
+     * 工作表编号：读取器暂存的编号优先，其次工作表的 index，都没有或重复时按序号生成
      */
     private static String sheetId(Map<String, Object> sheet, int position, Set<String> usedIds) {
         JSONObject stash = object(sheet.get(KEY_SHEET_STASH));
@@ -164,15 +154,23 @@ public final class AjUniverSnapshotWriter {
 
     // ========== 工作表 ==========
 
-    // TODO @AI：方法注释；
+    /**
+     * 一个工作表（内部模型）写成快照的工作表，对应关系见类注释
+     *
+     * @param sheetId  工作表编号，见 {@link #sheetId}
+     * @param unitId   工作簿编号，写进绘图项
+     * @param styles   工作簿的样式表，本表用到的样式登记进去
+     * @param drawings 工作簿的绘图资源，本表有图片、图表时放入 {工作表编号: {data, order}}
+     * @return 快照的工作表
+     */
     private static JSONObject writeSheet(Map<String, Object> sheet, String sheetId, String unitId, StyleTable styles,
-                                         JSONObject drawings, boolean valuesOnly) {
+                                         JSONObject drawings) {
         // 1. 基本信息：读取器暂存的 Univer 自有键先写回，再写内部模型管的键
         JSONObject stash = object(sheet.get(KEY_SHEET_STASH));
         JSONObject out = stash == null ? new JSONObject() : (JSONObject) copy(stash);
         // 默认样式在快照里原是样式编号的：登记进新的样式表，仍写编号
-        if (out.remove(KEY_STYLE_REF) != null && object(out.get("defaultStyle")) != null) {
-            out.put("defaultStyle", styles.intern(object(out.get("defaultStyle"))));
+        if (out.remove(KEY_STYLE_REF) != null && object(out.get(KEY_DEFAULT_STYLE)) != null) {
+            out.put(KEY_DEFAULT_STYLE, styles.intern(object(out.get(KEY_DEFAULT_STYLE))));
         }
         out.put("id", sheetId);
         Object name = sheet.get(KEY_NAME);
@@ -192,10 +190,10 @@ public final class AjUniverSnapshotWriter {
         // 2. 单元格、边框、合并
         Map<Long, CellDraft> cells = new LinkedHashMap<>();
         int[] used = {-1, -1}; // 用到的最大行号、列号
-        readCells(sheet, cells, used, valuesOnly);
+        readCells(sheet, cells, used);
         applyBorders(config.get("borderInfo"), cells, used);
         JSONArray mergeData = mergeData(sheet, config, cells, used);
-        out.put("mergeData", mergeData);
+        out.put(KEY_MERGE_DATA, mergeData);
 
         // 3. 行列数：不小于用到的范围
         int rowCount = Math.max(positive(sheet.get("row"), INTERNAL_DEFAULT_ROW_COUNT), used[0] + 1);
@@ -223,11 +221,11 @@ public final class AjUniverSnapshotWriter {
             }
             cellData.put(String.valueOf(row.getKey()), rowObject);
         }
-        out.put("cellData", cellData);
+        out.put(KEY_SHEET_CELL_DATA, cellData);
 
         // 5. 行高、列宽、隐藏：显式的行高不让 Univer 自动撑高（ia 为 0），同旧预览
-        out.put("rowData", rows.toData("h", true, stash == null ? null : object(stash.get("rowData")), styles));
-        out.put("columnData", columns.toData("w", false, stash == null ? null : object(stash.get("columnData")), styles));
+        out.put(KEY_ROW_DATA, rows.toData("h", true, stash == null ? null : object(stash.get(KEY_ROW_DATA)), styles));
+        out.put(KEY_COLUMN_DATA, columns.toData("w", false, stash == null ? null : object(stash.get(KEY_COLUMN_DATA)), styles));
 
         // 6. 图片、图表
         JSONObject data = new JSONObject();
@@ -275,52 +273,44 @@ public final class AjUniverSnapshotWriter {
     }
 
     /**
-     * 读入工作表的单元格：以 celldata 为准（同一位置后写的覆盖先写的）；没有 celldata 时取旧格式的二维矩阵 data
+     * 读入工作表的单元格 celldata（同一位置后写的覆盖先写的）
      */
-    // TODO @AI：方法内注释；
-    private static void readCells(Map<String, Object> sheet, Map<Long, CellDraft> cells, int[] used, boolean valuesOnly) {
+    private static void readCells(Map<String, Object> sheet, Map<Long, CellDraft> cells, int[] used) {
         Object cellData = sheet.get(KEY_CELL_DATA);
-        if (cellData instanceof List && !((List<?>) cellData).isEmpty()) {
-            for (Object item : (List<?>) cellData) {
-                JSONObject cell = object(item);
-                Integer r = cell == null ? null : toInt(cell.get(KEY_ROW));
-                Integer c = cell == null ? null : toInt(cell.get(KEY_COLUMN));
-                if (r != null && c != null) {
-                    putCell(cells, used, r, c, cell.get(KEY_VALUE), valuesOnly);
-                }
-            }
+        if (!(cellData instanceof List)) {
             return;
         }
-        if (sheet.get(KEY_DATA) instanceof List) {
-            List<?> rows = (List<?>) sheet.get(KEY_DATA);
-            for (int r = 0; r < rows.size(); r++) {
-                if (!(rows.get(r) instanceof List)) {
-                    continue;
-                }
-                List<?> row = (List<?>) rows.get(r);
-                for (int c = 0; c < row.size(); c++) {
-                    if (row.get(c) != null) {
-                        putCell(cells, used, r, c, row.get(c), valuesOnly);
-                    }
-                }
+        // 逐个 {r, c, v} 转成单元格草稿；缺行号或列号的项跳过
+        for (Object item : (List<?>) cellData) {
+            JSONObject cell = object(item);
+            Integer r = cell == null ? null : toInt(cell.get(KEY_ROW));
+            Integer c = cell == null ? null : toInt(cell.get(KEY_COLUMN));
+            if (r != null && c != null) {
+                putCell(cells, used, r, c, cell.get(KEY_VALUE));
             }
         }
     }
 
-    // TODO @AI：方法内注释；    // TODO @AI：方法注释；
-    private static void putCell(Map<Long, CellDraft> cells, int[] used, int r, int c, Object rawValue, boolean valuesOnly) {
+    /**
+     * 一个值对象转成单元格草稿：值、样式、扩展属性，并更新用到的最大行号、列号。超出 xlsx 范围、没有值对象的跳过
+     *
+     * @param rawValue 内部模型单元格的 v（值对象）
+     */
+    private static void putCell(Map<Long, CellDraft> cells, int[] used, int r, int c, Object rawValue) {
         if (r < 0 || c < 0 || r > MAX_ROW_INDEX || c > MAX_COLUMN_INDEX || rawValue == null) {
             return;
         }
+        // 1. 值对象；不是对象时当作只有值
         CellDraft draft = new CellDraft();
-        // 值对象；旧格式里偶有直接放原始值的
         JSONObject v = rawValue instanceof Map ? object(rawValue) : new JSONObject().fluentPut(KEY_VALUE, rawValue);
-        writeValue(v, draft, valuesOnly);
-        JSONObject style = toStyle(v, draft);
+        // 2. 值、样式（边框之后才叠加，先放在草稿上）、扩展属性
+        writeValue(v, draft);
+        JSONObject style = toStyle(v);
         if (!style.isEmpty()) {
             draft.style = style;
         }
         writeCustom(v, draft);
+        // 3. 同一位置后写的覆盖先写的
         cells.put(cellKey(r, c), draft);
         used[0] = Math.max(used[0], r);
         used[1] = Math.max(used[1], c);
@@ -329,13 +319,13 @@ public final class AjUniverSnapshotWriter {
     /**
      * 值、类型、公式、富文本。值类型 ct.t：n 数值、s 字符串、b 逻辑、d 日期、g/u 常规、e 错误、inlineStr 富文本
      */
-    private static void writeValue(JSONObject v, CellDraft draft, boolean valuesOnly) {
+    private static void writeValue(JSONObject v, CellDraft draft) {
         JSONObject ct = object(v.get(KEY_CELL_TYPE));
-        // 1. 富文本：有文本段时写成文档。模板里只认没有值的（同导出，AjXlsExportUtil#getInlineRuns）；
-        //    预览里另认值类型是富文本的（AjExcelPreviewUtil#applyLineBreaks 把带换行的文本转成富文本时保留了值）
+        // 1. 富文本：有文本段时写成文档。没有值的（同导出，AjXlsExportUtil#getInlineRuns），
+        //    以及值类型是富文本的（AjExcelPreviewUtil#applyLineBreaks 把带换行的文本转成富文本时保留了值）
         Object raw = v.get(KEY_VALUE);
         if (ct != null && ct.get(KEY_INLINE_STRINGS) instanceof List && (raw == null || raw.toString().trim().isEmpty()
-                || (valuesOnly && "inlineStr".equals(ct.get("t"))))) {
+                || "inlineStr".equals(ct.get("t")))) {
             JSONObject document = richText((List<?>) ct.get(KEY_INLINE_STRINGS));
             if (document != null) {
                 // 超链接等自定义区间：文字与读入时相同才写回（展开、换行处理改过文字的，区间的位置已对不上）
@@ -351,7 +341,7 @@ public final class AjUniverSnapshotWriter {
         // 1.1 带超链接的普通文本：文字与读入时相同才写成带链接区间的文档，否则按普通文本写
         JSONObject linked = object(v.get(KEY_CUSTOM_RANGES));
         if (linked != null && raw instanceof String && v.get(KEY_FORMULA) == null && (raw + "\r\n").equals(linked.get("dataStream"))) {
-            JSONObject document = richText(java.util.Collections.singletonList(new JSONObject().fluentPut(KEY_VALUE, raw)));
+            JSONObject document = richText(Collections.singletonList(new JSONObject().fluentPut(KEY_VALUE, raw)));
             if (document != null) {
                 object(document.get("body")).put("customRanges", copy(linked.get("customRanges")));
                 draft.cell.put("p", document);
@@ -363,11 +353,7 @@ public final class AjUniverSnapshotWriter {
         if (formula instanceof String && !((String) formula).trim().isEmpty()) {
             String text = ((String) formula).trim();
             text = text.startsWith("=") ? text : "=" + text;
-            if (valuesOnly) {
-                custom(draft).put(KEY_PREVIEW_FORMULA, text);
-            } else {
-                draft.cell.put("f", text);
-            }
+            custom(draft).put(KEY_PREVIEW_FORMULA, text);
         }
         // 3. 值：只认 v，同导出（AjXlsExportUtil#setValueAndFormat）；只有显示文本 m、没有 v 的单元格按没有值处理
         if (raw == null) {
@@ -376,19 +362,19 @@ public final class AjUniverSnapshotWriter {
         String type = ct == null || ct.get("t") == null ? "" : ct.get("t").toString();
         if (raw instanceof Boolean || "b".equals(type)) {
             draft.cell.put("v", isTrue(raw) || "TRUE".equalsIgnoreCase(raw.toString()) ? 1 : 0);
-            draft.cell.put("t", 3);
+            draft.cell.put("t", VALUE_TYPE_BOOLEAN);
         } else if ("s".equals(type)) { // 字符串：数字也是文本，像数字的记成强制文本
             String text = raw instanceof Number ? plain((Number) raw) : raw.toString();
             draft.cell.put("v", text);
-            draft.cell.put("t", toNumber(text) != null ? 4 : 1);
+            draft.cell.put("t", toNumber(text) != null ? VALUE_TYPE_FORCE_STRING : VALUE_TYPE_STRING);
         } else if (raw instanceof Number) {
             draft.cell.put("v", raw);
-            draft.cell.put("t", 2);
+            draft.cell.put("t", VALUE_TYPE_NUMBER);
         } else {
             // 数值类型的数字文本（数据集展开出来的）写成数值，同 AjXlsExportUtil 的 n；其他保持文本
             BigDecimal number = "n".equals(type) ? toNumber(raw.toString()) : null;
             draft.cell.put("v", number != null ? number : raw.toString());
-            draft.cell.put("t", number != null ? 2 : 1);
+            draft.cell.put("t", number != null ? VALUE_TYPE_NUMBER : VALUE_TYPE_STRING);
         }
         // 4. 值类型：按写出的值与格式推不出原类型时记在 custom
         if (!type.isEmpty() && "nsdebg".contains(type) && type.length() == 1) {
@@ -412,7 +398,10 @@ public final class AjUniverSnapshotWriter {
         return value.replace("-", "").replace(".", "").length() > 15 ? null : new BigDecimal(value);
     }
 
-    // TODO @AI：全局 utils 封装过去？
+    /**
+     * 字符串类型单元格里的数字转成文本：BigDecimal 用 toPlainString，不出现科学计数法；其他数字同 toString。
+     * 不去小数末尾的 0（文本要与原值一致，如 1.50），所以不用 hutool 的 NumberUtil.toStr；只有这里用，不放到全局工具
+     */
     private static String plain(Number number) {
         return number instanceof BigDecimal ? ((BigDecimal) number).toPlainString() : number.toString();
     }
@@ -420,8 +409,8 @@ public final class AjUniverSnapshotWriter {
     /**
      * 富文本的文本段 → 文档：各段文字连成数据流，段内换行成为段落（\r），结尾是 \r\n；有字体样式的段记成文本区间
      */
-    // TODO @AI：方法内注释；
     private static JSONObject richText(List<?> runs) {
+        // 1. 文本段连成数据流：换行统一成段落符 \r，空段跳过；有字体样式的段按 [起点, 终点) 记成文本区间
         StringBuilder stream = new StringBuilder();
         JSONArray textRuns = new JSONArray();
         for (Object item : runs) {
@@ -436,7 +425,7 @@ public final class AjUniverSnapshotWriter {
             }
             int start = stream.length();
             stream.append(text);
-            JSONObject style = toFontStyle(run, null);
+            JSONObject style = toFontStyle(run);
             if (!style.isEmpty()) {
                 textRuns.add(new JSONObject().fluentPut("st", start).fluentPut("ed", stream.length()).fluentPut("ts", style));
             }
@@ -444,6 +433,7 @@ public final class AjUniverSnapshotWriter {
         if (stream.length() == 0) {
             return null;
         }
+        // 2. Univer 文档的结构：数据流以 \r\n 结尾，每个 \r 是一个段落的结尾，最后的 \n 是节的结尾
         stream.append("\r\n");
         JSONArray paragraphs = new JSONArray();
         for (int i = 0; i < stream.length(); i++) {
@@ -462,13 +452,14 @@ public final class AjUniverSnapshotWriter {
      * 垂直 vt：0 居中 → 2，1 上 → 1，2 下 → 3；水平 ht：0 居中 → 2，1 左 → 1，2 右 → 3；
      * 换行 tb：0 截断 → 2，1 溢出 → 1，2 换行 → 3；旋转 tr：1 向上 45° → -45，2 向下 45° → 45，3 竖排，4 向上 90° → -90，5 向下 90° → 90
      */
-    // TODO @AI：方法内注释；
-    private static JSONObject toStyle(JSONObject v, CellDraft draft) {
-        JSONObject style = toFontStyle(v, draft);
+    private static JSONObject toStyle(JSONObject v) {
+        // 1. 字体、背景色
+        JSONObject style = toFontStyle(v);
         Object bg = v.get("bg");
         if (bg instanceof String && !((String) bg).trim().isEmpty()) {
             style.put("bg", new JSONObject().fluentPut("rgb", ((String) bg).trim()));
         }
+        // 2. 对齐、换行、旋转：枚举值逐项换算，取值不在范围内的不写（Univer 按自己的缺省显示）
         Integer ht = toInt(v.get("ht"));
         if (ht != null && ht >= 0 && ht <= 2) {
             style.put("ht", ht == 0 ? 2 : ht == 1 ? 1 : 3);
@@ -490,6 +481,7 @@ public final class AjUniverSnapshotWriter {
             }
             style.put("tr", rotation);
         }
+        // 3. 数字格式：常规不写
         JSONObject ct = object(v.get(KEY_CELL_TYPE));
         Object fa = ct == null ? null : ct.get("fa");
         if (fa instanceof String && !((String) fa).isEmpty() && !"General".equalsIgnoreCase((String) fa)) {
@@ -499,26 +491,13 @@ public final class AjUniverSnapshotWriter {
     }
 
     /**
-     * 字体样式：单元格与富文本的文本段共用。字体 ff 是旧编号时换成旧设计器字体表里的名称（显示不变），
-     * 单元格另在 custom 里记下旧编号，读取器据此还原，导出仍按后端的字体表，见 AjUniverSnapshotUtil#KEY_LEGACY_FONT
-     *
-     * @param draft 单元格；文本段传 null，文本段的旧编号不记
+     * 字体样式：单元格与富文本的文本段共用。字体 ff 是字体名，原样读写
      */
-    // TODO @AI：方法内注释；
-    private static JSONObject toFontStyle(JSONObject v, CellDraft draft) {
+    private static JSONObject toFontStyle(JSONObject v) {
+        // 字体名、字号（整数写整数）、粗体、斜体、颜色；开关类只在为真时写
         JSONObject style = new JSONObject();
         Object ff = v.get("ff");
-        Integer legacyIndex = ff instanceof Number ? Integer.valueOf(((Number) ff).intValue())
-                : ff instanceof String && ((String) ff).trim().matches("\\d{1,3}") ? Integer.valueOf(((String) ff).trim()) : null;
-        if (legacyIndex != null) {
-            if (legacyIndex >= 0 && legacyIndex < LEGACY_PREVIEW_FONTS.length) {
-                String name = LEGACY_PREVIEW_FONTS[legacyIndex];
-                style.put("ff", name);
-                if (draft != null) {
-                    custom(draft).put(KEY_LEGACY_FONT, new JSONObject().fluentPut("i", legacyIndex).fluentPut("n", name));
-                }
-            }
-        } else if (ff instanceof String && !((String) ff).trim().isEmpty()) {
+        if (ff instanceof String && !((String) ff).trim().isEmpty()) {
             style.put("ff", ((String) ff).trim());
         }
         Double fs = toDouble(v.get("fs"));
@@ -538,7 +517,7 @@ public final class AjUniverSnapshotWriter {
         if (isTrue(v.get("cl"))) { // 删除线
             style.put("st", new JSONObject().fluentPut("s", 1));
         }
-        if (isTrue(v.get("ul")) || isTrue(v.get("un"))) { // 下划线：旧设计器存 un，后端读 ul，两个都认
+        if (isTrue(v.get("ul")) || isTrue(v.get("un"))) { // 下划线：导出读 ul，AjExcelPreviewUtil 拆出的富文本段只带 un，两个都认
             style.put("ul", new JSONObject().fluentPut("s", 1));
         }
         return style;
@@ -547,10 +526,10 @@ public final class AjUniverSnapshotWriter {
     /**
      * 扩展属性 auto、expand、group、hideIf 写入单元格 custom
      */
-    // TODO @AI：方法内注释；
     private static void writeCustom(JSONObject v, CellDraft draft) {
         for (String key : new String[]{KEY_AUTO, KEY_EXPAND, KEY_GROUP, KEY_HIDE_IF}) {
             Object value = v.get(key);
+            // 空值不写：没有扩展属性的单元格不带 custom
             if (value == null || value.toString().isEmpty()) {
                 continue;
             }
@@ -558,12 +537,14 @@ public final class AjUniverSnapshotWriter {
         }
     }
 
-    // TODO @AI：方法内注释；    // TODO @AI：方法注释；
+    /**
+     * 单元格的 custom，没有时新建并挂到单元格上：只在真有内容要写时才调用，避免空的 custom
+     */
     private static JSONObject custom(CellDraft draft) {
-        JSONObject custom = (JSONObject) draft.cell.get("custom");
+        JSONObject custom = (JSONObject) draft.cell.get(KEY_CUSTOM);
         if (custom == null) {
             custom = new JSONObject();
-            draft.cell.put("custom", custom);
+            draft.cell.put(KEY_CUSTOM, custom);
         }
         return custom;
     }
@@ -574,8 +555,8 @@ public final class AjUniverSnapshotWriter {
      * 合并区域：config.merge（旧预览据此显示）与单元格 mc 里带 rs、cs 的（导出据此合并，见 AjXlsExportUtil#createCell）取并集，
      * 两处通常一致；单格的、左上角重复的跳过
      */
-    // TODO @AI：方法内注释；
     private static JSONArray mergeData(Map<String, Object> sheet, JSONObject config, Map<Long, CellDraft> cells, int[] used) {
+        // 1. 收集：先 config.merge，再单元格 mc；同一左上角以先收到的为准
         List<JSONObject> merges = new ArrayList<>();
         JSONObject merge = object(config.get(KEY_MERGE));
         if (merge != null) {
@@ -595,6 +576,7 @@ public final class AjUniverSnapshotWriter {
                 }
             }
         }
+        // 2. 转成 {startRow, endRow, startColumn, endColumn}：无效、单格、超出 xlsx 范围、左上角重复的跳过；合并区域计入用到的范围
         JSONArray result = new JSONArray();
         Set<Long> seen = new HashSet<>();
         for (JSONObject mc : merges) {
@@ -620,11 +602,11 @@ public final class AjUniverSnapshotWriter {
      * config.borderInfo 摊到单元格的四条边，规则同 AjXlsExportUtil#applyBorders：按数组顺序叠加，后面的覆盖前面的。
      * 选区边框对每个范围都处理（旧预览如此）；整行、整列这类大选区只处理到已用到的行列之外各留一格的范围，避免生成海量空单元格
      */
-    // TODO @AI：方法内注释；
     private static void applyBorders(Object borderInfo, Map<Long, CellDraft> cells, int[] used) {
         if (!(borderInfo instanceof List)) {
             return;
         }
+        // 1. 按数组顺序叠加到每格的四条边；选区只处理到已用范围（不小于默认行列数）外一格
         Map<Long, JSONObject[]> borders = new LinkedHashMap<>(); // 左、右、上、下
         int rowLimit = Math.max(used[0], INTERNAL_DEFAULT_ROW_COUNT - 1) + 1;
         int columnLimit = Math.max(used[1], INTERNAL_DEFAULT_COLUMN_COUNT - 1) + 1;
@@ -641,6 +623,7 @@ public final class AjUniverSnapshotWriter {
                 }
             }
         }
+        // 2. 叠加结果写进单元格样式的 bd：只有边框的格也要建单元格；被 border-none 清空的格跳过
         for (Map.Entry<Long, JSONObject[]> entry : borders.entrySet()) {
             JSONObject bd = new JSONObject();
             String[] sides = {"l", "r", "t", "b"};
@@ -663,13 +646,16 @@ public final class AjUniverSnapshotWriter {
         }
     }
 
-    // TODO @AI：方法内注释；    // TODO @AI：方法注释；
+    /**
+     * 单格边框 {row_index, col_index, l, r, t, b}：有效的边覆盖该格对应的边，没写或线型无效的边保持原样
+     */
     private static void applyCellBorder(JSONObject value, Map<Long, JSONObject[]> borders) {
         Integer r = value == null ? null : toInt(value.get("row_index"));
         Integer c = value == null ? null : toInt(value.get("col_index"));
         if (r == null || c == null || r < 0 || c < 0 || r > MAX_ROW_INDEX || c > MAX_COLUMN_INDEX) {
             return;
         }
+        // 下标顺序同 borders 的值：左、右、上、下
         String[] sides = {"l", "r", "t", "b"};
         for (int side = 0; side < sides.length; side++) {
             JSONObject border = object(value.get(sides[side]));
@@ -680,8 +666,18 @@ public final class AjUniverSnapshotWriter {
         }
     }
 
-    // TODO @AI：方法内注释；    // TODO @AI：方法注释；
+    /**
+     * 选区边框：按 borderType 给选区里的格设边。border-all 全部、border-outside 外框、border-inside 内部、
+     * border-left/right/top/bottom 选区里每格的该边、border-horizontal/vertical 内部横线、竖线、border-none 清除；
+     * 内部线记成左边格的右边、上边格的下边，同 AjXlsExportUtil#applyBorders
+     *
+     * @param info        边框项：borderType、style 线型、color 颜色
+     * @param range       选区 {row: [起, 止], column: [起, 止]}
+     * @param rowLimit    最多处理到的行号，避免整列选区生成海量单元格
+     * @param columnLimit 最多处理到的列号
+     */
     private static void applyRangeBorder(JSONObject info, JSONObject range, Map<Long, JSONObject[]> borders, int rowLimit, int columnLimit) {
+        // 1. 选区与线条：选区不完整、线型无效（border-none 除外）时不处理
         String type = info.get("borderType") == null ? null : info.get("borderType").toString();
         List<?> rowList = range != null && range.get("row") instanceof List ? (List<?>) range.get("row") : null;
         List<?> columnList = range != null && range.get("column") instanceof List ? (List<?>) range.get("column") : null;
@@ -700,6 +696,7 @@ public final class AjUniverSnapshotWriter {
         if (!none && line == null) {
             return;
         }
+        // 2. 逐格按类型设边，后设的覆盖先设的
         boolean all = "border-all".equals(type);
         boolean inside = "border-inside".equals(type);
         for (int r = Math.max(firstRow, 0); r <= Math.min(lastRow, rowLimit); r++) {
@@ -728,7 +725,9 @@ public final class AjUniverSnapshotWriter {
         }
     }
 
-    // TODO @AI：方法注释；
+    /**
+     * @return 该格的四条边 {左, 右, 上, 下}，没有时新建（都是 null）
+     */
     private static JSONObject[] sides(Map<Long, JSONObject[]> borders, int r, int c) {
         return borders.computeIfAbsent(cellKey(r, c), k -> new JSONObject[4]);
     }
@@ -749,17 +748,33 @@ public final class AjUniverSnapshotWriter {
     /**
      * 一个方向（行或列）的长度：内部模型的显式长度、隐藏、默认值；一格在屏幕上占「长度 + 1」像素（网格线），隐藏的占 0
      */
-    // TODO @AI：方法内注释；变量注释；
     static final class Axis {
 
+        /**
+         * 显式长度：下标 → 长度（像素，不含网格线），按下标排序，供 {@link #position} 累加前面的差值
+         */
         private final TreeMap<Integer, Integer> lengths = new TreeMap<>();
+        /**
+         * 隐藏的下标
+         */
         private final Set<Integer> hidden = new HashSet<>();
+        /**
+         * 默认长度（像素，不含网格线）
+         */
         private final int defaultLength;
+        /**
+         * 最大下标：行同 xlsx 的最大行下标，列同最大列下标
+         */
         private final int maxIndex;
 
+        /**
+         * @param lengths 内部模型 config 的 rowlen 或 columnlen，{下标: 长度}
+         * @param hidden  内部模型 config 的 rowhidden 或 colhidden，{下标: 0}
+         */
         Axis(JSONObject lengths, JSONObject hidden, int defaultLength, int maxIndex) {
             this.defaultLength = defaultLength;
             this.maxIndex = maxIndex;
+            // 下标、长度无效或超出范围的条目丢弃
             if (lengths != null) {
                 for (Map.Entry<String, Object> entry : lengths.entrySet()) {
                     Integer index = toInt(entry.getKey());
@@ -794,6 +809,7 @@ public final class AjUniverSnapshotWriter {
          * 第 index 格起点的像素位置，加上格内偏移
          */
         double position(int index, double offset) {
+            // 前面的格都按默认长度算，再补上显式长度与默认的差值、扣掉隐藏格原本占的像素；不逐格累加，大下标也快
             double position = (double) index * (defaultLength + 1) + offset;
             for (Map.Entry<Integer, Integer> entry : lengths.headMap(index, false).entrySet()) {
                 position += entry.getValue() - defaultLength;
@@ -811,6 +827,7 @@ public final class AjUniverSnapshotWriter {
          * 像素位置所在的格及格内偏移：{格下标, 偏移}
          */
         double[] locate(double px) {
+            // 从第 0 格逐格累加，落在哪一格的范围里就是哪一格；超出最大下标时停在最后一格
             double start = 0;
             for (int index = 0; index < maxIndex; index++) {
                 int pitch = pitch(index);
@@ -829,8 +846,8 @@ public final class AjUniverSnapshotWriter {
          * @param fixedHeight 是否写 ia 为 0（显式行高不自动撑高），只有行需要
          * @param styles      样式表：行、列样式（读取器已换成样式对象）登记进去，写编号
          */
-        // TODO @AI：方法内注释；
         JSONObject toData(String lengthKey, boolean fixedHeight, JSONObject stash, StyleTable styles) {
+            // 1. 暂存的条目：去掉长度、隐藏，样式对象登记成编号
             TreeMap<Integer, JSONObject> items = new TreeMap<>();
             if (stash != null) {
                 for (Map.Entry<String, Object> entry : stash.entrySet()) {
@@ -852,6 +869,7 @@ public final class AjUniverSnapshotWriter {
                     }
                 }
             }
+            // 2. 内部模型的长度（加回网格线的 1 像素）、隐藏
             for (Map.Entry<Integer, Integer> entry : lengths.entrySet()) {
                 JSONObject item = items.computeIfAbsent(entry.getKey(), k -> new JSONObject());
                 item.put(lengthKey, entry.getValue() + 1);
@@ -862,6 +880,7 @@ public final class AjUniverSnapshotWriter {
             for (Integer index : hidden) {
                 items.computeIfAbsent(index, k -> new JSONObject()).put("hd", 1);
             }
+            // 3. 按下标顺序写成 {下标: 条目}
             JSONObject data = new JSONObject();
             for (Map.Entry<Integer, JSONObject> entry : items.entrySet()) {
                 data.put(String.valueOf(entry.getKey()), entry.getValue());
@@ -877,7 +896,6 @@ public final class AjUniverSnapshotWriter {
      * 图片 images：{编号: {src, default: {left, top, width, height}, crop: {width, height, offsetLeft, offsetTop}}} → 浮动图片。
      * 裁剪过的图片位置取可见区域，同 AjXlsExportUtil#writeImage；裁掉的部分按原图像素写入 srcRect
      */
-    // TODO @AI：方法内注释；
     private static void writeImages(Object images, String unitId, String sheetId, Axis rows, Axis columns, double[] header,
                                     JSONObject data, JSONArray order) {
         JSONObject map = object(images);
@@ -936,7 +954,6 @@ public final class AjUniverSnapshotWriter {
     /**
      * 图表 chart：[{chart_id, left, top, width, height, chartOptions, ...}] → 浮动 DOM，位置之外的键整体放进 data
      */
-    // TODO @AI：方法内注释；
     private static void writeCharts(Object charts, String unitId, String sheetId, Axis rows, Axis columns, double[] header,
                                     JSONObject data, JSONArray order) {
         if (!(charts instanceof List)) {
@@ -954,9 +971,10 @@ public final class AjUniverSnapshotWriter {
             Double width = toDouble(chart.get("width"));
             Double height = toDouble(chart.get("height"));
             String id = chart.get("chart_id") == null ? "chart_" + sequence : chart.get("chart_id").toString();
-            if (data.containsKey(id)) {
+            if (data.containsKey(id)) { // 编号与已写的图片、图表重复时跳过，绘图项编号在工作表内唯一
                 continue;
             }
+            // 位置、大小由绘图项的 transform 表达，其余（图表类型、数据、配置）整体放进 data，读取器原样取回
             JSONObject payload = (JSONObject) copy(chart);
             for (String key : new String[]{"left", "top", "width", "height", KEY_DRAWING_STASH}) {
                 payload.remove(key);
@@ -970,6 +988,7 @@ public final class AjUniverSnapshotWriter {
             drawing.put("allowTransform", true);
             JSONObject transform = new JSONObject();
             drawing.put("transform", transform);
+            // 没有位置时放在 A1，没有大小时按 400 × 250
             place(drawing, transform, rows, columns, header, left == null ? 0 : Math.max(0, left), top == null ? 0 : Math.max(0, top),
                     width == null || width <= 0 ? 400 : width, height == null || height <= 0 ? 250 : height);
             drawing.put("data", payload);
@@ -983,13 +1002,14 @@ public final class AjUniverSnapshotWriter {
      *
      * @param left 内部模型的像素位置：从 A1 的左上角算起，不含行号列标
      */
-    // TODO @AI：方法内注释；
     private static void place(JSONObject drawing, JSONObject transform, Axis rows, Axis columns, double[] header,
                               double left, double top, double width, double height) {
+        // 1. 缓存的像素位置：加上行号栏、列标栏
         transform.put("left", round(left + header[0]));
         transform.put("top", round(top + header[1]));
         transform.put("width", round(width));
         transform.put("height", round(height));
+        // 2. 锚点：左上角、右下角各自所在的格与格内偏移；两份相同，Univer 载入时按它摆放
         double[] fromColumn = columns.locate(left);
         double[] fromRow = rows.locate(top);
         double[] toColumn = columns.locate(left + width);
@@ -1001,14 +1021,6 @@ public final class AjUniverSnapshotWriter {
                         .fluentPut("row", (int) toRow[0]).fluentPut("rowOffset", round(toRow[1])));
         drawing.put("sheetTransform", anchor);
         drawing.put("axisAlignSheetTransform", copy(anchor));
-    }
-
-    /**
-     * 像素值保留两位小数，整数写成整数
-     */
-    private static Object round(double value) {
-        double rounded = Math.round(value * 100) / 100d;
-        return rounded == Math.rint(rounded) ? (Object) (long) rounded : (Object) rounded;
     }
 
     // ========== 样式表 ==========
@@ -1039,10 +1051,13 @@ public final class AjUniverSnapshotWriter {
 
     }
 
-    // TODO @AI：全局 utils 搞下？
+    /**
+     * 内部模型里的正整数设置（行列数、默认行高列宽）：没有、不是数字或不大于 0 时取默认值。
+     * 取数规则同 {@link AjUniverSnapshotUtil#toInt}（数字文本、小数截断都认）；只有本类用，不放到全局工具
+     */
     private static int positive(Object value, int defaultValue) {
         Integer number = toInt(value);
         return number == null || number <= 0 ? defaultValue : number;
     }
-    
+
 }

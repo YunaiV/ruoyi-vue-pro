@@ -9,7 +9,6 @@ import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.http.HttpUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.message.AiSessionMessageAnswerReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.message.AiSessionMessagePageReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.message.AiSessionMessageRespVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.message.AiSessionMessageSendReqVO;
@@ -26,7 +25,6 @@ import cn.iocoder.yudao.module.ai1.service.knowledge.AiKnowledgeDocumentService;
 import cn.iocoder.yudao.module.ai1.service.knowledge.AiKnowledgeChunkService;
 import cn.iocoder.yudao.module.ai1.service.session.runtime.AiSessionStreamRuntime;
 import cn.iocoder.yudao.module.ai1.tool.AiToolContext;
-import cn.iocoder.yudao.module.ai1.util.AiAskQuestionUtils;
 import cn.iocoder.yudao.module.ai1.util.AiSessionUtils;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -80,7 +78,7 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
             AiAgentDO agent = agentService.validateAgentUsable(session.getAgentId(), userId);
             // 1.2 联网搜索需 Agent 开启
             boolean webSearch = Boolean.TRUE.equals(sendReqVO.getWebSearch());
-            if (webSearch && !agent.getWebSearchEnabled()) {
+            if (webSearch && !Boolean.TRUE.equals(agent.getWebSearchEnabled())) {
                 throw exception(SESSION_WEB_SEARCH_DISABLED);
             }
             // 1.3 同一会话同时只生成一条回复：先快速拒绝，并发的发送在 2. 的事务内重新校验
@@ -204,164 +202,11 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
     }
 
     @Override
-    public Long answerSessionMessage(Long userId, AiSessionMessageAnswerReqVO answerReqVO) {
-        // 1.1 校验消息存在、为助手消息，且所属会话归属当前用户、Agent 对当前用户可用
-        AiSessionMessageDO message = sessionMessageMapper.selectById(answerReqVO.getMessageId());
-        if (message == null || !AiSessionMessageRoleEnum.isAssistant(message.getRole())) {
-            throw exception(SESSION_MESSAGE_NOT_EXISTS);
-        }
-        AiSessionDO session = sessionService.validateSessionMy(userId, message.getSessionId());
-        AiAgentDO agent = agentService.validateAgentUsable(session.getAgentId(), userId);
-        // 1.2 联网搜索需 Agent 开启：请求参数可不传；Agent 的开关非空（库表默认 false）
-        boolean webSearch = Boolean.TRUE.equals(answerReqVO.getWebSearch());
-        if (webSearch && !agent.getWebSearchEnabled()) {
-            throw exception(SESSION_WEB_SEARCH_DISABLED);
-        }
-
-        // 2. 同一事务内：登记回答并创建续接占位；已回答过时返回原来的续接占位，不再改写回答
-        Long continuationMessageId = getSelf().answerAsk(session, answerReqVO);
-
-        // 3. 续接占位仍在生成中、且还没开始执行时投递（新登记，或投递失败、提交后中断的恢复）；
-        // 同一占位重复投递是安全的：执行锁、消息状态与结果流保证只生成一次。
-        // 投递失败时不把占位标记为失败：再次提交回答即重投同一占位，用户也可以停止
-        AiSessionMessageDO continuation = sessionMessageMapper.selectById(continuationMessageId);
-        if (continuation != null && AiSessionMessageStatusEnum.isGenerating(continuation.getStatus())
-                && !sessionStreamRuntime.isResultStreamExists(continuationMessageId)) {
-            try {
-                sessionStreamRuntime.submitContinuation(continuationMessageId, session.getAgentId(), session.getId(),
-                        webSearch, answerReqVO.getReasoningLevel());
-            } catch (Exception e) {
-                log.warn("[answerSessionMessage][用户({}) 消息({}) 续接占位({}) 投递失败]", userId,
-                        answerReqVO.getMessageId(), continuationMessageId, e);
-                throw exception(SESSION_MESSAGE_ANSWER_SUBMIT_FAIL);
-            }
-        }
-        // 4. 返回续接占位编号：前端按它走续传接口接收流式结果
-        return continuationMessageId;
-    }
-
-    /**
-     * 登记提问的回答：锁定会话 → 校验提问待回答 → 校验回答 → 创建续接占位 → 回写提问
-     *
-     * 1. 只能回答会话中最后一条、已成功结束的助手消息里待回答的提问；已停止、失败的回复不能回答
-     * 2. 同一提问已回答时（重复提交、提交后连接中断），不改写回答，直接返回原来的续接占位
-     *
-     * @param session     已校验归属的会话
-     * @param answerReqVO 回答信息
-     * @return 续接占位的助手消息编号，即结果流标识
-     */
-    @Transactional(rollbackFor = Exception.class)
-    public Long answerAsk(AiSessionDO session, AiSessionMessageAnswerReqVO answerReqVO) {
-        // 1.1 刷新会话活跃时间并取得会话行锁：与发送消息、其他回答串行
-        sessionService.touchSession(session.getId());
-        // 1.2 锁内重新读取提问所在的助手消息：须属于该会话、已成功结束
-        AiSessionMessageDO message = sessionMessageMapper.selectById(answerReqVO.getMessageId());
-        if (message == null || !session.getId().equals(message.getSessionId())
-                || !AiSessionMessageRoleEnum.isAssistant(message.getRole())) {
-            throw exception(SESSION_MESSAGE_NOT_EXISTS);
-        }
-        AiSessionMessageDO.Ask ask = AiAskQuestionUtils.getAsk(message.getParts());
-        if (ask == null || !AiSessionMessageStatusEnum.SUCCESS.getStatus().equals(message.getStatus())
-                || !answerReqVO.getToolCallId().equals(ask.getToolCallId())) {
-            throw exception(SESSION_MESSAGE_ASK_NOT_PENDING);
-        }
-        // 1.3 已回答：不改写回答，返回原来的续接占位，由调用方按需重新投递
-        if (AiAskQuestionUtils.isAnswered(ask)) {
-            if (ask.getContinuationMessageId() == null) {
-                throw exception(SESSION_MESSAGE_ASK_NOT_PENDING);
-            }
-            return ask.getContinuationMessageId();
-        }
-        // 1.4 待回答的提问须在会话的最后一条消息里：之后已发送过新消息时，提问已失效
-        if (CollUtil.isNotEmpty(sessionMessageMapper.selectNormalListBySessionIdAndIdBetween(
-                        session.getId(), message.getId(), Long.MAX_VALUE))) {
-            throw exception(SESSION_MESSAGE_ASK_NOT_PENDING);
-        }
-        // 1.5 同一会话没有生成中的回复
-        if (CollUtil.isNotEmpty(getGeneratingAssistantMessageIdList(session.getId()))) {
-            throw exception(SESSION_MESSAGE_GENERATING);
-        }
-        // 1.6 按保存的题目校验回答
-        List<AiSessionMessageDO.AskAnswer> answers = validateAskAnswers(ask, answerReqVO.getAnswers());
-
-        // 2. 续接占位：与发送消息的助手占位一致，刷新页面后前端按生成中的助手消息编号续传
-        AiSessionMessageDO continuation = new AiSessionMessageDO().setSessionId(session.getId())
-                .setRole(AiSessionMessageRoleEnum.ASSISTANT.getRole()).setParts(new ArrayList<>())
-                .setStatus(AiSessionMessageStatusEnum.GENERATING.getStatus());
-        sessionMessageMapper.insert(continuation);
-
-        // 3. 回写提问：回答内容（非空即已回答）与续接占位；按原状态条件更新，与其他写入串行
-        ask.setAnswers(answers)
-                .setAnswerTime(System.currentTimeMillis()).setContinuationMessageId(continuation.getId());
-        if (sessionMessageMapper.updateByIdAndStatus(message.getId(), AiSessionMessageStatusEnum.SUCCESS.getStatus(),
-                new AiSessionMessageDO().setParts(message.getParts())) == 0) {
-            throw exception(SESSION_MESSAGE_ASK_NOT_PENDING);
-        }
-        return continuation.getId();
-    }
-
-    /**
-     * 按保存的题目校验用户提交的回答：数量一致；选项须是该题的选项、不重复，单选最多一个；每题至少有选项或自定义回答
-     *
-     * 1. 只校验用户提交的回答；模型给出的题目在 ask_question 登记时已校验，不合法的错误返回给模型
-     * 2. 回答会作为原 tool call 的结果回给模型，选项不在题目里时拒绝，前端保留卡片供用户修改后重试；
-     *    自定义回答只做去除首尾空白的安全归一，不改写内容
-     *
-     * @param ask     待回答的提问
-     * @param answers 提交的回答
-     * @return 整理后的回答（自定义回答去除首尾空白）
-     */
-    static List<AiSessionMessageDO.AskAnswer> validateAskAnswers(AiSessionMessageDO.Ask ask,
-                                                                 List<AiSessionMessageAnswerReqVO.Answer> answers) {
-        // 1. 回答与题目一一对应
-        List<AiSessionMessageDO.AskQuestion> questions = CollUtil.emptyIfNull(ask.getQuestions());
-        if (CollUtil.size(answers) != questions.size()) {
-            throw exception(SESSION_MESSAGE_ASK_ANSWER_INVALID, "回答数量与问题数量不一致");
-        }
-        List<AiSessionMessageDO.AskAnswer> result = new ArrayList<>(questions.size());
-        for (int i = 0; i < questions.size(); i++) {
-            AiSessionMessageDO.AskQuestion question = questions.get(i);
-            AiSessionMessageAnswerReqVO.Answer answer = answers.get(i);
-            // 2.1 单题不能缺失
-            if (answer == null) {
-                throw exception(SESSION_MESSAGE_ASK_ANSWER_INVALID, "请回答第 " + (i + 1) + " 个问题");
-            }
-            // 2.2 选项：须是该题的选项，且不重复；单选最多一个
-            List<String> options = CollUtil.emptyIfNull(answer.getOptions());
-            Set<String> labels = convertSet(CollUtil.emptyIfNull(question.getOptions()), AiSessionMessageDO.AskOption::getLabel);
-            if (!labels.containsAll(options) || new HashSet<>(options).size() != options.size()) {
-                throw exception(SESSION_MESSAGE_ASK_ANSWER_INVALID, "第 " + (i + 1) + " 个问题的选项无效");
-            }
-            if (!Boolean.TRUE.equals(question.getMultiSelect()) && options.size() > 1) {
-                throw exception(SESSION_MESSAGE_ASK_ANSWER_INVALID, "第 " + (i + 1) + " 个问题只能选择一项");
-            }
-            // 2.3 自定义回答：去除首尾空白；与选项至少有一个
-            String text = StrUtil.trimToNull(answer.getText());
-            if (options.isEmpty() && text == null) {
-                throw exception(SESSION_MESSAGE_ASK_ANSWER_INVALID, "请回答第 " + (i + 1) + " 个问题");
-            }
-            // 2.4 整理后的单题回答
-            result.add(new AiSessionMessageDO.AskAnswer(new ArrayList<>(options), text));
-        }
-        return result;
-    }
-
-    @Override
-    public void stopSessionMessageMy(Long userId, Long messageId) {
-        // 1.1 校验助手消息存在
-        AiSessionMessageDO message = sessionMessageMapper.selectById(messageId);
-        if (message == null || !AiSessionMessageRoleEnum.isAssistant(message.getRole())) {
-            throw exception(SESSION_MESSAGE_NOT_EXISTS);
-        }
-        // 1.2 校验消息所属会话属于当前用户
-        sessionService.validateSessionMy(userId, message.getSessionId());
-        // 1.3 已结束（迟到的停止）：不处理，也不会停掉之后的新一轮
-        if (!AiSessionMessageStatusEnum.isGenerating(message.getStatus())) {
-            return;
-        }
-
-        // 2. 只停止这一条；正在压缩上下文时记下停止，压缩结束后生效
-        sessionStreamRuntime.cancelMessage(messageId, true);
+    public void stopSessionMessageMy(Long userId, Long sessionId) {
+        // 1. 校验会话属于当前用户
+        sessionService.validateSessionMy(userId, sessionId);
+        // 2. 取消会话中生成中的助手消息
+        sessionStreamRuntime.cancel(sessionId);
     }
 
     // ========== 查询 ==========

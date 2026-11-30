@@ -2,8 +2,8 @@ package cn.iocoder.yudao.module.report.framework.ajreport.core.excel;
 
 import cn.hutool.core.convert.Convert;
 import cn.hutool.core.util.StrUtil;
-import com.alibaba.fastjson.JSONArray;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSONObject;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -30,13 +30,13 @@ import java.util.*;
 import static cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjExcelSheetConstants.*;
 
 /**
- * Excel 报表里 Luckysheet 插入的图表（工作表的 chart 数组，上游 IB74GZ）：
+ * Excel 报表里设计器插入的图表（内部模型工作表的 chart 数组，上游 IB74GZ）：
  * 1. 展开数据集后，图表的数据区域按各列扩展的行数改写，图表位于扩展单元格下方时随之下移，见 {@link #expandCharts}；
  *    预览、xlsx、PDF 共用，只改区域与位置，不取单元格的值（PDF 不画图表）
  * 2. 预览在公式重算之后，chartData 取重算后的单元格，标题行列、区域划分按作者的设置或 chartmix 的规则得出，见 {@link #refreshCharts}
  * 3. 导出 xlsx 时按重算后的工作簿写入 Excel 图表（POI XDDF），方向同作者的转置设置，见 {@link #writeCharts}
  *
- * 图表的系列、图例等由查看器在加载后按 chartData 与这里得出的标题行列、转置重新生成（LuckysheetFrame#syncViewerCharts），
+ * 图表的系列、图例等由查看器在加载后按 chartData 与这里得出的标题行列、转置重新生成（前端 excelChart.ts 的 refreshChartOptions），
  * 这里只保证数据区域、chartData、标题行列、系列顺序与展开后的单元格一致。
  * 各列下移的行数不同（只有部分列扩展）时，chartData 的行按模板行（及扩展序号）配对，不按展开后的物理行（{@link #KEY_LAYOUT}）：
  * 同一模板行里各列取自己展开出的单元格，行数不足本模板行最多的列时补空；rangeArray、rangeTxt 记各列的并集（矩形），只用于显示，
@@ -639,12 +639,14 @@ public final class AjExcelChartUtil {
      *
      * @return {行数, 列数}
      */
-    // TODO @AI：方法内注释；
     static int[] sheetExtent(JSONObject sheet) {
+        // 1. 起点：工作表声明的行数、列数，负数按 0
         int rows = Math.max(Convert.toInt(sheet.get("row"), LUCKYSHEET_DEFAULT_ROW_COUNT), 0);
         int columns = Math.max(Convert.toInt(sheet.get("column"), LUCKYSHEET_DEFAULT_COLUMN_COUNT), 0);
+        // 2. 逐个单元格放大到能容纳它的范围
         if (sheet.get(KEY_CELL_DATA) instanceof List) {
             for (Object item : (List<?>) sheet.get(KEY_CELL_DATA)) {
+                // 2.1 导出时延迟生成的一整列单元格：不逐格生成，直接取它的最后一行与所在列
                 if (item instanceof AjExcelSheetExpander.DeferredCells) {
                     AjExcelSheetExpander.DeferredCells deferred = (AjExcelSheetExpander.DeferredCells) item;
                     if (deferred.size() > 0) {
@@ -653,6 +655,7 @@ public final class AjExcelChartUtil {
                     }
                     continue;
                 }
+                // 2.2 普通单元格：行号、列号不全的跳过
                 JSONObject cell = item instanceof JSONObject ? (JSONObject) item : null;
                 Integer r = cell == null ? null : cell.getInteger(KEY_ROW);
                 Integer c = cell == null ? null : cell.getInteger(KEY_COLUMN);

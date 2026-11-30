@@ -364,14 +364,6 @@ public class YudaoAiProperties {
              * 工具结果返回给模型的最大字符数，超出截断并保留来源
              */
             private Integer resultMaxLength = 8000;
-            /**
-             * 是否提供 ask_question：向用户提问，回答后按原 tool call 续接
-             */
-            private Boolean askQuestionEnabled = true;
-            /**
-             * 是否提供 todo_write：维护本条回复的计划清单
-             */
-            private Boolean todoWriteEnabled = true;
 
         }
 

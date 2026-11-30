@@ -26,8 +26,8 @@ import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.mongodb
 import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.redis.AjRedisConnectionConfig;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.redis.AjRedisExecutor;
 import cn.iocoder.yudao.module.system.api.dict.DictDataApi;
-import com.alibaba.fastjson.JSONException;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONException;
+import com.alibaba.fastjson2.JSONObject;
 import com.fasterxml.jackson.core.JacksonException;
 import jakarta.annotation.Resource;
 import jakarta.validation.ConstraintViolation;
@@ -174,7 +174,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
     // ========== 构造参数 ==========
 
     private static String jdbcConfig(String url, String username, String password) {
-        JSONObject config = new JSONObject(true);
+        JSONObject config = new JSONObject();
         config.put("driverName", MYSQL_DRIVER);
         config.put("jdbcUrl", url);
         config.put("username", username);
@@ -185,7 +185,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
     }
 
     private static String httpConfig(String apiUrl, String method, String header, String body) {
-        JSONObject config = new JSONObject(true);
+        JSONObject config = new JSONObject();
         config.put("apiUrl", apiUrl);
         config.put("method", method);
         config.put("header", header);
@@ -330,7 +330,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCreate_http_headerAsJsonObject_storedAsString() {
         // 准备参数：请求头传 JSON 对象而非字符串
-        JSONObject config = new JSONObject(true);
+        JSONObject config = new JSONObject();
         config.put("apiUrl", "http://api.example.com/data");
         config.put("method", "GET");
         config.put("header", JSONObject.parseObject("{\"X-Token\":\"abc123\"}"));
@@ -885,7 +885,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
     }
 
     private static String jdbcConfigFor(String driver, String url) {
-        JSONObject config = new JSONObject(true);
+        JSONObject config = new JSONObject();
         config.put("driverName", driver);
         config.put("jdbcUrl", url);
         config.put("username", "u");
@@ -1243,7 +1243,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
     // ========== MongoDB、Redis ==========
 
     private static String mongoConfig(String connectUrl, String database, String username, String password) {
-        JSONObject config = new JSONObject(true);
+        JSONObject config = new JSONObject();
         config.put("connectUrl", connectUrl);
         config.put("database", database);
         config.put("username", username);
@@ -1252,7 +1252,7 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
     }
 
     private static String redisConfig(String host, String port, String database, String ssl) {
-        JSONObject config = new JSONObject(true);
+        JSONObject config = new JSONObject();
         config.put("host", host);
         config.put("port", port);
         config.put("database", database);

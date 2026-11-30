@@ -15,10 +15,6 @@ interface AjExcelSheetConstants {
      */
     String KEY_CELL_DATA = "celldata";
     /**
-     * 工作表：二维单元格矩阵，与 celldata 重复，展开时丢弃
-     */
-    String KEY_DATA = "data";
-    /**
      * 工作表：配置，含 merge、borderInfo、columnlen、rowlen
      */
     String KEY_CONFIG = "config";
@@ -104,7 +100,7 @@ interface AjExcelSheetConstants {
      */
     String KEY_FORMULA = "f";
     /**
-     * 工作表：Excel 报表的查看设置（芋道新增，Luckysheet 不认识、原样保留），只放在第一个带它的工作表上，作用于整个工作簿：
+     * 工作表：Excel 报表的查看设置（芋道新增；快照里在 custom 上，读取器挂到第一个工作表），只放在第一个带它的工作表上，作用于整个工作簿：
      * 1. params：查询参数的控件，{数据集编码: {参数名: {label 显示名, type 控件（text、number、date、datetime、select）,
      *    multiple 多选, dictType 字典类型, options 固定选项 [{label, value}]}}}；参数本身及默认值仍是 setParam（上游跟进 UP-F01）
      * 2. pageOrientation：打印、导出的纸张方向，portrait 或 landscape，纸张为 A4；没有时不写页面设置、PDF 为 A4 纵向（上游跟进 UP-F03）

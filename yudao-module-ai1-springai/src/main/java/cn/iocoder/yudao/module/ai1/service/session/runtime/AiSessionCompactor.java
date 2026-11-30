@@ -20,7 +20,6 @@ import cn.iocoder.yudao.module.ai1.service.requestlog.AiRequestLogService;
 import cn.iocoder.yudao.module.ai1.service.requestlog.advisor.AiRequestLogAdvisor;
 import cn.iocoder.yudao.module.ai1.service.requestlog.dto.AiRequestLogCreateReqDTO;
 import cn.iocoder.yudao.module.ai1.service.session.AiSessionMessageService;
-import cn.iocoder.yudao.module.ai1.util.AiAskQuestionUtils;
 import cn.iocoder.yudao.module.ai1.util.AiChatUtils;
 import cn.iocoder.yudao.module.ai1.util.AiCommonUtils;
 import cn.iocoder.yudao.module.ai1.util.AiReasoningUtils;
@@ -268,10 +267,6 @@ public class AiSessionCompactor {
      *
      * 摘要消息的角色是 summary，模型协议里没有这个角色：发给模型时转成一条 user 消息，正文前加固定说明
      *
-     * 已回答的 ask_question 是唯一的组装入口：助手消息回放为「带原 tool call 的助手消息 + 同一编号的工具结果」相邻的一对，
-     * 整条消息要么原样回放、要么整体进摘要，不会拆开。续接时这一对就在视图末尾（最新一轮始终保留）；
-     * 没回答、已放弃的提问只按文本回放，不回放 tool call
-     *
      * @param view 上下文视图
      * @return 历史消息，不含本轮的系统指令与当前提问，由调用方另行追加
      */
@@ -286,34 +281,11 @@ public class AiSessionCompactor {
             String text = AiSessionUtils.getText(message.getParts());
             if (AiSessionMessageRoleEnum.isUser(message.getRole())) {
                 messages.add(new UserMessage(text));
-                continue;
-            }
-            // 2.1 已回答的提问：按原 tool call 回放为相邻的一对
-            AiSessionMessageDO.Ask ask = AiAskQuestionUtils.getAsk(message.getParts());
-            if (AiAskQuestionUtils.isReplayable(ask)) {
-                messages.addAll(AiAskQuestionUtils.buildToolCallMessages(text, ask));
-                continue;
-            }
-            // 2.2 其他助手消息：正文，以及没回答的提问文本
-            text = getAssistantText(text, ask);
-            if (StrUtil.isNotEmpty(text)) {
+            } else if (StrUtil.isNotEmpty(text)) {
                 messages.add(new AssistantMessage(text));
             }
         }
         return messages;
-    }
-
-    /**
-     * 助手消息按文本回放时的内容：正文 + 提问文本（没有提问时只有正文）
-     */
-    private static String getAssistantText(String text, AiSessionMessageDO.Ask ask) {
-        // 1. 没有提问：只有正文
-        String askText = AiAskQuestionUtils.buildText(ask);
-        if (StrUtil.isEmpty(askText)) {
-            return text;
-        }
-        // 2. 有提问：正文在前，提问文本在后
-        return StrUtil.isEmpty(text) ? askText : text + "\n\n" + askText;
     }
 
     // ==================== 选取覆盖范围 ====================
@@ -521,8 +493,8 @@ public class AiSessionCompactor {
      * 单条消息在摘要用户提示中的文本：角色前缀 + 正文 + 换行；没有正文时为空。输入上限按它估算
      */
     private static String buildMessagePrompt(AiSessionMessageDO message) {
-        // 只取正文与提问：思考、其他工具调用等片段不进摘要输入；提问连同回答整体进摘要；没有内容的消息不占一行
-        String text = getMessageText(message);
+        // 只取正文：思考、工具调用等片段不进摘要输入；没有正文的消息不占一行
+        String text = AiSessionUtils.getText(message.getParts());
         if (StrUtil.isEmpty(text)) {
             return "";
         }
@@ -577,27 +549,9 @@ public class AiSessionCompactor {
     private static long getChars(List<AiSessionMessageDO> messages) {
         long chars = 0;
         for (AiSessionMessageDO message : messages) {
-            chars += getMessageText(message).length();
-            // 按 tool call 回放的提问：另计原始入参（工具结果已计入提问文本）
-            AiSessionMessageDO.Ask ask = AiAskQuestionUtils.getAsk(message.getParts());
-            if (AiAskQuestionUtils.isReplayable(ask)) {
-                chars += StrUtil.length(ask.getArguments());
-            }
+            chars += AiSessionUtils.getText(message.getParts()).length();
         }
         return chars;
-    }
-
-    /**
-     * 单条消息参与估算、摘要的文本：用户消息为正文；助手消息为正文 + 提问文本（含回答）
-     */
-    private static String getMessageText(AiSessionMessageDO message) {
-        // 1. 用户消息：只有正文
-        String text = AiSessionUtils.getText(message.getParts());
-        if (AiSessionMessageRoleEnum.isUser(message.getRole())) {
-            return text;
-        }
-        // 2. 助手消息：正文 + 提问文本
-        return getAssistantText(text, AiAskQuestionUtils.getAsk(message.getParts()));
     }
 
     /**

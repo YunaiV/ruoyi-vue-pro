@@ -8,7 +8,6 @@ import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionMessageDO;
 import cn.iocoder.yudao.module.ai1.enums.model.AiModelTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionCompactionTriggerEnum;
-import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessagePartTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageRoleEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageStatusEnum;
 import cn.iocoder.yudao.module.ai1.framework.ai.config.YudaoAiProperties;
@@ -25,7 +24,6 @@ import org.mockito.Mock;
 import org.mockito.Spy;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
-import org.springframework.ai.chat.messages.ToolResponseMessage;
 import org.springframework.ai.chat.metadata.ChatResponseMetadata;
 import org.springframework.ai.chat.metadata.DefaultUsage;
 import org.springframework.ai.chat.model.ChatModel;
@@ -95,51 +93,6 @@ public class AiSessionCompactorTest extends BaseMockitoUnitTest {
         assertEquals(3, messages.size());
         assertEquals(AiSessionCompactor.SUMMARY_MESSAGE_PREFIX + "此前的摘要", messages.get(0).getText());
         assertEquals("问", messages.get(1).getText());
-    }
-
-    @Test
-    public void testBuildHistoryMessages_askPair() {
-        // 续接：原提问 + 已回答的提问在视图末尾，按原 tool call 回放为相邻的一对；没回答的旧提问只按文本回放
-        AiSessionMessageDO.Ask abandoned = buildAsk("call_old", null);
-        AiSessionMessageDO.Ask answered = buildAsk("call_1",
-                List.of(new AiSessionMessageDO.AskAnswer(List.of("A"), "尽快")));
-        mockMessages(0L, buildMessage(1L, AiSessionMessageRoleEnum.USER, "旧问题"),
-                buildAskMessage(2L, "", abandoned),
-                buildMessage(3L, AiSessionMessageRoleEnum.USER, "选方案"),
-                buildAskMessage(4L, "我先确认一下", answered));
-
-        AiSessionCompactor.View view = compactor.loadView(SESSION_ID, MESSAGE_ID, buildModel(null), null, 0);
-        List<Message> messages = compactor.buildHistoryMessages(view);
-
-        assertEquals(5, messages.size());
-        assertTrue(messages.get(1).getText().contains("【向用户提问】"));
-        assertTrue(messages.get(1).getText().contains("（用户没有回答）"));
-        AssistantMessage assistantMessage = assertInstanceOf(AssistantMessage.class, messages.get(3));
-        assertEquals("我先确认一下", assistantMessage.getText());
-        assertEquals(1, assistantMessage.getToolCalls().size());
-        assertEquals("call_1", assistantMessage.getToolCalls().get(0).id());
-        assertEquals("ask_question", assistantMessage.getToolCalls().get(0).name());
-        assertEquals("{\"questions\":[]}", assistantMessage.getToolCalls().get(0).arguments());
-        ToolResponseMessage toolResponseMessage = assertInstanceOf(ToolResponseMessage.class, messages.get(4));
-        assertEquals(1, toolResponseMessage.getResponses().size());
-        assertEquals("call_1", toolResponseMessage.getResponses().get(0).id());
-        assertEquals("ask_question", toolResponseMessage.getResponses().get(0).name());
-        assertEquals("用户已回答你的问题：{\"选哪个方案？\":\"A、尽快\"}", toolResponseMessage.getResponses().get(0).responseData());
-    }
-
-    private static AiSessionMessageDO.Ask buildAsk(String toolCallId, List<AiSessionMessageDO.AskAnswer> answers) {
-        return new AiSessionMessageDO.Ask().setToolCallId(toolCallId).setToolName("ask_question")
-                .setArguments("{\"questions\":[]}").setAnswers(answers)
-                .setQuestions(List.of(new AiSessionMessageDO.AskQuestion("选哪个方案？", "方案",
-                        List.of(new AiSessionMessageDO.AskOption("A", "快"), new AiSessionMessageDO.AskOption("B", "稳")), false)));
-    }
-
-    private static AiSessionMessageDO buildAskMessage(Long id, String text, AiSessionMessageDO.Ask ask) {
-        AiSessionMessageDO message = buildMessage(id, AiSessionMessageRoleEnum.ASSISTANT, text);
-        List<AiSessionMessageDO.Part> parts = new ArrayList<>(message.getParts());
-        parts.add(new AiSessionMessageDO.Part().setType(AiSessionMessagePartTypeEnum.TOOL.getType())
-                .setToolCall(new AiSessionMessageDO.ToolCall().setName("ask_question").setAsk(ask)));
-        return message.setParts(parts);
     }
 
     @Test

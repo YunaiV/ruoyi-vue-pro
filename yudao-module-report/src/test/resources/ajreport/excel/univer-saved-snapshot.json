@@ -1,0 +1,323 @@
+{
+ "id": "wb-fixture",
+ "sheetOrder": [
+  "s1"
+ ],
+ "name": "",
+ "appVersion": "1.6.2",
+ "locale": "zhCN",
+ "styles": {
+  "a0Ahmr": {
+   "bl": 1
+  },
+  "hYhYGd": {
+   "bl": 1,
+   "fs": 14
+  },
+  "nB542m": {
+   "bl": 1,
+   "fs": 14,
+   "ht": 2
+  },
+  "m2jIwF": {
+   "bg": {
+    "rgb": "#ddeeff"
+   }
+  },
+  "UWHDFr": {
+   "bg": {
+    "rgb": "#ddeeff"
+   },
+   "bd": {
+    "t": {
+     "s": 1,
+     "cl": {
+      "rgb": "#000000"
+     }
+    },
+    "r": {
+     "s": 1,
+     "cl": {
+      "rgb": "#000000"
+     }
+    },
+    "b": {
+     "s": 1,
+     "cl": {
+      "rgb": "#000000"
+     }
+    },
+    "l": {
+     "s": 1,
+     "cl": {
+      "rgb": "#000000"
+     }
+    }
+   }
+  },
+  "7UnDRp": {
+   "n": {
+    "pattern": "#,##0.00"
+   }
+  },
+  "UsyFLi": {
+   "n": {
+    "pattern": "#,##0.00"
+   },
+   "cl": {
+    "rgb": "#ff0000"
+   }
+  },
+  "x04Lkg": {
+   "n": {
+    "pattern": "#,##0.00"
+   },
+   "cl": {
+    "rgb": "#ff0000"
+   },
+   "ff": "宋体"
+  },
+  "NH7kQN": {
+   "ul": {
+    "s": 1
+   }
+  },
+  "fRGGe_": {
+   "ul": {
+    "s": 1
+   },
+   "vt": 1
+  },
+  "ZnC2Rs": {
+   "ul": {
+    "s": 1
+   },
+   "vt": 1,
+   "stf": 0,
+   "tb": 3
+  }
+ },
+ "sheets": {
+  "s1": {
+   "id": "s1",
+   "name": "销售",
+   "rowCount": 30,
+   "columnCount": 12,
+   "defaultStyle": {
+    "vt": 2
+   },
+   "cellData": {
+    "0": {
+     "0": {
+      "v": "销售明细",
+      "t": 1,
+      "s": "nB542m"
+     }
+    },
+    "1": {
+     "0": {
+      "v": "名称",
+      "t": 1,
+      "s": "UWHDFr"
+     },
+     "1": {
+      "v": "数量",
+      "t": 1,
+      "s": "UWHDFr"
+     },
+     "2": {
+      "v": "金额",
+      "t": 1,
+      "s": "UWHDFr"
+     }
+    },
+    "2": {
+     "0": {
+      "v": "#{sales.name}",
+      "t": 1,
+      "custom": {
+       "expand": "v",
+       "group": "1"
+      }
+     },
+     "1": {
+      "v": "#{sales.qty}",
+      "t": 1
+     },
+     "2": {
+      "v": "#{sales.amount}",
+      "t": 1,
+      "s": "x04Lkg"
+     }
+    },
+    "3": {
+     "0": {
+      "v": "合计",
+      "t": 1,
+      "custom": {
+       "auto": "1"
+      }
+     },
+     "1": {
+      "f": "=SUM(B3:B3)",
+      "v": 0,
+      "t": 2
+     },
+     "2": {
+      "si": "GGESw2",
+      "f": "=SUM(C3)",
+      "v": 0,
+      "t": 2
+     }
+    },
+    "5": {
+     "0": {
+      "v": 12.5,
+      "t": 2
+     },
+     "1": {
+      "v": 1,
+      "t": 3
+     },
+     "2": {
+      "v": "文本",
+      "t": 1,
+      "s": "ZnC2Rs"
+     }
+    },
+    "6": {
+     "0": {
+      "p": {
+       "id": "d",
+       "documentStyle": {},
+       "drawings": {},
+       "drawingsOrder": [],
+       "body": {
+        "dataStream": "粗体普通\r\n",
+        "customBlocks": [],
+        "customRanges": [],
+        "paragraphs": [
+         {
+          "startIndex": 4,
+          "paragraphId": "para_OdgZDI_Z1Qjo"
+         }
+        ],
+        "textRuns": [
+         {
+          "st": 0,
+          "ed": 2,
+          "ts": {
+           "bl": 1,
+           "cl": {
+            "rgb": "#ff0000"
+           }
+          }
+         }
+        ],
+        "tables": [],
+        "sectionBreaks": [],
+        "customDecorations": []
+       }
+      }
+     }
+    }
+   },
+   "tabColor": "",
+   "hidden": 0,
+   "zoomRatio": 1,
+   "freeze": {
+    "startRow": 2,
+    "startColumn": -1,
+    "ySplit": 2,
+    "xSplit": 0
+   },
+   "scrollTop": 0,
+   "scrollLeft": 0,
+   "defaultColumnWidth": 88,
+   "defaultRowHeight": 24,
+   "mergeData": [
+    {
+     "startRow": 0,
+     "endRow": 0,
+     "startColumn": 0,
+     "endColumn": 2,
+     "unitId": "wb-fixture",
+     "sheetId": "s1"
+    }
+   ],
+   "rowData": {
+    "1": {
+     "h": 32,
+     "ia": 0
+    },
+    "8": {
+     "hd": 1
+    }
+   },
+   "columnData": {
+    "2": {
+     "w": 140
+    }
+   },
+   "showGridlines": 1,
+   "rowHeader": {
+    "width": 46,
+    "hidden": 0
+   },
+   "columnHeader": {
+    "height": 20,
+    "hidden": 0
+   },
+   "rightToLeft": 0
+  }
+ },
+ "resources": [
+  {
+   "name": "UNIVER_OLE_ATTACHMENT_PLUGIN",
+   "data": "{\"files\":{},\"objects\":{}}"
+  },
+  {
+   "name": "SHEET_RANGE_PROTECTION_PLUGIN",
+   "data": ""
+  },
+  {
+   "name": "SHEET_AuthzIoMockService_PLUGIN",
+   "data": "{}"
+  },
+  {
+   "name": "SHEET_WORKSHEET_PROTECTION_PLUGIN",
+   "data": "{}"
+  },
+  {
+   "name": "SHEET_WORKSHEET_PROTECTION_POINT_PLUGIN",
+   "data": "{}"
+  },
+  {
+   "name": "SHEET_DRAWING_PLUGIN",
+   "data": "{\"s1\":{\"data\":{\"Dv-04l\":{\"drawingId\":\"Dv-04l\",\"drawingType\":0,\"imageSourceType\":\"URL\",\"source\":\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFElEQVR42mP8z8Dwn4GBgYGJAQoAHxcCAr7cPJoAAAAASUVORK5CYII=\",\"unitId\":\"wb-fixture\",\"subUnitId\":\"s1\",\"column\":5,\"columnOffset\":0,\"row\":1,\"rowOffset\":0,\"width\":2,\"height\":2,\"axisAlignSheetTransform\":{\"from\":{\"row\":1,\"rowOffset\":0,\"column\":5,\"columnOffset\":0},\"to\":{\"row\":1,\"rowOffset\":2,\"column\":5,\"columnOffset\":2}},\"transform\":{\"left\":538,\"top\":44,\"width\":2,\"height\":2,\"flipY\":false,\"flipX\":false,\"angle\":0,\"skewX\":0,\"skewY\":0}},\"chart_fx\":{\"unitId\":\"wb-fixture\",\"subUnitId\":\"s1\",\"drawingId\":\"chart_fx\",\"drawingType\":8,\"componentKey\":\"AjExcelChart\",\"transform\":{\"left\":420,\"top\":160,\"width\":400,\"height\":250},\"axisAlignSheetTransform\":{\"from\":{\"column\":3,\"columnOffset\":58,\"row\":5,\"rowOffset\":12},\"to\":{\"column\":8,\"columnOffset\":18,\"row\":16,\"rowOffset\":22}},\"data\":{\"chart_id\":\"chart_fx\",\"chartOptions\":{\"chart_id\":\"chart_fx\",\"chartAllType\":\"echarts|column|default\",\"rangeTxt\":\"A2:C3\",\"rangeArray\":[{\"row\":[1,2],\"column\":[0,2]}],\"rangeRowCheck\":{\"exits\":true,\"range\":[0,0]},\"rangeColCheck\":{\"exits\":true,\"range\":[0,0]},\"rangeConfigCheck\":false,\"defaultOption\":{\"title\":{\"show\":true,\"text\":\"金额\"},\"legend\":{\"show\":true}}}},\"allowTransform\":true}},\"order\":[\"Dv-04l\",\"chart_fx\"]}}"
+  },
+  {
+   "name": "SHEET_DEFINED_NAME_PLUGIN",
+   "data": ""
+  },
+  {
+   "name": "SHEET_RANGE_THEME_MODEL_PLUGIN",
+   "data": "{}"
+  }
+ ],
+ "custom": {
+  "ajFormat": {
+   "type": "univer",
+   "version": 1
+  },
+  "ajViewConfig": {
+   "hideHeaders": true,
+   "pageOrientation": "landscape"
+  }
+ },
+ "calculationSettings": {
+  "iterativeCalculation": false,
+  "maxIterations": 100,
+  "maxChange": 0.001
+ }
+}

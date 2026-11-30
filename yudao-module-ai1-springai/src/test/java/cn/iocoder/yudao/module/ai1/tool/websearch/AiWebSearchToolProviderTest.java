@@ -18,8 +18,6 @@ import java.util.Collections;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
@@ -81,7 +79,6 @@ public class AiWebSearchToolProviderTest {
         assertTrue(provider.getToolCallbacks(context(false)).isEmpty());
 
         // 本轮打开联网：提供 web_search、web_fetch，并登记标题
-        when(webSearchClient.isFetchSupported()).thenReturn(true);
         AiToolContext context = context();
         List<ToolCallback> callbacks = provider.getToolCallbacks(context);
         assertEquals(Arrays.asList(AiWebSearchToolProvider.NAME, AiWebSearchToolProvider.FETCH_NAME),
@@ -92,39 +89,6 @@ public class AiWebSearchToolProviderTest {
         // web_fetch 取入参 url
         when(webSearchClient.fetch("https://doc.iocoder.cn")).thenReturn(new AiWebFetchResponse().setContent("正文"));
         assertTrue(callbacks.get(1).call("{\"url\":\"https://doc.iocoder.cn\"}").contains("正文"));
-    }
-
-    @Test
-    public void testGetToolCallbacks_fetchNotSupported() {
-        // 客户端不支持读取网页（百度、Brave）：只提供 web_search，不登记 web_fetch 的标题
-        when(webSearchClient.isFetchSupported()).thenReturn(false);
-        AiToolContext context = context();
-
-        List<ToolCallback> callbacks = provider.getToolCallbacks(context);
-
-        assertEquals(Collections.singletonList(AiWebSearchToolProvider.NAME),
-                callbacks.stream().map(callback -> callback.getToolDefinition().name()).toList());
-        assertEquals(AiWebSearchToolProvider.TITLE, context.getToolTitles().get(AiWebSearchToolProvider.NAME));
-        assertTrue(!context.getToolTitles().containsKey(AiWebSearchToolProvider.FETCH_NAME));
-    }
-
-    @Test
-    public void testGetSystemPrompt() {
-        // 未挂载联网：不注入
-        AiToolContext offContext = context(false);
-        assertNull(provider.getSystemPrompt(offContext, provider.getToolCallbacks(offContext)));
-
-        // 支持读取网页：联网规则 + web_fetch
-        when(webSearchClient.isFetchSupported()).thenReturn(true);
-        AiToolContext context = context();
-        assertEquals(AiWebSearchToolProvider.SYSTEM_PROMPT + AiWebSearchToolProvider.SYSTEM_PROMPT_FETCH,
-                provider.getSystemPrompt(context, provider.getToolCallbacks(context)));
-
-        // 只支持搜索：不提 web_fetch
-        when(webSearchClient.isFetchSupported()).thenReturn(false);
-        String prompt = provider.getSystemPrompt(context, provider.getToolCallbacks(context));
-        assertEquals(AiWebSearchToolProvider.SYSTEM_PROMPT, prompt);
-        assertFalse(prompt.contains(AiWebSearchToolProvider.FETCH_NAME));
     }
 
     @Test
@@ -166,7 +130,7 @@ public class AiWebSearchToolProviderTest {
         // 提示语 + “来源：” + 正文 + 引用提示
         assertEquals(AiWebSearchToolProvider.FETCH_RESULT_NOTICE + "\n\n来源：\n"
                 + "- [芋道文档](https://doc.iocoder.cn/a?b=1)\n\n正文：\n项目介绍\n\n"
-                + AiWebSearchToolProvider.FETCH_RESULT_TIP, result);
+                + AiWebSearchToolProvider.RESULT_CITE_TIP, result);
         // 引用登记已读取的网页
         assertEquals(1, collected.size());
         assertEquals("芋道文档", collected.get(0).getTitle());

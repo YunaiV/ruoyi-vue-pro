@@ -107,11 +107,6 @@ public class AiBaiduWebSearchClient implements AiWebSearchClient {
         throw new UnsupportedOperationException("百度搜索没有网页读取接口，请使用 DeepSeek 或博查");
     }
 
-    @Override
-    public boolean isFetchSupported() {
-        return false;
-    }
-
     private Mono<? extends Throwable> buildException(ClientResponse response) {
         return response.bodyToMono(String.class).defaultIfEmpty("").map(body -> {
             log.error("[AiBaiduWebSearchClient] 调用失败！状态码: [{}]，响应数据: [{}]", response.statusCode(), body);

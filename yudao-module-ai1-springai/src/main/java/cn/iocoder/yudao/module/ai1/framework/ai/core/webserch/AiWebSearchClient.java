@@ -24,13 +24,4 @@ public interface AiWebSearchClient {
      */
     AiWebFetchResponse fetch(String url);
 
-    /**
-     * 是否支持读取网页：不支持时不向模型提供 web_fetch
-     *
-     * @return 是否支持
-     */
-    default boolean isFetchSupported() {
-        return true;
-    }
-
 }

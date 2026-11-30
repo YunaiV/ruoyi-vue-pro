@@ -99,7 +99,6 @@
         <!-- AI 相关 -->
         <spring-ai.version>2.1.0-jdk17-preview-20261118</spring-ai.version>
         <spring-ai-alibaba.version>1.1.2.2-jdk17-20261119</spring-ai-alibaba.version>
-        <yudao-spring-ai-agent-utils.version>0.14.0-20261123</yudao-spring-ai-agent-utils.version>
         <tinyflow.version>1.2.6</tinyflow.version>
         <!-- https://mvnrepository.com/artifact/com.volcengine/volcengine-java-sdk-ark-runtime -->
         <!-- 注意：使用 volcengine-java-sdk-ark-runtime 系列（2.0.0 起兼容 Jackson 2.20+ 的 PropertyNamingStrategies），
@@ -886,13 +885,6 @@
                 <groupId>cn.iocoder.spring-ai-alibaba</groupId>
                 <artifactId>spring-ai-alibaba-bom</artifactId>
                 <version>${spring-ai-alibaba.version}</version>
-                <type>pom</type>
-                <scope>import</scope>
-            </dependency>
-            <dependency>
-                <groupId>cn.iocoder.spring-ai</groupId>
-                <artifactId>yudao-spring-ai-agent-utils-bom</artifactId>
-                <version>${yudao-spring-ai-agent-utils.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>

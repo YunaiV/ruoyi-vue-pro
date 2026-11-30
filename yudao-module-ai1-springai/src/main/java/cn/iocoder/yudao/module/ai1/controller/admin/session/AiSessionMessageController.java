@@ -5,7 +5,6 @@ import cn.iocoder.yudao.framework.apilog.core.enums.OperateTypeEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionMessageDO;
-import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.message.AiSessionMessageAnswerReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.message.AiSessionMessagePageReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.message.AiSessionMessageRespVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.message.AiSessionMessageSendReqVO;
@@ -65,18 +64,11 @@ public class AiSessionMessageController {
         return sessionMessageService.resumeSessionMessageStream(getLoginUserId(), messageId, lastEventId);
     }
 
-    @PostMapping("/answer")
-    @Operation(summary = "回答提问", description = "回答助手消息中 ask_question 的提问，并在新的助手消息上续接生成，返回续接的助手消息编号；"
-            + "流式结果通过断线续传接口获取。同一提问只登记一次回答，重复提交时返回原来的续接消息，并在其未开始执行时重新投递")
-    public CommonResult<Long> answerSessionMessage(@Valid @RequestBody AiSessionMessageAnswerReqVO answerReqVO) {
-        return success(sessionMessageService.answerSessionMessage(getLoginUserId(), answerReqVO));
-    }
-
     @PostMapping("/stop-my")
-    @Operation(summary = "停止【我的】会话生成", description = "终止指定的生成中的助手消息，保留已生成的内容；已结束时不处理")
-    @Parameter(name = "messageId", description = "助手消息编号", required = true, example = "2048")
-    public CommonResult<Boolean> stopSessionMessageMy(@RequestParam("messageId") Long messageId) {
-        sessionMessageService.stopSessionMessageMy(getLoginUserId(), messageId);
+    @Operation(summary = "停止【我的】会话生成", description = "终止会话中生成中的助手消息，保留已生成的内容")
+    @Parameter(name = "sessionId", description = "会话编号", required = true, example = "1024")
+    public CommonResult<Boolean> stopSessionMessageMy(@RequestParam("sessionId") Long sessionId) {
+        sessionMessageService.stopSessionMessageMy(getLoginUserId(), sessionId);
         return success(true);
     }
 

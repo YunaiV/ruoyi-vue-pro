@@ -47,7 +47,7 @@ import static cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjUni
 
 /**
  * 导入 xlsx：用 POI 读取文件，直接写成 Univer 工作簿快照（上游跟进 AF.24）。只做转换，不落库；
- * 不经过旧的 Luckysheet 格式，也不依赖 Univer 需另行部署转换服务的官方导入
+ * 不依赖 Univer 需另行部署转换服务的官方导入
  *
  * 读取的内容：
  * 1. 工作表：名称、隐藏、冻结窗格
@@ -72,9 +72,6 @@ import static cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjUni
 public final class AjXlsxSnapshotImporter {
 
     /**
-     * POI 的边框线型 → Univer 的线型编号
-     */
-    /**
      * 1904 日期系统与 1900 日期系统的序列值相差的天数
      */
     private static final int DATE_1904_OFFSET_DAYS = 1462;
@@ -83,6 +80,9 @@ public final class AjXlsxSnapshotImporter {
      */
     private static final Pattern ELAPSED_TIME = Pattern.compile("\\[(h+|m+|s+)\\]");
 
+    /**
+     * POI 的边框线型 → Univer 的线型编号；不在表里的（NONE）不写边框
+     */
     private static final Map<BorderStyle, Integer> BORDER_STYLES = new HashMap<>();
 
     static {
@@ -114,14 +114,22 @@ public final class AjXlsxSnapshotImporter {
         }
     }
 
-    // TODO @AI：方法内注释；    // TODO @AI：方法注释；
+    /**
+     * 工作簿读成快照：工作表编号按顺序生成 sheet-1、sheet-2…，样式表、图片在各工作表间共用；
+     * 文件里没有工作表时补一个空白的 Sheet1，保证快照能通过 {@link AjUniverSnapshotUtil#validate} 校验
+     *
+     * @param workbook 已打开的工作簿，由调用方关闭
+     * @return 快照，带格式版本标记
+     */
     static JSONObject read(XSSFWorkbook workbook) {
+        // 1. 工作簿头：编号固定为 aj-excel，绘图项的 unitId 同它；appVersion 同前端锁定的 Univer 版本
         String unitId = "aj-excel";
         JSONObject snapshot = new JSONObject();
         snapshot.put("id", unitId);
         snapshot.put("name", "");
         snapshot.put("appVersion", APP_VERSION);
         snapshot.put("locale", "zhCN");
+        // 2. 逐个工作表：单元格样式登记进共用的样式表，图片按工作表收进 drawings
         Styles styles = new Styles();
         JSONArray sheetOrder = new JSONArray();
         JSONObject sheets = new JSONObject();
@@ -140,18 +148,26 @@ public final class AjXlsxSnapshotImporter {
         snapshot.put("styles", styles.table);
         snapshot.put("sheetOrder", sheetOrder);
         snapshot.put("sheets", sheets);
+        // 3. 资源：绘图插件的数据在快照里是 JSON 文本，不是对象
         JSONArray resources = new JSONArray();
         if (!drawings.isEmpty()) {
             resources.add(new JSONObject().fluentPut("name", RESOURCE_DRAWING).fluentPut("data", JSON.toJSONString(drawings)));
         }
         snapshot.put("resources", resources);
+        // 4. 格式版本标记
         JSONObject custom = new JSONObject();
         markFormat(custom);
         snapshot.put("custom", custom);
         return snapshot;
     }
 
-    // TODO @AI：方法注释；
+    /**
+     * 一个工作表读成快照的工作表：单元格、行高列宽与隐藏、合并、冻结；图片写进 drawings[sheetId]
+     *
+     * 行数、列数至少是内部模型的默认值（同设计器新建的工作表），有内容、合并、显式行列设置超出时取到最后一行一列
+     *
+     * @param drawings 绘图插件的数据，按工作表编号收集，由 {@link #read} 写进资源
+     */
     private static JSONObject readSheet(XSSFWorkbook workbook, int index, String sheetId, String unitId, Styles styles, JSONObject drawings) {
         XSSFSheet sheet = workbook.getSheetAt(index);
         JSONObject out = new JSONObject();
@@ -289,7 +305,9 @@ public final class AjXlsxSnapshotImporter {
 
     // ========== 单元格 ==========
 
-    // TODO @AI：方法注释；
+    /**
+     * @return 错误单元格的错误文本，如 #DIV/0!、#N/A；编号不认识时按 #VALUE!
+     */
     private static String errorText(XSSFCell cell) {
         try {
             return FormulaError.forInt(cell.getErrorCellValue()).getString();
@@ -326,9 +344,18 @@ public final class AjXlsxSnapshotImporter {
         return pattern.indexOf('m') >= 0 && pattern.indexOf('h') < 0 && pattern.indexOf('s') < 0;
     }
 
-    // TODO @AI：方法注释；
+    /**
+     * 单元格 → 快照的单元格 {v, t, f, p, s, custom}：
+     * 1. 公式写 f（带 =），值取文件里缓存的结果，按结果类型写 v、t
+     * 2. 值类型 t：2 数值、1 文本、3 逻辑（v 为 1、0）；带分段字体的文本写成文档 p，不写 v
+     * 3. 样式写样式表里的编号 s
+     *
+     * @param date1904 工作簿是否 1904 日期系统，是时日期的序列值换成 1900 系统
+     * @return 单元格；空单元格且没有样式时为空对象，调用方不写出
+     */
     private static JSONObject readCell(XSSFCell cell, Styles styles, boolean date1904) {
         JSONObject out = new JSONObject();
+        // 1. 公式：公式文本与缓存的结果都写出，后面按结果类型取值
         CellType type = cell.getCellType();
         if (type == CellType.FORMULA) {
             try {
@@ -338,6 +365,7 @@ public final class AjXlsxSnapshotImporter {
             }
             type = cell.getCachedFormulaResultType();
         }
+        // 2. 值
         switch (type) {
             case NUMERIC:
                 double number = cell.getNumericCellValue();
@@ -345,6 +373,7 @@ public final class AjXlsxSnapshotImporter {
                     // 1904 日期系统的工作簿：日期的序列值比 1900 系统小 1462 天；快照与导出都按 1900 系统，统一换过来
                     number += DATE_1904_OFFSET_DAYS;
                 }
+                // 整数写成 long，JSON 里不带 .0；超出 double 精确整数范围的仍按小数写
                 out.put("v", number == Math.rint(number) && Math.abs(number) < 1e15 ? (Object) (long) number : (Object) number);
                 out.put("t", 2);
                 break;
@@ -372,6 +401,7 @@ public final class AjXlsxSnapshotImporter {
             default:
                 break;
         }
+        // 3. 样式：空白但带样式（背景、边框）的单元格也要写出
         String styleId = styles.intern(cell.getCellStyle());
         if (styleId != null) {
             out.put("s", styleId);
@@ -428,15 +458,21 @@ public final class AjXlsxSnapshotImporter {
         return new JSONObject().fluentPut("id", "d").fluentPut("documentStyle", new JSONObject()).fluentPut("body", body);
     }
 
-    // TODO @AI：方法内注释；    // TODO @AI：方法注释；
+    /**
+     * 字体 → Univer 的文字样式 {ff, fs, bl, it, st, ul, cl}，单元格样式与富文本的文本段共用
+     *
+     * @return 样式；只写与缺省不同的项，全是缺省时为空对象
+     */
     private static JSONObject fontStyle(XSSFFont font) {
         JSONObject style = new JSONObject();
+        // 1. 字体名、字号（磅）
         if (font.getFontName() != null && !font.getFontName().isEmpty()) {
             style.put("ff", font.getFontName());
         }
         if (font.getFontHeightInPoints() > 0) {
             style.put("fs", (int) font.getFontHeightInPoints());
         }
+        // 2. 粗体、斜体、删除线、下划线：Univer 用 1 表示开，删除线、下划线是 {s: 1}；下划线不区分单线、双线
         if (font.getBold()) {
             style.put("bl", 1);
         }
@@ -449,6 +485,7 @@ public final class AjXlsxSnapshotImporter {
         if (font.getUnderline() != org.apache.poi.ss.usermodel.Font.U_NONE) {
             style.put("ul", new JSONObject().fluentPut("s", 1));
         }
+        // 3. 颜色：黑色是缺省，不写
         String color = rgb(font.getXSSFColor());
         if (color != null && !"#000000".equals(color)) {
             style.put("cl", new JSONObject().fluentPut("rgb", color));
@@ -459,11 +496,11 @@ public final class AjXlsxSnapshotImporter {
     /**
      * @return #RRGGBB；没有颜色、自动色时返回 null
      */
-    // TODO @AI：方法内注释；
     private static String rgb(XSSFColor color) {
         if (color == null || color.isAuto()) {
             return null;
         }
+        // 1. 取 RGB：主题色要按明暗调整（tint）换算；POI 解析不了主题时按没有颜色
         byte[] rgb;
         try {
             rgb = color.getRGBWithTint(); // 主题色带明暗调整
@@ -476,17 +513,26 @@ public final class AjXlsxSnapshotImporter {
         if (rgb == null || rgb.length < 3) {
             return null;
         }
+        // 2. 带透明度时是 ARGB 四个字节，取后三个
         return String.format("#%02x%02x%02x", rgb[rgb.length - 3] & 0xFF, rgb[rgb.length - 2] & 0xFF, rgb[rgb.length - 1] & 0xFF);
     }
 
     /**
      * 快照的 styles 表：POI 的同一个单元格样式只转换一次，内容相同的共用一个编号
      */
-    // TODO @AI：方法内注释；    // TODO @AI：方法注释；
     private static final class Styles {
 
+        /**
+         * 样式表：{编号: 样式}，即快照的 styles
+         */
         private final JSONObject table = new JSONObject();
+        /**
+         * POI 单元格样式下标 → 编号；没有内容的样式记 null，不再重复转换
+         */
         private final Map<Short, String> byIndex = new HashMap<>();
+        /**
+         * 样式内容（JSON 文本）→ 编号：POI 里不同下标、内容相同的样式共用一个编号
+         */
         private final Map<String, String> byContent = new HashMap<>();
 
         /**
@@ -496,10 +542,12 @@ public final class AjXlsxSnapshotImporter {
             if (cellStyle == null) {
                 return null;
             }
+            // 1. 同一个 POI 样式已转换过：直接复用（含 null）
             Short index = cellStyle.getIndex();
             if (byIndex.containsKey(index)) {
                 return byIndex.get(index);
             }
+            // 2. 转换后按内容去重，新内容按序号分配编号 aj1、aj2…（序号写成 36 进制）
             JSONObject style = convert(cellStyle);
             String id = null;
             if (!style.isEmpty()) {
@@ -515,6 +563,9 @@ public final class AjXlsxSnapshotImporter {
             return id;
         }
 
+        /**
+         * 单元格样式 → Univer 样式：字体、背景、对齐、换行、旋转、数字格式、边框，口径见类注释的「换算口径」
+         */
         private static JSONObject convert(XSSFCellStyle cellStyle) {
             JSONObject style = cellStyle.getFont() == null ? new JSONObject() : fontStyle(cellStyle.getFont());
             if (cellStyle.getFillPattern() != FillPatternType.NO_FILL) {
@@ -554,12 +605,18 @@ public final class AjXlsxSnapshotImporter {
             return style;
         }
 
-        // TODO @AI：方法内注释；    // TODO @AI：方法注释；
+        /**
+         * 一条边框写进 bd：{s 线型编号, cl {rgb}}
+         *
+         * @param side 边：l 左、r 右、t 上、b 下
+         */
         private static void border(JSONObject borders, String side, BorderStyle style, XSSFColor color) {
+            // 没有边框（NONE）不写
             Integer code = BORDER_STYLES.get(style);
             if (code == null) {
                 return;
             }
+            // 没有颜色、自动色时按黑色，同 Excel 的显示
             String rgb = rgb(color);
             borders.put(side, new JSONObject().fluentPut("s", code)
                     .fluentPut("cl", new JSONObject().fluentPut("rgb", rgb == null ? "#000000" : rgb)));
@@ -698,12 +755,6 @@ public final class AjXlsxSnapshotImporter {
         Row row = sheet.getRow(rowIndex);
         float points = row != null ? row.getHeightInPoints() : sheet.getDefaultRowHeightInPoints();
         return Math.round(points * Units.EMU_PER_POINT);
-    }
-
-    // TODO @AI：全局 utils 里？
-    private static Object round(double value) {
-        double rounded = Math.round(value * 100) / 100d;
-        return rounded == Math.rint(rounded) ? (Object) (long) rounded : (Object) rounded;
     }
 
 }

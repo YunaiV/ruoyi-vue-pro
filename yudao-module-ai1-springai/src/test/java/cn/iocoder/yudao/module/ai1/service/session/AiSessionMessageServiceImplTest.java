@@ -2,7 +2,6 @@ package cn.iocoder.yudao.module.ai1.service.session;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
-import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.message.AiSessionMessageAnswerReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.message.AiSessionMessagePageReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.message.AiSessionMessageSendReqVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
@@ -16,7 +15,6 @@ import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai1.service.knowledge.AiKnowledgeDocumentService;
 import cn.iocoder.yudao.module.ai1.service.knowledge.AiKnowledgeChunkService;
 import cn.iocoder.yudao.module.ai1.service.session.runtime.AiSessionStreamRuntime;
-import cn.iocoder.yudao.module.ai1.util.AiAskQuestionUtils;
 import cn.iocoder.yudao.module.ai1.util.AiSessionUtils;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.BeforeEach;
@@ -289,60 +287,9 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testStopSessionMessageMy() {
-        AiSessionMessageDO generating = insertAssistantMessage(SESSION_ID, AiSessionMessageStatusEnum.GENERATING.getStatus());
-
-        sessionMessageService.stopSessionMessageMy(USER_ID, generating.getId());
-
-        // 按消息所属会话校验归属；只停止这一条，可延后到压缩结束，不按会话查找
+        sessionMessageService.stopSessionMessageMy(USER_ID, SESSION_ID);
         verify(sessionService).validateSessionMy(USER_ID, SESSION_ID);
-        verify(sessionStreamRuntime).cancelMessage(generating.getId(), true);
-        verify(sessionStreamRuntime, never()).cancel(any(), anyBoolean());
-    }
-
-    @ParameterizedTest
-    @ValueSource(ints = {1, 2, 3})
-    public void testStopSessionMessageMy_finished(int status) {
-        // 迟到的停止：指定的消息已结束（完成、失败、已停止），之后又有生成中的新一轮
-        AiSessionMessageDO finished = insertAssistantMessage(SESSION_ID, status);
-        insertMessage(SESSION_ID, AiSessionMessageRoleEnum.USER);
-        insertAssistantMessage(SESSION_ID, AiSessionMessageStatusEnum.GENERATING.getStatus());
-
-        sessionMessageService.stopSessionMessageMy(USER_ID, finished.getId());
-
-        // 校验归属后不处理：新一轮不受影响
-        verify(sessionService).validateSessionMy(USER_ID, SESSION_ID);
-        verify(sessionStreamRuntime, never()).cancelMessage(any(), anyBoolean());
-        verify(sessionStreamRuntime, never()).cancel(any(), anyBoolean());
-    }
-
-    @Test
-    public void testStopSessionMessageMy_invalidMessage() {
-        // 用户消息、不存在的消息：不能停止，也不校验会话
-        AiSessionMessageDO user = insertMessage(SESSION_ID, AiSessionMessageRoleEnum.USER);
-        assertServiceException(() -> sessionMessageService.stopSessionMessageMy(USER_ID, user.getId()),
-                SESSION_MESSAGE_NOT_EXISTS);
-        assertServiceException(() -> sessionMessageService.stopSessionMessageMy(USER_ID, -1L),
-                SESSION_MESSAGE_NOT_EXISTS);
-        verify(sessionService, never()).validateSessionMy(any(), any());
-        verify(sessionStreamRuntime, never()).cancelMessage(any(), anyBoolean());
-    }
-
-    @Test
-    public void testStopSessionMessageMy_notOwner() {
-        // 其他用户会话中的消息：按消息所属会话校验归属时拒绝，不停止
-        AiSessionMessageDO generating = insertAssistantMessage(SESSION_ID + 1, AiSessionMessageStatusEnum.GENERATING.getStatus());
-        when(sessionService.validateSessionMy(USER_ID, SESSION_ID + 1)).thenThrow(exception(SESSION_NOT_EXISTS));
-
-        assertServiceException(() -> sessionMessageService.stopSessionMessageMy(USER_ID, generating.getId()),
-                SESSION_NOT_EXISTS);
-        verify(sessionStreamRuntime, never()).cancelMessage(any(), anyBoolean());
-    }
-
-    private AiSessionMessageDO insertAssistantMessage(Long sessionId, Integer status) {
-        AiSessionMessageDO message = new AiSessionMessageDO().setSessionId(sessionId)
-                .setRole(AiSessionMessageRoleEnum.ASSISTANT.getRole()).setParts(new ArrayList<>()).setStatus(status);
-        sessionMessageMapper.insert(message);
-        return message;
+        verify(sessionStreamRuntime).cancel(SESSION_ID);
     }
 
     // ========== 查询、删除 ==========
@@ -709,202 +656,6 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
                 .setStatus(AiSessionMessageStatusEnum.SUCCESS.getStatus());
         sessionMessageMapper.insert(message);
         return message;
-    }
-
-    // ========== 回答提问 ==========
-
-    @Test
-    public void testAnswerSessionMessage_success() {
-        mockSession("已有标题");
-        mockAgent(false);
-        AiSessionMessageDO message = insertAskMessage(AiSessionMessageStatusEnum.SUCCESS.getStatus());
-
-        Long continuationId = sessionMessageService.answerSessionMessage(USER_ID,
-                buildAnswerReqVO(message.getId(), List.of("A"), "  尽快  "));
-
-        // 断言：登记回答（选项 + 去空白的自定义回答），创建续接占位并投递；不打开 SSE 连接，也不新增用户消息
-        List<AiSessionMessageDO> messages = sessionMessageMapper.selectListBySessionId(SESSION_ID);
-        assertEquals(2, messages.size());
-        AiSessionMessageDO continuation = messages.get(1);
-        assertEquals(continuation.getId(), continuationId);
-        assertEquals(AiSessionMessageRoleEnum.ASSISTANT.getRole(), continuation.getRole());
-        assertEquals(AiSessionMessageStatusEnum.GENERATING.getStatus(), continuation.getStatus());
-        AiSessionMessageDO.Ask ask = messages.get(0).getParts().get(0).getToolCall().getAsk();
-        assertEquals(List.of("A"), ask.getAnswers().get(0).getOptions());
-        assertEquals("尽快", ask.getAnswers().get(0).getText());
-        assertEquals(continuation.getId(), ask.getContinuationMessageId());
-        assertNotNull(ask.getAnswerTime());
-        // 断言：原始调用不变
-        assertEquals("call_1", ask.getToolCallId());
-        assertEquals("ask_question", ask.getToolName());
-        verify(sessionService).touchSession(SESSION_ID);
-        verify(sessionStreamRuntime).submitContinuation(continuation.getId(), AGENT_ID, SESSION_ID, false, null);
-        verify(sessionStreamRuntime, never()).open(any(), any());
-        verify(sessionStreamRuntime, never()).error(anyString());
-    }
-
-    @Test
-    public void testAnswerSessionMessage_utf8() {
-        mockSession("已有标题");
-        mockAgent(true);
-        AiSessionMessageDO message = insertAskMessage(AiSessionMessageStatusEnum.SUCCESS.getStatus());
-        String text = "用中文🚀、\"引号\"\n换行";
-
-        AiSessionMessageAnswerReqVO reqVO = buildAnswerReqVO(message.getId(), null, text);
-        reqVO.setWebSearch(true);
-        reqVO.setReasoningLevel("high");
-        Long continuationId = sessionMessageService.answerSessionMessage(USER_ID, reqVO);
-
-        // 断言：多字节、emoji、转义字符原样落库；联网、思考强度随续接任务投递
-        AiSessionMessageDO.Ask ask = sessionMessageMapper.selectById(message.getId()).getParts().get(0).getToolCall().getAsk();
-        assertEquals(text, ask.getAnswers().get(0).getText());
-        verify(sessionStreamRuntime).submitContinuation(continuationId, AGENT_ID, SESSION_ID, true, "high");
-    }
-
-    @Test
-    public void testAnswerSessionMessage_submitFailThenRetry() {
-        mockSession("已有标题");
-        mockAgent(false);
-        AiSessionMessageDO message = insertAskMessage(AiSessionMessageStatusEnum.SUCCESS.getStatus());
-        // 第一次投递失败：返回明确错误码；回答已提交，续接占位保持生成中，不标记失败
-        doThrow(new IllegalStateException("redis down")).when(sessionStreamRuntime)
-                .submitContinuation(any(), any(), any(), anyBoolean(), any());
-        assertServiceException(() -> sessionMessageService.answerSessionMessage(USER_ID,
-                buildAnswerReqVO(message.getId(), List.of("A"), null)), SESSION_MESSAGE_ANSWER_SUBMIT_FAIL);
-        AiSessionMessageDO continuation = sessionMessageMapper.selectListBySessionId(SESSION_ID).get(1);
-        assertEquals(AiSessionMessageStatusEnum.GENERATING.getStatus(), continuation.getStatus());
-
-        // 再次提交（回答不同也不改写）：结果流不存在，重新投递同一占位，返回同一编号
-        doNothing().when(sessionStreamRuntime).submitContinuation(any(), any(), any(), anyBoolean(), any());
-        when(sessionStreamRuntime.isResultStreamExists(continuation.getId())).thenReturn(false);
-        assertEquals(continuation.getId(), sessionMessageService.answerSessionMessage(USER_ID,
-                buildAnswerReqVO(message.getId(), List.of("B"), null)));
-        assertEquals(2, sessionMessageMapper.selectListBySessionId(SESSION_ID).size());
-        AiSessionMessageDO.Ask ask = sessionMessageMapper.selectById(message.getId()).getParts().get(0).getToolCall().getAsk();
-        assertEquals(List.of("A"), ask.getAnswers().get(0).getOptions());
-        verify(sessionStreamRuntime, times(2)).submitContinuation(continuation.getId(), AGENT_ID, SESSION_ID, false, null);
-    }
-
-    @Test
-    public void testAnswerSessionMessage_duplicate() {
-        mockSession("已有标题");
-        mockAgent(false);
-        AiSessionMessageDO message = insertAskMessage(AiSessionMessageStatusEnum.SUCCESS.getStatus());
-        Long continuationId = sessionMessageService.answerSessionMessage(USER_ID,
-                buildAnswerReqVO(message.getId(), List.of("A"), null));
-
-        // 重复提交、已开始执行（结果流存在）：返回同一编号，不再投递、不新增消息
-        when(sessionStreamRuntime.isResultStreamExists(continuationId)).thenReturn(true);
-        assertEquals(continuationId, sessionMessageService.answerSessionMessage(USER_ID,
-                buildAnswerReqVO(message.getId(), List.of("A"), null)));
-        // 续接已结束（停止、完成）：返回同一编号，由续传接口返回终态，不再投递
-        when(sessionStreamRuntime.isResultStreamExists(continuationId)).thenReturn(false);
-        sessionMessageMapper.updateById(new AiSessionMessageDO().setId(continuationId)
-                .setStatus(AiSessionMessageStatusEnum.STOPPED.getStatus()));
-        assertEquals(continuationId, sessionMessageService.answerSessionMessage(USER_ID,
-                buildAnswerReqVO(message.getId(), List.of("A"), null)));
-        assertEquals(2, sessionMessageMapper.selectListBySessionId(SESSION_ID).size());
-        verify(sessionStreamRuntime, times(1)).submitContinuation(any(), any(), any(), anyBoolean(), any());
-    }
-
-    @Test
-    public void testAnswerSessionMessage_notMine() {
-        AiSessionMessageDO message = insertAskMessage(AiSessionMessageStatusEnum.SUCCESS.getStatus());
-        when(sessionService.validateSessionMy(USER_ID, SESSION_ID)).thenThrow(exception(SESSION_NOT_EXISTS));
-
-        // 会话不属于当前用户：走项目常规异常，不登记回答、不投递
-        assertServiceException(() -> sessionMessageService.answerSessionMessage(USER_ID,
-                buildAnswerReqVO(message.getId(), List.of("A"), null)), SESSION_NOT_EXISTS);
-        assertEquals(1, sessionMessageMapper.selectListBySessionId(SESSION_ID).size());
-        assertFalse(AiAskQuestionUtils.isAnswered(sessionMessageMapper.selectById(message.getId())
-                .getParts().get(0).getToolCall().getAsk()));
-        verify(sessionStreamRuntime, never()).submitContinuation(any(), any(), any(), anyBoolean(), any());
-    }
-
-    @Test
-    public void testAnswerSessionMessage_notPending() {
-        mockSession("已有标题");
-        mockAgent(false);
-        // 已停止的回复不能回答
-        AiSessionMessageDO stopped = insertAskMessage(AiSessionMessageStatusEnum.STOPPED.getStatus());
-        assertServiceException(() -> sessionMessageService.answerSessionMessage(USER_ID,
-                buildAnswerReqVO(stopped.getId(), List.of("A"), null)), SESSION_MESSAGE_ASK_NOT_PENDING);
-
-        // 工具调用编号不一致：不能回答
-        AiSessionMessageDO message = insertAskMessage(AiSessionMessageStatusEnum.SUCCESS.getStatus());
-        AiSessionMessageAnswerReqVO otherCall = buildAnswerReqVO(message.getId(), List.of("A"), null);
-        otherCall.setToolCallId("call_other");
-        assertServiceException(() -> sessionMessageService.answerSessionMessage(USER_ID, otherCall),
-                SESSION_MESSAGE_ASK_NOT_PENDING);
-
-        // 之后已发送过新消息：提问失效
-        sessionMessageMapper.insert(new AiSessionMessageDO().setSessionId(SESSION_ID).setRole(AiSessionMessageRoleEnum.USER.getRole())
-                .setParts(AiSessionUtils.buildTextParts("新问题")).setStatus(AiSessionMessageStatusEnum.SUCCESS.getStatus()));
-        assertServiceException(() -> sessionMessageService.answerSessionMessage(USER_ID,
-                buildAnswerReqVO(message.getId(), List.of("A"), null)), SESSION_MESSAGE_ASK_NOT_PENDING);
-        verify(sessionStreamRuntime, never()).submitContinuation(any(), any(), any(), anyBoolean(), any());
-    }
-
-    @Test
-    public void testAnswerSessionMessage_webSearchDisabled() {
-        mockSession("已有标题");
-        mockAgent(false);
-        AiSessionMessageDO message = insertAskMessage(AiSessionMessageStatusEnum.SUCCESS.getStatus());
-        AiSessionMessageAnswerReqVO reqVO = buildAnswerReqVO(message.getId(), List.of("A"), null);
-        reqVO.setWebSearch(true);
-
-        assertServiceException(() -> sessionMessageService.answerSessionMessage(USER_ID, reqVO), SESSION_WEB_SEARCH_DISABLED);
-        assertEquals(1, sessionMessageMapper.selectListBySessionId(SESSION_ID).size());
-    }
-
-    @Test
-    public void testValidateAskAnswers() {
-        AiSessionMessageDO.Ask ask = buildAsk();
-        // 选项不在题目里、单选多选、空回答、数量不一致
-        assertServiceException(() -> AiSessionMessageServiceImpl.validateAskAnswers(ask, List.of(buildAnswer(List.of("C"), null))),
-                SESSION_MESSAGE_ASK_ANSWER_INVALID, "第 1 个问题的选项无效");
-        assertServiceException(() -> AiSessionMessageServiceImpl.validateAskAnswers(ask, List.of(buildAnswer(List.of("A", "B"), null))),
-                SESSION_MESSAGE_ASK_ANSWER_INVALID, "第 1 个问题只能选择一项");
-        assertServiceException(() -> AiSessionMessageServiceImpl.validateAskAnswers(ask, List.of(buildAnswer(null, "  "))),
-                SESSION_MESSAGE_ASK_ANSWER_INVALID, "请回答第 1 个问题");
-        assertServiceException(() -> AiSessionMessageServiceImpl.validateAskAnswers(ask, List.of()),
-                SESSION_MESSAGE_ASK_ANSWER_INVALID, "回答数量与问题数量不一致");
-        // 多选：可以选多个，也可以只填自定义回答
-        ask.getQuestions().get(0).setMultiSelect(true);
-        assertEquals(List.of("A", "B"), AiSessionMessageServiceImpl.validateAskAnswers(ask,
-                List.of(buildAnswer(List.of("A", "B"), null))).get(0).getOptions());
-        assertEquals("其他", AiSessionMessageServiceImpl.validateAskAnswers(ask,
-                List.of(buildAnswer(null, "其他"))).get(0).getText());
-    }
-
-    private AiSessionMessageDO insertAskMessage(Integer status) {
-        AiSessionMessageDO message = new AiSessionMessageDO().setSessionId(SESSION_ID)
-                .setRole(AiSessionMessageRoleEnum.ASSISTANT.getRole()).setStatus(status)
-                .setParts(new ArrayList<>(List.of(new AiSessionMessageDO.Part().setId("p1").setType("tool")
-                        .setToolCall(new AiSessionMessageDO.ToolCall().setName("ask_question").setAsk(buildAsk())))));
-        sessionMessageMapper.insert(message);
-        return message;
-    }
-
-    private static AiSessionMessageDO.Ask buildAsk() {
-        return new AiSessionMessageDO.Ask().setToolCallId("call_1").setToolName("ask_question").setArguments("{}")
-                .setQuestions(new ArrayList<>(List.of(new AiSessionMessageDO.AskQuestion("选哪个？", "方案",
-                        List.of(new AiSessionMessageDO.AskOption("A", "快"), new AiSessionMessageDO.AskOption("B", "稳")), false))));
-    }
-
-    private static AiSessionMessageAnswerReqVO buildAnswerReqVO(Long messageId, List<String> options, String text) {
-        AiSessionMessageAnswerReqVO reqVO = new AiSessionMessageAnswerReqVO();
-        reqVO.setMessageId(messageId);
-        reqVO.setToolCallId("call_1");
-        reqVO.setAnswers(List.of(buildAnswer(options, text)));
-        return reqVO;
-    }
-
-    private static AiSessionMessageAnswerReqVO.Answer buildAnswer(List<String> options, String text) {
-        AiSessionMessageAnswerReqVO.Answer answer = new AiSessionMessageAnswerReqVO.Answer();
-        answer.setOptions(options);
-        answer.setText(text);
-        return answer;
     }
 
     private void mockSession(String title) {

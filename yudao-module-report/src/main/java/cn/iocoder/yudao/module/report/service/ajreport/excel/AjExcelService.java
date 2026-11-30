@@ -85,11 +85,11 @@ public interface AjExcelService {
     AjExcelRespVO previewExcelForShare(String reportCode, String setParam);
 
     /**
-     * 匿名分享：导出，不做权限判断。数据集范围同上，setParam 缺省规则同 {@link #exportExcel}，exportType 照 AJ-Report 取值
+     * 匿名分享：导出，不做权限判断。数据集范围同上，setParam 缺省规则同 {@link #exportExcel}
      *
      * @param reportCode 报表编码
      * @param setParam   查询参数 JSON，可为空
-     * @param exportType gaea_template_excel、gaea_template_pdf、gaea_template_word
+     * @param exportType 导出类型，见 {@link cn.iocoder.yudao.module.report.enums.ajreport.excel.AjExcelExportTypeEnum}
      * @return 文件内容和文件名
      */
     AjExcelExportBO exportExcelForShare(String reportCode, String setParam, String exportType);

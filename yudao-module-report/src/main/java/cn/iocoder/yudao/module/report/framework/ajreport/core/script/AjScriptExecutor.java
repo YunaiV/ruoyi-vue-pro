@@ -3,8 +3,8 @@ package cn.iocoder.yudao.module.report.framework.ajreport.core.script;
 import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
-import com.alibaba.fastjson.JSONArray;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSONObject;
 import groovy.lang.GroovyClassLoader;
 import lombok.Data;
 import lombok.experimental.Accessors;
@@ -291,7 +291,7 @@ public class AjScriptExecutor {
             if (value instanceof JSONObject) {
                 rows.add(convertJsFields((JSONObject) value));
             } else if (value instanceof Map) {
-                JSONObject row = new JSONObject(true);
+                JSONObject row = new JSONObject();
                 ((Map<?, ?>) value).forEach((key, fieldValue) -> row.put(String.valueOf(key), toJavaValue(fieldValue)));
                 rows.add(row);
             } else {
@@ -353,7 +353,7 @@ public class AjScriptExecutor {
             }
             // 2. JS 对象：自身的可枚举属性；Map#get 已把 undefined 转成 null
             String[] keys = (String[]) value.getClass().getMethod("getOwnKeys", boolean.class).invoke(value, false);
-            JSONObject object = new JSONObject(true);
+            JSONObject object = new JSONObject();
             for (String key : keys) {
                 object.put(key, toJavaValue(scriptObject.get(key)));
             }
@@ -466,7 +466,7 @@ public class AjScriptExecutor {
      */
     public Map<String, Object> transformParams(boolean groovy, String script, Map<String, Object> params) {
         // 1. 参数作为唯一的一行交给脚本
-        JSONObject input = new JSONObject(true);
+        JSONObject input = new JSONObject();
         input.putAll(params);
         List<JSONObject> data = new ArrayList<>();
         data.add(input);

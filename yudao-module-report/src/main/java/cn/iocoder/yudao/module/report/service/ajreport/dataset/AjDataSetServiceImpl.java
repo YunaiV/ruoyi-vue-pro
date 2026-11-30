@@ -40,9 +40,11 @@ import cn.iocoder.yudao.module.report.service.ajreport.datasource.AjDataSourceSe
 import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
-import com.alibaba.fastjson.JSON;
-import com.alibaba.fastjson.JSONArray;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONException;
+import com.alibaba.fastjson2.JSONReader;
+import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSONObject;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -581,7 +583,7 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         }
         JSONObject config;
         try {
-            config = JSON.parseObject(query);
+            config = JSON.parseObject(query, JSONReader.Feature.AllowUnQuotedFieldNames);
         } catch (RuntimeException ex) { // 不是 JSON，或是数组等非对象
             config = null;
         }
@@ -1222,8 +1224,8 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         // 同源用 fastjson 解析：值可以是对象，也可以是对象的 JSON 文本，见 getDictMapping
         JSONObject mapping;
         try {
-            mapping = JSON.parseObject(dictConfig);
-        } catch (com.alibaba.fastjson.JSONException | ClassCastException ex) {
+            mapping = JSON.parseObject(dictConfig, JSONReader.Feature.AllowUnQuotedFieldNames);
+        } catch (JSONException | ClassCastException ex) {
             throw exception(AJ_DATA_SET_DICT_INVALID, "不是合法的 JSON 对象");
         }
         if (mapping == null) {

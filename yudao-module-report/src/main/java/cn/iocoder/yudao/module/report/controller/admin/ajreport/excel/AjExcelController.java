@@ -106,7 +106,7 @@ public class AjExcelController {
     }
 
     @PostMapping("/export")
-    @Operation(summary = "导出 AJ Excel 报表", description = "exportType：gaea_template_excel 导出 xlsx，gaea_template_pdf 导出 PDF，gaea_template_word 导出 Word（docx）")
+    @Operation(summary = "导出 AJ Excel 报表", description = "exportType：excel 导出 xlsx，pdf 导出 PDF，word 导出 Word（docx）")
     @PreAuthorize("@ss.hasAnyPermissions('report:aj:excel:query', 'report:aj:excel:design')")
     @ApiAccessLog(operateType = EXPORT)
     public void exportExcel(@Valid @RequestBody AjExcelReqVO reqVO, HttpServletResponse response) throws IOException {

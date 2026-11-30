@@ -1,6 +1,6 @@
 package cn.iocoder.yudao.module.report.framework.ajreport.core.script;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 
 import java.util.List;
 

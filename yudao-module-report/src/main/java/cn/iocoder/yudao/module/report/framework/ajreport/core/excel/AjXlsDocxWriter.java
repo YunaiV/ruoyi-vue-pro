@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.report.framework.ajreport.core.excel;
 import cn.hutool.core.util.StrUtil;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.common.usermodel.PictureType;
 import org.apache.poi.openxml4j.exceptions.InvalidFormatException;
@@ -59,10 +60,12 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_EXCEL_E
 public final class AjXlsDocxWriter {
 
     /**
-     * A4 纸张的宽、高，单位：twip（1/20 磅）
+     * A4 纸张的宽，单位：twip（1/20 磅）；210 毫米
      */
     private static final int A4_WIDTH = 11906;
-    // TODO @AI：注释；
+    /**
+     * A4 纸张的高，单位：twip；297 毫米。横向时与宽互换
+     */
     private static final int A4_HEIGHT = 16838;
     /**
      * 页边距，单位：twip；36 磅，同 PDF
@@ -99,6 +102,7 @@ public final class AjXlsDocxWriter {
     /**
      * 一次写出的状态：已用区域、可见的行列、列宽、合并区域
      */
+    @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
     private static final class Renderer {
 
         /**
@@ -119,10 +123,12 @@ public final class AjXlsDocxWriter {
          */
         private XSSFSheet sheet;
         /**
-         * 可见的行号、列号，升序
+         * 可见的行号，升序；隐藏的行不写
          */
         private final List<Integer> rows = new ArrayList<>();
-        // TODO @AI：注释；
+        /**
+         * 可见的列号，升序；隐藏的列不写
+         */
         private final List<Integer> columns = new ArrayList<>();
         /**
          * 各可见列的宽度，单位：twip，已按页宽缩放；下标同 {@link #columns}
@@ -144,12 +150,6 @@ public final class AjXlsDocxWriter {
          * 第一个工作表插入的图片（不含图表）
          */
         private List<XSSFPicture> pictures = Collections.emptyList();
-
-        // TODO @AI：lombok 可以简化么？
-        private Renderer(XSSFWorkbook workbook, XWPFDocument document) {
-            this.workbook = workbook;
-            this.document = document;
-        }
 
         /**
          * 写第一个工作表：计算已用区域与列宽，逐行写表格、放图片，最后设置纸张
@@ -317,19 +317,21 @@ public final class AjXlsDocxWriter {
          * @param c          左边第一列，左、上、下边框取它的样式
          * @param lastColumn 右边最后一列，右边框取它的样式
          */
-        // TODO @AI：方法内注释；
         private void writeCellProperties(XWPFTableCell tableCell, CellRangeAddress region, boolean restart, int span, int width,
                                          Cell source, int r, int c, int lastColumn) {
+            // 1. 宽度：跨列时是各列之和，固定布局下 Word 按它排版
             CTTcPr tcPr = tableCell.getCTTc().isSetTcPr() ? tableCell.getCTTc().getTcPr() : tableCell.getCTTc().addNewTcPr();
             CTTblWidth tcWidth = tcPr.addNewTcW();
             tcWidth.setType(STTblWidth.DXA);
             tcWidth.setW(BigInteger.valueOf(width));
+            // 2. 合并：跨列用 gridSpan；跨行用 vMerge，区域第一个可见行 restart，下面的行 continue
             if (span > 1) {
                 tcPr.addNewGridSpan().setVal(BigInteger.valueOf(span));
             }
             if (region != null && region.getFirstRow() != region.getLastRow()) {
                 tcPr.addNewVMerge().setVal(restart ? STMerge.RESTART : STMerge.CONTINUE);
             }
+            // 3. 背景、垂直对齐：取合并区域左上角的样式
             CellStyle sourceStyle = source != null ? source.getCellStyle() : null;
             if (sourceStyle != null) {
                 String fill = fillColor(sourceStyle);
@@ -338,7 +340,7 @@ public final class AjXlsDocxWriter {
                 }
                 tableCell.setVerticalAlignment(verticalAlignment(sourceStyle.getVerticalAlignment()));
             }
-            // 边框：左、上、下取左边第一格，右取右边最后一格
+            // 4. 边框：左、上、下取左边第一格，右取右边最后一格；两格都没有时不写，表格本身已去掉默认边框
             XSSFCellStyle style = styleAt(r, c);
             XSSFCellStyle rightStyle = lastColumn == c ? style : styleAt(r, lastColumn);
             if (style == null && rightStyle == null) {
@@ -387,15 +389,16 @@ public final class AjXlsDocxWriter {
         }
 
         /**
-         * 按换行拆成多段写入，段间写换行符
+         * 按换行拆成多段写入，段间写换行符：同一段落里用软换行（w:br），不拆成多个段落，单元格行高与对齐保持一致
          */
-        // TODO @AI：方法内注释；
         private void writeRuns(XWPFParagraph paragraph, String text, XSSFFont font) {
             if (StrUtil.isEmpty(text)) {
                 return;
             }
+            // limit 为 -1：保留末尾的空行，"a\n" 写成 a 加一个换行
             String[] lines = sanitize(text).split("\n", -1);
             for (int i = 0; i < lines.length; i++) {
+                // 空行也建 run 并带字体：换行符的高度按这一行的字号算
                 XWPFRun run = paragraph.createRun();
                 applyFont(run, font);
                 if (!lines[i].isEmpty()) {
@@ -410,11 +413,11 @@ public final class AjXlsDocxWriter {
         /**
          * 字体：名称（中文字体名同时写入东亚字体，西文字体名只写西文字体，中文由 Word 用默认东亚字体显示）、字号、颜色、粗体、斜体、删除线、下划线
          */
-        // TODO @AI：方法内注释；
         private void applyFont(XWPFRun run, XSSFFont font) {
             if (font == null) {
                 return;
             }
+            // 1. 字体名：纯 ASCII 的视为西文字体，只写 ascii、hAnsi、cs；否则 setFontFamily 一并写入东亚字体
             String name = font.getFontName();
             if (StrUtil.isNotBlank(name)) {
                 if (name.chars().allMatch(ch -> ch < 128)) {
@@ -425,9 +428,11 @@ public final class AjXlsDocxWriter {
                     run.setFontFamily(name);
                 }
             }
+            // 2. 字号：POI 的字高单位是 1/20 磅
             if (font.getFontHeight() > 0) {
                 run.setFontSize(font.getFontHeight() / 20d);
             }
+            // 3. 颜色、粗体、斜体、删除线：只写「有」的，没有时沿用 Word 默认
             String color = hex(font.getXSSFColor());
             if (color != null) {
                 run.setColor(color);
@@ -441,6 +446,7 @@ public final class AjXlsDocxWriter {
             if (font.getStrikeout()) {
                 run.setStrikeThrough(true);
             }
+            // 4. 下划线：双线（含会计用双线）写双线，其他各种下划线都写单线
             byte underline = font.getUnderline();
             if (underline == org.apache.poi.ss.usermodel.Font.U_DOUBLE || underline == org.apache.poi.ss.usermodel.Font.U_DOUBLE_ACCOUNTING) {
                 run.setUnderline(UnderlinePatterns.DOUBLE);
@@ -548,11 +554,12 @@ public final class AjXlsDocxWriter {
          * @param x 相对单元格左边的偏移，单位 EMU
          * @param y 相对单元格首段顶部的偏移，单位 EMU
          */
-        // TODO @AI：方法内注释；
         private void toFloating(XWPFRun run, long x, long y, int index) {
+            // 1. addPicture 生成的是嵌入（wp:inline）图片，在同一个 drawing 里新建浮动锚点（wp:anchor）
             CTDrawing drawing = run.getCTR().getDrawingArray(0);
             CTInline inline = drawing.getInlineArray(0);
             CTAnchor anchor = drawing.addNewAnchor();
+            // 2. 锚点属性：与文字无间距，层叠顺序按图片序号，浮于文字上方，随单元格定位，允许图片互相重叠
             anchor.setDistT(0);
             anchor.setDistB(0);
             anchor.setDistL(0);
@@ -563,6 +570,7 @@ public final class AjXlsDocxWriter {
             anchor.setLocked(false);
             anchor.setLayoutInCell(true);
             anchor.setAllowOverlap(true);
+            // 3. 位置：simplePos 是 schema 必填项、不启用；水平相对单元格（layoutInCell 下 column 即单元格），垂直相对所在段落
             CTPoint2D simplePos = anchor.addNewSimplePos();
             simplePos.setX(0L);
             simplePos.setY(0L);
@@ -570,6 +578,7 @@ public final class AjXlsDocxWriter {
             anchor.getPositionH().setPosOffset((int) x);
             anchor.addNewPositionV().setRelativeFrom(STRelFromV.PARAGRAPH);
             anchor.getPositionV().setPosOffset((int) y);
+            // 4. 大小、图形取自嵌入图片；不环绕文字（wrapNone），最后删掉嵌入图片
             anchor.setExtent(inline.getExtent());
             CTEffectExtent effectExtent = anchor.addNewEffectExtent();
             effectExtent.setL(0L);
@@ -618,8 +627,8 @@ public final class AjXlsDocxWriter {
         /**
          * 纸张 A4、方向同 PDF，页边距同 PDF
          */
-        // TODO @AI：方法内注释；
         private void setPage(boolean landscape) {
+            // 1. 纸张：横向时宽高互换，并标记 orient，否则 Word 仍按纵向显示页面方向
             CTBody body = document.getDocument().getBody();
             CTSectPr sectPr = body.isSetSectPr() ? body.getSectPr() : body.addNewSectPr();
             CTPageSz pageSize = sectPr.isSetPgSz() ? sectPr.getPgSz() : sectPr.addNewPgSz();
@@ -628,6 +637,7 @@ public final class AjXlsDocxWriter {
             if (landscape) {
                 pageSize.setOrient(STPageOrientation.LANDSCAPE);
             }
+            // 2. 页边距：四边同 PDF；页眉页脚距取一半，装订线为 0
             CTPageMar margin = sectPr.isSetPgMar() ? sectPr.getPgMar() : sectPr.addNewPgMar();
             margin.setTop(BigInteger.valueOf(MARGIN));
             margin.setBottom(BigInteger.valueOf(MARGIN));
@@ -699,7 +709,9 @@ public final class AjXlsDocxWriter {
             return type == CellType.BOOLEAN || type == CellType.ERROR ? ParagraphAlignment.CENTER : ParagraphAlignment.LEFT;
         }
 
-        // TODO @AI：方法内注释；方法注释；
+        /**
+         * 垂直对齐：靠上、靠下照写；居中、两端、分散及未指定都按居中，Word 单元格没有对应的两端、分散对齐
+         */
         private static XWPFTableCell.XWPFVertAlign verticalAlignment(VerticalAlignment alignment) {
             if (alignment == VerticalAlignment.TOP) {
                 return XWPFTableCell.XWPFVertAlign.TOP;
@@ -800,7 +812,11 @@ public final class AjXlsDocxWriter {
             return String.format("%02X%02X%02X", rgb[0] & 0xFF, rgb[1] & 0xFF, rgb[2] & 0xFF);
         }
 
-        // TODO @AI：方法内注释；方法内注释；
+        /**
+         * 工作簿图片类型 → Word 图片类型
+         *
+         * @return 只认 PNG、JPEG、GIF（同 xlsx 写入的图片）；其他返回 null，调用方跳过该图片
+         */
         private static PictureType pictureType(int type) {
             switch (type) {
                 case Workbook.PICTURE_TYPE_PNG:
