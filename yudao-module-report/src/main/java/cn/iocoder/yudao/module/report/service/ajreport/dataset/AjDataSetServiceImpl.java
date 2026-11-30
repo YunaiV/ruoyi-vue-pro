@@ -838,7 +838,7 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         // 复制一份：参数校验会改写参数值（JS 返回替换值），不改动调用方传入的 Map；
         // 调用方没传参数时按空参数处理（同源 contextData.getOrDefault(参数名, "")），JS 校验返回的替换值才能用于参数替换
         Map<String, Object> context = contextData == null ? new LinkedHashMap<>() : new LinkedHashMap<>(contextData);
-        // 匿名分享（大屏、Excel）只接受数据集声明的参数和分页参数，见 filterShareContext
+        // 匿名分享（大屏、Excel、Word）只接受数据集声明的参数和分页参数，见 filterShareContext
         if (AjShareSecurityUtils.isShareExecution()) {
             filterShareContext(context, params);
         }
@@ -953,7 +953,7 @@ public class AjDataSetServiceImpl implements AjDataSetService {
      * 生效范围：已保存的 SQL 数据集，经关系型数据源取数，由管理后台的真实登录用户发起（大屏设计与预览、Excel 预览与导出等后台取数）。
      * 以下一律绕过（照常取数、不写入）：
      * 1. 测试预览：配置未保存，没有版本基线
-     * 2. 匿名分享（大屏、Excel 分享取数）：分享按令牌授权、没有登录身份，暂不缓存，不把分享访问当成某个登录用户；
+     * 2. 匿名分享（大屏、Excel、Word 分享取数）：分享按令牌授权、没有登录身份，暂不缓存，不把分享访问当成某个登录用户；
      *    没有登录用户、登录用户不是管理后台用户时同样绕过
      * 3. 含 JS、Groovy 的数据集（前置处理、后置转换、参数校验规则任一含脚本）：脚本的输出可能取决于脚本外部的状态，
      *    缓存后无法判断是否仍然成立；dict 转换只依赖保存的配置，可以缓存

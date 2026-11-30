@@ -38,7 +38,7 @@ public class AjShareController {
     private AjShareService shareService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建 AJ 报表分享", description = "按报表类型要求 report:aj:dashboard:share 或 report:aj:excel:share，在 Service 里判断")
+    @Operation(summary = "创建 AJ 报表分享", description = "按报表类型要求 report:aj:dashboard:share、report:aj:excel:share 或 report:aj:word:share，在 Service 里判断")
     public CommonResult<AjShareCreateRespVO> createShare(@Valid @RequestBody AjShareCreateReqVO createReqVO) {
         return success(shareService.createShare(createReqVO));
     }

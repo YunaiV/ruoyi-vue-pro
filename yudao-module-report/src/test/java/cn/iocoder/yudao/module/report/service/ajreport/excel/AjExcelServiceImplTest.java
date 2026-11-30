@@ -47,6 +47,7 @@ import cn.iocoder.yudao.module.report.service.ajreport.excel.bo.AjExcelExportBO;
 import cn.iocoder.yudao.module.report.service.ajreport.report.AjReportServiceImpl;
 import cn.iocoder.yudao.module.report.service.ajreport.share.AjShareAccessServiceImpl;
 import cn.iocoder.yudao.module.report.service.ajreport.share.AjShareServiceImpl;
+import cn.iocoder.yudao.module.report.service.ajreport.word.AjWordService;
 import cn.iocoder.yudao.module.system.api.dict.DictDataApi;
 import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
@@ -2227,6 +2228,8 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
         private AjDataSourceService dataSourceService;
         @MockitoBean
         private DictDataApi dictDataApi;
+        @MockitoBean
+        private AjWordService wordService;
 
         @BeforeEach
         public void setUp() throws SQLException {

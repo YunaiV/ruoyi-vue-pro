@@ -433,6 +433,34 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testValidateAccess_wordShare_typeExpiredDeleted() {
+        // mock 数据：Word、Excel 报表各一个分享，并签发令牌
+        insertReport(reportMapper, "doc", WORD);
+        insertReport(reportMapper, "xls", EXCEL);
+        AjShareDO wordShare = newShare("code_doc", "doc", null);
+        newShare("code_xls", "xls", null);
+        String wordToken = tokenOf("code_doc", null);
+        String excelToken = tokenOf("code_xls", null);
+
+        // 调用，并断言：Word 令牌只能按 Word 访问；Excel 令牌不能访问 Word
+        assertEquals(WORD, accessService.getShareInfo("code_doc").getReportType());
+        assertEquals("doc", accessService.validateAccess(wordToken, WORD).getReportCode());
+        assertLinkInvalid(() -> accessService.validateAccess(wordToken, EXCEL));
+        assertLinkInvalid(() -> accessService.validateAccess(wordToken, SCREEN));
+        assertLinkInvalid(() -> accessService.validateAccess(excelToken, WORD));
+
+        // 调用，并断言异常：分享过期后令牌失效
+        shareMapper.updateById(new AjShareDO().setId(wordShare.getId()).setExpireTime(LocalDateTime.now().minusSeconds(1)));
+        assertLinkInvalid(() -> accessService.validateAccess(wordToken, WORD));
+        // 调用，并断言异常：恢复有效期后可用；撤销（关闭）分享后令牌失效
+        shareMapper.updateById(new AjShareDO().setId(wordShare.getId()).setExpireTime(LocalDateTime.now().plusDays(1)));
+        assertEquals("doc", accessService.validateAccess(wordToken, WORD).getReportCode());
+        shareService.deleteShare(wordShare.getId());
+        assertLinkInvalid(() -> accessService.validateAccess(wordToken, WORD));
+        assertLinkInvalid(() -> accessService.getShareInfo("code_doc"));
+    }
+
+    @Test
     public void testValidateAccess_badTokens() {
         // mock 数据：报表、分享和一个有效令牌
         insertReport(reportMapper, "scr", SCREEN);
@@ -892,6 +920,7 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
 
     private static final String SCREEN = "screen";
     private static final String EXCEL = "excel";
+    private static final String WORD = "word";
 
     private static AjReportDO insertReport(AjReportMapper mapper, String code, String type) {
         AjReportDO report = new AjReportDO().setName("名称-" + code).setCode(code).setType(type)
@@ -1008,6 +1037,23 @@ public class AjShareAccessServiceImplTest extends BaseDbUnitTest {
             // 断言：不切换租户时，其它租户看不到这个分享，统一「链接已失效」
             assertServiceException(() -> accessService.getShareInfo("share1"), AJ_SHARE_LINK_INVALID);
             assertServiceException(() -> accessService.validateAccess(token, SCREEN), AJ_SHARE_LINK_INVALID);
+        }
+
+        @Test
+        public void testValidateAccess_wordShare_otherTenantRejected() {
+            // mock 数据：Word 分享属于 TENANT_ID，另一租户有同编码的 Word 报表
+            TenantUtils.execute(TENANT_ID, () -> insertReport(reportMapper, "doc", WORD));
+            TenantUtils.execute(OTHER_TENANT_ID, () -> insertReport(reportMapper, "doc", WORD));
+            TenantUtils.execute(TENANT_ID, () -> insertShare(shareMapper, "share_doc", "doc", WORD, null,
+                    LocalDateTime.now().plusDays(1), "seed-share_doc"));
+            String token = TenantUtils.execute(TENANT_ID, () -> accessService.verify(verifyReq("share_doc", null)).getAccessToken());
+
+            // 调用，并断言：令牌定位到分享所属的租户，在该租户下按 Word 通过
+            assertEquals(TENANT_ID, accessService.getTenantIdByAccessToken(token));
+            assertEquals("doc", TenantUtils.execute(TENANT_ID, () -> accessService.validateAccess(token, WORD)).getReportCode());
+            // 调用，并断言异常：在其它租户下校验（即使有同编码的 Word 报表）统一「链接已失效」
+            assertServiceException(() -> TenantUtils.execute(OTHER_TENANT_ID, () -> accessService.validateAccess(token, WORD)),
+                    AJ_SHARE_LINK_INVALID);
         }
 
         @Test

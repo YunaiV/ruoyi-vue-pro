@@ -110,8 +110,11 @@ public class AjReportServiceImpl implements AjReportService {
     @LogRecord(type = AJ_REPORT_TYPE, subType = AJ_REPORT_DELETE_SUB_TYPE, bizNo = "{{#id}}",
             success = AJ_REPORT_DELETE_SUCCESS)
     public void deleteReport(Long id) {
-        // 1. 校验存在
-        AjReportDO report = validateReportExists(id);
+        // 1. 校验存在：锁定报表行，与保存内容（先锁报表行再写内容）同序串行，并发的首次保存不会在删除后留下内容
+        AjReportDO report = id == null ? null : reportMapper.selectOneForUpdate(AjReportDO::getId, id);
+        if (report == null) {
+            throw exception(AJ_REPORT_NOT_EXISTS);
+        }
 
         // 2.1 删除报表内容：按类型删除大屏主表与组件，或 Excel、Word 内容
         AjReportTypeEnum type = AjReportTypeEnum.of(report.getType());
@@ -120,26 +123,13 @@ public class AjReportServiceImpl implements AjReportService {
         } else if (type == AjReportTypeEnum.EXCEL) {
             excelService.deleteExcelByReportCode(report.getCode());
         } else if (type == AjReportTypeEnum.WORD) {
-            deleteWordReport(report);
+            wordService.deleteWordByReportCode(report.getCode());
         }
         // 2.2 删除报表（逻辑删除）；分享同源保留不动：报表不存在时访问统一按链接失效处理
         reportMapper.deleteById(id);
 
         // 3. 记录操作日志上下文
         LogRecordContext.putVariable("report", report);
-    }
-
-    // TODO @AI：是不是应该对齐噢，直接删除噢；
-    /**
-     * 删除 Word 内容：先按编号锁定报表行再删内容，与保存（先锁报表行再写内容）同序串行，并发的首次保存不会在删除后留下内容
-     *
-     * @param report 待删除的报表
-     */
-    private void deleteWordReport(AjReportDO report) {
-        if (reportMapper.selectOneForUpdate(AjReportDO::getId, report.getId()) == null) {
-            throw exception(AJ_REPORT_NOT_EXISTS);
-        }
-        wordService.deleteWordByReportCode(report.getCode());
     }
 
     @Override

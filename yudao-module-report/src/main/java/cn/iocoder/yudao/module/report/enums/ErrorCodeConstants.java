@@ -128,5 +128,9 @@ public interface ErrorCodeConstants {
     ErrorCode AJ_WORD_JSON_INVALID = new ErrorCode(1_003_002_222, "报表内容不是合法的文档 JSON");
     ErrorCode AJ_WORD_JSON_TOO_LARGE = new ErrorCode(1_003_002_223, "报表内容过大（{} 字节），不能超过 {} 字节");
     ErrorCode AJ_WORD_SET_PARAM_INVALID = new ErrorCode(1_003_002_224, "查询参数不是合法的 JSON 对象：{}");
+    ErrorCode AJ_WORD_CONTENT_NOT_EXISTS = new ErrorCode(1_003_002_225, "报表尚未保存内容，请先在设计器中保存");
+    ErrorCode AJ_WORD_TEMPLATE_UNSUPPORTED = new ErrorCode(1_003_002_226, "模板暂不支持：{}，请调整模板后重试");
+    ErrorCode AJ_WORD_EXPORT_FAILED = new ErrorCode(1_003_002_227, "报表导出失败：{}");
+    ErrorCode AJ_WORD_IMPORT_FAILED = new ErrorCode(1_003_002_228, "Word 文件导入失败：{}");
 
 }

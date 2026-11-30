@@ -48,10 +48,8 @@ import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServic
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.*;
 import static cn.iocoder.yudao.module.report.enums.PermissionConstants.AJ_DASHBOARD_SHARE;
 import static cn.iocoder.yudao.module.report.enums.PermissionConstants.AJ_EXCEL_SHARE;
+import static cn.iocoder.yudao.module.report.enums.PermissionConstants.AJ_WORD_SHARE;
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -326,16 +324,23 @@ public class AjShareServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testCreateShare_wordNotSupported() {
-        // mock 数据：Word 报表；mock 方法：授予全部分享权限
+    public void testCreateShare_wordPermission() {
+        // mock 数据：Word 报表；mock 方法：只授予大屏、Excel 分享权限
         insertReport(reportMapper, "doc", WORD);
-        when(securityFrameworkService.hasPermission(anyString())).thenReturn(true);
+        when(securityFrameworkService.hasPermission(AJ_DASHBOARD_SHARE)).thenReturn(true);
+        when(securityFrameworkService.hasPermission(AJ_EXCEL_SHARE)).thenReturn(true);
 
-        // 调用，并断言异常：Word 暂不支持分享，不按大屏、Excel 的权限放行，也不落库
-        assertServiceException(() -> shareService.createShare(createReq("doc", 1, false)),
-                AJ_REPORT_TYPE_NOT_SUPPORTED, WORD);
-        verify(securityFrameworkService, never()).hasPermission(anyString());
+        // 调用，并断言异常：Word 只认 Word 的分享权限，不按大屏、Excel 的权限放行，也不落库
+        assertServiceException(() -> shareService.createShare(createReq("doc", 1, false)), AJ_SHARE_NO_PERMISSION);
         assertEquals(0, shareMapper.selectCount());
+
+        // mock 方法：改为只授予 Word 分享权限
+        when(securityFrameworkService.hasPermission(AJ_DASHBOARD_SHARE)).thenReturn(false);
+        when(securityFrameworkService.hasPermission(AJ_EXCEL_SHARE)).thenReturn(false);
+        when(securityFrameworkService.hasPermission(AJ_WORD_SHARE)).thenReturn(true);
+        // 调用，并断言：能分享 Word，分享记录的类型取自报表目录
+        String code = shareService.createShare(createReq("doc", 1, false)).getCode();
+        assertEquals(WORD, shareMapper.selectByCode(code).getReportType());
     }
 
     @Test

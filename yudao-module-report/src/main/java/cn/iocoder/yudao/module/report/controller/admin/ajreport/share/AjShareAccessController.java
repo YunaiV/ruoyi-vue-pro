@@ -13,6 +13,9 @@ import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access.
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access.AjShareInfoRespVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access.AjShareVerifyReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access.AjShareVerifyRespVO;
+import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access.AjShareWordReqVO;
+import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access.AjShareWordRespVO;
+import cn.iocoder.yudao.module.report.controller.admin.ajreport.word.vo.AjWordRespVO;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.excel.AjExcelDO;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.report.AjReportDO;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.share.AjShareDO;
@@ -22,6 +25,8 @@ import cn.iocoder.yudao.module.report.service.ajreport.excel.AjExcelService;
 import cn.iocoder.yudao.module.report.service.ajreport.excel.bo.AjExcelExportBO;
 import cn.iocoder.yudao.module.report.service.ajreport.report.AjReportService;
 import cn.iocoder.yudao.module.report.service.ajreport.share.AjShareAccessService;
+import cn.iocoder.yudao.module.report.service.ajreport.word.AjWordService;
+import cn.iocoder.yudao.module.report.service.ajreport.word.bo.AjWordExportBO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -49,6 +54,8 @@ import static cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportP
  * Excel 的三个匿名接口先用 {@link AjShareAccessService#validateAccess(String, String)} 校验令牌，
  * 报表编码取自分享记录；数据集和工作簿只用库里保存的，请求体只接受查询参数
  *
+ * Word 的三个匿名接口同 Excel，差异：详情只返回报表名称、类型，不返回模板原文、查询参数；预览只返回填好数据的文档
+ *
  * @author 芋道源码
  */
 @Tag(name = "匿名访问 - AJ 报表分享")
@@ -63,6 +70,8 @@ public class AjShareAccessController {
     private AjShareAccessService shareAccessService;
     @Resource
     private AjExcelService excelService;
+    @Resource
+    private AjWordService wordService;
     @Resource
     private AjReportService reportService;
 
@@ -175,6 +184,53 @@ public class AjShareAccessController {
         AjServletUtils.writeAttachment(response, file.getFileName(), file.getContentType(), file.getContent());
     }
 
+    @GetMapping("/word")
+    @Operation(summary = "匿名获得 AJ Word 报表", description = "只返回报表名称、类型，不返回模板原文、查询参数；还没保存过内容时返回空")
+    public CommonResult<AjShareWordRespVO> getWord(
+            @RequestHeader(value = SHARE_TOKEN_HEADER_PLACEHOLDER, required = false) String accessToken) {
+        // 1. 按访问令牌定位分享所属的租户
+        Long tenantId = shareAccessService.getTenantIdByAccessToken(accessToken);
+        // 2. 切换到该租户，完整校验令牌后获得 Word 报表的基本信息
+        AjShareWordRespVO word = TenantUtils.execute(tenantId, () -> {
+            String reportCode = validateWordAccess(accessToken);
+            if (wordService.getWord(reportCode) == null) {
+                return null;
+            }
+            AjReportDO report = reportService.getReportByCode(reportCode);
+            return report == null ? null : new AjShareWordRespVO().setReportName(report.getName()).setReportType(report.getType());
+        });
+        return success(word);
+    }
+
+    @PostMapping("/word-preview")
+    @Operation(summary = "匿名预览 AJ Word 报表", description = "数据集与文档以库里保存的为准，请求体只接受查询参数；只返回填好数据的文档")
+    public CommonResult<AjShareWordRespVO> previewWord(
+            @RequestHeader(value = SHARE_TOKEN_HEADER_PLACEHOLDER, required = false) String accessToken,
+            @Valid @RequestBody(required = false) AjShareWordReqVO reqVO) {
+        String setParam = reqVO == null ? null : reqVO.getSetParam();
+        // 1. 按访问令牌定位分享所属的租户
+        Long tenantId = shareAccessService.getTenantIdByAccessToken(accessToken);
+        // 2. 切换到该租户，完整校验令牌后预览
+        AjWordRespVO preview = TenantUtils.execute(tenantId,
+                () -> wordService.previewWordForShare(validateWordAccess(accessToken), setParam));
+        return success(new AjShareWordRespVO().setReportName(preview.getReportName()).setReportType(preview.getReportType())
+                .setContent(preview.getContent()));
+    }
+
+    @PostMapping("/word-export")
+    @Operation(summary = "匿名导出 AJ Word 报表", description = "返回 docx 文件流，内容同匿名预览")
+    public void exportWord(@RequestHeader(value = SHARE_TOKEN_HEADER_PLACEHOLDER, required = false) String accessToken,
+                           @Valid @RequestBody(required = false) AjShareWordReqVO reqVO, HttpServletResponse response) throws IOException {
+        String setParam = reqVO == null ? null : reqVO.getSetParam();
+        // 1. 按访问令牌定位分享所属的租户
+        Long tenantId = shareAccessService.getTenantIdByAccessToken(accessToken);
+        // 2. 切换到该租户，完整校验令牌后导出
+        AjWordExportBO file = TenantUtils.execute(tenantId,
+                () -> wordService.exportWordForShare(validateWordAccess(accessToken), setParam));
+        // 3. 写出文件
+        AjServletUtils.writeAttachment(response, file.getFileName(), file.getContentType(), file.getContent());
+    }
+
     /**
      * 校验访问令牌对应的是一个有效的 Excel 报表分享
      *
@@ -182,6 +238,16 @@ public class AjShareAccessController {
      */
     private String validateExcelAccess(String accessToken) {
         AjShareDO share = shareAccessService.validateAccess(accessToken, AjReportTypeEnum.EXCEL.getType());
+        return share.getReportCode();
+    }
+
+    /**
+     * 校验访问令牌对应的是一个有效的 Word 报表分享
+     *
+     * @return 分享记录里的报表编码；不使用请求里的任何报表编码
+     */
+    private String validateWordAccess(String accessToken) {
+        AjShareDO share = shareAccessService.validateAccess(accessToken, AjReportTypeEnum.WORD.getType());
         return share.getReportCode();
     }
 
