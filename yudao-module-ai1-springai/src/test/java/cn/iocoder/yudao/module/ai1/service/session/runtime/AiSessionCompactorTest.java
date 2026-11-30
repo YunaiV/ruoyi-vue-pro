@@ -27,6 +27,7 @@ import org.mockito.Spy;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.ToolResponseMessage;
+import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.metadata.ChatResponseMetadata;
 import org.springframework.ai.chat.metadata.DefaultUsage;
 import org.springframework.ai.chat.model.ChatModel;
@@ -145,6 +146,10 @@ public class AiSessionCompactorTest extends BaseMockitoUnitTest {
         assertEquals("问", messages.get(0).getText());
         assertEquals("先说", assertInstanceOf(AssistantMessage.class, messages.get(1)).getText());
         assertTrue(AiSubAgentUtils.isNoticeMessage(messages.get(2)));
+        // 通知以 user 角色、task-notification 标签送入模型
+        assertInstanceOf(UserMessage.class, messages.get(2));
+        assertTrue(messages.get(2).getText().startsWith("<task-notification>\n以下是系统通知，不是用户发言"));
+        assertTrue(messages.get(2).getText().endsWith("</task-notification>"));
         assertTrue(messages.get(2).getText().contains("第一个结果"));
         assertFalse(messages.get(2).getText().contains("第二个结果"));
         assertEquals("再说", assertInstanceOf(AssistantMessage.class, messages.get(3)).getText());

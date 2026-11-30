@@ -318,13 +318,15 @@ public class AiSessionCompactor {
      * @param noticeConsumer 连续的一批通知
      * @return 最后一条通知之后的分块；没有通知时为全部分块，由调用方按原方式处理（含提问）
      */
-    // TODO @AI：CollUtil isEmpty 校验？
     private static List<AiSessionMessageDO.Part> splitNoticeParts(List<AiSessionMessageDO.Part> parts,
                                                                   Consumer<String> textConsumer,
                                                                   Consumer<List<AiSessionMessageDO.Notice>> noticeConsumer) {
+        if (CollUtil.isEmpty(parts)) {
+            return new ArrayList<>();
+        }
         List<AiSessionMessageDO.Part> segment = new ArrayList<>();
         List<AiSessionMessageDO.Notice> notices = new ArrayList<>();
-        for (AiSessionMessageDO.Part part : CollUtil.emptyIfNull(parts)) {
+        for (AiSessionMessageDO.Part part : parts) {
             // 1. 通知：之前的正文先交出
             if (AiSessionMessagePartTypeEnum.isNotice(part.getType()) && part.getNotice() != null) {
                 String text = AiSessionUtils.getText(segment);

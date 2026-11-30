@@ -11,7 +11,7 @@ import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionMessageDO;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageStatusEnum;
 import cn.iocoder.yudao.module.ai1.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
-import cn.iocoder.yudao.module.ai1.service.session.AiSessionSubAgentService;
+import cn.iocoder.yudao.module.ai1.service.session.AiSessionService;
 import cn.iocoder.yudao.module.ai1.service.session.runtime.AiSessionStreamRuntime;
 import cn.iocoder.yudao.module.ai1.tool.AiToolContext;
 import cn.iocoder.yudao.module.ai1.tool.AiToolProvider;
@@ -81,7 +81,7 @@ public class AiSubAgentToolProvider implements AiToolProvider {
     private AiAgentService agentService;
     @Resource
     @Lazy // 延迟加载，避免循环依赖
-    private AiSessionSubAgentService subAgentService;
+    private AiSessionService sessionService;
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private AiSessionStreamRuntime sessionStreamRuntime;
@@ -94,7 +94,7 @@ public class AiSubAgentToolProvider implements AiToolProvider {
                 || context.getDepth() >= aiProperties.getSession().getSubAgent().getMaxDepth()) {
             return Collections.emptyList();
         }
-        // 2. 候选：按配置顺序，只保留启用、对会话用户可用、不是自己的 Agent
+        // 2. 候选：按配置顺序，只保留启用、对会话用户可用的 Agent；可以是自己，嵌套由上面的最大深度限制
         Map<String, AiAgentDO> candidates = buildCandidates(agent, context.getUserId());
         if (candidates.isEmpty()) {
             return Collections.emptyList();
@@ -109,18 +109,18 @@ public class AiSubAgentToolProvider implements AiToolProvider {
     /**
      * 构建候选：键为 Agent 名称，同名时追加「#编号」区分
      */
-    // TODO @AI：方法内注释；
     private Map<String, AiAgentDO> buildCandidates(AiAgentDO agent, Long userId) {
+        // 1. 按配置顺序（去重）取开启、对用户可见的子 Agent
         Map<Long, AiAgentDO> agentMap = new HashMap<>();
         agentService.getAgentList(agent.getSubAgentIds()).forEach(item -> agentMap.put(item.getId(), item));
         List<AiAgentDO> agents = new ArrayList<>();
         for (Long id : new LinkedHashSet<>(agent.getSubAgentIds())) {
             AiAgentDO item = agentMap.get(id);
-            if (item != null && ObjUtil.notEqual(item.getId(), agent.getId())
-                    && CommonStatusEnum.isEnable(item.getStatus()) && agentService.isAgentVisible(item, userId)) {
+            if (item != null && CommonStatusEnum.isEnable(item.getStatus()) && agentService.isAgentVisible(item, userId)) {
                 agents.add(item);
             }
         }
+        // 2. 同名时追加「#编号」区分，键即 subagent_type 的可选值
         Map<String, Long> nameCounts = new HashMap<>();
         agents.forEach(item -> nameCounts.merge(item.getName(), 1L, Long::sum));
         Map<String, AiAgentDO> candidates = new LinkedHashMap<>();
@@ -129,7 +129,9 @@ public class AiSubAgentToolProvider implements AiToolProvider {
         return candidates;
     }
 
-    // TODO @AI：方法注释；
+    /**
+     * 构建工具描述：固定说明 + 每个候选的键与描述
+     */
     private static String buildDescription(Map<String, AiAgentDO> candidates) {
         StringBuilder description = new StringBuilder(DESCRIPTION);
         candidates.forEach((key, agent) -> {
@@ -141,7 +143,9 @@ public class AiSubAgentToolProvider implements AiToolProvider {
         return description.toString();
     }
 
-    // TODO @AI：方法注释；
+    /**
+     * 构建入参的 JSON Schema：description、prompt、subagent_type（限定为候选的键）、run_in_background
+     */
     static String buildInputSchema(Collection<String> keys) {
         Map<String, Object> properties = new LinkedHashMap<>();
         properties.put(PARAM_DESCRIPTION, Map.of("type", "string", "description", "任务的简短描述（3~10 个字），用于展示"));
@@ -223,7 +227,10 @@ public class AiSubAgentToolProvider implements AiToolProvider {
             }
         }
 
-        // TODO @AI：方法注释；
+        /**
+         * 调用子 Agent：复核可用 → 创建子会话并登记到本次 tool 分块 → 后台执行时投递任务、返回启动回执；
+         * 同步执行时在当前工具线程执行，返回子会话的结果
+         */
         private String callAgent(AiAgentDO candidate, String toolCallId, String description, String prompt, boolean background) {
             // 1.1 调用时按会话用户复核子 Agent 仍可用
             AiAgentDO agent;
@@ -233,7 +240,7 @@ public class AiSubAgentToolProvider implements AiToolProvider {
                 throw fail(StrUtil.format("子 Agent「{}」当前不可用", candidate.getName()));
             }
             // 1.2 创建子会话，并写到本次 tool 分块，供下钻、停止
-            AiSessionMessageDO message = subAgentService.createSubAgentSession(context, toolCallId, agent,
+            AiSessionMessageDO message = sessionService.createSubAgentSession(context, toolCallId, agent,
                     description, prompt, background);
             if (context.getPartUpdater() != null) {
                 context.getPartUpdater().updateSubAgent(context.getCurrentPartId().get(), new AiSessionMessageDO.SubAgent()

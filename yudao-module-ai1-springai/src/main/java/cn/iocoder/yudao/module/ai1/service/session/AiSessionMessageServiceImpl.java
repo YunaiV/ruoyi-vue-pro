@@ -33,7 +33,6 @@ import cn.iocoder.yudao.module.ai1.util.AiSessionUtils;
 import cn.iocoder.yudao.module.ai1.util.AiSubAgentUtils;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -76,9 +75,6 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
 
     @Resource
     private AiSessionStreamRuntime sessionStreamRuntime;
-    @Resource
-    @Lazy // 延迟加载，避免循环依赖
-    private AiSessionSubAgentService subAgentService;
 
     // ========== 我的：发送、续传、停止 ==========
 
@@ -113,7 +109,8 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
                 failSubmittedMessage(messageId);
                 throw e;
             }
-            return sessionStreamRuntime.open(messageId, null);
+            // 跟随会话：回复结束后，仍有后台子 Agent、或可能自动续轮时，同一连接继续接收
+            return sessionStreamRuntime.openFollow(session.getId(), messageId, null);
         } catch (ServiceException e) {
             return sessionStreamRuntime.error(e.getMessage());
         } catch (Exception e) {
@@ -212,10 +209,16 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
             if (message == null || !AiSessionMessageRoleEnum.isAssistant(message.getRole())) {
                 throw exception(SESSION_MESSAGE_NOT_EXISTS);
             }
-            sessionService.validateSessionMy(userId, message.getSessionId());
+            AiSessionDO session = sessionService.validateSessionMy(userId, message.getSessionId());
 
-            // 2. 校验通过后，从 lastEventId 之后续传结果流，不重新生成
-            return sessionStreamRuntime.open(messageId, lastEventId);
+            // 2. 校验通过后，从 lastEventId 之后续传结果流，不重新生成。
+            // 子 Agent 会话只读：后台子 Agent 可能仍在排队等待 worker，查看时不把结果流不存在判为任务丢失；
+            // 超时仍无人执行的，由读取上层消息列表时的卡片查询按超时收尾
+            if (session.getParentSessionId() != null) {
+                return sessionStreamRuntime.open(messageId, lastEventId, false);
+            }
+            // 根会话跟随会话：同发送消息。重新进入会话时以最近一条助手消息为起点，它已结束时不重放，直接接着找之后的回复
+            return sessionStreamRuntime.openFollow(session.getId(), messageId, lastEventId);
         } catch (ServiceException e) {
             return sessionStreamRuntime.error(e.getMessage());
         } catch (Exception e) {
@@ -422,7 +425,7 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
     @Override
     public List<AiSessionMessageRespVO> buildSessionMessageRespList(List<AiSessionMessageDO> messages) {
         // 0. 补齐 call_agent 分块中子会话的状态与 Token
-        subAgentService.fillSubAgentList(messages);
+        fillSubAgentList(messages);
         // 1. 批量查询引用的知识库分块与文档
         Set<Long> chunkIds = new HashSet<>();
         messages.forEach(message -> CollUtil.addAll(chunkIds, message.getChunkIds()));
@@ -462,6 +465,47 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
         return convertList(attachmentUrls, url -> new AiSessionMessageRespVO.Attachment()
                 .setName(FileNameUtil.getName(HttpUtils.removeUrlPathQueryAndFragment(url)))
                 .setUrl(url));
+    }
+
+    /**
+     * 补齐 call_agent 分块中子会话的状态与 Token：子会话仍在生成中、但已超时且无人执行时，按中断收尾
+     *
+     * @param messages 消息列表
+     */
+    private void fillSubAgentList(List<AiSessionMessageDO> messages) {
+        // 1. 收集 call_agent 分块中的子会话
+        List<AiSessionMessageDO.SubAgent> subAgents = new ArrayList<>();
+        messages.forEach(message -> CollUtil.emptyIfNull(message.getParts()).forEach(part -> {
+            if (part.getToolCall() != null && part.getToolCall().getSubAgent() != null
+                    && part.getToolCall().getSubAgent().getMessageId() != null) {
+                subAgents.add(part.getToolCall().getSubAgent());
+            }
+        }));
+        if (subAgents.isEmpty()) {
+            return;
+        }
+        // 2. 查询子会话的 assistant 消息：仍在生成中、但已超时且无人执行的，按中断收尾后重新读取
+        Map<Long, AiSessionMessageDO> childMessageMap = convertMap(sessionMessageMapper.selectByIds(
+                convertSet(subAgents, AiSessionMessageDO.SubAgent::getMessageId)), AiSessionMessageDO::getId);
+        for (AiSessionMessageDO message : new ArrayList<>(childMessageMap.values())) {
+            if (!AiSessionMessageStatusEnum.isGenerating(message.getStatus())) {
+                continue;
+            }
+            try {
+                if (sessionStreamRuntime.failStaleMessage(message)) {
+                    childMessageMap.put(message.getId(), sessionMessageMapper.selectById(message.getId()));
+                }
+            } catch (Exception e) {
+                log.warn("[fillSubAgentList][子会话消息({}) 超时收尾失败]", message.getId(), e);
+            }
+        }
+        // 3. 补齐状态与 Token
+        subAgents.forEach(subAgent -> {
+            AiSessionMessageDO childMessage = childMessageMap.get(subAgent.getMessageId());
+            if (childMessage != null) {
+                subAgent.setStatus(childMessage.getStatus()).setTotalTokens(childMessage.getTotalTokens());
+            }
+        });
     }
 
     // ========== 内部：生成 worker 使用 ==========
@@ -541,6 +585,12 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
     }
 
     @Override
+    public AiSessionMessageDO getNextAssistantMessage(Long sessionId, Long id) {
+        return sessionMessageMapper.selectFirstBySessionIdAndRoleAndIdGt(sessionId,
+                AiSessionMessageRoleEnum.ASSISTANT.getRole(), id);
+    }
+
+    @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean updateGeneratingAssistantMessage(AiSessionMessageDO updateObj) {
         // 1. 整份写入分块时：先锁定消息，与读取后台子 Agent 通知串行，合入读取时已落库的通知，避免被缓冲或结果流的分块覆盖
@@ -558,7 +608,7 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
             return false;
         }
         // 写入终态之后：后台子 Agent 的结果回到根会话时，根会话空闲则自动续轮
-        subAgentService.handleAssistantMessageFinished(updateObj.getId());
+        sessionService.handleAssistantMessageFinished(updateObj.getId());
         return true;
     }
 
@@ -569,8 +619,41 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
                 new AiSessionMessageDO().setStatus(AiSessionMessageStatusEnum.FAILED.getStatus())) == 0) {
             return false;
         }
-        subAgentService.handleAssistantMessageFinished(id);
+        sessionService.handleAssistantMessageFinished(id);
         return true;
+    }
+
+    // ========== 内部：子 Agent 使用 ==========
+
+    @Override
+    public Long createSessionMessage(AiSessionMessageDO message) {
+        sessionMessageMapper.insert(message);
+        return message.getId();
+    }
+
+    @Override
+    public List<AiSessionMessageDO> getAssistantMessageListBySessionIds(Collection<Long> sessionIds) {
+        if (CollUtil.isEmpty(sessionIds)) {
+            return Collections.emptyList();
+        }
+        return sessionMessageMapper.selectListBySessionIdsAndRole(sessionIds, AiSessionMessageRoleEnum.ASSISTANT.getRole());
+    }
+
+    @Override
+    public AiSessionMessageDO lockGeneratingAssistantMessage(Long id, Long sessionId) {
+        AiSessionMessageDO message = CollUtil.getFirst(sessionMessageMapper.selectListForUpdate(
+                AiSessionMessageDO::getId, Collections.singletonList(id)));
+        if (message == null || ObjUtil.notEqual(message.getSessionId(), sessionId)
+                || !AiSessionMessageStatusEnum.isGenerating(message.getStatus())) {
+            return null;
+        }
+        return message;
+    }
+
+    @Override
+    public void updateGeneratingAssistantMessageParts(Long id, List<AiSessionMessageDO.Part> parts) {
+        sessionMessageMapper.updateByIdAndStatus(id, AiSessionMessageStatusEnum.GENERATING.getStatus(),
+                new AiSessionMessageDO().setParts(parts));
     }
 
     // ========== 内部：长期记忆归档使用 ==========

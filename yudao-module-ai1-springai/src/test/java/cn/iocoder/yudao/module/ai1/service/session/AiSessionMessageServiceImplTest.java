@@ -80,8 +80,6 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
     @MockitoBean
     private AiSessionStreamRuntime sessionStreamRuntime;
     @MockitoBean
-    private AiSessionSubAgentService subAgentService;
-    @MockitoBean
     private AiKnowledgeChunkService knowledgeChunkService;
     @MockitoBean
     private AiKnowledgeDocumentService knowledgeDocumentService;
@@ -91,7 +89,7 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
 
     @BeforeEach
     public void setUp() {
-        when(sessionStreamRuntime.open(any(), any())).thenReturn(openEmitter);
+        when(sessionStreamRuntime.openFollow(any(), any(), any())).thenReturn(openEmitter);
         when(sessionStreamRuntime.error(anyString())).thenReturn(errorEmitter);
         when(modelService.validateChatModel(any(), any())).thenReturn(new AiModelDO().setId(MODEL_ID).setModel("gpt-4o"));
         when(sessionService.validateSessionMy(any(), any())).thenAnswer(invocation -> new AiSessionDO()
@@ -124,7 +122,9 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
         verify(sessionService).touchSession(SESSION_ID);
         verify(sessionStreamRuntime).submit(eq(assistantMessage.getId()), eq(AGENT_ID), eq(SESSION_ID),
                 eq("你好，介绍一下自己"), isNull());
-        verify(sessionStreamRuntime).open(assistantMessage.getId(), null);
+        // 断言：跟随会话，回复结束后同一连接继续接收子 Agent 结束与新的回复
+        verify(sessionStreamRuntime).openFollow(SESSION_ID, assistantMessage.getId(), null);
+        verify(sessionStreamRuntime, never()).open(any(), any());
     }
 
     @Test
@@ -315,7 +315,26 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
 
         assertSame(openEmitter, sessionMessageService.resumeSessionMessageStream(USER_ID, assistantMessage.getId(), "3"));
         verify(sessionService).validateSessionMy(USER_ID, SESSION_ID);
-        verify(sessionStreamRuntime).open(assistantMessage.getId(), "3");
+        // 根会话跟随：从断点之后续传（检查任务丢失），回复结束后同一连接继续接收
+        verify(sessionStreamRuntime).openFollow(SESSION_ID, assistantMessage.getId(), "3");
+        verify(sessionStreamRuntime, never()).open(any(), any());
+    }
+
+    @Test
+    public void testResumeSessionMessageStream_subAgentSession() {
+        // 子 Agent 会话（只读，例如直接调用续传）：后台子 Agent 可能仍在排队，不判定任务丢失；也不跟随会话
+        Long childSessionId = SESSION_ID + 1;
+        AiSessionMessageDO assistantMessage = new AiSessionMessageDO().setSessionId(childSessionId)
+                .setRole(AiSessionMessageRoleEnum.ASSISTANT.getRole()).setStatus(AiSessionMessageStatusEnum.GENERATING.getStatus());
+        sessionMessageMapper.insert(assistantMessage);
+        when(sessionService.validateSessionMy(USER_ID, childSessionId)).thenReturn(new AiSessionDO().setId(childSessionId)
+                .setParentSessionId(SESSION_ID).setUserId(USER_ID));
+        when(sessionStreamRuntime.open(any(), any(), anyBoolean())).thenReturn(openEmitter);
+
+        assertSame(openEmitter, sessionMessageService.resumeSessionMessageStream(USER_ID, assistantMessage.getId(), null));
+        verify(sessionStreamRuntime).open(assistantMessage.getId(), null, false);
+        verify(sessionStreamRuntime, never()).open(any(), any());
+        verify(sessionStreamRuntime, never()).openFollow(any(), any(), any());
     }
 
     @Test
@@ -452,14 +471,14 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
         AiSessionMessageDO assistant = sessionMessageMapper.selectListBySessionId(SESSION_ID).get(1);
         assertEquals(status, assistant.getStatus());
         assertEquals("worker 已回填", assistant.getParts().get(0).getText());
-        verify(sessionStreamRuntime, never()).open(any(), any());
+        verify(sessionStreamRuntime, never()).openFollow(any(), any(), any());
     }
 
     @Test
     public void testSendSessionMessageStream_openFailedKeepsGenerating() {
         mockSession(AiSessionDO.TITLE_DEFAULT);
         mockAgent(false);
-        when(sessionStreamRuntime.open(any(), any())).thenThrow(new IllegalStateException("SSE 不可用"));
+        when(sessionStreamRuntime.openFollow(any(), any(), any())).thenThrow(new IllegalStateException("SSE 不可用"));
 
         sessionMessageService.sendSessionMessageStream(USER_ID, buildSendReqVO());
 
@@ -483,7 +502,7 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
 
         // 补偿异常不替换原投递业务异常
         verify(sessionStreamRuntime).error(SESSION_NOT_EXISTS.getMsg());
-        verify(sessionStreamRuntime, never()).open(any(), any());
+        verify(sessionStreamRuntime, never()).openFollow(any(), any(), any());
         assertEquals(AiSessionMessageStatusEnum.GENERATING.getStatus(),
                 sessionMessageMapper.selectListBySessionId(SESSION_ID).get(1).getStatus());
     }
@@ -565,7 +584,7 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
         sessionMessageService.resumeSessionMessageStream(USER_ID, message.getId(), null);
 
         verify(sessionStreamRuntime).error(SESSION_NOT_EXISTS.getMsg());
-        verify(sessionStreamRuntime, never()).open(any(), any());
+        verify(sessionStreamRuntime, never()).openFollow(any(), any(), any());
     }
 
     @ParameterizedTest
@@ -577,7 +596,7 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
         if ("validate".equals(stage)) {
             when(sessionService.validateSessionMy(USER_ID, SESSION_ID)).thenThrow(new IllegalStateException("数据库不可用"));
         } else {
-            when(sessionStreamRuntime.open(any(), any())).thenThrow(new IllegalStateException("SSE 不可用"));
+            when(sessionStreamRuntime.openFollow(any(), any(), any())).thenThrow(new IllegalStateException("SSE 不可用"));
         }
 
         assertSame(errorEmitter, sessionMessageService.resumeSessionMessageStream(USER_ID, message.getId(), null));
@@ -724,7 +743,7 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
                 .setStatus(AiSessionMessageStatusEnum.SUCCESS.getStatus())));
         assertEquals(AiSessionMessageStatusEnum.STOPPED.getStatus(), sessionMessageMapper.selectById(assistant.getId()).getStatus());
         // 写入终态之后：检查自动续轮
-        verify(subAgentService).handleAssistantMessageFinished(assistant.getId());
+        verify(sessionService).handleAssistantMessageFinished(assistant.getId());
     }
 
     @Test
@@ -812,6 +831,21 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
                 .setRole(AiSessionMessageRoleEnum.ASSISTANT.getRole()).setStatus(AiSessionMessageStatusEnum.SUCCESS.getStatus()));
 
         assertEquals(List.of(generating.getId()), sessionMessageService.getGeneratingAssistantMessageIdList(SESSION_ID));
+    }
+
+    @Test
+    public void testGetNextAssistantMessage() {
+        AiSessionMessageDO first = insertAssistantMessage(SESSION_ID, AiSessionMessageStatusEnum.SUCCESS.getStatus());
+        insertMessage(SESSION_ID, AiSessionMessageRoleEnum.USER);
+        insertAssistantMessage(SESSION_ID + 1, AiSessionMessageStatusEnum.GENERATING.getStatus());
+        // 已结束的也返回：两次复查之间就结束的自动续轮不漏
+        AiSessionMessageDO second = insertAssistantMessage(SESSION_ID, AiSessionMessageStatusEnum.FAILED.getStatus());
+        AiSessionMessageDO third = insertAssistantMessage(SESSION_ID, AiSessionMessageStatusEnum.GENERATING.getStatus());
+
+        // 按编号取紧接的一条：跳过用户消息、其他会话的消息
+        assertEquals(second.getId(), sessionMessageService.getNextAssistantMessage(SESSION_ID, first.getId()).getId());
+        assertEquals(third.getId(), sessionMessageService.getNextAssistantMessage(SESSION_ID, second.getId()).getId());
+        assertNull(sessionMessageService.getNextAssistantMessage(SESSION_ID, third.getId()));
     }
 
     // ========== 工具方法 ==========

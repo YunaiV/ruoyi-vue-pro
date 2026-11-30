@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.ai1.util;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionMessageDO;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessagePartTypeEnum;
@@ -11,7 +12,6 @@ import org.springframework.ai.chat.messages.UserMessage;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
@@ -25,17 +25,23 @@ public class AiSubAgentUtils {
 
     /**
      * 通知消息的固定说明：通知由系统生成，不是用户发言
+     *
+     * 标签与 ZCode 后台终态通知的 task-notification 一致；以 user 角色送入模型（与 DSH 的完成通知一致），
+     * 对话中途的 system 消息各供应商支持不一。只在送入模型时按通知分块重新渲染，库里不存这段文本
      */
-    // TODO @AI：zcode 是 system reminder 还是 system notice？
-    private static final String NOTICE_PREFIX = "<system-notice>\n以下是系统通知，不是用户发言：此前通过 call_agent 在后台运行的子 Agent 已结束。"
+    private static final String NOTICE_PREFIX = "<task-notification>\n以下是系统通知，不是用户发言：此前通过 call_agent 在后台运行的子 Agent 已结束。"
             + "请结合结果继续当前任务；与当前任务无关时简要告知即可。\n";
-    // TODO @AI：变量注释；
-    private static final String NOTICE_SUFFIX = "\n</system-notice>";
+    /**
+     * 通知消息的结尾，与 {@link #NOTICE_PREFIX} 成对
+     */
+    private static final String NOTICE_SUFFIX = "\n</task-notification>";
     /**
      * 通知分块编号的前缀
      */
     private static final String NOTICE_PART_ID_PREFIX = "notice-";
-    // TODO @AI：变量注释；
+    /**
+     * 通知消息中每个子 Agent 结果的格式：子 Agent 名称、子会话编号、结束状态、任务、结果
+     */
     private static final String NOTICE_ITEM_FORMAT = "\n<task agent=\"{}\" session=\"{}\" status=\"{}\">\n任务：{}\n结果：\n{}\n</task>";
 
     /**
@@ -51,23 +57,6 @@ public class AiSubAgentUtils {
             return "（子 Agent 没有返回正文）";
         }
         return AiSessionUtils.truncate(text, maxLength);
-    }
-
-    /**
-     * 获得结束状态的说明
-     *
-     * @param status 子会话 assistant 消息的状态
-     * @return 说明：完成、失败、已停止
-     */
-    // TODO @AI：是不是 AiSessionMessageStatusEnum 里面就翻译掉呀？
-    public static String getStatusName(Integer status) {
-        if (AiSessionMessageStatusEnum.SUCCESS.getStatus().equals(status)) {
-            return "完成";
-        }
-        if (AiSessionMessageStatusEnum.STOPPED.getStatus().equals(status)) {
-            return "已停止";
-        }
-        return "失败";
     }
 
     /**
@@ -102,9 +91,9 @@ public class AiSubAgentUtils {
      * @param parts      本次写入的分块
      * @return 合并后的分块
      */
-    // TODO @AI：方法内注释；
     public static List<AiSessionMessageDO.Part> mergeNoticeParts(List<AiSessionMessageDO.Part> savedParts,
                                                                  List<AiSessionMessageDO.Part> parts) {
+        // 1. 数据库中的通知都已在本次分块中：原样返回
         List<AiSessionMessageDO.Part> merged = new ArrayList<>(CollUtil.emptyIfNull(parts));
         Set<String> partIds = convertSet(merged, AiSessionMessageDO.Part::getId);
         List<AiSessionMessageDO.Part> savedNotices = convertList(CollUtil.emptyIfNull(savedParts), part -> part,
@@ -112,7 +101,7 @@ public class AiSubAgentUtils {
         if (CollUtil.allMatch(savedNotices, part -> partIds.contains(part.getId()))) {
             return parts;
         }
-        // 从后往前补：每个缺少的通知插到它之后第一个已有通知之前，没有时接在末尾
+        // 2. 从后往前补：每个缺少的通知插到它之后第一个已有通知之前，没有时接在末尾
         int insertIndex = merged.size();
         for (int i = savedNotices.size() - 1; i >= 0; i--) {
             AiSessionMessageDO.Part notice = savedNotices.get(i);
@@ -125,7 +114,13 @@ public class AiSubAgentUtils {
         return merged;
     }
 
-    // TODO @AI：方法注释；
+    /**
+     * 获得分块在列表中的下标
+     *
+     * @param parts  分块列表
+     * @param partId 分块编号
+     * @return 下标；不存在时为列表长度，即接在末尾
+     */
     private static int indexOf(List<AiSessionMessageDO.Part> parts, String partId) {
         for (int i = 0; i < parts.size(); i++) {
             if (partId.equals(parts.get(i).getId())) {
@@ -145,11 +140,23 @@ public class AiSubAgentUtils {
         if (CollUtil.isEmpty(notices)) {
             return null;
         }
-        // TODO @AI：CoolectioNuTILS 啥，可以简化下这个么？
-        return notices.stream().map(notice -> StrUtil.format(NOTICE_ITEM_FORMAT, notice.getAgentName(),
-                        notice.getSessionId(), getStatusName(notice.getStatus()), StrUtil.nullToEmpty(notice.getDescription()),
-                        StrUtil.nullToEmpty(notice.getText())))
-                .collect(Collectors.joining("", NOTICE_PREFIX, NOTICE_SUFFIX));
+        List<String> items = convertList(notices, AiSubAgentUtils::buildNoticeItemText);
+        return NOTICE_PREFIX + String.join("", items) + NOTICE_SUFFIX;
+    }
+
+    /**
+     * 组装单个子 Agent 结果的通知文本
+     *
+     * @param notice 通知
+     * @return 通知文本
+     */
+    private static String buildNoticeItemText(AiSessionMessageDO.Notice notice) {
+        // 结束状态按枚举的名称（完成、失败、已停止）；未知时按失败
+        AiSessionMessageStatusEnum status = ObjUtil.defaultIfNull(AiSessionMessageStatusEnum.valueOf(notice.getStatus()),
+                AiSessionMessageStatusEnum.FAILED);
+        // 任务、结果为空时输出空串：StrUtil.format 会把 null 输出为 "null"
+        return StrUtil.format(NOTICE_ITEM_FORMAT, notice.getAgentName(), notice.getSessionId(), status.getName(),
+                StrUtil.nullToEmpty(notice.getDescription()), StrUtil.nullToEmpty(notice.getText()));
     }
 
     /**

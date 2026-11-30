@@ -23,7 +23,7 @@ import cn.iocoder.yudao.module.ai1.service.requestlog.AiRequestLogService;
 import cn.iocoder.yudao.module.ai1.service.requestlog.dto.AiRequestLogCreateReqDTO;
 import cn.iocoder.yudao.module.ai1.service.session.AiSessionMessageService;
 import cn.iocoder.yudao.module.ai1.service.session.AiSessionService;
-import cn.iocoder.yudao.module.ai1.service.session.AiSessionSubAgentService;
+import cn.iocoder.yudao.module.ai1.service.session.bo.AiSessionSubAgentChainBO;
 import cn.iocoder.yudao.module.ai1.tool.AiToolContext;
 import cn.iocoder.yudao.module.ai1.tool.AiToolProvider;
 import cn.iocoder.yudao.module.ai1.tool.ask.AiAskQuestionToolProvider;
@@ -81,9 +81,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CancellationException;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SESSION_MESSAGE_COMPACTING;
@@ -141,7 +143,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
     @Mock
     private ChatModel chatModel;
     @Mock
-    private AiSessionSubAgentService subAgentService;
+    private AiSessionEventManager sessionEventManager;
 
     private AiSessionCompactor sessionCompactor;
 
@@ -169,8 +171,8 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         // 回填默认成功：消息仍在生成中
         lenient().when(sessionMessageService.updateGeneratingAssistantMessage(any())).thenReturn(true);
         // 默认是顶层会话，没有待注入的子 Agent 通知
-        lenient().when(subAgentService.getChain(any())).thenReturn(new AiSessionSubAgentService.Chain(0, SESSION_ID));
-        lenient().when(subAgentService.consumeNotices(any(), any())).thenReturn(Collections.emptyList());
+        lenient().when(sessionService.getSubAgentChain(any())).thenReturn(new AiSessionSubAgentChainBO().setDepth(0).setRootSessionId(SESSION_ID));
+        lenient().when(sessionService.consumeSubAgentNoticeList(any(), any())).thenReturn(Collections.emptyList());
         // 上下文压缩使用真实组件，依赖与运行时共用同一组 mock
         sessionCompactor = new AiSessionCompactor();
         ReflectionTestUtils.setField(sessionCompactor, "aiProperties", aiProperties);
@@ -188,7 +190,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         // mock 连接断开
         doThrow(new IOException("client disconnected")).when(emitter).send(any(SseEmitter.SseEventBuilder.class));
 
-        Boolean shouldComplete = ReflectionTestUtils.invokeMethod(runtime, "streamResult", emitter, MESSAGE_ID, null, TENANT_ID);
+        Boolean shouldComplete = ReflectionTestUtils.invokeMethod(runtime, "streamResult", emitter, MESSAGE_ID, null, TENANT_ID, true);
 
         assertEquals(Boolean.FALSE, shouldComplete);
         verifyNoInteractions(resultStream);
@@ -201,7 +203,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         when(resultStream.read(any(StreamReadArgs.class)))
                 .thenReturn(Map.of(RECORD_ID, Map.of("type", "done", "data", "")));
 
-        Boolean shouldComplete = ReflectionTestUtils.invokeMethod(runtime, "streamResult", emitter, MESSAGE_ID, null, TENANT_ID);
+        Boolean shouldComplete = ReflectionTestUtils.invokeMethod(runtime, "streamResult", emitter, MESSAGE_ID, null, TENANT_ID, true);
 
         assertEquals(Boolean.TRUE, shouldComplete);
     }
@@ -214,7 +216,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
                 .thenReturn(Map.of(new StreamMessageId(5, 1), Map.of("type", "done", "data", "")));
 
         // 携带 lastEventId：从断点之后读取，不重新生成
-        Boolean shouldComplete = ReflectionTestUtils.invokeMethod(runtime, "streamResult", emitter, MESSAGE_ID, "5-0", TENANT_ID);
+        Boolean shouldComplete = ReflectionTestUtils.invokeMethod(runtime, "streamResult", emitter, MESSAGE_ID, "5-0", TENANT_ID, true);
 
         assertEquals(Boolean.TRUE, shouldComplete);
         verify(resultStream, times(1)).read(any(StreamReadArgs.class));
@@ -256,6 +258,261 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         assertFalse(runtime.failUnclaimedMessage(MESSAGE_ID));
         verify(sessionMessageService, never()).failGeneratingAssistantMessage(any());
         verify(taskLock).unlock();
+    }
+
+    @Test
+    public void testStreamResult_lostCheck() {
+        // 连接很快临近超时、结果流始终不存在
+        aiProperties.getSession().getStream().setTimeoutMs(50L);
+        when(taskLock.isHeldByCurrentThread()).thenReturn(true);
+        when(sessionMessageService.failGeneratingAssistantMessage(MESSAGE_ID)).thenReturn(true);
+
+        // 查看子 Agent 会话（不检查丢失）：可能仍在排队等待 worker，只按超时结束连接，不改动消息
+        ReflectionTestUtils.invokeMethod(runtime, "streamResult", mock(SseEmitter.class), MESSAGE_ID, null, TENANT_ID, false);
+        verify(resultStream, never()).isExists();
+        verify(sessionMessageService, never()).failGeneratingAssistantMessage(any());
+
+        // 根会话（检查丢失）：判定任务丢失，回写失败
+        ReflectionTestUtils.invokeMethod(runtime, "streamResult", mock(SseEmitter.class), MESSAGE_ID, null, TENANT_ID, true);
+        verify(sessionMessageService).failGeneratingAssistantMessage(MESSAGE_ID);
+    }
+
+    // ========== 跟随会话 ==========
+
+    @Test
+    public void testOpenFollow_waitThenNewReply() throws Exception {
+        Long wakeMessageId = MESSAGE_ID + 1;
+        RStream<String, String> wakeStream = mockResultStream(wakeMessageId);
+        AtomicReference<Runnable> trigger = mockFollowRuntime();
+        // 本轮回复之后先没有回复；之后出现自动续轮，它之后不再有
+        when(sessionMessageService.getNextAssistantMessage(SESSION_ID, MESSAGE_ID))
+                .thenReturn(null, buildAssistantMessage(wakeMessageId, AiSessionMessageStatusEnum.GENERATING));
+        // 本轮结束时仍有后台子 Agent；续轮结束后没有
+        when(sessionService.hasPendingSubAgent(SESSION_ID)).thenReturn(true, false);
+        when(resultStream.read(any(StreamReadArgs.class))).thenReturn(Map.of(RECORD_ID, Map.of("type", "done", "data", "")));
+        when(wakeStream.read(any(StreamReadArgs.class))).thenReturn(Map.of(RECORD_ID, Map.of("type", "done", "data", "")));
+
+        try (var mocked = mockConstruction(SseEmitter.class)) {
+            // 调用：发送消息并跟随；断言：本轮转发到终态后不关闭，等待触发
+            runtime.openFollow(SESSION_ID, MESSAGE_ID, null);
+            SseEmitter emitter = mocked.constructed().get(0);
+            verify(sessionEventManager).addSubscriber(eq(SESSION_ID), same(emitter), any());
+            verify(emitter).send(sseEvent("stream", "\"" + MESSAGE_ID + "\""));
+            verify(emitter).send(sseEvent("done", null));
+            verify(emitter, never()).complete();
+
+            // 调用：子 Agent 结束、续轮已创建后触发；断言：同一连接下发新的消息编号与续轮的正文，没有后续后下发 idle 并关闭
+            trigger.get().run();
+            InOrder inOrder = inOrder(emitter);
+            inOrder.verify(emitter).send(sseEvent("stream", "\"" + wakeMessageId + "\""));
+            inOrder.verify(emitter).send(sseEvent("done", null));
+            inOrder.verify(emitter).send(sseEvent("idle", null));
+            inOrder.verify(emitter).complete();
+        }
+    }
+
+    @Test
+    public void testOpenFollow_fastWakeFinishedBeforeCheck() throws Exception {
+        Long wakeMessageId = MESSAGE_ID + 1;
+        RStream<String, String> wakeStream = mockResultStream(wakeMessageId);
+        mockFollowRuntime();
+        // 本轮之后第一次读取没有回复；随后自动续轮创建、读取了最后一条通知并很快结束，判断等待时已不再等待
+        when(sessionMessageService.getNextAssistantMessage(SESSION_ID, MESSAGE_ID))
+                .thenReturn(null, buildAssistantMessage(wakeMessageId, AiSessionMessageStatusEnum.SUCCESS));
+        when(sessionService.hasPendingSubAgent(SESSION_ID)).thenReturn(false);
+        when(resultStream.read(any(StreamReadArgs.class))).thenReturn(Map.of(RECORD_ID, Map.of("type", "done", "data", "")));
+        when(wakeStream.isExists()).thenReturn(true);
+        when(wakeStream.read(any(StreamReadArgs.class))).thenReturn(Map.of(RECORD_ID, Map.of("type", "done", "data", "")));
+
+        try (var mocked = mockConstruction(SseEmitter.class)) {
+            runtime.openFollow(SESSION_ID, MESSAGE_ID, null);
+            SseEmitter emitter = mocked.constructed().get(0);
+
+            // 断言：关闭前再找一次，已结束的续轮照常从头转发，不发 idle 漏掉它
+            InOrder inOrder = inOrder(emitter);
+            inOrder.verify(emitter).send(sseEvent("stream", "\"" + MESSAGE_ID + "\""));
+            inOrder.verify(emitter).send(sseEvent("done", null));
+            inOrder.verify(emitter).send(sseEvent("stream", "\"" + wakeMessageId + "\""));
+            inOrder.verify(emitter).send(sseEvent("done", null));
+            inOrder.verify(emitter).send(sseEvent("idle", null));
+            inOrder.verify(emitter).complete();
+            verify(wakeStream).read(any(StreamReadArgs.class));
+        }
+    }
+
+    @Test
+    public void testOpenFollow_skipFinishedWithoutStream() throws Exception {
+        Long failedMessageId = MESSAGE_ID + 1;
+        RStream<String, String> failedStream = mockResultStream(failedMessageId);
+        mockFollowRuntime();
+        // 起点（重新进入会话时最近一条助手消息）已结束、结果流已过期；之后一条投递失败，结果流也不存在
+        when(sessionMessageService.getSessionMessage(MESSAGE_ID))
+                .thenReturn(buildAssistantMessage(MESSAGE_ID, AiSessionMessageStatusEnum.SUCCESS));
+        when(sessionMessageService.getNextAssistantMessage(SESSION_ID, MESSAGE_ID))
+                .thenReturn(buildAssistantMessage(failedMessageId, AiSessionMessageStatusEnum.FAILED));
+        when(sessionService.hasPendingSubAgent(SESSION_ID)).thenReturn(false);
+
+        try (var mocked = mockConstruction(SseEmitter.class)) {
+            runtime.openFollow(SESSION_ID, MESSAGE_ID, null);
+            SseEmitter emitter = mocked.constructed().get(0);
+
+            // 断言：不转发正文、不卡在读取不存在的结果流上；逐条下发 stream 与库里终态的 done，前端据此结束并回读；没有后续后下发 idle
+            InOrder inOrder = inOrder(emitter);
+            inOrder.verify(emitter).send(sseEvent("stream", "\"" + MESSAGE_ID + "\""));
+            inOrder.verify(emitter).send(sseEvent("done", "{\"status\":" + AiSessionMessageStatusEnum.SUCCESS.getStatus() + "}"));
+            inOrder.verify(emitter).send(sseEvent("stream", "\"" + failedMessageId + "\""));
+            inOrder.verify(emitter).send(sseEvent("done", "{\"status\":" + AiSessionMessageStatusEnum.FAILED.getStatus() + "}"));
+            inOrder.verify(emitter).send(sseEvent("idle", null));
+            inOrder.verify(emitter).complete();
+            verify(resultStream, never()).read(any(StreamReadArgs.class));
+            verify(failedStream, never()).read(any(StreamReadArgs.class));
+            verify(sessionMessageService, times(2)).getNextAssistantMessage(SESSION_ID, failedMessageId);
+        }
+    }
+
+    @Test
+    public void testOpenFollow_terminalCursorThenNextReply() throws Exception {
+        Long wakeMessageId = MESSAGE_ID + 1;
+        RStream<String, String> wakeStream = mockResultStream(wakeMessageId);
+        mockFollowRuntime();
+        // 起点已结束、结果流仍在，续传位置正是已收到的 done（终帧）；之后的续轮已在库里
+        when(sessionMessageService.getSessionMessage(MESSAGE_ID))
+                .thenReturn(buildAssistantMessage(MESSAGE_ID, AiSessionMessageStatusEnum.SUCCESS));
+        when(resultStream.rangeReversed(any(StreamRangeArgs.class)))
+                .thenReturn(Map.of(new StreamMessageId(3, 0), Map.of("type", "done", "data", "")));
+        when(sessionMessageService.getNextAssistantMessage(SESSION_ID, MESSAGE_ID))
+                .thenReturn(buildAssistantMessage(wakeMessageId, AiSessionMessageStatusEnum.GENERATING));
+        when(wakeStream.read(any(StreamReadArgs.class))).thenReturn(Map.of(RECORD_ID, Map.of("type", "done", "data", "")));
+        when(sessionService.hasPendingSubAgent(SESSION_ID)).thenReturn(false);
+
+        try (var mocked = mockConstruction(SseEmitter.class)) {
+            runtime.openFollow(SESSION_ID, MESSAGE_ID, "3-0");
+            SseEmitter emitter = mocked.constructed().get(0);
+
+            // 断言：不再阻塞读取终帧之后的条目（直到超时），直接转发之后的续轮
+            verify(resultStream, never()).read(any(StreamReadArgs.class));
+            verify(emitter, never()).send(sseEvent("stream", "\"" + MESSAGE_ID + "\""));
+            InOrder inOrder = inOrder(emitter);
+            inOrder.verify(emitter).send(sseEvent("stream", "\"" + wakeMessageId + "\""));
+            inOrder.verify(emitter).send(sseEvent("done", null));
+            inOrder.verify(emitter).send(sseEvent("idle", null));
+            inOrder.verify(emitter).complete();
+        }
+    }
+
+    @Test
+    public void testOpenFollow_triggeredWhileChecking() throws Exception {
+        AtomicReference<Runnable> trigger = mockFollowRuntime();
+        when(sessionMessageService.getSessionMessage(MESSAGE_ID))
+                .thenReturn(buildAssistantMessage(MESSAGE_ID, AiSessionMessageStatusEnum.SUCCESS));
+        // 复查期间被触发（例如最后一个子 Agent 正好结束）：这次判断仍要等待，但触发不能丢，结束后再复查一次
+        AtomicInteger checks = new AtomicInteger();
+        when(sessionService.hasPendingSubAgent(SESSION_ID)).thenAnswer(invocation -> {
+            if (checks.incrementAndGet() == 1) {
+                trigger.get().run();
+                return true;
+            }
+            return false;
+        });
+
+        try (var mocked = mockConstruction(SseEmitter.class)) {
+            runtime.openFollow(SESSION_ID, MESSAGE_ID, null);
+            SseEmitter emitter = mocked.constructed().get(0);
+
+            // 断言：复查两次后下发 idle 并关闭；复查期间的触发没有另起转发
+            InOrder inOrder = inOrder(emitter);
+            inOrder.verify(emitter).send(sseEvent("idle", null));
+            inOrder.verify(emitter).complete();
+            assertEquals(2, checks.get());
+            // 起点已结束、结果流不存在：只下发一次 stream 与 done，不转发正文
+            verify(emitter, times(1)).send(sseEvent("stream", null));
+            verify(resultStream, never()).read(any(StreamReadArgs.class));
+        }
+    }
+
+    @Test
+    public void testOpenFollow_notTerminalCompletes() throws Exception {
+        mockFollowRuntime();
+        // 单连接超过最长时长仍未到终态：结束连接，由前端续传；不下发 idle，也不再复查
+        aiProperties.getSession().getStream().setTimeoutMs(50L);
+        when(resultStream.read(any(StreamReadArgs.class))).thenReturn(Collections.emptyMap());
+        when(resultStream.isExists()).thenReturn(true);
+
+        try (var mocked = mockConstruction(SseEmitter.class)) {
+            runtime.openFollow(SESSION_ID, MESSAGE_ID, "5-0");
+            SseEmitter emitter = mocked.constructed().get(0);
+
+            verify(emitter).complete();
+            verify(emitter, never()).send(sseEvent("idle", null));
+            verify(sessionService, never()).hasPendingSubAgent(any());
+            verify(sessionMessageService, never()).getNextAssistantMessage(any(), any());
+        }
+    }
+
+    @Test
+    public void testOpenFollow_cancelled() throws Exception {
+        AtomicReference<Runnable> trigger = mockFollowRuntime();
+        when(sessionMessageService.getSessionMessage(MESSAGE_ID))
+                .thenReturn(buildAssistantMessage(MESSAGE_ID, AiSessionMessageStatusEnum.SUCCESS));
+        when(sessionService.hasPendingSubAgent(SESSION_ID)).thenReturn(true);
+
+        try (var mocked = mockConstruction(SseEmitter.class)) {
+            runtime.openFollow(SESSION_ID, MESSAGE_ID, null);
+            SseEmitter emitter = mocked.constructed().get(0);
+            // 调用：客户端断开（连接结束回调只注册一次）
+            ArgumentCaptor<Runnable> completion = ArgumentCaptor.forClass(Runnable.class);
+            verify(emitter, times(1)).onCompletion(completion.capture());
+            completion.getValue().run();
+
+            // 断言：移除登记；之后的触发不再复查
+            verify(sessionEventManager).removeSubscriber(SESSION_ID, emitter);
+            trigger.get().run();
+            verify(sessionService, times(1)).hasPendingSubAgent(SESSION_ID);
+            verify(emitter, never()).complete();
+        }
+    }
+
+    private static AiSessionMessageDO buildAssistantMessage(Long id, AiSessionMessageStatusEnum status) {
+        return new AiSessionMessageDO().setId(id).setSessionId(SESSION_ID)
+                .setRole(AiSessionMessageRoleEnum.ASSISTANT.getRole()).setStatus(status.getStatus());
+    }
+
+    /**
+     * 跟随会话：转发线程改为同步执行，并记下登记的复查
+     */
+    private AtomicReference<Runnable> mockFollowRuntime() {
+        ExecutorService executor = mock(ExecutorService.class);
+        doAnswer(invocation -> {
+            ((Runnable) invocation.getArgument(0)).run();
+            return null;
+        }).when(executor).execute(any());
+        ReflectionTestUtils.setField(runtime, "sseExecutor", executor);
+        AtomicReference<Runnable> trigger = new AtomicReference<>();
+        doAnswer(invocation -> {
+            trigger.set(invocation.getArgument(2));
+            return null;
+        }).when(sessionEventManager).addSubscriber(eq(SESSION_ID), any(), any());
+        return trigger;
+    }
+
+    @SuppressWarnings("unchecked")
+    private RStream<String, String> mockResultStream(Long messageId) {
+        RStream<String, String> stream = mock(RStream.class);
+        doReturn(stream).when(redissonClient).getStream(eq("ai1:session:result:" + messageId), any(Codec.class));
+        return stream;
+    }
+
+    /**
+     * 匹配 SSE 事件：按事件名，data 不为空时同时匹配 data
+     */
+    private static SseEmitter.SseEventBuilder sseEvent(String name, String data) {
+        return argThat(builder -> {
+            if (builder == null) {
+                return false;
+            }
+            String text = builder.build().stream().map(item -> String.valueOf(item.getData())).collect(Collectors.joining());
+            return text.contains("event:" + name + "\n") && (data == null || text.contains("data:" + data + "\n"));
+        });
     }
 
     @Test
@@ -1356,7 +1613,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         verifyNoInteractions(chatModel);
         verify(resultStream, never()).add(any());
         verify(sessionMessageService, never()).updateGeneratingAssistantMessage(any());
-        verify(subAgentService).wakeAfterMessageFinished(MESSAGE_ID);
+        verify(sessionService).wakeAfterMessageFinished(MESSAGE_ID);
         verify(taskStream).ack("ai1-session-workers", RECORD_ID);
         verify(taskLock).unlock();
     }
@@ -1365,7 +1622,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
     public void testHandleTask_wakeFailedKeepsPending() {
         // 生成完成，确认前的续轮检查失败：done 已下发，任务保留 pending，由接管重试续轮检查
         mockGenerate(new AiAgentDO().setId(AGENT_ID).setName("客服").setProviderId(1L).setModelId(2L), "您好");
-        doThrow(new IllegalStateException("Redis 不可用")).when(subAgentService).wakeAfterMessageFinished(MESSAGE_ID);
+        doThrow(new IllegalStateException("Redis 不可用")).when(sessionService).wakeAfterMessageFinished(MESSAGE_ID);
 
         runtime.handleTask(RECORD_ID, buildTaskFields());
 

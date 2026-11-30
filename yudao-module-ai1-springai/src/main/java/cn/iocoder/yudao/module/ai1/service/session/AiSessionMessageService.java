@@ -36,6 +36,10 @@ public interface AiSessionMessageService {
     /**
      * 断线续传（SSE 流式）：校验消息 → 会话 → 用户归属后，从结果流 lastEventId 之后继续转发，不重新生成
      *
+     * 根会话的消息：同发送消息，结束后仍有后台子 Agent、或可能自动续轮时不关闭，同一连接继续接收之后的新回复，
+     * 见 {@link cn.iocoder.yudao.module.ai1.service.session.runtime.AiSessionStreamRuntime#openFollow}；
+     * 重新进入有后台子 Agent 的会话时，前端传最近一条助手消息。子 Agent 会话不跟随
+     *
      * @param userId      用户编号
      * @param messageId   助手消息编号，即结果流标识
      * @param lastEventId 已收到的最后一个事件编号，可为空
@@ -170,6 +174,16 @@ public interface AiSessionMessageService {
     List<Long> getGeneratingAssistantMessageIdList(Long sessionId);
 
     /**
+     * 获得会话中编号在 id 之后的第一条助手消息，不限状态：跟随会话的连接按它逐条转发新的回复，
+     * 已结束的也不漏（例如在两次复查之间就结束的自动续轮）
+     *
+     * @param sessionId 会话编号
+     * @param id        上一条已转发的助手消息编号
+     * @return 助手消息；没有时返回 null
+     */
+    AiSessionMessageDO getNextAssistantMessage(Long sessionId, Long id);
+
+    /**
      * 回填仍在生成中的助手消息；已有终态（成功、失败、已停止）时不改动，避免覆盖其他执行方已写入的结果
      *
      * @param updateObj 更新对象
@@ -184,6 +198,41 @@ public interface AiSessionMessageService {
      * @return 是否标记成功
      */
     boolean failGeneratingAssistantMessage(Long id);
+
+    // ========== 内部：子 Agent 使用 ==========
+
+    /**
+     * 创建消息：子会话的提问与 assistant 占位、自动续轮的 assistant 占位
+     *
+     * @param message 消息
+     * @return 编号
+     */
+    Long createSessionMessage(AiSessionMessageDO message);
+
+    /**
+     * 获得多个会话的助手消息列表
+     *
+     * @param sessionIds 会话编号集合
+     * @return 助手消息列表
+     */
+    List<AiSessionMessageDO> getAssistantMessageListBySessionIds(Collection<Long> sessionIds);
+
+    /**
+     * 锁定会话中仍在生成中的助手消息，持有到事务提交：锁定读取，读到最新提交的数据
+     *
+     * @param id        助手消息编号
+     * @param sessionId 会话编号
+     * @return 助手消息；不存在、不属于该会话、已不在生成中时返回 null
+     */
+    AiSessionMessageDO lockGeneratingAssistantMessage(Long id, Long sessionId);
+
+    /**
+     * 修改仍在生成中的助手消息的分块，不做其他处理：已有终态时不改动
+     *
+     * @param id    助手消息编号
+     * @param parts 分块
+     */
+    void updateGeneratingAssistantMessageParts(Long id, List<AiSessionMessageDO.Part> parts);
 
     // ========== 内部：长期记忆归档使用 ==========
 

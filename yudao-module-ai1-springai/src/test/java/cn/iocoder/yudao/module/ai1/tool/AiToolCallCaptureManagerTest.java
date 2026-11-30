@@ -29,7 +29,7 @@ public class AiToolCallCaptureManagerTest {
 
     @Test
     public void testExecuteToolCalls_appendNotice() {
-        UserMessage notice = new UserMessage("<system-notice>结果</system-notice>");
+        UserMessage notice = new UserMessage("<task-notification>结果</task-notification>");
         AiToolContext.NoticeSource noticeSource = mock(AiToolContext.NoticeSource.class);
         when(noticeSource.poll()).thenReturn(notice);
         AiToolCallCaptureManager manager = new AiToolCallCaptureManager(mockDelegate(),

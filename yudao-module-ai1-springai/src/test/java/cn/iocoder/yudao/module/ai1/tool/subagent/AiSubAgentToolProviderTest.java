@@ -7,7 +7,7 @@ import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionMessageDO;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageStatusEnum;
 import cn.iocoder.yudao.module.ai1.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
-import cn.iocoder.yudao.module.ai1.service.session.AiSessionSubAgentService;
+import cn.iocoder.yudao.module.ai1.service.session.AiSessionService;
 import cn.iocoder.yudao.module.ai1.service.session.runtime.AiSessionStreamRuntime;
 import cn.iocoder.yudao.module.ai1.tool.AiToolContext;
 import cn.iocoder.yudao.module.ai1.util.AiSessionUtils;
@@ -51,7 +51,7 @@ public class AiSubAgentToolProviderTest {
     @Mock
     private AiAgentService agentService;
     @Mock
-    private AiSessionSubAgentService subAgentService;
+    private AiSessionService sessionService;
     @Mock
     private AiSessionStreamRuntime sessionStreamRuntime;
 
@@ -69,8 +69,23 @@ public class AiSubAgentToolProviderTest {
     }
 
     @Test
+    public void testGetToolCallbacks_selfDepthLimited() {
+        // 委派自己：未达最大深度时提供，候选是自己
+        int maxDepth = aiProperties.getSession().getSubAgent().getMaxDepth();
+        AiAgentDO self = buildParentAgent(1L);
+        when(agentService.getAgentList(self.getSubAgentIds())).thenReturn(List.of(buildAgent(1L, "自己")));
+        when(agentService.isAgentVisible(any(), eq(USER_ID))).thenReturn(true);
+        List<ToolCallback> callbacks = provider.getToolCallbacks(buildContext(self, maxDepth - 1));
+        assertEquals(1, callbacks.size());
+        assertTrue(callbacks.get(0).getToolDefinition().description().contains("- 自己"));
+
+        // 已达最大深度：不再提供，自己委派自己的链路到此为止
+        assertTrue(provider.getToolCallbacks(buildContext(self, maxDepth)).isEmpty());
+    }
+
+    @Test
     public void testGetToolCallbacks_candidates() {
-        // 候选：按配置顺序，排除自己、停用、对会话用户不可见的；同名追加编号
+        // 候选：按配置顺序，可以是自己；排除停用、对会话用户不可见的；同名追加编号
         AiAgentDO parent = buildParentAgent(1L, 5L, 2L, 3L, 4L, 6L);
         AiAgentDO writer = buildAgent(5L, "写作");
         AiAgentDO researcher = buildAgent(2L, "调研");
@@ -91,7 +106,7 @@ public class AiSubAgentToolProviderTest {
         JsonNode schema = JsonUtils.parseTree(callbacks.get(0).getToolDefinition().inputSchema());
         List<String> keys = new ArrayList<>();
         schema.at("/properties/subagent_type/enum").forEach(item -> keys.add(item.asText()));
-        assertEquals(List.of("写作", "调研#2", "调研#6"), keys);
+        assertEquals(List.of("自己", "写作", "调研#2", "调研#6"), keys);
         assertFalse(schema.get("additionalProperties").asBoolean());
         assertTrue(callbacks.get(0).getToolDefinition().description().contains("- 调研#2"));
     }
@@ -180,7 +195,7 @@ public class AiSubAgentToolProviderTest {
         // 调用时已不可用：返回错误，不创建子会话
         when(agentService.validateAgentUsable(2L, USER_ID)).thenThrow(new IllegalStateException("已停用"));
         assertThrows(ToolExecutionException.class, () -> callback.call(buildArguments(false)));
-        verifyNoInteractions(subAgentService);
+        verifyNoInteractions(sessionService);
     }
 
     // ========== 工具方法 ==========
@@ -196,7 +211,7 @@ public class AiSubAgentToolProviderTest {
         AiAgentDO agent = buildAgent(2L, "调研");
         lenient().when(agentService.validateAgentUsable(2L, USER_ID)).thenReturn(agent);
         AiSessionMessageDO child = new AiSessionMessageDO().setId(2000L).setSessionId(20L);
-        lenient().when(subAgentService.createSubAgentSession(same(context), toolCallId != null ? eq(toolCallId) : any(),
+        lenient().when(sessionService.createSubAgentSession(same(context), toolCallId != null ? eq(toolCallId) : any(),
                 same(agent), eq("调研"), eq("调研 A 与 B"), eq(background))).thenReturn(child);
         return child;
     }

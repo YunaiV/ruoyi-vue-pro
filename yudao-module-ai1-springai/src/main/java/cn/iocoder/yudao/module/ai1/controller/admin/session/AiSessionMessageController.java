@@ -51,13 +51,16 @@ public class AiSessionMessageController {
 
     @PostMapping(value = "/send-stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @Operation(summary = "发送消息（流式）", description = "SSE 事件：stream（助手消息编号）、delta、part、refs、compaction（上下文压缩 started / finished）、usage、ping、done、error；"
-            + "事件 data 均为 JSON 字符串，事件 id 为结果流条目编号，可用于续传")
+            + "事件 data 均为 JSON 字符串，事件 id 为结果流条目编号，可用于续传。"
+            + "回复结束后不一定关闭：仍有后台子 Agent、或可能自动续轮时，继续下发 subagent_done（子 Agent 结束）与之后的新回复"
+            + "（stream 带新的助手消息编号，之后同上）；都没有时下发 idle 后关闭")
     public SseEmitter sendSessionMessageStream(@Valid @RequestBody AiSessionMessageSendReqVO sendReqVO) {
         return sessionMessageService.sendSessionMessageStream(getLoginUserId(), sendReqVO);
     }
 
     @PostMapping(value = "/resume-stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    @Operation(summary = "断线续传（流式）", description = "从结果流 lastEventId 之后继续转发，不重新生成；事件格式同发送消息")
+    @Operation(summary = "断线续传（流式）", description = "从结果流 lastEventId 之后继续转发，不重新生成；事件格式同发送消息。"
+            + "根会话的消息结束后同发送消息，同一连接继续接收之后的新回复；也用于重新进入有后台子 Agent 的会话，传最近一条助手消息")
     @Parameter(name = "messageId", description = "助手消息编号", required = true, example = "1024")
     @Parameter(name = "lastEventId", description = "已收到的最后一个事件编号，为空时从头重放", example = "1727541234567-0")
     public SseEmitter resumeSessionMessageStream(@RequestParam("messageId") Long messageId,

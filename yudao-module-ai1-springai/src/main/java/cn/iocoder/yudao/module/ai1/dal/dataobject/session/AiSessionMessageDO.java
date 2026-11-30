@@ -315,19 +315,22 @@ public class AiSessionMessageDO extends TenantBaseDO {
          * 关联 {@link AiSessionDO#getId()}
          */
         private Long sessionId;
-        // TODO @AI：关联？
         /**
          * 子会话的 assistant 消息编号
+         *
+         * 关联 {@link AiSessionMessageDO#getId()}
          */
         private Long messageId;
-        // TODO @AI：关联？
         /**
          * 子 Agent 编号
+         *
+         * 关联 {@link cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO#getId()}
          */
         private Long agentId;
-        // TODO @AI：冗余？
         /**
          * 子 Agent 名称
+         *
+         * 冗余 {@link cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO#getName()}：调用时的名称，Agent 改名、删除后仍按它展示
          */
         private String agentName;
         /**
@@ -335,16 +338,20 @@ public class AiSessionMessageDO extends TenantBaseDO {
          */
         private Boolean background;
 
-        // TODO @AI：标记下，非存储字段？
+        // ========== 非存储字段 ==========
+
         /**
-         * 子会话 assistant 消息的状态，读取时补齐
+         * 子会话 assistant 消息的状态
+         *
+         * 非存储字段：读取时按子会话补齐，见 AiSessionMessageServiceImpl#fillSubAgentList
          *
          * 枚举 {@link AiSessionMessageStatusEnum}
          */
         private Integer status;
-        // TODO @AI：标记下，非存储字段？
         /**
-         * 子会话消耗的 Token 数，读取时补齐
+         * 子会话消耗的 Token 数
+         *
+         * 非存储字段：读取时按子会话补齐，见 AiSessionMessageServiceImpl#fillSubAgentList
          */
         private Long totalTokens;
 

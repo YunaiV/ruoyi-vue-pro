@@ -360,9 +360,14 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
         AiAgentDO agent = agentMapper.selectById(id);
         assertTrue(agent.getSubAgentEnabled());
         assertEquals(List.of(mine.getId()), agent.getSubAgentIds());
-        // 不能选择自己
+        // 可以选择自己：与选择其他 Agent 同样校验可用
+        agentService.updateAgentMy(buildSaveReqVO().setId(id).setSubAgentEnabled(true)
+                .setSubAgentIds(List.of(id, mine.getId())), OWNER_ID);
+        assertEquals(List.of(id, mine.getId()), agentMapper.selectById(id).getSubAgentIds());
+        // 自己已停用：与选择停用的其他 Agent 一致，开启子 Agent 时保存失败
+        agentMapper.updateById(new AiAgentDO().setId(id).setStatus(CommonStatusEnum.DISABLE.getStatus()));
         assertServiceException(() -> agentService.updateAgentMy(buildSaveReqVO().setId(id).setSubAgentEnabled(true)
-                .setSubAgentIds(List.of(id)), OWNER_ID), AGENT_SUB_AGENT_SELF);
+                .setSubAgentIds(List.of(id)), OWNER_ID), AGENT_DISABLE, agentMapper.selectById(id).getName());
     }
 
     @Test

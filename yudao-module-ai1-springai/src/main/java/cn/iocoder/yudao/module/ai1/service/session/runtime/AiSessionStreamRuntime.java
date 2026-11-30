@@ -40,7 +40,7 @@ import cn.iocoder.yudao.module.ai1.service.requestlog.advisor.AiRequestLogAdviso
 import cn.iocoder.yudao.module.ai1.service.requestlog.dto.AiRequestLogCreateReqDTO;
 import cn.iocoder.yudao.module.ai1.service.session.AiSessionMessageService;
 import cn.iocoder.yudao.module.ai1.service.session.AiSessionService;
-import cn.iocoder.yudao.module.ai1.service.session.AiSessionSubAgentService;
+import cn.iocoder.yudao.module.ai1.service.session.bo.AiSessionSubAgentChainBO;
 import cn.iocoder.yudao.module.ai1.tool.AiToolCallCaptureManager;
 import cn.iocoder.yudao.module.ai1.tool.AiToolCallbackRecorder;
 import cn.iocoder.yudao.module.ai1.tool.AiToolContext;
@@ -311,8 +311,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     @Resource
     private AiSessionCompactor sessionCompactor;
     @Resource
-    @Lazy // 延迟加载，避免循环依赖
-    private AiSessionSubAgentService subAgentService;
+    private AiSessionEventManager sessionEventManager;
 
     /**
      * 工具提供方：Skills、MCP、知识库、联网等，按 Spring 注入顺序装配
@@ -567,6 +566,19 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
      * @return SSE 连接
      */
     public SseEmitter open(Long messageId, String lastEventId) {
+        return open(messageId, lastEventId, true);
+    }
+
+    /**
+     * 打开 SSE 连接，可指定是否检查任务丢失
+     *
+     * @param messageId   助手消息编号
+     * @param lastEventId 已收到的最后一个事件编号，可为空
+     * @param lostCheck   临近连接超时、结果流仍不存在时，是否判定任务丢失并回写失败。
+     *                    查看子 Agent 会话时为 false：后台子 Agent 可能仍在排队等待 worker，不能由查看方改成失败
+     * @return SSE 连接
+     */
+    public SseEmitter open(Long messageId, String lastEventId, boolean lostCheck) {
         SseEmitter emitter = new SseEmitter(aiProperties.getSession().getStream().getTimeoutMs());
         // 转发线程没有租户上下文，判定任务丢失后回写消息时使用
         Long tenantId = TenantContextHolder.getTenantId();
@@ -574,7 +586,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
             sseExecutor.execute(() -> {
                 try {
                     // 发送失败后由 Servlet 容器清理连接，不能再次 complete，避免与请求回收竞争
-                    if (streamResult(emitter, messageId, lastEventId, tenantId)) {
+                    if (streamResult(emitter, messageId, lastEventId, tenantId, lostCheck)) {
                         emitter.complete();
                     }
                 } catch (Exception e) {
@@ -587,6 +599,38 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
             log.warn("[open][会话流转发并发已满，助手消息({})]", messageId);
             sendErrorAndComplete(emitter, "服务繁忙，请稍后重试");
         }
+        return emitter;
+    }
+
+    /**
+     * 打开跟随会话的 SSE 连接：先转发指定的助手消息，结束后仍有后台子 Agent、或可能自动续轮时不关闭，同一连接继续接收：
+     * 1. 子 Agent 结束：subagent_done 事件，由 {@link AiSessionEventManager} 下发
+     * 2. 新的回复（例如自动续轮）：按编号逐条转发上一条之后的助手消息（含已结束的），stream 事件带新的助手消息编号，之后照常 delta、part、done 等
+     * 都没有时下发 idle 后关闭；单连接超过最长时长、读取失败等未到终态的结束照常关闭，由前端回读消息列表后续传
+     *
+     * 同一连接同时只转发一条回复；会话有新的回复、子 Agent 结束时由 {@link AiSessionEventManager} 触发复查，等待期间不占用转发线程
+     *
+     * @param sessionId   根会话编号，调用方已校验归属
+     * @param messageId   先转发的助手消息编号：发送、续传的消息，或重新进入会话时最近一条助手消息；
+     *                    已结束、结果流已过期的不转发，直接接着找之后的回复
+     * @param lastEventId 已收到的最后一个事件编号，只用于 messageId，可为空
+     * @return SSE 连接
+     */
+    public SseEmitter openFollow(Long sessionId, Long messageId, String lastEventId) {
+        SseEmitter emitter = new SseEmitter(aiProperties.getSession().getStream().getTimeoutMs());
+        SessionFollower follower = new SessionFollower(emitter, sessionId, messageId, lastEventId,
+                TenantContextHolder.getTenantId());
+        // 1. 登记连接：先登记再复查，复查期间的事件不会漏掉；结束、超时、出错时取消转发并移除
+        sessionEventManager.addSubscriber(sessionId, emitter, follower::trigger);
+        Runnable cancel = () -> {
+            follower.cancelled.set(true);
+            sessionEventManager.removeSubscriber(sessionId, emitter);
+        };
+        emitter.onCompletion(cancel);
+        emitter.onTimeout(cancel);
+        emitter.onError(e -> cancel.run());
+        // 2. 开始转发、复查
+        follower.trigger();
         return emitter;
     }
 
@@ -964,7 +1008,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
      */
     private void wakeBeforeAck(Long messageId, RLock lock, long workerThreadId) {
         checkTaskLock(lock, workerThreadId);
-        subAgentService.wakeAfterMessageFinished(messageId);
+        sessionService.wakeAfterMessageFinished(messageId);
         checkTaskLock(lock, workerThreadId);
     }
 
@@ -1237,12 +1281,12 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         // 3.2 工具：各提供方按 Agent 绑定与会话用户返回工具，并追加系统指令片段；单个提供方失败时跳过。
         // 开启子 Agent 时，每批工具执行之后读取已结束的后台结果
         Long tenantId = TenantContextHolder.getTenantId();
-        AiSessionSubAgentService.Chain chain = subAgentService.getChain(session);
+        AiSessionSubAgentChainBO chain = sessionService.getSubAgentChain(session);
         AiToolContext toolContext = AiToolContext.builder().tenantId(tenantId)
                 .userId(session.getUserId()).agent(agent).sessionId(sessionId).messageId(messageId)
                 .webSearch(webSearch && Boolean.TRUE.equals(agent.getWebSearchEnabled()))
                 .refCollector(buffer).partUpdater(buffer)
-                .depth(chain.depth()).rootSessionId(chain.rootSessionId())
+                .depth(chain.getDepth()).rootSessionId(chain.getRootSessionId())
                 .noticeSource(Boolean.TRUE.equals(agent.getSubAgentEnabled())
                         ? () -> pollNotices(buffer, sessionId, messageId, tenantId) : null)
                 .build();
@@ -1368,7 +1412,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         if (buffer.isFrozen()) {
             return Collections.emptyList();
         }
-        List<AiSessionMessageDO.Notice> notices = subAgentService.consumeNotices(sessionId, messageId);
+        List<AiSessionMessageDO.Notice> notices = sessionService.consumeSubAgentNoticeList(sessionId, messageId);
         notices.forEach(buffer::addNotice);
         return notices;
     }
@@ -1909,37 +1953,52 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     // ==================== SSE 转发 ====================
 
     /**
-     * SSE 转发主循环：先下发 stream 事件告知结果流标识；随后按条目实时下发，事件编号为结果流条目编号；
-     * 空闲时下发 ping 心跳；遇到终态、超时、客户端断开、Redis 连续读取失败时退出
+     * 转发一条回复后结束的连接：见 {@link #streamResult(SseEmitter, Long, String, Long, boolean, AtomicBoolean)}
      *
+     * @param lostCheck 是否检查任务丢失，见 {@link #open(Long, String, boolean)}
      * @return 是否需要主动完成连接；断开、超时回调或发送失败时由 Servlet 容器完成清理
      */
-    private boolean streamResult(SseEmitter emitter, Long messageId, String lastEventId, Long tenantId) {
-        // 1. 客户端断开、完成、超时时置取消标志，终止转发循环
+    private boolean streamResult(SseEmitter emitter, Long messageId, String lastEventId, Long tenantId, boolean lostCheck) {
+        // 客户端断开、完成、超时时置取消标志，终止转发循环
         AtomicBoolean cancelled = new AtomicBoolean(false);
         emitter.onCompletion(() -> cancelled.set(true));
         emitter.onTimeout(() -> cancelled.set(true));
         emitter.onError(e -> cancelled.set(true));
+        streamResult(emitter, messageId, lastEventId, tenantId, lostCheck, cancelled);
+        return !cancelled.get();
+    }
 
-        // 2. 先下发 stream 事件，告知前端结果流标识（助手消息编号），用于断线续传
+    /**
+     * SSE 转发主循环：先下发 stream 事件告知结果流标识；随后按条目实时下发，事件编号为结果流条目编号；
+     * 空闲时下发 ping 心跳；遇到终态、超时、客户端断开、Redis 连续读取失败时退出
+     *
+     * 不注册连接回调（同一连接只能注册一次），由调用方注册并置取消标志：跟随会话的连接会先后转发多条回复
+     *
+     * @param lostCheck 是否检查任务丢失，见 {@link #open(Long, String, boolean)}
+     * @param cancelled 取消标志：客户端断开、完成、超时时置位；发送失败时由本方法置位
+     * @return 是否已下发终态（done、error）；超时、读取失败、取消时为 false
+     */
+    private boolean streamResult(SseEmitter emitter, Long messageId, String lastEventId, Long tenantId, boolean lostCheck,
+                                 AtomicBoolean cancelled) {
+        // 1. 先下发 stream 事件，告知前端结果流标识（助手消息编号），用于断线续传
         StreamMessageId fromId = parseStreamMessageId(lastEventId);
         long startTime = System.currentTimeMillis();
         long timeoutMs = aiProperties.getSession().getStream().getTimeoutMs();
         long deadline = startTime + timeoutMs;
         long lostCheckTime = startTime + Math.max(timeoutMs - LOST_CHECK_ADVANCE_MILLIS, 0);
-        boolean lostChecked = false;
+        boolean lostChecked = !lostCheck;
         int errorCount = 0;
         sendEvent(emitter, AiSessionStreamEventEnum.STREAM.getEvent(), JsonUtils.toJsonString(String.valueOf(messageId)),
                 null, cancelled);
 
-        // 3. 循环读取结果流并转发，直到终态、超时或取消
+        // 2. 循环读取结果流并转发，直到终态、超时或取消
         while (!cancelled.get()) {
-            // 3.1 超过单连接最长时长，结束转发
+            // 2.1 超过单连接最长时长，结束转发
             if (System.currentTimeMillis() > deadline) {
                 log.warn("[streamResult][助手消息({}) 会话流转发超时]", messageId);
-                return !cancelled.get();
+                return false;
             }
-            // 3.2 从上次位置之后阻塞读取；读取失败时容错重试，连续失败达到阈值才中断，客户端可再续传
+            // 2.2 从上次位置之后阻塞读取；读取失败时容错重试，连续失败达到阈值才中断，客户端可再续传
             Map<StreamMessageId, Map<String, String>> records;
             try {
                 records = getResultStream(messageId).read(StreamReadArgs.greaterThan(fromId)
@@ -1947,13 +2006,13 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
             } catch (Exception e) {
                 log.warn("[streamResult][助手消息({}) 会话流读取异常]", messageId, e);
                 if (++errorCount >= READ_ERROR_MAX_COUNT) {
-                    return !cancelled.get();
+                    return false;
                 }
                 ThreadUtil.sleep(READ_ERROR_BACKOFF_MILLIS);
                 continue;
             }
             errorCount = 0;
-            // 3.3 阻塞窗口内无新条目时，下发空闲心跳，防止网关、浏览器因长时间无数据断开
+            // 2.3 阻塞窗口内无新条目时，下发空闲心跳，防止网关、浏览器因长时间无数据断开
             if (MapUtil.isEmpty(records)) {
                 // 临近连接超时，结果流仍不存在：任务丢失（投递失败、worker 回填失败、结果流已过期等），
                 // 回写失败并下发 error 终态，避免消息永远停在生成中、前端反复续传
@@ -1963,23 +2022,207 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
                         log.warn("[streamResult][助手消息({}) 结果流不存在，判定生成任务丢失]", messageId);
                         sendEvent(emitter, AiSessionStreamEventEnum.ERROR.getEvent(), JsonUtils.toJsonString(LOST_MESSAGE),
                                 null, cancelled);
-                        return !cancelled.get();
+                        return true;
                     }
                 }
                 sendEvent(emitter, AiSessionStreamEventEnum.PING.getEvent(), EMPTY_DATA, null, cancelled);
                 continue;
             }
-            // 3.4 按条目编号顺序下发（Redisson 返回的 Map 有序），事件编号为条目编号；遇到终态结束
+            // 2.4 按条目编号顺序下发（Redisson 返回的 Map 有序），事件编号为条目编号；遇到终态结束
             for (Map.Entry<StreamMessageId, Map<String, String>> record : records.entrySet()) {
                 fromId = record.getKey();
                 String type = record.getValue().get(FIELD_TYPE);
                 sendEvent(emitter, type, record.getValue().get(FIELD_DATA), fromId.toString(), cancelled);
                 if (AiSessionStreamEventEnum.isTerminal(type)) {
-                    return !cancelled.get();
+                    return true;
                 }
             }
         }
         return false;
+    }
+
+    /**
+     * 跟随会话的连接：同一连接同时只转发一条回复，转发、复查期间再被触发时记下，结束后再复查一次；
+     * 等待期间不占线程，由 {@link AiSessionEventManager} 触发
+     */
+    private class SessionFollower implements Runnable {
+
+        private final SseEmitter emitter;
+        private final Long sessionId;
+        /**
+         * 转发线程没有租户上下文，复查、判定任务丢失时使用
+         */
+        private final Long tenantId;
+        private final AtomicBoolean cancelled = new AtomicBoolean(false);
+        /**
+         * 先转发的助手消息编号、续传位置：只用一次
+         */
+        private Long firstMessageId;
+        private String firstLastEventId;
+        /**
+         * 上一条已转发（或已跳过）的助手消息编号：之后的回复从它往后按编号逐条找
+         */
+        private Long lastMessageId;
+        /**
+         * 是否正在转发、复查
+         */
+        private boolean running;
+        /**
+         * 转发、复查期间是否又被触发
+         */
+        private boolean pending;
+
+        SessionFollower(SseEmitter emitter, Long sessionId, Long firstMessageId, String firstLastEventId, Long tenantId) {
+            this.emitter = emitter;
+            this.sessionId = sessionId;
+            this.firstMessageId = firstMessageId;
+            this.firstLastEventId = firstLastEventId;
+            this.lastMessageId = firstMessageId;
+            this.tenantId = tenantId;
+        }
+
+        /**
+         * 触发复查：正在转发、复查时只记下，由它结束后再复查
+         */
+        void trigger() {
+            synchronized (this) {
+                if (cancelled.get()) {
+                    return;
+                }
+                if (running) {
+                    pending = true;
+                    return;
+                }
+                running = true;
+            }
+            try {
+                sseExecutor.execute(this);
+            } catch (RejectedExecutionException e) {
+                log.warn("[trigger][会话流转发并发已满，会话({})]", sessionId);
+                sendErrorAndComplete(emitter, "服务繁忙，请稍后重试");
+            }
+        }
+
+        @Override
+        public void run() {
+            try {
+                // 1. 先转发指定的回复
+                if (firstMessageId != null) {
+                    Long messageId = firstMessageId;
+                    String lastEventId = firstLastEventId;
+                    firstMessageId = null;
+                    firstLastEventId = null;
+                    AiSessionMessageDO message = TenantUtils.execute(tenantId,
+                            () -> sessionMessageService.getSessionMessage(messageId));
+                    if (!forward(messageId, message == null ? null : message.getStatus(), lastEventId)) {
+                        completeIfActive();
+                        return;
+                    }
+                }
+                while (true) {
+                    synchronized (this) {
+                        pending = false;
+                    }
+                    if (cancelled.get()) {
+                        return;
+                    }
+                    // 2. 有之后的回复：转发到终态后立即找下一条（自动续轮可能已创建）；未到终态（超时、读取失败）时结束连接，由前端续传
+                    AiSessionMessageDO next = getNextMessage();
+                    if (next != null) {
+                        if (!forward(next.getId(), next.getStatus(), null)) {
+                            completeIfActive();
+                            return;
+                        }
+                        continue;
+                    }
+                    // 3. 仍有后台子 Agent、或可能自动续轮：保持连接，等待触发；期间又被触发时再复查
+                    boolean waiting = TenantUtils.execute(tenantId, () -> sessionService.hasPendingSubAgent(sessionId));
+                    synchronized (this) {
+                        if (pending) {
+                            continue;
+                        }
+                        if (waiting) {
+                            running = false;
+                            return;
+                        }
+                    }
+                    // 4. 关闭前再找一次之后的回复：续轮占位的创建、最后一条结果通知的读取，可能发生在上面两次读取之间，
+                    // 此时已不再等待，但新的回复已创建（甚至已结束）
+                    if (getNextMessage() != null) {
+                        continue;
+                    }
+                    // 5. 都没有：下发 idle 后关闭，前端不再重连
+                    sendEvent(emitter, AiSessionStreamEventEnum.IDLE.getEvent(), EMPTY_DATA, null, cancelled);
+                    completeIfActive();
+                    return;
+                }
+            } catch (Exception e) {
+                // 只是转发异常，不改动消息状态
+                log.warn("[run][会话({}) 跟随转发异常]", sessionId, e);
+                sendErrorAndComplete(emitter, TRANSPORT_ERROR_MESSAGE);
+            }
+        }
+
+        /**
+         * 获得上一条之后的第一条助手消息，不限状态：按编号逐条转发，在两次复查之间就结束的回复也不漏
+         */
+        private AiSessionMessageDO getNextMessage() {
+            return TenantUtils.execute(tenantId, () -> sessionMessageService.getNextAssistantMessage(sessionId, lastMessageId));
+        }
+
+        /**
+         * 转发一条回复到终态
+         *
+         * 1. 续传位置已是终帧（已收到 done、error）：不再转发，也不阻塞等待严格晚于终帧的条目，直接接着找之后的回复
+         * 2. 已结束、且结果流不存在（已过期，或投递失败等未开始执行）：不转发正文，只下发 stream 与按库里终态的 done（不带事件编号），
+         *    前端照常结束这一条并回读消息列表取得内容；消息不存在时直接跳过。
+         *    先读状态、再判断结果流：已结束时结果流若会写入就已写入，不会误跳过
+         *
+         * @param messageId   助手消息编号
+         * @param status      消息状态；消息不存在时为空
+         * @param lastEventId 已收到的最后一个事件编号，可为空
+         * @return 是否已转发到终态或已跳过；超时、读取失败、取消时为 false
+         */
+        private boolean forward(Long messageId, Integer status, String lastEventId) {
+            lastMessageId = messageId;
+            if (StrUtil.isNotBlank(lastEventId) && isTerminalEventId(messageId, lastEventId)) {
+                return true;
+            }
+            if ((status == null || !AiSessionMessageStatusEnum.isGenerating(status)) && !isResultStreamExists(messageId)) {
+                if (status != null) {
+                    sendEvent(emitter, AiSessionStreamEventEnum.STREAM.getEvent(), JsonUtils.toJsonString(String.valueOf(messageId)),
+                            null, cancelled);
+                    sendEvent(emitter, AiSessionStreamEventEnum.DONE.getEvent(),
+                            JsonUtils.toJsonString(MapUtil.of("status", status)), null, cancelled);
+                }
+                return !cancelled.get();
+            }
+            return streamResult(emitter, messageId, lastEventId, tenantId, true, cancelled);
+        }
+
+        /**
+         * 判断事件编号是否为结果流的终帧（最后一条，且为 done、error）
+         */
+        private boolean isTerminalEventId(Long messageId, String eventId) {
+            Map<StreamMessageId, Map<String, String>> last = getResultStream(messageId)
+                    .rangeReversed(StreamRangeArgs.startId(StreamMessageId.MAX).endId(StreamMessageId.MIN).count(1));
+            if (MapUtil.isEmpty(last)) {
+                return false;
+            }
+            Map.Entry<StreamMessageId, Map<String, String>> entry = CollUtil.getFirst(last.entrySet());
+            return entry.getKey().equals(parseStreamMessageId(eventId))
+                    && AiSessionStreamEventEnum.isTerminal(entry.getValue().get(FIELD_TYPE));
+        }
+
+        /**
+         * 结束连接：发送失败、客户端断开时由 Servlet 容器清理，不能再次 complete
+         */
+        private void completeIfActive() {
+            if (!cancelled.get()) {
+                emitter.complete();
+            }
+        }
+
     }
 
     /**

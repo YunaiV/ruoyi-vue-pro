@@ -246,7 +246,6 @@ public interface ErrorCodeConstants {
     ErrorCode AGENT_USED_BY_SESSION = new ErrorCode(1_040_019_010, "Agent 已存在会话，请先停用");
     ErrorCode AGENT_MAX_TOKENS_EXCEED = new ErrorCode(1_040_019_011, "最大 Token 数不能超过所选模型的上限({})");
     ErrorCode AGENT_SUB_AGENT_REQUIRED = new ErrorCode(1_040_019_012, "已开启子 Agent，请至少选择一个 Agent");
-    ErrorCode AGENT_SUB_AGENT_SELF = new ErrorCode(1_040_019_013, "子 Agent 不能选择自己");
 
     // ========== AI 会话 1-040-020-000 ==========
     ErrorCode SESSION_NOT_EXISTS = new ErrorCode(1_040_020_000, "会话不存在");

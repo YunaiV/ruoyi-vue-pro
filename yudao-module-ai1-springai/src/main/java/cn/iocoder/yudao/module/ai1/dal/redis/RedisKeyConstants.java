@@ -53,6 +53,14 @@ public interface RedisKeyConstants {
     String SESSION_STOP_TOPIC = "ai1:session:stop";
 
     /**
+     * 会话事件通知：根会话 SSE 连接的跨节点触发通道。子 Agent 终态、根会话的新回复（自动续轮）就绪后广播，
+     * 各节点送达本节点跟随该根会话的连接
+     * <p>
+     * 消息内容为 JSON：根会话编号，子 Agent 终态时另带 subagent_done 事件的 data
+     */
+    String SESSION_EVENT_TOPIC = "ai1:session:event";
+
+    /**
      * 知识库文档导入锁：同一知识库的导入判重与写入串行；使用 Redisson 看门狗续期
      * <p>
      * KEY 格式：ai1:knowledge:document-import-lock:{tenantId}:{knowledgeId}

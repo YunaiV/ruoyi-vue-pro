@@ -279,16 +279,18 @@ public class AiSessionMessagePartBuffer implements AiToolContext.RefCollector, A
      * @param partId   分块编号
      * @param subAgent 子会话
      */
-    // TODO @AI：方法内注释？
     @Override
     public synchronized void updateSubAgent(String partId, AiSessionMessageDO.SubAgent subAgent) {
+        // 1. 已冻结（终态已回填）、参数为空：不处理
         if (frozen || partId == null || subAgent == null) {
             return;
         }
+        // 2. 找到执行中的 tool 分块：不存在、不是工具调用时忽略
         AiSessionMessageDO.Part part = CollUtil.findOne(parts, item -> partId.equals(item.getId()));
         if (part == null || part.getToolCall() == null) {
             return;
         }
+        // 3. 写入副本并下发整个分块，避免调用方之后的修改影响缓冲
         part.getToolCall().setSubAgent(copySubAgent(subAgent));
         emit(AiSessionStreamEventEnum.PART.getEvent(), copyPart(part));
     }
@@ -299,15 +301,17 @@ public class AiSessionMessagePartBuffer implements AiToolContext.RefCollector, A
      * @param notice 通知
      * @return 是否已登记；已冻结、已登记过时返回 false
      */
-    // TODO @AI：方法内注释？
     public synchronized boolean addNotice(AiSessionMessageDO.Notice notice) {
+        // 1. 已冻结（终态已回填）、参数为空：不登记
         if (frozen || notice == null) {
             return false;
         }
+        // 2. 按子会话消息固定的分块编号去重：同一条通知只登记一次
         AiSessionMessageDO.Part part = AiSubAgentUtils.buildNoticePart(copyNotice(notice));
         if (CollUtil.anyMatch(parts, item -> part.getId().equals(item.getId()))) {
             return false;
         }
+        // 3. 追加并下发
         parts.add(part);
         emit(AiSessionStreamEventEnum.PART.getEvent(), copyPart(part));
         return true;

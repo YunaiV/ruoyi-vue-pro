@@ -18,7 +18,7 @@ import cn.iocoder.yudao.module.ai1.service.requestlog.AiRequestLogService;
 import cn.iocoder.yudao.module.ai1.service.requestlog.dto.AiRequestLogCreateReqDTO;
 import cn.iocoder.yudao.module.ai1.service.session.AiSessionMessageService;
 import cn.iocoder.yudao.module.ai1.service.session.AiSessionService;
-import cn.iocoder.yudao.module.ai1.service.session.AiSessionSubAgentService;
+import cn.iocoder.yudao.module.ai1.service.session.bo.AiSessionSubAgentChainBO;
 import cn.iocoder.yudao.module.ai1.tool.AiToolProvider;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -98,8 +98,6 @@ public class AiSessionTaskRecoveryIntegrationTest extends BaseMockitoUnitTest {
     private AiMemoryTool memoryTool;
     @Mock
     private ChatModel chatModel;
-    @Mock
-    private AiSessionSubAgentService subAgentService;
 
     private RedissonClient firstClient;
     private RedissonClient secondClient;
@@ -137,8 +135,8 @@ public class AiSessionTaskRecoveryIntegrationTest extends BaseMockitoUnitTest {
         }).when(sessionMessageService).updateGeneratingAssistantMessage(any());
         lenient().when(sessionService.getSession(SESSION_ID)).thenReturn(new AiSessionDO().setId(SESSION_ID).setUserId(USER_ID));
         // 顶层会话，没有待读取的子 Agent 通知
-        lenient().when(subAgentService.getChain(any())).thenReturn(new AiSessionSubAgentService.Chain(0, SESSION_ID));
-        lenient().when(subAgentService.consumeNotices(any(), any())).thenReturn(Collections.emptyList());
+        lenient().when(sessionService.getSubAgentChain(any())).thenReturn(new AiSessionSubAgentChainBO().setDepth(0).setRootSessionId(SESSION_ID));
+        lenient().when(sessionService.consumeSubAgentNoticeList(any(), any())).thenReturn(Collections.emptyList());
         AiAgentDO agent = new AiAgentDO().setId(1L).setName("客服").setProviderId(1L).setModelId(2L);
         lenient().when(agentService.validateAgentUsable(1L, USER_ID)).thenReturn(agent);
         lenient().when(modelService.validateChatModel(1L, 2L)).thenReturn(new AiModelDO().setId(2L).setProviderId(1L)
@@ -496,7 +494,6 @@ public class AiSessionTaskRecoveryIntegrationTest extends BaseMockitoUnitTest {
         ReflectionTestUtils.setField(worker, "modelService", modelService);
         ReflectionTestUtils.setField(worker, "requestLogService", requestLogService);
         ReflectionTestUtils.setField(worker, "memoryTool", memoryTool);
-        ReflectionTestUtils.setField(worker, "subAgentService", subAgentService);
         AiSessionCompactor sessionCompactor = new AiSessionCompactor();
         ReflectionTestUtils.setField(sessionCompactor, "aiProperties", new YudaoAiProperties());
         ReflectionTestUtils.setField(sessionCompactor, "sessionMessageService", sessionMessageService);

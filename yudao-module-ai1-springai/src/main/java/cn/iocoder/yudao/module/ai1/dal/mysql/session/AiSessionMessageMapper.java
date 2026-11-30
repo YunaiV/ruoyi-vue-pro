@@ -101,6 +101,17 @@ public interface AiSessionMessageMapper extends BaseMapperX<AiSessionMessageDO> 
                 .orderByDesc(AiSessionMessageDO::getId));
     }
 
+    /**
+     * 获得会话中编号大于 id 的第一条指定角色的消息，不限状态
+     */
+    default AiSessionMessageDO selectFirstBySessionIdAndRoleAndIdGt(Long sessionId, String role, Long id) {
+        return selectFirstOne(new LambdaQueryWrapperX<AiSessionMessageDO>()
+                .eq(AiSessionMessageDO::getSessionId, sessionId)
+                .eq(AiSessionMessageDO::getRole, role)
+                .gt(AiSessionMessageDO::getId, id)
+                .orderByAsc(AiSessionMessageDO::getId));
+    }
+
     default AiSessionMessageDO selectFirstBySessionIdsAndStatusAndIdGt(Collection<Long> sessionIds, Integer status, Long id) {
         return selectFirstOne(new LambdaQueryWrapperX<AiSessionMessageDO>()
                 .in(AiSessionMessageDO::getSessionId, sessionIds)
