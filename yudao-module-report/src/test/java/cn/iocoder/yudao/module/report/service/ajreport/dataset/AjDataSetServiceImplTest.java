@@ -1123,10 +1123,25 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         assertNull(dataSetService.getDataSetByCode(null));
     }
 
+    @Test
+    public void testGetDataSetByCode_lenientSampleResult() {
+        // mock 数据：示例结果是键不带引号、单引号的宽松 JSON（AJ-Report 导入、此前保存的写法），按原文保存
+        AjDataSetSaveReqVO reqVO = sqlReq("lenient1", "select 1");
+        reqVO.setSampleResult("[{a:1,b:'x'}]");
+        dataSetService.createDataSet(reqVO);
+
+        // 调用
+        AjDataSetCodeRespVO respVO = dataSetService.getDataSetByCode("lenient1");
+
+        // 断言：同迁移前 fastjson 1.x API 的宽松解析，示例字段照常取得
+        assertEquals(new java.util.HashSet<>(Arrays.asList("a", "b")), respVO.getSampleFields());
+    }
+
     // ========== 脚本授权 ==========
 
     private static final String JS_SCRIPT = "function dataTransform(data){return data}";
-    private static final String GROOVY_SCRIPT = "class A implements IGroovyHandler { List transform(List d){d} }";
+    private static final String GROOVY_SCRIPT = "class A implements cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjGroovyHandler"
+            + " { List transform(List d){d} }";
     private static final String RULE = "function verification(v){return true}";
     private static final String RULE_2 = "function verification(v){return 'id'}";
 
@@ -2963,10 +2978,23 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         List<JSONObject> data = AjDataSetServiceImpl.transformDict(
                 "{\"s\":\"{\\\"A\\\":\\\"正常\\\"}\",\"gone\":\"x\"}", new ArrayList<>(Collections.singletonList(row)));
         assertEquals("正常", data.get(0).getString("s"));
+        // 同迁移前 fastjson 1.x API：整体、映射的 JSON 文本都可以是键不带引号、单引号的宽松写法
+        row = JSON.parseObject("{\"s\":\"active\",\"t\":\"on\"}");
+        data = AjDataSetServiceImpl.transformDict("{s:\"{active:'启用'}\",t:{on:'开'}}",
+                new ArrayList<>(Collections.singletonList(row)));
+        assertEquals("启用", data.get(0).getString("s"));
+        assertEquals("开", data.get(0).getString("t"));
+        // 同 fastjson 1.x API 的 getJSONObject：映射是空串、不分大小写的 "null" 文本时视为没有映射，值不变
+        row = JSON.parseObject("{\"s\":\"A\",\"t\":\"B\",\"u\":\"C\",\"v\":\"D\"}");
+        data = AjDataSetServiceImpl.transformDict("{\"s\":\"NULL\",\"t\":\"null\",\"u\":\"Null\",\"v\":\"\"}",
+                new ArrayList<>(Collections.singletonList(row)));
+        assertEquals("{\"s\":\"A\",\"t\":\"B\",\"u\":\"C\",\"v\":\"D\"}", JSON.toJSONString(data.get(0)));
 
         // 调用，并断言异常
         // 数据里出现的字段，映射不是对象：执行时报配置错误
         assertServiceExceptionCode(() -> AjDataSetServiceImpl.transformDict("{\"s\":\"x\"}",
+                new ArrayList<>(Collections.singletonList(JSON.parseObject("{\"s\":\"A\"}")))), AJ_DATA_SET_DICT_INVALID);
+        assertServiceExceptionCode(() -> AjDataSetServiceImpl.transformDict("{\"s\":\"{active:\"}",
                 new ArrayList<>(Collections.singletonList(JSON.parseObject("{\"s\":\"A\"}")))), AJ_DATA_SET_DICT_INVALID);
         // 整体不是 JSON 对象：即使没有数据也报错
         assertServiceExceptionCode(() -> AjDataSetServiceImpl.transformDict("not json", new ArrayList<>()), AJ_DATA_SET_DICT_INVALID);
@@ -3777,7 +3805,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
 
     private static final AjScriptExecutor REAL_SCRIPT_EXECUTOR = new AjScriptExecutor();
 
-    private static final String OLD_GROOVY_HANDLER = "com.anjiplus.template.gaea.business.modules.datasettransform.service.IGroovyHandler";
+    private static final String GROOVY_HANDLER = "cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjGroovyHandler";
 
     /**
      * JS 校验：示例项转大写后替换参数值；值为 bad 时校验不通过
@@ -3788,11 +3816,12 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
             + " var r = data.get(i); r.put('total', r.get('price') * r.get('qty')); } return data; }";
     private static final String DICT_STATUS = "{\"status\":{\"1\":\"启用\",\"0\":\"停用\"}}";
     /**
-     * Groovy：旧接口别名导入；label 依赖 JS 算出的 total 和字典翻译后的 status，验证执行顺序
+     * Groovy：新接口、Fastjson2 的 JSONObject；
+     * label 依赖 JS 算出的 total 和字典翻译后的 status，验证执行顺序
      */
     private static final String GROOVY_LABEL = "import com.alibaba.fastjson2.JSONObject\n"
-            + "import " + OLD_GROOVY_HANDLER + " as LegacyHandler\n"
-            + "class LabelHandler implements LegacyHandler {\n"
+            + "import " + GROOVY_HANDLER + "\n"
+            + "class LabelHandler implements AjGroovyHandler {\n"
             + "  List<JSONObject> transform(List<JSONObject> data) {\n"
             + "    for (JSONObject r : data) { r.put('label', r.getString('status') + '-' + r.getIntValue('total')) }\n"
             + "    return data\n  }\n}";
@@ -3892,7 +3921,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         useRealScriptChain();
         // mock 数据：Groovy 脚本有语法错误的数据集 chain4
         AjDataSetSaveReqVO reqVO = scriptChainReq("chain4");
-        reqVO.getTransforms().set(2, transform("javaBean", "class Broken implements " + OLD_GROOVY_HANDLER + " {"));
+        reqVO.getTransforms().set(2, transform("javaBean", "class Broken implements " + GROOVY_HANDLER + " {"));
         create(reqVO);
         // 准备参数：调用方的上下文 kw=x
         Map<String, Object> context = new HashMap<>();

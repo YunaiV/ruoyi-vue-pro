@@ -1517,6 +1517,44 @@ public class AjDashboardServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testImportDashboard_lenientJson() {
+        // 同迁移前 fastjson 1.x API：dashboard.json 可以是键不带引号、单引号的宽松写法，字段名智能匹配
+        // mock 数据：目标报表还没有大屏
+        insertReport(reportMapper, "target", SCREEN);
+        // 准备参数
+        Map<String, byte[]> entries = new LinkedHashMap<>();
+        entries.put("top/dashboard.json", utf8("{reportCode:'x',dashboard:{title:'宽松',background_color:'#000'},"
+                + "widgets:[{type:'widget-text',value:{setup:{text:'hi'},data:{setCode:'s1'}}}]}"));
+
+        // 调用
+        dashboardService.importDashboard("target", zipFile(entries));
+
+        // 断言：大屏配置、组件按宽松写法读出
+        AjDashboardObjectVO.Dashboard dashboard = dashboardService.getDashboard("target").getDashboard();
+        assertEquals("宽松", dashboard.getTitle());
+        assertEquals("#000", dashboard.getBackgroundColor());
+        assertEquals("hi", dashboard.getWidgets().get(0).getValue().getSetup().getString("text"));
+        assertEquals(Collections.singleton("s1"), dashboardService.getReferencedSetCodes("target"));
+    }
+
+    @Test
+    public void testGetDashboard_lenientWidgetJson() {
+        // mock 数据：库里的组件 JSON 是宽松写法（如从 AJ-Report 迁移来的）
+        insertReport(reportMapper, "scr", SCREEN);
+        dashboardService.saveDashboard(sampleObject("scr"));
+        AjDashboardWidgetDO widget = widgetMapper.selectListByReportCode("scr").get(0);
+        widgetMapper.updateById(new AjDashboardWidgetDO().setId(widget.getId())
+                .setSetup("{text:'hi'}").setData("{setCode:'s9'}").setOptions("{setup:[]}"));
+
+        // 调用，并断言：同迁移前 fastjson 1.x API 的宽松解析，组件配置、数据集引用照常读出
+        AjDashboardObjectVO.Widget result = dashboardService.getDashboard("scr").getDashboard().getWidgets().get(0);
+        assertEquals("hi", result.getValue().getSetup().getString("text"));
+        assertEquals("s9", result.getValue().getData().getString("setCode"));
+        assertTrue(result.getOptions().getJSONArray("setup").isEmpty());
+        assertEquals(Collections.singleton("s9"), dashboardService.getReferencedSetCodes("scr"));
+    }
+
+    @Test
     public void testExportThenImport_sliderImages() throws IOException {
         // 轮播图片组件：image1 是文件服务的图片（打包并在导入时重新上传），image2 是前端自带的本地默认图（原样保留）；
         // options 原样保存，不随图片地址改写

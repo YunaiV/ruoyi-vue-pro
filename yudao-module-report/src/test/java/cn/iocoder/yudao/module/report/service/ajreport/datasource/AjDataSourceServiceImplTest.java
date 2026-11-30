@@ -1363,6 +1363,25 @@ public class AjDataSourceServiceImplTest extends BaseDbUnitTest {
         verifyNoInteractions(jdbcManager, mongoExecutor);
     }
 
+    @Test
+    public void testCreate_lenientConfigJson() {
+        // 调用：同迁移前 fastjson 1.x API 的宽松解析，连接配置的键不带引号、单引号也可以保存，保存成标准 JSON
+        Long id = service.createDataSource(saveReq("r8", "redis", "{host:'localhost',port:6379,database:1,ssl:false}"));
+
+        // 断言：取数时解析出同样的配置
+        AjRedisConnectionConfig config = AjRedisConnectionConfig.of(queryConfig(redisExecutor, mapper.selectById(id)));
+        assertEquals("localhost", config.getHost());
+        assertEquals(6379, config.getPort());
+        assertEquals(1, config.getDatabase());
+        assertTrue(mapper.selectById(id).getConfig().contains("\"host\":\"localhost\""));
+        // 断言：已保存的宽松写法（如从 AJ-Report 迁移来的）取数时同样可以解析
+        AjDataSourceDO stored = new AjDataSourceDO().setType("redis").setConfig("{host:'h2',port:6380}");
+        assertEquals("h2", AjRedisConnectionConfig.of(queryConfig(redisExecutor, stored)).getHost());
+        // 调用，并断言异常：宽松写法不放宽结构校验
+        assertServiceExceptionCode(() -> service.createDataSource(saveReq("r9", "redis", "{host:'h',port:70000}")),
+                AJ_DATA_SOURCE_CONFIG_INVALID);
+    }
+
     // ========== 类型与宿主字典 ==========
 
     private static DictDataRespDTO dictData(String value, String label, CommonStatusEnum status) {

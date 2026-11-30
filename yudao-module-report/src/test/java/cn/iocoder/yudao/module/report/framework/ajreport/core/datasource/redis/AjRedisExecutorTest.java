@@ -19,6 +19,7 @@ import org.redisson.client.protocol.RedisCommand;
 import org.redisson.client.protocol.RedisCommands;
 import org.redisson.config.SslVerificationMode;
 
+import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
@@ -65,6 +66,16 @@ public class AjRedisExecutorTest {
         }
         assertEquals("f", AjRedisExecutor.parseQuery("{\"dataType\":\"hash\",\"key\":\"k\",\"field\":\"f\"}").getString("field"));
         assertTrue(AjRedisExecutor.parseQuery("{\"dataType\":\"zset\",\"key\":\"k\",\"reverse\":true}").getBoolean("reverse"));
+    }
+
+    @Test
+    public void testParseQuery_lenientJson() {
+        // 调用，并断言：同迁移前 fastjson 1.x API 的宽松解析，键不带引号、单引号也可以
+        JSONObject query = AjRedisExecutor.parseQuery("{dataType:'hash',key:'sku',field:'f'}");
+        assertEquals("{\"dataType\":\"hash\",\"key\":\"sku\",\"field\":\"f\"}", query.toJSONString());
+        // 调用，并断言异常：宽松写法不放宽结构校验，未约定的键照样报错
+        assertServiceExceptionCode(() -> AjRedisExecutor.parseQuery("{dataType:'string',key:'k',command:'FLUSHALL'}"),
+                AJ_DATA_SET_QUERY_INVALID);
     }
 
     @Test
@@ -115,6 +126,20 @@ public class AjRedisExecutorTest {
                 rows.stream().map(row -> row.toJSONString()).collect(Collectors.toList()));
         assertEquals("{\"value\":\"\"}", AjRedisExecutor.parseStringValue("").get(0).toJSONString());
         assertEquals("{\"value\":\"[not json\"}", AjRedisExecutor.parseStringValue("[not json").get(0).toJSONString());
+    }
+
+    @Test
+    public void testParseValue_lenientJson() {
+        // 调用，并断言：值是键不带引号的对象、数组时，同迁移前 fastjson 1.x API 展开字段，不落入整段 value
+        assertEquals("{\"sku\":\"A\"}", AjRedisExecutor.buildRow(null, null, "{sku:'A'}").toJSONString());
+        assertEquals("{\"field\":\"f1\",\"sku\":\"A\"}", AjRedisExecutor.buildRow("f1", null, "{sku:'A'}").toJSONString());
+        List<JSONObject> rows = AjRedisExecutor.parseStringValue("[{sku:'A'},{sku:'B',n:2},3]");
+        assertEquals(Arrays.asList("{\"sku\":\"A\"}", "{\"sku\":\"B\",\"n\":2}", "{\"value\":3}"),
+                rows.stream().map(row -> row.toJSONString()).collect(Collectors.toList()));
+        // 调用，并断言：高精度小数、值为 null 的字段原样保留
+        JSONObject row = AjRedisExecutor.buildRow(null, null, "{amount:12345678901234567890.123456789,remark:null}");
+        assertEquals(new BigDecimal("12345678901234567890.123456789"), row.get("amount"));
+        assertTrue(row.containsKey("remark") && row.get("remark") == null);
     }
 
     // ========== 连接配置 ==========

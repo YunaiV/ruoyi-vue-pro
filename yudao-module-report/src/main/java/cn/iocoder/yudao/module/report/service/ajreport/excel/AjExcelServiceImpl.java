@@ -34,6 +34,7 @@ import cn.iocoder.yudao.module.system.api.dict.DictDataApi;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONException;
 import com.alibaba.fastjson2.JSONObject;
+import com.alibaba.fastjson2.JSONReader;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.starter.annotation.LogRecord;
 import jakarta.annotation.Resource;
@@ -516,8 +517,8 @@ public class AjExcelServiceImpl implements AjExcelService {
             return null;
         }
         try {
-            // 1. 顶层必须是对象；JSON 的 null 按没有参数处理
-            Object parsed = JSON.parse(setParam);
+            // 1. 顶层必须是对象；JSON 的 null 按没有参数处理。同 fastjson 1.x API 的宽松解析，键可以不带引号、可以用单引号
+            Object parsed = JSON.parse(setParam, JSONReader.Feature.AllowUnQuotedFieldNames);
             if (parsed == null) {
                 return null;
             }

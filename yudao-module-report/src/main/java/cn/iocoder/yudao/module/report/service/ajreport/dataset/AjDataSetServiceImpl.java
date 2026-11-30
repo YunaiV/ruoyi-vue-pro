@@ -757,14 +757,14 @@ public class AjDataSetServiceImpl implements AjDataSetService {
     }
 
     /**
-     * 结果样例第一行的字段名集合，同源
+     * 结果样例第一行的字段名集合，同源；同 fastjson 1.x API 的宽松解析，键可以不带引号、可以用单引号
      */
     private static Set<String> parseSampleResultFields(String sampleResult) {
         if (StrUtil.isBlank(sampleResult)) {
             return null;
         }
         try {
-            JSONArray rows = JSON.parseArray(sampleResult);
+            JSONArray rows = JSON.parseArray(sampleResult, JSONReader.Feature.AllowUnQuotedFieldNames);
             if (rows != null && !rows.isEmpty()) {
                 return rows.getJSONObject(0).keySet();
             }
@@ -1235,10 +1235,20 @@ public class AjDataSetServiceImpl implements AjDataSetService {
     }
 
     /**
-     * 取字段的字典映射，同源 jsonObject.getJSONObject(key)：值是对象或对象的 JSON 文本时可用，否则按配置错误抛出
+     * 取字段的字典映射，同源 jsonObject.getJSONObject(key)：值是对象或对象的 JSON 文本时可用，否则按配置错误抛出。
+     * 值是 JSON 文本时同 fastjson 1.x API 的宽松解析，如 "{active:'启用'}"；Fastjson2 的 getJSONObject 不允许不带引号的键。
+     * 同 1.x API：空串、不分大小写的 "null" 视为没有映射
      */
     private static JSONObject getDictMapping(JSONObject mapping, String key) {
         try {
+            Object value = mapping.get(key);
+            if (value instanceof String) {
+                String text = (String) value;
+                if (text.isEmpty() || "null".equalsIgnoreCase(text)) {
+                    return null;
+                }
+                return JSON.parseObject(text, JSONReader.Feature.AllowUnQuotedFieldNames);
+            }
             return mapping.getJSONObject(key);
         } catch (RuntimeException ex) {
             throw exception(AJ_DATA_SET_DICT_INVALID, "字段 " + key + " 的映射必须是 {键: 显示值} 对象");

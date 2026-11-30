@@ -822,6 +822,23 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testPreviewExcel_lenientSetParam() {
+        // mock 数据：保存销售报表工作簿
+        saveSales();
+        // mock 方法：数据集返回 3 行
+        mockSales();
+
+        // 调用：同迁移前 fastjson 1.x API 的宽松解析，查询参数的键不带引号、单引号也可以
+        excelService.previewExcel(previewReq(REPORT_CODE, "{sales:{month:'11'}}"));
+
+        // 断言：数据集收到解析后的参数
+        verify(dataSetService).getDataSetDataPage("sales", Collections.singletonMap("month", "11"));
+        // 调用，并断言异常：宽松写法不放宽结构校验
+        assertServiceException(() -> excelService.previewExcel(previewReq(REPORT_CODE, "{sales:'x'}")),
+                AJ_EXCEL_SET_PARAM_INVALID, "数据集 sales 的参数不是 JSON 对象");
+    }
+
+    @Test
     public void testPreviewExcel_requestBodyCannotChangeWorkbookOrDataSets() {
         // mock 数据：保存销售报表工作簿
         saveSales();

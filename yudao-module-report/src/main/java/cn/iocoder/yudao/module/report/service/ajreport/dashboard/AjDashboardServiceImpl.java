@@ -37,6 +37,7 @@ import cn.iocoder.yudao.module.report.service.ajreport.dataset.bo.AjDataSetDefin
 import cn.iocoder.yudao.module.report.service.ajreport.report.AjReportService;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
+import com.alibaba.fastjson2.JSONReader;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.MapperFeature;
@@ -230,11 +231,18 @@ public class AjDashboardServiceImpl implements AjDashboardService {
                 .setSetup(parseObjectOrEmpty(widget.getSetup())).setData(parseObjectOrEmpty(widget.getData()))
                 .setPosition(parseObjectOrEmpty(widget.getPosition())).setCollapse(parseObjectOrEmpty(widget.getCollapse()));
         return new AjDashboardObjectVO.Widget().setType(widget.getType()).setValue(value)
-                .setOptions(StrUtil.isNotBlank(widget.getOptions()) ? JSONObject.parseObject(widget.getOptions()) : null);
+                .setOptions(StrUtil.isNotBlank(widget.getOptions()) ? parseObject(widget.getOptions()) : null);
     }
 
     private static JSONObject parseObjectOrEmpty(String json) {
-        return StrUtil.isNotBlank(json) ? JSONObject.parseObject(json) : new JSONObject();
+        return StrUtil.isNotBlank(json) ? parseObject(json) : new JSONObject();
+    }
+
+    /**
+     * 解析组件、导入文件里的 JSON 对象：同 fastjson 1.x API 的宽松解析，键可以不带引号、可以用单引号（AJ-Report 同样接受）
+     */
+    private static JSONObject parseObject(String json) {
+        return JSON.parseObject(json, JSONReader.Feature.AllowUnQuotedFieldNames);
     }
 
     private static String toJsonStringOrEmpty(Object value) {
@@ -512,7 +520,7 @@ public class AjDashboardServiceImpl implements AjDashboardService {
                 continue;
             }
             try {
-                String setCode = extractSetCode(JSONObject.parseObject(widget.getData()));
+                String setCode = extractSetCode(parseObject(widget.getData()));
                 if (setCode != null) {
                     setCodes.add(setCode);
                 }
@@ -776,14 +784,15 @@ public class AjDashboardServiceImpl implements AjDashboardService {
     private static AjDashboardObjectVO parseDashboard(byte[] json) {
         AjDashboardObjectVO detail;
         try {
-            JSONObject root = JSONObject.parseObject(new String(json, StandardCharsets.UTF_8));
+            JSONObject root = parseObject(new String(json, StandardCharsets.UTF_8));
             // 导入文件沿用 AJ-Report 的键名：backgroundImage 读为 backgroundImageUrl
             JSONObject dashboard = root == null ? null : root.getJSONObject("dashboard");
             if (dashboard != null && dashboard.containsKey(AJ_KEY_BACKGROUND_IMAGE)
                     && !dashboard.containsKey(KEY_BACKGROUND_IMAGE_URL)) {
                 dashboard.put(KEY_BACKGROUND_IMAGE_URL, dashboard.remove(AJ_KEY_BACKGROUND_IMAGE));
             }
-            detail = root == null ? null : root.toJavaObject(AjDashboardObjectVO.class);
+            // 同 fastjson 1.x API 的 toJavaObject：字段名智能匹配（如大小写、下划线写法不同）
+            detail = root == null ? null : root.toJavaObject(AjDashboardObjectVO.class, JSONReader.Feature.SupportSmartMatch);
         } catch (RuntimeException ex) {
             throw exception(AJ_DASHBOARD_IMPORT_FILE_INVALID, DASHBOARD_JSON + " 不是合法的大屏配置");
         }

@@ -23,6 +23,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.math.BigDecimal;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
@@ -1116,6 +1117,20 @@ public class AjHttpExecutorTest {
         }
         // 调用，并断言：数组元素不是对象，同 parseHttpResult 按解析失败
         assertServiceExceptionCode(() -> AjHttpExecutor.parseHttpText("[1,2]"), AJ_DATA_SET_RESULT_PARSE_FAILED);
+    }
+
+    @Test
+    public void testParseHttpText_lenientJson() {
+        // 调用，并断言：同迁移前 fastjson 1.x API 的宽松解析，对象的键不带引号、单引号也可以取数
+        assertEquals("[{\"amount\":1}]", JSON.toJSONString(AjHttpExecutor.parseHttpText("{amount:1}")));
+        assertEquals("[{\"name\":\"a\"},{\"name\":\"b\"}]", JSON.toJSONString(AjHttpExecutor.parseHttpText("[{name:'a'},{name:'b'}]")));
+        // 调用，并断言：高精度小数、值为 null 的字段原样保留
+        JSONObject row = AjHttpExecutor.parseHttpText("{amount:12345678901234567890.123456789,remark:null}").get(0);
+        assertEquals(new BigDecimal("12345678901234567890.123456789"), row.get("amount"));
+        assertTrue(row.containsKey("remark") && row.get("remark") == null);
+        // 调用，并断言异常：不是 JSON、后面有多余内容的，仍按解析失败
+        assertServiceExceptionCode(() -> AjHttpExecutor.parseHttpText("{amount:1} tail"), AJ_DATA_SET_RESULT_PARSE_FAILED);
+        assertServiceExceptionCode(() -> AjHttpExecutor.parseHttpText("<html>login</html>"), AJ_DATA_SET_RESULT_PARSE_FAILED);
     }
 
 

@@ -11,6 +11,7 @@ import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.jdbc.Aj
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
+import com.alibaba.fastjson2.JSONReader;
 import io.netty.channel.EventLoopGroup;
 import io.netty.channel.MultiThreadIoEventLoopGroup;
 import io.netty.channel.nio.NioIoHandler;
@@ -387,7 +388,8 @@ public class AjRedisExecutor implements AjDataSourceExecutor {
             return null;
         }
         try {
-            return JSON.parseObject(text);
+            // 同 fastjson 1.x API 的宽松解析：键可以不带引号，见 parseQuery
+            return JSON.parseObject(text, JSONReader.Feature.AllowUnQuotedFieldNames);
         } catch (RuntimeException ex) { // 不是合法的 JSON，按普通文本
             return null;
         }
@@ -395,7 +397,7 @@ public class AjRedisExecutor implements AjDataSourceExecutor {
 
     private static JSONArray parseJsonArray(String text) {
         try {
-            return JSON.parseObject(text, JSONArray.class);
+            return JSON.parseArray(text, JSONReader.Feature.AllowUnQuotedFieldNames);
         } catch (RuntimeException ex) { // 不是合法的 JSON，按普通文本
             return null;
         }
@@ -420,7 +422,9 @@ public class AjRedisExecutor implements AjDataSourceExecutor {
         }
         JSONObject object;
         try {
-            object = JSON.parseObject(query);
+            // 同迁移前 fastjson 1.x API 的宽松解析：键可以不带引号、可以用单引号，如 {dataType:'string',key:'sku'}；
+            // Fastjson2 默认不允许不带引号的键，这里显式开启，只作用于本次解析
+            object = JSON.parseObject(query, JSONReader.Feature.AllowUnQuotedFieldNames);
         } catch (RuntimeException ex) {
             object = null;
         }
