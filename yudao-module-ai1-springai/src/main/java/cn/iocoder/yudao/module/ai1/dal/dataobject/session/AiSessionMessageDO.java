@@ -88,18 +88,26 @@ public class AiSessionMessageDO extends TenantBaseDO {
     @TableField(typeHandler = JacksonTypeHandler.class)
     private List<AiWebSearchResponse.WebPage> webSearchPages;
 
-    // ========== 助手消息：模型、请求与用量 ==========
+    // ========== 用户消息：本轮设置快照；助手消息：模型、请求与用量 ==========
 
     /**
-     * 实际使用的模型编号
+     * 模型编号：用户消息为发送时解析的本轮模型，助手消息为实际使用的模型
      *
      * 关联 {@link AiModelDO#getId()}
      */
     private Long modelId;
     /**
-     * 实际使用的模型标识，冗余 {@link AiModelDO#getModel()}
+     * 模型标识，冗余 {@link AiModelDO#getModel()}
      */
     private String model;
+    /**
+     * 本轮是否提供联网搜索，仅用户消息；为空时为没有快照的存量消息，按关闭处理
+     */
+    private Boolean webSearch;
+    /**
+     * 本轮思考档位，仅用户消息；为空时使用模型默认档位
+     */
+    private String reasoningLevel;
     /**
      * 请求编号，与 ai1_request_log 的 request_id 一一对应
      */
@@ -345,6 +353,10 @@ public class AiSessionMessageDO extends TenantBaseDO {
          * 自由输入
          */
         private String text;
+        /**
+         * 是否明确跳过本题：为 true 时没有选项、自由输入
+         */
+        private Boolean skipped;
 
     }
 

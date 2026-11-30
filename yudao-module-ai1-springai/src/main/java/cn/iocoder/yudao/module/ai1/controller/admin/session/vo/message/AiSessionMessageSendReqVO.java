@@ -29,6 +29,7 @@ public class AiSessionMessageSendReqVO {
     private List<String> attachmentUrls;
 
     @Schema(description = "本轮思考档位，为空时使用模型默认档位", example = "medium")
+    @Size(max = 128, message = "思考档位长度不能超过 128 个字符")
     private String reasoningLevel;
 
 }

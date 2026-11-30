@@ -40,13 +40,14 @@ public class AiAskQuestionUtilsTest {
         AiSessionMessageDO.Ask ask = new AiSessionMessageDO.Ask().setToolCallId("toolu_01AbC").setToolName("ask_question")
                 .setArguments(arguments)
                 .setQuestions(List.of(new AiSessionMessageDO.AskQuestion("选哪个？", null, List.of(), true),
-                        new AiSessionMessageDO.AskQuestion("什么时候？", null, List.of(), false)))
-                .setAnswers(List.of(new AiSessionMessageDO.AskAnswer(List.of("A", "B"), null),
-                        new AiSessionMessageDO.AskAnswer(null, " 下周\"一\"🚀 ")));
+                        new AiSessionMessageDO.AskQuestion("选哪个？", null, List.of(), false)))
+                .setAnswers(List.of(new AiSessionMessageDO.AskAnswer(List.of("A", "B"), null, null),
+                        new AiSessionMessageDO.AskAnswer(null, " 下周\"一\"🚀 ", null)));
 
         List<Message> messages = AiAskQuestionUtils.buildToolCallMessages("我先确认一下", ask);
 
-        // 相邻的一对：原 tool call（编号、名称、入参原样）+ 同一编号的工具结果；回答是 JSON，转义正确、不丢多字节
+        // 相邻的一对：原 tool call（编号、名称、入参原样）+ 同一编号的工具结果；
+        // 回答是按题目顺序的 JSON 数组：题干相同也逐条保留，转义正确、不丢多字节
         assertEquals(2, messages.size());
         AssistantMessage assistantMessage = assertInstanceOf(AssistantMessage.class, messages.get(0));
         assertEquals("我先确认一下", assistantMessage.getText());
@@ -58,8 +59,57 @@ public class AiAskQuestionUtilsTest {
         assertEquals("toolu_01AbC", response.id());
         assertEquals("ask_question", response.name());
         assertTrue(response.responseData().startsWith(AiAskQuestionUtils.TOOL_RESPONSE_PREFIX));
-        assertEquals("{\"选哪个？\":\"A、B\",\"什么时候？\":\"下周\\\"一\\\"🚀\"}",
+        assertEquals("[{\"question\":\"选哪个？\",\"answer\":\"A、B\"},"
+                        + "{\"question\":\"选哪个？\",\"answer\":\"下周\\\"一\\\"🚀\"}]",
                 response.responseData().substring(AiAskQuestionUtils.TOOL_RESPONSE_PREFIX.length()));
+    }
+
+    @Test
+    public void testBuildToolCallMessages_allSkipped() {
+        AiSessionMessageDO.Ask ask = new AiSessionMessageDO.Ask().setToolCallId("toolu_01AbC").setToolName("ask_question")
+                .setArguments("{}")
+                .setQuestions(List.of(new AiSessionMessageDO.AskQuestion("选哪个？", null, List.of(), false),
+                        new AiSessionMessageDO.AskQuestion("选哪个？", null, List.of(), false)))
+                .setAnswers(List.of(new AiSessionMessageDO.AskAnswer(null, null, true),
+                        new AiSessionMessageDO.AskAnswer(null, null, true)));
+        assertTrue(AiAskQuestionUtils.isAnswered(ask));
+        assertTrue(AiAskQuestionUtils.isReplayable(ask));
+
+        List<Message> messages = AiAskQuestionUtils.buildToolCallMessages("", ask);
+
+        // 全部跳过：同一原 tool call 的一条结果，按题序逐题标 skipped，不编造回答
+        assertEquals("toolu_01AbC", assertInstanceOf(AssistantMessage.class, messages.get(0)).getToolCalls().get(0).id());
+        ToolResponseMessage.ToolResponse response = assertInstanceOf(ToolResponseMessage.class, messages.get(1)).getResponses().get(0);
+        assertEquals("toolu_01AbC", response.id());
+        assertEquals(AiAskQuestionUtils.TOOL_RESPONSE_PREFIX + "[{\"question\":\"选哪个？\",\"skipped\":true},"
+                + "{\"question\":\"选哪个？\",\"skipped\":true}]", response.responseData());
+        assertEquals("【向用户提问】\n1. 选哪个？\n   （未回答）\n2. 选哪个？\n   （未回答）", AiAskQuestionUtils.buildText(ask));
+    }
+
+    @Test
+    public void testBuildToolCallMessages_partialSkipped() {
+        AiSessionMessageDO.Ask ask = new AiSessionMessageDO.Ask().setToolCallId("toolu_02").setToolName("ask_question")
+                .setArguments("{}")
+                .setQuestions(List.of(new AiSessionMessageDO.AskQuestion("选哪个？", null, List.of(), false),
+                        new AiSessionMessageDO.AskQuestion("何时？", null, List.of(), false),
+                        new AiSessionMessageDO.AskQuestion("选哪个？", null, List.of(), false)))
+                .setAnswers(List.of(new AiSessionMessageDO.AskAnswer(List.of("A"), null, null),
+                        new AiSessionMessageDO.AskAnswer(null, null, true),
+                        new AiSessionMessageDO.AskAnswer(null, "B", null)));
+        assertTrue(AiAskQuestionUtils.isReplayable(ask));
+
+        List<Message> messages = AiAskQuestionUtils.buildToolCallMessages("", ask);
+
+        // 部分跳过：同一原 tool call 的一条结果，按题序保留回答，跳过的题只标 skipped，不编造回答
+        assertEquals("toolu_02", assertInstanceOf(AssistantMessage.class, messages.get(0)).getToolCalls().get(0).id());
+        ToolResponseMessage toolResponseMessage = assertInstanceOf(ToolResponseMessage.class, messages.get(1));
+        assertEquals(1, toolResponseMessage.getResponses().size());
+        assertEquals("toolu_02", toolResponseMessage.getResponses().get(0).id());
+        assertEquals(AiAskQuestionUtils.TOOL_RESPONSE_PREFIX + "[{\"question\":\"选哪个？\",\"answer\":\"A\"},"
+                        + "{\"question\":\"何时？\",\"skipped\":true},{\"question\":\"选哪个？\",\"answer\":\"B\"}]",
+                toolResponseMessage.getResponses().get(0).responseData());
+        assertEquals("【向用户提问】\n1. 选哪个？\n   回答：A\n2. 何时？\n   （未回答）\n3. 选哪个？\n   回答：B",
+                AiAskQuestionUtils.buildText(ask));
     }
 
     @Test
@@ -69,7 +119,7 @@ public class AiAskQuestionUtilsTest {
         // 没回答：注明
         assertEquals("【向用户提问】\n1. 选哪个？（选项：A / B）\n（用户没有回答）", AiAskQuestionUtils.buildText(ask));
         // 已回答：附上回答
-        ask.setAnswers(List.of(new AiSessionMessageDO.AskAnswer(List.of("B"), null)));
+        ask.setAnswers(List.of(new AiSessionMessageDO.AskAnswer(List.of("B"), null, null)));
         assertEquals("【向用户提问】\n1. 选哪个？（选项：A / B）\n   回答：B", AiAskQuestionUtils.buildText(ask));
         assertEquals("", AiAskQuestionUtils.buildText(null));
     }

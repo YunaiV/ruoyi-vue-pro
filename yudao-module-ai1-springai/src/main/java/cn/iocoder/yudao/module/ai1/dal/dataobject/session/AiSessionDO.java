@@ -65,6 +65,14 @@ public class AiSessionDO extends TenantBaseDO {
      */
     private Long modelId;
     /**
+     * 是否联网搜索：输入框的联网开关，默认关闭；发送时仍需 Agent 开启联网
+     */
+    private Boolean webSearch;
+    /**
+     * 思考档位：为空时使用模型默认档位；切换模型时清空
+     */
+    private String reasoningLevel;
+    /**
      * 是否置顶
      */
     private Boolean pinned;

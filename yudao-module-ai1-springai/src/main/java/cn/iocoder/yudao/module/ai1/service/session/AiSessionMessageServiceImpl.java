@@ -16,6 +16,7 @@ import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.message.AiSession
 import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.knowledge.AiKnowledgeDocumentDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.knowledge.AiKnowledgeChunkDO;
+import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionMessageDO;
 import cn.iocoder.yudao.module.ai1.dal.mysql.session.AiSessionMessageMapper;
@@ -24,6 +25,7 @@ import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageStatusEnum;
 import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai1.service.knowledge.AiKnowledgeDocumentService;
 import cn.iocoder.yudao.module.ai1.service.knowledge.AiKnowledgeChunkService;
+import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai1.service.session.runtime.AiSessionStreamRuntime;
 import cn.iocoder.yudao.module.ai1.tool.AiToolContext;
 import cn.iocoder.yudao.module.ai1.util.AiAskQuestionUtils;
@@ -68,6 +70,9 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
     private AiKnowledgeDocumentService knowledgeDocumentService;
 
     @Resource
+    private AiModelService modelService;
+
+    @Resource
     private AiSessionStreamRuntime sessionStreamRuntime;
 
     // ========== 我的：发送、续传、停止 ==========
@@ -90,13 +95,14 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
             // 1.4 整理附件地址（去空白、去重）
             List<String> attachmentUrls = normalizeAttachmentUrls(sendReqVO.getAttachmentUrls());
 
-            // 2. 同一事务内落库用户消息与助手占位
-            Long messageId = getSelf().createRoundMessages(session, sendReqVO.getContent(), attachmentUrls);
+            // 2. 同一事务内落库用户消息（带本轮设置快照）与助手占位
+            Long messageId = getSelf().createRoundMessages(session, agent, sendReqVO.getContent(), attachmentUrls,
+                    webSearch, StrUtil.trimToNull(sendReqVO.getReasoningLevel()));
 
             // 3. 投递生成任务，并打开 SSE 连接
             try {
                 sessionStreamRuntime.submit(messageId, session.getAgentId(), session.getId(), sendReqVO.getContent(),
-                        webSearch, attachmentUrls, sendReqVO.getReasoningLevel());
+                        attachmentUrls);
             } catch (Exception e) {
                 // 仅补偿投递失败；SSE 打开失败不影响已投递的后台任务
                 failSubmittedMessage(messageId);
@@ -148,15 +154,19 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
     }
 
     /**
-     * 开启一轮会话：锁定会话并校验没有生成中的回复 → 首条消息自动生成标题 → 落库用户消息（完成）与助手占位（生成中）
+     * 开启一轮会话：锁定会话并校验没有生成中的回复 → 首条消息自动生成标题 → 解析本轮模型 → 落库用户消息（完成）与助手占位（生成中）
      *
      * @param session 已校验归属的会话
+     * @param agent 已校验可用的 Agent
      * @param content 提问内容
      * @param attachmentUrls 附件地址数组
+     * @param webSearch 本轮是否提供联网搜索
+     * @param reasoningLevel 本轮思考档位，为空时使用模型默认档位
      * @return 助手消息编号，即结果流标识
      */
     @Transactional(rollbackFor = Exception.class)
-    public Long createRoundMessages(AiSessionDO session, String content, List<String> attachmentUrls) {
+    public Long createRoundMessages(AiSessionDO session, AiAgentDO agent, String content, List<String> attachmentUrls,
+                                    boolean webSearch, String reasoningLevel) {
         // 1.1 刷新会话活跃时间：更新语句同时取得会话行锁，持有到事务提交，同一会话并发的发送在此串行
         sessionService.touchSession(session.getId());
         // 1.2 重新校验同一会话没有生成中的回复：后到者读到先到者已提交的占位，返回明确错误码
@@ -172,10 +182,16 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
                     ? StrUtil.sub(title, 0, AiSessionDO.TITLE_MAX_LENGTH - 3) + "..." : title);
         }
 
-        // 3. 用户消息 + 助手占位；刷新页面后，前端按生成中的助手消息编号续传
+        // 3. 本轮模型：锁内读取会话当前改选的模型，没有时使用 Agent 的默认供应商与模型；均需开启且为对话模型
+        AiSessionDO latestSession = ObjUtil.defaultIfNull(sessionService.getSession(session.getId()), session);
+        AiModelDO model = latestSession.getModelId() != null ? modelService.validateChatModel(null, latestSession.getModelId())
+                : modelService.validateChatModel(agent.getProviderId(), agent.getModelId());
+
+        // 4. 用户消息（本轮模型、设置的快照，生成与续接都按它执行） + 助手占位；刷新页面后，前端按生成中的助手消息编号续传
         sessionMessageMapper.insert(new AiSessionMessageDO().setSessionId(session.getId())
                 .setRole(AiSessionMessageRoleEnum.USER.getRole()).setParts(AiSessionUtils.buildTextParts(content))
-                .setAttachmentUrls(attachmentUrls).setStatus(AiSessionMessageStatusEnum.SUCCESS.getStatus()));
+                .setAttachmentUrls(attachmentUrls).setStatus(AiSessionMessageStatusEnum.SUCCESS.getStatus())
+                .setModelId(model.getId()).setModel(model.getModel()).setWebSearch(webSearch).setReasoningLevel(reasoningLevel));
         AiSessionMessageDO assistantMessage = new AiSessionMessageDO().setSessionId(session.getId())
                 .setRole(AiSessionMessageRoleEnum.ASSISTANT.getRole()).setParts(new ArrayList<>())
                 .setStatus(AiSessionMessageStatusEnum.GENERATING.getStatus());
@@ -211,12 +227,8 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
             throw exception(SESSION_MESSAGE_NOT_EXISTS);
         }
         AiSessionDO session = sessionService.validateSessionMy(userId, message.getSessionId());
-        AiAgentDO agent = agentService.validateAgentUsable(session.getAgentId(), userId);
-        // 1.2 联网搜索需 Agent 开启：请求参数可不传；Agent 的开关非空（库表默认 false）
-        boolean webSearch = Boolean.TRUE.equals(answerReqVO.getWebSearch());
-        if (webSearch && !agent.getWebSearchEnabled()) {
-            throw exception(SESSION_WEB_SEARCH_DISABLED);
-        }
+        // 续接的模型、联网、思考档位由执行时按本轮原提问的快照还原，这里不读取
+        agentService.validateAgentUsable(session.getAgentId(), userId);
 
         // 2. 同一事务内：登记回答并创建续接占位；已回答过时返回原来的续接占位，不再改写回答
         Long continuationMessageId = getSelf().answerAsk(session, answerReqVO);
@@ -228,8 +240,7 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
         if (continuation != null && AiSessionMessageStatusEnum.isGenerating(continuation.getStatus())
                 && !sessionStreamRuntime.isResultStreamExists(continuationMessageId)) {
             try {
-                sessionStreamRuntime.submitContinuation(continuationMessageId, session.getAgentId(), session.getId(),
-                        webSearch, answerReqVO.getReasoningLevel());
+                sessionStreamRuntime.submitContinuation(continuationMessageId, session.getAgentId(), session.getId());
             } catch (Exception e) {
                 log.warn("[answerSessionMessage][用户({}) 消息({}) 续接占位({}) 投递失败]", userId,
                         answerReqVO.getMessageId(), continuationMessageId, e);
@@ -244,7 +255,7 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
      * 登记提问的回答：锁定会话 → 校验提问待回答 → 校验回答 → 创建续接占位 → 回写提问
      *
      * 1. 只能回答会话中最后一条、已成功结束的助手消息里待回答的提问；已停止、失败的回复不能回答
-     * 2. 同一提问已回答时（重复提交、提交后连接中断），不改写回答，直接返回原来的续接占位
+     * 2. 同一提问已回答时（重复提交、提交后连接中断），不改写，直接返回原来的续接占位
      *
      * @param session     已校验归属的会话
      * @param answerReqVO 回答信息
@@ -265,7 +276,7 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
                 || !answerReqVO.getToolCallId().equals(ask.getToolCallId())) {
             throw exception(SESSION_MESSAGE_ASK_NOT_PENDING);
         }
-        // 1.3 已回答：不改写回答，返回原来的续接占位，由调用方按需重新投递
+        // 1.3 已回答：不改写，返回原来的续接占位，由调用方按需重新投递
         if (AiAskQuestionUtils.isAnswered(ask)) {
             if (ask.getContinuationMessageId() == null) {
                 throw exception(SESSION_MESSAGE_ASK_NOT_PENDING);
@@ -281,7 +292,7 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
         if (CollUtil.isNotEmpty(getGeneratingAssistantMessageIdList(session.getId()))) {
             throw exception(SESSION_MESSAGE_GENERATING);
         }
-        // 1.6 按保存的题目校验回答
+        // 1.6 按保存的题目校验回答：每题有回答或明确跳过
         List<AiSessionMessageDO.AskAnswer> answers = validateAskAnswers(ask, answerReqVO.getAnswers());
 
         // 2. 续接占位：与发送消息的助手占位一致，刷新页面后前端按生成中的助手消息编号续传
@@ -301,7 +312,7 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
     }
 
     /**
-     * 按保存的题目校验用户提交的回答：数量一致；选项须是该题的选项、不重复，单选最多一个；每题至少有选项或自定义回答
+     * 按保存的题目校验用户提交的回答：数量一致；每题明确跳过，或选项须是该题的选项、不重复，单选最多一个，且至少有选项或自定义回答
      *
      * 1. 只校验用户提交的回答；模型给出的题目在 ask_question 登记时已校验，不合法的错误返回给模型
      * 2. 回答会作为原 tool call 的结果回给模型，选项不在题目里时拒绝，前端保留卡片供用户修改后重试；
@@ -326,7 +337,12 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
             if (answer == null) {
                 throw exception(SESSION_MESSAGE_ASK_ANSWER_INVALID, "请回答第 " + (i + 1) + " 个问题");
             }
-            // 2.2 选项：须是该题的选项，且不重复；单选最多一个
+            // 2.2 明确跳过本题：只记跳过，不保留选项、自定义回答
+            if (Boolean.TRUE.equals(answer.getSkipped())) {
+                result.add(new AiSessionMessageDO.AskAnswer(null, null, true));
+                continue;
+            }
+            // 2.3 选项：须是该题的选项，且不重复；单选最多一个
             List<String> options = CollUtil.emptyIfNull(answer.getOptions());
             Set<String> labels = convertSet(CollUtil.emptyIfNull(question.getOptions()), AiSessionMessageDO.AskOption::getLabel);
             if (!labels.containsAll(options) || new HashSet<>(options).size() != options.size()) {
@@ -335,13 +351,13 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
             if (!Boolean.TRUE.equals(question.getMultiSelect()) && options.size() > 1) {
                 throw exception(SESSION_MESSAGE_ASK_ANSWER_INVALID, "第 " + (i + 1) + " 个问题只能选择一项");
             }
-            // 2.3 自定义回答：去除首尾空白；与选项至少有一个
+            // 2.4 自定义回答：去除首尾空白；与选项至少有一个；没有明确跳过时不能为空
             String text = StrUtil.trimToNull(answer.getText());
             if (options.isEmpty() && text == null) {
                 throw exception(SESSION_MESSAGE_ASK_ANSWER_INVALID, "请回答第 " + (i + 1) + " 个问题");
             }
-            // 2.4 整理后的单题回答
-            result.add(new AiSessionMessageDO.AskAnswer(new ArrayList<>(options), text));
+            // 2.5 整理后的单题回答
+            result.add(new AiSessionMessageDO.AskAnswer(new ArrayList<>(options), text, null));
         }
         return result;
     }
@@ -443,6 +459,11 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
     @Override
     public List<AiSessionMessageDO> getNormalSessionMessageList(Long sessionId, Long minId, Long maxId) {
         return sessionMessageMapper.selectNormalListBySessionIdAndIdBetween(sessionId, minId, maxId);
+    }
+
+    @Override
+    public AiSessionMessageDO getLastUserSessionMessage(Long sessionId, Long messageId) {
+        return sessionMessageMapper.selectLastUserBySessionIdAndIdLt(sessionId, messageId);
     }
 
     @Override

@@ -102,7 +102,7 @@ public class AiSessionCompactorTest extends BaseMockitoUnitTest {
         // 续接：原提问 + 已回答的提问在视图末尾，按原 tool call 回放为相邻的一对；没回答的旧提问只按文本回放
         AiSessionMessageDO.Ask abandoned = buildAsk("call_old", null);
         AiSessionMessageDO.Ask answered = buildAsk("call_1",
-                List.of(new AiSessionMessageDO.AskAnswer(List.of("A"), "尽快")));
+                List.of(new AiSessionMessageDO.AskAnswer(List.of("A"), "尽快", null)));
         mockMessages(0L, buildMessage(1L, AiSessionMessageRoleEnum.USER, "旧问题"),
                 buildAskMessage(2L, "", abandoned),
                 buildMessage(3L, AiSessionMessageRoleEnum.USER, "选方案"),
@@ -124,7 +124,7 @@ public class AiSessionCompactorTest extends BaseMockitoUnitTest {
         assertEquals(1, toolResponseMessage.getResponses().size());
         assertEquals("call_1", toolResponseMessage.getResponses().get(0).id());
         assertEquals("ask_question", toolResponseMessage.getResponses().get(0).name());
-        assertEquals("用户已回答你的问题：{\"选哪个方案？\":\"A、尽快\"}", toolResponseMessage.getResponses().get(0).responseData());
+        assertEquals("用户已回答你的问题：[{\"question\":\"选哪个方案？\",\"answer\":\"A、尽快\"}]", toolResponseMessage.getResponses().get(0).responseData());
     }
 
     private static AiSessionMessageDO.Ask buildAsk(String toolCallId, List<AiSessionMessageDO.AskAnswer> answers) {

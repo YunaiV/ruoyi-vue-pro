@@ -46,13 +46,23 @@ public class AiAskQuestionUtils {
     }
 
     /**
-     * 提问是否已回答：回答已持久
+     * 提问是否已回答：回答已持久（逐题跳过也是一条回答）
      *
      * @param ask 提问
      * @return 是否已回答
      */
     public static boolean isAnswered(AiSessionMessageDO.Ask ask) {
         return ask != null && CollUtil.isNotEmpty(ask.getAnswers());
+    }
+
+    /**
+     * 单题是否被用户明确跳过
+     *
+     * @param answer 单题回答
+     * @return 是否跳过
+     */
+    public static boolean isSkipped(AiSessionMessageDO.AskAnswer answer) {
+        return answer != null && Boolean.TRUE.equals(answer.getSkipped());
     }
 
     /**
@@ -86,16 +96,25 @@ public class AiAskQuestionUtils {
     }
 
     /**
-     * 原 tool call 的结果：问题 → 回答的 JSON，前加固定说明
+     * 原 tool call 的结果：按题目顺序的「问题、回答」JSON 数组，前加固定说明；题干相同的问题也逐条保留各自的回答，
+     * 明确跳过的题为「问题、skipped:true」，不编造回答
      *
      * @param ask 已回答的提问
      * @return 结果文本
      */
     public static String buildToolResponse(AiSessionMessageDO.Ask ask) {
-        Map<String, String> answers = new LinkedHashMap<>();
         List<AiSessionMessageDO.AskQuestion> questions = CollUtil.emptyIfNull(ask.getQuestions());
+        List<Map<String, Object>> answers = new ArrayList<>();
         for (int i = 0; i < questions.size(); i++) {
-            answers.put(questions.get(i).getQuestion(), formatAnswer(CollUtil.get(ask.getAnswers(), i)));
+            Map<String, Object> answer = new LinkedHashMap<>();
+            answer.put("question", questions.get(i).getQuestion());
+            AiSessionMessageDO.AskAnswer item = CollUtil.get(ask.getAnswers(), i);
+            if (isSkipped(item)) {
+                answer.put("skipped", true);
+            } else {
+                answer.put("answer", formatAnswer(item));
+            }
+            answers.add(answer);
         }
         return TOOL_RESPONSE_PREFIX + JsonUtils.toJsonString(answers);
     }
@@ -130,7 +149,7 @@ public class AiAskQuestionUtils {
         if (ask == null || CollUtil.isEmpty(ask.getQuestions())) {
             return "";
         }
-        // 2. 逐题拼接：题目、选项；已回答时附上回答
+        // 2. 逐题拼接：题目、选项；已回答时附上回答，跳过的题注明未回答
         boolean answered = isAnswered(ask);
         StringBuilder text = new StringBuilder("【向用户提问】");
         for (int i = 0; i < ask.getQuestions().size(); i++) {
@@ -142,7 +161,8 @@ public class AiAskQuestionUtils {
                 text.append("（选项：").append(options).append("）");
             }
             if (answered) {
-                text.append("\n   回答：").append(formatAnswer(CollUtil.get(ask.getAnswers(), i)));
+                AiSessionMessageDO.AskAnswer answer = CollUtil.get(ask.getAnswers(), i);
+                text.append(isSkipped(answer) ? "\n   （未回答）" : "\n   回答：" + formatAnswer(answer));
             }
         }
         // 3. 没有回答：注明，避免模型误以为用户已作答

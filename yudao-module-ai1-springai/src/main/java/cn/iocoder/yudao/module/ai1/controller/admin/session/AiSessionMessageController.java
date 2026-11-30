@@ -66,7 +66,7 @@ public class AiSessionMessageController {
     }
 
     @PostMapping("/answer")
-    @Operation(summary = "回答提问", description = "回答助手消息中 ask_question 的提问，并在新的助手消息上续接生成，返回续接的助手消息编号；"
+    @Operation(summary = "回答提问", description = "回答助手消息中 ask_question 的提问（可逐题跳过），并在新的助手消息上续接生成，返回续接的助手消息编号；"
             + "流式结果通过断线续传接口获取。同一提问只登记一次回答，重复提交时返回原来的续接消息，并在其未开始执行时重新投递")
     public CommonResult<Long> answerSessionMessage(@Valid @RequestBody AiSessionMessageAnswerReqVO answerReqVO) {
         return success(sessionMessageService.answerSessionMessage(getLoginUserId(), answerReqVO));

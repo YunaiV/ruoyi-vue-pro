@@ -63,7 +63,22 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
         assertEquals(1L, session.getAgentId());
         assertEquals(AiSessionDO.TITLE_DEFAULT, session.getTitle());
         assertFalse(session.getPinned());
+        assertFalse(session.getWebSearch());
+        assertNull(session.getReasoningLevel());
         verify(agentService).validateAgentUsable(1L, 100L);
+    }
+
+    @Test
+    public void testCreateSessionMy_withSettings() {
+        // 调用：一并保存新会话选择的模型、联网、思考档位
+        Long id = sessionService.createSessionMy(100L, new AiSessionCreateMyReqVO().setAgentId(1L)
+                .setModelId(9L).setWebSearch(true).setReasoningLevel("high"));
+        // 断言
+        AiSessionDO session = sessionMapper.selectById(id);
+        assertEquals(9L, session.getModelId());
+        assertTrue(session.getWebSearch());
+        assertEquals("high", session.getReasoningLevel());
+        verify(modelService).validateChatModel(null, 9L);
     }
 
     @Test
@@ -139,6 +154,42 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
         assertEquals("改标题", session.getTitle());
         assertTrue(session.getPinned());
         assertNotNull(session.getPinnedTime());
+    }
+
+    @Test
+    public void testUpdateSessionMy_settings() {
+        // mock 数据：更新时间改为较早的时间
+        Long id = sessionService.createSessionMy(100L, new AiSessionCreateMyReqVO().setAgentId(1L));
+        LocalDateTime oldTime = LocalDateTime.of(2020, 1, 1, 0, 0);
+        sessionMapper.update(new LambdaUpdateWrapper<AiSessionDO>().eq(AiSessionDO::getId, id)
+                .set(AiSessionDO::getUpdateTime, oldTime));
+
+        // 调用：开启联网、选择思考档位；只改设置，不改变会话的活跃时间
+        sessionService.updateSessionMy(100L, new AiSessionUpdateMyReqVO().setId(id).setWebSearch(true).setReasoningLevel("high"));
+        AiSessionDO session = sessionService.getSession(id);
+        assertTrue(session.getWebSearch());
+        assertEquals("high", session.getReasoningLevel());
+        assertEquals(oldTime, session.getUpdateTime());
+
+        // 调用：只改标题，未提供的设置不修改
+        sessionService.updateSessionMy(100L, new AiSessionUpdateMyReqVO().setId(id).setTitle("改标题"));
+        session = sessionService.getSession(id);
+        assertTrue(session.getWebSearch());
+        assertEquals("high", session.getReasoningLevel());
+
+        // 调用：思考档位传空串，恢复模型默认；联网不变
+        sessionService.updateSessionMy(100L, new AiSessionUpdateMyReqVO().setId(id).setReasoningLevel(""));
+        session = sessionService.getSession(id);
+        assertTrue(session.getWebSearch());
+        assertNull(session.getReasoningLevel());
+
+        // 调用：切换模型时，思考档位恢复模型默认
+        sessionService.updateSessionMy(100L, new AiSessionUpdateMyReqVO().setId(id).setWebSearch(false).setReasoningLevel("low"));
+        sessionService.updateSessionModelMy(100L, new AiSessionUpdateModelReqVO().setId(id).setModelId(9L));
+        session = sessionService.getSession(id);
+        assertFalse(session.getWebSearch());
+        assertNull(session.getReasoningLevel());
+        assertEquals(9L, session.getModelId());
     }
 
     @Test

@@ -48,6 +48,7 @@ import cn.iocoder.yudao.module.ai1.util.AiChatUtils;
 import cn.iocoder.yudao.module.ai1.util.AiDocumentUtils;
 import cn.iocoder.yudao.module.ai1.util.FileTypeUtils;
 import cn.iocoder.yudao.module.ai1.util.AiReasoningUtils;
+import cn.iocoder.yudao.module.ai1.util.AiSessionUtils;
 import jakarta.annotation.Resource;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
@@ -272,9 +273,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     private static final String FIELD_AGENT_ID = "agentId";
     private static final String FIELD_SESSION_ID = "sessionId";
     private static final String FIELD_CONTENT = "content";
-    private static final String FIELD_WEB_SEARCH = "webSearch";
     private static final String FIELD_ATTACHMENT_URLS = "attachmentUrls";
-    private static final String FIELD_REASONING_LEVEL = "reasoningLevel";
     private static final String FIELD_TENANT_ID = "tenantId";
     /**
      * 续接任务标记：用户回答 ask_question 后，按原 tool call 续接，不再追加当前提问与附件
@@ -478,13 +477,10 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
      * @param agentId   Agent 编号
      * @param sessionId 会话编号
      * @param content   用户提问内容
-     * @param webSearch 本轮是否提供联网搜索
      * @param attachmentUrls 本轮附件地址数组
-     * @param reasoningLevel 本轮思考档位，为空时使用模型默认档位
      */
-    public void submit(Long messageId, Long agentId, Long sessionId, String content, boolean webSearch,
-                       List<String> attachmentUrls, String reasoningLevel) {
-        submit(messageId, agentId, sessionId, content, webSearch, attachmentUrls, reasoningLevel, false);
+    public void submit(Long messageId, Long agentId, Long sessionId, String content, List<String> attachmentUrls) {
+        submit(messageId, agentId, sessionId, content, attachmentUrls, false);
     }
 
     /**
@@ -496,15 +492,13 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
      * @param messageId      续接占位的助手消息编号，即结果流标识
      * @param agentId        Agent 编号
      * @param sessionId      会话编号
-     * @param webSearch      本轮是否提供联网搜索
-     * @param reasoningLevel 本轮思考档位，为空时使用模型默认档位
      */
-    public void submitContinuation(Long messageId, Long agentId, Long sessionId, boolean webSearch, String reasoningLevel) {
-        submit(messageId, agentId, sessionId, "", webSearch, null, reasoningLevel, true);
+    public void submitContinuation(Long messageId, Long agentId, Long sessionId) {
+        submit(messageId, agentId, sessionId, "", null, true);
     }
 
-    private void submit(Long messageId, Long agentId, Long sessionId, String content, boolean webSearch,
-                        List<String> attachmentUrls, String reasoningLevel, boolean continuation) {
+    private void submit(Long messageId, Long agentId, Long sessionId, String content,
+                        List<String> attachmentUrls, boolean continuation) {
         // 1. 组装任务字段
         Map<String, String> fields = new LinkedHashMap<>();
         // 1.1 租户可选：存在租户才携带，关闭多租户时 worker 直接执行
@@ -517,12 +511,8 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         fields.put(FIELD_AGENT_ID, String.valueOf(agentId));
         fields.put(FIELD_SESSION_ID, String.valueOf(sessionId));
         fields.put(FIELD_CONTENT, content);
-        fields.put(FIELD_WEB_SEARCH, String.valueOf(webSearch));
         if (CollUtil.isNotEmpty(attachmentUrls)) {
             fields.put(FIELD_ATTACHMENT_URLS, JsonUtils.toJsonString(attachmentUrls));
-        }
-        if (StrUtil.isNotBlank(reasoningLevel)) {
-            fields.put(FIELD_REASONING_LEVEL, reasoningLevel);
         }
         if (continuation) {
             fields.put(FIELD_CONTINUATION, Boolean.TRUE.toString());
@@ -928,10 +918,8 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         // 2. 解析任务字段
         Long agentId = Convert.toLong(fields.get(FIELD_AGENT_ID));
         String content = fields.get(FIELD_CONTENT);
-        boolean webSearch = Boolean.parseBoolean(fields.get(FIELD_WEB_SEARCH));
         List<String> attachmentUrls = StrUtil.isNotBlank(fields.get(FIELD_ATTACHMENT_URLS))
                 ? JsonUtils.parseArray(fields.get(FIELD_ATTACHMENT_URLS), String.class) : Collections.emptyList();
-        String reasoningLevel = fields.get(FIELD_REASONING_LEVEL);
         boolean continuation = Boolean.parseBoolean(fields.get(FIELD_CONTINUATION));
 
         // 3. 登记运行上下文，供停止时中断生成线程
@@ -960,8 +948,8 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
             // 4.2 标记生成已开始；长思考没有增量时，续传也不会误判结果流丢失
             checkTaskLock(lock, workerThreadId);
             appendResult(messageId, AiSessionStreamEventEnum.PING.getEvent(), EMPTY_DATA);
-            generate(context, buffer, result, messageId, agentId, sessionId, content, webSearch,
-                    attachmentUrls, reasoningLevel, continuation, lock, workerThreadId);
+            generate(context, buffer, result, messageId, agentId, sessionId, content,
+                    attachmentUrls, continuation, lock, workerThreadId);
         } catch (Exception e) {
             failure = e;
         } finally {
@@ -1102,25 +1090,29 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
      * @param agentId   Agent 编号
      * @param sessionId 会话编号
      * @param content   用户提问内容
-     * @param webSearch 本轮是否提供联网搜索
      * @param attachmentUrls 本轮附件地址数组
-     * @param reasoningLevel 本轮思考档位
-     * @param continuation   是否为回答 ask_question 后的续接：上下文按会话历史还原，不追加当前提问与附件
+     * @param continuation   是否为回答 ask_question 后的续接：上下文按会话历史还原，不追加当前提问；本轮原提问的附件按原样恢复
      * @param lock           执行锁
      * @param workerThreadId worker 线程编号，用于校验执行锁归属
      */
     private void generate(RunContext context, AiSessionMessagePartBuffer buffer, GenerateResult result,
-                          Long messageId, Long agentId, Long sessionId, String content, boolean webSearch,
-                          List<String> attachmentUrls, String reasoningLevel, boolean continuation,
-                          RLock lock, long workerThreadId) {
+                          Long messageId, Long agentId, Long sessionId, String content,
+                          List<String> attachmentUrls, boolean continuation, RLock lock, long workerThreadId) {
         // 1.1 生成可能发生在其他节点，重新校验会话存在、Agent 对会话用户仍可用（开启，且公开或本人创建）
         AiSessionDO session = sessionService.getSession(sessionId);
         if (session == null) {
             throw new IllegalStateException("会话(" + sessionId + ") 不存在");
         }
         AiAgentDO agent = agentService.validateAgentUsable(agentId, session.getUserId());
-        // 1.2 模型：会话改选的模型优先，否则使用 Agent 的默认供应商与模型；均需开启且为对话模型
-        AiModelDO model = session.getModelId() != null ? modelService.validateChatModel(null, session.getModelId())
+        // 1.2 本轮设置：取本轮的原提问（助手消息之前最近的一条 user 消息；续接时多次提问也是同一条），按它发送时的快照，
+        // 之后会话改选的模型、设置不影响本轮。没有快照的存量消息：联网关闭、模型默认档位
+        AiSessionMessageDO originalUserMessage = sessionMessageService.getLastUserSessionMessage(sessionId, messageId);
+        boolean webSearch = originalUserMessage != null && Boolean.TRUE.equals(originalUserMessage.getWebSearch());
+        String reasoningLevel = originalUserMessage != null ? originalUserMessage.getReasoningLevel() : null;
+        // 1.3 模型：本轮快照的模型，没有快照时会话改选的模型优先，否则使用 Agent 的默认供应商与模型；均需开启且为对话模型
+        Long modelId = originalUserMessage != null && originalUserMessage.getModelId() != null
+                ? originalUserMessage.getModelId() : session.getModelId();
+        AiModelDO model = modelId != null ? modelService.validateChatModel(null, modelId)
                 : modelService.validateChatModel(agent.getProviderId(), agent.getModelId());
         result.setModelId(model.getId()).setModel(model.getModel());
 
@@ -1169,6 +1161,17 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         Integer maxTokens = resolveMaxTokens(agent, model);
         AiSessionCompactor.View view = sessionCompactor.loadView(sessionId, messageId, model, maxTokens,
                 getPromptOverheadChars(systemMessage, userMessage, attachmentMessage, toolCallbacks));
+        // 4.3 续接：从本轮的原提问恢复附件，回放时替换历史里的原提问（最近一轮始终在视图里，即视图中最后一条 user 消息），见 buildPrompt。
+        // 原提问的正文已按历史计入视图，这里只把附件正文计入固定占用，按已有算法重算历史预算；压缩后重读视图沿用这个预算
+        if (continuation) {
+            if (originalUserMessage != null && CollUtil.isNotEmpty(originalUserMessage.getAttachmentUrls())) {
+                userMessage = buildUserMessage(AiSessionUtils.getText(originalUserMessage.getParts()),
+                        originalUserMessage.getAttachmentUrls(), model);
+                attachmentMessage = buildAttachmentUserMessage(originalUserMessage.getAttachmentUrls(), model);
+                view.setHistoryMaxTokens(sessionCompactor.resolveHistoryMaxTokens(model, maxTokens,
+                        getPromptOverheadChars(systemMessage, null, attachmentMessage, toolCallbacks)));
+            }
+        }
         // 本轮的固定占用已经超过模型的输入上限：没有历史也发不出去，不调用摘要与对话模型，直接以“上下文过长”结束
         if (sessionCompactor.isPromptTooLong(view)) {
             throw new ContextTooLongException(null);
@@ -1200,7 +1203,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         // 6. 流式会话。首个对话请求被供应商明确拒为输入超窗时，补救压缩一次，并在同一占位上重发一次
         try {
             streamChat(context, buffer, result, toolContext, messageId, agentId, session, model, chatModel,
-                    buildPrompt(systemMessage, view, userMessage, attachmentMessage, chatOptions));
+                    buildPrompt(systemMessage, view, userMessage, attachmentMessage, continuation, chatOptions));
         } catch (RuntimeException e) {
             // 6.1 只按平台的精确错误码识别，不根据状态码、错误文案或 finish_reason 推断
             if (context.isStopped() || !AiChatUtils.isContextLengthExceeded(platform, e)) {
@@ -1221,7 +1224,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
             log.info("[generate][助手消息({}) 首个请求被拒为输入超窗，已补救压缩并重发]", messageId);
             try {
                 streamChat(context, buffer, result, toolContext, messageId, agentId, session, model, chatModel,
-                        buildPrompt(systemMessage, compactedView, userMessage, attachmentMessage, chatOptions));
+                        buildPrompt(systemMessage, compactedView, userMessage, attachmentMessage, continuation, chatOptions));
             } catch (RuntimeException retryException) {
                 if (!context.isStopped() && AiChatUtils.isContextLengthExceeded(platform, retryException)) {
                     throw new ContextTooLongException(retryException);
@@ -1269,13 +1272,28 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     }
 
     /**
-     * 构建 Prompt：系统指令 + 上下文视图（摘要、原文） + 当前提问（只加一次） + 附件；续接时没有当前提问与附件
+     * 构建 Prompt：系统指令 + 上下文视图（摘要、原文） + 当前提问（只加一次） + 附件
+     *
+     * 续接时没有当前提问：userMessage 是恢复了附件的本轮原提问，替换历史里的原提问（视图中最后一条 user 消息，之后只有助手消息），
+     * 附件消息紧随其后，都在原 tool call 与工具结果之前；原提问没有附件时为空，历史原样回放
      */
     private Prompt buildPrompt(SystemMessage systemMessage, AiSessionCompactor.View view, UserMessage userMessage,
-                               UserMessage attachmentMessage, ChatOptions chatOptions) {
+                               UserMessage attachmentMessage, boolean continuation, ChatOptions chatOptions) {
         List<Message> messages = new ArrayList<>();
         messages.add(systemMessage);
         messages.addAll(sessionCompactor.buildHistoryMessages(view));
+        // 1. 续接：在原位置替换原提问，附件紧随其后
+        if (continuation) {
+            int index = getLastUserMessageIndex(messages);
+            if (userMessage != null && index > 0) {
+                messages.set(index, userMessage);
+                if (attachmentMessage != null) {
+                    messages.add(index + 1, attachmentMessage);
+                }
+            }
+            return new Prompt(messages, chatOptions);
+        }
+        // 2. 新一轮：当前提问、附件追加在最后
         if (userMessage != null) {
             messages.add(userMessage);
         }
@@ -1283,6 +1301,18 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
             messages.add(attachmentMessage);
         }
         return new Prompt(messages, chatOptions);
+    }
+
+    /**
+     * 获得消息列表中最后一条 user 消息的下标：工具结果不是 user 消息；没有时返回 -1
+     */
+    private static int getLastUserMessageIndex(List<Message> messages) {
+        for (int i = messages.size() - 1; i >= 0; i--) {
+            if (messages.get(i) instanceof UserMessage) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     /**

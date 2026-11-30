@@ -22,17 +22,11 @@ public class AiSessionMessageAnswerReqVO {
     @NotBlank(message = "工具调用编号不能为空")
     private String toolCallId;
 
-    @Schema(description = "回答，与问题一一对应", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "回答，与问题一一对应；跳过的题传 skipped 为 true", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotEmpty(message = "回答不能为空")
     @Size(max = 10, message = "回答不能超过 10 个")
     @Valid
     private List<Answer> answers;
-
-    @Schema(description = "续接时是否提供联网搜索，默认关闭", example = "false")
-    private Boolean webSearch;
-
-    @Schema(description = "续接时的思考档位，为空时使用模型默认档位", example = "medium")
-    private String reasoningLevel;
 
     @Schema(description = "单题回答")
     @Data
@@ -45,6 +39,9 @@ public class AiSessionMessageAnswerReqVO {
         @Schema(description = "自定义回答", example = "都可以")
         @Size(max = 1000, message = "自定义回答不能超过 1000 个字符")
         private String text;
+
+        @Schema(description = "是否跳过本题：为 true 时忽略选项、自定义回答", example = "false")
+        private Boolean skipped;
 
     }
 

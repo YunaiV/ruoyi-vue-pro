@@ -13,7 +13,6 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
-// TODO DONE @AI：要不要像别的 service 有分块？（已按「我的 / 查询 / 内部」分块）
 /**
  * AI 会话消息 Service 接口
  *
@@ -49,6 +48,7 @@ public interface AiSessionMessageService {
      *
      * 1. 不打开 SSE 连接：调用方拿返回的续接占位编号，走 {@link #resumeSessionMessageStream} 接收流式结果
      * 2. 同一提问只登记一次回答：已回答时不再改写，返回原来的续接占位；它仍在生成中、但还没开始执行（投递失败、提交后中断）时重新投递
+     * 3. 可以逐题跳过（单题 skipped 为 true）：续接时原 tool call 的结果按题序标明跳过的题，不编造回答
      *
      * @param userId      用户编号
      * @param answerReqVO 回答信息
@@ -119,6 +119,15 @@ public interface AiSessionMessageService {
      * @return 消息列表，按编号升序
      */
     List<AiSessionMessageDO> getNormalSessionMessageList(Long sessionId, Long minId, Long maxId);
+
+    /**
+     * 获得助手消息所在轮次的原提问：会话中编号小于该助手消息的最后一条 user 消息；续接时多次提问也是同一条
+     *
+     * @param sessionId 会话编号
+     * @param messageId 助手消息编号（不含）
+     * @return 用户消息；没有时返回 null
+     */
+    AiSessionMessageDO getLastUserSessionMessage(Long sessionId, Long messageId);
 
     /**
      * 获得会话最新的一条上下文摘要

@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.dal.mysql.session;
 
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
@@ -71,6 +72,25 @@ public interface AiSessionMapper extends BaseMapperX<AiSessionDO> {
     }
 
     /**
+     * 更新联网搜索、思考档位：只改字段，会话的活跃时间保持不变
+     *
+     * @param id 编号
+     * @param webSearch 是否联网搜索，为空时不修改
+     * @param reasoningLevel 思考档位，为 null 时不修改，空串时清空（使用模型默认档位）
+     */
+    default void updateSettings(Long id, Boolean webSearch, String reasoningLevel) {
+        LambdaUpdateWrapper<AiSessionDO> wrapper = new LambdaUpdateWrapper<AiSessionDO>().eq(AiSessionDO::getId, id)
+                .setSql("update_time = update_time");
+        if (webSearch != null) {
+            wrapper.set(AiSessionDO::getWebSearch, webSearch);
+        }
+        if (reasoningLevel != null) {
+            wrapper.set(AiSessionDO::getReasoningLevel, StrUtil.emptyToNull(reasoningLevel));
+        }
+        update(wrapper);
+    }
+
+    /**
      * 取得会话行锁，持有到事务提交；不改任何字段，会话的活跃时间保持不变
      *
      * 使用更新语句而不是 FOR UPDATE：各数据库通用，并与发送消息时刷新活跃时间取的是同一把行锁
@@ -83,9 +103,12 @@ public interface AiSessionMapper extends BaseMapperX<AiSessionDO> {
                 .setSql("update_time = update_time"));
     }
 
+    /**
+     * 切换会话模型：显式写入，支持置空；思考档位按模型区分，同时恢复为模型默认档位
+     */
     default void updateModelId(Long id, Long modelId) {
         update(new LambdaUpdateWrapper<AiSessionDO>().eq(AiSessionDO::getId, id)
-                .set(AiSessionDO::getModelId, modelId));
+                .set(AiSessionDO::getModelId, modelId).set(AiSessionDO::getReasoningLevel, null));
     }
 
 }

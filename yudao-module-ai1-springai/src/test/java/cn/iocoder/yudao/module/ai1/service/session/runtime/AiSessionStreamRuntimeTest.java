@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.service.session.runtime;
 
+import cn.hutool.http.HttpUtil;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
@@ -1803,7 +1804,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         AiSessionMessageDO.Ask ask = new AiSessionMessageDO.Ask().setToolCallId("toolu_01AbC").setToolName("ask_question")
                 .setArguments(arguments)
                 .setQuestions(List.of(new AiSessionMessageDO.AskQuestion("选哪个方案？", "方案", List.of(), false)))
-                .setAnswers(List.of(new AiSessionMessageDO.AskAnswer(List.of("A"), "尽快🚀")));
+                .setAnswers(List.of(new AiSessionMessageDO.AskAnswer(List.of("A"), "尽快🚀", null)));
         AiSessionMessageDO asked = new AiSessionMessageDO().setId(MESSAGE_ID - 1).setSessionId(SESSION_ID)
                 .setRole(AiSessionMessageRoleEnum.ASSISTANT.getRole()).setStatus(AiSessionMessageStatusEnum.SUCCESS.getStatus())
                 .setParts(List.of(new AiSessionMessageDO.Part().setType("tool")
@@ -1834,12 +1835,118 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         assertEquals(1, toolResponseMessage.getResponses().size());
         assertEquals("toolu_01AbC", toolResponseMessage.getResponses().get(0).id());
         assertEquals("ask_question", toolResponseMessage.getResponses().get(0).name());
-        assertEquals("用户已回答你的问题：{\"选哪个方案？\":\"A、尽快🚀\"}", toolResponseMessage.getResponses().get(0).responseData());
+        assertEquals("用户已回答你的问题：[{\"question\":\"选哪个方案？\",\"answer\":\"A、尽快🚀\"}]", toolResponseMessage.getResponses().get(0).responseData());
         assertEquals(1, messages.stream().filter(message -> message instanceof ToolResponseMessage).count());
         ArgumentCaptor<AiSessionMessageDO> captor = ArgumentCaptor.forClass(AiSessionMessageDO.class);
         verify(sessionMessageService).updateGeneratingAssistantMessage(captor.capture());
         assertEquals(AiSessionMessageStatusEnum.SUCCESS.getStatus(), captor.getValue().getStatus());
         assertEquals("好的，按方案 A", captor.getValue().getParts().get(0).getText());
+    }
+
+    @Test
+    public void testHandleTask_askContinuationWithAttachments() {
+        // 续接、连续两轮提问：本轮原提问带图片与文档附件，两次提问都已回答
+        mockGenerate(new AiAgentDO().setId(AGENT_ID).setName("客服").setProviderId(1L).setModelId(2L), "好的");
+        when(modelService.validateChatModel(1L, 2L)).thenReturn(buildModel(2L, "gpt-4o").setInputModalities(List.of("text", "image")));
+        String imageUrl = "https://s3.example.com/ai/pic.png";
+        String noteUrl = "https://s3.example.com/ai/note.txt";
+        AiSessionMessageDO question = new AiSessionMessageDO().setId(MESSAGE_ID - 3).setSessionId(SESSION_ID)
+                .setRole(AiSessionMessageRoleEnum.USER.getRole()).setStatus(AiSessionMessageStatusEnum.SUCCESS.getStatus())
+                .setParts(AiSessionUtils.buildTextParts("看下附件选方案")).setAttachmentUrls(List.of(imageUrl, noteUrl));
+        AiSessionMessageDO asked1 = buildAnsweredAskMessage(MESSAGE_ID - 2, "call_1", "A");
+        AiSessionMessageDO asked2 = buildAnsweredAskMessage(MESSAGE_ID - 1, "call_2", "B");
+        when(sessionMessageService.getNormalSessionMessageList(eq(SESSION_ID), anyLong(), eq(MESSAGE_ID)))
+                .thenReturn(new ArrayList<>(List.of(question, asked1, asked2)));
+        when(sessionMessageService.getLastUserSessionMessage(SESSION_ID, MESSAGE_ID)).thenReturn(question);
+        Map<String, String> fields = buildTaskFields();
+        fields.put("content", "");
+        fields.put("continuation", "true");
+
+        try (MockedStatic<HttpUtil> httpUtil = mockStatic(HttpUtil.class);
+             MockedStatic<AiDocumentUtils> documentUtils = mockStatic(AiDocumentUtils.class)) {
+            httpUtil.when(() -> HttpUtil.downloadBytes(imageUrl)).thenReturn(new byte[]{1, 2, 3});
+            documentUtils.when(() -> AiDocumentUtils.readUrl(noteUrl)).thenReturn("附件正文内容");
+            runtime.handleTask(RECORD_ID, fields);
+        }
+
+        // 原提问在原位置恢复附件：图片随原提问，文档正文紧随其后，都在两对 tool call 与工具结果之前；原提问正文只出现一次
+        ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel).stream(promptCaptor.capture());
+        List<Message> messages = promptCaptor.getValue().getInstructions();
+        assertEquals(7, messages.size());
+        UserMessage userMessage = assertInstanceOf(UserMessage.class, messages.get(1));
+        assertEquals("看下附件选方案", userMessage.getText());
+        assertEquals(1, userMessage.getMedia().size());
+        assertTrue(messages.get(2).getText().contains("<Attachment name=\"note.txt\">附件正文内容</Attachment>"));
+        assertEquals("call_1", assertInstanceOf(AssistantMessage.class, messages.get(3)).getToolCalls().get(0).id());
+        assertEquals("call_1", assertInstanceOf(ToolResponseMessage.class, messages.get(4)).getResponses().get(0).id());
+        assertEquals("call_2", assertInstanceOf(AssistantMessage.class, messages.get(5)).getToolCalls().get(0).id());
+        assertEquals("call_2", assertInstanceOf(ToolResponseMessage.class, messages.get(6)).getResponses().get(0).id());
+        assertEquals(1, messages.stream().filter(message -> "看下附件选方案".equals(message.getText())).count());
+    }
+
+    @Test
+    public void testHandleTask_askContinuationAttachmentBudget() {
+        // 续接：原提问的附件正文计入本轮固定占用，按已有算法收紧历史预算；超出模型输入上限时以“上下文过长”结束，不调用模型
+        mockGenerate(new AiAgentDO().setId(AGENT_ID).setName("客服").setProviderId(1L).setModelId(2L), "好的");
+        when(modelService.validateChatModel(1L, 2L)).thenReturn(buildModel(2L, "gpt-4o").setContextTokens(2000));
+        String noteUrl = "https://s3.example.com/ai/note.txt";
+        AiSessionMessageDO question = new AiSessionMessageDO().setId(MESSAGE_ID - 2).setSessionId(SESSION_ID)
+                .setRole(AiSessionMessageRoleEnum.USER.getRole()).setStatus(AiSessionMessageStatusEnum.SUCCESS.getStatus())
+                .setParts(AiSessionUtils.buildTextParts("看下附件")).setAttachmentUrls(List.of(noteUrl));
+        when(sessionMessageService.getNormalSessionMessageList(eq(SESSION_ID), anyLong(), eq(MESSAGE_ID)))
+                .thenReturn(new ArrayList<>(List.of(question, buildAnsweredAskMessage(MESSAGE_ID - 1, "call_1", "A"))));
+        when(sessionMessageService.getLastUserSessionMessage(SESSION_ID, MESSAGE_ID)).thenReturn(question);
+        Map<String, String> fields = buildTaskFields();
+        fields.put("content", "");
+        fields.put("continuation", "true");
+
+        try (MockedStatic<AiDocumentUtils> documentUtils = mockStatic(AiDocumentUtils.class)) {
+            documentUtils.when(() -> AiDocumentUtils.readUrl(noteUrl)).thenReturn("长".repeat(100_000));
+            runtime.handleTask(RECORD_ID, fields);
+        }
+
+        verify(chatModel, never()).stream(any(Prompt.class));
+        ArgumentCaptor<AiSessionMessageDO> captor = ArgumentCaptor.forClass(AiSessionMessageDO.class);
+        verify(sessionMessageService).updateGeneratingAssistantMessage(captor.capture());
+        assertEquals(AiSessionMessageStatusEnum.FAILED.getStatus(), captor.getValue().getStatus());
+    }
+
+    @Test
+    public void testHandleTask_askContinuationUsesOriginalSnapshot() {
+        // 续接（含重新投递）：会话之后改选了模型 3，仍按本轮原提问发送时的快照（模型 5）执行，不按会话当前模型
+        AiAgentDO agent = new AiAgentDO().setId(AGENT_ID).setName("客服").setProviderId(1L).setModelId(2L);
+        mockGenerate(agent, "好的");
+        when(sessionService.getSession(SESSION_ID)).thenReturn(new AiSessionDO().setId(SESSION_ID).setUserId(USER_ID).setModelId(3L));
+        when(modelService.validateChatModel(isNull(), eq(5L))).thenReturn(buildModel(5L, "qwen-max"));
+        when(modelService.getChatModel(eq(5L), any(), eq(SESSION_ID))).thenReturn(chatModel);
+        AiSessionMessageDO question = new AiSessionMessageDO().setId(MESSAGE_ID - 2).setSessionId(SESSION_ID)
+                .setRole(AiSessionMessageRoleEnum.USER.getRole()).setStatus(AiSessionMessageStatusEnum.SUCCESS.getStatus())
+                .setParts(AiSessionUtils.buildTextParts("帮我选个方案")).setModelId(5L).setModel("qwen-max")
+                .setWebSearch(true).setReasoningLevel("high");
+        when(sessionMessageService.getNormalSessionMessageList(eq(SESSION_ID), anyLong(), eq(MESSAGE_ID)))
+                .thenReturn(new ArrayList<>(List.of(question, buildAnsweredAskMessage(MESSAGE_ID - 1, "call_1", "A"))));
+        when(sessionMessageService.getLastUserSessionMessage(SESSION_ID, MESSAGE_ID)).thenReturn(question);
+        Map<String, String> fields = buildTaskFields();
+        fields.put("content", "");
+        fields.put("continuation", "true");
+
+        runtime.handleTask(RECORD_ID, fields);
+
+        verify(modelService, never()).validateChatModel(isNull(), eq(3L));
+        verify(modelService, never()).validateChatModel(eq(1L), eq(2L));
+        verify(sessionMessageService).updateGeneratingAssistantMessage(argThat(message -> Long.valueOf(5L).equals(message.getModelId())
+                && "qwen-max".equals(message.getModel())));
+    }
+
+    private static AiSessionMessageDO buildAnsweredAskMessage(Long id, String toolCallId, String option) {
+        AiSessionMessageDO.Ask ask = new AiSessionMessageDO.Ask().setToolCallId(toolCallId).setToolName("ask_question")
+                .setArguments("{}").setQuestions(List.of(new AiSessionMessageDO.AskQuestion("选哪个方案？", null, List.of(), false)))
+                .setAnswers(List.of(new AiSessionMessageDO.AskAnswer(List.of(option), null, null)));
+        return new AiSessionMessageDO().setId(id).setSessionId(SESSION_ID)
+                .setRole(AiSessionMessageRoleEnum.ASSISTANT.getRole()).setStatus(AiSessionMessageStatusEnum.SUCCESS.getStatus())
+                .setParts(List.of(new AiSessionMessageDO.Part().setType("tool")
+                        .setToolCall(new AiSessionMessageDO.ToolCall().setName("ask_question").setAsk(ask))));
     }
 
     // ========== mock 方法 ==========

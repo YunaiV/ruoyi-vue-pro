@@ -53,20 +53,20 @@ public class AiSessionController {
     // ==================== 我的 ====================
 
     @PostMapping("/create-my")
-    @Operation(summary = "创建【我的】会话")
+    @Operation(summary = "创建【我的】会话", description = "可一并保存选择的模型、联网搜索、思考档位")
     public CommonResult<Long> createSessionMy(@Valid @RequestBody AiSessionCreateMyReqVO createReqVO) {
         return success(sessionService.createSessionMy(getLoginUserId(), createReqVO));
     }
 
     @PutMapping("/update-my")
-    @Operation(summary = "修改【我的】会话", description = "修改标题、置顶")
+    @Operation(summary = "修改【我的】会话", description = "修改标题、置顶、联网搜索、思考档位；字段为空时不修改")
     public CommonResult<Boolean> updateSessionMy(@Valid @RequestBody AiSessionUpdateMyReqVO updateReqVO) {
         sessionService.updateSessionMy(getLoginUserId(), updateReqVO);
         return success(true);
     }
 
     @PutMapping("/update-model-my")
-    @Operation(summary = "切换【我的】会话模型", description = "modelId 为空时恢复 Agent 默认模型")
+    @Operation(summary = "切换【我的】会话模型", description = "modelId 为空时恢复 Agent 默认模型；思考档位恢复为模型默认")
     public CommonResult<Boolean> updateSessionModelMy(@Valid @RequestBody AiSessionUpdateModelReqVO updateReqVO) {
         sessionService.updateSessionModelMy(getLoginUserId(), updateReqVO);
         return success(true);

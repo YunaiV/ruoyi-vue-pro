@@ -57,6 +57,17 @@ public interface AiSessionMessageMapper extends BaseMapperX<AiSessionMessageDO> 
     }
 
     /**
+     * 获得会话中编号小于 maxId 的最后一条 user 消息
+     */
+    default AiSessionMessageDO selectLastUserBySessionIdAndIdLt(Long sessionId, Long maxId) {
+        return selectFirstOne(new LambdaQueryWrapperX<AiSessionMessageDO>()
+                .eq(AiSessionMessageDO::getSessionId, sessionId)
+                .eq(AiSessionMessageDO::getRole, AiSessionMessageRoleEnum.USER.getRole())
+                .lt(AiSessionMessageDO::getId, maxId)
+                .orderByDesc(AiSessionMessageDO::getId));
+    }
+
+    /**
      * 获得会话最新的一条上下文摘要：只落成功的摘要，按编号倒序取第一条
      */
     default AiSessionMessageDO selectLatestCompactSummaryBySessionId(Long sessionId) {

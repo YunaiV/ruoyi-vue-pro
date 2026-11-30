@@ -51,27 +51,38 @@ public class AiSessionServiceImpl implements AiSessionService {
 
     @Override
     public Long createSessionMy(Long userId, AiSessionCreateMyReqVO createReqVO) {
-        // 1. 校验 Agent 可用
+        // 1.1 校验 Agent 可用
         agentService.validateAgentUsable(createReqVO.getAgentId(), userId);
+        // 1.2 校验模型：需为启用的对话模型
+        if (createReqVO.getModelId() != null) {
+            modelService.validateChatModel(null, createReqVO.getModelId());
+        }
 
-        // 2. 插入：首条消息发送后，标题自动替换为提问内容
+        // 2. 插入：一并保存新会话选择的模型、联网、思考档位；首条消息发送后，标题自动替换为提问内容
         AiSessionDO session = new AiSessionDO().setAgentId(createReqVO.getAgentId())
-                .setUserId(userId).setTitle(AiSessionDO.TITLE_DEFAULT).setPinned(false);
+                .setUserId(userId).setTitle(AiSessionDO.TITLE_DEFAULT).setPinned(false)
+                .setModelId(createReqVO.getModelId()).setWebSearch(Boolean.TRUE.equals(createReqVO.getWebSearch()))
+                .setReasoningLevel(StrUtil.trimToNull(createReqVO.getReasoningLevel()));
         sessionMapper.insert(session);
         return session.getId();
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void updateSessionMy(Long userId, AiSessionUpdateMyReqVO updateReqVO) {
         // 1. 校验归属
         validateSessionMy(userId, updateReqVO.getId());
 
-        // 2. 更新标题、置顶：标题为空时不修改，取消置顶时清空置顶时间
+        // 2.1 更新标题、置顶：标题为空时不修改，取消置顶时清空置顶时间
         String title = StrUtil.trimToNull(updateReqVO.getTitle());
-        if (title == null && updateReqVO.getPinned() == null) {
-            return;
+        if (title != null || updateReqVO.getPinned() != null) {
+            sessionMapper.updateTitleAndPinned(updateReqVO.getId(), title, updateReqVO.getPinned());
         }
-        sessionMapper.updateTitleAndPinned(updateReqVO.getId(), title, updateReqVO.getPinned());
+        // 2.2 更新联网搜索、思考档位：字段为空时不修改，思考档位为空串时清空；不改变会话的活跃时间
+        String reasoningLevel = StrUtil.trim(updateReqVO.getReasoningLevel());
+        if (updateReqVO.getWebSearch() != null || reasoningLevel != null) {
+            sessionMapper.updateSettings(updateReqVO.getId(), updateReqVO.getWebSearch(), reasoningLevel);
+        }
     }
 
     @Override
@@ -83,7 +94,7 @@ public class AiSessionServiceImpl implements AiSessionService {
             modelService.validateChatModel(null, updateReqVO.getModelId());
         }
 
-        // 2. 显式写入，支持置空
+        // 2. 显式写入，支持置空；思考档位恢复为模型默认
         sessionMapper.updateModelId(updateReqVO.getId(), updateReqVO.getModelId());
     }
 
@@ -93,7 +104,6 @@ public class AiSessionServiceImpl implements AiSessionService {
         // 1. 校验归属
         validateSessionMy(userId, id);
 
-        // TODO DONE @AI：2.1 2.2 2.3？
         // 2.1 取消仍在生成的回复
         sessionMessageService.cancelSessionMessageGeneration(Collections.singletonList(id));
         // 2.2 删除会话
