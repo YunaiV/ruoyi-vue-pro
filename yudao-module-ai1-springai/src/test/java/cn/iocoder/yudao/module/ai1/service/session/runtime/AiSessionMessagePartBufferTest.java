@@ -122,4 +122,27 @@ public class AiSessionMessagePartBufferTest {
         assertTrue(replayed.isFrozen());
     }
 
+    @Test
+    public void testAddNotice_idempotentAndReplay() {
+        List<Map.Entry<String, String>> events = new ArrayList<>();
+        AiSessionMessagePartBuffer buffer = new AiSessionMessagePartBuffer(
+                (event, data) -> events.add(new AbstractMap.SimpleEntry<>(event, JsonUtils.toJsonString(data))));
+        AiSessionMessageDO.Notice notice = new AiSessionMessageDO.Notice().setSessionId(20L).setMessageId(2001L).setText("结论");
+
+        // 分块编号按子会话消息固定，与落库的通知一致；同一条通知只登记、下发一次
+        assertTrue(buffer.addNotice(notice));
+        assertFalse(buffer.addNotice(notice));
+        assertEquals(1, buffer.getParts().size());
+        assertEquals("notice-2001", buffer.getParts().get(0).getId());
+        assertEquals(1, events.size());
+        assertEquals(AiSessionStreamEventEnum.PART.getEvent(), events.get(0).getKey());
+        // 结果流回放：还原同一编号的通知分块
+        AiSessionMessagePartBuffer replayed = AiSessionMessagePartBuffer.replay(events);
+        assertEquals("notice-2001", replayed.getParts().get(0).getId());
+        assertEquals("结论", replayed.getParts().get(0).getNotice().getText());
+        // 已冻结：不再登记
+        buffer.freeze();
+        assertFalse(buffer.addNotice(new AiSessionMessageDO.Notice().setMessageId(2003L)));
+    }
+
 }

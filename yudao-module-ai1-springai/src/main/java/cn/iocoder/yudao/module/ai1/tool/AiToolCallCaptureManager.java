@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.ai1.tool;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
@@ -11,6 +12,7 @@ import org.springframework.ai.model.tool.ToolCallingManager;
 import org.springframework.ai.model.tool.ToolExecutionResult;
 import org.springframework.ai.tool.definition.ToolDefinition;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -49,8 +51,8 @@ public class AiToolCallCaptureManager implements ToolCallingManager {
         // 1. 执行前记录这批原始调用，供 ask_question 读取
         capture(chatResponse);
         try {
-            // 2. 执行全部委托给原 manager
-            return delegate.executeToolCalls(prompt, chatResponse);
+            // 2. 执行全部委托给原 manager；之后追加后台子 Agent 的通知
+            return appendNotice(delegate.executeToolCalls(prompt, chatResponse));
         } finally {
             // 3. 执行结束后清除，避免下一批误用
             context.getCurrentToolCalls().set(Collections.emptyList());
@@ -62,12 +64,31 @@ public class AiToolCallCaptureManager implements ToolCallingManager {
         // 1. 执行前记录这批原始调用，供 ask_question 读取
         capture(chatResponse);
         try {
-            // 2. 执行全部委托给原 manager
-            return delegate.executeToolCalls(prompt, chatResponse, decisions);
+            // 2. 执行全部委托给原 manager；之后追加后台子 Agent 的通知
+            return appendNotice(delegate.executeToolCalls(prompt, chatResponse, decisions));
         } finally {
             // 3. 执行结束后清除，避免下一批误用
             context.getCurrentToolCalls().set(Collections.emptyList());
         }
+    }
+
+    /**
+     * 追加后台子 Agent 的通知：排在这批工具结果之后，作为下一次模型请求的输入，不改写任何工具结果
+     *
+     * 直接返回、已登记待回答提问时不读取：本轮即将结束，通知保留到之后的轮次
+     */
+    // TODO @AI：方法内注释？
+    private ToolExecutionResult appendNotice(ToolExecutionResult result) {
+        if (context.getNoticeSource() == null || result.returnDirect() || context.isAskPending()) {
+            return result;
+        }
+        Message notice = context.getNoticeSource().poll();
+        if (notice == null) {
+            return result;
+        }
+        List<Message> history = new ArrayList<>(result.conversationHistory());
+        history.add(notice);
+        return ToolExecutionResult.builder().conversationHistory(history).returnDirect(false).build();
     }
 
     /**

@@ -45,6 +45,18 @@ public interface AiSessionMessageMapper extends BaseMapperX<AiSessionMessageDO> 
     }
 
     /**
+     * 锁定读取会话中指定角色、状态的消息编号：读取最新提交的数据，需要在事务中调用
+     */
+    default List<Long> selectIdListBySessionIdAndRoleAndStatusForUpdate(Long sessionId, String role, Integer status) {
+        return convertList(selectListForUpdate(new LambdaQueryWrapperX<AiSessionMessageDO>()
+                .select(AiSessionMessageDO::getId)
+                .eq(AiSessionMessageDO::getSessionId, sessionId)
+                .eq(AiSessionMessageDO::getRole, role)
+                .eq(AiSessionMessageDO::getStatus, status)
+                .orderByAsc(AiSessionMessageDO::getId)), AiSessionMessageDO::getId);
+    }
+
+    /**
      * 获得会话中编号在 (minId, maxId) 之间的全部普通消息，不含上下文摘要，按编号升序
      */
     default List<AiSessionMessageDO> selectNormalListBySessionIdAndIdBetween(Long sessionId, Long minId, Long maxId) {
@@ -127,6 +139,13 @@ public interface AiSessionMessageMapper extends BaseMapperX<AiSessionMessageDO> 
     /**
      * 获得会话的普通消息数，不含上下文摘要
      */
+    default List<AiSessionMessageDO> selectListBySessionIdsAndRole(Collection<Long> sessionIds, String role) {
+        return selectList(new LambdaQueryWrapperX<AiSessionMessageDO>()
+                .in(AiSessionMessageDO::getSessionId, sessionIds)
+                .eq(AiSessionMessageDO::getRole, role)
+                .orderByAsc(AiSessionMessageDO::getId));
+    }
+
     default Long selectCountBySessionId(Long sessionId) {
         return selectCount(new LambdaQueryWrapperX<AiSessionMessageDO>()
                 .eq(AiSessionMessageDO::getSessionId, sessionId)

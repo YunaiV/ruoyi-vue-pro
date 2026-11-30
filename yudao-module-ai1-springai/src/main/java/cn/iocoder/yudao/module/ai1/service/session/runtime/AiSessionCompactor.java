@@ -12,6 +12,7 @@ import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai1.enums.requestlog.AiRequestLogBizTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.requestlog.AiRequestLogStatusEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionCompactionTriggerEnum;
+import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessagePartTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageRoleEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageStatusEnum;
 import cn.iocoder.yudao.module.ai1.framework.ai.config.YudaoAiProperties;
@@ -25,6 +26,7 @@ import cn.iocoder.yudao.module.ai1.util.AiChatUtils;
 import cn.iocoder.yudao.module.ai1.util.AiCommonUtils;
 import cn.iocoder.yudao.module.ai1.util.AiReasoningUtils;
 import cn.iocoder.yudao.module.ai1.util.AiSessionUtils;
+import cn.iocoder.yudao.module.ai1.util.AiSubAgentUtils;
 import jakarta.annotation.Resource;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
@@ -44,6 +46,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 /**
  * AI 会话上下文压缩：把较早的完整轮次整理成一条摘要消息，近期原文原样保留
@@ -283,24 +287,65 @@ public class AiSessionCompactor {
         }
         // 2. 覆盖边界之后的原文：只取正文；助手消息没有正文（例如只有工具调用）时不回放
         for (AiSessionMessageDO message : view.getMessages()) {
-            String text = AiSessionUtils.getText(message.getParts());
             if (AiSessionMessageRoleEnum.isUser(message.getRole())) {
-                messages.add(new UserMessage(text));
+                messages.add(new UserMessage(AiSessionUtils.getText(message.getParts())));
                 continue;
             }
-            // 2.1 已回答的提问：按原 tool call 回放为相邻的一对
+            // 2.1 本轮读到的后台子 Agent 通知：按分块顺序在原位置拆开回放，与生成时的先后一致；返回最后一段的分块
+            String text = AiSessionUtils.getText(splitNoticeParts(message.getParts(),
+                    segmentText -> messages.add(new AssistantMessage(segmentText)),
+                    notices -> messages.add(AiSubAgentUtils.buildNoticeMessage(notices))));
+            // 2.2 已回答的提问：按原 tool call 回放为相邻的一对（提问在最后一批工具里，之后不再读取通知）
             AiSessionMessageDO.Ask ask = AiAskQuestionUtils.getAsk(message.getParts());
             if (AiAskQuestionUtils.isReplayable(ask)) {
                 messages.addAll(AiAskQuestionUtils.buildToolCallMessages(text, ask));
                 continue;
             }
-            // 2.2 其他助手消息：正文，以及没回答的提问文本
+            // 2.3 其他助手消息：正文，以及没回答的提问文本
             text = getAssistantText(text, ask);
             if (StrUtil.isNotEmpty(text)) {
                 messages.add(new AssistantMessage(text));
             }
         }
         return messages;
+    }
+
+    /**
+     * 按分块顺序拆开助手消息中的后台子 Agent 通知：通知之前的正文、连续的通知依次交给调用方，回放历史与摘要输入共用
+     *
+     * @param parts          助手消息的分块
+     * @param textConsumer   通知之前的一段正文，为空时不回调
+     * @param noticeConsumer 连续的一批通知
+     * @return 最后一条通知之后的分块；没有通知时为全部分块，由调用方按原方式处理（含提问）
+     */
+    // TODO @AI：CollUtil isEmpty 校验？
+    private static List<AiSessionMessageDO.Part> splitNoticeParts(List<AiSessionMessageDO.Part> parts,
+                                                                  Consumer<String> textConsumer,
+                                                                  Consumer<List<AiSessionMessageDO.Notice>> noticeConsumer) {
+        List<AiSessionMessageDO.Part> segment = new ArrayList<>();
+        List<AiSessionMessageDO.Notice> notices = new ArrayList<>();
+        for (AiSessionMessageDO.Part part : CollUtil.emptyIfNull(parts)) {
+            // 1. 通知：之前的正文先交出
+            if (AiSessionMessagePartTypeEnum.isNotice(part.getType()) && part.getNotice() != null) {
+                String text = AiSessionUtils.getText(segment);
+                if (StrUtil.isNotEmpty(text)) {
+                    textConsumer.accept(text);
+                }
+                segment.clear();
+                notices.add(part.getNotice());
+                continue;
+            }
+            // 2. 其他分块：先交出之前连续的通知
+            if (!notices.isEmpty()) {
+                noticeConsumer.accept(notices);
+                notices = new ArrayList<>();
+            }
+            segment.add(part);
+        }
+        if (!notices.isEmpty()) {
+            noticeConsumer.accept(notices);
+        }
+        return segment;
     }
 
     /**
@@ -596,8 +641,12 @@ public class AiSessionCompactor {
         if (AiSessionMessageRoleEnum.isUser(message.getRole())) {
             return text;
         }
-        // 2. 助手消息：正文 + 提问文本
-        return getAssistantText(text, AiAskQuestionUtils.getAsk(message.getParts()));
+        // 2. 助手消息：正文与后台子 Agent 通知按分块顺序拼接，与回放一致；提问文本（含回答）接在最后一段之后
+        List<String> texts = new ArrayList<>();
+        String lastText = AiSessionUtils.getText(splitNoticeParts(message.getParts(), texts::add,
+                notices -> texts.add(AiSubAgentUtils.buildNoticeText(notices))));
+        texts.add(getAssistantText(lastText, AiAskQuestionUtils.getAsk(message.getParts())));
+        return texts.stream().filter(StrUtil::isNotEmpty).collect(Collectors.joining("\n\n"));
     }
 
     /**

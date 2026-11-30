@@ -17,6 +17,7 @@ import cn.iocoder.yudao.module.ai1.service.requestlog.AiRequestLogService;
 import cn.iocoder.yudao.module.ai1.service.requestlog.dto.AiRequestLogCreateReqDTO;
 import cn.iocoder.yudao.module.ai1.service.session.AiSessionMessageService;
 import cn.iocoder.yudao.module.ai1.util.AiSessionUtils;
+import cn.iocoder.yudao.module.ai1.util.AiSubAgentUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -125,6 +126,59 @@ public class AiSessionCompactorTest extends BaseMockitoUnitTest {
         assertEquals("call_1", toolResponseMessage.getResponses().get(0).id());
         assertEquals("ask_question", toolResponseMessage.getResponses().get(0).name());
         assertEquals("用户已回答你的问题：[{\"question\":\"选哪个方案？\",\"answer\":\"A、尽快\"}]", toolResponseMessage.getResponses().get(0).responseData());
+    }
+
+    @Test
+    public void testBuildHistoryMessages_noticeOrder() {
+        // 生成中先后读到两条通知：按分块原位置回放，正文与通知交替，先读到的在前
+        AiSessionMessageDO assistant = buildMessage(2L, AiSessionMessageRoleEnum.ASSISTANT, "先说");
+        List<AiSessionMessageDO.Part> parts = new ArrayList<>(assistant.getParts());
+        parts.add(buildNoticePart(3001L, "第一个结果"));
+        parts.addAll(AiSessionUtils.buildTextParts("再说"));
+        parts.add(buildNoticePart(3002L, "第二个结果"));
+        mockMessages(0L, buildMessage(1L, AiSessionMessageRoleEnum.USER, "问"), assistant.setParts(parts));
+
+        List<Message> messages = compactor.buildHistoryMessages(
+                compactor.loadView(SESSION_ID, MESSAGE_ID, buildModel(null), null, 0));
+
+        assertEquals(5, messages.size());
+        assertEquals("问", messages.get(0).getText());
+        assertEquals("先说", assertInstanceOf(AssistantMessage.class, messages.get(1)).getText());
+        assertTrue(AiSubAgentUtils.isNoticeMessage(messages.get(2)));
+        assertTrue(messages.get(2).getText().contains("第一个结果"));
+        assertFalse(messages.get(2).getText().contains("第二个结果"));
+        assertEquals("再说", assertInstanceOf(AssistantMessage.class, messages.get(3)).getText());
+        assertTrue(AiSubAgentUtils.isNoticeMessage(messages.get(4)));
+        assertTrue(messages.get(4).getText().contains("第二个结果"));
+    }
+
+    @Test
+    public void testBuildHistoryMessages_noticeBeforeAsk() {
+        // 续轮开头读到通知，之后提问并已回答：通知在前，提问的 tool call 与回答仍相邻
+        AiSessionMessageDO.Ask answered = buildAsk("call_1",
+                List.of(new AiSessionMessageDO.AskAnswer(List.of("A"), null, null)));
+        AiSessionMessageDO askMessage = buildAskMessage(2L, "我先确认一下", answered);
+        List<AiSessionMessageDO.Part> parts = new ArrayList<>();
+        parts.add(buildNoticePart(3001L, "后台结果"));
+        parts.addAll(askMessage.getParts());
+        mockMessages(0L, buildMessage(1L, AiSessionMessageRoleEnum.USER, "问"), askMessage.setParts(parts));
+
+        List<Message> messages = compactor.buildHistoryMessages(
+                compactor.loadView(SESSION_ID, MESSAGE_ID, buildModel(null), null, 0));
+
+        assertEquals(4, messages.size());
+        assertTrue(AiSubAgentUtils.isNoticeMessage(messages.get(1)));
+        AssistantMessage assistantMessage = assertInstanceOf(AssistantMessage.class, messages.get(2));
+        assertEquals("我先确认一下", assistantMessage.getText());
+        assertEquals("call_1", assistantMessage.getToolCalls().get(0).id());
+        ToolResponseMessage toolResponseMessage = assertInstanceOf(ToolResponseMessage.class, messages.get(3));
+        assertEquals("call_1", toolResponseMessage.getResponses().get(0).id());
+    }
+
+    private static AiSessionMessageDO.Part buildNoticePart(Long childMessageId, String text) {
+        return AiSubAgentUtils.buildNoticePart(new AiSessionMessageDO.Notice().setSessionId(childMessageId)
+                .setMessageId(childMessageId).setAgentName("调研").setDescription("调研")
+                .setStatus(AiSessionMessageStatusEnum.SUCCESS.getStatus()).setText(text));
     }
 
     private static AiSessionMessageDO.Ask buildAsk(String toolCallId, List<AiSessionMessageDO.AskAnswer> answers) {
@@ -347,6 +401,39 @@ public class AiSessionCompactorTest extends BaseMockitoUnitTest {
         assertEquals(Integer.valueOf(1024), captor.getValue().getOptions().getMaxTokens());
         // 系统指令、已有摘要、待整理的对话都在输入里
         assertTrue(captor.getValue().getInstructions().get(1).getText().contains("用户：一问\n助手：一答\n"));
+    }
+
+    @Test
+    public void testCompact_noticeOrderInSummaryInput() {
+        AiModelDO model = buildModel(null);
+        when(chatModel.stream(any(Prompt.class))).thenReturn(Flux.just(buildChunk("摘要")));
+        mockCompact(model);
+        // 被整理的助手消息：[正文, 通知, 正文, 已回答的提问]
+        AiSessionMessageDO.Ask answered = buildAsk("call_1",
+                List.of(new AiSessionMessageDO.AskAnswer(List.of("A"), null, null)));
+        AiSessionMessageDO assistant = buildAskMessage(2L, "先说", answered);
+        List<AiSessionMessageDO.Part> parts = new ArrayList<>();
+        parts.add(assistant.getParts().get(0));
+        parts.add(buildNoticePart(3001L, "第一个结果"));
+        parts.addAll(AiSessionUtils.buildTextParts("再说"));
+        parts.add(assistant.getParts().get(1));
+        List<AiSessionMessageDO> covered = List.of(buildMessage(1L, AiSessionMessageRoleEnum.USER, "一问"),
+                assistant.setParts(parts));
+
+        compactor.compact(new AiSessionDO().setId(SESSION_ID).setUserId(USER_ID), new AiAgentDO().setId(1L), model, MESSAGE_ID,
+                buildView(covered, buildTurn(3L, "二问", "二答")),
+                new AiSessionCompactor.Plan().setCoveredMessages(covered).setCoveredThroughMessageId(2L),
+                AiSessionCompactionTriggerEnum.AUTO, () -> {}, () -> {});
+
+        // 摘要输入按分块顺序：通知不前置到正文之前，提问文本（含回答）在最后
+        ArgumentCaptor<Prompt> captor = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel).stream(captor.capture());
+        String input = captor.getValue().getInstructions().get(1).getText();
+        int first = input.indexOf("助手：先说");
+        int notice = input.indexOf("第一个结果");
+        int second = input.indexOf("再说");
+        int ask = input.indexOf("【向用户提问】");
+        assertTrue(first >= 0 && first < notice && notice < second && second < ask, input);
     }
 
     @Test

@@ -93,8 +93,9 @@ public class AiAskQuestionToolProvider implements AiToolProvider {
 
     @Override
     public List<ToolCallback> getToolCallbacks(AiToolContext context) {
-        // 未开启时不提供（配置有默认值，不为空）
-        if (!aiProperties.getSession().getTool().getAskQuestionEnabled()) {
+        // TODO @AI：子 agent 应该也能支持 ask question 把？zcode 或者 dsh 不行？
+        // 未开启时不提供（配置有默认值，不为空）；子 Agent 会话只读，没有用户回答，也不提供
+        if (!aiProperties.getSession().getTool().getAskQuestionEnabled() || context.getDepth() > 0) {
             return Collections.emptyList();
         }
         // 每轮一个库工具实例：handler 闭包捕获本轮的工具上下文

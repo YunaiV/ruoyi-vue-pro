@@ -172,5 +172,16 @@ public class AiAgentDO extends TenantBaseDO {
      * 是否开启长期记忆：开启后对话时注入记忆，并由 Job 归档已完成的消息
      */
     private Boolean memoryEnabled;
+    /**
+     * 是否启用子 Agent：开启后对话时注册 call_agent 工具，委派任务给 {@link #subAgentIds}
+     */
+    private Boolean subAgentEnabled;
+    /**
+     * 子 Agent 编号集合
+     *
+     * 关联 {@link AiAgentDO#getId()}；运行时只保留当前用户可用的 Agent
+     */
+    @TableField(typeHandler = LongListTypeHandler.class)
+    private List<Long> subAgentIds;
 
 }

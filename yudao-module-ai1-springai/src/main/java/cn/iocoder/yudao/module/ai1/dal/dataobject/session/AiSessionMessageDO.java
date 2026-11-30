@@ -156,6 +156,58 @@ public class AiSessionMessageDO extends TenantBaseDO {
          * 上下文压缩，仅 compaction 使用
          */
         private Compaction compaction;
+        /**
+         * 后台子 Agent 的结束通知，仅 notice 使用
+         */
+        private Notice notice;
+
+    }
+
+    /**
+     * 后台子 Agent 的结束通知：记录本轮读到的子会话结果，供展示与历史回放
+     */
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class Notice {
+
+        /**
+         * 子会话编号
+         *
+         * 关联 {@link AiSessionDO#getId()}
+         */
+        private Long sessionId;
+        /**
+         * 子会话的 assistant 消息编号
+         */
+        private Long messageId;
+        /**
+         * 发起 call_agent 的 tool call id
+         */
+        private String toolCallId;
+        /**
+         * 子 Agent 编号
+         */
+        private Long agentId;
+        /**
+         * 子 Agent 名称
+         */
+        private String agentName;
+        /**
+         * 任务描述
+         */
+        private String description;
+        /**
+         * 子会话 assistant 消息的终态
+         *
+         * 枚举 {@link AiSessionMessageStatusEnum}
+         */
+        private Integer status;
+        /**
+         * 发给模型的结果文本，有上限
+         */
+        private String text;
 
     }
 
@@ -241,6 +293,60 @@ public class AiSessionMessageDO extends TenantBaseDO {
          * 计划清单的快照，仅 todo_write 使用
          */
         private List<Todo> todos;
+        /**
+         * 子 Agent 的调用，仅 call_agent 使用
+         */
+        private SubAgent subAgent;
+
+    }
+
+    /**
+     * call_agent 的子会话：用于下钻、停止；状态与 Token 在读取时按子会话补齐
+     */
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class SubAgent {
+
+        /**
+         * 子会话编号
+         *
+         * 关联 {@link AiSessionDO#getId()}
+         */
+        private Long sessionId;
+        // TODO @AI：关联？
+        /**
+         * 子会话的 assistant 消息编号
+         */
+        private Long messageId;
+        // TODO @AI：关联？
+        /**
+         * 子 Agent 编号
+         */
+        private Long agentId;
+        // TODO @AI：冗余？
+        /**
+         * 子 Agent 名称
+         */
+        private String agentName;
+        /**
+         * 是否后台执行
+         */
+        private Boolean background;
+
+        // TODO @AI：标记下，非存储字段？
+        /**
+         * 子会话 assistant 消息的状态，读取时补齐
+         *
+         * 枚举 {@link AiSessionMessageStatusEnum}
+         */
+        private Integer status;
+        // TODO @AI：标记下，非存储字段？
+        /**
+         * 子会话消耗的 Token 数，读取时补齐
+         */
+        private Long totalTokens;
 
     }
 

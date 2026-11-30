@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.ai1.dal.dataobject.session;
 import cn.iocoder.yudao.framework.tenant.core.db.TenantBaseDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelDO;
+import cn.iocoder.yudao.module.ai1.enums.session.AiSessionNoticeStatusEnum;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -80,5 +81,31 @@ public class AiSessionDO extends TenantBaseDO {
      * 置顶时间
      */
     private LocalDateTime pinnedTime;
+
+    // ========== 子 Agent ==========
+
+    /**
+     * 父会话编号：为空表示用户创建的会话；有值表示 call_agent 创建的子会话，只读
+     *
+     * 关联 {@link AiSessionDO#getId()}
+     */
+    private Long parentSessionId;
+    /**
+     * 父消息编号：发起 call_agent 的 assistant 消息
+     *
+     * 关联 {@link AiSessionMessageDO#getId()}
+     */
+    private Long parentMessageId;
+    /**
+     * 父工具调用编号：发起 call_agent 的 tool call id
+     */
+    private String parentToolCallId;
+    // TODO @yunai：后续想想，还有没更干净的设计。
+    /**
+     * 后台通知状态：为空表示同步子会话，结果是原工具结果
+     *
+     * 枚举 {@link AiSessionNoticeStatusEnum}
+     */
+    private Integer noticeStatus;
 
 }

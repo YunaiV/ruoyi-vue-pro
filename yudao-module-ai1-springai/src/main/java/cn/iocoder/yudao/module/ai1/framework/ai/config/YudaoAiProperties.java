@@ -262,6 +262,10 @@ public class YudaoAiProperties {
          * 上下文压缩
          */
         private Compaction compaction = new Compaction();
+        /**
+         * 子 Agent
+         */
+        private SubAgent subAgent = new SubAgent();
 
         @Data
         public static class Stream {
@@ -372,6 +376,27 @@ public class YudaoAiProperties {
              * 是否提供 todo_write：维护本条回复的计划清单
              */
             private Boolean todoWriteEnabled = true;
+
+        }
+
+        /**
+         * 子 Agent 的配置：call_agent 不单独限制次数、并发与超时，沿用每条回复的工具调用上限与生成超时
+         */
+        @Data
+        public static class SubAgent {
+
+            /**
+             * 最大嵌套深度：用户会话为第 0 层，达到后不再提供 call_agent
+             */
+            private Integer maxDepth = 5;
+            /**
+             * 子 Agent 结果返回给上层模型的最大字符数，超出截断；完整结果保留在子会话
+             */
+            private Integer resultMaxLength = 8000;
+            /**
+             * 根会话因后台通知自动续轮的连续上限：自上一条用户消息起达到后不再自动续轮，通知仍保留到下一轮
+             */
+            private Integer maxConsecutiveWakes = 5;
 
         }
 

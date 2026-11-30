@@ -19,7 +19,9 @@ public enum AiSessionMessagePartTypeEnum implements ArrayValuable<String> {
     TEXT("text", "正文"),
     REASONING("reasoning", "思考"),
     TOOL("tool", "工具调用"),
-    COMPACTION("compaction", "上下文压缩"); // 仅摘要消息使用，记录触发方式与覆盖边界
+    COMPACTION("compaction", "上下文压缩"), // 仅摘要消息使用，记录触发方式与覆盖边界
+    // TODO @芋艿：后续增加后台 bash，这个是不是可以统一掉？notice？
+    NOTICE("notice", "子 Agent 通知"); // 后台子 Agent 结束后，父会话读到的结果
 
     public static final String[] ARRAYS = Arrays.stream(values()).map(AiSessionMessagePartTypeEnum::getType).toArray(String[]::new);
 
@@ -51,6 +53,10 @@ public enum AiSessionMessagePartTypeEnum implements ArrayValuable<String> {
 
     public static boolean isCompaction(String type) {
         return ObjUtil.equal(COMPACTION.type, type);
+    }
+
+    public static boolean isNotice(String type) {
+        return ObjUtil.equal(NOTICE.type, type);
     }
 
 }

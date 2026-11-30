@@ -10,6 +10,7 @@ import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.session.AiSession
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.session.AiSessionUpdateMyReqVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionDO;
 import cn.iocoder.yudao.module.ai1.dal.mysql.session.AiSessionMapper;
+import cn.iocoder.yudao.module.ai1.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
 import jakarta.annotation.Resource;
@@ -19,12 +20,15 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SESSION_NOT_EXISTS;
+import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SESSION_SUB_AGENT_READ_ONLY;
 
 /**
  * AI 会话 Service 实现类
@@ -43,6 +47,8 @@ public class AiSessionServiceImpl implements AiSessionService {
     private AiAgentService agentService;
     @Resource
     private AiModelService modelService;
+    @Resource
+    private YudaoAiProperties aiProperties;
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private AiSessionMessageService sessionMessageService;
@@ -70,8 +76,8 @@ public class AiSessionServiceImpl implements AiSessionService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void updateSessionMy(Long userId, AiSessionUpdateMyReqVO updateReqVO) {
-        // 1. 校验归属
-        validateSessionMy(userId, updateReqVO.getId());
+        // 1. 校验归属：子 Agent 会话只读
+        validateSessionMyWritable(userId, updateReqVO.getId());
 
         // 2.1 更新标题、置顶：标题为空时不修改，取消置顶时清空置顶时间
         String title = StrUtil.trimToNull(updateReqVO.getTitle());
@@ -87,8 +93,8 @@ public class AiSessionServiceImpl implements AiSessionService {
 
     @Override
     public void updateSessionModelMy(Long userId, AiSessionUpdateModelReqVO updateReqVO) {
-        // 1.1 校验归属
-        validateSessionMy(userId, updateReqVO.getId());
+        // 1.1 校验归属：子 Agent 会话只读
+        validateSessionMyWritable(userId, updateReqVO.getId());
         // 1.2 校验模型：需为启用的对话模型
         if (updateReqVO.getModelId() != null) {
             modelService.validateChatModel(null, updateReqVO.getModelId());
@@ -101,22 +107,65 @@ public class AiSessionServiceImpl implements AiSessionService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void deleteSessionMy(Long userId, Long id) {
-        // 1. 校验归属
-        validateSessionMy(userId, id);
+        // 1. 校验归属：子 Agent 会话随上层会话删除，不能单独删除
+        validateSessionMyWritable(userId, id);
 
-        // 2.1 取消仍在生成的回复
-        sessionMessageService.cancelSessionMessageGeneration(Collections.singletonList(id));
-        // 2.2 删除会话
-        sessionMapper.deleteById(id);
-        // 2.3 删除会话下的消息
-        sessionMessageService.deleteSessionMessageListBySessionIds(Collections.singletonList(id));
+        // 2.1 收集会话及其全部子 Agent 会话：逐层锁定，之后不会再在已锁定的会话下创建子会话
+        List<Long> ids = getSessionTreeIdList(id);
+        // 2.2 取消仍在生成的回复：先上层后下层，停止上层时同步子 Agent 随之停止
+        sessionMessageService.cancelSessionMessageGeneration(ids);
+        // 2.3 删除会话；请求日志保留，用于审计
+        sessionMapper.deleteByIds(ids);
+        // 2.4 删除会话下的消息
+        sessionMessageService.deleteSessionMessageListBySessionIds(ids);
     }
 
+    /**
+     * 获得会话及其全部子 Agent 会话的编号：按层广度遍历，每个会话先取得行锁，与 call_agent 创建子会话串行
+     *
+     * 子会话使用当前读（FOR UPDATE）逐层查询并锁定：MySQL 可重复读下，快照读读不到等锁期间其他事务已提交的子会话
+     */
+    private List<Long> getSessionTreeIdList(Long id) {
+        // 1. 锁定会话：与发送、call_agent 创建子会话取同一把行锁
+        sessionMapper.updateForLockById(id);
+        List<Long> ids = new ArrayList<>();
+        List<Long> level = Collections.singletonList(id);
+        // 2. 逐层锁定子会话
+        // TODO @AI：最好 for int 一定次数，避免万一死循环；
+        while (CollUtil.isNotEmpty(level)) {
+            ids.addAll(level);
+            // TODO @AI：查询和 convertList 不要在一起；
+            level = convertList(sessionMapper.selectListForUpdate(AiSessionDO::getParentSessionId, level), AiSessionDO::getId,
+                    child -> !ids.contains(child.getId()));
+        }
+        return ids;
+    }
+
+    // TODO @AI：方法内注释；
     @Override
     public AiSessionDO validateSessionMy(Long userId, Long id) {
         AiSessionDO session = sessionMapper.selectById(id);
         if (session == null || ObjUtil.notEqual(session.getUserId(), userId)) {
             throw exception(SESSION_NOT_EXISTS);
+        }
+        // 子 Agent 会话：上层会话须仍然存在且属于同一用户，上层删除后子会话随之不可见
+        AiSessionDO current = session;
+        for (int i = 0; current.getParentSessionId() != null; i++) {
+            AiSessionDO parent = i <= aiProperties.getSession().getSubAgent().getMaxDepth()
+                    ? sessionMapper.selectById(current.getParentSessionId()) : null;
+            if (parent == null || ObjUtil.notEqual(parent.getUserId(), userId)) {
+                throw exception(SESSION_NOT_EXISTS);
+            }
+            current = parent;
+        }
+        return session;
+    }
+
+    @Override
+    public AiSessionDO validateSessionMyWritable(Long userId, Long id) {
+        AiSessionDO session = validateSessionMy(userId, id);
+        if (session.getParentSessionId() != null) {
+            throw exception(SESSION_SUB_AGENT_READ_ONLY);
         }
         return session;
     }

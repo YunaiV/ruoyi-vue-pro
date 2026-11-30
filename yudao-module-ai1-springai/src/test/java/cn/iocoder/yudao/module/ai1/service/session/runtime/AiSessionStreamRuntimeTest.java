@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.service.session.runtime;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.hutool.http.HttpUtil;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
@@ -22,6 +23,8 @@ import cn.iocoder.yudao.module.ai1.service.requestlog.AiRequestLogService;
 import cn.iocoder.yudao.module.ai1.service.requestlog.dto.AiRequestLogCreateReqDTO;
 import cn.iocoder.yudao.module.ai1.service.session.AiSessionMessageService;
 import cn.iocoder.yudao.module.ai1.service.session.AiSessionService;
+import cn.iocoder.yudao.module.ai1.service.session.AiSessionSubAgentService;
+import cn.iocoder.yudao.module.ai1.tool.AiToolContext;
 import cn.iocoder.yudao.module.ai1.tool.AiToolProvider;
 import cn.iocoder.yudao.module.ai1.tool.ask.AiAskQuestionToolProvider;
 import cn.iocoder.yudao.module.ai1.util.AiDocumentUtils;
@@ -137,6 +140,8 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
     private AiMemoryTool memoryTool;
     @Mock
     private ChatModel chatModel;
+    @Mock
+    private AiSessionSubAgentService subAgentService;
 
     private AiSessionCompactor sessionCompactor;
 
@@ -163,6 +168,9 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
                 .setStatus(AiSessionMessageStatusEnum.GENERATING.getStatus()));
         // 回填默认成功：消息仍在生成中
         lenient().when(sessionMessageService.updateGeneratingAssistantMessage(any())).thenReturn(true);
+        // 默认是顶层会话，没有待注入的子 Agent 通知
+        lenient().when(subAgentService.getChain(any())).thenReturn(new AiSessionSubAgentService.Chain(0, SESSION_ID));
+        lenient().when(subAgentService.consumeNotices(any(), any())).thenReturn(Collections.emptyList());
         // 上下文压缩使用真实组件，依赖与运行时共用同一组 mock
         sessionCompactor = new AiSessionCompactor();
         ReflectionTestUtils.setField(sessionCompactor, "aiProperties", aiProperties);
@@ -221,6 +229,33 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         ReflectionTestUtils.invokeMethod(AiSessionStreamRuntime.class, "sendErrorAndComplete", emitter, "error");
 
         verify(emitter, never()).complete();
+    }
+
+    @Test
+    public void testFailUnclaimedMessage() {
+        when(taskLock.isHeldByCurrentThread()).thenReturn(true);
+        // 没有 worker 执行、结果流不存在：标记为失败
+        when(sessionMessageService.failGeneratingAssistantMessage(MESSAGE_ID)).thenReturn(true);
+        assertTrue(runtime.failUnclaimedMessage(MESSAGE_ID));
+        // 已有终态（例如停止已收尾）：不改动
+        when(sessionMessageService.failGeneratingAssistantMessage(MESSAGE_ID)).thenReturn(false);
+        assertFalse(runtime.failUnclaimedMessage(MESSAGE_ID));
+        verify(taskLock, times(2)).unlock();
+    }
+
+    @Test
+    public void testFailUnclaimedMessage_claimed() {
+        // worker 持有执行锁：不改动，也不释放别人的锁
+        when(taskLock.tryLock()).thenReturn(false);
+        assertFalse(runtime.failUnclaimedMessage(MESSAGE_ID));
+        verify(taskLock, never()).unlock();
+        // 结果流已出现：worker 已执行过，不改动
+        when(taskLock.tryLock()).thenReturn(true);
+        when(taskLock.isHeldByCurrentThread()).thenReturn(true);
+        when(resultStream.isExists()).thenReturn(true);
+        assertFalse(runtime.failUnclaimedMessage(MESSAGE_ID));
+        verify(sessionMessageService, never()).failGeneratingAssistantMessage(any());
+        verify(taskLock).unlock();
     }
 
     @Test
@@ -1317,12 +1352,63 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
 
         runtime.handleTask(RECORD_ID, buildTaskFields(), true);
 
-        // 已完成且已有 done：只确认，不再生成、不改写
+        // 已完成且已有 done：只确认，不再生成、不改写；回填之后、续轮之前退出的，确认前补做续轮检查
         verifyNoInteractions(chatModel);
         verify(resultStream, never()).add(any());
         verify(sessionMessageService, never()).updateGeneratingAssistantMessage(any());
+        verify(subAgentService).wakeAfterMessageFinished(MESSAGE_ID);
         verify(taskStream).ack("ai1-session-workers", RECORD_ID);
         verify(taskLock).unlock();
+    }
+
+    @Test
+    public void testHandleTask_wakeFailedKeepsPending() {
+        // 生成完成，确认前的续轮检查失败：done 已下发，任务保留 pending，由接管重试续轮检查
+        mockGenerate(new AiAgentDO().setId(AGENT_ID).setName("客服").setProviderId(1L).setModelId(2L), "您好");
+        doThrow(new IllegalStateException("Redis 不可用")).when(subAgentService).wakeAfterMessageFinished(MESSAGE_ID);
+
+        runtime.handleTask(RECORD_ID, buildTaskFields());
+
+        List<String> types = captureResultTypes();
+        assertEquals("done", types.get(types.size() - 1));
+        verify(taskStream, never()).ack(any(), any());
+        verify(taskLock).unlock();
+    }
+
+    // ========== 同步子 Agent ==========
+
+    @Test
+    public void testRunSubAgent_parentFinished() {
+        // 上层回复已结束、解除了运行上下文：子 Agent 不调用模型，按已停止收尾
+        lenient().when(resultStream.range(any())).thenReturn(Map.of());
+        AiToolContext parent = AiToolContext.builder().tenantId(TENANT_ID).messageId(MESSAGE_ID + 1).build();
+
+        AiSessionMessageDO result = runtime.runSubAgent(parent, MESSAGE_ID, AGENT_ID, SESSION_ID, "调研");
+
+        assertNotNull(result);
+        verifyNoInteractions(agentService, chatModel);
+        verify(sessionMessageService).updateGeneratingAssistantMessage(argThat(message ->
+                AiSessionMessageStatusEnum.STOPPED.getStatus().equals(message.getStatus())));
+        assertEquals(List.of("done"), captureResultTypes());
+        verify(taskLock).unlock();
+    }
+
+    @Test
+    public void testRunSubAgent_parentStopped() {
+        // 上层回复已停止、尚未解除运行上下文：挂上时立即停止，不调用模型
+        AiSessionStreamRuntime.RunContext parentContext = new AiSessionStreamRuntime.RunContext(Thread.currentThread());
+        parentContext.cancel(AiSessionStreamRuntime.TERMINATED_NOTICE);
+        Thread.interrupted();
+        getRunContexts().put(MESSAGE_ID + 1, parentContext);
+        AiToolContext parent = AiToolContext.builder().tenantId(TENANT_ID).messageId(MESSAGE_ID + 1).build();
+
+        runtime.runSubAgent(parent, MESSAGE_ID, AGENT_ID, SESSION_ID, "调研");
+
+        verifyNoInteractions(agentService, chatModel);
+        verify(sessionMessageService).updateGeneratingAssistantMessage(argThat(message ->
+                AiSessionMessageStatusEnum.STOPPED.getStatus().equals(message.getStatus())));
+        assertEquals("done", CollUtil.getLast(captureResultTypes()));
+        assertFalse(Thread.currentThread().isInterrupted());
     }
 
     @ParameterizedTest

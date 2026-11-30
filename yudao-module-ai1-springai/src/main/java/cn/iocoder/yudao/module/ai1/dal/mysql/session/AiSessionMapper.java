@@ -28,13 +28,15 @@ public interface AiSessionMapper extends BaseMapperX<AiSessionDO> {
                 .likeIfPresent(AiSessionDO::getTitle, reqVO.getTitle())
                 .eqIfPresent(AiSessionDO::getUserId, reqVO.getUserId())
                 .betweenIfPresent(AiSessionDO::getCreateTime, reqVO.getCreateTime())
+                .isNull(AiSessionDO::getParentSessionId)
                 .orderByDesc(AiSessionDO::getId));
     }
 
     default List<AiSessionDO> selectListByUserId(Long userId, Long agentId) {
         return selectList(new LambdaQueryWrapperX<AiSessionDO>()
-                .eq(AiSessionDO::getUserId, userId)
                 .eqIfPresent(AiSessionDO::getAgentId, agentId)
+                .eq(AiSessionDO::getUserId, userId)
+                .isNull(AiSessionDO::getParentSessionId)
                 .orderByDesc(AiSessionDO::getPinned)
                 .orderByDesc(AiSessionDO::getPinnedTime)
                 .orderByDesc(AiSessionDO::getUpdateTime)
@@ -44,6 +46,7 @@ public interface AiSessionMapper extends BaseMapperX<AiSessionDO> {
     default List<Long> selectUserIdListByAgentId(Long agentId) {
         return convertList(selectList(new LambdaQueryWrapperX<AiSessionDO>()
                 .eq(AiSessionDO::getAgentId, agentId)
+                .isNull(AiSessionDO::getParentSessionId)
                 .select(AiSessionDO::getUserId)
                 .groupBy(AiSessionDO::getUserId)
                 .orderByAsc(AiSessionDO::getUserId)), AiSessionDO::getUserId);
@@ -52,7 +55,27 @@ public interface AiSessionMapper extends BaseMapperX<AiSessionDO> {
     default List<AiSessionDO> selectListByAgentIdAndUserId(Long agentId, Long userId) {
         return selectList(new LambdaQueryWrapperX<AiSessionDO>()
                 .eq(AiSessionDO::getAgentId, agentId)
-                .eq(AiSessionDO::getUserId, userId));
+                .eq(AiSessionDO::getUserId, userId)
+                .isNull(AiSessionDO::getParentSessionId));
+    }
+
+    default List<AiSessionDO> selectListByParentSessionIdAndNoticeStatus(Long parentSessionId, Integer noticeStatus) {
+        return selectList(new LambdaQueryWrapperX<AiSessionDO>()
+                .eq(AiSessionDO::getParentSessionId, parentSessionId)
+                .eq(AiSessionDO::getNoticeStatus, noticeStatus)
+                .orderByAsc(AiSessionDO::getId));
+    }
+
+    /**
+     * 按原通知状态条件更新：并发读取同一条后台结果时，只有一方更新成功
+     *
+     * @return 更新行数；为 0 表示已被其他执行方读取
+     */
+    default int updateNoticeStatusByIdAndNoticeStatus(Long id, Integer whereNoticeStatus, Integer noticeStatus) {
+        return update(new LambdaUpdateWrapper<AiSessionDO>().eq(AiSessionDO::getId, id)
+                .eq(AiSessionDO::getNoticeStatus, whereNoticeStatus)
+                .set(AiSessionDO::getNoticeStatus, noticeStatus)
+                .setSql("update_time = update_time"));
     }
 
     /**

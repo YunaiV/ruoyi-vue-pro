@@ -91,6 +91,12 @@ public class AiAgentRespVO {
     @Schema(description = "是否开启长期记忆", example = "false")
     private Boolean memoryEnabled;
 
+    @Schema(description = "是否启用子 Agent", example = "false")
+    private Boolean subAgentEnabled;
+
+    @Schema(description = "子 Agent 编号集合", example = "[1, 2]")
+    private List<Long> subAgentIds;
+
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime createTime;
 

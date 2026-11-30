@@ -30,8 +30,10 @@ import cn.iocoder.yudao.module.ai1.service.session.runtime.AiSessionStreamRuntim
 import cn.iocoder.yudao.module.ai1.tool.AiToolContext;
 import cn.iocoder.yudao.module.ai1.util.AiAskQuestionUtils;
 import cn.iocoder.yudao.module.ai1.util.AiSessionUtils;
+import cn.iocoder.yudao.module.ai1.util.AiSubAgentUtils;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -74,14 +76,17 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
 
     @Resource
     private AiSessionStreamRuntime sessionStreamRuntime;
+    @Resource
+    @Lazy // 延迟加载，避免循环依赖
+    private AiSessionSubAgentService subAgentService;
 
     // ========== 我的：发送、续传、停止 ==========
 
     @Override
     public SseEmitter sendSessionMessageStream(Long userId, AiSessionMessageSendReqVO sendReqVO) {
         try {
-            // 1.1 校验会话归属、Agent 对当前用户可用
-            AiSessionDO session = sessionService.validateSessionMy(userId, sendReqVO.getSessionId());
+            // 1.1 校验会话归属、Agent 对当前用户可用；子 Agent 会话只读
+            AiSessionDO session = sessionService.validateSessionMyWritable(userId, sendReqVO.getSessionId());
             AiAgentDO agent = agentService.validateAgentUsable(session.getAgentId(), userId);
             // 1.2 联网搜索需 Agent 开启
             boolean webSearch = Boolean.TRUE.equals(sendReqVO.getWebSearch());
@@ -226,7 +231,7 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
         if (message == null || !AiSessionMessageRoleEnum.isAssistant(message.getRole())) {
             throw exception(SESSION_MESSAGE_NOT_EXISTS);
         }
-        AiSessionDO session = sessionService.validateSessionMy(userId, message.getSessionId());
+        AiSessionDO session = sessionService.validateSessionMyWritable(userId, message.getSessionId());
         // 续接的模型、联网、思考档位由执行时按本轮原提问的快照还原，这里不读取
         agentService.validateAgentUsable(session.getAgentId(), userId);
 
@@ -369,8 +374,11 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
         if (message == null || !AiSessionMessageRoleEnum.isAssistant(message.getRole())) {
             throw exception(SESSION_MESSAGE_NOT_EXISTS);
         }
-        // 1.2 校验消息所属会话属于当前用户
-        sessionService.validateSessionMy(userId, message.getSessionId());
+        // 1.2 校验消息所属会话属于当前用户；同步子 Agent 只随上层回复停止，后台子 Agent 可以单独停止
+        AiSessionDO session = sessionService.validateSessionMy(userId, message.getSessionId());
+        if (session.getParentSessionId() != null && session.getNoticeStatus() == null) {
+            throw exception(SESSION_SUB_AGENT_READ_ONLY);
+        }
         // 1.3 已结束（迟到的停止）：不处理，也不会停掉之后的新一轮
         if (!AiSessionMessageStatusEnum.isGenerating(message.getStatus())) {
             return;
@@ -413,6 +421,8 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
 
     @Override
     public List<AiSessionMessageRespVO> buildSessionMessageRespList(List<AiSessionMessageDO> messages) {
+        // 0. 补齐 call_agent 分块中子会话的状态与 Token
+        subAgentService.fillSubAgentList(messages);
         // 1. 批量查询引用的知识库分块与文档
         Set<Long> chunkIds = new HashSet<>();
         messages.forEach(message -> CollUtil.addAll(chunkIds, message.getChunkIds()));
@@ -531,17 +541,36 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public boolean updateGeneratingAssistantMessage(AiSessionMessageDO updateObj) {
-        // 仅当仍是生成中时回填，避免覆盖其他执行方已写入的终态
-        return sessionMessageMapper.updateByIdAndStatus(updateObj.getId(), AiSessionMessageStatusEnum.GENERATING.getStatus(),
-                updateObj) > 0;
+        // 1. 整份写入分块时：先锁定消息，与读取后台子 Agent 通知串行，合入读取时已落库的通知，避免被缓冲或结果流的分块覆盖
+        if (updateObj.getParts() != null) {
+            AiSessionMessageDO current = CollUtil.getFirst(sessionMessageMapper.selectListForUpdate(
+                    AiSessionMessageDO::getId, Collections.singletonList(updateObj.getId())));
+            if (current == null || !AiSessionMessageStatusEnum.isGenerating(current.getStatus())) {
+                return false;
+            }
+            updateObj.setParts(AiSubAgentUtils.mergeNoticeParts(current.getParts(), updateObj.getParts()));
+        }
+        // 2. 仅当仍是生成中时回填，避免覆盖其他执行方已写入的终态
+        if (sessionMessageMapper.updateByIdAndStatus(updateObj.getId(), AiSessionMessageStatusEnum.GENERATING.getStatus(),
+                updateObj) == 0) {
+            return false;
+        }
+        // 写入终态之后：后台子 Agent 的结果回到根会话时，根会话空闲则自动续轮
+        subAgentService.handleAssistantMessageFinished(updateObj.getId());
+        return true;
     }
 
     @Override
     public boolean failGeneratingAssistantMessage(Long id) {
         // 调用方只传已定位到的助手消息编号；仅当仍是生成中时更新，避免覆盖其他执行方已回填的终态
-        return sessionMessageMapper.updateByIdAndStatus(id, AiSessionMessageStatusEnum.GENERATING.getStatus(),
-                new AiSessionMessageDO().setStatus(AiSessionMessageStatusEnum.FAILED.getStatus())) > 0;
+        if (sessionMessageMapper.updateByIdAndStatus(id, AiSessionMessageStatusEnum.GENERATING.getStatus(),
+                new AiSessionMessageDO().setStatus(AiSessionMessageStatusEnum.FAILED.getStatus())) == 0) {
+            return false;
+        }
+        subAgentService.handleAssistantMessageFinished(id);
+        return true;
     }
 
     // ========== 内部：长期记忆归档使用 ==========
@@ -579,8 +608,14 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
             return;
         }
         // 取消失败不吞掉：停止没有立即落地时不能继续删除，否则会话已删、后台还在继续执行。
-        // 正在整理上下文时不接受延后生效的停止，直接拒绝，等这一轮结束后再删
-        sessionIds.forEach(sessionId -> sessionStreamRuntime.cancel(sessionId, false));
+        // 正在整理上下文时不接受延后生效的停止，直接拒绝，等这一轮结束后再删。
+        // 生成中的助手消息按会话顺序锁定读取：调用方已锁定会话树，锁定读取读到最新提交的数据，
+        // 不会漏掉锁定会话树之前、子会话刚创建的回复；再按编号逐条停止
+        for (Long sessionId : sessionIds) {
+            sessionMessageMapper.selectIdListBySessionIdAndRoleAndStatusForUpdate(sessionId,
+                    AiSessionMessageRoleEnum.ASSISTANT.getRole(), AiSessionMessageStatusEnum.GENERATING.getStatus())
+                    .forEach(messageId -> sessionStreamRuntime.cancelMessage(messageId, false));
+        }
     }
 
     @Override

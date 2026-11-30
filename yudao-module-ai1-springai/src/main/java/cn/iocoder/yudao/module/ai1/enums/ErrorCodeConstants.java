@@ -245,6 +245,8 @@ public interface ErrorCodeConstants {
     ErrorCode AGENT_DRAFT_GENERATE_FAIL = new ErrorCode(1_040_019_009, "生成 Agent 草稿失败：{}");
     ErrorCode AGENT_USED_BY_SESSION = new ErrorCode(1_040_019_010, "Agent 已存在会话，请先停用");
     ErrorCode AGENT_MAX_TOKENS_EXCEED = new ErrorCode(1_040_019_011, "最大 Token 数不能超过所选模型的上限({})");
+    ErrorCode AGENT_SUB_AGENT_REQUIRED = new ErrorCode(1_040_019_012, "已开启子 Agent，请至少选择一个 Agent");
+    ErrorCode AGENT_SUB_AGENT_SELF = new ErrorCode(1_040_019_013, "子 Agent 不能选择自己");
 
     // ========== AI 会话 1-040-020-000 ==========
     ErrorCode SESSION_NOT_EXISTS = new ErrorCode(1_040_020_000, "会话不存在");
@@ -256,6 +258,7 @@ public interface ErrorCodeConstants {
     ErrorCode SESSION_MESSAGE_ASK_NOT_PENDING = new ErrorCode(1_040_020_105, "该提问已失效，请直接发送新消息");
     ErrorCode SESSION_MESSAGE_ASK_ANSWER_INVALID = new ErrorCode(1_040_020_106, "回答无效：{}");
     ErrorCode SESSION_MESSAGE_ANSWER_SUBMIT_FAIL = new ErrorCode(1_040_020_107, "回答已保存，继续回复的任务提交失败，请重试");
+    ErrorCode SESSION_SUB_AGENT_READ_ONLY = new ErrorCode(1_040_020_108, "子 Agent 会话为只读，请在上层会话中操作");
 
     // ========== AI MCP 1-040-021-000 ==========
     ErrorCode MCP_NOT_EXISTS = new ErrorCode(1_040_021_000, "MCP 不存在");

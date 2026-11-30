@@ -63,6 +63,15 @@ public interface AiSessionService {
     AiSessionDO validateSessionMy(Long userId, Long id);
 
     /**
+     * 校验会话属于用户，且可写：子 Agent 会话只读，不能发送、回答、修改或单独删除
+     *
+     * @param userId 用户编号
+     * @param id     编号
+     * @return 会话
+     */
+    AiSessionDO validateSessionMyWritable(Long userId, Long id);
+
+    /**
      * 获得用户的会话列表：置顶在前，其余按最近活跃时间倒序
      *
      * @param userId  用户编号

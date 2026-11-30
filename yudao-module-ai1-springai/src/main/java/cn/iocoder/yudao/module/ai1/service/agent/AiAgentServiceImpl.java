@@ -403,6 +403,15 @@ public class AiAgentServiceImpl implements AiAgentService {
         // 3. 校验知识库
         validateBinding(agent.getKnowledgeEnabled(), agent.getKnowledgeBaseIds(), existing != null ? existing.getKnowledgeBaseIds() : null,
                 AGENT_KNOWLEDGE_REQUIRED, ids -> knowledgeService.validateKnowledgeListUsable(ids, userId));
+        // 4. 校验子 Agent：不能选择自己，且可被 Agent 创建者使用；嵌套深度只在运行时限制，保存时不裁剪
+        // TODO @AI：自己选择自己会有什么问题哇？感觉也是即合理的把？！
+        validateBinding(agent.getSubAgentEnabled(), agent.getSubAgentIds(), existing != null ? existing.getSubAgentIds() : null,
+                AGENT_SUB_AGENT_REQUIRED, ids -> ids.forEach(id -> {
+                    if (agent.getId() != null && ObjUtil.equal(agent.getId(), id)) {
+                        throw exception(AGENT_SUB_AGENT_SELF);
+                    }
+                    validateAgentUsable(id, userId);
+                }));
     }
 
     /**
@@ -477,6 +486,8 @@ public class AiAgentServiceImpl implements AiAgentService {
                 .setKnowledgeEnabled(Boolean.TRUE.equals(reqVO.getKnowledgeEnabled()))
                 .setWebSearchEnabled(Boolean.TRUE.equals(reqVO.getWebSearchEnabled()))
                 .setMemoryEnabled(Boolean.TRUE.equals(reqVO.getMemoryEnabled()))
+                .setSubAgentEnabled(Boolean.TRUE.equals(reqVO.getSubAgentEnabled()))
+                .setSubAgentIds(CollUtil.emptyIfNull(reqVO.getSubAgentIds()))
                 .setSkillIds(CollUtil.emptyIfNull(reqVO.getSkillIds()))
                 .setMcpIds(CollUtil.emptyIfNull(reqVO.getMcpIds()))
                 .setKnowledgeBaseIds(CollUtil.emptyIfNull(reqVO.getKnowledgeBaseIds()))

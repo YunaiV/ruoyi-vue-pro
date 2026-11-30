@@ -142,6 +142,8 @@ public class AiToolCallbackRecorder implements ToolCallback {
             if (partId == null) {
                 throw new CancellationException("生成已停止");
             }
+            // 记下执行中的分块编号：call_agent 据此把子会话写到本次分块
+            context.getCurrentPartId().set(partId);
             return partId;
         }
 
@@ -170,8 +172,9 @@ public class AiToolCallbackRecorder implements ToolCallback {
 
         @Override
         public void afterCompletion(Object partId, String toolName, String toolInput) {
-            // 清理执行线程上残留的结构化数据；只做不会抛出的清理，避免覆盖原异常
+            // 清理执行线程上残留的结构化数据、分块编号；只做不会抛出的清理，避免覆盖原异常
             context.getToolCallData().remove();
+            context.getCurrentPartId().remove();
         }
 
     }

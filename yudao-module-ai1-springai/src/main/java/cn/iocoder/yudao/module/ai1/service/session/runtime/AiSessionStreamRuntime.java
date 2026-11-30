@@ -40,6 +40,7 @@ import cn.iocoder.yudao.module.ai1.service.requestlog.advisor.AiRequestLogAdviso
 import cn.iocoder.yudao.module.ai1.service.requestlog.dto.AiRequestLogCreateReqDTO;
 import cn.iocoder.yudao.module.ai1.service.session.AiSessionMessageService;
 import cn.iocoder.yudao.module.ai1.service.session.AiSessionService;
+import cn.iocoder.yudao.module.ai1.service.session.AiSessionSubAgentService;
 import cn.iocoder.yudao.module.ai1.tool.AiToolCallCaptureManager;
 import cn.iocoder.yudao.module.ai1.tool.AiToolCallbackRecorder;
 import cn.iocoder.yudao.module.ai1.tool.AiToolContext;
@@ -49,6 +50,7 @@ import cn.iocoder.yudao.module.ai1.util.AiDocumentUtils;
 import cn.iocoder.yudao.module.ai1.util.FileTypeUtils;
 import cn.iocoder.yudao.module.ai1.util.AiReasoningUtils;
 import cn.iocoder.yudao.module.ai1.util.AiSessionUtils;
+import cn.iocoder.yudao.module.ai1.util.AiSubAgentUtils;
 import jakarta.annotation.Resource;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
@@ -279,6 +281,10 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
      * 续接任务标记：用户回答 ask_question 后，按原 tool call 续接，不再追加当前提问与附件
      */
     private static final String FIELD_CONTINUATION = "continuation";
+    /**
+     * 续轮任务标记：根会话空闲时读取后台子 Agent 的结果，只有模型输入，没有用户提问
+     */
+    private static final String FIELD_MODEL_ONLY = "modelOnly";
     private static final String FIELD_TYPE = "type";
     private static final String FIELD_DATA = "data";
 
@@ -304,6 +310,9 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     private AiMemoryTool memoryTool;
     @Resource
     private AiSessionCompactor sessionCompactor;
+    @Resource
+    @Lazy // 延迟加载，避免循环依赖
+    private AiSessionSubAgentService subAgentService;
 
     /**
      * 工具提供方：Skills、MCP、知识库、联网等，按 Spring 注入顺序装配
@@ -480,7 +489,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
      * @param attachmentUrls 本轮附件地址数组
      */
     public void submit(Long messageId, Long agentId, Long sessionId, String content, List<String> attachmentUrls) {
-        submit(messageId, agentId, sessionId, content, attachmentUrls, false);
+        submit(messageId, agentId, sessionId, content, attachmentUrls, false, false);
     }
 
     /**
@@ -494,11 +503,24 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
      * @param sessionId      会话编号
      */
     public void submitContinuation(Long messageId, Long agentId, Long sessionId) {
-        submit(messageId, agentId, sessionId, "", null, true);
+        submit(messageId, agentId, sessionId, "", null, true, false);
+    }
+
+    /**
+     * 投递续轮任务：根会话空闲时，读取已结束的后台子 Agent 结果继续回复
+     *
+     * 与普通任务共用队列、执行锁与收尾；上下文按会话历史还原，后台结果以通知追加在最后，没有用户提问
+     *
+     * @param messageId 续轮占位的助手消息编号，即结果流标识
+     * @param agentId   Agent 编号
+     * @param sessionId 会话编号
+     */
+    public void submitModelOnly(Long messageId, Long agentId, Long sessionId) {
+        submit(messageId, agentId, sessionId, "", null, false, true);
     }
 
     private void submit(Long messageId, Long agentId, Long sessionId, String content,
-                        List<String> attachmentUrls, boolean continuation) {
+                        List<String> attachmentUrls, boolean continuation, boolean modelOnly) {
         // 1. 组装任务字段
         Map<String, String> fields = new LinkedHashMap<>();
         // 1.1 租户可选：存在租户才携带，关闭多租户时 worker 直接执行
@@ -516,6 +538,9 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         }
         if (continuation) {
             fields.put(FIELD_CONTINUATION, Boolean.TRUE.toString());
+        }
+        if (modelOnly) {
+            fields.put(FIELD_MODEL_ONLY, Boolean.TRUE.toString());
         }
 
         // 2. 投递到任务队列，超过最大长度时近似裁剪最早的任务
@@ -898,10 +923,11 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
             ackTask(recordId);
             return;
         }
-        // 1.2 回填成功后 XACK 可能失败，补齐缺失终态后确认，不再调用模型
+        // 1.2 回填成功后 XACK 可能失败，补齐缺失终态后确认，不再调用模型；
+        // 回填之后、续轮之前退出的，在这里补做续轮检查
         if (!AiSessionMessageStatusEnum.isGenerating(message.getStatus())) {
             completeTaskResult(message, lock, workerThreadId);
-            checkTaskLock(lock, workerThreadId);
+            wakeBeforeAck(messageId, lock, workerThreadId);
             ackTask(recordId);
             return;
         }
@@ -910,7 +936,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         if (reclaimed || getResultStream(messageId).isExists()) {
             interruptTask(messageId, sessionId, lock, workerThreadId);
             // 确认任务；以上任一步失败时保留 pending，交由后续接管收尾
-            checkTaskLock(lock, workerThreadId);
+            wakeBeforeAck(messageId, lock, workerThreadId);
             ackTask(recordId);
             return;
         }
@@ -921,10 +947,44 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         List<String> attachmentUrls = StrUtil.isNotBlank(fields.get(FIELD_ATTACHMENT_URLS))
                 ? JsonUtils.parseArray(fields.get(FIELD_ATTACHMENT_URLS), String.class) : Collections.emptyList();
         boolean continuation = Boolean.parseBoolean(fields.get(FIELD_CONTINUATION));
+        boolean modelOnly = Boolean.parseBoolean(fields.get(FIELD_MODEL_ONLY));
 
-        // 3. 登记运行上下文，供停止时中断生成线程
+        // 3. 执行生成并统一收尾后确认任务；失去执行权时不确认，由后续接管清理，不能在 finally 中无条件确认
+        if (runTask(messageId, agentId, sessionId, content, attachmentUrls, continuation, modelOnly,
+                null, lock, workerThreadId) == null) {
+            return;
+        }
+        wakeBeforeAck(messageId, lock, workerThreadId);
+        ackTask(recordId);
+    }
+
+    /**
+     * 确认任务之前的自动续轮检查：回填终态时已检查过一次（失败只记录日志），这里再检查一次，失败时抛出、保留任务记录，
+     * 由之后的接管（见 1.2）重试；检查是幂等的，已续轮、不满足条件时不处理
+     */
+    private void wakeBeforeAck(Long messageId, RLock lock, long workerThreadId) {
+        checkTaskLock(lock, workerThreadId);
+        subAgentService.wakeAfterMessageFinished(messageId);
+        checkTaskLock(lock, workerThreadId);
+    }
+
+    /**
+     * 执行一次生成并收尾：登记运行上下文 → 调用模型 → 判定终态 → 回填消息并下发 error、done
+     *
+     * worker 执行任务、同步子 Agent 都经由这里；同步子 Agent 在上层的工具线程执行，运行上下文挂在上层之下，上层停止时随之停止
+     *
+     * @param parentContext 上层回复的运行上下文；不是同步子 Agent 时为 null
+     * @return 终态；失去执行权时返回 null，留给新持有者处理
+     */
+    private Integer runTask(Long messageId, Long agentId, Long sessionId, String content, List<String> attachmentUrls,
+                            boolean continuation, boolean modelOnly, RunContext parentContext,
+                            RLock lock, long workerThreadId) {
+        // 1. 登记运行上下文，供停止时中断生成线程；同步子 Agent 挂到上层之下，上层已停止时立即停止
         RunContext context = new RunContext(Thread.currentThread());
         registerRunContext(messageId, context);
+        if (parentContext != null) {
+            parentContext.addChild(context);
+        }
         // 增量回调可能在模型线程执行，因此按 worker 线程编号校验锁归属；停止后不再写入增量
         AiSessionMessagePartBuffer buffer = new AiSessionMessagePartBuffer((event, data) -> {
             synchronized (context) {
@@ -935,55 +995,98 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         });
         GenerateResult result = new GenerateResult();
 
-        // 4. 标记生成开始，再调用模型
+        // 2. 标记生成开始，再调用模型
         Exception failure = null;
         String stopNotice;
         try {
-            // 4.1 节点已停机，或排队期间已被停止时，不再调用模型
+            // 2.1 节点已停机，或排队期间已被停止时，不再调用模型
             context.checkActive();
             if (isStopRequested(messageId)) {
                 context.cancel(TERMINATED_NOTICE);
             }
             context.checkActive();
-            // 4.2 标记生成已开始；长思考没有增量时，续传也不会误判结果流丢失
+            // 2.2 标记生成已开始；长思考没有增量时，续传也不会误判结果流丢失
             checkTaskLock(lock, workerThreadId);
             appendResult(messageId, AiSessionStreamEventEnum.PING.getEvent(), EMPTY_DATA);
             generate(context, buffer, result, messageId, agentId, sessionId, content,
-                    attachmentUrls, continuation, lock, workerThreadId);
+                    attachmentUrls, continuation, modelOnly, lock, workerThreadId);
         } catch (Exception e) {
             failure = e;
         } finally {
-            // 4.3 结束上下文并清除中断标志，之后的停止不再生效；冻结缓冲，仍在执行的工具改为结果未知
+            // 2.3 结束上下文并清除中断标志，之后的停止不再生效；冻结缓冲，仍在执行的工具改为结果未知
             stopNotice = context.finish();
             runContexts.remove(messageId, context);
+            if (parentContext != null) {
+                parentContext.removeChild(context);
+            }
             buffer.freeze();
         }
 
-        // 5. 判定终态：停止、失败、成功
+        // 3. 判定终态：停止、失败、成功
         Integer status;
         String errorNotice = null;
         if (stopNotice != null) {
-            // 5.1 停止：保留已生成的内容；人工停止为「已停止」，节点停机中断为「失败」并另写 error
+            // 3.1 停止：保留已生成的内容；人工停止为「已停止」，节点停机中断为「失败」并另写 error
             log.info("[executeTask][助手消息({}) 生成已停止：{}]", messageId, stopNotice);
             boolean terminated = TERMINATED_NOTICE.equals(stopNotice);
             status = terminated ? AiSessionMessageStatusEnum.STOPPED.getStatus() : AiSessionMessageStatusEnum.FAILED.getStatus();
             errorNotice = terminated ? null : stopNotice;
         } else if (failure != null) {
-            // 5.2 失败：失去锁的旧 worker 不得再写结果、终态或 XACK，留给新持有者处理
+            // 3.2 失败：失去锁的旧 worker 不得再写结果、终态或 XACK，留给新持有者处理
             if (!lock.isHeldByThread(workerThreadId)) {
-                return;
+                return null;
             }
             log.warn("[executeTask][助手消息({}) 生成失败]", messageId, failure);
             status = AiSessionMessageStatusEnum.FAILED.getStatus();
             errorNotice = failure instanceof ContextTooLongException ? CONTEXT_TOO_LONG_MESSAGE : FAILED_NOTICE;
         } else {
-            // 5.3 成功：回填完整结果
+            // 3.3 成功：回填完整结果
             status = AiSessionMessageStatusEnum.SUCCESS.getStatus();
         }
-        // 6. 统一收尾后确认任务；失败时由后续接管清理，不能在 finally 中无条件确认
+        // 4. 统一收尾：回填终态，再下发 error、done
         finishMessage(messageId, sessionId, buffer, result, status, errorNotice, lock, workerThreadId);
-        checkTaskLock(lock, workerThreadId);
-        ackTask(recordId);
+        return status;
+    }
+
+    /**
+     * 同步执行子 Agent：在上层的工具线程执行，持有子会话 assistant 消息的执行锁，结果按普通回复回填，并可按消息编号续传
+     *
+     * 运行上下文挂在上层回复之下：上层停止时随之停止；不经任务队列，没有排队与接管
+     *
+     * @param parent    上层回复的工具上下文
+     * @param messageId 子会话的 assistant 消息编号
+     * @param agentId   子 Agent 编号
+     * @param sessionId 子会话编号
+     * @param content   交给子 Agent 的任务
+     * @return 子会话的 assistant 消息（已回填终态）
+     */
+    public AiSessionMessageDO runSubAgent(AiToolContext parent, Long messageId, Long agentId, Long sessionId, String content) {
+        // 1. 取得执行锁：刚创建的占位不会被其他执行方持有
+        RLock lock = redissonClient.getLock(String.format(RedisKeyConstants.SESSION_TASK_LOCK, messageId));
+        if (!lock.tryLock()) {
+            throw new IllegalStateException("子 Agent 消息(" + messageId + ") 正在执行");
+        }
+        long ownerThreadId = Thread.currentThread().getId();
+        try {
+            // 2. 工具线程没有租户上下文：按上层的租户执行，与 worker 一致
+            RunContext parentContext = runContexts.get(parent.getMessageId());
+            return TenantUtils.execute(parent.getTenantId(), () -> {
+                if (parentContext != null) {
+                    runTask(messageId, agentId, sessionId, content, null, false, false, parentContext, lock, ownerThreadId);
+                } else {
+                    // 上层回复已结束（停止后解除了运行上下文）：不调用模型，按已停止收尾
+                    log.info("[runSubAgent][助手消息({}) 上层回复({}) 已结束，子 Agent 按已停止收尾]", messageId, parent.getMessageId());
+                    finishMessage(messageId, sessionId, readPartialResult(messageId), null,
+                            AiSessionMessageStatusEnum.STOPPED.getStatus(), null, lock, ownerThreadId);
+                }
+                return sessionMessageService.getSessionMessage(messageId);
+            });
+        } finally {
+            resultExpireTimes.remove(messageId);
+            if (lock.isHeldByThread(ownerThreadId)) {
+                lock.unlock();
+            }
+        }
     }
 
     /**
@@ -1092,12 +1195,14 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
      * @param content   用户提问内容
      * @param attachmentUrls 本轮附件地址数组
      * @param continuation   是否为回答 ask_question 后的续接：上下文按会话历史还原，不追加当前提问；本轮原提问的附件按原样恢复
+     * @param modelOnly      是否为根会话的续轮：上下文按会话历史还原，只追加后台子 Agent 的通知，没有当前提问
      * @param lock           执行锁
      * @param workerThreadId worker 线程编号，用于校验执行锁归属
      */
     private void generate(RunContext context, AiSessionMessagePartBuffer buffer, GenerateResult result,
                           Long messageId, Long agentId, Long sessionId, String content,
-                          List<String> attachmentUrls, boolean continuation, RLock lock, long workerThreadId) {
+                          List<String> attachmentUrls, boolean continuation, boolean modelOnly,
+                          RLock lock, long workerThreadId) {
         // 1.1 生成可能发生在其他节点，重新校验会话存在、Agent 对会话用户仍可用（开启，且公开或本人创建）
         AiSessionDO session = sessionService.getSession(sessionId);
         if (session == null) {
@@ -1122,11 +1227,25 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
                 YudaoAiProperties.Session.AGENT_NAME_PLACEHOLDER, agent.getName());
         systemPrompt = injectMemory(agent, session, systemPrompt);
 
-        // 3. 工具：各提供方按 Agent 绑定与会话用户返回工具，并追加系统指令片段；单个提供方失败时跳过
-        AiToolContext toolContext = AiToolContext.builder().tenantId(TenantContextHolder.getTenantId())
+        // 3.1 后台子 Agent 的通知：本轮开始时读取已结束的结果，登记为 notice 分块；续轮没有读到时直接结束
+        List<AiSessionMessageDO.Notice> notices = consumeNotices(buffer, sessionId, messageId);
+        UserMessage noticeMessage = AiSubAgentUtils.buildNoticeMessage(notices);
+        if (modelOnly && noticeMessage == null) {
+            log.info("[generate][助手消息({}) 续轮没有待读取的后台结果，直接结束]", messageId);
+            return;
+        }
+        // 3.2 工具：各提供方按 Agent 绑定与会话用户返回工具，并追加系统指令片段；单个提供方失败时跳过。
+        // 开启子 Agent 时，每批工具执行之后读取已结束的后台结果
+        Long tenantId = TenantContextHolder.getTenantId();
+        AiSessionSubAgentService.Chain chain = subAgentService.getChain(session);
+        AiToolContext toolContext = AiToolContext.builder().tenantId(tenantId)
                 .userId(session.getUserId()).agent(agent).sessionId(sessionId).messageId(messageId)
                 .webSearch(webSearch && Boolean.TRUE.equals(agent.getWebSearchEnabled()))
-                .refCollector(buffer).build();
+                .refCollector(buffer).partUpdater(buffer)
+                .depth(chain.depth()).rootSessionId(chain.rootSessionId())
+                .noticeSource(Boolean.TRUE.equals(agent.getSubAgentEnabled())
+                        ? () -> pollNotices(buffer, sessionId, messageId, tenantId) : null)
+                .build();
         List<ToolCallback> toolCallbacks = new ArrayList<>();
         StringBuilder systemPromptBuilder = new StringBuilder(systemPrompt);
         for (AiToolProvider toolProvider : toolProviders) {
@@ -1151,16 +1270,18 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         // 4.1 当前提问：先于上下文视图构建，它和系统指令、工具定义一起占用模型的输入上限。
         // 续接时没有当前提问：原提问与带回答的 tool call 都在会话历史的末尾（最新一轮），由上下文视图还原
         SystemMessage systemMessage = new SystemMessage(systemPromptBuilder.toString());
-        UserMessage userMessage = continuation ? null : buildUserMessage(content, attachmentUrls, model);
-        UserMessage attachmentMessage = continuation ? null : buildAttachmentUserMessage(attachmentUrls, model);
+        boolean historyOnly = continuation || modelOnly;
+        UserMessage userMessage = historyOnly ? null : buildUserMessage(content, attachmentUrls, model);
+        UserMessage attachmentMessage = historyOnly ? null : buildAttachmentUserMessage(attachmentUrls, model);
         // 4.2 上下文视图：最新摘要 + 覆盖边界之后的原文。主动压缩在首个对话请求之前，达到阈值才尝试；
         // 同一轮合计最多发起一次摘要调用，由运行上下文记录：没有真正发起调用的不算（没有进入压缩阶段、调用前的准备失败），之后仍可补救
         AiPlatformEnum platform = AiPlatformEnum.validatePlatform(model.getPlatform());
         boolean compactionEnabled = Boolean.TRUE.equals(aiProperties.getSession().getCompaction().getEnabled());
         // 本轮的输出预留：对话请求的最大 Token 数。上下文窗口是输入、输出共用的，输入预算要把它扣掉
         Integer maxTokens = resolveMaxTokens(agent, model);
+        long noticeChars = noticeMessage != null ? StrUtil.length(noticeMessage.getText()) : 0;
         AiSessionCompactor.View view = sessionCompactor.loadView(sessionId, messageId, model, maxTokens,
-                getPromptOverheadChars(systemMessage, userMessage, attachmentMessage, toolCallbacks));
+                getPromptOverheadChars(systemMessage, userMessage, attachmentMessage, toolCallbacks) + noticeChars);
         // 4.3 续接：从本轮的原提问恢复附件，回放时替换历史里的原提问（最近一轮始终在视图里，即视图中最后一条 user 消息），见 buildPrompt。
         // 原提问的正文已按历史计入视图，这里只把附件正文计入固定占用，按已有算法重算历史预算；压缩后重读视图沿用这个预算
         if (continuation) {
@@ -1169,7 +1290,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
                         originalUserMessage.getAttachmentUrls(), model);
                 attachmentMessage = buildAttachmentUserMessage(originalUserMessage.getAttachmentUrls(), model);
                 view.setHistoryMaxTokens(sessionCompactor.resolveHistoryMaxTokens(model, maxTokens,
-                        getPromptOverheadChars(systemMessage, null, attachmentMessage, toolCallbacks)));
+                        getPromptOverheadChars(systemMessage, null, attachmentMessage, toolCallbacks) + noticeChars));
             }
         }
         // 本轮的固定占用已经超过模型的输入上限：没有历史也发不出去，不调用摘要与对话模型，直接以“上下文过长”结束
@@ -1203,7 +1324,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         // 6. 流式会话。首个对话请求被供应商明确拒为输入超窗时，补救压缩一次，并在同一占位上重发一次
         try {
             streamChat(context, buffer, result, toolContext, messageId, agentId, session, model, chatModel,
-                    buildPrompt(systemMessage, view, userMessage, attachmentMessage, continuation, chatOptions));
+                    buildPrompt(systemMessage, view, noticeMessage, userMessage, attachmentMessage, continuation, chatOptions));
         } catch (RuntimeException e) {
             // 6.1 只按平台的精确错误码识别，不根据状态码、错误文案或 finish_reason 推断
             if (context.isStopped() || !AiChatUtils.isContextLengthExceeded(platform, e)) {
@@ -1224,7 +1345,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
             log.info("[generate][助手消息({}) 首个请求被拒为输入超窗，已补救压缩并重发]", messageId);
             try {
                 streamChat(context, buffer, result, toolContext, messageId, agentId, session, model, chatModel,
-                        buildPrompt(systemMessage, compactedView, userMessage, attachmentMessage, continuation, chatOptions));
+                        buildPrompt(systemMessage, compactedView, noticeMessage, userMessage, attachmentMessage, continuation, chatOptions));
             } catch (RuntimeException retryException) {
                 if (!context.isStopped() && AiChatUtils.isContextLengthExceeded(platform, retryException)) {
                     throw new ContextTooLongException(retryException);
@@ -1236,6 +1357,35 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         // 7. 下发用量与实际模型
         context.checkActive();
         appendResult(messageId, AiSessionStreamEventEnum.USAGE.getEvent(), JsonUtils.toJsonString(result.toUsage()));
+    }
+
+    /**
+     * 读取已结束的后台子 Agent 结果，并登记为 notice 分块；已冻结（已停止）时不读取，结果保留到之后的轮次
+     *
+     * 读取时通知已落到消息的分块：之后下发失败、执行权失效时，回填与中断收尾会合入，不会丢失
+     */
+    private List<AiSessionMessageDO.Notice> consumeNotices(AiSessionMessagePartBuffer buffer, Long sessionId, Long messageId) {
+        if (buffer.isFrozen()) {
+            return Collections.emptyList();
+        }
+        List<AiSessionMessageDO.Notice> notices = subAgentService.consumeNotices(sessionId, messageId);
+        notices.forEach(buffer::addNotice);
+        return notices;
+    }
+
+    /**
+     * 工具调用之间读取后台子 Agent 的结果：工具线程没有租户上下文，按本轮的租户执行；读取失败时只记录日志，不影响本轮
+     *
+     * @return 通知消息；没有时返回 null
+     */
+    private Message pollNotices(AiSessionMessagePartBuffer buffer, Long sessionId, Long messageId, Long tenantId) {
+        try {
+            return TenantUtils.execute(tenantId, () -> AiSubAgentUtils.buildNoticeMessage(
+                    consumeNotices(buffer, sessionId, messageId)));
+        } catch (Exception e) {
+            log.warn("[pollNotices][会话({}) 读取后台子 Agent 结果失败]", sessionId, e);
+            return null;
+        }
     }
 
     /**
@@ -1272,17 +1422,18 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     }
 
     /**
-     * 构建 Prompt：系统指令 + 上下文视图（摘要、原文） + 当前提问（只加一次） + 附件
+     * 构建 Prompt：系统指令 + 上下文视图（摘要、原文） + 后台子 Agent 通知 + 当前提问（只加一次） + 附件
      *
      * 续接时没有当前提问：userMessage 是恢复了附件的本轮原提问，替换历史里的原提问（视图中最后一条 user 消息，之后只有助手消息），
-     * 附件消息紧随其后，都在原 tool call 与工具结果之前；原提问没有附件时为空，历史原样回放
+     * 附件消息紧随其后，都在原 tool call 与工具结果之前；原提问没有附件时为空，历史原样回放。
+     * 通知排在历史之后：续接时在原 tool call 与工具结果之后，先接上原工具结果；新一轮时在当前提问之前；续轮时只有通知
      */
-    private Prompt buildPrompt(SystemMessage systemMessage, AiSessionCompactor.View view, UserMessage userMessage,
-                               UserMessage attachmentMessage, boolean continuation, ChatOptions chatOptions) {
+    private Prompt buildPrompt(SystemMessage systemMessage, AiSessionCompactor.View view, UserMessage noticeMessage,
+                               UserMessage userMessage, UserMessage attachmentMessage, boolean continuation, ChatOptions chatOptions) {
         List<Message> messages = new ArrayList<>();
         messages.add(systemMessage);
         messages.addAll(sessionCompactor.buildHistoryMessages(view));
-        // 1. 续接：在原位置替换原提问，附件紧随其后
+        // 1. 续接：在原位置替换原提问，附件紧随其后；通知追加在最后
         if (continuation) {
             int index = getLastUserMessageIndex(messages);
             if (userMessage != null && index > 0) {
@@ -1291,9 +1442,15 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
                     messages.add(index + 1, attachmentMessage);
                 }
             }
+            if (noticeMessage != null) {
+                messages.add(noticeMessage);
+            }
             return new Prompt(messages, chatOptions);
         }
-        // 2. 新一轮：当前提问、附件追加在最后
+        // 2. 新一轮：通知、当前提问、附件追加在最后
+        if (noticeMessage != null) {
+            messages.add(noticeMessage);
+        }
         if (userMessage != null) {
             messages.add(userMessage);
         }
@@ -1304,11 +1461,11 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     }
 
     /**
-     * 获得消息列表中最后一条 user 消息的下标：工具结果不是 user 消息；没有时返回 -1
+     * 获得消息列表中最后一条 user 消息的下标：工具结果、回放的后台子 Agent 通知不是用户提问；没有时返回 -1
      */
     private static int getLastUserMessageIndex(List<Message> messages) {
         for (int i = messages.size() - 1; i >= 0; i--) {
-            if (messages.get(i) instanceof UserMessage) {
+            if (messages.get(i) instanceof UserMessage && !AiSubAgentUtils.isNoticeMessage(messages.get(i))) {
                 return i;
             }
         }
@@ -1329,7 +1486,9 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         String requestId = IdUtil.fastSimpleUUID();
         result.setRequestId(requestId);
         AiRequestLogCreateReqDTO requestLog = requestLogService.buildCreateReqDTO(requestId, session.getUserId(),
-                AiRequestLogBizTypeEnum.CHAT, messageId, model).setAgentId(agentId).setSessionId(session.getId());
+                AiRequestLogBizTypeEnum.CHAT, messageId, model).setAgentId(agentId)
+                // 子 Agent 的请求按根会话记录：会话数按根会话去重，biz_id 仍指向子会话的助手消息，可追溯
+                .setSessionId(ObjUtil.defaultIfNull(toolContext.getRootSessionId(), session.getId()));
         AiRequestLogAdvisor requestLogAdvisor = new AiRequestLogAdvisor(requestLogService, requestLog);
         ToolCallingAdvisor toolCallingAdvisor = ToolCallingAdvisor.builder().toolCallingManager(
                 new AiToolCallCaptureManager(AiToolCallCaptureManager.DEFAULT_DELEGATE, toolContext)).build();
@@ -1831,22 +1990,49 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
      * @return 是否判定为丢失；false 表示生成仍在进行，调用方继续转发
      */
     boolean failLostMessage(Long messageId, Long tenantId) {
-        // 1. 抢不到执行锁：worker 正在执行，结果流随后出现
-        RLock lock = redissonClient.getLock(String.format(RedisKeyConstants.SESSION_TASK_LOCK, messageId));
-        if (!lock.tryLock()) {
-            return false;
-        }
-        try {
-            // 2. 锁内复核：判定之后 worker 已执行过（结果流已出现）时不是丢失
-            if (getResultStream(messageId).isExists()) {
-                return false;
-            }
-            // 3. 只更新仍在生成中的助手消息；持锁期间 worker 跳过该任务，之后取到时按「已回填」补齐终态
+        // 只更新仍在生成中的助手消息；回写失败只记录日志，仍按丢失处理
+        return runIfUnclaimed(messageId, () -> {
             try {
                 TenantUtils.execute(tenantId, () -> sessionMessageService.failGeneratingAssistantMessage(messageId));
             } catch (Exception e) {
                 log.error("[failLostMessage][助手消息({}) 回写失败状态失败]", messageId, e);
             }
+        });
+    }
+
+    /**
+     * 投递失败（含超时等结果不确定）的补偿：只有确认尚未被 worker 接管时，才把仍在生成中的助手消息回写为失败
+     *
+     * 任务可能已经入队：worker 正在执行、结果流已出现（已开始或已执行完）时保留同一消息与真实结果，不改动
+     *
+     * @param messageId 助手消息编号
+     * @return 是否已回写为失败；false 表示已被接管，或已有终态
+     */
+    public boolean failUnclaimedMessage(Long messageId) {
+        AtomicBoolean failed = new AtomicBoolean();
+        runIfUnclaimed(messageId, () -> failed.set(sessionMessageService.failGeneratingAssistantMessage(messageId)));
+        return failed.get();
+    }
+
+    /**
+     * 持有执行锁、复核消息尚未被 worker 接管后执行
+     *
+     * 1. 抢不到执行锁：worker 正在执行，结果流随后出现
+     * 2. 锁内复核结果流：已出现说明 worker 已执行过
+     * 持锁期间 worker 跳过该任务，之后取到时按「已回填」补齐终态；停止也按同一执行锁收尾，与这里互斥
+     *
+     * @return 是否尚未被接管，即是否已执行 action
+     */
+    private boolean runIfUnclaimed(Long messageId, Runnable action) {
+        RLock lock = redissonClient.getLock(String.format(RedisKeyConstants.SESSION_TASK_LOCK, messageId));
+        if (!lock.tryLock()) {
+            return false;
+        }
+        try {
+            if (getResultStream(messageId).isExists()) {
+                return false;
+            }
+            action.run();
             return true;
         } finally {
             if (lock.isHeldByCurrentThread()) {
@@ -1989,6 +2175,25 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
          * 本轮是否已用掉摘要机会：发起过一次摘要调用就算，不论成败；同一轮至多一次
          */
         private boolean summaryAttempted;
+        /**
+         * 执行中的同步子 Agent：上层停止时随之停止
+         */
+        private final List<RunContext> children = new ArrayList<>();
+
+        /**
+         * 挂上同步子 Agent；上层已停止、已结束时立即停止它
+         */
+        synchronized void addChild(RunContext child) {
+            if (finished || stopNotice != null) {
+                child.cancel(StrUtil.blankToDefault(stopNotice, TERMINATED_NOTICE));
+                return;
+            }
+            children.add(child);
+        }
+
+        synchronized void removeChild(RunContext child) {
+            children.remove(child);
+        }
 
         synchronized void markSummaryAttempted() {
             summaryAttempted = true;
@@ -2009,6 +2214,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
             }
             stopNotice = notice;
             thread.interrupt();
+            children.forEach(child -> child.cancel(notice));
         }
 
         /**

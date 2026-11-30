@@ -79,6 +79,7 @@ public interface AiUsageMessageMapper extends BaseMapperX<AiSessionMessageDO> {
         MPJLambdaWrapperX<AiSessionMessageDO> queryWrapper = new MPJLambdaWrapperX<>();
         queryWrapper.innerJoin(AiSessionDO.class, AiSessionDO::getId, AiSessionMessageDO::getSessionId);
         queryWrapper.in(AiSessionMessageDO::getRole, AiSessionMessageRoleEnum.NORMAL_ROLES);
+        queryWrapper.isNull(AiSessionDO::getParentSessionId); // 子 Agent 会话的消息不计入：消息数只统计用户会话；子会话的模型请求仍按请求日志计入用量
         queryWrapper.eqIfPresent(AiSessionDO::getAgentId, reqVO.getAgentId())
                 .eqIfPresent(AiSessionDO::getUserId, reqVO.getUserId())
                 .eqIfPresent(AiSessionMessageDO::getModelId, reqVO.getModelId())

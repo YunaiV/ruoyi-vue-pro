@@ -6,10 +6,12 @@ import cn.iocoder.yudao.module.ai1.framework.ai.core.webserch.AiWebSearchRespons
 import lombok.Builder;
 import lombok.Getter;
 import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.messages.Message;
 
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -55,6 +57,23 @@ public class AiToolContext {
      * 引用登记：knowledge_search、web_search、web_fetch 通过它登记结构化来源
      */
     private final RefCollector refCollector;
+    /**
+     * 分块更新：call_agent 创建子会话后，把子会话写到执行中的 tool 分块，供下钻与停止
+     */
+    private final PartUpdater partUpdater;
+
+    /**
+     * 子 Agent 嵌套深度：用户会话为 0，子会话逐层加 1
+     */
+    private final int depth;
+    /**
+     * 根会话编号：用户会话为自身；子会话为最上层的用户会话，用于用量按根会话计数
+     */
+    private final Long rootSessionId;
+    /**
+     * 后台子 Agent 的通知来源：每批工具执行之后读取，为空时不读取
+     */
+    private final NoticeSource noticeSource;
 
     /**
      * 按工具名统计的调用次数，用于单个工具的每条回复上限
@@ -84,6 +103,16 @@ public class AiToolContext {
      */
     @Builder.Default
     private final AtomicBoolean askPending = new AtomicBoolean();
+    /**
+     * 当前执行中的 tool 分块编号：由 {@link AiToolCallbackRecorder} 在执行线程内写入，执行结束后清除
+     */
+    @Builder.Default
+    private final ThreadLocal<String> currentPartId = new ThreadLocal<>();
+    /**
+     * 已被 call_agent 认领的原始调用编号：同一批多次调用时，按名称、入参依次认领，不重复使用
+     */
+    @Builder.Default
+    private final Set<String> claimedToolCallIds = ConcurrentHashMap.newKeySet();
 
     /**
      * 递增并返回指定工具在本条回复中的调用次数
@@ -133,6 +162,35 @@ public class AiToolContext {
          * @param pages 网页
          */
         void addWebPages(List<AiWebSearchResponse.WebPage> pages);
+
+    }
+
+    /**
+     * 分块更新：更新执行中 tool 分块的结构化数据并下发
+     */
+    public interface PartUpdater {
+
+        /**
+         * 登记 call_agent 创建的子会话
+         *
+         * @param partId   分块编号
+         * @param subAgent 子会话
+         */
+        void updateSubAgent(String partId, AiSessionMessageDO.SubAgent subAgent);
+
+    }
+
+    /**
+     * 后台子 Agent 的通知来源
+     */
+    public interface NoticeSource {
+
+        /**
+         * 读取已结束、尚未通知的后台子 Agent 结果：读取后即标记为已通知，并登记为 notice 分块
+         *
+         * @return 发给模型的通知消息；没有时返回 null
+         */
+        Message poll();
 
     }
 

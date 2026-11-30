@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionMessageDO;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessagePartTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageToolStatusEnum;
@@ -12,6 +13,7 @@ import cn.iocoder.yudao.module.ai1.framework.ai.core.webserch.AiWebSearchRespons
 import cn.iocoder.yudao.module.ai1.tool.AiToolContext;
 import cn.iocoder.yudao.module.ai1.util.AiAskQuestionUtils;
 import cn.iocoder.yudao.module.ai1.util.AiSessionUtils;
+import cn.iocoder.yudao.module.ai1.util.AiSubAgentUtils;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.Accessors;
@@ -31,7 +33,7 @@ import java.util.*;
  * @author 芋道源码
  */
 @RequiredArgsConstructor
-public class AiSessionMessagePartBuffer implements AiToolContext.RefCollector {
+public class AiSessionMessagePartBuffer implements AiToolContext.RefCollector, AiToolContext.PartUpdater {
 
     /**
      * 单条消息的工具展示合计上限（字符）
@@ -272,6 +274,46 @@ public class AiSessionMessagePartBuffer implements AiToolContext.RefCollector {
     }
 
     /**
+     * 登记 call_agent 创建的子会话：写到执行中的 tool 分块并下发，前端据此下钻、停止后台子 Agent
+     *
+     * @param partId   分块编号
+     * @param subAgent 子会话
+     */
+    // TODO @AI：方法内注释？
+    @Override
+    public synchronized void updateSubAgent(String partId, AiSessionMessageDO.SubAgent subAgent) {
+        if (frozen || partId == null || subAgent == null) {
+            return;
+        }
+        AiSessionMessageDO.Part part = CollUtil.findOne(parts, item -> partId.equals(item.getId()));
+        if (part == null || part.getToolCall() == null) {
+            return;
+        }
+        part.getToolCall().setSubAgent(copySubAgent(subAgent));
+        emit(AiSessionStreamEventEnum.PART.getEvent(), copyPart(part));
+    }
+
+    /**
+     * 登记后台子 Agent 的结束通知：新建 notice 分块并下发；分块编号按子会话消息固定，同一条通知只登记一次
+     *
+     * @param notice 通知
+     * @return 是否已登记；已冻结、已登记过时返回 false
+     */
+    // TODO @AI：方法内注释？
+    public synchronized boolean addNotice(AiSessionMessageDO.Notice notice) {
+        if (frozen || notice == null) {
+            return false;
+        }
+        AiSessionMessageDO.Part part = AiSubAgentUtils.buildNoticePart(copyNotice(notice));
+        if (CollUtil.anyMatch(parts, item -> part.getId().equals(item.getId()))) {
+            return false;
+        }
+        parts.add(part);
+        emit(AiSessionStreamEventEnum.PART.getEvent(), copyPart(part));
+        return true;
+    }
+
+    /**
      * 登记引用的知识库段落：按段落编号去重，有新增时下发完整引用集合
      *
      * @param list 知识库段落
@@ -496,7 +538,7 @@ public class AiSessionMessagePartBuffer implements AiToolContext.RefCollector {
     private static AiSessionMessageDO.Part copyPart(AiSessionMessageDO.Part part) {
         // 1. 文本分块：编号、类型、文本
         AiSessionMessageDO.Part copy = AiSessionMessageDO.Part.builder().id(part.getId()).type(part.getType())
-                .text(part.getText()).build();
+                .text(part.getText()).notice(copyNotice(part.getNotice())).build();
         // 2. 工具分块：另拷贝工具调用与入参
         AiSessionMessageDO.ToolCall toolCall = part.getToolCall();
         if (toolCall != null) {
@@ -505,7 +547,8 @@ public class AiSessionMessagePartBuffer implements AiToolContext.RefCollector {
                     .setInput(toolCall.getInput() != null ? new LinkedHashMap<>(toolCall.getInput()) : null)
                     .setOutput(toolCall.getOutput()).setError(toolCall.getError())
                     .setStartTime(toolCall.getStartTime()).setEndTime(toolCall.getEndTime())
-                    .setAsk(copyAsk(toolCall.getAsk())).setTodos(copyTodos(toolCall.getTodos())));
+                    .setAsk(copyAsk(toolCall.getAsk())).setTodos(copyTodos(toolCall.getTodos()))
+                    .setSubAgent(copySubAgent(toolCall.getSubAgent())));
         }
         return copy;
     }
@@ -515,6 +558,14 @@ public class AiSessionMessagePartBuffer implements AiToolContext.RefCollector {
      */
     private static AiSessionMessageDO.Ask copyAsk(AiSessionMessageDO.Ask ask) {
         return ask != null ? JsonUtils.parseObject(JsonUtils.toJsonString(ask), AiSessionMessageDO.Ask.class) : null;
+    }
+
+    private static AiSessionMessageDO.SubAgent copySubAgent(AiSessionMessageDO.SubAgent subAgent) {
+        return subAgent != null ? BeanUtils.toBean(subAgent, AiSessionMessageDO.SubAgent.class) : null;
+    }
+
+    private static AiSessionMessageDO.Notice copyNotice(AiSessionMessageDO.Notice notice) {
+        return notice != null ? BeanUtils.toBean(notice, AiSessionMessageDO.Notice.class) : null;
     }
 
     /**

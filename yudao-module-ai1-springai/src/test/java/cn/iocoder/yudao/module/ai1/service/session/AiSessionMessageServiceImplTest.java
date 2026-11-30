@@ -12,6 +12,7 @@ import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionMessageDO;
 import cn.iocoder.yudao.module.ai1.dal.mysql.session.AiSessionMessageMapper;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageRoleEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageStatusEnum;
+import cn.iocoder.yudao.module.ai1.enums.session.AiSessionNoticeStatusEnum;
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.message.AiSessionMessageRespVO;
 import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
@@ -20,6 +21,7 @@ import cn.iocoder.yudao.module.ai1.service.knowledge.AiKnowledgeChunkService;
 import cn.iocoder.yudao.module.ai1.service.session.runtime.AiSessionStreamRuntime;
 import cn.iocoder.yudao.module.ai1.util.AiAskQuestionUtils;
 import cn.iocoder.yudao.module.ai1.util.AiSessionUtils;
+import cn.iocoder.yudao.module.ai1.util.AiSubAgentUtils;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -78,6 +80,8 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
     @MockitoBean
     private AiSessionStreamRuntime sessionStreamRuntime;
     @MockitoBean
+    private AiSessionSubAgentService subAgentService;
+    @MockitoBean
     private AiKnowledgeChunkService knowledgeChunkService;
     @MockitoBean
     private AiKnowledgeDocumentService knowledgeDocumentService;
@@ -90,6 +94,8 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
         when(sessionStreamRuntime.open(any(), any())).thenReturn(openEmitter);
         when(sessionStreamRuntime.error(anyString())).thenReturn(errorEmitter);
         when(modelService.validateChatModel(any(), any())).thenReturn(new AiModelDO().setId(MODEL_ID).setModel("gpt-4o"));
+        when(sessionService.validateSessionMy(any(), any())).thenAnswer(invocation -> new AiSessionDO()
+                .setId(invocation.getArgument(1)).setAgentId(AGENT_ID).setUserId(USER_ID));
     }
 
     // ========== 发送 ==========
@@ -154,24 +160,20 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testCancelSessionMessageGeneration() {
-        sessionMessageService.cancelSessionMessageGeneration(List.of(1L, 2L));
-        // 删除会话前的取消不接受延后生效
-        verify(sessionStreamRuntime).cancel(1L, false);
-        verify(sessionStreamRuntime).cancel(2L, false);
-        sessionMessageService.cancelSessionMessageGeneration(List.of());
-        verify(sessionStreamRuntime, times(2)).cancel(any(), anyBoolean());
-    }
-
-    @Test
     public void testCancelSessionMessageGeneration_failedNotSwallowed() {
+        AiSessionMessageDO compacting = insertGeneratingAssistant(1L);
+        AiSessionMessageDO redisDown = insertGeneratingAssistant(2L);
         // 正在整理上下文，停止被拒绝：原样抛出，由删除会话的调用方中止删除
-        doThrow(exception(SESSION_MESSAGE_COMPACTING)).when(sessionStreamRuntime).cancel(1L, false);
-        assertServiceException(() -> sessionMessageService.cancelSessionMessageGeneration(List.of(1L)), SESSION_MESSAGE_COMPACTING);
+        doThrow(exception(SESSION_MESSAGE_COMPACTING)).when(sessionStreamRuntime).cancelMessage(compacting.getId(), false);
+        // 删除会话在事务内调用：锁定读取需要事务
+        TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
+        assertServiceException(() -> transactionTemplate.executeWithoutResult(status ->
+                sessionMessageService.cancelSessionMessageGeneration(List.of(1L))), SESSION_MESSAGE_COMPACTING);
 
         // 停止意图没有落地的其他失败同样不吞掉
-        doThrow(new IllegalStateException("redis down")).when(sessionStreamRuntime).cancel(2L, false);
-        assertThrows(IllegalStateException.class, () -> sessionMessageService.cancelSessionMessageGeneration(List.of(2L)));
+        doThrow(new IllegalStateException("redis down")).when(sessionStreamRuntime).cancelMessage(redisDown.getId(), false);
+        assertThrows(IllegalStateException.class, () -> transactionTemplate.executeWithoutResult(status ->
+                sessionMessageService.cancelSessionMessageGeneration(List.of(2L))));
     }
 
     @Test
@@ -185,7 +187,7 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testSendSessionMessageStream_sessionNotMine() {
-        when(sessionService.validateSessionMy(USER_ID, SESSION_ID)).thenThrow(exception(SESSION_NOT_EXISTS));
+        when(sessionService.validateSessionMyWritable(USER_ID, SESSION_ID)).thenThrow(exception(SESSION_NOT_EXISTS));
 
         assertSame(errorEmitter, sessionMessageService.sendSessionMessageStream(USER_ID, buildSendReqVO()));
         verify(sessionStreamRuntime).error(SESSION_NOT_EXISTS.getMsg());
@@ -354,6 +356,24 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
                 SESSION_MESSAGE_NOT_EXISTS);
         verify(sessionService, never()).validateSessionMy(any(), any());
         verify(sessionStreamRuntime, never()).cancelMessage(any(), anyBoolean());
+    }
+
+    @Test
+    public void testStopSessionMessageMy_subAgent() {
+        // 同步子 Agent：只随上层回复停止，不能单独停止
+        AiSessionMessageDO sync = insertAssistantMessage(SESSION_ID + 1, AiSessionMessageStatusEnum.GENERATING.getStatus());
+        when(sessionService.validateSessionMy(USER_ID, SESSION_ID + 1)).thenReturn(new AiSessionDO().setId(SESSION_ID + 1)
+                .setParentSessionId(SESSION_ID));
+        assertServiceException(() -> sessionMessageService.stopSessionMessageMy(USER_ID, sync.getId()),
+                SESSION_SUB_AGENT_READ_ONLY);
+        verify(sessionStreamRuntime, never()).cancelMessage(any(), anyBoolean());
+
+        // 后台子 Agent：可以单独停止
+        AiSessionMessageDO background = insertAssistantMessage(SESSION_ID + 2, AiSessionMessageStatusEnum.GENERATING.getStatus());
+        when(sessionService.validateSessionMy(USER_ID, SESSION_ID + 2)).thenReturn(new AiSessionDO().setId(SESSION_ID + 2)
+                .setParentSessionId(SESSION_ID).setNoticeStatus(AiSessionNoticeStatusEnum.PENDING.getStatus()));
+        sessionMessageService.stopSessionMessageMy(USER_ID, background.getId());
+        verify(sessionStreamRuntime).cancelMessage(background.getId(), true);
     }
 
     @Test
@@ -703,6 +723,83 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
         assertFalse(sessionMessageService.updateGeneratingAssistantMessage(new AiSessionMessageDO().setId(assistant.getId())
                 .setStatus(AiSessionMessageStatusEnum.SUCCESS.getStatus())));
         assertEquals(AiSessionMessageStatusEnum.STOPPED.getStatus(), sessionMessageMapper.selectById(assistant.getId()).getStatus());
+        // 写入终态之后：检查自动续轮
+        verify(subAgentService).handleAssistantMessageFinished(assistant.getId());
+    }
+
+    @Test
+    public void testUpdateGeneratingAssistantMessage_mergeNotice() {
+        // 读取后台通知时已落库的通知：结果流写入失败、执行权失效后，按结果流整份回填的分块里没有它
+        AiSessionMessageDO.Notice early = new AiSessionMessageDO.Notice().setMessageId(2001L).setText("早期结果");
+        AiSessionMessageDO.Notice late = new AiSessionMessageDO.Notice().setMessageId(2002L).setText("后来的结果");
+        AiSessionMessageDO assistant = new AiSessionMessageDO().setSessionId(SESSION_ID)
+                .setRole(AiSessionMessageRoleEnum.ASSISTANT.getRole()).setStatus(AiSessionMessageStatusEnum.GENERATING.getStatus())
+                .setParts(new ArrayList<>(List.of(AiSubAgentUtils.buildNoticePart(early), AiSubAgentUtils.buildNoticePart(late))));
+        sessionMessageMapper.insert(assistant);
+
+        // 回填：已落库、但分块中没有的通知按落库顺序插到之后第一条已有通知之前，保持 2001 在 2002 之前；分块中已有的不重复
+        List<AiSessionMessageDO.Part> parts = new ArrayList<>(AiSessionUtils.buildTextParts("最终回复"));
+        parts.add(AiSubAgentUtils.buildNoticePart(late));
+        assertTrue(sessionMessageService.updateGeneratingAssistantMessage(new AiSessionMessageDO().setId(assistant.getId())
+                .setParts(parts).setStatus(AiSessionMessageStatusEnum.FAILED.getStatus())));
+
+        List<AiSessionMessageDO.Part> saved = sessionMessageMapper.selectById(assistant.getId()).getParts();
+        assertEquals(List.of(parts.get(0).getId(), "notice-2001", "notice-2002"), convertList(saved, AiSessionMessageDO.Part::getId));
+        assertEquals("早期结果", saved.get(1).getNotice().getText());
+        // 已有终态：不再覆盖分块
+        assertFalse(sessionMessageService.updateGeneratingAssistantMessage(new AiSessionMessageDO().setId(assistant.getId())
+                .setParts(new ArrayList<>()).setStatus(AiSessionMessageStatusEnum.SUCCESS.getStatus())));
+        assertEquals(3, sessionMessageMapper.selectById(assistant.getId()).getParts().size());
+    }
+
+    @Test
+    public void testUpdateGeneratingAssistantMessage_mergeNoticeAppend() {
+        // 落库顺序：先读到 2001，再读到 2002；结果流只写入了 2001
+        AiSessionMessageDO.Notice first = new AiSessionMessageDO.Notice().setMessageId(2001L).setText("先结束");
+        AiSessionMessageDO.Notice second = new AiSessionMessageDO.Notice().setMessageId(2002L).setText("后结束");
+        AiSessionMessageDO assistant = new AiSessionMessageDO().setSessionId(SESSION_ID)
+                .setRole(AiSessionMessageRoleEnum.ASSISTANT.getRole()).setStatus(AiSessionMessageStatusEnum.GENERATING.getStatus())
+                .setParts(new ArrayList<>(List.of(AiSubAgentUtils.buildNoticePart(first), AiSubAgentUtils.buildNoticePart(second))));
+        sessionMessageMapper.insert(assistant);
+
+        // 回填：缺少的 2002 之后没有已有通知，接在结果流分块的末尾
+        List<AiSessionMessageDO.Part> parts = new ArrayList<>(AiSessionUtils.buildTextParts("开始"));
+        parts.add(AiSubAgentUtils.buildNoticePart(first));
+        parts.addAll(AiSessionUtils.buildTextParts("继续"));
+        assertTrue(sessionMessageService.updateGeneratingAssistantMessage(new AiSessionMessageDO().setId(assistant.getId())
+                .setParts(parts).setStatus(AiSessionMessageStatusEnum.SUCCESS.getStatus())));
+
+        List<AiSessionMessageDO.Part> saved = sessionMessageMapper.selectById(assistant.getId()).getParts();
+        assertEquals(List.of(parts.get(0).getId(), "notice-2001", parts.get(2).getId(), "notice-2002"),
+                convertList(saved, AiSessionMessageDO.Part::getId));
+        assertEquals("后结束", saved.get(3).getNotice().getText());
+    }
+
+    @Test
+    public void testCancelSessionMessageGeneration() {
+        // 两个会话各有生成中的回复；已结束的、用户消息不停止
+        Long childSessionId = 2L;
+        insertMessage(SESSION_ID, AiSessionMessageRoleEnum.USER);
+        AiSessionMessageDO rootGenerating = insertGeneratingAssistant(SESSION_ID);
+        insertMessage(childSessionId, AiSessionMessageRoleEnum.ASSISTANT);
+        AiSessionMessageDO childGenerating = insertGeneratingAssistant(childSessionId);
+
+        new TransactionTemplate(transactionManager).executeWithoutResult(status ->
+                sessionMessageService.cancelSessionMessageGeneration(List.of(SESSION_ID, childSessionId)));
+
+        // 按会话顺序锁定读取，再按编号停止；不走按会话的普通快照读取
+        verify(sessionMessageMapper).selectIdListBySessionIdAndRoleAndStatusForUpdate(SESSION_ID,
+                AiSessionMessageRoleEnum.ASSISTANT.getRole(), AiSessionMessageStatusEnum.GENERATING.getStatus());
+        verify(sessionMessageMapper).selectIdListBySessionIdAndRoleAndStatusForUpdate(childSessionId,
+                AiSessionMessageRoleEnum.ASSISTANT.getRole(), AiSessionMessageStatusEnum.GENERATING.getStatus());
+        verify(sessionMessageMapper, never()).selectIdListBySessionIdAndRoleAndStatus(any(), any(), any());
+        verify(sessionStreamRuntime).cancelMessage(rootGenerating.getId(), false);
+        verify(sessionStreamRuntime).cancelMessage(childGenerating.getId(), false);
+        verify(sessionStreamRuntime, times(2)).cancelMessage(any(), anyBoolean());
+        verify(sessionStreamRuntime, never()).cancel(any(), anyBoolean());
+        // 没有会话：不读取、不停止
+        sessionMessageService.cancelSessionMessageGeneration(List.of());
+        verify(sessionStreamRuntime, times(2)).cancelMessage(any(), anyBoolean());
     }
 
     @Test
@@ -731,6 +828,13 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
                 .setRequestId(requestId)
                 .setParts(AiSessionUtils.buildCompactSummaryParts("摘要正文", AiSessionMessageDO.Compaction.builder().trigger("auto")
                         .coveredThroughMessageId(coveredThroughMessageId).baseSummaryMessageId(baseSummaryMessageId).build()));
+    }
+
+    private AiSessionMessageDO insertGeneratingAssistant(Long sessionId) {
+        AiSessionMessageDO message = new AiSessionMessageDO().setSessionId(sessionId)
+                .setRole(AiSessionMessageRoleEnum.ASSISTANT.getRole()).setStatus(AiSessionMessageStatusEnum.GENERATING.getStatus());
+        sessionMessageMapper.insert(message);
+        return message;
     }
 
     private AiSessionMessageDO insertMessage(Long sessionId, AiSessionMessageRoleEnum role) {
@@ -917,7 +1021,7 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testAnswerSessionMessage_notMine() {
         AiSessionMessageDO message = insertAskMessage(AiSessionMessageStatusEnum.SUCCESS.getStatus());
-        when(sessionService.validateSessionMy(USER_ID, SESSION_ID)).thenThrow(exception(SESSION_NOT_EXISTS));
+        when(sessionService.validateSessionMyWritable(USER_ID, SESSION_ID)).thenThrow(exception(SESSION_NOT_EXISTS));
 
         // 会话不属于当前用户：走项目常规异常，不登记回答、不投递
         assertServiceException(() -> sessionMessageService.answerSessionMessage(USER_ID,
@@ -1030,7 +1134,7 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
     }
 
     private void mockSession(String title) {
-        when(sessionService.validateSessionMy(USER_ID, SESSION_ID)).thenReturn(new AiSessionDO().setId(SESSION_ID)
+        when(sessionService.validateSessionMyWritable(USER_ID, SESSION_ID)).thenReturn(new AiSessionDO().setId(SESSION_ID)
                 .setAgentId(AGENT_ID).setUserId(USER_ID).setTitle(title));
     }
 

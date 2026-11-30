@@ -18,6 +18,7 @@ import cn.iocoder.yudao.module.ai1.service.requestlog.AiRequestLogService;
 import cn.iocoder.yudao.module.ai1.service.requestlog.dto.AiRequestLogCreateReqDTO;
 import cn.iocoder.yudao.module.ai1.service.session.AiSessionMessageService;
 import cn.iocoder.yudao.module.ai1.service.session.AiSessionService;
+import cn.iocoder.yudao.module.ai1.service.session.AiSessionSubAgentService;
 import cn.iocoder.yudao.module.ai1.tool.AiToolProvider;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -97,6 +98,8 @@ public class AiSessionTaskRecoveryIntegrationTest extends BaseMockitoUnitTest {
     private AiMemoryTool memoryTool;
     @Mock
     private ChatModel chatModel;
+    @Mock
+    private AiSessionSubAgentService subAgentService;
 
     private RedissonClient firstClient;
     private RedissonClient secondClient;
@@ -133,6 +136,9 @@ public class AiSessionTaskRecoveryIntegrationTest extends BaseMockitoUnitTest {
             return true;
         }).when(sessionMessageService).updateGeneratingAssistantMessage(any());
         lenient().when(sessionService.getSession(SESSION_ID)).thenReturn(new AiSessionDO().setId(SESSION_ID).setUserId(USER_ID));
+        // 顶层会话，没有待读取的子 Agent 通知
+        lenient().when(subAgentService.getChain(any())).thenReturn(new AiSessionSubAgentService.Chain(0, SESSION_ID));
+        lenient().when(subAgentService.consumeNotices(any(), any())).thenReturn(Collections.emptyList());
         AiAgentDO agent = new AiAgentDO().setId(1L).setName("客服").setProviderId(1L).setModelId(2L);
         lenient().when(agentService.validateAgentUsable(1L, USER_ID)).thenReturn(agent);
         lenient().when(modelService.validateChatModel(1L, 2L)).thenReturn(new AiModelDO().setId(2L).setProviderId(1L)
@@ -203,6 +209,50 @@ public class AiSessionTaskRecoveryIntegrationTest extends BaseMockitoUnitTest {
         List<String> types = resultTypes();
         assertEquals("ping", types.get(0));
         assertEquals("done", types.get(types.size() - 1));
+        assertEquals(0, taskStream.getPendingInfo(SESSION_TASK_GROUP).getTotal());
+    }
+
+    @Test
+    public void testFailUnclaimedMessage_acceptedTaskKeepsWorkerResult() throws Exception {
+        // 投递超时、实际已入队：worker 已取到任务，持有执行锁并写出第一段
+        StreamMessageId recordId = addTask();
+        Map<String, String> fields = taskStream.readGroup(SESSION_TASK_GROUP, "first",
+                StreamReadGroupArgs.neverDelivered().count(1)).get(recordId);
+        Future<?> generation = executor.submit(() -> firstWorker.handleTask(recordId, fields));
+        assertTrue(generated.await(5, TimeUnit.SECONDS));
+
+        // 投递方的补偿：已被接管，不改动消息
+        assertFalse(secondWorker.failUnclaimedMessage(MESSAGE_ID));
+        verify(sessionMessageService, never()).failGeneratingAssistantMessage(any());
+        assertEquals(AiSessionMessageStatusEnum.GENERATING.getStatus(), message.get().getStatus());
+
+        // worker 照常完成：同一消息保留完整输出
+        release.countDown();
+        generation.get(5, TimeUnit.SECONDS);
+        assertEquals("第一段第二段", AiSessionMessageDOTexts.text(message.get()));
+        assertEquals(AiSessionMessageStatusEnum.SUCCESS.getStatus(), message.get().getStatus());
+        assertEquals(0, taskStream.getPendingInfo(SESSION_TASK_GROUP).getTotal());
+    }
+
+    @Test
+    public void testFailUnclaimedMessage_unclaimedTaskFailed() {
+        // 投递超时、实际已入队，但还没有 worker 取到：补偿抢到执行锁、结果流不存在，标记为失败
+        StreamMessageId recordId = addTask();
+        doAnswer(invocation -> {
+            message.set(new AiSessionMessageDO().setId(MESSAGE_ID).setRole(AiSessionMessageRoleEnum.ASSISTANT.getRole())
+                    .setStatus(AiSessionMessageStatusEnum.FAILED.getStatus()));
+            return true;
+        }).when(sessionMessageService).failGeneratingAssistantMessage(MESSAGE_ID);
+
+        assertTrue(secondWorker.failUnclaimedMessage(MESSAGE_ID));
+        assertFalse(secondClient.getLock(String.format(SESSION_TASK_LOCK, MESSAGE_ID)).isLocked());
+
+        // 之后 worker 取到任务：已有终态，不再生成，确认任务
+        Map<String, String> fields = taskStream.readGroup(SESSION_TASK_GROUP, "first",
+                StreamReadGroupArgs.neverDelivered().count(1)).get(recordId);
+        firstWorker.handleTask(recordId, fields);
+        assertEquals(AiSessionMessageStatusEnum.FAILED.getStatus(), message.get().getStatus());
+        verify(chatModel, never()).stream(any(Prompt.class));
         assertEquals(0, taskStream.getPendingInfo(SESSION_TASK_GROUP).getTotal());
     }
 
@@ -446,6 +496,7 @@ public class AiSessionTaskRecoveryIntegrationTest extends BaseMockitoUnitTest {
         ReflectionTestUtils.setField(worker, "modelService", modelService);
         ReflectionTestUtils.setField(worker, "requestLogService", requestLogService);
         ReflectionTestUtils.setField(worker, "memoryTool", memoryTool);
+        ReflectionTestUtils.setField(worker, "subAgentService", subAgentService);
         AiSessionCompactor sessionCompactor = new AiSessionCompactor();
         ReflectionTestUtils.setField(sessionCompactor, "aiProperties", new YudaoAiProperties());
         ReflectionTestUtils.setField(sessionCompactor, "sessionMessageService", sessionMessageService);

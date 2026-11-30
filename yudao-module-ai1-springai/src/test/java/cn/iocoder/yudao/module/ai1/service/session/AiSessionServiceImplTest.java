@@ -8,25 +8,32 @@ import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.session.AiSession
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.session.AiSessionUpdateMyReqVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionDO;
 import cn.iocoder.yudao.module.ai1.dal.mysql.session.AiSessionMapper;
+import cn.iocoder.yudao.module.ai1.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.AGENT_NOT_EXISTS;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SESSION_MESSAGE_COMPACTING;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SESSION_NOT_EXISTS;
+import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SESSION_SUB_AGENT_READ_ONLY;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -37,13 +44,13 @@ import static org.mockito.Mockito.*;
  *
  * @author 芋道源码
  */
-@Import(AiSessionServiceImpl.class)
+@Import({AiSessionServiceImpl.class, YudaoAiProperties.class})
 public class AiSessionServiceImplTest extends BaseDbUnitTest {
 
     @Resource
     private AiSessionServiceImpl sessionService;
 
-    @Resource
+    @MockitoSpyBean
     private AiSessionMapper sessionMapper;
 
     @MockitoBean
@@ -273,6 +280,101 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
         // 断言：停止意图没有落地，本次删除失败，会话与消息都保留，后台生成结束后可以重试
         assertNotNull(sessionMapper.selectById(id));
         verify(sessionMessageService, never()).deleteSessionMessageListBySessionIds(any());
+    }
+
+    @Test
+    public void testDeleteSessionMy_subAgentTree() {
+        // mock 数据：顶层会话 → 子 Agent 会话 → 孙 Agent 会话，另有一个无关会话
+        Long rootId = sessionService.createSessionMy(100L, new AiSessionCreateMyReqVO().setAgentId(1L));
+        Long childId = insertSubAgentSession(100L, rootId);
+        Long grandchildId = insertSubAgentSession(100L, childId);
+        Long otherId = sessionService.createSessionMy(100L, new AiSessionCreateMyReqVO().setAgentId(1L));
+
+        // 子 Agent 会话不能单独删除
+        assertServiceException(() -> sessionService.deleteSessionMy(100L, childId), SESSION_SUB_AGENT_READ_ONLY);
+        assertNotNull(sessionMapper.selectById(childId));
+
+        // 删除顶层会话：一并删除整棵子会话树，先上层后下层取消生成
+        sessionService.deleteSessionMy(100L, rootId);
+        List<Long> ids = Arrays.asList(rootId, childId, grandchildId);
+        ids.forEach(id -> assertNull(sessionMapper.selectById(id)));
+        assertNotNull(sessionMapper.selectById(otherId));
+        verify(sessionMessageService).cancelSessionMessageGeneration(ids);
+        verify(sessionMessageService).deleteSessionMessageListBySessionIds(ids);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    public void testDeleteSessionMy_lockSubAgentTree() throws Exception {
+        // mock 数据：顶层会话 → 子 Agent 会话
+        Long rootId = sessionService.createSessionMy(100L, new AiSessionCreateMyReqVO().setAgentId(1L));
+        Long childId = insertSubAgentSession(100L, rootId);
+        // 删除读完会话树后暂停：此时子会话应已按当前读（FOR UPDATE）锁定，直到删除提交。
+        // MySQL 可重复读下，快照读读不到等锁期间其他事务已提交的子会话；H2 的可重复读不复现这一点，这里验证逐层的行锁
+        CountDownLatch treeLoaded = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        doAnswer(invocation -> {
+            treeLoaded.countDown();
+            assertTrue(release.await(10, TimeUnit.SECONDS));
+            return null;
+        }).when(sessionMessageService).cancelSessionMessageGeneration(any());
+        CompletableFuture<Void> delete = CompletableFuture.runAsync(() -> sessionService.deleteSessionMy(100L, rootId));
+        assertTrue(treeLoaded.await(10, TimeUnit.SECONDS));
+
+        // 调用：其他事务锁定子会话（例如在它下面创建子会话），需等删除提交
+        CompletableFuture<Integer> update = CompletableFuture.supplyAsync(() -> sessionMapper.updateForLockById(childId));
+        Thread.sleep(300);
+        assertFalse(update.isDone());
+        release.countDown();
+        delete.get(10, TimeUnit.SECONDS);
+
+        // 断言：删除提交后才执行，子会话已随上层会话删除
+        assertEquals(0, update.get(10, TimeUnit.SECONDS));
+        assertNull(sessionMapper.selectById(rootId));
+        assertNull(sessionMapper.selectById(childId));
+        verify(sessionMessageService).deleteSessionMessageListBySessionIds(Arrays.asList(rootId, childId));
+        // 断言：每一层都按当前读查询子会话，不使用快照读
+        verify(sessionMapper).selectListForUpdate(any(SFunction.class), eq(Collections.singletonList(rootId)));
+        verify(sessionMapper).selectListForUpdate(any(SFunction.class), eq(Collections.singletonList(childId)));
+    }
+
+    @Test
+    public void testValidateSessionMy_subAgent() {
+        // mock 数据：子 Agent 会话的归属沿上层链校验
+        Long rootId = sessionService.createSessionMy(100L, new AiSessionCreateMyReqVO().setAgentId(1L));
+        Long childId = insertSubAgentSession(100L, rootId);
+        Long grandchildId = insertSubAgentSession(100L, childId);
+
+        // 本人：可以查看，但不可写
+        assertEquals(grandchildId, sessionService.validateSessionMy(100L, grandchildId).getId());
+        assertServiceException(() -> sessionService.validateSessionMyWritable(100L, grandchildId), SESSION_SUB_AGENT_READ_ONLY);
+        assertEquals(rootId, sessionService.validateSessionMyWritable(100L, rootId).getId());
+        // 他人：不存在
+        assertServiceException(() -> sessionService.validateSessionMy(200L, grandchildId), SESSION_NOT_EXISTS);
+        // 上层会话已删除：不存在
+        sessionMapper.deleteById(rootId);
+        assertServiceException(() -> sessionService.validateSessionMy(100L, grandchildId), SESSION_NOT_EXISTS);
+    }
+
+    @Test
+    public void testGetSessionList_excludeSubAgent() {
+        // mock 数据：子 Agent 会话不出现在会话列表、分页、使用用户中
+        Long rootId = sessionService.createSessionMy(100L, new AiSessionCreateMyReqVO().setAgentId(1L));
+        insertSubAgentSession(200L, rootId);
+
+        assertEquals(Collections.singletonList(rootId),
+                sessionService.getSessionListByUserId(100L, null).stream().map(AiSessionDO::getId).toList());
+        assertEquals(Collections.singletonList(rootId),
+                sessionService.getSessionPage(new AiSessionPageReqVO()).getList().stream().map(AiSessionDO::getId).toList());
+        assertEquals(Collections.singletonList(100L), sessionService.getUserIdListByAgentId(1L));
+    }
+
+    private Long insertSubAgentSession(Long userId, Long parentSessionId) {
+        AiSessionDO session = new AiSessionDO().setUserId(userId).setAgentId(1L).setTitle("子任务")
+                .setPinned(false).setWebSearch(false).setParentSessionId(parentSessionId)
+                .setParentMessageId(1L).setParentToolCallId("call_1");
+        sessionMapper.insert(session);
+        return session.getId();
     }
 
     @Test

@@ -345,6 +345,27 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testCreateAgentMy_subAgent() {
+        // 开启时至少选择一个
+        assertServiceException(() -> agentService.createAgentMy(buildSaveReqVO().setSubAgentEnabled(true)
+                .setSubAgentIds(Collections.emptyList()), OWNER_ID), AGENT_SUB_AGENT_REQUIRED);
+        // 不能选择他人的私有 Agent
+        AiAgentDO others = insertAgent(OTHER_ID, false, CommonStatusEnum.ENABLE.getStatus());
+        assertServiceException(() -> agentService.createAgentMy(buildSaveReqVO().setSubAgentEnabled(true)
+                .setSubAgentIds(List.of(others.getId())), OWNER_ID), AGENT_NOT_ACCESSIBLE, others.getName());
+        // 可以选择本人的 Agent
+        AiAgentDO mine = insertAgent(OWNER_ID, false, CommonStatusEnum.ENABLE.getStatus());
+        Long id = agentService.createAgentMy(buildSaveReqVO().setSubAgentEnabled(true)
+                .setSubAgentIds(List.of(mine.getId())), OWNER_ID);
+        AiAgentDO agent = agentMapper.selectById(id);
+        assertTrue(agent.getSubAgentEnabled());
+        assertEquals(List.of(mine.getId()), agent.getSubAgentIds());
+        // 不能选择自己
+        assertServiceException(() -> agentService.updateAgentMy(buildSaveReqVO().setId(id).setSubAgentEnabled(true)
+                .setSubAgentIds(List.of(id)), OWNER_ID), AGENT_SUB_AGENT_SELF);
+    }
+
+    @Test
     public void testUpdateAgentMy_notOwner() {
         AiAgentDO agent = insertAgent(OWNER_ID, false, CommonStatusEnum.ENABLE.getStatus());
         // 管理员也不能通过"我的"接口修改他人 Agent，需走管理端接口
