@@ -19,14 +19,17 @@ import cn.iocoder.yudao.module.ai1.enums.sandbox.AiSandboxBackendTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.sandbox.AiSandboxInstanceStatusEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageRoleEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageStatusEnum;
+import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai1.service.sandbox.bo.AiSandboxRuntimeBO;
 import cn.iocoder.yudao.module.ai1.service.sandbox.docker.AiSandboxDockerClient;
 import cn.iocoder.yudao.module.ai1.service.sandbox.docker.AiSandboxDockerException;
 import cn.iocoder.yudao.module.ai1.util.AiSandboxWorkspaceUtils;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
+import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
 import org.springaicommunity.agent.common.exec.ExecHandle;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -46,6 +49,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
@@ -93,6 +97,10 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
      * 「初始化」停留超过该时间、且没有会话在执行时，回收 Job 清理残留容器：须大于创建容器的超时（300 秒）
      */
     private static final long STALE_INITIALIZING_SECONDS = 900;
+    /**
+     * 共享实例的技能快照同步锁的最长等待时间，单位：秒；持有方只做读库与本地文件读写，正常远小于该时间，超时本轮不可用
+     */
+    private static final long SKILL_SYNC_LOCK_WAIT_SECONDS = 10;
 
     /**
      * 共享实例正由其它会话初始化时，最长等待时间，单位：毫秒
@@ -111,12 +119,18 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
     @Resource
     private AiSandboxConfigService sandboxConfigService;
     @Resource
+    @Lazy // 延迟加载，避免循环依赖
+    private AiAgentService agentService;
+    @Resource
     private AiSandboxDockerClient dockerClient;
     @Resource
     private AiSandboxSkillSnapshotManager skillSnapshotManager;
 
+    // TODO @AI：看看 redis 锁能不能去掉！
     @Resource
     private RedissonClient redissonClient;
+
+    // TODO @AI：看看能不能还是保持之前的代码风格，不使用 transactionTemplate；而是声明式事务；
     @Resource
     private TransactionTemplate transactionTemplate;
 
@@ -160,8 +174,7 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
                 .sandboxConfigId(config.getId()).backendType(config.getBackendType()).instanceId(instance.getId()).containerId(containerId)
                 .shared(shared).sessionId(session.getId())
                 .workspacePath(workspace).sessionWorkspacePath(sessionWorkspace)
-                .containerWorkingDirectory(runner ? sessionWorkspace.toString()
-                        : AiSandboxWorkspaceUtils.getContainerWorkingDirectory(shared, session.getId()))
+                .containerWorkingDirectory(runner ? sessionWorkspace.toString() : AiSandboxWorkspaceUtils.getContainerWorkingDirectory(shared, session.getId()))
                 .build();
         // 5. 技能快照：按会话用户同步本轮使用的技能
         syncSkills(runtime, skillsDirectory, runner, agent);
@@ -186,24 +199,80 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
     }
 
     /**
-     * 同步本轮的技能快照：失败时移除本会话的旧快照，本轮不提供技能；旧快照也无法移除时，本轮整体不可用，不挂执行工具，
-     * 避免继续执行撤权、修改前的旧技能
+     * 同步本轮的技能快照
+     *
+     * 1. 非共享实例：失败时移除本会话的旧快照，本轮不提供技能；旧快照也无法移除时，本轮整体不可用，不挂执行工具，
+     *    避免继续执行撤权、修改前的旧技能
+     * 2. 共享实例：整个技能目录挂载在同一容器内，其它会话的快照也看得到，任何失败或无法确认时本轮整体不可用。
+     *    按实例加锁串行（见 {@link RedisKeyConstants#SANDBOX_SKILL_SYNC_LOCK}），锁内重读 Agent 的技能绑定与技能授权
      */
+    // TODO @AI：List 替代 s；方法名都要这样。
     private void syncSkills(AiSandboxRuntimeBO runtime, Path skillsDirectory, boolean runner, AiAgentDO agent) {
-        try {
-            runtime.setSkillSnapshot(skillSnapshotManager.sync(skillsDirectory,
-                    runner ? null : AiSandboxDockerClient.CONTAINER_SKILLS, runtime.getSessionId(), agent, runtime.getUserId()));
-        } catch (Exception e) {
-            log.warn("[syncSkills][会话({}) 的技能快照同步失败]", runtime.getSessionId(), e);
-            if (!skillSnapshotManager.clear(skillsDirectory, runtime.getSessionId())) {
-                throw exception(SANDBOX_UNAVAILABLE, "技能同步失败，且旧的技能快照无法移除，请稍后重试");
+        String containerSkillsDirectory = runner ? null : AiSandboxDockerClient.CONTAINER_SKILLS;
+        // 1. 非共享实例
+        if (!runtime.isShared()) {
+            try {
+                runtime.setSkillSnapshot(skillSnapshotManager.sync(skillsDirectory, containerSkillsDirectory,
+                        runtime.getSessionId(), agent, runtime.getUserId()));
+            } catch (Exception e) {
+                log.warn("[syncSkills][会话({}) 的技能快照同步失败]", runtime.getSessionId(), e);
+                if (!skillSnapshotManager.clear(skillsDirectory, runtime.getSessionId())) {
+                    throw exception(SANDBOX_UNAVAILABLE, "技能同步失败，且旧的技能快照无法移除，请稍后重试");
+                }
+                runtime.setSkillError("技能同步失败，本轮暂不提供技能");
             }
-            runtime.setSkillError("技能同步失败，本轮暂不提供技能");
+            return;
+        }
+
+        // 2. 共享实例：按实例加锁
+        // TODO @AI：去掉锁，不用考虑这么绝对哈；
+        RLock lock = redissonClient.getLock(String.format(RedisKeyConstants.SANDBOX_SKILL_SYNC_LOCK, runtime.getInstanceId()));
+        try {
+            if (!lock.tryLock(SKILL_SYNC_LOCK_WAIT_SECONDS, TimeUnit.SECONDS)) {
+                throw exception(SANDBOX_UNAVAILABLE, "同一 Agent 的其它会话正在同步技能，请稍后重试");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw exception(SANDBOX_UNAVAILABLE, "技能同步被中断，请稍后重试");
+        }
+        try {
+            // 2.1 锁内重读 Agent 的技能绑定：调用方传入的 Agent 在加锁前读取，可能是解绑前的旧数据，不能用它重新发布已解绑的技能
+            AiAgentDO latestAgent = agentService.getAgent(agent.getId());
+            if (latestAgent == null) {
+                throw exception(SANDBOX_UNAVAILABLE, "Agent 不存在");
+            }
+            // 2.2 本会话的快照：失败时尽量移除旧快照，本轮不可用
+            try {
+                runtime.setSkillSnapshot(skillSnapshotManager.sync(skillsDirectory, containerSkillsDirectory,
+                        runtime.getSessionId(), latestAgent, runtime.getUserId()));
+            } catch (Exception e) {
+                log.warn("[syncSkills][共享实例({}) 中会话({}) 的技能快照同步失败]", runtime.getInstanceId(), runtime.getSessionId(), e);
+                skillSnapshotManager.clear(skillsDirectory, runtime.getSessionId());
+                throw exception(SANDBOX_UNAVAILABLE, "技能同步失败，请稍后重试");
+            }
+            // 2.3 其它会话的快照：同一用户、同一 Agent 当前可用的技能相同，与本轮快照不同的都已过期（撤权、下架、修改）。
+            //     未执行的会话移除过期内容；正在执行的会话仍在使用自己的快照，不移除，有过期内容时本轮不可用，待其完成后重试。
+            //     本轮不可用时同时移除本会话刚写入的快照：本轮不挂工具，不留下没有执行在用的新内容
+            // TODO @AI：先查询出变量，再各种 convert；
+            Set<Long> executingSessionIds = convertSet(filterList(sessionMapper.selectListBySandboxInstanceIdsIgnoreDeleted(
+                    Collections.singleton(runtime.getInstanceId())), this::isSessionExecuting), AiSessionDO::getId);
+            // TODO @AI：pruneOtherSessions =》List
+            String reason = skillSnapshotManager.pruneOtherSessions(skillsDirectory, runtime.getSessionId(), runtime.getSkillSnapshot(), executingSessionIds);
+            if (reason != null) {
+                log.warn("[syncSkills][共享实例({}) 中会话({}) 本轮不可用：{}]", runtime.getInstanceId(), runtime.getSessionId(), reason);
+                if (!skillSnapshotManager.clear(skillsDirectory, runtime.getSessionId())) {
+                    log.warn("[syncSkills][共享实例({}) 中会话({}) 的本轮快照移除失败]", runtime.getInstanceId(), runtime.getSessionId());
+                }
+                throw exception(SANDBOX_UNAVAILABLE, reason);
+            }
+        } finally {
+            lock.unlock();
         }
     }
 
     /**
-     * Runner 的实例：没有容器，状态保持「使用中」、容器编号为空，只刷新活跃时间；不参与容器的回收流程
+     * Runner 的实例：没有容器，状态保持「使用中」、容器编号为空，只刷新活跃时间；不参与容器的回收流程。
+     * 「初始化」（首次、或上一次目录创建失败）、「已回收」（会话删除清理）时，目录已就绪后转为「使用中」
      *
      * @return 容器编号，始终为空
      */
@@ -250,6 +319,7 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
      * 查找可复用的共享实例：同一用户、同一 Agent、同一配置的未删除会话所关联的实例中，共享形态、目录有效、
      * 位于当前工作目录根下的实例；使用中优先，其次初始化中，再次已回收（可在原实例上恢复），同状态按最近活跃
      */
+    // TODO @AI：方法内注释；
     private AiSandboxInstanceDO findReusableInstance(AiSessionDO session, AiSandboxConfigDO config, Path root) {
         List<AiSessionDO> siblings = sessionMapper.selectListByUserIdAndAgentIdAndSandboxConfigId(
                 session.getUserId(), session.getAgentId(), config.getId());
@@ -271,6 +341,7 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
                 .thenComparing(AiSandboxInstanceDO::getLastActiveTime, Comparator.reverseOrder())).orElse(null);
     }
 
+    // TODO @AI：方法注释；
     private static int getReusePriority(Integer status) {
         if (AiSandboxInstanceStatusEnum.ACTIVE.getStatus().equals(status)) {
             return 0;
@@ -279,17 +350,15 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
     }
 
     /**
-     * 插入实例：Docker 进入「初始化」，Runner 没有容器直接「使用中」，并写入活跃时间；
-     * 同一事务写入目录快照与会话的两个沙箱字段，之后创建目录
+     * 插入实例：进入「初始化」并写入活跃时间；同一事务写入目录快照与会话的两个沙箱字段，之后创建目录。
+     * Docker 创建容器成功、Runner 目录就绪后（{@link #ensureRunner}）才转为「使用中」，目录创建失败时下一次执行补建
      */
     private AiSandboxInstanceDO createInstance(AiSessionDO session, AiSandboxConfigDO config, Path root, boolean shared) {
         // 1. 插入实例、写入目录快照、关联会话：会话已删除、或已被关联时回滚
-        Long tenantId = TenantContextHolder.getTenantId();
-        Integer initialStatus = AiSandboxBackendTypeEnum.isRunner(config.getBackendType())
-                ? AiSandboxInstanceStatusEnum.ACTIVE.getStatus() : AiSandboxInstanceStatusEnum.INITIALIZING.getStatus();
+        Long tenantId = TenantContextHolder.getTenantId(); // TODO @AI：看看 TenantContextHolder 是不是不用硬传递？因为 spring async 已经加了一些租户的传递了；可以在测试下看看；（实际）
         AiSandboxInstanceDO instance = transactionTemplate.execute(status -> {
             AiSandboxInstanceDO newInstance = AiSandboxInstanceDO.builder().sandboxConfigId(config.getId())
-                    .status(initialStatus).lastActiveTime(LocalDateTime.now()).build();
+                    .status(AiSandboxInstanceStatusEnum.INITIALIZING.getStatus()).lastActiveTime(LocalDateTime.now()).build();
             sandboxInstanceMapper.insert(newInstance);
             String workspacePath = AiSandboxWorkspaceUtils.buildInstanceDirectory(root, tenantId, newInstance.getId(), shared).toString();
             sandboxInstanceMapper.updateWorkspacePath(newInstance.getId(), workspacePath);
@@ -309,6 +378,7 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
         return instance;
     }
 
+    // TODO @AI：方法注释；
     private static void createDirectory(Path directory) {
         try {
             Files.createDirectories(directory);
@@ -322,6 +392,7 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
      * 校验实例目录：目录已清理、当前节点访问不到时不可用；只有尚未成功初始化（「初始化」）的实例才补建目录。
      * 实例所在的工作目录根须仍是部署基准下直属的真实目录，避免挂载到基准之外
      */
+    // TODO @AI：方法内注释；
     private Path validateWorkspace(AiSandboxInstanceDO instance, boolean shared) {
         if (instance.getWorkspacePath() == null) {
             throw exception(SANDBOX_UNAVAILABLE, "工作区不可用：会话目录已清理");
@@ -347,6 +418,7 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
      * 准备会话目录：独立实例即实例目录；共享实例在实例目录已存在的前提下补建本会话的子目录，拒绝符号链接；
      * 子目录的属主与容器用户一致（JVM 以 root 运行时，容器以 nobody 运行），容器内可以写入
      */
+    // TODO @AI：方法内注释；
     private Path prepareSessionWorkspace(Path workspace, boolean shared, Long sessionId) {
         Path sessionWorkspace = AiSandboxWorkspaceUtils.getSessionDirectory(workspace, shared, sessionId);
         if (!shared || Files.isDirectory(sessionWorkspace, LinkOption.NOFOLLOW_LINKS)) {
@@ -372,6 +444,7 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
      *
      * @return 容器编号
      */
+    // TODO @AI：方法内注释；
     private String ensureContainer(AiSandboxInstanceDO instance, AiSandboxConfigDO config, Path workspace,
                                    Path skillsDirectory, boolean shared, Long sessionId) {
         long waitDeadline = System.currentTimeMillis() + initializingWaitMillis;
@@ -433,6 +506,7 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
         throw exception(SANDBOX_UNAVAILABLE, "沙箱实例状态已变化，请重试");
     }
 
+    // TODO @AI：方法注释；
     private AiSandboxInstanceDO reloadInstance(Long id) {
         AiSandboxInstanceDO instance = sandboxInstanceMapper.selectById(id);
         if (instance == null) {
@@ -441,6 +515,7 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
         return instance;
     }
 
+    // TODO @AI：方法注释；
     private void removeLeftoverContainers(Long instanceId, Path workspace) {
         List<String> containerIds;
         try {
@@ -458,6 +533,7 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
     /**
      * 在「初始化」状态下创建容器：成功时写入容器编号并转为「使用中」；确认失败且没有残留时置为「已回收」；结果不明时保留「初始化」
      */
+    // TODO @AI：方法内注释；
     private String createContainer(AiSandboxInstanceDO instance, AiSandboxConfigDO config, Path workspace, Path skillsDirectory) {
         AiSandboxConfigDO.BackendConfig backendConfig = ObjUtil.defaultIfNull(config.getBackendConfig(), new AiSandboxConfigDO.BackendConfig());
         String containerId;
@@ -506,10 +582,17 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
             }
         } finally {
             // 刷新活跃时间，闲置从这里算起；容器已被回收或更换时不更新
-            sandboxInstanceMapper.updateLastActiveTime(runtime.getInstanceId(), runtime.getContainerId());
+            updateSandboxActiveTime(runtime);
         }
     }
 
+    @Override
+    public void updateSandboxActiveTime(AiSandboxRuntimeBO runtime) {
+        sandboxInstanceMapper.updateLastActiveTime(runtime.getInstanceId(), runtime.getContainerId());
+    }
+
+    // TODO @AI：方法注释；
+    // TODO @AI：方法内注释；
     private static void killQuietly(ExecHandle handle) {
         try {
             if (handle.isAlive()) {
@@ -645,8 +728,15 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
      *
      * @return 是否回收成功
      */
+    // TODO @AI：方法注释；
+    // TODO @AI：方法内注释；
     private boolean recycleStaleInitializingInstance(AiSandboxInstanceDO instance) {
         if (instance.getWorkspacePath() == null) {
+            return false;
+        }
+        // Runner 没有容器：停留在「初始化」是目录尚未创建成功，保留给下一次执行补建
+        AiSandboxConfigDO config = sandboxConfigMapper.selectById(instance.getSandboxConfigId());
+        if (config != null && AiSandboxBackendTypeEnum.isRunner(config.getBackendType())) {
             return false;
         }
         List<AiSessionDO> sessions = sessionMapper.selectListBySandboxInstanceIdsIgnoreDeleted(Collections.singleton(instance.getId()));
@@ -669,6 +759,14 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
     private boolean isOtherSessionExecuting(Long instanceId, Long sessionId) {
         return CollUtil.anyMatch(sessionMapper.selectListBySandboxInstanceIdsIgnoreDeleted(Collections.singleton(instanceId)),
                 session -> ObjUtil.notEqual(session.getId(), sessionId) && isSessionExecuting(session));
+    }
+
+    /**
+     * 同一用户、同一 Agent 下尚未关联实例的会话（未删除）是否有正在执行的：执行中才会查找、复用共享实例
+     */
+    private boolean isUnboundSessionExecuting(AiSessionDO session) {
+        return CollUtil.anyMatch(sessionMapper.selectListByUserIdAndAgentIdAndSandboxInstanceIdIsNull(session.getUserId(),
+                session.getAgentId()), this::isSessionExecuting);
     }
 
     /**
@@ -721,8 +819,14 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
         if (instance != null && instance.getWorkspacePath() != null) {
             Path workspace = Paths.get(instance.getWorkspacePath());
             boolean shared = AiSandboxWorkspaceUtils.isShared(instance.getWorkspacePath());
-            // 2. 共享实例：其它会话正在执行时跳过，下次重试；否则删除本会话的子目录，当前节点访问不到实例目录时保留，下次重试
-            if (shared && isOtherSessionExecuting(instance.getId(), session.getId())) {
+            // 2. 共享实例：其它会话正在执行时跳过，下次重试；否则删除本会话的子目录，当前节点访问不到实例目录时保留，下次重试。
+            //    同一用户、同一 Agent 下尚未关联实例的会话正在执行时也跳过：它可能已查到本实例、即将复用关联，
+            //    此时回收容器、删除目录会让它关联到已清理的实例（复用的关联只在会话行上条件更新）
+            //    须先查未关联、再查已关联，不加锁。不变式：本会话已删除，不再能被新请求选为复用来源（复用只查未删除会话），
+            //    经本会话拿到本实例作候选的，只有本会话删除前就已开始执行、尚未关联的分配；分配在执行中进行，关联前后都在执行。
+            //    它在第一项查询时未关联，被第一项看到；之后才关联，被第二项看到。经其它未删除会话找到本实例的新分配，
+            //    由第 3 步的引用回查看到，实例保留。反过来先查已关联时，两项查询之间完成关联的分配两项都看不到
+            if (shared && (isUnboundSessionExecuting(session) || isOtherSessionExecuting(instance.getId(), session.getId()))) {
                 return false;
             }
             if (shared && !deleteDirectory(workspace.resolve(String.valueOf(session.getId())),
@@ -762,6 +866,8 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
      *
      * @return 是否已无容器
      */
+    // TODO @AI：方法注释；
+    // TODO @AI：方法内注释；
     private boolean recycleUnreferencedInstance(AiSandboxInstanceDO instance, Path workspace) {
         if (AiSandboxInstanceStatusEnum.ACTIVE.getStatus().equals(instance.getStatus())) {
             // Runner 的实例没有容器：只置为「已回收」
@@ -828,6 +934,8 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
         }
     }
 
+    // TODO @AI：方法注释；
+    // TODO @AI：方法内注释；
     private static void sleepQuietly(long millis) {
         try {
             Thread.sleep(millis);

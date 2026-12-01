@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.ai1.tool.sandbox;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
 import cn.iocoder.yudao.module.ai1.enums.sandbox.AiSandboxBackendTypeEnum;
 import cn.iocoder.yudao.module.ai1.service.sandbox.AiSandboxConfigService;
+import cn.iocoder.yudao.module.ai1.service.sandbox.AiSandboxInstanceService;
 import cn.iocoder.yudao.module.ai1.service.sandbox.bo.AiSandboxRuntimeBO;
 import cn.iocoder.yudao.module.ai1.service.sandbox.docker.AiSandboxDockerClient;
 import lombok.extern.slf4j.Slf4j;
@@ -19,7 +20,8 @@ import java.util.regex.Pattern;
  * 沙箱工具回调：包装沙箱的 Shell 与文件工具
  *
  * 1. 每次调用前按最新的配置状态与可用用户复核；不可用时返回错误，不执行
- * 2. Docker：结果中如出现宿主的实例目录，换回 /workspace，不向模型暴露宿主路径
+ * 2. 每次实际执行完成后（含失败）刷新实例的活跃时间，闲置从最近一次工具调用算起；刷新失败只记录日志，不影响工具结果
+ * 3. Docker：结果中如出现宿主的实例目录，换回 /workspace，不向模型暴露宿主路径
  *
  * @author 芋道源码
  */
@@ -29,6 +31,7 @@ public class AiSandboxToolCallback implements ToolCallback {
     private final ToolCallback delegate;
     private final AiSandboxRuntimeBO sandbox;
     private final AiSandboxConfigService sandboxConfigService;
+    private final AiSandboxInstanceService sandboxInstanceService;
     /**
      * 宿主目录，规范化后的字符串形式
      */
@@ -38,10 +41,12 @@ public class AiSandboxToolCallback implements ToolCallback {
      */
     private final String realHostRoot;
 
-    public AiSandboxToolCallback(ToolCallback delegate, AiSandboxRuntimeBO sandbox, AiSandboxConfigService sandboxConfigService) {
+    public AiSandboxToolCallback(ToolCallback delegate, AiSandboxRuntimeBO sandbox, AiSandboxConfigService sandboxConfigService,
+                                 AiSandboxInstanceService sandboxInstanceService) {
         this.delegate = delegate;
         this.sandbox = sandbox;
         this.sandboxConfigService = sandboxConfigService;
+        this.sandboxInstanceService = sandboxInstanceService;
         this.hostRoot = sandbox.getWorkspacePath().toAbsolutePath().normalize().toString();
         String realRoot = null;
         try {
@@ -75,10 +80,27 @@ public class AiSandboxToolCallback implements ToolCallback {
         if (unusableReason != null) {
             return "Error: 沙箱当前不可用（" + unusableReason + "），请不要再调用沙箱工具，并告知用户";
         }
-        // 2. 调用库工具
-        String result = toolContext != null ? delegate.call(toolInput, toolContext) : delegate.call(toolInput);
+        // 2. 调用库工具；完成后（含抛出异常）刷新实例的活跃时间
+        String result;
+        try {
+            result = toolContext != null ? delegate.call(toolInput, toolContext) : delegate.call(toolInput);
+        } finally {
+            updateActiveTime();
+        }
         // 3. 结果中的宿主目录换回 /workspace
         return toContainerPaths(result);
+    }
+
+    /**
+     * 刷新实例的活跃时间：工具线程没有租户上下文，按会话的租户更新；失败只记录日志，不覆盖工具的结果或异常
+     */
+    private void updateActiveTime() {
+        try {
+            TenantUtils.execute(sandbox.getTenantId(), () -> sandboxInstanceService.updateSandboxActiveTime(sandbox));
+        } catch (Exception e) {
+            log.warn("[updateActiveTime][沙箱实例({}) 工具({}) 调用后刷新活跃时间失败]", sandbox.getInstanceId(),
+                    delegate.getToolDefinition().name(), e);
+        }
     }
 
     /**

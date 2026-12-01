@@ -42,7 +42,9 @@ import java.util.TreeMap;
 import java.util.regex.Pattern;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 
+// TODO @yunai：【要评审！！！】
 /**
  * AI 沙箱的技能快照：每轮执行前，按会话用户当前可用的技能，把技能文件写到本会话的快照目录，供 Read 读取、Bash 运行其中的脚本
  *
@@ -152,6 +154,60 @@ public class AiSandboxSkillSnapshotManager {
         return AiSandboxInstanceServiceImpl.deleteDirectory(sessionDirectory, String.valueOf(sessionId), skillsDirectory);
     }
 
+    /**
+     * 共享实例：校验并移除其它会话的过期快照。同一用户、同一 Agent 当前可用的技能相同，除与本轮快照指纹相同的目录外，
+     * 其它内容（异指纹的快照、未完成的临时目录、非目录项）都已过期。调用方须持有实例的同步锁：期间没有其它同步在写入
+     *
+     * 1. 正在执行的会话：仍在使用自己的快照，不移除；有过期内容时返回原因，由调用方让本轮不可用，待其完成后重试
+     * 2. 其它会话：移除过期内容；无法移除时返回原因
+     *
+     * @param skillsDirectory     实例的技能目录（宿主侧）
+     * @param sessionId           本会话编号：自己的快照已在同步时处理
+     * @param snapshot            本轮的快照；没有可用技能时为空，此时其它会话的快照全部过期
+     * @param executingSessionIds 正在执行的会话编号
+     * @return 本轮不可用的原因；全部为当前内容时为 null
+     */
+    public String pruneOtherSessions(Path skillsDirectory, Long sessionId, AiSandboxSkillSnapshotBO snapshot,
+                                     Set<Long> executingSessionIds) {
+        String fingerprint = snapshot != null ? snapshot.getHostPath().getFileName().toString() : null;
+        Set<String> executingNames = convertSet(executingSessionIds, String::valueOf);
+        try (DirectoryStream<Path> entries = Files.newDirectoryStream(skillsDirectory)) {
+            for (Path entry : entries) {
+                String name = entry.getFileName().toString();
+                if (String.valueOf(sessionId).equals(name)) {
+                    continue;
+                }
+                // 1. 非目录项（含符号链接）：不是任何会话的快照，移除
+                if (!Files.isDirectory(entry, LinkOption.NOFOLLOW_LINKS)) {
+                    if (!AiSandboxInstanceServiceImpl.deleteDirectory(entry, name, skillsDirectory)) {
+                        return "其它会话的旧技能快照无法移除，请稍后重试";
+                    }
+                    continue;
+                }
+                // 2. 会话目录：只保留与本轮指纹相同的快照目录
+                boolean executing = executingNames.contains(name);
+                try (DirectoryStream<Path> children = Files.newDirectoryStream(entry)) {
+                    for (Path child : children) {
+                        String childName = child.getFileName().toString();
+                        if (childName.equals(fingerprint) && Files.isDirectory(child, LinkOption.NOFOLLOW_LINKS)) {
+                            continue;
+                        }
+                        if (executing) {
+                            return "同一 Agent 的其它会话仍在使用旧的技能快照，请等待其完成后重试";
+                        }
+                        if (!AiSandboxInstanceServiceImpl.deleteDirectory(child, childName, entry)) {
+                            return "其它会话的旧技能快照无法移除，请稍后重试";
+                        }
+                    }
+                }
+            }
+        } catch (IOException e) {
+            log.warn("[pruneOtherSessions][技能目录({}) 清理失败]", skillsDirectory, e);
+            return "其它会话的旧技能快照无法确认，请稍后重试";
+        }
+        return null;
+    }
+
     // ========== 读取技能 ==========
 
     /**
@@ -239,7 +295,7 @@ public class AiSandboxSkillSnapshotManager {
 
     private static String parseDescription(String content) {
         try {
-            return StrUtil.emptyToNull(AiSkillUtils.parseFrontmatter(content).get("description"));
+            return AiSkillUtils.parseFrontmatter(content).get("description");
         } catch (RuntimeException e) {
             return null;
         }

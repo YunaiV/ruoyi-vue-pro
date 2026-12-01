@@ -54,9 +54,21 @@ public class AiSandboxDockerClient {
      * 标签前缀
      */
     public static final String LABEL_PREFIX = "cn.iocoder.yudao.ai1.sandbox";
+    /**
+     * 标签：租户编号；关闭多租户（租户编号为空）时不写该标签
+     */
     public static final String LABEL_TENANT_ID = LABEL_PREFIX + ".tenant-id";
+    /**
+     * 标签：实例编号
+     */
     public static final String LABEL_INSTANCE_ID = LABEL_PREFIX + ".instance-id";
+    /**
+     * 标签：创建时间，毫秒时间戳
+     */
     public static final String LABEL_CREATE_TIME = LABEL_PREFIX + ".create-time";
+    /**
+     * 标签：挂载到 /workspace 的宿主目录；查找残留容器时同时匹配，避免误删其它环境的同号实例
+     */
     public static final String LABEL_WORKSPACE = LABEL_PREFIX + ".workspace";
 
     /**
@@ -191,9 +203,9 @@ public class AiSandboxDockerClient {
      * @param timeoutMillis    超时时间
      * @return 执行结果
      */
-    // TODO @AI：方法内注释；
     public ExecBytesResult exec(String containerId, String workingDirectory, List<String> command, byte[] stdin,
                                 int maxStdoutBytes, long timeoutMillis) {
+        // 1. 启动 docker exec：有标准输入时加 -i；以容器创建时的用户执行
         List<String> argv = new ArrayList<>(Arrays.asList(DOCKER_COMMAND, "exec"));
         if (stdin != null) {
             argv.add("-i");
@@ -206,11 +218,12 @@ public class AiSandboxDockerClient {
         } catch (IOException e) {
             return new ExecBytesResult(-1, new byte[0], false, e.getMessage(), false);
         }
+        // 2. 读取输出：标准输出多保留 1 字节，用于判断是否截断
         OutputReader stdout = new OutputReader(process.getInputStream(), maxStdoutBytes + 1);
         OutputReader stderr = new OutputReader(process.getErrorStream(), MAX_OUTPUT_LENGTH);
         stdout.start();
         stderr.start();
-        // 标准输入：在单独的线程写完即关闭，容器内命令不读取时也不阻塞超时判断；提前退出时忽略管道错误，以退出码为准
+        // 3. 标准输入：在单独的线程写完即关闭，容器内命令不读取时也不阻塞超时判断；提前退出时忽略管道错误，以退出码为准
         Thread writer = new Thread(() -> {
             try (OutputStream in = process.getOutputStream()) {
                 if (stdin != null) {
@@ -223,10 +236,12 @@ public class AiSandboxDockerClient {
         writer.setDaemon(true);
         writer.start();
         try {
+            // 4.1 等待结束：超时强制结束，结果不明
             if (!process.waitFor(timeoutMillis, TimeUnit.MILLISECONDS)) {
                 process.destroyForcibly();
                 return new ExecBytesResult(-1, new byte[0], false, "执行超时：" + timeoutMillis + "ms", true);
             }
+            // 4.2 正常结束：等输出读完，超出上限时截断
             stdout.join(1000);
             stderr.join(1000);
             byte[] bytes = stdout.getBytes();
@@ -234,6 +249,7 @@ public class AiSandboxDockerClient {
             return new ExecBytesResult(process.exitValue(), truncated ? Arrays.copyOf(bytes, maxStdoutBytes) : bytes,
                     truncated, stderr.getText(), false);
         } catch (InterruptedException e) {
+            // 4.3 调用线程被中断（例如说本轮执行被停止）：结束进程，结果不明
             Thread.currentThread().interrupt();
             process.destroyForcibly();
             return new ExecBytesResult(-1, new byte[0], false, "执行被中断", true);
@@ -436,9 +452,21 @@ public class AiSandboxDockerClient {
          * 容器内的运行用户，格式为 uid:gid，不能是 root
          */
         private final String user;
+        /**
+         * CPU 上限；为空时为 {@link #DEFAULT_CPUS}
+         */
         private final Double cpus;
+        /**
+         * 内存上限，单位：MB；为空时为 {@link #DEFAULT_MEMORY_MB}
+         */
         private final Integer memoryMb;
+        /**
+         * 进程数上限；为空时为 {@link #DEFAULT_PIDS_LIMIT}
+         */
         private final Integer pidsLimit;
+        /**
+         * 是否允许访问网络；不为 true 时 --network none
+         */
         private final Boolean networkEnabled;
 
     }
@@ -449,8 +477,17 @@ public class AiSandboxDockerClient {
     @Getter
     public static class CommandResult {
 
+        /**
+         * 退出码；启动失败、超时、被中断时为 -1
+         */
         private final int exitCode;
+        /**
+         * 标准输出，最多保留 MAX_OUTPUT_LENGTH 个字符
+         */
         private final String stdout;
+        /**
+         * 标准错误，最多保留 MAX_OUTPUT_LENGTH 个字符；启动失败、超时、被中断时为原因说明
+         */
         private final String stderr;
         /**
          * 是否超时或被中断：结果不明
@@ -479,15 +516,23 @@ public class AiSandboxDockerClient {
      * 字节形式的命令结果：供容器内的文件工具使用
      */
     @Getter
-    // TODO @AI：变量注释；
     public static class ExecBytesResult {
 
+        /**
+         * 退出码；启动失败、超时、被中断时为 -1
+         */
         private final int exitCode;
+        /**
+         * 标准输出的原始字节，最多保留调用方指定的字节数
+         */
         private final byte[] stdout;
         /**
          * 标准输出是否超出保留上限而被截断
          */
         private final boolean truncated;
+        /**
+         * 标准错误（UTF-8 文本，最多保留 MAX_OUTPUT_LENGTH 个字符）；启动失败、超时、被中断时为原因说明
+         */
         private final String stderr;
         /**
          * 是否超时或被中断：结果不明
@@ -507,11 +552,19 @@ public class AiSandboxDockerClient {
     /**
      * 读取进程输出的线程：超出上限的部分继续读出丢弃，避免进程因管道写满而阻塞
      */
-    // TODO @AI：变量注释；
     private static class OutputReader extends Thread {
 
+        /**
+         * 进程的输出流：标准输出或标准错误
+         */
         private final InputStream stream;
+        /**
+         * 最多保留的字节数
+         */
         private final int maxBytes;
+        /**
+         * 已保留的输出；读取线程与调用方并发访问，按它加锁
+         */
         private final ByteArrayOutputStream buffer = new ByteArrayOutputStream();
 
         OutputReader(InputStream stream) {

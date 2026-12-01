@@ -50,6 +50,11 @@ import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.*;
 /**
  * AI 沙箱配置 Service 实现类
  *
+ * 1. 请求结构（必填、长度、枚举、Docker 镜像格式）由 {@link AiSandboxConfigSaveReqVO} 校验；
+ *    这里校验依赖部署与运行环境的部分：Runner 开关、工作目录根的路径规则与部署基准、名称唯一、可用用户
+ * 2. 执行后端创建后不能修改；Runner 不保存镜像、后端参数、闲置回收时间，也不开启复用
+ * 3. 测试只做探测：Docker 用临时容器读写探测目录，Runner 用宿主机 Shell 执行一条命令，均不保存配置
+ *
  * @author 芋道源码
  */
 @Service
@@ -128,13 +133,15 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
     @Override
     public void deleteSandboxConfig(Long id) {
         // 1.1 校验存在
-        validateSandboxConfigExists(id);
+        AiSandboxConfigDO config = validateSandboxConfigExists(id);
         // 1.2 仍被 Agent 绑定时禁止删除
         if (agentService.getAgentCountBySandboxConfigId(id) > 0) {
             throw exception(SANDBOX_CONFIG_USED_BY_AGENT);
         }
-        // 1.3 仍有未回收的容器时禁止删除：已回收的实例保留，会话之后再执行时提示配置不存在
-        if (CollUtil.isNotEmpty(sandboxInstanceMapper.selectListBySandboxConfigIdsAndStatusNot(
+        // 1.3 Docker 仍有未回收的容器时禁止删除：已回收的实例保留，会话之后再执行时提示配置不存在。
+        //     Runner 没有容器，实例一直「使用中」、不参与回收，不阻断；实例目录仍随会话删除清理
+        if (AiSandboxBackendTypeEnum.isDocker(config.getBackendType())
+                && CollUtil.isNotEmpty(sandboxInstanceMapper.selectListBySandboxConfigIdsAndStatusNot(
                 Collections.singleton(id), AiSandboxInstanceStatusEnum.RECYCLED.getStatus()))) {
             throw exception(SANDBOX_CONFIG_HAS_CONTAINER);
         }
@@ -256,7 +263,6 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
         }
     }
 
-    // TODO @AI：方法内注释的序号噢；
     @Override
     public AiSandboxConfigTestRespVO testSandboxConfig(AiSandboxConfigSaveReqVO reqVO) {
         long startTime = System.currentTimeMillis();
@@ -286,9 +292,9 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
             }
         }
         try {
-            // 3. Docker 可用
+            // 4.1 Docker 可用
             respVO.setDockerVersion(dockerClient.getServerVersion());
-            // 4. 临时容器：同样的加固参数，挂载探测目录，写入并读回，宿主侧也能读到
+            // 4.2 临时容器：同样的加固参数，挂载探测目录，写入并读回，宿主侧也能读到
             String probeText = IdUtil.fastSimpleUUID();
             AiSandboxConfigDO.BackendConfig backendConfig = ObjUtil.defaultIfNull(config.getBackendConfig(), new AiSandboxConfigDO.BackendConfig());
             AiSandboxDockerClient.CommandResult result = dockerClient.runProbeContainer(AiSandboxDockerClient.ContainerSpec.builder()
@@ -301,6 +307,7 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
                 return respVO.setMessage("临时容器执行失败：" + result.getError()
                         + "（镜像需要提供 /bin/sh、sleep 与 realpath）").setElapsedMs(System.currentTimeMillis() - startTime);
             }
+            // 4.3 宿主侧读回：确认工作目录根确实挂载进了容器
             Path probeFile = probeDirectory.resolve(".probe");
             if (!Files.exists(probeFile) || !probeText.equals(Files.readString(probeFile, StandardCharsets.UTF_8))) {
                 return respVO.setMessage("临时容器写入 /workspace 后，宿主侧没有读到相同内容：请确认工作目录根位于 Docker 可挂载的路径")
@@ -315,12 +322,20 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
         }
     }
 
-    // TODO @AI：方法注释；方法内注释；
+    /**
+     * 测试 Runner：用实际使用的宿主机 Shell（Linux、macOS 为 bash，Windows 为 cmd.exe）在探测目录执行 echo，确认能执行并读到输出
+     *
+     * @param respVO         测试结果，在其上写入结论
+     * @param probeDirectory 探测目录：作为命令的当前目录，由调用方删除
+     * @return 测试结果
+     */
     private static AiSandboxConfigTestRespVO testRunner(AiSandboxConfigTestRespVO respVO, Path probeDirectory) {
+        // 1. 宿主机缺少 Shell 时直接失败
         String shellReason = AiSandboxRunnerShell.getUnavailableReason();
         if (shellReason != null) {
             return respVO.setMessage(shellReason);
         }
+        // 2. 执行 echo 随机文本：须正常结束、退出码为 0，且输出包含该文本
         String probeText = IdUtil.fastSimpleUUID();
         ExecResult result = AiSandboxRunnerShell.buildExecBackend(probeDirectory).run(ExecSpec.of("echo " + probeText));
         if (result.status() != ExecResult.Status.COMPLETED || result.exitCode() != 0 || !StrUtil.contains(result.stdout(), probeText)) {
@@ -346,7 +361,7 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
     // ========== 校验与构建 ==========
 
     private void validateSandboxConfig(Long id, AiSandboxConfigDO config) {
-        // 1. 字段：只接入 Docker；Docker 必填镜像、工作目录根
+        // 1. 字段：执行后端、工作目录根
         validateSandboxConfigFields(config);
         // 2. 名称同租户唯一
         AiSandboxConfigDO sameName = sandboxConfigMapper.selectByName(config.getName());
@@ -363,37 +378,31 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
         }
     }
 
-    // TODO @AI：方法注释；方法内注释；
-    // TODO @AI：看看这个类里，哪些注释，可以 vo validator 校验的；
+    /**
+     * 校验依赖部署与运行环境的字段，保存与测试共用；必填、长度、镜像格式等请求结构已由 VO 校验
+     *
+     * @param config 由请求构建的配置
+     */
     private void validateSandboxConfigFields(AiSandboxConfigDO config) {
         // 1. 执行后端：已接入；Runner 需要部署配置显式开启
         validateBackendType(config);
-        boolean docker = AiSandboxBackendTypeEnum.isDocker(config.getBackendType());
-        // 2. Docker 必填镜像、工作目录根、闲置回收时间；Runner 必填工作目录根
-        if (docker && (StrUtil.isBlank(config.getImage()) || StrUtil.isBlank(config.getWorkspaceRoot())
-                || config.getIdleTimeoutSeconds() == null)) {
-            throw exception(SANDBOX_CONFIG_DOCKER_FIELD_REQUIRED);
-        }
-        // 3. 工作目录根：绝对路径，规范化后不变；Docker 不能包含逗号、冒号（--mount 参数的分隔符），Windows 宿主机的盘符允许冒号
+        // 2.1 工作目录根：按当前宿主机的文件系统规则，须是绝对路径、规范化后不变；
+        //     Docker 不能包含逗号、冒号（--mount 参数的分隔符），Windows 宿主机的盘符允许冒号
         String workspaceRoot = config.getWorkspaceRoot();
         try {
             Path root = Paths.get(StrUtil.nullToEmpty(workspaceRoot));
-            if (StrUtil.isBlank(workspaceRoot) || !root.isAbsolute() || root.getNameCount() == 0
+            if (!root.isAbsolute() || root.getNameCount() == 0
                     || !root.normalize().toString().equals(StrUtil.removeSuffix(workspaceRoot, root.getFileSystem().getSeparator()))
-                    || (docker && StrUtil.containsAny(workspaceRoot, ",", ":"))) {
+                    || (AiSandboxBackendTypeEnum.isDocker(config.getBackendType()) && StrUtil.containsAny(workspaceRoot, ",", ":"))) {
                 throw exception(SANDBOX_CONFIG_WORKSPACE_ROOT_INVALID);
             }
         } catch (InvalidPathException e) {
             throw exception(SANDBOX_CONFIG_WORKSPACE_ROOT_INVALID);
         }
-        // 3.1 须是部署基准下直属的目录；未配置基准时不允许保存沙箱配置
+        // 2.2 须是部署基准下直属的目录；未配置基准时不允许保存沙箱配置
         String rootReason = getWorkspaceRootPathInvalidReason(workspaceRoot);
         if (rootReason != null) {
             throw exception(SANDBOX_CONFIG_WORKSPACE_ROOT_OUT_OF_BASE, rootReason);
-        }
-        // 4. 镜像不能以 - 开头，避免被 docker 当作参数
-        if (docker && (StrUtil.startWith(config.getImage().trim(), "-") || StrUtil.containsBlank(config.getImage().trim()))) {
-            throw exception(SANDBOX_CONFIG_BACKEND_CONFIG_INVALID, "镜像格式不正确");
         }
     }
 
@@ -413,26 +422,30 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
         }
     }
 
-    // TODO @AI：方法注释。类注释；
-    // TODO @AI：一些 emptyToNull 都去掉；最近一些跟 ai 模块相关的提交都检查下。。。。
-    // TODO @AI：链式调用！
+    /**
+     * 由请求构建配置：去掉名称、镜像、工作目录根两端的空白，可用用户去空去重；
+     * Docker 补默认的闲置回收时间与后端参数，其它后端不保存容器字段
+     *
+     * @param reqVO 保存、测试的请求
+     * @return 配置；编号沿用请求
+     */
     private static AiSandboxConfigDO buildSandboxConfig(AiSandboxConfigSaveReqVO reqVO) {
-        AiSandboxConfigDO config = BeanUtils.toBean(reqVO, AiSandboxConfigDO.class);
-        config.setName(StrUtil.trim(config.getName()));
-        config.setImage(StrUtil.emptyToNull(StrUtil.trim(config.getImage())));
-        config.setWorkspaceRoot(StrUtil.emptyToNull(StrUtil.trim(config.getWorkspaceRoot())));
-        config.setUserIds(CollUtil.isEmpty(reqVO.getUserIds()) ? Collections.emptyList()
-                : CollUtil.distinct(CollUtil.removeNull(new ArrayList<>(reqVO.getUserIds()))));
-        // Docker 的闲置回收时间默认 1200 秒；其它后端不保存容器字段
-        if (AiSandboxBackendTypeEnum.isDocker(config.getBackendType())) {
-            config.setIdleTimeoutSeconds(ObjUtil.defaultIfNull(config.getIdleTimeoutSeconds(), DEFAULT_IDLE_TIMEOUT_SECONDS));
-            config.setBackendConfig(ObjUtil.defaultIfNull(config.getBackendConfig(), new AiSandboxConfigDO.BackendConfig()));
-        } else {
-            config.setImage(null).setBackendConfig(null).setIdleTimeoutSeconds(null);
+        // 1. 通用字段；跨会话复用默认关闭，Runner 没有容器可复用，始终关闭
+        boolean docker = AiSandboxBackendTypeEnum.isDocker(reqVO.getBackendType());
+        AiSandboxConfigDO config = BeanUtils.toBean(reqVO, AiSandboxConfigDO.class)
+                .setName(StrUtil.trim(reqVO.getName()))
+                .setImage(StrUtil.trim(reqVO.getImage()))
+                .setWorkspaceRoot(StrUtil.trim(reqVO.getWorkspaceRoot()))
+                .setUserIds(CollUtil.isEmpty(reqVO.getUserIds()) ? Collections.emptyList()
+                        : CollUtil.distinct(CollUtil.removeNull(new ArrayList<>(reqVO.getUserIds()))))
+                .setReuseEnabled(docker && Boolean.TRUE.equals(reqVO.getReuseEnabled()));
+        // 2.1 Docker：闲置回收时间默认 1200 秒，后端参数为空时各项取默认值
+        if (docker) {
+            return config.setIdleTimeoutSeconds(ObjUtil.defaultIfNull(config.getIdleTimeoutSeconds(), DEFAULT_IDLE_TIMEOUT_SECONDS))
+                    .setBackendConfig(ObjUtil.defaultIfNull(config.getBackendConfig(), new AiSandboxConfigDO.BackendConfig()));
         }
-        // 跨会话复用默认关闭：每个会话使用独立实例；Runner 没有容器可复用，始终关闭
-        config.setReuseEnabled(AiSandboxBackendTypeEnum.isDocker(config.getBackendType()) && Boolean.TRUE.equals(config.getReuseEnabled()));
-        return config;
+        // 2.2 其它后端：不保存容器字段
+        return config.setImage(null).setBackendConfig(null).setIdleTimeoutSeconds(null);
     }
 
 }

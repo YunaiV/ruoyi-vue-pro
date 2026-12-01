@@ -5,6 +5,7 @@ import cn.iocoder.yudao.module.ai1.dal.dataobject.sandbox.AiSandboxConfigDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.skill.AiSkillDO;
 import cn.iocoder.yudao.module.ai1.enums.sandbox.AiSandboxBackendTypeEnum;
 import cn.iocoder.yudao.module.ai1.service.sandbox.AiSandboxConfigService;
+import cn.iocoder.yudao.module.ai1.service.sandbox.AiSandboxInstanceService;
 import cn.iocoder.yudao.module.ai1.service.sandbox.bo.AiSandboxRuntimeBO;
 import cn.iocoder.yudao.module.ai1.service.sandbox.bo.AiSandboxSkillSnapshotBO;
 import cn.iocoder.yudao.module.ai1.service.sandbox.docker.AiSandboxDockerClient;
@@ -17,6 +18,7 @@ import org.mockito.ArgumentCaptor;
 import org.springaicommunity.agent.common.exec.ExecBackend;
 import org.springaicommunity.agent.common.exec.ExecHandle;
 import org.springframework.ai.tool.ToolCallback;
+import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.nio.charset.StandardCharsets;
@@ -57,6 +59,7 @@ public class AiSandboxToolProviderTest {
 
     private AiSandboxToolProvider provider;
     private AiSandboxConfigService sandboxConfigService;
+    private AiSandboxInstanceService sandboxInstanceService;
     private AiSandboxDockerClient dockerClient;
     private Path workspace;
     private AiToolContext context;
@@ -67,8 +70,10 @@ public class AiSandboxToolProviderTest {
         when(sandboxConfigService.getSandboxConfig(anyLong())).thenReturn(new AiSandboxConfigDO().setId(CONFIG_ID));
         when(sandboxConfigService.getSandboxConfigUnusableReason(any(), any())).thenReturn(null);
         dockerClient = mock(AiSandboxDockerClient.class);
+        sandboxInstanceService = mock(AiSandboxInstanceService.class);
         provider = new AiSandboxToolProvider();
         ReflectionTestUtils.setField(provider, "sandboxConfigService", sandboxConfigService);
+        ReflectionTestUtils.setField(provider, "sandboxInstanceService", sandboxInstanceService);
         ReflectionTestUtils.setField(provider, "dockerClient", dockerClient);
         workspace = Files.createDirectories(tempDir.resolve("root/1/12"));
         context = buildContext(AiSandboxRuntimeBO.builder().tenantId(TENANT_ID).userId(USER_ID).sandboxConfigId(CONFIG_ID)
@@ -333,6 +338,29 @@ public class AiSandboxToolProviderTest {
         assertTrue(result.startsWith("Error: 沙箱当前不可用（无权使用沙箱配置）"), result);
         assertTrue(tools.get("Read").call(JsonUtils.toJsonString(Map.of("file_path", "a.txt"))).startsWith("Error: 沙箱当前不可用"));
         verifyNoInteractions(dockerClient);
+        // 断言：没有实际执行，不刷新活跃时间
+        verifyNoInteractions(sandboxInstanceService);
+    }
+
+    @Test
+    public void testCall_updateActiveTimeAfterEveryCall() {
+        AiSandboxRuntimeBO sandbox = context.getSandbox();
+        ToolCallback delegate = mock(ToolCallback.class);
+        when(delegate.getToolDefinition()).thenReturn(ToolDefinition.builder().name("Bash").description("").inputSchema("{}").build());
+        AiSandboxToolCallback callback = new AiSandboxToolCallback(delegate, sandbox, sandboxConfigService, sandboxInstanceService);
+
+        // 调用：执行完成后刷新
+        when(delegate.call(anyString())).thenReturn("ok");
+        assertEquals("ok", callback.call("{}"));
+        verify(sandboxInstanceService).updateSandboxActiveTime(same(sandbox));
+        // 调用：刷新失败不影响工具结果
+        doThrow(new IllegalStateException("db error")).when(sandboxInstanceService).updateSandboxActiveTime(any());
+        assertEquals("ok", callback.call("{}"));
+        // 调用：工具抛出异常时同样刷新，且抛出的是工具的异常，不被刷新失败覆盖
+        when(delegate.call(anyString())).thenThrow(new IllegalArgumentException("tool error"));
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> callback.call("{}"));
+        assertEquals("tool error", ex.getMessage());
+        verify(sandboxInstanceService, times(3)).updateSandboxActiveTime(same(sandbox));
     }
 
     @Test

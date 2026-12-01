@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.ai1.tool.sandbox;
 
 import cn.iocoder.yudao.module.ai1.enums.sandbox.AiSandboxBackendTypeEnum;
 import cn.iocoder.yudao.module.ai1.service.sandbox.AiSandboxConfigService;
+import cn.iocoder.yudao.module.ai1.service.sandbox.AiSandboxInstanceService;
 import cn.iocoder.yudao.module.ai1.service.sandbox.bo.AiSandboxRuntimeBO;
 import cn.iocoder.yudao.module.ai1.service.sandbox.bo.AiSandboxSkillSnapshotBO;
 import cn.iocoder.yudao.module.ai1.service.sandbox.docker.AiSandboxDockerClient;
@@ -94,6 +95,8 @@ public class AiSandboxToolProvider implements AiToolProvider {
     @Resource
     private AiSandboxConfigService sandboxConfigService;
     @Resource
+    private AiSandboxInstanceService sandboxInstanceService;
+    @Resource
     private AiSandboxDockerClient dockerClient;
 
     @Override
@@ -106,10 +109,10 @@ public class AiSandboxToolProvider implements AiToolProvider {
         // 2. 构建库工具：按执行后端分别构建 Shell 与文件工具
         List<ToolCallback> delegates = AiSandboxBackendTypeEnum.isRunner(sandbox.getBackendType())
                 ? buildRunnerToolCallbacks(sandbox) : buildDockerToolCallbacks(sandbox);
-        // 3. 包装：每次调用前复核权限；Docker 结果中的宿主目录换回 /workspace
+        // 3. 包装：每次调用前复核权限、调用后刷新活跃时间；Docker 结果中的宿主目录换回 /workspace
         List<ToolCallback> callbacks = new ArrayList<>(delegates.size());
         for (ToolCallback delegate : delegates) {
-            callbacks.add(new AiSandboxToolCallback(delegate, sandbox, sandboxConfigService));
+            callbacks.add(new AiSandboxToolCallback(delegate, sandbox, sandboxConfigService, sandboxInstanceService));
             String title = TOOL_TITLES.get(delegate.getToolDefinition().name());
             if (title != null) {
                 context.getToolTitles().put(delegate.getToolDefinition().name(), title);
@@ -121,8 +124,8 @@ public class AiSandboxToolProvider implements AiToolProvider {
     /**
      * Docker：Shell 附着到本会话使用的容器；文件工具在容器内执行，Read 额外允许本轮的技能快照
      */
-    // TODO @AI：方法内注释；
     private List<ToolCallback> buildDockerToolCallbacks(AiSandboxRuntimeBO sandbox) {
+        // 1. Shell：附着到容器，当前目录为会话工作目录；后台命令登记到运行信息，供本轮收尾结束
         ExecBackend execBackend = new AiSandboxTrackingExecBackend(DockerCliExecBackend.builder()
                 .dockerCommand(AiSandboxDockerClient.DOCKER_COMMAND)
                 .containerId(sandbox.getContainerId())
@@ -130,6 +133,7 @@ public class AiSandboxToolProvider implements AiToolProvider {
                 .build(), sandbox.getBackgroundHandles());
         List<ToolCallback> callbacks = new ArrayList<>();
         Collections.addAll(callbacks, ToolCallbacks.from(ShellTools.builder().execBackend(execBackend).build()));
+        // 2. 文件工具：在容器内执行，Read 允许会话工作目录与容器内的技能快照目录，Write、Edit 只允许会话工作目录
         AiSandboxSkillSnapshotBO snapshot = sandbox.getSkillSnapshot();
         callbacks.addAll(AiSandboxDockerFileToolCallback.build(dockerClient, sandbox.getContainerId(),
                 sandbox.getContainerWorkingDirectory(), snapshot != null ? snapshot.getPath() : null));
@@ -139,14 +143,14 @@ public class AiSandboxToolProvider implements AiToolProvider {
     /**
      * Runner：Shell 在宿主机的会话目录执行；Read 允许会话目录与本轮的技能快照，Write、Edit 只允许会话目录
      */
-    // TODO @AI：方法内注释；
     private static List<ToolCallback> buildRunnerToolCallbacks(AiSandboxRuntimeBO sandbox) {
+        // 1. Shell：宿主机的默认 Shell，当前目录为会话目录；后台命令登记到运行信息，供本轮收尾结束
         Path workingDirectory = sandbox.getSessionWorkspacePath();
         ExecBackend execBackend = new AiSandboxTrackingExecBackend(AiSandboxRunnerShell.buildExecBackend(workingDirectory),
                 sandbox.getBackgroundHandles());
         List<ToolCallback> callbacks = new ArrayList<>();
         Collections.addAll(callbacks, ToolCallbacks.from(ShellTools.builder().execBackend(execBackend).build()));
-        // Read：会话目录 + 技能快照
+        // 2.1 Read：会话目录 + 技能快照（宿主路径）
         AiSandboxSkillSnapshotBO snapshot = sandbox.getSkillSnapshot();
         FileSystemTools readTools = snapshot != null
                 ? FileSystemTools.builder().workingDirectory(workingDirectory).allowedDirectories(workingDirectory, snapshot.getHostPath()).build()
@@ -156,7 +160,7 @@ public class AiSandboxToolProvider implements AiToolProvider {
                 callbacks.add(callback);
             }
         }
-        // Write、Edit：只有会话目录
+        // 2.2 Write、Edit：只有会话目录，技能快照只读
         FileSystemTools writeTools = FileSystemTools.builder().workingDirectory(workingDirectory).allowedDirectory(workingDirectory).build();
         for (ToolCallback callback : ToolCallbacks.from(writeTools)) {
             if (RUNNER_WRITE_TOOLS.contains(callback.getToolDefinition().name())) {

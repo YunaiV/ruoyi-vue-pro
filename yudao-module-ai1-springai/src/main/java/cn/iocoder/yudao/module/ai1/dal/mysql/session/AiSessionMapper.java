@@ -167,6 +167,16 @@ public interface AiSessionMapper extends BaseMapperX<AiSessionDO> {
     }
 
     /**
+     * 查询同一用户、同一 Agent 下尚未关联沙箱实例的未删除会话：清理共享实例前，判断是否有会话可能正在复用
+     */
+    default List<AiSessionDO> selectListByUserIdAndAgentIdAndSandboxInstanceIdIsNull(Long userId, Long agentId) {
+        return selectList(new LambdaQueryWrapperX<AiSessionDO>()
+                .eq(AiSessionDO::getUserId, userId)
+                .eq(AiSessionDO::getAgentId, agentId)
+                .isNull(AiSessionDO::getSandboxInstanceId));
+    }
+
+    /**
      * 按沙箱实例查询未删除的会话：沙箱实例列表展示使用
      */
     default List<AiSessionDO> selectListBySandboxInstanceIds(Collection<Long> sandboxInstanceIds) {

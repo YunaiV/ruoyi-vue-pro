@@ -53,6 +53,15 @@ public interface AiSandboxInstanceService {
     void finishSandboxExecution(AiSandboxRuntimeBO runtime);
 
     /**
+     * 一次沙箱工具调用完成后（含失败）刷新最后活跃时间：按实例与容器编号更新，容器已被回收或更换时不更新
+     *
+     * 只让闲置从最近一次工具调用算起；执行期间（含长命令）防止回收靠回收 Job 跳过仍在执行的会话，不依赖这里的刷新
+     *
+     * @param runtime 运行信息
+     */
+    void updateSandboxActiveTime(AiSandboxRuntimeBO runtime);
+
+    /**
      * 获得沙箱实例分页
      *
      * @param pageReqVO 分页查询

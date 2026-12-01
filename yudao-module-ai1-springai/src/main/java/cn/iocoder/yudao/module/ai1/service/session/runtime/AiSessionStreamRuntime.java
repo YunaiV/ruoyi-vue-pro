@@ -299,6 +299,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
 
     @Resource
     private RedissonClient redissonClient;
+
     @Resource
     private YudaoAiProperties aiProperties;
 
@@ -316,13 +317,14 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     @Resource
     private AiRequestLogService requestLogService;
     @Resource
+    private AiSandboxInstanceService sandboxInstanceService;
+
+    @Resource
     private AiMemoryTool memoryTool;
     @Resource
     private AiSessionCompactor sessionCompactor;
     @Resource
     private AiSessionEventManager sessionEventManager;
-    @Resource
-    private AiSandboxInstanceService sandboxInstanceService;
 
     /**
      * 工具提供方：Skills、MCP、知识库、联网等，按 Spring 注入顺序装配
@@ -1076,9 +1078,9 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
             }
             buffer.freeze();
             // 2.4 沙箱的本轮执行收尾：在回填终态之前，结束本轮在容器里启动的进程并刷新活跃时间；不回收容器、不删除目录，容器与文件留给下一次执行。
-            // 发起时无需另行刷新：ensureSandboxInitialized 复用运行中的容器、重建或新建容器时都已写入活跃时间
-            // TODO @AI：我感觉，最好还是每一次 tool call 结束的时候，都去更新下，而不要去查询消息，耦合度太高了；
-            // 长时间执行期间无需心跳：会话有生成中的回复时，回收 Job 跳过该实例（见 AiSandboxInstanceServiceImpl#recycleInstance），本轮收尾刷新后才开始计算闲置
+            // 发起时无需另行刷新：ensureSandboxInitialized 复用运行中的容器、重建或新建容器时都已写入活跃时间；
+            // 每次沙箱工具调用完成后也会刷新（见 AiSandboxToolCallback），闲置从最近一次调用或本轮收尾算起。
+            // 单次长命令执行期间没有刷新：防止误回收仍靠回收 Job 跳过有生成中回复的会话（见 AiSandboxInstanceServiceImpl#recycleInstance），不能去掉
             finishSandboxExecution(messageId, context.takeSandbox());
         }
 

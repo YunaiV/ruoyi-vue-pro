@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.ai1.service.sandbox;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.util.validation.ValidationUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.ai1.controller.admin.sandbox.vo.config.AiSandboxConfigSaveReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.sandbox.vo.config.AiSandboxConfigTestRespVO;
@@ -15,6 +16,7 @@ import cn.iocoder.yudao.module.ai1.service.sandbox.docker.AiSandboxDockerClient;
 import cn.iocoder.yudao.module.ai1.service.sandbox.runner.AiSandboxRunnerShell;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
+import jakarta.validation.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -157,11 +159,41 @@ public class AiSandboxConfigServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testCreate_dockerFieldRequired() {
-        assertServiceException(() -> sandboxConfigService.createSandboxConfig(buildReqVO().setImage(" ")),
-                SANDBOX_CONFIG_DOCKER_FIELD_REQUIRED);
-        assertServiceException(() -> sandboxConfigService.createSandboxConfig(buildReqVO().setWorkspaceRoot(null)),
-                SANDBOX_CONFIG_DOCKER_FIELD_REQUIRED);
+    public void testSaveReqVO_validate() {
+        assertDoesNotThrow(() -> ValidationUtils.validate(buildReqVO()));
+        // Docker 必填镜像；工作目录根都必填
+        String imageMessage = "Docker 沙箱必须填写容器镜像，且不能以 - 开头、不能包含空白";
+        assertValidateFail(buildReqVO().setImage(null), imageMessage);
+        assertValidateFail(buildReqVO().setWorkspaceRoot(" "), "工作目录根不能为空");
+        // 镜像按去掉两端空白后的值：不能以 - 开头、不能包含空白，避免被 docker 当作参数
+        assertValidateFail(buildReqVO().setImage(" --privileged"), imageMessage);
+        assertValidateFail(buildReqVO().setImage("alpine --rm"), imageMessage);
+        assertDoesNotThrow(() -> ValidationUtils.validate(buildReqVO().setImage(" alpine:3.20 ")));
+        // Runner 不使用镜像：不校验，保存时丢弃
+        assertDoesNotThrow(() -> ValidationUtils.validate(buildReqVO()
+                .setBackendType(AiSandboxBackendTypeEnum.RUNNER.getType()).setImage(null)));
+        assertDoesNotThrow(() -> ValidationUtils.validate(buildReqVO()
+                .setBackendType(AiSandboxBackendTypeEnum.RUNNER.getType()).setImage("--any value")));
+    }
+
+    @Test
+    public void testCreate_imageTrimmed() {
+        Long id = sandboxConfigService.createSandboxConfig(buildReqVO().setImage(" alpine:3.20 "));
+        assertEquals("alpine:3.20", sandboxConfigMapper.selectById(id).getImage());
+    }
+
+    @Test
+    public void testDelete_runnerWithoutContainer() {
+        ReflectionTestUtils.setField(sandboxConfigService, "runnerEnabled", true);
+        Long id = sandboxConfigService.createSandboxConfig(buildReqVO().setBackendType(AiSandboxBackendTypeEnum.RUNNER.getType())
+                .setStatus(CommonStatusEnum.DISABLE.getStatus()));
+        // Runner 的实例没有容器，一直「使用中」
+        sandboxInstanceMapper.insert(new AiSandboxInstanceDO().setSandboxConfigId(id).setStatus(AiSandboxInstanceStatusEnum.ACTIVE.getStatus())
+                .setWorkspacePath(tempDir.resolve("1").toString()).setLastActiveTime(LocalDateTime.now()));
+
+        // 调用：不按未回收容器阻断删除
+        sandboxConfigService.deleteSandboxConfig(id);
+        assertNull(sandboxConfigMapper.selectById(id));
     }
 
     @ParameterizedTest
@@ -169,12 +201,6 @@ public class AiSandboxConfigServiceImplTest extends BaseDbUnitTest {
     public void testCreate_workspaceRootInvalid(String workspaceRoot) {
         assertServiceException(() -> sandboxConfigService.createSandboxConfig(buildReqVO().setWorkspaceRoot(workspaceRoot)),
                 SANDBOX_CONFIG_WORKSPACE_ROOT_INVALID);
-    }
-
-    @Test
-    public void testCreate_imageInvalid() {
-        assertServiceException(() -> sandboxConfigService.createSandboxConfig(buildReqVO().setImage("--privileged")),
-                SANDBOX_CONFIG_BACKEND_CONFIG_INVALID, "镜像格式不正确");
     }
 
     @Test
@@ -311,6 +337,11 @@ public class AiSandboxConfigServiceImplTest extends BaseDbUnitTest {
         // 调用：工作目录根不存在时不访问 Docker
         assertFalse(sandboxConfigService.testSandboxConfig(buildReqVO().setWorkspaceRoot(tempDir.resolve("none").toString())).getSuccess());
         verifyNoInteractions(dockerClient);
+    }
+
+    private static void assertValidateFail(AiSandboxConfigSaveReqVO reqVO, String message) {
+        ConstraintViolationException ex = assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(reqVO));
+        assertTrue(ex.getConstraintViolations().stream().anyMatch(violation -> message.equals(violation.getMessage())), ex.getMessage());
     }
 
     private AiSandboxConfigSaveReqVO buildReqVO() {

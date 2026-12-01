@@ -23,7 +23,9 @@ public class AiSandboxRecycleJob implements JobHandler {
     @Override
     @TenantJob
     public String execute(String param) {
+        // TODO @AI：recycleIdleSandboxInstanceList；
         int recycleCount = sandboxInstanceService.recycleIdleSandboxInstances();
+        // TODO @AI：cleanDeletedSessionSandboxWorkspaceList；
         int cleanCount = sandboxInstanceService.cleanDeletedSessionSandboxWorkspaces();
         return String.format("AI 沙箱回收：回收 %s 个闲置容器，清理 %s 个已删除会话的目录", recycleCount, cleanCount);
     }

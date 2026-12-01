@@ -288,13 +288,11 @@ public interface ErrorCodeConstants {
     ErrorCode SANDBOX_CONFIG_NOT_EXISTS = new ErrorCode(1_040_025_000, "沙箱配置不存在");
     ErrorCode SANDBOX_CONFIG_NAME_DUPLICATE = new ErrorCode(1_040_025_001, "已存在同名的沙箱配置({})");
     ErrorCode SANDBOX_CONFIG_BACKEND_UNSUPPORTED = new ErrorCode(1_040_025_002, "不支持的执行后端({})，只支持 Docker、Runner");
-    ErrorCode SANDBOX_CONFIG_DOCKER_FIELD_REQUIRED = new ErrorCode(1_040_025_003, "Docker 沙箱必须填写镜像、工作目录根和闲置回收时间");
     ErrorCode SANDBOX_CONFIG_WORKSPACE_ROOT_INVALID = new ErrorCode(1_040_025_004, "工作目录根必须是绝对路径，且不能包含逗号、冒号或 ..");
     ErrorCode SANDBOX_CONFIG_USER_REQUIRED = new ErrorCode(1_040_025_005, "开启沙箱配置前，请先选择可用用户");
     ErrorCode SANDBOX_CONFIG_USED_BY_AGENT = new ErrorCode(1_040_025_006, "沙箱配置已被 Agent 使用，禁止删除");
     ErrorCode SANDBOX_CONFIG_HAS_CONTAINER = new ErrorCode(1_040_025_007, "沙箱配置仍有未回收的容器，请先停用并等待回收后再删除");
     ErrorCode SANDBOX_CONFIG_NOT_USABLE = new ErrorCode(1_040_025_008, "沙箱配置({})不可用：已停用、未接入或无权使用");
-    ErrorCode SANDBOX_CONFIG_BACKEND_CONFIG_INVALID = new ErrorCode(1_040_025_009, "后端参数不正确：{}");
     ErrorCode SANDBOX_CONFIG_WORKSPACE_ROOT_OUT_OF_BASE = new ErrorCode(1_040_025_010, "工作目录根不可用：{}");
     ErrorCode SANDBOX_UNAVAILABLE = new ErrorCode(1_040_025_011, "沙箱不可用：{}");
     ErrorCode SANDBOX_CONFIG_RUNNER_DISABLED = new ErrorCode(1_040_025_012, "服务未开启 Runner（宿主机执行），请联系部署管理员开启 yudao.ai1.sandbox.runner-enabled");

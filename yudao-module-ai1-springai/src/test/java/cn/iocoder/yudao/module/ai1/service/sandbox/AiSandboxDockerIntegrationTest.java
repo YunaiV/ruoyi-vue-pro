@@ -58,6 +58,7 @@ import java.util.stream.Stream;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -126,7 +127,7 @@ public class AiSandboxDockerIntegrationTest extends BaseDbUnitTest {
 
     @BeforeEach
     @SuppressWarnings("unchecked")
-    public void setUp() throws IOException {
+    public void setUp() throws Exception {
         TenantContextHolder.setTenantId(TENANT_ID);
         image = System.getProperty("ai1.sandbox.docker-it.image", "alpine:3.22");
         // 工作目录根须位于 Docker 可挂载的路径（Docker Desktop 默认共享 /Users），默认放在模块 target 下
@@ -138,7 +139,9 @@ public class AiSandboxDockerIntegrationTest extends BaseDbUnitTest {
         when(transactionTemplate.execute(any())).thenAnswer(invocation ->
                 ((TransactionCallback<Object>) invocation.getArgument(0)).doInTransaction(
                         mock(org.springframework.transaction.TransactionStatus.class)));
+        // 执行锁：未持有；共享实例的技能同步锁：加锁成功
         RLock lock = mock(RLock.class);
+        when(lock.tryLock(anyLong(), any(TimeUnit.class))).thenReturn(true);
         when(redissonClient.getLock(anyString())).thenReturn(lock);
     }
 
@@ -372,6 +375,8 @@ public class AiSandboxDockerIntegrationTest extends BaseDbUnitTest {
     public void testReuseEnabled() throws Exception {
         AiSandboxConfigDO config = insertConfig(true);
         AiAgentDO agent = new AiAgentDO().setId(1L).setSandboxConfigId(config.getId());
+        // 共享实例在技能同步锁内按编号重读 Agent
+        when(agentService.getAgent(1L)).thenReturn(agent);
         AiSessionDO session1 = insertSession();
         AiSessionDO session2 = insertSession();
 

@@ -1,8 +1,10 @@
 package cn.iocoder.yudao.module.ai1.controller.admin.sandbox.vo.config;
 
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.ai1.enums.sandbox.AiSandboxBackendTypeEnum;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
@@ -35,11 +37,12 @@ public class AiSandboxConfigSaveReqVO {
     @Valid
     private BackendConfig backendConfig;
 
-    @Schema(description = "工作目录根：执行 worker 上可访问的绝对路径，必填", example = "/data/ai1-sandbox")
+    @Schema(description = "工作目录根：执行 worker 上可访问的绝对路径", requiredMode = Schema.RequiredMode.REQUIRED, example = "/data/ai1-sandbox")
+    @NotBlank(message = "工作目录根不能为空")
     @Size(max = 512, message = "工作目录根长度不能超过 512 个字符")
     private String workspaceRoot;
 
-    @Schema(description = "闲置回收时间，单位：秒；Docker 必填，默认 1200", example = "1200")
+    @Schema(description = "闲置回收时间，单位：秒；Docker 使用，为空时默认 1200", example = "1200")
     @Positive(message = "闲置回收时间必须是正整数")
     private Integer idleTimeoutSeconds;
 
@@ -53,6 +56,17 @@ public class AiSandboxConfigSaveReqVO {
     @NotNull(message = "状态不能为空")
     @InEnum(CommonStatusEnum.class)
     private Integer status;
+
+    @AssertTrue(message = "Docker 沙箱必须填写容器镜像，且不能以 - 开头、不能包含空白")
+    @JsonIgnore
+    public boolean isImageValid() {
+        // 只校验 Docker（其它后端不保存镜像）；按去掉两端空白后的值：不能以 - 开头，避免被 docker 当作参数
+        if (!AiSandboxBackendTypeEnum.isDocker(backendType)) {
+            return true;
+        }
+        String trimImage = StrUtil.trim(image);
+        return StrUtil.isNotEmpty(trimImage) && !StrUtil.startWith(trimImage, "-") && !StrUtil.containsBlank(trimImage);
+    }
 
     @Schema(description = "后端参数")
     @Data

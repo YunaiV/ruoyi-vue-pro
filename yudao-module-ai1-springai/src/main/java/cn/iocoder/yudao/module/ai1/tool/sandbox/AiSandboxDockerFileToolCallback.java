@@ -140,9 +140,21 @@ public class AiSandboxDockerFileToolCallback implements ToolCallback {
               "required": ["file_path", "old_string", "new_string"]
             }""";
 
+    /**
+     * 工具名：{@link #READ}、{@link #WRITE}、{@link #EDIT}
+     */
     private final String name;
+    /**
+     * 工具定义：名称、描述与参数结构
+     */
     private final ToolDefinition toolDefinition;
+    /**
+     * Docker 客户端：经 docker exec 在容器内执行读写脚本
+     */
     private final AiSandboxDockerClient dockerClient;
+    /**
+     * 本会话使用的容器编号
+     */
     private final String containerId;
     /**
      * 当前工作目录：相对路径按它解析，也是 Write、Edit 的写入范围
@@ -200,17 +212,26 @@ public class AiSandboxDockerFileToolCallback implements ToolCallback {
         return call(toolInput);
     }
 
+    /**
+     * 执行工具：解析参数、规范化路径后，按工具名分派到 Read、Write、Edit
+     *
+     * @param toolInput 模型传入的 JSON 参数
+     * @return 工具结果；失败时为 Error: 开头的说明，不抛出异常
+     */
     @Override
     public String call(String toolInput) {
+        // 1. 解析参数
         Map<String, Object> args = JsonUtils.parseMap(toolInput);
         if (args == null) {
             return "Error: 参数格式不正确";
         }
+        // 2. 规范化路径：相对路径按工作目录解析，范围由各工具校验
         String rawPath = MapUtil.getStr(args, "file_path");
         String path = normalizePath(rawPath, workingDirectory);
         if (path == null) {
             return StrUtil.format("Error: 路径({})不合法：不能为空，不能包含换行等控制字符", rawPath);
         }
+        // 3. 按工具名分派
         return switch (name) {
             case READ -> read(path, MapUtil.getInt(args, "offset"), MapUtil.getInt(args, "limit"));
             case WRITE -> write(path, StrUtil.nullToEmpty(MapUtil.getStr(args, "content")));
@@ -221,6 +242,14 @@ public class AiSandboxDockerFileToolCallback implements ToolCallback {
 
     // ========== Read ==========
 
+    /**
+     * Read：读取工作目录或技能快照下的 UTF-8 文本文件，按行返回 cat -n 格式
+     *
+     * @param path   规范化后的容器内路径
+     * @param offset 起始行，从 1 开始；为空时从第 1 行
+     * @param limit  最多读取的行数；为空时为 {@link #DEFAULT_LINE_LIMIT}
+     * @return 带行号的内容，或 Error: 开头的说明
+     */
     private String read(String path, Integer offset, Integer limit) {
         // 1. 先按规范化后的路径校验范围
         if (readRoots.stream().noneMatch(root -> isUnder(path, root))) {
@@ -239,11 +268,21 @@ public class AiSandboxDockerFileToolCallback implements ToolCallback {
         return formatLines(path, text, offset, limit, result.truncated);
     }
 
+    /**
+     * 在容器内执行 {@link #READ_SCRIPT} 读取文件的原始字节：多读 1 字节，用于判断是否超出上限
+     *
+     * @param path     规范化后的容器内路径
+     * @param roots    允许的目录：解析符号链接后须位于其中之一
+     * @param maxBytes 最多保留的字节数
+     * @return 读取结果；失败时 error 为 Error: 开头的说明
+     */
     private ReadResult readBytes(String path, List<String> roots, int maxBytes) {
+        // 1. 容器内执行读取脚本：路径、上限、允许的目录都作为位置参数传入
         List<String> command = new ArrayList<>(Arrays.asList("/bin/sh", "-c", READ_SCRIPT, "read", path, String.valueOf(maxBytes + 1)));
         command.addAll(roots);
         AiSandboxDockerClient.ExecBytesResult result = dockerClient.exec(containerId, workingDirectory, command, null,
                 maxBytes + 1, TIMEOUT_MILLIS);
+        // 2. 按退出码转换为错误说明，与 READ_SCRIPT 的 exit 对应
         if (result.isTimedOut()) {
             return ReadResult.error("Error: 读取超时或被中断：" + result.getStderr());
         }
@@ -259,12 +298,24 @@ public class AiSandboxDockerFileToolCallback implements ToolCallback {
             default:
                 return ReadResult.error(execError(result));
         }
+        // 3. 超出上限时截断到 maxBytes
         byte[] bytes = result.getStdout();
         boolean truncated = bytes.length > maxBytes;
         return new ReadResult(truncated ? Arrays.copyOf(bytes, maxBytes) : bytes, truncated, null);
     }
 
+    /**
+     * 按行截取文本，输出 cat -n 格式（行号右对齐 6 位 + 制表符）；过长的行截断，未显示完或读取被截断时追加提示
+     *
+     * @param path      路径：用于提示
+     * @param text      文件文本
+     * @param offset    起始行，从 1 开始；为空时从第 1 行
+     * @param limit     最多返回的行数；为空时为 {@link #DEFAULT_LINE_LIMIT}
+     * @param truncated 文件是否超出读取上限、只读到了开头部分
+     * @return 带行号的内容，或 Error: 开头的说明
+     */
     static String formatLines(String path, String text, Integer offset, Integer limit, boolean truncated) {
+        // 1. 拆分行：末尾换行不算作一个空行
         List<String> lines = new ArrayList<>(Arrays.asList(text.split("\n", -1)));
         if (!lines.isEmpty() && lines.get(lines.size() - 1).isEmpty()) {
             lines.remove(lines.size() - 1);
@@ -272,12 +323,14 @@ public class AiSandboxDockerFileToolCallback implements ToolCallback {
         if (lines.isEmpty()) {
             return StrUtil.format("（文件为空：{}）", path);
         }
+        // 2. 计算范围：offset、limit 至少为 1
         int start = Math.max(1, offset != null ? offset : 1);
         int count = Math.max(1, limit != null ? limit : DEFAULT_LINE_LIMIT);
         if (start > lines.size()) {
             return StrUtil.format("Error: offset({})超出范围，文件{}共 {} 行", start, truncated ? "已读取的部分" : "", lines.size());
         }
         int end = Math.min(lines.size(), start - 1 + count);
+        // 3. 输出行号与内容，去掉 Windows 换行的 \r
         StringBuilder builder = new StringBuilder();
         for (int i = start; i <= end; i++) {
             String line = StrUtil.removeSuffix(lines.get(i - 1), "\r");
@@ -286,6 +339,7 @@ public class AiSandboxDockerFileToolCallback implements ToolCallback {
             }
             builder.append(String.format("%6d\t%s", i, line)).append('\n');
         }
+        // 4. 提示：还有未显示的行、文件只读取了开头部分
         if (end < lines.size()) {
             builder.append(StrUtil.format("\n[已显示第 {}-{} 行，{}共 {} 行；用 offset、limit 继续读取]", start, end,
                     truncated ? "已读取的部分" : "文件", lines.size()));
@@ -299,6 +353,13 @@ public class AiSandboxDockerFileToolCallback implements ToolCallback {
 
     // ========== Write、Edit ==========
 
+    /**
+     * Write：把 UTF-8 文本整体写入工作目录下的文件，不存在时创建（含上级目录）
+     *
+     * @param path    规范化后的容器内路径
+     * @param content 写入的内容
+     * @return 写入结果，或 Error: 开头的说明
+     */
     private String write(String path, String content) {
         // 1. 校验范围与大小
         String error = validateWritePath(path);
@@ -314,6 +375,15 @@ public class AiSandboxDockerFileToolCallback implements ToolCallback {
         return error != null ? error : StrUtil.format("已写入 {}（{} 字节）", path, bytes.length);
     }
 
+    /**
+     * Edit：在工作目录下的 UTF-8 文本文件中精确替换，读出全文替换后整体写回
+     *
+     * @param path       规范化后的容器内路径
+     * @param oldString  要替换的原文
+     * @param newString  替换后的内容
+     * @param replaceAll 是否替换全部匹配；为 false 时原文须只出现一次
+     * @return 编辑结果，或 Error: 开头的说明
+     */
     private String edit(String path, String oldString, String newString, boolean replaceAll) {
         // 1. 校验参数与范围
         if (StrUtil.isEmpty(oldString) || newString == null) {
@@ -357,6 +427,12 @@ public class AiSandboxDockerFileToolCallback implements ToolCallback {
         return error != null ? error : StrUtil.format("已编辑 {}：替换 {} 处", path, replaceAll ? count : 1);
     }
 
+    /**
+     * 校验写入范围（按规范化后的路径）：须位于工作目录之下，不能是工作目录本身；真实路径由 {@link #WRITE_SCRIPT} 在容器内复核
+     *
+     * @param path 规范化后的容器内路径
+     * @return 错误说明；通过时为 null
+     */
     private String validateWritePath(String path) {
         if (!isUnder(path, workingDirectory) || path.equals(workingDirectory)) {
             return StrUtil.format("Error: 只能写入本会话工作目录（{}）下的文件，技能目录只读：{}", workingDirectory, path);
@@ -364,9 +440,18 @@ public class AiSandboxDockerFileToolCallback implements ToolCallback {
         return null;
     }
 
+    /**
+     * 在容器内执行 {@link #WRITE_SCRIPT} 写入文件：内容只经标准输入传入
+     *
+     * @param path  规范化后的容器内路径
+     * @param bytes 写入的内容
+     * @return 错误说明；成功时为 null
+     */
     private String writeBytes(String path, byte[] bytes) {
+        // 1. 容器内执行写入脚本：路径、允许的目录作为位置参数，内容经标准输入
         AiSandboxDockerClient.ExecBytesResult result = dockerClient.exec(containerId, workingDirectory,
                 Arrays.asList("/bin/sh", "-c", WRITE_SCRIPT, "write", path, workingDirectory), bytes, 0, TIMEOUT_MILLIS);
+        // 2. 按退出码转换为错误说明，与 WRITE_SCRIPT 的 exit 对应；超时或被中断时结果不明
         if (result.isTimedOut()) {
             return "Error: 写入超时或被中断，文件可能未更新：" + result.getStderr();
         }
@@ -382,6 +467,9 @@ public class AiSandboxDockerFileToolCallback implements ToolCallback {
 
     // ========== 公共 ==========
 
+    /**
+     * 未单独处理的退出码：126、127 为容器内缺少命令，其它附带标准错误
+     */
     private static String execError(AiSandboxDockerClient.ExecBytesResult result) {
         if (result.getExitCode() == 126 || result.getExitCode() == 127) {
             return "Error: 容器内缺少 /bin/sh、realpath、head 或 mktemp 等命令，请更换沙箱镜像";
@@ -413,6 +501,9 @@ public class AiSandboxDockerFileToolCallback implements ToolCallback {
         return "/" + String.join("/", parts);
     }
 
+    /**
+     * 规范化后的路径是否为 root 本身或位于其下：按 / 边界判断，/workspace/12 不算在 /workspace/1 之下
+     */
     static boolean isUnder(String path, String root) {
         return path.equals(root) || path.startsWith(root + "/");
     }
@@ -441,6 +532,13 @@ public class AiSandboxDockerFileToolCallback implements ToolCallback {
         return null;
     }
 
+    /**
+     * 读取结果
+     *
+     * @param bytes     读到的字节，最多为调用方指定的上限；失败时为 null
+     * @param truncated 文件是否超出上限而被截断
+     * @param error     错误说明；成功时为 null
+     */
     private record ReadResult(byte[] bytes, boolean truncated, String error) {
 
         static ReadResult error(String error) {

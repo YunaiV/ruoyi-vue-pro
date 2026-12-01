@@ -34,6 +34,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.AdditionalAnswers;
+import org.mockito.stubbing.Answer;
 import org.redisson.api.RLock;
 import org.springaicommunity.agent.common.exec.ExecHandle;
 import org.redisson.api.RedissonClient;
@@ -48,12 +50,16 @@ import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SANDBOX_UNAVAILABLE;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -106,6 +112,7 @@ public class AiSandboxInstanceServiceImplTest extends BaseDbUnitTest {
     Path tempDir;
 
     private Path root;
+    private RLock lock;
 
     @BeforeEach
     @SuppressWarnings("unchecked")
@@ -126,8 +133,9 @@ public class AiSandboxInstanceServiceImplTest extends BaseDbUnitTest {
         when(dockerClient.createContainer(any())).thenReturn("cid-1", "cid-2", "cid-3");
         when(dockerClient.isContainerRunning(anyString())).thenReturn(true);
         when(dockerClient.isSkillsMounted(anyString())).thenReturn(true);
-        // 执行锁：默认未持有
-        RLock lock = mock(RLock.class);
+        // 执行锁：默认未持有；共享实例的技能同步锁：默认加锁成功
+        lock = mock(RLock.class);
+        when(lock.tryLock(anyLong(), any(TimeUnit.class))).thenReturn(true);
         when(redissonClient.getLock(anyString())).thenReturn(lock);
     }
 
@@ -545,6 +553,248 @@ public class AiSandboxInstanceServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testClean_sharedSkipWhenUnboundSessionExecuting() {
+        AiSandboxConfigDO config = insertConfig(Collections.singletonList(USER_ID), true);
+        AiSessionDO session1 = insertSession(null);
+        AiSandboxRuntimeBO runtime = sandboxInstanceService.ensureSandboxInitialized(session1, buildAgent(config));
+        // mock：同一用户、同一 Agent 的新会话正在执行，尚未关联实例（可能已查到本实例、即将复用）
+        AiSessionDO session2 = insertSession(null);
+        AiSessionMessageDO message = insertMessage(session2.getId(), AiSessionMessageStatusEnum.GENERATING.getStatus());
+        sessionMapper.deleteById(session1.getId());
+        clearInvocations(dockerClient);
+
+        // 调用：跳过，容器与实例目录保留，下次重试
+        assertEquals(0, sandboxInstanceService.cleanDeletedSessionSandboxWorkspaces());
+        verify(dockerClient, never()).removeContainer(anyString());
+        assertTrue(Files.isDirectory(runtime.getWorkspacePath()));
+        // 调用：新会话执行结束后，清理
+        sessionMessageMapper.deleteById(message.getId());
+        assertEquals(1, sandboxInstanceService.cleanDeletedSessionSandboxWorkspaces());
+        verify(dockerClient).removeContainer("cid-1");
+        assertFalse(Files.exists(runtime.getWorkspacePath()));
+    }
+
+    @Test
+    public void testClean_sharedBindBetweenActivityChecks() {
+        AiSandboxConfigDO config = insertConfig(Collections.singletonList(USER_ID), true);
+        AiSessionDO session1 = insertSession(null);
+        AiSandboxRuntimeBO runtime = sandboxInstanceService.ensureSandboxInitialized(session1, buildAgent(config));
+        // mock：会话 2 在会话 1 删除前已开始执行、尚未关联实例（已查到本实例作候选）
+        AiSessionDO session2 = insertSession(null);
+        AiSessionMessageDO message = insertMessage(session2.getId(), AiSessionMessageStatusEnum.GENERATING.getStatus());
+        sessionMapper.deleteById(session1.getId());
+        clearInvocations(dockerClient);
+
+        // 调用：清理的第一项活动查询返回后，会话 2 才完成复用关联：仍跳过，会话 1 的子目录、容器、实例目录保留
+        //（先查已关联时，第一项看不到它，第二项查未关联时它已关联，也看不到，会删除会话 1 的子目录并返回清理完成）
+        assertEquals(0, cleanWithBindingHook(1, () -> sessionMapper.updateSandboxByIdAndSandboxInstanceIdIsNull(
+                session2.getId(), config.getId(), runtime.getInstanceId())));
+        assertTrue(Files.isDirectory(runtime.getSessionWorkspacePath()));
+        verify(dockerClient, never()).removeContainer(anyString());
+        assertEquals(runtime.getInstanceId(), sessionMapper.selectById(session2.getId()).getSandboxInstanceId());
+        // 调用：会话 2 执行结束后，只清会话 1 的子目录；实例仍被会话 2 引用，容器与实例目录保留
+        sessionMessageMapper.deleteById(message.getId());
+        assertEquals(1, sandboxInstanceService.cleanDeletedSessionSandboxWorkspaces());
+        assertFalse(Files.exists(runtime.getSessionWorkspacePath()));
+        assertTrue(Files.isDirectory(runtime.getWorkspacePath()));
+        verify(dockerClient, never()).removeContainer(anyString());
+    }
+
+    @Test
+    public void testClean_sharedBindAfterActivityChecks() {
+        AiSandboxConfigDO config = insertConfig(Collections.singletonList(USER_ID), true);
+        AiSessionDO session1 = insertSession(null);
+        AiSandboxRuntimeBO runtime = sandboxInstanceService.ensureSandboxInitialized(session1, buildAgent(config));
+        AiSessionDO session2 = insertSession(null);
+        sessionMapper.deleteById(session1.getId());
+        clearInvocations(dockerClient);
+
+        // 调用：两项活动查询都返回后，会话 2 才开始执行并完成复用关联：最后的引用回查看到它，容器与实例目录保留
+        assertEquals(1, cleanWithBindingHook(2, () -> {
+            insertMessage(session2.getId(), AiSessionMessageStatusEnum.GENERATING.getStatus());
+            sessionMapper.updateSandboxByIdAndSandboxInstanceIdIsNull(session2.getId(), config.getId(), runtime.getInstanceId());
+        }));
+        verify(dockerClient, never()).removeContainer(anyString());
+        assertTrue(Files.isDirectory(runtime.getWorkspacePath()));
+        AiSandboxInstanceDO instance = sandboxInstanceMapper.selectById(runtime.getInstanceId());
+        assertEquals(AiSandboxInstanceStatusEnum.ACTIVE.getStatus(), instance.getStatus());
+        assertEquals(runtime.getWorkspacePath().toString(), instance.getWorkspacePath());
+    }
+
+    @Test
+    public void testEnsure_sharedActiveSiblingRevokedSnapshot() {
+        AiSandboxConfigDO config = insertConfig(Collections.singletonList(USER_ID), true);
+        AiSessionDO session1 = insertSession(null);
+        AiSessionDO session2 = insertSession(null);
+        AiAgentDO agent = buildSkillAgent(config);
+        mockSkill("echo v1");
+        AiSandboxRuntimeBO runtime1 = sandboxInstanceService.ensureSandboxInitialized(session1, agent);
+        // 调用：会话 1 正在执行、快照与本轮相同：会话 2 正常使用，兄弟会话的快照保留
+        AiSessionMessageDO message1 = insertMessage(session1.getId(), AiSessionMessageStatusEnum.GENERATING.getStatus());
+        AiSandboxRuntimeBO runtime2 = sandboxInstanceService.ensureSandboxInitialized(session2, agent);
+        Path snapshot1 = runtime1.getSkillSnapshot().getHostPath();
+        Path snapshot2 = runtime2.getSkillSnapshot().getHostPath();
+        assertEquals(runtime1.getInstanceId(), runtime2.getInstanceId());
+        assertTrue(Files.exists(snapshot1));
+        sessionMessageMapper.deleteById(message1.getId());
+
+        // 调用：撤权后会话 1 执行；会话 2 正在执行、仍持有撤权前的快照：本轮不可用（不挂沙箱工具），不移除会话 2 的快照
+        when(skillService.getUsableSkillList(any(), eq(USER_ID))).thenReturn(Collections.emptyList());
+        AiSessionMessageDO message2 = insertMessage(session2.getId(), AiSessionMessageStatusEnum.GENERATING.getStatus());
+        ServiceException ex = assertSandboxUnavailable(() -> sandboxInstanceService.ensureSandboxInitialized(
+                sessionMapper.selectById(session1.getId()), agent));
+        assertTrue(ex.getMessage().contains("仍在使用旧的技能快照"), ex.getMessage());
+        assertTrue(Files.exists(snapshot2));
+        assertFalse(Files.exists(snapshot1));
+        // 调用：会话 2 执行结束后，会话 1 再次执行：会话 2 的旧快照移除，本轮可用
+        sessionMessageMapper.deleteById(message2.getId());
+        assertNull(sandboxInstanceService.ensureSandboxInitialized(sessionMapper.selectById(session1.getId()), agent).getSkillSnapshot());
+        assertFalse(Files.exists(snapshot2));
+    }
+
+    @Test
+    public void testEnsure_sharedSiblingTempSnapshot() throws Exception {
+        AiSandboxConfigDO config = insertConfig(Collections.singletonList(USER_ID), true);
+        AiSessionDO session1 = insertSession(null);
+        AiSessionDO session2 = insertSession(null);
+        AiAgentDO agent = buildSkillAgent(config);
+        mockSkill("echo v1");
+        sandboxInstanceService.ensureSandboxInitialized(session1, agent);
+        AiSandboxRuntimeBO runtime2 = sandboxInstanceService.ensureSandboxInitialized(session2, agent);
+        // mock：会话 2 残留未完成的临时快照（同步中断），以及技能目录下的非目录项
+        Path skillsDirectory = AiSandboxWorkspaceUtils.getSkillsDirectory(runtime2.getWorkspacePath(), true);
+        Path temp = Files.createDirectories(skillsDirectory.resolve(session2.getId() + "/.tmp-1/demo")).getParent();
+        Files.writeString(temp.resolve("demo/SKILL.md"), "旧内容", StandardCharsets.UTF_8);
+        Path strayFile = Files.writeString(skillsDirectory.resolve("stray.txt"), "旧内容", StandardCharsets.UTF_8);
+
+        // 调用：会话 2 正在执行：本轮不可用，临时快照保留
+        AiSessionMessageDO message = insertMessage(session2.getId(), AiSessionMessageStatusEnum.GENERATING.getStatus());
+        ServiceException ex = assertSandboxUnavailable(() -> sandboxInstanceService.ensureSandboxInitialized(
+                sessionMapper.selectById(session1.getId()), agent));
+        assertTrue(ex.getMessage().contains("仍在使用旧的技能快照"), ex.getMessage());
+        assertTrue(Files.exists(temp));
+        // 调用：会话 2 执行结束后：残留移除，本轮可用；会话 2 与本轮指纹相同的快照保留
+        sessionMessageMapper.deleteById(message.getId());
+        assertNotNull(sandboxInstanceService.ensureSandboxInitialized(sessionMapper.selectById(session1.getId()), agent).getSkillSnapshot());
+        assertFalse(Files.exists(temp));
+        assertFalse(Files.exists(strayFile));
+        assertTrue(Files.exists(runtime2.getSkillSnapshot().getHostPath()));
+    }
+
+    @Test
+    public void testEnsure_sharedSiblingSnapshotNotRemovable() throws Exception {
+        assumeTrue(FileSystems.getDefault().supportedFileAttributeViews().contains("posix"));
+        AiSandboxConfigDO config = insertConfig(Collections.singletonList(USER_ID), true);
+        AiSessionDO session1 = insertSession(null);
+        AiSessionDO session2 = insertSession(null);
+        AiAgentDO agent = buildSkillAgent(config);
+        mockSkill("echo v1");
+        sandboxInstanceService.ensureSandboxInitialized(session1, agent);
+        Path snapshot2 = sandboxInstanceService.ensureSandboxInitialized(session2, agent).getSkillSnapshot().getHostPath();
+        // mock：技能修改，会话 2 的快照过期；会话 2 的目录不可写，旧快照无法移除
+        mockSkill("echo v2");
+        Path sessionDirectory2 = snapshot2.getParent();
+        Files.setPosixFilePermissions(sessionDirectory2, PosixFilePermissions.fromString("r-xr-xr-x"));
+        try {
+            // 调用：本轮不可用，不以日志代替
+            ServiceException ex = assertSandboxUnavailable(() -> sandboxInstanceService.ensureSandboxInitialized(
+                    sessionMapper.selectById(session1.getId()), agent));
+            assertTrue(ex.getMessage().contains("无法移除"), ex.getMessage());
+            assertTrue(Files.exists(snapshot2));
+            // 断言：本会话本轮刚写入的新快照不保留
+            assertFalse(Files.exists(sessionDirectory2.resolveSibling(String.valueOf(session1.getId()))));
+        } finally {
+            Files.setPosixFilePermissions(sessionDirectory2, PosixFilePermissions.fromString("rwx------"));
+        }
+        // 调用：恢复后再次执行，旧快照移除，本轮可用
+        assertNotNull(sandboxInstanceService.ensureSandboxInitialized(sessionMapper.selectById(session1.getId()), agent).getSkillSnapshot());
+        assertFalse(Files.exists(snapshot2));
+    }
+
+    @Test
+    public void testEnsure_sharedSkillSyncFailed() {
+        AiSandboxConfigDO config = insertConfig(Collections.singletonList(USER_ID), true);
+        AiSessionDO session = insertSession(null);
+        AiAgentDO agent = buildSkillAgent(config);
+        mockSkill("echo v1");
+        Path oldSnapshot = sandboxInstanceService.ensureSandboxInitialized(session, agent).getSkillSnapshot().getHostPath();
+        // mock：读取技能失败
+        when(skillFileService.getSkillFileListBySkillId(1L)).thenThrow(new IllegalStateException("db error"));
+
+        // 调用：共享实例不降级为「本轮不提供技能」，本轮整体不可用；旧快照移除
+        ServiceException ex = assertSandboxUnavailable(() -> sandboxInstanceService.ensureSandboxInitialized(
+                sessionMapper.selectById(session.getId()), agent));
+        assertTrue(ex.getMessage().contains("技能同步失败"), ex.getMessage());
+        assertFalse(Files.exists(oldSnapshot));
+    }
+
+    @Test
+    public void testEnsure_sharedSkillSyncLock() throws Exception {
+        AiSandboxConfigDO config = insertConfig(Collections.singletonList(USER_ID), true);
+        AiSessionDO session = insertSession(null);
+        AiAgentDO agent = buildSkillAgent(config);
+        mockSkill("echo v1");
+
+        // 调用：按实例加锁同步，完成后释放
+        AiSandboxRuntimeBO runtime = sandboxInstanceService.ensureSandboxInitialized(session, agent);
+        verify(redissonClient).getLock("ai1:sandbox:skill-sync-lock:" + runtime.getInstanceId());
+        verify(lock).unlock();
+        // 调用：其它会话的同步长时间未完成、等待超时：本轮不可用，不读取授权、不写入快照
+        when(lock.tryLock(anyLong(), any(TimeUnit.class))).thenReturn(false);
+        clearInvocations(skillService);
+        ServiceException ex = assertSandboxUnavailable(() -> sandboxInstanceService.ensureSandboxInitialized(
+                sessionMapper.selectById(session.getId()), agent));
+        assertTrue(ex.getMessage().contains("正在同步技能"), ex.getMessage());
+        verify(skillService, never()).getUsableSkillList(any(), any());
+    }
+
+    @Test
+    public void testEnsure_independentSkillSyncWithoutLock() {
+        AiSandboxConfigDO config = insertConfig(Collections.singletonList(USER_ID));
+        AiSessionDO session = insertSession(null);
+        mockSkill("echo v1");
+
+        // 调用：非共享实例不加同步锁
+        sandboxInstanceService.ensureSandboxInitialized(session, buildSkillAgent(config));
+        verify(redissonClient, never()).getLock(startsWith("ai1:sandbox:skill-sync-lock:"));
+    }
+
+    @Test
+    public void testEnsure_sharedSkillSyncRereadsAgent() {
+        AiSandboxConfigDO config = insertConfig(Collections.singletonList(USER_ID), true);
+        AiSessionDO session = insertSession(null);
+        AiAgentDO staleAgent = buildSkillAgent(config);
+        mockSkill("echo v1");
+        Path oldSnapshot = sandboxInstanceService.ensureSandboxInitialized(session, staleAgent).getSkillSnapshot().getHostPath();
+
+        // 调用：调用方仍持有解绑前的 Agent，库中已解绑技能：锁内按最新绑定同步，不重新发布，旧快照移除
+        when(agentService.getAgent(1L)).thenReturn(new AiAgentDO().setId(1L).setSandboxConfigId(config.getId()));
+        assertNull(sandboxInstanceService.ensureSandboxInitialized(sessionMapper.selectById(session.getId()), staleAgent).getSkillSnapshot());
+        assertFalse(Files.exists(oldSnapshot));
+        // 调用：Agent 已删除：本轮不可用
+        when(agentService.getAgent(1L)).thenReturn(null);
+        ServiceException ex = assertSandboxUnavailable(() -> sandboxInstanceService.ensureSandboxInitialized(
+                sessionMapper.selectById(session.getId()), staleAgent));
+        assertTrue(ex.getMessage().contains("Agent 不存在"), ex.getMessage());
+    }
+
+    @Test
+    public void testUpdateSandboxActiveTime() {
+        AiSandboxConfigDO config = insertConfig(Collections.singletonList(USER_ID));
+        AiSandboxRuntimeBO runtime = sandboxInstanceService.ensureSandboxInitialized(insertSession(null), buildAgent(config));
+        LocalDateTime old = LocalDateTime.now().minusHours(1).withNano(0);
+        sandboxInstanceMapper.updateById(new AiSandboxInstanceDO().setId(runtime.getInstanceId()).setLastActiveTime(old));
+
+        // 调用：按实例与容器编号刷新
+        sandboxInstanceService.updateSandboxActiveTime(runtime);
+        assertTrue(sandboxInstanceMapper.selectById(runtime.getInstanceId()).getLastActiveTime().isAfter(old));
+        // 调用：容器已更换时不刷新
+        sandboxInstanceMapper.updateById(new AiSandboxInstanceDO().setId(runtime.getInstanceId()).setContainerId("cid-x").setLastActiveTime(old));
+        sandboxInstanceService.updateSandboxActiveTime(runtime);
+        assertEquals(old, sandboxInstanceMapper.selectById(runtime.getInstanceId()).getLastActiveTime());
+    }
+
+    @Test
     public void testClean_deletedSessionSkills() {
         AiSandboxConfigDO config = insertConfig(Collections.singletonList(USER_ID));
         AiSessionDO session = insertSession(null);
@@ -604,6 +854,36 @@ public class AiSandboxInstanceServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testEnsure_runnerDirectoryRetry() throws Exception {
+        ReflectionTestUtils.setField(sandboxConfigService, "runnerEnabled", true);
+        AiSandboxConfigDO config = insertRunnerConfig();
+        AiSessionDO session = insertSession(null);
+        // mock：租户目录位置被普通文件占用，实例目录创建失败
+        Path tenantDirectory = root.resolve(String.valueOf(TENANT_ID));
+        Files.writeString(tenantDirectory, "blocked", StandardCharsets.UTF_8);
+
+        // 调用：首次执行时会话已关联实例，但目录创建失败；实例保持「初始化」
+        assertSandboxUnavailable(() -> sandboxInstanceService.ensureSandboxInitialized(session, buildAgent(config)));
+        AiSessionDO bound = sessionMapper.selectById(session.getId());
+        AiSandboxInstanceDO instance = sandboxInstanceMapper.selectById(bound.getSandboxInstanceId());
+        assertEquals(AiSandboxInstanceStatusEnum.INITIALIZING.getStatus(), instance.getStatus());
+        assertFalse(Files.isDirectory(Paths.get(instance.getWorkspacePath())));
+        // 调用：长时间停留在「初始化」也不被回收 Job 置为已回收，保留给下一次执行补建
+        sandboxInstanceMapper.updateById(new AiSandboxInstanceDO().setId(instance.getId())
+                .setLastActiveTime(LocalDateTime.now().minusDays(1)));
+        assertEquals(0, sandboxInstanceService.recycleIdleSandboxInstances());
+        assertEquals(AiSandboxInstanceStatusEnum.INITIALIZING.getStatus(), sandboxInstanceMapper.selectById(instance.getId()).getStatus());
+
+        // 调用：恢复后再次执行，已关联的实例补建目录，转为「使用中」
+        Files.delete(tenantDirectory);
+        AiSandboxRuntimeBO runtime = sandboxInstanceService.ensureSandboxInitialized(bound, buildAgent(config));
+        assertEquals(instance.getId(), runtime.getInstanceId());
+        assertTrue(Files.isDirectory(runtime.getWorkspacePath()));
+        assertEquals(AiSandboxInstanceStatusEnum.ACTIVE.getStatus(), sandboxInstanceMapper.selectById(instance.getId()).getStatus());
+        verifyNoInteractions(dockerClient);
+    }
+
+    @Test
     public void testEnsure_runnerDisabled() {
         AiSandboxConfigDO config = insertRunnerConfig();
         AiSessionDO session = insertSession(null);
@@ -650,9 +930,11 @@ public class AiSandboxInstanceServiceImplTest extends BaseDbUnitTest {
         // 调用：其它用户、其它 Agent 的会话不复用
         AiSandboxRuntimeBO otherUser = sandboxInstanceService.ensureSandboxInitialized(
                 insertSession(null).setUserId(OTHER_USER_ID), buildAgent(config));
+        AiAgentDO otherAgentDO = new AiAgentDO().setId(2L).setSandboxConfigId(config.getId());
+        when(agentService.getAgent(otherAgentDO.getId())).thenReturn(otherAgentDO);
         AiSessionDO otherAgentSession = insertSession(null, 2L);
         AiSandboxRuntimeBO otherAgent = sandboxInstanceService.ensureSandboxInitialized(
-                otherAgentSession, buildAgent(config).setId(2L));
+                otherAgentSession, otherAgentDO);
         assertNotEquals(runtime1.getInstanceId(), otherUser.getInstanceId());
         assertNotEquals(runtime1.getInstanceId(), otherAgent.getInstanceId());
         assertNotEquals(otherUser.getInstanceId(), otherAgent.getInstanceId());
@@ -1166,11 +1448,16 @@ public class AiSandboxInstanceServiceImplTest extends BaseDbUnitTest {
         return message;
     }
 
-    private static AiAgentDO buildAgent(AiSandboxConfigDO config) {
-        return new AiAgentDO().setId(1L).setSandboxConfigId(config.getId());
+    /**
+     * 构建 Agent，并作为库中的当前 Agent：共享实例在同步锁内按编号重读
+     */
+    private AiAgentDO buildAgent(AiSandboxConfigDO config) {
+        AiAgentDO agent = new AiAgentDO().setId(1L).setSandboxConfigId(config.getId());
+        when(agentService.getAgent(1L)).thenReturn(agent);
+        return agent;
     }
 
-    private static AiAgentDO buildSkillAgent(AiSandboxConfigDO config) {
+    private AiAgentDO buildSkillAgent(AiSandboxConfigDO config) {
         return buildAgent(config).setSkillEnabled(true).setSkillIds(List.of(1L));
     }
 
@@ -1195,6 +1482,30 @@ public class AiSandboxInstanceServiceImplTest extends BaseDbUnitTest {
 
     private static AiSkillFileDO buildSkillFile(Long id, Long parentId, String name, AiSkillFileTypeEnum type, String content) {
         return new AiSkillFileDO().setId(id).setSkillId(1L).setParentId(parentId).setName(name).setType(type.getType()).setContent(content);
+    }
+
+    /**
+     * 清理已删除会话：会话关联的查询（未关联的活动查询、已关联的活动查询、引用回查，按调用依次计数）第 triggerAt 次返回后执行 action，
+     * 模拟两次查询之间并发完成的复用关联
+     */
+    private int cleanWithBindingHook(int triggerAt, Runnable action) {
+        AtomicInteger count = new AtomicInteger();
+        Answer<Object> answer = invocation -> {
+            Object result = invocation.getMethod().invoke(sessionMapper, invocation.getArguments());
+            if (count.incrementAndGet() == triggerAt) {
+                action.run();
+            }
+            return result;
+        };
+        AiSessionMapper hookMapper = mock(AiSessionMapper.class, AdditionalAnswers.delegatesTo(sessionMapper));
+        doAnswer(answer).when(hookMapper).selectListByUserIdAndAgentIdAndSandboxInstanceIdIsNull(any(), any());
+        doAnswer(answer).when(hookMapper).selectListBySandboxInstanceIdsIgnoreDeleted(any());
+        ReflectionTestUtils.setField(sandboxInstanceService, "sessionMapper", hookMapper);
+        try {
+            return sandboxInstanceService.cleanDeletedSessionSandboxWorkspaces();
+        } finally {
+            ReflectionTestUtils.setField(sandboxInstanceService, "sessionMapper", sessionMapper);
+        }
     }
 
     /**
