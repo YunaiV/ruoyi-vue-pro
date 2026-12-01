@@ -75,5 +75,11 @@ public interface PermissionConstants {
      * 对应 [报表管理 -> AJ 报表 -> Word 报表 -> 分享] 按钮
      */
     String AJ_WORD_SHARE = "report:aj:word:share";
+    /**
+     * AJ PDF 分享权限：创建 PDF 报表的分享
+     *
+     * 对应 [报表管理 -> AJ 报表 -> PDF 报表 -> 分享] 按钮
+     */
+    String AJ_PDF_SHARE = "report:aj:pdf:share";
 
 }

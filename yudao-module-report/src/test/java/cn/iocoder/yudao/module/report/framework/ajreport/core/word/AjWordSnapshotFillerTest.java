@@ -170,6 +170,9 @@ public class AjWordSnapshotFillerTest {
 
     // ========== 工具 ==========
 
+    /**
+     * 把正文里第一次出现的 text 换成 replacement（找不到时断言失败）
+     */
     private static void replaceText(AjWordDocBody body, String text, String replacement) {
         int index = body.text().indexOf(text);
         assertTrue(index >= 0, text);
@@ -188,6 +191,9 @@ public class AjWordSnapshotFillerTest {
         return snapshot;
     }
 
+    /**
+     * 位置 index 上的文字样式（ts），没有样式时为空对象
+     */
     private static JSONObject styleAt(JSONObject body, int index) {
         for (Object item : body.getJSONArray("textRuns")) {
             JSONObject run = (JSONObject) item;

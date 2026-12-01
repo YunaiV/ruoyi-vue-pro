@@ -569,6 +569,9 @@ public class AjWordPdfWriterTest {
 
     // ========== 工具 ==========
 
+    /**
+     * 第 page 页（从 1 开始）抽出的文字，验证文字是真实文本
+     */
     private static String text(PDDocument document, int page) throws IOException {
         PDFTextStripper stripper = new PDFTextStripper();
         stripper.setStartPage(page);
@@ -576,6 +579,9 @@ public class AjWordPdfWriterTest {
         return stripper.getText(document);
     }
 
+    /**
+     * 第 page 页每个字符的位置信息，按绘制顺序
+     */
     private static List<TextPosition> positions(PDDocument document, int page) throws IOException {
         List<TextPosition> result = new ArrayList<>();
         PDFTextStripper stripper = new PDFTextStripper() {
@@ -682,6 +688,9 @@ public class AjWordPdfWriterTest {
         return ((COSNumber) operands.get(index)).floatValue();
     }
 
+    /**
+     * 取 x 位置上的竖线（两端 x 相同、y 不同的线段）
+     */
     private static List<float[]> verticalAt(List<float[]> strokes, float x) {
         List<float[]> result = new ArrayList<>();
         for (float[] stroke : strokes) {
@@ -696,6 +705,9 @@ public class AjWordPdfWriterTest {
         return Math.abs(a - b) < 0.01f;
     }
 
+    /**
+     * 表格列宽（tableColumns），单位磅
+     */
     private static JSONArray columns(int... widths) {
         JSONArray columns = new JSONArray();
         for (int width : widths) {
@@ -711,6 +723,9 @@ public class AjWordPdfWriterTest {
         return row.fluentPut("trHeight", new JSONObject().fluentPut("val", new JSONObject().fluentPut("v", height)).fluentPut("hRule", 2));
     }
 
+    /**
+     * 图片定义（drawings 的一项）：来源为 data URI 或地址，docTransform.size 为宽高
+     */
     private static JSONObject drawing(String source, int width, int height) {
         return new JSONObject().fluentPut("source", source)
                 .fluentPut("docTransform", new JSONObject().fluentPut("size", new JSONObject().fluentPut("width", width).fluentPut("height", height)));
@@ -736,10 +751,16 @@ public class AjWordPdfWriterTest {
         return new JSONObject().fluentPut("tableCells", new JSONArray().fluentAddAll(Arrays.asList(cells)));
     }
 
+    /**
+     * 单元格定义：跨行数、跨列数（被合并覆盖的格为 0）
+     */
     private static JSONObject cell(int rowSpan, int columnSpan) {
         return new JSONObject().fluentPut("rowSpan", rowSpan).fluentPut("columnSpan", columnSpan);
     }
 
+    /**
+     * 只有一个段落的页眉或页脚 body
+     */
     private static JSONObject story(String text) {
         return new JSONObject().fluentPut("body", new JSONObject().fluentPut("dataStream", text + "\r\n")
                 .fluentPut("paragraphs", new JSONArray().fluentAdd(new JSONObject().fluentPut("startIndex", text.length()))));

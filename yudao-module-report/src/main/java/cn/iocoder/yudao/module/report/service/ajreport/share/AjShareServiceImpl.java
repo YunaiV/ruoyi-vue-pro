@@ -35,13 +35,14 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.*;
 import static cn.iocoder.yudao.module.report.enums.LogRecordConstants.*;
 import static cn.iocoder.yudao.module.report.enums.PermissionConstants.AJ_DASHBOARD_SHARE;
 import static cn.iocoder.yudao.module.report.enums.PermissionConstants.AJ_EXCEL_SHARE;
+import static cn.iocoder.yudao.module.report.enums.PermissionConstants.AJ_PDF_SHARE;
 import static cn.iocoder.yudao.module.report.enums.PermissionConstants.AJ_WORD_SHARE;
 
 /**
  * AJ 报表分享 Service 实现类（管理端），移植自 AJ-Report 的 ReportShareServiceImpl
  *
  * 与 AJ 原版的差异：
- * 1. 分享的报表类型取自报表目录，不信任请求；创建时按类型校验大屏、Excel 或 Word 的分享权限，并把类型存进分享记录（report_type），之后不变
+ * 1. 分享的报表类型取自报表目录，不信任请求；创建时按类型校验大屏、Excel、Word 或 PDF 的分享权限，并把类型存进分享记录（report_type），之后不变
  *    为什么不对齐？源只有一个分享管理权限，类型只用来拼链接；这里按类型分别授权，类型取自请求就能绕过校验
  * 2. 分享码（password，源 share_password）原样存口令：随机 4 位，或创建时自定义的 4 ~ 10 位字母数字（上游跟进 UP-F31）；token_seed 列（源 share_token）存随机令牌种子，
  *    访问令牌由 {@link AjShareAccessServiceImpl} 按种子签发；延期不重新生成种子，同源不让已发令牌失效
@@ -162,19 +163,20 @@ public class AjShareServiceImpl implements AjShareService {
 
     /**
      * 校验当前用户有该报表类型的分享权限：大屏要 {@code AJ_DASHBOARD_SHARE}，Excel 要 {@code AJ_EXCEL_SHARE}，
-     * Word 要 {@code AJ_WORD_SHARE}；各类型只认自己的分享权限
+     * Word 要 {@code AJ_WORD_SHARE}，PDF 要 {@code AJ_PDF_SHARE}；各类型只认自己的分享权限
      *
      * @param report 报表，类型取自报表目录
      */
     private void validateSharePermission(AjReportDO report) {
-        // 1. 报表类型必须是可分享的：大屏、Excel、Word
+        // 1. 报表类型必须是可分享的：大屏、Excel、Word、PDF
         AjReportTypeEnum type = AjReportTypeEnum.of(report.getType());
-        if (ObjectUtils.notEqualsAny(type, AjReportTypeEnum.SCREEN, AjReportTypeEnum.EXCEL, AjReportTypeEnum.WORD)) {
+        if (ObjectUtils.notEqualsAny(type, AjReportTypeEnum.SCREEN, AjReportTypeEnum.EXCEL, AjReportTypeEnum.WORD,
+                AjReportTypeEnum.PDF)) {
             throw exception(AJ_REPORT_TYPE_NOT_SUPPORTED, report.getType());
         }
         // 2. 按类型校验分享权限
         String permission = type == AjReportTypeEnum.SCREEN ? AJ_DASHBOARD_SHARE
-                : type == AjReportTypeEnum.EXCEL ? AJ_EXCEL_SHARE : AJ_WORD_SHARE;
+                : type == AjReportTypeEnum.EXCEL ? AJ_EXCEL_SHARE : type == AjReportTypeEnum.WORD ? AJ_WORD_SHARE : AJ_PDF_SHARE;
         if (!securityFrameworkService.hasPermission(permission)) {
             throw exception(AJ_SHARE_NO_PERMISSION);
         }

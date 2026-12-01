@@ -61,6 +61,9 @@ public final class AjWordTestFixtures {
         return JSON.parseObject(templateJson());
     }
 
+    /**
+     * 验收模板（ajreport/word/sales-template.json）的 JSON 原文
+     */
     public static String templateJson() {
         return ResourceUtil.readUtf8Str("ajreport/word/sales-template.json");
     }
@@ -147,6 +150,9 @@ public final class AjWordTestFixtures {
                 new JSONObject().fluentPut("name", "王五").fluentPut("amount", 100));
     }
 
+    /**
+     * 填数的数据：summary 为汇总行，sales 为传入的明细行；key 为数据集编码
+     */
     public static Map<String, List<JSONObject>> data(List<JSONObject> salesRows) {
         Map<String, List<JSONObject>> data = new HashMap<>();
         data.put("summary", summaryRows());
@@ -201,6 +207,9 @@ public final class AjWordTestFixtures {
         return null;
     }
 
+    /**
+     * 把结果写到系统属性 ajword.sample.dir 指定的目录，方便人工打开检查；没有配置时不写
+     */
     public static void writeSample(String fileName, byte[] content) throws IOException {
         String dir = System.getProperty("ajword.sample.dir");
         if (dir == null || dir.isEmpty()) {
@@ -324,6 +333,9 @@ public final class AjWordTestFixtures {
         }
     }
 
+    /**
+     * 2x2 像素的 PNG，用来验证图片的导入、写出
+     */
     public static byte[] png() throws IOException {
         BufferedImage image = new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB);
         image.setRGB(0, 0, 0xC00000);

@@ -986,6 +986,9 @@ public class AjExcelSheetExpander {
         return cells == null ? null : findGroup(cells.headMap(r, false), setCode);
     }
 
+    /**
+     * 在候选的分组单元格里，从靠近当前位置的一端往远处找，第一个绑定同一数据集的单元格
+     */
     private JSONObject findGroup(NavigableMap<Integer, JSONObject> cells, String setCode) {
         for (JSONObject cell : cells.descendingMap().values()) {
             DataRef ref = parseRef(cell.getJSONObject(KEY_VALUE).getString(KEY_VALUE));
@@ -1013,6 +1016,9 @@ public class AjExcelSheetExpander {
         });
     }
 
+    /**
+     * 数据行在分组字段上的值；行或值为空时返回空串，即空值归为一组
+     */
     private static String groupKey(JSONObject row, String field) {
         String value = row == null ? null : row.getString(field);
         return isBlank(value) ? "" : value;

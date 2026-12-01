@@ -470,6 +470,9 @@ public final class AjWordDocBody {
         chars.get(end).rangeEnds = add(chars.get(end).rangeEnds, range);
     }
 
+    /**
+     * 字符个数，即 dataStream 的长度
+     */
     public int length() {
         return chars.size();
     }
@@ -548,6 +551,9 @@ public final class AjWordDocBody {
         return index >= 0 && index < chars.size() ? chars.get(index) : null;
     }
 
+    /**
+     * 新的编号：前缀加 8 位随机串（如段落 p_、分节 s_、区间 r_）
+     */
     static String newId(String prefix) {
         return prefix + RandomUtil.randomString(8);
     }
@@ -586,6 +592,9 @@ public final class AjWordDocBody {
         return result;
     }
 
+    /**
+     * 复制一个字符上的区间（起点或终点），复制一段字符时用；copies 保证同一区间的起点、终点指向同一份副本
+     */
     private static List<JSONObject> copyRanges(List<JSONObject> ranges, Map<JSONObject, JSONObject> copies) {
         if (ranges == null) {
             return null;
@@ -607,6 +616,9 @@ public final class AjWordDocBody {
         return result;
     }
 
+    /**
+     * 重建 textRuns 时追加一段 [st, ed)：样式为 null 或区间为空时不写
+     */
     private static void addRun(JSONArray textRuns, JSONObject run, int st, int ed) {
         if (run != null && ed > st) {
             textRuns.add(new JSONObject(run).fluentPut("st", st).fluentPut("ed", ed));
@@ -651,6 +663,9 @@ public final class AjWordDocBody {
         return result;
     }
 
+    /**
+     * 重建出的数组不为空时才写回 body（空数组不写）
+     */
     private static void putIfNotEmpty(JSONObject body, String key, JSONArray array) {
         if (!array.isEmpty()) {
             body.put(key, array);

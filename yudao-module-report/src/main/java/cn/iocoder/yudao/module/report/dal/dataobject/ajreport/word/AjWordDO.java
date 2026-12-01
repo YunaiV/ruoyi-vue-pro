@@ -50,7 +50,7 @@ public class AjWordDO extends BaseDO {
     /**
      * 数据集查询参数 JSON，格式 {数据集编码: {参数名: 参数值}}
      *
-     * 按数据集编码分组的对象，不是数组
+     * 按数据集编码分组的对象，不是数组；预览、导出、打印请求可以传入同格式的参数，按数据集、参数覆盖
      */
     private String setParam;
     /**

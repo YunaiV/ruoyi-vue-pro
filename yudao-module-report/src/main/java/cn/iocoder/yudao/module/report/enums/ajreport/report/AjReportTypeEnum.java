@@ -9,8 +9,8 @@ import java.util.Arrays;
 /**
  * AJ-Report 报表类型
  *
- * 取值是简化后的字符串 screen、excel、word（源 ReportTypeEnum 为 report_screen、report_excel）：它是 report_aj_report.type 列的值，
- * 也是报表接口、匿名分享接口返回的 reportType，前端大屏、Excel、Word 列表的筛选、分享权限分组和分享页的展示分支，
+ * 取值是简化后的字符串 screen、excel、word、pdf（源 ReportTypeEnum 为 report_screen、report_excel）：它是 report_aj_report.type 列的值，
+ * 也是报表接口、匿名分享接口返回的 reportType，前端大屏、Excel、Word、PDF 列表的筛选、分享权限分组和分享页的展示分支，
  * 以及宿主字典 report_aj_report_type 的取值；已有数据按 sql 迁移语句一次性转换
  *
  * @author 芋道源码
@@ -30,7 +30,11 @@ public enum AjReportTypeEnum implements ArrayValuable<String> {
     /**
      * Word 报表
      */
-    WORD("word", "word报表");
+    WORD("word", "word报表"),
+    /**
+     * PDF 报表（套打）
+     */
+    PDF("pdf", "pdf报表");
 
     /**
      * 全部类型值

@@ -14,6 +14,7 @@ import cn.iocoder.yudao.module.report.dal.mysql.ajreport.report.AjReportMapper;
 import cn.iocoder.yudao.module.report.enums.ajreport.report.AjReportTypeEnum;
 import cn.iocoder.yudao.module.report.service.ajreport.dashboard.AjDashboardService;
 import cn.iocoder.yudao.module.report.service.ajreport.excel.AjExcelService;
+import cn.iocoder.yudao.module.report.service.ajreport.pdf.AjPdfService;
 import cn.iocoder.yudao.module.report.service.ajreport.word.AjWordService;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.starter.annotation.LogRecord;
@@ -33,7 +34,7 @@ import static cn.iocoder.yudao.module.report.enums.LogRecordConstants.*;
 /**
  * AJ 报表目录 Service 实现类，移植自 AJ-Report 的 ReportServiceImpl
  *
- * 同源：删除报表时按类型连带删除大屏（含组件）或 Excel 内容；分享保留、不做处理。芋道新增的 Word 内容同 Excel 连带删除、复制
+ * 同源：删除报表时按类型连带删除大屏（含组件）或 Excel 内容；分享保留、不做处理。芋道新增的 Word、PDF 内容同 Excel 连带删除、复制
  *
  * 与 AJ 原版的差异：
  * 1. 删除报表及连带的大屏、Excel 内容为逻辑删除（源为物理删除）
@@ -59,6 +60,9 @@ public class AjReportServiceImpl implements AjReportService {
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private AjWordService wordService;
+    @Resource
+    @Lazy // 延迟加载，避免循环依赖
+    private AjPdfService pdfService;
 
     @Override
     @LogRecord(type = AJ_REPORT_TYPE, subType = AJ_REPORT_CREATE_SUB_TYPE, bizNo = "{{#report.id}}",
@@ -116,7 +120,7 @@ public class AjReportServiceImpl implements AjReportService {
             throw exception(AJ_REPORT_NOT_EXISTS);
         }
 
-        // 2.1 删除报表内容：按类型删除大屏主表与组件，或 Excel、Word 内容
+        // 2.1 删除报表内容：按类型删除大屏主表与组件，或 Excel、Word、PDF 内容
         AjReportTypeEnum type = AjReportTypeEnum.of(report.getType());
         if (type == AjReportTypeEnum.SCREEN) {
             dashboardService.deleteDashboardByReportCode(report.getCode());
@@ -124,6 +128,8 @@ public class AjReportServiceImpl implements AjReportService {
             excelService.deleteExcelByReportCode(report.getCode());
         } else if (type == AjReportTypeEnum.WORD) {
             wordService.deleteWordByReportCode(report.getCode());
+        } else if (type == AjReportTypeEnum.PDF) {
+            pdfService.deletePdfByReportCode(report.getCode());
         }
         // 2.2 删除报表（逻辑删除）；分享同源保留不动：报表不存在时访问统一按链接失效处理
         reportMapper.deleteById(id);
@@ -155,7 +161,7 @@ public class AjReportServiceImpl implements AjReportService {
                 .setName(copyReqVO.getName()).setCode(copyReqVO.getCode()));
         copy.clean();
         reportMapper.insert(copy);
-        // 2.2 复制报表内容：大屏主表与组件，或 Excel、Word 内容
+        // 2.2 复制报表内容：大屏主表与组件，或 Excel、Word、PDF 内容
         AjReportTypeEnum type = AjReportTypeEnum.of(source.getType());
         if (type == AjReportTypeEnum.SCREEN) {
             dashboardService.copyDashboard(source.getCode(), copy.getCode());
@@ -163,6 +169,8 @@ public class AjReportServiceImpl implements AjReportService {
             excelService.copyExcel(source.getCode(), copy.getCode());
         } else if (type == AjReportTypeEnum.WORD) {
             wordService.copyWord(source.getCode(), copy.getCode());
+        } else if (type == AjReportTypeEnum.PDF) {
+            pdfService.copyPdf(source.getCode(), copy.getCode());
         }
 
         // 3. 记录操作日志上下文

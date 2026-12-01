@@ -112,12 +112,18 @@ public final class AjWordPdfWriter {
             {7, 14f, true, null},
             {8, 12f, true, null},
     };
+    /**
+     * 项目符号列表各级的符号，超过三级时循环使用
+     */
     private static final String[] BULLETS = {"●", "○", "■"};
     /**
      * 不能放在行首的标点（避头）
      */
     private static final String NO_LINE_START = "，。、；：？！）」』】》〉〕〗’”…％,.;:?!)]}";
 
+    /**
+     * 图片的 data URI：group(1) 为图片格式（如 png），group(2) 为 base64 内容
+     */
     private static final Pattern DATA_URI = Pattern.compile("^data:image/([a-zA-Z0-9+.-]+);base64,(.+)$", Pattern.DOTALL);
 
     private final JSONObject snapshot;
@@ -201,6 +207,9 @@ public final class AjWordPdfWriter {
         }
     }
 
+    /**
+     * 排版并绘制：先定页面和正文可用高度，再把正文排成行、表格，最后分页、逐页画
+     */
     private void render() throws IOException {
         // 1. 页面：纸张、方向、页边距
         readPage();
@@ -248,6 +257,9 @@ public final class AjWordPdfWriter {
         }
     }
 
+    /**
+     * 读取 documentStyle 的纸张、方向、页边距、页眉页脚距离，缺省值同 docx 导出
+     */
     private void readPage() {
         JSONObject pageSize = documentStyle.getJSONObject("pageSize");
         float width = pageSize != null && pageSize.getFloat("width") != null && pageSize.getFloat("width") > 0
@@ -2051,6 +2063,9 @@ public final class AjWordPdfWriter {
 
     // ========== 工具 ==========
 
+    /**
+     * [start, end) 里有没有可见内容：文字、制表符、分页符、图片块（只有段落结束符等结构字符时为 false）
+     */
     private static boolean hasContent(AjWordDocBody body, int start, int end) {
         for (int i = start; i < end; i++) {
             char c = body.chars.get(i).c;
@@ -2061,6 +2076,9 @@ public final class AjWordPdfWriter {
         return false;
     }
 
+    /**
+     * 从表格开始符起找配对的表格结束符（嵌套表格按层数配对），找不到时取 end - 1
+     */
     private static int findTableEnd(AjWordDocBody body, int tableStart, int end) {
         int depth = 0;
         for (int i = tableStart; i < end; i++) {
@@ -2074,6 +2092,9 @@ public final class AjWordPdfWriter {
         return end - 1;
     }
 
+    /**
+     * 文字样式里的下划线、删除线等装饰（key 对应的对象 s 为 1）是否开启
+     */
     private static boolean decorated(JSONObject ts, String key) {
         JSONObject decoration = ts.getJSONObject(key);
         return decoration != null && decoration.getIntValue("s") == 1;

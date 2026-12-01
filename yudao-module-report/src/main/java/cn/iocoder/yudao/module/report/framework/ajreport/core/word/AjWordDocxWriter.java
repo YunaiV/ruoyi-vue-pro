@@ -95,11 +95,17 @@ public final class AjWordDocxWriter {
             {8, "Heading5", "heading 5", 12, true, null},
     };
 
+    /**
+     * 图片的 data URI：group(1) 为图片格式（如 png），group(2) 为 base64 内容
+     */
     private static final Pattern DATA_URI = Pattern.compile("^data:image/([a-zA-Z0-9+.-]+);base64,(.+)$", Pattern.DOTALL);
     /**
      * 日期控件的 date.fullDate：年-月-日开头（可带时间）
      */
     private static final Pattern ISO_DATE = Pattern.compile("\\d{4}-\\d{2}-\\d{2}.*");
+    /**
+     * 颜色 rgb(r, g, b) 或 rgba(r, g, b, a)：group(1～3) 为红绿蓝分量
+     */
     private static final Pattern RGB = Pattern.compile("^rgba?\\(\\s*(\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+).*\\)$");
 
     private final JSONObject snapshot;
@@ -150,6 +156,9 @@ public final class AjWordDocxWriter {
         }
     }
 
+    /**
+     * 按「样式 → 正文 → 页眉页脚 → 页面设置」的顺序写出各部件
+     */
     private void writeDocument() {
         JSONObject documentStyle = snapshot.getJSONObject("documentStyle") != null ? snapshot.getJSONObject("documentStyle") : new JSONObject();
         // 1. 样式：默认字体、字号，标题样式
@@ -965,6 +974,9 @@ public final class AjWordDocxWriter {
 
     // ========== 工具 ==========
 
+    /**
+     * [start, end) 里有没有可见内容：文字、制表符、分页符、图片块（只有段落结束符等结构字符时为 false）
+     */
     private static boolean hasContent(AjWordDocBody body, int start, int end) {
         for (int i = start; i < end; i++) {
             char c = body.chars.get(i).c;
@@ -979,6 +991,9 @@ public final class AjWordDocxWriter {
         return c == CUSTOM_BLOCK;
     }
 
+    /**
+     * 从表格开始符起找配对的表格结束符（嵌套表格按层数配对），找不到时取 end - 1
+     */
     private static int findTableEnd(AjWordDocBody body, int tableStart, int end) {
         int depth = 0;
         for (int i = tableStart; i < end; i++) {
@@ -1025,6 +1040,9 @@ public final class AjWordDocxWriter {
         return urls;
     }
 
+    /**
+     * 文字样式里的下划线、删除线等装饰（key 对应的对象 s 为 1）是否开启
+     */
     private static boolean decorated(JSONObject ts, String key) {
         JSONObject decoration = ts.getJSONObject(key);
         return decoration != null && decoration.getIntValue("s") == 1;

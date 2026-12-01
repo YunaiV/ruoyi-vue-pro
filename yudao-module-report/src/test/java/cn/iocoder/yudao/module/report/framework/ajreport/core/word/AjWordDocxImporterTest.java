@@ -242,6 +242,9 @@ public class AjWordDocxImporterTest {
 
     // ========== 工具 ==========
 
+    /**
+     * 段落结束符在 index 的段落定义，没有时断言失败
+     */
     private static JSONObject paragraphAt(JSONObject body, int index) {
         for (Object item : body.getJSONArray("paragraphs")) {
             if (((JSONObject) item).getIntValue("startIndex") == index) {
@@ -251,6 +254,9 @@ public class AjWordDocxImporterTest {
         throw new AssertionError("位置 " + index + " 没有段落");
     }
 
+    /**
+     * 位置 index 上的文字样式（ts），没有样式时为空对象
+     */
     private static JSONObject styleAt(JSONObject body, int index) {
         for (Object item : body.getJSONArray("textRuns")) {
             JSONObject run = (JSONObject) item;
@@ -280,6 +286,9 @@ public class AjWordDocxImporterTest {
         return count;
     }
 
+    /**
+     * 页眉（headers）或页脚（footers）里编号为 id 的 dataStream
+     */
     private static String storyStream(JSONObject snapshot, String key, String id) {
         return snapshot.getJSONObject(key).getJSONObject(id).getJSONObject("body").getString("dataStream");
     }

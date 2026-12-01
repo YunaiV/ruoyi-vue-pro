@@ -32,6 +32,9 @@ import static cn.iocoder.yudao.module.report.framework.ajreport.core.word.AjWord
  * 清单的 code 沿用 yudao-univer 的 IDocImportWarning，另加 NESTED_TABLE_FLATTENED、UNSUPPORTED_IMAGE、UNSUPPORTED_HYPERLINK、
  * UNSUPPORTED_COLUMNS、BLOCK_SDT_FLATTENED。
  *
+ * 只做转换：结果（快照 + 清单）原样返回，不保存、不填数；导入得到的快照保存后，预览、导出才走 {@link AjWordSnapshotFiller}。
+ * 与 PDF 导入（AjPdfImporter）一样，不能原样还原的内容会以清单提示。
+ *
  * 保留：
  * 1. 段落：对齐、段前段后、行距、缩进（磅或字符）、段前分页、与下段同页、段中不分页；标题 1～5、标题、副标题样式；
  *    项目符号、编号列表（按 Univer 预设的 BULLET_LIST、ORDER_LIST 导入，层级保留）；软换行拆成新段落（首行缩进、段前距只在第一段，段后距只在最后一段）
@@ -51,6 +54,8 @@ import static cn.iocoder.yudao.module.report.framework.ajreport.core.word.AjWord
  */
 public final class AjWordDocxImporter {
 
+    // OOXML 的 XML 命名空间：W 为 WordprocessingML 主体，R 为关系（图片、超链接引用），WP、A 为 DrawingML（图片），
+    // W14 为 Word 2010 扩展（复选框内容控件），VML、OFFICE、WPS、DGM、CHART 只用来识别不保留的形状、文本框、SmartArt、图表（进清单）
     private static final String W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
     private static final String R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
     private static final String WP = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing";
@@ -186,6 +191,9 @@ public final class AjWordDocxImporter {
         }
     }
 
+    /**
+     * 按「样式 → 正文 → 页面、页眉页脚 → 不保留的元素」的顺序组装文档快照
+     */
     private JSONObject readDocument() {
         readStyles();
         // 1. 正文
@@ -258,6 +266,9 @@ public final class AjWordDocxImporter {
         }
     }
 
+    /**
+     * 嵌套表格展开：按行、列顺序把每个单元格的内容依次读成外层单元格里的段落
+     */
     private void flattenTable(AjWordDocBody body, Element table, POIXMLDocumentPart part, int tableDepth) {
         for (Element row : unwrap(table, "tr")) {
             for (Element cell : cells(row)) {

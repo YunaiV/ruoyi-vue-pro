@@ -259,6 +259,7 @@ public class AjWordServiceImpl implements AjWordService {
 
     @Override
     public AjWordExportBO exportWordForShare(String reportCode, String setParam) {
+        // 取数按匿名分享；写 docx 不取数，在匿名分享取数之外执行
         return export(AjShareSecurityUtils.executeAsShare(() -> expand(reportCode, setParam)));
     }
 

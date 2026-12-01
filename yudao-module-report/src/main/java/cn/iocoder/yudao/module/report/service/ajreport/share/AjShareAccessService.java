@@ -42,13 +42,13 @@ public interface AjShareAccessService {
     AjShareVerifyRespVO verify(AjShareVerifyReqVO reqVO);
 
     /**
-     * 校验访问令牌，并重新查库校验分享和报表，供匿名访问接口调用（含 Excel、Word 的匿名接口）
+     * 校验访问令牌，并重新查库校验分享和报表，供匿名访问接口调用（含 Excel、Word、PDF 的匿名接口）
      *
      * 校验项：令牌签名与有效期；分享存在（未逻辑删除）、未过期、种子摘要一致；报表存在、启用、编号与令牌一致、类型与期望一致。
      * 任何一项不满足，统一抛「链接已失效」，不区分原因
      *
      * @param accessToken        访问令牌（请求头 Aj-Share-Token）
-     * @param expectedReportType 期望的报表类型，见 AjReportTypeEnum：screen、excel 或 word
+     * @param expectedReportType 期望的报表类型，见 AjReportTypeEnum：screen、excel、word 或 pdf
      * @return 分享记录；调用方据此取 reportCode，不得使用请求里的 reportCode
      */
     AjShareDO validateAccess(String accessToken, String expectedReportType);

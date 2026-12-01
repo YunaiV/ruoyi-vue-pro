@@ -204,8 +204,40 @@ public class AjExcelServiceImpl implements AjExcelService {
     }
 
     @Override
+    public void deleteExcelByReportCode(String reportCode) {
+        excelMapper.deleteByReportCode(reportCode);
+    }
+
+    @Override
+    public void copyExcel(String sourceReportCode, String targetReportCode) {
+        AjExcelDO excel = excelMapper.selectByReportCode(sourceReportCode);
+        if (excel == null) {
+            return;
+        }
+        AjExcelDO copy = BeanUtils.toBean(excel, AjExcelDO.class, o -> o.setId(null).setVersion(null)
+                .setReportCode(targetReportCode));
+        copy.clean();
+        excelMapper.insert(copy);
+    }
+
+    @Override
     public AjExcelRespVO previewExcel(AjExcelReqVO reqVO) {
         return buildPreviewRespVO(expand(reqVO.getReportCode(), reqVO.getSetParam(), true, false, null));
+    }
+
+    @Override
+    @LogRecord(type = AJ_EXCEL_TYPE, subType = AJ_EXCEL_EXPORT_SUB_TYPE, bizNo = "{{#report.id}}",
+            success = AJ_EXCEL_EXPORT_SUCCESS)
+    public AjExcelExportBO exportExcel(AjExcelReqVO reqVO) {
+        // 1. 校验导出类型
+        AjExcelExportTypeEnum exportType = validateExportType(reqVO.getExportType());
+        // 2. 按库里保存的工作簿重新取数、展开：只用请求的查询参数，为空时不回退库里保存的，见类注释的差异 2
+        Expanded expanded = expand(reqVO.getReportCode(), reqVO.getSetParam(), false, false, exportType);
+        // 3. 写成 xlsx、PDF 或 Word（docx）
+        AjExcelExportBO file = export(expanded, exportType);
+        // 4. 记录操作日志：业务编号为报表编号
+        LogRecordContext.putVariable("report", expanded.getReport());
+        return file;
     }
 
     @Override
@@ -234,34 +266,6 @@ public class AjExcelServiceImpl implements AjExcelService {
     }
 
     @Override
-    @LogRecord(type = AJ_EXCEL_TYPE, subType = AJ_EXCEL_EXPORT_SUB_TYPE, bizNo = "{{#report.id}}",
-            success = AJ_EXCEL_EXPORT_SUCCESS)
-    public AjExcelExportBO exportExcel(AjExcelReqVO reqVO) {
-        AjExcelExportTypeEnum exportType = validateExportType(reqVO.getExportType());
-        Expanded expanded = expand(reqVO.getReportCode(), reqVO.getSetParam(), false, false, exportType);
-        AjExcelExportBO file = export(expanded, exportType);
-        LogRecordContext.putVariable("report", expanded.getReport());
-        return file;
-    }
-
-    @Override
-    public void deleteExcelByReportCode(String reportCode) {
-        excelMapper.deleteByReportCode(reportCode);
-    }
-
-    @Override
-    public void copyExcel(String sourceReportCode, String targetReportCode) {
-        AjExcelDO excel = excelMapper.selectByReportCode(sourceReportCode);
-        if (excel == null) {
-            return;
-        }
-        AjExcelDO copy = BeanUtils.toBean(excel, AjExcelDO.class, o -> o.setId(null).setVersion(null)
-                .setReportCode(targetReportCode));
-        copy.clean();
-        excelMapper.insert(copy);
-    }
-
-    @Override
     public AjExcelRespVO previewExcelForShare(String reportCode, String setParam) {
         // 按匿名分享取数：不采用调用方线程里的后台登录身份，见 AjShareSecurityUtils#executeAsShare
         Expanded expanded = AjShareSecurityUtils.executeAsShare(() -> expand(reportCode, setParam, true, true, null));
@@ -270,7 +274,9 @@ public class AjExcelServiceImpl implements AjExcelService {
 
     @Override
     public AjExcelExportBO exportExcelForShare(String reportCode, String setParam, String exportType) {
+        // 1. 校验导出类型
         AjExcelExportTypeEnum type = validateExportType(exportType);
+        // 2. 按匿名分享取数、展开（数据集只取 set_codes 里登记过的，见类注释的差异 4），再写成文件
         return export(AjShareSecurityUtils.executeAsShare(() -> expand(reportCode, setParam, false, true, type)), type);
     }
 

@@ -71,6 +71,14 @@ public interface LogRecordConstants {
     String AJ_WORD_PRINT_SUB_TYPE = "打印 Word 报表";
     String AJ_WORD_PRINT_SUCCESS = "打印了 Word 报表【{{#reqVO.reportCode}}】";
 
+    // ======================= AJ_PDF PDF 报表 =======================
+
+    String AJ_PDF_TYPE = "AJ PDF 报表";
+    String AJ_PDF_SAVE_SUB_TYPE = "保存 PDF 报表";
+    String AJ_PDF_SAVE_SUCCESS = "保存了 PDF 报表【{{#reqVO.reportCode}}】";
+    String AJ_PDF_EXPORT_SUB_TYPE = "导出 PDF 报表";
+    String AJ_PDF_EXPORT_SUCCESS = "导出了 PDF 报表【{{#reqVO.reportCode}}】";
+
     // ======================= AJ_SHARE 分享 =======================
 
     String AJ_SHARE_TYPE = "AJ 报表分享";

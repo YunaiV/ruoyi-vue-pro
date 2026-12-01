@@ -659,6 +659,11 @@ public final class AjXlsExportUtil {
         return buildPdfWorkbook(sheets, imageReader, true);
     }
 
+    /**
+     * 构建 PDF、Word 共用的工作簿：对齐、字号按 PDF 的规则，不写图表，隐藏行只设到最后一行
+     *
+     * @param withImages 是否写入图片：Word 需要，PDF 不需要
+     */
     private static XSSFWorkbook buildPdfWorkbook(List<JSONObject> sheets, Function<String, byte[]> imageReader, boolean withImages) {
         XSSFWorkbook workbook = buildWorkbook(sheets, HorizontalAlignment.GENERAL, PDF_IMPLICIT_FONT_SIZE, false);
         // 图片：只有 Word 需要，在隐藏行之前写，同 toXlsxBytes

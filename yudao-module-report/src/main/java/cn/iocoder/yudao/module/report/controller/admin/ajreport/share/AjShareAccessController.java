@@ -8,9 +8,12 @@ import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.AjDashboardChartReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.AjDashboardObjectVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.excel.vo.AjExcelRespVO;
+import cn.iocoder.yudao.module.report.controller.admin.ajreport.pdf.vo.AjPdfRespVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access.AjShareExcelReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access.AjShareExcelRespVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access.AjShareInfoRespVO;
+import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access.AjSharePdfReqVO;
+import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access.AjSharePdfRespVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access.AjShareVerifyReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access.AjShareVerifyRespVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access.AjShareWordReqVO;
@@ -23,6 +26,8 @@ import cn.iocoder.yudao.module.report.enums.ajreport.report.AjReportTypeEnum;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.util.AjServletUtils;
 import cn.iocoder.yudao.module.report.service.ajreport.excel.AjExcelService;
 import cn.iocoder.yudao.module.report.service.ajreport.excel.bo.AjExcelExportBO;
+import cn.iocoder.yudao.module.report.service.ajreport.pdf.AjPdfService;
+import cn.iocoder.yudao.module.report.service.ajreport.pdf.bo.AjPdfExportBO;
 import cn.iocoder.yudao.module.report.service.ajreport.report.AjReportService;
 import cn.iocoder.yudao.module.report.service.ajreport.share.AjShareAccessService;
 import cn.iocoder.yudao.module.report.service.ajreport.word.AjWordService;
@@ -57,6 +62,9 @@ import static cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportP
  * Word 的匿名接口同 Excel，差异：详情只返回报表名称、类型，不返回模板原文、查询参数；预览只返回填好数据的文档；
  * 打印（word-print）同导出，返回在浏览器里直接打开的 PDF
  *
+ * PDF（套打）的匿名接口同 Word：详情只返回报表名称、类型；预览只返回服务端生成的 PDF（pdfData），不返回快照、底图原文件；
+ * 导出（pdf-export）即 PDF 文件，没有单独的打印接口
+ *
  * @author 芋道源码
  */
 @Tag(name = "匿名访问 - AJ 报表分享")
@@ -73,6 +81,8 @@ public class AjShareAccessController {
     private AjExcelService excelService;
     @Resource
     private AjWordService wordService;
+    @Resource
+    private AjPdfService pdfService;
     @Resource
     private AjReportService reportService;
 
@@ -246,6 +256,53 @@ public class AjShareAccessController {
         AjServletUtils.writeInline(response, file.getFileName(), file.getContentType(), file.getContent());
     }
 
+    @GetMapping("/pdf")
+    @Operation(summary = "匿名获得 AJ PDF 报表", description = "只返回报表名称、类型，不返回模板原文、查询参数；还没保存过内容时返回空")
+    public CommonResult<AjSharePdfRespVO> getPdf(
+            @RequestHeader(value = SHARE_TOKEN_HEADER_PLACEHOLDER, required = false) String accessToken) {
+        // 1. 按访问令牌定位分享所属的租户
+        Long tenantId = shareAccessService.getTenantIdByAccessToken(accessToken);
+        // 2. 切换到该租户，完整校验令牌后获得 PDF 报表的基本信息
+        AjSharePdfRespVO pdf = TenantUtils.execute(tenantId, () -> {
+            String reportCode = validatePdfAccess(accessToken);
+            if (pdfService.getPdf(reportCode) == null) {
+                return null;
+            }
+            AjReportDO report = reportService.getReportByCode(reportCode);
+            return report == null ? null : new AjSharePdfRespVO().setReportName(report.getName()).setReportType(report.getType());
+        });
+        return success(pdf);
+    }
+
+    @PostMapping("/pdf-preview")
+    @Operation(summary = "匿名预览 AJ PDF 报表", description = "数据集与快照以库里保存的为准，请求体只接受查询参数；只返回服务端生成的 PDF（base64），不返回快照")
+    public CommonResult<AjSharePdfRespVO> previewPdf(
+            @RequestHeader(value = SHARE_TOKEN_HEADER_PLACEHOLDER, required = false) String accessToken,
+            @Valid @RequestBody(required = false) AjSharePdfReqVO reqVO) {
+        String setParam = reqVO == null ? null : reqVO.getSetParam();
+        // 1. 按访问令牌定位分享所属的租户
+        Long tenantId = shareAccessService.getTenantIdByAccessToken(accessToken);
+        // 2. 切换到该租户，完整校验令牌后预览
+        AjPdfRespVO preview = TenantUtils.execute(tenantId,
+                () -> pdfService.previewPdfForShare(validatePdfAccess(accessToken), setParam));
+        return success(new AjSharePdfRespVO().setReportName(preview.getReportName()).setReportType(preview.getReportType())
+                .setPdfData(preview.getPdfData()));
+    }
+
+    @PostMapping("/pdf-export")
+    @Operation(summary = "匿名导出 AJ PDF 报表", description = "返回 PDF 文件流，内容同匿名预览；校验、取数同匿名预览")
+    public void exportPdf(@RequestHeader(value = SHARE_TOKEN_HEADER_PLACEHOLDER, required = false) String accessToken,
+                          @Valid @RequestBody(required = false) AjSharePdfReqVO reqVO, HttpServletResponse response) throws IOException {
+        String setParam = reqVO == null ? null : reqVO.getSetParam();
+        // 1. 按访问令牌定位分享所属的租户
+        Long tenantId = shareAccessService.getTenantIdByAccessToken(accessToken);
+        // 2. 切换到该租户，完整校验令牌后生成 PDF
+        AjPdfExportBO file = TenantUtils.execute(tenantId,
+                () -> pdfService.exportPdfForShare(validatePdfAccess(accessToken), setParam));
+        // 3. 写出文件
+        AjServletUtils.writeAttachment(response, file.getFileName(), file.getContentType(), file.getContent());
+    }
+
     /**
      * 校验访问令牌对应的是一个有效的 Excel 报表分享
      *
@@ -263,6 +320,16 @@ public class AjShareAccessController {
      */
     private String validateWordAccess(String accessToken) {
         AjShareDO share = shareAccessService.validateAccess(accessToken, AjReportTypeEnum.WORD.getType());
+        return share.getReportCode();
+    }
+
+    /**
+     * 校验访问令牌对应的是一个有效的 PDF 报表分享
+     *
+     * @return 分享记录里的报表编码；不使用请求里的任何报表编码
+     */
+    private String validatePdfAccess(String accessToken) {
+        AjShareDO share = shareAccessService.validateAccess(accessToken, AjReportTypeEnum.PDF.getType());
         return share.getReportCode();
     }
 

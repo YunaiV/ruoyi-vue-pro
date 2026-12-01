@@ -18,7 +18,7 @@ import java.util.List;
 public interface AjShareService {
 
     /**
-     * 创建分享：按报表类型要求大屏、Excel 或 Word 的分享权限
+     * 创建分享：按报表类型要求大屏、Excel、Word 或 PDF 的分享权限
      *
      * @param createReqVO 创建信息
      * @return 分享编码、链接、分享码（仅此一次）、有效期

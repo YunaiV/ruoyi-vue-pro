@@ -74,9 +74,21 @@ public final class AjWordSnapshotFiller {
     private static final Set<String> TEXT_SDT_KINDS = new HashSet<>(Arrays.asList("text", "richText", "number", "date",
             "dropDownList", "comboBox"));
 
+    /**
+     * 明细行没有数据时的处理（模板元数据 tableRowLoops 的 emptyStrategy）：留一行、占位符填空（默认）
+     */
     private static final String EMPTY_KEEP_BLANK = "keep-blank";
+    /**
+     * 明细行没有数据时删掉该行（表格只有这一行时按 {@link #EMPTY_KEEP_BLANK}）
+     */
     private static final String EMPTY_REMOVE = "remove";
+    /**
+     * 明细行没有数据时留一行，第一格写 emptyPlaceholderText，其余格清空
+     */
     private static final String EMPTY_PLACEHOLDER = "placeholder";
+    /**
+     * emptyPlaceholderText 没配置时的提示文字
+     */
     private static final String DEFAULT_PLACEHOLDER = "暂无明细数据";
 
     /**
@@ -153,6 +165,9 @@ public final class AjWordSnapshotFiller {
         return new AjWordSnapshotFiller(rows).doFill(snapshot);
     }
 
+    /**
+     * 填数的主流程：正文先展开明细行再写 SDT、占位符，页眉页脚只写 SDT、占位符，最后去掉不再引用的图片和模板元数据
+     */
     private JSONObject doFill(JSONObject snapshot) {
         drawings = snapshot.getJSONObject("drawings");
         Map<String, JSONObject> loops = readLoops(snapshot);
@@ -632,6 +647,9 @@ public final class AjWordSnapshotFiller {
         return value;
     }
 
+    /**
+     * 下拉、组合框的选项：value 或 displayText 与传入的值相等的第一项，没有时为 null
+     */
     private static JSONObject matchListItem(JSONObject properties, String value) {
         for (JSONObject item : objects(properties, "listItems")) {
             if (value.equals(item.getString("value")) || value.equals(item.getString("displayText"))) {
@@ -641,6 +659,9 @@ public final class AjWordSnapshotFiller {
         return null;
     }
 
+    /**
+     * 日期控件的显示格式（date.format），没配置时为 YYYY-MM-DD
+     */
     private static String dateFormat(JSONObject properties) {
         JSONObject date = properties.getJSONObject("date");
         return StrUtil.blankToDefault(date != null ? date.getString("format") : null, "YYYY-MM-DD");
@@ -719,6 +740,9 @@ public final class AjWordSnapshotFiller {
         return null;
     }
 
+    /**
+     * 去掉结果里的模板元数据：明细行已展开，留着会被再次填数时重复展开
+     */
     private static void removeTemplateResource(JSONObject snapshot) {
         JSONArray resources = snapshot.getJSONArray("resources");
         if (resources != null) {

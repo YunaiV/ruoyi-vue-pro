@@ -31,6 +31,7 @@ import cn.iocoder.yudao.module.report.framework.ajreport.core.word.AjWordTestFix
 import cn.iocoder.yudao.module.report.service.ajreport.dashboard.AjDashboardService;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.AjDataSetService;
 import cn.iocoder.yudao.module.report.service.ajreport.excel.AjExcelService;
+import cn.iocoder.yudao.module.report.service.ajreport.pdf.AjPdfService;
 import cn.iocoder.yudao.module.report.service.ajreport.report.AjReportServiceImpl;
 import cn.iocoder.yudao.module.report.service.ajreport.share.AjShareAccessServiceImpl;
 import cn.iocoder.yudao.module.report.service.ajreport.share.AjShareAccessServiceImplTest;
@@ -92,10 +93,19 @@ import static org.mockito.Mockito.*;
 public class AjWordServiceImplTest extends BaseDbUnitTest {
 
     private static final Long TENANT_ID = 2L;
+    /**
+     * 另一个租户，跨租户用例用
+     */
     private static final Long OTHER_TENANT_ID = 3L;
 
     private static final String REPORT_CODE = "word_sales";
+    /**
+     * 报表类型：Word
+     */
     private static final String WORD = "word";
+    /**
+     * 保存的数据集查询参数：key 为数据集编码
+     */
     private static final String SET_PARAM = "{\"sales\":{\"year\":\"2024\"}}";
     /**
      * 文档快照：字段顺序、空白、未知键与转义按原样保存，读取时逐字节相同
@@ -122,6 +132,9 @@ public class AjWordServiceImplTest extends BaseDbUnitTest {
 
     // ========== 工具 ==========
 
+    /**
+     * 登记一条报表（Word 内容保存、预览都要先有报表）
+     */
     private AjReportDO insertReport(String code, String type) {
         AjReportDO report = AjReportDO.builder().name("销售报告").code(code).groupName("演示").type(type).build();
         reportMapper.insert(report);
@@ -441,6 +454,9 @@ public class AjWordServiceImplTest extends BaseDbUnitTest {
         wordService.saveWord(saveReq(REPORT_CODE, codes("summary", "sales"), setParam, AjWordTestFixtures.templateJson(), null));
     }
 
+    /**
+     * mock 数据集取数：summary 用夹具的汇总行，sales 用传入的明细行
+     */
     private void mockData(List<JSONObject> salesRows) {
         when(dataSetService.getDataSetDataPage(eq("summary"), any())).thenReturn(new PageResult<>(AjWordTestFixtures.summaryRows(), 0L));
         when(dataSetService.getDataSetDataPage(eq("sales"), any())).thenReturn(new PageResult<>(salesRows, 0L));
@@ -742,6 +758,8 @@ public class AjWordServiceImplTest extends BaseDbUnitTest {
         private AjExcelService excelService;
         @MockitoBean
         private AjDashboardService dashboardService;
+        @MockitoBean
+        private AjPdfService pdfService;
         @MockitoBean
         private StringRedisTemplate stringRedisTemplate;
         @MockitoBean
