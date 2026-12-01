@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.mes.service.wm.barcode;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
@@ -11,6 +12,10 @@ import jakarta.annotation.Resource;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
+
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.mes.enums.ErrorCodeConstants.*;
@@ -98,6 +103,14 @@ public class MesWmBarcodeConfigServiceImpl implements MesWmBarcodeConfigService 
     @Override
     public MesWmBarcodeConfigDO getBarcodeConfigByBizType(Integer bizType) {
         return barcodeConfigMapper.selectByBizType(bizType);
+    }
+
+    @Override
+    public List<MesWmBarcodeConfigDO> getBarcodeConfigListByBizTypes(Collection<Integer> bizTypes) {
+        if (CollUtil.isEmpty(bizTypes)) {
+            return Collections.emptyList();
+        }
+        return barcodeConfigMapper.selectList(MesWmBarcodeConfigDO::getBizType, bizTypes);
     }
 
     @Override

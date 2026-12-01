@@ -142,4 +142,10 @@ public interface ErrorCodeConstants {
     ErrorCode AJ_PDF_EXPORT_FAILED = new ErrorCode(1_003_002_257, "报表导出失败：{}");
     ErrorCode AJ_PDF_IMPORT_FAILED = new ErrorCode(1_003_002_258, "PDF 文件导入失败：{}");
 
+    // ========== AJ 打印模板（HiPrint）1-003-003-000 ==========
+    ErrorCode AJ_PRINT_NOT_EXISTS = new ErrorCode(1_003_003_000, "打印模板不存在");
+    ErrorCode AJ_PRINT_CODE_DUPLICATE = new ErrorCode(1_003_003_001, "打印模板编码已存在");
+    ErrorCode AJ_PRINT_VERSION_CONFLICT = new ErrorCode(1_003_003_002, "打印模板已被他人修改，请刷新后重试");
+    ErrorCode AJ_PRINT_CONTENT_INVALID = new ErrorCode(1_003_003_003, "打印模板内容不合法：{}（{}）");
+
 }

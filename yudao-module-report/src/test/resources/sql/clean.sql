@@ -12,4 +12,5 @@ DELETE FROM "report_aj_data_source";
 DELETE FROM "report_aj_excel";
 DELETE FROM "report_aj_word";
 DELETE FROM "report_aj_pdf";
+DELETE FROM "report_aj_print";
 DELETE FROM "report_aj_share";
