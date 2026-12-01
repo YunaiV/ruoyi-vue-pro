@@ -18,9 +18,12 @@ import cn.iocoder.yudao.module.ai1.enums.sandbox.AiSandboxInstanceStatusEnum;
 import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai1.service.sandbox.docker.AiSandboxDockerClient;
 import cn.iocoder.yudao.module.ai1.service.sandbox.docker.AiSandboxDockerException;
+import cn.iocoder.yudao.module.ai1.service.sandbox.runner.AiSandboxRunnerShell;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
+import org.springaicommunity.agent.common.exec.ExecResult;
+import org.springaicommunity.agent.common.exec.ExecSpec;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -65,6 +68,11 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
      */
     @Value("${yudao.ai1.sandbox.workspace-base:}")
     private String workspaceBase;
+    /**
+     * 是否允许 Runner（部署配置）：在应用所在的宿主机上直接执行命令，不做隔离，只供受信部署；默认关闭
+     */
+    @Value("${yudao.ai1.sandbox.runner-enabled:false}")
+    private boolean runnerEnabled;
 
     @Resource
     private AiSandboxConfigMapper sandboxConfigMapper;
@@ -93,8 +101,11 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
 
     @Override
     public void updateSandboxConfig(AiSandboxConfigSaveReqVO updateReqVO) {
-        // 1. 校验
-        validateSandboxConfigExists(updateReqVO.getId());
+        // 1. 校验：执行后端不允许修改，避免已有实例的容器、目录落到另一种后端的处理路径
+        AiSandboxConfigDO config = validateSandboxConfigExists(updateReqVO.getId());
+        if (ObjUtil.notEqual(config.getBackendType(), updateReqVO.getBackendType())) {
+            throw exception(SANDBOX_CONFIG_BACKEND_TYPE_LOCKED);
+        }
         AiSandboxConfigDO updateObj = buildSandboxConfig(updateReqVO);
         validateSandboxConfig(updateReqVO.getId(), updateObj);
 
@@ -179,10 +190,20 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
             return "沙箱配置已停用";
         }
         if (!AiSandboxBackendTypeEnum.isSupported(config.getBackendType())) {
-            return "沙箱执行后端未接入";
+            return "沙箱执行后端不支持";
         }
         if (getWorkspaceBase() == null) {
             return "服务未配置沙箱工作目录基准";
+        }
+        // Runner：部署配置未开启、宿主机缺少 Shell 时不可用，不改走其它后端
+        if (AiSandboxBackendTypeEnum.isRunner(config.getBackendType())) {
+            if (!runnerEnabled) {
+                return "服务未开启 Runner（宿主机执行）";
+            }
+            String shellReason = AiSandboxRunnerShell.getUnavailableReason();
+            if (shellReason != null) {
+                return shellReason;
+            }
         }
         // 空表示不授权任何用户：沙箱可执行任意命令，漏选不扩大到全租户
         if (userId == null || !CollUtil.contains(config.getUserIds(), userId)) {
@@ -235,6 +256,7 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
         }
     }
 
+    // TODO @AI：方法内注释的序号噢；
     @Override
     public AiSandboxConfigTestRespVO testSandboxConfig(AiSandboxConfigSaveReqVO reqVO) {
         long startTime = System.currentTimeMillis();
@@ -255,6 +277,14 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
         } catch (IOException | RuntimeException e) {
             return respVO.setMessage("工作目录根不可写：" + e.getMessage()).setElapsedMs(System.currentTimeMillis() - startTime);
         }
+        // 3. Runner：用实际的宿主机 Shell 在探测目录执行一条命令
+        if (AiSandboxBackendTypeEnum.isRunner(config.getBackendType())) {
+            try {
+                return testRunner(respVO, probeDirectory).setElapsedMs(System.currentTimeMillis() - startTime);
+            } finally {
+                deleteProbeDirectory(probeDirectory);
+            }
+        }
         try {
             // 3. Docker 可用
             respVO.setDockerVersion(dockerClient.getServerVersion());
@@ -269,7 +299,7 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
                     ".probe", probeText);
             if (!result.isSuccess()) {
                 return respVO.setMessage("临时容器执行失败：" + result.getError()
-                        + "（镜像需要提供 /bin/sh 与 sleep）").setElapsedMs(System.currentTimeMillis() - startTime);
+                        + "（镜像需要提供 /bin/sh、sleep 与 realpath）").setElapsedMs(System.currentTimeMillis() - startTime);
             }
             Path probeFile = probeDirectory.resolve(".probe");
             if (!Files.exists(probeFile) || !probeText.equals(Files.readString(probeFile, StandardCharsets.UTF_8))) {
@@ -283,6 +313,22 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
         } finally {
             deleteProbeDirectory(probeDirectory);
         }
+    }
+
+    // TODO @AI：方法注释；方法内注释；
+    private static AiSandboxConfigTestRespVO testRunner(AiSandboxConfigTestRespVO respVO, Path probeDirectory) {
+        String shellReason = AiSandboxRunnerShell.getUnavailableReason();
+        if (shellReason != null) {
+            return respVO.setMessage(shellReason);
+        }
+        String probeText = IdUtil.fastSimpleUUID();
+        ExecResult result = AiSandboxRunnerShell.buildExecBackend(probeDirectory).run(ExecSpec.of("echo " + probeText));
+        if (result.status() != ExecResult.Status.COMPLETED || result.exitCode() != 0 || !StrUtil.contains(result.stdout(), probeText)) {
+            return respVO.setMessage("宿主机 Shell（" + AiSandboxRunnerShell.getShellName() + "）执行失败：" + StrUtil.blankToDefault(
+                    StrUtil.trim(result.stderr()), result.status() + "，exit code " + result.exitCode()));
+        }
+        return respVO.setSuccess(true).setMessage("工作目录根可写；宿主机 " + AiSandboxRunnerShell.getOsName() + " 的 "
+                + AiSandboxRunnerShell.getShellName() + " 可执行命令。Runner 直接在宿主机上执行，不做隔离，只用于受信部署");
     }
 
     private static void deleteProbeDirectory(Path directory) {
@@ -317,23 +363,24 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
         }
     }
 
+    // TODO @AI：方法注释；方法内注释；
+    // TODO @AI：看看这个类里，哪些注释，可以 vo validator 校验的；
     private void validateSandboxConfigFields(AiSandboxConfigDO config) {
-        // 1. 只接入 Docker：Runner 未接入
-        if (!AiSandboxBackendTypeEnum.isSupported(config.getBackendType())) {
-            AiSandboxBackendTypeEnum backendType = AiSandboxBackendTypeEnum.valueOf(config.getBackendType());
-            throw exception(SANDBOX_CONFIG_BACKEND_UNSUPPORTED, backendType != null ? backendType.getName() : config.getBackendType());
-        }
-        // 2. Docker 必填镜像、工作目录根、闲置回收时间
-        if (StrUtil.isBlank(config.getImage()) || StrUtil.isBlank(config.getWorkspaceRoot())
-                || config.getIdleTimeoutSeconds() == null) {
+        // 1. 执行后端：已接入；Runner 需要部署配置显式开启
+        validateBackendType(config);
+        boolean docker = AiSandboxBackendTypeEnum.isDocker(config.getBackendType());
+        // 2. Docker 必填镜像、工作目录根、闲置回收时间；Runner 必填工作目录根
+        if (docker && (StrUtil.isBlank(config.getImage()) || StrUtil.isBlank(config.getWorkspaceRoot())
+                || config.getIdleTimeoutSeconds() == null)) {
             throw exception(SANDBOX_CONFIG_DOCKER_FIELD_REQUIRED);
         }
-        // 3. 工作目录根：绝对路径，规范化后不变；不能包含逗号、冒号（--mount 参数的分隔符）
+        // 3. 工作目录根：绝对路径，规范化后不变；Docker 不能包含逗号、冒号（--mount 参数的分隔符），Windows 宿主机的盘符允许冒号
         String workspaceRoot = config.getWorkspaceRoot();
         try {
-            Path root = Paths.get(workspaceRoot);
-            if (!root.isAbsolute() || !root.normalize().toString().equals(StrUtil.removeSuffix(workspaceRoot, "/"))
-                    || StrUtil.containsAny(workspaceRoot, ",", ":") || "/".equals(root.toString())) {
+            Path root = Paths.get(StrUtil.nullToEmpty(workspaceRoot));
+            if (StrUtil.isBlank(workspaceRoot) || !root.isAbsolute() || root.getNameCount() == 0
+                    || !root.normalize().toString().equals(StrUtil.removeSuffix(workspaceRoot, root.getFileSystem().getSeparator()))
+                    || (docker && StrUtil.containsAny(workspaceRoot, ",", ":"))) {
                 throw exception(SANDBOX_CONFIG_WORKSPACE_ROOT_INVALID);
             }
         } catch (InvalidPathException e) {
@@ -345,21 +392,30 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
             throw exception(SANDBOX_CONFIG_WORKSPACE_ROOT_OUT_OF_BASE, rootReason);
         }
         // 4. 镜像不能以 - 开头，避免被 docker 当作参数
-        if (StrUtil.startWith(config.getImage().trim(), "-") || StrUtil.containsBlank(config.getImage().trim())) {
+        if (docker && (StrUtil.startWith(config.getImage().trim(), "-") || StrUtil.containsBlank(config.getImage().trim()))) {
             throw exception(SANDBOX_CONFIG_BACKEND_CONFIG_INVALID, "镜像格式不正确");
         }
     }
 
-    private static void validateSandboxConfigEnable(AiSandboxConfigDO config) {
+    private void validateBackendType(AiSandboxConfigDO config) {
         if (!AiSandboxBackendTypeEnum.isSupported(config.getBackendType())) {
-            AiSandboxBackendTypeEnum backendType = AiSandboxBackendTypeEnum.valueOf(config.getBackendType());
-            throw exception(SANDBOX_CONFIG_BACKEND_UNSUPPORTED, backendType != null ? backendType.getName() : config.getBackendType());
+            throw exception(SANDBOX_CONFIG_BACKEND_UNSUPPORTED, config.getBackendType());
         }
+        if (AiSandboxBackendTypeEnum.isRunner(config.getBackendType()) && !runnerEnabled) {
+            throw exception(SANDBOX_CONFIG_RUNNER_DISABLED);
+        }
+    }
+
+    private void validateSandboxConfigEnable(AiSandboxConfigDO config) {
+        validateBackendType(config);
         if (CollUtil.isEmpty(config.getUserIds())) {
             throw exception(SANDBOX_CONFIG_USER_REQUIRED);
         }
     }
 
+    // TODO @AI：方法注释。类注释；
+    // TODO @AI：一些 emptyToNull 都去掉；最近一些跟 ai 模块相关的提交都检查下。。。。
+    // TODO @AI：链式调用！
     private static AiSandboxConfigDO buildSandboxConfig(AiSandboxConfigSaveReqVO reqVO) {
         AiSandboxConfigDO config = BeanUtils.toBean(reqVO, AiSandboxConfigDO.class);
         config.setName(StrUtil.trim(config.getName()));
@@ -367,13 +423,15 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
         config.setWorkspaceRoot(StrUtil.emptyToNull(StrUtil.trim(config.getWorkspaceRoot())));
         config.setUserIds(CollUtil.isEmpty(reqVO.getUserIds()) ? Collections.emptyList()
                 : CollUtil.distinct(CollUtil.removeNull(new ArrayList<>(reqVO.getUserIds()))));
-        // Docker 的闲置回收时间默认 1200 秒；未接入的后端不保存容器字段
+        // Docker 的闲置回收时间默认 1200 秒；其它后端不保存容器字段
         if (AiSandboxBackendTypeEnum.isDocker(config.getBackendType())) {
             config.setIdleTimeoutSeconds(ObjUtil.defaultIfNull(config.getIdleTimeoutSeconds(), DEFAULT_IDLE_TIMEOUT_SECONDS));
             config.setBackendConfig(ObjUtil.defaultIfNull(config.getBackendConfig(), new AiSandboxConfigDO.BackendConfig()));
+        } else {
+            config.setImage(null).setBackendConfig(null).setIdleTimeoutSeconds(null);
         }
-        // 跨会话复用默认关闭：每个会话使用独立实例
-        config.setReuseEnabled(Boolean.TRUE.equals(config.getReuseEnabled()));
+        // 跨会话复用默认关闭：每个会话使用独立实例；Runner 没有容器可复用，始终关闭
+        config.setReuseEnabled(AiSandboxBackendTypeEnum.isDocker(config.getBackendType()) && Boolean.TRUE.equals(config.getReuseEnabled()));
         return config;
     }
 

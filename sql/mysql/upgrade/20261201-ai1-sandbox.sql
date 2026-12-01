@@ -81,7 +81,7 @@ WHERE NOT EXISTS (SELECT 1 FROM `system_dict_type` d WHERE d.`type` = t.`type` A
 
 INSERT INTO `system_dict_data` (`sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
 SELECT t.`sort`, t.`label`, t.`value`, t.`dict_type`, 0, t.`color_type`, '', t.`remark`, '1', '2026-12-01 10:00:00', '1', '2026-12-01 10:00:00', b'0'
-FROM (SELECT 1 AS `sort`, 'Runner' AS `label`, '1' AS `value`, 'ai1_sandbox_backend_type' AS `dict_type`, 'info' AS `color_type`, '在宿主上直接执行；未接入' AS `remark`
+FROM (SELECT 1 AS `sort`, 'Runner' AS `label`, '1' AS `value`, 'ai1_sandbox_backend_type' AS `dict_type`, 'info' AS `color_type`, '在宿主上直接执行；需由部署显式启用' AS `remark`
       UNION ALL SELECT 2, 'Docker', '2', 'ai1_sandbox_backend_type', 'primary', 'Linux 容器'
       UNION ALL SELECT 1, '初始化', '1', 'ai1_sandbox_instance_status', 'warning', '首次启动，或在原实例上重建'
       UNION ALL SELECT 2, '使用中', '2', 'ai1_sandbox_instance_status', 'success', '已有容器，含执行结束后等待复用'

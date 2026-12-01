@@ -43,7 +43,7 @@ public class AiSandboxController {
     private AiAgentService agentService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建沙箱配置", description = "首版只接入 Docker；新增默认关闭，开启前需选择可用用户")
+    @Operation(summary = "创建沙箱配置", description = "支持 Docker、Runner（宿主机执行，需部署开启）；新增默认关闭，开启前需选择可用用户")
     @PreAuthorize("@ss.hasPermission('ai1:sandbox:create')")
     public CommonResult<Long> createSandboxConfig(@Valid @RequestBody AiSandboxConfigSaveReqVO createReqVO) {
         return success(sandboxConfigService.createSandboxConfig(createReqVO));

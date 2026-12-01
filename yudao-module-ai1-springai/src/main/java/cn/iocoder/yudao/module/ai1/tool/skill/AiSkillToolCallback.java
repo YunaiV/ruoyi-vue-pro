@@ -114,6 +114,18 @@ public class AiSkillToolCallback implements ToolCallback {
      * @return 技能清单
      */
     public static String buildSkillPrompt(List<AiSkillDO> skills, Map<Long, String> descriptions) {
+        return buildSkillPrompt(skills, descriptions, "需要时先调用 read_skill 读取技能说明，再按说明传入 path 读取所需文件，只读取必要的内容。");
+    }
+
+    /**
+     * 构建可用技能清单，使用指定的使用说明；例如说沙箱中改为从技能快照目录读取、执行
+     *
+     * @param skills       可用技能
+     * @param descriptions 模型说明，key 为技能编号
+     * @param instruction  清单前的使用说明（一行）
+     * @return 技能清单
+     */
+    public static String buildSkillPrompt(List<AiSkillDO> skills, Map<Long, String> descriptions, String instruction) {
         // 1. 先放名称：全部放得下则不预留省略提示，否则预留后截断
         int used = 0;
         List<AiSkillDO> listed = new ArrayList<>();
@@ -168,9 +180,7 @@ public class AiSkillToolCallback implements ToolCallback {
         if (omitted > 0) {
             skillList.append(StrUtil.format("- （清单长度受限，其余 {} 个技能未列出）\n", omitted));
         }
-        return "## 可用技能\n"
-                + "需要时先调用 read_skill 读取技能说明，再按说明传入 path 读取所需文件，只读取必要的内容。\n"
-                + skillList;
+        return "## 可用技能\n" + instruction + "\n" + skillList;
     }
 
     private static String descriptionOf(AiSkillDO skill, Map<Long, String> descriptions) {

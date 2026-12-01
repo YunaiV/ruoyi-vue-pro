@@ -112,6 +112,8 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
     private AiSandboxConfigService sandboxConfigService;
     @Resource
     private AiSandboxDockerClient dockerClient;
+    @Resource
+    private AiSandboxSkillSnapshotManager skillSnapshotManager;
 
     @Resource
     private RedissonClient redissonClient;
@@ -145,18 +147,77 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
             throw exception(SANDBOX_UNAVAILABLE, "沙箱实例不存在");
         }
         boolean shared = AiSandboxWorkspaceUtils.isShared(instance.getWorkspacePath());
+        boolean runner = AiSandboxBackendTypeEnum.isRunner(config.getBackendType());
         // 3. 工作区：挂载前校验实例所在的工作目录根仍在部署基准之下；已登记的目录访问不到时明确提示，不悄悄新建空目录；
-        //    共享实例补建本会话的子目录
+        //    共享实例补建本会话的子目录；技能目录须在创建容器前存在（Docker 只读挂载）
         Path workspace = validateWorkspace(instance, shared);
         Path sessionWorkspace = prepareSessionWorkspace(workspace, shared, session.getId());
-        // 4. 容器：确保就绪
-        String containerId = ensureContainer(instance, config, workspace, shared, session.getId());
-        return AiSandboxRuntimeBO.builder().tenantId(TenantContextHolder.getTenantId()).userId(session.getUserId())
-                .sandboxConfigId(config.getId()).instanceId(instance.getId()).containerId(containerId)
+        Path skillsDirectory = prepareSkillsDirectory(workspace, shared);
+        // 4. 执行环境：Docker 确保容器就绪；Runner 没有容器，只刷新活跃时间
+        String containerId = runner ? ensureRunner(instance)
+                : ensureContainer(instance, config, workspace, skillsDirectory, shared, session.getId());
+        AiSandboxRuntimeBO runtime = AiSandboxRuntimeBO.builder().tenantId(TenantContextHolder.getTenantId()).userId(session.getUserId())
+                .sandboxConfigId(config.getId()).backendType(config.getBackendType()).instanceId(instance.getId()).containerId(containerId)
                 .shared(shared).sessionId(session.getId())
                 .workspacePath(workspace).sessionWorkspacePath(sessionWorkspace)
-                .containerWorkingDirectory(AiSandboxWorkspaceUtils.getContainerWorkingDirectory(shared, session.getId()))
+                .containerWorkingDirectory(runner ? sessionWorkspace.toString()
+                        : AiSandboxWorkspaceUtils.getContainerWorkingDirectory(shared, session.getId()))
                 .build();
+        // 5. 技能快照：按会话用户同步本轮使用的技能
+        syncSkills(runtime, skillsDirectory, runner, agent);
+        return runtime;
+    }
+
+    /**
+     * 准备实例的技能目录：须是真实目录，不能是符号链接
+     */
+    private static Path prepareSkillsDirectory(Path workspace, boolean shared) {
+        Path skillsDirectory = AiSandboxWorkspaceUtils.getSkillsDirectory(workspace, shared);
+        try {
+            Files.createDirectories(skillsDirectory.getParent());
+            if (!Files.isDirectory(skillsDirectory, LinkOption.NOFOLLOW_LINKS)) {
+                Files.createDirectory(skillsDirectory);
+            }
+        } catch (IOException e) {
+            log.error("[prepareSkillsDirectory][技能目录({}) 创建失败]", skillsDirectory, e);
+            throw exception(SANDBOX_UNAVAILABLE, "工作区不可用：技能目录创建失败");
+        }
+        return skillsDirectory;
+    }
+
+    /**
+     * 同步本轮的技能快照：失败时移除本会话的旧快照，本轮不提供技能；旧快照也无法移除时，本轮整体不可用，不挂执行工具，
+     * 避免继续执行撤权、修改前的旧技能
+     */
+    private void syncSkills(AiSandboxRuntimeBO runtime, Path skillsDirectory, boolean runner, AiAgentDO agent) {
+        try {
+            runtime.setSkillSnapshot(skillSnapshotManager.sync(skillsDirectory,
+                    runner ? null : AiSandboxDockerClient.CONTAINER_SKILLS, runtime.getSessionId(), agent, runtime.getUserId()));
+        } catch (Exception e) {
+            log.warn("[syncSkills][会话({}) 的技能快照同步失败]", runtime.getSessionId(), e);
+            if (!skillSnapshotManager.clear(skillsDirectory, runtime.getSessionId())) {
+                throw exception(SANDBOX_UNAVAILABLE, "技能同步失败，且旧的技能快照无法移除，请稍后重试");
+            }
+            runtime.setSkillError("技能同步失败，本轮暂不提供技能");
+        }
+    }
+
+    /**
+     * Runner 的实例：没有容器，状态保持「使用中」、容器编号为空，只刷新活跃时间；不参与容器的回收流程
+     *
+     * @return 容器编号，始终为空
+     */
+    private String ensureRunner(AiSandboxInstanceDO instance) {
+        if (AiSandboxInstanceStatusEnum.ACTIVE.getStatus().equals(instance.getStatus()) && instance.getContainerId() == null) {
+            if (sandboxInstanceMapper.updateLastActiveTime(instance.getId(), null) > 0) {
+                return null;
+            }
+        } else if (instance.getContainerId() == null
+                && sandboxInstanceMapper.updateToInitializing(instance.getId(), instance.getStatus(), null) > 0
+                && sandboxInstanceMapper.updateToActive(instance.getId(), null) > 0) {
+            return null;
+        }
+        throw exception(SANDBOX_UNAVAILABLE, "沙箱实例状态已变化，请重试");
     }
 
     /**
@@ -169,7 +230,7 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
             throw exception(SANDBOX_UNAVAILABLE, "工作区不可用：" + rootReason);
         }
         Path root = Paths.get(config.getWorkspaceRoot());
-        boolean reuse = Boolean.TRUE.equals(config.getReuseEnabled());
+        boolean reuse = Boolean.TRUE.equals(config.getReuseEnabled()) && AiSandboxBackendTypeEnum.isDocker(config.getBackendType());
         // 2. 开启复用：关联已有的共享实例，只在会话尚未关联实例时写入
         if (reuse) {
             AiSandboxInstanceDO reusable = findReusableInstance(session, config, root);
@@ -218,14 +279,17 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
     }
 
     /**
-     * 插入实例：进入「初始化」并写入活跃时间；同一事务写入目录快照与会话的两个沙箱字段，之后创建目录
+     * 插入实例：Docker 进入「初始化」，Runner 没有容器直接「使用中」，并写入活跃时间；
+     * 同一事务写入目录快照与会话的两个沙箱字段，之后创建目录
      */
     private AiSandboxInstanceDO createInstance(AiSessionDO session, AiSandboxConfigDO config, Path root, boolean shared) {
         // 1. 插入实例、写入目录快照、关联会话：会话已删除、或已被关联时回滚
         Long tenantId = TenantContextHolder.getTenantId();
+        Integer initialStatus = AiSandboxBackendTypeEnum.isRunner(config.getBackendType())
+                ? AiSandboxInstanceStatusEnum.ACTIVE.getStatus() : AiSandboxInstanceStatusEnum.INITIALIZING.getStatus();
         AiSandboxInstanceDO instance = transactionTemplate.execute(status -> {
             AiSandboxInstanceDO newInstance = AiSandboxInstanceDO.builder().sandboxConfigId(config.getId())
-                    .status(AiSandboxInstanceStatusEnum.INITIALIZING.getStatus()).lastActiveTime(LocalDateTime.now()).build();
+                    .status(initialStatus).lastActiveTime(LocalDateTime.now()).build();
             sandboxInstanceMapper.insert(newInstance);
             String workspacePath = AiSandboxWorkspaceUtils.buildInstanceDirectory(root, tenantId, newInstance.getId(), shared).toString();
             sandboxInstanceMapper.updateWorkspacePath(newInstance.getId(), workspacePath);
@@ -302,36 +366,40 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
     }
 
     /**
-     * 确保容器就绪：使用中且容器运行时直接使用并刷新活跃时间；容器已不存在或已回收时在原实例上重建；
+     * 确保容器就绪：使用中且容器运行时直接使用并刷新活跃时间；容器已不存在、已回收、或没有挂载技能目录（旧版本创建）时在原实例上重建；
      * 初始化中时，共享实例若有其它会话正在执行（可能正在初始化）则等待，否则核对残留后接管。
      * 重建、接管时进入「初始化」与启动成功转为「使用中」都会写入活跃时间，即每次发起都已刷新
      *
      * @return 容器编号
      */
     private String ensureContainer(AiSandboxInstanceDO instance, AiSandboxConfigDO config, Path workspace,
-                                   boolean shared, Long sessionId) {
+                                   Path skillsDirectory, boolean shared, Long sessionId) {
         long waitDeadline = System.currentTimeMillis() + initializingWaitMillis;
         // 条件更新失败表示状态已被回收 Job 或其它会话改变：重读后按新状态再处理
         for (int attempt = 0; attempt < 3; ) {
             Integer status = instance.getStatus();
-            // 1. 使用中：容器运行中则直接使用；已停止、已不存在则重建
+            // 1. 使用中：容器运行中、且已挂载技能目录则直接使用；已停止、已不存在、未挂载技能目录则重建
             if (AiSandboxInstanceStatusEnum.ACTIVE.getStatus().equals(status)) {
                 String containerId = instance.getContainerId();
                 Boolean running = dockerClient.isContainerRunning(containerId);
-                if (running == null) {
+                Boolean mounted = Boolean.TRUE.equals(running) ? dockerClient.isSkillsMounted(containerId) : Boolean.FALSE;
+                if (running == null || mounted == null) {
                     throw exception(SANDBOX_UNAVAILABLE, "Docker 不可用，无法确认沙箱容器的状态");
                 }
-                if (running) {
+                if (running && mounted) {
                     // 开始使用：刷新活跃时间；失败表示容器已被回收 Job 认领
                     if (sandboxInstanceMapper.updateLastActiveTime(instance.getId(), containerId) > 0) {
                         return containerId;
                     }
+                } else if (running && shared && isOtherSessionExecuting(instance.getId(), sessionId)) {
+                    // 共享容器需要重建以挂载技能目录，但其它会话正在使用：不打断，本轮不可用
+                    throw exception(SANDBOX_UNAVAILABLE, "沙箱容器需要重建以挂载技能目录，但同一 Agent 的其它会话正在使用，请稍后重试");
                 } else if (sandboxInstanceMapper.updateToInitializing(instance.getId(), status, containerId) > 0) {
                     // 删除失败时保留「初始化」，下一次执行按标签核对残留后接管
                     if (!dockerClient.removeContainer(containerId)) {
-                        throw exception(SANDBOX_UNAVAILABLE, "已停止的沙箱容器删除失败，请稍后重试");
+                        throw exception(SANDBOX_UNAVAILABLE, "沙箱容器删除失败，无法重建，请稍后重试");
                     }
-                    return createContainer(instance, config, workspace);
+                    return createContainer(instance, config, workspace, skillsDirectory);
                 }
             // 2. 已回收：容器编号仍在时（上一次删除未确认）先删除；之后在原实例上重建，挂回原目录
             } else if (AiSandboxInstanceStatusEnum.RECYCLED.getStatus().equals(status)) {
@@ -340,7 +408,7 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
                     throw exception(SANDBOX_UNAVAILABLE, "上一次回收的沙箱容器删除失败，请稍后重试");
                 }
                 if (sandboxInstanceMapper.updateToInitializing(instance.getId(), status, containerId) > 0) {
-                    return createContainer(instance, config, workspace);
+                    return createContainer(instance, config, workspace, skillsDirectory);
                 }
             // 3. 初始化：首次启动，或上一次初始化结果不明
             } else if (AiSandboxInstanceStatusEnum.INITIALIZING.getStatus().equals(status)) {
@@ -356,7 +424,7 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
                 // 3.2 没有其它执行：上一次初始化已经结束，按标签核对并删除残留容器后接管
                 removeLeftoverContainers(instance.getId(), workspace);
                 if (sandboxInstanceMapper.updateToInitializing(instance.getId(), status, null) > 0) {
-                    return createContainer(instance, config, workspace);
+                    return createContainer(instance, config, workspace, skillsDirectory);
                 }
             }
             instance = reloadInstance(instance.getId());
@@ -390,13 +458,14 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
     /**
      * 在「初始化」状态下创建容器：成功时写入容器编号并转为「使用中」；确认失败且没有残留时置为「已回收」；结果不明时保留「初始化」
      */
-    private String createContainer(AiSandboxInstanceDO instance, AiSandboxConfigDO config, Path workspace) {
+    private String createContainer(AiSandboxInstanceDO instance, AiSandboxConfigDO config, Path workspace, Path skillsDirectory) {
         AiSandboxConfigDO.BackendConfig backendConfig = ObjUtil.defaultIfNull(config.getBackendConfig(), new AiSandboxConfigDO.BackendConfig());
         String containerId;
         try {
             AiSandboxDockerClient.ContainerSpec spec = AiSandboxDockerClient.ContainerSpec.builder()
                     .tenantId(TenantContextHolder.getTenantId()).instanceId(instance.getId())
-                    .image(config.getImage()).hostDirectory(workspace).user(dockerClient.prepareContainerUser(workspace))
+                    .image(config.getImage()).hostDirectory(workspace).skillsDirectory(skillsDirectory)
+                    .user(dockerClient.prepareContainerUser(workspace))
                     .cpus(backendConfig.getCpus()).memoryMb(backendConfig.getMemoryMb())
                     .pidsLimit(backendConfig.getPidsLimit()).networkEnabled(backendConfig.getNetworkEnabled()).build();
             containerId = dockerClient.createContainer(spec);
@@ -424,9 +493,10 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
             return;
         }
         try {
-            if (runtime.isShared()) {
+            if (runtime.isShared() || runtime.getContainerId() == null) {
                 // 共享实例：只结束本次执行经工具启动的后台命令（按命令记录的容器内 PID），不影响同一容器内其它会话的进程；
-                // 命令自行脱离的孙进程可能残留，由闲置回收删除容器时清理
+                // 命令自行脱离的孙进程可能残留，由闲置回收删除容器时清理。
+                // Runner（宿主机执行）：同样只结束本次执行记录的后台命令，不做宿主机上的全局清理
                 for (ExecHandle handle : runtime.getBackgroundHandles()) {
                     killQuietly(handle);
                 }
@@ -513,8 +583,10 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
                 convertSet(candidates, AiSandboxInstanceDO::getSandboxConfigId)), AiSandboxConfigDO::getId);
         for (AiSandboxInstanceDO instance : candidates) {
             // 2. 截止时间：配置开启时按其当前的闲置回收时间；已停用、已删除、不存在时，执行结束超过宽限即回收
+            // Runner 的实例没有容器，不参与回收
             AiSandboxConfigDO config = configMap.get(instance.getSandboxConfigId());
-            if (config != null && !AiSandboxBackendTypeEnum.isDocker(config.getBackendType())) {
+            if (instance.getContainerId() == null
+                    || (config != null && !AiSandboxBackendTypeEnum.isDocker(config.getBackendType()))) {
                 continue;
             }
             long idleSeconds = config != null && CommonStatusEnum.isEnable(config.getStatus())
@@ -657,7 +729,13 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
                     String.valueOf(session.getId()), workspace)) {
                 return false;
             }
-            // 3. 实例不再被其它会话引用：回收容器，删除实例目录
+            // 2.2 本会话的技能快照：技能目录不存在（旧版本创建的实例）时跳过
+            Path skillsDirectory = AiSandboxWorkspaceUtils.getSkillsDirectory(workspace, shared);
+            if (Files.isDirectory(skillsDirectory, LinkOption.NOFOLLOW_LINKS) && !deleteDirectory(
+                    skillsDirectory.resolve(String.valueOf(session.getId())), String.valueOf(session.getId()), skillsDirectory)) {
+                return false;
+            }
+            // 3. 实例不再被其它会话引用：回收容器，删除实例目录与技能目录
             boolean referenced = CollUtil.anyMatch(sessionMapper.selectListBySandboxInstanceIdsIgnoreDeleted(
                     Collections.singleton(instance.getId())), other -> ObjUtil.notEqual(other.getId(), session.getId()));
             if (!referenced) {
@@ -665,6 +743,9 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
                     return false;
                 }
                 if (!deleteDirectory(workspace, String.valueOf(instance.getId()), AiSandboxWorkspaceUtils.getRoot(workspace, shared))) {
+                    return false;
+                }
+                if (!deleteDirectory(skillsDirectory, String.valueOf(instance.getId()), AiSandboxWorkspaceUtils.getRoot(workspace, shared))) {
                     return false;
                 }
                 sandboxInstanceMapper.updateWorkspacePath(instance.getId(), null);
@@ -683,8 +764,9 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
      */
     private boolean recycleUnreferencedInstance(AiSandboxInstanceDO instance, Path workspace) {
         if (AiSandboxInstanceStatusEnum.ACTIVE.getStatus().equals(instance.getStatus())) {
+            // Runner 的实例没有容器：只置为「已回收」
             return sandboxInstanceMapper.updateToRecycled(instance.getId(), instance.getStatus(), instance.getContainerId(), null) > 0
-                    && removeClaimedContainer(instance.getId(), instance.getContainerId());
+                    && (instance.getContainerId() == null || removeClaimedContainer(instance.getId(), instance.getContainerId()));
         }
         if (AiSandboxInstanceStatusEnum.RECYCLED.getStatus().equals(instance.getStatus()) && instance.getContainerId() != null) {
             return removeClaimedContainer(instance.getId(), instance.getContainerId());

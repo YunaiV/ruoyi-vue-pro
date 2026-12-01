@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -21,9 +22,11 @@ import java.util.concurrent.TimeUnit;
 /**
  * AI 沙箱的 Docker 容器供应层：通过本机 docker CLI 创建、检查、删除沙箱容器
  *
- * 1. 只拼 argv，不经过 shell；参数都来自管理员配置与服务生成的路径，不接受模型或普通用户输入
+ * 1. 只拼 argv，不经过宿主 shell；容器管理的参数都来自管理员配置与服务生成的路径，
+ *    容器内文件工具的路径、内容只作为 docker exec 的参数与标准输入传入，不拼进命令文本
  * 2. docker run 时统一加固：非 root、默认 --network none、CPU / 内存 / pids 上限、--cap-drop ALL、no-new-privileges，
- *    只 bind mount 本实例目录到 /workspace，/tmp 保持可写（超时 kill 需要写 PID 文件）；这些不是 Agent Utils builder 的默认行为
+ *    只 bind mount 本实例目录到 /workspace、本实例的技能目录只读挂到 /skills，/tmp 保持可写（超时 kill 需要写 PID 文件）；
+ *    这些不是 Agent Utils builder 的默认行为
  * 3. 容器标签只写租户编号、实例编号、挂载目录、创建时间，不写 Agent 或会话；按标签查找残留容器时同时匹配挂载目录，
  *    同一 Docker daemon 上的其它环境（其它数据库、测试库）即使实例编号、租户编号相同，也不会被误删
  * 4. 命令在容器里经 Agent Utils 的 DockerCliExecBackend 附着模式（containerId）执行，不挂 Docker socket
@@ -42,6 +45,10 @@ public class AiSandboxDockerClient {
      * 容器内的工作目录：本实例目录挂载到这里
      */
     public static final String CONTAINER_WORKSPACE = "/workspace";
+    /**
+     * 容器内的技能目录：本实例的技能目录只读挂载到这里，其下按会话存放技能快照
+     */
+    public static final String CONTAINER_SKILLS = "/skills";
 
     /**
      * 标签前缀
@@ -110,8 +117,12 @@ public class AiSandboxDockerClient {
         List<String> argv = new ArrayList<>(Arrays.asList(DOCKER_COMMAND, "run", "-d", "--name", name));
         argv.addAll(buildLabelArgs(spec.getTenantId(), spec.getInstanceId(), spec.getHostDirectory()));
         argv.addAll(buildHardeningArgs(spec));
-        argv.addAll(Arrays.asList("--mount", "type=bind,source=" + spec.getHostDirectory() + ",target=" + CONTAINER_WORKSPACE,
-                "-w", CONTAINER_WORKSPACE, "--entrypoint", "sleep", spec.getImage(), "2147483647"));
+        argv.addAll(Arrays.asList("--mount", "type=bind,source=" + spec.getHostDirectory() + ",target=" + CONTAINER_WORKSPACE));
+        // 技能目录只读挂载：挂载的是稳定的父目录，会话快照在宿主侧原地增删，容器无需重建即可看到
+        if (spec.getSkillsDirectory() != null) {
+            argv.addAll(Arrays.asList("--mount", "type=bind,source=" + spec.getSkillsDirectory() + ",target=" + CONTAINER_SKILLS + ",readonly"));
+        }
+        argv.addAll(Arrays.asList("-w", CONTAINER_WORKSPACE, "--entrypoint", "sleep", spec.getImage(), "2147483647"));
         CommandResult result = execute(argv, CREATE_TIMEOUT_MILLIS);
         // 执行线程被中断（例如说用户停止回复）时，暂时清除中断标志，保证下面的核对与清理命令能执行完，结束后恢复
         boolean interrupted = Thread.interrupted();
@@ -152,6 +163,81 @@ public class AiSandboxDockerClient {
             return "true".equals(result.getStdout().trim());
         }
         return isNoSuchContainer(result) ? Boolean.FALSE : null;
+    }
+
+    /**
+     * 判断容器是否挂载了技能目录：早于技能快照创建的容器没有该挂载，需要重建
+     *
+     * @return true 已挂载；false 未挂载或容器不存在；null 无法确认（docker 不可用）
+     */
+    public Boolean isSkillsMounted(String containerId) {
+        CommandResult result = execute(Arrays.asList(DOCKER_COMMAND, "container", "inspect", "-f",
+                "{{range .Mounts}}{{println .Destination}}{{end}}", containerId), CONTROL_TIMEOUT_MILLIS);
+        if (result.isSuccess()) {
+            return StrUtil.splitTrim(result.getStdout(), '\n').contains(CONTAINER_SKILLS);
+        }
+        return isNoSuchContainer(result) ? Boolean.FALSE : null;
+    }
+
+    /**
+     * 在容器内执行固定命令（docker exec，只拼 argv、不经过宿主 shell），按字节读写标准输入输出：
+     * 供容器内的文件工具使用，路径、内容都作为参数或标准输入传入，不拼进命令文本
+     *
+     * @param containerId      容器编号
+     * @param workingDirectory 容器内的当前目录
+     * @param command          容器内的命令及参数
+     * @param stdin            标准输入；为空时不传入
+     * @param maxStdoutBytes   最多保留的标准输出字节数，超出部分丢弃并标记截断
+     * @param timeoutMillis    超时时间
+     * @return 执行结果
+     */
+    // TODO @AI：方法内注释；
+    public ExecBytesResult exec(String containerId, String workingDirectory, List<String> command, byte[] stdin,
+                                int maxStdoutBytes, long timeoutMillis) {
+        List<String> argv = new ArrayList<>(Arrays.asList(DOCKER_COMMAND, "exec"));
+        if (stdin != null) {
+            argv.add("-i");
+        }
+        argv.addAll(Arrays.asList("-w", workingDirectory, containerId));
+        argv.addAll(command);
+        Process process;
+        try {
+            process = new ProcessBuilder(argv).start();
+        } catch (IOException e) {
+            return new ExecBytesResult(-1, new byte[0], false, e.getMessage(), false);
+        }
+        OutputReader stdout = new OutputReader(process.getInputStream(), maxStdoutBytes + 1);
+        OutputReader stderr = new OutputReader(process.getErrorStream(), MAX_OUTPUT_LENGTH);
+        stdout.start();
+        stderr.start();
+        // 标准输入：在单独的线程写完即关闭，容器内命令不读取时也不阻塞超时判断；提前退出时忽略管道错误，以退出码为准
+        Thread writer = new Thread(() -> {
+            try (OutputStream in = process.getOutputStream()) {
+                if (stdin != null) {
+                    in.write(stdin);
+                }
+            } catch (IOException ignored) {
+                // 进程已结束
+            }
+        }, "ai1-sandbox-exec-stdin");
+        writer.setDaemon(true);
+        writer.start();
+        try {
+            if (!process.waitFor(timeoutMillis, TimeUnit.MILLISECONDS)) {
+                process.destroyForcibly();
+                return new ExecBytesResult(-1, new byte[0], false, "执行超时：" + timeoutMillis + "ms", true);
+            }
+            stdout.join(1000);
+            stderr.join(1000);
+            byte[] bytes = stdout.getBytes();
+            boolean truncated = bytes.length > maxStdoutBytes;
+            return new ExecBytesResult(process.exitValue(), truncated ? Arrays.copyOf(bytes, maxStdoutBytes) : bytes,
+                    truncated, stderr.getText(), false);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            process.destroyForcibly();
+            return new ExecBytesResult(-1, new byte[0], false, "执行被中断", true);
+        }
     }
 
     /**
@@ -219,7 +305,7 @@ public class AiSandboxDockerClient {
         argv.addAll(Arrays.asList("--mount", "type=bind,source=" + spec.getHostDirectory() + ",target=" + CONTAINER_WORKSPACE,
                 "-w", CONTAINER_WORKSPACE, "--entrypoint", "/bin/sh", spec.getImage(), "-c",
                 "printf '%s' \"$1\" > " + CONTAINER_WORKSPACE + "/" + probeFile + " && cat " + CONTAINER_WORKSPACE + "/" + probeFile
-                        + " && command -v sleep >/dev/null", "probe", probeText));
+                        + " && command -v sleep >/dev/null && command -v realpath >/dev/null", "probe", probeText));
         return execute(argv, CREATE_TIMEOUT_MILLIS);
     }
 
@@ -343,6 +429,10 @@ public class AiSandboxDockerClient {
          */
         private final Path hostDirectory;
         /**
+         * 只读挂载到 /skills 的宿主目录；为空时不挂载（例如说配置测试的临时容器）
+         */
+        private final Path skillsDirectory;
+        /**
          * 容器内的运行用户，格式为 uid:gid，不能是 root
          */
         private final String user;
@@ -386,15 +476,51 @@ public class AiSandboxDockerClient {
     }
 
     /**
-     * 读取进程输出的线程
+     * 字节形式的命令结果：供容器内的文件工具使用
      */
+    @Getter
+    // TODO @AI：变量注释；
+    public static class ExecBytesResult {
+
+        private final int exitCode;
+        private final byte[] stdout;
+        /**
+         * 标准输出是否超出保留上限而被截断
+         */
+        private final boolean truncated;
+        private final String stderr;
+        /**
+         * 是否超时或被中断：结果不明
+         */
+        private final boolean timedOut;
+
+        public ExecBytesResult(int exitCode, byte[] stdout, boolean truncated, String stderr, boolean timedOut) {
+            this.exitCode = exitCode;
+            this.stdout = stdout;
+            this.truncated = truncated;
+            this.stderr = StrUtil.maxLength(StrUtil.nullToEmpty(stderr), MAX_OUTPUT_LENGTH);
+            this.timedOut = timedOut;
+        }
+
+    }
+
+    /**
+     * 读取进程输出的线程：超出上限的部分继续读出丢弃，避免进程因管道写满而阻塞
+     */
+    // TODO @AI：变量注释；
     private static class OutputReader extends Thread {
 
         private final InputStream stream;
+        private final int maxBytes;
         private final ByteArrayOutputStream buffer = new ByteArrayOutputStream();
 
         OutputReader(InputStream stream) {
+            this(stream, MAX_OUTPUT_LENGTH * 4);
+        }
+
+        OutputReader(InputStream stream, int maxBytes) {
             this.stream = stream;
+            this.maxBytes = maxBytes;
             setDaemon(true);
         }
 
@@ -405,8 +531,9 @@ public class AiSandboxDockerClient {
                 int read;
                 while ((read = in.read(bytes)) != -1) {
                     synchronized (buffer) {
-                        if (buffer.size() < MAX_OUTPUT_LENGTH * 4) {
-                            buffer.write(bytes, 0, read);
+                        int remaining = maxBytes - buffer.size();
+                        if (remaining > 0) {
+                            buffer.write(bytes, 0, Math.min(read, remaining));
                         }
                     }
                 }
@@ -418,6 +545,12 @@ public class AiSandboxDockerClient {
         String getText() {
             synchronized (buffer) {
                 return buffer.toString(StandardCharsets.UTF_8);
+            }
+        }
+
+        byte[] getBytes() {
+            synchronized (buffer) {
+                return buffer.toByteArray();
             }
         }
 

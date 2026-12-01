@@ -10,6 +10,8 @@ import cn.iocoder.yudao.module.ai1.dal.dataobject.sandbox.AiSandboxConfigDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.sandbox.AiSandboxInstanceDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionMessageDO;
+import cn.iocoder.yudao.module.ai1.dal.dataobject.skill.AiSkillDO;
+import cn.iocoder.yudao.module.ai1.dal.dataobject.skill.AiSkillFileDO;
 import cn.iocoder.yudao.module.ai1.dal.mysql.sandbox.AiSandboxConfigMapper;
 import cn.iocoder.yudao.module.ai1.dal.mysql.sandbox.AiSandboxInstanceMapper;
 import cn.iocoder.yudao.module.ai1.dal.mysql.session.AiSessionMapper;
@@ -17,10 +19,13 @@ import cn.iocoder.yudao.module.ai1.dal.mysql.session.AiSessionMessageMapper;
 import cn.iocoder.yudao.module.ai1.enums.sandbox.AiSandboxBackendTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.sandbox.AiSandboxInstanceStatusEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageStatusEnum;
+import cn.iocoder.yudao.module.ai1.enums.skill.AiSkillFileTypeEnum;
 import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai1.service.sandbox.bo.AiSandboxRuntimeBO;
 import cn.iocoder.yudao.module.ai1.service.sandbox.docker.AiSandboxDockerClient;
 import cn.iocoder.yudao.module.ai1.service.sandbox.docker.AiSandboxDockerException;
+import cn.iocoder.yudao.module.ai1.service.skill.AiSkillFileService;
+import cn.iocoder.yudao.module.ai1.service.skill.AiSkillService;
 import cn.iocoder.yudao.module.ai1.util.AiSandboxWorkspaceUtils;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
@@ -39,6 +44,7 @@ import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -60,7 +66,7 @@ import static org.mockito.Mockito.*;
  *
  * @author 芋道源码
  */
-@Import({AiSandboxInstanceServiceImpl.class, AiSandboxConfigServiceImpl.class})
+@Import({AiSandboxInstanceServiceImpl.class, AiSandboxConfigServiceImpl.class, AiSandboxSkillSnapshotManager.class})
 public class AiSandboxInstanceServiceImplTest extends BaseDbUnitTest {
 
     private static final Long TENANT_ID = 1L;
@@ -91,6 +97,10 @@ public class AiSandboxInstanceServiceImplTest extends BaseDbUnitTest {
     private RedissonClient redissonClient;
     @MockitoBean
     private TransactionTemplate transactionTemplate;
+    @MockitoBean
+    private AiSkillService skillService;
+    @MockitoBean
+    private AiSkillFileService skillFileService;
 
     @TempDir
     Path tempDir;
@@ -104,6 +114,8 @@ public class AiSandboxInstanceServiceImplTest extends BaseDbUnitTest {
         root = Files.createDirectory(tempDir.resolve("root"));
         // 部署基准：tempDir；工作目录根为其下直属的 root
         ReflectionTestUtils.setField(sandboxConfigService, "workspaceBase", tempDir.toString());
+        // Runner：默认关闭（Spring 上下文在测试间复用，需要重置）
+        ReflectionTestUtils.setField(sandboxConfigService, "runnerEnabled", false);
         // 事务：单元测试中直接执行
         when(transactionTemplate.execute(any())).thenAnswer(invocation ->
                 ((TransactionCallback<Object>) invocation.getArgument(0)).doInTransaction(mock(org.springframework.transaction.TransactionStatus.class)));
@@ -113,6 +125,7 @@ public class AiSandboxInstanceServiceImplTest extends BaseDbUnitTest {
         when(dockerClient.removeContainer(anyString())).thenReturn(true);
         when(dockerClient.createContainer(any())).thenReturn("cid-1", "cid-2", "cid-3");
         when(dockerClient.isContainerRunning(anyString())).thenReturn(true);
+        when(dockerClient.isSkillsMounted(anyString())).thenReturn(true);
         // 执行锁：默认未持有
         RLock lock = mock(RLock.class);
         when(redissonClient.getLock(anyString())).thenReturn(lock);
@@ -421,6 +434,185 @@ public class AiSandboxInstanceServiceImplTest extends BaseDbUnitTest {
         assertTrue(instance.getLastActiveTime().isAfter(oldTime));
         assertEquals(AiSandboxInstanceStatusEnum.ACTIVE.getStatus(), instance.getStatus());
         assertEquals("cid-1", instance.getContainerId());
+    }
+
+    // ========== 技能快照 ==========
+
+    @Test
+    public void testEnsure_skillSnapshot() throws Exception {
+        AiSandboxConfigDO config = insertConfig(Collections.singletonList(USER_ID));
+        AiSessionDO session = insertSession(null);
+        AiAgentDO agent = buildSkillAgent(config);
+        mockSkill("echo v1");
+
+        // 调用：首次执行，技能目录挂载到容器的 /skills，快照按会话、内容指纹存放，文件字节与相对路径保持原样
+        AiSandboxRuntimeBO first = sandboxInstanceService.ensureSandboxInitialized(session, agent);
+        Path skillsDirectory = AiSandboxWorkspaceUtils.getSkillsDirectory(first.getWorkspacePath(), false);
+        verify(dockerClient).createContainer(argThat(spec -> skillsDirectory.equals(spec.getSkillsDirectory())));
+        Path snapshot1 = first.getSkillSnapshot().getHostPath();
+        assertEquals(skillsDirectory.resolve(String.valueOf(session.getId())), snapshot1.getParent());
+        assertEquals("/skills/" + session.getId() + "/" + snapshot1.getFileName(), first.getSkillSnapshot().getPath());
+        assertEquals("---\nname: demo\ndescription: 演示技能\n---\n说明", Files.readString(snapshot1.resolve("demo/SKILL.md")));
+        assertEquals("echo v1", Files.readString(snapshot1.resolve("demo/scripts/run.sh")));
+        assertEquals("演示技能", first.getSkillSnapshot().getDescriptions().get(1L));
+        assertNull(first.getSkillError());
+        if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
+            assertTrue(Files.isExecutable(snapshot1.resolve("demo/scripts/run.sh")));
+            assertFalse(Files.isWritable(snapshot1.resolve("demo/SKILL.md")));
+        }
+
+        // 调用：内容不变，复用同一快照
+        AiSandboxRuntimeBO second = sandboxInstanceService.ensureSandboxInitialized(sessionMapper.selectById(session.getId()), agent);
+        assertEquals(snapshot1, second.getSkillSnapshot().getHostPath());
+        // 调用：内容变化，换新快照，旧版本移除
+        mockSkill("echo v2");
+        AiSandboxRuntimeBO third = sandboxInstanceService.ensureSandboxInitialized(sessionMapper.selectById(session.getId()), agent);
+        assertNotEquals(snapshot1, third.getSkillSnapshot().getHostPath());
+        assertFalse(Files.exists(snapshot1));
+        assertEquals("echo v2", Files.readString(third.getSkillSnapshot().getHostPath().resolve("demo/scripts/run.sh")));
+        // 调用：撤权后没有可用技能，本会话的快照全部移除
+        when(skillService.getUsableSkillList(any(), eq(USER_ID))).thenReturn(Collections.emptyList());
+        AiSandboxRuntimeBO fourth = sandboxInstanceService.ensureSandboxInitialized(sessionMapper.selectById(session.getId()), agent);
+        assertNull(fourth.getSkillSnapshot());
+        assertFalse(Files.exists(skillsDirectory.resolve(String.valueOf(session.getId()))));
+        // 断言：容器只创建一次，快照在稳定的挂载目录中原地切换
+        verify(dockerClient, times(1)).createContainer(any());
+    }
+
+    @Test
+    public void testEnsure_skillSnapshotInvalidFileSkipped() {
+        AiSandboxConfigDO config = insertConfig(Collections.singletonList(USER_ID));
+        AiSessionDO session = insertSession(null);
+        when(skillService.getUsableSkillList(any(), eq(USER_ID))).thenReturn(List.of(new AiSkillDO().setId(1L).setName("demo")));
+        // mock：文件名带路径分隔符（不信任数据库中的文件名）
+        when(skillFileService.getSkillFileListBySkillId(1L)).thenReturn(List.of(
+                buildSkillFile(10L, 0L, "SKILL.md", AiSkillFileTypeEnum.FILE, "x"),
+                buildSkillFile(11L, 0L, "../evil.sh", AiSkillFileTypeEnum.FILE, "rm -rf /")));
+
+        // 调用：该技能整个跳过，不写出任何文件
+        AiSandboxRuntimeBO runtime = sandboxInstanceService.ensureSandboxInitialized(session, buildSkillAgent(config));
+        assertNull(runtime.getSkillSnapshot());
+        assertFalse(Files.exists(runtime.getWorkspacePath().getParent().resolve("evil.sh")));
+    }
+
+    @Test
+    public void testEnsure_skillSyncFailed() {
+        AiSandboxConfigDO config = insertConfig(Collections.singletonList(USER_ID));
+        AiSessionDO session = insertSession(null);
+        AiAgentDO agent = buildSkillAgent(config);
+        mockSkill("echo v1");
+        AiSandboxRuntimeBO first = sandboxInstanceService.ensureSandboxInitialized(session, agent);
+        Path oldSnapshot = first.getSkillSnapshot().getHostPath();
+        // mock：读取技能失败
+        when(skillFileService.getSkillFileListBySkillId(1L)).thenThrow(new IllegalStateException("db error"));
+
+        // 调用：本轮不提供技能，旧快照移除，不继续执行旧技能
+        AiSandboxRuntimeBO second = sandboxInstanceService.ensureSandboxInitialized(sessionMapper.selectById(session.getId()), agent);
+        assertNull(second.getSkillSnapshot());
+        assertEquals("技能同步失败，本轮暂不提供技能", second.getSkillError());
+        assertFalse(Files.exists(oldSnapshot));
+    }
+
+    @Test
+    public void testEnsure_rebuildWhenSkillsNotMounted() {
+        AiSandboxConfigDO config = insertConfig(Collections.singletonList(USER_ID));
+        AiSessionDO session = insertSession(null);
+        sandboxInstanceService.ensureSandboxInitialized(session, buildAgent(config));
+        // mock：旧版本创建的容器没有挂载技能目录
+        when(dockerClient.isSkillsMounted("cid-1")).thenReturn(false);
+
+        // 调用：删除后在原实例上重建
+        AiSandboxRuntimeBO runtime = sandboxInstanceService.ensureSandboxInitialized(sessionMapper.selectById(session.getId()), buildAgent(config));
+        verify(dockerClient).removeContainer("cid-1");
+        assertEquals("cid-2", runtime.getContainerId());
+    }
+
+    @Test
+    public void testEnsure_sharedNotMountedWhileOtherExecuting() {
+        AiSandboxConfigDO config = insertConfig(Collections.singletonList(USER_ID), true);
+        AiSessionDO session1 = insertSession(null);
+        AiSessionDO session2 = insertSession(null);
+        sandboxInstanceService.ensureSandboxInitialized(session1, buildAgent(config));
+        sandboxInstanceService.ensureSandboxInitialized(session2, buildAgent(config));
+        insertMessage(session1.getId(), AiSessionMessageStatusEnum.GENERATING.getStatus());
+        when(dockerClient.isSkillsMounted("cid-1")).thenReturn(false);
+
+        // 调用：共享容器需要重建，但其它会话正在使用：本轮不可用，不删除容器
+        ServiceException ex = assertSandboxUnavailable(() -> sandboxInstanceService.ensureSandboxInitialized(
+                sessionMapper.selectById(session2.getId()), buildAgent(config)));
+        assertTrue(ex.getMessage().contains("其它会话正在使用"), ex.getMessage());
+        verify(dockerClient, never()).removeContainer(anyString());
+    }
+
+    @Test
+    public void testClean_deletedSessionSkills() {
+        AiSandboxConfigDO config = insertConfig(Collections.singletonList(USER_ID));
+        AiSessionDO session = insertSession(null);
+        mockSkill("echo v1");
+        AiSandboxRuntimeBO runtime = sandboxInstanceService.ensureSandboxInitialized(session, buildSkillAgent(config));
+        Path skillsDirectory = AiSandboxWorkspaceUtils.getSkillsDirectory(runtime.getWorkspacePath(), false);
+        assertTrue(Files.exists(runtime.getSkillSnapshot().getHostPath()));
+        sessionMapper.deleteById(session.getId());
+
+        // 调用：实例不再被引用，技能目录随实例目录删除
+        assertEquals(1, sandboxInstanceService.cleanDeletedSessionSandboxWorkspaces());
+        assertFalse(Files.exists(skillsDirectory));
+        assertFalse(Files.exists(runtime.getWorkspacePath()));
+    }
+
+    // ========== Runner ==========
+
+    @Test
+    public void testEnsure_runner() throws Exception {
+        ReflectionTestUtils.setField(sandboxConfigService, "runnerEnabled", true);
+        AiSandboxConfigDO config = insertRunnerConfig();
+        AiSessionDO session = insertSession(null);
+        mockSkill("echo v1");
+
+        // 调用：没有容器，实例直接「使用中」；工作目录与技能快照都是宿主路径；配置的复用开关不生效
+        AiSandboxRuntimeBO runtime = sandboxInstanceService.ensureSandboxInitialized(session, buildSkillAgent(config));
+        AiSandboxInstanceDO instance = sandboxInstanceMapper.selectById(runtime.getInstanceId());
+        assertEquals(AiSandboxInstanceStatusEnum.ACTIVE.getStatus(), instance.getStatus());
+        assertNull(instance.getContainerId());
+        assertNull(runtime.getContainerId());
+        assertFalse(runtime.isShared());
+        assertEquals(AiSandboxBackendTypeEnum.RUNNER.getType(), runtime.getBackendType());
+        assertEquals(runtime.getSessionWorkspacePath().toString(), runtime.getContainerWorkingDirectory());
+        assertEquals(runtime.getSkillSnapshot().getHostPath().toString(), runtime.getSkillSnapshot().getPath());
+        assertTrue(Files.exists(runtime.getSkillSnapshot().getHostPath().resolve("demo/scripts/run.sh")));
+        // 调用：再次执行，沿用实例，只刷新活跃时间
+        AiSandboxRuntimeBO second = sandboxInstanceService.ensureSandboxInitialized(sessionMapper.selectById(session.getId()), buildSkillAgent(config));
+        assertEquals(runtime.getInstanceId(), second.getInstanceId());
+        // 调用：收尾只结束本次登记的后台命令，不做宿主机上的全局清理
+        ExecHandle handle = mock(ExecHandle.class);
+        when(handle.isAlive()).thenReturn(true);
+        second.getBackgroundHandles().add(handle);
+        sandboxInstanceService.finishSandboxExecution(second);
+        verify(handle).kill();
+        // 调用：闲置很久也不参与容器回收
+        sandboxInstanceMapper.updateById(new AiSandboxInstanceDO().setId(runtime.getInstanceId())
+                .setLastActiveTime(LocalDateTime.now().minusDays(1)));
+        assertEquals(0, sandboxInstanceService.recycleIdleSandboxInstances());
+        assertEquals(AiSandboxInstanceStatusEnum.ACTIVE.getStatus(), sandboxInstanceMapper.selectById(runtime.getInstanceId()).getStatus());
+        // 断言：全程不访问 Docker
+        verifyNoInteractions(dockerClient);
+        // 调用：会话删除后清理目录，实例置为已回收
+        sessionMapper.deleteById(session.getId());
+        assertEquals(1, sandboxInstanceService.cleanDeletedSessionSandboxWorkspaces());
+        assertFalse(Files.exists(runtime.getWorkspacePath()));
+        assertEquals(AiSandboxInstanceStatusEnum.RECYCLED.getStatus(), sandboxInstanceMapper.selectById(runtime.getInstanceId()).getStatus());
+    }
+
+    @Test
+    public void testEnsure_runnerDisabled() {
+        AiSandboxConfigDO config = insertRunnerConfig();
+        AiSessionDO session = insertSession(null);
+
+        // 调用：服务未开启 Runner，不可用，也不改走 Docker
+        ServiceException ex = assertSandboxUnavailable(() -> sandboxInstanceService.ensureSandboxInitialized(session, buildAgent(config)));
+        assertEquals("沙箱不可用：服务未开启 Runner（宿主机执行）", ex.getMessage());
+        assertTrue(sandboxInstanceMapper.selectList().isEmpty());
+        verifyNoInteractions(dockerClient);
     }
 
     // ========== 复用 ==========
@@ -860,6 +1052,7 @@ public class AiSandboxInstanceServiceImplTest extends BaseDbUnitTest {
         // mock：当前节点访问不到工作目录根（例如未挂载）
         Path workspace = Paths.get(instance.getWorkspacePath());
         Files.delete(workspace);
+        org.springframework.util.FileSystemUtils.deleteRecursively(workspace.getParent().resolve(AiSandboxWorkspaceUtils.SKILLS_DIRECTORY));
         Files.delete(workspace.getParent());
         Files.delete(root);
 
@@ -975,6 +1168,33 @@ public class AiSandboxInstanceServiceImplTest extends BaseDbUnitTest {
 
     private static AiAgentDO buildAgent(AiSandboxConfigDO config) {
         return new AiAgentDO().setId(1L).setSandboxConfigId(config.getId());
+    }
+
+    private static AiAgentDO buildSkillAgent(AiSandboxConfigDO config) {
+        return buildAgent(config).setSkillEnabled(true).setSkillIds(List.of(1L));
+    }
+
+    private AiSandboxConfigDO insertRunnerConfig() {
+        AiSandboxConfigDO config = new AiSandboxConfigDO().setName("runner-" + System.nanoTime()).setReuseEnabled(true)
+                .setBackendType(AiSandboxBackendTypeEnum.RUNNER.getType()).setWorkspaceRoot(root.toString())
+                .setUserIds(Collections.singletonList(USER_ID)).setStatus(CommonStatusEnum.ENABLE.getStatus());
+        sandboxConfigMapper.insert(config);
+        return config;
+    }
+
+    /**
+     * mock 一个可用技能 demo：SKILL.md 与 scripts/run.sh
+     */
+    private void mockSkill(String script) {
+        when(skillService.getUsableSkillList(any(), eq(USER_ID))).thenReturn(List.of(new AiSkillDO().setId(1L).setName("demo")));
+        when(skillFileService.getSkillFileListBySkillId(1L)).thenReturn(List.of(
+                buildSkillFile(10L, 0L, "SKILL.md", AiSkillFileTypeEnum.FILE, "---\nname: demo\ndescription: 演示技能\n---\n说明"),
+                buildSkillFile(11L, 0L, "scripts", AiSkillFileTypeEnum.DIRECTORY, null),
+                buildSkillFile(12L, 11L, "run.sh", AiSkillFileTypeEnum.FILE, script)));
+    }
+
+    private static AiSkillFileDO buildSkillFile(Long id, Long parentId, String name, AiSkillFileTypeEnum type, String content) {
+        return new AiSkillFileDO().setId(id).setSkillId(1L).setParentId(parentId).setName(name).setType(type.getType()).setContent(content);
     }
 
     /**

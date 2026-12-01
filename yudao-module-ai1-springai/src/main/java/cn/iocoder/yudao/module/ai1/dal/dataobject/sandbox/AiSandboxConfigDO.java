@@ -39,7 +39,7 @@ public class AiSandboxConfigDO extends TenantBaseDO {
     /**
      * 执行后端
      *
-     * 枚举 {@link AiSandboxBackendTypeEnum}；首版只接入 Docker
+     * 枚举 {@link AiSandboxBackendTypeEnum}；创建后不能修改。Runner 需要部署配置 yudao.ai1.sandbox.runner-enabled 开启
      */
     private Integer backendType;
     /**

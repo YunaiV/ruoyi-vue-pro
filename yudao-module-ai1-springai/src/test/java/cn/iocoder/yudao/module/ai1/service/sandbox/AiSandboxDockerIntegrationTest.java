@@ -10,14 +10,19 @@ import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.sandbox.AiSandboxConfigDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.sandbox.AiSandboxInstanceDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionDO;
+import cn.iocoder.yudao.module.ai1.dal.dataobject.skill.AiSkillDO;
+import cn.iocoder.yudao.module.ai1.dal.dataobject.skill.AiSkillFileDO;
 import cn.iocoder.yudao.module.ai1.dal.mysql.sandbox.AiSandboxConfigMapper;
 import cn.iocoder.yudao.module.ai1.dal.mysql.sandbox.AiSandboxInstanceMapper;
 import cn.iocoder.yudao.module.ai1.dal.mysql.session.AiSessionMapper;
 import cn.iocoder.yudao.module.ai1.enums.sandbox.AiSandboxBackendTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.sandbox.AiSandboxInstanceStatusEnum;
+import cn.iocoder.yudao.module.ai1.enums.skill.AiSkillFileTypeEnum;
 import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai1.service.sandbox.bo.AiSandboxRuntimeBO;
 import cn.iocoder.yudao.module.ai1.service.sandbox.docker.AiSandboxDockerClient;
+import cn.iocoder.yudao.module.ai1.service.skill.AiSkillFileService;
+import cn.iocoder.yudao.module.ai1.service.skill.AiSkillService;
 import cn.iocoder.yudao.module.ai1.tool.AiToolContext;
 import cn.iocoder.yudao.module.ai1.tool.sandbox.AiSandboxToolProvider;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
@@ -54,6 +59,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -65,7 +71,8 @@ import static org.mockito.Mockito.when;
  *     [-Dai1.sandbox.docker-it.image=alpine:3.22] [-Dai1.sandbox.docker-it.root=/绝对路径（Docker 可挂载）]
  * </pre>
  *
- * 覆盖：首次初始化与容器加固参数、只提供容器内 Shell（宿主侧 canary 不可达）、Shell 在 /workspace 读写并与宿主目录一致、
+ * 覆盖：首次初始化与容器加固参数、Shell 与容器内执行的 Read、Write、Edit（宿主侧 canary 不可达）、在 /workspace 读写并与宿主目录一致、
+ * 技能快照只读挂载到 /skills、Bash 运行授权技能的脚本并用 Read 取回产物、技能变化与撤权后旧快照不可见、
  * 外网默认禁止、释放时结束后台进程、
  * 闲置回收只删容器、在原实例上重建并挂回原目录、已删除会话的目录清理、配置测试；
  * 复用开启时两个会话共用容器、各用子目录，释放只结束本会话的后台命令；复用关闭时两个会话使用不同容器
@@ -74,11 +81,12 @@ import static org.mockito.Mockito.when;
  */
 @EnabledIfSystemProperty(named = "ai1.sandbox.docker-it", matches = "true")
 @Import({AiSandboxInstanceServiceImpl.class, AiSandboxConfigServiceImpl.class, AiSandboxDockerClient.class,
-        AiSandboxToolProvider.class})
+        AiSandboxToolProvider.class, AiSandboxSkillSnapshotManager.class})
 public class AiSandboxDockerIntegrationTest extends BaseDbUnitTest {
 
     private static final Long TENANT_ID = 1L;
     private static final Long USER_ID = 100L;
+    private static final java.util.Set<String> TOOL_NAMES = java.util.Set.of("Bash", "BashOutput", "KillShell", "Read", "Write", "Edit");
 
     @Resource
     private AiSandboxInstanceServiceImpl sandboxInstanceService;
@@ -104,6 +112,10 @@ public class AiSandboxDockerIntegrationTest extends BaseDbUnitTest {
     private RedissonClient redissonClient;
     @MockitoBean
     private TransactionTemplate transactionTemplate;
+    @MockitoBean
+    private AiSkillService skillService;
+    @MockitoBean
+    private AiSkillFileService skillFileService;
 
     private String image;
     private Path root;
@@ -168,11 +180,12 @@ public class AiSandboxDockerIntegrationTest extends BaseDbUnitTest {
         assertTrue(inspect.contains("|none|"), inspect);
         assertTrue(inspect.contains("no-new-privileges"), inspect);
         assertTrue(inspect.contains("|256|" + 1024L * 1024 * 1024 + "|1000000000|"), inspect);
-        assertTrue(inspect.endsWith("->/workspace"), inspect);
+        assertTrue(inspect.contains("->/workspace"), inspect);
+        assertTrue(inspect.contains("->/skills"), inspect);
 
-        // 2. 工具：只有容器内执行的 Shell，文件读写也经 Shell 完成，写入落到宿主的实例目录
+        // 2. 工具：容器内执行的 Shell 与文件工具，写入落到宿主的实例目录
         Map<String, ToolCallback> tools = getTools(runtime);
-        assertEquals(java.util.Set.of("Bash", "BashOutput", "KillShell"), tools.keySet());
+        assertEquals(TOOL_NAMES, tools.keySet());
         String shell = call(tools.get("Bash"), Map.of("command",
                 "id -u; pwd; echo from-shell > /workspace/a.txt; grep CapEff /proc/self/status"));
         System.out.println("[docker-it] shell: " + shell);
@@ -250,6 +263,112 @@ public class AiSandboxDockerIntegrationTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testFileToolsAndSkillScript() throws Exception {
+        AiSandboxConfigDO config = insertConfig();
+        AiSessionDO session = insertSession();
+        AiAgentDO agent = new AiAgentDO().setId(1L).setSandboxConfigId(config.getId()).setSkillEnabled(true).setSkillIds(List.of(1L));
+        mockSkill("#!/bin/sh\nmkdir -p \"$(dirname \"$2\")\" && printf 'artifact:%s:v1' \"$1\" > \"$2\"\n");
+
+        // 1. 首次执行：技能快照只读挂载到 /skills
+        AiSandboxRuntimeBO runtime = sandboxInstanceService.ensureSandboxInitialized(session, agent);
+        instances.put(runtime.getInstanceId(), runtime.getWorkspacePath());
+        String skillsPath = runtime.getSkillSnapshot().getPath();
+        System.out.println("[docker-it] skills: " + skillsPath + " host=" + runtime.getSkillSnapshot().getHostPath());
+        assertTrue(skillsPath.startsWith("/skills/" + session.getId() + "/"), skillsPath);
+        Map<String, ToolCallback> tools = getTools(runtime);
+        assertEquals(TOOL_NAMES, tools.keySet());
+
+        // 2. Read：读取技能说明（容器内执行）
+        String skillMd = call(tools.get("Read"), Map.of("file_path", skillsPath + "/demo/SKILL.md"));
+        assertTrue(skillMd.contains("description: 生成产物"), skillMd);
+        // 3. Bash：直接运行授权技能的脚本，产物写到工作目录
+        String run = call(tools.get("Bash"), Map.of("command", skillsPath + "/demo/scripts/gen.sh 你好 out/result.txt && echo RUN_OK"));
+        System.out.println("[docker-it] skill run: " + run.replace('\n', ';'));
+        assertTrue(run.contains("RUN_OK"), run);
+        // 4. Read：取回产物；宿主目录中是同样的字节
+        String artifact = call(tools.get("Read"), Map.of("file_path", "out/result.txt"));
+        assertTrue(artifact.contains("artifact:你好:v1"), artifact);
+        assertEquals("artifact:你好:v1", Files.readString(runtime.getWorkspacePath().resolve("out/result.txt"), StandardCharsets.UTF_8));
+
+        // 5. Write、Edit：只写工作目录，UTF-8 原样；技能目录只读（工具与 Bash 都写不进去）
+        String content = "第一行\n$(id) `id` 'quote\"\n";
+        assertTrue(call(tools.get("Write"), Map.of("file_path", "w/a.txt", "content", content)).startsWith("已写入 /workspace/w/a.txt"));
+        assertEquals(content, Files.readString(runtime.getWorkspacePath().resolve("w/a.txt"), StandardCharsets.UTF_8));
+        // 多级不存在的上级目录：逐级创建
+        assertTrue(call(tools.get("Write"), Map.of("file_path", "w/x/y/b.txt", "content", "b")).startsWith("已写入"));
+        assertEquals("b", Files.readString(runtime.getWorkspacePath().resolve("w/x/y/b.txt"), StandardCharsets.UTF_8));
+        assertTrue(call(tools.get("Edit"), Map.of("file_path", "w/a.txt", "old_string", "第一行", "new_string", "first"))
+                .startsWith("已编辑"));
+        assertTrue(Files.readString(runtime.getWorkspacePath().resolve("w/a.txt"), StandardCharsets.UTF_8).startsWith("first\n$(id)"));
+        assertTrue(call(tools.get("Write"), Map.of("file_path", skillsPath + "/demo/x.txt", "content", "x")).startsWith("Error:"));
+        String touch = call(tools.get("Bash"), Map.of("command", "touch " + skillsPath + "/demo/x.txt; echo EXIT=$?"));
+        assertFalse(touch.contains("EXIT=0"), touch);
+        // 5.1 二进制文件不用 Read 读取
+        call(tools.get("Bash"), Map.of("command", "printf 'a\\000b' > bin.dat"));
+        assertTrue(call(tools.get("Read"), Map.of("file_path", "bin.dat")).contains("不是 UTF-8 文本"));
+
+        // 6. 符号链接：容器内指向工作目录外的链接，Read 在容器内解析后拒绝；宿主上的 canary 也不会被读到
+        Path canary = Files.writeString(root.getParent().resolve("ai1-canary-" + System.nanoTime() + ".txt"), "ai1-canary-secret");
+        try {
+            call(tools.get("Bash"), Map.of("command", "ln -s /etc/passwd p1; ln -s " + canary + " p2; ln -s /etc p3"));
+            String p1 = call(tools.get("Read"), Map.of("file_path", "p1"));
+            String p2 = call(tools.get("Read"), Map.of("file_path", "p2"));
+            System.out.println("[docker-it] symlink read: " + p1 + " | " + p2);
+            assertTrue(p1.startsWith("Error: 路径解析符号链接后不在允许的目录内"), p1);
+            assertTrue(p2.startsWith("Error:") && !p2.contains("ai1-canary-secret"), p2);
+            String w = call(tools.get("Write"), Map.of("file_path", "p3/evil.txt", "content", "x"));
+            assertTrue(w.startsWith("Error: 路径解析符号链接后不在本会话工作目录内"), w);
+            assertTrue(call(tools.get("Write"), Map.of("file_path", "p1", "content", "x")).startsWith("Error: 目标是符号链接"));
+            assertEquals("ai1-canary-secret", Files.readString(canary));
+            // 6.1 链接指向工作目录外可写的目录：Write 在创建上级目录、临时文件之前拒绝，链接目标下不留下任何目录或文件
+            call(tools.get("Bash"), Map.of("command", "mkdir -p /tmp/ai1-outside && ln -s /tmp/ai1-outside p4"));
+            for (String target : List.of("p4/sub/deep/evil.txt", "p4/evil.txt")) {
+                String w4 = call(tools.get("Write"), Map.of("file_path", target, "content", "x"));
+                assertTrue(w4.startsWith("Error: 路径解析符号链接后不在本会话工作目录内"), w4);
+            }
+            String outside = call(tools.get("Bash"), Map.of("command", "echo COUNT=$(ls -A /tmp/ai1-outside | wc -l)"));
+            assertTrue(Pattern.compile("COUNT=\\s*0").matcher(outside).find(), outside);
+        } finally {
+            Files.deleteIfExists(canary);
+        }
+        sandboxInstanceService.finishSandboxExecution(runtime);
+
+        // 7. 技能修改：下一轮换新快照，旧版本在容器内不可见，容器不重建
+        mockSkill("#!/bin/sh\nprintf 'artifact:%s:v2' \"$1\" > \"$2\"\n");
+        AiSandboxRuntimeBO second = sandboxInstanceService.ensureSandboxInitialized(sessionMapper.selectById(session.getId()), agent);
+        assertEquals(runtime.getContainerId(), second.getContainerId());
+        String newPath = second.getSkillSnapshot().getPath();
+        assertNotEquals(skillsPath, newPath);
+        Map<String, ToolCallback> tools2 = getTools(second);
+        String ls = call(tools2.get("Bash"), Map.of("command", "ls /skills/" + session.getId()
+                + "; " + newPath + "/demo/scripts/gen.sh x out/v2.txt; cat out/v2.txt"));
+        System.out.println("[docker-it] after skill update: " + ls.replace('\n', ';'));
+        assertTrue(ls.contains(newPath.substring(newPath.lastIndexOf('/') + 1)) && ls.contains("artifact:x:v2"), ls);
+        assertFalse(ls.contains(skillsPath.substring(skillsPath.lastIndexOf('/') + 1)), ls);
+        assertTrue(call(tools2.get("Read"), Map.of("file_path", skillsPath + "/demo/SKILL.md")).startsWith("Error:"));
+        sandboxInstanceService.finishSandboxExecution(second);
+
+        // 8. 撤权：没有可用技能，本会话的快照全部移除，容器内不可见
+        when(skillService.getUsableSkillList(any(), eq(USER_ID))).thenReturn(Collections.emptyList());
+        AiSandboxRuntimeBO third = sandboxInstanceService.ensureSandboxInitialized(sessionMapper.selectById(session.getId()), agent);
+        assertNull(third.getSkillSnapshot());
+        assertFalse(Files.exists(second.getSkillSnapshot().getHostPath().getParent()));
+        // 容器内看不到任何旧快照文件（Docker Desktop 的共享文件系统可能短暂保留已删除的空目录项，只断言没有内容）
+        String gone = call(getTools(third).get("Bash"), Map.of("command", "echo COUNT=$(ls -A /skills/" + session.getId()
+                + " 2>/dev/null | wc -l); cat " + newPath + "/demo/SKILL.md 2>&1; echo EXIT=$?"));
+        System.out.println("[docker-it] after revoke: " + gone.replace('\n', ';'));
+        assertTrue(Pattern.compile("COUNT=\\s*0").matcher(gone).find(), gone);
+        assertFalse(gone.contains("EXIT=0") || gone.contains("生成产物"), gone);
+        sandboxInstanceService.finishSandboxExecution(third);
+
+        // 9. 会话删除后：技能目录随实例目录删除
+        sessionMapper.deleteById(session.getId());
+        assertEquals(1, sandboxInstanceService.cleanDeletedSessionSandboxWorkspaces());
+        assertFalse(Files.exists(runtime.getWorkspacePath()));
+        assertFalse(Files.exists(runtime.getSkillSnapshot().getHostPath().getParent().getParent()));
+    }
+
+    @Test
     public void testReuseEnabled() throws Exception {
         AiSandboxConfigDO config = insertConfig(true);
         AiAgentDO agent = new AiAgentDO().setId(1L).setSandboxConfigId(config.getId());
@@ -274,8 +393,10 @@ public class AiSandboxDockerIntegrationTest extends BaseDbUnitTest {
         assertTrue(pwd2.contains("/workspace/" + session2.getId()), pwd2);
         assertEquals("from-s1", Files.readString(runtime1.getSessionWorkspacePath().resolve("mine.txt")).trim());
         assertEquals("from-s2", Files.readString(runtime2.getSessionWorkspacePath().resolve("mine.txt")).trim());
-        // 1.1 只有 Shell；共用容器，能看到兄弟会话的目录（不宣称会话间隔离）
-        assertEquals(java.util.Set.of("Bash", "BashOutput", "KillShell"), tools2.keySet());
+        // 1.1 共用容器，Shell 能看到兄弟会话的目录（不宣称会话间隔离）；Write 只限本会话目录
+        assertEquals(TOOL_NAMES, tools2.keySet());
+        assertTrue(call(tools2.get("Write"), Map.of("file_path", "/workspace/" + session1.getId() + "/x.txt", "content", "x"))
+                .startsWith("Error:"));
         String shellCat = call(tools2.get("Bash"), Map.of("command", "cat /workspace/" + session1.getId() + "/mine.txt"));
         System.out.println("[docker-it] shared shell cat sibling: " + shellCat);
         assertTrue(shellCat.contains("from-s1"), shellCat);
@@ -371,6 +492,20 @@ public class AiSandboxDockerIntegrationTest extends BaseDbUnitTest {
                 .setUserIds(Collections.singletonList(USER_ID)).setStatus(CommonStatusEnum.ENABLE.getStatus());
         sandboxConfigMapper.insert(config);
         return config;
+    }
+
+    /**
+     * mock 一个可用技能 demo：SKILL.md 与 scripts/gen.sh
+     */
+    private void mockSkill(String script) {
+        when(skillService.getUsableSkillList(any(), eq(USER_ID))).thenReturn(List.of(new AiSkillDO().setId(1L).setName("demo")));
+        when(skillFileService.getSkillFileListBySkillId(1L)).thenReturn(List.of(
+                new AiSkillFileDO().setId(10L).setSkillId(1L).setParentId(0L).setName("SKILL.md")
+                        .setType(AiSkillFileTypeEnum.FILE.getType()).setContent("---\nname: demo\ndescription: 生成产物\n---\n运行 scripts/gen.sh"),
+                new AiSkillFileDO().setId(11L).setSkillId(1L).setParentId(0L).setName("scripts")
+                        .setType(AiSkillFileTypeEnum.DIRECTORY.getType()),
+                new AiSkillFileDO().setId(12L).setSkillId(1L).setParentId(11L).setName("gen.sh")
+                        .setType(AiSkillFileTypeEnum.FILE.getType()).setContent(script)));
     }
 
     private AiSessionDO insertSession() {

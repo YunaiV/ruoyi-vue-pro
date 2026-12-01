@@ -16,6 +16,9 @@ import java.nio.file.Paths;
  *
  * 复用查找只接受共享形态的实例：关闭复用时创建的独立实例，之后开启复用也不会被其它会话共用
  *
+ * 技能目录「根目录/租户编号/skills/实例编号」与实例目录分开（Docker 只读挂载到 /skills），其下每个会话一个子目录，
+ * 存放本会话当前的技能快照；不放在实例目录里，容器无法改写
+ *
  * @author 芋道源码
  */
 public class AiSandboxWorkspaceUtils {
@@ -24,6 +27,10 @@ public class AiSandboxWorkspaceUtils {
      * 共享实例的上级目录名
      */
     public static final String SHARED_DIRECTORY = "shared";
+    /**
+     * 技能目录的上级目录名
+     */
+    public static final String SKILLS_DIRECTORY = "skills";
 
     /**
      * 构建实例目录
@@ -57,6 +64,14 @@ public class AiSandboxWorkspaceUtils {
     public static Path getRoot(Path instanceDirectory, boolean shared) {
         Path tenantDirectory = shared ? instanceDirectory.getParent().getParent() : instanceDirectory.getParent();
         return tenantDirectory.getParent();
+    }
+
+    /**
+     * 由实例目录推出实例的技能目录（宿主侧）：「根目录/租户编号/skills/实例编号」
+     */
+    public static Path getSkillsDirectory(Path instanceDirectory, boolean shared) {
+        Path tenantDirectory = shared ? instanceDirectory.getParent().getParent() : instanceDirectory.getParent();
+        return tenantDirectory.resolve(SKILLS_DIRECTORY).resolve(instanceDirectory.getFileName().toString());
     }
 
     /**

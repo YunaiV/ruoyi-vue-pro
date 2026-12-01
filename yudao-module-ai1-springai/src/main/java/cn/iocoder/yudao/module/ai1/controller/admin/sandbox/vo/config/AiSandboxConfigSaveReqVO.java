@@ -22,7 +22,7 @@ public class AiSandboxConfigSaveReqVO {
     @Size(max = 64, message = "配置名称长度不能超过 64 个字符")
     private String name;
 
-    @Schema(description = "执行后端：首版只接入 Docker", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "执行后端：Docker、Runner（宿主机执行，需部署开启）；创建后不能修改", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     @NotNull(message = "执行后端不能为空")
     @InEnum(AiSandboxBackendTypeEnum.class)
     private Integer backendType;
@@ -35,7 +35,7 @@ public class AiSandboxConfigSaveReqVO {
     @Valid
     private BackendConfig backendConfig;
 
-    @Schema(description = "工作目录根：执行 worker 上可访问的绝对路径，Docker 必填", example = "/data/ai1-sandbox")
+    @Schema(description = "工作目录根：执行 worker 上可访问的绝对路径，必填", example = "/data/ai1-sandbox")
     @Size(max = 512, message = "工作目录根长度不能超过 512 个字符")
     private String workspaceRoot;
 

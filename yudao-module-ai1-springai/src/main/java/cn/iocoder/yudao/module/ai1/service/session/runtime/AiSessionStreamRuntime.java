@@ -1077,7 +1077,8 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
             buffer.freeze();
             // 2.4 沙箱的本轮执行收尾：在回填终态之前，结束本轮在容器里启动的进程并刷新活跃时间；不回收容器、不删除目录，容器与文件留给下一次执行。
             // 发起时无需另行刷新：ensureSandboxInitialized 复用运行中的容器、重建或新建容器时都已写入活跃时间
-            // TODO @AI：会不会出现，执行比较久，一直没刷新的情况噢？
+            // TODO @AI：我感觉，最好还是每一次 tool call 结束的时候，都去更新下，而不要去查询消息，耦合度太高了；
+            // 长时间执行期间无需心跳：会话有生成中的回复时，回收 Job 跳过该实例（见 AiSandboxInstanceServiceImpl#recycleInstance），本轮收尾刷新后才开始计算闲置
             finishSandboxExecution(messageId, context.takeSandbox());
         }
 

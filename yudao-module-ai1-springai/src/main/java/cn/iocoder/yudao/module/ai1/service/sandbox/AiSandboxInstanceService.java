@@ -28,6 +28,8 @@ public interface AiSandboxInstanceService {
      *    - 配置关闭复用：创建独立实例
      * 3. 实例已回收时，在原实例上重建容器，挂回原目录
      * 4. 共享实例：在实例目录下准备本会话的子目录，作为工具的工作目录
+     * 5. Runner（宿主机执行）：没有容器，实例保持「使用中」，工具直接使用宿主机上的会话目录
+     * 6. 技能快照：按会话用户同步本轮可用的技能；同步失败时移除旧快照、本轮不提供技能，旧快照也无法移除时本轮不可用
      *
      * 调用方需保证同一会话的执行串行（沿用会话现有的执行链路），且在会话的租户上下文中调用
      *
@@ -35,7 +37,7 @@ public interface AiSandboxInstanceService {
      * @param agent   Agent
      * @return 本次执行的运行信息；Agent 未绑定沙箱配置时为 null
      * @throws cn.iocoder.yudao.framework.common.exception.ServiceException 错误码为 SANDBOX_UNAVAILABLE：
-     *         沙箱本次不可用（无权、停用、未接入、工作区不可用、容器启动失败等），执行入口捕获后不挂沙箱工具，并把原因告知模型
+     *         沙箱本次不可用（无权、停用、Runner 未开启、工作区不可用、容器启动失败、技能快照无法移除等），执行入口捕获后不挂沙箱工具，并把原因告知模型
      */
     AiSandboxRuntimeBO ensureSandboxInitialized(AiSessionDO session, AiAgentDO agent);
 

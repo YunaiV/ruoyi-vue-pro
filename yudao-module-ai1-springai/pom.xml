@@ -269,7 +269,6 @@
                 </exclusion>
             </exclusions>
         </dependency>
-        <!-- TODO @AI：一些 read write 是不是也要用，xxl ai 里面有的呀，看看 /Users/yunai/Java/yudao-all-in-vben/ai1 我们曾经使用过的一些？ -->
         <dependency>
             <!-- 沙箱：Docker 附着模式执行 Shell（DockerCliExecBackend），只依赖本机 docker CLI；版本由 agent-utils BOM 管理 -->
             <groupId>cn.iocoder.spring-ai</groupId>

@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.ai1.tool.sandbox;
 
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
+import cn.iocoder.yudao.module.ai1.enums.sandbox.AiSandboxBackendTypeEnum;
 import cn.iocoder.yudao.module.ai1.service.sandbox.AiSandboxConfigService;
 import cn.iocoder.yudao.module.ai1.service.sandbox.bo.AiSandboxRuntimeBO;
 import cn.iocoder.yudao.module.ai1.service.sandbox.docker.AiSandboxDockerClient;
@@ -15,10 +16,10 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 沙箱工具回调：包装 Agent Utils 的 Shell 工具
+ * 沙箱工具回调：包装沙箱的 Shell 与文件工具
  *
  * 1. 每次调用前按最新的配置状态与可用用户复核；不可用时返回错误，不执行
- * 2. 结果中如出现宿主的实例目录，换回 /workspace，不向模型暴露宿主路径
+ * 2. Docker：结果中如出现宿主的实例目录，换回 /workspace，不向模型暴露宿主路径
  *
  * @author 芋道源码
  */
@@ -81,11 +82,11 @@ public class AiSandboxToolCallback implements ToolCallback {
     }
 
     /**
-     * 把结果中的宿主目录换回 /workspace
+     * 把结果中的宿主目录换回 /workspace；Runner 直接使用宿主目录，不替换
      */
     String toContainerPaths(String result) {
-        if (result == null) {
-            return null;
+        if (result == null || !AiSandboxBackendTypeEnum.isDocker(sandbox.getBackendType())) {
+            return result;
         }
         if (realHostRoot != null) {
             result = replacePathPrefix(result, realHostRoot);

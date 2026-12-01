@@ -34,11 +34,17 @@ public class AiSandboxRuntimeBO {
      */
     private Long sandboxConfigId;
     /**
+     * 执行后端
+     *
+     * 枚举 {@link cn.iocoder.yudao.module.ai1.enums.sandbox.AiSandboxBackendTypeEnum}
+     */
+    private Integer backendType;
+    /**
      * 沙箱实例编号
      */
     private Long instanceId;
     /**
-     * 容器编号
+     * 容器编号；Runner 没有容器，为空
      */
     private String containerId;
     /**
@@ -58,9 +64,17 @@ public class AiSandboxRuntimeBO {
      */
     private Path sessionWorkspacePath;
     /**
-     * 容器内的会话工作目录：Shell 的当前目录
+     * 工具看到的会话工作目录：Shell 的当前目录、Write 的写入范围；Docker 为容器内路径，Runner 为宿主机路径
      */
     private String containerWorkingDirectory;
+    /**
+     * 本轮的技能快照：执行前按会话用户同步，本轮的 Read、Bash 都使用这一份；没有可用技能、或本轮同步失败时为空
+     */
+    private AiSandboxSkillSnapshotBO skillSnapshot;
+    /**
+     * 本轮技能同步失败的说明：旧快照已移除，本轮不提供技能；为空表示没有失败
+     */
+    private String skillError;
     /**
      * 本次执行在容器内启动的后台命令：共享实例在本轮执行收尾时只结束这些命令，不影响同一容器内其它会话的进程
      */

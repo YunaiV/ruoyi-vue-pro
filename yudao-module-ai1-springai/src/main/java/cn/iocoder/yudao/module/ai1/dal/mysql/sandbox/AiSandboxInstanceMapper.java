@@ -80,13 +80,15 @@ public interface AiSandboxInstanceMapper extends BaseMapperX<AiSandboxInstanceDO
     /**
      * 开始使用已有容器、本轮执行收尾：只刷新活跃时间，状态保持「使用中」
      *
+     * @param whereContainerId 预期容器编号；为空时要求容器编号为空（Runner 实例没有容器）
      * @return 更新行数；为 0 表示容器已被回收或更换
      */
     default int updateLastActiveTime(Long id, String whereContainerId) {
         return update(new LambdaUpdateWrapper<AiSandboxInstanceDO>()
                 .eq(AiSandboxInstanceDO::getId, id)
                 .eq(AiSandboxInstanceDO::getStatus, AiSandboxInstanceStatusEnum.ACTIVE.getStatus())
-                .eq(AiSandboxInstanceDO::getContainerId, whereContainerId)
+                .eq(whereContainerId != null, AiSandboxInstanceDO::getContainerId, whereContainerId)
+                .isNull(whereContainerId == null, AiSandboxInstanceDO::getContainerId)
                 .set(AiSandboxInstanceDO::getLastActiveTime, LocalDateTime.now()));
     }
 
