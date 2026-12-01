@@ -199,6 +199,22 @@ public interface AiAgentService {
     List<AiAgentDO> getAgentListByMcpIds(Collection<Long> mcpIds);
 
     /**
+     * 获得绑定指定沙箱配置的 Agent 数量
+     *
+     * @param sandboxConfigId 沙箱配置编号
+     * @return Agent 数量
+     */
+    Long getAgentCountBySandboxConfigId(Long sandboxConfigId);
+
+    /**
+     * 获得绑定指定沙箱配置的 Agent 列表
+     *
+     * @param sandboxConfigIds 沙箱配置编号集合
+     * @return Agent 列表；集合为空时为空列表
+     */
+    List<AiAgentDO> getAgentListBySandboxConfigIds(Collection<Long> sandboxConfigIds);
+
+    /**
      * 获得引用指定知识库的 Agent 列表
      *
      * @param knowledgeIds 知识库编号集合

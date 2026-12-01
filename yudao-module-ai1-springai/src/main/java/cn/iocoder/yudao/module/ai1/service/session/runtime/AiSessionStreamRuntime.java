@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.ai1.service.session.runtime;
 import cn.hutool.core.codec.Base64;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.io.file.FileNameUtil;
+import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil;
 import cn.iocoder.yudao.framework.common.util.http.HttpUtils;
 import cn.hutool.core.convert.Convert;
@@ -38,6 +39,8 @@ import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai1.service.requestlog.AiRequestLogService;
 import cn.iocoder.yudao.module.ai1.service.requestlog.advisor.AiRequestLogAdvisor;
 import cn.iocoder.yudao.module.ai1.service.requestlog.dto.AiRequestLogCreateReqDTO;
+import cn.iocoder.yudao.module.ai1.service.sandbox.AiSandboxInstanceService;
+import cn.iocoder.yudao.module.ai1.service.sandbox.bo.AiSandboxRuntimeBO;
 import cn.iocoder.yudao.module.ai1.service.session.AiSessionMessageService;
 import cn.iocoder.yudao.module.ai1.service.session.AiSessionService;
 import cn.iocoder.yudao.module.ai1.service.session.bo.AiSessionSubAgentChainBO;
@@ -97,6 +100,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SANDBOX_UNAVAILABLE;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SESSION_MESSAGE_COMPACTING;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SESSION_MESSAGE_IMAGE_READ_FAIL;
 
@@ -259,6 +263,11 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
      * SSE 转发异常的提示；只是连接异常，后台生成不受影响，可刷新后续传
      */
     static final String TRANSPORT_ERROR_MESSAGE = "会话连接异常，请刷新后重试";
+    /**
+     * 沙箱本次不可用时追加到系统指令的说明：不挂沙箱工具，由模型告知用户原因
+     */
+    static final String SANDBOX_UNAVAILABLE_PROMPT = "## 沙箱\n本 Agent 配置了沙箱，但本次%s。"
+            + "本次回复无法执行命令或读写沙箱文件，需要时请如实告知用户原因，不要假装已经执行。";
 
     /**
      * 空数据的 JSON 文本，用于 ping 等无数据事件
@@ -312,6 +321,8 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     private AiSessionCompactor sessionCompactor;
     @Resource
     private AiSessionEventManager sessionEventManager;
+    @Resource
+    private AiSandboxInstanceService sandboxInstanceService;
 
     /**
      * 工具提供方：Skills、MCP、知识库、联网等，按 Spring 注入顺序装配
@@ -1064,6 +1075,10 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
                 parentContext.removeChild(context);
             }
             buffer.freeze();
+            // 2.4 沙箱的本轮执行收尾：在回填终态之前，结束本轮在容器里启动的进程并刷新活跃时间；不回收容器、不删除目录，容器与文件留给下一次执行。
+            // 发起时无需另行刷新：ensureSandboxInitialized 复用运行中的容器、重建或新建容器时都已写入活跃时间
+            // TODO @AI：会不会出现，执行比较久，一直没刷新的情况噢？
+            finishSandboxExecution(messageId, context.takeSandbox());
         }
 
         // 3. 判定终态：停止、失败、成功
@@ -1090,6 +1105,22 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         // 4. 统一收尾：回填终态，再下发 error、done
         finishMessage(messageId, sessionId, buffer, result, status, errorNotice, lock, workerThreadId);
         return status;
+    }
+
+    /**
+     * 沙箱的本轮执行收尾：结束本轮进程、刷新活跃时间（闲置回收从这里计时），不回收容器、不删除目录。
+     * 提问（ask_question）结束本轮时同样收尾：后台命令随本轮结束，文件保留，用户回答后的续接沿用同一容器。
+     * 失败只记录日志，不影响收尾；容器状态不明时由回收 Job 之后核对
+     */
+    private void finishSandboxExecution(Long messageId, AiSandboxRuntimeBO sandbox) {
+        if (sandbox == null) {
+            return;
+        }
+        try {
+            sandboxInstanceService.finishSandboxExecution(sandbox);
+        } catch (Exception e) {
+            log.warn("[finishSandboxExecution][助手消息({}) 沙箱实例({}) 本轮执行收尾失败]", messageId, sandbox.getInstanceId(), e);
+        }
     }
 
     /**
@@ -1278,7 +1309,23 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
             log.info("[generate][助手消息({}) 续轮没有待读取的后台结果，直接结束]", messageId);
             return;
         }
-        // 3.2 工具：各提供方按 Agent 绑定与会话用户返回工具，并追加系统指令片段；单个提供方失败时跳过。
+        // 3.2 沙箱：Agent 绑定沙箱配置时，在模型执行前确保本会话的容器就绪（首次初始化；已回收时在原实例上重建、挂回原目录）。
+        // 不可用（无权、停用、工作区不可用、启动失败等）时不挂沙箱工具，并把原因告知模型，不改走其他后端；未绑定时不分配，沿用原路径
+        AiSandboxRuntimeBO sandbox = null;
+        if (agent.getSandboxConfigId() != null) {
+            try {
+                sandbox = sandboxInstanceService.ensureSandboxInitialized(session, agent);
+                context.setSandbox(sandbox);
+            } catch (ServiceException e) {
+                // 只有「沙箱不可用」降级继续对话；其它业务异常照常抛出，按生成失败处理
+                if (ObjUtil.notEqual(SANDBOX_UNAVAILABLE.getCode(), e.getCode())) {
+                    throw e;
+                }
+                log.warn("[generate][助手消息({}) Agent({}) {}]", messageId, agentId, e.getMessage());
+                systemPrompt = systemPrompt + "\n\n" + String.format(SANDBOX_UNAVAILABLE_PROMPT, e.getMessage());
+            }
+        }
+        // 3.3 工具：各提供方按 Agent 绑定与会话用户返回工具，并追加系统指令片段；单个提供方失败时跳过。
         // 开启子 Agent 时，每批工具执行之后读取已结束的后台结果
         Long tenantId = TenantContextHolder.getTenantId();
         AiSessionSubAgentChainBO chain = sessionService.getSubAgentChain(session);
@@ -1289,6 +1336,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
                 .depth(chain.getDepth()).rootSessionId(chain.getRootSessionId())
                 .noticeSource(Boolean.TRUE.equals(agent.getSubAgentEnabled())
                         ? () -> pollNotices(buffer, sessionId, messageId, tenantId) : null)
+                .sandbox(sandbox)
                 .build();
         List<ToolCallback> toolCallbacks = new ArrayList<>();
         StringBuilder systemPromptBuilder = new StringBuilder(systemPrompt);
@@ -2397,7 +2445,8 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
      * 生成的运行上下文
      *
      * 停止与结束互斥，结束后迟到的停止不再中断线程。
-     * 只用 Lombok 生成构造方法：各字段的读写都要在同一把锁内，不用自动生成的 getter、setter
+     * 只用 Lombok 生成构造方法：各字段的读写都要持有本对象的锁（增量回调也以 synchronized (context) 与停止互斥），
+     * Lombok 生成的 getter、setter 不加锁，@Synchronized 又是另一把锁，因此保留手写的 synchronized 访问方法
      */
     @RequiredArgsConstructor
     static class RunContext {
@@ -2422,6 +2471,10 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
          * 执行中的同步子 Agent：上层停止时随之停止
          */
         private final List<RunContext> children = new ArrayList<>();
+        /**
+         * 本次执行已确保就绪的沙箱：执行结束时做本轮收尾
+         */
+        private AiSandboxRuntimeBO sandbox;
 
         /**
          * 挂上同步子 Agent；上层已停止、已结束时立即停止它
@@ -2436,6 +2489,19 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
 
         synchronized void removeChild(RunContext child) {
             children.remove(child);
+        }
+
+        synchronized void setSandbox(AiSandboxRuntimeBO sandbox) {
+            this.sandbox = sandbox;
+        }
+
+        /**
+         * 取出并清除本次执行的沙箱，保证只收尾一次
+         */
+        synchronized AiSandboxRuntimeBO takeSandbox() {
+            AiSandboxRuntimeBO current = sandbox;
+            sandbox = null;
+            return current;
         }
 
         synchronized void markSummaryAttempted() {

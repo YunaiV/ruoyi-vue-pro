@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.ai1.service.session.runtime;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.http.HttpUtil;
+import cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
@@ -21,6 +22,8 @@ import cn.iocoder.yudao.module.ai1.service.memory.AiMemoryTool;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai1.service.requestlog.AiRequestLogService;
 import cn.iocoder.yudao.module.ai1.service.requestlog.dto.AiRequestLogCreateReqDTO;
+import cn.iocoder.yudao.module.ai1.service.sandbox.AiSandboxInstanceService;
+import cn.iocoder.yudao.module.ai1.service.sandbox.bo.AiSandboxRuntimeBO;
 import cn.iocoder.yudao.module.ai1.service.session.AiSessionMessageService;
 import cn.iocoder.yudao.module.ai1.service.session.AiSessionService;
 import cn.iocoder.yudao.module.ai1.service.session.bo.AiSessionSubAgentChainBO;
@@ -88,6 +91,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SANDBOX_CONFIG_NOT_EXISTS;
+import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SANDBOX_UNAVAILABLE;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SESSION_MESSAGE_COMPACTING;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -144,6 +149,8 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
     private ChatModel chatModel;
     @Mock
     private AiSessionEventManager sessionEventManager;
+    @Mock
+    private AiSandboxInstanceService sandboxInstanceService;
 
     private AiSessionCompactor sessionCompactor;
 
@@ -2097,6 +2104,78 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         verify(sessionService, never()).touchSession(any());
         verify(resultStream, never()).add(any());
         verify(taskLock, never()).unlock();
+    }
+
+    // ========== 沙箱 ==========
+
+    @Test
+    public void testHandleTask_sandboxEnsureAndRelease() {
+        // Agent 绑定沙箱：模型执行前确保容器就绪，工具上下文带上沙箱；执行结束后、回填终态之前释放
+        AiAgentDO agent = new AiAgentDO().setId(AGENT_ID).setName("客服").setProviderId(1L).setModelId(2L).setSandboxConfigId(5L);
+        mockGenerate(agent, "完成");
+        AiSandboxRuntimeBO sandbox = AiSandboxRuntimeBO.builder().tenantId(TENANT_ID).userId(USER_ID).sandboxConfigId(5L)
+                .instanceId(7L).containerId("cid-1").build();
+        when(sandboxInstanceService.ensureSandboxInitialized(any(), same(agent))).thenReturn(sandbox);
+        AiToolProvider provider = mock(AiToolProvider.class);
+        AtomicReference<AiSandboxRuntimeBO> contextSandbox = new AtomicReference<>();
+        when(provider.getToolCallbacks(any())).thenAnswer(invocation -> {
+            contextSandbox.set(((AiToolContext) invocation.getArgument(0)).getSandbox());
+            return Collections.emptyList();
+        });
+        ReflectionTestUtils.setField(runtime, "toolProviders", List.of(provider));
+
+        runtime.handleTask(RECORD_ID, buildTaskFields());
+
+        assertSame(sandbox, contextSandbox.get());
+        InOrder inOrder = inOrder(sandboxInstanceService, chatModel, sessionMessageService);
+        inOrder.verify(sandboxInstanceService).ensureSandboxInitialized(argThat(session -> SESSION_ID.equals(session.getId())), same(agent));
+        inOrder.verify(chatModel).stream(any(Prompt.class));
+        inOrder.verify(sandboxInstanceService).finishSandboxExecution(same(sandbox));
+        inOrder.verify(sessionMessageService).updateGeneratingAssistantMessage(argThat(message ->
+                AiSessionMessageStatusEnum.SUCCESS.getStatus().equals(message.getStatus())));
+    }
+
+    @Test
+    public void testHandleTask_sandboxUnavailable() {
+        // 沙箱本次不可用：不挂沙箱工具，把原因告知模型，回复照常完成；不改走其他后端
+        AiAgentDO agent = new AiAgentDO().setId(AGENT_ID).setName("客服").setProviderId(1L).setModelId(2L).setSandboxConfigId(5L);
+        mockGenerate(agent, "沙箱不可用");
+        when(sandboxInstanceService.ensureSandboxInitialized(any(), same(agent)))
+                .thenThrow(ServiceExceptionUtil.exception(SANDBOX_UNAVAILABLE, "沙箱配置已停用"));
+
+        runtime.handleTask(RECORD_ID, buildTaskFields());
+
+        ArgumentCaptor<Prompt> captor = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel).stream(captor.capture());
+        assertTrue(captor.getValue().getContents().contains("本 Agent 配置了沙箱，但本次沙箱不可用：沙箱配置已停用"));
+        verify(sandboxInstanceService, never()).finishSandboxExecution(any());
+        verify(sessionMessageService).updateGeneratingAssistantMessage(argThat(message ->
+                AiSessionMessageStatusEnum.SUCCESS.getStatus().equals(message.getStatus())));
+    }
+
+    @Test
+    public void testHandleTask_sandboxOtherServiceException() {
+        // 沙箱准备抛出其它业务异常：不按「沙箱不可用」降级，照常冒泡，按生成失败收尾
+        AiAgentDO agent = new AiAgentDO().setId(AGENT_ID).setName("客服").setProviderId(1L).setModelId(2L).setSandboxConfigId(5L);
+        mockGenerate(agent, "不会调用");
+        when(sandboxInstanceService.ensureSandboxInitialized(any(), same(agent)))
+                .thenThrow(ServiceExceptionUtil.exception(SANDBOX_CONFIG_NOT_EXISTS));
+
+        runtime.handleTask(RECORD_ID, buildTaskFields());
+
+        verify(chatModel, never()).stream(any(Prompt.class));
+        verify(sessionMessageService).updateGeneratingAssistantMessage(argThat(message ->
+                AiSessionMessageStatusEnum.FAILED.getStatus().equals(message.getStatus())));
+    }
+
+    @Test
+    public void testHandleTask_withoutSandbox() {
+        // 未绑定沙箱：不分配，沿用原路径
+        mockGenerate(new AiAgentDO().setId(AGENT_ID).setName("客服").setProviderId(1L).setModelId(2L), "您好");
+
+        runtime.handleTask(RECORD_ID, buildTaskFields());
+
+        verifyNoInteractions(sandboxInstanceService);
     }
 
     // ========== 工具：ask_question ==========

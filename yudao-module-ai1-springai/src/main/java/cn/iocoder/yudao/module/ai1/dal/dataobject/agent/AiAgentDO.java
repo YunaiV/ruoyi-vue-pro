@@ -7,6 +7,7 @@ import cn.iocoder.yudao.module.ai1.dal.dataobject.knowledge.AiKnowledgeDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.mcp.AiMcpDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelProviderDO;
+import cn.iocoder.yudao.module.ai1.dal.dataobject.sandbox.AiSandboxConfigDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.skill.AiSkillDO;
 import cn.iocoder.yudao.module.ai1.enums.DictTypeConstants;
 import com.baomidou.mybatisplus.annotation.KeySequence;
@@ -183,5 +184,11 @@ public class AiAgentDO extends TenantBaseDO {
      */
     @TableField(typeHandler = LongListTypeHandler.class)
     private List<Long> subAgentIds;
+    /**
+     * 沙箱配置编号：为空表示无沙箱（默认），技能走 read_skill；非空时执行前确保本会话的容器就绪，并挂载容器内执行的 Shell 工具
+     *
+     * 关联 {@link AiSandboxConfigDO#getId()}
+     */
+    private Long sandboxConfigId;
 
 }

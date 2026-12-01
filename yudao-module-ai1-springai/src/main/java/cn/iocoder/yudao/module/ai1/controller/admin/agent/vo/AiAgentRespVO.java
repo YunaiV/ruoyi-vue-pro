@@ -97,6 +97,9 @@ public class AiAgentRespVO {
     @Schema(description = "子 Agent 编号集合", example = "[1, 2]")
     private List<Long> subAgentIds;
 
+    @Schema(description = "沙箱配置编号；为空表示无沙箱", example = "1")
+    private Long sandboxConfigId;
+
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime createTime;
 

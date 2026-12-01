@@ -394,7 +394,7 @@ CREATE TABLE `infra_job`  (
   `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   `deleted` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否删除',
   PRIMARY KEY (`id`) USING BTREE
-) ENGINE = InnoDB AUTO_INCREMENT = 12926 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '定时任务表';
+) ENGINE = InnoDB AUTO_INCREMENT = 12927 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '定时任务表';
 
 -- ----------------------------
 -- Records of infra_job
@@ -443,6 +443,7 @@ INSERT INTO `infra_job` (`id`, `name`, `status`, `handler_name`, `handler_param`
 INSERT INTO `infra_job` (`id`, `name`, `status`, `handler_name`, `handler_param`, `cron_expression`, `retry_count`, `retry_interval`, `monitor_timeout`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (12923, 'AI 绘图超时 Job', 2, 'aiImageTimeoutJob', '', '0 * * * * ?', 0, 0, 0, '1', '2026-11-12 14:07:54', '1', '2026-11-12 14:07:54', b'0');
 INSERT INTO `infra_job` (`id`, `name`, `status`, `handler_name`, `handler_param`, `cron_expression`, `retry_count`, `retry_interval`, `monitor_timeout`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (12924, 'AI 语音同步 Job', 2, 'aiSpeechSyncJob', NULL, '0/10 * * * * ?', 0, 0, 0, '1', '2026-11-13 12:09:07', '1', '2026-11-13 12:09:07', b'0');
 INSERT INTO `infra_job` (`id`, `name`, `status`, `handler_name`, `handler_param`, `cron_expression`, `retry_count`, `retry_interval`, `monitor_timeout`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (12925, 'AI 长期记忆归档 Job', 2, 'aiMemoryArchiveJob', NULL, '0 */10 * * * ?', 0, 0, 0, '1', '2026-11-22 15:39:08', '1', '2026-11-22 15:39:08', b'0');
+INSERT INTO `infra_job` (`id`, `name`, `status`, `handler_name`, `handler_param`, `cron_expression`, `retry_count`, `retry_interval`, `monitor_timeout`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (12926, 'AI 沙箱回收 Job', 2, 'aiSandboxRecycleJob', NULL, '0 */5 * * * ?', 0, 0, 0, '1', '2026-12-01 10:00:00', '1', '2026-12-01 10:00:00', b'0');
 COMMIT;
 
 -- ----------------------------
@@ -541,7 +542,7 @@ CREATE TABLE `system_dict_data`  (
   `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   `deleted` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否删除',
   PRIMARY KEY (`id`) USING BTREE
-) ENGINE = InnoDB AUTO_INCREMENT = 3196 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '字典数据表';
+) ENGINE = InnoDB AUTO_INCREMENT = 3202 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '字典数据表';
 
 -- ----------------------------
 -- Records of system_dict_data
@@ -2739,6 +2740,11 @@ INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `st
 INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (3193, 4, '上下文压缩', 'compaction', 'ai1_session_message_part_type', 0, '', '', '仅上下文摘要消息使用', '1', '2026-11-29 21:00:00', '1', '2026-11-29 21:00:00', b'0');
 INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (3194, 3, '上下文摘要', 'summary', 'ai1_session_message_role', 0, 'info', '', '压缩成功后追加，发给模型时转成 user 消息', '1', '2026-11-29 21:00:00', '1', '2026-11-29 21:00:00', b'0');
 INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (3195, 5, '子 Agent 通知', 'notice', 'ai1_session_message_part_type', 0, '', '', '后台子 Agent 结束后，父会话读到的结果', '1', '2026-11-30 21:00:00', '1', '2026-11-30 21:00:00', b'0');
+INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (3196, 1, 'Runner', '1', 'ai1_sandbox_backend_type', 0, 'info', '', '在宿主上直接执行；未接入', '1', '2026-12-01 10:00:00', '1', '2026-12-01 10:00:00', b'0');
+INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (3197, 2, 'Docker', '2', 'ai1_sandbox_backend_type', 0, 'primary', '', 'Linux 容器', '1', '2026-12-01 10:00:00', '1', '2026-12-01 10:00:00', b'0');
+INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (3199, 1, '初始化', '1', 'ai1_sandbox_instance_status', 0, 'warning', '', '首次启动，或在原实例上重建', '1', '2026-12-01 10:00:00', '1', '2026-12-01 10:00:00', b'0');
+INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (3200, 2, '使用中', '2', 'ai1_sandbox_instance_status', 0, 'success', '', '已有容器，含执行结束后等待复用', '1', '2026-12-01 10:00:00', '1', '2026-12-01 10:00:00', b'0');
+INSERT INTO `system_dict_data` (`id`, `sort`, `label`, `value`, `dict_type`, `status`, `color_type`, `css_class`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (3201, 3, '已回收', '3', 'ai1_sandbox_instance_status', 0, 'info', '', '容器已回收，会话与目录保留', '1', '2026-12-01 10:00:00', '1', '2026-12-01 10:00:00', b'0');
 COMMIT;
 
 -- ----------------------------
@@ -2758,7 +2764,7 @@ CREATE TABLE `system_dict_type`  (
   `deleted` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否删除',
   `deleted_time` datetime NULL DEFAULT NULL COMMENT '删除时间',
   PRIMARY KEY (`id`) USING BTREE
-) ENGINE = InnoDB AUTO_INCREMENT = 663 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '字典类型表';
+) ENGINE = InnoDB AUTO_INCREMENT = 665 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '字典类型表';
 
 -- ----------------------------
 -- Records of system_dict_type
@@ -3241,6 +3247,8 @@ INSERT INTO `system_dict_type` (`id`, `name`, `type`, `status`, `remark`, `creat
 INSERT INTO `system_dict_type` (`id`, `name`, `type`, `status`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`, `deleted_time`) VALUES (660, 'AJ 数据转换类型', 'report_aj_data_set_transform_type', 0, 'AJ-Report 数据集的数据转换类型：只管名称、排序、启用；取值必须是后端 AjDataSetTransformTypeEnum 的子集，新增取值不会生效', '1', '2026-11-22 00:00:00', '1', '2026-11-22 00:00:00', b'0', NULL);
 INSERT INTO `system_dict_type` (`id`, `name`, `type`, `status`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`, `deleted_time`) VALUES (661, 'AJ 报表类型', 'report_aj_report_type', 0, 'AJ-Report 报表类型：只管名称、排序、启用；取值必须是后端 AjReportTypeEnum 的子集，新增取值不会生效', '1', '2026-11-22 00:00:00', '1', '2026-11-22 00:00:00', b'0', NULL);
 INSERT INTO `system_dict_type` (`id`, `name`, `type`, `status`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`, `deleted_time`) VALUES (662, 'AJ 分享有效期', 'report_aj_share_valid_days', 0, 'AJ-Report 报表分享的有效期：取值是有效天数，0 为永久有效；可调整名称、排序、启用，也可新增其他天数，后端只接受 0 ~ 3650', '1', '2026-11-25 00:00:00', '1', '2026-11-25 00:00:00', b'0', NULL);
+INSERT INTO `system_dict_type` (`id`, `name`, `type`, `status`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`, `deleted_time`) VALUES (663, 'AI 沙箱执行后端', 'ai1_sandbox_backend_type', 0, '对齐后端 AiSandboxBackendTypeEnum；首版只接入 Docker', '1', '2026-12-01 10:00:00', '1', '2026-12-01 10:00:00', b'0', NULL);
+INSERT INTO `system_dict_type` (`id`, `name`, `type`, `status`, `remark`, `creator`, `create_time`, `updater`, `update_time`, `deleted`, `deleted_time`) VALUES (664, 'AI 沙箱实例状态', 'ai1_sandbox_instance_status', 0, '对齐后端 AiSandboxInstanceStatusEnum', '1', '2026-12-01 10:00:00', '1', '2026-12-01 10:00:00', b'0', NULL);
 COMMIT;
 
 -- ----------------------------
@@ -3400,7 +3408,7 @@ CREATE TABLE `system_menu`  (
   `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   `deleted` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否删除',
   PRIMARY KEY (`id`) USING BTREE
-) ENGINE = InnoDB AUTO_INCREMENT = 25500 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '菜单权限表';
+) ENGINE = InnoDB AUTO_INCREMENT = 25505 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '菜单权限表';
 
 -- ----------------------------
 -- Records of system_menu
@@ -6913,6 +6921,11 @@ INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_i
 INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25497, 'AJ 分享管理删除', 'report:aj:share:delete', 3, 3, 25494, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', '2026-11-29 15:24:20', 'admin', '2026-11-29 15:24:20', b'0');
 INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25498, 'UReport2 报表', 'report:ureport:query', 2, 3, 207, 'ureport', 'ep:document', 'report/ureport/index', 'UReport', 0, b'1', b'1', b'1', '1', '2026-11-29 15:24:46', '1', '2026-11-29 15:24:46', b'0');
 INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25499, '报表设计', 'report:ureport:design', 3, 1, 25498, '', '', '', NULL, 0, b'1', b'1', b'1', '1', '2026-11-29 15:24:46', '1', '2026-11-29 15:24:46', b'0');
+INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25500, '沙箱配置', '', 2, 55, 793, 'sandbox', 'ep:box', 'ai1/sandbox/index', 'AiSandbox', 0, b'1', b'1', b'1', '1', '2026-12-01 10:00:00', '1', '2026-12-01 10:00:00', b'0');
+INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25501, '沙箱配置查询', 'ai1:sandbox:query', 3, 1, 25500, '', '', '', NULL, 0, b'1', b'1', b'1', '1', '2026-12-01 10:00:00', '1', '2026-12-01 10:00:00', b'0');
+INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25502, '沙箱配置创建', 'ai1:sandbox:create', 3, 2, 25500, '', '', '', NULL, 0, b'1', b'1', b'1', '1', '2026-12-01 10:00:00', '1', '2026-12-01 10:00:00', b'0');
+INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25503, '沙箱配置更新', 'ai1:sandbox:update', 3, 3, 25500, '', '', '', NULL, 0, b'1', b'1', b'1', '1', '2026-12-01 10:00:00', '1', '2026-12-01 10:00:00', b'0');
+INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25504, '沙箱配置删除', 'ai1:sandbox:delete', 3, 4, 25500, '', '', '', NULL, 0, b'1', b'1', b'1', '1', '2026-12-01 10:00:00', '1', '2026-12-01 10:00:00', b'0');
 COMMIT;
 
 -- ----------------------------

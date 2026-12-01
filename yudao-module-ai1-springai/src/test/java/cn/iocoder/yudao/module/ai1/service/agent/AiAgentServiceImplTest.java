@@ -24,6 +24,7 @@ import cn.iocoder.yudao.module.ai1.service.knowledge.AiKnowledgeService;
 import cn.iocoder.yudao.module.ai1.service.mcp.AiMcpService;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai1.service.requestlog.AiRequestLogService;
+import cn.iocoder.yudao.module.ai1.service.sandbox.AiSandboxConfigService;
 import cn.iocoder.yudao.module.ai1.service.skill.AiSkillService;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
@@ -75,6 +76,8 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
     private AiRequestLogService requestLogService;
     @MockitoBean
     private PermissionCommonApi permissionApi;
+    @MockitoBean
+    private AiSandboxConfigService sandboxConfigService;
 
     // ========== 可见性 ==========
 
@@ -580,6 +583,36 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
     }
 
     // ========== 工具方法 ==========
+
+    @Test
+    public void testCreateAgentMy_sandboxValidated() {
+        // 绑定沙箱：须为编辑人可用的配置；不可用时不保存
+        doThrow(exception(SANDBOX_CONFIG_NOT_USABLE, "开发沙箱")).when(sandboxConfigService)
+                .validateSandboxConfigUsable(eq(9L), eq(OWNER_ID));
+        assertServiceException(() -> agentService.createAgentMy(buildSaveReqVO().setSandboxConfigId(9L), OWNER_ID),
+                SANDBOX_CONFIG_NOT_USABLE, "开发沙箱");
+
+        Long id = agentService.createAgentMy(buildSaveReqVO().setSandboxConfigId(8L), OWNER_ID);
+        assertEquals(8L, agentMapper.selectById(id).getSandboxConfigId());
+        verify(sandboxConfigService).validateSandboxConfigUsable(eq(8L), eq(OWNER_ID));
+    }
+
+    @Test
+    public void testUpdateAgentMy_sandboxRevalidatedAndCleared() {
+        AiAgentDO agent = insertAgent(OWNER_ID, false, CommonStatusEnum.ENABLE.getStatus());
+        agentMapper.updateById(new AiAgentDO().setId(agent.getId()).setSandboxConfigId(8L));
+
+        // 调用：未改动的旧绑定同样校验；配置已停用（不可用）时不能保存，须清空或改选
+        doThrow(exception(SANDBOX_CONFIG_NOT_USABLE, "开发沙箱")).when(sandboxConfigService)
+                .validateSandboxConfigUsable(eq(8L), eq(OWNER_ID));
+        assertServiceException(() -> agentService.updateAgentMy(buildSaveReqVO().setId(agent.getId()).setSandboxConfigId(8L), OWNER_ID),
+                SANDBOX_CONFIG_NOT_USABLE, "开发沙箱");
+        assertEquals(8L, agentMapper.selectById(agent.getId()).getSandboxConfigId());
+        // 调用：选择「无」时置空，不校验沙箱
+        agentService.updateAgentMy(buildSaveReqVO().setId(agent.getId()).setSandboxConfigId(null), OWNER_ID);
+        assertNull(agentMapper.selectById(agent.getId()).getSandboxConfigId());
+        assertEquals(0L, agentService.getAgentCountBySandboxConfigId(8L));
+    }
 
     private void mockManager(Long userId) {
         when(permissionApi.hasAnyPermissions(eq(userId), eq(AiPermissionConstants.AGENT_UPDATE))).thenReturn(true);

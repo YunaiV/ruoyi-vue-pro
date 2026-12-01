@@ -51,6 +51,12 @@ public class AiSessionRespVO {
     @Schema(description = "消息数，仅管理端分页返回", example = "12")
     private Long messageCount;
 
+    @Schema(description = "沙箱配置编号；尚未初始化沙箱时为空", example = "1")
+    private Long sandboxConfigId;
+
+    @Schema(description = "沙箱实例编号；尚未初始化沙箱时为空", example = "1024")
+    private Long sandboxInstanceId;
+
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime createTime;
 

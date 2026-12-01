@@ -3,6 +3,8 @@ package cn.iocoder.yudao.module.ai1.dal.dataobject.session;
 import cn.iocoder.yudao.framework.tenant.core.db.TenantBaseDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelDO;
+import cn.iocoder.yudao.module.ai1.dal.dataobject.sandbox.AiSandboxConfigDO;
+import cn.iocoder.yudao.module.ai1.dal.dataobject.sandbox.AiSandboxInstanceDO;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionNoticeStatusEnum;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -107,5 +109,20 @@ public class AiSessionDO extends TenantBaseDO {
      * 枚举 {@link AiSessionNoticeStatusEnum}
      */
     private Integer noticeStatus;
+
+    // ========== 沙箱 ==========
+
+    /**
+     * 本会话绑定的沙箱配置编号：首次执行绑定沙箱的 Agent 时，取 Agent 当时的配置，与实例同一事务写入，之后不随 Agent 改配而改
+     *
+     * 关联 {@link AiSandboxConfigDO#getId()}；执行入口据此判断 Agent 是否已改配
+     */
+    private Long sandboxConfigId;
+    /**
+     * 本会话的沙箱实例编号：首次初始化时写入，容器回收、恢复都不改；会话删除且目录清理完成后置空
+     *
+     * 关联 {@link AiSandboxInstanceDO#getId()}
+     */
+    private Long sandboxInstanceId;
 
 }

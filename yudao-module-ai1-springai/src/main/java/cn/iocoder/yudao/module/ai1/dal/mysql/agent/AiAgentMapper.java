@@ -7,6 +7,7 @@ import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.framework.mybatis.core.util.MyBatisUtils;
 import cn.iocoder.yudao.module.ai1.controller.admin.agent.vo.AiAgentPageReqVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
 import java.util.Collection;
@@ -85,6 +86,22 @@ public interface AiAgentMapper extends BaseMapperX<AiAgentDO> {
 
     default List<AiAgentDO> selectListByKnowledgeIds(Collection<Long> knowledgeIds) {
         return selectListByListColumn("knowledge_base_ids", knowledgeIds);
+    }
+
+    default Long selectCountBySandboxConfigId(Long sandboxConfigId) {
+        return selectCount(AiAgentDO::getSandboxConfigId, sandboxConfigId);
+    }
+
+    default List<AiAgentDO> selectListBySandboxConfigIds(Collection<Long> sandboxConfigIds) {
+        return selectList(new LambdaQueryWrapperX<AiAgentDO>().in(AiAgentDO::getSandboxConfigId, sandboxConfigIds));
+    }
+
+    /**
+     * 保存 Agent：沙箱配置编号显式写入，选择「无」时置空
+     */
+    default void updateForSave(AiAgentDO agent) {
+        update(agent, new LambdaUpdateWrapper<AiAgentDO>().eq(AiAgentDO::getId, agent.getId())
+                .set(agent.getSandboxConfigId() == null, AiAgentDO::getSandboxConfigId, null));
     }
 
     default Long selectCountByListColumn(String column, Collection<Long> ids) {

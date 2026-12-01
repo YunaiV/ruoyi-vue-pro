@@ -28,6 +28,7 @@ import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai1.service.requestlog.AiRequestLogService;
 import cn.iocoder.yudao.module.ai1.service.requestlog.advisor.AiRequestLogAdvisor;
 import cn.iocoder.yudao.module.ai1.service.requestlog.dto.AiRequestLogCreateReqDTO;
+import cn.iocoder.yudao.module.ai1.service.sandbox.AiSandboxConfigService;
 import cn.iocoder.yudao.module.ai1.service.skill.AiSkillService;
 import cn.iocoder.yudao.module.ai1.util.AiChatUtils;
 import jakarta.annotation.Resource;
@@ -95,6 +96,8 @@ public class AiAgentServiceImpl implements AiAgentService {
     private AiKnowledgeService knowledgeService;
     @Resource
     private AiRequestLogService requestLogService;
+    @Resource
+    private AiSandboxConfigService sandboxConfigService;
 
     @Resource
     private PermissionCommonApi permissionApi;
@@ -153,8 +156,8 @@ public class AiAgentServiceImpl implements AiAgentService {
         AiAgentDO updateObj = buildAgent(updateReqVO).setUserId(existing.getUserId());
         validateAgentConfig(existing, updateObj);
 
-        // 2. 更新：归属保持原值，公开状态、状态不允许修改
-        agentMapper.updateById(updateObj);
+        // 2. 更新：归属保持原值，公开状态、状态不允许修改；沙箱配置选择「无」时置空
+        agentMapper.updateForSave(updateObj);
     }
 
     @Override
@@ -355,6 +358,19 @@ public class AiAgentServiceImpl implements AiAgentService {
     }
 
     @Override
+    public Long getAgentCountBySandboxConfigId(Long sandboxConfigId) {
+        return agentMapper.selectCountBySandboxConfigId(sandboxConfigId);
+    }
+
+    @Override
+    public List<AiAgentDO> getAgentListBySandboxConfigIds(Collection<Long> sandboxConfigIds) {
+        if (CollUtil.isEmpty(sandboxConfigIds)) {
+            return Collections.emptyList();
+        }
+        return agentMapper.selectListBySandboxConfigIds(sandboxConfigIds);
+    }
+
+    @Override
     public List<AiAgentDO> getAgentListByKnowledgeIds(Collection<Long> knowledgeIds) {
         return agentMapper.selectListByKnowledgeIds(knowledgeIds);
     }
@@ -406,6 +422,11 @@ public class AiAgentServiceImpl implements AiAgentService {
         // 4. 校验子 Agent：可被 Agent 创建者使用，可以选择自己；嵌套（含自己委派自己）只在运行时按最大深度限制，保存时不裁剪
         validateBinding(agent.getSubAgentEnabled(), agent.getSubAgentIds(), existing != null ? existing.getSubAgentIds() : null,
                 AGENT_SUB_AGENT_REQUIRED, ids -> ids.forEach(id -> validateAgentUsable(id, userId)));
+        // 5. 校验沙箱配置：与其它资源一致，绑定的配置须已开启、已接入，且编辑人在可用用户内；不可用时须清空或改选后才能保存。
+        // 会话执行时仍按会话的实际用户再校验
+        if (agent.getSandboxConfigId() != null) {
+            sandboxConfigService.validateSandboxConfigUsable(agent.getSandboxConfigId(), userId);
+        }
     }
 
     /**

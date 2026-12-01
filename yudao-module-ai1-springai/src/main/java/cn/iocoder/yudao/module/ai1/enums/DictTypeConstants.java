@@ -16,4 +16,8 @@ public interface DictTypeConstants {
     // ========== AI Agent ==========
     String AI_AGENT_CATEGORY = "ai1_agent_category"; // Agent 分类
 
+    // ========== AI 沙箱 ==========
+    String AI_SANDBOX_BACKEND_TYPE = "ai1_sandbox_backend_type"; // 沙箱执行后端
+    String AI_SANDBOX_INSTANCE_STATUS = "ai1_sandbox_instance_status"; // 沙箱实例状态
+
 }

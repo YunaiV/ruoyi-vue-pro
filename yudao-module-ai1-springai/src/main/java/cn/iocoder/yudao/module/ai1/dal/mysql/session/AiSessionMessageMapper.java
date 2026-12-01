@@ -9,6 +9,8 @@ import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageRoleEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageStatusEnum;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 
 import java.util.Collection;
 import java.util.List;
@@ -43,6 +45,13 @@ public interface AiSessionMessageMapper extends BaseMapperX<AiSessionMessageDO> 
                 .eq(AiSessionMessageDO::getStatus, status)
                 .orderByAsc(AiSessionMessageDO::getId)), AiSessionMessageDO::getId);
     }
+
+    /**
+     * 查询会话中指定状态的消息编号，包含已逻辑删除的消息：只用于已删除的会话（消息随会话逻辑删除，停止是异步的），
+     * 沙箱回收、目录清理前判断其回复是否仍在执行
+     */
+    @Select("SELECT id FROM ai1_session_message WHERE session_id = #{sessionId} AND status = #{status}")
+    List<Long> selectIdListBySessionIdAndStatusIgnoreDeleted(@Param("sessionId") Long sessionId, @Param("status") Integer status);
 
     /**
      * 锁定读取会话中指定角色、状态的消息编号：读取最新提交的数据，需要在事务中调用

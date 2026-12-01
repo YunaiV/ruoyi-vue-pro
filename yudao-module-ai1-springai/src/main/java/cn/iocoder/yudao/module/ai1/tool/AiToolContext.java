@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.ai1.tool;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionMessageDO;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.webserch.AiWebSearchResponse;
+import cn.iocoder.yudao.module.ai1.service.sandbox.bo.AiSandboxRuntimeBO;
 import lombok.Builder;
 import lombok.Getter;
 import org.springframework.ai.chat.messages.AssistantMessage;
@@ -74,6 +75,10 @@ public class AiToolContext {
      * 后台子 Agent 的通知来源：每批工具执行之后读取，为空时不读取
      */
     private final NoticeSource noticeSource;
+    /**
+     * 本次执行的沙箱：Agent 绑定沙箱配置、且执行前已确保容器就绪时有值；未绑定或本次不可用时为空
+     */
+    private final AiSandboxRuntimeBO sandbox;
 
     /**
      * 按工具名统计的调用次数，用于单个工具的每条回复上限

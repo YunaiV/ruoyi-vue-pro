@@ -30,4 +30,10 @@ public class AiSessionPageReqVO extends PageParam {
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
     private LocalDateTime[] createTime;
 
+    @Schema(description = "沙箱配置编号", example = "1")
+    private Long sandboxConfigId;
+
+    @Schema(description = "沙箱实例编号；有值时也包含子 Agent 会话", example = "1024")
+    private Long sandboxInstanceId;
+
 }

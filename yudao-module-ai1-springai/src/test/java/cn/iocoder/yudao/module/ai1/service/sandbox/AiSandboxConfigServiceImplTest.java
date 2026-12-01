@@ -1,0 +1,285 @@
+package cn.iocoder.yudao.module.ai1.service.sandbox;
+
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.module.ai1.controller.admin.sandbox.vo.config.AiSandboxConfigSaveReqVO;
+import cn.iocoder.yudao.module.ai1.dal.dataobject.sandbox.AiSandboxConfigDO;
+import cn.iocoder.yudao.module.ai1.dal.dataobject.sandbox.AiSandboxInstanceDO;
+import cn.iocoder.yudao.module.ai1.dal.mysql.sandbox.AiSandboxConfigMapper;
+import cn.iocoder.yudao.module.ai1.dal.mysql.sandbox.AiSandboxInstanceMapper;
+import cn.iocoder.yudao.module.ai1.enums.sandbox.AiSandboxBackendTypeEnum;
+import cn.iocoder.yudao.module.ai1.enums.sandbox.AiSandboxInstanceStatusEnum;
+import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
+import cn.iocoder.yudao.module.ai1.service.sandbox.docker.AiSandboxDockerClient;
+import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
+import jakarta.annotation.Resource;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.nio.file.Files;
+
+import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.*;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+/**
+ * {@link AiSandboxConfigServiceImpl} 的单元测试：覆盖字段校验、默认值、开启条件、删除约束与可用判定
+ *
+ * @author 芋道源码
+ */
+@Import(AiSandboxConfigServiceImpl.class)
+public class AiSandboxConfigServiceImplTest extends BaseDbUnitTest {
+
+    private static final Long USER_ID = 100L;
+    private static final Long OTHER_USER_ID = 200L;
+
+    @Resource
+    private AiSandboxConfigServiceImpl sandboxConfigService;
+
+    @Resource
+    private AiSandboxConfigMapper sandboxConfigMapper;
+    @Resource
+    private AiSandboxInstanceMapper sandboxInstanceMapper;
+
+    @MockitoBean
+    private AiAgentService agentService;
+    @MockitoBean
+    private AiSandboxDockerClient dockerClient;
+    @MockitoBean
+    private AdminUserApi adminUserApi;
+
+    @TempDir
+    Path tempDir;
+
+    private Path root;
+
+    @BeforeEach
+    public void setUp() throws Exception {
+        when(agentService.getAgentCountBySandboxConfigId(any())).thenReturn(0L);
+        // 部署基准：tempDir；工作目录根为其下直属的 root
+        ReflectionTestUtils.setField(sandboxConfigService, "workspaceBase", tempDir.toString());
+        root = Files.createDirectory(tempDir.resolve("root"));
+    }
+
+    @Test
+    public void testCreate_defaults() {
+        AiSandboxConfigSaveReqVO reqVO = buildReqVO().setIdleTimeoutSeconds(null).setBackendConfig(null)
+                .setUserIds(Arrays.asList(USER_ID, USER_ID, null, OTHER_USER_ID));
+
+        // 调用
+        Long id = sandboxConfigService.createSandboxConfig(reqVO);
+        // 断言：闲置回收时间默认 1200 秒，复用默认关闭，可用用户去重去空
+        AiSandboxConfigDO config = sandboxConfigMapper.selectById(id);
+        assertEquals(1200, config.getIdleTimeoutSeconds());
+        assertFalse(config.getReuseEnabled());
+        assertNotNull(config.getBackendConfig());
+        assertEquals(Arrays.asList(USER_ID, OTHER_USER_ID), config.getUserIds());
+        verify(adminUserApi).validateUserList(Arrays.asList(USER_ID, OTHER_USER_ID));
+    }
+
+    @Test
+    public void testUpdate_reuseEnabled() {
+        Long id = sandboxConfigService.createSandboxConfig(buildReqVO());
+
+        // 调用：开启复用；只影响之后首次使用的会话
+        sandboxConfigService.updateSandboxConfig(buildReqVO().setId(id).setReuseEnabled(true));
+        assertTrue(sandboxConfigMapper.selectById(id).getReuseEnabled());
+        sandboxConfigService.updateSandboxConfig(buildReqVO().setId(id).setReuseEnabled(false));
+        assertFalse(sandboxConfigMapper.selectById(id).getReuseEnabled());
+    }
+
+    @Test
+    public void testCreate_backendUnsupported() {
+        // Runner 未接入
+        assertServiceException(() -> sandboxConfigService.createSandboxConfig(
+                buildReqVO().setBackendType(AiSandboxBackendTypeEnum.RUNNER.getType())), SANDBOX_CONFIG_BACKEND_UNSUPPORTED, "Runner");
+    }
+
+    @Test
+    public void testCreate_dockerFieldRequired() {
+        assertServiceException(() -> sandboxConfigService.createSandboxConfig(buildReqVO().setImage(" ")),
+                SANDBOX_CONFIG_DOCKER_FIELD_REQUIRED);
+        assertServiceException(() -> sandboxConfigService.createSandboxConfig(buildReqVO().setWorkspaceRoot(null)),
+                SANDBOX_CONFIG_DOCKER_FIELD_REQUIRED);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"relative/root", "/", "/data/../etc", "/data/a,b", "/data/a:b"})
+    public void testCreate_workspaceRootInvalid(String workspaceRoot) {
+        assertServiceException(() -> sandboxConfigService.createSandboxConfig(buildReqVO().setWorkspaceRoot(workspaceRoot)),
+                SANDBOX_CONFIG_WORKSPACE_ROOT_INVALID);
+    }
+
+    @Test
+    public void testCreate_imageInvalid() {
+        assertServiceException(() -> sandboxConfigService.createSandboxConfig(buildReqVO().setImage("--privileged")),
+                SANDBOX_CONFIG_BACKEND_CONFIG_INVALID, "镜像格式不正确");
+    }
+
+    @Test
+    public void testCreate_enableRequiresUsers() {
+        // 开启时须至少选择一个可用用户
+        assertServiceException(() -> sandboxConfigService.createSandboxConfig(buildReqVO().setUserIds(Collections.emptyList())),
+                SANDBOX_CONFIG_USER_REQUIRED);
+        // 关闭时允许暂不选择
+        Long id = sandboxConfigService.createSandboxConfig(buildReqVO().setUserIds(null)
+                .setStatus(CommonStatusEnum.DISABLE.getStatus()));
+        assertServiceException(() -> sandboxConfigService.updateSandboxConfigStatus(id, CommonStatusEnum.ENABLE.getStatus()),
+                SANDBOX_CONFIG_USER_REQUIRED);
+    }
+
+    @Test
+    public void testCreate_nameDuplicate() {
+        sandboxConfigService.createSandboxConfig(buildReqVO().setName("dev"));
+        assertServiceException(() -> sandboxConfigService.createSandboxConfig(buildReqVO().setName("dev")),
+                SANDBOX_CONFIG_NAME_DUPLICATE, "dev");
+    }
+
+    @Test
+    public void testUpdate_clearOptionalFields() {
+        Long id = sandboxConfigService.createSandboxConfig(buildReqVO());
+
+        // 调用：关闭并清空可用用户
+        sandboxConfigService.updateSandboxConfig(buildReqVO().setId(id).setUserIds(null)
+                .setStatus(CommonStatusEnum.DISABLE.getStatus()));
+        // 断言
+        AiSandboxConfigDO config = sandboxConfigMapper.selectById(id);
+        assertTrue(config.getUserIds().isEmpty());
+        assertEquals(CommonStatusEnum.DISABLE.getStatus(), config.getStatus());
+    }
+
+    @Test
+    public void testDelete_usedByAgent() {
+        Long id = sandboxConfigService.createSandboxConfig(buildReqVO());
+        when(agentService.getAgentCountBySandboxConfigId(id)).thenReturn(1L);
+
+        assertServiceException(() -> sandboxConfigService.deleteSandboxConfig(id), SANDBOX_CONFIG_USED_BY_AGENT);
+    }
+
+    @Test
+    public void testDelete_hasContainer() {
+        Long id = sandboxConfigService.createSandboxConfig(buildReqVO());
+        AiSandboxInstanceDO instance = insertInstance(id, AiSandboxInstanceStatusEnum.ACTIVE.getStatus());
+
+        // 调用：仍有未回收的容器时禁止删除
+        assertServiceException(() -> sandboxConfigService.deleteSandboxConfig(id), SANDBOX_CONFIG_HAS_CONTAINER);
+        // 调用：已回收后允许删除，实例行保留
+        sandboxInstanceMapper.updateToRecycled(instance.getId(), AiSandboxInstanceStatusEnum.ACTIVE.getStatus(), null, null);
+        sandboxConfigService.deleteSandboxConfig(id);
+        assertNull(sandboxConfigMapper.selectById(id));
+        assertNotNull(sandboxInstanceMapper.selectById(instance.getId()));
+    }
+
+    @Test
+    public void testGetUsableSandboxConfigList() {
+        Long usable = sandboxConfigService.createSandboxConfig(buildReqVO().setName("a"));
+        sandboxConfigService.createSandboxConfig(buildReqVO().setName("b").setUserIds(Collections.singletonList(OTHER_USER_ID)));
+        sandboxConfigService.createSandboxConfig(buildReqVO().setName("c").setStatus(CommonStatusEnum.DISABLE.getStatus()));
+
+        // 调用：只返回已开启、已接入、且包含当前用户的配置
+        List<AiSandboxConfigDO> list = sandboxConfigService.getUsableSandboxConfigList(USER_ID);
+        assertEquals(Collections.singletonList(usable), convertList(list, AiSandboxConfigDO::getId));
+        assertTrue(sandboxConfigService.getUsableSandboxConfigList(null).isEmpty());
+    }
+
+    @Test
+    public void testGetSandboxConfigUnusableReason() {
+        AiSandboxConfigDO config = new AiSandboxConfigDO().setBackendType(AiSandboxBackendTypeEnum.DOCKER.getType())
+                .setStatus(CommonStatusEnum.ENABLE.getStatus()).setUserIds(Collections.singletonList(USER_ID));
+        assertNull(sandboxConfigService.getSandboxConfigUnusableReason(config, USER_ID));
+        assertEquals("无权使用沙箱配置", sandboxConfigService.getSandboxConfigUnusableReason(config, OTHER_USER_ID));
+        assertEquals("无权使用沙箱配置", sandboxConfigService.getSandboxConfigUnusableReason(
+                config.setUserIds(Collections.emptyList()), USER_ID));
+        assertEquals("沙箱配置已停用", sandboxConfigService.getSandboxConfigUnusableReason(
+                config.setStatus(CommonStatusEnum.DISABLE.getStatus()), USER_ID));
+        assertEquals("沙箱配置不存在", sandboxConfigService.getSandboxConfigUnusableReason(null, USER_ID));
+        // 已开启的历史数据，后端未接入时同样不可用
+        assertEquals("沙箱执行后端未接入", sandboxConfigService.getSandboxConfigUnusableReason(new AiSandboxConfigDO()
+                .setBackendType(AiSandboxBackendTypeEnum.RUNNER.getType()).setStatus(CommonStatusEnum.ENABLE.getStatus())
+                .setUserIds(Collections.singletonList(USER_ID)), USER_ID));
+    }
+
+    @Test
+    public void testCreate_workspaceRootOutOfBase() {
+        // 不是基准下直属的目录：基准之外、基准本身、嵌套在其它根（或实例目录）之下
+        for (Path workspaceRoot : List.of(tempDir.getParent(), tempDir, root.resolve("1").resolve("99"), root.resolve("nested"))) {
+            assertServiceException(() -> sandboxConfigService.createSandboxConfig(buildReqVO().setWorkspaceRoot(workspaceRoot.toString())),
+                    SANDBOX_CONFIG_WORKSPACE_ROOT_OUT_OF_BASE, "工作目录根必须是 " + tempDir + " 下直属的目录");
+        }
+        // 未配置基准：fail closed，不允许保存
+        ReflectionTestUtils.setField(sandboxConfigService, "workspaceBase", "");
+        assertServiceException(() -> sandboxConfigService.createSandboxConfig(buildReqVO()),
+                SANDBOX_CONFIG_WORKSPACE_ROOT_OUT_OF_BASE, "服务未配置沙箱工作目录基准（yudao.ai1.sandbox.workspace-base）");
+    }
+
+    @Test
+    public void testGetWorkspaceRootUnusableReason() throws Exception {
+        assertNull(sandboxConfigService.getWorkspaceRootUnusableReason(root.toString()));
+        // 不存在、指向基准外的符号链接：拒绝
+        assertNotNull(sandboxConfigService.getWorkspaceRootUnusableReason(tempDir.resolve("none").toString()));
+        Path outside = Files.createDirectories(tempDir.getParent().resolve("ai1-outside-" + System.nanoTime()));
+        try {
+            Path link = Files.createSymbolicLink(tempDir.resolve("link"), outside);
+            assertTrue(sandboxConfigService.getWorkspaceRootUnusableReason(link.toString()).contains("符号链接"));
+        } finally {
+            Files.deleteIfExists(outside);
+        }
+        // 未配置基准：一律不可用；沙箱配置对用户也不可用
+        ReflectionTestUtils.setField(sandboxConfigService, "workspaceBase", " ");
+        assertNotNull(sandboxConfigService.getWorkspaceRootUnusableReason(root.toString()));
+        assertEquals("服务未配置沙箱工作目录基准", sandboxConfigService.getSandboxConfigUnusableReason(new AiSandboxConfigDO()
+                .setBackendType(AiSandboxBackendTypeEnum.DOCKER.getType()).setStatus(CommonStatusEnum.ENABLE.getStatus())
+                .setUserIds(Collections.singletonList(USER_ID)), USER_ID));
+    }
+
+    @Test
+    public void testTestSandboxConfig_rootSymlink() throws Exception {
+        Path link = Files.createSymbolicLink(tempDir.resolve("link"), root);
+
+        // 调用：工作目录根是符号链接时不访问 Docker
+        assertFalse(sandboxConfigService.testSandboxConfig(buildReqVO().setWorkspaceRoot(link.toString())).getSuccess());
+        verifyNoInteractions(dockerClient);
+    }
+
+    @Test
+    public void testTestSandboxConfig_rootMissing() {
+        // 调用：工作目录根不存在时不访问 Docker
+        assertFalse(sandboxConfigService.testSandboxConfig(buildReqVO().setWorkspaceRoot(tempDir.resolve("none").toString())).getSuccess());
+        verifyNoInteractions(dockerClient);
+    }
+
+    private AiSandboxConfigSaveReqVO buildReqVO() {
+        AiSandboxConfigSaveReqVO reqVO = new AiSandboxConfigSaveReqVO();
+        reqVO.setName("docker-" + System.nanoTime());
+        reqVO.setBackendType(AiSandboxBackendTypeEnum.DOCKER.getType());
+        reqVO.setImage("alpine:3.20");
+        reqVO.setWorkspaceRoot(root.toString());
+        reqVO.setIdleTimeoutSeconds(600);
+        reqVO.setUserIds(Collections.singletonList(USER_ID));
+        reqVO.setStatus(CommonStatusEnum.ENABLE.getStatus());
+        return reqVO;
+    }
+
+    private AiSandboxInstanceDO insertInstance(Long sandboxConfigId, Integer status) {
+        AiSandboxInstanceDO instance = new AiSandboxInstanceDO().setSandboxConfigId(sandboxConfigId).setStatus(status)
+                .setContainerId("cid").setWorkspacePath(tempDir.resolve("1").toString()).setLastActiveTime(LocalDateTime.now());
+        sandboxInstanceMapper.insert(instance);
+        return instance;
+    }
+
+}
