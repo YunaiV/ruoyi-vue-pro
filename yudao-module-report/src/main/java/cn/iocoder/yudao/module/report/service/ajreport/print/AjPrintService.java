@@ -1,11 +1,16 @@
 package cn.iocoder.yudao.module.report.service.ajreport.print;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.module.report.controller.admin.ajreport.dataset.vo.AjDataSetCodeRespVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.print.vo.AjPrintCopyReqVO;
+import cn.iocoder.yudao.module.report.controller.admin.ajreport.print.vo.AjPrintDataReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.print.vo.AjPrintPageReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.print.vo.AjPrintSaveReqVO;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.print.AjPrintDO;
+import com.alibaba.fastjson2.JSONObject;
 import jakarta.validation.Valid;
+
+import java.util.List;
 
 /**
  * AJ 打印模板（HiPrint）Service 接口
@@ -68,5 +73,22 @@ public interface AjPrintService {
      * @return 打印模板分页
      */
     PageResult<AjPrintDO> getPrintPage(AjPrintPageReqVO pageReqVO);
+
+    /**
+     * 获得模板关联的数据集（最少披露：字段、查询参数），后台预览填查询参数用
+     *
+     * @param id 模板编号
+     * @return 数据集；模板未关联、关联的数据集已删除时返回 null
+     */
+    AjDataSetCodeRespVO getPrintDataSet(Long id);
+
+    /**
+     * 按库里保存的模板关联的数据集取数：后台预览、打印用。数据集编码只取自服务端读取的模板，请求里的查询参数
+     * 只取该数据集、且数据集声明过的参数；不做权限判断（由调用方负责）
+     *
+     * @param reqVO 模板编号、查询参数
+     * @return 数据行，已经过数据转换；没有数据时为空列表
+     */
+    List<JSONObject> getPrintData(@Valid AjPrintDataReqVO reqVO);
 
 }

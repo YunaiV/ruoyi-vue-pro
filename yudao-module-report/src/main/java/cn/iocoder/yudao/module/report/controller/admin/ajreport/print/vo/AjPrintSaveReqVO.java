@@ -29,6 +29,11 @@ public class AjPrintSaveReqVO {
     @NotBlank(message = "模板内容不能为空")
     private String content;
 
+    @Schema(description = "关联的数据集编码：新增时为空不关联；修改时为空（null）沿用原关联，空串解除关联",
+            example = "order_list")
+    @Size(max = 50, message = "数据集编码长度不能超过 50")
+    private String setCode;
+
     @Schema(description = "备注")
     @Size(max = 255, message = "备注长度不能超过 255")
     private String remark;

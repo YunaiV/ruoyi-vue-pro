@@ -220,6 +220,7 @@ CREATE TABLE IF NOT EXISTS "report_aj_print" (
     "code" varchar(50) NOT NULL,
     "name" varchar(100) NOT NULL,
     "content" varchar NOT NULL,
+    "set_code" varchar(50),
     "version" int NOT NULL DEFAULT 0,
     "remark" varchar(255) DEFAULT '',
     "creator" varchar(64) DEFAULT '',

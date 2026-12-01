@@ -147,5 +147,7 @@ public interface ErrorCodeConstants {
     ErrorCode AJ_PRINT_CODE_DUPLICATE = new ErrorCode(1_003_003_001, "打印模板编码已存在");
     ErrorCode AJ_PRINT_VERSION_CONFLICT = new ErrorCode(1_003_003_002, "打印模板已被他人修改，请刷新后重试");
     ErrorCode AJ_PRINT_CONTENT_INVALID = new ErrorCode(1_003_003_003, "打印模板内容不合法：{}（{}）");
+    ErrorCode AJ_PRINT_DATA_SET_NOT_BOUND = new ErrorCode(1_003_003_004, "打印模板未关联数据集，请先在设计器中选择并保存");
+    ErrorCode AJ_PRINT_SET_PARAM_INVALID = new ErrorCode(1_003_003_006, "查询参数不是合法的 JSON 对象：{}");
 
 }
