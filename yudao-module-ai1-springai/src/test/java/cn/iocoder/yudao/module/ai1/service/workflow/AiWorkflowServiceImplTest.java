@@ -4,7 +4,7 @@ import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.ai1.controller.admin.workflow.vo.AiWorkflowSaveReqVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.workflow.AiWorkflowDO;
 import cn.iocoder.yudao.module.ai1.dal.mysql.workflow.AiWorkflowMapper;
-import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraphValidator.GraphError;
+import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraphError;
 import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -196,29 +196,29 @@ public class AiWorkflowServiceImplTest extends BaseMockitoUnitTest {
         // 条件分支的默认分支未连线：完整校验不通过，并定位到条件节点
         String unlinkedDefault = VUE_FLOW_CONDITION_GRAPH.replace("\"sourceHandle\":\"default\",", "\"sourceHandle\":\"case:ghost\",");
         assertTrue(workflowService.validateWorkflowGraph(unlinkedDefault).contains(
-                GraphError.ofNode("branch", "default", "节点(branch)的默认分支未连线")));
+                AiWorkflowGraphError.ofNode("branch", "default", "节点(branch)的默认分支未连线")));
         // 未完成：完整校验不通过
-        assertEquals(List.of(GraphError.ofGraph("nodes", "必须有且只有一个结束节点")),
+        assertEquals(List.of(AiWorkflowGraphError.ofGraph("nodes", "必须有且只有一个结束节点")),
                 workflowService.validateWorkflowGraph(VUE_FLOW_INCOMPLETE_GRAPH));
         // 结束节点的输出缺少名称：定位到节点与配置字段
         String unnamedOutput = VUE_FLOW_GRAPH.replace("{\"name\":\"text\",", "{\"name\":\"\",");
-        assertEquals(List.of(GraphError.ofNode("end", "outputs[0].name", "节点(end)的输出缺少名称")),
+        assertEquals(List.of(AiWorkflowGraphError.ofNode("end", "outputs[0].name", "节点(end)的输出缺少名称")),
                 workflowService.validateWorkflowGraph(unnamedOutput));
         // 边连接了不存在的节点：定位到边与端点字段
         assertTrue(workflowService.validateWorkflowGraph(VUE_FLOW_BROKEN_GRAPH).contains(
-                GraphError.ofEdge("e1", "target", "边(start -> ghost)连接了不存在的节点")));
+                AiWorkflowGraphError.ofEdge("e1", "target", "边(start -> ghost)连接了不存在的节点")));
         // 不是 JSON 对象
-        assertEquals(List.of(GraphError.ofGraph(null, "工作流模型不是合法的 JSON 对象")),
+        assertEquals(List.of(AiWorkflowGraphError.ofGraph(null, "工作流模型不是合法的 JSON 对象")),
                 workflowService.validateWorkflowGraph("abc"));
         // 节点都没有 data.config 的图：按结构校验
-        assertEquals(List.of(GraphError.ofNode("1", "type", "节点(1)的类型(startNode)暂不支持"),
-                        GraphError.ofNode("2", "type", "节点(2)的类型(llmNode)暂不支持")),
+        assertEquals(List.of(AiWorkflowGraphError.ofNode("1", "type", "节点(1)的类型(startNode)暂不支持"),
+                        AiWorkflowGraphError.ofNode("2", "type", "节点(2)的类型(llmNode)暂不支持")),
                 workflowService.validateWorkflowGraph(NOT_VUE_FLOW_GRAPH));
         // nodes 类型非法
-        assertEquals(List.of(GraphError.ofGraph("nodes", "缺少节点")),
+        assertEquals(List.of(AiWorkflowGraphError.ofGraph("nodes", "缺少节点")),
                 workflowService.validateWorkflowGraph("{\"nodes\":\"bad\",\"edges\":[]}"));
         // 空图
-        assertEquals(List.of(GraphError.ofGraph("nodes", "缺少节点")),
+        assertEquals(List.of(AiWorkflowGraphError.ofGraph("nodes", "缺少节点")),
                 workflowService.validateWorkflowGraph("{\"nodes\":[],\"edges\":[]}"));
     }
 

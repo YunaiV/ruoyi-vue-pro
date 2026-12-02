@@ -1,0 +1,162 @@
+package cn.iocoder.yudao.module.ai1.service.workflow.node.impl;
+
+import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.ObjUtil;
+import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelDO;
+import cn.iocoder.yudao.module.ai1.enums.model.AiModelTypeEnum;
+import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
+import cn.iocoder.yudao.module.ai1.enums.requestlog.AiRequestLogBizTypeEnum;
+import cn.iocoder.yudao.module.ai1.enums.requestlog.AiRequestLogStatusEnum;
+import cn.iocoder.yudao.module.ai1.enums.workflow.AiWorkflowNodeTypeEnum;
+import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
+import cn.iocoder.yudao.module.ai1.service.requestlog.AiRequestLogService;
+import cn.iocoder.yudao.module.ai1.service.requestlog.advisor.AiRequestLogAdvisor;
+import cn.iocoder.yudao.module.ai1.service.requestlog.dto.AiRequestLogCreateReqDTO;
+import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraphParser;
+import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraph;
+import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeContext;
+import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeHandler;
+import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeResult;
+import cn.iocoder.yudao.module.ai1.util.AiChatUtils;
+import com.alibaba.fastjson2.JSONObject;
+import jakarta.annotation.Resource;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.ai.chat.messages.Message;
+import org.springframework.ai.chat.messages.SystemMessage;
+import org.springframework.ai.chat.messages.UserMessage;
+import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.prompt.ChatOptions;
+import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.stereotype.Component;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception0;
+import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.MODEL_USE_TYPE_ERROR;
+import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_EXECUTE_FAIL;
+
+/**
+ * AI 工作流「大模型」节点处理器：用 ai1 模型管理中的对话模型，非流式调用一次
+ *
+ * 输出 {"text": 回复, "usage": {promptTokens, completionTokens, totalTokens}}；
+ * 每次调用（含重试的每次尝试）写一条请求日志，业务类型为工作流、业务编号为运行编号
+ *
+ * @author 芋道源码
+ */
+@Component
+@Slf4j
+public class AiWorkflowLlmNodeHandler implements AiWorkflowNodeHandler {
+
+    // TODO @AI：同别的 workflow handler
+    public static final String OUTPUT_TEXT_KEY = "text";
+    public static final String OUTPUT_USAGE_KEY = "usage";
+
+    private static final int DEFAULT_TIMEOUT_SECONDS = 120;
+
+    @Resource
+    private AiModelService modelService;
+    @Resource
+    private AiRequestLogService requestLogService;
+
+    @Override
+    public String getType() {
+        return AiWorkflowNodeTypeEnum.LLM.getType();
+    }
+
+    @Override
+    public Map<String, Object> buildInput(AiWorkflowNodeContext context) {
+        JSONObject config = context.node().config();
+        Map<String, Object> input = new LinkedHashMap<>();
+        input.put("modelId", config.getLong("modelId"));
+        input.put("systemPrompt", StrUtil.emptyToNull(AiWorkflowGraphParser.render(config.getString("systemPrompt"), context.state())));
+        input.put("userPrompt", AiWorkflowGraphParser.render(config.getString("userPrompt"), context.state()));
+        input.put("temperature", config.getDouble("temperature"));
+        input.put("maxTokens", config.getInteger("maxTokens"));
+        return input;
+    }
+
+    @Override
+    public AiWorkflowNodeResult execute(AiWorkflowNodeContext context, Map<String, Object> input) {
+        String userPrompt = (String) input.get("userPrompt");
+        if (StrUtil.isBlank(userPrompt)) {
+            throw exception0(WORKFLOW_EXECUTE_FAIL.getCode(), "用户提示词渲染后为空");
+        }
+        // 1. 校验模型：存在、启用，并且是对话模型
+        Long modelId = (Long) input.get("modelId");
+        AiModelDO model = modelService.validateModel(modelId);
+        if (ObjUtil.notEqual(model.getType(), AiModelTypeEnum.CHAT.getType())) {
+            throw exception(MODEL_USE_TYPE_ERROR);
+        }
+        AiPlatformEnum platform = AiPlatformEnum.validatePlatform(model.getPlatform());
+        ChatModel chatModel = modelService.getChatModel(model.getId());
+
+        // 2. 构建 Prompt：温度、最大 Token 数为空时使用模型配置
+        List<Message> messages = new ArrayList<>();
+        String systemPrompt = (String) input.get("systemPrompt");
+        if (StrUtil.isNotBlank(systemPrompt)) {
+            messages.add(new SystemMessage(systemPrompt));
+        }
+        messages.add(new UserMessage(userPrompt));
+        ChatOptions options = AiChatUtils.buildChatOptions(platform, model.getModel(),
+                ObjUtil.defaultIfNull((Double) input.get("temperature"), model.getTemperature()),
+                ObjUtil.defaultIfNull((Integer) input.get("maxTokens"), model.getMaxOutputTokens()));
+        Prompt prompt = new Prompt(messages, options);
+
+        // 3. 调用模型，并记录请求日志
+        AiRequestLogCreateReqDTO requestLog = requestLogService.buildCreateReqDTO(IdUtil.fastUUID(), context.userId(),
+                AiRequestLogBizTypeEnum.WORKFLOW, context.runId(), model);
+        AiRequestLogAdvisor requestLogAdvisor = new AiRequestLogAdvisor(requestLogService, requestLog);
+        ChatResponse response;
+        try {
+            response = requestLogAdvisor.call(chatModel, prompt);
+        } catch (RuntimeException ex) {
+            finishRequestLog(requestLogAdvisor, requestLog, AiRequestLogStatusEnum.FAIL, ex);
+            throw ex;
+        }
+        finishRequestLog(requestLogAdvisor, requestLog, AiRequestLogStatusEnum.SUCCESS, null);
+
+        // 4. 输出
+        String text = response != null && response.getResult() != null && response.getResult().getOutput() != null
+                ? StrUtil.nullToEmpty(response.getResult().getOutput().getText()) : "";
+        Map<String, Object> usage = new LinkedHashMap<>();
+        usage.put("promptTokens", requestLog.getInputTokens());
+        usage.put("completionTokens", requestLog.getOutputTokens());
+        usage.put("totalTokens", requestLog.getInputTokens() != null && requestLog.getOutputTokens() != null
+                ? requestLog.getInputTokens() + requestLog.getOutputTokens() : null);
+        Map<String, Object> output = new LinkedHashMap<>();
+        output.put(OUTPUT_TEXT_KEY, text);
+        output.put(OUTPUT_USAGE_KEY, usage);
+        return AiWorkflowNodeResult.of(output);
+    }
+
+    private void finishRequestLog(AiRequestLogAdvisor requestLogAdvisor, AiRequestLogCreateReqDTO requestLog,
+                                  AiRequestLogStatusEnum status, Throwable error) {
+        requestLogAdvisor.close();
+        requestLog.setStatus(status.getStatus()).setErrorMessage(error != null
+                ? StrUtil.blankToDefault(error.getMessage(), error.getClass().getName()) : null);
+        try {
+            requestLogService.createRequestLog(requestLog);
+        } catch (Exception ex) {
+            // 计量失败不影响节点结果
+            log.error("[finishRequestLog][requestId({}) bizId({}) 记录请求日志失败]",
+                    requestLog.getRequestId(), requestLog.getBizId(), ex);
+        }
+    }
+
+    @Override
+    public Integer getTimeoutSeconds(AiWorkflowRunGraph.Node node) {
+        return ObjUtil.defaultIfNull(node.config().getInteger("timeoutSeconds"), DEFAULT_TIMEOUT_SECONDS);
+    }
+
+    @Override
+    public int getMaxRetries(AiWorkflowRunGraph.Node node) {
+        return ObjUtil.defaultIfNull(node.config().getInteger("maxRetries"), 0);
+    }
+
+}

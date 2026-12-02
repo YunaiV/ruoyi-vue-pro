@@ -9,19 +9,13 @@ import cn.iocoder.yudao.module.ai1.controller.admin.workflow.vo.AiWorkflowPageRe
 import cn.iocoder.yudao.module.ai1.controller.admin.workflow.vo.AiWorkflowSaveReqVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.workflow.AiWorkflowDO;
 import cn.iocoder.yudao.module.ai1.dal.mysql.workflow.AiWorkflowMapper;
+import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraphError;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraphValidator;
-import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraphValidator.GraphError;
-import com.alibaba.fastjson2.JSON;
-import com.alibaba.fastjson2.JSONArray;
-import com.alibaba.fastjson2.JSONException;
-import com.alibaba.fastjson2.JSONObject;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_CODE_EXISTS;
@@ -36,13 +30,6 @@ import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_NOT_
 @Service
 @Slf4j
 public class AiWorkflowServiceImpl implements AiWorkflowService {
-
-    private static final String GRAPH_NOT_JSON_MESSAGE = "工作流模型不是合法的 JSON 对象";
-    /**
-     * 空图草稿允许出现的字段
-     */
-    // TODO @AI：nodes、edges 应该是枚举起来。可以放到 validateutils 或者哪里噶；
-    private static final Set<String> GRAPH_DRAFT_KEYS = Set.of("nodes", "edges");
 
     @Resource
     private AiWorkflowMapper workflowMapper;
@@ -109,63 +96,21 @@ public class AiWorkflowServiceImpl implements AiWorkflowService {
         }
     }
 
-    // TODO @AI：方法内注释；
     /**
-     * 保存前校验工作流图：
-     * 1. 必须是 JSON 对象
-     * 2. 空图草稿（见 {@link #isEmptyDraft(JSONObject)}）不做结构校验，允许先保存基本信息
-     * 3. 其它一律做结构校验（节点、边），允许保存未完成的图；拓扑与节点配置由 validate 接口与执行前的完整校验负责
+     * 保存前校验工作流图：必须是 JSON 对象；空图草稿不校验，允许先保存基本信息；其它只做结构校验（节点、边），允许保存未完成的图。
+     * 拓扑与节点配置由 validate 接口与执行前的完整校验负责
      */
     private void validateGraphStructure(String graph) {
-        JSONObject json = parseGraph(graph);
-        if (json == null) {
-            throw exception(WORKFLOW_GRAPH_INVALID, GRAPH_NOT_JSON_MESSAGE);
-        }
-        if (isEmptyDraft(json)) {
-            return;
-        }
-        List<GraphError> errors = AiWorkflowRunGraphValidator.validateStructure(json);
+        List<AiWorkflowGraphError> errors = AiWorkflowRunGraphValidator.validateStructure(graph);
         if (CollUtil.isNotEmpty(errors)) {
             throw exception(WORKFLOW_GRAPH_INVALID, errors.get(0).message());
         }
     }
 
     @Override
-    public List<GraphError> validateWorkflowGraph(String graph) {
-        JSONObject json = parseGraph(graph);
-        if (json == null) {
-            return List.of(GraphError.ofGraph(null, GRAPH_NOT_JSON_MESSAGE));
-        }
+    public List<AiWorkflowGraphError> validateWorkflowGraph(String graph) {
         // 与运行前使用同一完整校验，支持的节点类型与运行一致
-        return AiWorkflowRunGraphValidator.validate(json).errors();
-    }
-
-    /**
-     * 是否为空图草稿：只允许空对象 {}，或只含 nodes、edges 且二者均为空数组（缺省视为空）
-     *
-     * 例如 {"nodes":"bad","edges":[]}、{"nodes":[],"edges":[{...}]}、带其它字段的对象，都不是空图草稿
-     */
-    private static boolean isEmptyDraft(JSONObject json) {
-        for (Map.Entry<String, Object> entry : json.entrySet()) {
-            if (!GRAPH_DRAFT_KEYS.contains(entry.getKey())
-                    || !(entry.getValue() instanceof JSONArray array) || !array.isEmpty()) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * 解析工作流图
-     *
-     * @return JSON 对象；为空或不是 JSON 对象时返回 null
-     */
-    private static JSONObject parseGraph(String graph) {
-        try {
-            return JSON.parseObject(graph);
-        } catch (JSONException ex) {
-            return null;
-        }
+        return AiWorkflowRunGraphValidator.validate(graph).errors();
     }
 
     @Override

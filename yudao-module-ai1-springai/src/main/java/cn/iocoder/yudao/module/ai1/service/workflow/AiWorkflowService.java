@@ -4,7 +4,7 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.ai1.controller.admin.workflow.vo.AiWorkflowPageReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.workflow.vo.AiWorkflowSaveReqVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.workflow.AiWorkflowDO;
-import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraphValidator;
+import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraphError;
 import jakarta.validation.Valid;
 
 import java.util.List;
@@ -60,6 +60,6 @@ public interface AiWorkflowService {
      * @param graph 工作流模型
      * @return 错误列表，通过时为空
      */
-    List<AiWorkflowRunGraphValidator.GraphError> validateWorkflowGraph(String graph);
+    List<AiWorkflowGraphError> validateWorkflowGraph(String graph);
 
 }

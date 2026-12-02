@@ -85,7 +85,7 @@ public class AiWorkflowRunDO extends TenantBaseDO {
      */
     private Long duration;
     /**
-     * 检查点 JSON：执行在中断点挂起时，由 {@link cn.iocoder.yudao.module.ai1.service.workflow.AiWorkflowCheckpointSaver} 写入最新一个检查点，
+     * 检查点 JSON：执行在中断点挂起时，由工作流执行引擎的检查点 Saver（service.workflow.engine.AiWorkflowCheckpointSaver）写入最新一个检查点，
      * 恢复执行时读出；运行结束时清空
      */
     private String checkpoint;

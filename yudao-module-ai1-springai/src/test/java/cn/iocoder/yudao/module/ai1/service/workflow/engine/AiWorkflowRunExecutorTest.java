@@ -1,4 +1,4 @@
-package cn.iocoder.yudao.module.ai1.service.workflow;
+package cn.iocoder.yudao.module.ai1.service.workflow.engine;
 
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.workflow.AiWorkflowNodeRunDO;
@@ -17,7 +17,6 @@ import cn.iocoder.yudao.module.ai1.service.workflow.node.impl.AiWorkflowConditio
 import cn.iocoder.yudao.module.ai1.service.workflow.node.impl.AiWorkflowEndNodeHandler;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.impl.AiWorkflowStartNodeHandler;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.impl.AiWorkflowTemplateNodeHandler;
-import com.alibaba.fastjson2.JSONObject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -607,7 +606,7 @@ public class AiWorkflowRunExecutorTest {
     }
 
     private static AiWorkflowRunGraph graph(String graph) {
-        AiWorkflowRunGraphValidator.Result result = AiWorkflowRunGraphValidator.validate(JSONObject.parseObject(graph));
+        AiWorkflowRunGraphValidator.Result result = AiWorkflowRunGraphValidator.validate(graph);
         assertEquals(List.of(), result.errors());
         return result.graph();
     }

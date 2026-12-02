@@ -1,4 +1,4 @@
-package cn.iocoder.yudao.module.ai1.service.workflow;
+package cn.iocoder.yudao.module.ai1.service.workflow.engine;
 
 import cn.iocoder.yudao.module.ai1.dal.mysql.workflow.AiWorkflowRunMapper;
 import org.bsc.langgraph4j.CompileConfig;

@@ -7,7 +7,7 @@ import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.ai1.controller.admin.workflow.vo.*;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.workflow.AiWorkflowDO;
 import cn.iocoder.yudao.module.ai1.service.workflow.AiWorkflowService;
-import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraphValidator;
+import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraphError;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -75,7 +75,7 @@ public class AiWorkflowController {
     @Operation(summary = "校验 AI 工作流图", description = "完整校验 Vue Flow 图（可未保存），不保存；不是 Vue Flow 图时返回校验错误")
     @PreAuthorize("@ss.hasAnyPermissions('ai1:workflow:create', 'ai1:workflow:update')")
     public CommonResult<AiWorkflowValidateRespVO> validateWorkflow(@Valid @RequestBody AiWorkflowValidateReqVO reqVO) {
-        List<AiWorkflowRunGraphValidator.GraphError> errors = workflowService.validateWorkflowGraph(reqVO.getGraph());
+        List<AiWorkflowGraphError> errors = workflowService.validateWorkflowGraph(reqVO.getGraph());
         return success(new AiWorkflowValidateRespVO().setValid(CollUtil.isEmpty(errors))
                 .setErrors(BeanUtils.toBean(errors, AiWorkflowValidateRespVO.GraphError.class)));
     }
