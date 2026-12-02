@@ -54,20 +54,20 @@ public class AiWorkflowConditionNodeHandlerTest {
 
         // 第一个分支命中：OR 的第一个条件为真，短路，不再求值非数字的 level
         AiWorkflowNodeResult result = handler.execute(context(node, Map.of("level", "", "tags", List.of("vip"), "name", "")), null);
-        assertEquals("vip", result.output().get("branch"));
-        assertEquals("case:vip", AiWorkflowRunGraph.getConditionHandle(result.output()));
-        List<?> cases = (List<?>) result.input().get("cases");
+        assertEquals("vip", result.getOutputs().get("branch"));
+        assertEquals("case:vip", AiWorkflowRunGraph.getConditionHandle(result.getOutputs()));
+        List<?> cases = (List<?>) result.getInputs().get("cases");
         assertEquals(1, cases.size()); // 命中后不再求值后续分支
         assertEquals(1, ((List<?>) ((Map<?, ?>) cases.get(0)).get("conditions")).size());
 
         // 第二个分支命中
         result = handler.execute(context(node, Map.of("level", 1, "tags", List.of(), "name", "芋艿")), null);
-        assertEquals("named", result.output().get("branch"));
+        assertEquals("named", result.getOutputs().get("branch"));
 
         // 都不命中，走默认分支
         result = handler.execute(context(node, Map.of("level", 1, "tags", List.of(), "name", "")), null);
-        assertEquals("default", result.output().get("branch"));
-        assertEquals("default", AiWorkflowRunGraph.getConditionHandle(result.output()));
+        assertEquals("default", result.getOutputs().get("branch"));
+        assertEquals("default", AiWorkflowRunGraph.getConditionHandle(result.getOutputs()));
 
         // 需要比较数字时不是数字：节点失败
         assertThrows(ServiceException.class,

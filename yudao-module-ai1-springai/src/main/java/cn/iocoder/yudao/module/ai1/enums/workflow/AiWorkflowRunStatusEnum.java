@@ -10,8 +10,7 @@ import java.util.Arrays;
 /**
  * AI 工作流运行状态的枚举
  *
- * 与 {@link AiWorkflowNodeRunStatusEnum} 分开定义：运行没有「未执行」，两者已取消、等待确认的值不同（运行 40、50，节点 50、60），
- * 值已经写入 ai1_workflow_run.status 并作为接口字段返回，合并为一套需要同时迁移数据与前端，暂不合并
+ * 与 {@link AiWorkflowNodeRunStatusEnum} 含义相同的状态取相同的值；分开定义是因为节点多一个「未执行」，并且两者分别校验各自的取值
  *
  * @author 芋道源码
  */

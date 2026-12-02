@@ -60,7 +60,7 @@ public interface AiWorkflowRunService {
      * @param runId 运行编号
      * @return 节点运行列表
      */
-    List<AiWorkflowNodeRunDO> getNodeRunSummaryList(Long runId);
+    List<AiWorkflowNodeRunDO> getWorkflowNodeRunSummaryList(Long runId);
 
     /**
      * 获得单个节点的运行记录（含输入、输出快照）
@@ -69,7 +69,7 @@ public interface AiWorkflowRunService {
      * @param nodeKey 节点编号
      * @return 节点运行
      */
-    AiWorkflowNodeRunDO getNodeRun(Long runId, String nodeKey);
+    AiWorkflowNodeRunDO getWorkflowNodeRun(Long runId, String nodeKey);
 
     /**
      * 获得运行分页（不含图、入参、输出）
@@ -115,7 +115,6 @@ public interface AiWorkflowRunService {
      * @param id         运行编号
      * @param checkpoint 检查点 JSON；为空时清空
      */
-    // TODO @AI：方法名，要是完整的动名词，都u检查下；
     void updateWorkflowRunCheckpoint(Long id, String checkpoint);
 
     /**
@@ -124,8 +123,7 @@ public interface AiWorkflowRunService {
      * @param nodeRun 节点运行，插入后回填编号
      * @return 节点运行编号
      */
-    // TODO @AI：方法名，要是完整的动名词，都u检查下；
-    Long createNodeRun(AiWorkflowNodeRunDO nodeRun);
+    Long createWorkflowNodeRun(AiWorkflowNodeRunDO nodeRun);
 
     /**
      * 条件更新节点运行：只在状态仍为 whereStatus 时更新
@@ -135,10 +133,8 @@ public interface AiWorkflowRunService {
      * @param updateObj   更新内容
      * @return 更新条数：0 表示状态已变化
      */
-    // TODO @AI：方法名，要是完整的动名词，都u检查下；
-    int updateNodeRunByIdAndStatus(Long id, Integer whereStatus, AiWorkflowNodeRunDO updateObj);
+    int updateWorkflowNodeRunByIdAndStatus(Long id, Integer whereStatus, AiWorkflowNodeRunDO updateObj);
 
-    // TODO @AI：方法名，要是完整的动名词，都u检查下；
     /**
      * 条件更新运行下的节点运行：只更新状态仍为 whereStatus 的
      *
@@ -147,6 +143,6 @@ public interface AiWorkflowRunService {
      * @param updateObj   更新内容
      * @return 更新条数
      */
-    int updateNodeRunByRunIdAndStatus(Long runId, Integer whereStatus, AiWorkflowNodeRunDO updateObj);
+    int updateWorkflowNodeRunByRunIdAndStatus(Long runId, Integer whereStatus, AiWorkflowNodeRunDO updateObj);
 
 }

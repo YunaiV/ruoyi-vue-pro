@@ -37,7 +37,7 @@ Authorization: {{token}}
 tenant-id: {{adminTenantId}}
 
 ### 获得节点运行（输入、输出快照）
-GET {{baseUrl}}/ai1/workflow/run/node/get?runId=1&nodeKey=llm_1
+GET {{baseUrl}}/ai1/workflow/run/get-node?runId=1&nodeKey=llm_1
 Authorization: {{token}}
 tenant-id: {{adminTenantId}}
 

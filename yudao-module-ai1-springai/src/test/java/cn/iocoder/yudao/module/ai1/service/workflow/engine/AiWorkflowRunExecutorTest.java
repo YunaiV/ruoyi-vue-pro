@@ -3,11 +3,11 @@ package cn.iocoder.yudao.module.ai1.service.workflow.engine;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.workflow.AiWorkflowNodeRunDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.workflow.AiWorkflowRunDO;
-import cn.iocoder.yudao.module.ai1.dal.mysql.workflow.AiWorkflowNodeRunMapper;
-import cn.iocoder.yudao.module.ai1.dal.mysql.workflow.AiWorkflowRunMapper;
 import cn.iocoder.yudao.module.ai1.enums.workflow.AiWorkflowNodeRunStatusEnum;
+import cn.iocoder.yudao.module.ai1.enums.workflow.AiWorkflowNodeTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.workflow.AiWorkflowRunStatusEnum;
 import cn.iocoder.yudao.module.ai1.framework.ai.config.YudaoAiProperties;
+import cn.iocoder.yudao.module.ai1.service.workflow.AiWorkflowRunService;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraph;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraphValidator;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeContext;
@@ -62,8 +62,7 @@ import static org.mockito.Mockito.when;
 public class AiWorkflowRunExecutorTest {
 
     private AiWorkflowRunExecutor executor;
-    private AiWorkflowRunMapper runMapper;
-    private AiWorkflowNodeRunMapper nodeRunMapper;
+    private AiWorkflowRunService workflowRunService;
 
     /**
      * 插入的节点运行（按顺序）
@@ -80,26 +79,25 @@ public class AiWorkflowRunExecutorTest {
 
     @BeforeEach
     public void setUp() {
-        runMapper = mock(AiWorkflowRunMapper.class);
-        nodeRunMapper = mock(AiWorkflowNodeRunMapper.class);
+        workflowRunService = mock(AiWorkflowRunService.class);
         AtomicLong idGenerator = new AtomicLong();
-        when(nodeRunMapper.insert(any(AiWorkflowNodeRunDO.class))).thenAnswer(invocation -> {
+        when(workflowRunService.createWorkflowNodeRun(any(AiWorkflowNodeRunDO.class))).thenAnswer(invocation -> {
             AiWorkflowNodeRunDO nodeRun = invocation.getArgument(0);
             nodeRun.setId(idGenerator.incrementAndGet());
             insertedNodeRuns.add(nodeRun);
-            return 1;
+            return nodeRun.getId();
         });
-        when(nodeRunMapper.updateByIdAndStatus(anyLong(), eq(AiWorkflowNodeRunStatusEnum.RUNNING.getStatus()), any()))
+        when(workflowRunService.updateWorkflowNodeRunByIdAndStatus(anyLong(), eq(AiWorkflowNodeRunStatusEnum.RUNNING.getStatus()), any()))
                 .thenAnswer(invocation -> {
                     nodeRunUpdates.put(invocation.getArgument(0), invocation.getArgument(2));
                     return 1;
                 });
-        when(runMapper.updateByIdAndStatus(anyLong(), eq(AiWorkflowRunStatusEnum.RUNNING.getStatus()), any()))
+        when(workflowRunService.updateWorkflowRunByIdAndStatus(anyLong(), eq(AiWorkflowRunStatusEnum.RUNNING.getStatus()), any()))
                 .thenAnswer(invocation -> {
                     runUpdates.add(invocation.getArgument(2));
                     return 1;
                 });
-        when(runMapper.selectStatusById(anyLong())).thenReturn(AiWorkflowRunStatusEnum.RUNNING.getStatus());
+        when(workflowRunService.getWorkflowRunStatus(anyLong())).thenReturn(AiWorkflowRunStatusEnum.RUNNING.getStatus());
         setUpExecutor(List.of());
     }
 
@@ -115,8 +113,7 @@ public class AiWorkflowRunExecutorTest {
         List<AiWorkflowNodeHandler> handlers = new ArrayList<>(List.of(new AiWorkflowStartNodeHandler(),
                 new AiWorkflowTemplateNodeHandler(), new AiWorkflowConditionNodeHandler(), new AiWorkflowEndNodeHandler()));
         handlers.addAll(extraHandlers);
-        ReflectionTestUtils.setField(executor, "workflowRunMapper", runMapper);
-        ReflectionTestUtils.setField(executor, "workflowNodeRunMapper", nodeRunMapper);
+        ReflectionTestUtils.setField(executor, "workflowRunService", workflowRunService);
         ReflectionTestUtils.setField(executor, "aiProperties", aiProperties);
         ReflectionTestUtils.setField(executor, "nodeHandlers", handlers);
         executor.init();
@@ -183,7 +180,7 @@ public class AiWorkflowRunExecutorTest {
     public void testExecute_stopped() {
         // 第二个节点开始前，库中状态已变为已取消（例如说其它实例上调用了停止）
         AtomicInteger checkCount = new AtomicInteger();
-        when(runMapper.selectStatusById(anyLong())).thenAnswer(invocation -> checkCount.incrementAndGet() == 1
+        when(workflowRunService.getWorkflowRunStatus(anyLong())).thenAnswer(invocation -> checkCount.incrementAndGet() == 1
                 ? AiWorkflowRunStatusEnum.RUNNING.getStatus() : AiWorkflowRunStatusEnum.CANCELED.getStatus());
 
         executor.execute(run(Map.of("n", 18)), graph(BRANCH_GRAPH));
@@ -199,12 +196,12 @@ public class AiWorkflowRunExecutorTest {
         setUpExecutor(List.of(new AiWorkflowNodeHandler() {
 
             @Override
-            public String getType() {
-                return "llm";
+            public AiWorkflowNodeTypeEnum getType() {
+                return AiWorkflowNodeTypeEnum.LLM;
             }
 
             @Override
-            public Map<String, Object> buildInput(AiWorkflowNodeContext context) {
+            public Map<String, Object> buildInputs(AiWorkflowNodeContext context) {
                 return Map.of("prompt", "p");
             }
 
@@ -270,12 +267,12 @@ public class AiWorkflowRunExecutorTest {
         }
 
         @Override
-        public String getType() {
-            return "llm";
+        public AiWorkflowNodeTypeEnum getType() {
+            return AiWorkflowNodeTypeEnum.LLM;
         }
 
         @Override
-        public Map<String, Object> buildInput(AiWorkflowNodeContext context) {
+        public Map<String, Object> buildInputs(AiWorkflowNodeContext context) {
             return input;
         }
 
@@ -320,7 +317,7 @@ public class AiWorkflowRunExecutorTest {
             }
             nodeRunUpdates.put(invocation.getArgument(0), update);
             return 1;
-        }).when(nodeRunMapper).updateByIdAndStatus(anyLong(), eq(AiWorkflowNodeRunStatusEnum.RUNNING.getStatus()), any());
+        }).when(workflowRunService).updateWorkflowNodeRunByIdAndStatus(anyLong(), eq(AiWorkflowNodeRunStatusEnum.RUNNING.getStatus()), any());
         setUpExecutor(List.of(new FixedLlmNodeHandler(Map.of("prompt", LARGE_TEXT), Map.of("text", "ok", "big", LARGE_TEXT))));
 
         executor.execute(run(Map.of()), graph(LLM_GRAPH));
@@ -337,6 +334,26 @@ public class AiWorkflowRunExecutorTest {
         assertEquals("节点(llm_1)执行失败：" + message, runUpdates.get(0).getErrorMessage());
     }
 
+    @Test
+    public void testExecute_runOutputUpdateFailed() {
+        // 运行输出不限制大小：成功结果写库被拒绝时改为失败，不停在运行中
+        doAnswer(invocation -> {
+            AiWorkflowRunDO update = invocation.getArgument(2);
+            if (AiWorkflowRunStatusEnum.SUCCESS.getStatus().equals(update.getStatus())) {
+                throw new IllegalStateException("Data too long for column 'outputs'");
+            }
+            runUpdates.add(update);
+            return 1;
+        }).when(workflowRunService).updateWorkflowRunByIdAndStatus(anyLong(), eq(AiWorkflowRunStatusEnum.RUNNING.getStatus()), any());
+
+        executor.execute(run(Map.of("n", 18)), graph(BRANCH_GRAPH));
+
+        assertEquals(1, runUpdates.size());
+        assertEquals(AiWorkflowRunStatusEnum.FAILED.getStatus(), runUpdates.get(0).getStatus());
+        assertNull(runUpdates.get(0).getOutputs());
+        assertEquals("运行输出写入失败：IllegalStateException: Data too long for column 'outputs'", runUpdates.get(0).getErrorMessage());
+    }
+
     // ========== 并行分叉 ==========
 
     /**
@@ -347,18 +364,18 @@ public class AiWorkflowRunExecutorTest {
         private final Map<String, String> threadNameMap = new java.util.concurrent.ConcurrentHashMap<>();
 
         @Override
-        public String getType() {
-            return "llm";
+        public AiWorkflowNodeTypeEnum getType() {
+            return AiWorkflowNodeTypeEnum.LLM;
         }
 
         @Override
-        public Map<String, Object> buildInput(AiWorkflowNodeContext context) {
-            return Map.of("prompt", context.node().config().getString("userPrompt"));
+        public Map<String, Object> buildInputs(AiWorkflowNodeContext context) {
+            return Map.of("prompt", context.getNode().getConfig().getString("userPrompt"));
         }
 
         @Override
         public AiWorkflowNodeResult execute(AiWorkflowNodeContext context, Map<String, Object> input) {
-            threadNameMap.put(context.node().id(), Thread.currentThread().getName());
+            threadNameMap.put(context.getNode().getId(), Thread.currentThread().getName());
             String prompt = (String) input.get("prompt");
             try {
                 if (prompt.equals("fail")) {
@@ -370,12 +387,12 @@ public class AiWorkflowRunExecutorTest {
                 Thread.currentThread().interrupt();
                 throw new IllegalStateException("被中断");
             }
-            return AiWorkflowNodeResult.of(Map.of("text", "T-" + context.node().id()));
+            return AiWorkflowNodeResult.of(Map.of("text", "T-" + context.getNode().getId()));
         }
 
         @Override
         public Integer getTimeoutSeconds(AiWorkflowRunGraph.Node node) {
-            return node.config().getInteger("timeoutSeconds");
+            return node.getConfig().getInteger("timeoutSeconds");
         }
 
     }
@@ -581,8 +598,8 @@ public class AiWorkflowRunExecutorTest {
     public void testStaleRun_noRunTimeout() {
         // 默认不限最长执行时长：不按时长判定残留，启动时也不扫描
         assertNull(executor.getStaleRunStartTime());
-        executor.cleanStaleRuns();
-        verify(runMapper, never()).selectListByStatusAndStartTimeLt(any(), any());
+        executor.cleanStaleRunList();
+        verify(workflowRunService, never()).getWorkflowRunListByStatusAndStartTimeLt(any(), any());
     }
 
     @Test
@@ -607,8 +624,8 @@ public class AiWorkflowRunExecutorTest {
 
     private static AiWorkflowRunGraph graph(String graph) {
         AiWorkflowRunGraphValidator.Result result = AiWorkflowRunGraphValidator.validate(graph);
-        assertEquals(List.of(), result.errors());
-        return result.graph();
+        assertEquals(List.of(), result.getErrors());
+        return result.getGraph();
     }
 
 }

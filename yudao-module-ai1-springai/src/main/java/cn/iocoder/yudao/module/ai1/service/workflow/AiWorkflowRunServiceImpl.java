@@ -182,12 +182,12 @@ public class AiWorkflowRunServiceImpl implements AiWorkflowRunService {
     }
 
     @Override
-    public List<AiWorkflowNodeRunDO> getNodeRunSummaryList(Long runId) {
+    public List<AiWorkflowNodeRunDO> getWorkflowNodeRunSummaryList(Long runId) {
         return workflowNodeRunMapper.selectSummaryListByRunId(runId);
     }
 
     @Override
-    public AiWorkflowNodeRunDO getNodeRun(Long runId, String nodeKey) {
+    public AiWorkflowNodeRunDO getWorkflowNodeRun(Long runId, String nodeKey) {
         validateWorkflowRunExists(runId);
         AiWorkflowNodeRunDO nodeRun = workflowNodeRunMapper.selectByRunIdAndNodeKey(runId, nodeKey,
                 AiWorkflowNodeRunDO.ITERATION_INDEX_NONE);
@@ -225,18 +225,18 @@ public class AiWorkflowRunServiceImpl implements AiWorkflowRunService {
     }
 
     @Override
-    public Long createNodeRun(AiWorkflowNodeRunDO nodeRun) {
+    public Long createWorkflowNodeRun(AiWorkflowNodeRunDO nodeRun) {
         workflowNodeRunMapper.insert(nodeRun);
         return nodeRun.getId();
     }
 
     @Override
-    public int updateNodeRunByIdAndStatus(Long id, Integer whereStatus, AiWorkflowNodeRunDO updateObj) {
+    public int updateWorkflowNodeRunByIdAndStatus(Long id, Integer whereStatus, AiWorkflowNodeRunDO updateObj) {
         return workflowNodeRunMapper.updateByIdAndStatus(id, whereStatus, updateObj);
     }
 
     @Override
-    public int updateNodeRunByRunIdAndStatus(Long runId, Integer whereStatus, AiWorkflowNodeRunDO updateObj) {
+    public int updateWorkflowNodeRunByRunIdAndStatus(Long runId, Integer whereStatus, AiWorkflowNodeRunDO updateObj) {
         return workflowNodeRunMapper.updateByRunIdAndStatus(runId, whereStatus, updateObj);
     }
 
