@@ -1,0 +1,38 @@
+package cn.iocoder.yudao.module.ai1.enums.workflow;
+
+import cn.hutool.core.util.ArrayUtil;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+
+/**
+ * AI 工作流节点类型的枚举
+ *
+ * 取值与 Vue Flow 图中节点的 type 一致，只出现在图 JSON 与接口的派生字段中，不入库
+ *
+ * @author 芋道源码
+ */
+@Getter
+@AllArgsConstructor
+public enum AiWorkflowNodeTypeEnum {
+
+    START("start", "开始"),
+    END("end", "结束"),
+    TEMPLATE("template", "内容模板"),
+    LLM("llm", "大模型"),
+    KNOWLEDGE("knowledge", "知识检索"),
+    CONDITION("condition", "条件分支");
+
+    /**
+     * 类型
+     */
+    private final String type;
+    /**
+     * 名称
+     */
+    private final String name;
+
+    public static AiWorkflowNodeTypeEnum valueOfType(String type) {
+        return ArrayUtil.firstMatch(item -> item.getType().equals(type), values());
+    }
+
+}

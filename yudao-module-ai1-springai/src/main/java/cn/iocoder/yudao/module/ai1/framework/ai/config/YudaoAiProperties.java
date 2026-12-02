@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.ai1.framework.ai.config;
 
 import cn.iocoder.yudao.module.ai1.framework.ai.core.webserch.AiWebSearchPlatformEnum;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -125,6 +126,64 @@ public class YudaoAiProperties {
      */
     @Valid
     private Knowledge knowledge = new Knowledge();
+
+    /**
+     * 工作流运行
+     */
+    @Valid
+    private Workflow workflow = new Workflow();
+
+    /**
+     * 工作流运行的配置
+     *
+     * 每个运行中的工作流占用一个运行线程，直到结束；有超时的节点在节点线程中执行与判定，并行分支在本运行的分支线程中执行。
+     * 各项默认 0，表示不限；配置为正数时，运行、并行分支超出的按提交顺序（FIFO）排队等待，节点线程满时节点直接失败
+     */
+    @Data
+    public static class Workflow {
+
+        /**
+         * 单实例同时执行的运行数（多实例部署时为每个实例的数量）
+         *
+         * 0 表示不限；配置为正数时，超出的运行按提交顺序排队，排队时间计入运行最长时长。对照：Dify 的 APP_MAX_ACTIVE_REQUESTS（按应用限制活跃请求）；
+         * n8n 的 N8N_CONCURRENCY_PRODUCTION_LIMIT（仅限生产执行），或队列模式 worker 的 --concurrency
+         */
+        @NotNull(message = "工作流运行并发数不能为空")
+        @Min(value = 0, message = "工作流运行并发数不能为负数，0 表示不限")
+        private Integer workerCount = 0;
+        /**
+         * 单实例同时执行的节点线程数：大模型、知识检索等有超时的节点在节点线程中执行
+         *
+         * 0 表示不限；配置为正数时不排队，节点线程已满则该节点直接失败（“节点线程已满”）。
+         * 对照：Dify 的 MAX_SUBMIT_COUNT（近似，为并行节点线程池的提交上限）；
+         * n8n 没有直接同口径的参数
+         */
+        @NotNull(message = "工作流节点线程数不能为空")
+        @Min(value = 0, message = "工作流节点线程数不能为负数，0 表示不限")
+        private Integer nodeThreadMax = 0;
+        /**
+         * 单个运行内同时执行的并行分支数
+         *
+         * 0 表示不限。对照：Dify 的 GRAPH_ENGINE_MAX_WORKERS（每个图引擎的 worker 数）；n8n 没有直接同口径的参数
+         */
+        @NotNull(message = "工作流并行分支并发数不能为空")
+        @Min(value = 0, message = "工作流并行分支并发数不能为负数，0 表示不限")
+        private Integer branchConcurrency = 0;
+        /**
+         * 单次运行的最长执行时长，从运行开始时间起算（含排队），超出时运行失败；也用于判定执行实例中断后残留的运行
+         *
+         * 0 表示不限：不计算截止时间，也不按时长判定残留运行。对照：Dify 的 WORKFLOW_MAX_EXECUTION_TIME；
+         * n8n 的 EXECUTIONS_TIMEOUT（-1 表示无超时）
+         */
+        @NotNull(message = "工作流运行最长时长不能为空")
+        private Duration runTimeout = Duration.ZERO;
+
+        @AssertTrue(message = "工作流运行最长时长不能为负数，0 表示不限")
+        public boolean isRunTimeoutValid() {
+            return runTimeout == null || !runTimeout.isNegative();
+        }
+
+    }
 
     /**
      * 提供对话能力的提供方

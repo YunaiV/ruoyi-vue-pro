@@ -122,7 +122,13 @@ public interface ErrorCodeConstants {
     // ========== AI 工作流 1-040-011-000 ==========
     ErrorCode WORKFLOW_NOT_EXISTS = new ErrorCode(1_040_011_000, "工作流不存在");
     ErrorCode WORKFLOW_CODE_EXISTS = new ErrorCode(1_040_011_001, "工作流标识已存在");
-    ErrorCode WORKFLOW_LLM_NODE_NOT_SUPPORTED = new ErrorCode(1_040_011_002, "旧的大模型（LLM）节点暂无法执行，请移除后再试运行");
+    ErrorCode WORKFLOW_GRAPH_INVALID = new ErrorCode(1_040_011_003, "工作流图不合法：{}");
+    ErrorCode WORKFLOW_EXECUTE_FAIL = new ErrorCode(1_040_011_004, "工作流执行失败：{}");
+    ErrorCode WORKFLOW_DISABLED = new ErrorCode(1_040_011_100, "工作流已停用，不能运行");
+    ErrorCode WORKFLOW_RUN_NOT_EXISTS = new ErrorCode(1_040_011_101, "运行记录不存在");
+    ErrorCode WORKFLOW_RUN_NOT_RUNNING = new ErrorCode(1_040_011_102, "运行已结束");
+    ErrorCode WORKFLOW_NODE_RUN_NOT_EXISTS = new ErrorCode(1_040_011_103, "节点运行记录不存在：节点没有执行");
+    ErrorCode WORKFLOW_RUN_INPUT_TOO_LARGE = new ErrorCode(1_040_011_105, "运行参数不能超过 {} KB");
 
     // ========== AI PPT 1-040-012-000 ==========
     ErrorCode PPT_NOT_EXISTS = new ErrorCode(1_040_012_000, "PPT 不存在");

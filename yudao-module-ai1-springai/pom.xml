@@ -130,7 +130,7 @@
             <artifactId>tencentcloud-sdk-java-ocr</artifactId>
         </dependency>
         <dependency>
-            <!-- 腾讯云 SDK 公共包：语音识别直接使用；与 ocr、tts 统一版本（含 TinyFlow 间接引入的同名构件） -->
+            <!-- 腾讯云 SDK 公共包：语音识别直接使用；与 ocr、tts 统一版本 -->
             <groupId>com.tencentcloudapi</groupId>
             <artifactId>tencentcloud-sdk-java-common</artifactId>
             <exclusions>
@@ -146,7 +146,7 @@
             </exclusions>
         </dependency>
         <dependency>
-            <!-- 火山引擎视觉智能：OCRNormal（不是方舟 Ark runtime）；版本与 TinyFlow 已间接引入的一致 -->
+            <!-- 火山引擎视觉智能：OCRNormal（不是方舟 Ark runtime） -->
             <groupId>com.volcengine</groupId>
             <artifactId>volc-sdk-java</artifactId>
             <exclusions>
@@ -275,48 +275,10 @@
             <artifactId>yudao-spring-ai-agent-utils-docker-cli</artifactId>
         </dependency>
 
-        <!-- TinyFlow：AI 工作流 -->
+        <!-- LangGraph4j：AI 工作流图引擎 -->
         <dependency>
-            <groupId>dev.tinyflow</groupId>
-            <artifactId>tinyflow-java-core</artifactId>
-            <exclusions>
-                <exclusion>
-                    <groupId>com.jfinal</groupId>
-                    <artifactId>enjoy</artifactId>
-                </exclusion>
-                <exclusion>
-                    <!-- 解决 https://gitee.com/zhijiantianya/ruoyi-vue-pro/pulls/1318/ 问题 -->
-                    <groupId>com.agentsflex</groupId>
-                    <artifactId>agents-flex-store-elasticsearch</artifactId>
-                </exclusion>
-                <exclusion>
-                    <!-- 解决 https://t.zsxq.com/pCBZC 问题 -->
-                    <groupId>com.agentsflex</groupId>
-                    <artifactId>agents-flex-search-engine-es</artifactId>
-                </exclusion>
-                <exclusion>
-                    <!-- TODO @芋艿：暂时移除 groovy，和 iot 冲突 -->
-                    <groupId>org.codehaus.groovy</groupId>
-                    <artifactId>groovy-all</artifactId>
-                </exclusion>
-                <!-- 解决和 logback 的日志冲突 -->
-                <exclusion>
-                    <groupId>org.slf4j</groupId>
-                    <artifactId>slf4j-simple</artifactId>
-                </exclusion>
-                <exclusion>
-                    <groupId>org.apache.logging.log4j</groupId>
-                    <artifactId>log4j-slf4j-impl</artifactId>
-                </exclusion>
-                <exclusion>
-                    <groupId>org.slf4j</groupId>
-                    <artifactId>slf4j-reload4j</artifactId>
-                </exclusion>
-                <exclusion>
-                    <groupId>com.alibaba</groupId>
-                    <artifactId>fastjson</artifactId>
-                </exclusion>
-            </exclusions>
+            <groupId>cn.iocoder.langgraph4j</groupId>
+            <artifactId>langgraph4j-core</artifactId>
         </dependency>
     </dependencies>
 

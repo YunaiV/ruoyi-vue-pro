@@ -100,15 +100,10 @@
         <spring-ai.version>2.1.0-jdk17-preview-20261118</spring-ai.version>
         <spring-ai-alibaba.version>1.1.2.2-jdk17-20261119</spring-ai-alibaba.version>
         <yudao-spring-ai-agent-utils.version>0.14.0-20261123</yudao-spring-ai-agent-utils.version>
-        <tinyflow.version>1.2.6</tinyflow.version>
-        <!-- https://mvnrepository.com/artifact/com.volcengine/volcengine-java-sdk-ark-runtime -->
-        <!-- 注意：使用 volcengine-java-sdk-ark-runtime 系列（2.0.0 起兼容 Jackson 2.20+ 的 PropertyNamingStrategies），
-             与 TinyFlow 间接依赖的同名构件统一为该版本；不使用 com.volcengine:ark-runtime（0.17.0 仍引用已移除的 SNAKE_CASE） -->
+        <langgraph4j.version>1.9.10-jdk17-20261128</langgraph4j.version>
         <volcengine-ark-runtime.version>2.0.34</volcengine-ark-runtime.version>
         <tencentcloud-sdk.version>3.1.1373</tencentcloud-sdk.version>
         <volc-sdk.version>1.0.221</volc-sdk.version>
-        <!-- https://mvnrepository.com/artifact/com.alibaba/dashscope-sdk-java -->
-        <!-- 注意：显式声明，覆盖 TinyFlow（agents-flex-image-qwen）间接引入的 2.18.2 -->
         <dashscope-sdk.version>2.23.6</dashscope-sdk.version>
     </properties>
 
@@ -897,9 +892,9 @@
                 <scope>import</scope>
             </dependency>
             <dependency>
-                <groupId>dev.tinyflow</groupId>
-                <artifactId>tinyflow-java-core</artifactId> <!-- AI 工作流 -->
-                <version>${tinyflow.version}</version>
+                <groupId>cn.iocoder.langgraph4j</groupId>
+                <artifactId>langgraph4j-core</artifactId> <!-- AI 工作流图引擎 -->
+                <version>${langgraph4j.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.alibaba</groupId>

@@ -3,9 +3,11 @@ package cn.iocoder.yudao.module.ai1.service.workflow;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.ai1.controller.admin.workflow.vo.AiWorkflowPageReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.workflow.vo.AiWorkflowSaveReqVO;
-import cn.iocoder.yudao.module.ai1.controller.admin.workflow.vo.AiWorkflowTestReqVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.workflow.AiWorkflowDO;
+import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraphValidator;
 import jakarta.validation.Valid;
+
+import java.util.List;
 
 /**
  * AI 工作流 Service 接口
@@ -53,10 +55,11 @@ public interface AiWorkflowService {
     PageResult<AiWorkflowDO> getWorkflowPage(AiWorkflowPageReqVO pageReqVO);
 
     /**
-     * 测试 AI 工作流
+     * 完整校验 Vue Flow 工作流图（结构、拓扑、节点配置），不保存
      *
-     * @param testReqVO 测试数据
+     * @param graph 工作流模型
+     * @return 错误列表，通过时为空
      */
-    Object testWorkflow(AiWorkflowTestReqVO testReqVO);
+    List<AiWorkflowRunGraphValidator.GraphError> validateWorkflowGraph(String graph);
 
 }

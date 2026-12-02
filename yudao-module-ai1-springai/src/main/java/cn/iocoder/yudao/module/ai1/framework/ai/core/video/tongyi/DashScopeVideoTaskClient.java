@@ -51,7 +51,7 @@ import java.util.Collections;
  *    这里为每个实例创建独立的 OkHttpClient，通过 SDK 公开的 {@link OkHttpHttpClient#OkHttpHttpClient(OkHttpClient)} 使用：
  *    a. 关闭连接失败重试与重定向，并去掉响应的 Retry-After 头（OkHttp 会对「503 + Retry-After: 0」自动重发），付费的创建请求只发一次；
  *    b. 单次请求超时、响应体上限，不加网络日志拦截器；
- *    c. 地址（地域、业务空间）只在本实例生效，不修改 SDK 的全局 Constants，不影响通义 OCR、TinyFlow 等其它调用
+ *    c. 地址（地域、业务空间）只在本实例生效，不修改 SDK 的全局 Constants，不影响通义 OCR 等其它调用
  * 3. 创建：POST {baseUrl}/api/v1/services/aigc/video-generation/video-synthesis（X-DashScope-Async: enable）
  * 4. 查询：GET {baseUrl}/api/v1/tasks/{task_id}；task_status 为 PENDING、RUNNING、SUCCEEDED、FAILED、CANCELED、UNKNOWN，
  *    其中 UNKNOWN 表示任务不存在、状态未知或超过 24 小时，不能视为成功
