@@ -19,9 +19,10 @@ import java.util.List;
 @Mapper
 public interface AiWorkflowRunMapper extends BaseMapperX<AiWorkflowRunDO> {
 
-    // TODO @AI：“列表不返回图、入参、输出”写到注释里；
+    /**
+     * 获得运行分页：只查询列表展示的字段，不查询图、入参、输出、检查点等大字段
+     */
     default PageResult<AiWorkflowRunDO> selectPage(AiWorkflowRunPageReqVO reqVO) {
-        // 列表不返回图、入参、输出
         return selectPage(reqVO, new LambdaQueryWrapperX<AiWorkflowRunDO>()
                 .eqIfPresent(AiWorkflowRunDO::getWorkflowId, reqVO.getWorkflowId())
                 .eqIfPresent(AiWorkflowRunDO::getStatus, reqVO.getStatus())
@@ -32,11 +33,21 @@ public interface AiWorkflowRunMapper extends BaseMapperX<AiWorkflowRunDO> {
                         AiWorkflowRunDO::getEndTime, AiWorkflowRunDO::getDuration, AiWorkflowRunDO::getCreateTime));
     }
 
+    /**
+     * 条件更新：只在状态仍为 whereStatus 时更新
+     *
+     * @return 更新条数：0 表示状态已变化
+     */
     default int updateByIdAndStatus(Long id, Integer whereStatus, AiWorkflowRunDO updateObj) {
         return update(updateObj, new LambdaUpdateWrapper<AiWorkflowRunDO>()
                 .eq(AiWorkflowRunDO::getId, id).eq(AiWorkflowRunDO::getStatus, whereStatus));
     }
 
+    /**
+     * 获得状态：只查询编号、状态，不读取其它字段
+     *
+     * @return 状态；不存在时为 null
+     */
     default Integer selectStatusById(Long id) {
         AiWorkflowRunDO run = selectOne(new LambdaQueryWrapperX<AiWorkflowRunDO>()
                 .select(AiWorkflowRunDO::getId, AiWorkflowRunDO::getStatus)
@@ -53,7 +64,11 @@ public interface AiWorkflowRunMapper extends BaseMapperX<AiWorkflowRunDO> {
                 .eq(AiWorkflowRunDO::getId, id));
     }
 
-    // TODO @AI：只查询指定字段，需要写下类注释。说明下不查询这个；
+    /**
+     * 获得指定状态、开始时间早于 startTime 的运行，用于清理残留运行
+     *
+     * 只查询编号、状态、开始时间、租户编号：不查询图、入参、输出、检查点等大字段，返回的 DO 只能用于按编号更新
+     */
     default List<AiWorkflowRunDO> selectListByStatusAndStartTimeLt(Integer status, LocalDateTime startTime) {
         return selectList(new LambdaQueryWrapperX<AiWorkflowRunDO>()
                 .select(AiWorkflowRunDO::getId, AiWorkflowRunDO::getStatus, AiWorkflowRunDO::getStartTime, AiWorkflowRunDO::getTenantId)

@@ -29,16 +29,29 @@ public interface AiWorkflowNodeRunMapper extends BaseMapperX<AiWorkflowNodeRunDO
                 .orderByAsc(AiWorkflowNodeRunDO::getStartTime).orderByAsc(AiWorkflowNodeRunDO::getId));
     }
 
+    /**
+     * 获得节点运行：含输入、输出快照
+     */
     default AiWorkflowNodeRunDO selectByRunIdAndNodeKey(Long runId, String nodeKey, Integer iterationIndex) {
         return selectOne(AiWorkflowNodeRunDO::getRunId, runId, AiWorkflowNodeRunDO::getNodeKey, nodeKey,
                 AiWorkflowNodeRunDO::getIterationIndex, iterationIndex);
     }
 
+    /**
+     * 条件更新：只在状态仍为 whereStatus 时更新
+     *
+     * @return 更新条数：0 表示状态已变化
+     */
     default int updateByIdAndStatus(Long id, Integer whereStatus, AiWorkflowNodeRunDO updateObj) {
         return update(updateObj, new LambdaUpdateWrapper<AiWorkflowNodeRunDO>()
                 .eq(AiWorkflowNodeRunDO::getId, id).eq(AiWorkflowNodeRunDO::getStatus, whereStatus));
     }
 
+    /**
+     * 条件更新运行下状态仍为 whereStatus 的节点运行
+     *
+     * @return 更新条数
+     */
     default int updateByRunIdAndStatus(Long runId, Integer whereStatus, AiWorkflowNodeRunDO updateObj) {
         return update(updateObj, new LambdaUpdateWrapper<AiWorkflowNodeRunDO>()
                 .eq(AiWorkflowNodeRunDO::getRunId, runId).eq(AiWorkflowNodeRunDO::getStatus, whereStatus));

@@ -128,7 +128,6 @@ public interface ErrorCodeConstants {
     ErrorCode WORKFLOW_RUN_NOT_EXISTS = new ErrorCode(1_040_011_101, "运行记录不存在");
     ErrorCode WORKFLOW_RUN_NOT_RUNNING = new ErrorCode(1_040_011_102, "运行已结束");
     ErrorCode WORKFLOW_NODE_RUN_NOT_EXISTS = new ErrorCode(1_040_011_103, "节点运行记录不存在：节点没有执行");
-    ErrorCode WORKFLOW_RUN_INPUT_TOO_LARGE = new ErrorCode(1_040_011_105, "运行参数不能超过 {} KB");
 
     // ========== AI PPT 1-040-012-000 ==========
     ErrorCode PPT_NOT_EXISTS = new ErrorCode(1_040_012_000, "PPT 不存在");

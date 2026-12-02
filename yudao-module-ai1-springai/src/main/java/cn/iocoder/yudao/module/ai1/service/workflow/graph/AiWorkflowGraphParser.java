@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.service.workflow.graph;
 
+import cn.hutool.core.util.NumberUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.ai1.enums.workflow.AiWorkflowNodeTypeEnum;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraph.Edge;
@@ -8,12 +9,15 @@ import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONException;
 import com.alibaba.fastjson2.JSONObject;
+import lombok.Value;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -26,6 +30,8 @@ import java.util.regex.Pattern;
  *    2.1 字段路径可多级（a.b.c），只按对象的键逐级取值，不支持数组下标
  *    2.2 只替换一次：替换进来的内容不再解析，避免把上游数据当模板执行
  *    2.3 取值为 null 或路径不存在时渲染为空串；数字、布尔渲染为文本；对象、数组渲染为紧凑 JSON
+ * 3. 节点配置、输出的字段：data.config 的字段名（CONFIG_ 开头）与节点输出的字段名（OUTPUT_ 开头），
+ *    校验器与各节点处理器共用，与前端节点表单一致；取值的类型转换（文本、数字）也在这里，见 {@link #formatValue}、{@link #toNumber}
  *
  * @author 芋道源码
  */
@@ -33,9 +39,13 @@ public class AiWorkflowGraphParser {
 
     static final String GRAPH_NOT_JSON_MESSAGE = "工作流模型不是合法的 JSON 对象";
 
-    // TODO @AI：注释；
+    /**
+     * 图 JSON 中的节点数组
+     */
     private static final String NODES_KEY = "nodes";
-    // TODO @AI：注释；
+    /**
+     * 图 JSON 中的边数组
+     */
     private static final String EDGES_KEY = "edges";
     /**
      * 空图草稿允许出现的字段
@@ -62,27 +72,191 @@ public class AiWorkflowGraphParser {
             "^\\s*([\\w-]+)\\.([\\w-]+(?:\\.[\\w-]+)*)\\s*$");
 
     /**
-     * 解析后的画布
+     * 顺序链分支编成子图后，在 LangGraph4j 主图中的节点编号前缀，完整编号为 branch(首个节点编号)，见 {@link #getBranchGraphNodeId(List)}
      *
-     * @param emptyDraft 是否为空图草稿，见 {@link #isEmptyDraft(JSONObject)}
-     * @param nodeMap    结构合法的节点，key 为节点编号，按画布顺序
-     * @param edgeList   两端节点都存在的边，按画布顺序
-     * @param errors     结构错误；不是 JSON 对象时只有一条整图错误
+     * 1. 节点编号只能匹配 {@link #ID_PATTERN}，不含括号，不会与之冲突
+     * 2. 不能以 {@link #RESERVED_ID_PREFIX} 开头：LangGraph4j 的 Node 校验会拒绝（保留给 __START__、__END__），编译时抛 GraphStateException
      */
-    // TODO @AI：jdk8 兼容性，其它类似都看看；
-    record ParsedGraph(boolean emptyDraft, Map<String, Node> nodeMap, List<Edge> edgeList,
-                       List<AiWorkflowGraphError> errors) {
+    private static final String BRANCH_GRAPH_NODE_PREFIX = "branch";
+
+    // ========== 节点配置的字段（data.config） ==========
+
+    /**
+     * 开始：参数列表，元素为 {name, required}
+     */
+    public static final String CONFIG_PARAMETERS = "parameters";
+    /**
+     * 开始：参数是否必填
+     */
+    public static final String CONFIG_REQUIRED = "required";
+    /**
+     * 结束：输出列表，元素为 {name, value}
+     */
+    public static final String CONFIG_OUTPUTS = "outputs";
+    /**
+     * 开始的参数名、结束的输出名
+     */
+    public static final String CONFIG_NAME = "name";
+    /**
+     * 结束：输出的值，可以包含引用
+     */
+    public static final String CONFIG_VALUE = "value";
+    /**
+     * 内容模板：模板内容
+     */
+    public static final String CONFIG_TEMPLATE = "template";
+    /**
+     * 大模型：模型编号
+     */
+    public static final String CONFIG_MODEL_ID = "modelId";
+    /**
+     * 大模型：系统提示词
+     */
+    public static final String CONFIG_SYSTEM_PROMPT = "systemPrompt";
+    /**
+     * 大模型：用户提示词
+     */
+    public static final String CONFIG_USER_PROMPT = "userPrompt";
+    /**
+     * 大模型：温度
+     */
+    public static final String CONFIG_TEMPERATURE = "temperature";
+    /**
+     * 大模型：最大 Token 数
+     */
+    public static final String CONFIG_MAX_TOKENS = "maxTokens";
+    /**
+     * 知识检索：知识库编号
+     */
+    public static final String CONFIG_KNOWLEDGE_ID = "knowledgeId";
+    /**
+     * 知识检索：检索内容
+     */
+    public static final String CONFIG_QUERY = "query";
+    /**
+     * 知识检索：Top K
+     */
+    public static final String CONFIG_TOP_K = "topK";
+    /**
+     * 知识检索：相似度阈值
+     */
+    public static final String CONFIG_SIMILARITY_THRESHOLD = "similarityThreshold";
+    /**
+     * 知识检索：检索模式，见 {@link cn.iocoder.yudao.module.ai1.enums.knowledge.AiKnowledgeRetrievalModeEnum}
+     */
+    public static final String CONFIG_RETRIEVAL_MODE = "retrievalMode";
+    /**
+     * 大模型、知识检索：超时秒数
+     */
+    public static final String CONFIG_TIMEOUT_SECONDS = "timeoutSeconds";
+    /**
+     * 大模型、知识检索：失败后的重试次数
+     */
+    public static final String CONFIG_MAX_RETRIES = "maxRetries";
+    /**
+     * 条件分支：分支列表，元素为 {id, logic, conditions}
+     */
+    public static final String CONFIG_CASES = "cases";
+    /**
+     * 条件分支：分支编号
+     */
+    public static final String CONFIG_CASE_ID = "id";
+    /**
+     * 条件分支：分支内条件的逻辑，{@link #CONDITION_LOGIC_AND} 或 {@link #CONDITION_LOGIC_OR}，缺省为 AND
+     */
+    public static final String CONFIG_CASE_LOGIC = "logic";
+    /**
+     * 条件分支：分支内的条件列表，元素为 {left, operator, right}
+     */
+    public static final String CONFIG_CASE_CONDITIONS = "conditions";
+    /**
+     * 条件分支：条件的左值，可以包含引用
+     */
+    public static final String CONFIG_CONDITION_LEFT = "left";
+    /**
+     * 条件分支：条件的比较方式，见 {@link cn.iocoder.yudao.module.ai1.enums.workflow.AiWorkflowConditionOperatorEnum}
+     */
+    public static final String CONFIG_CONDITION_OPERATOR = "operator";
+    /**
+     * 条件分支：条件的右值，可以包含引用；只比较左值的比较方式不需要
+     */
+    public static final String CONFIG_CONDITION_RIGHT = "right";
+
+    /**
+     * 条件分支的逻辑：全部条件成立
+     */
+    public static final String CONDITION_LOGIC_AND = "AND";
+    /**
+     * 条件分支的逻辑：任一条件成立
+     */
+    public static final String CONDITION_LOGIC_OR = "OR";
+
+    // ========== 节点输出的字段 ==========
+
+    /**
+     * 内容模板：渲染结果
+     */
+    public static final String OUTPUT_TEMPLATE = "output";
+    /**
+     * 大模型：回复；知识检索：命中分段以空行拼接
+     */
+    public static final String OUTPUT_TEXT = "text";
+    /**
+     * 大模型：Token 用量 {promptTokens, completionTokens, totalTokens}
+     */
+    public static final String OUTPUT_USAGE = "usage";
+    /**
+     * 知识检索：命中分段 [{chunkId, documentId, documentName, content, score}]
+     */
+    public static final String OUTPUT_CHUNKS = "chunks";
+    /**
+     * 知识检索：是否降级
+     */
+    public static final String OUTPUT_DEGRADED = "degraded";
+
+    /**
+     * 解析后的画布
+     */
+    @Value
+    static class ParsedGraph {
+
+        /**
+         * 是否为空图草稿，见 {@link AiWorkflowGraphParser#isEmptyDraft(JSONObject)}
+         */
+        boolean emptyDraft;
+        /**
+         * 结构合法的节点，key 为节点编号，按画布顺序
+         */
+        Map<String, Node> nodeMap;
+        /**
+         * 两端节点都存在的边，按画布顺序
+         */
+        List<Edge> edgeList;
+        /**
+         * 结构错误；不是 JSON 对象时只有一条整图错误
+         */
+        List<AiWorkflowGraphError> errors;
+
     }
 
     /**
      * 引用
-     *
-     * @param text   原文，即 {{...}}
-     * @param nodeId 节点编号；格式不正确时为空
-     * @param path   字段路径，按 . 拆分；格式不正确时为空
      */
-    // TODO @AI：jdk8 兼容性；
-    record Reference(String text, String nodeId, List<String> path) {
+    @Value
+    static class Reference {
+
+        /**
+         * 原文，即 {{...}}
+         */
+        String text;
+        /**
+         * 节点编号；格式不正确时为空
+         */
+        String nodeId;
+        /**
+         * 字段路径，按 . 拆分；格式不正确时为空
+         */
+        List<String> path;
 
         boolean isValid() {
             return nodeId != null;
@@ -138,15 +312,22 @@ public class AiWorkflowGraphParser {
         return true;
     }
 
-    // TODO @AI：方法内注释；
-    // TODO @AI：方法注释；
+    /**
+     * 解析节点：结构不合法的节点记录错误并跳过，类型不受支持、配置不是对象的节点记录错误但保留，便于边的解析继续定位
+     *
+     * @param graph  图 JSON
+     * @param errors 结构错误，解析中追加
+     * @return 节点，key 为节点编号，按画布顺序
+     */
     private static Map<String, Node> parseNodeMap(JSONObject graph, List<AiWorkflowGraphError> errors) {
+        // 1. 节点数组不能为空
         Map<String, Node> nodeMap = new LinkedHashMap<>();
         if (!(graph.get(NODES_KEY) instanceof JSONArray nodes) || nodes.isEmpty()) {
             errors.add(AiWorkflowGraphError.ofGraph(NODES_KEY, "缺少节点"));
             return nodeMap;
         }
         for (int i = 0; i < nodes.size(); i++) {
+            // 2.1 编号：必须有、格式合法、不用保留前缀、不重复
             if (!(nodes.get(i) instanceof JSONObject nodeObj) || StrUtil.isBlank(nodeObj.getString("id"))) {
                 errors.add(AiWorkflowGraphError.ofGraph("nodes[" + i + "].id", "第 " + (i + 1) + " 个节点缺少编号"));
                 continue;
@@ -165,24 +346,44 @@ public class AiWorkflowGraphParser {
                 errors.add(AiWorkflowGraphError.ofNode(id, "id", "节点编号(" + id + ")重复或为保留值"));
                 continue;
             }
-            String type = nodeObj.getString("type");
-            if (AiWorkflowNodeTypeEnum.valueOfType(type) == null) {
-                errors.add(AiWorkflowGraphError.ofNode(id, "type", "节点(" + id + ")的类型(" + type + ")暂不支持"));
+            // 2.2 类型受支持、data.config 为对象（缺省视为空对象）
+            Node node = buildNode(id, nodeObj);
+            if (AiWorkflowNodeTypeEnum.valueOfType(node.getType()) == null) {
+                errors.add(AiWorkflowGraphError.ofNode(id, "type", "节点(" + id + ")的类型(" + node.getType() + ")暂不支持"));
             }
-            JSONObject data = nodeObj.get("data") instanceof JSONObject dataObj ? dataObj : null;
-            Object config = data != null ? data.get("config") : null;
+            Object config = nodeObj.get("data") instanceof JSONObject data ? data.get("config") : null;
             if (config != null && !(config instanceof JSONObject)) {
                 errors.add(AiWorkflowGraphError.ofNode(id, "data.config", "节点(" + id + ")的配置必须是对象"));
             }
-            String name = data != null && data.get("name") instanceof String nameStr ? nameStr : null;
-            nodeMap.put(id, new Node(id, type, name, config instanceof JSONObject configObj ? configObj : new JSONObject()));
+            nodeMap.put(id, node);
         }
         return nodeMap;
     }
 
-    // TODO @AI：方法内注释；
-    // TODO @AI：方法注释；
+    /**
+     * 把图 JSON 中的一个节点转为 {@link Node}，不校验
+     *
+     * @param id      节点编号
+     * @param nodeObj 图 JSON 中的节点
+     * @return 节点：名称取 data.name（不是文本时为空）；配置取 data.config（不是对象时为空对象）
+     */
+    private static Node buildNode(String id, JSONObject nodeObj) {
+        JSONObject data = nodeObj.get("data") instanceof JSONObject dataObj ? dataObj : null;
+        Object config = data != null ? data.get("config") : null;
+        String name = data != null && data.get("name") instanceof String nameStr ? nameStr : null;
+        return new Node(id, nodeObj.getString("type"), name, config instanceof JSONObject configObj ? configObj : new JSONObject());
+    }
+
+    /**
+     * 解析边：不是对象、两端节点不存在的边记录错误并跳过
+     *
+     * @param graph   图 JSON
+     * @param nodeMap 已解析的节点
+     * @param errors  结构错误，解析中追加
+     * @return 边，按画布顺序；缺少 edges 时为空
+     */
     private static List<Edge> parseEdgeList(JSONObject graph, Map<String, Node> nodeMap, List<AiWorkflowGraphError> errors) {
+        // 1. 边可以缺省（只有节点的草稿），但存在时必须是数组
         Object edgesValue = graph.get(EDGES_KEY);
         if (edgesValue == null) {
             return Collections.emptyList();
@@ -191,6 +392,7 @@ public class AiWorkflowGraphParser {
             errors.add(AiWorkflowGraphError.ofGraph(EDGES_KEY, "边必须是数组"));
             return Collections.emptyList();
         }
+        // 2. 逐条解析：两端节点必须存在
         List<Edge> edgeList = new ArrayList<>();
         for (int i = 0; i < edges.size(); i++) {
             if (!(edges.get(i) instanceof JSONObject edgeObj)) {
@@ -208,6 +410,34 @@ public class AiWorkflowGraphParser {
             edgeList.add(new Edge(id, source, target, StrUtil.emptyToNull(edgeObj.getString("sourceHandle"))));
         }
         return edgeList;
+    }
+
+    /**
+     * 在图中按编号查找节点：只做最小解析、不校验，用于运行详情展示本次运行图中的节点名称、类型
+     *
+     * @param graph  工作流图（JSON 文本），可为空
+     * @param nodeId 节点编号
+     * @return 节点；图不是 JSON 对象或找不到时返回 null
+     */
+    public static Node findNode(String graph, String nodeId) {
+        JSONObject json = parseJson(graph);
+        if (json == null || !(json.get(NODES_KEY) instanceof JSONArray nodes)) {
+            return null;
+        }
+        for (Object item : nodes) {
+            if (item instanceof JSONObject nodeObj && Objects.equals(nodeId, nodeObj.getString("id"))) {
+                return buildNode(nodeId, nodeObj);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * @param branch 并行分支的节点编号，按执行顺序
+     * @return 分支在 LangGraph4j 主图中的节点编号：1 个节点时为该节点，顺序链时为子图节点 branch(首个节点编号)
+     */
+    public static String getBranchGraphNodeId(List<String> branch) {
+        return branch.size() == 1 ? branch.get(0) : BRANCH_GRAPH_NODE_PREFIX + "(" + branch.get(0) + ")";
     }
 
     // ========== 引用 ==========
@@ -295,10 +525,10 @@ public class AiWorkflowGraphParser {
     private static Object resolve(Reference reference, Map<String, Object> outputs) {
         if (!reference.isValid()) {
             // 校验阶段已拒绝格式不正确的引用，这里兜底按原文输出
-            return reference.text();
+            return reference.getText();
         }
-        Object current = outputs.get(reference.nodeId());
-        for (String key : reference.path()) {
+        Object current = outputs.get(reference.getNodeId());
+        for (String key : reference.getPath()) {
             if (!(current instanceof Map<?, ?> map)) {
                 return null;
             }
@@ -321,6 +551,27 @@ public class AiWorkflowGraphParser {
             return value.toString();
         }
         return JSON.toJSONString(value);
+    }
+
+    /**
+     * 把值转为数字
+     *
+     * @param value 值
+     * @return 数字、数字文本（忽略首尾空白）转为 BigDecimal；其它为 null
+     */
+    public static BigDecimal toNumber(Object value) {
+        if (value instanceof Number number) {
+            return new BigDecimal(number.toString());
+        }
+        if (value instanceof String text && NumberUtil.isNumber(text.trim())) {
+            try {
+                return new BigDecimal(text.trim());
+            } catch (NumberFormatException ex) {
+                // NumberUtil.isNumber 认可的部分写法（例如说十六进制）BigDecimal 不支持，按不是数字处理
+                return null;
+            }
+        }
+        return null;
     }
 
 }

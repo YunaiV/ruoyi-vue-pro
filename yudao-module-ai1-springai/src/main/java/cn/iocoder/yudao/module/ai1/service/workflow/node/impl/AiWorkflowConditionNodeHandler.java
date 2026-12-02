@@ -1,14 +1,13 @@
 package cn.iocoder.yudao.module.ai1.service.workflow.node.impl;
 
-import cn.hutool.core.util.NumberUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.module.ai1.enums.workflow.AiWorkflowConditionOperatorEnum;
 import cn.iocoder.yudao.module.ai1.enums.workflow.AiWorkflowNodeTypeEnum;
-import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraphParser;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraph;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeContext;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeHandler;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeResult;
-import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import org.springframework.stereotype.Component;
 
@@ -22,14 +21,16 @@ import java.util.Objects;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception0;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_EXECUTE_FAIL;
+import static cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraphParser.*;
 
-// TODO @AI：或者 workflow 有个自己的 constants 类？
 /**
  * AI 工作流「条件分支」节点处理器：按分支顺序求值，第一个命中的分支生效，都不命中走默认分支；分支内的条件按 AND / OR 短路求值
  *
+ * 配置：cases [{id, logic, conditions [{left, operator, right}]}]，比较方式见 {@link AiWorkflowConditionOperatorEnum}；
+ * 输入快照：逐条求值结果 {"cases": [{id, logic, matched, conditions [{left, operator, right, result}]}]}；
  * 输出 {"branch": 命中的分支编号或 default}；路由由条件边按它选择唯一的下一个节点，见 {@link AiWorkflowRunGraph#getConditionHandle(Object)}
  *
- * 比较规则：
+ * 比较规则（取值的类型转换见 AiWorkflowGraphParser 的 formatValue、toNumber）：
  * 1. EQ / NE：两边都是数字（或数字字符串）时按数值比较，否则按文本比较
  * 2. GT / GTE / LT / LTE：两边必须是数字，否则节点失败
  * 3. CONTAINS / NOT_CONTAINS：左值为数组时判断元素，否则按文本包含
@@ -42,147 +43,135 @@ import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_EXEC
 public class AiWorkflowConditionNodeHandler implements AiWorkflowNodeHandler {
 
     @Override
-    public String getType() {
-        return AiWorkflowNodeTypeEnum.CONDITION.getType();
+    public AiWorkflowNodeTypeEnum getType() {
+        return AiWorkflowNodeTypeEnum.CONDITION;
     }
 
     @Override
-    public Map<String, Object> buildInput(AiWorkflowNodeContext context) {
+    public Map<String, Object> buildInputs(AiWorkflowNodeContext context) {
+        // 输入快照是逐条求值的结果，执行后由 AiWorkflowNodeResult.inputs 补充
         return null;
     }
 
-    // TODO @AI：一些 key ，是不是在 parser 里面提供掉解析？不然这里单独解析，或者怎么样，不够通用哈？！
-    // TODO @AI：方法内注释；
     @Override
-    public AiWorkflowNodeResult execute(AiWorkflowNodeContext context, Map<String, Object> input) {
+    public AiWorkflowNodeResult execute(AiWorkflowNodeContext context, Map<String, Object> inputs) {
+        // 配置已由完整校验保证：cases、conditions 为非空的对象数组，operator 受支持
         List<Map<String, Object>> caseResults = new ArrayList<>();
         String branch = AiWorkflowRunGraph.CONDITION_HANDLE_DEFAULT;
-        for (Object caseItem : context.node().config().getJSONArray("cases")) {
+        for (Object caseItem : context.getNode().getConfig().getJSONArray(CONFIG_CASES)) {
+            // 1. 按分支顺序求值，记录每个分支的结果
             JSONObject caseObj = (JSONObject) caseItem;
-            boolean or = "OR".equals(caseObj.getString("logic"));
+            boolean or = CONDITION_LOGIC_OR.equals(caseObj.getString(CONFIG_CASE_LOGIC));
             List<Map<String, Object>> conditionResults = new ArrayList<>();
             boolean matched = !or;
-            for (Object conditionItem : caseObj.getJSONArray("conditions")) {
+            for (Object conditionItem : caseObj.getJSONArray(CONFIG_CASE_CONDITIONS)) {
+                // 1.1 计算左值、右值（整串只是一个引用时保留原始类型），比较
                 JSONObject condition = (JSONObject) conditionItem;
-                Object left = AiWorkflowGraphParser.evaluate(condition.getString("left"), context.state());
-                Object right = condition.get("right") instanceof String rightText
-                        ? AiWorkflowGraphParser.evaluate(rightText, context.state()) : null;
-                String operator = condition.getString("operator");
+                Object left = evaluate(condition.getString(CONFIG_CONDITION_LEFT), context.getState());
+                Object right = condition.get(CONFIG_CONDITION_RIGHT) instanceof String rightText
+                        ? evaluate(rightText, context.getState()) : null;
+                String operator = condition.getString(CONFIG_CONDITION_OPERATOR);
                 boolean result = compare(left, operator, right);
                 Map<String, Object> conditionResult = new LinkedHashMap<>();
-                conditionResult.put("left", left);
-                conditionResult.put("operator", operator);
-                conditionResult.put("right", right);
+                conditionResult.put(CONFIG_CONDITION_LEFT, left);
+                conditionResult.put(CONFIG_CONDITION_OPERATOR, operator);
+                conditionResult.put(CONFIG_CONDITION_RIGHT, right);
                 conditionResult.put("result", result);
                 conditionResults.add(conditionResult);
+                // 1.2 合并：短路，OR 已命中、AND 已不命中时，不再求值后续条件
                 matched = or ? matched || result : matched && result;
-                // 短路：OR 已命中、AND 已不命中时，不再求值后续条件
                 if (or == matched) {
                     break;
                 }
             }
             Map<String, Object> caseResult = new LinkedHashMap<>();
-            caseResult.put("id", caseObj.getString("id"));
-            caseResult.put("logic", or ? "OR" : "AND");
+            caseResult.put(CONFIG_CASE_ID, caseObj.getString(CONFIG_CASE_ID));
+            caseResult.put(CONFIG_CASE_LOGIC, or ? CONDITION_LOGIC_OR : CONDITION_LOGIC_AND);
             caseResult.put("matched", matched);
-            caseResult.put("conditions", conditionResults);
+            caseResult.put(CONFIG_CASE_CONDITIONS, conditionResults);
             caseResults.add(caseResult);
+            // 2. 第一个命中的分支生效，不再求值后续分支
             if (matched) {
-                branch = caseObj.getString("id");
+                branch = caseObj.getString(CONFIG_CASE_ID);
                 break;
             }
         }
 
-        Map<String, Object> resultInput = new LinkedHashMap<>();
-        resultInput.put("cases", caseResults);
-        Map<String, Object> output = new LinkedHashMap<>();
-        output.put(AiWorkflowRunGraph.CONDITION_OUTPUT_BRANCH_KEY, branch);
-        return new AiWorkflowNodeResult(resultInput, output);
+        // 3. 输入快照为逐条求值结果，输出为命中的分支
+        Map<String, Object> resultInputs = new LinkedHashMap<>();
+        resultInputs.put(CONFIG_CASES, caseResults);
+        Map<String, Object> outputs = new LinkedHashMap<>();
+        outputs.put(AiWorkflowRunGraph.CONDITION_OUTPUT_BRANCH_KEY, branch);
+        return new AiWorkflowNodeResult(resultInputs, outputs);
     }
 
-    // TODO @AI：一些 key ，是不是在 parser 里面提供掉解析？不然这里单独解析，或者怎么样，不够通用哈？！
-    // TODO @AI：方法内注释；
+    /**
+     * 按比较方式比较左值、右值
+     *
+     * @param left     左值
+     * @param operator 比较方式，见 {@link AiWorkflowConditionOperatorEnum}
+     * @param right    右值；只比较左值的比较方式忽略
+     * @return 是否成立
+     */
     static boolean compare(Object left, String operator, Object right) {
-        return switch (operator) {
-            case "EQ" -> isEqual(left, right);
-            case "NE" -> !isEqual(left, right);
-            case "GT" -> compareNumber(left, operator, right) > 0;
-            case "GTE" -> compareNumber(left, operator, right) >= 0;
-            case "LT" -> compareNumber(left, operator, right) < 0;
-            case "LTE" -> compareNumber(left, operator, right) <= 0;
-            case "CONTAINS" -> contains(left, right);
-            case "NOT_CONTAINS" -> !contains(left, right);
-            case "STARTS_WITH" -> AiWorkflowGraphParser.formatValue(left).startsWith(AiWorkflowGraphParser.formatValue(right));
-            case "ENDS_WITH" -> AiWorkflowGraphParser.formatValue(left).endsWith(AiWorkflowGraphParser.formatValue(right));
-            case "EMPTY" -> isEmpty(left);
-            case "NOT_EMPTY" -> !isEmpty(left);
-            default -> throw exception0(WORKFLOW_EXECUTE_FAIL.getCode(), "不支持的比较方式(" + operator + ")");
+        // 完整校验已拒绝不受支持的比较方式，这里兜底按节点失败处理
+        AiWorkflowConditionOperatorEnum operatorEnum = AiWorkflowConditionOperatorEnum.valueOfOperator(operator);
+        if (operatorEnum == null) {
+            throw exception0(WORKFLOW_EXECUTE_FAIL.getCode(), "不支持的比较方式(" + operator + ")");
+        }
+        return switch (operatorEnum) {
+            case EQ -> isEqual(left, right);
+            case NE -> !isEqual(left, right);
+            case GT -> compareNumber(left, operator, right) > 0;
+            case GTE -> compareNumber(left, operator, right) >= 0;
+            case LT -> compareNumber(left, operator, right) < 0;
+            case LTE -> compareNumber(left, operator, right) <= 0;
+            case CONTAINS -> contains(left, right);
+            case NOT_CONTAINS -> !contains(left, right);
+            case STARTS_WITH -> formatValue(left).startsWith(formatValue(right));
+            case ENDS_WITH -> formatValue(left).endsWith(formatValue(right));
+            case EMPTY -> ObjUtil.isEmpty(left);
+            case NOT_EMPTY -> ObjUtil.isNotEmpty(left);
         };
     }
 
-    // TODO @AI：方法注释；
+    /**
+     * 是否相等：两边都是数字时按数值比较（1 与 1.0 相等），否则按文本比较
+     */
     private static boolean isEqual(Object left, Object right) {
         BigDecimal leftNumber = toNumber(left);
         BigDecimal rightNumber = toNumber(right);
         if (leftNumber != null && rightNumber != null) {
             return leftNumber.compareTo(rightNumber) == 0;
         }
-        return Objects.equals(AiWorkflowGraphParser.formatValue(left), AiWorkflowGraphParser.formatValue(right));
+        return Objects.equals(formatValue(left), formatValue(right));
     }
 
-    // TODO @AI：方法注释；
+    /**
+     * 按数值比较，任一边不是数字时节点失败
+     *
+     * @return 左值与右值的比较结果，同 {@link BigDecimal#compareTo(BigDecimal)}
+     */
     private static int compareNumber(Object left, String operator, Object right) {
         BigDecimal leftNumber = toNumber(left);
         BigDecimal rightNumber = toNumber(right);
         if (leftNumber == null || rightNumber == null) {
             throw exception0(WORKFLOW_EXECUTE_FAIL.getCode(), "比较方式(" + operator + ")要求两边都是数字，实际为("
-                    + StrUtil.maxLength(AiWorkflowGraphParser.formatValue(left), 50) + ")、("
-                    + StrUtil.maxLength(AiWorkflowGraphParser.formatValue(right), 50) + ")");
+                    + StrUtil.maxLength(formatValue(left), 50) + ")、("
+                    + StrUtil.maxLength(formatValue(right), 50) + ")");
         }
         return leftNumber.compareTo(rightNumber);
     }
 
-    // TODO @AI：方法注释；
+    /**
+     * 是否包含：左值为数组时判断是否有元素的文本等于右值，否则按文本包含
+     */
     private static boolean contains(Object left, Object right) {
-        String rightText = AiWorkflowGraphParser.formatValue(right);
+        String rightText = formatValue(right);
         if (left instanceof Collection<?> collection) {
-            return collection.stream().anyMatch(item -> AiWorkflowGraphParser.formatValue(item).equals(rightText));
+            return collection.stream().anyMatch(item -> formatValue(item).equals(rightText));
         }
-        return AiWorkflowGraphParser.formatValue(left).contains(rightText);
-    }
-
-    // TODO @AI：方法注释；
-    // TODO @AI：貌似有不少这样的方法，感觉是不是 workflowutils 有个自己的？
-    private static boolean isEmpty(Object value) {
-        if (value == null) {
-            return true;
-        }
-        if (value instanceof CharSequence text) {
-            return text.isEmpty();
-        }
-        if (value instanceof Collection<?> collection) {
-            return collection.isEmpty();
-        }
-        if (value instanceof JSONArray array) {
-            return array.isEmpty();
-        }
-        return value instanceof Map<?, ?> map && map.isEmpty();
-    }
-
-    // TODO @AI：方法注释；
-    // TODO @AI：貌似有不少这样的方法，感觉是不是 workflowutils 有个自己的？
-    private static BigDecimal toNumber(Object value) {
-        if (value instanceof Number number) {
-            return new BigDecimal(number.toString());
-        }
-        if (value instanceof String text && NumberUtil.isNumber(text.trim())) {
-            try {
-                return new BigDecimal(text.trim());
-            } catch (NumberFormatException ex) {
-                return null;
-            }
-        }
-        return null;
+        return formatValue(left).contains(rightText);
     }
 
 }

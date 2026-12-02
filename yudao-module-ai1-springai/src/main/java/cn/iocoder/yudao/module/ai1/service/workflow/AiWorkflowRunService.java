@@ -5,6 +5,7 @@ import cn.iocoder.yudao.module.ai1.controller.admin.workflow.vo.run.AiWorkflowRu
 import cn.iocoder.yudao.module.ai1.dal.dataobject.workflow.AiWorkflowNodeRunDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.workflow.AiWorkflowRunDO;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -77,5 +78,75 @@ public interface AiWorkflowRunService {
      * @return 运行分页
      */
     PageResult<AiWorkflowRunDO> getWorkflowRunPage(AiWorkflowRunPageReqVO pageReqVO);
+
+    // ========== 执行过程的读写：供执行器、检查点 Saver 使用 ==========
+
+    /**
+     * 条件更新运行：只在状态仍为 whereStatus 时更新，用于运行结束、停止、残留清理之间先到者生效
+     *
+     * @param id          运行编号
+     * @param whereStatus 当前状态
+     * @param updateObj   更新内容
+     * @return 更新条数：0 表示状态已变化
+     */
+    int updateWorkflowRunByIdAndStatus(Long id, Integer whereStatus, AiWorkflowRunDO updateObj);
+
+    /**
+     * 获得运行状态：只查询状态列，节点开始前判断是否已停止
+     *
+     * @param id 运行编号
+     * @return 状态；运行不存在时为 null
+     */
+    Integer getWorkflowRunStatus(Long id);
+
+    /**
+     * 获得指定状态、开始时间早于指定时间的运行列表：不忽略租户，调用方需在忽略租户的上下文中调用；
+     * 只返回编号、状态、开始时间、租户编号，用于清理残留运行
+     *
+     * @param status    状态
+     * @param startTime 开始时间（不含）
+     * @return 运行列表
+     */
+    List<AiWorkflowRunDO> getWorkflowRunListByStatusAndStartTimeLt(Integer status, LocalDateTime startTime);
+
+    /**
+     * 更新运行的检查点
+     *
+     * @param id         运行编号
+     * @param checkpoint 检查点 JSON；为空时清空
+     */
+    // TODO @AI：方法名，要是完整的动名词，都u检查下；
+    void updateWorkflowRunCheckpoint(Long id, String checkpoint);
+
+    /**
+     * 创建节点运行
+     *
+     * @param nodeRun 节点运行，插入后回填编号
+     * @return 节点运行编号
+     */
+    // TODO @AI：方法名，要是完整的动名词，都u检查下；
+    Long createNodeRun(AiWorkflowNodeRunDO nodeRun);
+
+    /**
+     * 条件更新节点运行：只在状态仍为 whereStatus 时更新
+     *
+     * @param id          节点运行编号
+     * @param whereStatus 当前状态
+     * @param updateObj   更新内容
+     * @return 更新条数：0 表示状态已变化
+     */
+    // TODO @AI：方法名，要是完整的动名词，都u检查下；
+    int updateNodeRunByIdAndStatus(Long id, Integer whereStatus, AiWorkflowNodeRunDO updateObj);
+
+    // TODO @AI：方法名，要是完整的动名词，都u检查下；
+    /**
+     * 条件更新运行下的节点运行：只更新状态仍为 whereStatus 的
+     *
+     * @param runId       运行编号
+     * @param whereStatus 当前状态
+     * @param updateObj   更新内容
+     * @return 更新条数
+     */
+    int updateNodeRunByRunIdAndStatus(Long runId, Integer whereStatus, AiWorkflowNodeRunDO updateObj);
 
 }

@@ -25,11 +25,13 @@ import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception0;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_EXECUTE_FAIL;
+import static cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraphParser.*;
 
-// TODO @AI：同别的 workflow handler
 /**
  * AI 工作流「知识检索」节点处理器：复用知识库召回测试的同一检索链路
  *
+ * 配置：knowledgeId、query、topK、similarityThreshold、retrievalMode、timeoutSeconds、maxRetries；
+ * 输入快照：渲染后的检索内容与检索参数；
  * 输出 {"text": 命中分段以空行拼接, "chunks": [{chunkId, documentId, documentName, content, score}], "degraded": 是否降级}；
  * 没有命中时节点成功，text 为空串、chunks 为空数组
  *
@@ -38,45 +40,44 @@ import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_EXEC
 @Component
 public class AiWorkflowKnowledgeNodeHandler implements AiWorkflowNodeHandler {
 
-    public static final String OUTPUT_TEXT_KEY = "text";
-    public static final String OUTPUT_CHUNKS_KEY = "chunks";
-    public static final String OUTPUT_DEGRADED_KEY = "degraded";
-
+    /**
+     * 默认超时秒数：未配置 timeoutSeconds 时使用
+     */
     private static final int DEFAULT_TIMEOUT_SECONDS = 30;
 
     @Resource
     private AiKnowledgeSearchService knowledgeSearchService;
 
     @Override
-    public String getType() {
-        return AiWorkflowNodeTypeEnum.KNOWLEDGE.getType();
+    public AiWorkflowNodeTypeEnum getType() {
+        return AiWorkflowNodeTypeEnum.KNOWLEDGE;
     }
 
     @Override
-    public Map<String, Object> buildInput(AiWorkflowNodeContext context) {
-        JSONObject config = context.node().config();
-        Map<String, Object> input = new LinkedHashMap<>();
-        input.put("knowledgeId", config.getLong("knowledgeId"));
-        input.put("query", AiWorkflowGraphParser.render(config.getString("query"), context.state()));
-        input.put("topK", config.getInteger("topK"));
-        input.put("similarityThreshold", config.getDouble("similarityThreshold"));
-        input.put("retrievalMode", StrUtil.emptyToNull(config.getString("retrievalMode")));
-        return input;
+    public Map<String, Object> buildInputs(AiWorkflowNodeContext context) {
+        JSONObject config = context.getNode().getConfig();
+        Map<String, Object> inputs = new LinkedHashMap<>();
+        inputs.put(CONFIG_KNOWLEDGE_ID, config.getLong(CONFIG_KNOWLEDGE_ID));
+        inputs.put(CONFIG_QUERY, AiWorkflowGraphParser.render(config.getString(CONFIG_QUERY), context.getState()));
+        inputs.put(CONFIG_TOP_K, config.getInteger(CONFIG_TOP_K));
+        inputs.put(CONFIG_SIMILARITY_THRESHOLD, config.getDouble(CONFIG_SIMILARITY_THRESHOLD));
+        inputs.put(CONFIG_RETRIEVAL_MODE, StrUtil.emptyToNull(config.getString(CONFIG_RETRIEVAL_MODE)));
+        return inputs;
     }
 
     @Override
-    public AiWorkflowNodeResult execute(AiWorkflowNodeContext context, Map<String, Object> input) {
-        String query = (String) input.get("query");
+    public AiWorkflowNodeResult execute(AiWorkflowNodeContext context, Map<String, Object> inputs) {
+        String query = (String) inputs.get(CONFIG_QUERY);
         if (StrUtil.isBlank(query)) {
             throw exception0(WORKFLOW_EXECUTE_FAIL.getCode(), "检索内容渲染后为空");
         }
         // 1. 检索：本次参数为空的字段回落到知识库配置
         AiKnowledgeDO.SearchConfig searchConfig = new AiKnowledgeDO.SearchConfig();
-        searchConfig.setTopK((Integer) input.get("topK"));
-        searchConfig.setSimilarityThreshold((Double) input.get("similarityThreshold"));
+        searchConfig.setTopK((Integer) inputs.get(CONFIG_TOP_K));
+        searchConfig.setSimilarityThreshold((Double) inputs.get(CONFIG_SIMILARITY_THRESHOLD));
         AiKnowledgeChunkSearchRespVO resp = knowledgeSearchService.searchKnowledgeChunk(new AiKnowledgeChunkSearchReqBO()
-                .setKnowledgeId((Long) input.get("knowledgeId")).setContent(query)
-                .setSearchConfig(searchConfig).setRetrievalMode((String) input.get("retrievalMode")));
+                .setKnowledgeId((Long) inputs.get(CONFIG_KNOWLEDGE_ID)).setContent(query)
+                .setSearchConfig(searchConfig).setRetrievalMode((String) inputs.get(CONFIG_RETRIEVAL_MODE)));
 
         // 2. 输出
         List<Map<String, Object>> chunks = new ArrayList<>();
@@ -89,22 +90,22 @@ public class AiWorkflowKnowledgeNodeHandler implements AiWorkflowNodeHandler {
             chunk.put("score", item.getScore());
             chunks.add(chunk);
         }
-        Map<String, Object> output = new LinkedHashMap<>();
-        output.put(OUTPUT_TEXT_KEY, chunks.stream().map(chunk -> StrUtil.nullToEmpty((String) chunk.get("content")))
+        Map<String, Object> outputs = new LinkedHashMap<>();
+        outputs.put(OUTPUT_TEXT, chunks.stream().map(chunk -> StrUtil.nullToEmpty((String) chunk.get("content")))
                 .collect(Collectors.joining("\n\n")));
-        output.put(OUTPUT_CHUNKS_KEY, chunks);
-        output.put(OUTPUT_DEGRADED_KEY, Boolean.TRUE.equals(resp.getDegraded()));
-        return AiWorkflowNodeResult.of(output);
+        outputs.put(OUTPUT_CHUNKS, chunks);
+        outputs.put(OUTPUT_DEGRADED, Boolean.TRUE.equals(resp.getDegraded()));
+        return AiWorkflowNodeResult.of(outputs);
     }
 
     @Override
     public Integer getTimeoutSeconds(AiWorkflowRunGraph.Node node) {
-        return ObjUtil.defaultIfNull(node.config().getInteger("timeoutSeconds"), DEFAULT_TIMEOUT_SECONDS);
+        return ObjUtil.defaultIfNull(node.getConfig().getInteger(CONFIG_TIMEOUT_SECONDS), DEFAULT_TIMEOUT_SECONDS);
     }
 
     @Override
     public int getMaxRetries(AiWorkflowRunGraph.Node node) {
-        return ObjUtil.defaultIfNull(node.config().getInteger("maxRetries"), 0);
+        return ObjUtil.defaultIfNull(node.getConfig().getInteger(CONFIG_MAX_RETRIES), 0);
     }
 
 }

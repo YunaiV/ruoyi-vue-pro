@@ -15,6 +15,8 @@ import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -36,9 +38,9 @@ public class AiWorkflowServiceImpl implements AiWorkflowService {
 
     @Override
     public Long createWorkflow(AiWorkflowSaveReqVO createReqVO) {
-        // 1. 参数校验
-        // TODO @AI：1.1 1.2 注释；
+        // 1.1 校验标识唯一
         validateCodeUnique(null, createReqVO.getCode());
+        // 1.2 校验图结构：允许保存未完成的图
         validateGraphStructure(createReqVO.getGraph());
 
         // 2. 插入工作流配置
@@ -49,10 +51,11 @@ public class AiWorkflowServiceImpl implements AiWorkflowService {
 
     @Override
     public void updateWorkflow(AiWorkflowSaveReqVO updateReqVO) {
-        // 1. 参数校验
-        // TODO @AI：1.1 1.2 注释；
+        // 1.1 校验存在
         validateWorkflowExists(updateReqVO.getId());
+        // 1.2 校验标识唯一
         validateCodeUnique(updateReqVO.getId(), updateReqVO.getCode());
+        // 1.3 校验图结构：允许保存未完成的图
         validateGraphStructure(updateReqVO.getGraph());
 
         // 2. 更新工作流配置
@@ -69,7 +72,8 @@ public class AiWorkflowServiceImpl implements AiWorkflowService {
         workflowMapper.deleteById(id);
     }
 
-    private AiWorkflowDO validateWorkflowExists(Long id) {
+    @Override
+    public AiWorkflowDO validateWorkflowExists(Long id) {
         if (ObjUtil.isNull(id)) {
             throw exception(WORKFLOW_NOT_EXISTS);
         }
@@ -103,19 +107,27 @@ public class AiWorkflowServiceImpl implements AiWorkflowService {
     private void validateGraphStructure(String graph) {
         List<AiWorkflowGraphError> errors = AiWorkflowRunGraphValidator.validateStructure(graph);
         if (CollUtil.isNotEmpty(errors)) {
-            throw exception(WORKFLOW_GRAPH_INVALID, errors.get(0).message());
+            throw exception(WORKFLOW_GRAPH_INVALID, errors.get(0).getMessage());
         }
     }
 
     @Override
     public List<AiWorkflowGraphError> validateWorkflowGraph(String graph) {
         // 与运行前使用同一完整校验，支持的节点类型与运行一致
-        return AiWorkflowRunGraphValidator.validate(graph).errors();
+        return AiWorkflowRunGraphValidator.validate(graph).getErrors();
     }
 
     @Override
     public AiWorkflowDO getWorkflow(Long id) {
         return workflowMapper.selectById(id);
+    }
+
+    @Override
+    public List<AiWorkflowDO> getWorkflowList(Collection<Long> ids) {
+        if (CollUtil.isEmpty(ids)) {
+            return Collections.emptyList();
+        }
+        return workflowMapper.selectByIds(ids);
     }
 
     @Override

@@ -6,11 +6,11 @@ import lombok.Getter;
 
 import java.util.Arrays;
 
-// TODO @AI：40、60 要不先枚举起来？
+// TODO @AI：有没可能，相同的值，编号尽量一致；
 /**
  * AI 工作流节点运行状态的枚举
  *
- * 40 不使用（没有执行到的节点不写记录）；60 等待确认属于人工确认节点，暂未使用
+ * 值与 {@link AiWorkflowRunStatusEnum} 不同，见其说明
  *
  * @author 芋道源码
  */
@@ -21,7 +21,15 @@ public enum AiWorkflowNodeRunStatusEnum implements ArrayValuable<Integer> {
     RUNNING(10, "运行中"),
     SUCCESS(20, "成功"),
     FAILED(30, "失败"),
-    CANCELED(50, "已取消");
+    /**
+     * 未执行：没有执行到的节点目前不写节点运行，暂未使用
+     */
+    NOT_EXECUTED(40, "未执行"),
+    CANCELED(50, "已取消"),
+    /**
+     * 等待确认：人工确认节点挂起时使用，暂未使用
+     */
+    WAITING(60, "等待确认");
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(AiWorkflowNodeRunStatusEnum::getStatus).toArray(Integer[]::new);
 

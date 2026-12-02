@@ -40,11 +40,13 @@ import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionU
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception0;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.MODEL_USE_TYPE_ERROR;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_EXECUTE_FAIL;
+import static cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraphParser.*;
 
 /**
  * AI 工作流「大模型」节点处理器：用 ai1 模型管理中的对话模型，非流式调用一次
  *
- * 输出 {"text": 回复, "usage": {promptTokens, completionTokens, totalTokens}}；
+ * 配置：modelId、systemPrompt、userPrompt、temperature、maxTokens、timeoutSeconds、maxRetries；
+ * 输入快照：渲染后的提示词与模型参数；输出 {"text": 回复, "usage": {promptTokens, completionTokens, totalTokens}}；
  * 每次调用（含重试的每次尝试）写一条请求日志，业务类型为工作流、业务编号为运行编号
  *
  * @author 芋道源码
@@ -53,10 +55,9 @@ import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_EXEC
 @Slf4j
 public class AiWorkflowLlmNodeHandler implements AiWorkflowNodeHandler {
 
-    // TODO @AI：同别的 workflow handler
-    public static final String OUTPUT_TEXT_KEY = "text";
-    public static final String OUTPUT_USAGE_KEY = "usage";
-
+    /**
+     * 默认超时秒数：未配置 timeoutSeconds 时使用
+     */
     private static final int DEFAULT_TIMEOUT_SECONDS = 120;
 
     @Resource
@@ -65,30 +66,30 @@ public class AiWorkflowLlmNodeHandler implements AiWorkflowNodeHandler {
     private AiRequestLogService requestLogService;
 
     @Override
-    public String getType() {
-        return AiWorkflowNodeTypeEnum.LLM.getType();
+    public AiWorkflowNodeTypeEnum getType() {
+        return AiWorkflowNodeTypeEnum.LLM;
     }
 
     @Override
-    public Map<String, Object> buildInput(AiWorkflowNodeContext context) {
-        JSONObject config = context.node().config();
-        Map<String, Object> input = new LinkedHashMap<>();
-        input.put("modelId", config.getLong("modelId"));
-        input.put("systemPrompt", StrUtil.emptyToNull(AiWorkflowGraphParser.render(config.getString("systemPrompt"), context.state())));
-        input.put("userPrompt", AiWorkflowGraphParser.render(config.getString("userPrompt"), context.state()));
-        input.put("temperature", config.getDouble("temperature"));
-        input.put("maxTokens", config.getInteger("maxTokens"));
-        return input;
+    public Map<String, Object> buildInputs(AiWorkflowNodeContext context) {
+        JSONObject config = context.getNode().getConfig();
+        Map<String, Object> inputs = new LinkedHashMap<>();
+        inputs.put(CONFIG_MODEL_ID, config.getLong(CONFIG_MODEL_ID));
+        inputs.put(CONFIG_SYSTEM_PROMPT, StrUtil.emptyToNull(AiWorkflowGraphParser.render(config.getString(CONFIG_SYSTEM_PROMPT), context.getState())));
+        inputs.put(CONFIG_USER_PROMPT, AiWorkflowGraphParser.render(config.getString(CONFIG_USER_PROMPT), context.getState()));
+        inputs.put(CONFIG_TEMPERATURE, config.getDouble(CONFIG_TEMPERATURE));
+        inputs.put(CONFIG_MAX_TOKENS, config.getInteger(CONFIG_MAX_TOKENS));
+        return inputs;
     }
 
     @Override
-    public AiWorkflowNodeResult execute(AiWorkflowNodeContext context, Map<String, Object> input) {
-        String userPrompt = (String) input.get("userPrompt");
+    public AiWorkflowNodeResult execute(AiWorkflowNodeContext context, Map<String, Object> inputs) {
+        String userPrompt = (String) inputs.get(CONFIG_USER_PROMPT);
         if (StrUtil.isBlank(userPrompt)) {
             throw exception0(WORKFLOW_EXECUTE_FAIL.getCode(), "用户提示词渲染后为空");
         }
         // 1. 校验模型：存在、启用，并且是对话模型
-        Long modelId = (Long) input.get("modelId");
+        Long modelId = (Long) inputs.get(CONFIG_MODEL_ID);
         AiModelDO model = modelService.validateModel(modelId);
         if (ObjUtil.notEqual(model.getType(), AiModelTypeEnum.CHAT.getType())) {
             throw exception(MODEL_USE_TYPE_ERROR);
@@ -98,19 +99,19 @@ public class AiWorkflowLlmNodeHandler implements AiWorkflowNodeHandler {
 
         // 2. 构建 Prompt：温度、最大 Token 数为空时使用模型配置
         List<Message> messages = new ArrayList<>();
-        String systemPrompt = (String) input.get("systemPrompt");
+        String systemPrompt = (String) inputs.get(CONFIG_SYSTEM_PROMPT);
         if (StrUtil.isNotBlank(systemPrompt)) {
             messages.add(new SystemMessage(systemPrompt));
         }
         messages.add(new UserMessage(userPrompt));
         ChatOptions options = AiChatUtils.buildChatOptions(platform, model.getModel(),
-                ObjUtil.defaultIfNull((Double) input.get("temperature"), model.getTemperature()),
-                ObjUtil.defaultIfNull((Integer) input.get("maxTokens"), model.getMaxOutputTokens()));
+                ObjUtil.defaultIfNull((Double) inputs.get(CONFIG_TEMPERATURE), model.getTemperature()),
+                ObjUtil.defaultIfNull((Integer) inputs.get(CONFIG_MAX_TOKENS), model.getMaxOutputTokens()));
         Prompt prompt = new Prompt(messages, options);
 
         // 3. 调用模型，并记录请求日志
-        AiRequestLogCreateReqDTO requestLog = requestLogService.buildCreateReqDTO(IdUtil.fastUUID(), context.userId(),
-                AiRequestLogBizTypeEnum.WORKFLOW, context.runId(), model);
+        AiRequestLogCreateReqDTO requestLog = requestLogService.buildCreateReqDTO(IdUtil.fastUUID(), context.getUserId(),
+                AiRequestLogBizTypeEnum.WORKFLOW, context.getRunId(), model);
         AiRequestLogAdvisor requestLogAdvisor = new AiRequestLogAdvisor(requestLogService, requestLog);
         ChatResponse response;
         try {
@@ -129,12 +130,15 @@ public class AiWorkflowLlmNodeHandler implements AiWorkflowNodeHandler {
         usage.put("completionTokens", requestLog.getOutputTokens());
         usage.put("totalTokens", requestLog.getInputTokens() != null && requestLog.getOutputTokens() != null
                 ? requestLog.getInputTokens() + requestLog.getOutputTokens() : null);
-        Map<String, Object> output = new LinkedHashMap<>();
-        output.put(OUTPUT_TEXT_KEY, text);
-        output.put(OUTPUT_USAGE_KEY, usage);
-        return AiWorkflowNodeResult.of(output);
+        Map<String, Object> outputs = new LinkedHashMap<>();
+        outputs.put(OUTPUT_TEXT, text);
+        outputs.put(OUTPUT_USAGE, usage);
+        return AiWorkflowNodeResult.of(outputs);
     }
 
+    /**
+     * 结束请求日志：关闭计量，写入状态与错误信息；写日志失败只记录，不影响节点结果
+     */
     private void finishRequestLog(AiRequestLogAdvisor requestLogAdvisor, AiRequestLogCreateReqDTO requestLog,
                                   AiRequestLogStatusEnum status, Throwable error) {
         requestLogAdvisor.close();
@@ -151,12 +155,12 @@ public class AiWorkflowLlmNodeHandler implements AiWorkflowNodeHandler {
 
     @Override
     public Integer getTimeoutSeconds(AiWorkflowRunGraph.Node node) {
-        return ObjUtil.defaultIfNull(node.config().getInteger("timeoutSeconds"), DEFAULT_TIMEOUT_SECONDS);
+        return ObjUtil.defaultIfNull(node.getConfig().getInteger(CONFIG_TIMEOUT_SECONDS), DEFAULT_TIMEOUT_SECONDS);
     }
 
     @Override
     public int getMaxRetries(AiWorkflowRunGraph.Node node) {
-        return ObjUtil.defaultIfNull(node.config().getInteger("maxRetries"), 0);
+        return ObjUtil.defaultIfNull(node.getConfig().getInteger(CONFIG_MAX_RETRIES), 0);
     }
 
 }
