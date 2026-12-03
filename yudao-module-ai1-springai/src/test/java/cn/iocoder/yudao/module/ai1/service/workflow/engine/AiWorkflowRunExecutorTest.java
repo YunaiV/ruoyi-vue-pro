@@ -92,6 +92,11 @@ public class AiWorkflowRunExecutorTest {
                     nodeRunUpdates.put(invocation.getArgument(0), invocation.getArgument(2));
                     return 1;
                 });
+        when(workflowRunService.finishWorkflowNodeRun(anyLong(), anyLong(), any()))
+                .thenAnswer(invocation -> {
+                    nodeRunUpdates.put(invocation.getArgument(1), invocation.getArgument(2));
+                    return 1;
+                });
         when(workflowRunService.updateWorkflowRunByIdAndStatus(anyLong(), eq(AiWorkflowRunStatusEnum.RUNNING.getStatus()), any()))
                 .thenAnswer(invocation -> {
                     runUpdates.add(invocation.getArgument(2));
@@ -142,7 +147,7 @@ public class AiWorkflowRunExecutorTest {
 
     @Test
     public void testExecute_conditionBranch() {
-        executor.execute(run(Map.of("n", 18)), graph(BRANCH_GRAPH));
+        executor.execute(run(Map.of("n", 18)), graph(BRANCH_GRAPH), null);
 
         // 只走命中分支：small 不写节点运行
         assertEquals(List.of("start", "cond_1", "big", "end"), insertedNodeRuns.stream().map(AiWorkflowNodeRunDO::getNodeKey).toList());
@@ -157,14 +162,14 @@ public class AiWorkflowRunExecutorTest {
         // 默认分支
         insertedNodeRuns.clear();
         runUpdates.clear();
-        executor.execute(run(Map.of("n", "3")), graph(BRANCH_GRAPH));
+        executor.execute(run(Map.of("n", "3")), graph(BRANCH_GRAPH), null);
         assertEquals(List.of("start", "cond_1", "small", "end"), insertedNodeRuns.stream().map(AiWorkflowNodeRunDO::getNodeKey).toList());
         assertEquals(Map.of("branch", "default", "n", "3"), runUpdates.get(0).getOutputs());
     }
 
     @Test
     public void testExecute_nodeFailed() {
-        executor.execute(run(Map.of()), graph(BRANCH_GRAPH));
+        executor.execute(run(Map.of()), graph(BRANCH_GRAPH), null);
 
         // 开始节点失败，后续节点不执行
         assertEquals(List.of("start"), insertedNodeRuns.stream().map(AiWorkflowNodeRunDO::getNodeKey).toList());
@@ -183,7 +188,7 @@ public class AiWorkflowRunExecutorTest {
         when(workflowRunService.getWorkflowRunStatus(anyLong())).thenAnswer(invocation -> checkCount.incrementAndGet() == 1
                 ? AiWorkflowRunStatusEnum.RUNNING.getStatus() : AiWorkflowRunStatusEnum.CANCELED.getStatus());
 
-        executor.execute(run(Map.of("n", 18)), graph(BRANCH_GRAPH));
+        executor.execute(run(Map.of("n", 18)), graph(BRANCH_GRAPH), null);
 
         assertEquals(List.of("start"), insertedNodeRuns.stream().map(AiWorkflowNodeRunDO::getNodeKey).toList());
         assertTrue(runUpdates.isEmpty()); // 已取消由停止接口写入，执行器不再改运行状态
@@ -232,7 +237,7 @@ public class AiWorkflowRunExecutorTest {
                 + "{\"id\":\"end\",\"type\":\"end\",\"data\":{\"config\":{\"outputs\":[{\"name\":\"text\",\"value\":\"{{llm_1.text}}\"}]}}}],"
                 + "\"edges\":[{\"id\":\"e1\",\"source\":\"start\",\"target\":\"llm_1\"},{\"id\":\"e2\",\"source\":\"llm_1\",\"target\":\"end\"}]}";
 
-        executor.execute(run(Map.of()), graph(graph));
+        executor.execute(run(Map.of()), graph(graph), null);
 
         assertEquals(2, attemptCount.get());
         AiWorkflowNodeRunDO llmUpdate = nodeRunUpdates.get(insertedNodeRuns.get(1).getId());
@@ -296,7 +301,7 @@ public class AiWorkflowRunExecutorTest {
         assertTrue(JsonUtils.toJsonString(output).getBytes(StandardCharsets.UTF_8).length > 1024 * 1024);
         setUpExecutor(List.of(new FixedLlmNodeHandler(input, output)));
 
-        executor.execute(run(Map.of()), graph(LLM_GRAPH));
+        executor.execute(run(Map.of()), graph(LLM_GRAPH), null);
 
         AiWorkflowNodeRunDO llmUpdate = nodeRunUpdates.get(insertedNodeRuns.get(1).getId());
         assertEquals(AiWorkflowNodeRunStatusEnum.SUCCESS.getStatus(), llmUpdate.getStatus());
@@ -315,12 +320,12 @@ public class AiWorkflowRunExecutorTest {
                     && update.getOutputs() != null && update.getOutputs().containsKey("big")) {
                 throw new IllegalStateException("Data too long for column 'outputs'");
             }
-            nodeRunUpdates.put(invocation.getArgument(0), update);
+            nodeRunUpdates.put(invocation.getArgument(1), update);
             return 1;
-        }).when(workflowRunService).updateWorkflowNodeRunByIdAndStatus(anyLong(), eq(AiWorkflowNodeRunStatusEnum.RUNNING.getStatus()), any());
+        }).when(workflowRunService).finishWorkflowNodeRun(anyLong(), anyLong(), any());
         setUpExecutor(List.of(new FixedLlmNodeHandler(Map.of("prompt", LARGE_TEXT), Map.of("text", "ok", "big", LARGE_TEXT))));
 
-        executor.execute(run(Map.of()), graph(LLM_GRAPH));
+        executor.execute(run(Map.of()), graph(LLM_GRAPH), null);
 
         String message = "IllegalStateException: Data too long for column 'outputs'";
         assertEquals(List.of("start", "llm_1"), insertedNodeRuns.stream().map(AiWorkflowNodeRunDO::getNodeKey).toList());
@@ -346,7 +351,7 @@ public class AiWorkflowRunExecutorTest {
             return 1;
         }).when(workflowRunService).updateWorkflowRunByIdAndStatus(anyLong(), eq(AiWorkflowRunStatusEnum.RUNNING.getStatus()), any());
 
-        executor.execute(run(Map.of("n", 18)), graph(BRANCH_GRAPH));
+        executor.execute(run(Map.of("n", 18)), graph(BRANCH_GRAPH), null);
 
         assertEquals(1, runUpdates.size());
         assertEquals(AiWorkflowRunStatusEnum.FAILED.getStatus(), runUpdates.get(0).getStatus());
@@ -426,7 +431,7 @@ public class AiWorkflowRunExecutorTest {
         setUpExecutor(List.of(llmHandler));
 
         long startMillis = System.currentTimeMillis();
-        executor.execute(run(Map.of()), graph(parallelGraph("sleep:800", "sleep:800", null)));
+        executor.execute(run(Map.of()), graph(parallelGraph("sleep:800", "sleep:800", null)), null);
         long elapsed = System.currentTimeMillis() - startMillis;
 
         // 两个分支同时执行：串行需要 1600 毫秒
@@ -448,7 +453,7 @@ public class AiWorkflowRunExecutorTest {
         setUpExecutor(List.of(new FakeLlmNodeHandler()));
 
         long startMillis = System.currentTimeMillis();
-        executor.execute(run(Map.of()), graph(parallelGraph("fail", "sleep:3000", 10)));
+        executor.execute(run(Map.of()), graph(parallelGraph("fail", "sleep:3000", 10)), null);
         long elapsed = System.currentTimeMillis() - startMillis;
 
         // 分支 a 失败后，分支 b 正在等待的节点被取消，链上后续节点、汇合节点都不执行
@@ -467,7 +472,7 @@ public class AiWorkflowRunExecutorTest {
     @Test
     public void testExecute_parallelStopped() throws Exception {
         setUpExecutor(List.of(new FakeLlmNodeHandler()));
-        Thread runThread = new Thread(() -> executor.execute(run(Map.of()), graph(parallelGraph("sleep:3000", "sleep:3000", 10))));
+        Thread runThread = new Thread(() -> executor.execute(run(Map.of()), graph(parallelGraph("sleep:3000", "sleep:3000", 10)), null));
         long startMillis = System.currentTimeMillis();
         runThread.start();
         // 等两个分支的节点都在等待
@@ -485,6 +490,112 @@ public class AiWorkflowRunExecutorTest {
         assertEquals(AiWorkflowNodeRunStatusEnum.CANCELED.getStatus(), updateMap.get("llm_b1").getStatus());
         assertEquals("运行已停止", updateMap.get("llm_b1").getErrorMessage());
         assertTrue(runUpdates.isEmpty()); // 已取消由停止接口写入
+    }
+
+    // ========== 停止后的结果写入 ==========
+
+    /**
+     * 大模型节点：准备输入时调用 onBuildInputs，执行时调用 onExecute 并返回固定输出；有超时时在节点线程中执行，没有时在运行线程中直接执行
+     */
+    private AiWorkflowNodeHandler llmHandler(final Runnable onBuildInputs, final Runnable onExecute, final AtomicInteger executeCount,
+                                             final Integer timeoutSeconds) {
+        return new AiWorkflowNodeHandler() {
+
+            @Override
+            public AiWorkflowNodeTypeEnum getType() {
+                return AiWorkflowNodeTypeEnum.LLM;
+            }
+
+            @Override
+            public Map<String, Object> buildInputs(AiWorkflowNodeContext context) {
+                onBuildInputs.run();
+                return java.util.Collections.<String, Object>singletonMap("prompt", "p");
+            }
+
+            @Override
+            public AiWorkflowNodeResult execute(AiWorkflowNodeContext context, Map<String, Object> input) {
+                executeCount.incrementAndGet();
+                onExecute.run();
+                return AiWorkflowNodeResult.of(java.util.Collections.<String, Object>singletonMap("text", "ok"));
+            }
+
+            @Override
+            public Integer getTimeoutSeconds(AiWorkflowRunGraph.Node node) {
+                return timeoutSeconds;
+            }
+
+        };
+    }
+
+    /**
+     * 模拟停止已提交（含其它实例上的停止）：stopped 后结果写入（运行仍为运行中的条件）不再命中，已取消按节点运行状态写入
+     */
+    private void mockStopped(final java.util.concurrent.atomic.AtomicBoolean stopped) {
+        doAnswer(invocation -> {
+            if (stopped.get()) {
+                return 0;
+            }
+            nodeRunUpdates.put(invocation.getArgument(1), invocation.getArgument(2));
+            return 1;
+        }).when(workflowRunService).finishWorkflowNodeRun(anyLong(), anyLong(), any());
+    }
+
+    @Test
+    public void testExecute_stoppedBeforeResultWritten() {
+        // 节点执行期间停止已提交（本实例没有取消标记，例如说其它实例上调用了停止）：结果不写成功、不写输出，记为已取消，不再推进
+        final java.util.concurrent.atomic.AtomicBoolean stopped = new java.util.concurrent.atomic.AtomicBoolean();
+        mockStopped(stopped);
+        AtomicInteger executeCount = new AtomicInteger();
+        setUpExecutor(java.util.Collections.singletonList(llmHandler(() -> { }, () -> stopped.set(true), executeCount, 10)));
+
+        executor.execute(run(new java.util.HashMap<String, Object>()), graph(LLM_GRAPH), null);
+
+        assertEquals(1, executeCount.get());
+        Map<String, AiWorkflowNodeRunDO> updateMap = nodeRunUpdateMap();
+        assertEquals(java.util.Arrays.asList("start", "llm_1"), nodeKeys());
+        assertEquals(AiWorkflowNodeRunStatusEnum.CANCELED.getStatus(), updateMap.get("llm_1").getStatus());
+        assertNull(updateMap.get("llm_1").getOutputs());
+        assertEquals(java.util.Collections.singletonMap("prompt", "p"), updateMap.get("llm_1").getInputs());
+        assertEquals("运行已停止", updateMap.get("llm_1").getErrorMessage());
+        assertTrue(runUpdates.isEmpty());
+    }
+
+    @Test
+    public void testExecute_stoppedBeforeFailureWritten() {
+        // 节点执行失败时停止已提交：不写失败，记为已取消，运行不写失败
+        final java.util.concurrent.atomic.AtomicBoolean stopped = new java.util.concurrent.atomic.AtomicBoolean();
+        mockStopped(stopped);
+        setUpExecutor(java.util.Collections.singletonList(llmHandler(() -> { }, () -> {
+            stopped.set(true);
+            throw new IllegalStateException("模型调用失败");
+        }, new AtomicInteger(), 10)));
+
+        executor.execute(run(new java.util.HashMap<String, Object>()), graph(LLM_GRAPH), null);
+
+        assertEquals(java.util.Arrays.asList("start", "llm_1"), nodeKeys());
+        assertEquals(AiWorkflowNodeRunStatusEnum.CANCELED.getStatus(), nodeRunUpdateMap().get("llm_1").getStatus());
+        assertTrue(runUpdates.isEmpty());
+    }
+
+    @Test
+    public void testExecute_stoppedBeforeSubmit() {
+        // 准备输入期间本实例收到停止：不再执行（例如说生图，提交即计费）；用没有超时、直接执行的路径，节点线程路径同一处检查
+        AtomicInteger executeCount = new AtomicInteger();
+        setUpExecutor(java.util.Collections.singletonList(llmHandler(() -> executor.cancel(1L), () -> { }, executeCount, null)));
+
+        executor.execute(run(new java.util.HashMap<String, Object>()), graph(LLM_GRAPH), null);
+
+        assertEquals(0, executeCount.get());
+        assertEquals(AiWorkflowNodeRunStatusEnum.CANCELED.getStatus(), nodeRunUpdateMap().get("llm_1").getStatus());
+        assertTrue(runUpdates.isEmpty());
+    }
+
+    private List<String> nodeKeys() {
+        List<String> keys = new ArrayList<>();
+        for (AiWorkflowNodeRunDO nodeRun : insertedNodeRuns) {
+            keys.add(nodeRun.getNodeKey());
+        }
+        return keys;
     }
 
     // ========== 并发与最长执行时长的配置 ==========
@@ -536,7 +647,7 @@ public class AiWorkflowRunExecutorTest {
         setUpExecutor(List.of(new FakeLlmNodeHandler()), aiProperties);
 
         long startMillis = System.currentTimeMillis();
-        executor.execute(run(Map.of()), graph(parallelGraph("sleep:500", "sleep:500", null)));
+        executor.execute(run(Map.of()), graph(parallelGraph("sleep:500", "sleep:500", null)), null);
         long elapsed = System.currentTimeMillis() - startMillis;
 
         assertTrue(elapsed >= 1000, "elapsed=" + elapsed);
@@ -574,7 +685,7 @@ public class AiWorkflowRunExecutorTest {
         // 默认不限最长执行时长：开始时间很早的运行也正常执行
         AiWorkflowRunDO run = run(Map.of("n", 18)).setStartTime(LocalDateTime.now().minusDays(1));
 
-        executor.execute(run, graph(BRANCH_GRAPH));
+        executor.execute(run, graph(BRANCH_GRAPH), null);
 
         assertEquals(AiWorkflowRunStatusEnum.SUCCESS.getStatus(), runUpdates.get(0).getStatus());
     }
@@ -587,7 +698,7 @@ public class AiWorkflowRunExecutorTest {
         setUpExecutor(List.of(), aiProperties);
         AiWorkflowRunDO run = run(Map.of("n", 18)).setStartTime(LocalDateTime.now().minusMinutes(20));
 
-        executor.execute(run, graph(BRANCH_GRAPH));
+        executor.execute(run, graph(BRANCH_GRAPH), null);
 
         assertTrue(insertedNodeRuns.isEmpty());
         assertEquals(AiWorkflowRunStatusEnum.FAILED.getStatus(), runUpdates.get(0).getStatus());

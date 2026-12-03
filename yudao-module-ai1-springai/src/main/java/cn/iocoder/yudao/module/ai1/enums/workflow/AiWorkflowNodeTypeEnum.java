@@ -20,7 +20,14 @@ public enum AiWorkflowNodeTypeEnum {
     TEMPLATE("template", "内容模板"),
     LLM("llm", "大模型"),
     KNOWLEDGE("knowledge", "知识检索"),
-    CONDITION("condition", "条件分支");
+    CONDITION("condition", "条件分支"),
+    HTTP("http", "HTTP 请求"),
+    CODE("code", "JS 代码"),
+    AGENT("agent", "Agent"),
+    SEARCH("search", "联网搜索"),
+    LOOP("loop", "循环"),
+    CONFIRM("confirm", "人工确认"),
+    IMAGE("image", "生图");
 
     /**
      * 类型

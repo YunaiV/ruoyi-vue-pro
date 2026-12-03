@@ -38,6 +38,16 @@ public interface AiWorkflowNodeRunMapper extends BaseMapperX<AiWorkflowNodeRunDO
     }
 
     /**
+     * 获得运行下指定状态的第一个节点运行：含输入、输出快照，用于取等待确认的节点
+     */
+    // TODO @AI：看看父方法，first？
+    default AiWorkflowNodeRunDO selectFirstByRunIdAndStatus(Long runId, Integer status) {
+        return selectOne(new LambdaQueryWrapperX<AiWorkflowNodeRunDO>()
+                .eq(AiWorkflowNodeRunDO::getRunId, runId).eq(AiWorkflowNodeRunDO::getStatus, status)
+                .orderByAsc(AiWorkflowNodeRunDO::getId).last("LIMIT 1"));
+    }
+
+    /**
      * 条件更新：只在状态仍为 whereStatus 时更新
      *
      * @return 更新条数：0 表示状态已变化

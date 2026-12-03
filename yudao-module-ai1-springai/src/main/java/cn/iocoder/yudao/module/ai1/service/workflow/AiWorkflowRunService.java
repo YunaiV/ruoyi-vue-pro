@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.ai1.service.workflow;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.module.ai1.controller.admin.workflow.vo.run.AiWorkflowRunConfirmReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.workflow.vo.run.AiWorkflowRunPageReqVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.workflow.AiWorkflowNodeRunDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.workflow.AiWorkflowRunDO;
@@ -40,11 +41,19 @@ public interface AiWorkflowRunService {
     Long executeWorkflow(Long workflowId, Map<String, Object> inputs, Long userId);
 
     /**
-     * 停止运行中的运行
+     * 停止运行中、等待确认的运行
      *
      * @param id 运行编号
      */
     void stopWorkflowRun(Long id);
+
+    /**
+     * 提交人工确认，从挂起处继续执行：第一个有效提交生效，之后的提交提示已被处理
+     *
+     * @param reqVO  提交内容
+     * @param userId 确认人
+     */
+    void confirmWorkflowRun(AiWorkflowRunConfirmReqVO reqVO, Long userId);
 
     /**
      * 获得运行，并校验存在
@@ -65,11 +74,12 @@ public interface AiWorkflowRunService {
     /**
      * 获得单个节点的运行记录（含输入、输出快照）
      *
-     * @param runId   运行编号
-     * @param nodeKey 节点编号
+     * @param runId          运行编号
+     * @param nodeKey        节点编号
+     * @param iterationIndex 循环轮次；循环外为 {@link AiWorkflowNodeRunDO#ITERATION_INDEX_NONE}
      * @return 节点运行
      */
-    AiWorkflowNodeRunDO getWorkflowNodeRun(Long runId, String nodeKey);
+    AiWorkflowNodeRunDO getWorkflowNodeRun(Long runId, String nodeKey, Integer iterationIndex);
 
     /**
      * 获得运行分页（不含图、入参、输出）
@@ -110,12 +120,51 @@ public interface AiWorkflowRunService {
     List<AiWorkflowRunDO> getWorkflowRunListByStatusAndStartTimeLt(Integer status, LocalDateTime startTime);
 
     /**
-     * 更新运行的检查点
+     * 获得指定状态的运行列表：不忽略租户，调用方需在忽略租户的上下文中调用；只返回编号、状态、开始时间、租户编号
+     *
+     * @param status 状态
+     * @return 运行列表
+     */
+    List<AiWorkflowRunDO> getWorkflowRunListByStatus(Integer status);
+
+    /**
+     * 挂起等待确认：在一个事务中把运行从运行中改为等待确认，并插入等待确认的节点运行
+     *
+     * @param runId   运行编号
+     * @param nodeRun 等待确认的节点运行，插入后回填编号
+     * @return 是否挂起；运行已不在运行中（例如说已停止）时为 false，不插入
+     */
+    boolean waitWorkflowRun(Long runId, AiWorkflowNodeRunDO nodeRun);
+
+    /**
+     * 等待确认超时时，把运行与本次等待确认的节点运行改为失败；不要在其它事务内调用（未命中本次等待时会回滚所在事务）
+     *
+     * @param run 运行
+     * @return 是否已超时并改为失败
+     */
+    boolean expireWorkflowRunIfTimeout(AiWorkflowRunDO run);
+
+    /**
+     * 更新运行的检查点：写入只在运行中时生效（停止等先到时不写）；清空不限状态
+     *
+     * 清空由现有路径负责：运行结束、失败、挂起前已停止时 Saver 释放；提交确认（{@link #confirmWorkflowRun}）、
+     * 停止（{@link #stopWorkflowRun}）、等待确认超时（{@link #expireWorkflowRunIfTimeout}）在改状态的同一条更新中清空
      *
      * @param id         运行编号
      * @param checkpoint 检查点 JSON；为空时清空
      */
     void updateWorkflowRunCheckpoint(Long id, String checkpoint);
+
+    /**
+     * 写入节点运行的结果（成功、失败）：在一个事务中先条件更新运行（仍为运行中，锁住运行行），再条件更新节点运行（仍为运行中）。
+     * 与停止相同的加锁顺序（先运行、再节点运行），停止未提交时等待、已提交时不写，停止之后节点不会再变为成功、失败
+     *
+     * @param runId     运行编号
+     * @param id        节点运行编号
+     * @param updateObj 更新内容
+     * @return 更新条数：0 表示运行或节点运行已不在运行中（例如说已停止）
+     */
+    int finishWorkflowNodeRun(Long runId, Long id, AiWorkflowNodeRunDO updateObj);
 
     /**
      * 创建节点运行

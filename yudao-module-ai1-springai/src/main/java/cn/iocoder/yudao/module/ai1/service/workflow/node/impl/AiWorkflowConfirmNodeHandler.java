@@ -1,0 +1,190 @@
+package cn.iocoder.yudao.module.ai1.service.workflow.node.impl;
+
+import cn.hutool.core.util.ObjUtil;
+import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.module.ai1.enums.workflow.AiWorkflowNodeTypeEnum;
+import cn.iocoder.yudao.module.ai1.service.workflow.engine.AiWorkflowRunExecutor;
+import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraphParser;
+import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraph;
+import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeContext;
+import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeHandler;
+import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeResult;
+import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSONObject;
+import org.springframework.stereotype.Component;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception0;
+import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_EXECUTE_FAIL;
+import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_RUN_CONFIRM_VALUE_INVALID;
+import static cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraphParser.*;
+
+/**
+ * AI 工作流「人工确认」节点处理器
+ *
+ * 执行到本节点前，执行器挂起运行（interruptBefore），并以 {@link #buildInputs} 的结果插入等待确认的节点运行；
+ * 提交确认时按 {@link #validateValues} 校验表单值，恢复执行后本节点读取状态中的提交内容作为输出。
+ *
+ * 配置：message、fields [{name, label, type, required, options}]、timeoutHours；
+ * 输入快照：{"message": 渲染后的提示, "fields": 表单字段, "timeoutHours": 超时小时数, "expireTime": 截止时间（毫秒时间戳，挂起时写入）}；
+ * 输出：表单各字段的值，以及 {"confirmUserId": 确认人, "confirmTime": 确认时间（毫秒时间戳）}
+ *
+ * 不做：审批链、通知、待办、指定确认人；有 ai1:workflow:confirm 权限的用户都可以确认，第一个有效提交生效
+ *
+ * @author 芋道源码
+ */
+@Component
+public class AiWorkflowConfirmNodeHandler implements AiWorkflowNodeHandler {
+
+    /**
+     * 输入快照的字段：截止时间（毫秒时间戳），挂起时由执行器写入
+     */
+    public static final String INPUT_EXPIRE_TIME = "expireTime";
+    // TODO @AI：“DEFAULT_TIMEOUT_HOURS”放到配置类里；
+    /**
+     * 默认超时小时数：未配置 timeoutHours 时使用
+     */
+    public static final int DEFAULT_TIMEOUT_HOURS = 72;
+    /**
+     * 文本字段的最大长度
+     */
+    private static final int TEXT_MAX_LENGTH = 10000;
+
+    @Override
+    public AiWorkflowNodeTypeEnum getType() {
+        return AiWorkflowNodeTypeEnum.CONFIRM;
+    }
+
+    @Override
+    public Map<String, Object> buildInputs(AiWorkflowNodeContext context) {
+        JSONObject config = context.getNode().getConfig();
+        int timeoutHours = ObjUtil.defaultIfNull(config.getInteger(CONFIG_TIMEOUT_HOURS), DEFAULT_TIMEOUT_HOURS);
+        Map<String, Object> inputs = new LinkedHashMap<>();
+        inputs.put(CONFIG_MESSAGE, AiWorkflowGraphParser.render(config.getString(CONFIG_MESSAGE), context.getState()));
+        inputs.put(CONFIG_FIELDS, getFields(config));
+        inputs.put(CONFIG_TIMEOUT_HOURS, timeoutHours);
+        inputs.put(INPUT_EXPIRE_TIME, System.currentTimeMillis() + timeoutHours * 3600_000L);
+        return inputs;
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public AiWorkflowNodeResult execute(AiWorkflowNodeContext context, Map<String, Object> inputs) {
+        // 恢复执行时，执行器已校验提交内容对应本节点、本轮次
+        Object value = context.getState().get(AiWorkflowRunGraph.STATE_CONFIRM_KEY);
+        if (!(value instanceof Map)) {
+            throw exception0(WORKFLOW_EXECUTE_FAIL.getCode(), "没有确认提交");
+        }
+        Map<String, Object> submission = (Map<String, Object>) value;
+        Map<String, Object> outputs = new LinkedHashMap<>();
+        Object values = submission.get(AiWorkflowRunExecutor.CONFIRM_VALUES);
+        if (values instanceof Map) {
+            outputs.putAll((Map<String, Object>) values);
+        }
+        outputs.put(OUTPUT_CONFIRM_USER_ID, submission.get(AiWorkflowRunExecutor.CONFIRM_USER_ID));
+        outputs.put(OUTPUT_CONFIRM_TIME, submission.get(AiWorkflowRunExecutor.CONFIRM_TIME));
+        return AiWorkflowNodeResult.of(outputs);
+    }
+
+    /**
+     * 校验并规整提交的表单值：只保留配置的字段；必填不能为空；文本不超过长度上限，数字、布尔转为对应类型，单选必须是选项之一
+     *
+     * @param config 确认节点的配置
+     * @param values 提交的值，可为空
+     * @return 规整后的值，key 为字段名；未填写的可选字段为 null
+     */
+    public static Map<String, Object> validateValues(JSONObject config, Map<String, Object> values) {
+        Map<String, Object> source = values != null ? values : Collections.emptyMap();
+        Map<String, Object> result = new LinkedHashMap<>();
+        for (Map<String, Object> field : getFields(config)) {
+            String name = (String) field.get(CONFIG_NAME);
+            String label = StrUtil.blankToDefault((String) field.get(CONFIG_LABEL), name);
+            Object value = source.get(name);
+            // 1. 空值：必填时报错，否则为 null
+            if (value == null || (value instanceof String && StrUtil.isBlank((String) value))) {
+                if (Boolean.TRUE.equals(field.get(CONFIG_REQUIRED))) {
+                    throw exception(WORKFLOW_RUN_CONFIRM_VALUE_INVALID, label + "不能为空");
+                }
+                result.put(name, null);
+                continue;
+            }
+            // 2. 按类型规整
+            result.put(name, convertValue((String) field.get(CONFIG_TYPE), label, value, field.get(CONFIG_OPTIONS)));
+        }
+        return result;
+    }
+
+    private static Object convertValue(String type, String label, Object value, Object options) {
+        // 1. 数字
+        if ("number".equals(type)) {
+            BigDecimal number = AiWorkflowGraphParser.toNumber(value);
+            if (number == null) {
+                throw exception(WORKFLOW_RUN_CONFIRM_VALUE_INVALID, label + "必须是数字");
+            }
+            return number;
+        }
+        // 2. 布尔
+        if ("boolean".equals(type)) {
+            if (value instanceof Boolean) {
+                return value;
+            }
+            if ("true".equals(value) || "false".equals(value)) {
+                return Boolean.valueOf((String) value);
+            }
+            throw exception(WORKFLOW_RUN_CONFIRM_VALUE_INVALID, label + "必须是布尔值");
+        }
+        // 3. 单选
+        if ("select".equals(type)) {
+            if (!(value instanceof String) || !(options instanceof List) || !((List<?>) options).contains(value)) {
+                throw exception(WORKFLOW_RUN_CONFIRM_VALUE_INVALID, label + "不是可选的值");
+            }
+            return value;
+        }
+        // 4. 文本：text、textarea
+        if (!(value instanceof String)) {
+            throw exception(WORKFLOW_RUN_CONFIRM_VALUE_INVALID, label + "必须是文本");
+        }
+        if (((String) value).length() > TEXT_MAX_LENGTH) {
+            throw exception(WORKFLOW_RUN_CONFIRM_VALUE_INVALID, label + "最长 " + TEXT_MAX_LENGTH + " 个字符");
+        }
+        return value;
+    }
+
+    /**
+     * @param config 确认节点的配置
+     * @return 表单字段，元素为 {name, label, type, required, options}；跳过格式不正确的
+     */
+    private static List<Map<String, Object>> getFields(JSONObject config) {
+        List<Map<String, Object>> fields = new ArrayList<>();
+        if (!(config.get(CONFIG_FIELDS) instanceof JSONArray)) {
+            return fields;
+        }
+        for (Object item : (JSONArray) config.get(CONFIG_FIELDS)) {
+            if (!(item instanceof JSONObject)) {
+                continue;
+            }
+            JSONObject field = (JSONObject) item;
+            if (StrUtil.isBlank(field.getString(CONFIG_NAME))) {
+                continue;
+            }
+            Map<String, Object> copy = new LinkedHashMap<>();
+            copy.put(CONFIG_NAME, field.getString(CONFIG_NAME));
+            copy.put(CONFIG_LABEL, field.getString(CONFIG_LABEL));
+            copy.put(CONFIG_TYPE, StrUtil.blankToDefault(field.getString(CONFIG_TYPE), "text"));
+            copy.put(CONFIG_REQUIRED, Boolean.TRUE.equals(field.getBoolean(CONFIG_REQUIRED)));
+            if (field.get(CONFIG_OPTIONS) instanceof JSONArray) {
+                copy.put(CONFIG_OPTIONS, new ArrayList<>(field.getJSONArray(CONFIG_OPTIONS)));
+            }
+            fields.add(copy);
+        }
+        return fields;
+    }
+
+}

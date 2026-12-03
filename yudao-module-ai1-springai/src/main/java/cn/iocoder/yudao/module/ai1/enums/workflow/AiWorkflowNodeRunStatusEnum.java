@@ -22,7 +22,7 @@ public enum AiWorkflowNodeRunStatusEnum implements ArrayValuable<Integer> {
     FAILED(30, "失败"),
     CANCELED(40, "已取消"),
     /**
-     * 等待确认：人工确认节点挂起时使用，暂未使用
+     * 等待确认：执行到人工确认节点时挂起，提交确认后继续
      */
     WAITING(50, "等待确认"),
     /**

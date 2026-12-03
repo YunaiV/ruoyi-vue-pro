@@ -28,7 +28,8 @@ import static java.util.concurrent.CompletableFuture.completedFuture;
  * 2. 持久：只在执行于中断点挂起（{@link #registerInterruption}）时，通过 {@link AiWorkflowRunService} 把最新检查点写入
  *    ai1_workflow_run.checkpoint，不新增表；
  *    恢复时用库中的检查点 JSON 构造新实例，再以 GraphInput.resume() 从检查点继续，可以换实例执行
- * 3. 清理：release / releaseOnError（运行结束、失败）时清空内存；已写库的同时清空库中检查点
+ * 3. 清理：release / releaseOnError（运行结束、失败）时清空内存；已写库的同时清空库中检查点。
+ *    挂起成功（运行改为等待确认）时执行器不调用 release，库中检查点留到提交确认时清空
  * 4. 序列化：JSON（Jackson），状态只应包含 Map / List / 文本 / 数字 / 布尔 / null，不使用 Java 对象序列化落库；
  *    不限制大小，超出 checkpoint 列容量时由数据库拒绝，挂起失败
  *
@@ -60,6 +61,10 @@ class AiWorkflowCheckpointSaver extends AbstractCheckpointSaver {
      * 库中是否有本运行的检查点
      */
     private volatile boolean persisted;
+    /**
+     * 最近一次挂起时写库的检查点：执行器据此得到挂起前的状态与将要执行的节点（人工确认）
+     */
+    private volatile Checkpoint interruptedCheckpoint;
 
     /**
      * @param runId              运行编号
@@ -149,7 +154,15 @@ class AiWorkflowCheckpointSaver extends AbstractCheckpointSaver {
         // 2. 写库，并记录已写库，结束时清空
         workflowRunService.updateWorkflowRunCheckpoint(runId, encode(checkpoint));
         persisted = true;
+        interruptedCheckpoint = checkpoint;
         return completedFuture(interruptionMetadata);
+    }
+
+    /**
+     * @return 最近一次挂起时写库的检查点；没有挂起时为 null
+     */
+    Checkpoint getInterruptedCheckpoint() {
+        return interruptedCheckpoint;
     }
 
     @Override

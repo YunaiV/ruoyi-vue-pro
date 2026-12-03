@@ -57,6 +57,9 @@ public class AiWorkflowRunRespVO {
         @Schema(description = "节点编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "llm_1")
         private String nodeKey;
 
+        @Schema(description = "循环轮次，从 0 开始；循环外为 -1", requiredMode = Schema.RequiredMode.REQUIRED, example = "-1")
+        private Integer iterationIndex;
+
         @Schema(description = "状态，参见 AiWorkflowNodeRunStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "20")
         private Integer status;
 

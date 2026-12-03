@@ -117,10 +117,10 @@ public class AiWorkflowLlmNodeHandler implements AiWorkflowNodeHandler {
         try {
             response = requestLogAdvisor.call(chatModel, prompt);
         } catch (RuntimeException ex) {
-            finishRequestLog(requestLogAdvisor, requestLog, AiRequestLogStatusEnum.FAIL, ex);
+            createRequestLog(requestLogAdvisor, requestLog, AiRequestLogStatusEnum.FAIL, ex);
             throw ex;
         }
-        finishRequestLog(requestLogAdvisor, requestLog, AiRequestLogStatusEnum.SUCCESS, null);
+        createRequestLog(requestLogAdvisor, requestLog, AiRequestLogStatusEnum.SUCCESS, null);
 
         // 4. 输出
         String text = response != null && response.getResult() != null && response.getResult().getOutput() != null
@@ -137,9 +137,9 @@ public class AiWorkflowLlmNodeHandler implements AiWorkflowNodeHandler {
     }
 
     /**
-     * 结束请求日志：关闭计量，写入状态与错误信息；写日志失败只记录，不影响节点结果
+     * 记录请求日志：关闭计量，写入状态与错误信息；写日志失败只记录，不影响节点结果
      */
-    private void finishRequestLog(AiRequestLogAdvisor requestLogAdvisor, AiRequestLogCreateReqDTO requestLog,
+    private void createRequestLog(AiRequestLogAdvisor requestLogAdvisor, AiRequestLogCreateReqDTO requestLog,
                                   AiRequestLogStatusEnum status, Throwable error) {
         requestLogAdvisor.close();
         requestLog.setStatus(status.getStatus()).setErrorMessage(error != null
@@ -148,7 +148,7 @@ public class AiWorkflowLlmNodeHandler implements AiWorkflowNodeHandler {
             requestLogService.createRequestLog(requestLog);
         } catch (Exception ex) {
             // 计量失败不影响节点结果
-            log.error("[finishRequestLog][requestId({}) bizId({}) 记录请求日志失败]",
+            log.error("[createRequestLog][requestId({}) bizId({}) 记录请求日志失败]",
                     requestLog.getRequestId(), requestLog.getBizId(), ex);
         }
     }

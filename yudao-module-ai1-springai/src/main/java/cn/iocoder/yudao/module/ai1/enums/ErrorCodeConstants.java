@@ -128,6 +128,11 @@ public interface ErrorCodeConstants {
     ErrorCode WORKFLOW_RUN_NOT_EXISTS = new ErrorCode(1_040_011_101, "运行记录不存在");
     ErrorCode WORKFLOW_RUN_NOT_RUNNING = new ErrorCode(1_040_011_102, "运行已结束");
     ErrorCode WORKFLOW_NODE_RUN_NOT_EXISTS = new ErrorCode(1_040_011_103, "节点运行记录不存在：节点没有执行");
+    ErrorCode WORKFLOW_RUN_NOT_WAITING = new ErrorCode(1_040_011_104, "运行不在等待确认：已被处理或已结束");
+    ErrorCode WORKFLOW_RUN_CONFIRM_EXPIRED = new ErrorCode(1_040_011_105, "等待确认已超时，运行已结束");
+    ErrorCode WORKFLOW_RUN_CONFIRM_VALUE_INVALID = new ErrorCode(1_040_011_106, "确认内容不正确：{}");
+    ErrorCode WORKFLOW_WEB_SEARCH_DISABLED = new ErrorCode(1_040_011_107, "网络搜索未启用，请配置 yudao.ai1.web-search");
+    ErrorCode WORKFLOW_IMAGE_FAIL = new ErrorCode(1_040_011_108, "生图失败：{}");
 
     // ========== AI PPT 1-040-012-000 ==========
     ErrorCode PPT_NOT_EXISTS = new ErrorCode(1_040_012_000, "PPT 不存在");

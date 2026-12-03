@@ -217,17 +217,6 @@
             <!-- Tika：负责内容的解析 -->
             <groupId>cn.iocoder.spring-ai</groupId>
             <artifactId>spring-ai-tika-document-reader</artifactId>
-            <!-- TODO 芋艿：boot 项目里，不引入 cloud 依赖！！！另外，这样也是为了解决启动报错的问题！ -->
-            <exclusions>
-                <exclusion>
-                    <artifactId>spring-cloud-function-context</artifactId>
-                    <groupId>org.springframework.cloud</groupId>
-                </exclusion>
-                <exclusion>
-                    <artifactId>spring-cloud-function-core</artifactId>
-                    <groupId>org.springframework.cloud</groupId>
-                </exclusion>
-            </exclusions>
         </dependency>
         <dependency>
             <!-- PDFBox：AI PPT 导出 PDF；POI（导出 PPTX）由 yudao-spring-boot-starter-excel 引入 -->
@@ -270,7 +259,7 @@
             </exclusions>
         </dependency>
         <dependency>
-            <!-- 沙箱：Docker 附着模式执行 Shell（DockerCliExecBackend），只依赖本机 docker CLI；版本由 agent-utils BOM 管理 -->
+            <!-- 沙箱：Docker 附着模式执行 Shell（DockerCliExecBackend），只依赖本机 docker CLI -->
             <groupId>cn.iocoder.spring-ai</groupId>
             <artifactId>yudao-spring-ai-agent-utils-docker-cli</artifactId>
         </dependency>
@@ -279,6 +268,11 @@
         <dependency>
             <groupId>cn.iocoder.langgraph4j</groupId>
             <artifactId>langgraph4j-core</artifactId>
+        </dependency>
+        <!-- Rhino：AI 工作流「JS 代码」节点，解释模式 + 拒绝全部 Java 类 -->
+        <dependency>
+            <groupId>org.mozilla</groupId>
+            <artifactId>rhino</artifactId>
         </dependency>
     </dependencies>
 

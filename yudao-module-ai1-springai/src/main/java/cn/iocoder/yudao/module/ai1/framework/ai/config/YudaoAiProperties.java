@@ -178,9 +178,48 @@ public class YudaoAiProperties {
         @NotNull(message = "工作流运行最长时长不能为空")
         private Duration runTimeout = Duration.ZERO;
 
+        /**
+         * JS 代码节点的执行限制
+         */
+        @Valid
+        private Code code = new Code();
+
         @AssertTrue(message = "工作流运行最长时长不能为负数，0 表示不限")
         public boolean isRunTimeoutValid() {
             return runTimeout == null || !runTimeout.isNegative();
+        }
+
+        /**
+         * JS 代码节点（Rhino）的执行限制。对照：Dify 的 CODE_MAX_STRING_LENGTH、CODE_MAX_DEPTH 等代码执行限制
+         */
+        @Data
+        public static class Code {
+
+            /**
+             * 默认超时秒数：节点未配置 timeoutSeconds 时使用；节点可配置的上限仍为 5 秒
+             */
+            @NotNull(message = "JS 代码节点默认超时秒数不能为空")
+            @Min(value = 1, message = "JS 代码节点默认超时秒数不能小于 1")
+            private Integer timeoutSeconds = 5;
+            /**
+             * 单次执行的解释器指令上限（含正则回溯）
+             */
+            @NotNull(message = "JS 代码节点指令上限不能为空")
+            @Min(value = 1, message = "JS 代码节点指令上限不能小于 1")
+            private Long maxInstructions = 50_000_000L;
+            /**
+             * 解释器最大栈深（递归深度）
+             */
+            @NotNull(message = "JS 代码节点最大栈深不能为空")
+            @Min(value = 1, message = "JS 代码节点最大栈深不能小于 1")
+            private Integer maxStackDepth = 64;
+            /**
+             * main 返回值序列化为 JSON 后的最大字符数
+             */
+            @NotNull(message = "JS 代码节点返回值最大长度不能为空")
+            @Min(value = 1, message = "JS 代码节点返回值最大长度不能小于 1")
+            private Integer maxResultLength = 65536;
+
         }
 
     }

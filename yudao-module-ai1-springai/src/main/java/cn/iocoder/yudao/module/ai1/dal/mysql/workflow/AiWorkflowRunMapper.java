@@ -5,6 +5,7 @@ import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.module.ai1.controller.admin.workflow.vo.run.AiWorkflowRunPageReqVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.workflow.AiWorkflowRunDO;
+import cn.iocoder.yudao.module.ai1.enums.workflow.AiWorkflowRunStatusEnum;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
@@ -43,6 +44,21 @@ public interface AiWorkflowRunMapper extends BaseMapperX<AiWorkflowRunDO> {
                 .eq(AiWorkflowRunDO::getId, id).eq(AiWorkflowRunDO::getStatus, whereStatus));
     }
 
+    default int updateByIdAndStatusAndClearCheckpoint(Long id, Integer whereStatus, AiWorkflowRunDO updateObj) {
+        return update(updateObj, new LambdaUpdateWrapper<AiWorkflowRunDO>()
+                .set(AiWorkflowRunDO::getCheckpoint, null)
+                .eq(AiWorkflowRunDO::getId, id).eq(AiWorkflowRunDO::getStatus, whereStatus));
+    }
+
+    /**
+     * 获得指定状态的运行列表：只查询编号、状态、开始时间、租户编号，用于启动时清理等待确认超时的运行
+     */
+    default List<AiWorkflowRunDO> selectListByStatus(Integer status) {
+        return selectList(new LambdaQueryWrapperX<AiWorkflowRunDO>()
+                .select(AiWorkflowRunDO::getId, AiWorkflowRunDO::getStatus, AiWorkflowRunDO::getStartTime, AiWorkflowRunDO::getTenantId)
+                .eq(AiWorkflowRunDO::getStatus, status));
+    }
+
     /**
      * 获得状态：只查询编号、状态，不读取其它字段
      *
@@ -57,15 +73,19 @@ public interface AiWorkflowRunMapper extends BaseMapperX<AiWorkflowRunDO> {
 
     /**
      * 更新检查点，checkpoint 为空时清空
+     *
+     * 写入（非空）只在运行中时生效：停止、超时、清理先到时不再留下检查点；清空不限状态
      */
     default void updateCheckpointById(Long id, String checkpoint) {
         update(null, new LambdaUpdateWrapper<AiWorkflowRunDO>()
                 .set(AiWorkflowRunDO::getCheckpoint, checkpoint)
-                .eq(AiWorkflowRunDO::getId, id));
+                .eq(AiWorkflowRunDO::getId, id)
+                .eq(checkpoint != null, AiWorkflowRunDO::getStatus, AiWorkflowRunStatusEnum.RUNNING.getStatus()));
     }
 
     /**
-     * 获得指定状态、开始时间早于 startTime 的运行，用于清理残留运行
+     * 获得指定状态、开始时间与更新时间都早于 startTime 的运行，用于清理残留运行；
+     * 更新时间用于排除提交确认后恢复执行的运行（恢复时更新，开始时间仍是最初的）
      *
      * 只查询编号、状态、开始时间、租户编号：不查询图、入参、输出、检查点等大字段，返回的 DO 只能用于按编号更新
      */
@@ -73,7 +93,8 @@ public interface AiWorkflowRunMapper extends BaseMapperX<AiWorkflowRunDO> {
         return selectList(new LambdaQueryWrapperX<AiWorkflowRunDO>()
                 .select(AiWorkflowRunDO::getId, AiWorkflowRunDO::getStatus, AiWorkflowRunDO::getStartTime, AiWorkflowRunDO::getTenantId)
                 .eq(AiWorkflowRunDO::getStatus, status)
-                .lt(AiWorkflowRunDO::getStartTime, startTime));
+                .lt(AiWorkflowRunDO::getStartTime, startTime)
+                .lt(AiWorkflowRunDO::getUpdateTime, startTime));
     }
 
 }

@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.service.workflow.graph;
 
+import com.alibaba.fastjson2.JSONObject;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -203,7 +204,8 @@ public class AiWorkflowRunGraphValidatorTest {
 
     @Test
     public void testValidate_unsupportedType() {
-        String graph = graph(List.of(START, node("x", "http", "{}"), node("end", "end", "{\"outputs\":[]}")), List.of());
+        // loop 已在第 5 阶段支持，改用不存在的类型
+        String graph = graph(List.of(START, node("x", "video", "{}"), node("end", "end", "{\"outputs\":[]}")), List.of());
         AiWorkflowRunGraphValidator.Result result = AiWorkflowRunGraphValidator.validate(graph);
         assertNull(result.getGraph());
         assertEquals("type", result.getErrors().get(0).getField());
@@ -254,6 +256,104 @@ public class AiWorkflowRunGraphValidatorTest {
         // 整串只是一个引用时保留原始类型
         assertEquals(18, AiWorkflowGraphParser.evaluate("{{start.age}}", outputs));
         assertEquals("上海", AiWorkflowGraphParser.evaluate("{{start.profile.city}}", outputs));
+    }
+
+    // ========== HTTP 请求、JS 代码、Agent ==========
+
+    @Test
+    public void testValidate_scriptAndAgentNodes() {
+        // 开始 → HTTP → JS 代码 → Agent → 结束：引用 HTTP 响应体的下级字段、JS 代码的任意输出字段
+        String http = node("http_1", "http", JSONObject.toJSONString(Map.of("method", "POST",
+                "url", "https://api.example.com/v1/{{start.question}}",
+                "params", List.of(Map.of("name", "q", "value", "{{start.question}}")),
+                "headers", List.of(Map.of("name", "X-Trace", "value", "1")),
+                "bodyType", "json", "body", "{\"q\": {{start.question}}, \"n\": 1}", "timeoutSeconds", 30)));
+        String code = node("code_1", "code", JSONObject.toJSONString(Map.of(
+                "inputs", List.of(Map.of("name", "data", "value", "{{http_1.body.items}}")),
+                "code", "function main(input) { return { size: input.data.length } }", "timeoutSeconds", 5)));
+        String agent = node("agent_1", "agent", JSONObject.toJSONString(Map.of("agentId", 10,
+                "prompt", "共 {{code_1.size}} 条，状态 {{http_1.statusCode}}")));
+        String end = node("end", "end", "{\"outputs\":[{\"name\":\"text\",\"value\":\"{{agent_1.text}}\"}]}");
+        AiWorkflowRunGraphValidator.Result result = AiWorkflowRunGraphValidator.validate(graph(List.of(START, http, code, agent, end),
+                List.of(edge("e1", "start", "http_1", null), edge("e2", "http_1", "code_1", null),
+                        edge("e3", "code_1", "agent_1", null), edge("e4", "agent_1", "end", null))));
+        assertEquals(List.of(), result.getErrors());
+
+        // 并行分支内可以放 HTTP、JS 代码、Agent
+        String join = tpl("join", "{{http_1.body}}{{code_1.size}}");
+        String end2 = node("end", "end", "{\"outputs\":[{\"name\":\"text\",\"value\":\"{{join.output}}\"}]}");
+        String code2 = node("code_1", "code", "{\"code\":\"function main(input) { return { size: 1 } }\"}");
+        String http2 = node("http_1", "http", "{\"method\":\"GET\",\"url\":\"https://api.example.com\",\"maxRetries\":2}");
+        result = AiWorkflowRunGraphValidator.validate(graph(List.of(START, http2, code2, join, end2),
+                List.of(edge("e1", "start", "http_1", null), edge("e2", "start", "code_1", null),
+                        edge("e3", "http_1", "join", null), edge("e4", "code_1", "join", null), edge("e5", "join", "end", null))));
+        assertEquals(List.of(), result.getErrors());
+    }
+
+    @Test
+    public void testValidate_httpCredentialHeadersAllowed() {
+        // Authorization、X-Api-Key 等凭据类请求头可以配置，值可以引用变量
+        String http = node("http_1", "http", "{\"method\":\"GET\",\"url\":\"https://api.example.com\","
+                + "\"headers\":[{\"name\":\"Authorization\",\"value\":\"Bearer x\"},{\"name\":\"X-Api-Key\",\"value\":\"{{start.question}}\"}]}");
+        String end = node("end", "end", "{\"outputs\":[{\"name\":\"text\",\"value\":\"{{http_1.body}}\"}]}");
+        AiWorkflowRunGraphValidator.Result result = AiWorkflowRunGraphValidator.validate(graph(List.of(START, http, end),
+                List.of(edge("e1", "start", "http_1", null), edge("e2", "http_1", "end", null))));
+        assertEquals(List.of(), result.getErrors());
+    }
+
+    @Test
+    public void testValidate_httpConfigErrors() {
+        // 连接控制类请求头由 HTTP 客户端管理
+        assertNodeError("http", "{\"method\":\"GET\",\"url\":\"https://a.com\",\"headers\":[{\"name\":\"Host\",\"value\":\"b.com\"}]}", "不允许配置");
+        assertNodeError("http", "{\"method\":\"GET\",\"url\":\"https://a.com\",\"headers\":[{\"name\":\"Content-Length\",\"value\":\"1\"}]}", "不允许配置");
+        // Hutool 不能可靠发送 PATCH
+        assertNodeError("http", "{\"method\":\"PATCH\",\"url\":\"https://a.com\"}", "请求方法只能是");
+        assertNodeError("http", "{\"method\":\"GET\",\"url\":\"{{start.question}}/x\"}", "必须以 http:// 或 https:// 开头");
+        assertNodeError("http", "{\"method\":\"GET\",\"url\":\"https://{{start.question}}/x\"}", "协议与主机不能使用引用");
+        assertNodeError("http", "{\"method\":\"GET\",\"url\":\"https://api.{{start.question}}.com\"}", "协议与主机不能使用引用");
+        assertNodeError("http", "{\"method\":\"GET\",\"url\":\"https://u:p@a.com/\"}", "用户名密码");
+        assertNodeError("http", "{\"method\":\"GET\",\"url\":\"ftp://a.com/\"}", "必须以 http:// 或 https:// 开头");
+        assertNodeError("http", "{\"method\":\"TRACE\",\"url\":\"https://a.com\"}", "请求方法只能是");
+        assertNodeError("http", "{\"method\":\"GET\",\"url\":\"https://a.com\",\"bodyType\":\"text\",\"body\":\"x\"}", "GET 请求不能带请求体");
+        assertNodeError("http", "{\"method\":\"POST\",\"url\":\"https://a.com\",\"maxRetries\":1}", "重试只支持 GET");
+        assertNodeError("http", "{\"method\":\"POST\",\"url\":\"https://a.com\",\"bodyType\":\"json\",\"body\":\"{\\\"q\\\": {{start.question}}\"}", "JSON 请求体格式不正确");
+        assertNodeError("http", "{\"method\":\"GET\",\"url\":\"https://a.com\",\"timeoutSeconds\":31}", "超时秒数必须在 1 ~ 30 之间");
+        // 引用 HTTP 不输出的字段（响应头）
+        String http = node("http_1", "http", "{\"method\":\"GET\",\"url\":\"https://a.com\"}");
+        String end = node("end", "end", "{\"outputs\":[{\"name\":\"text\",\"value\":\"{{http_1.headers}}\"}]}");
+        List<AiWorkflowGraphError> errors = AiWorkflowRunGraphValidator.validate(graph(List.of(START, http, end),
+                List.of(edge("e1", "start", "http_1", null), edge("e2", "http_1", "end", null)))).getErrors();
+        assertEquals(1, errors.size());
+        assertTrue(errors.get(0).getMessage().contains("字段不存在"), errors.get(0).getMessage());
+    }
+
+    @Test
+    public void testValidate_codeAndAgentConfigErrors() {
+        assertNodeError("code", "{\"code\":\"var a = 1\"}", "必须定义 function main(input)");
+        assertNodeError("code", "{\"code\":\"function main(input) { return {} }\",\"inputs\":[{\"name\":\"1a\",\"value\":\"\"}]}", "只能包含字母");
+        assertNodeError("code", "{\"code\":\"function main(input) { return {} }\",\"timeoutSeconds\":6}", "超时秒数必须在 1 ~ 5 之间");
+        assertNodeError("agent", "{\"prompt\":\"hi\"}", "Agent不能为空");
+        assertNodeError("agent", "{\"agentId\":1,\"prompt\":\" \"}", "输入提示不能为空");
+        assertNodeError("agent", "{\"agentId\":1,\"prompt\":\"{{start.none}}{{x.y}}\"}", "指向的节点不存在");
+    }
+
+    @Test
+    public void testRenderJson() {
+        // JSON 模板：引用按 JSON 值替换
+        assertEquals("{\"q\": \"a\\\"b\", \"n\": null}", AiWorkflowGraphParser.renderJson("{\"q\": {{start.q}}, \"n\": {{start.none}}}",
+                Map.of("start", Map.of("q", "a\"b"))));
+    }
+
+    /**
+     * 断言 开始 → 节点 → 结束 的图中，该节点有包含 messagePart 的配置错误
+     */
+    private static void assertNodeError(String type, String config, String messagePart) {
+        String target = node("n_1", type, config);
+        String end = node("end", "end", "{\"outputs\":[{\"name\":\"text\",\"value\":\"x\"}]}");
+        List<AiWorkflowGraphError> errors = AiWorkflowRunGraphValidator.validate(graph(List.of(START, target, end),
+                List.of(edge("e1", "start", "n_1", null), edge("e2", "n_1", "end", null)))).getErrors();
+        assertTrue(errors.stream().anyMatch(error -> "n_1".equals(error.getNodeId()) && error.getMessage().contains(messagePart)),
+                config + " → " + errors);
     }
 
     // ========== 构造图 ==========

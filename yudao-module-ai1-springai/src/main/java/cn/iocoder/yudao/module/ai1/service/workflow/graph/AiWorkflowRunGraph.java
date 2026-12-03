@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.ai1.service.workflow.graph;
 
 import com.alibaba.fastjson2.JSONObject;
+import lombok.AllArgsConstructor;
 import lombok.Value;
 
 import java.util.HashMap;
@@ -19,6 +20,14 @@ public class AiWorkflowRunGraph {
      * 状态中保存调用参数的 key，节点编号不能与之相同
      */
     public static final String STATE_PARAMS_KEY = "__params__";
+    /**
+     * 状态中保存循环进度的 key 前缀，完整 key 为 __loop__:循环节点编号；节点编号不能以 __ 开头，不会冲突
+     */
+    public static final String STATE_LOOP_KEY_PREFIX = "__loop__:";
+    /**
+     * 状态中保存人工确认提交内容的 key：恢复执行时写入，确认节点读取
+     */
+    public static final String STATE_CONFIRM_KEY = "__confirm__";
 
     /**
      * 条件分支的默认出口
@@ -53,6 +62,10 @@ public class AiWorkflowRunGraph {
      * 并行分叉，key 为分叉节点编号
      */
     Map<String, Fork> forkMap;
+    /**
+     * 循环，key 为循环节点编号；循环体内的节点也在 {@link #nodeMap}、{@link #outgoingMap} 中
+     */
+    Map<String, Loop> loopMap;
 
     /**
      * 根据条件分支的输出，得到条件边的出口：case:分支编号 或 default
@@ -66,6 +79,14 @@ public class AiWorkflowRunGraph {
             return CONDITION_HANDLE_DEFAULT;
         }
         return CONDITION_HANDLE_CASE_PREFIX + branch;
+    }
+
+    /**
+     * @param loopNodeId 循环节点编号
+     * @return 状态中保存该循环进度的 key
+     */
+    public static String getLoopStateKey(String loopNodeId) {
+        return STATE_LOOP_KEY_PREFIX + loopNodeId;
     }
 
     /**
@@ -100,9 +121,45 @@ public class AiWorkflowRunGraph {
     }
 
     /**
+     * 循环：循环节点是容器，循环体内的节点在容器内（{@link Node#getParentId()} 为循环节点编号），只能在体内连线
+     *
+     * 编译为 LangGraph4j 的原生回边：循环节点 → 入口节点 → … → 出口节点 → 循环节点，循环节点按轮次决定进入循环体或离开
+     */
+    @Value
+    public static class Loop {
+
+        /**
+         * 循环节点编号
+         */
+        String loopNodeId;
+        /**
+         * 循环体内的节点编号，按拓扑顺序
+         */
+        List<String> bodyNodeIds;
+        /**
+         * 循环体的入口节点编号：体内唯一没有入边的节点
+         */
+        String entryNodeId;
+        /**
+         * 循环体的出口节点编号：体内没有出边的节点，执行完回到循环节点
+         */
+        List<String> exitNodeIds;
+        /**
+         * 循环结束后的下一个节点编号
+         */
+        String nextNodeId;
+        /**
+         * 最大轮数
+         */
+        int maxIterations;
+
+    }
+
+    /**
      * 节点
      */
     @Value
+    @AllArgsConstructor
     public static class Node {
 
         /**
@@ -121,6 +178,14 @@ public class AiWorkflowRunGraph {
          * 节点配置，即 data.config；缺省时为空对象。字段见 {@link AiWorkflowGraphParser} 的 CONFIG_ 常量
          */
         JSONObject config;
+        /**
+         * 所在循环节点的编号，即 Vue Flow 的 parentNode；不在循环体内时为空
+         */
+        String parentId;
+
+        public Node(String id, String type, String name, JSONObject config) {
+            this(id, type, name, config, null);
+        }
 
     }
 

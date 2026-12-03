@@ -6,6 +6,7 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.ai1.controller.admin.workflow.vo.run.AiWorkflowNodeRunRespVO;
+import cn.iocoder.yudao.module.ai1.controller.admin.workflow.vo.run.AiWorkflowRunConfirmReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.workflow.vo.run.AiWorkflowRunCreateReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.workflow.vo.run.AiWorkflowRunDebugReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.workflow.vo.run.AiWorkflowRunPageReqVO;
@@ -61,11 +62,19 @@ public class AiWorkflowRunController {
     }
 
     @PostMapping("/stop")
-    @Operation(summary = "停止 AI 工作流运行")
+    @Operation(summary = "停止 AI 工作流运行", description = "运行中、等待确认的运行都可以停止")
     @Parameter(name = "id", description = "运行编号", required = true, example = "10086")
     @PreAuthorize("@ss.hasPermission('ai1:workflow:test')")
     public CommonResult<Boolean> stopWorkflowRun(@RequestParam("id") Long id) {
         workflowRunService.stopWorkflowRun(id);
+        return success(true);
+    }
+
+    @PostMapping("/confirm")
+    @Operation(summary = "提交 AI 工作流人工确认", description = "第一个有效提交生效并从挂起处继续执行，之后的提交提示已被处理")
+    @PreAuthorize("@ss.hasPermission('ai1:workflow:confirm')")
+    public CommonResult<Boolean> confirmWorkflowRun(@Valid @RequestBody AiWorkflowRunConfirmReqVO reqVO) {
+        workflowRunService.confirmWorkflowRun(reqVO, getLoginUserId());
         return success(true);
     }
 
@@ -92,10 +101,12 @@ public class AiWorkflowRunController {
     @Operation(summary = "获得 AI 工作流节点运行", description = "节点的输入、输出快照；节点名称、类型取自本次运行的图")
     @Parameter(name = "runId", description = "运行编号", required = true, example = "10086")
     @Parameter(name = "nodeKey", description = "节点编号", required = true, example = "llm_1")
+    @Parameter(name = "iterationIndex", description = "循环轮次，从 0 开始；循环外为 -1，缺省为 -1", example = "0")
     @PreAuthorize("@ss.hasPermission('ai1:workflow:query')")
     public CommonResult<AiWorkflowNodeRunRespVO> getWorkflowNodeRun(@RequestParam("runId") Long runId,
-                                                                   @RequestParam("nodeKey") String nodeKey) {
-        AiWorkflowNodeRunDO nodeRun = workflowRunService.getWorkflowNodeRun(runId, nodeKey);
+                                                                   @RequestParam("nodeKey") String nodeKey,
+                                                                   @RequestParam(value = "iterationIndex", required = false) Integer iterationIndex) {
+        AiWorkflowNodeRunDO nodeRun = workflowRunService.getWorkflowNodeRun(runId, nodeKey, iterationIndex);
         AiWorkflowNodeRunRespVO respVO = BeanUtils.toBean(nodeRun, AiWorkflowNodeRunRespVO.class);
         // 节点名称、类型：从本次运行的图中取
         AiWorkflowRunGraph.Node node = AiWorkflowGraphParser.findNode(

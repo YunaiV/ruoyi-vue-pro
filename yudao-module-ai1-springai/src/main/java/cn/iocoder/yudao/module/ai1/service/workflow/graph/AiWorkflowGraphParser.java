@@ -13,6 +13,7 @@ import lombok.Value;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -51,6 +52,10 @@ public class AiWorkflowGraphParser {
      * 空图草稿允许出现的字段
      */
     private static final Set<String> GRAPH_DRAFT_KEYS = Set.of(NODES_KEY, EDGES_KEY);
+    /**
+     * 图 JSON 中节点所在的容器（循环）：Vue Flow 1.x 序列化为 parentNode
+     */
+    private static final String PARENT_NODE_KEY = "parentNode";
 
     /**
      * 节点编号的保留前缀：LangGraph4j 拒绝以此开头的节点编号
@@ -181,6 +186,110 @@ public class AiWorkflowGraphParser {
      * 条件分支：条件的右值，可以包含引用；只比较左值的比较方式不需要
      */
     public static final String CONFIG_CONDITION_RIGHT = "right";
+    /**
+     * HTTP 请求：请求方法，见 {@link #HTTP_METHODS}
+     */
+    public static final String CONFIG_METHOD = "method";
+    /**
+     * HTTP 请求：地址，可以包含引用
+     */
+    public static final String CONFIG_URL = "url";
+    /**
+     * HTTP 请求：查询参数列表，元素为 {name, value}，值可以包含引用
+     */
+    public static final String CONFIG_PARAMS = "params";
+    /**
+     * HTTP 请求：请求头列表，元素为 {name, value}，值可以包含引用
+     */
+    public static final String CONFIG_HEADERS = "headers";
+    /**
+     * HTTP 请求：请求体类型，见 {@link #HTTP_BODY_TYPE_NONE} 等，缺省为 none
+     */
+    public static final String CONFIG_BODY_TYPE = "bodyType";
+    /**
+     * HTTP 请求：请求体文本；json 类型时引用按 JSON 值替换（见 {@link #renderJson}），text 类型时按文本替换
+     */
+    public static final String CONFIG_BODY = "body";
+    /**
+     * HTTP 请求：表单列表，元素为 {name, value}，bodyType 为 form 时使用
+     */
+    public static final String CONFIG_FORM = "form";
+    /**
+     * JS 代码：脚本，须定义 function main(input)
+     */
+    public static final String CONFIG_CODE = "code";
+    /**
+     * JS 代码：输入变量列表，元素为 {name, value}，值可以包含引用（整串只是一个引用时保留原始类型）
+     */
+    public static final String CONFIG_INPUTS = "inputs";
+    /**
+     * Agent：Agent 编号
+     */
+    public static final String CONFIG_AGENT_ID = "agentId";
+    /**
+     * Agent：本次输入的提示，可以包含引用
+     */
+    public static final String CONFIG_PROMPT = "prompt";
+    /**
+     * 联网搜索：返回结果条数；循环：COUNT 模式的次数
+     */
+    public static final String CONFIG_COUNT = "count";
+    /**
+     * 联网搜索：是否返回文本摘要
+     */
+    public static final String CONFIG_SUMMARY = "summary";
+    /**
+     * 循环：模式，{@link #LOOP_MODE_ARRAY} 或 {@link #LOOP_MODE_COUNT}；生图：MJ 的生成方式
+     */
+    public static final String CONFIG_MODE = "mode";
+    /**
+     * 循环：ARRAY 模式遍历的数组，通常是一个引用，取到数组或 JSON 数组文本
+     */
+    public static final String CONFIG_ITEMS = "items";
+    /**
+     * 循环：最大轮数，超过时运行失败
+     */
+    public static final String CONFIG_MAX_ITERATIONS = "maxIterations";
+    /**
+     * 人工确认：提示内容，可以包含引用
+     */
+    public static final String CONFIG_MESSAGE = "message";
+    /**
+     * 人工确认：表单字段列表，元素为 {name, label, type, required, options}
+     */
+    public static final String CONFIG_FIELDS = "fields";
+    /**
+     * 人工确认：表单字段的显示名称
+     */
+    public static final String CONFIG_LABEL = "label";
+    /**
+     * 人工确认：表单字段的类型，见 {@link #CONFIRM_FIELD_TYPES}
+     */
+    public static final String CONFIG_TYPE = "type";
+    /**
+     * 人工确认：单选字段的选项，元素为文本
+     */
+    public static final String CONFIG_OPTIONS = "options";
+    /**
+     * 人工确认：等待确认的超时小时数
+     */
+    public static final String CONFIG_TIMEOUT_HOURS = "timeoutHours";
+    /**
+     * 生图：不希望出现的内容，可以包含引用
+     */
+    public static final String CONFIG_NEGATIVE_PROMPT = "negativePrompt";
+    /**
+     * 生图：参考图地址列表，元素为文本，可以包含引用（取到数组时展开）
+     */
+    public static final String CONFIG_REFERENCE_IMAGE_URLS = "referenceImageUrls";
+    /**
+     * 生图：MJ 一致性的角色参考图地址，可以包含引用
+     */
+    public static final String CONFIG_CREF_URL = "crefUrl";
+    /**
+     * 生图：MJ 一致性的风格参考图地址，可以包含引用
+     */
+    public static final String CONFIG_SREF_URL = "srefUrl";
 
     /**
      * 条件分支的逻辑：全部条件成立
@@ -191,6 +300,46 @@ public class AiWorkflowGraphParser {
      */
     public static final String CONDITION_LOGIC_OR = "OR";
 
+    /**
+     * 循环模式：遍历数组
+     */
+    public static final String LOOP_MODE_ARRAY = "ARRAY";
+    /**
+     * 循环模式：固定次数
+     */
+    public static final String LOOP_MODE_COUNT = "COUNT";
+    /**
+     * 人工确认的表单字段类型：单行文本、多行文本、数字、布尔、单选
+     */
+    public static final List<String> CONFIRM_FIELD_TYPES = Collections.unmodifiableList(
+            Arrays.asList("text", "textarea", "number", "boolean", "select"));
+
+    /**
+     * HTTP 请求支持的方法：不含 PATCH，Hutool（HttpURLConnection）在 JDK 17 下不能可靠发送 PATCH
+     */
+    public static final List<String> HTTP_METHODS = List.of("GET", "POST", "PUT", "DELETE");
+    /**
+     * HTTP 请求体类型：无
+     */
+    public static final String HTTP_BODY_TYPE_NONE = "none";
+    /**
+     * HTTP 请求体类型：JSON
+     */
+    public static final String HTTP_BODY_TYPE_JSON = "json";
+    /**
+     * HTTP 请求体类型：表单（application/x-www-form-urlencoded）
+     */
+    public static final String HTTP_BODY_TYPE_FORM = "form";
+    /**
+     * HTTP 请求体类型：纯文本
+     */
+    public static final String HTTP_BODY_TYPE_TEXT = "text";
+    /**
+     * HTTP 请求体类型
+     */
+    public static final List<String> HTTP_BODY_TYPES = List.of(HTTP_BODY_TYPE_NONE, HTTP_BODY_TYPE_JSON,
+            HTTP_BODY_TYPE_FORM, HTTP_BODY_TYPE_TEXT);
+
     // ========== 节点输出的字段 ==========
 
     /**
@@ -198,13 +347,25 @@ public class AiWorkflowGraphParser {
      */
     public static final String OUTPUT_TEMPLATE = "output";
     /**
-     * 大模型：回复；知识检索：命中分段以空行拼接
+     * 大模型、Agent：回复；知识检索：命中分段以空行拼接
      */
     public static final String OUTPUT_TEXT = "text";
     /**
-     * 大模型：Token 用量 {promptTokens, completionTokens, totalTokens}
+     * 大模型、Agent：Token 用量 {promptTokens, completionTokens, totalTokens}
      */
     public static final String OUTPUT_USAGE = "usage";
+    /**
+     * HTTP 请求：响应状态码；非 2xx 也作为正常输出，便于条件分支处理
+     */
+    public static final String OUTPUT_STATUS_CODE = "statusCode";
+    /**
+     * HTTP 请求：响应的 Content-Type；不输出其它响应头
+     */
+    public static final String OUTPUT_CONTENT_TYPE = "contentType";
+    /**
+     * HTTP 请求：响应体；JSON 类型时为解析后的对象或数组，否则为文本
+     */
+    public static final String OUTPUT_BODY = "body";
     /**
      * 知识检索：命中分段 [{chunkId, documentId, documentName, content, score}]
      */
@@ -213,6 +374,54 @@ public class AiWorkflowGraphParser {
      * 知识检索：是否降级
      */
     public static final String OUTPUT_DEGRADED = "degraded";
+    /**
+     * 联网搜索：匹配的总数
+     */
+    public static final String OUTPUT_TOTAL = "total";
+    /**
+     * 联网搜索：结果 [{index, title, url, snippet, summary, siteName, icon}]
+     */
+    public static final String OUTPUT_RESULTS = "results";
+    /**
+     * 循环：循环体内可引用的当前元素（COUNT 模式为轮次）
+     */
+    public static final String OUTPUT_ITEM = "item";
+    /**
+     * 循环：循环体内可引用的当前轮次，从 0 开始
+     */
+    public static final String OUTPUT_INDEX = "index";
+    /**
+     * 循环：执行的轮数；循环之后可引用，另有 outputs 配置的各收集数组
+     */
+    public static final String OUTPUT_COUNT = "count";
+    /**
+     * 人工确认：确认人的用户编号；另有表单各字段的值
+     */
+    public static final String OUTPUT_CONFIRM_USER_ID = "confirmUserId";
+    /**
+     * 人工确认：确认时间（毫秒时间戳）
+     */
+    public static final String OUTPUT_CONFIRM_TIME = "confirmTime";
+    /**
+     * 生图：绘画记录编号，即 ai1_image.id
+     */
+    public static final String OUTPUT_IMAGE_ID = "imageId";
+    /**
+     * 生图：图片地址（MJ 为四宫格原图）
+     */
+    public static final String OUTPUT_URL = "url";
+    /**
+     * 生图：图片地址列表，目前只有 1 张
+     */
+    public static final String OUTPUT_URLS = "urls";
+    /**
+     * 生图：宽度
+     */
+    public static final String OUTPUT_WIDTH = "width";
+    /**
+     * 生图：高度
+     */
+    public static final String OUTPUT_HEIGHT = "height";
 
     /**
      * 解析后的画布
@@ -371,7 +580,19 @@ public class AiWorkflowGraphParser {
         JSONObject data = nodeObj.get("data") instanceof JSONObject dataObj ? dataObj : null;
         Object config = data != null ? data.get("config") : null;
         String name = data != null && data.get("name") instanceof String nameStr ? nameStr : null;
-        return new Node(id, nodeObj.getString("type"), name, config instanceof JSONObject configObj ? configObj : new JSONObject());
+        return new Node(id, nodeObj.getString("type"), name, config instanceof JSONObject ? (JSONObject) config : new JSONObject(),
+                getParentId(nodeObj));
+    }
+
+    /**
+     * 取节点所在的循环容器：Vue Flow 1.x 的子节点字段 parentNode
+     *
+     * @param nodeObj 图 JSON 中的节点
+     * @return 所在循环节点的编号；不在容器内时为 null
+     */
+    private static String getParentId(JSONObject nodeObj) {
+        Object parentId = nodeObj.get(PARENT_NODE_KEY);
+        return parentId instanceof String ? StrUtil.emptyToNull((String) parentId) : null;
     }
 
     /**
@@ -492,6 +713,29 @@ public class AiWorkflowGraphParser {
             // quoteReplacement：取到的值中的 $、\ 按原文替换
             Object value = resolve(parseReference(matcher), outputs);
             matcher.appendReplacement(result, Matcher.quoteReplacement(formatValue(value)));
+        }
+        matcher.appendTail(result);
+        return result.toString();
+    }
+
+    /**
+     * 渲染 JSON 模板：每个引用替换为取到的值的 JSON 表示（字符串带引号并转义，null 为 null），替换进来的内容不再解析
+     *
+     * 例如 {"q": {{start.query}}}，用户输入中的引号不会破坏 JSON 结构；结果是否为合法 JSON 由调用方解析判断
+     *
+     * @param text    JSON 模板，可为空
+     * @param outputs 节点输出，key 为节点编号
+     * @return 渲染结果；text 为空时返回空串
+     */
+    public static String renderJson(String text, Map<String, Object> outputs) {
+        if (text == null) {
+            return "";
+        }
+        Matcher matcher = REFERENCE_PATTERN.matcher(text);
+        StringBuilder result = new StringBuilder();
+        while (matcher.find()) {
+            Object value = outputs != null ? resolve(parseReference(matcher), outputs) : null;
+            matcher.appendReplacement(result, Matcher.quoteReplacement(JSON.toJSONString(value)));
         }
         matcher.appendTail(result);
         return result.toString();
