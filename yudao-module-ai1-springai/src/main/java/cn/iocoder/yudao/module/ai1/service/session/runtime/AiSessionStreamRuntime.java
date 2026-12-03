@@ -1,6 +1,5 @@
 package cn.iocoder.yudao.module.ai1.service.session.runtime;
 
-import cn.hutool.core.codec.Base64;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.io.file.FileNameUtil;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
@@ -14,7 +13,6 @@ import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.NumberUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
-import cn.hutool.http.HttpUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
@@ -23,7 +21,6 @@ import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionMessageDO;
 import cn.iocoder.yudao.module.ai1.dal.redis.RedisKeyConstants;
-import cn.iocoder.yudao.module.ai1.enums.model.AiModelInputModalityEnum;
 import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai1.enums.requestlog.AiRequestLogBizTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.requestlog.AiRequestLogStatusEnum;
@@ -82,12 +79,12 @@ import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.context.annotation.Lazy;
-import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.task.TaskRejectedException;
 import org.springframework.util.MimeTypeUtils;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
+import java.net.URI;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -102,7 +99,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SANDBOX_UNAVAILABLE;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SESSION_MESSAGE_COMPACTING;
-import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SESSION_MESSAGE_IMAGE_READ_FAIL;
 
 /**
  * AI 会话流运行时：会话流的「投递 / 续传入口 + 生成 worker + 结果流 + SSE 转发」一体
@@ -1366,8 +1362,8 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         // 续接时没有当前提问：原提问与带回答的 tool call 都在会话历史的末尾（最新一轮），由上下文视图还原
         SystemMessage systemMessage = new SystemMessage(systemPromptBuilder.toString());
         boolean historyOnly = continuation || modelOnly;
-        UserMessage userMessage = historyOnly ? null : buildUserMessage(content, attachmentUrls, model);
-        UserMessage attachmentMessage = historyOnly ? null : buildAttachmentUserMessage(attachmentUrls, model);
+        UserMessage userMessage = historyOnly ? null : buildUserMessage(content, attachmentUrls);
+        UserMessage attachmentMessage = historyOnly ? null : buildAttachmentUserMessage(attachmentUrls);
         // 4.2 上下文视图：最新摘要 + 覆盖边界之后的原文。主动压缩在首个对话请求之前，达到阈值才尝试；
         // 同一轮合计最多发起一次摘要调用，由运行上下文记录：没有真正发起调用的不算（没有进入压缩阶段、调用前的准备失败），之后仍可补救
         AiPlatformEnum platform = AiPlatformEnum.validatePlatform(model.getPlatform());
@@ -1382,8 +1378,8 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         if (continuation) {
             if (originalUserMessage != null && CollUtil.isNotEmpty(originalUserMessage.getAttachmentUrls())) {
                 userMessage = buildUserMessage(AiSessionUtils.getText(originalUserMessage.getParts()),
-                        originalUserMessage.getAttachmentUrls(), model);
-                attachmentMessage = buildAttachmentUserMessage(originalUserMessage.getAttachmentUrls(), model);
+                        originalUserMessage.getAttachmentUrls());
+                attachmentMessage = buildAttachmentUserMessage(originalUserMessage.getAttachmentUrls());
                 view.setHistoryMaxTokens(sessionCompactor.resolveHistoryMaxTokens(model, maxTokens,
                         getPromptOverheadChars(systemMessage, null, attachmentMessage, toolCallbacks) + noticeChars));
             }
@@ -1852,20 +1848,16 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     }
 
     /**
-     * 构建当前提问：模型支持图片输入时，图片附件作为 {@link Media} 与文本放在同一条消息；读取失败直接报错
+     * 构建当前提问：图片附件以 URL 作为 {@link Media} 与文本放在同一条消息，由供应商读取
      */
-    private UserMessage buildUserMessage(String content, List<String> attachmentUrls, AiModelDO model) {
+    private UserMessage buildUserMessage(String content, List<String> attachmentUrls) {
         List<Media> medias = new ArrayList<>();
         for (String url : CollUtil.emptyIfNull(attachmentUrls)) {
-            if (!isMediaImage(url, model)) {
-                continue;
-            }
-            try {
-                String mimeType = FileTypeUtils.getMineType(getAttachmentFileName(url));
-                medias.add(new Media(MimeTypeUtils.parseMimeType(mimeType), new ByteArrayResource(HttpUtil.downloadBytes(url))));
-            } catch (Exception e) {
-                log.error("[buildUserMessage][读取图片({}) 发生异常]", url, e);
-                throw ServiceExceptionUtil.exception(SESSION_MESSAGE_IMAGE_READ_FAIL, getAttachmentFileName(url));
+            if (isImageAttachment(url)) {
+                medias.add(Media.builder()
+                        .mimeType(MimeTypeUtils.parseMimeType(FileTypeUtils.getMineType(getAttachmentFileName(url))))
+                        .data(URI.create(url))
+                        .build());
             }
         }
         if (medias.isEmpty()) {
@@ -1875,27 +1867,26 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     }
 
     /**
-     * 构建附件消息：未作为 Media 传输的附件读取为文本，使用 Attachment 标签包裹；单个附件读取失败时跳过
+     * 构建附件消息：非图片附件读取为文本，使用 Attachment 标签包裹；单个附件读取失败时跳过。图片只走 {@link Media}，不转为文本
      */
-    private UserMessage buildAttachmentUserMessage(List<String> attachmentUrls, AiModelDO model) {
+    private UserMessage buildAttachmentUserMessage(List<String> attachmentUrls) {
         if (CollUtil.isEmpty(attachmentUrls)) {
             return null;
         }
         StringBuilder attachments = new StringBuilder();
         for (String url : attachmentUrls) {
-            if (isMediaImage(url, model)) {
+            if (isImageAttachment(url)) {
                 continue;
             }
             String name = getAttachmentFileName(url);
             try {
-                String content = FileTypeUtils.isImage(FileTypeUtils.getMineType(name))
-                        ? Base64.encode(HttpUtil.downloadBytes(url)) : AiDocumentUtils.readUrl(url);
+                String content = AiDocumentUtils.readUrl(url);
                 if (StrUtil.isNotEmpty(content)) {
                     attachments.append(attachments.isEmpty() ? "" : "\n\n")
                             .append("<Attachment name=\"").append(name).append("\">").append(content).append("</Attachment>");
                 }
             } catch (Exception e) {
-                log.error("[buildAttachmentUserMessage][读取附件({}) 发生异常]", url, e);
+                log.error("[buildAttachmentUserMessage][读取附件({}) 发生异常]", name, e);
             }
         }
         if (attachments.isEmpty()) {
@@ -1904,9 +1895,8 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         return new UserMessage(String.format(ATTACHMENT_USER_MESSAGE_TEMPLATE, attachments));
     }
 
-    private static boolean isMediaImage(String url, AiModelDO model) {
-        return FileTypeUtils.isImage(FileTypeUtils.getMineType(getAttachmentFileName(url)))
-                && AiModelInputModalityEnum.isSupported(model.getInputModalities(), AiModelInputModalityEnum.IMAGE);
+    private static boolean isImageAttachment(String url) {
+        return FileTypeUtils.isImage(FileTypeUtils.getMineType(getAttachmentFileName(url)));
     }
 
     /**

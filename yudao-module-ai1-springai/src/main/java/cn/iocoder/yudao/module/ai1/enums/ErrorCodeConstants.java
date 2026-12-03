@@ -115,10 +115,6 @@ public interface ErrorCodeConstants {
     ErrorCode KNOWLEDGE_KEYWORD_INDEX_REBUILDING = new ErrorCode(1_040_009_411, "全文索引正在重建，请稍后再试");
     ErrorCode KNOWLEDGE_DOCUMENT_IMAGE_NOT_EXISTS = new ErrorCode(1_040_009_420, "文档图片不存在!");
 
-    // ========== AI 工具 1-040-010-000 ==========
-    ErrorCode TOOL_NOT_EXISTS = new ErrorCode(1_040_010_000, "工具不存在");
-    ErrorCode TOOL_NAME_NOT_EXISTS = new ErrorCode(1_040_010_001, "工具({})找不到 Bean");
-
     // ========== AI 工作流 1-040-011-000 ==========
     ErrorCode WORKFLOW_NOT_EXISTS = new ErrorCode(1_040_011_000, "工作流不存在");
     ErrorCode WORKFLOW_CODE_EXISTS = new ErrorCode(1_040_011_001, "工作流标识已存在");

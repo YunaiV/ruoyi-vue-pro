@@ -1,8 +1,10 @@
 package cn.iocoder.yudao.module.ai1.service.session.runtime;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.StrUtil;
 import cn.hutool.http.HttpUtil;
 import cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil;
+import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
@@ -2270,7 +2272,8 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         // 续接、连续两轮提问：本轮原提问带图片与文档附件，两次提问都已回答
         mockGenerate(new AiAgentDO().setId(AGENT_ID).setName("客服").setProviderId(1L).setModelId(2L), "好的");
         when(modelService.validateChatModel(1L, 2L)).thenReturn(buildModel(2L, "gpt-4o").setInputModalities(List.of("text", "image")));
-        String imageUrl = "https://s3.example.com/ai/pic.png";
+        // 图片地址带 query：续接时原样作为图片 URL
+        String imageUrl = "https://cdn.example.com/ai/pic.png?v=2&size=large";
         String noteUrl = "https://s3.example.com/ai/note.txt";
         AiSessionMessageDO question = new AiSessionMessageDO().setId(MESSAGE_ID - 3).setSessionId(SESSION_ID)
                 .setRole(AiSessionMessageRoleEnum.USER.getRole()).setStatus(AiSessionMessageStatusEnum.SUCCESS.getStatus())
@@ -2284,11 +2287,12 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         fields.put("content", "");
         fields.put("continuation", "true");
 
-        try (MockedStatic<HttpUtil> httpUtil = mockStatic(HttpUtil.class);
+        try (MockedStatic<HttpUtil> httpUtil = mockStatic(HttpUtil.class, CALLS_REAL_METHODS);
              MockedStatic<AiDocumentUtils> documentUtils = mockStatic(AiDocumentUtils.class)) {
-            httpUtil.when(() -> HttpUtil.downloadBytes(imageUrl)).thenReturn(new byte[]{1, 2, 3});
             documentUtils.when(() -> AiDocumentUtils.readUrl(noteUrl)).thenReturn("附件正文内容");
             runtime.handleTask(RECORD_ID, fields);
+            // 图片不下载、不转 Base64
+            httpUtil.verify(() -> HttpUtil.downloadBytes(anyString()), never());
         }
 
         // 原提问在原位置恢复附件：图片随原提问，文档正文紧随其后，都在两对 tool call 与工具结果之前；原提问正文只出现一次
@@ -2299,12 +2303,41 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         UserMessage userMessage = assertInstanceOf(UserMessage.class, messages.get(1));
         assertEquals("看下附件选方案", userMessage.getText());
         assertEquals(1, userMessage.getMedia().size());
+        assertEquals(imageUrl, userMessage.getMedia().get(0).getData());
+        assertEquals("image/png", userMessage.getMedia().get(0).getMimeType().toString());
         assertTrue(messages.get(2).getText().contains("<Attachment name=\"note.txt\">附件正文内容</Attachment>"));
+        assertFalse(messages.get(2).getText().contains("pic.png"));
         assertEquals("call_1", assertInstanceOf(AssistantMessage.class, messages.get(3)).getToolCalls().get(0).id());
         assertEquals("call_1", assertInstanceOf(ToolResponseMessage.class, messages.get(4)).getResponses().get(0).id());
         assertEquals("call_2", assertInstanceOf(AssistantMessage.class, messages.get(5)).getToolCalls().get(0).id());
         assertEquals("call_2", assertInstanceOf(ToolResponseMessage.class, messages.get(6)).getResponses().get(0).id());
         assertEquals(1, messages.stream().filter(message -> "看下附件选方案".equals(message.getText())).count());
+    }
+
+    @Test
+    public void testHandleTask_imageAttachmentAsUrl() {
+        // 本轮提问带公开图片：地址与 query 原样作为图片 URL；不下载、不转 Base64，也不进附件文本
+        mockGenerate(new AiAgentDO().setId(AGENT_ID).setName("客服").setProviderId(1L).setModelId(2L), "好的");
+        when(modelService.validateChatModel(1L, 2L)).thenReturn(buildModel(2L, "gpt-4o").setInputModalities(List.of("text", "image")));
+        String imageUrl = "https://cdn.example.com/ai/%E5%9B%BE.jpg?w=800&token=a%2Fb";
+        Map<String, String> fields = buildTaskFields();
+        fields.put("content", "看图");
+        fields.put("attachmentUrls", JsonUtils.toJsonString(List.of(imageUrl)));
+
+        try (MockedStatic<HttpUtil> httpUtil = mockStatic(HttpUtil.class, CALLS_REAL_METHODS)) {
+            runtime.handleTask(RECORD_ID, fields);
+            httpUtil.verify(() -> HttpUtil.downloadBytes(anyString()), never());
+        }
+
+        ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel).stream(promptCaptor.capture());
+        List<Message> messages = promptCaptor.getValue().getInstructions();
+        UserMessage userMessage = assertInstanceOf(UserMessage.class, messages.get(messages.size() - 1));
+        assertEquals("看图", userMessage.getText());
+        assertEquals(1, userMessage.getMedia().size());
+        assertEquals(imageUrl, userMessage.getMedia().get(0).getData());
+        assertEquals("image/jpeg", userMessage.getMedia().get(0).getMimeType().toString());
+        assertTrue(messages.stream().noneMatch(message -> StrUtil.containsAny(message.getText(), "<Attachment", "base64")));
     }
 
     @Test
@@ -2446,13 +2479,12 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
     public void testBuildAttachmentUserMessage_readFromUrl() {
         String ok = "https://s3.example.com/ai/note.txt";
         String bad = "https://s3.example.com/ai/bad.txt";
-        AiModelDO model = new AiModelDO();
 
         UserMessage message;
         try (MockedStatic<AiDocumentUtils> documentUtils = mockStatic(AiDocumentUtils.class)) {
             documentUtils.when(() -> AiDocumentUtils.readUrl(ok)).thenReturn("附件正文内容");
             documentUtils.when(() -> AiDocumentUtils.readUrl(bad)).thenThrow(new IllegalStateException("读取失败"));
-            message = ReflectionTestUtils.invokeMethod(runtime, "buildAttachmentUserMessage", List.of(ok, bad), model);
+            message = ReflectionTestUtils.invokeMethod(runtime, "buildAttachmentUserMessage", List.of(ok, bad));
         }
 
         assertNotNull(message);

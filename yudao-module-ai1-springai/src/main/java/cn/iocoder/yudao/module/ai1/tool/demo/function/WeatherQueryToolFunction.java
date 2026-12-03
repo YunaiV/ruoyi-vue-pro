@@ -1,4 +1,4 @@
-package cn.iocoder.yudao.module.ai1.tool.function;
+package cn.iocoder.yudao.module.ai1.tool.demo.function;
 
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.RandomUtil;
@@ -9,20 +9,19 @@ import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
 import java.util.function.Function;
 
 import static cn.hutool.core.date.DatePattern.NORM_DATETIME_PATTERN;
 
-// TODO @AI：这块看看，是不是改成 demo？（等 doc 里一起改。先不着急）
 /**
- * 工具：查询指定城市的天气信息
+ * 工具示例：查询指定城市的天气信息
+ *
+ * 由 {@link WeatherToolConfiguration} 通过 FunctionToolCallback 注册为 weather_query 工具
  *
  * @author 芋道源码
  */
-@Component("weather_query")
 public class WeatherQueryToolFunction
         implements Function<WeatherQueryToolFunction.Request, WeatherQueryToolFunction.Response> {
 
