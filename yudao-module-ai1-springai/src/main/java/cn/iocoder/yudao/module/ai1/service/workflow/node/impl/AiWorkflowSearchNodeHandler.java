@@ -81,10 +81,9 @@ public class AiWorkflowSearchNodeHandler implements AiWorkflowNodeHandler {
             throw exception0(WORKFLOW_EXECUTE_FAIL.getCode(), "搜索内容渲染后为空");
         }
         // 2. 搜索
-        AiWebSearchRequest request = new AiWebSearchRequest();
-        request.setQuery(query);
-        request.setCount((Integer) inputs.get(CONFIG_COUNT));
-        request.setSummary((Boolean) inputs.get(CONFIG_SUMMARY));
+        AiWebSearchRequest request = new AiWebSearchRequest().setQuery(query)
+                .setCount((Integer) inputs.get(CONFIG_COUNT))
+                .setSummary((Boolean) inputs.get(CONFIG_SUMMARY));
         AiWebSearchResponse response = webSearchClient.search(request);
         // 3. 输出：结果按 1 开始编号，文本带 [n] 编号，便于大模型引用
         List<Map<String, Object>> results = new ArrayList<>();

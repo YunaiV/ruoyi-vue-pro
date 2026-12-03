@@ -290,6 +290,50 @@ public class AiWorkflowGraphParser {
      * 生图：MJ 一致性的风格参考图地址，可以包含引用
      */
     public static final String CONFIG_SREF_URL = "srefUrl";
+    /**
+     * 文字识别、语音识别：图片、音频文件地址，可以包含引用
+     */
+    public static final String CONFIG_FILE_URL = "fileUrl";
+    /**
+     * 语音合成：朗读文本，可以包含引用
+     */
+    public static final String CONFIG_INPUT_TEXT = "inputText";
+    /**
+     * 语音合成：音色
+     */
+    public static final String CONFIG_VOICE = "voice";
+    /**
+     * 语音合成：音频格式
+     */
+    public static final String CONFIG_FORMAT = "format";
+    /**
+     * 语音合成：语速倍数
+     */
+    public static final String CONFIG_SPEED = "speed";
+    /**
+     * 生成视频：输入文件，键为角色，值为地址列表，元素可以包含引用（取到数组时展开）
+     */
+    public static final String CONFIG_INPUT_URLS = "inputUrls";
+    /**
+     * 生成音乐：生成模式，1 灵感模式、2 自定义模式
+     */
+    public static final String CONFIG_GENERATE_MODE = "generateMode";
+    /**
+     * 生成音乐：歌词，可以包含引用
+     */
+    public static final String CONFIG_LYRIC = "lyric";
+    /**
+     * 生成音乐：音乐风格，可以包含引用
+     */
+    public static final String CONFIG_TAGS = "tags";
+    /**
+     * 生成音乐：歌曲名称，可以包含引用
+     */
+    public static final String CONFIG_TITLE = "title";
+    /**
+     * 生成音乐：是否纯音乐
+     */
+    public static final String CONFIG_MAKE_INSTRUMENTAL = "makeInstrumental";
 
     /**
      * 条件分支的逻辑：全部条件成立
@@ -428,11 +472,11 @@ public class AiWorkflowGraphParser {
      */
     public static final String OUTPUT_IMAGE_ID = "imageId";
     /**
-     * 生图：图片地址（MJ 为四宫格原图）
+     * 生图：图片地址（MJ 为四宫格原图）；语音合成：音频地址；生成视频：视频地址；生成音乐：第一首的音频地址
      */
     public static final String OUTPUT_URL = "url";
     /**
-     * 生图：图片地址列表，目前只有 1 张
+     * 生图：图片地址列表，目前只有 1 张；生成音乐：各首的音频地址
      */
     public static final String OUTPUT_URLS = "urls";
     /**
@@ -443,6 +487,50 @@ public class AiWorkflowGraphParser {
      * 生图：高度
      */
     public static final String OUTPUT_HEIGHT = "height";
+    /**
+     * 文字识别：识别记录编号，即 ai1_ocr.id
+     */
+    public static final String OUTPUT_OCR_ID = "ocrId";
+    /**
+     * 语音识别：识别记录编号，即 ai1_asr.id
+     */
+    public static final String OUTPUT_ASR_ID = "asrId";
+    /**
+     * 语音合成：语音记录编号，即 ai1_speech.id
+     */
+    public static final String OUTPUT_SPEECH_ID = "speechId";
+    /**
+     * 语音合成：音频格式
+     */
+    public static final String OUTPUT_FORMAT = "format";
+    /**
+     * 生成视频：视频记录编号，即 ai1_video.id
+     */
+    public static final String OUTPUT_VIDEO_ID = "videoId";
+    /**
+     * 生成视频：时长（秒）；生成音乐：第一首的时长（秒）
+     */
+    public static final String OUTPUT_DURATION = "duration";
+    /**
+     * 生成音乐：第一首的音乐记录编号，即 ai1_music.id
+     */
+    public static final String OUTPUT_MUSIC_ID = "musicId";
+    /**
+     * 生成音乐：生成成功的各首的音乐记录编号；中转一次返回多首，每首一条记录
+     */
+    public static final String OUTPUT_MUSIC_IDS = "musicIds";
+    /**
+     * 生成音乐：第一首的名称
+     */
+    public static final String OUTPUT_TITLE = "title";
+    /**
+     * 生成音乐：第一首的封面地址
+     */
+    public static final String OUTPUT_COVER_URL = "coverUrl";
+    /**
+     * 思维导图：思维导图记录编号，即 ai1_mind_map.id
+     */
+    public static final String OUTPUT_MIND_MAP_ID = "mindMapId";
 
     /**
      * 解析后的画布

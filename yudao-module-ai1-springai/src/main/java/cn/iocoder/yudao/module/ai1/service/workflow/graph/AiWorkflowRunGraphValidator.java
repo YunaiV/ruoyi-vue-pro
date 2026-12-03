@@ -2,6 +2,8 @@ package cn.iocoder.yudao.module.ai1.service.workflow.graph;
 
 import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.module.ai1.enums.creation.video.AiVideoInputRoleEnum;
+import cn.iocoder.yudao.module.ai1.enums.creation.video.AiVideoModeEnum;
 import cn.iocoder.yudao.module.ai1.enums.knowledge.AiKnowledgeRetrievalModeEnum;
 import cn.iocoder.yudao.module.ai1.enums.workflow.AiWorkflowConditionOperatorEnum;
 import cn.iocoder.yudao.module.ai1.enums.workflow.AiWorkflowNodeTypeEnum;
@@ -42,7 +44,7 @@ import static cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraph
  * 两种校验，每次只解析一次图：
  * 1. 结构校验 {@link #validateStructure(String)}：保存工作流定义时使用，允许保存空图草稿、缺少开始/结束节点、未连线、配置未填完的图
  * 2. 完整校验 {@link #validate(String)}：校验接口与运行前使用。支持的节点：开始、结束、内容模板、大模型、知识检索、条件分支、
- *    HTTP 请求、JS 代码、Agent、联网搜索、循环、人工确认、生图。
+ *    HTTP 请求、JS 代码、Agent、联网搜索、循环、人工确认、生图、文字识别、语音识别、语音合成、生成视频、生成音乐、思维导图。
  *    分三步，前一步有错误时不再继续：
  *    2.1 结构：必须是 JSON 对象；节点编号合法且唯一、类型受支持、data.config 为对象；边为对象且两端节点存在
  *    2.2 拓扑：开始、结束节点各一个；开始节点没有入边，结束节点没有出边；无环；没有重复连线；所有节点从开始节点可达，并且能到达结束节点；
@@ -75,6 +77,13 @@ public class AiWorkflowRunGraphValidator {
             .put(AiWorkflowNodeTypeEnum.AGENT.getType(), asSet(OUTPUT_TEXT, OUTPUT_USAGE))
             .put(AiWorkflowNodeTypeEnum.SEARCH.getType(), asSet(OUTPUT_TOTAL, OUTPUT_RESULTS, OUTPUT_TEXT))
             .put(AiWorkflowNodeTypeEnum.IMAGE.getType(), asSet(OUTPUT_IMAGE_ID, OUTPUT_URL, OUTPUT_URLS, OUTPUT_WIDTH, OUTPUT_HEIGHT))
+            .put(AiWorkflowNodeTypeEnum.OCR.getType(), asSet(OUTPUT_OCR_ID, OUTPUT_TEXT))
+            .put(AiWorkflowNodeTypeEnum.ASR.getType(), asSet(OUTPUT_ASR_ID, OUTPUT_TEXT))
+            .put(AiWorkflowNodeTypeEnum.SPEECH.getType(), asSet(OUTPUT_SPEECH_ID, OUTPUT_URL, OUTPUT_FORMAT))
+            .put(AiWorkflowNodeTypeEnum.VIDEO.getType(), asSet(OUTPUT_VIDEO_ID, OUTPUT_URL, OUTPUT_DURATION))
+            .put(AiWorkflowNodeTypeEnum.MUSIC.getType(), asSet(OUTPUT_MUSIC_ID, OUTPUT_MUSIC_IDS, OUTPUT_URL, OUTPUT_URLS,
+                    OUTPUT_TITLE, OUTPUT_COVER_URL, OUTPUT_DURATION))
+            .put(AiWorkflowNodeTypeEnum.MIND_MAP.getType(), asSet(OUTPUT_MIND_MAP_ID, OUTPUT_TEXT, OUTPUT_USAGE))
             // JS 代码：输出为 main 返回的对象，字段由脚本决定，不限制
             // 循环、人工确认：字段与配置有关，见 ConfigChecker#getOutputFields
             .build();
@@ -85,7 +94,9 @@ public class AiWorkflowRunGraphValidator {
     private static final Set<String> BRANCH_NODE_TYPES = asSet(AiWorkflowNodeTypeEnum.TEMPLATE.getType(),
             AiWorkflowNodeTypeEnum.LLM.getType(), AiWorkflowNodeTypeEnum.KNOWLEDGE.getType(),
             AiWorkflowNodeTypeEnum.HTTP.getType(), AiWorkflowNodeTypeEnum.CODE.getType(), AiWorkflowNodeTypeEnum.AGENT.getType(),
-            AiWorkflowNodeTypeEnum.SEARCH.getType(), AiWorkflowNodeTypeEnum.IMAGE.getType());
+            AiWorkflowNodeTypeEnum.SEARCH.getType(), AiWorkflowNodeTypeEnum.IMAGE.getType(),
+            AiWorkflowNodeTypeEnum.OCR.getType(), AiWorkflowNodeTypeEnum.ASR.getType(), AiWorkflowNodeTypeEnum.SPEECH.getType(),
+            AiWorkflowNodeTypeEnum.VIDEO.getType(), AiWorkflowNodeTypeEnum.MUSIC.getType(), AiWorkflowNodeTypeEnum.MIND_MAP.getType());
     /**
      * 不能放进循环体的节点类型：开始、结束；循环不能嵌套
      */
@@ -148,6 +159,39 @@ public class AiWorkflowRunGraphValidator {
      * 生图：MJ 支持的生成方式：文生图、图生图、一致性，见 {@link cn.iocoder.yudao.module.ai1.enums.creation.image.AiImageModeEnum}
      */
     public static final Set<Integer> IMAGE_MIDJOURNEY_MODES = asSet(20, 21, 24);
+    /**
+     * 文字识别、语音识别：超时秒数的默认值、上限；识别为同步调用，超时只中断等待，记录仍由识别服务写入
+     */
+    public static final int RECOGNIZE_DEFAULT_TIMEOUT_SECONDS = 120;
+    public static final int RECOGNIZE_MAX_TIMEOUT_SECONDS = 600;
+    /**
+     * 语音合成：超时秒数的默认值、上限
+     */
+    public static final int SPEECH_DEFAULT_TIMEOUT_SECONDS = 300;
+    public static final int SPEECH_MAX_TIMEOUT_SECONDS = 1800;
+    /**
+     * 生成视频：超时秒数的默认值、上限；上限与视频生成的超时（AiVideoServiceImpl.TIMEOUT_MINUTES）一致
+     */
+    public static final int VIDEO_DEFAULT_TIMEOUT_SECONDS = 1800;
+    public static final int VIDEO_MAX_TIMEOUT_SECONDS = 3600;
+    /**
+     * 生成视频：创作类型，见 {@link cn.iocoder.yudao.module.ai1.enums.creation.video.AiVideoTypeEnum}
+     */
+    public static final Set<Integer> VIDEO_TYPES = asSet(1, 2, 3);
+    /**
+     * 生成音乐：超时秒数的默认值、上限；上限与音乐生成的超时（AiMusicServiceImpl.TIMEOUT_MINUTES）一致
+     */
+    public static final int MUSIC_DEFAULT_TIMEOUT_SECONDS = 600;
+    public static final int MUSIC_MAX_TIMEOUT_SECONDS = 1800;
+    /**
+     * 生成音乐：生成模式，见 {@link cn.iocoder.yudao.module.ai1.enums.creation.music.AiMusicGenerateModeEnum}，只支持灵感、自定义
+     */
+    public static final Set<Integer> MUSIC_GENERATE_MODES = asSet(1, 2);
+    /**
+     * 思维导图：超时秒数的默认值、上限，与大模型节点一致
+     */
+    public static final int MIND_MAP_DEFAULT_TIMEOUT_SECONDS = 120;
+    public static final int MIND_MAP_MAX_TIMEOUT_SECONDS = 300;
 
     /**
      * HTTP 请求：不允许配置的请求头（小写），连接控制类由 HTTP 客户端管理
@@ -701,36 +745,36 @@ public class AiWorkflowRunGraphValidator {
         switch (AiWorkflowNodeTypeEnum.valueOfType(node.getType())) {
             case START -> validateStartConfig(checker);
             case END -> validateEndConfig(checker);
-            case TEMPLATE -> checker.references(CONFIG_TEMPLATE, checker.requireString(CONFIG_TEMPLATE, "模板内容", true));
+            case TEMPLATE -> checker.requireReferences(CONFIG_TEMPLATE, "模板内容", true);
             case LLM -> {
-                checker.requirePositiveLong(CONFIG_MODEL_ID, "模型");
-                checker.references(CONFIG_SYSTEM_PROMPT, checker.optionalString(CONFIG_SYSTEM_PROMPT, "系统提示词"));
-                checker.references(CONFIG_USER_PROMPT, checker.requireString(CONFIG_USER_PROMPT, "用户提示词", false));
-                checker.optionalNumber(CONFIG_TEMPERATURE, "温度", BigDecimal.ZERO, BigDecimal.valueOf(2), false);
-                checker.optionalNumber(CONFIG_MAX_TOKENS, "最大 Token 数", BigDecimal.ONE, BigDecimal.valueOf(Integer.MAX_VALUE), true);
-                checker.optionalNumber(CONFIG_TIMEOUT_SECONDS, "超时秒数", BigDecimal.ONE, BigDecimal.valueOf(300), true);
-                checker.optionalNumber(CONFIG_MAX_RETRIES, "重试次数", BigDecimal.ZERO, BigDecimal.valueOf(2), true);
+                checker.requirePositiveLong(CONFIG_MODEL_ID, "模型")
+                        .optionalReferences(CONFIG_SYSTEM_PROMPT, "系统提示词")
+                        .requireReferences(CONFIG_USER_PROMPT, "用户提示词", false)
+                        .optionalNumber(CONFIG_TEMPERATURE, "温度", BigDecimal.ZERO, BigDecimal.valueOf(2), false)
+                        .optionalNumber(CONFIG_MAX_TOKENS, "最大 Token 数", BigDecimal.ONE, BigDecimal.valueOf(Integer.MAX_VALUE), true)
+                        .optionalNumber(CONFIG_TIMEOUT_SECONDS, "超时秒数", BigDecimal.ONE, BigDecimal.valueOf(300), true)
+                        .optionalNumber(CONFIG_MAX_RETRIES, "重试次数", BigDecimal.ZERO, BigDecimal.valueOf(2), true);
             }
             case KNOWLEDGE -> {
-                checker.requirePositiveLong(CONFIG_KNOWLEDGE_ID, "知识库");
-                checker.references(CONFIG_QUERY, checker.requireString(CONFIG_QUERY, "检索内容", false));
-                checker.optionalNumber(CONFIG_TOP_K, "Top K", BigDecimal.ONE, BigDecimal.valueOf(20), true);
-                checker.optionalNumber(CONFIG_SIMILARITY_THRESHOLD, "相似度阈值", BigDecimal.ZERO, BigDecimal.ONE, false);
+                checker.requirePositiveLong(CONFIG_KNOWLEDGE_ID, "知识库")
+                        .requireReferences(CONFIG_QUERY, "检索内容", false)
+                        .optionalNumber(CONFIG_TOP_K, "Top K", BigDecimal.ONE, BigDecimal.valueOf(20), true)
+                        .optionalNumber(CONFIG_SIMILARITY_THRESHOLD, "相似度阈值", BigDecimal.ZERO, BigDecimal.ONE, false);
                 String retrievalMode = checker.optionalString(CONFIG_RETRIEVAL_MODE, "检索模式");
                 if (StrUtil.isNotEmpty(retrievalMode) && AiKnowledgeRetrievalModeEnum.ofValue(retrievalMode) == null) {
                     checker.error(CONFIG_RETRIEVAL_MODE, "检索模式只能是 " + Arrays.toString(AiKnowledgeRetrievalModeEnum.ARRAYS));
                 }
-                checker.optionalNumber(CONFIG_TIMEOUT_SECONDS, "超时秒数", BigDecimal.ONE, BigDecimal.valueOf(60), true);
-                checker.optionalNumber(CONFIG_MAX_RETRIES, "重试次数", BigDecimal.ZERO, BigDecimal.valueOf(2), true);
+                checker.optionalNumber(CONFIG_TIMEOUT_SECONDS, "超时秒数", BigDecimal.ONE, BigDecimal.valueOf(60), true)
+                        .optionalNumber(CONFIG_MAX_RETRIES, "重试次数", BigDecimal.ZERO, BigDecimal.valueOf(2), true);
             }
             case CONDITION -> validateConditionConfig(checker, outgoing);
         }
-        // HTTP 请求、JS 代码、Agent、联网搜索、循环、人工确认、生图
+        // HTTP 请求、JS 代码、Agent、联网搜索、循环、人工确认、生图，以及创作类节点
         validateExtNodeConfig(checker);
     }
 
     /**
-     * 校验 HTTP 请求、JS 代码、Agent、联网搜索、循环、人工确认、生图的配置；其它类型不处理
+     * 校验 HTTP 请求、JS 代码、Agent、联网搜索、循环、人工确认、生图，以及文字识别、语音识别、语音合成、生成视频、生成音乐、思维导图的配置；其它类型不处理
      *
      * 使用 if 判断而不是上面的 switch 分支：新增代码保持 JDK8 可编译的写法
      *
@@ -749,21 +793,116 @@ public class AiWorkflowRunGraphValidator {
                     ? null : "只能包含字母、数字、下划线、$，不能以数字开头，最长 64 个字符");
             checker.optionalNumber(CONFIG_TIMEOUT_SECONDS, "超时秒数", BigDecimal.ONE, BigDecimal.valueOf(CODE_MAX_TIMEOUT_SECONDS), true);
         } else if (type == AiWorkflowNodeTypeEnum.AGENT) {
-            checker.requirePositiveLong(CONFIG_AGENT_ID, "Agent");
-            checker.references(CONFIG_PROMPT, checker.requireString(CONFIG_PROMPT, "输入提示", false));
-            checker.optionalNumber(CONFIG_TIMEOUT_SECONDS, "超时秒数", BigDecimal.ONE, BigDecimal.valueOf(AGENT_MAX_TIMEOUT_SECONDS), true);
+            checker.requirePositiveLong(CONFIG_AGENT_ID, "Agent")
+                    .requireReferences(CONFIG_PROMPT, "输入提示", false)
+                    .optionalNumber(CONFIG_TIMEOUT_SECONDS, "超时秒数", BigDecimal.ONE, BigDecimal.valueOf(AGENT_MAX_TIMEOUT_SECONDS), true);
         } else if (type == AiWorkflowNodeTypeEnum.SEARCH) {
-            checker.references(CONFIG_QUERY, checker.requireString(CONFIG_QUERY, "搜索内容", false));
-            checker.optionalNumber(CONFIG_COUNT, "结果条数", BigDecimal.ONE, BigDecimal.valueOf(SEARCH_MAX_COUNT), true);
-            checker.optionalBoolean(CONFIG_SUMMARY, "是否返回摘要");
-            checker.optionalNumber(CONFIG_TIMEOUT_SECONDS, "超时秒数", BigDecimal.ONE, BigDecimal.valueOf(SEARCH_MAX_TIMEOUT_SECONDS), true);
-            checker.optionalNumber(CONFIG_MAX_RETRIES, "重试次数", BigDecimal.ZERO, BigDecimal.valueOf(MAX_RETRIES), true);
+            checker.requireReferences(CONFIG_QUERY, "搜索内容", false)
+                    .optionalNumber(CONFIG_COUNT, "结果条数", BigDecimal.ONE, BigDecimal.valueOf(SEARCH_MAX_COUNT), true)
+                    .optionalBoolean(CONFIG_SUMMARY, "是否返回摘要")
+                    .optionalNumber(CONFIG_TIMEOUT_SECONDS, "超时秒数", BigDecimal.ONE, BigDecimal.valueOf(SEARCH_MAX_TIMEOUT_SECONDS), true)
+                    .optionalNumber(CONFIG_MAX_RETRIES, "重试次数", BigDecimal.ZERO, BigDecimal.valueOf(MAX_RETRIES), true);
         } else if (type == AiWorkflowNodeTypeEnum.LOOP) {
             validateLoopConfig(checker);
         } else if (type == AiWorkflowNodeTypeEnum.CONFIRM) {
             validateConfirmConfig(checker);
         } else if (type == AiWorkflowNodeTypeEnum.IMAGE) {
             validateImageConfig(checker);
+        } else if (type == AiWorkflowNodeTypeEnum.OCR || type == AiWorkflowNodeTypeEnum.ASR) {
+            checker.requirePositiveLong(CONFIG_MODEL_ID, "模型")
+                    .requireReferences(CONFIG_FILE_URL, "文件地址", false)
+                    .optionalNumber(CONFIG_TIMEOUT_SECONDS, "超时秒数", BigDecimal.ONE, BigDecimal.valueOf(RECOGNIZE_MAX_TIMEOUT_SECONDS), true);
+        } else if (type == AiWorkflowNodeTypeEnum.SPEECH) {
+            checker.requirePositiveLong(CONFIG_MODEL_ID, "模型")
+                    .requireReferences(CONFIG_INPUT_TEXT, "朗读文本", false);
+            checker.requireString(CONFIG_VOICE, "音色", false);
+            checker.requireString(CONFIG_FORMAT, "音频格式", false);
+            checker.optionalNumber(CONFIG_SPEED, "语速", BigDecimal.ZERO, BigDecimal.TEN, false)
+                    .optionalNumber(CONFIG_TIMEOUT_SECONDS, "超时秒数", BigDecimal.ONE, BigDecimal.valueOf(SPEECH_MAX_TIMEOUT_SECONDS), true);
+        } else if (type == AiWorkflowNodeTypeEnum.VIDEO) {
+            validateVideoConfig(checker);
+        } else if (type == AiWorkflowNodeTypeEnum.MUSIC) {
+            validateMusicConfig(checker);
+        } else if (type == AiWorkflowNodeTypeEnum.MIND_MAP) {
+            checker.requirePositiveLong(CONFIG_MODEL_ID, "模型")
+                    .requireReferences(CONFIG_PROMPT, "生成需求", false)
+                    .optionalNumber(CONFIG_TIMEOUT_SECONDS, "超时秒数", BigDecimal.ONE, BigDecimal.valueOf(MIND_MAP_MAX_TIMEOUT_SECONDS), true);
+        }
+    }
+
+    /**
+     * 校验生成视频：模型、创作类型、生成方式、提示词、输入文件、超时；分辨率、时长等其它参数在运行时按视频页的请求与模型校验
+     *
+     * @param checker 节点配置的校验辅助
+     */
+    private static void validateVideoConfig(ConfigChecker checker) {
+        // 1. 模型、创作类型、生成方式、提示词
+        checker.requirePositiveLong(CONFIG_MODEL_ID, "模型");
+        Object videoType = checker.getConfig().get(CONFIG_TYPE);
+        if (videoType != null && (!(videoType instanceof Number) || !VIDEO_TYPES.contains(((Number) videoType).intValue()))) {
+            checker.error(CONFIG_TYPE, "创作类型只能是视频生成(1)、数字人口播(2)、动作模仿(3)");
+        }
+        String mode = checker.optionalString(CONFIG_MODE, "生成方式");
+        if (StrUtil.isNotEmpty(mode) && AiVideoModeEnum.of(mode) == null) {
+            checker.error(CONFIG_MODE, "生成方式只能是 " + Arrays.toString(AiVideoModeEnum.ARRAYS));
+        }
+        checker.optionalReferences(CONFIG_PROMPT, "提示词");
+        // 2. 输入文件：可以缺省，存在时为「角色 → 文本数组」
+        Object inputUrls = checker.getConfig().get(CONFIG_INPUT_URLS);
+        if (inputUrls != null && !(inputUrls instanceof JSONObject)) {
+            checker.error(CONFIG_INPUT_URLS, "输入文件必须是对象");
+        } else if (inputUrls != null) {
+            for (Map.Entry<String, Object> entry : ((JSONObject) inputUrls).entrySet()) {
+                String path = CONFIG_INPUT_URLS + "." + entry.getKey();
+                if (!Arrays.asList(AiVideoInputRoleEnum.ARRAYS).contains(entry.getKey())) {
+                    checker.error(path, "输入文件的角色(" + entry.getKey() + ")不支持");
+                    continue;
+                }
+                validateUrlArray(checker, path, entry.getValue(), "输入文件");
+            }
+        }
+        checker.optionalNumber(CONFIG_TIMEOUT_SECONDS, "超时秒数", BigDecimal.ONE, BigDecimal.valueOf(VIDEO_MAX_TIMEOUT_SECONDS), true);
+    }
+
+    /**
+     * 校验生成音乐：模型、生成模式、描述、歌词、风格、名称、是否纯音乐、超时；各模式的必填项在运行时按音乐页的请求校验
+     *
+     * @param checker 节点配置的校验辅助
+     */
+    private static void validateMusicConfig(ConfigChecker checker) {
+        checker.requirePositiveLong(CONFIG_MODEL_ID, "模型");
+        Object generateMode = checker.getConfig().get(CONFIG_GENERATE_MODE);
+        if (!(generateMode instanceof Number) || !MUSIC_GENERATE_MODES.contains(((Number) generateMode).intValue())) {
+            checker.error(CONFIG_GENERATE_MODE, "生成模式只能是灵感模式(1)、自定义模式(2)");
+        }
+        checker.optionalReferences(CONFIG_PROMPT, "歌曲描述")
+                .optionalReferences(CONFIG_LYRIC, "歌词")
+                .optionalReferences(CONFIG_TAGS, "音乐风格")
+                .optionalReferences(CONFIG_TITLE, "歌曲名称")
+                .optionalBoolean(CONFIG_MAKE_INSTRUMENTAL, "是否纯音乐")
+                .optionalNumber(CONFIG_TIMEOUT_SECONDS, "超时秒数", BigDecimal.ONE, BigDecimal.valueOf(MUSIC_MAX_TIMEOUT_SECONDS), true);
+    }
+
+    /**
+     * 校验地址数组：必须是数组，元素为文本，可以包含引用
+     *
+     * @param checker   节点配置的校验辅助
+     * @param path      字段路径
+     * @param value     值
+     * @param fieldName 字段名称，用于错误信息
+     */
+    private static void validateUrlArray(ConfigChecker checker, String path, Object value, String fieldName) {
+        if (!(value instanceof JSONArray)) {
+            checker.error(path, fieldName + "必须是数组");
+            return;
+        }
+        JSONArray urls = (JSONArray) value;
+        for (int i = 0; i < urls.size(); i++) {
+            if (!(urls.get(i) instanceof String)) {
+                checker.error(path + "[" + i + "]", fieldName + "必须是文本");
+            } else {
+                checker.references(path + "[" + i + "]", (String) urls.get(i));
+            }
         }
     }
 
@@ -790,7 +929,7 @@ public class AiWorkflowRunGraphValidator {
         // 2. 模式：ARRAY 遍历的数组可以引用；COUNT 为固定次数，不超过最大轮数
         String mode = checker.requireString(CONFIG_MODE, "循环模式", false);
         if (LOOP_MODE_ARRAY.equals(mode)) {
-            checker.references(CONFIG_ITEMS, checker.requireString(CONFIG_ITEMS, "循环数组", false));
+            checker.requireReferences(CONFIG_ITEMS, "循环数组", false);
         } else if (LOOP_MODE_COUNT.equals(mode)) {
             Object count = checker.getConfig().get(CONFIG_COUNT);
             if (count == null) {
@@ -842,8 +981,8 @@ public class AiWorkflowRunGraphValidator {
      */
     private static void validateConfirmConfig(ConfigChecker checker) {
         // 1. 提示内容、超时
-        checker.references(CONFIG_MESSAGE, checker.requireString(CONFIG_MESSAGE, "确认提示", false));
-        checker.optionalNumber(CONFIG_TIMEOUT_HOURS, "超时小时数", BigDecimal.ONE, BigDecimal.valueOf(CONFIRM_MAX_TIMEOUT_HOURS), true);
+        checker.requireReferences(CONFIG_MESSAGE, "确认提示", false)
+                .optionalNumber(CONFIG_TIMEOUT_HOURS, "超时小时数", BigDecimal.ONE, BigDecimal.valueOf(CONFIRM_MAX_TIMEOUT_HOURS), true);
         // 2. 表单字段：可以缺省，存在时必须是数组，不超过上限
         Object value = checker.getConfig().get(CONFIG_FIELDS);
         if (value == null) {
@@ -906,9 +1045,9 @@ public class AiWorkflowRunGraphValidator {
      */
     private static void validateImageConfig(ConfigChecker checker) {
         // 1. 模型、提示词
-        checker.requirePositiveLong(CONFIG_MODEL_ID, "模型");
-        checker.references(CONFIG_PROMPT, checker.requireString(CONFIG_PROMPT, "提示词", false));
-        checker.references(CONFIG_NEGATIVE_PROMPT, checker.optionalString(CONFIG_NEGATIVE_PROMPT, "不希望出现的内容"));
+        checker.requirePositiveLong(CONFIG_MODEL_ID, "模型")
+                .requireReferences(CONFIG_PROMPT, "提示词", false)
+                .optionalReferences(CONFIG_NEGATIVE_PROMPT, "不希望出现的内容");
         // 2. 参考图：可以缺省，存在时必须是文本数组
         Object urls = checker.getConfig().get(CONFIG_REFERENCE_IMAGE_URLS);
         if (urls != null) {
@@ -925,8 +1064,8 @@ public class AiWorkflowRunGraphValidator {
                 }
             }
         }
-        checker.references(CONFIG_CREF_URL, checker.optionalString(CONFIG_CREF_URL, "角色参考图"));
-        checker.references(CONFIG_SREF_URL, checker.optionalString(CONFIG_SREF_URL, "风格参考图"));
+        checker.optionalReferences(CONFIG_CREF_URL, "角色参考图")
+                .optionalReferences(CONFIG_SREF_URL, "风格参考图");
         // 3. MJ 生成方式、超时
         Object mode = checker.getConfig().get(CONFIG_MODE);
         if (mode != null && (!(mode instanceof Number) || !IMAGE_MIDJOURNEY_MODES.contains(((Number) mode).intValue()))) {
@@ -975,13 +1114,13 @@ public class AiWorkflowRunGraphValidator {
                 checker.error(CONFIG_BODY, "JSON 请求体格式不正确：引用会按 JSON 值替换，例如 {\"q\": {{start.query}}}，不要再加引号");
             }
         } else if (HTTP_BODY_TYPE_TEXT.equals(bodyType)) {
-            checker.references(CONFIG_BODY, checker.optionalString(CONFIG_BODY, "文本请求体"));
+            checker.optionalReferences(CONFIG_BODY, "文本请求体");
         } else if (HTTP_BODY_TYPE_FORM.equals(bodyType)) {
             validateNameValueList(checker, CONFIG_FORM, "表单字段", name -> null);
         }
         // 5. 超时、重试：重试只对 GET 生效，其它方法可能有副作用
-        checker.optionalNumber(CONFIG_TIMEOUT_SECONDS, "超时秒数", BigDecimal.ONE, BigDecimal.valueOf(HTTP_MAX_TIMEOUT_SECONDS), true);
-        checker.optionalNumber(CONFIG_MAX_RETRIES, "重试次数", BigDecimal.ZERO, BigDecimal.valueOf(MAX_RETRIES), true);
+        checker.optionalNumber(CONFIG_TIMEOUT_SECONDS, "超时秒数", BigDecimal.ONE, BigDecimal.valueOf(HTTP_MAX_TIMEOUT_SECONDS), true)
+                .optionalNumber(CONFIG_MAX_RETRIES, "重试次数", BigDecimal.ZERO, BigDecimal.valueOf(MAX_RETRIES), true);
         Object retries = checker.getConfig().get(CONFIG_MAX_RETRIES);
         if (method != null && !"GET".equals(method) && retries instanceof Number && ((Number) retries).intValue() > 0) {
             checker.error(CONFIG_MAX_RETRIES, "重试只支持 GET 请求，其它方法可能有副作用");
@@ -1268,27 +1407,49 @@ public class AiWorkflowRunGraphValidator {
         }
 
         /**
+         * 校验必填文本，并校验其中的引用
+         *
+         * @param field      字段
+         * @param fieldName  字段名称，用于错误信息
+         * @param allowBlank 是否允许空白文本
+         */
+        ConfigChecker requireReferences(String field, String fieldName, boolean allowBlank) {
+            return references(field, requireString(field, fieldName, allowBlank));
+        }
+
+        /**
+         * 校验可选文本，并校验其中的引用
+         *
+         * @param field     字段
+         * @param fieldName 字段名称，用于错误信息
+         */
+        ConfigChecker optionalReferences(String field, String fieldName) {
+            return references(field, optionalString(field, fieldName));
+        }
+
+        /**
          * 校验必填的正整数编号（模型、知识库）
          */
-        void requirePositiveLong(String field, String fieldName) {
+        ConfigChecker requirePositiveLong(String field, String fieldName) {
             Object value = getConfig().get(field);
             if (!(value instanceof Number number) || new BigDecimal(number.toString()).signum() <= 0
                     || new BigDecimal(number.toString()).stripTrailingZeros().scale() > 0) {
                 error(field, fieldName + "不能为空");
             }
+            return this;
         }
 
         /**
          * 校验可选数字：缺省时不校验；存在时必须是数字，integer 为 true 时必须是整数，并在 [min, max] 之间
          */
-        void optionalNumber(String field, String fieldName, BigDecimal min, BigDecimal max, boolean integer) {
+        ConfigChecker optionalNumber(String field, String fieldName, BigDecimal min, BigDecimal max, boolean integer) {
             Object value = getConfig().get(field);
             if (value == null) {
-                return;
+                return this;
             }
             if (!(value instanceof Number number)) {
                 error(field, fieldName + "必须是数字");
-                return;
+                return this;
             }
             BigDecimal decimal = new BigDecimal(number.toString());
             if (integer && decimal.stripTrailingZeros().scale() > 0) {
@@ -1296,16 +1457,18 @@ public class AiWorkflowRunGraphValidator {
             } else if (decimal.compareTo(min) < 0 || decimal.compareTo(max) > 0) {
                 error(field, fieldName + "必须在 " + min.toPlainString() + " ~ " + max.toPlainString() + " 之间");
             }
+            return this;
         }
 
         /**
          * 校验可选布尔：缺省时不校验，存在时必须是布尔
          */
-        void optionalBoolean(String field, String fieldName) {
+        ConfigChecker optionalBoolean(String field, String fieldName) {
             Object value = getConfig().get(field);
             if (value != null && !(value instanceof Boolean)) {
                 error(field, fieldName + "必须是布尔值");
             }
+            return this;
         }
 
         /**
@@ -1354,7 +1517,7 @@ public class AiWorkflowRunGraphValidator {
          * @param field 字段路径
          * @param text  文本，可为空
          */
-        void references(String field, String text) {
+        ConfigChecker references(String field, String text) {
             for (AiWorkflowGraphParser.Reference reference : parseReferences(text)) {
                 // 1. 格式：{{节点编号.字段路径}}
                 if (!reference.isValid()) {
@@ -1376,6 +1539,7 @@ public class AiWorkflowRunGraphValidator {
                     }
                 }
             }
+            return this;
         }
 
     }

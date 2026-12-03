@@ -72,9 +72,9 @@ public class AiWorkflowKnowledgeNodeHandler implements AiWorkflowNodeHandler {
             throw exception0(WORKFLOW_EXECUTE_FAIL.getCode(), "检索内容渲染后为空");
         }
         // 1. 检索：本次参数为空的字段回落到知识库配置
-        AiKnowledgeDO.SearchConfig searchConfig = new AiKnowledgeDO.SearchConfig();
-        searchConfig.setTopK((Integer) inputs.get(CONFIG_TOP_K));
-        searchConfig.setSimilarityThreshold((Double) inputs.get(CONFIG_SIMILARITY_THRESHOLD));
+        AiKnowledgeDO.SearchConfig searchConfig = new AiKnowledgeDO.SearchConfig()
+                .setTopK((Integer) inputs.get(CONFIG_TOP_K))
+                .setSimilarityThreshold((Double) inputs.get(CONFIG_SIMILARITY_THRESHOLD));
         AiKnowledgeChunkSearchRespVO resp = knowledgeSearchService.searchKnowledgeChunk(new AiKnowledgeChunkSearchReqBO()
                 .setKnowledgeId((Long) inputs.get(CONFIG_KNOWLEDGE_ID)).setContent(query)
                 .setSearchConfig(searchConfig).setRetrievalMode((String) inputs.get(CONFIG_RETRIEVAL_MODE)));

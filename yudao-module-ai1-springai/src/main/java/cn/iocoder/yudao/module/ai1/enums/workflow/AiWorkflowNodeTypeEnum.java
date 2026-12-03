@@ -27,7 +27,13 @@ public enum AiWorkflowNodeTypeEnum {
     SEARCH("search", "联网搜索"),
     LOOP("loop", "循环"),
     CONFIRM("confirm", "人工确认"),
-    IMAGE("image", "生图");
+    IMAGE("image", "生图"),
+    OCR("ocr", "文字识别"),
+    ASR("asr", "语音识别"),
+    SPEECH("speech", "语音合成"),
+    VIDEO("video", "生成视频"),
+    MUSIC("music", "生成音乐"),
+    MIND_MAP("mindmap", "思维导图");
 
     /**
      * 类型

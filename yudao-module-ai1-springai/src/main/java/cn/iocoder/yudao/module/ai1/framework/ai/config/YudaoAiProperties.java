@@ -204,6 +204,21 @@ public class YudaoAiProperties {
          */
         @Valid
         private Image image = new Image();
+        /**
+         * 语音合成节点的执行设置
+         */
+        @Valid
+        private Speech speech = new Speech();
+        /**
+         * 生成视频节点的执行设置
+         */
+        @Valid
+        private Video video = new Video();
+        /**
+         * 生成音乐节点的执行设置
+         */
+        @Valid
+        private Music music = new Music();
 
         @AssertTrue(message = "工作流运行最长时长不能为负数，0 表示不限")
         public boolean isRunTimeoutValid() {
@@ -284,6 +299,63 @@ public class YudaoAiProperties {
             private Duration pollInterval = Duration.ofSeconds(3);
 
             @AssertTrue(message = "生图节点查询结果间隔必须大于 0")
+            public boolean isPollIntervalValid() {
+                return pollInterval == null || pollInterval.compareTo(Duration.ZERO) > 0;
+            }
+
+        }
+
+        /**
+         * 语音合成节点的执行设置：提交后在节点线程中等待结果；结果由语音的合成线程产生，腾讯云长文本由每次查询时按任务编号同步
+         */
+        @Data
+        public static class Speech {
+
+            /**
+             * 查询结果的间隔
+             */
+            @NotNull(message = "语音合成节点查询结果间隔不能为空")
+            private Duration pollInterval = Duration.ofSeconds(5);
+
+            @AssertTrue(message = "语音合成节点查询结果间隔必须大于 0")
+            public boolean isPollIntervalValid() {
+                return pollInterval == null || pollInterval.compareTo(Duration.ZERO) > 0;
+            }
+
+        }
+
+        /**
+         * 生成视频节点的执行设置：提交后在节点线程中等待结果；结果由视频的同步任务（AiVideoSyncJob）查询、转存
+         */
+        @Data
+        public static class Video {
+
+            /**
+             * 查询结果的间隔
+             */
+            @NotNull(message = "生成视频节点查询结果间隔不能为空")
+            private Duration pollInterval = Duration.ofSeconds(5);
+
+            @AssertTrue(message = "生成视频节点查询结果间隔必须大于 0")
+            public boolean isPollIntervalValid() {
+                return pollInterval == null || pollInterval.compareTo(Duration.ZERO) > 0;
+            }
+
+        }
+
+        /**
+         * 生成音乐节点的执行设置：提交后在节点线程中等待结果；结果由音乐的同步任务（AiMusicSyncJob）查询、拆分、转存
+         */
+        @Data
+        public static class Music {
+
+            /**
+             * 查询结果的间隔
+             */
+            @NotNull(message = "生成音乐节点查询结果间隔不能为空")
+            private Duration pollInterval = Duration.ofSeconds(5);
+
+            @AssertTrue(message = "生成音乐节点查询结果间隔必须大于 0")
             public boolean isPollIntervalValid() {
                 return pollInterval == null || pollInterval.compareTo(Duration.ZERO) > 0;
             }

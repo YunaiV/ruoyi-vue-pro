@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.ai1.service.workflow.graph;
 import com.alibaba.fastjson2.JSONObject;
 import org.junit.jupiter.api.Test;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -204,8 +205,8 @@ public class AiWorkflowRunGraphValidatorTest {
 
     @Test
     public void testValidate_unsupportedType() {
-        // loop 已在第 5 阶段支持，改用不存在的类型
-        String graph = graph(List.of(START, node("x", "video", "{}"), node("end", "end", "{\"outputs\":[]}")), List.of());
+        // loop、video 已支持，改用不存在的类型
+        String graph = graph(List.of(START, node("x", "ppt", "{}"), node("end", "end", "{\"outputs\":[]}")), List.of());
         AiWorkflowRunGraphValidator.Result result = AiWorkflowRunGraphValidator.validate(graph);
         assertNull(result.getGraph());
         assertEquals("type", result.getErrors().get(0).getField());
@@ -335,6 +336,76 @@ public class AiWorkflowRunGraphValidatorTest {
         assertNodeError("agent", "{\"prompt\":\"hi\"}", "Agent不能为空");
         assertNodeError("agent", "{\"agentId\":1,\"prompt\":\" \"}", "输入提示不能为空");
         assertNodeError("agent", "{\"agentId\":1,\"prompt\":\"{{start.none}}{{x.y}}\"}", "指向的节点不存在");
+    }
+
+    @Test
+    public void testValidate_creationNodes() {
+        // 开始 → 文字识别 → 思维导图 → 语音合成 → 语音识别 → 生成音乐 → 生成视频 → 结束：引用上游的输出字段
+        String ocr = node("ocr_1", "ocr", "{\"modelId\":1,\"fileUrl\":\"{{start.question}}\",\"timeoutSeconds\":600}");
+        String mindMap = node("mindmap_1", "mindmap", "{\"modelId\":2,\"prompt\":\"整理：{{ocr_1.text}}\"}");
+        String speech = node("speech_1", "speech", "{\"modelId\":3,\"inputText\":\"{{mindmap_1.text}}\",\"voice\":\"Cherry\","
+                + "\"format\":\"wav\",\"speed\":1.5,\"timeoutSeconds\":1800}");
+        String asr = node("asr_1", "asr", "{\"modelId\":4,\"fileUrl\":\"{{speech_1.url}}\"}");
+        String music = node("music_1", "music", "{\"modelId\":5,\"generateMode\":2,\"title\":\"{{ocr_1.ocrId}}\","
+                + "\"lyric\":\"{{asr_1.text}}\",\"tags\":\"pop\",\"makeInstrumental\":false}");
+        String video = node("video_1", "video", "{\"modelId\":6,\"type\":2,\"inputUrls\":{\"image\":[\"https://a.png\"],"
+                + "\"audio\":[\"{{music_1.url}}\",\"{{music_1.urls}}\"]},\"timeoutSeconds\":3600}");
+        String end = node("end", "end", "{\"outputs\":[{\"name\":\"video\",\"value\":\"{{video_1.url}}\"},"
+                + "{\"name\":\"ids\",\"value\":\"{{music_1.musicIds}}\"},{\"name\":\"tokens\",\"value\":\"{{mindmap_1.usage.totalTokens}}\"}]}");
+        AiWorkflowRunGraphValidator.Result result = AiWorkflowRunGraphValidator.validate(graph(
+                Arrays.asList(START, ocr, mindMap, speech, asr, music, video, end), Arrays.asList(
+                        edge("e1", "start", "ocr_1", null), edge("e2", "ocr_1", "mindmap_1", null),
+                        edge("e3", "mindmap_1", "speech_1", null), edge("e4", "speech_1", "asr_1", null),
+                        edge("e5", "asr_1", "music_1", null), edge("e6", "music_1", "video_1", null),
+                        edge("e7", "video_1", "end", null))));
+        assertEquals(Arrays.asList(), result.getErrors());
+
+        // 并行分支：创作类节点可以放进分支
+        String b1 = node("ocr_2", "ocr", "{\"modelId\":1,\"fileUrl\":\"https://a.png\"}");
+        String b2 = node("asr_2", "asr", "{\"modelId\":4,\"fileUrl\":\"https://a.wav\"}");
+        String join = node("end", "end", "{\"outputs\":[{\"name\":\"a\",\"value\":\"{{ocr_2.text}}{{asr_2.asrId}}\"}]}");
+        result = AiWorkflowRunGraphValidator.validate(graph(Arrays.asList(START, b1, b2, join), Arrays.asList(
+                edge("e1", "start", "ocr_2", null), edge("e2", "start", "asr_2", null),
+                edge("e3", "ocr_2", "end", null), edge("e4", "asr_2", "end", null))));
+        assertEquals(Arrays.asList(), result.getErrors());
+    }
+
+    @Test
+    public void testValidate_creationNodeConfigErrors() {
+        // 文字识别、语音识别
+        assertNodeError("ocr", "{\"fileUrl\":\"https://a.png\"}", "模型不能为空");
+        assertNodeError("asr", "{\"modelId\":1,\"fileUrl\":\" \"}", "文件地址不能为空");
+        assertNodeError("ocr", "{\"modelId\":1,\"fileUrl\":\"https://a.png\",\"timeoutSeconds\":601}", "超时秒数必须在 1 ~ 600 之间");
+        // 语音合成
+        assertNodeError("speech", "{\"modelId\":1,\"inputText\":\"hi\",\"format\":\"mp3\"}", "音色不能为空");
+        assertNodeError("speech", "{\"modelId\":1,\"inputText\":\"hi\",\"voice\":\"v\"}", "音频格式不能为空");
+        assertNodeError("speech", "{\"modelId\":1,\"inputText\":\"hi\",\"voice\":\"v\",\"format\":\"mp3\",\"speed\":\"fast\"}", "语速必须是数字");
+        assertNodeError("speech", "{\"modelId\":1,\"inputText\":\"hi\",\"voice\":\"v\",\"format\":\"mp3\",\"timeoutSeconds\":1801}",
+                "超时秒数必须在 1 ~ 1800 之间");
+        // 生成视频：创作类型、生成方式、输入文件的角色与格式、超时
+        assertNodeError("video", "{\"modelId\":1,\"type\":4}", "创作类型只能是");
+        assertNodeError("video", "{\"modelId\":1,\"mode\":\"sketch\"}", "生成方式只能是");
+        assertNodeError("video", "{\"modelId\":1,\"inputUrls\":[\"https://a.png\"]}", "输入文件必须是对象");
+        assertNodeError("video", "{\"modelId\":1,\"inputUrls\":{\"cover\":[\"https://a.png\"]}}", "角色(cover)不支持");
+        assertNodeError("video", "{\"modelId\":1,\"inputUrls\":{\"first_frame\":\"https://a.png\"}}", "输入文件必须是数组");
+        assertNodeError("video", "{\"modelId\":1,\"inputUrls\":{\"first_frame\":[1]}}", "输入文件必须是文本");
+        assertNodeError("video", "{\"modelId\":1,\"inputUrls\":{\"first_frame\":[\"{{x.url}}\"]}}", "指向的节点不存在");
+        assertNodeError("video", "{\"modelId\":1,\"timeoutSeconds\":3601}", "超时秒数必须在 1 ~ 3600 之间");
+        // 生成音乐：只支持灵感、自定义模式
+        assertNodeError("music", "{\"modelId\":1,\"prompt\":\"p\"}", "生成模式只能是");
+        assertNodeError("music", "{\"modelId\":1,\"generateMode\":3}", "生成模式只能是");
+        assertNodeError("music", "{\"modelId\":1,\"generateMode\":1,\"makeInstrumental\":\"yes\"}", "是否纯音乐必须是布尔值");
+        assertNodeError("music", "{\"modelId\":1,\"generateMode\":1,\"timeoutSeconds\":1801}", "超时秒数必须在 1 ~ 1800 之间");
+        // 思维导图
+        assertNodeError("mindmap", "{\"modelId\":1}", "生成需求不能为空");
+        assertNodeError("mindmap", "{\"modelId\":1,\"prompt\":\"p\",\"timeoutSeconds\":301}", "超时秒数必须在 1 ~ 300 之间");
+        // 引用不输出的字段
+        String speech = node("speech_1", "speech", "{\"modelId\":1,\"inputText\":\"hi\",\"voice\":\"v\",\"format\":\"mp3\"}");
+        String end = node("end", "end", "{\"outputs\":[{\"name\":\"text\",\"value\":\"{{speech_1.audioUrl}}\"}]}");
+        List<AiWorkflowGraphError> errors = AiWorkflowRunGraphValidator.validate(graph(Arrays.asList(START, speech, end),
+                Arrays.asList(edge("e1", "start", "speech_1", null), edge("e2", "speech_1", "end", null)))).getErrors();
+        assertEquals(1, errors.size());
+        assertTrue(errors.get(0).getMessage().contains("字段不存在"), errors.get(0).getMessage());
     }
 
     @Test

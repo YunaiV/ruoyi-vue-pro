@@ -392,6 +392,11 @@ public class AiMusicServiceImpl implements AiMusicService {
     }
 
     @Override
+    public List<AiMusicDO> getMusicListByTask(Long providerId, String taskId) {
+        return musicMapper.selectListByProviderIdAndTaskId(providerId, taskId);
+    }
+
+    @Override
     public void updateMusic(AiMusicUpdateReqVO updateReqVO) {
         // 校验存在、已完成
         validateMusicSuccess(validateMusicExists(updateReqVO.getId()));
