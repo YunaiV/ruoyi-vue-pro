@@ -77,12 +77,15 @@ public class AiWorkflowCodeNodeHandler implements AiWorkflowNodeHandler {
     @Override
     public Map<String, Object> buildInputs(AiWorkflowNodeContext context) {
         Map<String, Object> inputs = new LinkedHashMap<>();
-        if (context.getNode().getConfig().get(CONFIG_INPUTS) instanceof JSONArray items) {
-            for (Object item : items) {
-                if (item instanceof JSONObject itemObj) {
-                    inputs.put(itemObj.getString(CONFIG_NAME),
-                            AiWorkflowGraphParser.evaluate(itemObj.getString(CONFIG_VALUE), context.getState()));
-                }
+        JSONArray items = context.getNode().getConfig().getJSONArray(CONFIG_INPUTS);
+        if (items == null) {
+            return inputs;
+        }
+        for (Object item : items) {
+            if (item instanceof JSONObject) {
+                JSONObject itemObj = (JSONObject) item;
+                inputs.put(itemObj.getString(CONFIG_NAME),
+                        AiWorkflowGraphParser.evaluate(itemObj.getString(CONFIG_VALUE), context.getState()));
             }
         }
         return inputs;
@@ -97,10 +100,10 @@ public class AiWorkflowCodeNodeHandler implements AiWorkflowNodeHandler {
 
         // 2. 输出：必须是对象
         Object output = JSON.parse(result);
-        if (!(output instanceof JSONObject outputObj)) {
+        if (!(output instanceof JSONObject)) {
             throw exception0(WORKFLOW_EXECUTE_FAIL.getCode(), "JS 代码的 main 必须返回对象，例如 return { result: ... }");
         }
-        return AiWorkflowNodeResult.of(outputObj);
+        return AiWorkflowNodeResult.of((JSONObject) output);
     }
 
     @Override
@@ -150,20 +153,22 @@ public class AiWorkflowCodeNodeHandler implements AiWorkflowNodeHandler {
             // 3. 执行脚本顶层，取 main
             Script script = cx.compileString(code, "code", 1, null);
             script.exec(cx, scope);
-            if (!(ScriptableObject.getProperty(scope, MAIN_FUNCTION) instanceof Function main)) {
+            Object main = ScriptableObject.getProperty(scope, MAIN_FUNCTION);
+            if (!(main instanceof Function)) {
                 throw exception0(WORKFLOW_EXECUTE_FAIL.getCode(), "JS 代码没有定义 function main(input)");
             }
             // 4. 调用 main(input)：输入由 JSON 文本转为 JS 原生对象
             Object input = jsonParse.call(cx, scope, json, new Object[]{inputJson});
-            Object result = main.call(cx, scope, scope, new Object[]{input});
+            Object result = ((Function) main).call(cx, scope, scope, new Object[]{input});
             if (result == null || result instanceof Undefined) {
                 throw exception0(WORKFLOW_EXECUTE_FAIL.getCode(), "JS 代码的 main 必须返回对象");
             }
             // 5. 返回值序列化：toJSON、getter 也在这里执行，同样受预算约束
             Object out = jsonStringify.call(cx, scope, json, new Object[]{result});
-            if (!(out instanceof String text)) {
+            if (!(out instanceof String)) {
                 throw exception0(WORKFLOW_EXECUTE_FAIL.getCode(), "JS 代码的返回值不能序列化为 JSON");
             }
+            String text = (String) out;
             if (text.length() > limits.getMaxResultLength()) {
                 throw exception0(WORKFLOW_EXECUTE_FAIL.getCode(), "JS 代码的返回值超过 " + limits.getMaxResultLength() + " 字符");
             }

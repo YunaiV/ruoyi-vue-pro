@@ -13,6 +13,7 @@ import cn.iocoder.yudao.module.ai1.enums.creation.image.AiImageStatusEnum;
 import cn.iocoder.yudao.module.ai1.enums.model.AiModelTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai1.enums.workflow.AiWorkflowNodeTypeEnum;
+import cn.iocoder.yudao.module.ai1.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai1.service.creation.image.AiImageService;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraphParser;
@@ -49,7 +50,7 @@ import static cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraph
  *
  * 1. 提交：按模型平台分流。Midjourney 走 {@link AiImageService#midjourneyImagine}（文生图、图生图、一致性），
  *    其它（通用模型、Seedream）走 {@link AiImageService#drawImage}；请求按画图页同一个 VO 校验，参数名与画图页表单一致
- * 2. 等待：在节点线程中每隔 {@link #pollIntervalMillis} 查询一次 ai1_image，直到成功、失败或超时；超时、停止由执行器中断节点线程
+ * 2. 等待：在节点线程中每隔 yudao.ai1.workflow.image.poll-interval 查询一次 ai1_image，直到成功、失败或超时；超时、停止由执行器中断节点线程
  * 3. 产物：图片由绘画转存到文件服务，记录在 ai1_image（user_id 为运行的触发用户，没有时为 0），「我的绘画」可以看到
  * 4. 停止、超时：只中断本节点的等待，上游任务撤不回，可能仍会出图并计费，结果只留在 ai1_image，不写入节点输出；失败不重试
  * 5. 用量：与绘画一致，不写请求日志；Seedream 的用量在 ai1_image.seedream_options.usage
@@ -65,11 +66,6 @@ import static cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraph
 @Slf4j
 public class AiWorkflowImageNodeHandler implements AiWorkflowNodeHandler {
 
-    // TODO @AI：properties 里？
-    /**
-     * 默认超时秒数：未配置 timeoutSeconds 时使用
-     */
-    private static final int DEFAULT_TIMEOUT_SECONDS = 300;
     /**
      * 输入快照中不包含的配置：只影响节点执行，不是生图参数
      */
@@ -81,13 +77,10 @@ public class AiWorkflowImageNodeHandler implements AiWorkflowNodeHandler {
     private AiModelService modelService;
 
     @Resource
-    private Validator validator;
+    private YudaoAiProperties aiProperties;
 
-    // TODO @AI：properties 里？
-    /**
-     * 查询生图结果的间隔（毫秒）
-     */
-    long pollIntervalMillis = 3000;
+    @Resource
+    private Validator validator;
 
     @Override
     public AiWorkflowNodeTypeEnum getType() {
@@ -182,13 +175,14 @@ public class AiWorkflowImageNodeHandler implements AiWorkflowNodeHandler {
     }
 
     /**
-     * 等待生图结果：每隔 {@link #pollIntervalMillis} 查询一次
+     * 等待生图结果：每隔 yudao.ai1.workflow.image.poll-interval 查询一次
      *
      * @param imageId 绘画记录编号
      * @return 成功的绘画记录
      * @throws IllegalStateException 等待中被中断（超时、停止）
      */
     private AiImageDO waitImage(Long imageId) {
+        long pollIntervalMillis = aiProperties.getWorkflow().getImage().getPollInterval().toMillis();
         while (true) {
             try {
                 Thread.sleep(pollIntervalMillis);
@@ -211,7 +205,8 @@ public class AiWorkflowImageNodeHandler implements AiWorkflowNodeHandler {
 
     @Override
     public Integer getTimeoutSeconds(AiWorkflowRunGraph.Node node) {
-        int timeoutSeconds = ObjUtil.defaultIfNull(node.getConfig().getInteger(CONFIG_TIMEOUT_SECONDS), DEFAULT_TIMEOUT_SECONDS);
+        int timeoutSeconds = ObjUtil.defaultIfNull(node.getConfig().getInteger(CONFIG_TIMEOUT_SECONDS),
+                aiProperties.getWorkflow().getImage().getTimeoutSeconds());
         return Math.max(1, Math.min(timeoutSeconds, AiWorkflowRunGraphValidator.IMAGE_MAX_TIMEOUT_SECONDS));
     }
 

@@ -85,8 +85,8 @@ public class AiWorkflowRunDO extends TenantBaseDO {
      */
     private Long duration;
     /**
-     * 检查点 JSON：执行在中断点挂起时，由工作流执行引擎的检查点 Saver（service.workflow.engine.AiWorkflowCheckpointSaver）写入最新一个检查点，
-     * 恢复执行时读出；运行结束时清空
+     * 检查点 JSON：执行在人工确认节点前挂起时，在改为等待确认、插入等待确认的节点运行的同一事务中写入最新一个检查点
+     * （AiWorkflowRunService#waitWorkflowRun）；恢复执行领取时按内容条件清空，停止、等待确认超时时一并清空
      */
     private String checkpoint;
 

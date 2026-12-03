@@ -31,6 +31,7 @@ import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -91,11 +92,11 @@ public class AiWorkflowAgentNodeHandlerTest extends BaseMockitoUnitTest {
         when(modelService.validateChatModel(2L, 3L)).thenReturn(model);
         ChatModel chatModel = mock(ChatModel.class);
         when(modelService.getChatModel(3L)).thenReturn(chatModel);
-        when(chatModel.call(any(Prompt.class))).thenReturn(new ChatResponse(List.of(new Generation(new AssistantMessage("您好")))));
+        when(chatModel.call(any(Prompt.class))).thenReturn(new ChatResponse(Collections.singletonList(new Generation(new AssistantMessage("您好")))));
         when(requestLogService.buildCreateReqDTO(any(), eq(1L), any(), eq(100L), eq(model))).thenReturn(new AiRequestLogCreateReqDTO());
         ToolCallback mcpTool = mock(ToolCallback.class);
         lenient().when(mcpTool.getToolDefinition()).thenReturn(ToolDefinition.builder().name("mcp_search").description("d").inputSchema("{}").build());
-        when(mcpToolProvider.getToolCallbacks(any())).thenReturn(List.of(mcpTool));
+        when(mcpToolProvider.getToolCallbacks(any())).thenReturn(Collections.singletonList(mcpTool));
         // 技能提供方装配失败：跳过、不重试，记录在输入快照
         when(skillToolProvider.getToolCallbacks(any())).thenThrow(new IllegalStateException("技能服务不可用"));
         AiWorkflowNodeContext context = context("{\"agentId\":10,\"prompt\":\"问题：{{start.question}}\"}", 1L);
@@ -107,7 +108,7 @@ public class AiWorkflowAgentNodeHandlerTest extends BaseMockitoUnitTest {
         // 断言：输出
         assertEquals("您好", result.getOutputs().get("text"));
         assertTrue(result.getOutputs().get("usage") instanceof Map);
-        assertEquals(List.of("mcp_search"), result.getInputs().get("tools"));
+        assertEquals(Collections.singletonList("mcp_search"), result.getInputs().get("tools"));
         assertEquals(1, ((List<?>) result.getInputs().get("skippedToolProviders")).size());
         // 断言：Prompt 使用 Agent 的系统指令与渲染后的输入
         ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
@@ -181,7 +182,7 @@ public class AiWorkflowAgentNodeHandlerTest extends BaseMockitoUnitTest {
 
     private static AiWorkflowNodeContext context(String config, Long userId) {
         AiWorkflowRunGraph.Node node = new AiWorkflowRunGraph.Node("agent_1", "agent", null, JSONObject.parseObject(config));
-        return new AiWorkflowNodeContext(100L, 1L, userId, node, Map.of("start", Map.of("question", "退货")));
+        return new AiWorkflowNodeContext(100L, 1L, userId, node, Collections.<String, Object>singletonMap("start", Collections.singletonMap("question", "退货")));
     }
 
 }

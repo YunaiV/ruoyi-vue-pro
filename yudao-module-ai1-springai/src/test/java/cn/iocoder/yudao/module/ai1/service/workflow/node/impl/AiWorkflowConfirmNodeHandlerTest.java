@@ -1,11 +1,15 @@
 package cn.iocoder.yudao.module.ai1.service.workflow.node.impl;
 
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
+import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
+import cn.iocoder.yudao.module.ai1.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai1.service.workflow.engine.AiWorkflowRunExecutor;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraph;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeContext;
 import com.alibaba.fastjson2.JSONObject;
 import org.junit.jupiter.api.Test;
+import org.mockito.InjectMocks;
+import org.mockito.Spy;
 
 import java.math.BigDecimal;
 import java.util.Arrays;
@@ -24,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * @author 芋道源码
  */
-public class AiWorkflowConfirmNodeHandlerTest {
+public class AiWorkflowConfirmNodeHandlerTest extends BaseMockitoUnitTest {
 
     private static final JSONObject CONFIG = JSONObject.parseObject("{\"message\":\"审核：{{start.q}}\",\"fields\":["
             + "{\"name\":\"approved\",\"label\":\"是否通过\",\"type\":\"boolean\",\"required\":true},"
@@ -32,15 +36,19 @@ public class AiWorkflowConfirmNodeHandlerTest {
             + "{\"name\":\"level\",\"label\":\"等级\",\"type\":\"select\",\"options\":[\"高\",\"低\"]},"
             + "{\"name\":\"note\",\"type\":\"textarea\"}]}");
 
-    private final AiWorkflowConfirmNodeHandler handler = new AiWorkflowConfirmNodeHandler();
+    @InjectMocks
+    private AiWorkflowConfirmNodeHandler handler;
+
+    @Spy
+    private YudaoAiProperties aiProperties = new YudaoAiProperties();
 
     @Test
     public void testBuildInputs() {
         Map<String, Object> inputs = handler.buildInputs(context(CONFIG, state("start", map("q", "文章"))));
         assertEquals("审核：文章", inputs.get("message"));
         assertEquals(4, ((List<?>) inputs.get("fields")).size());
-        // 未配置超时：默认 72 小时
-        assertEquals(AiWorkflowConfirmNodeHandler.DEFAULT_TIMEOUT_HOURS, inputs.get("timeoutHours"));
+        // 未配置超时：取 yudao.ai1.workflow.confirm.timeout-hours，默认 72 小时
+        assertEquals(72, inputs.get("timeoutHours"));
         long expireTime = ((Number) inputs.get(AiWorkflowConfirmNodeHandler.INPUT_EXPIRE_TIME)).longValue();
         assertTrue(Math.abs(expireTime - System.currentTimeMillis() - 72 * 3600_000L) < 60_000L);
     }
@@ -74,13 +82,14 @@ public class AiWorkflowConfirmNodeHandlerTest {
 
     @Test
     public void testExecute() {
-        Map<String, Object> submission = map(AiWorkflowRunExecutor.CONFIRM_VALUES, map("approved", true),
-                AiWorkflowRunExecutor.CONFIRM_USER_ID, 9L, AiWorkflowRunExecutor.CONFIRM_TIME, 123L);
+        // 提交内容中的确认结果（提交确认时写入节点运行）即输出
+        Map<String, Object> confirmOutputs = AiWorkflowConfirmNodeHandler.buildOutputs(map("approved", true), 9L);
+        Map<String, Object> submission = map(AiWorkflowRunExecutor.CONFIRM_OUTPUTS, confirmOutputs);
         Map<String, Object> outputs = handler.execute(context(CONFIG, state(AiWorkflowRunGraph.STATE_CONFIRM_KEY, submission)),
                 new HashMap<String, Object>()).getOutputs();
         assertEquals(Boolean.TRUE, outputs.get("approved"));
         assertEquals(9L, outputs.get("confirmUserId"));
-        assertEquals(123L, outputs.get("confirmTime"));
+        assertTrue(Math.abs(((Number) outputs.get("confirmTime")).longValue() - System.currentTimeMillis()) < 60_000L);
         // 没有提交内容
         assertThrows(ServiceException.class, () -> handler.execute(context(CONFIG, new HashMap<String, Object>()),
                 new HashMap<String, Object>()));

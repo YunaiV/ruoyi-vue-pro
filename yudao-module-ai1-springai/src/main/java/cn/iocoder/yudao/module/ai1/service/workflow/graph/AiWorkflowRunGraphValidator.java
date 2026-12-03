@@ -171,6 +171,10 @@ public class AiWorkflowRunGraphValidator {
      */
     private static final Pattern FIELD_NAME_PATTERN = Pattern.compile("^[A-Za-z_][A-Za-z0-9_]{0,63}$");
     /**
+     * 开始节点的参数名：与引用表达式的字段（[\w-]+）、前端 WORKFLOW_START_PARAMETER_NAME_PATTERN 一致，字母、数字、下划线、中划线
+     */
+    private static final Pattern START_PARAMETER_NAME_PATTERN = Pattern.compile("^[A-Za-z0-9_-]+$");
+    /**
      * JS 代码：须定义 main 函数
      */
     private static final Pattern CODE_MAIN_PATTERN = Pattern.compile("function\\s+main\\s*\\(");
@@ -720,28 +724,13 @@ public class AiWorkflowRunGraphValidator {
                 checker.optionalNumber(CONFIG_MAX_RETRIES, "重试次数", BigDecimal.ZERO, BigDecimal.valueOf(2), true);
             }
             case CONDITION -> validateConditionConfig(checker, outgoing);
-            case HTTP -> validateHttpConfig(checker);
-            case CODE -> {
-                String code = checker.requireString(CONFIG_CODE, "代码", false);
-                if (code != null && !CODE_MAIN_PATTERN.matcher(code).find()) {
-                    checker.error(CONFIG_CODE, "代码必须定义 function main(input)");
-                }
-                validateNameValueList(checker, CONFIG_INPUTS, "输入变量", name -> CODE_INPUT_NAME_PATTERN.matcher(name).matches()
-                        ? null : "只能包含字母、数字、下划线、$，不能以数字开头，最长 64 个字符");
-                checker.optionalNumber(CONFIG_TIMEOUT_SECONDS, "超时秒数", BigDecimal.ONE, BigDecimal.valueOf(CODE_MAX_TIMEOUT_SECONDS), true);
-            }
-            case AGENT -> {
-                checker.requirePositiveLong(CONFIG_AGENT_ID, "Agent");
-                checker.references(CONFIG_PROMPT, checker.requireString(CONFIG_PROMPT, "输入提示", false));
-                checker.optionalNumber(CONFIG_TIMEOUT_SECONDS, "超时秒数", BigDecimal.ONE, BigDecimal.valueOf(AGENT_MAX_TIMEOUT_SECONDS), true);
-            }
         }
-        // 联网搜索、循环、人工确认、生图
+        // HTTP 请求、JS 代码、Agent、联网搜索、循环、人工确认、生图
         validateExtNodeConfig(checker);
     }
 
     /**
-     * 校验联网搜索、循环、人工确认、生图的配置；其它类型不处理
+     * 校验 HTTP 请求、JS 代码、Agent、联网搜索、循环、人工确认、生图的配置；其它类型不处理
      *
      * 使用 if 判断而不是上面的 switch 分支：新增代码保持 JDK8 可编译的写法
      *
@@ -749,7 +738,21 @@ public class AiWorkflowRunGraphValidator {
      */
     private static void validateExtNodeConfig(ConfigChecker checker) {
         AiWorkflowNodeTypeEnum type = AiWorkflowNodeTypeEnum.valueOfType(checker.getNode().getType());
-        if (type == AiWorkflowNodeTypeEnum.SEARCH) {
+        if (type == AiWorkflowNodeTypeEnum.HTTP) {
+            validateHttpConfig(checker);
+        } else if (type == AiWorkflowNodeTypeEnum.CODE) {
+            String code = checker.requireString(CONFIG_CODE, "代码", false);
+            if (code != null && !CODE_MAIN_PATTERN.matcher(code).find()) {
+                checker.error(CONFIG_CODE, "代码必须定义 function main(input)");
+            }
+            validateNameValueList(checker, CONFIG_INPUTS, "输入变量", name -> CODE_INPUT_NAME_PATTERN.matcher(name).matches()
+                    ? null : "只能包含字母、数字、下划线、$，不能以数字开头，最长 64 个字符");
+            checker.optionalNumber(CONFIG_TIMEOUT_SECONDS, "超时秒数", BigDecimal.ONE, BigDecimal.valueOf(CODE_MAX_TIMEOUT_SECONDS), true);
+        } else if (type == AiWorkflowNodeTypeEnum.AGENT) {
+            checker.requirePositiveLong(CONFIG_AGENT_ID, "Agent");
+            checker.references(CONFIG_PROMPT, checker.requireString(CONFIG_PROMPT, "输入提示", false));
+            checker.optionalNumber(CONFIG_TIMEOUT_SECONDS, "超时秒数", BigDecimal.ONE, BigDecimal.valueOf(AGENT_MAX_TIMEOUT_SECONDS), true);
+        } else if (type == AiWorkflowNodeTypeEnum.SEARCH) {
             checker.references(CONFIG_QUERY, checker.requireString(CONFIG_QUERY, "搜索内容", false));
             checker.optionalNumber(CONFIG_COUNT, "结果条数", BigDecimal.ONE, BigDecimal.valueOf(SEARCH_MAX_COUNT), true);
             checker.optionalBoolean(CONFIG_SUMMARY, "是否返回摘要");
@@ -874,7 +877,7 @@ public class AiWorkflowRunGraphValidator {
             String type = field.getString(CONFIG_TYPE);
             if (!CONFIRM_FIELD_TYPES.contains(type)) {
                 checker.error(fieldPath + "." + CONFIG_TYPE, "表单字段(" + name + ")的类型只能是 " + CONFIRM_FIELD_TYPES);
-            } else if ("select".equals(type) && !isValidOptions(field.get(CONFIG_OPTIONS))) {
+            } else if (CONFIRM_FIELD_TYPE_SELECT.equals(type) && !isValidOptions(field.get(CONFIG_OPTIONS))) {
                 checker.error(fieldPath + "." + CONFIG_OPTIONS, "表单字段(" + name + ")是单选，至少需要一个选项，选项不能为空");
             }
         }
@@ -964,25 +967,23 @@ public class AiWorkflowRunGraphValidator {
         if ("GET".equals(method) && !HTTP_BODY_TYPE_NONE.equals(bodyType)) {
             checker.error(CONFIG_BODY_TYPE, "GET 请求不能带请求体");
         }
-        switch (bodyType) {
-            case HTTP_BODY_TYPE_JSON -> {
-                String body = checker.requireString(CONFIG_BODY, "JSON 请求体", false);
-                checker.references(CONFIG_BODY, body);
-                // 引用按 JSON 值替换，以 null 代入后必须是合法 JSON
-                if (body != null && !JSON.isValid(renderJson(body, null))) {
-                    checker.error(CONFIG_BODY, "JSON 请求体格式不正确：引用会按 JSON 值替换，例如 {\"q\": {{start.query}}}，不要再加引号");
-                }
+        if (HTTP_BODY_TYPE_JSON.equals(bodyType)) {
+            String body = checker.requireString(CONFIG_BODY, "JSON 请求体", false);
+            checker.references(CONFIG_BODY, body);
+            // 引用按 JSON 值替换，以 null 代入后必须是合法 JSON
+            if (body != null && !JSON.isValid(renderJson(body, null))) {
+                checker.error(CONFIG_BODY, "JSON 请求体格式不正确：引用会按 JSON 值替换，例如 {\"q\": {{start.query}}}，不要再加引号");
             }
-            case HTTP_BODY_TYPE_TEXT -> checker.references(CONFIG_BODY, checker.optionalString(CONFIG_BODY, "文本请求体"));
-            case HTTP_BODY_TYPE_FORM -> validateNameValueList(checker, CONFIG_FORM, "表单字段", name -> null);
-            default -> {
-            }
+        } else if (HTTP_BODY_TYPE_TEXT.equals(bodyType)) {
+            checker.references(CONFIG_BODY, checker.optionalString(CONFIG_BODY, "文本请求体"));
+        } else if (HTTP_BODY_TYPE_FORM.equals(bodyType)) {
+            validateNameValueList(checker, CONFIG_FORM, "表单字段", name -> null);
         }
         // 5. 超时、重试：重试只对 GET 生效，其它方法可能有副作用
         checker.optionalNumber(CONFIG_TIMEOUT_SECONDS, "超时秒数", BigDecimal.ONE, BigDecimal.valueOf(HTTP_MAX_TIMEOUT_SECONDS), true);
         checker.optionalNumber(CONFIG_MAX_RETRIES, "重试次数", BigDecimal.ZERO, BigDecimal.valueOf(MAX_RETRIES), true);
-        if (method != null && !"GET".equals(method) && checker.getConfig().get(CONFIG_MAX_RETRIES) instanceof Number retries
-                && retries.intValue() > 0) {
+        Object retries = checker.getConfig().get(CONFIG_MAX_RETRIES);
+        if (method != null && !"GET".equals(method) && retries instanceof Number && ((Number) retries).intValue() > 0) {
             checker.error(CONFIG_MAX_RETRIES, "重试只支持 GET 请求，其它方法可能有副作用");
         }
     }
@@ -1019,15 +1020,17 @@ public class AiWorkflowRunGraphValidator {
         if (value == null) {
             return;
         }
-        if (!(value instanceof JSONArray array)) {
+        if (!(value instanceof JSONArray)) {
             checker.error(field, fieldName + "必须是数组");
             return;
         }
+        JSONArray array = (JSONArray) value;
         // 2. 逐项：名称非空、合法、不重复；值必须是文本（可为空串）
         Set<String> names = new HashSet<>();
         for (int i = 0; i < array.size(); i++) {
             String itemPath = field + "[" + i + "]";
-            if (!(array.get(i) instanceof JSONObject item) || StrUtil.isBlank(item.getString(CONFIG_NAME))) {
+            JSONObject item = array.get(i) instanceof JSONObject ? (JSONObject) array.get(i) : null;
+            if (item == null || StrUtil.isBlank(item.getString(CONFIG_NAME))) {
                 checker.error(itemPath + "." + CONFIG_NAME, fieldName + "的名称不能为空");
                 continue;
             }
@@ -1048,7 +1051,8 @@ public class AiWorkflowRunGraphValidator {
     }
 
     /**
-     * 校验开始节点：参数可以缺省；有参数时必须是数组，参数名非空且不重复
+     * 校验开始节点：参数可以缺省；有参数时必须是数组，参数名非空、可被引用且不重复
+     * （都按去掉首尾空格后的名称，与运行时、前端一致）
      *
      * @param checker 节点配置的校验辅助
      */
@@ -1058,18 +1062,23 @@ public class AiWorkflowRunGraphValidator {
         if (parameters == null) {
             return;
         }
-        if (!(parameters instanceof JSONArray parameterArray)) {
+        if (!(parameters instanceof JSONArray)) {
             checker.error(CONFIG_PARAMETERS, "参数必须是数组");
             return;
         }
-        // 2. 参数名非空、不重复
+        // 2. 参数名非空、符合引用的字段规则、不重复
+        JSONArray parameterArray = (JSONArray) parameters;
         Set<String> names = new HashSet<>();
         for (int i = 0; i < parameterArray.size(); i++) {
             String field = CONFIG_PARAMETERS + "[" + i + "]." + CONFIG_NAME;
-            if (!(parameterArray.get(i) instanceof JSONObject parameter) || StrUtil.isBlank(parameter.getString(CONFIG_NAME))) {
+            Object parameter = parameterArray.get(i);
+            String name = parameter instanceof JSONObject ? StrUtil.trim(((JSONObject) parameter).getString(CONFIG_NAME)) : null;
+            if (StrUtil.isEmpty(name)) {
                 checker.error(field, "参数名不能为空");
-            } else if (!names.add(parameter.getString(CONFIG_NAME))) {
-                checker.error(field, "参数名(" + parameter.getString(CONFIG_NAME) + ")重复");
+            } else if (!START_PARAMETER_NAME_PATTERN.matcher(name).matches()) {
+                checker.error(field, "参数名(" + name + ")只能包含字母、数字、下划线、中划线");
+            } else if (!names.add(name)) {
+                checker.error(field, "参数名(" + name + ")重复");
             }
         }
     }

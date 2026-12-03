@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.ai1.framework.ai.config;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.webserch.AiWebSearchPlatformEnum;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -183,10 +184,110 @@ public class YudaoAiProperties {
          */
         @Valid
         private Code code = new Code();
+        /**
+         * HTTP 请求节点的执行限制
+         */
+        @Valid
+        private Http http = new Http();
+        /**
+         * 联网搜索节点的默认值
+         */
+        @Valid
+        private Search search = new Search();
+        /**
+         * 人工确认节点的默认值
+         */
+        @Valid
+        private Confirm confirm = new Confirm();
+        /**
+         * 生图节点的默认值
+         */
+        @Valid
+        private Image image = new Image();
 
         @AssertTrue(message = "工作流运行最长时长不能为负数，0 表示不限")
         public boolean isRunTimeoutValid() {
             return runTimeout == null || !runTimeout.isNegative();
+        }
+
+        /**
+         * HTTP 请求节点的执行限制。对照：Dify 的 HTTP_REQUEST_NODE_MAX_TEXT_SIZE
+         */
+        @Data
+        public static class Http {
+
+            /**
+             * 响应体的最大字节数：超出时节点失败，不读取剩余内容
+             */
+            @NotNull(message = "HTTP 请求节点响应体最大字节数不能为空")
+            @Min(value = 1, message = "HTTP 请求节点响应体最大字节数不能小于 1")
+            private Integer maxResponseBytes = 1024 * 1024;
+
+        }
+
+        /**
+         * 联网搜索节点的默认值：节点未配置时使用
+         */
+        @Data
+        public static class Search {
+
+            /**
+             * 默认超时秒数；节点可配置的上限为 30 秒
+             */
+            @NotNull(message = "联网搜索节点默认超时秒数不能为空")
+            @Min(value = 1, message = "联网搜索节点默认超时秒数不能小于 1")
+            @Max(value = 30, message = "联网搜索节点默认超时秒数不能大于 30")
+            private Integer timeoutSeconds = 15;
+            /**
+             * 默认结果条数；节点可配置的上限为 10 条
+             */
+            @NotNull(message = "联网搜索节点默认结果条数不能为空")
+            @Min(value = 1, message = "联网搜索节点默认结果条数不能小于 1")
+            @Max(value = 10, message = "联网搜索节点默认结果条数不能大于 10")
+            private Integer count = 5;
+
+        }
+
+        /**
+         * 人工确认节点的默认值：节点未配置时使用
+         */
+        @Data
+        public static class Confirm {
+
+            /**
+             * 默认超时小时数；节点可配置的上限为 720 小时
+             */
+            @NotNull(message = "人工确认节点默认超时小时数不能为空")
+            @Min(value = 1, message = "人工确认节点默认超时小时数不能小于 1")
+            @Max(value = 720, message = "人工确认节点默认超时小时数不能大于 720")
+            private Integer timeoutHours = 72;
+
+        }
+
+        /**
+         * 生图节点的默认值：节点未配置时使用
+         */
+        @Data
+        public static class Image {
+
+            /**
+             * 默认超时秒数；节点可配置的上限为 600 秒
+             */
+            @NotNull(message = "生图节点默认超时秒数不能为空")
+            @Min(value = 1, message = "生图节点默认超时秒数不能小于 1")
+            @Max(value = 600, message = "生图节点默认超时秒数不能大于 600")
+            private Integer timeoutSeconds = 300;
+            /**
+             * 查询生图结果的间隔
+             */
+            @NotNull(message = "生图节点查询结果间隔不能为空")
+            private Duration pollInterval = Duration.ofSeconds(3);
+
+            @AssertTrue(message = "生图节点查询结果间隔必须大于 0")
+            public boolean isPollIntervalValid() {
+                return pollInterval == null || pollInterval.compareTo(Duration.ZERO) > 0;
+            }
+
         }
 
         /**

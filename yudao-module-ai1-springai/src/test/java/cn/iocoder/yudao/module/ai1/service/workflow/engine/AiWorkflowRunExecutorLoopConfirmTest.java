@@ -46,13 +46,15 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
  * {@link AiWorkflowRunExecutor} 循环、人工确认的单元测试：真实编译、执行 LangGraph4j 图，数据库用 Mock 记录写入
  *
  * 覆盖：循环 ARRAY / COUNT（体内条件分支）/ 空数组 / 超过最大轮数；人工确认挂起（检查点写库、不释放）与按检查点 JSON 恢复、
- * 循环内两轮确认、挂起时已停止、提交内容与节点不对应
+ * 循环内两轮确认、挂起时已停止、没有已提交的确认；恢复执行先领取（领取不到不执行）、启动时恢复已提交确认还没领取的运行
  *
  * @author 芋道源码
  */
@@ -90,6 +92,14 @@ public class AiWorkflowRunExecutorLoopConfirmTest {
      */
     private volatile boolean waitResult = true;
     /**
+     * 已提交确认的节点运行：运行编号#节点编号#轮次 → 节点运行，模拟提交确认写入的确认结果
+     */
+    private final Map<String, AiWorkflowNodeRunDO> confirmedNodeRuns = new ConcurrentHashMap<>();
+    /**
+     * 恢复执行时 {@link AiWorkflowRunService#claimWorkflowRunResume} 的返回：false 表示已停止或已被领取
+     */
+    private volatile boolean claimResult = true;
+    /**
      * 阻塞的大模型节点开始执行
      */
     private final CountDownLatch blockingLlmStarted = new CountDownLatch(1);
@@ -124,11 +134,13 @@ public class AiWorkflowRunExecutorLoopConfirmTest {
                     runningNodeRunFinishes.add(invocation.getArgument(2));
                     return 1;
                 });
-        when(workflowRunService.waitWorkflowRun(anyLong(), any(AiWorkflowNodeRunDO.class))).thenAnswer(invocation -> {
+        when(workflowRunService.waitWorkflowRun(anyLong(), any(), any(AiWorkflowNodeRunDO.class))).thenAnswer(invocation -> {
+            // 停止先到：同一事务中不改状态、不写检查点、不插入
             if (!waitResult) {
                 return false;
             }
-            AiWorkflowNodeRunDO nodeRun = invocation.getArgument(1);
+            checkpointWrites.add(invocation.getArgument(1));
+            AiWorkflowNodeRunDO nodeRun = invocation.getArgument(2);
             nodeRun.setId(idGenerator.incrementAndGet());
             waitingNodeRuns.add(nodeRun);
             return true;
@@ -138,13 +150,19 @@ public class AiWorkflowRunExecutorLoopConfirmTest {
             return null;
         }).when(workflowRunService).updateWorkflowRunCheckpoint(anyLong(), any());
         when(workflowRunService.getWorkflowRunStatus(anyLong())).thenReturn(AiWorkflowRunStatusEnum.RUNNING.getStatus());
+        when(workflowRunService.claimWorkflowRunResume(anyLong(), any())).thenAnswer(invocation -> claimResult);
+        when(workflowRunService.getWorkflowNodeRunByRunIdAndNodeKey(anyLong(), any(), any())).thenAnswer(invocation ->
+                confirmedNodeRuns.get(invocation.getArgument(0) + "#" + invocation.getArgument(1) + "#" + invocation.getArgument(2)));
 
         executor = new AiWorkflowRunExecutor();
+        YudaoAiProperties aiProperties = new YudaoAiProperties();
+        AiWorkflowConfirmNodeHandler confirmNodeHandler = new AiWorkflowConfirmNodeHandler();
+        ReflectionTestUtils.setField(confirmNodeHandler, "aiProperties", aiProperties);
         List<AiWorkflowNodeHandler> handlers = new ArrayList<>(Arrays.asList(new AiWorkflowStartNodeHandler(),
                 new AiWorkflowTemplateNodeHandler(), new AiWorkflowConditionNodeHandler(), new AiWorkflowEndNodeHandler(),
-                new AiWorkflowConfirmNodeHandler(), new BlockingLlmNodeHandler()));
+                confirmNodeHandler, new BlockingLlmNodeHandler()));
         ReflectionTestUtils.setField(executor, "workflowRunService", workflowRunService);
-        ReflectionTestUtils.setField(executor, "aiProperties", new YudaoAiProperties());
+        ReflectionTestUtils.setField(executor, "aiProperties", aiProperties);
         ReflectionTestUtils.setField(executor, "nodeHandlers", handlers);
         executor.init();
     }
@@ -280,11 +298,12 @@ public class AiWorkflowRunExecutorLoopConfirmTest {
         String checkpointJson = lastCheckpoint();
         assertNotNull(checkpointJson);
 
-        // 2. 提交确认后从检查点 JSON 恢复：确认节点沿用原节点运行，之前的节点不重复执行
+        // 2. 提交确认后从检查点 JSON 恢复：先领取，确认结果取自确认节点运行；确认节点沿用原节点运行，之前的节点不重复执行
         Map<String, Object> values = AiWorkflowConfirmNodeHandler.validateValues(JSONObject.parseObject(CONFIRM_CONFIG),
                 params("approved", "true", "note", "ok"));
-        Map<String, Object> submission = AiWorkflowRunExecutor.buildConfirmSubmission(waiting, values, 2L);
-        executor.execute(run, runGraph, new AiWorkflowRunExecutor.ResumeRequest(checkpointJson, submission));
+        executor.execute(run, runGraph, confirm(waiting, values, 2L));
+        // 领取绑定本次挂起写入的检查点：滞后的请求领取不到下一次等待的
+        verify(workflowRunService).claimWorkflowRunResume(1L, checkpointJson);
 
         assertEquals(Arrays.asList("start", "tpl_a", "end"), nodeKeys());
         AiWorkflowNodeRunDO confirmUpdate = nodeRunUpdates.get(waiting.getId());
@@ -322,16 +341,14 @@ public class AiWorkflowRunExecutorLoopConfirmTest {
         assertEquals(0, waitingNodeRuns.get(0).getIterationIndex());
         assertEquals("第0轮", waitingNodeRuns.get(0).getInputs().get("message"));
         // 提交第 0 轮：进入第 1 轮再次挂起
-        executor.execute(run, runGraph, new AiWorkflowRunExecutor.ResumeRequest(lastCheckpoint(),
-                AiWorkflowRunExecutor.buildConfirmSubmission(waitingNodeRuns.get(0), params("note", "x"), 1L)));
+        executor.execute(run, runGraph, confirm(waitingNodeRuns.get(0), params("note", "x"), 1L));
         assertTrue(runUpdates.isEmpty());
         assertEquals(2, waitingNodeRuns.size());
         assertEquals(1, waitingNodeRuns.get(1).getIterationIndex());
         assertEquals("第1轮", waitingNodeRuns.get(1).getInputs().get("message"));
         assertNotNull(lastCheckpoint());
         // 提交第 1 轮：循环结束，运行成功
-        executor.execute(run, runGraph, new AiWorkflowRunExecutor.ResumeRequest(lastCheckpoint(),
-                AiWorkflowRunExecutor.buildConfirmSubmission(waitingNodeRuns.get(1), params("note", "y"), 1L)));
+        executor.execute(run, runGraph, confirm(waitingNodeRuns.get(1), params("note", "y"), 1L));
         assertEquals(1, runUpdates.size());
         assertEquals(AiWorkflowRunStatusEnum.SUCCESS.getStatus(), runUpdates.get(0).getStatus());
         assertEquals(Arrays.asList("x", "y"), runUpdates.get(0).getOutputs().get("notes"));
@@ -345,33 +362,92 @@ public class AiWorkflowRunExecutorLoopConfirmTest {
 
     @Test
     public void testConfirm_stoppedBeforeSuspend() {
-        // 挂起时运行已不在运行中（停止先到）：不等待确认，清空检查点
+        // 挂起时运行已不在运行中（停止先到）：不等待确认，检查点与等待在同一事务中，未写入
         waitResult = false;
         executor.execute(run(params("q", "hi")), graph(CONFIRM_GRAPH), null);
 
         assertTrue(waitingNodeRuns.isEmpty());
         assertTrue(runUpdates.isEmpty());
-        assertNull(lastCheckpoint());
+        assertTrue(checkpointWrites.isEmpty());
         assertEquals(1, runningNodeRunFinishes.size());
         assertEquals(AiWorkflowNodeRunStatusEnum.CANCELED.getStatus(), runningNodeRunFinishes.get(0).getStatus());
     }
 
     @Test
-    public void testConfirm_submissionMismatch() {
+    public void testConfirm_noConfirmedNodeRun() {
+        // 领取后读不到已提交的确认（确认节点运行不是运行中、没有确认结果）：运行失败，不执行确认节点之后的节点
         AiWorkflowRunGraph runGraph = graph(CONFIRM_GRAPH);
         AiWorkflowRunDO run = run(params("q", "hi"));
         executor.execute(run, runGraph, null);
-        AiWorkflowNodeRunDO waiting = waitingNodeRuns.get(0);
 
-        // 提交内容的节点不对应：运行失败
-        Map<String, Object> submission = AiWorkflowRunExecutor.buildConfirmSubmission(waiting, params("approved", true), 2L);
-        submission.put(AiWorkflowRunExecutor.CONFIRM_NODE_KEY, "other");
-        executor.execute(run, runGraph, new AiWorkflowRunExecutor.ResumeRequest(lastCheckpoint(), submission));
+        executor.execute(run, runGraph, new AiWorkflowRunExecutor.ResumeRequest(lastCheckpoint(), LocalDateTime.now()));
 
+        assertEquals(Arrays.asList("start", "tpl_a"), nodeKeys());
         assertEquals(1, runUpdates.size());
         assertEquals(AiWorkflowRunStatusEnum.FAILED.getStatus(), runUpdates.get(0).getStatus());
-        assertEquals("节点(confirm_1)执行失败：没有对应的确认提交", runUpdates.get(0).getErrorMessage());
+        assertTrue(runUpdates.get(0).getErrorMessage().contains("没有找到已提交的确认"), runUpdates.get(0).getErrorMessage());
         assertNull(lastCheckpoint());
+    }
+
+    @Test
+    public void testConfirm_claimFailed() {
+        // 领取不到（已被停止，或已由其它实例、启动时的恢复领取）：不执行，不写运行结果，也不再动检查点
+        AiWorkflowRunGraph runGraph = graph(CONFIRM_GRAPH);
+        AiWorkflowRunDO run = run(params("q", "hi"));
+        executor.execute(run, runGraph, null);
+        int checkpointWriteCount = checkpointWrites.size();
+        int nodeRunUpdateCount = nodeRunUpdates.size();
+        AiWorkflowRunExecutor.ResumeRequest resumeRequest = confirm(waitingNodeRuns.get(0), params("approved", true), 2L);
+        claimResult = false;
+
+        executor.execute(run, runGraph, resumeRequest);
+
+        assertEquals(Arrays.asList("start", "tpl_a"), nodeKeys());
+        assertTrue(runUpdates.isEmpty());
+        assertEquals(nodeRunUpdateCount, nodeRunUpdates.size());
+        assertEquals(checkpointWriteCount, checkpointWrites.size());
+        verify(workflowRunService, never()).getWorkflowNodeRunByRunIdAndNodeKey(anyLong(), any(), any());
+        assertFalse(executor.isLocalRunning(1L));
+    }
+
+    @Test
+    public void testResumeConfirmedRunList() throws Exception {
+        // 提交确认后、运行线程领取前进程中断：启动时恢复已提交确认的运行；挂起写库中途中断（没有确认结果）的跳过
+        AiWorkflowRunDO run = run(params("q", "hi"));
+        executor.execute(run, graph(CONFIRM_GRAPH), null);
+        confirm(waitingNodeRuns.get(0), params("approved", true), 2L);
+        AiWorkflowRunDO confirmedRun = run(params("q", "hi")).setGraph(CONFIRM_GRAPH).setCheckpoint(lastCheckpoint());
+        AiWorkflowRunDO unconfirmedRun = run(params("q", "hi")).setId(2L).setGraph(CONFIRM_GRAPH).setCheckpoint(lastCheckpoint());
+        when(workflowRunService.getWorkflowRunListToResume()).thenReturn(Arrays.asList(confirmedRun, unconfirmedRun));
+
+        executor.resumeConfirmedRunList();
+
+        long deadline = System.currentTimeMillis() + 5000L;
+        while (runUpdates.isEmpty() && System.currentTimeMillis() < deadline) {
+            Thread.sleep(20L);
+        }
+        assertEquals(1, runUpdates.size());
+        assertEquals(AiWorkflowRunStatusEnum.SUCCESS.getStatus(), runUpdates.get(0).getStatus());
+        assertEquals(Boolean.TRUE, runUpdates.get(0).getOutputs().get("approved"));
+        verify(workflowRunService).claimWorkflowRunResume(1L, confirmedRun.getCheckpoint());
+        verify(workflowRunService, never()).claimWorkflowRunResume(eq(2L), any());
+    }
+
+    @Test
+    public void testResumeConfirmedRunList_badCheckpoint() throws Exception {
+        // 启动恢复时检查点无法解析：转交运行线程，按同一检查点领取后改为失败，不一直停在运行中
+        AiWorkflowRunDO badRun = run(params("q", "hi")).setGraph(CONFIRM_GRAPH).setCheckpoint("坏检查点");
+        when(workflowRunService.getWorkflowRunListToResume()).thenReturn(Collections.singletonList(badRun));
+
+        executor.resumeConfirmedRunList();
+
+        long deadline = System.currentTimeMillis() + 5000L;
+        while (runUpdates.isEmpty() && System.currentTimeMillis() < deadline) {
+            Thread.sleep(20L);
+        }
+        verify(workflowRunService).claimWorkflowRunResume(1L, "坏检查点");
+        assertEquals(1, runUpdates.size());
+        assertEquals(AiWorkflowRunStatusEnum.FAILED.getStatus(), runUpdates.get(0).getStatus());
     }
 
     @Test
@@ -388,15 +464,15 @@ public class AiWorkflowRunExecutorLoopConfirmTest {
         final AiWorkflowRunGraph runGraph = graph(graph);
         final AiWorkflowRunDO run = run(params("q", "hi"));
         final Thread[] resumeThread = new Thread[1];
-        when(workflowRunService.waitWorkflowRun(anyLong(), any(AiWorkflowNodeRunDO.class))).thenAnswer(invocation -> {
-            AiWorkflowNodeRunDO nodeRun = invocation.getArgument(1);
+        when(workflowRunService.waitWorkflowRun(anyLong(), any(), any(AiWorkflowNodeRunDO.class))).thenAnswer(invocation -> {
+            checkpointWrites.add(invocation.getArgument(1));
+            AiWorkflowNodeRunDO nodeRun = invocation.getArgument(2);
             nodeRun.setId(100L);
             waitingNodeRuns.add(nodeRun);
             // 挂起已提交：恢复执行到大模型节点后，挂起线程才返回、收尾
             Map<String, Object> values = AiWorkflowConfirmNodeHandler.validateValues(JSONObject.parseObject(CONFIRM_CONFIG),
                     params("approved", "true"));
-            final AiWorkflowRunExecutor.ResumeRequest resumeRequest = new AiWorkflowRunExecutor.ResumeRequest(lastCheckpoint(),
-                    AiWorkflowRunExecutor.buildConfirmSubmission(nodeRun, values, 2L));
+            final AiWorkflowRunExecutor.ResumeRequest resumeRequest = confirm(nodeRun, values, 2L);
             resumeThread[0] = new Thread(() -> executor.execute(run, runGraph, resumeRequest));
             resumeThread[0].start();
             assertTrue(blockingLlmStarted.await(5, TimeUnit.SECONDS));
@@ -414,6 +490,40 @@ public class AiWorkflowRunExecutorLoopConfirmTest {
         AiWorkflowNodeRunDO llmUpdate = nodeRunUpdates.get(insertedNodeRuns.get(insertedNodeRuns.size() - 1).getId());
         assertEquals(AiWorkflowNodeRunStatusEnum.CANCELED.getStatus(), llmUpdate.getStatus());
         assertTrue(runUpdates.isEmpty());
+    }
+
+    @Test
+    public void testConfirm_badCheckpoint() {
+        // 领取到的检查点无法解析：运行失败，不遗留本实例的执行句柄
+        executor.execute(run(params("q", "hi")), graph(CONFIRM_GRAPH),
+                new AiWorkflowRunExecutor.ResumeRequest("坏检查点", LocalDateTime.now()));
+
+        assertEquals(1, runUpdates.size());
+        assertEquals(AiWorkflowRunStatusEnum.FAILED.getStatus(), runUpdates.get(0).getStatus());
+        assertFalse(executor.isLocalRunning(1L));
+    }
+
+    @Test
+    public void testRunThreadInterrupted() throws Exception {
+        // 没有停止，运行线程被中断（例如说服务停止时关闭线程池）：运行改为失败，不停在运行中
+        String graph = graph(Arrays.asList(
+                node("start", "start", "{\"parameters\":[]}"),
+                node("llm_1", "llm", "{\"modelId\":1,\"userPrompt\":\"hi\",\"timeoutSeconds\":30}"),
+                node("end", "end", "{\"outputs\":[{\"name\":\"text\",\"value\":\"{{llm_1.text}}\"}]}")),
+                Arrays.asList(edge("e1", "start", "llm_1", null), edge("e2", "llm_1", "end", null)));
+        final AiWorkflowRunGraph runGraph = graph(graph);
+        Thread runThread = new Thread(() -> executor.execute(run(new LinkedHashMap<String, Object>()), runGraph, null));
+        runThread.start();
+        assertTrue(blockingLlmStarted.await(5, TimeUnit.SECONDS));
+
+        runThread.interrupt();
+        runThread.join(5000);
+
+        assertFalse(runThread.isAlive());
+        assertEquals(1, runUpdates.size());
+        assertEquals(AiWorkflowRunStatusEnum.FAILED.getStatus(), runUpdates.get(0).getStatus());
+        assertEquals(AiWorkflowRunExecutor.STALE_RUN_ERROR_MESSAGE, runUpdates.get(0).getErrorMessage());
+        assertFalse(executor.isLocalRunning(1L));
     }
 
     // ========== 辅助 ==========
@@ -466,6 +576,18 @@ public class AiWorkflowRunExecutorLoopConfirmTest {
             indexes.add(nodeRun.getIterationIndex());
         }
         return indexes;
+    }
+
+    /**
+     * 模拟提交确认：确认节点运行改为运行中并写入确认结果，返回按库中检查点恢复的请求
+     */
+    private AiWorkflowRunExecutor.ResumeRequest confirm(AiWorkflowNodeRunDO waiting, Map<String, Object> values, Long userId) {
+        AiWorkflowNodeRunDO confirmed = new AiWorkflowNodeRunDO().setId(waiting.getId()).setRunId(waiting.getRunId())
+                .setNodeKey(waiting.getNodeKey()).setIterationIndex(waiting.getIterationIndex())
+                .setStatus(AiWorkflowNodeRunStatusEnum.RUNNING.getStatus()).setStartTime(waiting.getStartTime())
+                .setOutputs(AiWorkflowConfirmNodeHandler.buildOutputs(values, userId));
+        confirmedNodeRuns.put(waiting.getRunId() + "#" + waiting.getNodeKey() + "#" + waiting.getIterationIndex(), confirmed);
+        return new AiWorkflowRunExecutor.ResumeRequest(lastCheckpoint(), LocalDateTime.now());
     }
 
     private String lastCheckpoint() {

@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.ai1.enums.workflow.AiWorkflowNodeTypeEnum;
+import cn.iocoder.yudao.module.ai1.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.webserch.AiWebSearchClient;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.webserch.AiWebSearchRequest;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.webserch.AiWebSearchResponse;
@@ -14,10 +15,12 @@ import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeContext;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeHandler;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeResult;
 import com.alibaba.fastjson2.JSONObject;
+import jakarta.annotation.Resource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -43,22 +46,14 @@ import static cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraph
 @Component
 public class AiWorkflowSearchNodeHandler implements AiWorkflowNodeHandler {
 
-    // TODO @AI：properties 里？
-    /**
-     * 默认超时秒数：未配置 timeoutSeconds 时使用
-     */
-    private static final int DEFAULT_TIMEOUT_SECONDS = 15;
-    // TODO @AI：properties 里？
-    /**
-     * 默认结果条数：未配置 count 时使用
-     */
-    private static final int DEFAULT_COUNT = 5;
-
     /**
      * 联网搜索客户端：yudao.ai1.web-search.enable 为 true 时才有
      */
     @Autowired(required = false)
     private AiWebSearchClient webSearchClient;
+
+    @Resource
+    private YudaoAiProperties aiProperties;
 
     @Override
     public AiWorkflowNodeTypeEnum getType() {
@@ -70,7 +65,7 @@ public class AiWorkflowSearchNodeHandler implements AiWorkflowNodeHandler {
         JSONObject config = context.getNode().getConfig();
         Map<String, Object> inputs = new LinkedHashMap<>();
         inputs.put(CONFIG_QUERY, AiWorkflowGraphParser.render(config.getString(CONFIG_QUERY), context.getState()));
-        inputs.put(CONFIG_COUNT, ObjUtil.defaultIfNull(config.getInteger(CONFIG_COUNT), DEFAULT_COUNT));
+        inputs.put(CONFIG_COUNT, ObjUtil.defaultIfNull(config.getInteger(CONFIG_COUNT), aiProperties.getWorkflow().getSearch().getCount()));
         inputs.put(CONFIG_SUMMARY, Boolean.TRUE.equals(config.getBoolean(CONFIG_SUMMARY)));
         return inputs;
     }
@@ -94,8 +89,7 @@ public class AiWorkflowSearchNodeHandler implements AiWorkflowNodeHandler {
         // 3. 输出：结果按 1 开始编号，文本带 [n] 编号，便于大模型引用
         List<Map<String, Object>> results = new ArrayList<>();
         List<String> texts = new ArrayList<>();
-        List<AiWebSearchResponse.WebPage> pages = response != null && response.getLists() != null
-                ? response.getLists() : new ArrayList<>();
+        List<AiWebSearchResponse.WebPage> pages = response != null ? CollUtil.emptyIfNull(response.getLists()) : Collections.emptyList();
         for (AiWebSearchResponse.WebPage page : pages) {
             int index = results.size() + 1;
             Map<String, Object> result = new LinkedHashMap<>();
@@ -119,7 +113,8 @@ public class AiWorkflowSearchNodeHandler implements AiWorkflowNodeHandler {
 
     @Override
     public Integer getTimeoutSeconds(AiWorkflowRunGraph.Node node) {
-        int timeoutSeconds = ObjUtil.defaultIfNull(node.getConfig().getInteger(CONFIG_TIMEOUT_SECONDS), DEFAULT_TIMEOUT_SECONDS);
+        int timeoutSeconds = ObjUtil.defaultIfNull(node.getConfig().getInteger(CONFIG_TIMEOUT_SECONDS),
+                aiProperties.getWorkflow().getSearch().getTimeoutSeconds());
         return Math.max(1, Math.min(timeoutSeconds, AiWorkflowRunGraphValidator.SEARCH_MAX_TIMEOUT_SECONDS));
     }
 

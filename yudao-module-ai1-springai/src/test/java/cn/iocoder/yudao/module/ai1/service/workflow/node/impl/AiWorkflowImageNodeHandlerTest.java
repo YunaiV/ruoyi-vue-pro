@@ -8,6 +8,7 @@ import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai1.enums.creation.image.AiImageStatusEnum;
 import cn.iocoder.yudao.module.ai1.enums.model.AiModelTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
+import cn.iocoder.yudao.module.ai1.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai1.service.creation.image.AiImageService;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraph;
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
@@ -51,6 +53,7 @@ import static org.mockito.Mockito.when;
 public class AiWorkflowImageNodeHandlerTest {
 
     private AiWorkflowImageNodeHandler handler;
+    private YudaoAiProperties aiProperties;
     private AiImageService imageService;
     private AiModelService modelService;
 
@@ -59,7 +62,9 @@ public class AiWorkflowImageNodeHandlerTest {
         imageService = mock(AiImageService.class);
         modelService = mock(AiModelService.class);
         handler = new AiWorkflowImageNodeHandler();
-        handler.pollIntervalMillis = 10;
+        aiProperties = new YudaoAiProperties();
+        aiProperties.getWorkflow().getImage().setPollInterval(Duration.ofMillis(10));
+        ReflectionTestUtils.setField(handler, "aiProperties", aiProperties);
         ReflectionTestUtils.setField(handler, "imageService", imageService);
         ReflectionTestUtils.setField(handler, "modelService", modelService);
         ReflectionTestUtils.setField(handler, "validator", Validation.byDefaultProvider().configure()
@@ -155,7 +160,7 @@ public class AiWorkflowImageNodeHandlerTest {
         mockModel(1L, "OpenAI");
         when(imageService.drawImage(anyLong(), any(AiImageDrawReqVO.class))).thenReturn(100L);
         when(imageService.getImage(100L)).thenReturn(image(100L, AiImageStatusEnum.IN_PROGRESS, null));
-        handler.pollIntervalMillis = 50;
+        aiProperties.getWorkflow().getImage().setPollInterval(Duration.ofMillis(50));
 
         // 等待中被中断（超时、停止）：节点失败，不再查询
         AiWorkflowNodeContext context = context(1L, "{\"modelId\":1,\"prompt\":\"p\"}");

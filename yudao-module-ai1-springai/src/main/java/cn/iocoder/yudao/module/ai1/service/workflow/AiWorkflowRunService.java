@@ -128,13 +128,33 @@ public interface AiWorkflowRunService {
     List<AiWorkflowRunDO> getWorkflowRunListByStatus(Integer status);
 
     /**
-     * 挂起等待确认：在一个事务中把运行从运行中改为等待确认，并插入等待确认的节点运行
+     * 获得待恢复的运行列表：运行中且有检查点，即已提交确认、还没领取恢复的运行。
+     * 不忽略租户，调用方需在忽略租户的上下文中调用；返回完整字段（含图、检查点）
      *
-     * @param runId   运行编号
-     * @param nodeRun 等待确认的节点运行，插入后回填编号
-     * @return 是否挂起；运行已不在运行中（例如说已停止）时为 false，不插入
+     * @return 运行列表
      */
-    boolean waitWorkflowRun(Long runId, AiWorkflowNodeRunDO nodeRun);
+    List<AiWorkflowRunDO> getWorkflowRunListToResume();
+
+    /**
+     * 领取恢复：运行仍为运行中、并且库中检查点仍是本次恢复请求带的检查点时清空检查点，
+     * 多个恢复请求（提交确认、启动恢复）之间先到者生效；滞后的请求不会领取下一次等待的检查点
+     *
+     * @param id         运行编号
+     * @param checkpoint 恢复请求带的检查点 JSON（提交确认、启动恢复时从库中读出）
+     * @return 是否领取到；已停止、已由其它请求领取、已进入下一次等待时为 false
+     */
+    boolean claimWorkflowRunResume(Long id, String checkpoint);
+
+    /**
+     * 挂起等待确认：在一个事务中把运行从运行中改为等待确认并写入检查点，再插入等待确认的节点运行；
+     * 三者同时提交，不会出现「有检查点、没有等待确认的节点运行」
+     *
+     * @param runId      运行编号
+     * @param checkpoint 挂起时的检查点 JSON
+     * @param nodeRun    等待确认的节点运行，插入后回填编号
+     * @return 是否挂起；运行已不在运行中（例如说已停止）时为 false，不写检查点、不插入
+     */
+    boolean waitWorkflowRun(Long runId, String checkpoint, AiWorkflowNodeRunDO nodeRun);
 
     /**
      * 等待确认超时时，把运行与本次等待确认的节点运行改为失败；不要在其它事务内调用（未命中本次等待时会回滚所在事务）
@@ -145,9 +165,9 @@ public interface AiWorkflowRunService {
     boolean expireWorkflowRunIfTimeout(AiWorkflowRunDO run);
 
     /**
-     * 更新运行的检查点：写入只在运行中时生效（停止等先到时不写）；清空不限状态
+     * 更新运行的检查点：写入只在运行中时生效（停止等先到时不写）；清空不限状态。挂起时的写入见 {@link #waitWorkflowRun}
      *
-     * 清空由现有路径负责：运行结束、失败、挂起前已停止时 Saver 释放；提交确认（{@link #confirmWorkflowRun}）、
+     * 清空由现有路径负责：恢复执行的运行结束、失败时 Saver 释放；恢复执行开始时领取（{@link #claimWorkflowRunResume}）；
      * 停止（{@link #stopWorkflowRun}）、等待确认超时（{@link #expireWorkflowRunIfTimeout}）在改状态的同一条更新中清空
      *
      * @param id         运行编号
@@ -165,6 +185,16 @@ public interface AiWorkflowRunService {
      * @return 更新条数：0 表示运行或节点运行已不在运行中（例如说已停止）
      */
     int finishWorkflowNodeRun(Long runId, Long id, AiWorkflowNodeRunDO updateObj);
+
+    /**
+     * 获得节点运行：含输入、输出快照，不校验运行，供执行器使用
+     *
+     * @param runId          运行编号
+     * @param nodeKey        图中的节点编号
+     * @param iterationIndex 循环轮次；循环外为 -1
+     * @return 节点运行；不存在时为 null
+     */
+    AiWorkflowNodeRunDO getWorkflowNodeRunByRunIdAndNodeKey(Long runId, String nodeKey, Integer iterationIndex);
 
     /**
      * 创建节点运行

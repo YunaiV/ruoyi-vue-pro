@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.service.workflow.node.impl;
 
+import cn.hutool.core.map.MapUtil;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.ai1.framework.ai.config.YudaoAiProperties;
@@ -11,7 +12,8 @@ import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Spy;
 
-import java.util.List;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.Map;
 
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_EXECUTE_FAIL;
@@ -39,7 +41,8 @@ public class AiWorkflowCodeNodeHandlerTest extends BaseMockitoUnitTest {
                         + "{\"name\":\"rate\",\"value\":\"{{start.rate}}\"},{\"name\":\"title\",\"value\":\"标题：{{start.name}}\"}],"
                         + "\"code\":\"function main(input) {\\n  const total = input.items.reduce((sum, item) => sum + item.price, 0);\\n"
                         + "  return { total: total * input.rate, title: input.title, count: input.items.length };\\n}\"}",
-                Map.of("items", List.of(Map.of("price", 2), Map.of("price", 3)), "rate", 10, "name", "订单"));
+                MapUtil.<String, Object>builder("items", Arrays.asList(Collections.singletonMap("price", 2),
+                        Collections.singletonMap("price", 3))).put("rate", 10).put("name", "订单").build());
 
         // 调用
         Map<String, Object> inputs = handler.buildInputs(context);
@@ -63,7 +66,7 @@ public class AiWorkflowCodeNodeHandlerTest extends BaseMockitoUnitTest {
         assertFail("function main(input) { return { v: typeof load + typeof print + readFile('/etc/passwd') } }", "第 1 行");
         // 修改封存的标准对象失败，不影响下一次执行
         assertFail("function main(input) { Object.prototype.polluted = 1; return {} }", "第 1 行");
-        AiWorkflowNodeContext context = context("{\"code\":\"function main(input) { return { v: typeof ({}).polluted } }\"}", Map.of());
+        AiWorkflowNodeContext context = context("{\"code\":\"function main(input) { return { v: typeof ({}).polluted } }\"}", Collections.<String, Object>emptyMap());
         assertEquals("undefined", handler.execute(context, handler.buildInputs(context)).getOutputs().get("v"));
     }
 
@@ -109,7 +112,7 @@ public class AiWorkflowCodeNodeHandlerTest extends BaseMockitoUnitTest {
             org.mozilla.javascript.Context.exit();
         }
         // 退出后恢复正常
-        AiWorkflowNodeContext context = context("{\"code\":\"function main(input) { return { ok: true } }\"}", Map.of());
+        AiWorkflowNodeContext context = context("{\"code\":\"function main(input) { return { ok: true } }\"}", Collections.<String, Object>emptyMap());
         assertEquals(true, handler.execute(context, handler.buildInputs(context)).getOutputs().get("ok"));
     }
 
@@ -142,7 +145,7 @@ public class AiWorkflowCodeNodeHandlerTest extends BaseMockitoUnitTest {
         JSONObject config = new JSONObject();
         config.put("code", code);
         config.put("timeoutSeconds", timeoutSeconds);
-        AiWorkflowNodeContext context = context(config.toJSONString(), Map.of());
+        AiWorkflowNodeContext context = context(config.toJSONString(), Collections.<String, Object>emptyMap());
         return handler.execute(context, handler.buildInputs(context));
     }
 
@@ -151,7 +154,7 @@ public class AiWorkflowCodeNodeHandlerTest extends BaseMockitoUnitTest {
     }
 
     private static AiWorkflowNodeContext context(String config, Map<String, Object> startOutput) {
-        return new AiWorkflowNodeContext(1L, 1L, 1L, node(config), Map.of("start", startOutput));
+        return new AiWorkflowNodeContext(1L, 1L, 1L, node(config), Collections.<String, Object>singletonMap("start", startOutput));
     }
 
 }

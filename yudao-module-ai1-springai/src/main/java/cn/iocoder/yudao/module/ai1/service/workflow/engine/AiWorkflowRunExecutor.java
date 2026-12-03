@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.service.workflow.engine;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.exceptions.ExceptionUtil;
 import cn.hutool.core.thread.ThreadFactoryBuilder;
 import cn.hutool.core.util.StrUtil;
@@ -14,6 +15,7 @@ import cn.iocoder.yudao.module.ai1.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai1.service.workflow.AiWorkflowRunService;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraphParser;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraph;
+import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraphValidator;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeContext;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeHandler;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeResult;
@@ -21,6 +23,7 @@ import com.alibaba.fastjson2.JSON;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import jakarta.annotation.Resource;
+import lombok.Value;
 import lombok.extern.slf4j.Slf4j;
 import org.bsc.async.AsyncGenerator;
 import org.bsc.langgraph4j.CompileConfig;
@@ -86,8 +89,12 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
  * 8. 循环：用 LangGraph4j 原生回边编译，循环节点 → 循环体入口 → … → 出口 → 循环节点，循环节点按进度路由进入循环体或离开，
  *    进度保存在状态的 __loop__:循环节点编号 中（随检查点持久化）。每轮开始前清空循环体内节点的上一轮输出；
  *    体内节点每轮写一条节点运行（iteration_index 为轮次），循环节点自身一条（-1），全部轮次结束时写入收集的输出
- * 9. 人工确认：编译时对确认节点设置 interruptBefore。执行到确认节点前挂起：检查点写库，运行改为等待确认并插入等待确认的节点运行，
- *    释放运行线程；提交确认后由 {@link #resume} 从库中的检查点继续（可以换实例），提交内容经状态的 __confirm__ 交给确认节点
+ * 9. 人工确认：编译时对确认节点设置 interruptBefore。执行到确认节点前挂起：在一个事务中运行改为等待确认、写入检查点、插入等待确认的节点运行，
+ *    释放运行线程。提交确认时运行改为运行中、确认结果写入确认节点的节点运行，库中检查点保留；{@link #resume} 的运行线程开始时先领取
+ *    （库中检查点仍是本请求带的才清空，先到者生效，滞后请求领取不到下一次等待的），再从检查点继续（可以换实例），
+ *    确认结果经状态的 __confirm__ 交给确认节点。
+ *    挂起事务提交前中断的，同执行中途中断；领取前进程中断（重启、排队中停机）的，启动时由 {@link #resumeConfirmedRunList} 再恢复；
+ *    领取之后中断的不重放（已执行的节点可能有副作用），按残留运行处理
  *
  * 未实现：跨实例中断正在执行的节点（其它实例只在下一个节点开始前读到停止）
  *
@@ -119,6 +126,12 @@ public class AiWorkflowRunExecutor {
      * 超时后强制中断，避免运行线程一直等待
      */
     static final Duration BRANCH_AWAIT_TIMEOUT = Duration.ofSeconds(30);
+    /**
+     * 服务停止时，等待运行线程收尾的最长时间
+     *
+     * 不对齐某个配置，是兜底值：运行线程已被中断，正常很快把运行改为失败；超时后不再等待，避免拖慢停机，未收尾的按残留运行处理
+     */
+    static final Duration SHUTDOWN_AWAIT_TIMEOUT = Duration.ofSeconds(10);
 
     /**
      * 残留运行的失败原因：执行实例中断（例如说服务重启）后，运行不会再结束
@@ -152,15 +165,14 @@ public class AiWorkflowRunExecutor {
     private static final String LOOP_NODE_RUN_ID = "nodeRunId";
     private static final String LOOP_START_TIME = "startTime";
     /**
-     * 人工确认提交内容的字段，见 {@link #buildConfirmSubmission}
+     * 人工确认提交内容的字段，见 {@link #buildConfirmSubmission}：nodeRunId 确认节点的节点运行编号、nodeKey 节点编号、
+     * iterationIndex 轮次、startTime 节点运行开始时间（毫秒时间戳）、outputs 确认结果（即确认节点的输出）
      */
     public static final String CONFIRM_NODE_RUN_ID = "nodeRunId";
     public static final String CONFIRM_NODE_KEY = "nodeKey";
     public static final String CONFIRM_ITERATION_INDEX = "iterationIndex";
     public static final String CONFIRM_START_TIME = "startTime";
-    public static final String CONFIRM_VALUES = "values";
-    public static final String CONFIRM_USER_ID = "userId";
-    public static final String CONFIRM_TIME = "time";
+    public static final String CONFIRM_OUTPUTS = "outputs";
 
     @Resource
     @Lazy // 延迟加载，避免循环依赖
@@ -234,6 +246,14 @@ public class AiWorkflowRunExecutor {
     public void destroy() {
         runExecutor.shutdownNow();
         nodeExecutor.shutdownNow();
+        // 等运行线程收尾（被中断的运行改为失败）后再继续关闭，避免数据源先关闭、运行停在运行中；超时后不再等待，由残留清理兜底
+        try {
+            if (!runExecutor.awaitTermination(SHUTDOWN_AWAIT_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS)) {
+                log.warn("[destroy][等待工作流运行线程收尾超时（{} 秒）]", SHUTDOWN_AWAIT_TIMEOUT.getSeconds());
+            }
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     // ========== 提交与停止 ==========
@@ -250,36 +270,57 @@ public class AiWorkflowRunExecutor {
     }
 
     /**
-     * 提交确认后，从库中的检查点继续执行：调用方已把运行从等待确认改为运行中、清空库中检查点、确认节点运行改为运行中
+     * 提交确认后，从库中的检查点继续执行：调用方已把运行从等待确认改为运行中（保留库中检查点）、
+     * 确认节点运行改为运行中并写入确认结果
+     *
+     * 运行线程开始时先领取（清空库中检查点，先到者生效）；领取不到说明已被停止、或已由其它实例恢复，不再执行
      *
      * @param run            运行
      * @param graph          校验通过的运行图（本次运行冗余保存的图）
      * @param checkpointJson 挂起时写库的检查点 JSON
-     * @param submission     提交内容，见 {@link #buildConfirmSubmission}
      * @throws RejectedExecutionException 运行线程池已关闭（服务停止中）
      */
-    public void resume(AiWorkflowRunDO run, AiWorkflowRunGraph graph, String checkpointJson, Map<String, Object> submission) {
-        ResumeRequest resumeRequest = new ResumeRequest(checkpointJson, submission);
+    public void resume(AiWorkflowRunDO run, AiWorkflowRunGraph graph, String checkpointJson) {
+        ResumeRequest resumeRequest = new ResumeRequest(checkpointJson, LocalDateTime.now());
         runExecutor.execute(() -> TenantUtils.execute(run.getTenantId(), () -> execute(run, graph, resumeRequest)));
+    }
+
+    /**
+     * 获得已提交确认、等待恢复的确认节点运行：检查点的下一个节点即确认节点，其节点运行为运行中、并已写入确认结果
+     *
+     * @param runId          运行编号
+     * @param graph          运行图
+     * @param checkpointJson 库中的检查点 JSON
+     * @return 节点运行；不是已提交确认的状态（例如说挂起写库的中途）时为 null
+     */
+    private AiWorkflowNodeRunDO getConfirmedNodeRun(Long runId, AiWorkflowRunGraph graph, String checkpointJson) {
+        Checkpoint checkpoint = AiWorkflowCheckpointSaver.decode(checkpointJson);
+        AiWorkflowRunGraph.Node node = graph.getNodeMap().get(checkpoint.getNextNodeId());
+        if (node == null || !AiWorkflowNodeTypeEnum.CONFIRM.getType().equals(node.getType())) {
+            return null;
+        }
+        AiWorkflowNodeRunDO nodeRun = workflowRunService.getWorkflowNodeRunByRunIdAndNodeKey(runId, node.getId(),
+                getIterationIndex(node, checkpoint.getState()));
+        if (nodeRun == null || !AiWorkflowNodeRunStatusEnum.RUNNING.getStatus().equals(nodeRun.getStatus())
+                || nodeRun.getOutputs() == null) {
+            return null;
+        }
+        return nodeRun;
     }
 
     /**
      * 构建人工确认的提交内容，恢复执行时写入状态的 {@link AiWorkflowRunGraph#STATE_CONFIRM_KEY}
      *
-     * @param nodeRun 等待确认的节点运行
-     * @param values  校验后的表单值
-     * @param userId  确认人
+     * @param nodeRun 已提交确认的节点运行，输出为确认结果
      * @return 提交内容
      */
-    public static Map<String, Object> buildConfirmSubmission(AiWorkflowNodeRunDO nodeRun, Map<String, Object> values, Long userId) {
+    private static Map<String, Object> buildConfirmSubmission(AiWorkflowNodeRunDO nodeRun) {
         Map<String, Object> submission = new LinkedHashMap<>();
         submission.put(CONFIRM_NODE_RUN_ID, nodeRun.getId());
         submission.put(CONFIRM_NODE_KEY, nodeRun.getNodeKey());
         submission.put(CONFIRM_ITERATION_INDEX, nodeRun.getIterationIndex());
         submission.put(CONFIRM_START_TIME, nodeRun.getStartTime().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli());
-        submission.put(CONFIRM_VALUES, values);
-        submission.put(CONFIRM_USER_ID, userId);
-        submission.put(CONFIRM_TIME, System.currentTimeMillis());
+        submission.put(CONFIRM_OUTPUTS, nodeRun.getOutputs());
         return submission;
     }
 
@@ -332,52 +373,111 @@ public class AiWorkflowRunExecutor {
      * @param run 运行
      */
     public void failStaleRun(AiWorkflowRunDO run) {
-        // 1. 运行改为失败：只在仍为运行中时更新，已结束、已停止的不处理
+        if (failRunningRun(run, STALE_RUN_ERROR_MESSAGE)) {
+            log.warn("[failStaleRun][运行({}) 执行实例中断，已改为失败]", run.getId());
+        }
+    }
+
+    /**
+     * 不在本实例执行的运行改为失败：只在仍为运行中时更新，已结束、已停止的不处理；运行中的节点同时改为失败
+     *
+     * @param run          运行
+     * @param errorMessage 失败原因
+     * @return 是否改为失败
+     */
+    private boolean failRunningRun(AiWorkflowRunDO run, String errorMessage) {
+        // 1. 运行改为失败
         LocalDateTime now = LocalDateTime.now();
         AiWorkflowRunDO updateObj = new AiWorkflowRunDO().setStatus(AiWorkflowRunStatusEnum.FAILED.getStatus())
-                .setErrorMessage(STALE_RUN_ERROR_MESSAGE).setEndTime(now)
+                .setErrorMessage(errorMessage).setEndTime(now)
                 .setDuration(Duration.between(run.getStartTime(), now).toMillis());
         int updated = workflowRunService.updateWorkflowRunByIdAndStatus(run.getId(),
                 AiWorkflowRunStatusEnum.RUNNING.getStatus(), updateObj);
         if (updated == 0) {
-            return;
+            return false;
         }
         // 2. 运行中的节点同时改为失败
         AiWorkflowNodeRunDO nodeRunUpdateObj = new AiWorkflowNodeRunDO().setStatus(AiWorkflowNodeRunStatusEnum.FAILED.getStatus())
-                .setErrorMessage(STALE_RUN_ERROR_MESSAGE).setEndTime(now);
+                .setErrorMessage(errorMessage).setEndTime(now);
         workflowRunService.updateWorkflowNodeRunByRunIdAndStatus(run.getId(), AiWorkflowNodeRunStatusEnum.RUNNING.getStatus(),
                 nodeRunUpdateObj);
-        log.warn("[failStaleRun][运行({}) 执行实例中断，已改为失败]", run.getId());
+        return true;
     }
 
     /**
      * 服务启动时，清理残留运行：只处理开始时间早于（最长执行时长 + 余量）的，避免误伤其它实例上正在执行的运行；
-     * 未配置最长执行时长时跳过
+     * 未配置最长执行时长时跳过。之后恢复已提交确认、还没开始恢复执行的运行，见 {@link #resumeConfirmedRunList}
      */
     @EventListener(ApplicationReadyEvent.class)
     public void cleanStaleRunList() {
-        // 0. 等待确认已超时的运行改为失败：没有定时任务，启动时扫描一次，其余在提交确认、查看详情时判断
+        // 1. 等待确认已超时的运行改为失败：没有定时任务，启动时扫描一次，其余在提交确认、查看详情时判断
         try {
             TenantUtils.executeIgnore(() -> workflowRunService.getWorkflowRunListByStatus(AiWorkflowRunStatusEnum.WAITING.getStatus())
                     .forEach(run -> TenantUtils.execute(run.getTenantId(), () -> workflowRunService.expireWorkflowRunIfTimeout(run))));
         } catch (Exception ex) {
             log.error("[cleanStaleRunList][清理等待确认超时的工作流运行失败]", ex);
         }
-        // 1. 未配置最长执行时长：无法区分残留与长时间运行，跳过
+        // 2. 残留运行：跨租户查询，再在各自租户内改为失败；未配置最长执行时长时无法区分残留与长时间运行，跳过
         LocalDateTime staleRunStartTime = getStaleRunStartTime();
         if (staleRunStartTime == null) {
             log.info("[cleanStaleRunList][未配置工作流运行最长时长，跳过按时长清理残留的工作流运行]");
+        } else {
+            try {
+                TenantUtils.executeIgnore(() -> workflowRunService.getWorkflowRunListByStatusAndStartTimeLt(
+                                AiWorkflowRunStatusEnum.RUNNING.getStatus(), staleRunStartTime)
+                        .forEach(run -> TenantUtils.execute(run.getTenantId(), () -> failStaleRun(run))));
+            } catch (Exception ex) {
+                // 运行表未创建等情况，只记录日志，不影响启动
+                log.error("[cleanStaleRunList][清理残留的工作流运行失败]", ex);
+            }
+        }
+        // 3. 已提交确认、还没开始恢复执行的运行：再恢复
+        resumeConfirmedRunList();
+    }
+
+    /**
+     * 恢复已提交确认、还没开始恢复执行的运行：提交确认后、运行线程领取前进程中断（例如说重启、排队中停机）时，
+     * 运行停在运行中，库中检查点与确认节点运行中的确认结果都保留。多个实例同时启动时各自提交，由领取保证只执行一次
+     */
+    void resumeConfirmedRunList() {
+        List<AiWorkflowRunDO> runs;
+        try {
+            runs = TenantUtils.executeIgnore(() -> workflowRunService.getWorkflowRunListToResume());
+        } catch (Exception ex) {
+            log.error("[resumeConfirmedRunList][查询待恢复的工作流运行失败]", ex);
             return;
         }
-        // 2. 跨租户查询残留运行，再在各自租户内改为失败
-        try {
-            TenantUtils.executeIgnore(() -> workflowRunService.getWorkflowRunListByStatusAndStartTimeLt(
-                            AiWorkflowRunStatusEnum.RUNNING.getStatus(), staleRunStartTime)
-                    .forEach(run -> TenantUtils.execute(run.getTenantId(), () -> failStaleRun(run))));
-        } catch (Exception ex) {
-            // 运行表未创建等情况，只记录日志，不影响启动
-            log.error("[cleanStaleRunList][清理残留的工作流运行失败]", ex);
+        for (AiWorkflowRunDO run : runs) {
+            try {
+                TenantUtils.execute(run.getTenantId(), () -> resumeConfirmedRun(run));
+            } catch (Exception ex) {
+                log.error("[resumeConfirmedRunList][运行({}) 恢复失败]", run.getId(), ex);
+            }
         }
+    }
+
+    private void resumeConfirmedRun(AiWorkflowRunDO run) {
+        // 1. 运行图：创建时已校验，当前校验不通过时无法恢复，改为失败
+        AiWorkflowRunGraphValidator.Result result = AiWorkflowRunGraphValidator.validate(run.getGraph());
+        if (CollUtil.isNotEmpty(result.getErrors())) {
+            failRunningRun(run, "运行图校验不通过，无法恢复：" + result.getErrors().get(0).getMessage());
+            return;
+        }
+        // 2. 检查点无法解析：转交运行线程，按本检查点领取成功后改为失败（同恢复执行时的坏检查点）；已被停止、领取时不处理
+        try {
+            AiWorkflowCheckpointSaver.decode(run.getCheckpoint());
+        } catch (Exception ex) {
+            log.warn("[resumeConfirmedRun][运行({}) 检查点无法解析，转交运行线程改为失败]", run.getId(), ex);
+            resume(run, result.getGraph(), run.getCheckpoint());
+            return;
+        }
+        // 3. 只恢复已提交确认的：没有确认结果（例如说挂起与写检查点还不在同一事务时，中途中断留下的）不恢复
+        if (getConfirmedNodeRun(run.getId(), result.getGraph(), run.getCheckpoint()) == null) {
+            log.warn("[resumeConfirmedRun][运行({}) 有检查点但没有已提交的确认，跳过]", run.getId());
+            return;
+        }
+        resume(run, result.getGraph(), run.getCheckpoint());
+        log.info("[resumeConfirmedRun][运行({}) 已提交确认，重新提交恢复执行]", run.getId());
     }
 
     // ========== 执行 ==========
@@ -394,19 +494,34 @@ public class AiWorkflowRunExecutor {
      * @param resumeRequest 提交确认后的恢复请求；新运行为 null
      */
     void execute(AiWorkflowRunDO run, AiWorkflowRunGraph graph, ResumeRequest resumeRequest) {
-        // 1.1 截止时间：配置了最长执行时长才计算，否则不限；恢复执行从恢复时重新计算，不含等待确认的时间
+        // 0. 恢复执行：先领取（库中检查点仍是本请求带的才清空，先到者生效）。领取不到说明已被停止、已由其它实例恢复，
+        // 或本请求已滞后（运行已进入下一次等待）；领取出错时保持待恢复，由下次启动再恢复
+        if (resumeRequest != null) {
+            try {
+                if (!workflowRunService.claimWorkflowRunResume(run.getId(), resumeRequest.getCheckpointJson())) {
+                    log.info("[execute][运行({}) 已不在待恢复状态（已停止、已由其它实例恢复或请求已滞后），不再执行]", run.getId());
+                    return;
+                }
+            } catch (Exception ex) {
+                log.error("[execute][运行({}) 领取恢复失败，待下次启动时恢复]", run.getId(), ex);
+                return;
+            }
+        }
+        // 1.1 截止时间：配置了最长执行时长才计算，否则不限；恢复执行从提交恢复时起算（含排队），不含等待确认的时间
         Duration runTimeout = aiProperties.getWorkflow().getRunTimeout();
-        LocalDateTime baseTime = resumeRequest != null ? LocalDateTime.now() : run.getStartTime();
+        LocalDateTime baseTime = resumeRequest != null ? resumeRequest.getResumeTime() : run.getStartTime();
         long deadline = isRunTimeoutEnabled(runTimeout)
                 ? baseTime.plus(runTimeout).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
                 : RunHandle.NO_DEADLINE;
-        // 1.2 登记执行句柄，供停止接口取消；每个运行一个检查点 Saver，恢复时带上库中的检查点
+        // 1.2 登记执行句柄，供停止接口取消
         RunHandle handle = new RunHandle(run, deadline);
         runHandleMap.put(run.getId(), handle);
-        AiWorkflowCheckpointSaver checkpointSaver = new AiWorkflowCheckpointSaver(run.getId(), workflowRunService,
-                resumeRequest != null ? resumeRequest.checkpointJson : null);
+        AiWorkflowCheckpointSaver checkpointSaver = null;
         RunnableConfig runnableConfig = null;
         try {
+            // 2.0 每个运行一个检查点 Saver，恢复时带上库中的检查点：解析失败（坏检查点）时运行失败，句柄由收尾移除
+            checkpointSaver = new AiWorkflowCheckpointSaver(run.getId(), workflowRunService,
+                    resumeRequest != null ? resumeRequest.getCheckpointJson() : null);
             // 2.1 编译；有并行分叉时，为每个分叉指定本运行的分支线程池
             CompiledGraph<AgentState> compiledGraph = compile(graph, handle, checkpointSaver);
             RunnableConfig.Builder configBuilder = RunnableConfig.builder().threadId("wf-run-" + run.getId());
@@ -417,11 +532,15 @@ public class AiWorkflowRunExecutor {
             }
             runnableConfig = configBuilder.build();
 
-            // 2.2 逐步推进，取最后一步的状态：新运行从调用参数开始；恢复时从检查点继续，提交内容写入状态
+            // 2.2 逐步推进，取最后一步的状态：新运行从调用参数开始；恢复时从检查点继续，提交内容（确认结果）写入状态
             GraphInput graphInput;
             if (resumeRequest != null) {
+                AiWorkflowNodeRunDO confirmedNodeRun = getConfirmedNodeRun(run.getId(), graph, resumeRequest.getCheckpointJson());
+                if (confirmedNodeRun == null) {
+                    throw new RunFailedException("没有找到已提交的确认，无法继续运行");
+                }
                 Map<String, Object> resumeInput = new HashMap<>();
-                resumeInput.put(AiWorkflowRunGraph.STATE_CONFIRM_KEY, resumeRequest.submission);
+                resumeInput.put(AiWorkflowRunGraph.STATE_CONFIRM_KEY, buildConfirmSubmission(confirmedNodeRun));
                 graphInput = GraphInput.resume(resumeInput);
             } else {
                 Map<String, Object> input = new HashMap<>();
@@ -433,6 +552,10 @@ public class AiWorkflowRunExecutor {
             AsyncGenerator<NodeOutput<AgentState>> generator = compiledGraph.stream(graphInput, runnableConfig);
             for (NodeOutput<AgentState> output : generator) {
                 lastState = output.state();
+            }
+            // 运行线程被中断（例如说服务停止时关闭线程池）：官方流式执行会提前结束，不能当作成功或挂起，按中断收尾
+            if (Thread.currentThread().isInterrupted()) {
+                throw new RunCanceledException();
             }
 
             // 2.3 挂起：执行到人工确认节点前中断，运行改为等待确认，不写运行结果
@@ -464,14 +587,17 @@ public class AiWorkflowRunExecutor {
             String message = handle.failedMessage;
             if (message == null) {
                 if (ExceptionUtil.getCausedBy(ex, RunCanceledException.class) != null) {
-                    log.info("[execute][运行({}) 已停止]", run.getId());
-                    finishRunningNodeRuns(handle, AiWorkflowNodeRunStatusEnum.CANCELED, CANCELED_ERROR_MESSAGE);
-                    return;
-                }
-                RunFailedException failedException = (RunFailedException) ExceptionUtil.getCausedBy(ex, RunFailedException.class);
-                message = failedException != null ? failedException.getMessage() : buildErrorMessage(ex);
-                if (failedException == null) {
-                    log.error("[execute][运行({}) 执行异常]", run.getId(), ex);
+                    // 没有停止（取消标记未设置）却被中止：运行线程被中断（例如说服务停止时关闭线程池），按失败收尾，不停在运行中；
+                    // 与停止并发时，失败按「仍为运行中」条件写入，已取消先到者生效。清除中断标记，避免收尾写库时取连接被中断
+                    log.warn("[execute][运行({}) 运行线程被中断，改为失败]", run.getId());
+                    Thread.interrupted();
+                    message = STALE_RUN_ERROR_MESSAGE;
+                } else {
+                    RunFailedException failedException = (RunFailedException) ExceptionUtil.getCausedBy(ex, RunFailedException.class);
+                    message = failedException != null ? failedException.getMessage() : buildErrorMessage(ex);
+                    if (failedException == null) {
+                        log.error("[execute][运行({}) 执行异常]", run.getId(), ex);
+                    }
                 }
             }
             finishRunningNodeRuns(handle, AiWorkflowNodeRunStatusEnum.FAILED, message);
@@ -488,9 +614,10 @@ public class AiWorkflowRunExecutor {
     }
 
     /**
-     * 挂起：执行到人工确认节点前中断，检查点已由 Saver 写库。在一个事务中把运行从运行中改为等待确认、插入等待确认的节点运行
+     * 挂起：执行到人工确认节点前中断，Saver 只记录检查点。在一个事务中把运行从运行中改为等待确认并写入检查点、插入等待确认的节点运行
      *
-     * 运行已不在运行中（停止先到）时不挂起，检查点由收尾时释放；准备确认节点的输入失败时运行失败
+     * 运行已不在运行中（停止先到）时不挂起，不写检查点；准备确认节点的输入失败时运行失败。
+     * 事务提交前进程中断时三者都不留下，运行停在运行中、没有检查点，同执行中途中断，按残留运行处理（不自动重放）
      *
      * @param handle          执行句柄
      * @param graph           运行图
@@ -508,12 +635,12 @@ public class AiWorkflowRunExecutor {
         AiWorkflowNodeHandler nodeHandler = nodeHandlerMap.get(AiWorkflowNodeTypeEnum.CONFIRM);
         Map<String, Object> inputs = TenantUtils.execute(handle.run.getTenantId(), () -> nodeHandler.buildInputs(
                 new AiWorkflowNodeContext(handle.run.getId(), handle.run.getTenantId(), handle.run.getUserId(), node, state)));
-        // 3. 运行改为等待确认、插入节点运行；停止先到时不挂起
+        // 3. 运行改为等待确认并写入检查点、插入节点运行；停止先到时不挂起
         AiWorkflowNodeRunDO nodeRun = new AiWorkflowNodeRunDO().setRunId(handle.run.getId()).setNodeKey(node.getId())
                 .setIterationIndex(getIterationIndex(node, state))
                 .setStatus(AiWorkflowNodeRunStatusEnum.WAITING.getStatus()).setInputs(inputs).setRetryCount(0)
                 .setStartTime(LocalDateTime.now());
-        if (!workflowRunService.waitWorkflowRun(handle.run.getId(), nodeRun)) {
+        if (!workflowRunService.waitWorkflowRun(handle.run.getId(), AiWorkflowCheckpointSaver.encode(checkpoint), nodeRun)) {
             log.info("[suspend][运行({}) 已不在运行中，不再等待确认]", handle.run.getId());
             finishRunningNodeRuns(handle, AiWorkflowNodeRunStatusEnum.CANCELED, CANCELED_ERROR_MESSAGE);
             return;
@@ -904,7 +1031,7 @@ public class AiWorkflowRunExecutor {
      * @param runnableConfig  运行配置；编译前失败时为空，没有检查点，直接返回
      */
     private void releaseCheckpoints(AiWorkflowCheckpointSaver checkpointSaver, RunnableConfig runnableConfig) {
-        if (runnableConfig == null) {
+        if (checkpointSaver == null || runnableConfig == null) {
             return;
         }
         try {
@@ -1300,22 +1427,18 @@ public class AiWorkflowRunExecutor {
     /**
      * 提交确认后的恢复请求
      */
-    // TODO @AI：lombok 简化？
+    // TODO DONE @AI：lombok 简化？（改为 @Value）
+    @Value
     static class ResumeRequest {
 
         /**
          * 挂起时写库的检查点 JSON
          */
-        private final String checkpointJson;
+        String checkpointJson;
         /**
-         * 提交内容，见 {@link #buildConfirmSubmission}
+         * 提交恢复的时间：恢复执行的截止时间从它起算
          */
-        private final Map<String, Object> submission;
-
-        ResumeRequest(String checkpointJson, Map<String, Object> submission) {
-            this.checkpointJson = checkpointJson;
-            this.submission = submission;
-        }
+        LocalDateTime resumeTime;
 
     }
 

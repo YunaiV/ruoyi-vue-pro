@@ -10,6 +10,8 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -44,10 +46,58 @@ public interface AiWorkflowRunMapper extends BaseMapperX<AiWorkflowRunDO> {
                 .eq(AiWorkflowRunDO::getId, id).eq(AiWorkflowRunDO::getStatus, whereStatus));
     }
 
+    /**
+     * 条件更新并清空检查点：只在状态仍为 whereStatus 时更新
+     *
+     * @return 更新条数：0 表示状态已变化
+     */
     default int updateByIdAndStatusAndClearCheckpoint(Long id, Integer whereStatus, AiWorkflowRunDO updateObj) {
+        return updateByIdAndStatusInAndClearCheckpoint(id, Collections.singletonList(whereStatus), updateObj);
+    }
+
+    /**
+     * 条件更新并清空检查点：只在状态仍为 whereStatuses 之一时更新
+     *
+     * @return 更新条数：0 表示状态已变化
+     */
+    default int updateByIdAndStatusInAndClearCheckpoint(Long id, Collection<Integer> whereStatuses, AiWorkflowRunDO updateObj) {
         return update(updateObj, new LambdaUpdateWrapper<AiWorkflowRunDO>()
                 .set(AiWorkflowRunDO::getCheckpoint, null)
-                .eq(AiWorkflowRunDO::getId, id).eq(AiWorkflowRunDO::getStatus, whereStatus));
+                .eq(AiWorkflowRunDO::getId, id).in(AiWorkflowRunDO::getStatus, whereStatuses));
+    }
+
+    /**
+     * 条件更新：只在状态仍为 whereStatus、并且检查点仍是 whereCheckpoint（本次提交确认对应的、还没领取恢复）时更新。
+     * 按检查点整份内容绑定（每次挂起的检查点编号不同）：运行已进入下一次等待时不会命中
+     *
+     * @return 更新条数：0 表示状态已变化、检查点已被领取或已是下一次等待的
+     */
+    default int updateByIdAndStatusAndCheckpoint(Long id, Integer whereStatus, String whereCheckpoint, AiWorkflowRunDO updateObj) {
+        return update(updateObj, new LambdaUpdateWrapper<AiWorkflowRunDO>()
+                .eq(AiWorkflowRunDO::getId, id).eq(AiWorkflowRunDO::getStatus, whereStatus)
+                .eq(AiWorkflowRunDO::getCheckpoint, whereCheckpoint));
+    }
+
+    /**
+     * 清空检查点：只在状态仍为 whereStatus、并且检查点仍是 whereCheckpoint 时清空，用于领取恢复（先到者生效）。
+     * 按检查点整份内容绑定：滞后的恢复请求不会领取、清空下一次等待的检查点
+     *
+     * @return 更新条数：0 表示状态已变化、检查点已被领取或已是下一次等待的
+     */
+    default int clearCheckpointByIdAndStatusAndCheckpoint(Long id, Integer whereStatus, String whereCheckpoint) {
+        return update(null, new LambdaUpdateWrapper<AiWorkflowRunDO>()
+                .set(AiWorkflowRunDO::getCheckpoint, null)
+                .eq(AiWorkflowRunDO::getId, id).eq(AiWorkflowRunDO::getStatus, whereStatus)
+                .eq(AiWorkflowRunDO::getCheckpoint, whereCheckpoint));
+    }
+
+    /**
+     * 获得指定状态、并且有检查点的运行列表：运行中且有检查点，即已提交确认、还没领取恢复的运行
+     */
+    default List<AiWorkflowRunDO> selectListByStatusAndCheckpointNotNull(Integer status) {
+        return selectList(new LambdaQueryWrapperX<AiWorkflowRunDO>()
+                .eq(AiWorkflowRunDO::getStatus, status)
+                .isNotNull(AiWorkflowRunDO::getCheckpoint));
     }
 
     /**
@@ -74,7 +124,8 @@ public interface AiWorkflowRunMapper extends BaseMapperX<AiWorkflowRunDO> {
     /**
      * 更新检查点，checkpoint 为空时清空
      *
-     * 写入（非空）只在运行中时生效：停止、超时、清理先到时不再留下检查点；清空不限状态
+     * 写入（非空）只在运行中时生效：停止、超时、清理先到时不再留下检查点；清空不限状态。
+     * 挂起时的检查点不走这里，与改为等待确认在同一条更新中写入
      */
     default void updateCheckpointById(Long id, String checkpoint) {
         update(null, new LambdaUpdateWrapper<AiWorkflowRunDO>()

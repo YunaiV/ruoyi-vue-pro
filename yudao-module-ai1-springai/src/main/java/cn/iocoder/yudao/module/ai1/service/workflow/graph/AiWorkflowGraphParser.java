@@ -309,15 +309,36 @@ public class AiWorkflowGraphParser {
      */
     public static final String LOOP_MODE_COUNT = "COUNT";
     /**
-     * 人工确认的表单字段类型：单行文本、多行文本、数字、布尔、单选
+     * 人工确认的表单字段类型：单行文本
      */
-    public static final List<String> CONFIRM_FIELD_TYPES = Collections.unmodifiableList(
-            Arrays.asList("text", "textarea", "number", "boolean", "select"));
+    public static final String CONFIRM_FIELD_TYPE_TEXT = "text";
+    /**
+     * 人工确认的表单字段类型：多行文本
+     */
+    public static final String CONFIRM_FIELD_TYPE_TEXTAREA = "textarea";
+    /**
+     * 人工确认的表单字段类型：数字
+     */
+    public static final String CONFIRM_FIELD_TYPE_NUMBER = "number";
+    /**
+     * 人工确认的表单字段类型：布尔
+     */
+    public static final String CONFIRM_FIELD_TYPE_BOOLEAN = "boolean";
+    /**
+     * 人工确认的表单字段类型：单选
+     */
+    public static final String CONFIRM_FIELD_TYPE_SELECT = "select";
+    /**
+     * 人工确认的表单字段类型
+     */
+    public static final List<String> CONFIRM_FIELD_TYPES = Collections.unmodifiableList(Arrays.asList(
+            CONFIRM_FIELD_TYPE_TEXT, CONFIRM_FIELD_TYPE_TEXTAREA, CONFIRM_FIELD_TYPE_NUMBER,
+            CONFIRM_FIELD_TYPE_BOOLEAN, CONFIRM_FIELD_TYPE_SELECT));
 
     /**
      * HTTP 请求支持的方法：不含 PATCH，Hutool（HttpURLConnection）在 JDK 17 下不能可靠发送 PATCH
      */
-    public static final List<String> HTTP_METHODS = List.of("GET", "POST", "PUT", "DELETE");
+    public static final List<String> HTTP_METHODS = Collections.unmodifiableList(Arrays.asList("GET", "POST", "PUT", "DELETE"));
     /**
      * HTTP 请求体类型：无
      */
@@ -337,8 +358,8 @@ public class AiWorkflowGraphParser {
     /**
      * HTTP 请求体类型
      */
-    public static final List<String> HTTP_BODY_TYPES = List.of(HTTP_BODY_TYPE_NONE, HTTP_BODY_TYPE_JSON,
-            HTTP_BODY_TYPE_FORM, HTTP_BODY_TYPE_TEXT);
+    public static final List<String> HTTP_BODY_TYPES = Collections.unmodifiableList(Arrays.asList(HTTP_BODY_TYPE_NONE,
+            HTTP_BODY_TYPE_JSON, HTTP_BODY_TYPE_FORM, HTTP_BODY_TYPE_TEXT));
 
     // ========== 节点输出的字段 ==========
 

@@ -40,11 +40,10 @@ public interface AiWorkflowNodeRunMapper extends BaseMapperX<AiWorkflowNodeRunDO
     /**
      * 获得运行下指定状态的第一个节点运行：含输入、输出快照，用于取等待确认的节点
      */
-    // TODO @AI：看看父方法，first？
     default AiWorkflowNodeRunDO selectFirstByRunIdAndStatus(Long runId, Integer status) {
-        return selectOne(new LambdaQueryWrapperX<AiWorkflowNodeRunDO>()
+        return selectFirstOne(new LambdaQueryWrapperX<AiWorkflowNodeRunDO>()
                 .eq(AiWorkflowNodeRunDO::getRunId, runId).eq(AiWorkflowNodeRunDO::getStatus, status)
-                .orderByAsc(AiWorkflowNodeRunDO::getId).last("LIMIT 1"));
+                .orderByAsc(AiWorkflowNodeRunDO::getId));
     }
 
     /**
@@ -54,6 +53,17 @@ public interface AiWorkflowNodeRunMapper extends BaseMapperX<AiWorkflowNodeRunDO
      */
     default int updateByIdAndStatus(Long id, Integer whereStatus, AiWorkflowNodeRunDO updateObj) {
         return update(updateObj, new LambdaUpdateWrapper<AiWorkflowNodeRunDO>()
+                .eq(AiWorkflowNodeRunDO::getId, id).eq(AiWorkflowNodeRunDO::getStatus, whereStatus));
+    }
+
+    /**
+     * 条件更新并清空输出：只在状态仍为 whereStatus 时更新
+     *
+     * @return 更新条数：0 表示状态已变化
+     */
+    default int updateByIdAndStatusAndClearOutputs(Long id, Integer whereStatus, AiWorkflowNodeRunDO updateObj) {
+        return update(updateObj, new LambdaUpdateWrapper<AiWorkflowNodeRunDO>()
+                .set(AiWorkflowNodeRunDO::getOutputs, null)
                 .eq(AiWorkflowNodeRunDO::getId, id).eq(AiWorkflowNodeRunDO::getStatus, whereStatus));
     }
 

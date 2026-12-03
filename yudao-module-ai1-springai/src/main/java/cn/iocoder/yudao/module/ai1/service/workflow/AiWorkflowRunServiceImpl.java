@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.ai1.service.workflow;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
@@ -15,6 +16,7 @@ import cn.iocoder.yudao.module.ai1.dal.dataobject.workflow.AiWorkflowRunDO;
 import cn.iocoder.yudao.module.ai1.dal.mysql.workflow.AiWorkflowNodeRunMapper;
 import cn.iocoder.yudao.module.ai1.dal.mysql.workflow.AiWorkflowRunMapper;
 import cn.iocoder.yudao.module.ai1.enums.workflow.AiWorkflowNodeRunStatusEnum;
+import cn.iocoder.yudao.module.ai1.enums.workflow.AiWorkflowNodeTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.workflow.AiWorkflowRunStatusEnum;
 import cn.iocoder.yudao.module.ai1.service.workflow.engine.AiWorkflowRunExecutor;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraph;
@@ -28,6 +30,7 @@ import org.springframework.transaction.interceptor.TransactionAspectSupport;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -164,7 +167,9 @@ public class AiWorkflowRunServiceImpl implements AiWorkflowRunService {
 
     /**
      * 在一个事务中停止运行：运行从运行中 / 等待确认条件更新为已取消（先到者生效）并清空检查点，
-     * 等待确认、运行中的节点运行一并改为已取消；之后运行线程的节点结果按「仍为运行中」条件写入，不会再改为成功、失败
+     * 等待确认、运行中的节点运行一并改为已取消；之后运行线程的节点结果按「仍为运行中」条件写入，不会再改为成功、失败。
+     *
+     * 条件同时覆盖运行中、等待确认，而不是读取时的状态：读取后运行可能已在两者之间切换（提交确认、挂起），仍可停止
      *
      * @param run 运行，状态为运行中或等待确认
      * @throws ServiceException 已结束（运行结束、超时、清理先到）
@@ -175,7 +180,8 @@ public class AiWorkflowRunServiceImpl implements AiWorkflowRunService {
         AiWorkflowRunDO updateObj = new AiWorkflowRunDO().setStatus(AiWorkflowRunStatusEnum.CANCELED.getStatus())
                 .setErrorMessage(AiWorkflowRunExecutor.CANCELED_ERROR_MESSAGE).setEndTime(now)
                 .setDuration(Duration.between(run.getStartTime(), now).toMillis());
-        int updated = workflowRunMapper.updateByIdAndStatusAndClearCheckpoint(run.getId(), run.getStatus(), updateObj);
+        int updated = workflowRunMapper.updateByIdAndStatusInAndClearCheckpoint(run.getId(), Arrays.asList(
+                AiWorkflowRunStatusEnum.RUNNING.getStatus(), AiWorkflowRunStatusEnum.WAITING.getStatus()), updateObj);
         if (updated == 0) {
             throw exception(WORKFLOW_RUN_NOT_RUNNING);
         }
@@ -202,60 +208,72 @@ public class AiWorkflowRunServiceImpl implements AiWorkflowRunService {
         // 1.3 校验表单值：按本次运行图中确认节点的字段
         AiWorkflowRunGraph runGraph = validateGraph(run.getGraph());
         AiWorkflowRunGraph.Node node = runGraph.getNodeMap().get(reqVO.getNodeKey());
+        if (node == null || !AiWorkflowNodeTypeEnum.CONFIRM.getType().equals(node.getType())) {
+            throw exception(WORKFLOW_RUN_NOT_WAITING);
+        }
         Map<String, Object> values = AiWorkflowConfirmNodeHandler.validateValues(node.getConfig(), reqVO.getValues());
 
-        // 2. 改为运行中：运行从等待确认改为运行中（先到者生效）并清空检查点，节点运行改为运行中
-        Map<String, Object> submission = AiWorkflowRunExecutor.buildConfirmSubmission(nodeRun, values, userId);
-        getSelf().resumeWaitingRun(run.getId(), nodeRun.getId());
+        // 2. 改为运行中：运行从等待确认改为运行中（先到者生效），确认结果写入节点运行的输出；检查点保留到运行线程领取，
+        // 期间进程中断时由启动时的恢复继续（见 AiWorkflowRunExecutor#cleanStaleRunList）
+        Map<String, Object> outputs = AiWorkflowConfirmNodeHandler.buildOutputs(values, userId);
+        getSelf().resumeWaitingRun(run.getId(), nodeRun.getId(), outputs);
 
-        // 3. 从检查点继续：当前无法接受（例如说服务关闭中）时运行改为失败；期间已被停止时保持已取消，节点运行已由停止结束
+        // 3. 从检查点继续：当前无法接受（例如说服务关闭中）时退回等待确认，可重新提交；期间已被停止、领取时不处理
         try {
-            workflowRunExecutor.resume(run, runGraph, run.getCheckpoint(), submission);
+            workflowRunExecutor.resume(run, runGraph, run.getCheckpoint());
         } catch (RejectedExecutionException ex) {
-            ServiceException serviceException = exception(WORKFLOW_EXECUTE_FAIL, "当前无法继续运行，请稍后再试");
-            getSelf().failResumedRun(run, serviceException.getMessage());
-            throw serviceException;
+            if (getSelf().revertResumedRun(run.getId(), nodeRun.getId(), run.getCheckpoint())) {
+                throw exception(WORKFLOW_EXECUTE_FAIL, "当前无法继续运行，请稍后重新提交");
+            }
+            log.warn("[confirmWorkflowRun][运行({}) 无法转交运行线程，且已不在待恢复状态]", run.getId());
         }
     }
 
     /**
-     * 离开等待确认：运行从等待确认改为运行中并清空检查点，确认节点的节点运行改为运行中
+     * 离开等待确认：运行从等待确认改为运行中（保留检查点），确认节点的节点运行改为运行中并写入确认结果
      *
      * @param runId     运行编号
      * @param nodeRunId 等待确认的节点运行编号
+     * @param outputs   确认结果，恢复执行时作为确认节点的输出
      * @throws ServiceException 已被其它提交处理、已停止或已超时
      */
     @Transactional(rollbackFor = Exception.class)
-    public void resumeWaitingRun(Long runId, Long nodeRunId) {
-        int updated = workflowRunMapper.updateByIdAndStatusAndClearCheckpoint(runId, AiWorkflowRunStatusEnum.WAITING.getStatus(),
+    public void resumeWaitingRun(Long runId, Long nodeRunId, Map<String, Object> outputs) {
+        int updated = workflowRunMapper.updateByIdAndStatus(runId, AiWorkflowRunStatusEnum.WAITING.getStatus(),
                 new AiWorkflowRunDO().setStatus(AiWorkflowRunStatusEnum.RUNNING.getStatus()));
         if (updated == 0) {
             throw exception(WORKFLOW_RUN_NOT_WAITING);
         }
         updated = workflowNodeRunMapper.updateByIdAndStatus(nodeRunId, AiWorkflowNodeRunStatusEnum.WAITING.getStatus(),
-                new AiWorkflowNodeRunDO().setStatus(AiWorkflowNodeRunStatusEnum.RUNNING.getStatus()));
+                new AiWorkflowNodeRunDO().setStatus(AiWorkflowNodeRunStatusEnum.RUNNING.getStatus()).setOutputs(outputs));
         if (updated == 0) {
             throw exception(WORKFLOW_RUN_NOT_WAITING);
         }
     }
 
     /**
-     * 提交确认后无法转交运行线程：运行从运行中条件更新为失败，运行中的节点运行（确认节点、循环节点）一并失败；
-     * 运行已不在运行中（停止先到）时不处理
+     * 提交确认后无法转交运行线程：退回等待确认，丢弃确认结果，可重新提交。
+     * 只在运行仍为运行中、且检查点仍是本次的（未被领取）时退回；停止、启动时的恢复先到，或运行已进入下一次等待时不处理
      *
-     * @param run          运行
-     * @param errorMessage 失败原因
+     * @param runId      运行编号
+     * @param nodeRunId  确认节点的节点运行编号
+     * @param checkpoint 本次等待的检查点 JSON
+     * @return 是否退回
      */
     @Transactional(rollbackFor = Exception.class)
-    public void failResumedRun(AiWorkflowRunDO run, String errorMessage) {
-        LocalDateTime now = LocalDateTime.now();
-        int updated = workflowRunMapper.updateByIdAndStatus(run.getId(), AiWorkflowRunStatusEnum.RUNNING.getStatus(), new AiWorkflowRunDO()
-                .setStatus(AiWorkflowRunStatusEnum.FAILED.getStatus()).setErrorMessage(errorMessage)
-                .setEndTime(now).setDuration(Duration.between(run.getStartTime(), now).toMillis()));
+    public boolean revertResumedRun(Long runId, Long nodeRunId, String checkpoint) {
+        int updated = workflowRunMapper.updateByIdAndStatusAndCheckpoint(runId, AiWorkflowRunStatusEnum.RUNNING.getStatus(),
+                checkpoint, new AiWorkflowRunDO().setStatus(AiWorkflowRunStatusEnum.WAITING.getStatus()));
         if (updated == 0) {
-            return;
+            return false;
         }
-        finishNodeRuns(run.getId(), AiWorkflowNodeRunStatusEnum.FAILED, errorMessage, now);
+        updated = workflowNodeRunMapper.updateByIdAndStatusAndClearOutputs(nodeRunId, AiWorkflowNodeRunStatusEnum.RUNNING.getStatus(),
+                new AiWorkflowNodeRunDO().setStatus(AiWorkflowNodeRunStatusEnum.WAITING.getStatus()));
+        if (updated == 0) {
+            TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+            return false;
+        }
+        return true;
     }
 
     /**
@@ -346,10 +364,21 @@ public class AiWorkflowRunServiceImpl implements AiWorkflowRunService {
     }
 
     @Override
+    public List<AiWorkflowRunDO> getWorkflowRunListToResume() {
+        return workflowRunMapper.selectListByStatusAndCheckpointNotNull(AiWorkflowRunStatusEnum.RUNNING.getStatus());
+    }
+
+    @Override
+    public boolean claimWorkflowRunResume(Long id, String checkpoint) {
+        return workflowRunMapper.clearCheckpointByIdAndStatusAndCheckpoint(id, AiWorkflowRunStatusEnum.RUNNING.getStatus(), checkpoint) > 0;
+    }
+
+    @Override
     @Transactional(rollbackFor = Exception.class)
-    public boolean waitWorkflowRun(Long runId, AiWorkflowNodeRunDO nodeRun) {
+    public boolean waitWorkflowRun(Long runId, String checkpoint, AiWorkflowNodeRunDO nodeRun) {
+        // 运行改为等待确认、写入检查点、插入等待确认的节点运行在同一事务中：中途中断时都不提交，按残留运行处理
         int updated = workflowRunMapper.updateByIdAndStatus(runId, AiWorkflowRunStatusEnum.RUNNING.getStatus(),
-                new AiWorkflowRunDO().setStatus(AiWorkflowRunStatusEnum.WAITING.getStatus()));
+                new AiWorkflowRunDO().setStatus(AiWorkflowRunStatusEnum.WAITING.getStatus()).setCheckpoint(checkpoint));
         if (updated == 0) {
             return false;
         }
@@ -371,8 +400,8 @@ public class AiWorkflowRunServiceImpl implements AiWorkflowRunService {
             return false;
         }
         LocalDateTime now = LocalDateTime.now();
-        Object expireTime = nodeRun.getInputs() != null ? nodeRun.getInputs().get(AiWorkflowConfirmNodeHandler.INPUT_EXPIRE_TIME) : null;
-        if (expireTime instanceof Number && System.currentTimeMillis() < ((Number) expireTime).longValue()) {
+        Long expireTime = MapUtil.getLong(nodeRun.getInputs(), AiWorkflowConfirmNodeHandler.INPUT_EXPIRE_TIME);
+        if (expireTime != null && System.currentTimeMillis() < expireTime) {
             return false;
         }
         // 2.1 超时：运行改为失败并清空检查点。与提交确认、停止的加锁顺序一致（先运行、再节点运行）
@@ -412,6 +441,11 @@ public class AiWorkflowRunServiceImpl implements AiWorkflowRunService {
         }
         // 2. 节点运行的结果：只在仍为运行中时写入
         return workflowNodeRunMapper.updateByIdAndStatus(id, AiWorkflowNodeRunStatusEnum.RUNNING.getStatus(), updateObj);
+    }
+
+    @Override
+    public AiWorkflowNodeRunDO getWorkflowNodeRunByRunIdAndNodeKey(Long runId, String nodeKey, Integer iterationIndex) {
+        return workflowNodeRunMapper.selectByRunIdAndNodeKey(runId, nodeKey, iterationIndex);
     }
 
     @Override

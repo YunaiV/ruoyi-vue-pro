@@ -45,6 +45,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.ClassUtils;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -54,6 +55,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception0;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.AGENT_NOT_ACCESSIBLE;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_EXECUTE_FAIL;
 import static cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraphParser.*;
@@ -153,7 +155,7 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
                 .userId(userId).agent(agent).build();
         List<ToolCallback> toolCallbacks = new ArrayList<>();
         List<String> skippedToolProviders = new ArrayList<>();
-        for (AiToolProvider toolProvider : List.of(knowledgeSearchToolProvider, mcpToolProvider, skillToolProvider)) {
+        for (AiToolProvider toolProvider : Arrays.asList(knowledgeSearchToolProvider, mcpToolProvider, skillToolProvider)) {
             try {
                 List<ToolCallback> providerCallbacks = toolProvider.getToolCallbacks(toolContext);
                 if (CollUtil.isEmpty(providerCallbacks)) {
@@ -176,7 +178,7 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
         List<ToolCallback> limitedCallbacks = new ArrayList<>(toolCallbacks.size());
         toolCallbacks.forEach(callback -> limitedCallbacks.add(new LimitedToolCallback(callback, callCount, maxCalls)));
         Map<String, Object> resultInputs = new LinkedHashMap<>(inputs);
-        resultInputs.put(INPUT_TOOLS, toolCallbacks.stream().map(callback -> callback.getToolDefinition().name()).toList());
+        resultInputs.put(INPUT_TOOLS, convertList(toolCallbacks, callback -> callback.getToolDefinition().name()));
         if (!skippedToolProviders.isEmpty()) {
             resultInputs.put(INPUT_SKIPPED_TOOL_PROVIDERS, skippedToolProviders);
         }
@@ -188,7 +190,7 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
         ChatOptions options = AiChatUtils.buildChatOptions(platform, model.getModel(),
                 ObjUtil.defaultIfNull(agent.getTemperature(), model.getTemperature()), resolveMaxTokens(agent, model),
                 limitedCallbacks, CollUtil.isNotEmpty(limitedCallbacks) ? toolContextMap : null);
-        Prompt prompt = new Prompt(List.of(new SystemMessage(systemPrompt.toString()), new UserMessage(userPrompt)), options);
+        Prompt prompt = new Prompt(Arrays.asList(new SystemMessage(systemPrompt.toString()), new UserMessage(userPrompt)), options);
 
         // 5. 调用模型（含工具调用），并记录请求日志
         ChatModel chatModel = modelService.getChatModel(model.getId());

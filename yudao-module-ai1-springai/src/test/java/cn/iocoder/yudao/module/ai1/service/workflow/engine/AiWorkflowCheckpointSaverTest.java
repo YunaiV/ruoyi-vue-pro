@@ -11,7 +11,6 @@ import org.bsc.langgraph4j.action.AsyncNodeAction;
 import org.bsc.langgraph4j.checkpoint.Checkpoint;
 import org.bsc.langgraph4j.state.AgentState;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -31,7 +30,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 /**
- * {@link AiWorkflowCheckpointSaver} 的单元测试：真实 LangGraph4j 图在中断点挂起时写库，
+ * {@link AiWorkflowCheckpointSaver} 的单元测试：真实 LangGraph4j 图在中断点挂起时记录检查点（不单独写库），
  * 用库中的检查点构造新 Saver（模拟换实例）后恢复执行，结束时清空；内存只保留最新一个
  *
  * @author 芋道源码
@@ -59,7 +58,7 @@ public class AiWorkflowCheckpointSaverTest {
     public void testInterruptPersistAndResume() throws Exception {
         AiWorkflowRunService workflowRunService = mock(AiWorkflowRunService.class);
 
-        // 1. 执行到 b 之前挂起：写入库中的检查点
+        // 1. 执行到 b 之前挂起：只记录检查点，不单独写库（由执行器在改为等待确认的同一事务中写入）
         List<String> executed = new ArrayList<>();
         AiWorkflowCheckpointSaver saver = new AiWorkflowCheckpointSaver(1L, workflowRunService, null);
         for (NodeOutput<AgentState> ignored : compile(saver, executed).stream(GraphInput.args(Map.of("__params__", Map.of("q", "x"))), CONFIG)) {
@@ -67,9 +66,8 @@ public class AiWorkflowCheckpointSaverTest {
         }
         assertEquals(List.of("a"), executed);
         assertEquals(1, saver.list(CONFIG).size()); // 内存只保留最新一个
-        ArgumentCaptor<String> jsonCaptor = ArgumentCaptor.forClass(String.class);
-        verify(workflowRunService).updateWorkflowRunCheckpoint(eq(1L), jsonCaptor.capture());
-        String json = jsonCaptor.getValue();
+        verify(workflowRunService, never()).updateWorkflowRunCheckpoint(anyLong(), anyString());
+        String json = AiWorkflowCheckpointSaver.encode(saver.getInterruptedCheckpoint());
         Checkpoint persisted = AiWorkflowCheckpointSaver.decode(json);
         assertEquals("b", persisted.getNextNodeId());
         assertEquals(Map.of("text", "A", "seen", 1), persisted.getState().get("a"));

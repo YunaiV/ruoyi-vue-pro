@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.ai1.service.workflow.node.impl;
 
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
+import cn.iocoder.yudao.module.ai1.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.webserch.AiWebSearchClient;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.webserch.AiWebSearchRequest;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.webserch.AiWebSearchResponse;
@@ -39,7 +40,7 @@ public class AiWorkflowSearchNodeHandlerTest {
         response.setTotal(100L);
         response.setLists(Arrays.asList(page("标题一", "https://a.com", "片段一", null), page("标题二", "https://b.com", "片段二", "摘要二")));
         when(client.search(any(AiWebSearchRequest.class))).thenReturn(response);
-        AiWorkflowSearchNodeHandler handler = new AiWorkflowSearchNodeHandler();
+        AiWorkflowSearchNodeHandler handler = newHandler();
         ReflectionTestUtils.setField(handler, "webSearchClient", client);
 
         AiWorkflowNodeContext context = context("{\"query\":\"{{start.q}} 新闻\",\"summary\":true}");
@@ -65,7 +66,7 @@ public class AiWorkflowSearchNodeHandlerTest {
 
     @Test
     public void testExecute_disabledOrBlank() {
-        AiWorkflowSearchNodeHandler handler = new AiWorkflowSearchNodeHandler();
+        AiWorkflowSearchNodeHandler handler = newHandler();
         AiWorkflowNodeContext context = context("{\"query\":\"q\"}");
         ServiceException ex = assertThrows(ServiceException.class, () -> handler.execute(context, handler.buildInputs(context)));
         assertTrue(ex.getMessage().contains("未启用"), ex.getMessage());
@@ -78,11 +79,20 @@ public class AiWorkflowSearchNodeHandlerTest {
 
     @Test
     public void testTimeoutAndRetries() {
-        AiWorkflowSearchNodeHandler handler = new AiWorkflowSearchNodeHandler();
+        AiWorkflowSearchNodeHandler handler = newHandler();
         assertEquals(15, handler.getTimeoutSeconds(context("{}").getNode()));
         assertEquals(30, handler.getTimeoutSeconds(context("{\"timeoutSeconds\":100}").getNode()));
         assertEquals(0, handler.getMaxRetries(context("{}").getNode()));
         assertEquals(2, handler.getMaxRetries(context("{\"maxRetries\":5}").getNode()));
+    }
+
+    /**
+     * 处理器：默认超时、结果条数取 yudao.ai1.workflow.search 的默认值
+     */
+    private static AiWorkflowSearchNodeHandler newHandler() {
+        AiWorkflowSearchNodeHandler handler = new AiWorkflowSearchNodeHandler();
+        ReflectionTestUtils.setField(handler, "aiProperties", new YudaoAiProperties());
+        return handler;
     }
 
     private static AiWebSearchResponse.WebPage page(String title, String url, String snippet, String summary) {

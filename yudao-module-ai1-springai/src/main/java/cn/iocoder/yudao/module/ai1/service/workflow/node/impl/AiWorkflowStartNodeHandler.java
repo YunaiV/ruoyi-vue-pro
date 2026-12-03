@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.service.workflow.node.impl;
 
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.ai1.enums.workflow.AiWorkflowNodeTypeEnum;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeContext;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeHandler;
@@ -20,7 +21,8 @@ import static cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraph
 /**
  * AI 工作流「开始」节点处理器：校验必填参数，输出即调用参数
  *
- * 配置：parameters [{name, required}]；输入快照 {"inputs": 调用参数}；输出：调用参数，后续节点按参数名引用
+ * 配置：parameters [{name, required}]；输入快照 {"inputs": 调用参数}；输出：调用参数，后续节点按参数名引用。
+ * 参数名以去掉首尾空格后的为准，与校验、前端提交的参数名一致
  *
  * @author 芋道源码
  */
@@ -46,9 +48,12 @@ public class AiWorkflowStartNodeHandler implements AiWorkflowNodeHandler {
         JSONArray parameters = context.getNode().getConfig().getJSONArray(CONFIG_PARAMETERS);
         if (parameters != null) {
             for (Object item : parameters) {
-                if (item instanceof JSONObject parameter && parameter.getBooleanValue(CONFIG_REQUIRED)
-                        && params.get(parameter.getString(CONFIG_NAME)) == null) {
-                    throw exception0(WORKFLOW_EXECUTE_FAIL.getCode(), "缺少必填参数(" + parameter.getString(CONFIG_NAME) + ")");
+                if (!(item instanceof JSONObject) || !((JSONObject) item).getBooleanValue(CONFIG_REQUIRED)) {
+                    continue;
+                }
+                String name = StrUtil.trim(((JSONObject) item).getString(CONFIG_NAME));
+                if (params.get(name) == null) {
+                    throw exception0(WORKFLOW_EXECUTE_FAIL.getCode(), "缺少必填参数(" + name + ")");
                 }
             }
         }

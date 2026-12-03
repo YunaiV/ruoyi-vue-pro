@@ -171,6 +171,18 @@ public class AiWorkflowRunGraphValidatorLoopTest {
         assertEquals(Collections.emptyList(), AiWorkflowRunGraphValidator.validate(graph).getErrors());
     }
 
+    @Test
+    public void testStart_parameterName() {
+        // 参数名与引用、前端规则一致：去掉首尾空格后为字母、数字、下划线、中划线；按去掉空格后的名称判断重复
+        String trimmed = graph(Arrays.asList(node("start", "start", "{\"parameters\":[{\"name\":\" q-1_x \"}]}"), end("{{start.q-1_x}}")),
+                Arrays.asList(edge("e1", "start", "end")));
+        assertEquals(Collections.emptyList(), AiWorkflowRunGraphValidator.validate(trimmed).getErrors());
+        assertError(graph(Arrays.asList(node("start", "start", "{\"parameters\":[{\"name\":\"a.b\"}]}"), end("x")),
+                Arrays.asList(edge("e1", "start", "end"))), "start", "只能包含字母、数字、下划线、中划线");
+        assertError(graph(Arrays.asList(node("start", "start", "{\"parameters\":[{\"name\":\" q \"},{\"name\":\"q\"}]}"), end("x")),
+                Arrays.asList(edge("e1", "start", "end"))), "start", "参数名(q)重复");
+    }
+
     // ========== 辅助 ==========
 
     /**

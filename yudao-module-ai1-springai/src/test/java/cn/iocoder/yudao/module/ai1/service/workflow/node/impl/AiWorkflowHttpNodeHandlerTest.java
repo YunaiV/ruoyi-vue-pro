@@ -1,6 +1,9 @@
 package cn.iocoder.yudao.module.ai1.service.workflow.node.impl;
 
+import cn.hutool.core.io.IoUtil;
+import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
+import cn.iocoder.yudao.module.ai1.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraph;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeContext;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeResult;
@@ -11,6 +14,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
+import org.mockito.Spy;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -18,7 +22,8 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
-import java.util.List;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
@@ -32,7 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * {@link AiWorkflowHttpNodeHandler} 的单元测试：请求构建与输出、不跟随重定向、不共享 Cookie、超时与连接失败、重试
+ * {@link AiWorkflowHttpNodeHandler} 的单元测试：请求构建与输出、不跟随重定向、不共享 Cookie、超时与连接失败、重试、响应体大小上限
  *
  * 不访问外部网络：只连接 127.0.0.1 上的本地受控服务
  *
@@ -42,6 +47,9 @@ public class AiWorkflowHttpNodeHandlerTest extends BaseMockitoUnitTest {
 
     @InjectMocks
     private AiWorkflowHttpNodeHandler handler;
+
+    @Spy
+    private YudaoAiProperties aiProperties = new YudaoAiProperties();
 
     /**
      * 本地受控服务：记录每个路径收到的请求数、最近一次请求
@@ -95,7 +103,7 @@ public class AiWorkflowHttpNodeHandlerTest extends BaseMockitoUnitTest {
 
     @Test
     public void testExecute_putAndDeleteWithBody() {
-        for (String method : List.of("PUT", "DELETE")) {
+        for (String method : Arrays.asList("PUT", "DELETE")) {
             AiWorkflowNodeContext context = context("{\"method\":\"" + method + "\",\"url\":\"" + baseUrl() + "/item\","
                     + "\"bodyType\":\"text\",\"body\":\"x-{{start.path}}\"}");
             AiWorkflowNodeResult result = handler.execute(context, handler.buildInputs(context));
@@ -152,6 +160,20 @@ public class AiWorkflowHttpNodeHandlerTest extends BaseMockitoUnitTest {
     }
 
     @Test
+    public void testExecute_responseTooLarge() {
+        // 响应体超过上限：声明了 Content-Length 的直接失败；分块传输的读到上限即失败。属于配置问题，不重试（业务异常）
+        aiProperties.getWorkflow().getHttp().setMaxResponseBytes(16);
+        for (String path : Arrays.asList("/large", "/chunked")) {
+            AiWorkflowNodeContext context = context("{\"method\":\"GET\",\"url\":\"" + baseUrl() + path + "\"}");
+            ServiceException exception = assertThrows(ServiceException.class, () -> handler.execute(context, handler.buildInputs(context)));
+            assertTrue(exception.getMessage().contains("HTTP 响应体超过 16 字节"), exception.getMessage());
+        }
+        // 未超过上限：正常输出
+        AiWorkflowNodeContext context = context("{\"method\":\"GET\",\"url\":\"" + baseUrl() + "/cookie\"}");
+        assertEquals("ok", handler.execute(context, handler.buildInputs(context)).getOutputs().get("body"));
+    }
+
+    @Test
     public void testGetMaxRetriesAndTimeout() {
         assertEquals(2, handler.getMaxRetries(node("{\"method\":\"GET\",\"maxRetries\":2}")));
         assertEquals(0, handler.getMaxRetries(node("{\"method\":\"POST\",\"maxRetries\":2}"))); // 非 GET 不重试
@@ -171,38 +193,42 @@ public class AiWorkflowHttpNodeHandlerTest extends BaseMockitoUnitTest {
         hits.computeIfAbsent(path, key -> new AtomicInteger()).incrementAndGet();
         lastRequest.put("line", exchange.getRequestMethod() + " " + exchange.getRequestURI().getRawPath()
                 + "?" + exchange.getRequestURI().getRawQuery());
-        for (String name : List.of("X-Trace", "Authorization", "Content-Type", "Cookie")) {
+        for (String name : Arrays.asList("X-Trace", "Authorization", "Content-Type", "Cookie")) {
             lastRequest.put(name, String.valueOf(exchange.getRequestHeaders().getFirst(name)));
         }
-        lastRequest.put("body", new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
-        try (exchange) {
-            switch (path) {
-                case "/redirect" -> {
-                    exchange.getResponseHeaders().add("Location", baseUrl() + "/target");
-                    exchange.getResponseHeaders().add("Content-Type", "text/html");
-                    send(exchange, 302, "moved".getBytes(StandardCharsets.UTF_8));
+        lastRequest.put("body", new String(IoUtil.readBytes(exchange.getRequestBody()), StandardCharsets.UTF_8));
+        try {
+            if ("/redirect".equals(path)) {
+                exchange.getResponseHeaders().add("Location", baseUrl() + "/target");
+                exchange.getResponseHeaders().add("Content-Type", "text/html");
+                send(exchange, 302, "moved".getBytes(StandardCharsets.UTF_8));
+            } else if ("/cookie".equals(path)) {
+                exchange.getResponseHeaders().add("Set-Cookie", "sid=secret; Path=/");
+                send(exchange, 200, "ok".getBytes(StandardCharsets.UTF_8));
+            } else if ("/slow".equals(path)) {
+                // 先返回响应头，再长时间不输出响应体
+                exchange.sendResponseHeaders(200, 0);
+                OutputStream out = exchange.getResponseBody();
+                out.flush();
+                try {
+                    Thread.sleep(10_000);
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
                 }
-                case "/cookie" -> {
-                    exchange.getResponseHeaders().add("Set-Cookie", "sid=secret; Path=/");
-                    send(exchange, 200, "ok".getBytes(StandardCharsets.UTF_8));
-                }
-                case "/slow" -> {
-                    // 先返回响应头，再长时间不输出响应体
-                    exchange.sendResponseHeaders(200, 0);
-                    OutputStream out = exchange.getResponseBody();
-                    out.flush();
-                    try {
-                        Thread.sleep(10_000);
-                    } catch (InterruptedException ex) {
-                        Thread.currentThread().interrupt();
-                    }
-                }
-                default -> {
-                    exchange.getResponseHeaders().add("Content-Type", "application/json; charset=UTF-8");
-                    exchange.getResponseHeaders().add("X-Secret", "not-output");
-                    send(exchange, 200, "{\"answer\":\"ok\",\"items\":[1,2]}".getBytes(StandardCharsets.UTF_8));
-                }
+            } else if ("/large".equals(path)) {
+                // 声明了 Content-Length 的大响应
+                send(exchange, 200, new byte[1024]);
+            } else if ("/chunked".equals(path)) {
+                // 分块传输，没有 Content-Length
+                exchange.sendResponseHeaders(200, 0);
+                exchange.getResponseBody().write(new byte[1024]);
+            } else {
+                exchange.getResponseHeaders().add("Content-Type", "application/json; charset=UTF-8");
+                exchange.getResponseHeaders().add("X-Secret", "not-output");
+                send(exchange, 200, "{\"answer\":\"ok\",\"items\":[1,2]}".getBytes(StandardCharsets.UTF_8));
             }
+        } finally {
+            exchange.close();
         }
     }
 
@@ -220,8 +246,13 @@ public class AiWorkflowHttpNodeHandlerTest extends BaseMockitoUnitTest {
     }
 
     private static AiWorkflowNodeContext context(String config) {
-        return new AiWorkflowNodeContext(1L, 1L, 1L, node(config), Map.of("start",
-                Map.of("path", "search", "query", "说 \"hi\"", "tags", List.of("a", "b"))));
+        Map<String, Object> start = new LinkedHashMap<>();
+        start.put("path", "search");
+        start.put("query", "说 \"hi\"");
+        start.put("tags", Arrays.asList("a", "b"));
+        Map<String, Object> state = new LinkedHashMap<>();
+        state.put("start", start);
+        return new AiWorkflowNodeContext(1L, 1L, 1L, node(config), state);
     }
 
 }
