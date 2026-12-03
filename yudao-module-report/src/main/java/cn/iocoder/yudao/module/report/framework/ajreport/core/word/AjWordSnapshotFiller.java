@@ -20,19 +20,21 @@ import static cn.iocoder.yudao.module.report.framework.ajreport.core.word.AjWord
  * 模板合同同 yudao-univer docs 的 fillDatasetIntoDocSnapshot（doc-sdt-utils.ts），按同样的顺序处理：
  * 1. 明细行：模板元数据（resources 里名为 {@value #TEMPLATE_RESOURCE} 的资源，见 types/doc-sdt.ts 的 IDocTemplateMetadata）
  *    的 tableRowLoops，键为「表格编号:行号」，按 listKey 数据集的每行数据复制该行；
- *    repeatHeaderRow（默认是）把表格第一行设为跨页重复的表头（w:tblHeader）；没有数据时按 emptyStrategy 处理：
+ *    repeatHeaderRow（默认是）把明细行上面的行设为跨页重复的表头（w:tblHeader），为 false 时这些行都不是表头；没有数据时按 emptyStrategy 处理：
  *    keep-blank（默认）留一行、占位符填空，placeholder 留一行、第一格写 emptyPlaceholderText（默认「暂无明细数据」）、其余格清空，
  *    remove 删掉该行（表格只有这一行时按 keep-blank）。同一表格的多个明细行从下往上展开，行号都按模板里的行
  * 2. SDT 控件（customRanges 里 rangeType 为 2）：按 properties.bindingPath、dataBinding.xpath、tag 依次取绑定路径，写入值
  * 3. 行内占位符 #{数据集编码.字段} 或 ${数据集编码.字段}：正文、表格、页眉、页脚
- * 占位符的值：明细行里 listKey 数据集取当前行（_index 为从 1 开始的行号），其他数据集取第一行；数据集没有数据或字段为空时为空文字。
+ * 占位符的值：明细行里 listKey 数据集、不带数据集的字段（${name}、#{_index}）取当前行（_index 为从 1 开始的行号），没有数据时整行为空文字；
+ * 其他数据集取第一行；数据集没有数据或字段为空时为空文字。
  * 字段路径同 yudao-univer 的 resolvePathValue：先按完整的字段名（列名可以带点号），再按 a.b、a[0].b 逐层取对象属性、数组元素
  *
  * 与 yudao-univer 的差异（服务端按显式配置生成，不做推断）：
  * 1. 只认显式配置的明细行，不按数据是否为数组推断（D07「服务端应只认显式的 listKey」）；明细行里 #{#数据集.字段} 同 #{数据集.字段}，
  *    明细行外不支持段落循环（#{#数据集.字段}）、visibleIf 条件显示、表格公式，这些写法原样保留
  * 2. 明细行整行复制：单元格里的多个段落、各段文字样式、SDT、图片都保留（yudao-univer 只保留每格第一段的样式，丢掉行内的 SDT）
- * 3. 占位符引用的数据集没有取数（不在报表登记的数据集里）时原样保留；取了数但没有值时写空文字（yudao-univer 保留占位符）
+ * 3. 占位符引用的数据集没有取数（不在报表登记的数据集里）时原样保留（明细行没有数据的空行除外）；取了数但没有值时写空文字（yudao-univer 保留占位符）；
+ *    明细行外不带数据集的 ${字段} 原样保留（数据都是数据集的数据行，没有 yudao-univer 的根级标量）
  * 4. SDT 只写文本类（text、richText、number、date、dropDownList、comboBox），复选框、单选等原样保留；值同 formatSdtDisplayText：
  *    去掉首尾空白，下拉显示选项文字、sdtValue 为选项值，日期按 date.format 显示、date.fullDate 为值的前 10 位；
  *    值为空时连同控件一起去掉，不显示占位提示
@@ -239,19 +241,34 @@ public final class AjWordSnapshotFiller {
         JSONObject rowDefinition = tableRows != null && rowIndex < tableRows.size() ? tableRows.getJSONObject(rowIndex) : null;
         validateLoopRow(body, row, rowDefinition, rowIndex);
 
-        // 2. 跨页重复表头：明细行不是第一行时，第一行设为表头
+        // 2. 跨页重复表头，同 yudao-univer：明细行上面的行都设为表头（第一行同时为 isFirstRow）；
+        //    显式关闭（repeatHeaderRow 为 false）时，上面的行（明细行是第一行时为第一行）都不是表头，导出的 docx 不写 w:tblHeader
         List<JSONObject> items = data.get(listKey) != null ? data.get(listKey) : Collections.emptyList();
         String emptyStrategy = StrUtil.blankToDefault(loop.getString("emptyStrategy"), EMPTY_KEEP_BLANK);
-        if (!Boolean.FALSE.equals(loop.getBoolean("repeatHeaderRow")) && rowIndex > 0 && tableRows != null && !tableRows.isEmpty()) {
-            tableRows.getJSONObject(0).fluentPut("isFirstRow", 1).fluentPut("repeatHeaderRow", 1);
+        if (tableRows != null) {
+            if (Boolean.FALSE.equals(loop.getBoolean("repeatHeaderRow"))) {
+                for (int h = 0; h < Math.max(1, rowIndex) && h < tableRows.size(); h++) {
+                    tableRows.getJSONObject(h).put("repeatHeaderRow", 0);
+                }
+            } else {
+                for (int h = 0; h < rowIndex && h < tableRows.size(); h++) {
+                    if (h == 0) {
+                        tableRows.getJSONObject(h).put("isFirstRow", 1);
+                    }
+                    tableRows.getJSONObject(h).put("repeatHeaderRow", 1);
+                }
+            }
         }
 
-        // 3. 没有数据且删除：去掉这一行（表格只有这一行时按 keep-blank，表格不能没有行）
+        // 3. 没有数据且删除：去掉这一行（表格只剩这一行时按 keep-blank，表格不能没有行）
         collectBlockIds(body, row[0], row[1] + 1);
         if (items.isEmpty() && EMPTY_REMOVE.equals(emptyStrategy) && rows.size() > 1) {
             body.remove(row[0], row[1] + 1);
             if (rowDefinition != null) {
                 tableRows.remove(rowIndex);
+                if (rowIndex == 0 && !tableRows.isEmpty()) {
+                    tableRows.getJSONObject(0).put("isFirstRow", 1);
+                }
             }
             return;
         }
@@ -277,12 +294,12 @@ public final class AjWordSnapshotFiller {
             position += length;
         }
 
-        // 5. 行定义同样复制：副本都不是表头
+        // 5. 行定义同样复制：副本都不是表头；明细行是第一行时，第一个副本为 isFirstRow
         if (rowDefinition != null) {
             tableRows.remove(rowIndex);
             for (int i = 0; i < effective.size(); i++) {
                 JSONObject copy = JSON.parseObject(rowDefinition.toJSONString());
-                copy.put("isFirstRow", 0);
+                copy.put("isFirstRow", rowIndex == 0 && i == 0 ? 1 : 0);
                 copy.put("repeatHeaderRow", 0);
                 tableRows.add(rowIndex + i, copy);
             }
@@ -545,24 +562,40 @@ public final class AjWordSnapshotFiller {
     /**
      * 取占位符、SDT 绑定路径的值
      *
-     * @param path  数据集编码.字段
+     * 明细行里同 yudao-univer 显式 listKey 的 replaceRowCellTokens：没有数据时都为空文字；listKey 数据集的字段、
+     * 不带数据集的 _index 与字段（${name}、#{_index}）取当前行；其他路径当前行有值时取当前行，否则按下面明细行外的规则。
+     * 不带数据集的字段当前行没有时为空文字（yudao-univer 回退到根数据的标量，这里的数据都是数据集的数据行，没有根级标量）
+     *
+     * @param path  数据集编码.字段；明细行里也可以是当前行的字段
      * @param scope 明细行的数据范围，可为 null
-     * @return 值的文字；不是「数据集编码.字段」、或数据集没有取数时为 null（原样保留）
+     * @return 值的文字；明细行外不是「数据集编码.字段」、或数据集没有取数时为 null（原样保留）
      */
     private String resolve(String path, Scope scope) {
-        int dot = path != null ? path.indexOf('.') : -1;
-        if (dot <= 0 || dot == path.length() - 1) {
+        if (StrUtil.isEmpty(path)) {
+            return null;
+        }
+        int dot = path.indexOf('.');
+        boolean setPath = dot > 0 && dot < path.length() - 1;
+        // 1. 明细行：当前行
+        if (scope != null) {
+            String prefix = scope.listKey + ".";
+            boolean listPath = path.startsWith(prefix);
+            String field = listPath ? path.substring(prefix.length()) : path;
+            if (scope.item == null) {
+                return "";
+            }
+            if ("_index".equals(field)) {
+                return String.valueOf(scope.index + 1);
+            }
+            if (listPath || !setPath || scope.item.containsKey(field) || resolvePath(scope.item, field) != null) {
+                return format(resolvePath(scope.item, field));
+            }
+        }
+        if (!setPath) {
             return null;
         }
         String setCode = path.substring(0, dot);
         String field = path.substring(dot + 1);
-        // 1. 明细行里的 listKey 数据集：当前行
-        if (scope != null && setCode.equals(scope.listKey)) {
-            if (scope.item == null) {
-                return "";
-            }
-            return "_index".equals(field) ? String.valueOf(scope.index + 1) : format(resolvePath(scope.item, field));
-        }
         // 2. 其他数据集：第一行；没有取数时原样保留
         if (!data.containsKey(setCode)) {
             return null;
