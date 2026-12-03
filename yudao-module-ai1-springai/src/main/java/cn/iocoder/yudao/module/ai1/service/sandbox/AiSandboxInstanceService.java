@@ -93,7 +93,7 @@ public interface AiSandboxInstanceService {
      *
      * @return 回收的容器数量
      */
-    int recycleIdleSandboxInstances();
+    int recycleIdleSandboxInstanceList();
 
     /**
      * 清理已删除会话的目录：会话逻辑删除且执行已停止后，共享实例只删除本会话的子目录；实例不再被其它会话引用时，
@@ -101,6 +101,6 @@ public interface AiSandboxInstanceService {
      *
      * @return 清理完成的会话数量
      */
-    int cleanDeletedSessionSandboxWorkspaces();
+    int cleanDeletedSessionSandboxWorkspaceList();
 
 }

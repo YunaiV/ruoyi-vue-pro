@@ -978,4 +978,13 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
         }
     }
 
+    /**
+     * 获得自身的代理对象，解决 AOP 生效问题
+     *
+     * @return 自己
+     */
+    private AiSandboxInstanceServiceImpl getSelf() {
+        return SpringUtil.getBean(getClass());
+    }
+
 }

@@ -167,8 +167,8 @@ public class AiSandboxSkillSnapshotManager {
      * @param executingSessionIds 正在执行的会话编号
      * @return 本轮不可用的原因；全部为当前内容时为 null
      */
-    public String pruneOtherSessions(Path skillsDirectory, Long sessionId, AiSandboxSkillSnapshotBO snapshot,
-                                     Set<Long> executingSessionIds) {
+    public String pruneOtherSessionList(Path skillsDirectory, Long sessionId, AiSandboxSkillSnapshotBO snapshot,
+                                        Set<Long> executingSessionIds) {
         String fingerprint = snapshot != null ? snapshot.getHostPath().getFileName().toString() : null;
         Set<String> executingNames = convertSet(executingSessionIds, String::valueOf);
         try (DirectoryStream<Path> entries = Files.newDirectoryStream(skillsDirectory)) {
@@ -202,7 +202,7 @@ public class AiSandboxSkillSnapshotManager {
                 }
             }
         } catch (IOException e) {
-            log.warn("[pruneOtherSessions][技能目录({}) 清理失败]", skillsDirectory, e);
+            log.warn("[pruneOtherSessionList][技能目录({}) 清理失败]", skillsDirectory, e);
             return "其它会话的旧技能快照无法确认，请稍后重试";
         }
         return null;

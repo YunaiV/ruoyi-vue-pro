@@ -234,7 +234,7 @@ public class AiSandboxDockerIntegrationTest extends BaseDbUnitTest {
         // 4. 闲置回收：只删容器，实例行与目录保留
         sandboxInstanceMapper.updateById(new AiSandboxInstanceDO().setId(runtime.getInstanceId())
                 .setLastActiveTime(LocalDateTime.now().minusSeconds(1300).withNano(0)));
-        assertEquals(1, sandboxInstanceService.recycleIdleSandboxInstances());
+        assertEquals(1, sandboxInstanceService.recycleIdleSandboxInstanceList());
         assertEquals(Boolean.FALSE, dockerClient.isContainerRunning(runtime.getContainerId()));
         AiSandboxInstanceDO recycled = sandboxInstanceMapper.selectById(runtime.getInstanceId());
         assertEquals(AiSandboxInstanceStatusEnum.RECYCLED.getStatus(), recycled.getStatus());
@@ -259,7 +259,7 @@ public class AiSandboxDockerIntegrationTest extends BaseDbUnitTest {
 
         // 6. 会话删除后：回收容器并删除目录
         sessionMapper.deleteById(session.getId());
-        assertEquals(1, sandboxInstanceService.cleanDeletedSessionSandboxWorkspaces());
+        assertEquals(1, sandboxInstanceService.cleanDeletedSessionSandboxWorkspaceList());
         assertEquals(Boolean.FALSE, dockerClient.isContainerRunning(restored.getContainerId()));
         assertFalse(Files.exists(restored.getWorkspacePath()));
         assertNull(sandboxInstanceMapper.selectById(restored.getInstanceId()).getWorkspacePath());
@@ -366,7 +366,7 @@ public class AiSandboxDockerIntegrationTest extends BaseDbUnitTest {
 
         // 9. 会话删除后：技能目录随实例目录删除
         sessionMapper.deleteById(session.getId());
-        assertEquals(1, sandboxInstanceService.cleanDeletedSessionSandboxWorkspaces());
+        assertEquals(1, sandboxInstanceService.cleanDeletedSessionSandboxWorkspaceList());
         assertFalse(Files.exists(runtime.getWorkspacePath()));
         assertFalse(Files.exists(runtime.getSkillSnapshot().getHostPath().getParent().getParent()));
     }
@@ -425,12 +425,12 @@ public class AiSandboxDockerIntegrationTest extends BaseDbUnitTest {
 
         // 3. 删除会话 1：只删它的子目录，容器保留；删除会话 2 后无引用，回收容器、删除实例目录
         sessionMapper.deleteById(session1.getId());
-        assertEquals(1, sandboxInstanceService.cleanDeletedSessionSandboxWorkspaces());
+        assertEquals(1, sandboxInstanceService.cleanDeletedSessionSandboxWorkspaceList());
         assertFalse(Files.exists(runtime1.getSessionWorkspacePath()));
         assertTrue(Files.exists(runtime2.getSessionWorkspacePath().resolve("mine.txt")));
         assertEquals(Boolean.TRUE, dockerClient.isContainerRunning(containerId));
         sessionMapper.deleteById(session2.getId());
-        assertEquals(1, sandboxInstanceService.cleanDeletedSessionSandboxWorkspaces());
+        assertEquals(1, sandboxInstanceService.cleanDeletedSessionSandboxWorkspaceList());
         assertEquals(Boolean.FALSE, dockerClient.isContainerRunning(containerId));
         assertFalse(Files.exists(runtime1.getWorkspacePath()));
     }
