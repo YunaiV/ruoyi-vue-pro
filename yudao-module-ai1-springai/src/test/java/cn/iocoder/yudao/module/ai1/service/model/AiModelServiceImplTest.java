@@ -285,14 +285,14 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testCreateModel_reasoningUnsupportedPlatform() {
-        // 准备参数：Anthropic 一期不支持
-        AiModelSaveReqVO reqVO = buildConfiguredReqVO(null).setPlatform(AiPlatformEnum.ANTHROPIC.getPlatform());
+        // 准备参数：Stability AI 不支持思考配置
+        AiModelSaveReqVO reqVO = buildConfiguredReqVO(null).setPlatform(AiPlatformEnum.STABILITYAI.getPlatform());
         // mock modelProviderService 的方法
-        mockProvider(reqVO.getProviderId(), AiPlatformEnum.ANTHROPIC);
+        mockProvider(reqVO.getProviderId(), AiPlatformEnum.STABILITYAI);
 
         // 调用，并断言异常
         assertServiceException(() -> modelService.createModel(reqVO), MODEL_REASONING_PLATFORM_NOT_SUPPORTED,
-                AiPlatformEnum.ANTHROPIC.getPlatform());
+                AiPlatformEnum.STABILITYAI.getPlatform());
     }
 
     // ========== 更新模型 ==========

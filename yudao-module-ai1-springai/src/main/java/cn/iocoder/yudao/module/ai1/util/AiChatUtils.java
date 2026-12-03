@@ -11,6 +11,9 @@ import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.openai.OpenAiDelegateChatModel;
 import com.alibaba.cloud.ai.dashscope.chat.DashScopeChatOptions;
 import com.alibaba.cloud.ai.dashscope.common.DashScopeException;
+import com.anthropic.models.messages.OutputConfig;
+import com.anthropic.models.messages.ThinkingConfigAdaptive;
+import com.anthropic.models.messages.ThinkingConfigEnabled;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.openai.errors.OpenAIServiceException;
 import org.springframework.ai.anthropic.AnthropicChatOptions;
@@ -20,6 +23,7 @@ import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.deepseek.DeepSeekAssistantMessage;
 import org.springframework.ai.deepseek.DeepSeekChatOptions;
 import org.springframework.ai.ollama.api.OllamaChatOptions;
+import org.springframework.ai.ollama.api.ThinkOption;
 import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
@@ -89,8 +93,8 @@ public class AiChatUtils {
      *
      * @param hasMedia 本次 Prompt 是否含 Media（包括选入上下文的历史消息）。通义含 Media 时必须走多模态接口
      * @param reasoningOptions 思考参数（{@link AiReasoningUtils#getReasoningOptions} 返回的深拷贝），null 表示未配置思考，与原有行为一致。
-     *                       通义映射到原生字段；OpenAI 路由 reasoning_effort 写强类型字段、其余键追加到 extraBody；
-     *                       DeepSeek 族不处理，参数已装在 ChatModel 实例的 HTTP 层
+     *                       通义、Anthropic、Ollama 映射到原生字段；OpenAI 路由（含 Azure）reasoning_effort 写强类型字段、
+     *                       其余键追加到 extraBody；DeepSeek 族不处理，参数已装在 ChatModel 实例的 HTTP 层
      */
     public static ChatOptions buildChatOptions(AiPlatformEnum platform, String model, Double temperature, Integer maxTokens,
                                                List<ToolCallback> toolCallbacks, Map<String, Object> toolContext,
@@ -135,32 +139,100 @@ public class AiChatUtils {
                 OpenAiChatOptions.Builder openAiBuilder = OpenAiChatOptions.builder().model(model).temperature(temperature).maxTokens(maxTokens)
                         .streamUsage(platform == AiPlatformEnum.OPENAI) // OpenAI 流式需开启才返回用量；复用客户端的厂商保持不发送
                         .toolCallbacks(toolCallbacks).toolContext(toolContext);
-                if (reasoningOptions != null) {
-                    // 已配置思考：reasoning_effort 写强类型字段；其余键只追加到 extraBody（保存时已拒绝与强类型字段同名的键和 null）
-                    Map<String, Object> extraBody = new LinkedHashMap<>();
-                    for (Map.Entry<String, Object> entry : reasoningOptions.entrySet()) {
-                        if (AiReasoningUtils.OPENAI_REASONING_EFFORT.equals(entry.getKey())) {
-                            openAiBuilder.reasoningEffort((String) entry.getValue());
-                        } else {
-                            extraBody.put(entry.getKey(), entry.getValue());
-                        }
-                    }
-                    if (!extraBody.isEmpty()) {
-                        openAiBuilder.extraBody(extraBody);
-                    }
-                }
+                applyOpenAiReasoningOptions(openAiBuilder, reasoningOptions);
                 return openAiBuilder.build();
             case AZURE: // 复用 OpenAI 客户端（Azure 模式），model 为部署名
-                return OpenAiChatOptions.builder().model(model).temperature(temperature).maxTokens(maxTokens)
-                        .toolCallbacks(toolCallbacks).toolContext(toolContext).build();
+                OpenAiChatOptions.Builder azureBuilder = OpenAiChatOptions.builder().model(model)
+                        .toolCallbacks(toolCallbacks).toolContext(toolContext);
+                if (reasoningOptions != null && reasoningOptions.get(AiReasoningUtils.OPENAI_REASONING_EFFORT) != null) {
+                    // 指定了推理强度：Azure 推理模型只认 max_completion_tokens，且不接受 temperature，模型上的默认温度不发送
+                    azureBuilder.maxCompletionTokens(maxTokens);
+                } else {
+                    // 未指定推理强度：与原有普通对话一致
+                    azureBuilder.temperature(temperature).maxTokens(maxTokens);
+                }
+                applyOpenAiReasoningOptions(azureBuilder, reasoningOptions);
+                return azureBuilder.build();
             case ANTHROPIC:
-                return AnthropicChatOptions.builder().model(model).temperature(temperature).maxTokens(maxTokens)
-                        .toolCallbacks(toolCallbacks).toolContext(toolContext).build();
+                AnthropicChatOptions.Builder anthropicBuilder = AnthropicChatOptions.builder().model(model).maxTokens(maxTokens)
+                        .toolCallbacks(toolCallbacks).toolContext(toolContext);
+                if (reasoningOptions == null) {
+                    // 未配置思考：与原有行为一致
+                    anthropicBuilder.temperature(temperature);
+                } else {
+                    // 已配置思考：不传模型上的默认温度，较新的 Claude 型号对非默认 temperature 返回 400，开启思考时也不兼容
+                    applyAnthropicReasoningOptions(anthropicBuilder, reasoningOptions);
+                }
+                return anthropicBuilder.build();
             case OLLAMA:
-                return OllamaChatOptions.builder().model(model).temperature(temperature).numPredict(maxTokens)
-                        .toolCallbacks(toolCallbacks).toolContext(toolContext).build();
+                OllamaChatOptions.Builder ollamaBuilder = OllamaChatOptions.builder().model(model).temperature(temperature).numPredict(maxTokens)
+                        .toolCallbacks(toolCallbacks).toolContext(toolContext);
+                if (reasoningOptions != null) {
+                    // 已配置思考：保存时已保证 think 为布尔值，或 low / medium / high
+                    Object think = reasoningOptions.get(AiReasoningUtils.OLLAMA_THINK);
+                    ollamaBuilder.thinkOption(think instanceof Boolean
+                            ? ((Boolean) think ? ThinkOption.ThinkBoolean.ENABLED : ThinkOption.ThinkBoolean.DISABLED)
+                            : new ThinkOption.ThinkLevel((String) think));
+                }
+                return ollamaBuilder.build();
             default:
                 throw new IllegalArgumentException(StrUtil.format("未知平台({})", platform));
+        }
+    }
+
+    /**
+     * OpenAI 路由：reasoning_effort 写强类型字段；其余键只追加到 extraBody（保存时已拒绝与强类型字段同名的键和 null）
+     *
+     * @param reasoningOptions 思考参数，null 表示未配置思考，不做处理
+     */
+    private static void applyOpenAiReasoningOptions(OpenAiChatOptions.Builder builder, Map<String, Object> reasoningOptions) {
+        if (reasoningOptions == null) {
+            return;
+        }
+        Map<String, Object> extraBody = new LinkedHashMap<>();
+        for (Map.Entry<String, Object> entry : reasoningOptions.entrySet()) {
+            if (AiReasoningUtils.OPENAI_REASONING_EFFORT.equals(entry.getKey())) {
+                builder.reasoningEffort((String) entry.getValue());
+            } else {
+                extraBody.put(entry.getKey(), entry.getValue());
+            }
+        }
+        if (!extraBody.isEmpty()) {
+            builder.extraBody(extraBody);
+        }
+    }
+
+    /**
+     * Anthropic 路由：thinking 映射到 thinkingAdaptive / thinkingEnabled / thinkingDisabled，output_config.effort 映射到 effort
+     *
+     * 保存时已校验 type、display、budget_tokens、effort 的取值
+     */
+    @SuppressWarnings("unchecked")
+    private static void applyAnthropicReasoningOptions(AnthropicChatOptions.Builder builder, Map<String, Object> reasoningOptions) {
+        Map<String, Object> thinking = (Map<String, Object>) reasoningOptions.get(AiReasoningUtils.ANTHROPIC_THINKING);
+        if (thinking != null) {
+            String type = (String) thinking.get(AiReasoningUtils.ANTHROPIC_THINKING_TYPE);
+            String display = (String) thinking.get(AiReasoningUtils.ANTHROPIC_THINKING_DISPLAY);
+            if (AiReasoningUtils.ANTHROPIC_THINKING_ADAPTIVE.equals(type)) {
+                if (display != null) {
+                    builder.thinkingAdaptive(ThinkingConfigAdaptive.Display.of(display));
+                } else {
+                    builder.thinkingAdaptive();
+                }
+            } else if (AiReasoningUtils.ANTHROPIC_THINKING_ENABLED.equals(type)) {
+                long budgetTokens = ((Integer) thinking.get(AiReasoningUtils.ANTHROPIC_THINKING_BUDGET_TOKENS)).longValue();
+                if (display != null) {
+                    builder.thinkingEnabled(budgetTokens, ThinkingConfigEnabled.Display.of(display));
+                } else {
+                    builder.thinkingEnabled(budgetTokens);
+                }
+            } else if (AiReasoningUtils.ANTHROPIC_THINKING_DISABLED.equals(type)) {
+                builder.thinkingDisabled();
+            }
+        }
+        Map<String, Object> outputConfig = (Map<String, Object>) reasoningOptions.get(AiReasoningUtils.ANTHROPIC_OUTPUT_CONFIG);
+        if (outputConfig != null) {
+            builder.effort(OutputConfig.Effort.of((String) outputConfig.get(AiReasoningUtils.ANTHROPIC_EFFORT)));
         }
     }
 

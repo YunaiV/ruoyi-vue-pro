@@ -6,6 +6,8 @@ import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.grok.GrokChatModel;
 import com.alibaba.cloud.ai.dashscope.chat.DashScopeChatOptions;
 import com.alibaba.cloud.ai.dashscope.common.DashScopeException;
+import com.anthropic.models.messages.OutputConfig;
+import com.anthropic.models.messages.ThinkingConfigAdaptive;
 import com.openai.client.OpenAIClient;
 import com.openai.client.OpenAIClientAsync;
 import com.openai.core.JsonValue;
@@ -15,10 +17,13 @@ import com.openai.models.chat.completions.ChatCompletionCreateParams;
 import com.openai.services.async.chat.ChatCompletionServiceAsync;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.ai.anthropic.AnthropicChatOptions;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.deepseek.DeepSeekChatOptions;
+import org.springframework.ai.ollama.api.OllamaChatOptions;
+import org.springframework.ai.ollama.api.ThinkOption;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.http.HttpHeaders;
@@ -231,6 +236,130 @@ public class AiChatUtilsTest {
         assertEquals(withoutReasoning.getModel(), withReasoning.getModel());
         assertEquals(withoutReasoning.getTemperature(), withReasoning.getTemperature());
         assertEquals(withoutReasoning.getMaxTokens(), withReasoning.getMaxTokens());
+    }
+
+    @Test
+    public void testBuildChatOptions_azureNullOptionsUnchanged() {
+        // 调用：未配置思考
+        OpenAiChatOptions options = (OpenAiChatOptions) AiChatUtils.buildChatOptions(AiPlatformEnum.AZURE,
+                "my-deployment", 0.7, 1024, null, null, false, null);
+        // 断言：与原有普通对话一致
+        assertEquals("my-deployment", options.getModel());
+        assertEquals(0.7, options.getTemperature());
+        assertEquals(1024, options.getMaxTokens());
+        assertNull(options.getMaxCompletionTokens());
+        assertNull(options.getReasoningEffort());
+        assertTrue(options.getExtraBody() == null || options.getExtraBody().isEmpty());
+    }
+
+    @Test
+    public void testBuildChatOptions_azureReasoningEffort() {
+        // 准备参数
+        Map<String, Object> levelOptions = new LinkedHashMap<>();
+        levelOptions.put("reasoning_effort", "high");
+
+        // 调用
+        OpenAiChatOptions options = (OpenAiChatOptions) AiChatUtils.buildChatOptions(AiPlatformEnum.AZURE,
+                "my-deployment", 0.7, 1024, null, null, false, levelOptions);
+        // 断言：原生 reasoningEffort；推理模型改用 max_completion_tokens，不发送模型上的默认温度
+        assertEquals("high", options.getReasoningEffort());
+        assertEquals(1024, options.getMaxCompletionTokens());
+        assertNull(options.getMaxTokens());
+        assertNull(options.getTemperature());
+        assertTrue(options.getExtraBody() == null || options.getExtraBody().isEmpty());
+    }
+
+    @Test
+    public void testBuildChatOptions_azureWithoutEffortKeepsTokens() {
+        // 准备参数：只有追加字段，没有 reasoning_effort
+        Map<String, Object> levelOptions = new LinkedHashMap<>();
+        levelOptions.put("reasoning", MapUtil.of("enabled", true));
+
+        // 调用
+        OpenAiChatOptions options = (OpenAiChatOptions) AiChatUtils.buildChatOptions(AiPlatformEnum.AZURE,
+                "my-deployment", 0.7, 1024, null, null, false, levelOptions);
+        // 断言：未指定推理强度，温度、max_tokens 与普通对话一致；其余键追加到 extraBody
+        assertNull(options.getReasoningEffort());
+        assertEquals(0.7, options.getTemperature());
+        assertEquals(1024, options.getMaxTokens());
+        assertNull(options.getMaxCompletionTokens());
+        assertEquals(MapUtil.of("enabled", true), options.getExtraBody().get("reasoning"));
+    }
+
+    @Test
+    public void testBuildChatOptions_anthropicNullOptionsUnchanged() {
+        // 调用：未配置思考
+        AnthropicChatOptions options = (AnthropicChatOptions) AiChatUtils.buildChatOptions(AiPlatformEnum.ANTHROPIC,
+                "claude-test", 0.7, 1024, null, null, false, null);
+        // 断言：与原有行为一致，不发送思考参数
+        assertEquals(0.7, options.getTemperature());
+        assertEquals(1024, options.getMaxTokens());
+        assertNull(options.getThinking());
+        assertNull(options.getOutputConfig());
+    }
+
+    @Test
+    public void testBuildChatOptions_anthropicAdaptiveEffort() {
+        // 准备参数
+        Map<String, Object> levelOptions = new LinkedHashMap<>();
+        levelOptions.put("thinking", new LinkedHashMap<>(Map.of("type", "adaptive", "display", "summarized")));
+        levelOptions.put("output_config", new LinkedHashMap<>(Map.of("effort", "high")));
+
+        // 调用
+        AnthropicChatOptions options = (AnthropicChatOptions) AiChatUtils.buildChatOptions(AiPlatformEnum.ANTHROPIC,
+                "claude-test", 0.7, 1024, null, null, false, levelOptions);
+        // 断言：adaptive + output_config.effort 映射到原生字段；不发送模型上的默认温度
+        assertTrue(options.getThinking().isAdaptive());
+        assertEquals(Optional.of(ThinkingConfigAdaptive.Display.SUMMARIZED), options.getThinking().asAdaptive().display());
+        assertEquals(Optional.of(OutputConfig.Effort.HIGH), options.getOutputConfig().effort());
+        assertNull(options.getTemperature());
+        assertEquals(1024, options.getMaxTokens());
+    }
+
+    @Test
+    public void testBuildChatOptions_anthropicBudgetAndDisabled() {
+        // 准备参数
+        Map<String, Object> budgetOptions = new LinkedHashMap<>();
+        budgetOptions.put("thinking", new LinkedHashMap<>(Map.of("type", "enabled", "budget_tokens", 2048)));
+        Map<String, Object> offOptions = new LinkedHashMap<>();
+        offOptions.put("thinking", new LinkedHashMap<>(Map.of("type", "disabled")));
+        Map<String, Object> effortOptions = new LinkedHashMap<>();
+        effortOptions.put("output_config", new LinkedHashMap<>(Map.of("effort", "low")));
+
+        // 调用
+        AnthropicChatOptions budget = (AnthropicChatOptions) AiChatUtils.buildChatOptions(AiPlatformEnum.ANTHROPIC,
+                "claude-test", 0.7, 4096, null, null, false, budgetOptions);
+        AnthropicChatOptions off = (AnthropicChatOptions) AiChatUtils.buildChatOptions(AiPlatformEnum.ANTHROPIC,
+                "claude-test", 0.7, 4096, null, null, false, offOptions);
+        AnthropicChatOptions effortOnly = (AnthropicChatOptions) AiChatUtils.buildChatOptions(AiPlatformEnum.ANTHROPIC,
+                "claude-test", 0.7, 4096, null, null, false, effortOptions);
+        // 断言：旧的预算模式、关闭；只配 effort 时不发送 thinking
+        assertTrue(budget.getThinking().isEnabled());
+        assertEquals(2048L, budget.getThinking().asEnabled().budgetTokens());
+        assertNull(budget.getOutputConfig());
+        assertTrue(off.getThinking().isDisabled());
+        assertNull(effortOnly.getThinking());
+        assertEquals(Optional.of(OutputConfig.Effort.LOW), effortOnly.getOutputConfig().effort());
+    }
+
+    @Test
+    public void testBuildChatOptions_ollamaThink() {
+        // 调用
+        OllamaChatOptions none = (OllamaChatOptions) AiChatUtils.buildChatOptions(AiPlatformEnum.OLLAMA,
+                "qwen3", 0.7, 1024, null, null, false, null);
+        OllamaChatOptions on = (OllamaChatOptions) AiChatUtils.buildChatOptions(AiPlatformEnum.OLLAMA,
+                "qwen3", 0.7, 1024, null, null, false, new LinkedHashMap<>(Map.of("think", true)));
+        OllamaChatOptions off = (OllamaChatOptions) AiChatUtils.buildChatOptions(AiPlatformEnum.OLLAMA,
+                "qwen3", 0.7, 1024, null, null, false, new LinkedHashMap<>(Map.of("think", false)));
+        OllamaChatOptions high = (OllamaChatOptions) AiChatUtils.buildChatOptions(AiPlatformEnum.OLLAMA,
+                "gpt-oss", 0.7, 1024, null, null, false, new LinkedHashMap<>(Map.of("think", "high")));
+        // 断言：未配置时不发送 think；布尔值、档位分别映射到 ThinkOption；温度、numPredict 不变
+        assertNull(none.getThinkOption());
+        assertEquals(ThinkOption.ThinkBoolean.ENABLED, on.getThinkOption());
+        assertEquals(ThinkOption.ThinkBoolean.DISABLED, off.getThinkOption());
+        assertEquals(ThinkOption.ThinkLevel.HIGH, high.getThinkOption());
+        assertEquals(0.7, high.getTemperature());
+        assertEquals(1024, high.getNumPredict());
     }
 
     @Test

@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.ai1.util;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.crypto.digest.DigestUtil;
 import cn.iocoder.yudao.framework.common.util.collection.SetUtils;
@@ -47,6 +48,40 @@ public class AiReasoningUtils {
     public static final String OPENAI_REASONING_EFFORT = "reasoning_effort";
 
     /**
+     * Anthropic 的思考参数键，与 Messages API 的字段同名：thinking、output_config.effort
+     */
+    public static final String ANTHROPIC_THINKING = "thinking";
+    public static final String ANTHROPIC_THINKING_TYPE = "type";
+    public static final String ANTHROPIC_THINKING_DISPLAY = "display";
+    public static final String ANTHROPIC_THINKING_BUDGET_TOKENS = "budget_tokens";
+    public static final String ANTHROPIC_OUTPUT_CONFIG = "output_config";
+    public static final String ANTHROPIC_EFFORT = "effort";
+    /**
+     * Anthropic 的 thinking.type：adaptive 自适应；enabled 旧的预算模式（需 budget_tokens）；disabled 关闭
+     */
+    public static final String ANTHROPIC_THINKING_ADAPTIVE = "adaptive";
+    public static final String ANTHROPIC_THINKING_ENABLED = "enabled";
+    public static final String ANTHROPIC_THINKING_DISABLED = "disabled";
+    /**
+     * Anthropic 的 thinking.display 取值
+     */
+    private static final Set<String> ANTHROPIC_THINKING_DISPLAYS = SetUtils.asSet("summarized", "omitted");
+    /**
+     * Anthropic 的 output_config.effort 取值（anthropic-java 3.8.0 的 OutputConfig.Effort），各型号支持的档位不同，由 API 校验
+     */
+    private static final Set<String> ANTHROPIC_EFFORTS = SetUtils.asSet("low", "medium", "high", "xhigh", "max");
+    /**
+     * Anthropic 预算模式 budget_tokens 的下限
+     */
+    private static final int ANTHROPIC_THINKING_BUDGET_MIN = 1024;
+
+    /**
+     * Ollama 的思考参数键，与 /api/chat 的 think 字段同名：布尔值，或 low / medium / high
+     */
+    public static final String OLLAMA_THINK = "think";
+    private static final Set<String> OLLAMA_THINK_LEVELS = SetUtils.asSet("low", "medium", "high");
+
+    /**
      * HTTP 路由顶层禁止的键：由 SDK 负责，思考参数改了会破坏请求
      */
     private static final Set<String> REASONING_HTTP_FORBIDDEN_KEYS = SetUtils.asSet(
@@ -91,6 +126,14 @@ public class AiReasoningUtils {
          */
         ALIBABA,
         /**
+         * Anthropic：只认 thinking、output_config，映射到 AnthropicChatOptions 原生字段
+         */
+        ANTHROPIC,
+        /**
+         * Ollama：只认 think，映射到 OllamaChatOptions 的 ThinkOption
+         */
+        OLLAMA,
+        /**
          * 不支持思考配置
          */
         UNSUPPORTED
@@ -125,9 +168,14 @@ public class AiReasoningUtils {
             case OPENAI:
             case GROK:
             case GEMINI: // JDK17 的 Gemini 走 OpenAI 兼容层
+            case AZURE: // 复用 OpenAI 客户端（Azure 模式）
                 return ReasoningRoute.OPENAI;
             case ALIBABA:
                 return ReasoningRoute.ALIBABA;
+            case ANTHROPIC:
+                return ReasoningRoute.ANTHROPIC;
+            case OLLAMA:
+                return ReasoningRoute.OLLAMA;
             default:
                 return ReasoningRoute.UNSUPPORTED;
         }
@@ -239,8 +287,99 @@ public class AiReasoningUtils {
                     }
                 }
                 return;
+            case ANTHROPIC:
+                // ANTHROPIC：映射到 AnthropicChatOptions 原生字段，只认 thinking、output_config，至少一个
+                for (String key : options.keySet()) {
+                    if (ObjUtil.notEqual(ANTHROPIC_THINKING, key) && ObjUtil.notEqual(ANTHROPIC_OUTPUT_CONFIG, key)) {
+                        throw exception(MODEL_REASONING_CONFIG_INVALID,
+                                "档位(" + level + ")的 Anthropic 思考参数只支持 thinking、output_config，不支持 " + key);
+                    }
+                }
+                if (options.isEmpty()) {
+                    throw exception(MODEL_REASONING_CONFIG_INVALID,
+                            "档位(" + level + ")的 Anthropic 思考参数必须包含 thinking 或 output_config");
+                }
+                if (options.containsKey(ANTHROPIC_THINKING)) {
+                    validateAnthropicThinking(level, options.get(ANTHROPIC_THINKING));
+                }
+                if (options.containsKey(ANTHROPIC_OUTPUT_CONFIG)) {
+                    validateAnthropicOutputConfig(level, options.get(ANTHROPIC_OUTPUT_CONFIG));
+                }
+                return;
+            case OLLAMA:
+                // OLLAMA：映射到 ThinkOption，只认 think（必填，布尔值或 low / medium / high）
+                for (String key : options.keySet()) {
+                    if (!OLLAMA_THINK.equals(key)) {
+                        throw exception(MODEL_REASONING_CONFIG_INVALID,
+                                "档位(" + level + ")的 Ollama 思考参数只支持 think，不支持 " + key);
+                    }
+                }
+                Object think = options.get(OLLAMA_THINK);
+                if (!(think instanceof Boolean) && !(think instanceof String && OLLAMA_THINK_LEVELS.contains(think))) {
+                    throw exception(MODEL_REASONING_CONFIG_INVALID,
+                            "档位(" + level + ")的 think 必须是布尔值，或 low、medium、high");
+                }
+                return;
             default:
                 throw exception(MODEL_REASONING_CONFIG_INVALID, "不支持的路由");
+        }
+    }
+
+    /**
+     * 校验 Anthropic 的 thinking：adaptive 可带 display；enabled 必须带 budget_tokens，可带 display；disabled 不带其他键
+     */
+    private static void validateAnthropicThinking(String level, Object value) {
+        if (!(value instanceof Map)) {
+            throw exception(MODEL_REASONING_CONFIG_INVALID, "档位(" + level + ")的 thinking 必须是对象");
+        }
+        Map<?, ?> thinking = (Map<?, ?>) value;
+        Object type = thinking.get(ANTHROPIC_THINKING_TYPE);
+        Set<String> allowedKeys;
+        if (ANTHROPIC_THINKING_ADAPTIVE.equals(type)) {
+            allowedKeys = SetUtils.asSet(ANTHROPIC_THINKING_TYPE, ANTHROPIC_THINKING_DISPLAY);
+        } else if (ANTHROPIC_THINKING_ENABLED.equals(type)) {
+            allowedKeys = SetUtils.asSet(ANTHROPIC_THINKING_TYPE, ANTHROPIC_THINKING_DISPLAY, ANTHROPIC_THINKING_BUDGET_TOKENS);
+            Object budget = thinking.get(ANTHROPIC_THINKING_BUDGET_TOKENS);
+            if (!(budget instanceof Integer) || (Integer) budget < ANTHROPIC_THINKING_BUDGET_MIN) {
+                throw exception(MODEL_REASONING_CONFIG_INVALID,
+                        "档位(" + level + ")的 thinking.budget_tokens 必须是不小于 " + ANTHROPIC_THINKING_BUDGET_MIN + " 的整数");
+            }
+        } else if (ANTHROPIC_THINKING_DISABLED.equals(type)) {
+            allowedKeys = SetUtils.asSet(ANTHROPIC_THINKING_TYPE);
+        } else {
+            throw exception(MODEL_REASONING_CONFIG_INVALID,
+                    "档位(" + level + ")的 thinking.type 只支持 adaptive、enabled、disabled");
+        }
+        for (Object key : thinking.keySet()) {
+            if (!allowedKeys.contains(key)) {
+                throw exception(MODEL_REASONING_CONFIG_INVALID,
+                        "档位(" + level + ")的 thinking(" + type + ")不支持 " + key);
+            }
+        }
+        if (thinking.containsKey(ANTHROPIC_THINKING_DISPLAY)
+                && !ANTHROPIC_THINKING_DISPLAYS.contains(thinking.get(ANTHROPIC_THINKING_DISPLAY))) {
+            throw exception(MODEL_REASONING_CONFIG_INVALID,
+                    "档位(" + level + ")的 thinking.display 只支持 summarized、omitted");
+        }
+    }
+
+    /**
+     * 校验 Anthropic 的 output_config：只认 effort（必填）
+     */
+    private static void validateAnthropicOutputConfig(String level, Object value) {
+        if (!(value instanceof Map)) {
+            throw exception(MODEL_REASONING_CONFIG_INVALID, "档位(" + level + ")的 output_config 必须是对象");
+        }
+        Map<?, ?> outputConfig = (Map<?, ?>) value;
+        for (Object key : outputConfig.keySet()) {
+            if (!ANTHROPIC_EFFORT.equals(key)) {
+                throw exception(MODEL_REASONING_CONFIG_INVALID,
+                        "档位(" + level + ")的 output_config 只支持 effort，不支持 " + key);
+            }
+        }
+        if (!ANTHROPIC_EFFORTS.contains(outputConfig.get(ANTHROPIC_EFFORT))) {
+            throw exception(MODEL_REASONING_CONFIG_INVALID,
+                    "档位(" + level + ")的 output_config.effort 只支持 low、medium、high、xhigh、max");
         }
     }
 
