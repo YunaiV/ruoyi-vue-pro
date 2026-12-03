@@ -19,7 +19,14 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.ai.anthropic.AnthropicChatOptions;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.messages.part.MessagePart;
+import org.springframework.ai.chat.messages.part.OpaquePayload;
+import org.springframework.ai.chat.messages.part.ReasoningPart;
+import org.springframework.ai.chat.messages.part.TextPart;
 import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.deepseek.DeepSeekChatOptions;
 import org.springframework.ai.ollama.api.OllamaChatOptions;
@@ -32,6 +39,7 @@ import reactor.core.publisher.Flux;
 
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -371,6 +379,68 @@ public class AiChatUtilsTest {
         assertEquals("mimo-v2.6-flash", options.getModel());
         assertEquals(0.7, options.getTemperature());
         assertEquals(1024, options.getMaxTokens());
+    }
+
+    // ========== getChatResponseReasoningContent ==========
+
+    @Test
+    public void testGetChatResponseReasoningContent_claudeStream() {
+        // 准备：按 Claude 流式的分块构造，thinking_delta、signature_delta、最后的 message_delta
+        List<ChatResponse> chunks = List.of(
+                buildReasoningResponse(Map.of("thinking", true), ReasoningPart.of("先想")),
+                buildReasoningResponse(Map.of("thinking", true), ReasoningPart.of(" 一下\n")),
+                buildReasoningResponse(Map.of("signature", "sig"), new ReasoningPart("", null,
+                        new OpaquePayload("anthropic", "signature", "sig"), Map.of())),
+                buildReasoningResponse(Map.of(), TextPart.of("")));
+        // 调用
+        StringBuilder reasoning = new StringBuilder();
+        for (ChatResponse chunk : chunks) {
+            String delta = AiChatUtils.getChatResponseReasoningContent(chunk);
+            if (delta != null) {
+                reasoning.append(delta);
+            }
+        }
+        // 断言：增量原样拼接，保留空格和换行；签名包、最后一包不产生内容
+        assertEquals("先想 一下\n", reasoning.toString());
+    }
+
+    @Test
+    public void testGetChatResponseReasoningContent_ollama() {
+        // 准备：Ollama 同时写 thinking metadata 和 ReasoningPart
+        ChatResponse response = buildReasoningResponse(Map.of("thinking", " 思考 "),
+                ReasoningPart.of(" 思考 "), TextPart.of("回答"));
+        // 调用，并断言：只取一份，不重复拼接
+        assertEquals(" 思考 ", AiChatUtils.getChatResponseReasoningContent(response));
+    }
+
+    @Test
+    public void testGetChatResponseReasoningContent_opaqueOrEmpty() {
+        // Claude redacted_thinking：只有密文，没有文本
+        assertNull(AiChatUtils.getChatResponseReasoningContent(buildReasoningResponse(Map.of(),
+                new ReasoningPart(null, null, new OpaquePayload("anthropic", "redacted_thinking", "secret"), Map.of()))));
+        // 没有 ReasoningPart
+        assertNull(AiChatUtils.getChatResponseReasoningContent(buildReasoningResponse(Map.of(), TextPart.of("回答"))));
+        // 非流式的完整块：thinking 带签名，只取文本，签名不展示
+        assertEquals("完整思考", AiChatUtils.getChatResponseReasoningContent(buildReasoningResponse(Map.of(),
+                new ReasoningPart("完整思考", null, new OpaquePayload("anthropic", "signature", "sig"), Map.of()))));
+    }
+
+    @Test
+    public void testGetChatResponseReasoningContent_metadataFirst() {
+        // OpenAiDelegateChatModel 已算增量：增量为空也不回退到 ReasoningPart
+        assertEquals("", AiChatUtils.getChatResponseReasoningContent(buildReasoningResponse(
+                Map.of("reasoningContent", "累计", "reasoningContentDelta", ""), ReasoningPart.of("累计"))));
+        // metadata 的 reasoningContent 优先，不与 ReasoningPart 拼接
+        assertEquals("meta", AiChatUtils.getChatResponseReasoningContent(buildReasoningResponse(
+                Map.of("reasoningContent", "meta"), ReasoningPart.of("part"))));
+    }
+
+    private static ChatResponse buildReasoningResponse(Map<String, Object> properties, MessagePart... parts) {
+        AssistantMessage.Builder<?> builder = AssistantMessage.builder().properties(properties);
+        for (MessagePart part : parts) {
+            builder.part(part);
+        }
+        return new ChatResponse(List.of(new Generation(builder.build())));
     }
 
     // ========== isContextLengthExceeded：只认各平台结构化返回的精确错误码 ==========

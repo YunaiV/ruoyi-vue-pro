@@ -18,6 +18,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.openai.errors.OpenAIServiceException;
 import org.springframework.ai.anthropic.AnthropicChatOptions;
 import org.springframework.ai.chat.messages.*;
+import org.springframework.ai.chat.messages.part.ReasoningPart;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.deepseek.DeepSeekAssistantMessage;
@@ -286,7 +287,34 @@ public class AiChatUtils {
             return MapUtil.getStr(output.getMetadata(), OpenAiDelegateChatModel.REASONING_CONTENT_DELTA);
         }
         // 通义千问等通过 metadata 透传 reasoningContent
-        return MapUtil.getStr(output.getMetadata(), OpenAiDelegateChatModel.REASONING_CONTENT);
+        if (output.getMetadata().containsKey(OpenAiDelegateChatModel.REASONING_CONTENT)) {
+            return MapUtil.getStr(output.getMetadata(), OpenAiDelegateChatModel.REASONING_CONTENT);
+        }
+        // Claude、Ollama 等：取 ReasoningPart 的可展示文本
+        return getReasoningPartsText(output);
+    }
+
+    /**
+     * 拼接 AssistantMessage 中 ReasoningPart 的可展示文本
+     *
+     * 流式时每个 chunk 只带本次增量（Claude 的 thinking_delta、Ollama 的 thinking），原样拼接，不做 trim；
+     * 只有签名、opaque 密文（Claude 的 signature、redacted_thinking）而没有文本的 part 跳过
+     *
+     * @param output 模型输出
+     * @return 可展示文本；没有时返回 null
+     */
+    private static String getReasoningPartsText(AssistantMessage output) {
+        List<ReasoningPart> parts = output.getReasoning();
+        if (parts == null || parts.isEmpty()) {
+            return null;
+        }
+        StringBuilder text = new StringBuilder();
+        for (ReasoningPart part : parts) {
+            if (StrUtil.isNotEmpty(part.text())) {
+                text.append(part.text());
+            }
+        }
+        return text.length() > 0 ? text.toString() : null;
     }
 
     // ========== 输入上下文超窗的识别 ==========
