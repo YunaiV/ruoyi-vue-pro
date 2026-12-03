@@ -55,7 +55,7 @@ import static cn.iocoder.yudao.module.report.enums.LogRecordConstants.*;
  * AJ Word 报表 Service 实现类
  *
  * 芋道新增（AJ-Report 没有 Word 报表），保存、删除、复制同 {@link cn.iocoder.yudao.module.report.service.ajreport.excel.AjExcelServiceImpl}，差异：
- * 1. 保存另校验报表编号：报表删除后同编码重建时，拒绝旧设计器的保存（新内容的版本号也从 0 开始，只靠版本号区分不了）
+ * 1. 保存另校验报表编号（Excel 现已同样校验）：报表删除后同编码重建时，拒绝旧设计器的保存（新内容的版本号也从 0 开始，只靠版本号区分不了）
  * 2. 删除报表时，{@link cn.iocoder.yudao.module.report.service.ajreport.report.AjReportServiceImpl#deleteReport(Long)}
  *    先按编号锁定待删的报表行，再调用本类删除内容，与保存同序，并发的首次保存不会在报表删除后留下内容
  * 3. content 是 Univer 文档快照（IDocumentData），只按严格 JSON（浏览器 JSON.parse 能解析）校验是一个对象，不解读内部结构，原样存取；

@@ -149,5 +149,6 @@ public interface ErrorCodeConstants {
     ErrorCode AJ_PRINT_CONTENT_INVALID = new ErrorCode(1_003_003_003, "打印模板内容不合法：{}（{}）");
     ErrorCode AJ_PRINT_DATA_SET_NOT_BOUND = new ErrorCode(1_003_003_004, "打印模板未关联数据集，请先在设计器中选择并保存");
     ErrorCode AJ_PRINT_SET_PARAM_INVALID = new ErrorCode(1_003_003_006, "查询参数不是合法的 JSON 对象：{}");
+    ErrorCode AJ_PRINT_DATA_VERSION_CHANGED = new ErrorCode(1_003_003_007, "打印模板已被修改（如更换了数据集），请重新打开后再取数");
 
 }

@@ -50,37 +50,32 @@ public class AjExcelController {
 
     @GetMapping("/get")
     @Operation(summary = "获得 AJ Excel 报表内容",
-            description = "还没保存过内容时只返回报表编码、名称、类型；报表不存在或不是 Excel 类型时返回空")
+            description = "还没保存过内容时只返回报表编号、编码、名称、类型；报表不存在或不是 Excel 类型时返回空")
     @Parameter(name = "reportCode", description = "报表编码", required = true, example = "excel_demo")
     @PreAuthorize("@ss.hasAnyPermissions('report:aj:excel:query', 'report:aj:excel:design')")
     public CommonResult<AjExcelRespVO> getExcel(@RequestParam("reportCode") String reportCode) {
+        AjReportDO report = reportService.getReportByCode(reportCode);
+        if (report == null || ObjUtil.notEqual(AjReportTypeEnum.EXCEL.getType(), report.getType())) {
+            return success(null);
+        }
         AjExcelDO excel = excelService.getExcel(reportCode);
         if (excel == null) {
-            return success(buildUnsavedExcel(reportCode));
+            return success(buildUnsavedExcel(report));
         }
-        AjReportDO report = reportService.getReportByCode(reportCode);
-        return success(BeanUtils.toBean(excel, AjExcelRespVO.class, respVO -> {
-            if (report != null) {
-                respVO.setReportName(report.getName()).setReportType(report.getType());
-            }
-        }));
+        return success(BeanUtils.toBean(excel, AjExcelRespVO.class, respVO -> respVO.setReportId(report.getId())
+                .setReportName(report.getName()).setReportType(report.getType())));
     }
 
     /**
-     * 还没保存过内容时的详情：当前租户的报表目录里存在、且是 Excel 类型的报表，只返回报表编码、名称、类型，
-     * 供刚新建的报表首次打开设计器、查看器时显示报表名称；content、setCodes、setParam、version 等保持为空，
-     * 设计器据此按首次保存处理（不带版本号）
+     * 还没保存过内容时的详情：只返回报表编号、编码、名称、类型，供刚新建的报表首次打开设计器、查看器时显示报表名称；
+     * content、setCodes、setParam、version 等保持为空，设计器据此按首次保存处理（带报表编号、不带版本号）
      *
-     * @param reportCode 报表编码
-     * @return 只有基本信息的详情；报表不存在或不是 Excel 类型时为 null，同原来还没保存过内容时的返回
+     * @param report 报表，已校验是 Excel 类型
+     * @return 只有基本信息的详情
      */
-    private AjExcelRespVO buildUnsavedExcel(String reportCode) {
-        AjReportDO report = reportService.getReportByCode(reportCode);
-        if (report == null || ObjUtil.notEqual(AjReportTypeEnum.EXCEL.getType(), report.getType())) {
-            return null;
-        }
-        return new AjExcelRespVO().setReportCode(report.getCode()).setReportName(report.getName())
-                .setReportType(report.getType());
+    private AjExcelRespVO buildUnsavedExcel(AjReportDO report) {
+        return new AjExcelRespVO().setReportId(report.getId()).setReportCode(report.getCode())
+                .setReportName(report.getName()).setReportType(report.getType());
     }
 
     @PostMapping("/save")

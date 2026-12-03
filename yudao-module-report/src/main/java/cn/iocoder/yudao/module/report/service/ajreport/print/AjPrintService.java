@@ -86,7 +86,7 @@ public interface AjPrintService {
      * 按库里保存的模板关联的数据集取数：后台预览、打印用。数据集编码只取自服务端读取的模板，请求里的查询参数
      * 只取该数据集、且数据集声明过的参数；不做权限判断（由调用方负责）
      *
-     * @param reqVO 模板编号、查询参数
+     * @param reqVO 模板编号、打开时的模板版本号、查询参数
      * @return 数据行，已经过数据转换；没有数据时为空列表
      */
     List<JSONObject> getPrintData(@Valid AjPrintDataReqVO reqVO);

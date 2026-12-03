@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.report.framework.ajreport.core.pdf;
 
 import cn.hutool.core.codec.Base64;
+import cn.hutool.core.util.NumberUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjPdfFont;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjPdfFontLoader;
@@ -626,16 +627,19 @@ public final class AjPdfWriter {
     /**
      * 公开输出的底图页：底图那一页（含注释外观）渲染成图片，画在新页上，新页不引用底图的任何对象
      *
-     * 图片覆盖整个 MediaBox，叠加坐标同后台；底图页自带的裁剪框与 MediaBox 不同、带旋转时，渲染范围、方向与叠加坐标对不上，报错
+     * 图片覆盖整个 MediaBox，叠加坐标同后台；底图页自带的裁剪框与 MediaBox 不同、带旋转时，渲染范围、方向与叠加坐标对不上，报错。
+     * 旋转、裁剪框的判定同导入（{@link AjPdfImporter#pageRotation(PDPage)}、{@link AjPdfImporter#pageCropMatches(PDPage)}：
+     * 原始数字、继承值、0.01pt 误差），导入成功的底图在这里不会因为单精度误差被拒
      */
     private PDPage rasterBasePage(PDPage source, int sourcePageNumber) throws IOException {
         // 1. 校验：渲染范围是 CropBox、方向含 /Rotate，只接受与 MediaBox 一致、不旋转的底图页
-        if (source.getRotation() % 360 != 0) {
-            throw exception(AJ_PDF_TEMPLATE_UNSUPPORTED, "底图第 " + sourcePageNumber + " 页带旋转（/Rotate " + source.getRotation()
-                    + "）：匿名分享暂不支持，请把底图转正后重新导入");
+        Double rotation = AjPdfImporter.pageRotation(source);
+        if (rotation == null || rotation != 0) {
+            throw exception(AJ_PDF_TEMPLATE_UNSUPPORTED, "底图第 " + sourcePageNumber + " 页带旋转（/Rotate "
+                    + (rotation == null ? "格式不正确" : NumberUtil.toStr(rotation)) + "）：匿名分享暂不支持，请把底图转正后重新导入");
         }
         PDRectangle mediaBox = source.getMediaBox();
-        if (!sameBox(source.getCropBox(), mediaBox)) {
+        if (!Boolean.TRUE.equals(AjPdfImporter.pageCropMatches(source))) {
             throw exception(AJ_PDF_TEMPLATE_UNSUPPORTED, "底图第 " + sourcePageNumber + " 页自带裁剪框（CropBox）：裁掉的内容仍在底图里，"
                     + "匿名分享暂不支持，请把底图裁好（或去掉裁剪）后重新导入");
         }

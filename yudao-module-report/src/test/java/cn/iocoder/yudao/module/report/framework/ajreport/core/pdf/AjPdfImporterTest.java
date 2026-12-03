@@ -5,6 +5,8 @@ import com.alibaba.fastjson2.JSONObject;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.cos.COSArray;
 import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSFloat;
+import org.apache.pdfbox.cos.COSInteger;
 import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDDocumentCatalog;
@@ -369,6 +371,127 @@ public class AjPdfImporterTest {
         assertServiceException(() -> AjPdfImporter.read(encrypted, "a.pdf"), AJ_PDF_IMPORT_FAILED, "PDF 设置了打开密码，请先去掉密码");
         // 调用，并断言异常：PDF 文件头之后内容损坏，由调用方统一提示
         assertThrows(IOException.class, () -> AjPdfImporter.read("%PDF-1.7\nbroken".getBytes(StandardCharsets.UTF_8), "a.pdf"));
+    }
+
+    @Test
+    public void testRead_rotatedOrCroppedPages_rejectedLikeBrowserImport() throws Exception {
+        // 准备：第 1 页自带裁剪框，第 2 页旋转 90°（这类底图后台导出可用，匿名分享无法渲染）
+        byte[] rotatedCropped;
+        try (PDDocument document = Loader.loadPDF(basePdf(false))) {
+            document.getPage(0).setCropBox(new PDRectangle(0, 0, 300, 300));
+            document.getPage(1).setRotation(90);
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            document.save(out);
+            rotatedCropped = out.toByteArray();
+        }
+        // 调用，并断言异常：同浏览器导入，一次列出全部不支持的页
+        assertServiceException(() -> AjPdfImporter.read(rotatedCropped, "a.pdf"), AJ_PDF_IMPORT_FAILED,
+                "第 1 页的裁剪框（CropBox）与页面框不一致、第 2 页带旋转（90°），暂不支持这类底图，请先把 PDF 转正、去掉裁剪后再导入");
+
+        // 准备：旋转 -270°（等同 90°）；裁剪框与页面框一致、旋转 360° 的照常导入
+        byte[] negative;
+        byte[] fullCropFullTurn;
+        try (PDDocument document = Loader.loadPDF(basePdf(false))) {
+            document.getPage(1).setRotation(-270);
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            document.save(out);
+            negative = out.toByteArray();
+            document.getPage(1).setRotation(360);
+            document.getPage(0).setCropBox(new PDRectangle(PDRectangle.A4.getWidth(), PDRectangle.A4.getHeight()));
+            out = new ByteArrayOutputStream();
+            document.save(out);
+            fullCropFullTurn = out.toByteArray();
+        }
+        assertServiceException(() -> AjPdfImporter.read(negative, "a.pdf"), AJ_PDF_IMPORT_FAILED,
+                "第 2 页带旋转（90°），暂不支持这类底图，请先把 PDF 转正、去掉裁剪后再导入");
+        assertEquals(2, AjPdfImporter.read(fullCropFullTurn, "a.pdf").getPageCount());
+    }
+
+    @Test
+    public void testRead_rawPageBoxes_sameAsBrowserImport() throws Exception {
+        String suffix = "，暂不支持这类底图，请先把 PDF 转正、去掉裁剪后再导入";
+        // 1. 比页面大的裁剪框（PDPage#getCropBox 会裁到页面框而放过）、不是 90 倍数的旋转（PDPage#getRotation 会当 0）：拒绝
+        byte[] expanded = edit(document -> {
+            document.getPage(0).setCropBox(new PDRectangle(-10, -10, PDRectangle.A4.getWidth() + 20, PDRectangle.A4.getHeight() + 20));
+            document.getPage(1).getCOSObject().setInt(COSName.ROTATE, 45);
+        });
+        assertServiceException(() -> AjPdfImporter.read(expanded, "a.pdf"), AJ_PDF_IMPORT_FAILED,
+                "第 1 页的裁剪框（CropBox）与页面框不一致、第 2 页带旋转（45°）" + suffix);
+
+        // 2. 从页面树根节点继承的旋转、裁剪框：按继承值比较；裁剪框与第 2 页的页面框相同，只有第 1 页不一致
+        byte[] inherited = edit(document -> {
+            COSDictionary root = document.getPages().getCOSObject();
+            root.setInt(COSName.ROTATE, 90);
+            root.setItem(COSName.CROP_BOX, new PDRectangle(300, 200).getCOSArray());
+        });
+        assertServiceException(() -> AjPdfImporter.read(inherited, "a.pdf"), AJ_PDF_IMPORT_FAILED,
+                "第 1 页带旋转（90°）、第 1 页的裁剪框（CropBox）与页面框不一致、第 2 页带旋转（90°）" + suffix);
+
+        // 3. 旋转不是数字、裁剪框不是 4 个数字：按格式不正确拒绝，不抛其他异常
+        byte[] malformed = edit(document -> {
+            document.getPage(0).getCOSObject().setItem(COSName.ROTATE, COSName.getPDFName("Ninety"));
+            COSArray threeNumbers = new COSArray();
+            threeNumbers.add(COSInteger.ZERO);
+            threeNumbers.add(COSInteger.ZERO);
+            threeNumbers.add(COSInteger.get(300));
+            document.getPage(1).getCOSObject().setItem(COSName.CROP_BOX, threeNumbers);
+        });
+        assertServiceException(() -> AjPdfImporter.read(malformed, "a.pdf"), AJ_PDF_IMPORT_FAILED,
+                "第 1 页的旋转（/Rotate）格式不正确、第 2 页的裁剪框（CropBox）格式不正确" + suffix);
+
+        // 4. 照常导入：继承的旋转 360°、与页面框相同的裁剪框（误差小于 0.01pt）；缺失页面框时按缺省页面框，不报空指针
+        byte[] accepted = edit(document -> {
+            document.getPages().getCOSObject().setInt(COSName.ROTATE, 360);
+            document.getPage(1).setCropBox(new PDRectangle(0.005f, 0, 300, 200.004f));
+        });
+        assertEquals(2, AjPdfImporter.read(accepted, "a.pdf").getPageCount());
+        byte[] noMediaBox = edit(document -> document.getPage(1).getCOSObject().removeItem(COSName.MEDIA_BOX));
+        assertEquals(2, AjPdfImporter.read(noMediaBox, "a.pdf").getPageCount());
+
+        // 5. 文件里的十进制数字按原始文本取双精度值（同 pdf-lib），不按单精度：差 0.00999 的照常导入（单精度会算成 0.010009…），
+        //    差 0.01001 的拒绝；360.0° 有效；带小数的旋转不会被舍成 90°
+        byte[] nearEdge = edit(document -> {
+            document.getPage(0).getCOSObject().setItem(COSName.MEDIA_BOX, box("0", "0", "600", "800"));
+            document.getPage(0).getCOSObject().setItem(COSName.CROP_BOX, box("0", "0", "599.99001", "800"));
+            document.getPage(1).getCOSObject().setItem(COSName.ROTATE, new COSFloat("360.0"));
+        });
+        assertEquals(2, AjPdfImporter.read(nearEdge, "a.pdf").getPageCount());
+        byte[] overEdge = edit(document -> {
+            document.getPage(0).getCOSObject().setItem(COSName.MEDIA_BOX, box("0", "0", "600", "800"));
+            document.getPage(0).getCOSObject().setItem(COSName.CROP_BOX, box("0", "0", "599.98999", "800"));
+            document.getPage(1).getCOSObject().setItem(COSName.ROTATE, new COSFloat("90.000001"));
+        });
+        assertServiceException(() -> AjPdfImporter.read(overEdge, "a.pdf"), AJ_PDF_IMPORT_FAILED,
+                "第 1 页的裁剪框（CropBox）与页面框不一致、第 2 页带旋转（90.000001°）" + suffix);
+    }
+
+    /**
+     * 按 PDF 里的数字文本组装框：带小数点的为 COSFloat（保留原始文本），其余为 COSInteger
+     */
+    static COSArray box(String... values) throws IOException {
+        COSArray array = new COSArray();
+        for (String value : values) {
+            array.add(value.contains(".") ? new COSFloat(value) : COSInteger.get(Long.parseLong(value)));
+        }
+        return array;
+    }
+
+    /**
+     * 在 {@link #basePdf(boolean)} 上修改后重新保存
+     */
+    static byte[] edit(PdfEditor editor) throws IOException {
+        try (PDDocument document = Loader.loadPDF(basePdf(false))) {
+            editor.accept(document);
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            document.save(out);
+            return out.toByteArray();
+        }
+    }
+
+    interface PdfEditor {
+
+        void accept(PDDocument document) throws IOException;
+
     }
 
     static String text(PDDocument document, int page) throws IOException {

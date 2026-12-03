@@ -76,7 +76,8 @@ import static cn.iocoder.yudao.module.report.enums.LogRecordConstants.*;
  *    前后端随 Univer 切换一起改为更直白的取值
  * 4. 分享用的三个内部方法：数据集只取库里保存的 set_codes 里登记过的，模板里引用其他数据集的占位符不展开（只影响匿名分享）
  *    为什么不对齐？源的分享预览会展开模板里引用的任意数据集；限定为设计时登记过的，是匿名访问的数据范围边界
- * 5. 保存带版本号做乐观锁（源不校验）；保存时锁定报表行，保证一个报表编码只有一条未删除的 Excel 内容
+ * 5. 保存带版本号做乐观锁（源不校验）；保存时锁定报表行，保证一个报表编码只有一条未删除的 Excel 内容；
+ *    另校验报表编号与设计器打开时详情返回的一致，报表删除后同编码重建时，旧设计器（或晚到的保存请求）不会写进新报表
  *    为什么不对齐？源不校验版本号，并发保存会互相覆盖
  * 6. 预览（含匿名分享）的公式结果按展开后的数据重算，与导出的 xlsx、PDF 走同一条 POI 计算路径，见 {@link AjXlsExportUtil#recalculateFormulas}；图表的 chartData 取重算后的单元格
  *    为什么不对齐？源预览显示设计器保存的旧结果（对着未展开的占位符算出的 0、#VALUE!），与导出文件不一致
@@ -155,9 +156,10 @@ public class AjExcelServiceImpl implements AjExcelService {
     public Integer saveExcel(AjExcelReqVO reqVO) {
         // 1.1 校验长度：报表编码、数据集编码由 VO 校验
         validateSaveLength(reqVO);
-        // 1.2 校验报表存在且是 Excel：锁定报表行，同一报表的保存串行执行，没有唯一索引也只会有一条未删除的 Excel 内容
+        // 1.2 校验报表存在、是 Excel、编号一致：锁定报表行，同一报表的保存串行执行，没有唯一索引也只会有一条未删除的 Excel 内容
         String reportCode = reqVO.getReportCode();
-        AjReportDO report = validateExcelReport(reportCode, reportService.getReportByCodeForUpdate(reportCode));
+        AjReportDO report = validateExcelReport(reportCode, reqVO.getReportId(),
+                reportService.getReportByCodeForUpdate(reportCode));
         // 1.3 校验内容、查询参数
         validateContent(reqVO.getContent());
         if (StrUtil.isNotBlank(reqVO.getSetParam())) {
@@ -475,7 +477,19 @@ public class AjExcelServiceImpl implements AjExcelService {
     }
 
     /**
-     * 报表目录里必须存在该编码，且类型是 Excel
+     * 报表目录里必须存在该编码，类型是 Excel，且编号与设计器打开时的一致（同 Word、PDF 报表）
+     */
+    private static AjReportDO validateExcelReport(String reportCode, Long reportId, AjReportDO report) {
+        validateExcelReport(reportCode, report);
+        // 打开设计器后，报表被删除并同编码重建；没带编号的（升级前打开的页面）同样拒绝，刷新后即带上
+        if (ObjUtil.notEqual(report.getId(), reportId)) {
+            throw exception(AJ_DATA_VERSION_CONFLICT);
+        }
+        return report;
+    }
+
+    /**
+     * 报表目录里必须存在该编码，类型是 Excel
      */
     private static AjReportDO validateExcelReport(String reportCode, AjReportDO report) {
         if (report == null) {

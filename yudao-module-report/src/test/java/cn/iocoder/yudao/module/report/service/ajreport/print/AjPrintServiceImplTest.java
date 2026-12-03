@@ -83,9 +83,18 @@ public class AjPrintServiceImplTest extends BaseDbUnitTest {
         return printService.createPrint(reqVO);
     }
 
-    private static AjPrintDataReqVO dataReq(Long id, String setParam) {
+    /**
+     * 取数请求：版本号取库里当前的（同预览、设计器打开时详情返回的），模板不存在（或不在当前租户）时为 0
+     */
+    private AjPrintDataReqVO dataReq(Long id, String setParam) {
+        AjPrintDO print = printMapper.selectById(id);
+        return dataReq(id, print != null ? print.getVersion() : 0, setParam);
+    }
+
+    private static AjPrintDataReqVO dataReq(Long id, Integer version, String setParam) {
         AjPrintDataReqVO reqVO = new AjPrintDataReqVO();
         reqVO.setId(id);
+        reqVO.setVersion(version);
         reqVO.setSetParam(setParam);
         return reqVO;
     }
@@ -315,6 +324,38 @@ public class AjPrintServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testGetPrintData_templateChangedAfterOpen_rejected() {
+        // 准备：预览页 A 打开了关联 order_list 的模板（版本 0），按订单号筛选
+        Long id = createBound("tpl_a", "order_list");
+        mockDataSetByCode("order_list", "orderNo");
+        mockDataSetByCode("customer_list", "orderNo");
+        AjPrintDataReqVO stale = dataReq(id, "{\"order_list\":{\"orderNo\":\"SO001\"}}");
+        assertEquals(0, stale.getVersion());
+        // 另一个标签页把模板改绑到 customer_list 并保存（版本 1）
+        AjPrintSaveReqVO updateReq = saveReq("tpl_a", CONTENT);
+        updateReq.setId(id);
+        updateReq.setVersion(0);
+        updateReq.setSetCode("customer_list");
+        assertEquals(1, printService.updatePrint(updateReq));
+
+        // 调用，并断言：A 带旧版本号取数，拒绝，不用旧版式、丢掉筛选去取新数据集
+        assertServiceException(() -> printService.getPrintData(stale), AJ_PRINT_DATA_VERSION_CHANGED);
+        // 调用，并断言：比库里新的版本号同样拒绝
+        AjPrintDataReqVO ahead = dataReq(id, null);
+        ahead.setVersion(9);
+        assertServiceException(() -> printService.getPrintData(ahead), AJ_PRINT_DATA_VERSION_CHANGED);
+        verify(dataSetService, never()).getDataSetDataPage(anyString(), any());
+
+        // 调用：重新打开（带新版本号）按新关联取数；同一版本反复取数照常
+        when(dataSetService.getDataSetDataPage(eq("customer_list"), any())).thenReturn(PageResult.empty());
+        AjPrintDataReqVO reopened = dataReq(id, "{\"customer_list\":{\"orderNo\":\"SO002\"}}");
+        assertEquals(1, reopened.getVersion());
+        printService.getPrintData(reopened);
+        printService.getPrintData(reopened);
+        verify(dataSetService, times(2)).getDataSetDataPage("customer_list", Map.of("orderNo", "SO002"));
+    }
+
+    @Test
     public void testGetPrintData_invalid() {
         // 模板不存在、未关联数据集
         assertServiceException(() -> printService.getPrintData(dataReq(100L, null)), AJ_PRINT_NOT_EXISTS);
@@ -425,7 +466,7 @@ public class AjPrintServiceImplTest extends BaseDbUnitTest {
                 copy.setName("c");
                 assertServiceException(() -> printService.copyPrint(copy), AJ_PRINT_NOT_EXISTS);
                 // 取数：按编号读不到别的租户的模板，不会用它关联的数据集取数
-                assertServiceException(() -> printService.getPrintData(dataReq(id, null)), AJ_PRINT_NOT_EXISTS);
+                assertServiceException(() -> printService.getPrintData(dataReq(id, 0, null)), AJ_PRINT_NOT_EXISTS);
                 assertServiceException(() -> printService.getPrintDataSet(id), AJ_PRINT_NOT_EXISTS);
             });
             verify(dataSetService, never()).getDataSetDataPage(anyString(), any());

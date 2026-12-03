@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.report.service.ajreport.print;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
@@ -37,6 +38,8 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.*;
  *    只取关联的数据集、且数据集声明过的参数（同匿名分享取数的参数范围），其余忽略。
  *    取数走 {@link AjDataSetService#getDataSetDataPage(String, Map)}，只读、超时、最大行数、结果缓存等限制同其它报表
  * 3. 业务调用方（如 MES 条码）直接传数据打印，不经过这里，不受关联影响
+ * 4. 取数带上打开预览、设计器时的模板版本号，与库里的不一致时拒绝：另一处改绑数据集或修改版式后，旧页面不会拿旧版式、
+ *    按旧数据集编码组织的查询条件去取新数据集的数据（新数据集取不到旧条件，等于不带条件取数），提示重新打开
  *
  * @author 芋道源码
  */
@@ -153,8 +156,12 @@ public class AjPrintServiceImpl implements AjPrintService {
 
     @Override
     public List<JSONObject> getPrintData(AjPrintDataReqVO reqVO) {
-        // 1. 校验模板存在、已关联数据集，数据集存在；数据集编码只取自库里的模板
+        // 1.1 校验模板存在、版本号与打开时的一致
         AjPrintDO print = validatePrintExists(reqVO.getId());
+        if (ObjUtil.notEqual(print.getVersion(), reqVO.getVersion())) {
+            throw exception(AJ_PRINT_DATA_VERSION_CHANGED);
+        }
+        // 1.2 校验已关联数据集，数据集存在；数据集编码只取自库里的模板
         String setCode = print.getSetCode();
         if (StrUtil.isBlank(setCode)) {
             throw exception(AJ_PRINT_DATA_SET_NOT_BOUND);

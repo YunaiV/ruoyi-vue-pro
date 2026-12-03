@@ -18,7 +18,7 @@ import java.util.List;
  * 管理后台 - AJ Excel 报表保存、预览、导出 Request VO，基于 AJ-Report 的 ReportExcelDto（jsonStr 改名为 content）
  *
  * 不同接口只取用其中一部分字段，其余忽略：
- * 1. 保存：reportCode、setCodes、setParam、content、version
+ * 1. 保存：reportId、reportCode、setCodes、setParam、content、version
  * 2. 预览、导出：reportCode、setParam（数据集编码与工作簿以库里保存的为准）、exportType（仅导出）；源导出时提交的 rowDatas 不再接收，按未知字段忽略
  *
  * @author 芋道源码
@@ -27,6 +27,9 @@ import java.util.List;
 @Data
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class AjExcelReqVO {
+
+    @Schema(description = "报表编号，保存时使用：取自详情，报表删除后同编码重建时，旧设计器的保存被拒绝", example = "1024")
+    private Long reportId;
 
     @Schema(description = "报表编码", requiredMode = Schema.RequiredMode.REQUIRED, example = "excel_demo")
     @NotBlank(message = "报表编码不能为空")

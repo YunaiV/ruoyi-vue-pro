@@ -184,6 +184,8 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
     @Resource
     private AjReportMapper reportMapper;
     @Resource
+    private AjReportServiceImpl reportService;
+    @Resource
     private AjReportProperties properties;
 
     @Resource
@@ -202,13 +204,19 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
     // ========== 工具 ==========
 
-    private void insertReport(String code, String type) {
-        reportMapper.insert(AjReportDO.builder().name("销售报表").code(code).groupName("演示")
-                .type(type).build());
+    private AjReportDO insertReport(String code, String type) {
+        AjReportDO report = AjReportDO.builder().name("销售报表").code(code).groupName("演示").type(type).build();
+        reportMapper.insert(report);
+        return report;
     }
 
+    /**
+     * 保存请求：报表编号取当前同编码的报表（同设计器打开时详情返回的），报表不存在时为空
+     */
     private AjExcelReqVO saveReq(String code, List<String> setCodes, String setParam, String content) {
+        AjReportDO report = reportMapper.selectByCode(code);
         AjExcelReqVO reqVO = new AjExcelReqVO();
+        reqVO.setReportId(report != null ? report.getId() : null);
         reqVO.setReportCode(code);
         reqVO.setSetCodes(setCodes);
         reqVO.setSetParam(setParam);
@@ -397,9 +405,10 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
 
         // 调用：/report/aj/excel/get 读未保存内容的 Excel 报表
         AjExcelRespVO unsaved = excelController.getExcel(REPORT_CODE).getData();
-        // 断言：只有报表编码、名称、类型；内容、数据集、查询参数、版本号等为空（total 是基本类型，固定 0）
-        assertEquals("{\"reportName\":\"销售报表\",\"reportCode\":\"excel_sales\",\"reportType\":\"excel\",\"total\":0}",
-                JsonUtils.toJsonString(unsaved));
+        // 断言：只有报表编号、编码、名称、类型；内容、数据集、查询参数、版本号等为空（total 是基本类型，固定 0）
+        Long reportId = reportMapper.selectByCode(REPORT_CODE).getId();
+        assertEquals("{\"reportId\":" + reportId + ",\"reportName\":\"销售报表\",\"reportCode\":\"excel_sales\","
+                + "\"reportType\":\"excel\",\"total\":0}", JsonUtils.toJsonString(unsaved));
         assertNull(unsaved.getId());
         assertNull(unsaved.getContent());
         assertNull(unsaved.getSetCodes());
@@ -410,10 +419,13 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
         assertNull(excelController.getExcel("screen_demo").getData());
         assertNull(excelController.getExcel("").getData());
 
-        // 调用：设计器按返回的空版本号首次保存，再读取
-        excelService.saveExcel(saveReq(REPORT_CODE, codes("sales"), SET_PARAM, SALES_JSON, unsaved.getVersion()));
+        // 调用：设计器按返回的报表编号、空版本号首次保存，再读取
+        AjExcelReqVO firstSave = saveReq(REPORT_CODE, codes("sales"), SET_PARAM, SALES_JSON, unsaved.getVersion());
+        firstSave.setReportId(unsaved.getReportId());
+        excelService.saveExcel(firstSave);
         AjExcelRespVO saved = excelController.getExcel(REPORT_CODE).getData();
-        // 断言：已有内容时同原来，返回保存的内容与版本号
+        // 断言：已有内容时同原来，返回保存的内容与版本号，另带报表编号
+        assertEquals(reportId, saved.getReportId());
         assertEquals(snapshot(SALES_JSON), saved.getContent());
         assertEquals(codes("sales"), saved.getSetCodes());
         assertEquals(0, saved.getVersion());
@@ -519,6 +531,45 @@ public class AjExcelServiceImplTest extends BaseDbUnitTest {
         assertEquals(0, resp.getVersion());
         assertEquals(1, countRows(REPORT_CODE, true));
         assertEquals(1, countRows(REPORT_CODE, false));
+    }
+
+    @Test
+    public void testSaveExcel_reportRecreated_staleDesignerRejected() {
+        // mock 数据：旧报表已保存版本 0；旧设计器 A 打开了已保存的内容
+        AjReportDO oldReport = insertReport(REPORT_CODE, "excel");
+        excelService.saveExcel(saveReq(REPORT_CODE, codes("sales"), SET_PARAM, SALES_JSON));
+        AjExcelRespVO stale = excelController.getExcel(REPORT_CODE).getData();
+        assertEquals(oldReport.getId(), stale.getReportId());
+        // 删除报表（连带删除内容）后同编码重建
+        reportService.deleteReport(oldReport.getId());
+        AjReportDO newReport = insertReport(REPORT_CODE, "excel");
+
+        // 调用，并断言：旧设计器 B（打开时还没有内容）带旧报表编号首次保存，拒绝，不在新报表上建内容
+        AjExcelReqVO staleFirst = saveReq(REPORT_CODE, codes("sales"), SET_PARAM, SALES_JSON);
+        staleFirst.setReportId(oldReport.getId());
+        assertServiceException(() -> excelService.saveExcel(staleFirst), AJ_DATA_VERSION_CONFLICT);
+        assertEquals(0, countRows(REPORT_CODE, false));
+        // 调用：新设计器首次保存，版本号又是 0
+        String newJson = "[{\"name\":\"重建\",\"celldata\":[]}]";
+        assertEquals(0, excelService.saveExcel(saveReq(REPORT_CODE, codes("other"), "{}", newJson)));
+        // 调用，并断言：旧设计器 A 带旧报表编号、版本 0 保存（含晚到的请求），拒绝，新内容不被覆盖
+        AjExcelReqVO staleUpdate = saveReq(REPORT_CODE, stale.getSetCodes(), stale.getSetParam(), SALES_JSON, stale.getVersion());
+        staleUpdate.setReportId(stale.getReportId());
+        assertServiceException(() -> excelService.saveExcel(staleUpdate), AJ_DATA_VERSION_CONFLICT);
+        assertEquals(snapshot(newJson), excelService.getExcel(REPORT_CODE).getContent());
+        // 调用，并断言：其它报表的编号、没带编号（升级前打开的页面）同样拒绝
+        AjReportDO other = insertReport("excel_other", "excel");
+        AjExcelReqVO otherId = saveReq(REPORT_CODE, codes("other"), "{}", newJson, 0);
+        otherId.setReportId(other.getId());
+        assertServiceException(() -> excelService.saveExcel(otherId), AJ_DATA_VERSION_CONFLICT);
+        AjExcelReqVO noId = saveReq(REPORT_CODE, codes("other"), "{}", newJson, 0);
+        noId.setReportId(null);
+        assertServiceException(() -> excelService.saveExcel(noId), AJ_DATA_VERSION_CONFLICT);
+        assertEquals(0, excelService.getExcel(REPORT_CODE).getVersion());
+        // 调用，并断言：新设计器带新报表编号继续保存，版本号照常递增
+        AjExcelReqVO fresh = saveReq(REPORT_CODE, codes("other"), "{}", newJson, 0);
+        assertEquals(newReport.getId(), fresh.getReportId());
+        assertEquals(1, excelService.saveExcel(fresh));
     }
 
     @Test

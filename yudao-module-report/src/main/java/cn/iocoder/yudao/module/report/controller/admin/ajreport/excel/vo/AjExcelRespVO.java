@@ -20,6 +20,9 @@ public class AjExcelRespVO {
     @Schema(description = "编号", example = "1024")
     private Long id;
 
+    @Schema(description = "报表编号，取自报表目录；还没保存过内容时也返回，保存时带回；预览不返回", example = "1024")
+    private Long reportId;
+
     @Schema(description = "报表名称，取自报表目录", example = "销售报表")
     private String reportName;
 

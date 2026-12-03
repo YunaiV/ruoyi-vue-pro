@@ -533,6 +533,44 @@ public class AjPdfWriterTest {
     }
 
     @Test
+    public void testWrite_publicOutput_rawBoxesSameAsImport() throws Exception {
+        // 准备参数：页面框 [0 0 600 800]、裁剪框 [0 0 599.99001 800]（原始十进制文本，差 0.00999；单精度会算成 0.010009…），
+        // 第 2 页旋转 360.0；经服务端导入（去掉活动内容后重新保存）得到快照
+        byte[] file = AjPdfImporterTest.edit(document -> {
+            document.getPage(0).getCOSObject().setItem(COSName.MEDIA_BOX, AjPdfImporterTest.box("0", "0", "600", "800"));
+            document.getPage(0).getCOSObject().setItem(COSName.CROP_BOX, AjPdfImporterTest.box("0", "0", "599.99001", "800"));
+            document.getPage(1).getCOSObject().setItem(COSName.ROTATE, new COSFloat("360.0"));
+        });
+        JSONObject imported = AjPdfImporter.read(file, "a.pdf").getSnapshot();
+
+        // 调用：匿名分享输出（底图栅格化）；断言：同导入接受，不因单精度误差按裁剪拒绝
+        try (PDDocument document = Loader.loadPDF(AjPdfWriter.write(imported, null, null, NO_FONT, true))) {
+            assertEquals(2, document.getNumberOfPages());
+            assertEquals(600, document.getPage(0).getMediaBox().getWidth(), 0.01);
+            assertEquals(0, document.getPage(1).getRotation());
+        }
+
+        // 准备参数：裁剪框 599.98999（确实裁掉 0.01001pt）、旋转 45°（PDPage#getRotation 会当 0）的底图，
+        // 不经导入直接作为快照底图（同导入收紧前保存的快照）
+        byte[] stale = AjPdfImporterTest.edit(document -> {
+            document.getPage(0).getCOSObject().setItem(COSName.MEDIA_BOX, AjPdfImporterTest.box("0", "0", "600", "800"));
+            document.getPage(0).getCOSObject().setItem(COSName.CROP_BOX, AjPdfImporterTest.box("0", "0", "599.98999", "800"));
+            document.getPage(1).getCOSObject().setInt(COSName.ROTATE, 45);
+        });
+        JSONObject cropped = snapshot(stale, new JSONObject[]{page("p-1", 1)}, new JSONObject[][]{{}});
+        JSONObject rotated = snapshot(stale, new JSONObject[]{page("p-1", 2)}, new JSONObject[][]{{}});
+        // 调用，并断言异常：匿名输出照常拒绝，判定同导入
+        assertServiceException(() -> AjPdfWriter.write(cropped, null, null, NO_FONT, true), AJ_PDF_TEMPLATE_UNSUPPORTED,
+                "底图第 1 页自带裁剪框（CropBox）：裁掉的内容仍在底图里，匿名分享暂不支持，请把底图裁好（或去掉裁剪）后重新导入");
+        assertServiceException(() -> AjPdfWriter.write(rotated, null, null, NO_FONT, true), AJ_PDF_TEMPLATE_UNSUPPORTED,
+                "底图第 2 页带旋转（/Rotate 45）：匿名分享暂不支持，请把底图转正后重新导入");
+        // 断言：后台输出照常（底图原样保留裁剪框）
+        try (PDDocument document = Loader.loadPDF(AjPdfWriter.write(cropped, null, null, NO_FONT))) {
+            assertEquals(599.99, document.getPage(0).getCropBox().getWidth(), 0.01);
+        }
+    }
+
+    @Test
     public void testWrite_publicOutput_cropAndRotationRejected() throws Exception {
         // 准备参数：底图第 1 页自带裁剪框、第 2 页带旋转
         byte[] base;
