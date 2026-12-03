@@ -571,6 +571,30 @@ public class AjPdfWriterTest {
     }
 
     @Test
+    public void testWrite_savedBaseShiftedMediaBox_exportedAsBefore() throws Exception {
+        // 准备参数：底图第 1 页页面框 [12 24 607 866]（原点不是 (0, 0)，导入已拒绝），不经导入直接作为快照底图（同导入收紧前保存的快照）
+        byte[] base = AjPdfImporterTest.edit(document -> document.getPage(0).getCOSObject()
+                .setItem(COSName.MEDIA_BOX, AjPdfImporterTest.box("12", "24", "607", "866")));
+        JSONObject snapshot = snapshot(base, new JSONObject[]{page("p-1", 1)}, new JSONObject[][]{{}});
+
+        // 调用：后台输出；断言：底图页原样保留页面框
+        try (PDDocument document = Loader.loadPDF(AjPdfWriter.write(snapshot, null, null, NO_FONT))) {
+            PDRectangle mediaBox = document.getPage(0).getMediaBox();
+            assertEquals(12, mediaBox.getLowerLeftX(), 0.01);
+            assertEquals(24, mediaBox.getLowerLeftY(), 0.01);
+            assertEquals(595, mediaBox.getWidth(), 0.01);
+        }
+        // 调用：匿名分享输出；断言：照常栅格化，不因原点报错，新页尺寸同底图页面框
+        try (PDDocument document = Loader.loadPDF(AjPdfWriter.write(snapshot, null, null, NO_FONT, true))) {
+            PDPage page = document.getPage(0);
+            assertEquals(1, document.getNumberOfPages());
+            assertEquals(595, page.getMediaBox().getWidth(), 0.01);
+            assertEquals(842, page.getMediaBox().getHeight(), 0.01);
+            assertEquals(1, imageCount(page));
+        }
+    }
+
+    @Test
     public void testWrite_publicOutput_cropAndRotationRejected() throws Exception {
         // 准备参数：底图第 1 页自带裁剪框、第 2 页带旋转
         byte[] base;

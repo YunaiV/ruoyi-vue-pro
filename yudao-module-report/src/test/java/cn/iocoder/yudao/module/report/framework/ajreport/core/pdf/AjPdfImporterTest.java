@@ -386,7 +386,7 @@ public class AjPdfImporterTest {
         }
         // 调用，并断言异常：同浏览器导入，一次列出全部不支持的页
         assertServiceException(() -> AjPdfImporter.read(rotatedCropped, "a.pdf"), AJ_PDF_IMPORT_FAILED,
-                "第 1 页的裁剪框（CropBox）与页面框不一致、第 2 页带旋转（90°），暂不支持这类底图，请先把 PDF 转正、去掉裁剪后再导入");
+                "第 1 页的裁剪框（CropBox）与页面框不一致、第 2 页带旋转（90°），暂不支持这类底图，请先把 PDF 转正、去掉裁剪（或重新打印为 PDF）后再导入");
 
         // 准备：旋转 -270°（等同 90°）；裁剪框与页面框一致、旋转 360° 的照常导入
         byte[] negative;
@@ -403,13 +403,13 @@ public class AjPdfImporterTest {
             fullCropFullTurn = out.toByteArray();
         }
         assertServiceException(() -> AjPdfImporter.read(negative, "a.pdf"), AJ_PDF_IMPORT_FAILED,
-                "第 2 页带旋转（90°），暂不支持这类底图，请先把 PDF 转正、去掉裁剪后再导入");
+                "第 2 页带旋转（90°），暂不支持这类底图，请先把 PDF 转正、去掉裁剪（或重新打印为 PDF）后再导入");
         assertEquals(2, AjPdfImporter.read(fullCropFullTurn, "a.pdf").getPageCount());
     }
 
     @Test
     public void testRead_rawPageBoxes_sameAsBrowserImport() throws Exception {
-        String suffix = "，暂不支持这类底图，请先把 PDF 转正、去掉裁剪后再导入";
+        String suffix = "，暂不支持这类底图，请先把 PDF 转正、去掉裁剪（或重新打印为 PDF）后再导入";
         // 1. 比页面大的裁剪框（PDPage#getCropBox 会裁到页面框而放过）、不是 90 倍数的旋转（PDPage#getRotation 会当 0）：拒绝
         byte[] expanded = edit(document -> {
             document.getPage(0).setCropBox(new PDRectangle(-10, -10, PDRectangle.A4.getWidth() + 20, PDRectangle.A4.getHeight() + 20));
@@ -463,6 +463,29 @@ public class AjPdfImporterTest {
         });
         assertServiceException(() -> AjPdfImporter.read(overEdge, "a.pdf"), AJ_PDF_IMPORT_FAILED,
                 "第 1 页的裁剪框（CropBox）与页面框不一致、第 2 页带旋转（90.000001°）" + suffix);
+    }
+
+    @Test
+    public void testRead_mediaBoxOrigin_sameAsBrowserImport() throws Exception {
+        String suffix = "，暂不支持这类底图，请先把 PDF 转正、去掉裁剪（或重新打印为 PDF）后再导入";
+        // 1. 页面框原点不是 (0, 0)：第 1 页自带（裁剪框与页面框相同），第 2 页从页面树根节点继承；同浏览器导入拒绝
+        byte[] shifted = edit(document -> {
+            document.getPage(0).getCOSObject().setItem(COSName.MEDIA_BOX, box("12", "24", "607", "866"));
+            document.getPage(0).getCOSObject().setItem(COSName.CROP_BOX, box("12", "24", "607", "866"));
+            document.getPage(1).getCOSObject().removeItem(COSName.MEDIA_BOX);
+            document.getPages().getCOSObject().setItem(COSName.MEDIA_BOX, box("0", "-10", "300", "190"));
+        });
+        assertServiceException(() -> AjPdfImporter.read(shifted, "a.pdf"), AJ_PDF_IMPORT_FAILED,
+                "第 1 页的页面框（MediaBox）原点不是 (0, 0)、第 2 页的页面框（MediaBox）原点不是 (0, 0)" + suffix);
+
+        // 2. 误差 0.01pt 以内照常导入（同浏览器，等于 0.01 不拒绝），超过的拒绝
+        byte[] nearOrigin = edit(document -> document.getPage(0).getCOSObject()
+                .setItem(COSName.MEDIA_BOX, box("0.01", "-0.01", "595", "842")));
+        assertEquals(2, AjPdfImporter.read(nearOrigin, "a.pdf").getPageCount());
+        byte[] overOrigin = edit(document -> document.getPage(0).getCOSObject()
+                .setItem(COSName.MEDIA_BOX, box("0.01001", "0", "595", "842")));
+        assertServiceException(() -> AjPdfImporter.read(overOrigin, "a.pdf"), AJ_PDF_IMPORT_FAILED,
+                "第 1 页的页面框（MediaBox）原点不是 (0, 0)" + suffix);
     }
 
     /**
