@@ -1402,9 +1402,9 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
             throw new ContextTooLongException(null);
         }
 
-        // 5. 模型参数：思考参数与模型客户端是同一份；供应商请求 Header 的 {session} 占位符替换为会话编号
+        // 5. 模型参数：思考参数随本次请求的 ChatOptions 发送；供应商请求 Header 的 {session} 占位符替换为会话编号
         Map<String, Object> reasoningOptions = resolveReasoningOptions(model, reasoningLevel);
-        ChatModel chatModel = modelService.getChatModel(model.getId(), reasoningOptions, sessionId);
+        ChatModel chatModel = modelService.getChatModel(model.getId(), sessionId);
         Map<String, Object> toolContextMap = new HashMap<>();
         toolContextMap.put(AiToolContext.TOOL_CONTEXT_KEY, toolContext);
         toolContextMap.put(AiChatUtils.TOOL_CONTEXT_TENANT_ID, toolContext.getTenantId());

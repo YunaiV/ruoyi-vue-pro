@@ -96,7 +96,7 @@
         <bouncycastle.version>1.87</bouncycastle.version>
         <alipay-sdk-java.version>4.40.1067.ALL</alipay-sdk-java.version>
         <!-- AI 相关 -->
-        <spring-ai.version>2.1.0-jdk17-preview-20261118</spring-ai.version>
+        <spring-ai.version>2.1.1-jdk17-preview-20261206</spring-ai.version>
         <spring-ai-alibaba.version>1.1.2.2-jdk17-20261119</spring-ai-alibaba.version>
         <yudao-spring-ai-agent-utils.version>0.14.0-20261123</yudao-spring-ai-agent-utils.version>
         <langgraph4j.version>1.9.10-jdk17-20261128</langgraph4j.version>

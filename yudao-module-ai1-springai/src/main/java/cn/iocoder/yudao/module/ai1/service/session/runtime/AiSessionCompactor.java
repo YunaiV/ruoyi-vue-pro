@@ -454,7 +454,7 @@ public class AiSessionCompactor {
         // 1. 构建 Prompt：本轮实际对话的模型与供应商，不带工具；模型配置了关闭档时关闭思考；输出上限独立于对话
         YudaoAiProperties.Session.Compaction compaction = aiProperties.getSession().getCompaction();
         Map<String, Object> reasoningOptions = resolveReasoningOffOptions(model);
-        ChatModel chatModel = modelService.getChatModel(model.getId(), reasoningOptions, session.getId());
+        ChatModel chatModel = modelService.getChatModel(model.getId(), session.getId());
         List<Message> messages = List.of(new SystemMessage(buildSystemPrompt()),
                 new UserMessage(buildUserPrompt(view.getSummaryText(), plan.getCoveredMessages())));
         Prompt prompt = new Prompt(messages, AiChatUtils.buildChatOptions(AiPlatformEnum.validatePlatform(model.getPlatform()),

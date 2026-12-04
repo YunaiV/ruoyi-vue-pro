@@ -131,7 +131,7 @@ public class AiChatUtils {
      * @param hasMedia 本次 Prompt 是否含 Media（包括选入上下文的历史消息）。通义含 Media 时必须走多模态接口
      * @param reasoningOptions 思考参数（{@link AiReasoningUtils#getReasoningOptions} 返回的深拷贝），null 表示未配置思考，与原有行为一致。
      *                       通义、Anthropic、Ollama 映射到原生字段；OpenAI 路由（含 Azure）reasoning_effort 写强类型字段、
-     *                       其余键追加到 extraBody；DeepSeek 族不处理，参数已装在 ChatModel 实例的 HTTP 层
+     *                       其余键追加到 extraBody；DeepSeek 族整体作为 extraBody
      */
     public static ChatOptions buildChatOptions(AiPlatformEnum platform, String model, Double temperature, Integer maxTokens,
                                                List<ToolCallback> toolCallbacks, Map<String, Object> toolContext,
@@ -168,7 +168,9 @@ public class AiChatUtils {
             case BAICHUAN: // 复用 DeepSeek 客户端
             case STEPFUN: // 复用 DeepSeek 客户端
             case XIAOMI: // 复用 DeepSeek 客户端
+                // 思考参数整体作为 extraBody：每次请求各自携带，同步、流式、工具续调用由 SDK 在序列化前合并到请求体
                 return DeepSeekChatOptions.builder().model(model).temperature(temperature).maxTokens(maxTokens)
+                        .extraBody(reasoningOptions)
                         .toolCallbacks(toolCallbacks).toolContext(toolContext).build();
             case OPENAI:
             case GEMINI: // 复用 OpenAI 客户端

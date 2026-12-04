@@ -688,7 +688,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         mockGenerate(agent, "您好");
         when(sessionService.getSession(SESSION_ID)).thenReturn(new AiSessionDO().setId(SESSION_ID).setUserId(USER_ID).setModelId(3L));
         when(modelService.validateChatModel(isNull(), eq(3L))).thenReturn(buildModel(3L, "deepseek-chat"));
-        when(modelService.getChatModel(eq(3L), any(), eq(SESSION_ID))).thenReturn(chatModel);
+        when(modelService.getChatModel(eq(3L), eq(SESSION_ID))).thenReturn(chatModel);
 
         runtime.handleTask(RECORD_ID, buildTaskFields());
 
@@ -923,7 +923,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         mockHistory(0L, buildTwoTurns());
         when(stopBucket.setIfAbsent(startsWith("compacting:"), any(Duration.class))).thenReturn(true);
         // 取模型客户端的顺序：主动压缩（失败）、对话、补救压缩
-        when(modelService.getChatModel(eq(2L), any(), eq(SESSION_ID)))
+        when(modelService.getChatModel(eq(2L), eq(SESSION_ID)))
                 .thenThrow(new IllegalStateException("模型客户端创建失败")).thenReturn(chatModel);
         when(chatModel.stream(any(Prompt.class))).thenReturn(Flux.error(buildOverflowException("context_length_exceeded")),
                 Flux.just(buildChunk("这是摘要")), Flux.just(buildChunk("回复")));
@@ -2437,7 +2437,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         mockGenerate(agent, "好的");
         when(sessionService.getSession(SESSION_ID)).thenReturn(new AiSessionDO().setId(SESSION_ID).setUserId(USER_ID).setModelId(3L));
         when(modelService.validateChatModel(isNull(), eq(5L))).thenReturn(buildModel(5L, "qwen-max"));
-        when(modelService.getChatModel(eq(5L), any(), eq(SESSION_ID))).thenReturn(chatModel);
+        when(modelService.getChatModel(eq(5L), eq(SESSION_ID))).thenReturn(chatModel);
         AiSessionMessageDO question = new AiSessionMessageDO().setId(MESSAGE_ID - 2).setSessionId(SESSION_ID)
                 .setRole(AiSessionMessageRoleEnum.USER.getRole()).setStatus(AiSessionMessageStatusEnum.SUCCESS.getStatus())
                 .setParts(AiSessionUtils.buildTextParts("帮我选个方案")).setModelId(5L).setModel("qwen-max")
@@ -2747,7 +2747,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
                 + "\"content\":\"好的\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"));
         try {
             mockGenerate(new AiAgentDO().setId(AGENT_ID).setName("客服").setProviderId(1L).setModelId(2L));
-            when(modelService.getChatModel(eq(2L), any(), eq(SESSION_ID))).thenReturn(new OpenAiDelegateChatModel(
+            when(modelService.getChatModel(eq(2L), eq(SESSION_ID))).thenReturn(new OpenAiDelegateChatModel(
                     OpenAiChatModel.builder().options(OpenAiChatOptions.builder()
                                     .baseUrl("http://127.0.0.1:" + server.getAddress().getPort() + "/v1").apiKey("test-key").build())
                             .toolCallingManager(DefaultToolCallingManager.builder().build()).build()));
@@ -2793,7 +2793,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
     private void mockResponsesGenerate(HttpServer server, String modelName) {
         mockGenerate(new AiAgentDO().setId(AGENT_ID).setName("客服").setProviderId(1L).setModelId(2L));
         when(modelService.validateChatModel(1L, 2L)).thenReturn(buildModel(2L, modelName));
-        when(modelService.getChatModel(eq(2L), any(), eq(SESSION_ID))).thenReturn(new OpenAiResponsesDelegateChatModel(
+        when(modelService.getChatModel(eq(2L), eq(SESSION_ID))).thenReturn(new OpenAiResponsesDelegateChatModel(
                 OpenAiResponsesChatModel.builder().options(OpenAiResponsesChatOptions.builder()
                                 .baseUrl("http://127.0.0.1:" + server.getAddress().getPort() + "/v1").apiKey("test-key").build())
                         .toolCallingManager(DefaultToolCallingManager.builder().build()).build()));
@@ -2912,7 +2912,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         when(sessionService.getSession(SESSION_ID)).thenReturn(new AiSessionDO().setId(SESSION_ID).setUserId(USER_ID));
         when(agentService.validateAgentUsable(AGENT_ID, USER_ID)).thenReturn(agent);
         lenient().when(modelService.validateChatModel(1L, 2L)).thenReturn(buildModel(2L, "gpt-4o"));
-        lenient().when(modelService.getChatModel(eq(2L), any(), eq(SESSION_ID))).thenReturn(chatModel);
+        lenient().when(modelService.getChatModel(eq(2L), eq(SESSION_ID))).thenReturn(chatModel);
         lenient().when(sessionMessageService.getNormalSessionMessageList(eq(SESSION_ID), anyLong(), eq(MESSAGE_ID)))
                 .thenReturn(new ArrayList<>());
         // 上下文过长、压缩前已停止的用例不会调用模型

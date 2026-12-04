@@ -33,8 +33,6 @@ import cn.iocoder.yudao.module.ai1.framework.ai.core.model.suno.api.SunoApi;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.xinghuo.XingHuoChatModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.yiyan.YiYanChatModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.zhipu.ZhiPuChatModel;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.reasoning.AiRequestBodyPatcher;
-import cn.iocoder.yudao.module.ai1.util.AiReasoningUtils;
 import cn.iocoder.yudao.module.ai1.util.AiCommonUtils;
 import com.alibaba.cloud.ai.autoconfigure.dashscope.DashScopeChatAutoConfiguration;
 import com.alibaba.cloud.ai.autoconfigure.dashscope.DashScopeEmbeddingAutoConfiguration;
@@ -183,8 +181,7 @@ public class AiModelFactoryImpl implements AiModelFactory {
 
     @Override
     public ChatModel getOrCreateChatModel(AiPlatformEnum platform, String rawApiKey, String rawUrl,
-                                          Map<String, String> rawHeaders, Long sessionId,
-                                          Map<String, Object> reasoningOptions) {
+                                          Map<String, String> rawHeaders, Long sessionId) {
         // 1.1 解析密钥、地址、请求 Header 中的环境变量占位符；Header 的 {session} 替换为会话编号，没有会话时跳过该 Header
         final String apiKey = resolveSpringPlaceholders(rawApiKey);
         final String url = resolveSpringPlaceholders(rawUrl);
@@ -195,30 +192,12 @@ public class AiModelFactoryImpl implements AiModelFactory {
         if (hasHeaders && !HEADERS_CHAT_PLATFORMS.contains(platform)) {
             throw exception(MODEL_PROVIDER_HEADERS_NOT_SUPPORTED, platform.getName());
         }
-        // 1.3 思考参数：仅 HTTP 路由绑定在客户端实例的 HTTP 层；其它路由的思考参数在 ChatOptions 中，不影响客户端实例
-        // 规范化后的思考参数：键顺序不同的同一参数共用一个客户端；HTTP 层补丁只读，共享不会串值
-        final boolean httpReasoning = reasoningOptions != null && AiReasoningUtils.isReasoningHttpRoute(platform);
-        final String patchJson = httpReasoning ? AiReasoningUtils.toCanonicalReasoningJson(reasoningOptions) : null;
-
-        // 2. 缓存键：平台、API KEY、URL；有 Header 时追加 Header 指纹，HTTP 路由的思考参数再追加参数哈希
-        String cacheKey;
-        if (hasHeaders) {
-            cacheKey = buildClientCacheKey(ChatModel.class, platform, apiKey, url, buildHeadersFingerprint(headers),
-                    httpReasoning ? AiReasoningUtils.hashReasoningOptions(reasoningOptions) : "");
-        } else if (httpReasoning) {
-            cacheKey = buildClientCacheKey(ChatModel.class, platform, apiKey, url,
-                    AiReasoningUtils.hashReasoningOptions(reasoningOptions));
-        } else {
-            cacheKey = buildClientCacheKey(ChatModel.class, platform, apiKey, url);
-        }
-        Func0<ChatModel> creator = () -> {
-            AiRequestBodyPatcher patcher = httpReasoning ? new AiRequestBodyPatcher(patchJson) : null;
-            if (hasHeaders) {
-                return buildHeadersChatModel(platform, apiKey, url, headers, patcher);
-            }
-            return patcher != null ? buildReasoningChatModel(platform, apiKey, url, patcher)
-                    : buildChatModel(platform, apiKey, url);
-        };
+        // 2. 缓存键：平台、API KEY、URL；有 Header 时追加 Header 指纹。思考参数在每次请求的 ChatOptions 中，不影响客户端实例
+        String cacheKey = hasHeaders
+                ? buildClientCacheKey(ChatModel.class, platform, apiKey, url, buildHeadersFingerprint(headers))
+                : buildClientCacheKey(ChatModel.class, platform, apiKey, url);
+        Func0<ChatModel> creator = () -> hasHeaders ? buildHeadersChatModel(platform, apiKey, url, headers)
+                : buildChatModel(platform, apiKey, url);
 
         // 3. Header 使用 {session} 占位符时，放入按会话隔离的缓存（有上限、按访问过期）；否则跨会话共用
         if (hasHeaders && sessionId != null && AiCommonUtils.usesSessionHeader(rawHeaders)) {
@@ -234,11 +213,10 @@ public class AiModelFactoryImpl implements AiModelFactory {
      * @param apiKey API KEY，已解析占位符
      * @param url API URL，已解析占位符
      * @param headers 实际发出的请求 Header，非空
-     * @param patcher HTTP 路由的思考参数补丁，可为 null
      * @return ChatModel 对象
      */
     private ChatModel buildHeadersChatModel(AiPlatformEnum platform, String apiKey, String url,
-                                            Map<String, String> headers, AiRequestBodyPatcher patcher) {
+                                            Map<String, String> headers) {
         // noinspection EnhancedSwitchMigration
         switch (platform) {
             case OPENAI:
@@ -246,67 +224,13 @@ public class AiModelFactoryImpl implements AiModelFactory {
             case AZURE:
                 return buildAzureOpenAiChatModel(apiKey, url, headers);
             case DEEPSEEK:
-                return buildDeepSeekChatModel(apiKey, headers, patcher);
+                return buildDeepSeekChatModel(apiKey, headers);
             case ANTHROPIC:
                 return buildAnthropicChatModel(apiKey, url, headers);
             case OLLAMA:
                 return buildOllamaChatModel(url, headers);
             default:
                 throw exception(MODEL_PROVIDER_HEADERS_NOT_SUPPORTED, platform.getName());
-        }
-    }
-
-    /**
-     * 按平台创建 ChatModel 对象，HTTP 路由的思考参数绑定在客户端实例的 HTTP 层
-     *
-     * @param platform 平台，须为 HTTP 路由
-     * @param apiKey API KEY，已解析占位符
-     * @param url API URL，已解析占位符
-     * @param patcher 思考参数补丁
-     * @return ChatModel 对象
-     */
-    private ChatModel buildReasoningChatModel(AiPlatformEnum platform, String apiKey, String url,
-                                              AiRequestBodyPatcher patcher) {
-        // noinspection EnhancedSwitchMigration
-        switch (platform) {
-            case BAIDU:
-                return new AiAutoConfiguration().buildYiYanChatClient(
-                        new YudaoAiProperties.Chat().setApiKey(apiKey), patcher);
-            case DEEPSEEK:
-                return buildDeepSeekChatModel(apiKey, patcher);
-            case BYTEDANCE:
-                return new AiAutoConfiguration().buildDouBaoChatClient(
-                        new YudaoAiProperties.Chat().setApiKey(apiKey), patcher);
-            case TENCENT:
-                return new AiAutoConfiguration().buildHunYuanChatClient(
-                        new YudaoAiProperties.Chat().setBaseUrl(url).setApiKey(apiKey), patcher);
-            case SILICONFLOW:
-                return new AiAutoConfiguration().buildSiliconFlowChatClient(
-                        new YudaoAiProperties.Chat().setApiKey(apiKey), patcher);
-            case ZHIPU:
-                return new AiAutoConfiguration().buildZhiPuChatClient(
-                        new YudaoAiProperties.Chat().setBaseUrl(url).setApiKey(apiKey), patcher);
-            case MINIMAX:
-                return new AiAutoConfiguration().buildMiniMaxChatClient(
-                        new YudaoAiProperties.Chat().setBaseUrl(url).setApiKey(apiKey), patcher);
-            case MOONSHOT:
-                return new AiAutoConfiguration().buildMoonshotChatClient(
-                        new YudaoAiProperties.Chat().setBaseUrl(url).setApiKey(apiKey), patcher);
-            case STEPFUN:
-                return new AiAutoConfiguration().buildStepFunChatClient(
-                        new YudaoAiProperties.Chat().setBaseUrl(url).setApiKey(apiKey), patcher);
-            case XIAOMI:
-                return new AiAutoConfiguration().buildMiMoChatClient(
-                        new YudaoAiProperties.Chat().setBaseUrl(url).setApiKey(apiKey), patcher);
-            case IFLYTEK:
-                return new AiAutoConfiguration().buildXingHuoChatClient(
-                        new YudaoAiProperties.Chat().setApiKey(apiKey).setModel(XingHuoChatModel.MODEL_DEFAULT),
-                        patcher);
-            case BAICHUAN:
-                return new AiAutoConfiguration().buildBaiChuanChatClient(
-                        new YudaoAiProperties.Chat().setApiKey(apiKey), patcher);
-            default:
-                throw new IllegalArgumentException(StrUtil.format("平台({})不走 HTTP 思考参数", platform));
         }
     }
 
@@ -715,16 +639,11 @@ public class AiModelFactoryImpl implements AiModelFactory {
      * 可参考 {@link DeepSeekChatAutoConfiguration} 的 deepSeekChatModel 方法
      */
     private static DeepSeekChatModel buildDeepSeekChatModel(String apiKey) {
-        return buildDeepSeekChatModel(apiKey, null);
+        return buildDeepSeekChatModel(apiKey, Collections.emptyMap());
     }
 
-    private static DeepSeekChatModel buildDeepSeekChatModel(String apiKey, AiRequestBodyPatcher patcher) {
-        return buildDeepSeekChatModel(apiKey, Collections.emptyMap(), patcher);
-    }
-
-    private static DeepSeekChatModel buildDeepSeekChatModel(String apiKey, Map<String, String> customHeaders,
-                                                            AiRequestBodyPatcher patcher) {
-        DeepSeekApi deepSeekApi = AiRequestBodyPatcher.configure(buildDeepSeekApiBuilder(apiKey, customHeaders), patcher).build();
+    private static DeepSeekChatModel buildDeepSeekChatModel(String apiKey, Map<String, String> customHeaders) {
+        DeepSeekApi deepSeekApi = buildDeepSeekApiBuilder(apiKey, customHeaders).build();
         DeepSeekChatOptions options = DeepSeekChatOptions.builder().model(DeepSeekApi.DEFAULT_CHAT_MODEL)
                 .temperature(0.7).build();
         return DeepSeekChatModel.builder()

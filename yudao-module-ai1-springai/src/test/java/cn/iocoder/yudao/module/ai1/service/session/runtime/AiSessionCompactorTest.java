@@ -550,7 +550,7 @@ public class AiSessionCompactorTest extends BaseMockitoUnitTest {
         // 模型调用期间失去执行权：落库前的校验抛出异常，不落摘要，也不按请求编号回读
         AiModelDO model = buildModel(null);
         when(chatModel.stream(any(Prompt.class))).thenReturn(Flux.just(buildChunk("摘要")));
-        when(modelService.getChatModel(eq(2L), any(), eq(SESSION_ID))).thenReturn(chatModel);
+        when(modelService.getChatModel(eq(2L), eq(SESSION_ID))).thenReturn(chatModel);
         when(requestLogService.buildCreateReqDTO(anyString(), any(), any(), any(), any())).thenReturn(new AiRequestLogCreateReqDTO());
         AtomicInteger checked = new AtomicInteger();
 
@@ -603,7 +603,7 @@ public class AiSessionCompactorTest extends BaseMockitoUnitTest {
     }
 
     private void mockCompact(AiModelDO model) {
-        when(modelService.getChatModel(eq(2L), any(), eq(SESSION_ID))).thenReturn(chatModel);
+        when(modelService.getChatModel(eq(2L), eq(SESSION_ID))).thenReturn(chatModel);
         when(requestLogService.buildCreateReqDTO(anyString(), any(), any(), any(), any())).thenReturn(new AiRequestLogCreateReqDTO());
         // 落库事务内会再校验一次执行权：这里照样调用，校验抛出异常时不落摘要
         when(sessionMessageService.createCompactSummaryMessage(eq(MESSAGE_ID), any(), any())).thenAnswer(invocation -> {

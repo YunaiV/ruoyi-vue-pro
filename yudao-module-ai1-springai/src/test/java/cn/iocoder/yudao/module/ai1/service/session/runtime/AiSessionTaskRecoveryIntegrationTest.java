@@ -141,7 +141,7 @@ public class AiSessionTaskRecoveryIntegrationTest extends BaseMockitoUnitTest {
         lenient().when(agentService.validateAgentUsable(1L, USER_ID)).thenReturn(agent);
         lenient().when(modelService.validateChatModel(1L, 2L)).thenReturn(new AiModelDO().setId(2L).setProviderId(1L)
                 .setModel("gpt-4o").setPlatform(AiPlatformEnum.OPENAI.getPlatform()).setType(AiModelTypeEnum.CHAT.getType()));
-        lenient().when(modelService.getChatModel(eq(2L), any(), eq(SESSION_ID))).thenReturn(chatModel);
+        lenient().when(modelService.getChatModel(eq(2L), eq(SESSION_ID))).thenReturn(chatModel);
         lenient().when(chatModel.getOptions()).thenReturn(ToolCallingChatOptions.builder().build());
         lenient().when(sessionMessageService.getNormalSessionMessageList(eq(SESSION_ID), anyLong(), eq(MESSAGE_ID)))
                 .thenReturn(new ArrayList<>());
