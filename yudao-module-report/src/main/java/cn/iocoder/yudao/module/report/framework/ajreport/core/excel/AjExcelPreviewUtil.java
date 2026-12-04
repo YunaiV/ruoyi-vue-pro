@@ -1,8 +1,8 @@
 package cn.iocoder.yudao.module.report.framework.ajreport.core.excel;
 
 import cn.hutool.core.util.StrUtil;
-import com.alibaba.fastjson.JSONArray;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSONObject;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 
@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
-import static cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjLuckysheetConstants.*;
+import static cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjExcelSheetConstants.*;
 
 /**
  * Excel 报表预览（含匿名分享）返回给 Luckysheet 之前的换行显示修正，只改返回给查看器的工作簿，不改保存的模板与导出（上游 ICC9BM、ICCAAJ）

@@ -3,8 +3,8 @@ package cn.iocoder.yudao.module.report.framework.ajreport.core.script;
 import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
-import com.alibaba.fastjson.JSONArray;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSONObject;
 import groovy.lang.GroovyClassLoader;
 import lombok.Data;
 import lombok.experimental.Accessors;
@@ -24,8 +24,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_SCRIPT_EXECUTE_ERROR;
@@ -40,9 +38,10 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_SCRIPT_
  *    数据转换 dataTransform(data) 的 data 是 List&lt;JSONObject&gt;，参数校验 verification(data) 的 data 是 {@link VerificationParam}
  * 3. Nashorn 按反射创建，兼容 JDK 8、17、21：优先使用独立的 org.openjdk.nashorn（nashorn-core，JDK 11+），
  *    不可用时回退 JDK 8 自带的 jdk.nashorn
- * 4. Groovy：编译脚本，实例实现 {@link AjGroovyHandler} 时调用 transform，否则原样返回数据；
- *    源脚本里的旧接口 com.anjiplus...IGroovyHandler 在编译前替换成 {@link AjGroovyHandler}，旧脚本不用修改
+ * 4. Groovy：编译脚本，实例实现 {@link AjGroovyHandler} 时调用 transform，否则原样返回数据
  * 5. 前置处理（参考 AJ-Report Pro 的 before 阶段，源没有）：复用 JS、Groovy 数据转换的入口改写查询参数，见 {@link #transformParams}
+ * 6. 数据行：JS、Groovy 拿到的都是 Fastjson2 的 JSONObject 本身（不包装、不复制），按 Map、List 读写，如 data[i]、row['k']、row.put；
+ *    不提供 fastjson 1.x API（com.alibaba.fastjson、getInnerMap 等）。JS 的返回值见 {@link #toRows}；Groovy 原样返回 transform 的结果
  *
  * 与源的差异：
  * 1. JS 每次执行使用新的全局作用域（源的 JsEngineUtil 每个线程复用一个引擎，上一个脚本定义的函数、变量会留下）
@@ -70,31 +69,6 @@ public class AjScriptExecutor {
     private static final String[] NASHORN_PACKAGES = {"org.openjdk.nashorn.api.scripting", "jdk.nashorn.api.scripting"};
 
     /**
-     * 源脚本使用的旧接口
-     *
-     * 前端新建 Groovy 转换的模板已改用 {@link AjGroovyHandler}；旧接口继续兼容（保留下面的替换），
-     * 从 AJ-Report 导入的、此前保存的旧脚本不用修改就能执行
-     */
-    static final String OLD_GROOVY_HANDLER = "com.anjiplus.template.gaea.business.modules.datasettransform.service.IGroovyHandler";
-    /**
-     * 源脚本旧接口所在的包，用于识别通配导入
-     */
-    private static final String OLD_GROOVY_SERVICE_PACKAGE = "com.anjiplus.template.gaea.business.modules.datasettransform.service";
-    /**
-     * 旧接口的单类导入（可带 as 别名）
-     */
-    private static final Pattern OLD_GROOVY_IMPORT = Pattern.compile(
-            "import\\s+" + Pattern.quote(OLD_GROOVY_HANDLER) + "\\b(\\s+as\\s+\\w+)?");
-    /**
-     * 脚本正文里旧接口的全限定名
-     */
-    private static final Pattern OLD_GROOVY_NAME = Pattern.compile(Pattern.quote(OLD_GROOVY_HANDLER) + "\\b");
-    /**
-     * 旧接口所在包的通配导入
-     */
-    private static final Pattern OLD_GROOVY_STAR_IMPORT = Pattern.compile(
-            "import\\s+" + Pattern.quote(OLD_GROOVY_SERVICE_PACKAGE) + "\\s*\\.\\s*\\*");
-    /**
      * Groovy 编译结果的缓存个数
      */
     static final int GROOVY_CACHE_SIZE = 256;
@@ -112,7 +86,7 @@ public class AjScriptExecutor {
      */
     private final ThreadLocal<ScriptEngine> jsEngineHolder = ThreadLocal.withInitial(AjScriptExecutor::createJsEngine);
     /**
-     * Groovy 编译结果，键为替换旧接口后的脚本文本；按访问顺序淘汰
+     * Groovy 编译结果，键为脚本文本；按访问顺序淘汰
      */
     private final Map<String, Class<?>> groovyClassCache = Collections.synchronizedMap(
             new LinkedHashMap<String, Class<?>>(16, 0.75f, true) {
@@ -291,7 +265,7 @@ public class AjScriptExecutor {
             if (value instanceof JSONObject) {
                 rows.add(convertJsFields((JSONObject) value));
             } else if (value instanceof Map) {
-                JSONObject row = new JSONObject(true);
+                JSONObject row = new JSONObject();
                 ((Map<?, ?>) value).forEach((key, fieldValue) -> row.put(String.valueOf(key), toJavaValue(fieldValue)));
                 rows.add(row);
             } else {
@@ -353,7 +327,7 @@ public class AjScriptExecutor {
             }
             // 2. JS 对象：自身的可枚举属性；Map#get 已把 undefined 转成 null
             String[] keys = (String[]) value.getClass().getMethod("getOwnKeys", boolean.class).invoke(value, false);
-            JSONObject object = new JSONObject(true);
+            JSONObject object = new JSONObject();
             for (String key : keys) {
                 object.put(key, toJavaValue(scriptObject.get(key)));
             }
@@ -420,7 +394,8 @@ public class AjScriptExecutor {
     // ========== Groovy ==========
 
     /**
-     * Groovy 数据转换，同源 GroovyTransformServiceImpl：脚本定义实现 IGroovyHandler 的类；不是处理器时原样返回数据
+     * Groovy 数据转换，同源 GroovyTransformServiceImpl：脚本定义实现 {@link AjGroovyHandler} 的类；不是处理器时原样返回数据。
+     * 数据行是 Fastjson2 的 JSONObject，transform 的返回值原样返回
      *
      * @param script Groovy 脚本，数据转换类型 javaBean 的转换脚本
      * @param data   上一步的数据行
@@ -436,7 +411,7 @@ public class AjScriptExecutor {
             // 2. 每次新建实例，脚本类里的字段不会在两次取数之间共享；没有实现处理器接口时原样返回
             Object instance = clazz.getDeclaredConstructor().newInstance();
             if (!(instance instanceof AjGroovyHandler)) {
-                log.warn("[transformGroovy][脚本类 {} 没有实现 IGroovyHandler，原样返回数据]", clazz.getName());
+                log.warn("[transformGroovy][脚本类 {} 没有实现 AjGroovyHandler，原样返回数据]", clazz.getName());
                 return data;
             }
             // 3. 调用 transform
@@ -466,7 +441,7 @@ public class AjScriptExecutor {
      */
     public Map<String, Object> transformParams(boolean groovy, String script, Map<String, Object> params) {
         // 1. 参数作为唯一的一行交给脚本
-        JSONObject input = new JSONObject(true);
+        JSONObject input = new JSONObject();
         input.putAll(params);
         List<JSONObject> data = new ArrayList<>();
         data.add(input);
@@ -559,14 +534,14 @@ public class AjScriptExecutor {
     }
 
     /**
-     * 编译 Groovy 脚本，按替换旧接口后的脚本文本缓存编译结果
+     * 编译 Groovy 脚本，按脚本文本缓存编译结果
      *
-     * @param script 脚本
+     * @param script 脚本，可为 null
      * @return 脚本里的类；脚本里没有类时为 null
      */
     private Class<?> parseGroovyClass(String script) {
-        // 1. 替换旧接口后查缓存
-        String source = rewriteGroovy(script);
+        // 1. 查缓存
+        String source = StrUtil.nullToEmpty(script);
         Class<?> clazz = groovyClassCache.get(source);
         if (clazz != null) {
             return clazz;
@@ -578,32 +553,6 @@ public class AjScriptExecutor {
             groovyClassCache.put(source, clazz);
         }
         return clazz;
-    }
-
-    /**
-     * 编译前把源的旧接口替换成 {@link AjGroovyHandler}，保持行号不变：
-     * 1. 单类导入：改成别名导入，脚本里写的简单类名 IGroovyHandler 仍然有效；脚本自己写了别名（as X）的，保留该别名
-     * 2. 旧包的星号导入：改成 IGroovyHandler 的别名导入（旧包里脚本能用的只有这个接口）
-     * 3. 其余位置的全限定名：直接替换
-     *
-     * @param script 脚本，可为 null
-     * @return 替换后的脚本
-     */
-    static String rewriteGroovy(String script) {
-        // 1. 单类导入
-        String handler = AjGroovyHandler.class.getName();
-        Matcher matcher = OLD_GROOVY_IMPORT.matcher(StrUtil.nullToEmpty(script));
-        StringBuffer buffer = new StringBuffer(); // JDK 8 的 Matcher#appendReplacement 只接受 StringBuffer
-        while (matcher.find()) {
-            String alias = matcher.group(1) != null ? matcher.group(1) : " as IGroovyHandler";
-            matcher.appendReplacement(buffer, Matcher.quoteReplacement("import " + handler + alias));
-        }
-        matcher.appendTail(buffer);
-        // 2. 星号导入
-        String text = OLD_GROOVY_STAR_IMPORT.matcher(buffer.toString())
-                .replaceAll(Matcher.quoteReplacement("import " + handler + " as IGroovyHandler"));
-        // 3. 其余位置的全限定名
-        return OLD_GROOVY_NAME.matcher(text).replaceAll(Matcher.quoteReplacement(handler));
     }
 
     /**

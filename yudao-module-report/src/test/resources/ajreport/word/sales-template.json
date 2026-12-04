@@ -1,0 +1,878 @@
+{
+  "id": "word-sales-fixture",
+  "title": "销售报告",
+  "tableSource": {
+    "tbl_sales": {
+      "tableId": "tbl_sales",
+      "tableRows": [
+        {
+          "tableCells": [
+            {
+              "margin": {
+                "start": {
+                  "v": 8,
+                  "u": 0
+                },
+                "end": {
+                  "v": 8,
+                  "u": 0
+                },
+                "top": {
+                  "v": 4,
+                  "u": 0
+                },
+                "bottom": {
+                  "v": 4,
+                  "u": 0
+                }
+              },
+              "rowSpan": 1,
+              "columnSpan": 1,
+              "backgroundColor": {
+                "rgb": "#D9E1F2"
+              },
+              "borderTop": {
+                "color": {
+                  "rgb": "#cbd5e1"
+                },
+                "width": {
+                  "v": 1,
+                  "u": 0
+                }
+              },
+              "borderBottom": {
+                "color": {
+                  "rgb": "#cbd5e1"
+                },
+                "width": {
+                  "v": 1,
+                  "u": 0
+                }
+              },
+              "borderLeft": {
+                "color": {
+                  "rgb": "#cbd5e1"
+                },
+                "width": {
+                  "v": 1,
+                  "u": 0
+                }
+              },
+              "borderRight": {
+                "color": {
+                  "rgb": "#cbd5e1"
+                },
+                "width": {
+                  "v": 1,
+                  "u": 0
+                }
+              }
+            },
+            {
+              "margin": {
+                "start": {
+                  "v": 8,
+                  "u": 0
+                },
+                "end": {
+                  "v": 8,
+                  "u": 0
+                },
+                "top": {
+                  "v": 4,
+                  "u": 0
+                },
+                "bottom": {
+                  "v": 4,
+                  "u": 0
+                }
+              },
+              "rowSpan": 1,
+              "columnSpan": 1,
+              "backgroundColor": {
+                "rgb": "#D9E1F2"
+              },
+              "borderTop": {
+                "color": {
+                  "rgb": "#cbd5e1"
+                },
+                "width": {
+                  "v": 1,
+                  "u": 0
+                }
+              },
+              "borderBottom": {
+                "color": {
+                  "rgb": "#cbd5e1"
+                },
+                "width": {
+                  "v": 1,
+                  "u": 0
+                }
+              },
+              "borderLeft": {
+                "color": {
+                  "rgb": "#cbd5e1"
+                },
+                "width": {
+                  "v": 1,
+                  "u": 0
+                }
+              },
+              "borderRight": {
+                "color": {
+                  "rgb": "#cbd5e1"
+                },
+                "width": {
+                  "v": 1,
+                  "u": 0
+                }
+              }
+            },
+            {
+              "margin": {
+                "start": {
+                  "v": 8,
+                  "u": 0
+                },
+                "end": {
+                  "v": 8,
+                  "u": 0
+                },
+                "top": {
+                  "v": 4,
+                  "u": 0
+                },
+                "bottom": {
+                  "v": 4,
+                  "u": 0
+                }
+              },
+              "rowSpan": 1,
+              "columnSpan": 1,
+              "backgroundColor": {
+                "rgb": "#D9E1F2"
+              },
+              "borderTop": {
+                "color": {
+                  "rgb": "#cbd5e1"
+                },
+                "width": {
+                  "v": 1,
+                  "u": 0
+                }
+              },
+              "borderBottom": {
+                "color": {
+                  "rgb": "#cbd5e1"
+                },
+                "width": {
+                  "v": 1,
+                  "u": 0
+                }
+              },
+              "borderLeft": {
+                "color": {
+                  "rgb": "#cbd5e1"
+                },
+                "width": {
+                  "v": 1,
+                  "u": 0
+                }
+              },
+              "borderRight": {
+                "color": {
+                  "rgb": "#cbd5e1"
+                },
+                "width": {
+                  "v": 1,
+                  "u": 0
+                }
+              }
+            }
+          ],
+          "trHeight": {
+            "val": {
+              "v": 24,
+              "u": 0
+            },
+            "hRule": 1
+          },
+          "isFirstRow": 1,
+          "repeatHeaderRow": 1
+        },
+        {
+          "tableCells": [
+            {
+              "margin": {
+                "start": {
+                  "v": 8,
+                  "u": 0
+                },
+                "end": {
+                  "v": 8,
+                  "u": 0
+                },
+                "top": {
+                  "v": 4,
+                  "u": 0
+                },
+                "bottom": {
+                  "v": 4,
+                  "u": 0
+                }
+              },
+              "rowSpan": 1,
+              "columnSpan": 1,
+              "borderTop": {
+                "color": {
+                  "rgb": "#cbd5e1"
+                },
+                "width": {
+                  "v": 1,
+                  "u": 0
+                }
+              },
+              "borderBottom": {
+                "color": {
+                  "rgb": "#cbd5e1"
+                },
+                "width": {
+                  "v": 1,
+                  "u": 0
+                }
+              },
+              "borderLeft": {
+                "color": {
+                  "rgb": "#cbd5e1"
+                },
+                "width": {
+                  "v": 1,
+                  "u": 0
+                }
+              },
+              "borderRight": {
+                "color": {
+                  "rgb": "#cbd5e1"
+                },
+                "width": {
+                  "v": 1,
+                  "u": 0
+                }
+              }
+            },
+            {
+              "margin": {
+                "start": {
+                  "v": 8,
+                  "u": 0
+                },
+                "end": {
+                  "v": 8,
+                  "u": 0
+                },
+                "top": {
+                  "v": 4,
+                  "u": 0
+                },
+                "bottom": {
+                  "v": 4,
+                  "u": 0
+                }
+              },
+              "rowSpan": 1,
+              "columnSpan": 1,
+              "borderTop": {
+                "color": {
+                  "rgb": "#cbd5e1"
+                },
+                "width": {
+                  "v": 1,
+                  "u": 0
+                }
+              },
+              "borderBottom": {
+                "color": {
+                  "rgb": "#cbd5e1"
+                },
+                "width": {
+                  "v": 1,
+                  "u": 0
+                }
+              },
+              "borderLeft": {
+                "color": {
+                  "rgb": "#cbd5e1"
+                },
+                "width": {
+                  "v": 1,
+                  "u": 0
+                }
+              },
+              "borderRight": {
+                "color": {
+                  "rgb": "#cbd5e1"
+                },
+                "width": {
+                  "v": 1,
+                  "u": 0
+                }
+              }
+            },
+            {
+              "margin": {
+                "start": {
+                  "v": 8,
+                  "u": 0
+                },
+                "end": {
+                  "v": 8,
+                  "u": 0
+                },
+                "top": {
+                  "v": 4,
+                  "u": 0
+                },
+                "bottom": {
+                  "v": 4,
+                  "u": 0
+                }
+              },
+              "rowSpan": 1,
+              "columnSpan": 1,
+              "borderTop": {
+                "color": {
+                  "rgb": "#cbd5e1"
+                },
+                "width": {
+                  "v": 1,
+                  "u": 0
+                }
+              },
+              "borderBottom": {
+                "color": {
+                  "rgb": "#cbd5e1"
+                },
+                "width": {
+                  "v": 1,
+                  "u": 0
+                }
+              },
+              "borderLeft": {
+                "color": {
+                  "rgb": "#cbd5e1"
+                },
+                "width": {
+                  "v": 1,
+                  "u": 0
+                }
+              },
+              "borderRight": {
+                "color": {
+                  "rgb": "#cbd5e1"
+                },
+                "width": {
+                  "v": 1,
+                  "u": 0
+                }
+              }
+            }
+          ],
+          "trHeight": {
+            "val": {
+              "v": 24,
+              "u": 0
+            },
+            "hRule": 1
+          },
+          "isFirstRow": 0,
+          "repeatHeaderRow": 0
+        },
+        {
+          "tableCells": [
+            {
+              "margin": {
+                "start": {
+                  "v": 8,
+                  "u": 0
+                },
+                "end": {
+                  "v": 8,
+                  "u": 0
+                },
+                "top": {
+                  "v": 4,
+                  "u": 0
+                },
+                "bottom": {
+                  "v": 4,
+                  "u": 0
+                }
+              },
+              "rowSpan": 1,
+              "columnSpan": 1,
+              "borderTop": {
+                "color": {
+                  "rgb": "#cbd5e1"
+                },
+                "width": {
+                  "v": 1,
+                  "u": 0
+                }
+              },
+              "borderBottom": {
+                "color": {
+                  "rgb": "#cbd5e1"
+                },
+                "width": {
+                  "v": 1,
+                  "u": 0
+                }
+              },
+              "borderLeft": {
+                "color": {
+                  "rgb": "#cbd5e1"
+                },
+                "width": {
+                  "v": 1,
+                  "u": 0
+                }
+              },
+              "borderRight": {
+                "color": {
+                  "rgb": "#cbd5e1"
+                },
+                "width": {
+                  "v": 1,
+                  "u": 0
+                }
+              }
+            },
+            {
+              "margin": {
+                "start": {
+                  "v": 8,
+                  "u": 0
+                },
+                "end": {
+                  "v": 8,
+                  "u": 0
+                },
+                "top": {
+                  "v": 4,
+                  "u": 0
+                },
+                "bottom": {
+                  "v": 4,
+                  "u": 0
+                }
+              },
+              "rowSpan": 1,
+              "columnSpan": 1,
+              "borderTop": {
+                "color": {
+                  "rgb": "#cbd5e1"
+                },
+                "width": {
+                  "v": 1,
+                  "u": 0
+                }
+              },
+              "borderBottom": {
+                "color": {
+                  "rgb": "#cbd5e1"
+                },
+                "width": {
+                  "v": 1,
+                  "u": 0
+                }
+              },
+              "borderLeft": {
+                "color": {
+                  "rgb": "#cbd5e1"
+                },
+                "width": {
+                  "v": 1,
+                  "u": 0
+                }
+              },
+              "borderRight": {
+                "color": {
+                  "rgb": "#cbd5e1"
+                },
+                "width": {
+                  "v": 1,
+                  "u": 0
+                }
+              }
+            },
+            {
+              "margin": {
+                "start": {
+                  "v": 8,
+                  "u": 0
+                },
+                "end": {
+                  "v": 8,
+                  "u": 0
+                },
+                "top": {
+                  "v": 4,
+                  "u": 0
+                },
+                "bottom": {
+                  "v": 4,
+                  "u": 0
+                }
+              },
+              "rowSpan": 1,
+              "columnSpan": 1,
+              "borderTop": {
+                "color": {
+                  "rgb": "#cbd5e1"
+                },
+                "width": {
+                  "v": 1,
+                  "u": 0
+                }
+              },
+              "borderBottom": {
+                "color": {
+                  "rgb": "#cbd5e1"
+                },
+                "width": {
+                  "v": 1,
+                  "u": 0
+                }
+              },
+              "borderLeft": {
+                "color": {
+                  "rgb": "#cbd5e1"
+                },
+                "width": {
+                  "v": 1,
+                  "u": 0
+                }
+              },
+              "borderRight": {
+                "color": {
+                  "rgb": "#cbd5e1"
+                },
+                "width": {
+                  "v": 1,
+                  "u": 0
+                }
+              }
+            }
+          ],
+          "trHeight": {
+            "val": {
+              "v": 24,
+              "u": 0
+            },
+            "hRule": 1
+          },
+          "isFirstRow": 0,
+          "repeatHeaderRow": 0
+        }
+      ],
+      "tableColumns": [
+        {
+          "size": {
+            "width": {
+              "v": 60,
+              "u": 0
+            },
+            "type": 0
+          }
+        },
+        {
+          "size": {
+            "width": {
+              "v": 160,
+              "u": 0
+            },
+            "type": 0
+          }
+        },
+        {
+          "size": {
+            "width": {
+              "v": 120,
+              "u": 0
+            },
+            "type": 0
+          }
+        }
+      ],
+      "align": 0,
+      "indent": {
+        "v": 0,
+        "u": 0
+      },
+      "textWrap": 0,
+      "position": {
+        "positionH": {
+          "relativeFrom": 0,
+          "posOffset": 0
+        },
+        "positionV": {
+          "relativeFrom": 0,
+          "posOffset": 0
+        }
+      },
+      "dist": {
+        "distT": 0,
+        "distB": 0,
+        "distL": 0,
+        "distR": 0
+      },
+      "size": {
+        "width": {
+          "v": 340,
+          "u": 0
+        },
+        "type": 0
+      }
+    }
+  },
+  "body": {
+    "dataStream": "销售报告 #{summary.year}\r负责人：${summary.owner}，地区：#{summary.region}\r销售总额：【请输入销售总额】 元\r\u001a\u001b\u001c序号\r\n\u001d\u001c姓名\r\n\u001d\u001c金额\r\n\u001d\u000e\u001b\u001c#{sales._index}\r\n\u001d\u001c#{sales.name}\r\n\u001d\u001c#{sales.amount}\r\n\u001d\u000e\u001b\u001c合计\r\n\u001d\u001c\r\n\u001d\u001c#{summary.total}\r\n\u001d\u000e\u000f未登记的数据集保持原样：#{other.name}\r\n",
+    "paragraphs": [
+      {
+        "startIndex": 20,
+        "paragraphId": "p_PKkSn6",
+        "paragraphStyle": {
+          "namedStyleType": 4,
+          "horizontalAlign": 2
+        }
+      },
+      {
+        "startIndex": 62,
+        "paragraphId": "p_EQ9cw1"
+      },
+      {
+        "startIndex": 79,
+        "paragraphId": "p__jmqSv"
+      },
+      {
+        "startIndex": 85,
+        "paragraphId": "p_tc_zKNFC7"
+      },
+      {
+        "startIndex": 91,
+        "paragraphId": "p_tc_Serkyn"
+      },
+      {
+        "startIndex": 97,
+        "paragraphId": "p_tc_dGCa6P"
+      },
+      {
+        "startIndex": 118,
+        "paragraphId": "p_tc_Fgr7dd"
+      },
+      {
+        "startIndex": 135,
+        "paragraphId": "p_tc_X4siUe"
+      },
+      {
+        "startIndex": 154,
+        "paragraphId": "p_tc_z5qoPn"
+      },
+      {
+        "startIndex": 162,
+        "paragraphId": "p_tc_7WG7-g"
+      },
+      {
+        "startIndex": 166,
+        "paragraphId": "p_tc_NbfRTK"
+      },
+      {
+        "startIndex": 186,
+        "paragraphId": "p_tc_spEiYx"
+      },
+      {
+        "startIndex": 216,
+        "paragraphId": "p_VEPCTq"
+      }
+    ],
+    "sectionBreaks": [
+      {
+        "startIndex": 86,
+        "sectionId": "s_tc_GH9cKz"
+      },
+      {
+        "startIndex": 92,
+        "sectionId": "s_tc_5B-nOo"
+      },
+      {
+        "startIndex": 98,
+        "sectionId": "s_tc_k9XtFl"
+      },
+      {
+        "startIndex": 119,
+        "sectionId": "s_tc_fkDPQ1"
+      },
+      {
+        "startIndex": 136,
+        "sectionId": "s_tc_8BXhC5"
+      },
+      {
+        "startIndex": 155,
+        "sectionId": "s_tc_E455oP"
+      },
+      {
+        "startIndex": 163,
+        "sectionId": "s_tc_GoM5kE"
+      },
+      {
+        "startIndex": 167,
+        "sectionId": "s_tc_93ftmJ"
+      },
+      {
+        "startIndex": 187,
+        "sectionId": "s_tc_6HXrh0"
+      },
+      {
+        "startIndex": 217,
+        "sectionId": "s_BuDupk"
+      }
+    ],
+    "textRuns": [
+      {
+        "st": 0,
+        "ed": 20,
+        "ts": {
+          "bl": 1,
+          "fs": 20
+        }
+      },
+      {
+        "st": 25,
+        "ed": 41,
+        "ts": {
+          "it": 1,
+          "cl": {
+            "rgb": "#1F4E79"
+          }
+        }
+      },
+      {
+        "st": 68,
+        "ed": 77,
+        "ts": {
+          "bg": {
+            "rgb": "#ecfdf5"
+          },
+          "cl": {
+            "rgb": "#64748b"
+          },
+          "bl": 0
+        }
+      },
+      {
+        "st": 83,
+        "ed": 85,
+        "ts": {
+          "bl": 1
+        }
+      },
+      {
+        "st": 89,
+        "ed": 91,
+        "ts": {
+          "bl": 1
+        }
+      },
+      {
+        "st": 95,
+        "ed": 97,
+        "ts": {
+          "bl": 1
+        }
+      },
+      {
+        "st": 122,
+        "ed": 135,
+        "ts": {
+          "cl": {
+            "rgb": "#C00000"
+          }
+        }
+      }
+    ],
+    "customRanges": [
+      {
+        "rangeId": "sdt_80Qnqi",
+        "rangeType": 2,
+        "startIndex": 68,
+        "endIndex": 76,
+        "wholeEntity": false,
+        "properties": {
+          "kind": "text",
+          "yudaoKind": "text",
+          "placement": "inline",
+          "alias": "销售总额",
+          "tag": "total",
+          "lock": "sdtLocked",
+          "showingPlaceholder": true,
+          "placeholder": "【请输入销售总额】",
+          "required": false,
+          "bindingPath": "summary.total",
+          "sdtValue": "",
+          "dataBinding": {
+            "storeItemID": "yudao-dataset-store",
+            "xpath": "summary.total"
+          }
+        }
+      }
+    ],
+    "tables": [
+      {
+        "tableId": "tbl_sales",
+        "startIndex": 80,
+        "endIndex": 191
+      }
+    ]
+  },
+  "documentStyle": {
+    "pageSize": {
+      "width": 595.28,
+      "height": 841.89
+    },
+    "marginTop": 56,
+    "marginBottom": 56,
+    "marginLeft": 64,
+    "marginRight": 64,
+    "defaultHeaderId": "header_1"
+  },
+  "resources": [
+    {
+      "id": "YUDAO_DOCS_TEMPLATE_RESOURCE",
+      "name": "YUDAO_DOCS_TEMPLATE_RESOURCE",
+      "data": "{\"tableRowLoops\":{\"tbl_sales:1\":{\"tableId\":\"tbl_sales\",\"rowIndex\":1,\"listKey\":\"sales\",\"repeatHeaderRow\":true,\"emptyStrategy\":\"placeholder\",\"emptyPlaceholderText\":\"暂无明细数据\"}}}"
+    }
+  ],
+  "headers": {
+    "header_1": {
+      "headerId": "header_1",
+      "body": {
+        "dataStream": "页眉 #{summary.region} 销售报告\r\n",
+        "paragraphs": [
+          {
+            "startIndex": 25,
+            "paragraphId": "p_reJc75"
+          }
+        ],
+        "sectionBreaks": [
+          {
+            "startIndex": 26,
+            "sectionId": "s_C-IheU"
+          }
+        ],
+        "textRuns": [],
+        "customRanges": []
+      }
+    }
+  }
+}

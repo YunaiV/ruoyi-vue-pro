@@ -1,8 +1,8 @@
 package cn.iocoder.yudao.module.report.framework.ajreport.core.excel;
 
-import com.alibaba.fastjson.JSON;
-import com.alibaba.fastjson.JSONArray;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSONObject;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.util.Units;
@@ -417,7 +417,7 @@ public class AjXlsExportUtilTest {
     private static String richTextCells(List<JSONObject> sheets) {
         return sheets.get(0).getJSONArray("celldata").stream()
                 .filter(cell -> ((JSONObject) cell).getIntValue("c") == 0)
-                .map(cell -> JSON.toJSONString(cell, com.alibaba.fastjson.serializer.SerializerFeature.WriteMapNullValue))
+                .map(cell -> JSON.toJSONString(cell, com.alibaba.fastjson2.JSONWriter.Feature.WriteNulls))
                 .collect(Collectors.joining("\n"));
     }
 
@@ -743,7 +743,7 @@ public class AjXlsExportUtilTest {
                 + "{\"r\":0,\"c\":0,\"v\":{\"v\":\"a\"}},{\"r\":2,\"c\":0,\"v\":{\"v\":\"b\"}},"
                 + "{\"r\":4,\"c\":0,\"v\":{\"v\":\"c\"}},{\"r\":5,\"c\":0,\"v\":{\"v\":\"d\"}},"
                 + "{\"r\":6,\"c\":0,\"v\":{\"v\":\"e\"}}]}]");
-        JSONObject rowLen = new JSONObject(true);
+        JSONObject rowLen = new JSONObject();
         rowLen.put("0.0", 36);
         rowLen.put("002", 30);
         rowLen.put("4px", 32);

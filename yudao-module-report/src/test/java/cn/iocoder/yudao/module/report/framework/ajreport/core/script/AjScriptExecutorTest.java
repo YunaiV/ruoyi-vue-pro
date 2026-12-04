@@ -2,10 +2,10 @@ package cn.iocoder.yudao.module.report.framework.ajreport.core.script;
 
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
-import com.alibaba.fastjson.JSON;
-import com.alibaba.fastjson.JSONArray;
-import com.alibaba.fastjson.JSONObject;
-import com.alibaba.fastjson.serializer.SerializerFeature;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSONObject;
+import com.alibaba.fastjson2.JSONWriter;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -87,7 +87,7 @@ public class AjScriptExecutorTest {
         // 准备参数
         // 同源：可以访问 Java（Java.type），只禁止黑名单里的类
         String script = "function dataTransform(data){"
-                + " var ArrayList = Java.type('java.util.ArrayList'); var JSONObject = Java.type('com.alibaba.fastjson.JSONObject');"
+                + " var ArrayList = Java.type('java.util.ArrayList'); var JSONObject = Java.type('com.alibaba.fastjson2.JSONObject');"
                 + " var list = new ArrayList(); var row = new JSONObject(); row.put('n', data.size()); list.add(row); return list; }";
 
         // 调用
@@ -163,7 +163,7 @@ public class AjScriptExecutorTest {
         assertEquals("[null,{\"k\":1}]", JsonUtils.toJsonString(row.get("b")));
         assertEquals("[null,null,null,null]", JsonUtils.toJsonString(row.get("c")));
         assertEquals(4, row.getIntValue("n"));
-        assertEquals("[1,null,null,\"x\"]", JSON.toJSONString(row.get("a"), SerializerFeature.WriteMapNullValue));
+        assertEquals("[1,null,null,\"x\"]", JSON.toJSONString(row.get("a"), JSONWriter.Feature.WriteNulls));
 
         // 调用，并断言异常：只设 length、没有元素的稀疏数组，length 超出 Java 的 int 范围（JS 允许到 2^32 - 1），报脚本错误，不截断
         for (String length : new String[]{"2147483648", "4294967295"}) {
@@ -354,11 +354,14 @@ public class AjScriptExecutorTest {
 
     // ========== Groovy ==========
 
-    private static final String GROOVY_OLD_PACKAGE = "package com;\n\n"
-            + "import com.alibaba.fastjson.JSONObject;\n"
-            + "import com.anjiplus.template.gaea.business.modules.datasettransform.service.IGroovyHandler;\n\n"
+    /**
+     * 前端新建脚本的模板：新接口 AjGroovyHandler、Fastjson2 的 JSONObject
+     */
+    private static final String GROOVY_TEMPLATE = "package com;\n\n"
+            + "import com.alibaba.fastjson2.JSONObject;\n"
+            + "import cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjGroovyHandler;\n\n"
             + "import java.util.List;\n\n"
-            + "public class DemoGroovyHandler implements IGroovyHandler {\n\n"
+            + "public class DemoGroovyHandler implements AjGroovyHandler {\n\n"
             + "    @Override\n"
             + "    public List<JSONObject> transform(List<JSONObject> data) {\n"
             + "        for (JSONObject row : data) { row.put(\"g\", row.getIntValue(\"a\") + 1); }\n"
@@ -367,16 +370,66 @@ public class AjScriptExecutorTest {
             + "}";
 
     @Test
-    public void testTransformGroovy_oldPackageScript() {
-        // 同源模板：导入旧接口 com.anjiplus...IGroovyHandler，编译前替换成 AjGroovyHandler
+    public void testTransformGroovy_templateScript() {
         // 调用
-        List<JSONObject> result = executor.transformGroovy(GROOVY_OLD_PACKAGE, rows("[{\"a\":1},{\"a\":5}]"));
+        List<JSONObject> result = executor.transformGroovy(GROOVY_TEMPLATE, rows("[{\"a\":1},{\"a\":5}]"));
 
-        // 断言：旧包名脚本被改写后能编译执行
+        // 断言：模板脚本能编译执行
         assertEquals(2, result.get(0).getIntValue("g"));
         assertEquals(6, result.get(1).getIntValue("g"));
         // 再次执行命中编译缓存
-        assertEquals(2, executor.transformGroovy(GROOVY_OLD_PACKAGE, rows("[{\"a\":1}]")).get(0).getIntValue("g"));
+        assertEquals(2, executor.transformGroovy(GROOVY_TEMPLATE, rows("[{\"a\":1}]")).get(0).getIntValue("g"));
+    }
+
+    @Test
+    public void testTransformGroovy_createdRowInTransformParams() {
+        // 准备参数：前置处理的脚本自己构造新行返回
+        String script = "package com;\n\n"
+                + "import com.alibaba.fastjson2.JSONObject;\n"
+                + "import cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjGroovyHandler;\n\n"
+                + "import java.util.List;\n\n"
+                + "public class DemoGroovyHandler implements AjGroovyHandler {\n\n"
+                + "    @Override\n"
+                + "    public List<JSONObject> transform(List<JSONObject> data) {\n\n"
+                + "        return [new JSONObject([label: \"created\"])];\n"
+                + "    }\n"
+                + "}";
+
+        // 调用，并断言：返回的行作为改写后的参数
+        assertEquals(Collections.singletonMap("label", "created"),
+                executor.transformParams(true, script, Collections.singletonMap("label", "input")));
+    }
+
+    @Test
+    public void testTransformGroovy_fastjson2Template() {
+        // 准备参数：前端新建脚本的模板（Fastjson2 的 JSONObject），脚本里检查拿到的行类型
+        String script = "package com;\n\n"
+                + "import com.alibaba.fastjson2.JSONObject;\n"
+                + "import cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjGroovyHandler;\n\n"
+                + "import java.util.List;\n\n"
+                + "public class DemoGroovyHandler implements AjGroovyHandler {\n\n"
+                + "    @Override\n"
+                + "    public List<JSONObject> transform(List<JSONObject> data) {\n\n"
+                + "        for (JSONObject row : data) { row.put(\"native\", row.getClass() == JSONObject.class); }\n"
+                + "        return data;\n"
+                + "    }\n"
+                + "}";
+        List<JSONObject> data = rows("[{\"a\":1}]");
+
+        // 调用
+        List<JSONObject> result = executor.transformGroovy(script, data);
+
+        // 断言：直接拿到 Fastjson2 的行，原样返回时仍是入参
+        assertSame(data, result);
+        assertTrue(result.get(0).getBooleanValue("native"));
+    }
+
+    @Test
+    public void testTransformGroovy_returnNull() {
+        // 调用，并断言：返回 null 时为 null（由调用方按空数据处理）
+        String handler = "import " + AjGroovyHandler.class.getName() + "\n";
+        assertNull(executor.transformGroovy(handler + "class N implements AjGroovyHandler { List transform(List d) { null } }",
+                rows("[{\"a\":1}]")));
     }
 
     @Test
@@ -384,7 +437,7 @@ public class AjScriptExecutorTest {
         // 同源：在本进程执行，可以使用 Java 类
         // 准备参数
         String script = "import cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjGroovyHandler\n"
-                + "import com.alibaba.fastjson.JSONObject\n"
+                + "import com.alibaba.fastjson2.JSONObject\n"
                 + "class H implements AjGroovyHandler {\n"
                 + "  List<JSONObject> transform(List<JSONObject> data) {\n"
                 + "    def row = new JSONObject(); row.put('n', data.size()); row.put('p', System.getProperty('java.version') != null)\n"
@@ -421,78 +474,16 @@ public class AjScriptExecutorTest {
     }
 
     @Test
-    public void testRewriteGroovy() {
-        // 准备参数
-        String handler = AjGroovyHandler.class.getName();
-        String old = AjScriptExecutor.OLD_GROOVY_HANDLER;
-        // 调用，并断言：逐类验证旧接口导入、别名、星号导入、全限定名的改写规则
-        // 单类导入：改成别名 IGroovyHandler
-        assertEquals("import " + handler + " as IGroovyHandler\nclass A implements IGroovyHandler {}",
-                AjScriptExecutor.rewriteGroovy("import " + old + "\nclass A implements IGroovyHandler {}"));
-        // 用户自己的别名保留
-        assertEquals("import " + handler + " as X;\nclass A implements X {}",
-                AjScriptExecutor.rewriteGroovy("import " + old + " as X;\nclass A implements X {}"));
-        // 星号导入
-        assertEquals("import " + handler + " as IGroovyHandler",
-                AjScriptExecutor.rewriteGroovy("import com.anjiplus.template.gaea.business.modules.datasettransform.service.*"));
-        // 全限定名
-        assertEquals("class A implements " + handler + " {}",
-                AjScriptExecutor.rewriteGroovy("class A implements " + old + " {}"));
-        // 只是前缀相同的其他类名不改
-        assertEquals("import " + old + "X", AjScriptExecutor.rewriteGroovy("import " + old + "X"));
-    }
-
-    /**
-     * 实现旧接口的处理器：每行写入 tag 字段
-     */
-    private static String oldHandlerClass(String header, String implementsName, String tag) {
-        return header + "\n"
-                + "import com.alibaba.fastjson.JSONObject\n"
-                + "class Tag" + tag + "Handler implements " + implementsName + " {\n"
+    public void testTransformGroovy_newInterface_compiledAndExecuted() {
+        // 准备参数：实现 AjGroovyHandler，每行写入 tag 字段
+        String script = "import " + AjGroovyHandler.class.getName() + "\n"
+                + "import com.alibaba.fastjson2.JSONObject\n"
+                + "class TagHandler implements AjGroovyHandler {\n"
                 + "  List<JSONObject> transform(List<JSONObject> data) {\n"
-                + "    data.each { it.put('tag', '" + tag + "') }\n"
+                + "    data.each { it.put('tag', 'ajhandler') }\n"
                 + "    return data\n"
                 + "  }\n"
                 + "}";
-    }
-
-    @Test
-    public void testTransformGroovy_oldInterfaceAlias_compiledAndExecuted() {
-        // import ...IGroovyHandler as MyHandler：保留用户的别名，按别名实现接口
-        // 准备参数
-        String script = oldHandlerClass("import " + AjScriptExecutor.OLD_GROOVY_HANDLER + " as MyHandler", "MyHandler", "alias");
-
-        // 调用
-        List<JSONObject> result = executor.transformGroovy(script, rows("[{\"a\":1}]"));
-
-        // 断言：按别名实现的处理器被编译并执行
-        assertEquals("alias", result.get(0).getString("tag"));
-    }
-
-    @Test
-    public void testTransformGroovy_oldPackageStarImport_compiledAndExecuted() {
-        // 准备参数
-        String script = oldHandlerClass("import com.anjiplus.template.gaea.business.modules.datasettransform.service.*",
-                "IGroovyHandler", "star");
-
-        // 调用，并断言：星号导入的处理器被编译并执行
-        assertEquals("star", executor.transformGroovy(script, rows("[{\"a\":1}]")).get(0).getString("tag"));
-    }
-
-    @Test
-    public void testTransformGroovy_oldFullyQualifiedName_compiledAndExecuted() {
-        // 不写 import，直接用旧接口的全限定名
-        // 准备参数
-        String script = oldHandlerClass("", AjScriptExecutor.OLD_GROOVY_HANDLER, "fqn");
-
-        // 调用，并断言：全限定名的处理器被编译并执行
-        assertEquals("fqn", executor.transformGroovy(script, rows("[{\"a\":1}]")).get(0).getString("tag"));
-    }
-
-    @Test
-    public void testTransformGroovy_newInterface_compiledAndExecuted() {
-        // 准备参数
-        String script = oldHandlerClass("import " + AjGroovyHandler.class.getName(), "AjGroovyHandler", "ajhandler");
 
         // 调用，并断言：新接口的处理器被编译并执行
         assertEquals("ajhandler", executor.transformGroovy(script, rows("[{\"a\":1}]")).get(0).getString("tag"));
@@ -571,7 +562,7 @@ public class AjScriptExecutorTest {
     public void testTransformParams_groovy() {
         // 准备参数：Groovy 处理器，入口同数据转换
         String script = "import cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjGroovyHandler\n"
-                + "import com.alibaba.fastjson.JSONObject\n"
+                + "import com.alibaba.fastjson2.JSONObject\n"
                 + "class P implements AjGroovyHandler {\n"
                 + "  List<JSONObject> transform(List<JSONObject> data) { data[0].put('status', data[0].getString('status') + 'G'); data }\n"
                 + "}";
@@ -584,7 +575,7 @@ public class AjScriptExecutorTest {
     public void testTransformParams_groovyPrimitiveArray() {
         // 准备参数：Groovy 返回基本类型数组 int[]，同 Object[] 作为简单值的数组
         String script = "import cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjGroovyHandler\n"
-                + "import com.alibaba.fastjson.JSONObject\n"
+                + "import com.alibaba.fastjson2.JSONObject\n"
                 + "class P implements AjGroovyHandler {\n"
                 + "  List<JSONObject> transform(List<JSONObject> data) {\n"
                 + "    data[0].put('ids', [1, 2] as int[]); data[0].put('names', ['a', 'b'] as String[]); data\n"

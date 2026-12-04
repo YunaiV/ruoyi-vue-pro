@@ -3,10 +3,9 @@ package cn.iocoder.yudao.module.report.framework.ajreport.core.excel;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.AjDataSetService;
-import com.alibaba.fastjson.JSON;
-import com.alibaba.fastjson.JSONArray;
-import com.alibaba.fastjson.JSONObject;
-import com.alibaba.fastjson.serializer.SerializerFeature;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSONObject;
 import org.apache.poi.ss.usermodel.BorderStyle;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
@@ -67,7 +66,7 @@ public class AjExcelSheetExpanderTest {
     }
 
     private static List<JSONObject> sheets(String... cells) {
-        String json = "[{\"name\":\"Sheet1\",\"index\":\"1\",\"data\":[[1]],\"config\":{\"merge\":{\"9_9\":{\"r\":9,\"c\":9,\"rs\":1,\"cs\":1}}},"
+        String json = "[{\"name\":\"Sheet1\",\"index\":\"1\",\"config\":{\"merge\":{\"9_9\":{\"r\":9,\"c\":9,\"rs\":1,\"cs\":1}}},"
                 + "\"celldata\":[" + String.join(",", cells) + "]}]";
         return new ArrayList<>(JSON.parseArray(json).toJavaList(JSONObject.class));
     }
@@ -121,9 +120,8 @@ public class AjExcelSheetExpanderTest {
         // 调用
         expander(null).expand(sheets);
 
-        // 断言：输出有值和有样式的单元格，二维 data 被丢弃，config.merge 被清空，不取数
+        // 断言：输出有值和有样式的单元格，config.merge 被清空，不取数
         JSONObject sheet = sheets.get(0);
-        assertFalse(sheet.containsKey("data"), "二维 data 被丢弃");
         Map<String, JSONObject> cells = cells(sheet);
         assertEquals(new ArrayList<>(Arrays.asList("0,0", "1,0", "2,0")), new ArrayList<>(cells.keySet()));
         assertEquals("标题", text(cells, 0, 0));
@@ -158,6 +156,7 @@ public class AjExcelSheetExpanderTest {
      * 空白单元格、合并单元格的边界，对照 AJ-Report V1.7.1 编译产物的实际输出：
      * 夹具 preview-blank-cells.json 含带样式无值、v 为空串、空白、NBSP、只有 m、v 为 null、有值与无值的合并锚点及其被覆盖格、
      * 未配置的坐标、动态单元格的空白 / NBSP / null 字段值；第二个工作表的 config 没有 merge。
+     * 夹具按现行内部模型只带 celldata（快照读出的内部模型没有二维 data），源 jar 的输出同样不带 data。
      * 期望值 preview-blank-cells-source-expanded.json 由源 jar（aj-report-1.7.1.RELEASE.jar）里的
      * ReportExcelServiceImpl.analysisReportData 展开同一夹具、同一数据得到。
      * 与源的唯一差异（类注释差异 3）：无值但有样式的单元格、无值的合并起始格不再丢弃，按静态单元格输出；
@@ -177,7 +176,7 @@ public class AjExcelSheetExpanderTest {
         // 断言：无值但有样式、无值的合并起始格按静态输出（源丢弃），位置随本列扩展下移，样式原样保留；
         // (6,1) 所在的第 1 列被第 5 行的动态单元格扩展了 2 行，下移到 (8,1)；被覆盖的格子仍不输出
         JSONArray expected = JSON.parseArray(resource("preview-blank-cells-source-expanded.json"));
-        JSONArray actual = JSON.parseArray(JSON.toJSONString(sheets, SerializerFeature.DisableCircularReferenceDetect));
+        JSONArray actual = JSON.parseArray(JSON.toJSONString(sheets));
         // 这些位置在源 jar 的输出里都没有单元格（动态单元格空值替换出的空串不在其中）
         List<String> keptPositions = Arrays.asList("1,0", "1,1", "2,0", "8,1"); // (1,3) 是 NBSP，源已输出
         JSONArray sheet0Cells = actual.getJSONObject(0).getJSONArray("celldata");
@@ -753,7 +752,7 @@ public class AjExcelSheetExpanderTest {
         expander(null).expand(sheets);
 
         // 断言：序列化结果没有 $ref，重新解析后合并信息正确
-        String json = JSON.toJSONString(sheets, SerializerFeature.DisableCircularReferenceDetect);
+        String json = JSON.toJSONString(sheets);
         assertFalse(json.contains("$ref"), json);
         JSONArray reparsed = JSON.parseArray(json);
         assertEquals(2, reparsed.getJSONObject(0).getJSONObject("config").getJSONObject("merge").getJSONObject("1_0").getIntValue("rs"));
@@ -1164,8 +1163,8 @@ public class AjExcelSheetExpanderTest {
         // 断言：5 个不合并的动态列 × 50 行延迟生成；纵向合并、第二个数据集的 2 列 × 3 行也延迟（各 3 行），合并的不延迟
         assertEquals(5 * 50 + 2 * 3, deferredCells);
         // 断言：原位展开后的工作表（celldata 顺序、合并、行数）与不延迟时完全相同
-        assertEquals(JSON.toJSONString(eager, SerializerFeature.DisableCircularReferenceDetect),
-                JSON.toJSONString(deferred, SerializerFeature.DisableCircularReferenceDetect));
+        assertEquals(JSON.toJSONString(eager),
+                JSON.toJSONString(deferred));
         assertEquals(0, AjExcelSheetExpander.countDeferredCells(deferred));
     }
 

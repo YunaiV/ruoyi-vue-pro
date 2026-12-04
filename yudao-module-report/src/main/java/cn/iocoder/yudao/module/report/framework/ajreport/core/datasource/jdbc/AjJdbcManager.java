@@ -18,7 +18,7 @@ import com.alibaba.druid.pool.DataSourceDisableException;
 import com.alibaba.druid.pool.DruidDataSource;
 import com.alibaba.druid.pool.GetConnectionTimeoutException;
 import com.alibaba.druid.wall.WallFilter;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.baomidou.mybatisplus.extension.plugins.pagination.dialects.IDialect;
 import com.baomidou.mybatisplus.extension.plugins.pagination.dialects.Oracle12cDialect;
 import com.baomidou.mybatisplus.extension.plugins.pagination.dialects.PostgreDialect;
@@ -870,7 +870,7 @@ public class AjJdbcManager implements AjDataSourceExecutor {
             if (maxRows > 0 && list.size() >= maxRows) {
                 throw exception(AJ_DATA_SOURCE_ROWS_EXCEED, maxRows);
             }
-            JSONObject row = new JSONObject(true);
+            JSONObject row = new JSONObject();
             for (int i = 1; i <= columnCount; i++) {
                 String label = columns.get(i - 1);
                 row.put(label, dealResult(readValue(rs, i, label, valueKinds, valueIndexes)));

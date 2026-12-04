@@ -48,8 +48,8 @@ import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import com.alibaba.druid.pool.DruidDataSource;
 import com.alibaba.druid.wall.spi.SQLServerWallProvider;
-import com.alibaba.fastjson.JSON;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONObject;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import javax.annotation.Resource;
@@ -1123,10 +1123,25 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         assertNull(dataSetService.getDataSetByCode(null));
     }
 
+    @Test
+    public void testGetDataSetByCode_lenientSampleResult() {
+        // mock 数据：示例结果是键不带引号、单引号的宽松 JSON（AJ-Report 导入、此前保存的写法），按原文保存
+        AjDataSetSaveReqVO reqVO = sqlReq("lenient1", "select 1");
+        reqVO.setSampleResult("[{a:1,b:'x'}]");
+        dataSetService.createDataSet(reqVO);
+
+        // 调用
+        AjDataSetCodeRespVO respVO = dataSetService.getDataSetByCode("lenient1");
+
+        // 断言：同迁移前 fastjson 1.x API 的宽松解析，示例字段照常取得
+        assertEquals(new java.util.HashSet<>(Arrays.asList("a", "b")), respVO.getSampleFields());
+    }
+
     // ========== 脚本授权 ==========
 
     private static final String JS_SCRIPT = "function dataTransform(data){return data}";
-    private static final String GROOVY_SCRIPT = "class A implements IGroovyHandler { List transform(List d){d} }";
+    private static final String GROOVY_SCRIPT = "class A implements cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjGroovyHandler"
+            + " { List transform(List d){d} }";
     private static final String RULE = "function verification(v){return true}";
     private static final String RULE_2 = "function verification(v){return 'id'}";
 
@@ -1574,7 +1589,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         create(scriptReq("run1"));
         // mock 方法：取数的人没有脚本权限，数据源、脚本执行器放行
         grantScriptPermission(false); // 取数的人没有脚本权限
-        com.alibaba.fastjson.JSONObject row = new com.alibaba.fastjson.JSONObject();
+        JSONObject row = new JSONObject();
         row.put("a", 1);
         prepareSqlSource(Arrays.asList(row));
         when(scriptExecutor.validateParam(anyString(), any())).thenReturn(true);
@@ -2271,7 +2286,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
      * 关系型数据源的连接配置 JSON
      */
     static String jdbcConfig(String jdbcUrl) {
-        JSONObject config = new JSONObject(true);
+        JSONObject config = new JSONObject();
         config.put("driverName", "x.Driver");
         config.put("jdbcUrl", jdbcUrl);
         config.put("username", "u");
@@ -2298,7 +2313,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
             }
             List<JSONObject> rows = new ArrayList<>();
             while (rs.next()) {
-                JSONObject row = new JSONObject(true);
+                JSONObject row = new JSONObject();
                 for (int i = 1; i <= metaData.getColumnCount(); i++) {
                     row.put(metaData.getColumnLabel(i), rs.getObject(i));
                 }
@@ -2829,7 +2844,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         when(dataSourceService.getRequiredDataSourceByCode("ds2")).thenReturn(mongo);
         List<JSONObject> rows = new ArrayList<>();
         for (int i = 0; i < 2; i++) {
-            JSONObject row = new JSONObject(true);
+            JSONObject row = new JSONObject();
             row.put("name", "n" + i);
             rows.add(row);
         }
@@ -2963,10 +2978,23 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         List<JSONObject> data = AjDataSetServiceImpl.transformDict(
                 "{\"s\":\"{\\\"A\\\":\\\"正常\\\"}\",\"gone\":\"x\"}", new ArrayList<>(Collections.singletonList(row)));
         assertEquals("正常", data.get(0).getString("s"));
+        // 同迁移前 fastjson 1.x API：整体、映射的 JSON 文本都可以是键不带引号、单引号的宽松写法
+        row = JSON.parseObject("{\"s\":\"active\",\"t\":\"on\"}");
+        data = AjDataSetServiceImpl.transformDict("{s:\"{active:'启用'}\",t:{on:'开'}}",
+                new ArrayList<>(Collections.singletonList(row)));
+        assertEquals("启用", data.get(0).getString("s"));
+        assertEquals("开", data.get(0).getString("t"));
+        // 同 fastjson 1.x API 的 getJSONObject：映射是空串、不分大小写的 "null" 文本时视为没有映射，值不变
+        row = JSON.parseObject("{\"s\":\"A\",\"t\":\"B\",\"u\":\"C\",\"v\":\"D\"}");
+        data = AjDataSetServiceImpl.transformDict("{\"s\":\"NULL\",\"t\":\"null\",\"u\":\"Null\",\"v\":\"\"}",
+                new ArrayList<>(Collections.singletonList(row)));
+        assertEquals("{\"s\":\"A\",\"t\":\"B\",\"u\":\"C\",\"v\":\"D\"}", JSON.toJSONString(data.get(0)));
 
         // 调用，并断言异常
         // 数据里出现的字段，映射不是对象：执行时报配置错误
         assertServiceExceptionCode(() -> AjDataSetServiceImpl.transformDict("{\"s\":\"x\"}",
+                new ArrayList<>(Collections.singletonList(JSON.parseObject("{\"s\":\"A\"}")))), AJ_DATA_SET_DICT_INVALID);
+        assertServiceExceptionCode(() -> AjDataSetServiceImpl.transformDict("{\"s\":\"{active:\"}",
                 new ArrayList<>(Collections.singletonList(JSON.parseObject("{\"s\":\"A\"}")))), AJ_DATA_SET_DICT_INVALID);
         // 整体不是 JSON 对象：即使没有数据也报错
         assertServiceExceptionCode(() -> AjDataSetServiceImpl.transformDict("not json", new ArrayList<>()), AJ_DATA_SET_DICT_INVALID);
@@ -3056,7 +3084,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
     // ========== HTTP 数据集 ==========
 
     private static String httpConfig(String url, String method, String header, String body) {
-        JSONObject config = new JSONObject(true);
+        JSONObject config = new JSONObject();
         config.put("apiUrl", url);
         config.put("method", method);
         config.put("header", header);
@@ -3646,6 +3674,21 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
                 PermissionConstants.AJ_DATA_SET_CREATE, PermissionConstants.AJ_DATA_SET_UPDATE));
     }
 
+    @Test
+    public void testGetDataSetByCodePermission() throws Exception {
+        // 调用，并断言：数据集查询、大屏设计、数据报表设计、打印模板设计任一即可（返回的是最少披露的字段）
+        assertTrue(hasControllerPermission("getDataSetByCode", String.class, PermissionConstants.AJ_DATA_SET_QUERY));
+        assertTrue(hasControllerPermission("getDataSetByCode", String.class, PermissionConstants.AJ_DASHBOARD_DESIGN));
+        assertTrue(hasControllerPermission("getDataSetByCode", String.class, PermissionConstants.AJ_DOCUMENT_DESIGN));
+        assertTrue(hasControllerPermission("getDataSetByCode", String.class, "report:aj:print:design"));
+        // 调用，并断言：迁移前按格式拆分的设计权限已并入数据报表设计，不再单独认；只有查看权限的不行
+        for (String legacy : Arrays.asList("report:aj:excel:design", "report:aj:word:design", "report:aj:pdf:design")) {
+            assertFalse(hasControllerPermission("getDataSetByCode", String.class, legacy), legacy);
+        }
+        assertFalse(hasControllerPermission("getDataSetByCode", String.class, PermissionConstants.AJ_DOCUMENT_QUERY));
+        assertFalse(hasControllerPermission("getDataSetByCode", String.class));
+    }
+
     /**
      * 按 Spring Security 的方式求值 {@link AjDataSetController} 接口上 @PreAuthorize 的表达式：@ss 只授予指定权限
      */
@@ -3655,6 +3698,8 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         when(securityFrameworkService.hasPermission(anyString())).thenAnswer(invocation ->
                 granted.contains(invocation.<String>getArgument(0)));
         when(securityFrameworkService.hasAnyPermissions(anyString(), anyString())).thenAnswer(invocation ->
+                Arrays.stream(invocation.getArguments()).anyMatch(granted::contains));
+        when(securityFrameworkService.hasAnyPermissions(anyString(), anyString(), anyString(), anyString())).thenAnswer(invocation ->
                 Arrays.stream(invocation.getArguments()).anyMatch(granted::contains));
         String expression = AjDataSetController.class.getMethod(methodName, parameterType)
                 .getAnnotation(PreAuthorize.class).value();
@@ -3777,7 +3822,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
 
     private static final AjScriptExecutor REAL_SCRIPT_EXECUTOR = new AjScriptExecutor();
 
-    private static final String OLD_GROOVY_HANDLER = "com.anjiplus.template.gaea.business.modules.datasettransform.service.IGroovyHandler";
+    private static final String GROOVY_HANDLER = "cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjGroovyHandler";
 
     /**
      * JS 校验：示例项转大写后替换参数值；值为 bad 时校验不通过
@@ -3788,11 +3833,12 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
             + " var r = data.get(i); r.put('total', r.get('price') * r.get('qty')); } return data; }";
     private static final String DICT_STATUS = "{\"status\":{\"1\":\"启用\",\"0\":\"停用\"}}";
     /**
-     * Groovy：旧接口别名导入；label 依赖 JS 算出的 total 和字典翻译后的 status，验证执行顺序
+     * Groovy：新接口、Fastjson2 的 JSONObject；
+     * label 依赖 JS 算出的 total 和字典翻译后的 status，验证执行顺序
      */
-    private static final String GROOVY_LABEL = "import com.alibaba.fastjson.JSONObject\n"
-            + "import " + OLD_GROOVY_HANDLER + " as LegacyHandler\n"
-            + "class LabelHandler implements LegacyHandler {\n"
+    private static final String GROOVY_LABEL = "import com.alibaba.fastjson2.JSONObject\n"
+            + "import " + GROOVY_HANDLER + "\n"
+            + "class LabelHandler implements AjGroovyHandler {\n"
             + "  List<JSONObject> transform(List<JSONObject> data) {\n"
             + "    for (JSONObject r : data) { r.put('label', r.getString('status') + '-' + r.getIntValue('total')) }\n"
             + "    return data\n  }\n}";
@@ -3800,7 +3846,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
     /**
      * Groovy：新接口，显式返回 null
      */
-    private static final String GROOVY_RETURN_NULL = "import com.alibaba.fastjson.JSONObject\n"
+    private static final String GROOVY_RETURN_NULL = "import com.alibaba.fastjson2.JSONObject\n"
             + "import cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjGroovyHandler\n"
             + "class NullHandler implements AjGroovyHandler {\n"
             + "  List<JSONObject> transform(List<JSONObject> data) {\n"
@@ -3892,7 +3938,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         useRealScriptChain();
         // mock 数据：Groovy 脚本有语法错误的数据集 chain4
         AjDataSetSaveReqVO reqVO = scriptChainReq("chain4");
-        reqVO.getTransforms().set(2, transform("javaBean", "class Broken implements " + OLD_GROOVY_HANDLER + " {"));
+        reqVO.getTransforms().set(2, transform("javaBean", "class Broken implements " + GROOVY_HANDLER + " {"));
         create(reqVO);
         // 准备参数：调用方的上下文 kw=x
         Map<String, Object> context = new HashMap<>();
@@ -3981,7 +4027,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
     class ProTest extends BaseDbUnitTest {
 
         private static final String GROOVY_APPEND_B = "import cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjGroovyHandler\n"
-                + "import com.alibaba.fastjson.JSONObject\n"
+                + "import com.alibaba.fastjson2.JSONObject\n"
                 + "class P implements AjGroovyHandler {\n"
                 + "  List<JSONObject> transform(List<JSONObject> data) { data[0].put('status', data[0].getString('status') + 'B'); data }\n"
                 + "}";
@@ -4039,7 +4085,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
                 BoundSql boundSql = invocation.getArgument(2);
                 executedSql.add(boundSql.getSql());
                 executedArgs.add(AjSqlTemplate.getArgs(boundSql));
-                JSONObject row = new JSONObject(true);
+                JSONObject row = new JSONObject();
                 if (boundSql.getSql().startsWith("select count(1)") || boundSql.getSql().contains("select count_big(1) as count from (")) {
                     row.put("count", 12);
                 } else {
@@ -4351,7 +4397,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
         @Test
         public void testLoginParams_notSentToElasticsearchSql() {
             // mock 数据：Elasticsearch SQL 数据源，请求头、查询都引用与登录用户变量同名的参数；当前是登录的管理后台用户
-            JSONObject config = new JSONObject(true);
+            JSONObject config = new JSONObject();
             config.put("apiUrl", "http://es.example.com:9200/_sql");
             config.put("method", "POST");
             config.put("header", "{\"X-User\":\"${loginUsername}\"}");
@@ -5197,7 +5243,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
                 BoundSql boundSql = invocation.getArgument(2);
                 executedSql.add(boundSql.getSql());
                 executedArgs.add(AjSqlTemplate.getArgs(boundSql));
-                JSONObject row = new JSONObject(true);
+                JSONObject row = new JSONObject();
                 if (AjJdbcManager.SQL_SERVER_CASE_INSENSITIVE_SQL.equals(boundSql.getSql())) {
                     row.put("style", style);
                 } else if (boundSql.getSql().contains("select count_big(1) as count from (")) {
@@ -5216,7 +5262,7 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
                     .setConfig("{\"connectUrl\":\" mongodb://h:27017 \",\"database\":\"report\",\"username\":\"\",\"password\":\"\"}");
             source.setId(2L);
             when(dataSourceService.getRequiredDataSourceByCode("ds2")).thenReturn(source);
-            JSONObject row = new JSONObject(true);
+            JSONObject row = new JSONObject();
             row.put("name", "a");
             when(mongoExecutor.query(any(AjMongoConnectionConfig.class), anyString(), any(), any()))
                     .thenReturn(new PageResult<>(new ArrayList<>(Collections.singletonList(row)), 7L));

@@ -32,6 +32,10 @@ public interface AjShareMapper extends BaseMapperX<AjShareDO> {
         return selectOne(AjShareDO::getCode, code);
     }
 
+    default int deleteByReportCode(String reportCode) {
+        return delete(AjShareDO::getReportCode, reportCode);
+    }
+
     /**
      * 统计分享编码的使用次数，包含已删除的分享、所有租户的分享：分享编码全局唯一、不复用，创建时查重用
      */

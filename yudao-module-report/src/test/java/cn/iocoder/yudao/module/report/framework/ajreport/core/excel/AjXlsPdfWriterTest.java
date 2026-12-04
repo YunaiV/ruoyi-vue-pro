@@ -1,8 +1,8 @@
 package cn.iocoder.yudao.module.report.framework.ajreport.core.excel;
 
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
-import com.alibaba.fastjson.JSON;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONObject;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;

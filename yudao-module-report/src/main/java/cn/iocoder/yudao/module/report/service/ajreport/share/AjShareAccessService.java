@@ -1,12 +1,12 @@
 package cn.iocoder.yudao.module.report.service.ajreport.share;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.AjDashboardChartReqVO;
-import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.AjDashboardObjectVO;
+import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.AjDashboardDesignRespVO;
+import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.AjDashboardGetDataReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access.AjShareInfoRespVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access.AjShareVerifyReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access.AjShareVerifyRespVO;
-import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.share.AjShareDO;
+import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.report.AjReportDO;
 
 import java.util.List;
 import java.util.Map;
@@ -42,16 +42,29 @@ public interface AjShareAccessService {
     AjShareVerifyRespVO verify(AjShareVerifyReqVO reqVO);
 
     /**
-     * 校验访问令牌，并重新查库校验分享和报表，供匿名访问接口调用（含 Excel 的匿名接口）
+     * 校验访问令牌，并重新查库校验分享和报表，供匿名访问接口调用
      *
      * 校验项：令牌签名与有效期；分享存在（未逻辑删除）、未过期、种子摘要一致；报表存在、启用、编号与令牌一致、类型与期望一致。
      * 任何一项不满足，统一抛「链接已失效」，不区分原因
      *
+     * 下游读取内容、取数都按返回的这一行的编号进行，不再按编码查：令牌校验通过之后报表被删除、
+     * 同编码重建，已经开始的请求也读不到新报表
+     *
      * @param accessToken        访问令牌（请求头 Aj-Share-Token）
-     * @param expectedReportType 期望的报表类型，见 AjReportTypeEnum：screen 或 excel
-     * @return 分享记录；调用方据此取 reportCode，不得使用请求里的 reportCode
+     * @param expectedReportType 期望的报表类型，见 AjReportTypeEnum
+     * @return 报表的元数据（不含设计内容）
      */
-    AjShareDO validateAccess(String accessToken, String expectedReportType);
+    AjReportDO validateAccess(String accessToken, String expectedReportType);
+
+    /**
+     * 校验访问令牌对应一个有效的数据报表（Excel、Word、PDF）分享，校验项同 {@link #validateAccess(String, String)}
+     *
+     * 数据报表的匿名接口不区分 Excel、Word、PDF：下游按返回的这一行的编号和类型取内容、分派处理
+     *
+     * @param accessToken 访问令牌
+     * @return 报表的元数据（不含设计内容）
+     */
+    AjReportDO validateDocumentAccess(String accessToken);
 
     /**
      * 匿名访问大屏：形状同管理端的大屏详情
@@ -59,7 +72,7 @@ public interface AjShareAccessService {
      * @param accessToken 访问令牌
      * @return 大屏详情
      */
-    AjDashboardObjectVO getDashboard(String accessToken);
+    AjDashboardDesignRespVO getDashboard(String accessToken);
 
     /**
      * 匿名访问大屏取数：数据集编码必须在该报表已保存组件引用的数据集里，否则拒绝
@@ -68,7 +81,7 @@ public interface AjShareAccessService {
      * @param reqVO       取数请求
      * @return 数据行：列名 -> 值
      */
-    List<Map<String, Object>> getDashboardData(String accessToken, AjDashboardChartReqVO reqVO);
+    List<Map<String, Object>> getDashboardData(String accessToken, AjDashboardGetDataReqVO reqVO);
 
     /**
      * 匿名访问大屏表格组件分页取数（上游跟进 UP-F23）：令牌、数据集范围的校验同 {@link #getDashboardData}
@@ -77,7 +90,7 @@ public interface AjShareAccessService {
      * @param reqVO       取数请求，contextData 带 pageNo、pageSize
      * @return 当页数据行和总数
      */
-    PageResult<Map<String, Object>> getDashboardDataPage(String accessToken, AjDashboardChartReqVO reqVO);
+    PageResult<Map<String, Object>> getDashboardDataPage(String accessToken, AjDashboardGetDataReqVO reqVO);
 
     // ========== 多租户 ==========
 

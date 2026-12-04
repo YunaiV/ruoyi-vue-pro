@@ -2,9 +2,10 @@ package cn.iocoder.yudao.module.report.framework.ajreport.core.excel;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.AjDataSetService;
-import com.alibaba.fastjson.JSON;
-import com.alibaba.fastjson.JSONArray;
-import com.alibaba.fastjson.JSONObject;
+import cn.hutool.core.util.StrUtil;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSONObject;
 import org.apache.poi.xddf.usermodel.chart.*;
 import org.apache.poi.xssf.usermodel.XSSFChart;
 import org.apache.poi.xssf.usermodel.XSSFClientAnchor;
@@ -16,12 +17,14 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.openxmlformats.schemas.drawingml.x2006.chart.CTAxDataSource;
+import org.openxmlformats.schemas.drawingml.x2006.chart.CTLineSer;
 import org.openxmlformats.schemas.drawingml.x2006.chart.CTNumData;
 import org.openxmlformats.schemas.drawingml.x2006.chart.CTNumDataSource;
 import org.openxmlformats.schemas.drawingml.x2006.chart.CTNumVal;
 import org.openxmlformats.schemas.drawingml.x2006.chart.CTSerTx;
 import org.openxmlformats.schemas.drawingml.x2006.chart.CTStrData;
 import org.openxmlformats.schemas.drawingml.x2006.chart.CTStrVal;
+import org.openxmlformats.schemas.drawingml.x2006.chart.STLegendPos;
 import org.apache.xmlbeans.XmlObject;
 
 import java.io.ByteArrayInputStream;
@@ -965,6 +968,296 @@ public class AjExcelChartUtilTest {
                 assertEquals(Arrays.asList(42d), values(one.getSeries(0)));
             }
         }
+    }
+
+    /**
+     * 显式系列（浏览器导入的跨工作表图表，chartOptions.seriesRefs）：展开按公式引用改写、预览重取 chartData、导出 xlsx 写跨表引用
+     */
+    @Nested
+    class SeriesRefsTest {
+
+        /**
+         * 浏览器导入时持久化的显式系列（前端 xlsxNative.ts 的 toSeriesRefs，harness/xlsx-native-check.mjs 断言同一写法）：
+         * 分类、数值即使是一格也写成区域（$A$2:$A$2），系列名是一格（$B$1）
+         */
+        private static final String BROWSER_REFS = "{\"categoryRef\":\"'销售数据'!$A$2:$A$2\",\"series\":["
+                + "{\"nameRef\":\"'销售数据'!$B$1\",\"valueRef\":\"'销售数据'!$B$2:$B$2\"},"
+                + "{\"name\":\"预算\",\"valueRef\":\"'趋势'!$B$2:$B$4\"}]}";
+
+        private List<JSONObject> workbook(String type) {
+            return workbook(type, BROWSER_REFS);
+        }
+
+        /**
+         * 工作表 0「趋势」放图表，B2:B4 是静态的「预算」；工作表 1「销售数据」A2、B2 是占位符，展开成 3 行。
+         * 图表两个系列：「分数」引用销售数据的 B 列（系列名引用 B1），「预算」是字面名、引用趋势的 B2:B4；分类取销售数据的 A 列
+         */
+        private List<JSONObject> workbook(String type, String refs) {
+            String chart = "{\"chart_id\":\"x\",\"width\":400,\"height\":250,\"left\":300,\"top\":0,\"chartOptions\":{"
+                    + "\"chart_id\":\"x\",\"chartAllType\":\"" + type + "\",\"rangeArray\":[],\"rangeTxt\":\"\","
+                    + "\"seriesRefs\":" + refs + ","
+                    + "\"chartData\":[],\"rangeRowCheck\":{\"exits\":true,\"range\":[0,0]},\"rangeColCheck\":{\"exits\":true,\"range\":[0,0]},"
+                    + "\"defaultOption\":{\"title\":{\"show\":true,\"text\":\"跨表\"},\"legend\":{\"show\":false}}}}";
+            String json = "[{\"name\":\"趋势\",\"config\":{},\"celldata\":["
+                    + "{\"r\":0,\"c\":1,\"v\":{\"v\":\"预算\",\"m\":\"预算\"}},"
+                    + "{\"r\":1,\"c\":1,\"v\":{\"v\":15,\"m\":\"15\"}},{\"r\":2,\"c\":1,\"v\":{\"v\":18,\"m\":\"18\"}},"
+                    + "{\"r\":3,\"c\":1,\"v\":{\"v\":32,\"m\":\"32\"}}],\"chart\":[" + chart + "]},"
+                    + "{\"name\":\"销售数据\",\"config\":{},\"celldata\":["
+                    + "{\"r\":0,\"c\":0,\"v\":{\"v\":\"姓名\",\"m\":\"姓名\"}},{\"r\":0,\"c\":1,\"v\":{\"v\":\"分数\",\"m\":\"分数\"}},"
+                    + "{\"r\":1,\"c\":0,\"v\":{\"v\":\"#{s.name}\",\"m\":\"#{s.name}\"}}," + SCORE_NUMBER + "]}]";
+            return expand(new ArrayList<>(JSON.parseArray(json).toJavaList(JSONObject.class)));
+        }
+
+        /**
+         * 不展开的两表：「趋势」放图表；「数据」A2:A5 为 m1..m4，B2、B4、B5 为 1、3、4（B3 空），工作表声明 10 行。
+         * 图表的分类、数值引用到第 70 行（末尾超出声明的行数、全空），一个系列没有系列名，图例在右上
+         */
+        private List<JSONObject> blankTailWorkbook() {
+            String chart = "{\"chart_id\":\"t\",\"width\":400,\"height\":250,\"left\":300,\"top\":0,\"chartOptions\":{"
+                    + "\"chart_id\":\"t\",\"chartAllType\":\"echarts|line|default\",\"rangeArray\":[],\"rangeTxt\":\"\","
+                    + "\"seriesRefs\":{\"categoryRef\":\"'数据'!$A$2:$A$70\",\"series\":[{\"valueRef\":\"'数据'!$B$2:$B$70\"}]},"
+                    + "\"chartData\":[],\"rangeRowCheck\":{\"exits\":true,\"range\":[0,0]},\"rangeColCheck\":{\"exits\":true,\"range\":[0,0]},"
+                    + "\"defaultOption\":{\"title\":{\"show\":false},"
+                    + "\"legend\":{\"show\":true,\"position\":{\"value\":\"right-top\",\"direction\":\"vertical\"}}}}}";
+            StringBuilder cells = new StringBuilder();
+            int[] values = {1, 0, 3, 4};
+            for (int i = 0; i < values.length; i++) {
+                cells.append(cells.length() > 0 ? "," : "").append("{\"r\":").append(i + 1)
+                        .append(",\"c\":0,\"v\":{\"v\":\"m").append(i + 1).append("\",\"m\":\"m").append(i + 1).append("\"}}");
+                if (values[i] != 0) {
+                    cells.append(",{\"r\":").append(i + 1).append(",\"c\":1,\"v\":{\"v\":").append(values[i])
+                            .append(",\"m\":\"").append(values[i]).append("\"}}");
+                }
+            }
+            String json = "[{\"name\":\"趋势\",\"config\":{},\"celldata\":[],\"chart\":[" + chart + "]},"
+                    + "{\"name\":\"数据\",\"row\":10,\"config\":{},\"celldata\":[" + cells + "]}]";
+            return new ArrayList<>(JSON.parseArray(json).toJavaList(JSONObject.class));
+        }
+
+        /**
+         * chartData 的各行（第 0 行之后）：每格取 v 的文字（数值不区分 Integer、Long），没有为 null
+         */
+        private List<List<Object>> points(JSONArray chartData) {
+            List<List<Object>> result = new ArrayList<>();
+            for (int i = 1; i < chartData.size(); i++) {
+                List<Object> line = new ArrayList<>();
+                for (Object cell : chartData.getJSONArray(i)) {
+                    line.add(cell == null ? null : StrUtil.toStringOrNull(((JSONObject) cell).get("v")));
+                }
+                result.add(line);
+            }
+            return result;
+        }
+
+        private JSONObject refs(List<JSONObject> sheets) {
+            return options(sheets, 0).getJSONObject("seriesRefs");
+        }
+
+        @Test
+        public void testExpand_refsShiftedLikeFormulas() {
+            List<JSONObject> sheets = workbook("echarts|line|smooth");
+
+            // 断言：销售数据的分类、数值随展开延伸到 3 行（工作表名是否加引号按 POI 的公式写法）；没有扩展的系列名、趋势的引用不变
+            JSONObject refs = refs(sheets);
+            assertEquals("销售数据!$A$2:$A$4", refs.getString("categoryRef").replace("'", ""));
+            JSONArray series = refs.getJSONArray("series");
+            assertEquals("'销售数据'!$B$1", series.getJSONObject(0).getString("nameRef"));
+            assertEquals("销售数据!$B$2:$B$4", series.getJSONObject(0).getString("valueRef").replace("'", ""));
+            assertEquals("'趋势'!$B$2:$B$4", series.getJSONObject(1).getString("valueRef"));
+            // 断言：数据区域不变（仍为空），图表位置不变
+            assertTrue(options(sheets, 0).getJSONArray("rangeArray").isEmpty());
+            assertEquals(0, sheets.get(0).getJSONArray("chart").getJSONObject(0).getIntValue("top"));
+        }
+
+        @Test
+        public void testPreview_chartDataFromRefs() {
+            List<JSONObject> sheets = workbook("echarts|line|smooth");
+            AjExcelChartUtil.refreshCharts(sheets);
+
+            // 断言：第 0 行系列名（引用的「分数」、字面的「预算」），之后每行 [分类, 分数, 预算]
+            JSONObject options = options(sheets, 0);
+            JSONArray chartData = options.getJSONArray("chartData");
+            assertEquals(4, chartData.size());
+            assertNull(chartData.getJSONArray(0).get(0));
+            assertEquals("分数", chartData.getJSONArray(0).getJSONObject(1).getString("v"));
+            assertEquals("预算", chartData.getJSONArray(0).getJSONObject(2).getString("v"));
+            assertEquals("n3", chartData.getJSONArray(3).getJSONObject(0).getString("v"));
+            assertEquals(30, chartData.getJSONArray(3).getJSONObject(1).getIntValue("v"));
+            assertEquals(32, chartData.getJSONArray(3).getJSONObject(2).getIntValue("v"));
+            // 断言：标题行列固定、不转置，区域划分为 normal，内容是 2 列
+            assertEquals(JSON.parseObject("{\"exits\":true,\"range\":[0,0]}"), options.getJSONObject("rangeRowCheck"));
+            assertEquals(JSON.parseObject("{\"exits\":true,\"range\":[0,0]}"), options.getJSONObject("rangeColCheck"));
+            assertFalse(options.getBooleanValue("rangeConfigCheck"));
+            JSONObject split = options.getJSONObject("rangeSplitArray");
+            assertEquals("normal", split.getString("type"));
+            assertEquals(Arrays.asList(1, 2), split.getJSONObject("content").getJSONArray("column").toJavaList(Integer.class));
+        }
+
+        @Test
+        public void testExpand_singleCellRefs() {
+            // 准备：分类、数值写成单格（旧的写法、手写的引用），系列名引用一格展开的占位符
+            List<JSONObject> sheets = workbook("echarts|line|default", "{\"categoryRef\":\"'销售数据'!$A$2\",\"series\":["
+                    + "{\"nameRef\":\"'销售数据'!$B$1\",\"valueRef\":\"'销售数据'!$B$2\"},"
+                    + "{\"nameRef\":\"'销售数据'!$A$2\",\"valueRef\":\"'趋势'!$B$2:$B$4\"}]}");
+
+            // 断言：分类、数值按区域延伸到展开后的 3 行；系列名仍是一格（展开出的第一行）
+            JSONObject refs = refs(sheets);
+            assertEquals("销售数据!$A$2:$A$4", refs.getString("categoryRef").replace("'", ""));
+            JSONArray series = refs.getJSONArray("series");
+            assertEquals("'销售数据'!$B$1", series.getJSONObject(0).getString("nameRef"));
+            assertEquals("销售数据!$B$2:$B$4", series.getJSONObject(0).getString("valueRef").replace("'", ""));
+            assertEquals("'销售数据'!$A$2", series.getJSONObject(1).getString("nameRef"));
+            // 断言：预览三个点，第二个系列名取展开的第一行
+            AjExcelChartUtil.refreshCharts(sheets);
+            JSONArray chartData = options(sheets, 0).getJSONArray("chartData");
+            assertEquals(Arrays.asList(Arrays.asList("n1", "10", "15"), Arrays.asList("n2", "20", "18"), Arrays.asList("n3", "30", "32")),
+                    points(chartData));
+            assertEquals("n1", chartData.getJSONArray(0).getJSONObject(2).getString("v"));
+        }
+
+        @Test
+        public void testPreview_invalidRefsClearStaleData() {
+            for (boolean delete : new boolean[]{false, true}) {
+                // 准备：先按有效的引用生成 chartData（旧缓存）
+                List<JSONObject> sheets = workbook("echarts|line|default");
+                AjExcelChartUtil.refreshCharts(sheets);
+                assertEquals(Arrays.asList("n3", "30", "32"), points(options(sheets, 0).getJSONArray("chartData")).get(2));
+                // 引用的工作表改名或删除
+                if (delete) {
+                    sheets.remove(1);
+                } else {
+                    sheets.get(1).put("name", "销售数据（旧）");
+                }
+                AjExcelChartUtil.refreshCharts(sheets);
+
+                // 断言：图表保留，系列名保留，分类、数值清空，不显示旧的数据
+                JSONArray chartData = options(sheets, 0).getJSONArray("chartData");
+                assertEquals(4, chartData.size());
+                assertEquals("分数", chartData.getJSONArray(0).getJSONObject(1).getString("v"));
+                for (List<Object> line : points(chartData)) {
+                    assertEquals(Arrays.asList(null, null, null), line);
+                }
+            }
+        }
+
+        @Test
+        public void testPreview_refBeyondExcelLimitClearsData() {
+            List<JSONObject> sheets = blankTailWorkbook();
+            AjExcelChartUtil.refreshCharts(sheets);
+            JSONObject refs = options(sheets, 0).getJSONObject("seriesRefs");
+            refs.getJSONArray("series").getJSONObject(0).put("valueRef", "'数据'!$B$2:$B$1048577");
+            AjExcelChartUtil.refreshCharts(sheets);
+
+            // 断言：超出 xlsx 的 1,048,576 行时按引用失效处理，不逐格读取
+            for (List<Object> line : points(options(sheets, 0).getJSONArray("chartData"))) {
+                assertEquals(Arrays.asList(null, null), line);
+            }
+        }
+
+        @Test
+        public void testPreview_blankTailTrimmedGapKept() {
+            List<JSONObject> sheets = blankTailWorkbook();
+            AjExcelChartUtil.refreshCharts(sheets);
+
+            // 断言：引用到第 70 行，末尾全空的行去掉，中间 B3 的空位保留；没有系列名时为「系列1」
+            JSONArray chartData = options(sheets, 0).getJSONArray("chartData");
+            assertEquals(Arrays.asList(Arrays.asList("m1", "1"), Arrays.asList("m2", null), Arrays.asList("m3", "3"),
+                    Arrays.asList("m4", "4")), points(chartData));
+            assertEquals("系列1", chartData.getJSONArray(0).getJSONObject(1).getString("v"));
+        }
+
+        @Test
+        public void testXlsx_blankPointsKeepRefsAndNoFakeTitle() throws IOException {
+            List<JSONObject> sheets = blankTailWorkbook();
+
+            try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(AjXlsExportUtil.toXlsxBytes(sheets)))) {
+                XSSFChart chart = workbook.getSheetAt(0).getDrawingPatriarch().getCharts().get(0);
+                CTLineSer ser = chart.getCTChart().getPlotArea().getLineChartArray(0).getSerArray(0);
+                // 断言：分类、数值按设置的区域引用（不截到有数据的行），中间的空格不让数值退化成字面缓存
+                assertEquals("数据!$A$2:$A$70", ser.getCat().getStrRef().getF().replace("'", ""));
+                assertTrue(ser.getVal().isSetNumRef());
+                assertEquals("数据!$B$2:$B$70", ser.getVal().getNumRef().getF().replace("'", ""));
+                CTNumData cache = ser.getVal().getNumRef().getNumCache();
+                assertEquals(69, cache.getPtCount().getVal());
+                List<Long> indexes = new ArrayList<>();
+                for (CTNumVal pt : cache.getPtArray()) {
+                    indexes.add(pt.getIdx());
+                }
+                assertEquals(Arrays.asList(0L, 2L, 3L), indexes);
+                // 断言：没有系列名时不写 tx（不把「系列1」写成真的标题）
+                assertFalse(ser.isSetTx());
+                // 断言：图例右上
+                assertEquals(STLegendPos.TR, chart.getCTChart().getLegend().getLegendPos().getVal());
+            }
+        }
+
+        @Test
+        public void testXlsx_invalidSeriesSheetLeavesNoChartPart() throws IOException {
+            // 分类引用合法，只有某个系列的数值表或系列名所在的表不存在（改名、删除）
+            String[][] cases = {{"1", "valueRef", "'不存在'!$B$2:$B$4"}, {"0", "nameRef", "'不存在'!$B$1"}};
+            for (String[] item : cases) {
+                List<JSONObject> sheets = workbook("echarts|line|default");
+                refs(sheets).getJSONArray("series").getJSONObject(Integer.parseInt(item[0])).put(item[1], item[2]);
+
+                try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(AjXlsExportUtil.toXlsxBytes(sheets)))) {
+                    // 断言：整个图表跳过，导出件里没有图表的部件与关系，不残留半成品
+                    assertTrue(workbook.getPackage().getPartsByContentType(
+                            "application/vnd.openxmlformats-officedocument.drawingml.chart+xml").isEmpty(), item[1]);
+                    XSSFDrawing drawing = workbook.getSheetAt(0).getDrawingPatriarch();
+                    assertTrue(drawing == null || drawing.getCharts().isEmpty(), item[1]);
+                }
+            }
+        }
+
+        @Test
+        public void testXlsx_legendPositions() throws IOException {
+            String[][] cases = {{"center-top", "t"}, {"center-bottom", "b"}, {"left-middle", "l"}, {"right-middle", "r"},
+                    {"right-top", "tr"}, {"left-top", "t"}};
+            for (String[] item : cases) {
+                List<JSONObject> sheets = workbook("echarts|line|smooth");
+                options(sheets, 0).getJSONObject("defaultOption").put("legend",
+                        JSON.parseObject("{\"show\":true,\"position\":{\"value\":\"" + item[0] + "\"}}"));
+                try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(AjXlsExportUtil.toXlsxBytes(sheets)))) {
+                    XSSFChart chart = workbook.getSheetAt(0).getDrawingPatriarch().getCharts().get(0);
+                    // 断言：五个原生位置一一对应；Excel 没有的左上等在顶部（同旧的导出）
+                    assertEquals(item[1], chart.getCTChart().getLegend().getLegendPos().getVal().toString(), item[0]);
+                }
+            }
+        }
+
+        @Test
+        public void testXlsx_crossSheetSeries() throws IOException {
+            List<JSONObject> sheets = workbook("echarts|line|smooth");
+
+            try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(AjXlsExportUtil.toXlsxBytes(sheets)))) {
+                XSSFChart chart = workbook.getSheetAt(0).getDrawingPatriarch().getCharts().get(0);
+                XDDFChartData data = chart.getChartSeries().get(0);
+                assertInstanceOf(XDDFLineChartData.class, data);
+                assertEquals(2, data.getSeriesCount());
+                // 断言：「分数」系列引用销售数据展开后的区域，系列名引用 B1，平滑
+                XDDFChartData.Series score = data.getSeries(0);
+                assertTrue(score.getValuesData().getDataRangeReference().endsWith("!$B$2:$B$4"));
+                assertTrue(score.getValuesData().getDataRangeReference().contains("销售数据"));
+                assertTrue(score.getCategoryData().getDataRangeReference().endsWith("!$A$2:$A$4"));
+                assertEquals(Arrays.asList("n1", "n2", "n3"), Arrays.asList(score.getCategoryData().getPointAt(0),
+                        score.getCategoryData().getPointAt(1), score.getCategoryData().getPointAt(2)));
+                assertEquals(30d, score.getValuesData().getPointAt(2).doubleValue(), 0.001);
+                CTSerTx tx = chart.getCTChart().getPlotArea().getLineChartArray(0).getSerArray(0).getTx();
+                assertTrue(tx.isSetStrRef());
+                assertTrue(tx.getStrRef().getF().endsWith("!$B$1"));
+                assertTrue(chart.getCTChart().getPlotArea().getLineChartArray(0).getSerArray(0).getSmooth().getVal());
+                // 断言：「预算」系列引用趋势的 B2:B4，系列名是字面的
+                XDDFChartData.Series budget = data.getSeries(1);
+                assertEquals("趋势!$B$2:$B$4", budget.getValuesData().getDataRangeReference().replace("'", ""));
+                assertEquals(32d, budget.getValuesData().getPointAt(2).doubleValue(), 0.001);
+                CTSerTx budgetTx = chart.getCTChart().getPlotArea().getLineChartArray(0).getSerArray(1).getTx();
+                assertFalse(budgetTx.isSetStrRef());
+                assertEquals("预算", budgetTx.getV());
+                // 断言：图例按设置隐藏
+                assertFalse(chart.getCTChart().isSetLegend());
+            }
+        }
+
     }
 
 }

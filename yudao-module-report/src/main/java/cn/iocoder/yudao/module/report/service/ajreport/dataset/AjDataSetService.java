@@ -12,7 +12,7 @@ import cn.iocoder.yudao.module.report.controller.admin.ajreport.dataset.vo.AjDat
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dataset.vo.AjDataSetTestRespVO;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.dataset.AjDataSetDO;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.bo.AjDataSetDefinitionBO;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import javax.validation.Valid;
 
 import java.util.Collection;

@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.report.controller.admin.ajreport.dataset;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.enums.ContentTypeEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
@@ -106,7 +107,7 @@ public class AjDataSetController {
     @PreAuthorize("@ss.hasPermission('report:aj:data-set:query')")
     public void exportDataSet(@RequestParam("ids") List<Long> ids, HttpServletResponse response) throws IOException {
         byte[] content = JsonUtils.toJsonByte(dataSetService.exportDataSetList(ids));
-        AjServletUtils.writeAttachment(response, "dataset.json", MediaType.APPLICATION_OCTET_STREAM_VALUE, content);
+        AjServletUtils.writeAttachment(response, "dataset.json", ContentTypeEnum.OCTET_STREAM.getType(), content);
     }
 
     @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -134,10 +135,10 @@ public class AjDataSetController {
     }
 
     @GetMapping("/get-by-code")
-    @Operation(summary = "按编码获得 AJ 数据集（最少披露）", description = "大屏、Excel 设计器绑定数据集使用；"
-            + "数据集查询、大屏设计、Excel 设计权限任一即可；不返回 query、sourceCode、脚本、sampleResult")
+    @Operation(summary = "按编码获得 AJ 数据集（最少披露）", description = "大屏、Excel、Word、PDF、打印模板设计器绑定数据集使用；"
+            + "数据集查询、大屏设计、数据报表（Excel、Word、PDF）设计、打印模板设计权限任一即可；不返回 query、sourceCode、脚本、sampleResult")
     @Parameter(name = "setCode", description = "数据集编码", required = true, example = "order_list")
-    @PreAuthorize("@ss.hasAnyPermissions('report:aj:data-set:query', 'report:aj:dashboard:design', 'report:aj:excel:design')")
+    @PreAuthorize("@ss.hasAnyPermissions('report:aj:data-set:query', 'report:aj:dashboard:design', 'report:aj:document:design', 'report:aj:print:design')")
     public CommonResult<AjDataSetCodeRespVO> getDataSetByCode(@RequestParam("setCode") String setCode) {
         return success(dataSetService.getDataSetByCode(setCode));
     }

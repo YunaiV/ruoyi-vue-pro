@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.redis;
 
 import cn.hutool.core.util.StrUtil;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 

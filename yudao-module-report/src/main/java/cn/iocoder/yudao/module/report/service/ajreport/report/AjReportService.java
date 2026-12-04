@@ -7,78 +7,133 @@ import cn.iocoder.yudao.module.report.controller.admin.ajreport.report.vo.AjRepo
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.report.AjReportDO;
 import javax.validation.Valid;
 
+import java.util.Collection;
 import java.util.List;
 
 /**
- * AJ 报表目录 Service 接口
+ * AJ 报表 Service 接口
  *
  * @author 芋道源码
  */
 public interface AjReportService {
 
     /**
-     * 创建报表：编码在未删除的报表中唯一
+     * 创建报表
      *
+     * @param createReqVO 创建信息
+     * @param types 允许的报表类型
      * @return 编号
      */
-    Long createReport(@Valid AjReportSaveReqVO createReqVO);
+    Long createReport(@Valid AjReportSaveReqVO createReqVO, Collection<String> types);
 
     /**
-     * 修改报表：带版本号做乐观锁；编码、类型不可修改
-     */
-    void updateReport(@Valid AjReportSaveReqVO updateReqVO);
-
-    /**
-     * 删除报表：报表逻辑删除；按类型连带删除大屏主表与组件、或 Excel 内容（均为逻辑删除，与报表在同一事务）；
-     * 分享同源保留不动，报表不存在时访问按链接失效处理
-     */
-    void deleteReport(Long id);
-
-    /**
-     * 批量删除报表，同一个事务
-     */
-    void deleteReportList(List<Long> ids);
-
-    /**
-     * 复制报表：复制目录和对应的大屏主表、组件或 Excel 内容；新报表的版本号由数据库默认值重置为 0
+     * 修改报表的基本信息、可见范围
      *
-     * @return 新报表编号
+     * @param updateReqVO 更新信息
+     * @param types 允许的报表类型
      */
-    Long copyReport(@Valid AjReportCopyReqVO copyReqVO);
+    void updateReport(@Valid AjReportSaveReqVO updateReqVO, Collection<String> types);
 
     /**
-     * 获得报表
+     * 删除报表，并撤销它的全部分享
      *
      * @param id 编号
-     * @return 报表；不存在返回 null
+     * @param types 允许的报表类型
      */
-    AjReportDO getReport(Long id);
+    void deleteReport(Long id, Collection<String> types);
 
     /**
-     * @return 报表；不存在返回 null
+     * 批量删除报表
+     *
+     * @param ids 编号数组
+     * @param types 允许的报表类型
+     */
+    void deleteReportList(List<Long> ids, Collection<String> types);
+
+    /**
+     * 复制报表
+     *
+     * @param copyReqVO 复制信息
+     * @param types 允许的报表类型
+     * @return 新报表编号
+     */
+    Long copyReport(@Valid AjReportCopyReqVO copyReqVO, Collection<String> types);
+
+    /**
+     * 获得报表的元数据（不含设计内容）
+     *
+     * @param id 编号
+     * @param types 允许的报表类型
+     * @return 报表
+     */
+    AjReportDO getReport(Long id, Collection<String> types);
+
+    /**
+     * 按编码获得报表的元数据（不含设计内容），不限类型
+     *
+     * @param reportCode 报表编码
+     * @return 报表
      */
     AjReportDO getReportByCode(String reportCode);
 
     /**
-     * 获得报表，并锁定报表行（SELECT ... FOR UPDATE），锁持有到调用方的事务结束
+     * 获得报表，含设计内容
      *
-     * 必须在调用方的事务内调用：大屏保存、导入用它让同一报表的写入串行执行
-     *
-     * @return 报表；不存在返回 null
+     * @param id 编号
+     * @param type 报表类型
+     * @return 报表
      */
-    AjReportDO getReportByCodeForUpdate(String reportCode);
+    AjReportDO getReportWithContent(Long id, String type);
+
+    /**
+     * 按编码和类型获得报表，含设计内容：一次查询，类型不符时取不到，不会读其它类型报表的内容
+     *
+     * @param reportCode 报表编码
+     * @param type 报表类型
+     * @return 报表
+     */
+    AjReportDO getReportWithContentByCode(String reportCode, String type);
 
     /**
      * 获得报表分页
      *
      * @param pageReqVO 分页查询
-     * @return 报表分页
+     * @param types 允许的报表类型
+     * @return 报表分页（只含列表展示的列）
      */
-    PageResult<AjReportDO> getReportPage(AjReportPageReqVO pageReqVO);
+    PageResult<AjReportDO> getReportPage(AjReportPageReqVO pageReqVO, Collection<String> types);
 
     /**
-     * 下载次数加一，大屏导出时调用；报表不存在时忽略。不走乐观锁，不影响正在编辑的人提交
+     * 保存设计内容
+     *
+     * @param id 编号
+     * @param type 报表类型
+     * @param version 打开设计器时拿到的版本号
+     * @param updateObj 要写入的列
+     * @return 保存后的版本号
+     */
+    Integer updateReportContent(Long id, String type, Integer version, AjReportDO updateObj);
+
+    /**
+     * 大屏下载次数加一
+     *
+     * @param reportCode 报表编码
      */
     void increaseDownloadCount(String reportCode);
+
+    /**
+     * 校验当前登录用户在报表的可见范围内
+     *
+     * @param report 报表
+     */
+    void validateReportReadable(AjReportDO report);
+
+    /**
+     * 校验当前登录用户可以查看报表
+     *
+     * @param report 报表
+     * @return 当前用户是否有该报表所属功能域的设计权限
+     */
+    boolean validateReportViewable(AjReportDO report);
 
 }
