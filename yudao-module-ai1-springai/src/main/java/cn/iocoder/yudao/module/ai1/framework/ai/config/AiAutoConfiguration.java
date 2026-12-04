@@ -19,7 +19,6 @@ import cn.iocoder.yudao.module.ai1.framework.ai.core.model.stepfun.StepFunChatMo
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.xinghuo.XingHuoChatModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.yiyan.YiYanChatModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.zhipu.ZhiPuChatModel;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.reasoning.AiRequestBodyPatcher;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.webserch.AiWebSearchClient;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.webserch.baidu.AiBaiduWebSearchClient;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.webserch.bocha.AiBoChaWebSearchClient;
@@ -121,18 +120,14 @@ public class AiAutoConfiguration {
     }
 
     public DouBaoChatModel buildDouBaoChatClient(YudaoAiProperties.Chat properties) {
-        return buildDouBaoChatClient(properties, null);
-    }
-
-    public DouBaoChatModel buildDouBaoChatClient(YudaoAiProperties.Chat properties, AiRequestBodyPatcher patcher) {
         if (StrUtil.isEmpty(properties.getModel())) {
             properties.setModel(DouBaoChatModel.MODEL_DEFAULT);
         }
         DeepSeekChatModel openAiChatModel = DeepSeekChatModel.builder()
-                .deepSeekApi(AiRequestBodyPatcher.configure(DeepSeekApi.builder()
+                .deepSeekApi(DeepSeekApi.builder()
                         .baseUrl(DouBaoChatModel.BASE_URL)
                         .completionsPath(DouBaoChatModel.COMPLETE_PATH)
-                        .apiKey(properties.getApiKey()), patcher)
+                        .apiKey(properties.getApiKey())
                         .build())
                 .options(DeepSeekChatOptions.builder()
                         .model(properties.getModel())
@@ -153,18 +148,13 @@ public class AiAutoConfiguration {
     }
 
     public SiliconFlowChatModel buildSiliconFlowChatClient(YudaoAiProperties.Chat properties) {
-        return buildSiliconFlowChatClient(properties, null);
-    }
-
-    public SiliconFlowChatModel buildSiliconFlowChatClient(YudaoAiProperties.Chat properties,
-                                                           AiRequestBodyPatcher patcher) {
         if (StrUtil.isEmpty(properties.getModel())) {
             properties.setModel(SiliconFlowApiConstants.MODEL_DEFAULT);
         }
         DeepSeekChatModel openAiChatModel = DeepSeekChatModel.builder()
-                .deepSeekApi(AiRequestBodyPatcher.configure(DeepSeekApi.builder()
+                .deepSeekApi(DeepSeekApi.builder()
                         .baseUrl(SiliconFlowApiConstants.DEFAULT_BASE_URL)
-                        .apiKey(properties.getApiKey()), patcher)
+                        .apiKey(properties.getApiKey())
                         .build())
                 .options(DeepSeekChatOptions.builder()
                         .model(properties.getModel())
@@ -185,10 +175,6 @@ public class AiAutoConfiguration {
     }
 
     public HunYuanChatModel buildHunYuanChatClient(YudaoAiProperties.Chat properties) {
-        return buildHunYuanChatClient(properties, null);
-    }
-
-    public HunYuanChatModel buildHunYuanChatClient(YudaoAiProperties.Chat properties, AiRequestBodyPatcher patcher) {
         if (StrUtil.isEmpty(properties.getModel())) {
             properties.setModel(HunYuanChatModel.MODEL_DEFAULT);
         }
@@ -197,10 +183,10 @@ public class AiAutoConfiguration {
         }
         // 创建 DeepSeekChatModel、HunYuanChatModel 对象
         DeepSeekChatModel openAiChatModel = DeepSeekChatModel.builder()
-                .deepSeekApi(AiRequestBodyPatcher.configure(DeepSeekApi.builder()
+                .deepSeekApi(DeepSeekApi.builder()
                         .baseUrl(properties.getBaseUrl())
                         .completionsPath(HunYuanChatModel.COMPLETE_PATH)
-                        .apiKey(properties.getApiKey()), patcher)
+                        .apiKey(properties.getApiKey())
                         .build())
                 .options(DeepSeekChatOptions.builder()
                         .model(properties.getModel())
@@ -221,16 +207,11 @@ public class AiAutoConfiguration {
     }
 
     public XingHuoChatModel buildXingHuoChatClient(YudaoAiProperties.Chat properties) {
-        return buildXingHuoChatClient(properties, null);
-    }
-
-    public XingHuoChatModel buildXingHuoChatClient(YudaoAiProperties.Chat properties, AiRequestBodyPatcher patcher) {
         if (StrUtil.isEmpty(properties.getModel())) {
             properties.setModel(XingHuoChatModel.MODEL_DEFAULT);
         }
         return XingHuoChatModel.builder()
                 .apiKey(properties.getApiKey())
-                .patcher(patcher)
                 .options(DeepSeekChatOptions.builder()
                         .model(properties.getModel())
                         .temperature(properties.getTemperature())
@@ -248,18 +229,14 @@ public class AiAutoConfiguration {
     }
 
     public BaiChuanChatModel buildBaiChuanChatClient(YudaoAiProperties.Chat properties) {
-        return buildBaiChuanChatClient(properties, null);
-    }
-
-    public BaiChuanChatModel buildBaiChuanChatClient(YudaoAiProperties.Chat properties, AiRequestBodyPatcher patcher) {
         if (StrUtil.isEmpty(properties.getModel())) {
             properties.setModel(BaiChuanChatModel.MODEL_DEFAULT);
         }
         DeepSeekChatModel deepSeekChatModel = DeepSeekChatModel.builder()
-                .deepSeekApi(AiRequestBodyPatcher.configure(DeepSeekApi.builder()
+                .deepSeekApi(DeepSeekApi.builder()
                         .baseUrl(BaiChuanChatModel.BASE_URL)
                         .apiKey(properties.getApiKey())
-                        .completionsPath(BaiChuanChatModel.COMPLETE_PATH), patcher)
+                        .completionsPath(BaiChuanChatModel.COMPLETE_PATH)
                         .build())
                 .options(DeepSeekChatOptions.builder()
                         .model(properties.getModel())
@@ -280,17 +257,13 @@ public class AiAutoConfiguration {
     }
 
     public YiYanChatModel buildYiYanChatClient(YudaoAiProperties.Chat properties) {
-        return buildYiYanChatClient(properties, null);
-    }
-
-    public YiYanChatModel buildYiYanChatClient(YudaoAiProperties.Chat properties, AiRequestBodyPatcher patcher) {
         if (StrUtil.isEmpty(properties.getModel())) {
             properties.setModel(YiYanChatModel.MODEL_DEFAULT);
         }
         return new YiYanChatModel(buildDeepSeekCompatibleChatModel(
                 StrUtil.blankToDefault(properties.getBaseUrl(), YiYanChatModel.BASE_URL),
                 null, properties.getApiKey(), properties.getModel(), properties.getTemperature(),
-                properties.getMaxTokens(), properties.getTopP(), patcher));
+                properties.getMaxTokens(), properties.getTopP()));
     }
 
     @Bean
@@ -301,17 +274,13 @@ public class AiAutoConfiguration {
     }
 
     public ZhiPuChatModel buildZhiPuChatClient(YudaoAiProperties.Chat properties) {
-        return buildZhiPuChatClient(properties, null);
-    }
-
-    public ZhiPuChatModel buildZhiPuChatClient(YudaoAiProperties.Chat properties, AiRequestBodyPatcher patcher) {
         if (StrUtil.isEmpty(properties.getModel())) {
             properties.setModel(ZhiPuChatModel.MODEL_DEFAULT);
         }
         DeepSeekChatModel deepSeekChatModel = DeepSeekChatModel.builder()
-                .deepSeekApi(AiRequestBodyPatcher.configure(DeepSeekApi.builder()
+                .deepSeekApi(DeepSeekApi.builder()
                         .baseUrl(StrUtil.blankToDefault(properties.getBaseUrl(), ZhiPuChatModel.BASE_URL))
-                        .apiKey(properties.getApiKey()), patcher)
+                        .apiKey(properties.getApiKey())
                         .build())
                 .options(DeepSeekChatOptions.builder()
                         .model(properties.getModel())
@@ -331,17 +300,13 @@ public class AiAutoConfiguration {
     }
 
     public MiniMaxChatModel buildMiniMaxChatClient(YudaoAiProperties.Chat properties) {
-        return buildMiniMaxChatClient(properties, null);
-    }
-
-    public MiniMaxChatModel buildMiniMaxChatClient(YudaoAiProperties.Chat properties, AiRequestBodyPatcher patcher) {
         if (StrUtil.isEmpty(properties.getModel())) {
             properties.setModel(MiniMaxChatModel.MODEL_DEFAULT);
         }
         return new MiniMaxChatModel(buildDeepSeekCompatibleChatModel(
                 StrUtil.blankToDefault(properties.getBaseUrl(), MiniMaxChatModel.BASE_URL),
                 null, properties.getApiKey(), properties.getModel(), properties.getTemperature(),
-                properties.getMaxTokens(), properties.getTopP(), patcher));
+                properties.getMaxTokens(), properties.getTopP()));
     }
 
     @Bean
@@ -352,17 +317,13 @@ public class AiAutoConfiguration {
     }
 
     public MoonshotChatModel buildMoonshotChatClient(YudaoAiProperties.Chat properties) {
-        return buildMoonshotChatClient(properties, null);
-    }
-
-    public MoonshotChatModel buildMoonshotChatClient(YudaoAiProperties.Chat properties, AiRequestBodyPatcher patcher) {
         if (StrUtil.isEmpty(properties.getModel())) {
             properties.setModel(MoonshotChatModel.MODEL_DEFAULT);
         }
         return new MoonshotChatModel(buildDeepSeekCompatibleChatModel(
                 StrUtil.blankToDefault(properties.getBaseUrl(), MoonshotChatModel.BASE_URL),
                 MoonshotChatModel.COMPLETE_PATH, properties.getApiKey(), properties.getModel(),
-                properties.getTemperature(), properties.getMaxTokens(), properties.getTopP(), patcher));
+                properties.getTemperature(), properties.getMaxTokens(), properties.getTopP()));
     }
 
     @Bean
@@ -373,17 +334,13 @@ public class AiAutoConfiguration {
     }
 
     public StepFunChatModel buildStepFunChatClient(YudaoAiProperties.Chat properties) {
-        return buildStepFunChatClient(properties, null);
-    }
-
-    public StepFunChatModel buildStepFunChatClient(YudaoAiProperties.Chat properties, AiRequestBodyPatcher patcher) {
         if (StrUtil.isEmpty(properties.getModel())) {
             properties.setModel(StepFunChatModel.MODEL_DEFAULT);
         }
         return new StepFunChatModel(buildDeepSeekCompatibleChatModel(
                 StrUtil.blankToDefault(properties.getBaseUrl(), StepFunChatModel.BASE_URL),
                 StepFunChatModel.COMPLETE_PATH, properties.getApiKey(), properties.getModel(),
-                properties.getTemperature(), properties.getMaxTokens(), properties.getTopP(), patcher));
+                properties.getTemperature(), properties.getMaxTokens(), properties.getTopP()));
     }
 
     @Bean
@@ -394,30 +351,25 @@ public class AiAutoConfiguration {
     }
 
     public MiMoChatModel buildMiMoChatClient(YudaoAiProperties.Chat properties) {
-        return buildMiMoChatClient(properties, null);
-    }
-
-    public MiMoChatModel buildMiMoChatClient(YudaoAiProperties.Chat properties, AiRequestBodyPatcher patcher) {
         if (StrUtil.isEmpty(properties.getModel())) {
             properties.setModel(MiMoChatModel.MODEL_DEFAULT);
         }
         return new MiMoChatModel(buildDeepSeekCompatibleChatModel(
                 StrUtil.blankToDefault(properties.getBaseUrl(), MiMoChatModel.BASE_URL),
                 MiMoChatModel.COMPLETE_PATH, properties.getApiKey(), properties.getModel(),
-                properties.getTemperature(), properties.getMaxTokens(), properties.getTopP(), patcher));
+                properties.getTemperature(), properties.getMaxTokens(), properties.getTopP()));
     }
 
     private static DeepSeekChatModel buildDeepSeekCompatibleChatModel(String baseUrl, String completionsPath,
                                                                      String apiKey, String model,
                                                                      Double temperature, Integer maxTokens,
-                                                                     Double topP, AiRequestBodyPatcher patcher) {
+                                                                     Double topP) {
         DeepSeekApi.Builder apiBuilder = DeepSeekApi.builder()
                 .baseUrl(baseUrl)
                 .apiKey(apiKey);
         if (StrUtil.isNotEmpty(completionsPath)) {
             apiBuilder.completionsPath(completionsPath);
         }
-        AiRequestBodyPatcher.configure(apiBuilder, patcher);
         return DeepSeekChatModel.builder()
                 .deepSeekApi(apiBuilder.build())
                 .options(DeepSeekChatOptions.builder()

@@ -503,14 +503,17 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
         // 准备参数：DeepSeek 配置默认档位 off
         when(projectService.validateProjectMy(PROJECT_ID, USER_ID)).thenReturn(project());
         Map<String, Object> options = Map.of("thinking", Map.of("type", "disabled"));
-        mockChat("{\"content\":\"第一场 车厢\"}", chatModelDO(AiPlatformEnum.DEEPSEEK, "deepseek-v4-flash")
+        ChatModel chatModel = mockChat("{\"content\":\"第一场 车厢\"}", chatModelDO(AiPlatformEnum.DEEPSEEK, "deepseek-v4-flash")
                 .setReasoningConfig(offReasoningConfig(options)));
 
         // 调用
         scriptService.generateScriptMy(USER_ID, chatReqVO());
 
-        // 断言：默认档位的思考参数传给客户端（HTTP 层补丁）
-        verify(modelService).getChatModel(CHAT_MODEL_ID, options);
+        // 断言：客户端不带思考参数；默认档位的思考参数作为本次请求的 extraBody
+        verify(modelService).getChatModel(CHAT_MODEL_ID);
+        ArgumentCaptor<Prompt> captor = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel).call(captor.capture());
+        assertEquals(options, ((DeepSeekChatOptions) captor.getValue().getOptions()).getExtraBody());
     }
 
     @Test
@@ -521,7 +524,7 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
         AiModelDO model = chatModelDO(AiPlatformEnum.ALIBABA, "qwen-plus").setReasoningConfig(offReasoningConfig(options));
         when(modelService.getRequiredDefaultModel(AiModelTypeEnum.CHAT.getType())).thenReturn(model);
         ChatModel chatModel = mock(ChatModel.class);
-        when(modelService.getChatModel(eq(CHAT_MODEL_ID), any())).thenReturn(chatModel);
+        when(modelService.getChatModel(eq(CHAT_MODEL_ID))).thenReturn(chatModel);
         when(chatModel.stream(any(Prompt.class))).thenReturn(Flux.never());
         AiDramaChatStreamReqVO reqVO = new AiDramaChatStreamReqVO();
         reqVO.setProjectId(PROJECT_ID);
@@ -530,8 +533,8 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
         // 调用
         scriptService.streamChatMy(USER_ID, reqVO);
 
-        // 断言：客户端与 ChatOptions 使用同一份思考参数，enable_thinking 映射到原生字段
-        verify(modelService).getChatModel(CHAT_MODEL_ID, options);
+        // 断言：思考参数在 ChatOptions 中，enable_thinking 映射到原生字段
+        verify(modelService).getChatModel(CHAT_MODEL_ID);
         ArgumentCaptor<Prompt> captor = ArgumentCaptor.forClass(Prompt.class);
         verify(chatModel).stream(captor.capture());
         assertEquals(Boolean.FALSE, ((DashScopeChatOptions) captor.getValue().getOptions()).getEnableThinking());
@@ -547,7 +550,7 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
         scriptService.generateScriptMy(USER_ID, chatReqVO());
 
         // 断言：不带思考参数，保持原有行为
-        verify(modelService).getChatModel(CHAT_MODEL_ID, null);
+        verify(modelService).getChatModel(CHAT_MODEL_ID);
         ArgumentCaptor<Prompt> captor = ArgumentCaptor.forClass(Prompt.class);
         verify(chatModel).call(captor.capture());
         assertEquals(Boolean.TRUE, ((DashScopeChatOptions) captor.getValue().getOptions()).getEnableThinking());
@@ -626,7 +629,7 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
         // 准备参数：构建模型时抛出非业务异常
         when(modelService.getRequiredDefaultModel(AiModelTypeEnum.CHAT.getType()))
                 .thenReturn(chatModelDO(AiPlatformEnum.OPENAI, "gpt-4o"));
-        when(modelService.getChatModel(eq(CHAT_MODEL_ID), any())).thenThrow(new IllegalStateException("模型配置错误"));
+        when(modelService.getChatModel(eq(CHAT_MODEL_ID))).thenThrow(new IllegalStateException("模型配置错误"));
 
         // 调用
         CommonResult<AiDramaScriptCreateRespVO> result = scriptService.createProjectStreamMy(USER_ID, createReqVO(null)).blockLast();
@@ -645,7 +648,7 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
         AiModelDO model = chatModelDO(AiPlatformEnum.OPENAI, "gpt-4o");
         when(modelService.getRequiredDefaultModel(AiModelTypeEnum.CHAT.getType())).thenReturn(model);
         ChatModel chatModel = mock(ChatModel.class);
-        when(modelService.getChatModel(eq(CHAT_MODEL_ID), any())).thenReturn(chatModel);
+        when(modelService.getChatModel(eq(CHAT_MODEL_ID))).thenReturn(chatModel);
         when(chatModel.stream(any(Prompt.class))).thenReturn(Flux.never());
         scriptService.createProjectStreamMy(USER_ID, createReqVO(null));
 
@@ -664,7 +667,7 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
         AiModelDO model = chatModelDO(AiPlatformEnum.OPENAI, "gpt-4o");
         when(modelService.getRequiredDefaultModel(AiModelTypeEnum.CHAT.getType())).thenReturn(model);
         ChatModel chatModel = mock(ChatModel.class);
-        when(modelService.getChatModel(eq(CHAT_MODEL_ID), any())).thenReturn(chatModel);
+        when(modelService.getChatModel(eq(CHAT_MODEL_ID))).thenReturn(chatModel);
         List<ChatResponse> responses = Arrays.stream(texts).map(text -> {
             ChatResponse response = mock(ChatResponse.class, Answers.RETURNS_DEEP_STUBS);
             when(response.getResult().getOutput().getText()).thenReturn(text);
@@ -699,7 +702,7 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
     private ChatModel mockChat(String text, AiModelDO model) {
         when(modelService.getRequiredDefaultModel(AiModelTypeEnum.CHAT.getType())).thenReturn(model);
         ChatModel chatModel = mock(ChatModel.class);
-        when(modelService.getChatModel(eq(CHAT_MODEL_ID), any())).thenReturn(chatModel);
+        when(modelService.getChatModel(eq(CHAT_MODEL_ID))).thenReturn(chatModel);
         ChatResponse response = mock(ChatResponse.class, Answers.RETURNS_DEEP_STUBS);
         when(response.getResult().getOutput().getText()).thenReturn(text);
         when(chatModel.call(any(Prompt.class))).thenReturn(response);
@@ -829,7 +832,7 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
                 appearance(11L, 0, null, "白衬衫").setCharacterId(1L), appearance(12L, 1, "受伤", "额头缠着纱布").setCharacterId(1L)));
         when(modelService.getRequiredDefaultModel(AiModelTypeEnum.CHAT.getType())).thenReturn(chatModelDO(AiPlatformEnum.OPENAI, "gpt-4o"));
         ChatModel chatModel = mock(ChatModel.class);
-        when(modelService.getChatModel(eq(CHAT_MODEL_ID), any())).thenReturn(chatModel);
+        when(modelService.getChatModel(eq(CHAT_MODEL_ID))).thenReturn(chatModel);
         ChatResponse firstScene = mock(ChatResponse.class, Answers.RETURNS_DEEP_STUBS);
         when(firstScene.getResult().getOutput().getText()).thenReturn("[{\"title\":\"上车\",\"characters\":[{\"name\":\"林夏\"}]}]");
         ChatResponse secondScene = mock(ChatResponse.class, Answers.RETURNS_DEEP_STUBS);
@@ -869,7 +872,7 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
                 .setContent("第一场（预计 8 秒）\n林夏上车。\n第二场（预计 6 秒）\n林夏下车。"));
         when(modelService.getRequiredDefaultModel(AiModelTypeEnum.CHAT.getType())).thenReturn(chatModelDO(AiPlatformEnum.OPENAI, "gpt-4o"));
         ChatModel chatModel = mock(ChatModel.class);
-        when(modelService.getChatModel(eq(CHAT_MODEL_ID), any())).thenReturn(chatModel);
+        when(modelService.getChatModel(eq(CHAT_MODEL_ID))).thenReturn(chatModel);
         ChatResponse response = mock(ChatResponse.class, Answers.RETURNS_DEEP_STUBS);
         when(response.getResult().getOutput().getText()).thenReturn("[{\"title\":\"镜头\"}]");
         when(chatModel.call(any(Prompt.class))).thenReturn(response);

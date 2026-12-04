@@ -36,8 +36,8 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.volcengine.ark.runtime.service.ArkService;
-import jakarta.validation.ConstraintViolation;
-import jakarta.validation.ConstraintViolationException;
+import javax.validation.ConstraintViolation;
+import javax.validation.ConstraintViolationException;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -967,11 +967,11 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         modelService.getChatModel(MODEL_ID);
         // 断言：按供应商的平台、密钥、地址路由
         verify(modelFactory).getOrCreateChatModel(AiPlatformEnum.OPENAI, "sk-test", "https://api.example.com/v1",
-                null, null, null);
+                null, null);
     }
 
     @Test
-    public void testGetChatModel_nullOptions() {
+    public void testGetChatModel_noSession() {
         // mock 数据
         Long id = randomLongId();
         Long providerId = randomLongId();
@@ -982,9 +982,9 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         modelService.getChatModel(id, null);
-        // 断言：思考参数为 null 原样传给工厂，由工厂按平台、API KEY、URL 缓存；供应商 Header 一并传入，没有会话编号
+        // 断言：按平台、API KEY、URL 交给工厂缓存；供应商 Header 一并传入，没有会话编号
         verify(modelFactory).getOrCreateChatModel(eq(AiPlatformEnum.DEEPSEEK), eq(provider.getApiKey()), eq(provider.getUrl()),
-                same(provider.getHeaders()), isNull(), isNull());
+                same(provider.getHeaders()), isNull());
     }
 
     @Test
@@ -998,29 +998,10 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         AiModelProviderDO provider = mockProvider(providerId, AiPlatformEnum.OPENAI);
 
         // 调用
-        modelService.getChatModel(id, null, 42L);
+        modelService.getChatModel(id, 42L);
         // 断言：供应商 Header、会话编号传给工厂，由工厂替换 {session} 占位符
         verify(modelFactory).getOrCreateChatModel(eq(AiPlatformEnum.OPENAI), eq(provider.getApiKey()), eq(provider.getUrl()),
-                same(provider.getHeaders()), eq(42L), isNull());
-    }
-
-    @Test
-    public void testGetChatModel_withOptions() {
-        // mock 数据
-        Long id = randomLongId();
-        Long providerId = randomLongId();
-        when(modelMapper.selectById(eq(id))).thenReturn(new AiModelDO().setId(id).setProviderId(providerId)
-                .setStatus(CommonStatusEnum.ENABLE.getStatus()));
-        // mock modelProviderService 的方法
-        AiModelProviderDO provider = mockProvider(providerId, AiPlatformEnum.DEEPSEEK);
-        // 准备参数
-        Map<String, Object> levelOptions = Map.of("reasoning_effort", "high");
-
-        // 调用
-        modelService.getChatModel(id, levelOptions);
-        // 断言
-        verify(modelFactory).getOrCreateChatModel(eq(AiPlatformEnum.DEEPSEEK), eq(provider.getApiKey()),
-                eq(provider.getUrl()), same(provider.getHeaders()), isNull(), same(levelOptions));
+                same(provider.getHeaders()), eq(42L));
     }
 
     // ========== 向量模型 ==========
@@ -1290,7 +1271,7 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         when(chatModel.getOptions()).thenReturn(ChatOptions.builder().build());
         when(chatModel.call(any(Prompt.class))).thenReturn(
                 new ChatResponse(List.of(new Generation(new AssistantMessage("pong")))));
-        when(modelFactory.getOrCreateChatModel(eq(AiPlatformEnum.OPENAI), eq(API_KEY), anyString(), any(), isNull(), isNull()))
+        when(modelFactory.getOrCreateChatModel(eq(AiPlatformEnum.OPENAI), eq(API_KEY), anyString(), any(), isNull()))
                 .thenReturn(chatModel);
 
         // 调用
@@ -1305,7 +1286,7 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
     public void testTestModel_chatFailMasksApiKey() {
         // mock 数据：异常消息带密钥
         mockModelAndProvider(AiModelTypeEnum.CHAT);
-        when(modelFactory.getOrCreateChatModel(any(), anyString(), anyString(), any(), any(), any()))
+        when(modelFactory.getOrCreateChatModel(any(), anyString(), anyString(), any(), any()))
                 .thenThrow(new IllegalStateException("401 Unauthorized, key=" + API_KEY));
 
         // 调用

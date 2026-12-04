@@ -31,7 +31,7 @@ import cn.iocoder.yudao.module.ai1.framework.ai.core.model.AiModelFactory;
 import cn.iocoder.yudao.module.ai1.util.AiCommonUtils;
 import com.anthropic.errors.AnthropicServiceException;
 import com.openai.errors.OpenAIServiceException;
-import jakarta.annotation.Resource;
+import javax.annotation.Resource;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
@@ -203,7 +203,7 @@ public class AiModelProviderServiceImpl implements AiModelProviderService {
         long startTime = System.currentTimeMillis();
         try {
             ChatModel chatModel = modelFactory.getOrCreateChatModel(platform, provider.getApiKey(), provider.getUrl(),
-                    provider.getHeaders(), null, null);
+                    provider.getHeaders(), null);
             chatModel.call(new Prompt(CONNECT_TEST_TEXT));
             return buildConnectResult(true, HttpStatus.HTTP_OK, "连通正常：对话调用成功（SDK 默认模型）", startTime);
         } catch (RuntimeException ex) {

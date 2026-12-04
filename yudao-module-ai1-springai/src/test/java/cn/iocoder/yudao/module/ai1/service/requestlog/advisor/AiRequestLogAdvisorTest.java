@@ -80,7 +80,7 @@ public class AiRequestLogAdvisorTest {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/", exchange -> {
             try (InputStream in = exchange.getRequestBody()) {
-                requests.add(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+                requests.add(new String(cn.hutool.core.io.IoUtil.readBytes(in), StandardCharsets.UTF_8));
             }
             String response = scriptedResponses.get(requests.size() - 1);
             byte[] bytes = response.getBytes(StandardCharsets.UTF_8);
@@ -339,7 +339,7 @@ public class AiRequestLogAdvisorTest {
     }
 
     private ChatModel chatModel() {
-        return modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "test-key", baseUrl, null);
+        return modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "test-key", baseUrl);
     }
 
     /**

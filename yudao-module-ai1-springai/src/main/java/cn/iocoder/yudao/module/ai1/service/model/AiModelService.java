@@ -12,7 +12,7 @@ import cn.iocoder.yudao.module.ai1.controller.admin.model.vo.model.AiModelSaveRe
 import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelProviderDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
-import jakarta.validation.Valid;
+import javax.validation.Valid;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiSpeechModel;
 import org.springframework.ai.audio.transcription.TranscriptionModel;
 import org.springframework.ai.chat.model.ChatModel;
@@ -138,25 +138,16 @@ public interface AiModelService {
     ChatModel getChatModel(Long id);
 
     /**
-     * 获得 ChatModel 对象，并带上思考参数
+     * 获得 ChatModel 对象，并带上供应商的请求 Header
+     *
+     * 请求 Header 的 {session} 占位符替换为会话编号；会话编号为空时跳过带占位符的 Header。
+     * 思考参数不绑定在客户端上，由调用方通过 AiChatUtils#buildChatOptions 放入每次请求的 ChatOptions
      *
      * @param id 编号
-     * @param reasoningOptions 思考参数，可为 null
-     * @return ChatModel 对象
-     */
-    ChatModel getChatModel(Long id, @Nullable Map<String, Object> reasoningOptions);
-
-    /**
-     * 获得 ChatModel 对象，并带上思考参数、供应商的请求 Header
-     *
-     * 请求 Header 的 {session} 占位符替换为会话编号；会话编号为空时跳过带占位符的 Header
-     *
-     * @param id 编号
-     * @param reasoningOptions 思考参数，可为 null
      * @param sessionId 会话编号，可为 null
      * @return ChatModel 对象
      */
-    ChatModel getChatModel(Long id, @Nullable Map<String, Object> reasoningOptions, @Nullable Long sessionId);
+    ChatModel getChatModel(Long id, @Nullable Long sessionId);
 
     /**
      * 校验思考配置使用的平台
