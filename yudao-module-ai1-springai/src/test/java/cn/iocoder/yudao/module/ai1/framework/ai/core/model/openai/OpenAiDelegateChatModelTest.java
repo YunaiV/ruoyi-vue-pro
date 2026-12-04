@@ -114,11 +114,11 @@ public class OpenAiDelegateChatModelTest {
 
             // 调用，并断言：数据库动态入口中，OpenAI、Azure 经过 OpenAiDelegateChatModel
             assertInstanceOf(OpenAiDelegateChatModel.class, modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI,
-                    "sk-test", "http://127.0.0.1:1", null));
+                    "sk-test", "http://127.0.0.1:1"));
             assertInstanceOf(OpenAiDelegateChatModel.class, modelFactory.getOrCreateChatModel(AiPlatformEnum.AZURE,
-                    "sk-test", "http://127.0.0.1:1", null));
+                    "sk-test", "http://127.0.0.1:1"));
             assertInstanceOf(GrokChatModel.class, modelFactory.getOrCreateChatModel(AiPlatformEnum.GROK,
-                    "sk-test", "http://127.0.0.1:1", null));
+                    "sk-test", "http://127.0.0.1:1"));
         }
     }
 

@@ -325,7 +325,7 @@ public class AiModelServiceImpl implements AiModelService {
     private void testChatModel(AiModelDO model, AiModelProviderDO provider, AiModelTestRespVO respVO) {
         AiPlatformEnum platform = AiPlatformEnum.validatePlatform(provider.getPlatform());
         ChatModel chatModel = modelFactory.getOrCreateChatModel(platform, provider.getApiKey(), provider.getUrl(),
-                provider.getHeaders(), null, null);
+                provider.getHeaders(), null);
         Prompt prompt = new Prompt(List.of(new UserMessage(TEST_TEXT)),
                 AiChatUtils.buildChatOptions(platform, model.getModel(), null, TEST_MAX_TOKENS));
         ChatResponse response = ChatClient.create(chatModel).prompt(prompt).call().chatResponse();
@@ -393,18 +393,13 @@ public class AiModelServiceImpl implements AiModelService {
     }
 
     @Override
-    public ChatModel getChatModel(Long id, Map<String, Object> reasoningOptions) {
-        return getChatModel(id, reasoningOptions, null);
-    }
-
-    @Override
-    public ChatModel getChatModel(Long id, Map<String, Object> reasoningOptions, Long sessionId) {
+    public ChatModel getChatModel(Long id, Long sessionId) {
         ModelWithProvider modelWithProvider = validateModelWithProvider(id);
         AiModelDO model = modelWithProvider.model();
         AiModelProviderDO provider = modelWithProvider.provider();
         AiPlatformEnum platform = AiPlatformEnum.validatePlatform(provider.getPlatform());
         return modelFactory.getOrCreateChatModel(platform, provider.getApiKey(), provider.getUrl(),
-                provider.getHeaders(), sessionId, reasoningOptions);
+                provider.getHeaders(), sessionId);
     }
 
     @Override
