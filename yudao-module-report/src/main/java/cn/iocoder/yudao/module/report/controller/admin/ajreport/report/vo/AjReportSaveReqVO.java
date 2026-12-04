@@ -2,12 +2,15 @@ package cn.iocoder.yudao.module.report.controller.admin.ajreport.report.vo;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.report.enums.ajreport.report.AjReportViewScopeEnum;
 import cn.iocoder.yudao.module.report.enums.ajreport.report.AjReportTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
+
+import java.util.List;
 
 @Schema(description = "管理后台 - AJ 报表新增/修改 Request VO")
 @Data
@@ -55,5 +58,15 @@ public class AjReportSaveReqVO {
 
     @Schema(description = "版本号，修改时必填，取自详情", example = "1")
     private Integer version;
+
+    @Schema(description = "可见范围，参见 AjReportViewScopeEnum 枚举；修改时与两个名单都不传表示不修改可见范围", example = "0")
+    @InEnum(value = AjReportViewScopeEnum.class, message = "可见范围必须是 {value}")
+    private Integer viewScope;
+
+    @Schema(description = "指定可见的用户编号", example = "[1, 100]")
+    private List<Long> viewUserIds;
+
+    @Schema(description = "指定可见的角色编号", example = "[2]")
+    private List<Long> viewRoleIds;
 
 }

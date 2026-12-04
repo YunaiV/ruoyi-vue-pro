@@ -22,8 +22,9 @@ import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.AjDataS
 import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.jdbc.AjJdbcManager;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.mongodb.AjMongoExecutor;
 import cn.iocoder.yudao.module.system.api.dict.DictDataApi;
-import com.alibaba.fastjson.JSON;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONObject;
+import com.alibaba.fastjson2.JSONReader;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.starter.annotation.LogRecord;
 import jakarta.annotation.PostConstruct;
@@ -294,10 +295,10 @@ public class AjDataSourceServiceImpl implements AjDataSourceService {
     }
 
     /**
-     * 解析前端提交的连接配置：必须是 JSON 对象
+     * 解析前端提交的连接配置：必须是 JSON 对象；同 fastjson 1.x API 的宽松解析，键可以不带引号、可以用单引号
      */
     private static JSONObject parseConfig(String text) {
-        JSONObject config = JSON.parseObject(text);
+        JSONObject config = JSON.parseObject(text, JSONReader.Feature.AllowUnQuotedFieldNames);
         if (config == null) {
             throw exception(AJ_DATA_SOURCE_CONFIG_INVALID, "不能为空");
         }
@@ -311,7 +312,7 @@ public class AjDataSourceServiceImpl implements AjDataSourceService {
         if (StrUtil.isBlank(dataSource.getConfig())) {
             return new JSONObject();
         }
-        JSONObject config = JSON.parseObject(dataSource.getConfig());
+        JSONObject config = JSON.parseObject(dataSource.getConfig(), JSONReader.Feature.AllowUnQuotedFieldNames);
         return config != null ? config : new JSONObject();
     }
 

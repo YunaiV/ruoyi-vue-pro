@@ -6,9 +6,9 @@ import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.AjDataSetService;
-import com.alibaba.fastjson.JSON;
-import com.alibaba.fastjson.JSONArray;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSONObject;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import org.apache.poi.ss.formula.FormulaParser;
@@ -35,7 +35,7 @@ import java.util.regex.Pattern;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_EXCEL_LAYOUT_UNSUPPORTED;
-import static cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjLuckysheetConstants.*;
+import static cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjExcelSheetConstants.*;
 
 /**
  * Excel 报表的数据集展开器：把工作簿 JSON（Luckysheet 格式）里的 {@code #{数据集编码.字段}} 占位单元格，
@@ -283,8 +283,7 @@ public class AjExcelSheetExpander {
     @SuppressWarnings("unchecked")
     private Map<Integer, TreeMap<Integer, int[]>> expandSheet(JSONObject sheet) {
         Map<Integer, TreeMap<Integer, int[]>> rowShifts = new HashMap<>();
-        // 1.1 清空 data 值，以 celldata 为准
-        sheet.remove(KEY_DATA);
+        // 1.1 取出 celldata 里的单元格
         if (!(sheet.get(KEY_CELL_DATA) instanceof List)) {
             return rowShifts;
         }
@@ -987,6 +986,9 @@ public class AjExcelSheetExpander {
         return cells == null ? null : findGroup(cells.headMap(r, false), setCode);
     }
 
+    /**
+     * 在候选的分组单元格里，从靠近当前位置的一端往远处找，第一个绑定同一数据集的单元格
+     */
     private JSONObject findGroup(NavigableMap<Integer, JSONObject> cells, String setCode) {
         for (JSONObject cell : cells.descendingMap().values()) {
             DataRef ref = parseRef(cell.getJSONObject(KEY_VALUE).getString(KEY_VALUE));
@@ -1014,6 +1016,9 @@ public class AjExcelSheetExpander {
         });
     }
 
+    /**
+     * 数据行在分组字段上的值；行或值为空时返回空串，即空值归为一组
+     */
     private static String groupKey(JSONObject row, String field) {
         String value = row == null ? null : row.getString(field);
         return isBlank(value) ? "" : value;
@@ -1536,6 +1541,9 @@ public class AjExcelSheetExpander {
                         }
                     }
                 }
+                // 图表的显式系列：各引用按同一规则改写（位置传 -1，不算引用到自身）
+                int sheetIndex = i;
+                AjExcelChartUtil.shiftSeriesRefs(sheet, ref -> shiftFormula(evaluationWorkbook, sheetIndex, ref, -1, -1));
                 shiftCalcChain(sheet, sheetRowShifts.get(i), sheetColumnShifts.get(i));
             }
         } catch (IOException ex) {

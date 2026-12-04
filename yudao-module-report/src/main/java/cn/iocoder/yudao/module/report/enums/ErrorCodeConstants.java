@@ -24,8 +24,8 @@ public interface ErrorCodeConstants {
     ErrorCode UREPORT2_FILE_NOT_EXISTS = new ErrorCode(1_003_001_000, "UReport2 报表模板不存在");
 
     // ========== AJ-Report 通用 1-003-002-000 ==========
-    // AJ-Report 使用 1-003-002-000 ~ 1-003-002-219 段，按小模块再分：通用 000–019、数据源 020–049、数据集 050–089、
-    // 数据集脚本 090–109、报表 110–129、大屏 130–159、Excel 160–189、分享 190–219
+    // AJ-Report 使用 1-003-002-000 ~ 1-003-002-279 段，按小模块再分：通用 000–019、数据源 020–049、数据集 050–089、
+    // 数据集脚本 090–109、报表 110–129、大屏 130–159、Excel 160–189、分享 190–219、Word 220–249、PDF 250–279
     ErrorCode AJ_DATA_VERSION_CONFLICT = new ErrorCode(1_003_002_001, "数据已被他人修改，请刷新后重试");
     ErrorCode AJ_PARAM_TOO_LONG = new ErrorCode(1_003_002_002, "{} 长度不能超过 {}");
     ErrorCode AJ_PARAM_REQUIRED = new ErrorCode(1_003_002_003, "{} 不能为空");
@@ -81,6 +81,7 @@ public interface ErrorCodeConstants {
     ErrorCode AJ_REPORT_TYPE_NOT_SUPPORTED = new ErrorCode(1_003_002_112, "报表类型 {} 不支持");
     ErrorCode AJ_REPORT_IMMUTABLE = new ErrorCode(1_003_002_113, "报表的编码和类型创建后不可修改");
     ErrorCode AJ_REPORT_VERSION_REQUIRED = new ErrorCode(1_003_002_114, "缺少版本号，请刷新后重试");
+    ErrorCode AJ_REPORT_NO_ACCESS = new ErrorCode(1_003_002_115, "没有该报表的访问权限");
 
     // ========== AJ-Report 大屏 1-003-002-130 ==========
     ErrorCode AJ_DASHBOARD_REPORT_TYPE_INVALID = new ErrorCode(1_003_002_130, "报表 {} 不是大屏报表");
@@ -94,11 +95,14 @@ public interface ErrorCodeConstants {
     ErrorCode AJ_DASHBOARD_EXPORT_PERMISSION_DENIED = new ErrorCode(1_003_002_137,
             "导出完整包（含数据集定义）需要权限 {}，当前账号没有该权限");
     ErrorCode AJ_DASHBOARD_DATA_PAGE_TABLE_ONLY = new ErrorCode(1_003_002_138, "只有表格组件支持分页取数");
+    ErrorCode AJ_DASHBOARD_DATA_SET_NOT_ALLOWED = new ErrorCode(1_003_002_139, "数据集不在该大屏的访问范围内");
+    ErrorCode AJ_DASHBOARD_CONTENT_INVALID = new ErrorCode(1_003_002_129, "大屏设计内容不是合法的 JSON 对象");
+
+    // ========== AJ-Report 数据报表（Excel、Word、PDF 共用） 1-003-002-140 ==========
+    ErrorCode AJ_DOCUMENT_PRINT_UNSUPPORTED = new ErrorCode(1_003_002_140, "该类型的报表不支持打印");
+    ErrorCode AJ_DOCUMENT_EXPORT_TYPE_UNSUPPORTED = new ErrorCode(1_003_002_141, "该类型的报表不支持导出为 {}");
 
     // ========== AJ-Report Excel 1-003-002-160 ==========
-    // 通用的参数校验（长度超限、必填）复用 AJ_PARAM_TOO_LONG、AJ_PARAM_REQUIRED
-    ErrorCode AJ_EXCEL_REPORT_NOT_EXISTS = new ErrorCode(1_003_002_160, "报表不存在");
-    ErrorCode AJ_EXCEL_REPORT_TYPE_INVALID = new ErrorCode(1_003_002_161, "报表 {} 不是 Excel 报表");
     ErrorCode AJ_EXCEL_CONTENT_NOT_EXISTS = new ErrorCode(1_003_002_162, "报表尚未保存内容，请先在设计器中保存");
     ErrorCode AJ_EXCEL_JSON_INVALID = new ErrorCode(1_003_002_163, "报表内容不是合法的工作簿 JSON");
     ErrorCode AJ_EXCEL_JSON_TOO_LARGE = new ErrorCode(1_003_002_164, "报表内容过大（{} 字节），不能超过 {} 字节");
@@ -110,6 +114,7 @@ public interface ErrorCodeConstants {
     ErrorCode AJ_EXCEL_PDF_FONT_INVALID = new ErrorCode(1_003_002_170,
             "yudao.report.ajreport.excel.pdf-font-path 配置的字体文件无法使用：{}");
     ErrorCode AJ_EXCEL_LAYOUT_UNSUPPORTED = new ErrorCode(1_003_002_171, "模板暂不支持：{}，请调整模板后重试");
+    ErrorCode AJ_EXCEL_IMPORT_FAILED = new ErrorCode(1_003_002_172, "Excel 文件导入失败：{}");
 
     // ========== AJ-Report 分享 1-003-002-190 ==========
     ErrorCode AJ_SHARE_NOT_EXISTS = new ErrorCode(1_003_002_190, "分享不存在");
@@ -119,5 +124,32 @@ public interface ErrorCodeConstants {
     ErrorCode AJ_SHARE_VERIFY_FAILED = new ErrorCode(1_003_002_195, "分享码输入不正确");
     ErrorCode AJ_SHARE_VERIFY_LOCKED = new ErrorCode(1_003_002_196, "分享码输错次数过多，请稍后再试");
     ErrorCode AJ_SHARE_DATA_SET_NOT_ALLOWED = new ErrorCode(1_003_002_197, "数据集不在该分享的访问范围内");
+
+    // ========== AJ-Report Word 1-003-002-220 ==========
+    ErrorCode AJ_WORD_JSON_INVALID = new ErrorCode(1_003_002_222, "报表内容不是合法的文档 JSON");
+    ErrorCode AJ_WORD_JSON_TOO_LARGE = new ErrorCode(1_003_002_223, "报表内容过大（{} 字节），不能超过 {} 字节");
+    ErrorCode AJ_WORD_SET_PARAM_INVALID = new ErrorCode(1_003_002_224, "查询参数不是合法的 JSON 对象：{}");
+    ErrorCode AJ_WORD_CONTENT_NOT_EXISTS = new ErrorCode(1_003_002_225, "报表尚未保存内容，请先在设计器中保存");
+    ErrorCode AJ_WORD_TEMPLATE_UNSUPPORTED = new ErrorCode(1_003_002_226, "模板暂不支持：{}，请调整模板后重试");
+    ErrorCode AJ_WORD_EXPORT_FAILED = new ErrorCode(1_003_002_227, "报表导出失败：{}");
+    ErrorCode AJ_WORD_IMPORT_FAILED = new ErrorCode(1_003_002_228, "Word 文件导入失败：{}");
+
+    // ========== AJ-Report PDF 1-003-002-250 ==========
+    ErrorCode AJ_PDF_JSON_INVALID = new ErrorCode(1_003_002_252, "报表内容不是合法的 PDF 快照 JSON");
+    ErrorCode AJ_PDF_JSON_TOO_LARGE = new ErrorCode(1_003_002_253, "报表内容过大（{} 字节），不能超过 {} 字节");
+    ErrorCode AJ_PDF_SET_PARAM_INVALID = new ErrorCode(1_003_002_254, "查询参数不是合法的 JSON 对象：{}");
+    ErrorCode AJ_PDF_CONTENT_NOT_EXISTS = new ErrorCode(1_003_002_255, "报表尚未保存内容，请先在设计器中保存");
+    ErrorCode AJ_PDF_TEMPLATE_UNSUPPORTED = new ErrorCode(1_003_002_256, "模板暂不支持：{}，请调整模板后重试");
+    ErrorCode AJ_PDF_EXPORT_FAILED = new ErrorCode(1_003_002_257, "报表导出失败：{}");
+    ErrorCode AJ_PDF_IMPORT_FAILED = new ErrorCode(1_003_002_258, "PDF 文件导入失败：{}");
+
+    // ========== AJ 打印模板（HiPrint）1-003-003-000 ==========
+    ErrorCode AJ_PRINT_NOT_EXISTS = new ErrorCode(1_003_003_000, "打印模板不存在");
+    ErrorCode AJ_PRINT_CODE_DUPLICATE = new ErrorCode(1_003_003_001, "打印模板编码已存在");
+    ErrorCode AJ_PRINT_VERSION_CONFLICT = new ErrorCode(1_003_003_002, "打印模板已被他人修改，请刷新后重试");
+    ErrorCode AJ_PRINT_CONTENT_INVALID = new ErrorCode(1_003_003_003, "打印模板内容不合法：{}（{}）");
+    ErrorCode AJ_PRINT_DATA_SET_NOT_BOUND = new ErrorCode(1_003_003_004, "打印模板未关联数据集，请先在设计器中选择并保存");
+    ErrorCode AJ_PRINT_SET_PARAM_INVALID = new ErrorCode(1_003_003_006, "查询参数不是合法的 JSON 对象：{}");
+    ErrorCode AJ_PRINT_DATA_VERSION_CHANGED = new ErrorCode(1_003_003_007, "打印模板已被修改（如更换了数据集），请重新打开后再取数");
 
 }

@@ -33,6 +33,9 @@ public class AjShareRespVO {
     @Schema(description = "报表名称")
     private String reportName;
 
+    @Schema(description = "报表类型，参见 AjReportTypeEnum 枚举：创建分享时记录的类型", example = "print")
+    private String reportType;
+
     @Schema(description = "创建时间")
     private LocalDateTime createTime;
 

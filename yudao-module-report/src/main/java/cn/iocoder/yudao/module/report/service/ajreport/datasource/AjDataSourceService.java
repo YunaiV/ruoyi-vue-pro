@@ -8,7 +8,7 @@ import cn.iocoder.yudao.module.report.controller.admin.ajreport.datasource.vo.Aj
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.datasource.AjDataSourceDO;
 import cn.iocoder.yudao.module.report.enums.ajreport.datasource.AjDataSourceTypeEnum;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.AjDataSourceQuery;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import jakarta.validation.Valid;
 
 import java.util.Collection;

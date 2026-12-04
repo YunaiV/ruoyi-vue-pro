@@ -47,19 +47,21 @@ public interface LogRecordConstants {
 
     String AJ_DASHBOARD_TYPE = "AJ 大屏";
     String AJ_DASHBOARD_SAVE_SUB_TYPE = "保存大屏设计";
-    String AJ_DASHBOARD_SAVE_SUCCESS = "保存了大屏（{{#objectVO.reportCode}}）的设计";
+    String AJ_DASHBOARD_SAVE_SUCCESS = "保存了大屏（{{#reqVO.reportCode}}）的设计";
     String AJ_DASHBOARD_EXPORT_SUB_TYPE = "导出大屏";
     String AJ_DASHBOARD_EXPORT_SUCCESS = "导出了大屏（{{#reportCode}}）";
     String AJ_DASHBOARD_IMPORT_SUB_TYPE = "导入大屏";
     String AJ_DASHBOARD_IMPORT_SUCCESS = "导入了大屏（{{#reportCode}}）";
 
-    // ======================= AJ_EXCEL Excel 报表 =======================
+    // ======================= AJ_DOCUMENT 数据报表（Excel、Word、PDF） =======================
 
-    String AJ_EXCEL_TYPE = "AJ Excel 报表";
-    String AJ_EXCEL_SAVE_SUB_TYPE = "保存 Excel 报表";
-    String AJ_EXCEL_SAVE_SUCCESS = "保存了 Excel 报表【{{#reqVO.reportCode}}】";
-    String AJ_EXCEL_EXPORT_SUB_TYPE = "导出 Excel 报表";
-    String AJ_EXCEL_EXPORT_SUCCESS = "导出了 Excel 报表【{{#reqVO.reportCode}}】，导出类型 {{#reqVO.exportType}}";
+    String AJ_DOCUMENT_TYPE = "AJ 数据报表";
+    String AJ_DOCUMENT_DESIGN_SUB_TYPE = "保存数据报表设计";
+    String AJ_DOCUMENT_DESIGN_SUCCESS = "保存了数据报表【{{#report.name}}】（{{#report.code}}）的设计";
+    String AJ_DOCUMENT_EXPORT_SUB_TYPE = "导出数据报表";
+    String AJ_DOCUMENT_EXPORT_SUCCESS = "导出了数据报表【{{#report.name}}】（{{#report.code}}），文件 {{#fileName}}";
+    String AJ_DOCUMENT_PRINT_SUB_TYPE = "打印数据报表";
+    String AJ_DOCUMENT_PRINT_SUCCESS = "打印了数据报表【{{#report.name}}】（{{#report.code}}）";
 
     // ======================= AJ_SHARE 分享 =======================
 

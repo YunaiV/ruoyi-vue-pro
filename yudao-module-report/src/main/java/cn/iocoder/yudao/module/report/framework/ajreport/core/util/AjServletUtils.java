@@ -32,4 +32,20 @@ public final class AjServletUtils {
         response.getOutputStream().write(content);
     }
 
+    /**
+     * 输出在浏览器里直接打开的文件（如打印用的 PDF）：同 {@link #writeAttachment}，Content-Disposition 为 inline
+     *
+     * @param response    响应
+     * @param fileName    文件名
+     * @param contentType 内容类型
+     * @param content     文件内容
+     */
+    public static void writeInline(HttpServletResponse response, String fileName, String contentType,
+                                   byte[] content) throws IOException {
+        response.setContentType(contentType);
+        response.addHeader("Content-Disposition", "inline;filename=" + HttpUtils.encodeUtf8(fileName));
+        response.setContentLength(content.length);
+        response.getOutputStream().write(content);
+    }
+
 }

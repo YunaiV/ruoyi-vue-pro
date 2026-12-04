@@ -40,9 +40,11 @@ import cn.iocoder.yudao.module.report.service.ajreport.datasource.AjDataSourceSe
 import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
-import com.alibaba.fastjson.JSON;
-import com.alibaba.fastjson.JSONArray;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONException;
+import com.alibaba.fastjson2.JSONReader;
+import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSONObject;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -581,7 +583,7 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         }
         JSONObject config;
         try {
-            config = JSON.parseObject(query);
+            config = JSON.parseObject(query, JSONReader.Feature.AllowUnQuotedFieldNames);
         } catch (RuntimeException ex) { // 不是 JSON，或是数组等非对象
             config = null;
         }
@@ -755,14 +757,14 @@ public class AjDataSetServiceImpl implements AjDataSetService {
     }
 
     /**
-     * 结果样例第一行的字段名集合，同源
+     * 结果样例第一行的字段名集合，同源；同 fastjson 1.x API 的宽松解析，键可以不带引号、可以用单引号
      */
     private static Set<String> parseSampleResultFields(String sampleResult) {
         if (StrUtil.isBlank(sampleResult)) {
             return null;
         }
         try {
-            JSONArray rows = JSON.parseArray(sampleResult);
+            JSONArray rows = JSON.parseArray(sampleResult, JSONReader.Feature.AllowUnQuotedFieldNames);
             if (rows != null && !rows.isEmpty()) {
                 return rows.getJSONObject(0).keySet();
             }
@@ -836,8 +838,8 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         // 复制一份：参数校验会改写参数值（JS 返回替换值），不改动调用方传入的 Map；
         // 调用方没传参数时按空参数处理（同源 contextData.getOrDefault(参数名, "")），JS 校验返回的替换值才能用于参数替换
         Map<String, Object> context = contextData == null ? new LinkedHashMap<>() : new LinkedHashMap<>(contextData);
-        // 匿名分享（大屏、Excel）只接受数据集声明的参数和分页参数，见 filterShareContext
-        if (AjShareSecurityUtils.isShareExecution()) {
+        // 匿名分享、登录但没有设计权限的看表取数，只接受数据集声明的参数和分页参数，见 filterShareContext
+        if (AjShareSecurityUtils.isDeclaredParamsOnly()) {
             filterShareContext(context, params);
         }
         return execute(setCode, dataSet, dataSet.getType(), dataSet.getSourceCode(), dataSet.getQuery(), params, transforms,
@@ -951,7 +953,7 @@ public class AjDataSetServiceImpl implements AjDataSetService {
      * 生效范围：已保存的 SQL 数据集，经关系型数据源取数，由管理后台的真实登录用户发起（大屏设计与预览、Excel 预览与导出等后台取数）。
      * 以下一律绕过（照常取数、不写入）：
      * 1. 测试预览：配置未保存，没有版本基线
-     * 2. 匿名分享（大屏、Excel 分享取数）：分享按令牌授权、没有登录身份，暂不缓存，不把分享访问当成某个登录用户；
+     * 2. 匿名分享（大屏、Excel、Word 分享取数）：分享按令牌授权、没有登录身份，暂不缓存，不把分享访问当成某个登录用户；
      *    没有登录用户、登录用户不是管理后台用户时同样绕过
      * 3. 含 JS、Groovy 的数据集（前置处理、后置转换、参数校验规则任一含脚本）：脚本的输出可能取决于脚本外部的状态，
      *    缓存后无法判断是否仍然成立；dict 转换只依赖保存的配置，可以缓存
@@ -1222,8 +1224,8 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         // 同源用 fastjson 解析：值可以是对象，也可以是对象的 JSON 文本，见 getDictMapping
         JSONObject mapping;
         try {
-            mapping = JSON.parseObject(dictConfig);
-        } catch (com.alibaba.fastjson.JSONException | ClassCastException ex) {
+            mapping = JSON.parseObject(dictConfig, JSONReader.Feature.AllowUnQuotedFieldNames);
+        } catch (JSONException | ClassCastException ex) {
             throw exception(AJ_DATA_SET_DICT_INVALID, "不是合法的 JSON 对象");
         }
         if (mapping == null) {
@@ -1233,10 +1235,20 @@ public class AjDataSetServiceImpl implements AjDataSetService {
     }
 
     /**
-     * 取字段的字典映射，同源 jsonObject.getJSONObject(key)：值是对象或对象的 JSON 文本时可用，否则按配置错误抛出
+     * 取字段的字典映射，同源 jsonObject.getJSONObject(key)：值是对象或对象的 JSON 文本时可用，否则按配置错误抛出。
+     * 值是 JSON 文本时同 fastjson 1.x API 的宽松解析，如 "{active:'启用'}"；Fastjson2 的 getJSONObject 不允许不带引号的键。
+     * 同 1.x API：空串、不分大小写的 "null" 视为没有映射
      */
     private static JSONObject getDictMapping(JSONObject mapping, String key) {
         try {
+            Object value = mapping.get(key);
+            if (value instanceof String) {
+                String text = (String) value;
+                if (text.isEmpty() || "null".equalsIgnoreCase(text)) {
+                    return null;
+                }
+                return JSON.parseObject(text, JSONReader.Feature.AllowUnQuotedFieldNames);
+            }
             return mapping.getJSONObject(key);
         } catch (RuntimeException ex) {
             throw exception(AJ_DATA_SET_DICT_INVALID, "字段 " + key + " 的映射必须是 {键: 显示值} 对象");

@@ -8,10 +8,10 @@ import cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperti
 import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.AjDataSourceExecutor;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.AjDataSourceQuery;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.jdbc.AjJdbcManager;
-import com.alibaba.fastjson.JSON;
-import com.alibaba.fastjson.JSONArray;
-import com.alibaba.fastjson.JSONObject;
-import com.alibaba.fastjson.parser.Feature;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSONObject;
+import com.alibaba.fastjson2.JSONReader;
 import io.netty.channel.EventLoopGroup;
 import io.netty.channel.MultiThreadIoEventLoopGroup;
 import io.netty.channel.nio.NioIoHandler;
@@ -350,7 +350,7 @@ public class AjRedisExecutor implements AjDataSourceExecutor {
                     if (item instanceof JSONObject) {
                         rows.add((JSONObject) item);
                     } else {
-                        JSONObject row = new JSONObject(true);
+                        JSONObject row = new JSONObject();
                         row.put(ROW_VALUE, item);
                         rows.add(row);
                     }
@@ -366,7 +366,7 @@ public class AjRedisExecutor implements AjDataSourceExecutor {
      * 一个值的数据行：先写 field、score（有时），再写值——JSON 对象取它的字段（同名字段以 JSON 对象为准），否则写入 value
      */
     static JSONObject buildRow(String field, Double score, String value) {
-        JSONObject row = new JSONObject(true);
+        JSONObject row = new JSONObject();
         if (field != null) {
             row.put(ROW_FIELD, field);
         }
@@ -388,7 +388,8 @@ public class AjRedisExecutor implements AjDataSourceExecutor {
             return null;
         }
         try {
-            return JSON.parseObject(text, Feature.OrderedField);
+            // 同 fastjson 1.x API 的宽松解析：键可以不带引号，见 parseQuery
+            return JSON.parseObject(text, JSONReader.Feature.AllowUnQuotedFieldNames);
         } catch (RuntimeException ex) { // 不是合法的 JSON，按普通文本
             return null;
         }
@@ -396,7 +397,7 @@ public class AjRedisExecutor implements AjDataSourceExecutor {
 
     private static JSONArray parseJsonArray(String text) {
         try {
-            return JSON.parseObject(text, JSONArray.class, Feature.OrderedField);
+            return JSON.parseArray(text, JSONReader.Feature.AllowUnQuotedFieldNames);
         } catch (RuntimeException ex) { // 不是合法的 JSON，按普通文本
             return null;
         }
@@ -421,7 +422,9 @@ public class AjRedisExecutor implements AjDataSourceExecutor {
         }
         JSONObject object;
         try {
-            object = JSON.parseObject(query);
+            // 同迁移前 fastjson 1.x API 的宽松解析：键可以不带引号、可以用单引号，如 {dataType:'string',key:'sku'}；
+            // Fastjson2 默认不允许不带引号的键，这里显式开启，只作用于本次解析
+            object = JSON.parseObject(query, JSONReader.Feature.AllowUnQuotedFieldNames);
         } catch (RuntimeException ex) {
             object = null;
         }

@@ -10,8 +10,8 @@ import cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperti
 import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.AjDataSourceExecutor;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.AjDataSourceQuery;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.jdbc.AjJdbcManager;
-import com.alibaba.fastjson.JSONArray;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSONObject;
 import com.mongodb.ConnectionString;
 import com.mongodb.MongoClientSettings;
 import com.mongodb.MongoCredential;
@@ -495,7 +495,7 @@ public class AjMongoExecutor implements AjDataSourceExecutor {
             return null;
         }
         if (value instanceof Document) {
-            JSONObject object = new JSONObject(true);
+            JSONObject object = new JSONObject();
             ((Document) value).forEach((key, item) -> object.put(key, convertValue(item)));
             return object;
         }
