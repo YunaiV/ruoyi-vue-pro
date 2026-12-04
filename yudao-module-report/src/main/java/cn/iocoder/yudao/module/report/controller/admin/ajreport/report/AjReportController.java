@@ -1,34 +1,36 @@
 package cn.iocoder.yudao.module.report.controller.admin.ajreport.report;
 
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
-import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.module.report.controller.admin.ajreport.report.vo.AjReportCopyReqVO;
-import cn.iocoder.yudao.module.report.controller.admin.ajreport.report.vo.AjReportPageReqVO;
+import cn.iocoder.yudao.framework.security.core.service.SecurityFrameworkService;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.report.vo.AjReportRespVO;
-import cn.iocoder.yudao.module.report.controller.admin.ajreport.report.vo.AjReportSaveReqVO;
+import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.report.AjReportDO;
+import cn.iocoder.yudao.module.report.enums.ajreport.report.AjReportTypeEnum;
 import cn.iocoder.yudao.module.report.service.ajreport.report.AjReportService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
-import jakarta.validation.Valid;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
-
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
+import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_REPORT_NOT_EXISTS;
+import static cn.iocoder.yudao.module.report.enums.PermissionConstants.*;
 
 /**
- * 管理后台 - AJ 报表目录
+ * 管理后台 - AJ 报表看表入口
  *
- * 迁移自 AJ-Report 的报表管理
+ * 业务菜单挂载的看表页按编码打开报表时，先在这里拿到报表的类型，再用对应类型的查看器。
+ * 报表的增删改查在数据报表（AjDocumentController）、大屏报表（AjDashboardController）、打印模板（AjPrintController）各自的接口里
  *
  * @author 芋道源码
  */
-@Tag(name = "管理后台 - AJ 报表")
+@Tag(name = "管理后台 - AJ 报表看表入口")
 @RestController
 @RequestMapping("/report/aj/report")
 @Validated
@@ -36,60 +38,32 @@ public class AjReportController {
 
     @Resource
     private AjReportService reportService;
+    @Resource
+    private SecurityFrameworkService securityFrameworkService;
 
-    @PostMapping("/create")
-    @Operation(summary = "创建 AJ 报表")
-    @PreAuthorize("@ss.hasPermission('report:aj:report:create')")
-    public CommonResult<Long> createReport(@Valid @RequestBody AjReportSaveReqVO createReqVO) {
-        return success(reportService.createReport(createReqVO));
-    }
+    @GetMapping("/get-by-code")
+    @Operation(summary = "按编码获得 AJ 报表的基本信息", description = "看表页用：需要报表所属功能域的查看或设计权限，并在报表的可见范围内；只返回编号、编码、名称、类型、状态，其余字段为空。打印模板走自己的接口")
+    @Parameter(name = "code", description = "报表编码", required = true, example = "sales_screen")
+    public CommonResult<AjReportRespVO> getReportByCode(@RequestParam("code") String code) {
+        // 1.1 报表不存在、是打印模板、没有所属功能域的权限、已关闭且没有设计权限：统一按不存在处理，不区分原因
+        AjReportDO report = reportService.getReportByCode(code);
+        if (report == null || AjReportTypeEnum.PRINT_TYPES.contains(report.getType())) {
+            throw exception(AJ_REPORT_NOT_EXISTS);
+        }
+        boolean screen = AjReportTypeEnum.SCREEN_TYPES.contains(report.getType());
+        boolean design = securityFrameworkService.hasPermission(screen ? AJ_DASHBOARD_DESIGN : AJ_DOCUMENT_DESIGN);
+        if (!design && !securityFrameworkService.hasPermission(screen ? AJ_DASHBOARD_QUERY : AJ_DOCUMENT_QUERY)) {
+            throw exception(AJ_REPORT_NOT_EXISTS);
+        }
+        if (!design && !CommonStatusEnum.isEnable(report.getStatus())) {
+            throw exception(AJ_REPORT_NOT_EXISTS);
+        }
+        // 1.2 可见范围：列表已经让同功能域的人知道这张报表存在，所以不在范围内时提示没有访问权限
+        reportService.validateReportReadable(report);
 
-    @PutMapping("/update")
-    @Operation(summary = "修改 AJ 报表")
-    @PreAuthorize("@ss.hasPermission('report:aj:report:update')")
-    public CommonResult<Boolean> updateReport(@Valid @RequestBody AjReportSaveReqVO updateReqVO) {
-        reportService.updateReport(updateReqVO);
-        return success(true);
-    }
-
-    @DeleteMapping("/delete")
-    @Operation(summary = "删除 AJ 报表", description = "报表逻辑删除，连带删除大屏、Excel 内容；分享同 AJ-Report 保留不动；删除后同编码可以重新创建")
-    @Parameter(name = "id", description = "编号", required = true, example = "1024")
-    @PreAuthorize("@ss.hasPermission('report:aj:report:delete')")
-    public CommonResult<Boolean> deleteReport(@RequestParam("id") Long id) {
-        reportService.deleteReport(id);
-        return success(true);
-    }
-
-    @DeleteMapping("/delete-list")
-    @Operation(summary = "批量删除 AJ 报表")
-    @Parameter(name = "ids", description = "编号数组", required = true)
-    @PreAuthorize("@ss.hasPermission('report:aj:report:delete')")
-    public CommonResult<Boolean> deleteReportList(@RequestParam("ids") List<Long> ids) {
-        reportService.deleteReportList(ids);
-        return success(true);
-    }
-
-    @PostMapping("/copy")
-    @Operation(summary = "复制 AJ 报表")
-    @PreAuthorize("@ss.hasPermission('report:aj:report:copy')")
-    public CommonResult<Long> copyReport(@Valid @RequestBody AjReportCopyReqVO copyReqVO) {
-        return success(reportService.copyReport(copyReqVO));
-    }
-
-    @GetMapping("/get")
-    @Operation(summary = "获得 AJ 报表")
-    @Parameter(name = "id", description = "编号", required = true, example = "1024")
-    @PreAuthorize("@ss.hasPermission('report:aj:report:query')")
-    public CommonResult<AjReportRespVO> getReport(@RequestParam("id") Long id) {
-        return success(BeanUtils.toBean(reportService.getReport(id), AjReportRespVO.class));
-    }
-
-    @GetMapping("/page")
-    @Operation(summary = "获得 AJ 报表分页", description = "报表、大屏、Excel 三个菜单的查询权限任一即可")
-    @PreAuthorize("@ss.hasAnyPermissions('report:aj:report:query', 'report:aj:dashboard:query', 'report:aj:excel:query')")
-    public CommonResult<PageResult<AjReportRespVO>> getReportPage(@Valid AjReportPageReqVO pageReqVO) {
-        return success(BeanUtils.toBean(reportService.getReportPage(pageReqVO), AjReportRespVO.class));
+        // 2. 只返回看表页选查看器用的字段：可见范围名单、版本号等不返回
+        return success(new AjReportRespVO().setId(report.getId()).setCode(report.getCode())
+                .setName(report.getName()).setType(report.getType()).setStatus(report.getStatus()));
     }
 
 }

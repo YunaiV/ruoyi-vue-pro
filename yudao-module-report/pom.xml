@@ -108,6 +108,10 @@
 
         <!-- AJ-Report 报表 -->
         <dependency>
+            <groupId>com.alibaba.fastjson2</groupId>
+            <artifactId>fastjson2</artifactId>
+        </dependency>
+        <dependency>
             <groupId>org.openjdk.nashorn</groupId>
             <artifactId>nashorn-core</artifactId> <!-- 数据集的 JS 参数校验、JS 数据转换（同 AJ-Report，本进程执行）；JDK 8 时回退 JDK 自带的 jdk.nashorn -->
         </dependency>

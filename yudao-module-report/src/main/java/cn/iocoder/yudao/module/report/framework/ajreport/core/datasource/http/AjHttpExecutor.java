@@ -11,9 +11,11 @@ import cn.iocoder.yudao.module.report.enums.ajreport.datasource.AjDataSourceType
 import cn.iocoder.yudao.module.report.framework.ajreport.config.AjReportProperties;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.AjDataSourceExecutor;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.AjDataSourceQuery;
-import com.alibaba.fastjson.JSON;
-import com.alibaba.fastjson.JSONArray;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONException;
+import com.alibaba.fastjson2.JSONReader;
+import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSONObject;
 import tools.jackson.core.type.TypeReference;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
@@ -443,11 +445,11 @@ public class AjHttpExecutor implements AjDataSourceExecutor {
         }
         // 同源用 fastjson 解析：请求头里的 JSON 写法（如单引号）与源一致
         try {
-            JSONObject json = JSON.parseObject(header);
+            JSONObject json = JSON.parseObject(header, JSONReader.Feature.AllowUnQuotedFieldNames);
             if (json != null) {
                 json.forEach((key, value) -> headers.put(key, value == null ? "" : String.valueOf(value)));
             }
-        } catch (com.alibaba.fastjson.JSONException | ClassCastException ex) {
+        } catch (JSONException | ClassCastException ex) {
             throw exception(AJ_DATA_SET_HTTP_CONFIG_INVALID, "请求头不是合法的 JSON 对象");
         }
         return headers;
@@ -456,7 +458,8 @@ public class AjHttpExecutor implements AjDataSourceExecutor {
     /**
      * 按文本接收的响应体（请求头 Accept 允许文本时，见 {@link #acceptsText}）的解析：须是完整的 JSON，
      * 之后同 {@link #parseHttpResult}：对象一行、对象数组每个元素一行，字符串、数字、布尔、null 与空响应体是一个空对象。
-     * 不是 JSON（如 text/html 的登录页）、被截断、后面还有多余内容的，按解析失败，不当作一个空对象
+     * 不是 JSON（如 text/html 的登录页）、被截断、后面还有多余内容的，按解析失败，不当作一个空对象；
+     * 同 fastjson 1.x API 的宽松解析，对象的键可以不带引号、可以用单引号
      *
      * @param text 响应体，可为 null
      * @return 数据行
@@ -465,7 +468,7 @@ public class AjHttpExecutor implements AjDataSourceExecutor {
         String json = StrUtil.trim(text);
         if (StrUtil.isNotEmpty(json)) {
             try {
-                JSON.parse(json);
+                JSON.parse(json, JSONReader.Feature.AllowUnQuotedFieldNames);
             } catch (RuntimeException ex) {
                 throw exception(AJ_DATA_SET_RESULT_PARSE_FAILED, StrUtil.maxLength(ex.getMessage(), 200));
             }
@@ -483,15 +486,15 @@ public class AjHttpExecutor implements AjDataSourceExecutor {
     static List<JSONObject> parseHttpResult(String text) {
         String json = StrUtil.trimToEmpty(text);
         try {
-            // 1.1 单个对象：作为一行
+            // 1.1 单个对象：作为一行；同 fastjson 1.x API 的宽松解析（按文本接收的响应体，键可以不带引号）
             if (json.startsWith("{") && json.endsWith("}")) {
                 List<JSONObject> result = new ArrayList<>();
-                result.add(JSON.parseObject(json));
+                result.add(JSON.parseObject(json, JSONReader.Feature.AllowUnQuotedFieldNames));
                 return result;
             }
             // 1.2 对象数组：每个元素一行
             if (json.startsWith("[") && json.endsWith("]")) {
-                return JSON.parseArray(json, JSONObject.class);
+                return JSON.parseArray(json, JSONObject.class, JSONReader.Feature.AllowUnQuotedFieldNames);
             }
         } catch (RuntimeException ex) {
             throw exception(AJ_DATA_SET_RESULT_PARSE_FAILED, StrUtil.maxLength(ex.getMessage(), 200));
@@ -519,9 +522,9 @@ public class AjHttpExecutor implements AjDataSourceExecutor {
             JSONArray rows = body.getJSONArray("rows");
             for (int i = 0; i < rows.size(); i++) {
                 JSONArray row = rows.getJSONArray(i);
-                JSONObject jsonObject = new JSONObject(true);
+                JSONObject jsonObject = new JSONObject();
                 for (int j = 0; j < row.size(); j++) {
-                    // 同源 fastjson 1 的 getString：非 null 取 toString（宿主 fastjson 2 兼容包会把嵌套对象转成 JSON 文本）
+                    // 同源 fastjson 1 的 getString：非 null 取 toString（Fastjson2 的 getString 会把嵌套对象转成 JSON 文本）
                     Object value = row.get(j);
                     jsonObject.put(columns.getJSONObject(j).getString("name"), value == null ? null : value.toString());
                 }
@@ -618,7 +621,7 @@ public class AjHttpExecutor implements AjDataSourceExecutor {
         }
         Object json;
         try {
-            json = JSON.parse(header);
+            json = JSON.parse(header, JSONReader.Feature.AllowUnQuotedFieldNames); // 同 fastjson 1.x API 的宽松解析
         } catch (RuntimeException ex) {
             throw exception(AJ_DATA_SOURCE_CONFIG_INVALID, AUTH_HEADER_INVALID);
         }

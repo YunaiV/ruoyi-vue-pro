@@ -18,7 +18,7 @@ import java.util.List;
 public interface AjShareService {
 
     /**
-     * 创建分享：按报表类型要求大屏或 Excel 的分享权限
+     * 创建分享：按报表类型要求大屏、Excel、Word 或 PDF 的分享权限
      *
      * @param createReqVO 创建信息
      * @return 分享编码、链接、分享码（仅此一次）、有效期
@@ -53,5 +53,12 @@ public interface AjShareService {
      * @param ids 编号数组
      */
     void deleteShareList(List<Long> ids);
+
+    /**
+     * 撤销报表的全部分享（逻辑删除），删除报表时在同一个事务里调用；不做权限判断
+     *
+     * @param reportCode 报表编码
+     */
+    void deleteShareListByReportCode(String reportCode);
 
 }
