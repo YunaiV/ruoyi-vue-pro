@@ -30,6 +30,7 @@ import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageRoleEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageStatusEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionStreamEventEnum;
 import cn.iocoder.yudao.module.ai1.framework.ai.config.YudaoAiProperties;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.openai.OpenAiResponsesDelegateChatModel;
 import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai1.service.memory.AiMemoryTool;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
@@ -1411,11 +1412,15 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
                 maxTokens,
                 toolCallbacks, CollUtil.isNotEmpty(toolCallbacks) ? toolContextMap : null,
                 userMessage != null && CollUtil.isNotEmpty(userMessage.getMedia()), reasoningOptions);
+        // 续接走 OpenAI 官方 Responses 时，同一模型保存的输出项（加密 reasoning、原 call_id）按原顺序回放；其它路由不回放密文
+        Long responsesReplayModelId = continuation && chatModel instanceof OpenAiResponsesDelegateChatModel
+                ? model.getId() : null;
 
         // 6. 流式会话。首个对话请求被供应商明确拒为输入超窗时，补救压缩一次，并在同一占位上重发一次
         try {
             streamChat(context, buffer, result, toolContext, messageId, agentId, session, model, chatModel,
-                    buildPrompt(systemMessage, view, noticeMessage, userMessage, attachmentMessage, continuation, chatOptions));
+                    buildPrompt(systemMessage, view, noticeMessage, userMessage, attachmentMessage, continuation,
+                            responsesReplayModelId, chatOptions));
         } catch (RuntimeException e) {
             // 6.1 只按平台的精确错误码识别，不根据状态码、错误文案或 finish_reason 推断
             if (context.isStopped() || !AiChatUtils.isContextLengthExceeded(platform, e)) {
@@ -1436,7 +1441,8 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
             log.info("[generate][助手消息({}) 首个请求被拒为输入超窗，已补救压缩并重发]", messageId);
             try {
                 streamChat(context, buffer, result, toolContext, messageId, agentId, session, model, chatModel,
-                        buildPrompt(systemMessage, compactedView, noticeMessage, userMessage, attachmentMessage, continuation, chatOptions));
+                        buildPrompt(systemMessage, compactedView, noticeMessage, userMessage, attachmentMessage, continuation,
+                                responsesReplayModelId, chatOptions));
             } catch (RuntimeException retryException) {
                 if (!context.isStopped() && AiChatUtils.isContextLengthExceeded(platform, retryException)) {
                     throw new ContextTooLongException(retryException);
@@ -1520,10 +1526,11 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
      * 通知排在历史之后：续接时在原 tool call 与工具结果之后，先接上原工具结果；新一轮时在当前提问之前；续轮时只有通知
      */
     private Prompt buildPrompt(SystemMessage systemMessage, AiSessionCompactor.View view, UserMessage noticeMessage,
-                               UserMessage userMessage, UserMessage attachmentMessage, boolean continuation, ChatOptions chatOptions) {
+                               UserMessage userMessage, UserMessage attachmentMessage, boolean continuation,
+                               Long responsesReplayModelId, ChatOptions chatOptions) {
         List<Message> messages = new ArrayList<>();
         messages.add(systemMessage);
-        messages.addAll(sessionCompactor.buildHistoryMessages(view));
+        messages.addAll(sessionCompactor.buildHistoryMessages(view, responsesReplayModelId));
         // 1. 续接：在原位置替换原提问，附件紧随其后；通知追加在最后
         if (continuation) {
             int index = getLastUserMessageIndex(messages);
@@ -1581,8 +1588,10 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
                 // 子 Agent 的请求按根会话记录：会话数按根会话去重，biz_id 仍指向子会话的助手消息，可追溯
                 .setSessionId(ObjUtil.defaultIfNull(toolContext.getRootSessionId(), session.getId()));
         AiRequestLogAdvisor requestLogAdvisor = new AiRequestLogAdvisor(requestLogService, requestLog);
+        // OpenAI 官方 Responses 路由：记录本次生成的输出项与工具结果，供 ask_question 保存、回答后续接回放
         ToolCallingAdvisor toolCallingAdvisor = ToolCallingAdvisor.builder().toolCallingManager(
-                new AiToolCallCaptureManager(AiToolCallCaptureManager.DEFAULT_DELEGATE, toolContext)).build();
+                new AiToolCallCaptureManager(AiToolCallCaptureManager.DEFAULT_DELEGATE, toolContext,
+                        chatModel instanceof OpenAiResponsesDelegateChatModel)).build();
         InterruptAdvisor interruptAdvisor = InterruptAdvisor.builder().interruptSignal(toolContext::isAskPending).build();
         AiRequestLogStatusEnum logStatus = AiRequestLogStatusEnum.FAIL;
         Throwable logError = null;

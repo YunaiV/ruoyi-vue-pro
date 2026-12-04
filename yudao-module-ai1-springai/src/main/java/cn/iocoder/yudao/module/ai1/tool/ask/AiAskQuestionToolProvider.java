@@ -7,6 +7,7 @@ import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionMessageDO;
 import cn.iocoder.yudao.module.ai1.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai1.tool.AiToolContext;
 import cn.iocoder.yudao.module.ai1.tool.AiToolProvider;
+import cn.iocoder.yudao.module.ai1.util.AiAskQuestionUtils;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
@@ -118,9 +119,12 @@ public class AiAskQuestionToolProvider implements AiToolProvider {
         AssistantMessage.ToolCall toolCall = CollUtil.getFirst(context.getCurrentToolCalls().get());
         // 2. 预算校验：不通过时抛出，由工具循环把错误返回给模型
         List<AiSessionMessageDO.AskQuestion> askQuestions = buildQuestions(questions);
-        // 3. 写入结构化数据（由记录器随分块保存；answers 为空即待回答），并标记本轮有待回答的提问
+        // 3. 写入结构化数据（由记录器随分块保存；answers 为空即待回答），并标记本轮有待回答的提问。
+        // OpenAI Responses 路由：连同之前已执行完的工具批次一并保存这批输出项，回答后续接时按原顺序回放
         AiSessionMessageDO.Ask ask = new AiSessionMessageDO.Ask().setToolCallId(toolCall.id()).setToolName(toolCall.name())
-                .setArguments(toolCall.arguments()).setQuestions(askQuestions);
+                .setArguments(toolCall.arguments()).setQuestions(askQuestions)
+                .setResponsesItems(AiAskQuestionUtils.buildResponsesItems(
+                        context.getCompletedResponsesItems().get(), context.getCurrentOutputParts().get()));
         context.getToolCallData().set(new AiSessionMessageDO.ToolCall().setAsk(ask));
         context.getAskPending().set(true);
         // 4. 空答案：真正的回答在用户提交后，作为原 tool call 的结果续接

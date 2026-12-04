@@ -25,8 +25,8 @@ import java.util.regex.Pattern;
 /**
  * 复用 {@link OpenAiChatModel} 的 {@link ChatModel} 实现类
  *
- * OpenAI、Azure OpenAI，以及其它复用 OpenAiChatModel 的兼容平台（Grok 等，具体见 AiAutoConfiguration、AiModelFactoryImpl），
- * 都经过本类调用 {@link OpenAiChatModel}
+ * OpenAI 的厂商中转、Azure OpenAI，以及其它复用 OpenAiChatModel 的兼容平台（Grok 等，具体见 AiAutoConfiguration、AiModelFactoryImpl），
+ * 都经过本类调用 {@link OpenAiChatModel}；AiModelFactoryImpl 创建的 OpenAI 官方端点改走 Responses API，见 {@link OpenAiResponsesDelegateChatModel}
  *
  * 只补充两点，工具调用、续调用回传思考内容、默认选项都原样交给 {@link OpenAiChatModel}：
  * 1. 流式思考内容的本次增量，见 {@link #stream(Prompt)}
@@ -157,6 +157,20 @@ public class OpenAiDelegateChatModel implements ChatModel {
             return reasoningEffort != null && !StrUtil.equalsIgnoreCase(REASONING_EFFORT_NONE, reasoningEffort);
         }
         return false;
+    }
+
+    /**
+     * 判断 OpenAI 官方型号在未指定推理强度时是否默认推理：全档不接受 temperature 的型号、默认推理强度不为 none 的型号
+     *
+     * 型号标识可带日期快照后缀；未列出的型号按不推理处理
+     *
+     * @param model 型号标识
+     * @return 是否默认推理
+     */
+    public static boolean isDefaultReasoningModel(String model) {
+        String baseModel = getBaseModel(model);
+        return baseModel != null && (TEMPERATURE_UNSUPPORTED_MODELS.contains(baseModel)
+                || DEFAULT_REASONING_MODELS.contains(baseModel));
     }
 
     /**

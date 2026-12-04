@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.framework.ai.core.model;
 
+import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.creation.image.AiImageDO;
@@ -14,6 +15,8 @@ import cn.iocoder.yudao.module.ai1.framework.ai.core.model.deepseek.DeepSeekSpee
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.doubao.DouBaoSpeechModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.minimax.MiniMaxSpeechModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.openai.OpenAiDelegateChatModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.openai.OpenAiResponsesDelegateChatModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.openai.OpenAiResponsesSseFixture;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AbstractAiSpeechModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiSpeechModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.tencent.TencentSpeechModel;
@@ -31,6 +34,7 @@ import cn.iocoder.yudao.module.ai1.framework.ai.core.ocr.volcengine.VolcEngineOc
 import cn.iocoder.yudao.module.ai1.framework.ai.core.reasoning.AiRequestBodyPatcher;
 import cn.iocoder.yudao.module.ai1.util.AiChatUtils;
 import cn.iocoder.yudao.module.ai1.util.AiImageUtils;
+import cn.iocoder.yudao.module.ai1.util.AiUsageUtils;
 import com.alibaba.cloud.ai.model.RerankModel;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -552,7 +556,7 @@ public class AiModelFactoryImplTest {
 
     @Test
     public void testOpenAiProxyAndAzureChat_keepTemperature() throws IOException {
-        // 准备参数：厂商代理地址（非官方端点）、Azure，均保持原有温度行为
+        // 准备参数：厂商代理地址（非官方端点）保持原有温度行为；Azure 部署名为已知推理模型 ID 时按 Azure 语义不发送温度
         ChatModel proxy = modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "test-key", baseUrl, null);
         ChatModel azure = modelFactory.getOrCreateChatModel(AiPlatformEnum.AZURE, "azure-key", baseUrl, null);
 
@@ -565,10 +569,16 @@ public class AiModelFactoryImplTest {
                 "gpt-6.2-astra", 0.7, 100)));
         azure.stream(new Prompt(new UserMessage("你好"), AiChatUtils.buildChatOptions(AiPlatformEnum.AZURE,
                 "gpt-6.2-astra", 0.7, 100))).collectList().block();
-        // 断言：四次请求都发送 temperature
+        // 断言：中转的两次请求发送 temperature；Azure 的两次请求不发送 temperature，最大输出为 max_completion_tokens
         assertEquals(4, requests.size());
-        for (Request request : requests) {
+        for (Request request : requests.subList(0, 2)) {
+            assertEquals("/v1/chat/completions", request.path());
             assertEquals(0.7, MAPPER.readTree(request.body()).path("temperature").asDouble(), request.body());
+        }
+        for (Request request : requests.subList(2, 4)) {
+            JsonNode body = MAPPER.readTree(request.body());
+            assertFalse(body.has("temperature"), request.body());
+            assertEquals(100, body.path("max_completion_tokens").asInt(), request.body());
         }
     }
 
@@ -582,6 +592,179 @@ public class AiModelFactoryImplTest {
         assertFalse(OpenAiDelegateChatModel.isOfficialEndpoint("https://proxyapi.openai.com.cn/v1"));
         assertFalse(OpenAiDelegateChatModel.isOfficialEndpoint("https://openrouter.ai/api/v1"));
         assertFalse(OpenAiDelegateChatModel.isOfficialEndpoint(baseUrl + "/v1"));
+    }
+
+    // ========== OpenAI Responses ==========
+    // 官方端点走 Responses API；中转、Azure 保持 Chat Completions。本机服务模拟 Responses SSE，经 SDK 真实编解码
+
+    @Test
+    public void testOpenAiChat_responsesRoute() {
+        // 官方默认地址、api.openai.com、数据驻留子域名：Responses；有无 Header 一致
+        for (String url : new String[]{null, "", "https://api.openai.com", "https://api.openai.com/v1",
+                "https://eu.api.openai.com/v1"}) {
+            assertInstanceOf(OpenAiResponsesDelegateChatModel.class,
+                    modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "test-key", url, null), url);
+            assertInstanceOf(OpenAiResponsesDelegateChatModel.class,
+                    modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "test-key", url, headers(), 1L, null), url);
+        }
+        // 中转（本机、第三方）：Chat Completions
+        for (String url : new String[]{baseUrl, "https://openrouter.ai/api/v1", "https://api.openai.com.example.com/v1"}) {
+            assertInstanceOf(OpenAiDelegateChatModel.class,
+                    modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "test-key", url, null), url);
+            assertInstanceOf(OpenAiDelegateChatModel.class,
+                    modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "test-key", url, headers(), 1L, null), url);
+        }
+        // Azure 不受影响
+        assertFalse(modelFactory.getOrCreateChatModel(AiPlatformEnum.AZURE, "azure-key", baseUrl, null)
+                instanceof OpenAiResponsesDelegateChatModel);
+    }
+
+    @Test
+    public void testOpenAiResponses_streamReasoningSummaryAndUsage() throws IOException {
+        // 准备参数：与官方端点同一构建方法，请求发到本机服务；推理模型 + 思考强度
+        scriptedResponses = List.of(OpenAiResponsesSseFixture.response("resp_1", "gpt-5.4")
+                .reasoning("rs_1", "ENC_REASONING_1", "先想", "一想")
+                .text("msg_1", "你", "好")
+                .completed(20, 8, 30, 12));
+        ChatModel model = AiModelFactoryImpl.buildOpenAiResponsesChatModel("test-key", baseUrl + "/v1",
+                Map.of("X-Provider", "provider"));
+
+        // 调用：流式，温度为模型配置的 0.7
+        List<ChatResponse> chunks = model.stream(new Prompt(new UserMessage("你好"), AiChatUtils.buildChatOptions(
+                AiPlatformEnum.OPENAI, "gpt-5.4", 0.7, 100, null, null, false,
+                Map.of("reasoning_effort", "high")))).collectList().block();
+
+        // 断言：请求路径、鉴权、Header
+        assertEquals(List.of("/v1/responses"), paths());
+        assertEquals("Bearer test-key", requests.get(0).authorization());
+        assertEquals("provider", requests.get(0).provider());
+        // 断言：请求体。推理模型 + 思考时不发 temperature；最大输出、思考强度、可展示的摘要、不存储、回传加密 reasoning
+        JsonNode body = MAPPER.readTree(requests.get(0).body());
+        assertEquals("gpt-5.4", body.path("model").asText());
+        assertFalse(body.has("temperature"), body.toString());
+        assertEquals(100, body.path("max_output_tokens").asInt());
+        assertEquals("high", body.path("reasoning").path("effort").asText());
+        assertEquals("auto", body.path("reasoning").path("summary").asText());
+        assertFalse(body.path("store").asBoolean(true));
+        assertTrue(body.path("stream").asBoolean());
+        assertTrue(body.path("include").toString().contains("reasoning.encrypted_content"), body.toString());
+        // 断言：思考只展示摘要，按增量各一次，output_item.done 的完整项不重复；不含密文
+        StringBuilder reasoning = new StringBuilder();
+        StringBuilder text = new StringBuilder();
+        ChatResponse last = null;
+        for (ChatResponse chunk : chunks) {
+            reasoning.append(StrUtil.nullToEmpty(AiChatUtils.getChatResponseReasoningContent(chunk)));
+            if (chunk.getResult() != null) {
+                text.append(StrUtil.nullToEmpty(chunk.getResult().getOutput().getText()));
+            }
+            if (AiUsageUtils.isUsagePresent(chunk.getMetadata().getUsage())) {
+                last = chunk;
+            }
+        }
+        assertEquals("先想一想", reasoning.toString());
+        assertEquals("你好", text.toString());
+        // 断言：用量，含 Responses 的缓存读取
+        AiUsageUtils.UsageSnapshot usage = AiUsageUtils.extractUsage(last, AiPlatformEnum.OPENAI.getPlatform());
+        assertEquals(20L, usage.getInputTokens());
+        assertEquals(30L, usage.getOutputTokens());
+        assertEquals(8L, usage.getCacheReadInputTokens());
+
+        // 经 ChatClient 调用（会话、工具循环的路径）：以模型默认选项为底合并后，思考强度、摘要、最大输出与温度适配仍然生效
+        requests.clear();
+        scriptedResponses = List.of(OpenAiResponsesSseFixture.response("resp_2", "gpt-5.4")
+                .text("msg_2", "ok").completed(1, 0, 1, 0));
+        ChatClient.create(model).prompt(new Prompt(new UserMessage("你好"), AiChatUtils.buildChatOptions(
+                AiPlatformEnum.OPENAI, "gpt-5.4", 0.7, 100, null, null, false,
+                Map.of("reasoning_effort", "high")))).stream().chatResponse().collectList().block();
+        JsonNode clientBody = MAPPER.readTree(requests.get(0).body());
+        assertEquals("/v1/responses", requests.get(0).path());
+        assertEquals("gpt-5.4", clientBody.path("model").asText());
+        assertFalse(clientBody.has("temperature"), clientBody.toString());
+        assertEquals(100, clientBody.path("max_output_tokens").asInt());
+        assertEquals("high", clientBody.path("reasoning").path("effort").asText());
+        assertEquals("auto", clientBody.path("reasoning").path("summary").asText());
+        assertEquals("provider", requests.get(0).provider());
+    }
+
+    @Test
+    public void testOpenAiResponses_nonReasoningModelKeepsTemperature() throws IOException {
+        // 准备参数：非推理模型、未配置思考
+        scriptedResponses = List.of(OpenAiResponsesSseFixture.response("resp_1", "gpt-4.1")
+                .text("msg_1", "ok").completed(1, 0, 1, 0));
+        ChatModel model = AiModelFactoryImpl.buildOpenAiResponsesChatModel("test-key", baseUrl + "/v1", null);
+
+        // 调用
+        model.stream(new Prompt(new UserMessage("你好"), AiChatUtils.buildChatOptions(AiPlatformEnum.OPENAI,
+                "gpt-4.1", 0.7, 100))).collectList().block();
+        // 断言：保留 temperature，不发 reasoning
+        JsonNode body = MAPPER.readTree(requests.get(0).body());
+        assertEquals("/v1/responses", requests.get(0).path());
+        assertEquals(0.7, body.path("temperature").asDouble(), body.toString());
+        assertEquals(100, body.path("max_output_tokens").asInt());
+        assertFalse(body.has("reasoning"), body.toString());
+    }
+
+    @Test
+    public void testOpenAiResponses_extraBodyKeepsStateless() throws IOException {
+        // 准备参数：extraBody 带有状态调用的字段与普通字段
+        scriptedResponses = List.of(OpenAiResponsesSseFixture.response("resp_1", "gpt-4.1")
+                .text("msg_1", "ok").completed(1, 0, 1, 0));
+        ChatModel model = AiModelFactoryImpl.buildOpenAiResponsesChatModel("test-key", baseUrl + "/v1", null);
+        Map<String, Object> extraBody = new LinkedHashMap<>();
+        extraBody.put("store", true);
+        extraBody.put("previous_response_id", "resp_old");
+        extraBody.put("include", List.of());
+        extraBody.put("safety_identifier", "user-1");
+
+        // 调用
+        model.stream(new Prompt(new UserMessage("你好"), OpenAiChatOptions.builder().model("gpt-4.1")
+                .extraBody(extraBody).build())).collectList().block();
+        // 断言：仍不存储、回传加密 reasoning，不带上一次响应；普通字段原样带上
+        JsonNode body = MAPPER.readTree(requests.get(0).body());
+        assertFalse(body.path("store").asBoolean(true), body.toString());
+        assertFalse(body.has("previous_response_id"), body.toString());
+        assertTrue(body.path("include").toString().contains("reasoning.encrypted_content"), body.toString());
+        assertEquals("user-1", body.path("safety_identifier").asText(), body.toString());
+    }
+
+    @Test
+    public void testOpenAiResponses_defaultOptions() throws IOException {
+        // 准备参数：业务默认选项（例如 spring.ai.openai 配置的默认模型、采样、最大输出）
+        scriptedResponses = List.of(OpenAiResponsesSseFixture.response("resp_1", "gpt-4.1-mini").text("msg_1", "ok").completed(1, 0, 1, 0),
+                OpenAiResponsesSseFixture.response("resp_2", "gpt-4.1").text("msg_2", "ok").completed(1, 0, 1, 0));
+        ChatModel model = AiModelFactoryImpl.buildOpenAiResponsesChatModel("test-key", baseUrl + "/v1", null,
+                OpenAiChatOptions.builder().model("gpt-4.1-mini").temperature(0.3).maxTokens(50).build());
+
+        // 调用：不带选项；只指定型号
+        model.stream(new Prompt(new UserMessage("你好"))).collectList().block();
+        model.stream(new Prompt(new UserMessage("你好"), OpenAiChatOptions.builder().model("gpt-4.1").build()))
+                .collectList().block();
+        // 断言：不带选项时用默认模型；指定型号时只换型号，采样与最大输出保留
+        JsonNode first = MAPPER.readTree(requests.get(0).body());
+        assertEquals("gpt-4.1-mini", first.path("model").asText(), first.toString());
+        assertEquals(0.3, first.path("temperature").asDouble(), first.toString());
+        assertEquals(50, first.path("max_output_tokens").asInt(), first.toString());
+        JsonNode second = MAPPER.readTree(requests.get(1).body());
+        assertEquals("gpt-4.1", second.path("model").asText(), second.toString());
+        assertEquals(0.3, second.path("temperature").asDouble(), second.toString());
+        assertEquals(50, second.path("max_output_tokens").asInt(), second.toString());
+    }
+
+    @Test
+    public void testGetDefaultChatModel_openAiRoute() {
+        // 官方端点（未配置地址时 SDK 使用官方地址）：Responses；中转：Chat Completions
+        springUtil.when(() -> SpringUtil.getBean(OpenAiChatModel.class)).thenReturn(OpenAiChatModel.builder()
+                .options(OpenAiChatOptions.builder().apiKey("test-key").model("gpt-4.1-mini").temperature(0.3).build())
+                .toolCallingManager(DefaultToolCallingManager.builder().build()).build());
+        ChatModel official = modelFactory.getDefaultChatModel(AiPlatformEnum.OPENAI);
+        assertInstanceOf(OpenAiResponsesDelegateChatModel.class, official);
+        // 配置的默认模型、采样作为业务默认选项保留
+        assertEquals("gpt-4.1-mini", official.getOptions().getModel());
+        assertEquals(0.3, official.getOptions().getTemperature());
+        springUtil.when(() -> SpringUtil.getBean(OpenAiChatModel.class)).thenReturn(OpenAiChatModel.builder()
+                .options(OpenAiChatOptions.builder().baseUrl(baseUrl + "/v1").apiKey("test-key").build())
+                .toolCallingManager(DefaultToolCallingManager.builder().build()).build());
+        assertInstanceOf(OpenAiDelegateChatModel.class, modelFactory.getDefaultChatModel(AiPlatformEnum.OPENAI));
     }
 
     // ========== OpenAI 向量 ==========

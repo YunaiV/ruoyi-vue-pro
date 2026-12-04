@@ -212,7 +212,7 @@ public class AiSessionMessagePartBuffer implements AiToolContext.RefCollector, A
         AiSessionMessageDO.Part part = AiSessionMessageDO.Part.builder().id(nextPartId())
                 .type(AiSessionMessagePartTypeEnum.TOOL.getType()).toolCall(toolCall).build();
         parts.add(part);
-        emit(AiSessionStreamEventEnum.PART.getEvent(), copyPart(part));
+        emitPart(part);
         return part.getId();
     }
 
@@ -270,7 +270,7 @@ public class AiSessionMessagePartBuffer implements AiToolContext.RefCollector, A
             toolCall.setError(StrUtil.maxLength(StrUtil.blankToDefault(error, "工具执行失败"),
                     AiSessionUtils.ERROR_MAX_LENGTH));
         }
-        emit(AiSessionStreamEventEnum.PART.getEvent(), copyPart(part));
+        emitPart(part);
     }
 
     /**
@@ -292,7 +292,7 @@ public class AiSessionMessagePartBuffer implements AiToolContext.RefCollector, A
         }
         // 3. 写入副本并下发整个分块，避免调用方之后的修改影响缓冲
         part.getToolCall().setSubAgent(copySubAgent(subAgent));
-        emit(AiSessionStreamEventEnum.PART.getEvent(), copyPart(part));
+        emitPart(part);
     }
 
     /**
@@ -313,7 +313,7 @@ public class AiSessionMessagePartBuffer implements AiToolContext.RefCollector, A
         }
         // 3. 追加并下发
         parts.add(part);
-        emit(AiSessionStreamEventEnum.PART.getEvent(), copyPart(part));
+        emitPart(part);
         return true;
     }
 
@@ -534,6 +534,17 @@ public class AiSessionMessagePartBuffer implements AiToolContext.RefCollector, A
         if (sink != null) {
             sink.emit(event, data);
         }
+    }
+
+    /**
+     * 下发分块：使用深拷贝，并去掉仅供服务端续接回放的 Responses 输出项（含加密 reasoning），不进入 SSE 与结果流
+     */
+    private void emitPart(AiSessionMessageDO.Part part) {
+        AiSessionMessageDO.Part copy = copyPart(part);
+        if (copy.getToolCall() != null && copy.getToolCall().getAsk() != null) {
+            copy.getToolCall().getAsk().setResponsesItems(null);
+        }
+        emit(AiSessionStreamEventEnum.PART.getEvent(), copy);
     }
 
     /**

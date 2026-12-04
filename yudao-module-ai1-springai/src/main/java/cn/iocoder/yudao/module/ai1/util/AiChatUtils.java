@@ -323,15 +323,18 @@ public class AiChatUtils {
         if (output.getMetadata().containsKey(OpenAiDelegateChatModel.REASONING_CONTENT)) {
             return MapUtil.getStr(output.getMetadata(), OpenAiDelegateChatModel.REASONING_CONTENT);
         }
-        // Claude、Ollama 等：取 ReasoningPart 的可展示文本
+        // Claude、Ollama、OpenAI Responses 等：取 ReasoningPart 的可展示文本
         return getReasoningPartsText(output);
     }
 
     /**
      * 拼接 AssistantMessage 中 ReasoningPart 的可展示文本
      *
-     * 流式时每个 chunk 只带本次增量（Claude 的 thinking_delta、Ollama 的 thinking），原样拼接，不做 trim；
-     * 只有签名、opaque 密文（Claude 的 signature、redacted_thinking）而没有文本的 part 跳过
+     * 1. 流式时每个 chunk 只带本次增量（Claude 的 thinking_delta、Ollama 的 thinking、OpenAI Responses 的推理摘要增量），
+     *    原样拼接，不做 trim
+     * 2. 有原文（text）时取原文；没有原文时取推理摘要（summary）：OpenAI Responses 只返回推理摘要，
+     *    流式已下发过的摘要，SDK 在输出项结束时不会再带上，不会重复追加
+     * 3. 只有签名、opaque 密文（Claude 的 signature、redacted_thinking，OpenAI Responses 的 encrypted_content）的 part 跳过
      *
      * @param output 模型输出
      * @return 可展示文本；没有时返回 null
@@ -343,8 +346,9 @@ public class AiChatUtils {
         }
         StringBuilder text = new StringBuilder();
         for (ReasoningPart part : parts) {
-            if (StrUtil.isNotEmpty(part.text())) {
-                text.append(part.text());
+            String partText = StrUtil.isNotEmpty(part.text()) ? part.text() : part.summary();
+            if (StrUtil.isNotEmpty(partText)) {
+                text.append(partText);
             }
         }
         return text.length() > 0 ? text.toString() : null;

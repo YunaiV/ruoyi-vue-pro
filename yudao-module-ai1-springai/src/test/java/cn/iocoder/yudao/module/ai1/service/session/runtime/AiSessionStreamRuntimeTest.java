@@ -15,14 +15,19 @@ import cn.iocoder.yudao.module.ai1.enums.model.AiModelTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai1.enums.requestlog.AiRequestLogBizTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.requestlog.AiRequestLogStatusEnum;
+import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessagePartTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageRoleEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageStatusEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageToolStatusEnum;
 import cn.iocoder.yudao.module.ai1.framework.ai.config.YudaoAiProperties;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.openai.OpenAiDelegateChatModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.openai.OpenAiResponsesDelegateChatModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.openai.OpenAiResponsesSseFixture;
 import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai1.service.memory.AiMemoryTool;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai1.service.requestlog.AiRequestLogService;
+import cn.iocoder.yudao.module.ai1.service.requestlog.AiRequestLogServiceImpl;
 import cn.iocoder.yudao.module.ai1.service.requestlog.dto.AiRequestLogCreateReqDTO;
 import cn.iocoder.yudao.module.ai1.service.sandbox.AiSandboxInstanceService;
 import cn.iocoder.yudao.module.ai1.service.sandbox.bo.AiSandboxRuntimeBO;
@@ -32,8 +37,12 @@ import cn.iocoder.yudao.module.ai1.service.session.bo.AiSessionSubAgentChainBO;
 import cn.iocoder.yudao.module.ai1.tool.AiToolContext;
 import cn.iocoder.yudao.module.ai1.tool.AiToolProvider;
 import cn.iocoder.yudao.module.ai1.tool.ask.AiAskQuestionToolProvider;
+import cn.iocoder.yudao.module.ai1.util.AiAskQuestionUtils;
 import cn.iocoder.yudao.module.ai1.util.AiDocumentUtils;
 import cn.iocoder.yudao.module.ai1.util.AiSessionUtils;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -69,6 +78,14 @@ import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.model.tool.ToolCallingChatOptions;
+import org.springframework.ai.model.tool.DefaultToolCallingManager;
+import org.springframework.ai.openai.OpenAiChatModel;
+import org.springframework.ai.openai.OpenAiChatOptions;
+import org.springframework.ai.openai.responses.OpenAiResponsesChatModel;
+import org.springframework.ai.openai.responses.OpenAiResponsesChatOptions;
+import org.springframework.ai.tool.ToolCallback;
+import org.springframework.ai.tool.definition.DefaultToolDefinition;
+import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import reactor.core.publisher.Flux;
@@ -76,6 +93,9 @@ import reactor.core.publisher.Sinks;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -86,6 +106,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CancellationException;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -2214,6 +2235,8 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         assertEquals(arguments, ask.getArguments());
         assertNull(ask.getAnswers());
         assertEquals("选哪个方案？", ask.getQuestions().get(0).getQuestion());
+        // 非 OpenAI Responses 路由：不记录、不保存输出项
+        assertNull(ask.getResponsesItems());
         List<String> types = captureResultTypes();
         assertFalse(types.contains("error"));
         assertEquals("done", types.get(types.size() - 1));
@@ -2392,6 +2415,442 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         verify(modelService, never()).validateChatModel(eq(1L), eq(2L));
         verify(sessionMessageService).updateGeneratingAssistantMessage(argThat(message -> Long.valueOf(5L).equals(message.getModelId())
                 && "qwen-max".equals(message.getModel())));
+    }
+
+    // ========== OpenAI Responses ==========
+    // 本机 HTTP 服务模拟 OpenAI Responses / Chat Completions 的 SSE，经 SDK 真实编解码；断言实际出站的完整请求体
+
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final String ASK_ARGUMENTS = "{\"questions\":[{\"question\":\"选哪个方案？\",\"header\":\"方案\","
+            + "\"options\":[{\"label\":\"A\",\"description\":\"快\"},{\"label\":\"B\",\"description\":\"稳\"}],"
+            + "\"multiSelect\":false}]}";
+
+    @Test
+    public void testHandleTask_openAiResponsesToolRound() throws Exception {
+        // 普通工具回合：同一流内两次模型请求，第二次回放加密 reasoning、原 call_id 与工具结果
+        List<String> paths = new CopyOnWriteArrayList<>();
+        List<String> bodies = new CopyOnWriteArrayList<>();
+        HttpServer server = startServer(paths, bodies, List.of(
+                OpenAiResponsesSseFixture.response("resp_1", "gpt-6.2-astra")
+                        .reasoning("rs_1", "ENC_TOOL_1", "查一下", "天气")
+                        .functionCall("fc_1", "call_weather", "lookup_weather", "{\"city\":\"杭州\"}")
+                        .completed(10, 2, 5, 3),
+                OpenAiResponsesSseFixture.response("resp_2", "gpt-6.2-astra")
+                        .reasoning("rs_2", "ENC_TOOL_2", "整理结果")
+                        .text("msg_2", "杭州", "晴")
+                        .completed(20, 4, 6, 2)));
+        try {
+            AtomicInteger toolCalls = new AtomicInteger();
+            ReflectionTestUtils.setField(runtime, "toolProviders",
+                    List.<AiToolProvider>of(context -> List.of(buildWeatherTool(toolCalls))));
+            mockResponsesGenerate(server);
+
+            runtime.handleTask(RECORD_ID, buildTaskFields());
+
+            // 两次请求都走 /v1/responses，工具执行一次
+            assertEquals(List.of("/v1/responses", "/v1/responses"), paths);
+            assertEquals(1, toolCalls.get());
+            // 第一次：推理模型不发 temperature；可展示的摘要；不存储，回传加密 reasoning
+            JsonNode first = MAPPER.readTree(bodies.get(0));
+            assertFalse(first.has("temperature"), first.toString());
+            assertEquals("auto", first.path("reasoning").path("summary").asText());
+            assertFalse(first.path("store").asBoolean(true));
+            assertTrue(first.path("include").toString().contains("reasoning.encrypted_content"));
+            assertEquals("lookup_weather", first.path("tools").get(0).path("name").asText());
+            // 第二次：user → reasoning（加密）→ function_call → function_call_output，同一 call_id
+            JsonNode input = MAPPER.readTree(bodies.get(1)).path("input");
+            int user = indexOf(input, item -> "user".equals(item.path("role").asText()));
+            int reasoning = indexOf(input, item -> "reasoning".equals(item.path("type").asText()));
+            int call = indexOf(input, item -> "function_call".equals(item.path("type").asText()));
+            int output = indexOf(input, item -> "function_call_output".equals(item.path("type").asText()));
+            assertTrue(user >= 0 && user < reasoning && reasoning < call && call < output, input.toString());
+            assertEquals("rs_1", input.get(reasoning).path("id").asText());
+            assertEquals("ENC_TOOL_1", input.get(reasoning).path("encrypted_content").asText());
+            assertEquals("call_weather", input.get(call).path("call_id").asText());
+            assertEquals("fc_1", input.get(call).path("id").asText());
+            assertEquals("call_weather", input.get(output).path("call_id").asText());
+            assertEquals("晴", input.get(output).path("output").asText());
+            // 保存：思考只有摘要，各增量一次；正文；用量两轮累加
+            AiSessionMessageDO saved = captureSavedMessage();
+            assertEquals(AiSessionMessageStatusEnum.SUCCESS.getStatus(), saved.getStatus());
+            assertEquals("查一下天气整理结果", joinPartText(saved, AiSessionMessagePartTypeEnum.REASONING));
+            assertEquals("杭州晴", joinPartText(saved, AiSessionMessagePartTypeEnum.TEXT));
+            assertEquals(30L, saved.getInputTokens());
+            assertEquals(11L, saved.getOutputTokens());
+            assertEquals(41L, saved.getTotalTokens());
+            // 请求日志：一次生成一条，两轮用量与缓存读取累加
+            AiRequestLogCreateReqDTO requestLog = captureRequestLog();
+            assertEquals(30L, requestLog.getInputTokens());
+            assertEquals(11L, requestLog.getOutputTokens());
+            assertEquals(6L, requestLog.getCacheReadInputTokens());
+            // 结果流（SSE）、保存的分块、请求日志（含响应元数据）都不含密文
+            assertNoCiphertext(captureResultData(), "ENC_TOOL", "rs_1");
+            assertNoCiphertext(List.of(JsonUtils.toJsonString(requestLog)), "ENC_TOOL");
+            assertNoCiphertext(List.of(JsonUtils.toJsonString(saved)), "ENC_TOOL", "rs_1");
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    public void testHandleTask_openAiResponsesAskContinuation() throws Exception {
+        // 普通工具 → Ask → 回答：提问时服务端保存本次生成的全部输出项（之前的工具批次 + 提问这批）；
+        // 回答后续接，按原顺序回放两批的加密 reasoning、原 call_id、工具结果与回答，普通工具不重复执行
+        List<String> paths = new CopyOnWriteArrayList<>();
+        List<String> bodies = new CopyOnWriteArrayList<>();
+        HttpServer server = startServer(paths, bodies, List.of(
+                OpenAiResponsesSseFixture.response("resp_0", "gpt-6.2-astra")
+                        .reasoning("rs_weather", "ENC_WEATHER", "先查", "天气")
+                        .functionCall("fc_weather", "call_weather", "lookup_weather", "{\"city\":\"杭州\"}")
+                        .completed(8, 0, 4, 1),
+                OpenAiResponsesSseFixture.response("resp_1", "gpt-6.2-astra")
+                        .reasoning("rs_1", "ENC_ASK", "需要", "确认")
+                        .text("msg_1", "我先确认一下")
+                        .functionCall("fc_1", "call_ask", "ask_question", ASK_ARGUMENTS)
+                        .completed(10, 0, 5, 3),
+                OpenAiResponsesSseFixture.response("resp_2", "gpt-6.2-astra")
+                        .text("msg_2", "好的，按方案 A")
+                        .completed(30, 10, 4, 0)));
+        try {
+            AtomicInteger weatherCalls = new AtomicInteger();
+            AiAskQuestionToolProvider askProvider = new AiAskQuestionToolProvider();
+            ReflectionTestUtils.setField(askProvider, "aiProperties", aiProperties);
+            ReflectionTestUtils.setField(runtime, "toolProviders", List.<AiToolProvider>of(askProvider,
+                    context -> List.of(buildWeatherTool(weatherCalls))));
+            mockResponsesGenerate(server);
+
+            // 1.1 普通工具一批，之后提问：InterruptAdvisor 在下一次模型请求之前结束本轮
+            runtime.handleTask(RECORD_ID, buildTaskFields());
+
+            assertEquals(2, bodies.size());
+            assertEquals(1, weatherCalls.get());
+            AiSessionMessageDO saved = captureSavedMessage();
+            assertEquals(AiSessionMessageStatusEnum.SUCCESS.getStatus(), saved.getStatus());
+            assertEquals(2L, saved.getModelId());
+            assertEquals("先查天气需要确认", joinPartText(saved, AiSessionMessagePartTypeEnum.REASONING));
+            assertEquals("我先确认一下", joinPartText(saved, AiSessionMessagePartTypeEnum.TEXT));
+            AiSessionMessageDO.Ask ask = AiAskQuestionUtils.getAsk(saved.getParts());
+            assertEquals("call_ask", ask.getToolCallId());
+            assertNull(ask.getAnswers());
+            // 1.2 服务端保存的输出项：SDK 聚合后的最终值；之前的工具批次（含结果）在前，提问这批在后
+            List<AiSessionMessageDO.ResponsesItem> items = ask.getResponsesItems();
+            assertEquals(List.of("reasoning", "tool_call", "tool_result", "reasoning", "text", "tool_call"),
+                    items.stream().map(AiSessionMessageDO.ResponsesItem::getType).collect(Collectors.toList()));
+            assertEquals("ENC_WEATHER", items.get(0).getEncryptedContent());
+            assertEquals("rs_weather", items.get(0).getAttributes().get("itemId"));
+            assertEquals("call_weather", items.get(1).getToolCallId());
+            assertEquals("fc_weather", items.get(1).getAttributes().get("itemId"));
+            assertEquals("call_weather", items.get(2).getToolCallId());
+            assertEquals("晴", items.get(2).getResult());
+            assertEquals("ENC_ASK", items.get(3).getEncryptedContent());
+            assertEquals("需要确认", items.get(3).getSummary());
+            assertEquals("rs_1", items.get(3).getAttributes().get("itemId"));
+            assertEquals("call_ask", items.get(5).getToolCallId());
+            assertEquals(ASK_ARGUMENTS, items.get(5).getArguments());
+            assertEquals("fc_1", items.get(5).getAttributes().get("itemId"));
+            // 1.3 下发：结果流（SSE）、响应投影都不含密文
+            assertNoCiphertext(captureResultData(), "ENC_WEATHER", "ENC_ASK", "rs_weather", "rs_1");
+            assertNoCiphertext(List.of(JsonUtils.toJsonString(AiAskQuestionUtils.removeResponsesItems(saved.getParts()))),
+                    "ENC_WEATHER", "ENC_ASK", "rs_weather", "rs_1");
+            assertNotNull(AiAskQuestionUtils.getAsk(saved.getParts()).getResponsesItems());
+            assertEquals(18L, captureRequestLog().getInputTokens());
+
+            // 2.1 回答：按保存的 JSON 往返，登记回答
+            AiSessionMessageDO asked = JsonUtils.parseObject(JsonUtils.toJsonString(saved), AiSessionMessageDO.class)
+                    .setId(MESSAGE_ID - 1).setSessionId(SESSION_ID).setRole(AiSessionMessageRoleEnum.ASSISTANT.getRole());
+            AiAskQuestionUtils.getAsk(asked.getParts())
+                    .setAnswers(List.of(new AiSessionMessageDO.AskAnswer(List.of("A"), null, null)));
+            AiSessionMessageDO question = new AiSessionMessageDO().setId(MESSAGE_ID - 2).setSessionId(SESSION_ID)
+                    .setRole(AiSessionMessageRoleEnum.USER.getRole()).setStatus(AiSessionMessageStatusEnum.SUCCESS.getStatus())
+                    .setParts(AiSessionUtils.buildTextParts("你好"));
+            when(sessionMessageService.getNormalSessionMessageList(eq(SESSION_ID), anyLong(), eq(MESSAGE_ID)))
+                    .thenReturn(new ArrayList<>(List.of(question, asked)));
+            clearInvocations(resultStream, sessionMessageService, requestLogService);
+            Map<String, String> fields = buildTaskFields();
+            fields.put("content", "");
+            fields.put("continuation", "true");
+            // 2.2 续接：原 SSE 路径继续，只请求一次，普通工具不再执行
+            runtime.handleTask(RECORD_ID, fields);
+
+            assertEquals(List.of("/v1/responses", "/v1/responses", "/v1/responses"), paths);
+            assertEquals(1, weatherCalls.get());
+            // 2.3 第三个请求：user → 天气批次（reasoning、调用、结果）→ 提问批次（reasoning、正文、调用）→ 回答
+            JsonNode input = MAPPER.readTree(bodies.get(2)).path("input");
+            int user = indexOf(input, item -> "user".equals(item.path("role").asText()));
+            int weatherReasoning = indexOf(input, item -> "rs_weather".equals(item.path("id").asText()));
+            int weatherCall = indexOf(input, item -> "function_call".equals(item.path("type").asText())
+                    && "call_weather".equals(item.path("call_id").asText()));
+            int weatherOutput = indexOf(input, item -> "function_call_output".equals(item.path("type").asText())
+                    && "call_weather".equals(item.path("call_id").asText()));
+            int askReasoning = indexOf(input, item -> "rs_1".equals(item.path("id").asText()));
+            int text = indexOf(input, item -> "assistant".equals(item.path("role").asText())
+                    && item.toString().contains("我先确认一下"));
+            int askCall = indexOf(input, item -> "function_call".equals(item.path("type").asText())
+                    && "call_ask".equals(item.path("call_id").asText()));
+            int askOutput = indexOf(input, item -> "function_call_output".equals(item.path("type").asText())
+                    && "call_ask".equals(item.path("call_id").asText()));
+            assertTrue(user >= 0 && user < weatherReasoning && weatherReasoning < weatherCall && weatherCall < weatherOutput
+                    && weatherOutput < askReasoning && askReasoning < text && text < askCall && askCall < askOutput,
+                    input.toString());
+            assertEquals("reasoning", input.get(weatherReasoning).path("type").asText());
+            assertEquals("ENC_WEATHER", input.get(weatherReasoning).path("encrypted_content").asText());
+            assertEquals("fc_weather", input.get(weatherCall).path("id").asText());
+            assertEquals("lookup_weather", input.get(weatherCall).path("name").asText());
+            assertEquals("晴", input.get(weatherOutput).path("output").asText());
+            assertEquals("reasoning", input.get(askReasoning).path("type").asText());
+            assertEquals("ENC_ASK", input.get(askReasoning).path("encrypted_content").asText());
+            assertEquals("需要确认", input.get(askReasoning).path("summary").get(0).path("text").asText());
+            assertEquals("fc_1", input.get(askCall).path("id").asText());
+            assertEquals("ask_question", input.get(askCall).path("name").asText());
+            assertEquals(ASK_ARGUMENTS, input.get(askCall).path("arguments").asText());
+            assertTrue(input.get(askOutput).path("output").asText().startsWith("用户已回答你的问题"), input.toString());
+            // 不重复：正文一次，两个调用、两个结果各一次
+            assertEquals(1, countOf(input, item -> item.toString().contains("我先确认一下")));
+            assertEquals(2, countOf(input, item -> "function_call".equals(item.path("type").asText())));
+            assertEquals(2, countOf(input, item -> "function_call_output".equals(item.path("type").asText())));
+            assertEquals(2, countOf(input, item -> "reasoning".equals(item.path("type").asText())));
+            // 续接结果：正文、用量、请求日志各一份，SSE 不含密文
+            AiSessionMessageDO continued = captureSavedMessage();
+            assertEquals("好的，按方案 A", joinPartText(continued, AiSessionMessagePartTypeEnum.TEXT));
+            assertEquals(30L, continued.getInputTokens());
+            assertEquals(4L, continued.getOutputTokens());
+            AiRequestLogCreateReqDTO requestLog = captureRequestLog();
+            assertEquals(30L, requestLog.getInputTokens());
+            assertEquals(10L, requestLog.getCacheReadInputTokens());
+            assertNoCiphertext(List.of(JsonUtils.toJsonString(requestLog)), "ENC_WEATHER", "ENC_ASK");
+            assertNoCiphertext(captureResultData(), "ENC_WEATHER", "ENC_ASK", "rs_weather", "rs_1");
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    public void testHandleTask_openAiResponsesPlainAskAfterTool() throws Exception {
+        // 不推理的型号（无加密 reasoning）：普通工具 → Ask → 回答，续接仍按原顺序回放之前的调用与结果
+        List<String> paths = new CopyOnWriteArrayList<>();
+        List<String> bodies = new CopyOnWriteArrayList<>();
+        HttpServer server = startServer(paths, bodies, List.of(
+                OpenAiResponsesSseFixture.response("resp_0", "gpt-4.1")
+                        .functionCall("fc_weather", "call_weather", "lookup_weather", "{\"city\":\"杭州\"}")
+                        .completed(8, 0, 4, 0),
+                OpenAiResponsesSseFixture.response("resp_1", "gpt-4.1")
+                        .functionCall("fc_1", "call_ask", "ask_question", ASK_ARGUMENTS)
+                        .completed(10, 0, 5, 0),
+                OpenAiResponsesSseFixture.response("resp_2", "gpt-4.1")
+                        .text("msg_2", "好的，按方案 A")
+                        .completed(30, 0, 4, 0)));
+        try {
+            AtomicInteger weatherCalls = new AtomicInteger();
+            AiAskQuestionToolProvider askProvider = new AiAskQuestionToolProvider();
+            ReflectionTestUtils.setField(askProvider, "aiProperties", aiProperties);
+            ReflectionTestUtils.setField(runtime, "toolProviders", List.<AiToolProvider>of(askProvider,
+                    context -> List.of(buildWeatherTool(weatherCalls))));
+            mockResponsesGenerate(server, "gpt-4.1");
+
+            // 1. 普通工具一批，之后提问：保存之前的调用与结果
+            runtime.handleTask(RECORD_ID, buildTaskFields());
+
+            assertEquals(2, bodies.size());
+            AiSessionMessageDO saved = captureSavedMessage();
+            List<AiSessionMessageDO.ResponsesItem> items = AiAskQuestionUtils.getAsk(saved.getParts()).getResponsesItems();
+            assertEquals(List.of("tool_call", "tool_result", "tool_call"),
+                    items.stream().map(AiSessionMessageDO.ResponsesItem::getType).collect(Collectors.toList()));
+            assertEquals("晴", items.get(1).getResult());
+
+            // 2. 回答后续接
+            AiSessionMessageDO asked = JsonUtils.parseObject(JsonUtils.toJsonString(saved), AiSessionMessageDO.class)
+                    .setId(MESSAGE_ID - 1).setSessionId(SESSION_ID).setRole(AiSessionMessageRoleEnum.ASSISTANT.getRole());
+            AiAskQuestionUtils.getAsk(asked.getParts())
+                    .setAnswers(List.of(new AiSessionMessageDO.AskAnswer(List.of("A"), null, null)));
+            AiSessionMessageDO question = new AiSessionMessageDO().setId(MESSAGE_ID - 2).setSessionId(SESSION_ID)
+                    .setRole(AiSessionMessageRoleEnum.USER.getRole()).setStatus(AiSessionMessageStatusEnum.SUCCESS.getStatus())
+                    .setParts(AiSessionUtils.buildTextParts("你好"));
+            when(sessionMessageService.getNormalSessionMessageList(eq(SESSION_ID), anyLong(), eq(MESSAGE_ID)))
+                    .thenReturn(new ArrayList<>(List.of(question, asked)));
+            Map<String, String> fields = buildTaskFields();
+            fields.put("content", "");
+            fields.put("continuation", "true");
+            runtime.handleTask(RECORD_ID, fields);
+
+            // 第三个请求：user → call_weather 调用 → 结果 → call_ask 调用 → 回答；没有 reasoning，普通工具不重复执行
+            assertEquals(3, bodies.size());
+            assertEquals(1, weatherCalls.get());
+            JsonNode input = MAPPER.readTree(bodies.get(2)).path("input");
+            int user = indexOf(input, item -> "user".equals(item.path("role").asText()));
+            int weatherCall = indexOf(input, item -> "function_call".equals(item.path("type").asText())
+                    && "call_weather".equals(item.path("call_id").asText()));
+            int weatherOutput = indexOf(input, item -> "function_call_output".equals(item.path("type").asText())
+                    && "call_weather".equals(item.path("call_id").asText()));
+            int askCall = indexOf(input, item -> "function_call".equals(item.path("type").asText())
+                    && "call_ask".equals(item.path("call_id").asText()));
+            int askOutput = indexOf(input, item -> "function_call_output".equals(item.path("type").asText())
+                    && "call_ask".equals(item.path("call_id").asText()));
+            assertTrue(user >= 0 && user < weatherCall && weatherCall < weatherOutput && weatherOutput < askCall
+                    && askCall < askOutput, input.toString());
+            assertEquals("fc_weather", input.get(weatherCall).path("id").asText());
+            assertEquals("晴", input.get(weatherOutput).path("output").asText());
+            assertEquals(2, countOf(input, item -> "function_call".equals(item.path("type").asText())));
+            assertEquals(2, countOf(input, item -> "function_call_output".equals(item.path("type").asText())));
+            assertEquals(0, countOf(input, item -> "reasoning".equals(item.path("type").asText())));
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    public void testHandleTask_openAiRelayAskContinuationWithoutCiphertext() throws Exception {
+        // 中转（Chat Completions）续接带 Responses 输出项的提问：按原 call_id 回放，不发送 OpenAI 密文与 item 编号
+        List<String> paths = new CopyOnWriteArrayList<>();
+        List<String> bodies = new CopyOnWriteArrayList<>();
+        HttpServer server = startServer(paths, bodies, List.of("data: {\"id\":\"r1\",\"object\":\"chat.completion.chunk\","
+                + "\"created\":1,\"model\":\"gpt-6.2-astra\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\","
+                + "\"content\":\"好的\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"));
+        try {
+            mockGenerate(new AiAgentDO().setId(AGENT_ID).setName("客服").setProviderId(1L).setModelId(2L));
+            when(modelService.getChatModel(eq(2L), any(), eq(SESSION_ID))).thenReturn(new OpenAiDelegateChatModel(
+                    OpenAiChatModel.builder().options(OpenAiChatOptions.builder()
+                                    .baseUrl("http://127.0.0.1:" + server.getAddress().getPort() + "/v1").apiKey("test-key").build())
+                            .toolCallingManager(DefaultToolCallingManager.builder().build()).build()));
+            AiSessionMessageDO.Ask ask = new AiSessionMessageDO.Ask().setToolCallId("call_ask").setToolName("ask_question")
+                    .setArguments(ASK_ARGUMENTS)
+                    .setQuestions(List.of(new AiSessionMessageDO.AskQuestion("选哪个方案？", "方案", List.of(), false)))
+                    .setAnswers(List.of(new AiSessionMessageDO.AskAnswer(List.of("A"), null, null)))
+                    .setResponsesItems(List.of(new AiSessionMessageDO.ResponsesItem().setType("reasoning")
+                                    .setSummary("需要确认").setEncryptedContent("ENC_ASK").setAttributes(Map.of("itemId", "rs_1")),
+                            new AiSessionMessageDO.ResponsesItem().setType("tool_call").setToolCallId("call_ask")
+                                    .setToolName("ask_question").setArguments(ASK_ARGUMENTS).setAttributes(Map.of("itemId", "fc_1"))));
+            AiSessionMessageDO asked = new AiSessionMessageDO().setId(MESSAGE_ID - 1).setSessionId(SESSION_ID).setModelId(2L)
+                    .setRole(AiSessionMessageRoleEnum.ASSISTANT.getRole()).setStatus(AiSessionMessageStatusEnum.SUCCESS.getStatus())
+                    .setParts(List.of(new AiSessionMessageDO.Part().setType("tool")
+                            .setToolCall(new AiSessionMessageDO.ToolCall().setName("ask_question").setAsk(ask))));
+            AiSessionMessageDO question = new AiSessionMessageDO().setId(MESSAGE_ID - 2).setSessionId(SESSION_ID)
+                    .setRole(AiSessionMessageRoleEnum.USER.getRole()).setStatus(AiSessionMessageStatusEnum.SUCCESS.getStatus())
+                    .setParts(AiSessionUtils.buildTextParts("你好"));
+            when(sessionMessageService.getNormalSessionMessageList(eq(SESSION_ID), anyLong(), eq(MESSAGE_ID)))
+                    .thenReturn(new ArrayList<>(List.of(question, asked)));
+            Map<String, String> fields = buildTaskFields();
+            fields.put("content", "");
+            fields.put("continuation", "true");
+
+            runtime.handleTask(RECORD_ID, fields);
+
+            assertEquals(List.of("/v1/chat/completions"), paths);
+            assertTrue(bodies.get(0).contains("\"call_ask\""), bodies.get(0));
+            assertNoCiphertext(bodies, "ENC_ASK", "rs_1", "fc_1");
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    /**
+     * mock 一次走 OpenAI Responses 的生成：推理模型，ChatModel 为真实的 Responses 客户端，请求发到本机服务；
+     * 请求日志按真实实现采集用量
+     */
+    private void mockResponsesGenerate(HttpServer server) {
+        mockResponsesGenerate(server, "gpt-6.2-astra");
+    }
+
+    private void mockResponsesGenerate(HttpServer server, String modelName) {
+        mockGenerate(new AiAgentDO().setId(AGENT_ID).setName("客服").setProviderId(1L).setModelId(2L));
+        when(modelService.validateChatModel(1L, 2L)).thenReturn(buildModel(2L, modelName));
+        when(modelService.getChatModel(eq(2L), any(), eq(SESSION_ID))).thenReturn(new OpenAiResponsesDelegateChatModel(
+                OpenAiResponsesChatModel.builder().options(OpenAiResponsesChatOptions.builder()
+                                .baseUrl("http://127.0.0.1:" + server.getAddress().getPort() + "/v1").apiKey("test-key").build())
+                        .toolCallingManager(DefaultToolCallingManager.builder().build()).build()));
+        AiRequestLogServiceImpl realRequestLogService = new AiRequestLogServiceImpl();
+        when(requestLogService.buildCreateReqDTO(anyString(), any(), any(), any(), any())).thenAnswer(invocation ->
+                realRequestLogService.buildCreateReqDTO(invocation.getArgument(0), invocation.getArgument(1),
+                        invocation.getArgument(2), invocation.getArgument(3), invocation.getArgument(4)));
+        doAnswer(invocation -> {
+            realRequestLogService.setCreateReqDTO(invocation.getArgument(0), invocation.getArgument(1), invocation.getArgument(2));
+            return null;
+        }).when(requestLogService).setCreateReqDTO(any(), any(), any());
+    }
+
+    /**
+     * 启动本机服务：按请求顺序返回预设的 SSE，记录路径与请求体
+     */
+    private static HttpServer startServer(List<String> paths, List<String> bodies, List<String> responses) throws IOException {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            try (InputStream in = exchange.getRequestBody()) {
+                bodies.add(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+            }
+            paths.add(exchange.getRequestURI().getPath());
+            byte[] bytes = responses.get(Math.min(bodies.size(), responses.size()) - 1).getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "text/event-stream");
+            exchange.sendResponseHeaders(200, bytes.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(bytes);
+            }
+        });
+        server.start();
+        return server;
+    }
+
+    private static ToolCallback buildWeatherTool(AtomicInteger calls) {
+        return new ToolCallback() {
+
+            @Override
+            public ToolDefinition getToolDefinition() {
+                return DefaultToolDefinition.builder().name("lookup_weather").description("查询天气")
+                        .inputSchema("{\"type\":\"object\",\"properties\":{\"city\":{\"type\":\"string\"}}}").build();
+            }
+
+            @Override
+            public String call(String toolInput) {
+                calls.incrementAndGet();
+                return "晴";
+            }
+
+        };
+    }
+
+    private AiSessionMessageDO captureSavedMessage() {
+        ArgumentCaptor<AiSessionMessageDO> captor = ArgumentCaptor.forClass(AiSessionMessageDO.class);
+        verify(sessionMessageService).updateGeneratingAssistantMessage(captor.capture());
+        return captor.getValue();
+    }
+
+    private AiRequestLogCreateReqDTO captureRequestLog() {
+        ArgumentCaptor<AiRequestLogCreateReqDTO> captor = ArgumentCaptor.forClass(AiRequestLogCreateReqDTO.class);
+        verify(requestLogService).createRequestLogAsync(captor.capture());
+        return captor.getValue();
+    }
+
+    private static String joinPartText(AiSessionMessageDO message, AiSessionMessagePartTypeEnum type) {
+        return message.getParts().stream().filter(part -> type.getType().equals(part.getType()))
+                .map(AiSessionMessageDO.Part::getText).collect(Collectors.joining());
+    }
+
+    private static int indexOf(JsonNode items, java.util.function.Predicate<JsonNode> predicate) {
+        for (int i = 0; i < items.size(); i++) {
+            if (predicate.test(items.get(i))) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static long countOf(JsonNode items, java.util.function.Predicate<JsonNode> predicate) {
+        long count = 0;
+        for (JsonNode item : items) {
+            if (predicate.test(item)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /**
+     * 断言不含密文：失败信息不输出原文
+     */
+    private static void assertNoCiphertext(List<String> data, String... secrets) {
+        for (String item : data) {
+            for (String secret : secrets) {
+                assertFalse(StrUtil.contains(item, secret), "不应包含：" + secret);
+            }
+        }
     }
 
     private static AiSessionMessageDO buildAnsweredAskMessage(Long id, String toolCallId, String option) {

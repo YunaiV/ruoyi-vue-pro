@@ -1,8 +1,11 @@
 package cn.iocoder.yudao.module.ai1.tool;
 
-import lombok.RequiredArgsConstructor;
+import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionMessageDO;
+import cn.iocoder.yudao.module.ai1.util.AiAskQuestionUtils;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
+import org.springframework.ai.chat.messages.ToolResponseMessage;
+import org.springframework.ai.chat.messages.part.MessagePart;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
@@ -24,7 +27,6 @@ import java.util.List;
  *
  * @author 芋道源码
  */
-@RequiredArgsConstructor
 public class AiToolCallCaptureManager implements ToolCallingManager {
 
     /**
@@ -40,6 +42,21 @@ public class AiToolCallCaptureManager implements ToolCallingManager {
      * 本次回复的工具上下文，原始调用记在 {@link AiToolContext#getCurrentToolCalls()}
      */
     private final AiToolContext context;
+    /**
+     * 是否走 OpenAI 官方 Responses 路由：只有该路由记录模型输出分块与执行完的工具批次（供 ask_question 保存、续接回放），
+     * 其它平台不记录，避免额外的内存与落库开销
+     */
+    private final boolean responsesRoute;
+
+    public AiToolCallCaptureManager(ToolCallingManager delegate, AiToolContext context) {
+        this(delegate, context, false);
+    }
+
+    public AiToolCallCaptureManager(ToolCallingManager delegate, AiToolContext context, boolean responsesRoute) {
+        this.delegate = delegate;
+        this.context = context;
+        this.responsesRoute = responsesRoute;
+    }
 
     @Override
     public List<ToolDefinition> resolveToolDefinitions(ToolCallingChatOptions chatOptions) {
@@ -51,11 +68,13 @@ public class AiToolCallCaptureManager implements ToolCallingManager {
         // 1. 执行前记录这批原始调用，供 ask_question 读取
         capture(chatResponse);
         try {
-            // 2. 执行全部委托给原 manager；之后追加后台子 Agent 的通知
-            return appendNotice(delegate.executeToolCalls(prompt, chatResponse));
+            // 2. 执行全部委托给原 manager；记录执行完的这批输出项与工具结果，之后追加后台子 Agent 的通知
+            ToolExecutionResult result = delegate.executeToolCalls(prompt, chatResponse);
+            recordCompleted(result);
+            return appendNotice(result);
         } finally {
             // 3. 执行结束后清除，避免下一批误用
-            context.getCurrentToolCalls().set(Collections.emptyList());
+            clear();
         }
     }
 
@@ -64,11 +83,13 @@ public class AiToolCallCaptureManager implements ToolCallingManager {
         // 1. 执行前记录这批原始调用，供 ask_question 读取
         capture(chatResponse);
         try {
-            // 2. 执行全部委托给原 manager；之后追加后台子 Agent 的通知
-            return appendNotice(delegate.executeToolCalls(prompt, chatResponse, decisions));
+            // 2. 执行全部委托给原 manager；记录执行完的这批输出项与工具结果，之后追加后台子 Agent 的通知
+            ToolExecutionResult result = delegate.executeToolCalls(prompt, chatResponse, decisions);
+            recordCompleted(result);
+            return appendNotice(result);
         } finally {
             // 3. 执行结束后清除，避免下一批误用
-            context.getCurrentToolCalls().set(Collections.emptyList());
+            clear();
         }
     }
 
@@ -93,20 +114,60 @@ public class AiToolCallCaptureManager implements ToolCallingManager {
 
     /**
      * 记录这批工具调用：与 DefaultToolCallingManager 一致，取第一个带工具调用的结果
+     *
+     * OpenAI Responses 路由时同时记录该结果的全部输出分块（SDK 聚合后的完整分块，按原顺序）：reasoning 加密内容此时已经在里面，
+     * ask_question 据此保存续接时需要回放的输出项
      */
     private void capture(ChatResponse chatResponse) {
         // 1. 取第一个带工具调用的结果，复制一份，不受后续改动影响
         List<AssistantMessage.ToolCall> toolCalls = Collections.emptyList();
+        List<MessagePart> outputParts = Collections.emptyList();
         if (chatResponse != null && chatResponse.getResults() != null) {
             for (Generation generation : chatResponse.getResults()) {
                 if (generation != null && generation.getOutput() != null && generation.getOutput().hasToolCalls()) {
                     toolCalls = List.copyOf(generation.getOutput().getToolCalls());
+                    outputParts = responsesRoute ? List.copyOf(generation.getOutput().getParts()) : Collections.emptyList();
                     break;
                 }
             }
         }
         // 2. 记到工具上下文；没有工具调用时记为空列表
         context.getCurrentToolCalls().set(toolCalls);
+        context.getCurrentOutputParts().set(outputParts);
+    }
+
+    /**
+     * 记录执行完的这批工具：模型输出项（reasoning、正文、工具调用）与工具结果按原顺序追加到 {@link AiToolContext#getCompletedResponsesItems()}，
+     * 之后发起 ask_question 时一并保存，回答后续接按原顺序回放
+     *
+     * 直接返回、已登记待回答提问（即提问所在的这批）时不记录：本轮即将结束，提问这批由 ask_question 自己保存
+     */
+    private void recordCompleted(ToolExecutionResult result) {
+        if (!responsesRoute || result == null || result.returnDirect() || context.isAskPending()) {
+            return;
+        }
+        ToolResponseMessage toolResponseMessage = null;
+        for (Message message : result.conversationHistory()) {
+            if (message instanceof ToolResponseMessage) {
+                toolResponseMessage = (ToolResponseMessage) message;
+            }
+        }
+        List<AiSessionMessageDO.ResponsesItem> batch = AiAskQuestionUtils.buildResponsesBatchItems(
+                context.getCurrentOutputParts().get(), toolResponseMessage);
+        if (batch.isEmpty()) {
+            return;
+        }
+        List<AiSessionMessageDO.ResponsesItem> items = new ArrayList<>(context.getCompletedResponsesItems().get());
+        items.addAll(batch);
+        context.getCompletedResponsesItems().set(items);
+    }
+
+    /**
+     * 清除这批工具调用的记录
+     */
+    private void clear() {
+        context.getCurrentToolCalls().set(Collections.emptyList());
+        context.getCurrentOutputParts().set(Collections.emptyList());
     }
 
 }

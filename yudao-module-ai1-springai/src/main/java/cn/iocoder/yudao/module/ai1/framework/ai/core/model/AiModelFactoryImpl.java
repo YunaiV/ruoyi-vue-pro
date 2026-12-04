@@ -23,6 +23,7 @@ import cn.iocoder.yudao.module.ai1.framework.ai.core.model.mimo.MiMoChatModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.minimax.MiniMaxChatModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.moonshot.MoonshotChatModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.openai.OpenAiDelegateChatModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.openai.OpenAiResponsesDelegateChatModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.siliconflow.SiliconFlowApiConstants;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.siliconflow.SiliconFlowChatModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.siliconflow.SiliconFlowImageApi;
@@ -103,6 +104,8 @@ import org.springframework.ai.openai.OpenAiEmbeddingModel;
 import org.springframework.ai.openai.OpenAiEmbeddingOptions;
 import org.springframework.ai.openai.OpenAiImageModel;
 import org.springframework.ai.openai.OpenAiImageOptions;
+import org.springframework.ai.openai.responses.OpenAiResponsesChatModel;
+import org.springframework.ai.openai.responses.OpenAiResponsesChatOptions;
 import org.springframework.ai.anthropic.AnthropicChatModel;
 import org.springframework.ai.anthropic.AnthropicChatOptions;
 import org.springframework.ai.stabilityai.StabilityAiImageModel;
@@ -397,9 +400,15 @@ public class AiModelFactoryImpl implements AiModelFactory {
             case BAICHUAN:
                 return SpringUtil.getBean(BaiChuanChatModel.class);
             case OPENAI:
+                // 与按配置创建一致：官方端点走 Responses API，中转保持 Chat Completions。
+                // 地址、密钥、请求 Header 取自 spring.ai.openai 配置；配置的默认模型、采样、最大输出作为业务默认选项保留
                 OpenAiChatModel openAiChatModel = SpringUtil.getBean(OpenAiChatModel.class);
-                return new OpenAiDelegateChatModel(openAiChatModel, OpenAiDelegateChatModel.isOfficialEndpoint(
-                        ((OpenAiChatOptions) openAiChatModel.getOptions()).getBaseUrl()));
+                OpenAiChatOptions openAiOptions = (OpenAiChatOptions) openAiChatModel.getOptions();
+                if (OpenAiDelegateChatModel.isOfficialEndpoint(openAiOptions.getBaseUrl())) {
+                    return buildOpenAiResponsesChatModel(openAiOptions.getApiKey(),
+                            buildOpenAiBaseUrl(openAiOptions.getBaseUrl()), openAiOptions.getCustomHeaders(), openAiOptions);
+                }
+                return new OpenAiDelegateChatModel(openAiChatModel);
             case AZURE:
                 // 微软 Azure OpenAI 没有独立的 Spring AI 模型，按 spring.ai.azure.openai 配置创建
                 return buildAzureOpenAiChatModel(SpringUtil.getProperty("spring.ai.azure.openai.api-key"),
@@ -838,25 +847,60 @@ public class AiModelFactoryImpl implements AiModelFactory {
     /**
      * 可参考 {@link OpenAiChatAutoConfiguration} 的 openAiChatModel 方法
      */
-    private static OpenAiDelegateChatModel buildOpenAiChatModel(String openAiToken, String url) {
+    private static ChatModel buildOpenAiChatModel(String openAiToken, String url) {
         return buildOpenAiChatModel(openAiToken, url, Collections.emptyMap());
     }
 
     /**
      * 创建 OpenAI 对话模型，带上供应商的请求 Header
      *
+     * 1. 官方端点（默认地址、api.openai.com 及其数据驻留子域名）：走 Responses API，见 {@link #buildOpenAiResponsesChatModel}
+     * 2. 厂商中转等其它地址：保持 Chat Completions
+     *
      * 密钥为空时传空串：OpenAI 官方 SDK 对空串不鉴权（移除 Authorization），为 null 时会回退 OPENAI_API_KEY 环境变量
      */
-    private static OpenAiDelegateChatModel buildOpenAiChatModel(String openAiToken, String url,
-                                                                Map<String, String> headers) {
+    private static ChatModel buildOpenAiChatModel(String openAiToken, String url, Map<String, String> headers) {
         String baseUrl = buildOpenAiBaseUrl(url);
+        if (OpenAiDelegateChatModel.isOfficialEndpoint(baseUrl)) {
+            return buildOpenAiResponsesChatModel(normalizeOpenAiApiKey(openAiToken), baseUrl, headers);
+        }
         OpenAiChatOptions options = OpenAiChatOptions.builder()
                 .baseUrl(baseUrl).apiKey(normalizeOpenAiApiKey(openAiToken))
                 .customHeaders(headers).build();
         return new OpenAiDelegateChatModel(OpenAiChatModel.builder()
                 .options(options)
                 .toolCallingManager(getToolCallingManager())
-                .build(), OpenAiDelegateChatModel.isOfficialEndpoint(baseUrl));
+                .build());
+    }
+
+    /**
+     * 创建 OpenAI 官方端点的对话模型：Responses API，地址、密钥、请求 Header 与 Chat Completions 的创建方式一致
+     *
+     * @param openAiToken API 密钥，原样交给 SDK：空串不鉴权，null 时 SDK 回退 OPENAI_API_KEY 环境变量（与 spring.ai.openai 的默认模型一致）
+     * @param baseUrl     OpenAI 官方 SDK 的 baseUrl，已补 /v1
+     * @param headers     供应商的请求 Header，可为空
+     * @return 对话模型
+     */
+    static OpenAiResponsesDelegateChatModel buildOpenAiResponsesChatModel(String openAiToken, String baseUrl,
+                                                                         Map<String, String> headers) {
+        return buildOpenAiResponsesChatModel(openAiToken, baseUrl, headers, null);
+    }
+
+    /**
+     * 创建 OpenAI 官方端点的对话模型，带业务默认选项，见 {@link OpenAiResponsesDelegateChatModel}
+     *
+     * @param defaultOptions 业务默认选项（型号、采样、最大输出等），可为空
+     */
+    static OpenAiResponsesDelegateChatModel buildOpenAiResponsesChatModel(String openAiToken, String baseUrl,
+                                                                         Map<String, String> headers,
+                                                                         OpenAiChatOptions defaultOptions) {
+        OpenAiResponsesChatOptions options = OpenAiResponsesChatOptions.builder()
+                .baseUrl(baseUrl).apiKey(openAiToken)
+                .customHeaders(headers != null ? headers : Collections.emptyMap()).build();
+        return new OpenAiResponsesDelegateChatModel(OpenAiResponsesChatModel.builder()
+                .options(options)
+                .toolCallingManager(getToolCallingManager())
+                .build(), defaultOptions);
     }
 
     /**

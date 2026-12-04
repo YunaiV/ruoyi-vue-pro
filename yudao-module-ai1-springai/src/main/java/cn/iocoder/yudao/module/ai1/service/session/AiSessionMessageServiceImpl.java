@@ -438,6 +438,8 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
         return BeanUtils.toBean(messages, AiSessionMessageRespVO.class, respVO -> {
             AiSessionMessageDO message = messageMap.get(respVO.getId());
             respVO.setAttachments(buildAttachments(message.getAttachmentUrls()));
+            // 仅供服务端续接回放的 Responses 输出项（含加密 reasoning）不下发
+            respVO.setParts(AiAskQuestionUtils.removeResponsesItems(message.getParts()));
             if (CollUtil.isEmpty(message.getChunkIds())) {
                 return;
             }

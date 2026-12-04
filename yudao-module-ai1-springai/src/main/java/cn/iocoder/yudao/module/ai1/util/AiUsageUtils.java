@@ -18,6 +18,7 @@ import com.anthropic.models.messages.MessageDeltaUsage;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jdk8.Jdk8Module;
 import com.openai.models.completions.CompletionUsage;
+import com.openai.models.responses.ResponseUsage;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -127,7 +128,7 @@ public class AiUsageUtils {
      * 4. 不读取厂商返回的合计，缓存、推理等分量不重复计入
      * 5. 缓存读取只取已核实「包含在完整输入内」的显式字段：
      *    Anthropic 官方 SDK cache_read_input_tokens（流式 message_delta 未返回时沿用同一轮 message_start 的值）、
-     *    OpenAI 官方 SDK（含复用其客户端的厂商）prompt_tokens_details.cached_tokens、
+     *    OpenAI 官方 SDK（含复用其客户端的厂商）prompt_tokens_details.cached_tokens、OpenAI Responses input_tokens_details.cached_tokens、
      *    DeepSeek SDK prompt_tokens_details.cached_tokens（SDK 的 Usage 不含顶层 prompt_cache_hit_tokens，解码时丢弃，保持未知）、
      *    原生用量 Map 的 prompt_tokens_details.cached_tokens / prompt_cache_hit_tokens；
      *    其余厂商、框架聚合后丢失原生用量、字段无法解析时为 null。除 Anthropic message_delta 外不使用 {@link Usage#getCacheReadInputTokens()} 兜底，
@@ -208,6 +209,11 @@ public class AiUsageUtils {
             CompletionUsage completionUsage = (CompletionUsage) nativeUsage;
             cacheReadTokens = Opt.ofTry(() -> completionUsage.promptTokensDetails()
                     .flatMap(CompletionUsage.PromptTokensDetails::cachedTokens).orElse(null)).get();
+        } else if (nativeUsage instanceof ResponseUsage) {
+            // OpenAI Responses：input_tokens_details.cached_tokens，包含在 input_tokens 内；未返回时未知
+            ResponseUsage responseUsage = (ResponseUsage) nativeUsage;
+            cacheReadTokens = getOptionalLong(() -> responseUsage._inputTokensDetails().asKnown()
+                    .flatMap(details -> details._cachedTokens().asKnown()), null);
         }
         return new UsageSnapshot(Convert.toLong(Opt.ofTry(usage::getPromptTokens).get()),
                 Convert.toLong(Opt.ofTry(usage::getCompletionTokens).get()), cacheReadTokens);

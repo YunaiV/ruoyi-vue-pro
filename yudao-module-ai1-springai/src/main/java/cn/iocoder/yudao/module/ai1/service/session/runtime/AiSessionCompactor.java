@@ -280,7 +280,23 @@ public class AiSessionCompactor {
      * @return 历史消息，不含本轮的系统指令与当前提问，由调用方另行追加
      */
     public List<Message> buildHistoryMessages(View view) {
+        return buildHistoryMessages(view, null);
+    }
+
+    /**
+     * 上下文视图转换为发给模型的历史消息，见 {@link #buildHistoryMessages(View)}
+     *
+     * 传入 responsesReplayModelId 时（仅 OpenAI 官方 Responses 的续接），视图最后一条、且由同一模型生成的已回答提问，
+     * 按保存的 Responses 输出项（加密 reasoning、原 call_id 与 item 属性）原顺序回放；
+     * 其余情况、其它模型与中转，一律按原 tool call 回放，不携带 OpenAI 密文
+     *
+     * @param view                   上下文视图
+     * @param responsesReplayModelId 可回放 Responses 输出项的模型编号；为空时不回放
+     * @return 历史消息，不含本轮的系统指令与当前提问，由调用方另行追加
+     */
+    public List<Message> buildHistoryMessages(View view, Long responsesReplayModelId) {
         List<Message> messages = new ArrayList<>();
+        AiSessionMessageDO lastMessage = CollUtil.getLast(view.getMessages());
         // 1. 摘要：转成一条 user 消息，放在最前
         if (view.getSummary() != null) {
             messages.add(new UserMessage(SUMMARY_MESSAGE_PREFIX + view.getSummaryText()));
@@ -298,7 +314,10 @@ public class AiSessionCompactor {
             // 2.2 已回答的提问：按原 tool call 回放为相邻的一对（提问在最后一批工具里，之后不再读取通知）
             AiSessionMessageDO.Ask ask = AiAskQuestionUtils.getAsk(message.getParts());
             if (AiAskQuestionUtils.isReplayable(ask)) {
-                messages.addAll(AiAskQuestionUtils.buildToolCallMessages(text, ask));
+                boolean responsesReplay = responsesReplayModelId != null && message == lastMessage
+                        && responsesReplayModelId.equals(message.getModelId());
+                messages.addAll(responsesReplay ? AiAskQuestionUtils.buildResponsesToolCallMessages(text, ask)
+                        : AiAskQuestionUtils.buildToolCallMessages(text, ask));
                 continue;
             }
             // 2.3 其他助手消息：正文，以及没回答的提问文本

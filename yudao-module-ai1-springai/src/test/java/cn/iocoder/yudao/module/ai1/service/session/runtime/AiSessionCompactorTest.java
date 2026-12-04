@@ -28,6 +28,10 @@ import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.ToolResponseMessage;
 import org.springframework.ai.chat.messages.UserMessage;
+import org.springframework.ai.chat.messages.part.MessagePart;
+import org.springframework.ai.chat.messages.part.ReasoningPart;
+import org.springframework.ai.chat.messages.part.TextPart;
+import org.springframework.ai.chat.messages.part.ToolCallPart;
 import org.springframework.ai.chat.metadata.ChatResponseMetadata;
 import org.springframework.ai.chat.metadata.DefaultUsage;
 import org.springframework.ai.chat.model.ChatModel;
@@ -40,6 +44,7 @@ import reactor.core.publisher.Flux;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -199,6 +204,89 @@ public class AiSessionCompactorTest extends BaseMockitoUnitTest {
         parts.add(new AiSessionMessageDO.Part().setType(AiSessionMessagePartTypeEnum.TOOL.getType())
                 .setToolCall(new AiSessionMessageDO.ToolCall().setName("ask_question").setAsk(ask)));
         return message.setParts(parts);
+    }
+
+    @Test
+    public void testBuildHistoryMessages_responsesReplay() {
+        // 同一模型、视图最后一条的已回答提问：按保存的 Responses 输出项回放，正文不重复，加密 reasoning、原 call_id 与 item 属性在前
+        AiSessionMessageDO.Ask ask = buildAsk("call_ask", List.of(new AiSessionMessageDO.AskAnswer(List.of("A"), null, null)))
+                .setResponsesItems(buildResponsesItems("call_ask"));
+        AiSessionMessageDO askMessage = buildAskMessage(2L, "之前的话\n我先确认一下", ask).setModelId(7L);
+        AiSessionCompactor.View view = buildView(List.of(buildMessage(1L, AiSessionMessageRoleEnum.USER, "问"), askMessage));
+
+        List<Message> messages = compactor.buildHistoryMessages(view, 7L);
+
+        assertEquals(3, messages.size());
+        AssistantMessage assistantMessage = assertInstanceOf(AssistantMessage.class, messages.get(1));
+        List<MessagePart> parts = assistantMessage.getParts();
+        assertEquals(4, parts.size());
+        assertEquals("之前的话", assertInstanceOf(TextPart.class, parts.get(0)).text());
+        ReasoningPart reasoning = assertInstanceOf(ReasoningPart.class, parts.get(1));
+        assertEquals("确认摘要", reasoning.summary());
+        assertEquals("openai.responses", reasoning.payload().provider());
+        assertEquals("ENC_ASK", reasoning.payload().data());
+        assertEquals("rs_1", reasoning.attributes().get("itemId"));
+        assertEquals("我先确认一下", assertInstanceOf(TextPart.class, parts.get(2)).text());
+        ToolCallPart toolCall = assertInstanceOf(ToolCallPart.class, parts.get(3));
+        assertEquals("call_ask", toolCall.toolCall().id());
+        assertEquals("fc_1", toolCall.attributes().get("itemId"));
+        assertEquals("call_ask", assertInstanceOf(ToolResponseMessage.class, messages.get(2)).getResponses().get(0).id());
+    }
+
+    @Test
+    public void testBuildHistoryMessages_responsesReplayFallback() {
+        AiSessionMessageDO.Ask ask = buildAsk("call_ask", List.of(new AiSessionMessageDO.AskAnswer(List.of("A"), null, null)))
+                .setResponsesItems(buildResponsesItems("call_ask"));
+        AiSessionMessageDO askMessage = buildAskMessage(2L, "我先确认一下", ask).setModelId(7L);
+        AiSessionCompactor.View view = buildView(List.of(buildMessage(1L, AiSessionMessageRoleEnum.USER, "问"), askMessage));
+        // 1. 非 Responses 路由（未传模型）、跨模型：按原 tool call 回放，不带密文
+        assertNoResponsesPayload(compactor.buildHistoryMessages(view), "call_ask");
+        assertNoResponsesPayload(compactor.buildHistoryMessages(view, 8L), "call_ask");
+        // 2. 不是视图最后一条（之后又有新一轮）：按原 tool call 回放
+        AiSessionCompactor.View laterView = buildView(List.of(buildMessage(1L, AiSessionMessageRoleEnum.USER, "问"), askMessage),
+                buildTurn(3L, "新问题", "新回答"));
+        assertNoResponsesPayload(compactor.buildHistoryMessages(laterView, 7L), "call_ask");
+        // 3. 输出项的调用编号与提问不一致：按原 tool call 回放
+        AiSessionMessageDO.Ask mismatched = buildAsk("call_ask", List.of(new AiSessionMessageDO.AskAnswer(List.of("A"), null, null)))
+                .setResponsesItems(buildResponsesItems("call_other"));
+        assertNoResponsesPayload(compactor.buildHistoryMessages(buildView(List.of(buildMessage(1L, AiSessionMessageRoleEnum.USER, "问"),
+                buildAskMessage(2L, "我先确认一下", mismatched).setModelId(7L))), 7L), "call_ask");
+        // 3.1 之前的工具批次缺少对应的结果（编号不一致）：按原 tool call 回放
+        List<AiSessionMessageDO.ResponsesItem> brokenItems = new ArrayList<>(List.of(
+                new AiSessionMessageDO.ResponsesItem().setType("tool_call").setToolCallId("call_weather").setToolName("weather"),
+                new AiSessionMessageDO.ResponsesItem().setType("tool_result").setToolCallId("call_other").setToolName("weather")));
+        brokenItems.addAll(buildResponsesItems("call_ask"));
+        AiSessionMessageDO.Ask broken = buildAsk("call_ask", List.of(new AiSessionMessageDO.AskAnswer(List.of("A"), null, null)))
+                .setResponsesItems(brokenItems);
+        assertNoResponsesPayload(compactor.buildHistoryMessages(buildView(List.of(buildMessage(1L, AiSessionMessageRoleEnum.USER, "问"),
+                buildAskMessage(2L, "我先确认一下", broken).setModelId(7L))), 7L), "call_ask");
+        // 4. 未回答（跳过、直接发下一条消息）：只按文本回放
+        AiSessionMessageDO.Ask unanswered = buildAsk("call_ask", null).setResponsesItems(buildResponsesItems("call_ask"));
+        List<Message> messages = compactor.buildHistoryMessages(buildView(List.of(buildMessage(1L, AiSessionMessageRoleEnum.USER, "问"),
+                buildAskMessage(2L, "我先确认一下", unanswered).setModelId(7L))), 7L);
+        assertEquals(2, messages.size());
+        assertTrue(assertInstanceOf(AssistantMessage.class, messages.get(1)).getToolCalls().isEmpty());
+        assertTrue(assertInstanceOf(AssistantMessage.class, messages.get(1)).getReasoning().isEmpty());
+    }
+
+    private static List<AiSessionMessageDO.ResponsesItem> buildResponsesItems(String toolCallId) {
+        return List.of(new AiSessionMessageDO.ResponsesItem().setType("reasoning").setSummary("确认摘要")
+                        .setEncryptedContent("ENC_ASK").setAttributes(Map.of("itemId", "rs_1")),
+                new AiSessionMessageDO.ResponsesItem().setType("text").setText("我先确认一下")
+                        .setAttributes(Map.of("itemId", "msg_1")),
+                new AiSessionMessageDO.ResponsesItem().setType("tool_call").setToolCallId(toolCallId)
+                        .setToolName("ask_question").setArguments("{\"questions\":[]}")
+                        .setAttributes(Map.of("itemId", "fc_1", "itemStatus", "completed")));
+    }
+
+    private static void assertNoResponsesPayload(List<Message> messages, String toolCallId) {
+        AssistantMessage assistantMessage = (AssistantMessage) messages.stream()
+                .filter(message -> message instanceof AssistantMessage && !((AssistantMessage) message).getToolCalls().isEmpty())
+                .findFirst().orElseThrow();
+        assertEquals(toolCallId, assistantMessage.getToolCalls().get(0).id());
+        assertTrue(assistantMessage.getReasoning().isEmpty());
+        assertTrue(assistantMessage.getParts().stream().allMatch(part -> part.payload() == null
+                && !part.attributes().containsKey("itemId")));
     }
 
     @Test

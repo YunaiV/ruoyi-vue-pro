@@ -399,6 +399,67 @@ public class AiSessionMessageDO extends TenantBaseDO {
          */
         private Long continuationMessageId;
 
+        // TODO @yunai：看看后续还有什么好的办法。
+        /**
+         * 本次生成中 OpenAI Responses 的输出项：按原顺序保存提问之前已执行完的工具批次（reasoning、正文、工具调用及其结果），
+         * 以及发起提问的那次模型响应（reasoning、正文、工具调用）
+         *
+         * 1. 只在 OpenAI 官方端点（Responses API，store=false）、且之前有执行完的工具批次或带加密 reasoning 时保存；其它平台为空
+         * 2. 回答后续接时，同一模型仍走 Responses 才按原输出项回放，保持推理连续、不丢之前的工具结果；其它情况按原始调用回放
+         * 3. 仅服务端使用：下发前端、结果流前去掉，见 AiAskQuestionUtils#removeResponsesItems；不参与 toString，不写日志
+         */
+        @ToString.Exclude
+        private List<ResponsesItem> responsesItems;
+
+    }
+
+    /**
+     * OpenAI Responses 的单个输出项：回放时还原为 Spring AI 的消息分块，由 SDK 转换为 Responses 的 input item
+     */
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class ResponsesItem {
+
+        /**
+         * 类型：reasoning、text、tool_call、tool_result，见 AiAskQuestionUtils 的 RESPONSES_ITEM_* 常量
+         */
+        private String type;
+        /**
+         * reasoning 的原文（OpenAI 型号一般不返回），或 text 的正文
+         */
+        private String text;
+        /**
+         * reasoning 的摘要
+         */
+        private String summary;
+        /**
+         * reasoning 的加密内容（encrypted_content）
+         */
+        @ToString.Exclude
+        private String encryptedContent;
+        /**
+         * 输出项属性：itemId、itemStatus、phase 等，与 Spring AI 的分块属性一致
+         */
+        private Map<String, String> attributes;
+        /**
+         * tool_call、tool_result 的调用编号（call_id）
+         */
+        private String toolCallId;
+        /**
+         * tool_call、tool_result 的工具名
+         */
+        private String toolName;
+        /**
+         * tool_call 的原始入参（JSON 字符串）
+         */
+        private String arguments;
+        /**
+         * tool_result 的工具结果：模型实际收到的内容
+         */
+        private String result;
+
     }
 
     /**
