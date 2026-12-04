@@ -26,6 +26,7 @@ import cn.iocoder.yudao.module.ai1.framework.ai.core.webserch.bocha.AiBoChaWebSe
 import cn.iocoder.yudao.module.ai1.framework.ai.core.webserch.deepseek.AiDeepSeekWebSearchClient;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.webserch.keenable.AiKeenableWebSearchClient;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.webserch.parallel.AiParallelWebSearchClient;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.webserch.specstream.AiSpecStreamWebSearchClient;
 import cn.iocoder.yudao.module.ai1.tool.function.DirectoryListToolFunction;
 import cn.iocoder.yudao.module.ai1.tool.function.UserProfileQueryToolFunction;
 import cn.iocoder.yudao.module.ai1.tool.function.WeatherQueryToolFunction;
@@ -507,6 +508,8 @@ public class AiAutoConfiguration {
                 return new AiParallelWebSearchClient();
             case KEENABLE:
                 return new AiKeenableWebSearchClient(properties.getApiKey());
+            case SPECSTREAM:
+                return new AiSpecStreamWebSearchClient(properties.getApiKey());
             default:
                 return new AiDeepSeekWebSearchClient(properties.getApiKey());
         }
