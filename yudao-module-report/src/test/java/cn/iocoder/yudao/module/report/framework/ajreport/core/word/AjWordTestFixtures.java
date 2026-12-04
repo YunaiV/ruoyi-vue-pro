@@ -49,6 +49,8 @@ import java.util.zip.ZipOutputStream;
  * @author 芋道源码
  */
 // TODO @AI：不用考虑这个把，不符合项目的单测风格呀；
+// 现状（待确认）：core/word 下 5 个测试类，加 AjPdfWriterTest、AjDocumentWordTest、AjDocumentPdfTest，共 8 个测试类共用本夹具
+// （模板快照、现场生成的 docx、边界 OOXML、字体跳过）。拆回各测试类会复制大段生成代码，需单独一轮重构，本轮未动
 public final class AjWordTestFixtures {
 
     private AjWordTestFixtures() {

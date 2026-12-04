@@ -41,10 +41,10 @@ public interface AjPrintService {
     /**
      * 保存打印模板的设计：版式内容、关联的数据集
      *
-     * 必须带版本号，与修改基本信息共用一个版本号，乐观锁冲突时报版本冲突
+     * 设计内容与基本信息共用版本号
      *
      * @param reqVO 设计内容
-     * @return 保存后的版本号，设计器用它继续保存
+     * @return 保存后的版本号，设计器下次保存时带回
      */
     Integer designPrint(@Valid AjPrintDesignReqVO reqVO);
 

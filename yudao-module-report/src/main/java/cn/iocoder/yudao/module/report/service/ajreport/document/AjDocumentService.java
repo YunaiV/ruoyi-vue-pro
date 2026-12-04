@@ -90,12 +90,12 @@ public interface AjDocumentService {
      * 保存数据报表的设计内容：核对报表编号与设计器打开时的一致，内容按库里报表的类型校验，按版本号条件更新
      *
      * @param reqVO 设计内容，带打开设计器时的报表编号、版本号
-     * @return 保存后的版本号，即请求的版本号加一；设计器下次保存时带回
+     * @return 保存后的版本号，设计器下次保存时带回
      */
     Integer designDocument(AjDocumentDesignReqVO reqVO);
 
     /**
-     * 预览数据报表：把数据集数据填进库里保存的内容
+     * 预览数据报表：用数据集填充已保存的设计内容
      *
      * @param reqVO 报表编码、查询参数
      * @return 填好数据的内容；PDF 报表由浏览器按返回的快照生成 PDF
