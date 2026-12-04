@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.report.service.ajreport.share;
 
 import cn.hutool.core.convert.Convert;
+import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.crypto.digest.DigestUtil;
@@ -13,8 +14,8 @@ import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.tenant.core.service.TenantFrameworkService;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
-import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.AjDashboardChartReqVO;
-import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.AjDashboardObjectVO;
+import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.AjDashboardDesignRespVO;
+import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.AjDashboardGetDataReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access.AjShareInfoRespVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access.AjShareVerifyReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access.AjShareVerifyRespVO;
@@ -36,10 +37,11 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.*;
@@ -150,7 +152,16 @@ public class AjShareAccessServiceImpl implements AjShareAccessService {
     }
 
     @Override
-    public AjShareDO validateAccess(String accessToken, String expectedReportType) {
+    public AjReportDO validateAccess(String accessToken, String expectedReportType) {
+        return validateAccess(accessToken, Collections.singletonList(expectedReportType));
+    }
+
+    @Override
+    public AjReportDO validateDocumentAccess(String accessToken) {
+        return validateAccess(accessToken, AjReportTypeEnum.DOCUMENT_TYPES);
+    }
+
+    private AjReportDO validateAccess(String accessToken, Collection<String> expectedReportTypes) {
         // 1. 按令牌里的 shareId 查出当前租户的分享，用它的种子校验签名、解析访问令牌
         Long shareId = getUnverifiedShareId(accessToken);
         AjShareDO share = shareId == null ? null : shareMapper.selectById(shareId);
@@ -169,20 +180,20 @@ public class AjShareAccessServiceImpl implements AjShareAccessService {
         // 2.2 校验报表仍可用（类型等于分享创建时的类型），且与令牌、期望类型一致
         AjReportDO report = getAvailableReport(share);
         if (ObjUtil.notEqual(report.getId(), payload.getReportId())
-                || ObjUtil.notEqual(report.getType(), expectedReportType)) {
+                || !expectedReportTypes.contains(report.getType())) {
             throw exception(AJ_SHARE_LINK_INVALID);
         }
-        return share;
+        return report;
     }
 
     @Override
-    public AjDashboardObjectVO getDashboard(String accessToken) {
-        AjShareDO share = validateAccess(accessToken, AjReportTypeEnum.SCREEN.getType());
-        return dashboardService.getDashboard(share.getReportCode());
+    public AjDashboardDesignRespVO getDashboard(String accessToken) {
+        AjReportDO report = validateAccess(accessToken, AjReportTypeEnum.SCREEN.getType());
+        return dashboardService.getDashboardForShare(report.getId());
     }
 
     @Override
-    public List<Map<String, Object>> getDashboardData(String accessToken, AjDashboardChartReqVO reqVO) {
+    public List<Map<String, Object>> getDashboardData(String accessToken, AjDashboardGetDataReqVO reqVO) {
         // 1. 校验访问令牌、数据集范围
         validateDashboardDataAccess(accessToken, reqVO);
 
@@ -191,7 +202,7 @@ public class AjShareAccessServiceImpl implements AjShareAccessService {
     }
 
     @Override
-    public PageResult<Map<String, Object>> getDashboardDataPage(String accessToken, AjDashboardChartReqVO reqVO) {
+    public PageResult<Map<String, Object>> getDashboardDataPage(String accessToken, AjDashboardGetDataReqVO reqVO) {
         // 1. 校验访问令牌、数据集范围
         validateDashboardDataAccess(accessToken, reqVO);
 
@@ -200,14 +211,13 @@ public class AjShareAccessServiceImpl implements AjShareAccessService {
     }
 
     /**
-     * 校验匿名大屏取数：访问令牌对应一个有效的大屏分享，数据集必须是该报表已保存组件引用的数据集
+     * 校验匿名大屏取数：访问令牌对应一个有效的大屏分享，数据集必须是这张大屏登记过的（保存设计时由组件推导）
      */
-    private void validateDashboardDataAccess(String accessToken, AjDashboardChartReqVO reqVO) {
+    private void validateDashboardDataAccess(String accessToken, AjDashboardGetDataReqVO reqVO) {
         // 1. 校验访问令牌
-        AjShareDO share = validateAccess(accessToken, AjReportTypeEnum.SCREEN.getType());
-        // 2. 校验数据集：必须是该报表已保存组件引用的数据集
-        Set<String> setCodes = dashboardService.getReferencedSetCodes(share.getReportCode());
-        if (reqVO.getSetCode() == null || !setCodes.contains(reqVO.getSetCode())) {
+        AjReportDO report = validateAccess(accessToken, AjReportTypeEnum.SCREEN.getType());
+        // 2. 校验数据集：用校验令牌时读到的那一行的登记，不再按编码另查
+        if (reqVO.getSetCode() == null || !CollUtil.contains(report.getSetCodes(), reqVO.getSetCode())) {
             throw exception(AJ_SHARE_DATA_SET_NOT_ALLOWED);
         }
     }
@@ -235,8 +245,8 @@ public class AjShareAccessServiceImpl implements AjShareAccessService {
      * 取分享对应的可用报表：同编码的报表存在、启用，且类型等于分享创建时记录的类型；否则统一抛「链接已失效」
      *
      * 分享记录没有类型（升级前创建的旧分享）时不可访问，不按当前报表的类型补绑定。
-     * 报表删除后同编码、同类型重建的，可以重新验证访问（已签发的令牌仍按旧报表编号校验，见 {@link #validateAccess}）；
-     * 类型不同的，原链接打不开新内容，需要重新创建分享
+     * 报表经 AjReportService 删除时它的分享已一并撤销，同编码重建后旧链接查不到分享；
+     * 已签发的令牌另按报表编号校验（见 {@link #validateAccess}），是不依赖撤销的底层防线
      */
     private AjReportDO getAvailableReport(AjShareDO share) {
         AjReportDO report = reportService.getReportByCode(share.getReportCode());

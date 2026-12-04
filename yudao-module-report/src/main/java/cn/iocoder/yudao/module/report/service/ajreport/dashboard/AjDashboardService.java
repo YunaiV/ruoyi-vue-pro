@@ -1,14 +1,14 @@
 package cn.iocoder.yudao.module.report.service.ajreport.dashboard;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.AjDashboardChartReqVO;
-import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.AjDashboardObjectVO;
+import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.AjDashboardDesignReqVO;
+import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.AjDashboardDesignRespVO;
+import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.AjDashboardGetDataReqVO;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.AjDataSetService;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * AJ 大屏 Service 接口
@@ -20,20 +20,29 @@ public interface AjDashboardService {
     /**
      * 查询大屏详情，同 AJ-Report 的 getDetail
      *
-     * 不校验报表目录：报表目录里没有该编码、或大屏主表还没有记录时，都返回一个所有属性为 null 的空对象
+     * 登录入口，校验状态和可见范围。报表不存在或不是大屏时返回空对象；存在时始终带报表编号、编码、版本号，
+     * content 原样返回保存的 {dashboard, widgets} JSON 串，还没保存过设计时为 null
      *
      * @param reportCode 报表编码
      */
-    AjDashboardObjectVO getDashboard(String reportCode);
+    AjDashboardDesignRespVO getDashboardDesign(String reportCode);
 
     /**
-     * 保存大屏设计：更新或新建主记录，先逻辑删除该报表的全部组件再插入，同一个事务
+     * 匿名分享读取大屏设计：不校验登录用户的可见范围，由调用方校验分享令牌
      *
-     * 保存前锁定报表行，并校验报表存在且类型是大屏；带主表版本号做乐观锁：首次保存版本号为空，之后必须带回详情里的版本号
+     * @param reportId 报表编号，取自校验分享令牌时确认的那张报表；不按编码再查，避免期间同编码重建后读到另一张
+     * @return 大屏，结构同 {@link #getDashboardDesign(String)}；报表已不存在时返回空对象
+     */
+    AjDashboardDesignRespVO getDashboardForShare(Long reportId);
+
+    /**
+     * 保存大屏设计：设计器生成的 {dashboard, widgets} JSON 原样写入报表行，关联的数据集从组件读出
+     *
+     * 保存前校验报表存在且类型是大屏、编号与详情返回的一致；带报表版本号做乐观锁：必须带回详情里的版本号
      *
      * @return 保存后的版本号，设计器用它继续保存
      */
-    Integer saveDashboard(AjDashboardObjectVO objectVO);
+    Integer designDashboard(AjDashboardDesignReqVO reqVO);
 
     /**
      * 图表取数，同 AJ-Report 的 getChartData：取数走数据集，并按时间粒度补全时间轴
@@ -42,16 +51,16 @@ public interface AjDashboardService {
      *
      * @return 数据行：列名 -> 值，列由数据集决定
      */
-    List<Map<String, Object>> getChartDataList(AjDashboardChartReqVO reqVO);
+    List<Map<String, Object>> getChartDataList(AjDashboardGetDataReqVO reqVO);
 
     /**
-     * 匿名分享的图表取数：同 {@link #getChartDataList(AjDashboardChartReqVO)}，但时间轴补全的点数有上限，超过时原样返回数据
+     * 匿名分享的图表取数：同 {@link #getChartDataList(AjDashboardGetDataReqVO)}，但时间轴补全的点数有上限，超过时原样返回数据
      *
      * 不做权限判断，由调用方负责
      *
      * @return 数据行：列名 -> 值，列由数据集决定
      */
-    List<Map<String, Object>> getChartDataListForShare(AjDashboardChartReqVO reqVO);
+    List<Map<String, Object>> getChartDataListForShare(AjDashboardGetDataReqVO reqVO);
 
     /**
      * 表格组件分页取数（上游跟进 UP-F23）：contextData 带 pageNo、pageSize，由数据源分页并返回真实总数，不补全时间轴
@@ -61,17 +70,17 @@ public interface AjDashboardService {
      *
      * @return 当页数据行和总数
      */
-    PageResult<Map<String, Object>> getChartDataPage(AjDashboardChartReqVO reqVO);
+    PageResult<Map<String, Object>> getChartDataPage(AjDashboardGetDataReqVO reqVO);
 
     /**
-     * 匿名分享的表格组件分页取数：同 {@link #getChartDataPage(AjDashboardChartReqVO)}，按匿名分享执行
+     * 匿名分享的表格组件分页取数：同 {@link #getChartDataPage(AjDashboardGetDataReqVO)}，按匿名分享执行
      * （只接受数据集声明的参数和分页参数，不带后台登录身份）
      *
      * 不做权限判断，由调用方负责
      *
      * @return 当页数据行和总数
      */
-    PageResult<Map<String, Object>> getChartDataPageForShare(AjDashboardChartReqVO reqVO);
+    PageResult<Map<String, Object>> getChartDataPageForShare(AjDashboardGetDataReqVO reqVO);
 
     /**
      * 导出大屏 ZIP，并把下载次数加一
@@ -91,28 +100,5 @@ public interface AjDashboardService {
      * @param file       ZIP 文件
      */
     void importDashboard(String reportCode, MultipartFile file);
-
-    /**
-     * 获得该报表已保存组件引用的数据集编码，解析组件 data JSON 里的 setCode
-     *
-     * @param reportCode 报表编码
-     * @return 数据集编码；没有则为空集合
-     */
-    Set<String> getReferencedSetCodes(String reportCode);
-
-    /**
-     * 删除报表的大屏主记录和全部组件（逻辑删除），删除报表时调用
-     *
-     * @param reportCode 报表编码
-     */
-    void deleteDashboardByReportCode(String reportCode);
-
-    /**
-     * 复制大屏主记录和全部组件到新报表，复制报表时调用；编号、版本号、审计字段由新增重新生成
-     *
-     * @param sourceReportCode 源报表编码
-     * @param targetReportCode 新报表编码
-     */
-    void copyDashboard(String sourceReportCode, String targetReportCode);
 
 }

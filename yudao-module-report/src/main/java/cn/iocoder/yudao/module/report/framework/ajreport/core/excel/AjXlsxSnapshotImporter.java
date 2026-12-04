@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.report.framework.ajreport.core.excel;
 
+import cn.iocoder.yudao.framework.common.enums.ContentTypeEnum;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
@@ -637,7 +638,8 @@ public final class AjXlsxSnapshotImporter {
         XSSFPictureData data = picture.getPictureData();
         XSSFClientAnchor anchor = picture.getClientAnchor();
         String mime = data == null ? null : data.getMimeType();
-        if (anchor == null || mime == null || !(mime.equals("image/png") || mime.equals("image/jpeg") || mime.equals("image/gif"))) {
+        if (anchor == null || mime == null || !(mime.equals(ContentTypeEnum.PNG.getType())
+                || mime.equals(ContentTypeEnum.JPEG.getType()) || mime.equals(ContentTypeEnum.GIF.getType()))) {
             return null;
         }
         // 1. 起点：所在格及格内偏移

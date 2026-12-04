@@ -18,7 +18,7 @@ public class AjPrintRespVO {
     @Schema(description = "模板名称", example = "发货单")
     private String name;
 
-    @Schema(description = "模板内容 JSON")
+    @Schema(description = "模板内容 JSON；分页列表不返回")
     private String content;
 
     @Schema(description = "关联的数据集编码；为空时数据只由调用方传入", example = "order_list")

@@ -10,7 +10,7 @@ import java.util.Arrays;
  * AJ Excel 报表的导出类型，取值是导出接口（含匿名分享）的 exportType 参数
  *
  * 与 AJ-Report 的差异：源的 ExportTypeEnum 取 gaea_template_excel、gaea_template_pdf，这里改为 excel、pdf、word，
- * 旧取值不再接受；word 是芋道新增，见 AjExcelServiceImpl 类注释的差异 10
+ * 旧取值不再接受；word 是芋道新增，见 AjDocumentExcelHandler 类注释的差异 10
  *
  * @author 芋道源码
  */

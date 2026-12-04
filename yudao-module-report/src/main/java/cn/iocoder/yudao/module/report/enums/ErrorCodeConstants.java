@@ -81,6 +81,7 @@ public interface ErrorCodeConstants {
     ErrorCode AJ_REPORT_TYPE_NOT_SUPPORTED = new ErrorCode(1_003_002_112, "报表类型 {} 不支持");
     ErrorCode AJ_REPORT_IMMUTABLE = new ErrorCode(1_003_002_113, "报表的编码和类型创建后不可修改");
     ErrorCode AJ_REPORT_VERSION_REQUIRED = new ErrorCode(1_003_002_114, "缺少版本号，请刷新后重试");
+    ErrorCode AJ_REPORT_NO_ACCESS = new ErrorCode(1_003_002_115, "没有该报表的访问权限");
 
     // ========== AJ-Report 大屏 1-003-002-130 ==========
     ErrorCode AJ_DASHBOARD_REPORT_TYPE_INVALID = new ErrorCode(1_003_002_130, "报表 {} 不是大屏报表");
@@ -94,10 +95,14 @@ public interface ErrorCodeConstants {
     ErrorCode AJ_DASHBOARD_EXPORT_PERMISSION_DENIED = new ErrorCode(1_003_002_137,
             "导出完整包（含数据集定义）需要权限 {}，当前账号没有该权限");
     ErrorCode AJ_DASHBOARD_DATA_PAGE_TABLE_ONLY = new ErrorCode(1_003_002_138, "只有表格组件支持分页取数");
+    ErrorCode AJ_DASHBOARD_DATA_SET_NOT_ALLOWED = new ErrorCode(1_003_002_139, "数据集不在该大屏的访问范围内");
+    ErrorCode AJ_DASHBOARD_CONTENT_INVALID = new ErrorCode(1_003_002_129, "大屏设计内容不是合法的 JSON 对象");
+
+    // ========== AJ-Report 数据报表（Excel、Word、PDF 共用） 1-003-002-140 ==========
+    ErrorCode AJ_DOCUMENT_PRINT_UNSUPPORTED = new ErrorCode(1_003_002_140, "该类型的报表不支持打印");
+    ErrorCode AJ_DOCUMENT_EXPORT_TYPE_UNSUPPORTED = new ErrorCode(1_003_002_141, "该类型的报表不支持导出为 {}");
 
     // ========== AJ-Report Excel 1-003-002-160 ==========
-    ErrorCode AJ_EXCEL_REPORT_NOT_EXISTS = new ErrorCode(1_003_002_160, "报表不存在");
-    ErrorCode AJ_EXCEL_REPORT_TYPE_INVALID = new ErrorCode(1_003_002_161, "报表 {} 不是 Excel 报表");
     ErrorCode AJ_EXCEL_CONTENT_NOT_EXISTS = new ErrorCode(1_003_002_162, "报表尚未保存内容，请先在设计器中保存");
     ErrorCode AJ_EXCEL_JSON_INVALID = new ErrorCode(1_003_002_163, "报表内容不是合法的工作簿 JSON");
     ErrorCode AJ_EXCEL_JSON_TOO_LARGE = new ErrorCode(1_003_002_164, "报表内容过大（{} 字节），不能超过 {} 字节");
@@ -121,8 +126,6 @@ public interface ErrorCodeConstants {
     ErrorCode AJ_SHARE_DATA_SET_NOT_ALLOWED = new ErrorCode(1_003_002_197, "数据集不在该分享的访问范围内");
 
     // ========== AJ-Report Word 1-003-002-220 ==========
-    ErrorCode AJ_WORD_REPORT_NOT_EXISTS = new ErrorCode(1_003_002_220, "报表不存在");
-    ErrorCode AJ_WORD_REPORT_TYPE_INVALID = new ErrorCode(1_003_002_221, "报表 {} 不是 Word 报表");
     ErrorCode AJ_WORD_JSON_INVALID = new ErrorCode(1_003_002_222, "报表内容不是合法的文档 JSON");
     ErrorCode AJ_WORD_JSON_TOO_LARGE = new ErrorCode(1_003_002_223, "报表内容过大（{} 字节），不能超过 {} 字节");
     ErrorCode AJ_WORD_SET_PARAM_INVALID = new ErrorCode(1_003_002_224, "查询参数不是合法的 JSON 对象：{}");
@@ -132,8 +135,6 @@ public interface ErrorCodeConstants {
     ErrorCode AJ_WORD_IMPORT_FAILED = new ErrorCode(1_003_002_228, "Word 文件导入失败：{}");
 
     // ========== AJ-Report PDF 1-003-002-250 ==========
-    ErrorCode AJ_PDF_REPORT_NOT_EXISTS = new ErrorCode(1_003_002_250, "报表不存在");
-    ErrorCode AJ_PDF_REPORT_TYPE_INVALID = new ErrorCode(1_003_002_251, "报表 {} 不是 PDF 报表");
     ErrorCode AJ_PDF_JSON_INVALID = new ErrorCode(1_003_002_252, "报表内容不是合法的 PDF 快照 JSON");
     ErrorCode AJ_PDF_JSON_TOO_LARGE = new ErrorCode(1_003_002_253, "报表内容过大（{} 字节），不能超过 {} 字节");
     ErrorCode AJ_PDF_SET_PARAM_INVALID = new ErrorCode(1_003_002_254, "查询参数不是合法的 JSON 对象：{}");

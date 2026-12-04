@@ -2,11 +2,11 @@ package cn.iocoder.yudao.module.report.service.ajreport.share;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.HexUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
 import cn.iocoder.yudao.framework.security.core.service.SecurityFrameworkService;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.AjShareCreateReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.AjShareCreateRespVO;
@@ -34,15 +34,14 @@ import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionU
 import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.*;
 import static cn.iocoder.yudao.module.report.enums.LogRecordConstants.*;
 import static cn.iocoder.yudao.module.report.enums.PermissionConstants.AJ_DASHBOARD_SHARE;
-import static cn.iocoder.yudao.module.report.enums.PermissionConstants.AJ_EXCEL_SHARE;
-import static cn.iocoder.yudao.module.report.enums.PermissionConstants.AJ_PDF_SHARE;
-import static cn.iocoder.yudao.module.report.enums.PermissionConstants.AJ_WORD_SHARE;
+import static cn.iocoder.yudao.module.report.enums.PermissionConstants.AJ_DOCUMENT_SHARE;
+import static cn.iocoder.yudao.module.report.enums.PermissionConstants.AJ_PRINT_SHARE;
 
 /**
  * AJ 报表分享 Service 实现类（管理端），移植自 AJ-Report 的 ReportShareServiceImpl
  *
  * 与 AJ 原版的差异：
- * 1. 分享的报表类型取自报表目录，不信任请求；创建时按类型校验大屏、Excel、Word 或 PDF 的分享权限，并把类型存进分享记录（report_type），之后不变
+ * 1. 分享的报表类型取自报表目录，不信任请求；创建时按功能域校验大屏、文档（Excel、Word、PDF）或打印模板的分享权限，并把类型存进分享记录（report_type），之后不变
  *    为什么不对齐？源只有一个分享管理权限，类型只用来拼链接；这里按类型分别授权，类型取自请求就能绕过校验
  * 2. 分享码（password，源 share_password）原样存口令：随机 4 位，或创建时自定义的 4 ~ 10 位字母数字（上游跟进 UP-F31）；token_seed 列（源 share_token）存随机令牌种子，
  *    访问令牌由 {@link AjShareAccessServiceImpl} 按种子签发；延期不重新生成种子，同源不让已发令牌失效
@@ -112,15 +111,18 @@ public class AjShareServiceImpl implements AjShareService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     @LogRecord(type = AJ_SHARE_TYPE, subType = AJ_SHARE_CREATE_SUB_TYPE, bizNo = "{{#share.id}}",
             success = AJ_SHARE_CREATE_SUCCESS)
     public AjShareCreateRespVO createShare(AjShareCreateReqVO createReqVO) {
-        // 1.1 校验报表存在，当前用户有该类型报表的分享权限
+        // 1.1 按编码读当前报表
         AjReportDO report = reportService.getReportByCode(createReqVO.getReportCode());
         if (report == null) {
             throw exception(AJ_REPORT_NOT_EXISTS);
         }
+        // 1.2 校验当前用户有该类型的分享权限、在报表的可见范围内
         validateSharePermission(report);
+        reportService.validateReportReadable(report);
 
         // 2.1 生成分享码（口令：自定义的，或随机 4 位）、令牌种子、有效期；分享码与分享编码（链接）各自独立，链接仍随机生成
         String password = createReqVO.isPasswordEnabled()
@@ -162,21 +164,15 @@ public class AjShareServiceImpl implements AjShareService {
     }
 
     /**
-     * 校验当前用户有该报表类型的分享权限：大屏要 {@code AJ_DASHBOARD_SHARE}，Excel 要 {@code AJ_EXCEL_SHARE}，
-     * Word 要 {@code AJ_WORD_SHARE}，PDF 要 {@code AJ_PDF_SHARE}；各类型只认自己的分享权限
+     * 校验当前用户有该报表所属功能域的分享权限：大屏要 {@code AJ_DASHBOARD_SHARE}，打印模板要 {@code AJ_PRINT_SHARE}，
+     * Excel、Word、PDF 要 {@code AJ_DOCUMENT_SHARE}；各功能域只认自己的分享权限
      *
      * @param report 报表，类型取自报表目录
      */
     private void validateSharePermission(AjReportDO report) {
-        // 1. 报表类型必须是可分享的：大屏、Excel、Word、PDF
-        AjReportTypeEnum type = AjReportTypeEnum.of(report.getType());
-        if (ObjectUtils.notEqualsAny(type, AjReportTypeEnum.SCREEN, AjReportTypeEnum.EXCEL, AjReportTypeEnum.WORD,
-                AjReportTypeEnum.PDF)) {
-            throw exception(AJ_REPORT_TYPE_NOT_SUPPORTED, report.getType());
-        }
-        // 2. 按类型校验分享权限
-        String permission = type == AjReportTypeEnum.SCREEN ? AJ_DASHBOARD_SHARE
-                : type == AjReportTypeEnum.EXCEL ? AJ_EXCEL_SHARE : type == AjReportTypeEnum.WORD ? AJ_WORD_SHARE : AJ_PDF_SHARE;
+        // 按功能域校验分享权限：大屏域、打印域、文档域各认自己的；全部类型都可以分享
+        String permission = AjReportTypeEnum.SCREEN_TYPES.contains(report.getType()) ? AJ_DASHBOARD_SHARE
+                : AjReportTypeEnum.PRINT_TYPES.contains(report.getType()) ? AJ_PRINT_SHARE : AJ_DOCUMENT_SHARE;
         if (!securityFrameworkService.hasPermission(permission)) {
             throw exception(AJ_SHARE_NO_PERMISSION);
         }
@@ -222,10 +218,20 @@ public class AjShareServiceImpl implements AjShareService {
     @LogRecord(type = AJ_SHARE_TYPE, subType = AJ_SHARE_DELAY_SUB_TYPE, bizNo = "{{#delayReqVO.id}}",
             success = AJ_SHARE_DELAY_SUCCESS)
     public void delayShare(AjShareDelayReqVO delayReqVO) {
-        // 1. 校验分享存在（有效天数由 VO 校验）：锁定分享行，并发延期按顺序在上一次的结果上顺延，不会互相覆盖（不需要前端带版本号）
-        AjShareDO share = delayReqVO.getId() == null ? null
-                : shareMapper.selectOneForUpdate(AjShareDO::getId, delayReqVO.getId());
+        // 1.1 校验分享存在（有效天数由 VO 校验）：这里不加锁，只用来找到报表
+        AjShareDO share = delayReqVO.getId() == null ? null : shareMapper.selectById(delayReqVO.getId());
         if (share == null) {
+            throw exception(AJ_SHARE_NOT_EXISTS);
+        }
+        // 1.2 读当前报表，校验当前用户在报表的可见范围内；报表已删除时它的分享已一并撤销，按分享不存在处理
+        AjReportDO report = reportService.getReportByCode(share.getReportCode());
+        if (report == null) {
+            throw exception(AJ_SHARE_NOT_EXISTS);
+        }
+        reportService.validateReportReadable(report);
+        // 1.3 再锁定分享行并重读：并发延期按顺序在上一次的结果上顺延，不会互相覆盖（不需要前端带版本号）
+        share = shareMapper.selectOneForUpdate(AjShareDO::getId, delayReqVO.getId());
+        if (share == null || ObjUtil.notEqual(share.getReportCode(), report.getCode())) {
             throw exception(AJ_SHARE_NOT_EXISTS);
         }
 
@@ -269,6 +275,11 @@ public class AjShareServiceImpl implements AjShareService {
         ids.forEach(id -> getSelf().deleteShare(id));
     }
 
+    @Override
+    public void deleteShareListByReportCode(String reportCode) {
+        shareMapper.deleteByReportCode(reportCode);
+    }
+
     private AjShareDO validateShareExists(Long id) {
         AjShareDO share = id == null ? null : shareMapper.selectById(id);
         if (share == null) {
@@ -277,8 +288,8 @@ public class AjShareServiceImpl implements AjShareService {
         return share;
     }
 
-    private AjShareServiceImpl getSelf() {
-        return SpringUtil.getBean(getClass());
+    private AjShareService getSelf() {
+        return SpringUtil.getBean(AjShareService.class);
     }
 
 }

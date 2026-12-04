@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.report.framework.ajreport.core.word;
 
 import cn.hutool.core.codec.Base64;
 import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.framework.common.enums.ContentTypeEnum;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import lombok.AllArgsConstructor;
@@ -663,14 +664,14 @@ public final class AjWordDocxImporter {
     private static String mimeType(String extension) {
         switch (StrUtil.nullToEmpty(extension).toLowerCase(Locale.ROOT)) {
             case "png":
-                return "image/png";
+                return ContentTypeEnum.PNG.getType();
             case "jpg":
             case "jpeg":
-                return "image/jpeg";
+                return ContentTypeEnum.JPEG.getType();
             case "gif":
-                return "image/gif";
+                return ContentTypeEnum.GIF.getType();
             case "bmp":
-                return "image/bmp";
+                return ContentTypeEnum.BMP.getType();
             default:
                 return null;
         }

@@ -838,8 +838,8 @@ public class AjDataSetServiceImpl implements AjDataSetService {
         // 复制一份：参数校验会改写参数值（JS 返回替换值），不改动调用方传入的 Map；
         // 调用方没传参数时按空参数处理（同源 contextData.getOrDefault(参数名, "")），JS 校验返回的替换值才能用于参数替换
         Map<String, Object> context = contextData == null ? new LinkedHashMap<>() : new LinkedHashMap<>(contextData);
-        // 匿名分享（大屏、Excel、Word）只接受数据集声明的参数和分页参数，见 filterShareContext
-        if (AjShareSecurityUtils.isShareExecution()) {
+        // 匿名分享、登录但没有设计权限的看表取数，只接受数据集声明的参数和分页参数，见 filterShareContext
+        if (AjShareSecurityUtils.isDeclaredParamsOnly()) {
             filterShareContext(context, params);
         }
         return execute(setCode, dataSet, dataSet.getType(), dataSet.getSourceCode(), dataSet.getQuery(), params, transforms,

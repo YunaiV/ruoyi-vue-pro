@@ -64,22 +64,40 @@ public interface PermissionConstants {
      */
     String AJ_DASHBOARD_SHARE = "report:aj:dashboard:share";
     /**
-     * AJ Excel 分享权限：创建 Excel 报表的分享
+     * AJ 大屏设计权限：保存大屏设计；有它的人取数时不限定在大屏已登记的数据集内（设计器要预览未保存的组件）
      *
-     * 对应 [报表管理 -> AJ 报表 -> Excel 报表 -> 分享] 按钮
+     * 对应 [报表管理 -> AJ 报表 -> 大屏报表 -> 设计] 按钮
      */
-    String AJ_EXCEL_SHARE = "report:aj:excel:share";
+    String AJ_DASHBOARD_DESIGN = "report:aj:dashboard:design";
     /**
-     * AJ Word 分享权限：创建 Word 报表的分享
+     * AJ 数据报表（Excel、Word、PDF）分享权限：创建数据报表的分享
      *
-     * 对应 [报表管理 -> AJ 报表 -> Word 报表 -> 分享] 按钮
+     * 对应 [报表管理 -> AJ 报表 -> 数据报表 -> 分享] 按钮
      */
-    String AJ_WORD_SHARE = "report:aj:word:share";
+    String AJ_DOCUMENT_SHARE = "report:aj:document:share";
     /**
-     * AJ PDF 分享权限：创建 PDF 报表的分享
+     * AJ 数据报表（Excel、Word、PDF）设计权限：保存设计、文件转换
      *
-     * 对应 [报表管理 -> AJ 报表 -> PDF 报表 -> 分享] 按钮
+     * 对应 [报表管理 -> AJ 报表 -> 数据报表 -> 设计] 按钮
      */
-    String AJ_PDF_SHARE = "report:aj:pdf:share";
+    String AJ_DOCUMENT_DESIGN = "report:aj:document:design";
+    /**
+     * AJ 数据报表（Excel、Word、PDF）查看权限
+     *
+     * 对应 [报表管理 -> AJ 报表 -> 数据报表 -> 查看] 按钮
+     */
+    String AJ_DOCUMENT_QUERY = "report:aj:document:query";
+    /**
+     * AJ 大屏查看权限
+     *
+     * 对应 [报表管理 -> AJ 报表 -> 大屏报表 -> 查看] 按钮
+     */
+    String AJ_DASHBOARD_QUERY = "report:aj:dashboard:query";
+    /**
+     * AJ 打印模板分享权限：创建打印模板的分享
+     *
+     * 对应 [报表管理 -> AJ 报表 -> 打印模板 -> 分享] 按钮
+     */
+    String AJ_PRINT_SHARE = "report:aj:print:share";
 
 }

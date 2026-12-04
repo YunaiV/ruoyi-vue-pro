@@ -3674,6 +3674,21 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
                 PermissionConstants.AJ_DATA_SET_CREATE, PermissionConstants.AJ_DATA_SET_UPDATE));
     }
 
+    @Test
+    public void testGetDataSetByCodePermission() throws Exception {
+        // 调用，并断言：数据集查询、大屏设计、数据报表设计、打印模板设计任一即可（返回的是最少披露的字段）
+        assertTrue(hasControllerPermission("getDataSetByCode", String.class, PermissionConstants.AJ_DATA_SET_QUERY));
+        assertTrue(hasControllerPermission("getDataSetByCode", String.class, PermissionConstants.AJ_DASHBOARD_DESIGN));
+        assertTrue(hasControllerPermission("getDataSetByCode", String.class, PermissionConstants.AJ_DOCUMENT_DESIGN));
+        assertTrue(hasControllerPermission("getDataSetByCode", String.class, "report:aj:print:design"));
+        // 调用，并断言：迁移前按格式拆分的设计权限已并入数据报表设计，不再单独认；只有查看权限的不行
+        for (String legacy : Arrays.asList("report:aj:excel:design", "report:aj:word:design", "report:aj:pdf:design")) {
+            assertFalse(hasControllerPermission("getDataSetByCode", String.class, legacy), legacy);
+        }
+        assertFalse(hasControllerPermission("getDataSetByCode", String.class, PermissionConstants.AJ_DOCUMENT_QUERY));
+        assertFalse(hasControllerPermission("getDataSetByCode", String.class));
+    }
+
     /**
      * 按 Spring Security 的方式求值 {@link AjDataSetController} 接口上 @PreAuthorize 的表达式：@ss 只授予指定权限
      */

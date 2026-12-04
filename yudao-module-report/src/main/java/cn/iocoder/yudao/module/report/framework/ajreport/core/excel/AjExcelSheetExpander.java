@@ -1541,6 +1541,9 @@ public class AjExcelSheetExpander {
                         }
                     }
                 }
+                // 图表的显式系列：各引用按同一规则改写（位置传 -1，不算引用到自身）
+                int sheetIndex = i;
+                AjExcelChartUtil.shiftSeriesRefs(sheet, ref -> shiftFormula(evaluationWorkbook, sheetIndex, ref, -1, -1));
                 shiftCalcChain(sheet, sheetRowShifts.get(i), sheetColumnShifts.get(i));
             }
         } catch (IOException ex) {

@@ -50,7 +50,7 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_PDF_IMP
  *    页面框原点不是 (0, 0) 的页面只为与浏览器导入一致而拒绝：输出按页面框定位，已保存的这类模板后台、匿名分享都照常导出
  *
  * 链路位置：只做转换，不保存。导入接口把结果快照与 warnings 返回给前端；库里保存的是快照 JSON（含底图的 data URI），
- * 没有单独的 PDF 文件。预览响应里的 pdfData 是预览时由 {@link AjPdfWriter} 生成再 Base64 返回的，不在这里生成，也不入库。
+ * 没有单独的 PDF 文件。
  * 与 Word、Excel 导入器的差异：Word、Excel 把文件内容转成文档、单元格，PDF 不解析内容，原页面整体作为底图保留，元素为空，由用户在其上套打
  *
  * @author 芋道源码

@@ -3,24 +3,30 @@ package cn.iocoder.yudao.module.report.service.ajreport.print;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dataset.vo.AjDataSetCodeRespVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.print.vo.AjPrintCopyReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.print.vo.AjPrintDataReqVO;
-import cn.iocoder.yudao.module.report.controller.admin.ajreport.print.vo.AjPrintPageReqVO;
+import cn.iocoder.yudao.module.report.controller.admin.ajreport.print.vo.AjPrintDesignReqVO;
+import cn.iocoder.yudao.module.report.controller.admin.ajreport.print.vo.AjPrintRespVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.print.vo.AjPrintSaveReqVO;
-import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.print.AjPrintDO;
-import cn.iocoder.yudao.module.report.dal.mysql.ajreport.print.AjPrintMapper;
+import cn.iocoder.yudao.module.report.controller.admin.ajreport.report.vo.AjReportPageReqVO;
+import cn.iocoder.yudao.module.report.controller.admin.ajreport.report.vo.AjReportRespVO;
+import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.report.AjReportDO;
+import cn.iocoder.yudao.module.report.dal.mysql.ajreport.report.AjReportMapper;
+import cn.iocoder.yudao.module.report.enums.ajreport.report.AjReportTypeEnum;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.print.AjPrintContentValidator;
+import cn.iocoder.yudao.module.report.framework.ajreport.core.security.AjShareSecurityUtils;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.AjDataSetService;
+import cn.iocoder.yudao.module.report.service.ajreport.report.AjReportService;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONException;
 import com.alibaba.fastjson2.JSONObject;
 import com.alibaba.fastjson2.JSONReader;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import java.util.*;
@@ -32,7 +38,10 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.*;
 /**
  * AJ 打印模板（HiPrint）Service 实现类
  *
- * 模板可选关联一个数据集（set_code），关联规则：
+ * 打印模板与报表共用 report_aj_report 表（类型 print），有自己的菜单、接口、权限；所有读写都带类型条件，碰不到其它类型的报表。
+ * 备注存在描述列，关联的数据集存在数据集登记里（至多一个），对外的版本号就是报表行的版本号
+ *
+ * 模板可选关联一个数据集，关联规则：
  * 1. 保存时不校验数据集的存在、状态，按提交的编码保存（同 Excel、Word、PDF 模板）；数据集删除时，取数报数据集不存在
  * 2. 取数只按库里保存的模板关联，请求不能指定数据集；查询参数格式同 Word、PDF 预览 {数据集编码: {参数名: 值}}，
  *    只取关联的数据集、且数据集声明过的参数（同匿名分享取数的参数范围），其余忽略。
@@ -48,8 +57,10 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.*;
 public class AjPrintServiceImpl implements AjPrintService {
 
     @Resource
-    private AjPrintMapper printMapper;
+    private AjReportMapper reportMapper;
 
+    @Resource
+    private AjReportService reportService;
     @Resource
     private AjDataSetService dataSetService;
 
@@ -59,61 +70,81 @@ public class AjPrintServiceImpl implements AjPrintService {
         validatePrintCodeUnique(createReqVO.getCode());
         String content = AjPrintContentValidator.validateAndNormalize(createReqVO.getContent());
 
-        // 2. 插入：数据集编码为空串时不关联
-        AjPrintDO print = BeanUtils.toBean(createReqVO, AjPrintDO.class, o -> o.setId(null).setVersion(null)
-                .setContent(content).setSetCode(StrUtil.isBlank(createReqVO.getSetCode()) ? null : createReqVO.getSetCode()));
-        printMapper.insert(print);
+        // 2. 插入：编号由新增生成、版本号取库列默认值 0；数据集编码为空串时不关联；并发创建同编码时由唯一索引兜底
+        AjReportDO print = BeanUtils.toBean(createReqVO, AjReportDO.class, obj -> obj
+                .setId(null).setVersion(null).setType(AjReportTypeEnum.PRINT.getType())
+                .setDescription(createReqVO.getRemark()).setContent(content)
+                .setSetCodes(toSetCodes(createReqVO.getSetCode())));
+        reportMapper.insert(print);
         return print.getId();
     }
 
     @Override
-    public Integer updatePrint(AjPrintSaveReqVO updateReqVO) {
-        // 1. 校验存在、带版本号、内容
-        AjPrintDO exists = validatePrintExists(updateReqVO.getId());
+    public void updatePrint(AjPrintSaveReqVO updateReqVO) {
+        // 1. 校验存在、带版本号
+        validatePrintExists(updateReqVO.getId());
         if (updateReqVO.getVersion() == null) {
             throw exception(AJ_PRINT_VERSION_CONFLICT);
         }
-        String content = AjPrintContentValidator.validateAndNormalize(updateReqVO.getContent());
-        // 数据集：null 沿用原关联，空串解除关联
-        String setCode = updateReqVO.getSetCode() == null ? exists.getSetCode()
-                : StrUtil.isBlank(updateReqVO.getSetCode()) ? null : updateReqVO.getSetCode();
 
-        // 2. 带乐观锁更新：编码创建后不可改；跳过 null 字段，备注用空串覆盖才能清除；数据集编码为 null 时由 updateForSave 写入 null
-        AjPrintDO updateObj = BeanUtils.toBean(updateReqVO, AjPrintDO.class, o -> o.setCode(null)
-                .setContent(content).setSetCode(setCode).setRemark(StrUtil.nullToEmpty(updateReqVO.getRemark())));
-        if (printMapper.updateForSave(updateObj) == 0) {
+        // 2. 按版本号更新名称、备注：编号、编码、版本号、版式不写入（编码创建后不可改，版式、数据集在保存设计里改）；
+        //    null 的字段不更新，备注传空串即清空
+        AjReportDO updateObj = BeanUtils.toBean(updateReqVO, AjReportDO.class, obj -> obj
+                .setId(null).setCode(null).setVersion(null).setContent(null)
+                .setDescription(updateReqVO.getRemark()));
+        if (reportMapper.updateByIdAndVersion(updateObj, updateReqVO.getId(), AjReportTypeEnum.PRINT_TYPES,
+                updateReqVO.getVersion()) == 0) {
             throw exception(AJ_PRINT_VERSION_CONFLICT);
         }
-        // 返回新版本号：设计器连续保存时带上它，与 Excel、Word、PDF 的保存接口一致；乐观锁插件更新成功后会写回 updateObj
-        return updateObj.getVersion();
+    }
+
+    @Override
+    public Integer designPrint(AjPrintDesignReqVO reqVO) {
+        // 1. 校验存在、带版本号、内容
+        validatePrintExists(reqVO.getId());
+        if (reqVO.getVersion() == null) {
+            throw exception(AJ_PRINT_VERSION_CONFLICT);
+        }
+        String content = AjPrintContentValidator.validateAndNormalize(reqVO.getContent());
+
+        // 2. 按版本号更新：内容、数据集一条语句写入；名称、备注不动。
+        //    数据集：null 沿用原关联（null 的字段不更新），空串解除关联（写入空数组）
+        AjReportDO updateObj = new AjReportDO().setContent(content)
+                .setSetCodes(reqVO.getSetCode() == null ? null : toSetCodes(reqVO.getSetCode()));
+        if (reportMapper.updateByIdAndVersion(updateObj, reqVO.getId(), AjReportTypeEnum.PRINT_TYPES,
+                reqVO.getVersion()) == 0) {
+            throw exception(AJ_PRINT_VERSION_CONFLICT);
+        }
+        // 返回新版本号：设计器连续保存时带上它，与数据报表、大屏的保存设计接口一致
+        return reqVO.getVersion() + 1;
     }
 
     @Override
     public void deletePrint(Long id) {
         // 校验存在
         validatePrintExists(id);
-        // 删除
-        printMapper.deleteById(id);
+        // 删除：同一个事务里撤销它的分享，再逻辑删除，见 AjReportService#deleteReport
+        reportService.deleteReport(id, AjReportTypeEnum.PRINT_TYPES);
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public Long copyPrint(AjPrintCopyReqVO copyReqVO) {
         // 1. 校验源模板存在、新编码唯一
-        AjPrintDO source = validatePrintExists(copyReqVO.getId());
+        AjReportDO source = validatePrintExists(copyReqVO.getId());
         validatePrintCodeUnique(copyReqVO.getCode());
 
-        // 2. 复制：编号、版本号、审计字段由插入重新生成；内容同样规范化，不带上旧的外层键；数据集关联原样带上
-        AjPrintDO copy = BeanUtils.toBean(source, AjPrintDO.class, o -> o.setId(null)
-                .setVersion(null).setCode(copyReqVO.getCode()).setName(copyReqVO.getName())
-                .setContent(AjPrintContentValidator.validateAndNormalize(source.getContent())));
-        copy.clean();
-        printMapper.insert(copy);
+        // 2. 复制：编码、名称取请求；只从源模板带上备注、内容、数据集关联，内容同样规范化，不带上旧的外层键；
+        //    其余列（状态、下载次数、可见范围、查询参数、版本号等）取库列默认值，审计字段由宿主按当前用户填充；分享不复制
+        AjReportDO copy = BeanUtils.toBean(copyReqVO, AjReportDO.class, obj -> obj
+                .setId(null).setType(AjReportTypeEnum.PRINT.getType()).setDescription(source.getDescription())
+                .setContent(AjPrintContentValidator.validateAndNormalize(source.getContent()))
+                .setSetCodes(source.getSetCodes()));
+        reportMapper.insert(copy);
         return copy.getId();
     }
 
-    private AjPrintDO validatePrintExists(Long id) {
-        AjPrintDO print = id == null ? null : printMapper.selectById(id);
+    private AjReportDO validatePrintExists(Long id) {
+        AjReportDO print = id == null ? null : reportMapper.selectWithContentById(id, AjReportTypeEnum.PRINT_TYPES);
         if (print == null) {
             throw exception(AJ_PRINT_NOT_EXISTS);
         }
@@ -121,51 +152,102 @@ public class AjPrintServiceImpl implements AjPrintService {
     }
 
     /**
-     * 校验编码在当前租户未删除的模板里唯一；数据库不建唯一索引，并发创建同编码时不保证唯一
+     * 校验编码在当前租户未删除的报表、打印模板里唯一（打印模板与报表共用一张表、一个编码空间）
      */
     private void validatePrintCodeUnique(String code) {
-        if (printMapper.selectByCode(code) != null) {
+        if (reportMapper.selectMetaByCode(code) != null) {
             throw exception(AJ_PRINT_CODE_DUPLICATE);
         }
     }
 
-    @Override
-    public AjPrintDO getPrint(Long id) {
-        return printMapper.selectById(id);
+    /**
+     * 请求里的数据集编码转成数据集登记：为空（null、空白）时是空数组，即不关联
+     */
+    private static List<String> toSetCodes(String setCode) {
+        return StrUtil.isBlank(setCode) ? new ArrayList<>() : new ArrayList<>(Collections.singletonList(setCode));
+    }
+
+    /**
+     * 模板关联的数据集编码；未关联时返回 null
+     */
+    private static String getSetCode(AjReportDO print) {
+        return CollUtil.getFirst(print.getSetCodes());
+    }
+
+    /**
+     * 报表行转成打印模板的响应：备注存在描述列，关联的数据集是数据集登记的第一个
+     */
+    private static AjPrintRespVO toRespVO(AjReportDO print) {
+        return print == null ? null : BeanUtils.toBean(print, AjPrintRespVO.class,
+                respVO -> respVO.setRemark(print.getDescription()).setSetCode(getSetCode(print)));
     }
 
     @Override
-    public AjPrintDO getPrintByCode(String code) {
-        AjPrintDO print = StrUtil.isEmpty(code) ? null : printMapper.selectByCode(code);
-        if (print == null) {
+    public AjPrintRespVO getPrint(Long id) {
+        return id == null ? null : toRespVO(reportMapper.selectWithContentById(id, AjReportTypeEnum.PRINT_TYPES));
+    }
+
+    @Override
+    public AjPrintRespVO getPrintByCode(String code) {
+        AjReportDO print = StrUtil.isEmpty(code) ? null : reportMapper.selectWithContentByCode(code, AjReportTypeEnum.PRINT_TYPES);
+        if (print == null || !CommonStatusEnum.isEnable(print.getStatus())) {
             throw exception(AJ_PRINT_NOT_EXISTS);
         }
-        return print;
+        return toRespVO(print);
     }
 
     @Override
-    public PageResult<AjPrintDO> getPrintPage(AjPrintPageReqVO pageReqVO) {
-        return printMapper.selectPage(pageReqVO);
+    public PageResult<AjReportRespVO> getPrintPage(AjReportPageReqVO pageReqVO) {
+        return BeanUtils.toBean(reportMapper.selectPage(pageReqVO, AjReportTypeEnum.PRINT_TYPES), AjReportRespVO.class);
     }
 
     @Override
     public AjDataSetCodeRespVO getPrintDataSet(Long id) {
-        AjPrintDO print = validatePrintExists(id);
-        return StrUtil.isBlank(print.getSetCode()) ? null : dataSetService.getDataSetByCode(print.getSetCode());
+        String setCode = getSetCode(validatePrintExists(id));
+        return StrUtil.isBlank(setCode) ? null : dataSetService.getDataSetByCode(setCode);
     }
 
     @Override
     public List<JSONObject> getPrintData(AjPrintDataReqVO reqVO) {
         // 1.1 校验模板存在、版本号与打开时的一致
-        AjPrintDO print = validatePrintExists(reqVO.getId());
+        AjReportDO print = validatePrintExists(reqVO.getId());
         if (ObjUtil.notEqual(print.getVersion(), reqVO.getVersion())) {
             throw exception(AJ_PRINT_DATA_VERSION_CHANGED);
         }
-        // 1.2 校验已关联数据集，数据集存在；数据集编码只取自库里的模板
-        String setCode = print.getSetCode();
+        // 1.2 校验已关联数据集；数据集编码只取自库里的模板
+        String setCode = getSetCode(print);
         if (StrUtil.isBlank(setCode)) {
             throw exception(AJ_PRINT_DATA_SET_NOT_BOUND);
         }
+        // 2. 取数
+        return getPrintData0(setCode, reqVO.getSetParam());
+    }
+
+    @Override
+    public AjPrintRespVO getPrintForShare(Long id) {
+        return getPrint(id);
+    }
+
+    @Override
+    public List<JSONObject> getPrintDataForShare(Long id, String setParam) {
+        // 1. 模板没有关联数据集时没有数据，只展示模板
+        AjReportDO print = id == null ? null : reportMapper.selectMetaById(id, AjReportTypeEnum.PRINT_TYPES);
+        if (print == null) {
+            throw exception(AJ_PRINT_NOT_EXISTS);
+        }
+        String setCode = getSetCode(print);
+        if (StrUtil.isBlank(setCode)) {
+            return Collections.emptyList();
+        }
+        // 2. 按匿名分享取数：不采用调用方线程里的后台登录身份，见 AjShareSecurityUtils#executeAsShare
+        return AjShareSecurityUtils.executeAsShare(() -> getPrintData0(setCode, setParam));
+    }
+
+    /**
+     * 按模板关联的数据集取数：查询参数只取该数据集、且数据集声明过的参数
+     */
+    private List<JSONObject> getPrintData0(String setCode, String setParam) {
+        // 1. 校验数据集存在
         AjDataSetCodeRespVO dataSet = dataSetService.getDataSetByCode(setCode);
         if (dataSet == null) {
             throw exception(AJ_DATA_SET_NOT_EXISTS);
@@ -173,7 +255,7 @@ public class AjPrintServiceImpl implements AjPrintService {
 
         // 2. 查询参数：只取关联的数据集、且数据集声明过的参数
         Map<String, Object> contextData = new LinkedHashMap<>();
-        Object params = parseSetParam(reqVO.getSetParam()).get(setCode);
+        Object params = parseSetParam(setParam).get(setCode);
         if (params != null && !(params instanceof Map)) {
             throw exception(AJ_PRINT_SET_PARAM_INVALID, "数据集 " + setCode + " 的参数不是 JSON 对象");
         }

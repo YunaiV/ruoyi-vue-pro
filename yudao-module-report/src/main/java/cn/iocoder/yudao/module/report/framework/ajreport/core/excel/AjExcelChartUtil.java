@@ -5,14 +5,19 @@ import cn.hutool.core.util.StrUtil;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
 import lombok.NoArgsConstructor;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.poi.ss.SpreadsheetVersion;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.DataFormatter;
 import org.apache.poi.ss.usermodel.FormulaError;
 import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.util.AreaReference;
 import org.apache.poi.ss.util.CellRangeAddress;
+import org.apache.poi.ss.util.CellReference;
 import org.apache.poi.xddf.usermodel.chart.*;
 import org.apache.poi.xssf.usermodel.XSSFChart;
 import org.apache.poi.xssf.usermodel.XSSFClientAnchor;
@@ -26,6 +31,7 @@ import org.openxmlformats.schemas.drawingml.x2006.chart.CTPlotArea;
 import javax.xml.namespace.QName;
 
 import java.util.*;
+import java.util.function.UnaryOperator;
 
 import static cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjExcelSheetConstants.*;
 
@@ -46,7 +52,10 @@ import static cn.iocoder.yudao.module.report.framework.ajreport.core.excel.AjExc
  * 并集里移来的其他单元格不取。数据区域里本身横向扩展的单元格只取展开后的第一列（不把扩展出的各列加成系列）。
  * 系列顺序（chartDataSeriesOrder，作者在 chartmix 里拖动的）按系列下标保留；系列数随展开变化时无法对应，按原顺序（见 {@link #seriesOrder}）。
  * 大范围（整列等）的数据区域只取到工作表的有效范围；chartData 仍按有效范围的行数逐行列出（没有单元格的行共用一个空行），
- * 不是完全的稀疏表示
+ * 不是完全的稀疏表示。
+ * 浏览器导入的跨工作表图表带显式系列（{@link #KEY_SERIES_REFS}，前端 xlsxNative.ts）：分类、各系列的数值与名称各是一个带工作表名的引用，
+ * 展开时按公式引用的规则改写（{@link #shiftSeriesRefs}），预览按改写后的引用重取 chartData（{@link #refreshSeriesChart}），
+ * 导出 xlsx 写成引用这些单元格的系列（{@link #writeSeriesChart}）；没有显式系列的图表照旧按数据区域处理
  *
  * @author 芋道源码
  */
@@ -85,6 +94,11 @@ public final class AjExcelChartUtil {
      * chartOptions 里 chartmix 的系列顺序 {原系列下标: 显示位置, length: 系列数}，见 {@link #seriesOrder}
      */
     private static final String KEY_SERIES_ORDER = "chartDataSeriesOrder";
+    /**
+     * chartOptions 里的显式系列（浏览器导入的跨工作表图表，前端 xlsxNative.ts 的 seriesRefs）：
+     * {categoryRef, series: [{nameRef | name, valueRef}]}，引用带工作表名，见 {@link SeriesRefs}
+     */
+    static final String KEY_SERIES_REFS = "seriesRefs";
     /**
      * xlsx 的最大行下标（从 0 开始），同 AjExcelSheetExpander
      */
@@ -134,8 +148,12 @@ public final class AjExcelChartUtil {
      */
     private static void expandChart(JSONObject sheet, JSONObject chart, Map<Integer, TreeMap<Integer, int[]>> shifts,
                                     AjExcelSheetExpander.ColumnShifts columns) {
-        // 1. 数据区域：只处理一个范围的
+        // 1. 数据区域：只处理一个范围的；显式系列的引用已随公式引用改写（见 shiftSeriesRefs），只随扩展下移
         JSONObject options = chart.get("chartOptions") instanceof JSONObject ? chart.getJSONObject("chartOptions") : null;
+        if (options != null && options.get(KEY_SERIES_REFS) instanceof JSONObject) {
+            shiftPosition(sheet, chart, shifts);
+            return;
+        }
         JSONArray rangeArray = options == null ? null : options.getJSONArray("rangeArray");
         if (rangeArray == null || rangeArray.size() != 1) {
             return;
@@ -187,6 +205,62 @@ public final class AjExcelChartUtil {
 
         // 2. 位置：随扩展下移
         shiftPosition(sheet, chart, shifts);
+    }
+
+    /**
+     * 改写工作表上各图表显式系列（{@link #KEY_SERIES_REFS}）的分类、系列名、数值引用：每个引用当作只有这一个引用的公式，
+     * 由 AjExcelSheetExpander#shiftFormulas 按公式引用的同一规则改写（含跨工作表的引用、扩展单元格的区域延伸到展开后的最后一行）。
+     * 分类、数值是一段数据，单格的（如 '销售数据'!$B$2，引用的是模板里的一行占位符）按 B2:B2 的区域改写，随展开延伸到最后一行；
+     * 系列名是一格，按单格引用改写（指向展开后的第一行）
+     *
+     * @param shift 改写一个引用：返回改写后的公式（带 =），引用没有变化或无法解析时返回 null，原样保留
+     */
+    // TODO DONE @AI：方法内注释；
+    static void shiftSeriesRefs(JSONObject sheet, UnaryOperator<String> shift) {
+        // 1. 工作表没有图表数组时跳过
+        Object charts = sheet == null ? null : sheet.get(KEY_CHART);
+        if (!(charts instanceof List)) {
+            return;
+        }
+        for (Object item : (List<?>) charts) {
+            // 2. 只处理带显式系列的图表；按数据区域的图表由 expandCharts 改写
+            JSONObject options = item instanceof JSONObject && ((JSONObject) item).get("chartOptions") instanceof JSONObject
+                    ? ((JSONObject) item).getJSONObject("chartOptions") : null;
+            JSONObject refs = options != null && options.get(KEY_SERIES_REFS) instanceof JSONObject
+                    ? options.getJSONObject(KEY_SERIES_REFS) : null;
+            if (refs == null) {
+                continue;
+            }
+            // 3.1 分类：一段数据，按区域改写
+            shiftRef(refs, "categoryRef", true, shift);
+            // 3.2 各系列：名称是一格，按单格改写；数值是一段数据，按区域改写
+            if (refs.get("series") instanceof List) {
+                for (Object series : (List<?>) refs.get("series")) {
+                    if (series instanceof JSONObject) {
+                        shiftRef((JSONObject) series, "nameRef", false, shift);
+                        shiftRef((JSONObject) series, "valueRef", true, shift);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * 改写 holder 里 key 对应的一个引用，见 {@link #shiftSeriesRefs}
+     *
+     * @param area 是否按区域改写：单格引用写成同起止格的区域再改写
+     */
+    private static void shiftRef(JSONObject holder, String key, boolean area, UnaryOperator<String> shift) {
+        String ref = holder.get(key) instanceof String ? holder.getString(key) : null;
+        if (StrUtil.isBlank(ref)) {
+            return;
+        }
+        // 工作表名可能带 !，单元格部分取最后一个 ! 之后
+        String cell = ref.substring(ref.lastIndexOf('!') + 1);
+        String shifted = shift.apply(area && !cell.contains(":") ? ref + ":" + cell : ref);
+        if (shifted != null) {
+            holder.put(key, StrUtil.removePrefix(shifted, "="));
+        }
     }
 
     /**
@@ -538,6 +612,8 @@ public final class AjExcelChartUtil {
      *    没有单元格的行共用同一个全是 null 的行，大范围、空的图表不按区域逐格占内存（行数组仍按有效行数生成，不是完全稀疏）
      * 3. 各列下移的行数不同时按模板行配对（见 {@link #KEY_LAYOUT}），本列在这一行没有单元格的位置为 null，用完后移除暂存的布局
      * 4. 系列顺序（chartDataSeriesOrder）系列数没变时原样保留，变了按原顺序，见 {@link #seriesOrder}
+     * 5. 显式系列（{@link #KEY_SERIES_REFS}）：按展开时改写过的引用从各工作表取单元格，chartData 第 0 行为系列名、第 0 列为分类，
+     *    标题行列固定、不转置，见 {@link #refreshSeriesChart}
      * 单个图表数据不完整时原样保留并记日志
      *
      * @param sheets 展开、重算之后的工作表数组，就地修改
@@ -546,6 +622,7 @@ public final class AjExcelChartUtil {
         if (sheets == null) {
             return;
         }
+        SheetCells cells = new SheetCells(sheets);
         for (JSONObject sheet : sheets) {
             Object charts = sheet == null ? null : sheet.get(KEY_CHART);
             if (!(charts instanceof List) || ((List<?>) charts).isEmpty()) {
@@ -557,7 +634,7 @@ public final class AjExcelChartUtil {
                     continue;
                 }
                 try {
-                    refreshChart(sheet, (JSONObject) item, extent);
+                    refreshChart(sheet, (JSONObject) item, extent, cells);
                 } catch (RuntimeException ex) {
                     log.warn("[refreshCharts][图表({}) 数据不完整，原样保留：{}]", ((JSONObject) item).get("chart_id"), ex.getMessage());
                 }
@@ -568,9 +645,19 @@ public final class AjExcelChartUtil {
     /**
      * 刷新单个图表：生成 chartData，得出标题行列、区域划分，并处理系列顺序，规则见 {@link #refreshCharts}
      */
-    private static void refreshChart(JSONObject sheet, JSONObject chart, int[] extent) {
-        // 1. 数据区域：只处理一个范围的，截到工作表的有效范围
+    private static void refreshChart(JSONObject sheet, JSONObject chart, int[] extent, SheetCells cells) {
+        // 1. 数据区域：只处理一个范围的，截到工作表的有效范围；显式系列按引用取
         JSONObject options = chart.get("chartOptions") instanceof JSONObject ? chart.getJSONObject("chartOptions") : null;
+        if (options != null && options.get(KEY_SERIES_REFS) != null) {
+            // 引用失效（工作表删除、改名，引用不完整）时不显示旧的数据：保留系列名，分类、数值清空，同设计器保存时
+            try {
+                refreshSeriesChart(options, SeriesRefs.of(options), cells);
+            } catch (RuntimeException ex) {
+                blankChartData(options);
+                log.warn("[refreshChart][图表({}) 的系列引用失效，已清空数据：{}]", chart.get("chart_id"), ex.getMessage());
+            }
+            return;
+        }
         Layout layout = options == null ? null : Layout.of(options, extent);
         if (layout == null) {
             return;
@@ -587,7 +674,102 @@ public final class AjExcelChartUtil {
         JSONObject split = splitArray(chartData.size(), layout.columns(),
                 options.getJSONArray("rangeArray").getJSONObject(0), checks[1], checks[0]);
         options.put("rangeSplitArray", split);
-        // 4. 系列顺序：系列数没变时保留作者的顺序；变了无法对应，按原顺序（不冒充作者的设置）
+        // 4. 系列顺序
+        keepSeriesOrder(options, split);
+    }
+
+    /**
+     * 显式系列的图表：chartData 按引用从各工作表取，规则见 {@link #refreshCharts} 的 5，同前端 xlsxNative.ts 的 readSeriesChartData：
+     * 第 0 行为 [null, 各系列名]，之后每行为 [分类, 各系列的值]，行数取分类与各系列中最长的，短的补 null，
+     * 末尾分类、各值都为空的行去掉（中间的空位保留）：引用超出工作表有效范围的部分都是空的，两端按各自的工作表范围截取后结果相同；
+     * 系列名取 nameRef 的单元格，没有时用字面的 name，都没有时为「系列N」
+     */
+    private static void refreshSeriesChart(JSONObject options, SeriesRefs refs, SheetCells cells) {
+        // 1. 分类、各系列的值、系列名
+        List<JSONObject> categories = cells.line(refs.category);
+        List<List<JSONObject>> values = new ArrayList<>(refs.series.size());
+        int rowCount = categories.size();
+        JSONArray header = new JSONArray(new ArrayList<>(refs.series.size() + 1));
+        header.add(null);
+        for (int i = 0; i < refs.series.size(); i++) {
+            SeriesRef series = refs.series.get(i);
+            List<JSONObject> line = cells.line(series.value);
+            values.add(line);
+            rowCount = Math.max(rowCount, line.size());
+            if (series.nameRef != null) {
+                List<JSONObject> name = cells.line(series.nameRef);
+                header.add(name.isEmpty() || name.get(0) == null ? null : chartCell(name.get(0)));
+            } else {
+                String name = StrUtil.isEmpty(series.name) ? "系列" + (i + 1) : series.name;
+                header.add(new JSONObject(new LinkedHashMap<>()).fluentPut(KEY_VALUE, name).fluentPut(KEY_DISPLAY, name));
+            }
+        }
+        // 2. chartData：[分类, 各系列的值]，末尾全空的行不要
+        while (rowCount > 0 && isBlankPoint(categories, values, rowCount - 1)) {
+            rowCount--;
+        }
+        JSONArray chartData = new JSONArray(new ArrayList<>(rowCount + 1));
+        chartData.add(header);
+        for (int k = 0; k < rowCount; k++) {
+            JSONArray line = new JSONArray(new ArrayList<>(values.size() + 1));
+            line.add(k < categories.size() && categories.get(k) != null ? chartCell(categories.get(k)) : null);
+            for (List<JSONObject> value : values) {
+                line.add(k < value.size() && value.get(k) != null ? chartCell(value.get(k)) : null);
+            }
+            chartData.add(line);
+        }
+        // 3. 标题行列固定（第 0 行、第 0 列），不转置；系列顺序同数据区域的图表
+        JSONObject rowCheck = check(true, 0);
+        JSONObject columnCheck = check(true, 0);
+        options.remove(KEY_LAYOUT);
+        options.put("chartData", chartData);
+        options.put("rangeRowCheck", rowCheck);
+        options.put("rangeColCheck", columnCheck);
+        options.put("rangeConfigCheck", false);
+        JSONObject split = splitArray(chartData.size(), refs.series.size() + 1, null, columnCheck, rowCheck);
+        options.put("rangeSplitArray", split);
+        keepSeriesOrder(options, split);
+    }
+
+    /**
+     * 第 k 个点的分类、各系列的值是否都为空（没有单元格或值为空）
+     */
+    private static boolean isBlankPoint(List<JSONObject> categories, List<List<JSONObject>> values, int k) {
+        if (k < categories.size() && !isBlankValue(categories.get(k))) {
+            return false;
+        }
+        for (List<JSONObject> value : values) {
+            if (k < value.size() && !isBlankValue(value.get(k))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isBlankValue(JSONObject v) {
+        return v == null || StrUtil.isEmptyIfStr(v.get(KEY_VALUE));
+    }
+
+    /**
+     * 显式系列的引用失效时清空 chartData：第 0 行的系列名保留，其余各格为 null（行列数不变，图表照常画、没有数据点）
+     */
+    private static void blankChartData(JSONObject options) {
+        JSONArray chartData = options.get("chartData") instanceof JSONArray ? options.getJSONArray("chartData") : null;
+        if (chartData == null) {
+            return;
+        }
+        for (int i = 1; i < chartData.size(); i++) {
+            Object line = chartData.get(i);
+            if (line instanceof List) {
+                chartData.set(i, nullLine(((List<?>) line).size()));
+            }
+        }
+    }
+
+    /**
+     * 系列顺序：系列数没变时保留作者的顺序；变了无法对应，按原顺序（不冒充作者的设置）
+     */
+    private static void keepSeriesOrder(JSONObject options, JSONObject split) {
         if (options.containsKey(KEY_SERIES_ORDER)) {
             int count = seriesCount(split, options.getBooleanValue("rangeConfigCheck"));
             if (seriesOrder(options, count) == null) {
@@ -725,6 +907,192 @@ public final class AjExcelChartUtil {
             }
         }
         return cell;
+    }
+
+    // ========== 显式系列：引用的解析与取值 ==========
+
+    /**
+     * 解析后的显式系列（{@link #KEY_SERIES_REFS}）：分类与各系列的引用都带工作表名
+     */
+    // TODO DONE @AI：lombok 简化；构造方法改用 @AllArgsConstructor，字段仍在外部类内直接访问，不加 getter
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
+    static final class SeriesRefs {
+
+        /**
+         * 分类：一行或一列
+         */
+        private final AreaReference category;
+        /**
+         * 各系列
+         */
+        private final List<SeriesRef> series;
+
+        /**
+         * 读取图表设置里的显式系列
+         *
+         * @return 没有时返回 null
+         * @throws IllegalArgumentException 有但不完整（引用为空、解析不了、不带工作表名）时
+         */
+        // TODO DONE @AI：方法内注释；
+        static SeriesRefs of(JSONObject options) {
+            // 1. 没有显式系列：按数据区域处理
+            Object value = options.get(KEY_SERIES_REFS);
+            if (value == null) {
+                return null;
+            }
+            // 2. 至少有一个系列
+            Object list = value instanceof Map ? ((Map<?, ?>) value).get("series") : null;
+            if (!(list instanceof List) || ((List<?>) list).isEmpty()) {
+                throw new IllegalArgumentException("显式系列没有系列");
+            }
+            // 3. 逐个解析系列：系列名引用可以没有（用字面的系列名），数值引用必填
+            List<SeriesRef> series = new ArrayList<>(((List<?>) list).size());
+            for (Object item : (List<?>) list) {
+                if (!(item instanceof Map)) {
+                    throw new IllegalArgumentException("显式系列的系列不是对象");
+                }
+                Object nameRef = ((Map<?, ?>) item).get("nameRef");
+                series.add(new SeriesRef(StrUtil.isBlankIfStr(nameRef) ? null : area(nameRef),
+                        StrUtil.toStringOrNull(((Map<?, ?>) item).get("name")), area(((Map<?, ?>) item).get("valueRef"))));
+            }
+            // 4. 分类引用必填
+            return new SeriesRefs(area(((Map<?, ?>) value).get("categoryRef")), series);
+        }
+
+        /**
+         * 解析一个带工作表名的引用，如 '销售数据'!$B$2:$B$4、销售数据!$B$1；行列须在 xlsx 的范围内（1,048,576 行、16,384 列）
+         */
+        // TODO DONE @AI：方法内注释；
+        private static AreaReference area(Object ref) {
+            // 1. 引用不能为空
+            if (!(ref instanceof String) || StrUtil.isBlank((String) ref)) {
+                throw new IllegalArgumentException("显式系列的引用为空");
+            }
+            // 2. 解析，须带工作表名（跨工作表取值时按名称找工作表）
+            AreaReference area = new AreaReference((String) ref, SpreadsheetVersion.EXCEL2007);
+            if (area.getFirstCell().getSheetName() == null) {
+                throw new IllegalArgumentException("显式系列的引用(" + ref + ") 没有工作表名");
+            }
+            // 3. 起止格都在 xlsx 的行列范围内
+            for (CellReference cell : new CellReference[]{area.getFirstCell(), area.getLastCell()}) {
+                if (cell.getRow() < 0 || cell.getRow() > SpreadsheetVersion.EXCEL2007.getLastRowIndex()
+                        || cell.getCol() < 0 || cell.getCol() > SpreadsheetVersion.EXCEL2007.getLastColumnIndex()) {
+                    throw new IllegalArgumentException("显式系列的引用(" + ref + ") 超出 Excel 的行列范围");
+                }
+            }
+            return area;
+        }
+
+    }
+
+    /**
+     * 显式系列里的一个系列：系列名引用（一格）或字面的系列名、数值引用
+     */
+    // TODO DONE @AI：lombok 简化；构造方法改用 @AllArgsConstructor，字段仍在外部类内直接访问，不加 getter
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
+    static final class SeriesRef {
+
+        /**
+         * 系列名引用；没有时为 null
+         */
+        private final AreaReference nameRef;
+        /**
+         * 字面的系列名：没有 nameRef 时用；都没有时为「系列N」
+         */
+        private final String name;
+        /**
+         * 数值：一行或一列
+         */
+        private final AreaReference value;
+
+    }
+
+    /**
+     * 按工作表名取展开、重算后各工作表的单元格（值对象 v），工作表按需建索引
+     */
+    // TODO DONE @AI：lombok 简化。构造方法改用 @RequiredArgsConstructor（只有 sheets），两个缓存仍在声明处初始化
+    @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
+    private static final class SheetCells {
+
+        /**
+         * 工作表数组
+         */
+        private final List<JSONObject> sheets;
+        /**
+         * 工作表下标 -> (行 * 列数上限 + 列 -> 值对象)
+         */
+        private final Map<Integer, Map<Long, JSONObject>> values = new HashMap<>();
+        /**
+         * 工作表下标 -> 有效范围，见 {@link #sheetExtent}
+         */
+        private final Map<Integer, int[]> extents = new HashMap<>();
+
+        /**
+         * 一行或一列单元格的值对象，按行（一列时）或列（一行时）的顺序，截到工作表的有效范围；没有单元格的位置为 null
+         *
+         * @throws IllegalArgumentException 工作表不存在、引用不是一行或一列时
+         */
+        // TODO DONE @AI：方法内注释；
+        private List<JSONObject> line(AreaReference area) {
+            // 1. 只接受一行或一列
+            CellReference first = area.getFirstCell();
+            CellReference last = area.getLastCell();
+            if (first.getRow() != last.getRow() && first.getCol() != last.getCol()) {
+                throw new IllegalArgumentException("显式系列的引用(" + area.formatAsString() + ") 不是一行或一列");
+            }
+            // 2. 找到工作表，按需建有效范围、单元格索引
+            int index = indexOf(first.getSheetName());
+            int[] extent = extents.computeIfAbsent(index, i -> sheetExtent(sheets.get(i)));
+            Map<Long, JSONObject> cells = values.computeIfAbsent(index, i -> index(sheets.get(i)));
+            // 3. 截到有效范围后逐格取值；整列等大范围不会逐行列到 xlsx 的最后一行
+            int lastRow = Math.min(last.getRow(), extent[0] - 1);
+            int lastColumn = Math.min(last.getCol(), extent[1] - 1);
+            List<JSONObject> line = new ArrayList<>();
+            for (int r = first.getRow(); r <= lastRow; r++) {
+                for (int c = first.getCol(); c <= lastColumn; c++) {
+                    line.add(cells.get(key(r, c)));
+                }
+            }
+            return line;
+        }
+
+        /**
+         * 按名称找工作表（不区分大小写，同 Excel、公式引用的改写），同名时取第一个
+         */
+        private int indexOf(String name) {
+            for (int i = 0; i < sheets.size(); i++) {
+                JSONObject sheet = sheets.get(i);
+                if (sheet != null && name.equalsIgnoreCase(StrUtil.toStringOrNull(sheet.get(KEY_NAME)))) {
+                    return i;
+                }
+            }
+            throw new IllegalArgumentException("显式系列引用的工作表(" + name + ") 不存在");
+        }
+
+        /**
+         * 一个工作表的单元格索引；同一位置有多个单元格时后面的覆盖前面的，同 {@link #chartData}
+         */
+        // TODO DONE @AI：方法内注释；
+        private static Map<Long, JSONObject> index(JSONObject sheet) {
+            Map<Long, JSONObject> cells = new HashMap<>();
+            if (sheet.get(KEY_CELL_DATA) instanceof List) {
+                // 逐个 celldata：行、列、值对象都有的才收录，按「行 * 列数上限 + 列」作键
+                for (Object item : (List<?>) sheet.get(KEY_CELL_DATA)) {
+                    JSONObject cell = item instanceof JSONObject ? (JSONObject) item : null;
+                    Integer r = cell == null ? null : cell.getInteger(KEY_ROW);
+                    Integer c = cell == null ? null : cell.getInteger(KEY_COLUMN);
+                    if (r != null && c != null && cell.get(KEY_VALUE) instanceof JSONObject) {
+                        cells.put(key(r, c), cell.getJSONObject(KEY_VALUE));
+                    }
+                }
+            }
+            return cells;
+        }
+
+        private static long key(int r, int c) {
+            return (long) r * (SpreadsheetVersion.EXCEL2007.getLastColumnIndex() + 1) + c;
+        }
+
     }
 
     // ========== 标题行列：作者的设置或 chartmix 的识别 ==========
@@ -1083,8 +1451,9 @@ public final class AjExcelChartUtil {
         String[] allType = StrUtil.nullToEmpty(options == null ? null : options.getString("chartAllType")).split("\\|");
         String type = allType.length > 1 ? allType[1] : "";
         String style = allType.length > 2 ? allType[2] : "default";
-        Layout layout = options == null ? null : Layout.of(options, extent);
-        if (layout == null) {
+        SeriesRefs refs = options == null ? null : SeriesRefs.of(options);
+        Layout layout = options == null || refs != null ? null : Layout.of(options, extent);
+        if (refs == null && layout == null) {
             log.warn("[writeChart][图表({}) 没有数据区域，已跳过]", chartObj.get("chart_id"));
             return;
         }
@@ -1092,6 +1461,10 @@ public final class AjExcelChartUtil {
                 : "area".equals(type) ? ChartTypes.AREA : "pie".equals(type) ? ("ring".equals(style) ? ChartTypes.DOUGHNUT : ChartTypes.PIE) : null;
         if (chartType == null) {
             log.warn("[writeChart][图表({}) 的类型({}) 不支持导出，已跳过]", chartObj.get("chart_id"), type);
+            return;
+        }
+        if (refs != null) {
+            writeSeriesChart(sheet, sheetObj, chartObj, refs, chartType, type, style, formatter);
             return;
         }
         SheetGrid grid = new SheetGrid(sheet, layout, formatter);
@@ -1115,15 +1488,10 @@ public final class AjExcelChartUtil {
         JSONObject seriesTitle = split.getJSONObject(transpose ? "coltitle" : "rowtitle");
 
         // 2. 锚点：位置、大小同预览
-        Double left = toDouble(chartObj.get("left"));
-        Double top = toDouble(chartObj.get("top"));
-        Double width = toDouble(chartObj.get("width"));
-        Double height = toDouble(chartObj.get("height"));
-        if (left == null || top == null || width == null || height == null || width <= 0 || height <= 0) {
+        XSSFChart chart = createChart(sheet, sheetObj, chartObj);
+        if (chart == null) {
             return;
         }
-        XSSFClientAnchor anchor = AjXlsExportUtil.previewAnchor(sheet, sheetObj, left, top, width, height);
-        XSSFChart chart = sheet.createDrawingPatriarch().createChart(anchor);
         String sheetName = sheet.getSheetName();
 
         // 3. 分类：标题只有一条时引用单元格；有多条时拼成文字（同 chartmix），没有时为 1、2、3…
@@ -1149,27 +1517,7 @@ public final class AjExcelChartUtil {
         }
 
         // 4. 系列：每条一个，饼图只取第一条
-        XDDFChartData data;
-        if (pie) {
-            data = chart.createData(chartType, null, null);
-            data.setVaryColors(true);
-        } else {
-            XDDFCategoryAxis categoryAxis = chart.createCategoryAxis("bar".equals(type) ? AxisPosition.LEFT : AxisPosition.BOTTOM);
-            XDDFValueAxis valueAxis = chart.createValueAxis("bar".equals(type) ? AxisPosition.BOTTOM : AxisPosition.LEFT);
-            valueAxis.setCrosses(AxisCrosses.AUTO_ZERO);
-            data = chart.createData(chartType, categoryAxis, valueAxis);
-            data.setVaryColors(false);
-            boolean stack = "stack".equals(style);
-            if (data instanceof XDDFBarChartData) {
-                XDDFBarChartData bar = (XDDFBarChartData) data;
-                bar.setBarDirection("bar".equals(type) ? BarDirection.BAR : BarDirection.COL);
-                if (stack) {
-                    bar.setBarGrouping(BarGrouping.STACKED);
-                }
-            } else if (data instanceof XDDFAreaChartData && stack) {
-                ((XDDFAreaChartData) data).setGrouping(Grouping.STACKED);
-            }
-        }
+        XDDFChartData data = createChartData(chart, chartType, type, style);
         // 按作者的系列顺序写入（没有或无法对应时按原顺序）；饼图只取排在第一位的系列，同 chartmix
         int[] order = seriesOrder(options, lines.size());
         for (int position = 0; position < (pie ? Math.min(1, lines.size()) : lines.size()); position++) {
@@ -1198,6 +1546,228 @@ public final class AjExcelChartUtil {
         }
 
         // 5. 标题、图例
+        writeTitleAndLegend(chart, options);
+    }
+
+    /**
+     * 写入显式系列（{@link #KEY_SERIES_REFS}）的图表：分类、各系列按引用取工作簿里计算后的单元格，引用带工作表名（可跨工作表），
+     * 按图表设置里的区域原样写（含末尾、中间的空白格，同浏览器导出），缓存值的个数同区域，空白格不写缓存（空位）；
+     * 值都是数值或空白时引用单元格并带缓存值，有文本等时只写缓存值（同数据区域的图表）；系列名有 nameRef 时引用那一格，
+     * 有字面的 name 时写 name，都没有时不写系列名（Excel 显示缺省的「系列N」，不写成真的标题）；
+     * 系列顺序、饼图只取第一条、平滑、标题、图例同数据区域的图表
+     */
+    private static void writeSeriesChart(XSSFSheet sheet, JSONObject sheetObj, JSONObject chartObj, SeriesRefs refs,
+                                         ChartTypes chartType, String type, String style, DataFormatter formatter) {
+        // 1. 分类：显示文本，引用分类区域
+        XSSFWorkbook workbook = sheet.getWorkbook();
+        AreaReference categoryArea = workbookArea(workbook, refs.category);
+        List<Cell> categoryCells = workbookLine(workbook, categoryArea);
+        String[] labels = new String[categoryCells.size()];
+        for (int k = 0; k < labels.length; k++) {
+            labels[k] = categoryCells.get(k) == null ? null : formatter.formatCellValue(categoryCells.get(k));
+        }
+        XDDFDataSource<String> categories = XDDFDataSourcesFactory.fromArray(labels, reference(categoryArea));
+
+        // 2. 要写的各系列（按作者的顺序，饼图只取排在第一位的）：先校验数值、系列名引用的工作表，
+        // 有失效的整个图表跳过，不先创建锚点（否则导出件会残留半成品的图表部件）
+        JSONObject options = chartObj.getJSONObject("chartOptions");
+        boolean pie = chartType == ChartTypes.PIE || chartType == ChartTypes.DOUGHNUT;
+        int count = refs.series.size();
+        int[] order = seriesOrder(options, count);
+        for (int position = 0; position < (pie ? 1 : count); position++) {
+            SeriesRef ref = refs.series.get(order != null ? order[position] : position);
+            workbookArea(workbook, ref.value);
+            if (ref.nameRef != null) {
+                workbookArea(workbook, ref.nameRef);
+            }
+        }
+
+        // 3. 锚点、图表数据
+        XSSFChart chart = createChart(sheet, sheetObj, chartObj);
+        if (chart == null) {
+            return;
+        }
+        XDDFChartData data = createChartData(chart, chartType, type, style);
+
+        // 4. 系列
+        for (int position = 0; position < (pie ? 1 : count); position++) {
+            int index = order != null ? order[position] : position;
+            SeriesRef ref = refs.series.get(index);
+            AreaReference valueArea = workbookArea(workbook, ref.value);
+            List<Cell> cells = workbookLine(workbook, valueArea);
+            Double[] values = new Double[cells.size()];
+            boolean allNumeric = true;
+            for (int k = 0; k < values.length; k++) {
+                Cell cell = cells.get(k);
+                values[k] = cell == null ? null : SheetGrid.number(cell);
+                allNumeric &= cell == null || SheetGrid.type(cell) == CellType.NUMERIC || SheetGrid.type(cell) == CellType.BLANK;
+            }
+            XDDFNumericalDataSource<Double> valueSource = allNumeric
+                    ? XDDFDataSourcesFactory.fromArray(values, reference(valueArea)) : XDDFDataSourcesFactory.fromArray(values);
+            XDDFChartData.Series series = data.addSeries(categories, valueSource);
+            if (ref.nameRef != null) {
+                AreaReference nameArea = workbookArea(workbook, ref.nameRef);
+                List<Cell> name = workbookLine(workbook, nameArea);
+                series.setTitle(name.isEmpty() || name.get(0) == null ? "" : formatter.formatCellValue(name.get(0)),
+                        nameArea.getFirstCell());
+            } else if (StrUtil.isNotEmpty(ref.name)) {
+                series.setTitle(ref.name, null);
+            }
+            if (series instanceof XDDFLineChartData.Series) {
+                ((XDDFLineChartData.Series) series).setSmooth("smooth".equals(style));
+            }
+        }
+        chart.plot(data);
+        if ("stack".equals(style) && data instanceof XDDFBarChartData) {
+            setFullOverlap(chart);
+        }
+
+        // 5. 标题、图例
+        writeTitleAndLegend(chart, options);
+    }
+
+    /**
+     * 引用的工作表名换成工作簿里的写法，区域不变（行列已在 {@link SeriesRefs} 解析时限定在 xlsx 的范围内）
+     *
+     * @throws IllegalArgumentException 工作表不存在、引用不是一行或一列时
+     */
+    private static AreaReference workbookArea(XSSFWorkbook workbook, AreaReference area) {
+        CellReference first = area.getFirstCell();
+        CellReference last = area.getLastCell();
+        if (first.getRow() != last.getRow() && first.getCol() != last.getCol()) {
+            throw new IllegalArgumentException("显式系列的引用(" + area.formatAsString() + ") 不是一行或一列");
+        }
+        String name = sheetName(workbook, first.getSheetName());
+        return new AreaReference(new CellReference(name, first.getRow(), first.getCol(), true, true),
+                new CellReference(name, last.getRow(), last.getCol(), true, true), SpreadsheetVersion.EXCEL2007);
+    }
+
+    /**
+     * 工作簿里（{@link #workbookArea}）一行或一列的单元格，按行或列的顺序；没有单元格的位置为 null，
+     * 工作表最后一行之后不再逐行取（都为 null）
+     */
+    private static List<Cell> workbookLine(XSSFWorkbook workbook, AreaReference area) {
+        CellReference first = area.getFirstCell();
+        CellReference last = area.getLastCell();
+        XSSFSheet sheet = workbook.getSheet(first.getSheetName());
+        int size = (last.getRow() - first.getRow() + 1) * (last.getCol() - first.getCol() + 1);
+        List<Cell> line = new ArrayList<>(Collections.nCopies(size, (Cell) null));
+        int lastRow = Math.min(last.getRow(), sheet.getLastRowNum());
+        for (int r = first.getRow(); r <= lastRow; r++) {
+            Row row = sheet.getRow(r);
+            if (row == null) {
+                continue;
+            }
+            for (int c = first.getCol(); c <= last.getCol(); c++) {
+                line.set((r - first.getRow()) * (last.getCol() - first.getCol() + 1) + c - first.getCol(), row.getCell(c));
+            }
+        }
+        return line;
+    }
+
+    /**
+     * 工作簿里的工作表名（按名称找，不区分大小写，同 Excel）
+     *
+     * @throws IllegalArgumentException 工作表不存在时
+     */
+    private static String sheetName(XSSFWorkbook workbook, String name) {
+        for (int i = 0; i < workbook.getNumberOfSheets(); i++) {
+            if (workbook.getSheetName(i).equalsIgnoreCase(name)) {
+                return workbook.getSheetName(i);
+            }
+        }
+        throw new IllegalArgumentException("显式系列引用的工作表(" + name + ") 不存在");
+    }
+
+    /**
+     * 引用写回原生图表的文本：工作表名按需加引号、绝对引用，如 '销售 数据'!$B$2:$B$4
+     */
+    private static String reference(AreaReference area) {
+        CellReference first = area.getFirstCell();
+        CellReference last = area.getLastCell();
+        return new CellRangeAddress(first.getRow(), last.getRow(), first.getCol(), last.getCol())
+                .formatAsString(first.getSheetName(), true);
+    }
+
+    /**
+     * 按预览的位置、大小（像素）创建图表
+     *
+     * @return 位置、大小不完整时返回 null
+     */
+    // TODO DONE @AI：方法内注释；
+    private static XSSFChart createChart(XSSFSheet sheet, JSONObject sheetObj, JSONObject chartObj) {
+        // 1. 位置、大小须完整，宽高为正
+        Double left = toDouble(chartObj.get("left"));
+        Double top = toDouble(chartObj.get("top"));
+        Double width = toDouble(chartObj.get("width"));
+        Double height = toDouble(chartObj.get("height"));
+        if (left == null || top == null || width == null || height == null || width <= 0 || height <= 0) {
+            return null;
+        }
+        // 2. 像素换算成锚点（按预览的列宽、行高），在工作表的绘图层上创建
+        XSSFClientAnchor anchor = AjXlsExportUtil.previewAnchor(sheet, sheetObj, left, top, width, height);
+        return sheet.createDrawingPatriarch().createChart(anchor);
+    }
+
+    /**
+     * 按类型创建图表数据：饼图没有坐标轴、各块不同色；条形图的分类在左侧；stack 样式为堆叠
+     */
+    // TODO DONE @AI：方法内注释；
+    private static XDDFChartData createChartData(XSSFChart chart, ChartTypes chartType, String type, String style) {
+        // 1. 饼图、环形图：没有坐标轴，各块不同色
+        if (chartType == ChartTypes.PIE || chartType == ChartTypes.DOUGHNUT) {
+            XDDFChartData data = chart.createData(chartType, null, null);
+            data.setVaryColors(true);
+            return data;
+        }
+        // 2. 其它类型：分类轴、数值轴（条形图的分类在左侧、数值在底部），数值轴在零处相交
+        XDDFCategoryAxis categoryAxis = chart.createCategoryAxis("bar".equals(type) ? AxisPosition.LEFT : AxisPosition.BOTTOM);
+        XDDFValueAxis valueAxis = chart.createValueAxis("bar".equals(type) ? AxisPosition.BOTTOM : AxisPosition.LEFT);
+        valueAxis.setCrosses(AxisCrosses.AUTO_ZERO);
+        XDDFChartData data = chart.createData(chartType, categoryAxis, valueAxis);
+        data.setVaryColors(false);
+        // 3. 柱状、条形图设方向；stack 样式的柱状、条形、面积图为堆叠
+        boolean stack = "stack".equals(style);
+        if (data instanceof XDDFBarChartData) {
+            XDDFBarChartData bar = (XDDFBarChartData) data;
+            bar.setBarDirection("bar".equals(type) ? BarDirection.BAR : BarDirection.COL);
+            if (stack) {
+                bar.setBarGrouping(BarGrouping.STACKED);
+            }
+        } else if (data instanceof XDDFAreaChartData && stack) {
+            ((XDDFAreaChartData) data).setGrouping(Grouping.STACKED);
+        }
+        return data;
+    }
+
+    /**
+     * 图例位置 defaultOption.legend.position.value → Excel 的图例位置，同前端 xlsxNative.ts 的 LEGEND_POSITIONS；
+     * 其他位置（左上、左下、右下、自定义坐标）Excel 表达不了，在顶部（同旧的导出）
+     */
+    private static LegendPosition legendPosition(JSONObject legend) {
+        JSONObject position = legend == null ? null : legend.getJSONObject("position");
+        String value = position == null ? null : position.getString("value");
+        if (value == null) { // 没有设置位置：在顶部，同下方的 default
+            return LegendPosition.TOP;
+        }
+        switch (value) {
+            case "center-bottom":
+                return LegendPosition.BOTTOM;
+            case "left-middle":
+                return LegendPosition.LEFT;
+            case "right-middle":
+                return LegendPosition.RIGHT;
+            case "right-top":
+                return LegendPosition.TOP_RIGHT;
+            default:
+                return LegendPosition.TOP;
+        }
+    }
+
+    /**
+     * 标题、图例：按图表设置的是否显示；图例位置见 {@link #legendPosition}
+     */
+    private static void writeTitleAndLegend(XSSFChart chart, JSONObject options) {
         JSONObject defaultOption = options.getJSONObject("defaultOption");
         JSONObject title = defaultOption == null ? null : defaultOption.getJSONObject("title");
         if (title != null && title.getBooleanValue("show") && StrUtil.isNotBlank(title.getString("text"))) {
@@ -1208,7 +1778,7 @@ public final class AjExcelChartUtil {
         }
         JSONObject legend = defaultOption == null ? null : defaultOption.getJSONObject("legend");
         if (legend == null || legend.getBooleanValue("show")) {
-            chart.getOrAddLegend().setPosition(LegendPosition.TOP);
+            chart.getOrAddLegend().setPosition(legendPosition(legend));
         }
     }
 
@@ -1358,9 +1928,13 @@ public final class AjExcelChartUtil {
          */
         private Double number(int r, int c) {
             Cell cell = cell(r, c);
-            if (cell == null) {
-                return null;
-            }
+            return cell == null ? null : number(cell);
+        }
+
+        /**
+         * 一个单元格的数值，规则同 {@link #number(int, int)}
+         */
+        private static Double number(Cell cell) {
             CellType type = type(cell);
             if (type == CellType.NUMERIC) {
                 return cell.getNumericCellValue();

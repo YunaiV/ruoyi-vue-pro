@@ -2,14 +2,14 @@ package cn.iocoder.yudao.module.report.controller.admin.ajreport.print;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dataset.vo.AjDataSetCodeRespVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.print.vo.AjPrintCopyReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.print.vo.AjPrintDataReqVO;
-import cn.iocoder.yudao.module.report.controller.admin.ajreport.print.vo.AjPrintPageReqVO;
+import cn.iocoder.yudao.module.report.controller.admin.ajreport.print.vo.AjPrintDesignReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.print.vo.AjPrintRespVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.print.vo.AjPrintSaveReqVO;
-import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.print.AjPrintDO;
+import cn.iocoder.yudao.module.report.controller.admin.ajreport.report.vo.AjReportPageReqVO;
+import cn.iocoder.yudao.module.report.controller.admin.ajreport.report.vo.AjReportRespVO;
 import cn.iocoder.yudao.module.report.service.ajreport.print.AjPrintService;
 import com.alibaba.fastjson2.JSONObject;
 import io.swagger.v3.oas.annotations.Operation;
@@ -36,30 +36,38 @@ public class AjPrintController {
 
     @PostMapping("/create")
     @Operation(summary = "创建打印模板")
-    @PreAuthorize("@ss.hasPermission('report:aj:print:design')")
+    @PreAuthorize("@ss.hasPermission('report:aj:print:create')")
     public CommonResult<Long> createPrint(@Valid @RequestBody AjPrintSaveReqVO createReqVO) {
         return success(printService.createPrint(createReqVO));
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改打印模板", description = "必须带版本号；返回保存后的版本号")
+    @Operation(summary = "修改打印模板的基本信息", description = "名称、备注；必须带版本号。版式、关联的数据集在保存设计的接口里改")
+    @PreAuthorize("@ss.hasPermission('report:aj:print:update')")
+    public CommonResult<Boolean> updatePrint(@Valid @RequestBody AjPrintSaveReqVO updateReqVO) {
+        printService.updatePrint(updateReqVO);
+        return success(true);
+    }
+
+    @PutMapping("/design")
+    @Operation(summary = "保存打印模板的设计内容", description = "版式内容、关联的数据集；必须带版本号，返回保存后的版本号")
     @PreAuthorize("@ss.hasPermission('report:aj:print:design')")
-    public CommonResult<Integer> updatePrint(@Valid @RequestBody AjPrintSaveReqVO updateReqVO) {
-        return success(printService.updatePrint(updateReqVO));
+    public CommonResult<Integer> designPrint(@Valid @RequestBody AjPrintDesignReqVO reqVO) {
+        return success(printService.designPrint(reqVO));
     }
 
     @DeleteMapping("/delete")
     @Operation(summary = "删除打印模板")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
-    @PreAuthorize("@ss.hasPermission('report:aj:print:design')")
+    @PreAuthorize("@ss.hasPermission('report:aj:print:delete')")
     public CommonResult<Boolean> deletePrint(@RequestParam("id") Long id) {
         printService.deletePrint(id);
         return success(true);
     }
 
     @PostMapping("/copy")
-    @Operation(summary = "复制打印模板", description = "内容同源，使用新编码、新名称")
-    @PreAuthorize("@ss.hasPermission('report:aj:print:design')")
+    @Operation(summary = "复制打印模板", description = "内容同源，使用新编码、新名称；会读取源模板版式，需同时有查看或设计权限")
+    @PreAuthorize("@ss.hasPermission('report:aj:print:create') && @ss.hasAnyPermissions('report:aj:print:query', 'report:aj:print:design')")
     public CommonResult<Long> copyPrint(@Valid @RequestBody AjPrintCopyReqVO copyReqVO) {
         return success(printService.copyPrint(copyReqVO));
     }
@@ -69,24 +77,21 @@ public class AjPrintController {
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasAnyPermissions('report:aj:print:query', 'report:aj:print:design')")
     public CommonResult<AjPrintRespVO> getPrint(@RequestParam("id") Long id) {
-        AjPrintDO print = printService.getPrint(id);
-        return success(BeanUtils.toBean(print, AjPrintRespVO.class));
+        return success(printService.getPrint(id));
     }
 
     @GetMapping("/get-by-code")
-    @Operation(summary = "按编码获得打印模板", description = "业务页打印用：登录即可，同租户按编码精确匹配")
+    @Operation(summary = "按编码获得打印模板", description = "业务页打印用：登录即可，同租户按编码精确匹配，只取开启的打印模板")
     @Parameter(name = "code", description = "模板编码", required = true, example = "wm_barcode_label")
     public CommonResult<AjPrintRespVO> getPrintByCode(@RequestParam("code") String code) {
-        AjPrintDO print = printService.getPrintByCode(code);
-        return success(BeanUtils.toBean(print, AjPrintRespVO.class));
+        return success(printService.getPrintByCode(code));
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得打印模板分页")
+    @Operation(summary = "获得打印模板分页", description = "不按可见范围过滤；只含列表展示的字段，与大屏、文档列表一致")
     @PreAuthorize("@ss.hasAnyPermissions('report:aj:print:query', 'report:aj:print:design')")
-    public CommonResult<PageResult<AjPrintRespVO>> getPrintPage(@Valid AjPrintPageReqVO pageReqVO) {
-        PageResult<AjPrintDO> pageResult = printService.getPrintPage(pageReqVO);
-        return success(BeanUtils.toBean(pageResult, AjPrintRespVO.class));
+    public CommonResult<PageResult<AjReportRespVO>> getPrintPage(@Valid AjReportPageReqVO pageReqVO) {
+        return success(printService.getPrintPage(pageReqVO));
     }
 
     @GetMapping("/get-data-set")
