@@ -18,12 +18,13 @@ import java.util.Map;
 public interface AjDashboardService {
 
     /**
-     * 查询大屏详情，同 AJ-Report 的 getDetail
+     * 获得大屏设计详情
      *
      * 登录入口，校验状态和可见范围。报表不存在或不是大屏时返回空对象；存在时始终带报表编号、编码、版本号，
      * content 原样返回保存的 {dashboard, widgets} JSON 串，还没保存过设计时为 null
      *
      * @param reportCode 报表编码
+     * @return 大屏设计详情
      */
     AjDashboardDesignRespVO getDashboardDesign(String reportCode);
 
@@ -40,7 +41,8 @@ public interface AjDashboardService {
      *
      * 保存前校验报表存在且类型是大屏、编号与详情返回的一致；带报表版本号做乐观锁：必须带回详情里的版本号
      *
-     * @return 保存后的版本号，设计器用它继续保存
+     * @param reqVO 设计内容，含报表编号和版本号
+     * @return 保存后的版本号
      */
     Integer designDashboard(AjDashboardDesignReqVO reqVO);
 
@@ -49,7 +51,8 @@ public interface AjDashboardService {
      *
      * 不做权限判断，由调用方负责
      *
-     * @return 数据行：列名 -> 值，列由数据集决定
+     * @param reqVO 图表取数请求
+     * @return 数据行，列由数据集决定
      */
     List<Map<String, Object>> getChartDataList(AjDashboardGetDataReqVO reqVO);
 
@@ -58,7 +61,8 @@ public interface AjDashboardService {
      *
      * 不做权限判断，由调用方负责
      *
-     * @return 数据行：列名 -> 值，列由数据集决定
+     * @param reqVO 图表取数请求
+     * @return 数据行，列由数据集决定
      */
     List<Map<String, Object>> getChartDataListForShare(AjDashboardGetDataReqVO reqVO);
 
@@ -68,6 +72,7 @@ public interface AjDashboardService {
      * 只允许图表类型为 widget-table；分页参数、支持的数据源类型见 {@link AjDataSetService#getDataSetDataPageWithTotal(String, Map)}。
      * 不做权限判断，由调用方负责
      *
+     * @param reqVO 表格分页取数请求
      * @return 当页数据行和总数
      */
     PageResult<Map<String, Object>> getChartDataPage(AjDashboardGetDataReqVO reqVO);
@@ -78,6 +83,7 @@ public interface AjDashboardService {
      *
      * 不做权限判断，由调用方负责
      *
+     * @param reqVO 表格分页取数请求
      * @return 当页数据行和总数
      */
     PageResult<Map<String, Object>> getChartDataPageForShare(AjDashboardGetDataReqVO reqVO);

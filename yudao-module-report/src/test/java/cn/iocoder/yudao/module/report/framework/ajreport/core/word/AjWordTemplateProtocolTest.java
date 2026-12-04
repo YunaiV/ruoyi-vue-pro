@@ -21,6 +21,9 @@ import static cn.iocoder.yudao.module.report.framework.ajreport.core.word.AjWord
 import static org.junit.jupiter.api.Assertions.*;
 
 // TODO @AI：对应的哪个类的测试？还是纯粹的测试噢？
+// 答（待确认）：没有单一被测类，是 yudao-univer Word 模板协议的黄金样本测试，每个样本都串起 AjWordSnapshotFiller 填数 +
+// AjWordDocxWriter 导出再读回 docx 断言。若要按「一个类一个 Test」，可并入 AjWordDocxWriterTest 作 @Nested ProtocolTest
+// （同 AjExcelChartUtilTest 的处理），本轮未动
 /**
  * yudao-univer 公开的 Word 模板协议黄金样本（ajreport/word/word-template-protocol-v1.json，原样复制自
  * yudao-univer packages/docs/fixtures，1.6.211）：按 expectedAssertions 校验 {@link AjWordSnapshotFiller} 填数、
