@@ -397,7 +397,9 @@ public class AiModelFactoryImpl implements AiModelFactory {
             case BAICHUAN:
                 return SpringUtil.getBean(BaiChuanChatModel.class);
             case OPENAI:
-                return new OpenAiDelegateChatModel(SpringUtil.getBean(OpenAiChatModel.class));
+                OpenAiChatModel openAiChatModel = SpringUtil.getBean(OpenAiChatModel.class);
+                return new OpenAiDelegateChatModel(openAiChatModel, OpenAiDelegateChatModel.isOfficialEndpoint(
+                        ((OpenAiChatOptions) openAiChatModel.getOptions()).getBaseUrl()));
             case AZURE:
                 // 微软 Azure OpenAI 没有独立的 Spring AI 模型，按 spring.ai.azure.openai 配置创建
                 return buildAzureOpenAiChatModel(SpringUtil.getProperty("spring.ai.azure.openai.api-key"),
@@ -847,13 +849,14 @@ public class AiModelFactoryImpl implements AiModelFactory {
      */
     private static OpenAiDelegateChatModel buildOpenAiChatModel(String openAiToken, String url,
                                                                 Map<String, String> headers) {
+        String baseUrl = buildOpenAiBaseUrl(url);
         OpenAiChatOptions options = OpenAiChatOptions.builder()
-                .baseUrl(buildOpenAiBaseUrl(url)).apiKey(normalizeOpenAiApiKey(openAiToken))
+                .baseUrl(baseUrl).apiKey(normalizeOpenAiApiKey(openAiToken))
                 .customHeaders(headers).build();
         return new OpenAiDelegateChatModel(OpenAiChatModel.builder()
                 .options(options)
                 .toolCallingManager(getToolCallingManager())
-                .build());
+                .build(), OpenAiDelegateChatModel.isOfficialEndpoint(baseUrl));
     }
 
     /**

@@ -167,7 +167,7 @@ public class AiReasoningUtils {
                 return ReasoningRoute.HTTP;
             case OPENAI:
             case GROK:
-            case GEMINI: // JDK17 的 Gemini 走 OpenAI 兼容层
+            case GEMINI: // 走 OpenAI 兼容层
             case AZURE: // 复用 OpenAI 客户端（Azure 模式）
                 return ReasoningRoute.OPENAI;
             case ALIBABA:

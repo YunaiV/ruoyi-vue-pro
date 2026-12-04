@@ -13,6 +13,7 @@ import cn.iocoder.yudao.module.ai1.framework.ai.core.model.baidu.BaiduSpeechMode
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.deepseek.DeepSeekSpeechModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.doubao.DouBaoSpeechModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.minimax.MiniMaxSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.openai.OpenAiDelegateChatModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AbstractAiSpeechModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiSpeechModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.tencent.TencentSpeechModel;
@@ -58,6 +59,7 @@ import org.springframework.ai.image.ImageModel;
 import org.springframework.ai.image.ImagePrompt;
 import org.springframework.ai.model.tool.DefaultToolCallingManager;
 import org.springframework.ai.model.tool.ToolCallingManager;
+import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.stabilityai.api.StabilityAiApi;
 import org.springframework.ai.stabilityai.api.StabilityAiImageOptions;
@@ -495,6 +497,91 @@ public class AiModelFactoryImplTest {
         modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "", baseUrl, null)
                 .call(new Prompt(new UserMessage("你好")));
         assertTrue(requests.get(0).authorization() == null, "请求不应携带 Authorization");
+    }
+
+    // ========== OpenAI 温度 ==========
+    // 官方端点按型号及推理强度去掉 temperature；本机服务模拟官方端点，断言实际出站 JSON
+
+    @Test
+    public void testOpenAiOfficialChat_temperatureByModelAndEffort() throws IOException {
+        // 准备参数：与 buildOpenAiChatModel 一致，官方端点标记为 true，请求发到本机服务
+        ChatModel model = new OpenAiDelegateChatModel(OpenAiChatModel.builder()
+                .options(OpenAiChatOptions.builder().baseUrl(baseUrl + "/v1").apiKey("test-key").build())
+                .toolCallingManager(DefaultToolCallingManager.builder().build())
+                .build(), true);
+        // 型号、推理强度（null 表示未配置思考）、是否发送 temperature
+        Object[][] cases = {
+                {"gpt-6.2-astra", null, false}, {"gpt-6.2-astra", "low", false}, {"gpt-6.2-astra", "xhigh", false},
+                {"gpt-6.2-sol", null, false}, {"gpt-6.2-sol", "medium", false}, {"GPT-6.2-Sol-2026-11-20", null, false},
+                {"gpt-6-astra", "low", false}, {"gpt-6.1-sol", null, false}, {"gpt-5-mini", null, false},
+                {"gpt-6.1-terra", null, false}, {"gpt-6.1-terra", "medium", false}, {"gpt-6.1-terra", "none", true},
+                {"gpt-5.4", null, true}, {"gpt-5.4", "none", true}, {"gpt-5.4", "high", false},
+                {"gpt-4.1", null, true}, {"gpt-6.2-astra-proxy", null, true},
+        };
+        for (Object[] item : cases) {
+            String modelName = (String) item[0];
+            String effort = (String) item[1];
+            boolean expectTemperature = (Boolean) item[2];
+            String message = modelName + " / " + effort;
+            Map<String, Object> reasoningOptions = effort == null ? null : Map.of("reasoning_effort", effort);
+            requests.clear();
+
+            // 调用：同步、流式，温度均为模型配置的 0.7
+            model.call(new Prompt(new UserMessage("你好"), AiChatUtils.buildChatOptions(AiPlatformEnum.OPENAI,
+                    modelName, 0.7, 100, null, null, false, reasoningOptions)));
+            model.stream(new Prompt(new UserMessage("你好"), AiChatUtils.buildChatOptions(AiPlatformEnum.OPENAI,
+                    modelName, 0.7, 100, null, null, false, reasoningOptions))).collectList().block();
+            // 断言：两次请求的 temperature 一致；其它参数原样发送
+            assertEquals(2, requests.size(), message);
+            for (Request request : requests) {
+                JsonNode body = MAPPER.readTree(request.body());
+                assertEquals(modelName, body.path("model").asText(), message);
+                assertEquals(expectTemperature, body.has("temperature"), message + " " + request.body());
+                if (expectTemperature) {
+                    assertEquals(0.7, body.get("temperature").asDouble(), message);
+                }
+                assertEquals(100, body.path("max_tokens").asInt(), message);
+                if (effort == null) {
+                    assertFalse(body.has("reasoning_effort"), message);
+                } else {
+                    assertEquals(effort, body.path("reasoning_effort").asText(), message);
+                }
+            }
+        }
+    }
+
+    @Test
+    public void testOpenAiProxyAndAzureChat_keepTemperature() throws IOException {
+        // 准备参数：厂商代理地址（非官方端点）、Azure，均保持原有温度行为
+        ChatModel proxy = modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "test-key", baseUrl, null);
+        ChatModel azure = modelFactory.getOrCreateChatModel(AiPlatformEnum.AZURE, "azure-key", baseUrl, null);
+
+        // 调用：同步、流式
+        proxy.call(new Prompt(new UserMessage("你好"), AiChatUtils.buildChatOptions(AiPlatformEnum.OPENAI,
+                "gpt-6.2-astra", 0.7, 100)));
+        proxy.stream(new Prompt(new UserMessage("你好"), AiChatUtils.buildChatOptions(AiPlatformEnum.OPENAI,
+                "gpt-6.2-astra", 0.7, 100))).collectList().block();
+        azure.call(new Prompt(new UserMessage("你好"), AiChatUtils.buildChatOptions(AiPlatformEnum.AZURE,
+                "gpt-6.2-astra", 0.7, 100)));
+        azure.stream(new Prompt(new UserMessage("你好"), AiChatUtils.buildChatOptions(AiPlatformEnum.AZURE,
+                "gpt-6.2-astra", 0.7, 100))).collectList().block();
+        // 断言：四次请求都发送 temperature
+        assertEquals(4, requests.size());
+        for (Request request : requests) {
+            assertEquals(0.7, MAPPER.readTree(request.body()).path("temperature").asDouble(), request.body());
+        }
+    }
+
+    @Test
+    public void testOpenAiOfficialEndpoint() {
+        assertTrue(OpenAiDelegateChatModel.isOfficialEndpoint(null));
+        assertTrue(OpenAiDelegateChatModel.isOfficialEndpoint("https://api.openai.com/v1"));
+        assertTrue(OpenAiDelegateChatModel.isOfficialEndpoint("https://API.OpenAI.com"));
+        assertTrue(OpenAiDelegateChatModel.isOfficialEndpoint("https://eu.api.openai.com/v1"));
+        assertFalse(OpenAiDelegateChatModel.isOfficialEndpoint("https://api.openai.com.example.com/v1"));
+        assertFalse(OpenAiDelegateChatModel.isOfficialEndpoint("https://proxyapi.openai.com.cn/v1"));
+        assertFalse(OpenAiDelegateChatModel.isOfficialEndpoint("https://openrouter.ai/api/v1"));
+        assertFalse(OpenAiDelegateChatModel.isOfficialEndpoint(baseUrl + "/v1"));
     }
 
     // ========== OpenAI 向量 ==========
