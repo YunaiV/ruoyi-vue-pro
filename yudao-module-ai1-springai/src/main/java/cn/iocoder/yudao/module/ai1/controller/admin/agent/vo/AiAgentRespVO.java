@@ -52,7 +52,7 @@ public class AiAgentRespVO {
     @Schema(description = "默认模型编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Long modelId;
 
-    @Schema(description = "默认模型名称", example = "deepseek-chat")
+    @Schema(description = "默认模型名称", example = "deepseek-v4-pro")
     private String modelName;
 
     @Schema(description = "温度参数", example = "0.7")

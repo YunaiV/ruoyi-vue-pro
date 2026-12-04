@@ -40,7 +40,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * {@link AiRequestBodyPatcher} 的单元测试类
  *
  * 1. RFC 7396 合并与失败关闭：纯内存
- * 2. 同步、流式、工具续调用：本机回环 HTTP 服务 + Spring AI 1.1.8 真实的 DeepSeekApi / DeepSeekChatModel，不访问厂商
+ * 2. 同步、流式、工具续调用：本机回环 HTTP 服务 + Spring AI 真实的 DeepSeekApi / DeepSeekChatModel，不访问厂商
  *
  * @author 芋道源码
  */

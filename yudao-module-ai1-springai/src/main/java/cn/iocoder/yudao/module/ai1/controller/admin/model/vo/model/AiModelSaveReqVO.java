@@ -49,7 +49,7 @@ public class AiModelSaveReqVO {
     @Size(max = 1024, message = "模型图标地址不能超过 1024 个字符")
     private String iconUrl;
 
-    @Schema(description = "模型标识", requiredMode = Schema.RequiredMode.REQUIRED, example = "gpt-3.5-turbo-0125")
+    @Schema(description = "模型标识", requiredMode = Schema.RequiredMode.REQUIRED, example = "deepseek-v4-pro")
     @NotEmpty(message = "模型标识不能为空")
     @Size(max = 100, message = "模型标识不能超过 100 个字符")
     private String model;

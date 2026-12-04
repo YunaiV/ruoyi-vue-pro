@@ -39,7 +39,7 @@ public class AiSessionRespVO {
     @Schema(description = "会话模型编号；为空时使用 Agent 的默认模型", example = "1")
     private Long modelId;
 
-    @Schema(description = "实际使用的模型名称", example = "GPT-4o")
+    @Schema(description = "实际使用的模型名称", example = "DeepSeek-V4-Pro")
     private String modelName;
 
     @Schema(description = "是否联网搜索", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")

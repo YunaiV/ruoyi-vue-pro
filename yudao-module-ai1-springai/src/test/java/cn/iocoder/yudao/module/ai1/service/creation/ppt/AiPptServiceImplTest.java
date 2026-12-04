@@ -908,10 +908,11 @@ public class AiPptServiceImplTest extends BaseDbUnitTest {
                 .setPlatform(AiPlatformEnum.OPENAI.getPlatform()).setModel("gpt-image-1"));
         assertEquals(1536, gptImage.getWidth());
         assertEquals(1024, gptImage.getHeight());
-        ImageOptions dallE = AiPptServiceImpl.buildImageOptions(new AiModelDO()
-                .setPlatform(AiPlatformEnum.OPENAI.getPlatform()).setModel("dall-e-3"));
-        assertEquals(1792, dallE.getWidth());
-        assertEquals(1024, dallE.getHeight());
+        // OpenAI 的非 gpt-image 模型：尺寸未知，使用保守的 1024x1024
+        ImageOptions openAiOther = AiPptServiceImpl.buildImageOptions(new AiModelDO()
+                .setPlatform(AiPlatformEnum.OPENAI.getPlatform()).setModel("custom-image-model"));
+        assertEquals(1024, openAiOther.getWidth());
+        assertEquals(1024, openAiOther.getHeight());
         ImageOptions siliconFlow = AiPptServiceImpl.buildImageOptions(new AiModelDO()
                 .setPlatform(AiPlatformEnum.SILICONFLOW.getPlatform()).setModel("Qwen/Qwen-Image"));
         assertEquals(1664, siliconFlow.getWidth());

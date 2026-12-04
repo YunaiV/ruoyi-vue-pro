@@ -1114,7 +1114,7 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
     @Test
     public void testGetImageModel_platformMismatch() {
         // mock 数据：模型的平台为 OpenAI，API 密钥的平台为硅基流动
-        mockModelAndProvider(AiPlatformEnum.OPENAI, "dall-e-3", AiModelTypeEnum.IMAGE, AiPlatformEnum.SILICONFLOW);
+        mockModelAndProvider(AiPlatformEnum.OPENAI, "gpt-image-1", AiModelTypeEnum.IMAGE, AiPlatformEnum.SILICONFLOW);
 
         // 调用，并断言异常
         assertServiceException(() -> modelService.getImageModel(MODEL_ID), IMAGE_MODEL_PLATFORM_MISMATCH,

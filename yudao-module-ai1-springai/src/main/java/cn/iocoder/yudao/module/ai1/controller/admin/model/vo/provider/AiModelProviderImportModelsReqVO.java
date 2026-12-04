@@ -34,7 +34,7 @@ public class AiModelProviderImportModelsReqVO {
     @Data
     public static class Model {
 
-        @Schema(description = "模型标识", requiredMode = Schema.RequiredMode.REQUIRED, example = "gpt-4o")
+        @Schema(description = "模型标识", requiredMode = Schema.RequiredMode.REQUIRED, example = "deepseek-v4-pro")
         @NotBlank(message = "模型标识不能为空")
         private String model;
 

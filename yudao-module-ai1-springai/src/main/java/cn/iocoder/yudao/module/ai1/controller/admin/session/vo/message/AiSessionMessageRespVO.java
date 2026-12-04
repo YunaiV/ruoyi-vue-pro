@@ -32,7 +32,7 @@ public class AiSessionMessageRespVO {
     @Schema(description = "实际使用的模型编号", example = "1")
     private Long modelId;
 
-    @Schema(description = "实际使用的模型标识", example = "deepseek-chat")
+    @Schema(description = "实际使用的模型标识", example = "deepseek-v4-pro")
     private String model;
 
     @Schema(description = "请求编号，对应请求日志", example = "7b1f3c0e6d5a4c1e8f")

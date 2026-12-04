@@ -476,10 +476,10 @@ public class AiPptServiceImpl implements AiPptService {
     static ImageOptions buildImageOptions(AiModelDO model) {
         AiPlatformEnum platform = AiPlatformEnum.validatePlatform(model.getPlatform());
         if (platform == AiPlatformEnum.OPENAI) {
-            // gpt-image 系列：横版最大 1536x1024；dall-e-3：横版 1792x1024
+            // gpt-image 系列：横版 1536x1024；其它模型的尺寸未知，使用保守的 1024x1024，与绘图工作台未登记模型的尺寸一致
             return StrUtil.startWithIgnoreCase(model.getModel(), "gpt-image")
                     ? AiImageUtils.buildImageOptions(platform, model.getModel(), 1536, 1024)
-                    : AiImageUtils.buildImageOptions(platform, model.getModel(), 1792, 1024);
+                    : AiImageUtils.buildImageOptions(platform, model.getModel(), 1024, 1024);
         } else if (platform == AiPlatformEnum.SILICONFLOW) {
             // Qwen-Image 的 16:9 尺寸
             return AiImageUtils.buildImageOptions(platform, model.getModel(), 1664, 928);

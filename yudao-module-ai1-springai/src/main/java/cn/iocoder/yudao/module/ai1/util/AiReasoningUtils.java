@@ -88,8 +88,9 @@ public class AiReasoningUtils {
             "model", "messages", "stream", "stream_options", "tools", "tool_choice");
 
     /**
-     * OpenAI 路由（Spring AI 1.1.8）禁止的键：与 OpenAiApi.ChatCompletionRequest 强类型字段的 @JsonProperty 同名，
-     * extraBody 通过 @JsonAnyGetter 展平到顶层，同名会出现重复键。reasoning_effort 单独写入强类型字段，不在此列
+     * OpenAI 路由禁止的键：与 Chat Completions 请求的已有字段同名。OpenAiChatModel 基于 openai-java 的
+     * ChatCompletionCreateParams 构建请求，extraBody 通过 additionalBodyProperties 追加到请求体顶层，同名会与已有字段冲突。
+     * reasoning_effort 单独写入 OpenAiChatOptions 的 reasoningEffort，不在此列
      */
     private static final Set<String> REASONING_OPENAI_FORBIDDEN_KEYS = SetUtils.asSet(
             "audio", "frequency_penalty", "logit_bias", "logprobs", "max_completion_tokens", "max_tokens",
@@ -141,7 +142,7 @@ public class AiReasoningUtils {
     }
 
     /**
-     * 获得平台的思考参数路由（Spring AI 1.1.8）
+     * 获得平台的思考参数路由：按平台使用的 Spring AI 客户端决定
      *
      * @param platform 平台
      * @return 路由

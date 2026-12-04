@@ -14,7 +14,7 @@ import lombok.Data;
 @Data
 public class AiModelProviderRemoteModelRespVO {
 
-    @Schema(description = "模型标识", requiredMode = Schema.RequiredMode.REQUIRED, example = "gpt-4o")
+    @Schema(description = "模型标识", requiredMode = Schema.RequiredMode.REQUIRED, example = "deepseek-v4-pro")
     private String model;
 
     @Schema(description = "上下文窗口 Token 数", example = "128000")

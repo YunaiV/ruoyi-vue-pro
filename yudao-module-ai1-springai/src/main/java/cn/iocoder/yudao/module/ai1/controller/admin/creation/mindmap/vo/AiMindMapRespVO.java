@@ -21,10 +21,10 @@ public class AiMindMapRespVO {
     @Schema(description = "生成的思维导图内容")
     private String generatedContent;
 
-    @Schema(description = "平台", requiredMode = Schema.RequiredMode.REQUIRED, example = "OPENAI")
+    @Schema(description = "平台", requiredMode = Schema.RequiredMode.REQUIRED, example = "DEEPSEEK")
     private String platform;
 
-    @Schema(description = "模型", requiredMode = Schema.RequiredMode.REQUIRED, example = "gpt-3.5-turbo-0125")
+    @Schema(description = "模型", requiredMode = Schema.RequiredMode.REQUIRED, example = "deepseek-v4-pro")
     private String model;
 
     @Schema(description = "错误信息")

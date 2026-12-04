@@ -37,7 +37,8 @@ import java.util.Map;
  * 思考参数的 HTTP 层请求体改写器：把档位的思考参数作为 JSON Merge Patch 合并进请求体
  *
  * 只用于复用 {@link DeepSeekApi} 的平台（DeepSeek、豆包、混元、硅基流动、文心、智谱、星火、MiniMax、月之暗面、百川、阶跃）：
- * Spring AI 1.1.8 的 DeepSeek 请求是固定字段的 record，没有 thinking、reasoning_effort、extraBody 入口，
+ * DeepSeek 请求是固定字段的 record：thinking 只有 enabled、disabled 两种类型，reasoning_effort 只有 HIGH、MAX 两个枚举值，
+ * 也没有 extraBody 入口，表达不了各平台自定义的思考参数，
  * 所以在客户端实例的 RestClient / WebClient 上，对已经序列化好的 JSON 请求体做 RFC 7396 合并。
  *
  * 1. 同步：{@link ClientHttpRequestInterceptor}

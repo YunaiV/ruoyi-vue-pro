@@ -25,7 +25,7 @@ public class AiModelRespVO {
     @Schema(description = "模型图标地址", example = "https://www.iocoder.cn/suno.png")
     private String iconUrl;
 
-    @Schema(description = "模型标识", example = "gpt-3.5-turbo-0125")
+    @Schema(description = "模型标识", example = "deepseek-v4-pro")
     private String model;
 
     @Schema(description = "模型平台", example = "OPENAI")
