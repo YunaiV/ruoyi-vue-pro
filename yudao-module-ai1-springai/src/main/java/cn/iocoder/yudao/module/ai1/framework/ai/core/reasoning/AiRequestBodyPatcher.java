@@ -33,6 +33,7 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
+// TODO @AI：这个是不是可以融合到 spring ai yudao 里了噢？（等下次发包。因为 maven 额度没了。。。）
 /**
  * 思考参数的 HTTP 层请求体改写器：把档位的思考参数作为 JSON Merge Patch 合并进请求体
  *

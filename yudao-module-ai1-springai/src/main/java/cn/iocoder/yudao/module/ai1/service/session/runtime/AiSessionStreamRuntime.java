@@ -84,6 +84,7 @@ import org.springframework.core.task.TaskRejectedException;
 import org.springframework.util.MimeTypeUtils;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import reactor.core.publisher.Flux;
 
 import java.net.URI;
 import java.time.Duration;
@@ -1597,14 +1598,22 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         Throwable logError = null;
         try {
             context.checkActive();
-            for (ChatResponse chunk : ChatClient.create(chatModel).prompt(prompt)
+            // 增量在上游按到达顺序写入（doOnNext），不在下方的消费线程写入：ToolCallingAdvisor 在本轮流结束后立即于另一线程执行工具，
+            // 不等消费线程取完已到达的 chunk；在消费线程写入时，工具分块可能排到本轮正文之前，提问中断时队列中尚未取出的正文也会丢失。
+            // concatWith 保证本轮所有 chunk 都经过 doOnNext 之后，才开始执行工具
+            Flux<ChatResponse> chunks = ChatClient.create(chatModel).prompt(prompt)
                     .advisors(requestLogAdvisor, toolCallingAdvisor, interruptAdvisor)
-                    .stream().chatResponse().toIterable()) {
-                // 停止后不再写入增量：已收到停止时，当前分块不追加到消息
+                    .stream().chatResponse()
+                    .doOnNext(chunk -> {
+                        // 停止后不再写入增量：已收到停止时，当前分块不追加到消息
+                        context.checkActive();
+                        buffer.appendDelta(AiSessionMessagePartTypeEnum.REASONING.getType(),
+                                AiChatUtils.getChatResponseReasoningContent(chunk));
+                        buffer.appendDelta(AiSessionMessagePartTypeEnum.TEXT.getType(), AiChatUtils.getChatResponseContent(chunk));
+                    });
+            for (ChatResponse ignored : chunks.toIterable()) {
+                // 消费线程只等待结束、检查停止
                 context.checkActive();
-                buffer.appendDelta(AiSessionMessagePartTypeEnum.REASONING.getType(),
-                        AiChatUtils.getChatResponseReasoningContent(chunk));
-                buffer.appendDelta(AiSessionMessagePartTypeEnum.TEXT.getType(), AiChatUtils.getChatResponseContent(chunk));
             }
             logStatus = AiRequestLogStatusEnum.SUCCESS;
         } catch (CancellationException e) {

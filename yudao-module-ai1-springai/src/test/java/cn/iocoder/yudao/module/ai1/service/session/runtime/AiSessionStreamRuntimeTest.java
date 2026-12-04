@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.ai1.service.session.runtime;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.thread.ThreadUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.http.HttpUtil;
 import cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil;
@@ -2240,6 +2241,45 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         List<String> types = captureResultTypes();
         assertFalse(types.contains("error"));
         assertEquals("done", types.get(types.size() - 1));
+    }
+
+    @Test
+    public void testHandleTask_askQuestionInterrupt_slowConsumer() {
+        // ToolCallingAdvisor 在本轮流结束后立即在另一线程执行工具，不等消费线程取完已到达的 chunk：
+        // 模拟消费线程（worker）处理正文 chunk 变慢，工具分块仍须排在本轮正文之后，提问中断前的正文不丢
+        AiAskQuestionToolProvider askProvider = new AiAskQuestionToolProvider();
+        ReflectionTestUtils.setField(askProvider, "aiProperties", aiProperties);
+        ReflectionTestUtils.setField(runtime, "toolProviders", List.<AiToolProvider>of(askProvider));
+        mockGenerate(new AiAgentDO().setId(AGENT_ID).setName("客服").setProviderId(1L).setModelId(2L));
+        String arguments = "{\"questions\":[{\"question\":\"选哪个方案？\",\"header\":\"方案\","
+                + "\"options\":[{\"label\":\"A\",\"description\":\"快\"},{\"label\":\"B\",\"description\":\"稳\"}],"
+                + "\"multiSelect\":false}]}";
+        Thread workerThread = Thread.currentThread();
+        ChatResponse textChunk = new ChatResponse(List.of(new Generation(new AssistantMessage("我先确认一下")))) {
+            @Override
+            public Generation getResult() {
+                if (Thread.currentThread() == workerThread) {
+                    ThreadUtil.sleep(500);
+                }
+                return super.getResult();
+            }
+        };
+        ChatResponse toolCallChunk = new ChatResponse(List.of(new Generation(AssistantMessage.builder().content("")
+                .toolCalls(List.of(new AssistantMessage.ToolCall("call_1", "function", "ask_question", arguments))).build())));
+        when(chatModel.stream(any(Prompt.class))).thenReturn(Flux.just(textChunk, toolCallChunk),
+                Flux.just(buildChunk("不应再请求模型")));
+
+        runtime.handleTask(RECORD_ID, buildTaskFields());
+
+        // 断言：按成功收尾；正文在前、提问分块在后
+        verify(chatModel, times(1)).stream(any(Prompt.class));
+        ArgumentCaptor<AiSessionMessageDO> captor = ArgumentCaptor.forClass(AiSessionMessageDO.class);
+        verify(sessionMessageService).updateGeneratingAssistantMessage(captor.capture());
+        AiSessionMessageDO saved = captor.getValue();
+        assertEquals(AiSessionMessageStatusEnum.SUCCESS.getStatus(), saved.getStatus());
+        assertEquals(2, saved.getParts().size());
+        assertEquals("我先确认一下", saved.getParts().get(0).getText());
+        assertEquals("ask_question", saved.getParts().get(1).getToolCall().getName());
     }
 
     @Test
