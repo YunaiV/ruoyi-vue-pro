@@ -222,7 +222,7 @@ yudao:
       chat:
         enable: true
         api-key: ${GEMINI_API_KEY:sk-xxxx}
-        model: gemini-2.5-flash
+        model: gemini-4-neon
     bytedance: # 字节跳动：豆包
       chat:
         enable: true

@@ -143,7 +143,7 @@ public class OpenAiDelegateChatModel implements ChatModel {
      * @return 是否不接受 temperature
      */
     public static boolean isTemperatureUnsupported(String model, String reasoningEffort) {
-        String baseModel = model == null ? null : SNAPSHOT_SUFFIX.matcher(model.trim().toLowerCase(Locale.ROOT)).replaceFirst("");
+        String baseModel = getBaseModel(model);
         if (baseModel == null) {
             return false;
         }
@@ -157,6 +157,16 @@ public class OpenAiDelegateChatModel implements ChatModel {
             return reasoningEffort != null && !StrUtil.equalsIgnoreCase(REASONING_EFFORT_NONE, reasoningEffort);
         }
         return false;
+    }
+
+    /**
+     * 型号标识去掉首尾空白、转小写，并去掉日期快照后缀，例如 gpt-5-2025-08-07 转为 gpt-5
+     *
+     * @param model 型号标识
+     * @return 基础型号标识；model 为 null 时返回 null
+     */
+    public static String getBaseModel(String model) {
+        return model == null ? null : SNAPSHOT_SUFFIX.matcher(model.trim().toLowerCase(Locale.ROOT)).replaceFirst("");
     }
 
     /**

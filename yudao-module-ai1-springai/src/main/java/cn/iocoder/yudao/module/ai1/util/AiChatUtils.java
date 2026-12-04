@@ -69,6 +69,32 @@ public class AiChatUtils {
             "qwen3-omni-flash", "qwen-omni-turbo"
     );
 
+    /**
+     * Azure OpenAI 的推理模型 ID：Chat Completions 只接受 max_completion_tokens，不接受 max_tokens
+     *
+     * 部署名与模型 ID 一致（可带日期快照后缀）时才能识别；自定义部署名无法判断真实型号
+     *
+     * @see <a href="https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/reasoning#api-and-feature-support">API and feature support</a>
+     */
+    private static final Set<String> AZURE_REASONING_MODELS = SetUtils.asSet(
+            // GPT-6
+            "gpt-6-astra", "gpt-6-sol", "gpt-6-luna", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6.2-astra", "gpt-6.2-sol",
+            // GPT-5
+            "gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna", "gpt-5.5",
+            "gpt-5.4", "gpt-5.4-mini", "gpt-5.4-nano", "gpt-5.4-pro",
+            "gpt-5.3-codex", "gpt-5.2", "gpt-5.2-codex",
+            "gpt-5.1", "gpt-5.1-chat", "gpt-5.1-codex", "gpt-5.1-codex-max", "gpt-5.1-codex-mini",
+            "gpt-5", "gpt-5-mini", "gpt-5-nano", "gpt-5-pro", "gpt-5-codex",
+            // o 系列
+            "o1", "o3", "o3-mini", "o3-pro", "o4-mini", "codex-mini");
+    /**
+     * Azure OpenAI 推理模型中，文档明确接受 temperature 的型号
+     *
+     * Azure 文档的 GPT-6 表格标注各型号均支持 temperature，但「Unsupported parameters」只排除 GPT-6 Astra，
+     * 两处都允许的只有 gpt-6-astra；其它推理模型保守不发送
+     */
+    private static final Set<String> AZURE_TEMPERATURE_REASONING_MODELS = SetUtils.asSet("gpt-6-astra");
+
     public static ChatOptions buildChatOptions(AiPlatformEnum platform, String model, Double temperature, Integer maxTokens) {
         return buildChatOptions(platform, model, temperature, maxTokens, null, null);
     }
@@ -145,12 +171,19 @@ public class AiChatUtils {
             case AZURE: // 复用 OpenAI 客户端（Azure 模式），model 为部署名
                 OpenAiChatOptions.Builder azureBuilder = OpenAiChatOptions.builder().model(model)
                         .toolCallbacks(toolCallbacks).toolContext(toolContext);
-                if (reasoningOptions != null && reasoningOptions.get(AiReasoningUtils.OPENAI_REASONING_EFFORT) != null) {
-                    // 指定了推理强度：Azure 推理模型只认 max_completion_tokens，且不接受 temperature，模型上的默认温度不发送
-                    azureBuilder.maxCompletionTokens(maxTokens);
-                } else {
-                    // 未指定推理强度：与原有普通对话一致
+                String azureReasoningEffort = reasoningOptions != null
+                        ? (String) reasoningOptions.get(AiReasoningUtils.OPENAI_REASONING_EFFORT) : null;
+                String azureBaseModel = OpenAiDelegateChatModel.getBaseModel(model);
+                if (azureReasoningEffort == null && !AZURE_REASONING_MODELS.contains(azureBaseModel)) {
+                    // 未指定推理强度，部署名也不是已知推理模型 ID：无法判断真实型号，与原有普通对话一致
                     azureBuilder.temperature(temperature).maxTokens(maxTokens);
+                } else {
+                    // 指定了推理强度（部署名可为任意别名），或部署名就是已知推理模型 ID：Chat Completions 只认 max_completion_tokens
+                    azureBuilder.maxCompletionTokens(maxTokens);
+                    // 温度：只有 Azure 文档明确允许的型号发送；其它推理模型、无法确定真实型号的别名，不发送模型上的默认温度
+                    if (AZURE_TEMPERATURE_REASONING_MODELS.contains(azureBaseModel)) {
+                        azureBuilder.temperature(temperature);
+                    }
                 }
                 applyOpenAiReasoningOptions(azureBuilder, reasoningOptions);
                 return azureBuilder.build();
