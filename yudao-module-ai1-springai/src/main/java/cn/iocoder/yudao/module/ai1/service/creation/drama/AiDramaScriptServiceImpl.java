@@ -1312,7 +1312,7 @@ public class AiDramaScriptServiceImpl implements AiDramaScriptService {
         AiModelDO model = validateChatModel(modelId);
         Map<String, Object> reasoningOptions = AiReasoningUtils.getReasoningOptions(model,
                 AiReasoningUtils.resolveReasoningLevel(model, null));
-        ChatModel chatModel = modelService.getChatModel(model.getId(), reasoningOptions);
+        ChatModel chatModel = modelService.getChatModel(model.getId());
 
         // 2. 同步调用
         String text;
@@ -1337,7 +1337,7 @@ public class AiDramaScriptServiceImpl implements AiDramaScriptService {
         AiModelDO model = validateChatModel(modelId);
         Map<String, Object> reasoningOptions = AiReasoningUtils.getReasoningOptions(model,
                 AiReasoningUtils.resolveReasoningLevel(model, null));
-        ChatModel chatModel = modelService.getChatModel(model.getId(), reasoningOptions);
+        ChatModel chatModel = modelService.getChatModel(model.getId());
 
         // 2. 流式调用：只保留非空的增量文本
         return chatModel.stream(buildPrompt(model, jsonObject, content, reasoningOptions))
@@ -1363,7 +1363,7 @@ public class AiDramaScriptServiceImpl implements AiDramaScriptService {
     /**
      * 构建对话请求
      *
-     * @param reasoningOptions 思考参数，与客户端是同一份；未配置思考时为 null
+     * @param reasoningOptions 思考参数；未配置思考时为 null
      */
     private static Prompt buildPrompt(AiModelDO model, boolean jsonObject, String content,
                                       Map<String, Object> reasoningOptions) {

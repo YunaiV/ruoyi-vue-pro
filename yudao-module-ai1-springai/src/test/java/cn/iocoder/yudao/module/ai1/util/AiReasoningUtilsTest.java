@@ -8,16 +8,13 @@ import cn.iocoder.yudao.module.ai1.enums.model.AiModelTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
 import org.junit.jupiter.api.Test;
 
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.*;
@@ -286,76 +283,6 @@ public class AiReasoningUtilsTest {
         assertEquals(config, result);
         assertTrue(json.contains("\"level\":\"1\""), json);
     }
-
-    // ========== 思考档位：规范化 JSON ==========
-
-    @Test
-    public void testHashReasoningOptions() {
-        // 准备参数：a、b 只是键顺序不同（含嵌套）；c 内容不同；d 嵌套值不同；e 多覆盖一个字段
-        Map<String, Object> a = new LinkedHashMap<>();
-        a.put("thinking", new LinkedHashMap<>(Map.of("type", "enabled")));
-        a.put("reasoning_effort", "high");
-        Map<String, Object> b = new LinkedHashMap<>();
-        b.put("reasoning_effort", "high");
-        b.put("thinking", new LinkedHashMap<>(Map.of("type", "enabled")));
-        Map<String, Object> c = new LinkedHashMap<>(b);
-        c.put("reasoning_effort", "max");
-        Map<String, Object> d = new LinkedHashMap<>(b);
-        d.put("thinking", new LinkedHashMap<>(Map.of("type", "disabled")));
-        Map<String, Object> e = new LinkedHashMap<>(b);
-        e.put("temperature", 1.0);
-
-        // 调用
-        String hashA = AiReasoningUtils.hashReasoningOptions(a);
-        // 断言：客户端缓存键使用该哈希，键顺序不同的同一思考参数共用客户端
-        assertEquals(hashA, AiReasoningUtils.hashReasoningOptions(b));
-        // 断言：内容不同、嵌套值不同、多覆盖字段，各自独立的客户端
-        assertNotEquals(hashA, AiReasoningUtils.hashReasoningOptions(c));
-        assertNotEquals(hashA, AiReasoningUtils.hashReasoningOptions(d));
-        assertNotEquals(hashA, AiReasoningUtils.hashReasoningOptions(e));
-        // 断言：getReasoningOptions 的深拷贝与原思考参数哈希一致
-        AiModelDO model = managedModel();
-        assertEquals(AiReasoningUtils.hashReasoningOptions(model.getReasoningConfig().getLevels().get(2).getOptions()),
-                AiReasoningUtils.hashReasoningOptions(AiReasoningUtils.getReasoningOptions(model, "high")));
-    }
-
-    @Test
-    public void testToCanonicalReasoningJson() {
-        // 准备参数
-        Map<String, Object> inner = new LinkedHashMap<>();
-        inner.put("z", 1);
-        inner.put("a", false);
-        Map<String, Object> value = new LinkedHashMap<>();
-        value.put("b", inner);
-        value.put("a", Arrays.asList(3, 1, 2));
-
-        // 调用，并断言：各层键排序、数组保持顺序
-        assertEquals("{\"a\":[3,1,2],\"b\":{\"a\":false,\"z\":1}}", AiReasoningUtils.toCanonicalReasoningJson(value));
-        assertEquals(AiReasoningUtils.hashReasoningOptions(value), AiReasoningUtils.hashReasoningOptions(new TreeMap<>(value)));
-        assertEquals(64, AiReasoningUtils.hashReasoningOptions(new HashMap<>()).length());
-    }
-
-    @Test
-    public void testToCanonicalReasoningJson_readBack() {
-        // 准备参数：倒序的 SortedMap（含嵌套），ORDER_MAP_ENTRIES_BY_KEYS 直接写出时不会重排
-        Map<String, Object> inner = new TreeMap<>(Comparator.reverseOrder());
-        inner.put("a", 1);
-        inner.put("z", 2);
-        Map<String, Object> reversed = new TreeMap<>(Comparator.reverseOrder());
-        reversed.put("a", Arrays.asList(3, 1, 2));
-        reversed.put("b", inner);
-        // 准备参数：BigDecimal 不同 scale
-        Map<String, Object> scale2 = new LinkedHashMap<>(Map.of("t", new BigDecimal("1.50")));
-        Map<String, Object> scale1 = new LinkedHashMap<>(Map.of("t", new BigDecimal("1.5")));
-
-        // 调用，并断言：读回后再排序，与普通 Map 一致
-        assertEquals("{\"a\":[3,1,2],\"b\":{\"a\":1,\"z\":2}}", AiReasoningUtils.toCanonicalReasoningJson(reversed));
-        // 调用，并断言：数值读回后统一写法，哈希一致
-        assertEquals("{\"t\":1.5}", AiReasoningUtils.toCanonicalReasoningJson(scale2));
-        assertEquals(AiReasoningUtils.hashReasoningOptions(scale1), AiReasoningUtils.hashReasoningOptions(scale2));
-        assertEquals(AiReasoningUtils.hashReasoningOptions(Map.<String, Object>of("t", 1.5)), AiReasoningUtils.hashReasoningOptions(scale2));
-    }
-
 
     // ========== 辅助方法 ==========
 

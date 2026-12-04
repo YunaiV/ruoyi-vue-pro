@@ -2,17 +2,16 @@ package cn.iocoder.yudao.module.ai1.util;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
-import cn.hutool.crypto.digest.DigestUtil;
 import cn.iocoder.yudao.framework.common.util.collection.SetUtils;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai1.enums.model.AiModelTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.databind.json.JsonMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.SerializationFeature;
+import tools.jackson.databind.json.JsonMapper;
 
-import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -24,7 +23,7 @@ import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.*;
 /**
  * AI 思考（reasoning）档位的工具类
  *
- * 包括平台路由、保存校验、发送时解析档位与思考参数、思考参数的规范化 JSON 与哈希
+ * 包括平台路由、保存校验、发送时解析档位与思考参数
  *
  * @author 芋道源码
  */
@@ -64,7 +63,7 @@ public class AiReasoningUtils {
             "verbosity", "web_search_options", "extra_body");
 
     /**
-     * 规范化 JSON 使用的 ObjectMapper：Map 键排序
+     * 深拷贝思考参数使用的 ObjectMapper：Map 键排序
      */
     private static final ObjectMapper REASONING_CANONICAL_MAPPER = JsonMapper.builder()
             .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
@@ -79,7 +78,7 @@ public class AiReasoningUtils {
     public enum ReasoningRoute {
 
         /**
-         * 复用 DeepSeek 客户端的平台：在客户端实例的 HTTP 层做 RFC 7396 合并
+         * 复用 DeepSeek 客户端的平台：整体作为 DeepSeekChatOptions 的 extraBody，由 SDK 合并到请求体
          */
         HTTP,
         /**
@@ -131,10 +130,6 @@ public class AiReasoningUtils {
             default:
                 return ReasoningRoute.UNSUPPORTED;
         }
-    }
-
-    public static boolean isReasoningHttpRoute(AiPlatformEnum platform) {
-        return getReasoningRoute(platform) == ReasoningRoute.HTTP;
     }
 
     /**
@@ -321,37 +316,10 @@ public class AiReasoningUtils {
         return deepCopyReasoningOptions(item.getOptions());
     }
 
-    // ========== 思考（reasoning）档位：规范化 JSON ==========
-
-    /**
-     * 思考参数的规范化 JSON：各层对象键递归排序，数组保持原顺序
-     *
-     * @param value Map / List / 基本类型
-     * @return JSON 字符串
-     */
-    public static String toCanonicalReasoningJson(Object value) {
-        try {
-            // 先读回成 LinkedHashMap / List 结构，再按键排序序列化。不能直接写出：
-            // 1. ORDER_MAP_ENTRIES_BY_KEYS 遇到 SortedMap 会认为已排好序，自定义比较器（如倒序）的顺序原样输出
-            // 2. 读回统一了数值写法，BigDecimal 的 1.50 与 1.5 规范化后一致
-            Object tree = REASONING_CANONICAL_MAPPER.readValue(REASONING_CANONICAL_MAPPER.writeValueAsBytes(value), Object.class);
-            return REASONING_CANONICAL_MAPPER.writeValueAsString(tree);
-        } catch (IOException e) {
-            throw new IllegalArgumentException("思考参数序列化失败", e);
-        }
-    }
-
-    /**
-     * 思考参数哈希：sha256Hex(toCanonicalReasoningJson(options))，用于客户端缓存键
-     */
-    public static String hashReasoningOptions(Map<String, Object> options) {
-        return DigestUtil.sha256Hex(toCanonicalReasoningJson(options));
-    }
-
     private static Map<String, Object> deepCopyReasoningOptions(Map<String, Object> options) {
         try {
             return REASONING_CANONICAL_MAPPER.readValue(REASONING_CANONICAL_MAPPER.writeValueAsBytes(options), REASONING_OPTIONS_TYPE);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             throw new IllegalArgumentException("思考参数复制失败", e);
         }
     }

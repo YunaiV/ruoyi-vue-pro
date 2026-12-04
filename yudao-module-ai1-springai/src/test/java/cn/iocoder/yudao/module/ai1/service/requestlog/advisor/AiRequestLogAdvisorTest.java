@@ -339,7 +339,7 @@ public class AiRequestLogAdvisorTest {
     }
 
     private ChatModel chatModel() {
-        return modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "test-key", baseUrl, null);
+        return modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "test-key", baseUrl);
     }
 
     /**

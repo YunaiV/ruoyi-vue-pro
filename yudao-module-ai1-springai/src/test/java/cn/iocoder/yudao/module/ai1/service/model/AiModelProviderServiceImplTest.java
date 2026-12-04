@@ -160,7 +160,7 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
         // mock 数据：未填写地址
         mockProvider();
         ChatModel chatModel = mock(ChatModel.class);
-        when(modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, API_KEY, null, null, null, null)).thenReturn(chatModel);
+        when(modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, API_KEY, null, null, null)).thenReturn(chatModel);
 
         // 调用：不要求地址，由 SDK 使用默认地址
         AiModelProviderConnectRespVO result = modelProviderService.testModelProvider(PROVIDER_ID);
@@ -179,7 +179,7 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
         mockProvider("https://api.example.com/v1", API_KEY, headers);
         ChatModel chatModel = mock(ChatModel.class);
         when(modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, API_KEY, "https://api.example.com/v1",
-                headers, null, null)).thenReturn(chatModel);
+                headers, null)).thenReturn(chatModel);
 
         // 调用
         AiModelProviderConnectRespVO result = modelProviderService.testModelProvider(PROVIDER_ID);
@@ -218,7 +218,7 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
         // mock 数据：调用失败，没有可信的状态码
         mockProvider(UNREACHABLE_BASE_URL, API_KEY, null);
         ChatModel chatModel = mock(ChatModel.class);
-        when(modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, API_KEY, UNREACHABLE_BASE_URL, null, null, null))
+        when(modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, API_KEY, UNREACHABLE_BASE_URL, null, null))
                 .thenReturn(chatModel);
         when(chatModel.call(any(Prompt.class))).thenThrow(new IllegalStateException("connect refused, key " + API_KEY));
 
@@ -267,7 +267,7 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
         String secret = "synthetic-private-token";
         mockProvider("https://api.example.com/v1", secret, Map.of("X-Token", secret));
         ChatModel chatModel = mock(ChatModel.class);
-        when(modelFactory.getOrCreateChatModel(any(), any(), any(), any(), any(), any())).thenReturn(chatModel);
+        when(modelFactory.getOrCreateChatModel(any(), any(), any(), any(), any())).thenReturn(chatModel);
         when(chatModel.call(any(Prompt.class)))
                 // Spring AI 错误处理器：“状态码 - 响应”
                 .thenThrow(new NonTransientAiException("401 - {\"error\":\"invalid key " + secret + "\"}"))
@@ -291,7 +291,7 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
     public void testTestModelProvider_serviceException() {
         // mock 数据：平台不支持自定义 Header，创建客户端时报业务异常
         mockProvider("https://api.example.com/v1", API_KEY, Map.of("X-App", "yudao"));
-        when(modelFactory.getOrCreateChatModel(any(), any(), any(), any(), any(), any()))
+        when(modelFactory.getOrCreateChatModel(any(), any(), any(), any(), any()))
                 .thenThrow(new ServiceException(MODEL_PROVIDER_HEADERS_NOT_SUPPORTED.getCode(), "平台(OpenAI)不支持自定义 Header"));
 
         // 调用，并断言：业务提示可直接返回，状态码留空

@@ -24,27 +24,24 @@ import java.util.Map;
 public interface AiModelFactory {
 
     /**
-     * 基于指定配置和思考参数，获得 ChatModel 对象
+     * 基于指定配置，获得 ChatModel 对象
      *
-     * 如果不存在，则进行创建。思考参数为 null、或平台不走 HTTP 层补丁时，按平台、API KEY、URL 缓存；
-     * 否则参数通过 AiRequestBodyPatcher 绑定在客户端实例的 HTTP 层，缓存键追加参数的规范化哈希
+     * 如果不存在，则进行创建。按平台、API KEY、URL 缓存；思考参数在每次请求的 ChatOptions 中，不影响客户端实例
      *
      * @param platform 平台
      * @param apiKey API KEY
      * @param url API URL
-     * @param reasoningOptions 思考参数，可为 null
      * @return ChatModel 对象
      */
-    default ChatModel getOrCreateChatModel(AiPlatformEnum platform, String apiKey, String url,
-                                           Map<String, Object> reasoningOptions) {
-        return getOrCreateChatModel(platform, apiKey, url, null, null, reasoningOptions);
+    default ChatModel getOrCreateChatModel(AiPlatformEnum platform, String apiKey, String url) {
+        return getOrCreateChatModel(platform, apiKey, url, null, null);
     }
 
     /**
-     * 基于指定配置、请求 Header 和思考参数，获得 ChatModel 对象
+     * 基于指定配置和请求 Header，获得 ChatModel 对象
      *
      * 请求 Header 的 {session} 占位符替换为会话编号；会话编号为空时跳过带占位符的 Header。
-     * 没有实际发出的 Header 时，与 {@link #getOrCreateChatModel(AiPlatformEnum, String, String, Map)} 一致；
+     * 没有实际发出的 Header 时，与 {@link #getOrCreateChatModel(AiPlatformEnum, String, String)} 一致；
      * 否则缓存键追加 Header 指纹，使用 {session} 占位符的模型按会话隔离，并在一段时间未使用后回收
      *
      * @param platform 平台
@@ -52,11 +49,10 @@ public interface AiModelFactory {
      * @param url API URL
      * @param headers 供应商的请求 Header，可为 null；值可以包含 Spring 占位符、{session} 占位符
      * @param sessionId 会话编号，可为 null
-     * @param reasoningOptions 思考参数，可为 null
      * @return ChatModel 对象
      */
     ChatModel getOrCreateChatModel(AiPlatformEnum platform, String apiKey, String url, Map<String, String> headers,
-                                   Long sessionId, Map<String, Object> reasoningOptions);
+                                   Long sessionId);
 
     /**
      * 基于默认配置，获得 ChatModel 对象

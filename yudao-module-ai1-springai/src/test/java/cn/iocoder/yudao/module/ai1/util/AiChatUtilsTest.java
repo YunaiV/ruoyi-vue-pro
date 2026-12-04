@@ -209,7 +209,7 @@ public class AiChatUtilsTest {
     }
 
     @Test
-    public void testBuildChatOptions_deepSeekOptionsIgnored() {
+    public void testBuildChatOptions_deepSeekExtraBody() {
         // 准备参数
         Map<String, Object> levelOptions = new LinkedHashMap<>();
         levelOptions.put("thinking", MapUtil.of("type", "disabled"));
@@ -219,10 +219,15 @@ public class AiChatUtilsTest {
                 "deepseek-test", 0.7, 1024, null, null, false, levelOptions);
         DeepSeekChatOptions withoutReasoning = (DeepSeekChatOptions) AiChatUtils.buildChatOptions(AiPlatformEnum.DEEPSEEK,
                 "deepseek-test", 0.7, 1024);
-        // 断言：DeepSeek 族的思考参数装在客户端 HTTP 层，options 与未配置时一致
+        // 断言：思考参数整体作为 extraBody，其它选项与未配置时一致
+        assertEquals(levelOptions, withReasoning.getExtraBody());
+        assertTrue(MapUtil.isEmpty(withoutReasoning.getExtraBody()));
         assertEquals(withoutReasoning.getModel(), withReasoning.getModel());
         assertEquals(withoutReasoning.getTemperature(), withReasoning.getTemperature());
         assertEquals(withoutReasoning.getMaxTokens(), withReasoning.getMaxTokens());
+        // 断言：extraBody 是快照，调用方之后修改原参数不影响已构建的选项
+        levelOptions.put("thinking", MapUtil.of("type", "enabled"));
+        assertEquals(MapUtil.of("type", "disabled"), withReasoning.getExtraBody().get("thinking"));
     }
 
     @Test

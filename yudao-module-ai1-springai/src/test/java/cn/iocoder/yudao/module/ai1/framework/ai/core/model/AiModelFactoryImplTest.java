@@ -13,6 +13,7 @@ import cn.iocoder.yudao.module.ai1.framework.ai.core.model.baidu.BaiduSpeechMode
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.deepseek.DeepSeekSpeechModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.doubao.DouBaoSpeechModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.minimax.MiniMaxSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.moonshot.MoonshotChatModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AbstractAiSpeechModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiSpeechModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.tencent.TencentSpeechModel;
@@ -27,12 +28,11 @@ import cn.iocoder.yudao.module.ai1.framework.ai.core.ocr.siliconflow.SiliconFlow
 import cn.iocoder.yudao.module.ai1.framework.ai.core.ocr.tencent.TencentOcrModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.ocr.tongyi.TongYiOcrModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.ocr.volcengine.VolcEngineOcrModel;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.reasoning.AiRequestBodyPatcher;
 import cn.iocoder.yudao.module.ai1.util.AiChatUtils;
 import cn.iocoder.yudao.module.ai1.util.AiImageUtils;
 import com.alibaba.cloud.ai.model.RerankModel;
 import tools.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import com.volcengine.ark.runtime.model.images.generation.ImagesResponse;
 import com.volcengine.ark.runtime.service.ArkService;
@@ -49,7 +49,9 @@ import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.content.Media;
 import org.springframework.ai.deepseek.DeepSeekChatModel;
 import org.springframework.ai.deepseek.DeepSeekChatOptions;
 import org.springframework.ai.deepseek.api.DeepSeekApi;
@@ -64,17 +66,20 @@ import org.springframework.ai.stabilityai.api.StabilityAiImageOptions;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.function.FunctionToolCallback;
 import org.springframework.core.retry.RetryTemplate;
+import org.springframework.util.MimeTypeUtils;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -113,6 +118,10 @@ public class AiModelFactoryImplTest {
             + "data: {\"id\":\"r1\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"test-model\","
             + "\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n"
             + "data: [DONE]\n\n";
+    private static final String CHAT_TOOL_CALL_RESPONSE = "{\"id\":\"r0\",\"object\":\"chat.completion\",\"created\":1,\"model\":\"test-model\","
+            + "\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call-probe\","
+            + "\"type\":\"function\",\"function\":{\"name\":\"probe_tool\",\"arguments\":\"\\\"probe\\\"\"}}]},\"finish_reason\":\"tool_calls\"}],"
+            + "\"usage\":{\"prompt_tokens\":1,\"completion_tokens\":1,\"total_tokens\":2}}";
     private static final String EMBEDDING_RESPONSE = "{\"object\":\"list\",\"data\":[{\"object\":\"embedding\",\"index\":0,"
             + "\"embedding\":[0.1,0.2]}],\"model\":\"test-model\",\"usage\":{\"prompt_tokens\":1,\"total_tokens\":1}}";
 
@@ -126,7 +135,7 @@ public class AiModelFactoryImplTest {
      */
     private final List<Request> requests = new CopyOnWriteArrayList<>();
     /**
-     * 按请求顺序返回的对话响应（流式）；为空时按路径返回默认响应
+     * 按请求顺序返回的对话响应（data: 开头为流式，否则为同步 JSON）；为空时按路径返回默认响应
      */
     private List<String> scriptedResponses;
 
@@ -151,7 +160,7 @@ public class AiModelFactoryImplTest {
                 response = EMBEDDING_RESPONSE;
             } else if (scriptedResponses != null) {
                 response = scriptedResponses.get(requests.size() - 1);
-                stream = true;
+                stream = response.startsWith("data:");
             } else if (path.endsWith("/chat/completions")) {
                 response = stream ? CHAT_STREAM_RESPONSE : CHAT_RESPONSE;
             } else {
@@ -381,18 +390,21 @@ public class AiModelFactoryImplTest {
     }
 
     @Test
-    public void testDeepSeekCall_identityWithPatcher() throws Exception {
-        // 准备参数：思考参数走 HTTP 层补丁，替换了 RestClient.Builder，请求头仍保留
-        AiRequestBodyPatcher patcher = new AiRequestBodyPatcher("{\"thinking\":{\"type\":\"enabled\"}}");
-        DeepSeekChatModel model = buildDeepSeekModel(AiRequestBodyPatcher.configure(
-                AiModelFactoryImpl.buildDeepSeekApiBuilder("test-key").baseUrl(baseUrl), patcher).build());
+    public void testDeepSeekCall_identityWithReasoning() {
+        // 准备参数：思考参数在本次请求的 extraBody 中，供应商 Header、Accept-Encoding: identity 不受影响
+        DeepSeekChatModel model = buildDeepSeekModel(AiModelFactoryImpl.buildDeepSeekApiBuilder("test-key",
+                Map.of("X-Provider", "provider")).baseUrl(baseUrl).build());
+        Map<String, Object> enabled = Map.of("thinking", Map.of("type", "enabled"));
 
         // 调用
-        ChatResponse response = model.call(new Prompt(new UserMessage("你好")));
+        ChatResponse response = model.call(new Prompt(new UserMessage("你好"), AiChatUtils.buildChatOptions(
+                AiPlatformEnum.DEEPSEEK, "deepseek-chat", 0.7, 1024, null, null, false, enabled)));
         // 断言
         assertEquals("ok", response.getResult().getOutput().getText());
         assertEquals(List.of("identity"), acceptEncodings());
-        assertEquals("enabled", MAPPER.readTree(requests.get(0).body()).at("/thinking/type").asText());
+        assertEquals("Bearer test-key", requests.get(0).authorization());
+        assertEquals("provider", requests.get(0).provider());
+        assertEquals("enabled", requests.get(0).json().at("/thinking/type").asText());
     }
 
     @Test
@@ -427,7 +439,7 @@ public class AiModelFactoryImplTest {
         for (String url : new String[]{baseUrl, baseUrl + "/", baseUrl + "/v1", baseUrl + "/v1/"}) {
             // 准备参数
             requests.clear();
-            ChatModel model = modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "test-openai-key", url, null);
+            ChatModel model = modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "test-openai-key", url);
 
             // 调用
             ChatResponse response = model.call(new Prompt(new UserMessage("你好")));
@@ -441,7 +453,7 @@ public class AiModelFactoryImplTest {
     public void testOpenAiChat_headersAndSession() {
         // 准备参数
         ChatModel model = modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "test-key", baseUrl,
-                headers(), 42L, null);
+                headers(), 42L);
 
         // 调用：同步、流式
         ChatResponse response = model.call(new Prompt(new UserMessage("你好")));
@@ -465,7 +477,7 @@ public class AiModelFactoryImplTest {
     public void testOpenAiChat_noSessionSkipsSessionHeader() {
         // 准备参数：没有会话编号（例如说写作、思维导图），带 {session} 的 Header 不发出
         ChatModel model = modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "test-key", baseUrl,
-                headers(), null, null);
+                headers(), null);
 
         // 调用
         model.call(new Prompt(new UserMessage("你好")));
@@ -481,7 +493,7 @@ public class AiModelFactoryImplTest {
             // 准备参数：密钥为空时不鉴权，不回退 OPENAI_API_KEY 环境变量
             requests.clear();
             ChatModel model = modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, apiKey, baseUrl,
-                    headers(), 1L, null);
+                    headers(), 1L);
 
             // 调用
             model.call(new Prompt(new UserMessage("你好")));
@@ -492,7 +504,7 @@ public class AiModelFactoryImplTest {
         }
         // 无 Header 时同样不鉴权
         requests.clear();
-        modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "", baseUrl, null)
+        modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "", baseUrl)
                 .call(new Prompt(new UserMessage("你好")));
         assertTrue(requests.get(0).authorization() == null, "请求不应携带 Authorization");
     }
@@ -532,7 +544,7 @@ public class AiModelFactoryImplTest {
     @Test
     public void testAzureChat_request() {
         // 准备参数
-        ChatModel model = modelFactory.getOrCreateChatModel(AiPlatformEnum.AZURE, "azure-key", baseUrl, null);
+        ChatModel model = modelFactory.getOrCreateChatModel(AiPlatformEnum.AZURE, "azure-key", baseUrl);
 
         // 调用
         ChatResponse response = model.call(new Prompt(new UserMessage("你好"),
@@ -571,7 +583,7 @@ public class AiModelFactoryImplTest {
     public void testStream_endpointAndReasoningDeltas(String prefix) {
         // 准备参数
         scriptedResponses = List.of(reasoningStream());
-        ChatModel model = modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "test-key", baseUrl + prefix, null);
+        ChatModel model = modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "test-key", baseUrl + prefix);
 
         // 调用
         List<ChatResponse> chunks = model.stream(new Prompt(new UserMessage("当前消息"),
@@ -607,7 +619,7 @@ public class AiModelFactoryImplTest {
                 .append("data: [DONE]\n\n");
         scriptedResponses = List.of(sse("round-1", "{\"role\":\"assistant\",\"reasoning_content\":\"想\"}")
                 + toolCallSse("round-1", "probe_tool", "\"probe\""), round2.toString());
-        ChatModel model = modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "test-key", baseUrl, null);
+        ChatModel model = modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "test-key", baseUrl);
 
         // 调用
         List<ChatResponse> chunks = ChatClient.create(model)
@@ -625,88 +637,182 @@ public class AiModelFactoryImplTest {
         assertTrue(requests.get(1).json().get("messages").toString().contains("tool:probe"));
     }
 
+    // ========== DeepSeek 族的思考参数 ==========
+    // 思考参数随每次请求的 DeepSeekChatOptions.extraBody 发送，客户端实例不绑定思考参数：
+    // 月之暗面复用 DeepSeek 客户端，且支持自定义地址，用于经工厂拿到真实客户端
+
+    @Test
+    public void testDeepSeekReasoning_sameClientLevelsIsolated() {
+        // 准备参数：同一个客户端，依次使用开启（含覆盖 temperature）、关闭、未配置三种思考参数
+        ChatModel model = modelFactory.getOrCreateChatModel(AiPlatformEnum.MOONSHOT, "reasoning-key", baseUrl);
+        assertSame(model, modelFactory.getOrCreateChatModel(AiPlatformEnum.MOONSHOT, "reasoning-key", baseUrl));
+        Map<String, Object> enabled = Map.of("thinking", Map.of("type", "enabled"), "temperature", 1.0);
+        Map<String, Object> disabled = Map.of("thinking", Map.of("type", "disabled"));
+
+        // 调用：同步、流式交替
+        assertEquals("ok", model.call(new Prompt(new UserMessage("一"), moonshotOptions(null, enabled)))
+                .getResult().getOutput().getText());
+        assertEquals("ok", content(model.stream(new Prompt(new UserMessage("二"), moonshotOptions(null, disabled)))
+                .collectList().block(Duration.ofSeconds(30))));
+        model.call(new Prompt(new UserMessage("三"), moonshotOptions(null, null)));
+        model.stream(new Prompt(new UserMessage("四"), moonshotOptions(null, enabled)))
+                .collectList().block(Duration.ofSeconds(30));
+        // 断言：每个请求只带自己的思考参数，不残留上一次的；连接配置不变
+        assertEquals(4, requests.size());
+        for (Request request : requests) {
+            assertEquals(MoonshotChatModel.COMPLETE_PATH, request.path());
+            assertEquals("Bearer reasoning-key", request.authorization());
+            assertEquals("kimi-test", request.json().get("model").asText());
+            assertEquals(1024, request.json().get("max_tokens").asInt());
+        }
+        assertReasoningRequest(requests.get(0), "一", false, "enabled", 1.0);
+        assertReasoningRequest(requests.get(1), "二", true, "disabled", 0.7);
+        assertReasoningRequest(requests.get(2), "三", false, null, 0.7);
+        assertReasoningRequest(requests.get(3), "四", true, "enabled", 1.0);
+    }
+
+    @Test
+    public void testDeepSeekReasoning_concurrentLevelsIsolated() {
+        // 准备参数：同一个客户端并发发出不同档位的请求，消息内容标记该请求的档位
+        ChatModel model = modelFactory.getOrCreateChatModel(AiPlatformEnum.MOONSHOT, "concurrent-key", baseUrl);
+        List<CompletableFuture<ChatResponse>> futures = new ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            String type = i % 2 == 0 ? "enabled" : "disabled";
+            Prompt prompt = new Prompt(new UserMessage(type),
+                    moonshotOptions(null, Map.of("thinking", Map.of("type", type))));
+            futures.add(CompletableFuture.supplyAsync(() -> model.call(prompt)));
+        }
+
+        // 调用
+        futures.forEach(CompletableFuture::join);
+        // 断言：每个请求的思考参数与自己的消息一致
+        assertEquals(8, requests.size());
+        for (Request request : requests) {
+            assertEquals(request.json().at("/messages/0/content").asText(), request.json().at("/thinking/type").asText());
+        }
+    }
+
+    @Test
+    public void testDeepSeekReasoning_toolContinuation() {
+        // 准备参数：同步、流式各一轮工具调用
+        AtomicInteger toolCalls = new AtomicInteger();
+        ToolCallback tool = FunctionToolCallback.builder("probe_tool", (String value) -> {
+            toolCalls.incrementAndGet();
+            return "tool:" + value;
+        }).inputType(String.class).description("探针工具").build();
+        ChatOptions options = moonshotOptions(List.of(tool), Map.of("thinking", Map.of("type", "enabled")));
+        scriptedResponses = List.of(CHAT_TOOL_CALL_RESPONSE, CHAT_RESPONSE,
+                toolCallSse("round-1", "probe_tool", "\"probe\""), CHAT_STREAM_RESPONSE);
+        ChatModel model = modelFactory.getOrCreateChatModel(AiPlatformEnum.MOONSHOT, "tool-key", baseUrl);
+
+        // 调用：与业务一致，经 ChatClient 执行工具续调用
+        ChatResponse response = ChatClient.create(model).prompt(new Prompt(new UserMessage("同步"), options))
+                .call().chatResponse();
+        List<ChatResponse> chunks = ChatClient.create(model).prompt(new Prompt(new UserMessage("流式"), options))
+                .stream().chatResponse().collectList().block(Duration.ofSeconds(30));
+        // 断言：工具各执行一次；续调用与首次请求带同样的思考参数，工具定义不受影响
+        assertEquals("ok", response.getResult().getOutput().getText());
+        assertEquals("ok", content(chunks));
+        assertEquals(2, toolCalls.get());
+        assertEquals(4, requests.size());
+        for (int i = 0; i < requests.size(); i++) {
+            JsonNode body = requests.get(i).json();
+            assertEquals("enabled", body.at("/thinking/type").asText(), "请求 " + i);
+            assertEquals("probe_tool", body.at("/tools/0/function/name").asText(), "请求 " + i);
+            assertEquals(i >= 2, body.get("stream").asBoolean(), "请求 " + i);
+        }
+        assertTrue(requests.get(1).json().get("messages").toString().contains("tool:probe"));
+        assertTrue(requests.get(3).json().get("messages").toString().contains("tool:probe"));
+    }
+
+    @Test
+    public void testDeepSeekReasoning_imageUrl() {
+        // 准备参数：同一请求同时带图片 URL 和思考参数
+        ChatModel model = modelFactory.getOrCreateChatModel(AiPlatformEnum.MOONSHOT, "image-key", baseUrl);
+        UserMessage message = UserMessage.builder().text("描述图片")
+                .media(new Media(MimeTypeUtils.IMAGE_PNG, URI.create("https://files.example.invalid/cat.png"))).build();
+        ChatOptions options = moonshotOptions(null, Map.of("thinking", Map.of("type", "enabled")));
+
+        // 调用：同步、流式
+        model.call(new Prompt(message, options));
+        model.stream(new Prompt(message, options)).collectList().block(Duration.ofSeconds(30));
+        // 断言：图片 URL 原样发送，思考参数合并到同一请求体
+        assertEquals(2, requests.size());
+        for (Request request : requests) {
+            JsonNode body = request.json();
+            assertEquals("enabled", body.at("/thinking/type").asText());
+            assertEquals("描述图片", body.at("/messages/0/content/0/text").asText());
+            assertEquals("image_url", body.at("/messages/0/content/1/type").asText());
+            assertEquals("https://files.example.invalid/cat.png", body.at("/messages/0/content/1/image_url/url").asText());
+        }
+    }
+
+    private static ChatOptions moonshotOptions(List<ToolCallback> toolCallbacks, Map<String, Object> reasoningOptions) {
+        return AiChatUtils.buildChatOptions(AiPlatformEnum.MOONSHOT, "kimi-test", 0.7, 1024,
+                toolCallbacks, null, false, reasoningOptions);
+    }
+
+    private static void assertReasoningRequest(Request request, String content, boolean stream,
+                                               String thinkingType, double temperature) {
+        JsonNode body = request.json();
+        assertEquals(content, body.at("/messages/0/content").asText());
+        assertEquals(stream, body.get("stream").asBoolean(), content);
+        if (thinkingType == null) {
+            assertFalse(body.has("thinking"), content);
+        } else {
+            assertEquals(thinkingType, body.at("/thinking/type").asText(), content);
+        }
+        assertEquals(temperature, body.get("temperature").asDouble(), content);
+    }
+
     // ========== 缓存 ==========
 
     @Test
     public void testChatModelCache() {
         // 无 Header：与原有缓存一致
-        ChatModel plain = modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "cache-key", baseUrl, null);
+        ChatModel plain = modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "cache-key", baseUrl);
         assertSame(plain, modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "cache-key", baseUrl,
-                null, 1L, null));
+                null, 1L));
         // 只有 {session} Header、但没有会话编号：没有实际发出的 Header，等同于无 Header
         assertSame(plain, modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "cache-key", baseUrl,
-                Map.of("X-Session", "{session}"), null, null));
+                Map.of("X-Session", "{session}"), null));
 
         // 使用 {session}：同一会话复用，不同会话隔离
         ChatModel session1 = modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "cache-key", baseUrl,
-                headers(), 1L, null);
+                headers(), 1L);
         assertNotSame(plain, session1);
         assertSame(session1, modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "cache-key", baseUrl,
-                headers(), 1L, null));
+                headers(), 1L));
         assertNotSame(session1, modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "cache-key", baseUrl,
-                headers(), 2L, null));
+                headers(), 2L));
 
         // 不使用 {session}：跨会话复用
         Map<String, String> staticHeaders = Map.of("X-Provider", "provider");
         ChatModel shared = modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "cache-key", baseUrl,
-                staticHeaders, 1L, null);
+                staticHeaders, 1L);
         assertNotSame(plain, shared);
         assertSame(shared, modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "cache-key", baseUrl,
-                staticHeaders, 2L, null));
+                staticHeaders, 2L));
         // Header 名称大小写、顺序不同视为同一配置；值变化、密钥变化都是新实例
         assertSame(shared, modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "cache-key", baseUrl,
-                Map.of("x-provider", "provider"), 3L, null));
+                Map.of("x-provider", "provider"), 3L));
         assertNotSame(shared, modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "cache-key", baseUrl,
-                Map.of("X-Provider", "changed"), 1L, null));
+                Map.of("X-Provider", "changed"), 1L));
         assertNotSame(shared, modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "cache-key-2", baseUrl,
-                staticHeaders, 1L, null));
+                staticHeaders, 1L));
     }
 
     @Test
     public void testChatModelCache_headerChangeSendsNewHeader() {
         // 准备参数
         modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "test-key", baseUrl,
-                Map.of("X-Provider", "provider"), 1L, null).call(new Prompt(new UserMessage("你好")));
+                Map.of("X-Provider", "provider"), 1L).call(new Prompt(new UserMessage("你好")));
 
         // 调用：Header 变化后重新获取
         modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "test-key", baseUrl,
-                Map.of("X-Provider", "changed"), 1L, null).call(new Prompt(new UserMessage("你好")));
+                Map.of("X-Provider", "changed"), 1L).call(new Prompt(new UserMessage("你好")));
         // 断言：新配置立即生效
         assertEquals(List.of("provider", "changed"), requests.stream().map(Request::provider).toList());
-    }
-
-    @Test
-    public void testChatModelCache_reasoningAndHeaders() {
-        // 准备参数
-        Map<String, Object> enabled = Map.of("thinking", Map.of("type", "enabled"));
-        Map<String, Object> disabled = Map.of("thinking", Map.of("type", "disabled"));
-        Map<String, String> staticHeaders = Map.of("X-Provider", "provider");
-
-        // 无 Header：HTTP 路由（DeepSeek）的思考参数绑定在客户端实例上，参数相同复用、不同隔离
-        ChatModel plain = modelFactory.getOrCreateChatModel(AiPlatformEnum.DEEPSEEK, "reasoning-key", baseUrl, null);
-        ChatModel enabledModel = modelFactory.getOrCreateChatModel(AiPlatformEnum.DEEPSEEK, "reasoning-key", baseUrl, enabled);
-        assertNotSame(plain, enabledModel);
-        assertSame(enabledModel, modelFactory.getOrCreateChatModel(AiPlatformEnum.DEEPSEEK, "reasoning-key", baseUrl,
-                new LinkedHashMap<>(enabled)));
-        assertNotSame(enabledModel, modelFactory.getOrCreateChatModel(AiPlatformEnum.DEEPSEEK, "reasoning-key", baseUrl, disabled));
-
-        // 有 Header：Header 指纹与思考参数同时参与缓存键，不与无 Header 的实例串用
-        ChatModel headerEnabled = modelFactory.getOrCreateChatModel(AiPlatformEnum.DEEPSEEK, "reasoning-key", baseUrl,
-                staticHeaders, null, enabled);
-        assertNotSame(enabledModel, headerEnabled);
-        assertSame(headerEnabled, modelFactory.getOrCreateChatModel(AiPlatformEnum.DEEPSEEK, "reasoning-key", baseUrl,
-                staticHeaders, 1L, enabled));
-        assertNotSame(headerEnabled, modelFactory.getOrCreateChatModel(AiPlatformEnum.DEEPSEEK, "reasoning-key", baseUrl,
-                staticHeaders, null, disabled));
-        ChatModel headerPlain = modelFactory.getOrCreateChatModel(AiPlatformEnum.DEEPSEEK, "reasoning-key", baseUrl,
-                staticHeaders, null, null);
-        assertNotSame(headerEnabled, headerPlain);
-        assertNotSame(plain, headerPlain);
-
-        // 非 HTTP 路由（OpenAI）：思考参数在 ChatOptions 中，不影响客户端实例
-        ChatModel openAi = modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "reasoning-key", baseUrl, null);
-        assertSame(openAi, modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "reasoning-key", baseUrl, enabled));
-        assertTrue(requests.isEmpty());
     }
 
     @Test
@@ -763,12 +869,12 @@ public class AiModelFactoryImplTest {
     public void testChatModelCache_baseUrlAndHeaderChange() {
         // 准备参数
         Map<String, String> headers = Map.of("X-Provider", "provider");
-        ChatModel chat = modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "test-key", baseUrl, headers, 42L, null);
-        assertSame(chat, modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "test-key", baseUrl, headers, 42L, null));
+        ChatModel chat = modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "test-key", baseUrl, headers, 42L);
+        assertSame(chat, modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "test-key", baseUrl, headers, 42L));
 
         // 调用：接口地址变化
         ChatModel changedUrl = modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "test-key",
-                baseUrl + "/proxy/v1", headers, 42L, null);
+                baseUrl + "/proxy/v1", headers, 42L);
         changedUrl.stream(new Prompt(new UserMessage("当前消息"))).collectList().block(Duration.ofSeconds(30));
         // 断言
         assertNotSame(chat, changedUrl);
@@ -776,7 +882,7 @@ public class AiModelFactoryImplTest {
 
         // 调用：请求 Header 变化
         ChatModel changedHeader = modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "test-key",
-                baseUrl + "/proxy/v1", Map.of("X-Provider", "changed"), 42L, null);
+                baseUrl + "/proxy/v1", Map.of("X-Provider", "changed"), 42L);
         changedHeader.stream(new Prompt(new UserMessage("当前消息"))).collectList().block(Duration.ofSeconds(30));
         // 断言
         assertNotSame(changedUrl, changedHeader);
@@ -814,7 +920,7 @@ public class AiModelFactoryImplTest {
     public void testUnsupportedPlatform() {
         // 对话：智谱走 Spring AI 自动配置的客户端，暂不支持自定义 Header，直接拒绝，不静默丢弃
         assertServiceException(() -> modelFactory.getOrCreateChatModel(AiPlatformEnum.ZHIPU, "sk", baseUrl,
-                Map.of("X-Provider", "provider"), 1L, null), MODEL_PROVIDER_HEADERS_NOT_SUPPORTED,
+                Map.of("X-Provider", "provider"), 1L), MODEL_PROVIDER_HEADERS_NOT_SUPPORTED,
                 AiPlatformEnum.ZHIPU.getName());
         // 向量：通义
         assertServiceException(() -> modelFactory.getOrCreateEmbeddingModel(AiPlatformEnum.ALIBABA, "sk", baseUrl,

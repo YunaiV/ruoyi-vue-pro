@@ -1,7 +1,6 @@
 package cn.iocoder.yudao.module.ai1.framework.ai.core.model.xinghuo;
 
 import cn.hutool.core.util.StrUtil;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.reasoning.AiRequestBodyPatcher;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
@@ -50,21 +49,15 @@ public class XingHuoChatModel implements ChatModel {
     private final DeepSeekChatOptions options;
 
     /**
-     * 思考补丁改写器，可为 null；X2、X2 Flash 两个内部客户端都装上
-     */
-    private final AiRequestBodyPatcher patcher;
-
-    /**
      * 兼容 OpenAI 接口，进行复用
      */
     private final ChatModel chatModelX2;
 
     private final ChatModel chatModelX2Flash;
 
-    private XingHuoChatModel(String apiKey, DeepSeekChatOptions options, AiRequestBodyPatcher patcher) {
+    private XingHuoChatModel(String apiKey, DeepSeekChatOptions options) {
         this.apiKey = apiKey;
         this.options = options;
-        this.patcher = patcher;
         this.chatModelX2 = buildChatModel(BASE_URL_X2);
         this.chatModelX2Flash = buildChatModel(BASE_URL_X2_FLASH);
     }
@@ -106,9 +99,9 @@ public class XingHuoChatModel implements ChatModel {
 
     private ChatModel buildChatModel(String baseUrl) {
         return DeepSeekChatModel.builder()
-                .deepSeekApi(AiRequestBodyPatcher.configure(DeepSeekApi.builder()
+                .deepSeekApi(DeepSeekApi.builder()
                         .baseUrl(baseUrl)
-                        .apiKey(apiKey), patcher)
+                        .apiKey(apiKey)
                         .build())
                 .options(options.mutate().model(API_MODEL).build())
                 .build();
@@ -135,15 +128,8 @@ public class XingHuoChatModel implements ChatModel {
 
         private DeepSeekChatOptions options;
 
-        private AiRequestBodyPatcher patcher;
-
         public Builder apiKey(String apiKey) {
             this.apiKey = apiKey;
-            return this;
-        }
-
-        public Builder patcher(AiRequestBodyPatcher patcher) {
-            this.patcher = patcher;
             return this;
         }
 
@@ -157,7 +143,7 @@ public class XingHuoChatModel implements ChatModel {
             if (StrUtil.isEmpty(options.getModel())) {
                 options = options.mutate().model(MODEL_DEFAULT).build();
             }
-            return new XingHuoChatModel(apiKey, options, patcher);
+            return new XingHuoChatModel(apiKey, options);
         }
 
     }
