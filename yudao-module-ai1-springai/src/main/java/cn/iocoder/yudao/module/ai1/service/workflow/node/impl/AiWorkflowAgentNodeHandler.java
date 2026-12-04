@@ -27,10 +27,13 @@ import cn.iocoder.yudao.module.ai1.tool.AiToolProvider;
 import cn.iocoder.yudao.module.ai1.tool.knowledge.AiKnowledgeSearchToolProvider;
 import cn.iocoder.yudao.module.ai1.tool.mcp.AiMcpToolProvider;
 import cn.iocoder.yudao.module.ai1.tool.skill.AiSkillToolProvider;
+import cn.iocoder.yudao.module.ai1.tool.websearch.AiWebSearchToolProvider;
 import cn.iocoder.yudao.module.ai1.util.AiChatUtils;
 import com.alibaba.fastjson2.JSONObject;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.client.advisor.ToolCallingAdvisor;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.model.ChatModel;
@@ -70,12 +73,17 @@ import static cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraph
  * 不创建会话、不写会话消息，也不使用会话缓冲、上下文压缩、长期记忆。
  * 1. 每次执行都按发起用户复核 {@link AiAgentService#validateAgentUsable}：停用、不公开且非本人、无 Agent 管理权限时失败；
  *    租户由节点线程恢复的租户上下文隔离
- * 2. 工具：只装配知识库检索、MCP、技能读取（read_skill）三个提供方，它们在装配和调用时都按发起用户复核资源可用性；
- *    每次执行的工具调用总次数受 yudao.ai1.session.tool.max-calls-per-reply 限制。
+ * 2. 工具：只装配知识库检索、MCP、技能读取（read_skill）、联网搜索（web_search、web_fetch）四个提供方，
+ *    它们在装配和调用时都按发起用户复核资源可用性；每次执行的工具调用总次数受 yudao.ai1.session.tool.max-calls-per-reply 限制。
  *    与会话运行时一致，单个提供方装配失败（例如说 MCP 服务连不上）时跳过该提供方、不重试，Agent 仍以其余工具回答，
  *    跳过的提供方记录在输入快照的 skippedToolProviders 中，便于运行回放排查
- * 3. 暂不支持：需要用户互动的 ask_question、依赖会话的 todo_write、会创建子会话或后台续接的子 Agent、沙箱、联网搜索、长期记忆
- * 4. 不重试：工具可能有副作用
+ * 3. 联网搜索：没有输入框的联网按钮，按 Agent 的联网开关提供；全局未配置联网搜索客户端时不提供，客户端不支持读取网页时只提供 web_search。
+ *    与「联网搜索」节点共用同一个全局客户端，各自独立。没有会话消息，网页来源不登记为结构化引用，
+ *    来源以 Markdown 链接留在工具结果与回复正文中，输出结构不变
+ * 4. 工具循环：经 ChatClient 同步调用，由 ToolCallingAdvisor 执行工具、把结果交回模型，直到模型给出回答；
+ *    请求日志的采集 Advisor 位于循环之内，按每一轮模型调用累计用量
+ * 5. 暂不支持：需要用户互动的 ask_question、依赖会话的 todo_write、会创建子会话或后台续接的子 Agent、沙箱、长期记忆
+ * 6. 不重试：工具可能有副作用
  *
  * @author 芋道源码
  */
@@ -87,6 +95,10 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
      * 默认超时秒数：未配置 timeoutSeconds 时使用
      */
     private static final int DEFAULT_TIMEOUT_SECONDS = 120;
+    /**
+     * 工具循环：执行模型请求的工具并把结果交回模型；无状态，各次执行共用
+     */
+    private static final ToolCallingAdvisor TOOL_CALLING_ADVISOR = ToolCallingAdvisor.builder().build();
 
     /**
      * 输入快照：本次装配的工具名
@@ -113,6 +125,8 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
     private AiMcpToolProvider mcpToolProvider;
     @Resource
     private AiSkillToolProvider skillToolProvider;
+    @Resource
+    private AiWebSearchToolProvider webSearchToolProvider;
 
     @Override
     public AiWorkflowNodeTypeEnum getType() {
@@ -150,12 +164,13 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
                 : StrUtil.replace(aiProperties.getSession().getDefaultSystemPrompt(),
                 YudaoAiProperties.Session.AGENT_NAME_PLACEHOLDER, agent.getName()));
 
-        // 3. 工具：没有会话，只装配会按发起用户复核的提供方；单个提供方失败时跳过
+        // 3. 工具：没有会话，只装配会按发起用户复核的提供方；单个提供方失败时跳过。联网搜索按 Agent 的联网开关提供
         AiToolContext toolContext = AiToolContext.builder().tenantId(context.getTenantId())
-                .userId(userId).agent(agent).build();
+                .userId(userId).agent(agent).webSearch(Boolean.TRUE.equals(agent.getWebSearchEnabled())).build();
         List<ToolCallback> toolCallbacks = new ArrayList<>();
         List<String> skippedToolProviders = new ArrayList<>();
-        for (AiToolProvider toolProvider : Arrays.asList(knowledgeSearchToolProvider, mcpToolProvider, skillToolProvider)) {
+        // TODO @AI：Arrays.asList(knowledgeSearchToolProvider, mcpToolProvider, skillToolProvider, webSearchToolProvider) 放过来，更简洁一点噢；
+        for (AiToolProvider toolProvider : Arrays.asList(knowledgeSearchToolProvider, mcpToolProvider, skillToolProvider, webSearchToolProvider)) {
             try {
                 List<ToolCallback> providerCallbacks = toolProvider.getToolCallbacks(toolContext);
                 if (CollUtil.isEmpty(providerCallbacks)) {
@@ -192,14 +207,16 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
                 limitedCallbacks, CollUtil.isNotEmpty(limitedCallbacks) ? toolContextMap : null);
         Prompt prompt = new Prompt(Arrays.asList(new SystemMessage(systemPrompt.toString()), new UserMessage(userPrompt)), options);
 
-        // 5. 调用模型（含工具调用），并记录请求日志
+        // 5. 调用模型，并记录请求日志：ChatModel 本身不执行工具，经 ChatClient 同步调用，由 ToolCallingAdvisor 执行工具循环
         ChatModel chatModel = modelService.getChatModel(model.getId());
         AiRequestLogCreateReqDTO requestLog = requestLogService.buildCreateReqDTO(IdUtil.fastUUID(), userId,
                 AiRequestLogBizTypeEnum.WORKFLOW, context.getRunId(), model);
         AiRequestLogAdvisor requestLogAdvisor = new AiRequestLogAdvisor(requestLogService, requestLog);
         ChatResponse response;
         try {
-            response = requestLogAdvisor.call(chatModel, prompt);
+            response = ChatClient.create(chatModel).prompt(prompt)
+                    .advisors(requestLogAdvisor, TOOL_CALLING_ADVISOR)
+                    .call().chatResponse();
         } catch (RuntimeException ex) {
             createRequestLog(requestLogAdvisor, requestLog, AiRequestLogStatusEnum.FAIL, ex);
             throw ex;

@@ -95,6 +95,16 @@ public class AiChatUtils {
      */
     private static final Set<String> AZURE_TEMPERATURE_REASONING_MODELS = SetUtils.asSet("gpt-6-astra");
 
+    /**
+     * Azure OpenAI 的部署名是否为已知推理模型 ID（可带日期快照后缀）；自定义部署名无法判断真实型号，返回 false
+     *
+     * @param deploymentName 部署名
+     * @return 是否为已知推理模型
+     */
+    public static boolean isAzureReasoningModel(String deploymentName) {
+        return AZURE_REASONING_MODELS.contains(OpenAiDelegateChatModel.getBaseModel(deploymentName));
+    }
+
     public static ChatOptions buildChatOptions(AiPlatformEnum platform, String model, Double temperature, Integer maxTokens) {
         return buildChatOptions(platform, model, temperature, maxTokens, null, null);
     }

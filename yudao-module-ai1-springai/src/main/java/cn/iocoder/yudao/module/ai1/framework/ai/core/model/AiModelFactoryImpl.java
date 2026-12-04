@@ -134,6 +134,8 @@ import org.springframework.web.reactive.function.client.WebClient;
 import redis.clients.jedis.JedisPooled;
 
 import java.io.File;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.time.Duration;
 import java.util.Collections;
 import java.util.EnumSet;
@@ -913,20 +915,69 @@ public class AiModelFactoryImpl implements AiModelFactory {
     /**
      * 可参考 {@link OpenAiChatAutoConfiguration} 的 openAiChatModel 方法
      *
-     * 微软 Azure OpenAI 基于 OpenAI 官方 SDK 的 Azure 模式，url 为 Azure 的 endpoint
+     * 微软 Azure OpenAI 基于 OpenAI 官方 SDK 的 Azure 模式，url 为 Azure 的 endpoint：
+     * 1. v1 接口地址（路径以 /openai/v1 结尾，可带末尾斜杠，见 {@link #isAzureOpenAiV1Endpoint(String)}）：走 Responses API，
+     *    见 {@link #buildAzureOpenAiResponsesChatModel}
+     * 2. 根地址等其它地址：保持 Chat Completions（/openai/deployments/{部署名}/chat/completions?api-version=...）
      */
-    private static OpenAiDelegateChatModel buildAzureOpenAiChatModel(String apiKey, String url) {
+    private static ChatModel buildAzureOpenAiChatModel(String apiKey, String url) {
         return buildAzureOpenAiChatModel(apiKey, url, Collections.emptyMap());
     }
 
-    private static OpenAiDelegateChatModel buildAzureOpenAiChatModel(String apiKey, String url,
-                                                                     Map<String, String> headers) {
+    private static ChatModel buildAzureOpenAiChatModel(String apiKey, String url, Map<String, String> headers) {
+        if (isAzureOpenAiV1Endpoint(url)) {
+            return buildAzureOpenAiResponsesChatModel(apiKey, url, headers);
+        }
         OpenAiChatOptions options = OpenAiChatOptions.builder()
                 .baseUrl(url).apiKey(apiKey).azure(true).customHeaders(headers).build();
         return new OpenAiDelegateChatModel(OpenAiChatModel.builder()
                 .options(options)
                 .toolCallingManager(getToolCallingManager())
                 .build());
+    }
+
+    /**
+     * 创建 Azure OpenAI v1 接口地址的对话模型：Responses API，复用 {@link OpenAiResponsesDelegateChatModel}（Azure 模式）
+     *
+     * 请求发到 {endpoint}/openai/v1/responses，不带 api-version；密钥放在 api-key Header；请求体的 model 为部署名（即模型配置的型号），
+     * 不额外推断部署名；供应商的请求 Header 原样带上
+     *
+     * @see <a href="https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/responses">Azure OpenAI Responses API</a>
+     * @param apiKey  Azure 的 API 密钥
+     * @param url     v1 接口地址，例如 https://{资源名}.openai.azure.com/openai/v1
+     * @param headers 供应商的请求 Header，可为空
+     * @return 对话模型
+     */
+    static OpenAiResponsesDelegateChatModel buildAzureOpenAiResponsesChatModel(String apiKey, String url,
+                                                                              Map<String, String> headers) {
+        OpenAiResponsesChatOptions options = OpenAiResponsesChatOptions.builder()
+                .baseUrl(StrUtil.removeSuffix(StrUtil.trim(url), "/")).apiKey(apiKey).microsoftFoundry(true)
+                .customHeaders(headers != null ? headers : Collections.emptyMap()).build();
+        return new OpenAiResponsesDelegateChatModel(OpenAiResponsesChatModel.builder()
+                .options(options)
+                .toolCallingManager(getToolCallingManager())
+                .build(), null, true);
+    }
+
+    /**
+     * 判断 Azure OpenAI 的地址是否为 v1 接口地址：路径以 /openai/v1 结尾（可带末尾斜杠，可经网关前缀），不带查询参数，
+     * 与 OpenAI 官方 SDK 选择 Azure v1 路径（不带 api-version）的规则一致；
+     * 根地址、旧版部署路径、带 api-version 的地址等都不是，保持 Chat Completions
+     *
+     * @param url Azure 的 endpoint
+     * @return 是否为 v1 接口地址
+     */
+    static boolean isAzureOpenAiV1Endpoint(String url) {
+        if (StrUtil.isBlank(url)) {
+            return false;
+        }
+        try {
+            URI uri = new URI(url.trim());
+            return StrUtil.isNotBlank(uri.getHost()) && uri.getRawQuery() == null && uri.getRawFragment() == null
+                    && StrUtil.removeSuffix(uri.getPath(), "/").endsWith("/openai/v1");
+        } catch (URISyntaxException ex) {
+            return false;
+        }
     }
 
     /**

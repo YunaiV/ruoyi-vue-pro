@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.module.ai1.util.AiChatUtils;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.ChatOptions;
@@ -18,14 +19,17 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * OpenAI 官方端点的 {@link ChatModel} 实现类：复用 {@link OpenAiResponsesChatModel}，走 Responses API
+ * OpenAI Responses API 的 {@link ChatModel} 实现类：复用 {@link OpenAiResponsesChatModel}
  *
- * 只用于 OpenAI 平台的官方端点（默认地址、api.openai.com 及其数据驻留子域名，见 {@link OpenAiDelegateChatModel#isOfficialEndpoint(String)}），
- * 由 AiModelFactoryImpl 按端点选择；厂商中转、Azure、Gemini、Grok 等仍走 {@link OpenAiDelegateChatModel} 的 Chat Completions
+ * 由 AiModelFactoryImpl 按端点选择，只用于：
+ * 1. OpenAI 平台的官方端点（默认地址、api.openai.com 及其数据驻留子域名，见 {@link OpenAiDelegateChatModel#isOfficialEndpoint(String)}）
+ * 2. Azure OpenAI 平台配置为 v1 接口地址（以 /openai/v1 结尾）时，见 {@link #azure}
+ * 厂商中转、Azure 根地址、Gemini、Grok 等仍走 {@link OpenAiDelegateChatModel} 的 Chat Completions
  *
  * 业务按平台统一构建 {@link OpenAiChatOptions}（见 AiChatUtils#buildChatOptions），这里在发送前转换为 {@link OpenAiResponsesChatOptions}，
  * 选项随 ChatModel 的路由切换，调用方不需要判断端点：
- * 1. 型号、temperature（官方不接受 temperature 的型号与推理强度去掉，同 {@link OpenAiDelegateChatModel}）、top_p、
+ * 1. 型号、temperature（OpenAI 官方：不接受 temperature 的型号与推理强度去掉，同 {@link OpenAiDelegateChatModel}；
+ *    Azure：已由 AiChatUtils#buildChatOptions 按 Azure 语义决定，原样发送）、top_p、
  *    最大输出 Token（max_completion_tokens 优先，其次 max_tokens，发送为 max_output_tokens）
  * 2. 推理强度原样发送；会推理时请求可展示的推理摘要（reasoning.summary=auto），见 {@link #isReasoningSummaryEnabled(String, String)}
  * 3. 工具、工具上下文、并行工具调用、结构化输出、verbosity、服务层级、缓存键、元数据、extraBody 原样带上；
@@ -67,14 +71,25 @@ public class OpenAiResponsesDelegateChatModel implements ChatModel {
      * 每次请求先以它为底合并本次选项，再转换为 Responses 选项；为空时不合并
      */
     private final OpenAiChatOptions defaultOptions;
+    /**
+     * 是否为 Azure OpenAI：型号为部署名（可为任意别名），温度与最大输出已由 AiChatUtils#buildChatOptions 按 Azure 语义决定，
+     * 这里不再按 OpenAI 官方型号去掉 temperature；推理摘要按 Azure 推理模型判断，见 {@link #isReasoningSummaryEnabled(String, String, boolean)}
+     */
+    private final boolean azure;
 
     public OpenAiResponsesDelegateChatModel(OpenAiResponsesChatModel responsesChatModel) {
         this(responsesChatModel, null);
     }
 
     public OpenAiResponsesDelegateChatModel(OpenAiResponsesChatModel responsesChatModel, OpenAiChatOptions defaultOptions) {
+        this(responsesChatModel, defaultOptions, false);
+    }
+
+    public OpenAiResponsesDelegateChatModel(OpenAiResponsesChatModel responsesChatModel, OpenAiChatOptions defaultOptions,
+                                            boolean azure) {
         this.responsesChatModel = responsesChatModel;
         this.defaultOptions = defaultOptions;
+        this.azure = azure;
     }
 
     @Override
@@ -128,12 +143,12 @@ public class OpenAiResponsesDelegateChatModel implements ChatModel {
     OpenAiResponsesChatOptions buildResponsesOptions(OpenAiChatOptions options) {
         OpenAiResponsesChatOptions defaults = responsesChatModel.getOptions();
         OpenAiResponsesChatOptions.Builder builder = defaults.mutate();
-        // 1.1 型号、采样参数：官方型号及推理强度不接受 temperature 时不发送
+        // 1.1 型号、采样参数：官方型号及推理强度不接受 temperature 时不发送；Azure 已按 Azure 语义决定，原样发送
         String model = StrUtil.blankToDefault(options.getModel(), defaults.getModel());
         String reasoningEffort = options.getReasoningEffort();
         builder.model(model);
         if (options.getTemperature() != null
-                && !OpenAiDelegateChatModel.isTemperatureUnsupported(model, reasoningEffort)) {
+                && (azure || !OpenAiDelegateChatModel.isTemperatureUnsupported(model, reasoningEffort))) {
             builder.temperature(options.getTemperature());
         }
         if (options.getTopP() != null) {
@@ -148,7 +163,7 @@ public class OpenAiResponsesDelegateChatModel implements ChatModel {
         if (reasoningEffort != null) {
             builder.reasoningEffort(reasoningEffort);
         }
-        if (isReasoningSummaryEnabled(model, reasoningEffort)) {
+        if (isReasoningSummaryEnabled(model, reasoningEffort, azure)) {
             builder.reasoningSummary(REASONING_SUMMARY_AUTO);
         }
         // 3.1 工具：定义、上下文、并行调用；tool_choice 只认字符串（auto、none、required 或 JSON）
@@ -208,10 +223,25 @@ public class OpenAiResponsesDelegateChatModel implements ChatModel {
      * @return 是否请求摘要
      */
     public static boolean isReasoningSummaryEnabled(String model, String reasoningEffort) {
+        return isReasoningSummaryEnabled(model, reasoningEffort, false);
+    }
+
+    /**
+     * 是否请求可展示的推理摘要（reasoning.summary=auto），区分 OpenAI 官方与 Azure
+     *
+     * 未指定推理强度时：OpenAI 官方按 {@link OpenAiDelegateChatModel#isDefaultReasoningModel(String)}；
+     * Azure 按部署名是否为已知推理模型 ID（{@link AiChatUtils#isAzureReasoningModel(String)}），自定义别名无法判断真实型号，不请求
+     *
+     * @param model           型号标识；Azure 为部署名
+     * @param reasoningEffort 推理强度，null 表示使用型号默认值
+     * @param azure           是否为 Azure OpenAI
+     * @return 是否请求摘要
+     */
+    public static boolean isReasoningSummaryEnabled(String model, String reasoningEffort, boolean azure) {
         if (reasoningEffort != null) {
             return !StrUtil.equalsIgnoreCase(REASONING_EFFORT_NONE, reasoningEffort);
         }
-        return OpenAiDelegateChatModel.isDefaultReasoningModel(model);
+        return azure ? AiChatUtils.isAzureReasoningModel(model) : OpenAiDelegateChatModel.isDefaultReasoningModel(model);
     }
 
     private static <V> Map<String, V> merge(Map<String, V> base, Map<String, V> override) {
