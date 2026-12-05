@@ -59,6 +59,7 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_PDF_TEM
  * 5. 形状（矩形、直线、椭圆、高亮）、直线、椭圆、多边形：填充、描边、线宽、虚线、箭头，默认值同 yudao-univer
  * 6. 图片：resourceId 对应 resourceBindings 的 dataUri，否则 src（绑定了图片地址时，填数已去掉 resourceId）；data URI 直接解码，地址经 imageLoader 读取；fit 为 contain、cover、fill
  * 7. 表格：表头、数据行（rows）、列宽比例、对齐、数值格式（formatPdfTableCell）、边框、斑马纹、表头表体样式
+ * 8. 表格分页：数据行超出元素高度时，同 paginatePdfTableRows 与表格流转（tableFlowPlan）展开成多页，见 {@link TableFlow}
  *
  * 与 yudao-univer 的差异：
  * 1. 文字用服务端的中文字体（{@link AjPdfFontLoader}，同 Excel、Word 导出 PDF）：中文按字、西文按词换行，粗体、斜体为模拟；
@@ -71,8 +72,8 @@ import static cn.iocoder.yudao.module.report.enums.ErrorCodeConstants.AJ_PDF_TEM
  * 4. 支持元素的 transform.angle（绕元素中心顺时针旋转）、底图页 MediaBox 不从 0 开始；图片按 fit 缩放（yudao-univer 拉伸铺满）
  * 5. 不支持的元素、写法统一报错（AJ_PDF_TEMPLATE_UNSUPPORTED，列出页码、元素），不悄悄不画：二维码、条码、SVG、图章、手写、
  *    勾选框、单选组、下拉、批注、涂黑；文本的富文本片段、多栏；链接（linkUrl、linkPageIndex）；水印、书签、贝茨编号、
- *    隐藏底图原生文字；表格超出元素高度（不分页）、小计、总计
- * 6. 设计辅助不打印：document.margins（页边距参考线）、locked、required、requiredVariables（不校验）、borderRadius（按直角画）
+ *    隐藏底图原生文字；表格的小计、总计；表格分页只支持一页上一个表格的常规写法，其余分页写法报错（见 {@link TableFlow}）
+ * 6. 设计辅助不打印：document.margins（页边距参考线，只参与表格分页的排版）、locked、required、requiredVariables（不校验）、borderRadius（按直角画）
  *
  * @author 芋道源码
  */
@@ -152,6 +153,10 @@ public final class AjPdfWriter {
     private static final Pattern IMAGE_DATA_URI = Pattern.compile("^data:image/([a-zA-Z0-9+.-]+);base64,(.+)$", Pattern.DOTALL);
     private static final Pattern PAGE_TOKEN = Pattern.compile("\\{\\{\\s*page\\s*}}", Pattern.CASE_INSENSITIVE);
     private static final Pattern TOTAL_PAGES_TOKEN = Pattern.compile("\\{\\{\\s*totalPages\\s*}}", Pattern.CASE_INSENSITIVE);
+    /**
+     * 表格分页时每页都画的页码文本，同 yudao-univer tableFlowPlan 的 isPageTokenBanner（区分大小写）
+     */
+    private static final Pattern PAGE_TOKEN_BANNER = Pattern.compile("\\{\\{\\s*(?:page|totalPages)\\s*}}");
     private static final Pattern HEX_COLOR = Pattern.compile("^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$");
     /**
      * 不能放在行首的标点，同 AjWordPdfWriter
@@ -167,6 +172,10 @@ public final class AjPdfWriter {
      * 公开输出（匿名分享）：底图页画成图片，见 {@link #write(JSONObject, Function, String, AjPdfSystemFontFinder, boolean)}
      */
     private final boolean publicOutput;
+    /**
+     * 表格分页的页面：key 为页面编号，没有分页的页面不在里面，见 {@link #validate(JSONObject)}
+     */
+    private final Map<String, TableFlow> tableFlows;
     /**
      * 中文字体：第一次画文字时加载，没有文字时不加载
      */
@@ -185,13 +194,15 @@ public final class AjPdfWriter {
     private final Map<Integer, PDImageXObject> baseImages = new HashMap<>();
 
     private AjPdfWriter(JSONObject snapshot, Function<String, byte[]> imageLoader, PDDocument document,
-                        String fontPath, AjPdfSystemFontFinder fontFinder, boolean publicOutput) {
+                        String fontPath, AjPdfSystemFontFinder fontFinder, boolean publicOutput,
+                        Map<String, TableFlow> tableFlows) {
         this.snapshot = snapshot;
         this.imageLoader = imageLoader;
         this.document = document;
         this.fontPath = fontPath;
         this.fontFinder = fontFinder;
         this.publicOutput = publicOutput;
+        this.tableFlows = tableFlows;
     }
 
     /**
@@ -225,11 +236,11 @@ public final class AjPdfWriter {
      */
     public static byte[] write(JSONObject snapshot, Function<String, byte[]> imageLoader, String fontPath,
                                AjPdfSystemFontFinder fontFinder, boolean publicOutput) throws IOException {
-        // 1. 先整体校验，不支持的写法一次列出，不生成半份文件
-        validate(snapshot);
+        // 1. 先整体校验，不支持的写法一次列出，不生成半份文件；同时算出表格分页
+        Map<String, TableFlow> tableFlows = validate(snapshot);
         // 2. 绘制、保存；底图、字体在保存之后关闭
         try (PDDocument document = new PDDocument()) {
-            AjPdfWriter writer = new AjPdfWriter(snapshot, imageLoader, document, fontPath, fontFinder, publicOutput);
+            AjPdfWriter writer = new AjPdfWriter(snapshot, imageLoader, document, fontPath, fontFinder, publicOutput, tableFlows);
             try {
                 writer.render();
                 ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -261,9 +272,12 @@ public final class AjPdfWriter {
 
     /**
      * 校验快照能导出：结构完整，没有不支持的元素、写法；问题按页、元素列出，最多 {@value #MAX_ISSUES} 条
+     *
+     * @return 表格分页的页面，key 为页面编号；没有分页时为空
      */
-    static void validate(JSONObject snapshot) {
+    static Map<String, TableFlow> validate(JSONObject snapshot) {
         List<String> issues = new ArrayList<>();
+        Map<String, TableFlow> tableFlows = new HashMap<>();
         // 1. 快照类型、页面
         String schema = snapshot.getString("schema");
         if (schema != null && !SCHEMA.equals(schema)) {
@@ -313,10 +327,17 @@ public final class AjPdfWriter {
             if (pageSize != null && !validSize(pageSize)) {
                 issues.add("第 " + (p + 1) + " 页的尺寸不合法");
             }
+            List<JSONObject> visible = new ArrayList<>();
             for (JSONObject element : pageElements(snapshot, pageId)) {
                 if (!element.getBooleanValue("hidden")) {
                     validateElement(element, p + 1, page, doc, issues);
+                    visible.add(element);
                 }
+            }
+            // 3.1 超出元素高度的表格：能分页的算出分页，不能的报错
+            TableFlow flow = planTableFlow(snapshot, doc, page, p + 1, visible, issues);
+            if (flow != null) {
+                tableFlows.put(pageId, flow);
             }
         }
         if (!issues.isEmpty()) {
@@ -324,6 +345,7 @@ public final class AjPdfWriter {
                     + (issues.size() > MAX_ISSUES ? "等 " + issues.size() + " 处" : "");
             throw exception(AJ_PDF_TEMPLATE_UNSUPPORTED, message);
         }
+        return tableFlows;
     }
 
     /**
@@ -393,7 +415,7 @@ public final class AjPdfWriter {
     }
 
     /**
-     * 校验表格：不支持小计、总计行；要有列；数据行不能超过元素高度可容纳的行数（不分页）
+     * 校验表格：不支持小计、总计行；要有列；元素高度要放得下表头和一行数据。超出元素高度的行数由 {@link #planTableFlow} 分页
      */
     private static void validateTable(JSONObject element, JSONObject transform, int pageNumber, JSONObject page,
                                       JSONObject doc, String where, List<String> issues) {
@@ -405,17 +427,23 @@ public final class AjPdfWriter {
             issues.add(where + " 没有列");
             return;
         }
-        // 数据行不能超出元素高度可容纳的行数：同 yudao-univer 的 paginatePdfTableRows 算可容纳的行数，超出时它会分页，这里不分页
-        JSONObject pageSize = page.getJSONObject("pageSize") != null ? page.getJSONObject("pageSize") : doc.getJSONObject("pageSize");
-        float pageHeight = pageSize != null && pageSize.getFloat("height") != null ? pageSize.getFloatValue("height") : DEFAULT_PAGE_HEIGHT;
-        int capacity = tableCapacity(element, transform, pageHeight);
-        JSONArray rows = element.getJSONArray("rows");
-        int rowCount = rows != null ? rows.size() : 0;
-        if (rowCount > 0 && capacity == 0) {
+        int capacity = tableCapacity(element, transform, (float) pageHeight(page, doc));
+        if (rowCount(element) > 0 && capacity == 0) {
             issues.add(where + " 的高度（或到页面底部的空间）放不下表头和一行数据，请加大表格高度或上移表格");
-        } else if (rowCount > capacity) {
-            issues.add(where + " 有 " + rowCount + " 行数据，超过元素高度可容纳的 " + capacity + " 行（暂不支持表格分页，请加大表格高度或减少数据）");
         }
+    }
+
+    /**
+     * 页面高度：page.pageSize，没有时用 document.pageSize，都没有时为 A4（同 yudao-univer 分页用的 estSize）
+     */
+    private static double pageHeight(JSONObject page, JSONObject doc) {
+        JSONObject pageSize = page.getJSONObject("pageSize") != null ? page.getJSONObject("pageSize") : doc.getJSONObject("pageSize");
+        return pageSize != null && pageSize.getDouble("height") != null ? pageSize.getDoubleValue("height") : DEFAULT_PAGE_HEIGHT;
+    }
+
+    private static int rowCount(JSONObject table) {
+        JSONArray rows = table.getJSONArray("rows");
+        return rows != null ? rows.size() : 0;
     }
 
     /**
@@ -428,6 +456,344 @@ public final class AjPdfWriter {
         float height = transform.getFloatValue("height");
         float available = height > 0 ? Math.min(height, pageSpan) : pageSpan;
         return Math.max(0, (int) Math.floor((available - headerHeight) / Math.max(1, rowHeight)));
+    }
+
+    // ========== 表格分页 ==========
+
+    /**
+     * 一页上数据行超出元素高度的表格：只支持常规写法时分页（见 {@link TableFlow}），其余写法报错，不截断、不改未知模板的排版。
+     * 是否超出沿用 {@link #tableCapacity}，没有超出的表格照旧画在一页里
+     *
+     * @param visible 该页未隐藏的元素，按绘制顺序
+     * @return 分页的版面；没有表格超出、分页后仍是一页，或有问题时为 null（问题追加到 issues）
+     */
+    private static TableFlow planTableFlow(JSONObject snapshot, JSONObject doc, JSONObject page, int pageNumber,
+                                           List<JSONObject> visible, List<String> issues) {
+        double pageHeight = pageHeight(page, doc);
+        // 1. 超出元素高度的表格；同页的表格、列表个数，有没有自动撑高的文本；元素缺位置尺寸时校验已报错，不再分页
+        List<JSONObject> overflowing = new ArrayList<>();
+        int tableOrListCount = 0;
+        boolean expandText = false;
+        for (JSONObject element : visible) {
+            String type = element.getString("type");
+            JSONObject transform = element.getJSONObject("transform");
+            if (!hasLayout(transform)) {
+                return null;
+            }
+            if ("table".equals(type) || "list".equals(type)) {
+                tableOrListCount++;
+            }
+            if ("text".equals(type) && "expand".equals(element.getString("overflow"))) {
+                expandText = true;
+            }
+            // 只有表格读 columns：文本的 columns 是栏数
+            if (!"table".equals(type)) {
+                continue;
+            }
+            JSONArray columns = element.getJSONArray("columns");
+            if (columns != null && !columns.isEmpty()) {
+                int capacity = tableCapacity(element, transform, (float) pageHeight);
+                if (capacity > 0 && rowCount(element) > capacity) {
+                    overflowing.add(element);
+                }
+            }
+        }
+        if (overflowing.isEmpty()) {
+            return null;
+        }
+        // 2. 不支持的分页写法：列出行数和原因
+        double[] margins = verticalMargins(doc);
+        boolean unsupported = false;
+        for (JSONObject table : overflowing) {
+            String reason = paginationUnsupportedReason(snapshot, table, overflowing.size(), tableOrListCount, expandText,
+                    visible, pageHeight, margins);
+            if (reason != null) {
+                issues.add(overflowIssue(table, pageNumber, pageHeight, reason));
+                unsupported = true;
+            }
+        }
+        if (unsupported) {
+            return null;
+        }
+        // 3. 分页：排出来超出页面的版式同样报错
+        JSONObject table = overflowing.get(0);
+        List<String> reasons = new ArrayList<>();
+        TableFlow flow = TableFlow.plan(table, visible, pageHeight, margins[0], margins[1], reasons);
+        if (!reasons.isEmpty()) {
+            issues.add(overflowIssue(table, pageNumber, pageHeight, reasons.get(0)));
+            return null;
+        }
+        return flow;
+    }
+
+    private static String overflowIssue(JSONObject table, int pageNumber, double pageHeight, String reason) {
+        return "第 " + pageNumber + " 页的元素 " + table.getString("id") + "（table） 有 " + rowCount(table)
+                + " 行数据，超过元素高度可容纳的 " + tableCapacity(table, table.getJSONObject("transform"), (float) pageHeight)
+                + " 行（" + reason + "，请加大表格高度或减少数据）";
+    }
+
+    private static boolean hasLayout(JSONObject transform) {
+        return transform != null && transform.getFloat("left") != null && transform.getFloat("top") != null
+                && transform.getFloat("width") != null && transform.getFloat("height") != null;
+    }
+
+    /**
+     * 表格不能分页的原因，能分页时为 null。只移植 yudao-univer 常规的分页：一页一个表格、显示并重复表头、没有小计总计；
+     * 它另有处理（或与服务端绘制不一致）的写法都报错
+     */
+    private static String paginationUnsupportedReason(JSONObject snapshot, JSONObject table, int overflowingCount,
+                                                      int tableOrListCount, boolean expandText, List<JSONObject> visible,
+                                                      double pageHeight, double[] margins) {
+        if ("none".equals(table.getString("pagination"))) {
+            // yudao-univer 截断超出的行（只给警告），这里不截断
+            return "表格设置了不分页";
+        }
+        if (overflowingCount > 1 || tableOrListCount > 1) {
+            return "同一页还有其他表格或列表，暂不支持表格分页";
+        }
+        if (Boolean.FALSE.equals(table.getBoolean("showHead")) || Boolean.FALSE.equals(table.getBoolean("repeatHeader"))) {
+            return "不显示或不重复表头的表格暂不支持分页";
+        }
+        if (table.getBooleanValue("showPageSubtotal") || table.getBooleanValue("showGrandTotal")) {
+            return "带小计、总计行的表格暂不支持分页";
+        }
+        if (isNonEmpty(table.get("merges")) || isNonEmpty(table.get("cellStyles"))) {
+            // 服务端逐格画、不画合并与单元格样式，跨页后行号对应关系也会变，不能悄悄丢掉
+            return "带合并单元格（merges）或单元格样式（cellStyles）的表格暂不支持分页";
+        }
+        if (number(table, "rowHeight", 24) <= 0 || number(table, "headerHeight", 26) < 0) {
+            return "表格的行高、表头高度不合法，无法分页";
+        }
+        if (table.getJSONObject("transform").getFloatValue("angle") != 0) {
+            return "旋转的表格暂不支持分页";
+        }
+        if (expandText) {
+            return "同一页有自动撑高（overflow 为 expand）的文本，暂不支持表格分页";
+        }
+        if (hasStaticSchemaElements(snapshot)) {
+            return "模板带每页固定元素（staticSchemaElements），暂不支持表格分页";
+        }
+        Set<String> ids = new HashSet<>();
+        for (JSONObject element : visible) {
+            if (StrUtil.isBlank(element.getString("id")) || !ids.add(element.getString("id"))) {
+                return "同一页的元素编号缺失或重复，无法分页";
+            }
+        }
+        if (TableFlow.deferOrphanHeader(table, pageHeight, margins[0], margins[1])) {
+            return "表格到页面底部放不下表头和一行数据，需要整体移到下一页，暂不支持";
+        }
+        return null;
+    }
+
+    private static boolean isNonEmpty(Object value) {
+        return (value instanceof Collection && !((Collection<?>) value).isEmpty())
+                || (value instanceof Map && !((Map<?, ?>) value).isEmpty());
+    }
+
+    /**
+     * 是否有每页都画的固定元素：document.metadata 或 metadata 的 staticSchemaElements（服务端不画）
+     */
+    private static boolean hasStaticSchemaElements(JSONObject snapshot) {
+        JSONObject doc = snapshot.getJSONObject("document");
+        for (JSONObject holder : Arrays.asList(doc != null ? doc.getJSONObject("metadata") : null, snapshot.getJSONObject("metadata"))) {
+            JSONArray elements = holder != null ? holder.getJSONArray("staticSchemaElements") : null;
+            if (elements != null && !elements.isEmpty()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 页边距的上、下（pt），同 yudao-univer 的 marginTopPt、marginBottomPt：document.margins 为 [上, 右, 下, 左]，缺省、负数为 0
+     */
+    private static double[] verticalMargins(JSONObject doc) {
+        JSONArray margins = doc.getJSONArray("margins");
+        double top = 0;
+        double bottom = 0;
+        if (margins != null) {
+            top = margins.size() > 0 && margins.get(0) instanceof Number ? Math.max(0, margins.getDoubleValue(0)) : 0;
+            bottom = margins.size() > 2 && margins.get(2) instanceof Number ? Math.max(0, margins.getDoubleValue(2)) : 0;
+        }
+        return new double[]{top, bottom};
+    }
+
+    /**
+     * 一页上表格分页的版面，移植 yudao-univer exportPdfBytes（pdf-exporter.ts，1.6.216）的 paginatePdfTableRows 与 tableFlowPlan，
+     * 只取一页一个表格、显示并重复表头、没有小计总计的情况：
+     * 1. 每页的数据行数：元素高度与到页面底部（留出下边距，至少 8 磅）的空间取小，扣掉表头后按行高算，首页与续页相同
+     * 2. 一个逻辑页展开成多个物理页，每页都是同一底图页（或空白页）；续页的表格从 continuationTop 开始，重复表头，斑马纹按全局行号
+     * 3. 表格上方（top 小于表格）的元素只画在第一页；含 {{page}}、{{totalPages}} 的文本每页原位置都画，
+     *    在表格上方时续页表格从原位置开始，否则从上边距（缺省 36，至少 24）开始
+     * 4. 其余元素（top 不小于表格）只画一次：末页放得下时接在表格后（与表格保持原间距，表格侧边的至少 12 磅），
+     *    否则另起一页，从上边距开始并保持相互位置
+     * 5. 与 yudao-univer 的差异：排出来超出页面下边距、实际页面（底图页）高度与快照的页面尺寸不一致时报错，不画出页面
+     */
+    static final class TableFlow {
+
+        /**
+         * 分页的表格编号
+         */
+        private final String tableId;
+        /**
+         * 各页的数据行：[起始下标, 行数]
+         */
+        private final List<int[]> chunks;
+        /**
+         * 只画在第一页的元素编号
+         */
+        private final Set<String> aboveOnceIds;
+        /**
+         * 表后元素的新位置（top）：key 为元素编号，只画在 {@link #trailingPage}
+         */
+        private final Map<String, Float> trailingTops;
+        /**
+         * 表后元素所在的页（从 0 开始）
+         */
+        private final int trailingPage;
+        /**
+         * 续页表格的 top
+         */
+        private final float continuationTop;
+        /**
+         * 展开后的物理页数
+         */
+        private final int pageCount;
+        /**
+         * 排版用的页面高度：生成时实际页面（底图页以底图为准）的高度要与它一致
+         */
+        private final double pageHeight;
+
+        private TableFlow(String tableId, List<int[]> chunks, Set<String> aboveOnceIds, Map<String, Float> trailingTops,
+                          int trailingPage, float continuationTop, int pageCount, double pageHeight) {
+            this.tableId = tableId;
+            this.chunks = chunks;
+            this.aboveOnceIds = aboveOnceIds;
+            this.trailingTops = trailingTops;
+            this.trailingPage = trailingPage;
+            this.continuationTop = continuationTop;
+            this.pageCount = pageCount;
+            this.pageHeight = pageHeight;
+        }
+
+        /**
+         * 是否要把整个表格移到下一页（yudao-univer 的 shouldDeferOrphanHeader），这种写法不支持
+         */
+        static boolean deferOrphanHeader(JSONObject table, double pageHeight, double marginTop, double marginBottom) {
+            if (table.getBoolean("avoidOrphanHeader") != null && !table.getBooleanValue("avoidOrphanHeader")) {
+                return false;
+            }
+            double headerHeight = number(table, "headerHeight", 26);
+            double rowHeight = number(table, "rowHeight", 24);
+            double top = table.getJSONObject("transform").getDoubleValue("top");
+            double remaining = pageHeight - top - Math.max(4, marginBottom);
+            return top > Math.max(36, marginTop) && remaining < headerHeight + rowHeight;
+        }
+
+        /**
+         * 算出分页的版面；分页后只有一页时为 null（照旧画在一页里，同 yudao-univer 只在多于一页时流转）。
+         * 排出来会超出页面下边距（至少 8 磅）的版式不支持（yudao-univer 照画，会画出页面）：首页至少一行、续页从上边距开始、
+         * 表后元素另起一页后仍放不下；原因追加到 reasons，返回 null
+         */
+        static TableFlow plan(JSONObject table, List<JSONObject> visible, double pageHeight, double marginTop, double marginBottom,
+                              List<String> reasons) {
+            JSONObject transform = table.getJSONObject("transform");
+            double headerHeight = number(table, "headerHeight", 26);
+            double rowHeight = number(table, "rowHeight", 24);
+            double tableTop = transform.getDoubleValue("top");
+            double tableHeight = transform.getDoubleValue("height");
+            double bottomLimit = pageHeight - Math.max(8, marginBottom);
+            // 1. 每页的数据行
+            double maxPageSpan = Math.max(headerHeight + rowHeight, pageHeight - tableTop - Math.max(8, marginBottom));
+            double available = tableHeight > 0 ? Math.min(tableHeight, maxPageSpan) : maxPageSpan;
+            int perPage = (int) Math.max(1, Math.floor((available - headerHeight) / rowHeight));
+            int rowCount = rowCount(table);
+            List<int[]> chunks = new ArrayList<>();
+            for (int start = 0; start < rowCount; start += perPage) {
+                chunks.add(new int[]{start, Math.min(perPage, rowCount - start)});
+            }
+            if (chunks.size() <= 1) {
+                return null;
+            }
+            if (tableTop + headerHeight + chunks.get(0)[1] * rowHeight > bottomLimit) {
+                reasons.add("首页表格到页面下边距放不下表头和一行数据，暂不支持");
+                return null;
+            }
+            // 2. 其余元素：表格上方的只画一次；页码文本每页都画；其余为表后元素
+            Set<String> aboveOnceIds = new HashSet<>();
+            List<JSONObject> trailing = new ArrayList<>();
+            boolean repeatingAbove = false;
+            for (JSONObject other : visible) {
+                if (other == table) {
+                    continue;
+                }
+                double top = other.getJSONObject("transform").getDoubleValue("top");
+                if ("text".equals(other.getString("type"))
+                        && PAGE_TOKEN_BANNER.matcher(StrUtil.nullToEmpty(other.getString("content"))).find()) {
+                    repeatingAbove = repeatingAbove || top < tableTop;
+                    continue;
+                }
+                if (top < tableTop) {
+                    aboveOnceIds.add(other.getString("id"));
+                } else {
+                    trailing.add(other);
+                }
+            }
+            double baseStart = Math.max(24, marginTop > 0 ? marginTop : 36);
+            double continuationTop = repeatingAbove ? tableTop : baseStart;
+            // 续页的表格从 continuationTop 开始（可能低于首页），每页行数同首页，要放得下
+            if (continuationTop + headerHeight + chunks.get(1)[1] * rowHeight > bottomLimit) {
+                reasons.add("续页表格从顶部 " + NumberUtil.toStr(continuationTop) + " 磅开始放不下每页 " + perPage + " 行，暂不支持");
+                return null;
+            }
+            int lastIndex = chunks.size() - 1;
+            double lastTableBottom = continuationTop + headerHeight + chunks.get(lastIndex)[1] * rowHeight;
+            // 3. 表后元素：末页放得下时接在表格后，否则另起一页
+            Map<String, Float> trailingTops = new HashMap<>();
+            int trailingPage = lastIndex;
+            int pageCount = chunks.size();
+            if (!trailing.isEmpty()) {
+                double tableBottom = tableTop + tableHeight;
+                boolean fits = true;
+                for (JSONObject other : trailing) {
+                    JSONObject otherTransform = other.getJSONObject("transform");
+                    double gap = trailingGap(otherTransform.getDoubleValue("top"), tableTop, tableBottom);
+                    fits = fits && lastTableBottom + gap + otherTransform.getDoubleValue("height") <= bottomLimit;
+                }
+                if (fits) {
+                    for (JSONObject other : trailing) {
+                        double top = other.getJSONObject("transform").getDoubleValue("top");
+                        trailingTops.put(other.getString("id"), (float) (lastTableBottom + trailingGap(top, tableTop, tableBottom)));
+                    }
+                } else {
+                    trailingPage = chunks.size();
+                    pageCount++;
+                    double minTop = Double.MAX_VALUE;
+                    for (JSONObject other : trailing) {
+                        minTop = Math.min(minTop, other.getJSONObject("transform").getDoubleValue("top"));
+                    }
+                    for (JSONObject other : trailing) {
+                        JSONObject otherTransform = other.getJSONObject("transform");
+                        double top = baseStart + (otherTransform.getDoubleValue("top") - minTop);
+                        if (top + otherTransform.getDoubleValue("height") > bottomLimit) {
+                            reasons.add("表后元素 " + other.getString("id") + " 另起一页后仍超出页面，暂不支持");
+                            return null;
+                        }
+                        trailingTops.put(other.getString("id"), (float) top);
+                    }
+                }
+            }
+            return new TableFlow(table.getString("id"), chunks, aboveOnceIds, trailingTops, trailingPage,
+                    (float) continuationTop, pageCount, pageHeight);
+        }
+
+        /**
+         * 表后元素与表格的间距：在表格下方时为到表格底边的距离，在表格侧边时为到表格顶边的距离（至少 12 磅）
+         */
+        private static double trailingGap(double top, double tableTop, double tableBottom) {
+            return top >= tableBottom ? top - tableBottom : Math.max(12, top - tableTop);
+        }
+
     }
 
     /**
@@ -463,63 +829,120 @@ public final class AjPdfWriter {
         boolean excludeBase = metadata.getBooleanValue("excludeBasePdfOnExport");
         // 1. 底图：只接受 data URI，去掉活动内容
         loadBase(snapshot.getJSONObject("sourceDocumentRef"));
-        // 2. 逐页：页码从 startPageNumber 开始
+        // 2. 逐页：页码从 startPageNumber 开始，按物理页计（表格分页的页面展开成多页，见 TableFlow）
         JSONArray pageOrder = doc.getJSONArray("pageOrder");
         int start = Math.max(1, metadata.getIntValue("startPageNumber", 1));
-        int totalPages = start + pageOrder.size() - 1;
+        int physicalCount = 0;
+        for (int p = 0; p < pageOrder.size(); p++) {
+            TableFlow flow = tableFlows.get(pageOrder.getString(p));
+            physicalCount += flow != null ? flow.pageCount : 1;
+        }
+        int totalPages = start + physicalCount - 1;
+        int physical = 0;
         for (int p = 0; p < pageOrder.size(); p++) {
             String pageId = pageOrder.getString(p);
             JSONObject pageMeta = doc.getJSONObject("pages").getJSONObject(pageId);
             boolean basePage = pageMeta.get("sourcePageNumber") != null && !excludeBase;
-            PDPage page = createPage(pageMeta, doc, excludeBase, p + 1);
-            JSONObject cropBox = pageMeta.getJSONObject("cropBox");
-            if (basePage && cropBox != null && !coversPage(cropBox, page.getMediaBox())) {
-                // 裁剪只改变显示范围，裁掉的底图内容仍在文件里，不能当作已去掉
-                throw exception(AJ_PDF_TEMPLATE_UNSUPPORTED, "第 " + (p + 1) + " 页裁剪了底图页（cropBox）：裁剪只改变显示范围，"
-                        + "裁掉的底图内容仍会留在导出文件里，请去掉裁剪，或把底图裁好后重新导入");
+            TableFlow flow = tableFlows.get(pageId);
+            int chunkCount = flow != null ? flow.pageCount : 1;
+            for (int chunk = 0; chunk < chunkCount; chunk++, physical++) {
+                renderPage(pageId, pageMeta, doc, excludeBase, basePage, p + 1, flow, chunk,
+                        new int[]{start + physical, totalPages});
             }
-            if (publicOutput && cropBox != null && !coversPage(cropBox, page.getMediaBox())) {
-                // 公开输出：空白页的裁剪同样只改变显示范围，裁掉的业务数据仍在文件里
-                throw exception(AJ_PDF_TEMPLATE_UNSUPPORTED, "第 " + (p + 1) + " 页设置了裁剪（cropBox）：匿名分享不支持页面裁剪，"
-                        + "裁掉的内容仍会留在文件里，请去掉裁剪");
+        }
+    }
+
+    /**
+     * 生成一个物理页：底图页（或空白页）、页面设置、元素；表格分页时按 flow 只画该页的数据行与元素
+     *
+     * @param pageNumber 逻辑页号（从 1 开始），报错时用
+     * @param flow       表格分页的版面，没有分页时为 null
+     * @param chunk      分页的第几页（从 0 开始），没有分页时为 0
+     * @param numbers    [物理页码, 总页数]，替换 {{page}}、{{totalPages}}
+     */
+    private void renderPage(String pageId, JSONObject pageMeta, JSONObject doc, boolean excludeBase, boolean basePage,
+                            int pageNumber, TableFlow flow, int chunk, int[] numbers) throws IOException {
+        PDPage page = createPage(pageMeta, doc, excludeBase, pageNumber);
+        JSONObject cropBox = pageMeta.getJSONObject("cropBox");
+        if (basePage && cropBox != null && !coversPage(cropBox, page.getMediaBox())) {
+            // 裁剪只改变显示范围，裁掉的底图内容仍在文件里，不能当作已去掉
+            throw exception(AJ_PDF_TEMPLATE_UNSUPPORTED, "第 " + pageNumber + " 页裁剪了底图页（cropBox）：裁剪只改变显示范围，"
+                    + "裁掉的底图内容仍会留在导出文件里，请去掉裁剪，或把底图裁好后重新导入");
+        }
+        if (publicOutput && cropBox != null && !coversPage(cropBox, page.getMediaBox())) {
+            // 公开输出：空白页的裁剪同样只改变显示范围，裁掉的业务数据仍在文件里
+            throw exception(AJ_PDF_TEMPLATE_UNSUPPORTED, "第 " + pageNumber + " 页设置了裁剪（cropBox）：匿名分享不支持页面裁剪，"
+                    + "裁掉的内容仍会留在文件里，请去掉裁剪");
+        }
+        if (flow != null && cropBox != null && !coversPage(cropBox, page.getMediaBox())) {
+            // 分页新增的各页沿用同一裁剪框，会把各页已有的明细裁掉
+            throw exception(AJ_PDF_TEMPLATE_UNSUPPORTED, "第 " + pageNumber + " 页的表格需要分页，但页面设置了裁剪（cropBox）："
+                    + "新增的各页会裁掉已有明细，请去掉裁剪");
+        }
+        if (flow != null && Math.abs(page.getMediaBox().getHeight() - flow.pageHeight) > 0.5) {
+            // 分页按快照的页面尺寸排版，实际页面（底图页）高度不同时，续页、表后元素的位置无法确认
+            throw exception(AJ_PDF_TEMPLATE_UNSUPPORTED, "第 " + pageNumber + " 页的表格需要分页，但实际页面高度（"
+                    + NumberUtil.toStr(page.getMediaBox().getHeight()) + " 磅）与页面尺寸（" + NumberUtil.toStr(flow.pageHeight)
+                    + " 磅）不一致，请重新导入底图或调整页面尺寸");
+        }
+        try (PDPageContentStream cs = new PDPageContentStream(document, page,
+                PDPageContentStream.AppendMode.APPEND, true, true)) {
+            PDRectangle mediaBox = page.getMediaBox();
+            Frame frame = new Frame(mediaBox.getLowerLeftX(), mediaBox.getLowerLeftY() + mediaBox.getHeight(),
+                    numbers[0], numbers[1]);
+            // 1. 底图页上可见注释的外观（公开输出时已随底图渲染进图片）
+            if (basePage && !publicOutput) {
+                drawAnnotationAppearances(cs, base.getPage(pageMeta.getIntValue("sourcePageNumber") - 1));
             }
-            try (PDPageContentStream cs = new PDPageContentStream(document, page,
-                    PDPageContentStream.AppendMode.APPEND, true, true)) {
-                PDRectangle mediaBox = page.getMediaBox();
-                Frame frame = new Frame(mediaBox.getLowerLeftX(), mediaBox.getLowerLeftY() + mediaBox.getHeight(),
-                        start + p, totalPages);
-                // 2.0 底图页上可见注释的外观（公开输出时已随底图渲染进图片）
-                if (basePage && !publicOutput) {
-                    drawAnnotationAppearances(cs, base.getPage(pageMeta.getIntValue("sourcePageNumber") - 1));
+            // 2. 非底图页的背景色
+            if (!excludeBase && !basePage) {
+                float[] background = color(pageMeta.getString("backgroundColor"));
+                if (background != null && !"#ffffff".equalsIgnoreCase(pageMeta.getString("backgroundColor"))) {
+                    cs.setNonStrokingColor(background[0], background[1], background[2]);
+                    cs.addRect(mediaBox.getLowerLeftX(), mediaBox.getLowerLeftY(), mediaBox.getWidth(), mediaBox.getHeight());
+                    cs.fill();
                 }
-                // 2.1 非底图页的背景色
-                if (!excludeBase && !basePage) {
-                    float[] background = color(pageMeta.getString("backgroundColor"));
-                    if (background != null && !"#ffffff".equalsIgnoreCase(pageMeta.getString("backgroundColor"))) {
-                        cs.setNonStrokingColor(background[0], background[1], background[2]);
-                        cs.addRect(mediaBox.getLowerLeftX(), mediaBox.getLowerLeftY(), mediaBox.getWidth(), mediaBox.getHeight());
-                        cs.fill();
+            }
+            // 3. 元素：表格分页时，分页的表格只画本页的数据行，其余元素按 flow 决定画不画、画在哪
+            for (JSONObject element : pageElements(snapshot, pageId)) {
+                if (element.getBooleanValue("hidden")) {
+                    continue;
+                }
+                float top = element.getJSONObject("transform").getFloatValue("top");
+                int[] rows = null;
+                if (flow != null) {
+                    String id = element.getString("id");
+                    if (flow.tableId.equals(id)) {
+                        if (chunk >= flow.chunks.size()) {
+                            continue;
+                        }
+                        rows = flow.chunks.get(chunk);
+                        top = chunk > 0 ? flow.continuationTop : top;
+                    } else if (flow.aboveOnceIds.contains(id)) {
+                        if (chunk != 0) {
+                            continue;
+                        }
+                    } else if (flow.trailingTops.containsKey(id)) {
+                        if (chunk != flow.trailingPage) {
+                            continue;
+                        }
+                        top = flow.trailingTops.get(id);
                     }
                 }
-                // 2.2 元素
-                for (JSONObject element : pageElements(snapshot, pageId)) {
-                    if (!element.getBooleanValue("hidden")) {
-                        drawElement(cs, element, frame);
-                    }
-                }
+                drawElement(cs, element, frame, top, rows);
             }
-            // 2.3 旋转、裁剪框（底图页只接受不裁内容的裁剪框，见上）
-            if (pageMeta.get("rotation") instanceof Number) {
-                page.setRotation(pageMeta.getIntValue("rotation"));
-            }
-            if (cropBox != null && !basePage) {
-                PDRectangle mediaBox = page.getMediaBox();
-                float top = cropBox.getFloatValue("top");
-                float height = cropBox.getFloatValue("height");
-                page.setCropBox(new PDRectangle(mediaBox.getLowerLeftX() + cropBox.getFloatValue("left"),
-                        mediaBox.getLowerLeftY() + Math.max(0, mediaBox.getHeight() - top - height),
-                        cropBox.getFloatValue("width"), height));
-            }
+        }
+        // 4. 旋转、裁剪框（底图页只接受不裁内容的裁剪框，见上）
+        if (pageMeta.get("rotation") instanceof Number) {
+            page.setRotation(pageMeta.getIntValue("rotation"));
+        }
+        if (cropBox != null && !basePage) {
+            PDRectangle mediaBox = page.getMediaBox();
+            float top = cropBox.getFloatValue("top");
+            float height = cropBox.getFloatValue("height");
+            page.setCropBox(new PDRectangle(mediaBox.getLowerLeftX() + cropBox.getFloatValue("left"),
+                    mediaBox.getLowerLeftY() + Math.max(0, mediaBox.getHeight() - top - height),
+                    cropBox.getFloatValue("width"), height));
         }
     }
 
@@ -812,10 +1235,17 @@ public final class AjPdfWriter {
 
     // ========== 元素 ==========
 
-    private void drawElement(PDPageContentStream cs, JSONObject element, Frame frame) throws IOException {
+    /**
+     * 画一个元素
+     *
+     * @param snapshotTop 元素的 top（快照坐标）：通常为 transform.top，表格分页时为续页、表后的位置
+     * @param tableRows   表格分页时本页的数据行 [起始下标, 行数]，否则为 null（画全部数据行）
+     */
+    private void drawElement(PDPageContentStream cs, JSONObject element, Frame frame, float snapshotTop, int[] tableRows)
+            throws IOException {
         JSONObject transform = element.getJSONObject("transform");
         float left = frame.x(transform.getFloatValue("left"));
-        float top = frame.y(transform.getFloatValue("top"));
+        float top = frame.y(snapshotTop);
         float width = transform.getFloatValue("width");
         float height = transform.getFloatValue("height");
         String type = element.getString("type");
@@ -853,7 +1283,7 @@ public final class AjPdfWriter {
                     drawImageElement(cs, element, left, top, width, height);
                     break;
                 case "table":
-                    drawTableElement(cs, element, left, top, width);
+                    drawTableElement(cs, element, left, top, width, tableRows);
                     break;
                 case "shape":
                     drawShapeElement(cs, element, left, top, width, height);
@@ -1135,9 +1565,12 @@ public final class AjPdfWriter {
     // ========== 表格 ==========
 
     /**
-     * 画表格：表头加数据行，每格按文本框画；行数已在 {@link #validate(JSONObject)} 校验过，这里不分页
+     * 画表格：表头加数据行，每格按文本框画；行数已在 {@link #validate(JSONObject)} 校验过，超出元素高度的按 {@link TableFlow} 分页
+     *
+     * @param tableRows 表格分页时本页的数据行 [起始下标, 行数]，斑马纹按全局行号（zebraParity 为 chunk 时按本页行号）；为 null 时画全部数据行
      */
-    private void drawTableElement(PDPageContentStream cs, JSONObject element, float left, float top, float width) throws IOException {
+    private void drawTableElement(PDPageContentStream cs, JSONObject element, float left, float top, float width,
+                                  int[] tableRows) throws IOException {
         JSONArray columns = element.getJSONArray("columns");
         float headerHeight = number(element, "headerHeight", 26);
         float rowHeight = number(element, "rowHeight", 24);
@@ -1168,16 +1601,21 @@ public final class AjPdfWriter {
             drawTextBox(cs, StrUtil.nullToEmpty(column.getString("header")), x, top, widths[c], headerHeight, style, false);
             x += widths[c];
         }
-        // 3. 数据行：已按元素高度校验过行数
+        // 3. 数据行：已按元素高度校验过行数，超出的已分页
         JSONArray rows = element.getJSONArray("rows");
-        for (int r = 0; rows != null && r < rows.size(); r++) {
+        int from = tableRows != null ? tableRows[0] : 0;
+        int to = tableRows != null ? tableRows[0] + tableRows[1] : (rows != null ? rows.size() : 0);
+        boolean chunkParity = "chunk".equals(element.getString("zebraParity"));
+        for (int r = from; rows != null && r < to && r < rows.size(); r++) {
             JSONArray cells = rows.get(r) instanceof List ? rows.getJSONArray(r) : new JSONArray();
-            float rowTop = top - headerHeight - r * rowHeight;
+            int index = r - from;
+            float rowTop = top - headerHeight - index * rowHeight;
+            boolean striped = (chunkParity ? index : r) % 2 == 1;
             x = left;
             for (int c = 0; c < columns.size(); c++) {
                 JSONObject column = columns.getJSONObject(c);
                 JSONObject style = new JSONObject().fluentPut("fontSize", 9.5)
-                        .fluentPut("backgroundColor", r % 2 == 1 && stripe != null ? stripe : "#ffffff")
+                        .fluentPut("backgroundColor", striped && stripe != null ? stripe : "#ffffff")
                         .fluentPut("borderColor", borderColor).fluentPut("borderWidth", borderWidth)
                         .fluentPut("textAlign", StrUtil.blankToDefault(column.getString("align"), "left"))
                         .fluentPut("verticalAlign", "middle").fluentPut("padding", 5);

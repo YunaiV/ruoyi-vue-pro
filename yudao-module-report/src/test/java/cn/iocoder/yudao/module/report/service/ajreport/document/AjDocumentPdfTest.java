@@ -856,9 +856,22 @@ public class AjDocumentPdfTest extends BaseDbUnitTest {
         assertEquals("order.orderNo", elements.getJSONObject("orderNo").getString("bindingField"));
         assertEquals(JSON.parseObject(template).getJSONObject("sourceDocumentRef"), snapshot.getJSONObject("sourceDocumentRef"));
         assertEquals(SET_PARAM, preview.getSetParam());
-        // 调用，并断言异常：服务端导出的表格不分页，超出时报错（不变）
-        assertServiceException(() -> documentService.exportDocument(previewReq(REPORT_CODE, null)), AJ_PDF_TEMPLATE_UNSUPPORTED,
-                "第 1 页的元素 items（table） 有 30 行数据，超过元素高度可容纳的 7 行（暂不支持表格分页，请加大表格高度或减少数据）");
+        // 调用：服务端导出；断言：表格同浏览器分页为 7 / 7 / 7 / 7 / 2 行，每页都是底图第 1 页，客户、单号只在首页，之后是底图第 2 页
+        byte[] pdf = documentService.exportDocument(previewReq(REPORT_CODE, null)).getContent();
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            assertEquals(6, document.getNumberOfPages());
+            for (int p = 1; p <= 6; p++) {
+                PDFTextStripper stripper = new PDFTextStripper();
+                stripper.setStartPage(p);
+                stripper.setEndPage(p);
+                String text = stripper.getText(document);
+                assertEquals(p <= 5, text.contains("BASE-1") && text.contains("金额"), text);
+                assertEquals(p == 1, text.contains("INV-2026-001"), text);
+                assertEquals(p == 1, text.contains("品名7") && !text.contains("品名8"), text);
+                assertEquals(p == 5, text.contains("品名29") && text.contains("品名30"), text);
+                assertEquals(p == 6, text.contains("BASE-2"), text);
+            }
+        }
     }
 
     @Test
