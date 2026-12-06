@@ -76,7 +76,7 @@ public interface CrmContractService {
      * 更新合同流程审批结果
      *
      * @param id        合同编号
-     * @param bpmResult BPM 审批结果
+     * @param bpmResult BPM 流程实例的状态
      */
     void updateContractAuditStatus(Long id, Integer bpmResult);
 
@@ -148,8 +148,8 @@ public interface CrmContractService {
     /**
      * 查询属于某个联系人的合同数量
      *
-     * @param contactId 联系人ID
-     * @return 合同
+     * @param contactId 联系人编号
+     * @return 合同数量
      */
     Long getContractCountByContactId(Long contactId);
 
@@ -172,10 +172,10 @@ public interface CrmContractService {
     /**
      * 根据合同编号，获得合同的产品列表
      *
-     * @param contactId 合同编号
+     * @param contractId 合同编号
      * @return 产品列表
      */
-    List<CrmContractProductDO> getContractProductListByContractId(Long contactId);
+    List<CrmContractProductDO> getContractProductListByContractId(Long contractId);
 
     /**
      * 获得引用指定产品的合同产品数量
@@ -208,6 +208,6 @@ public interface CrmContractService {
      * @param ownerUserId 负责人编号
      * @return 合同列表
      */
-    List<CrmContractDO> getContractListByCustomerIdOwnerUserId(Long customerId, Long ownerUserId);
+    List<CrmContractDO> getContractListByCustomerIdAndOwnerUserId(Long customerId, Long ownerUserId);
 
 }

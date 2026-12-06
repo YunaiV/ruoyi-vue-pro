@@ -59,7 +59,7 @@ public interface CrmBusinessService {
      * @param ids             编号数组
      * @param contactNextTime 下次联系时间
      */
-    void updateBusinessContactNextTime(Collection<Long> ids, LocalDateTime contactNextTime);
+    void updateBusinessListContactNextTime(Collection<Long> ids, LocalDateTime contactNextTime);
 
     /**
      * 更新商机的状态
@@ -154,7 +154,7 @@ public interface CrmBusinessService {
      * @param pageReqVO 分页参数
      * @return 商机分页
      */
-    PageResult<CrmBusinessDO> getBusinessPageByContact(CrmBusinessPageReqVO pageReqVO);
+    PageResult<CrmBusinessDO> getBusinessPageByContactId(CrmBusinessPageReqVO pageReqVO);
 
     /**
      * 获取关联客户的商机数量
@@ -201,7 +201,7 @@ public interface CrmBusinessService {
      * @param ownerUserId 负责人编号
      * @return 商机列表
      */
-    List<CrmBusinessDO> getBusinessListByCustomerIdOwnerUserId(Long customerId, Long ownerUserId);
+    List<CrmBusinessDO> getBusinessListByCustomerIdAndOwnerUserId(Long customerId, Long ownerUserId);
 
     /**
      * 获得商机列表，基于指定客户
@@ -217,7 +217,7 @@ public interface CrmBusinessService {
      * @param contactId 联系人编号
      * @return 商机列表
      */
-    List<CrmBusinessDO> getBusinessListByContact(Long contactId);
+    List<CrmBusinessDO> getBusinessListByContactId(Long contactId);
 
     /**
      * 获得商机分页，目前用于【数据统计】

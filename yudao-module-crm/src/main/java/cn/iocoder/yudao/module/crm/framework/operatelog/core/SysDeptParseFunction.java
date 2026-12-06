@@ -9,7 +9,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 /**
- * 管理员名字的 {@link IParseFunction} 实现类
+ * 部门名字的 {@link IParseFunction} 实现类
  *
  * @author HUIHUI
  */
@@ -36,7 +36,7 @@ public class SysDeptParseFunction implements IParseFunction {
         // 获取部门信息
         DeptRespDTO dept = deptApi.getDept(Long.parseLong(value.toString()));
         if (dept == null) {
-            log.warn("[apply][获取部门{{}}为空", value);
+            log.warn("[apply][value({}) 获取部门为空]", value);
             return "";
         }
         return dept.getName();

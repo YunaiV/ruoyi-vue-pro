@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.crm.service.performance;
 
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.crm.controller.admin.performance.vo.config.CrmPerformanceConfigPageReqVO;
@@ -17,7 +18,6 @@ import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
-import java.util.Objects;
 
 import static cn.hutool.core.collection.CollUtil.isEmpty;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -46,7 +46,7 @@ public class CrmPerformanceConfigServiceImpl implements CrmPerformanceConfigServ
         // 1.1 校验目标对象
         validatePerformanceConfigObject(createReqVO.getObjectType(), createReqVO.getObjectId());
         // 1.2 校验唯一
-        validatePerformanceConfigNotExists(null, createReqVO);
+        validatePerformanceConfigUnique(null, createReqVO);
 
         // 2. 插入
         CrmPerformanceConfigDO performanceConfig = BeanUtils.toBean(createReqVO, CrmPerformanceConfigDO.class);
@@ -62,7 +62,7 @@ public class CrmPerformanceConfigServiceImpl implements CrmPerformanceConfigServ
         // 1.2 校验目标对象
         validatePerformanceConfigObject(updateReqVO.getObjectType(), updateReqVO.getObjectId());
         // 1.3 校验唯一
-        validatePerformanceConfigNotExists(updateReqVO.getId(), updateReqVO);
+        validatePerformanceConfigUnique(updateReqVO.getId(), updateReqVO);
 
         // 2. 更新
         CrmPerformanceConfigDO updateObj = BeanUtils.toBean(updateReqVO, CrmPerformanceConfigDO.class);
@@ -88,6 +88,12 @@ public class CrmPerformanceConfigServiceImpl implements CrmPerformanceConfigServ
         return performanceConfigMapper.selectPage(pageReqVO);
     }
 
+    /**
+     * 校验业绩目标配置存在
+     *
+     * @param id 编号
+     * @return 业绩目标配置
+     */
     private CrmPerformanceConfigDO validatePerformanceConfigExists(Long id) {
         CrmPerformanceConfigDO performanceConfig = performanceConfigMapper.selectById(id);
         if (performanceConfig == null) {
@@ -96,23 +102,35 @@ public class CrmPerformanceConfigServiceImpl implements CrmPerformanceConfigServ
         return performanceConfig;
     }
 
-    private void validatePerformanceConfigNotExists(Long id, CrmPerformanceConfigSaveReqVO reqVO) {
+    /**
+     * 校验同一对象、年份、目标类型的业绩目标配置唯一
+     *
+     * @param id    编号；新增时为空
+     * @param reqVO 新增/修改请求 VO
+     */
+    private void validatePerformanceConfigUnique(Long id, CrmPerformanceConfigSaveReqVO reqVO) {
         CrmPerformanceConfigDO performanceConfig = performanceConfigMapper.selectByObjectIdAndObjectTypeAndYearAndBizType(
                 reqVO.getObjectId(), reqVO.getObjectType(), reqVO.getYear(), reqVO.getBizType());
-        if (performanceConfig == null || Objects.equals(performanceConfig.getId(), id)) {
+        if (performanceConfig == null || ObjUtil.equals(performanceConfig.getId(), id)) {
             return;
         }
         throw exception(PERFORMANCE_CONFIG_EXISTS);
     }
 
+    /**
+     * 校验目标对象存在：部门或员工
+     *
+     * @param objectType 目标对象类型
+     * @param objectId   目标对象编号
+     */
     private void validatePerformanceConfigObject(Integer objectType, Long objectId) {
         // 情况一：部门
-        if (Objects.equals(objectType, CrmPerformanceConfigObjectTypeEnum.DEPT.getObjectType())) {
+        if (ObjUtil.equals(objectType, CrmPerformanceConfigObjectTypeEnum.DEPT.getObjectType())) {
             deptApi.validateDeptList(singleton(objectId));
             return;
         }
         // 情况二：员工
-        if (Objects.equals(objectType, CrmPerformanceConfigObjectTypeEnum.USER.getObjectType())) {
+        if (ObjUtil.equals(objectType, CrmPerformanceConfigObjectTypeEnum.USER.getObjectType())) {
             adminUserApi.validateUserList(singleton(objectId));
             return;
         }
@@ -134,6 +152,11 @@ public class CrmPerformanceConfigServiceImpl implements CrmPerformanceConfigServ
                 year, bizType);
     }
 
+    /**
+     * 补全各月目标金额（空值按 0），并汇总成年度目标金额
+     *
+     * @param performanceConfig 业绩目标配置
+     */
     private void fillTargetPrice(CrmPerformanceConfigDO performanceConfig) {
         // 1. 空值设置为 0
         performanceConfig.setJanuaryTargetPrice(defaultIfNull(performanceConfig.getJanuaryTargetPrice()));
@@ -163,6 +186,12 @@ public class CrmPerformanceConfigServiceImpl implements CrmPerformanceConfigServ
                 .add(performanceConfig.getDecemberTargetPrice()));
     }
 
+    /**
+     * 金额为空时按 0 处理
+     *
+     * @param value 金额
+     * @return 金额；为空时返回 0
+     */
     private BigDecimal defaultIfNull(BigDecimal value) {
         return value == null ? BigDecimal.ZERO : value;
     }
