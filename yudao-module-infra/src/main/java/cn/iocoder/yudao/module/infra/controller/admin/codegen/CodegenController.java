@@ -136,7 +136,7 @@ public class CodegenController {
     @Parameter(name = "tableId", description = "表编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('infra:codegen:preview')")
     public CommonResult<List<CodegenPreviewRespVO>> previewCodegen(@RequestParam("tableId") Long tableId) {
-        Map<String, String> codes = codegenService.generationCodes(tableId);
+        Map<String, String> codes = codegenService.generateCodes(tableId);
         return success(CodegenConvert.INSTANCE.convert(codes));
     }
 
@@ -147,7 +147,7 @@ public class CodegenController {
     public void downloadCodegen(@RequestParam("tableId") Long tableId,
                                 HttpServletResponse response) throws IOException {
         // 生成代码
-        Map<String, String> codes = codegenService.generationCodes(tableId);
+        Map<String, String> codes = codegenService.generateCodes(tableId);
         // 构建 zip 包
         String[] paths = codes.keySet().toArray(new String[0]);
         ByteArrayInputStream[] ins = codes.values().stream().map(IoUtil::toUtf8Stream).toArray(ByteArrayInputStream[]::new);

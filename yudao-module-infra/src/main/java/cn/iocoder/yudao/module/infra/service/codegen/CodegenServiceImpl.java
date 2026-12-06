@@ -355,7 +355,7 @@ public class CodegenServiceImpl implements CodegenService {
     }
 
     @Override
-    public Map<String, String> generationCodes(Long tableId) {
+    public Map<String, String> generateCodes(Long tableId) {
         // 校验是否已经存在
         CodegenTableDO table = codegenTableMapper.selectById(tableId);
         if (table == null) {

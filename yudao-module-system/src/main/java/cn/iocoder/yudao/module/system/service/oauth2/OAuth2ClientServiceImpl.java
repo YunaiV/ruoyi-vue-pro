@@ -118,8 +118,8 @@ public class OAuth2ClientServiceImpl implements OAuth2ClientService {
     }
 
     @Override
-    public OAuth2ClientDO validOAuthClientFromCache(String clientId, String clientSecret, String authorizedGrantType,
-                                                    Collection<String> scopes, String redirectUri) {
+    public OAuth2ClientDO validateOAuth2ClientFromCache(String clientId, String clientSecret, String authorizedGrantType,
+                                                        Collection<String> scopes, String redirectUri) {
         // 校验客户端存在、且开启
         OAuth2ClientDO client = getSelf().getOAuth2ClientFromCache(clientId);
         if (client == null) {

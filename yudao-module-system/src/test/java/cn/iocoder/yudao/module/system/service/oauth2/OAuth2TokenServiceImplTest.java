@@ -89,7 +89,7 @@ public class OAuth2TokenServiceImplTest extends BaseDbAndRedisUnitTest {
         // mock 方法
         OAuth2ClientDO clientDO = randomPojo(OAuth2ClientDO.class).setClientId(clientId)
                 .setAccessTokenValiditySeconds(30).setRefreshTokenValiditySeconds(60);
-        when(oauth2ClientService.validOAuthClientFromCache(eq(clientId))).thenReturn(clientDO);
+        when(oauth2ClientService.validateOAuth2ClientFromCache(eq(clientId))).thenReturn(clientDO);
         // mock 数据（用户）
         AdminUserDO user = randomPojo(AdminUserDO.class);
         when(adminUserService.getUser(userId)).thenReturn(user);
@@ -141,7 +141,7 @@ public class OAuth2TokenServiceImplTest extends BaseDbAndRedisUnitTest {
         String clientId = randomString();
         // mock 方法
         OAuth2ClientDO clientDO = randomPojo(OAuth2ClientDO.class).setClientId(clientId);
-        when(oauth2ClientService.validOAuthClientFromCache(eq(clientId))).thenReturn(clientDO);
+        when(oauth2ClientService.validateOAuth2ClientFromCache(eq(clientId))).thenReturn(clientDO);
         // mock 数据（访问令牌）
         OAuth2RefreshTokenDO refreshTokenDO = randomPojo(OAuth2RefreshTokenDO.class)
                 .setRefreshToken(refreshToken).setClientId("error");
@@ -159,7 +159,7 @@ public class OAuth2TokenServiceImplTest extends BaseDbAndRedisUnitTest {
         String clientId = randomString();
         // mock 方法
         OAuth2ClientDO clientDO = randomPojo(OAuth2ClientDO.class).setClientId(clientId);
-        when(oauth2ClientService.validOAuthClientFromCache(eq(clientId))).thenReturn(clientDO);
+        when(oauth2ClientService.validateOAuth2ClientFromCache(eq(clientId))).thenReturn(clientDO);
         // mock 数据（访问令牌）
         OAuth2RefreshTokenDO refreshTokenDO = randomPojo(OAuth2RefreshTokenDO.class)
                 .setRefreshToken(refreshToken).setClientId(clientId)
@@ -190,7 +190,7 @@ public class OAuth2TokenServiceImplTest extends BaseDbAndRedisUnitTest {
         // mock 方法
         OAuth2ClientDO clientDO = randomPojo(OAuth2ClientDO.class).setClientId(clientId)
                 .setAccessTokenValiditySeconds(30);
-        when(oauth2ClientService.validOAuthClientFromCache(eq(clientId))).thenReturn(clientDO);
+        when(oauth2ClientService.validateOAuth2ClientFromCache(eq(clientId))).thenReturn(clientDO);
         // mock 数据（访问令牌）
         OAuth2RefreshTokenDO refreshTokenDO = randomPojo(OAuth2RefreshTokenDO.class, o ->
                 o.setRefreshToken(refreshToken).setClientId(clientId)

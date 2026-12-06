@@ -41,7 +41,7 @@ public class OAuth2ApproveServiceImpl implements OAuth2ApproveService {
     @Transactional
     public boolean checkForPreApproval(Long userId, Integer userType, String clientId, Collection<String> requestedScopes) {
         // 1. 基于 Client 的自动授权计算，如果 scopes 都在自动授权中，则返回 true 通过
-        OAuth2ClientDO clientDO = oauth2ClientService.validOAuthClientFromCache(clientId);
+        OAuth2ClientDO clientDO = oauth2ClientService.validateOAuth2ClientFromCache(clientId);
         Assert.notNull(clientDO, "客户端不能为空"); // 防御性编程
         if (CollUtil.containsAll(clientDO.getAutoApproveScopes(), requestedScopes)) {
             // gh-877 - if all scopes are auto approved, approvals still need to be added to the approval store.

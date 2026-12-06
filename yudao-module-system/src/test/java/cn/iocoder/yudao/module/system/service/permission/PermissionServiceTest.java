@@ -222,7 +222,7 @@ public class PermissionServiceTest extends BaseDbUnitTest {
         when(menuService.getMenuList()).thenReturn(menuList);
 
         // 调用
-        Set<Long> menuIds = permissionService.getRoleMenuListByRoleId(roleId);
+        Set<Long> menuIds = permissionService.getMenuIdListByRoleId(roleId);
         // 断言
         assertEquals(singleton(1L), menuIds);
     }
@@ -238,7 +238,7 @@ public class PermissionServiceTest extends BaseDbUnitTest {
         roleMenuMapper.insert(roleMenu02);
 
         // 调用
-        Set<Long> menuIds = permissionService.getRoleMenuListByRoleId(roleId);
+        Set<Long> menuIds = permissionService.getMenuIdListByRoleId(roleId);
         // 断言
         assertEquals(asSet(1L, 2L), menuIds);
     }
@@ -368,7 +368,7 @@ public class PermissionServiceTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testGetUserRoleIdListByRoleId() {
+    public void testGetUserIdListByRoleIds() {
         // 准备参数
         Collection<Long> roleIds = asSet(10L, 20L);
         // mock 数据
@@ -378,7 +378,7 @@ public class PermissionServiceTest extends BaseDbUnitTest {
         userRoleMapper.insert(roleMenuDO02);
 
         // 调用
-        Set<Long> result = permissionService.getUserRoleIdListByRoleId(roleIds);
+        Set<Long> result = permissionService.getUserIdListByRoleIds(roleIds);
         // 断言
         assertEquals(asSet(1L, 2L), result);
     }

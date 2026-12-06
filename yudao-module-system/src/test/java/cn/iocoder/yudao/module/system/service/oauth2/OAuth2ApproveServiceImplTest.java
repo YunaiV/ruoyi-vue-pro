@@ -55,7 +55,7 @@ public class OAuth2ApproveServiceImplTest extends BaseDbUnitTest {
         String clientId = randomString();
         List<String> requestedScopes = Lists.newArrayList("read");
         // mock 方法
-        when(oauth2ClientService.validOAuthClientFromCache(eq(clientId)))
+        when(oauth2ClientService.validateOAuth2ClientFromCache(eq(clientId)))
                 .thenReturn(randomPojo(OAuth2ClientDO.class).setAutoApproveScopes(requestedScopes));
 
         // 调用
@@ -81,7 +81,7 @@ public class OAuth2ApproveServiceImplTest extends BaseDbUnitTest {
         String clientId = randomString();
         List<String> requestedScopes = Lists.newArrayList("read");
         // mock 方法
-        when(oauth2ClientService.validOAuthClientFromCache(eq(clientId)))
+        when(oauth2ClientService.validateOAuth2ClientFromCache(eq(clientId)))
                 .thenReturn(randomPojo(OAuth2ClientDO.class).setAutoApproveScopes(null));
         // mock 数据
         OAuth2ApproveDO approve = randomPojo(OAuth2ApproveDO.class).setUserId(userId)
@@ -104,7 +104,7 @@ public class OAuth2ApproveServiceImplTest extends BaseDbUnitTest {
         String clientId = randomString();
         List<String> requestedScopes = Lists.newArrayList("read");
         // mock 方法
-        when(oauth2ClientService.validOAuthClientFromCache(eq(clientId)))
+        when(oauth2ClientService.validateOAuth2ClientFromCache(eq(clientId)))
                 .thenReturn(randomPojo(OAuth2ClientDO.class).setAutoApproveScopes(null));
         // mock 数据
         OAuth2ApproveDO approve = randomPojo(OAuth2ApproveDO.class).setUserId(userId)

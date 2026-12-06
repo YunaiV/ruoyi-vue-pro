@@ -43,7 +43,7 @@ public class DictTypeServiceImpl implements DictTypeService {
     }
 
     @Override
-    public DictTypeDO getDictType(String type) {
+    public DictTypeDO getDictTypeByType(String type) {
         return dictTypeMapper.selectByType(type);
     }
 

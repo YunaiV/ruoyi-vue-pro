@@ -92,7 +92,7 @@ public class ApiErrorLogServiceImpl implements ApiErrorLogService {
 
     @Override
     @SuppressWarnings("DuplicatedCode")
-    public Integer cleanErrorLog(Integer exceedDay, Integer deleteLimit) {
+    public Integer cleanApiErrorLog(Integer exceedDay, Integer deleteLimit) {
         int count = 0;
         LocalDateTime expireDate = LocalDateTime.now().minusDays(exceedDay);
         // 循环删除，直到没有满足条件的数据

@@ -93,40 +93,40 @@ public class TenantServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testValidTenant_notExists() {
-        assertServiceException(() -> tenantService.validTenant(randomLongId()), TENANT_NOT_EXISTS);
+    public void testValidateTenant_notExists() {
+        assertServiceException(() -> tenantService.validateTenant(randomLongId()), TENANT_NOT_EXISTS);
     }
 
     @Test
-    public void testValidTenant_disable() {
+    public void testValidateTenant_disable() {
         // mock 数据
         TenantDO tenant = randomPojo(TenantDO.class, o -> o.setId(1L).setStatus(CommonStatusEnum.DISABLE.getStatus()));
         tenantMapper.insert(tenant);
 
         // 调用，并断言业务异常
-        assertServiceException(() -> tenantService.validTenant(1L), TENANT_DISABLE, tenant.getName());
+        assertServiceException(() -> tenantService.validateTenant(1L), TENANT_DISABLE, tenant.getName());
     }
 
     @Test
-    public void testValidTenant_expired() {
+    public void testValidateTenant_expired() {
         // mock 数据
         TenantDO tenant = randomPojo(TenantDO.class, o -> o.setId(1L).setStatus(CommonStatusEnum.ENABLE.getStatus())
                 .setExpireTime(buildTime(2020, 2, 2)));
         tenantMapper.insert(tenant);
 
         // 调用，并断言业务异常
-        assertServiceException(() -> tenantService.validTenant(1L), TENANT_EXPIRE, tenant.getName());
+        assertServiceException(() -> tenantService.validateTenant(1L), TENANT_EXPIRE, tenant.getName());
     }
 
     @Test
-    public void testValidTenant_success() {
+    public void testValidateTenant_success() {
         // mock 数据
         TenantDO tenant = randomPojo(TenantDO.class, o -> o.setId(1L).setStatus(CommonStatusEnum.ENABLE.getStatus())
                 .setExpireTime(LocalDateTime.now().plusDays(1)));
         tenantMapper.insert(tenant);
 
         // 调用，并断言业务异常
-        tenantService.validTenant(1L);
+        tenantService.validateTenant(1L);
     }
 
     @Test
@@ -143,7 +143,7 @@ public class TenantServiceImplTest extends BaseDbUnitTest {
         }).setId(null); // 设置为 null，方便后面校验
         // mock 套餐 100L
         TenantPackageDO tenantPackage = randomPojo(TenantPackageDO.class, o -> o.setId(100L));
-        when(tenantPackageService.validTenantPackage(eq(100L))).thenReturn(tenantPackage);
+        when(tenantPackageService.validateTenantPackage(eq(100L))).thenReturn(tenantPackage);
         // mock 角色 200L
         when(roleService.createRole(argThat(role -> {
             assertEquals(RoleCodeEnum.TENANT_ADMIN.getName(), role.getName());
@@ -190,7 +190,7 @@ public class TenantServiceImplTest extends BaseDbUnitTest {
         // mock 套餐
         TenantPackageDO tenantPackage = randomPojo(TenantPackageDO.class,
                 o -> o.setMenuIds(asSet(200L, 201L)));
-        when(tenantPackageService.validTenantPackage(eq(reqVO.getPackageId()))).thenReturn(tenantPackage);
+        when(tenantPackageService.validateTenantPackage(eq(reqVO.getPackageId()))).thenReturn(tenantPackage);
         // mock 所有角色
         RoleDO role100 = randomPojo(RoleDO.class, o -> o.setId(100L).setCode(RoleCodeEnum.TENANT_ADMIN.getCode()));
         role100.setTenantId(dbTenant.getId());
@@ -198,7 +198,7 @@ public class TenantServiceImplTest extends BaseDbUnitTest {
         role101.setTenantId(dbTenant.getId());
         when(roleService.getRoleList()).thenReturn(asList(role100, role101));
         // mock 每个角色的权限
-        when(permissionService.getRoleMenuListByRoleId(eq(101L))).thenReturn(asSet(201L, 202L));
+        when(permissionService.getMenuIdListByRoleId(eq(101L))).thenReturn(asSet(201L, 202L));
 
         // 调用
         tenantService.updateTenant(reqVO);

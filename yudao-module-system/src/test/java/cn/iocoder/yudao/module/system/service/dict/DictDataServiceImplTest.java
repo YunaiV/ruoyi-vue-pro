@@ -115,7 +115,7 @@ public class DictDataServiceImplTest extends BaseDbUnitTest {
                 o -> o.setStatus(randomCommonStatus()))
                 .setId(null); // 防止 id 被赋值
         // mock 方法
-        when(dictTypeService.getDictType(eq(reqVO.getDictType()))).thenReturn(randomDictTypeDO(reqVO.getDictType()));
+        when(dictTypeService.getDictTypeByType(eq(reqVO.getDictType()))).thenReturn(randomDictTypeDO(reqVO.getDictType()));
 
         // 调用
         Long dictDataId = dictDataService.createDictData(reqVO);
@@ -137,7 +137,7 @@ public class DictDataServiceImplTest extends BaseDbUnitTest {
             o.setStatus(randomCommonStatus());
         });
         // mock 方法，字典类型
-        when(dictTypeService.getDictType(eq(reqVO.getDictType()))).thenReturn(randomDictTypeDO(reqVO.getDictType()));
+        when(dictTypeService.getDictTypeByType(eq(reqVO.getDictType()))).thenReturn(randomDictTypeDO(reqVO.getDictType()));
 
         // 调用
         dictDataService.updateDictData(reqVO);
@@ -179,7 +179,7 @@ public class DictDataServiceImplTest extends BaseDbUnitTest {
     public void testValidateDictTypeExists_success() {
         // mock 方法，数据类型被禁用
         String type = randomString();
-        when(dictTypeService.getDictType(eq(type))).thenReturn(randomDictTypeDO(type));
+        when(dictTypeService.getDictTypeByType(eq(type))).thenReturn(randomDictTypeDO(type));
 
         // 调用, 成功
         dictDataService.validateDictTypeExists(type);
@@ -194,7 +194,7 @@ public class DictDataServiceImplTest extends BaseDbUnitTest {
     public void testValidateDictTypeExists_notEnable() {
         // mock 方法，数据类型被禁用
         String dictType = randomString();
-        when(dictTypeService.getDictType(eq(dictType))).thenReturn(
+        when(dictTypeService.getDictTypeByType(eq(dictType))).thenReturn(
                 randomPojo(DictTypeDO.class, o -> o.setStatus(CommonStatusEnum.DISABLE.getStatus())));
 
         // 调用, 并断言异常
@@ -307,7 +307,7 @@ public class DictDataServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testGetDictData_dictType() {
+    public void testGetDictDataByDictTypeAndValue() {
         // 准备参数
         String dictType = "yunai";
         String value = "1";
@@ -318,7 +318,7 @@ public class DictDataServiceImplTest extends BaseDbUnitTest {
         dictDataMapper.insert(dictDataDO02);
 
         // 调用
-        DictDataDO dbDictData = dictDataService.getDictData(dictType, value);
+        DictDataDO dbDictData = dictDataService.getDictDataByDictTypeAndValue(dictType, value);
         // 断言
         assertEquals(dictDataDO, dbDictData);
     }

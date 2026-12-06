@@ -82,7 +82,7 @@ public class ConfigController {
     @GetMapping(value = "/get-value-by-key")
     @Operation(summary = "根据参数键名查询参数值", description = "不可见的配置，不允许返回给前端")
     @Parameter(name = "key", description = "参数键", required = true, example = "yunai.biz.username")
-    public CommonResult<String> getConfigKey(@RequestParam("key") String key) {
+    public CommonResult<String> getConfigValueByKey(@RequestParam("key") String key) {
         ConfigDO config = configService.getConfigByKey(key);
         if (config == null) {
             return success(null);
@@ -105,8 +105,8 @@ public class ConfigController {
     @Operation(summary = "导出参数配置")
     @PreAuthorize("@ss.hasPermission('infra:config:export')")
     @ApiAccessLog(operateType = EXPORT)
-    public void exportConfig(ConfigPageReqVO exportReqVO,
-                             HttpServletResponse response) throws IOException {
+    public void exportConfigExcel(ConfigPageReqVO exportReqVO,
+                                  HttpServletResponse response) throws IOException {
         exportReqVO.setPageSize(PageParam.PAGE_SIZE_NONE);
         List<ConfigDO> list = configService.getConfigPage(exportReqVO).getList();
         // 输出

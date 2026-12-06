@@ -148,7 +148,7 @@ public class NotifyMessageServiceImplTest extends BaseDbUnitTest {
         notifyMessageMapper.insert(cloneIgnoreId(dbNotifyMessage, o -> o.setCreateTime(buildTime(2022, 2, 1))));
 
         // 调用
-        PageResult<NotifyMessageDO> pageResult = notifyMessageService.getMyMyNotifyMessagePage(reqVO, userId, userType);
+        PageResult<NotifyMessageDO> pageResult = notifyMessageService.getMyNotifyMessagePage(reqVO, userId, userType);
         // 断言
         assertEquals(1, pageResult.getTotal());
         assertEquals(1, pageResult.getList().size());
@@ -208,7 +208,7 @@ public class NotifyMessageServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testUpdateNotifyMessageRead() {
+    public void testUpdateNotifyMessageListRead() {
         // mock 数据
         NotifyMessageDO dbNotifyMessage = randomPojo(NotifyMessageDO.class, o -> { // 等会查询到
             o.setUserId(1L);
@@ -231,7 +231,7 @@ public class NotifyMessageServiceImplTest extends BaseDbUnitTest {
         Integer userType = UserTypeEnum.ADMIN.getValue();
 
         // 调用
-        int updateCount = notifyMessageService.updateNotifyMessageRead(ids, userId, userType);
+        int updateCount = notifyMessageService.updateNotifyMessageListRead(ids, userId, userType);
         // 断言
         assertEquals(1, updateCount);
         NotifyMessageDO notifyMessage = notifyMessageMapper.selectById(dbNotifyMessage.getId());
@@ -240,7 +240,7 @@ public class NotifyMessageServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testUpdateNotifyMessageRead_emptyIds() {
+    public void testUpdateNotifyMessageListRead_emptyIds() {
         // mock 数据
         NotifyMessageDO dbNotifyMessage = randomPojo(NotifyMessageDO.class, o -> {
             o.setUserId(1L);
@@ -252,7 +252,7 @@ public class NotifyMessageServiceImplTest extends BaseDbUnitTest {
         notifyMessageMapper.insert(dbNotifyMessage);
 
         // 调用
-        int updateCount = notifyMessageService.updateNotifyMessageRead(Collections.emptyList(),
+        int updateCount = notifyMessageService.updateNotifyMessageListRead(Collections.emptyList(),
                 1L, UserTypeEnum.ADMIN.getValue());
         // 断言：空编号列表不更新任何站内信，也不会变成全部已读
         assertEquals(0, updateCount);

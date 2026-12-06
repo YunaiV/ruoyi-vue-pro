@@ -136,7 +136,7 @@ public class DictDataServiceImpl implements DictDataService {
 
     @VisibleForTesting
     public void validateDictTypeExists(String type) {
-        DictTypeDO dictType = dictTypeService.getDictType(type);
+        DictTypeDO dictType = dictTypeService.getDictTypeByType(type);
         if (dictType == null) {
             throw exception(DICT_TYPE_NOT_EXISTS);
         }
@@ -165,7 +165,7 @@ public class DictDataServiceImpl implements DictDataService {
     }
 
     @Override
-    public DictDataDO getDictData(String dictType, String value) {
+    public DictDataDO getDictDataByDictTypeAndValue(String dictType, String value) {
         return dictDataMapper.selectByDictTypeAndValue(dictType, value);
     }
 

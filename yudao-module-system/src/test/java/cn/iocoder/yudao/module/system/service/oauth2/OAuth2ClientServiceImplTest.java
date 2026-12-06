@@ -187,7 +187,7 @@ public class OAuth2ClientServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testValidOAuthClientFromCache() {
+    public void testValidateOAuth2ClientFromCache() {
         try (MockedStatic<SpringUtil> springUtilMockedStatic = mockStatic(SpringUtil.class)) {
             springUtilMockedStatic.when(() -> SpringUtil.getBean(eq(OAuth2ClientServiceImpl.class)))
                     .thenReturn(oauth2ClientService);
@@ -201,30 +201,30 @@ public class OAuth2ClientServiceImplTest extends BaseDbUnitTest {
             oauth2ClientMapper.insert(client02);
 
             // 调用，并断言
-            assertServiceException(() -> oauth2ClientService.validOAuthClientFromCache(randomString(),
+            assertServiceException(() -> oauth2ClientService.validateOAuth2ClientFromCache(randomString(),
                     null, null, null, null), OAUTH2_CLIENT_NOT_EXISTS);
-            assertServiceException(() -> oauth2ClientService.validOAuthClientFromCache("disable",
+            assertServiceException(() -> oauth2ClientService.validateOAuth2ClientFromCache("disable",
                     null, null, null, null), OAUTH2_CLIENT_DISABLE);
-            assertServiceException(() -> oauth2ClientService.validOAuthClientFromCache("default",
+            assertServiceException(() -> oauth2ClientService.validateOAuth2ClientFromCache("default",
                     randomString(), null, null, null), OAUTH2_CLIENT_CLIENT_SECRET_ERROR);
-            assertServiceException(() -> oauth2ClientService.validOAuthClientFromCache("default",
+            assertServiceException(() -> oauth2ClientService.validateOAuth2ClientFromCache("default",
                     null, randomString(), null, null), OAUTH2_CLIENT_AUTHORIZED_GRANT_TYPE_NOT_EXISTS);
-            assertServiceException(() -> oauth2ClientService.validOAuthClientFromCache("default",
+            assertServiceException(() -> oauth2ClientService.validateOAuth2ClientFromCache("default",
                     null, null, Collections.singleton(randomString()), null), OAUTH2_CLIENT_SCOPE_OVER);
-            assertServiceException(() -> oauth2ClientService.validOAuthClientFromCache("default",
+            assertServiceException(() -> oauth2ClientService.validateOAuth2ClientFromCache("default",
                     null, null, null, "test"), OAUTH2_CLIENT_REDIRECT_URI_NOT_MATCH, "test");
             // 成功调用（1：参数完整）
-            OAuth2ClientDO result = oauth2ClientService.validOAuthClientFromCache(client.getClientId(), client.getSecret(),
+            OAuth2ClientDO result = oauth2ClientService.validateOAuth2ClientFromCache(client.getClientId(), client.getSecret(),
                     client.getAuthorizedGrantTypes().get(0), client.getScopes(), client.getRedirectUris().get(0));
             assertPojoEquals(client, result);
             // 成功调用（2：只有 clientId 参数）
-            result = oauth2ClientService.validOAuthClientFromCache(client.getClientId());
+            result = oauth2ClientService.validateOAuth2ClientFromCache(client.getClientId());
             assertPojoEquals(client, result);
         }
     }
 
     @Test
-    public void testValidOAuthClientFromCache_redirectUriExactMatch() {
+    public void testValidateOAuth2ClientFromCache_redirectUriExactMatch() {
         try (MockedStatic<SpringUtil> springUtilMockedStatic = mockStatic(SpringUtil.class)) {
             springUtilMockedStatic.when(() -> SpringUtil.getBean(eq(OAuth2ClientServiceImpl.class)))
                     .thenReturn(oauth2ClientService);
@@ -236,9 +236,9 @@ public class OAuth2ClientServiceImplTest extends BaseDbUnitTest {
             oauth2ClientMapper.insert(client);
 
             // 成功调用：与注册的回调地址完全一致
-            assertPojoEquals(client, oauth2ClientService.validOAuthClientFromCache("default",
+            assertPojoEquals(client, oauth2ClientService.validateOAuth2ClientFromCache("default",
                     null, null, null, "https://sso.iocoder.cn"));
-            assertPojoEquals(client, oauth2ClientService.validOAuthClientFromCache("default",
+            assertPojoEquals(client, oauth2ClientService.validateOAuth2ClientFromCache("default",
                     null, null, null, "https://www.iocoder.cn/callback"));
             // 失败调用：host 前缀、userinfo、端口、路径、query、fragment 等混淆
             for (String redirectUri : Arrays.asList(
@@ -252,7 +252,7 @@ public class OAuth2ClientServiceImplTest extends BaseDbUnitTest {
                     "https://www.iocoder.cn/callback?next=https://evil.com",
                     "https://www.iocoder.cn/callback#evil",
                     "HTTPS://WWW.IOCODER.CN/callback")) {
-                assertServiceException(() -> oauth2ClientService.validOAuthClientFromCache("default",
+                assertServiceException(() -> oauth2ClientService.validateOAuth2ClientFromCache("default",
                         null, null, null, redirectUri), OAUTH2_CLIENT_REDIRECT_URI_NOT_MATCH, redirectUri);
             }
         }

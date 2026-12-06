@@ -369,7 +369,7 @@ public class AdminUserServiceImpl implements AdminUserService {
         // 如果有角色编号，查询角色对应的用户编号
         Set<Long> userIds = null;
         if (reqVO.getRoleId() != null) {
-            userIds = permissionService.getUserRoleIdListByRoleId(singleton(reqVO.getRoleId()));
+            userIds = permissionService.getUserIdListByRoleIds(singleton(reqVO.getRoleId()));
             if (CollUtil.isEmpty(userIds)) {
                 return PageResult.empty();
             }
@@ -412,7 +412,7 @@ public class AdminUserServiceImpl implements AdminUserService {
         return userMapper.selectByIds(ids);
     }
 
-    public List<AdminUserDO> getUserListAll() {
+    public List<AdminUserDO> getUserList() {
         return userMapper.selectList();
     }
 

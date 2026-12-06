@@ -25,7 +25,7 @@ public class TenantApiImpl implements TenantCommonApi {
 
     @Override
     public void validateTenant(Long id) {
-        tenantService.validTenant(id);
+        tenantService.validateTenant(id);
     }
 
 }

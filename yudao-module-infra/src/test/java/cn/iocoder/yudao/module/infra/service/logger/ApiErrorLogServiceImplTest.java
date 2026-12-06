@@ -162,7 +162,7 @@ public class ApiErrorLogServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testCleanJobLog() {
+    public void testCleanApiErrorLog() {
         // mock 数据
         ApiErrorLogDO log01 = randomPojo(ApiErrorLogDO.class, o -> o.setCreateTime(addTime(Duration.ofDays(-3))));
         apiErrorLogMapper.insert(log01);
@@ -173,7 +173,7 @@ public class ApiErrorLogServiceImplTest extends BaseDbUnitTest {
         Integer deleteLimit = 1;
 
         // 调用
-        Integer count = apiErrorLogService.cleanErrorLog(exceedDay, deleteLimit);
+        Integer count = apiErrorLogService.cleanApiErrorLog(exceedDay, deleteLimit);
         // 断言
         assertEquals(1, count);
         List<ApiErrorLogDO> logs = apiErrorLogMapper.selectList();

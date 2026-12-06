@@ -601,13 +601,13 @@ public class CodegenServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testGenerationCodes_tableNotExists() {
-        assertServiceException(() -> codegenService.generationCodes(randomLongId()),
+    public void testGenerateCodes_tableNotExists() {
+        assertServiceException(() -> codegenService.generateCodes(randomLongId()),
                 CODEGEN_TABLE_NOT_EXISTS);
     }
 
     @Test
-    public void testGenerationCodes_columnNotExists() {
+    public void testGenerateCodes_columnNotExists() {
         // mock 数据（CodegenTableDO）
         CodegenTableDO table = randomPojo(CodegenTableDO.class,
                 o -> o.setScene(CodegenSceneEnum.ADMIN.getScene())
@@ -617,12 +617,12 @@ public class CodegenServiceImplTest extends BaseDbUnitTest {
         Long tableId = table.getId();
 
         // 调用，并断言
-        assertServiceException(() -> codegenService.generationCodes(tableId),
+        assertServiceException(() -> codegenService.generateCodes(tableId),
                 CODEGEN_COLUMN_NOT_EXISTS);
     }
 
     @Test
-    public void testGenerationCodes_sub_tableNotExists() {
+    public void testGenerateCodes_sub_tableNotExists() {
         // mock 数据（CodegenTableDO）
         CodegenTableDO table = randomPojo(CodegenTableDO.class,
                 o -> o.setScene(CodegenSceneEnum.ADMIN.getScene())
@@ -635,12 +635,12 @@ public class CodegenServiceImplTest extends BaseDbUnitTest {
         Long tableId = table.getId();
 
         // 调用，并断言
-        assertServiceException(() -> codegenService.generationCodes(tableId),
+        assertServiceException(() -> codegenService.generateCodes(tableId),
                 CODEGEN_MASTER_GENERATION_FAIL_NO_SUB_TABLE);
     }
 
     @Test
-    public void testGenerationCodes_sub_columnNotExists() {
+    public void testGenerateCodes_sub_columnNotExists() {
         // mock 数据（CodegenTableDO）
         CodegenTableDO table = randomPojo(CodegenTableDO.class,
                 o -> o.setScene(CodegenSceneEnum.ADMIN.getScene())
@@ -659,12 +659,12 @@ public class CodegenServiceImplTest extends BaseDbUnitTest {
         Long tableId = table.getId();
 
         // 调用，并断言
-        assertServiceException(() -> codegenService.generationCodes(tableId),
+        assertServiceException(() -> codegenService.generateCodes(tableId),
                 CODEGEN_SUB_COLUMN_NOT_EXISTS, subTable.getId());
     }
 
     @Test
-    public void testGenerationCodes_tree_columnNotExists() {
+    public void testGenerateCodes_tree_columnNotExists() {
         // mock 数据（CodegenTableDO：树表的父编号字段已不存在）
         CodegenTableDO table = randomPojo(CodegenTableDO.class,
                 o -> o.setScene(CodegenSceneEnum.ADMIN.getScene())
@@ -680,14 +680,14 @@ public class CodegenServiceImplTest extends BaseDbUnitTest {
         Long tableId = table.getId();
 
         // 调用，并断言异常
-        assertServiceException(() -> codegenService.generationCodes(tableId),
+        assertServiceException(() -> codegenService.generateCodes(tableId),
                 CODEGEN_TREE_COLUMN_NOT_EXISTS, missingColumnId);
         // 断言：未执行生成
         verify(codegenEngine, never()).execute(any(), any(), any(), any(), any());
     }
 
     @Test
-    public void testGenerationCodes_one_success() {
+    public void testGenerateCodes_one_success() {
         // mock 数据（CodegenTableDO）
         CodegenTableDO table = randomPojo(CodegenTableDO.class,
                 o -> o.setScene(CodegenSceneEnum.ADMIN.getScene())
@@ -715,13 +715,13 @@ public class CodegenServiceImplTest extends BaseDbUnitTest {
         Long tableId = table.getId();
 
         // 调用
-        Map<String, String> result = codegenService.generationCodes(tableId);
+        Map<String, String> result = codegenService.generateCodes(tableId);
         // 断言
         assertSame(codes, result);
     }
 
     @Test
-    public void testGenerationCodes_master_success() {
+    public void testGenerateCodes_master_success() {
         // mock 数据（CodegenTableDO）
         CodegenTableDO table = randomPojo(CodegenTableDO.class,
                 o -> o.setScene(CodegenSceneEnum.ADMIN.getScene())
@@ -768,7 +768,7 @@ public class CodegenServiceImplTest extends BaseDbUnitTest {
         Long tableId = table.getId();
 
         // 调用
-        Map<String, String> result = codegenService.generationCodes(tableId);
+        Map<String, String> result = codegenService.generateCodes(tableId);
         // 断言
         assertSame(codes, result);
     }

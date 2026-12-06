@@ -44,7 +44,7 @@ public class NotifyMessageServiceImpl implements NotifyMessageService {
     }
 
     @Override
-    public PageResult<NotifyMessageDO> getMyMyNotifyMessagePage(NotifyMessageMyPageReqVO pageReqVO, Long userId, Integer userType) {
+    public PageResult<NotifyMessageDO> getMyNotifyMessagePage(NotifyMessageMyPageReqVO pageReqVO, Long userId, Integer userType) {
         return notifyMessageMapper.selectPage(pageReqVO, userId, userType);
     }
 
@@ -64,7 +64,7 @@ public class NotifyMessageServiceImpl implements NotifyMessageService {
     }
 
     @Override
-    public int updateNotifyMessageRead(Collection<Long> ids, Long userId, Integer userType) {
+    public int updateNotifyMessageListRead(Collection<Long> ids, Long userId, Integer userType) {
         if (CollUtil.isEmpty(ids)) {
             return 0;
         }

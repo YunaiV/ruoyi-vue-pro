@@ -80,7 +80,7 @@ public class TenantServiceImpl implements TenantService {
     }
 
     @Override
-    public void validTenant(Long id) {
+    public void validateTenant(Long id) {
         TenantDO tenant = getTenant(id);
         if (tenant == null) {
             throw exception(TENANT_NOT_EXISTS);
@@ -98,11 +98,11 @@ public class TenantServiceImpl implements TenantService {
     @DataPermission(enable = false) // 参见 https://gitee.com/zhijiantianya/ruoyi-vue-pro/pulls/1154 说明
     public Long createTenant(TenantSaveReqVO createReqVO) {
         // 校验租户名称是否重复
-        validTenantNameDuplicate(createReqVO.getName(), null);
+        validateTenantNameDuplicate(createReqVO.getName(), null);
         // 校验租户域名是否重复
-        validTenantWebsiteDuplicate(createReqVO.getWebsites(), null);
+        validateTenantWebsiteDuplicate(createReqVO.getWebsites(), null);
         // 校验套餐被禁用
-        TenantPackageDO tenantPackage = tenantPackageService.validTenantPackage(createReqVO.getPackageId());
+        TenantPackageDO tenantPackage = tenantPackageService.validateTenantPackage(createReqVO.getPackageId());
 
         // 创建租户
         TenantDO tenant = BeanUtils.toBean(createReqVO, TenantDO.class);
@@ -150,11 +150,11 @@ public class TenantServiceImpl implements TenantService {
         // 校验存在
         TenantDO tenant = validateUpdateTenant(updateReqVO.getId());
         // 校验租户名称是否重复
-        validTenantNameDuplicate(updateReqVO.getName(), updateReqVO.getId());
+        validateTenantNameDuplicate(updateReqVO.getName(), updateReqVO.getId());
         // 校验租户域名是否重复
-        validTenantWebsiteDuplicate(updateReqVO.getWebsites(), updateReqVO.getId());
+        validateTenantWebsiteDuplicate(updateReqVO.getWebsites(), updateReqVO.getId());
         // 校验套餐被禁用
-        TenantPackageDO tenantPackage = tenantPackageService.validTenantPackage(updateReqVO.getPackageId());
+        TenantPackageDO tenantPackage = tenantPackageService.validateTenantPackage(updateReqVO.getPackageId());
 
         // 更新租户
         TenantDO updateObj = BeanUtils.toBean(updateReqVO, TenantDO.class);
@@ -165,7 +165,7 @@ public class TenantServiceImpl implements TenantService {
         }
     }
 
-    private void validTenantNameDuplicate(String name, Long id) {
+    private void validateTenantNameDuplicate(String name, Long id) {
         TenantDO tenant = tenantMapper.selectByName(name);
         if (tenant == null) {
             return;
@@ -185,7 +185,7 @@ public class TenantServiceImpl implements TenantService {
      * @param websites 域名列表
      * @param excludeId 修改时传当前租户编号，排除其自身；新增时为 null
      */
-    private void validTenantWebsiteDuplicate(List<String> websites, Long excludeId) {
+    private void validateTenantWebsiteDuplicate(List<String> websites, Long excludeId) {
         if (CollUtil.isEmpty(websites)) {
             return;
         }
@@ -217,7 +217,7 @@ public class TenantServiceImpl implements TenantService {
                     return;
                 }
                 // 如果是其他角色，则去掉超过套餐的权限
-                Set<Long> roleMenuIds = permissionService.getRoleMenuListByRoleId(role.getId());
+                Set<Long> roleMenuIds = permissionService.getMenuIdListByRoleId(role.getId());
                 roleMenuIds = CollUtil.intersectionDistinct(roleMenuIds, menuIds);
                 permissionService.assignRoleMenu(role.getId(), roleMenuIds);
                 log.info("[updateTenantRoleMenu][角色({}/{}) 的权限修改为({})]", role.getId(), role.getTenantId(), roleMenuIds);

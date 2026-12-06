@@ -24,9 +24,9 @@ public class TenantFrameworkServiceImpl implements TenantFrameworkService {
     private final TenantCommonApi tenantApi;
 
     /**
-     * 针对 {@link #getTenantIds()} 的缓存
+     * 针对 {@link #getTenantIdList()} 的缓存
      */
-    private final LoadingCache<Object, List<Long>> getTenantIdsCache = CacheUtils.buildAsyncReloadingCache(
+    private final LoadingCache<Object, List<Long>> getTenantIdListCache = CacheUtils.buildAsyncReloadingCache(
             Duration.ofMinutes(1L), // 过期时间 1 分钟
             new CacheLoader<Object, List<Long>>() {
 
@@ -58,8 +58,8 @@ public class TenantFrameworkServiceImpl implements TenantFrameworkService {
 
     @Override
     @SneakyThrows
-    public List<Long> getTenantIds() {
-        return getTenantIdsCache.get(Boolean.TRUE);
+    public List<Long> getTenantIdList() {
+        return getTenantIdListCache.get(Boolean.TRUE);
     }
 
     @Override

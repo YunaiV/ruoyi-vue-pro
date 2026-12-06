@@ -90,7 +90,7 @@ public class DictTypeServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testGetDictType_type() {
+    public void testGetDictTypeByType() {
         // mock 数据
         DictTypeDO dbDictType = randomDictTypeDO();
         dictTypeMapper.insert(dbDictType);
@@ -98,7 +98,7 @@ public class DictTypeServiceImplTest extends BaseDbUnitTest {
         String type = dbDictType.getType();
 
         // 调用
-        DictTypeDO dictType = dictTypeService.getDictType(type);
+        DictTypeDO dictType = dictTypeService.getDictTypeByType(type);
         // 断言
         assertNotNull(dictType);
         assertPojoEquals(dbDictType, dictType);
