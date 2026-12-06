@@ -46,7 +46,7 @@ public interface OAuth2OpenConvert {
         Map<String, OAuth2ApproveDO> approveMap = CollectionUtils.convertMap(approves, OAuth2ApproveDO::getScope);
         client.getScopes().forEach(scope -> {
             OAuth2ApproveDO approve = approveMap.get(scope);
-            scopes.add(new KeyValue<>(scope, approve != null ? approve.getApproved() : false));
+            scopes.add(new KeyValue<>(scope, approve != null && approve.getApproved()));
         });
         // 拼接返回
         return new OAuth2OpenAuthorizeInfoRespVO(

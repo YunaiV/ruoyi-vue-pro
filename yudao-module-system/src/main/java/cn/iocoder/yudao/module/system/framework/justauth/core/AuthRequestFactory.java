@@ -295,8 +295,11 @@ public class AuthRequestFactory {
     /**
      * 配置 http 相关的配置
      *
+     * 只有该平台配置了代理时，才设置 authConfig 的 HttpConfig（超时时间与代理一起设置）
+     *
      * @param authSource {@link AuthSource}
      * @param authConfig {@link AuthConfig}
+     * @param httpConfig 全局的 http 配置，为空时不处理
      */
     private void configureHttpConfig(String authSource, AuthConfig authConfig, JustAuthProperties.JustAuthHttpConfig httpConfig) {
         if (null == httpConfig) {

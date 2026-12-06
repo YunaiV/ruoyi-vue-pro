@@ -9,6 +9,11 @@ import org.apache.ibatis.annotations.Mapper;
 
 import java.util.List;
 
+/**
+ * 社交客户端 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface SocialClientMapper extends BaseMapperX<SocialClientDO> {
 

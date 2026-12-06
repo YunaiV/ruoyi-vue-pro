@@ -14,9 +14,11 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 import static cn.hutool.core.util.RandomUtil.randomEle;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils.buildBetweenTime;
 import static cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils.buildTime;
 import static cn.iocoder.yudao.framework.common.util.object.ObjectUtils.cloneIgnoreId;
@@ -166,19 +168,19 @@ public class DictTypeServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetDictTypeList() {
-        // 准备参数
+        // mock 数据
         DictTypeDO dictTypeDO01 = randomDictTypeDO();
         dictTypeMapper.insert(dictTypeDO01);
         DictTypeDO dictTypeDO02 = randomDictTypeDO();
         dictTypeMapper.insert(dictTypeDO02);
-        // mock 方法
 
         // 调用
         List<DictTypeDO> dictTypeDOList = dictTypeService.getDictTypeList();
-        // 断言
+        // 断言：列表查询没有排序，按编号匹配后比较
         assertEquals(2, dictTypeDOList.size());
-        assertPojoEquals(dictTypeDO01, dictTypeDOList.get(0));
-        assertPojoEquals(dictTypeDO02, dictTypeDOList.get(1));
+        Map<Long, DictTypeDO> dictTypeMap = convertMap(dictTypeDOList, DictTypeDO::getId);
+        assertPojoEquals(dictTypeDO01, dictTypeMap.get(dictTypeDO01.getId()));
+        assertPojoEquals(dictTypeDO02, dictTypeMap.get(dictTypeDO02.getId()));
     }
 
     @Test

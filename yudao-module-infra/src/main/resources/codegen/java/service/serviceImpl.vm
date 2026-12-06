@@ -80,7 +80,7 @@ public class ${table.className}ServiceImpl implements ${table.className}Service 
         ${table.className}DO ${classNameVar} = BeanUtils.toBean(createReqVO, ${table.className}DO.class);
         ${classNameVar}Mapper.insert(${classNameVar});
 #else
-        ${saveReqVOVar}.clean() // 清理掉创建、更新时间等相关属性值
+        ${saveReqVOVar}.clean(); // 清理掉创建、更新时间等相关属性值
         ${classNameVar}Mapper.insert(${saveReqVOVar});
 #end
 
@@ -153,7 +153,7 @@ public class ${table.className}ServiceImpl implements ${table.className}Service 
         ${table.className}DO updateObj = BeanUtils.toBean(updateReqVO, ${table.className}DO.class);
         ${classNameVar}Mapper.updateById(updateObj);
 #else
-        ${updateReqVOVar}.clean() // 清理掉创建、更新时间等相关属性值
+        ${updateReqVOVar}.clean(); // 清理掉创建、更新时间等相关属性值
         ${classNameVar}Mapper.updateById(${updateReqVOVar});
 #end
 ## 特殊：主子表专属逻辑（非 ERP 模式）
@@ -212,7 +212,7 @@ public class ${table.className}ServiceImpl implements ${table.className}Service 
     #if ( $subTables && $subTables.size() > 0)
     @Transactional(rollbackFor = Exception.class)
     #end
-    public void delete${simpleClassName}ListByIds(List<${primaryColumn.javaType}> ids) {
+    public void delete${simpleClassName}List(List<${primaryColumn.javaType}> ids) {
         // 删除
         ${classNameVar}Mapper.deleteByIds(ids);
     ## 特殊：主子表专属逻辑
@@ -242,7 +242,7 @@ public class ${table.className}ServiceImpl implements ${table.className}Service 
 #set ($TreeParentJavaField = $treeParentColumn.javaField.substring(0,1).toUpperCase() + ${treeParentColumn.javaField.substring(1)})##首字母大写
 #set ($TreeNameJavaField = $treeNameColumn.javaField.substring(0,1).toUpperCase() + ${treeNameColumn.javaField.substring(1)})##首字母大写
     private void validateParent${simpleClassName}(Long id, Long ${treeParentColumn.javaField}) {
-        if (${treeParentColumn.javaField} == null || ${simpleClassName}DO.${treeParentColumn_javaField_underlineCase.toUpperCase()}_ROOT.equals(${treeParentColumn.javaField})) {
+        if (${treeParentColumn.javaField} == null || ${table.className}DO.${treeParentColumn_javaField_underlineCase.toUpperCase()}_ROOT.equals(${treeParentColumn.javaField})) {
             return;
         }
         // 1. 不能设置自己为父${table.classComment}
@@ -250,7 +250,7 @@ public class ${table.className}ServiceImpl implements ${table.className}Service 
             throw exception(${simpleClassName_underlineCase.toUpperCase()}_PARENT_ERROR);
         }
         // 2. 父${table.classComment}不存在
-        ${simpleClassName}DO parent${simpleClassName} = ${classNameVar}Mapper.selectById(${treeParentColumn.javaField});
+        ${table.className}DO parent${simpleClassName} = ${classNameVar}Mapper.selectById(${treeParentColumn.javaField});
         if (parent${simpleClassName} == null) {
             throw exception(${simpleClassName_underlineCase.toUpperCase()}_PARENT_NOT_EXITS);
         }
@@ -265,7 +265,7 @@ public class ${table.className}ServiceImpl implements ${table.className}Service 
                 throw exception(${simpleClassName_underlineCase.toUpperCase()}_PARENT_IS_CHILD);
             }
             // 3.2 继续递归下一级父${table.classComment}
-            if (${treeParentColumn.javaField} == null || ${simpleClassName}DO.${treeParentColumn_javaField_underlineCase.toUpperCase()}_ROOT.equals(${treeParentColumn.javaField})) {
+            if (${treeParentColumn.javaField} == null || ${table.className}DO.${treeParentColumn_javaField_underlineCase.toUpperCase()}_ROOT.equals(${treeParentColumn.javaField})) {
                 break;
             }
             parent${simpleClassName} = ${classNameVar}Mapper.selectById(${treeParentColumn.javaField});
@@ -276,7 +276,7 @@ public class ${table.className}ServiceImpl implements ${table.className}Service 
     }
 
     private void validate${simpleClassName}${TreeNameJavaField}Unique(Long id, Long ${treeParentColumn.javaField}, String ${treeNameColumn.javaField}) {
-        ${simpleClassName}DO ${classNameVar} = ${classNameVar}Mapper.selectBy${TreeParentJavaField}And${TreeNameJavaField}(${treeParentColumn.javaField}, ${treeNameColumn.javaField});
+        ${table.className}DO ${classNameVar} = ${classNameVar}Mapper.selectBy${TreeParentJavaField}And${TreeNameJavaField}(${treeParentColumn.javaField}, ${treeNameColumn.javaField});
         if (${classNameVar} == null) {
             return;
         }
@@ -376,7 +376,7 @@ public class ${table.className}ServiceImpl implements ${table.className}Service 
 
 #if ($deleteBatchEnable)
 	@Override
-	public void delete${subSimpleClassName}ListByIds(List<${subPrimaryColumn.javaType}> ids) {
+	public void delete${subSimpleClassName}List(List<${subPrimaryColumn.javaType}> ids) {
         // 删除
         ${subClassNameVars.get($index)}Mapper.deleteByIds(ids);
 	}

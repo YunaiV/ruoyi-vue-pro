@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.infra.service.config;
 
+import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.infra.controller.admin.config.vo.ConfigPageReqVO;
 import cn.iocoder.yudao.module.infra.controller.admin.config.vo.ConfigSaveReqVO;
@@ -67,6 +69,9 @@ public class ConfigServiceImpl implements ConfigService {
 
     @Override
     public void deleteConfigList(List<Long> ids) {
+        if (CollUtil.isEmpty(ids)) {
+            return;
+        }
         // 校验是否有内置配置
         List<ConfigDO> configs = configMapper.selectByIds(ids);
         configs.forEach(config -> {
@@ -116,7 +121,7 @@ public class ConfigServiceImpl implements ConfigService {
         if (id == null) {
             throw exception(CONFIG_KEY_DUPLICATE);
         }
-        if (!config.getId().equals(id)) {
+        if (ObjUtil.notEqual(config.getId(), id)) {
             throw exception(CONFIG_KEY_DUPLICATE);
         }
     }

@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.system.controller.admin.sms.vo.channel;
 
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -17,7 +19,8 @@ import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_
 @ToString(callSuper = true)
 public class SmsChannelPageReqVO extends PageParam {
 
-    @Schema(description = "任务状态", example = "1")
+    @Schema(description = "启用状态，参见 CommonStatusEnum 枚举", example = "1")
+    @InEnum(value = CommonStatusEnum.class, message = "启用状态必须是 {value}")
     private Integer status;
 
     @Schema(description = "短信签名，模糊匹配", example = "芋道源码")

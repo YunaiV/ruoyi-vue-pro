@@ -22,8 +22,10 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import jakarta.annotation.Resource;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.SetUtils.asSet;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertPojoEquals;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
@@ -156,17 +158,19 @@ public class DeptServiceImplTest extends BaseDbUnitTest {
         deptMapper.insert(childrenDeptDO);
         DeptDO anotherDept = randomPojo(DeptDO.class);
         deptMapper.insert(anotherDept);
-
-        // 准备参数（包含有子部门的 parentDept）
-        List<Long> ids = Arrays.asList(parentDept.getId(), anotherDept.getId());
+        // 准备参数（包含有子部门的 parentDept，放在没有子部门的 anotherDept 之后）
+        List<Long> ids = Arrays.asList(anotherDept.getId(), parentDept.getId());
         Long userId = randomLongId();
         // mock 方法（数据权限为全部）
         DeptDataPermissionRespDTO deptDataPermission = new DeptDataPermissionRespDTO();
         deptDataPermission.setAll(true);
         when(permissionService.getDeptDataPermission(eq(userId))).thenReturn(deptDataPermission);
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> deptService.deleteDeptList(ids, userId), DEPT_EXITS_CHILDREN);
+        // 断言：整体拒绝，排在前面、没有子部门的 anotherDept 也未被删除
+        assertNotNull(deptMapper.selectById(parentDept.getId()));
+        assertNotNull(deptMapper.selectById(anotherDept.getId()));
     }
 
     @Test
@@ -364,14 +368,19 @@ public class DeptServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<DeptDO> deptDOList = deptService.getDeptList(ids);
-        // 断言
+        // 断言：按编号查询不保证顺序，按编号匹配后比较
         assertEquals(2, deptDOList.size());
-        assertEquals(deptDO01, deptDOList.get(0));
-        assertEquals(deptDO02, deptDOList.get(1));
+        Map<Long, DeptDO> deptMap = convertMap(deptDOList, DeptDO::getId);
+        assertEquals(deptDO01, deptMap.get(deptDO01.getId()));
+        assertEquals(deptDO02, deptMap.get(deptDO02.getId()));
     }
 
     @Test
     public void testGetDeptList_reqVO() {
+        // 准备参数
+        DeptListReqVO reqVO = new DeptListReqVO();
+        reqVO.setName("开");
+        reqVO.setStatus(CommonStatusEnum.ENABLE.getStatus());
         // mock 数据
         DeptDO dept = randomPojo(DeptDO.class, o -> { // 等会查询到
             o.setName("开发部");
@@ -382,10 +391,6 @@ public class DeptServiceImplTest extends BaseDbUnitTest {
         deptMapper.insert(ObjectUtils.cloneIgnoreId(dept, o -> o.setName("发")));
         // 测试 status 不匹配
         deptMapper.insert(ObjectUtils.cloneIgnoreId(dept, o -> o.setStatus(CommonStatusEnum.DISABLE.getStatus())));
-        // 准备参数
-        DeptListReqVO reqVO = new DeptListReqVO();
-        reqVO.setName("开");
-        reqVO.setStatus(CommonStatusEnum.ENABLE.getStatus());
 
         // 调用
         List<DeptDO> sysDeptDOS = deptService.getDeptList(reqVO);

@@ -43,7 +43,7 @@ public interface InfraStudentService {
     *
     * @param ids 编号
     */
-    void deleteStudentListByIds(List<Long> ids);
+    void deleteStudentList(List<Long> ids);
 
     /**
      * 获得学生

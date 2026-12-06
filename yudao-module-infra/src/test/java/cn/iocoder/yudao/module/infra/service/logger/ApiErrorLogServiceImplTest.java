@@ -24,6 +24,7 @@ import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomLongId
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
 import static cn.iocoder.yudao.module.infra.enums.ErrorCodeConstants.API_ERROR_LOG_NOT_FOUND;
 import static cn.iocoder.yudao.module.infra.enums.ErrorCodeConstants.API_ERROR_LOG_PROCESSED;
+import static cn.iocoder.yudao.module.infra.enums.ErrorCodeConstants.API_ERROR_LOG_PROCESS_STATUS_INVALID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
@@ -98,7 +99,8 @@ public class ApiErrorLogServiceImplTest extends BaseDbUnitTest {
         apiErrorLogMapper.insert(apiErrorLogDO);
         // 准备参数
         Long id = apiErrorLogDO.getId();
-        Integer processStatus = randomEle(ApiErrorLogProcessStatusEnum.values()).getStatus();
+        Integer processStatus = randomEle(new ApiErrorLogProcessStatusEnum[]{
+                ApiErrorLogProcessStatusEnum.DONE, ApiErrorLogProcessStatusEnum.IGNORE}).getStatus();
         Long processUserId = randomLongId();
 
         // 调用
@@ -118,7 +120,7 @@ public class ApiErrorLogServiceImplTest extends BaseDbUnitTest {
         apiErrorLogMapper.insert(apiErrorLogDO);
         // 准备参数
         Long id = apiErrorLogDO.getId();
-        Integer processStatus = randomEle(ApiErrorLogProcessStatusEnum.values()).getStatus();
+        Integer processStatus = ApiErrorLogProcessStatusEnum.IGNORE.getStatus();
         Long processUserId = randomLongId();
 
         // 调用，并断言异常
@@ -128,10 +130,29 @@ public class ApiErrorLogServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testUpdateApiErrorLogProcess_statusInvalid() {
+        // mock 数据
+        ApiErrorLogDO apiErrorLogDO = randomPojo(ApiErrorLogDO.class,
+                o -> o.setProcessStatus(ApiErrorLogProcessStatusEnum.INIT.getStatus()));
+        apiErrorLogMapper.insert(apiErrorLogDO);
+        // 准备参数（目标状态为未处理）
+        Long id = apiErrorLogDO.getId();
+        Integer processStatus = ApiErrorLogProcessStatusEnum.INIT.getStatus();
+        Long processUserId = randomLongId();
+
+        // 调用，并断言异常
+        assertServiceException(() ->
+                apiErrorLogService.updateApiErrorLogProcess(id, processStatus, processUserId),
+                API_ERROR_LOG_PROCESS_STATUS_INVALID);
+        // 断言：记录未被修改
+        assertPojoEquals(apiErrorLogDO, apiErrorLogMapper.selectById(id));
+    }
+
+    @Test
     public void testUpdateApiErrorLogProcess_notFound() {
         // 准备参数
         Long id = randomLongId();
-        Integer processStatus = randomEle(ApiErrorLogProcessStatusEnum.values()).getStatus();
+        Integer processStatus = ApiErrorLogProcessStatusEnum.DONE.getStatus();
         Long processUserId = randomLongId();
 
         // 调用，并断言异常

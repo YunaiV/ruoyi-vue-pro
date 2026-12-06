@@ -357,7 +357,7 @@ public class OAuth2OpenControllerTest extends BaseMockitoUnitTest {
         // 准备参数：按真实 handler 读取访问日志注解
         HandlerMethod handlerMethod = new HandlerMethod(oauth2OpenController, Arrays.stream(
                 OAuth2OpenController.class.getMethods()).filter(method -> method.getName().equals("postAccessToken"))
-                .findFirst().orElseThrow());
+                .findFirst().orElseThrow(AssertionError::new));
         ApiAccessLog annotation = ApiAccessLogFilter.getApiAccessLogAnnotation(handlerMethod);
         assertNotNull(annotation);
 

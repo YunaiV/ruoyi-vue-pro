@@ -178,6 +178,60 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
         assertTrue(doContent.contains("@ExcelProperty(value = \"分数\", converter = JsonConvert.class)\n"
                 + "    @TableField(typeHandler = JacksonTypeHandler.class)\n"
                 + "    private List<Long> scores;"));
+        // 断言：ServiceImpl 直接使用 DO 新增、修改，clean() 语句完整
+        String serviceImpl = findFile(result, "/InfraStudentServiceImpl.java");
+        assertTrue(serviceImpl.contains("        student.clean(); // 清理掉创建、更新时间等相关属性值\n"
+                + "        studentMapper.insert(student);"), serviceImpl);
+        assertTrue(serviceImpl.contains("        student.clean(); // 清理掉创建、更新时间等相关属性值\n"
+                + "        studentMapper.updateById(student);"), serviceImpl);
+        // 断言：ServiceImplTest 使用 DO 作为新增、修改的入参，且 Resource 只导入一次
+        String serviceTest = findFile(result, "/InfraStudentServiceImplTest.java");
+        assertTrue(serviceTest.contains("InfraStudentDO createReqVO = randomPojo(InfraStudentDO.class).setId(null);"), serviceTest);
+        assertTrue(serviceTest.contains("InfraStudentDO updateReqVO = randomPojo(InfraStudentDO.class, o -> {"), serviceTest);
+        assertTrue(serviceTest.contains("InfraStudentDO updateReqVO = randomPojo(InfraStudentDO.class);"), serviceTest);
+        assertFalse(serviceTest.contains("SaveReqVO"), serviceTest);
+        // 断言：ServiceImplTest 更新成功用例只排除被 clean() 清空的审计字段，并校验创建信息保持不变
+        assertTrue(serviceTest.contains("        InfraStudentDO student = studentMapper.selectById(updateReqVO.getId()); // 获取最新的\n"
+                + "        // DO 模式：Service 会 clean() 清空请求中的审计字段，由数据库维护，因此只比较业务字段\n"
+                + "        assertPojoEquals(updateReqVO, student, \"creator\", \"createTime\", \"updater\", \"updateTime\");\n"
+                + "        // 校验创建信息保持不变\n"
+                + "        assertEquals(dbStudent.getCreator(), student.getCreator());\n"
+                + "        assertEquals(dbStudent.getCreateTime(), student.getCreateTime());\n"
+                + "    }"), serviceTest);
+        assertFalse(serviceTest.contains("assertPojoEquals(updateReqVO, student);"), serviceTest);
+        assertEquals(1, StrUtil.count(serviceTest, "import jakarta.annotation.Resource;"));
+    }
+
+    @ParameterizedTest
+    @EnumSource(CodegenVOTypeEnum.class)
+    public void testExecute_backend_tree_app(CodegenVOTypeEnum voType) {
+        // 准备参数：用户 APP 场景的树表
+        codegenProperties.setVoType(voType.getType());
+        codegenEngine.initGlobalBindingMap();
+        CodegenTableDO table = getTable("category").setFrontType(CodegenFrontTypeEnum.VUE3_ELEMENT_PLUS.getType())
+                .setTemplateType(CodegenTemplateTypeEnum.TREE.getType())
+                .setScene(CodegenSceneEnum.APP.getScene());
+        List<CodegenColumnDO> columns = getColumnList("category");
+
+        // 调用
+        Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, columns, null, null);
+        assertNoUnresolvedReference(result);
+
+        // 断言：导出使用绑定的 respVOClass（VO 模式带 App 前缀；DO 模式直接使用 DO）
+        String respVOClass = voType == CodegenVOTypeEnum.VO ? "AppInfraCategoryRespVO" : "InfraCategoryDO";
+        String controller = findFile(result, "/AppInfraCategoryController.java");
+        assertTrue(controller.contains("ExcelUtils.write(response, \"分类.xls\", \"数据\", " + respVOClass + ".class,\n"
+                + "                        BeanUtils.toBean(list, " + respVOClass + ".class));"), controller);
+        assertFalse(controller.contains(" InfraCategoryRespVO.class"), controller);
+        // 断言：树表 ServiceImpl 使用带前缀的真实 DO 类名
+        String serviceImpl = findFile(result, "/InfraCategoryServiceImpl.java");
+        assertTrue(serviceImpl.contains("InfraCategoryDO.PARENT_ID_ROOT.equals(parentId)"), serviceImpl);
+        assertTrue(serviceImpl.contains("InfraCategoryDO parentCategory = categoryMapper.selectById(parentId);"), serviceImpl);
+        assertFalse(serviceImpl.matches("(?s).*[^a-zA-Z]CategoryDO.*"), serviceImpl);
+        // 断言：树表 ServiceImplTest 的新增、修改使用根节点作为父节点
+        String serviceTest = findFile(result, "/InfraCategoryServiceImplTest.java");
+        assertTrue(serviceTest.contains("createReqVO.setParentId(InfraCategoryDO.PARENT_ID_ROOT); // 父节点使用根节点"), serviceTest);
+        assertTrue(serviceTest.contains("o.setParentId(InfraCategoryDO.PARENT_ID_ROOT); // 父节点使用根节点"), serviceTest);
     }
 
     @Test
@@ -499,6 +553,11 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
         assertEquals("[1,\"" + BIG_LONG + "\"]", exportRow.get("分数"));
     }
 
+    /**
+     * 按一个筛选字段调用生成的分页查询，返回命中记录的 name 集合
+     *
+     * field 为 null 时不设置筛选条件。同时断言 total 与列表条数一致，确认分页计数也带上了该条件。
+     */
     @SuppressWarnings("unchecked")
     private static Set<String> selectNames(BaseMapperX<Object> mapper, Method selectPage, Class<?> pageReqVOClass,
                                            String field, Object value) throws Exception {
@@ -543,6 +602,11 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
         return columns;
     }
 
+    /**
+     * 构建普通字段，默认可空、无字典，且不参与新增、修改和列表
+     *
+     * 需要参与的操作由调用方链式开启。
+     */
     private static CodegenColumnDO buildScalarColumn(String columnName, String javaField, String javaType,
                                                      String htmlType, String comment) {
         return new CodegenColumnDO().setColumnName(columnName).setColumnComment(comment)
@@ -574,6 +638,12 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
                 .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue, (a, b) -> a, LinkedHashMap::new));
     }
 
+    /**
+     * 把生成的 Java 代码编译到临时目录，返回 classes 目录
+     *
+     * 先写出源码和与项目一致的 lombok.config，再用当前 classpath 开启 Lombok 注解处理器编译。
+     * 编译失败时断言信息里带上全部错误诊断。需要在 JDK 下运行。
+     */
     private Path compile(Map<String, String> sources) throws IOException {
         JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
         assertNotNull(compiler, "需要使用 JDK（而不是 JRE）运行该单测");
@@ -623,6 +693,11 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
         return String.join(File.pathSeparator, entries);
     }
 
+    /**
+     * 把 classpath 项加入 entries，已加入的跳过
+     *
+     * 是 jar 时递归展开 Manifest 里的本地 Class-Path，兼容 Surefire 的 manifest-only jar 启动方式。
+     */
     private static void addClasspathEntry(Set<String> entries, String entry) {
         if (StrUtil.isBlank(entry) || !entries.add(entry)) {
             return;
@@ -719,6 +794,11 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
         return result;
     }
 
+    /**
+     * 创建 MySQL 模式的 H2 内存库，并执行生成的建表语句
+     *
+     * name 区分库名，避免不同用例共用一个库。
+     */
     private static DataSource createDataSource(String name, String sql) throws Exception {
         String url = "jdbc:h2:mem:codegen_collection_" + name
                 + ";MODE=MYSQL;DATABASE_TO_UPPER=false;NON_KEYWORDS=value;DB_CLOSE_DELAY=-1";
@@ -736,6 +816,9 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
         return dataSource;
     }
 
+    /**
+     * 只注册生成的 Mapper，按项目配置组装 MyBatis Plus，包括主键策略、BaseDO 字段填充和 H2 分页
+     */
     private static SqlSessionFactory createSqlSessionFactory(DataSource dataSource, Class<?> mapperClass) {
         MybatisConfiguration configuration = new MybatisConfiguration();
         configuration.setMapUnderscoreToCamelCase(true);
@@ -752,6 +835,9 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
         return new MybatisSqlSessionFactoryBuilder().build(configuration);
     }
 
+    /**
+     * 用 JDBC 读取某行某列的原始字符串，绕过 TypeHandler，用于断言集合字段在库里的 JSON 存储格式
+     */
     private static String selectRaw(DataSource dataSource, Long id, String column) throws Exception {
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(

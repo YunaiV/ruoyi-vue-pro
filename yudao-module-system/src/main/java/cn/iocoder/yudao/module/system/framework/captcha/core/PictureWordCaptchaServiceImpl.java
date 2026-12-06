@@ -124,6 +124,11 @@ public class PictureWordCaptchaServiceImpl extends AbstractCaptchaService {
     }
 
 
+    /**
+     * 绘制文字验证码图片，并以新生成的 token 为 key 把校验数据写入缓存
+     *
+     * 缓存值格式为「文本,密钥」；只有开启 captchaAesStatus 时才生成 AES 密钥并返回给前端，否则密钥部分为 null
+     */
     private CaptchaVO getImageData(String text) {
         CaptchaVO dataVO = new CaptchaVO();
         BufferedImage image = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_RGB);

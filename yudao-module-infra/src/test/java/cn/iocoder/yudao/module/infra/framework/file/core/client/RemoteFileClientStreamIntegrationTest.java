@@ -62,6 +62,11 @@ public class RemoteFileClientStreamIntegrationTest {
         executeFtpMissingOperations(client);
     }
 
+    /**
+     * 验证 FTP 读取不存在的文件或目录时返回 null，且不泄漏连接
+     *
+     * 反复读取缺失路径后，共享连接和独立连接仍能正常读写。
+     */
     private static void executeFtpMissingOperations(FtpFileClient client) throws Exception {
         // 准备：已存在的目录中放一个文件
         String directory = "missing-" + IdUtil.fastSimpleUUID();
@@ -110,6 +115,11 @@ public class RemoteFileClientStreamIntegrationTest {
         executeStreamOperations(client);
     }
 
+    /**
+     * 三种远程存储共用的流式读写校验
+     *
+     * 覆盖大文件流式上传、读取流未关闭时共享连接上的其它操作，以及字节数组接口。结束后删除测试文件。
+     */
     private static void executeStreamOperations(FileClient client) throws Exception {
         // 1. 上传超过 SDK 默认回退长度和探测上限的文件流
         byte[] content = RandomUtil.randomBytes(5 * 1024 * 1024 + 13);
@@ -136,6 +146,11 @@ public class RemoteFileClientStreamIntegrationTest {
         }
     }
 
+    /**
+     * 预先创建 S3 测试桶，作为流式读写校验的准备步骤
+     *
+     * 使用路径风格访问并关闭分块编码，与本地 MinIO 容器保持一致。
+     */
     private static void createS3Bucket(S3FileClientConfig config) {
         S3Configuration serviceConfig = S3Configuration.builder()
                 .pathStyleAccessEnabled(true)
@@ -150,6 +165,7 @@ public class RemoteFileClientStreamIntegrationTest {
                 .build()) {
             client.createBucket(CreateBucketRequest.builder().bucket(config.getBucket()).build());
         } catch (S3Exception ex) {
+            // 409 表示桶已存在，重复执行时继续，其它异常照常抛出
             if (ex.statusCode() != 409) {
                 throw ex;
             }

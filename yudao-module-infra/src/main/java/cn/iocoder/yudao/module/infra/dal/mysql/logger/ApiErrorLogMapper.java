@@ -31,6 +31,12 @@ public interface ApiErrorLogMapper extends BaseMapperX<ApiErrorLogDO> {
         );
     }
 
+    default int updateByIdAndProcessStatus(Long id, Integer processStatus, ApiErrorLogDO updateObj) {
+        return update(updateObj, new LambdaQueryWrapperX<ApiErrorLogDO>()
+                .eq(ApiErrorLogDO::getId, id)
+                .eq(ApiErrorLogDO::getProcessStatus, processStatus));
+    }
+
     /**
      * 物理删除指定时间之前的日志
      *

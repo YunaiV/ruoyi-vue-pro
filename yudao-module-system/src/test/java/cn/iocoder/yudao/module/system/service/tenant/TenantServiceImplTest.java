@@ -131,6 +131,16 @@ public class TenantServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreateTenant() {
+        // 准备参数
+        TenantSaveReqVO reqVO = randomPojo(TenantSaveReqVO.class, o -> {
+            o.setContactName("芋道");
+            o.setContactMobile("15601691300");
+            o.setPackageId(100L);
+            o.setStatus(randomCommonStatus());
+            o.setWebsites(singletonList("https://www.iocoder.cn"));
+            o.setUsername("yunai");
+            o.setPassword("yuanma");
+        }).setId(null); // 设置为 null，方便后面校验
         // mock 套餐 100L
         TenantPackageDO tenantPackage = randomPojo(TenantPackageDO.class, o -> o.setId(100L));
         when(tenantPackageService.validTenantPackage(eq(100L))).thenReturn(tenantPackage);
@@ -150,17 +160,6 @@ public class TenantServiceImplTest extends BaseDbUnitTest {
             assertEquals("15601691300", user.getMobile());
             return true;
         }))).thenReturn(300L);
-
-        // 准备参数
-        TenantSaveReqVO reqVO = randomPojo(TenantSaveReqVO.class, o -> {
-            o.setContactName("芋道");
-            o.setContactMobile("15601691300");
-            o.setPackageId(100L);
-            o.setStatus(randomCommonStatus());
-            o.setWebsites(singletonList("https://www.iocoder.cn"));
-            o.setUsername("yunai");
-            o.setPassword("yuanma");
-        }).setId(null); // 设置为 null，方便后面校验
 
         // 调用
         Long tenantId = tenantService.createTenant(reqVO);
@@ -286,6 +285,13 @@ public class TenantServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetTenantPage() {
+        // 准备参数
+        TenantPageReqVO reqVO = new TenantPageReqVO();
+        reqVO.setName("芋道");
+        reqVO.setContactName("艿");
+        reqVO.setContactMobile("1560");
+        reqVO.setStatus(CommonStatusEnum.ENABLE.getStatus());
+        reqVO.setCreateTime(buildBetweenTime(2020, 12, 1, 2020, 12, 24));
         // mock 数据
         TenantDO dbTenant = randomPojo(TenantDO.class, o -> { // 等会查询到
             o.setName("芋道源码");
@@ -305,13 +311,6 @@ public class TenantServiceImplTest extends BaseDbUnitTest {
         tenantMapper.insert(cloneIgnoreId(dbTenant, o -> o.setStatus(CommonStatusEnum.DISABLE.getStatus())));
         // 测试 createTime 不匹配
         tenantMapper.insert(cloneIgnoreId(dbTenant, o -> o.setCreateTime(buildTime(2021, 12, 12))));
-        // 准备参数
-        TenantPageReqVO reqVO = new TenantPageReqVO();
-        reqVO.setName("芋道");
-        reqVO.setContactName("艿");
-        reqVO.setContactMobile("1560");
-        reqVO.setStatus(CommonStatusEnum.ENABLE.getStatus());
-        reqVO.setCreateTime(buildBetweenTime(2020, 12, 1, 2020, 12, 24));
 
         // 调用
         PageResult<TenantDO> pageResult = tenantService.getTenantPage(reqVO);

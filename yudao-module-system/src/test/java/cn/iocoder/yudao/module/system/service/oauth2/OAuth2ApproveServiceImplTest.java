@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 
 import static cn.hutool.core.util.RandomUtil.*;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertPojoEquals;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.*;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomString;
@@ -143,29 +144,31 @@ public class OAuth2ApproveServiceImplTest extends BaseDbUnitTest {
         Map<String, Boolean> requestedScopes = new LinkedHashMap<>(); // 有序，方便判断
         requestedScopes.put("read", true);
         requestedScopes.put("write", false);
-        // mock 方法
 
         // 调用
         boolean success = oauth2ApproveService.updateAfterApproval(userId, userType, clientId,
                 requestedScopes);
-        // 断言
+        // 断言：selectList 没有排序，按 scope 取记录
         assertTrue(success);
         List<OAuth2ApproveDO> result = oauth2ApproveMapper.selectList();
         assertEquals(2, result.size());
+        Map<String, OAuth2ApproveDO> approveMap = convertMap(result, OAuth2ApproveDO::getScope);
         // read
-        assertEquals(userId, result.get(0).getUserId());
-        assertEquals(userType, result.get(0).getUserType());
-        assertEquals(clientId, result.get(0).getClientId());
-        assertEquals("read", result.get(0).getScope());
-        assertTrue(result.get(0).getApproved());
-        assertFalse(DateUtils.isExpired(result.get(0).getExpiresTime()));
+        OAuth2ApproveDO readApprove = approveMap.get("read");
+        assertEquals(userId, readApprove.getUserId());
+        assertEquals(userType, readApprove.getUserType());
+        assertEquals(clientId, readApprove.getClientId());
+        assertEquals("read", readApprove.getScope());
+        assertTrue(readApprove.getApproved());
+        assertFalse(DateUtils.isExpired(readApprove.getExpiresTime()));
         // write
-        assertEquals(userId, result.get(1).getUserId());
-        assertEquals(userType, result.get(1).getUserType());
-        assertEquals(clientId, result.get(1).getClientId());
-        assertEquals("write", result.get(1).getScope());
-        assertFalse(result.get(1).getApproved());
-        assertFalse(DateUtils.isExpired(result.get(1).getExpiresTime()));
+        OAuth2ApproveDO writeApprove = approveMap.get("write");
+        assertEquals(userId, writeApprove.getUserId());
+        assertEquals(userType, writeApprove.getUserType());
+        assertEquals(clientId, writeApprove.getClientId());
+        assertEquals("write", writeApprove.getScope());
+        assertFalse(writeApprove.getApproved());
+        assertFalse(DateUtils.isExpired(writeApprove.getExpiresTime()));
     }
 
     @Test

@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.system.framework.sms.core.client.impl;
 import cn.hutool.core.date.format.FastDateFormat;
 import cn.hutool.core.lang.Assert;
 import cn.hutool.core.util.HexUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.crypto.digest.DigestUtil;
 import cn.hutool.crypto.digest.HmacAlgorithm;
@@ -104,7 +105,7 @@ public class TencentSmsClient extends AbstractSmsClient {
                     .setApiMsg(error.getStr("Message"));
         }
         JSONObject sendResult = responseResult.getJSONArray("SendStatusSet").getJSONObject(0);
-        return new SmsSendRespDTO().setSuccess(Objects.equals(API_CODE_SUCCESS, sendResult.getStr("Code")))
+        return new SmsSendRespDTO().setSuccess(ObjUtil.equals(API_CODE_SUCCESS, sendResult.getStr("Code")))
                 .setApiRequestId(responseResult.getStr("RequestId"))
                 .setSerialNo(sendResult.getStr("SerialNo"))
                 .setApiMsg(sendResult.getStr("Message"));

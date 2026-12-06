@@ -69,7 +69,7 @@ public class InfraStudentController {
     @Operation(summary = "批量删除学生")
                 @PreAuthorize("@ss.hasPermission('infra:student:delete')")
     public CommonResult<Boolean> deleteStudentList(@RequestParam("ids") List<Long> ids) {
-        studentService.deleteStudentListByIds(ids);
+        studentService.deleteStudentList(ids);
         return success(true);
     }
 
@@ -143,7 +143,7 @@ public class InfraStudentController {
     @Operation(summary = "批量删除学生联系人")
     @PreAuthorize("@ss.hasPermission('infra:student:delete')")
     public CommonResult<Boolean> deleteStudentContactList(@RequestParam("ids") List<Long> ids) {
-        studentService.deleteStudentContactListByIds(ids);
+        studentService.deleteStudentContactList(ids);
         return success(true);
     }
 
@@ -195,7 +195,7 @@ public class InfraStudentController {
     @Operation(summary = "批量删除学生班主任")
     @PreAuthorize("@ss.hasPermission('infra:student:delete')")
     public CommonResult<Boolean> deleteStudentTeacherList(@RequestParam("ids") List<Long> ids) {
-        studentService.deleteStudentTeacherListByIds(ids);
+        studentService.deleteStudentTeacherList(ids);
         return success(true);
     }
 

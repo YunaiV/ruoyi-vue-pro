@@ -7,6 +7,11 @@ import cn.iocoder.yudao.module.system.controller.admin.notice.vo.NoticePageReqVO
 import cn.iocoder.yudao.module.system.dal.dataobject.notice.NoticeDO;
 import org.apache.ibatis.annotations.Mapper;
 
+/**
+ * 通知公告 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface NoticeMapper extends BaseMapperX<NoticeDO> {
 

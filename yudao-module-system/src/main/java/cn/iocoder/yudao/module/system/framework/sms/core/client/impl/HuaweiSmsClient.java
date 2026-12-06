@@ -52,9 +52,9 @@ public class HuaweiSmsClient extends AbstractSmsClient {
     /**
      * 参数校验华为云的 sender 通道号
      *
-     * 原因是：验华为云发放短信的时候，需要额外的参数 sender
+     * 原因是：华为云发送短信的时候，需要额外的参数 sender
      *
-     * 解决方案：考虑到不破坏原有的 apiKey + apiSecret 的结构，所以将 secretId 拼接到 apiKey 字段中，格式为 "secretId sdkAppId"。
+     * 解决方案：考虑到不破坏原有的 apiKey + apiSecret 的结构，所以将 sender 通道号拼接到 apiKey 字段中，格式为 "accessKeyId sender"。
      *
      * @param properties 配置
      */
@@ -76,6 +76,7 @@ public class HuaweiSmsClient extends AbstractSmsClient {
     @Override
     public SmsSendRespDTO sendSms(Long sendLogId, String mobile, String apiTemplateId,
                                   List<KeyValue<String, Object>> templateParams) throws Throwable {
+        // 1. 执行请求
         StringBuilder requestBody = new StringBuilder();
         appendToBody(requestBody, "from=", getSender());
         appendToBody(requestBody, "&to=", mobile);
@@ -100,7 +101,7 @@ public class HuaweiSmsClient extends AbstractSmsClient {
     /**
      * 请求华为云短信
      *
-     * @see <a href="认证鉴权">https://support.huaweicloud.com/api-msgsms/sms_05_0046.html</a>
+     * @see <a href="https://support.huaweicloud.com/api-msgsms/sms_05_0046.html">认证鉴权</a>
      * @param uri 请求 URI
      * @param method 请求 Method
      * @param requestBody 请求 Body

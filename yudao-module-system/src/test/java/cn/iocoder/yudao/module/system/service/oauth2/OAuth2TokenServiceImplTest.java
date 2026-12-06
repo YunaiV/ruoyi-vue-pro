@@ -31,6 +31,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -370,7 +371,7 @@ public class OAuth2TokenServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用，并断言事务提交前仅删除数据库记录
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
-            oauth2TokenService.removeAdminUserTokens(List.of(userId));
+            oauth2TokenService.removeAdminUserTokens(Arrays.asList(userId));
             assertNull(oauth2AccessTokenMapper.selectById(accessToken.getId()));
             assertNull(oauth2RefreshTokenMapper.selectById(refreshToken.getId()));
             assertNull(oauth2CodeMapper.selectById(code.getId()));
@@ -397,7 +398,7 @@ public class OAuth2TokenServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用，并回滚
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
-            oauth2TokenService.removeAdminUserTokens(List.of(refreshToken.getUserId()));
+            oauth2TokenService.removeAdminUserTokens(Arrays.asList(refreshToken.getUserId()));
             assertNull(oauth2RefreshTokenMapper.selectById(refreshToken.getId()));
             status.setRollbackOnly();
         });
@@ -419,7 +420,7 @@ public class OAuth2TokenServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用，并断言数据库提交后，缓存异常不影响其他提交回调
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
-            oauth2TokenService.removeAdminUserTokens(List.of(refreshToken.getUserId()));
+            oauth2TokenService.removeAdminUserTokens(Arrays.asList(refreshToken.getUserId()));
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
@@ -450,7 +451,7 @@ public class OAuth2TokenServiceImplTest extends BaseDbAndRedisUnitTest {
                             throw new IllegalStateException();
                         }
                     });
-                    oauth2TokenService.removeAdminUserTokens(List.of(refreshToken.getUserId()));
+                    oauth2TokenService.removeAdminUserTokens(Arrays.asList(refreshToken.getUserId()));
                 }));
         assertNull(oauth2RefreshTokenMapper.selectById(refreshToken.getId()));
         assertNull(oauth2AccessTokenRedisDAO.get(refreshToken.getRefreshToken()));
@@ -458,6 +459,11 @@ public class OAuth2TokenServiceImplTest extends BaseDbAndRedisUnitTest {
 
     @Test
     public void testGetAccessTokenPage() {
+        // 准备参数
+        OAuth2AccessTokenPageReqVO reqVO = new OAuth2AccessTokenPageReqVO();
+        reqVO.setUserId(10L);
+        reqVO.setUserType(1);
+        reqVO.setClientId("test");
         // mock 数据
         OAuth2AccessTokenDO dbAccessToken = randomPojo(OAuth2AccessTokenDO.class, o -> { // 等会查询到
             o.setUserId(10L);
@@ -474,11 +480,6 @@ public class OAuth2TokenServiceImplTest extends BaseDbAndRedisUnitTest {
         oauth2AccessTokenMapper.insert(cloneIgnoreId(dbAccessToken, o -> o.setClientId("it_client")));
         // 测试 expireTime 不匹配
         oauth2AccessTokenMapper.insert(cloneIgnoreId(dbAccessToken, o -> o.setExpiresTime(LocalDateTimeUtil.now().minusDays(1))));
-        // 准备参数
-        OAuth2AccessTokenPageReqVO reqVO = new OAuth2AccessTokenPageReqVO();
-        reqVO.setUserId(10L);
-        reqVO.setUserType(1);
-        reqVO.setClientId("test");
 
         // 调用
         PageResult<OAuth2AccessTokenDO> pageResult = oauth2TokenService.getAccessTokenPage(reqVO);

@@ -8,6 +8,11 @@ import org.apache.ibatis.annotations.Mapper;
 import java.util.Collection;
 import java.util.List;
 
+/**
+ * 用户和角色关联 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface UserRoleMapper extends BaseMapperX<UserRoleDO> {
 
@@ -15,7 +20,7 @@ public interface UserRoleMapper extends BaseMapperX<UserRoleDO> {
         return selectList(UserRoleDO::getUserId, userId);
     }
 
-    default void deleteListByUserIdAndRoleIdIds(Long userId, Collection<Long> roleIds) {
+    default void deleteListByUserIdAndRoleIds(Long userId, Collection<Long> roleIds) {
         delete(new LambdaQueryWrapper<UserRoleDO>()
                 .eq(UserRoleDO::getUserId, userId)
                 .in(UserRoleDO::getRoleId, roleIds));

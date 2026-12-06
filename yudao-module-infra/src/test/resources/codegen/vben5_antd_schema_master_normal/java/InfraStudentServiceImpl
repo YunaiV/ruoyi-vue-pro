@@ -85,7 +85,7 @@ public class InfraStudentServiceImpl implements InfraStudentService {
 
     @Override
         @Transactional(rollbackFor = Exception.class)
-    public void deleteStudentListByIds(List<Long> ids) {
+    public void deleteStudentList(List<Long> ids) {
         // 删除
         studentMapper.deleteByIds(ids);
     

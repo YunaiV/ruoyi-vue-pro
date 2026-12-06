@@ -2,7 +2,7 @@ package cn.iocoder.yudao.module.infra.service.codegen.inner;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.map.MapUtil;
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.template.TemplateConfig;
 import cn.hutool.extra.template.TemplateEngine;
@@ -432,6 +432,17 @@ public class CodegenEngine {
         return result;
     }
 
+    /**
+     * 渲染一个模板，并按格式化后的文件路径放入结果
+     *
+     * 生成前会登记文件路径。不同模板生成到同一路径时抛出异常，避免后生成的文件覆盖先生成的。
+     *
+     * @param result           生成结果，key 是文件路径，value 是代码
+     * @param generatedSources 已生成的文件路径及来源模板
+     * @param vmPath           模板路径
+     * @param filePath         带占位符的文件路径
+     * @param bindingMap       模板变量
+     */
     private void generateCode(Map<String, String> result, Map<String, String> generatedSources, String vmPath,
                               String filePath, Map<String, Object> bindingMap) {
         filePath = formatFilePath(filePath, bindingMap);
@@ -454,6 +465,20 @@ public class CodegenEngine {
         }
     }
 
+    /**
+     * 按子表逐个渲染子表模板
+     *
+     * 只渲染与主表模板类型匹配的 _normal、_erp、_inner 模板。
+     * 渲染每个子表前，把子表下标 subIndex 放入共享的 bindingMap，全部渲染后再移除。
+     *
+     * @param table            主表定义
+     * @param subTables        子表数组
+     * @param result           生成结果
+     * @param generatedSources 已生成的文件路径及来源模板
+     * @param vmPath           模板路径
+     * @param filePath         带占位符的文件路径
+     * @param bindingMap       模板变量
+     */
     private void generateSubCode(CodegenTableDO table, List<CodegenTableDO> subTables,
                                  Map<String, String> result, Map<String, String> generatedSources, String vmPath,
                                  String filePath, Map<String, Object> bindingMap) {
@@ -463,15 +488,15 @@ public class CodegenEngine {
         }
         // 主子表的模式匹配。目的：过滤掉个性化的模版
         if (vmPath.contains("_normal")
-                && ObjectUtil.notEqual(table.getTemplateType(), CodegenTemplateTypeEnum.MASTER_NORMAL.getType())) {
+                && ObjUtil.notEqual(table.getTemplateType(), CodegenTemplateTypeEnum.MASTER_NORMAL.getType())) {
             return;
         }
         if (vmPath.contains("_erp")
-                && ObjectUtil.notEqual(table.getTemplateType(), CodegenTemplateTypeEnum.MASTER_ERP.getType())) {
+                && ObjUtil.notEqual(table.getTemplateType(), CodegenTemplateTypeEnum.MASTER_ERP.getType())) {
             return;
         }
         if (vmPath.contains("_inner")
-                && ObjectUtil.notEqual(table.getTemplateType(), CodegenTemplateTypeEnum.MASTER_INNER.getType())) {
+                && ObjUtil.notEqual(table.getTemplateType(), CodegenTemplateTypeEnum.MASTER_INNER.getType())) {
             return;
         }
 
@@ -529,6 +554,19 @@ public class CodegenEngine {
         return content;
     }
 
+    /**
+     * 在全局变量的基础上，构建一张表的模板变量
+     *
+     * 包括类名、权限前缀，以及树表、主子表、VO 模式各自需要的变量。
+     * 主子表时会校验子表类名不与主表、其它子表重复。主表合并子表字段时，还会校验子表字段名不与主表字段重名。
+     *
+     * @param dbType         数据库类型
+     * @param table          表定义
+     * @param columns        字段定义数组
+     * @param subTables      子表数组，非主子表时为空
+     * @param subColumnsList 子表的字段定义数组
+     * @return 模板变量
+     */
     private Map<String, Object> initBindingMap(DbType dbType, CodegenTableDO table, List<CodegenColumnDO> columns,
                                                List<CodegenTableDO> subTables, List<List<CodegenColumnDO>> subColumnsList) {
         // 创建 bindingMap
@@ -556,11 +594,11 @@ public class CodegenEngine {
         // 特殊：树表专属逻辑
         if (CodegenTemplateTypeEnum.isTree(table.getTemplateType())) {
             CodegenColumnDO treeParentColumn = CollUtil.findOne(columns,
-                    column -> Objects.equals(column.getId(), table.getTreeParentColumnId()));
+                    column -> ObjUtil.equals(column.getId(), table.getTreeParentColumnId()));
             bindingMap.put("treeParentColumn", treeParentColumn);
             bindingMap.put("treeParentColumn_javaField_underlineCase", toUnderlineCase(treeParentColumn.getJavaField()));
             CodegenColumnDO treeNameColumn = CollUtil.findOne(columns,
-                    column -> Objects.equals(column.getId(), table.getTreeNameColumnId()));
+                    column -> ObjUtil.equals(column.getId(), table.getTreeNameColumnId()));
             bindingMap.put("treeNameColumn", treeNameColumn);
             bindingMap.put("treeNameColumn_javaField_underlineCase", toUnderlineCase(treeNameColumn.getJavaField()));
         }
@@ -590,7 +628,7 @@ public class CodegenEngine {
                 List<CodegenColumnDO> subColumns = subColumnsList.get(i);
                 subPrimaryColumns.add(CollectionUtils.findFirst(subColumns, CodegenColumnDO::getPrimaryKey)); //
                 CodegenColumnDO subColumn = CollectionUtils.findFirst(subColumns, // 关联的字段
-                        column -> Objects.equals(column.getId(), subTable.getSubJoinColumnId()));
+                        column -> ObjUtil.equals(column.getId(), subTable.getSubJoinColumnId()));
                 subJoinColumns.add(subColumn);
                 subJoinColumnStrikeCases.add(toSymbolCase(subColumn.getJavaField(), '-')); // 将 DictType 转换成 dict-type
                 // className 相关
@@ -619,14 +657,14 @@ public class CodegenEngine {
         }
 
         // 多个 vm 公用的 VO 变量
-        if (ObjectUtil.equal(codegenProperties.getVoType(), CodegenVOTypeEnum.VO.getType())) {
+        if (ObjUtil.equals(codegenProperties.getVoType(), CodegenVOTypeEnum.VO.getType())) {
             String prefixClass = CodegenSceneEnum.valueOf(table.getScene()).getPrefixClass();
             bindingMap.put("saveReqVOClass", prefixClass + className + "SaveReqVO");
             bindingMap.put("updateReqVOClass", prefixClass + className + "SaveReqVO");
             bindingMap.put("respVOClass", prefixClass + className + "RespVO");
             bindingMap.put("saveReqVOVar", "createReqVO");
             bindingMap.put("updateReqVOVar", "updateReqVO");
-        } else if (ObjectUtil.equal(codegenProperties.getVoType(), CodegenVOTypeEnum.DO.getType())) {
+        } else if (ObjUtil.equals(codegenProperties.getVoType(), CodegenVOTypeEnum.DO.getType())) {
             bindingMap.put("saveReqVOClass", className + "DO");
             bindingMap.put("updateReqVOClass", className + "DO");
             bindingMap.put("respVOClass", className + "DO");
@@ -636,6 +674,15 @@ public class CodegenEngine {
         return bindingMap;
     }
 
+    /**
+     * 获得要渲染的模板，key 是模板路径，value 是带占位符的文件路径
+     *
+     * 由后端模板和前端类型对应的前端模板组成。
+     * Boot 项目去掉 api、server 子模块目录。关闭单元测试时去掉单测和 H2 SQL 模板。不使用 VO 模式时去掉 RespVO、SaveReqVO 模板。
+     *
+     * @param frontType 前端类型
+     * @return 模板集合
+     */
     private Map<String, String> getTemplates(Integer frontType) {
         Map<String, String> templates = new LinkedHashMap<>();
         templates.putAll(SERVER_TEMPLATES);
@@ -654,13 +701,22 @@ public class CodegenEngine {
             templates.remove("codegen/sql/h2.vm");
         }
         // 如果禁用 VO 类型，则移除对应的模版
-        if (ObjectUtil.notEqual(codegenProperties.getVoType(), CodegenVOTypeEnum.VO.getType())) {
+        if (ObjUtil.notEqual(codegenProperties.getVoType(), CodegenVOTypeEnum.VO.getType())) {
             templates.remove(javaTemplatePath("controller/vo/respVO"));
             templates.remove(javaTemplatePath("controller/vo/saveReqVO"));
         }
         return templates;
     }
 
+    /**
+     * 把文件路径中的占位符替换为模板变量的值
+     *
+     * bindingMap 中有 subIndex 时，按该下标替换子表相关的占位符。
+     *
+     * @param filePath   带占位符的文件路径
+     * @param bindingMap 模板变量
+     * @return 文件路径
+     */
     @SuppressWarnings("unchecked")
     private String formatFilePath(String filePath, Map<String, Object> bindingMap) {
         filePath = StrUtil.replace(filePath, "${basePackage}",
@@ -804,9 +860,10 @@ public class CodegenEngine {
      */
     private static boolean matchVue3AdminUniappTemplate(CodegenTableDO table, String path) {
         boolean tree = CodegenTemplateTypeEnum.isTree(table.getTemplateType());
-        boolean masterSubmit = ObjectUtil.equals(table.getTemplateType(), CodegenTemplateTypeEnum.MASTER_NORMAL.getType())
-                || ObjectUtil.equals(table.getTemplateType(), CodegenTemplateTypeEnum.MASTER_INNER.getType());
-        boolean masterErp = ObjectUtil.equals(table.getTemplateType(), CodegenTemplateTypeEnum.MASTER_ERP.getType());
+        boolean masterSubmit = ObjectUtils.equalsAny(table.getTemplateType(),
+                CodegenTemplateTypeEnum.MASTER_NORMAL.getType(), CodegenTemplateTypeEnum.MASTER_INNER.getType());
+        boolean masterErp = ObjUtil.equals(table.getTemplateType(), CodegenTemplateTypeEnum.MASTER_ERP.getType());
+        // 1. 专用模板：只在对应的表类型下生成
         if (path.contains("_tree")) {
             return tree;
         }
@@ -816,9 +873,12 @@ public class CodegenEngine {
         if (path.contains("_erp")) {
             return masterErp;
         }
+        // 2. 通用模板：已由专用模板替代的页面不再生成
+        // 2.1 树表使用 _tree 的列表页，跳过通用列表页
         if (tree && path.endsWith("views/index.vue.vm")) {
             return false;
         }
+        // 2.2 主子表使用 detail_master、_erp 的详情页，跳过通用详情页。其它通用模板照常生成
         return !(masterSubmit || masterErp) || !path.endsWith("views/detail/index.vue.vm");
     }
 

@@ -28,6 +28,7 @@ public interface ErrorCodeConstants {
     // ========== API 错误日志 1-001-002-000 ==========
     ErrorCode API_ERROR_LOG_NOT_FOUND = new ErrorCode(1_001_002_000, "API 错误日志不存在");
     ErrorCode API_ERROR_LOG_PROCESSED = new ErrorCode(1_001_002_001, "API 错误日志已处理");
+    ErrorCode API_ERROR_LOG_PROCESS_STATUS_INVALID = new ErrorCode(1_001_002_002, "API 错误日志的处理状态只能是已处理或已忽略");
 
     // ========= 文件相关 1-001-003-000 =================
     ErrorCode FILE_PATH_EXISTS = new ErrorCode(1_001_003_000, "文件路径已存在");
@@ -53,10 +54,14 @@ public interface ErrorCodeConstants {
             "主子表规范化类名({})重复，请调整主表或子表类名");
     ErrorCode CODEGEN_MASTER_TABLE_FIELD_DUPLICATE = new ErrorCode(1_001_004_014,
             "主子表属性名({})重复，请调整主表字段、子表类名或关联关系");
+    ErrorCode CODEGEN_TREE_COLUMN_NOT_EXISTS = new ErrorCode(1_001_004_015, "树表的字段(id={})不存在，请检查");
+    ErrorCode CODEGEN_SYNC_DELETE_COLUMN_REFERENCED = new ErrorCode(1_001_004_016,
+            "同步失败，数据库已删除的字段({})仍被树表或子表的关联配置引用，请先修改生成配置");
 
     // ========== 文件配置 1-001-006-000 ==========
     ErrorCode FILE_CONFIG_NOT_EXISTS = new ErrorCode(1_001_006_000, "文件配置不存在");
     ErrorCode FILE_CONFIG_DELETE_FAIL_MASTER = new ErrorCode(1_001_006_001, "该文件配置不允许删除，原因：它是主配置，删除会导致无法上传文件");
+    ErrorCode FILE_CONFIG_STORAGE_INVALID = new ErrorCode(1_001_006_002, "文件配置的存储器({})不合法，存储器不允许修改，请删除后重新创建");
 
     // ========== 数据源配置 1-001-007-000 ==========
     ErrorCode DATA_SOURCE_CONFIG_NOT_EXISTS = new ErrorCode(1_001_007_000, "数据源配置不存在");

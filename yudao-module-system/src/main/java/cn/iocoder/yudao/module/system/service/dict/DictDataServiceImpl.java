@@ -40,10 +40,10 @@ public class DictDataServiceImpl implements DictDataService {
             .thenComparingInt(DictDataDO::getSort);
 
     @Resource
-    private DictTypeService dictTypeService;
+    private DictDataMapper dictDataMapper;
 
     @Resource
-    private DictDataMapper dictDataMapper;
+    private DictTypeService dictTypeService;
 
     @Override
     public List<DictDataDO> getDictDataList(Integer status, String dictType) {
@@ -140,7 +140,7 @@ public class DictDataServiceImpl implements DictDataService {
         if (dictType == null) {
             throw exception(DICT_TYPE_NOT_EXISTS);
         }
-        if (!CommonStatusEnum.ENABLE.getStatus().equals(dictType.getStatus())) {
+        if (CommonStatusEnum.isDisable(dictType.getStatus())) {
             throw exception(DICT_TYPE_NOT_ENABLE);
         }
     }
@@ -151,14 +151,14 @@ public class DictDataServiceImpl implements DictDataService {
             return;
         }
         Map<String, DictDataDO> dictDataMap = CollectionUtils.convertMap(
-                dictDataMapper.selectByDictTypeAndValues(dictType, values), DictDataDO::getValue);
+                dictDataMapper.selectListByDictTypeAndValues(dictType, values), DictDataDO::getValue);
         // 校验
         values.forEach(value -> {
             DictDataDO dictData = dictDataMap.get(value);
             if (dictData == null) {
                 throw exception(DICT_DATA_NOT_EXISTS);
             }
-            if (!CommonStatusEnum.ENABLE.getStatus().equals(dictData.getStatus())) {
+            if (CommonStatusEnum.isDisable(dictData.getStatus())) {
                 throw exception(DICT_DATA_NOT_ENABLE, dictData.getLabel());
             }
         });

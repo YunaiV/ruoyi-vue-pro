@@ -2,7 +2,7 @@ package cn.iocoder.yudao.module.system.service.tenant;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.lang.Assert;
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
@@ -38,7 +38,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -55,10 +54,6 @@ import static java.util.Collections.singleton;
 @Slf4j
 public class TenantServiceImpl implements TenantService {
 
-    @SuppressWarnings("SpringJavaAutowiredFieldsWarningInspection")
-    @Autowired(required = false) // 由于 yudao.tenant.enable 配置项，可以关闭多租户的功能，所以这里只能不强制注入
-    private TenantProperties tenantProperties;
-
     @Resource
     private TenantMapper tenantMapper;
 
@@ -74,6 +69,10 @@ public class TenantServiceImpl implements TenantService {
     @Resource
     private PermissionService permissionService;
 
+    @SuppressWarnings("SpringJavaAutowiredFieldsWarningInspection")
+    @Autowired(required = false) // 由于 yudao.tenant.enable 配置项，可以关闭多租户的功能，所以这里只能不强制注入
+    private TenantProperties tenantProperties;
+
     @Override
     public List<Long> getTenantIdList() {
         List<TenantDO> tenants = tenantMapper.selectList();
@@ -86,7 +85,7 @@ public class TenantServiceImpl implements TenantService {
         if (tenant == null) {
             throw exception(TENANT_NOT_EXISTS);
         }
-        if (tenant.getStatus().equals(CommonStatusEnum.DISABLE.getStatus())) {
+        if (CommonStatusEnum.isDisable(tenant.getStatus())) {
             throw exception(TENANT_DISABLE, tenant.getName());
         }
         if (DateUtils.isExpired(tenant.getExpireTime())) {
@@ -120,6 +119,9 @@ public class TenantServiceImpl implements TenantService {
         return tenant.getId();
     }
 
+    /**
+     * 创建租户管理员账号，并分配租户管理员角色；需要在新租户的上下文中调用
+     */
     private Long createUser(Long roleId, TenantSaveReqVO createReqVO) {
         // 创建用户
         Long userId = userService.createUser(TenantConvert.INSTANCE.convert02(createReqVO));
@@ -128,6 +130,9 @@ public class TenantServiceImpl implements TenantService {
         return userId;
     }
 
+    /**
+     * 创建内置的租户管理员角色，并授予租户套餐的全部菜单；需要在新租户的上下文中调用
+     */
     private Long createRole(TenantPackageDO tenantPackage) {
         // 创建角色
         RoleSaveReqVO reqVO = new RoleSaveReqVO();
@@ -155,7 +160,7 @@ public class TenantServiceImpl implements TenantService {
         TenantDO updateObj = BeanUtils.toBean(updateReqVO, TenantDO.class);
         tenantMapper.updateById(updateObj);
         // 如果套餐发生变化，则修改其角色的权限
-        if (ObjectUtil.notEqual(tenant.getPackageId(), updateReqVO.getPackageId())) {
+        if (ObjUtil.notEqual(tenant.getPackageId(), updateReqVO.getPackageId())) {
             updateTenantRoleMenu(tenant.getId(), tenantPackage.getMenuIds());
         }
     }
@@ -174,6 +179,12 @@ public class TenantServiceImpl implements TenantService {
         }
     }
 
+    /**
+     * 校验每个域名都没有被其它租户绑定
+     *
+     * @param websites 域名列表
+     * @param excludeId 修改时传当前租户编号，排除其自身；新增时为 null
+     */
     private void validTenantWebsiteDuplicate(List<String> websites, Long excludeId) {
         if (CollUtil.isEmpty(websites)) {
             return;
@@ -200,7 +211,7 @@ public class TenantServiceImpl implements TenantService {
             // 重新分配每个角色的权限
             roles.forEach(role -> {
                 // 如果是租户管理员，重新分配其权限为租户套餐的权限
-                if (Objects.equals(role.getCode(), RoleCodeEnum.TENANT_ADMIN.getCode())) {
+                if (ObjUtil.equals(role.getCode(), RoleCodeEnum.TENANT_ADMIN.getCode())) {
                     permissionService.assignRoleMenu(role.getId(), menuIds);
                     log.info("[updateTenantRoleMenu][租户管理员({}/{}) 的权限修改为({})]", role.getId(), role.getTenantId(), menuIds);
                     return;
@@ -231,12 +242,18 @@ public class TenantServiceImpl implements TenantService {
         tenantMapper.deleteByIds(ids);
     }
 
+    /**
+     * 校验租户存在，且不是内置租户，用于修改、删除前的校验
+     *
+     * @param id 租户编号
+     * @return 租户
+     */
     private TenantDO validateUpdateTenant(Long id) {
         TenantDO tenant = tenantMapper.selectById(id);
         if (tenant == null) {
             throw exception(TENANT_NOT_EXISTS);
         }
-        // 内置租户，不允许删除
+        // 内置租户，不允许修改和删除
         if (isSystemTenant(tenant)) {
             throw exception(TENANT_CAN_NOT_UPDATE_SYSTEM);
         }
@@ -309,10 +326,16 @@ public class TenantServiceImpl implements TenantService {
         handler.handle(menuIds);
     }
 
+    /**
+     * 是否为内置租户：使用系统内置套餐的租户
+     */
     private static boolean isSystemTenant(TenantDO tenant) {
-        return Objects.equals(tenant.getPackageId(), TenantDO.PACKAGE_ID_SYSTEM);
+        return ObjUtil.equals(tenant.getPackageId(), TenantDO.PACKAGE_ID_SYSTEM);
     }
 
+    /**
+     * 多租户功能是否关闭（未配置或未启用），不是指某个租户被停用
+     */
     private boolean isTenantDisable() {
         return tenantProperties == null || Boolean.FALSE.equals(tenantProperties.getEnable());
     }

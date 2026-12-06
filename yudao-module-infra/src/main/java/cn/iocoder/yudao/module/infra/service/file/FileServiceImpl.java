@@ -5,7 +5,7 @@ import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.lang.Assert;
 import cn.hutool.core.util.ArrayUtil;
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.RandomUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.crypto.digest.DigestUtil;
@@ -29,6 +29,7 @@ import org.springframework.stereotype.Service;
 import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -50,7 +51,7 @@ public class FileServiceImpl implements FileService {
     /**
      * 允许上传的文件类型，可按业务需要调整
      */
-    private static final Set<String> ALLOWED_FILE_TYPES = Set.of(
+    private static final Set<String> ALLOWED_FILE_TYPES = Collections.unmodifiableSet(CollUtil.newHashSet(
             // 图片
             "image/jpeg", "image/png", "image/gif", "image/webp", "image/bmp",
             "image/vnd.microsoft.icon", "image/tiff", "image/avif", "image/heic", "image/heif", "image/svg+xml",
@@ -68,7 +69,7 @@ public class FileServiceImpl implements FileService {
             "audio/x-aac", "audio/x-flac", "audio/amr", "audio/x-ms-wma",
             "video/mp4", "video/quicktime", "video/x-msvideo", "video/webm", "video/x-ms-wmv", "video/x-flv",
             "application/x-matroska", "video/x-matroska"
-    );
+    ));
 
     /**
      * 允许上传的二进制文件后缀，例如说 IoT OTA 固件的 .bin
@@ -76,7 +77,7 @@ public class FileServiceImpl implements FileService {
      * 为什么不直接放行 application/octet-stream？它也是所有未知后缀、未知内容的识别结果，放行后等于不限制类型。
      * 所以只放行这里的后缀，并且上传内容也必须识别为 application/octet-stream（不能是可执行文件、脚本、HTML 等）
      */
-    private static final Set<String> ALLOWED_BINARY_EXTENSIONS = Set.of("bin");
+    private static final Set<String> ALLOWED_BINARY_EXTENSIONS = Collections.singleton("bin");
 
     /**
      * 上传文件的前缀，是否包含日期（yyyyMMdd）
@@ -169,6 +170,18 @@ public class FileServiceImpl implements FileService {
         }
     }
 
+    /**
+     * 上传文件到 master 存储器，并保存文件记录
+     *
+     * content 必须支持 mark / reset。探测类型时只读取头部，读取后重置，上传时不丢失内容。
+     * 文件类型按实际内容识别，不信任客户端传入的类型。上传成功后才写数据库。
+     *
+     * @param content   文件内容
+     * @param size      文件大小
+     * @param name      原文件名
+     * @param directory 目录，允许空
+     * @return 文件访问地址
+     */
     private String doCreateFile(InputStream content, long size, String name, String directory) throws Exception {
         // 1.1 校验文件内容非空和实际类型，不信任客户端传入的 type
         content.mark(1);
@@ -206,7 +219,7 @@ public class FileServiceImpl implements FileService {
         if (!isAllowedFileType(type, name)
                 // 图片、二进制文件（例如说 .bin 固件）：内容识别的类型，必须与后缀一致
                 || ((FileTypeUtils.isImage(nameType) || isAllowedBinaryFile(nameType, name))
-                    && ObjectUtil.notEqual(type, nameType))) {
+                    && ObjUtil.notEqual(type, nameType))) {
             throw exception(FILE_TYPE_NOT_ALLOWED);
         }
     }
@@ -305,7 +318,7 @@ public class FileServiceImpl implements FileService {
         createReqVO.setName(FilePathUtils.validateFileName(createReqVO.getName()));
         // 1.2 校验原文件名和存储路径的类型，前端直传不校验文件内容
         String type = validateFileType(createReqVO.getName());
-        if (ObjectUtil.notEqual(type, validateFileType(FileUtil.getName(createReqVO.getPath())))) {
+        if (ObjUtil.notEqual(type, validateFileType(FileUtil.getName(createReqVO.getPath())))) {
             throw exception(FILE_TYPE_NOT_ALLOWED);
         }
         createReqVO.setType(type);
@@ -318,6 +331,14 @@ public class FileServiceImpl implements FileService {
         return file.getId();
     }
 
+    /**
+     * 按文件名后缀获得类型，并校验它允许上传
+     *
+     * 不允许时抛出 FILE_TYPE_NOT_ALLOWED。
+     *
+     * @param name 文件名
+     * @return 文件类型
+     */
     private String validateFileType(String name) {
         String type = FileTypeUtils.getMineType(name);
         if (!isAllowedFileType(type, name)) {
@@ -330,8 +351,17 @@ public class FileServiceImpl implements FileService {
         return ALLOWED_FILE_TYPES.contains(type) || isAllowedBinaryFile(type, name);
     }
 
+    /**
+     * 判断是否是允许上传的二进制文件，例如说 .bin 固件
+     *
+     * 只有类型识别为 application/octet-stream 时，才按后缀白名单放行。后缀不区分大小写。
+     *
+     * @param type 文件类型
+     * @param name 文件名
+     * @return 是否允许
+     */
     private static boolean isAllowedBinaryFile(String type, String name) {
-        if (ObjectUtil.notEqual(type, MimeTypes.OCTET_STREAM)) {
+        if (ObjUtil.notEqual(type, MimeTypes.OCTET_STREAM)) {
             return false;
         }
         String extension = FileUtil.extName(name);
@@ -362,18 +392,25 @@ public class FileServiceImpl implements FileService {
     @Override
     @SneakyThrows
     public void deleteFileList(List<Long> ids) {
-        // 删除文件
+        if (CollUtil.isEmpty(ids)) {
+            return;
+        }
+        // 1. 先校验全部文件的路径和客户端，避免删除了部分文件存储器中的文件后才失败
         List<FileDO> files = fileMapper.selectByIds(ids);
+        List<FileClient> clients = new ArrayList<>(files.size());
         for (FileDO file : files) {
             FilePathUtils.validatePath(file.getPath());
-            // 获取客户端
             FileClient client = fileConfigService.getFileClient(file.getConfigId());
-            Assert.notNull(client, "客户端({}) 不能为空", file.getPath());
-            // 删除文件
-            client.delete(file.getPath());
+            Assert.notNull(client, "客户端({}) 不能为空", file.getConfigId());
+            clients.add(client);
         }
 
-        // 删除记录
+        // 2.1 从文件存储器中删除
+        for (int i = 0; i < files.size(); i++) {
+            clients.get(i).delete(files.get(i).getPath());
+        }
+
+        // 2.2 删除记录
         fileMapper.deleteByIds(ids);
     }
 

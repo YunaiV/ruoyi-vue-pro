@@ -142,6 +142,13 @@ public class CodegenBuilder {
         return columns;
     }
 
+    /**
+     * 按字段名和是否主键，设置新增、修改、列表查询、列表结果的默认开关
+     *
+     * 主键新增时不传，修改时必传，不作为列表查询条件。查询条件按字段名后缀匹配，未匹配时使用等于。
+     *
+     * @param column 字段
+     */
     private void processColumnOperation(CodegenColumnDO column) {
         // 处理 createOperation 字段
         column.setCreateOperation(!CREATE_OPERATION_EXCLUDE_COLUMN.contains(column.getJavaField())
@@ -163,6 +170,13 @@ public class CodegenBuilder {
         column.setListOperationResult(!LIST_OPERATION_RESULT_EXCLUDE_COLUMN.contains(column.getJavaField()));
     }
 
+    /**
+     * 按字段名后缀和 Java 类型，设置前端的默认显示类型
+     *
+     * Java 类型的规则优先于字段名后缀。都未匹配时使用文本框。
+     *
+     * @param column 字段
+     */
     private void processColumnUI(CodegenColumnDO column) {
         // 基于后缀进行匹配
         COLUMN_HTML_TYPE_MAPPINGS.entrySet().stream()

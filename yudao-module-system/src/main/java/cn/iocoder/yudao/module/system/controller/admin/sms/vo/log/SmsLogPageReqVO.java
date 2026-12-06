@@ -1,6 +1,9 @@
 package cn.iocoder.yudao.module.system.controller.admin.sms.vo.log;
 
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.system.enums.sms.SmsReceiveStatusEnum;
+import cn.iocoder.yudao.module.system.enums.sms.SmsSendStatusEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -26,7 +29,8 @@ public class SmsLogPageReqVO extends PageParam {
     @Schema(description = "手机号", example = "15601691300")
     private String mobile;
 
-    @Schema(description = "发送状态，参见 SmsSendStatusEnum 枚举类", example = "1")
+    @Schema(description = "发送状态，参见 SmsSendStatusEnum 枚举类", example = "10")
+    @InEnum(value = SmsSendStatusEnum.class, message = "发送状态必须是 {value}")
     private Integer sendStatus;
 
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
@@ -34,6 +38,7 @@ public class SmsLogPageReqVO extends PageParam {
     private LocalDateTime[] sendTime;
 
     @Schema(description = "接收状态，参见 SmsReceiveStatusEnum 枚举类", example = "0")
+    @InEnum(value = SmsReceiveStatusEnum.class, message = "接收状态必须是 {value}")
     private Integer receiveStatus;
 
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)

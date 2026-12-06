@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.system.controller.admin.mail.vo.template;
 
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -18,6 +20,7 @@ import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_
 public class MailTemplatePageReqVO extends PageParam {
 
     @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "1")
+    @InEnum(value = CommonStatusEnum.class, message = "状态必须是 {value}")
     private Integer status;
 
     @Schema(description = "标识，模糊匹配", example = "code_1024")

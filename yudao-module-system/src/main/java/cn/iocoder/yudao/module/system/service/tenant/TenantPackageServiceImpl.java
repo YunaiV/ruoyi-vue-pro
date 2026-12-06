@@ -119,7 +119,7 @@ public class TenantPackageServiceImpl implements TenantPackageService {
         if (tenantPackage == null) {
             throw exception(TENANT_PACKAGE_NOT_EXISTS);
         }
-        if (tenantPackage.getStatus().equals(CommonStatusEnum.DISABLE.getStatus())) {
+        if (CommonStatusEnum.isDisable(tenantPackage.getStatus())) {
             throw exception(TENANT_PACKAGE_DISABLE, tenantPackage.getName());
         }
         return tenantPackage;

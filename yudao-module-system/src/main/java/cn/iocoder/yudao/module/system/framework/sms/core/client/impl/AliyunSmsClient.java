@@ -3,7 +3,7 @@ package cn.iocoder.yudao.module.system.framework.sms.core.client.impl;
 import cn.hutool.core.date.format.FastDateFormat;
 import cn.hutool.core.lang.Assert;
 import cn.hutool.core.util.IdUtil;
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.crypto.SecureUtil;
 import cn.hutool.crypto.digest.DigestUtil;
 import cn.hutool.json.JSONArray;
@@ -64,7 +64,7 @@ public class AliyunSmsClient extends AbstractSmsClient {
 
         // 2. 解析请求
         return new SmsSendRespDTO()
-                .setSuccess(Objects.equals(response.getStr("Code"), RESPONSE_CODE_SUCCESS))
+                .setSuccess(ObjUtil.equals(response.getStr("Code"), RESPONSE_CODE_SUCCESS))
                 .setSerialNo(response.getStr("BizId"))
                 .setApiRequestId(response.getStr("RequestId"))
                 .setApiCode(response.getStr("Code"))
@@ -98,7 +98,7 @@ public class AliyunSmsClient extends AbstractSmsClient {
 
         // 2.1 请求失败
         String code = response.getStr("Code");
-        if (ObjectUtil.notEqual(code, RESPONSE_CODE_SUCCESS)) {
+        if (ObjUtil.notEqual(code, RESPONSE_CODE_SUCCESS)) {
             log.error("[getSmsTemplate][模版编号({}) 响应不正确({})]", apiTemplateId, response);
             return null;
         }

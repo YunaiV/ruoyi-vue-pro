@@ -33,15 +33,16 @@ import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.*;
 public class SmsCodeServiceImpl implements SmsCodeService {
 
     @Resource
-    private SmsCodeProperties smsCodeProperties;
-
-    @Resource
     private SmsCodeMapper smsCodeMapper;
+
     @Resource
     private SmsCodeRedisDAO smsCodeRedisDAO;
 
     @Resource
     private SmsSendService smsSendService;
+
+    @Resource
+    private SmsCodeProperties smsCodeProperties;
 
     @Override
     public void sendSmsCode(SmsCodeSendReqDTO reqDTO) {
@@ -54,6 +55,17 @@ public class SmsCodeServiceImpl implements SmsCodeService {
                 sceneEnum.getTemplateCode(), MapUtil.of("code", code));
     }
 
+    /**
+     * 校验发送限制后生成验证码并落库，不负责发送短信
+     *
+     * 依次校验：同手机号同场景的发送间隔、同手机号当天的发送总量、同 IP 当天与当前小时的发送量。
+     * IP 额度在 Redis 中预占，后一项超限时归还前一项
+     *
+     * @param mobile 手机号
+     * @param scene 发送场景
+     * @param ip 发送 IP
+     * @return 验证码
+     */
     private String createSmsCode(String mobile, Integer scene, String ip) {
         // 校验发送间隔：按手机号 + 场景，避免刚发过登录验证码时挡住注册、找回密码等其它场景
         SmsCodeDO lastSmsCode = smsCodeMapper.selectLastByMobile(mobile, null, null);
@@ -109,6 +121,16 @@ public class SmsCodeServiceImpl implements SmsCodeService {
         validateSmsCode0(reqDTO.getMobile(), reqDTO.getCode(), reqDTO.getScene());
     }
 
+    /**
+     * 校验验证码，只看同手机号、同场景的最后一条，不标记为已使用
+     *
+     * 每次校验先预占一次次数：校验正确时归还，错误时保留，累计达到上限后该验证码作废
+     *
+     * @param mobile 手机号
+     * @param code 用户输入的验证码
+     * @param scene 发送场景
+     * @return 校验通过的验证码记录
+     */
     private SmsCodeDO validateSmsCode0(String mobile, String code, Integer scene) {
         // 获得最后一个验证码，只有最后一个验证码有效，避免错误次数分散到历史验证码上
         SmsCodeDO lastSmsCode = smsCodeMapper.selectLastByMobile(mobile, null, scene);

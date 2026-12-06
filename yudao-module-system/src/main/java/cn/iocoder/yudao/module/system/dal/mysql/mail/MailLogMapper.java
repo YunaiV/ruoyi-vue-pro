@@ -9,6 +9,11 @@ import cn.iocoder.yudao.module.system.controller.admin.mail.vo.log.MailLogPageRe
 import cn.iocoder.yudao.module.system.dal.dataobject.mail.MailLogDO;
 import org.apache.ibatis.annotations.Mapper;
 
+/**
+ * 邮箱日志 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface MailLogMapper extends BaseMapperX<MailLogDO> {
 
