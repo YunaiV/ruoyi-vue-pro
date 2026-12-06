@@ -976,7 +976,7 @@ public class SimpleModelUtils {
         });
         BpmSimpleModelNodeVO jumpNode = jumpNodes.get(jumpNodeId);
         return jumpNodes.containsKey(nodeId) && jumpNode != null
-                && !ObjectUtils.equalsAny(jumpNode.getCandidateStrategy(),
+                && ObjectUtils.notEqualsAny(jumpNode.getCandidateStrategy(),
                 BpmTaskCandidateStrategyEnum.APPROVE_USER_SELECT.getStrategy(),
                 BpmTaskCandidateStrategyEnum.START_USER_SELECT.getStrategy());
     }

@@ -48,6 +48,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import java.util.*;
+import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
@@ -214,7 +215,7 @@ public class BpmModelServiceImpl implements BpmModelService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void updateModelSortBatch(Long userId, List<String> ids) {
+    public void updateModelListSort(Long userId, List<String> ids) {
         // 1.1 校验流程模型存在
         List<Model> models = repositoryService.createModelQuery()
                 .modelTenantId(FlowableUtils.getTenantId()).list();
@@ -359,14 +360,14 @@ public class BpmModelServiceImpl implements BpmModelService {
             runtimeService.deleteProcessInstance(processInstance.getId(),
                     BpmReasonEnum.CANCEL_BY_SYSTEM.getReason());
             historyService.deleteHistoricProcessInstance(processInstance.getId());
-            processInstanceCopyService.deleteProcessInstanceCopy(processInstance.getId());
+            processInstanceCopyService.deleteProcessInstanceCopyByProcessInstanceId(processInstance.getId());
         });
         // 2.2 再从历史中删除所有相关的流程数据
         List<HistoricProcessInstance> historicProcessInstances = historyService.createHistoricProcessInstanceQuery()
                 .processDefinitionKey(model.getKey()).list();
         historicProcessInstances.forEach(historicProcessInstance -> {
             historyService.deleteHistoricProcessInstance(historicProcessInstance.getId());
-            processInstanceCopyService.deleteProcessInstanceCopy(historicProcessInstance.getId());
+            processInstanceCopyService.deleteProcessInstanceCopyByProcessInstanceId(historicProcessInstance.getId());
         });
         // 2.3 清理所有 Task
         List<Task> tasks = taskService.createTaskQuery()
@@ -469,7 +470,7 @@ public class BpmModelServiceImpl implements BpmModelService {
                         NumberUtils.parseInt(BpmnModelUtils.parseBoundaryEventExtensionElement(boundaryEvent, BOUNDARY_EVENT_TYPE)))
                         && ObjUtil.equal(BpmUserTaskTimeoutHandlerTypeEnum.AUTO_JUMP.getType(), NumberUtils.parseInt(
                         BpmnModelUtils.parseBoundaryEventExtensionElement(boundaryEvent, USER_TASK_TIMEOUT_HANDLER_TYPE))))
-                .toList();
+                .collect(Collectors.toList());
     }
 
     /**

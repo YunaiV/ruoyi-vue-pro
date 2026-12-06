@@ -710,7 +710,7 @@ public class BpmTaskUpdateServiceImpl implements BpmTaskUpdateService {
             return null;
         }
         // 1.3 多人审批的节点：按多实例的实例数（nrOfInstances，记录在多实例的根 execution 上）判断
-        if (sourceElement instanceof Activity activity && activity.getLoopCharacteristics() != null) {
+        if (sourceElement instanceof Activity && ((Activity) sourceElement).getLoopCharacteristics() != null) {
             Integer nrOfInstances = runtimeService.getVariable(task.getExecutionId(), "nrOfInstances", Integer.class);
             if (nrOfInstances != null && nrOfInstances > 1) {
                 return null;
@@ -762,7 +762,7 @@ public class BpmTaskUpdateServiceImpl implements BpmTaskUpdateService {
      * @param taskId 任务编号
      */
     private void resumeRevisionTask(String taskId) {
-        taskService.removeVariablesLocal(taskId, List.of(BpmnVariableConstants.TASK_VARIABLE_REASON,
+        taskService.removeVariablesLocal(taskId, Arrays.asList(BpmnVariableConstants.TASK_VARIABLE_REASON,
                 BpmnVariableConstants.TASK_VARIABLE_REVISION_ASSIGNEE, BpmnVariableConstants.TASK_VARIABLE_REVISION_TARGET_NODE));
         updateTaskStatus(taskId, BpmTaskStatusEnum.RUNNING.getStatus());
     }
@@ -878,12 +878,13 @@ public class BpmTaskUpdateServiceImpl implements BpmTaskUpdateService {
         Set<String> subFields = convertSet(subFieldRules, subFieldRule -> JsonUtils.getText(subFieldRule, "field"));
         boolean inputRowField = rowField != null && anyMatch(subFieldRules, subFieldRule ->
                 rowField.equals(JsonUtils.getText(subFieldRule, "field")) && "input".equals(JsonUtils.getText(subFieldRule, "type")));
-        if (!(value instanceof List<?> rows) || anyMatch(rows, row -> rowField == null
-                ? !(row instanceof Map<?, ?> rowMap) || !subFields.containsAll(rowMap.keySet())
-                : (row instanceof Map<?, ?> wrapper && wrapper.containsKey(rowField))
+        if (!(value instanceof List<?>) || anyMatch((List<?>) value, row -> rowField == null
+                ? !(row instanceof Map<?, ?>) || !subFields.containsAll(((Map<?, ?>) row).keySet())
+                : (row instanceof Map<?, ?> && ((Map<?, ?>) row).containsKey(rowField))
                         || (inputRowField && (row instanceof Map || row instanceof Collection)))) {
             throw exception(TASK_RESUBMIT_FIELD_NOT_WRITABLE, field);
         }
+        List<?> rows = (List<?>) value;
 
         // 2. 获得不能修改的子字段，以及新增行时它们的默认值：子字段规则的 value，或者子表单（group）的 props.defaultValue
         // 为什么配置 props.field 时，默认值是整个 props.defaultValue？和 group 组件一致，新增行时，该行的值就是 props.defaultValue
@@ -905,8 +906,8 @@ public class BpmTaskUpdateServiceImpl implements BpmTaskUpdateService {
         }
 
         // 3. 逐行校验
-        List<Map<String, Object>> oldReadonlyRows = oldValue instanceof List<?> oldRows
-                ? convertList(oldRows, oldRow -> getReadonlySubFieldValues(oldRow, rowField, readonlySubFields.keySet()))
+        List<Map<String, Object>> oldReadonlyRows = oldValue instanceof List<?>
+                ? convertList((List<?>) oldValue, oldRow -> getReadonlySubFieldValues(oldRow, rowField, readonlySubFields.keySet()))
                 : new ArrayList<>();
         for (Object row : rows) {
             Map<String, Object> readonlyValues = getReadonlySubFieldValues(row, rowField, readonlySubFields.keySet());
@@ -937,7 +938,7 @@ public class BpmTaskUpdateServiceImpl implements BpmTaskUpdateService {
      */
     private static Map<String, Object> getReadonlySubFieldValues(Object row, String rowField, Collection<String> subFields) {
         Map<?, ?> rowMap = rowField != null ? Collections.singletonMap(rowField, row)
-                : row instanceof Map<?, ?> map ? map : Collections.emptyMap();
+                : row instanceof Map<?, ?> ? (Map<?, ?>) row : Collections.emptyMap();
         Map<String, Object> values = new HashMap<>();
         subFields.forEach(subField -> values.put(subField, rowMap.get(subField)));
         return values;
@@ -1528,7 +1529,7 @@ public class BpmTaskUpdateServiceImpl implements BpmTaskUpdateService {
         // 1. 设置为待办中
         Integer status = (Integer) task.getTaskLocalVariables().get(BpmnVariableConstants.TASK_VARIABLE_STATUS);
         if (status != null) {
-            log.error("[updateTaskStatusWhenCreated][taskId({}) 已经有状态({})]", task.getId(), status);
+            log.error("[processTaskCreated][taskId({}) 已经有状态({})]", task.getId(), status);
             return;
         }
         updateTaskStatus(task.getId(), BpmTaskStatusEnum.RUNNING.getStatus());
@@ -1614,14 +1615,14 @@ public class BpmTaskUpdateServiceImpl implements BpmTaskUpdateService {
         Task task = taskQueryService.getTask(taskId);
         // 1. 可能只是活动，不是任务，所以查询不到
         if (task == null) {
-            log.error("[updateTaskStatusWhenCanceled][taskId({}) 任务不存在]", taskId);
+            log.error("[processTaskCanceled][taskId({}) 任务不存在]", taskId);
             return;
         }
 
         // 2. 更新 task 状态 + 原因
         Integer status = (Integer) task.getTaskLocalVariables().get(BpmnVariableConstants.TASK_VARIABLE_STATUS);
         if (BpmTaskStatusEnum.isEndStatus(status)) {
-            log.error("[updateTaskStatusWhenCanceled][taskId({}) 处于结果({})，无需进行更新]", taskId, status);
+            log.error("[processTaskCanceled][taskId({}) 处于结果({})，无需进行更新]", taskId, status);
             return;
         }
         updateTaskStatusAndReason(taskId, BpmTaskStatusEnum.CANCEL.getStatus(), BpmReasonEnum.CANCEL_BY_SYSTEM.getReason());

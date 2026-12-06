@@ -35,7 +35,7 @@ public interface BpmCategoryMapper extends BaseMapperX<BpmCategoryDO> {
         return selectOne(BpmCategoryDO::getCode, code);
     }
 
-    default List<BpmCategoryDO> selectListByCode(Collection<String> codes) {
+    default List<BpmCategoryDO> selectListByCodes(Collection<String> codes) {
         return selectList(BpmCategoryDO::getCode, codes);
     }
 

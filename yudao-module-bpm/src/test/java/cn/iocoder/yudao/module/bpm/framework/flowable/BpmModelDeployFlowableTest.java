@@ -74,6 +74,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -224,7 +225,7 @@ public class BpmModelDeployFlowableTest extends BaseFlowableUnitTest {
         assertProcessInstanceStatus(processInstanceId2, BpmProcessInstanceStatusEnum.APPROVE.getStatus());
 
         // 调用 + 断言：调整排序，同一模型的所有流程定义拓展信息同步更新
-        modelServiceImpl.updateModelSortBatch(1L, List.of(modelId));
+        modelServiceImpl.updateModelListSort(1L, Collections.singletonList(modelId));
         Long sort = processDefinitionMapper.selectByProcessDefinitionId(definition2.getId()).getSort();
         assertEquals(sort, processDefinitionMapper.selectByProcessDefinitionId(definition1.getId()).getSort());
         assertTrue(sort > definitionInfo1.getSort());
@@ -273,8 +274,8 @@ public class BpmModelDeployFlowableTest extends BaseFlowableUnitTest {
         assertEquals(0, runtimeService.createProcessInstanceQuery().processDefinitionKey(MODEL_KEY).count());
         assertEquals(0, historyService.createHistoricProcessInstanceQuery().processDefinitionKey(MODEL_KEY).count());
         assertEquals(0, flowableTaskService.createTaskQuery().processDefinitionKey(MODEL_KEY).count());
-        verify(processInstanceCopyService).deleteProcessInstanceCopy(runningId);
-        verify(processInstanceCopyService).deleteProcessInstanceCopy(finishedId);
+        verify(processInstanceCopyService).deleteProcessInstanceCopyByProcessInstanceId(runningId);
+        verify(processInstanceCopyService).deleteProcessInstanceCopyByProcessInstanceId(finishedId);
         assertNotNull(repositoryService.getModel(modelId));
         assertNotNull(getActiveProcessDefinition());
     }
