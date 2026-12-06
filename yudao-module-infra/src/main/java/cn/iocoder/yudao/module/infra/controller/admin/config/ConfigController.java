@@ -4,11 +4,11 @@ import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
 import cn.iocoder.yudao.module.infra.controller.admin.config.vo.ConfigPageReqVO;
 import cn.iocoder.yudao.module.infra.controller.admin.config.vo.ConfigRespVO;
 import cn.iocoder.yudao.module.infra.controller.admin.config.vo.ConfigSaveReqVO;
-import cn.iocoder.yudao.module.infra.convert.config.ConfigConvert;
 import cn.iocoder.yudao.module.infra.dal.dataobject.config.ConfigDO;
 import cn.iocoder.yudao.module.infra.enums.ErrorCodeConstants;
 import cn.iocoder.yudao.module.infra.service.config.ConfigService;
@@ -28,6 +28,8 @@ import java.util.List;
 import static cn.iocoder.yudao.framework.apilog.core.enums.OperateTypeEnum.EXPORT;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertPage;
 
 @Tag(name = "管理后台 - 参数配置")
 @RestController
@@ -76,7 +78,8 @@ public class ConfigController {
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('infra:config:query')")
     public CommonResult<ConfigRespVO> getConfig(@RequestParam("id") Long id) {
-        return success(ConfigConvert.INSTANCE.convert(configService.getConfig(id)));
+        ConfigDO config = configService.getConfig(id);
+        return success(buildConfig(config));
     }
 
     @GetMapping(value = "/get-value-by-key")
@@ -98,7 +101,7 @@ public class ConfigController {
     @PreAuthorize("@ss.hasPermission('infra:config:query')")
     public CommonResult<PageResult<ConfigRespVO>> getConfigPage(@Valid ConfigPageReqVO pageReqVO) {
         PageResult<ConfigDO> page = configService.getConfigPage(pageReqVO);
-        return success(ConfigConvert.INSTANCE.convertPage(page));
+        return success(convertPage(page, this::buildConfig));
     }
 
     @GetMapping("/export-excel")
@@ -111,7 +114,16 @@ public class ConfigController {
         List<ConfigDO> list = configService.getConfigPage(exportReqVO).getList();
         // 输出
         ExcelUtils.write(response, "参数配置.xls", "数据", ConfigRespVO.class,
-                ConfigConvert.INSTANCE.convertList(list));
+                convertList(list, this::buildConfig));
+    }
+
+    // ========== VO 拼装 ==========
+
+    /**
+     * 转换参数配置：DO 的 configKey 对应 VO 的 key，其余同名字段直接复制
+     */
+    private ConfigRespVO buildConfig(ConfigDO config) {
+        return BeanUtils.toBean(config, ConfigRespVO.class, configVO -> configVO.setKey(config.getConfigKey()));
     }
 
 }

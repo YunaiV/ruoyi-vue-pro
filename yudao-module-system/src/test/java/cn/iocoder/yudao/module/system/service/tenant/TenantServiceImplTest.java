@@ -1,10 +1,9 @@
 package cn.iocoder.yudao.module.system.service.tenant;
 
-import cn.hutool.core.util.ReflectUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.framework.tenant.config.TenantProperties;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
+import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.system.controller.admin.tenant.vo.tenant.TenantPageReqVO;
 import cn.iocoder.yudao.module.system.controller.admin.tenant.vo.tenant.TenantSaveReqVO;
@@ -24,6 +23,7 @@ import cn.iocoder.yudao.module.system.service.user.AdminUserService;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
@@ -62,8 +62,6 @@ public class TenantServiceImplTest extends BaseDbUnitTest {
     @Resource
     private TenantMapper tenantMapper;
 
-    @MockitoBean
-    private TenantProperties tenantProperties;
     @MockitoBean
     private TenantPackageService tenantPackageService;
     @MockitoBean
@@ -372,54 +370,41 @@ public class TenantServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testHandleTenant_missingProperties_skipsHandlers() {
-        // 准备参数
-        TenantInfoHandler infoHandler = mock(TenantInfoHandler.class);
-        TenantMenuHandler menuHandler = mock(TenantMenuHandler.class);
-        // mock 关闭多租户后，可选的配置属性未注入
-        ReflectUtil.setFieldValue(tenantService, "tenantProperties", null);
-        try {
-            // 调用
-            tenantService.handleTenantInfo(infoHandler);
-            tenantService.handleTenantMenu(menuHandler);
-            // 断言
-            verifyNoInteractions(infoHandler, menuHandler);
-        } finally {
-            ReflectUtil.setFieldValue(tenantService, "tenantProperties", tenantProperties);
-        }
-    }
-
-    @Test
     public void testHandleTenantInfo_disable() {
         // 准备参数
         TenantInfoHandler handler = mock(TenantInfoHandler.class);
         // mock 禁用
-        when(tenantProperties.getEnable()).thenReturn(false);
+        try (MockedStatic<TenantUtils> tenantUtils = mockStatic(TenantUtils.class)) {
+            tenantUtils.when(TenantUtils::isTenantEnable).thenReturn(false);
 
-        // 调用
-        tenantService.handleTenantInfo(handler);
-        // 断言
-        verify(handler, never()).handle(any());
+            // 调用
+            tenantService.handleTenantInfo(handler);
+            // 断言
+            verify(handler, never()).handle(any());
+        }
     }
 
     @Test
     public void testHandleTenantInfo_success() {
         // 准备参数
         TenantInfoHandler handler = mock(TenantInfoHandler.class);
-        // mock 未禁用
-        when(tenantProperties.getEnable()).thenReturn(true);
         // mock 租户
         TenantDO dbTenant = randomPojo(TenantDO.class);
         tenantMapper.insert(dbTenant);// @Sql: 先插入出一条存在的数据
         TenantContextHolder.setTenantId(dbTenant.getId());
 
-        // 调用
-        tenantService.handleTenantInfo(handler);
-        // 断言
-        verify(handler).handle(argThat(argument -> {
-            assertPojoEquals(dbTenant, argument);
-            return true;
-        }));
+        // mock 未禁用
+        try (MockedStatic<TenantUtils> tenantUtils = mockStatic(TenantUtils.class)) {
+            tenantUtils.when(TenantUtils::isTenantEnable).thenReturn(true);
+
+            // 调用
+            tenantService.handleTenantInfo(handler);
+            // 断言
+            verify(handler).handle(argThat(argument -> {
+                assertPojoEquals(dbTenant, argument);
+                return true;
+            }));
+        }
     }
 
     @Test
@@ -427,20 +412,20 @@ public class TenantServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         TenantMenuHandler handler = mock(TenantMenuHandler.class);
         // mock 禁用
-        when(tenantProperties.getEnable()).thenReturn(false);
+        try (MockedStatic<TenantUtils> tenantUtils = mockStatic(TenantUtils.class)) {
+            tenantUtils.when(TenantUtils::isTenantEnable).thenReturn(false);
 
-        // 调用
-        tenantService.handleTenantMenu(handler);
-        // 断言
-        verify(handler, never()).handle(any());
+            // 调用
+            tenantService.handleTenantMenu(handler);
+            // 断言
+            verify(handler, never()).handle(any());
+        }
     }
 
     @Test // 系统租户的情况
     public void testHandleTenantMenu_system() {
         // 准备参数
         TenantMenuHandler handler = mock(TenantMenuHandler.class);
-        // mock 未禁用
-        when(tenantProperties.getEnable()).thenReturn(true);
         // mock 租户
         TenantDO dbTenant = randomPojo(TenantDO.class, o -> o.setPackageId(PACKAGE_ID_SYSTEM));
         tenantMapper.insert(dbTenant);// @Sql: 先插入出一条存在的数据
@@ -449,18 +434,21 @@ public class TenantServiceImplTest extends BaseDbUnitTest {
         when(menuService.getMenuList()).thenReturn(Arrays.asList(randomPojo(MenuDO.class, o -> o.setId(100L)),
                 randomPojo(MenuDO.class, o -> o.setId(101L))));
 
-        // 调用
-        tenantService.handleTenantMenu(handler);
-        // 断言
-        verify(handler).handle(asSet(100L, 101L));
+        // mock 未禁用
+        try (MockedStatic<TenantUtils> tenantUtils = mockStatic(TenantUtils.class)) {
+            tenantUtils.when(TenantUtils::isTenantEnable).thenReturn(true);
+
+            // 调用
+            tenantService.handleTenantMenu(handler);
+            // 断言
+            verify(handler).handle(asSet(100L, 101L));
+        }
     }
 
     @Test // 普通租户的情况
     public void testHandleTenantMenu_normal() {
         // 准备参数
         TenantMenuHandler handler = mock(TenantMenuHandler.class);
-        // mock 未禁用
-        when(tenantProperties.getEnable()).thenReturn(true);
         // mock 租户
         TenantDO dbTenant = randomPojo(TenantDO.class, o -> o.setPackageId(200L));
         tenantMapper.insert(dbTenant);// @Sql: 先插入出一条存在的数据
@@ -469,9 +457,14 @@ public class TenantServiceImplTest extends BaseDbUnitTest {
         when(tenantPackageService.getTenantPackage(eq(200L))).thenReturn(randomPojo(TenantPackageDO.class,
                 o -> o.setMenuIds(asSet(100L, 101L))));
 
-        // 调用
-        tenantService.handleTenantMenu(handler);
-        // 断言
-        verify(handler).handle(asSet(100L, 101L));
+        // mock 未禁用
+        try (MockedStatic<TenantUtils> tenantUtils = mockStatic(TenantUtils.class)) {
+            tenantUtils.when(TenantUtils::isTenantEnable).thenReturn(true);
+
+            // 调用
+            tenantService.handleTenantMenu(handler);
+            // 断言
+            verify(handler).handle(asSet(100L, 101L));
+        }
     }
 }

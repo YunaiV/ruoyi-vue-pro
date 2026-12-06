@@ -10,7 +10,6 @@ import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.common.util.validation.ValidationUtils;
 import cn.iocoder.yudao.module.infra.controller.admin.file.vo.config.FileConfigPageReqVO;
 import cn.iocoder.yudao.module.infra.controller.admin.file.vo.config.FileConfigSaveReqVO;
-import cn.iocoder.yudao.module.infra.convert.file.FileConfigConvert;
 import cn.iocoder.yudao.module.infra.dal.dataobject.file.FileConfigDO;
 import cn.iocoder.yudao.module.infra.dal.mysql.file.FileConfigMapper;
 import cn.iocoder.yudao.module.infra.framework.file.core.client.FileClient;
@@ -22,7 +21,6 @@ import com.google.common.cache.LoadingCache;
 import jakarta.annotation.Resource;
 import jakarta.validation.Validator;
 import lombok.Getter;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -44,7 +42,6 @@ import static cn.iocoder.yudao.module.infra.enums.ErrorCodeConstants.FILE_CONFIG
  */
 @Service
 @Validated
-@Slf4j
 public class FileConfigServiceImpl implements FileConfigService {
 
     private static final Long CACHE_MASTER_ID = 0L;
@@ -79,9 +76,13 @@ public class FileConfigServiceImpl implements FileConfigService {
 
     @Override
     public Long createFileConfig(FileConfigSaveReqVO createReqVO) {
-        FileConfigDO fileConfig = FileConfigConvert.INSTANCE.convert(createReqVO)
+        // 1. 构建文件配置：config 不能按同名字段复制，需要按存储器解析成对应的配置类并校验
+        FileConfigDO fileConfig = new FileConfigDO().setId(createReqVO.getId())
+                .setName(createReqVO.getName()).setStorage(createReqVO.getStorage()).setRemark(createReqVO.getRemark())
                 .setConfig(parseClientConfig(createReqVO.getStorage(), createReqVO.getConfig()))
                 .setMaster(false); // 默认非 master
+
+        // 2. 保存文件配置
         fileConfigMapper.insert(fileConfig);
         return fileConfig.getId();
     }
@@ -91,7 +92,8 @@ public class FileConfigServiceImpl implements FileConfigService {
         // 校验存在
         FileConfigDO config = validateFileConfigExists(updateReqVO.getId());
         // 更新：存储器不允许修改，沿用原值，保证 config 与 storage 的类型一致（运行期客户端只会刷新原实例）
-        FileConfigDO updateObj = FileConfigConvert.INSTANCE.convert(updateReqVO)
+        FileConfigDO updateObj = new FileConfigDO().setId(updateReqVO.getId())
+                .setName(updateReqVO.getName()).setRemark(updateReqVO.getRemark())
                 .setStorage(config.getStorage())
                 .setConfig(parseClientConfig(config.getStorage(), updateReqVO.getConfig()));
         fileConfigMapper.updateById(updateObj);

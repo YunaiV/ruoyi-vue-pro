@@ -9,13 +9,12 @@ import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
 import cn.iocoder.yudao.framework.common.util.date.DateUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.datapermission.core.annotation.DataPermission;
-import cn.iocoder.yudao.framework.tenant.config.TenantProperties;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
 import cn.iocoder.yudao.module.system.controller.admin.permission.vo.role.RoleSaveReqVO;
 import cn.iocoder.yudao.module.system.controller.admin.tenant.vo.tenant.TenantPageReqVO;
 import cn.iocoder.yudao.module.system.controller.admin.tenant.vo.tenant.TenantSaveReqVO;
-import cn.iocoder.yudao.module.system.convert.tenant.TenantConvert;
+import cn.iocoder.yudao.module.system.controller.admin.user.vo.user.UserSaveReqVO;
 import cn.iocoder.yudao.module.system.dal.dataobject.permission.MenuDO;
 import cn.iocoder.yudao.module.system.dal.dataobject.permission.RoleDO;
 import cn.iocoder.yudao.module.system.dal.dataobject.tenant.TenantDO;
@@ -32,7 +31,6 @@ import cn.iocoder.yudao.module.system.service.user.AdminUserService;
 import com.baomidou.dynamic.datasource.annotation.DSTransactional;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -68,10 +66,6 @@ public class TenantServiceImpl implements TenantService {
     private MenuService menuService;
     @Resource
     private PermissionService permissionService;
-
-    @SuppressWarnings("SpringJavaAutowiredFieldsWarningInspection")
-    @Autowired(required = false) // 由于 yudao.tenant.enable 配置项，可以关闭多租户的功能，所以这里只能不强制注入
-    private TenantProperties tenantProperties;
 
     @Override
     public List<Long> getTenantIdList() {
@@ -123,8 +117,11 @@ public class TenantServiceImpl implements TenantService {
      * 创建租户管理员账号，并分配租户管理员角色；需要在新租户的上下文中调用
      */
     private Long createUser(Long roleId, TenantSaveReqVO createReqVO) {
-        // 创建用户
-        Long userId = userService.createUser(TenantConvert.INSTANCE.convert02(createReqVO));
+        // 创建用户：只带账号、密码，以及作为昵称、手机号的联系人信息，不复制租户编号等其它字段
+        UserSaveReqVO userReqVO = new UserSaveReqVO()
+                .setUsername(createReqVO.getUsername()).setPassword(createReqVO.getPassword())
+                .setNickname(createReqVO.getContactName()).setMobile(createReqVO.getContactMobile());
+        Long userId = userService.createUser(userReqVO);
         // 分配角色
         permissionService.assignUserRole(userId, singleton(roleId));
         return userId;
@@ -299,7 +296,7 @@ public class TenantServiceImpl implements TenantService {
     @Override
     public void handleTenantInfo(TenantInfoHandler handler) {
         // 如果禁用，则不执行逻辑
-        if (isTenantDisable()) {
+        if (!TenantUtils.isTenantEnable()) {
             return;
         }
         // 获得租户
@@ -311,7 +308,7 @@ public class TenantServiceImpl implements TenantService {
     @Override
     public void handleTenantMenu(TenantMenuHandler handler) {
         // 如果禁用，则不执行逻辑
-        if (isTenantDisable()) {
+        if (!TenantUtils.isTenantEnable()) {
             return;
         }
         // 获得租户，然后获得菜单
@@ -331,13 +328,6 @@ public class TenantServiceImpl implements TenantService {
      */
     private static boolean isSystemTenant(TenantDO tenant) {
         return ObjUtil.equals(tenant.getPackageId(), TenantDO.PACKAGE_ID_SYSTEM);
-    }
-
-    /**
-     * 多租户功能是否关闭（未配置或未启用），不是指某个租户被停用
-     */
-    private boolean isTenantDisable() {
-        return tenantProperties == null || Boolean.FALSE.equals(tenantProperties.getEnable());
     }
 
 }

@@ -4,7 +4,6 @@ import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.ReflectUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
-import cn.iocoder.yudao.module.infra.convert.codegen.CodegenConvert;
 import cn.iocoder.yudao.module.infra.dal.dataobject.codegen.CodegenColumnDO;
 import cn.iocoder.yudao.module.infra.dal.dataobject.codegen.CodegenTableDO;
 import cn.iocoder.yudao.module.infra.enums.codegen.CodegenColumnHtmlTypeEnum;
@@ -12,6 +11,7 @@ import cn.iocoder.yudao.module.infra.enums.codegen.CodegenColumnListConditionEnu
 import cn.iocoder.yudao.module.infra.enums.codegen.CodegenTemplateTypeEnum;
 import com.baomidou.mybatisplus.generator.config.po.TableField;
 import com.baomidou.mybatisplus.generator.config.po.TableInfo;
+import com.baomidou.mybatisplus.generator.config.rules.IColumnType;
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.Sets;
 import org.springframework.stereotype.Component;
@@ -22,6 +22,7 @@ import java.util.*;
 import static cn.hutool.core.text.CharSequenceUtil.*;
 import static cn.hutool.core.util.RandomUtil.randomEle;
 import static cn.hutool.core.util.RandomUtil.randomInt;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 
 /**
  * 代码生成器的 Builder，负责：
@@ -97,8 +98,17 @@ public class CodegenBuilder {
         LIST_OPERATION_RESULT_EXCLUDE_COLUMN.remove("createTime"); // 创建时间，还是需要返回的
     }
 
+    /**
+     * 将数据库的表 {@link TableInfo} 构建成 {@link CodegenTableDO}
+     *
+     * 表定义只取表名和表注释，其余字段由 {@link #initTableDefault(CodegenTableDO)} 初始化
+     *
+     * @param tableInfo 数据库的表
+     * @return 表定义
+     */
     public CodegenTableDO buildTable(TableInfo tableInfo) {
-        CodegenTableDO table = CodegenConvert.INSTANCE.convert(tableInfo);
+        CodegenTableDO table = new CodegenTableDO()
+                .setTableName(tableInfo.getName()).setTableComment(tableInfo.getComment());
         initTableDefault(table);
         return table;
     }
@@ -124,7 +134,7 @@ public class CodegenBuilder {
     }
 
     public List<CodegenColumnDO> buildColumns(Long tableId, List<TableField> tableFields) {
-        List<CodegenColumnDO> columns = CodegenConvert.INSTANCE.convertList(tableFields);
+        List<CodegenColumnDO> columns = convertList(tableFields, this::buildColumn);
         int index = 1;
         for (CodegenColumnDO column : columns) {
             column.setTableId(tableId);
@@ -140,6 +150,27 @@ public class CodegenBuilder {
             processColumnExample(column); // 处理字段的 swagger example 示例
         }
         return columns;
+    }
+
+    /**
+     * 将数据库的列 {@link TableField} 转换成 {@link CodegenColumnDO}，只带表结构相关的字段
+     *
+     * 数据类型、是否可空取自 metaInfo，Java 类型取自 columnType；columnType 为空时 Java 类型保持为空
+     *
+     * @param tableField 数据库的列
+     * @return 字段定义
+     */
+    private CodegenColumnDO buildColumn(TableField tableField) {
+        TableField.MetaInfo metaInfo = tableField.getMetaInfo();
+        IColumnType columnType = tableField.getColumnType();
+        return new CodegenColumnDO()
+                .setColumnName(tableField.getName())
+                .setDataType(metaInfo.getJdbcType().name())
+                .setColumnComment(tableField.getComment())
+                .setNullable(metaInfo.isNullable())
+                .setPrimaryKey(tableField.isKeyFlag())
+                .setJavaType(columnType != null ? columnType.getType() : null)
+                .setJavaField(tableField.getPropertyName());
     }
 
     /**

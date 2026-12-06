@@ -7,9 +7,10 @@ import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
 import cn.iocoder.yudao.module.system.controller.admin.user.vo.user.*;
-import cn.iocoder.yudao.module.system.convert.user.UserConvert;
 import cn.iocoder.yudao.module.system.dal.dataobject.dept.DeptDO;
 import cn.iocoder.yudao.module.system.dal.dataobject.user.AdminUserDO;
 import cn.iocoder.yudao.module.system.enums.common.SexEnum;
@@ -112,7 +113,7 @@ public class UserController {
         // 拼接数据
         Map<Long, DeptDO> deptMap = deptService.getDeptMap(
                 convertList(pageResult.getList(), AdminUserDO::getDeptId));
-        return success(new PageResult<>(UserConvert.INSTANCE.convertList(pageResult.getList(), deptMap),
+        return success(new PageResult<>(buildUserList(pageResult.getList(), deptMap),
                 pageResult.getTotal()));
     }
 
@@ -127,7 +128,7 @@ public class UserController {
         }
         // 拼接数据
         Map<Long, DeptDO> deptMap = deptService.getDeptMap(convertSet(list, AdminUserDO::getDeptId));
-        return success(UserConvert.INSTANCE.convertList(list, deptMap));
+        return success(buildUserList(list, deptMap));
     }
 
     @GetMapping({"/list-all-simple", "/simple-list"})
@@ -140,7 +141,7 @@ public class UserController {
         // 拼接数据
         Map<Long, DeptDO> deptMap = deptService.getDeptMap(
                 convertList(list, AdminUserDO::getDeptId));
-        return success(UserConvert.INSTANCE.convertSimpleList(list, deptMap));
+        return success(buildSimpleUserList(list, deptMap));
     }
 
     @GetMapping("/get")
@@ -154,7 +155,7 @@ public class UserController {
         }
         // 拼接数据
         DeptDO dept = deptService.getDept(user.getDeptId());
-        return success(UserConvert.INSTANCE.convert(user, dept));
+        return success(buildUser(user, dept));
     }
 
     @GetMapping("/export-excel")
@@ -169,7 +170,7 @@ public class UserController {
         Map<Long, DeptDO> deptMap = deptService.getDeptMap(
                 convertList(list, AdminUserDO::getDeptId));
         ExcelUtils.write(response, "用户数据.xls", "数据", UserRespVO.class,
-                UserConvert.INSTANCE.convertList(list, deptMap));
+                buildUserList(list, deptMap));
     }
 
     @GetMapping("/get-import-template")
@@ -212,7 +213,7 @@ public class UserController {
         // 拼接数据
         DeptDO dept = user.getDeptId() != null ? deptService.getDept(user.getDeptId()) : null;
         Map<Long, DeptDO> deptMap = dept != null ? Collections.singletonMap(dept.getId(), dept) : Collections.emptyMap();
-        return success(CollUtil.getFirst(UserConvert.INSTANCE.convertSimpleList(
+        return success(CollUtil.getFirst(buildSimpleUserList(
                 Collections.singletonList(user), deptMap)));
     }
 
@@ -226,7 +227,29 @@ public class UserController {
         // 拼接数据
         List<AdminUserDO> list = userService.getUserListByNickname(nickname.trim());
         Map<Long, DeptDO> deptMap = deptService.getDeptMap(convertList(list, AdminUserDO::getDeptId));
-        return success(UserConvert.INSTANCE.convertSimpleList(list, deptMap));
+        return success(buildSimpleUserList(list, deptMap));
+    }
+
+    // ========== VO 拼装 ==========
+
+    private List<UserRespVO> buildUserList(List<AdminUserDO> list, Map<Long, DeptDO> deptMap) {
+        return convertList(list, user -> buildUser(user, deptMap.get(user.getDeptId())));
+    }
+
+    private UserRespVO buildUser(AdminUserDO user, DeptDO dept) {
+        UserRespVO userVO = BeanUtils.toBean(user, UserRespVO.class);
+        if (dept != null) {
+            userVO.setDeptName(dept.getName());
+        }
+        return userVO;
+    }
+
+    private List<UserSimpleRespVO> buildSimpleUserList(List<AdminUserDO> list, Map<Long, DeptDO> deptMap) {
+        return convertList(list, user -> {
+            UserSimpleRespVO userVO = BeanUtils.toBean(user, UserSimpleRespVO.class);
+            MapUtils.findAndThen(deptMap, user.getDeptId(), dept -> userVO.setDeptName(dept.getName()));
+            return userVO;
+        });
     }
 
 }
