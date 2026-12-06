@@ -17,7 +17,6 @@ import java.lang.reflect.Type;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.function.Consumer;
 
 /**
@@ -48,7 +47,7 @@ public class JsonWebSocketMessageHandler extends TextWebSocketHandler {
             return;
         }
         // 1.2 ping 心跳消息，直接返回 pong 消息。
-        if (message.getPayloadLength() == 4 && Objects.equals(message.getPayload(), "ping")) {
+        if (message.getPayloadLength() == 4 && "ping".equals(message.getPayload())) {
             session.sendMessage(new TextMessage("pong"));
             return;
         }

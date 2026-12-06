@@ -3,6 +3,7 @@ package cn.iocoder.yudao.framework.websocket.core.sender;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
@@ -19,7 +20,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
-import java.util.Objects;
 
 /**
  * WebSocketMessageSender 实现类
@@ -113,6 +113,14 @@ public abstract class AbstractWebSocketMessageSender implements WebSocketMessage
         doSend(getSessionList(message), message);
     }
 
+    /**
+     * 获得消息要投递的本节点 Session
+     *
+     * 按指定 Session、指定用户、指定用户类型的优先级匹配，结果都按消息的租户过滤。
+     *
+     * @param message 消息
+     * @return Session 列表，没有匹配时返回空列表
+     */
     private List<WebSocketSession> getSessionList(WebSocketPushMessage message) {
         Long tenantId = message.getTenantId();
         List<WebSocketSession> sessions = Collections.emptyList();
@@ -138,13 +146,22 @@ public abstract class AbstractWebSocketMessageSender implements WebSocketMessage
         return sessions;
     }
 
+    /**
+     * 按租户过滤 Session
+     *
+     * 租户为空表示系统级消息，不过滤。
+     *
+     * @param sessions Session 列表
+     * @param tenantId 消息的租户编号
+     * @return 过滤后的 Session 列表
+     */
     private static List<WebSocketSession> filterByTenant(Collection<WebSocketSession> sessions, Long tenantId) {
         if (CollUtil.isEmpty(sessions)) {
             return Collections.emptyList();
         }
         List<WebSocketSession> result = new ArrayList<>(sessions.size());
         for (WebSocketSession session : sessions) {
-            if (tenantId == null || Objects.equals(tenantId, WebSocketFrameworkUtils.getTenantId(session))) {
+            if (tenantId == null || ObjUtil.equals(tenantId, WebSocketFrameworkUtils.getTenantId(session))) {
                 result.add(session);
             }
         }

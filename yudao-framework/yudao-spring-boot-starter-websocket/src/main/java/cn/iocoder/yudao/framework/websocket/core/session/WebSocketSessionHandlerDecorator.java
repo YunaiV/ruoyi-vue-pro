@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.framework.websocket.core.session;
 
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.security.core.LoginUser;
 import cn.iocoder.yudao.framework.websocket.core.util.WebSocketFrameworkUtils;
 import lombok.extern.slf4j.Slf4j;
@@ -10,7 +11,6 @@ import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorato
 import org.springframework.web.socket.handler.WebSocketHandlerDecorator;
 
 import java.io.IOException;
-import java.util.Objects;
 
 /**
  * {@link WebSocketHandler} 的装饰类，实现了以下功能：
@@ -61,6 +61,14 @@ public class WebSocketSessionHandlerDecorator extends WebSocketHandlerDecorator 
         sessionManager.removeSession(session);
     }
 
+    /**
+     * 关闭被新连接替换的旧连接
+     *
+     * 同一用户、同一租户、同一客户端编号的旧连接，先从管理器移除，再以 REPLACED 状态关闭。
+     * 没有客户端编号或登录用户时不处理，允许同一用户保持多个连接。
+     *
+     * @param session 新建立的连接
+     */
     private void closeReplacedSessions(WebSocketSession session) {
         String clientId = WebSocketFrameworkUtils.getClientId(session);
         LoginUser user = WebSocketFrameworkUtils.getLoginUser(session);
@@ -69,7 +77,7 @@ public class WebSocketSessionHandlerDecorator extends WebSocketHandlerDecorator 
         }
         for (WebSocketSession oldSession : sessionManager.getSessionList(user.getUserType(), user.getId())) {
             if (!clientId.equals(WebSocketFrameworkUtils.getClientId(oldSession))
-                    || !Objects.equals(user.getTenantId(), WebSocketFrameworkUtils.getTenantId(oldSession))) {
+                    || ObjUtil.notEqual(user.getTenantId(), WebSocketFrameworkUtils.getTenantId(oldSession))) {
                 continue;
             }
             sessionManager.removeSession(oldSession);

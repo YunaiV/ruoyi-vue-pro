@@ -64,6 +64,11 @@ public class BizTraceAspect {
                 + "/" + joinPoint.getSignature().getName();
     }
 
+    /**
+     * 按 SpEL 解析业务类型与编号，设置到 Span 属性
+     *
+     * 解析失败只打印日志，不影响业务方法的返回与异常。
+     */
     private void setBizTag(Span span, ProceedingJoinPoint joinPoint, BizTrace trace) {
         try {
             Map<String, Object> result = SpringExpressionUtils.parseExpressions(joinPoint, asList(trace.type(), trace.id()));

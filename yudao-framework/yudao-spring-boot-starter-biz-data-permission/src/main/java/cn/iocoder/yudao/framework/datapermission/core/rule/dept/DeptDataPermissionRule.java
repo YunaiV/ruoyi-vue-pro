@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.framework.datapermission.core.rule.dept;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.biz.system.permission.PermissionCommonApi;
 import cn.iocoder.yudao.framework.common.biz.system.permission.dto.DeptDataPermissionRespDTO;
@@ -71,7 +71,7 @@ public class DeptDataPermissionRule implements DataPermissionRule {
     private final Map<String, String> deptColumns = new HashMap<>();
     /**
      * 基于用户的表字段配置
-     * 一般情况下，每个表的部门编号字段是 dept_id，通过该配置自定义。
+     * 一般情况下，每个表的本人编号字段默认是 user_id，通过该配置自定义。
      *
      * key：表名
      * value：字段名
@@ -95,7 +95,7 @@ public class DeptDataPermissionRule implements DataPermissionRule {
             return null;
         }
         // 只有管理员类型的用户，才进行数据权限的处理
-        if (ObjectUtil.notEqual(loginUser.getUserType(), UserTypeEnum.ADMIN.getValue())) {
+        if (ObjUtil.notEqual(loginUser.getUserType(), UserTypeEnum.ADMIN.getValue())) {
             return null;
         }
 
@@ -145,6 +145,11 @@ public class DeptDataPermissionRule implements DataPermissionRule {
         return new ParenthesedExpressionList(new OrExpression(deptExpression, userExpression));
     }
 
+    /**
+     * 构建按部门过滤的条件，即 dept_id IN (...)
+     *
+     * 表没有配置部门字段，或可查看的部门为空时，返回 null，表示不从部门维度加条件。
+     */
     private Expression buildDeptExpression(String tableName, Alias tableAlias, Set<Long> deptIds) {
         // 如果不存在配置，则无需作为条件
         String columnName = deptColumns.get(tableName);
@@ -161,6 +166,11 @@ public class DeptDataPermissionRule implements DataPermissionRule {
                 new ParenthesedExpressionList(new ExpressionList<LongValue>(CollectionUtils.convertList(deptIds, LongValue::new))));
     }
 
+    /**
+     * 构建按本人过滤的条件，即 user_id = 当前用户编号
+     *
+     * self 明确为 false，或表没有配置用户字段时，返回 null，表示不从用户维度加条件；self 为 null 时不视为 false，仍按用户字段拼接。
+     */
     private Expression buildUserExpression(String tableName, Alias tableAlias, Boolean self, Long userId) {
         // 如果不查看自己，则无需作为条件
         if (Boolean.FALSE.equals(self)) {

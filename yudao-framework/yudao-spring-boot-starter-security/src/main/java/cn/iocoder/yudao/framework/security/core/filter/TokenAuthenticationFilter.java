@@ -1,6 +1,6 @@
 package cn.iocoder.yudao.framework.security.core.filter;
 
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.biz.system.oauth2.OAuth2TokenCommonApi;
 import cn.iocoder.yudao.framework.common.biz.system.oauth2.dto.OAuth2AccessTokenCheckRespDTO;
@@ -68,6 +68,16 @@ public class TokenAuthenticationFilter extends OncePerRequestFilter {
         chain.doFilter(request, response);
     }
 
+    /**
+     * 基于访问令牌构建登录用户
+     *
+     * 令牌不存在或校验不通过时返回 null，由后续的模拟登录或匿名访问处理。
+     * 请求带有用户类型时，令牌的用户类型必须一致，否则抛出 AccessDeniedException。
+     *
+     * @param token 访问令牌
+     * @param userType 请求路径对应的用户类型，WebSocket 等路径为 null
+     * @return 登录用户
+     */
     private LoginUser buildLoginUserByToken(String token, Integer userType) {
         try {
             OAuth2AccessTokenCheckRespDTO accessToken = oauth2TokenApi.checkAccessToken(token);
@@ -78,7 +88,7 @@ public class TokenAuthenticationFilter extends OncePerRequestFilter {
             // 注意：只有 /admin-api/* 和 /app-api/* 有 userType，才需要比对用户类型
             // 类似 WebSocket 的 /ws/* 连接地址，是不需要比对用户类型的
             if (userType != null
-                    && ObjectUtil.notEqual(accessToken.getUserType(), userType)) {
+                    && ObjUtil.notEqual(accessToken.getUserType(), userType)) {
                 throw new AccessDeniedException("错误的用户类型");
             }
             // 构建登录用户

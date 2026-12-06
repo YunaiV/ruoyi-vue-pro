@@ -72,6 +72,13 @@ public class RedisMQTemplate {
         interceptors.add(interceptor);
     }
 
+    /**
+     * 发送前按注册顺序执行拦截器，例如把当前租户写入消息头
+     *
+     * 与 {@link #sendMessageAfter(AbstractRedisMessage)} 顺序相反，后注册的拦截器先完成清理。
+     *
+     * @param message 消息
+     */
     private void sendMessageBefore(AbstractRedisMessage message) {
         // 正序
         interceptors.forEach(interceptor -> interceptor.sendMessageBefore(message));
