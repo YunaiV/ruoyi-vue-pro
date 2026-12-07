@@ -97,7 +97,7 @@ public class IotThingModelServiceImpl implements IotThingModelService {
     @Transactional(rollbackFor = Exception.class)
     public void updateThingModel(IotThingModelSaveReqVO updateReqVO) {
         // 1.1 校验功能是否存在
-        validateProductThingModelMapperExists(updateReqVO.getId());
+        validateProductThingModelExists(updateReqVO.getId());
         // 1.2 校验功能标识符是否唯一
         validateIdentifierUnique(updateReqVO.getId(), updateReqVO.getProductId(), updateReqVO.getIdentifier());
         // 1.3 校验产品状态，发布状态下，不允许操作功能
@@ -108,7 +108,7 @@ public class IotThingModelServiceImpl implements IotThingModelService {
         thingModelMapper.updateById(thingModel);
 
         // 3. 同步更新 Modbus 点位的冗余字段（identifier、name）
-        deviceModbusPointService.updateDeviceModbusPointByThingModel(
+        deviceModbusPointService.updateDeviceModbusPointListByThingModelId(
                 updateReqVO.getId(), updateReqVO.getIdentifier(), updateReqVO.getName());
 
         // 4. 删除缓存
@@ -161,7 +161,7 @@ public class IotThingModelServiceImpl implements IotThingModelService {
     }
 
     @Override
-    public PageResult<IotThingModelDO> getProductThingModelPage(IotThingModelPageReqVO pageReqVO) {
+    public PageResult<IotThingModelDO> getThingModelPage(IotThingModelPageReqVO pageReqVO) {
         return thingModelMapper.selectPage(pageReqVO);
     }
 
@@ -171,7 +171,7 @@ public class IotThingModelServiceImpl implements IotThingModelService {
     }
 
     @Override
-    public void validateThingModelListExists(Long productId, Set<String> identifiers) {
+    public void validateThingModelList(Long productId, Set<String> identifiers) {
         if (CollUtil.isEmpty(identifiers)) {
             return;
         }
@@ -418,7 +418,12 @@ public class IotThingModelServiceImpl implements IotThingModelService {
         }
     }
 
-    private void validateProductThingModelMapperExists(Long id) {
+    /**
+     * 校验产品物模型存在
+     *
+     * @param id 物模型编号
+     */
+    private void validateProductThingModelExists(Long id) {
         if (thingModelMapper.selectById(id) == null) {
             throw exception(THING_MODEL_NOT_EXISTS);
         }
@@ -446,8 +451,13 @@ public class IotThingModelServiceImpl implements IotThingModelService {
         }
     }
 
-    private void validateProductStatus(Long createReqVO) {
-        IotProductDO product = productService.validateProductExists(createReqVO);
+    /**
+     * 校验产品状态允许操作物模型：产品必须存在，且不是已发布状态
+     *
+     * @param productId 产品编号
+     */
+    private void validateProductStatus(Long productId) {
+        IotProductDO product = productService.validateProductExists(productId);
         if (Objects.equals(product.getStatus(), IotProductStatusEnum.PUBLISHED.getStatus())) {
             throw exception(PRODUCT_STATUS_NOT_ALLOW_THING_MODEL);
         }

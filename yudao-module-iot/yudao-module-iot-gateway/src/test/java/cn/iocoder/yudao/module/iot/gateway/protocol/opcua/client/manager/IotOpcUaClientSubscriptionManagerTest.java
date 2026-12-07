@@ -22,6 +22,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.Callable;
@@ -195,8 +196,8 @@ public class IotOpcUaClientSubscriptionManagerTest {
         SubscriptionGroup group = new SubscriptionGroup(INTERVAL);
         OpcUaMonitoredItem item = mock(OpcUaMonitoredItem.class);
         when(item.getUserObject()).thenReturn(Optional.of(newItemBinding()));
-        List<OpcUaMonitoredItem> items = List.of(item);
-        List<DataValue> values = List.of(new DataValue(new Variant(25.5D)));
+        List<OpcUaMonitoredItem> items = Collections.singletonList(item);
+        List<DataValue> values = Collections.singletonList(new DataValue(new Variant(25.5D)));
         long staleGeneration = callOnContext(() -> {
             session.setActive(true);
             session.getSubscriptionGroups().put(INTERVAL, group);
@@ -261,8 +262,8 @@ public class IotOpcUaClientSubscriptionManagerTest {
         OpcUaMonitoredItem item = mock(OpcUaMonitoredItem.class);
         when(item.getUserObject()).thenReturn(Optional.of(newItemBinding()));
         return new MonitoredItemSynchronizationException("test",
-                List.of(new MonitoredItemServiceOperationResult(item, serviceResult, operationResult)),
-                List.of(), List.of());
+                Collections.singletonList(new MonitoredItemServiceOperationResult(item, serviceResult, operationResult)),
+                Collections.emptyList(), Collections.emptyList());
     }
 
     private <T> T callOnContext(Callable<T> callable) throws Exception {

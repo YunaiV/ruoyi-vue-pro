@@ -66,7 +66,7 @@ public class IotOtaTaskRecordServiceImpl implements IotOtaTaskRecordService {
         Map<Integer, Long> countMap = convertMap(Arrays.asList(IotOtaTaskRecordStatusEnum.values()),
                 IotOtaTaskRecordStatusEnum::getStatus, iotOtaTaskRecordStatusEnum -> 0L);
 
-        // 查询记录，只返回 id、status 字段
+        // 查询记录，只返回 deviceId、status 字段
         List<IotOtaTaskRecordDO> records = otaTaskRecordMapper.selectListByFirmwareIdAndTaskId(firmwareId, taskId);
         Map<Long, List<Integer>> deviceStatusesMap = convertMultiMap(records,
                 IotOtaTaskRecordDO::getDeviceId, IotOtaTaskRecordDO::getStatus);
@@ -93,36 +93,36 @@ public class IotOtaTaskRecordServiceImpl implements IotOtaTaskRecordService {
     }
 
     @Override
-    public void cancelTaskRecordListByTaskId(Long taskId) {
-        List<IotOtaTaskRecordDO> records = otaTaskRecordMapper.selectListByTaskIdAndStatus(
+    public void updateOtaTaskRecordListCanceledByTaskId(Long taskId) {
+        List<IotOtaTaskRecordDO> records = otaTaskRecordMapper.selectListByTaskIdAndStatuses(
                 taskId, IotOtaTaskRecordStatusEnum.IN_PROCESS_STATUSES);
         if (CollUtil.isEmpty(records)) {
             return;
         }
         // 批量更新
         Collection<Long> ids = convertSet(records, IotOtaTaskRecordDO::getId);
-        otaTaskRecordMapper.updateListByIdAndStatus(ids, IotOtaTaskRecordStatusEnum.IN_PROCESS_STATUSES,
+        otaTaskRecordMapper.updateByIdsAndStatuses(ids, IotOtaTaskRecordStatusEnum.IN_PROCESS_STATUSES,
                 IotOtaTaskRecordDO.builder().status(IotOtaTaskRecordStatusEnum.CANCELED.getStatus())
                         .description(IotOtaTaskRecordDO.DESCRIPTION_CANCEL_BY_TASK).build());
     }
 
     @Override
-    public List<IotOtaTaskRecordDO> getOtaTaskRecordListByDeviceIdAndStatus(Set<Long> deviceIds, Set<Integer> statuses) {
-        return otaTaskRecordMapper.selectListByDeviceIdAndStatus(deviceIds, statuses);
+    public List<IotOtaTaskRecordDO> getOtaTaskRecordListByDeviceIdsAndStatuses(Set<Long> deviceIds, Set<Integer> statuses) {
+        return otaTaskRecordMapper.selectListByDeviceIdsAndStatuses(deviceIds, statuses);
     }
 
     @Override
-    public List<IotOtaTaskRecordDO> getOtaRecordListByStatus(Integer status) {
+    public List<IotOtaTaskRecordDO> getOtaTaskRecordListByStatus(Integer status) {
         return otaTaskRecordMapper.selectListByStatus(status);
     }
 
     @Override
     public void cancelOtaTaskRecord(Long id) {
         // 1. 校验记录是否存在
-        IotOtaTaskRecordDO record = validateUpgradeRecordExists(id);
+        IotOtaTaskRecordDO record = validateOtaTaskRecordExists(id);
 
         // 2. 更新记录状态为取消
-        int updateCount = otaTaskRecordMapper.updateByIdAndStatus(record.getId(), IotOtaTaskRecordStatusEnum.IN_PROCESS_STATUSES,
+        int updateCount = otaTaskRecordMapper.updateByIdAndStatuses(record.getId(), IotOtaTaskRecordStatusEnum.IN_PROCESS_STATUSES,
                 IotOtaTaskRecordDO.builder().id(id).status(IotOtaTaskRecordStatusEnum.CANCELED.getStatus())
                 .description(IotOtaTaskRecordDO.DESCRIPTION_CANCEL_BY_RECORD).build());
         if (updateCount == 0) {
@@ -134,10 +134,10 @@ public class IotOtaTaskRecordServiceImpl implements IotOtaTaskRecordService {
     }
 
     @Override
-    public boolean pushOtaTaskRecord(IotOtaTaskRecordDO record, IotOtaFirmwareDO fireware, IotDeviceDO device) {
+    public boolean pushOtaTaskRecord(IotOtaTaskRecordDO record, IotOtaFirmwareDO firmware, IotDeviceDO device) {
         try {
             // 1. 推送 OTA 任务记录
-            IotDeviceOtaUpgradeReqDTO params = BeanUtils.toBean(fireware, IotDeviceOtaUpgradeReqDTO.class);
+            IotDeviceOtaUpgradeReqDTO params = BeanUtils.toBean(firmware, IotDeviceOtaUpgradeReqDTO.class);
             IotDeviceMessage message = IotDeviceMessage.requestOf(
                     IotDeviceMessageMethodEnum.OTA_UPGRADE.getMethod(), params);
             deviceMessageService.sendDeviceMessage(message, device);
@@ -157,7 +157,13 @@ public class IotOtaTaskRecordServiceImpl implements IotOtaTaskRecordService {
         }
     }
 
-    private IotOtaTaskRecordDO validateUpgradeRecordExists(Long id) {
+    /**
+     * 校验升级记录存在
+     *
+     * @param id 升级记录编号
+     * @return 升级记录
+     */
+    private IotOtaTaskRecordDO validateOtaTaskRecordExists(Long id) {
         IotOtaTaskRecordDO upgradeRecord = otaTaskRecordMapper.selectById(id);
         if (upgradeRecord == null) {
             throw exception(OTA_TASK_RECORD_NOT_EXISTS);
@@ -167,7 +173,7 @@ public class IotOtaTaskRecordServiceImpl implements IotOtaTaskRecordService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void updateOtaRecordProgress(IotDeviceDO device, IotDeviceMessage message) {
+    public void updateOtaTaskRecordProgress(IotDeviceDO device, IotDeviceMessage message) {
         // 1.1 参数解析
         IotDeviceOtaProgressReqDTO params = JsonUtils.convertObject(message.getParams(), IotDeviceOtaProgressReqDTO.class);
         String version = params.getVersion();
@@ -180,13 +186,13 @@ public class IotOtaTaskRecordServiceImpl implements IotOtaTaskRecordService {
         Assert.notNull(progress, "progress 不能为空");
         Assert.isTrue(progress >= 0 && progress <= 100, "progress 必须在 0-100 之间");
         // 1.2 查询 OTA 升级记录
-        List<IotOtaTaskRecordDO> records = otaTaskRecordMapper.selectListByDeviceIdAndStatus(
+        List<IotOtaTaskRecordDO> records = otaTaskRecordMapper.selectListByDeviceIdAndStatuses(
                 device.getId(), IotOtaTaskRecordStatusEnum.IN_PROCESS_STATUSES);
         if (CollUtil.isEmpty(records)) {
             throw exception(OTA_TASK_RECORD_UPDATE_PROGRESS_FAIL_NO_EXISTS);
         }
         if (records.size() > 1) {
-            log.warn("[updateOtaRecordProgress][message({}) 对应升级记录过多({})]", message, records);
+            log.warn("[updateOtaTaskRecordProgress][message({}) 对应升级记录过多({})]", message, records);
         }
         IotOtaTaskRecordDO record = CollUtil.getFirst(records);
         // 1.3 查询 OTA 固件
@@ -197,7 +203,7 @@ public class IotOtaTaskRecordServiceImpl implements IotOtaTaskRecordService {
         }
 
         // 2. 更新 OTA 升级记录状态
-        int updateCount = otaTaskRecordMapper.updateByIdAndStatus(
+        int updateCount = otaTaskRecordMapper.updateByIdAndStatuses(
                 record.getId(), IotOtaTaskRecordStatusEnum.IN_PROCESS_STATUSES,
                 IotOtaTaskRecordDO.builder().status(status).description(description).progress(progress).build());
         if (updateCount == 0) {
@@ -221,14 +227,14 @@ public class IotOtaTaskRecordServiceImpl implements IotOtaTaskRecordService {
      */
     private void checkAndUpdateOtaTaskStatus(Long taskId) {
         // 如果还有进行中的记录，直接返回
-        Long inProcessCount = otaTaskRecordMapper.selectCountByTaskIdAndStatus(
+        Long inProcessCount = otaTaskRecordMapper.selectCountByTaskIdAndStatuses(
                 taskId, IotOtaTaskRecordStatusEnum.IN_PROCESS_STATUSES);
         if (inProcessCount > 0) {
             return;
         }
 
         // 没有进行中的记录，将任务状态更新为已结束
-        otaTaskService.updateOtaTaskStatusEnd(taskId);
+        otaTaskService.updateOtaTaskEnded(taskId);
     }
 
 }

@@ -122,6 +122,11 @@ public class IotProductServiceImpl implements IotProductService {
         return product.getId();
     }
 
+    /**
+     * 生成产品密钥
+     *
+     * @return 产品密钥
+     */
     private String generateProductSecret() {
         return IdUtil.fastSimpleUUID();
     }
@@ -176,6 +181,11 @@ public class IotProductServiceImpl implements IotProductService {
         return product;
     }
 
+    /**
+     * 校验产品可以删除：已发布的产品不允许删除
+     *
+     * @param product 产品
+     */
     private void validateProductStatus(IotProductDO product) {
         if (Objects.equals(product.getStatus(), IotProductStatusEnum.PUBLISHED.getStatus())) {
             throw exception(PRODUCT_STATUS_NOT_DELETE);
@@ -229,7 +239,7 @@ public class IotProductServiceImpl implements IotProductService {
 
     @Override
     public List<IotProductDO> getProductList(Integer deviceType) {
-        return productMapper.selectList(deviceType);
+        return productMapper.selectListByDeviceType(deviceType);
     }
 
     @Override
@@ -252,7 +262,7 @@ public class IotProductServiceImpl implements IotProductService {
     }
 
     @Override
-    public void validateProductsExist(Collection<Long> ids) {
+    public void validateProductList(Collection<Long> ids) {
         if (CollUtil.isEmpty(ids)) {
             return;
         }
@@ -285,12 +295,22 @@ public class IotProductServiceImpl implements IotProductService {
         productMapper.updateById(updateObj);
     }
 
+    /**
+     * 校验数据解析脚本的长度：UTF-8 字节数不超过 {@link #SCRIPT_MAX_BYTES}
+     *
+     * @param content 脚本内容
+     */
     private void validateProductScriptLength(String content) {
         if (StrUtil.utf8Bytes(content).length > SCRIPT_MAX_BYTES) {
             throw exception(PRODUCT_SCRIPT_TOO_LONG, SCRIPT_MAX_BYTES);
         }
     }
 
+    /**
+     * 校验数据解析脚本：长度不超限；非空时，语法要能通过编译（只编译、不执行）
+     *
+     * @param content 脚本内容
+     */
     private void validateProductScript(String content) {
         validateProductScriptLength(content);
         // 空字符串表示清空
@@ -406,11 +426,26 @@ public class IotProductServiceImpl implements IotProductService {
         return respVO.setSuccess(true);
     }
 
+    /**
+     * 构建失败的调试结果
+     *
+     * @param respVO     调试结果
+     * @param type       错误类型
+     * @param message    错误信息
+     * @param lineNumber 出错的行号，不大于 0 表示未知
+     * @return 调试结果
+     */
     private static IotProductScriptDebugRespVO failDebugResult(IotProductScriptDebugRespVO respVO, String type, String message, int lineNumber) {
         return respVO.setSuccess(false).setError(new IotProductScriptDebugRespVO.ErrorInfo()
                 .setType(type).setMessage(message).setLine(lineNumber > 0 ? lineNumber : null));
     }
 
+    /**
+     * 把解码出的设备消息转成调试结果里的 Map，只保留对外展示的字段
+     *
+     * @param message 设备消息
+     * @return 消息字段
+     */
     private static Map<String, Object> buildDebugMessage(IotDeviceMessage message) {
         return BeanUtil.beanToMap(message, "method", "requestId", "params", "data", "code", "msg");
     }

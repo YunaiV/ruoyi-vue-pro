@@ -49,6 +49,6 @@ public interface IotOtaTaskService {
      *
      * @param id 任务编号
      */
-    void updateOtaTaskStatusEnd(Long id);
+    void updateOtaTaskEnded(Long id);
 
 }

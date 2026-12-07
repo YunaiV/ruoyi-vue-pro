@@ -221,7 +221,7 @@ public class IotDeviceShadowServiceImpl implements IotDeviceShadowService {
     }
 
     @Override
-    public void updateStatus(Long deviceId, Integer status) {
+    public void updateShadowStatus(Long deviceId, Integer status) {
         // 1. 获得影子：不存在时，直接按目标状态创建
         IotDeviceDO device = deviceService.validateDeviceExists(deviceId);
         IotDeviceShadowDO shadow = getOrCreateDeviceShadowFromDB(device, status);
@@ -234,7 +234,7 @@ public class IotDeviceShadowServiceImpl implements IotDeviceShadowService {
     }
 
     @Override
-    public void deleteByDeviceId(Long deviceId) {
+    public void deleteShadowByDeviceId(Long deviceId) {
         deviceShadowMapper.deleteByDeviceId(deviceId);
         deleteDeviceShadowCache(deviceId);
     }

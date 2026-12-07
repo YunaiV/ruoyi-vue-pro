@@ -41,7 +41,6 @@ public class IotDeviceModbusPointServiceImpl implements IotDeviceModbusPointServ
 
     @Resource
     private IotDeviceService deviceService;
-
     @Resource
     private IotThingModelService thingModelService;
 
@@ -83,12 +82,18 @@ public class IotDeviceModbusPointServiceImpl implements IotDeviceModbusPointServ
     }
 
     @Override
-    public void updateDeviceModbusPointByThingModel(Long thingModelId, String identifier, String name) {
+    public void updateDeviceModbusPointListByThingModelId(Long thingModelId, String identifier, String name) {
         IotDeviceModbusPointDO updateObj = new IotDeviceModbusPointDO()
                 .setIdentifier(identifier).setName(name);
-        modbusPointMapper.updateByThingModelId(thingModelId, updateObj);
+        modbusPointMapper.updateListByThingModelId(thingModelId, updateObj);
     }
 
+    /**
+     * 校验物模型存在
+     *
+     * @param id 物模型编号
+     * @return 物模型
+     */
     private IotThingModelDO validateThingModelExists(Long id) {
         IotThingModelDO thingModel = thingModelService.getThingModel(id);
         if (thingModel == null) {
@@ -105,6 +110,11 @@ public class IotDeviceModbusPointServiceImpl implements IotDeviceModbusPointServ
         modbusPointMapper.deleteById(id);
     }
 
+    /**
+     * 校验点位存在
+     *
+     * @param id 点位编号
+     */
     private void validateDeviceModbusPointExists(Long id) {
         IotDeviceModbusPointDO point = modbusPointMapper.selectById(id);
         if (point == null) {
@@ -112,6 +122,13 @@ public class IotDeviceModbusPointServiceImpl implements IotDeviceModbusPointServ
         }
     }
 
+    /**
+     * 校验同一设备下点位唯一：按物模型的标识符判断，更新时排除自身
+     *
+     * @param deviceId   设备编号
+     * @param identifier 物模型标识符
+     * @param excludeId  排除的点位编号，新增时为空
+     */
     private void validateDeviceModbusPointUnique(Long deviceId, String identifier, Long excludeId) {
         IotDeviceModbusPointDO point = modbusPointMapper.selectByDeviceIdAndIdentifier(deviceId, identifier);
         if (point != null && ObjUtil.notEqual(point.getId(), excludeId)) {
@@ -126,7 +143,7 @@ public class IotDeviceModbusPointServiceImpl implements IotDeviceModbusPointServ
         if (reqVO.getBitIndex() == null) {
             return;
         }
-        if (!ObjectUtils.equalsAny(reqVO.getFunctionCode(), IotModbusFunctionCodeEnum.READ_HOLDING_REGISTERS.getCode(),
+        if (ObjectUtils.notEqualsAny(reqVO.getFunctionCode(), IotModbusFunctionCodeEnum.READ_HOLDING_REGISTERS.getCode(),
                 IotModbusFunctionCodeEnum.READ_INPUT_REGISTERS.getCode())
                 || ObjUtil.notEqual(reqVO.getRawDataType(), IotModbusRawDataTypeEnum.BOOLEAN.getType())
                 || ObjUtil.notEqual(reqVO.getRegisterCount(), 1)) {

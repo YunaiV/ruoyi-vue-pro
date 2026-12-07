@@ -54,7 +54,7 @@ public class IotRocketMQMessageBus implements IotMessageBus {
                 consumer.shutdown();
                 log.info("[destroy][关闭 group({}) 的消费者成功]", consumer.getConsumerGroup());
             } catch (Exception e) {
-                log.error("[destroy]关闭 group({}) 的消费者异常]", consumer.getConsumerGroup(), e);
+                log.error("[destroy][关闭 group({}) 的消费者异常]", consumer.getConsumerGroup(), e);
             }
         }
     }

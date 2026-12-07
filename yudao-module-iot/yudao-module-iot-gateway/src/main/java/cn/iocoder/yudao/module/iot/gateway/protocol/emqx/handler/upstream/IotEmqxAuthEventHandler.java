@@ -8,6 +8,7 @@ import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.module.iot.core.biz.IotDeviceCommonApi;
 import cn.iocoder.yudao.module.iot.core.biz.dto.IotDeviceAuthReqDTO;
 import cn.iocoder.yudao.module.iot.core.enums.IotDeviceMessageMethodEnum;
+import cn.iocoder.yudao.module.iot.core.enums.IotSerializeTypeEnum;
 import cn.iocoder.yudao.module.iot.core.mq.message.IotDeviceMessage;
 import cn.iocoder.yudao.module.iot.core.topic.IotDeviceIdentity;
 import cn.iocoder.yudao.module.iot.core.topic.auth.IotDeviceRegisterReqDTO;
@@ -463,7 +464,7 @@ public class IotEmqxAuthEventHandler {
             IotDeviceMessage responseMessage = IotDeviceMessage.replyOf(null, method, result, 0, null);
             // 1.2 序列化消息
             byte[] encodedData = deviceMessageService.serializeDeviceMessage(responseMessage,
-                    cn.iocoder.yudao.module.iot.core.enums.IotSerializeTypeEnum.JSON);
+                    IotSerializeTypeEnum.JSON);
             // 1.3 构建响应主题
             String replyTopic = IotMqttTopicUtils.buildTopicByMethod(method,
                     deviceInfo.getProductKey(), deviceInfo.getDeviceName(), true);

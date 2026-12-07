@@ -9,6 +9,11 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
+/**
+ * IoT OTA 升级任务 Mapper
+ *
+ * @author Shelly Chan
+ */
 @Mapper
 public interface IotOtaTaskMapper extends BaseMapperX<IotOtaTaskDO> {
 

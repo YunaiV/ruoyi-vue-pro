@@ -38,7 +38,7 @@ public interface IotAlertRecordMapper extends BaseMapperX<IotAlertRecordDO> {
                 .orderByDesc(IotAlertRecordDO::getId));
     }
 
-    default int updateList(Collection<Long> ids, IotAlertRecordDO updateObj) {
+    default int updateByIds(Collection<Long> ids, IotAlertRecordDO updateObj) {
         return update(updateObj, new LambdaUpdateWrapper<IotAlertRecordDO>()
                 .in(IotAlertRecordDO::getId, ids));
     }

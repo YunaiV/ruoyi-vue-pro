@@ -43,11 +43,12 @@ public interface IotDeviceGroupService {
     void deleteDeviceGroup(Long id);
 
     /**
-     * 校验设备分组是否存在
+     * 批量校验设备分组是否存在
      *
      * @param ids 设备分组 ID 数组
+     * @return 设备分组列表
      */
-    default List<IotDeviceGroupDO> validateDeviceGroupExists(Collection<Long> ids) {
+    default List<IotDeviceGroupDO> validateDeviceGroupList(Collection<Long> ids) {
         if (CollUtil.isEmpty(ids)) {
             return ListUtil.empty();
         }
