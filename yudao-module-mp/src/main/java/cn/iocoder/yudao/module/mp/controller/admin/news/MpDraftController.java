@@ -62,6 +62,11 @@ public class MpDraftController {
         return success(new PageResult<>(draftList.getItems(), draftList.getTotalCount().longValue()));
     }
 
+    /**
+     * 给草稿的每篇图文设置封面图地址，取本系统文件服务里的素材 URL
+     *
+     * @param items 草稿列表
+     */
     private void setDraftThumbUrl(List<WxMpDraftItem> items) {
         // 1.1 获得 mediaId 数组
         Set<String> mediaIds = new HashSet<>();
@@ -70,8 +75,8 @@ public class MpDraftController {
             return;
         }
         // 1.2 批量查询对应的 Media 素材
-        Map<String, MpMaterialDO> materials = CollectionUtils.convertMap(mpMaterialService.getMaterialListByMediaId(mediaIds),
-                MpMaterialDO::getMediaId);
+        List<MpMaterialDO> materialList = mpMaterialService.getMaterialListByMediaIds(mediaIds);
+        Map<String, MpMaterialDO> materials = CollectionUtils.convertMap(materialList, MpMaterialDO::getMediaId);
 
         // 2. 设置回 WxMpDraftItem 记录
         items.forEach(item -> item.getContent().getNewsItem().forEach(newsItem ->

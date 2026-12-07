@@ -11,6 +11,11 @@ import org.apache.ibatis.annotations.Mapper;
 
 import java.util.List;
 
+/**
+ * 公众号自动回复 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface MpAutoReplyMapper extends BaseMapperX<MpAutoReplyDO> {
 
@@ -20,6 +25,13 @@ public interface MpAutoReplyMapper extends BaseMapperX<MpAutoReplyDO> {
                 .eqIfPresent(MpAutoReplyDO::getType, pageVO.getType()));
     }
 
+    /**
+     * 查询完全匹配的关键字回复：回复的关键字等于入参
+     *
+     * @param appId 公众号 appId
+     * @param requestKeyword 粉丝发送的文本
+     * @return 自动回复列表
+     */
     default List<MpAutoReplyDO> selectListByAppIdAndKeywordAll(String appId, String requestKeyword) {
         return selectList(new LambdaQueryWrapperX<MpAutoReplyDO>()
                 .eq(MpAutoReplyDO::getAppId, appId)
@@ -28,6 +40,13 @@ public interface MpAutoReplyMapper extends BaseMapperX<MpAutoReplyDO> {
                 .eq(MpAutoReplyDO::getRequestKeyword, requestKeyword));
     }
 
+    /**
+     * 查询半匹配的关键字回复：SQL 是 request_keyword LIKE '%入参%'，即回复的关键字包含入参
+     *
+     * @param appId 公众号 appId
+     * @param requestKeyword 粉丝发送的文本
+     * @return 自动回复列表
+     */
     default List<MpAutoReplyDO> selectListByAppIdAndKeywordLike(String appId, String requestKeyword) {
         return selectList(new LambdaQueryWrapperX<MpAutoReplyDO>()
                 .eq(MpAutoReplyDO::getAppId, appId)
@@ -67,4 +86,5 @@ public interface MpAutoReplyMapper extends BaseMapperX<MpAutoReplyDO> {
                 .eq(MpAutoReplyDO::getType, MpAutoReplyTypeEnum.KEYWORD.getType())
                 .eq(MpAutoReplyDO::getRequestKeyword, requestKeyword));
     }
+
 }

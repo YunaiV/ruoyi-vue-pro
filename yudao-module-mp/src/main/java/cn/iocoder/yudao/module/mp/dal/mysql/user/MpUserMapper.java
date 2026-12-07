@@ -9,6 +9,11 @@ import org.apache.ibatis.annotations.Mapper;
 
 import java.util.List;
 
+/**
+ * 公众号粉丝 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface MpUserMapper extends BaseMapperX<MpUserDO> {
 
@@ -25,11 +30,10 @@ public interface MpUserMapper extends BaseMapperX<MpUserDO> {
                 MpUserDO::getOpenid, openid);
     }
 
-    default List<MpUserDO> selectListByAppIdAndOpenid(String appId, List<String> openids) {
+    default List<MpUserDO> selectListByAppIdAndOpenids(String appId, List<String> openids) {
         return selectList(new LambdaQueryWrapperX<MpUserDO>()
                 .eq(MpUserDO::getAppId, appId)
                 .in(MpUserDO::getOpenid, openids));
-
     }
 
 }

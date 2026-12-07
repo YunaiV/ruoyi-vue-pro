@@ -29,6 +29,7 @@ public interface MpMessageService {
     /**
      * 从公众号，接收到粉丝消息
      *
+     * @param weixinService 公众号对应的 WxMpService，粉丝不存在时用它获取粉丝信息
      * @param appId 微信公众号 appId
      * @param wxMessage 消息
      */

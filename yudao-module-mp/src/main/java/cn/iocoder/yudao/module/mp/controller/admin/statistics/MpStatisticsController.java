@@ -58,11 +58,12 @@ public class MpStatisticsController {
     }
 
     @GetMapping("/interface-summary")
-    @Operation(summary = "获取消息发送概况数据")
+    @Operation(summary = "获取接口分析数据")
     @PreAuthorize("@ss.hasPermission('mp:statistics:query')")
     public CommonResult<List<MpStatisticsInterfaceSummaryRespVO>> getInterfaceSummary(MpStatisticsGetReqVO getReqVO) {
         List<WxDataCubeInterfaceResult> list = mpStatisticsService.getInterfaceSummary(
                 getReqVO.getAccountId(), getReqVO.getDate());
         return success(MpStatisticsConvert.INSTANCE.convertList04(list));
     }
+
 }

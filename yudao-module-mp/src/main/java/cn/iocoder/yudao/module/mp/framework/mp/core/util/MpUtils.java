@@ -18,6 +18,7 @@ public class MpUtils {
     /**
      * 校验消息的格式是否符合要求
      *
+     * @param validator 校验器
      * @param type 类型
      * @param message 消息
      */
@@ -44,13 +45,23 @@ public class MpUtils {
                 group = MusicMessageGroup.class;
                 break;
             default:
-                log.error("[validateMessage][未知的消息类型({})]", message);
+                log.error("[validateMessage][type({}) message({}) 未知的消息类型]", type, message);
                 throw new IllegalArgumentException("不支持的消息类型：" + type);
         }
         // 执行校验
         ValidationUtils.validate(validator, message, group);
     }
 
+    /**
+     * 校验菜单按钮的格式是否符合要求
+     *
+     * 按钮类型为空时不校验，例如只作为父菜单的按钮；CLICK、SCANCODE_WAITMSG 按钮还会校验回复的消息格式
+     *
+     * @param validator 校验器
+     * @param type 按钮类型
+     * @param messageType 回复的消息类型
+     * @param button 按钮
+     */
     public static void validateButton(Validator validator, String type, String messageType, Object button) {
         if (StrUtil.isBlank(type)) {
             return;
@@ -82,7 +93,7 @@ public class MpUtils {
             case WxConsts.MenuButtonType.LOCATION_SELECT:
                 return;
             default:
-                log.error("[validateButton][未知的按钮({})]", button);
+                log.error("[validateButton][type({}) button({}) 未知的按钮类型]", type, button);
                 throw new IllegalArgumentException("不支持的按钮类型：" + type);
         }
         // 执行校验
@@ -164,4 +175,5 @@ public class MpUtils {
      * VIEW_LIMITED 类型的按钮，参数校验 Group
      */
     public interface ViewLimitedButtonGroup {}
+
 }

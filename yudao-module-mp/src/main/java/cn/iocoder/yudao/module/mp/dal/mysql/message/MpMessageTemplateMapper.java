@@ -7,6 +7,11 @@ import org.apache.ibatis.annotations.Mapper;
 
 import java.util.List;
 
+/**
+ * 公众号模版消息 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface MpMessageTemplateMapper extends BaseMapperX<MpMessageTemplateDO> {
 

@@ -7,6 +7,11 @@ import cn.iocoder.yudao.module.mp.controller.admin.message.vo.message.MpMessageP
 import cn.iocoder.yudao.module.mp.dal.dataobject.message.MpMessageDO;
 import org.apache.ibatis.annotations.Mapper;
 
+/**
+ * 公众号消息 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface MpMessageMapper extends BaseMapperX<MpMessageDO> {
 

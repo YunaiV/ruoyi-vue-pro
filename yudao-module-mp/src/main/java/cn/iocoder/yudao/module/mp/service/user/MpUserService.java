@@ -34,10 +34,10 @@ public interface MpUserService {
      * @param openId 公众号 openId
      * @return 公众号粉丝
      */
-    MpUserDO getUser(String appId, String openId);
+    MpUserDO getUserByAppIdAndOpenid(String appId, String openId);
 
     /**
-     * 获得公众号粉丝
+     * 获得公众号粉丝。若不存在，则抛出业务异常
      *
      * @param id 编号
      * @return 公众号粉丝
@@ -90,7 +90,7 @@ public interface MpUserService {
      * @param appId 公众号 appId
      * @param openId 公众号粉丝的 openid
      */
-    void updateUserUnsubscribe(String appId, String openId);
+    void updateUserUnsubscribed(String appId, String openId);
 
     /**
      * 更新公众号粉丝

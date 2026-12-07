@@ -9,8 +9,6 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 import me.chanjar.weixin.common.api.WxConsts;
 import me.chanjar.weixin.common.api.WxConsts.MenuButtonType;
 
@@ -24,8 +22,6 @@ import java.util.List;
 @TableName(value = "mp_menu", autoResultMap = true)
 @KeySequence("mp_menu_seq") // 用于 Oracle、PostgreSQL、Kingbase、DB2、H2 数据库的主键自增。如果是 MySQL 等数据库，可不写。
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class MpMenuDO extends BaseDO {
 
     /**
@@ -80,7 +76,7 @@ public class MpMenuDO extends BaseDO {
      *
      * 粉丝点击菜单可打开链接，不超过 1024 字节
      *
-     * 类型为 {@link WxConsts.XmlMsgType} 的 VIEW、MINIPROGRAM
+     * 类型为 {@link MenuButtonType} 的 VIEW、MINIPROGRAM
      */
     private String url;
 
