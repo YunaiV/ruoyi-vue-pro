@@ -1,5 +1,5 @@
-### /promotion/activity/list-by-spu-ids 获得多个商品，近期参与的每个活动
-GET {{appApi}}/promotion/activity/list-by-spu-ids?spuIds=222&spuIds=633
+### /promotion/activity/list-by-spu-id 获得单个商品，进行中的拼团、秒杀、砍价活动信息
+GET {{appApi}}/promotion/activity/list-by-spu-id?spuId=222
 Authorization: Bearer {{appToken}}
 Content-Type: application/json
 tenant-id: {{appTenantId}}

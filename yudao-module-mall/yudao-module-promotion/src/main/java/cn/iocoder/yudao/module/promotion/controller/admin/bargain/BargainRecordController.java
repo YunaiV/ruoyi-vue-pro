@@ -59,7 +59,7 @@ public class BargainRecordController {
                 convertSet(pageResult.getList(), BargainRecordDO::getUserId));
         List<BargainActivityDO> activityList = bargainActivityService.getBargainActivityList(
                 convertSet(pageResult.getList(), BargainRecordDO::getActivityId));
-        Map<Long, Integer> helpCountMap = bargainHelpService.getBargainHelpUserCountMapByRecord(
+        Map<Long, Integer> helpCountMap = bargainHelpService.getBargainHelpUserCountMapByRecordIds(
                 convertSet(pageResult.getList(), BargainRecordDO::getId));
         return success(BargainRecordConvert.INSTANCE.convertPage(pageResult, helpCountMap, activityList, userMap));
     }

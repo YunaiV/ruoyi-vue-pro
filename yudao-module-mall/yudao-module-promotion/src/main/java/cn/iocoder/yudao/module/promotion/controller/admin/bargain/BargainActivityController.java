@@ -64,7 +64,7 @@ public class BargainActivityController {
     @Parameter(name = "id", description = "编号", required = true)
     @PreAuthorize("@ss.hasPermission('promotion:bargain-activity:close')")
     public CommonResult<Boolean> closeSeckillActivity(@RequestParam("id") Long id) {
-        bargainActivityService.closeBargainActivityById(id);
+        bargainActivityService.closeBargainActivity(id);
         return success(true);
     }
 
@@ -103,7 +103,7 @@ public class BargainActivityController {
         Map<Long, Integer> recordUserCountMap = bargainRecordService.getBargainRecordUserCountMap(activityIds, null);
         Map<Long, Integer> recordSuccessUserCountMap = bargainRecordService.getBargainRecordUserCountMap(activityIds,
                 BargainRecordStatusEnum.SUCCESS.getStatus());
-        Map<Long, Integer> helpUserCountMap = bargainHelpService.getBargainHelpUserCountMapByActivity(activityIds);
+        Map<Long, Integer> helpUserCountMap = bargainHelpService.getBargainHelpUserCountMapByActivityIds(activityIds);
         return success(BargainActivityConvert.INSTANCE.convertPage(pageResult, spuList,
                 recordUserCountMap, recordSuccessUserCountMap, helpUserCountMap));
     }

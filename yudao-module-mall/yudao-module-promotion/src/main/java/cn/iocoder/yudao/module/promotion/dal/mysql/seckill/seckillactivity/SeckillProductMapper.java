@@ -26,14 +26,14 @@ public interface SeckillProductMapper extends BaseMapperX<SeckillProductDO> {
                 SeckillProductDO::getSkuId, skuId);
     }
 
-    default List<SeckillProductDO> selectListByActivityId(Collection<Long> ids) {
-        return selectList(SeckillProductDO::getActivityId, ids);
+    default List<SeckillProductDO> selectListByActivityIds(Collection<Long> activityIds) {
+        return selectList(SeckillProductDO::getActivityId, activityIds);
     }
 
     /**
      * 更新活动库存（减少）
      *
-     * @param id    活动编号
+     * @param id    秒杀商品编号
      * @param count 扣减的库存数量(减少库存)
      * @return 影响的行数
      */
@@ -42,13 +42,13 @@ public interface SeckillProductMapper extends BaseMapperX<SeckillProductDO> {
         return update(null, new LambdaUpdateWrapper<SeckillProductDO>()
                 .eq(SeckillProductDO::getId, id)
                 .ge(SeckillProductDO::getStock, count)
-                .setSql("stock = stock - " + count));
+                .setDecrBy(SeckillProductDO::getStock, count));
     }
 
     /**
      * 更新活动库存（增加）
      *
-     * @param id    活动编号
+     * @param id    秒杀商品编号
      * @param count 需要增加的库存（增加库存）
      * @return 影响的行数
      */
@@ -56,7 +56,7 @@ public interface SeckillProductMapper extends BaseMapperX<SeckillProductDO> {
         Assert.isTrue(count > 0);
         return update(null, new LambdaUpdateWrapper<SeckillProductDO>()
                 .eq(SeckillProductDO::getId, id)
-                .setSql("stock = stock + " + count));
+                .setIncrBy(SeckillProductDO::getStock, count));
     }
 
 }

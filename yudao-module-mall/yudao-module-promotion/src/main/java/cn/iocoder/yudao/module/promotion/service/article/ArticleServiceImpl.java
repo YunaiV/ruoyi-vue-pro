@@ -98,7 +98,7 @@ public class ArticleServiceImpl implements ArticleService {
     }
 
     @Override
-    public List<ArticleDO> getArticleCategoryListByRecommend(Boolean recommendHot, Boolean recommendBanner) {
+    public List<ArticleDO> getArticleListByRecommend(Boolean recommendHot, Boolean recommendBanner) {
         return articleMapper.selectList(recommendHot, recommendBanner);
     }
 
@@ -113,11 +113,11 @@ public class ArticleServiceImpl implements ArticleService {
     }
 
     @Override
-    public void addArticleBrowseCount(Long id) {
+    public void updateArticleBrowseCountIncr(Long id) {
         // 校验文章是否存在
         validateArticleExists(id);
         // 增加浏览次数
-        articleMapper.updateBrowseCount(id);
+        articleMapper.updateBrowseCountIncr(id);
     }
 
 }

@@ -11,7 +11,6 @@ import cn.iocoder.yudao.module.product.service.property.ProductPropertyService;
 import cn.iocoder.yudao.module.product.service.property.ProductPropertyValueService;
 import cn.iocoder.yudao.module.product.service.spu.ProductSpuService;
 import jakarta.annotation.Resource;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -34,7 +33,6 @@ import static org.mockito.Mockito.verify;
  *
  * @author 芋道源码
  */
-@Disabled // TODO 芋艿：后续 fix 补充的单测
 @Import(ProductSkuServiceImpl.class)
 public class ProductSkuServiceTest extends BaseDbUnitTest {
 
@@ -170,9 +168,12 @@ public class ProductSkuServiceTest extends BaseDbUnitTest {
                 p.setValueId(generateId());
             });
         }));
-        // 调用并断言
+
+        // 调用，并断言异常
         AssertUtils.assertServiceException(() -> productSkuService.updateSkuStock(updateStockReqDTO),
                 SKU_STOCK_NOT_ENOUGH);
+        // 断言：库存没有被扣减
+        assertEquals(20, productSkuMapper.selectById(1L).getStock());
     }
 
     @Test

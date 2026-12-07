@@ -48,7 +48,7 @@ public interface BargainActivityService {
      *
      * @param id 砍价活动编号
      */
-    void closeBargainActivityById(Long id);
+    void closeBargainActivity(Long id);
 
     /**
      * 删除砍价活动

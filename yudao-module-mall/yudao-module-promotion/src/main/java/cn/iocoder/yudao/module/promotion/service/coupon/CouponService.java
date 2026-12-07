@@ -157,7 +157,7 @@ public interface CouponService {
      * @param templates 优惠券列表
      * @return 是否可以领取
      */
-    Map<Long, Boolean> getUserCanCanTakeMap(Long userId, List<CouponTemplateDO> templates);
+    Map<Long, Boolean> getUserCanTakeMap(Long userId, List<CouponTemplateDO> templates);
 
     /**
      * 【会员】获得优惠劵

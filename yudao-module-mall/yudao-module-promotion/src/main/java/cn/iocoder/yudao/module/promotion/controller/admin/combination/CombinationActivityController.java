@@ -67,7 +67,7 @@ public class CombinationActivityController {
     @Parameter(name = "id", description = "编号", required = true)
     @PreAuthorize("@ss.hasPermission('promotion:combination-activity:close')")
     public CommonResult<Boolean> closeCombinationActivity(@RequestParam("id") Long id) {
-        combinationActivityService.closeCombinationActivityById(id);
+        combinationActivityService.closeCombinationActivity(id);
         return success(true);
     }
 
@@ -95,7 +95,7 @@ public class CombinationActivityController {
     @Parameter(name = "ids", description = "活动编号数组", required = true, example = "[1024, 1025]")
     public CommonResult<List<CombinationActivityRespVO>> getCombinationActivityListByIds(@RequestParam("ids") List<Long> ids) {
         // 1. 获得开启的活动列表
-        List<CombinationActivityDO> activityList = combinationActivityService.getCombinationActivityListByIds(ids);
+        List<CombinationActivityDO> activityList = combinationActivityService.getCombinationActivityList(ids);
         activityList.removeIf(activity -> CommonStatusEnum.isDisable(activity.getStatus()));
         if (CollUtil.isEmpty(activityList)) {
             return success(Collections.emptyList());
@@ -120,11 +120,11 @@ public class CombinationActivityController {
 
         // 统计数据
         Set<Long> activityIds = convertSet(pageResult.getList(), CombinationActivityDO::getId);
-        Map<Long, Integer> groupCountMap = combinationRecordService.getCombinationRecordCountMapByActivity(
+        Map<Long, Integer> groupCountMap = combinationRecordService.getCombinationRecordCountMapByActivityIds(
                 activityIds, null, CombinationRecordDO.HEAD_ID_GROUP);
-        Map<Long, Integer> groupSuccessCountMap = combinationRecordService.getCombinationRecordCountMapByActivity(
+        Map<Long, Integer> groupSuccessCountMap = combinationRecordService.getCombinationRecordCountMapByActivityIds(
                 activityIds, CombinationRecordStatusEnum.SUCCESS.getStatus(), CombinationRecordDO.HEAD_ID_GROUP);
-        Map<Long, Integer> recordCountMap = combinationRecordService.getCombinationRecordCountMapByActivity(
+        Map<Long, Integer> recordCountMap = combinationRecordService.getCombinationRecordCountMapByActivityIds(
                 activityIds, null, null);
         // 拼接数据
         List<CombinationProductDO> products = combinationActivityService.getCombinationProductListByActivityIds(

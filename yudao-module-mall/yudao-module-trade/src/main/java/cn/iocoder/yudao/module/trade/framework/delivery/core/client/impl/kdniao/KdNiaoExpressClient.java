@@ -103,7 +103,7 @@ public class KdNiaoExpressClient implements ExpressClient {
         // 发送请求
         HttpEntity<MultiValueMap<String, String>> requestEntity = new HttpEntity<>(requestBody, headers);
         ResponseEntity<String> responseEntity = restTemplate.exchange(url, HttpMethod.POST, requestEntity, String.class);
-        log.debug("[httpRequest][RequestType({}) 的响应结果({})", requestType, responseEntity);
+        log.debug("[httpRequest][RequestType({}) 的响应结果({})]", requestType, responseEntity);
         // 处理响应
         if (!responseEntity.getStatusCode().is2xxSuccessful()) {
             throw exception(EXPRESS_API_QUERY_ERROR);

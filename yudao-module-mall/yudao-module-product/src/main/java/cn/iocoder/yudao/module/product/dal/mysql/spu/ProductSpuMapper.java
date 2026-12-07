@@ -17,6 +17,11 @@ import org.apache.ibatis.annotations.*;
 import java.util.Objects;
 import java.util.Set;
 
+/**
+ * 商品 SPU Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface ProductSpuMapper extends BaseMapperX<ProductSpuDO> {
 
@@ -99,20 +104,20 @@ public interface ProductSpuMapper extends BaseMapperX<ProductSpuDO> {
      * @param incrCount 增加的库存数量
      */
     default void updateStock(Long id, Integer incrCount) {
-        // 拼接 SQL
         if (incrCount == 0) {
             return;
         }
-        String sql;
+        // 库存与销量反向变动：增加库存时减少销量，扣减库存时增加销量
+        LambdaUpdateWrapper<ProductSpuDO> updateWrapper = new LambdaUpdateWrapper<ProductSpuDO>();
         if (incrCount > 0) {
-            sql = " stock = stock + " + incrCount + ", sales_count = sales_count - " + incrCount;
+            updateWrapper.setIncrBy(ProductSpuDO::getStock, incrCount)
+                    .setDecrBy(ProductSpuDO::getSalesCount, incrCount);
         } else {
-            sql = " stock = stock - " + Math.abs(incrCount) + ", sales_count = sales_count + " + Math.abs(incrCount);
+            updateWrapper.setDecrBy(ProductSpuDO::getStock, Math.abs(incrCount))
+                    .setIncrBy(ProductSpuDO::getSalesCount, Math.abs(incrCount));
         }
         // 执行更新
-        LambdaUpdateWrapper<ProductSpuDO> updateWrapper = new LambdaUpdateWrapper<ProductSpuDO>()
-                .setSql(sql)
-                .eq(ProductSpuDO::getId, id);
+        updateWrapper.eq(ProductSpuDO::getId, id);
         update(null, updateWrapper);
     }
 
@@ -169,9 +174,9 @@ public interface ProductSpuMapper extends BaseMapperX<ProductSpuDO> {
      * @param id        商品 SPU 编号
      * @param incrCount 增加的数量
      */
-    default void updateBrowseCount(Long id, int incrCount) {
+    default void updateBrowseCountIncr(Long id, int incrCount) {
         LambdaUpdateWrapper<ProductSpuDO> updateWrapper = new LambdaUpdateWrapper<ProductSpuDO>()
-                .setSql(" browse_count = browse_count +" + incrCount)
+                .setIncrBy(ProductSpuDO::getBrowseCount, incrCount)
                 .eq(ProductSpuDO::getId, id);
         update(null, updateWrapper);
     }

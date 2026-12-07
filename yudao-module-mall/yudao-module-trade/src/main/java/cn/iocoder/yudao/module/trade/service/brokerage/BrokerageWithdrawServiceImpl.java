@@ -310,12 +310,12 @@ public class BrokerageWithdrawServiceImpl implements BrokerageWithdrawService {
     }
 
     @Override
-    public List<BrokerageWithdrawSummaryRespBO> getWithdrawSummaryListByUserId(Collection<Long> userIds,
+    public List<BrokerageWithdrawSummaryRespBO> getWithdrawSummaryListByUserIds(Collection<Long> userIds,
                                                                                Collection<BrokerageWithdrawStatusEnum> statuses) {
         if (CollUtil.isEmpty(userIds) || CollUtil.isEmpty(statuses)) {
             return Collections.emptyList();
         }
-        return brokerageWithdrawMapper.selectCountAndSumPriceByUserIdAndStatus(userIds,
+        return brokerageWithdrawMapper.selectCountAndSumPriceByUserIdsAndStatuses(userIds,
                 convertSet(statuses, BrokerageWithdrawStatusEnum::getStatus));
     }
 

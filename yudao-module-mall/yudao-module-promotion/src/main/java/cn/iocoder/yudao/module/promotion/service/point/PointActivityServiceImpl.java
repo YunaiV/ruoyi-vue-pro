@@ -84,7 +84,7 @@ public class PointActivityServiceImpl implements PointActivityService {
     public void updatePointActivity(PointActivitySaveReqVO updateReqVO) {
         // 1.1 校验存在
         PointActivityDO activity = validatePointActivityExists(updateReqVO.getId());
-        if (CommonStatusEnum.DISABLE.getStatus().equals(activity.getStatus())) {
+        if (CommonStatusEnum.isDisable(activity.getStatus())) {
             throw exception(POINT_ACTIVITY_UPDATE_FAIL_STATUS_CLOSED);
         }
         // 1.2 校验商品是否存在
@@ -100,7 +100,7 @@ public class PointActivityServiceImpl implements PointActivityService {
         }
         pointActivityMapper.updateById(updateObj);
         // 2.2 更新商品
-        updatePointProduct(updateObj, updateReqVO.getProducts());
+        updatePointProductList(updateObj, updateReqVO.getProducts());
     }
 
     @Override
@@ -112,7 +112,7 @@ public class PointActivityServiceImpl implements PointActivityService {
             throw exception(POINT_ACTIVITY_UPDATE_STOCK_FAIL);
         }
         // 1.2 校验商品库存是否充足
-        PointProductDO product = pointProductMapper.selectListByActivityIdAndSkuId(id, skuId);
+        PointProductDO product = pointProductMapper.selectByActivityIdAndSkuId(id, skuId);
         if (product == null || count > product.getStock()) {
             throw exception(POINT_ACTIVITY_UPDATE_STOCK_FAIL);
         }
@@ -133,7 +133,7 @@ public class PointActivityServiceImpl implements PointActivityService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void updatePointStockIncr(Long id, Long skuId, Integer count) {
-        PointProductDO product = pointProductMapper.selectListByActivityIdAndSkuId(id, skuId);
+        PointProductDO product = pointProductMapper.selectByActivityIdAndSkuId(id, skuId);
         // 更新活动商品库存
         pointProductMapper.updateStockIncr(product.getId(), count);
         // 更新活动库存
@@ -145,14 +145,14 @@ public class PointActivityServiceImpl implements PointActivityService {
     public void closePointActivity(Long id) {
         // 校验存在
         PointActivityDO pointActivity = validatePointActivityExists(id);
-        if (CommonStatusEnum.DISABLE.getStatus().equals(pointActivity.getStatus())) {
+        if (CommonStatusEnum.isDisable(pointActivity.getStatus())) {
             throw exception(POINT_ACTIVITY_CLOSE_FAIL_STATUS_CLOSED);
         }
 
         // 更新
         pointActivityMapper.updateById(new PointActivityDO().setId(id).setStatus(CommonStatusEnum.DISABLE.getStatus()));
         // 更新活动商品状态
-        pointProductMapper.updateByActivityId(new PointProductDO().setActivityId(id).setActivityStatus(
+        pointProductMapper.updateListByActivityId(new PointProductDO().setActivityId(id).setActivityStatus(
                 CommonStatusEnum.DISABLE.getStatus()));
     }
 
@@ -162,7 +162,7 @@ public class PointActivityServiceImpl implements PointActivityService {
      * @param activity 积分活动
      * @param products 该活动的最新商品配置
      */
-    private void updatePointProduct(PointActivityDO activity, List<PointProductSaveReqVO> products) {
+    private void updatePointProductList(PointActivityDO activity, List<PointProductSaveReqVO> products) {
         // 第一步，对比新老数据，获得添加、修改、删除的列表
         List<PointProductDO> newList = buildPointProductDO(activity, products);
         List<PointProductDO> oldList = pointProductMapper.selectListByActivityId(activity.getId());
@@ -191,7 +191,7 @@ public class PointActivityServiceImpl implements PointActivityService {
     public void deletePointActivity(Long id) {
         // 校验存在
         PointActivityDO pointActivity = validatePointActivityExists(id);
-        if (CommonStatusEnum.ENABLE.getStatus().equals(pointActivity.getStatus())) {
+        if (CommonStatusEnum.isEnable(pointActivity.getStatus())) {
             throw exception(POINT_ACTIVITY_DELETE_FAIL_STATUS_NOT_CLOSED_OR_END);
         }
 
@@ -248,7 +248,7 @@ public class PointActivityServiceImpl implements PointActivityService {
             activityList.removeIf(item -> ObjectUtil.equal(item.getId(), id));
         }
         // 1.2 查询活动下的所有商品
-        List<PointProductDO> productList = pointProductMapper.selectListByActivityId(
+        List<PointProductDO> productList = pointProductMapper.selectListByActivityIds(
                 convertList(activityList, PointActivityDO::getId));
         Map<Long, List<PointProductDO>> productListMap = convertMultiMap(productList, PointProductDO::getActivityId);
 
@@ -274,13 +274,13 @@ public class PointActivityServiceImpl implements PointActivityService {
     }
 
     @Override
-    public List<PointActivityDO> getPointActivityListByIds(Collection<Long> ids) {
+    public List<PointActivityDO> getPointActivityList(Collection<Long> ids) {
         return pointActivityMapper.selectList(PointActivityDO::getId, ids);
     }
 
     @Override
     public List<PointProductDO> getPointProductListByActivityIds(Collection<Long> activityIds) {
-        return pointProductMapper.selectListByActivityId(activityIds);
+        return pointProductMapper.selectListByActivityIds(activityIds);
     }
 
     @Override
@@ -292,7 +292,7 @@ public class PointActivityServiceImpl implements PointActivityService {
         }
 
         // 2.1 校验积分商城商品是否存在
-        PointProductDO product = pointProductMapper.selectListByActivityIdAndSkuId(activityId, skuId);
+        PointProductDO product = pointProductMapper.selectByActivityIdAndSkuId(activityId, skuId);
         if (product == null) {
             throw exception(POINT_ACTIVITY_JOIN_ACTIVITY_PRODUCT_NOT_EXISTS);
         }
@@ -300,7 +300,7 @@ public class PointActivityServiceImpl implements PointActivityService {
         if (count > product.getCount()) {
             throw exception(POINT_ACTIVITY_JOIN_ACTIVITY_SINGLE_LIMIT_COUNT_EXCEED);
         }
-        // 2.2 校验库存是否充足
+        // 2.3 校验库存是否充足
         if (count > product.getStock()) {
             throw exception(POINT_ACTIVITY_UPDATE_STOCK_FAIL);
         }

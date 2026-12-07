@@ -8,6 +8,11 @@ import cn.iocoder.yudao.module.trade.controller.admin.delivery.vo.expresstemplat
 import cn.iocoder.yudao.module.trade.dal.dataobject.delivery.DeliveryExpressTemplateDO;
 import org.apache.ibatis.annotations.Mapper;
 
+/**
+ * 快递运费模板 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface DeliveryExpressTemplateMapper extends BaseMapperX<DeliveryExpressTemplateDO> {
 

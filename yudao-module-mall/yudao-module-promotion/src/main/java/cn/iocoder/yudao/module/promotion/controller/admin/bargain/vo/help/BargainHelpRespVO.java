@@ -6,8 +6,6 @@ import java.time.LocalDateTime;
 
 @Schema(description = "管理后台 - 砍价助力 Response VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class BargainHelpRespVO extends BargainHelpBaseVO {
 
     @Schema(description = "砍价助力编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "25860")

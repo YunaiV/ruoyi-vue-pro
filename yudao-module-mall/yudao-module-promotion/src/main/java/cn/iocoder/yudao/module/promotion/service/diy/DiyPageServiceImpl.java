@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.promotion.service.diy;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.collection.ListUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.page.DiyPageCreateReqVO;
@@ -75,7 +76,7 @@ public class DiyPageServiceImpl implements DiyPageService {
         if (id == null) {
             throw exception(DIY_PAGE_NAME_USED, name);
         }
-        if (!page.getId().equals(id)) {
+        if (ObjUtil.notEqual(page.getId(), id)) {
             throw exception(DIY_PAGE_NAME_USED, name);
         }
     }
@@ -113,7 +114,7 @@ public class DiyPageServiceImpl implements DiyPageService {
     }
 
     @Override
-    public List<DiyPageDO> getDiyPageByTemplateId(Long templateId) {
+    public List<DiyPageDO> getDiyPageListByTemplateId(Long templateId) {
         return diyPageMapper.selectListByTemplateId(templateId);
     }
 

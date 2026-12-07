@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.product.service.category;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
@@ -35,6 +36,7 @@ public class ProductCategoryServiceImpl implements ProductCategoryService {
 
     @Resource
     private ProductCategoryMapper productCategoryMapper;
+
     @Resource
     @Lazy // 循环依赖，避免报错
     private ProductSpuService productSpuService;
@@ -95,7 +97,7 @@ public class ProductCategoryServiceImpl implements ProductCategoryService {
             throw exception(CATEGORY_PARENT_NOT_EXISTS);
         }
         // 父分类不能是二级分类
-        if (!Objects.equals(category.getParentId(), PARENT_ID_NULL)) {
+        if (ObjUtil.notEqual(category.getParentId(), PARENT_ID_NULL)) {
             throw exception(CATEGORY_PARENT_NOT_FIRST_LEVEL);
         }
     }
@@ -123,7 +125,7 @@ public class ProductCategoryServiceImpl implements ProductCategoryService {
                 throw exception(CATEGORY_NOT_EXISTS);
             }
             // 校验分类是否启用
-            if (!CommonStatusEnum.ENABLE.getStatus().equals(category.getStatus())) {
+            if (!CommonStatusEnum.isEnable(category.getStatus())) {
                 throw exception(CATEGORY_DISABLED, category.getName());
             }
             // 商品分类层级校验，必须使用第二级的商品分类
@@ -144,7 +146,7 @@ public class ProductCategoryServiceImpl implements ProductCategoryService {
         if (category == null) {
             throw exception(CATEGORY_NOT_EXISTS);
         }
-        if (Objects.equals(category.getStatus(), CommonStatusEnum.DISABLE.getStatus())) {
+        if (CommonStatusEnum.isDisable(category.getStatus())) {
             throw exception(CATEGORY_DISABLED, category.getName());
         }
     }
@@ -182,7 +184,7 @@ public class ProductCategoryServiceImpl implements ProductCategoryService {
 
     @Override
     public List<ProductCategoryDO> getEnableCategoryList(List<Long> ids) {
-        return productCategoryMapper.selectListByIdAndStatus(ids, CommonStatusEnum.ENABLE.getStatus());
+        return productCategoryMapper.selectListByIdsAndStatus(ids, CommonStatusEnum.ENABLE.getStatus());
     }
 
 }

@@ -35,7 +35,7 @@ public interface PointActivityMapper extends BaseMapperX<PointActivityDO> {
         return update(null, new LambdaUpdateWrapper<PointActivityDO>()
                 .eq(PointActivityDO::getId, id)
                 .ge(PointActivityDO::getStock, count)
-                .setSql("stock = stock - " + count));
+                .setDecrBy(PointActivityDO::getStock, count));
     }
 
     /**
@@ -49,7 +49,7 @@ public interface PointActivityMapper extends BaseMapperX<PointActivityDO> {
         Assert.isTrue(count > 0);
         return update(null, new LambdaUpdateWrapper<PointActivityDO>()
                 .eq(PointActivityDO::getId, id)
-                .setSql("stock = stock + " + count));
+                .setIncrBy(PointActivityDO::getStock, count));
     }
 
 }

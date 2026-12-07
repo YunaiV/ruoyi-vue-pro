@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.product.service.brand;
 
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.product.controller.admin.brand.vo.ProductBrandCreateReqVO;
@@ -74,11 +75,11 @@ public class ProductBrandServiceImpl implements ProductBrandService {
         if (brand == null) {
             return;
         }
-        // 如果 id 为空，说明不用比较是否为相同 id 的字典类型
+        // 如果 id 为空，说明不用比较是否为相同 id 的品牌
         if (id == null) {
             throw exception(BRAND_NAME_EXISTS);
         }
-        if (!brand.getId().equals(id)) {
+        if (ObjUtil.notEqual(brand.getId(), id)) {
             throw exception(BRAND_NAME_EXISTS);
         }
     }
@@ -104,7 +105,7 @@ public class ProductBrandServiceImpl implements ProductBrandService {
         if (brand == null) {
             throw exception(BRAND_NOT_EXISTS);
         }
-        if (brand.getStatus().equals(CommonStatusEnum.DISABLE.getStatus())) {
+        if (CommonStatusEnum.isDisable(brand.getStatus())) {
             throw exception(BRAND_DISABLED);
         }
     }

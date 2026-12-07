@@ -245,7 +245,7 @@ public class CombinationRecordServiceImplTest extends BaseDbUnitTest {
             o.setStock(stock);
             o.setPicUrl("https://www.iocoder.cn/sku.png");
         });
-        when(combinationActivityService.selectByActivityIdAndSkuId(ACTIVITY_ID, SKU_ID)).thenReturn(product);
+        when(combinationActivityService.getCombinationProductByActivityIdAndSkuId(ACTIVITY_ID, SKU_ID)).thenReturn(product);
         when(productSkuApi.getSku(SKU_ID)).thenReturn(sku);
         return activity;
     }

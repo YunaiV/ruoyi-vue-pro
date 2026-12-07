@@ -47,10 +47,10 @@ import static java.util.Arrays.asList;
 public class CouponServiceImpl implements CouponService {
 
     @Resource
-    private CouponTemplateService couponTemplateService;
+    private CouponMapper couponMapper;
 
     @Resource
-    private CouponMapper couponMapper;
+    private CouponTemplateService couponTemplateService;
 
     @Resource
     private MemberUserApi memberUserApi;
@@ -108,7 +108,7 @@ public class CouponServiceImpl implements CouponService {
         CouponDO coupon = validateCouponExists(id);
 
         // 更新优惠劵
-        int deleteCount = couponMapper.delete(id,
+        int deleteCount = couponMapper.deleteByIdAndStatuses(id,
                 asList(CouponStatusEnum.UNUSED.getStatus(), CouponStatusEnum.EXPIRE.getStatus()));
         if (deleteCount == 0) {
             throw exception(COUPON_DELETE_FAIL_USED);
@@ -116,7 +116,7 @@ public class CouponServiceImpl implements CouponService {
 
         // 减少优惠劵模板的领取数量 -1
         // 若模板已被删除则跳过：已删模板的领取计数无业务意义，
-        // 且 updateTakeCount 对逻辑删除的模板匹配 0 行，会误报「优惠券模板剩余数量不足」导致删券失败
+        // 且 updateTakeCountIncr 对逻辑删除的模板匹配 0 行，会误报「优惠券模板剩余数量不足」导致删券失败
         if (couponTemplateService.getCouponTemplate(coupon.getTemplateId()) != null) {
             couponTemplateService.updateCouponTemplateTakeCount(coupon.getTemplateId(), -1);
         }
@@ -333,7 +333,7 @@ public class CouponServiceImpl implements CouponService {
             return;
         }
         // 查询已领过券的用户
-        List<CouponDO> alreadyTakeCoupons = couponMapper.selectListByTemplateIdAndUserId(couponTemplate.getId(), userIds);
+        List<CouponDO> alreadyTakeCoupons = couponMapper.selectListByTemplateIdAndUserIds(couponTemplate.getId(), userIds);
         if (CollUtil.isEmpty(alreadyTakeCoupons)) {
             return;
         }
@@ -373,11 +373,11 @@ public class CouponServiceImpl implements CouponService {
         if (CollUtil.isEmpty(templateIds)) {
             return Collections.emptyMap();
         }
-        return couponMapper.selectCountByUserIdAndTemplateIdIn(userId, templateIds);
+        return couponMapper.selectCountMapByUserIdAndTemplateIds(userId, templateIds);
     }
 
     @Override
-    public Map<Long, Boolean> getUserCanCanTakeMap(Long userId, List<CouponTemplateDO> templates) {
+    public Map<Long, Boolean> getUserCanTakeMap(Long userId, List<CouponTemplateDO> templates) {
         // 1. 未登录时，都显示可以领取
         Map<Long, Boolean> userCanTakeMap = convertMap(templates, CouponTemplateDO::getId, templateId -> true);
         if (userId == null) {

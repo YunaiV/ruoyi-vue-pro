@@ -195,7 +195,7 @@ public class ProductSpuServiceImplTest extends BaseDbUnitTest {
         productSpuService.deleteSpu(dbSpu.getId());
         // 断言
         assertNull(productSpuMapper.selectById(dbSpu.getId()));
-        verify(productSkuService).deleteSkuBySpuId(eq(dbSpu.getId()));
+        verify(productSkuService).deleteSkuListBySpuId(eq(dbSpu.getId()));
     }
 
     @Test
@@ -208,7 +208,7 @@ public class ProductSpuServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> productSpuService.deleteSpu(dbSpu.getId()), SPU_NOT_RECYCLE);
         // 断言
         assertNotNull(productSpuMapper.selectById(dbSpu.getId()));
-        verify(productSkuService, never()).deleteSkuBySpuId(any());
+        verify(productSkuService, never()).deleteSkuListBySpuId(any());
     }
 
     @Test
