@@ -51,7 +51,7 @@ public class MesWmReturnSalesLineRespVO {
     @Schema(description = "批次号", example = "B001")
     private String batchCode;
 
-    @Schema(description = "质量状态", example = "合格")
+    @Schema(description = "质量状态", example = "1")
     private Integer qualityStatus;
 
     @Schema(description = "备注", example = "备注")

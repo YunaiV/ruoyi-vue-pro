@@ -27,7 +27,7 @@ public class ImPrivateMessageManagerRespVO {
     @Schema(description = "接收人昵称", example = "李四")
     private String receiverNickname;
 
-    @Schema(description = "消息类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "消息类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "101")
     private Integer type; // 参见 ImContentTypeEnum 枚举类
 
     @Schema(description = "消息内容（JSON 格式）", requiredMode = Schema.RequiredMode.REQUIRED)

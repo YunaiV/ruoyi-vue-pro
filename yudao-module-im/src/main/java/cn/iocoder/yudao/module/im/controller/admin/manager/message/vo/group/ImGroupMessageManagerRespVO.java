@@ -28,7 +28,7 @@ public class ImGroupMessageManagerRespVO {
     @Schema(description = "发送人昵称", example = "张三")
     private String senderNickname;
 
-    @Schema(description = "消息类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "消息类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "101")
     private Integer type; // 参见 ImContentTypeEnum 枚举类
 
     @Schema(description = "消息内容（JSON 格式）", requiredMode = Schema.RequiredMode.REQUIRED)

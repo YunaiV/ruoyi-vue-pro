@@ -37,7 +37,7 @@ public class UserSaveReqVO {
     @DiffLogField(name = "备注")
     private String remark;
 
-    @Schema(description = "部门编号", example = "我是一个用户")
+    @Schema(description = "部门编号", example = "1024")
     @DiffLogField(name = "部门", function = DeptParseFunction.NAME)
     private Long deptId;
 

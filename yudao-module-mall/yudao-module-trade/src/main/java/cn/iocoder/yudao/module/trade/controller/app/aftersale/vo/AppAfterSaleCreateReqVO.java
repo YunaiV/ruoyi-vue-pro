@@ -17,7 +17,7 @@ public class AppAfterSaleCreateReqVO {
     @NotNull(message = "订单项编号不能为空")
     private Long orderItemId;
 
-    @Schema(description = "售后方式", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "售后方式", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     @NotNull(message = "售后方式不能为空")
     @InEnum(value = AfterSaleWayEnum.class, message = "售后方式必须是 {value}")
     private Integer way;

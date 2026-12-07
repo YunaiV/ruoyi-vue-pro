@@ -24,7 +24,7 @@ public class ImPrivateMessageRespVO {
     @Schema(description = "接收人编号", example = "2")
     private Long receiverId;
 
-    @Schema(description = "消息类型", example = "0")
+    @Schema(description = "消息类型", example = "101")
     private Integer type;
 
     @Schema(description = "消息内容", example = "{\"content\":\"你好\"}")

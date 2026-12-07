@@ -25,7 +25,7 @@ public class ImGroupMessageRespVO {
     @Schema(description = "群编号", example = "1")
     private Long groupId;
 
-    @Schema(description = "消息类型", example = "0")
+    @Schema(description = "消息类型", example = "101")
     private Integer type;
 
     @Schema(description = "消息内容", example = "{\"content\":\"你好\"}")

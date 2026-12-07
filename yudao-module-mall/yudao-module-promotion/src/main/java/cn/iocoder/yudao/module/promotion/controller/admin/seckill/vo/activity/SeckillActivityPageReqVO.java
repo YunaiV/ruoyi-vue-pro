@@ -22,7 +22,7 @@ public class SeckillActivityPageReqVO extends PageParam {
     @Schema(description = "秒杀活动名称", example = "晚九点限时秒杀")
     private String name;
 
-    @Schema(description = "活动状态", example = "进行中")
+    @Schema(description = "活动状态", example = "0")
     private Integer status;
 
     @Schema(description = "秒杀时段id", example = "1")

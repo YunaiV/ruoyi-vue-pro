@@ -46,7 +46,7 @@ public class TradeOrderPageReqVO extends PageParam {
     @Schema(description = "订单类型", example = "1")
     private Integer type;
 
-    @Schema(description = "订单状态", example = "1")
+    @Schema(description = "订单状态", example = "10")
     @InEnum(value = TradeOrderStatusEnum.class, message = "订单状态必须是 {value}")
     private Integer status;
 

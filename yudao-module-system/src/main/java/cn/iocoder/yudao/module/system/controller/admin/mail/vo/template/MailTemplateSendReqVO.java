@@ -16,10 +16,10 @@ public class MailTemplateSendReqVO {
     @NotEmpty(message = "接收邮箱不能为空")
     private List<String> toMails;
 
-    @Schema(description = "抄送邮箱", requiredMode = Schema.RequiredMode.REQUIRED, example = "[user3@example.com, user4@example.com]")
+    @Schema(description = "抄送邮箱", example = "[user3@example.com, user4@example.com]")
     private List<String> ccMails;
 
-    @Schema(description = "密送邮箱", requiredMode = Schema.RequiredMode.REQUIRED, example = "[user5@example.com, user6@example.com]")
+    @Schema(description = "密送邮箱", example = "[user5@example.com, user6@example.com]")
     private List<String> bccMails;
 
     @Schema(description = "模板编码", requiredMode = Schema.RequiredMode.REQUIRED, example = "test_01")

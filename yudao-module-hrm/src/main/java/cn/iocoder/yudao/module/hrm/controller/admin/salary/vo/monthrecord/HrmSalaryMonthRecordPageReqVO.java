@@ -18,7 +18,7 @@ public class HrmSalaryMonthRecordPageReqVO extends PageParam {
     @Schema(description = "月份", example = "7")
     private Integer month;
 
-    @Schema(description = "核算状态", example = "1")
+    @Schema(description = "核算状态", example = "11")
     @InEnum(value = HrmSalaryMonthRecordStatusEnum.class, message = "月度工资表状态必须是 {value}")
     private Integer status;
 

@@ -11,7 +11,7 @@ import lombok.Data;
 @Data
 public class IotDeviceMessageSendReqVO {
 
-    @Schema(description = "请求方法", requiredMode = Schema.RequiredMode.REQUIRED, example = "report")
+    @Schema(description = "请求方法", requiredMode = Schema.RequiredMode.REQUIRED, example = "thing.property.set")
     @NotEmpty(message = "请求方法不能为空")
     @InEnum(IotDeviceMessageMethodEnum.class)
     private String method;

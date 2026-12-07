@@ -42,7 +42,7 @@ public class SocialClientSaveReqVO {
     @NotNull(message = "客户端密钥不能为空")
     private String clientSecret;
 
-    @Schema(description = "授权方的网页应用编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "2000045")
+    @Schema(description = "授权方的网页应用编号", example = "2000045")
     private String agentId;
 
     @Schema(description = "publicKey 公钥", example = "2000045")

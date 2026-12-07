@@ -41,8 +41,8 @@ public class CrmProductRespVO implements VO {
     @ExcelProperty("价格，单位：分")
     private BigDecimal price;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "上架")
-    @ExcelProperty(value = "单位", converter = DictConvert.class)
+    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @ExcelProperty(value = "状态", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.CRM_PRODUCT_STATUS)
     private Integer status;
 

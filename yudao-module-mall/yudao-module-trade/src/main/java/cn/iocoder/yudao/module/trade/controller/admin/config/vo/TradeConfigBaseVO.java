@@ -54,12 +54,12 @@ public class TradeConfigBaseVO {
     @NotNull(message = "是否启用分佣不能为空")
     private Boolean brokerageEnabled;
 
-    @Schema(description = "分佣模式", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "分佣模式", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "分佣模式不能为空")
     @InEnum(value = BrokerageEnabledConditionEnum.class, message = "分佣模式必须是 {value}")
     private Integer brokerageEnabledCondition;
 
-    @Schema(description = "分销关系绑定模式", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "分销关系绑定模式", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "分销关系绑定模式不能为空")
     @InEnum(value = BrokerageBindModeEnum.class, message = "分销关系绑定模式必须是 {value}")
     private Integer brokerageBindMode;
@@ -92,7 +92,7 @@ public class TradeConfigBaseVO {
     @PositiveOrZero(message = "佣金冻结时间不能是负数")
     private Integer brokerageFrozenDays;
 
-    @Schema(description = "提现方式", requiredMode = Schema.RequiredMode.REQUIRED, example = "[0, 1]")
+    @Schema(description = "提现方式", requiredMode = Schema.RequiredMode.REQUIRED, example = "[1, 2]")
     @NotEmpty(message = "提现方式不能为空")
     @InEnum(value = BrokerageWithdrawTypeEnum.class, message = "提现方式必须是 {value}")
     private List<Integer> brokerageWithdrawTypes;
