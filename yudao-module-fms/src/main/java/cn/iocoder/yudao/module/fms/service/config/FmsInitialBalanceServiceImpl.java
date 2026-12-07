@@ -43,12 +43,12 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMultiMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSetByFlatMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
@@ -225,8 +225,8 @@ public class FmsInitialBalanceServiceImpl implements FmsInitialBalanceService {
                 auxiliaryTypes, FmsAuxiliaryTypeDO::getId);
         List<FmsAuxiliaryItemDO> auxiliaryItems = auxiliaryItemService
                 .getAuxiliaryItemListByAccountSetId(accountSetId, userId);
-        Map<Long, List<FmsAuxiliaryItemDO>> auxiliaryItemMap = auxiliaryItems.stream()
-                .collect(Collectors.groupingBy(FmsAuxiliaryItemDO::getAuxiliaryTypeId));
+        Map<Long, List<FmsAuxiliaryItemDO>> auxiliaryItemMap = convertMultiMap(auxiliaryItems,
+                FmsAuxiliaryItemDO::getAuxiliaryTypeId);
 
         // 2. 校验并转换导入数据
         Map<Long, FmsInitialBalanceSaveReqVO.Balance> balanceMap = new LinkedHashMap<>();

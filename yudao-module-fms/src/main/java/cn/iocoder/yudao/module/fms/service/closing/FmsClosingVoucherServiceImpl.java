@@ -6,7 +6,6 @@ import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils;
 import cn.iocoder.yudao.framework.common.util.number.NumberUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
 import cn.iocoder.yudao.module.fms.controller.admin.closing.vo.FmsClosingSchemeGenerateReqVO;
 import cn.iocoder.yudao.module.fms.controller.admin.closing.vo.FmsClosingVoucherGenerateReqVO;
 import cn.iocoder.yudao.module.fms.controller.admin.closing.vo.FmsProfitLossGenerateReqVO;
@@ -28,7 +27,6 @@ import cn.iocoder.yudao.module.fms.enums.closing.FmsClosingTypeEnum;
 import cn.iocoder.yudao.module.fms.enums.closing.FmsClosingVoucherTypeEnum;
 import cn.iocoder.yudao.module.fms.enums.common.FmsDebitCreditDirectionEnum;
 import cn.iocoder.yudao.module.fms.enums.config.FmsSubjectTypeEnum;
-import cn.iocoder.yudao.module.fms.enums.report.FmsFormulaRuleEnum;
 import cn.iocoder.yudao.module.fms.service.config.FmsAccountSetService;
 import cn.iocoder.yudao.module.fms.service.ledger.FmsLedgerService;
 import cn.iocoder.yudao.module.fms.controller.admin.ledger.vo.subjectbalance.FmsLedgerSubjectBalanceRespVO;
@@ -37,6 +35,7 @@ import cn.iocoder.yudao.module.fms.controller.admin.report.vo.FmsReportItemRespV
 import cn.iocoder.yudao.module.fms.service.report.FmsIncomeStatementService;
 import cn.iocoder.yudao.module.fms.service.voucher.FmsVoucherService;
 import cn.iocoder.yudao.module.fms.service.config.FmsVoucherWordService;
+import cn.iocoder.yudao.module.fms.util.FmsClosingUtils;
 import cn.iocoder.yudao.module.fms.util.FmsPeriodUtils;
 import com.mzt.logapi.starter.annotation.LogRecord;
 import jakarta.annotation.Resource;
@@ -213,8 +212,7 @@ public class FmsClosingVoucherServiceImpl implements FmsClosingVoucherService {
             }
             closingVoucherMapper.insert(new FmsClosingVoucherDO().setClosingId(closing.getId())
                     .setVoucherId(voucherId).setVoucherTime(voucherTime)
-                    .setAmount(entries.stream().map(FmsVoucherEntrySaveReqVO::getDebitAmount)
-                            .map(NumberUtils::zeroIfNull).reduce(BigDecimal.ZERO, BigDecimal::add))
+                    .setAmount(sumBigDecimal(entries, FmsVoucherEntrySaveReqVO::getDebitAmount))
                     .setClosed(false)
                     .setAccountSetId(generateReqVO.getAccountSetId()));
         }
@@ -260,7 +258,7 @@ public class FmsClosingVoucherServiceImpl implements FmsClosingVoucherService {
         List<FmsSubjectDO> subjects = subjectService.getSubjectList(generateReqVO.getAccountSetId(), null, userId);
         BigDecimal balance = isSpecialClosing(closing)
                 ? calculateSpecialClosingBalance(closing, generateReqVO.getAccountSetId(), month, subjects, balanceMap, userId)
-                : calculateClosingSchemeBalance(closing, balanceMap);
+                : FmsClosingUtils.calculateClosingSchemeBalance(closing, balanceMap);
         if (balance.signum() == 0) {
             throw exception(CLOSING_SCHEME_NO_BALANCE);
         }
@@ -383,7 +381,7 @@ public class FmsClosingVoucherServiceImpl implements FmsClosingVoucherService {
         if (ObjUtil.equal(closing.getType(), FmsClosingTypeEnum.UNPAID_VAT.getType())) {
             return getPositiveCreditEndingBalance(subjectMap.get(FmsClosingPresetSubjectEnum.VAT_PAYABLE.getCode()), balanceMap);
         }
-        BigDecimal rate = getDirectionRatio(
+        BigDecimal rate = FmsClosingUtils.getDirectionRatio(
                 closing.getSubjectRules(), FmsDebitCreditDirectionEnum.DEBIT.getType());
         if (ObjUtil.equal(closing.getType(), FmsClosingTypeEnum.LOCAL_TAX.getType())) {
             BigDecimal taxBase = getPositiveCreditEndingBalance(
@@ -555,61 +553,6 @@ public class FmsClosingVoucherServiceImpl implements FmsClosingVoucherService {
     }
 
     /**
-     * 计算常规结账方案的来源科目结转金额
-     *
-     * 按取数时间类型选择期初、期末、本期或本年累计口径，再按取数规则返回余额或发生额
-     *
-     * @param closing 结账方案
-     * @param balanceMap 科目编号到余额的 Map
-     * @return 结转金额
-     */
-    private BigDecimal calculateClosingSchemeBalance(FmsClosingSchemeDO closing,
-            Map<Long, FmsLedgerSubjectBalanceRespVO> balanceMap) {
-        FmsLedgerSubjectBalanceRespVO balance = balanceMap.get(closing.getSubjectId());
-        if (balance == null) {
-            return BigDecimal.ZERO;
-        }
-        // 期初、年初或期末余额口径
-        boolean openingBalance = ObjectUtils.equalsAny(closing.getTimeType(),
-                FmsClosingTimeTypeEnum.PERIOD_BEGIN.getType(), FmsClosingTimeTypeEnum.YEAR_BEGIN.getType());
-        BigDecimal debitBalance = openingBalance
-                ? NumberUtils.zeroIfNull(balance.getOpeningDebitAmount())
-                : NumberUtils.zeroIfNull(balance.getEndingDebitAmount());
-        BigDecimal creditBalance = openingBalance
-                ? NumberUtils.zeroIfNull(balance.getOpeningCreditAmount())
-                : NumberUtils.zeroIfNull(balance.getEndingCreditAmount());
-        if (ObjUtil.equal(closing.getFormulaRule(), FmsFormulaRuleEnum.BALANCE.getRule())) {
-            return debitBalance.subtract(creditBalance).abs();
-        }
-        if (ObjUtil.equal(closing.getFormulaRule(), FmsFormulaRuleEnum.DEBIT_BALANCE.getRule())
-                || ObjUtil.equal(closing.getFormulaRule(),
-                        FmsFormulaRuleEnum.SUBJECT_DEBIT_BALANCE.getRule())) {
-            return debitBalance;
-        }
-        if (ObjUtil.equal(closing.getFormulaRule(), FmsFormulaRuleEnum.CREDIT_BALANCE.getRule())
-                || ObjUtil.equal(closing.getFormulaRule(),
-                        FmsFormulaRuleEnum.SUBJECT_CREDIT_BALANCE.getRule())) {
-            return creditBalance;
-        }
-        // 本期或本年累计发生额口径
-        BigDecimal debitAmount = ObjUtil.equal(closing.getTimeType(),
-                FmsClosingTimeTypeEnum.YEAR_BEGIN.getType())
-                ? NumberUtils.zeroIfNull(balance.getYearDebitAmount())
-                : NumberUtils.zeroIfNull(balance.getPeriodDebitAmount());
-        BigDecimal creditAmount = ObjUtil.equal(closing.getTimeType(),
-                FmsClosingTimeTypeEnum.YEAR_BEGIN.getType())
-                ? NumberUtils.zeroIfNull(balance.getYearCreditAmount())
-                : NumberUtils.zeroIfNull(balance.getPeriodCreditAmount());
-        if (ObjUtil.equal(closing.getFormulaRule(), FmsFormulaRuleEnum.DEBIT_AMOUNT.getRule())) {
-            return debitAmount;
-        }
-        if (ObjUtil.equal(closing.getFormulaRule(), FmsFormulaRuleEnum.CREDIT_AMOUNT.getRule())) {
-            return creditAmount;
-        }
-        return debitAmount.subtract(creditAmount).abs();
-    }
-
-    /**
      * 按科目规则的金额比例构造常规结账凭证分录
      *
      * @param closing 结账方案
@@ -643,9 +586,9 @@ public class FmsClosingVoucherServiceImpl implements FmsClosingVoucherService {
      */
     private List<FmsVoucherEntrySaveReqVO> buildSpecialClosingEntries(
             FmsClosingSchemeDO closing, BigDecimal balance) {
-        BigDecimal debitRatio = getDirectionRatio(
+        BigDecimal debitRatio = FmsClosingUtils.getDirectionRatio(
                 closing.getSubjectRules(), FmsDebitCreditDirectionEnum.DEBIT.getType());
-        BigDecimal creditRatio = getDirectionRatio(
+        BigDecimal creditRatio = FmsClosingUtils.getDirectionRatio(
                 closing.getSubjectRules(), FmsDebitCreditDirectionEnum.CREDIT.getType());
         int debitRemainingCount = (int) closing.getSubjectRules().stream()
                 .filter(item -> ObjUtil.equal(item.getDirection(),
@@ -675,19 +618,6 @@ public class FmsClosingVoucherServiceImpl implements FmsClosingVoucherService {
                     debit ? amount : BigDecimal.ZERO, debit ? BigDecimal.ZERO : amount));
         }
         return entries;
-    }
-
-    /**
-     * 汇总科目规则中指定借贷方向的金额比例
-     *
-     * @param subjectRules 科目规则
-     * @param direction 借贷方向
-     * @return 金额比例合计
-     */
-    private BigDecimal getDirectionRatio(List<FmsClosingSchemeDO.SubjectRule> subjectRules, Integer direction) {
-        return sumBigDecimal(filterList(subjectRules,
-                        item -> ObjUtil.equal(item.getDirection(), direction)),
-                FmsClosingSchemeDO.SubjectRule::getAmountRatio);
     }
 
     /**
@@ -728,23 +658,8 @@ public class FmsClosingVoucherServiceImpl implements FmsClosingVoucherService {
             Long accountSetId, YearMonth startMonth, YearMonth endMonth, Long userId) {
         FmsLedgerListReqVO listReqVO = new FmsLedgerListReqVO().setAccountSetId(accountSetId)
                 .setStartMonth(startMonth.toString()).setEndMonth(endMonth.toString());
-        Map<Long, FmsLedgerSubjectBalanceRespVO> result = new LinkedHashMap<>();
-        flattenBalances(ledgerService.getSubjectBalanceList(listReqVO, userId), result);
-        return result;
-    }
-
-    /**
-     * 递归扁平化树形科目余额到 Map
-     *
-     * @param balances 树形科目余额
-     * @param result 科目编号到余额的 Map
-     */
-    private void flattenBalances(List<FmsLedgerSubjectBalanceRespVO> balances,
-            Map<Long, FmsLedgerSubjectBalanceRespVO> result) {
-        for (FmsLedgerSubjectBalanceRespVO balance : balances) {
-            result.put(balance.getSubjectId(), balance);
-            flattenBalances(balance.getChildren(), result);
-        }
+        List<FmsLedgerSubjectBalanceRespVO> balances = ledgerService.getSubjectBalanceList(listReqVO, userId);
+        return FmsClosingUtils.flattenBalances(balances);
     }
 
     /**
