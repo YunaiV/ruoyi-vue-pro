@@ -39,7 +39,8 @@ public class ImPrivateMessageSendReqVO {
     @AssertTrue(message = "消息类型不允许")
     @JsonIgnore
     public boolean isTypeNormal() {
-        return type == null || ImContentTypeEnum.validate(type).isNormal();
+        ImContentTypeEnum contentType = ImContentTypeEnum.valueOf(type);
+        return contentType == null || contentType.isNormal();
     }
 
 }
