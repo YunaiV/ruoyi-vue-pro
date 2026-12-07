@@ -135,7 +135,7 @@ public class MesProTaskController {
         Map<Long, List<MesProTaskDO>> taskMap = convertMultiMap(allTasks, MesProTaskDO::getWorkOrderId);
 
         // 2.1 查询关联数据
-        java.util.Set<Long> allItemIds = new java.util.HashSet<>();
+        Set<Long> allItemIds = new HashSet<>();
         allItemIds.addAll(convertSet(workOrders, MesProWorkOrderDO::getProductId));
         allItemIds.addAll(convertSet(allTasks, MesProTaskDO::getItemId));
         Map<Long, MesMdItemDO> itemMap = itemService.getItemMap(allItemIds);
@@ -146,7 +146,7 @@ public class MesProTaskController {
         Map<Long, MesProProcessDO> processMap = processService.getProcessMap(
                 convertSet(allTasks, MesProTaskDO::getProcessId));
         // 2.2 组装甘特图数据
-        List<GanttDataRespVO> ganttData = new java.util.ArrayList<>();
+        List<GanttDataRespVO> ganttData = new ArrayList<>();
         for (MesProWorkOrderDO workOrder : workOrders) {
             // 2.2.a 工单 -> project 行
             MesMdItemDO item = itemMap.get(workOrder.getProductId());

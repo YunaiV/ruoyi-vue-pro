@@ -20,8 +20,6 @@ import cn.iocoder.yudao.module.mes.enums.DictTypeConstants;
 @TableName("mes_cal_plan")
 @KeySequence("mes_cal_plan_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

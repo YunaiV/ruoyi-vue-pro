@@ -33,7 +33,7 @@ public class MesWmBarcodeConfigServiceImpl implements MesWmBarcodeConfigService 
     private MesWmBarcodeConfigMapper barcodeConfigMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesWmBarcodeService barcodeService;
 
     @Override
@@ -72,6 +72,9 @@ public class MesWmBarcodeConfigServiceImpl implements MesWmBarcodeConfigService 
         barcodeConfigMapper.deleteById(id);
     }
 
+    /**
+     * 校验条码配置存在
+     */
     private MesWmBarcodeConfigDO validateBarcodeConfigExists(Long id) {
         MesWmBarcodeConfigDO config = barcodeConfigMapper.selectById(id);
         if (config == null) {
@@ -80,6 +83,9 @@ public class MesWmBarcodeConfigServiceImpl implements MesWmBarcodeConfigService 
         return config;
     }
 
+    /**
+     * 校验业务类型唯一：一种业务类型只能有一条条码配置
+     */
     private void validateBarcodeConfigBizTypeUnique(Long id, Integer bizType) {
         MesWmBarcodeConfigDO config = barcodeConfigMapper.selectByBizType(bizType);
         if (config == null) {

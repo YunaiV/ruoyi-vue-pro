@@ -197,6 +197,9 @@ public class MesWmReturnIssueServiceImpl implements MesWmReturnIssueService {
                 .setId(id).setStatus(MesWmReturnIssueStatusEnum.FINISHED.getStatus()));
     }
 
+    /**
+     * 按退料明细创建成对的库存事务：先从虚拟线边库出库（允许负库存），再入实际仓库，入库事务关联出库事务
+     */
     private void createTransactionList(MesWmReturnIssueDO issue) {
         // 1. 查询虚拟线边库
         MesWmWarehouseDO virtualWarehouse = warehouseService.getWarehouseByCode(MesWmWarehouseDO.WIP_VIRTUAL_WAREHOUSE);

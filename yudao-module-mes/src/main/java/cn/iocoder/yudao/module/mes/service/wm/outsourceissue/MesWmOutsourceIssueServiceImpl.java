@@ -180,6 +180,9 @@ public class MesWmOutsourceIssueServiceImpl implements MesWmOutsourceIssueServic
                 .setId(id).setStatus(MesWmOutsourceIssueStatusEnum.FINISHED.getStatus()));
     }
 
+    /**
+     * 按发料明细创建出库事务（数量取负），扣减库存并记录流水
+     */
     private void createTransactionList(MesWmOutsourceIssueDO issue) {
         List<MesWmOutsourceIssueDetailDO> details = outsourceIssueDetailService.getOutsourceIssueDetailListByIssueId(issue.getId());
         wmTransactionService.createTransactionList(convertList(details, detail -> new MesWmTransactionSaveReqDTO()
@@ -254,6 +257,9 @@ public class MesWmOutsourceIssueServiceImpl implements MesWmOutsourceIssueServic
         return issue;
     }
 
+    /**
+     * 校验外协发料单的保存数据：编码唯一；填了供应商时，供应商存在且启用；工单已确认且为外协类型
+     */
     private void validateOutsourceIssueSaveData(MesWmOutsourceIssueSaveReqVO saveReqVO) {
         // 校验编码唯一
         validateCodeUnique(saveReqVO.getId(), saveReqVO.getCode());

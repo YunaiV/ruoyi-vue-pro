@@ -53,25 +53,25 @@ public class MesMdVendorServiceImpl implements MesMdVendorService {
     @Resource
     private MesWmBarcodeService barcodeService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesWmItemReceiptService itemReceiptService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesWmArrivalNoticeService arrivalNoticeService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesWmReturnVendorService returnVendorService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesQcIqcService iqcService;
     @Resource
     @Lazy
     private MesProWorkOrderService workOrderService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesWmOutsourceIssueService outsourceIssueService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesWmOutsourceReceiptService outsourceReceiptService;
 
     @Override
@@ -123,12 +123,15 @@ public class MesMdVendorServiceImpl implements MesMdVendorService {
     @Override
     public MesMdVendorDO validateVendorExistsAndEnable(Long id) {
         MesMdVendorDO vendor = validateVendorExists(id);
-        if (ObjUtil.notEqual(CommonStatusEnum.ENABLE.getStatus(), vendor.getStatus())) {
+        if (!CommonStatusEnum.isEnable(vendor.getStatus())) {
             throw exception(MD_VENDOR_IS_DISABLE);
         }
         return vendor;
     }
 
+    /**
+     * 校验供应商的保存数据：编码、名称、简称唯一
+     */
     private void validateVendorSaveData(MesMdVendorSaveReqVO reqVO) {
         // 校验编码唯一
         validateVendorCodeUnique(reqVO.getId(), reqVO.getCode());
@@ -138,6 +141,9 @@ public class MesMdVendorServiceImpl implements MesMdVendorService {
         validateVendorNicknameUnique(reqVO.getId(), reqVO.getNickname());
     }
 
+    /**
+     * 校验供应商编码唯一
+     */
     private void validateVendorCodeUnique(Long id, String code) {
         MesMdVendorDO vendor = vendorMapper.selectByCode(code);
         if (vendor == null) {
@@ -148,6 +154,9 @@ public class MesMdVendorServiceImpl implements MesMdVendorService {
         }
     }
 
+    /**
+     * 校验供应商名称唯一
+     */
     private void validateVendorNameUnique(Long id, String name) {
         MesMdVendorDO vendor = vendorMapper.selectByName(name);
         if (vendor == null) {
@@ -158,6 +167,9 @@ public class MesMdVendorServiceImpl implements MesMdVendorService {
         }
     }
 
+    /**
+     * 校验供应商简称唯一；简称为空时不校验
+     */
     private void validateVendorNicknameUnique(Long id, String nickname) {
         if (StrUtil.isEmpty(nickname)) {
             return;
@@ -171,6 +183,9 @@ public class MesMdVendorServiceImpl implements MesMdVendorService {
         }
     }
 
+    /**
+     * 校验供应商没有被采购入库单、到货通知单、供应商退货单、来料检验单、生产工单、外协发料单、外协入库单引用
+     */
     private void validateVendorNotReferenced(Long id) {
         if (itemReceiptService.getItemReceiptCountByVendorId(id) > 0
                 || arrivalNoticeService.getArrivalNoticeCountByVendorId(id) > 0

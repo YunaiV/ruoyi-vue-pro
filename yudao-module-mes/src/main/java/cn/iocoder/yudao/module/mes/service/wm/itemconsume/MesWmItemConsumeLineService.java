@@ -18,7 +18,7 @@ public interface MesWmItemConsumeLineService {
      *
      * @param lines 消耗行列表
      */
-    void createItemConsumeLineBatch(List<MesWmItemConsumeLineDO> lines);
+    void createItemConsumeLineList(List<MesWmItemConsumeLineDO> lines);
 
     /**
      * 根据报工记录编号分页查询消耗行

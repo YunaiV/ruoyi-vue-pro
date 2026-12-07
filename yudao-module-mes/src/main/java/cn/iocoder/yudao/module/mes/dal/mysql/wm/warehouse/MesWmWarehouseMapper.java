@@ -7,7 +7,6 @@ import cn.iocoder.yudao.module.mes.controller.admin.wm.warehouse.vo.MesWmWarehou
 import cn.iocoder.yudao.module.mes.dal.dataobject.wm.warehouse.MesWmWarehouseDO;
 import org.apache.ibatis.annotations.Mapper;
 
-import java.util.Collection;
 import java.util.List;
 
 /**
@@ -35,10 +34,6 @@ public interface MesWmWarehouseMapper extends BaseMapperX<MesWmWarehouseDO> {
     default List<MesWmWarehouseDO> selectSimpleList() {
         return selectList(new LambdaQueryWrapperX<MesWmWarehouseDO>()
                 .orderByDesc(MesWmWarehouseDO::getId));
-    }
-
-    default List<MesWmWarehouseDO> selectListByIds(Collection<Long> ids) {
-        return selectByIds(ids);
     }
 
 }

@@ -67,7 +67,7 @@ public interface MesQcIpqcLineService {
      *
      * @param ipqcId 过程检验单 ID
      */
-    void deleteListByIpqcId(Long ipqcId);
+    void deleteIpqcLineByIpqcId(Long ipqcId);
 
     /**
      * 统计使用指定计量单位的过程检验行数量

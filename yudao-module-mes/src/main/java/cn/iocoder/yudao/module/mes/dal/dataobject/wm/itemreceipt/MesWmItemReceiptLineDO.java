@@ -18,8 +18,6 @@ import java.time.LocalDateTime;
 @TableName("mes_wm_item_receipt_line")
 @KeySequence("mes_wm_item_receipt_line_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

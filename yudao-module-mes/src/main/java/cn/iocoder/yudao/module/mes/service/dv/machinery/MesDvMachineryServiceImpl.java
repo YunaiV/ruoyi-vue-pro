@@ -10,6 +10,7 @@ import cn.iocoder.yudao.module.mes.controller.admin.dv.machinery.vo.MesDvMachine
 import cn.iocoder.yudao.module.mes.controller.admin.dv.machinery.vo.MesDvMachineryImportRespVO;
 import cn.iocoder.yudao.module.mes.controller.admin.dv.machinery.vo.MesDvMachineryPageReqVO;
 import cn.iocoder.yudao.module.mes.controller.admin.dv.machinery.vo.MesDvMachinerySaveReqVO;
+import cn.iocoder.yudao.module.mes.controller.admin.dv.machinery.vo.type.MesDvMachineryTypeListReqVO;
 import cn.iocoder.yudao.module.mes.dal.dataobject.dv.machinery.MesDvMachineryDO;
 import cn.iocoder.yudao.module.mes.dal.dataobject.dv.machinery.MesDvMachineryTypeDO;
 import cn.iocoder.yudao.module.mes.dal.dataobject.md.workstation.MesMdWorkshopDO;
@@ -51,21 +52,21 @@ public class MesDvMachineryServiceImpl implements MesDvMachineryService {
     @Lazy // 延迟加载，避免循环依赖
     private MesDvMachineryTypeService machineryTypeService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesMdWorkshopService workshopService;
     @Resource
     private MesWmBarcodeService barcodeService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesDvCheckPlanMachineryService checkPlanMachineryService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesDvCheckRecordService checkRecordService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesDvMaintenRecordService maintenRecordService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesDvRepairService repairService;
 
     @Override
@@ -132,6 +133,9 @@ public class MesDvMachineryServiceImpl implements MesDvMachineryService {
         }
     }
 
+    /**
+     * 校验设备台账编码唯一；编码为空时不校验
+     */
     private void validateMachineryCodeUnique(Long id, String code) {
         if (code == null) {
             return;
@@ -154,7 +158,7 @@ public class MesDvMachineryServiceImpl implements MesDvMachineryService {
     public PageResult<MesDvMachineryDO> getMachineryPage(MesDvMachineryPageReqVO pageReqVO) {
         // 处理设备类型树形查询：选择父类型时，同时查询所有子类型下的设备
         if (pageReqVO.getMachineryTypeId() != null) {
-            List<MesDvMachineryTypeDO> children = machineryTypeService.getMachineryTypeChildrenList(
+            List<MesDvMachineryTypeDO> children = machineryTypeService.getChildMachineryTypeList(
                     pageReqVO.getMachineryTypeId());
             Set<Long> typeIds = new HashSet<>();
             typeIds.add(pageReqVO.getMachineryTypeId());
@@ -203,11 +207,11 @@ public class MesDvMachineryServiceImpl implements MesDvMachineryService {
 
         // 2. 批量加载设备类型和车间，构建编码到实体的映射
         List<MesDvMachineryTypeDO> allTypes = machineryTypeService.getMachineryTypeList(
-                new cn.iocoder.yudao.module.mes.controller.admin.dv.machinery.vo.type.MesDvMachineryTypeListReqVO());
+                new MesDvMachineryTypeListReqVO());
         Map<String, MesDvMachineryTypeDO> typeCodeMap = allTypes.stream()
                 .collect(Collectors.toMap(MesDvMachineryTypeDO::getCode, t -> t, (a, b) -> a));
         List<MesMdWorkshopDO> allWorkshops = workshopService.getWorkshopListByStatus(
-                cn.iocoder.yudao.framework.common.enums.CommonStatusEnum.ENABLE.getStatus());
+                CommonStatusEnum.ENABLE.getStatus());
         Map<String, MesMdWorkshopDO> workshopCodeMap = allWorkshops.stream()
                 .collect(Collectors.toMap(MesMdWorkshopDO::getCode, w -> w, (a, b) -> a));
 

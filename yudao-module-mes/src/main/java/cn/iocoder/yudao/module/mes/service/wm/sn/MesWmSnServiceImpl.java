@@ -93,7 +93,7 @@ public class MesWmSnServiceImpl implements MesWmSnService {
         }
 
         // 删除 SN 码关联的条码记录
-        barcodeService.deleteBarcodeByBizTypeAndBizIds(BarcodeBizTypeEnum.SN.getValue(),
+        barcodeService.deleteBarcodeListByBizTypeAndBizIds(BarcodeBizTypeEnum.SN.getValue(),
                 convertList(sns, MesWmSnDO::getId));
         // 删除 SN 码
         snMapper.deleteByUuid(uuid);

@@ -51,6 +51,6 @@ public interface MesProWorkRecordService {
      * @param userId 用户编号
      * @return 绑定关系，如果未绑定则返回 null
      */
-    MesProWorkRecordDO getWorkRecord(Long userId);
+    MesProWorkRecordDO getWorkRecordByUserId(Long userId);
 
 }

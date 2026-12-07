@@ -121,7 +121,7 @@ public class MesQcRqcLineServiceImpl implements MesQcRqcLineService {
     }
 
     @Override
-    public void deleteByRqcId(Long rqcId) {
+    public void deleteRqcLineByRqcId(Long rqcId) {
         rqcLineMapper.deleteByRqcId(rqcId);
     }
 

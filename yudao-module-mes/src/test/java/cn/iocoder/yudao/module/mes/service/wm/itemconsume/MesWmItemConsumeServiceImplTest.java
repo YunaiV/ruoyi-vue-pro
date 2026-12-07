@@ -35,6 +35,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -117,7 +118,7 @@ public class MesWmItemConsumeServiceImplTest extends BaseDbUnitTest {
             return new MesProRouteDO().setId(routeId);
         });
 
-        // mock createItemConsumeLineBatch：模拟 insertBatch 后填充 ID
+        // mock createItemConsumeLineList：模拟 insertBatch 后填充 ID
         AtomicLong lineIdSeq = new AtomicLong(1000L);
         doAnswer(invocation -> {
             List<MesWmItemConsumeLineDO> lines = invocation.getArgument(0);
@@ -125,7 +126,7 @@ public class MesWmItemConsumeServiceImplTest extends BaseDbUnitTest {
                 line.setId(lineIdSeq.getAndIncrement());
             }
             return null;
-        }).when(itemConsumeLineService).createItemConsumeLineBatch(any());
+        }).when(itemConsumeLineService).createItemConsumeLineList(any());
     }
 
     private MesProFeedbackDO buildFeedback() {
@@ -140,42 +141,52 @@ public class MesWmItemConsumeServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGenerateItemConsume_routeContextIncomplete() {
+        // 准备参数：报工单没有工艺路线
         MesProFeedbackDO feedback = buildFeedback();
         feedback.setRouteId(null);
+
+        // 调用，并断言异常
         assertServiceException(() -> itemConsumeService.generateItemConsume(feedback), PRO_FEEDBACK_ROUTE_PROCESS_INVALID);
+        // 断言：没有查询工序 BOM
         verify(routeProductBomService, never()).getRouteProductBomList(any(), any(), any());
     }
 
     @Test
     public void testGenerateItemConsume_routeNotExists() {
+        // 准备参数
         MesProFeedbackDO feedback = buildFeedback();
+        // mock 方法（工艺路线不存在）
         doThrow(ServiceExceptionUtil.exception(PRO_ROUTE_NOT_EXISTS)).when(routeService)
                 .validateRouteExists(feedback.getRouteId());
+
+        // 调用，并断言异常
         assertServiceException(() -> itemConsumeService.generateItemConsume(feedback), PRO_ROUTE_NOT_EXISTS);
+        // 断言：没有查询工序 BOM
         verify(routeProductBomService, never()).getRouteProductBomList(any(), any(), any());
     }
 
     @Test
     public void testGenerateItemConsume_noBom() {
-        // 准备
+        // 准备参数
         MesProFeedbackDO feedback = buildFeedback();
+        // mock 方法（工序没有配置 BOM）
         when(routeProductBomService.getRouteProductBomList(
                 feedback.getRouteId(), feedback.getProcessId(), feedback.getItemId()))
                 .thenReturn(Collections.emptyList());
 
         // 调用
         MesWmItemConsumeDO result = itemConsumeService.generateItemConsume(feedback);
-
         // 断言
         assertNull(result);
-        verify(itemConsumeLineService, never()).createItemConsumeLineBatch(any());
-        verify(itemConsumeDetailService, never()).createItemConsumeDetailBatch(any());
+        verify(itemConsumeLineService, never()).createItemConsumeLineList(any());
+        verify(itemConsumeDetailService, never()).createItemConsumeDetailList(any());
     }
 
     @Test
     public void testGenerateItemConsume_noStock() {
-        // 准备：1 个 BOM 物料，线边库无库存
+        // 准备参数
         MesProFeedbackDO feedback = buildFeedback();
+        // mock 方法（1 个 BOM 物料，线边库无库存）
         Long bomItemId = randomLongId();
         MesProRouteProductBomDO bom = new MesProRouteProductBomDO();
         bom.setItemId(bomItemId);
@@ -187,7 +198,6 @@ public class MesWmItemConsumeServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         MesWmItemConsumeDO result = itemConsumeService.generateItemConsume(feedback);
-
         // 断言 1：消耗单头已入库
         assertNotNull(result);
         assertNotNull(result.getId());
@@ -197,7 +207,7 @@ public class MesWmItemConsumeServiceImplTest extends BaseDbUnitTest {
         // 断言 2：消耗行正确
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<MesWmItemConsumeLineDO>> lineCaptor = ArgumentCaptor.forClass(List.class);
-        verify(itemConsumeLineService).createItemConsumeLineBatch(lineCaptor.capture());
+        verify(itemConsumeLineService).createItemConsumeLineList(lineCaptor.capture());
         List<MesWmItemConsumeLineDO> lines = lineCaptor.getValue();
         assertEquals(1, lines.size());
         assertEquals(bomItemId, lines.get(0).getItemId());
@@ -207,7 +217,7 @@ public class MesWmItemConsumeServiceImplTest extends BaseDbUnitTest {
         // 断言 3：生成 1 条无批次的 detail
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<MesWmItemConsumeDetailDO>> detailCaptor = ArgumentCaptor.forClass(List.class);
-        verify(itemConsumeDetailService).createItemConsumeDetailBatch(detailCaptor.capture());
+        verify(itemConsumeDetailService).createItemConsumeDetailList(detailCaptor.capture());
         List<MesWmItemConsumeDetailDO> details = detailCaptor.getValue();
         assertEquals(1, details.size());
         MesWmItemConsumeDetailDO detail = details.get(0);
@@ -222,8 +232,9 @@ public class MesWmItemConsumeServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGenerateItemConsume_singleBatchSufficient() {
-        // 准备：1 个 BOM 物料，线边库有 1 个批次且库存充足
+        // 准备参数
         MesProFeedbackDO feedback = buildFeedback();
+        // mock 方法（1 个 BOM 物料，线边库有 1 个批次且库存充足）
         Long bomItemId = randomLongId();
         MesProRouteProductBomDO bom = new MesProRouteProductBomDO();
         bom.setItemId(bomItemId);
@@ -244,12 +255,11 @@ public class MesWmItemConsumeServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         MesWmItemConsumeDO result = itemConsumeService.generateItemConsume(feedback);
-
         // 断言：生成 1 条带批次的 detail
         assertNotNull(result);
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<MesWmItemConsumeDetailDO>> detailCaptor = ArgumentCaptor.forClass(List.class);
-        verify(itemConsumeDetailService).createItemConsumeDetailBatch(detailCaptor.capture());
+        verify(itemConsumeDetailService).createItemConsumeDetailList(detailCaptor.capture());
         List<MesWmItemConsumeDetailDO> details = detailCaptor.getValue();
         assertEquals(1, details.size());
         MesWmItemConsumeDetailDO detail = details.get(0);
@@ -261,8 +271,9 @@ public class MesWmItemConsumeServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGenerateItemConsume_multiBatchFifo() {
-        // 准备：1 个 BOM 物料，需消耗 30，线边库有 2 个批次（20 + 15）
+        // 准备参数
         MesProFeedbackDO feedback = buildFeedback();
+        // mock 方法（1 个 BOM 物料，需消耗 30，线边库有 2 个批次（20 + 15））
         Long bomItemId = randomLongId();
         MesProRouteProductBomDO bom = new MesProRouteProductBomDO();
         bom.setItemId(bomItemId);
@@ -292,12 +303,11 @@ public class MesWmItemConsumeServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         MesWmItemConsumeDO result = itemConsumeService.generateItemConsume(feedback);
-
         // 断言：生成 2 条带批次的 detail（20 + 10）
         assertNotNull(result);
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<MesWmItemConsumeDetailDO>> detailCaptor = ArgumentCaptor.forClass(List.class);
-        verify(itemConsumeDetailService).createItemConsumeDetailBatch(detailCaptor.capture());
+        verify(itemConsumeDetailService).createItemConsumeDetailList(detailCaptor.capture());
         List<MesWmItemConsumeDetailDO> details = detailCaptor.getValue();
         assertEquals(2, details.size());
 
@@ -314,8 +324,9 @@ public class MesWmItemConsumeServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGenerateItemConsume_insufficientStock() {
-        // 准备：需消耗 30，线边库只有 1 个批次（库存 18），不足部分生成无批次 detail
+        // 准备参数
         MesProFeedbackDO feedback = buildFeedback();
+        // mock 方法（需消耗 30，线边库只有 1 个批次（库存 18），不足部分生成无批次 detail）
         Long bomItemId = randomLongId();
         MesProRouteProductBomDO bom = new MesProRouteProductBomDO();
         bom.setItemId(bomItemId);
@@ -335,12 +346,11 @@ public class MesWmItemConsumeServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         MesWmItemConsumeDO result = itemConsumeService.generateItemConsume(feedback);
-
         // 断言：2 条 detail（18 带批次 + 12 无批次）
         assertNotNull(result);
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<MesWmItemConsumeDetailDO>> detailCaptor = ArgumentCaptor.forClass(List.class);
-        verify(itemConsumeDetailService).createItemConsumeDetailBatch(detailCaptor.capture());
+        verify(itemConsumeDetailService).createItemConsumeDetailList(detailCaptor.capture());
         List<MesWmItemConsumeDetailDO> details = detailCaptor.getValue();
         assertEquals(2, details.size());
 
@@ -357,8 +367,9 @@ public class MesWmItemConsumeServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGenerateItemConsume_multipleBomItems() {
-        // 准备：2 个 BOM 物料
+        // 准备参数
         MesProFeedbackDO feedback = buildFeedback();
+        // mock 方法（2 个 BOM 物料）
         Long itemA = randomLongId();
         Long itemB = randomLongId();
 
@@ -390,18 +401,17 @@ public class MesWmItemConsumeServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         MesWmItemConsumeDO result = itemConsumeService.generateItemConsume(feedback);
-
         // 断言：2 条消耗行，2 条 detail
         assertNotNull(result);
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<MesWmItemConsumeLineDO>> lineCaptor = ArgumentCaptor.forClass(List.class);
-        verify(itemConsumeLineService).createItemConsumeLineBatch(lineCaptor.capture());
+        verify(itemConsumeLineService).createItemConsumeLineList(lineCaptor.capture());
         assertEquals(2, lineCaptor.getValue().size());
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<MesWmItemConsumeDetailDO>> detailCaptor = ArgumentCaptor.forClass(List.class);
-        verify(itemConsumeDetailService).createItemConsumeDetailBatch(detailCaptor.capture());
+        verify(itemConsumeDetailService).createItemConsumeDetailList(detailCaptor.capture());
         List<MesWmItemConsumeDetailDO> details = detailCaptor.getValue();
         assertEquals(2, details.size());
 
@@ -423,15 +433,15 @@ public class MesWmItemConsumeServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testFinishItemConsume_withDetails() {
-        // 准备：插入一条消耗记录
+        // mock 数据（插入一条消耗记录）
         MesWmItemConsumeDO consume = MesWmItemConsumeDO.builder()
                 .workOrderId(randomLongId()).taskId(randomLongId())
                 .workstationId(randomLongId()).processId(randomLongId())
-                .feedbackId(randomLongId()).consumeDate(java.time.LocalDateTime.now())
+                .feedbackId(randomLongId()).consumeDate(LocalDateTime.now())
                 .status(MesWmItemConsumeStatusEnum.PREPARE.getStatus()).build();
         itemConsumeMapper.insert(consume);
 
-        // mock detail 列表
+        // mock 方法（detail 列表）
         Long lineId1 = randomLongId();
         Long lineId2 = randomLongId();
         MesWmItemConsumeDetailDO detail1 = MesWmItemConsumeDetailDO.builder()
@@ -447,7 +457,6 @@ public class MesWmItemConsumeServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         itemConsumeService.finishItemConsume(consume.getId());
-
         // 断言 1：状态更新为已完成
         MesWmItemConsumeDO updated = itemConsumeMapper.selectById(consume.getId());
         assertEquals(MesWmItemConsumeStatusEnum.FINISHED.getStatus(), updated.getStatus());
@@ -479,46 +488,51 @@ public class MesWmItemConsumeServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testFinishItemConsume_emptyDetails() {
-        // 准备：插入一条消耗记录，但没有 detail
+        // mock 数据（插入一条消耗记录，但没有 detail）
         MesWmItemConsumeDO consume = MesWmItemConsumeDO.builder()
                 .workOrderId(randomLongId()).taskId(randomLongId())
                 .workstationId(randomLongId()).processId(randomLongId())
-                .feedbackId(randomLongId()).consumeDate(java.time.LocalDateTime.now())
+                .feedbackId(randomLongId()).consumeDate(LocalDateTime.now())
                 .status(MesWmItemConsumeStatusEnum.PREPARE.getStatus()).build();
         itemConsumeMapper.insert(consume);
-
+        // mock 方法（没有 detail）
         when(itemConsumeDetailService.getItemConsumeDetailListByConsumeId(consume.getId()))
                 .thenReturn(Collections.emptyList());
 
         // 调用
         itemConsumeService.finishItemConsume(consume.getId());
-
         // 断言：状态更新为已完成，但无事务创建
         MesWmItemConsumeDO updated = itemConsumeMapper.selectById(consume.getId());
         assertEquals(MesWmItemConsumeStatusEnum.FINISHED.getStatus(), updated.getStatus());
         verify(wmTransactionService, never()).createTransaction(any());
     }
 
-    // ========== getByFeedbackId ==========
+    // ========== getItemConsumeByFeedbackId ==========
 
     @Test
-    public void testGetByFeedbackId_exists() {
+    public void testGetItemConsumeByFeedbackId_exists() {
+        // 准备参数
         Long feedbackId = randomLongId();
+        // mock 数据（该报工单已有一条消耗记录）
         MesWmItemConsumeDO consume = MesWmItemConsumeDO.builder()
                 .workOrderId(randomLongId()).taskId(randomLongId())
                 .workstationId(randomLongId()).processId(randomLongId())
-                .feedbackId(feedbackId).consumeDate(java.time.LocalDateTime.now())
+                .feedbackId(feedbackId).consumeDate(LocalDateTime.now())
                 .status(MesWmItemConsumeStatusEnum.PREPARE.getStatus()).build();
         itemConsumeMapper.insert(consume);
 
-        MesWmItemConsumeDO result = itemConsumeService.getByFeedbackId(feedbackId);
+        // 调用
+        MesWmItemConsumeDO result = itemConsumeService.getItemConsumeByFeedbackId(feedbackId);
+        // 断言
         assertNotNull(result);
         assertEquals(consume.getId(), result.getId());
     }
 
     @Test
-    public void testGetByFeedbackId_notExists() {
-        MesWmItemConsumeDO result = itemConsumeService.getByFeedbackId(randomLongId());
+    public void testGetItemConsumeByFeedbackId_notExists() {
+        // 调用
+        MesWmItemConsumeDO result = itemConsumeService.getItemConsumeByFeedbackId(randomLongId());
+        // 断言
         assertNull(result);
     }
 

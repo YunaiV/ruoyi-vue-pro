@@ -21,7 +21,7 @@ public class MesWmItemConsumeDetailServiceImpl implements MesWmItemConsumeDetail
     private MesWmItemConsumeDetailMapper itemConsumeDetailMapper;
 
     @Override
-    public void createItemConsumeDetailBatch(List<MesWmItemConsumeDetailDO> details) {
+    public void createItemConsumeDetailList(List<MesWmItemConsumeDetailDO> details) {
         itemConsumeDetailMapper.insertBatch(details);
     }
 

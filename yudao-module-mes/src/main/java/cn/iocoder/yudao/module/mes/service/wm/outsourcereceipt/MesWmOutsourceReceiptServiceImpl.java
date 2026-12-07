@@ -108,11 +108,11 @@ public class MesWmOutsourceReceiptServiceImpl implements MesWmOutsourceReceiptSe
     public PageResult<MesWmOutsourceReceiptDO> getOutsourceReceiptPage(MesWmOutsourceReceiptPageReqVO pageReqVO) {
         List<Long> workOrderIds = null;
         if (StrUtil.isNotBlank(pageReqVO.getWorkOrderCode())) {
-            MesProWorkOrderDO workOrder = workOrderService.getWorkOrder(pageReqVO.getWorkOrderCode());
+            MesProWorkOrderDO workOrder = workOrderService.getWorkOrderByCode(pageReqVO.getWorkOrderCode());
             if (workOrder == null) {
                 return PageResult.empty();
             }
-            workOrderIds = java.util.Collections.singletonList(workOrder.getId());
+            workOrderIds = Collections.singletonList(workOrder.getId());
         }
         return outsourceReceiptMapper.selectPage(pageReqVO, workOrderIds);
     }
@@ -199,7 +199,7 @@ public class MesWmOutsourceReceiptServiceImpl implements MesWmOutsourceReceiptSe
                         .map(MesWmOutsourceReceiptLineDO::getQuantity)
                         .reduce(BigDecimal.ZERO, BigDecimal::add);
                 if (totalQuantity.compareTo(BigDecimal.ZERO) > 0) {
-                    workOrderService.updateProducedQuantity(receipt.getWorkOrderId(), totalQuantity);
+                    workOrderService.updateWorkOrderQuantityProducedIncr(receipt.getWorkOrderId(), totalQuantity);
                 }
             }
         }
@@ -209,6 +209,9 @@ public class MesWmOutsourceReceiptServiceImpl implements MesWmOutsourceReceiptSe
                 .setId(id).setStatus(MesWmOutsourceReceiptStatusEnum.FINISHED.getStatus()));
     }
 
+    /**
+     * 按入库明细创建入库事务（数量为正），增加库存并记录流水
+     */
     private void createTransactionList(MesWmOutsourceReceiptDO receipt) {
         List<MesWmOutsourceReceiptDetailDO> details = outsourceReceiptDetailService.getOutsourceReceiptDetailListByReceiptId(receipt.getId());
         wmTransactionService.createTransactionList(convertList(details, detail -> new MesWmTransactionSaveReqDTO()
@@ -272,6 +275,9 @@ public class MesWmOutsourceReceiptServiceImpl implements MesWmOutsourceReceiptSe
                 .setId(receiptId).setStatus(MesWmOutsourceReceiptStatusEnum.APPROVING.getStatus()));
     }
 
+    /**
+     * 校验外协入库单存在
+     */
     private MesWmOutsourceReceiptDO validateOutsourceReceiptExists(Long id) {
         MesWmOutsourceReceiptDO receipt = outsourceReceiptMapper.selectById(id);
         if (receipt == null) {
@@ -305,6 +311,9 @@ public class MesWmOutsourceReceiptServiceImpl implements MesWmOutsourceReceiptSe
         return receipt;
     }
 
+    /**
+     * 校验外协入库单的保存数据：编码唯一，供应商存在且启用；关联工单时，工单已确认
+     */
     private void validateOutsourceReceiptSaveData(Long id, MesWmOutsourceReceiptSaveReqVO reqVO) {
         // 校验编码唯一
         validateCodeUnique(id, reqVO.getCode());
@@ -316,6 +325,9 @@ public class MesWmOutsourceReceiptServiceImpl implements MesWmOutsourceReceiptSe
         }
     }
 
+    /**
+     * 校验外协入库单编码唯一
+     */
     private void validateCodeUnique(Long id, String code) {
         MesWmOutsourceReceiptDO receipt = outsourceReceiptMapper.selectByCode(code);
         if (receipt == null) {

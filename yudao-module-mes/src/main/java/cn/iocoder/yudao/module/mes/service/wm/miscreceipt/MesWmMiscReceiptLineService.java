@@ -64,7 +64,7 @@ public interface MesWmMiscReceiptLineService {
      *
      * @param receiptId 入库单编号
      */
-    void deleteByReceiptId(Long receiptId);
+    void deleteMiscReceiptLineByReceiptId(Long receiptId);
 
     /**
      * 校验杂项入库单行存在

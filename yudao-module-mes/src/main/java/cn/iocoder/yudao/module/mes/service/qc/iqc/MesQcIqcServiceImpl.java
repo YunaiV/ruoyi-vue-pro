@@ -65,7 +65,7 @@ public class MesQcIqcServiceImpl implements MesQcIqcService {
     @Resource
     private MesMdItemService itemService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesQcIndicatorResultService indicatorResultService;
 
     @Resource
@@ -113,6 +113,9 @@ public class MesQcIqcServiceImpl implements MesQcIqcService {
         iqcMapper.updateById(updateObj);
     }
 
+    /**
+     * 校验来料检验单的保存数据：编码唯一，供应商、物料、检测人员存在
+     */
     private void validateIqcSaveData(MesQcIqcSaveReqVO reqVO) {
         // 校验编号唯一
         validateIqcCodeUnique(reqVO.getId(), reqVO.getCode());
@@ -179,9 +182,9 @@ public class MesQcIqcServiceImpl implements MesQcIqcService {
         // 2.1 删除主表
         iqcMapper.deleteById(id);
         // 2.2 级联删除行
-        iqcLineService.deleteListByIqcId(id);
+        iqcLineService.deleteIqcLineByIqcId(id);
         // 2.3 级联删除缺陷记录
-        defectRecordService.deleteListByQcTypeAndQcId(MesQcTypeEnum.IQC.getType(), id);
+        defectRecordService.deleteDefectRecordByQcTypeAndQcId(MesQcTypeEnum.IQC.getType(), id);
     }
 
     @Override
@@ -207,6 +210,9 @@ public class MesQcIqcServiceImpl implements MesQcIqcService {
         return iqc;
     }
 
+    /**
+     * 校验来料检验单（IQC）编码唯一
+     */
     private void validateIqcCodeUnique(Long id, String code) {
         MesQcIqcDO iqc = iqcMapper.selectByCode(code);
         if (iqc == null) {

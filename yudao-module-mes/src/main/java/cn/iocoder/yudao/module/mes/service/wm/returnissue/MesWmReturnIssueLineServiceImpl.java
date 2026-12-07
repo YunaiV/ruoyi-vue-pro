@@ -36,12 +36,12 @@ public class MesWmReturnIssueLineServiceImpl implements MesWmReturnIssueLineServ
     private MesWmReturnIssueLineMapper issueLineMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesWmReturnIssueService issueService;
     @Resource
     private MesMdItemService itemService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesWmReturnIssueDetailService issueDetailService;
 
     @Override

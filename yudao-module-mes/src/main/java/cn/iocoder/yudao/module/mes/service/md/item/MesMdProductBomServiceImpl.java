@@ -61,6 +61,9 @@ public class MesMdProductBomServiceImpl implements MesMdProductBomService {
         productBomMapper.updateById(updateObj);
     }
 
+    /**
+     * 校验产品 BOM 的保存数据：产品、BOM 物料都存在，且不是同一个物料
+     */
     private void validateProductBomSaveData(MesMdProductBomSaveReqVO reqVO) {
         // 校验物料产品存在
         validateItemExists(reqVO.getItemId());
@@ -80,12 +83,18 @@ public class MesMdProductBomServiceImpl implements MesMdProductBomService {
         productBomMapper.deleteById(id);
     }
 
+    /**
+     * 校验产品 BOM 存在
+     */
     private void validateProductBomExists(Long id) {
         if (productBomMapper.selectById(id) == null) {
             throw exception(MD_PRODUCT_BOM_NOT_EXISTS);
         }
     }
 
+    /**
+     * 校验物料存在
+     */
     private void validateItemExists(Long itemId) {
         if (itemService.getItem(itemId) == null) {
             throw exception(MD_ITEM_NOT_EXISTS);
@@ -128,12 +137,12 @@ public class MesMdProductBomServiceImpl implements MesMdProductBomService {
 
     @Override
     public List<MesMdProductBomDO> getProductBomListByItemId(Long itemId) {
-        return productBomMapper.selectByItemId(itemId);
+        return productBomMapper.selectListByItemId(itemId);
     }
 
     @Override
     public List<MesMdProductBomDO> getProductBomListByItemIds(Collection<Long> itemIds) {
-        return productBomMapper.selectByItemIds(itemIds);
+        return productBomMapper.selectListByItemIds(itemIds);
     }
 
     @Override

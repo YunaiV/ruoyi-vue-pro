@@ -31,10 +31,10 @@ public class MesWmReturnVendorLineServiceImpl implements MesWmReturnVendorLineSe
     private MesWmReturnVendorLineMapper returnVendorLineMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesWmReturnVendorService returnVendorService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesWmReturnVendorDetailService returnVendorDetailService;
     @Resource
     private MesMdItemService itemService;
@@ -109,6 +109,9 @@ public class MesWmReturnVendorLineServiceImpl implements MesWmReturnVendorLineSe
         return line;
     }
 
+    /**
+     * 校验供应商退货单行的保存数据：退货单存在且为草稿，物料存在且启用；填了批次时，批次属于该物料和退货单的供应商
+     */
     private void validateReturnVendorLineSaveData(MesWmReturnVendorLineSaveReqVO reqVO) {
         // 校验父数据存在且为草稿状态
         MesWmReturnVendorDO returnVendor = returnVendorService.validateReturnVendorExistsAndPrepare(reqVO.getReturnId());

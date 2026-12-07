@@ -205,6 +205,14 @@ public class MesWmBatchServiceImpl implements MesWmBatchService {
         return getForwardBatchList(code, new HashSet<>(), 0);
     }
 
+    /**
+     * 向前追溯的递归实现：查出当前批次的下游批次，再逐个继续向下查
+     *
+     * @param code    批次编码
+     * @param visited 已经查过的批次编码，防止数据成环时重复查询
+     * @param depth   当前递归深度，达到 {@link #MAX_TRACE_DEPTH} 时停止
+     * @return 下游批次列表
+     */
     private List<MesWmBatchDO> getForwardBatchList(String code, Set<String> visited, int depth) {
         if (code == null || !visited.add(code) || depth >= MAX_TRACE_DEPTH) {
             return new ArrayList<>();
@@ -226,6 +234,14 @@ public class MesWmBatchServiceImpl implements MesWmBatchService {
         return getBackwardBatchList(code, new HashSet<>(), 0);
     }
 
+    /**
+     * 向后追溯的递归实现：查出当前批次的上游批次，再逐个继续向上查
+     *
+     * @param code    批次编码
+     * @param visited 已经查过的批次编码，防止数据成环时重复查询
+     * @param depth   当前递归深度，达到 {@link #MAX_TRACE_DEPTH} 时停止
+     * @return 上游批次列表
+     */
     private List<MesWmBatchDO> getBackwardBatchList(String code, Set<String> visited, int depth) {
         if (code == null || !visited.add(code) || depth >= MAX_TRACE_DEPTH) {
             return new ArrayList<>();

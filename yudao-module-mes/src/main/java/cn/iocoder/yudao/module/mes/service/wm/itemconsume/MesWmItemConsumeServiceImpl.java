@@ -98,7 +98,7 @@ public class MesWmItemConsumeServiceImpl implements MesWmItemConsumeService {
         List<MesWmItemConsumeLineDO> lines = convertList(boms, bom -> MesWmItemConsumeLineDO.builder()
                 .consumeId(consume.getId()).itemId(bom.getItemId())
                 .quantity(bom.getQuantity().multiply(feedback.getFeedbackQuantity())).build());
-        itemConsumeLineService.createItemConsumeLineBatch(lines);
+        itemConsumeLineService.createItemConsumeLineList(lines);
 
         // 3. 按线边库 FIFO 生成消耗明细
         List<MesWmItemConsumeDetailDO> allDetails = new ArrayList<>();
@@ -107,7 +107,7 @@ public class MesWmItemConsumeServiceImpl implements MesWmItemConsumeService {
                     virtualWarehouse, virtualLocation, virtualArea, allDetails);
         }
         if (CollUtil.isNotEmpty(allDetails)) {
-            itemConsumeDetailService.createItemConsumeDetailBatch(allDetails);
+            itemConsumeDetailService.createItemConsumeDetailList(allDetails);
         }
         return consume;
     }
@@ -155,6 +155,9 @@ public class MesWmItemConsumeServiceImpl implements MesWmItemConsumeService {
         }
     }
 
+    /**
+     * 构建一条物料消耗明细；库存记录、批次为空表示线边库没有可分配的库存
+     */
     private static MesWmItemConsumeDetailDO buildDetail(Long consumeId, Long lineId, Long materialStockId,
                                                         Long itemId, BigDecimal quantity,
                                                         Long batchId, String batchCode,
@@ -198,7 +201,7 @@ public class MesWmItemConsumeServiceImpl implements MesWmItemConsumeService {
     }
 
     @Override
-    public MesWmItemConsumeDO getByFeedbackId(Long feedbackId) {
+    public MesWmItemConsumeDO getItemConsumeByFeedbackId(Long feedbackId) {
         return itemConsumeMapper.selectByFeedbackId(feedbackId);
     }
 

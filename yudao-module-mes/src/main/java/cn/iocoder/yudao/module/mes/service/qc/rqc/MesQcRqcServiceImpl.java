@@ -56,7 +56,7 @@ public class MesQcRqcServiceImpl implements MesQcRqcService {
     @Lazy
     private MesMdItemService itemService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesQcDefectRecordService defectRecordService;
     @Resource
     @Lazy
@@ -71,7 +71,7 @@ public class MesQcRqcServiceImpl implements MesQcRqcService {
     @Lazy
     private MesWmReturnSalesService returnSalesService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesQcIndicatorResultService indicatorResultService;
 
     @Resource
@@ -117,6 +117,9 @@ public class MesQcRqcServiceImpl implements MesQcRqcService {
         rqcMapper.updateById(updateObj);
     }
 
+    /**
+     * 校验退货检验单的保存数据：编码唯一，物料、检测人员存在
+     */
     private void validateRqcSaveData(MesQcRqcSaveReqVO reqVO) {
         // 校验编号唯一
         validateRqcCodeUnique(reqVO.getId(), reqVO.getCode());
@@ -198,9 +201,9 @@ public class MesQcRqcServiceImpl implements MesQcRqcService {
         // 2.1 删除主表
         rqcMapper.deleteById(id);
         // 2.2 级联删除行
-        rqcLineService.deleteByRqcId(id);
+        rqcLineService.deleteRqcLineByRqcId(id);
         // 2.3 级联删除缺陷记录
-        defectRecordService.deleteListByQcTypeAndQcId(MesQcTypeEnum.RQC.getType(), id);
+        defectRecordService.deleteDefectRecordByQcTypeAndQcId(MesQcTypeEnum.RQC.getType(), id);
     }
 
     @Override
@@ -226,6 +229,9 @@ public class MesQcRqcServiceImpl implements MesQcRqcService {
         return rqc;
     }
 
+    /**
+     * 校验退货检验单（RQC）编码唯一
+     */
     private void validateRqcCodeUnique(Long id, String code) {
         MesQcRqcDO rqc = rqcMapper.selectByCode(code);
         if (rqc == null) {

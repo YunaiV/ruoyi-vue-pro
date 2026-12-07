@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.mes.service.wm.productsales;
 
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
@@ -51,7 +52,7 @@ public class MesWmProductSalesLineServiceImpl implements MesWmProductSalesLineSe
     @Resource
     private MesWmBatchService batchService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesWmProductSalesService productSalesService;
     @Resource
     @Lazy
@@ -111,13 +112,13 @@ public class MesWmProductSalesLineServiceImpl implements MesWmProductSalesLineSe
     }
 
     @Override
-    public cn.iocoder.yudao.framework.common.pojo.PageResult<MesWmProductSalesLineDO> getProductSalesLinePage(
+    public PageResult<MesWmProductSalesLineDO> getProductSalesLinePage(
             MesWmProductSalesLinePageReqVO pageReqVO) {
         // 如果传了 clientId，先查出该客户的所有出库单 ID，设置到 salesIds
         if (pageReqVO.getSalesId() == null && pageReqVO.getClientId() != null) {
             List<MesWmProductSalesDO> salesList = productSalesService.getProductSalesListByClientId(pageReqVO.getClientId());
             if (CollUtil.isEmpty(salesList)) {
-                return cn.iocoder.yudao.framework.common.pojo.PageResult.empty();
+                return PageResult.empty();
             }
             pageReqVO.setSalesIds(convertList(salesList, MesWmProductSalesDO::getId));
         }

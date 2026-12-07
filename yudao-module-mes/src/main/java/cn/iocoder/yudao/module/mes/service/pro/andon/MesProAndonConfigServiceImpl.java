@@ -93,6 +93,9 @@ public class MesProAndonConfigServiceImpl implements MesProAndonConfigService {
 
     // ==================== 校验方法 ====================
 
+    /**
+     * 校验处置人、处置角色存在；没填的不校验
+     */
     private void validateHandlerUserAndRole(MesProAndonConfigSaveReqVO reqVO) {
         if (reqVO.getHandlerUserId() != null) {
             adminUserApi.validateUser(reqVO.getHandlerUserId());

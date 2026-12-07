@@ -16,8 +16,6 @@ import java.math.BigDecimal;
 @TableName("mes_pro_route_product")
 @KeySequence("mes_pro_route_product_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

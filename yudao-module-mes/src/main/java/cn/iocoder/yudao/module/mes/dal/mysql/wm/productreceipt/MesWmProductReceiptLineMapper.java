@@ -21,11 +21,11 @@ public interface MesWmProductReceiptLineMapper extends BaseMapperX<MesWmProductR
                 .orderByDesc(MesWmProductReceiptLineDO::getId));
     }
 
-    default List<MesWmProductReceiptLineDO> selectListByRecptId(Long receiptId) {
+    default List<MesWmProductReceiptLineDO> selectListByReceiptId(Long receiptId) {
         return selectList(MesWmProductReceiptLineDO::getReceiptId, receiptId);
     }
 
-    default void deleteByRecptId(Long receiptId) {
+    default void deleteByReceiptId(Long receiptId) {
         delete(MesWmProductReceiptLineDO::getReceiptId, receiptId);
     }
 

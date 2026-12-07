@@ -4,13 +4,9 @@ import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 
 @Schema(description = "管理后台 - MES 领料出库单行分页 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class MesWmProductIssueLinePageReqVO extends PageParam {
 
     @Schema(description = "领料单编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")

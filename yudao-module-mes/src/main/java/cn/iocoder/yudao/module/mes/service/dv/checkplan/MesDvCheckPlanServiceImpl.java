@@ -35,10 +35,10 @@ public class MesDvCheckPlanServiceImpl implements MesDvCheckPlanService {
     private MesDvCheckPlanMapper checkPlanMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesDvCheckPlanMachineryService checkPlanMachineryService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesDvCheckPlanSubjectService checkPlanSubjectService;
 
     @Override
@@ -110,8 +110,8 @@ public class MesDvCheckPlanServiceImpl implements MesDvCheckPlanService {
         validateCheckPlanPrepare(id);
 
         // 2.1 级联删除设备关联 + 项目关联
-        checkPlanMachineryService.deleteByPlanId(id);
-        checkPlanSubjectService.deleteByPlanId(id);
+        checkPlanMachineryService.deleteCheckPlanMachineryByPlanId(id);
+        checkPlanSubjectService.deleteCheckPlanSubjectByPlanId(id);
         // 2.2 删除方案
         checkPlanMapper.deleteById(id);
     }
@@ -142,6 +142,9 @@ public class MesDvCheckPlanServiceImpl implements MesDvCheckPlanService {
         }
     }
 
+    /**
+     * 校验点检保养方案存在，并返回方案
+     */
     private MesDvCheckPlanDO doValidateCheckPlanExists(Long id) {
         MesDvCheckPlanDO plan = checkPlanMapper.selectById(id);
         if (plan == null) {
@@ -164,6 +167,9 @@ public class MesDvCheckPlanServiceImpl implements MesDvCheckPlanService {
         return plan;
     }
 
+    /**
+     * 校验点检保养方案编码唯一
+     */
     private void validateCheckPlanCodeUnique(Long id, String code) {
         MesDvCheckPlanDO plan = checkPlanMapper.selectByCode(code);
         if (plan == null) {

@@ -35,7 +35,7 @@ public class MesCalHolidayServiceImpl implements MesCalHolidayService {
     private MesCalHolidayMapper holidayMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesCalPlanService planService;
 
     @Override

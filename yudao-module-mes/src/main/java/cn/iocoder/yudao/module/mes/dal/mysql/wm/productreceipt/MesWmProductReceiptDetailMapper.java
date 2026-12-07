@@ -12,7 +12,7 @@ import java.util.List;
 @Mapper
 public interface MesWmProductReceiptDetailMapper extends BaseMapperX<MesWmProductReceiptDetailDO> {
 
-    default List<MesWmProductReceiptDetailDO> selectListByRecptId(Long receiptId) {
+    default List<MesWmProductReceiptDetailDO> selectListByReceiptId(Long receiptId) {
         return selectList(MesWmProductReceiptDetailDO::getReceiptId, receiptId);
     }
 
@@ -20,7 +20,7 @@ public interface MesWmProductReceiptDetailMapper extends BaseMapperX<MesWmProduc
         return selectList(MesWmProductReceiptDetailDO::getLineId, lineId);
     }
 
-    default void deleteByRecptId(Long receiptId) {
+    default void deleteByReceiptId(Long receiptId) {
         delete(MesWmProductReceiptDetailDO::getReceiptId, receiptId);
     }
 
