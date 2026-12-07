@@ -130,7 +130,7 @@ public class FmsInitialBalanceController {
             throw exception(INITIAL_BALANCE_IMPORT_TEMPLATE_INVALID);
         }
         // 2. 导入数据
-        return success(initialBalanceService.importInitialBalance(accountSetId, rows, getLoginUserId()));
+        return success(initialBalanceService.importInitialBalanceList(accountSetId, rows, getLoginUserId()));
     }
 
 }

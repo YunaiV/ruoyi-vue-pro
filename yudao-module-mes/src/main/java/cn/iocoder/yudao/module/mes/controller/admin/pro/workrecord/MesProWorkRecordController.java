@@ -101,7 +101,7 @@ public class MesProWorkRecordController {
     @Operation(summary = "获取当前用户绑定的工作站状态")
     @PreAuthorize("@ss.hasPermission('mes:pro-workrecord:query')")
     public CommonResult<MesProWorkRecordRespVO> getMyWorkRecord() {
-        MesProWorkRecordDO record = workRecordService.getWorkRecord(getLoginUserId());
+        MesProWorkRecordDO record = workRecordService.getWorkRecordByUserId(getLoginUserId());
         return success(buildWorkRecordRespVO(record));
     }
 

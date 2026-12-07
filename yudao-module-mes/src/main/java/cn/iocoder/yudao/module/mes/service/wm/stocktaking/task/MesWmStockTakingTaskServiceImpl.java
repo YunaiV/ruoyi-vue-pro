@@ -41,10 +41,10 @@ public class MesWmStockTakingTaskServiceImpl implements MesWmStockTakingTaskServ
     private MesWmMaterialStockService materialStockService;
     @Resource
     private MesWmStockTakingPlanService stockTakingPlanService;
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     @Resource
     private MesWmStockTakingTaskLineService stockTakingTaskLineService;
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     @Resource
     private MesWmStockTakingTaskResultService stockTakingTaskResultService;
 
@@ -201,15 +201,21 @@ public class MesWmStockTakingTaskServiceImpl implements MesWmStockTakingTaskServ
         return stockTakingTaskMapper.selectPage(pageReqVO);
     }
 
+    /**
+     * 冻结或解冻盘点任务行关联的库存台账
+     */
     private void updateMaterialStockFrozen(List<MesWmStockTakingTaskLineDO> lines, boolean frozen) {
         if (CollUtil.isEmpty(lines)) {
             return;
         }
         List<Long> materialStockIds = convertList(lines,
                 MesWmStockTakingTaskLineDO::getMaterialStockId, line -> line.getMaterialStockId() != null);
-        materialStockService.updateMaterialStockFrozen(materialStockIds, frozen);
+        materialStockService.updateMaterialStockListFrozen(materialStockIds, frozen);
     }
 
+    /**
+     * 校验盘点任务编码唯一
+     */
     private void validateStockTakingTaskCodeUnique(Long id, String code) {
         MesWmStockTakingTaskDO task = stockTakingTaskMapper.selectByCode(code);
         if (task == null) {

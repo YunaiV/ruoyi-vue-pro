@@ -39,7 +39,7 @@ public class MpMessageSendOutReqBO {
      * 枚举 {@link WxConsts.XmlMsgType} 中的 TEXT、IMAGE、VOICE、VIDEO、NEWS、MUSIC
      */
     @NotEmpty(message = "消息类型不能为空")
-    public String type;
+    private String type;
 
     /**
      * 消息内容

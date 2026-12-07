@@ -31,7 +31,7 @@ public class MesCalTeamMemberServiceImpl implements MesCalTeamMemberService {
     private MesCalTeamMemberMapper teamMemberMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesCalTeamService teamService;
 
     @Resource
@@ -86,22 +86,31 @@ public class MesCalTeamMemberServiceImpl implements MesCalTeamMemberService {
     }
 
     @Override
-    public void deleteByTeamId(Long teamId) {
+    public void deleteTeamMemberByTeamId(Long teamId) {
         teamMemberMapper.deleteByTeamId(teamId);
     }
 
+    /**
+     * 校验班组成员存在
+     */
     private void validateTeamMemberExists(Long id) {
         if (teamMemberMapper.selectById(id) == null) {
             throw exception(CAL_TEAM_MEMBER_NOT_EXISTS);
         }
     }
 
+    /**
+     * 校验用户存在
+     */
     private void validateUserExists(Long userId) {
         if (adminUserApi.getUser(userId) == null) {
             throw exception(CAL_TEAM_MEMBER_USER_NOT_EXISTS);
         }
     }
 
+    /**
+     * 校验用户还没有加入任何班组（一个用户只能属于一个班组）
+     */
     private void validateUserUnique(Long userId) {
         if (teamMemberMapper.selectByUserId(userId) != null) {
             throw exception(CAL_TEAM_MEMBER_USER_DUPLICATE);

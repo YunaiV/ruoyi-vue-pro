@@ -46,6 +46,11 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/**
+ * {@link FmsInitialBalanceServiceImpl} 的单元测试类
+ *
+ * @author 芋道源码
+ */
 @Import(FmsInitialBalanceServiceImpl.class)
 public class FmsInitialBalanceServiceImplTest extends BaseDbUnitTest {
 
@@ -79,7 +84,6 @@ public class FmsInitialBalanceServiceImplTest extends BaseDbUnitTest {
         // 调用
         List<FmsInitialBalanceRespVO> result = initialBalanceService.getInitialBalanceList(
                 accountSetId, FmsSubjectTypeEnum.ASSET.getType(), 10L);
-
         // 断言：平铺列表父级在前，父级余额由末级科目汇总
         assertEquals(2, result.size());
         assertEquals(parent.getId(), result.get(0).getSubjectId());
@@ -103,7 +107,6 @@ public class FmsInitialBalanceServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         initialBalanceService.saveInitialBalance(reqVO, 10L);
-
         // 断言
         FmsInitialBalanceDO balance = initialBalanceMapper.selectByAccountSetIdAndSubjectId(
                 accountSetId, subject.getId());
@@ -128,7 +131,7 @@ public class FmsInitialBalanceServiceImplTest extends BaseDbUnitTest {
         reqVO.setAccountSetId(accountSetId).setBalances(Collections.singletonList(
                 buildSaveBalance(parent.getId(), "100.00", "0", "0", "100.00")));
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> initialBalanceService.saveInitialBalance(reqVO, 10L),
                 INITIAL_BALANCE_SUBJECT_NOT_LEAF);
     }
@@ -139,7 +142,7 @@ public class FmsInitialBalanceServiceImplTest extends BaseDbUnitTest {
         Long accountSetId = 1L;
         FmsSubjectDO subject = buildSubject(11L, null, FmsDebitCreditDirectionEnum.DEBIT.getType());
         mockAccountSetAndSubjects(accountSetId, Collections.singletonList(subject));
-        // 账套已结账，当前期间晚于启用期间
+        // mock 方法（账套已结账，当前期间晚于启用期间）
         when(closingPeriodService.getCurrentMonth(eq(accountSetId), any(LocalDateTime.class)))
                 .thenReturn(YearMonth.of(2026, 4));
         // 准备参数
@@ -147,7 +150,7 @@ public class FmsInitialBalanceServiceImplTest extends BaseDbUnitTest {
         reqVO.setAccountSetId(accountSetId).setBalances(Collections.singletonList(
                 buildSaveBalance(subject.getId(), "100.00", "0", "0", "100.00")));
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> initialBalanceService.saveInitialBalance(reqVO, 10L),
                 INITIAL_BALANCE_PERIOD_CLOSED);
     }
@@ -164,7 +167,6 @@ public class FmsInitialBalanceServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         FmsTrialBalanceRespVO result = initialBalanceService.getTrialBalance(accountSetId, 10L);
-
         // 断言
         assertTrue(result.getBalanced());
         assertEquals(new BigDecimal("1000.00"), result.getOpeningDebitAmount());
@@ -173,7 +175,7 @@ public class FmsInitialBalanceServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testImportInitialBalance_success() {
+    public void testImportInitialBalanceList_success() {
         // mock 数据
         Long accountSetId = 1L;
         FmsSubjectDO subject = buildSubject(11L, null, FmsDebitCreditDirectionEnum.DEBIT.getType());
@@ -195,9 +197,8 @@ public class FmsInitialBalanceServiceImplTest extends BaseDbUnitTest {
                 .setYearCreditQuantity(new BigDecimal("1.0000"));
 
         // 调用
-        int count = initialBalanceService.importInitialBalance(
+        int count = initialBalanceService.importInitialBalanceList(
                 accountSetId, Collections.singletonList(row), 10L);
-
         // 断言
         assertEquals(1, count);
         FmsInitialBalanceDO balance = initialBalanceMapper.selectByAccountSetIdAndSubjectId(
@@ -208,7 +209,7 @@ public class FmsInitialBalanceServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testImportInitialBalance_auxiliaryEmbeddedJson() {
+    public void testImportInitialBalanceList_auxiliaryEmbeddedJson() {
         // mock 数据
         Long accountSetId = 1L;
         Long auxiliaryTypeId = 21L;
@@ -240,9 +241,8 @@ public class FmsInitialBalanceServiceImplTest extends BaseDbUnitTest {
                 .setAuxiliaryItems("客户:北京客户").setOpeningAmount(new BigDecimal("500.00"));
 
         // 调用
-        int count = initialBalanceService.importInitialBalance(
+        int count = initialBalanceService.importInitialBalanceList(
                 accountSetId, Collections.singletonList(row), 10L);
-
         // 断言
         assertEquals(1, count);
         FmsInitialBalanceDO balance = initialBalanceMapper.selectByAccountSetIdAndSubjectId(
@@ -266,12 +266,16 @@ public class FmsInitialBalanceServiceImplTest extends BaseDbUnitTest {
                                                 .typeId(31L).itemId(41L).build()))
                                 .build())));
 
-        // 调用，并断言
-        assertEquals(1L, initialBalanceService.getInitialBalanceCountByAuxiliaryItemIds(
-                1L, Collections.singletonList(41L)));
-        assertEquals(1L, initialBalanceService.getInitialBalanceCountByAuxiliaryTypeId(1L, 31L));
-        assertEquals(0L, initialBalanceService.getInitialBalanceCountByAuxiliaryItemIds(
-                1L, Collections.singletonList(42L)));
+        // 调用
+        Long itemCount = initialBalanceService.getInitialBalanceCountByAuxiliaryItemIds(
+                1L, Collections.singletonList(41L));
+        Long typeCount = initialBalanceService.getInitialBalanceCountByAuxiliaryTypeId(1L, 31L);
+        Long otherItemCount = initialBalanceService.getInitialBalanceCountByAuxiliaryItemIds(
+                1L, Collections.singletonList(42L));
+        // 断言
+        assertEquals(1L, itemCount);
+        assertEquals(1L, typeCount);
+        assertEquals(0L, otherItemCount);
     }
 
     @Test
@@ -284,11 +288,36 @@ public class FmsInitialBalanceServiceImplTest extends BaseDbUnitTest {
                 .setAssistBalances(Collections.singletonList(FmsInitialBalanceDO.AssistBalance.builder()
                         .yearDebitQuantity(new BigDecimal("3.00")).build())));
 
-        // 调用，并断言
-        assertEquals(1L, initialBalanceService.getInitialBalanceQuantityCountBySubjectIds(
-                1L, Arrays.asList(101L, 102L)));
-        assertEquals(2L, initialBalanceService.getInitialBalanceQuantityCountBySubjectIds(
-                1L, Arrays.asList(101L, 102L, 103L)));
+        // 调用
+        Long count = initialBalanceService.getInitialBalanceQuantityCountBySubjectIds(
+                1L, Arrays.asList(101L, 102L));
+        Long assistCount = initialBalanceService.getInitialBalanceQuantityCountBySubjectIds(
+                1L, Arrays.asList(101L, 102L, 103L));
+        // 断言
+        assertEquals(1L, count);
+        assertEquals(2L, assistCount);
+    }
+
+    @Test
+    public void testUpdateInitialBalanceSubjectBySubjectId() {
+        // mock 数据：待迁移科目的初始余额
+        FmsInitialBalanceDO balance = buildBalance(1L, 101L, "100.00");
+        initialBalanceMapper.insert(balance);
+        // mock 数据：同账套其它科目、其它账套同编号科目的初始余额，不应被波及
+        FmsInitialBalanceDO otherSubjectBalance = buildBalance(1L, 102L, "200.00");
+        initialBalanceMapper.insert(otherSubjectBalance);
+        FmsInitialBalanceDO otherAccountSetBalance = buildBalance(2L, 101L, "300.00");
+        initialBalanceMapper.insert(otherAccountSetBalance);
+
+        // 调用
+        initialBalanceService.updateInitialBalanceSubjectBySubjectId(1L, 101L, 111L);
+        // 断言：初始余额改挂到目标科目，金额不变
+        FmsInitialBalanceDO result = initialBalanceMapper.selectById(balance.getId());
+        assertEquals(111L, result.getSubjectId());
+        assertEquals(0, new BigDecimal("100.00").compareTo(result.getOpeningAmount()));
+        // 断言：其它科目、其它账套的初始余额不变
+        assertEquals(102L, initialBalanceMapper.selectById(otherSubjectBalance.getId()).getSubjectId());
+        assertEquals(101L, initialBalanceMapper.selectById(otherAccountSetBalance.getId()).getSubjectId());
     }
 
     // ========== 随机对象 ==========

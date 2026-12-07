@@ -56,9 +56,10 @@ public interface CrmCustomerLimitConfigService {
     /**
      * 查询用户对应的配置列表
      *
-     * @param type   类型
-     * @param userId 用户类型
+     * @param type   规则类型
+     * @param userId 用户编号
+     * @return 配置列表，包括用户自身和所在部门命中的配置
      */
-    List<CrmCustomerLimitConfigDO> getCustomerLimitConfigListByUserId(Integer type, Long userId);
+    List<CrmCustomerLimitConfigDO> getCustomerLimitConfigListByTypeAndUserId(Integer type, Long userId);
 
 }

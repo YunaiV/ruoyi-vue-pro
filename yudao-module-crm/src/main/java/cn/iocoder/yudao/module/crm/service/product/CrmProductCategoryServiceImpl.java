@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.crm.service.product;
 
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.crm.controller.admin.product.vo.category.CrmProductCategoryCreateReqVO;
 import cn.iocoder.yudao.module.crm.controller.admin.product.vo.category.CrmProductCategoryListReqVO;
@@ -14,7 +15,6 @@ import org.springframework.validation.annotation.Validated;
 import javax.annotation.Resource;
 import java.util.Collection;
 import java.util.List;
-import java.util.Objects;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.crm.dal.dataobject.product.CrmProductCategoryDO.PARENT_ID_NULL;
@@ -44,7 +44,7 @@ public class CrmProductCategoryServiceImpl implements CrmProductCategoryService 
         // 1.1 校验父分类存在
         validateParentProductCategory(createReqVO.getParentId());
         // 1.2 分类名称是否存在
-        validateProductNameExists(null, createReqVO.getParentId(), createReqVO.getName());
+        validateProductCategoryNameUnique(null, createReqVO.getParentId(), createReqVO.getName());
 
         // 2. 插入分类
         CrmProductCategoryDO category = BeanUtils.toBean(createReqVO, CrmProductCategoryDO.class);
@@ -64,13 +64,19 @@ public class CrmProductCategoryServiceImpl implements CrmProductCategoryService 
         // 1.2 校验父分类存在
         validateParentProductCategory(updateReqVO.getParentId());
         // 1.3 分类名称是否存在
-        validateProductNameExists(updateReqVO.getId(), updateReqVO.getParentId(), updateReqVO.getName());
+        validateProductCategoryNameUnique(updateReqVO.getId(), updateReqVO.getParentId(), updateReqVO.getName());
 
         // 2. 更新分类
         CrmProductCategoryDO updateObj = BeanUtils.toBean(updateReqVO, CrmProductCategoryDO.class);
         productCategoryMapper.updateById(updateObj);
     }
 
+    /**
+     * 校验产品分类存在
+     *
+     * @param id 产品分类编号
+     * @return 产品分类
+     */
     private CrmProductCategoryDO validateProductCategoryExists(Long id) {
         CrmProductCategoryDO productCategory = productCategoryMapper.selectById(id);
         if (productCategory == null) {
@@ -79,9 +85,14 @@ public class CrmProductCategoryServiceImpl implements CrmProductCategoryService 
         return productCategory;
     }
 
+    /**
+     * 校验父分类：必须存在，且只能是一级分类
+     *
+     * @param id 父分类编号
+     */
     private void validateParentProductCategory(Long id) {
         // 如果是根分类，无需验证
-        if (Objects.equals(id, PARENT_ID_NULL)) {
+        if (ObjUtil.equals(id, PARENT_ID_NULL)) {
             return;
         }
         // 父分类不存在
@@ -90,12 +101,19 @@ public class CrmProductCategoryServiceImpl implements CrmProductCategoryService 
             throw exception(PRODUCT_CATEGORY_PARENT_NOT_EXISTS);
         }
         // 父分类不能是二级分类
-        if (!Objects.equals(category.getParentId(), PARENT_ID_NULL)) {
+        if (ObjUtil.notEqual(category.getParentId(), PARENT_ID_NULL)) {
             throw exception(PRODUCT_CATEGORY_PARENT_NOT_FIRST_LEVEL);
         }
     }
 
-    private void validateProductNameExists(Long id, Long parentId, String name) {
+    /**
+     * 校验同一父分类下的分类名称唯一
+     *
+     * @param id       产品分类编号；新增时为空
+     * @param parentId 父分类编号
+     * @param name     分类名称
+     */
+    private void validateProductCategoryNameUnique(Long id, Long parentId, String name) {
         CrmProductCategoryDO category = productCategoryMapper.selectByParentIdAndName(parentId, name);
         if (category == null
             || category.getId().equals(id)) {
@@ -115,7 +133,7 @@ public class CrmProductCategoryServiceImpl implements CrmProductCategoryService 
             throw exception(PRODUCT_CATEGORY_EXISTS_CHILDREN);
         }
         // 1.3 校验是否被产品使用
-        if (crmProductService.getProductByCategoryId(id) > 0) {
+        if (crmProductService.getProductCountByCategoryId(id) > 0) {
             throw exception(PRODUCT_CATEGORY_USED);
         }
 

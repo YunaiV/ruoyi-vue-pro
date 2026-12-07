@@ -240,22 +240,41 @@ public class IotDeviceModbusPointServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testUpdateDeviceModbusPointByThingModel_keepBitIndex() {
-        // mock 数据：已配置第 8 位
-        IotDeviceModbusPointDO dbPoint = randomModbusPointDO(o -> o.setBitIndex(8));
-        modbusPointMapper.insert(dbPoint);
+    public void testUpdateDeviceModbusPointListByThingModelId() {
+        // mock 数据（两台设备的点位引用同一个物模型：设备 1 配置了第 8 位，设备 2 没有位索引）
+        Long thingModelId = randomLongId();
+        IotDeviceModbusPointDO dbPoint1 = randomModbusPointDO(o -> o.setDeviceId(1L)
+                .setThingModelId(thingModelId).setBitIndex(8));
+        modbusPointMapper.insert(dbPoint1);
+        IotDeviceModbusPointDO dbPoint2 = randomModbusPointDO(o -> o.setDeviceId(2L)
+                .setThingModelId(thingModelId).setBitIndex(null));
+        modbusPointMapper.insert(dbPoint2);
+        // mock 数据（设备 1 上引用其它物模型的点位，不应被更新）
+        IotDeviceModbusPointDO otherPoint = randomModbusPointDO(o -> o.setDeviceId(1L)
+                .setThingModelId(thingModelId + 1));
+        modbusPointMapper.insert(otherPoint);
         // 准备参数
         String identifier = randomString();
         String name = randomString();
 
         // 调用：物模型改名
-        modbusPointService.updateDeviceModbusPointByThingModel(dbPoint.getThingModelId(), identifier, name);
-        // 断言：只更新标识符和名称，位索引等其它字段保留
-        IotDeviceModbusPointDO point = modbusPointMapper.selectById(dbPoint.getId());
-        assertPojoEquals(dbPoint, point, "identifier", "name", "updateTime", "updater");
-        assertEquals(identifier, point.getIdentifier());
-        assertEquals(name, point.getName());
-        assertEquals(8, point.getBitIndex());
+        modbusPointService.updateDeviceModbusPointListByThingModelId(thingModelId, identifier, name);
+        // 断言：两台设备的点位都只更新标识符和名称，位索引等其它字段保留
+        IotDeviceModbusPointDO point1 = modbusPointMapper.selectById(dbPoint1.getId());
+        assertPojoEquals(dbPoint1, point1, "identifier", "name", "updateTime", "updater");
+        assertEquals(identifier, point1.getIdentifier());
+        assertEquals(name, point1.getName());
+        assertEquals(8, point1.getBitIndex());
+        IotDeviceModbusPointDO point2 = modbusPointMapper.selectById(dbPoint2.getId());
+        assertPojoEquals(dbPoint2, point2, "identifier", "name", "updateTime", "updater");
+        assertEquals(identifier, point2.getIdentifier());
+        assertEquals(name, point2.getName());
+        assertNull(point2.getBitIndex());
+        // 断言：其它物模型的点位不变
+        IotDeviceModbusPointDO dbOtherPoint = modbusPointMapper.selectById(otherPoint.getId());
+        assertPojoEquals(otherPoint, dbOtherPoint, "updateTime", "updater");
+        assertEquals(otherPoint.getIdentifier(), dbOtherPoint.getIdentifier());
+        assertEquals(otherPoint.getName(), dbOtherPoint.getName());
     }
 
     @Test

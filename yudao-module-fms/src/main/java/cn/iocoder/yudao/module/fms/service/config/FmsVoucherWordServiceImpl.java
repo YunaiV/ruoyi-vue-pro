@@ -186,6 +186,9 @@ public class FmsVoucherWordServiceImpl implements FmsVoucherWordService {
         return voucherWord;
     }
 
+    /**
+     * 校验同一账套下凭证字名称唯一，id 为空表示新增
+     */
     private void validateVoucherWordNameUnique(Long id, Long accountSetId, String name) {
         FmsVoucherWordDO voucherWord = voucherWordMapper.selectByAccountSetIdAndName(accountSetId, name);
         if (voucherWord != null && ObjUtil.notEqual(voucherWord.getId(), id)) {

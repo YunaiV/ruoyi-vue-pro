@@ -2,8 +2,8 @@ package cn.iocoder.yudao.module.mp.controller.admin.material;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.mp.controller.admin.material.vo.*;
-import cn.iocoder.yudao.module.mp.convert.material.MpMaterialConvert;
 import cn.iocoder.yudao.module.mp.dal.dataobject.material.MpMaterialDO;
 import cn.iocoder.yudao.module.mp.service.material.MpMaterialService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -34,7 +34,7 @@ public class MpMaterialController {
     public CommonResult<MpMaterialUploadRespVO> uploadTemporaryMaterial(
             @Valid MpMaterialUploadTemporaryReqVO reqVO) throws IOException {
         MpMaterialDO material = mpMaterialService.uploadTemporaryMaterial(reqVO);
-        return success(MpMaterialConvert.INSTANCE.convert(material));
+        return success(BeanUtils.toBean(material, MpMaterialUploadRespVO.class));
     }
 
     @Operation(summary = "上传永久素材")
@@ -43,7 +43,7 @@ public class MpMaterialController {
     public CommonResult<MpMaterialUploadRespVO> uploadPermanentMaterial(
             @Valid MpMaterialUploadPermanentReqVO reqVO) throws IOException {
         MpMaterialDO material = mpMaterialService.uploadPermanentMaterial(reqVO);
-        return success(MpMaterialConvert.INSTANCE.convert(material));
+        return success(BeanUtils.toBean(material, MpMaterialUploadRespVO.class));
     }
 
     @Operation(summary = "删除素材")
@@ -68,7 +68,7 @@ public class MpMaterialController {
     @PreAuthorize("@ss.hasPermission('mp:material:query')")
     public CommonResult<PageResult<MpMaterialRespVO>> getMaterialPage(@Valid MpMaterialPageReqVO pageReqVO) {
         PageResult<MpMaterialDO> pageResult = mpMaterialService.getMaterialPage(pageReqVO);
-        return success(MpMaterialConvert.INSTANCE.convertPage(pageResult));
+        return success(BeanUtils.toBean(pageResult, MpMaterialRespVO.class));
     }
 
 }

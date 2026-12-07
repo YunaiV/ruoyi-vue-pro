@@ -4,7 +4,6 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.collection.ListUtil;
 import cn.hutool.core.lang.Assert;
 import cn.hutool.core.util.ObjUtil;
-import cn.hutool.core.util.ObjectUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
@@ -55,7 +54,7 @@ import static cn.iocoder.yudao.module.crm.util.CrmAuditStatusUtils.convertBpmRes
 public class CrmReceivableServiceImpl implements CrmReceivableService {
 
     /**
-     * BPM 合同审批流程标识
+     * BPM 回款审批流程标识
      */
     public static final String BPM_PROCESS_DEFINITION_KEY = "crm-receivable-audit";
 
@@ -97,7 +96,6 @@ public class CrmReceivableServiceImpl implements CrmReceivableService {
         CrmReceivableDO receivable = BeanUtils.toBean(createReqVO, CrmReceivableDO.class)
                 .setNo(no).setAuditStatus(CrmAuditStatusEnum.DRAFT.getStatus());
         receivableMapper.insert(receivable);
-        // 2.2
 
         // 3. 创建数据权限
         permissionService.createPermission(new CrmPermissionCreateReqBO().setBizType(CrmBizTypeEnum.CRM_RECEIVABLE.getType())
@@ -115,13 +113,20 @@ public class CrmReceivableServiceImpl implements CrmReceivableService {
         return receivable.getId();
     }
 
+    /**
+     * 校验回款金额不超过合同的剩余可回款金额
+     *
+     * 剩余可回款金额 = 合同总金额 - 该合同下审批中、审批通过的回款金额（不包括 reqVO 自身）
+     *
+     * @param reqVO 新增/修改请求 VO
+     */
     private void validateReceivablePriceExceedsLimit(CrmReceivableSaveReqVO reqVO) {
         // 1. 计算剩余可退款金额，不包括 reqVO 自身
         CrmContractDO contract = contractService.validateContract(reqVO.getContractId());
-        List<CrmReceivableDO> receivables = receivableMapper.selectListByContractIdAndStatus(reqVO.getContractId(),
+        List<CrmReceivableDO> receivables = receivableMapper.selectListByContractIdAndAuditStatuses(reqVO.getContractId(),
                 Arrays.asList(CrmAuditStatusEnum.APPROVE.getStatus(), CrmAuditStatusEnum.PROCESS.getStatus()));
         if (reqVO.getId() != null) {
-            receivables.removeIf(receivable -> ObjectUtil.equal(receivable.getId(), reqVO.getId()));
+            receivables.removeIf(receivable -> ObjUtil.equals(receivable.getId(), reqVO.getId()));
         }
         BigDecimal notReceivablePrice = contract.getTotalPrice().subtract(
                 CollectionUtils.getSumValue(receivables, CrmReceivableDO::getPrice, BigDecimal::add, BigDecimal.ZERO));
@@ -131,13 +136,18 @@ public class CrmReceivableServiceImpl implements CrmReceivableService {
         }
     }
 
+    /**
+     * 校验关联的数据都存在，并用合同的客户编号覆盖请求里的客户编号
+     *
+     * @param reqVO 新增/修改请求 VO
+     */
     private void validateRelationDataExists(CrmReceivableSaveReqVO reqVO) {
         if (reqVO.getOwnerUserId() != null) {
             adminUserApi.validateUser(reqVO.getOwnerUserId()); // 校验负责人存在
         }
         if (reqVO.getContractId() != null) {
             CrmContractDO contract = contractService.validateContract(reqVO.getContractId());
-            if (ObjectUtil.notEqual(contract.getAuditStatus(), CrmAuditStatusEnum.APPROVE.getStatus())) {
+            if (ObjUtil.notEqual(contract.getAuditStatus(), CrmAuditStatusEnum.APPROVE.getStatus())) {
                 throw exception(RECEIVABLE_CREATE_FAIL_CONTRACT_NOT_APPROVE);
             }
             reqVO.setCustomerId(contract.getCustomerId()); // 设置客户编号
@@ -169,7 +179,7 @@ public class CrmReceivableServiceImpl implements CrmReceivableService {
         validateReceivablePriceExceedsLimit(updateReqVO);
 
         // 1.3 只有草稿、审批中，可以编辑；
-        if (!ObjectUtils.equalsAny(oldReceivable.getAuditStatus(), CrmAuditStatusEnum.DRAFT.getStatus(),
+        if (ObjectUtils.notEqualsAny(oldReceivable.getAuditStatus(), CrmAuditStatusEnum.DRAFT.getStatus(),
                 CrmAuditStatusEnum.PROCESS.getStatus())) {
             throw exception(RECEIVABLE_UPDATE_FAIL_EDITING_PROHIBITED);
         }
@@ -185,6 +195,12 @@ public class CrmReceivableServiceImpl implements CrmReceivableService {
         LogRecordContext.putVariable(DiffParseFunction.OLD_OBJECT, BeanUtils.toBean(oldReceivable, CrmReceivableSaveReqVO.class));
     }
 
+    /**
+     * 获得回款对应的回款计划期数，用于操作日志
+     *
+     * @param planId 回款计划编号
+     * @return 期数；没有关联回款计划或回款计划已被删除时返回 null
+     */
     private Integer getReceivablePeriod(Long planId) {
         if (Objects.isNull(planId)) {
             return null;
@@ -223,14 +239,14 @@ public class CrmReceivableServiceImpl implements CrmReceivableService {
             throw exception(RECEIVABLE_DELETE_FAIL);
         }
         // 1.3 审批通过时，不允许删除
-        if (ObjUtil.equal(receivable.getAuditStatus(), CrmAuditStatusEnum.APPROVE.getStatus())) {
+        if (ObjUtil.equals(receivable.getAuditStatus(), CrmAuditStatusEnum.APPROVE.getStatus())) {
             throw exception(RECEIVABLE_DELETE_FAIL_IS_APPROVE);
         }
 
         // 2.1 删除回款
         receivableMapper.deleteById(id);
         // 2.2 删除数据权限
-        permissionService.deletePermission(CrmBizTypeEnum.CRM_RECEIVABLE.getType(), id);
+        permissionService.deletePermissionByBiz(CrmBizTypeEnum.CRM_RECEIVABLE.getType(), id);
 
         // 3. 记录操作日志上下文
         LogRecordContext.putVariable("receivable", receivable);
@@ -261,6 +277,12 @@ public class CrmReceivableServiceImpl implements CrmReceivableService {
         LogRecordContext.putVariable("receivableNo", receivable.getNo());
     }
 
+    /**
+     * 校验回款存在
+     *
+     * @param id 回款编号
+     * @return 回款
+     */
     private CrmReceivableDO validateReceivableExists(Long id) {
         CrmReceivableDO receivable = receivableMapper.selectById(id);
         if (receivable == null) {
@@ -300,8 +322,8 @@ public class CrmReceivableServiceImpl implements CrmReceivableService {
     }
 
     @Override
-    public Map<Long, BigDecimal> getReceivablePriceMapByContractId(Collection<Long> contractIds) {
-        return receivableMapper.selectReceivablePriceMapByContractId(contractIds);
+    public Map<Long, BigDecimal> getReceivablePriceMapByContractIds(Collection<Long> contractIds) {
+        return receivableMapper.selectSumPriceMapByContractIds(contractIds);
     }
 
     @Override

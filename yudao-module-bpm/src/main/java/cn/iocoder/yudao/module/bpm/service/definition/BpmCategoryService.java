@@ -64,15 +64,16 @@ public interface BpmCategoryService {
      * @return 流程分类 Map
      */
     default Map<String, BpmCategoryDO> getCategoryMap(Collection<String> codes) {
-        return convertMap(getCategoryListByCode(codes), BpmCategoryDO::getCode);
+        return convertMap(getCategoryListByCodes(codes), BpmCategoryDO::getCode);
     }
 
     /**
      * 获得流程分类列表，基于指定编码
      *
+     * @param codes 编码数组
      * @return 流程分类列表
      */
-    List<BpmCategoryDO> getCategoryListByCode(Collection<String> codes);
+    List<BpmCategoryDO> getCategoryListByCodes(Collection<String> codes);
 
     /**
      * 获得流程分类列表，基于指定状态
@@ -87,6 +88,6 @@ public interface BpmCategoryService {
      *
      * @param ids 分类编号列表
      */
-    void updateCategorySortBatch(List<Long> ids);
+    void updateCategoryListSort(List<Long> ids);
 
 }

@@ -32,6 +32,7 @@ public class ImFaceUserItemServiceImpl implements ImFaceUserItemService {
 
     @Resource
     private ImFaceUserItemMapper faceUserItemMapper;
+
     @Resource
     private ImProperties imProperties;
 

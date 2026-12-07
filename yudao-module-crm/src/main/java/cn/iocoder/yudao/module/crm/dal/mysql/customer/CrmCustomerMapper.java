@@ -7,7 +7,6 @@ import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.MPJLambdaWrapperX;
 import cn.iocoder.yudao.module.crm.controller.admin.customer.vo.customer.CrmCustomerPageReqVO;
-import cn.iocoder.yudao.module.crm.dal.dataobject.clue.CrmClueDO;
 import cn.iocoder.yudao.module.crm.dal.dataobject.customer.CrmCustomerDO;
 import cn.iocoder.yudao.module.crm.dal.dataobject.customer.CrmCustomerPoolConfigDO;
 import cn.iocoder.yudao.module.crm.enums.common.CrmBizTypeEnum;
@@ -31,7 +30,7 @@ import java.util.List;
 public interface CrmCustomerMapper extends BaseMapperX<CrmCustomerDO> {
 
     default Long selectCountByLockStatusAndOwnerUserId(Boolean lockStatus, Long ownerUserId) {
-        return selectCount(new LambdaUpdateWrapper<CrmCustomerDO>()
+        return selectCount(new LambdaQueryWrapperX<CrmCustomerDO>()
                 .eq(CrmCustomerDO::getLockStatus, lockStatus)
                 .eq(CrmCustomerDO::getOwnerUserId, ownerUserId));
     }
@@ -84,7 +83,7 @@ public interface CrmCustomerMapper extends BaseMapperX<CrmCustomerDO> {
         return selectJoinPage(pageReqVO, CrmCustomerDO.class, query);
     }
 
-    default CrmCustomerDO selectByCustomerName(String name) {
+    default CrmCustomerDO selectByName(String name) {
         return selectOne(CrmCustomerDO::getName, name);
     }
 
@@ -102,9 +101,19 @@ public interface CrmCustomerMapper extends BaseMapperX<CrmCustomerDO> {
         return selectCount(query);
     }
 
+    /**
+     * 构建「待进入公海提醒」的查询条件：未锁定、未成交，且已进入成交超时或跟进超时的提醒区间
+     *
+     * 不使用 private，避免 JDK 8 不支持接口的私有方法
+     *
+     * @param pageReqVO   分页查询，使用其中的场景类型
+     * @param poolConfig  公海配置
+     * @param ownerUserId 用户编号
+     * @return 查询条件
+     */
     static MPJLambdaWrapperX<CrmCustomerDO> buildPutPoolRemindCustomerQuery(CrmCustomerPageReqVO pageReqVO,
-                                                                                    CrmCustomerPoolConfigDO poolConfig,
-                                                                                    Long ownerUserId) {
+                                                                            CrmCustomerPoolConfigDO poolConfig,
+                                                                            Long ownerUserId) {
         MPJLambdaWrapperX<CrmCustomerDO> query = new MPJLambdaWrapperX<>();
         // 拼接数据权限的查询条件
         CrmPermissionUtils.appendPermissionCondition(query, CrmBizTypeEnum.CRM_CUSTOMER.getType(),
@@ -137,6 +146,9 @@ public interface CrmCustomerMapper extends BaseMapperX<CrmCustomerDO> {
     /**
      * 获得需要过期到公海的客户列表
      *
+     * 条件：有负责人、未锁定、未成交，且成交超时或跟进超时
+     *
+     * @param poolConfig 公海配置
      * @return 客户列表
      */
     default List<CrmCustomerDO> selectListByAutoPool(CrmCustomerPoolConfigDO poolConfig) {
@@ -176,7 +188,7 @@ public interface CrmCustomerMapper extends BaseMapperX<CrmCustomerDO> {
         CrmPermissionUtils.appendPermissionCondition(query, CrmBizTypeEnum.CRM_CUSTOMER.getType(),
                 CrmCustomerDO::getId, ownerUserId, CrmSceneTypeEnum.OWNER.getType());
         // 未跟进
-        query.eq(CrmClueDO::getFollowUpStatus, false);
+        query.eq(CrmCustomerDO::getFollowUpStatus, false);
         return selectCount(query);
     }
 

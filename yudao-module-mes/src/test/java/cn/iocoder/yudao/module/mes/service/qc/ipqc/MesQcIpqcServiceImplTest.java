@@ -39,6 +39,7 @@ import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomLongId
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
 import static cn.iocoder.yudao.module.mes.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.AdditionalMatchers.cmpEq;
 import static org.mockito.Mockito.*;
 
 /**
@@ -84,15 +85,15 @@ public class MesQcIpqcServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testFinishIpqc_writeBack_feedback() {
-        // 准备数据：插入一条草稿状态的 IPQC 单，来源为报工单（PRO_FEEDBACK=304）
+        // 准备参数：五个数量互不相同，传错位置就能被发现
         Long sourceDocId = randomLongId();
         Long sourceLineId = randomLongId();
         BigDecimal qualifiedQty = BigDecimal.valueOf(80);
         BigDecimal unqualifiedQty = BigDecimal.valueOf(20);
         BigDecimal laborScrapQty = BigDecimal.valueOf(5);
         BigDecimal materialScrapQty = BigDecimal.valueOf(10);
-        BigDecimal otherScrapQty = BigDecimal.valueOf(5);
-
+        BigDecimal otherScrapQty = BigDecimal.valueOf(3);
+        // mock 数据（草稿状态的 IPQC 单，来源为报工单）
         MesQcIpqcDO ipqc = randomPojo(MesQcIpqcDO.class, o -> {
             o.setStatus(MesQcStatusEnum.DRAFT.getStatus());
             o.setCheckResult(1); // 非空，满足 finishIpqc 的校验
@@ -109,28 +110,26 @@ public class MesQcIpqcServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         ipqcService.finishIpqc(ipqc.getId());
-
         // 断言 1：状态更新为已完成
         MesQcIpqcDO updatedIpqc = ipqcMapper.selectById(ipqc.getId());
         assertEquals(MesQcStatusEnum.FINISHED.getStatus(), updatedIpqc.getStatus());
-
-        // 断言 2：调用了 feedbackService，传递 sourceLineId
-        // 注意：数量经过 DB 存取后 scale 可能变化（例如 80 → 80.00），所以用 any() 匹配
-        verify(feedbackService).updateProFeedbackWhenIpqcFinish(
+        // 断言 2：五个数量按顺序原值回写给报工单（数量经过 DB 存取后 scale 会变，例如 80 → 80.00，所以按数值比较）
+        verify(feedbackService).updateFeedbackWhenIpqcFinish(
                 eq(sourceDocId),
                 eq(sourceLineId),
-                any(BigDecimal.class),
-                any(BigDecimal.class),
-                any(BigDecimal.class),
-                any(BigDecimal.class),
-                any(BigDecimal.class));
+                cmpEq(qualifiedQty),
+                cmpEq(unqualifiedQty),
+                cmpEq(laborScrapQty),
+                cmpEq(materialScrapQty),
+                cmpEq(otherScrapQty));
     }
 
     @Test
     public void testFinishIpqc_writeBack_feedback_withNullQuantities() {
-        // 准备数据：合格品/不合格品/废品数量为 null 的场景，应该 defaultIfNull 为 0
+        // 准备参数
         Long sourceDocId = randomLongId();
         Long sourceLineId = randomLongId();
+        // mock 数据（合格品、不合格品、废品数量都为 null 的 IPQC 单）
         MesQcIpqcDO ipqc = randomPojo(MesQcIpqcDO.class, o -> {
             o.setStatus(MesQcStatusEnum.DRAFT.getStatus());
             o.setCheckResult(1);
@@ -147,9 +146,8 @@ public class MesQcIpqcServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         ipqcService.finishIpqc(ipqc.getId());
-
         // 断言：所有数量参数都是 BigDecimal.ZERO（defaultIfNull 处理）
-        verify(feedbackService).updateProFeedbackWhenIpqcFinish(
+        verify(feedbackService).updateFeedbackWhenIpqcFinish(
                 eq(sourceDocId),
                 eq(sourceLineId),
                 eq(BigDecimal.ZERO),
@@ -161,7 +159,7 @@ public class MesQcIpqcServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testFinishIpqc_writeBack_noSourceDoc() {
-        // 准备数据：sourceDocType 为空，不需要回写
+        // mock 数据（sourceDocType 为空的 IPQC 单，不需要回写）
         MesQcIpqcDO ipqc = randomPojo(MesQcIpqcDO.class, o -> {
             o.setStatus(MesQcStatusEnum.DRAFT.getStatus());
             o.setCheckResult(1);
@@ -173,13 +171,11 @@ public class MesQcIpqcServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         ipqcService.finishIpqc(ipqc.getId());
-
         // 断言 1：状态更新成功
         MesQcIpqcDO updatedIpqc = ipqcMapper.selectById(ipqc.getId());
         assertEquals(MesQcStatusEnum.FINISHED.getStatus(), updatedIpqc.getStatus());
-
         // 断言 2：不应该调用 feedbackService
-        verify(feedbackService, never()).updateProFeedbackWhenIpqcFinish(
+        verify(feedbackService, never()).updateFeedbackWhenIpqcFinish(
                 anyLong(), anyLong(), any(), any(), any(), any(), any());
     }
 

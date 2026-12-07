@@ -33,8 +33,8 @@ public interface PayWalletRechargeService {
      * @param payStatus 是否支付
      * @return 钱包充值记录分页
      */
-    PageResult<PayWalletRechargeDO> getWalletRechargePackagePage(Long userId, Integer userType,
-                                                                 PageParam pageReqVO, Boolean payStatus);
+    PageResult<PayWalletRechargeDO> getWalletRechargePage(Long userId, Integer userType,
+                                                          PageParam pageReqVO, Boolean payStatus);
 
     /**
      * 更新钱包充值成功
@@ -42,7 +42,7 @@ public interface PayWalletRechargeService {
      * @param id         钱包充值记录编号
      * @param payOrderId 支付订单编号
      */
-    void updateWalletRechargerPaid(Long id, Long payOrderId);
+    void updateWalletRechargePaid(Long id, Long payOrderId);
 
     /**
      * 发起钱包充值退款

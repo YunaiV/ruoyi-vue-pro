@@ -76,6 +76,6 @@ public interface MesCalTeamMemberService {
      *
      * @param teamId 班组编号
      */
-    void deleteByTeamId(Long teamId);
+    void deleteTeamMemberByTeamId(Long teamId);
 
 }

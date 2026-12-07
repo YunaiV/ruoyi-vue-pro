@@ -6,8 +6,6 @@ import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 
 /**
  * OA 讨论回复 DO
@@ -17,8 +15,6 @@ import lombok.ToString;
 @TableName("oa_discussion_reply")
 @KeySequence("oa_discussion_reply_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class OaDiscussionReplyDO extends BaseDO {
 
     /**

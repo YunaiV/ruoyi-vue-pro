@@ -215,6 +215,9 @@ public class MesWmProductSalesServiceImpl implements MesWmProductSalesService {
                 .setId(id).setStatus(MesWmProductSalesStatusEnum.FINISHED.getStatus()));
     }
 
+    /**
+     * 按出库明细创建出库事务（数量取负），扣减库存并记录流水
+     */
     private void createTransactionList(MesWmProductSalesDO sales) {
         List<MesWmProductSalesDetailDO> details = productSalesDetailService.getProductSalesDetailListBySalesId(sales.getId());
         wmTransactionService.createTransactionList(convertList(details, detail -> new MesWmTransactionSaveReqDTO()
@@ -259,6 +262,9 @@ public class MesWmProductSalesServiceImpl implements MesWmProductSalesService {
         return productSalesMapper.selectListByClientId(clientId);
     }
 
+    /**
+     * 校验销售出库单的保存数据：编码唯一，客户存在且启用；关联发货通知单时，通知单已审批且客户一致
+     */
     private void validateProductSalesSaveData(Long id, MesWmProductSalesSaveReqVO reqVO) {
         // 校验编码唯一
         validateCodeUnique(id, reqVO.getCode());
@@ -276,6 +282,9 @@ public class MesWmProductSalesServiceImpl implements MesWmProductSalesService {
         }
     }
 
+    /**
+     * 校验销售出库单存在
+     */
     private MesWmProductSalesDO validateProductSalesExists(Long id) {
         MesWmProductSalesDO sales = productSalesMapper.selectById(id);
         if (sales == null) {
@@ -296,6 +305,9 @@ public class MesWmProductSalesServiceImpl implements MesWmProductSalesService {
         return sales;
     }
 
+    /**
+     * 校验销售出库单编码唯一
+     */
     private void validateCodeUnique(Long id, String code) {
         MesWmProductSalesDO sales = productSalesMapper.selectByCode(code);
         if (sales == null) {

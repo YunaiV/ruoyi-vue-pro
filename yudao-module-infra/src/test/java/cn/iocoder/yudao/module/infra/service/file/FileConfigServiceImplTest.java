@@ -36,6 +36,7 @@ import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomLongId
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
 import static cn.iocoder.yudao.module.infra.enums.ErrorCodeConstants.FILE_CONFIG_DELETE_FAIL_MASTER;
 import static cn.iocoder.yudao.module.infra.enums.ErrorCodeConstants.FILE_CONFIG_NOT_EXISTS;
+import static cn.iocoder.yudao.module.infra.enums.ErrorCodeConstants.FILE_CONFIG_STORAGE_INVALID;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
@@ -106,6 +107,48 @@ public class FileConfigServiceImplTest extends BaseDbUnitTest {
         assertEquals("https://doc.iocoder.cn", ((LocalFileClientConfig) fileConfig.getConfig()).getDomain());
         // 验证 cache
         assertNull(fileConfigService.getClientCache().getIfPresent(fileConfig.getId()));
+    }
+
+    @Test
+    public void testUpdateFileConfig_storageNotChanged() {
+        // mock 数据
+        FileConfigDO dbFileConfig = randomPojo(FileConfigDO.class, o -> o.setStorage(FileStorageEnum.LOCAL.getStorage())
+                .setConfig(new LocalFileClientConfig().setBasePath("/yunai").setDomain("https://www.iocoder.cn")));
+        fileConfigMapper.insert(dbFileConfig);
+        // 准备参数（请求里的存储器与原配置不同）
+        FileConfigSaveReqVO reqVO = randomPojo(FileConfigSaveReqVO.class, o -> o.setId(dbFileConfig.getId())
+                .setStorage(FileStorageEnum.DB.getStorage())
+                .setConfig(MapUtil.<String, Object>builder().put("basePath", "/yunai2")
+                        .put("domain", "https://doc.iocoder.cn").build()));
+
+        // 调用
+        fileConfigService.updateFileConfig(reqVO);
+        // 断言：存储器沿用原值，配置按原存储器解析
+        FileConfigDO fileConfig = fileConfigMapper.selectById(reqVO.getId());
+        assertEquals(FileStorageEnum.LOCAL.getStorage(), fileConfig.getStorage());
+        assertEquals("/yunai2", ((LocalFileClientConfig) fileConfig.getConfig()).getBasePath());
+        assertEquals(reqVO.getName(), fileConfig.getName());
+    }
+
+    @Test
+    public void testUpdateFileConfig_storageInvalid() {
+        // mock 数据（历史数据：残留不合法的存储器）
+        FileConfigDO dbFileConfig = randomPojo(FileConfigDO.class, o -> o.setStorage(99)
+                .setConfig(new LocalFileClientConfig().setBasePath("/yunai").setDomain("https://www.iocoder.cn")));
+        fileConfigMapper.insert(dbFileConfig);
+        // 准备参数
+        FileConfigSaveReqVO reqVO = randomPojo(FileConfigSaveReqVO.class, o -> o.setId(dbFileConfig.getId())
+                .setStorage(FileStorageEnum.LOCAL.getStorage())
+                .setConfig(MapUtil.<String, Object>builder().put("basePath", "/yunai2")
+                        .put("domain", "https://doc.iocoder.cn").build()));
+
+        // 调用，并断言异常
+        assertServiceException(() -> fileConfigService.updateFileConfig(reqVO), FILE_CONFIG_STORAGE_INVALID, 99);
+        // 断言：数据未被修改
+        FileConfigDO fileConfig = fileConfigMapper.selectById(dbFileConfig.getId());
+        assertEquals(99, fileConfig.getStorage());
+        assertEquals(dbFileConfig.getName(), fileConfig.getName());
+        assertEquals("/yunai", ((LocalFileClientConfig) fileConfig.getConfig()).getBasePath());
     }
 
     @Test

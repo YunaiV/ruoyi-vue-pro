@@ -52,11 +52,11 @@ public class WmsReceiptOrderDetailController {
     @PreAuthorize("@ss.hasPermission('wms:receipt-order:query')")
     public CommonResult<List<WmsReceiptOrderDetailRespVO>> getReceiptOrderDetailListByOrderId(
             @RequestParam("orderId") Long orderId) {
-        List<WmsReceiptOrderDetailDO> list = receiptOrderDetailService.getReceiptOrderDetailList(orderId);
+        List<WmsReceiptOrderDetailDO> list = receiptOrderDetailService.getReceiptOrderDetailListByOrderId(orderId);
         return success(buildReceiptOrderDetailRespVOList(list));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<WmsReceiptOrderDetailRespVO> buildReceiptOrderDetailRespVOList(List<WmsReceiptOrderDetailDO> list) {
         if (CollUtil.isEmpty(list)) {

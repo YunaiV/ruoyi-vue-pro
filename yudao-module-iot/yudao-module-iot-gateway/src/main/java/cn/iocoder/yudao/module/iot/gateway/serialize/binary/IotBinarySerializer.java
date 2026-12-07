@@ -85,7 +85,7 @@ public class IotBinarySerializer implements IotMessageSerializer {
             // 3. 构建完整消息
             return buildCompleteMessage(message, messageType, bodyData);
         } catch (Exception e) {
-            log.error("[encode][二进制消息编码失败，消息: {}]", message, e);
+            log.error("[serialize][message({}) 二进制消息编码失败]", message, e);
             throw new RuntimeException("二进制消息编码失败: " + e.getMessage(), e);
         }
     }
@@ -131,7 +131,7 @@ public class IotBinarySerializer implements IotMessageSerializer {
             // 7. 解析消息体
             return parseMessageBody(buffer, index, messageType, messageId, method);
         } catch (Exception e) {
-            log.error("[decode][二进制消息解码失败，数据长度: {}]", bytes.length, e);
+            log.error("[deserialize][length({}) 二进制消息解码失败]", bytes.length, e);
             throw new RuntimeException("二进制消息解码失败: " + e.getMessage(), e);
         }
     }

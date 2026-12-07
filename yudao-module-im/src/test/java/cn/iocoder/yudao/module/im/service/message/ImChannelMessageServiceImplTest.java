@@ -63,14 +63,13 @@ public class ImChannelMessageServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testReadChannelMessages_notVisible() {
-        // 准备：定向消息，接收人不含当前用户
+        // mock 方法（定向消息，接收人不含当前用户）
         ImChannelMessageDO message = ImChannelMessageDO.builder()
                 .id(100L).channelId(10L).receiverUserIds(Arrays.asList(2L, 3L)).sendTime(LocalDateTime.now()).build();
         when(channelMessageMapper.selectById(100L)).thenReturn(message);
 
         // 调用
         channelMessageService.readChannelMessages(1L, 10L, 100L);
-
         // 断言：不推进读位置
         verify(conversationReadService, never()).updateConversationReadPosition(anyLong(), anyInt(), anyLong(), anyLong());
     }

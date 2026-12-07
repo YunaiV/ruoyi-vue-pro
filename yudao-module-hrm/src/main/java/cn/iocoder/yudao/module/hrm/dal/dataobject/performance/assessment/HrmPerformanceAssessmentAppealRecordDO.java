@@ -6,8 +6,6 @@ import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 
 /**
  * HRM 员工绩效考核申诉记录 DO
@@ -17,8 +15,6 @@ import lombok.ToString;
 @TableName("hrm_performance_assessment_appeal_record")
 @KeySequence("hrm_performance_assessment_appeal_record_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class HrmPerformanceAssessmentAppealRecordDO extends BaseDO {
 
     /**

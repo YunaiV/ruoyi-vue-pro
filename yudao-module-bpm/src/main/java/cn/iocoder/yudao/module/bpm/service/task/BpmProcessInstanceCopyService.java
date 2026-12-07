@@ -55,6 +55,6 @@ public interface BpmProcessInstanceCopyService {
      *
      * @param processInstanceId 流程实例 ID
      */
-    void deleteProcessInstanceCopy(String processInstanceId);
+    void deleteProcessInstanceCopyByProcessInstanceId(String processInstanceId);
 
 }

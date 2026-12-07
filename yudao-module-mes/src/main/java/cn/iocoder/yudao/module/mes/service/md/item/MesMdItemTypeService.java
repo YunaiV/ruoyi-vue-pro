@@ -80,6 +80,6 @@ public interface MesMdItemTypeService {
      * @param parentId 父分类编号
      * @return 子分类列表
      */
-    List<MesMdItemTypeDO> getItemTypeChildrenList(Long parentId);
+    List<MesMdItemTypeDO> getChildItemTypeList(Long parentId);
 
 }

@@ -5,6 +5,9 @@ import lombok.Data;
 
 import javax.validation.constraints.NotEmpty;
 import javax.validation.constraints.NotNull;
+import javax.validation.constraints.Pattern;
+import javax.validation.constraints.Size;
+import lombok.Data;
 
 @Schema(description = "管理后台 - MES 条码配置新增/修改 Request VO")
 @Data
@@ -32,7 +35,9 @@ public class MesWmBarcodeConfigSaveReqVO {
     @NotNull(message = "是否自动生成不能为空")
     private Boolean autoGenerateFlag;
 
-    @Schema(description = "默认打印模板", example = "template1")
+    @Schema(description = "默认打印模板（打印模板编码，留空使用原条码打印）", example = "template1")
+    @Size(max = 50, message = "默认打印模板编码长度不能超过 50")
+    @Pattern(regexp = "^[A-Za-z0-9_.-]*$", message = "默认打印模板编码只能包含字母、数字、下划线、点、短横线")
     private String defaultTemplate;
 
     @Schema(description = "状态", example = "0")

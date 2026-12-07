@@ -55,6 +55,7 @@ public interface MpMaterialService {
      *
      * @param reqVO 上传请求
      * @return 图片地址
+     * @throws IOException 文件操作发生异常
      */
     String uploadNewsImage(MpMaterialUploadNewsImageReqVO reqVO) throws IOException;
 
@@ -72,7 +73,7 @@ public interface MpMaterialService {
      * @param mediaIds 素材 mediaId 列表
      * @return 素材列表
      */
-    List<MpMaterialDO> getMaterialListByMediaId(Collection<String> mediaIds);
+    List<MpMaterialDO> getMaterialListByMediaIds(Collection<String> mediaIds);
 
     /**
      * 删除素材

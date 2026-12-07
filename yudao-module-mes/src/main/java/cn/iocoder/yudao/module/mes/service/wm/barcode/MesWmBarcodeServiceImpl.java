@@ -169,13 +169,16 @@ public class MesWmBarcodeServiceImpl implements MesWmBarcodeService {
     }
 
     @Override
-    public void deleteBarcodeByBizTypeAndBizIds(Integer bizType, Collection<Long> bizIds) {
+    public void deleteBarcodeListByBizTypeAndBizIds(Integer bizType, Collection<Long> bizIds) {
         if (CollUtil.isEmpty(bizIds)) {
             return;
         }
-        barcodeMapper.deleteByBizTypeAndBizIds(bizType, bizIds);
+        barcodeMapper.deleteListByBizTypeAndBizIds(bizType, bizIds);
     }
 
+    /**
+     * 校验条码清单存在
+     */
     private MesWmBarcodeDO validateBarcodeExists(Long id) {
         MesWmBarcodeDO barcode = barcodeMapper.selectById(id);
         if (barcode == null) {

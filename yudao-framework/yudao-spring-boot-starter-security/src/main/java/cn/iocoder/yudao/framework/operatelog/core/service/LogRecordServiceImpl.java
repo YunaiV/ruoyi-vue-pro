@@ -31,12 +31,13 @@ public class LogRecordServiceImpl implements ILogRecordService {
     public void record(LogRecord logRecord) {
         OperateLogCreateReqDTO reqDTO = new OperateLogCreateReqDTO();
         try {
+            // 1.1 补全链路信息
             reqDTO.setTraceId(TracerUtils.getTraceId());
-            // 补充用户信息
+            // 1.2 补充用户信息
             fillUserFields(reqDTO);
-            // 补全模块信息
+            // 1.3 补全模块信息
             fillModuleFields(reqDTO, logRecord);
-            // 补全请求信息
+            // 1.4 补全请求信息
             fillRequestFields(reqDTO);
 
             // 2. 异步记录日志
@@ -53,16 +54,15 @@ public class LogRecordServiceImpl implements ILogRecordService {
         if (loginUser == null) {
             return;
         }
-        reqDTO.setUserId(loginUser.getId());
-        reqDTO.setUserType(loginUser.getUserType());
+        reqDTO.setUserId(loginUser.getId()).setUserType(loginUser.getUserType());
     }
 
     public static void fillModuleFields(OperateLogCreateReqDTO reqDTO, LogRecord logRecord) {
-        reqDTO.setType(logRecord.getType()); // 大模块类型，例如：CRM 客户
-        reqDTO.setSubType(logRecord.getSubType());// 操作名称，例如：转移客户
-        reqDTO.setBizId(Long.parseLong(logRecord.getBizNo())); // 业务编号，例如：客户编号
-        reqDTO.setAction(logRecord.getAction());// 操作内容，例如：修改编号为 1 的用户信息，将性别从男改成女，将姓名从芋道改成源码。
-        reqDTO.setExtra(logRecord.getExtra()); // 拓展字段，有些复杂的业务，需要记录一些字段 ( JSON 格式 )，例如说，记录订单编号，{ orderId: "1"}
+        reqDTO.setType(logRecord.getType()) // 大模块类型，例如：CRM 客户
+                .setSubType(logRecord.getSubType()) // 操作名称，例如：转移客户
+                .setBizId(Long.parseLong(logRecord.getBizNo())) // 业务编号，例如：客户编号
+                .setAction(logRecord.getAction()) // 操作内容，例如：修改编号为 1 的用户信息，将性别从男改成女，将姓名从芋道改成源码。
+                .setExtra(logRecord.getExtra()); // 拓展字段，有些复杂的业务，需要记录一些字段 ( JSON 格式 )，例如说，记录订单编号，{ orderId: "1"}
     }
 
     private static void fillRequestFields(OperateLogCreateReqDTO reqDTO) {
@@ -72,10 +72,9 @@ public class LogRecordServiceImpl implements ILogRecordService {
             return;
         }
         // 补全请求信息
-        reqDTO.setRequestMethod(request.getMethod());
-        reqDTO.setRequestUrl(request.getRequestURI());
-        reqDTO.setUserIp(ServletUtils.getClientIP(request));
-        reqDTO.setUserAgent(ServletUtils.getUserAgent(request));
+        reqDTO.setRequestMethod(request.getMethod()).setRequestUrl(request.getRequestURI())
+                .setUserIp(ServletUtils.getClientIP(request))
+                .setUserAgent(ServletUtils.getUserAgent(request));
     }
 
     @Override

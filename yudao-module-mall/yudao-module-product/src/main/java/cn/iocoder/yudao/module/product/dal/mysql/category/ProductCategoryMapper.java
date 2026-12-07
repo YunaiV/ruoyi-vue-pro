@@ -34,7 +34,7 @@ public interface ProductCategoryMapper extends BaseMapperX<ProductCategoryDO> {
         return selectList(ProductCategoryDO::getStatus, status);
     }
 
-    default List<ProductCategoryDO> selectListByIdAndStatus(Collection<Long> ids, Integer status) {
+    default List<ProductCategoryDO> selectListByIdsAndStatus(Collection<Long> ids, Integer status) {
         return selectList(new LambdaQueryWrapperX<ProductCategoryDO>()
                 .in(ProductCategoryDO::getId, ids)
                 .eq(ProductCategoryDO::getStatus, status));

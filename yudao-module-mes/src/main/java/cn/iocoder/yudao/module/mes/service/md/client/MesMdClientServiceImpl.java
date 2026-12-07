@@ -72,6 +72,9 @@ public class MesMdClientServiceImpl implements MesMdClientService {
         clientMapper.updateById(updateObj);
     }
 
+    /**
+     * 校验客户的保存数据：编码、名称、简称唯一
+     */
     private void validateClientSaveData(MesMdClientSaveReqVO reqVO) {
         // 校验编码唯一
         validateClientCodeUnique(reqVO.getId(), reqVO.getCode());
@@ -102,11 +105,14 @@ public class MesMdClientServiceImpl implements MesMdClientService {
         if (client == null) {
             throw exception(MD_CLIENT_NOT_EXISTS);
         }
-        if (ObjUtil.notEqual(CommonStatusEnum.ENABLE.getStatus(), client.getStatus())) {
+        if (!CommonStatusEnum.isEnable(client.getStatus())) {
             throw exception(MD_CLIENT_IS_DISABLE);
         }
     }
 
+    /**
+     * 校验客户编码唯一
+     */
     private void validateClientCodeUnique(Long id, String code) {
         MesMdClientDO client = clientMapper.selectByCode(code);
         if (client == null) {
@@ -117,6 +123,9 @@ public class MesMdClientServiceImpl implements MesMdClientService {
         }
     }
 
+    /**
+     * 校验客户名称唯一
+     */
     private void validateClientNameUnique(Long id, String name) {
         MesMdClientDO client = clientMapper.selectByName(name);
         if (client == null) {
@@ -127,6 +136,9 @@ public class MesMdClientServiceImpl implements MesMdClientService {
         }
     }
 
+    /**
+     * 校验客户简称唯一；简称为空时不校验
+     */
     private void validateClientNicknameUnique(Long id, String nickname) {
         if (StrUtil.isEmpty(nickname)) {
             return;

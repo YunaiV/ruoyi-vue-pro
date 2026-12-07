@@ -56,6 +56,9 @@ public class MesMdItemTypeServiceImpl implements MesMdItemTypeService {
         itemTypeMapper.updateById(updateObj);
     }
 
+    /**
+     * 校验物料分类的保存数据：父分类有效，名称、编码在同一父分类下唯一
+     */
     private void validateItemTypeSaveData(MesMdItemTypeSaveReqVO reqVO) {
         // 校验父分类编号的有效性
         validateParentItemType(reqVO.getId(), reqVO.getParentId());
@@ -82,12 +85,18 @@ public class MesMdItemTypeServiceImpl implements MesMdItemTypeService {
         itemTypeMapper.deleteById(id);
     }
 
+    /**
+     * 校验物料产品分类存在
+     */
     private void validateItemTypeExists(Long id) {
         if (itemTypeMapper.selectById(id) == null) {
             throw exception(MD_ITEM_TYPE_NOT_EXISTS);
         }
     }
 
+    /**
+     * 校验父分类有效：不能是自己，父分类必须存在，且不能是自己的子孙分类（防止成环）
+     */
     private void validateParentItemType(Long id, Long parentId) {
         if (parentId == null || MesMdItemTypeDO.PARENT_ID_ROOT.equals(parentId)) {
             return;
@@ -122,6 +131,9 @@ public class MesMdItemTypeServiceImpl implements MesMdItemTypeService {
         }
     }
 
+    /**
+     * 校验分类名称在同一父分类下唯一
+     */
     private void validateItemTypeNameUnique(Long id, Long parentId, String name) {
         MesMdItemTypeDO itemType = itemTypeMapper.selectByParentIdAndName(parentId, name);
         if (itemType == null) {
@@ -132,6 +144,9 @@ public class MesMdItemTypeServiceImpl implements MesMdItemTypeService {
         }
     }
 
+    /**
+     * 校验分类编码在同一父分类下唯一
+     */
     private void validateItemTypeCodeUnique(Long id, Long parentId, String code) {
         MesMdItemTypeDO itemType = itemTypeMapper.selectByParentIdAndCode(parentId, code);
         if (itemType == null) {
@@ -161,7 +176,7 @@ public class MesMdItemTypeServiceImpl implements MesMdItemTypeService {
     }
 
     @Override
-    public List<MesMdItemTypeDO> getItemTypeChildrenList(Long parentId) {
+    public List<MesMdItemTypeDO> getChildItemTypeList(Long parentId) {
         List<MesMdItemTypeDO> allList = itemTypeMapper.selectList(); // 分类总量小，全量查
         // 递归收集所有子分类
         List<MesMdItemTypeDO> result = new ArrayList<>();

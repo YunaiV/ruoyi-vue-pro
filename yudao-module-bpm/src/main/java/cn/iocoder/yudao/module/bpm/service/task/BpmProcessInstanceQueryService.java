@@ -33,7 +33,7 @@ public interface BpmProcessInstanceQueryService {
      * @param ids 流程实例的编号集合
      * @return 流程实例列表
      */
-    List<ProcessInstance> getProcessInstances(Set<String> ids);
+    List<ProcessInstance> getProcessInstanceList(Set<String> ids);
 
     /**
      * 获得流程实例 Map
@@ -42,7 +42,7 @@ public interface BpmProcessInstanceQueryService {
      * @return 流程实例列表 Map
      */
     default Map<String, ProcessInstance> getProcessInstanceMap(Set<String> ids) {
-        return convertMap(getProcessInstances(ids), ProcessInstance::getProcessInstanceId);
+        return convertMap(getProcessInstanceList(ids), ProcessInstance::getProcessInstanceId);
     }
 
     /**
@@ -59,7 +59,7 @@ public interface BpmProcessInstanceQueryService {
      * @param ids 流程实例的编号集合
      * @return 历史的流程实例列表
      */
-    List<HistoricProcessInstance> getHistoricProcessInstances(Set<String> ids);
+    List<HistoricProcessInstance> getHistoricProcessInstanceList(Set<String> ids);
 
     /**
      * 获得历史的流程实例 Map
@@ -68,7 +68,7 @@ public interface BpmProcessInstanceQueryService {
      * @return 历史的流程实例列表 Map
      */
     default Map<String, HistoricProcessInstance> getHistoricProcessInstanceMap(Set<String> ids) {
-        return convertMap(getHistoricProcessInstances(ids), HistoricProcessInstance::getId);
+        return convertMap(getHistoricProcessInstanceList(ids), HistoricProcessInstance::getId);
     }
 
     /**
@@ -99,7 +99,7 @@ public interface BpmProcessInstanceQueryService {
      * @param reqVO 请求信息
      * @return 下一个执行节点信息
      */
-    List<BpmApprovalDetailRespVO.ActivityNode> getNextApprovalNodes(Long loginUserId, @Valid BpmApprovalDetailReqVO reqVO);
+    List<BpmApprovalDetailRespVO.ActivityNode> getNextApprovalNodeList(Long loginUserId, @Valid BpmApprovalDetailReqVO reqVO);
 
     /**
      * 获取流程实例的 BPMN 模型视图

@@ -5,13 +5,9 @@ import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.report.enums.ajreport.report.AjReportTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 
 @Schema(description = "管理后台 - AJ 报表分页 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class AjReportPageReqVO extends PageParam {
 
     @Schema(description = "报表名称，模糊匹配", example = "销售大屏")

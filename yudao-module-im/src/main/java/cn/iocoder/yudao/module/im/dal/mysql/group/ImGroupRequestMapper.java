@@ -76,7 +76,7 @@ public interface ImGroupRequestMapper extends BaseMapperX<ImGroupRequestDO> {
      * update_time 显式 set，因为 update(null, wrapper) 不会触发 MetaObjectHandler.updateFill；
      * 列表查询按 update_time 倒序，复用记录必须刷这一列才会排到最前
      */
-    default int updateApplyByIdReset(Long id, String applyContent, Integer addSource, LocalDateTime updateTime) {
+    default int updateApplyResetById(Long id, String applyContent, Integer addSource, LocalDateTime updateTime) {
         return update(null, new LambdaUpdateWrapper<ImGroupRequestDO>()
                 .eq(ImGroupRequestDO::getId, id)
                 .set(ImGroupRequestDO::getApplyContent, applyContent)
@@ -89,7 +89,10 @@ public interface ImGroupRequestMapper extends BaseMapperX<ImGroupRequestDO> {
                 .set(ImGroupRequestDO::getUpdateTime, updateTime));
     }
 
-    default int updateInviteByIdReset(Long id, Long inviterUserId, Integer addSource, LocalDateTime updateTime) {
+    /**
+     * 复用邀请加群的旧记录：覆盖邀请人 / 来源，重置为未处理 + 清空旧处理痕迹 + 刷 update_time
+     */
+    default int updateInviteResetById(Long id, Long inviterUserId, Integer addSource, LocalDateTime updateTime) {
         return update(null, new LambdaUpdateWrapper<ImGroupRequestDO>()
                 .eq(ImGroupRequestDO::getId, id)
                 .set(ImGroupRequestDO::getInviterUserId, inviterUserId)

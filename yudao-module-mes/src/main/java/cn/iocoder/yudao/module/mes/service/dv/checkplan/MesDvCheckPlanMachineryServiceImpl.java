@@ -32,7 +32,7 @@ public class MesDvCheckPlanMachineryServiceImpl implements MesDvCheckPlanMachine
     private MesDvCheckPlanMachineryMapper checkPlanMachineryMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesDvCheckPlanService checkPlanService;
     @Resource
     private MesDvMachineryService machineryService;
@@ -92,7 +92,7 @@ public class MesDvCheckPlanMachineryServiceImpl implements MesDvCheckPlanMachine
     }
 
     @Override
-    public void deleteByPlanId(Long planId) {
+    public void deleteCheckPlanMachineryByPlanId(Long planId) {
         checkPlanMachineryMapper.deleteByPlanId(planId);
     }
 

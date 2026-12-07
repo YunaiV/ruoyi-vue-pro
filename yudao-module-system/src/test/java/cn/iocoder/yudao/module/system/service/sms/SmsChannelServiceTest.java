@@ -10,6 +10,7 @@ import cn.iocoder.yudao.module.system.dal.dataobject.sms.SmsChannelDO;
 import cn.iocoder.yudao.module.system.dal.mysql.sms.SmsChannelMapper;
 import cn.iocoder.yudao.module.system.framework.sms.core.client.SmsClient;
 import cn.iocoder.yudao.module.system.framework.sms.core.client.SmsClientFactory;
+import cn.iocoder.yudao.module.system.framework.sms.core.enums.SmsChannelEnum;
 import cn.iocoder.yudao.module.system.framework.sms.core.property.SmsChannelProperties;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.mock.mockito.MockBean;
@@ -17,7 +18,9 @@ import org.springframework.context.annotation.Import;
 
 import javax.annotation.Resource;
 import java.util.List;
+import java.util.Map;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils.buildBetweenTime;
 import static cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils.buildTime;
 import static cn.iocoder.yudao.framework.common.util.object.ObjectUtils.cloneIgnoreId;
@@ -48,8 +51,10 @@ public class SmsChannelServiceTest extends BaseDbUnitTest {
     @Test
     public void testCreateSmsChannel_success() {
         // 准备参数
-        SmsChannelSaveReqVO reqVO = randomPojo(SmsChannelSaveReqVO.class, o -> o.setStatus(randomCommonStatus()))
-                .setId(null); // 防止 id 被赋值
+        SmsChannelSaveReqVO reqVO = randomPojo(SmsChannelSaveReqVO.class, o -> {
+            o.setStatus(randomCommonStatus());
+            o.setCode(SmsChannelEnum.ALIYUN.getCode());
+        }).setId(null); // 防止 id 被赋值
 
         // 调用
         Long smsChannelId = smsChannelService.createSmsChannel(reqVO);
@@ -62,20 +67,21 @@ public class SmsChannelServiceTest extends BaseDbUnitTest {
 
     @Test
     public void testUpdateSmsChannel_success() {
-        // mock 数据
-        SmsChannelDO dbSmsChannel = randomPojo(SmsChannelDO.class);
-        smsChannelMapper.insert(dbSmsChannel);// @Sql: 先插入出一条存在的数据
         // 准备参数
+        Long id = randomLongId();
         SmsChannelSaveReqVO reqVO = randomPojo(SmsChannelSaveReqVO.class, o -> {
-            o.setId(dbSmsChannel.getId()); // 设置更新的 ID
+            o.setId(id); // 设置更新的 ID
             o.setStatus(randomCommonStatus());
+            o.setCode(SmsChannelEnum.ALIYUN.getCode());
             o.setCallbackUrl(randomString());
         });
+        // mock 数据：先插入出一条存在的数据
+        smsChannelMapper.insert(randomPojo(SmsChannelDO.class, o -> o.setId(id)));
 
         // 调用
         smsChannelService.updateSmsChannel(reqVO);
-        // 校验是否更新正确
-        SmsChannelDO smsChannel = smsChannelMapper.selectById(reqVO.getId()); // 获取最新的
+        // 断言：校验是否更新正确
+        SmsChannelDO smsChannel = smsChannelMapper.selectById(id); // 获取最新的
         assertPojoEquals(reqVO, smsChannel);
     }
 
@@ -144,14 +150,14 @@ public class SmsChannelServiceTest extends BaseDbUnitTest {
         smsChannelMapper.insert(dbSmsChannel01);
         SmsChannelDO dbSmsChannel02 = randomPojo(SmsChannelDO.class);
         smsChannelMapper.insert(dbSmsChannel02);
-        // 准备参数
 
         // 调用
         List<SmsChannelDO> list = smsChannelService.getSmsChannelList();
-        // 断言
+        // 断言：列表查询没有排序，按编号匹配后比较
         assertEquals(2, list.size());
-        assertPojoEquals(dbSmsChannel01, list.get(0));
-        assertPojoEquals(dbSmsChannel02, list.get(1));
+        Map<Long, SmsChannelDO> smsChannelMap = convertMap(list, SmsChannelDO::getId);
+        assertPojoEquals(dbSmsChannel01, smsChannelMap.get(dbSmsChannel01.getId()));
+        assertPojoEquals(dbSmsChannel02, smsChannelMap.get(dbSmsChannel02.getId()));
     }
 
     @Test

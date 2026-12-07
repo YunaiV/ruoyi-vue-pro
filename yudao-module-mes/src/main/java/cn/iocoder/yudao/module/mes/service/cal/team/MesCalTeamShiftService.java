@@ -32,13 +32,13 @@ public interface MesCalTeamShiftService {
      *
      * @param planId 排班计划编号
      */
-    void deleteByPlanId(Long planId);
+    void deleteTeamShiftByPlanId(Long planId);
 
     /**
      * 根据班组编号删除所有排班记录
      *
      * @param teamId 班组编号
      */
-    void deleteByTeamId(Long teamId);
+    void deleteTeamShiftByTeamId(Long teamId);
 
 }

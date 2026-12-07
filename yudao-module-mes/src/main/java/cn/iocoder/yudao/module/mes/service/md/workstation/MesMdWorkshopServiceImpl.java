@@ -35,7 +35,7 @@ public class MesMdWorkshopServiceImpl implements MesMdWorkshopService {
     private MesMdWorkshopMapper workshopMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesMdWorkstationService workstationService;
     @Resource
     private MesWmBarcodeService barcodeService;
@@ -85,12 +85,18 @@ public class MesMdWorkshopServiceImpl implements MesMdWorkshopService {
         workshopMapper.deleteById(id);
     }
 
+    /**
+     * 校验车间存在
+     */
     private void validateWorkshopExists(Long id) {
         if (workshopMapper.selectById(id) == null) {
             throw exception(MD_WORKSHOP_NOT_EXISTS);
         }
     }
 
+    /**
+     * 校验车间编码唯一
+     */
     private void validateWorkshopCodeUnique(Long id, String code) {
         MesMdWorkshopDO workshop = workshopMapper.selectByCode(code);
         if (workshop == null) {
@@ -101,6 +107,9 @@ public class MesMdWorkshopServiceImpl implements MesMdWorkshopService {
         }
     }
 
+    /**
+     * 校验车间名称唯一
+     */
     private void validateWorkshopNameUnique(Long id, String name) {
         MesMdWorkshopDO workshop = workshopMapper.selectByName(name);
         if (workshop == null) {

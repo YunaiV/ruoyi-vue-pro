@@ -37,7 +37,7 @@ public class MesProCardServiceImpl implements MesProCardService {
     private MesProCardMapper cardMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesProCardProcessService cardProcessService;
     @Resource
     private MesProWorkOrderService workOrderService;
@@ -146,6 +146,9 @@ public class MesProCardServiceImpl implements MesProCardService {
         }
     }
 
+    /**
+     * 校验流转卡存在，并返回流转卡
+     */
     private MesProCardDO validateCardExistsInternal(Long id) {
         MesProCardDO card = cardMapper.selectById(id);
         if (card == null) {
@@ -154,6 +157,9 @@ public class MesProCardServiceImpl implements MesProCardService {
         return card;
     }
 
+    /**
+     * 校验流转卡存在，且处于指定状态
+     */
     private MesProCardDO validateCardExistsAndStatus(Long id, MesProWorkOrderStatusEnum status) {
         MesProCardDO card = validateCardExistsInternal(id);
         if (ObjUtil.notEqual(status.getStatus(), card.getStatus())) {
@@ -162,6 +168,9 @@ public class MesProCardServiceImpl implements MesProCardService {
         return card;
     }
 
+    /**
+     * 校验流转卡编码唯一；编码为空时不校验
+     */
     private void validateCardCodeUnique(Long id, String code) {
         if (code == null) {
             return;
@@ -175,6 +184,9 @@ public class MesProCardServiceImpl implements MesProCardService {
         }
     }
 
+    /**
+     * 校验流转卡的保存数据：编码唯一、工单已确认、物料存在且就是工单的产品
+     */
     private void validateCardSaveData(MesProCardSaveReqVO reqVO) {
         // 校验编码唯一
         validateCardCodeUnique(reqVO.getId(), reqVO.getCode());

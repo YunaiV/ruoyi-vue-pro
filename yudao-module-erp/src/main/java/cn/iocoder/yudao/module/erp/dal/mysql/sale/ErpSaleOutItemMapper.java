@@ -35,9 +35,9 @@ public interface ErpSaleOutItemMapper extends BaseMapperX<ErpSaleOutItemDO> {
     }
 
     /**
-     * 基于销售订单编号，查询每个销售订单项的出库数量之和
+     * 基于销售出库编号数组，查询每个销售订单项的出库数量之和
      *
-     * @param outIds 出库订单项编号数组
+     * @param outIds 销售出库编号数组
      * @return key：销售订单项编号；value：出库数量之和
      */
     default Map<Long, BigDecimal> selectOrderItemCountSumMapByOutIds(Collection<Long> outIds) {

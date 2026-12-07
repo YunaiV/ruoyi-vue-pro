@@ -37,9 +37,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.validation.annotation.Validated;
 
 import javax.annotation.Resource;
-import javax.validation.Valid;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -58,7 +58,7 @@ import static cn.iocoder.yudao.module.pay.framework.job.config.PayJobConfigurati
  * @author 芋道源码
  */
 @Service
-@Valid
+@Validated
 @Slf4j
 public class PayNotifyServiceImpl implements PayNotifyService {
 
@@ -72,6 +72,14 @@ public class PayNotifyServiceImpl implements PayNotifyService {
     public static final long NOTIFY_TIMEOUT_MILLIS = 120 * DateUtils.SECOND_MILLIS;
 
     @Resource
+    private PayNotifyTaskMapper notifyTaskMapper;
+    @Resource
+    private PayNotifyLogMapper notifyLogMapper;
+
+    @Resource
+    private PayNotifyLockRedisDAO notifyLockCoreRedisDAO;
+
+    @Resource
     @Lazy // 循环依赖，避免报错
     private PayOrderService orderService;
     @Resource
@@ -81,16 +89,8 @@ public class PayNotifyServiceImpl implements PayNotifyService {
     @Lazy // 循环依赖，避免报错
     private PayTransferService transferService;
 
-    @Resource
-    private PayNotifyTaskMapper notifyTaskMapper;
-    @Resource
-    private PayNotifyLogMapper notifyLogMapper;
-
     @Resource(name = NOTIFY_THREAD_POOL_TASK_EXECUTOR)
     private ThreadPoolTaskExecutor threadPoolTaskExecutor;
-
-    @Resource
-    private PayNotifyLockRedisDAO notifyLockCoreRedisDAO;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -192,7 +192,7 @@ public class PayNotifyServiceImpl implements PayNotifyService {
             // 因此，此处我们通过第 notifyTimes 通知次数是否匹配来判断
             PayNotifyTaskDO dbTask = notifyTaskMapper.selectById(task.getId());
             if (ObjectUtil.notEqual(task.getNotifyTimes(), dbTask.getNotifyTimes())) {
-                log.warn("[executeNotifySync][task({}) 任务被忽略，原因是它的通知不是第 ({}) 次，可能是因为并发执行了]",
+                log.warn("[executeNotify][task({}) 任务被忽略，原因是它的通知不是第 ({}) 次，可能是因为并发执行了]",
                         JsonUtils.toJsonString(task), dbTask.getNotifyTimes());
                 return;
             }
@@ -202,6 +202,13 @@ public class PayNotifyServiceImpl implements PayNotifyService {
         });
     }
 
+    /**
+     * 执行单个支付通知：发起 HTTP 回调，更新通知任务的状态与下次通知时间，并记录通知日志
+     *
+     * 注意，如果是方法内调用该方法，需要通过 getSelf().executeNotify0(task) 调用，否则事务不生效
+     *
+     * @param task 通知任务
+     */
     @Transactional(rollbackFor = Exception.class)
     public void executeNotify0(PayNotifyTaskDO task) {
         // 发起回调

@@ -22,8 +22,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 import static cn.hutool.core.util.RandomUtil.randomEle;
@@ -295,7 +295,7 @@ public class SmsSendServiceImplTest extends BaseMockitoUnitTest {
                 .setErrorCode("UNDELIV").setErrorMsg("用户关机").setMobile("15601691301")
                 .setReceiveTime(LocalDateTime.of(2026, 1, 2, 3, 4, 6))
                 .setSerialNo("serial-failure").setLogId(2048L);
-        when(smsClient.parseSmsReceiveStatus(eq(text))).thenReturn(java.util.Arrays.asList(successResult, failureResult));
+        when(smsClient.parseSmsReceiveStatus(eq(text))).thenReturn(Arrays.asList(successResult, failureResult));
 
         // 调用
         smsSendService.receiveSmsStatus(channelCode, text);

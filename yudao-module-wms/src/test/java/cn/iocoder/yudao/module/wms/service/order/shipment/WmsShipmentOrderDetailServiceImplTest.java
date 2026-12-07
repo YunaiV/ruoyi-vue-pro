@@ -15,11 +15,22 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.wms.enums.ErrorCodeConstants.SHIPMENT_ORDER_DETAIL_NOT_EXISTS;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * {@link WmsShipmentOrderDetailServiceImpl} 的单元测试类
+ *
+ * @author 芋道源码
+ */
 @Import(WmsShipmentOrderDetailServiceImpl.class)
 public class WmsShipmentOrderDetailServiceImplTest extends BaseDbUnitTest {
 
@@ -34,7 +45,7 @@ public class WmsShipmentOrderDetailServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreateShipmentOrderDetailList_success() {
-        // mock 数据
+        // 准备参数
         Long orderId = 10L;
         WmsShipmentOrderSaveReqVO reqVO = createShipmentOrderReqVO(
                 createShipmentOrderDetailReqVO(null, 1001L, "1.00"),
@@ -42,30 +53,30 @@ public class WmsShipmentOrderDetailServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         shipmentOrderDetailService.createShipmentOrderDetailList(orderId, reqVO);
-
-        // 断言
-        List<WmsShipmentOrderDetailDO> details = shipmentOrderDetailMapper.selectListByOrderId(orderId);
-        assertEquals(2, details.size());
-        assertEquals(orderId, details.get(0).getOrderId());
-        assertEquals(orderId, details.get(1).getOrderId());
-        assertEquals(100L, details.get(0).getWarehouseId());
-        assertEquals(0, new BigDecimal("100.00").compareTo(details.get(0).getTotalPrice()));
-        assertEquals(0, new BigDecimal("200.00").compareTo(details.get(1).getTotalPrice()));
+        // 断言：查询不带排序，按 SKU 取明细
+        Map<Long, WmsShipmentOrderDetailDO> detailMap = convertMap(
+                shipmentOrderDetailMapper.selectListByOrderId(orderId), WmsShipmentOrderDetailDO::getSkuId);
+        assertEquals(2, detailMap.size());
+        assertEquals(orderId, detailMap.get(1001L).getOrderId());
+        assertEquals(orderId, detailMap.get(1002L).getOrderId());
+        assertEquals(100L, detailMap.get(1001L).getWarehouseId());
+        assertEquals(0, new BigDecimal("100.00").compareTo(detailMap.get(1001L).getTotalPrice()));
+        assertEquals(0, new BigDecimal("200.00").compareTo(detailMap.get(1002L).getTotalPrice()));
     }
 
     @Test
     public void testCreateShipmentOrderDetailList_ignoreId() {
-        // mock 数据
+        // 准备参数
         WmsShipmentOrderSaveReqVO reqVO = createShipmentOrderReqVO(
                 createShipmentOrderDetailReqVO(999L, 1001L, "1.00"));
 
         // 调用
         shipmentOrderDetailService.createShipmentOrderDetailList(10L, reqVO);
-
-        // 断言
+        // 断言：传入的编号不被采用，由数据库重新分配
         List<WmsShipmentOrderDetailDO> details = shipmentOrderDetailMapper.selectListByOrderId(10L);
         assertEquals(1, details.size());
         assertNotNull(details.get(0).getId());
+        assertNotEquals(999L, details.get(0).getId());
         assertEquals(1001L, details.get(0).getSkuId());
     }
 
@@ -77,13 +88,13 @@ public class WmsShipmentOrderDetailServiceImplTest extends BaseDbUnitTest {
         WmsShipmentOrderDetailDO detail02 = createShipmentOrderDetail(orderId, 1002L, "2.00");
         shipmentOrderDetailMapper.insert(detail01);
         shipmentOrderDetailMapper.insert(detail02);
+        // 准备参数
         WmsShipmentOrderSaveReqVO reqVO = createShipmentOrderReqVO(
                 createShipmentOrderDetailReqVO(detail01.getId(), 2001L, "11.00"),
                 createShipmentOrderDetailReqVO(null, 2002L, "22.00"));
 
         // 调用
         shipmentOrderDetailService.updateShipmentOrderDetailList(orderId, reqVO);
-
         // 断言：修改
         WmsShipmentOrderDetailDO dbUpdateDetail = shipmentOrderDetailMapper.selectById(detail01.getId());
         assertNotNull(dbUpdateDetail);
@@ -107,13 +118,31 @@ public class WmsShipmentOrderDetailServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testUpdateShipmentOrderDetailList_detailNotExists() {
-        // mock 数据
+        // 准备参数
         WmsShipmentOrderSaveReqVO reqVO = createShipmentOrderReqVO(
                 createShipmentOrderDetailReqVO(999L, 1001L, "1.00"));
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> shipmentOrderDetailService.updateShipmentOrderDetailList(10L, reqVO),
                 SHIPMENT_ORDER_DETAIL_NOT_EXISTS);
+    }
+
+    @Test
+    public void testUpdateShipmentOrderDetailList_detailOfOtherOrder() {
+        // mock 数据（另一张出库单的明细）
+        WmsShipmentOrderDetailDO otherDetail = createShipmentOrderDetail(20L, 1001L, "1.00");
+        shipmentOrderDetailMapper.insert(otherDetail);
+        // 准备参数：更新出库单 10 的明细，却带了出库单 20 的明细编号
+        WmsShipmentOrderSaveReqVO reqVO = createShipmentOrderReqVO(
+                createShipmentOrderDetailReqVO(otherDetail.getId(), 2001L, "11.00"));
+
+        // 调用，并断言异常
+        assertServiceException(() -> shipmentOrderDetailService.updateShipmentOrderDetailList(10L, reqVO),
+                SHIPMENT_ORDER_DETAIL_NOT_EXISTS);
+        // 断言：另一张出库单的明细没有被修改
+        WmsShipmentOrderDetailDO dbOtherDetail = shipmentOrderDetailMapper.selectById(otherDetail.getId());
+        assertEquals(20L, dbOtherDetail.getOrderId());
+        assertEquals(1001L, dbOtherDetail.getSkuId());
     }
 
     private static WmsShipmentOrderSaveReqVO createShipmentOrderReqVO(WmsShipmentOrderDetailSaveReqVO... details) {

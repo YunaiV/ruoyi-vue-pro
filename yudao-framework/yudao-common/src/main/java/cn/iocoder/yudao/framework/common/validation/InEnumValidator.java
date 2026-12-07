@@ -8,6 +8,11 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
+/**
+ * {@link InEnum} 单值校验器，适用于非集合字段，按 equals 判断是否在枚举的 {@link ArrayValuable#array()} 候选值中
+ *
+ * 值为 null 时放行，必填由 @NotNull 判断。校验失败时，提示语中的 {value} 替换为合法候选值
+ */
 public class InEnumValidator implements ConstraintValidator<InEnum, Object> {
 
     private List<?> values;
@@ -35,7 +40,7 @@ public class InEnumValidator implements ConstraintValidator<InEnum, Object> {
         // 校验不通过，自定义提示语句
         context.disableDefaultConstraintViolation(); // 禁用默认的 message 的值
         context.buildConstraintViolationWithTemplate(context.getDefaultConstraintMessageTemplate()
-                .replaceAll("\\{value}", values.toString())).addConstraintViolation(); // 重新添加错误提示语句
+                .replace("{value}", values.toString())).addConstraintViolation(); // 重新添加错误提示语句
         return false;
     }
 

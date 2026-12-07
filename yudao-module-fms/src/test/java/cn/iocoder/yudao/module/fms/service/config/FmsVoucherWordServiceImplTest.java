@@ -20,6 +20,11 @@ import static cn.iocoder.yudao.module.fms.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.when;
 
+/**
+ * {@link FmsVoucherWordServiceImpl} 的单元测试类
+ *
+ * @author 芋道源码
+ */
 @Import(FmsVoucherWordServiceImpl.class)
 public class FmsVoucherWordServiceImplTest extends BaseDbUnitTest {
 
@@ -43,7 +48,6 @@ public class FmsVoucherWordServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long voucherWordId = voucherWordService.createVoucherWord(reqVO, 10L);
-
         // 断言
         FmsVoucherWordDO voucherWord = voucherWordMapper.selectById(voucherWordId);
         assertEquals("转", voucherWord.getName());
@@ -59,7 +63,6 @@ public class FmsVoucherWordServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long voucherWordId = voucherWordService.createVoucherWord(reqVO, 10L);
-
         // 断言
         assertTrue(voucherWordMapper.selectById(voucherWordId).getDefaultStatus());
     }
@@ -71,7 +74,7 @@ public class FmsVoucherWordServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         FmsVoucherWordSaveReqVO reqVO = buildSaveReqVO(null, 1L, "记", "记账凭证", false);
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> voucherWordService.createVoucherWord(reqVO, 10L),
                 VOUCHER_WORD_NAME_DUPLICATE);
     }
@@ -89,7 +92,6 @@ public class FmsVoucherWordServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         voucherWordService.updateVoucherWord(reqVO, 10L);
-
         // 断言
         assertFalse(voucherWordMapper.selectById(first.getId()).getDefaultStatus());
         assertTrue(voucherWordMapper.selectById(second.getId()).getDefaultStatus());
@@ -104,7 +106,7 @@ public class FmsVoucherWordServiceImplTest extends BaseDbUnitTest {
         FmsVoucherWordSaveReqVO reqVO = buildSaveReqVO(
                 voucherWord.getId(), 1L, "记", "记账凭证", false);
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> voucherWordService.updateVoucherWord(reqVO, 10L),
                 VOUCHER_WORD_DEFAULT_REQUIRED);
     }
@@ -119,7 +121,7 @@ public class FmsVoucherWordServiceImplTest extends BaseDbUnitTest {
         FmsVoucherWordSaveReqVO reqVO = buildSaveReqVO(
                 voucherWord.getId(), 1L, "记", "通用记账凭证", true);
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> voucherWordService.updateVoucherWord(reqVO, 10L),
                 VOUCHER_WORD_IN_USE_NOT_EDITABLE);
     }
@@ -138,7 +140,6 @@ public class FmsVoucherWordServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         voucherWordService.updateVoucherWord(reqVO, 10L);
-
         // 断言
         assertTrue(voucherWordMapper.selectById(first.getId()).getDefaultStatus());
         assertFalse(voucherWordMapper.selectById(second.getId()).getDefaultStatus());
@@ -150,7 +151,7 @@ public class FmsVoucherWordServiceImplTest extends BaseDbUnitTest {
         FmsVoucherWordDO voucherWord = buildVoucherWord(1L, "记", true, 1);
         voucherWordMapper.insert(voucherWord);
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> voucherWordService.deleteVoucherWord(1L, voucherWord.getId(), 10L),
                 VOUCHER_WORD_DEFAULT_NOT_DELETABLE);
     }
@@ -162,7 +163,7 @@ public class FmsVoucherWordServiceImplTest extends BaseDbUnitTest {
         voucherWordMapper.insert(voucherWord);
         when(voucherService.getVoucherCountByVoucherWordId(1L, voucherWord.getId())).thenReturn(1L);
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> voucherWordService.deleteVoucherWord(1L, voucherWord.getId(), 10L),
                 VOUCHER_WORD_IN_USE_NOT_DELETABLE, 1L);
     }
@@ -175,7 +176,7 @@ public class FmsVoucherWordServiceImplTest extends BaseDbUnitTest {
         // mock 方法
         when(closingSchemeService.getClosingSchemeCountByVoucherWordId(1L, voucherWord.getId())).thenReturn(1L);
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> voucherWordService.deleteVoucherWord(1L, voucherWord.getId(), 10L),
                 VOUCHER_WORD_IN_USE_BY_CLOSING_SCHEME_NOT_DELETABLE, 1L);
     }
@@ -187,7 +188,6 @@ public class FmsVoucherWordServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         voucherWordService.initializeDefaultVoucherWords(accountSetId);
-
         // 断言
         List<FmsVoucherWordDO> voucherWords = voucherWordMapper.selectListByAccountSetId(accountSetId);
         assertEquals(4, voucherWords.size());

@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.product.service.property;
 
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.product.controller.admin.property.vo.value.ProductPropertyValuePageReqVO;
@@ -56,7 +57,7 @@ public class ProductPropertyValueServiceImpl implements ProductPropertyValueServ
         // 校验名字唯一
         ProductPropertyValueDO value = productPropertyValueMapper.selectByName
                 (updateReqVO.getPropertyId(), updateReqVO.getName());
-        if (value != null && !value.getId().equals(updateReqVO.getId())) {
+        if (value != null && ObjUtil.notEqual(value.getId(), updateReqVO.getId())) {
             throw exception(PROPERTY_VALUE_EXISTS);
         }
 
@@ -85,8 +86,8 @@ public class ProductPropertyValueServiceImpl implements ProductPropertyValueServ
     }
 
     @Override
-    public List<ProductPropertyValueDO> getPropertyValueListByPropertyId(Collection<Long> propertyIds) {
-        return productPropertyValueMapper.selectListByPropertyId(propertyIds);
+    public List<ProductPropertyValueDO> getPropertyValueListByPropertyIds(Collection<Long> propertyIds) {
+        return productPropertyValueMapper.selectListByPropertyIds(propertyIds);
     }
 
     @Override
@@ -100,8 +101,8 @@ public class ProductPropertyValueServiceImpl implements ProductPropertyValueServ
     }
 
     @Override
-    public void deletePropertyValueByPropertyId(Long propertyId) {
-        productPropertyValueMapper.deleteByPropertyId(propertyId);
+    public void deletePropertyValueListByPropertyId(Long propertyId) {
+        productPropertyValueMapper.deleteListByPropertyId(propertyId);
     }
 
 }

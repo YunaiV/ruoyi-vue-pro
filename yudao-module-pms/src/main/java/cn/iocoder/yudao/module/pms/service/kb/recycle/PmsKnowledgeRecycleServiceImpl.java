@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.pms.service.kb.recycle;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.pms.controller.admin.kb.recycle.vo.PmsKnowledgeRecycleDetailRespVO;
 import cn.iocoder.yudao.module.pms.controller.admin.kb.recycle.vo.PmsKnowledgeRecycleRespVO;
@@ -51,6 +51,7 @@ import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionU
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.common.util.object.ObjectUtils.equalsAny;
+import static cn.iocoder.yudao.framework.common.util.object.ObjectUtils.notEqualsAny;
 import static cn.iocoder.yudao.module.pms.enums.ErrorCodeConstants.KNOWLEDGE_LIBRARY_ADMIN_REQUIRED;
 import static cn.iocoder.yudao.module.pms.enums.ErrorCodeConstants.KNOWLEDGE_LIBRARY_NOT_EXISTS;
 import static cn.iocoder.yudao.module.pms.enums.ErrorCodeConstants.KNOWLEDGE_RECYCLE_RECORD_NOT_EXISTS;
@@ -107,7 +108,7 @@ public class PmsKnowledgeRecycleServiceImpl implements PmsKnowledgeRecycleServic
         List<PmsKnowledgeDocumentDO> documents = documentService.getDocumentListByLibraryId(library.getId());
 
         // 2.1 将知识库主记录移入回收站
-        libraryService.updateLibraryToRecycled(library.getId(), userId, deleteTime);
+        libraryService.updateLibraryRecycled(library.getId(), userId, deleteTime);
         // 2.2 将文件夹及文档移入回收站
         if (CollUtil.isNotEmpty(folders)) {
             folderService.updateFolderList(convertList(folders, folder -> new PmsKnowledgeFolderDO()
@@ -197,10 +198,10 @@ public class PmsKnowledgeRecycleServiceImpl implements PmsKnowledgeRecycleServic
 
         // 2. 查询仍处于回收状态的内容，按根对象关系筛出本次级联删除的子树
         List<PmsKnowledgeFolderDO> folders = folderService.getFolderListByLibraryId(record.getLibraryId());
-        folders.removeIf(folder -> ObjectUtil.notEqual(folder.getStatus(),
+        folders.removeIf(folder -> ObjUtil.notEqual(folder.getStatus(),
                 PmsKnowledgeDocumentStatusEnum.RECYCLED.getStatus()));
         List<PmsKnowledgeDocumentDO> documents = documentService.getDocumentListByLibraryId(record.getLibraryId());
-        documents.removeIf(document -> ObjectUtil.notEqual(document.getStatus(),
+        documents.removeIf(document -> ObjUtil.notEqual(document.getStatus(),
                 PmsKnowledgeDocumentStatusEnum.RECYCLED.getStatus()));
         Set<Long> folderIds = collectFolderDescendantIds(record, folders);
         Set<Long> documentIds = collectDocumentDescendantIds(record, documents, folderIds);
@@ -213,7 +214,7 @@ public class PmsKnowledgeRecycleServiceImpl implements PmsKnowledgeRecycleServic
                         .setName(folder.getTitle()).setParentId(folder.getParentId())
                         .setDeleteTime(folder.getDeleteTime()),
                 folder -> folderIds.contains(folder.getId())
-                        && ObjectUtil.notEqual(folder.getId(), record.getEntityId()));
+                        && ObjUtil.notEqual(folder.getId(), record.getEntityId()));
         // 3.2 组装级联文档节点，并排除回收站根对象
         children.addAll(convertList(documents,
                 document -> new PmsKnowledgeRecycleDetailRespVO.Item()
@@ -221,7 +222,7 @@ public class PmsKnowledgeRecycleServiceImpl implements PmsKnowledgeRecycleServic
                         .setName(document.getTitle()).setParentId(document.getParentId())
                         .setFolderId(document.getFolderId()).setDeleteTime(document.getDeleteTime()),
                 document -> documentIds.contains(document.getId())
-                        && ObjectUtil.notEqual(document.getId(), record.getEntityId())));
+                        && ObjUtil.notEqual(document.getId(), record.getEntityId())));
         return new PmsKnowledgeRecycleDetailRespVO()
                 .setRoot(BeanUtils.toBean(record, PmsKnowledgeRecycleRespVO.class))
                 .setChildren(children);
@@ -235,7 +236,7 @@ public class PmsKnowledgeRecycleServiceImpl implements PmsKnowledgeRecycleServic
         // 2. 回收站保留原文档数据，正文或文件地址仅用于只读预览
         Long targetEntityId = entityId != null ? entityId : record.getEntityId();
         Integer targetType = record.getType();
-        if (entityId != null && ObjectUtil.notEqual(entityId, record.getEntityId())) {
+        if (entityId != null && ObjUtil.notEqual(entityId, record.getEntityId())) {
             PmsKnowledgeRecycleDetailRespVO detail = getContentRecycleDetail(recordId, userId);
             PmsKnowledgeRecycleDetailRespVO.Item item = CollUtil.findOne(detail.getChildren(), child -> child.getId().equals(entityId));
             if (item == null) {
@@ -262,7 +263,7 @@ public class PmsKnowledgeRecycleServiceImpl implements PmsKnowledgeRecycleServic
      */
     private Set<Long> collectFolderDescendantIds(PmsKnowledgeRecycleRecordDO record,
                                                  List<PmsKnowledgeFolderDO> folders) {
-        if (ObjectUtil.notEqual(PmsKnowledgeObjectTypeEnum.FOLDER.getType(), record.getType())) {
+        if (ObjUtil.notEqual(PmsKnowledgeObjectTypeEnum.FOLDER.getType(), record.getType())) {
             return Collections.emptySet();
         }
         return getFolderDescendantIds(folders, Collections.singleton(record.getEntityId()));
@@ -285,7 +286,7 @@ public class PmsKnowledgeRecycleServiceImpl implements PmsKnowledgeRecycleServic
         }
 
         // 2. 非文件夹回收记录：没有可关联的级联文档
-        if (ObjectUtil.notEqual(PmsKnowledgeObjectTypeEnum.FOLDER.getType(), record.getType())) {
+        if (ObjUtil.notEqual(PmsKnowledgeObjectTypeEnum.FOLDER.getType(), record.getType())) {
             return Collections.emptySet();
         }
         // 3. 文件夹回收记录：按级联文件夹编号筛选文档
@@ -305,7 +306,7 @@ public class PmsKnowledgeRecycleServiceImpl implements PmsKnowledgeRecycleServic
     @Transactional(rollbackFor = Exception.class)
     public void restoreContentRecycle(Long recordId, Long userId) {
         // 1.1 校验回收站记录存在
-        PmsKnowledgeRecycleRecordDO record = validateRecycleRecord(recordId);
+        PmsKnowledgeRecycleRecordDO record = validateRecycleRecordExists(recordId);
         validateRecycleType(record.getType());
 
         // 2. 按记录类型校验权限并恢复：知识库要求管理员权限，文件夹和文档要求内容删除权限
@@ -328,28 +329,28 @@ public class PmsKnowledgeRecycleServiceImpl implements PmsKnowledgeRecycleServic
     @Transactional(rollbackFor = Exception.class)
     public void deleteContentRecycle(Long recordId, Long userId) {
         // 1. 校验回收站记录存在
-        PmsKnowledgeRecycleRecordDO record = validateRecycleRecord(recordId);
+        PmsKnowledgeRecycleRecordDO record = validateRecycleRecordExists(recordId);
         validateRecycleType(record.getType());
 
         // 2.A 知识库类型：要求管理员权限，并彻底删除知识库及其全部关联数据
         if (PmsKnowledgeObjectTypeEnum.LIBRARY.getType().equals(record.getType())) {
             validateRecycledLibraryAdmin(record, userId);
-            permanentDeleteLibrary(record.getLibraryId());
+            deleteLibraryPermanently(record.getLibraryId());
             return;
         }
 
         // 2.B 内容类型：校验内容删除权限后，按文件夹和文档类型分别彻底删除
         validateRecycleContentDeletable(record, userId);
         if (PmsKnowledgeObjectTypeEnum.FOLDER.getType().equals(record.getType())) {
-            permanentDeleteFolder(record);
+            deleteFolderPermanently(record);
         } else if (isDocumentRecycleType(record.getType())) {
-            permanentDeleteDocument(record);
+            deleteDocumentPermanently(record);
         }
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public int deleteExpiredRecycleRecords(LocalDateTime deleteTime) {
+    public int deleteExpiredRecycleRecordList(LocalDateTime deleteTime) {
         // 1. 按删除时间从早到晚查询到期记录
         List<PmsKnowledgeRecycleRecordDO> records = recycleRecordMapper.selectListByDeleteTimeBefore(deleteTime);
         if (CollUtil.isEmpty(records)) {
@@ -363,11 +364,11 @@ public class PmsKnowledgeRecycleServiceImpl implements PmsKnowledgeRecycleServic
             }
             validateRecycleType(record.getType());
             if (PmsKnowledgeObjectTypeEnum.LIBRARY.getType().equals(record.getType())) {
-                permanentDeleteLibrary(record.getLibraryId());
+                deleteLibraryPermanently(record.getLibraryId());
             } else if (PmsKnowledgeObjectTypeEnum.FOLDER.getType().equals(record.getType())) {
-                permanentDeleteFolder(record);
+                deleteFolderPermanently(record);
             } else if (isDocumentRecycleType(record.getType())) {
-                permanentDeleteDocument(record);
+                deleteDocumentPermanently(record);
             }
         }
         return records.size();
@@ -381,7 +382,7 @@ public class PmsKnowledgeRecycleServiceImpl implements PmsKnowledgeRecycleServic
     private void restoreLibrary(PmsKnowledgeRecycleRecordDO record) {
         // 1.1 查询并校验仍处于回收站状态的知识库
         PmsKnowledgeLibraryDO library = libraryService.getLibrary(record.getLibraryId());
-        if (library == null || ObjectUtil.notEqual(PmsKnowledgeDocumentStatusEnum.RECYCLED.getStatus(),
+        if (library == null || ObjUtil.notEqual(PmsKnowledgeDocumentStatusEnum.RECYCLED.getStatus(),
                 library.getStatus())) {
             throw exception(KNOWLEDGE_LIBRARY_NOT_EXISTS);
         }
@@ -389,7 +390,7 @@ public class PmsKnowledgeRecycleServiceImpl implements PmsKnowledgeRecycleServic
         List<PmsKnowledgeRecycleRecordDO> records = recycleRecordMapper.selectListByLibraryId(library.getId());
 
         // 2.1 恢复知识库主记录
-        libraryService.restoreLibrary(library.getId());
+        libraryService.updateLibraryRestored(library.getId());
         // 2.2 恢复随知识库级联删除的内容，保留此前被单独删除的子树
         restoreLibraryContent(library.getId(), records, null);
     }
@@ -402,21 +403,21 @@ public class PmsKnowledgeRecycleServiceImpl implements PmsKnowledgeRecycleServic
     private void restoreFolder(PmsKnowledgeRecycleRecordDO record) {
         // 1. 校验根文件夹仍处于回收站状态
         PmsKnowledgeFolderDO root = folderService.getFolder(record.getEntityId());
-        if (root == null || ObjectUtil.notEqual(PmsKnowledgeDocumentStatusEnum.RECYCLED.getStatus(),
+        if (root == null || ObjUtil.notEqual(PmsKnowledgeDocumentStatusEnum.RECYCLED.getStatus(),
                 root.getStatus())) {
             throw exception(KNOWLEDGE_RECYCLE_RECORD_NOT_EXISTS);
         }
         // 1.2 查询知识库回收站记录和原父文件夹
         List<PmsKnowledgeRecycleRecordDO> records = recycleRecordMapper.selectListByLibraryId(record.getLibraryId());
         PmsKnowledgeFolderDO parent = root.getParentId() != null
-                && ObjectUtil.notEqual(PmsKnowledgeFolderDO.PARENT_ID_ROOT, root.getParentId())
+                && ObjUtil.notEqual(PmsKnowledgeFolderDO.PARENT_ID_ROOT, root.getParentId())
                 ? folderService.getFolder(root.getParentId()) : null;
 
         // 2.1 恢复当前文件夹树，同时跳过其中独立删除的子树
         restoreLibraryContent(record.getLibraryId(), records, root.getId());
         // 2.2 被删除的父文件夹尚未恢复时，将当前根文件夹恢复到知识库根目录
         if (root.getParentId() != null
-                && ObjectUtil.notEqual(PmsKnowledgeFolderDO.PARENT_ID_ROOT, root.getParentId())) {
+                && ObjUtil.notEqual(PmsKnowledgeFolderDO.PARENT_ID_ROOT, root.getParentId())) {
             if (parent == null || PmsKnowledgeDocumentStatusEnum.RECYCLED.getStatus().equals(parent.getStatus())) {
                 folderService.updateFolderList(Collections.singleton(new PmsKnowledgeFolderDO()
                         .setId(root.getId()).setParentId(PmsKnowledgeFolderDO.PARENT_ID_ROOT)));
@@ -432,7 +433,7 @@ public class PmsKnowledgeRecycleServiceImpl implements PmsKnowledgeRecycleServic
     private void restoreDocument(PmsKnowledgeRecycleRecordDO record) {
         // 1. 校验根文档仍处于回收站状态
         PmsKnowledgeDocumentDO root = documentService.getDocument(record.getEntityId());
-        if (root == null || ObjectUtil.notEqual(PmsKnowledgeDocumentStatusEnum.RECYCLED.getStatus(),
+        if (root == null || ObjUtil.notEqual(PmsKnowledgeDocumentStatusEnum.RECYCLED.getStatus(),
                 root.getStatus())) {
             throw exception(KNOWLEDGE_RECYCLE_RECORD_NOT_EXISTS);
         }
@@ -448,13 +449,13 @@ public class PmsKnowledgeRecycleServiceImpl implements PmsKnowledgeRecycleServic
         // 2.1 恢复文档树，同时保留独立删除的子文档树
         Set<Long> restoreIds = getDocumentDescendantIds(documents, Collections.singleton(root.getId()));
         excludeProtectedDocuments(restoreIds, documents, records, record.getId());
-        restoreDocuments(restoreIds);
+        updateDocumentListRestored(restoreIds);
         // 2.2 原目录或父文档尚未恢复时，将当前根文档恢复到知识库根目录
         boolean invalidFolder = root.getFolderId() != null
-                && ObjectUtil.notEqual(PmsKnowledgeDocumentDO.FOLDER_ID_ROOT, root.getFolderId())
+                && ObjUtil.notEqual(PmsKnowledgeDocumentDO.FOLDER_ID_ROOT, root.getFolderId())
                 && (folder == null || PmsKnowledgeDocumentStatusEnum.RECYCLED.getStatus().equals(folder.getStatus()));
         boolean invalidParent = root.getParentId() != null
-                && ObjectUtil.notEqual(PmsKnowledgeDocumentDO.PARENT_ID_ROOT, root.getParentId())
+                && ObjUtil.notEqual(PmsKnowledgeDocumentDO.PARENT_ID_ROOT, root.getParentId())
                 && (parent == null || PmsKnowledgeDocumentStatusEnum.RECYCLED.getStatus().equals(parent.getStatus()));
         if (invalidFolder || invalidParent) {
             documentService.updateDocumentList(Collections.singleton(new PmsKnowledgeDocumentDO()
@@ -493,10 +494,10 @@ public class PmsKnowledgeRecycleServiceImpl implements PmsKnowledgeRecycleServic
 
         // 2.1 恢复文件夹树
         if (CollUtil.isNotEmpty(restoreFolderIds)) {
-            folderService.restoreFolderList(restoreFolderIds);
+            folderService.updateFolderListRestored(restoreFolderIds);
         }
         // 2.2 恢复文档树
-        restoreDocuments(restoreDocumentIds);
+        updateDocumentListRestored(restoreDocumentIds);
     }
 
     /**
@@ -504,11 +505,11 @@ public class PmsKnowledgeRecycleServiceImpl implements PmsKnowledgeRecycleServic
      *
      * @param restoreIds 待恢复文档编号
      */
-    private void restoreDocuments(Set<Long> restoreIds) {
+    private void updateDocumentListRestored(Set<Long> restoreIds) {
         if (CollUtil.isEmpty(restoreIds)) {
             return;
         }
-        documentService.restoreDocumentList(restoreIds);
+        documentService.updateDocumentListRestored(restoreIds);
     }
 
     /**
@@ -524,7 +525,7 @@ public class PmsKnowledgeRecycleServiceImpl implements PmsKnowledgeRecycleServic
         Set<Long> protectedRoots = new LinkedHashSet<>();
         for (PmsKnowledgeRecycleRecordDO record : records) {
             if (PmsKnowledgeObjectTypeEnum.FOLDER.getType().equals(record.getType())
-                    && ObjectUtil.notEqual(record.getEntityId(), currentFolderId)) {
+                    && ObjUtil.notEqual(record.getEntityId(), currentFolderId)) {
                 protectedRoots.add(record.getEntityId());
             }
         }
@@ -544,7 +545,7 @@ public class PmsKnowledgeRecycleServiceImpl implements PmsKnowledgeRecycleServic
         Set<Long> protectedRoots = new LinkedHashSet<>();
         for (PmsKnowledgeRecycleRecordDO record : records) {
             if (isDocumentRecycleType(record.getType())
-                    && ObjectUtil.notEqual(record.getId(), currentRecordId)) {
+                    && ObjUtil.notEqual(record.getId(), currentRecordId)) {
                 protectedRoots.add(record.getEntityId());
             }
         }
@@ -556,7 +557,7 @@ public class PmsKnowledgeRecycleServiceImpl implements PmsKnowledgeRecycleServic
      *
      * @param libraryId 知识库编号
      */
-    private void permanentDeleteLibrary(Long libraryId) {
+    private void deleteLibraryPermanently(Long libraryId) {
         // 1.1 查询知识库范围内的文档
         List<PmsKnowledgeDocumentDO> documents = documentService.getDocumentListByLibraryId(libraryId);
         Set<Long> documentIds = convertSet(documents, PmsKnowledgeDocumentDO::getId);
@@ -565,19 +566,19 @@ public class PmsKnowledgeRecycleServiceImpl implements PmsKnowledgeRecycleServic
                 PmsKnowledgeFolderDO::getId);
 
         // 2.1 删除文档收藏、点赞、浏览、分享和评论
-        favoriteService.deleteFavoritesByLibraryId(libraryId);
-        documentLikeService.deleteLikesByDocumentIds(documentIds);
-        viewRecordService.deleteViewRecordsByLibraryId(libraryId);
-        deleteDocuments(documentIds);
+        favoriteService.deleteFavoriteListByLibraryId(libraryId);
+        documentLikeService.deleteDocumentLikeListByDocumentIds(documentIds);
+        viewRecordService.deleteViewRecordListByLibraryId(libraryId);
+        deleteDocumentList(documentIds);
         // 2.2 删除文件夹主记录
         folderService.deleteFolderList(folderIds);
         // 2.3 删除内容权限、回收站记录和知识库分组关系
-        contentPermissionService.deleteContentPermissionsByLibraryId(libraryId);
-        recycleRecordMapper.deleteByLibraryId(libraryId);
-        knowledgeGroupService.deleteKnowledgeGroupRelationsByLibraryId(libraryId);
+        contentPermissionService.deleteContentPermissionListByLibraryId(libraryId);
+        recycleRecordMapper.deleteListByLibraryId(libraryId);
+        knowledgeGroupService.deleteKnowledgeGroupRelationListByLibraryId(libraryId);
 
         // 3.1 删除知识库成员关系
-        libraryMemberService.deleteLibraryMembersByLibraryId(libraryId);
+        libraryMemberService.deleteLibraryMemberListByLibraryId(libraryId);
         // 3.2 最后删除知识库主记录
         libraryService.deleteLibraryPermanently(libraryId);
     }
@@ -587,7 +588,7 @@ public class PmsKnowledgeRecycleServiceImpl implements PmsKnowledgeRecycleServic
      *
      * @param record 文件夹回收站记录
      */
-    private void permanentDeleteFolder(PmsKnowledgeRecycleRecordDO record) {
+    private void deleteFolderPermanently(PmsKnowledgeRecycleRecordDO record) {
         // 1.1 查询文件夹和文档全集
         List<PmsKnowledgeFolderDO> folders = folderService.getFolderListByLibraryId(record.getLibraryId());
         List<PmsKnowledgeDocumentDO> documents = documentService.getDocumentListByLibraryId(record.getLibraryId());
@@ -614,18 +615,18 @@ public class PmsKnowledgeRecycleServiceImpl implements PmsKnowledgeRecycleServic
         }
 
         // 2.1 删除收藏、点赞、浏览、分享和评论
-        favoriteService.deleteFavoritesByEntityIds(folderIds, documentIds);
-        documentLikeService.deleteLikesByDocumentIds(documentIds);
-        viewRecordService.deleteViewRecordsByEntityIds(folderIds, documentIds);
-        deleteDocuments(documentIds);
+        favoriteService.deleteFavoriteListByEntityIds(folderIds, documentIds);
+        documentLikeService.deleteDocumentLikeListByDocumentIds(documentIds);
+        viewRecordService.deleteViewRecordListByEntityIds(folderIds, documentIds);
+        deleteDocumentList(documentIds);
         // 2.2 删除文档和文件夹主记录
         folderService.deleteFolderList(folderIds);
         // 2.3 删除不再被引用的内容权限和回收站记录
-        contentPermissionService.deleteUnusedContentPermissions(permissionIds);
-        recycleRecordMapper.deleteByTypeAndEntityIds(
+        contentPermissionService.deleteUnusedContentPermissionList(permissionIds);
+        recycleRecordMapper.deleteListByTypesAndEntityIds(
                 Collections.singleton(PmsKnowledgeObjectTypeEnum.FOLDER.getType()), folderIds);
         if (CollUtil.isNotEmpty(documentIds)) {
-            recycleRecordMapper.deleteByTypeAndEntityIds(Arrays.asList(
+            recycleRecordMapper.deleteListByTypesAndEntityIds(Arrays.asList(
                     PmsKnowledgeObjectTypeEnum.DOCUMENT.getType(),
                     PmsKnowledgeObjectTypeEnum.FILE.getType()), documentIds);
         }
@@ -636,7 +637,7 @@ public class PmsKnowledgeRecycleServiceImpl implements PmsKnowledgeRecycleServic
      *
      * @param record 文档回收站记录
      */
-    private void permanentDeleteDocument(PmsKnowledgeRecycleRecordDO record) {
+    private void deleteDocumentPermanently(PmsKnowledgeRecycleRecordDO record) {
         // 1.1 查询知识库文档全集
         List<PmsKnowledgeDocumentDO> documents = documentService.getDocumentListByLibraryId(record.getLibraryId());
         // 1.2 解析文档子树编号
@@ -650,13 +651,13 @@ public class PmsKnowledgeRecycleServiceImpl implements PmsKnowledgeRecycleServic
         }
 
         // 2.1 删除收藏、点赞、浏览、分享和评论
-        favoriteService.deleteFavoritesByEntityIds(Collections.emptySet(), documentIds);
-        documentLikeService.deleteLikesByDocumentIds(documentIds);
-        viewRecordService.deleteViewRecordsByEntityIds(Collections.emptySet(), documentIds);
-        deleteDocuments(documentIds);
+        favoriteService.deleteFavoriteListByEntityIds(Collections.emptySet(), documentIds);
+        documentLikeService.deleteDocumentLikeListByDocumentIds(documentIds);
+        viewRecordService.deleteViewRecordListByEntityIds(Collections.emptySet(), documentIds);
+        deleteDocumentList(documentIds);
         // 2.2 删除不再被引用的内容权限和回收站记录
-        contentPermissionService.deleteUnusedContentPermissions(permissionIds);
-        recycleRecordMapper.deleteByTypeAndEntityIds(Arrays.asList(
+        contentPermissionService.deleteUnusedContentPermissionList(permissionIds);
+        recycleRecordMapper.deleteListByTypesAndEntityIds(Arrays.asList(
                 PmsKnowledgeObjectTypeEnum.DOCUMENT.getType(),
                 PmsKnowledgeObjectTypeEnum.FILE.getType()), documentIds);
     }
@@ -666,13 +667,13 @@ public class PmsKnowledgeRecycleServiceImpl implements PmsKnowledgeRecycleServic
      *
      * @param documentIds 文档编号集合
      */
-    private void deleteDocuments(Set<Long> documentIds) {
+    private void deleteDocumentList(Set<Long> documentIds) {
         if (CollUtil.isEmpty(documentIds)) {
             return;
         }
         // 1. 先删除依赖文档编号的分享和评论
-        documentShareService.deleteSharesByDocumentIds(documentIds);
-        documentCommentService.deleteCommentsByDocumentIds(documentIds);
+        documentShareService.deleteDocumentShareListByDocumentIds(documentIds);
+        documentCommentService.deleteDocumentCommentListByDocumentIds(documentIds);
         // 2. 再删除文档主记录
         documentService.deleteDocumentList(documentIds);
     }
@@ -725,13 +726,29 @@ public class PmsKnowledgeRecycleServiceImpl implements PmsKnowledgeRecycleServic
         return descendantIds;
     }
 
+    /**
+     * 写入回收站记录
+     *
+     * @param libraryId 所属知识库编号
+     * @param type 对象类型
+     * @param entityId 对象编号
+     * @param name 删除时的对象名称
+     * @param userId 删除人编号
+     * @param deleteTime 删除时间
+     */
     private void insertRecycleRecord(Long libraryId, Integer type, Long entityId, String name,
                                      Long userId, LocalDateTime deleteTime) {
         recycleRecordMapper.insert(new PmsKnowledgeRecycleRecordDO().setLibraryId(libraryId).setType(type)
                 .setEntityId(entityId).setName(name).setDeleteUserId(userId).setDeleteTime(deleteTime));
     }
 
-    private PmsKnowledgeRecycleRecordDO validateRecycleRecord(Long id) {
+    /**
+     * 校验回收站记录存在
+     *
+     * @param id 回收站记录编号
+     * @return 回收站记录
+     */
+    private PmsKnowledgeRecycleRecordDO validateRecycleRecordExists(Long id) {
         PmsKnowledgeRecycleRecordDO record = recycleRecordMapper.selectById(id);
         if (record == null) {
             throw exception(KNOWLEDGE_RECYCLE_RECORD_NOT_EXISTS);
@@ -747,7 +764,7 @@ public class PmsKnowledgeRecycleServiceImpl implements PmsKnowledgeRecycleServic
      * @return 已校验的回收站记录
      */
     private PmsKnowledgeRecycleRecordDO validateContentRecycleRecord(Long recordId, Long userId) {
-        PmsKnowledgeRecycleRecordDO record = validateRecycleRecord(recordId);
+        PmsKnowledgeRecycleRecordDO record = validateRecycleRecordExists(recordId);
         if (PmsKnowledgeObjectTypeEnum.LIBRARY.getType().equals(record.getType())) {
             throw exception(KNOWLEDGE_RECYCLE_TYPE_INVALID);
         }
@@ -837,7 +854,7 @@ public class PmsKnowledgeRecycleServiceImpl implements PmsKnowledgeRecycleServic
                 member = libraryMemberService.getMemberByLibraryIdAndDeptId(record.getLibraryId(), user.getDeptId());
             }
         }
-        if (member == null || !equalsAny(member.getLevel(), PmsKnowledgeLibraryMemberLevelEnum.CREATOR.getLevel(),
+        if (member == null || notEqualsAny(member.getLevel(), PmsKnowledgeLibraryMemberLevelEnum.CREATOR.getLevel(),
                 PmsKnowledgeLibraryMemberLevelEnum.ADMIN.getLevel())) {
             throw exception(KNOWLEDGE_LIBRARY_ADMIN_REQUIRED);
         }

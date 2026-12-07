@@ -52,13 +52,13 @@ public interface IotDeviceShadowService {
      * @param deviceId 设备编号
      * @param status   状态
      */
-    void updateStatus(Long deviceId, Integer status);
+    void updateShadowStatus(Long deviceId, Integer status);
 
     /**
      * 删除设备影子（设备删除时级联）
      *
      * @param deviceId 设备编号
      */
-    void deleteByDeviceId(Long deviceId);
+    void deleteShadowByDeviceId(Long deviceId);
 
 }

@@ -40,7 +40,7 @@ public class IotOtaUpgradeJob implements JobHandler {
     @TenantJob
     public String execute(String param) throws Exception {
         // 1. 查询待推送的 OTA 升级记录
-        List<IotOtaTaskRecordDO> records = otaTaskRecordService.getOtaRecordListByStatus(
+        List<IotOtaTaskRecordDO> records = otaTaskRecordService.getOtaTaskRecordListByStatus(
                 IotOtaTaskRecordStatusEnum.PENDING.getStatus());
         if (CollUtil.isEmpty(records)) {
             return null;
@@ -63,13 +63,13 @@ public class IotOtaUpgradeJob implements JobHandler {
                     continue;
                 }
                 // 2.2 获取 OTA 固件信息
-                IotOtaFirmwareDO fireware = otaFirmwares.get(record.getFirmwareId());
-                if (fireware == null) {
-                    fireware = otaFirmwareService.getOtaFirmware(record.getFirmwareId());
-                    otaFirmwares.put(record.getFirmwareId(), fireware);
+                IotOtaFirmwareDO firmware = otaFirmwares.get(record.getFirmwareId());
+                if (firmware == null) {
+                    firmware = otaFirmwareService.getOtaFirmware(record.getFirmwareId());
+                    otaFirmwares.put(record.getFirmwareId(), firmware);
                 }
                 // 2.3 推送 OTA 升级任务
-                boolean result = otaTaskRecordService.pushOtaTaskRecord(record, fireware, device);
+                boolean result = otaTaskRecordService.pushOtaTaskRecord(record, firmware, device);
                 if (result) {
                     successCount++;
                 } else {

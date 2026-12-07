@@ -28,6 +28,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+/**
+ * {@link FmsFinanceParameterServiceImpl} 的单元测试类
+ *
+ * @author 芋道源码
+ */
 @Import(FmsFinanceParameterServiceImpl.class)
 public class FmsFinanceParameterServiceImplTest extends BaseDbUnitTest {
 
@@ -51,7 +56,6 @@ public class FmsFinanceParameterServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         financeParameterService.initializeFinanceParameter(accountSetId, reqVO);
-
         // 断言
         FmsFinanceParameterDO financeParameter = financeParameterMapper.selectByAccountSetId(accountSetId);
         assertEquals(reqVO.getLevel(), financeParameter.getLevel());
@@ -81,16 +85,21 @@ public class FmsFinanceParameterServiceImplTest extends BaseDbUnitTest {
         when(accountSetService.validateAccountSetReadPermission(1L, 10L))
                 .thenReturn(new FmsAccountSetDO().setId(1L).setInitialized(false));
 
-        // 调用，并断言未初始化账套没有财务参数
-        assertNull(financeParameterService.getFinanceParameter(1L, 10L));
+        // 调用
+        FmsFinanceParameterDO result = financeParameterService.getFinanceParameter(1L, 10L);
+        // 断言：未初始化账套没有财务参数
+        assertNull(result);
         verify(accountSetService).validateAccountSetReadPermission(1L, 10L);
     }
 
     @Test
     public void testConvertStandardSubjectCode() {
-        // 调用，并断言
-        assertEquals("40404", financeParameterService.convertStandardSubjectCode("4404", "5-3-2-2"));
-        assertEquals("10001001", financeParameterService.convertStandardSubjectCode("100101", "5-3-2-2"));
+        // 调用
+        String rootCode = financeParameterService.convertStandardSubjectCode("4404", "5-3-2-2");
+        String childCode = financeParameterService.convertStandardSubjectCode("100101", "5-3-2-2");
+        // 断言
+        assertEquals("40404", rootCode);
+        assertEquals("10001001", childCode);
     }
 
     @Test
@@ -109,7 +118,6 @@ public class FmsFinanceParameterServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         financeParameterService.updateFinanceParameter(reqVO, 10L);
-
         // 断言
         FmsFinanceParameterDO dbParameter = financeParameterMapper.selectById(financeParameter.getId());
         assertEquals(reqVO.getLevel(), dbParameter.getLevel());

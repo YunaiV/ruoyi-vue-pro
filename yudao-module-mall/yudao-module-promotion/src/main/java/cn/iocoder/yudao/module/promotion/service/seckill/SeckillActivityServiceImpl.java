@@ -138,7 +138,7 @@ public class SeckillActivityServiceImpl implements SeckillActivityService {
     public void updateSeckillActivity(SeckillActivityUpdateReqVO updateReqVO) {
         // 1.1 校验存在
         SeckillActivityDO activity = validateSeckillActivityExists(updateReqVO.getId());
-        if (CommonStatusEnum.DISABLE.getStatus().equals(activity.getStatus())) {
+        if (CommonStatusEnum.isDisable(activity.getStatus())) {
             throw exception(SECKILL_ACTIVITY_UPDATE_FAIL_STATUS_CLOSED);
         }
         // 1.2 校验商品是否冲突
@@ -154,7 +154,7 @@ public class SeckillActivityServiceImpl implements SeckillActivityService {
         }
         seckillActivityMapper.updateById(updateObj);
         // 2.2 更新商品
-        updateSeckillProduct(updateObj, updateReqVO.getProducts());
+        updateSeckillProductList(updateObj, updateReqVO.getProducts());
     }
 
     @Override
@@ -204,7 +204,7 @@ public class SeckillActivityServiceImpl implements SeckillActivityService {
      * @param activity 秒杀活动
      * @param products 该活动的最新商品配置
      */
-    private void updateSeckillProduct(SeckillActivityDO activity, List<SeckillProductBaseVO> products) {
+    private void updateSeckillProductList(SeckillActivityDO activity, List<SeckillProductBaseVO> products) {
         // 第一步，对比新老数据，获得添加、修改、删除的列表
         List<SeckillProductDO> newList = SeckillActivityConvert.INSTANCE.convertList(products, activity);
         List<SeckillProductDO> oldList = seckillProductMapper.selectListByActivityId(activity.getId());
@@ -232,7 +232,7 @@ public class SeckillActivityServiceImpl implements SeckillActivityService {
     public void closeSeckillActivity(Long id) {
         // 校验存在
         SeckillActivityDO activity = validateSeckillActivityExists(id);
-        if (CommonStatusEnum.DISABLE.getStatus().equals(activity.getStatus())) {
+        if (CommonStatusEnum.isDisable(activity.getStatus())) {
             throw exception(SECKILL_ACTIVITY_CLOSE_FAIL_STATUS_CLOSED);
         }
 
@@ -246,7 +246,7 @@ public class SeckillActivityServiceImpl implements SeckillActivityService {
     public void deleteSeckillActivity(Long id) {
         // 校验存在
         SeckillActivityDO seckillActivity = this.validateSeckillActivityExists(id);
-        if (CommonStatusEnum.ENABLE.getStatus().equals(seckillActivity.getStatus())) {
+        if (CommonStatusEnum.isEnable(seckillActivity.getStatus())) {
             throw exception(SECKILL_ACTIVITY_DELETE_FAIL_STATUS_NOT_CLOSED_OR_END);
         }
 
@@ -282,7 +282,7 @@ public class SeckillActivityServiceImpl implements SeckillActivityService {
 
     @Override
     public List<SeckillProductDO> getSeckillProductListByActivityIds(Collection<Long> activityIds) {
-        return seckillProductMapper.selectListByActivityId(activityIds);
+        return seckillProductMapper.selectListByActivityIds(activityIds);
     }
 
     @Override
@@ -337,7 +337,7 @@ public class SeckillActivityServiceImpl implements SeckillActivityService {
     }
 
     @Override
-    public List<SeckillActivityDO> getSeckillActivityListByIds(Collection<Long> ids) {
+    public List<SeckillActivityDO> getSeckillActivityList(Collection<Long> ids) {
         return seckillActivityMapper.selectList(SeckillActivityDO::getId, ids);
     }
 

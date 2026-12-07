@@ -82,7 +82,7 @@ public interface IotDeviceMapper extends BaseMapperX<IotDeviceDO> {
                 .geIfPresent(IotDeviceDO::getCreateTime, createTime));
     }
 
-    default List<IotDeviceDO> selectByProductKeyAndDeviceNames(String productKey, Collection<String> deviceNames) {
+    default List<IotDeviceDO> selectListByProductKeyAndDeviceNames(String productKey, Collection<String> deviceNames) {
         return selectList(new LambdaQueryWrapperX<IotDeviceDO>()
                 .eq(IotDeviceDO::getProductKey, productKey)
                 .in(IotDeviceDO::getDeviceName, deviceNames));
@@ -93,7 +93,7 @@ public interface IotDeviceMapper extends BaseMapperX<IotDeviceDO> {
     }
 
     /**
-     * 查询指定产品下的设备数量
+     * 查询各个产品下的设备数量
      *
      * @return 产品编号 -> 设备数量的映射
      */
@@ -236,7 +236,7 @@ public interface IotDeviceMapper extends BaseMapperX<IotDeviceDO> {
      * @param ids       设备编号列表
      * @param gatewayId 网关设备编号（可以为 null，表示解绑）
      */
-    default void updateGatewayIdBatch(Collection<Long> ids, Long gatewayId) {
+    default void updateGatewayIdByIds(Collection<Long> ids, Long gatewayId) {
         update(null, new LambdaUpdateWrapper<IotDeviceDO>()
                 .set(IotDeviceDO::getGatewayId, gatewayId)
                 .in(IotDeviceDO::getId, ids));

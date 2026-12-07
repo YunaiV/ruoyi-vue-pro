@@ -35,7 +35,6 @@ public class ProductPropertyServiceImpl implements ProductPropertyService {
     @Resource
     @Lazy // 延迟加载，解决循环依赖问题
     private ProductPropertyValueService productPropertyValueService;
-
     @Resource
     private ProductSkuService productSkuService;
 
@@ -85,7 +84,7 @@ public class ProductPropertyServiceImpl implements ProductPropertyService {
         // 删除
         productPropertyMapper.deleteById(id);
         // 同步删除属性值
-        productPropertyValueService.deletePropertyValueByPropertyId(id);
+        productPropertyValueService.deletePropertyValueListByPropertyId(id);
     }
 
     private void validatePropertyExists(Long id) {

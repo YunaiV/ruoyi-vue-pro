@@ -29,7 +29,7 @@ public class MesWmProductReceiptLineServiceImpl implements MesWmProductReceiptLi
     private MesWmProductReceiptLineMapper productReceiptLineMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesWmProductReceiptService productReceiptService;
     @Resource
     private MesWmProductReceiptDetailService productReceiptDetailService;
@@ -85,15 +85,18 @@ public class MesWmProductReceiptLineServiceImpl implements MesWmProductReceiptLi
     }
 
     @Override
-    public List<MesWmProductReceiptLineDO> getProductReceiptLineListByRecptId(Long receiptId) {
-        return productReceiptLineMapper.selectListByRecptId(receiptId);
+    public List<MesWmProductReceiptLineDO> getProductReceiptLineListByReceiptId(Long receiptId) {
+        return productReceiptLineMapper.selectListByReceiptId(receiptId);
     }
 
     @Override
-    public void deleteProductReceiptLineByRecptId(Long receiptId) {
-        productReceiptLineMapper.deleteByRecptId(receiptId);
+    public void deleteProductReceiptLineByReceiptId(Long receiptId) {
+        productReceiptLineMapper.deleteByReceiptId(receiptId);
     }
 
+    /**
+     * 校验产品收货单行存在
+     */
     private MesWmProductReceiptLineDO validateProductReceiptLineExists(Long id) {
         MesWmProductReceiptLineDO line = productReceiptLineMapper.selectById(id);
         if (line == null) {

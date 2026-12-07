@@ -69,11 +69,11 @@ public interface IotDeviceService {
     void handleGatewayOffline(IotDeviceDO gatewayDevice, LocalDateTime offlineTime);
 
     /**
-     * 更新设备分组
+     * 批量更新设备的分组：把请求里的一组设备，改到指定的分组
      *
      * @param updateReqVO 更新信息
      */
-    void updateDeviceGroup(@Valid IotDeviceUpdateGroupReqVO updateReqVO);
+    void updateDeviceListGroup(@Valid IotDeviceUpdateGroupReqVO updateReqVO);
 
     /**
      * 删除单个设备
@@ -191,7 +191,7 @@ public interface IotDeviceService {
      * @param updateSupport 是否支持更新
      * @return 导入结果
      */
-    IotDeviceImportRespVO importDevice(List<IotDeviceImportExcelVO> importDevices, boolean updateSupport);
+    IotDeviceImportRespVO importDeviceList(List<IotDeviceImportExcelVO> importDevices, boolean updateSupport);
 
     /**
      * 获得设备数量
@@ -242,11 +242,12 @@ public interface IotDeviceService {
     boolean authDevice(@Valid IotDeviceAuthReqDTO authReqDTO);
 
     /**
-     * 校验设备是否存在
+     * 批量校验设备是否存在
      *
      * @param ids 设备编号数组
+     * @return 设备列表
      */
-    List<IotDeviceDO> validateDeviceListExists(Collection<Long> ids);
+    List<IotDeviceDO> validateDeviceList(Collection<Long> ids);
 
     /**
      * 获得设备列表

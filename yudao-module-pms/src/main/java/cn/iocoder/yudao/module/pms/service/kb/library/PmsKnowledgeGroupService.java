@@ -39,7 +39,7 @@ public interface PmsKnowledgeGroupService {
      * @param sortReqVO 排序信息
      * @param userId 用户编号
      */
-    void updateGroupSort(PmsKnowledgeGroupSortReqVO sortReqVO, Long userId);
+    void updateGroupListSort(PmsKnowledgeGroupSortReqVO sortReqVO, Long userId);
 
     /**
      * 删除知识库分组及其知识库关系，默认分组不允许删除
@@ -98,6 +98,6 @@ public interface PmsKnowledgeGroupService {
      *
      * @param libraryId 知识库编号
      */
-    void deleteKnowledgeGroupRelationsByLibraryId(Long libraryId);
+    void deleteKnowledgeGroupRelationListByLibraryId(Long libraryId);
 
 }

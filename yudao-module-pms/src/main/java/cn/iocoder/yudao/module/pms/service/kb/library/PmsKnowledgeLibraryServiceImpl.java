@@ -81,7 +81,7 @@ public class PmsKnowledgeLibraryServiceImpl implements PmsKnowledgeLibraryServic
         }
 
         // 2. 更新知识库基本信息
-        libraryMapper.updateForEdit(BeanUtils.toBean(saveReqVO, PmsKnowledgeLibraryDO.class));
+        libraryMapper.updateForSave(BeanUtils.toBean(saveReqVO, PmsKnowledgeLibraryDO.class));
     }
 
     @Override
@@ -95,15 +95,15 @@ public class PmsKnowledgeLibraryServiceImpl implements PmsKnowledgeLibraryServic
     }
 
     @Override
-    public void updateLibraryToRecycled(Long id, Long userId, LocalDateTime deleteTime) {
+    public void updateLibraryRecycled(Long id, Long userId, LocalDateTime deleteTime) {
         libraryMapper.updateById(new PmsKnowledgeLibraryDO().setId(id)
                 .setStatus(PmsKnowledgeDocumentStatusEnum.RECYCLED.getStatus())
                 .setDeleteUserId(userId).setDeleteTime(deleteTime));
     }
 
     @Override
-    public void restoreLibrary(Long id) {
-        libraryMapper.updateToRestoreById(id, PmsKnowledgeDocumentStatusEnum.NORMAL.getStatus());
+    public void updateLibraryRestored(Long id) {
+        libraryMapper.updateRestoredById(id, PmsKnowledgeDocumentStatusEnum.NORMAL.getStatus());
     }
 
     @Override

@@ -14,8 +14,6 @@ import lombok.*;
 @TableName("mes_cal_plan_shift")
 @KeySequence("mes_cal_plan_shift_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

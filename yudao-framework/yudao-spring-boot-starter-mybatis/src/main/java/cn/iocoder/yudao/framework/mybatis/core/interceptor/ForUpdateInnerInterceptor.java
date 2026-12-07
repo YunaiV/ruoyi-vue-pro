@@ -197,6 +197,9 @@ public class ForUpdateInnerInterceptor implements InnerInterceptor {
         return SqlTokenUtils.apply(sql, patches);
     }
 
+    /**
+     * 是否为不带 OFFSET、行数为常量 1 的 LIMIT
+     */
     private static boolean isLimitOne(Limit limit) {
         if (limit == null || limit.getOffset() != null) {
             return false;

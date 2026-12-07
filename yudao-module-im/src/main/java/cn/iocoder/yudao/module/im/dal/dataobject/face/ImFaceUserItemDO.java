@@ -14,8 +14,6 @@ import lombok.*;
 @TableName("im_face_user_item")
 @KeySequence("im_face_user_item_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

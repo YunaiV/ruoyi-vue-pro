@@ -2,7 +2,7 @@ package cn.iocoder.yudao.module.wms.service.order.check;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.collection.ListUtil;
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.wms.controller.admin.order.check.vo.order.WmsCheckOrderSaveReqVO;
 import cn.iocoder.yudao.module.wms.dal.dataobject.order.check.WmsCheckOrderDetailDO;
@@ -32,6 +32,7 @@ public class WmsCheckOrderDetailServiceImpl implements WmsCheckOrderDetailServic
 
     @Resource
     private WmsCheckOrderDetailMapper checkOrderDetailMapper;
+
     @Resource
     private WmsItemSkuService itemSkuService;
 
@@ -54,7 +55,7 @@ public class WmsCheckOrderDetailServiceImpl implements WmsCheckOrderDetailServic
         List<WmsCheckOrderDetailDO> list = buildCheckOrderDetailList(reqVO);
         List<WmsCheckOrderDetailDO> newList = CollUtil.isEmpty(list) ? ListUtil.of() : list;
         List<List<WmsCheckOrderDetailDO>> diffList = diffList(oldList, newList, // id 不同，就认为是不同的记录
-                (oldVal, newVal) -> ObjectUtil.equal(oldVal.getId(), newVal.getId()));
+                (oldVal, newVal) -> ObjUtil.equals(oldVal.getId(), newVal.getId()));
 
         // 第二步，批量添加、修改、删除
         if (CollUtil.isNotEmpty(diffList.get(0))) {
@@ -74,17 +75,17 @@ public class WmsCheckOrderDetailServiceImpl implements WmsCheckOrderDetailServic
     }
 
     @Override
-    public void deleteCheckOrderDetailListByOrderId(Long orderId) {
+    public void deleteCheckOrderDetailByOrderId(Long orderId) {
         checkOrderDetailMapper.deleteByOrderId(orderId);
     }
 
     @Override
-    public List<WmsCheckOrderDetailDO> getCheckOrderDetailList(Long orderId) {
+    public List<WmsCheckOrderDetailDO> getCheckOrderDetailListByOrderId(Long orderId) {
         return checkOrderDetailMapper.selectListByOrderId(orderId);
     }
 
     @Override
-    public List<WmsCheckOrderDetailDO> getCheckOrderDetailList(Collection<Long> orderIds) {
+    public List<WmsCheckOrderDetailDO> getCheckOrderDetailListByOrderIds(Collection<Long> orderIds) {
         if (CollUtil.isEmpty(orderIds)) {
             return ListUtil.of();
         }
@@ -105,6 +106,14 @@ public class WmsCheckOrderDetailServiceImpl implements WmsCheckOrderDetailServic
         return checkOrderDetailMapper.selectCountBySkuId(skuId);
     }
 
+    /**
+     * 构建盘库单明细列表
+     *
+     * 逐条校验 SKU 存在；明细的仓库统一取盘库单上的仓库
+     *
+     * @param reqVO 盘库单保存信息
+     * @return 盘库单明细列表，没有明细时返回空列表
+     */
     private List<WmsCheckOrderDetailDO> buildCheckOrderDetailList(WmsCheckOrderSaveReqVO reqVO) {
         if (CollUtil.isEmpty(reqVO.getDetails())) {
             return ListUtil.of();

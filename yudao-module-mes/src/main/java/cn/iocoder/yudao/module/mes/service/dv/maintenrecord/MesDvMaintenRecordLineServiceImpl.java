@@ -30,7 +30,7 @@ public class MesDvMaintenRecordLineServiceImpl implements MesDvMaintenRecordLine
     private MesDvMaintenRecordLineMapper maintenRecordLineMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesDvMaintenRecordService maintenRecordService;
     @Resource
     private MesDvSubjectService subjectService;
@@ -69,6 +69,9 @@ public class MesDvMaintenRecordLineServiceImpl implements MesDvMaintenRecordLine
         maintenRecordLineMapper.deleteById(id);
     }
 
+    /**
+     * 校验保养记录明细的关联数据：保养记录为草稿，保养项目存在且启用
+     */
     private void validateMaintenRecordLineRelation(MesDvMaintenRecordLineSaveReqVO reqVO) {
         // 校验保养记录为草稿状态
         maintenRecordService.validateMaintenRecordDraft(reqVO.getRecordId());
@@ -76,6 +79,9 @@ public class MesDvMaintenRecordLineServiceImpl implements MesDvMaintenRecordLine
         subjectService.validateSubjectExistsAndEnable(reqVO.getSubjectId());
     }
 
+    /**
+     * 校验设备保养记录明细存在
+     */
     private MesDvMaintenRecordLineDO validateMaintenRecordLineExists(Long id) {
         MesDvMaintenRecordLineDO maintenRecordLine = maintenRecordLineMapper.selectById(id);
         if (maintenRecordLine == null) {

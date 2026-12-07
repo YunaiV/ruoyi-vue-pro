@@ -27,7 +27,7 @@ public interface IotProductMapper extends BaseMapperX<IotProductDO> {
                 .orderByDesc(IotProductDO::getId));
     }
 
-    default List<IotProductDO> selectList(Integer deviceType) {
+    default List<IotProductDO> selectListByDeviceType(Integer deviceType) {
         return selectList(new LambdaQueryWrapperX<IotProductDO>()
                 .eqIfPresent(IotProductDO::getDeviceType, deviceType)
                 .orderByDesc(IotProductDO::getId));

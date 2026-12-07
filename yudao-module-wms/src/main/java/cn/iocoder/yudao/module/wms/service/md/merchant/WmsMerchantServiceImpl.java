@@ -2,9 +2,10 @@ package cn.iocoder.yudao.module.wms.service.md.merchant;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.collection.ListUtil;
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
 import cn.iocoder.yudao.module.wms.controller.admin.md.merchant.vo.WmsMerchantListReqVO;
 import cn.iocoder.yudao.module.wms.controller.admin.md.merchant.vo.WmsMerchantPageReqVO;
 import cn.iocoder.yudao.module.wms.controller.admin.md.merchant.vo.WmsMerchantSaveReqVO;
@@ -36,6 +37,7 @@ public class WmsMerchantServiceImpl implements WmsMerchantService {
 
     @Resource
     private WmsMerchantMapper merchantMapper;
+
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private WmsReceiptOrderService receiptOrderService;
@@ -64,6 +66,12 @@ public class WmsMerchantServiceImpl implements WmsMerchantService {
         merchantMapper.updateById(updateObj);
     }
 
+    /**
+     * 校验往来企业的保存数据：往来企业编号、往来企业名称唯一
+     *
+     * @param id 主键，新增时为空
+     * @param reqVO 往来企业保存信息
+     */
     private void validateMerchantSaveData(Long id, WmsMerchantSaveReqVO reqVO) {
         // 校验 code 唯一
         validateMerchantCodeUnique(id, reqVO.getCode());
@@ -71,22 +79,34 @@ public class WmsMerchantServiceImpl implements WmsMerchantService {
         validateMerchantNameUnique(id, reqVO.getName());
     }
 
+    /**
+     * 校验往来企业编号唯一
+     *
+     * @param id 主键，新增时为空
+     * @param code 往来企业编号
+     */
     private void validateMerchantCodeUnique(Long id, String code) {
         WmsMerchantDO merchant = merchantMapper.selectByCode(code);
         if (merchant == null) {
             return;
         }
-        if (id == null || ObjectUtil.notEqual(merchant.getId(), id)) {
+        if (ObjUtil.notEqual(merchant.getId(), id)) {
             throw exception(MERCHANT_CODE_DUPLICATE);
         }
     }
 
+    /**
+     * 校验往来企业名称唯一
+     *
+     * @param id 主键，新增时为空
+     * @param name 往来企业名称
+     */
     private void validateMerchantNameUnique(Long id, String name) {
         WmsMerchantDO merchant = merchantMapper.selectByName(name);
         if (merchant == null) {
             return;
         }
-        if (id == null || ObjectUtil.notEqual(merchant.getId(), id)) {
+        if (ObjUtil.notEqual(merchant.getId(), id)) {
             throw exception(MERCHANT_NAME_DUPLICATE);
         }
     }
@@ -102,6 +122,11 @@ public class WmsMerchantServiceImpl implements WmsMerchantService {
         merchantMapper.deleteById(id);
     }
 
+    /**
+     * 校验往来企业没有被入库单、出库单使用
+     *
+     * @param id 往来企业编号
+     */
     private void validateMerchantUnused(Long id) {
         if (receiptOrderService.getReceiptOrderCountByMerchantId(id) > 0) {
             throw exception(MERCHANT_HAS_ORDER, WmsOrderTypeEnum.RECEIPT.getName());
@@ -123,8 +148,8 @@ public class WmsMerchantServiceImpl implements WmsMerchantService {
     @Override
     public WmsMerchantDO validateSupplierMerchantExists(Long id) {
         WmsMerchantDO merchant = validateMerchantExists(id);
-        if (ObjectUtil.notEqual(merchant.getType(), WmsMerchantTypeEnum.SUPPLIER.getType())
-                && ObjectUtil.notEqual(merchant.getType(), WmsMerchantTypeEnum.CUSTOMER_SUPPLIER.getType())) {
+        if (ObjectUtils.notEqualsAny(merchant.getType(),
+                WmsMerchantTypeEnum.SUPPLIER.getType(), WmsMerchantTypeEnum.CUSTOMER_SUPPLIER.getType())) {
             throw exception(MERCHANT_NOT_SUPPLIER);
         }
         return merchant;
@@ -133,8 +158,8 @@ public class WmsMerchantServiceImpl implements WmsMerchantService {
     @Override
     public WmsMerchantDO validateCustomerMerchantExists(Long id) {
         WmsMerchantDO merchant = validateMerchantExists(id);
-        if (ObjectUtil.notEqual(merchant.getType(), WmsMerchantTypeEnum.CUSTOMER.getType())
-                && ObjectUtil.notEqual(merchant.getType(), WmsMerchantTypeEnum.CUSTOMER_SUPPLIER.getType())) {
+        if (ObjectUtils.notEqualsAny(merchant.getType(),
+                WmsMerchantTypeEnum.CUSTOMER.getType(), WmsMerchantTypeEnum.CUSTOMER_SUPPLIER.getType())) {
             throw exception(MERCHANT_NOT_CUSTOMER);
         }
         return merchant;

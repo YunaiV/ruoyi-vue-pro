@@ -70,6 +70,42 @@ public class S3FileClientStreamTest {
         assertEquals(content.length, requestRef.get().contentLength());
         assertEquals("text/plain", requestRef.get().contentType());
         assertEquals("docs/a.txt", requestRef.get().key());
+        assertNull(requestRef.get().contentDisposition());
+    }
+
+    @Test
+    public void testUpload_stream_scriptableAttachment() {
+        // 准备参数
+        byte[] content = new byte[]{1, 2};
+        AtomicReference<PutObjectRequest> requestRef = new AtomicReference<>();
+        when(s3Client.putObject(any(PutObjectRequest.class), any(RequestBody.class))).thenAnswer(invocation -> {
+            requestRef.set(invocation.getArgument(0));
+            return PutObjectResponse.builder().build();
+        });
+
+        // 调用
+        fileClient.upload(new ByteArrayInputStream(content), content.length, "docs/a.svg", "image/svg+xml");
+        // 断言：可携带脚本的类型，直链按附件下载
+        assertEquals("attachment", requestRef.get().contentDisposition());
+        assertEquals("image/svg+xml", requestRef.get().contentType());
+        assertEquals(content.length, requestRef.get().contentLength());
+    }
+
+    @Test
+    public void testUpload_bytes_scriptableAttachment() {
+        // 准备参数
+        byte[] content = new byte[]{1, 2};
+        AtomicReference<PutObjectRequest> requestRef = new AtomicReference<>();
+        when(s3Client.putObject(any(PutObjectRequest.class), any(RequestBody.class))).thenAnswer(invocation -> {
+            requestRef.set(invocation.getArgument(0));
+            return PutObjectResponse.builder().build();
+        });
+
+        // 调用
+        fileClient.upload(content, "docs/a.svg", "image/svg+xml");
+        // 断言：与流式上传使用同一规则
+        assertEquals("attachment", requestRef.get().contentDisposition());
+        assertEquals(content.length, requestRef.get().contentLength());
     }
 
     @Test

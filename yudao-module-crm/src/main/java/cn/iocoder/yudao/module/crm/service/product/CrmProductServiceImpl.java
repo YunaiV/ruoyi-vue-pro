@@ -70,7 +70,7 @@ public class CrmProductServiceImpl implements CrmProductService {
     public Long createProduct(CrmProductSaveReqVO createReqVO) {
         // 1. 校验产品
         adminUserApi.validateUserList(Collections.singleton(createReqVO.getOwnerUserId()));
-        validateProductNoDuplicate(null, createReqVO.getNo());
+        validateProductNoUnique(null, createReqVO.getNo());
         validateProductCategoryExists(createReqVO.getCategoryId());
 
         // 2. 插入产品
@@ -94,8 +94,8 @@ public class CrmProductServiceImpl implements CrmProductService {
     public void updateProduct(CrmProductSaveReqVO updateReqVO) {
         // 1. 校验产品
         updateReqVO.setOwnerUserId(null); // 不修改负责人
-        CrmProductDO crmProductDO = validateProductExists(updateReqVO.getId());
-        validateProductNoDuplicate(updateReqVO.getId(), updateReqVO.getNo());
+        CrmProductDO oldProduct = validateProductExists(updateReqVO.getId());
+        validateProductNoUnique(updateReqVO.getId(), updateReqVO.getNo());
         validateProductCategoryExists(updateReqVO.getCategoryId());
 
         // 2. 更新产品
@@ -103,9 +103,15 @@ public class CrmProductServiceImpl implements CrmProductService {
         productMapper.updateById(updateObj);
 
         // 3. 记录操作日志上下文
-        LogRecordContext.putVariable(DiffParseFunction.OLD_OBJECT, BeanUtils.toBean(crmProductDO, CrmProductSaveReqVO.class));
+        LogRecordContext.putVariable(DiffParseFunction.OLD_OBJECT, BeanUtils.toBean(oldProduct, CrmProductSaveReqVO.class));
     }
 
+    /**
+     * 校验产品存在
+     *
+     * @param id 产品编号
+     * @return 产品
+     */
     private CrmProductDO validateProductExists(Long id) {
         CrmProductDO product = productMapper.selectById(id);
         if (product == null) {
@@ -114,7 +120,13 @@ public class CrmProductServiceImpl implements CrmProductService {
         return product;
     }
 
-    private void validateProductNoDuplicate(Long id, String no) {
+    /**
+     * 校验产品编码唯一
+     *
+     * @param id 产品编号；新增时为空
+     * @param no 产品编码
+     */
+    private void validateProductNoUnique(Long id, String no) {
         CrmProductDO product = productMapper.selectByNo(no);
         if (product == null
                 || product.getId().equals(id)) {
@@ -123,6 +135,11 @@ public class CrmProductServiceImpl implements CrmProductService {
         throw exception(PRODUCT_NO_EXISTS);
     }
 
+    /**
+     * 校验产品分类存在
+     *
+     * @param categoryId 产品分类编号
+     */
     private void validateProductCategoryExists(Long categoryId) {
         CrmProductCategoryDO category = productCategoryService.getProductCategory(categoryId);
         if (category == null) {
@@ -164,7 +181,7 @@ public class CrmProductServiceImpl implements CrmProductService {
     }
 
     @Override
-    public Long getProductByCategoryId(Long categoryId) {
+    public Long getProductCountByCategoryId(Long categoryId) {
         return productMapper.selectCountByCategoryId(categoryId);
     }
 
@@ -174,7 +191,7 @@ public class CrmProductServiceImpl implements CrmProductService {
     }
 
     @Override
-    public List<CrmProductDO> validProductList(Collection<Long> ids) {
+    public List<CrmProductDO> validateProductList(Collection<Long> ids) {
         if (CollUtil.isEmpty(ids)) {
             return Collections.emptyList();
         }
@@ -182,7 +199,7 @@ public class CrmProductServiceImpl implements CrmProductService {
         Map<Long, CrmProductDO> productMap = convertMap(list, CrmProductDO::getId);
         for (Long id : ids) {
             CrmProductDO product = productMap.get(id);
-            if (productMap.get(id) == null) {
+            if (product == null) {
                 throw exception(PRODUCT_NOT_EXISTS);
             }
             if (CrmProductStatusEnum.isDisable(product.getStatus())) {

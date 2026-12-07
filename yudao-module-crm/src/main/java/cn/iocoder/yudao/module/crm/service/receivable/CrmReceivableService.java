@@ -40,7 +40,7 @@ public interface CrmReceivableService {
      * 更新回款流程审批结果
      *
      * @param id        回款编号
-     * @param bpmResult BPM 审批结果
+     * @param bpmResult BPM 流程实例的状态
      */
     void updateReceivableAuditStatus(Long id, Integer bpmResult);
 
@@ -117,10 +117,12 @@ public interface CrmReceivableService {
     /**
      * 获得合同已回款金额 Map
      *
-     * @param contractIds 合同编号
-     * @return 回款金额 Map
+     * 统计草稿、审批中、审批通过的回款
+     *
+     * @param contractIds 合同编号数组
+     * @return key 合同编号，value 回款金额合计；没有回款的合同不在返回结果里
      */
-    Map<Long, BigDecimal> getReceivablePriceMapByContractId(Collection<Long> contractIds);
+    Map<Long, BigDecimal> getReceivablePriceMapByContractIds(Collection<Long> contractIds);
 
     /**
      * 根据合同编号查询回款数量

@@ -49,7 +49,7 @@ public interface MesDvCheckPlanMachineryService {
      *
      * @param planId 方案编号
      */
-    void deleteByPlanId(Long planId);
+    void deleteCheckPlanMachineryByPlanId(Long planId);
 
     /**
      * 获得指定设备关联的方案设备数量

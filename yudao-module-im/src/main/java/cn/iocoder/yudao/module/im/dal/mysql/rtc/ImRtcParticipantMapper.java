@@ -45,13 +45,13 @@ public interface ImRtcParticipantMapper extends BaseMapperX<ImRtcParticipantDO> 
                 .lt(ImRtcParticipantDO::getInviteTime, threshold));
     }
 
-    default ImRtcParticipantDO selectLastOneByUserIdAndStatus(Long userId, Collection<Integer> statuses) {
+    default ImRtcParticipantDO selectLastOneByUserIdAndStatuses(Long userId, Collection<Integer> statuses) {
         return selectLastOne(new LambdaQueryWrapperX<ImRtcParticipantDO>()
                 .eq(ImRtcParticipantDO::getUserId, userId)
                 .in(ImRtcParticipantDO::getStatus, statuses));
     }
 
-    default ImRtcParticipantDO selectLastOneByUserIdAndStatusInAndRoomNot(Long userId, Collection<Integer> statuses, String room) {
+    default ImRtcParticipantDO selectLastOneByUserIdAndStatusesAndRoomNot(Long userId, Collection<Integer> statuses, String room) {
         return selectLastOne(new LambdaQueryWrapperX<ImRtcParticipantDO>()
                 .eq(ImRtcParticipantDO::getUserId, userId)
                 .in(ImRtcParticipantDO::getStatus, statuses)
@@ -66,7 +66,7 @@ public interface ImRtcParticipantMapper extends BaseMapperX<ImRtcParticipantDO> 
     }
 
     @SuppressWarnings("UnusedReturnValue")
-    default int updateByRoomAndStatus(String room, Integer oldStatus, ImRtcParticipantDO updateObj) {
+    default int updateListByRoomAndStatus(String room, Integer oldStatus, ImRtcParticipantDO updateObj) {
         return update(updateObj, Wrappers.<ImRtcParticipantDO>lambdaUpdate()
                 .eq(ImRtcParticipantDO::getRoom, room)
                 .eq(ImRtcParticipantDO::getStatus, oldStatus));

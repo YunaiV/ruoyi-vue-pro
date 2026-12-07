@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.framework.mybatis.core.util;
 
+import java.util.stream.Collectors;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.mybatis.core.enums.DbTypeEnum;
 import com.baomidou.mybatisplus.annotation.DbType;
@@ -117,6 +118,96 @@ public class SqlDialectUtils {
     private static final String SQL_SERVER_LONG_ARRAY_XQUERY = "/r[i and not(i[string-length(string(xs:token(string(.)))) = 0"
             + " or (string(xs:token(string(.))) != \"null\""
             + " and string(xs:token(string(.))) != string((string(xs:token(string(.))) cast as xs:long?)))])]";
+
+    /**
+     * JSON 对象的键：模型字段编码（与 CMS 模型字段编码的校验一致：字母或下划线开头，只含字母、数字、下划线，最长 64 位），
+     * 或 Long 编号的十进制文本（例如问卷题目编号）。键会拼接为 JSON 路径字面量，只允许这两种格式
+     */
+    private static final Pattern JSON_KEY_PATTERN = Pattern.compile("[A-Za-z_][A-Za-z0-9_]{0,63}|-?[0-9]{1,19}");
+
+    /**
+     * 可比较的 JSON 数字文本：十进制数，或尾数只有一位整数（或以小数点开头）、指数最多两位的科学计数法，
+     * 例如 -5、99.99、.5、1.0E+7（BigDecimal 负标度的序列化结果）、1e-7；JSON 数字与数字字符串均按此格式识别
+     *
+     * 配合长度不超过 {@link #JSON_NUMBER_MAX_LENGTH}，绝对值小于 1E+100，各数据库转换时不会溢出报错（Oracle NUMBER 上限约 1E+126）。
+     * 只使用分组、字符类与 ?、+ 量词，MySQL、PostgreSQL、Oracle 的正则语义一致；不含 {n} 量词，避免被 Wrapper 当作编号参数
+     */
+    static final String JSON_NUMBER_PATTERN =
+            "^-?([0-9]+([.][0-9]+)?|[.][0-9]+|([0-9]([.][0-9]+)?|[.][0-9]+)[eE][-+]?[0-9][0-9]?)$";
+
+    /**
+     * JSON 数字文本的最大长度
+     */
+    private static final int JSON_NUMBER_MAX_LENGTH = 64;
+
+    /**
+     * JSON 数组参数中数字按十进制文本写入的最大长度，与 CMS 字典项值的最大长度一致；超过时写为科学计数法
+     */
+    private static final int JSON_NUMBER_PLAIN_MAX_LENGTH = 100;
+
+    /**
+     * 可比较的 JSON 日期时间文本：yyyy-MM-dd，可带 [ T]HH:mm、:ss 与 1~9 位小数秒；年份 0001~9999，按公历校验月份天数与闰年 2 月 29 日，
+     * 时 00~23、分秒 00~59；不接受时区偏移（例如 +08:00、Z）
+     *
+     * 格式与日历均在正则中校验，转换前即可排除 2026-02-30、25:00 等非法值，PostgreSQL、Oracle 的转换不会报错；
+     * 只使用分组、字符类与 ? 量词，不含 {n} 量词，长度小于 Oracle 正则的 512 字节上限
+     */
+    static final String JSON_DATE_TIME_PATTERN = "^("
+            // 年-月-日：大月 31 天、小月 30 天、2 月 28 天
+            + "([1-9][0-9][0-9][0-9]|0[1-9][0-9][0-9]|00[1-9][0-9]|000[1-9])"
+            + "-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-8]))"
+            // 闰年 2 月 29 日：能被 4 整除且不能被 100 整除，或能被 400 整除，不含 0000 年
+            + "|([0-9][0-9](0[48]|[2468][048]|[13579][26])|(0[48]|[2468][048]|[13579][26])00)-02-29)"
+            + "([ T]([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9]([.][0-9][0-9]?[0-9]?[0-9]?[0-9]?[0-9]?[0-9]?[0-9]?[0-9]?)?)?)?$";
+
+    /**
+     * 达梦可转换为 DECIMAL(30, 10) 的 JSON 数字文本：在 {@link #JSON_NUMBER_PATTERN} 的基础上，十进制数的整数部分最多 20 位，
+     * 科学计数法的正指数最多为 19（尾数只有一位整数），即绝对值小于 1E+20。
+     * 达梦转换溢出时报错（MySQL 截断为最大值），超出范围的值按非法值处理为 NULL；同样不含 {n} 量词
+     */
+    static final String DM_NUMBER_PATTERN = "^-?([0-9]" + StrUtil.repeat("[0-9]?", 19) + "([.][0-9]+)?|[.][0-9]+"
+            + "|([0-9]([.][0-9]+)?|[.][0-9]+)[eE]([-][0-9][0-9]?|[+]?1?[0-9]))$";
+
+    /**
+     * 达梦 DECIMAL(30, 10) 的范围：绝对值小于 1E+20，使用整数字面量，比较不经过浮点数
+     */
+    private static final String DM_NUMBER_LIMIT = "100000000000000000000";
+
+    /**
+     * 问答文本的空白字符：Unicode White_Space 的 25 个字符（含空格），与 MySQL 8 的 ICU [[:space:]] 一致；
+     * SQL Server、PostgreSQL、达梦直接写入字面量的字符类，各数据库口径相同，不依赖 locale 的 POSIX [:space:]
+     *
+     * 直接写入字面量：JSqlParser 5.4 将 CHAR(n)、NCHAR(n) 解析为数据类型的隐式转换，不能拼接函数调用；
+     * 字符中没有单引号、反斜杠与字符类的特殊字符（]、^、-），无需转义。按码位生成，源码中不出现不可见字符与 U+2028、U+2029
+     */
+    private static final String JSON_WHITE_SPACES = new String(new int[]{
+            0x20, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x85, 0xA0, 0x1680,
+            0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006, 0x2007, 0x2008, 0x2009, 0x200A,
+            0x2028, 0x2029, 0x202F, 0x205F, 0x3000}, 0, 25);
+
+    /**
+     * Oracle JSON 路径中的空白字符：同 {@link #JSON_WHITE_SPACES}，空格以外的字符写为 JSON 字符串的 Unicode 转义
+     * （反斜杠、u 与 4 位十六进制），路径字符串的控制字符必须转义，SQL 文本也只含 ASCII；
+     * 转义在 JSON 路径中还原为字符后再按 like_regex 匹配，正则为 25 个字符，远小于 512 字节上限
+     */
+    private static final String ORACLE_JSON_WHITE_SPACES = JSON_WHITE_SPACES.codePoints()
+            .mapToObj(codePoint -> codePoint == ' ' ? " " : "\\" + 'u' + String.format("%04X", codePoint))
+            .collect(Collectors.joining());
+
+    /**
+     * Oracle JSON_TABLE 的列：t 为元素的 type()（string、number、boolean、null、array、object），
+     * v 为 VARCHAR2(4000) 文本（超过 4000 字节、数组与对象为 NULL），r 为 FORMAT JSON WITH WRAPPER 的原文（例如 [1.00E0]），
+     * 数字按 r 的原文比较，不经过 NUMBER，见 {@link #oracleJsonNumberKey(String)}
+     */
+    private static final String ORACLE_JSON_TABLE_COLUMNS = "t VARCHAR2(16) PATH '$.type()', v VARCHAR2(4000) PATH '$',"
+            + " r VARCHAR2(4000) FORMAT JSON WITH WRAPPER PATH '$'";
+
+    /**
+     * Oracle 包装为数组的 JSON 数字原文，例如 [-12.50e+3]：分组 1 为符号，2 为整数部分，4 为小数部分，6 为指数（可带符号）；
+     * 只用于 type() 为 number 的元素，整数与小数部分不会同时为空；整数部分为空（例如 [.5]）时按 0 位整数计算。
+     * 方括号用反斜杠转义（Oracle 与 Java 正则语义一致），只使用分组、字符类与 ?、*、+ 量词，不含 {n} 量词，避免被 Wrapper 当作编号参数
+     */
+    static final String ORACLE_JSON_NUMBER_RAW_PATTERN = "^\\[ *(-?)([0-9]*)([.]([0-9]+))?([eE]([-+]?[0-9]+))? *\\]$";
 
     /**
      * 方言

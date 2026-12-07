@@ -5,8 +5,7 @@ import cn.iocoder.yudao.module.oa.enums.supply.*;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import com.baomidou.mybatisplus.annotation.*;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
+import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 
 import java.time.LocalDateTime;
 
@@ -18,8 +17,6 @@ import java.time.LocalDateTime;
 @TableName(value = "oa_supply_apply_item", autoResultMap = true)
 @KeySequence("oa_supply_apply_item_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class OaSupplyApplyItemDO extends BaseDO {
 
     /**

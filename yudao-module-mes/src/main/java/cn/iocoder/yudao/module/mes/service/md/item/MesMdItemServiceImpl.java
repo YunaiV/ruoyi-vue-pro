@@ -94,6 +94,9 @@ public class MesMdItemServiceImpl implements MesMdItemService {
         itemMapper.updateById(updateObj);
     }
 
+    /**
+     * 校验物料的保存数据：编码、名称唯一，物料分类存在且是叶子分类，计量单位存在
+     */
     private void validateItemSaveData(MesMdItemSaveReqVO reqVO) {
         // 校验物料编码的唯一性
         validateItemCodeUnique(reqVO.getId(), reqVO.getCode());
@@ -157,12 +160,15 @@ public class MesMdItemServiceImpl implements MesMdItemService {
     @Override
     public MesMdItemDO validateItemExistsAndEnable(Long id) {
         MesMdItemDO item = validateItemExists(id);
-        if (ObjUtil.notEqual(CommonStatusEnum.ENABLE.getStatus(), item.getStatus())) {
+        if (!CommonStatusEnum.isEnable(item.getStatus())) {
             throw exception(MD_ITEM_IS_DISABLE);
         }
         return item;
     }
 
+    /**
+     * 校验物料产品编码唯一
+     */
     private void validateItemCodeUnique(Long id, String code) {
         MesMdItemDO item = itemMapper.selectByCode(code);
         if (item == null) {
@@ -173,6 +179,9 @@ public class MesMdItemServiceImpl implements MesMdItemService {
         }
     }
 
+    /**
+     * 校验物料产品名称唯一
+     */
     private void validateItemNameUnique(Long id, String name) {
         MesMdItemDO item = itemMapper.selectByName(name);
         if (item == null) {
@@ -183,17 +192,23 @@ public class MesMdItemServiceImpl implements MesMdItemService {
         }
     }
 
+    /**
+     * 校验物料分类存在，且是叶子分类（没有子分类）
+     */
     private void validateItemTypeExists(Long itemTypeId) {
         if (itemTypeService.getItemType(itemTypeId) == null) {
             throw exception(MD_ITEM_TYPE_NOT_EXISTS);
         }
         // 校验必须是叶子分类（没有子分类）
-        List<MesMdItemTypeDO> children = itemTypeService.getItemTypeChildrenList(itemTypeId);
+        List<MesMdItemTypeDO> children = itemTypeService.getChildItemTypeList(itemTypeId);
         if (CollUtil.isNotEmpty(children)) {
             throw exception(MD_ITEM_TYPE_NOT_LEAF);
         }
     }
 
+    /**
+     * 校验计量单位存在
+     */
     private void validateUnitMeasureExists(Long unitMeasureId) {
         if (unitMeasureService.getUnitMeasure(unitMeasureId) == null) {
             throw exception(MD_UNIT_MEASURE_NOT_EXISTS);
@@ -249,7 +264,7 @@ public class MesMdItemServiceImpl implements MesMdItemService {
         if (pageReqVO.getItemTypeId() != null) {
             itemTypeIds = new HashSet<>();
             itemTypeIds.add(pageReqVO.getItemTypeId());
-            List<MesMdItemTypeDO> children = itemTypeService.getItemTypeChildrenList(pageReqVO.getItemTypeId());
+            List<MesMdItemTypeDO> children = itemTypeService.getChildItemTypeList(pageReqVO.getItemTypeId());
             itemTypeIds.addAll(convertSet(children, MesMdItemTypeDO::getId));
         }
         // 分页查询

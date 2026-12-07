@@ -56,13 +56,13 @@ public interface IotDeviceModbusPointService {
     PageResult<IotDeviceModbusPointDO> getDeviceModbusPointPage(IotDeviceModbusPointPageReqVO pageReqVO);
 
     /**
-     * 物模型变更时，更新关联点位的冗余字段（identifier、name）
+     * 物模型变更时，批量更新关联点位的冗余字段（identifier、name）：同一个物模型下可以有多台设备的点位
      *
      * @param thingModelId 物模型编号
      * @param identifier   物模型标识符
      * @param name         物模型名称
      */
-    void updateDeviceModbusPointByThingModel(Long thingModelId, String identifier, String name);
+    void updateDeviceModbusPointListByThingModelId(Long thingModelId, String identifier, String name);
 
     /**
      * 根据设备编号批量获得启用的点位配置 Map

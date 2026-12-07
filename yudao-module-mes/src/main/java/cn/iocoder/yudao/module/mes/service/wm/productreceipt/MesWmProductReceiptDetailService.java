@@ -47,7 +47,7 @@ public interface MesWmProductReceiptDetailService {
      * @param receiptId 收货单编号
      * @return 明细列表
      */
-    List<MesWmProductReceiptDetailDO> getProductReceiptDetailListByRecptId(Long receiptId);
+    List<MesWmProductReceiptDetailDO> getProductReceiptDetailListByReceiptId(Long receiptId);
 
     /**
      * 按收货单行编号获得明细列表
@@ -69,6 +69,6 @@ public interface MesWmProductReceiptDetailService {
      *
      * @param receiptId 收货单编号
      */
-    void deleteProductReceiptDetailByRecptId(Long receiptId);
+    void deleteProductReceiptDetailByReceiptId(Long receiptId);
 
 }

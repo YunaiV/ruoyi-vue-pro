@@ -17,6 +17,11 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * 砍价助力 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface BargainHelpMapper extends BaseMapperX<BargainHelpDO> {
 
@@ -26,7 +31,7 @@ public interface BargainHelpMapper extends BaseMapperX<BargainHelpDO> {
                 .eq(BargainHelpDO::getActivityId, activityId));
     }
 
-    default Long selectUserCountMapByRecordId(Long recordId) {
+    default Long selectCountByRecordId(Long recordId) {
         return selectCount(BargainHelpDO::getRecordId, recordId);
     }
 
@@ -36,7 +41,7 @@ public interface BargainHelpMapper extends BaseMapperX<BargainHelpDO> {
                 .eq(BargainHelpDO::getRecordId, recordId));
     }
 
-    default Map<Long, Integer> selectUserCountMapByActivityId(Collection<Long> activityIds) {
+    default Map<Long, Integer> selectUserCountMapByActivityIds(Collection<Long> activityIds) {
         // SQL count 查询
         List<Map<String, Object>> result = selectMaps(new QueryWrapper<BargainHelpDO>()
                 .select("COUNT(DISTINCT(user_id)) AS userCount, activity_id AS activityId")
@@ -51,7 +56,7 @@ public interface BargainHelpMapper extends BaseMapperX<BargainHelpDO> {
                 record -> MapUtil.getInt(record, "userCount" ));
     }
 
-    default Map<Long, Integer> selectUserCountMapByRecordId(Collection<Long> recordIds) {
+    default Map<Long, Integer> selectUserCountMapByRecordIds(Collection<Long> recordIds) {
         // SQL count 查询
         List<Map<String, Object>> result = selectMaps(new QueryWrapper<BargainHelpDO>()
                 .select("COUNT(1) AS userCount, record_id AS recordId")

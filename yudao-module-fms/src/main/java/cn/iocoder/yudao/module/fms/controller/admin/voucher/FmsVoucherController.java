@@ -138,7 +138,7 @@ public class FmsVoucherController {
     @Operation(summary = "审核或反审核凭证")
     @PreAuthorize("@ss.hasPermission('fms:voucher:review')")
     public CommonResult<Boolean> updateVoucherReviewStatus(@Valid @RequestBody FmsVoucherReviewReqVO reviewReqVO) {
-        voucherService.updateVoucherReviewStatus(reviewReqVO.getAccountSetId(),
+        voucherService.updateVoucherListReviewStatus(reviewReqVO.getAccountSetId(),
                 reviewReqVO.getIds(), reviewReqVO.getStatus(), getLoginUserId());
         return success(true);
     }
@@ -258,7 +258,7 @@ public class FmsVoucherController {
             throw exception(VOUCHER_IMPORT_TEMPLATE_INVALID);
         }
         // 2. 导入凭证
-        FmsVoucherImportRespVO respVO = voucherService.importVoucher(
+        FmsVoucherImportRespVO respVO = voucherService.importVoucherList(
                 accountSetId, rows, getLoginUserId());
 
         // 3. 生成错误数据文件

@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.pay.service.app;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.pay.controller.admin.app.vo.PayAppCreateReqVO;
@@ -9,7 +10,6 @@ import cn.iocoder.yudao.module.pay.controller.admin.app.vo.PayAppUpdateReqVO;
 import cn.iocoder.yudao.module.pay.convert.app.PayAppConvert;
 import cn.iocoder.yudao.module.pay.dal.dataobject.app.PayAppDO;
 import cn.iocoder.yudao.module.pay.dal.mysql.app.PayAppMapper;
-import cn.iocoder.yudao.module.pay.enums.ErrorCodeConstants;
 import cn.iocoder.yudao.module.pay.service.order.PayOrderService;
 import cn.iocoder.yudao.module.pay.service.refund.PayRefundService;
 import org.springframework.context.annotation.Lazy;
@@ -67,23 +67,25 @@ public class PayAppServiceImpl implements PayAppService {
         appMapper.updateById(updateObj);
     }
 
+    /**
+     * 校验应用标识唯一
+     *
+     * @param id 应用编号；为空时表示新增，只要存在相同 appKey 的应用就不通过
+     * @param appKey 应用标识
+     */
     void validateAppKeyUnique(Long id, String appKey) {
         PayAppDO app = appMapper.selectByAppKey(appKey);
         if (app == null) {
             return;
         }
-        // 如果 id 为空，说明不用比较是否为相同 appKey 的应用
-        if (id == null) {
-            throw exception(APP_KEY_EXISTS);
-        }
-        if (!app.getId().equals(id)) {
+        if (ObjUtil.notEqual(app.getId(), id)) {
             throw exception(APP_KEY_EXISTS);
         }
     }
 
     @Override
     public void updateAppStatus(Long id, Integer status) {
-        // 校验商户存在
+        // 校验应用存在
         validateAppExists(id);
         // 更新状态
         appMapper.updateById(new PayAppDO().setId(id).setStatus(status));
@@ -105,6 +107,11 @@ public class PayAppServiceImpl implements PayAppService {
         appMapper.deleteById(id);
     }
 
+    /**
+     * 校验应用存在
+     *
+     * @param id 应用编号
+     */
     private void validateAppExists(Long id) {
         if (appMapper.selectById(id) == null) {
             throw exception(APP_NOT_FOUND);
@@ -135,13 +142,13 @@ public class PayAppServiceImpl implements PayAppService {
     }
 
     @Override
-    public PayAppDO validPayApp(Long appId) {
+    public PayAppDO validatePayApp(Long appId) {
         PayAppDO app = appMapper.selectById(appId);
         return validatePayApp(app);
     }
 
     @Override
-    public PayAppDO validPayApp(String appKey) {
+    public PayAppDO validatePayApp(String appKey) {
         PayAppDO app = appMapper.selectByAppKey(appKey);
         return validatePayApp(app);
     }
@@ -155,11 +162,11 @@ public class PayAppServiceImpl implements PayAppService {
     private PayAppDO validatePayApp(PayAppDO app) {
         // 校验是否存在
         if (app == null) {
-            throw exception(ErrorCodeConstants.APP_NOT_FOUND);
+            throw exception(APP_NOT_FOUND);
         }
         // 校验是否禁用
         if (CommonStatusEnum.isDisable(app.getStatus())) {
-            throw exception(ErrorCodeConstants.APP_IS_DISABLE);
+            throw exception(APP_IS_DISABLE);
         }
         return app;
     }

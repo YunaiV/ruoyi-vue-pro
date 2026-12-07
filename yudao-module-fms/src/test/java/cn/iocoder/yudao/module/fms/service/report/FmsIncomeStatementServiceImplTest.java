@@ -47,6 +47,11 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
+/**
+ * {@link FmsIncomeStatementServiceImpl} 的单元测试类
+ *
+ * @author 芋道源码
+ */
 @Import({FmsIncomeStatementServiceImpl.class, FmsReportCommonServiceImpl.class})
 public class FmsIncomeStatementServiceImplTest extends BaseDbUnitTest {
 
@@ -121,7 +126,6 @@ public class FmsIncomeStatementServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<FmsReportItemRespVO> result = incomeStatementService.getIncomeStatement(reqVO, 10L);
-
         // 断言
         assertEquals(3, result.size());
         assertEquals(new BigDecimal("1000.00"), result.get(0).getCurrentAmount());
@@ -147,7 +151,6 @@ public class FmsIncomeStatementServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<FmsReportItemRespVO> result = incomeStatementService.getIncomeStatement(buildQueryReqVO(), 10L);
-
         // 断言
         assertEquals(new BigDecimal("1000.00"), CollUtil.getFirst(result).getCurrentAmount());
         List<FmsReportFormulaRespVO> formulas = JsonUtils.parseArray(
@@ -184,7 +187,6 @@ public class FmsIncomeStatementServiceImplTest extends BaseDbUnitTest {
                 buildQueryReqVO("2026-08", "2026-08"), 10L);
         List<FmsReportItemRespVO> septemberResult = incomeStatementService.getIncomeStatement(
                 buildQueryReqVO("2026-09", "2026-09"), 10L);
-
         // 断言
         assertEquals(new BigDecimal("1000.00"), CollUtil.getFirst(augustResult).getCurrentAmount());
         assertEquals(new BigDecimal("1000.00"), CollUtil.getFirst(augustResultAfterUpdate).getCurrentAmount());
@@ -226,7 +228,6 @@ public class FmsIncomeStatementServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         incomeStatementService.updateIncomeStatementFormula(reqVO, 10L);
-
         // 断言
         String formula = incomeStatementReportMapper.selectById(currentReport.getId()).getFormula();
         assertEquals(oldFormula, incomeStatementConfigMapper.selectById(config.getId()).getFormula());
@@ -256,7 +257,7 @@ public class FmsIncomeStatementServiceImplTest extends BaseDbUnitTest {
         reqVO.setId(report.getId());
         reqVO.setFormulas(Collections.singletonList(formulaReqVO));
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> incomeStatementService.updateIncomeStatementFormula(reqVO, 10L),
                 REPORT_FORMULA_RULE_INVALID);
     }
@@ -276,7 +277,7 @@ public class FmsIncomeStatementServiceImplTest extends BaseDbUnitTest {
         reqVO.setId(report.getId());
         reqVO.setFormulas(Collections.emptyList());
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> incomeStatementService.updateIncomeStatementFormula(reqVO, 10L),
                 REPORT_CONFIG_NOT_EDITABLE);
     }
@@ -309,7 +310,6 @@ public class FmsIncomeStatementServiceImplTest extends BaseDbUnitTest {
         // 调用
         FmsIncomeStatementCheckRespVO result = incomeStatementService.checkIncomeStatement(
                 buildQueryReqVO(), 10L);
-
         // 断言
         assertTrue(result.getBalanced());
         assertEquals(new BigDecimal("0.00"), result.getDifferenceAmount());

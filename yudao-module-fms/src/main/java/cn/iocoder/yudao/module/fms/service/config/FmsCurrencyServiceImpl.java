@@ -157,6 +157,9 @@ public class FmsCurrencyServiceImpl implements FmsCurrencyService {
         return currencies;
     }
 
+    /**
+     * 校验币别存在且属于指定账套
+     */
     private FmsCurrencyDO validateCurrencyExists(Long accountSetId, Long id) {
         FmsCurrencyDO currency = currencyMapper.selectByIdAndAccountSetId(id, accountSetId);
         if (currency == null) {
@@ -165,6 +168,9 @@ public class FmsCurrencyServiceImpl implements FmsCurrencyService {
         return currency;
     }
 
+    /**
+     * 校验同一账套下币别编码唯一，id 为空表示新增
+     */
     private void validateCurrencyCodeUnique(Long id, Long accountSetId, String code) {
         FmsCurrencyDO currency = currencyMapper.selectByAccountSetIdAndCode(accountSetId, code);
         if (currency != null && ObjUtil.notEqual(currency.getId(), id)) {

@@ -20,13 +20,16 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils.buildBetweenTime;
 import static cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils.buildTime;
 import static cn.iocoder.yudao.framework.common.util.object.ObjectUtils.cloneIgnoreId;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertPojoEquals;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomCommonStatus;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomLongId;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
+import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomString;
 import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.MAIL_TEMPLATE_CODE_EXISTS;
 import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.MAIL_TEMPLATE_NOT_EXISTS;
 import static org.junit.jupiter.api.Assertions.*;
@@ -48,7 +51,7 @@ public class MailTemplateServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCreateMailTemplate_success() {
         // 准备参数
-        MailTemplateSaveReqVO reqVO = randomPojo(MailTemplateSaveReqVO.class)
+        MailTemplateSaveReqVO reqVO = randomPojo(MailTemplateSaveReqVO.class, o -> o.setStatus(randomCommonStatus()))
                 .setId(null); // 防止 id 被赋值
 
         // 调用
@@ -62,18 +65,19 @@ public class MailTemplateServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testUpdateMailTemplate_success() {
-        // mock 数据
-        MailTemplateDO dbMailTemplate = randomPojo(MailTemplateDO.class);
-        mailTemplateMapper.insert(dbMailTemplate);// @Sql: 先插入出一条存在的数据
         // 准备参数
+        Long id = randomLongId();
         MailTemplateSaveReqVO reqVO = randomPojo(MailTemplateSaveReqVO.class, o -> {
-            o.setId(dbMailTemplate.getId()); // 设置更新的 ID
+            o.setId(id); // 设置更新的 ID
+            o.setStatus(randomCommonStatus());
         });
+        // mock 数据：先插入出一条存在的数据
+        mailTemplateMapper.insert(randomPojo(MailTemplateDO.class, o -> o.setId(id)));
 
         // 调用
         mailTemplateService.updateMailTemplate(reqVO);
-        // 校验是否更新正确
-        MailTemplateDO mailTemplate = mailTemplateMapper.selectById(reqVO.getId()); // 获取最新的
+        // 断言：校验是否更新正确
+        MailTemplateDO mailTemplate = mailTemplateMapper.selectById(id); // 获取最新的
         assertPojoEquals(reqVO, mailTemplate);
     }
 
@@ -109,12 +113,13 @@ public class MailTemplateServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testUpdateMailTemplate_sameCode() {
-        // mock 数据
-        MailTemplateDO dbMailTemplate = randomPojo(MailTemplateDO.class);
-        mailTemplateMapper.insert(dbMailTemplate);
         // 准备参数
-        MailTemplateSaveReqVO reqVO = randomPojo(MailTemplateSaveReqVO.class)
-                .setId(dbMailTemplate.getId()).setCode(dbMailTemplate.getCode());
+        Long id = randomLongId();
+        String code = randomString();
+        MailTemplateSaveReqVO reqVO = randomPojo(MailTemplateSaveReqVO.class, o -> o.setStatus(randomCommonStatus()))
+                .setId(id).setCode(code);
+        // mock 数据：已有记录与参数的编号、编码都相同
+        mailTemplateMapper.insert(randomPojo(MailTemplateDO.class, o -> o.setId(id).setCode(code)));
 
         // 调用
         mailTemplateService.updateMailTemplate(reqVO);
@@ -156,6 +161,13 @@ public class MailTemplateServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetMailTemplatePage() {
+        // 准备参数
+        MailTemplatePageReqVO reqVO = new MailTemplatePageReqVO();
+        reqVO.setName("源");
+        reqVO.setCode("est_01");
+        reqVO.setAccountId(1L);
+        reqVO.setStatus(CommonStatusEnum.ENABLE.getStatus());
+        reqVO.setCreateTime(buildBetweenTime(2023, 2, 1, 2023, 2, 5));
         // mock 数据
         MailTemplateDO dbMailTemplate = randomPojo(MailTemplateDO.class, o -> { // 等会查询到
             o.setName("源码");
@@ -175,13 +187,6 @@ public class MailTemplateServiceImplTest extends BaseDbUnitTest {
         mailTemplateMapper.insert(cloneIgnoreId(dbMailTemplate, o -> o.setStatus(CommonStatusEnum.DISABLE.getStatus())));
         // 测试 createTime 不匹配
         mailTemplateMapper.insert(cloneIgnoreId(dbMailTemplate, o -> o.setCreateTime(buildTime(2023, 1, 5))));
-        // 准备参数
-        MailTemplatePageReqVO reqVO = new MailTemplatePageReqVO();
-        reqVO.setName("源");
-        reqVO.setCode("est_01");
-        reqVO.setAccountId(1L);
-        reqVO.setStatus(CommonStatusEnum.ENABLE.getStatus());
-        reqVO.setCreateTime(buildBetweenTime(2023, 2, 1, 2023, 2, 5));
 
         // 调用
         PageResult<MailTemplateDO> pageResult = mailTemplateService.getMailTemplatePage(reqVO);
@@ -201,10 +206,11 @@ public class MailTemplateServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<MailTemplateDO> list = mailTemplateService.getMailTemplateList();
-        // 断言
+        // 断言：列表查询没有排序，按编号匹配后比较
         assertEquals(2, list.size());
-        assertEquals(dbMailTemplate01, list.get(0));
-        assertEquals(dbMailTemplate02, list.get(1));
+        Map<Long, MailTemplateDO> mailTemplateMap = convertMap(list, MailTemplateDO::getId);
+        assertEquals(dbMailTemplate01, mailTemplateMap.get(dbMailTemplate01.getId()));
+        assertEquals(dbMailTemplate02, mailTemplateMap.get(dbMailTemplate02.getId()));
     }
 
     @Test
@@ -511,9 +517,9 @@ public class MailTemplateServiceImplTest extends BaseDbUnitTest {
     public void testFormatMailTemplateContent_unclosedPreTags() {
         // 准备参数：大量未闭合的标签（历史上多次正则扫描会对每个 <pre> 反复扫描到末尾，耗时平方级增长）
         Map<String, Object> params = new HashMap<>();
-        String content01 = cn.hutool.core.util.StrUtil.repeat("<pre>", 20000) + "末尾 &amp; 内容";
-        String content02 = cn.hutool.core.util.StrUtil.repeat("<pre><code class=\"a\">", 20000) + "末尾";
-        String content03 = cn.hutool.core.util.StrUtil.repeat("&lt;pre title=&quot;", 20000);
+        String content01 = StrUtil.repeat("<pre>", 20000) + "末尾 &amp; 内容";
+        String content02 = StrUtil.repeat("<pre><code class=\"a\">", 20000) + "末尾";
+        String content03 = StrUtil.repeat("&lt;pre title=&quot;", 20000);
 
         // 调用，并断言可终止，未闭合的标签按标准 HTML 自动修复，可见文字保留
         assertTimeoutPreemptively(Duration.ofSeconds(5), () -> {
@@ -524,7 +530,7 @@ public class MailTemplateServiceImplTest extends BaseDbUnitTest {
             assertFalse(result02.contains("<pre"));
             assertEquals("末尾", Jsoup.parseBodyFragment(result02).text());
             String result03 = mailTemplateService.formatMailTemplateContent(content03, params);
-            assertEquals(cn.hutool.core.util.StrUtil.repeat("<pre title=\"", 20000), Jsoup.parseBodyFragment(result03).text());
+            assertEquals(StrUtil.repeat("<pre title=\"", 20000), Jsoup.parseBodyFragment(result03).text());
         });
     }
 

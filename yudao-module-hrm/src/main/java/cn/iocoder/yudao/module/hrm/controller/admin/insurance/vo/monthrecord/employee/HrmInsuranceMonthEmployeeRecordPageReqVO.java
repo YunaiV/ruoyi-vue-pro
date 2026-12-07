@@ -6,11 +6,9 @@ import cn.iocoder.yudao.module.hrm.enums.insurance.employee.HrmInsuranceEmployee
 import io.swagger.v3.oas.annotations.media.Schema;
 import javax.validation.constraints.NotNull;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 
 @Schema(description = "管理后台 - HRM 员工月度社保分页 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
 public class HrmInsuranceMonthEmployeeRecordPageReqVO extends PageParam {
 
     @Schema(description = "月度社保表编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")

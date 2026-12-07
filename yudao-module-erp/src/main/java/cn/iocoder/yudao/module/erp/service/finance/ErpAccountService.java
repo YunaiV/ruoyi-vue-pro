@@ -28,7 +28,7 @@ public interface ErpAccountService {
     Long createAccount(@Valid ErpAccountSaveReqVO createReqVO);
 
     /**
-     * 更新ERP 结算账户
+     * 更新结算账户
      *
      * @param updateReqVO 更新信息
      */

@@ -10,6 +10,7 @@ import org.springframework.http.MediaType;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 import org.springframework.web.servlet.ModelAndView;
 
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -30,7 +31,7 @@ public class GlobalExceptionContentTypeResolver implements HandlerExceptionResol
     /**
      * Jackson 可输出的 JSON 类型，与 MappingJackson2HttpMessageConverter 默认支持的类型一致
      */
-    private static final List<MediaType> JSON_MEDIA_TYPES = java.util.Arrays.asList(
+    private static final List<MediaType> JSON_MEDIA_TYPES = Arrays.asList(
             MediaType.APPLICATION_JSON, new MediaType("application", "*+json"));
 
     @Override

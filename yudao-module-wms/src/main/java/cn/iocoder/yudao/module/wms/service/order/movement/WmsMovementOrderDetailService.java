@@ -30,11 +30,11 @@ public interface WmsMovementOrderDetailService {
     void updateMovementOrderDetailList(Long orderId, WmsMovementOrderSaveReqVO reqVO);
 
     /**
-     * 按移库单编号删除明细列表
+     * 按移库单编号删除明细
      *
      * @param orderId 移库单编号
      */
-    void deleteMovementOrderDetailListByOrderId(Long orderId);
+    void deleteMovementOrderDetailByOrderId(Long orderId);
 
     /**
      * 按移库单编号获得明细列表
@@ -42,7 +42,7 @@ public interface WmsMovementOrderDetailService {
      * @param orderId 移库单编号
      * @return 明细列表
      */
-    List<WmsMovementOrderDetailDO> getMovementOrderDetailList(Long orderId);
+    List<WmsMovementOrderDetailDO> getMovementOrderDetailListByOrderId(Long orderId);
 
     /**
      * 按移库单编号集合获得明细列表
@@ -50,7 +50,7 @@ public interface WmsMovementOrderDetailService {
      * @param orderIds 移库单编号集合
      * @return 明细列表
      */
-    List<WmsMovementOrderDetailDO> getMovementOrderDetailList(Collection<Long> orderIds);
+    List<WmsMovementOrderDetailDO> getMovementOrderDetailListByOrderIds(Collection<Long> orderIds);
 
     /**
      * 校验移库单明细列表存在

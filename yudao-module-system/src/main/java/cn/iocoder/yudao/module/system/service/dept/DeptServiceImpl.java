@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.system.service.dept;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.biz.system.permission.dto.DeptDataPermissionRespDTO;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
@@ -166,7 +166,7 @@ public class DeptServiceImpl implements DeptService {
             return;
         }
         // 1. 不能设置自己为父部门
-        if (Objects.equals(id, parentId)) {
+        if (ObjUtil.equals(id, parentId)) {
             throw exception(DEPT_PARENT_ERROR);
         }
         // 2. 父部门不存在
@@ -181,7 +181,7 @@ public class DeptServiceImpl implements DeptService {
         for (int i = 0; i < Short.MAX_VALUE; i++) {
             // 3.1 校验环路
             parentId = parentDept.getParentId();
-            if (Objects.equals(id, parentId)) {
+            if (ObjUtil.equals(id, parentId)) {
                 throw exception(DEPT_PARENT_IS_CHILD);
             }
             // 3.2 继续递归下一级父部门
@@ -205,7 +205,7 @@ public class DeptServiceImpl implements DeptService {
         if (id == null) {
             throw exception(DEPT_NAME_DUPLICATE);
         }
-        if (ObjectUtil.notEqual(dept.getId(), id)) {
+        if (ObjUtil.notEqual(dept.getId(), id)) {
             throw exception(DEPT_NAME_DUPLICATE);
         }
     }
@@ -255,10 +255,9 @@ public class DeptServiceImpl implements DeptService {
         Set<Long> visitedDeptIds = new HashSet<>();
         visitedDeptIds.add(id);
         DeptDO dept = getDept(id);
-        // TODO DONE @AI：使用 Short.MAX_VALUE 限制父链遍历次数，并通过已访问集合提前结束脏数据环路。
         for (int i = 0; i < Short.MAX_VALUE; i++) {
             if (dept == null || dept.getParentId() == null
-                    || ObjectUtil.equal(dept.getParentId(), DeptDO.PARENT_ID_ROOT)
+                    || ObjUtil.equals(dept.getParentId(), DeptDO.PARENT_ID_ROOT)
                     || visitedDeptIds.contains(dept.getParentId())) {
                 break;
             }
@@ -298,7 +297,7 @@ public class DeptServiceImpl implements DeptService {
             if (dept == null) {
                 throw exception(DEPT_NOT_FOUND);
             }
-            if (!CommonStatusEnum.ENABLE.getStatus().equals(dept.getStatus())) {
+            if (CommonStatusEnum.isDisable(dept.getStatus())) {
                 throw exception(DEPT_NOT_ENABLE, dept.getName());
             }
         });

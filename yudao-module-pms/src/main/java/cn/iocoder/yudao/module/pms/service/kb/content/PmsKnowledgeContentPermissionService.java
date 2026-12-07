@@ -32,7 +32,7 @@ public interface PmsKnowledgeContentPermissionService {
      * @param targetLibraryId 目标知识库编号
      * @return 原权限编号到新权限编号的映射
      */
-    Map<Long, Long> cloneContentPermissions(Collection<Long> permissionIds, Long targetLibraryId);
+    Map<Long, Long> cloneContentPermissionList(Collection<Long> permissionIds, Long targetLibraryId);
 
     /**
      * 校验当前用户对内容有读取权限
@@ -144,14 +144,14 @@ public interface PmsKnowledgeContentPermissionService {
      *
      * @param permissionIds 内容权限编号集合
      */
-    void deleteUnusedContentPermissions(Set<Long> permissionIds);
+    void deleteUnusedContentPermissionList(Set<Long> permissionIds);
 
     /**
      * 删除知识库的全部内容权限
      *
      * @param libraryId 知识库编号
      */
-    void deleteContentPermissionsByLibraryId(Long libraryId);
+    void deleteContentPermissionListByLibraryId(Long libraryId);
 
     /**
      * 删除知识库内容权限中指定用户和部门的协作者
@@ -160,6 +160,6 @@ public interface PmsKnowledgeContentPermissionService {
      * @param userIds 用户编号集合
      * @param deptIds 部门编号集合
      */
-    void deleteContentPermissionMembersByLibraryId(Long libraryId, Collection<Long> userIds, Collection<Long> deptIds);
+    void deleteContentPermissionMemberListByLibraryId(Long libraryId, Collection<Long> userIds, Collection<Long> deptIds);
 
 }

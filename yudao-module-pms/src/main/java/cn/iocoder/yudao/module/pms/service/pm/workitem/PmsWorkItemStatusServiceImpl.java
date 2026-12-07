@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.pms.service.pm.workitem;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.pms.controller.admin.pm.workitem.vo.status.PmsWorkItemBoardConfigSaveReqVO;
@@ -110,7 +110,7 @@ public class PmsWorkItemStatusServiceImpl implements PmsWorkItemStatusService {
         // 2. 更新状态及其全部工作项的语义状态
         workItemStatusMapper.updateById(BeanUtils.toBean(updateReqVO, PmsWorkItemStatusDO.class)
                 .setId(status.getId()).setName(name).setBoardName(status.getBoardName()));
-        workItemService.updateWorkItemStatusTypeByStatusId(status.getId(), updateReqVO.getStatusType());
+        workItemService.updateWorkItemListStatusByStatusId(status.getId(), updateReqVO.getStatusType());
     }
 
     @Override
@@ -124,13 +124,13 @@ public class PmsWorkItemStatusServiceImpl implements PmsWorkItemStatusService {
         validateActiveProject(project);
 
         // 2. 切换当前工作项类型的初始状态
-        workItemStatusMapper.updateDefaultStatusByProjectIdAndWorkItemType(
+        workItemStatusMapper.updateListDefaultStatusByProjectIdAndWorkItemType(
                 status.getProjectId(), status.getWorkItemType(), id);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void updateWorkItemStatusSort(PmsWorkItemStatusSortReqVO sortReqVO, Long userId) {
+    public void updateWorkItemStatusListSort(PmsWorkItemStatusSortReqVO sortReqVO, Long userId) {
         // 1.1 校验排序列表中的状态无重复且全部存在
         List<Long> statusIds = sortReqVO.getStatusIds();
         List<PmsWorkItemStatusDO> statuses = workItemStatusMapper.selectByIds(statusIds);
@@ -145,7 +145,7 @@ public class PmsWorkItemStatusServiceImpl implements PmsWorkItemStatusService {
         // 1.4 校验排序列表完整且属于同一项目和工作项类型
         List<PmsWorkItemStatusDO> allStatuses = workItemStatusMapper.selectListByProjectIdAndWorkItemType(
                 firstStatus.getProjectId(), firstStatus.getWorkItemType());
-        if (ObjectUtil.notEqual(convertSet(statusIds), convertSet(allStatuses, PmsWorkItemStatusDO::getId))) {
+        if (ObjUtil.notEqual(convertSet(statusIds), convertSet(allStatuses, PmsWorkItemStatusDO::getId))) {
             throw exception(WORK_ITEM_STATUS_SORT_INVALID);
         }
 
@@ -183,8 +183,8 @@ public class PmsWorkItemStatusServiceImpl implements PmsWorkItemStatusService {
         Map<Long, PmsWorkItemStatusDO> statusMap = CollUtil.isEmpty(statusIds) ? Collections.emptyMap()
                 : convertMap(workItemStatusMapper.selectByIds(statusIds), PmsWorkItemStatusDO::getId);
         if (statusMap.size() != statusIds.size() || statusMap.values().stream().anyMatch(status ->
-                ObjectUtil.notEqual(status.getProjectId(), project.getId())
-                        || ObjectUtil.notEqual(status.getWorkItemType(), saveReqVO.getWorkItemType()))) {
+                ObjUtil.notEqual(status.getProjectId(), project.getId())
+                        || ObjUtil.notEqual(status.getWorkItemType(), saveReqVO.getWorkItemType()))) {
             throw exception(WORK_ITEM_STATUS_SORT_INVALID);
         }
 
@@ -216,7 +216,7 @@ public class PmsWorkItemStatusServiceImpl implements PmsWorkItemStatusService {
         }
 
         // 2.3 先清除当前类型的旧状态映射，再按请求批量写入新映射
-        workItemStatusMapper.updateBoardNameByProjectIdAndWorkItemType(
+        workItemStatusMapper.updateListBoardNameByProjectIdAndWorkItemType(
                 project.getId(), saveReqVO.getWorkItemType(), null);
         for (PmsWorkItemBoardConfigSaveReqVO.Board board : saveReqVO.getBoards()) {
             if (CollUtil.isNotEmpty(board.getStatusIds())) {
@@ -243,12 +243,12 @@ public class PmsWorkItemStatusServiceImpl implements PmsWorkItemStatusService {
         Long workItemCount = workItemService.getWorkItemCountByStatusId(sourceStatus.getId());
         if (workItemCount > 0 || deleteReqVO.getTransferStatusId() != null) {
             if (deleteReqVO.getTransferStatusId() == null
-                    || ObjectUtil.equal(sourceStatus.getId(), deleteReqVO.getTransferStatusId())) {
+                    || ObjUtil.equals(sourceStatus.getId(), deleteReqVO.getTransferStatusId())) {
                 throw exception(WORK_ITEM_STATUS_TRANSFER_INVALID);
             }
             PmsWorkItemStatusDO targetStatus = validateWorkItemStatus(
                     deleteReqVO.getTransferStatusId(), sourceStatus.getProjectId(), sourceStatus.getWorkItemType());
-            workItemService.transferWorkItemStatus(
+            workItemService.updateWorkItemListStatusIdAndStatusByStatusId(
                     sourceStatus.getId(), targetStatus.getId(), targetStatus.getStatusType());
         }
 
@@ -294,6 +294,13 @@ public class PmsWorkItemStatusServiceImpl implements PmsWorkItemStatusService {
         return status;
     }
 
+    /**
+     * 初始化项目下某种工作项类型的系统状态（未开始、进行中、已完成），已存在的不重复创建
+     *
+     * @param projectId 项目编号
+     * @param workItemType 工作项类型
+     * @return 初始化后的状态列表
+     */
     private List<PmsWorkItemStatusDO> initWorkItemStatusList(Long projectId, Integer workItemType) {
         // 1. 查询项目工作项状态和已有系统状态编码
         List<PmsWorkItemStatusDO> statuses = workItemStatusMapper
@@ -310,6 +317,12 @@ public class PmsWorkItemStatusServiceImpl implements PmsWorkItemStatusService {
         return workItemStatusMapper.selectListByProjectIdAndWorkItemType(projectId, workItemType);
     }
 
+    /**
+     * 按状态所属的看板列名称，初始化项目下某种工作项类型的看板列；已有看板列时不处理
+     *
+     * @param projectId 项目编号
+     * @param workItemType 工作项类型
+     */
     private void initWorkItemBoardList(Long projectId, Integer workItemType) {
         // 1. 项目创建时已完成初始化，重复初始化直接结束
         List<PmsWorkItemBoardDO> boards = workItemBoardService.getWorkItemBoardList(projectId, workItemType);
@@ -396,8 +409,8 @@ public class PmsWorkItemStatusServiceImpl implements PmsWorkItemStatusService {
     @Override
     public PmsWorkItemStatusDO validateWorkItemStatus(Long id, Long projectId, Integer workItemType) {
         PmsWorkItemStatusDO status = getWorkItemStatus(id);
-        if (ObjectUtil.notEqual(projectId, status.getProjectId())
-                || ObjectUtil.notEqual(workItemType, status.getWorkItemType())) {
+        if (ObjUtil.notEqual(projectId, status.getProjectId())
+                || ObjUtil.notEqual(workItemType, status.getWorkItemType())) {
             throw exception(WORK_ITEM_STATUS_INVALID);
         }
         return status;
@@ -414,7 +427,7 @@ public class PmsWorkItemStatusServiceImpl implements PmsWorkItemStatusService {
     @Override
     public void deleteWorkItemStatusListByProjectId(Long projectId) {
         workItemBoardService.deleteWorkItemBoardListByProjectId(projectId);
-        workItemStatusMapper.deleteByProjectId(projectId);
+        workItemStatusMapper.deleteListByProjectId(projectId);
     }
 
     /**
@@ -423,7 +436,7 @@ public class PmsWorkItemStatusServiceImpl implements PmsWorkItemStatusService {
      * @param project 项目
      */
     private void validateActiveProject(PmsProjectDO project) {
-        if (ObjectUtil.notEqual(PmsProjectStatusEnum.ACTIVE.getStatus(), project.getStatus())) {
+        if (ObjUtil.notEqual(PmsProjectStatusEnum.ACTIVE.getStatus(), project.getStatus())) {
             throw exception(PROJECT_STATUS_INVALID);
         }
     }
@@ -454,7 +467,7 @@ public class PmsWorkItemStatusServiceImpl implements PmsWorkItemStatusService {
     private void validateStatusNameUnique(Long id, Long projectId, Integer workItemType, String name) {
         PmsWorkItemStatusDO status = workItemStatusMapper
                 .selectByProjectIdAndWorkItemTypeAndName(projectId, workItemType, name);
-        if (status != null && ObjectUtil.notEqual(status.getId(), id)) {
+        if (status != null && ObjUtil.notEqual(status.getId(), id)) {
             throw exception(WORK_ITEM_STATUS_NAME_DUPLICATE);
         }
     }

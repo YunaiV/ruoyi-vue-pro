@@ -95,7 +95,7 @@ public interface DictDataService {
      * @param value    字典数据值
      * @return 字典数据
      */
-    DictDataDO getDictData(String dictType, String value);
+    DictDataDO getDictDataByDictTypeAndValue(String dictType, String value);
 
     /**
      * 解析获得指定的字典数据，从缓存中

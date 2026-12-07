@@ -20,8 +20,6 @@ import cn.iocoder.yudao.module.mes.enums.DictTypeConstants;
 @TableName("mes_wm_package")
 @KeySequence("mes_wm_package_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
@@ -29,6 +27,9 @@ public class MesWmPackageDO extends BaseDO {
 
     public static final Long PARENT_ID_ROOT = 0L;
 
+    /**
+     * 编号
+     */
     @TableId
     private Long id;
     /**

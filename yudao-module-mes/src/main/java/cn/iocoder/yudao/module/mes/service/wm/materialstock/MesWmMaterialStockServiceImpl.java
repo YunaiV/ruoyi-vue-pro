@@ -48,7 +48,7 @@ public class MesWmMaterialStockServiceImpl implements MesWmMaterialStockService 
     @Resource
     private MesWmWarehouseAreaService areaService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesWmWarehouseService warehouseService;
 
     @Override
@@ -76,7 +76,7 @@ public class MesWmMaterialStockServiceImpl implements MesWmMaterialStockService 
         if (pageReqVO.getItemTypeId() != null) {
             itemTypeIds = new HashSet<>();
             itemTypeIds.add(pageReqVO.getItemTypeId());
-            List<MesMdItemTypeDO> children = itemTypeService.getItemTypeChildrenList(pageReqVO.getItemTypeId());
+            List<MesMdItemTypeDO> children = itemTypeService.getChildItemTypeList(pageReqVO.getItemTypeId());
             itemTypeIds.addAll(convertSet(children, MesMdItemTypeDO::getId));
         }
         // 1.2 解析 itemId
@@ -110,7 +110,7 @@ public class MesWmMaterialStockServiceImpl implements MesWmMaterialStockService 
     }
 
     @Override
-    public void updateMaterialStockFrozen(Collection<Long> ids, boolean frozen) {
+    public void updateMaterialStockListFrozen(Collection<Long> ids, boolean frozen) {
         if (CollUtil.isEmpty(ids)) {
             return;
         }
@@ -137,7 +137,7 @@ public class MesWmMaterialStockServiceImpl implements MesWmMaterialStockService 
         if (CollUtil.isEmpty(ids)) {
             return Collections.emptyList();
         }
-        return materialStockMapper.selectListByIds(ids);
+        return materialStockMapper.selectByIds(ids);
     }
 
     @Override
@@ -161,7 +161,7 @@ public class MesWmMaterialStockServiceImpl implements MesWmMaterialStockService 
                 .itemId(itemId).itemTypeId(item.getItemTypeId())
                 .warehouseId(warehouseId).locationId(locationId).areaId(areaId)
                 .batchId(batchId).batchCode(batchCode).vendorId(vendorId)
-                .quantity(BigDecimal.ZERO) // 初始数量为 0，由 updateMaterialStockQuantity 更新
+                .quantity(BigDecimal.ZERO) // 初始数量为 0，由 updateMaterialStockQuantityIncr 更新
                 .receiptTime(receiptTime != null ? receiptTime : LocalDateTime.now())
                 .frozen(false)
                 .build();
@@ -170,16 +170,16 @@ public class MesWmMaterialStockServiceImpl implements MesWmMaterialStockService 
     }
 
     @Override
-    public void updateMaterialStockQuantity(Long id, BigDecimal quantity, boolean checkFlag) {
+    public void updateMaterialStockQuantityIncr(Long id, BigDecimal quantity, boolean checkFlag) {
         // 更新库存数量（Mapper 层 CAS 防负库存；checkFlag=false 时允许负数）
-        int updatedRows = materialStockMapper.updateQuantity(id, quantity, checkFlag);
+        int updatedRows = materialStockMapper.updateQuantityIncr(id, quantity, checkFlag);
         if (updatedRows == 0) {
             throw exception(WM_MATERIAL_STOCK_INSUFFICIENT);
         }
     }
 
     @Override
-    public void checkAreaMixingRule(Long areaId, Long itemId, Long batchId) {
+    public void validateAreaMixingRule(Long areaId, Long itemId, Long batchId) {
         // 1.1 校验库位必须存在
         MesWmWarehouseAreaDO area = areaService.validateWarehouseAreaExists(areaId);
 

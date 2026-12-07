@@ -61,9 +61,9 @@ public class PmsWorkItemLabelServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testValidateLabelIds_notExists() {
+    public void testValidateWorkItemLabelList_notExists() {
         // 调用，并断言异常
-        assertServiceException(() -> labelService.validateWorkItemLabelIds(
+        assertServiceException(() -> labelService.validateWorkItemLabelList(
                 Arrays.asList(randomLongId(), randomLongId())), WORK_ITEM_LABELS_INVALID);
     }
 

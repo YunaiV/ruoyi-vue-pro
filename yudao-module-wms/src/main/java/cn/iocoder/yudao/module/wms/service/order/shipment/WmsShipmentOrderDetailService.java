@@ -30,11 +30,11 @@ public interface WmsShipmentOrderDetailService {
     void updateShipmentOrderDetailList(Long orderId, WmsShipmentOrderSaveReqVO reqVO);
 
     /**
-     * 按出库单编号删除明细列表
+     * 按出库单编号删除明细
      *
      * @param orderId 出库单编号
      */
-    void deleteShipmentOrderDetailListByOrderId(Long orderId);
+    void deleteShipmentOrderDetailByOrderId(Long orderId);
 
     /**
      * 按出库单编号获得明细列表
@@ -42,7 +42,7 @@ public interface WmsShipmentOrderDetailService {
      * @param orderId 出库单编号
      * @return 明细列表
      */
-    List<WmsShipmentOrderDetailDO> getShipmentOrderDetailList(Long orderId);
+    List<WmsShipmentOrderDetailDO> getShipmentOrderDetailListByOrderId(Long orderId);
 
     /**
      * 按出库单编号集合获得明细列表
@@ -50,7 +50,7 @@ public interface WmsShipmentOrderDetailService {
      * @param orderIds 出库单编号集合
      * @return 明细列表
      */
-    List<WmsShipmentOrderDetailDO> getShipmentOrderDetailList(Collection<Long> orderIds);
+    List<WmsShipmentOrderDetailDO> getShipmentOrderDetailListByOrderIds(Collection<Long> orderIds);
 
     /**
      * 校验出库单明细列表存在

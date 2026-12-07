@@ -89,7 +89,7 @@ public class IotDeviceShadowController {
     @Operation(summary = "更新设备影子开关状态")
     @PreAuthorize("@ss.hasPermission('iot:device:shadow-update')")
     public CommonResult<Boolean> updateShadowStatus(@Valid @RequestBody IotDeviceShadowUpdateStatusReqVO reqVO) {
-        deviceShadowService.updateStatus(reqVO.getDeviceId(), reqVO.getStatus());
+        deviceShadowService.updateShadowStatus(reqVO.getDeviceId(), reqVO.getStatus());
         return success(true);
     }
 

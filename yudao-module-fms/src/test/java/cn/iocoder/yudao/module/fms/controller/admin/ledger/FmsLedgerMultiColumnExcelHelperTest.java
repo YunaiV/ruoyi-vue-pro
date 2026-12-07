@@ -15,6 +15,11 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+/**
+ * {@link FmsLedgerMultiColumnExcelHelper} 的单元测试类
+ *
+ * @author 芋道源码
+ */
 public class FmsLedgerMultiColumnExcelHelperTest {
 
     @Test
@@ -41,7 +46,6 @@ public class FmsLedgerMultiColumnExcelHelperTest {
         // 调用
         List<List<String>> head = FmsLedgerMultiColumnExcelHelper.buildHead(result);
         List<List<Object>> data = FmsLedgerMultiColumnExcelHelper.buildData(result);
-
         // 断言
         assertEquals(9, head.size());
         assertEquals(Arrays.asList("借", "660201/办公费"), head.get(7));

@@ -8,6 +8,7 @@ import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils;
+import cn.iocoder.yudao.framework.common.util.number.NumberUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
 import cn.iocoder.yudao.module.hrm.controller.admin.salary.vo.option.HrmSalaryOptionValueVO;
@@ -70,6 +71,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils.isBetween;
 import static cn.iocoder.yudao.framework.common.util.number.MoneyUtils.priceScale;
+import static cn.iocoder.yudao.framework.common.util.number.NumberUtils.zeroIfNull;
 import static cn.iocoder.yudao.module.hrm.enums.ErrorCodeConstants.SALARY_DATA_ILLEGAL;
 import static cn.iocoder.yudao.module.hrm.enums.ErrorCodeConstants.SALARY_MONTH_EMP_RECORD_NOT_EXISTS;
 import static cn.iocoder.yudao.module.hrm.enums.LogRecordConstants.HRM_SALARY_MONTH_EMPLOYEE_UPDATE_SUB_TYPE;
@@ -328,7 +330,7 @@ public class HrmSalaryMonthEmployeeRecordServiceImpl implements HrmSalaryMonthEm
                 HrmSalaryMonthEmployeeRecordDO.OptionValue summary = summaryMap.computeIfAbsent(
                         optionValue.getCode(), code -> HrmSalaryMonthEmployeeRecordDO.OptionValue.builder()
                                 .code(code).name(optionValue.getName()).value(BigDecimal.ZERO).build());
-                summary.setValue(summary.getValue().add(nvl(optionValue.getValue())));
+                summary.setValue(summary.getValue().add(zeroIfNull(optionValue.getValue())));
             }
         }
         return summaryMap.values().stream()
@@ -394,7 +396,7 @@ public class HrmSalaryMonthEmployeeRecordServiceImpl implements HrmSalaryMonthEm
     private List<HrmSalaryMonthEmployeeRecordDO.OptionValue> buildMonthOptionValues(
             List<HrmSalaryOptionValueVO> optionValues) {
         return convertList(optionValues, optionValue -> HrmSalaryMonthEmployeeRecordDO.OptionValue.builder()
-                .code(optionValue.getCode()).name(optionValue.getName()).value(nvl(optionValue.getValue()))
+                .code(optionValue.getCode()).name(optionValue.getName()).value(zeroIfNull(optionValue.getValue()))
                 .build());
     }
 
@@ -412,10 +414,10 @@ public class HrmSalaryMonthEmployeeRecordServiceImpl implements HrmSalaryMonthEm
             personalTax = BigDecimal.ZERO;
         } else if (Objects.equals(taxRule.getType(), HrmSalaryTaxTypeEnum.REMUNERATION.getType())) {
             taxable = calculateRemunerationTaxable(
-                    baseAmounts.getTaxableIncome(), nvl(taxRule.getThreshold()), taxRule.getDecimalScale());
+                    baseAmounts.getTaxableIncome(), zeroIfNull(taxRule.getThreshold()), taxRule.getDecimalScale());
             personalTax = calculateRemunerationTax(taxable, taxRule.getDecimalScale());
         } else {
-            BigDecimal threshold = nvl(taxRule.getThreshold());
+            BigDecimal threshold = zeroIfNull(taxRule.getThreshold());
             taxable = baseAmounts.getTaxableBeforeThreshold().subtract(threshold).max(BigDecimal.ZERO);
             personalTax = appendCumulativeSalaryTaxValues(values, optionMap, baseAmounts, threshold,
                     taxRule.getDecimalScale());
@@ -450,7 +452,7 @@ public class HrmSalaryMonthEmployeeRecordServiceImpl implements HrmSalaryMonthEm
             if (option == null) {
                 continue;
             }
-            BigDecimal amount = nvl(value.getValue());
+            BigDecimal amount = zeroIfNull(value.getValue());
             if (Objects.equals(option.getParentCode(), WITHHOLDING_PARENT_CODE)) {
                 currentSpecialDeduction = currentSpecialDeduction.add(amount);
             }
@@ -526,13 +528,13 @@ public class HrmSalaryMonthEmployeeRecordServiceImpl implements HrmSalaryMonthEm
                     HrmSalaryOptionDO option = optionMap.get(value.getCode());
                     return option != null && Objects.equals(option.getParentCode(), 260);
                 })
-                .map(value -> nvl(value.getValue()).max(BigDecimal.ZERO))
+                .map(value -> zeroIfNull(value.getValue()).max(BigDecimal.ZERO))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     private BigDecimal getOptionValue(List<HrmSalaryOptionValueVO> values, Integer code) {
         return values.stream().filter(value -> Objects.equals(value.getCode(), code)).findFirst()
-                .map(HrmSalaryOptionValueVO::getValue).map(HrmSalaryMonthEmployeeRecordServiceImpl::nvl)
+                .map(HrmSalaryOptionValueVO::getValue).map(NumberUtils::zeroIfNull)
                 .orElse(BigDecimal.ZERO).max(BigDecimal.ZERO);
     }
 
@@ -625,7 +627,7 @@ public class HrmSalaryMonthEmployeeRecordServiceImpl implements HrmSalaryMonthEm
         Map<Integer, BigDecimal> lastOptionMap = lastOptionValues.stream()
                 .filter(value -> value.getCode() != null)
                 .collect(Collectors.toMap(HrmSalaryOptionValueVO::getCode,
-                        value -> nvl(value.getValue()), (first, second) -> second));
+                        value -> zeroIfNull(value.getValue()), (first, second) -> second));
 
         SalaryBaseAmounts lastBaseAmounts = calculateSalaryBaseAmounts(lastOptionValues, optionMap);
         BigDecimal legacyIncome = lastOptionMap
@@ -633,13 +635,13 @@ public class HrmSalaryMonthEmployeeRecordServiceImpl implements HrmSalaryMonthEm
                 .add(lastBaseAmounts.getExpectedPaySalary());
         BigDecimal legacyDeductExpense = lastOptionMap
                 .getOrDefault(HrmSalaryOptionCodeEnum.LAST_MONTH_CUMULATIVE_DEDUCT_EXPENSE.getCode(), BigDecimal.ZERO)
-                .add(nvl(taxRule.getThreshold()));
+                .add(zeroIfNull(taxRule.getThreshold()));
         BigDecimal legacySpecialDeduction = lastOptionMap
                 .getOrDefault(HrmSalaryOptionCodeEnum.LAST_MONTH_CUMULATIVE_SPECIAL_DEDUCTION.getCode(), BigDecimal.ZERO)
                 .add(lastBaseAmounts.getCurrentSpecialDeduction());
         BigDecimal legacyPrepaidTax = lastOptionMap
                 .getOrDefault(HrmSalaryOptionCodeEnum.LAST_MONTH_PREPAID_TAX.getCode(), BigDecimal.ZERO)
-                .add(nvl(lastRecord.getPersonalTax()));
+                .add(zeroIfNull(lastRecord.getPersonalTax()));
 
         result.put(HrmSalaryOptionCodeEnum.LAST_MONTH_CUMULATIVE_INCOME.getCode(),
                 lastOptionMap.getOrDefault(HrmSalaryOptionCodeEnum.CURRENT_CUMULATIVE_INCOME.getCode(), legacyIncome));
@@ -667,7 +669,7 @@ public class HrmSalaryMonthEmployeeRecordServiceImpl implements HrmSalaryMonthEm
                 continue;
             }
             HrmSalaryOptionValueVO value = new HrmSalaryOptionValueVO();
-            value.setCode(option.getCode()).setName(option.getName()).setValue(nvl(updateValue.getValue()));
+            value.setCode(option.getCode()).setName(option.getName()).setValue(zeroIfNull(updateValue.getValue()));
             valueMap.put(value.getCode(), value);
         }
         return valueMap.values().stream()
@@ -854,10 +856,6 @@ public class HrmSalaryMonthEmployeeRecordServiceImpl implements HrmSalaryMonthEm
         return performanceAssessmentService.getPerformanceArchiveEmployeeCoefficientMap(
                 convertSet(performancePlans, HrmPerformancePlanDO::getId,
                         plan -> Boolean.TRUE.equals(plan.getSyncToSalary())), employeeIds);
-    }
-
-    private static BigDecimal nvl(BigDecimal value) {
-        return value == null ? BigDecimal.ZERO : value;
     }
 
     @Getter

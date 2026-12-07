@@ -37,7 +37,7 @@ public class MesWmWarehouseServiceImpl implements MesWmWarehouseService {
     @Resource
     private MesWmWarehouseLocationService locationService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesMdWorkstationService workstationService;
     @Resource
     private MesWmMaterialStockService materialStockService;
@@ -75,6 +75,9 @@ public class MesWmWarehouseServiceImpl implements MesWmWarehouseService {
         warehouseMapper.updateById(updateObj);
     }
 
+    /**
+     * 校验仓库的保存数据：编码、名称唯一
+     */
     private void validateWarehouseSaveData(MesWmWarehouseSaveReqVO reqVO) {
         // 校验编码唯一
         validateWarehouseCodeUnique(reqVO.getId(), reqVO.getCode());
@@ -82,6 +85,9 @@ public class MesWmWarehouseServiceImpl implements MesWmWarehouseService {
         validateWarehouseNameUnique(reqVO.getId(), reqVO.getName());
     }
 
+    /**
+     * 校验不是系统预置的虚拟线边仓库
+     */
     private void validateNotVirtual(String code) {
         if (MesWmWarehouseDO.WIP_VIRTUAL_WAREHOUSE.equals(code)) {
             throw exception(WM_WAREHOUSE_IS_VIRTUAL);
@@ -120,6 +126,9 @@ public class MesWmWarehouseServiceImpl implements MesWmWarehouseService {
         return warehouse;
     }
 
+    /**
+     * 校验仓库编码唯一
+     */
     private void validateWarehouseCodeUnique(Long id, String code) {
         MesWmWarehouseDO warehouse = warehouseMapper.selectByCode(code);
         if (warehouse == null) {
@@ -130,6 +139,9 @@ public class MesWmWarehouseServiceImpl implements MesWmWarehouseService {
         }
     }
 
+    /**
+     * 校验仓库名称唯一
+     */
     private void validateWarehouseNameUnique(Long id, String name) {
         MesWmWarehouseDO warehouse = warehouseMapper.selectByName(name);
         if (warehouse == null) {
@@ -160,7 +172,7 @@ public class MesWmWarehouseServiceImpl implements MesWmWarehouseService {
         if (CollUtil.isEmpty(ids)) {
             return Collections.emptyList();
         }
-        return warehouseMapper.selectListByIds(ids);
+        return warehouseMapper.selectByIds(ids);
     }
 
     @Override

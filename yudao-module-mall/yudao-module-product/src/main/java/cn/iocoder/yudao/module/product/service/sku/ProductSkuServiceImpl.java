@@ -116,7 +116,7 @@ public class ProductSkuServiceImpl implements ProductSkuService {
         }
 
         // 2. 校验，一个 SKU 下，没有重复的属性。校验方式是，遍历每个 SKU ，看看是否有重复的属性 propertyId
-        Map<Long, ProductPropertyValueDO> propertyValueMap = convertMap(productPropertyValueService.getPropertyValueListByPropertyId(propertyIds), ProductPropertyValueDO::getId);
+        Map<Long, ProductPropertyValueDO> propertyValueMap = convertMap(productPropertyValueService.getPropertyValueListByPropertyIds(propertyIds), ProductPropertyValueDO::getId);
         skus.forEach(sku -> {
             Set<Long> skuPropertyIds = convertSet(sku.getProperties(), propertyItem -> propertyValueMap.get(propertyItem.getValueId()).getPropertyId());
             if (skuPropertyIds.size() != sku.getProperties().size()) {
@@ -163,8 +163,8 @@ public class ProductSkuServiceImpl implements ProductSkuService {
     }
 
     @Override
-    public void deleteSkuBySpuId(Long spuId) {
-        productSkuMapper.deleteBySpuId(spuId);
+    public void deleteSkuListBySpuId(Long spuId) {
+        productSkuMapper.deleteListBySpuId(spuId);
     }
 
     @Override

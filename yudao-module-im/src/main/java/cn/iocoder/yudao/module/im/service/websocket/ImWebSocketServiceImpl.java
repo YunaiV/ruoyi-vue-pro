@@ -46,6 +46,9 @@ public class ImWebSocketServiceImpl implements ImWebSocketService {
         executeAfterTransaction(() -> getSelf().doBroadcastNotification(notification));
     }
 
+    /**
+     * 构建 WebSocket 通知对象
+     */
     private static ImNotificationWebSocketDTO buildNotification(Integer conversationType, Integer contentType,
                                                                 Object payload) {
         return new ImNotificationWebSocketDTO()
@@ -82,6 +85,9 @@ public class ImWebSocketServiceImpl implements ImWebSocketService {
         }
     }
 
+    /**
+     * 按传入顺序对目标用户去重，同一用户只推一次
+     */
     private static Set<Long> getDistinctUserIds(Collection<Long> userIds) {
         return convertLinkedSet(userIds, userId -> userId);
     }

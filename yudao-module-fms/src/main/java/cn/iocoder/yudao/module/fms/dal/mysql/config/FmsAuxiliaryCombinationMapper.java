@@ -29,7 +29,7 @@ public interface FmsAuxiliaryCombinationMapper extends BaseMapperX<FmsAuxiliaryC
                 .in(FmsAuxiliaryCombinationDO::getSubjectId, subjectIds));
     }
 
-    default void updateSubject(Long accountSetId, Long subjectId, FmsAuxiliaryCombinationDO updateObj) {
+    default void updateListByAccountSetIdAndSubjectId(Long accountSetId, Long subjectId, FmsAuxiliaryCombinationDO updateObj) {
         update(updateObj, new LambdaUpdateWrapper<FmsAuxiliaryCombinationDO>()
                 .eq(FmsAuxiliaryCombinationDO::getAccountSetId, accountSetId)
                 .eq(FmsAuxiliaryCombinationDO::getSubjectId, subjectId));

@@ -5,7 +5,6 @@ import cn.hutool.core.map.MapUtil;
 import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils;
 import cn.iocoder.yudao.framework.common.util.number.NumberUtils;
@@ -35,6 +34,7 @@ import javax.validation.Valid;
 import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -109,13 +109,6 @@ public class CrmCustomerController {
         return success(buildCustomerDetail(customer));
     }
 
-    public CrmCustomerRespVO buildCustomerDetail(CrmCustomerDO customer) {
-        if (customer == null) {
-            return null;
-        }
-        return buildCustomerDetailList(singletonList(customer)).get(0);
-    }
-
     @GetMapping("/page")
     @Operation(summary = "获得客户分页")
     @PreAuthorize("@ss.hasPermission('crm:customer:query')")
@@ -127,33 +120,6 @@ public class CrmCustomerController {
         }
         // 2. 拼接数据
         return success(new PageResult<>(buildCustomerDetailList(pageResult.getList()), pageResult.getTotal()));
-    }
-
-    public List<CrmCustomerRespVO> buildCustomerDetailList(List<CrmCustomerDO> list) {
-        if (CollUtil.isEmpty(list)) {
-            return java.util.Collections.emptyList();
-        }
-        // 1.1 获取创建人、负责人列表
-        Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(convertSetByFlatMap(list,
-                contact -> Stream.of(NumberUtils.parseLong(contact.getCreator()), contact.getOwnerUserId())));
-        Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(convertSet(userMap.values(), AdminUserRespDTO::getDeptId));
-        // 1.2 获取距离进入公海的时间
-        Map<Long, Long> poolDayMap = getPoolDayMap(list);
-        // 2. 转换成 VO
-        return BeanUtils.toBean(list, CrmCustomerRespVO.class, customerVO -> {
-            customerVO.setAreaName(AreaUtils.format(customerVO.getAreaId()));
-            // 2.1 设置创建人、负责人名称
-            MapUtils.findAndThen(userMap, NumberUtils.parseLong(customerVO.getCreator()),
-                    user -> customerVO.setCreatorName(user.getNickname()));
-            MapUtils.findAndThen(userMap, customerVO.getOwnerUserId(), user -> {
-                customerVO.setOwnerUserName(user.getNickname());
-                MapUtils.findAndThen(deptMap, user.getDeptId(), dept -> customerVO.setOwnerUserDeptName(dept.getName()));
-            });
-            // 2.2 设置距离进入公海的时间
-            if (customerVO.getOwnerUserId() != null) {
-                customerVO.setPoolDay(poolDayMap.get(customerVO.getId()));
-            }
-        });
     }
 
     @GetMapping("/put-pool-remind-page")
@@ -185,40 +151,6 @@ public class CrmCustomerController {
     @PreAuthorize("@ss.hasPermission('crm:customer:query')")
     public CommonResult<Long> getFollowCustomerCount() {
         return success(customerService.getFollowCustomerCount(getLoginUserId()));
-    }
-
-    /**
-     * 获取距离进入公海的时间 Map
-     *
-     * @param list 客户列表
-     * @return key 客户编号, value 距离进入公海的时间
-     */
-    private Map<Long, Long> getPoolDayMap(List<CrmCustomerDO> list) {
-        CrmCustomerPoolConfigDO poolConfig = customerPoolConfigService.getCustomerPoolConfig();
-        if (poolConfig == null || !poolConfig.getEnabled()) {
-            return MapUtil.empty();
-        }
-        list = CollectionUtils.filterList(list, customer -> {
-            // 特殊：如果没负责人，则说明已经在公海，不用计算
-            if (customer.getOwnerUserId() == null) {
-                return false;
-            }
-            // 已成交 or 已锁定，不进入公海
-            return !customer.getDealStatus() && !customer.getLockStatus();
-        });
-        return convertMap(list, CrmCustomerDO::getId, customer -> {
-            // 1.1 未成交放入公海天数
-            long dealExpireDay = poolConfig.getDealExpireDays() - LocalDateTimeUtils.between(customer.getOwnerTime());
-            // 1.2 未跟进放入公海天数
-            LocalDateTime lastTime = customer.getOwnerTime();
-            if (customer.getContactLastTime() != null && customer.getContactLastTime().isAfter(lastTime)) {
-                lastTime = customer.getContactLastTime();
-            }
-            long contactExpireDay = poolConfig.getContactExpireDays() - LocalDateTimeUtils.between(lastTime);
-            // 2. 返回最小的天数
-            long poolDay = Math.min(dealExpireDay, contactExpireDay);
-            return poolDay > 0 ? poolDay : 0;
-        });
     }
 
     @GetMapping(value = "/simple-list")
@@ -311,6 +243,76 @@ public class CrmCustomerController {
     public CommonResult<Boolean> distributeCustomer(@Valid @RequestBody CrmCustomerDistributeReqVO distributeReqVO) {
         customerService.receiveCustomer(distributeReqVO.getIds(), distributeReqVO.getOwnerUserId(), Boolean.FALSE);
         return success(true);
+    }
+
+    // ========== VO 拼装 ==========
+
+    private CrmCustomerRespVO buildCustomerDetail(CrmCustomerDO customer) {
+        if (customer == null) {
+            return null;
+        }
+        return buildCustomerDetailList(singletonList(customer)).get(0);
+    }
+
+    private List<CrmCustomerRespVO> buildCustomerDetailList(List<CrmCustomerDO> list) {
+        if (CollUtil.isEmpty(list)) {
+            return Collections.emptyList();
+        }
+        // 1.1 获取创建人、负责人列表
+        Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(convertSetByFlatMap(list,
+                contact -> Stream.of(NumberUtils.parseLong(contact.getCreator()), contact.getOwnerUserId())));
+        Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(convertSet(userMap.values(), AdminUserRespDTO::getDeptId));
+        // 1.2 获取距离进入公海的时间
+        Map<Long, Long> poolDayMap = getPoolDayMap(list);
+        // 2. 转换成 VO
+        return BeanUtils.toBean(list, CrmCustomerRespVO.class, customerVO -> {
+            customerVO.setAreaName(AreaUtils.format(customerVO.getAreaId()));
+            // 2.1 设置创建人、负责人名称
+            MapUtils.findAndThen(userMap, NumberUtils.parseLong(customerVO.getCreator()),
+                    user -> customerVO.setCreatorName(user.getNickname()));
+            MapUtils.findAndThen(userMap, customerVO.getOwnerUserId(), user -> {
+                customerVO.setOwnerUserName(user.getNickname());
+                MapUtils.findAndThen(deptMap, user.getDeptId(), dept -> customerVO.setOwnerUserDeptName(dept.getName()));
+            });
+            // 2.2 设置距离进入公海的时间
+            if (customerVO.getOwnerUserId() != null) {
+                customerVO.setPoolDay(poolDayMap.get(customerVO.getId()));
+            }
+        });
+    }
+
+    /**
+     * 获取距离进入公海的时间 Map
+     *
+     * @param list 客户列表
+     * @return key 客户编号, value 距离进入公海的时间
+     */
+    private Map<Long, Long> getPoolDayMap(List<CrmCustomerDO> list) {
+        CrmCustomerPoolConfigDO poolConfig = customerPoolConfigService.getCustomerPoolConfig();
+        if (poolConfig == null || !poolConfig.getEnabled()) {
+            return MapUtil.empty();
+        }
+        list = filterList(list, customer -> {
+            // 特殊：如果没负责人，则说明已经在公海，不用计算
+            if (customer.getOwnerUserId() == null) {
+                return false;
+            }
+            // 已成交 or 已锁定，不进入公海
+            return !customer.getDealStatus() && !customer.getLockStatus();
+        });
+        return convertMap(list, CrmCustomerDO::getId, customer -> {
+            // 1.1 未成交放入公海天数
+            long dealExpireDay = poolConfig.getDealExpireDays() - LocalDateTimeUtils.between(customer.getOwnerTime());
+            // 1.2 未跟进放入公海天数
+            LocalDateTime lastTime = customer.getOwnerTime();
+            if (customer.getContactLastTime() != null && customer.getContactLastTime().isAfter(lastTime)) {
+                lastTime = customer.getContactLastTime();
+            }
+            long contactExpireDay = poolConfig.getContactExpireDays() - LocalDateTimeUtils.between(lastTime);
+            // 2. 返回最小的天数
+            long poolDay = Math.min(dealExpireDay, contactExpireDay);
+            return poolDay > 0 ? poolDay : 0;
+        });
     }
 
 }

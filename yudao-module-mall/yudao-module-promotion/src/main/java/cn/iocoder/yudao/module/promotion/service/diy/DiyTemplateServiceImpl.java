@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.promotion.service.diy;
 
 import cn.hutool.core.util.BooleanUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.template.DiyTemplateCreateReqVO;
@@ -86,7 +87,7 @@ public class DiyTemplateServiceImpl implements DiyTemplateService {
         if (id == null) {
             throw exception(DIY_TEMPLATE_NAME_USED, name);
         }
-        if (!template.getId().equals(id)) {
+        if (ObjUtil.notEqual(template.getId(), id)) {
             throw exception(DIY_TEMPLATE_NAME_USED, name);
         }
     }
@@ -103,7 +104,7 @@ public class DiyTemplateServiceImpl implements DiyTemplateService {
         // 删除
         diyTemplateMapper.deleteById(id);
         // 删除模板下的页面
-        diyPageService.getDiyPageByTemplateId(id)
+        diyPageService.getDiyPageListByTemplateId(id)
                 .forEach(page -> diyPageService.deleteDiyPage(page.getId()));
     }
 

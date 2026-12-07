@@ -20,6 +20,7 @@ import org.mockito.Mock;
 import org.springframework.dao.DuplicateKeyException;
 
 import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.List;
 
 import static cn.iocoder.yudao.module.im.enums.ErrorCodeConstants.*;
@@ -161,9 +162,10 @@ public class ImFriendRequestServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testApplyFriend_reuseOldRequest() {
-        // 准备：双方都无关系，但存在历史申请 — 走 reset 复用
+        // 准备参数
         ImFriendRequestApplyReqVO reqVO = new ImFriendRequestApplyReqVO();
         reqVO.setToUserId(2L).setApplyContent("再来一次").setDisplayName("老张").setAddSource(2);
+        // mock 方法（双方都无关系，但存在历史申请，走 reset 复用）
         when(friendService.getFriendState(1L, 2L)).thenReturn(ImFriendStateEnum.NONE.getState());
         when(friendService.getFriend(2L, 1L)).thenReturn(null);
         ImFriendRequestDO old = new ImFriendRequestDO().setId(100L).setFromUserId(1L).setToUserId(2L)
@@ -175,10 +177,9 @@ public class ImFriendRequestServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         ImFriendRequestDO result = friendRequestService.applyFriend(1L, reqVO);
-
         // 断言：复用旧记录，未触发 insert
-        verify(friendRequestMapper).updateByIdReset(eq(100L), eq("再来一次"), eq("老张"), eq(2),
-                any(java.time.LocalDateTime.class));
+        verify(friendRequestMapper).updateResetById(eq(100L), eq("再来一次"), eq("老张"), eq(2),
+                any(LocalDateTime.class));
         verify(friendRequestMapper, never()).insert(any(ImFriendRequestDO.class));
         assertEquals(100L, result.getId());
         assertEquals("再来一次", result.getApplyContent());
@@ -189,9 +190,10 @@ public class ImFriendRequestServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testApplyFriend_insertDuplicateKey_reuseOldRequest() {
-        // 准备：首次查询不存在，插入时命中唯一键，回查到并发写入的旧申请
+        // 准备参数
         ImFriendRequestApplyReqVO reqVO = new ImFriendRequestApplyReqVO();
         reqVO.setToUserId(2L).setApplyContent("并发申请").setDisplayName("老张").setAddSource(2);
+        // mock 方法（首次查询不存在，插入时命中唯一键，回查到并发写入的旧申请）
         when(friendService.getFriendState(1L, 2L)).thenReturn(ImFriendStateEnum.NONE.getState());
         when(friendService.getFriend(2L, 1L)).thenReturn(null);
         ImFriendRequestDO old = new ImFriendRequestDO().setId(100L).setFromUserId(1L).setToUserId(2L)
@@ -203,9 +205,8 @@ public class ImFriendRequestServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         ImFriendRequestDO result = friendRequestService.applyFriend(1L, reqVO);
-
         // 断言：复用并重置旧申请，不向上抛数据库异常
-        verify(friendRequestMapper).updateByIdReset(eq(100L), eq("并发申请"), eq("老张"), eq(2),
+        verify(friendRequestMapper).updateResetById(eq(100L), eq("并发申请"), eq("老张"), eq(2),
                 any(LocalDateTime.class));
         assertEquals(100L, result.getId());
         assertEquals(ImFriendRequestHandleResultEnum.UNHANDLED.getResult(), result.getHandleResult());
@@ -326,7 +327,7 @@ public class ImFriendRequestServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testGetMyFriendRequestList_delegate() {
-        // 准备：mapper 返回 mock 数据
+        // mock 方法（游标记录与 Mapper 返回的列表）
         LocalDateTime updateTime = LocalDateTime.now();
         ImFriendRequestDO cursor = new ImFriendRequestDO();
         cursor.setId(99L);
@@ -335,10 +336,12 @@ public class ImFriendRequestServiceImplTest extends BaseMockitoUnitTest {
         one.setId(1L);
         when(friendRequestMapper.selectById(99L)).thenReturn(cursor);
         when(friendRequestMapper.selectMyList(1L, updateTime, 99L, 20))
-                .thenReturn(java.util.Collections.singletonList(one));
+                .thenReturn(Collections.singletonList(one));
 
-        // 调用 + 断言：cursor 由 Service 查询后传给 Mapper
-        assertEquals(1, friendRequestService.getMyFriendRequestList(1L, 99L, 20).size());
+        // 调用
+        List<ImFriendRequestDO> result = friendRequestService.getMyFriendRequestList(1L, 99L, 20);
+        // 断言：返回 Mapper 查到的列表，cursor 由 Service 查询后传给 Mapper
+        assertEquals(1, result.size());
         verify(friendRequestMapper).selectMyList(1L, updateTime, 99L, 20);
     }
 

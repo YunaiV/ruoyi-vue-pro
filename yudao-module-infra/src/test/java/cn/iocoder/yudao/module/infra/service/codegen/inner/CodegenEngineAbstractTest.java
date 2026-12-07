@@ -7,6 +7,7 @@ import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.core.util.ZipUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
+import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.infra.dal.dataobject.codegen.CodegenColumnDO;
 import cn.iocoder.yudao.module.infra.dal.dataobject.codegen.CodegenTableDO;
@@ -225,7 +226,7 @@ public abstract class CodegenEngineAbstractTest extends BaseMockitoUnitTest {
             String parentPath = StrUtil.subBefore(filePath, '/' + lastFilePath, true);
             String parentDir = StrUtil.subAfter(parentPath, '/', true);
             // index.vue 按页面语义稳定归档，避免结果迭代顺序导致列表页和表单页的快照路径互换
-            String contentPath = "index".equals(name) && ("form".equals(parentDir) || "detail".equals(parentDir))
+            String contentPath = "index".equals(name) && ObjectUtils.equalsAny(parentDir, "form", "detail")
                     ? ext + '/' + parentDir + '/' + name : ext + '/' + name;
             // ERP 多个子表的 form/index.vue 仍可能撞名，继续补充祖父目录区分
             if (usedContentPaths.contains(contentPath)) {

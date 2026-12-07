@@ -74,19 +74,19 @@ public interface DiscountActivityService {
     PageResult<DiscountActivityDO> getDiscountActivityPage(DiscountActivityPageReqVO pageReqVO);
 
     /**
-     * 获得活动编号，对应对应的商品列表
+     * 获得活动编号对应的商品列表
      *
      * @param activityId 活动编号
      * @return 活动的商品列表
      */
-    List<DiscountProductDO> getDiscountProductsByActivityId(Long activityId);
+    List<DiscountProductDO> getDiscountProductListByActivityId(Long activityId);
 
     /**
-     * 获得活动编号，对应对应的商品列表
+     * 获得活动编号对应的商品列表
      *
      * @param activityIds 活动编号
      * @return 活动的商品列表
      */
-    List<DiscountProductDO> getDiscountProductsByActivityId(Collection<Long> activityIds);
+    List<DiscountProductDO> getDiscountProductListByActivityIds(Collection<Long> activityIds);
 
 }

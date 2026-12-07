@@ -105,14 +105,14 @@ public interface MesProTaskService {
      *
      * @param workOrderId 工单编号
      */
-    void finishTaskByOrderId(Long workOrderId);
+    void finishTaskByWorkOrderId(Long workOrderId);
 
     /**
      * 根据工单编号，取消所有关联任务
      *
      * @param workOrderId 工单编号
      */
-    void cancelTaskByOrderId(Long workOrderId);
+    void cancelTaskByWorkOrderId(Long workOrderId);
 
     /**
      * 累加任务的已生产、合格、不合格数量
@@ -122,9 +122,9 @@ public interface MesProTaskService {
      * @param incrQualifyQuantity   本次合格品数量增量
      * @param incrUnqualifyQuantity 本次不合格品数量增量
      */
-    void updateProducedQuantity(Long id,
-                                BigDecimal incrProducedQuantity,
-                                BigDecimal incrQualifyQuantity,
-                                BigDecimal incrUnqualifyQuantity);
+    void updateTaskProducedQuantityIncr(Long id,
+                                        BigDecimal incrProducedQuantity,
+                                        BigDecimal incrQualifyQuantity,
+                                        BigDecimal incrUnqualifyQuantity);
 
 }

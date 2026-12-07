@@ -127,6 +127,9 @@ public class MesWmMiscIssueServiceImpl implements MesWmMiscIssueService {
                 .setId(id).setStatus(MesWmMiscIssueStatusEnum.FINISHED.getStatus()));
     }
 
+    /**
+     * 按出库单行创建出库事务（数量取负），扣减库存并记录流水
+     */
     private void createTransactionList(MesWmMiscIssueDO issue) {
         List<MesWmMiscIssueLineDO> lines = miscIssueLineService.getMiscIssueLineListByIssueId(issue.getId());
         wmTransactionService.createTransactionList(convertList(lines, line -> new MesWmTransactionSaveReqDTO()
@@ -162,6 +165,9 @@ public class MesWmMiscIssueServiceImpl implements MesWmMiscIssueService {
         return issue;
     }
 
+    /**
+     * 校验杂项出库单存在
+     */
     private MesWmMiscIssueDO validateMiscIssueExists(Long id) {
         MesWmMiscIssueDO issue = miscIssueMapper.selectById(id);
         if (issue == null) {
@@ -181,6 +187,9 @@ public class MesWmMiscIssueServiceImpl implements MesWmMiscIssueService {
         return issue;
     }
 
+    /**
+     * 校验杂项出库单编码唯一
+     */
     private void validateCodeUnique(Long id, String code) {
         MesWmMiscIssueDO issue = miscIssueMapper.selectByCode(code);
         if (issue == null) {

@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.report.controller.admin.ajreport.document;
 import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.servlet.ServletUtils;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.document.vo.AjDocumentDesignReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.document.vo.AjDocumentDesignRespVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.document.vo.AjDocumentImportRespVO;
@@ -11,7 +12,6 @@ import cn.iocoder.yudao.module.report.controller.admin.ajreport.report.vo.AjRepo
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.report.vo.AjReportPageReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.report.vo.AjReportRespVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.report.vo.AjReportSaveReqVO;
-import cn.iocoder.yudao.module.report.framework.ajreport.core.util.AjServletUtils;
 import cn.iocoder.yudao.module.report.service.ajreport.document.AjDocumentService;
 import cn.iocoder.yudao.module.report.service.ajreport.document.bo.AjDocumentExportBO;
 import io.swagger.v3.oas.annotations.Operation;
@@ -143,7 +143,7 @@ public class AjDocumentController {
     @ApiAccessLog(operateType = EXPORT)
     public void exportDocument(@Valid @RequestBody AjDocumentPreviewReqVO reqVO, HttpServletResponse response) throws IOException {
         AjDocumentExportBO file = documentService.exportDocument(reqVO);
-        AjServletUtils.writeAttachment(response, file.getFileName(), file.getContentType(), file.getContent());
+        ServletUtils.writeAttachment(response, file.getFileName(), file.getContentType(), file.getContent());
     }
 
     @PostMapping("/print")
@@ -152,7 +152,7 @@ public class AjDocumentController {
     @ApiAccessLog(operateType = EXPORT)
     public void printDocument(@Valid @RequestBody AjDocumentPreviewReqVO reqVO, HttpServletResponse response) throws IOException {
         AjDocumentExportBO file = documentService.printDocument(reqVO);
-        AjServletUtils.writeInline(response, file.getFileName(), file.getContentType(), file.getContent());
+        ServletUtils.writeInline(response, file.getFileName(), file.getContentType(), file.getContent());
     }
 
 }

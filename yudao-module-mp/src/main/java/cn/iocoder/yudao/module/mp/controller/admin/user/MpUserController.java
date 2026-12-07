@@ -2,10 +2,10 @@ package cn.iocoder.yudao.module.mp.controller.admin.user;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.mp.controller.admin.user.vo.MpUserPageReqVO;
 import cn.iocoder.yudao.module.mp.controller.admin.user.vo.MpUserRespVO;
 import cn.iocoder.yudao.module.mp.controller.admin.user.vo.MpUserUpdateReqVO;
-import cn.iocoder.yudao.module.mp.convert.user.MpUserConvert;
 import cn.iocoder.yudao.module.mp.dal.dataobject.user.MpUserDO;
 import cn.iocoder.yudao.module.mp.service.user.MpUserService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -34,7 +34,7 @@ public class MpUserController {
     @PreAuthorize("@ss.hasPermission('mp:user:query')")
     public CommonResult<PageResult<MpUserRespVO>> getUserPage(@Valid MpUserPageReqVO pageVO) {
         PageResult<MpUserDO> pageResult = mpUserService.getUserPage(pageVO);
-        return success(MpUserConvert.INSTANCE.convertPage(pageResult));
+        return success(BeanUtils.toBean(pageResult, MpUserRespVO.class));
     }
 
     @GetMapping("/get")
@@ -42,7 +42,7 @@ public class MpUserController {
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mp:user:query')")
     public CommonResult<MpUserRespVO> getUser(@RequestParam("id") Long id) {
-        return success(MpUserConvert.INSTANCE.convert(mpUserService.getUser(id)));
+        return success(BeanUtils.toBean(mpUserService.getUser(id), MpUserRespVO.class));
     }
 
     @PutMapping("/update")

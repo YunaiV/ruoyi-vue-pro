@@ -47,10 +47,10 @@ public interface ArticleMapper extends BaseMapperX<ArticleDO> {
                 .eqIfPresent(ArticleDO::getCategoryId, pageReqVO.getCategoryId()));
     }
 
-    default void updateBrowseCount(Long id) {
+    default void updateBrowseCountIncr(Long id) {
         update(null, new LambdaUpdateWrapper<ArticleDO>()
                 .eq(ArticleDO::getId, id)
-                .setSql("browse_count = browse_count + 1"));
+                .setIncrBy(ArticleDO::getBrowseCount, 1));
     }
 
 }

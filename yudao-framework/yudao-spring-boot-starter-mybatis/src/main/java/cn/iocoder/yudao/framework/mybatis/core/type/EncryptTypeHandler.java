@@ -13,8 +13,8 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 
 /**
- * 字段字段的 TypeHandler 实现类，基于 {@link AES} 实现
- * 可通过 jasypt.encryptor.password 配置项，设置密钥
+ * 加密字段的 TypeHandler 实现类，基于 {@link AES} 实现
+ * 可通过 mybatis-plus.encryptor.password 配置项，设置密钥
  *
  * @author 芋道源码
  */
@@ -61,6 +61,9 @@ public class EncryptTypeHandler extends BaseTypeHandler<String> {
         return getEncryptor().encryptBase64(rawValue);
     }
 
+    /**
+     * 获得 AES 加密器：首次使用时按配置项 {@link #ENCRYPTOR_PROPERTY_NAME} 构建并缓存，配置为空时抛出异常
+     */
     private static AES getEncryptor() {
         if (aes != null) {
             return aes;

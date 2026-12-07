@@ -15,8 +15,6 @@ import lombok.*;
 @TableName("mes_qc_indicator_result_detail")
 @KeySequence("mes_qc_indicator_result_detail_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

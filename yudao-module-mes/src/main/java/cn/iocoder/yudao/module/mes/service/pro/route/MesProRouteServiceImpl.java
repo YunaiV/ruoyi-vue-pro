@@ -41,16 +41,16 @@ public class MesProRouteServiceImpl implements MesProRouteService {
     private MesProRouteMapper routeMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesProRouteProcessService routeProcessService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesProRouteProductService routeProductService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesProRouteProductBomService routeProductBomService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesMdItemService itemService;
 
     @Override
@@ -81,7 +81,7 @@ public class MesProRouteServiceImpl implements MesProRouteService {
         // 1.1 校验存在
         MesProRouteDO route = validateRouteExists(id);
         // 1.2 启用时的校验
-        if (CommonStatusEnum.ENABLE.getStatus().equals(status)) {
+        if (CommonStatusEnum.isEnable(status)) {
             validateRouteEnable(id);
         }
 
@@ -114,6 +114,9 @@ public class MesProRouteServiceImpl implements MesProRouteService {
         return route;
     }
 
+    /**
+     * 校验工艺路线编码唯一
+     */
     private void validateRouteCodeUnique(Long id, String code) {
         MesProRouteDO route = routeMapper.selectByCode(code);
         if (route == null) {
@@ -168,7 +171,7 @@ public class MesProRouteServiceImpl implements MesProRouteService {
     @Override
     public void validateRouteNotEnable(Long routeId) {
         MesProRouteDO route = routeMapper.selectById(routeId);
-        if (route != null && CommonStatusEnum.ENABLE.getStatus().equals(route.getStatus())) {
+        if (route != null && CommonStatusEnum.isEnable(route.getStatus())) {
             throw exception(PRO_ROUTE_IS_ENABLE);
         }
     }

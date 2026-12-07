@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.system.dal.redis.auth;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.lang.Pair;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.module.system.enums.auth.AuthQrcodeStatusEnum;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -12,7 +13,6 @@ import javax.annotation.Resource;
 import java.time.Duration;
 import java.util.Collections;
 import java.util.List;
-import java.util.Objects;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.system.dal.redis.RedisKeyConstants.AUTH_QRCODE;
@@ -85,7 +85,7 @@ public class AdminAuthQrcodeRedisDAO {
         if (confirmedUserId == null) {
             throw exception(AUTH_QRCODE_INVALID);
         }
-        if (!Objects.equals(confirmedUserId, String.valueOf(userId))) {
+        if (ObjUtil.notEqual(confirmedUserId, String.valueOf(userId))) {
             throw exception(AUTH_QRCODE_ALREADY_CONFIRMED);
         }
     }
@@ -98,7 +98,7 @@ public class AdminAuthQrcodeRedisDAO {
         if (CollUtil.isEmpty(result)) {
             throw exception(AUTH_QRCODE_INVALID);
         }
-        if (Objects.equals(String.valueOf(result.get(0)), String.valueOf(AuthQrcodeStatusEnum.WAITING.getStatus()))) {
+        if (ObjUtil.equals(String.valueOf(result.get(0)), String.valueOf(AuthQrcodeStatusEnum.WAITING.getStatus()))) {
             return Pair.of(AuthQrcodeStatusEnum.WAITING, null);
         }
         return Pair.of(AuthQrcodeStatusEnum.CONFIRMED, Long.valueOf(String.valueOf(result.get(1))));

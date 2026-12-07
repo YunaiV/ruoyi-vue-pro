@@ -58,7 +58,7 @@ public class PmsWorkItemBoardServiceImpl implements PmsWorkItemBoardService {
 
     @Override
     public void deleteWorkItemBoardListByProjectId(Long projectId) {
-        workItemBoardMapper.deleteByProjectId(projectId);
+        workItemBoardMapper.deleteListByProjectId(projectId);
     }
 
 }

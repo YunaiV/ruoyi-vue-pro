@@ -58,7 +58,7 @@ public class AppDiyTemplateController {
             return null;
         }
         // 查询模板下的页面
-        List<DiyPageDO> pages = diyPageService.getDiyPageByTemplateId(diyTemplate.getId());
+        List<DiyPageDO> pages = diyPageService.getDiyPageListByTemplateId(diyTemplate.getId());
         String home = findFirst(pages, page -> DiyPageEnum.INDEX.getName().equals(page.getName()), DiyPageDO::getProperty);
         String user = findFirst(pages, page -> DiyPageEnum.MY.getName().equals(page.getName()), DiyPageDO::getProperty);
         // 拼接返回

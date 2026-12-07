@@ -32,7 +32,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import static cn.hutool.core.util.ObjectUtil.notEqual;
+import static cn.hutool.core.util.ObjUtil.notEqual;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.module.pms.enums.ErrorCodeConstants.KNOWLEDGE_DOCUMENT_FOLDER_INVALID;
@@ -148,7 +148,7 @@ public class PmsKnowledgeDocumentServiceImpl implements PmsKnowledgeDocumentServ
         boolean crossLibrary = notEqual(document.getLibraryId(), moveReqVO.getTargetLibraryId());
         Map<Long, Long> clonedPermissionIdMap = !crossLibrary
                 ? Collections.emptyMap()
-                : contentPermissionService.cloneContentPermissions(sourcePermissionIds, moveReqVO.getTargetLibraryId());
+                : contentPermissionService.cloneContentPermissionList(sourcePermissionIds, moveReqVO.getTargetLibraryId());
 
         // 3. 更新文档位置，并同步全部子文档所属知识库与权限
         for (PmsKnowledgeDocumentDO item : documents) {
@@ -167,11 +167,11 @@ public class PmsKnowledgeDocumentServiceImpl implements PmsKnowledgeDocumentServ
         // 4. 跨知识库移动时同步关注和最近浏览记录的当前归属
         if (crossLibrary) {
             Set<Long> documentIds = convertSet(documents, PmsKnowledgeDocumentDO::getId);
-            favoriteService.updateFavoriteLibraryIdByEntityIds(Collections.emptySet(), documentIds, moveReqVO.getTargetLibraryId());
-            viewRecordService.updateViewRecordLibraryIdByEntityIds(Collections.emptySet(), documentIds, moveReqVO.getTargetLibraryId());
+            favoriteService.updateFavoriteListLibraryIdByEntityIds(Collections.emptySet(), documentIds, moveReqVO.getTargetLibraryId());
+            viewRecordService.updateViewRecordListLibraryIdByEntityIds(Collections.emptySet(), documentIds, moveReqVO.getTargetLibraryId());
         }
         if (CollUtil.isNotEmpty(clonedPermissionIdMap)) {
-            contentPermissionService.deleteUnusedContentPermissions(sourcePermissionIds);
+            contentPermissionService.deleteUnusedContentPermissionList(sourcePermissionIds);
         }
     }
 
@@ -211,11 +211,11 @@ public class PmsKnowledgeDocumentServiceImpl implements PmsKnowledgeDocumentServ
     }
 
     @Override
-    public void restoreDocumentList(Collection<Long> ids) {
+    public void updateDocumentListRestored(Collection<Long> ids) {
         if (CollUtil.isEmpty(ids)) {
             return;
         }
-        documentMapper.updateToRestoreByIds(ids, PmsKnowledgeDocumentStatusEnum.NORMAL.getStatus());
+        documentMapper.updateRestoredByIds(ids, PmsKnowledgeDocumentStatusEnum.NORMAL.getStatus());
     }
 
     @Override
@@ -341,6 +341,12 @@ public class PmsKnowledgeDocumentServiceImpl implements PmsKnowledgeDocumentServ
                         libraryIds, PmsKnowledgeDocumentStatusEnum.NORMAL.getStatus());
     }
 
+    /**
+     * 校验文档存在；已移入回收站的文档按不存在处理
+     *
+     * @param id 文档编号
+     * @return 文档
+     */
     private PmsKnowledgeDocumentDO validateDocumentExists(Long id) {
         PmsKnowledgeDocumentDO document = documentMapper.selectById(id);
         if (document == null || PmsKnowledgeDocumentStatusEnum.RECYCLED.getStatus().equals(document.getStatus())) {

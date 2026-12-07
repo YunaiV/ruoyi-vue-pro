@@ -89,7 +89,7 @@ public class ErpSaleOutController {
     @Parameter(name = "ids", description = "编号数组", required = true)
     @PreAuthorize("@ss.hasPermission('erp:sale-out:delete')")
     public CommonResult<Boolean> deleteSaleOut(@RequestParam("ids") List<Long> ids) {
-        saleOutService.deleteSaleOut(ids);
+        saleOutService.deleteSaleOutList(ids);
         return success(true);
     }
 

@@ -45,8 +45,10 @@ public class PmsWorkItemCommentServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         Long workItemId = randomLongId();
         Long userId = randomLongId();
+        // mock 方法
         when(workItemService.getWritableWorkItem(eq(workItemId), anyLong()))
                 .thenReturn(new PmsWorkItemDO().setId(workItemId).setProjectId(randomLongId()));
+        // 准备参数
         PmsWorkItemCommentSaveReqVO rootReqVO = new PmsWorkItemCommentSaveReqVO()
                 .setWorkItemId(workItemId).setContent("  主评论  ");
 
@@ -68,6 +70,7 @@ public class PmsWorkItemCommentServiceImplTest extends BaseDbUnitTest {
         PmsWorkItemCommentDO mainComment = randomCommentDO(randomLongId(), randomLongId(), 0L);
         commentMapper.insert(mainComment);
         Long workItemId = randomLongId();
+        // mock 方法
         when(workItemService.getWritableWorkItem(eq(workItemId), anyLong()))
                 .thenReturn(new PmsWorkItemDO().setId(workItemId).setProjectId(randomLongId()));
 
@@ -97,6 +100,7 @@ public class PmsWorkItemCommentServiceImplTest extends BaseDbUnitTest {
         commentMapper.insert(root);
         PmsWorkItemCommentDO reply = randomCommentDO(root.getWorkItemId(), randomLongId(), root.getId());
         commentMapper.insert(reply);
+        // mock 方法
         when(workItemService.getWritableWorkItem(root.getWorkItemId(), userId))
                 .thenReturn(new PmsWorkItemDO().setId(root.getWorkItemId()).setProjectId(randomLongId()));
 

@@ -38,10 +38,10 @@ public class MesWmReturnSalesDetailServiceImpl implements MesWmReturnSalesDetail
     private MesWmReturnSalesDetailMapper returnSalesDetailMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesWmReturnSalesLineService returnSalesLineService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesWmReturnSalesService returnSalesService;
     @Resource
     private MesWmWarehouseAreaService warehouseAreaService;
@@ -110,6 +110,9 @@ public class MesWmReturnSalesDetailServiceImpl implements MesWmReturnSalesDetail
         returnSalesDetailMapper.deleteByLineId(lineId);
     }
 
+    /**
+     * 校验销售退货明细存在
+     */
     private MesWmReturnSalesDetailDO validateReturnSalesDetailExists(Long id) {
         MesWmReturnSalesDetailDO detail = returnSalesDetailMapper.selectById(id);
         if (detail == null) {
@@ -140,7 +143,7 @@ public class MesWmReturnSalesDetailServiceImpl implements MesWmReturnSalesDetail
         warehouseAreaService.validateWarehouseAreaExists(
                 reqVO.getWarehouseId(), reqVO.getLocationId(), reqVO.getAreaId());
         // 校验库位物料/批次混放规则
-        materialStockService.checkAreaMixingRule(reqVO.getAreaId(), reqVO.getItemId(), reqVO.getBatchId());
+        materialStockService.validateAreaMixingRule(reqVO.getAreaId(), reqVO.getItemId(), reqVO.getBatchId());
         // 校验明细总数量不超过行数量（排除自身）
         validateDetailQuantityNotExceed(reqVO.getLineId(), reqVO.getQuantity(), reqVO.getId(), line);
 

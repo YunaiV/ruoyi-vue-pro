@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.common.util.collection.MapUtils.findAndThen;
 
@@ -110,7 +111,7 @@ public class MesProTaskIssueController {
         Map<Long, MesMdUnitMeasureDO> unitMap = unitMeasureService.getUnitMeasureMap(
                 convertSet(list, MesProTaskIssueDO::getUnitMeasureId));
         // 拼接 VO
-        return cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList(list, issue -> {
+        return convertList(list, issue -> {
             MesProTaskIssueRespVO vo = BeanUtils.toBean(issue, MesProTaskIssueRespVO.class);
             findAndThen(itemMap, issue.getItemId(), item ->
                     vo.setItemCode(item.getCode()).setItemName(item.getName()).setItemSpecification(item.getSpecification()));

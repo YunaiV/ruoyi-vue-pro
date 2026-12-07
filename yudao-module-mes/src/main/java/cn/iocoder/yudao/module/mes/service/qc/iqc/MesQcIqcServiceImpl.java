@@ -22,6 +22,7 @@ import cn.iocoder.yudao.module.mes.service.qc.indicatorresult.MesQcIndicatorResu
 import cn.iocoder.yudao.module.mes.service.qc.template.MesQcTemplateItemService;
 import cn.iocoder.yudao.module.mes.service.wm.arrivalnotice.MesWmArrivalNoticeService;
 import cn.iocoder.yudao.module.mes.service.wm.outsourcereceipt.MesWmOutsourceReceiptService;
+import cn.iocoder.yudao.module.mes.util.MesQcDefectUtils;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -30,7 +31,6 @@ import org.springframework.validation.annotation.Validated;
 
 import javax.annotation.Resource;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.*;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -64,7 +64,7 @@ public class MesQcIqcServiceImpl implements MesQcIqcService {
     @Resource
     private MesMdItemService itemService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesQcIndicatorResultService indicatorResultService;
 
     @Resource
@@ -112,6 +112,9 @@ public class MesQcIqcServiceImpl implements MesQcIqcService {
         iqcMapper.updateById(updateObj);
     }
 
+    /**
+     * 校验来料检验单的保存数据：编码唯一，供应商、物料、检测人员存在
+     */
     private void validateIqcSaveData(MesQcIqcSaveReqVO reqVO) {
         // 校验编号唯一
         validateIqcCodeUnique(reqVO.getId(), reqVO.getCode());
@@ -178,9 +181,9 @@ public class MesQcIqcServiceImpl implements MesQcIqcService {
         // 2.1 删除主表
         iqcMapper.deleteById(id);
         // 2.2 级联删除行
-        iqcLineService.deleteListByIqcId(id);
+        iqcLineService.deleteIqcLineByIqcId(id);
         // 2.3 级联删除缺陷记录
-        defectRecordService.deleteListByQcTypeAndQcId(MesQcTypeEnum.IQC.getType(), id);
+        defectRecordService.deleteDefectRecordByQcTypeAndQcId(MesQcTypeEnum.IQC.getType(), id);
     }
 
     @Override
@@ -206,6 +209,9 @@ public class MesQcIqcServiceImpl implements MesQcIqcService {
         return iqc;
     }
 
+    /**
+     * 校验来料检验单（IQC）编码唯一
+     */
     private void validateIqcCodeUnique(Long id, String code) {
         MesQcIqcDO iqc = iqcMapper.selectByCode(code);
         if (iqc == null) {
@@ -274,18 +280,10 @@ public class MesQcIqcServiceImpl implements MesQcIqcService {
             }
         }
         // 2.2 计算缺陷率
-        BigDecimal criticalRate = BigDecimal.ZERO;
-        BigDecimal majorRate = BigDecimal.ZERO;
-        BigDecimal minorRate = BigDecimal.ZERO;
-        if (iqc.getCheckQuantity() != null && iqc.getCheckQuantity().compareTo(BigDecimal.ZERO) > 0) {
-            BigDecimal checkQty = iqc.getCheckQuantity();
-            criticalRate = BigDecimal.valueOf(totalCritical).multiply(BigDecimal.valueOf(100))
-                    .divide(checkQty, 2, RoundingMode.HALF_UP);
-            majorRate = BigDecimal.valueOf(totalMajor).multiply(BigDecimal.valueOf(100))
-                    .divide(checkQty, 2, RoundingMode.HALF_UP);
-            minorRate = BigDecimal.valueOf(totalMinor).multiply(BigDecimal.valueOf(100))
-                    .divide(checkQty, 2, RoundingMode.HALF_UP);
-        }
+        BigDecimal checkQuantity = iqc.getCheckQuantity();
+        BigDecimal criticalRate = MesQcDefectUtils.calculateDefectRate(totalCritical, checkQuantity);
+        BigDecimal majorRate = MesQcDefectUtils.calculateDefectRate(totalMajor, checkQuantity);
+        BigDecimal minorRate = MesQcDefectUtils.calculateDefectRate(totalMinor, checkQuantity);
         // 2.3 更新主表
         MesQcIqcDO updateIqc = new MesQcIqcDO().setId(iqcId)
                 .setCriticalQuantity(totalCritical).setMajorQuantity(totalMajor).setMinorQuantity(totalMinor)

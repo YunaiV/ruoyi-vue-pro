@@ -14,7 +14,7 @@ import org.springframework.validation.annotation.Validated;
 import javax.annotation.Resource;
 
 /**
- * 拼团活动 API 实现类
+ * 拼团记录 API 实现类
  *
  * @author HUIHUI
  */
@@ -37,7 +37,7 @@ public class CombinationRecordApiImpl implements CombinationRecordApi {
 
     @Override
     public CombinationRecordRespDTO getCombinationRecordByOrderId(Long userId, Long orderId) {
-        CombinationRecordDO record = combinationRecordService.getCombinationRecord(userId, orderId);
+        CombinationRecordDO record = combinationRecordService.getCombinationRecordByUserIdAndOrderId(userId, orderId);
         return BeanUtils.toBean(record, CombinationRecordRespDTO.class);
     }
 

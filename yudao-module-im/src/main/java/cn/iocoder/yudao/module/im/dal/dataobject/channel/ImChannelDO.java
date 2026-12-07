@@ -19,8 +19,6 @@ import lombok.*;
 @TableName("im_channel")
 @KeySequence("im_channel_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

@@ -122,7 +122,7 @@ public class MesQcOqcLineServiceImpl implements MesQcOqcLineService {
     }
 
     @Override
-    public void deleteByOqcId(Long oqcId) {
+    public void deleteOqcLineByOqcId(Long oqcId) {
         oqcLineMapper.deleteByOqcId(oqcId);
     }
 

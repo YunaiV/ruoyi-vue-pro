@@ -58,7 +58,7 @@ public class AppPayWalletRechargeController {
     @GetMapping("/page")
     @Operation(summary = "获得钱包充值记录分页")
     public CommonResult<PageResult<AppPayWalletRechargeRespVO>> getWalletRechargePage(@Valid PageParam pageReqVO) {
-        PageResult<PayWalletRechargeDO> pageResult = walletRechargeService.getWalletRechargePackagePage(
+        PageResult<PayWalletRechargeDO> pageResult = walletRechargeService.getWalletRechargePage(
                 getLoginUserId(), UserTypeEnum.MEMBER.getValue(), pageReqVO, true);
         if (CollUtil.isEmpty(pageResult.getList())) {
             return success(PageResult.empty(pageResult.getTotal()));

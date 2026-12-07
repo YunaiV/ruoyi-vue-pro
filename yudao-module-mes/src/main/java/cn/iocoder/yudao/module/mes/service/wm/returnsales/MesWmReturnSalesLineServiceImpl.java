@@ -40,14 +40,14 @@ public class MesWmReturnSalesLineServiceImpl implements MesWmReturnSalesLineServ
     private MesWmReturnSalesLineMapper returnSalesLineMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesWmReturnSalesService returnSalesService;
     @Resource
     private MesMdItemService itemService;
     @Resource
     private MesWmBatchService batchService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesWmReturnSalesDetailService returnSalesDetailService;
 
     @Override
@@ -140,6 +140,9 @@ public class MesWmReturnSalesLineServiceImpl implements MesWmReturnSalesLineServ
         }
     }
 
+    /**
+     * 按是否需要退货检验计算行的质量状态：需要检验为待检验，否则默认合格
+     */
     private Integer calculateQualityStatus(Boolean rqcCheckFlag) {
         if (Boolean.TRUE.equals(rqcCheckFlag)) {
             return MesWmQualityStatusEnum.PENDING.getStatus(); // 待检

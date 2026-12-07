@@ -106,12 +106,15 @@ public class PmsKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         PmsKnowledgeLibraryDO library = randomLibraryDO();
         libraryMapper.insert(library);
         memberMapper.insert(randomMemberDO(library.getId(), userId));
+        // mock 方法
         when(memberService.validateLibraryReadable(library.getId(), userId)).thenReturn(library);
         when(memberService.validateLibraryWritable(library.getId(), userId)).thenReturn(library);
+        // mock 数据
         PmsKnowledgeFolderDO folder = randomFolderDO(library.getId(), 0L);
         folderMapper.insert(folder);
         PmsKnowledgeDocumentDO parent = randomDocumentDO(library.getId(), 0L, 0L);
         documentMapper.insert(parent);
+        // mock 方法
         when(folderService.getFolder(folder.getId(), userId)).thenReturn(folder);
         // 准备参数
         PmsKnowledgeDocumentCreateReqVO reqVO = new PmsKnowledgeDocumentCreateReqVO()
@@ -137,6 +140,7 @@ public class PmsKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         PmsKnowledgeLibraryDO library = randomLibraryDO();
         libraryMapper.insert(library);
         memberMapper.insert(randomMemberDO(library.getId(), userId));
+        // mock 方法
         when(memberService.validateLibraryReadable(library.getId(), userId)).thenReturn(library);
         when(folderService.getFolder(0L, userId)).thenReturn(null);
         // 准备参数
@@ -163,8 +167,10 @@ public class PmsKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         PmsKnowledgeLibraryDO library = randomLibraryDO();
         libraryMapper.insert(library);
         memberMapper.insert(randomMemberDO(library.getId(), userId));
+        // mock 方法
         when(memberService.validateLibraryReadable(library.getId(), userId)).thenReturn(library);
         when(memberService.validateLibraryWritable(library.getId(), userId)).thenReturn(library);
+        // mock 数据
         PmsKnowledgeDocumentDO document = randomDocumentDO(library.getId(), 0L, 0L).setContent("旧正文");
         documentMapper.insert(document);
         // 准备参数
@@ -216,6 +222,7 @@ public class PmsKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         PmsKnowledgeDocumentDO document = randomDocumentDO(library.getId(), 0L, 0L)
                 .setContent("旧正文").setLabelIds(Arrays.asList(1L, 2L));
         documentMapper.insert(document);
+        // mock 方法
         doThrow(exception(KNOWLEDGE_DOCUMENT_LABEL_NOT_EXISTS)).when(documentLabelService)
                 .validateDocumentLabelList(eq(Arrays.asList(1L, 2L)));
         // 准备参数：原样提交旧标签
@@ -237,8 +244,10 @@ public class PmsKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         PmsKnowledgeLibraryDO library = randomLibraryDO();
         libraryMapper.insert(library);
         memberMapper.insert(randomMemberDO(library.getId(), userId));
+        // mock 方法
         when(memberService.validateLibraryReadable(library.getId(), userId)).thenReturn(library);
         when(memberService.validateLibraryWritable(library.getId(), userId)).thenReturn(library);
+        // mock 数据
         PmsKnowledgeDocumentDO parent = randomDocumentDO(library.getId(), 0L, 0L);
         documentMapper.insert(parent);
         PmsKnowledgeDocumentDO child = randomDocumentDO(library.getId(), 0L, parent.getId());
@@ -262,8 +271,10 @@ public class PmsKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         PmsKnowledgeLibraryDO library = randomLibraryDO();
         libraryMapper.insert(library);
         memberMapper.insert(randomMemberDO(library.getId(), userId));
+        // mock 方法
         when(memberService.validateLibraryReadable(library.getId(), userId)).thenReturn(library);
         when(memberService.validateLibraryWritable(library.getId(), userId)).thenReturn(library);
+        // mock 数据
         PmsKnowledgeDocumentDO parent = randomDocumentDO(library.getId(), 0L, 0L);
         documentMapper.insert(parent);
         PmsKnowledgeDocumentDO child = randomDocumentDO(library.getId(), 0L, parent.getId());
@@ -299,22 +310,27 @@ public class PmsKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         PmsKnowledgeLibraryDO sourceLibrary = randomLibraryDO();
         libraryMapper.insert(sourceLibrary);
         memberMapper.insert(randomMemberDO(sourceLibrary.getId(), userId));
+        // mock 方法
         when(memberService.validateLibraryReadable(sourceLibrary.getId(), userId)).thenReturn(sourceLibrary);
         when(memberService.validateLibraryWritable(sourceLibrary.getId(), userId)).thenReturn(sourceLibrary);
+        // mock 数据
         PmsKnowledgeLibraryDO targetLibrary = randomLibraryDO();
         libraryMapper.insert(targetLibrary);
         memberMapper.insert(randomMemberDO(targetLibrary.getId(), userId));
+        // mock 方法
         when(memberService.validateLibraryReadable(targetLibrary.getId(), userId)).thenReturn(targetLibrary);
         when(memberService.validateLibraryWritable(targetLibrary.getId(), userId)).thenReturn(targetLibrary);
+        // mock 数据
         PmsKnowledgeDocumentDO document = randomDocumentDO(sourceLibrary.getId(), 0L, 0L);
         documentMapper.insert(document);
         Long sourcePermissionId = document.getPermissionId();
+        // mock 方法（目标权限编号，由后面的 cloneContentPermissionList 桩返回）
         Long targetPermissionId = randomLongId();
         // 准备参数
         PmsKnowledgeDocumentMoveReqVO reqVO = new PmsKnowledgeDocumentMoveReqVO().setId(document.getId())
                 .setTargetLibraryId(targetLibrary.getId()).setTargetFolderId(0L).setTargetParentId(0L);
         // mock 方法
-        when(contentPermissionService.cloneContentPermissions(Collections.singleton(sourcePermissionId), targetLibrary.getId()))
+        when(contentPermissionService.cloneContentPermissionList(Collections.singleton(sourcePermissionId), targetLibrary.getId()))
                 .thenReturn(Collections.singletonMap(sourcePermissionId, targetPermissionId));
 
         // 调用
@@ -329,11 +345,11 @@ public class PmsKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         verify(memberService).validateLibraryAdmin(targetLibrary.getId(), userId);
         verify(contentPermissionService).validateContentPermissionManageable(
                 sourcePermissionId, sourceLibrary.getId(), userId);
-        verify(favoriteService).updateFavoriteLibraryIdByEntityIds(Collections.emptySet(),
+        verify(favoriteService).updateFavoriteListLibraryIdByEntityIds(Collections.emptySet(),
                 Collections.singleton(document.getId()), targetLibrary.getId());
-        verify(viewRecordService).updateViewRecordLibraryIdByEntityIds(Collections.emptySet(),
+        verify(viewRecordService).updateViewRecordListLibraryIdByEntityIds(Collections.emptySet(),
                 Collections.singleton(document.getId()), targetLibrary.getId());
-        verify(contentPermissionService).deleteUnusedContentPermissions(Collections.singleton(sourcePermissionId));
+        verify(contentPermissionService).deleteUnusedContentPermissionList(Collections.singleton(sourcePermissionId));
     }
 
     @Test
@@ -364,8 +380,10 @@ public class PmsKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         PmsKnowledgeLibraryDO library = randomLibraryDO();
         libraryMapper.insert(library);
         memberMapper.insert(randomMemberDO(library.getId(), userId));
+        // mock 方法
         when(memberService.validateLibraryReadable(library.getId(), userId)).thenReturn(library);
         when(memberService.validateLibraryWritable(library.getId(), userId)).thenReturn(library);
+        // mock 数据
         PmsKnowledgeDocumentDO document = randomDocumentDO(library.getId(), 0L, 0L);
         documentMapper.insert(document);
 
@@ -384,8 +402,10 @@ public class PmsKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         PmsKnowledgeLibraryDO library = randomLibraryDO();
         libraryMapper.insert(library);
         memberMapper.insert(randomMemberDO(library.getId(), userId));
+        // mock 方法
         when(memberService.validateLibraryReadable(library.getId(), userId)).thenReturn(library);
         when(memberService.validateLibraryWritable(library.getId(), userId)).thenReturn(library);
+        // mock 数据
         PmsKnowledgeDocumentDO document = randomDocumentDO(library.getId(), 0L, 0L);
         documentMapper.insert(document);
         documentMapper.updateById(new PmsKnowledgeDocumentDO().setId(document.getId())
@@ -432,6 +452,7 @@ public class PmsKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         documentMapper.insert(randomSearchDocumentDO(libraryId, randomLongId(), "产品私密文档", "不可见", 1));
         documentMapper.insert(randomSearchDocumentDO(otherLibraryId, readablePermissionId,
                 "产品已删除文档", "回收站", -1));
+        // mock 方法
         when(memberService.getReadableLibraryIdList(userId)).thenReturn(Arrays.asList(libraryId, otherLibraryId));
         when(contentPermissionService.getReadableContentPermissionIdSet(Arrays.asList(libraryId, otherLibraryId), userId))
                 .thenReturn(Collections.singleton(readablePermissionId));
@@ -453,6 +474,7 @@ public class PmsKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         Long userId = randomLongId();
         Long readableLibraryId = randomLongId();
+        // mock 方法
         when(memberService.getReadableLibraryIdList(userId))
                 .thenReturn(Collections.singletonList(readableLibraryId));
         // 准备参数
@@ -474,6 +496,7 @@ public class PmsKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         Long readablePermissionId = randomLongId();
         documentMapper.insert(randomSearchDocumentDO(libraryId, readablePermissionId, "产品说明", "普通正文", 1));
         documentMapper.insert(randomSearchDocumentDO(libraryId, readablePermissionId, "研发规范", "技术方案", 1));
+        // mock 方法
         when(memberService.getReadableLibraryIdList(userId)).thenReturn(Collections.singletonList(libraryId));
         when(contentPermissionService.getReadableContentPermissionIdSet(
                 Collections.singletonList(libraryId), userId))

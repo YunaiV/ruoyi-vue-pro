@@ -34,7 +34,7 @@ public class MesWmSalesNoticeLineServiceImpl implements MesWmSalesNoticeLineServ
     private MesWmSalesNoticeLineMapper salesNoticeLineMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesWmSalesNoticeService salesNoticeService;
     @Resource
     private MesWmBatchService batchService;
@@ -117,6 +117,9 @@ public class MesWmSalesNoticeLineServiceImpl implements MesWmSalesNoticeLineServ
         return line;
     }
 
+    /**
+     * 校验发货通知单行的保存数据：通知单存在且为草稿；填了物料时，物料存在且启用
+     */
     private void validateLineSaveData(MesWmSalesNoticeLineSaveReqVO reqVO) {
         // 校验父单据存在且为草稿状态
         validateNoticeStatusDraft(reqVO.getNoticeId());

@@ -51,14 +51,14 @@ public interface PmsKnowledgeLibraryService {
      * @param userId 删除用户编号
      * @param deleteTime 删除时间
      */
-    void updateLibraryToRecycled(Long id, Long userId, LocalDateTime deleteTime);
+    void updateLibraryRecycled(Long id, Long userId, LocalDateTime deleteTime);
 
     /**
      * 恢复知识库
      *
      * @param id 知识库编号
      */
-    void restoreLibrary(Long id);
+    void updateLibraryRestored(Long id);
 
     /**
      * 彻底删除知识库

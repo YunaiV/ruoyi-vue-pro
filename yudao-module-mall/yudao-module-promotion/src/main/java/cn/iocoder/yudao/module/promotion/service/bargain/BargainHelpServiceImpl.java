@@ -84,7 +84,7 @@ public class BargainHelpServiceImpl implements BargainHelpService {
 
         // 5. 判断砍价记录是否完成
         Boolean success = record.getBargainPrice() - reducePrice <= activity.getBargainMinPrice() // 情况一：砍价已经砍到最低价
-                || bargainHelpMapper.selectUserCountMapByRecordId(reqVO.getRecordId()) >= activity.getHelpMaxCount(); // 情况二：砍价助力已经达到上限
+                || bargainHelpMapper.selectCountByRecordId(reqVO.getRecordId()) >= activity.getHelpMaxCount(); // 情况二：砍价助力已经达到上限
         if (!bargainRecordService.updateBargainRecordBargainPrice(
                 record.getId(), record.getBargainPrice(), reducePrice, success)) {
             // 多人一起砍价，需要重试
@@ -106,17 +106,17 @@ public class BargainHelpServiceImpl implements BargainHelpService {
     }
 
     @Override
-    public Map<Long, Integer> getBargainHelpUserCountMapByActivity(Collection<Long> activityIds) {
-        return bargainHelpMapper.selectUserCountMapByActivityId(activityIds);
+    public Map<Long, Integer> getBargainHelpUserCountMapByActivityIds(Collection<Long> activityIds) {
+        return bargainHelpMapper.selectUserCountMapByActivityIds(activityIds);
     }
 
     @Override
-    public Map<Long, Integer> getBargainHelpUserCountMapByRecord(Collection<Long> recordIds) {
-        return bargainHelpMapper.selectUserCountMapByRecordId(recordIds);
+    public Map<Long, Integer> getBargainHelpUserCountMapByRecordIds(Collection<Long> recordIds) {
+        return bargainHelpMapper.selectUserCountMapByRecordIds(recordIds);
     }
 
     @Override
-    public Long getBargainHelpCountByActivity(Long activityId, Long userId) {
+    public Long getBargainHelpCountByActivityIdAndUserId(Long activityId, Long userId) {
         return bargainHelpMapper.selectCountByUserIdAndActivityId(userId, activityId);
     }
 

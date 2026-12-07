@@ -50,7 +50,6 @@ public class ImChannelMessageServiceImpl implements ImChannelMessageService {
     private ImChannelMaterialService channelMaterialService;
     @Resource
     private ImWebSocketService webSocketService;
-
     @Resource
     private ImConversationReadService conversationReadService;
 
@@ -101,6 +100,9 @@ public class ImChannelMessageServiceImpl implements ImChannelMessageService {
                 ImContentTypeEnum.READ.getType(), ImMessageReadNotification.ofChannel(channelId, readId));
     }
 
+    /**
+     * 获得自身的代理对象，让 {@link #readChannelMessageEvent(Long, Long, Long)} 上的 @Async 生效
+     */
     private ImChannelMessageServiceImpl getSelf() {
         return SpringUtil.getBean(getClass());
     }

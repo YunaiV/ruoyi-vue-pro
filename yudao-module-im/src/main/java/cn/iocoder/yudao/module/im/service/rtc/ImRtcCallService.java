@@ -6,6 +6,7 @@ import cn.iocoder.yudao.module.im.controller.admin.rtc.vo.ImRtcCallCreateReqVO;
 import cn.iocoder.yudao.module.im.controller.admin.rtc.vo.ImRtcCallInviteReqVO;
 import cn.iocoder.yudao.module.im.dal.dataobject.rtc.ImRtcCallDO;
 import cn.iocoder.yudao.module.im.dal.dataobject.rtc.ImRtcParticipantDO;
+import cn.iocoder.yudao.module.im.framework.rtc.core.LiveKitWebhookEventDTO;
 
 import java.util.List;
 
@@ -111,7 +112,7 @@ public interface ImRtcCallService {
      *
      * @param event LiveKit Webhook 事件
      */
-    void handleLiveKitEvent(cn.iocoder.yudao.module.im.framework.rtc.core.LiveKitWebhookEventDTO event);
+    void handleLiveKitEvent(LiveKitWebhookEventDTO event);
 
     /**
      * 【定时任务调用】清理僵尸通话

@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.infra.service.demo.demo02;
 
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.infra.controller.admin.demo.demo02.vo.Demo02CategoryListReqVO;
 import cn.iocoder.yudao.module.infra.controller.admin.demo.demo02.vo.Demo02CategorySaveReqVO;
@@ -10,7 +11,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
 import java.util.List;
-import java.util.Objects;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.infra.enums.ErrorCodeConstants.*;
@@ -78,7 +78,7 @@ public class Demo02CategoryServiceImpl implements Demo02CategoryService {
             return;
         }
         // 1. 不能设置自己为父示例分类
-        if (Objects.equals(id, parentId)) {
+        if (ObjUtil.equals(id, parentId)) {
             throw exception(DEMO02_CATEGORY_PARENT_ERROR);
         }
         // 2. 父示例分类不存在
@@ -93,7 +93,7 @@ public class Demo02CategoryServiceImpl implements Demo02CategoryService {
         for (int i = 0; i < Short.MAX_VALUE; i++) {
             // 3.1 校验环路
             parentId = parentDemo02Category.getParentId();
-            if (Objects.equals(id, parentId)) {
+            if (ObjUtil.equals(id, parentId)) {
                 throw exception(DEMO02_CATEGORY_PARENT_IS_CHILD);
             }
             // 3.2 继续递归下一级父示例分类
@@ -116,7 +116,7 @@ public class Demo02CategoryServiceImpl implements Demo02CategoryService {
         if (id == null) {
             throw exception(DEMO02_CATEGORY_NAME_DUPLICATE);
         }
-        if (!Objects.equals(demo02Category.getId(), id)) {
+        if (ObjUtil.notEqual(demo02Category.getId(), id)) {
             throw exception(DEMO02_CATEGORY_NAME_DUPLICATE);
         }
     }

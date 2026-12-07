@@ -93,7 +93,7 @@ public interface CodegenService {
      * @param tableId 表编号
      * @return 生成结果。key 为文件路径，value 为对应的代码内容
      */
-    Map<String, String> generationCodes(Long tableId);
+    Map<String, String> generateCodes(Long tableId);
 
     /**
      * 获得数据库自带的表定义列表

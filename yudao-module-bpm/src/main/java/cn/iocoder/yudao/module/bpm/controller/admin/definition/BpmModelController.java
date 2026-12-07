@@ -177,7 +177,7 @@ public class BpmModelController {
     @Operation(summary = "批量修改模型排序")
     @Parameter(name = "ids", description = "编号数组", required = true, example = "1,2,3")
     public CommonResult<Boolean> updateModelSortBatch(@RequestParam("ids") List<String> ids) {
-        modelService.updateModelSortBatch(getLoginUserId(), ids);
+        modelService.updateModelListSort(getLoginUserId(), ids);
         return success(true);
     }
 

@@ -98,8 +98,8 @@ public class MesWmProductReceiptServiceImpl implements MesWmProductReceiptServic
         validateProductReceiptExistsAndDraft(id);
 
         // 级联删除明细和行
-        productReceiptDetailService.deleteProductReceiptDetailByRecptId(id);
-        productReceiptLineService.deleteProductReceiptLineByRecptId(id);
+        productReceiptDetailService.deleteProductReceiptDetailByReceiptId(id);
+        productReceiptLineService.deleteProductReceiptLineByReceiptId(id);
         // 删除
         productReceiptMapper.deleteById(id);
     }
@@ -120,7 +120,7 @@ public class MesWmProductReceiptServiceImpl implements MesWmProductReceiptServic
         // 校验存在 + 草稿状态
         validateProductReceiptExistsAndDraft(id);
         // 校验至少有一条行
-        List<MesWmProductReceiptLineDO> lines = productReceiptLineService.getProductReceiptLineListByRecptId(id);
+        List<MesWmProductReceiptLineDO> lines = productReceiptLineService.getProductReceiptLineListByReceiptId(id);
         if (CollUtil.isEmpty(lines)) {
             throw exception(WM_PRODUCT_RECPT_NO_LINE);
         }
@@ -146,7 +146,7 @@ public class MesWmProductReceiptServiceImpl implements MesWmProductReceiptServic
 
     @Override
     public Boolean checkProductReceiptQuantity(Long id) {
-        List<MesWmProductReceiptLineDO> lines = productReceiptLineService.getProductReceiptLineListByRecptId(id);
+        List<MesWmProductReceiptLineDO> lines = productReceiptLineService.getProductReceiptLineListByReceiptId(id);
         for (MesWmProductReceiptLineDO line : lines) {
             List<MesWmProductReceiptDetailDO> details = productReceiptDetailService.getProductReceiptDetailListByLineId(line.getId());
             BigDecimal totalDetailQty = CollectionUtils.getSumValue(details,
@@ -167,7 +167,7 @@ public class MesWmProductReceiptServiceImpl implements MesWmProductReceiptServic
             throw exception(WM_PRODUCT_RECPT_STATUS_ERROR);
         }
         // 校验明细非空
-        List<MesWmProductReceiptDetailDO> details = productReceiptDetailService.getProductReceiptDetailListByRecptId(id);
+        List<MesWmProductReceiptDetailDO> details = productReceiptDetailService.getProductReceiptDetailListByReceiptId(id);
         if (CollUtil.isEmpty(details)) {
             throw exception(WM_PRODUCT_RECPT_NO_DETAIL);
         }
@@ -180,6 +180,9 @@ public class MesWmProductReceiptServiceImpl implements MesWmProductReceiptServic
                 .setId(id).setStatus(MesWmProductReceiptStatusEnum.FINISHED.getStatus()));
     }
 
+    /**
+     * 按收货明细创建成对的库存事务：先从虚拟线边库出库（允许负库存），再入实际仓库，入库事务关联出库事务
+     */
     private void createTransactionList(MesWmProductReceiptDO receipt, List<MesWmProductReceiptDetailDO> details) {
         // 1. 查询虚拟线边库
         MesWmWarehouseDO virtualWarehouse = warehouseService.getWarehouseByCode(MesWmWarehouseDO.WIP_VIRTUAL_WAREHOUSE);
@@ -236,6 +239,9 @@ public class MesWmProductReceiptServiceImpl implements MesWmProductReceiptServic
         return receipt;
     }
 
+    /**
+     * 校验产品收货单存在
+     */
     private MesWmProductReceiptDO validateProductReceiptExists(Long id) {
         MesWmProductReceiptDO receipt = productReceiptMapper.selectById(id);
         if (receipt == null) {
@@ -267,6 +273,9 @@ public class MesWmProductReceiptServiceImpl implements MesWmProductReceiptServic
                 workOrderService.validateWorkOrderConfirmed(reqVO.getWorkOrderId()) : null;
     }
 
+    /**
+     * 校验产品收货单编码唯一
+     */
     private void validateCodeUnique(Long id, String code) {
         MesWmProductReceiptDO receipt = productReceiptMapper.selectByCode(code);
         if (receipt == null) {

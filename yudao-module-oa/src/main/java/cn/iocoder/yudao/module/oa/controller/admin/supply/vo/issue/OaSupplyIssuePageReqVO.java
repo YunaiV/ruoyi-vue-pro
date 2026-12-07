@@ -4,7 +4,6 @@ import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.module.oa.enums.supply.*;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 import org.springframework.format.annotation.DateTimeFormat;
 
 import javax.validation.constraints.*;
@@ -14,7 +13,6 @@ import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_
 
 @Schema(description = "管理后台 - 领用发放分页 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
 public class OaSupplyIssuePageReqVO extends PageParam {
 
     @Schema(description = "物品名称", example = "A4 打印纸")

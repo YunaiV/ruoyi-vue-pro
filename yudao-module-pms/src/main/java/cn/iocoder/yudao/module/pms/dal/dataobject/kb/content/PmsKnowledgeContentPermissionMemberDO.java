@@ -8,8 +8,6 @@ import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 
 /**
  * PMS 知识内容协作者 DO
@@ -19,8 +17,6 @@ import lombok.ToString;
 @TableName("pms_knowledge_content_permission_member")
 @KeySequence("pms_knowledge_content_permission_member_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class PmsKnowledgeContentPermissionMemberDO extends BaseDO {
 
     /**

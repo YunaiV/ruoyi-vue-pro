@@ -18,8 +18,6 @@ import java.math.BigDecimal;
 @TableName("crm_performance_config")
 @KeySequence("crm_performance_config_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

@@ -126,7 +126,7 @@ public interface PmsKnowledgeLibraryMemberService {
      *
      * @param libraryId 知识库编号
      */
-    void deleteLibraryMembersByLibraryId(Long libraryId);
+    void deleteLibraryMemberListByLibraryId(Long libraryId);
 
     /**
      * 获得知识库成员列表 Map

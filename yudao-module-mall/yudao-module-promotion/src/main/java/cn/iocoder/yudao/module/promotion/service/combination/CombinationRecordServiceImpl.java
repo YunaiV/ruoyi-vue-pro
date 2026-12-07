@@ -62,9 +62,10 @@ import static cn.iocoder.yudao.module.promotion.enums.MessageTemplateConstants.C
 public class CombinationRecordServiceImpl implements CombinationRecordService {
 
     @Resource
-    private CombinationActivityService combinationActivityService;
-    @Resource
     private CombinationRecordMapper combinationRecordMapper;
+
+    @Resource
+    private CombinationActivityService combinationActivityService;
 
     @Resource
     private MemberUserApi memberUserApi;
@@ -76,7 +77,7 @@ public class CombinationRecordServiceImpl implements CombinationRecordService {
     @Lazy // 延迟加载，避免循环依赖
     private TradeOrderApi tradeOrderApi;
     @Resource
-    public SocialClientApi socialClientApi;
+    private SocialClientApi socialClientApi;
 
     @Override
     public KeyValue<CombinationActivityDO, CombinationProductDO> validateCombinationRecord(
@@ -84,7 +85,7 @@ public class CombinationRecordServiceImpl implements CombinationRecordService {
         // 1. 校验拼团活动是否存在
         CombinationActivityDO activity = combinationActivityService.validateCombinationActivityExists(activityId);
         // 1.1 校验活动是否开启
-        if (ObjUtil.equal(activity.getStatus(), CommonStatusEnum.DISABLE.getStatus())) {
+        if (CommonStatusEnum.isDisable(activity.getStatus())) {
             throw exception(COMBINATION_ACTIVITY_STATUS_DISABLE);
         }
         // 1.2. 校验活动开始时间
@@ -99,7 +100,7 @@ public class CombinationRecordServiceImpl implements CombinationRecordService {
         // 2. 父拼团是否存在,是否已经满了
         if (isJoinCombination(headId)) {
             // 2.1. 查询进行中的父拼团
-            CombinationRecordDO record = combinationRecordMapper.selectByHeadId(headId, CombinationRecordStatusEnum.IN_PROGRESS.getStatus());
+            CombinationRecordDO record = combinationRecordMapper.selectByIdAndStatus(headId, CombinationRecordStatusEnum.IN_PROGRESS.getStatus());
             if (record == null) {
                 throw exception(COMBINATION_RECORD_HEAD_NOT_EXISTS);
             }
@@ -119,7 +120,7 @@ public class CombinationRecordServiceImpl implements CombinationRecordService {
         }
 
         // 4.1 校验活动商品是否存在
-        CombinationProductDO product = combinationActivityService.selectByActivityIdAndSkuId(activityId, skuId);
+        CombinationProductDO product = combinationActivityService.getCombinationProductByActivityIdAndSkuId(activityId, skuId);
         if (product == null) {
             throw exception(COMBINATION_JOIN_ACTIVITY_PRODUCT_NOT_EXISTS);
         }
@@ -133,19 +134,19 @@ public class CombinationRecordServiceImpl implements CombinationRecordService {
             throw exception(COMBINATION_ACTIVITY_UPDATE_STOCK_FAIL);
         }
 
-        // 6.1 校验是否有拼团记录
+        // 5.1 校验是否有拼团记录
         List<CombinationRecordDO> recordList = combinationRecordMapper.selectListByUserIdAndActivityId(userId, activityId);
         recordList.removeIf(record -> CombinationRecordStatusEnum.isFailed(record.getStatus())); // 取消的订单，不算数
         if (CollUtil.isEmpty(recordList)) { // 如果为空，说明可以参与，直接返回
             return new KeyValue<>(activity, product);
         }
-        // 6.2 校验用户是否有该活动正在进行的拼团
+        // 5.2 校验用户是否有该活动正在进行的拼团
         CombinationRecordDO inProgressRecord = findFirst(recordList,
                 record -> CombinationRecordStatusEnum.isInProgress(record.getStatus()));
         if (inProgressRecord != null) {
             throw exception(COMBINATION_RECORD_FAILED_HAVE_JOINED);
         }
-        // 6.3 校验是否超出总限购数量
+        // 5.3 校验是否超出总限购数量
         Integer sumValue = getSumValue(recordList, CombinationRecordDO::getCount, Integer::sum);
         if (sumValue != null && sumValue + count > activity.getTotalLimitCount()) {
             throw exception(COMBINATION_RECORD_FAILED_TOTAL_LIMIT_COUNT_EXCEED);
@@ -182,7 +183,7 @@ public class CombinationRecordServiceImpl implements CombinationRecordService {
                     .setHeadId(CombinationRecordDO.HEAD_ID_GROUP);
         } else {
             // 2.2.有团长的情况下需要设置开始时间和过期时间为团长的
-            CombinationRecordDO headRecord = combinationRecordMapper.selectByHeadId(record.getHeadId(),
+            CombinationRecordDO headRecord = combinationRecordMapper.selectByIdAndStatus(record.getHeadId(),
                     CombinationRecordStatusEnum.IN_PROGRESS.getStatus()); // 查询进行中的父拼团
             record.setStartTime(headRecord.getStartTime()).setExpireTime(headRecord.getExpireTime());
         }
@@ -231,6 +232,13 @@ public class CombinationRecordServiceImpl implements CombinationRecordService {
         }
     }
 
+    /**
+     * 发送拼团成功的小程序订阅消息
+     *
+     * 需要经 {@link #getSelf()} 调用，保证 {@link Async} 生效
+     *
+     * @param record 拼团记录
+     */
     @Async
     public void sendCombinationResultMessage(CombinationRecordDO record) {
         // 构建并发送模版消息
@@ -243,7 +251,7 @@ public class CombinationRecordServiceImpl implements CombinationRecordService {
     }
 
     @Override
-    public CombinationRecordDO getCombinationRecord(Long userId, Long orderId) {
+    public CombinationRecordDO getCombinationRecordByUserIdAndOrderId(Long userId, Long orderId) {
         return combinationRecordMapper.selectByUserIdAndOrderId(userId, orderId);
     }
 
@@ -258,7 +266,7 @@ public class CombinationRecordServiceImpl implements CombinationRecordService {
 
     @Override
     public Long getCombinationRecordCount(@Nullable Integer status, @Nullable Boolean virtualGroup, @Nullable Long headId) {
-        return combinationRecordMapper.selectCountByHeadAndStatusAndVirtualGroup(status, virtualGroup, headId);
+        return combinationRecordMapper.selectCountByStatusAndVirtualGroupAndHeadId(status, virtualGroup, headId);
     }
 
     @Override
@@ -278,7 +286,7 @@ public class CombinationRecordServiceImpl implements CombinationRecordService {
     }
 
     @Override
-    public CombinationRecordDO getCombinationRecordById(Long id) {
+    public CombinationRecordDO getCombinationRecord(Long id) {
         return combinationRecordMapper.selectById(id);
     }
 
@@ -288,7 +296,7 @@ public class CombinationRecordServiceImpl implements CombinationRecordService {
     }
 
     @Override
-    public List<CombinationRecordDO> getCombinationRecordListByIds(Collection<Long> ids) {
+    public List<CombinationRecordDO> getCombinationRecordList(Collection<Long> ids) {
         if (CollUtil.isEmpty(ids)) {
             return Collections.emptyList();
         }
@@ -301,9 +309,9 @@ public class CombinationRecordServiceImpl implements CombinationRecordService {
     }
 
     @Override
-    public Map<Long, Integer> getCombinationRecordCountMapByActivity(Collection<Long> activityIds,
+    public Map<Long, Integer> getCombinationRecordCountMapByActivityIds(Collection<Long> activityIds,
                                                                      @Nullable Integer status, @Nullable Long headId) {
-        return combinationRecordMapper.selectCombinationRecordCountMapByActivityIdAndStatusAndHeadId(activityIds, status, headId);
+        return combinationRecordMapper.selectCountMapByActivityIdsAndStatusAndHeadId(activityIds, status, headId);
     }
 
     @Override
@@ -316,7 +324,7 @@ public class CombinationRecordServiceImpl implements CombinationRecordService {
         }
 
         // 2. 获取拼团活动
-        List<CombinationActivityDO> activities = combinationActivityService.getCombinationActivityListByIds(
+        List<CombinationActivityDO> activities = combinationActivityService.getCombinationActivityList(
                 convertSet(headExpireRecords, CombinationRecordDO::getActivityId));
         Map<Long, CombinationActivityDO> activityMap = convertMap(activities, CombinationActivityDO::getId);
 
@@ -334,9 +342,9 @@ public class CombinationRecordServiceImpl implements CombinationRecordService {
                     getSelf().handleVirtualGroupRecord(record);
                     keyValue.setValue(keyValue.getValue() + 1);
                 }
-            } catch (Exception ignored) { // 处理异常继续循环
+            } catch (Exception e) { // 处理异常继续循环
                 log.error("[expireCombinationRecord][record({}) 处理异常，请进行处理！record 数据是：{}]",
-                        record.getId(), JsonUtils.toJsonString(record));
+                        record.getId(), JsonUtils.toJsonString(record), e);
             }
         }
         return keyValue;
@@ -350,7 +358,7 @@ public class CombinationRecordServiceImpl implements CombinationRecordService {
     @Transactional(rollbackFor = Exception.class)
     public void handleExpireRecord(CombinationRecordDO headRecord) {
         // 1. 更新拼团记录
-        List<CombinationRecordDO> headAndRecords = updateBatchCombinationRecords(headRecord,
+        List<CombinationRecordDO> headAndRecords = updateCombinationRecordListStatus(headRecord,
                 CombinationRecordStatusEnum.FAILED);
         // 2. 订单取消
         headAndRecords.forEach(item -> tradeOrderApi.cancelPaidOrder(item.getUserId(), item.getOrderId(),
@@ -367,17 +375,19 @@ public class CombinationRecordServiceImpl implements CombinationRecordService {
         // 1. 团员补齐
         combinationRecordMapper.insertBatch(CombinationActivityConvert.INSTANCE.convertVirtualRecordList(headRecord));
         // 2. 更新拼团记录
-        updateBatchCombinationRecords(headRecord, CombinationRecordStatusEnum.SUCCESS);
+        updateCombinationRecordListStatus(headRecord, CombinationRecordStatusEnum.SUCCESS);
     }
 
     /**
-     * 更新拼团记录
+     * 更新整团（团长 + 团员）拼团记录的状态与结束时间
+     *
+     * 状态为成功时（虚拟成团），同时把参团人数更新为整团记录数，并标记为虚拟成团
      *
      * @param headRecord 团长记录
      * @param status     状态-拼团失败 FAILED 成功 SUCCESS
      * @return 整团记录（包含团长和团成员）
      */
-    private List<CombinationRecordDO> updateBatchCombinationRecords(CombinationRecordDO headRecord, CombinationRecordStatusEnum status) {
+    private List<CombinationRecordDO> updateCombinationRecordListStatus(CombinationRecordDO headRecord, CombinationRecordStatusEnum status) {
         // 1. 查询团成员（包含团长）
         List<CombinationRecordDO> records = combinationRecordMapper.selectListByHeadId(headRecord.getId());
         records.add(headRecord);// 把团长加进去

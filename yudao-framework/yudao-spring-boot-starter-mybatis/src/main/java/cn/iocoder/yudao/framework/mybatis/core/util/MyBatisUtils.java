@@ -134,6 +134,12 @@ public class MyBatisUtils {
         return isAscOrder(order) ? "ASC" : "DESC";
     }
 
+    /**
+     * 将排序字段转换为下划线列名，并校验只包含安全字符，避免拼接到 ORDER BY 时产生 SQL 注入
+     *
+     * @param field 排序字段
+     * @return 列名；转换结果为空或不安全时返回 null
+     */
     private static String buildSafeOrderColumn(String field) {
         String columnName = StrUtil.toUnderlineCase(field);
         if (StrUtil.isEmpty(columnName) || !SAFE_COLUMN_NAME_PATTERN.matcher(columnName).matches()) {

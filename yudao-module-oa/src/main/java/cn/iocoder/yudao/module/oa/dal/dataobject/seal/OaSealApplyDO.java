@@ -14,8 +14,6 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 import org.flowable.engine.history.HistoricProcessInstance;
 
 import java.math.BigDecimal;
@@ -30,8 +28,6 @@ import java.util.List;
 @TableName(value = "oa_seal_apply", autoResultMap = true)
 @KeySequence("oa_seal_apply_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class OaSealApplyDO extends BaseDO {
 
     /**

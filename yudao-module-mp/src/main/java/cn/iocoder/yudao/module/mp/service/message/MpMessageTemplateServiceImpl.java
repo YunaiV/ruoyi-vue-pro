@@ -3,7 +3,6 @@ package cn.iocoder.yudao.module.mp.service.message;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
-import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.module.mp.controller.admin.message.vo.template.MpMessageTemplateListReqVO;
 import cn.iocoder.yudao.module.mp.controller.admin.message.vo.template.MpMessageTemplateSendReqVO;
 import cn.iocoder.yudao.module.mp.dal.dataobject.account.MpAccountDO;
@@ -44,22 +43,21 @@ import static cn.iocoder.yudao.module.mp.enums.ErrorCodeConstants.*;
 public class MpMessageTemplateServiceImpl implements MpMessageTemplateService {
 
     @Resource
-    @Lazy // 延迟加载，为了解决延迟加载
-    private MpServiceFactory mpServiceFactory;
-
-    @Resource
     private MpMessageTemplateMapper messageTemplateMapper;
 
     @Resource
     private MpAccountService mpAccountService;
-
     @Resource
     private MpUserService mpUserService;
+
+    @Resource
+    @Lazy // 延迟加载，解决循环依赖的问题
+    private MpServiceFactory mpServiceFactory;
 
     @Override
     public void deleteMessageTemplate(Long id) {
         // 校验存在
-        MpMessageTemplateDO template = validateMsgTemplateExists(id);
+        MpMessageTemplateDO template = validateMessageTemplateExists(id);
 
         // 第一步，删除模板到公众号平台
         try {
@@ -73,7 +71,13 @@ public class MpMessageTemplateServiceImpl implements MpMessageTemplateService {
         messageTemplateMapper.deleteById(id);
     }
 
-    private MpMessageTemplateDO validateMsgTemplateExists(Long id) {
+    /**
+     * 校验模版消息存在
+     *
+     * @param id 编号
+     * @return 模版消息
+     */
+    private MpMessageTemplateDO validateMessageTemplateExists(Long id) {
         MpMessageTemplateDO template = messageTemplateMapper.selectById(id);
         if (template == null) {
             throw exception(MESSAGE_TEMPLATE_NOT_EXISTS);
@@ -106,10 +110,9 @@ public class MpMessageTemplateServiceImpl implements MpMessageTemplateService {
         }
 
         // 第二步，合并更新回自己的数据库
-        Map<String, MpMessageTemplateDO> templateMap = convertMap(
-                messageTemplateMapper.selectList(new LambdaQueryWrapperX<MpMessageTemplateDO>()
-                        .eq(MpMessageTemplateDO::getAppId, account.getAppId())),
-                MpMessageTemplateDO::getTemplateId);
+        List<MpMessageTemplateDO> templates = messageTemplateMapper.selectList(
+                MpMessageTemplateDO::getAppId, account.getAppId());
+        Map<String, MpMessageTemplateDO> templateMap = convertMap(templates, MpMessageTemplateDO::getTemplateId);
         wxTemplates.forEach(wxTemplate -> {
             MpMessageTemplateDO template = templateMap.remove(wxTemplate.getTemplateId());
             // 情况一，不存在，新增
@@ -133,10 +136,10 @@ public class MpMessageTemplateServiceImpl implements MpMessageTemplateService {
     }
 
     @Override
-    public void sendMessageTempalte(MpMessageTemplateSendReqVO sendReqVO) {
+    public void sendMessageTemplate(MpMessageTemplateSendReqVO sendReqVO) {
         // 获得关联信息
         MpUserDO user = mpUserService.getRequiredUser(sendReqVO.getUserId());
-        MpMessageTemplateDO template = validateMsgTemplateExists(sendReqVO.getId());
+        MpMessageTemplateDO template = validateMessageTemplateExists(sendReqVO.getId());
 
         // 发送模版消息
         WxMpTemplateMessage templateMessage = buildTemplateMessage(template, user, sendReqVO);
@@ -150,6 +153,14 @@ public class MpMessageTemplateServiceImpl implements MpMessageTemplateService {
         // 不用记录 MpMessageDO 记录，因为，微信会主动推送，可见文档 https://developers.weixin.qq.com/doc/service/guide/product/template_message/Template_Message_Interface.html
     }
 
+    /**
+     * 构建发送给公众号平台的模版消息
+     *
+     * @param msgTemplateDO 模版消息
+     * @param user 接收的粉丝
+     * @param sendReqVO 发送请求，包含跳转链接、小程序跳转和模板数据
+     * @return 模版消息
+     */
     private WxMpTemplateMessage buildTemplateMessage(MpMessageTemplateDO msgTemplateDO, MpUserDO user,
                                                      MpMessageTemplateSendReqVO sendReqVO) {
         List<WxMpTemplateData> data = new ArrayList<>();

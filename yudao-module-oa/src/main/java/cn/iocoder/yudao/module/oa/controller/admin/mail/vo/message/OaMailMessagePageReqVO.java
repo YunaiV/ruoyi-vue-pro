@@ -7,13 +7,11 @@ import cn.iocoder.yudao.module.oa.enums.mail.OaMailFolderKeyEnum;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 
 import javax.validation.constraints.*;
 
 @Schema(description = "管理后台 - 邮件分页 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
 public class OaMailMessagePageReqVO extends PageParam {
 
     @Schema(description = "邮箱账号编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")

@@ -122,7 +122,7 @@ public class WmsShipmentOrderController {
             return success(null);
         }
         // 获得出库单的明细列表
-        List<WmsShipmentOrderDetailDO> detailList = shipmentOrderDetailService.getShipmentOrderDetailList(id);
+        List<WmsShipmentOrderDetailDO> detailList = shipmentOrderDetailService.getShipmentOrderDetailListByOrderId(id);
         // 拼接结果返回
         WmsShipmentOrderRespVO respVO = buildShipmentOrderRespVO(order)
                 .setDetails(buildShipmentOrderDetailRespVOList(detailList));
@@ -149,7 +149,7 @@ public class WmsShipmentOrderController {
                 buildShipmentOrderRespVOList(list));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private WmsShipmentOrderRespVO buildShipmentOrderRespVO(WmsShipmentOrderDO order) {
         if (order == null) {

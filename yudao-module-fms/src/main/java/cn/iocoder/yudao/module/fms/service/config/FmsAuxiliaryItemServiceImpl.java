@@ -148,8 +148,9 @@ public class FmsAuxiliaryItemServiceImpl implements FmsAuxiliaryItemService {
         if (initialBalanceCount > 0) {
             throw exception(AUXILIARY_ITEM_INITIAL_BALANCE_IN_USE, initialBalanceCount);
         }
+
         // 2. 删除派生的辅助核算组合和辅助核算项目
-        auxiliaryCombinationService.deleteAuxiliaryCombinationByAuxiliaryItemIds(accountSetId, idSet);
+        auxiliaryCombinationService.deleteAuxiliaryCombinationListByAuxiliaryItemIds(accountSetId, idSet);
         auxiliaryItemMapper.deleteByIds(ids);
 
         // 3. 记录操作日志上下文
@@ -286,7 +287,7 @@ public class FmsAuxiliaryItemServiceImpl implements FmsAuxiliaryItemService {
 
     @Override
     public Long getAuxiliaryItemCountByAuxiliaryTypeId(Long accountSetId, Long auxiliaryTypeId) {
-        return auxiliaryItemMapper.selectCountByAuxiliaryTypeId(accountSetId, auxiliaryTypeId);
+        return auxiliaryItemMapper.selectCountByAccountSetIdAndAuxiliaryTypeId(accountSetId, auxiliaryTypeId);
     }
 
     @Override
@@ -301,6 +302,9 @@ public class FmsAuxiliaryItemServiceImpl implements FmsAuxiliaryItemService {
         return items;
     }
 
+    /**
+     * 校验辅助核算项目存在且属于指定账套
+     */
     private FmsAuxiliaryItemDO validateAuxiliaryItemExists(Long accountSetId, Long id) {
         FmsAuxiliaryItemDO auxiliaryItem = auxiliaryItemMapper.selectById(id);
         if (auxiliaryItem == null || ObjUtil.notEqual(auxiliaryItem.getAccountSetId(), accountSetId)) {
@@ -309,18 +313,27 @@ public class FmsAuxiliaryItemServiceImpl implements FmsAuxiliaryItemService {
         return auxiliaryItem;
     }
 
+    /**
+     * 校验辅助核算类别存在且属于指定账套
+     */
     private void validateAuxiliaryType(Long accountSetId, Long auxiliaryTypeId) {
         auxiliaryTypeService.validateAuxiliaryTypeList(accountSetId, Collections.singletonList(auxiliaryTypeId));
     }
 
+    /**
+     * 校验同一账套、同一类别下项目编码唯一，id 为空表示新增
+     */
     private void validateAuxiliaryItemCodeUnique(Long id, Long accountSetId, Long auxiliaryTypeId, String code) {
         FmsAuxiliaryItemDO auxiliaryItem = auxiliaryItemMapper
-                .selectByTypeIdAndCode(accountSetId, auxiliaryTypeId, code);
+                .selectByAccountSetIdAndAuxiliaryTypeIdAndCode(accountSetId, auxiliaryTypeId, code);
         if (auxiliaryItem != null && ObjUtil.notEqual(auxiliaryItem.getId(), id)) {
             throw exception(AUXILIARY_ITEM_CODE_DUPLICATE);
         }
     }
 
+    /**
+     * 构建导入结果里的行标识：行号加编码和名称
+     */
     private String buildImportLabel(Integer rowNumber, String code, String name) {
         return "第 " + rowNumber + " 行（" + StrUtil.blankToDefault(code, "未填写编码")
                 + (StrUtil.isBlank(name) ? "" : " " + name) + "）";

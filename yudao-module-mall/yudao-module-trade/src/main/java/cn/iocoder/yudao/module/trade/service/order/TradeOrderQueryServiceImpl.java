@@ -44,9 +44,6 @@ import static cn.iocoder.yudao.module.trade.enums.ErrorCodeConstants.ORDER_NOT_F
 public class TradeOrderQueryServiceImpl implements TradeOrderQueryService {
 
     @Resource
-    private ExpressClientFactory expressClientFactory;
-
-    @Resource
     private TradeOrderMapper tradeOrderMapper;
     @Resource
     private TradeOrderItemMapper tradeOrderItemMapper;
@@ -56,6 +53,9 @@ public class TradeOrderQueryServiceImpl implements TradeOrderQueryService {
 
     @Resource
     private MemberUserApi memberUserApi;
+
+    @Resource
+    private ExpressClientFactory expressClientFactory;
 
     // =================== Order ===================
 
@@ -75,7 +75,7 @@ public class TradeOrderQueryServiceImpl implements TradeOrderQueryService {
     }
 
     @Override
-    public TradeOrderDO getOrderByUserIdAndStatusAndCombination(Long userId, Long combinationActivityId, Integer status) {
+    public TradeOrderDO getOrderByUserIdAndCombinationActivityIdAndStatus(Long userId, Long combinationActivityId, Integer status) {
         return tradeOrderMapper.selectByUserIdAndCombinationActivityIdAndStatus(userId, combinationActivityId, status);
     }
 
@@ -99,6 +99,12 @@ public class TradeOrderQueryServiceImpl implements TradeOrderQueryService {
         return tradeOrderMapper.selectPage(reqVO, userIds);
     }
 
+    /**
+     * 根据用户手机、昵称的查询条件，构建用户编号集合
+     *
+     * @param reqVO 分页请求
+     * @return 用户编号集合。没有用户条件时返回空集合，表示不按用户筛选；有用户条件但查不到用户时返回 null，表示结果一定为空
+     */
     private Set<Long> buildQueryConditionUserIds(TradeOrderPageReqVO reqVO) {
         // 获得 userId 相关的查询
         Set<Long> userIds = new HashSet<>();
@@ -150,7 +156,7 @@ public class TradeOrderQueryServiceImpl implements TradeOrderQueryService {
 
     @Override
     public Long getOrderCount(Long userId, Integer status, Boolean commentStatus) {
-        return tradeOrderMapper.selectCountByUserIdAndStatus(userId, status, commentStatus);
+        return tradeOrderMapper.selectCountByUserIdAndStatusAndCommentStatus(userId, status, commentStatus);
     }
 
     @Override
@@ -184,7 +190,7 @@ public class TradeOrderQueryServiceImpl implements TradeOrderQueryService {
             return 0;
         }
         // 获得订单项列表
-        return tradeOrderItemMapper.selectProductSumByOrderId(convertSet(orders, TradeOrderDO::getId));
+        return tradeOrderItemMapper.selectSumCountByOrderIds(convertSet(orders, TradeOrderDO::getId));
     }
 
     /**
@@ -241,11 +247,11 @@ public class TradeOrderQueryServiceImpl implements TradeOrderQueryService {
     }
 
     @Override
-    public List<TradeOrderItemDO> getOrderItemListByOrderId(Collection<Long> orderIds) {
+    public List<TradeOrderItemDO> getOrderItemListByOrderIds(Collection<Long> orderIds) {
         if (CollUtil.isEmpty(orderIds)) {
             return Collections.emptyList();
         }
-        return tradeOrderItemMapper.selectListByOrderId(orderIds);
+        return tradeOrderItemMapper.selectListByOrderIds(orderIds);
     }
 
     /**

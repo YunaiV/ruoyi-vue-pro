@@ -7,6 +7,8 @@ import cn.iocoder.yudao.module.mes.controller.admin.wm.packages.vo.line.MesWmPac
 import cn.iocoder.yudao.module.mes.dal.dataobject.wm.packages.MesWmPackageLineDO;
 import org.apache.ibatis.annotations.Mapper;
 
+import java.util.Collection;
+
 /**
  * MES 装箱明细 Mapper
  *
@@ -15,7 +17,7 @@ import org.apache.ibatis.annotations.Mapper;
 @Mapper
 public interface MesWmPackageLineMapper extends BaseMapperX<MesWmPackageLineDO> {
 
-    default PageResult<MesWmPackageLineDO> selectPage(MesWmPackageLinePageReqVO reqVO, java.util.Collection<Long> packageIds) {
+    default PageResult<MesWmPackageLineDO> selectPage(MesWmPackageLinePageReqVO reqVO, Collection<Long> packageIds) {
         return selectPage(reqVO, new LambdaQueryWrapperX<MesWmPackageLineDO>()
                 .inIfPresent(MesWmPackageLineDO::getPackageId, packageIds)
                 .orderByDesc(MesWmPackageLineDO::getId));

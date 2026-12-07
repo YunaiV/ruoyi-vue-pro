@@ -26,7 +26,7 @@ public class MesWmProductReceiptDetailServiceImpl implements MesWmProductReceipt
     private MesWmProductReceiptDetailMapper productReceiptDetailMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesWmProductReceiptService productReceiptService;
     @Resource
     private MesWmWarehouseAreaService warehouseAreaService;
@@ -72,8 +72,8 @@ public class MesWmProductReceiptDetailServiceImpl implements MesWmProductReceipt
     }
 
     @Override
-    public List<MesWmProductReceiptDetailDO> getProductReceiptDetailListByRecptId(Long receiptId) {
-        return productReceiptDetailMapper.selectListByRecptId(receiptId);
+    public List<MesWmProductReceiptDetailDO> getProductReceiptDetailListByReceiptId(Long receiptId) {
+        return productReceiptDetailMapper.selectListByReceiptId(receiptId);
     }
 
     @Override
@@ -87,10 +87,13 @@ public class MesWmProductReceiptDetailServiceImpl implements MesWmProductReceipt
     }
 
     @Override
-    public void deleteProductReceiptDetailByRecptId(Long receiptId) {
-        productReceiptDetailMapper.deleteByRecptId(receiptId);
+    public void deleteProductReceiptDetailByReceiptId(Long receiptId) {
+        productReceiptDetailMapper.deleteByReceiptId(receiptId);
     }
 
+    /**
+     * 校验产品收货单明细存在
+     */
     private MesWmProductReceiptDetailDO validateProductReceiptDetailExists(Long id) {
         MesWmProductReceiptDetailDO detail = productReceiptDetailMapper.selectById(id);
         if (detail == null) {

@@ -31,6 +31,11 @@ import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
+/**
+ * {@link FmsVoucherTemplateServiceImpl} 的单元测试类
+ *
+ * @author 芋道源码
+ */
 @Import(FmsVoucherTemplateServiceImpl.class)
 public class FmsVoucherTemplateServiceImplTest extends BaseDbUnitTest {
 
@@ -57,7 +62,6 @@ public class FmsVoucherTemplateServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long categoryId = voucherTemplateService.createTemplateCategory(reqVO, 10L);
-
         // 断言
         FmsVoucherTemplateCategoryDO category = templateCategoryMapper.selectById(categoryId);
         assertEquals("日常收支", category.getName());
@@ -71,7 +75,7 @@ public class FmsVoucherTemplateServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         FmsVoucherTemplateCategorySaveReqVO reqVO = buildCategorySaveReqVO(null, 1L, "日常收支");
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> voucherTemplateService.createTemplateCategory(reqVO, 10L),
                 VOUCHER_TEMPLATE_CATEGORY_NAME_DUPLICATE);
     }
@@ -85,7 +89,7 @@ public class FmsVoucherTemplateServiceImplTest extends BaseDbUnitTest {
                 .setCategoryId(category.getId()).setName("办公用品采购")
                 .setEntries(Collections.emptyList()));
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> voucherTemplateService.deleteTemplateCategory(
                 1L, category.getId(), 10L), VOUCHER_TEMPLATE_CATEGORY_IN_USE);
     }
@@ -115,7 +119,6 @@ public class FmsVoucherTemplateServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long templateId = voucherTemplateService.createVoucherTemplate(reqVO, 10L);
-
         // 断言
         FmsVoucherTemplateDO template = templateMapper.selectById(templateId);
         assertEquals("办公用品采购", template.getName());
@@ -146,7 +149,6 @@ public class FmsVoucherTemplateServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long templateId = voucherTemplateService.createVoucherTemplate(reqVO, 10L);
-
         // 断言
         FmsVoucherTemplateDO template = templateMapper.selectById(templateId);
         assertEquals(new BigDecimal("-20.00"), CollUtil.getFirst(template.getEntries()).getDebitAmount());
@@ -166,7 +168,7 @@ public class FmsVoucherTemplateServiceImplTest extends BaseDbUnitTest {
         FmsVoucherTemplateSaveReqVO reqVO = buildTemplateSaveReqVO(category.getId());
         reqVO.getEntries().get(1).setCreditAmount(new BigDecimal("90.00"));
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> voucherTemplateService.createVoucherTemplate(reqVO, 10L),
                 VOUCHER_AMOUNT_UNBALANCED);
     }
@@ -190,7 +192,6 @@ public class FmsVoucherTemplateServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long templateId = voucherTemplateService.createVoucherTemplate(reqVO, 10L);
-
         // 断言
         FmsVoucherTemplateDO template = templateMapper.selectById(templateId);
         assertEquals(new BigDecimal("1.99"), CollUtil.getFirst(template.getEntries()).getDebitAmount());
@@ -207,7 +208,7 @@ public class FmsVoucherTemplateServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         FmsVoucherTemplateSaveReqVO reqVO = buildTemplateSaveReqVO(category.getId());
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> voucherTemplateService.createVoucherTemplate(reqVO, 10L),
                 VOUCHER_SUBJECT_DISABLED);
     }
@@ -235,7 +236,7 @@ public class FmsVoucherTemplateServiceImplTest extends BaseDbUnitTest {
         auxiliary.setItemId(41L);
         CollUtil.getFirst(reqVO.getEntries()).setAuxiliaries(Collections.singletonList(auxiliary));
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> voucherTemplateService.createVoucherTemplate(reqVO, 10L),
                 VOUCHER_AUXILIARY_REQUIRED);
     }
@@ -261,7 +262,6 @@ public class FmsVoucherTemplateServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         voucherTemplateService.updateVoucherTemplate(reqVO, 10L);
-
         // 断言
         FmsVoucherTemplateDO dbTemplate = templateMapper.selectById(template.getId());
         assertEquals("办公用品采购（已修改）", dbTemplate.getName());
@@ -278,7 +278,6 @@ public class FmsVoucherTemplateServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         voucherTemplateService.deleteVoucherTemplate(1L, template.getId(), 10L);
-
         // 断言
         assertNull(templateMapper.selectById(template.getId()));
     }
@@ -290,7 +289,7 @@ public class FmsVoucherTemplateServiceImplTest extends BaseDbUnitTest {
                 .setCategoryId(11L).setName("办公用品采购").setEntries(Collections.emptyList());
         templateMapper.insert(template);
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> voucherTemplateService.deleteVoucherTemplate(
                 2L, template.getId(), 10L), VOUCHER_TEMPLATE_NOT_EXISTS);
     }
@@ -308,14 +307,19 @@ public class FmsVoucherTemplateServiceImplTest extends BaseDbUnitTest {
                 .setCategoryId(1L).setAccountSetId(2L)
                 .setEntries(Collections.singletonList(entry)));
 
-        // 调用，并断言
-        assertEquals(1L, voucherTemplateService.getVoucherTemplateCountByAuxiliaryItemIds(
-                1L, Collections.singletonList(41L)));
-        assertEquals(1L, voucherTemplateService.getVoucherTemplateCountByAuxiliaryTypeId(1L, 31L));
-        assertEquals(0L, voucherTemplateService.getVoucherTemplateCountByAuxiliaryItemIds(
-                1L, Collections.singletonList(42L)));
-        assertEquals(0L, voucherTemplateService.getVoucherTemplateCountByAuxiliaryItemIds(
-                1L, Collections.emptyList()));
+        // 调用
+        Long itemCount = voucherTemplateService.getVoucherTemplateCountByAuxiliaryItemIds(
+                1L, Collections.singletonList(41L));
+        Long typeCount = voucherTemplateService.getVoucherTemplateCountByAuxiliaryTypeId(1L, 31L);
+        Long otherItemCount = voucherTemplateService.getVoucherTemplateCountByAuxiliaryItemIds(
+                1L, Collections.singletonList(42L));
+        Long emptyItemCount = voucherTemplateService.getVoucherTemplateCountByAuxiliaryItemIds(
+                1L, Collections.emptyList());
+        // 断言
+        assertEquals(1L, itemCount);
+        assertEquals(1L, typeCount);
+        assertEquals(0L, otherItemCount);
+        assertEquals(0L, emptyItemCount);
     }
 
     // ========== 随机对象 ==========

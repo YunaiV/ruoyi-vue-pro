@@ -165,7 +165,7 @@ public interface AdminUserService {
      *
      * @return 用户列表
      */
-    List<AdminUserDO> getUserListAll();
+    List<AdminUserDO> getUserList();
 
     /**
      * 校验用户们是否有效。如下情况，视为无效：

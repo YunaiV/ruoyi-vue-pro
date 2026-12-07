@@ -31,8 +31,8 @@ public interface CombinationProductMapper extends BaseMapperX<CombinationProduct
                 .orderByDesc(CombinationProductDO::getId));
     }
 
-    default List<CombinationProductDO> selectListByActivityIds(Collection<Long> ids) {
-        return selectList(CombinationProductDO::getActivityId, ids);
+    default List<CombinationProductDO> selectListByActivityIds(Collection<Long> activityIds) {
+        return selectList(CombinationProductDO::getActivityId, activityIds);
     }
 
 }

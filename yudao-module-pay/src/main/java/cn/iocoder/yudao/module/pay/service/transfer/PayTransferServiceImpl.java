@@ -57,20 +57,22 @@ public class PayTransferServiceImpl implements PayTransferService {
     private static final long CREATE_LOCK_TIMEOUT_MILLIS = 120 * DateUtils.SECOND_MILLIS;
 
     @Resource
-    private PayProperties payProperties;
+    private PayTransferMapper transferMapper;
 
     @Resource
-    private PayTransferMapper transferMapper;
+    private PayNoRedisDAO noRedisDAO;
+    @Resource
+    private PayTransferLockRedisDAO transferLockRedisDAO;
+
     @Resource
     private PayAppService appService;
     @Resource
     private PayChannelService channelService;
     @Resource
     private PayNotifyService notifyService;
+
     @Resource
-    private PayNoRedisDAO noRedisDAO;
-    @Resource
-    private PayTransferLockRedisDAO transferLockRedisDAO;
+    private PayProperties payProperties;
 
     @Override
     // 注意：不加入调用方的事务，转账单、转账结果（包括转账通知）各自独立提交。
@@ -79,9 +81,9 @@ public class PayTransferServiceImpl implements PayTransferService {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public PayTransferCreateRespDTO createTransfer(PayTransferCreateReqDTO reqDTO) {
         // 1.1 校验 App
-        PayAppDO payApp = appService.validPayApp(reqDTO.getAppKey());
+        PayAppDO payApp = appService.validatePayApp(reqDTO.getAppKey());
         // 1.2 校验支付渠道是否有效
-        PayChannelDO channel = channelService.validPayChannel(payApp.getId(), reqDTO.getChannelCode());
+        PayChannelDO channel = channelService.validatePayChannel(payApp.getId(), reqDTO.getChannelCode());
         PayClient<?> client = channelService.getPayClient(channel.getId());
         if (client == null) {
             log.error("[createTransfer][渠道编号({}) 找不到对应的支付客户端]", channel.getId());
@@ -161,7 +163,7 @@ public class PayTransferServiceImpl implements PayTransferService {
             // 原因是：微信已关闭的转账单不能再次发起；确认原单仍未成功后换号，也能避免重复转账
             // 特殊：渠道编号以本次按渠道编码校验的渠道为准，避免渠道删除重建后，转账轮询、转账回调仍使用旧的渠道编号
             String no = getRetryTransferNo(channel, client, transfer);
-            int updateCount = transferMapper.updateByIdAndStatusAndClearChannelResult(transfer.getId(), transfer.getStatus(),
+            int updateCount = transferMapper.updateForRetryByIdAndStatus(transfer.getId(), transfer.getStatus(),
                     new PayTransferDO().setNo(no).setStatus(PayTransferStatusEnum.WAITING.getStatus()).setChannelId(channel.getId())
                             .setSubject(reqDTO.getSubject()).setUserAccount(reqDTO.getUserAccount())
                             .setUserName(reqDTO.getUserName()).setChannelExtras(reqDTO.getChannelExtras())
@@ -291,7 +293,7 @@ public class PayTransferServiceImpl implements PayTransferService {
      * @return 转账关闭、需要重新发起的转账单；为 null 时，表示需要新建转账单
      */
     private PayTransferDO validateTransferCanCreate(PayTransferCreateReqDTO reqDTO, Long appId) {
-        PayTransferDO transfer = transferMapper.selectByAppIdAndMerchantOrderId(appId, reqDTO.getMerchantTransferId());
+        PayTransferDO transfer = transferMapper.selectByAppIdAndMerchantTransferId(appId, reqDTO.getMerchantTransferId());
         if (transfer == null) {
             return null;
         }
@@ -331,6 +333,12 @@ public class PayTransferServiceImpl implements PayTransferService {
         }
     }
 
+    /**
+     * 处理待转账的通知：只在渠道已受理（有渠道转账单号）时，补充渠道转账单号，不改变状态
+     *
+     * @param channel 支付渠道
+     * @param notify 通知
+     */
     private void notifyTransferWaiting(PayChannelDO channel, PayTransferRespDTO notify) {
         // 没有渠道转账单号，说明渠道未明确受理转账，无需更新。例如说：支付宝查询不到转账单时返回 WAITING
         if (StrUtil.isEmpty(notify.getChannelTransferNo())) {
@@ -359,6 +367,12 @@ public class PayTransferServiceImpl implements PayTransferService {
         log.info("[notifyTransferWaiting][transfer({}) 更新渠道转账单号({})]", transfer.getId(), notify.getChannelTransferNo());
     }
 
+    /**
+     * 处理转账中的通知：待转账更新为转账中；已经是转账中时，只补充缺失的渠道 package 信息
+     *
+     * @param channel 支付渠道
+     * @param notify 通知
+     */
     private void notifyTransferProgressing(PayChannelDO channel, PayTransferRespDTO notify) {
         // 1. 校验
         PayTransferDO transfer = transferMapper.selectByAppIdAndNo(channel.getAppId(), notify.getOutTransferNo());
@@ -410,6 +424,12 @@ public class PayTransferServiceImpl implements PayTransferService {
         }
     }
 
+    /**
+     * 处理转账成功的通知：待转账、转账中更新为转账成功，并创建转账通知任务；已成功时直接返回
+     *
+     * @param channel 支付渠道
+     * @param notify 通知
+     */
     private void notifyTransferSuccess(PayChannelDO channel, PayTransferRespDTO notify) {
         // 1. 校验状态
         PayTransferDO transfer = transferMapper.selectByAppIdAndNo(channel.getAppId(), notify.getOutTransferNo());
@@ -425,7 +445,7 @@ public class PayTransferServiceImpl implements PayTransferService {
         }
 
         // 2. 更新状态
-        int updateCounts = transferMapper.updateByIdAndStatus(transfer.getId(),
+        int updateCounts = transferMapper.updateByIdAndStatuses(transfer.getId(),
                 CollUtil.newArrayList(PayTransferStatusEnum.WAITING.getStatus(), PayTransferStatusEnum.PROCESSING.getStatus()),
                 new PayTransferDO().setStatus(PayTransferStatusEnum.SUCCESS.getStatus())
                         .setSuccessTime(notify.getSuccessTime())
@@ -440,6 +460,12 @@ public class PayTransferServiceImpl implements PayTransferService {
         notifyService.createPayNotifyTask(PayNotifyTypeEnum.TRANSFER.getType(), transfer.getId());
     }
 
+    /**
+     * 处理转账关闭的通知：待转账、转账中更新为转账关闭，并创建转账通知任务；已关闭时直接返回
+     *
+     * @param channel 支付渠道
+     * @param notify 通知
+     */
     private void notifyTransferClosed(PayChannelDO channel, PayTransferRespDTO notify) {
         // 1. 校验状态
         PayTransferDO transfer = transferMapper.selectByAppIdAndNo(channel.getAppId(), notify.getOutTransferNo());
@@ -455,7 +481,7 @@ public class PayTransferServiceImpl implements PayTransferService {
         }
 
         // 2. 更新状态
-        int updateCount = transferMapper.updateByIdAndStatus(transfer.getId(),
+        int updateCount = transferMapper.updateByIdAndStatuses(transfer.getId(),
                 CollUtil.newArrayList(PayTransferStatusEnum.WAITING.getStatus(), PayTransferStatusEnum.PROCESSING.getStatus()),
                 new PayTransferDO().setStatus(PayTransferStatusEnum.CLOSED.getStatus())
                         .setChannelTransferNo(notify.getChannelTransferNo())
@@ -487,7 +513,7 @@ public class PayTransferServiceImpl implements PayTransferService {
 
     @Override
     public int syncTransfer() {
-        List<PayTransferDO> list = transferMapper.selectListByStatus(CollUtil.newArrayList(
+        List<PayTransferDO> list = transferMapper.selectListByStatuses(CollUtil.newArrayList(
                 PayTransferStatusEnum.WAITING.getStatus(), PayTransferStatusEnum.PROCESSING.getStatus()));
         if (CollUtil.isEmpty(list)) {
             return 0;
@@ -508,6 +534,12 @@ public class PayTransferServiceImpl implements PayTransferService {
         syncTransfer(transfer);
     }
 
+    /**
+     * 同步单个转账单：查询渠道转账单，并按查询结果通知转账结果
+     *
+     * @param transfer 转账单
+     * @return 是否同步成功；查询或通知发生异常时，返回 false
+     */
     private boolean syncTransfer(PayTransferDO transfer) {
         try {
             // 1. 查询转账订单信息
@@ -527,9 +559,10 @@ public class PayTransferServiceImpl implements PayTransferService {
         }
     }
 
+    @Override
     public void notifyTransfer(Long channelId, PayTransferRespDTO notify) {
         // 校验渠道是否有效
-        PayChannelDO channel = channelService.validPayChannel(channelId);
+        PayChannelDO channel = channelService.validatePayChannel(channelId);
         // 通知转账结果给对应的业务
         TenantUtils.execute(channel.getTenantId(), () -> getSelf().notifyTransfer(channel, notify));
     }

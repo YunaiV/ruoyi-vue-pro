@@ -23,6 +23,11 @@ import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 
+/**
+ * PMS 知识库文档 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface PmsKnowledgeDocumentMapper extends BaseMapperX<PmsKnowledgeDocumentDO> {
 
@@ -83,7 +88,14 @@ public interface PmsKnowledgeDocumentMapper extends BaseMapperX<PmsKnowledgeDocu
                 .in(PmsKnowledgeDocumentDO::getFolderId, folderIds));
     }
 
-    default int updateToRestoreByIds(Collection<Long> ids, Integer status) {
+    /**
+     * 把一批文档从回收站恢复：写入指定状态，并清空删除人和删除时间
+     *
+     * @param ids 文档编号集合
+     * @param status 恢复后的状态
+     * @return 影响行数
+     */
+    default int updateRestoredByIds(Collection<Long> ids, Integer status) {
         return update(new LambdaUpdateWrapper<PmsKnowledgeDocumentDO>()
                 .set(PmsKnowledgeDocumentDO::getStatus, status)
                 .set(PmsKnowledgeDocumentDO::getDeleteUserId, null)

@@ -2,7 +2,7 @@ package cn.iocoder.yudao.module.wms.service.order.receipt;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.collection.ListUtil;
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.util.number.MoneyUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.wms.controller.admin.order.receipt.vo.order.WmsReceiptOrderSaveReqVO;
@@ -33,6 +33,7 @@ public class WmsReceiptOrderDetailServiceImpl implements WmsReceiptOrderDetailSe
 
     @Resource
     private WmsReceiptOrderDetailMapper receiptOrderDetailMapper;
+
     @Resource
     private WmsItemSkuService itemSkuService;
 
@@ -55,7 +56,7 @@ public class WmsReceiptOrderDetailServiceImpl implements WmsReceiptOrderDetailSe
         List<WmsReceiptOrderDetailDO> list = buildReceiptOrderDetailList(reqVO);
         List<WmsReceiptOrderDetailDO> newList = CollUtil.isEmpty(list) ? ListUtil.of() : list;
         List<List<WmsReceiptOrderDetailDO>> diffList = diffList(oldList, newList, // id 不同，就认为是不同的记录
-                (oldVal, newVal) -> ObjectUtil.equal(oldVal.getId(), newVal.getId()));
+                (oldVal, newVal) -> ObjUtil.equals(oldVal.getId(), newVal.getId()));
 
         // 第二步，批量添加、修改、删除
         if (CollUtil.isNotEmpty(diffList.get(0))) {
@@ -75,17 +76,17 @@ public class WmsReceiptOrderDetailServiceImpl implements WmsReceiptOrderDetailSe
     }
 
     @Override
-    public void deleteReceiptOrderDetailListByOrderId(Long orderId) {
+    public void deleteReceiptOrderDetailByOrderId(Long orderId) {
         receiptOrderDetailMapper.deleteByOrderId(orderId);
     }
 
     @Override
-    public List<WmsReceiptOrderDetailDO> getReceiptOrderDetailList(Long orderId) {
+    public List<WmsReceiptOrderDetailDO> getReceiptOrderDetailListByOrderId(Long orderId) {
         return receiptOrderDetailMapper.selectListByOrderId(orderId);
     }
 
     @Override
-    public List<WmsReceiptOrderDetailDO> getReceiptOrderDetailList(Collection<Long> orderIds) {
+    public List<WmsReceiptOrderDetailDO> getReceiptOrderDetailListByOrderIds(Collection<Long> orderIds) {
         if (CollUtil.isEmpty(orderIds)) {
             return ListUtil.of();
         }
@@ -106,6 +107,14 @@ public class WmsReceiptOrderDetailServiceImpl implements WmsReceiptOrderDetailSe
         return receiptOrderDetailMapper.selectCountBySkuId(skuId);
     }
 
+    /**
+     * 构建入库单明细列表
+     *
+     * 逐条校验 SKU 存在；明细的仓库统一取入库单上的仓库
+     *
+     * @param reqVO 入库单保存信息
+     * @return 入库单明细列表，没有明细时返回空列表
+     */
     private List<WmsReceiptOrderDetailDO> buildReceiptOrderDetailList(WmsReceiptOrderSaveReqVO reqVO) {
         if (CollUtil.isEmpty(reqVO.getDetails())) {
             return ListUtil.of();
@@ -121,6 +130,11 @@ public class WmsReceiptOrderDetailServiceImpl implements WmsReceiptOrderDetailSe
         });
     }
 
+    /**
+     * 补全明细的行金额：行金额为空、且数量和单价都有值时，按单价 × 数量计算
+     *
+     * @param detail 入库单明细
+     */
     private static void fillDetailTotalPrice(WmsReceiptOrderDetailDO detail) {
         if (detail.getTotalPrice() != null || detail.getQuantity() == null || detail.getPrice() == null) {
             return;

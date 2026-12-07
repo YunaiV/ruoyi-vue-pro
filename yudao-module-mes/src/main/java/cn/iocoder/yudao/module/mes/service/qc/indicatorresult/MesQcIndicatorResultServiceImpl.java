@@ -55,13 +55,13 @@ public class MesQcIndicatorResultServiceImpl implements MesQcIndicatorResultServ
     @Resource
     private MesQcIqcService iqcService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesQcIpqcService ipqcService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesQcOqcService oqcService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesQcRqcService rqcService;
 
     @Resource
@@ -147,6 +147,9 @@ public class MesQcIndicatorResultServiceImpl implements MesQcIndicatorResultServ
 
     // ==================== 私有方法 ====================
 
+    /**
+     * 校验检验结果存在
+     */
     private MesQcIndicatorResultDO validateIndicatorResultExists(Long id) {
         MesQcIndicatorResultDO result = resultMapper.selectById(id);
         if (result == null) {
@@ -229,6 +232,9 @@ public class MesQcIndicatorResultServiceImpl implements MesQcIndicatorResultServ
         }
     }
 
+    /**
+     * 判断字符串是否是带主机名的 http / https 地址
+     */
     private boolean isHttpUrl(String value) {
         try {
             URI uri = URI.create(value);

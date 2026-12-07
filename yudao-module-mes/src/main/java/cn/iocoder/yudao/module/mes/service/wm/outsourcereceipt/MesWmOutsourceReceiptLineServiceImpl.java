@@ -41,7 +41,7 @@ public class MesWmOutsourceReceiptLineServiceImpl implements MesWmOutsourceRecei
     @Lazy
     private MesWmOutsourceReceiptDetailService outsourceReceiptDetailService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesWmOutsourceReceiptService outsourceReceiptService;
     @Resource
     @Lazy
@@ -118,6 +118,9 @@ public class MesWmOutsourceReceiptLineServiceImpl implements MesWmOutsourceRecei
         lineMapper.deleteByReceiptId(receiptId);
     }
 
+    /**
+     * 校验委外收货单行存在
+     */
     private void validateOutsourceReceiptLineExists(Long id) {
         if (lineMapper.selectById(id) == null) {
             throw exception(WM_OUTSOURCE_RECEIPT_LINE_NOT_EXISTS);

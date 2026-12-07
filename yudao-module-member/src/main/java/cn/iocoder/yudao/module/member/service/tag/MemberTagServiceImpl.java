@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.member.service.tag;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.collection.ListUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.member.controller.admin.tag.vo.MemberTagCreateReqVO;
@@ -11,6 +12,7 @@ import cn.iocoder.yudao.module.member.convert.tag.MemberTagConvert;
 import cn.iocoder.yudao.module.member.dal.dataobject.tag.MemberTagDO;
 import cn.iocoder.yudao.module.member.dal.mysql.tag.MemberTagMapper;
 import cn.iocoder.yudao.module.member.service.user.MemberUserService;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -68,30 +70,41 @@ public class MemberTagServiceImpl implements MemberTagService {
         memberTagMapper.deleteById(id);
     }
 
+    /**
+     * 校验标签存在
+     *
+     * @param id 标签编号
+     */
     private void validateTagExists(Long id) {
         if (memberTagMapper.selectById(id) == null) {
             throw exception(TAG_NOT_EXISTS);
         }
     }
 
+    /**
+     * 校验标签名称唯一
+     *
+     * 名称为空时不校验；名称已被其它标签使用时报重复，新增时 id 为空，任何同名标签都算重复
+     *
+     * @param id   标签编号，新增时为空
+     * @param name 标签名称
+     */
     private void validateTagNameUnique(Long id, String name) {
         if (StrUtil.isBlank(name)) {
             return;
         }
-        MemberTagDO tag = memberTagMapper.selelctByName(name);
+        MemberTagDO tag = memberTagMapper.selectByName(name);
         if (tag == null) {
             return;
         }
 
-        // 如果 id 为空，说明不用比较是否为相同 id 的标签
-        if (id == null) {
-            throw exception(TAG_NAME_EXISTS);
-        }
-        if (!tag.getId().equals(id)) {
+        // id 为空表示新增；id 非空时，名称属于其它标签才算重复
+        if (ObjUtil.notEqual(tag.getId(), id)) {
             throw exception(TAG_NAME_EXISTS);
         }
     }
 
+    @VisibleForTesting
     void validateTagHasUser(Long id) {
         Long count = memberUserService.getUserCountByTagId(id);
         if (count > 0) {

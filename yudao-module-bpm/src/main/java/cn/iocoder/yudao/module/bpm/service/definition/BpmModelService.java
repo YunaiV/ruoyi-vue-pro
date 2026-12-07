@@ -94,7 +94,7 @@ public interface BpmModelService {
      * @param userId 用户编号
      * @param ids 编号列表
      */
-    void updateModelSortBatch(Long userId, List<String> ids);
+    void updateModelListSort(Long userId, List<String> ids);
 
     /**
      * 将流程模型，部署成一个流程定义

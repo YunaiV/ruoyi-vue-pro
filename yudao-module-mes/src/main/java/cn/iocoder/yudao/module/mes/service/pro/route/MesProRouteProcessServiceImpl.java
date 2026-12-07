@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.mes.service.pro.route;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.mes.controller.admin.pro.route.vo.process.MesProRouteProcessSaveReqVO;
 import cn.iocoder.yudao.module.mes.dal.dataobject.pro.route.MesProRouteProcessDO;
@@ -34,13 +35,13 @@ public class MesProRouteProcessServiceImpl implements MesProRouteProcessService 
     private MesProRouteProcessMapper routeProcessMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesProRouteProductService routeProductService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesProProcessService processService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesProRouteService routeService;
 
     @Override
@@ -122,6 +123,9 @@ public class MesProRouteProcessServiceImpl implements MesProRouteProcessService 
         }
     }
 
+    /**
+     * 校验工艺路线工序存在
+     */
     private MesProRouteProcessDO validateRouteProcessExists(Long id) {
         MesProRouteProcessDO routeProcess = routeProcessMapper.selectById(id);
         if (routeProcess == null) {
@@ -130,6 +134,9 @@ public class MesProRouteProcessServiceImpl implements MesProRouteProcessService 
         return routeProcess;
     }
 
+    /**
+     * 校验工艺路线、工序都存在
+     */
     private void validateRouteAndProcessExists(Long routeId, Long processId) {
         if (routeService.getRoute(routeId) == null) {
             throw exception(PRO_ROUTE_NOT_EXISTS);
@@ -139,26 +146,35 @@ public class MesProRouteProcessServiceImpl implements MesProRouteProcessService 
         }
     }
 
+    /**
+     * 校验同一工艺路线下序号唯一
+     */
     private void validateSortUnique(Long id, Long routeId, Integer sort) {
         MesProRouteProcessDO existing = routeProcessMapper.selectByRouteIdAndSort(routeId, sort);
-        if (existing != null && !existing.getId().equals(id)) {
+        if (existing != null && ObjUtil.notEqual(existing.getId(), id)) {
             throw exception(PRO_ROUTE_PROCESS_SORT_DUPLICATE);
         }
     }
 
+    /**
+     * 校验同一工艺路线下工序不重复
+     */
     private void validateProcessUnique(Long id, Long routeId, Long processId) {
         MesProRouteProcessDO existing = routeProcessMapper.selectByRouteIdAndProcessId(routeId, processId);
-        if (existing != null && !existing.getId().equals(id)) {
+        if (existing != null && ObjUtil.notEqual(existing.getId(), id)) {
             throw exception(PRO_ROUTE_PROCESS_DUPLICATE);
         }
     }
 
+    /**
+     * 校验同一工艺路线下只有一个关键工序；本次不是关键工序时不校验
+     */
     private void validateKeyProcessUnique(Long id, Long routeId, Boolean keyFlag) {
         if (!Boolean.TRUE.equals(keyFlag)) {
             return;
         }
         MesProRouteProcessDO existing = routeProcessMapper.selectKeyProcessByRouteId(routeId);
-        if (existing != null && !existing.getId().equals(id)) {
+        if (existing != null && ObjUtil.notEqual(existing.getId(), id)) {
             throw exception(PRO_ROUTE_PROCESS_KEY_DUPLICATE);
         }
     }

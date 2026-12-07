@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.erp.service.product;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
@@ -70,11 +71,11 @@ public class ErpProductUnitServiceImpl implements ErpProductUnitService {
         if (unit == null) {
             return;
         }
-        // 如果 id 为空，说明不用比较是否为相同 id 的字典类型
+        // 如果 id 为空，说明不用比较是否为相同 id 的产品单位
         if (id == null) {
             throw exception(PRODUCT_UNIT_NAME_DUPLICATE);
         }
-        if (!unit.getId().equals(id)) {
+        if (ObjUtil.notEqual(unit.getId(), id)) {
             throw exception(PRODUCT_UNIT_NAME_DUPLICATE);
         }
     }
@@ -114,7 +115,7 @@ public class ErpProductUnitServiceImpl implements ErpProductUnitService {
 
     @Override
     public List<ErpProductUnitDO> getProductUnitList(Collection<Long> ids) {
-         return productUnitMapper.selectByIds(ids);
+        return productUnitMapper.selectByIds(ids);
     }
 
     @Override

@@ -91,6 +91,7 @@ public class PmsKnowledgeGroupServiceImplTest extends BaseDbUnitTest {
         Long libraryId = randomLongId();
         PmsKnowledgeGroupDO customGroup = randomGroupDO(userId, PmsKnowledgeGroupTypeEnum.CUSTOM.getType());
         groupMapper.insert(customGroup);
+        // mock 方法
         when(libraryMemberService.validateLibraryReadable(libraryId, userId))
                 .thenReturn(new PmsKnowledgeLibraryDO().setId(libraryId));
         // 准备参数
@@ -123,6 +124,7 @@ public class PmsKnowledgeGroupServiceImplTest extends BaseDbUnitTest {
                 .setLibraryId(libraryId1).setSort(0));
         relationMapper.insert(new PmsKnowledgeGroupRelationDO().setUserId(userId).setGroupId(customGroup.getId())
                 .setLibraryId(libraryId1).setSort(1));
+        // mock 方法
         when(libraryMemberService.getReadableLibraryIdList(userId))
                 .thenReturn(Arrays.asList(libraryId1, libraryId2, libraryId3));
 
@@ -147,6 +149,7 @@ public class PmsKnowledgeGroupServiceImplTest extends BaseDbUnitTest {
         groupMapper.insert(ungrouped);
         relationMapper.insert(new PmsKnowledgeGroupRelationDO().setUserId(userId).setGroupId(customGroup.getId())
                 .setLibraryId(libraryId).setSort(0));
+        // mock 方法
         when(libraryMemberService.validateLibraryReadable(libraryId, userId))
                 .thenReturn(new PmsKnowledgeLibraryDO().setId(libraryId));
         // 准备参数

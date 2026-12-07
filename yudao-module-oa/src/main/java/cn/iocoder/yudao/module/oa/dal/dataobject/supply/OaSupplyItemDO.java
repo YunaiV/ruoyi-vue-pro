@@ -7,8 +7,8 @@ import cn.iocoder.yudao.module.oa.enums.supply.*;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import com.baomidou.mybatisplus.annotation.*;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 
 import java.math.BigDecimal;
 
@@ -20,8 +20,6 @@ import java.math.BigDecimal;
 @TableName(value = "oa_supply_item", autoResultMap = true)
 @KeySequence("oa_supply_item_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class OaSupplyItemDO extends BaseDO {
 
     /**

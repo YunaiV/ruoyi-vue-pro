@@ -58,10 +58,10 @@ public class ImFriendRequestServiceImpl implements ImFriendRequestService {
     private ImWebSocketService websocketService;
 
     @Resource
-    private ImProperties imProperties;
+    private AdminUserApi adminUserApi;
 
     @Resource
-    private AdminUserApi adminUserApi;
+    private ImProperties imProperties;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -119,7 +119,7 @@ public class ImFriendRequestServiceImpl implements ImFriendRequestService {
                     try {
                         getSelf().agreeFriendRequest(toUserId, requestId);
                     } catch (Exception e) {
-                        log.error("[applyFriend][autoAccept fromUserId={} toUserId={} requestId={} 自动通过失败]",
+                        log.error("[applyFriend][fromUserId({}) toUserId({}) requestId({}) 自动通过失败]",
                                 fromUserId, toUserId, requestId, e);
                     }
                 }
@@ -157,7 +157,7 @@ public class ImFriendRequestServiceImpl implements ImFriendRequestService {
 
         // 2. 复用旧申请：覆盖本次申请内容，并重置为未处理
         LocalDateTime now = LocalDateTime.now();
-        friendRequestMapper.updateByIdReset(request.getId(),
+        friendRequestMapper.updateResetById(request.getId(),
                 reqVO.getApplyContent(), reqVO.getDisplayName(), reqVO.getAddSource(), now);
         // 同步内存对象，后续通知和自动通过直接复用
         request.setApplyContent(reqVO.getApplyContent()).setDisplayName(reqVO.getDisplayName())
@@ -263,6 +263,9 @@ public class ImFriendRequestServiceImpl implements ImFriendRequestService {
         return request;
     }
 
+    /**
+     * 获得自身的代理对象，让自动通过时调用的 {@link #agreeFriendRequest(Long, Long)} 带上 @Transactional
+     */
     private ImFriendRequestServiceImpl getSelf() {
         return SpringUtil.getBean(getClass());
     }

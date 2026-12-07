@@ -89,7 +89,7 @@ public class BpmProcessInstanceCopyServiceImpl implements BpmProcessInstanceCopy
     }
 
     @Override
-    public void deleteProcessInstanceCopy(String processInstanceId) {
+    public void deleteProcessInstanceCopyByProcessInstanceId(String processInstanceId) {
         processInstanceCopyMapper.deleteByProcessInstanceId(processInstanceId);
     }
 

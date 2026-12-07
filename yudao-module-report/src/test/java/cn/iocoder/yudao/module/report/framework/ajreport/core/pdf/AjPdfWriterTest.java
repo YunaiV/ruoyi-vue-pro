@@ -224,6 +224,162 @@ public class AjPdfWriterTest {
         }
     }
 
+    /**
+     * 表格：两列（单号、金额），数据行 R-01 ~ R-n，位置尺寸同 yudao-univer 的 S5 样例
+     */
+    private static JSONObject pagedTable(String id, int rowCount, float top, float height) {
+        JSONArray rows = new JSONArray();
+        for (int i = 1; i <= rowCount; i++) {
+            rows.add(JSONArray.of(String.format("R-%02d", i), i * 10));
+        }
+        JSONObject table = element(id, "table").fluentPut("columns", JSONArray.of(
+                        new JSONObject().fluentPut("header", "订单编号").fluentPut("field", "no"),
+                        new JSONObject().fluentPut("header", "金额").fluentPut("field", "amt").fluentPut("format", "number")))
+                .fluentPut("rows", rows).fluentPut("zebraStripeColor", "#f1f5f9");
+        table.getJSONObject("transform").fluentPut("left", 40).fluentPut("top", top).fluentPut("width", 515.28).put("height", height);
+        return table;
+    }
+
+    private static JSONObject placed(JSONObject element, float top, float height) {
+        element.getJSONObject("transform").fluentPut("left", 40).fluentPut("top", top).fluentPut("width", 515.28).put("height", height);
+        return element;
+    }
+
+    /**
+     * 每页出现的数据行编号
+     */
+    private static List<String> rowsOnPage(String text, int rowCount) {
+        List<String> result = new ArrayList<>();
+        for (int i = 1; i <= rowCount; i++) {
+            if (text.contains(String.format("R-%02d", i))) {
+                result.add(String.format("R-%02d", i));
+            }
+        }
+        return result;
+    }
+
+    @Test
+    public void testWrite_tablePaginated_sameAsBrowser() throws Exception {
+        // 准备参数：同 yudao-univer 1.6.216 的 S5 样例：A4、页边距 40，表格高 362（容纳 14 行）、35 行；
+        // 表格上方标题（单栏，columns 为数字），下方签收栏，页面底部页码文本
+        AjPdfSystemFontFinder fontFinder = AjWordTestFixtures.requireSystemFont();
+        JSONObject snapshot = snapshot(null, new JSONObject[]{page("p-1", null)}, new JSONObject[][]{{
+                placed(text("title", "销售明细核验表", null), 42, 26).fluentPut("columns", 1),
+                pagedTable("tb", 35, 106, 362),
+                placed(text("footer", "表后签收栏", null), 486, 32),
+                placed(text("pager", "第{{page}}/{{totalPages}}页", null), 800, 20)}});
+        snapshot.getJSONObject("document").put("margins", JSONArray.of(40, 40, 40, 40));
+
+        // 调用：后台、公开输出都分页
+        for (boolean publicOutput : new boolean[]{false, true}) {
+            byte[] pdf = AjPdfWriter.write(snapshot, null, null, fontFinder, publicOutput);
+
+            // 断言：14 / 14 / 7 行，每页重复表头，没有遗漏、重复；标题只在首页，签收栏只在末页，页码按物理页
+            try (PDDocument document = PDDocument.load(pdf)) {
+                assertEquals(3, document.getNumberOfPages());
+                List<String> all = new ArrayList<>();
+                int[] expectedCounts = {14, 14, 7};
+                for (int p = 1; p <= 3; p++) {
+                    String text = AjPdfImporterTest.text(document, p);
+                    List<String> rows = rowsOnPage(text, 35);
+                    assertEquals(expectedCounts[p - 1], rows.size(), text);
+                    all.addAll(rows);
+                    assertTrue(text.contains("订单编号") && text.contains("金额"), text);
+                    assertEquals(p == 1, text.contains("销售明细核验表"), text);
+                    assertEquals(p == 3, text.contains("表后签收栏"), text);
+                    assertTrue(text.contains("第" + p + "/3页"), text);
+                }
+                assertEquals(35, all.size());
+                assertEquals(35, new HashSet<>(all).size());
+                assertEquals("R-15", rowsOnPage(AjPdfImporterTest.text(document, 2), 35).get(0));
+                assertEquals("R-29", rowsOnPage(AjPdfImporterTest.text(document, 3), 35).get(0));
+            }
+        }
+    }
+
+    @Test
+    public void testWrite_tablePaginated_basePageRepeatedAndTrailingOnNewPage() throws Exception {
+        // 准备参数：底图第 1 页（A4）上的表格高 650（容纳 26 行）、75 行；签收栏放不进末页，另起一页
+        AjPdfSystemFontFinder fontFinder = AjWordTestFixtures.requireSystemFont();
+        JSONObject snapshot = snapshot(AjPdfImporterTest.basePdf(false), new JSONObject[]{page("p-1", 1)}, new JSONObject[][]{{
+                placed(text("title", "明细标题", null), 40, 26),
+                pagedTable("tb", 75, 100, 650),
+                placed(text("footer", "末页签收栏", null), 760, 230)}});
+
+        // 调用：后台
+        byte[] pdf = AjPdfWriter.write(snapshot, null, null, fontFinder);
+
+        // 断言：26 / 26 / 23 行加一页签收栏；每页都是底图第 1 页
+        try (PDDocument document = PDDocument.load(pdf)) {
+            assertEquals(4, document.getNumberOfPages());
+            int[] expectedCounts = {26, 26, 23, 0};
+            for (int p = 1; p <= 4; p++) {
+                String text = AjPdfImporterTest.text(document, p);
+                assertTrue(text.contains("BASE-1"), text);
+                assertEquals(expectedCounts[p - 1], rowsOnPage(text, 75).size(), text);
+                assertEquals(p <= 3, text.contains("订单编号"), text);
+                assertEquals(p == 1, text.contains("明细标题"), text);
+                assertEquals(p == 4, text.contains("末页签收栏"), text);
+            }
+        }
+        // 调用：公开输出；断言：同样 4 页，每页一张底图图片，底图文字不可检索
+        try (PDDocument document = PDDocument.load(AjPdfWriter.write(snapshot, null, null, fontFinder, true))) {
+            assertEquals(4, document.getNumberOfPages());
+            for (int p = 1; p <= 4; p++) {
+                assertEquals(1, imageCount(document.getPage(p - 1)));
+                assertFalse(AjPdfImporterTest.text(document, p).contains("BASE-1"));
+            }
+        }
+    }
+
+    @Test
+    public void testWrite_tablePaginated_partialCropBoxRejected() throws Exception {
+        // 调用，并断言异常：空白页裁剪框只覆盖局部，表格需要分页（新增各页会裁掉已有明细）
+        JSONObject cropped = snapshot(null, new JSONObject[]{page("p-1", null).fluentPut("cropBox", new JSONObject()
+                .fluentPut("left", 10).fluentPut("top", 20).fluentPut("width", 300).fluentPut("height", 400))},
+                new JSONObject[][]{{pagedTable("tb", 35, 106, 362)}});
+        assertServiceException(() -> AjPdfWriter.write(cropped, null, null, NO_FONT), AJ_PDF_TEMPLATE_UNSUPPORTED,
+                "第 1 页的表格需要分页，但页面设置了裁剪（cropBox）：新增的各页会裁掉已有明细，请去掉裁剪");
+        // 调用：裁剪框覆盖整页，等于不裁剪；断言：正常分页导出 3 页
+        AjPdfSystemFontFinder fontFinder = AjWordTestFixtures.requireSystemFont();
+        JSONObject whole = snapshot(null, new JSONObject[]{page("p-1", null).fluentPut("cropBox", new JSONObject()
+                .fluentPut("left", 0).fluentPut("top", 0).fluentPut("width", 600).fluentPut("height", 850))},
+                new JSONObject[][]{{pagedTable("tb", 35, 106, 362)}});
+        whole.getJSONObject("document").put("margins", JSONArray.of(40, 40, 40, 40));
+        try (PDDocument document = PDDocument.load(AjPdfWriter.write(whole, null, null, fontFinder))) {
+            assertEquals(3, document.getNumberOfPages());
+        }
+    }
+
+    @Test
+    public void testWrite_tablePaginated_unsupportedStillRejected() {
+        // 准备参数：各种不支持分页的写法，表格都是 3 行、只容纳 1 行
+        JSONObject[][] cases = {
+                {pagedTable("tb", 3, 10, 60).fluentPut("pagination", "none")},
+                {pagedTable("tb", 3, 10, 60), pagedTable("tb2", 1, 400, 60)},
+                {pagedTable("tb", 3, 10, 60).fluentPut("repeatHeader", false)},
+                {pagedTable("tb", 3, 10, 60), placed(text("t", "x", null), 300, 20).fluentPut("overflow", "expand")},
+                {pagedTable("tb", 3, 10, 60).fluentPut("merges", JSONArray.of(new JSONObject().fluentPut("row", 0)
+                        .fluentPut("col", 0).fluentPut("rowSpan", 2).fluentPut("colSpan", 1)))},
+                // 表后元素另起一页后仍超出页面
+                {pagedTable("tb", 3, 10, 60), placed(text("t", "x", null), 300, 800)}};
+        String[] reasons = {"表格设置了不分页", "同一页还有其他表格或列表", "不显示或不重复表头", "自动撑高", "合并单元格",
+                "表后元素 t 另起一页后仍超出页面"};
+        for (int i = 0; i < cases.length; i++) {
+            JSONObject snapshot = snapshot(null, new JSONObject[]{page("p-1", null)}, new JSONObject[][]{cases[i]});
+            // 调用，并断言异常：不截断，列出行数与原因
+            ServiceException ex = assertThrows(ServiceException.class, () -> AjPdfWriter.write(snapshot, null, null, NO_FONT));
+            assertEquals(AJ_PDF_TEMPLATE_UNSUPPORTED.getCode(), ex.getCode());
+            assertTrue(ex.getMessage().contains("元素 tb（table） 有 3 行数据，超过元素高度可容纳的 1 行"), ex.getMessage());
+            assertTrue(ex.getMessage().contains(reasons[i]), ex.getMessage());
+        }
+        // 调用，并断言异常：表格顶部高于续页的上边距（36），续页放不下每页 33 行
+        JSONObject high = snapshot(null, new JSONObject[]{page("p-1", null)}, new JSONObject[][]{{pagedTable("tb", 70, 10, 820)}});
+        ServiceException ex = assertThrows(ServiceException.class, () -> AjPdfWriter.write(high, null, null, NO_FONT));
+        assertTrue(ex.getMessage().contains("有 70 行数据，超过元素高度可容纳的 33 行（续页表格从顶部 36 磅开始放不下每页 33 行"),
+                ex.getMessage());
+    }
+
     @Test
     public void testWrite_pageRotationCropBoxAndExcludeBase() throws Exception {
         // 准备参数：不画底图；第 1 页没有尺寸，取底图第 2 页的尺寸；旋转 90 度、裁剪框

@@ -110,7 +110,7 @@ public class PointActivityController {
     @Parameter(name = "ids", description = "活动编号数组", required = true, example = "[1024, 1025]")
     public CommonResult<List<PointActivityRespVO>> getPointActivityListByIds(@RequestParam("ids") List<Long> ids) {
         // 1. 获得开启的活动列表
-        List<PointActivityDO> activityList = pointActivityService.getPointActivityListByIds(ids);
+        List<PointActivityDO> activityList = pointActivityService.getPointActivityList(ids);
         activityList.removeIf(activity -> CommonStatusEnum.isDisable(activity.getStatus()));
         if (CollUtil.isEmpty(activityList)) {
             return success(Collections.emptyList());

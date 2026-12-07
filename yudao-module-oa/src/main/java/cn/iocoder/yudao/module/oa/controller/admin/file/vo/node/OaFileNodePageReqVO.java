@@ -6,7 +6,6 @@ import cn.iocoder.yudao.module.oa.enums.file.OaFileCategoryEnum;
 import cn.iocoder.yudao.module.oa.enums.file.OaFileScopeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 import org.springframework.format.annotation.DateTimeFormat;
 
 import javax.validation.constraints.*;
@@ -16,7 +15,6 @@ import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_
 
 @Schema(description = "管理后台 - 云盘文件分页 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
 public class OaFileNodePageReqVO extends PageParam {
 
     @Schema(description = "列表范围：my、shared、favorite、recycle", requiredMode = Schema.RequiredMode.REQUIRED, example = "my")

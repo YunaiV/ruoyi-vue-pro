@@ -112,7 +112,7 @@ public class AppAuthController {
     @PermitAll
     public CommonResult<String> socialAuthRedirect(@RequestParam("type") Integer type,
                                                    @RequestParam("redirectUri") String redirectUri) {
-        return CommonResult.success(authService.getSocialAuthorizeUrl(type, redirectUri));
+        return success(authService.getSocialAuthorizeUrl(type, redirectUri));
     }
 
     @PostMapping("/social-login")

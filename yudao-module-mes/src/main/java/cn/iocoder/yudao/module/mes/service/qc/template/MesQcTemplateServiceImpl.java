@@ -34,10 +34,10 @@ public class MesQcTemplateServiceImpl implements MesQcTemplateService {
     private MesQcTemplateMapper templateMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesQcTemplateIndicatorService templateIndicatorService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesQcTemplateItemService templateItemService;
 
     @Override
@@ -86,6 +86,9 @@ public class MesQcTemplateServiceImpl implements MesQcTemplateService {
         return template;
     }
 
+    /**
+     * 校验质检方案编码唯一
+     */
     private void validateTemplateCodeUnique(Long id, String code) {
         MesQcTemplateDO template = templateMapper.selectByCode(code);
         if (template == null) {

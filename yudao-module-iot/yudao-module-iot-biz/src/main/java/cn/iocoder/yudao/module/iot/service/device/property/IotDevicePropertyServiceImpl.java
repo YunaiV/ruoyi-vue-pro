@@ -155,12 +155,12 @@ public class IotDevicePropertyServiceImpl implements IotDevicePropertyService {
         try {
             Object convertedValue = thingModelService.convertThingModelPropertyValue(thingModel, value);
             if (convertedValue == null) {
-                log.warn("[saveDeviceProperty][消息({}) 的属性({}) 值({}) 无法转换为类型({})，跳过]",
+                log.warn("[convertPropertyValue][消息({}) 的属性({}) 值({}) 无法转换为类型({})，跳过]",
                         message, identifier, value, dataType);
             }
             return convertedValue;
         } catch (Exception e) {
-            log.error("[saveDeviceProperty][消息({}) 的属性({}) 值({}) 转换为类型({}) 异常，跳过]",
+            log.error("[convertPropertyValue][消息({}) 的属性({}) 值({}) 转换为类型({}) 异常，跳过]",
                     message, identifier, value, dataType, e);
             return null;
         }
@@ -254,7 +254,7 @@ public class IotDevicePropertyServiceImpl implements IotDevicePropertyService {
 
         // 2. 更新设备定位
         deviceService.updateDeviceLocation(device, location[0], location[1]);
-        log.info("[extractAndUpdateGeoLocation][设备({}) 定位更新: lng={}, lat={}]",
+        log.info("[extractAndUpdateDeviceLocation][设备({}) 定位更新: lng={}, lat={}]",
                 device.getId(), location[0], location[1]);
     }
 

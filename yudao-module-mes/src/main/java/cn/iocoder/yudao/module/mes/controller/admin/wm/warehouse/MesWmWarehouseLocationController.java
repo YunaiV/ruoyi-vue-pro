@@ -90,7 +90,7 @@ public class MesWmWarehouseLocationController {
     @Operation(summary = "获得库区精简列表", description = "可按仓库过滤")
     public CommonResult<List<MesWmWarehouseLocationRespVO>> getWarehouseLocationSimpleList(
             @Parameter(name = "warehouseId", description = "仓库编号") @RequestParam(value = "warehouseId", required = false) Long warehouseId) {
-        List<MesWmWarehouseLocationDO> list = locationService.getWarehouseLocationList(warehouseId);
+        List<MesWmWarehouseLocationDO> list = locationService.getWarehouseLocationListByWarehouseId(warehouseId);
         return success(buildWarehouseLocationRespVOList(list));
     }
 
@@ -101,7 +101,7 @@ public class MesWmWarehouseLocationController {
             @RequestParam("locationId") Long locationId,
             @RequestParam(value = "allowItemMixing", required = false) Boolean allowItemMixing,
             @RequestParam(value = "allowBatchMixing", required = false) Boolean allowBatchMixing) {
-        areaService.updateByLocationId(locationId, allowItemMixing, allowBatchMixing);
+        areaService.updateWarehouseAreaByLocationId(locationId, allowItemMixing, allowBatchMixing);
         return success(true);
     }
 

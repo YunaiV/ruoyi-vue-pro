@@ -156,6 +156,14 @@ public class YudaoWebSecurityConfigurerAdapter {
         return webProperties.getAppApi().getPrefix() + url;
     }
 
+    /**
+     * 扫描 {@link PermitAll} 注解，获得免登录的 URL
+     *
+     * 方法或 Controller 类上有注解即生效。
+     * 未限定请求方法的 @RequestMapping 接口，按 GET、POST、PUT、DELETE、HEAD、PATCH 全部放行。
+     *
+     * @return 请求方法与 URL 的映射
+     */
     private Multimap<HttpMethod, String> getPermitAllUrlsFromAnnotations() {
         Multimap<HttpMethod, String> result = HashMultimap.create();
         // 获得接口对应的 HandlerMethod 集合

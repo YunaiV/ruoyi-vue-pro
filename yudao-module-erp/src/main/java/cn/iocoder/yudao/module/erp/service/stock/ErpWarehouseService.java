@@ -30,7 +30,7 @@ public interface ErpWarehouseService {
     Long createWarehouse(@Valid ErpWarehouseSaveReqVO createReqVO);
 
     /**
-     * 更新ERP 仓库
+     * 更新仓库
      *
      * @param updateReqVO 更新信息
      */
@@ -39,7 +39,7 @@ public interface ErpWarehouseService {
     /**
      * 更新仓库默认状态
      *
-     * @param id     编号
+     * @param id 编号
      * @param defaultStatus 默认状态
      */
     void updateWarehouseDefaultStatus(Long id, Boolean defaultStatus);
@@ -60,12 +60,12 @@ public interface ErpWarehouseService {
     ErpWarehouseDO getWarehouse(Long id);
 
     /**
-     * 校验仓库列表的有效性
+     * 校验仓库列表的有效性：都存在且已启用
      *
      * @param ids 编号数组
      * @return 仓库列表
      */
-    List<ErpWarehouseDO> validWarehouseList(Collection<Long> ids);
+    List<ErpWarehouseDO> validateWarehouseList(Collection<Long> ids);
 
     /**
      * 获得指定状态的仓库列表

@@ -30,6 +30,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicLong;
@@ -504,6 +505,60 @@ public class FileServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> fileService.deleteFile(dbFile.getId()), FILE_PATH_INVALID);
+        // 断言：没有获取存储客户端去删除文件，记录仍在
+        verify(fileConfigService, never()).getFileClient(any());
+        assertNotNull(fileMapper.selectById(dbFile.getId()));
+    }
+
+    @Test
+    public void testDeleteFileList_success() throws Exception {
+        // mock 数据
+        FileDO dbFile01 = randomPojo(FileDO.class, o -> o.setConfigId(10L).setPath("tudou.jpg"));
+        fileMapper.insert(dbFile01);
+        FileDO dbFile02 = randomPojo(FileDO.class, o -> o.setConfigId(10L).setPath("yudao.jpg"));
+        fileMapper.insert(dbFile02);
+        // 准备参数
+        List<Long> ids = Arrays.asList(dbFile01.getId(), dbFile02.getId());
+        // mock 方法（文件客户端）
+        FileClient client = mock(FileClient.class);
+        when(fileConfigService.getFileClient(eq(10L))).thenReturn(client);
+
+        // 调用
+        fileService.deleteFileList(ids);
+        // 断言
+        assertNull(fileMapper.selectById(dbFile01.getId()));
+        assertNull(fileMapper.selectById(dbFile02.getId()));
+        verify(client).delete(eq("tudou.jpg"));
+        verify(client).delete(eq("yudao.jpg"));
+    }
+
+    @Test
+    public void testDeleteFileList_pathInvalid() throws Exception {
+        // mock 数据（合法路径在前，非法路径在后）
+        FileDO dbFile01 = randomPojo(FileDO.class, o -> o.setConfigId(10L).setPath("tudou.jpg"));
+        fileMapper.insert(dbFile01);
+        FileDO dbFile02 = randomPojo(FileDO.class, o -> o.setConfigId(10L).setPath("../yudao.jpg"));
+        fileMapper.insert(dbFile02);
+        // 准备参数
+        List<Long> ids = Arrays.asList(dbFile01.getId(), dbFile02.getId());
+        // mock 方法（文件客户端）
+        FileClient client = mock(FileClient.class);
+        when(fileConfigService.getFileClient(eq(10L))).thenReturn(client);
+
+        // 调用，并断言异常
+        assertServiceException(() -> fileService.deleteFileList(ids), FILE_PATH_INVALID);
+        // 断言：没有删除任何存储文件，记录仍在
+        verify(client, never()).delete(any());
+        assertNotNull(fileMapper.selectById(dbFile01.getId()));
+        assertNotNull(fileMapper.selectById(dbFile02.getId()));
+    }
+
+    @Test
+    public void testDeleteFileList_empty() {
+        // 调用
+        fileService.deleteFileList(Collections.emptyList());
+        // 断言
+        verify(fileConfigService, never()).getFileClient(any());
     }
 
     @Test

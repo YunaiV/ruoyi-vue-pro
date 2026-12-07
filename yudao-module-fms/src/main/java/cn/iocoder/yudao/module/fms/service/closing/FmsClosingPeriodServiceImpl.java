@@ -33,6 +33,7 @@ import cn.iocoder.yudao.module.fms.service.report.FmsBalanceSheetService;
 import cn.iocoder.yudao.module.fms.service.report.FmsBalanceSheetServiceImpl;
 import cn.iocoder.yudao.module.fms.service.report.FmsIncomeStatementService;
 import cn.iocoder.yudao.module.fms.service.voucher.FmsVoucherService;
+import cn.iocoder.yudao.module.fms.util.FmsClosingUtils;
 import com.mzt.logapi.starter.annotation.LogRecord;
 import javax.annotation.Resource;
 import org.springframework.stereotype.Service;
@@ -46,9 +47,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.stream.Collectors;
+import java.util.function.Function;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.count;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMultiMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.module.fms.enums.ErrorCodeConstants.*;
 import static cn.iocoder.yudao.module.fms.enums.LogRecordConstants.*;
@@ -226,7 +228,7 @@ public class FmsClosingPeriodServiceImpl implements FmsClosingPeriodService {
      * @param userId 用户编号
      */
     private void closeSinglePeriod(Long accountSetId, YearMonth month, Long userId) {
-        // 1. 查询结账前概况
+        // 1.1 查询结账前概况
         FmsClosingQueryReqVO queryReqVO = new FmsClosingQueryReqVO()
                 .setAccountSetId(accountSetId).setMonth(month.toString());
         // 1.2 校验结账概况
@@ -279,7 +281,7 @@ public class FmsClosingPeriodServiceImpl implements FmsClosingPeriodService {
                 .setAccountSetId(accountSetId));
 
         // 5. 更新当期结转凭证为已结账
-        closingVoucherService.updateClosingVoucherClosedByPeriod(
+        closingVoucherService.updateClosingVoucherListClosedByPeriod(
                 accountSetId, beginTime, endTime, true);
     }
 
@@ -322,7 +324,7 @@ public class FmsClosingPeriodServiceImpl implements FmsClosingPeriodService {
             throw exception(CLOSING_PERIOD_NOT_CLOSED);
         }
         closingPeriodMapper.deleteById(period.getId());
-        closingVoucherService.updateClosingVoucherClosedByPeriod(accountSetId, beginTime, endTime, false);
+        closingVoucherService.updateClosingVoucherListClosedByPeriod(accountSetId, beginTime, endTime, false);
     }
 
     @Override
@@ -417,9 +419,8 @@ public class FmsClosingPeriodServiceImpl implements FmsClosingPeriodService {
      */
     private boolean isVoucherNumberContinuous(List<FmsVoucherDO> vouchers) {
         // 1. 按凭证字分组
-        Map<Long, List<FmsVoucherDO>> voucherMap = vouchers.stream()
-                .collect(Collectors.groupingBy(FmsVoucherDO::getVoucherWordId, LinkedHashMap::new,
-                        Collectors.toList()));
+        Map<Long, List<FmsVoucherDO>> voucherMap = vouchers.stream().collect(java.util.stream.Collectors.groupingBy(
+                FmsVoucherDO::getVoucherWordId, LinkedHashMap::new, java.util.stream.Collectors.toList()));
 
         // 2. 校验各凭证字的号码从 1 开始连续递增
         for (List<FmsVoucherDO> wordVouchers : voucherMap.values()) {
@@ -432,6 +433,9 @@ public class FmsClosingPeriodServiceImpl implements FmsClosingPeriodService {
         return true;
     }
 
+    /**
+     * 计算资产负债表期末的资产总计与负债和所有者权益总计的差额绝对值
+     */
     private BigDecimal calculateBalanceSheetDifference(Long accountSetId, YearMonth month, Long userId) {
         FmsReportListReqVO listReqVO = new FmsReportListReqVO().setAccountSetId(accountSetId)
                 .setStartMonth(month.toString()).setEndMonth(month.toString());
@@ -472,23 +476,8 @@ public class FmsClosingPeriodServiceImpl implements FmsClosingPeriodService {
     private Map<Long, FmsLedgerSubjectBalanceRespVO> getSubjectBalanceMap(Long accountSetId, YearMonth startMonth, YearMonth endMonth, Long userId) {
         FmsLedgerListReqVO listReqVO = new FmsLedgerListReqVO().setAccountSetId(accountSetId)
                 .setStartMonth(startMonth.toString()).setEndMonth(endMonth.toString());
-        Map<Long, FmsLedgerSubjectBalanceRespVO> result = new LinkedHashMap<>();
-        flattenBalances(ledgerService.getSubjectBalanceList(listReqVO, userId), result);
-        return result;
-    }
-
-    /**
-     * 递归扁平化树形科目余额到 Map
-     *
-     * @param balances 树形科目余额
-     * @param result 科目编号到余额的 Map
-     */
-    private void flattenBalances(List<FmsLedgerSubjectBalanceRespVO> balances,
-            Map<Long, FmsLedgerSubjectBalanceRespVO> result) {
-        for (FmsLedgerSubjectBalanceRespVO balance : balances) {
-            result.put(balance.getSubjectId(), balance);
-            flattenBalances(balance.getChildren(), result);
-        }
+        List<FmsLedgerSubjectBalanceRespVO> balances = ledgerService.getSubjectBalanceList(listReqVO, userId);
+        return FmsClosingUtils.flattenBalances(balances);
     }
 
     /**

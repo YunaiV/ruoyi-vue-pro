@@ -89,7 +89,7 @@ public class ErpPurchaseReturnController {
     @Parameter(name = "ids", description = "编号数组", required = true)
     @PreAuthorize("@ss.hasPermission('erp:purchase-return:delete')")
     public CommonResult<Boolean> deletePurchaseReturn(@RequestParam("ids") List<Long> ids) {
-        purchaseReturnService.deletePurchaseReturn(ids);
+        purchaseReturnService.deletePurchaseReturnList(ids);
         return success(true);
     }
 

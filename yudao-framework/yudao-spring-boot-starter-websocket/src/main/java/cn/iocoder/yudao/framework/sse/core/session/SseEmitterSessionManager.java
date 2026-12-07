@@ -118,7 +118,7 @@ public class SseEmitterSessionManager {
         if (StrUtil.isEmpty(clientId)) {
             return null;
         }
-        return CollUtil.findOne(connections, connection -> ObjUtil.equal(connection.getClientId(), clientId));
+        return CollUtil.findOne(connections, connection -> ObjUtil.equals(connection.getClientId(), clientId));
     }
 
     /**

@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.framework.dict.core;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.biz.system.dict.DictDataCommonApi;
 import cn.iocoder.yudao.framework.common.util.cache.CacheUtils;
 import cn.iocoder.yudao.framework.common.biz.system.dict.dto.DictDataRespDTO;
@@ -11,7 +12,6 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.time.Duration;
 import java.util.List;
-import java.util.Objects;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 
@@ -59,7 +59,7 @@ public class DictFrameworkUtils {
     @SneakyThrows
     public static String parseDictDataLabel(String dictType, String value) {
         List<DictDataRespDTO> dictDatas = GET_DICT_DATA_CACHE.get(dictType);
-        DictDataRespDTO dictData = CollUtil.findOne(dictDatas, data -> Objects.equals(data.getValue(), value));
+        DictDataRespDTO dictData = CollUtil.findOne(dictDatas, data -> ObjUtil.equals(data.getValue(), value));
         return dictData != null ? dictData.getLabel(): null;
     }
 
@@ -72,7 +72,7 @@ public class DictFrameworkUtils {
     @SneakyThrows
     public static String parseDictDataValue(String dictType, String label) {
         List<DictDataRespDTO> dictDatas = GET_DICT_DATA_CACHE.get(dictType);
-        DictDataRespDTO dictData = CollUtil.findOne(dictDatas, data -> Objects.equals(data.getLabel(), label));
+        DictDataRespDTO dictData = CollUtil.findOne(dictDatas, data -> ObjUtil.equals(data.getLabel(), label));
         return dictData!= null ? dictData.getValue(): null;
     }
 

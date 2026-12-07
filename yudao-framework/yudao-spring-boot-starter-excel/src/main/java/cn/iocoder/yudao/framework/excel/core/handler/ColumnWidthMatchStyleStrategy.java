@@ -53,6 +53,11 @@ public class ColumnWidthMatchStyleStrategy extends AbstractColumnWidthStyleStrat
         }
     }
 
+    /**
+     * 估算单元格内容宽度：表头取表头文本，数据取第一个单元格数据，按 UTF-8 字节数计，中文会比英文更宽
+     *
+     * @return 内容宽度；数据类型为空或不支持时返回 -1，表示不调整列宽
+     */
     @SuppressWarnings("EnhancedSwitchMigration")
     private Integer dataLength(List<WriteCellData<?>> cellDataList, Cell cell, Boolean isHead) {
         if (isHead) {

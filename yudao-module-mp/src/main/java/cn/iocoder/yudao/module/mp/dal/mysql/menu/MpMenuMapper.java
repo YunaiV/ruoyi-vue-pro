@@ -7,6 +7,11 @@ import org.apache.ibatis.annotations.Mapper;
 
 import java.util.List;
 
+/**
+ * 公众号菜单 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface MpMenuMapper extends BaseMapperX<MpMenuDO> {
 
@@ -19,7 +24,8 @@ public interface MpMenuMapper extends BaseMapperX<MpMenuDO> {
         return selectList(MpMenuDO::getAccountId, accountId);
     }
 
-    default void deleteByAccountId(Long accountId) {
+    default void deleteListByAccountId(Long accountId) {
         delete(new LambdaQueryWrapperX<MpMenuDO>().eq(MpMenuDO::getAccountId, accountId));
     }
+
 }

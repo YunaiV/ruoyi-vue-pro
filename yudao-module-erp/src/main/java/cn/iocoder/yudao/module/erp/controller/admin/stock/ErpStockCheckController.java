@@ -90,7 +90,7 @@ public class ErpStockCheckController {
     @Parameter(name = "ids", description = "编号数组", required = true)
     @PreAuthorize("@ss.hasPermission('erp:stock-check:delete')")
     public CommonResult<Boolean> deleteStockCheck(@RequestParam("ids") List<Long> ids) {
-        stockCheckService.deleteStockCheck(ids);
+        stockCheckService.deleteStockCheckList(ids);
         return success(true);
     }
 
@@ -156,7 +156,7 @@ public class ErpStockCheckController {
                                                       @RequestParam(value = "updateSupport", required = false,
                                                               defaultValue = "false") Boolean updateSupport) throws Exception {
         List<ErpStockCheckItemImportExcelVO> list = ExcelUtils.read(file, ErpStockCheckItemImportExcelVO.class);
-        return success(itemImportService.importItems(list));
+        return success(itemImportService.importProductItemList(list));
     }
 
     private PageResult<ErpStockCheckRespVO> buildStockCheckVOPageResult(PageResult<ErpStockCheckDO> pageResult) {

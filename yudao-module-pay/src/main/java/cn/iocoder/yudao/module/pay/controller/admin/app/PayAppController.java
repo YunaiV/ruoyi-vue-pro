@@ -91,7 +91,7 @@ public class PayAppController {
         // 得到所有的应用编号，查出所有的渠道，并移除未启用的渠道
         List<PayChannelDO> channels = channelService.getChannelListByAppIds(
                 convertList(pageResult.getList(), PayAppDO::getId));
-        channels.removeIf(channel -> !CommonStatusEnum.ENABLE.getStatus().equals(channel.getStatus()));
+        channels.removeIf(channel -> !CommonStatusEnum.isEnable(channel.getStatus()));
 
         // 拼接后返回
         return success(PayAppConvert.INSTANCE.convertPage(pageResult, channels));

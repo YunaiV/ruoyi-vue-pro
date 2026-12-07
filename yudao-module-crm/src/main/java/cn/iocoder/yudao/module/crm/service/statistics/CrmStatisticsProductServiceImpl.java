@@ -20,7 +20,6 @@ import org.springframework.validation.annotation.Validated;
 
 import java.util.Collections;
 import java.util.List;
-import java.util.Objects;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 
@@ -37,11 +36,12 @@ public class CrmStatisticsProductServiceImpl implements CrmStatisticsProductServ
     private CrmStatisticsProductMapper productMapper;
 
     @Resource
+    private CrmProductCategoryService productCategoryService;
+
+    @Resource
     private AdminUserApi adminUserApi;
     @Resource
     private DeptApi deptApi;
-    @Resource
-    private CrmProductCategoryService productCategoryService;
 
     @Override
     public List<CrmStatisticsProductSalesRespVO> getProductSalesList(CrmStatisticsProductReqVO reqVO) {
@@ -49,7 +49,7 @@ public class CrmStatisticsProductServiceImpl implements CrmStatisticsProductServ
         if (CollUtil.isEmpty(reqVO.getUserIds())) {
             return Collections.emptyList();
         }
-        setCategoryIds(reqVO);
+        fillCategoryIds(reqVO);
         return productMapper.selectProductSalesList(reqVO);
     }
 
@@ -59,7 +59,7 @@ public class CrmStatisticsProductServiceImpl implements CrmStatisticsProductServ
         if (CollUtil.isEmpty(reqVO.getUserIds())) {
             return Collections.emptyList();
         }
-        setCategoryIds(reqVO);
+        fillCategoryIds(reqVO);
         return productMapper.selectProductCategorySummary(reqVO);
     }
 
@@ -68,7 +68,7 @@ public class CrmStatisticsProductServiceImpl implements CrmStatisticsProductServ
      *
      * @param reqVO 请求参数
      */
-    private void setCategoryIds(CrmStatisticsProductReqVO reqVO) {
+    private void fillCategoryIds(CrmStatisticsProductReqVO reqVO) {
         if (ObjUtil.isNull(reqVO.getCategoryId())) {
             return;
         }
@@ -76,7 +76,7 @@ public class CrmStatisticsProductServiceImpl implements CrmStatisticsProductServ
         List<CrmProductCategoryDO> categoryList = productCategoryService.getProductCategoryList(
                 new CrmProductCategoryListReqVO());
         categoryIds.addAll(convertList(categoryList, CrmProductCategoryDO::getId,
-                category -> Objects.equals(category.getParentId(), reqVO.getCategoryId())));
+                category -> ObjUtil.equals(category.getParentId(), reqVO.getCategoryId())));
         reqVO.setCategoryIds(categoryIds);
     }
 
@@ -95,10 +95,12 @@ public class CrmStatisticsProductServiceImpl implements CrmStatisticsProductServ
         }
         // 情况二：选中某个部门
         // 2.1 获得部门列表
-        List<Long> deptIds = convertList(deptApi.getChildDeptList(reqVO.getDeptId()), DeptRespDTO::getId);
+        List<DeptRespDTO> childDepts = deptApi.getChildDeptList(reqVO.getDeptId());
+        List<Long> deptIds = convertList(childDepts, DeptRespDTO::getId);
         deptIds.add(reqVO.getDeptId());
         // 2.2 获得用户编号
-        return convertList(adminUserApi.getUserListByDeptIds(deptIds), AdminUserRespDTO::getId);
+        List<AdminUserRespDTO> users = adminUserApi.getUserListByDeptIds(deptIds);
+        return convertList(users, AdminUserRespDTO::getId);
     }
 
 }

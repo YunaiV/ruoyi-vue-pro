@@ -26,11 +26,11 @@ public interface CrmFollowUpRecordService {
     Long createFollowUpRecord(@Valid CrmFollowUpRecordSaveReqVO createReqVO);
 
     /**
-     * 创建更进
+     * 批量创建跟进记录
      *
      * @param list 请求
      */
-    void createFollowUpRecordBatch(List<CrmFollowUpCreateReqBO> list);
+    void createFollowUpRecordList(List<CrmFollowUpCreateReqBO> list);
 
     /**
      * 删除跟进记录 (数据权限基于 bizType、 bizId)
@@ -71,6 +71,6 @@ public interface CrmFollowUpRecordService {
      * @param bizIds  模块数据编号
      * @return 跟进列表
      */
-    List<CrmFollowUpRecordDO> getFollowUpRecordByBiz(Integer bizType, Collection<Long> bizIds);
+    List<CrmFollowUpRecordDO> getFollowUpRecordListByBiz(Integer bizType, Collection<Long> bizIds);
 
 }

@@ -39,6 +39,7 @@ public class PmsKnowledgeDocumentLikeServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         Long userId = randomLongId();
         Long documentId = randomLongId();
+        // mock 方法
         when(interactionTargetService.validateTargetReadable(
                 PmsKnowledgeObjectTypeEnum.DOCUMENT.getType(), documentId, userId)).thenReturn(randomLongId());
 
@@ -55,8 +56,10 @@ public class PmsKnowledgeDocumentLikeServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         Long userId = randomLongId();
         Long documentId = randomLongId();
+        // mock 方法
         when(interactionTargetService.validateTargetReadable(
                 PmsKnowledgeObjectTypeEnum.DOCUMENT.getType(), documentId, userId)).thenReturn(randomLongId());
+        // mock 数据
         documentLikeService.createDocumentLike(documentId, userId);
 
         // 调用
@@ -68,16 +71,18 @@ public class PmsKnowledgeDocumentLikeServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testDeleteLikesByDocumentIds() {
+    public void testDeleteDocumentLikeListByDocumentIds() {
         // mock 数据
         Long userId = randomLongId();
         Long documentId = randomLongId();
+        // mock 方法
         when(interactionTargetService.validateTargetReadable(
                 PmsKnowledgeObjectTypeEnum.DOCUMENT.getType(), documentId, userId)).thenReturn(randomLongId());
+        // mock 数据
         documentLikeService.createDocumentLike(documentId, userId);
 
         // 调用
-        documentLikeService.deleteLikesByDocumentIds(Collections.singleton(documentId));
+        documentLikeService.deleteDocumentLikeListByDocumentIds(Collections.singleton(documentId));
 
         // 断言
         assertTrue(CollUtil.isEmpty(documentLikeMapper.selectListByDocumentId(documentId)));

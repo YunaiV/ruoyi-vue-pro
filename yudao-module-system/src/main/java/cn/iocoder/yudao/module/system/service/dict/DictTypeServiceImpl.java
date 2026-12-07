@@ -27,10 +27,10 @@ import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.*;
 public class DictTypeServiceImpl implements DictTypeService {
 
     @Resource
-    private DictDataService dictDataService;
+    private DictTypeMapper dictTypeMapper;
 
     @Resource
-    private DictTypeMapper dictTypeMapper;
+    private DictDataService dictDataService;
 
     @Override
     public PageResult<DictTypeDO> getDictTypePage(DictTypePageReqVO pageReqVO) {
@@ -43,7 +43,7 @@ public class DictTypeServiceImpl implements DictTypeService {
     }
 
     @Override
-    public DictTypeDO getDictType(String type) {
+    public DictTypeDO getDictTypeByType(String type) {
         return dictTypeMapper.selectByType(type);
     }
 

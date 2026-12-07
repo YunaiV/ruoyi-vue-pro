@@ -18,9 +18,11 @@ import org.springframework.context.annotation.Import;
 import javax.annotation.Resource;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static cn.hutool.core.util.RandomUtil.randomEle;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils.buildBetweenTime;
 import static cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils.buildTime;
 import static cn.iocoder.yudao.framework.common.util.object.ObjectUtils.cloneIgnoreId;
@@ -122,11 +124,11 @@ public class RoleServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testValidateRoleDuplicate_nameDuplicate() {
+        // 准备参数
+        String name = "role_name";
         // mock 数据
         RoleDO roleDO = randomPojo(RoleDO.class, o -> o.setName("role_name"));
         roleMapper.insert(roleDO);
-        // 准备参数
-        String name = "role_name";
 
         // 调用，并断言异常
         assertServiceException(() -> roleService.validateRoleDuplicate(name, randomString(), null),
@@ -135,11 +137,11 @@ public class RoleServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testValidateRoleDuplicate_codeDuplicate() {
+        // 准备参数
+        String code = "code";
         // mock 数据
         RoleDO roleDO = randomPojo(RoleDO.class, o -> o.setCode("code"));
         roleMapper.insert(roleDO);
-        // 准备参数
-        String code = "code";
 
         // 调用，并断言异常
         assertServiceException(() -> roleService.validateRoleDuplicate(randomString(), code, null),
@@ -227,10 +229,11 @@ public class RoleServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<RoleDO> list = roleService.getRoleList();
-        // 断言
+        // 断言：列表查询没有排序，按编号匹配后比较
         assertEquals(2, list.size());
-        assertPojoEquals(dbRole01, list.get(0));
-        assertPojoEquals(dbRole02, list.get(1));
+        Map<Long, RoleDO> roleMap = convertMap(list, RoleDO::getId);
+        assertPojoEquals(dbRole01, roleMap.get(dbRole01.getId()));
+        assertPojoEquals(dbRole02, roleMap.get(dbRole02.getId()));
     }
 
     @Test
@@ -274,6 +277,12 @@ public class RoleServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetRolePage() {
+        // 准备参数
+        RolePageReqVO reqVO = new RolePageReqVO();
+        reqVO.setName("土豆");
+        reqVO.setCode("tu");
+        reqVO.setStatus(CommonStatusEnum.ENABLE.getStatus());
+        reqVO.setCreateTime(buildBetweenTime(2022, 2, 1, 2022, 2, 12));
         // mock 数据
         RoleDO dbRole = randomPojo(RoleDO.class, o -> { // 等会查询到
             o.setName("土豆");
@@ -288,12 +297,6 @@ public class RoleServiceImplTest extends BaseDbUnitTest {
         roleMapper.insert(cloneIgnoreId(dbRole, o -> o.setCode("hong")));
         // 测试 createTime 不匹配
         roleMapper.insert(cloneIgnoreId(dbRole, o -> o.setCreateTime(buildTime(2022, 2, 16))));
-        // 准备参数
-        RolePageReqVO reqVO = new RolePageReqVO();
-        reqVO.setName("土豆");
-        reqVO.setCode("tu");
-        reqVO.setStatus(CommonStatusEnum.ENABLE.getStatus());
-        reqVO.setCreateTime(buildBetweenTime(2022, 2, 1, 2022, 2, 12));
 
         // 调用
         PageResult<RoleDO> pageResult = roleService.getRolePage(reqVO);

@@ -552,10 +552,10 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
         verify(deviceShadowRedisDAO, never()).delete(any());
     }
 
-    // ========== updateStatus ==========
+    // ========== updateShadowStatus ==========
 
     @Test
-    public void testUpdateStatus_shadowMissing() {
+    public void testUpdateShadowStatus_shadowMissing() {
         // mock 数据
         IotDeviceDO device = buildDevice();
         // mock 方法
@@ -563,7 +563,7 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
         when(deviceShadowMapper.selectByDeviceId(device.getId())).thenReturn(null);
 
         // 调用
-        deviceShadowService.updateStatus(device.getId(), CommonStatusEnum.DISABLE.getStatus());
+        deviceShadowService.updateShadowStatus(device.getId(), CommonStatusEnum.DISABLE.getStatus());
         // 断言：直接按目标状态创建
         ArgumentCaptor<IotDeviceShadowDO> insertCaptor = ArgumentCaptor.forClass(IotDeviceShadowDO.class);
         verify(deviceShadowMapper).insert(insertCaptor.capture());
@@ -572,7 +572,7 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
     }
 
     @Test
-    public void testUpdateStatus_duplicateKey() {
+    public void testUpdateShadowStatus_duplicateKey() {
         // mock 数据
         IotDeviceDO device = buildDevice();
         // mock 方法：并发创建，插入冲突后读到已启用的影子
@@ -581,7 +581,7 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
         when(deviceShadowMapper.insert(any(IotDeviceShadowDO.class))).thenThrow(new DuplicateKeyException("duplicate"));
 
         // 调用
-        deviceShadowService.updateStatus(device.getId(), CommonStatusEnum.DISABLE.getStatus());
+        deviceShadowService.updateShadowStatus(device.getId(), CommonStatusEnum.DISABLE.getStatus());
         // 断言：改为更新状态，并删除缓存
         ArgumentCaptor<IotDeviceShadowDO> updateCaptor = ArgumentCaptor.forClass(IotDeviceShadowDO.class);
         verify(deviceShadowMapper).updateByDeviceId(updateCaptor.capture(), eq(device.getId()));
@@ -591,7 +591,7 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
     }
 
     @Test
-    public void testUpdateStatus_inTransaction() {
+    public void testUpdateShadowStatus_inTransaction() {
         // mock 数据
         IotDeviceDO device = buildDevice();
         // mock 方法
@@ -601,7 +601,7 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
         TransactionSynchronizationManager.initSynchronization();
         try {
             // 调用
-            deviceShadowService.updateStatus(device.getId(), CommonStatusEnum.DISABLE.getStatus());
+            deviceShadowService.updateShadowStatus(device.getId(), CommonStatusEnum.DISABLE.getStatus());
             // 断言：提交前不删除缓存
             verify(deviceShadowMapper).updateByDeviceId(any(), eq(device.getId()));
             verify(deviceShadowRedisDAO, never()).delete(any());
@@ -613,17 +613,17 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
         }
     }
 
-    // ========== deleteByDeviceId ==========
+    // ========== deleteShadowByDeviceId ==========
 
     @Test
-    public void testDeleteByDeviceId_inTransaction() {
+    public void testDeleteShadowByDeviceId_inTransaction() {
         // 准备参数
         Long deviceId = 2L;
         // mock 事务
         TransactionSynchronizationManager.initSynchronization();
         try {
             // 调用
-            deviceShadowService.deleteByDeviceId(deviceId);
+            deviceShadowService.deleteShadowByDeviceId(deviceId);
             // 断言：提交前不删除缓存
             verify(deviceShadowMapper).deleteByDeviceId(deviceId);
             verify(deviceShadowRedisDAO, never()).delete(any());

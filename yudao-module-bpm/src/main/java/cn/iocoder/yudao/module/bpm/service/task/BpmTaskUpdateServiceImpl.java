@@ -762,7 +762,7 @@ public class BpmTaskUpdateServiceImpl implements BpmTaskUpdateService {
      * @param taskId 任务编号
      */
     private void resumeRevisionTask(String taskId) {
-        taskService.removeVariablesLocal(taskId, java.util.Arrays.asList(BpmnVariableConstants.TASK_VARIABLE_REASON,
+        taskService.removeVariablesLocal(taskId, Arrays.asList(BpmnVariableConstants.TASK_VARIABLE_REASON,
                 BpmnVariableConstants.TASK_VARIABLE_REVISION_ASSIGNEE, BpmnVariableConstants.TASK_VARIABLE_REVISION_TARGET_NODE));
         updateTaskStatus(taskId, BpmTaskStatusEnum.RUNNING.getStatus());
     }
@@ -884,7 +884,6 @@ public class BpmTaskUpdateServiceImpl implements BpmTaskUpdateService {
                         || (inputRowField && (row instanceof Map || row instanceof Collection)))) {
             throw exception(TASK_RESUBMIT_FIELD_NOT_WRITABLE, field);
         }
-
         List<?> rows = (List<?>) value;
 
         // 2. 获得不能修改的子字段，以及新增行时它们的默认值：子字段规则的 value，或者子表单（group）的 props.defaultValue
@@ -1530,7 +1529,7 @@ public class BpmTaskUpdateServiceImpl implements BpmTaskUpdateService {
         // 1. 设置为待办中
         Integer status = (Integer) task.getTaskLocalVariables().get(BpmnVariableConstants.TASK_VARIABLE_STATUS);
         if (status != null) {
-            log.error("[updateTaskStatusWhenCreated][taskId({}) 已经有状态({})]", task.getId(), status);
+            log.error("[processTaskCreated][taskId({}) 已经有状态({})]", task.getId(), status);
             return;
         }
         updateTaskStatus(task.getId(), BpmTaskStatusEnum.RUNNING.getStatus());
@@ -1616,14 +1615,14 @@ public class BpmTaskUpdateServiceImpl implements BpmTaskUpdateService {
         Task task = taskQueryService.getTask(taskId);
         // 1. 可能只是活动，不是任务，所以查询不到
         if (task == null) {
-            log.error("[updateTaskStatusWhenCanceled][taskId({}) 任务不存在]", taskId);
+            log.error("[processTaskCanceled][taskId({}) 任务不存在]", taskId);
             return;
         }
 
         // 2. 更新 task 状态 + 原因
         Integer status = (Integer) task.getTaskLocalVariables().get(BpmnVariableConstants.TASK_VARIABLE_STATUS);
         if (BpmTaskStatusEnum.isEndStatus(status)) {
-            log.error("[updateTaskStatusWhenCanceled][taskId({}) 处于结果({})，无需进行更新]", taskId, status);
+            log.error("[processTaskCanceled][taskId({}) 处于结果({})，无需进行更新]", taskId, status);
             return;
         }
         updateTaskStatusAndReason(taskId, BpmTaskStatusEnum.CANCEL.getStatus(), BpmReasonEnum.CANCEL_BY_SYSTEM.getReason());

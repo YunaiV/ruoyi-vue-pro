@@ -11,7 +11,7 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * 限时折扣商城 Mapper
+ * 限时折扣商品 Mapper
  *
  * @author 芋道源码
  */
@@ -22,16 +22,16 @@ public interface DiscountProductMapper extends BaseMapperX<DiscountProductDO> {
         return selectList(DiscountProductDO::getActivityId, activityId);
     }
 
-    default List<DiscountProductDO> selectListByActivityId(Collection<Long> activityIds) {
+    default List<DiscountProductDO> selectListByActivityIds(Collection<Long> activityIds) {
         return selectList(DiscountProductDO::getActivityId, activityIds);
     }
 
-    default void updateByActivityId(DiscountProductDO discountProductDO) {
+    default void updateListByActivityId(DiscountProductDO discountProductDO) {
         update(discountProductDO, new LambdaUpdateWrapper<DiscountProductDO>()
                 .eq(DiscountProductDO::getActivityId, discountProductDO.getActivityId()));
     }
 
-    default void deleteByActivityId(Long activityId) {
+    default void deleteListByActivityId(Long activityId) {
         delete(DiscountProductDO::getActivityId, activityId);
     }
 

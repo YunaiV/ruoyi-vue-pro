@@ -60,6 +60,7 @@ public class PmsWorkItemWorkLogServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         Long userId = randomLongId();
         PmsWorkItemDO workItem = randomWorkItemDO();
+        // mock 方法
         when(workItemService.getWritableWorkItem(workItem.getId(), userId)).thenReturn(workItem);
         when(projectMemberService.validateProjectWritable(workItem.getProjectId(), userId))
                 .thenReturn(new PmsProjectDO().setId(workItem.getProjectId()));
@@ -87,6 +88,7 @@ public class PmsWorkItemWorkLogServiceImplTest extends BaseDbUnitTest {
         PmsWorkItemWorkLogDO workLog = new PmsWorkItemWorkLogDO().setProjectId(workItem.getProjectId())
                 .setWorkItemId(workItem.getId()).setActualHours(2).setRemainingHours(8).setDescription("旧说明");
         workLogMapper.insert(workLog);
+        // mock 方法
         when(workItemService.getWritableWorkItem(workItem.getId(), userId)).thenReturn(workItem);
         when(projectMemberService.validateProjectWritable(workItem.getProjectId(), userId))
                 .thenReturn(new PmsProjectDO().setId(workItem.getProjectId()));
@@ -125,7 +127,9 @@ public class PmsWorkItemWorkLogServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         Long userId = randomLongId();
         PmsWorkItemDO workItem = randomWorkItemDO().setEstimatedHours(10);
+        // mock 方法
         when(workItemService.getWorkItem(workItem.getId(), userId)).thenReturn(workItem);
+        // mock 数据
         workLogMapper.insert(new PmsWorkItemWorkLogDO().setProjectId(workItem.getProjectId())
                 .setWorkItemId(workItem.getId()).setActualHours(3).setRemainingHours(7));
         workLogMapper.insert(new PmsWorkItemWorkLogDO().setProjectId(workItem.getProjectId())
@@ -153,6 +157,7 @@ public class PmsWorkItemWorkLogServiceImplTest extends BaseDbUnitTest {
                 .setWorkItemId(workItem.getId()).setActualHours(3));
         workLogMapper.insert(new PmsWorkItemWorkLogDO().setProjectId(projectId)
                 .setWorkItemId(workItem.getId()).setActualHours(4));
+        // mock 方法
         when(workItemService.getWorkItemList(Collections.singleton(workItem.getId())))
                 .thenReturn(Collections.singletonList(workItem));
         when(iterationService.getIterationList(Collections.singleton(iterationId)))

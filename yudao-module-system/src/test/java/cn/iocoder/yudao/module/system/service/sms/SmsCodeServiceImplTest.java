@@ -159,16 +159,16 @@ public class SmsCodeServiceImplTest extends BaseDbAndRedisUnitTest {
 
     @Test
     public void sendSmsCode_tooFast() {
-        // mock 数据：同一场景刚发送过
-        SmsCodeDO smsCodeDO = randomPojo(SmsCodeDO.class, o -> o.setMobile("15601691300")
-                .setScene(SmsSceneEnum.MEMBER_LOGIN.getScene()).setTodayIndex(1).setUsed(false)
-                .setCreateTime(LocalDateTime.now()));
-        smsCodeMapper.insert(smsCodeDO);
         // 准备参数
         SmsCodeSendReqDTO reqDTO = randomPojo(SmsCodeSendReqDTO.class, o -> {
             o.setMobile("15601691300");
             o.setScene(SmsSceneEnum.MEMBER_LOGIN.getScene());
         });
+        // mock 数据：同一场景刚发送过
+        SmsCodeDO smsCodeDO = randomPojo(SmsCodeDO.class, o -> o.setMobile("15601691300")
+                .setScene(SmsSceneEnum.MEMBER_LOGIN.getScene()).setTodayIndex(1).setUsed(false)
+                .setCreateTime(LocalDateTime.now()));
+        smsCodeMapper.insert(smsCodeDO);
 
         // 调用，并断言异常
         assertServiceException(() -> smsCodeService.sendSmsCode(reqDTO),
@@ -547,6 +547,9 @@ public class SmsCodeServiceImplTest extends BaseDbAndRedisUnitTest {
         return String.format(SMS_CODE_SEND_IP_HOUR_COUNT, DateUtil.format(LocalDateTime.now(), "yyyyMMddHH"), ip);
     }
 
+    /**
+     * 删除所有 IP 的每小时发送计数，模拟进入下一个小时；每日计数保留
+     */
     private void deleteSendIpHourKeys() {
         Set<String> keys = stringRedisTemplate.keys("sms_code_send_ip_hour_count:*");
         if (keys != null && !keys.isEmpty()) {

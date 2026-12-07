@@ -86,6 +86,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.distinctCount;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.sum;
+import static cn.iocoder.yudao.framework.common.util.number.NumberUtils.zeroIfNull;
 import static cn.iocoder.yudao.module.hrm.enums.ErrorCodeConstants.HOME_CALENDAR_DATE_RANGE_ILLEGAL;
 
 /**
@@ -386,7 +387,7 @@ public class HrmHomeServiceImpl implements HrmHomeService {
         Map<Long, BigDecimal> deptSalaryMap = new LinkedHashMap<>();
         BigDecimal totalSalary = BigDecimal.ZERO;
         for (HrmSalaryMonthEmployeeRecordDO employeeRecord : employeeRecords) {
-            BigDecimal realPaySalary = defaultAmount(employeeRecord.getRealPaySalary());
+            BigDecimal realPaySalary = zeroIfNull(employeeRecord.getRealPaySalary());
             HrmEmployeeDO employee = employeeMap.get(employeeRecord.getEmployeeId());
             Long deptId = employee == null || employee.getDeptId() == null ? 0L : employee.getDeptId();
             deptSalaryMap.merge(deptId, realPaySalary, BigDecimal::add);
@@ -435,10 +436,6 @@ public class HrmHomeServiceImpl implements HrmHomeService {
         Map<Integer, Long> employeeStatusCountMap = employeeService.getEmployeeStatusCount(new HrmEmployeePageReqVO()
                 .setTodoType(todoType.getType()).setStatusCategory(HrmEmployeeStatusTabEnum.ACTIVE.getStatus()));
         return employeeStatusCountMap.getOrDefault(HrmEmployeeStatusTabEnum.ACTIVE.getStatus(), 0L);
-    }
-
-    private BigDecimal defaultAmount(BigDecimal amount) {
-        return amount == null ? BigDecimal.ZERO : amount;
     }
 
     private void fillSalaryDefaults(SalarySurvey survey) {

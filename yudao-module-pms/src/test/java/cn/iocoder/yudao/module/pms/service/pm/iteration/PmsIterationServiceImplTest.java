@@ -73,7 +73,9 @@ public class PmsIterationServiceImplTest extends BaseDbUnitTest {
         Long userId = randomLongId();
         Long projectId = randomLongId();
         PmsProjectDO project = randomProjectDO(projectId);
+        // mock 方法
         when(projectMemberService.validateProjectWritable(projectId, userId)).thenReturn(project);
+        // mock 数据
         iterationMapper.insert(randomIterationDO(projectId, PmsIterationStatusEnum.PLANNED.getStatus()).setSort(3));
         // 准备参数
         PmsIterationSaveReqVO reqVO = randomIterationSaveReqVO(projectId);
@@ -96,6 +98,7 @@ public class PmsIterationServiceImplTest extends BaseDbUnitTest {
         Long userId = randomLongId();
         PmsIterationDO iteration = randomIterationDO(randomLongId(), PmsIterationStatusEnum.PLANNED.getStatus());
         iterationMapper.insert(iteration);
+        // mock 方法
         when(projectMemberService.validateProjectWritable(iteration.getProjectId(), userId))
                 .thenReturn(randomProjectDO(iteration.getProjectId()));
         // 准备参数
@@ -120,6 +123,7 @@ public class PmsIterationServiceImplTest extends BaseDbUnitTest {
         Long userId = randomLongId();
         PmsIterationDO iteration = randomIterationDO(randomLongId(), PmsIterationStatusEnum.PLANNED.getStatus());
         iterationMapper.insert(iteration);
+        // mock 方法
         when(projectMemberService.validateProjectWritable(iteration.getProjectId(), userId))
                 .thenReturn(randomProjectDO(iteration.getProjectId()));
         // 准备参数
@@ -143,6 +147,7 @@ public class PmsIterationServiceImplTest extends BaseDbUnitTest {
         Long userId = randomLongId();
         PmsIterationDO iteration = randomIterationDO(randomLongId(), PmsIterationStatusEnum.COMPLETED.getStatus());
         iterationMapper.insert(iteration);
+        // mock 方法
         when(projectMemberService.validateProjectWritable(iteration.getProjectId(), userId))
                 .thenReturn(randomProjectDO(iteration.getProjectId()));
         // 准备参数
@@ -160,6 +165,7 @@ public class PmsIterationServiceImplTest extends BaseDbUnitTest {
         Long userId = randomLongId();
         PmsIterationDO iteration = randomIterationDO(randomLongId(), PmsIterationStatusEnum.ACTIVE.getStatus());
         iterationMapper.insert(iteration);
+        // mock 方法
         when(projectMemberService.validateProjectWritable(iteration.getProjectId(), userId))
                 .thenReturn(randomProjectDO(iteration.getProjectId()));
 
@@ -178,6 +184,7 @@ public class PmsIterationServiceImplTest extends BaseDbUnitTest {
         Long userId = randomLongId();
         PmsIterationDO iteration = randomIterationDO(randomLongId(), PmsIterationStatusEnum.PLANNED.getStatus());
         iterationMapper.insert(iteration);
+        // mock 方法
         when(projectMemberService.validateProjectWritable(iteration.getProjectId(), userId))
                 .thenReturn(randomProjectDO(iteration.getProjectId()));
 
@@ -186,7 +193,7 @@ public class PmsIterationServiceImplTest extends BaseDbUnitTest {
 
         // 断言
         assertNull(iterationMapper.selectById(iteration.getId()));
-        verify(workItemService).clearWorkItemIterationId(iteration.getId());
+        verify(workItemService).updateWorkItemListIterationIdToNullByIterationId(iteration.getId());
     }
 
     @Test
@@ -240,6 +247,7 @@ public class PmsIterationServiceImplTest extends BaseDbUnitTest {
         PmsIterationDO iteration = randomIterationDO(randomLongId(), PmsIterationStatusEnum.ACTIVE.getStatus())
                 .setStartTime(iterationStartTime).setEndTime(iterationStartTime.plusDays(4));
         iterationMapper.insert(iteration);
+        // mock 方法（迭代工作项、工时记录和动态）
         PmsWorkItemDO pendingWorkItem = randomWorkItemDO(PmsWorkItemTypeEnum.TASK.getType(),
                 PmsWorkItemStatusTypeEnum.PENDING.getType()).setEstimatedHours(8);
         PmsWorkItemDO completedWorkItem = randomWorkItemDO(PmsWorkItemTypeEnum.DEFECT.getType(),
@@ -278,6 +286,25 @@ public class PmsIterationServiceImplTest extends BaseDbUnitTest {
         assertEquals(9, overview.getBurnDowns().get(2).getActualRemaining());
         assertEquals(1, overview.getRecentActivities().size());
         assertEquals(pendingWorkItem.getName(), CollUtil.getFirst(overview.getRecentActivities()).getWorkItemName());
+    }
+
+    @Test
+    public void testCompleteIteration_statusInvalid() {
+        // 准备参数
+        Long userId = randomLongId();
+        // mock 数据（未开始的迭代不能直接完成）
+        PmsIterationDO iteration = randomIterationDO(randomLongId(), PmsIterationStatusEnum.PLANNED.getStatus());
+        iterationMapper.insert(iteration);
+        // mock 方法
+        when(projectMemberService.validateProjectWritable(iteration.getProjectId(), userId))
+                .thenReturn(randomProjectDO(iteration.getProjectId()));
+
+        // 调用，并断言异常
+        assertServiceException(() -> iterationService.completeIteration(iteration.getId(), userId),
+                ITERATION_STATUS_INVALID);
+        // 断言：迭代状态没有变化
+        assertEquals(PmsIterationStatusEnum.PLANNED.getStatus(),
+                iterationMapper.selectById(iteration.getId()).getStatus());
     }
 
     // ========== 随机对象 ==========

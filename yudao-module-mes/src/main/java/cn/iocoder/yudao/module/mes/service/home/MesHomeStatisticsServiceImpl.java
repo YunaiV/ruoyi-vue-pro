@@ -8,6 +8,7 @@ import cn.iocoder.yudao.module.mes.dal.mysql.home.MesHomeStatisticsMapper;
 import cn.iocoder.yudao.module.mes.enums.dv.MesDvMachineryStatusEnum;
 import cn.iocoder.yudao.module.mes.enums.pro.MesProWorkOrderStatusEnum;
 import org.springframework.stereotype.Service;
+import org.springframework.validation.annotation.Validated;
 
 import javax.annotation.Resource;
 import java.math.BigDecimal;
@@ -22,6 +23,7 @@ import java.util.*;
  * @author 芋道源码
  */
 @Service
+@Validated
 public class MesHomeStatisticsServiceImpl implements MesHomeStatisticsService {
 
     @Resource
@@ -148,6 +150,9 @@ public class MesHomeStatisticsServiceImpl implements MesHomeStatisticsService {
 
     // ========== 工具方法 ==========
 
+    /**
+     * 按键从统计结果里取数值，没有时返回 0
+     */
     private BigDecimal getDecimal(Map<String, BigDecimal> map, String key) {
         if (map == null || map.get(key) == null) {
             return BigDecimal.ZERO;
@@ -155,6 +160,9 @@ public class MesHomeStatisticsServiceImpl implements MesHomeStatisticsService {
         return map.get(key);
     }
 
+    /**
+     * 把查询结果里的数值转成 BigDecimal，为空时返回 0
+     */
     private BigDecimal getDecimalFromObj(Object obj) {
         if (obj == null) {
             return BigDecimal.ZERO;

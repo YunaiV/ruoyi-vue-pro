@@ -5,7 +5,6 @@ import cn.hutool.core.lang.Assert;
 import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.number.NumberUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
@@ -23,7 +22,9 @@ import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import lombok.extern.slf4j.Slf4j;
+import javax.annotation.Resource;
+import javax.servlet.http.HttpServletResponse;
+import javax.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
@@ -49,7 +50,6 @@ import static java.util.Collections.singletonList;
 @RestController
 @RequestMapping("/crm/contact")
 @Validated
-@Slf4j
 public class CrmContactController {
 
     @Resource
@@ -178,13 +178,13 @@ public class CrmContactController {
         return BeanUtils.toBean(contactList, CrmContactRespVO.class, contactVO -> {
             contactVO.setAreaName(AreaUtils.format(contactVO.getAreaId()));
             // 2.1 设置客户名称
-            MapUtils.findAndThen(customerMap, contactVO.getCustomerId(), customer -> contactVO.setCustomerName(customer.getName()));
+            findAndThen(customerMap, contactVO.getCustomerId(), customer -> contactVO.setCustomerName(customer.getName()));
             // 2.2 设置创建人、负责人名称
-            MapUtils.findAndThen(userMap, NumberUtils.parseLong(contactVO.getCreator()),
+            findAndThen(userMap, NumberUtils.parseLong(contactVO.getCreator()),
                     user -> contactVO.setCreatorName(user.getNickname()));
-            MapUtils.findAndThen(userMap, contactVO.getOwnerUserId(), user -> {
+            findAndThen(userMap, contactVO.getOwnerUserId(), user -> {
                 contactVO.setOwnerUserName(user.getNickname());
-                MapUtils.findAndThen(deptMap, user.getDeptId(), dept -> contactVO.setOwnerUserDeptName(dept.getName()));
+                findAndThen(deptMap, user.getDeptId(), dept -> contactVO.setOwnerUserDeptName(dept.getName()));
             });
             // 2.3 设置直属上级名称
             findAndThen(parentContactMap, contactVO.getParentId(), contact -> contactVO.setParentName(contact.getName()));
@@ -208,7 +208,6 @@ public class CrmContactController {
         contactBusinessLinkService.createContactBusinessList(createReqVO);
         return success(true);
     }
-
 
     @PostMapping("/create-business-list2")
     @Operation(summary = "创建联系人与商机的关联")

@@ -15,8 +15,6 @@ import lombok.*;
 @TableName("mes_md_auto_code_record")
 @KeySequence("mes_md_auto_code_record_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

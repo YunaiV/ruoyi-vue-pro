@@ -34,7 +34,7 @@ public class TenantVisitContextInterceptor implements HandlerInterceptor {
         if (visitTenantId == null) {
             return true;
         }
-        if (ObjUtil.equal(visitTenantId, TenantContextHolder.getTenantId())) {
+        if (ObjUtil.equals(visitTenantId, TenantContextHolder.getTenantId())) {
             return true;
         }
         // 必须是登录用户

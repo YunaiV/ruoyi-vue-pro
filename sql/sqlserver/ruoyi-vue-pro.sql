@@ -6645,9 +6645,9 @@ INSERT INTO system_dict_data (id, sort, label, value, dict_type, status, color_t
 GO
 INSERT INTO system_dict_data (id, sort, label, value, dict_type, status, color_type, css_class, remark, creator, create_time, updater, update_time, deleted) VALUES (3194, 3, N'上下文摘要', N'summary', N'ai1_session_message_role', 0, N'info', N'', N'压缩成功后追加，发给模型时转成 user 消息', N'1', N'2026-11-30 01:29:00', N'1', N'2026-11-30 01:29:00', N'0')
 GO
-INSERT INTO system_dict_data (id, sort, label, value, dict_type, status, color_type, css_class, remark, creator, create_time, updater, update_time, deleted) VALUES (3195, 5, N'å­ Agent é€šçŸ¥', N'notice', N'ai1_session_message_part_type', 0, N'', N'', N'åŽå°å­ Agent ç»“æŸåŽï¼Œçˆ¶ä¼šè¯è¯»åˆ°çš„ç»“æžœ', N'1', N'2026-11-30 21:00:00', N'1', N'2026-11-30 21:00:00', N'0')
+INSERT INTO system_dict_data (id, sort, label, value, dict_type, status, color_type, css_class, remark, creator, create_time, updater, update_time, deleted) VALUES (3195, 5, N'子 Agent 通知', N'notice', N'ai1_session_message_part_type', 0, N'', N'', N'后台子 Agent 结束后，父会话读到的结果', N'1', N'2026-11-30 21:00:00', N'1', N'2026-11-30 21:00:00', N'0')
 GO
-INSERT INTO system_dict_data (id, sort, label, value, dict_type, status, color_type, css_class, remark, creator, create_time, updater, update_time, deleted) VALUES (3197, 1, N'Runner', N'1', N'ai1_sandbox_backend_type', 0, N'info', N'', N'在宿主上直接执行；需由部署显式启用', N'1', N'2026-12-01 10:00:00', N'1', N'2026-12-02 00:46:21', N'0')
+INSERT INTO system_dict_data (id, sort, label, value, dict_type, status, color_type, css_class, remark, creator, create_time, updater, update_time, deleted) VALUES (3197, 1, N'Runner', N'1', N'ai1_sandbox_backend_type', 0, N'info', N'', N'在宿主上直接执行；需由部署显式启用', N'1', N'2026-12-01 10:00:00', N'1', N'2026-12-01 10:00:00', N'0')
 GO
 INSERT INTO system_dict_data (id, sort, label, value, dict_type, status, color_type, css_class, remark, creator, create_time, updater, update_time, deleted) VALUES (3198, 2, N'Docker', N'2', N'ai1_sandbox_backend_type', 0, N'primary', N'', N'Linux 容器', N'1', N'2026-12-01 10:00:00', N'1', N'2026-12-01 10:00:00', N'0')
 GO

@@ -7,6 +7,11 @@ import cn.iocoder.yudao.module.iot.controller.admin.ota.vo.firmware.IotOtaFirmwa
 import cn.iocoder.yudao.module.iot.dal.dataobject.ota.IotOtaFirmwareDO;
 import org.apache.ibatis.annotations.Mapper;
 
+/**
+ * IoT OTA 固件 Mapper
+ *
+ * @author Shelly Chan
+ */
 @Mapper
 public interface IotOtaFirmwareMapper extends BaseMapperX<IotOtaFirmwareDO> {
 

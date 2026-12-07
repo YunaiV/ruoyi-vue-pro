@@ -65,7 +65,7 @@ public class KeFuConversationServiceImpl implements KeFuConversationService {
 
         // 2.1 更新管理员未读消息数
         if (UserTypeEnum.MEMBER.getValue().equals(kefuMessage.getSenderType())) {
-            conversationMapper.updateAdminUnreadMessageCountIncrement(kefuMessage.getConversationId());
+            conversationMapper.updateAdminUnreadMessageCountIncr(kefuMessage.getConversationId());
         }
         // 2.2 会员用户发送消息时，如果管理员删除过会话则进行恢复
         if (Boolean.TRUE.equals(conversation.getAdminDeleted())) {
@@ -89,12 +89,12 @@ public class KeFuConversationServiceImpl implements KeFuConversationService {
 
     @Override
     public List<KeFuConversationDO> getKefuConversationList() {
-        return conversationMapper.selectConversationList();
+        return conversationMapper.selectListByAdminDeleted(Boolean.FALSE);
     }
 
     @Override
     public KeFuConversationDO getOrCreateConversation(Long userId) {
-        KeFuConversationDO conversation = conversationMapper.selectOne(KeFuConversationDO::getUserId, userId);
+        KeFuConversationDO conversation = conversationMapper.selectByUserId(userId);
         // 没有历史会话，则初始化一个新会话
         if (conversation == null) {
             conversation = new KeFuConversationDO().setUserId(userId).setLastMessageTime(LocalDateTime.now())

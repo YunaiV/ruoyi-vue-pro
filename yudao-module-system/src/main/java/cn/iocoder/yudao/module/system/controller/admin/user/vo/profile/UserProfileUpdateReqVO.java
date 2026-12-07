@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.system.controller.admin.user.vo.profile;
 
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.system.enums.common.SexEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import org.hibernate.validator.constraints.Length;
@@ -27,6 +29,7 @@ public class UserProfileUpdateReqVO {
     private String mobile;
 
     @Schema(description = "用户性别，参见 SexEnum 枚举类", example = "1")
+    @InEnum(value = SexEnum.class, message = "用户性别必须是 {value}")
     private Integer sex;
 
     @Schema(description = "角色头像", example = "https://www.iocoder.cn/1.png")

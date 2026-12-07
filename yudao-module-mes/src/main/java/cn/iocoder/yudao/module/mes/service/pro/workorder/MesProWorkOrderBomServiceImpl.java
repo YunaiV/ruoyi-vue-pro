@@ -81,12 +81,18 @@ public class MesProWorkOrderBomServiceImpl implements MesProWorkOrderBomService 
         workOrderBomMapper.deleteById(id);
     }
 
+    /**
+     * 校验工单 BOM 存在
+     */
     private void validateWorkOrderBomExists(Long id) {
         if (workOrderBomMapper.selectById(id) == null) {
             throw exception(PRO_WORK_ORDER_BOM_NOT_EXISTS);
         }
     }
 
+    /**
+     * 校验工单 BOM 的保存数据：工单、物料存在，且物料属于工单产品的 BOM
+     */
     private void validateWorkOrderBomSaveData(MesProWorkOrderBomSaveReqVO reqVO) {
         // 校验工单存在
         MesProWorkOrderDO workOrder = workOrderService.validateWorkOrderExists(reqVO.getWorkOrderId());

@@ -118,7 +118,7 @@ public class WmsMovementOrderController {
             return success(null);
         }
         // 获得移库单的明细列表
-        List<WmsMovementOrderDetailDO> detailList = movementOrderDetailService.getMovementOrderDetailList(id);
+        List<WmsMovementOrderDetailDO> detailList = movementOrderDetailService.getMovementOrderDetailListByOrderId(id);
         // 拼接结果返回
         WmsMovementOrderRespVO respVO = buildMovementOrderRespVO(order)
                 .setDetails(buildMovementOrderDetailRespVOList(detailList));
@@ -146,7 +146,7 @@ public class WmsMovementOrderController {
                 buildMovementOrderRespVOList(list));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private WmsMovementOrderRespVO buildMovementOrderRespVO(WmsMovementOrderDO order) {
         if (order == null) {

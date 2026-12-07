@@ -44,9 +44,16 @@ public interface CouponMapper extends BaseMapperX<CouponDO> {
                 .eq(CouponDO::getId, id).eq(CouponDO::getUserId, userId));
     }
 
-    default int delete(Long id, Collection<Integer> whereStatuses) {
+    /**
+     * 逻辑删除指定状态的优惠劵：把 deleted 更新为 1，状态不在 statuses 内时不删除
+     *
+     * @param id       优惠劵编号
+     * @param statuses 允许删除的优惠劵状态
+     * @return 影响的行数，由 Service 判断是否删除成功
+     */
+    default int deleteByIdAndStatuses(Long id, Collection<Integer> statuses) {
         return update(null, new LambdaUpdateWrapper<CouponDO>()
-                .eq(CouponDO::getId, id).in(CouponDO::getStatus, whereStatuses)
+                .eq(CouponDO::getId, id).in(CouponDO::getStatus, statuses)
                 .set(CouponDO::getDeleted, 1));
     }
 
@@ -61,14 +68,14 @@ public interface CouponMapper extends BaseMapperX<CouponDO> {
                 .eq(CouponDO::getStatus, status));
     }
 
-    default List<CouponDO> selectListByTemplateIdAndUserId(Long templateId, Collection<Long> userIds) {
+    default List<CouponDO> selectListByTemplateIdAndUserIds(Long templateId, Collection<Long> userIds) {
         return selectList(new LambdaQueryWrapperX<CouponDO>()
                 .eq(CouponDO::getTemplateId, templateId)
                 .in(CouponDO::getUserId, userIds)
         );
     }
 
-    default Map<Long, Integer> selectCountByUserIdAndTemplateIdIn(Long userId, Collection<Long> templateIds) {
+    default Map<Long, Integer> selectCountMapByUserIdAndTemplateIds(Long userId, Collection<Long> templateIds) {
         String templateIdAlias = "templateId";
         String countAlias = "count";
         List<Map<String, Object>> list = selectMaps(MPJWrappers.lambdaJoin(CouponDO.class)

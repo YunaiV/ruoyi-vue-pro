@@ -1,10 +1,9 @@
 package cn.iocoder.yudao.module.infra.enums.codegen;
 
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
-
-import java.util.Objects;
 
 /**
  * 代码生成模板类型
@@ -47,7 +46,7 @@ public enum CodegenTemplateTypeEnum {
      * @return 是否树表
      */
     public static boolean isTree(Integer type) {
-        return Objects.equals(type, TREE.type);
+        return ObjUtil.equals(type, TREE.type);
     }
 
 }

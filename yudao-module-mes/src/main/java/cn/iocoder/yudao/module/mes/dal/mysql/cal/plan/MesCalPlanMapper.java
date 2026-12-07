@@ -43,7 +43,7 @@ public interface MesCalPlanMapper extends BaseMapperX<MesCalPlanDO> {
                 .orderByAsc(MesCalPlanDO::getId));
     }
 
-    default void updateWithShiftFieldCleanup(MesCalPlanDO plan, boolean clearShiftMethod, boolean clearShiftCount) {
+    default void updateForSave(MesCalPlanDO plan, boolean clearShiftMethod, boolean clearShiftCount) {
         update(plan, Wrappers.<MesCalPlanDO>lambdaUpdate()
                 .eq(MesCalPlanDO::getId, plan.getId())
                 .set(clearShiftMethod, MesCalPlanDO::getShiftMethod, null)

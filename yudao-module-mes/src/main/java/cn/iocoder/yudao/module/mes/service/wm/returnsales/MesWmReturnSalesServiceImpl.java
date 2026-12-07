@@ -185,6 +185,9 @@ public class MesWmReturnSalesServiceImpl implements MesWmReturnSalesService {
                 .setId(id).setStatus(MesWmReturnSalesStatusEnum.FINISHED.getStatus()));
     }
 
+    /**
+     * 按退货明细创建入库事务（数量为正），增加库存并记录流水
+     */
     private void createTransactionList(MesWmReturnSalesDO returnSales) {
         List<MesWmReturnSalesDetailDO> details = returnSalesDetailService.getReturnSalesDetailListByReturnId(returnSales.getId());
         wmTransactionService.createTransactionList(convertList(details, detail -> new MesWmTransactionSaveReqDTO()

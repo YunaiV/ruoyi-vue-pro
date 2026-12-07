@@ -7,6 +7,7 @@ import cn.iocoder.yudao.module.mes.controller.admin.wm.itemreceipt.vo.line.MesWm
 import cn.iocoder.yudao.module.mes.dal.dataobject.wm.itemreceipt.MesWmItemReceiptLineDO;
 import org.apache.ibatis.annotations.Mapper;
 
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -30,7 +31,7 @@ public interface MesWmItemReceiptLineMapper extends BaseMapperX<MesWmItemReceipt
         delete(MesWmItemReceiptLineDO::getReceiptId, receiptId);
     }
 
-    default List<MesWmItemReceiptLineDO> selectListByReceiptIds(java.util.Collection<Long> receiptIds) {
+    default List<MesWmItemReceiptLineDO> selectListByReceiptIds(Collection<Long> receiptIds) {
         return selectList(MesWmItemReceiptLineDO::getReceiptId, receiptIds);
     }
 

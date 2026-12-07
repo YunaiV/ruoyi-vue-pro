@@ -8,6 +8,11 @@ import org.apache.ibatis.annotations.Mapper;
 
 import java.util.Collection;
 
+/**
+ * PMS 知识库文档分享 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface PmsKnowledgeDocumentShareMapper extends BaseMapperX<PmsKnowledgeDocumentShareDO> {
 
@@ -21,14 +26,20 @@ public interface PmsKnowledgeDocumentShareMapper extends BaseMapperX<PmsKnowledg
                 .eq(PmsKnowledgeDocumentShareDO::getToken, token));
     }
 
-    default int updateToReopen(PmsKnowledgeDocumentShareDO updateObj) {
+    /**
+     * 重新开启分享：按更新对象写入新的令牌、成员和状态，并清空关闭人和关闭时间
+     *
+     * @param updateObj 更新对象，必须带编号
+     * @return 影响行数
+     */
+    default int updateReopenedById(PmsKnowledgeDocumentShareDO updateObj) {
         return update(updateObj, new LambdaUpdateWrapper<PmsKnowledgeDocumentShareDO>()
                 .set(PmsKnowledgeDocumentShareDO::getCloseUserId, null)
                 .set(PmsKnowledgeDocumentShareDO::getCloseTime, null)
                 .eq(PmsKnowledgeDocumentShareDO::getId, updateObj.getId()));
     }
 
-    default void deleteByDocumentIds(Collection<Long> documentIds) {
+    default void deleteListByDocumentIds(Collection<Long> documentIds) {
         delete(new LambdaQueryWrapperX<PmsKnowledgeDocumentShareDO>()
                 .in(PmsKnowledgeDocumentShareDO::getDocumentId, documentIds));
     }

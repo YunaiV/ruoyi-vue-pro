@@ -80,6 +80,6 @@ public interface MesDvMachineryTypeService {
      * @param parentId 父类型编号
      * @return 子类型列表
      */
-    List<MesDvMachineryTypeDO> getMachineryTypeChildrenList(Long parentId);
+    List<MesDvMachineryTypeDO> getChildMachineryTypeList(Long parentId);
 
 }

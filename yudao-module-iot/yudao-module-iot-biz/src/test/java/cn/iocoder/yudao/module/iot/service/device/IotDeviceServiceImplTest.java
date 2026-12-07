@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.iot.service.device;
 
+import cn.iocoder.yudao.framework.common.util.collection.SetUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.module.iot.controller.admin.device.vo.device.IotDeviceUpdateGroupReqVO;
 import cn.iocoder.yudao.module.iot.core.enums.IotDeviceMessageMethodEnum;
 import cn.iocoder.yudao.module.iot.core.enums.device.IotDeviceStateEnum;
 import cn.iocoder.yudao.module.iot.core.mq.message.IotDeviceMessage;
@@ -139,7 +141,7 @@ public class IotDeviceServiceImplTest extends BaseDbUnitTest {
         deviceService.deleteDevice(id);
         // 断言
         assertNull(deviceMapper.selectById(id));
-        verify(deviceShadowService).deleteByDeviceId(id);
+        verify(deviceShadowService).deleteShadowByDeviceId(id);
     }
 
     @Test
@@ -151,12 +153,38 @@ public class IotDeviceServiceImplTest extends BaseDbUnitTest {
         Long id = dbDevice.getId();
         // mock 影子删除失败
         RuntimeException failure = new RuntimeException("shadow delete failed");
-        doThrow(failure).when(deviceShadowService).deleteByDeviceId(id);
+        doThrow(failure).when(deviceShadowService).deleteShadowByDeviceId(id);
 
         // 调用，并断言异常
         assertSame(failure, assertThrows(RuntimeException.class, () -> deviceService.deleteDevice(id)));
         // 断言：设备删除已回滚
         assertNotNull(deviceMapper.selectById(id));
+    }
+
+    @Test
+    public void testUpdateDeviceListGroup() {
+        // mock 数据（请求里的两台设备：一台没有分组，一台已有分组）
+        IotDeviceDO device1 = buildDevice().setDeviceName("testDevice1");
+        deviceMapper.insert(device1);
+        IotDeviceDO device2 = buildDevice().setDeviceName("testDevice2").setGroupIds(SetUtils.asSet(1L));
+        deviceMapper.insert(device2);
+        // mock 数据（不在请求里的设备，不应被更新）
+        IotDeviceDO otherDevice = buildDevice().setDeviceName("testDevice3").setGroupIds(SetUtils.asSet(9L));
+        deviceMapper.insert(otherDevice);
+        // 准备参数
+        IotDeviceUpdateGroupReqVO reqVO = new IotDeviceUpdateGroupReqVO();
+        reqVO.setIds(SetUtils.asSet(device1.getId(), device2.getId()));
+        reqVO.setGroupIds(SetUtils.asSet(2L, 3L));
+
+        // 调用
+        deviceService.updateDeviceListGroup(reqVO);
+        // 断言：请求里的两台设备都改到新的分组
+        assertEquals(SetUtils.asSet(2L, 3L), deviceMapper.selectById(device1.getId()).getGroupIds());
+        assertEquals(SetUtils.asSet(2L, 3L), deviceMapper.selectById(device2.getId()).getGroupIds());
+        // 断言：不在请求里的设备不变
+        assertEquals(SetUtils.asSet(9L), deviceMapper.selectById(otherDevice.getId()).getGroupIds());
+        // 断言：校验了分组存在
+        verify(deviceGroupService).validateDeviceGroupList(reqVO.getGroupIds());
     }
 
     // ========== 设备状态：条件更新 ==========

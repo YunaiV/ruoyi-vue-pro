@@ -8,8 +8,6 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 
 /**
  * OA 企业邮箱服务配置 DO
@@ -19,8 +17,6 @@ import lombok.ToString;
 @TableName(value = "oa_mail_provider", autoResultMap = true)
 @KeySequence("oa_mail_provider_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class OaMailProviderDO extends BaseDO {
 
     /**

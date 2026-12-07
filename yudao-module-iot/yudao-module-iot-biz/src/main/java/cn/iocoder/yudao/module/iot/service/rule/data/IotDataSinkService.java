@@ -75,6 +75,6 @@ public interface IotDataSinkService {
      *
      * @param ids 数据目的编号集合
      */
-    void validateDataSinksExist(Collection<Long> ids);
+    void validateDataSinkList(Collection<Long> ids);
 
 }

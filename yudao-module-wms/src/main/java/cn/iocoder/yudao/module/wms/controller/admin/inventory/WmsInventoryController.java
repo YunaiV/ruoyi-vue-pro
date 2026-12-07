@@ -64,7 +64,7 @@ public class WmsInventoryController {
         return success(buildInventoryRespVOList(list));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<WmsInventoryRespVO> buildInventoryRespVOList(List<WmsInventoryDO> list) {
         if (CollUtil.isEmpty(list)) {

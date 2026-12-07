@@ -123,6 +123,12 @@ public class PmsKnowledgeDocumentLabelServiceImpl implements PmsKnowledgeDocumen
                 PmsKnowledgeDocumentStatusEnum.ACTIVE_STATUSES);
     }
 
+    /**
+     * 校验文档标签存在
+     *
+     * @param id 文档标签编号
+     * @return 文档标签
+     */
     private PmsKnowledgeDocumentLabelDO validateDocumentLabelExists(Long id) {
         PmsKnowledgeDocumentLabelDO documentLabel = documentLabelMapper.selectById(id);
         if (documentLabel == null) {

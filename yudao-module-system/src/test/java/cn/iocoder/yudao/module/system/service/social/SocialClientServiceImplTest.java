@@ -50,6 +50,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 
@@ -125,7 +126,7 @@ public class SocialClientServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testGetAuthorizeUrl_sameRedirectUriForAccessToken() {
         // 使用真实的 SDK Request 在本地构造授权地址和换取令牌地址，不请求社交平台，不代表真实平台授权通过
-        for (SocialTypeEnum socialType : java.util.Arrays.asList(SocialTypeEnum.QQ, SocialTypeEnum.WEIBO)) {
+        for (SocialTypeEnum socialType : Arrays.asList(SocialTypeEnum.QQ, SocialTypeEnum.WEIBO)) {
             // 准备参数：没有全局配置，只有启用的会员社交应用
             Integer userType = UserTypeEnum.MEMBER.getValue();
             insertClient(socialType.getType(), userType, CommonStatusEnum.ENABLE.getStatus());
@@ -238,7 +239,6 @@ public class SocialClientServiceImplTest extends BaseDbUnitTest {
         // 调用：未传回调地址时使用全局回调地址；传入时使用本次回调地址
         String globalUrl = socialClientService.buildAuthRequest(socialType, userType, null).authorize("S1");
         String requestUrl = socialClientService.buildAuthRequest(socialType, userType, REDIRECT_URI).authorize("S2");
-
         // 断言：使用全局凭据，不修改共享的全局配置
         assertEquals("global-id", getQueryParam(globalUrl, "client_id"));
         assertEquals("https://global.test/callback", getQueryParam(globalUrl, "redirect_uri"));
@@ -314,7 +314,7 @@ public class SocialClientServiceImplTest extends BaseDbUnitTest {
         insertClient(qq, userType, CommonStatusEnum.ENABLE.getStatus());
 
         // 调用并断言：回调地址为空或不是 HTTP 地址时，SDK 构造失败按授权失败返回，不作为系统异常
-        for (String redirectUri : java.util.Arrays.asList("", "javascript:alert(1)")) {
+        for (String redirectUri : Arrays.asList("", "javascript:alert(1)")) {
             assertAuthFailure(() -> socialClientService.getAuthorizeUrl(qq, userType, redirectUri));
             assertAuthFailure(() -> socialClientService.getAuthUser(qq, userType, "C1", "S1", redirectUri));
         }
@@ -364,7 +364,7 @@ public class SocialClientServiceImplTest extends BaseDbUnitTest {
         // 调用
         List<Integer> socialTypes = socialClientService.getAvailableSocialTypeList(userType);
         // 断言：按平台定义顺序返回配置完整的平台
-        assertEquals(java.util.Arrays.asList(SocialTypeEnum.WECHAT_MP.getType(), SocialTypeEnum.QQ.getType()), socialTypes);
+        assertEquals(Arrays.asList(SocialTypeEnum.WECHAT_MP.getType(), SocialTypeEnum.QQ.getType()), socialTypes);
         verify(authRequestFactory, never()).get(anyString());
     }
 
@@ -635,6 +635,13 @@ public class SocialClientServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetSocialClientPage() {
+        // 准备参数
+        SocialClientPageReqVO reqVO = new SocialClientPageReqVO();
+        reqVO.setName("芋");
+        reqVO.setSocialType(SocialTypeEnum.GITEE.getType());
+        reqVO.setUserType(UserTypeEnum.ADMIN.getValue());
+        reqVO.setClientId("yu");
+        reqVO.setStatus(CommonStatusEnum.ENABLE.getStatus());
         // mock 数据
         SocialClientDO dbSocialClient = randomPojo(SocialClientDO.class, o -> { // 等会查询到
             o.setName("芋头");
@@ -654,13 +661,6 @@ public class SocialClientServiceImplTest extends BaseDbUnitTest {
         socialClientMapper.insert(cloneIgnoreId(dbSocialClient, o -> o.setClientId("dao")));
         // 测试 status 不匹配
         socialClientMapper.insert(cloneIgnoreId(dbSocialClient, o -> o.setStatus(CommonStatusEnum.DISABLE.getStatus())));
-        // 准备参数
-        SocialClientPageReqVO reqVO = new SocialClientPageReqVO();
-        reqVO.setName("芋");
-        reqVO.setSocialType(SocialTypeEnum.GITEE.getType());
-        reqVO.setUserType(UserTypeEnum.ADMIN.getValue());
-        reqVO.setClientId("yu");
-        reqVO.setStatus(CommonStatusEnum.ENABLE.getStatus());
 
         // 调用
         PageResult<SocialClientDO> pageResult = socialClientService.getSocialClientPage(reqVO);

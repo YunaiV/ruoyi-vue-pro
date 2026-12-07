@@ -41,11 +41,11 @@ public interface ErpStockMoveService {
     void updateStockMoveStatus(Long id, Integer status);
 
     /**
-     * 删除库存调拨单
+     * 批量删除库存调拨单
      *
      * @param ids 编号数组
      */
-    void deleteStockMove(List<Long> ids);
+    void deleteStockMoveList(List<Long> ids);
 
     /**
      * 获得库存调拨单

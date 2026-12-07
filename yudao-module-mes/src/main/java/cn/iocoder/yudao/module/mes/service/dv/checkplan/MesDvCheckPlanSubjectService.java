@@ -49,7 +49,7 @@ public interface MesDvCheckPlanSubjectService {
      *
      * @param planId 方案编号
      */
-    void deleteByPlanId(Long planId);
+    void deleteCheckPlanSubjectByPlanId(Long planId);
 
     /**
      * 获得指定项目的方案项目关联数量

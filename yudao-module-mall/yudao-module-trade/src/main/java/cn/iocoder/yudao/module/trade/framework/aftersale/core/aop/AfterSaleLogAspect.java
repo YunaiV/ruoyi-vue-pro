@@ -41,7 +41,7 @@ public class AfterSaleLogAspect {
      */
     private static final ThreadLocal<Integer> USER_TYPE = new ThreadLocal<>();
     /**
-     * 订单编号
+     * 售后编号
      */
     private static final ThreadLocal<Long> AFTER_SALE_ID = new ThreadLocal<>();
     /**
@@ -110,7 +110,7 @@ public class AfterSaleLogAspect {
      *
      * 如果没有，则约定为 {@link TradeOrderLogDO#getUserId()} 系统
      *
-     * @return 用户类型
+     * @return 用户编号
      */
     private static Long getUserId() {
         if (USER_ID.get() != null) {

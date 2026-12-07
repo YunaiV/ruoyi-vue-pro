@@ -32,8 +32,6 @@ import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionU
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.*;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.*;
 
-// TODO 芋艿：记录操作日志
-
 /**
  * ERP 其它出库单 Service 实现类
  *
@@ -137,19 +135,27 @@ public class ErpStockOutServiceImpl implements ErpStockOutService {
         });
     }
 
+    /**
+     * 校验出库项的产品、仓库存在且已启用，并转换为出库项列表
+     *
+     * 产品单位取产品当前的单位，合计金额由后端按单价、数量计算
+     */
     private List<ErpStockOutItemDO> validateStockOutItems(List<ErpStockOutSaveReqVO.Item> list) {
         // 1.1 校验产品存在
-        List<ErpProductDO> productList = productService.validProductList(
+        List<ErpProductDO> productList = productService.validateProductList(
                 convertSet(list, ErpStockOutSaveReqVO.Item::getProductId));
         Map<Long, ErpProductDO> productMap = convertMap(productList, ErpProductDO::getId);
         // 1.2 校验仓库存在
-        warehouseService.validWarehouseList(convertSet(list, ErpStockOutSaveReqVO.Item::getWarehouseId));
+        warehouseService.validateWarehouseList(convertSet(list, ErpStockOutSaveReqVO.Item::getWarehouseId));
         // 2. 转化为 ErpStockOutItemDO 列表
         return convertList(list, o -> BeanUtils.toBean(o, ErpStockOutItemDO.class, item -> item
                 .setProductUnitId(productMap.get(item.getProductId()).getUnitId())
                 .setTotalPrice(MoneyUtils.priceMultiply(item.getProductPrice(), item.getCount()))));
     }
 
+    /**
+     * 按出库单编号整组更新出库项：对比新老数据后，批量新增、修改、删除
+     */
     private void updateStockOutItemList(Long id, List<ErpStockOutItemDO> newList) {
         // 第一步，对比新老数据，获得添加、修改、删除的列表
         List<ErpStockOutItemDO> oldList = stockOutItemMapper.selectListByOutId(id);
@@ -171,7 +177,7 @@ public class ErpStockOutServiceImpl implements ErpStockOutService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void deleteStockOut(List<Long> ids) {
+    public void deleteStockOutList(List<Long> ids) {
         // 1. 校验不处于已审批
         List<ErpStockOutDO> stockOuts = stockOutMapper.selectByIds(ids);
         if (CollUtil.isEmpty(stockOuts)) {

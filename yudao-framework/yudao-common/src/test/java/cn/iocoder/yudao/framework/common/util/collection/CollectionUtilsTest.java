@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.framework.common.util.collection;
 
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import org.junit.jupiter.api.Test;
@@ -15,6 +16,7 @@ import java.util.TreeSet;
 import java.util.function.BiFunction;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
  * {@link CollectionUtils} 的单元测试
@@ -113,16 +115,27 @@ public class CollectionUtilsTest {
         // 调用
         List<List<Dog>> result = CollectionUtils.diffList(oldList, newList, sameFunc);
         // 断言
-        assertEquals(result.size(), 3);
+        assertEquals(3, result.size());
         // 断言 create
-        assertEquals(result.get(0).size(), 1);
-        assertEquals(result.get(0).get(0), new Dog(null, "小白", "xb"));
+        assertEquals(1, result.get(0).size());
+        assertEquals(new Dog(null, "小白", "xb"), result.get(0).get(0));
         // 断言 update
-        assertEquals(result.get(1).size(), 1);
-        assertEquals(result.get(1).get(0), new Dog(1, "花花2", "hh"));
+        assertEquals(1, result.get(1).size());
+        assertEquals(new Dog(1, "花花2", "hh"), result.get(1).get(0));
         // 断言 delete
-        assertEquals(result.get(2).size(), 1);
-        assertEquals(result.get(2).get(0), new Dog(2, "旺财", "wc"));
+        assertEquals(1, result.get(2).size());
+        assertEquals(new Dog(2, "旺财", "wc"), result.get(2).get(0));
+    }
+
+    @Test
+    public void testConvertPage_nullOrEmpty() {
+        // 调用，并断言：null 返回 null
+        assertNull(CollectionUtils.convertPage(null, Dog::getName));
+        // 调用，并断言：列表为空时保留 total
+        PageResult<String> result = CollectionUtils.convertPage(
+                new PageResult<>(Collections.<Dog>emptyList(), 10L), Dog::getName);
+        assertEquals(10L, result.getTotal());
+        assertEquals(Collections.emptyList(), result.getList());
     }
 
 }

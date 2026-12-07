@@ -45,7 +45,7 @@ public class MesMdWorkstationServiceImpl implements MesMdWorkstationService {
     private MesMdWorkstationMapper workstationMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesMdWorkstationMachineService workstationMachineService;
     @Resource
     private MesMdWorkstationToolService workstationToolService;
@@ -91,6 +91,9 @@ public class MesMdWorkstationServiceImpl implements MesMdWorkstationService {
         workstationMapper.updateById(updateObj);
     }
 
+    /**
+     * 校验工作站的保存数据：编码、名称唯一，车间存在，工序存在且启用；并处理仓库层级（未指定仓库时补成虚拟线边库）
+     */
     private void validateWorkstationSaveData(Long id, MesMdWorkstationSaveReqVO reqVO) {
         // 校验编码唯一
         validateWorkstationCodeUnique(id, reqVO.getCode());
@@ -130,12 +133,15 @@ public class MesMdWorkstationServiceImpl implements MesMdWorkstationService {
     @Override
     public MesMdWorkstationDO validateWorkstationExistsAndEnable(Long id) {
         MesMdWorkstationDO workstation = validateWorkstationExists(id);
-        if (ObjUtil.notEqual(CommonStatusEnum.ENABLE.getStatus(), workstation.getStatus())) {
+        if (!CommonStatusEnum.isEnable(workstation.getStatus())) {
             throw exception(MD_WORKSTATION_IS_DISABLE);
         }
         return workstation;
     }
 
+    /**
+     * 校验车间存在
+     */
     private void validateWorkshopExists(Long workshopId) {
         MesMdWorkshopDO workshop = workshopService.getWorkshop(workshopId);
         if (workshop == null) {
@@ -208,6 +214,9 @@ public class MesMdWorkstationServiceImpl implements MesMdWorkstationService {
         }
     }
 
+    /**
+     * 校验工作站编码唯一
+     */
     private void validateWorkstationCodeUnique(Long id, String code) {
         MesMdWorkstationDO workstation = workstationMapper.selectByCode(code);
         if (workstation == null) {
@@ -218,6 +227,9 @@ public class MesMdWorkstationServiceImpl implements MesMdWorkstationService {
         }
     }
 
+    /**
+     * 校验工作站名称唯一
+     */
     private void validateWorkstationNameUnique(Long id, String name) {
         MesMdWorkstationDO workstation = workstationMapper.selectByName(name);
         if (workstation == null) {

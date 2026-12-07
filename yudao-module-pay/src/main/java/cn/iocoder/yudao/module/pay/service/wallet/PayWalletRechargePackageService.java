@@ -19,7 +19,9 @@ public interface PayWalletRechargePackageService {
 
     /**
      * 获取钱包充值套餐
+     *
      * @param packageId 充值套餐编号
+     * @return 钱包充值套餐
      */
     PayWalletRechargePackageDO getWalletRechargePackage(Long packageId);
 
@@ -27,8 +29,9 @@ public interface PayWalletRechargePackageService {
      * 校验钱包充值套餐的有效性, 无效的话抛出 ServiceException 异常
      *
      * @param packageId 充值套餐编号
+     * @return 钱包充值套餐
      */
-    PayWalletRechargePackageDO validWalletRechargePackage(Long packageId);
+    PayWalletRechargePackageDO validateWalletRechargePackage(Long packageId);
 
     /**
      * 创建充值套餐
@@ -66,6 +69,6 @@ public interface PayWalletRechargePackageService {
      * @param status 状态
      * @return 充值套餐列表
      */
-    List<PayWalletRechargePackageDO> getWalletRechargePackageList(Integer status);
+    List<PayWalletRechargePackageDO> getWalletRechargePackageListByStatus(Integer status);
 
 }

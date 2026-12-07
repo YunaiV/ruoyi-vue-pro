@@ -118,7 +118,7 @@ public class IotSceneRuleMatcherManager {
         } catch (Exception e) {
             // 状态事务内，数据访问异常不吞掉，交给事务回滚（例如说，匹配时读取设备缓存的 Redis 故障）
             JdbcUtils.throwIfDataAccessExceptionInTransaction(e);
-            log.error("[isMatched][触发器匹配异常] message: {}, trigger: {}", message, trigger, e);
+            log.error("[isMatched][message({}) trigger({}) 触发器匹配异常]", message, trigger, e);
             return false;
         }
     }

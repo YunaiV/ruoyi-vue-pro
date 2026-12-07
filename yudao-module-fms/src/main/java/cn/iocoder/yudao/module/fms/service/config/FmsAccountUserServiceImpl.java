@@ -57,7 +57,7 @@ public class FmsAccountUserServiceImpl implements FmsAccountUserService {
     }
 
     @Override
-    public List<FmsAccountUserDO> getAccountUserList(Long userId) {
+    public List<FmsAccountUserDO> getAccountUserListByUserId(Long userId) {
         return accountUserMapper.selectListByUserId(userId);
     }
 
@@ -73,8 +73,8 @@ public class FmsAccountUserServiceImpl implements FmsAccountUserService {
         accountSetService.validateAccountSetReadPermission(accountSetId, userId);
 
         // 2. 清除用户原默认账套，再设置目标账套
-        accountUserMapper.updateDefaultStatusByUserId(userId);
-        accountUserMapper.updateDefaultStatusByAccountSetIdAndUserId(accountSetId, userId);
+        accountUserMapper.updateListDefaultStatusToFalseByUserId(userId);
+        accountUserMapper.updateDefaultStatusToTrueByAccountSetIdAndUserId(accountSetId, userId);
     }
 
     @Override
@@ -110,7 +110,7 @@ public class FmsAccountUserServiceImpl implements FmsAccountUserService {
         Set<Long> deleteUserIds = new HashSet<>(currentMemberUserIds);
         deleteUserIds.removeAll(memberUserIds);
         if (CollUtil.isNotEmpty(deleteUserIds)) {
-            accountUserMapper.deleteByAccountSetIdAndUserIds(accountSet.getId(), deleteUserIds);
+            accountUserMapper.deleteListByAccountSetIdAndUserIds(accountSet.getId(), deleteUserIds);
         }
 
         // 2.2 更新已有成员的权限级别
@@ -134,7 +134,7 @@ public class FmsAccountUserServiceImpl implements FmsAccountUserService {
                             .setLevel(memberLevelMap.get(memberUserId))));
         }
 
-        // 4. 记录操作日志上下文
+        // 3. 记录操作日志上下文
         LogRecordContext.putVariable("accountSet", accountSet);
     }
 }

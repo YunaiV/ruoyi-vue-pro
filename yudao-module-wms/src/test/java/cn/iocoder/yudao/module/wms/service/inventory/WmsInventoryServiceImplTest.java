@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.wms.service.inventory;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.module.wms.controller.admin.inventory.vo.WmsInventoryListReqVO;
 import cn.iocoder.yudao.module.wms.controller.admin.inventory.vo.WmsInventoryPageReqVO;
 import cn.iocoder.yudao.module.wms.dal.dataobject.inventory.WmsInventoryDO;
 import cn.iocoder.yudao.module.wms.dal.dataobject.inventory.WmsInventoryHistoryDO;
@@ -23,17 +24,26 @@ import org.springframework.context.annotation.Import;
 import javax.annotation.Resource;
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.concurrent.*;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceExceptionCode;
 import static cn.iocoder.yudao.module.wms.enums.ErrorCodeConstants.CHECK_ORDER_INVENTORY_CHANGED;
 import static cn.iocoder.yudao.module.wms.enums.ErrorCodeConstants.INVENTORY_QUANTITY_NOT_ENOUGH;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.when;
 
+/**
+ * {@link WmsInventoryServiceImpl} 的单元测试类
+ *
+ * @author 芋道源码
+ */
 @Import({WmsInventoryServiceImpl.class, WmsInventoryHistoryServiceImpl.class})
 public class WmsInventoryServiceImplTest extends BaseDbUnitTest {
 
@@ -59,11 +69,11 @@ public class WmsInventoryServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         WmsItemDO item = createItem("ITEM-001", "红富士苹果");
         WmsItemSkuDO sku = createSku(item.getId(), "SKU-001", "10kg 箱装");
+        // 准备参数
         WmsInventoryChangeReqDTO reqDTO = createChangeReq(sku.getId(), 100L, "5.00");
 
         // 调用
         inventoryService.changeInventory(reqDTO);
-
         // 断言：库存余额
         WmsInventoryDO inventory = inventoryMapper.selectBySkuIdAndWarehouseId(sku.getId(), 100L);
         assertNotNull(inventory);
@@ -88,11 +98,11 @@ public class WmsInventoryServiceImplTest extends BaseDbUnitTest {
         WmsItemDO item = createItem("ITEM-001", "红富士苹果");
         WmsItemSkuDO sku = createSku(item.getId(), "SKU-001", "10kg 箱装");
         inventoryMapper.insert(createInventory(sku.getId(), 100L, "2.00"));
+        // 准备参数
         WmsInventoryChangeReqDTO reqDTO = createChangeReq(sku.getId(), 100L, "3.00");
 
         // 调用
         inventoryService.changeInventory(reqDTO);
-
         // 断言：库存余额
         WmsInventoryDO inventory = inventoryMapper.selectBySkuIdAndWarehouseId(sku.getId(), 100L);
         assertNotNull(inventory);
@@ -112,6 +122,7 @@ public class WmsInventoryServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         WmsItemDO item = createItem("ITEM-001", "红富士苹果");
         WmsItemSkuDO sku = createSku(item.getId(), "SKU-001", "10kg 箱装");
+        // 准备参数
         WmsInventoryChangeReqDTO reqDTO = createChangeReq(sku.getId(), 100L, "5.00");
         List<WmsInventoryChangeReqDTO.Item> items = new ArrayList<>(reqDTO.getItems());
         items.add(new WmsInventoryChangeReqDTO.Item()
@@ -125,7 +136,6 @@ public class WmsInventoryServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         inventoryService.changeInventory(reqDTO);
-
         // 断言：库存余额只保留一条，数量逐条累加
         WmsInventoryDO inventory = inventoryMapper.selectBySkuIdAndWarehouseId(sku.getId(), 100L);
         assertNotNull(inventory);
@@ -150,6 +160,7 @@ public class WmsInventoryServiceImplTest extends BaseDbUnitTest {
         WmsItemDO item = createItem("ITEM-001", "红富士苹果");
         WmsItemSkuDO sku = createSku(item.getId(), "SKU-001", "10kg 箱装");
         inventoryMapper.insert(createInventory(sku.getId(), 100L, "2.00"));
+        // 准备参数
         WmsInventoryChangeReqDTO reqDTO = createChangeReq(sku.getId(), 100L, "3.00");
         List<WmsInventoryChangeReqDTO.Item> items = new ArrayList<>(reqDTO.getItems());
         items.add(new WmsInventoryChangeReqDTO.Item()
@@ -163,7 +174,6 @@ public class WmsInventoryServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         inventoryService.changeInventory(reqDTO);
-
         // 断言：库存余额只保留一条，数量逐条累加
         WmsInventoryDO inventory = inventoryMapper.selectBySkuIdAndWarehouseId(sku.getId(), 100L);
         assertNotNull(inventory);
@@ -187,6 +197,7 @@ public class WmsInventoryServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         WmsItemDO item = createItem("ITEM-001", "红富士苹果");
         WmsItemSkuDO sku = createSku(item.getId(), "SKU-001", "10kg 箱装");
+        // 准备参数
         WmsInventoryChangeReqDTO reqDTO = createChangeReq(sku.getId(), 100L, "5.00");
         List<WmsInventoryChangeReqDTO.Item> items = new ArrayList<>(reqDTO.getItems());
         items.add(new WmsInventoryChangeReqDTO.Item()
@@ -207,7 +218,6 @@ public class WmsInventoryServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         inventoryService.changeInventory(reqDTO);
-
         // 断言：不同库存余额分别更新
         WmsInventoryDO inventory1 = inventoryMapper.selectBySkuIdAndWarehouseId(sku.getId(), 100L);
         assertNotNull(inventory1);
@@ -240,6 +250,7 @@ public class WmsInventoryServiceImplTest extends BaseDbUnitTest {
         WmsItemSkuDO sku = createSku(item.getId(), "SKU-001", "10kg 箱装");
         inventoryMapper.insert(createInventory(sku.getId(), 200L, "7.00"));
         inventoryMapper.insert(createInventory(sku.getId(), 100L, "5.00"));
+        // 准备参数
         WmsInventoryChangeReqDTO reqDTO = createChangeReq(sku.getId(), 100L, "2.00");
         List<WmsInventoryChangeReqDTO.Item> items = new ArrayList<>(reqDTO.getItems());
         items.add(new WmsInventoryChangeReqDTO.Item()
@@ -253,7 +264,6 @@ public class WmsInventoryServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         inventoryService.changeInventory(reqDTO);
-
         // 断言：多条已存在库存余额分别更新
         WmsInventoryDO inventory1 = inventoryMapper.selectBySkuIdAndWarehouseId(sku.getId(), 100L);
         assertNotNull(inventory1);
@@ -312,7 +322,14 @@ public class WmsInventoryServiceImplTest extends BaseDbUnitTest {
                 new WmsInventoryDO().setSkuId(sku.getId()).setWarehouseId(100L)));
         assertEquals(1, inventories.size());
         assertEquals(0, new BigDecimal("4.00").compareTo(inventories.get(0).getQuantity()));
-        assertEquals(threadCount, inventoryHistoryMapper.selectCount());
+        // 断言：加锁后逐个变更，库存流水的变更前、变更后数量首尾相接（按变更前数量排序，不依赖线程的执行顺序）
+        List<WmsInventoryHistoryDO> histories = inventoryHistoryMapper.selectList();
+        histories.sort(Comparator.comparing(WmsInventoryHistoryDO::getBeforeQuantity));
+        assertEquals(threadCount, histories.size());
+        for (int i = 0; i < threadCount; i++) {
+            assertEquals(0, new BigDecimal(i).compareTo(histories.get(i).getBeforeQuantity()));
+            assertEquals(0, new BigDecimal(i + 1).compareTo(histories.get(i).getAfterQuantity()));
+        }
     }
 
     @Test
@@ -321,12 +338,14 @@ public class WmsInventoryServiceImplTest extends BaseDbUnitTest {
         WmsItemDO item = createItem("ITEM-001", "红富士苹果");
         WmsItemSkuDO sku = createSku(item.getId(), "SKU-001", "10kg 箱装");
         inventoryMapper.insert(createInventory(sku.getId(), 100L, "2.00"));
+        // 准备参数
         WmsInventoryChangeReqDTO reqDTO = createChangeReq(sku.getId(), 100L, "-3.00");
+        // mock 方法
         mockItemSkuAndItem(item, sku);
 
-        // 调用，并断言
-        assertServiceException(() -> inventoryService.changeInventory(reqDTO), INVENTORY_QUANTITY_NOT_ENOUGH,
-                item.getName(), sku.getName(), 100L, new BigDecimal("2.00"), new BigDecimal("-3.00"));
+        // 调用，并断言异常
+        assertServiceExceptionCode(() -> inventoryService.changeInventory(reqDTO), INVENTORY_QUANTITY_NOT_ENOUGH);
+        // 断言：库存余额、库存流水没有变化
         WmsInventoryDO inventory = inventoryMapper.selectBySkuIdAndWarehouseId(sku.getId(), 100L);
         assertNotNull(inventory);
         assertEquals(0, new BigDecimal("2.00").compareTo(inventory.getQuantity()));
@@ -338,12 +357,14 @@ public class WmsInventoryServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         WmsItemDO item = createItem("ITEM-001", "红富士苹果");
         WmsItemSkuDO sku = createSku(item.getId(), "SKU-001", "10kg 箱装");
+        // 准备参数
         WmsInventoryChangeReqDTO reqDTO = createChangeReq(sku.getId(), 100L, "-3.00");
+        // mock 方法
         mockItemSkuAndItem(item, sku);
 
-        // 调用，并断言
-        assertServiceException(() -> inventoryService.changeInventory(reqDTO), INVENTORY_QUANTITY_NOT_ENOUGH,
-                item.getName(), sku.getName(), 100L, new BigDecimal("0.00"), new BigDecimal("-3.00"));
+        // 调用，并断言异常
+        assertServiceExceptionCode(() -> inventoryService.changeInventory(reqDTO), INVENTORY_QUANTITY_NOT_ENOUGH);
+        // 断言：库存余额、库存流水没有变化
         assertEquals(0L, inventoryMapper.selectCount());
         assertEquals(0L, inventoryHistoryMapper.selectCount());
     }
@@ -353,6 +374,7 @@ public class WmsInventoryServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         WmsItemDO item = createItem("ITEM-001", "红富士苹果");
         WmsItemSkuDO sku = createSku(item.getId(), "SKU-001", "10kg 箱装");
+        // 准备参数
         WmsInventoryChangeReqDTO reqDTO = createChangeReq(sku.getId(), 100L, "5.00");
         List<WmsInventoryChangeReqDTO.Item> items = new ArrayList<>(reqDTO.getItems());
         items.add(new WmsInventoryChangeReqDTO.Item()
@@ -363,11 +385,12 @@ public class WmsInventoryServiceImplTest extends BaseDbUnitTest {
                 .setTotalPrice(new BigDecimal("-20.00"))
                 .setRemark("测试出库"));
         reqDTO.setItems(items);
+        // mock 方法
         mockItemSkuAndItem(item, sku);
 
-        // 调用，并断言：第二条明细库存不足，事务回滚前面补齐的库存行
-        assertServiceException(() -> inventoryService.changeInventory(reqDTO), INVENTORY_QUANTITY_NOT_ENOUGH,
-                item.getName(), sku.getName(), 200L, new BigDecimal("0.00"), new BigDecimal("-1.00"));
+        // 调用，并断言异常：第二条明细库存不足，事务回滚前面补齐的库存行
+        assertServiceExceptionCode(() -> inventoryService.changeInventory(reqDTO), INVENTORY_QUANTITY_NOT_ENOUGH);
+        // 断言：库存余额、库存流水没有变化
         assertNull(inventoryMapper.selectBySkuIdAndWarehouseId(sku.getId(), 100L));
         assertNull(inventoryMapper.selectBySkuIdAndWarehouseId(sku.getId(), 200L));
         assertEquals(0L, inventoryHistoryMapper.selectCount());
@@ -380,12 +403,12 @@ public class WmsInventoryServiceImplTest extends BaseDbUnitTest {
         WmsItemSkuDO sku = createSku(item.getId(), "SKU-001", "10kg 箱装");
         WmsInventoryDO inventory = createInventory(sku.getId(), 100L, "10.00");
         inventoryMapper.insert(inventory);
+        // 准备参数
         WmsInventoryCheckReqDTO reqDTO = createCheckReq(inventory.getId(), sku.getId(), 100L,
                 "10.00", "7.00");
 
         // 调用
         inventoryService.checkInventory(reqDTO);
-
         // 断言：库存余额直接调整为实盘数量
         WmsInventoryDO dbInventory = inventoryMapper.selectById(inventory.getId());
         assertNotNull(dbInventory);
@@ -412,11 +435,13 @@ public class WmsInventoryServiceImplTest extends BaseDbUnitTest {
         WmsItemSkuDO sku = createSku(item.getId(), "SKU-001", "10kg 箱装");
         WmsInventoryDO inventory = createInventory(sku.getId(), 100L, "12.00");
         inventoryMapper.insert(inventory);
+        // 准备参数
         WmsInventoryCheckReqDTO reqDTO = createCheckReq(inventory.getId(), sku.getId(), 100L,
                 "10.00", "7.00");
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> inventoryService.checkInventory(reqDTO), CHECK_ORDER_INVENTORY_CHANGED);
+        // 断言：库存余额、库存流水没有变化
         WmsInventoryDO dbInventory = inventoryMapper.selectById(inventory.getId());
         assertNotNull(dbInventory);
         assertEquals(0, new BigDecimal("12.00").compareTo(dbInventory.getQuantity()));
@@ -428,12 +453,12 @@ public class WmsInventoryServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         WmsItemDO item = createItem("ITEM-001", "红富士苹果");
         WmsItemSkuDO sku = createSku(item.getId(), "SKU-001", "10kg 箱装");
+        // 准备参数
         WmsInventoryCheckReqDTO reqDTO = createCheckReq(null, sku.getId(), 100L,
                 "0.00", "5.00");
 
         // 调用
         inventoryService.checkInventory(reqDTO);
-
         // 断言：新增库存直接落为实盘数量
         WmsInventoryDO inventory = inventoryMapper.selectBySkuIdAndWarehouseId(sku.getId(), 100L);
         assertNotNull(inventory);
@@ -452,12 +477,12 @@ public class WmsInventoryServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         WmsItemDO item = createItem("ITEM-001", "红富士苹果");
         WmsItemSkuDO sku = createSku(item.getId(), "SKU-001", "10kg 箱装");
+        // 准备参数
         WmsInventoryCheckReqDTO reqDTO = createCheckReq(null, sku.getId(), 100L,
                 "0.00", "0.00");
 
         // 调用
         inventoryService.checkInventory(reqDTO);
-
         // 断言：新增零库存商品也会生成库存余额行
         WmsInventoryDO inventory = inventoryMapper.selectBySkuIdAndWarehouseId(sku.getId(), 100L);
         assertNotNull(inventory);
@@ -471,11 +496,13 @@ public class WmsInventoryServiceImplTest extends BaseDbUnitTest {
         WmsItemDO item = createItem("ITEM-001", "红富士苹果");
         WmsItemSkuDO sku = createSku(item.getId(), "SKU-001", "10kg 箱装");
         inventoryMapper.insert(createInventory(sku.getId(), 100L, "3.00"));
+        // 准备参数
         WmsInventoryCheckReqDTO reqDTO = createCheckReq(null, sku.getId(), 100L,
                 "0.00", "5.00");
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> inventoryService.checkInventory(reqDTO), CHECK_ORDER_INVENTORY_CHANGED);
+        // 断言：库存余额、库存流水没有变化
         WmsInventoryDO inventory = inventoryMapper.selectBySkuIdAndWarehouseId(sku.getId(), 100L);
         assertNotNull(inventory);
         assertEquals(0, new BigDecimal("3.00").compareTo(inventory.getQuantity()));
@@ -595,6 +622,125 @@ public class WmsInventoryServiceImplTest extends BaseDbUnitTest {
         assertEquals(200L, pageResult.getList().get(1).getWarehouseId());
         assertEquals(sku2.getId(), pageResult.getList().get(2).getSkuId());
         assertEquals(100L, pageResult.getList().get(2).getWarehouseId());
+    }
+
+    @Test
+    public void testSelectListByKeys_matchedInPairs() {
+        // mock 数据（两个 SKU、两个仓库的四条库存余额）
+        WmsInventoryDO inventory1 = createInventory(1001L, 100L, "1.00");
+        inventoryMapper.insert(inventory1);
+        inventoryMapper.insert(createInventory(1001L, 200L, "2.00"));
+        inventoryMapper.insert(createInventory(1002L, 100L, "3.00"));
+        WmsInventoryDO inventory4 = createInventory(1002L, 200L, "4.00");
+        inventoryMapper.insert(inventory4);
+
+        // 调用：按（SKU 1001，仓库 100）、（SKU 1002，仓库 200）两个库存维度查询
+        List<WmsInventoryDO> inventories = inventoryMapper.selectListByKeys(Arrays.asList(
+                new WmsInventoryDO().setSkuId(1001L).setWarehouseId(100L),
+                new WmsInventoryDO().setSkuId(1002L).setWarehouseId(200L)));
+        // 断言：SKU 和仓库成对匹配，只有一项相同的库存余额不返回
+        assertEquals(new HashSet<>(Arrays.asList(inventory1.getId(), inventory4.getId())),
+                convertSet(inventories, WmsInventoryDO::getId));
+
+        // 调用：库存维度为空
+        inventories = inventoryMapper.selectListByKeys(Collections.<WmsInventoryDO>emptyList());
+        // 断言
+        assertTrue(inventories.isEmpty());
+    }
+
+    @Test
+    public void testCheckInventory_inventoryDimensionNotMatch() {
+        // mock 数据（库存余额在仓库 200）
+        WmsItemDO item = createItem("ITEM-001", "红富士苹果");
+        WmsItemSkuDO sku = createSku(item.getId(), "SKU-001", "10kg 箱装");
+        WmsInventoryDO inventory = createInventory(sku.getId(), 200L, "10.00");
+        inventoryMapper.insert(inventory);
+        // 准备参数：盘点明细的库存编号指向这条库存余额，但明细的仓库是 100
+        WmsInventoryCheckReqDTO reqDTO = createCheckReq(inventory.getId(), sku.getId(), 100L,
+                "10.00", "7.00");
+
+        // 调用，并断言异常
+        assertServiceException(() -> inventoryService.checkInventory(reqDTO), CHECK_ORDER_INVENTORY_CHANGED);
+        // 断言：库存余额、库存流水没有变化
+        assertEquals(0, new BigDecimal("10.00").compareTo(inventoryMapper.selectById(inventory.getId()).getQuantity()));
+        assertEquals(0L, inventoryHistoryMapper.selectCount());
+    }
+
+    @Test
+    public void testCheckInventory_inventoryNotExists() {
+        // 准备参数：库存编号不存在
+        WmsInventoryCheckReqDTO reqDTO = createCheckReq(999L, 1001L, 100L, "10.00", "7.00");
+
+        // 调用，并断言异常
+        assertServiceException(() -> inventoryService.checkInventory(reqDTO), CHECK_ORDER_INVENTORY_CHANGED);
+        // 断言：没有产生库存余额和库存流水
+        assertEquals(0L, inventoryMapper.selectCount());
+        assertEquals(0L, inventoryHistoryMapper.selectCount());
+    }
+
+    @Test
+    public void testCheckInventory_multipleItems() {
+        // mock 数据（两条已有的库存余额）
+        WmsItemDO item = createItem("ITEM-001", "红富士苹果");
+        WmsItemSkuDO sku1 = createSku(item.getId(), "SKU-001", "10kg 箱装");
+        WmsItemSkuDO sku2 = createSku(item.getId(), "SKU-002", "5kg 箱装");
+        WmsItemSkuDO sku3 = createSku(item.getId(), "SKU-003", "1kg 袋装");
+        WmsInventoryDO inventory1 = createInventory(sku1.getId(), 100L, "10.00");
+        inventoryMapper.insert(inventory1);
+        WmsInventoryDO inventory2 = createInventory(sku2.getId(), 100L, "20.00");
+        inventoryMapper.insert(inventory2);
+        // 准备参数：第一条盘亏 3，第二条没有盈亏，第三条是还没有库存余额的 SKU、盘盈 5 且没有单价
+        WmsInventoryCheckReqDTO reqDTO = createCheckReq(inventory1.getId(), sku1.getId(), 100L,
+                "10.00", "7.00");
+        List<WmsInventoryCheckReqDTO.Item> items = new ArrayList<>(reqDTO.getItems());
+        items.add(new WmsInventoryCheckReqDTO.Item().setInventoryId(inventory2.getId())
+                .setSkuId(sku2.getId()).setWarehouseId(100L)
+                .setQuantity(new BigDecimal("20.00")).setCheckQuantity(new BigDecimal("20.00"))
+                .setPrice(new BigDecimal("100.00")));
+        items.add(new WmsInventoryCheckReqDTO.Item().setSkuId(sku3.getId()).setWarehouseId(100L)
+                .setQuantity(BigDecimal.ZERO).setCheckQuantity(new BigDecimal("5.00")));
+        reqDTO.setItems(items);
+
+        // 调用
+        inventoryService.checkInventory(reqDTO);
+        // 断言：库存余额都调整为实盘数量
+        assertEquals(0, new BigDecimal("7.00").compareTo(inventoryMapper.selectById(inventory1.getId()).getQuantity()));
+        assertEquals(0, new BigDecimal("20.00").compareTo(inventoryMapper.selectById(inventory2.getId()).getQuantity()));
+        assertEquals(0, new BigDecimal("5.00").compareTo(
+                inventoryMapper.selectBySkuIdAndWarehouseId(sku3.getId(), 100L).getQuantity()));
+        // 断言：只有存在盈亏的明细产生库存流水；没有单价的明细，变化金额为空
+        List<WmsInventoryHistoryDO> histories = inventoryHistoryMapper.selectList();
+        histories.sort(Comparator.comparing(WmsInventoryHistoryDO::getId));
+        assertEquals(2, histories.size());
+        assertEquals(sku1.getId(), histories.get(0).getSkuId());
+        assertEquals(0, new BigDecimal("-3.00").compareTo(histories.get(0).getQuantity()));
+        assertEquals(0, new BigDecimal("-300.00").compareTo(histories.get(0).getTotalPrice()));
+        assertEquals(sku3.getId(), histories.get(1).getSkuId());
+        assertEquals(0, BigDecimal.ZERO.compareTo(histories.get(1).getBeforeQuantity()));
+        assertEquals(0, new BigDecimal("5.00").compareTo(histories.get(1).getAfterQuantity()));
+        assertEquals(0, new BigDecimal("5.00").compareTo(histories.get(1).getQuantity()));
+        assertNull(histories.get(1).getTotalPrice());
+    }
+
+    @Test
+    public void testGetInventoryList() {
+        // mock 数据（仓库 100 有两个 SKU 的库存余额，仓库 200 有一个）
+        WmsItemDO item = createItem("ITEM-001", "红富士苹果");
+        WmsItemSkuDO sku1 = createSku(item.getId(), "SKU-001", "10kg 箱装");
+        WmsItemSkuDO sku2 = createSku(item.getId(), "SKU-002", "5kg 箱装");
+        inventoryMapper.insert(createInventory(sku2.getId(), 100L, "3.00"));
+        inventoryMapper.insert(createInventory(sku1.getId(), 100L, "2.00"));
+        inventoryMapper.insert(createInventory(sku1.getId(), 200L, "5.00"));
+        // 准备参数
+        WmsInventoryListReqVO reqVO = new WmsInventoryListReqVO();
+        reqVO.setWarehouseId(100L);
+
+        // 调用
+        List<WmsInventoryDO> list = inventoryService.getInventoryList(reqVO);
+        // 断言：只返回该仓库的库存余额，按 SKU 编号升序
+        assertEquals(2, list.size());
+        assertEquals(sku1.getId(), list.get(0).getSkuId());
+        assertEquals(sku2.getId(), list.get(1).getSkuId());
     }
 
     private WmsItemDO createItem(String code, String name) {

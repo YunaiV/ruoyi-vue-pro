@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.wms.service.md.item;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.wms.controller.admin.md.item.vo.brand.WmsItemBrandPageReqVO;
@@ -33,6 +33,7 @@ public class WmsItemBrandServiceImpl implements WmsItemBrandService {
 
     @Resource
     private WmsItemBrandMapper brandMapper;
+
     @Resource
     private WmsItemService itemService;
 
@@ -57,34 +58,46 @@ public class WmsItemBrandServiceImpl implements WmsItemBrandService {
         brandMapper.updateById(updateObj);
     }
 
+    /**
+     * 校验商品品牌的保存数据：品牌编号、品牌名称唯一
+     *
+     * @param id 主键，新增时为空
+     * @param reqVO 商品品牌保存信息
+     */
     private void validateBrandSaveData(Long id, WmsItemBrandSaveReqVO reqVO) {
         validateBrandCodeUnique(id, reqVO.getCode());
         validateBrandNameUnique(id, reqVO.getName());
     }
 
+    /**
+     * 校验品牌编号唯一
+     *
+     * @param id 主键，新增时为空
+     * @param code 品牌编号
+     */
     private void validateBrandCodeUnique(Long id, String code) {
         WmsItemBrandDO brand = brandMapper.selectByCode(code);
         if (brand == null) {
             return;
         }
-        // 如果 id 为空，说明新增；和数据库已有 code 重复
-        if (id == null) {
-            throw exception(ITEM_BRAND_CODE_DUPLICATE);
-        }
-        if (ObjectUtil.notEqual(brand.getId(), id)) {
+        // id 为空说明是新增；主键不同，说明和已有的品牌重复
+        if (ObjUtil.notEqual(brand.getId(), id)) {
             throw exception(ITEM_BRAND_CODE_DUPLICATE);
         }
     }
 
+    /**
+     * 校验品牌名称唯一
+     *
+     * @param id 主键，新增时为空
+     * @param name 品牌名称
+     */
     private void validateBrandNameUnique(Long id, String name) {
         WmsItemBrandDO brand = brandMapper.selectByName(name);
         if (brand == null) {
             return;
         }
-        if (id == null) {
-            throw exception(ITEM_BRAND_NAME_DUPLICATE);
-        }
-        if (ObjectUtil.notEqual(brand.getId(), id)) {
+        if (ObjUtil.notEqual(brand.getId(), id)) {
             throw exception(ITEM_BRAND_NAME_DUPLICATE);
         }
     }

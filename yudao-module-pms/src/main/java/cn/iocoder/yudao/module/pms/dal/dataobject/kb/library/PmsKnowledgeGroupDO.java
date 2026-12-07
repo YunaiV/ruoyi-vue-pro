@@ -7,8 +7,6 @@ import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 
 /**
  * PMS 个人知识库分组 DO
@@ -18,8 +16,6 @@ import lombok.ToString;
 @TableName("pms_knowledge_group")
 @KeySequence("pms_knowledge_group_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class PmsKnowledgeGroupDO extends BaseDO {
 
     /**

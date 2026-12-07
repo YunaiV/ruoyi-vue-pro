@@ -8,6 +8,11 @@ import cn.iocoder.yudao.module.system.controller.admin.logger.vo.operatelog.Oper
 import cn.iocoder.yudao.module.system.dal.dataobject.logger.OperateLogDO;
 import org.apache.ibatis.annotations.Mapper;
 
+/**
+ * 操作日志 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface OperateLogMapper extends BaseMapperX<OperateLogDO> {
 

@@ -2,7 +2,6 @@ package cn.iocoder.yudao.module.iot.dal.dataobject.thingmodel.model.dataType;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 
 import javax.validation.constraints.Max;
 
@@ -14,7 +13,6 @@ import javax.validation.constraints.Max;
  * @author HUIHUI
  */
 @Data
-@EqualsAndHashCode(callSuper = true)
 @JsonIgnoreProperties({"dataType"}) // 忽略子类中的 dataType 字段，从而避免重复
 public class ThingModelDateOrTextDataSpecs extends ThingModelDataSpecs {
 

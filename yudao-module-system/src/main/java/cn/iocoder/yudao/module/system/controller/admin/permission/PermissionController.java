@@ -34,8 +34,8 @@ public class PermissionController {
     @Parameter(name = "roleId", description = "角色编号", required = true)
     @GetMapping("/list-role-menus")
     @PreAuthorize("@ss.hasPermission('system:permission:assign-role-menu')")
-    public CommonResult<Set<Long>> getRoleMenuList(@RequestParam("roleId") Long roleId) {
-        return success(permissionService.getRoleMenuListByRoleId(roleId));
+    public CommonResult<Set<Long>> getMenuIdListByRoleId(@RequestParam("roleId") Long roleId) {
+        return success(permissionService.getMenuIdListByRoleId(roleId));
     }
 
     @PostMapping("/assign-role-menu")
@@ -62,7 +62,7 @@ public class PermissionController {
     @Parameter(name = "userId", description = "用户编号", required = true)
     @GetMapping("/list-user-roles")
     @PreAuthorize("@ss.hasPermission('system:permission:assign-user-role')")
-    public CommonResult<Set<Long>> listAdminRoles(@RequestParam("userId") Long userId) {
+    public CommonResult<Set<Long>> getUserRoleIdListByUserId(@RequestParam("userId") Long userId) {
         return success(permissionService.getUserRoleIdListByUserId(userId));
     }
 

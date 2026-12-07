@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.system.service.sms;
 
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.system.controller.admin.sms.vo.log.SmsLogPageReqVO;
 import cn.iocoder.yudao.module.system.dal.dataobject.sms.SmsLogDO;
@@ -13,7 +14,6 @@ import org.springframework.stereotype.Service;
 import javax.annotation.Resource;
 import java.time.LocalDateTime;
 import java.util.Map;
-import java.util.Objects;
 
 /**
  * 短信日志 Service 实现类
@@ -32,7 +32,7 @@ public class SmsLogServiceImpl implements SmsLogService {
                              SmsTemplateDO template, String templateContent, Map<String, Object> templateParams) {
         SmsLogDO.SmsLogDOBuilder logBuilder = SmsLogDO.builder();
         // 根据是否要发送，设置状态
-        logBuilder.sendStatus(Objects.equals(isSend, true) ? SmsSendStatusEnum.INIT.getStatus()
+        logBuilder.sendStatus(ObjUtil.equals(isSend, true) ? SmsSendStatusEnum.INIT.getStatus()
                 : SmsSendStatusEnum.IGNORE.getStatus());
         // 设置手机相关字段
         logBuilder.mobile(mobile).userId(userId).userType(userType);
@@ -65,7 +65,7 @@ public class SmsLogServiceImpl implements SmsLogService {
     @Override
     public void updateSmsReceiveResult(Long id, String apiSerialNo, Boolean success, LocalDateTime receiveTime,
                                        String apiReceiveCode, String apiReceiveMsg) {
-        SmsReceiveStatusEnum receiveStatus = Objects.equals(success, true) ?
+        SmsReceiveStatusEnum receiveStatus = ObjUtil.equals(success, true) ?
                 SmsReceiveStatusEnum.SUCCESS : SmsReceiveStatusEnum.FAILURE;
         if (id == null || id == 0) {
             SmsLogDO log = smsLogMapper.selectByApiSerialNo(apiSerialNo);

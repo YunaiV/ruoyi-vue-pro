@@ -60,7 +60,7 @@ public class InfraStudentServiceImpl implements InfraStudentService {
     }
 
     @Override
-        public void deleteStudentListByIds(List<Long> ids) {
+        public void deleteStudentList(List<Long> ids) {
         // 删除
         studentMapper.deleteByIds(ids);
         }

@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.infra.service.demo.demo03.inner;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.infra.controller.admin.demo.demo03.inner.vo.Demo03StudentInnerPageReqVO;
@@ -130,10 +130,11 @@ public class Demo03StudentInnerServiceImpl implements Demo03StudentInnerService 
     }
 
     private void updateDemo03CourseList(Long studentId, List<Demo03CourseDO> list) {
+        // 第一步，按编号对比新老数据，获得添加、修改、删除的列表
         list.forEach(o -> o.setStudentId(studentId).clean());
         List<Demo03CourseDO> oldList = demo03CourseInnerMapper.selectListByStudentId(studentId);
         List<List<Demo03CourseDO>> diffList = diffList(oldList, list, (oldVal, newVal) -> {
-            boolean same = ObjectUtil.equal(oldVal.getId(), newVal.getId());
+            boolean same = ObjUtil.equals(oldVal.getId(), newVal.getId());
             if (same) {
                 newVal.setId(oldVal.getId());
             }

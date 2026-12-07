@@ -69,7 +69,9 @@ public class RedisPendingMessageResendJob {
     }
 
     /**
-     * 执行清理逻辑
+     * 扫描各消费者超时未 ack 的 pending 消息，重新投递后 ack 原消息
+     *
+     * 消息体已被裁剪时无法重投，直接 ack，避免 pending 永久滞留。
      *
      * @see <a href="https://gitee.com/zhijiantianya/ruoyi-vue-pro/pulls/480/files">讨论</a>
      */

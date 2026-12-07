@@ -9,6 +9,11 @@ import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 
+/**
+ * PMS 知识库回收站记录 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface PmsKnowledgeRecycleRecordMapper extends BaseMapperX<PmsKnowledgeRecycleRecordDO> {
 
@@ -39,11 +44,11 @@ public interface PmsKnowledgeRecycleRecordMapper extends BaseMapperX<PmsKnowledg
                 .orderByAsc(PmsKnowledgeRecycleRecordDO::getId));
     }
 
-    default void deleteByLibraryId(Long libraryId) {
+    default void deleteListByLibraryId(Long libraryId) {
         delete(PmsKnowledgeRecycleRecordDO::getLibraryId, libraryId);
     }
 
-    default void deleteByTypeAndEntityIds(Collection<Integer> types, Collection<Long> entityIds) {
+    default void deleteListByTypesAndEntityIds(Collection<Integer> types, Collection<Long> entityIds) {
         delete(new LambdaQueryWrapperX<PmsKnowledgeRecycleRecordDO>()
                 .in(PmsKnowledgeRecycleRecordDO::getType, types)
                 .in(PmsKnowledgeRecycleRecordDO::getEntityId, entityIds));

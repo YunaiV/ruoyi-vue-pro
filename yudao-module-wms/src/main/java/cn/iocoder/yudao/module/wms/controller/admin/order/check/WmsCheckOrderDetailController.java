@@ -52,11 +52,11 @@ public class WmsCheckOrderDetailController {
     @PreAuthorize("@ss.hasPermission('wms:check-order:query')")
     public CommonResult<List<WmsCheckOrderDetailRespVO>> getCheckOrderDetailListByOrderId(
             @RequestParam("orderId") Long orderId) {
-        List<WmsCheckOrderDetailDO> list = checkOrderDetailService.getCheckOrderDetailList(orderId);
+        List<WmsCheckOrderDetailDO> list = checkOrderDetailService.getCheckOrderDetailListByOrderId(orderId);
         return success(buildCheckOrderDetailRespVOList(list));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<WmsCheckOrderDetailRespVO> buildCheckOrderDetailRespVOList(List<WmsCheckOrderDetailDO> list) {
         if (CollUtil.isEmpty(list)) {

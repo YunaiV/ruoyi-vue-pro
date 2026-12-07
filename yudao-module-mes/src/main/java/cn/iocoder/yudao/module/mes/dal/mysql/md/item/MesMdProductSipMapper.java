@@ -24,7 +24,7 @@ public interface MesMdProductSipMapper extends BaseMapperX<MesMdProductSipDO> {
                 .orderByAsc(MesMdProductSipDO::getSort));
     }
 
-    default List<MesMdProductSipDO> selectByItemId(Long itemId) {
+    default List<MesMdProductSipDO> selectListByItemId(Long itemId) {
         return selectList(new LambdaQueryWrapperX<MesMdProductSipDO>()
                 .eq(MesMdProductSipDO::getItemId, itemId)
                 .orderByAsc(MesMdProductSipDO::getSort));

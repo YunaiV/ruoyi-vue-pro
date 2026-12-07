@@ -30,7 +30,7 @@ public class MesWmMiscIssueLineServiceImpl implements MesWmMiscIssueLineService 
     private MesWmMiscIssueLineMapper miscIssueLineMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesWmMiscIssueService miscIssueService;
     @Resource
     @Lazy
@@ -117,6 +117,9 @@ public class MesWmMiscIssueLineServiceImpl implements MesWmMiscIssueLineService 
         }
     }
 
+    /**
+     * 校验杂项出库单行存在，并返回该行
+     */
     private MesWmMiscIssueLineDO validateAndGetMiscIssueLine(Long id) {
         MesWmMiscIssueLineDO line = miscIssueLineMapper.selectById(id);
         if (line == null) {
@@ -125,6 +128,9 @@ public class MesWmMiscIssueLineServiceImpl implements MesWmMiscIssueLineService 
         return line;
     }
 
+    /**
+     * 校验杂项出库单行的保存数据：出库单可编辑，物料存在且启用，仓库、库区、库位关系正确
+     */
     private void validateMiscIssueLineSaveData(Long issueId, MesWmMiscIssueLineSaveReqVO reqVO) {
         // 校验父单据存在且为可编辑状态
         miscIssueService.validateMiscIssueEditable(issueId);

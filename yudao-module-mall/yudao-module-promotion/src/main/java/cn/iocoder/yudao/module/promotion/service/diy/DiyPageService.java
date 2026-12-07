@@ -77,6 +77,6 @@ public interface DiyPageService {
      * @param templateId 模板编号
      * @return 装修页面列表
      */
-    List<DiyPageDO> getDiyPageByTemplateId(Long templateId);
+    List<DiyPageDO> getDiyPageListByTemplateId(Long templateId);
 
 }

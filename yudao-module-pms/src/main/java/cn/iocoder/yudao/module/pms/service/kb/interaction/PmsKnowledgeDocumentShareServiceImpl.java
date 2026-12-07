@@ -2,7 +2,7 @@ package cn.iocoder.yudao.module.pms.service.kb.interaction;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.IdUtil;
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.module.pms.dal.dataobject.kb.content.PmsKnowledgeDocumentDO;
 import cn.iocoder.yudao.module.pms.dal.dataobject.kb.interaction.PmsKnowledgeDocumentShareDO;
@@ -84,7 +84,7 @@ public class PmsKnowledgeDocumentShareServiceImpl implements PmsKnowledgeDocumen
         if (share.getId() == null) {
             documentShareMapper.insert(share);
         } else {
-            documentShareMapper.updateToReopen(share);
+            documentShareMapper.updateReopenedById(share);
         }
 
         // 3. 通知内部分享成员
@@ -161,7 +161,7 @@ public class PmsKnowledgeDocumentShareServiceImpl implements PmsKnowledgeDocumen
 
         // 2. 查询正常状态的分享文档
         PmsKnowledgeDocumentDO document = documentMapper.selectById(share.getDocumentId());
-        if (document == null || ObjectUtil.notEqual(PmsKnowledgeDocumentStatusEnum.NORMAL.getStatus(),
+        if (document == null || ObjUtil.notEqual(PmsKnowledgeDocumentStatusEnum.NORMAL.getStatus(),
                 document.getStatus())) {
             throw exception(KNOWLEDGE_DOCUMENT_SHARE_INVALID);
         }
@@ -169,22 +169,34 @@ public class PmsKnowledgeDocumentShareServiceImpl implements PmsKnowledgeDocumen
     }
 
     @Override
-    public void deleteSharesByDocumentIds(Collection<Long> documentIds) {
+    public void deleteDocumentShareListByDocumentIds(Collection<Long> documentIds) {
         if (CollUtil.isEmpty(documentIds)) {
             return;
         }
-        documentShareMapper.deleteByDocumentIds(documentIds);
+        documentShareMapper.deleteListByDocumentIds(documentIds);
     }
 
+    /**
+     * 校验文档存在且处于正常状态
+     *
+     * @param documentId 文档编号
+     * @return 文档
+     */
     private PmsKnowledgeDocumentDO validateDocumentExists(Long documentId) {
         PmsKnowledgeDocumentDO document = documentMapper.selectById(documentId);
-        if (document == null || ObjectUtil.notEqual(PmsKnowledgeDocumentStatusEnum.NORMAL.getStatus(),
+        if (document == null || ObjUtil.notEqual(PmsKnowledgeDocumentStatusEnum.NORMAL.getStatus(),
                 document.getStatus())) {
             throw exception(KNOWLEDGE_DOCUMENT_NOT_EXISTS);
         }
         return document;
     }
 
+    /**
+     * 校验文档存在开启中的分享
+     *
+     * @param documentId 文档编号
+     * @return 开启中的分享
+     */
     private PmsKnowledgeDocumentShareDO validateActiveShare(Long documentId) {
         PmsKnowledgeDocumentShareDO share = getActiveDocumentShare(documentId);
         if (share == null) {
@@ -235,7 +247,7 @@ public class PmsKnowledgeDocumentShareServiceImpl implements PmsKnowledgeDocumen
                         .setUserId(receiverUserId).setTemplateCode(KNOWLEDGE_DOCUMENT_SHARED)
                         .setTemplateParams(templateParams));
             } catch (RuntimeException ex) {
-                log.warn("[sendKnowledgeDocumentSharedNotify][向用户({})发送知识文档分享站内信失败，参数为({})]",
+                log.warn("[sendKnowledgeDocumentSharedNotify][receiverUserId({}) templateParams({}) 发送知识文档分享站内信失败]",
                         receiverUserId, templateParams, ex);
             }
         });

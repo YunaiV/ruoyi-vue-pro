@@ -6,8 +6,6 @@ import java.time.LocalDateTime;
 
 @Schema(description = "管理后台 - 充值套餐 Response VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class WalletRechargePackageRespVO extends WalletRechargePackageBaseVO {
 
     @Schema(description = "编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "9032")

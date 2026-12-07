@@ -76,12 +76,12 @@ public interface CrmProductService {
     PageResult<CrmProductDO> getProductPage(CrmProductPageReqVO pageReqVO);
 
     /**
-     * 获得产品数量
+     * 获得指定分类下的产品数量
      *
      * @param categoryId 分类编号
-     * @return 产品
+     * @return 产品数量
      */
-    Long getProductByCategoryId(Long categoryId);
+    Long getProductCountByCategoryId(Long categoryId);
 
     /**
      * 获得指定状态的产品列表
@@ -97,6 +97,6 @@ public interface CrmProductService {
      * @param ids 编号数组
      * @return 产品列表
      */
-    List<CrmProductDO> validProductList(Collection<Long> ids);
+    List<CrmProductDO> validateProductList(Collection<Long> ids);
 
 }

@@ -31,7 +31,7 @@ public class MesProRouteProductBomServiceImpl implements MesProRouteProductBomSe
     private MesProRouteProductBomMapper routeProductBomMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesProRouteService routeService;
     @Resource
     private MesMdItemService itemService;
@@ -73,6 +73,9 @@ public class MesProRouteProductBomServiceImpl implements MesProRouteProductBomSe
         routeProductBomMapper.deleteById(id);
     }
 
+    /**
+     * 校验工艺路线产品 BOM 存在
+     */
     private void validateRouteProductBomExists(Long id) {
         if (routeProductBomMapper.selectById(id) == null) {
             throw exception(PRO_ROUTE_PRODUCT_BOM_NOT_EXISTS);
@@ -94,6 +97,9 @@ public class MesProRouteProductBomServiceImpl implements MesProRouteProductBomSe
         validateBomItemBelongsToProduct(reqVO.getProductId(), reqVO.getItemId());
     }
 
+    /**
+     * 校验「物料 + 工序 + 产品」唯一
+     */
     private void validateBomUnique(Long id, Long itemId, Long processId, Long productId) {
         MesProRouteProductBomDO existing = routeProductBomMapper.selectByUnique(itemId, processId, productId);
         if (existing == null) {
@@ -104,6 +110,9 @@ public class MesProRouteProductBomServiceImpl implements MesProRouteProductBomSe
         }
     }
 
+    /**
+     * 校验物料存在，且属于产品的 BOM
+     */
     private void validateBomItemBelongsToProduct(Long productId, Long itemId) {
         itemService.validateItemExists(itemId);
         if (!CollUtil.anyMatch(productBomService.getProductBomListByItemId(productId),

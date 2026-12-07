@@ -262,8 +262,10 @@ public class FmsCashFlowStatementServiceImpl implements FmsCashFlowStatementServ
 
         // 3. 辅助资料变化后，主表人工调整失效，下次查询重新按公式计算
         FmsCashFlowExtendDataDO periodData = CollUtil.getFirst(dataList);
-        cashFlowStatementReportMapper.clearAdjustedAmounts(updateReqVO.getAccountSetId(),
-                periodData.getFromPeriod(), periodData.getToPeriod(), periodData.getType());
+        cashFlowStatementReportMapper
+                .updateListCurrentAmountAndYearAmountToZeroByAccountSetIdAndFromPeriodAndToPeriodAndType(
+                        updateReqVO.getAccountSetId(),
+                        periodData.getFromPeriod(), periodData.getToPeriod(), periodData.getType());
     }
 
     @Override

@@ -5,8 +5,6 @@ import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 
 // TODO DONE @AI：DO 字段注释、枚举引用和状态字段已对齐 FMS 现有 DO 风格。
 /**
@@ -17,8 +15,6 @@ import lombok.ToString;
 @TableName("fms_finance_indicator")
 @KeySequence("fms_finance_indicator_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class FmsFinanceIndicatorDO extends BaseDO {
 
     // TODO DONE @AI：报表类型常量已迁移到 FmsFinanceIndicatorTypeEnum。

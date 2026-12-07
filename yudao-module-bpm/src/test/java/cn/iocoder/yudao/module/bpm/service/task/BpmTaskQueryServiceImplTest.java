@@ -22,7 +22,6 @@ import java.util.Collections;
 import java.util.stream.Collectors;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.bpm.enums.ErrorCodeConstants.*;
@@ -152,7 +151,7 @@ public class BpmTaskQueryServiceImplTest extends BaseMockitoUnitTest {
     }
 
     @Test
-    public void testGetAttachments_filter() {
+    public void testGetAttachmentList_filter() {
         // 准备参数
         Attachment attachment1 = buildAttachment("task-1", BpmAttachmentTypeEnum.TASK_ATTACHMENT.getType());
         Attachment attachment2 = buildAttachment("task-2", BpmAttachmentTypeEnum.TASK_ATTACHMENT.getType());
@@ -161,11 +160,11 @@ public class BpmTaskQueryServiceImplTest extends BaseMockitoUnitTest {
                 .thenReturn(ListUtil.of(attachment1, attachment2, attachment3));
 
         // 调用
-        List<Attachment> result = taskService.getAttachments("process-instance-1", ImmutableSet.of("task-1"),
+        List<Attachment> result = taskService.getAttachmentList("process-instance-1", Collections.singleton("task-1"),
                 BpmAttachmentTypeEnum.TASK_ATTACHMENT);
         // 断言
-        assertEquals(ListUtil.of(attachment1), result);
-        assertEquals(3, taskService.getAttachments("process-instance-1", null, null).size());
+        assertEquals(Collections.singletonList(attachment1), result);
+        assertEquals(3, taskService.getAttachmentList("process-instance-1", null, null).size());
     }
 
     // ========== 私有方法 ==========

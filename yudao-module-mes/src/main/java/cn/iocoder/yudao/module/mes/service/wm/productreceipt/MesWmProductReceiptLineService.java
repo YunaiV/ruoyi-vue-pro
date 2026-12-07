@@ -57,13 +57,13 @@ public interface MesWmProductReceiptLineService {
      * @param receiptId 收货单编号
      * @return 行列表
      */
-    List<MesWmProductReceiptLineDO> getProductReceiptLineListByRecptId(Long receiptId);
+    List<MesWmProductReceiptLineDO> getProductReceiptLineListByReceiptId(Long receiptId);
 
     /**
      * 按收货单编号批量删除行
      *
      * @param receiptId 收货单编号
      */
-    void deleteProductReceiptLineByRecptId(Long receiptId);
+    void deleteProductReceiptLineByReceiptId(Long receiptId);
 
 }

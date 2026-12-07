@@ -81,7 +81,7 @@ public class FmsAccountSetController {
     @Operation(summary = "获得当前用户账套列表")
     @PreAuthorize("@ss.hasPermission('fms:config:account-set:query')")
     public CommonResult<List<FmsAccountSetRespVO>> getAccountSetList() {
-        List<FmsAccountUserDO> accountUsers = accountUserService.getAccountUserList(getLoginUserId());
+        List<FmsAccountUserDO> accountUsers = accountUserService.getAccountUserListByUserId(getLoginUserId());
         Map<Long, FmsAccountSetDO> accountSetMap = accountSetService.getAccountSetMap(
                 convertSet(accountUsers, FmsAccountUserDO::getAccountSetId));
         return success(buildAccountSetRespVOList(accountSetMap, accountUsers));

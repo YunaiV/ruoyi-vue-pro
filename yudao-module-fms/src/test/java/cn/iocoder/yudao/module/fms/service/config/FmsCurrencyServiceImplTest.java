@@ -30,6 +30,11 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
+/**
+ * {@link FmsCurrencyServiceImpl} 的单元测试类
+ *
+ * @author 芋道源码
+ */
 @Import(FmsCurrencyServiceImpl.class)
 public class FmsCurrencyServiceImplTest extends BaseDbUnitTest {
 
@@ -51,7 +56,6 @@ public class FmsCurrencyServiceImplTest extends BaseDbUnitTest {
         // 调用
         FmsCurrencyDO currency = currencyService.initializeStandardCurrency(
                 accountSetId, FmsCurrencyPresetEnum.RMB);
-
         // 断言
         FmsCurrencyDO dbCurrency = currencyMapper.selectById(currency.getId());
         assertEquals(accountSetId, dbCurrency.getAccountSetId());
@@ -72,7 +76,6 @@ public class FmsCurrencyServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long currencyId = currencyService.createCurrency(reqVO, 10L);
-
         // 断言
         FmsCurrencyDO currency = currencyMapper.selectById(currencyId);
         assertEquals("USD", currency.getCode());
@@ -91,7 +94,7 @@ public class FmsCurrencyServiceImplTest extends BaseDbUnitTest {
         FmsCurrencySaveReqVO reqVO = buildSaveReqVO(null, accountSetId,
                 "USD", "美金", new BigDecimal("7.100000"));
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> currencyService.createCurrency(reqVO, 10L), CURRENCY_CODE_DUPLICATE);
     }
 
@@ -109,7 +112,6 @@ public class FmsCurrencyServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         currencyService.updateCurrency(reqVO, 10L);
-
         // 断言
         FmsCurrencyDO updateCurrency = currencyMapper.selectById(currency.getId());
         assertEquals("RMB", updateCurrency.getCode());
@@ -126,7 +128,7 @@ public class FmsCurrencyServiceImplTest extends BaseDbUnitTest {
         FmsCurrencyDO currency = buildCurrencyDO(accountSetId, "RMB", "人民币", true);
         currencyMapper.insert(currency);
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> currencyService.deleteCurrency(
                 accountSetId, currency.getId(), 10L), CURRENCY_STANDARD_NOT_DELETABLE);
     }
@@ -141,7 +143,6 @@ public class FmsCurrencyServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         currencyService.deleteCurrency(accountSetId, currency.getId(), 10L);
-
         // 断言
         assertNull(currencyMapper.selectById(currency.getId()));
     }
@@ -155,7 +156,7 @@ public class FmsCurrencyServiceImplTest extends BaseDbUnitTest {
         currencyMapper.insert(currency);
         when(subjectService.getSubjectCountByCurrencyId(accountSetId, currency.getId())).thenReturn(1L);
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> currencyService.deleteCurrency(
                 accountSetId, currency.getId(), 10L), CURRENCY_IN_USE);
     }
@@ -170,7 +171,6 @@ public class FmsCurrencyServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<FmsCurrencyDO> currencies = currencyService.getCurrencyList(accountSetId, 10L);
-
         // 断言
         assertEquals(2, currencies.size());
         assertEquals("RMB", currencies.get(0).getCode());
@@ -189,7 +189,6 @@ public class FmsCurrencyServiceImplTest extends BaseDbUnitTest {
         // 调用
         List<FmsCurrencyDO> currencies = currencyService.validateCurrencyList(
                 accountSetId, Arrays.asList(eur.getId(), usd.getId()));
-
         // 断言
         assertEquals(2, currencies.size());
         assertEquals(new HashSet<>(Arrays.asList(eur.getId(), usd.getId())),
@@ -203,7 +202,7 @@ public class FmsCurrencyServiceImplTest extends BaseDbUnitTest {
         FmsCurrencyDO currency = buildCurrencyDO(accountSetId, "USD", "美元", false);
         currencyMapper.insert(currency);
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> currencyService.validateCurrencyList(
                 accountSetId, Arrays.asList(currency.getId(), currency.getId())), CURRENCY_NOT_EXISTS);
     }

@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.wms.service.md.item;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.wms.controller.admin.md.item.vo.category.WmsItemCategoryListReqVO;
 import cn.iocoder.yudao.module.wms.controller.admin.md.item.vo.category.WmsItemCategorySaveReqVO;
@@ -59,46 +59,64 @@ public class WmsItemCategoryServiceImpl implements WmsItemCategoryService {
         categoryMapper.updateById(updateObj);
     }
 
+    /**
+     * 校验商品分类的保存数据：分类编号唯一、同一父分类下名称唯一、父分类合法
+     *
+     * @param reqVO 商品分类保存信息
+     */
     private void validateCategorySaveData(WmsItemCategorySaveReqVO reqVO) {
         validateCategoryCodeUnique(reqVO.getId(), reqVO.getCode());
         validateCategoryNameUnique(reqVO.getId(), reqVO.getParentId(), reqVO.getName());
         validateParentCategory(reqVO.getId(), reqVO.getParentId());
     }
 
+    /**
+     * 校验分类编号唯一
+     *
+     * @param id 主键，新增时为空
+     * @param code 分类编号
+     */
     private void validateCategoryCodeUnique(Long id, String code) {
         WmsItemCategoryDO category = categoryMapper.selectByCode(code);
         if (category == null) {
             return;
         }
-        // 如果 id 为空，说明新增；和数据库已有 code 重复
-        if (id == null) {
-            throw exception(ITEM_CATEGORY_CODE_DUPLICATE);
-        }
-        if (ObjectUtil.notEqual(category.getId(), id)) {
+        // id 为空说明是新增；主键不同，说明和已有的分类重复
+        if (ObjUtil.notEqual(category.getId(), id)) {
             throw exception(ITEM_CATEGORY_CODE_DUPLICATE);
         }
     }
 
+    /**
+     * 校验同一父分类下的分类名称唯一
+     *
+     * @param id 主键，新增时为空
+     * @param parentId 父分类编号
+     * @param name 分类名称
+     */
     private void validateCategoryNameUnique(Long id, Long parentId, String name) {
         WmsItemCategoryDO category = categoryMapper.selectByParentIdAndName(parentId, name);
         if (category == null) {
             return;
         }
-        // 如果 id 为空，说明不用比较是否为相同 id 的商品分类
-        if (id == null) {
-            throw exception(ITEM_CATEGORY_NAME_DUPLICATE);
-        }
-        if (ObjectUtil.notEqual(category.getId(), id)) {
+        // id 为空说明是新增；主键不同，说明和已有的分类重复
+        if (ObjUtil.notEqual(category.getId(), id)) {
             throw exception(ITEM_CATEGORY_NAME_DUPLICATE);
         }
     }
 
+    /**
+     * 校验父分类：不能是自己、必须存在、不能是自己的子孙分类
+     *
+     * @param id 主键，新增时为空
+     * @param parentId 父分类编号，为空或根节点时不校验
+     */
     private void validateParentCategory(Long id, Long parentId) {
         if (parentId == null || WmsItemCategoryDO.PARENT_ID_ROOT.equals(parentId)) {
             return;
         }
         // 1. 不能设置自己为父分类
-        if (ObjectUtil.equal(parentId, id)) {
+        if (ObjUtil.equals(parentId, id)) {
             throw exception(ITEM_CATEGORY_PARENT_ERROR);
         }
         // 2. 父分类不存在
@@ -113,7 +131,7 @@ public class WmsItemCategoryServiceImpl implements WmsItemCategoryService {
         for (int i = 0; i < Short.MAX_VALUE; i++) {
             // 3.1 校验环路
             parentId = parentCategory.getParentId();
-            if (ObjectUtil.equal(id, parentId)) {
+            if (ObjUtil.equals(id, parentId)) {
                 throw exception(ITEM_CATEGORY_PARENT_IS_CHILD);
             }
             // 3.2 继续递归上级父分类

@@ -34,7 +34,7 @@ public class TenantJobAspect {
     @Around("@annotation(tenantJob)")
     public String around(ProceedingJoinPoint joinPoint, TenantJob tenantJob) {
         // 获得租户列表
-        List<Long> tenantIds = tenantFrameworkService.getTenantIds();
+        List<Long> tenantIds = tenantFrameworkService.getTenantIdList();
         if (CollUtil.isEmpty(tenantIds)) {
             return null;
         }

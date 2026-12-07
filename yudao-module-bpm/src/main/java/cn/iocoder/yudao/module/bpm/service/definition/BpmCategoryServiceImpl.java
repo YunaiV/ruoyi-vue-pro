@@ -109,11 +109,11 @@ public class BpmCategoryServiceImpl implements BpmCategoryService {
     }
 
     @Override
-    public List<BpmCategoryDO> getCategoryListByCode(Collection<String> codes) {
+    public List<BpmCategoryDO> getCategoryListByCodes(Collection<String> codes) {
         if (CollUtil.isEmpty(codes)) {
             return Collections.emptyList();
         }
-        return bpmCategoryMapper.selectListByCode(codes);
+        return bpmCategoryMapper.selectListByCodes(codes);
     }
 
     @Override
@@ -123,7 +123,7 @@ public class BpmCategoryServiceImpl implements BpmCategoryService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void updateCategorySortBatch(List<Long> ids) {
+    public void updateCategoryListSort(List<Long> ids) {
         // 校验分类都存在
         List<BpmCategoryDO> categories = bpmCategoryMapper.selectBatchIds(ids);
         if (categories.size() != ids.size()) {

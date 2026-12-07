@@ -33,14 +33,14 @@ public class MesWmProductIssueLineServiceImpl implements MesWmProductIssueLineSe
     private MesWmProductIssueLineMapper issueLineMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesWmProductIssueService issueService;
     @Resource
     private MesMdItemService itemService;
     @Resource
     private MesProWorkOrderBomService workOrderBomService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesWmProductIssueDetailService issueDetailService;
 
     @Override
@@ -117,6 +117,9 @@ public class MesWmProductIssueLineServiceImpl implements MesWmProductIssueLineSe
         itemService.validateItemExistsAndEnable(reqVO.getItemId());
     }
 
+    /**
+     * 校验物料在领料单所属工单的 BOM 中（防错料）；工单没有 BOM 时不校验
+     */
     private void validateItemInWorkOrderBom(Long issueId, Long itemId) {
         // 校验领料单存在，并获取工单编号
         MesWmProductIssueDO issue = issueService.validateProductIssueExists(issueId);

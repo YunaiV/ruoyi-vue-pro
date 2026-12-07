@@ -211,7 +211,7 @@ public class BpmTaskServiceFlowableTest extends BaseFlowableUnitTest {
         assertEquals(3, historicTask.getTaskLocalVariables().get("day"));
         assertEquals(3, runtimeService.getVariable(processInstanceId, "day"));
         // 断言：附件
-        List<Attachment> attachments = taskQueryService.getAttachments(processInstanceId, ImmutableSet.of(task1.getId()),
+        List<Attachment> attachments = taskQueryService.getAttachmentList(processInstanceId, Collections.singleton(task1.getId()),
                 BpmAttachmentTypeEnum.TASK_ATTACHMENT);
         assertEquals(1, attachments.size());
         assertEquals("a.pdf", attachments.get(0).getName());
@@ -241,7 +241,7 @@ public class BpmTaskServiceFlowableTest extends BaseFlowableUnitTest {
                 .setAttachments(ListUtil.of("https://www.iocoder.cn/files/b.pdf")));
         // 断言：任务不通过，附件保存到任务上
         assertTaskStatus(task1.getId(), BpmTaskStatusEnum.REJECT.getStatus(), "不同意");
-        List<Attachment> attachments = taskQueryService.getAttachments(processInstanceId, ImmutableSet.of(task1.getId()),
+        List<Attachment> attachments = taskQueryService.getAttachmentList(processInstanceId, Collections.singleton(task1.getId()),
                 BpmAttachmentTypeEnum.TASK_ATTACHMENT);
         assertEquals(ListUtil.of("b.pdf"), attachments.stream().map(Attachment::getName).collect(Collectors.toList()));
         // 断言：流程实例不通过并结束
@@ -498,7 +498,7 @@ public class BpmTaskServiceFlowableTest extends BaseFlowableUnitTest {
                 .setAttachments(ListUtil.of("https://www.iocoder.cn/files/c.pdf")));
         // 断言：任务不标记为不通过，由 task1 审批通过的用户 2 修改，而不是被取消的用户 4；附件仍保存到任务上
         assertTaskStatus(taskId, BpmTaskStatusEnum.WAIT_REVISION.getStatus(), "金额有误");
-        assertEquals(ListUtil.of("c.pdf"), taskQueryService.getAttachments(processInstanceId, ImmutableSet.of(taskId),
+        assertEquals(Collections.singletonList("c.pdf"), taskQueryService.getAttachmentList(processInstanceId, Collections.singleton(taskId),
                 BpmAttachmentTypeEnum.TASK_ATTACHMENT).stream().map(Attachment::getName).collect(Collectors.toList()));
         assertEquals(taskId, getRunningTask(processInstanceId).getId());
         assertEquals(ListUtil.of(taskId), getRevisionTaskIds(2L));

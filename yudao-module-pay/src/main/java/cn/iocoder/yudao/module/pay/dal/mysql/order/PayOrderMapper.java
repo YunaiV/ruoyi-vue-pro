@@ -12,6 +12,11 @@ import org.apache.ibatis.annotations.Mapper;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/**
+ * 支付订单 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface PayOrderMapper extends BaseMapperX<PayOrderDO> {
 

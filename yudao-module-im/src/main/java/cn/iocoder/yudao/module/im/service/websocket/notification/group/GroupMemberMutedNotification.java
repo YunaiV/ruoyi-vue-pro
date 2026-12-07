@@ -1,7 +1,6 @@
 package cn.iocoder.yudao.module.im.service.websocket.notification.group;
 
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 
 import java.time.LocalDateTime;
 
@@ -9,7 +8,6 @@ import java.time.LocalDateTime;
  * 成员禁言通知
  */
 @Data
-@EqualsAndHashCode(callSuper = true)
 public class GroupMemberMutedNotification extends BaseGroupNotification {
 
     /**

@@ -84,7 +84,7 @@ public class TenantPackageController {
 
     @GetMapping({"/get-simple-list", "simple-list"})
     @Operation(summary = "获取租户套餐精简信息列表", description = "只包含被开启的租户套餐，主要用于前端的下拉选项")
-    public CommonResult<List<TenantPackageSimpleRespVO>> getTenantPackageList() {
+    public CommonResult<List<TenantPackageSimpleRespVO>> getSimpleTenantPackageList() {
         List<TenantPackageDO> list = tenantPackageService.getTenantPackageListByStatus(CommonStatusEnum.ENABLE.getStatus());
         return success(BeanUtils.toBean(list, TenantPackageSimpleRespVO.class));
     }

@@ -9,10 +9,15 @@ import cn.iocoder.yudao.module.pay.dal.dataobject.wallet.PayWalletDO;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
+/**
+ * 钱包 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface PayWalletMapper extends BaseMapperX<PayWalletDO> {
 
-    default PayWalletDO selectByUserIdAndType(Long userId, Integer userType) {
+    default PayWalletDO selectByUserIdAndUserType(Long userId, Integer userType) {
         return selectOne(PayWalletDO::getUserId, userId,
                 PayWalletDO::getUserType, userType);
     }
@@ -33,8 +38,8 @@ public interface PayWalletMapper extends BaseMapperX<PayWalletDO> {
      */
     default int updateWhenConsumptionRefund(Long id, Integer price) {
         LambdaUpdateWrapper<PayWalletDO> lambdaUpdateWrapper = new LambdaUpdateWrapper<PayWalletDO>()
-                .setSql(" balance = balance + " + price
-                        + ", total_expense = total_expense - " + price)
+                .setIncrBy(PayWalletDO::getBalance, price)
+                .setDecrBy(PayWalletDO::getTotalExpense, price)
                 .eq(PayWalletDO::getId, id);
         return update(null, lambdaUpdateWrapper);
     }
@@ -47,8 +52,8 @@ public interface PayWalletMapper extends BaseMapperX<PayWalletDO> {
      */
     default int updateWhenConsumption(Long id, Integer price){
         LambdaUpdateWrapper<PayWalletDO> lambdaUpdateWrapper = new LambdaUpdateWrapper<PayWalletDO>()
-                .setSql(" balance = balance - " + price
-                        + ", total_expense = total_expense + " + price)
+                .setDecrBy(PayWalletDO::getBalance, price)
+                .setIncrBy(PayWalletDO::getTotalExpense, price)
                 .eq(PayWalletDO::getId, id)
                 .ge(PayWalletDO::getBalance, price); // cas 逻辑
         return update(null, lambdaUpdateWrapper);
@@ -62,8 +67,8 @@ public interface PayWalletMapper extends BaseMapperX<PayWalletDO> {
      */
     default int updateWhenRecharge(Long id, Integer price){
         LambdaUpdateWrapper<PayWalletDO> lambdaUpdateWrapper = new LambdaUpdateWrapper<PayWalletDO>()
-                .setSql(" balance = balance + " + price
-                        + ", total_recharge = total_recharge + " + price)
+                .setIncrBy(PayWalletDO::getBalance, price)
+                .setIncrBy(PayWalletDO::getTotalRecharge, price)
                 .eq(PayWalletDO::getId, id);
         return update(null, lambdaUpdateWrapper);
     }
@@ -76,7 +81,7 @@ public interface PayWalletMapper extends BaseMapperX<PayWalletDO> {
      */
     default void updateWhenAdd(Long id, Integer price) {
         LambdaUpdateWrapper<PayWalletDO> lambdaUpdateWrapper = new LambdaUpdateWrapper<PayWalletDO>()
-             .setSql(" balance = balance + " + price)
+             .setIncrBy(PayWalletDO::getBalance, price)
              .eq(PayWalletDO::getId, id);
         update(null, lambdaUpdateWrapper);
     }
@@ -87,10 +92,10 @@ public interface PayWalletMapper extends BaseMapperX<PayWalletDO> {
      * @param id 钱包 id
      * @param price 冻结金额
      */
-    default int freezePrice(Long id, Integer price){
+    default int updateWhenFreeze(Long id, Integer price){
         LambdaUpdateWrapper<PayWalletDO> lambdaUpdateWrapper = new LambdaUpdateWrapper<PayWalletDO>()
-                .setSql(" balance = balance - " + price
-                        + ", freeze_price = freeze_price + " + price)
+                .setDecrBy(PayWalletDO::getBalance, price)
+                .setIncrBy(PayWalletDO::getFreezePrice, price)
                 .eq(PayWalletDO::getId, id)
                 .ge(PayWalletDO::getBalance, price); // cas 逻辑
         return update(null, lambdaUpdateWrapper);
@@ -102,10 +107,10 @@ public interface PayWalletMapper extends BaseMapperX<PayWalletDO> {
      * @param id 钱包 id
      * @param price 解冻金额
      */
-    default int unFreezePrice(Long id, Integer price){
+    default int updateWhenUnfreeze(Long id, Integer price){
         LambdaUpdateWrapper<PayWalletDO> lambdaUpdateWrapper = new LambdaUpdateWrapper<PayWalletDO>()
-                .setSql(" balance = balance + " + price
-                        + ", freeze_price = freeze_price - " + price)
+                .setIncrBy(PayWalletDO::getBalance, price)
+                .setDecrBy(PayWalletDO::getFreezePrice, price)
                 .eq(PayWalletDO::getId, id)
                 .ge(PayWalletDO::getFreezePrice, price); // cas 逻辑
         return update(null, lambdaUpdateWrapper);
@@ -119,8 +124,8 @@ public interface PayWalletMapper extends BaseMapperX<PayWalletDO> {
      */
     default  int updateWhenRechargeRefund(Long id, Integer price){
         LambdaUpdateWrapper<PayWalletDO> lambdaUpdateWrapper = new LambdaUpdateWrapper<PayWalletDO>()
-                .setSql(" freeze_price = freeze_price - " + price
-                        + ", total_recharge = total_recharge - " + price)
+                .setDecrBy(PayWalletDO::getFreezePrice, price)
+                .setDecrBy(PayWalletDO::getTotalRecharge, price)
                 .eq(PayWalletDO::getId, id)
                 .ge(PayWalletDO::getFreezePrice, price)
                 .ge(PayWalletDO::getTotalRecharge, price);// cas 逻辑

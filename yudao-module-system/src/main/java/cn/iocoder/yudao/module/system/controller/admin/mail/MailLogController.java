@@ -41,7 +41,7 @@ public class MailLogController {
     @Operation(summary = "获得邮箱日志")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('system:mail-log:query')")
-    public CommonResult<MailLogRespVO> getMailTemplate(@RequestParam("id") Long id) {
+    public CommonResult<MailLogRespVO> getMailLog(@RequestParam("id") Long id) {
         MailLogDO log = mailLogService.getMailLog(id);
         return success(BeanUtils.toBean(log, MailLogRespVO.class));
     }

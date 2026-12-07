@@ -72,7 +72,7 @@ public interface ArticleService {
      * @param recommendBanner 是否轮播图
      * @return 文章列表
      */
-    List<ArticleDO> getArticleCategoryListByRecommend(Boolean recommendHot, Boolean recommendBanner);
+    List<ArticleDO> getArticleListByRecommend(Boolean recommendHot, Boolean recommendBanner);
 
     /**
      * 获得文章分页
@@ -95,6 +95,6 @@ public interface ArticleService {
      *
      * @param id 文章编号
      */
-    void addArticleBrowseCount(Long id);
+    void updateArticleBrowseCountIncr(Long id);
 
 }

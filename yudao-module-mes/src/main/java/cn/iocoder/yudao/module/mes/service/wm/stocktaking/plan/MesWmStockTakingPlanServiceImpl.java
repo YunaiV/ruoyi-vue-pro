@@ -122,6 +122,9 @@ public class MesWmStockTakingPlanServiceImpl implements MesWmStockTakingPlanServ
         return stockTakingPlanMapper.selectPage(pageReqVO);
     }
 
+    /**
+     * 校验盘点方案编码唯一
+     */
     private void validatePlanCodeUnique(Long id, String code) {
         MesWmStockTakingPlanDO plan = stockTakingPlanMapper.selectByCode(code);
         if (plan == null) {
@@ -141,6 +144,9 @@ public class MesWmStockTakingPlanServiceImpl implements MesWmStockTakingPlanServ
         return plan;
     }
 
+    /**
+     * 校验盘点方案存在，且为禁用状态（启用后不可修改）
+     */
     private MesWmStockTakingPlanDO validatePlanEditable(Long id) {
         MesWmStockTakingPlanDO plan = validateStockTakingPlanExists(id);
         if (!CommonStatusEnum.isDisable(plan.getStatus())) {
@@ -149,6 +155,9 @@ public class MesWmStockTakingPlanServiceImpl implements MesWmStockTakingPlanServ
         return plan;
     }
 
+    /**
+     * 校验盘点方案的保存数据：编码唯一；动态盘点必须有合法的起止时间，其它类型把起止时间清空
+     */
     private void validatePlanSaveData(MesWmStockTakingPlanSaveReqVO saveReqVO) {
         // 校验 code 的唯一性
         validatePlanCodeUnique(saveReqVO.getId(), saveReqVO.getCode());

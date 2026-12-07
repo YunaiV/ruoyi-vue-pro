@@ -28,7 +28,7 @@ public class MesDvCheckPlanSubjectServiceImpl implements MesDvCheckPlanSubjectSe
     private MesDvCheckPlanSubjectMapper checkPlanSubjectMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesDvCheckPlanService checkPlanService;
     @Resource
     private MesDvSubjectService subjectService;
@@ -75,7 +75,7 @@ public class MesDvCheckPlanSubjectServiceImpl implements MesDvCheckPlanSubjectSe
     }
 
     @Override
-    public void deleteByPlanId(Long planId) {
+    public void deleteCheckPlanSubjectByPlanId(Long planId) {
         checkPlanSubjectMapper.deleteByPlanId(planId);
     }
 

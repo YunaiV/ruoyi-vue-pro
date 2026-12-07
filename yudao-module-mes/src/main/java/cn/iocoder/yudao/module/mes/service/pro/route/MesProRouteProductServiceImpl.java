@@ -29,10 +29,10 @@ public class MesProRouteProductServiceImpl implements MesProRouteProductService 
     private MesProRouteProductMapper routeProductMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesProRouteService routeService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesProRouteProductBomService routeProductBomService;
 
     @Override
@@ -77,18 +77,27 @@ public class MesProRouteProductServiceImpl implements MesProRouteProductService 
         routeProductMapper.deleteById(id);
     }
 
+    /**
+     * 校验工艺路线产品存在
+     */
     private void validateRouteProductExists(Long id) {
         if (routeProductMapper.selectById(id) == null) {
             throw exception(PRO_ROUTE_PRODUCT_NOT_EXISTS);
         }
     }
 
+    /**
+     * 校验已查出的工艺路线产品不为空
+     */
     private void validateRouteProductExists(MesProRouteProductDO routeProduct) {
         if (routeProduct == null) {
             throw exception(PRO_ROUTE_PRODUCT_NOT_EXISTS);
         }
     }
 
+    /**
+     * 校验产品唯一：一个产品只能关联一条工艺路线
+     */
     private void validateItemUnique(Long id, Long itemId) {
         MesProRouteProductDO existing = routeProductMapper.selectByItemId(itemId);
         if (existing == null) {

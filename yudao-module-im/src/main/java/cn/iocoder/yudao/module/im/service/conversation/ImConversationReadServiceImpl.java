@@ -7,6 +7,7 @@ import javax.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.validation.annotation.Validated;
 
 import java.time.LocalDateTime;
 import java.util.Collection;
@@ -22,6 +23,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
  * @author 芋道源码
  */
 @Service
+@Validated
 @Slf4j
 public class ImConversationReadServiceImpl implements ImConversationReadService {
 
@@ -51,7 +53,7 @@ public class ImConversationReadServiceImpl implements ImConversationReadService 
         }
 
         // 2. CAS 单调更新：mapper 内 WHERE message_id < ? 保证乱序 / 并发不回退；影响行数 > 0 即读位置前进
-        return conversationReadMapper.updateReadMessageIdToLarger(existing.getId(), readMessageId, now) > 0;
+        return conversationReadMapper.updateReadMessageIdIfLarger(existing.getId(), readMessageId, now) > 0;
     }
 
     @Override

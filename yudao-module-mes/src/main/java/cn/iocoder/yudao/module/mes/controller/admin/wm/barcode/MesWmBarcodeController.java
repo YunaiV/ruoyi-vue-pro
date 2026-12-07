@@ -1,6 +1,9 @@
 package cn.iocoder.yudao.module.mes.controller.admin.wm.barcode;
 
+import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
@@ -9,7 +12,9 @@ import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
 import cn.iocoder.yudao.module.mes.controller.admin.wm.barcode.vo.MesWmBarcodePageReqVO;
 import cn.iocoder.yudao.module.mes.controller.admin.wm.barcode.vo.MesWmBarcodeRespVO;
 import cn.iocoder.yudao.module.mes.controller.admin.wm.barcode.vo.MesWmBarcodeSaveReqVO;
+import cn.iocoder.yudao.module.mes.dal.dataobject.wm.barcode.MesWmBarcodeConfigDO;
 import cn.iocoder.yudao.module.mes.dal.dataobject.wm.barcode.MesWmBarcodeDO;
+import cn.iocoder.yudao.module.mes.service.wm.barcode.MesWmBarcodeConfigService;
 import cn.iocoder.yudao.module.mes.service.wm.barcode.MesWmBarcodeService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -24,10 +29,15 @@ import javax.validation.Valid;
 import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.NotNull;
 import java.io.IOException;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import static cn.iocoder.yudao.framework.apilog.core.enums.OperateTypeEnum.EXPORT;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 
 @Tag(name = "管理后台 - MES 条码清单")
 @RestController
@@ -37,6 +47,8 @@ public class MesWmBarcodeController {
 
     @Resource
     private MesWmBarcodeService barcodeService;
+    @Resource
+    private MesWmBarcodeConfigService barcodeConfigService;
 
     @PostMapping("/create")
     @Operation(summary = "创建条码")
@@ -68,7 +80,7 @@ public class MesWmBarcodeController {
     @PreAuthorize("@ss.hasPermission('mes:wm-barcode:query')")
     public CommonResult<MesWmBarcodeRespVO> getBarcode(@RequestParam("id") Long id) {
         MesWmBarcodeDO barcode = barcodeService.getBarcode(id);
-        return success(BeanUtils.toBean(barcode, MesWmBarcodeRespVO.class));
+        return success(buildBarcodeRespVO(barcode));
     }
 
     @GetMapping("/page")
@@ -76,7 +88,7 @@ public class MesWmBarcodeController {
     @PreAuthorize("@ss.hasPermission('mes:wm-barcode:query')")
     public CommonResult<PageResult<MesWmBarcodeRespVO>> getBarcodePage(@Valid MesWmBarcodePageReqVO pageReqVO) {
         PageResult<MesWmBarcodeDO> pageResult = barcodeService.getBarcodePage(pageReqVO);
-        return success(BeanUtils.toBean(pageResult, MesWmBarcodeRespVO.class));
+        return success(new PageResult<>(buildBarcodeRespVOList(pageResult.getList()), pageResult.getTotal()));
     }
 
     @GetMapping("/get-by-business")
@@ -88,7 +100,7 @@ public class MesWmBarcodeController {
             @RequestParam("bizType") Integer bizType,
             @RequestParam("bizId") Long bizId) {
         MesWmBarcodeDO barcode = barcodeService.getBarcodeByBizTypeAndBizId(bizType, bizId);
-        return success(BeanUtils.toBean(barcode, MesWmBarcodeRespVO.class));
+        return success(buildBarcodeRespVO(barcode));
     }
 
     @GetMapping("/generate-content")
@@ -112,6 +124,30 @@ public class MesWmBarcodeController {
         List<MesWmBarcodeDO> list = barcodeService.getBarcodePage(pageReqVO).getList();
         List<MesWmBarcodeRespVO> voList = BeanUtils.toBean(list, MesWmBarcodeRespVO.class);
         ExcelUtils.write(response, "条码清单.xls", "数据", MesWmBarcodeRespVO.class, voList);
+    }
+
+    // ==================== 拼接 VO ====================
+
+    private MesWmBarcodeRespVO buildBarcodeRespVO(MesWmBarcodeDO barcode) {
+        if (barcode == null) {
+            return null;
+        }
+        return buildBarcodeRespVOList(Collections.singletonList(barcode)).get(0);
+    }
+
+    private List<MesWmBarcodeRespVO> buildBarcodeRespVOList(List<MesWmBarcodeDO> list) {
+        if (CollUtil.isEmpty(list)) {
+            return Collections.emptyList();
+        }
+        // 1. 获取同业务类型、已启用且绑定了打印模板的条码配置，取其模板编码
+        List<MesWmBarcodeConfigDO> configs = barcodeConfigService.getBarcodeConfigListByBizTypes(
+                convertSet(list, MesWmBarcodeDO::getBizType));
+        Map<Integer, String> templateCodeMap = convertMap(filterList(configs,
+                config -> CommonStatusEnum.isEnable(config.getStatus()) && StrUtil.isNotEmpty(config.getDefaultTemplate())),
+                MesWmBarcodeConfigDO::getBizType, MesWmBarcodeConfigDO::getDefaultTemplate);
+        // 2. 拼接 VO：未绑定时 printTemplateCode 为空，前端走原条码打印
+        return BeanUtils.toBean(list, MesWmBarcodeRespVO.class,
+                vo -> vo.setPrintTemplateCode(templateCodeMap.get(vo.getBizType())));
     }
 
 }

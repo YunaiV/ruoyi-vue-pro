@@ -53,7 +53,7 @@ public class ImRtcLiveKitController {
     public CommonResult<Boolean> webhook(HttpServletRequest request, @RequestBody String rawBody) {
         // 1.1 校验签名；伪造请求直接 200 但忽略，避免给攻击者反馈
         if (!liveKitClient.verifyWebhookSignature(request.getHeader("Authorization"), rawBody)) {
-            log.warn("[webhook][签名校验失败 ip={} bodyLength={}]",
+            log.warn("[webhook][ip({}) bodyLength({}) 签名校验失败]",
                     request.getRemoteAddr(), rawBody == null ? 0 : rawBody.length());
             return success(false);
         }
@@ -64,12 +64,12 @@ public class ImRtcLiveKitController {
         }
 
         // 2. 交给 service 处理；幂等由 service 自己保证
-        log.info("[webhook][事件处理 event={} room={}]", event.getEvent(),
+        log.info("[webhook][event({}) room({}) 事件处理]", event.getEvent(),
                 event.getRoom() == null ? null : event.getRoom().getName());
         try {
             rtcCallService.handleLiveKitEvent(event);
         } catch (Exception e) {
-            log.error("[webhook][事件处理失败 event={} body={}]", event.getEvent(), rawBody, e);
+            log.error("[webhook][event({}) body({}) 事件处理失败]", event.getEvent(), rawBody, e);
         }
         return success(true);
     }

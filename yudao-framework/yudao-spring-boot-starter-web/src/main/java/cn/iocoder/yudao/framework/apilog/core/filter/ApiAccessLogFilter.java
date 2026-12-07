@@ -92,6 +92,9 @@ public class ApiAccessLogFilter extends ApiRequestFilter {
         }
     }
 
+    /**
+     * 异步记录 API 访问日志；构建或提交失败只打印日志，不影响请求本身
+     */
     private void createApiAccessLog(HttpServletRequest request, LocalDateTime beginTime,
                                     Map<String, String> queryString, String requestBody, Exception ex) {
         ApiAccessLogCreateReqDTO accessLog = new ApiAccessLogCreateReqDTO();
@@ -106,6 +109,14 @@ public class ApiAccessLogFilter extends ApiRequestFilter {
         }
     }
 
+    /**
+     * 填充访问日志：用户、访问结果、请求信息、耗时和操作信息
+     *
+     * 请求参数默认记录、响应结果默认不记录，可由 {@link ApiAccessLog} 注解调整。脱敏时移除默认敏感字段和注解声明的 sanitizeKeys：
+     * 查询参数只处理第一层 key，请求体递归处理整个 JSON，响应结果只递归处理 {@link CommonResult} 的 data，code、msg 原样保留
+     *
+     * @return 是否需要记录；{@link ApiAccessLog#enable()} 为 false 时不记录
+     */
     private boolean buildApiAccessLog(ApiAccessLogCreateReqDTO accessLog, HttpServletRequest request, LocalDateTime beginTime,
                                       Map<String, String> queryString, String requestBody, Exception ex) {
         // 判断：是否要记录操作日志
@@ -183,6 +194,9 @@ public class ApiAccessLogFilter extends ApiRequestFilter {
 
     // ========== 解析 @ApiAccessLog、@Swagger 注解  ==========
 
+    /**
+     * 未在 {@link ApiAccessLog} 指定操作类型时，按 HTTP 方法推断：GET 查询、POST 新增、PUT 修改、DELETE 删除，其它为 OTHER
+     */
     private static OperateTypeEnum parseOperateLogType(HttpServletRequest request) {
         RequestMethod requestMethod = ArrayUtil.firstMatch(method ->
                 StrUtil.equalsAnyIgnoreCase(method.name(), request.getMethod()), RequestMethod.values());
@@ -263,6 +277,11 @@ public class ApiAccessLogFilter extends ApiRequestFilter {
         }
     }
 
+    /**
+     * 脱敏响应结果，只处理 data 字段
+     *
+     * @return 脱敏后的 JSON 字符串；结果为空或脱敏失败时返回 null，不回退原文
+     */
     private static String sanitizeJson(CommonResult<?> commonResult, String[] sanitizeKeys) {
         if (commonResult == null) {
             return null;
@@ -278,6 +297,9 @@ public class ApiAccessLogFilter extends ApiRequestFilter {
         }
     }
 
+    /**
+     * 递归遍历 JSON 节点，原地移除默认敏感字段和 sanitizeKeys 中的字段
+     */
     private static void sanitizeJson(JsonNode node, String[] sanitizeKeys) {
         // 情况零：空节点，例如响应没有 data 字段
         if (node == null) {

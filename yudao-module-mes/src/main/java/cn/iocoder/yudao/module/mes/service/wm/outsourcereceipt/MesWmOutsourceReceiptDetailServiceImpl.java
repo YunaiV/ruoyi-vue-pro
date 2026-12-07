@@ -96,6 +96,9 @@ public class MesWmOutsourceReceiptDetailServiceImpl implements MesWmOutsourceRec
         areaService.validateWarehouseAreaExists(reqVO.getWarehouseId(), reqVO.getLocationId(), reqVO.getAreaId());
     }
 
+    /**
+     * 校验委外收货明细存在
+     */
     private void validateOutsourceReceiptDetailExists(Long id) {
         if (detailMapper.selectById(id) == null) {
             throw exception(WM_OUTSOURCE_RECEIPT_DETAIL_NOT_EXISTS);

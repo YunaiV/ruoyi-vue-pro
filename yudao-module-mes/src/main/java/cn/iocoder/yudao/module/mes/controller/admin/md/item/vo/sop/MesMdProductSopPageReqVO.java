@@ -3,15 +3,11 @@ package cn.iocoder.yudao.module.mes.controller.admin.md.item.vo.sop;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 
 import javax.validation.constraints.NotNull;
 
 @Schema(description = "管理后台 - MES 产品SOP分页 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class MesMdProductSopPageReqVO extends PageParam {
 
     @Schema(description = "物料产品ID", requiredMode = Schema.RequiredMode.REQUIRED, example = "69")

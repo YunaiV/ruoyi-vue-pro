@@ -1,8 +1,11 @@
 package cn.iocoder.yudao.module.system.framework.sms.core.enums;
 
 import cn.hutool.core.util.ArrayUtil;
+import cn.iocoder.yudao.framework.common.core.ArrayValuable;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
+
+import java.util.Arrays;
 
 /**
  * 短信渠道枚举
@@ -12,7 +15,7 @@ import lombok.Getter;
  */
 @Getter
 @AllArgsConstructor
-public enum SmsChannelEnum {
+public enum SmsChannelEnum implements ArrayValuable<String> {
 
     DEBUG_DING_TALK("DEBUG_DING_TALK", "调试(钉钉)"),
     ALIYUN("ALIYUN", "阿里云"),
@@ -20,6 +23,8 @@ public enum SmsChannelEnum {
     HUAWEI("HUAWEI", "华为云"),
     QINIU("QINIU", "七牛云"),
     ;
+
+    public static final String[] ARRAYS = Arrays.stream(values()).map(SmsChannelEnum::getCode).toArray(String[]::new);
 
     /**
      * 编码
@@ -32,6 +37,11 @@ public enum SmsChannelEnum {
 
     public static SmsChannelEnum getByCode(String code) {
         return ArrayUtil.firstMatch(o -> o.getCode().equals(code), values());
+    }
+
+    @Override
+    public String[] array() {
+        return ARRAYS;
     }
 
 }

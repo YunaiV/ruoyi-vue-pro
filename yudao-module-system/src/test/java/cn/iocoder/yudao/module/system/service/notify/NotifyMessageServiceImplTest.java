@@ -15,6 +15,7 @@ import org.springframework.context.annotation.Import;
 import javax.annotation.Resource;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -122,6 +123,12 @@ public class NotifyMessageServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetMyNotifyMessagePage() {
+        // 准备参数
+        Long userId = 1L;
+        Integer userType = UserTypeEnum.ADMIN.getValue();
+        NotifyMessageMyPageReqVO reqVO = new NotifyMessageMyPageReqVO();
+        reqVO.setReadStatus(true);
+        reqVO.setCreateTime(buildBetweenTime(2022, 1, 1, 2022, 1, 10));
         // mock 数据
         NotifyMessageDO dbNotifyMessage = randomPojo(NotifyMessageDO.class, o -> { // 等会查询到
             o.setUserId(1L);
@@ -139,15 +146,9 @@ public class NotifyMessageServiceImplTest extends BaseDbUnitTest {
         notifyMessageMapper.insert(cloneIgnoreId(dbNotifyMessage, o -> o.setReadStatus(false)));
         // 测试 createTime 不匹配
         notifyMessageMapper.insert(cloneIgnoreId(dbNotifyMessage, o -> o.setCreateTime(buildTime(2022, 2, 1))));
-        // 准备参数
-        Long userId = 1L;
-        Integer userType = UserTypeEnum.ADMIN.getValue();
-        NotifyMessageMyPageReqVO reqVO = new NotifyMessageMyPageReqVO();
-        reqVO.setReadStatus(true);
-        reqVO.setCreateTime(buildBetweenTime(2022, 1, 1, 2022, 1, 10));
 
         // 调用
-        PageResult<NotifyMessageDO> pageResult = notifyMessageService.getMyMyNotifyMessagePage(reqVO, userId, userType);
+        PageResult<NotifyMessageDO> pageResult = notifyMessageService.getMyNotifyMessagePage(reqVO, userId, userType);
         // 断言
         assertEquals(1, pageResult.getTotal());
         assertEquals(1, pageResult.getList().size());
@@ -156,6 +157,10 @@ public class NotifyMessageServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetUnreadNotifyMessageList() {
+        // 准备参数
+        Long userId = 1L;
+        Integer userType = UserTypeEnum.ADMIN.getValue();
+        Integer size = 10;
         // mock 数据
         NotifyMessageDO dbNotifyMessage = randomPojo(NotifyMessageDO.class, o -> { // 等会查询到
             o.setUserId(1L);
@@ -170,10 +175,6 @@ public class NotifyMessageServiceImplTest extends BaseDbUnitTest {
         notifyMessageMapper.insert(cloneIgnoreId(dbNotifyMessage, o -> o.setUserType(UserTypeEnum.MEMBER.getValue())));
         // 测试 readStatus 不匹配
         notifyMessageMapper.insert(cloneIgnoreId(dbNotifyMessage, o -> o.setReadStatus(true)));
-        // 准备参数
-        Long userId = 1L;
-        Integer userType = UserTypeEnum.ADMIN.getValue();
-        Integer size = 10;
 
         // 调用
         List<NotifyMessageDO> list = notifyMessageService.getUnreadNotifyMessageList(userId, userType, size);
@@ -184,6 +185,9 @@ public class NotifyMessageServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetUnreadNotifyMessageCount() {
+        // 准备参数
+        Long userId = 1L;
+        Integer userType = UserTypeEnum.ADMIN.getValue();
         // mock 数据
         NotifyMessageDO dbNotifyMessage = randomPojo(NotifyMessageDO.class, o -> { // 等会查询到
             o.setUserId(1L);
@@ -198,16 +202,13 @@ public class NotifyMessageServiceImplTest extends BaseDbUnitTest {
         notifyMessageMapper.insert(cloneIgnoreId(dbNotifyMessage, o -> o.setUserType(UserTypeEnum.MEMBER.getValue())));
         // 测试 readStatus 不匹配
         notifyMessageMapper.insert(cloneIgnoreId(dbNotifyMessage, o -> o.setReadStatus(true)));
-        // 准备参数
-        Long userId = 1L;
-        Integer userType = UserTypeEnum.ADMIN.getValue();
 
         // 调用，并断言
         assertEquals(1, notifyMessageService.getUnreadNotifyMessageCount(userId, userType));
     }
 
     @Test
-    public void testUpdateNotifyMessageRead() {
+    public void testUpdateNotifyMessageListRead() {
         // mock 数据
         NotifyMessageDO dbNotifyMessage = randomPojo(NotifyMessageDO.class, o -> { // 等会查询到
             o.setUserId(1L);
@@ -230,7 +231,7 @@ public class NotifyMessageServiceImplTest extends BaseDbUnitTest {
         Integer userType = UserTypeEnum.ADMIN.getValue();
 
         // 调用
-        int updateCount = notifyMessageService.updateNotifyMessageRead(ids, userId, userType);
+        int updateCount = notifyMessageService.updateNotifyMessageListRead(ids, userId, userType);
         // 断言
         assertEquals(1, updateCount);
         NotifyMessageDO notifyMessage = notifyMessageMapper.selectById(dbNotifyMessage.getId());
@@ -239,7 +240,32 @@ public class NotifyMessageServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testUpdateNotifyMessageListRead_emptyIds() {
+        // mock 数据
+        NotifyMessageDO dbNotifyMessage = randomPojo(NotifyMessageDO.class, o -> {
+            o.setUserId(1L);
+            o.setUserType(UserTypeEnum.ADMIN.getValue());
+            o.setReadStatus(false);
+            o.setReadTime(null);
+            o.setTemplateParams(randomTemplateParams());
+        });
+        notifyMessageMapper.insert(dbNotifyMessage);
+
+        // 调用
+        int updateCount = notifyMessageService.updateNotifyMessageListRead(Collections.emptyList(),
+                1L, UserTypeEnum.ADMIN.getValue());
+        // 断言：空编号列表不更新任何站内信，也不会变成全部已读
+        assertEquals(0, updateCount);
+        NotifyMessageDO notifyMessage = notifyMessageMapper.selectById(dbNotifyMessage.getId());
+        assertFalse(notifyMessage.getReadStatus());
+        assertNull(notifyMessage.getReadTime());
+    }
+
+    @Test
     public void testUpdateAllNotifyMessageRead() {
+        // 准备参数
+        Long userId = 1L;
+        Integer userType = UserTypeEnum.ADMIN.getValue();
         // mock 数据
         NotifyMessageDO dbNotifyMessage = randomPojo(NotifyMessageDO.class, o -> { // 等会查询到
             o.setUserId(1L);
@@ -255,9 +281,6 @@ public class NotifyMessageServiceImplTest extends BaseDbUnitTest {
         notifyMessageMapper.insert(cloneIgnoreId(dbNotifyMessage, o -> o.setUserType(UserTypeEnum.MEMBER.getValue())));
         // 测试 readStatus 不匹配
         notifyMessageMapper.insert(cloneIgnoreId(dbNotifyMessage, o -> o.setReadStatus(true)));
-        // 准备参数
-        Long userId = 1L;
-        Integer userType = UserTypeEnum.ADMIN.getValue();
 
         // 调用
         int updateCount = notifyMessageService.updateAllNotifyMessageRead(userId, userType);

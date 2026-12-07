@@ -128,31 +128,31 @@ public class PmsKnowledgeFavoriteServiceImpl implements PmsKnowledgeFavoriteServ
     }
 
     @Override
-    public void deleteFavoritesByLibraryId(Long libraryId) {
-        favoriteMapper.deleteByLibraryId(libraryId);
+    public void deleteFavoriteListByLibraryId(Long libraryId) {
+        favoriteMapper.deleteListByLibraryId(libraryId);
     }
 
     @Override
-    public void deleteFavoritesByEntityIds(Collection<Long> folderIds, Collection<Long> documentIds) {
+    public void deleteFavoriteListByEntityIds(Collection<Long> folderIds, Collection<Long> documentIds) {
         if (CollUtil.isNotEmpty(folderIds)) {
-            favoriteMapper.deleteByTypeAndEntityIds(
+            favoriteMapper.deleteListByTypesAndEntityIds(
                     Collections.singleton(PmsKnowledgeObjectTypeEnum.FOLDER.getType()), folderIds);
         }
         if (CollUtil.isNotEmpty(documentIds)) {
-            favoriteMapper.deleteByTypeAndEntityIds(Arrays.asList(PmsKnowledgeObjectTypeEnum.DOCUMENT.getType(),
+            favoriteMapper.deleteListByTypesAndEntityIds(Arrays.asList(PmsKnowledgeObjectTypeEnum.DOCUMENT.getType(),
                     PmsKnowledgeObjectTypeEnum.FILE.getType()), documentIds);
         }
     }
 
     @Override
-    public void updateFavoriteLibraryIdByEntityIds(Collection<Long> folderIds, Collection<Long> documentIds,
-                                                   Long libraryId) {
+    public void updateFavoriteListLibraryIdByEntityIds(Collection<Long> folderIds, Collection<Long> documentIds,
+                                                       Long libraryId) {
         if (CollUtil.isNotEmpty(folderIds)) {
-            favoriteMapper.updateLibraryIdByTypeAndEntityIds(libraryId,
+            favoriteMapper.updateListLibraryIdByTypesAndEntityIds(libraryId,
                     Collections.singleton(PmsKnowledgeObjectTypeEnum.FOLDER.getType()), folderIds);
         }
         if (CollUtil.isNotEmpty(documentIds)) {
-            favoriteMapper.updateLibraryIdByTypeAndEntityIds(libraryId,
+            favoriteMapper.updateListLibraryIdByTypesAndEntityIds(libraryId,
                     Arrays.asList(PmsKnowledgeObjectTypeEnum.DOCUMENT.getType(), PmsKnowledgeObjectTypeEnum.FILE.getType()), documentIds);
         }
     }

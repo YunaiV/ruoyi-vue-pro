@@ -5,7 +5,7 @@ import cn.iocoder.yudao.module.member.dal.dataobject.config.MemberConfigDO;
 import org.apache.ibatis.annotations.Mapper;
 
 /**
- * 积分设置 Mapper
+ * 会员配置 Mapper
  *
  * @author QingX
  */

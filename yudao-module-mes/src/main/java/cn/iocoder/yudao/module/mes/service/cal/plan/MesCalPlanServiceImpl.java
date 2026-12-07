@@ -39,13 +39,13 @@ public class MesCalPlanServiceImpl implements MesCalPlanService {
     private MesCalPlanMapper planMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesCalPlanShiftService planShiftService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesCalPlanTeamService planTeamService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesCalTeamShiftService teamShiftService;
 
     @Override
@@ -91,7 +91,7 @@ public class MesCalPlanServiceImpl implements MesCalPlanService {
         }
         // 2.2 更新
         MesCalPlanDO updateObj = BeanUtils.toBean(updateReqVO, MesCalPlanDO.class);
-        planMapper.updateWithShiftFieldCleanup(updateObj, clearShiftMethod, clearShiftCount);
+        planMapper.updateForSave(updateObj, clearShiftMethod, clearShiftCount);
     }
 
     @Override
@@ -120,7 +120,7 @@ public class MesCalPlanServiceImpl implements MesCalPlanService {
 
         // 2.1 级联删除班次 + 班组关联
         planShiftService.deletePlanShiftByPlanId(id);
-        planTeamService.deleteByPlanId(id);
+        planTeamService.deletePlanTeamByPlanId(id);
         // 2.2 删除计划
         planMapper.deleteById(id);
     }
@@ -157,6 +157,9 @@ public class MesCalPlanServiceImpl implements MesCalPlanService {
         return plan;
     }
 
+    /**
+     * 校验排班计划存在
+     */
     private MesCalPlanDO validatePlanExists(Long id) {
         MesCalPlanDO plan = planMapper.selectById(id);
         if (plan == null) {
@@ -165,12 +168,15 @@ public class MesCalPlanServiceImpl implements MesCalPlanService {
         return plan;
     }
 
+    /**
+     * 校验排班计划编码唯一
+     */
     private void validatePlanCodeUnique(Long id, String code) {
         MesCalPlanDO plan = planMapper.selectByCode(code);
         if (plan == null) {
             return;
         }
-        if (id == null || !id.equals(plan.getId())) {
+        if (ObjUtil.notEqual(plan.getId(), id)) {
             throw exception(CAL_PLAN_CODE_DUPLICATE);
         }
     }

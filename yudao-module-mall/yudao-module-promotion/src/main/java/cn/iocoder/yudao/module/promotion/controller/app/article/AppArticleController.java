@@ -45,7 +45,7 @@ public class AppArticleController {
             @RequestParam(value = "recommendHot", required = false) Boolean recommendHot,
             @RequestParam(value = "recommendBanner", required = false) Boolean recommendBanner) {
         return success(ArticleConvert.INSTANCE.convertList03(
-                articleService.getArticleCategoryListByRecommend(recommendHot, recommendBanner)));
+                articleService.getArticleListByRecommend(recommendHot, recommendBanner)));
     }
 
     @GetMapping("/page")
@@ -74,7 +74,7 @@ public class AppArticleController {
     @Parameter(name = "id", description = "文章编号", example = "1024")
     @PermitAll
     public CommonResult<Boolean> addBrowseCount(@RequestParam("id") Long id) {
-        articleService.addArticleBrowseCount(id);
+        articleService.updateArticleBrowseCountIncr(id);
         return success(true);
     }
 

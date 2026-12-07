@@ -58,7 +58,7 @@ public class ImGroupMemberServiceImpl implements ImGroupMemberService {
     }
 
     @Override
-    public List<ImGroupMemberDO> getGroupMembers(Long groupId, Collection<Long> userIds) {
+    public List<ImGroupMemberDO> getGroupMemberList(Long groupId, Collection<Long> userIds) {
         if (CollUtil.isEmpty(userIds)) {
             return Collections.emptyList();
         }
@@ -85,8 +85,8 @@ public class ImGroupMemberServiceImpl implements ImGroupMemberService {
      * 只缓存 userId 列表而非整个 {@link ImGroupMemberDO}，理由：
      * <ul>
      *   <li>体积小：500 人群约 4KB，失效/序列化成本低；</li>
-     *   <li>失效面窄：仅 {@link #addGroupMember}/{@link #addGroupMembers}/
-     *       {@link #removeGroupMember}/{@link #removeGroupMembers}/{@link #removeGroupMembersByGroupId}
+     *   <li>失效面窄：仅 {@link #addGroupMember}/{@link #addGroupMemberList}/
+     *       {@link #updateGroupMemberQuit}/{@link #updateGroupMemberListQuitByGroupIdAndUserIds}/{@link #updateGroupMemberListQuitByGroupId}
      *       这类影响成员集合的写操作需要失效；
      *       {@link #updateGroupMember}（昵称/备注/免打扰）不修改集合成员，不需要失效。</li>
      * </ul>
@@ -134,7 +134,7 @@ public class ImGroupMemberServiceImpl implements ImGroupMemberService {
         ImGroupMemberDO exists = groupMemberMapper.selectByGroupIdAndUserId(groupId, userId);
         if (exists != null) {
             if (CommonStatusEnum.isDisable(exists.getStatus())) {
-                groupMemberMapper.updateRejoinFields(exists.getId(), CommonStatusEnum.ENABLE.getStatus(), now,
+                groupMemberMapper.updateForRejoinById(exists.getId(), CommonStatusEnum.ENABLE.getStatus(), now,
                         role, addSource, inviterUserId);
                 exists.setStatus(CommonStatusEnum.ENABLE.getStatus()).setJoinTime(now).setRole(role)
                         .setAddSource(addSource).setInviterUserId(inviterUserId)
@@ -158,13 +158,13 @@ public class ImGroupMemberServiceImpl implements ImGroupMemberService {
     }
 
     @Override
-    public void addGroupMembers(Long groupId, Collection<Long> userIds) {
-        addGroupMembers(groupId, userIds, null, null);
+    public void addGroupMemberList(Long groupId, Collection<Long> userIds) {
+        addGroupMemberList(groupId, userIds, null, null);
     }
 
     @Override
     @CacheEvict(cacheNames = GROUP_MEMBER_IDS, key = "#groupId")
-    public void addGroupMembers(Long groupId, Collection<Long> userIds, Integer addSource, Long inviterUserId) {
+    public void addGroupMemberList(Long groupId, Collection<Long> userIds, Integer addSource, Long inviterUserId) {
         LocalDateTime now = LocalDateTime.now();
         Integer role = ImGroupMemberRoleEnum.NORMAL.getRole();
         // 1.1 查询已有记录（含已退群的 DISABLE 记录）
@@ -179,7 +179,7 @@ public class ImGroupMemberServiceImpl implements ImGroupMemberService {
                 inserts.add(new ImGroupMemberDO().setGroupId(groupId).setUserId(userId)
                         .setStatus(CommonStatusEnum.ENABLE.getStatus()).setRole(role).setJoinTime(now)
                         .setAddSource(addSource).setInviterUserId(inviterUserId));
-            } else if (CommonStatusEnum.DISABLE.getStatus().equals(exist.getStatus())) {
+            } else if (CommonStatusEnum.isDisable(exist.getStatus())) {
                 updates.add(new ImGroupMemberDO().setId(exist.getId())
                         .setStatus(CommonStatusEnum.ENABLE.getStatus()).setRole(role).setJoinTime(now)
                         .setAddSource(addSource).setInviterUserId(inviterUserId));
@@ -189,7 +189,7 @@ public class ImGroupMemberServiceImpl implements ImGroupMemberService {
         // 2.1 先做 update，update 没有并发冲突风险
         if (CollUtil.isNotEmpty(updates)) {
             for (ImGroupMemberDO update : updates) {
-                groupMemberMapper.updateRejoinFields(update.getId(), update.getStatus(), update.getJoinTime(),
+                groupMemberMapper.updateForRejoinById(update.getId(), update.getStatus(), update.getJoinTime(),
                         update.getRole(), update.getAddSource(), update.getInviterUserId());
             }
         }
@@ -199,7 +199,7 @@ public class ImGroupMemberServiceImpl implements ImGroupMemberService {
             try {
                 groupMemberMapper.insertBatch(inserts);
             } catch (DuplicateKeyException e) {
-                log.warn("[addGroupMembers][groupId({}) userIds({}) 批量插入冲突，降级为逐个处理]", groupId, userIds);
+                log.warn("[addGroupMemberList][groupId({}) userIds({}) 批量插入冲突，降级为逐个处理]", groupId, userIds);
                 for (ImGroupMemberDO insert : inserts) {
                     addGroupMember(groupId, insert.getUserId(), role, addSource, inviterUserId);
                 }
@@ -210,21 +210,21 @@ public class ImGroupMemberServiceImpl implements ImGroupMemberService {
     @Override
     public ImGroupMemberDO validateMemberInGroup(Long groupId, Long userId) {
         ImGroupMemberDO member = groupMemberMapper.selectByGroupIdAndUserId(groupId, userId);
-        if (member == null || CommonStatusEnum.DISABLE.getStatus().equals(member.getStatus())) {
+        if (member == null || CommonStatusEnum.isDisable(member.getStatus())) {
             throw exception(GROUP_MEMBER_NOT_IN_GROUP);
         }
         return member;
     }
 
     @Override
-    public void validateMembersInGroup(Long groupId, Collection<Long> userIds) {
+    public void validateMemberListInGroup(Long groupId, Collection<Long> userIds) {
         if (CollUtil.isEmpty(userIds)) {
             return;
         }
         // 一次性拉取目标 userId 的成员记录，仅保留活跃状态
         List<ImGroupMemberDO> members = groupMemberMapper.selectListByGroupIdAndUserIds(groupId, userIds);
         Set<Long> activeUserIds = convertSet(members, ImGroupMemberDO::getUserId,
-                member -> CommonStatusEnum.ENABLE.getStatus().equals(member.getStatus()));
+                member -> CommonStatusEnum.isEnable(member.getStatus()));
         // 任一 userId 不在活跃集合即抛
         for (Long userId : userIds) {
             if (!activeUserIds.contains(userId)) {
@@ -234,7 +234,7 @@ public class ImGroupMemberServiceImpl implements ImGroupMemberService {
     }
 
     @Override
-    public int updateGroupMemberRole(Long groupId, Collection<Long> userIds, Integer role) {
+    public int updateGroupMemberListRoleByGroupIdAndUserIds(Long groupId, Collection<Long> userIds, Integer role) {
         if (CollUtil.isEmpty(userIds)) {
             return 0;
         }
@@ -277,7 +277,7 @@ public class ImGroupMemberServiceImpl implements ImGroupMemberService {
 
     @Override
     @CacheEvict(cacheNames = GROUP_MEMBER_IDS, key = "#groupId")
-    public void removeGroupMember(Long groupId, Long userId) {
+    public void updateGroupMemberQuit(Long groupId, Long userId) {
         // 1. 校验是群的有效成员
         ImGroupMemberDO member = validateMemberInGroup(groupId, userId);
         // 2. 更新为退群状态
@@ -288,8 +288,8 @@ public class ImGroupMemberServiceImpl implements ImGroupMemberService {
 
     @Override
     @CacheEvict(cacheNames = GROUP_MEMBER_IDS, key = "#groupId")
-    public void removeGroupMembers(Long groupId, Collection<Long> userIds) {
-        groupMemberMapper.updateByGroupIdAndUserIdsAndStatus(groupId, userIds,
+    public void updateGroupMemberListQuitByGroupIdAndUserIds(Long groupId, Collection<Long> userIds) {
+        groupMemberMapper.updateListByGroupIdAndUserIdsAndStatus(groupId, userIds,
                 CommonStatusEnum.ENABLE.getStatus(),
                 new ImGroupMemberDO().setStatus(CommonStatusEnum.DISABLE.getStatus())
                         .setQuitTime(LocalDateTime.now()));
@@ -297,8 +297,8 @@ public class ImGroupMemberServiceImpl implements ImGroupMemberService {
 
     @Override
     @CacheEvict(cacheNames = GROUP_MEMBER_IDS, key = "#groupId")
-    public void removeGroupMembersByGroupId(Long groupId) {
-        groupMemberMapper.updateByGroupIdAndStatus(groupId, CommonStatusEnum.ENABLE.getStatus(),
+    public void updateGroupMemberListQuitByGroupId(Long groupId) {
+        groupMemberMapper.updateListByGroupIdAndStatus(groupId, CommonStatusEnum.ENABLE.getStatus(),
                 new ImGroupMemberDO().setStatus(CommonStatusEnum.DISABLE.getStatus())
                         .setQuitTime(LocalDateTime.now()));
     }
@@ -316,7 +316,7 @@ public class ImGroupMemberServiceImpl implements ImGroupMemberService {
             groupMemberMapper.updateById(new ImGroupMemberDO().setId(member.getId()).setMuteEndTime(muteEndTime));
         } else {
             // 取消禁言
-            groupMemberMapper.updateMuteEndTimeNull(member.getId());
+            groupMemberMapper.updateMuteEndTimeToNullById(member.getId());
         }
     }
 

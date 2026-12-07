@@ -23,14 +23,31 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.module.wms.enums.ErrorCodeConstants.CHECK_ORDER_DETAIL_REQUIRED;
+import static cn.iocoder.yudao.module.wms.enums.ErrorCodeConstants.CHECK_ORDER_INVENTORY_CHANGED;
+import static cn.iocoder.yudao.module.wms.enums.ErrorCodeConstants.CHECK_ORDER_NOT_EXISTS;
+import static cn.iocoder.yudao.module.wms.enums.ErrorCodeConstants.CHECK_ORDER_NO_DUPLICATE;
+import static cn.iocoder.yudao.module.wms.enums.ErrorCodeConstants.CHECK_ORDER_STATUS_NOT_DELETABLE;
+import static cn.iocoder.yudao.module.wms.enums.ErrorCodeConstants.CHECK_ORDER_STATUS_NOT_PREPARE;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.wms.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
+/**
+ * {@link WmsCheckOrderServiceImpl} 的单元测试类
+ *
+ * @author 芋道源码
+ */
 @Import({WmsCheckOrderServiceImpl.class, WmsCheckOrderDetailServiceImpl.class})
 public class WmsCheckOrderServiceImplTest extends BaseDbUnitTest {
 
@@ -51,14 +68,13 @@ public class WmsCheckOrderServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreateCheckOrder_calculateTotals() {
-        // mock 数据
+        // 准备参数
         WmsCheckOrderSaveReqVO reqVO = createCheckOrderReqVO(100L,
                 createCheckOrderDetailReqVO(null, 200L, "10.00", "7.00", "5.00"),
                 createCheckOrderDetailReqVO(null, 201L, "20.00", "25.00", "2.00"));
 
         // 调用
         Long orderId = checkOrderService.createCheckOrder(reqVO);
-
         // 断言：盘库单汇总由后端计算
         WmsCheckOrderDO order = checkOrderMapper.selectById(orderId);
         assertNotNull(order);
@@ -66,9 +82,10 @@ public class WmsCheckOrderServiceImplTest extends BaseDbUnitTest {
         assertEquals(0, new BigDecimal("90.00").compareTo(order.getTotalPrice()));
         assertEquals(0, new BigDecimal("85.00").compareTo(order.getActualPrice()));
         // 断言：盘库明细保存单价
-        List<WmsCheckOrderDetailDO> details = checkOrderDetailMapper.selectListByOrderId(orderId);
-        assertEquals(2, details.size());
-        assertEquals(0, new BigDecimal("5.00").compareTo(details.get(0).getPrice()));
+        Map<Long, WmsCheckOrderDetailDO> detailMap = convertMap(
+                checkOrderDetailMapper.selectListByOrderId(orderId), WmsCheckOrderDetailDO::getSkuId);
+        assertEquals(2, detailMap.size());
+        assertEquals(0, new BigDecimal("5.00").compareTo(detailMap.get(200L).getPrice()));
     }
 
     @Test
@@ -78,6 +95,7 @@ public class WmsCheckOrderServiceImplTest extends BaseDbUnitTest {
         checkOrderMapper.insert(order);
         WmsCheckOrderDetailDO oldDetail = createCheckOrderDetail(order.getId(), 200L, 100L, "10.00", "7.00");
         checkOrderDetailMapper.insert(oldDetail);
+        // 准备参数
         WmsCheckOrderSaveReqVO reqVO = createCheckOrderReqVO(100L,
                 createCheckOrderDetailReqVO(oldDetail.getId(), 200L, "8.00", "10.00", "6.00"),
                 createCheckOrderDetailReqVO(null, 201L, "2.00", "1.00", "4.00"));
@@ -86,7 +104,6 @@ public class WmsCheckOrderServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         checkOrderService.updateCheckOrder(reqVO);
-
         // 断言：盘库单汇总由后端重新计算
         WmsCheckOrderDO dbOrder = checkOrderMapper.selectById(order.getId());
         assertNotNull(dbOrder);
@@ -109,7 +126,6 @@ public class WmsCheckOrderServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         checkOrderService.completeCheckOrder(order.getId());
-
         // 断言：盘库单
         WmsCheckOrderDO dbOrder = checkOrderMapper.selectById(order.getId());
         assertNotNull(dbOrder);
@@ -140,7 +156,6 @@ public class WmsCheckOrderServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         checkOrderService.completeCheckOrder(order.getId());
-
         // 断言
         WmsCheckOrderDO dbOrder = checkOrderMapper.selectById(order.getId());
         assertNotNull(dbOrder);
@@ -157,9 +172,9 @@ public class WmsCheckOrderServiceImplTest extends BaseDbUnitTest {
         checkOrderMapper.insert(order);
         checkOrderDetailMapper.insert(createNewInventoryCheckOrderDetail(order.getId(), skuId, warehouseId,
                 "0.00", "5.00"));
+
         // 调用
         checkOrderService.completeCheckOrder(order.getId());
-
         // 断言
         ArgumentCaptor<WmsInventoryCheckReqDTO> captor = ArgumentCaptor.forClass(WmsInventoryCheckReqDTO.class);
         verify(inventoryService).checkInventory(captor.capture());
@@ -181,11 +196,13 @@ public class WmsCheckOrderServiceImplTest extends BaseDbUnitTest {
         checkOrderMapper.insert(order);
         checkOrderDetailMapper.insert(createNewInventoryCheckOrderDetail(order.getId(), skuId, warehouseId,
                 "0.00", "5.00"));
+        // mock 方法
         doThrow(exception(CHECK_ORDER_INVENTORY_CHANGED)).when(inventoryService).checkInventory(any());
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> checkOrderService.completeCheckOrder(order.getId()),
                 CHECK_ORDER_INVENTORY_CHANGED);
+        // 断言：盘库单仍是草稿状态
         assertEquals(WmsOrderStatusEnum.PREPARE.getStatus(),
                 checkOrderMapper.selectById(order.getId()).getStatus());
     }
@@ -196,9 +213,10 @@ public class WmsCheckOrderServiceImplTest extends BaseDbUnitTest {
         WmsCheckOrderDO order = createCheckOrder(100L);
         checkOrderMapper.insert(order);
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> checkOrderService.completeCheckOrder(order.getId()),
                 CHECK_ORDER_DETAIL_REQUIRED);
+        // 断言：没有变更库存
         verify(inventoryService, never()).checkInventory(any());
     }
 
@@ -213,9 +231,10 @@ public class WmsCheckOrderServiceImplTest extends BaseDbUnitTest {
         // 调用
         checkOrderService.completeCheckOrder(order.getId());
 
-        // 调用，并断言：二次完成不能再次写库存
+        // 调用，并断言异常：二次完成不能再次写库存
         assertServiceException(() -> checkOrderService.completeCheckOrder(order.getId()),
                 CHECK_ORDER_STATUS_NOT_PREPARE);
+        // 断言：只在第一次完成时变更库存
         verify(inventoryService).checkInventory(any());
     }
 
@@ -227,7 +246,6 @@ public class WmsCheckOrderServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         checkOrderService.cancelCheckOrder(order.getId());
-
         // 断言
         WmsCheckOrderDO dbOrder = checkOrderMapper.selectById(order.getId());
         assertNotNull(dbOrder);
@@ -245,7 +263,6 @@ public class WmsCheckOrderServiceImplTest extends BaseDbUnitTest {
         int updateCount = checkOrderMapper.updateByIdAndStatus(order.getId(),
                 WmsOrderStatusEnum.FINISHED.getStatus(),
                 new WmsCheckOrderDO().setStatus(WmsOrderStatusEnum.CANCELED.getStatus()));
-
         // 断言
         assertEquals(0, updateCount);
         assertEquals(WmsOrderStatusEnum.PREPARE.getStatus(),
@@ -262,7 +279,6 @@ public class WmsCheckOrderServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         checkOrderService.deleteCheckOrder(order.getId());
-
         // 断言
         assertNull(checkOrderMapper.selectById(order.getId()));
         assertEquals(0, checkOrderDetailMapper.selectListByOrderId(order.getId()).size());
@@ -274,9 +290,88 @@ public class WmsCheckOrderServiceImplTest extends BaseDbUnitTest {
         WmsCheckOrderDO order = createCheckOrder(100L).setStatus(WmsOrderStatusEnum.FINISHED.getStatus());
         checkOrderMapper.insert(order);
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> checkOrderService.deleteCheckOrder(order.getId()),
                 CHECK_ORDER_STATUS_NOT_DELETABLE);
+        // 断言：已完成的盘库单没有被删除
+        assertNotNull(checkOrderMapper.selectById(order.getId()));
+    }
+
+    @Test
+    public void testCreateCheckOrder_detailWithoutPrice() {
+        // 准备参数：第一条明细没有单价，第二条明细有单价
+        WmsCheckOrderDetailSaveReqVO detailWithoutPrice = createCheckOrderDetailReqVO(null, 200L, "10.00", "7.00", "5.00");
+        detailWithoutPrice.setPrice(null);
+        WmsCheckOrderSaveReqVO reqVO = createCheckOrderReqVO(100L, detailWithoutPrice,
+                createCheckOrderDetailReqVO(null, 201L, "20.00", "25.00", "2.00"));
+
+        // 调用
+        Long orderId = checkOrderService.createCheckOrder(reqVO);
+        // 断言：新建的盘库单是草稿；没有单价的明细只计入盈亏数量，不计入总金额、实际金额
+        WmsCheckOrderDO order = checkOrderMapper.selectById(orderId);
+        assertNotNull(order);
+        assertEquals(WmsOrderStatusEnum.PREPARE.getStatus(), order.getStatus());
+        assertEquals(0, new BigDecimal("2.00").compareTo(order.getTotalQuantity()));
+        assertEquals(0, new BigDecimal("40.00").compareTo(order.getTotalPrice()));
+        assertEquals(0, new BigDecimal("50.00").compareTo(order.getActualPrice()));
+        // 断言：明细的仓库取盘库单上的仓库
+        List<WmsCheckOrderDetailDO> details = checkOrderDetailMapper.selectListByOrderId(orderId);
+        assertEquals(2, details.size());
+        details.forEach(detail -> assertEquals(100L, detail.getWarehouseId()));
+    }
+
+    @Test
+    public void testCreateCheckOrder_noDuplicate() {
+        // mock 数据
+        WmsCheckOrderDO order = createCheckOrder(100L);
+        checkOrderMapper.insert(order);
+        // 准备参数：单号和已有的盘库单相同
+        WmsCheckOrderSaveReqVO reqVO = createCheckOrderReqVO(100L,
+                createCheckOrderDetailReqVO(null, 200L, "10.00", "7.00", "5.00"));
+        reqVO.setNo(order.getNo());
+
+        // 调用，并断言异常
+        assertServiceException(() -> checkOrderService.createCheckOrder(reqVO), CHECK_ORDER_NO_DUPLICATE);
+        // 断言：没有新增盘库单
+        assertEquals(1L, checkOrderMapper.selectCount());
+    }
+
+    @Test
+    public void testUpdateCheckOrder_statusNotPrepare() {
+        // mock 数据（已完成的盘库单）
+        WmsCheckOrderDO order = createCheckOrder(100L).setStatus(WmsOrderStatusEnum.FINISHED.getStatus());
+        checkOrderMapper.insert(order);
+        // 准备参数
+        WmsCheckOrderSaveReqVO reqVO = createCheckOrderReqVO(100L,
+                createCheckOrderDetailReqVO(null, 200L, "8.00", "10.00", "6.00"));
+        reqVO.setId(order.getId());
+        reqVO.setNo(order.getNo());
+
+        // 调用，并断言异常
+        assertServiceException(() -> checkOrderService.updateCheckOrder(reqVO), CHECK_ORDER_STATUS_NOT_PREPARE);
+        // 断言：盘库单没有被修改，也没有写入明细
+        assertEquals(0, new BigDecimal("-3.00").compareTo(
+                checkOrderMapper.selectById(order.getId()).getTotalQuantity()));
+        assertEquals(0, checkOrderDetailMapper.selectListByOrderId(order.getId()).size());
+    }
+
+    @Test
+    public void testCancelCheckOrder_statusNotPrepare() {
+        // mock 数据（已完成的盘库单）
+        WmsCheckOrderDO order = createCheckOrder(100L).setStatus(WmsOrderStatusEnum.FINISHED.getStatus());
+        checkOrderMapper.insert(order);
+
+        // 调用，并断言异常
+        assertServiceException(() -> checkOrderService.cancelCheckOrder(order.getId()), CHECK_ORDER_STATUS_NOT_PREPARE);
+        // 断言：盘库单仍是已完成状态
+        assertEquals(WmsOrderStatusEnum.FINISHED.getStatus(),
+                checkOrderMapper.selectById(order.getId()).getStatus());
+    }
+
+    @Test
+    public void testDeleteCheckOrder_notExists() {
+        // 调用，并断言异常
+        assertServiceException(() -> checkOrderService.deleteCheckOrder(999L), CHECK_ORDER_NOT_EXISTS);
     }
 
     private static WmsCheckOrderDO createCheckOrder(Long warehouseId) {

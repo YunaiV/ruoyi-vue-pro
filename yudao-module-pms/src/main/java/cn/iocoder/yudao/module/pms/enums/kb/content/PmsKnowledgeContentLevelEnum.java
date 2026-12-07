@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.pms.enums.kb.content;
 
 import cn.hutool.core.util.ArrayUtil;
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.core.ArrayValuable;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -53,7 +53,7 @@ public enum PmsKnowledgeContentLevelEnum implements ArrayValuable<Integer> {
     }
 
     public static boolean canDownload(Integer level) {
-        return level != null && ObjectUtil.notEqual(PREVIEW.level, level);
+        return level != null && ObjUtil.notEqual(PREVIEW.level, level);
     }
 
 }

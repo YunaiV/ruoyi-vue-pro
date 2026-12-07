@@ -171,36 +171,36 @@ public class TenantPackageServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testValidTenantPackage_success() {
+    public void testValidateTenantPackage_success() {
         // mock 数据
         TenantPackageDO dbTenantPackage = randomPojo(TenantPackageDO.class,
                 o -> o.setStatus(CommonStatusEnum.ENABLE.getStatus()));
         tenantPackageMapper.insert(dbTenantPackage);// @Sql: 先插入出一条存在的数据
 
         // 调用
-        TenantPackageDO result = tenantPackageService.validTenantPackage(dbTenantPackage.getId());
+        TenantPackageDO result = tenantPackageService.validateTenantPackage(dbTenantPackage.getId());
         // 断言
         assertPojoEquals(dbTenantPackage, result);
     }
 
     @Test
-    public void testValidTenantPackage_notExists() {
+    public void testValidateTenantPackage_notExists() {
         // 准备参数
         Long id = randomLongId();
 
         // 调用, 并断言异常
-        assertServiceException(() -> tenantPackageService.validTenantPackage(id), TENANT_PACKAGE_NOT_EXISTS);
+        assertServiceException(() -> tenantPackageService.validateTenantPackage(id), TENANT_PACKAGE_NOT_EXISTS);
     }
 
     @Test
-    public void testValidTenantPackage_disable() {
+    public void testValidateTenantPackage_disable() {
         // mock 数据
         TenantPackageDO dbTenantPackage = randomPojo(TenantPackageDO.class,
                 o -> o.setStatus(CommonStatusEnum.DISABLE.getStatus()));
         tenantPackageMapper.insert(dbTenantPackage);// @Sql: 先插入出一条存在的数据
 
         // 调用, 并断言异常
-        assertServiceException(() -> tenantPackageService.validTenantPackage(dbTenantPackage.getId()),
+        assertServiceException(() -> tenantPackageService.validateTenantPackage(dbTenantPackage.getId()),
                 TENANT_PACKAGE_DISABLE, dbTenantPackage.getName());
     }
 

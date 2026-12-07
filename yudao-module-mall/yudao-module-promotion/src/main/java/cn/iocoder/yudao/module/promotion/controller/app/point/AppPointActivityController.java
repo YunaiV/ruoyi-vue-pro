@@ -1,7 +1,6 @@
 package cn.iocoder.yudao.module.promotion.controller.app.point;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
@@ -70,7 +69,7 @@ public class AppPointActivityController {
         // 1. 获取活动
         PointActivityDO activity = pointActivityService.getPointActivity(id);
         if (activity == null
-                || ObjUtil.equal(activity.getStatus(), CommonStatusEnum.DISABLE.getStatus())) {
+                || CommonStatusEnum.isDisable(activity.getStatus())) {
             return success(null);
         }
 
@@ -90,7 +89,7 @@ public class AppPointActivityController {
     @PermitAll
     public CommonResult<List<AppPointActivityRespVO>> getCombinationActivityListByIds(@RequestParam("ids") List<Long> ids) {
         // 1. 获得开启的活动列表
-        List<PointActivityDO> activityList = pointActivityService.getPointActivityListByIds(ids);
+        List<PointActivityDO> activityList = pointActivityService.getPointActivityList(ids);
         activityList.removeIf(activity -> CommonStatusEnum.isDisable(activity.getStatus()));
         if (CollUtil.isEmpty(activityList)) {
             return success(Collections.emptyList());

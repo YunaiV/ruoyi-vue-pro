@@ -90,7 +90,7 @@ public interface IotThingModelService {
      * @param pageReqVO 分页查询
      * @return 产品物模型分页
      */
-    PageResult<IotThingModelDO> getProductThingModelPage(IotThingModelPageReqVO pageReqVO);
+    PageResult<IotThingModelDO> getThingModelPage(IotThingModelPageReqVO pageReqVO);
 
     /**
      * 获得产品物模型列表
@@ -106,7 +106,7 @@ public interface IotThingModelService {
      * @param productId 产品编号
      * @param identifiers 标识符集合
      */
-    void validateThingModelListExists(Long productId, Set<String> identifiers);
+    void validateThingModelList(Long productId, Set<String> identifiers);
 
     /**
      * 按物模型属性的数据类型转换设备上报值

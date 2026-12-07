@@ -36,10 +36,10 @@ import static cn.iocoder.yudao.module.promotion.enums.ErrorCodeConstants.*;
 public class BargainRecordServiceImpl implements BargainRecordService {
 
     @Resource
-    private BargainActivityService bargainActivityService;
+    private BargainRecordMapper bargainRecordMapper;
 
     @Resource
-    private BargainRecordMapper bargainRecordMapper;
+    private BargainActivityService bargainActivityService;
 
     @Override
     public Long createBargainRecord(Long userId, AppBargainRecordCreateReqVO reqVO) {
@@ -83,7 +83,7 @@ public class BargainRecordServiceImpl implements BargainRecordService {
         if (record == null) {
             throw exception(BARGAIN_RECORD_NOT_EXISTS);
         }
-        // 1.2 砍价记录未在进行中
+        // 1.2 砍价记录未砍价成功
         if (ObjUtil.notEqual(record.getStatus(), BargainRecordStatusEnum.SUCCESS.getStatus())) {
             throw exception(BARGAIN_JOIN_RECORD_NOT_SUCCESS);
         }
@@ -121,7 +121,7 @@ public class BargainRecordServiceImpl implements BargainRecordService {
 
     @Override
     public Map<Long, Integer> getBargainRecordUserCountMap(Collection<Long> activityIds, @Nullable Integer status) {
-        return bargainRecordMapper.selectUserCountByActivityIdsAndStatus(activityIds, status);
+        return bargainRecordMapper.selectUserCountMapByActivityIdsAndStatus(activityIds, status);
     }
 
     @Override
@@ -141,7 +141,7 @@ public class BargainRecordServiceImpl implements BargainRecordService {
 
     @Override
     public PageResult<BargainRecordDO> getBargainRecordPage(Long userId, PageParam pageParam) {
-        return bargainRecordMapper.selectBargainRecordPage(userId, pageParam);
+        return bargainRecordMapper.selectPageByUserId(userId, pageParam);
     }
 
     @Override

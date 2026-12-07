@@ -111,7 +111,9 @@ public class FmsHomeServiceImpl implements FmsHomeService {
         FmsFinanceIndicatorDO metric = CollUtil.findOne(
                 getEnabledIndicators(accountSetId, userId),
                 item -> StrUtil.equals(item.getCode(), metricKey));
-        if (metric == null) throw exception(HOME_METRIC_INVALID);
+        if (metric == null) {
+            throw exception(HOME_METRIC_INVALID);
+        }
         // 1.3 校验账套初始化状态
         if (!Boolean.TRUE.equals(accountSet.getInitialized()) || accountSet.getStartTime() == null) {
             throw exception(ACCOUNT_SET_NOT_INITIALIZED);
@@ -186,9 +188,11 @@ public class FmsHomeServiceImpl implements FmsHomeService {
                                 ? calculateIndicator(indicator, incomeLineMap, balanceLineMap)
                                 : calculateIndicator(indicator, accountSetId, month, userId)));
         return new FmsHomeRespVO.Trend().setMonth(month.toString()).setMetrics(metrics)
-                .setIncome(findAmount(metrics, "income")).setOperatingCost(findAmount(metrics, "operatingCost"))
-                .setProfit(findAmount(metrics, "profit")).setExpense(findAmount(metrics, "expense"))
-                .setOther(findAmount(metrics, "other"));
+                .setIncome(findAmount(metrics, FmsHomeMetricEnum.INCOME.getKey()))
+                .setOperatingCost(findAmount(metrics, FmsHomeMetricEnum.OPERATING_COST.getKey()))
+                .setProfit(findAmount(metrics, FmsHomeMetricEnum.PROFIT.getKey()))
+                .setExpense(findAmount(metrics, FmsHomeMetricEnum.EXPENSE.getKey()))
+                .setOther(findAmount(metrics, FmsHomeMetricEnum.OTHER.getKey()));
     }
 
     /**
@@ -261,6 +265,9 @@ public class FmsHomeServiceImpl implements FmsHomeService {
         return result;
     }
 
+    /**
+     * 按已查询好的报表行次数据计算行次公式指标，科目公式指标返回 0（由另一个重载按科目余额计算）
+     */
     private BigDecimal calculateIndicator(FmsFinanceIndicatorDO indicator,
                                           Map<Integer, FmsReportItemRespVO> incomeLineMap,
                                           Map<Integer, FmsReportItemRespVO> balanceLineMap) {
@@ -272,6 +279,9 @@ public class FmsHomeServiceImpl implements FmsHomeService {
                 : BigDecimal.ZERO;
     }
 
+    /**
+     * 按指标标识取指标金额，找不到时返回 0
+     */
     private BigDecimal findAmount(List<FmsHomeRespVO.Metric> metrics, String key) {
         FmsHomeRespVO.Metric metric = CollUtil.findOne(metrics, item -> StrUtil.equals(item.getKey(), key));
         return metric == null ? BigDecimal.ZERO : NumberUtils.zeroIfNull(metric.getAmount());
@@ -354,6 +364,9 @@ public class FmsHomeServiceImpl implements FmsHomeService {
         return result;
     }
 
+    /**
+     * 按科目公式构建指标的当期科目构成，只保留金额为正的科目，并按金额从大到小排列
+     */
     private List<FmsHomeMetricDetailRespVO.Structure> buildSubjectStructure(String formula, Long accountSetId,
                                                                             YearMonth month, Long userId, boolean income) {
         Map<Long, FmsLedgerSubjectBalanceRespVO> balanceMap = reportCommonService.getSubjectBalanceMap(accountSetId, month, month, userId);

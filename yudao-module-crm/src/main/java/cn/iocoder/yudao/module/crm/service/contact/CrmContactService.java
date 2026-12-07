@@ -61,7 +61,7 @@ public interface CrmContactService {
      * @param customerId  客户编号
      * @param ownerUserId 用户编号
      */
-    void updateOwnerUserIdByCustomerId(Long customerId, Long ownerUserId);
+    void updateContactOwnerUserIdByCustomerId(Long customerId, Long ownerUserId);
 
     /**
      * 更新联系人相关跟进信息
@@ -78,7 +78,7 @@ public interface CrmContactService {
      * @param ids             编号数组
      * @param contactNextTime 下次联系时间
      */
-    void updateContactContactNextTime(Collection<Long> ids, LocalDateTime contactNextTime);
+    void updateContactListContactNextTime(Collection<Long> ids, LocalDateTime contactNextTime);
 
     /**
      * 获得联系人
@@ -167,7 +167,7 @@ public interface CrmContactService {
      * @param ownerUserId 负责人编号
      * @return 联系人列表
      */
-    List<CrmContactDO> getContactListByCustomerIdOwnerUserId(Long customerId, Long ownerUserId);
+    List<CrmContactDO> getContactListByCustomerIdAndOwnerUserId(Long customerId, Long ownerUserId);
 
     /**
      * 获得联系人列表，基于指定客户

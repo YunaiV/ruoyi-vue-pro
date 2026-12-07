@@ -89,7 +89,7 @@ public class ErpSaleReturnController {
     @Parameter(name = "ids", description = "编号数组", required = true)
     @PreAuthorize("@ss.hasPermission('erp:sale-return:delete')")
     public CommonResult<Boolean> deleteSaleReturn(@RequestParam("ids") List<Long> ids) {
-        saleReturnService.deleteSaleReturn(ids);
+        saleReturnService.deleteSaleReturnList(ids);
         return success(true);
     }
 

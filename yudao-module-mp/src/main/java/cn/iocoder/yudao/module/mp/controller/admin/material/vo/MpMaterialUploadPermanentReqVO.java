@@ -37,15 +37,17 @@ public class MpMaterialUploadPermanentReqVO {
     private String introduction;
 
     @AssertTrue(message = "标题不能为空")
+    @JsonIgnore
     public boolean isTitleValid() {
-        // 生成场景为管理后台时，必须设置上级菜单，不然生成的菜单 SQL 是无父级菜单的
+        // 文件类型为 video 时，标题必填
         return ObjectUtil.notEqual(type, WxConsts.MediaFileType.VIDEO)
                 || title != null;
     }
 
     @AssertTrue(message = "描述不能为空")
+    @JsonIgnore
     public boolean isIntroductionValid() {
-        // 生成场景为管理后台时，必须设置上级菜单，不然生成的菜单 SQL 是无父级菜单的
+        // 文件类型为 video 时，描述必填
         return ObjectUtil.notEqual(type, WxConsts.MediaFileType.VIDEO)
                 || introduction != null;
     }

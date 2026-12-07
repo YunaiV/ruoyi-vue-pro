@@ -4,7 +4,6 @@ import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import io.swagger.v3.oas.annotations.media.Schema;
 import javax.validation.constraints.NotNull;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 
 /**
  * FMS 辅助核算项目分页 Request VO
@@ -13,7 +12,6 @@ import lombok.EqualsAndHashCode;
  */
 @Schema(description = "管理后台 - FMS 辅助核算项目分页 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
 public class FmsAuxiliaryItemPageReqVO extends PageParam {
 
     @Schema(description = "账套编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")

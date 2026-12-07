@@ -82,10 +82,10 @@ public interface PayAppService {
     PageResult<PayAppDO> getAppPage(PayAppPageReqVO pageReqVO);
 
     /**
-     * 获得指定编号的商户 Map
+     * 获得指定编号的支付应用 Map
      *
      * @param ids 应用编号集合
-     * @return 商户 Map
+     * @return 支付应用 Map
      */
     default Map<Long, PayAppDO> getAppMap(Collection<Long> ids) {
         List<PayAppDO> list = getAppList(ids);
@@ -100,7 +100,7 @@ public interface PayAppService {
      * @param id 应用编号
      * @return 应用
      */
-    PayAppDO validPayApp(Long id);
+    PayAppDO validatePayApp(Long id);
 
     /**
      * 支付应用的合法性
@@ -110,6 +110,6 @@ public interface PayAppService {
      * @param appKey 应用标识
      * @return 应用
      */
-    PayAppDO validPayApp(String appKey);
+    PayAppDO validatePayApp(String appKey);
 
 }

@@ -28,6 +28,7 @@ import org.springframework.boot.test.mock.mockito.SpyBean;
 
 import java.util.*;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.common.util.collection.SetUtils.asSet;
 import static cn.iocoder.yudao.framework.common.util.object.ObjectUtils.cloneIgnoreId;
@@ -148,18 +149,20 @@ public class MenuServiceImplTest extends BaseDbUnitTest {
         menuMapper.insert(menu100);
         MenuDO menu101 = randomPojo(MenuDO.class);
         menuMapper.insert(menu101);
-        // 准备参数
 
         // 调用
         List<MenuDO> list = menuService.getMenuList();
-        // 断言
+        // 断言：列表查询没有排序，按编号匹配后比较
         assertEquals(2, list.size());
-        assertPojoEquals(menu100, list.get(0));
-        assertPojoEquals(menu101, list.get(1));
+        Map<Long, MenuDO> menuMap = convertMap(list, MenuDO::getId);
+        assertPojoEquals(menu100, menuMap.get(menu100.getId()));
+        assertPojoEquals(menu101, menuMap.get(menu101.getId()));
     }
 
     @Test
     public void testGetMenuList() {
+        // 准备参数
+        MenuListReqVO reqVO = new MenuListReqVO().setName("芋").setStatus(CommonStatusEnum.ENABLE.getStatus());
         // mock 数据
         MenuDO menuDO = randomPojo(MenuDO.class, o -> o.setName("芋艿").setStatus(CommonStatusEnum.ENABLE.getStatus()));
         menuMapper.insert(menuDO);
@@ -167,8 +170,6 @@ public class MenuServiceImplTest extends BaseDbUnitTest {
         menuMapper.insert(cloneIgnoreId(menuDO, o -> o.setStatus(CommonStatusEnum.DISABLE.getStatus())));
         // 测试 name 不匹配
         menuMapper.insert(cloneIgnoreId(menuDO, o -> o.setName("艿")));
-        // 准备参数
-        MenuListReqVO reqVO = new MenuListReqVO().setName("芋").setStatus(CommonStatusEnum.ENABLE.getStatus());
 
         // 调用
         List<MenuDO> result = menuService.getMenuList(reqVO);
@@ -179,6 +180,8 @@ public class MenuServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetMenuListByTenant() {
+        // 准备参数
+        MenuListReqVO reqVO = new MenuListReqVO().setStatus(CommonStatusEnum.ENABLE.getStatus());
         // mock 数据
         MenuDO menu100 = randomPojo(MenuDO.class, o -> o.setId(100L).setStatus(CommonStatusEnum.ENABLE.getStatus()));
         menuMapper.insert(menu100);
@@ -192,8 +195,6 @@ public class MenuServiceImplTest extends BaseDbUnitTest {
             handler.handle(menuIds);
             return true;
         }));
-        // 准备参数
-        MenuListReqVO reqVO = new MenuListReqVO().setStatus(CommonStatusEnum.ENABLE.getStatus());
 
         // 调用
         List<MenuDO> result = menuService.getMenuListByTenant(reqVO);
@@ -204,6 +205,8 @@ public class MenuServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetMenuListByTenant_tenantDisable() {
+        // 准备参数
+        MenuListReqVO reqVO = new MenuListReqVO().setStatus(CommonStatusEnum.ENABLE.getStatus());
         // mock 数据
         MenuDO menu100 = randomPojo(MenuDO.class, o -> o.setId(100L).setStatus(CommonStatusEnum.ENABLE.getStatus()));
         menuMapper.insert(menu100);
@@ -211,8 +214,6 @@ public class MenuServiceImplTest extends BaseDbUnitTest {
         menuMapper.insert(menu101);
         // mock 禁用多租户：TenantService 不执行过滤处理器
         doNothing().when(tenantService).handleTenantMenu(any());
-        // 准备参数
-        MenuListReqVO reqVO = new MenuListReqVO().setStatus(CommonStatusEnum.ENABLE.getStatus());
 
         // 调用
         List<MenuDO> result = menuService.getMenuListByTenant(reqVO);
@@ -222,6 +223,8 @@ public class MenuServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetMenuListByTenant_systemTenant() {
+        // 准备参数
+        MenuListReqVO reqVO = new MenuListReqVO();
         // mock 数据
         MenuDO menu100 = randomPojo(MenuDO.class, o -> o.setId(100L).setStatus(CommonStatusEnum.ENABLE.getStatus()));
         menuMapper.insert(menu100);
@@ -232,8 +235,6 @@ public class MenuServiceImplTest extends BaseDbUnitTest {
             handler.handle(asSet(100L, 101L));
             return true;
         }));
-        // 准备参数
-        MenuListReqVO reqVO = new MenuListReqVO();
 
         // 调用
         List<MenuDO> result = menuService.getMenuListByTenant(reqVO);

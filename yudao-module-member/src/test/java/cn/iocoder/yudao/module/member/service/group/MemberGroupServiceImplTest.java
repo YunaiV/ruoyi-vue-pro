@@ -55,7 +55,6 @@ public class MemberGroupServiceImplTest extends BaseDbUnitTest {
         Long groupId = groupService.createGroup(reqVO);
         // 断言
         assertNotNull(groupId);
-        // 校验记录的属性是否正确
         MemberGroupDO group = groupMapper.selectById(groupId);
         assertPojoEquals(reqVO, group);
     }
@@ -73,7 +72,7 @@ public class MemberGroupServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         groupService.updateGroup(reqVO);
-        // 校验是否更新正确
+        // 断言
         MemberGroupDO group = groupMapper.selectById(reqVO.getId()); // 获取最新的
         assertPojoEquals(reqVO, group);
     }
@@ -83,7 +82,7 @@ public class MemberGroupServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         MemberGroupUpdateReqVO reqVO = randomPojo(MemberGroupUpdateReqVO.class);
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> groupService.updateGroup(reqVO), GROUP_NOT_EXISTS);
     }
 
@@ -97,7 +96,7 @@ public class MemberGroupServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         groupService.deleteGroup(id);
-        // 校验数据不存在了
+        // 断言：数据已经被删除
         assertNull(groupMapper.selectById(id));
     }
 
@@ -106,7 +105,7 @@ public class MemberGroupServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         Long id = randomLongId();
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> groupService.deleteGroup(id), GROUP_NOT_EXISTS);
     }
 
@@ -117,11 +116,10 @@ public class MemberGroupServiceImplTest extends BaseDbUnitTest {
         groupMapper.insert(dbGroup);// @Sql: 先插入出一条存在的数据
         // 准备参数
         Long id = dbGroup.getId();
-
-        // mock 会员数据
+        // mock 方法（分组下有用户）
         when(memberUserService.getUserCountByGroupId(eq(id))).thenReturn(1L);
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> groupService.deleteGroup(id), GROUP_HAS_USER);
     }
 

@@ -77,7 +77,7 @@ public class DiscountActivityController {
             return success(null);
         }
         // 拼接结果
-        List<DiscountProductDO> discountProducts = discountActivityService.getDiscountProductsByActivityId(id);
+        List<DiscountProductDO> discountProducts = discountActivityService.getDiscountProductListByActivityId(id);
         return success(DiscountActivityConvert.INSTANCE.convert(discountActivity, discountProducts));
     }
 
@@ -91,7 +91,7 @@ public class DiscountActivityController {
         }
 
         // 拼接数据
-        List<DiscountProductDO> products = discountActivityService.getDiscountProductsByActivityId(
+        List<DiscountProductDO> products = discountActivityService.getDiscountProductListByActivityIds(
                 convertSet(pageResult.getList(), DiscountActivityDO::getId));
         return success(DiscountActivityConvert.INSTANCE.convertPage(pageResult, products));
     }

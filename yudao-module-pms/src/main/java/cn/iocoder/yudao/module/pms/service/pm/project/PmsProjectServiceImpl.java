@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.pms.service.pm.project;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.pms.controller.admin.pm.project.vo.project.PmsProjectOverviewRespVO;
@@ -141,7 +141,7 @@ public class PmsProjectServiceImpl implements PmsProjectService {
         boolean includeAllProject = false;
 
         // 1. 按项目状态和列表场景确定可查询的项目范围
-        if (ObjectUtil.notEqual(PmsProjectStatusEnum.ACTIVE.getStatus(), pageReqVO.getStatus())) {
+        if (ObjUtil.notEqual(PmsProjectStatusEnum.ACTIVE.getStatus(), pageReqVO.getStatus())) {
             projectIds = projectMemberService.getManagedProjectIdListByUserId(userId);
         } else if (PmsProjectSceneTypeEnum.ALL.getType().equals(pageReqVO.getSceneType())) {
             projectIds = projectMemberService.getProjectIdListByUserId(userId);
@@ -227,7 +227,7 @@ public class PmsProjectServiceImpl implements PmsProjectService {
         List<PmsWorkItemDO> assignedWorkItems = new ArrayList<>();
         for (PmsWorkItemDO workItem : workItems) {
             if (userId.equals(workItem.getAssigneeUserId())
-                    && ObjectUtil.notEqual(PmsWorkItemStatusTypeEnum.COMPLETED.getType(), workItem.getStatus())) {
+                    && ObjUtil.notEqual(PmsWorkItemStatusTypeEnum.COMPLETED.getType(), workItem.getStatus())) {
                 assignedWorkItems.add(workItem);
             }
         }
@@ -262,7 +262,7 @@ public class PmsProjectServiceImpl implements PmsProjectService {
         validateProjectManagerPermission(id, userId);
 
         // 2. 归档项目，并清除个人项目分组和星标关系
-        int updateCount = projectMapper.updateStatusAndArchiveTimeById(id, PmsProjectStatusEnum.ACTIVE.getStatus(),
+        int updateCount = projectMapper.updateStatusAndArchiveTimeByIdAndStatus(id, PmsProjectStatusEnum.ACTIVE.getStatus(),
                 PmsProjectStatusEnum.ARCHIVED.getStatus(), LocalDateTime.now());
         if (updateCount == 0) {
             throw exception(PROJECT_STATUS_INVALID);
@@ -282,7 +282,7 @@ public class PmsProjectServiceImpl implements PmsProjectService {
         validateProjectManagerPermission(id, userId);
 
         // 2. 将项目移入回收站，并清除个人项目分组和星标关系
-        int updateCount = projectMapper.updateStatusAndRecycleTimeById(id, PmsProjectStatusEnum.ACTIVE.getStatus(),
+        int updateCount = projectMapper.updateStatusAndRecycleTimeByIdAndStatus(id, PmsProjectStatusEnum.ACTIVE.getStatus(),
                 PmsProjectStatusEnum.RECYCLED.getStatus(), LocalDateTime.now());
         if (updateCount == 0) {
             throw exception(PROJECT_STATUS_INVALID);
@@ -303,7 +303,7 @@ public class PmsProjectServiceImpl implements PmsProjectService {
         validateProjectManagerPermission(id, userId);
 
         // 2. 恢复为进行中的项目，并清空生命周期时间
-        int updateCount = projectMapper.updateToRestoreById(id, PmsProjectStatusEnum.ACTIVE.getStatus());
+        int updateCount = projectMapper.updateRestoredById(id, PmsProjectStatusEnum.ACTIVE.getStatus());
         if (updateCount == 0) {
             throw exception(PROJECT_STATUS_INVALID);
         }
@@ -318,7 +318,7 @@ public class PmsProjectServiceImpl implements PmsProjectService {
             throw exception(PROJECT_NOT_EXISTS);
         }
         // 1.2 校验项目位于回收站
-        if (ObjectUtil.notEqual(PmsProjectStatusEnum.RECYCLED.getStatus(), project.getStatus())) {
+        if (ObjUtil.notEqual(PmsProjectStatusEnum.RECYCLED.getStatus(), project.getStatus())) {
             throw exception(PROJECT_STATUS_INVALID);
         }
         // 1.3 校验当前用户拥有项目所有者权限
@@ -365,7 +365,7 @@ public class PmsProjectServiceImpl implements PmsProjectService {
      * @param project 项目
      */
     private void validateActiveProject(PmsProjectDO project) {
-        if (ObjectUtil.notEqual(PmsProjectStatusEnum.ACTIVE.getStatus(), project.getStatus())) {
+        if (ObjUtil.notEqual(PmsProjectStatusEnum.ACTIVE.getStatus(), project.getStatus())) {
             throw exception(PROJECT_STATUS_INVALID);
         }
     }

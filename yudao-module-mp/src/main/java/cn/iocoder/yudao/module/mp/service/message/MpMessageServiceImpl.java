@@ -49,6 +49,9 @@ import static cn.iocoder.yudao.module.mp.enums.ErrorCodeConstants.MESSAGE_SEND_F
 public class MpMessageServiceImpl implements MpMessageService {
 
     @Resource
+    private MpMessageMapper mpMessageMapper;
+
+    @Resource
     @Lazy // 延迟加载，避免循环依赖
     private MpAccountService mpAccountService;
     @Resource
@@ -57,12 +60,8 @@ public class MpMessageServiceImpl implements MpMessageService {
     private MpMaterialService mpMaterialService;
 
     @Resource
-    private MpMessageMapper mpMessageMapper;
-
-    @Resource
     @Lazy // 延迟加载，解决循环依赖的问题
     private MpServiceFactory mpServiceFactory;
-
     @Resource
     private Validator validator;
 
@@ -79,12 +78,12 @@ public class MpMessageServiceImpl implements MpMessageService {
         Assert.notNull(account, "公众号账号({}) 不存在", appId);
 
         // 获取用户
-        MpUserDO user = mpUserService.getUser(appId, wxMessage.getFromUser());
+        MpUserDO user = mpUserService.getUserByAppIdAndOpenid(appId, wxMessage.getFromUser());
         if (user == null) {
             // 特殊情况：因为 receiveMessage 是异步记录，可能 SubscribeHandler 还没存储好 User，此时 sleep 轮询
             for (int i = 0; i < 3; i++) {
                 ThreadUtil.sleep(5, TimeUnit.SECONDS);
-                user = mpUserService.getUser(appId, wxMessage.getFromUser());
+                user = mpUserService.getUserByAppIdAndOpenid(appId, wxMessage.getFromUser());
                 if (user != null) {
                     break;
                 }
@@ -114,12 +113,12 @@ public class MpMessageServiceImpl implements MpMessageService {
         // 获得关联信息
         MpAccountDO account = mpAccountService.getAccountFromCache(sendReqBO.getAppId());
         Assert.notNull(account, "公众号账号({}) 不存在", sendReqBO.getAppId());
-        MpUserDO user = mpUserService.getUser(sendReqBO.getAppId(), sendReqBO.getOpenid());
+        MpUserDO user = mpUserService.getUserByAppIdAndOpenid(sendReqBO.getAppId(), sendReqBO.getOpenid());
         Assert.notNull(user, "公众号粉丝({}/{}) 不存在", sendReqBO.getAppId(), sendReqBO.getOpenid());
 
         // 记录消息
-        MpMessageDO message = MpMessageConvert.INSTANCE.convert(sendReqBO, account, user).
-                setSendFrom(MpMessageSendFromEnum.MP_TO_USER.getFrom());
+        MpMessageDO message = MpMessageConvert.INSTANCE.convert(sendReqBO, account, user)
+                .setSendFrom(MpMessageSendFromEnum.MP_TO_USER.getFrom());
         downloadMessageMedia(message);
         mpMessageMapper.insert(message);
 

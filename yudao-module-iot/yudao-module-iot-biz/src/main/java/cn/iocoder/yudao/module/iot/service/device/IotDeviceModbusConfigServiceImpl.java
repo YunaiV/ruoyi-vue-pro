@@ -74,6 +74,12 @@ public class IotDeviceModbusConfigServiceImpl implements IotDeviceModbusConfigSe
         return modbusConfigMapper.selectList(listReqDTO);
     }
 
+    /**
+     * 按产品协议校验连接配置：Client 模式必填 IP、端口、连接超时和重试间隔，Server 模式必填工作模式和数据帧格式
+     *
+     * @param saveReqVO    连接配置
+     * @param protocolType 产品的协议类型
+     */
     private void validateModbusConfigByProtocolType(IotDeviceModbusConfigSaveReqVO saveReqVO, String protocolType) {
         IotProtocolTypeEnum protocolTypeEnum = IotProtocolTypeEnum.of(protocolType);
         if (protocolTypeEnum == null) {

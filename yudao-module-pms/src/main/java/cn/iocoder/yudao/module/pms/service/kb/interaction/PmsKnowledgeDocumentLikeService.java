@@ -41,6 +41,6 @@ public interface PmsKnowledgeDocumentLikeService {
      *
      * @param documentIds 文档编号集合
      */
-    void deleteLikesByDocumentIds(Collection<Long> documentIds);
+    void deleteDocumentLikeListByDocumentIds(Collection<Long> documentIds);
 
 }

@@ -26,7 +26,7 @@ public interface FmsAccountUserService {
      * @param userId 用户编号
      * @return 账套关系列表
      */
-    List<FmsAccountUserDO> getAccountUserList(Long userId);
+    List<FmsAccountUserDO> getAccountUserListByUserId(Long userId);
 
     /**
      * 获得账套用户关系

@@ -25,18 +25,18 @@ public class MesWmItemConsumeLineServiceImpl implements MesWmItemConsumeLineServ
     private MesWmItemConsumeLineMapper itemConsumeLineMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesWmItemConsumeService itemConsumeService;
 
     @Override
-    public void createItemConsumeLineBatch(List<MesWmItemConsumeLineDO> lines) {
+    public void createItemConsumeLineList(List<MesWmItemConsumeLineDO> lines) {
         itemConsumeLineMapper.insertBatch(lines);
     }
 
     @Override
     public PageResult<MesWmItemConsumeLineDO> getItemConsumeLinePage(MesWmItemConsumeLinePageReqVO pageReqVO) {
         // 1. 先通过 feedbackId 找到消耗头（通过 Service 调用，不直接注入 Mapper）
-        MesWmItemConsumeDO consume = itemConsumeService.getByFeedbackId(pageReqVO.getFeedbackId());
+        MesWmItemConsumeDO consume = itemConsumeService.getItemConsumeByFeedbackId(pageReqVO.getFeedbackId());
         if (consume == null) {
             return PageResult.empty();
         }

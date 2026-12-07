@@ -34,7 +34,7 @@ public class MesWmProductSalesDetailServiceImpl implements MesWmProductSalesDeta
     @Resource
     private MesMdItemService itemService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesWmProductSalesLineService productSalesLineService;
     @Resource
     private MesWmMaterialStockService materialStockService;
@@ -97,6 +97,9 @@ public class MesWmProductSalesDetailServiceImpl implements MesWmProductSalesDeta
         productSalesDetailMapper.deleteBySalesId(salesId);
     }
 
+    /**
+     * 校验销售出库明细存在
+     */
     private MesWmProductSalesDetailDO validateProductSalesDetailExists(Long id) {
         MesWmProductSalesDetailDO detail = productSalesDetailMapper.selectById(id);
         if (detail == null) {
@@ -105,6 +108,9 @@ public class MesWmProductSalesDetailServiceImpl implements MesWmProductSalesDeta
         return detail;
     }
 
+    /**
+     * 校验销售出库明细的保存数据：行存在且属于该出库单，物料存在启用且与行一致，仓库、库区、库位关系正确，所选库存记录与明细一致且数量充足
+     */
     private void validateProductSalesDetailSaveData(MesWmProductSalesDetailSaveReqVO reqVO) {
         // 校验父数据（行）存在
         MesWmProductSalesLineDO line = productSalesLineService.getProductSalesLine(reqVO.getLineId());

@@ -32,6 +32,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -703,7 +704,7 @@ public class IotOpcUaClientProtocolIntegrationTest {
     }
 
     private Map<String, Object> collectProperties(String deviceName) {
-        Map<String, Object> result = new java.util.HashMap<>();
+        Map<String, Object> result = new HashMap<>();
         getPropertyMessages(deviceName).forEach(message -> result.putAll(getParams(message)));
         return result;
     }

@@ -62,17 +62,26 @@ public class MesQcDefectServiceImpl implements MesQcDefectService {
         defectMapper.deleteById(id);
     }
 
+    /**
+     * 校验缺陷类型存在
+     */
     private void validateDefectExists(Long id) {
         if (defectMapper.selectById(id) == null) {
             throw exception(QC_DEFECT_NOT_EXISTS);
         }
     }
 
+    /**
+     * 校验缺陷类型的保存数据：编码、名称唯一
+     */
     private void validateDefectSaveData(Long id, MesQcDefectSaveReqVO reqVO) {
         validateDefectCodeUnique(id, reqVO.getCode());
         validateDefectNameUnique(id, reqVO.getName());
     }
 
+    /**
+     * 校验缺陷类型编码唯一
+     */
     private void validateDefectCodeUnique(Long id, String code) {
         MesQcDefectDO defect = defectMapper.selectByCode(code);
         if (defect == null) {
@@ -83,6 +92,9 @@ public class MesQcDefectServiceImpl implements MesQcDefectService {
         }
     }
 
+    /**
+     * 校验缺陷类型名称唯一
+     */
     private void validateDefectNameUnique(Long id, String name) {
         MesQcDefectDO defect = defectMapper.selectByName(name);
         if (defect == null) {

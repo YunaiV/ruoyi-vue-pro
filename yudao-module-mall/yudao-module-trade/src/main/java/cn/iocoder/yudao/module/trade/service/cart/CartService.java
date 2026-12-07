@@ -38,7 +38,7 @@ public interface CartService {
      * @param userId 用户编号
      * @param updateSelectedReqVO 更新信息
      */
-    void updateCartSelected(Long userId, @Valid AppCartUpdateSelectedReqVO updateSelectedReqVO);
+    void updateCartListSelected(Long userId, @Valid AppCartUpdateSelectedReqVO updateSelectedReqVO);
 
     /**
      * 重置购物车商品
@@ -56,7 +56,7 @@ public interface CartService {
      * @param userId 用户编号
      * @param ids 购物项的编号
      */
-    void deleteCart(Long userId, Collection<Long> ids);
+    void deleteCartList(Long userId, Collection<Long> ids);
 
     /**
      * 查询用户在购物车中的商品数量

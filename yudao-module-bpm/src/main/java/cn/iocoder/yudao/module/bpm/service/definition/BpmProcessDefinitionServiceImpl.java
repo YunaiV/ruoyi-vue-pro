@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.bpm.service.definition;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
@@ -154,10 +155,10 @@ public class BpmProcessDefinitionServiceImpl implements BpmProcessDefinitionServ
         // 注意 1，ProcessDefinition 的 key 和 name 是通过 BPMN 中的 <bpmn2:process /> 的 id 和 name 决定
         // 注意 2，目前该项目的设计上，需要保证 Model、Deployment、ProcessDefinition 使用相同的 key，保证关联性。
         //          否则，会导致 ProcessDefinition 的分页无法查询到。
-        if (!Objects.equals(definition.getKey(), model.getKey())) {
+        if (ObjUtil.notEqual(definition.getKey(), model.getKey())) {
             throw exception(PROCESS_DEFINITION_KEY_NOT_MATCH, model.getKey(), definition.getKey());
         }
-        if (!Objects.equals(definition.getName(), model.getName())) {
+        if (ObjUtil.notEqual(definition.getName(), model.getName())) {
             throw exception(PROCESS_DEFINITION_NAME_NOT_MATCH, model.getName(), definition.getName());
         }
 

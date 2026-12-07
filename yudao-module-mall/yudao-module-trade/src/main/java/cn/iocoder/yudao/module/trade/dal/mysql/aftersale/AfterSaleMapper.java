@@ -11,6 +11,11 @@ import org.apache.ibatis.annotations.Mapper;
 
 import java.util.Collection;
 
+/**
+ * 售后订单 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface AfterSaleMapper extends BaseMapperX<AfterSaleDO> {
 
@@ -44,7 +49,7 @@ public interface AfterSaleMapper extends BaseMapperX<AfterSaleDO> {
                 AfterSaleDO::getUserId, userId);
     }
 
-    default Long selectCountByUserIdAndStatus(Long userId, Collection<Integer> statuses) {
+    default Long selectCountByUserIdAndStatuses(Long userId, Collection<Integer> statuses) {
         return selectCount(new LambdaQueryWrapperX<AfterSaleDO>()
                 .eq(AfterSaleDO::getUserId, userId)
                 .in(AfterSaleDO::getStatus, statuses));

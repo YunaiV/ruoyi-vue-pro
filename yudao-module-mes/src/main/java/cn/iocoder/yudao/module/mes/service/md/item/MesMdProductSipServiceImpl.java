@@ -54,6 +54,9 @@ public class MesMdProductSipServiceImpl implements MesMdProductSipService {
         productSipMapper.updateById(updateObj);
     }
 
+    /**
+     * 校验产品 SIP 的保存数据：同一产品下排列顺序唯一；填了工序时，工序存在且启用
+     */
     private void validateProductSipSaveData(MesMdProductSipSaveReqVO reqVO, Long excludeId) {
         // 校验排列顺序的唯一性
         validateSortUnique(reqVO.getItemId(), reqVO.getSort(), excludeId);
@@ -71,12 +74,18 @@ public class MesMdProductSipServiceImpl implements MesMdProductSipService {
         productSipMapper.deleteById(id);
     }
 
+    /**
+     * 校验产品 SIP 存在
+     */
     private void validateProductSipExists(Long id) {
         if (productSipMapper.selectById(id) == null) {
             throw exception(MD_PRODUCT_SIP_NOT_EXISTS);
         }
     }
 
+    /**
+     * 校验同一产品下排列顺序唯一；excludeId 是更新时要排除的自身编号
+     */
     private void validateSortUnique(Long itemId, Integer sort, Long excludeId) {
         Long count = productSipMapper.selectCountByItemIdAndSort(itemId, sort, excludeId);
         if (count > 0) {
@@ -96,7 +105,7 @@ public class MesMdProductSipServiceImpl implements MesMdProductSipService {
 
     @Override
     public List<MesMdProductSipDO> getProductSipListByItemId(Long itemId) {
-        return productSipMapper.selectByItemId(itemId);
+        return productSipMapper.selectListByItemId(itemId);
     }
 
     @Override

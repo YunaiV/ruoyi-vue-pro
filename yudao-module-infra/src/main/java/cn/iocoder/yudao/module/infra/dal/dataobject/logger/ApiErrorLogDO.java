@@ -17,8 +17,6 @@ import java.time.LocalDateTime;
  */
 @TableName("infra_api_error_log")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

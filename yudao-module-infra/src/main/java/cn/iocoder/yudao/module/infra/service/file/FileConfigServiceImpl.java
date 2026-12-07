@@ -1,14 +1,15 @@
 package cn.iocoder.yudao.module.infra.service.file;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.io.resource.ResourceUtil;
 import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.common.util.validation.ValidationUtils;
 import cn.iocoder.yudao.module.infra.controller.admin.file.vo.config.FileConfigPageReqVO;
 import cn.iocoder.yudao.module.infra.controller.admin.file.vo.config.FileConfigSaveReqVO;
-import cn.iocoder.yudao.module.infra.convert.file.FileConfigConvert;
 import cn.iocoder.yudao.module.infra.dal.dataobject.file.FileConfigDO;
 import cn.iocoder.yudao.module.infra.dal.mysql.file.FileConfigMapper;
 import cn.iocoder.yudao.module.infra.framework.file.core.client.FileClient;
@@ -20,7 +21,6 @@ import com.google.common.cache.LoadingCache;
 import javax.annotation.Resource;
 import javax.validation.Validator;
 import lombok.Getter;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -28,12 +28,12 @@ import org.springframework.validation.annotation.Validated;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.cache.CacheUtils.buildAsyncReloadingCache;
 import static cn.iocoder.yudao.module.infra.enums.ErrorCodeConstants.FILE_CONFIG_DELETE_FAIL_MASTER;
 import static cn.iocoder.yudao.module.infra.enums.ErrorCodeConstants.FILE_CONFIG_NOT_EXISTS;
+import static cn.iocoder.yudao.module.infra.enums.ErrorCodeConstants.FILE_CONFIG_STORAGE_INVALID;
 
 /**
  * 文件配置 Service 实现类
@@ -42,7 +42,6 @@ import static cn.iocoder.yudao.module.infra.enums.ErrorCodeConstants.FILE_CONFIG
  */
 @Service
 @Validated
-@Slf4j
 public class FileConfigServiceImpl implements FileConfigService {
 
     private static final Long CACHE_MASTER_ID = 0L;
@@ -56,7 +55,7 @@ public class FileConfigServiceImpl implements FileConfigService {
 
                 @Override
                 public FileClient load(Long id) {
-                    FileConfigDO config = Objects.equals(CACHE_MASTER_ID, id) ?
+                    FileConfigDO config = ObjUtil.equals(CACHE_MASTER_ID, id) ?
                             fileConfigMapper.selectByMaster() : fileConfigMapper.selectById(id);
                     if (config != null) {
                         fileClientFactory.createOrUpdateFileClient(config.getId(), config.getStorage(), config.getConfig());
@@ -77,9 +76,13 @@ public class FileConfigServiceImpl implements FileConfigService {
 
     @Override
     public Long createFileConfig(FileConfigSaveReqVO createReqVO) {
-        FileConfigDO fileConfig = FileConfigConvert.INSTANCE.convert(createReqVO)
+        // 1. 构建文件配置：config 不能按同名字段复制，需要按存储器解析成对应的配置类并校验
+        FileConfigDO fileConfig = new FileConfigDO().setId(createReqVO.getId())
+                .setName(createReqVO.getName()).setStorage(createReqVO.getStorage()).setRemark(createReqVO.getRemark())
                 .setConfig(parseClientConfig(createReqVO.getStorage(), createReqVO.getConfig()))
                 .setMaster(false); // 默认非 master
+
+        // 2. 保存文件配置
         fileConfigMapper.insert(fileConfig);
         return fileConfig.getId();
     }
@@ -88,8 +91,10 @@ public class FileConfigServiceImpl implements FileConfigService {
     public void updateFileConfig(FileConfigSaveReqVO updateReqVO) {
         // 校验存在
         FileConfigDO config = validateFileConfigExists(updateReqVO.getId());
-        // 更新
-        FileConfigDO updateObj = FileConfigConvert.INSTANCE.convert(updateReqVO)
+        // 更新：存储器不允许修改，沿用原值，保证 config 与 storage 的类型一致（运行期客户端只会刷新原实例）
+        FileConfigDO updateObj = new FileConfigDO().setId(updateReqVO.getId())
+                .setName(updateReqVO.getName()).setRemark(updateReqVO.getRemark())
+                .setStorage(config.getStorage())
                 .setConfig(parseClientConfig(config.getStorage(), updateReqVO.getConfig()));
         fileConfigMapper.updateById(updateObj);
 
@@ -111,14 +116,25 @@ public class FileConfigServiceImpl implements FileConfigService {
         clearCache(null, true);
     }
 
+    /**
+     * 按存储器解析并校验客户端配置
+     *
+     * 历史数据可能残留不合法的存储器，此时抛出 FILE_CONFIG_STORAGE_INVALID。
+     * 配置不满足存储器对应配置类的校验规则时，抛出参数校验异常。
+     *
+     * @param storage 存储器
+     * @param config  前端提交的配置
+     * @return 存储器对应的客户端配置
+     */
     private FileClientConfig parseClientConfig(Integer storage, Map<String, Object> config) {
-        // 获取配置类
-        Class<? extends FileClientConfig> configClass = FileStorageEnum.getByStorage(storage)
-                .getConfigClass();
-        FileClientConfig clientConfig = JsonUtils.parseObject2(JsonUtils.toJsonString(config), configClass);
+        // 获取配置类（历史数据可能残留不合法的存储器，明确报错，避免 NPE）
+        FileStorageEnum storageEnum = FileStorageEnum.getByStorage(storage);
+        if (storageEnum == null) {
+            throw exception(FILE_CONFIG_STORAGE_INVALID, storage);
+        }
+        FileClientConfig clientConfig = JsonUtils.parseObject2(JsonUtils.toJsonString(config), storageEnum.getConfigClass());
         // 参数校验
         ValidationUtils.validate(validator, clientConfig);
-        // 设置参数
         return clientConfig;
     }
 
@@ -138,6 +154,9 @@ public class FileConfigServiceImpl implements FileConfigService {
 
     @Override
     public void deleteFileConfigList(List<Long> ids) {
+        if (CollUtil.isEmpty(ids)) {
+            return;
+        }
         // 校验是否有主配置
         List<FileConfigDO> configs = fileConfigMapper.selectByIds(ids);
         for (FileConfigDO config : configs) {

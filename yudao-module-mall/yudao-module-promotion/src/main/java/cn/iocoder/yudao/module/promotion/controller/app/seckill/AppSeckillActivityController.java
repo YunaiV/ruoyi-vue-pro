@@ -1,7 +1,6 @@
 package cn.iocoder.yudao.module.promotion.controller.app.seckill;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.util.ObjectUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
@@ -121,7 +120,7 @@ public class AppSeckillActivityController {
         // 1. 获取活动
         SeckillActivityDO activity = activityService.getSeckillActivity(id);
         if (activity == null
-                || ObjectUtil.equal(activity.getStatus(), CommonStatusEnum.DISABLE.getStatus())) {
+                || CommonStatusEnum.isDisable(activity.getStatus())) {
             return success(null);
         }
 
@@ -160,7 +159,7 @@ public class AppSeckillActivityController {
     @PermitAll
     public CommonResult<List<AppSeckillActivityRespVO>> getCombinationActivityListByIds(@RequestParam("ids") List<Long> ids) {
         // 1. 获得开启的活动列表
-        List<SeckillActivityDO> activityList = activityService.getSeckillActivityListByIds(ids);
+        List<SeckillActivityDO> activityList = activityService.getSeckillActivityList(ids);
         activityList.removeIf(activity -> CommonStatusEnum.isDisable(activity.getStatus()));
         if (CollUtil.isEmpty(activityList)) {
             return success(Collections.emptyList());

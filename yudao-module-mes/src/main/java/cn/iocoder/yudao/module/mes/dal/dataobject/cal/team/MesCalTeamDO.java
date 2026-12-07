@@ -14,8 +14,6 @@ import lombok.*;
 @TableName("mes_cal_team")
 @KeySequence("mes_cal_team_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

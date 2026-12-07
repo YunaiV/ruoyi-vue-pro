@@ -15,8 +15,6 @@ import lombok.*;
 @TableName("crm_owner_record")
 @KeySequence("crm_owner_record_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

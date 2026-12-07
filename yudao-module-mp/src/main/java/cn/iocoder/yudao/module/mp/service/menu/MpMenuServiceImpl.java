@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.mp.service.menu;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.mp.controller.admin.menu.vo.MpMenuSaveReqVO;
 import cn.iocoder.yudao.module.mp.convert.menu.MpMenuConvert;
 import cn.iocoder.yudao.module.mp.dal.dataobject.account.MpAccountDO;
@@ -41,6 +42,9 @@ import static cn.iocoder.yudao.module.mp.enums.ErrorCodeConstants.MENU_SAVE_FAIL
 public class MpMenuServiceImpl implements MpMenuService {
 
     @Resource
+    private MpMenuMapper mpMenuMapper;
+
+    @Resource
     private MpMessageService mpMessageService;
     @Resource
     @Lazy // 延迟加载，避免循环引用报错
@@ -49,12 +53,8 @@ public class MpMenuServiceImpl implements MpMenuService {
     @Resource
     @Lazy // 延迟加载，避免循环引用报错
     private MpServiceFactory mpServiceFactory;
-
     @Resource
     private Validator validator;
-
-    @Resource
-    private MpMenuMapper mpMenuMapper;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -75,7 +75,7 @@ public class MpMenuServiceImpl implements MpMenuService {
         }
 
         // 第二步，存储到数据库
-        mpMenuMapper.deleteByAccountId(createReqVO.getAccountId());
+        mpMenuMapper.deleteListByAccountId(createReqVO.getAccountId());
         createReqVO.getMenus().forEach(menu -> {
             // 先保存顶级菜单
             MpMenuDO menuDO = createMenu(menu, null, account);
@@ -113,7 +113,7 @@ public class MpMenuServiceImpl implements MpMenuService {
         // 创建菜单
         MpMenuDO menu = CollUtil.isNotEmpty(wxMenu.getChildren())
                 ? new MpMenuDO().setName(wxMenu.getName())
-                : MpMenuConvert.INSTANCE.convert02(wxMenu);
+                : BeanUtils.toBean(wxMenu, MpMenuDO.class);
         // 设置菜单的公众号账号信息
         if (account != null) {
             menu.setAccountId(account.getId()).setAppId(account.getAppId());
@@ -131,7 +131,7 @@ public class MpMenuServiceImpl implements MpMenuService {
     }
 
     @Override
-    public void deleteMenuByAccountId(Long accountId) {
+    public void deleteMenuListByAccountId(Long accountId) {
         WxMpService mpService = mpServiceFactory.getRequiredMpService(accountId);
         // 第一步，同步公众号
         try {
@@ -141,7 +141,7 @@ public class MpMenuServiceImpl implements MpMenuService {
         }
 
         // 第二步，存储到数据库
-        mpMenuMapper.deleteByAccountId(accountId);
+        mpMenuMapper.deleteListByAccountId(accountId);
     }
 
     @Override

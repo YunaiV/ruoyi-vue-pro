@@ -35,7 +35,7 @@ public class MesDvSubjectServiceImpl implements MesDvSubjectService {
     private MesDvSubjectMapper subjectMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesDvCheckPlanSubjectService checkPlanSubjectService;
 
     @Override
@@ -87,11 +87,14 @@ public class MesDvSubjectServiceImpl implements MesDvSubjectService {
         if (subject == null) {
             throw exception(DV_SUBJECT_NOT_EXISTS);
         }
-        if (ObjUtil.notEqual(CommonStatusEnum.ENABLE.getStatus(), subject.getStatus())) {
+        if (!CommonStatusEnum.isEnable(subject.getStatus())) {
             throw exception(DV_SUBJECT_IS_DISABLE);
         }
     }
 
+    /**
+     * 校验点检保养项目编码唯一；编码为空时不校验
+     */
     private void validateSubjectCodeUnique(Long id, String code) {
         if (code == null) {
             return;

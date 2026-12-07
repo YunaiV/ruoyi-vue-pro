@@ -42,7 +42,7 @@ public class MesTmToolServiceImpl implements MesTmToolService {
     @Resource
     private MesWmBarcodeService barcodeService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesWmBatchService batchService;
 
     @Override
@@ -78,6 +78,9 @@ public class MesTmToolServiceImpl implements MesTmToolService {
         toolMapper.updateById(updateObj);
     }
 
+    /**
+     * 校验工具的保存数据：工具类型存在，编码唯一
+     */
     private void validateToolSaveData(Long id, MesTmToolSaveReqVO reqVO) {
         // 校验工具类型存在
         toolTypeService.validateToolTypeExists(reqVO.getToolTypeId());
@@ -98,12 +101,18 @@ public class MesTmToolServiceImpl implements MesTmToolService {
         toolMapper.deleteById(id);
     }
 
+    /**
+     * 校验工具台账存在
+     */
     private void validateToolExists(Long id) {
         if (toolMapper.selectById(id) == null) {
             throw exception(TM_TOOL_NOT_EXISTS);
         }
     }
 
+    /**
+     * 校验工具台账编码唯一；编码为空时不校验
+     */
     private void validateToolCodeUnique(Long id, String code) {
         if (code == null) {
             return;

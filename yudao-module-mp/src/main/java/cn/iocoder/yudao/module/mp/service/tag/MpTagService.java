@@ -34,7 +34,7 @@ public interface MpTagService {
     /**
      * 删除公众号标签
      *
-     * @param id    编号
+     * @param id 编号
      */
     void deleteTag(Long id);
 
@@ -48,11 +48,17 @@ public interface MpTagService {
 
     /**
      * 获得公众号标签详情
-     * @param id id查询
+     *
+     * @param id 编号
      * @return 公众号标签详情
      */
-    MpTagDO get(Long id);
+    MpTagDO getTag(Long id);
 
+    /**
+     * 获得公众号标签列表
+     *
+     * @return 公众号标签列表
+     */
     List<MpTagDO> getTagList();
 
     /**

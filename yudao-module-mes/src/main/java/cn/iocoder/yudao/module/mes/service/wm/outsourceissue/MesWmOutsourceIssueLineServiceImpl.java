@@ -41,7 +41,7 @@ public class MesWmOutsourceIssueLineServiceImpl implements MesWmOutsourceIssueLi
     @Resource
     private MesWmOutsourceIssueDetailService outsourceIssueDetailService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesWmOutsourceIssueService outsourceIssueService;
     @Resource
     private MesMdItemService itemService;
@@ -108,12 +108,18 @@ public class MesWmOutsourceIssueLineServiceImpl implements MesWmOutsourceIssueLi
         outsourceIssueLineMapper.deleteByIssueId(issueId);
     }
 
+    /**
+     * 校验外协发料单行存在
+     */
     private void validateOutsourceIssueLineExists(Long id) {
         if (outsourceIssueLineMapper.selectById(id) == null) {
             throw exception(WM_OUTSOURCE_ISSUE_LINE_NOT_EXISTS);
         }
     }
 
+    /**
+     * 校验外协发料单行的保存数据：发料单存在，物料存在且启用，物料在工单 BOM 中
+     */
     private void validateOutsourceIssueLineSaveData(MesWmOutsourceIssueLineSaveReqVO saveReqVO) {
         // 校验关联的发料单存在
         MesWmOutsourceIssueDO issue = outsourceIssueService.getOutsourceIssue(saveReqVO.getIssueId());
@@ -126,6 +132,9 @@ public class MesWmOutsourceIssueLineServiceImpl implements MesWmOutsourceIssueLi
         validateItemInWorkOrderBom(issue.getWorkOrderId(), saveReqVO.getItemId());
     }
 
+    /**
+     * 校验物料在外协工单的 BOM 中；发料单没有关联工单，或工单没有 BOM 时不校验
+     */
     private void validateItemInWorkOrderBom(Long workOrderId, Long itemId) {
         if (workOrderId == null) {
             return;

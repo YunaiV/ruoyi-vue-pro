@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.infra.controller.admin.codegen.vo.table;
 
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.iocoder.yudao.module.infra.enums.codegen.CodegenSceneEnum;
 import cn.iocoder.yudao.module.infra.enums.codegen.CodegenTemplateTypeEnum;
@@ -83,21 +84,21 @@ public class CodegenTableSaveReqVO {
     @JsonIgnore
     public boolean isParentMenuIdValid() {
         // 生成场景为管理后台时，必须设置上级菜单，不然生成的菜单 SQL 是无父级菜单的
-        return ObjectUtil.notEqual(getScene(), CodegenSceneEnum.ADMIN.getScene())
+        return ObjUtil.notEqual(getScene(), CodegenSceneEnum.ADMIN.getScene())
                 || getParentMenuId() != null;
     }
 
     @AssertTrue(message = "关联的父表信息不全")
     @JsonIgnore
     public boolean isSubValid() {
-        return ObjectUtil.notEqual(getTemplateType(), CodegenTemplateTypeEnum.SUB)
+        return ObjUtil.notEqual(getTemplateType(), CodegenTemplateTypeEnum.SUB.getType())
                 || (ObjectUtil.isAllNotEmpty(masterTableId, subJoinColumnId, subJoinMany));
     }
 
     @AssertTrue(message = "关联的树表信息不全")
     @JsonIgnore
     public boolean isTreeValid() {
-        return ObjectUtil.notEqual(templateType, CodegenTemplateTypeEnum.TREE)
+        return ObjUtil.notEqual(templateType, CodegenTemplateTypeEnum.TREE.getType())
                 || (ObjectUtil.isAllNotEmpty(treeParentColumnId, treeNameColumnId));
     }
 

@@ -38,6 +38,7 @@ import static cn.iocoder.yudao.module.pms.enums.ErrorCodeConstants.PROJECT_OWNER
 import static cn.iocoder.yudao.module.pms.enums.ErrorCodeConstants.PROJECT_STATUS_INVALID;
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
+import static java.util.Collections.singletonList;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -102,6 +103,7 @@ public class PmsProjectServiceImplTest extends BaseDbUnitTest {
         Long userId = randomLongId();
         PmsProjectDO project = randomProjectDO(PmsProjectStatusEnum.ACTIVE.getStatus());
         projectMapper.insert(project);
+        // mock 方法
         when(projectMemberService.hasProjectManagerPermission(project.getId(), userId)).thenReturn(false);
         // 准备参数
         PmsProjectSaveReqVO reqVO = randomProjectSaveReqVO(project.getId());
@@ -116,6 +118,7 @@ public class PmsProjectServiceImplTest extends BaseDbUnitTest {
         Long userId = randomLongId();
         PmsProjectDO openProject = randomProjectDO(PmsProjectStatusEnum.ACTIVE.getStatus()).setOpenStatus(true);
         projectMapper.insert(openProject);
+        // mock 方法
         when(projectMemberService.getProjectIdListByUserId(userId)).thenReturn(emptyList());
         // 准备参数
         PmsProjectPageReqVO reqVO = new PmsProjectPageReqVO()
@@ -140,6 +143,7 @@ public class PmsProjectServiceImplTest extends BaseDbUnitTest {
         newProject.setCreateTime(LocalDateTime.now().minusDays(1));
         projectMapper.insert(oldProject);
         projectMapper.insert(newProject);
+        // mock 方法
         when(projectMemberService.getProjectIdListByUserId(userId)).thenReturn(emptyList());
         // 准备参数
         PmsProjectPageReqVO reqVO = new PmsProjectPageReqVO()
@@ -165,6 +169,7 @@ public class PmsProjectServiceImplTest extends BaseDbUnitTest {
         projectMapper.insert(nonMemberProject);
         PmsProjectDO archivedProject = randomProjectDO(PmsProjectStatusEnum.ARCHIVED.getStatus());
         projectMapper.insert(archivedProject);
+        // mock 方法
         when(projectFavoriteService.getFavoriteProjectIdListByUserId(userId))
                 .thenReturn(asList(favoriteProject.getId(), nonMemberProject.getId(), archivedProject.getId()));
         when(projectMemberService.getProjectIdListByUserId(userId))
@@ -184,6 +189,7 @@ public class PmsProjectServiceImplTest extends BaseDbUnitTest {
         Long userId = randomLongId();
         PmsProjectDO project = randomProjectDO(PmsProjectStatusEnum.ACTIVE.getStatus());
         projectMapper.insert(project);
+        // mock 方法
         when(projectMemberService.validateProjectReadable(project.getId(), userId)).thenReturn(project);
         when(projectMemberService.hasProjectManagerPermission(project.getId(), userId)).thenReturn(true);
 
@@ -204,6 +210,7 @@ public class PmsProjectServiceImplTest extends BaseDbUnitTest {
         Long userId = randomLongId();
         PmsProjectDO project = randomProjectDO(PmsProjectStatusEnum.ACTIVE.getStatus());
         projectMapper.insert(project);
+        // mock 方法
         when(projectMemberService.hasProjectManagerPermission(project.getId(), userId)).thenReturn(true);
 
         // 调用
@@ -224,6 +231,7 @@ public class PmsProjectServiceImplTest extends BaseDbUnitTest {
         PmsProjectDO project = randomProjectDO(PmsProjectStatusEnum.ARCHIVED.getStatus())
                 .setArchiveTime(LocalDateTime.now());
         projectMapper.insert(project);
+        // mock 方法
         when(projectMemberService.validateProjectReadable(project.getId(), userId)).thenReturn(project);
         when(projectMemberService.hasProjectManagerPermission(project.getId(), userId)).thenReturn(true);
 
@@ -243,6 +251,7 @@ public class PmsProjectServiceImplTest extends BaseDbUnitTest {
         Long userId = randomLongId();
         PmsProjectDO project = randomProjectDO(PmsProjectStatusEnum.RECYCLED.getStatus());
         projectMapper.insert(project);
+        // mock 方法
         when(projectMemberService.hasProjectOwnerPermission(project.getId(), userId)).thenReturn(true);
 
         // 调用
@@ -272,6 +281,7 @@ public class PmsProjectServiceImplTest extends BaseDbUnitTest {
         Long userId = randomLongId();
         PmsProjectDO project = randomProjectDO(PmsProjectStatusEnum.ACTIVE.getStatus());
         projectMapper.insert(project);
+        // mock 方法
         when(projectMemberService.hasProjectOwnerPermission(project.getId(), userId)).thenReturn(true);
 
         // 调用，并断言异常
@@ -284,6 +294,7 @@ public class PmsProjectServiceImplTest extends BaseDbUnitTest {
         Long userId = randomLongId();
         PmsProjectDO project = randomProjectDO(PmsProjectStatusEnum.RECYCLED.getStatus());
         projectMapper.insert(project);
+        // mock 方法
         when(projectMemberService.hasProjectOwnerPermission(project.getId(), userId)).thenReturn(false);
 
         // 调用，并断言异常
@@ -301,6 +312,7 @@ public class PmsProjectServiceImplTest extends BaseDbUnitTest {
                 PmsWorkItemStatusTypeEnum.PROCESSING.getType(), 2);
         PmsWorkItemDO completedWorkItem = randomWorkItemDO(randomLongId(),
                 PmsWorkItemTypeEnum.REQUIREMENT.getType(), PmsWorkItemStatusTypeEnum.COMPLETED.getType(), 3);
+        // mock 方法
         when(workItemService.getActiveWorkItemListByProjectId(projectId))
                 .thenReturn(Arrays.asList(pendingWorkItem, processingWorkItem, completedWorkItem));
 
@@ -316,6 +328,80 @@ public class PmsProjectServiceImplTest extends BaseDbUnitTest {
         assertEquals(14, overview.getCompletedTrends().size());
         assertEquals(2, overview.getAssignedWorkItems().size());
         verify(projectMemberService).validateProjectReadable(projectId, userId);
+    }
+
+    @Test
+    public void testUpdateProject_success() {
+        // 准备参数
+        Long userId = randomLongId();
+        // mock 数据
+        PmsProjectDO project = randomProjectDO(PmsProjectStatusEnum.ACTIVE.getStatus());
+        projectMapper.insert(project);
+        // mock 方法
+        when(projectMemberService.hasProjectManagerPermission(project.getId(), userId)).thenReturn(true);
+        // 准备参数（请求里带了另一种项目类型）
+        PmsProjectSaveReqVO reqVO = randomProjectSaveReqVO(project.getId()).setType(2);
+
+        // 调用
+        projectService.updateProject(reqVO, userId);
+        // 断言：基本信息已更新，项目类型和状态不能通过表单修改
+        PmsProjectDO dbProject = projectMapper.selectById(project.getId());
+        assertEquals("新项目名称", dbProject.getName());
+        assertEquals(true, dbProject.getOpenStatus());
+        assertEquals(1, dbProject.getType());
+        assertEquals(PmsProjectStatusEnum.ACTIVE.getStatus(), dbProject.getStatus());
+    }
+
+    @Test
+    public void testUpdateProject_archivedStatusInvalid() {
+        // 准备参数
+        Long userId = randomLongId();
+        // mock 数据（已归档的项目不能修改）
+        PmsProjectDO project = randomProjectDO(PmsProjectStatusEnum.ARCHIVED.getStatus());
+        projectMapper.insert(project);
+        // 准备参数
+        PmsProjectSaveReqVO reqVO = randomProjectSaveReqVO(project.getId());
+
+        // 调用，并断言异常
+        assertServiceException(() -> projectService.updateProject(reqVO, userId), PROJECT_STATUS_INVALID);
+        // 断言：项目名称没有被修改
+        assertEquals("测试项目", projectMapper.selectById(project.getId()).getName());
+    }
+
+    @Test
+    public void testRestoreProject_activeStatusInvalid() {
+        // 准备参数
+        Long userId = randomLongId();
+        // mock 数据（进行中的项目不需要恢复）
+        PmsProjectDO project = randomProjectDO(PmsProjectStatusEnum.ACTIVE.getStatus());
+        projectMapper.insert(project);
+
+        // 调用，并断言异常
+        assertServiceException(() -> projectService.restoreProject(project.getId(), userId), PROJECT_STATUS_INVALID);
+    }
+
+    @Test
+    public void testGetProjectPage_archivedOnlyManagedProject() {
+        // 准备参数
+        Long userId = randomLongId();
+        // mock 数据（两个已归档项目：一个由当前用户管理，另一个是别人的公开项目）
+        PmsProjectDO managedProject = randomProjectDO(PmsProjectStatusEnum.ARCHIVED.getStatus());
+        projectMapper.insert(managedProject);
+        PmsProjectDO otherProject = randomProjectDO(PmsProjectStatusEnum.ARCHIVED.getStatus()).setOpenStatus(true);
+        projectMapper.insert(otherProject);
+        // mock 方法
+        when(projectMemberService.getManagedProjectIdListByUserId(userId))
+                .thenReturn(singletonList(managedProject.getId()));
+        // 准备参数
+        PmsProjectPageReqVO reqVO = new PmsProjectPageReqVO()
+                .setSceneType(PmsProjectSceneTypeEnum.ALL.getType())
+                .setStatus(PmsProjectStatusEnum.ARCHIVED.getStatus());
+
+        // 调用
+        PageResult<PmsProjectDO> pageResult = projectService.getProjectPage(reqVO, userId);
+        // 断言：归档列表只返回当前用户管理的项目，公开项目也不例外
+        assertEquals(1, pageResult.getTotal());
+        assertEquals(managedProject.getId(), pageResult.getList().get(0).getId());
     }
 
     // ========== 随机对象 ==========

@@ -151,6 +151,6 @@ public interface ProductSpuService {
      * @param incrCount 增加的数量
      */
     @Async
-    void updateBrowseCount(Long id, int incrCount);
+    void updateSpuBrowseCountIncr(Long id, int incrCount);
 
 }

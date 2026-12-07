@@ -45,7 +45,7 @@ public class AppCartController {
     @PutMapping("/update-selected")
     @Operation(summary = "更新购物车商品选中")
     public CommonResult<Boolean> updateCartSelected(@Valid @RequestBody AppCartUpdateSelectedReqVO updateReqVO) {
-        cartService.updateCartSelected(getLoginUserId(), updateReqVO);
+        cartService.updateCartListSelected(getLoginUserId(), updateReqVO);
         return success(true);
     }
 
@@ -60,7 +60,7 @@ public class AppCartController {
     @Operation(summary = "删除购物车商品")
     @Parameter(name = "ids", description = "购物车商品编号", required = true, example = "1024,2048")
     public CommonResult<Boolean> deleteCart(@RequestParam("ids") List<Long> ids) {
-        cartService.deleteCart(getLoginUserId(), ids);
+        cartService.deleteCartList(getLoginUserId(), ids);
         return success(true);
     }
 

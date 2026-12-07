@@ -11,7 +11,7 @@ import cn.iocoder.yudao.module.pay.dal.dataobject.app.PayAppDO;
 import cn.iocoder.yudao.module.pay.dal.mysql.app.PayAppMapper;
 import cn.iocoder.yudao.module.pay.service.order.PayOrderService;
 import cn.iocoder.yudao.module.pay.service.refund.PayRefundService;
-import org.junit.jupiter.api.Disabled;
+import javax.annotation.Resource;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
@@ -36,7 +36,6 @@ import static org.mockito.Mockito.when;
  *
  * @author aquan
  */
-@Disabled // TODO 芋艿：后续 fix 补充的单测
 @Import(PayAppServiceImpl.class)
 public class PayAppServiceTest extends BaseDbUnitTest {
 
@@ -71,17 +70,17 @@ public class PayAppServiceTest extends BaseDbUnitTest {
     public void testUpdateApp_success() {
         // mock 数据
         PayAppDO dbApp = randomPojo(PayAppDO.class);
-        appMapper.insert(dbApp);// @Sql: 先插入出一条存在的数据
+        appMapper.insert(dbApp);
         // 准备参数
         PayAppUpdateReqVO reqVO = randomPojo(PayAppUpdateReqVO.class, o -> {
             o.setStatus(CommonStatusEnum.ENABLE.getStatus());
-            o.setOrderNotifyUrl(randomURL()).setRefundNotifyUrl(randomURL());
+            o.setOrderNotifyUrl(randomURL()).setRefundNotifyUrl(randomURL()).setTransferNotifyUrl(randomURL());
             o.setId(dbApp.getId()); // 设置更新的 ID
         });
 
         // 调用
         appService.updateApp(reqVO);
-        // 校验是否更新正确
+        // 断言
         PayAppDO app = appMapper.selectById(reqVO.getId()); // 获取最新的
         assertPojoEquals(reqVO, app);
     }
@@ -91,8 +90,64 @@ public class PayAppServiceTest extends BaseDbUnitTest {
         // 准备参数
         PayAppUpdateReqVO reqVO = randomPojo(PayAppUpdateReqVO.class, o ->
                 o.setStatus((RandomUtil.randomEle(CommonStatusEnum.values()).getStatus())));
-        // 调用, 并断言异常
+
+        // 调用，并断言异常
         assertServiceException(() -> appService.updateApp(reqVO), APP_NOT_FOUND);
+    }
+
+    @Test
+    public void testCreateApp_appKeyExists() {
+        // mock 数据
+        PayAppDO dbApp = randomPojo(PayAppDO.class);
+        appMapper.insert(dbApp);
+        // 准备参数：使用已存在的应用标识
+        PayAppCreateReqVO reqVO = randomPojo(PayAppCreateReqVO.class, o ->
+                o.setStatus(CommonStatusEnum.ENABLE.getStatus()).setAppKey(dbApp.getAppKey()));
+
+        // 调用，并断言异常
+        assertServiceException(() -> appService.createApp(reqVO), APP_KEY_EXISTS);
+        // 断言：没有新增应用
+        assertEquals(1, appMapper.selectCount());
+    }
+
+    @Test
+    public void testUpdateApp_appKeyExists() {
+        // mock 数据（两个应用）
+        PayAppDO dbApp01 = randomPojo(PayAppDO.class);
+        appMapper.insert(dbApp01);
+        PayAppDO dbApp02 = randomPojo(PayAppDO.class);
+        appMapper.insert(dbApp02);
+        // 准备参数：把应用 02 的应用标识，改成应用 01 的
+        PayAppUpdateReqVO reqVO = randomPojo(PayAppUpdateReqVO.class, o -> {
+            o.setStatus(CommonStatusEnum.ENABLE.getStatus());
+            o.setAppKey(dbApp01.getAppKey());
+            o.setId(dbApp02.getId());
+        });
+
+        // 调用，并断言异常
+        assertServiceException(() -> appService.updateApp(reqVO), APP_KEY_EXISTS);
+        // 断言：应用 02 的应用标识未变化
+        assertEquals(dbApp02.getAppKey(), appMapper.selectById(dbApp02.getId()).getAppKey());
+    }
+
+    @Test
+    public void testUpdateApp_appKeyNotChanged() {
+        // mock 数据
+        PayAppDO dbApp = randomPojo(PayAppDO.class);
+        appMapper.insert(dbApp);
+        // 准备参数：应用标识保持不变，只修改应用名
+        PayAppUpdateReqVO reqVO = randomPojo(PayAppUpdateReqVO.class, o -> {
+            o.setStatus(CommonStatusEnum.ENABLE.getStatus());
+            o.setAppKey(dbApp.getAppKey()).setName("新的应用名");
+            o.setId(dbApp.getId());
+        });
+
+        // 调用
+        appService.updateApp(reqVO);
+        // 断言：自己的应用标识不算重复，更新成功
+        PayAppDO app = appMapper.selectById(dbApp.getId());
+        assertEquals("新的应用名", app.getName());
+        assertEquals(dbApp.getAppKey(), app.getAppKey());
     }
 
     @Test
@@ -100,11 +155,11 @@ public class PayAppServiceTest extends BaseDbUnitTest {
         // mock 数据
         PayAppDO dbApp = randomPojo(PayAppDO.class, o ->
                 o.setStatus(CommonStatusEnum.DISABLE.getStatus()));
-        appMapper.insert(dbApp);// @Sql: 先插入出一条存在的数据
-
+        appMapper.insert(dbApp);
         // 准备参数
         Long id = dbApp.getId();
         Integer status = CommonStatusEnum.ENABLE.getStatus();
+
         // 调用
         appService.updateAppStatus(id, status);
         // 断言
@@ -116,13 +171,13 @@ public class PayAppServiceTest extends BaseDbUnitTest {
     public void testDeleteApp_success() {
         // mock 数据
         PayAppDO dbApp = randomPojo(PayAppDO.class);
-        appMapper.insert(dbApp);// @Sql: 先插入出一条存在的数据
+        appMapper.insert(dbApp);
         // 准备参数
         Long id = dbApp.getId();
 
         // 调用
         appService.deleteApp(id);
-        // 校验数据不存在了
+        // 断言
         assertNull(appMapper.selectById(id));
     }
 
@@ -131,7 +186,7 @@ public class PayAppServiceTest extends BaseDbUnitTest {
         // 准备参数
         Long id = randomLongId();
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> appService.deleteApp(id), APP_NOT_FOUND);
     }
 
@@ -139,57 +194,61 @@ public class PayAppServiceTest extends BaseDbUnitTest {
     public void testDeleteApp_existOrder() {
         // mock 数据
         PayAppDO dbApp = randomPojo(PayAppDO.class);
-        appMapper.insert(dbApp);// @Sql: 先插入出一条存在的数据
+        appMapper.insert(dbApp);
         // 准备参数
         Long id = dbApp.getId();
-        // mock 订单有订单
+        // mock 方法（应用下存在订单）
         when(orderService.getOrderCountByAppId(eq(id))).thenReturn(10L);
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> appService.deleteApp(id), APP_EXIST_ORDER_CANT_DELETE);
+        // 断言：应用未被删除
+        assertNotNull(appMapper.selectById(id));
     }
 
     @Test
     public void testDeleteApp_existRefund() {
         // mock 数据
         PayAppDO dbApp = randomPojo(PayAppDO.class);
-        appMapper.insert(dbApp);// @Sql: 先插入出一条存在的数据
+        appMapper.insert(dbApp);
         // 准备参数
         Long id = dbApp.getId();
-        // mock 订单有订单
+        // mock 方法（应用下存在退款单）
         when(refundService.getRefundCountByAppId(eq(id))).thenReturn(10L);
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> appService.deleteApp(id), APP_EXIST_REFUND_CANT_DELETE);
+        // 断言：应用未被删除
+        assertNotNull(appMapper.selectById(id));
     }
 
     @Test
-    public void testApp() {
+    public void testGetApp() {
         // mock 数据
         PayAppDO dbApp = randomPojo(PayAppDO.class);
-        appMapper.insert(dbApp);// @Sql: 先插入出一条存在的数据
+        appMapper.insert(dbApp);
         // 准备参数
         Long id = dbApp.getId();
 
         // 调用
         PayAppDO app = appService.getApp(id);
-        // 校验数据一致
+        // 断言
         assertPojoEquals(app, dbApp);
     }
 
     @Test
-    public void testAppMap() {
+    public void testGetAppMap() {
         // mock 数据
         PayAppDO dbApp01 = randomPojo(PayAppDO.class);
-        appMapper.insert(dbApp01);// @Sql: 先插入出一条存在的数据
+        appMapper.insert(dbApp01);
         PayAppDO dbApp02 = randomPojo(PayAppDO.class);
-        appMapper.insert(dbApp02);// @Sql: 先插入出一条存在的数据
+        appMapper.insert(dbApp02);
         // 准备参数
         Long id = dbApp01.getId();
 
         // 调用
         Map<Long, PayAppDO> appMap = appService.getAppMap(singleton(id));
-        // 校验数据一致
+        // 断言
         assertEquals(1, appMap.size());
         assertPojoEquals(dbApp01, appMap.get(id));
     }
@@ -202,7 +261,6 @@ public class PayAppServiceTest extends BaseDbUnitTest {
             o.setStatus(CommonStatusEnum.ENABLE.getStatus());
             o.setCreateTime(buildTime(2021,11,20));
         });
-
         appMapper.insert(dbApp);
         // 测试 name 不匹配
         appMapper.insert(cloneIgnoreId(dbApp, o -> o.setName("敏敏姐的杂货铺")));
@@ -225,36 +283,37 @@ public class PayAppServiceTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testValidPayApp_success() {
+    public void testValidatePayApp_success() {
         // mock 数据
         PayAppDO dbApp = randomPojo(PayAppDO.class,
                 o -> o.setStatus(CommonStatusEnum.ENABLE.getStatus()));
-        appMapper.insert(dbApp);// @Sql: 先插入出一条存在的数据
+        appMapper.insert(dbApp);
         // 准备参数
         Long id = dbApp.getId();
 
         // 调用
-        PayAppDO app = appService.validPayApp(id);
-        // 校验数据一致
+        PayAppDO app = appService.validatePayApp(id);
+        // 断言
         assertPojoEquals(app, dbApp);
     }
 
     @Test
-    public void testValidPayApp_notFound() {
-        assertServiceException(() -> appService.validPayApp(randomLongId()), APP_NOT_FOUND);
+    public void testValidatePayApp_notFound() {
+        // 调用，并断言异常
+        assertServiceException(() -> appService.validatePayApp(randomLongId()), APP_NOT_FOUND);
     }
 
     @Test
-    public void testValidPayApp_disable() {
+    public void testValidatePayApp_disable() {
         // mock 数据
         PayAppDO dbApp = randomPojo(PayAppDO.class,
                 o -> o.setStatus(CommonStatusEnum.DISABLE.getStatus()));
-        appMapper.insert(dbApp);// @Sql: 先插入出一条存在的数据
+        appMapper.insert(dbApp);
         // 准备参数
         Long id = dbApp.getId();
 
         // 调用，并断言异常
-        assertServiceException(() -> appService.validPayApp(id), APP_IS_DISABLE);
+        assertServiceException(() -> appService.validatePayApp(id), APP_IS_DISABLE);
     }
 
 }

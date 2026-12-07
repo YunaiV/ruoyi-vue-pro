@@ -137,7 +137,7 @@ public class IotDataRuleServiceImpl implements IotDataRuleService {
         // 1. 校验数据源配置
         validateSourceConfigs(reqVO.getSourceConfigs());
         // 2. 校验数据目的
-        dataSinkService.validateDataSinksExist(reqVO.getSinkIds());
+        dataSinkService.validateDataSinkList(reqVO.getSinkIds());
     }
 
     /**
@@ -147,11 +147,11 @@ public class IotDataRuleServiceImpl implements IotDataRuleService {
      */
     private void validateSourceConfigs(List<IotDataRuleDO.SourceConfig> sourceConfigs) {
         // 1. 校验产品
-        productService.validateProductsExist(
+        productService.validateProductList(
                 convertSet(sourceConfigs, IotDataRuleDO.SourceConfig::getProductId));
 
         // 2. 校验设备
-        deviceService.validateDeviceListExists(convertSet(sourceConfigs, IotDataRuleDO.SourceConfig::getDeviceId,
+        deviceService.validateDeviceList(convertSet(sourceConfigs, IotDataRuleDO.SourceConfig::getDeviceId,
                 config -> ObjUtil.notEqual(config.getDeviceId(), IotDeviceDO.DEVICE_ID_ALL)));
 
         // 3. 校验物模型存在
@@ -173,7 +173,7 @@ public class IotDataRuleServiceImpl implements IotDataRuleService {
                             productId -> new HashSet<>()).add(config.getIdentifier());
         }
         for (Map.Entry<Long, Set<String>> entry : productIdIdentifiers.entrySet()) {
-            thingModelService.validateThingModelListExists(entry.getKey(), entry.getValue());
+            thingModelService.validateThingModelList(entry.getKey(), entry.getValue());
         }
     }
 

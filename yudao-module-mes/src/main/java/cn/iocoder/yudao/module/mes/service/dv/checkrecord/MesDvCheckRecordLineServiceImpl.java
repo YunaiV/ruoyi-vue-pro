@@ -29,7 +29,7 @@ public class MesDvCheckRecordLineServiceImpl implements MesDvCheckRecordLineServ
     private MesDvCheckRecordLineMapper checkRecordLineMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesDvCheckRecordService checkRecordService;
 
     @Override
@@ -68,7 +68,7 @@ public class MesDvCheckRecordLineServiceImpl implements MesDvCheckRecordLineServ
     }
 
     @Override
-    public void deleteByRecordId(Long recordId) {
+    public void deleteCheckRecordLineByRecordId(Long recordId) {
         checkRecordLineMapper.deleteByRecordId(recordId);
     }
 

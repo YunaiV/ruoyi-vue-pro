@@ -35,7 +35,7 @@ public interface MesProWorkOrderMapper extends BaseMapperX<MesProWorkOrderDO> {
         return selectOne(MesProWorkOrderDO::getCode, code);
     }
 
-    default void updateProducedQuantity(Long id, BigDecimal incrQuantityProduced) {
+    default void updateQuantityProducedIncr(Long id, BigDecimal incrQuantityProduced) {
         update(null, new LambdaUpdateWrapper<MesProWorkOrderDO>()
                 .eq(MesProWorkOrderDO::getId, id)
                 .setIncrBy(MesProWorkOrderDO::getQuantityProduced, incrQuantityProduced));

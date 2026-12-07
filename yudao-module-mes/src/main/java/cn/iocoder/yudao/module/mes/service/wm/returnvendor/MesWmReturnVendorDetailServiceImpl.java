@@ -30,7 +30,7 @@ public class MesWmReturnVendorDetailServiceImpl implements MesWmReturnVendorDeta
     private MesWmReturnVendorDetailMapper returnVendorDetailMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesWmReturnVendorLineService returnVendorLineService;
     @Resource
     private MesMdItemService itemService;
@@ -115,6 +115,9 @@ public class MesWmReturnVendorDetailServiceImpl implements MesWmReturnVendorDeta
         returnVendorDetailMapper.deleteByLineId(lineId);
     }
 
+    /**
+     * 校验供应商退货明细存在
+     */
     private void validateReturnVendorDetailExists(Long id) {
         if (returnVendorDetailMapper.selectById(id) == null) {
             throw exception(WM_RETURN_VENDOR_DETAIL_NOT_EXISTS);

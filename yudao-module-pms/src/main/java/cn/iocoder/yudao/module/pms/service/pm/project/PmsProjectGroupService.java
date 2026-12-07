@@ -39,7 +39,7 @@ public interface PmsProjectGroupService {
      * @param sortReqVO 排序信息
      * @param userId 后台用户编号
      */
-    void updateProjectGroupSort(PmsProjectGroupSortReqVO sortReqVO, Long userId);
+    void updateProjectGroupListSort(PmsProjectGroupSortReqVO sortReqVO, Long userId);
 
     /**
      * 删除项目分组

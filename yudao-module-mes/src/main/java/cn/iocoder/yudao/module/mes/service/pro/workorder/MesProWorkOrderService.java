@@ -64,7 +64,7 @@ public interface MesProWorkOrderService {
      * @param code 编码
      * @return 生产工单
      */
-    MesProWorkOrderDO getWorkOrder(String code);
+    MesProWorkOrderDO getWorkOrderByCode(String code);
 
     /**
      * 获得生产工单分页
@@ -127,7 +127,7 @@ public interface MesProWorkOrderService {
      * @param id                   工单编号
      * @param incrQuantityProduced 本次已生产数量增量
      */
-    void updateProducedQuantity(Long id, BigDecimal incrQuantityProduced);
+    void updateWorkOrderQuantityProducedIncr(Long id, BigDecimal incrQuantityProduced);
 
     /**
      * 根据供应商 ID 统计工单数量

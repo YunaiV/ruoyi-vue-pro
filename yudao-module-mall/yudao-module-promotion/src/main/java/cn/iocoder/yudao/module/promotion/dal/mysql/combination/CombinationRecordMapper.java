@@ -32,14 +32,17 @@ public interface CombinationRecordMapper extends BaseMapperX<CombinationRecordDO
     }
 
     /**
-     * 查询拼团记录
+     * 查询指定编号、指定状态的拼团记录
      *
-     * @param headId 团长编号
+     * 参团时传入团长的拼团记录编号，用于查询进行中的团长记录
+     *
+     * @param id     拼团记录编号
+     * @param status 拼团状态
      * @return 拼团记录
      */
-    default CombinationRecordDO selectByHeadId(Long headId, Integer status) {
+    default CombinationRecordDO selectByIdAndStatus(Long id, Integer status) {
         return selectOne(new LambdaQueryWrapperX<CombinationRecordDO>()
-                .eq(CombinationRecordDO::getId, headId)
+                .eq(CombinationRecordDO::getId, id)
                 .eq(CombinationRecordDO::getStatus, status));
     }
 
@@ -76,8 +79,16 @@ public interface CombinationRecordMapper extends BaseMapperX<CombinationRecordDO
                 .orderByDesc(CombinationRecordDO::getId), count);
     }
 
-    default Map<Long, Integer> selectCombinationRecordCountMapByActivityIdAndStatusAndHeadId(Collection<Long> activityIds,
-                                                                                             Integer status, Long headId) {
+    /**
+     * 按活动分组，统计参与拼团的用户数（按 user_id 去重）
+     *
+     * @param activityIds 活动编号数组
+     * @param status      拼团状态，可为 null
+     * @param headId      团长编号，可为 null
+     * @return key：活动编号；value：去重后的用户数
+     */
+    default Map<Long, Integer> selectCountMapByActivityIdsAndStatusAndHeadId(Collection<Long> activityIds,
+                                                                             Integer status, Long headId) {
         // SQL count 查询
         List<Map<String, Object>> result = selectMaps(new QueryWrapper<CombinationRecordDO>()
                 .select("COUNT(DISTINCT(user_id)) AS recordCount, activity_id AS activityId")
@@ -114,7 +125,7 @@ public interface CombinationRecordMapper extends BaseMapperX<CombinationRecordDO
      * @param headId       团长编号，可为 null
      * @return 记录数
      */
-    default Long selectCountByHeadAndStatusAndVirtualGroup(Integer status, Boolean virtualGroup, Long headId) {
+    default Long selectCountByStatusAndVirtualGroupAndHeadId(Integer status, Boolean virtualGroup, Long headId) {
         return selectCount(new LambdaQueryWrapperX<CombinationRecordDO>()
                 .eqIfPresent(CombinationRecordDO::getStatus, status)
                 .eqIfPresent(CombinationRecordDO::getVirtualGroup, virtualGroup)

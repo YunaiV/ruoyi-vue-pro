@@ -7,8 +7,6 @@ import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 
 /**
  * OA 任务反馈日志 DO
@@ -18,8 +16,6 @@ import lombok.ToString;
 @TableName("oa_task_log")
 @KeySequence("oa_task_log_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class OaTaskLogDO extends BaseDO {
 
     /**

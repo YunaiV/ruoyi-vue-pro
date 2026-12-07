@@ -38,7 +38,7 @@ public class MesProProcessServiceImpl implements MesProProcessService {
     @Resource
     private MesProProcessContentService processContentService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesProRouteProcessService routeProcessService;
 
     @Override
@@ -93,37 +93,40 @@ public class MesProProcessServiceImpl implements MesProProcessService {
         if (process == null) {
             throw exception(PRO_PROCESS_NOT_EXISTS);
         }
-        if (ObjUtil.notEqual(CommonStatusEnum.ENABLE.getStatus(), process.getStatus())) {
+        if (!CommonStatusEnum.isEnable(process.getStatus())) {
             throw exception(PRO_PROCESS_IS_DISABLE);
         }
     }
 
+    /**
+     * 校验工序编码唯一
+     */
     private void validateProcessCodeUnique(Long id, String code) {
         MesProProcessDO process = processMapper.selectByCode(code);
         if (process == null) {
             return;
         }
-        if (id == null) {
-            throw exception(PRO_PROCESS_CODE_EXISTS);
-        }
-        if (!process.getId().equals(id)) {
+        if (ObjUtil.notEqual(process.getId(), id)) {
             throw exception(PRO_PROCESS_CODE_EXISTS);
         }
     }
 
+    /**
+     * 校验工序名称唯一
+     */
     private void validateProcessNameUnique(Long id, String name) {
         MesProProcessDO process = processMapper.selectByName(name);
         if (process == null) {
             return;
         }
-        if (id == null) {
-            throw exception(PRO_PROCESS_NAME_EXISTS);
-        }
-        if (!process.getId().equals(id)) {
+        if (ObjUtil.notEqual(process.getId(), id)) {
             throw exception(PRO_PROCESS_NAME_EXISTS);
         }
     }
 
+    /**
+     * 校验工序的保存数据：编码、名称唯一
+     */
     private void validateProcessSaveData(MesProProcessSaveReqVO saveReqVO) {
         // 1. 校验编码唯一
         validateProcessCodeUnique(saveReqVO.getId(), saveReqVO.getCode());

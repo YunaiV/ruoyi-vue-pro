@@ -35,12 +35,12 @@ public class MesWmItemReceiptLineServiceImpl implements MesWmItemReceiptLineServ
     private MesWmItemReceiptLineMapper itemReceiptLineMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesWmItemReceiptService itemReceiptService;
     @Resource
     private MesWmItemReceiptDetailService itemReceiptDetailService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesWmArrivalNoticeLineService arrivalNoticeLineService;
     @Resource
     private MesWmBatchService batchService;
@@ -85,6 +85,9 @@ public class MesWmItemReceiptLineServiceImpl implements MesWmItemReceiptLineServ
         itemReceiptLineMapper.updateById(updateObj);
     }
 
+    /**
+     * 校验采购入库单行的保存数据：关联的到货通知单行有效
+     */
     private void validateItemReceiptLineSaveData(MesWmItemReceiptDO receipt, MesWmItemReceiptLineSaveReqVO reqVO) {
         // 校验关联到货通知单行
         validateArrivalNoticeLine(receipt, reqVO.getArrivalNoticeLineId());
@@ -156,6 +159,9 @@ public class MesWmItemReceiptLineServiceImpl implements MesWmItemReceiptLineServ
         }
     }
 
+    /**
+     * 校验采购入库单行存在
+     */
     private MesWmItemReceiptLineDO validateItemReceiptLineExists(Long id) {
         MesWmItemReceiptLineDO line = itemReceiptLineMapper.selectById(id);
         if (line == null) {

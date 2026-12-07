@@ -140,7 +140,7 @@ public class CouponTemplateServiceImpl implements CouponTemplateService {
 
     @Override
     public void updateCouponTemplateTakeCount(Long id, int incrCount) {
-        int updateCount = couponTemplateMapper.updateTakeCount(id, incrCount);
+        int updateCount = couponTemplateMapper.updateTakeCountIncr(id, incrCount);
         if (updateCount == 0) {
             throw exception(COUPON_TEMPLATE_NOT_ENOUGH);
         }

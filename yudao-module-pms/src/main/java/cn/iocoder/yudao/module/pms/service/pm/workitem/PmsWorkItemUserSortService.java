@@ -18,7 +18,7 @@ public interface PmsWorkItemUserSortService {
      * @param workItemIds 工作项编号列表
      * @param userId 用户编号
      */
-    void updateWorkItemUserSort(Long projectId, List<Long> workItemIds, Long userId);
+    void updateWorkItemUserSortList(Long projectId, List<Long> workItemIds, Long userId);
 
     /**
      * 按用户保存的顺序排列待规划工作项
@@ -34,13 +34,13 @@ public interface PmsWorkItemUserSortService {
      *
      * @param workItemId 工作项编号
      */
-    void deleteWorkItemUserSortByWorkItemId(Long workItemId);
+    void deleteWorkItemUserSortListByWorkItemId(Long workItemId);
 
     /**
      * 删除项目的个人排序
      *
      * @param projectId 项目编号
      */
-    void deleteWorkItemUserSortByProjectId(Long projectId);
+    void deleteWorkItemUserSortListByProjectId(Long projectId);
 
 }

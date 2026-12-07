@@ -191,7 +191,7 @@ public class ImGroupController {
         Map<Long, ImGroupMemberDO> memberMap = convertMap(
                 groupMemberService.getGroupMemberListByUserId(loginUserId), ImGroupMemberDO::getGroupId);
         Set<Long> activeGroupIds = convertSet(memberMap.values(), ImGroupMemberDO::getGroupId,
-                member -> CommonStatusEnum.ENABLE.getStatus().equals(member.getStatus()));
+                member -> CommonStatusEnum.isEnable(member.getStatus()));
         Set<Long> allMessageIds = convertSetByFlatMap(groups, group -> activeGroupIds.contains(group.getId())
                 ? CollUtil.emptyIfNull(group.getPinnedMessageIds()).stream() : Stream.empty());
         Map<Long, ImGroupMessageDO> messageMap = groupMessageService.getGroupMessageMap(allMessageIds);
@@ -207,8 +207,8 @@ public class ImGroupController {
                 return groupVO;
             }
             // 按 pin 顺序输出，已被删除的消息（messageMap 没命中）跳过
-            List<ImGroupMessageDO> pinnedMesages = convertList(group.getPinnedMessageIds(), messageMap::get);
-            return groupVO.setPinnedMessages(BeanUtils.toBean(pinnedMesages, ImGroupMessageRespVO.class));
+            List<ImGroupMessageDO> pinnedMessages = convertList(group.getPinnedMessageIds(), messageMap::get);
+            return groupVO.setPinnedMessages(BeanUtils.toBean(pinnedMessages, ImGroupMessageRespVO.class));
         });
     }
 

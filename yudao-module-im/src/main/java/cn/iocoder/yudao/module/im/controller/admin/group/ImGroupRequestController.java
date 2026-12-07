@@ -143,7 +143,7 @@ public class ImGroupRequestController {
     private boolean isGroupOwnerOrAdmin(Long groupId, Long userId) {
         ImGroupMemberDO member = groupMemberService.getGroupMember(groupId, userId);
         return member != null
-                && !CommonStatusEnum.DISABLE.getStatus().equals(member.getStatus())
+                && CommonStatusEnum.isEnable(member.getStatus())
                 && ImGroupMemberRoleEnum.isOwnerOrAdmin(member.getRole());
     }
 

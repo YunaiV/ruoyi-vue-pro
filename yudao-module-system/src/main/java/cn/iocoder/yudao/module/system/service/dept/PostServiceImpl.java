@@ -150,7 +150,7 @@ public class PostServiceImpl implements PostService {
             if (post == null) {
                 throw exception(POST_NOT_FOUND);
             }
-            if (!CommonStatusEnum.ENABLE.getStatus().equals(post.getStatus())) {
+            if (CommonStatusEnum.isDisable(post.getStatus())) {
                 throw exception(POST_NOT_ENABLE, post.getName());
             }
         });

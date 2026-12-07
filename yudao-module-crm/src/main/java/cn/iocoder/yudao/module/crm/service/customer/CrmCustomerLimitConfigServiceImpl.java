@@ -95,6 +95,12 @@ public class CrmCustomerLimitConfigServiceImpl implements CrmCustomerLimitConfig
         return customerLimitConfigMapper.selectPage(pageReqVO);
     }
 
+    /**
+     * 校验客户限制配置存在
+     *
+     * @param id 编号
+     * @return 客户限制配置
+     */
     private CrmCustomerLimitConfigDO validateCustomerLimitConfigExists(Long id) {
         CrmCustomerLimitConfigDO limitConfigDO = customerLimitConfigMapper.selectById(id);
         if (limitConfigDO == null) {
@@ -115,7 +121,7 @@ public class CrmCustomerLimitConfigServiceImpl implements CrmCustomerLimitConfig
     }
 
     @Override
-    public List<CrmCustomerLimitConfigDO> getCustomerLimitConfigListByUserId(Integer type, Long userId) {
+    public List<CrmCustomerLimitConfigDO> getCustomerLimitConfigListByTypeAndUserId(Integer type, Long userId) {
         AdminUserRespDTO user = adminUserApi.getUser(userId);
         Assert.notNull(user, "用户({})不存在", userId);
         return customerLimitConfigMapper.selectListByTypeAndUserIdAndDeptId(type, userId, user.getDeptId());

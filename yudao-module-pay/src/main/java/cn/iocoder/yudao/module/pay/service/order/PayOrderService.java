@@ -37,7 +37,7 @@ public interface PayOrderService {
      * @param no 支付订单号
      * @return 支付订单
      */
-    PayOrderDO getOrder(String no);
+    PayOrderDO getOrderByNo(String no);
 
     /**
      * 获得支付订单
@@ -46,7 +46,7 @@ public interface PayOrderService {
      * @param merchantOrderId 商户订单编号
      * @return 支付订单
      */
-    PayOrderDO getOrder(Long appId, String merchantOrderId);
+    PayOrderDO getOrderByAppIdAndMerchantOrderId(Long appId, String merchantOrderId);
 
     /**
      * 获得支付订单列表
@@ -124,18 +124,18 @@ public interface PayOrderService {
     void updatePayOrderPrice(Long id, Integer payPrice);
 
     /**
-     * 获得支付订单
+     * 获得支付订单拓展
      *
      * @param id 编号
-     * @return 支付订单
+     * @return 支付订单拓展
      */
     PayOrderExtensionDO getOrderExtension(Long id);
 
     /**
-     * 获得支付订单
+     * 获得支付订单拓展
      *
-     * @param no 支付订单 no
-     * @return 支付订单
+     * @param no 支付订单拓展的 no
+     * @return 支付订单拓展
      */
     PayOrderExtensionDO getOrderExtensionByNo(String no);
 

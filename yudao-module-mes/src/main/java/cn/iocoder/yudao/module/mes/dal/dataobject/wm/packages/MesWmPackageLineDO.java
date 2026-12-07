@@ -19,13 +19,14 @@ import java.time.LocalDateTime;
 @TableName("mes_wm_package_line")
 @KeySequence("mes_wm_package_line_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
 public class MesWmPackageLineDO extends BaseDO {
 
+    /**
+     * 编号
+     */
     @TableId
     private Long id;
     /**

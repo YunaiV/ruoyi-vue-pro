@@ -5,9 +5,6 @@ import lombok.Data;
 
 import javax.validation.constraints.NotNull;
 
-/**
- * 管理后台 - 群消息置顶 / 取消置顶 Request VO
- */
 @Schema(description = "管理后台 - 群消息置顶 / 取消置顶 Request VO")
 @Data
 public class ImGroupMessagePinReqVO {

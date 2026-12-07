@@ -47,7 +47,6 @@ public class PostServiceImplTest extends BaseDbUnitTest {
                 .setId(null); // 防止 id 被设置
         // 调用
         Long postId = postService.createPost(reqVO);
-
         // 断言
         assertNotNull(postId);
         // 校验记录的属性是否正确
@@ -130,6 +129,10 @@ public class PostServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetPostPage() {
+        // 准备参数
+        PostPageReqVO reqVO = new PostPageReqVO();
+        reqVO.setName("码");
+        reqVO.setStatus(CommonStatusEnum.ENABLE.getStatus());
         // mock 数据
         PostDO postDO = randomPojo(PostDO.class, o -> {
             o.setName("码仔");
@@ -140,10 +143,6 @@ public class PostServiceImplTest extends BaseDbUnitTest {
         postMapper.insert(cloneIgnoreId(postDO, o -> o.setName("程序员")));
         // 测试 status 不匹配
         postMapper.insert(cloneIgnoreId(postDO, o -> o.setStatus(CommonStatusEnum.DISABLE.getStatus())));
-        // 准备参数
-        PostPageReqVO reqVO = new PostPageReqVO();
-        reqVO.setName("码");
-        reqVO.setStatus(CommonStatusEnum.ENABLE.getStatus());
 
         // 调用
         PageResult<PostDO> pageResult = postService.getPostPage(reqVO);

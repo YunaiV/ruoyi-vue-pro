@@ -3,15 +3,11 @@ package cn.iocoder.yudao.module.mes.controller.admin.qc.rqc.vo.line;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 
 import javax.validation.constraints.NotNull;
 
 @Schema(description = "管理后台 - MES 退货检验行分页 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class MesQcRqcLinePageReqVO extends PageParam {
 
     @Schema(description = "退货检验单 ID", requiredMode = Schema.RequiredMode.REQUIRED, example = "100")

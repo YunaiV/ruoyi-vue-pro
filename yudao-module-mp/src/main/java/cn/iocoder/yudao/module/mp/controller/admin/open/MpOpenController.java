@@ -66,7 +66,7 @@ public class MpOpenController {
      *
      * 对应 <a href="https://developers.weixin.qq.com/doc/offiaccount/Basic_Information/Access_Overview.html">文档</a>
      */
-    @Operation(summary = "校验签名") // 参见
+    @Operation(summary = "校验签名")
     @GetMapping(value = "/{appId}", produces = "text/plain;charset=utf-8")
     @TenantIgnore
     public String checkSignature(@PathVariable("appId") String appId,
@@ -82,10 +82,20 @@ public class MpOpenController {
         return "非法请求";
     }
 
+    /**
+     * 处理消息：校验签名、解析消息、交给路由处理、返回回复
+     *
+     * 需要在公众号 appId 与所属租户的上下文中执行
+     *
+     * @param appId 公众号 appId
+     * @param content 请求体的 XML 内容
+     * @param reqVO 请求参数
+     * @return 回复的 XML 内容；无回复时返回空串
+     */
     private String handleMessage0(String appId, String content, MpOpenHandleMessageReqVO reqVO) {
         // 校验请求签名
-        WxMpService mppService = mpServiceFactory.getRequiredMpService(appId);
-        Assert.isTrue(mppService.checkSignature(reqVO.getTimestamp(), reqVO.getNonce(), reqVO.getSignature()),
+        WxMpService mpService = mpServiceFactory.getRequiredMpService(appId);
+        Assert.isTrue(mpService.checkSignature(reqVO.getTimestamp(), reqVO.getNonce(), reqVO.getSignature()),
                 "非法请求");
 
         // 第一步，解析消息
@@ -93,7 +103,7 @@ public class MpOpenController {
         if (StrUtil.isBlank(reqVO.getEncrypt_type())) { // 明文模式
             inMessage = WxMpXmlMessage.fromXml(content);
         } else if (Objects.equals(reqVO.getEncrypt_type(), MpOpenHandleMessageReqVO.ENCRYPT_TYPE_AES)) { // AES 加密模式
-            inMessage = WxMpXmlMessage.fromEncryptedXml(content, mppService.getWxMpConfigStorage(),
+            inMessage = WxMpXmlMessage.fromEncryptedXml(content, mpService.getWxMpConfigStorage(),
                     reqVO.getTimestamp(), reqVO.getNonce(), reqVO.getMsg_signature());
         }
         Assert.notNull(inMessage, "消息解析失败，原因：消息为空");
@@ -109,7 +119,7 @@ public class MpOpenController {
         if (StrUtil.isBlank(reqVO.getEncrypt_type())) { // 明文模式
             return outMessage.toXml();
         } else if (Objects.equals(reqVO.getEncrypt_type(), MpOpenHandleMessageReqVO.ENCRYPT_TYPE_AES)) { // AES 加密模式
-            return outMessage.toEncryptedXml(mppService.getWxMpConfigStorage());
+            return outMessage.toEncryptedXml(mpService.getWxMpConfigStorage());
         }
         return "";
     }

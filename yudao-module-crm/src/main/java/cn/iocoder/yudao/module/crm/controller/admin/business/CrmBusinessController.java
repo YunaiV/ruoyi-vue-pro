@@ -58,8 +58,6 @@ public class CrmBusinessController {
     @Resource
     private CrmCustomerService customerService;
     @Resource
-    private CrmBusinessStatusService businessStatusTypeService;
-    @Resource
     private CrmBusinessStatusService businessStatusService;
     @Resource
     private CrmProductService productService;
@@ -154,7 +152,7 @@ public class CrmBusinessController {
     @Parameter(name = "contactId", description = "联系人编号", required = true)
     @PreAuthorize("@ss.hasPermission('crm:business:query')")
     public CommonResult<List<CrmBusinessRespVO>> getBusinessListByContact(@RequestParam("contactId") Long contactId) {
-        List<CrmBusinessDO> list = businessService.getBusinessListByContact(contactId);
+        List<CrmBusinessDO> list = businessService.getBusinessListByContactId(contactId);
         return success(buildBusinessDetailList(list));
     }
 
@@ -180,7 +178,7 @@ public class CrmBusinessController {
     @Operation(summary = "获得联系人的商机分页")
     @PreAuthorize("@ss.hasPermission('crm:business:query')")
     public CommonResult<PageResult<CrmBusinessRespVO>> getBusinessContactPage(@Valid CrmBusinessPageReqVO pageReqVO) {
-        PageResult<CrmBusinessDO> pageResult = businessService.getBusinessPageByContact(pageReqVO);
+        PageResult<CrmBusinessDO> pageResult = businessService.getBusinessPageByContactId(pageReqVO);
         return success(new PageResult<>(buildBusinessDetailList(pageResult.getList()), pageResult.getTotal()));
     }
 
@@ -209,7 +207,7 @@ public class CrmBusinessController {
                 contact -> Stream.of(NumberUtils.parseLong(contact.getCreator()), contact.getOwnerUserId())));
         Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(convertSet(userMap.values(), AdminUserRespDTO::getDeptId));
         // 1.3 获得商机状态组
-        Map<Long, CrmBusinessStatusTypeDO> statusTypeMap = businessStatusTypeService.getBusinessStatusTypeMap(
+        Map<Long, CrmBusinessStatusTypeDO> statusTypeMap = businessStatusService.getBusinessStatusTypeMap(
                 convertSet(list, CrmBusinessDO::getStatusTypeId));
         Map<Long, CrmBusinessStatusDO> statusMap = businessStatusService.getBusinessStatusMap(
                 convertSet(list, CrmBusinessDO::getStatusId));

@@ -2,15 +2,19 @@ package cn.iocoder.yudao.module.mp.service.material;
 
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.IdUtil;
-import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
+import cn.iocoder.yudao.module.mp.controller.admin.material.vo.MpMaterialPageReqVO;
 import cn.iocoder.yudao.module.mp.controller.admin.material.vo.MpMaterialUploadNewsImageReqVO;
 import cn.iocoder.yudao.module.mp.controller.admin.material.vo.MpMaterialUploadPermanentReqVO;
 import cn.iocoder.yudao.module.mp.controller.admin.material.vo.MpMaterialUploadTemporaryReqVO;
 import cn.iocoder.yudao.module.mp.dal.dataobject.account.MpAccountDO;
+import cn.iocoder.yudao.module.mp.dal.dataobject.material.MpMaterialDO;
 import cn.iocoder.yudao.module.mp.dal.mysql.material.MpMaterialMapper;
 import cn.iocoder.yudao.module.mp.framework.mp.core.MpServiceFactory;
 import cn.iocoder.yudao.module.mp.service.account.MpAccountService;
+import javax.annotation.Resource;
 import me.chanjar.weixin.common.bean.result.WxMediaUploadResult;
 import me.chanjar.weixin.common.error.WxError;
 import me.chanjar.weixin.common.error.WxErrorException;
@@ -22,9 +26,9 @@ import me.chanjar.weixin.mp.bean.material.WxMpMaterialUploadResult;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
+import org.springframework.context.annotation.Import;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.boot.test.mock.mockito.MockBean;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
@@ -32,35 +36,45 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.module.mp.enums.ErrorCodeConstants.MATERIAL_DELETE_FAIL;
+import static cn.iocoder.yudao.module.mp.enums.ErrorCodeConstants.MATERIAL_NOT_EXISTS;
 import static cn.iocoder.yudao.module.mp.enums.ErrorCodeConstants.MATERIAL_UPLOAD_FAIL;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * {@link MpMaterialServiceImpl} 的单元测试
+ * {@link MpMaterialServiceImpl} 的单元测试类
  *
  * @author 芋道源码
  */
-public class MpMaterialServiceImplTest extends BaseMockitoUnitTest {
+@Import(MpMaterialServiceImpl.class)
+public class MpMaterialServiceImplTest extends BaseDbUnitTest {
 
-    @InjectMocks
+    @Resource
     private MpMaterialServiceImpl materialService;
 
-    @Mock
+    @Resource
     private MpMaterialMapper mpMaterialMapper;
-    @Mock
-    private FileApi fileApi;
-    @Mock
+
+    @MockBean
     private MpAccountService mpAccountService;
-    @Mock
+    @MockBean
+    private FileApi fileApi;
+    @MockBean
     private MpServiceFactory mpServiceFactory;
 
-    @Mock
+    /**
+     * 公众号平台的 SDK，由 {@link #mpServiceFactory} 返回
+     */
     private WxMpService mpService;
-    @Mock
     private WxMpMaterialService mpMaterialService;
 
     /**
@@ -70,6 +84,8 @@ public class MpMaterialServiceImplTest extends BaseMockitoUnitTest {
 
     @BeforeEach
     public void setUp() {
+        mpService = mock(WxMpService.class);
+        mpMaterialService = mock(WxMpMaterialService.class);
         victimFile = FileUtil.writeUtf8String("victim", new File(FileUtil.getTmpDir(), IdUtil.fastSimpleUUID() + ".jpg"));
     }
 
@@ -231,6 +247,153 @@ public class MpMaterialServiceImplTest extends BaseMockitoUnitTest {
         assertEquals("https://mmbiz.qpic.cn/test.jpg", url);
         assertEquals("victim", FileUtil.readUtf8String(victimFile));
         assertFalse(uploadFiles.get(0).exists());
+    }
+
+    @Test
+    public void testDownloadMaterialUrl_exists() {
+        // mock 数据（素材已经保存过）
+        insertMaterial(1L, "media_01", "image", false);
+
+        // 调用
+        String url = materialService.downloadMaterialUrl(1L, "media_01", "image");
+        // 断言：直接返回已保存的地址，不再访问公众号平台，也不重复保存
+        assertEquals("https://www.iocoder.cn/media_01", url);
+        verify(mpServiceFactory, never()).getMpService(anyLong());
+        assertEquals(1, mpMaterialMapper.selectCount());
+    }
+
+    @Test
+    public void testDownloadMaterialUrl_download() throws Exception {
+        // mock 方法（素材没有保存过，从公众号平台下载后转存到文件服务）
+        when(mpServiceFactory.getMpService(eq(1L))).thenReturn(mpService);
+        when(mpService.getMaterialService()).thenReturn(mpMaterialService);
+        when(mpMaterialService.mediaDownload(eq("media_01"))).thenReturn(victimFile);
+        mockUploadFile();
+
+        // 调用
+        String url = materialService.downloadMaterialUrl(1L, "media_01", "image");
+        // 断言：返回文件服务的地址，并保存成临时素材
+        assertEquals("https://www.iocoder.cn/media.jpg", url);
+        MpMaterialDO material = mpMaterialMapper.selectByAccountIdAndMediaId(1L, "media_01");
+        assertNotNull(material);
+        assertEquals(1L, material.getAccountId());
+        assertEquals("wx_app", material.getAppId());
+        assertEquals("media_01", material.getMediaId());
+        assertEquals("image", material.getType());
+        assertEquals("https://www.iocoder.cn/media.jpg", material.getUrl());
+        assertFalse(material.getPermanent());
+    }
+
+    @Test
+    public void testDownloadMaterialUrl_downloadFail() throws Exception {
+        // mock 方法（素材没有保存过，公众号平台一直下载失败）
+        when(mpServiceFactory.getMpService(eq(1L))).thenReturn(mpService);
+        when(mpService.getMaterialService()).thenReturn(mpMaterialService);
+        when(mpMaterialService.mediaDownload(eq("media_01")))
+                .thenThrow(new WxErrorException(WxError.builder().errorCode(40007).errorMsg("invalid media_id").build()));
+
+        // 调用
+        String url = materialService.downloadMaterialUrl(1L, "media_01", "image");
+        // 断言：重试 3 次后返回空，不保存素材
+        assertNull(url);
+        verify(mpMaterialService, times(3)).mediaDownload(eq("media_01"));
+        assertEquals(0, mpMaterialMapper.selectCount());
+    }
+
+    @Test
+    public void testDeleteMaterial_permanent() throws Exception {
+        // mock 数据（永久素材）
+        MpMaterialDO material = insertMaterial(1L, "media_01", "image", true);
+        // mock 方法
+        when(mpServiceFactory.getRequiredMpService(eq("wx_app"))).thenReturn(mpService);
+        when(mpService.getMaterialService()).thenReturn(mpMaterialService);
+
+        // 调用
+        materialService.deleteMaterial(material.getId());
+        // 断言：先从公众号平台删除，再删除本地记录
+        verify(mpMaterialService).materialDelete(eq("media_01"));
+        assertNull(mpMaterialMapper.selectById(material.getId()));
+    }
+
+    @Test
+    public void testDeleteMaterial_permanentWxError() throws Exception {
+        // mock 数据（永久素材）
+        MpMaterialDO material = insertMaterial(1L, "media_01", "image", true);
+        // mock 方法（公众号平台删除失败）
+        when(mpServiceFactory.getRequiredMpService(eq("wx_app"))).thenReturn(mpService);
+        when(mpService.getMaterialService()).thenReturn(mpMaterialService);
+        when(mpMaterialService.materialDelete(eq("media_01")))
+                .thenThrow(new WxErrorException(WxError.builder().errorCode(40007).errorMsg("invalid media_id").build()));
+
+        // 调用，并断言异常
+        assertServiceException(() -> materialService.deleteMaterial(material.getId()), MATERIAL_DELETE_FAIL, "invalid media_id");
+        // 断言：本地记录未被删除
+        assertNotNull(mpMaterialMapper.selectById(material.getId()));
+    }
+
+    @Test
+    public void testDeleteMaterial_temporary() {
+        // mock 数据（临时素材）
+        MpMaterialDO material = insertMaterial(1L, "media_01", "image", false);
+
+        // 调用
+        materialService.deleteMaterial(material.getId());
+        // 断言：临时素材只删除本地记录，不访问公众号平台
+        assertNull(mpMaterialMapper.selectById(material.getId()));
+        verify(mpServiceFactory, never()).getRequiredMpService(anyString());
+    }
+
+    @Test
+    public void testDeleteMaterial_notExists() {
+        // 调用，并断言异常
+        assertServiceException(() -> materialService.deleteMaterial(10L), MATERIAL_NOT_EXISTS);
+    }
+
+    @Test
+    public void testGetMaterialPage() {
+        // mock 数据：命中的一条，以及账号、类型、是否永久各差一项的三条
+        MpMaterialDO material = insertMaterial(1L, "media_01", "image", true);
+        insertMaterial(2L, "media_02", "image", true);
+        insertMaterial(1L, "media_03", "voice", true);
+        insertMaterial(1L, "media_04", "image", false);
+        // 准备参数
+        MpMaterialPageReqVO reqVO = new MpMaterialPageReqVO();
+        reqVO.setAccountId(1L);
+        reqVO.setType("image");
+        reqVO.setPermanent(true);
+
+        // 调用
+        PageResult<MpMaterialDO> pageResult = materialService.getMaterialPage(reqVO);
+        // 断言：只返回当前账号、类型和是否永久都匹配的素材
+        assertEquals(1, pageResult.getTotal());
+        assertEquals(1, pageResult.getList().size());
+        assertEquals(material.getId(), pageResult.getList().get(0).getId());
+        assertEquals("media_01", pageResult.getList().get(0).getMediaId());
+    }
+
+    @Test
+    public void testGetMaterialPage_onlyAccount() {
+        // mock 数据：当前账号的两条，其它账号的一条
+        MpMaterialDO image = insertMaterial(1L, "media_01", "image", true);
+        MpMaterialDO voice = insertMaterial(1L, "media_02", "voice", false);
+        insertMaterial(2L, "media_03", "image", true);
+        // 准备参数：不传类型和是否永久
+        MpMaterialPageReqVO reqVO = new MpMaterialPageReqVO();
+        reqVO.setAccountId(1L);
+
+        // 调用
+        PageResult<MpMaterialDO> pageResult = materialService.getMaterialPage(reqVO);
+        // 断言：返回当前账号的全部素材，按编号倒序，不含其它账号的
+        assertEquals(2, pageResult.getTotal());
+        assertEquals(voice.getId(), pageResult.getList().get(0).getId());
+        assertEquals(image.getId(), pageResult.getList().get(1).getId());
+    }
+
+    private MpMaterialDO insertMaterial(Long accountId, String mediaId, String type, Boolean permanent) {
+        MpMaterialDO material = MpMaterialDO.builder().accountId(accountId).appId(accountId == 1L ? "wx_app" : "wx_other")
+                .mediaId(mediaId).type(type).permanent(permanent).url("https://www.iocoder.cn/" + mediaId).build();
+        mpMaterialMapper.insert(material);
+        return material;
     }
 
     private void mockMpService() {

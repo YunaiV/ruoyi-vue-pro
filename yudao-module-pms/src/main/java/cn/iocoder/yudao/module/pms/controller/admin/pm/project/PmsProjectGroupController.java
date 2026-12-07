@@ -61,7 +61,7 @@ public class PmsProjectGroupController {
     @Operation(summary = "修改项目分组排序")
     @PreAuthorize("@ss.hasPermission('pms:pm:project-group:update')")
     public CommonResult<Boolean> updateProjectGroupSort(@Valid @RequestBody PmsProjectGroupSortReqVO sortReqVO) {
-        projectGroupService.updateProjectGroupSort(sortReqVO, getLoginUserId());
+        projectGroupService.updateProjectGroupListSort(sortReqVO, getLoginUserId());
         return success(true);
     }
 

@@ -4,11 +4,9 @@ import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import io.swagger.v3.oas.annotations.media.Schema;
 import javax.validation.constraints.NotNull;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 
 @Schema(description = "管理后台 - HRM 工资条待发员工 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
 public class HrmSalarySlipSendEmployeeReqVO extends PageParam {
 
     @Schema(description = "月度工资表编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")

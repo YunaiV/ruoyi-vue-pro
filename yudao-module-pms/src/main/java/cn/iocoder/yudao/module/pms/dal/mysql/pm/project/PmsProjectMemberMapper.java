@@ -8,6 +8,11 @@ import org.apache.ibatis.annotations.Mapper;
 import java.util.Collection;
 import java.util.List;
 
+/**
+ * PMS 项目成员 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface PmsProjectMemberMapper extends BaseMapperX<PmsProjectMemberDO> {
 
@@ -42,7 +47,7 @@ public interface PmsProjectMemberMapper extends BaseMapperX<PmsProjectMemberDO> 
                 .in(PmsProjectMemberDO::getLevel, levels));
     }
 
-    default void deleteByProjectIdAndUserIds(Long projectId, Collection<Long> userIds) {
+    default void deleteListByProjectIdAndUserIds(Long projectId, Collection<Long> userIds) {
         delete(new LambdaQueryWrapperX<PmsProjectMemberDO>()
                 .eq(PmsProjectMemberDO::getProjectId, projectId)
                 .in(PmsProjectMemberDO::getUserId, userIds));
@@ -54,7 +59,7 @@ public interface PmsProjectMemberMapper extends BaseMapperX<PmsProjectMemberDO> 
                 .eq(PmsProjectMemberDO::getUserId, userId));
     }
 
-    default void deleteByProjectId(Long projectId) {
+    default void deleteListByProjectId(Long projectId) {
         delete(PmsProjectMemberDO::getProjectId, projectId);
     }
 

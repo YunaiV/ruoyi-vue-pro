@@ -11,6 +11,11 @@ import org.apache.ibatis.annotations.Mapper;
 
 import java.util.List;
 
+/**
+ * 快递公司 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface DeliveryExpressMapper extends BaseMapperX<DeliveryExpressDO> {
 

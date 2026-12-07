@@ -134,7 +134,7 @@ public class SocialUserServiceImpl implements SocialUserService {
     public SocialUserDO authSocialUser(Integer socialType, Integer userType, String code, String state, String redirectUri) {
         // 优先从 DB 中获取，因为 code 有且可以使用一次。
         // 在社交登录时，当未绑定 User 时，需要绑定登录，此时需要 code 使用两次
-        SocialUserDO socialUser = socialUserMapper.selectByTypeAndCodeAnState(socialType, code, state);
+        SocialUserDO socialUser = socialUserMapper.selectByTypeAndCodeAndState(socialType, code, state);
         if (socialUser != null) {
             return socialUser;
         }

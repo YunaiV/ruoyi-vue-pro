@@ -47,16 +47,16 @@ public interface MemberSignInConfigService {
     /**
      * 获得签到规则列表
      *
-     * @return 签到规则分页
+     * @return 签到规则列表，按签到天数升序
      */
     List<MemberSignInConfigDO> getSignInConfigList();
 
     /**
-     * 获得签到规则列表
+     * 获得指定状态的签到规则列表
      *
      * @param status 状态
-     * @return 签到规则分页
+     * @return 签到规则列表，按签到天数升序
      */
-    List<MemberSignInConfigDO> getSignInConfigList(Integer status);
+    List<MemberSignInConfigDO> getSignInConfigListByStatus(Integer status);
 
 }

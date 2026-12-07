@@ -69,7 +69,7 @@ public interface MesWmWarehouseLocationService {
      * @param warehouseId 仓库编号
      * @return 库区列表
      */
-    List<MesWmWarehouseLocationDO> getWarehouseLocationList(Long warehouseId);
+    List<MesWmWarehouseLocationDO> getWarehouseLocationListByWarehouseId(Long warehouseId);
 
     /**
      * 按编号集合获得库区列表

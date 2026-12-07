@@ -41,6 +41,11 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
+/**
+ * FMS 报表模板的单元测试类：覆盖模板初始化，以及按模板公式计算资产负债表、利润表和现金流量表
+ *
+ * @author 芋道源码
+ */
 @Import({FmsBalanceSheetServiceImpl.class, FmsIncomeStatementServiceImpl.class,
         FmsCashFlowStatementServiceImpl.class, FmsReportCommonServiceImpl.class})
 public class FmsReportTemplateServiceTest extends BaseDbUnitTest {
@@ -78,9 +83,9 @@ public class FmsReportTemplateServiceTest extends BaseDbUnitTest {
 
     @BeforeEach
     public void before() {
-        // 初始化报表模板
+        // mock 数据（报表模板）
         initializeTemplates();
-        // mock 账套、科目和账簿余额
+        // mock 方法（账套、科目和账簿余额）
         FmsAccountSetDO accountSet = new FmsAccountSetDO().setId(1L).setInitialized(true)
                 .setStartTime(LocalDateTime.of(2026, 1, 1, 0, 0));
         when(accountSetService.validateAccountSetReadPermission(1L, 10L)).thenReturn(accountSet);
@@ -98,7 +103,6 @@ public class FmsReportTemplateServiceTest extends BaseDbUnitTest {
 
         // 调用
         initializeTemplates();
-
         // 断言
         assertEquals(58, reportTemplateMapper.selectListByType(FmsReportTypeEnum.BALANCE_SHEET.getType()).size());
         assertEquals(31, reportTemplateMapper.selectListByType(FmsReportTypeEnum.INCOME_STATEMENT.getType()).size());
@@ -132,7 +136,6 @@ public class FmsReportTemplateServiceTest extends BaseDbUnitTest {
 
         // 调用
         initializeTemplates();
-
         // 断言
         assertEquals(5, templates.size());
         for (FmsReportTemplateDO template : templates) {
@@ -155,7 +158,6 @@ public class FmsReportTemplateServiceTest extends BaseDbUnitTest {
 
         // 调用
         initializeTemplates();
-
         // 断言
         assertEquals(template.getFormula(), reportTemplateMapper.selectById(template.getId()).getFormula());
     }
@@ -172,7 +174,6 @@ public class FmsReportTemplateServiceTest extends BaseDbUnitTest {
         // 调用
         List<FmsBalanceSheetRowRespVO> balanceSheet = balanceSheetService.getBalanceSheet(reqVO, 10L);
         List<FmsReportItemRespVO> cashFlow = cashFlowStatementService.getCashFlowStatement(reqVO, 10L);
-
         // 断言
         assertAssetAmount(balanceSheet, 30, 100);
         FmsBalanceSheetRowRespVO total = CollUtil.findOne(balanceSheet,
@@ -198,7 +199,6 @@ public class FmsReportTemplateServiceTest extends BaseDbUnitTest {
 
         // 调用
         List<FmsBalanceSheetRowRespVO> result = balanceSheetService.getBalanceSheet(reqVO, 10L);
-
         // 断言
         assertAssetAmount(result, 9, 25);
         assertAssetAmount(result, 24, 80);
@@ -220,7 +220,6 @@ public class FmsReportTemplateServiceTest extends BaseDbUnitTest {
         // 调用
         List<FmsReportItemRespVO> incomeItems = incomeStatementService.getIncomeStatement(reqVO, 10L);
         List<FmsReportItemRespVO> result = cashFlowStatementService.getCashFlowStatement(reqVO, 10L);
-
         // 断言
         assertItemAmount(incomeItems, 1, 100);
         assertItemAmount(result, 1, 0);
@@ -241,7 +240,6 @@ public class FmsReportTemplateServiceTest extends BaseDbUnitTest {
 
         // 调用
         List<FmsReportItemRespVO> result = cashFlowStatementService.getCashFlowStatement(reqVO, 10L);
-
         // 断言
         assertItemAmount(result, 3, 40);
         assertItemAmount(result, 6, 0);
@@ -265,7 +263,6 @@ public class FmsReportTemplateServiceTest extends BaseDbUnitTest {
 
         // 调用
         List<FmsReportItemRespVO> result = cashFlowStatementService.getCashFlowStatement(reqVO, 10L);
-
         // 断言
         assertItemAmount(result, 4, 30);
         assertItemAmount(result, 5, 10);
@@ -285,7 +282,6 @@ public class FmsReportTemplateServiceTest extends BaseDbUnitTest {
 
         // 调用
         List<FmsReportItemRespVO> result = cashFlowStatementService.getCashFlowStatement(reqVO, 10L);
-
         // 断言
         assertItemAmount(result, 16, 30);
         assertItemAmount(result, 19, -30);
@@ -304,7 +300,6 @@ public class FmsReportTemplateServiceTest extends BaseDbUnitTest {
 
         // 调用
         List<FmsReportItemRespVO> result = incomeStatementService.getIncomeStatement(reqVO, 10L);
-
         // 断言
         assertItemAmount(result, 20, 20);
         assertItemAmount(result, 21, 20);

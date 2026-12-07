@@ -236,7 +236,7 @@ public class FmsVoucherServiceImpl implements FmsVoucherService {
         vouchers.forEach(voucher -> closingPeriodService.validatePeriodOpen(accountSetId, voucher.getVoucherTime()));
 
         // 2. 删除凭证和分录
-        voucherEntryMapper.deleteByVoucherIds(ids);
+        voucherEntryMapper.deleteListByVoucherIds(ids);
         voucherMapper.deleteByIds(ids);
 
         // 3. 记录操作日志上下文
@@ -247,7 +247,7 @@ public class FmsVoucherServiceImpl implements FmsVoucherService {
     @Transactional(rollbackFor = Exception.class)
     @LogRecord(type = FMS_VOUCHER_TYPE, subType = FMS_VOUCHER_REVIEW_SUB_TYPE,
             bizNo = "{{#accountSetId}}", success = FMS_VOUCHER_REVIEW_SUCCESS)
-    public void updateVoucherReviewStatus(
+    public void updateVoucherListReviewStatus(
             Long accountSetId, List<Long> ids, Integer status, Long userId) {
         // 1.1 校验账套写权限
         accountSetService.validateAccountSetWritePermission(accountSetId, userId);
@@ -400,7 +400,7 @@ public class FmsVoucherServiceImpl implements FmsVoucherService {
                 || pageReqVO.getMinAmount() != null || pageReqVO.getMaxAmount() != null) {
             List<Long> subjectIds = pageReqVO.getSubjectId() == null ? null
                     : subjectService.getSubjectIdListWithChildren(pageReqVO.getAccountSetId(), pageReqVO.getSubjectId());
-            List<FmsVoucherEntryDO> matchedEntries = voucherEntryMapper.selectVoucherIdsByCondition(
+            List<FmsVoucherEntryDO> matchedEntries = voucherEntryMapper.selectVoucherIdListByCondition(
                     pageReqVO.getAccountSetId(), subjectIds, pageReqVO.getDigest(),
                     pageReqVO.getMinAmount(), pageReqVO.getMaxAmount());
             voucherIds = convertSet(matchedEntries, FmsVoucherEntryDO::getVoucherId);
@@ -444,14 +444,14 @@ public class FmsVoucherServiceImpl implements FmsVoucherService {
     }
 
     @Override
-    public void updateVoucherEntrySubject(Long accountSetId, Long subjectId, FmsSubjectDO targetSubject) {
-        voucherEntryMapper.updateSubject(accountSetId, subjectId,
+    public void updateVoucherEntryListSubjectBySubjectId(Long accountSetId, Long subjectId, FmsSubjectDO targetSubject) {
+        voucherEntryMapper.updateListByAccountSetIdAndSubjectId(accountSetId, subjectId,
                 new FmsVoucherEntryDO().setSubjectId(targetSubject.getId())
                         .setSubjectCode(targetSubject.getCode()).setSubjectName(targetSubject.getName()));
     }
 
     @Override
-    public void migrateVoucherEntryAuxiliaries(Long accountSetId, Long subjectId,
+    public void updateVoucherEntryListAuxiliariesBySubjectId(Long accountSetId, Long subjectId,
             FmsAuxiliaryCombinationDO combination) {
         // 1. 查询科目的凭证分录
         List<FmsVoucherEntryDO> entries = voucherEntryMapper.selectListByAccountSetIdAndSubjectId(
@@ -518,7 +518,7 @@ public class FmsVoucherServiceImpl implements FmsVoucherService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public FmsVoucherImportRespVO importVoucher(Long accountSetId, List<FmsVoucherImportExcelVO> rows, Long userId) {
+    public FmsVoucherImportRespVO importVoucherList(Long accountSetId, List<FmsVoucherImportExcelVO> rows, Long userId) {
         // 1.1 校验账套写权限
         accountSetService.validateAccountSetWritePermission(accountSetId, userId);
         // 1.2 校验导入数据非空
@@ -692,6 +692,9 @@ public class FmsVoucherServiceImpl implements FmsVoucherService {
         }
     }
 
+    /**
+     * 校验导入行的数量和单价，规则与页面保存一致，不通过时把错误记到导入行上
+     */
     private void validateImportQuantity(
             FmsVoucherImportExcelVO row, FmsSubjectDO subject, BigDecimal amount) {
         BigDecimal quantity = ObjUtil.defaultIfNull(row.getQuantity(), BigDecimal.ZERO);
@@ -839,6 +842,9 @@ public class FmsVoucherServiceImpl implements FmsVoucherService {
         entries.forEach(voucherEntryMapper::insert);
     }
 
+    /**
+     * 构建导入行的凭证分组键：日期、凭证字、凭证号相同的行属于同一张凭证，三者缺一时该行单独成组
+     */
     private String buildImportGroupKey(FmsVoucherImportExcelVO row) {
         if (row.getVoucherTime() == null || StrUtil.isBlank(row.getVoucherWordName())
                 || row.getVoucherNumber() == null) {
@@ -847,6 +853,9 @@ public class FmsVoucherServiceImpl implements FmsVoucherService {
         return row.getVoucherTime() + "|" + row.getVoucherWordName() + "|" + row.getVoucherNumber();
     }
 
+    /**
+     * 构建导入凭证的业务键：会计期间、凭证字、凭证号，用于检查导入文件内的凭证号重复；信息不全时返回 null
+     */
     private String buildImportBusinessKey(FmsVoucherImportExcelVO row) {
         if (row.getVoucherTime() == null || StrUtil.isBlank(row.getVoucherWordName())
                 || row.getVoucherNumber() == null) {
@@ -855,10 +864,16 @@ public class FmsVoucherServiceImpl implements FmsVoucherService {
         return YearMonth.from(row.getVoucherTime()) + "|" + row.getVoucherWordName() + "|" + row.getVoucherNumber();
     }
 
+    /**
+     * 构建辅助核算项目的索引键：类别编号加项目编码
+     */
     private String buildAuxiliaryItemKey(Long auxiliaryTypeId, String code) {
         return auxiliaryTypeId + "|" + code;
     }
 
+    /**
+     * 给同一张凭证的全部导入行追加错误
+     */
     private void addGroupError(List<FmsVoucherImportExcelVO> rows, String error) {
         rows.forEach(row -> row.addError(error));
     }
@@ -971,6 +986,9 @@ public class FmsVoucherServiceImpl implements FmsVoucherService {
         }
     }
 
+    /**
+     * 校验分录科目存在、已启用且为末级科目
+     */
     private void validateVoucherSubject(FmsSubjectDO subject, Set<Long> parentIds) {
         if (subject == null) {
             throw exception(SUBJECT_NOT_EXISTS);
@@ -1051,6 +1069,9 @@ public class FmsVoucherServiceImpl implements FmsVoucherService {
         return auxiliaries;
     }
 
+    /**
+     * 校验凭证都存在且属于指定账套
+     */
     private List<FmsVoucherDO> validateVoucherList(Long accountSetId, List<Long> ids) {
         List<FmsVoucherDO> vouchers = voucherMapper.selectListByIdsAndAccountSetId(ids, accountSetId);
         if (vouchers.size() != ids.size()) {
@@ -1059,6 +1080,9 @@ public class FmsVoucherServiceImpl implements FmsVoucherService {
         return vouchers;
     }
 
+    /**
+     * 校验凭证存在且属于指定账套
+     */
     private FmsVoucherDO validateVoucherExists(Long accountSetId, Long id) {
         FmsVoucherDO voucher = voucherMapper.selectById(id);
         if (voucher == null || ObjUtil.notEqual(voucher.getAccountSetId(), accountSetId)) {
@@ -1067,6 +1091,9 @@ public class FmsVoucherServiceImpl implements FmsVoucherService {
         return voucher;
     }
 
+    /**
+     * 统计辅助核算项目满足条件的凭证分录数量
+     */
     private Long getVoucherEntryCountByAuxiliary(Long accountSetId,
                                                  Predicate<FmsVoucherEntryDO.AuxiliaryItem> predicate) {
         List<FmsVoucherEntryDO> entries = voucherEntryMapper.selectListByAccountSetId(accountSetId);
@@ -1074,18 +1101,27 @@ public class FmsVoucherServiceImpl implements FmsVoucherService {
                 && entry.getAuxiliaries().stream().anyMatch(predicate));
     }
 
+    /**
+     * 校验凭证未审核，已审核的凭证不能编辑和删除
+     */
     private void validateVoucherEditable(FmsVoucherDO voucher) {
         if (ObjUtil.equal(voucher.getStatus(), FmsVoucherStatusEnum.APPROVED.getStatus())) {
             throw exception(VOUCHER_APPROVED_NOT_EDITABLE);
         }
     }
 
+    /**
+     * 校验凭证不是结账流程生成的结转凭证，结转凭证不能人工编辑、审核和删除
+     */
     private void validateClosingVoucherEditable(Long accountSetId, Collection<Long> voucherIds) {
         if (CollUtil.isNotEmpty(closingVoucherService.getClosingVoucherIdSet(accountSetId, voucherIds))) {
             throw exception(VOUCHER_CLOSING_GENERATED_NOT_EDITABLE);
         }
     }
 
+    /**
+     * 校验同一账套、凭证字和会计期间内凭证号唯一，id 为空表示新增
+     */
     private void validateVoucherNumberUnique(Long id, Long accountSetId, Long voucherWordId,
             LocalDateTime voucherTime, Integer voucherNumber) {
         YearMonth month = YearMonth.from(voucherTime);
@@ -1099,10 +1135,16 @@ public class FmsVoucherServiceImpl implements FmsVoucherService {
         }
     }
 
+    /**
+     * 把凭证日期归到当天零点
+     */
     private LocalDateTime normalizeVoucherTime(LocalDateTime voucherTime) {
         return LocalDateTimeUtils.beginOfDay(voucherTime);
     }
 
+    /**
+     * 把金额规范为统一的金额小数位，空值按 0 处理
+     */
     private BigDecimal normalizeAmount(BigDecimal amount) {
         return MoneyUtils.priceScale(amount);
     }

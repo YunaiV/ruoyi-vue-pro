@@ -10,7 +10,6 @@ import javax.validation.constraints.NotNull;
 public class CrmCustomerPoolConfigRespVO {
 
     @Schema(description = "是否启用客户公海", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
-    @NotNull(message = "是否启用客户公海不能为空")
     private Boolean enabled;
 
     @Schema(description = "未跟进放入公海天数", example = "2")

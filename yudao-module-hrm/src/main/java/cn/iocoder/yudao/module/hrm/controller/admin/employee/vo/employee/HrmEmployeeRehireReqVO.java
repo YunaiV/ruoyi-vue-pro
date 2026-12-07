@@ -5,13 +5,11 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import javax.validation.constraints.AssertTrue;
 import javax.validation.constraints.NotNull;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 
 import static cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils.beforeOrEqualNow;
 
 @Schema(description = "管理后台 - HRM 员工再入职 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
 public class HrmEmployeeRehireReqVO extends HrmEmployeeSaveReqVO {
 
     @Schema(description = "员工编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")

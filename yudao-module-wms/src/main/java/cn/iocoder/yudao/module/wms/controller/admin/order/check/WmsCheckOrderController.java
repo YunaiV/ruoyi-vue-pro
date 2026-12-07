@@ -118,7 +118,7 @@ public class WmsCheckOrderController {
             return success(null);
         }
         // 获得盘库单的明细列表
-        List<WmsCheckOrderDetailDO> detailList = checkOrderDetailService.getCheckOrderDetailList(id);
+        List<WmsCheckOrderDetailDO> detailList = checkOrderDetailService.getCheckOrderDetailListByOrderId(id);
         // 拼接结果返回
         WmsCheckOrderRespVO respVO = buildCheckOrderRespVO(order)
                 .setDetails(buildCheckOrderDetailRespVOList(detailList));
@@ -145,7 +145,7 @@ public class WmsCheckOrderController {
                 buildCheckOrderRespVOList(list));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private WmsCheckOrderRespVO buildCheckOrderRespVO(WmsCheckOrderDO order) {
         if (order == null) {

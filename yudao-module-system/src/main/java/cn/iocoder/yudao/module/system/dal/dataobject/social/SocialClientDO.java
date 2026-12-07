@@ -20,7 +20,6 @@ import me.zhyd.oauth.config.AuthConfig;
 @TableName(value = "system_social_client", autoResultMap = true)
 @KeySequence("system_social_client_seq") // 用于 Oracle、PostgreSQL、Kingbase、DB2、H2 数据库的主键自增。如果是 MySQL 等数据库，可不写。
 @Data
-@EqualsAndHashCode(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

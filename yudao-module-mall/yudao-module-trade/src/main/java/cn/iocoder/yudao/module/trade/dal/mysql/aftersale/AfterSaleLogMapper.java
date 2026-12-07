@@ -7,6 +7,11 @@ import org.apache.ibatis.annotations.Mapper;
 
 import java.util.List;
 
+/**
+ * 交易售后日志 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface AfterSaleLogMapper extends BaseMapperX<AfterSaleLogDO> {
 

@@ -131,17 +131,17 @@ public interface SeckillActivityService {
     /**
      * 获得 SPU 进行中的秒杀活动
      *
-     * @param spuId SPU 编号数组
+     * @param spuId SPU 编号
      * @return 秒杀活动
      */
     SeckillActivityDO getMatchSeckillActivityBySpuId(Long spuId);
 
     /**
-     * 获得拼团活动列表
+     * 获得秒杀活动列表
      *
-     * @param ids 拼团活动编号数组
-     * @return 拼团活动的列表
+     * @param ids 秒杀活动编号数组
+     * @return 秒杀活动的列表
      */
-    List<SeckillActivityDO> getSeckillActivityListByIds(Collection<Long> ids);
+    List<SeckillActivityDO> getSeckillActivityList(Collection<Long> ids);
 
 }

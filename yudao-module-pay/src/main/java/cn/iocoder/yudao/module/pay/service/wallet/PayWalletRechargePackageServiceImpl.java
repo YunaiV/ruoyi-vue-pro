@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.pay.service.wallet;
 
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
@@ -35,12 +36,12 @@ public class PayWalletRechargePackageServiceImpl implements PayWalletRechargePac
     }
 
     @Override
-    public PayWalletRechargePackageDO validWalletRechargePackage(Long packageId) {
+    public PayWalletRechargePackageDO validateWalletRechargePackage(Long packageId) {
         PayWalletRechargePackageDO rechargePackageDO = walletRechargePackageMapper.selectById(packageId);
         if (rechargePackageDO == null) {
             throw exception(WALLET_RECHARGE_PACKAGE_NOT_FOUND);
         }
-        if (CommonStatusEnum.DISABLE.getStatus().equals(rechargePackageDO.getStatus())) {
+        if (CommonStatusEnum.isDisable(rechargePackageDO.getStatus())) {
             throw exception(WALLET_RECHARGE_PACKAGE_IS_DISABLE);
         }
         return rechargePackageDO;
@@ -70,18 +71,21 @@ public class PayWalletRechargePackageServiceImpl implements PayWalletRechargePac
         walletRechargePackageMapper.updateById(updateObj);
     }
 
+    /**
+     * 校验充值套餐名唯一
+     *
+     * @param id 套餐编号；为空时表示新增，只要存在同名套餐就不通过
+     * @param name 套餐名；为空白时不校验
+     */
     private void validateRechargePackageNameUnique(Long id, String name) {
         if (StrUtil.isBlank(name)) {
             return;
         }
         PayWalletRechargePackageDO rechargePackage = walletRechargePackageMapper.selectByName(name);
         if (rechargePackage == null) {
-            return ;
+            return;
         }
-        if (id == null) {
-            throw exception(WALLET_RECHARGE_PACKAGE_NAME_EXISTS);
-        }
-        if (!id.equals(rechargePackage.getId())) {
+        if (ObjUtil.notEqual(rechargePackage.getId(), id)) {
             throw exception(WALLET_RECHARGE_PACKAGE_NAME_EXISTS);
         }
     }
@@ -94,6 +98,11 @@ public class PayWalletRechargePackageServiceImpl implements PayWalletRechargePac
         walletRechargePackageMapper.deleteById(id);
     }
 
+    /**
+     * 校验充值套餐存在
+     *
+     * @param id 套餐编号
+     */
     private void validateWalletRechargePackageExists(Long id) {
         if (walletRechargePackageMapper.selectById(id) == null) {
             throw exception(WALLET_RECHARGE_PACKAGE_NOT_FOUND);
@@ -106,7 +115,7 @@ public class PayWalletRechargePackageServiceImpl implements PayWalletRechargePac
     }
 
     @Override
-    public List<PayWalletRechargePackageDO> getWalletRechargePackageList(Integer status) {
+    public List<PayWalletRechargePackageDO> getWalletRechargePackageListByStatus(Integer status) {
         return walletRechargePackageMapper.selectListByStatus(status);
     }
 

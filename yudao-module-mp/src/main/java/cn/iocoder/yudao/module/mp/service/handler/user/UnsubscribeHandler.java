@@ -32,7 +32,7 @@ public class UnsubscribeHandler implements WxMpMessageHandler {
                                     Map<String, Object> context, WxMpService wxMpService,
                                     WxSessionManager sessionManager) {
         log.info("[handle][粉丝({}) 取消关注]", wxMessage.getFromUser());
-        mpUserService.updateUserUnsubscribe(MpContextHolder.getAppId(), wxMessage.getFromUser());
+        mpUserService.updateUserUnsubscribed(MpContextHolder.getAppId(), wxMessage.getFromUser());
         return null;
     }
 

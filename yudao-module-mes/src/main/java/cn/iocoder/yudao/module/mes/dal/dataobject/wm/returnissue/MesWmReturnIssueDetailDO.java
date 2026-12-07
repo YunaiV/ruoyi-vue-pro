@@ -19,8 +19,6 @@ import java.math.BigDecimal;
 @TableName("mes_wm_return_issue_detail")
 @KeySequence("mes_wm_return_issue_detail_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

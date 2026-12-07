@@ -381,7 +381,7 @@ public class BrokerageUserServiceImpl implements BrokerageUserService {
         if (level == 1) {
             return bindUserIds;
         }
-        // 情况三：level 为 1，只查询第 2 级
+        // 情况三：level 为 2，只查询第 2 级
         if (level == 2) {
             return brokerageUserMapper.selectIdListByBindUserIdIn(bindUserIds);
         }

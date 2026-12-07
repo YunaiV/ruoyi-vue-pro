@@ -59,35 +59,37 @@ public class FmsFinanceIndicatorServiceImpl implements FmsFinanceIndicatorServic
     private FmsReportCommonService reportCommonService;
 
     @Override
-    public Long createFinanceIndicator(FmsFinanceIndicatorSaveReqVO reqVO, Long userId) {
+    public Long createFinanceIndicator(FmsFinanceIndicatorSaveReqVO createReqVO, Long userId) {
         // 1.1 校验账套写权限
-        accountSetService.validateAccountSetWritePermission(reqVO.getAccountSetId(), userId);
+        accountSetService.validateAccountSetWritePermission(createReqVO.getAccountSetId(), userId);
         // 1.2 校验指标公式
-        validateSaveReq(reqVO);
+        validateSaveReq(createReqVO);
         // 1.3 校验指标编码唯一
-        validateCodeUnique(reqVO.getAccountSetId(), null, reqVO.getCode());
+        validateCodeUnique(createReqVO.getAccountSetId(), null, createReqVO.getCode());
 
         // 2. 创建财务指标
-        FmsFinanceIndicatorDO indicator = BeanUtils.toBean(reqVO, FmsFinanceIndicatorDO.class).setId(null)
-                .setFormula(bindFormula(reqVO.getAccountSetId(), normalizeFormula(reqVO.getFormula()), userId));
+        FmsFinanceIndicatorDO indicator = BeanUtils.toBean(createReqVO, FmsFinanceIndicatorDO.class).setId(null)
+                .setFormula(bindFormula(createReqVO.getAccountSetId(),
+                        normalizeFormula(createReqVO.getFormula()), userId));
         financeIndicatorMapper.insert(indicator);
         return indicator.getId();
     }
 
     @Override
-    public void updateFinanceIndicator(FmsFinanceIndicatorSaveReqVO reqVO, Long userId) {
+    public void updateFinanceIndicator(FmsFinanceIndicatorSaveReqVO updateReqVO, Long userId) {
         // 1.1 校验账套写权限
-        accountSetService.validateAccountSetWritePermission(reqVO.getAccountSetId(), userId);
+        accountSetService.validateAccountSetWritePermission(updateReqVO.getAccountSetId(), userId);
         // 1.2 校验财务指标存在
-        validateFinanceIndicatorExists(reqVO.getAccountSetId(), reqVO.getId());
+        validateFinanceIndicatorExists(updateReqVO.getAccountSetId(), updateReqVO.getId());
         // 1.3 校验指标公式
-        validateSaveReq(reqVO);
+        validateSaveReq(updateReqVO);
         // 1.4 校验指标编码唯一
-        validateCodeUnique(reqVO.getAccountSetId(), reqVO.getId(), reqVO.getCode());
+        validateCodeUnique(updateReqVO.getAccountSetId(), updateReqVO.getId(), updateReqVO.getCode());
 
         // 2. 更新指标
-        financeIndicatorMapper.updateById(BeanUtils.toBean(reqVO, FmsFinanceIndicatorDO.class)
-                .setFormula(bindFormula(reqVO.getAccountSetId(), normalizeFormula(reqVO.getFormula()), userId)));
+        financeIndicatorMapper.updateById(BeanUtils.toBean(updateReqVO, FmsFinanceIndicatorDO.class)
+                .setFormula(bindFormula(updateReqVO.getAccountSetId(),
+                        normalizeFormula(updateReqVO.getFormula()), userId)));
     }
 
     @Override
@@ -105,6 +107,7 @@ public class FmsFinanceIndicatorServiceImpl implements FmsFinanceIndicatorServic
     public List<FmsFinanceIndicatorDO> getFinanceIndicatorList(Long accountSetId, Long userId) {
         // 1. 校验账套读权限
         accountSetService.validateAccountSetReadPermission(accountSetId, userId);
+
         // 2. 查询首页财务指标
         return financeIndicatorMapper.selectListByAccountSetId(accountSetId);
     }
@@ -122,11 +125,15 @@ public class FmsFinanceIndicatorServiceImpl implements FmsFinanceIndicatorServic
     public List<FmsFinanceIndicatorDO> getEnabledFinanceIndicatorList(Long accountSetId, Long userId) {
         // 1. 校验账套读权限
         accountSetService.validateAccountSetReadPermission(accountSetId, userId);
+
         // 2. 查询已启用的首页财务指标
         return financeIndicatorMapper.selectListByAccountSetIdAndStatus(accountSetId,
                 CommonStatusEnum.ENABLE.getStatus());
     }
 
+    /**
+     * 校验财务指标存在且属于指定账套
+     */
     private FmsFinanceIndicatorDO validateFinanceIndicatorExists(Long accountSetId, Long id) {
         FmsFinanceIndicatorDO indicator = financeIndicatorMapper.selectByIdAndAccountSetId(id, accountSetId);
         if (indicator == null) {
@@ -155,12 +162,18 @@ public class FmsFinanceIndicatorServiceImpl implements FmsFinanceIndicatorServic
                 .setSort(preset.getSort()).setStatus(CommonStatusEnum.ENABLE.getStatus())));
     }
 
+    /**
+     * 校验指标公式的格式
+     */
     private void validateSaveReq(FmsFinanceIndicatorSaveReqVO reqVO) {
         if (!isValidFormula(reqVO.getFormula())) {
             throw exception(HOME_METRIC_INVALID);
         }
     }
 
+    /**
+     * 判断公式是否合法：行次公式（如 L1+L2-L3），或者能解析为 JSON 数组的科目公式
+     */
     private boolean isValidFormula(String formula) {
         if (StrUtil.isBlank(formula)) {
             return false;
@@ -175,18 +188,27 @@ public class FmsFinanceIndicatorServiceImpl implements FmsFinanceIndicatorServic
         }
     }
 
+    /**
+     * 规范化公式：行次公式去掉空格后包成 JSON 数组，和报表行次公式的存储格式一致；科目公式原样返回
+     */
     private String normalizeFormula(String formula) {
         String normalized = formula.replace(" ", "");
         return LINE_FORMULA_PATTERN.matcher(normalized).matches()
                 ? JsonUtils.toJsonString(Collections.singletonList(normalized)) : formula;
     }
 
+    /**
+     * 查询账套科目后，绑定公式里的科目
+     */
     private String bindFormula(Long accountSetId, String formula, Long userId) {
         List<FmsSubjectDO> subjects = subjectService.getSubjectList(accountSetId, null, userId);
         Map<String, FmsSubjectDO> subjectMap = convertMap(subjects, FmsSubjectDO::getCode);
         return bindFormula(formula, subjectMap);
     }
 
+    /**
+     * 把科目公式里的科目编码绑定为账套下的科目编号，空公式和行次公式原样返回
+     */
     private String bindFormula(String formula, Map<String, FmsSubjectDO> subjectMap) {
         if (StrUtil.isBlank(formula) || reportCommonService.isLineFormula(formula)) {
             return formula;
@@ -207,6 +229,9 @@ public class FmsFinanceIndicatorServiceImpl implements FmsFinanceIndicatorServic
         }
     }
 
+    /**
+     * 校验同一账套下指标编码唯一，id 为空表示新增
+     */
     private void validateCodeUnique(Long accountSetId, Long id, String code) {
         FmsFinanceIndicatorDO indicator = financeIndicatorMapper.selectByAccountSetIdAndCode(accountSetId, code);
         if (indicator != null && ObjUtil.notEqual(indicator.getId(), id)) {

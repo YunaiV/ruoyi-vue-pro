@@ -130,6 +130,9 @@ public class MesWmSalesNoticeServiceImpl implements MesWmSalesNoticeService {
         return notice;
     }
 
+    /**
+     * 校验发货通知单的保存数据：编码唯一；填了客户时，客户存在且启用
+     */
     private void validateSalesNoticeSave(MesWmSalesNoticeSaveReqVO saveReqVO) {
         // 校验编码唯一
         validateNoticeCodeUnique(saveReqVO.getId(), saveReqVO.getCode());
@@ -139,6 +142,9 @@ public class MesWmSalesNoticeServiceImpl implements MesWmSalesNoticeService {
         }
     }
 
+    /**
+     * 校验发货通知单编码唯一
+     */
     private void validateNoticeCodeUnique(Long id, String code) {
         MesWmSalesNoticeDO notice = salesNoticeMapper.selectByCode(code);
         if (notice == null) {

@@ -152,6 +152,7 @@ public class PmsKnowledgeLibraryTemplateServiceImplTest extends BaseDbUnitTest {
         Long libraryId = randomLongId();
         Long userId = randomLongId();
         Long documentId = randomLongId();
+        // mock 方法
         when(documentService.createDocument(any(), eq(userId))).thenReturn(documentId);
 
         // 调用

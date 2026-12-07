@@ -91,6 +91,7 @@ public class CrmContractServiceImpl implements CrmContractService {
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private CrmReceivableService receivableService;
+
     @Resource
     private AdminUserApi adminUserApi;
     @Resource
@@ -142,7 +143,7 @@ public class CrmContractServiceImpl implements CrmContractService {
         // 1.1 校验存在
         CrmContractDO oldContract = validateContractExists(updateReqVO.getId());
         // 1.2 只有草稿、审批中，可以编辑；
-        if (!ObjectUtils.equalsAny(oldContract.getAuditStatus(), CrmAuditStatusEnum.DRAFT.getStatus(),
+        if (ObjectUtils.notEqualsAny(oldContract.getAuditStatus(), CrmAuditStatusEnum.DRAFT.getStatus(),
                 CrmAuditStatusEnum.PROCESS.getStatus())) {
             throw exception(CONTRACT_UPDATE_FAIL_NOT_DRAFT);
         }
@@ -156,7 +157,7 @@ public class CrmContractServiceImpl implements CrmContractService {
         calculateTotalPrice(updateObj, contractProducts);
         contractMapper.updateById(updateObj);
         // 2.2 更新合同关联商品
-        updateContractProduct(updateReqVO.getId(), contractProducts);
+        updateContractProductList(updateReqVO.getId(), contractProducts);
 
         // 3. 记录操作日志上下文
         updateReqVO.setOwnerUserId(oldContract.getOwnerUserId()); // 避免操作日志出现“删除负责人”的情况
@@ -164,7 +165,13 @@ public class CrmContractServiceImpl implements CrmContractService {
         LogRecordContext.putVariable("contractName", oldContract.getName());
     }
 
-    private void updateContractProduct(Long id, List<CrmContractProductDO> newList) {
+    /**
+     * 更新合同的产品列表：按主键对比新旧列表，分别新增、修改、删除
+     *
+     * @param id      合同编号
+     * @param newList 新的产品列表
+     */
+    private void updateContractProductList(Long id, List<CrmContractProductDO> newList) {
         List<CrmContractProductDO> oldList = contractProductMapper.selectListByContractId(id);
         List<List<CrmContractProductDO>> diffList = diffList(oldList, newList, // id 不同，就认为是不同的记录
                 (oldVal, newVal) -> oldVal.getId().equals(newVal.getId()));
@@ -207,14 +214,28 @@ public class CrmContractServiceImpl implements CrmContractService {
         }
     }
 
+    /**
+     * 校验产品项的有效性，并转换成合同产品列表
+     *
+     * @param list 产品项
+     * @return 合同产品列表，已计算每项的总计价格
+     */
     private List<CrmContractProductDO> validateContractProducts(List<CrmContractSaveReqVO.Product> list) {
         // 1. 校验产品存在
-        productService.validProductList(convertSet(list, CrmContractSaveReqVO.Product::getProductId));
+        productService.validateProductList(convertSet(list, CrmContractSaveReqVO.Product::getProductId));
         // 2. 转化为 CrmContractProductDO 列表
         return convertList(list, o -> BeanUtils.toBean(o, CrmContractProductDO.class,
                 item -> item.setTotalPrice(MoneyUtils.priceMultiply(item.getContractPrice(), item.getCount()))));
     }
 
+    /**
+     * 计算合同的产品总金额、合同总金额
+     *
+     * 有产品明细时，合同总金额 = 产品总金额 - 产品总金额 * 整单折扣；没有产品明细时，合同总金额以传入值为准
+     *
+     * @param contract         合同
+     * @param contractProducts 合同产品列表
+     */
     private void calculateTotalPrice(CrmContractDO contract, List<CrmContractProductDO> contractProducts) {
         contract.setTotalProductPrice(getSumValue(contractProducts, CrmContractProductDO::getTotalPrice, BigDecimal::add, BigDecimal.ZERO));
         // 无产品明细的合同，合同金额以传入值为准（支持手工填写合同金额），不做重算覆盖
@@ -243,12 +264,18 @@ public class CrmContractServiceImpl implements CrmContractService {
         // 2.2 删除合同产品
         contractProductMapper.deleteByContractId(id);
         // 2.3 删除数据权限
-        crmPermissionService.deletePermission(CrmBizTypeEnum.CRM_CONTRACT.getType(), id);
+        crmPermissionService.deletePermissionByBiz(CrmBizTypeEnum.CRM_CONTRACT.getType(), id);
 
         // 3. 记录操作日志上下文
         LogRecordContext.putVariable("contractName", contract.getName());
     }
 
+    /**
+     * 校验合同存在
+     *
+     * @param id 合同编号
+     * @return 合同
+     */
     private CrmContractDO validateContractExists(Long id) {
         CrmContractDO contract = contractMapper.selectById(id);
         if (contract == null) {
@@ -284,7 +311,7 @@ public class CrmContractServiceImpl implements CrmContractService {
         // 1. 校验存在
         CrmContractDO contract = validateContractExists(id);
 
-        // 2. 更新联系人的跟进信息
+        // 2. 更新合同的跟进信息
         contractMapper.updateById(new CrmContractDO().setId(id).setContactLastTime(LocalDateTime.now()));
 
         // 3. 记录操作日志上下文
@@ -311,7 +338,7 @@ public class CrmContractServiceImpl implements CrmContractService {
         contractMapper.updateById(new CrmContractDO().setId(id).setProcessInstanceId(processInstanceId)
                 .setAuditStatus(CrmAuditStatusEnum.PROCESS.getStatus()));
 
-        // 3. 记录日志
+        // 4. 记录日志
         LogRecordContext.putVariable("contractName", contract.getName());
     }
 
@@ -383,7 +410,7 @@ public class CrmContractServiceImpl implements CrmContractService {
 
     @Override
     public Long getContractCountByContactId(Long contactId) {
-        return contractMapper.selectCountByContactId(contactId);
+        return contractMapper.selectCountBySignContactId(contactId);
     }
 
     @Override
@@ -397,8 +424,8 @@ public class CrmContractServiceImpl implements CrmContractService {
     }
 
     @Override
-    public List<CrmContractProductDO> getContractProductListByContractId(Long contactId) {
-        return contractProductMapper.selectListByContractId(contactId);
+    public List<CrmContractProductDO> getContractProductListByContractId(Long contractId) {
+        return contractProductMapper.selectListByContractId(contractId);
     }
 
     @Override
@@ -421,8 +448,8 @@ public class CrmContractServiceImpl implements CrmContractService {
     }
 
     @Override
-    public List<CrmContractDO> getContractListByCustomerIdOwnerUserId(Long customerId, Long ownerUserId) {
-        return contractMapper.selectListByCustomerIdOwnerUserId(customerId, ownerUserId);
+    public List<CrmContractDO> getContractListByCustomerIdAndOwnerUserId(Long customerId, Long ownerUserId) {
+        return contractMapper.selectListByCustomerIdAndOwnerUserId(customerId, ownerUserId);
     }
 
 }

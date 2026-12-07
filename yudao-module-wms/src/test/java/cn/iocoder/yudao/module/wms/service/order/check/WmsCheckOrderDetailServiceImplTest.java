@@ -15,11 +15,22 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.wms.enums.ErrorCodeConstants.CHECK_ORDER_DETAIL_NOT_EXISTS;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * {@link WmsCheckOrderDetailServiceImpl} 的单元测试类
+ *
+ * @author 芋道源码
+ */
 @Import(WmsCheckOrderDetailServiceImpl.class)
 public class WmsCheckOrderDetailServiceImplTest extends BaseDbUnitTest {
 
@@ -34,7 +45,7 @@ public class WmsCheckOrderDetailServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreateCheckOrderDetailList_success() {
-        // mock 数据
+        // 准备参数
         Long orderId = 10L;
         WmsCheckOrderSaveReqVO reqVO = createCheckOrderReqVO(
                 createCheckOrderDetailReqVO(null, 1001L, "10.00", "9.00"),
@@ -42,28 +53,28 @@ public class WmsCheckOrderDetailServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         checkOrderDetailService.createCheckOrderDetailList(orderId, reqVO);
-
-        // 断言
-        List<WmsCheckOrderDetailDO> details = checkOrderDetailMapper.selectListByOrderId(orderId);
-        assertEquals(2, details.size());
-        assertEquals(orderId, details.get(0).getOrderId());
-        assertEquals(orderId, details.get(1).getOrderId());
-        assertEquals(100L, details.get(0).getWarehouseId());
+        // 断言：查询不带排序，按 SKU 取明细
+        Map<Long, WmsCheckOrderDetailDO> detailMap = convertMap(
+                checkOrderDetailMapper.selectListByOrderId(orderId), WmsCheckOrderDetailDO::getSkuId);
+        assertEquals(2, detailMap.size());
+        assertEquals(orderId, detailMap.get(1001L).getOrderId());
+        assertEquals(orderId, detailMap.get(1002L).getOrderId());
+        assertEquals(100L, detailMap.get(1001L).getWarehouseId());
     }
 
     @Test
     public void testCreateCheckOrderDetailList_ignoreId() {
-        // mock 数据
+        // 准备参数
         WmsCheckOrderSaveReqVO reqVO = createCheckOrderReqVO(
                 createCheckOrderDetailReqVO(999L, 1001L, "10.00", "9.00"));
 
         // 调用
         checkOrderDetailService.createCheckOrderDetailList(10L, reqVO);
-
-        // 断言
+        // 断言：传入的编号不被采用，由数据库重新分配
         List<WmsCheckOrderDetailDO> details = checkOrderDetailMapper.selectListByOrderId(10L);
         assertEquals(1, details.size());
         assertNotNull(details.get(0).getId());
+        assertNotEquals(999L, details.get(0).getId());
         assertEquals(1001L, details.get(0).getSkuId());
     }
 
@@ -75,13 +86,13 @@ public class WmsCheckOrderDetailServiceImplTest extends BaseDbUnitTest {
         WmsCheckOrderDetailDO detail02 = createCheckOrderDetail(orderId, 1002L, "20.00", "21.00");
         checkOrderDetailMapper.insert(detail01);
         checkOrderDetailMapper.insert(detail02);
+        // 准备参数
         WmsCheckOrderSaveReqVO reqVO = createCheckOrderReqVO(
                 createCheckOrderDetailReqVO(detail01.getId(), 2001L, "11.00", "8.00"),
                 createCheckOrderDetailReqVO(null, 2002L, "22.00", "25.00"));
 
         // 调用
         checkOrderDetailService.updateCheckOrderDetailList(orderId, reqVO);
-
         // 断言：修改
         WmsCheckOrderDetailDO dbUpdateDetail = checkOrderDetailMapper.selectById(detail01.getId());
         assertNotNull(dbUpdateDetail);
@@ -107,13 +118,31 @@ public class WmsCheckOrderDetailServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testUpdateCheckOrderDetailList_detailNotExists() {
-        // mock 数据
+        // 准备参数
         WmsCheckOrderSaveReqVO reqVO = createCheckOrderReqVO(
                 createCheckOrderDetailReqVO(999L, 1001L, "10.00", "9.00"));
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> checkOrderDetailService.updateCheckOrderDetailList(10L, reqVO),
                 CHECK_ORDER_DETAIL_NOT_EXISTS);
+    }
+
+    @Test
+    public void testUpdateCheckOrderDetailList_detailOfOtherOrder() {
+        // mock 数据（另一张盘库单的明细）
+        WmsCheckOrderDetailDO otherDetail = createCheckOrderDetail(20L, 1001L, "10.00", "9.00");
+        checkOrderDetailMapper.insert(otherDetail);
+        // 准备参数：更新盘库单 10 的明细，却带了盘库单 20 的明细编号
+        WmsCheckOrderSaveReqVO reqVO = createCheckOrderReqVO(
+                createCheckOrderDetailReqVO(otherDetail.getId(), 2001L, "11.00", "8.00"));
+
+        // 调用，并断言异常
+        assertServiceException(() -> checkOrderDetailService.updateCheckOrderDetailList(10L, reqVO),
+                CHECK_ORDER_DETAIL_NOT_EXISTS);
+        // 断言：另一张盘库单的明细没有被修改
+        WmsCheckOrderDetailDO dbOtherDetail = checkOrderDetailMapper.selectById(otherDetail.getId());
+        assertEquals(20L, dbOtherDetail.getOrderId());
+        assertEquals(1001L, dbOtherDetail.getSkuId());
     }
 
     private static WmsCheckOrderSaveReqVO createCheckOrderReqVO(WmsCheckOrderDetailSaveReqVO... details) {

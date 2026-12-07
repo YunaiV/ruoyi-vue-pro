@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.member.service.auth;
 
 import cn.hutool.core.lang.Assert;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.enums.TerminalEnum;
 import cn.iocoder.yudao.framework.common.enums.UserTypeEnum;
@@ -31,15 +32,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import javax.annotation.Resource;
-import java.util.Objects;
-
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.servlet.ServletUtils.getClientIP;
 import static cn.iocoder.yudao.framework.web.core.util.WebFrameworkUtils.getTerminal;
 import static cn.iocoder.yudao.module.member.enums.ErrorCodeConstants.*;
 
 /**
- * 会员的认证 Service 接口
+ * 会员的认证 Service 实现类
  *
  * @author 芋道源码
  */
@@ -104,7 +103,7 @@ public class MemberAuthServiceImpl implements MemberAuthService {
         String userIp = getClientIP();
         smsCodeApi.useSmsCode(AuthConvert.INSTANCE.convert(reqVO, SmsSceneEnum.MEMBER_LOGIN.getScene(), userIp));
 
-        // 获得获得注册用户
+        // 获得或创建注册用户
         MemberUserDO user = userService.createUserIfAbsent(reqVO.getMobile(), userIp, getTerminal());
         Assert.notNull(user, "获取用户失败，结果为空");
 
@@ -160,7 +159,7 @@ public class MemberAuthServiceImpl implements MemberAuthService {
                 UserTypeEnum.MEMBER.getValue(), reqVO.getPhoneCode());
         Assert.notNull(phoneNumberInfo, "获得手机信息失败，结果为空");
 
-        // 获得获得注册用户
+        // 获得或创建注册用户
         MemberUserDO user = userService.createUserIfAbsent(phoneNumberInfo.getPurePhoneNumber(),
                 getClientIP(), TerminalEnum.WECHAT_MINI_PROGRAM.getTerminal());
         Assert.notNull(user, "获取用户失败，结果为空");
@@ -174,6 +173,11 @@ public class MemberAuthServiceImpl implements MemberAuthService {
         return createTokenAfterLoginSuccess(user, user.getMobile(), LoginLogTypeEnum.LOGIN_SOCIAL, openid);
     }
 
+    /**
+     * 登录成功后的统一收尾：再校验一次用户状态，记录登录日志，创建访问令牌
+     *
+     * @param openid 社交用户的 openid；不是社交登录或绑定时为空
+     */
     private AppAuthLoginRespVO createTokenAfterLoginSuccess(MemberUserDO user, String mobile,
                                                             LoginLogTypeEnum logType, String openid) {
         // 统一校验用户状态，避免登录方式增加后遗漏
@@ -189,6 +193,9 @@ public class MemberAuthServiceImpl implements MemberAuthService {
         return AuthConvert.INSTANCE.convert(accessTokenRespDTO, openid);
     }
 
+    /**
+     * 校验用户没有被禁用；被禁用时先记录一条登录失败日志，再抛出业务异常
+     */
     private void validateUserStatus(MemberUserDO user, String mobile, LoginLogTypeEnum logType) {
         if (CommonStatusEnum.isDisable(user.getStatus())) {
             createLoginLog(user.getId(), mobile, logType, LoginResultEnum.USER_DISABLED);
@@ -201,6 +208,9 @@ public class MemberAuthServiceImpl implements MemberAuthService {
         return socialClientApi.getAuthorizeUrl(type, UserTypeEnum.MEMBER.getValue(), redirectUri);
     }
 
+    /**
+     * 手机 + 密码登录的校验：账号存在、密码匹配、没有被禁用。任一项不通过都会记录登录失败日志
+     */
     private MemberUserDO login0(String mobile, String password) {
         final LoginLogTypeEnum logTypeEnum = LoginLogTypeEnum.LOGIN_MOBILE;
         // 校验账号是否存在
@@ -218,6 +228,11 @@ public class MemberAuthServiceImpl implements MemberAuthService {
         return user;
     }
 
+    /**
+     * 记录登录日志；登录成功时，同时更新用户的最后登录 IP 和时间
+     *
+     * @param userId 用户编号；账号不存在时为空
+     */
     private void createLoginLog(Long userId, String mobile, LoginLogTypeEnum logType, LoginResultEnum loginResult) {
         // 插入登录日志
         LoginLogCreateReqDTO reqDTO = new LoginLogCreateReqDTO();
@@ -231,7 +246,7 @@ public class MemberAuthServiceImpl implements MemberAuthService {
         reqDTO.setResult(loginResult.getResult());
         loginLogApi.createLoginLog(reqDTO);
         // 更新最后登录时间
-        if (userId != null && Objects.equals(LoginResultEnum.SUCCESS.getResult(), loginResult.getResult())) {
+        if (userId != null && ObjUtil.equals(LoginResultEnum.SUCCESS.getResult(), loginResult.getResult())) {
             userService.updateUserLogin(userId, getClientIP());
         }
     }
@@ -250,28 +265,28 @@ public class MemberAuthServiceImpl implements MemberAuthService {
     @Override
     public void sendSmsCode(Long userId, AppAuthSmsSendReqVO reqVO) {
         // 情况 1：注册时，校验手机号未注册
-        if (Objects.equals(reqVO.getScene(), SmsSceneEnum.MEMBER_REGISTER.getScene())) {
+        if (ObjUtil.equals(reqVO.getScene(), SmsSceneEnum.MEMBER_REGISTER.getScene())) {
             MemberUserDO user = userService.getUserByMobile(reqVO.getMobile());
             if (user != null) {
                 throw exception(AUTH_MOBILE_USED);
             }
         }
         // 情况 2：修改手机时，校验新手机号未被其他用户使用
-        if (Objects.equals(reqVO.getScene(), SmsSceneEnum.MEMBER_UPDATE_MOBILE.getScene())) {
+        if (ObjUtil.equals(reqVO.getScene(), SmsSceneEnum.MEMBER_UPDATE_MOBILE.getScene())) {
             MemberUserDO user = userService.getUserByMobile(reqVO.getMobile());
-            if (user != null && !Objects.equals(user.getId(), userId)) {
+            if (user != null && ObjUtil.notEqual(user.getId(), userId)) {
                 throw exception(AUTH_MOBILE_USED);
             }
         }
         // 情况 3：重置密码时，校验手机号已注册
-        if (Objects.equals(reqVO.getScene(), SmsSceneEnum.MEMBER_RESET_PASSWORD.getScene())) {
+        if (ObjUtil.equals(reqVO.getScene(), SmsSceneEnum.MEMBER_RESET_PASSWORD.getScene())) {
             MemberUserDO user = userService.getUserByMobile(reqVO.getMobile());
             if (user == null) {
                 throw exception(USER_MOBILE_NOT_EXISTS);
             }
         }
         // 情况 4：修改密码时，查询当前用户的手机号，无需前端传递
-        if (Objects.equals(reqVO.getScene(), SmsSceneEnum.MEMBER_UPDATE_PASSWORD.getScene())) {
+        if (ObjUtil.equals(reqVO.getScene(), SmsSceneEnum.MEMBER_UPDATE_PASSWORD.getScene())) {
             MemberUserDO user = userService.getUser(userId);
             // TODO 芋艿：后续 member user 手机非强绑定，这块需要做下调整；
             reqVO.setMobile(user.getMobile());
@@ -293,6 +308,9 @@ public class MemberAuthServiceImpl implements MemberAuthService {
         return AuthConvert.INSTANCE.convert(accessTokenDO, null);
     }
 
+    /**
+     * 记录主动登出的日志
+     */
     private void createLogoutLog(Long userId) {
         LoginLogCreateReqDTO reqDTO = new LoginLogCreateReqDTO();
         reqDTO.setLogType(LoginLogTypeEnum.LOGOUT_SELF.getType());
@@ -306,6 +324,9 @@ public class MemberAuthServiceImpl implements MemberAuthService {
         loginLogApi.createLoginLog(reqDTO);
     }
 
+    /**
+     * 获得用户的手机号，用作登出日志的账号；用户编号为空或用户不存在时返回空
+     */
     private String getMobile(Long userId) {
         if (userId == null) {
             return null;
@@ -314,6 +335,9 @@ public class MemberAuthServiceImpl implements MemberAuthService {
         return user != null ? user.getMobile() : null;
     }
 
+    /**
+     * 本 Service 处理的用户类型，固定为会员
+     */
     private UserTypeEnum getUserType() {
         return UserTypeEnum.MEMBER;
     }

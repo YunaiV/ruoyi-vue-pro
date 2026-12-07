@@ -5,7 +5,6 @@ import cn.hutool.core.lang.Assert;
 import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.number.NumberUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
@@ -153,11 +152,11 @@ public class CrmReceivableController {
             // 2.1 拼接客户名称
             findAndThen(customerMap, receivableVO.getCustomerId(), customer -> receivableVO.setCustomerName(customer.getName()));
             // 2.2 拼接负责人、创建人名称
-            MapUtils.findAndThen(userMap, NumberUtils.parseLong(receivableVO.getCreator()),
+            findAndThen(userMap, NumberUtils.parseLong(receivableVO.getCreator()),
                     user -> receivableVO.setCreatorName(user.getNickname()));
-            MapUtils.findAndThen(userMap, receivableVO.getOwnerUserId(), user -> {
+            findAndThen(userMap, receivableVO.getOwnerUserId(), user -> {
                 receivableVO.setOwnerUserName(user.getNickname());
-                MapUtils.findAndThen(deptMap, user.getDeptId(), dept -> receivableVO.setOwnerUserDeptName(dept.getName()));
+                findAndThen(deptMap, user.getDeptId(), dept -> receivableVO.setOwnerUserDeptName(dept.getName()));
             });
             // 2.3 拼接合同信息
             findAndThen(contractMap, receivableVO.getContractId(), contract ->

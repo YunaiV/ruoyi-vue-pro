@@ -36,10 +36,10 @@ public class CrmContactBusinessServiceImpl implements CrmContactBusinessService 
     private CrmContactBusinessMapper contactBusinessMapper;
 
     @Resource
-    @Lazy // 延迟加载，为了解决延迟加载
+    @Lazy // 延迟，避免循环依赖报错
     private CrmBusinessService businessService;
     @Resource
-    @Lazy // 延迟加载，为了解决延迟加载
+    @Lazy // 延迟，避免循环依赖报错
     private CrmContactService contactService;
 
     @Override
@@ -102,7 +102,7 @@ public class CrmContactBusinessServiceImpl implements CrmContactBusinessService 
             throw exception(CONTACT_NOT_EXISTS);
         }
         // 直接删除
-        contactBusinessMapper.deleteByContactIdAndBusinessId(
+        contactBusinessMapper.deleteListByContactIdAndBusinessIds(
                 deleteReqVO.getContactId(), deleteReqVO.getBusinessIds());
     }
 
@@ -114,7 +114,7 @@ public class CrmContactBusinessServiceImpl implements CrmContactBusinessService 
             throw exception(BUSINESS_NOT_EXISTS);
         }
         // 直接删除
-        contactBusinessMapper.deleteByBusinessIdAndContactId(
+        contactBusinessMapper.deleteListByBusinessIdAndContactIds(
                 deleteReqVO.getBusinessId(), deleteReqVO.getContactIds());
     }
 

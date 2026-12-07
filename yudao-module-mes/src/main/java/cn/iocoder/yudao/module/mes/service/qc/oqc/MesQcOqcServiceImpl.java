@@ -22,6 +22,9 @@ import cn.iocoder.yudao.module.mes.service.qc.indicatorresult.MesQcIndicatorResu
 import cn.iocoder.yudao.module.mes.service.qc.template.MesQcTemplateItemService;
 import cn.iocoder.yudao.module.mes.service.wm.productsales.MesWmProductSalesLineService;
 import cn.iocoder.yudao.module.mes.service.wm.productsales.MesWmProductSalesService;
+import cn.iocoder.yudao.module.mes.dal.dataobject.wm.productsales.MesWmProductSalesDO;
+import cn.iocoder.yudao.module.mes.dal.dataobject.wm.productsales.MesWmProductSalesLineDO;
+import cn.iocoder.yudao.module.mes.util.MesQcDefectUtils;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -30,7 +33,6 @@ import org.springframework.validation.annotation.Validated;
 
 import javax.annotation.Resource;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.List;
 import java.util.Objects;
 
@@ -54,7 +56,7 @@ public class MesQcOqcServiceImpl implements MesQcOqcService {
     @Resource
     private MesQcOqcLineService oqcLineService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesQcDefectRecordService defectRecordService;
     @Resource
     @Lazy
@@ -69,7 +71,7 @@ public class MesQcOqcServiceImpl implements MesQcOqcService {
     @Lazy
     private MesWmProductSalesService productSalesService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesQcIndicatorResultService indicatorResultService;
 
     @Resource
@@ -115,6 +117,9 @@ public class MesQcOqcServiceImpl implements MesQcOqcService {
         oqcMapper.updateById(updateObj);
     }
 
+    /**
+     * 校验出货检验单的保存数据：编码唯一，客户、物料、检测人员存在
+     */
     private void validateOqcSaveData(MesQcOqcSaveReqVO reqVO) {
         // 校验编号唯一
         validateOqcCodeUnique(reqVO.getId(), reqVO.getCode());
@@ -181,9 +186,9 @@ public class MesQcOqcServiceImpl implements MesQcOqcService {
         // 2.1 删除主表
         oqcMapper.deleteById(id);
         // 2.2 级联删除行
-        oqcLineService.deleteByOqcId(id);
+        oqcLineService.deleteOqcLineByOqcId(id);
         // 2.3 级联删除缺陷记录
-        defectRecordService.deleteListByQcTypeAndQcId(MesQcTypeEnum.OQC.getType(), id);
+        defectRecordService.deleteDefectRecordByQcTypeAndQcId(MesQcTypeEnum.OQC.getType(), id);
     }
 
     @Override
@@ -206,6 +211,9 @@ public class MesQcOqcServiceImpl implements MesQcOqcService {
         return oqc;
     }
 
+    /**
+     * 校验出货检验单（OQC）编码唯一
+     */
     private void validateOqcCodeUnique(Long id, String code) {
         MesQcOqcDO oqc = oqcMapper.selectByCode(code);
         if (oqc == null) {
@@ -270,18 +278,10 @@ public class MesQcOqcServiceImpl implements MesQcOqcService {
         }
         // 2.2 计算缺陷率
         MesQcOqcDO oqc = validateOqcExists(oqcId);
-        BigDecimal criticalRate = BigDecimal.ZERO;
-        BigDecimal majorRate = BigDecimal.ZERO;
-        BigDecimal minorRate = BigDecimal.ZERO;
-        if (oqc.getCheckQuantity() != null && oqc.getCheckQuantity().compareTo(BigDecimal.ZERO) > 0) {
-            BigDecimal checkQty = oqc.getCheckQuantity();
-            criticalRate = BigDecimal.valueOf(totalCritical).multiply(BigDecimal.valueOf(100))
-                    .divide(checkQty, 2, RoundingMode.HALF_UP);
-            majorRate = BigDecimal.valueOf(totalMajor).multiply(BigDecimal.valueOf(100))
-                    .divide(checkQty, 2, RoundingMode.HALF_UP);
-            minorRate = BigDecimal.valueOf(totalMinor).multiply(BigDecimal.valueOf(100))
-                    .divide(checkQty, 2, RoundingMode.HALF_UP);
-        }
+        BigDecimal checkQuantity = oqc.getCheckQuantity();
+        BigDecimal criticalRate = MesQcDefectUtils.calculateDefectRate(totalCritical, checkQuantity);
+        BigDecimal majorRate = MesQcDefectUtils.calculateDefectRate(totalMajor, checkQuantity);
+        BigDecimal minorRate = MesQcDefectUtils.calculateDefectRate(totalMinor, checkQuantity);
         // 2.3 更新主表
         MesQcOqcDO updateOqc = new MesQcOqcDO().setId(oqcId)
                 .setCriticalQuantity(totalCritical).setMajorQuantity(totalMajor).setMinorQuantity(totalMinor)

@@ -53,6 +53,9 @@ public class MesMdWorkstationToolServiceImpl implements MesMdWorkstationToolServ
         workstationToolMapper.updateById(updateObj);
     }
 
+    /**
+     * 校验工装夹具资源的保存数据：工具类型存在，且同一工作站下工具类型不重复
+     */
     private void validateWorkstationToolSaveData(Long id, MesMdWorkstationToolSaveReqVO reqVO) {
         // 校验工具类型是否存在
         toolTypeService.validateToolTypeExists(reqVO.getToolTypeId());
@@ -73,6 +76,9 @@ public class MesMdWorkstationToolServiceImpl implements MesMdWorkstationToolServ
         workstationToolMapper.deleteById(id);
     }
 
+    /**
+     * 校验工装夹具资源存在
+     */
     private void validateWorkstationToolExists(Long id) {
         if (workstationToolMapper.selectById(id) == null) {
             throw exception(MD_WORKSTATION_TOOL_NOT_EXISTS);

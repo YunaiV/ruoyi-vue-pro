@@ -88,6 +88,9 @@ public class MesProTaskIssueServiceImpl implements MesProTaskIssueService {
         return taskIssueMapper.selectCountByUnitMeasureId(unitMeasureId);
     }
 
+    /**
+     * 校验生产任务投料存在
+     */
     private void validateTaskIssueExists(Long id) {
         if (taskIssueMapper.selectById(id) == null) {
             throw exception(PRO_TASK_ISSUE_NOT_EXISTS);

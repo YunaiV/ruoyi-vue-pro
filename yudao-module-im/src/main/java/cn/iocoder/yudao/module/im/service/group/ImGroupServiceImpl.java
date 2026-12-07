@@ -75,7 +75,6 @@ public class ImGroupServiceImpl implements ImGroupService {
     @Resource
     @Lazy // 避免循环依赖
     private ImGroupRequestService groupRequestService;
-
     @Resource
     private ImFriendService friendService;
 
@@ -117,7 +116,7 @@ public class ImGroupServiceImpl implements ImGroupService {
         groupMemberService.addGroupMember(group.getId(), userId, ImGroupMemberRoleEnum.OWNER.getRole());
         // 2.3 批量添加初始成员；标记 addSource=INVITE / inviter=创建者
         if (CollUtil.isNotEmpty(initialMemberUserIds)) {
-            groupMemberService.addGroupMembers(group.getId(), initialMemberUserIds,
+            groupMemberService.addGroupMemberList(group.getId(), initialMemberUserIds,
                     ImGroupAddSourceEnum.INVITE.getSource(), userId);
         }
 
@@ -190,6 +189,14 @@ public class ImGroupServiceImpl implements ImGroupService {
         dissolveGroup0(id, userId);
     }
 
+    /**
+     * 解散群的公共流程：先发解散通知，再把群置为已解散并把全部成员置为已退出
+     * <p>
+     * 校验、缓存失效和事务由调用方负责
+     *
+     * @param id     群编号
+     * @param userId 操作人用户编号
+     */
     private void dissolveGroup0(Long id, Long userId) {
         // 1. 先发 GROUP_DISSOLVE 通知：放在成员移除前，sendGroupMessage 才能查到全员
         groupMessageService.sendGroupMessage(userId, ImGroupMessageSendDTO.ofGroupDissolve(id, userId));
@@ -198,7 +205,7 @@ public class ImGroupServiceImpl implements ImGroupService {
         groupMapper.updateById(new ImGroupDO().setId(id)
                 .setStatus(CommonStatusEnum.DISABLE.getStatus()).setDissolvedTime(LocalDateTime.now()));
         // 2.2 移除全部群成员
-        groupMemberService.removeGroupMembersByGroupId(id);
+        groupMemberService.updateGroupMemberListQuitByGroupId(id);
     }
 
     // ==================== 群成员的写操作 ====================
@@ -240,7 +247,7 @@ public class ImGroupServiceImpl implements ImGroupService {
         }
 
         // 3. 情况二：未开审批 / 群主 / 管理员邀请，直进；批量添加群成员，写 addSource=INVITE / inviterUserId=操作人 留痕
-        groupMemberService.addGroupMembers(groupId, memberUserIds,
+        groupMemberService.addGroupMemberList(groupId, memberUserIds,
                 ImGroupAddSourceEnum.INVITE.getSource(), userId);
 
         // 4. 发 GROUP_MEMBER_INVITE 通知给全员；本地拼 receivers（已查的 active + 新邀请）避免缓存刚 evict 后强制走 DB
@@ -258,7 +265,7 @@ public class ImGroupServiceImpl implements ImGroupService {
         if (group == null) {
             throw exception(GROUP_NOT_EXISTS);
         }
-        if (CommonStatusEnum.DISABLE.getStatus().equals(group.getStatus())) {
+        if (CommonStatusEnum.isDisable(group.getStatus())) {
             throw exception(GROUP_DISSOLVED);
         }
         // 1.2 群主不可退群
@@ -268,11 +275,11 @@ public class ImGroupServiceImpl implements ImGroupService {
         // 1.3 校验当前用户是有效群成员；防止非成员触发广播 + 后续 remove 失败时无法回滚已推送的事件
         groupMemberService.validateMemberInGroup(groupId, userId);
 
-        // 2. 先发广播，后移成员（见类 javadoc）
+        // 2. 先发 GROUP_MEMBER_QUIT 通知：放在成员移除前，sendGroupMessage 才能查到全员（含退群者）
         groupMessageService.sendGroupMessage(userId, ImGroupMessageSendDTO.ofGroupMemberQuit(groupId, userId));
 
         // 3. 移除群成员
-        groupMemberService.removeGroupMember(groupId, userId);
+        groupMemberService.updateGroupMemberQuit(groupId, userId);
     }
 
     @Override
@@ -287,8 +294,8 @@ public class ImGroupServiceImpl implements ImGroupService {
             throw exception(GROUP_CANNOT_REMOVE_SELF);
         }
         // 1.3 仅保留仍有效的成员；已退群（DISABLE）/ 查无记录的目标直接跳过，只踢有效成员，不让整批失败
-        List<ImGroupMemberDO> targets = filterList(groupMemberService.getGroupMembers(groupId, targetUserIds),
-                target -> CommonStatusEnum.ENABLE.getStatus().equals(target.getStatus()));
+        List<ImGroupMemberDO> targets = filterList(groupMemberService.getGroupMemberList(groupId, targetUserIds),
+                target -> CommonStatusEnum.isEnable(target.getStatus()));
         Set<Long> validTargetUserIds = convertSet(targets, ImGroupMemberDO::getUserId);
         // 1.4 目标全部已不在群：无人可踢，直接返回
         if (CollUtil.isEmpty(validTargetUserIds)) {
@@ -310,7 +317,7 @@ public class ImGroupServiceImpl implements ImGroupService {
                 ImGroupMessageSendDTO.ofGroupMemberKick(groupId, userId, validTargetUserIds));
 
         // 3. 批量移除群成员；不清理读位置（保留退群前历史已读，供离线补偿）
-        groupMemberService.removeGroupMembers(groupId, validTargetUserIds);
+        groupMemberService.updateGroupMemberListQuitByGroupIdAndUserIds(groupId, validTargetUserIds);
     }
 
     @Override
@@ -322,7 +329,7 @@ public class ImGroupServiceImpl implements ImGroupService {
         validateGroupOwnerForUpdate(groupId, userId);
         // 1.2 校验目标都是有效成员且非群主
         Map<Long, ImGroupMemberDO> targetMap = convertMap(
-                groupMemberService.getGroupMembers(groupId, targetUserIds), ImGroupMemberDO::getUserId);
+                groupMemberService.getGroupMemberList(groupId, targetUserIds), ImGroupMemberDO::getUserId);
         validateAdminTargets(targetUserIds, targetMap);
         // 1.3 幂等过滤：跳过已是 ADMIN
         Set<Long> changedUserIds = convertSet(targetUserIds,
@@ -340,7 +347,7 @@ public class ImGroupServiceImpl implements ImGroupService {
         }
 
         // 2. 批量更新角色
-        int affected = groupMemberService.updateGroupMemberRole(groupId, changedUserIds,
+        int affected = groupMemberService.updateGroupMemberListRoleByGroupIdAndUserIds(groupId, changedUserIds,
                 ImGroupMemberRoleEnum.ADMIN.getRole());
         if (affected != changedUserIds.size()) {
             throw exception(GROUP_ADMIN_TARGET_NOT_IN_GROUP);
@@ -360,7 +367,7 @@ public class ImGroupServiceImpl implements ImGroupService {
         validateGroupOwnerForUpdate(groupId, userId);
         // 1.2 校验目标都是有效成员且非群主
         Map<Long, ImGroupMemberDO> targetMap = convertMap(
-                groupMemberService.getGroupMembers(groupId, targetUserIds), ImGroupMemberDO::getUserId);
+                groupMemberService.getGroupMemberList(groupId, targetUserIds), ImGroupMemberDO::getUserId);
         validateAdminTargets(targetUserIds, targetMap);
         // 1.3 幂等过滤：跳过已是 MEMBER
         Set<Long> changedUserIds = convertSet(targetUserIds,
@@ -371,7 +378,7 @@ public class ImGroupServiceImpl implements ImGroupService {
         }
 
         // 2. 批量更新角色
-        int affected = groupMemberService.updateGroupMemberRole(groupId, changedUserIds,
+        int affected = groupMemberService.updateGroupMemberListRoleByGroupIdAndUserIds(groupId, changedUserIds,
                 ImGroupMemberRoleEnum.NORMAL.getRole());
         if (affected != changedUserIds.size()) {
             throw exception(GROUP_ADMIN_TARGET_NOT_IN_GROUP);
@@ -388,7 +395,7 @@ public class ImGroupServiceImpl implements ImGroupService {
     private void validateAdminTargets(Set<Long> targetUserIds, Map<Long, ImGroupMemberDO> targetMap) {
         for (Long targetUserId : targetUserIds) {
             ImGroupMemberDO target = targetMap.get(targetUserId);
-            if (target == null || CommonStatusEnum.DISABLE.getStatus().equals(target.getStatus())) {
+            if (target == null || CommonStatusEnum.isDisable(target.getStatus())) {
                 throw exception(GROUP_ADMIN_TARGET_NOT_IN_GROUP);
             }
             if (ImGroupMemberRoleEnum.isOwner(target.getRole())) {
@@ -413,13 +420,13 @@ public class ImGroupServiceImpl implements ImGroupService {
         ImGroupMemberDO newOwner = groupMemberService.validateMemberInGroup(groupId, newOwnerUserId);
 
         // 2.1 更新成员角色
-        int newOwnerAffected = groupMemberService.updateGroupMemberRole(groupId, CollUtil.newHashSet(newOwner.getUserId()),
-                ImGroupMemberRoleEnum.OWNER.getRole());
+        int newOwnerAffected = groupMemberService.updateGroupMemberListRoleByGroupIdAndUserIds(groupId,
+                CollUtil.newHashSet(newOwner.getUserId()), ImGroupMemberRoleEnum.OWNER.getRole());
         if (newOwnerAffected != 1) {
             throw exception(GROUP_MEMBER_NOT_IN_GROUP);
         }
-        int oldOwnerAffected = groupMemberService.updateGroupMemberRole(groupId, CollUtil.newHashSet(userId),
-                ImGroupMemberRoleEnum.NORMAL.getRole());
+        int oldOwnerAffected = groupMemberService.updateGroupMemberListRoleByGroupIdAndUserIds(groupId,
+                CollUtil.newHashSet(userId), ImGroupMemberRoleEnum.NORMAL.getRole());
         if (oldOwnerAffected != 1) {
             throw exception(GROUP_MEMBER_NOT_IN_GROUP);
         }
@@ -488,18 +495,6 @@ public class ImGroupServiceImpl implements ImGroupService {
     }
 
     /**
-     * 校验登录用户是群主或管理员，同时返回群信息
-     */
-    private ImGroupDO validateOwnerOrAdminAndGetGroup(Long groupId, Long userId) {
-        ImGroupDO group = validateGroupExists(groupId);
-        ImGroupMemberDO member = groupMemberService.validateMemberInGroup(groupId, userId);
-        if (!ImGroupMemberRoleEnum.isOwnerOrAdmin(member.getRole())) {
-            throw exception(GROUP_NOT_OWNER_OR_ADMIN);
-        }
-        return group;
-    }
-
-    /**
      * 校验登录用户是群主或管理员，同时锁定群信息
      */
     private ImGroupDO validateOwnerOrAdminAndGetGroupForUpdate(Long groupId, Long userId) {
@@ -522,7 +517,7 @@ public class ImGroupServiceImpl implements ImGroupService {
         if (Boolean.TRUE.equals(group.getBanned())) {
             throw exception(GROUP_BANNED);
         }
-        if (CommonStatusEnum.DISABLE.getStatus().equals(group.getStatus())) {
+        if (CommonStatusEnum.isDisable(group.getStatus())) {
             throw exception(GROUP_DISSOLVED);
         }
         return group;
@@ -540,6 +535,9 @@ public class ImGroupServiceImpl implements ImGroupService {
         }
     }
 
+    /**
+     * 锁定群记录，并校验群存在、未封禁、未解散，且操作人是群主
+     */
     private ImGroupDO validateGroupOwnerForUpdate(Long groupId, Long userId) {
         ImGroupDO group = validateGroupExistsForUpdate(groupId);
         if (ObjUtil.notEqual(group.getOwnerUserId(), userId)) {
@@ -548,6 +546,9 @@ public class ImGroupServiceImpl implements ImGroupService {
         return group;
     }
 
+    /**
+     * 加行锁读取群记录（不走缓存），并校验群存在、未封禁、未解散
+     */
     private ImGroupDO validateGroupExistsForUpdate(Long groupId) {
         ImGroupDO group = groupMapper.selectByIdForUpdate(groupId);
         if (group == null) {
@@ -556,18 +557,21 @@ public class ImGroupServiceImpl implements ImGroupService {
         if (Boolean.TRUE.equals(group.getBanned())) {
             throw exception(GROUP_BANNED);
         }
-        if (CommonStatusEnum.DISABLE.getStatus().equals(group.getStatus())) {
+        if (CommonStatusEnum.isDisable(group.getStatus())) {
             throw exception(GROUP_DISSOLVED);
         }
         return group;
     }
 
+    /**
+     * 校验群存在且未解散；不看封禁状态，供封禁后仍允许的解散操作使用
+     */
     private ImGroupDO validateGroupNotDissolved(Long id) {
         ImGroupDO group = getSelf().getGroup(id);
         if (group == null) {
             throw exception(GROUP_NOT_EXISTS);
         }
-        if (CommonStatusEnum.DISABLE.getStatus().equals(group.getStatus())) {
+        if (CommonStatusEnum.isDisable(group.getStatus())) {
             throw exception(GROUP_DISSOLVED);
         }
         return group;
@@ -627,7 +631,7 @@ public class ImGroupServiceImpl implements ImGroupService {
         if (group == null) {
             throw exception(GROUP_NOT_EXISTS);
         }
-        if (CommonStatusEnum.DISABLE.getStatus().equals(group.getStatus())) {
+        if (CommonStatusEnum.isDisable(group.getStatus())) {
             throw exception(GROUP_DISSOLVED);
         }
         // 2. 幂等：已封禁直接返回，避免重复广播封禁通知
@@ -753,6 +757,9 @@ public class ImGroupServiceImpl implements ImGroupService {
         }
     }
 
+    /**
+     * 获得自身的代理对象，让 {@link #getGroup(Long)} 上的 @Cacheable 生效
+     */
     private ImGroupServiceImpl getSelf() {
         return SpringUtil.getBean(getClass());
     }

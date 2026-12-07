@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.iot.core.util;
 
+import cn.hutool.core.util.StrUtil;
 import org.junit.jupiter.api.Test;
 import cn.hutool.core.util.StrUtil;
 

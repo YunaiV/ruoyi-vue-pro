@@ -11,8 +11,12 @@ import org.apache.ibatis.annotations.Mapper;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
+/**
+ * 购物车 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface CartMapper extends BaseMapperX<CartDO> {
 
@@ -21,7 +25,15 @@ public interface CartMapper extends BaseMapperX<CartDO> {
                 CartDO::getSkuId, skuId);
     }
 
-    default Integer selectSumByUserId(Long userId) {
+    /**
+     * 查询用户购物车里的商品数量之和
+     *
+     * 只统计已选中的购物项
+     *
+     * @param userId 用户编号
+     * @return 商品数量之和
+     */
+    default Integer selectSumCountByUserId(Long userId) {
         // SQL sum 查询
         List<Map<String, Object>> result = selectMaps(new QueryWrapper<CartDO>()
                 .select("SUM(count) AS sumCount")
@@ -31,12 +43,12 @@ public interface CartMapper extends BaseMapperX<CartDO> {
         return CollUtil.getFirst(result) != null ? MapUtil.getInt(result.get(0), "sumCount") : 0;
     }
 
-    default CartDO selectById(Long id, Long userId) {
+    default CartDO selectByIdAndUserId(Long id, Long userId) {
         return selectOne(CartDO::getId, id,
                 CartDO::getUserId, userId);
     }
 
-    default List<CartDO> selectListByIds(Collection<Long> ids, Long userId) {
+    default List<CartDO> selectListByIdsAndUserId(Collection<Long> ids, Long userId) {
         return selectList(new LambdaQueryWrapper<CartDO>()
                 .in(CartDO::getId, ids)
                 .eq(CartDO::getUserId, userId));
@@ -47,13 +59,7 @@ public interface CartMapper extends BaseMapperX<CartDO> {
                 .eq(CartDO::getUserId, userId));
     }
 
-    default List<CartDO> selectListByUserId(Long userId, Set<Long> ids) {
-        return selectList(new LambdaQueryWrapper<CartDO>()
-                .eq(CartDO::getUserId, userId)
-                .in(CartDO::getId, ids));
-    }
-
-    default void updateByIds(Collection<Long> ids, Long userId, CartDO updateObj) {
+    default void updateByIdsAndUserId(Collection<Long> ids, Long userId, CartDO updateObj) {
         update(updateObj, new LambdaQueryWrapper<CartDO>()
                 .in(CartDO::getId, ids)
                 .eq(CartDO::getUserId, userId));

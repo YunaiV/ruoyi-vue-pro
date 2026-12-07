@@ -6,11 +6,9 @@ import cn.iocoder.yudao.module.hrm.enums.performance.plan.HrmPerformancePlanStat
 import cn.iocoder.yudao.module.hrm.enums.performance.plan.HrmPerformanceStageTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 
 @Schema(description = "管理后台 - HRM 绩效计划分页 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
 public class HrmPerformancePlanPageReqVO extends PageParam {
 
     @Schema(description = "绩效计划名称", example = "2026 年第三季度绩效计划")

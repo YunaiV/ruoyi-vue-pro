@@ -16,6 +16,11 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/**
+ * {@link MemberUserServiceImpl} 管理员更新会员状态的单元测试类：禁用会员时撤销它的访问令牌
+ *
+ * @author 芋道源码
+ */
 class MemberUserServiceImplStatusTest extends BaseMockitoUnitTest {
 
     @InjectMocks
@@ -30,14 +35,13 @@ class MemberUserServiceImplStatusTest extends BaseMockitoUnitTest {
     void testUpdateUser_disableRevokesToken() {
         // 准备参数
         Long userId = 1L;
-        when(memberUserMapper.selectById(userId)).thenReturn(MemberUserDO.builder().id(userId).build());
-        MemberUserUpdateReqVO reqVO = new MemberUserUpdateReqVO();
-        reqVO.setId(userId);
+        MemberUserUpdateReqVO reqVO = new MemberUserUpdateReqVO().setId(userId);
         reqVO.setStatus(CommonStatusEnum.DISABLE.getStatus().byteValue());
+        // mock 方法（用户存在）
+        when(memberUserMapper.selectById(userId)).thenReturn(MemberUserDO.builder().id(userId).build());
 
         // 调用
         userService.updateUser(reqVO);
-
         // 断言
         verify(memberUserMapper).updateById(argThat((MemberUserDO user) -> user.getId().equals(userId)
                 && CommonStatusEnum.isDisable(user.getStatus())));
@@ -48,14 +52,13 @@ class MemberUserServiceImplStatusTest extends BaseMockitoUnitTest {
     void testUpdateUser_enableKeepsToken() {
         // 准备参数
         Long userId = 1L;
-        when(memberUserMapper.selectById(userId)).thenReturn(MemberUserDO.builder().id(userId).build());
-        MemberUserUpdateReqVO reqVO = new MemberUserUpdateReqVO();
-        reqVO.setId(userId);
+        MemberUserUpdateReqVO reqVO = new MemberUserUpdateReqVO().setId(userId);
         reqVO.setStatus(CommonStatusEnum.ENABLE.getStatus().byteValue());
+        // mock 方法（用户存在）
+        when(memberUserMapper.selectById(userId)).thenReturn(MemberUserDO.builder().id(userId).build());
 
         // 调用
         userService.updateUser(reqVO);
-
         // 断言
         verify(oauth2TokenApi, never()).removeAccessToken(userId, UserTypeEnum.MEMBER.getValue());
     }

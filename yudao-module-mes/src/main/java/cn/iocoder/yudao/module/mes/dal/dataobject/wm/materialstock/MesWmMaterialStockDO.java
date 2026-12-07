@@ -22,8 +22,6 @@ import java.time.LocalDateTime;
 @TableName("mes_wm_material_stock")
 @KeySequence("mes_wm_material_stock_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

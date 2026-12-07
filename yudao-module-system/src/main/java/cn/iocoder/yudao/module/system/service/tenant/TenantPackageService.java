@@ -66,7 +66,7 @@ public interface TenantPackageService {
      * @param id 编号
      * @return 租户套餐
      */
-    TenantPackageDO validTenantPackage(Long id);
+    TenantPackageDO validateTenantPackage(Long id);
 
     /**
      * 获得指定状态的租户套餐列表

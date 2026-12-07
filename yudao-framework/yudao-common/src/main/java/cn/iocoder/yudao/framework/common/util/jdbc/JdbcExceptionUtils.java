@@ -70,6 +70,9 @@ public class JdbcExceptionUtils {
         return !hasSqlState && hasLegacyMessage;
     }
 
+    /**
+     * 按 SQLState 判断单个 SQLException 是否为“表不存在”；Oracle 的 SQLState 是通用的 42000，需同时匹配错误码 942
+     */
     private static boolean isTableNotExists(SQLException sqlException) {
         String sqlState = sqlException.getSQLState();
         if (TABLE_NOT_EXISTS_SQL_STATES.contains(sqlState)) {

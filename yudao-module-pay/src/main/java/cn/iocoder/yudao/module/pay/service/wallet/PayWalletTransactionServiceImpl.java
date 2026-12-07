@@ -38,11 +38,13 @@ public class PayWalletTransactionServiceImpl implements PayWalletTransactionServ
     private static final String WALLET_NO_PREFIX = "W";
 
     @Resource
-    private PayWalletService payWalletService;
-    @Resource
     private PayWalletTransactionMapper payWalletTransactionMapper;
+
     @Resource
     private PayNoRedisDAO noRedisDAO;
+
+    @Resource
+    private PayWalletService payWalletService;
 
     @Override
     public PageResult<PayWalletTransactionDO> getWalletTransactionPage(Long userId, Integer userType,
@@ -81,12 +83,12 @@ public class PayWalletTransactionServiceImpl implements PayWalletTransactionServ
 
     @Override
     public PayWalletTransactionDO getWalletTransaction(String bizId, PayWalletBizTypeEnum type) {
-        return payWalletTransactionMapper.selectByBiz(bizId, type.getType());
+        return payWalletTransactionMapper.selectByBizIdAndBizType(bizId, type.getType());
     }
 
     @Override
     public PayWalletTransactionDO getWalletTransactionForUpdate(String bizId, PayWalletBizTypeEnum type) {
-        return payWalletTransactionMapper.selectByBizForUpdate(bizId, type.getType());
+        return payWalletTransactionMapper.selectByBizIdAndBizTypeForUpdate(bizId, type.getType());
     }
 
     @Override

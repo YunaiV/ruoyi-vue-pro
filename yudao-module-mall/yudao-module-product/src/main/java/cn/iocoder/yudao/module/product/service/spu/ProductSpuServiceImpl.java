@@ -153,8 +153,8 @@ public class ProductSpuServiceImpl implements ProductSpuService {
     }
 
     @Override
-    public void updateBrowseCount(Long id, int incrCount) {
-        productSpuMapper.updateBrowseCount(id , incrCount);
+    public void updateSpuBrowseCountIncr(Long id, int incrCount) {
+        productSpuMapper.updateBrowseCountIncr(id, incrCount);
     }
 
     @Override
@@ -173,7 +173,7 @@ public class ProductSpuServiceImpl implements ProductSpuService {
         // 删除 SPU
         productSpuMapper.deleteById(id);
         // 删除关联的 SKU
-        productSkuService.deleteSkuBySpuId(id);
+        productSkuService.deleteSkuListBySpuId(id);
     }
 
     private ProductSpuDO validateSpuExists(Long id) {

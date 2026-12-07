@@ -60,6 +60,7 @@ public class PayWalletRechargeServiceImpl implements PayWalletRechargeService {
 
     @Resource
     private PayWalletRechargeMapper walletRechargeMapper;
+
     @Resource
     private PayWalletService payWalletService;
     @Resource
@@ -68,7 +69,7 @@ public class PayWalletRechargeServiceImpl implements PayWalletRechargeService {
     private PayWalletRechargePackageService payWalletRechargePackageService;
 
     @Resource
-    public SocialClientApi socialClientApi;
+    private SocialClientApi socialClientApi;
     @Resource
     private PayRefundApi payRefundApi;
 
@@ -83,7 +84,7 @@ public class PayWalletRechargeServiceImpl implements PayWalletRechargeService {
         int payPrice;
         int bonusPrice = 0;
         if (Objects.nonNull(reqVO.getPackageId())) {
-            PayWalletRechargePackageDO rechargePackage = payWalletRechargePackageService.validWalletRechargePackage(reqVO.getPackageId());
+            PayWalletRechargePackageDO rechargePackage = payWalletRechargePackageService.validateWalletRechargePackage(reqVO.getPackageId());
             payPrice = rechargePackage.getPayPrice();
             bonusPrice = rechargePackage.getBonusPrice();
         } else {
@@ -109,35 +110,35 @@ public class PayWalletRechargeServiceImpl implements PayWalletRechargeService {
     }
 
     @Override
-    public PageResult<PayWalletRechargeDO> getWalletRechargePackagePage(Long userId, Integer userType,
-                                                                        PageParam pageReqVO, Boolean payStatus) {
+    public PageResult<PayWalletRechargeDO> getWalletRechargePage(Long userId, Integer userType,
+                                                                 PageParam pageReqVO, Boolean payStatus) {
         PayWalletDO wallet = payWalletService.getOrCreateWallet(userId, userType);
         return walletRechargeMapper.selectPage(pageReqVO, wallet.getId(), payStatus);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void updateWalletRechargerPaid(Long id, Long payOrderId) {
+    public void updateWalletRechargePaid(Long id, Long payOrderId) {
         // 1.1 校验钱包充值是否存在
         PayWalletRechargeDO recharge = walletRechargeMapper.selectById(id);
         if (recharge == null) {
-            log.error("[updateWalletRechargerPaid][recharge({}) payOrder({}) 不存在充值订单，请进行处理！]", id, payOrderId);
+            log.error("[updateWalletRechargePaid][recharge({}) payOrder({}) 不存在充值订单，请进行处理！]", id, payOrderId);
             throw exception(WALLET_RECHARGE_NOT_FOUND);
         }
         // 1.2 校验钱包充值是否可以支付
         if (recharge.getPayStatus()) {
             // 特殊：支付单号相同，直接返回，说明重复回调
             if (ObjectUtil.equals(recharge.getPayOrderId(), payOrderId)) {
-                log.warn("[updateWalletRechargerPaid][recharge({}) 已支付，且支付单号相同({})，直接返回]", recharge, payOrderId);
+                log.warn("[updateWalletRechargePaid][recharge({}) 已支付，且支付单号相同({})，直接返回]", recharge, payOrderId);
                 return;
             }
             // 异常：支付单号不同，说明支付单号错误
-            log.error("[updateWalletRechargerPaid][recharge({}) 已支付，但是支付单号不同({})，请进行处理！]", recharge, payOrderId);
+            log.error("[updateWalletRechargePaid][recharge({}) 已支付，但是支付单号不同({})，请进行处理！]", recharge, payOrderId);
             throw exception(WALLET_RECHARGE_UPDATE_PAID_PAY_ORDER_ID_ERROR);
         }
         // 1.3 校验支付单号，与充值记录绑定的支付单号一致。避免其它支付应用中，相同商户订单编号、金额的支付单被用于串单
         if (ObjectUtil.notEqual(recharge.getPayOrderId(), payOrderId)) {
-            log.error("[updateWalletRechargerPaid][recharge({}) 绑定的支付单({}) 与回调的支付单({}) 不匹配，请进行处理！]",
+            log.error("[updateWalletRechargePaid][recharge({}) 绑定的支付单({}) 与回调的支付单({}) 不匹配，请进行处理！]",
                     id, recharge.getPayOrderId(), payOrderId);
             throw exception(WALLET_RECHARGE_UPDATE_PAID_PAY_ORDER_ID_ERROR);
         }
@@ -146,7 +147,7 @@ public class PayWalletRechargeServiceImpl implements PayWalletRechargeService {
         PayOrderDO payOrderDO = validatePayOrderPaid(recharge, payOrderId);
 
         // 3. 更新钱包充值的支付状态
-        int updateCount = walletRechargeMapper.updateByIdAndPaid(id, false,
+        int updateCount = walletRechargeMapper.updateByIdAndPayStatus(id, false,
                 new PayWalletRechargeDO().setId(id).setPayStatus(true).setPayTime(LocalDateTime.now())
                         .setPayChannelCode(payOrderDO.getChannelCode()));
         if (updateCount == 0) {
@@ -160,11 +161,11 @@ public class PayWalletRechargeServiceImpl implements PayWalletRechargeService {
                 PayWalletBizTypeEnum.RECHARGE, recharge.getTotalPrice());
 
         // 5. 发送订阅消息
-        getSelf().sendWalletRechargerPaidMessage(payOrderId, recharge);
+        getSelf().sendWalletRechargePaidMessage(payOrderId, recharge);
     }
 
     @Async
-    public void sendWalletRechargerPaidMessage(Long payOrderId, PayWalletRechargeDO walletRecharge) {
+    public void sendWalletRechargePaidMessage(Long payOrderId, PayWalletRechargeDO walletRecharge) {
         // 1. 构建并发送模版消息
         PayWalletDO wallet = payWalletService.getWallet(walletRecharge.getWalletId());
         socialClientApi.sendWxaSubscribeMessage(new SocialWxaSubscribeMessageSendReqDTO()
@@ -190,7 +191,7 @@ public class PayWalletRechargeServiceImpl implements PayWalletRechargeService {
         try {
             socialClientApi.uploadWxaOrderShippingInfo(UserTypeEnum.MEMBER.getValue(), reqDTO);
         } catch (Exception ex) {
-            log.error("[sendWalletRechargerPaidMessage][订单({}) 上传订单物流信息到微信小程序失败]", payOrder, ex);
+            log.error("[sendWalletRechargePaidMessage][订单({}) 上传订单物流信息到微信小程序失败]", payOrder, ex);
         }
     }
 
@@ -232,7 +233,7 @@ public class PayWalletRechargeServiceImpl implements PayWalletRechargeService {
         // 1.1 获取钱包充值记录
         PayWalletRechargeDO walletRecharge = walletRechargeMapper.selectById(id);
         if (walletRecharge == null) {
-            log.error("[updateWalletRechargerPaid][钱包充值记录不存在，钱包充值记录 id({})]", id);
+            log.error("[updateWalletRechargeRefunded][钱包充值记录不存在，钱包充值记录 id({})]", id);
             throw exception(WALLET_RECHARGE_NOT_FOUND);
         }
         // 1.2 校验退款单号，与充值记录绑定的退款单号一致
@@ -270,7 +271,7 @@ public class PayWalletRechargeServiceImpl implements PayWalletRechargeService {
         }
 
         // 3. 更新钱包充值的退款字段：基于【未退款】状态的乐观锁，保证并发的重复回调，只有一次能操作钱包
-        int updateCount = walletRechargeMapper.updateByIdAndRefunded(id, WAITING.getStatus(), updateObj);
+        int updateCount = walletRechargeMapper.updateByIdAndRefundStatus(id, WAITING.getStatus(), updateObj);
         if (updateCount == 0) {
             log.warn("[updateWalletRechargeRefunded][钱包充值({}) payRefund({}) 不是【未退款】状态，可能被并发处理，直接返回]",
                     id, payRefundId);
@@ -288,6 +289,13 @@ public class PayWalletRechargeServiceImpl implements PayWalletRechargeService {
         }
     }
 
+    /**
+     * 校验钱包充值可以更新退款结果：退款单存在，并且退款金额、商户退款单号与充值记录一致
+     *
+     * @param walletRecharge 钱包充值记录
+     * @param payRefundId 退款单编号
+     * @return 退款单
+     */
     private PayRefundRespDTO validateWalletRechargeCanRefunded(PayWalletRechargeDO walletRecharge, Long payRefundId) {
         // 1. 校验退款订单
         PayRefundRespDTO payRefund = payRefundApi.getRefund(payRefundId);
@@ -310,6 +318,12 @@ public class PayWalletRechargeServiceImpl implements PayWalletRechargeService {
         return payRefund;
     }
 
+    /**
+     * 校验钱包充值可以发起退款：已支付、未发起过退款，并且钱包余额不少于充值的到账金额
+     *
+     * @param walletRecharge 钱包充值记录
+     * @return 钱包
+     */
     private PayWalletDO validateWalletRechargeCanRefund(PayWalletRechargeDO walletRecharge) {
         // 校验充值订单是否支付
         if (!walletRecharge.getPayStatus()) {

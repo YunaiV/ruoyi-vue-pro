@@ -40,7 +40,7 @@ public interface CombinationActivityService {
      *
      * @param id 拼团活动编号
      */
-    void closeCombinationActivityById(Long id);
+    void closeCombinationActivity(Long id);
 
     /**
      * 删除拼团活动
@@ -79,7 +79,7 @@ public interface CombinationActivityService {
      * @param activityId 拼团活动 id
      * @return 拼团活动的商品列表
      */
-    default List<CombinationProductDO> getCombinationProductsByActivityId(Long activityId) {
+    default List<CombinationProductDO> getCombinationProductListByActivityId(Long activityId) {
         return getCombinationProductListByActivityIds(Collections.singletonList(activityId));
     }
 
@@ -97,7 +97,7 @@ public interface CombinationActivityService {
      * @param ids 拼团活动 ids
      * @return 拼团活动的列表
      */
-    List<CombinationActivityDO> getCombinationActivityListByIds(Collection<Long> ids);
+    List<CombinationActivityDO> getCombinationActivityList(Collection<Long> ids);
 
     /**
      * 获取正在进行的活动分页数据
@@ -114,7 +114,7 @@ public interface CombinationActivityService {
      * @param skuId      SKU 编号
      * @return 活动商品信息
      */
-    CombinationProductDO selectByActivityIdAndSkuId(Long activityId, Long skuId);
+    CombinationProductDO getCombinationProductByActivityIdAndSkuId(Long activityId, Long skuId);
 
     /**
      * 获得 SPU 进行中的拼团活动

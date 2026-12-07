@@ -94,6 +94,48 @@ public class BpmProcessListenerServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testUpdateProcessListener_success() {
+        // mock 数据
+        Long id = processListenerService.createProcessListener(randomRequest()
+                .setValueType(BpmProcessListenerValueTypeEnum.EXPRESSION.getType()).setValue("${listener.handle}"));
+        // 准备参数
+        BpmProcessListenerSaveReqVO reqVO = randomRequest().setId(id)
+                .setValueType(BpmProcessListenerValueTypeEnum.EXPRESSION.getType()).setValue("${listener.notify}");
+
+        // 调用
+        processListenerService.updateProcessListener(reqVO);
+        // 断言
+        AssertUtils.assertPojoEquals(reqVO, processListenerMapper.selectById(id));
+    }
+
+    @Test
+    public void testUpdateProcessListener_notExists() {
+        // 准备参数
+        BpmProcessListenerSaveReqVO reqVO = randomRequest().setId(RandomUtils.randomLongId())
+                .setValueType(BpmProcessListenerValueTypeEnum.EXPRESSION.getType()).setValue("${listener.handle}");
+
+        // 调用，并断言异常
+        AssertUtils.assertServiceException(() -> processListenerService.updateProcessListener(reqVO),
+                PROCESS_LISTENER_NOT_EXISTS);
+    }
+
+    @Test
+    public void testUpdateProcessListener_expressionInvalid() {
+        // mock 数据
+        Long id = processListenerService.createProcessListener(randomRequest()
+                .setValueType(BpmProcessListenerValueTypeEnum.EXPRESSION.getType()).setValue("${listener.handle}"));
+        // 准备参数：表达式缺少 ${}
+        BpmProcessListenerSaveReqVO reqVO = randomRequest().setId(id)
+                .setValueType(BpmProcessListenerValueTypeEnum.EXPRESSION.getType()).setValue("listener.handle");
+
+        // 调用，并断言异常
+        AssertUtils.assertServiceException(() -> processListenerService.updateProcessListener(reqVO),
+                PROCESS_LISTENER_EXPRESSION_INVALID, "listener.handle");
+        // 断言：原值未被修改
+        Assertions.assertEquals("${listener.handle}", processListenerMapper.selectById(id).getValue());
+    }
+
+    @Test
     public void testDeleteProcessListener_notExists() {
         // 准备参数
         Long id = RandomUtils.randomLongId();

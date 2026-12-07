@@ -2,17 +2,15 @@ package cn.iocoder.yudao.module.mp.service.account;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
-import cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.common.util.jdbc.JdbcExceptionUtils;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
 import cn.iocoder.yudao.module.mp.controller.admin.account.vo.MpAccountCreateReqVO;
 import cn.iocoder.yudao.module.mp.controller.admin.account.vo.MpAccountPageReqVO;
 import cn.iocoder.yudao.module.mp.controller.admin.account.vo.MpAccountUpdateReqVO;
-import cn.iocoder.yudao.module.mp.convert.account.MpAccountConvert;
 import cn.iocoder.yudao.module.mp.dal.dataobject.account.MpAccountDO;
 import cn.iocoder.yudao.module.mp.dal.mysql.account.MpAccountMapper;
-import cn.iocoder.yudao.module.mp.enums.ErrorCodeConstants;
 import cn.iocoder.yudao.module.mp.framework.mp.core.MpServiceFactory;
 import com.google.common.annotations.VisibleForTesting;
 import lombok.Getter;
@@ -36,6 +34,9 @@ import java.util.concurrent.TimeUnit;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.getMaxValue;
+import static cn.iocoder.yudao.module.mp.enums.ErrorCodeConstants.ACCOUNT_CLEAR_QUOTA_FAIL;
+import static cn.iocoder.yudao.module.mp.enums.ErrorCodeConstants.ACCOUNT_GENERATE_QR_CODE_FAIL;
+import static cn.iocoder.yudao.module.mp.enums.ErrorCodeConstants.ACCOUNT_NOT_EXISTS;
 import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.USER_USERNAME_EXISTS;
 
 /**
@@ -50,7 +51,7 @@ public class MpAccountServiceImpl implements MpAccountService {
 
     /**
      * 账号缓存
-     * key：账号编号 {@link MpAccountDO#getAppId()}
+     * key：公众号 appId {@link MpAccountDO#getAppId()}
      *
      * 这里声明 volatile 修饰的原因是，每次刷新时，直接修改指向
      */
@@ -79,9 +80,9 @@ public class MpAccountServiceImpl implements MpAccountService {
                 }
                 log.error("[微信公众号 yudao-module-mp - 表结构未导入][参考 https://doc.iocoder.cn/mp/build/ 开启]");
             }
-            log.info("[initLocalCacheIfUpdate][缓存公众号账号，数量为:{}]", accounts.size());
+            log.info("[initLocalCache][缓存公众号账号，数量为:{}]", accounts.size());
 
-            // 第二步：构建缓存。创建或更新支付 Client
+            // 第二步：构建缓存。重建全部账号的 WxMpService 与 WxMpMessageRouter
             mpServiceFactory.init(accounts);
             accountCache = convertMap(accounts, MpAccountDO::getAppId);
         });
@@ -102,7 +103,7 @@ public class MpAccountServiceImpl implements MpAccountService {
                 return;
             }
 
-            // 情况二，如果缓存里数据，则通过 updateTime 判断是否有数据变更，有变更则刷新缓存
+            // 情况二，如果缓存里有数据，则通过 updateTime 判断是否有数据变更，有变更则刷新缓存
             LocalDateTime maxTime = getMaxValue(accountCache.values(), MpAccountDO::getUpdateTime);
             if (mpAccountMapper.selectCountByUpdateTimeGt(maxTime) > 0) {
                 initLocalCache();
@@ -116,7 +117,8 @@ public class MpAccountServiceImpl implements MpAccountService {
         validateAppIdUnique(null, createReqVO.getAppId());
 
         // 插入
-        MpAccountDO account = MpAccountConvert.INSTANCE.convert(createReqVO);
+        MpAccountDO account = BeanUtils.toBean(createReqVO, MpAccountDO.class)
+                .setId(null); // 更新请求继承了创建请求，按运行时对象拷贝可能带上 id，创建时不使用
         mpAccountMapper.insert(account);
 
         // 刷新缓存
@@ -132,7 +134,7 @@ public class MpAccountServiceImpl implements MpAccountService {
         validateAppIdUnique(updateReqVO.getId(), updateReqVO.getAppId());
 
         // 更新
-        MpAccountDO updateObj = MpAccountConvert.INSTANCE.convert(updateReqVO);
+        MpAccountDO updateObj = BeanUtils.toBean(updateReqVO, MpAccountDO.class);
         mpAccountMapper.updateById(updateObj);
 
         // 刷新缓存
@@ -150,14 +152,28 @@ public class MpAccountServiceImpl implements MpAccountService {
         initLocalCache();
     }
 
+    /**
+     * 校验公众号账号存在
+     *
+     * 查询带当前租户条件，其它租户的账号视为不存在
+     *
+     * @param id 编号
+     * @return 公众号账号
+     */
     private MpAccountDO validateAccountExists(Long id) {
         MpAccountDO account = mpAccountMapper.selectById(id);
         if (account == null) {
-            throw ServiceExceptionUtil.exception(ErrorCodeConstants.ACCOUNT_NOT_EXISTS);
+            throw exception(ACCOUNT_NOT_EXISTS);
         }
         return account;
     }
 
+    /**
+     * 校验 appId 唯一
+     *
+     * @param id 编号，新增时为空
+     * @param appId 公众号 appId
+     */
     @VisibleForTesting
     public void validateAppIdUnique(Long id, String appId) {
         // 多个租户，appId 是不能重复，否则公众号回调会无法识别
@@ -206,7 +222,7 @@ public class MpAccountServiceImpl implements MpAccountService {
             WxMpQrCodeTicket qrCodeTicket = mpService.getQrcodeService().qrCodeCreateLastTicket("default");
             qrCodeUrl = mpService.getQrcodeService().qrCodePictureUrl(qrCodeTicket.getTicket());
         } catch (WxErrorException e) {
-            throw exception(ErrorCodeConstants.ACCOUNT_GENERATE_QR_CODE_FAIL, e.getError().getErrorMsg());
+            throw exception(ACCOUNT_GENERATE_QR_CODE_FAIL, e.getError().getErrorMsg());
         }
 
         // 保存二维码
@@ -218,12 +234,12 @@ public class MpAccountServiceImpl implements MpAccountService {
         // 校验存在
         MpAccountDO account = validateAccountExists(id);
 
-        // 生成二维码
+        // 清空配额
         WxMpService mpService = mpServiceFactory.getRequiredMpService(account.getAppId());
         try {
             mpService.clearQuota(account.getAppId());
         } catch (WxErrorException e) {
-            throw exception(ErrorCodeConstants.ACCOUNT_CLEAR_QUOTA_FAIL, e.getError().getErrorMsg());
+            throw exception(ACCOUNT_CLEAR_QUOTA_FAIL, e.getError().getErrorMsg());
         }
     }
 

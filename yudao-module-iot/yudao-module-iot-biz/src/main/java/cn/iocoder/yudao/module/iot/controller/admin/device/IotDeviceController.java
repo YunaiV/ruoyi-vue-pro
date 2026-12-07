@@ -116,7 +116,7 @@ public class IotDeviceController {
     @Operation(summary = "更新设备分组")
     @PreAuthorize("@ss.hasPermission('iot:device:update')")
     public CommonResult<Boolean> updateDeviceGroup(@Valid @RequestBody IotDeviceUpdateGroupReqVO updateReqVO) {
-        deviceService.updateDeviceGroup(updateReqVO);
+        deviceService.updateDeviceListGroup(updateReqVO);
         return success(true);
     }
 
@@ -168,7 +168,7 @@ public class IotDeviceController {
                 result.getData().getList());
     }
 
-    @GetMapping("/count")
+    @GetMapping({"/count", "/get-count"})
     @Operation(summary = "获得设备数量")
     @Parameter(name = "productId", description = "产品编号", example = "1")
     @PreAuthorize("@ss.hasPermission('iot:device:query')")
@@ -219,7 +219,7 @@ public class IotDeviceController {
             @RequestParam(value = "updateSupport", required = false, defaultValue = "false") Boolean updateSupport)
             throws Exception {
         List<IotDeviceImportExcelVO> list = ExcelUtils.read(file, IotDeviceImportExcelVO.class);
-        return success(deviceService.importDevice(list, updateSupport));
+        return success(deviceService.importDeviceList(list, updateSupport));
     }
 
     @GetMapping("/get-import-template")

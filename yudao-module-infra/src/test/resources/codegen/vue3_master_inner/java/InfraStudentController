@@ -69,7 +69,7 @@ public class InfraStudentController {
     @Operation(summary = "批量删除学生")
                 @PreAuthorize("@ss.hasPermission('infra:student:delete')")
     public CommonResult<Boolean> deleteStudentList(@RequestParam("ids") List<Long> ids) {
-        studentService.deleteStudentListByIds(ids);
+        studentService.deleteStudentList(ids);
         return success(true);
     }
 

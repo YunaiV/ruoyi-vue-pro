@@ -101,6 +101,9 @@ public class MesMdAutoCodeRuleServiceImpl implements MesMdAutoCodeRuleService {
 
     // ==================== 校验方法 ====================
 
+    /**
+     * 校验编码规则编码唯一
+     */
     private void validateRuleCodeUnique(Long id, String code) {
         MesMdAutoCodeRuleDO rule = ruleMapper.selectByCode(code);
         if (rule == null) {

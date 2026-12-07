@@ -50,12 +50,12 @@ public class MesWmItemReceiptServiceImpl implements MesWmItemReceiptService {
     @Resource
     private MesWmItemReceiptDetailService itemReceiptDetailService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesWmArrivalNoticeService arrivalNoticeService;
     @Resource
     private MesMdVendorService vendorService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesQcIqcService iqcService;
     @Resource
     private MesWmTransactionService wmTransactionService;
@@ -84,6 +84,9 @@ public class MesWmItemReceiptServiceImpl implements MesWmItemReceiptService {
         itemReceiptMapper.updateById(updateObj);
     }
 
+    /**
+     * 校验采购入库单的保存数据：编码唯一，供应商存在且启用；关联到货通知单时，通知单可入库且供应商一致；关联来料检验单时，检验单存在
+     */
     private void validateItemReceiptSaveData(MesWmItemReceiptSaveReqVO reqVO) {
         // 校验编码唯一
         validateCodeUnique(reqVO.getId(), reqVO.getCode());
@@ -190,6 +193,9 @@ public class MesWmItemReceiptServiceImpl implements MesWmItemReceiptService {
         }
     }
 
+    /**
+     * 按上架明细创建入库事务（数量为正），增加库存并记录流水
+     */
     private void createTransactionList(MesWmItemReceiptDO receipt) {
         List<MesWmItemReceiptDetailDO> details = itemReceiptDetailService.getItemReceiptDetailListByReceiptId(receipt.getId());
         wmTransactionService.createTransactionList(convertList(details, detail -> new MesWmTransactionSaveReqDTO()
@@ -228,6 +234,9 @@ public class MesWmItemReceiptServiceImpl implements MesWmItemReceiptService {
         return receipt;
     }
 
+    /**
+     * 校验采购入库单存在
+     */
     private MesWmItemReceiptDO validateItemReceiptExists(Long id) {
         MesWmItemReceiptDO receipt = itemReceiptMapper.selectById(id);
         if (receipt == null) {
@@ -247,6 +256,9 @@ public class MesWmItemReceiptServiceImpl implements MesWmItemReceiptService {
         return receipt;
     }
 
+    /**
+     * 校验采购入库单编码唯一
+     */
     private void validateCodeUnique(Long id, String code) {
         MesWmItemReceiptDO receipt = itemReceiptMapper.selectByCode(code);
         if (receipt == null) {

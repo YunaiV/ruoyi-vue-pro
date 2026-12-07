@@ -52,7 +52,7 @@ public interface FmsInitialBalanceService {
      * @param userId 用户编号
      * @return 导入数量
      */
-    int importInitialBalance(Long accountSetId, List<FmsInitialBalanceExcelVO> rows, Long userId);
+    int importInitialBalanceList(Long accountSetId, List<FmsInitialBalanceExcelVO> rows, Long userId);
 
     /**
      * 获得指定科目的初始余额数量
@@ -73,13 +73,15 @@ public interface FmsInitialBalanceService {
     Long getInitialBalanceQuantityCountBySubjectIds(Long accountSetId, Collection<Long> subjectIds);
 
     /**
-     * 迁移科目的初始余额
+     * 把科目的初始余额改挂到目标科目
+     *
+     * 一个科目在账套内最多一条初始余额（账套加科目唯一），所以按单条处理
      *
      * @param accountSetId 账套编号
      * @param subjectId 科目编号
      * @param targetSubjectId 目标科目编号
      */
-    void updateInitialBalanceSubject(Long accountSetId, Long subjectId, Long targetSubjectId);
+    void updateInitialBalanceSubjectBySubjectId(Long accountSetId, Long subjectId, Long targetSubjectId);
 
     /**
      * 获得引用指定辅助核算项目的初始余额数量

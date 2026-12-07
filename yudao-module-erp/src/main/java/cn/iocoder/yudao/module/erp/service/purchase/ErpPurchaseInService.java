@@ -50,11 +50,11 @@ public interface ErpPurchaseInService {
     void updatePurchaseInPaymentPrice(Long id, BigDecimal paymentPrice);
 
     /**
-     * 删除采购入库
+     * 批量删除采购入库
      *
      * @param ids 编号数组
      */
-    void deletePurchaseIn(List<Long> ids);
+    void deletePurchaseInList(List<Long> ids);
 
     /**
      * 获得采购入库

@@ -2,7 +2,6 @@ package cn.iocoder.yudao.module.crm.controller.admin.permission;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
-import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.crm.controller.admin.permission.vo.CrmPermissionRespVO;
@@ -75,7 +74,7 @@ public class CrmPermissionController {
     @Operation(summary = "删除数据权限")
     @Parameter(name = "ids", description = "数据权限编号", required = true, example = "1024")
     public CommonResult<Boolean> deletePermission(@RequestParam("ids") Collection<Long> ids) {
-        permissionService.deletePermissionBatch(ids, getLoginUserId());
+        permissionService.deletePermissionList(ids, getLoginUserId());
         return success(true);
     }
 
@@ -108,19 +107,17 @@ public class CrmPermissionController {
                 convertSetByFlatMap(userMap.values(), AdminUserRespDTO::getPostIds,
                         item -> item != null ? item.stream() : Stream.empty()));
         // 拼接数据
-        return success(CollectionUtils.convertList(BeanUtils.toBean(permissions, CrmPermissionRespVO.class), item -> {
-            findAndThen(userMap, item.getUserId(), user -> {
-                item.setNickname(user.getNickname());
-                findAndThen(deptMap, user.getDeptId(), deptRespDTO -> item.setDeptName(deptRespDTO.getName()));
-                if (CollUtil.isEmpty(user.getPostIds())) {
-                    item.setPostNames(Collections.emptySet());
-                    return;
-                }
-                List<PostRespDTO> postList = MapUtils.getList(Multimaps.forMap(postMap), user.getPostIds());
-                item.setPostNames(CollectionUtils.convertSet(postList, PostRespDTO::getName));
-            });
-            return item;
-        }));
+        return success(BeanUtils.toBean(permissions, CrmPermissionRespVO.class, item ->
+                findAndThen(userMap, item.getUserId(), user -> {
+                    item.setNickname(user.getNickname());
+                    findAndThen(deptMap, user.getDeptId(), deptRespDTO -> item.setDeptName(deptRespDTO.getName()));
+                    if (CollUtil.isEmpty(user.getPostIds())) {
+                        item.setPostNames(Collections.emptySet());
+                        return;
+                    }
+                    List<PostRespDTO> postList = MapUtils.getList(Multimaps.forMap(postMap), user.getPostIds());
+                    item.setPostNames(convertSet(postList, PostRespDTO::getName));
+                })));
     }
 
 }

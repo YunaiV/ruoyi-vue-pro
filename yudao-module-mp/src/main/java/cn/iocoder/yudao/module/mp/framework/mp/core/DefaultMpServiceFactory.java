@@ -101,6 +101,14 @@ public class DefaultMpServiceFactory implements MpServiceFactory {
         return mpMessageRouters.get(appId);
     }
 
+    /**
+     * 构建公众号账号对应的 WxMpService 对象
+     *
+     * access_token 等凭证存储在 Redis，多节点共享；appId、密钥、token、aesKey 取自账号
+     *
+     * @param account 公众号账号
+     * @return WxMpService 对象
+     */
     private WxMpService buildMpService(MpAccountDO account) {
         // 第一步，创建 WxMpRedisConfigImpl 对象
         WxMpRedisConfigImpl configStorage = new WxMpRedisConfigImpl(
@@ -116,6 +124,14 @@ public class DefaultMpServiceFactory implements MpServiceFactory {
         return service;
     }
 
+    /**
+     * 构建 WxMpService 对应的 WxMpMessageRouter 对象
+     *
+     * 规则按注册顺序匹配：第一条规则异步记录所有消息并继续向下匹配，其余规则同步执行，命中后结束
+     *
+     * @param mpService WxMpService 对象
+     * @return WxMpMessageRouter 对象
+     */
     private WxMpMessageRouter buildMpMessageRouter(WxMpService mpService) {
         WxMpMessageRouter router = new WxMpMessageRouter(mpService);
         // 记录所有事件的日志（异步执行）

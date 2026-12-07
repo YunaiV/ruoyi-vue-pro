@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
 import javax.annotation.Resource;
 
 /**
- * 振铃超时 Job：扫 INVITING 超过阈值的参与者，单人粒度标 NO_ANSWER + 推 RTC_CALL(REJECT) 让前端 banner 收敛
+ * 振铃超时 Job：扫 INVITING 超过阈值的参与者，单人粒度标 NO_ANSWER；群通话推 RTC_CALL(NO_ANSWER) 让前端 banner 收敛，私聊直接结束通话
  *
  * @author 芋道源码
  */

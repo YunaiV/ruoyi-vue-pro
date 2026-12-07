@@ -1,9 +1,11 @@
 package cn.iocoder.yudao.module.infra.service.config;
 
+import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.infra.controller.admin.config.vo.ConfigPageReqVO;
 import cn.iocoder.yudao.module.infra.controller.admin.config.vo.ConfigSaveReqVO;
-import cn.iocoder.yudao.module.infra.convert.config.ConfigConvert;
 import cn.iocoder.yudao.module.infra.dal.dataobject.config.ConfigDO;
 import cn.iocoder.yudao.module.infra.dal.mysql.config.ConfigMapper;
 import cn.iocoder.yudao.module.infra.enums.config.ConfigTypeEnum;
@@ -34,8 +36,8 @@ public class ConfigServiceImpl implements ConfigService {
         // 校验参数配置 key 的唯一性
         validateConfigKeyUnique(null, createReqVO.getKey());
 
-        // 插入参数配置
-        ConfigDO config = ConfigConvert.INSTANCE.convert(createReqVO);
+        // 插入参数配置；VO 的 key 对应 DO 的 configKey
+        ConfigDO config = BeanUtils.toBean(createReqVO, ConfigDO.class).setConfigKey(createReqVO.getKey());
         config.setType(ConfigTypeEnum.CUSTOM.getType());
         configMapper.insert(config);
         return config.getId();
@@ -48,8 +50,8 @@ public class ConfigServiceImpl implements ConfigService {
         // 校验参数配置 key 的唯一性
         validateConfigKeyUnique(updateReqVO.getId(), updateReqVO.getKey());
 
-        // 更新参数配置
-        ConfigDO updateObj = ConfigConvert.INSTANCE.convert(updateReqVO);
+        // 更新参数配置；VO 的 key 对应 DO 的 configKey
+        ConfigDO updateObj = BeanUtils.toBean(updateReqVO, ConfigDO.class).setConfigKey(updateReqVO.getKey());
         configMapper.updateById(updateObj);
     }
 
@@ -67,6 +69,9 @@ public class ConfigServiceImpl implements ConfigService {
 
     @Override
     public void deleteConfigList(List<Long> ids) {
+        if (CollUtil.isEmpty(ids)) {
+            return;
+        }
         // 校验是否有内置配置
         List<ConfigDO> configs = configMapper.selectByIds(ids);
         configs.forEach(config -> {
@@ -116,7 +121,7 @@ public class ConfigServiceImpl implements ConfigService {
         if (id == null) {
             throw exception(CONFIG_KEY_DUPLICATE);
         }
-        if (!config.getId().equals(id)) {
+        if (ObjUtil.notEqual(config.getId(), id)) {
             throw exception(CONFIG_KEY_DUPLICATE);
         }
     }

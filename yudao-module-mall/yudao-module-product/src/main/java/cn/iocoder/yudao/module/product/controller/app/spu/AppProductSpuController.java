@@ -96,7 +96,7 @@ public class AppProductSpuController {
         List<ProductSkuDO> skus = productSkuService.getSkuListBySpuId(spu.getId());
 
         // 增加浏览量
-        productSpuService.updateBrowseCount(id, 1);
+        productSpuService.updateSpuBrowseCountIncr(id, 1);
         // 保存浏览记录
         productBrowseHistoryService.createBrowseHistory(getLoginUserId(), id);
 

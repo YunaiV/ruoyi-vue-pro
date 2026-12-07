@@ -175,6 +175,9 @@ public class MesWmProductIssueServiceImpl implements MesWmProductIssueService {
                 .setIssueDate(LocalDateTime.now()));
     }
 
+    /**
+     * 按领料明细创建成对的库存事务：先从实际仓库出库，再入虚拟线边库，入库事务关联出库事务
+     */
     private void createTransactionList(MesWmProductIssueDO issue) {
         // 1. 查询虚拟线边库
         MesWmWarehouseDO virtualWarehouse = warehouseService.getWarehouseByCode(MesWmWarehouseDO.WIP_VIRTUAL_WAREHOUSE);

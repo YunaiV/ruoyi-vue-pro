@@ -2,7 +2,6 @@ package cn.iocoder.yudao.module.system.controller.admin.auth.vo;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 import lombok.ToString;
 
 import javax.validation.constraints.NotEmpty;
@@ -15,7 +14,6 @@ import javax.validation.constraints.Pattern;
  */
 @Schema(description = "管理后台 - 电脑轮询扫码登录 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
 public class AuthQrcodePollReqVO extends AuthQrcodeConfirmReqVO {
 
     @Schema(description = "生成二维码时获得的领取凭证", requiredMode = Schema.RequiredMode.REQUIRED)

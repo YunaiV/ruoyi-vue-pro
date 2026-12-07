@@ -47,14 +47,14 @@ public interface ErpSaleOutService {
      * @param id 编号
      * @param receiptPrice 收款金额
      */
-    void updateSaleInReceiptPrice(Long id, BigDecimal receiptPrice);
+    void updateSaleOutReceiptPrice(Long id, BigDecimal receiptPrice);
 
     /**
-     * 删除销售出库
+     * 批量删除销售出库
      *
      * @param ids 编号数组
      */
-    void deleteSaleOut(List<Long> ids);
+    void deleteSaleOutList(List<Long> ids);
 
     /**
      * 获得销售出库
@@ -97,7 +97,6 @@ public interface ErpSaleOutService {
      * @return 销售出库项 List
      */
     List<ErpSaleOutItemDO> getSaleOutItemListByOutIds(Collection<Long> outIds);
-
 
     /**
      * 获得引用指定产品的销售出库项数量

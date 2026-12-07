@@ -100,7 +100,7 @@ public interface BrokerageRecordService {
      * @param status  佣金状态
      * @return 用户佣金汇总 List
      */
-    List<UserBrokerageSummaryRespBO> getUserBrokerageSummaryListByUserId(Collection<Long> userIds,
+    List<UserBrokerageSummaryRespBO> getUserBrokerageSummaryListByUserIds(Collection<Long> userIds,
                                                                          Integer bizType, Integer status);
 
     /**
@@ -111,9 +111,9 @@ public interface BrokerageRecordService {
      * @param status  佣金状态
      * @return 用户佣金汇总 Map
      */
-    default Map<Long, UserBrokerageSummaryRespBO> getUserBrokerageSummaryMapByUserId(Collection<Long> userIds,
+    default Map<Long, UserBrokerageSummaryRespBO> getUserBrokerageSummaryMapByUserIds(Collection<Long> userIds,
                                                                                      Integer bizType, Integer status) {
-        return convertMap(getUserBrokerageSummaryListByUserId(userIds, bizType, status),
+        return convertMap(getUserBrokerageSummaryListByUserIds(userIds, bizType, status),
                 UserBrokerageSummaryRespBO::getUserId);
     }
 

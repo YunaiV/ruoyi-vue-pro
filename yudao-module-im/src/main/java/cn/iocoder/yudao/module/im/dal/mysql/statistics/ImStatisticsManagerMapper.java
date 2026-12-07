@@ -20,7 +20,27 @@ import java.util.Map;
 @Mapper
 public interface ImStatisticsManagerMapper {
 
-    String NORMAL_MESSAGE_CONDITION = "type IN (101,102,103,104,105,107,108,115,125) AND status <> 2";
+    /**
+     * 普通聊天消息的条件：类型取 ImContentTypeEnum 里 normal 和 persistent 都为 true 的 9 种用户聊天消息，并排除已撤回的消息
+     * <p>
+     * RECALL、FRIEND_ADD、群事件等 persistent 为 true 但 normal 为 false 的事件也会落在消息表里，不计入统计
+     */
+    String NORMAL_MESSAGE_CONDITION = "type IN ("
+            + "${@cn.iocoder.yudao.module.im.enums.ImContentTypeEnum@TEXT.type},"
+            + "${@cn.iocoder.yudao.module.im.enums.ImContentTypeEnum@IMAGE.type},"
+            + "${@cn.iocoder.yudao.module.im.enums.ImContentTypeEnum@VOICE.type},"
+            + "${@cn.iocoder.yudao.module.im.enums.ImContentTypeEnum@VIDEO.type},"
+            + "${@cn.iocoder.yudao.module.im.enums.ImContentTypeEnum@FILE.type},"
+            + "${@cn.iocoder.yudao.module.im.enums.ImContentTypeEnum@MERGE.type},"
+            + "${@cn.iocoder.yudao.module.im.enums.ImContentTypeEnum@CARD.type},"
+            + "${@cn.iocoder.yudao.module.im.enums.ImContentTypeEnum@FACE.type},"
+            + "${@cn.iocoder.yudao.module.im.enums.ImContentTypeEnum@MATERIAL.type}"
+            + ") AND status <> ${@cn.iocoder.yudao.module.im.enums.message.ImMessageStatusEnum@RECALL.status}";
+
+    /**
+     * 启用状态的取值：群未解散、群成员未退出
+     */
+    String ENABLE_STATUS = "${@cn.iocoder.yudao.framework.common.enums.CommonStatusEnum@ENABLE.status}";
 
     // ==================== 用户 ====================
 
@@ -85,7 +105,7 @@ public interface ImStatisticsManagerMapper {
     /**
      * 当前有效群总数
      */
-    @Select("SELECT COUNT(*) FROM im_group WHERE deleted = 0 AND status = 0")
+    @Select("SELECT COUNT(*) FROM im_group WHERE deleted = 0 AND status = " + ENABLE_STATUS)
     Long selectTotalGroupCount();
 
     /**
@@ -111,8 +131,8 @@ public interface ImStatisticsManagerMapper {
             "  FROM (" +
             "    SELECT g.id, COUNT(m.id) AS cnt " +
             "    FROM im_group g " +
-            "    LEFT JOIN im_group_member m ON m.group_id = g.id AND m.status = 0 AND m.deleted = 0 " +
-            "    WHERE g.deleted = 0 AND g.status = 0 " +
+            "    LEFT JOIN im_group_member m ON m.group_id = g.id AND m.status = " + ENABLE_STATUS + " AND m.deleted = 0 " +
+            "    WHERE g.deleted = 0 AND g.status = " + ENABLE_STATUS + " " +
             "    GROUP BY g.id" +
             "  ) t0" +
             ") t1 " +

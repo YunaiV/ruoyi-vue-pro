@@ -12,6 +12,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * PMS 个人知识库分组关系 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface PmsKnowledgeGroupRelationMapper extends BaseMapperX<PmsKnowledgeGroupRelationDO> {
 
@@ -70,7 +75,7 @@ public interface PmsKnowledgeGroupRelationMapper extends BaseMapperX<PmsKnowledg
         return row == null ? 0 : ((Number) row.get("count")).intValue();
     }
 
-    default void deleteByUserIdAndGroupId(Long userId, Long groupId) {
+    default void deleteListByUserIdAndGroupId(Long userId, Long groupId) {
         delete(new LambdaQueryWrapperX<PmsKnowledgeGroupRelationDO>()
                 .eq(PmsKnowledgeGroupRelationDO::getUserId, userId)
                 .eq(PmsKnowledgeGroupRelationDO::getGroupId, groupId));
@@ -82,7 +87,7 @@ public interface PmsKnowledgeGroupRelationMapper extends BaseMapperX<PmsKnowledg
                 .eq(PmsKnowledgeGroupRelationDO::getLibraryId, libraryId));
     }
 
-    default void deleteByLibraryId(Long libraryId) {
+    default void deleteListByLibraryId(Long libraryId) {
         delete(PmsKnowledgeGroupRelationDO::getLibraryId, libraryId);
     }
 

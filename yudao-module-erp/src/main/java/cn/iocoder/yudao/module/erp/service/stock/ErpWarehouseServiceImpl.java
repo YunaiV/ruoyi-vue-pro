@@ -97,7 +97,7 @@ public class ErpWarehouseServiceImpl implements ErpWarehouseService {
     }
 
     @Override
-    public List<ErpWarehouseDO> validWarehouseList(Collection<Long> ids) {
+    public List<ErpWarehouseDO> validateWarehouseList(Collection<Long> ids) {
         if (CollUtil.isEmpty(ids)) {
             return Collections.emptyList();
         }
@@ -105,7 +105,7 @@ public class ErpWarehouseServiceImpl implements ErpWarehouseService {
         Map<Long, ErpWarehouseDO> warehouseMap = convertMap(list, ErpWarehouseDO::getId);
         for (Long id : ids) {
             ErpWarehouseDO warehouse = warehouseMap.get(id);
-            if (warehouseMap.get(id) == null) {
+            if (warehouse == null) {
                 throw exception(WAREHOUSE_NOT_EXISTS);
             }
             if (CommonStatusEnum.isDisable(warehouse.getStatus())) {

@@ -114,12 +114,12 @@ public class TenantPackageServiceImpl implements TenantPackageService {
     }
 
     @Override
-    public TenantPackageDO validTenantPackage(Long id) {
+    public TenantPackageDO validateTenantPackage(Long id) {
         TenantPackageDO tenantPackage = tenantPackageMapper.selectById(id);
         if (tenantPackage == null) {
             throw exception(TENANT_PACKAGE_NOT_EXISTS);
         }
-        if (tenantPackage.getStatus().equals(CommonStatusEnum.DISABLE.getStatus())) {
+        if (CommonStatusEnum.isDisable(tenantPackage.getStatus())) {
             throw exception(TENANT_PACKAGE_DISABLE, tenantPackage.getName());
         }
         return tenantPackage;

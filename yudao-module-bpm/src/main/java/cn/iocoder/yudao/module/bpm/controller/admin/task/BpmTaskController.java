@@ -68,7 +68,7 @@ public class BpmTaskController {
     @Resource
     private DeptApi deptApi;
 
-    @GetMapping("todo-page")
+    @GetMapping("/todo-page")
     @Operation(summary = "获取 Todo 待办任务分页")
     @PreAuthorize("@ss.hasPermission('bpm:task:query')")
     public CommonResult<PageResult<BpmTaskRespVO>> getTaskTodoPage(@Valid BpmTaskPageReqVO pageVO) {
@@ -87,7 +87,7 @@ public class BpmTaskController {
         return success(BpmTaskConvert.INSTANCE.buildTodoTaskPage(pageResult, processInstanceMap, userMap, processDefinitionInfoMap));
     }
 
-    @GetMapping("done-page")
+    @GetMapping("/done-page")
     @Operation(summary = "获取 Done 已办任务分页")
     @PreAuthorize("@ss.hasPermission('bpm:task:query')")
     public CommonResult<PageResult<BpmTaskRespVO>> getTaskDonePage(@Valid BpmTaskPageReqVO pageVO) {
@@ -108,7 +108,7 @@ public class BpmTaskController {
                 processDefinitionInfoMap, taskAttachmentMap));
     }
 
-    @GetMapping("manager-page")
+    @GetMapping("/manager-page")
     @Operation(summary = "获取全部任务的分页", description = "用于【流程任务】菜单")
     @PreAuthorize("@ss.hasPermission('bpm:task:manager-query')")
     public CommonResult<PageResult<BpmTaskRespVO>> getTaskManagerPage(@Valid BpmTaskPageReqVO pageVO) {
@@ -192,7 +192,7 @@ public class BpmTaskController {
         return success(true);
     }
 
-    @GetMapping("revision-page")
+    @GetMapping("/revision-page")
     @Operation(summary = "获取退回修改中的任务分页", description = "用于【待办任务】的【待我修改】，当前用户是修改人")
     @PreAuthorize("@ss.hasPermission('bpm:task:query')")
     public CommonResult<PageResult<BpmTaskRespVO>> getRevisionTaskPage(@Valid BpmTaskPageReqVO pageVO) {
@@ -303,7 +303,7 @@ public class BpmTaskController {
                 HistoricTaskInstance::getProcessInstanceId);
         // 1.2 获得任务附件列表
         List<Attachment> attachments = new ArrayList<>();
-        processTaskMap.forEach((processInstanceId, tasks) -> attachments.addAll(taskQueryService.getAttachments(
+        processTaskMap.forEach((processInstanceId, tasks) -> attachments.addAll(taskQueryService.getAttachmentList(
                 processInstanceId, convertSet(tasks, HistoricTaskInstance::getId), BpmAttachmentTypeEnum.TASK_ATTACHMENT)));
         // 2. 返回 Map
         return convertMultiMap(attachments, Attachment::getTaskId);

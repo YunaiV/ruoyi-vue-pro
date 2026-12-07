@@ -7,14 +7,17 @@ import cn.iocoder.yudao.module.system.controller.admin.notice.vo.NoticePageReqVO
 import cn.iocoder.yudao.module.system.controller.admin.notice.vo.NoticeSaveReqVO;
 import cn.iocoder.yudao.module.system.dal.dataobject.notice.NoticeDO;
 import cn.iocoder.yudao.module.system.dal.mysql.notice.NoticeMapper;
+import cn.iocoder.yudao.module.system.enums.notice.NoticeTypeEnum;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
 
 import javax.annotation.Resource;
 
+import static cn.hutool.core.util.RandomUtil.randomEle;
 import static cn.iocoder.yudao.framework.common.util.object.ObjectUtils.cloneIgnoreId;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertPojoEquals;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomCommonStatus;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomLongId;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
 import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.NOTICE_NOT_FOUND;
@@ -71,12 +74,14 @@ class NoticeServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCreateNotice_success() {
         // 准备参数
-        NoticeSaveReqVO reqVO = randomPojo(NoticeSaveReqVO.class)
-                .setId(null); // 避免 id 被赋值
+        NoticeSaveReqVO reqVO = randomPojo(NoticeSaveReqVO.class, o -> {
+            o.setType(randomEle(NoticeTypeEnum.values()).getType());
+            o.setStatus(randomCommonStatus());
+        }).setId(null); // 避免 id 被赋值
 
         // 调用
         Long noticeId = noticeService.createNotice(reqVO);
-        // 校验插入属性是否正确
+        // 断言：校验插入属性是否正确
         assertNotNull(noticeId);
         NoticeDO notice = noticeMapper.selectById(noticeId);
         assertPojoEquals(reqVO, notice, "id");
@@ -84,17 +89,20 @@ class NoticeServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testUpdateNotice_success() {
-        // 插入前置数据
-        NoticeDO dbNoticeDO = randomPojo(NoticeDO.class);
-        noticeMapper.insert(dbNoticeDO);
+        // 准备参数
+        Long id = randomLongId();
+        NoticeSaveReqVO reqVO = randomPojo(NoticeSaveReqVO.class, o -> {
+            o.setId(id);
+            o.setType(randomEle(NoticeTypeEnum.values()).getType());
+            o.setStatus(randomCommonStatus());
+        });
+        // mock 数据：插入前置数据
+        noticeMapper.insert(randomPojo(NoticeDO.class, o -> o.setId(id)));
 
-        // 准备更新参数
-        NoticeSaveReqVO reqVO = randomPojo(NoticeSaveReqVO.class, o -> o.setId(dbNoticeDO.getId()));
-
-        // 更新
+        // 调用
         noticeService.updateNotice(reqVO);
-        // 检验是否更新成功
-        NoticeDO notice = noticeMapper.selectById(reqVO.getId());
+        // 断言：检验是否更新成功
+        NoticeDO notice = noticeMapper.selectById(id);
         assertPojoEquals(reqVO, notice);
     }
 

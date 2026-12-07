@@ -17,7 +17,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.List;
+import java.util.Arrays;
+import java.util.Collections;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.im.enums.ErrorCodeConstants.MESSAGE_SENSITIVE_WORD_BLOCKED;
@@ -104,44 +105,52 @@ public class ImSensitiveWordServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testValidateText_tenantIsolation() {
-        // mock 不同租户的词库
+        // mock 方法（不同租户的词库）
         when(imSensitiveWordMapper.selectListByStatus(CommonStatusEnum.ENABLE.getStatus()))
-                .thenAnswer(invocation -> ListUtil.of(ImSensitiveWordDO.builder()
+                .thenAnswer(invocation -> Arrays.asList(ImSensitiveWordDO.builder()
                         .word(TenantContextHolder.getRequiredTenantId().equals(TENANT_ID) ? "firstbad" : "secondbad")
                         .build()));
 
-        // 调用，并断言当前租户的词库
+        // 调用，并断言异常：当前租户的词库拦截 firstbad
         assertServiceException(() -> sensitiveWordService.validateText("firstbad"), MESSAGE_SENSITIVE_WORD_BLOCKED);
+        // 当前租户的词库没有 secondbad，校验通过
         assertDoesNotThrow(() -> sensitiveWordService.validateText("secondbad"));
-        // 调用，并断言切换租户后的词库
+
+        // 准备参数：切换到租户 2
         TenantContextHolder.setTenantId(2L);
+        // 租户 2 的词库没有 firstbad，校验通过
         assertDoesNotThrow(() -> sensitiveWordService.validateText("firstbad"));
+        // 调用，并断言异常：租户 2 的词库拦截 secondbad
         assertServiceException(() -> sensitiveWordService.validateText("secondbad"), MESSAGE_SENSITIVE_WORD_BLOCKED);
-        // 调用，并断言切回租户后复用缓存
+
+        // 准备参数：切回原租户
         TenantContextHolder.setTenantId(TENANT_ID);
+        // 调用，并断言异常：切回后仍拦截 firstbad
         assertServiceException(() -> sensitiveWordService.validateText("firstbad"), MESSAGE_SENSITIVE_WORD_BLOCKED);
+        // 断言：两个租户各加载一次词库，切回后复用缓存
         verify(imSensitiveWordMapper, times(2)).selectListByStatus(CommonStatusEnum.ENABLE.getStatus());
     }
 
     @Test
     public void testDeleteSensitiveWordList_tenantDisabled() {
-        // 准备上下文
+        // 准备参数（上下文）：关闭租户，清空租户编号
         ReflectionTestUtils.setField(sensitiveWordService, "tenantEnable", false);
         TenantContextHolder.clear();
-        // 准备缓存
+        // 准备参数（缓存）：先校验一次，预热词库缓存
         sensitiveWordService.validateText("hello world");
 
-        // 调用，并断言携带租户编号时仍复用缓存
+        // 调用：携带租户编号时仍复用缓存
         TenantContextHolder.setTenantId(2L);
         sensitiveWordService.validateText("hello world");
+        // 断言：只加载过一次词库
         verify(imSensitiveWordMapper).selectListByStatus(CommonStatusEnum.ENABLE.getStatus());
-        // mock 删除后的词库
-        when(imSensitiveWordMapper.selectListByStatus(CommonStatusEnum.ENABLE.getStatus())).thenReturn(ListUtil.of());
 
-        // 调用
+        // mock 方法（删除后的词库）
+        when(imSensitiveWordMapper.selectListByStatus(CommonStatusEnum.ENABLE.getStatus())).thenReturn(Collections.emptyList());
+
+        // 调用：删除敏感词
         sensitiveWordService.deleteSensitiveWordList(ListUtil.of(1L, 2L));
-
-        // 断言缓存已刷新，上下文不变
+        // 断言：缓存已刷新，上下文不变
         assertDoesNotThrow(() -> sensitiveWordService.validateText("badword"));
         verify(imSensitiveWordMapper, times(2)).selectListByStatus(CommonStatusEnum.ENABLE.getStatus());
         assertEquals(2L, TenantContextHolder.getTenantId());
@@ -150,28 +159,27 @@ public class ImSensitiveWordServiceImplTest extends BaseMockitoUnitTest {
     @Test
     @SuppressWarnings("unchecked")
     public void testValidateText_tenantDisabledRefresh() {
-        // 准备上下文
+        // 准备参数（上下文）：关闭租户，清空租户编号
         ReflectionTestUtils.setField(sensitiveWordService, "tenantEnable", false);
         TenantContextHolder.clear();
-        // mock 初始更新时间
+        // mock 方法（初始更新时间）
         when(imSensitiveWordMapper.selectMaxUpdateTime(0L)).thenReturn(LocalDateTime.of(2026, 9, 1, 0, 0));
-        // 准备缓存
+        // 准备参数（缓存）：先校验一次，预热词库缓存
         sensitiveWordService.validateText("hello world");
-        // mock 词库更新，并断言刷新线程无租户编号
+        // mock 方法（词库更新，并在刷新线程里断言没有租户编号）
         when(imSensitiveWordMapper.selectMaxUpdateTime(0L)).thenAnswer(invocation -> {
             assertNull(TenantContextHolder.getTenantId());
             return LocalDateTime.of(2026, 9, 2, 0, 0);
         });
         when(imSensitiveWordMapper.selectListByStatus(CommonStatusEnum.ENABLE.getStatus()))
-                .thenReturn(ListUtil.of(ImSensitiveWordDO.builder().word("newbad").build()));
+                .thenReturn(Arrays.asList(ImSensitiveWordDO.builder().word("newbad").build()));
 
         // 调用
         LoadingCache<Long, ?> cache = (LoadingCache<Long, ?>) ReflectionTestUtils.getField(
                 sensitiveWordService, "sensitiveWordBsCaches");
         Object oldCache = cache.getUnchecked(0L);
         cache.refresh(0L);
-
-        // 断言缓存异步刷新
+        // 断言：缓存异步刷新
         assertTimeoutPreemptively(Duration.ofSeconds(5), () -> {
             while (cache.getUnchecked(0L) == oldCache) {
                 Thread.sleep(10);

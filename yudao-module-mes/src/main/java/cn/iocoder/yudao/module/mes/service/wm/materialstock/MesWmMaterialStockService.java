@@ -54,7 +54,7 @@ public interface MesWmMaterialStockService {
      * @param ids 库存记录编号列表
      * @param frozen 是否冻结
      */
-    void updateMaterialStockFrozen(Collection<Long> ids, boolean frozen);
+    void updateMaterialStockListFrozen(Collection<Long> ids, boolean frozen);
 
     /**
      * 获得仓库下库存记录数量
@@ -119,7 +119,7 @@ public interface MesWmMaterialStockService {
      * @param quantity        变动数量（正数=增加，负数=扣减）
      * @param checkFlag       是否校验库存充足（为 true 且扣减后为负则报错）
      */
-    void updateMaterialStockQuantity(Long id, BigDecimal quantity, boolean checkFlag);
+    void updateMaterialStockQuantityIncr(Long id, BigDecimal quantity, boolean checkFlag);
 
     /**
      * 库位混放规则校验
@@ -130,7 +130,7 @@ public interface MesWmMaterialStockService {
      * @param itemId  物料编号
      * @param batchId 批次编号（可为 null）
      */
-    void checkAreaMixingRule(Long areaId, Long itemId, Long batchId);
+    void validateAreaMixingRule(Long areaId, Long itemId, Long batchId);
 
     /**
      * 校验前端选择的库存记录，兜底避免串单或越权提交

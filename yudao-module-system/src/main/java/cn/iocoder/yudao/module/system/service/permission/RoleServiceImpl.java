@@ -46,10 +46,10 @@ import static cn.iocoder.yudao.module.system.enums.LogRecordConstants.*;
 public class RoleServiceImpl implements RoleService {
 
     @Resource
-    private PermissionService permissionService;
+    private RoleMapper roleMapper;
 
     @Resource
-    private RoleMapper roleMapper;
+    private PermissionService permissionService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -256,7 +256,7 @@ public class RoleServiceImpl implements RoleService {
             if (role == null) {
                 throw exception(ROLE_NOT_EXISTS);
             }
-            if (!CommonStatusEnum.ENABLE.getStatus().equals(role.getStatus())) {
+            if (!CommonStatusEnum.isEnable(role.getStatus())) {
                 throw exception(ROLE_IS_DISABLE, role.getName());
             }
         });

@@ -29,6 +29,14 @@ public interface MpServiceFactory {
      */
     WxMpService getMpService(Long id);
 
+    /**
+     * 获得 id 对应的 WxMpService 实例。若不存在，则抛出 {@link IllegalArgumentException} 异常
+     *
+     * 注意：实例缓存不区分租户，调用方需要先确认该公众号账号属于当前租户
+     *
+     * @param id 微信公众号的编号
+     * @return WxMpService 实例
+     */
     default WxMpService getRequiredMpService(Long id) {
         WxMpService wxMpService = getMpService(id);
         Assert.notNull(wxMpService, "找到对应 id({}) 的 WxMpService，请核实！", id);
@@ -43,6 +51,12 @@ public interface MpServiceFactory {
      */
     WxMpService getMpService(String appId);
 
+    /**
+     * 获得 appId 对应的 WxMpService 实例。若不存在，则抛出 {@link IllegalArgumentException} 异常
+     *
+     * @param appId 微信公众号 appId
+     * @return WxMpService 实例
+     */
     default WxMpService getRequiredMpService(String appId) {
         WxMpService wxMpService = getMpService(appId);
         Assert.notNull(wxMpService, "找到对应 appId({}) 的 WxMpService，请核实！", appId);
@@ -57,6 +71,12 @@ public interface MpServiceFactory {
      */
     WxMpMessageRouter getMpMessageRouter(String appId);
 
+    /**
+     * 获得 appId 对应的 WxMpMessageRouter 实例。若不存在，则抛出 {@link IllegalArgumentException} 异常
+     *
+     * @param appId 微信公众号 appId
+     * @return WxMpMessageRouter 实例
+     */
     default WxMpMessageRouter getRequiredMpMessageRouter(String appId) {
         WxMpMessageRouter wxMpMessageRouter = getMpMessageRouter(appId);
         Assert.notNull(wxMpMessageRouter, "找到对应 appId({}) 的 WxMpMessageRouter，请核实！", appId);

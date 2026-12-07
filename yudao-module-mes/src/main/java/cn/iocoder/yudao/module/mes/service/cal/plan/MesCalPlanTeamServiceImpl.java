@@ -28,10 +28,10 @@ public class MesCalPlanTeamServiceImpl implements MesCalPlanTeamService {
     private MesCalPlanTeamMapper planTeamMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesCalPlanService planService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesCalTeamService teamService;
 
     @Override
@@ -59,6 +59,9 @@ public class MesCalPlanTeamServiceImpl implements MesCalPlanTeamService {
         planTeamMapper.deleteById(id);
     }
 
+    /**
+     * 校验计划班组关联存在
+     */
     private MesCalPlanTeamDO validatePlanTeamExists(Long id) {
         MesCalPlanTeamDO planTeam = planTeamMapper.selectById(id);
         if (planTeam == null) {
@@ -67,6 +70,9 @@ public class MesCalPlanTeamServiceImpl implements MesCalPlanTeamService {
         return planTeam;
     }
 
+    /**
+     * 校验班组没有重复加入同一个排班计划
+     */
     private void validatePlanTeamDuplicate(Long planId, Long teamId) {
         MesCalPlanTeamDO planTeam = planTeamMapper.selectByPlanIdAndTeamId(planId, teamId);
         if (planTeam != null) {
@@ -85,7 +91,7 @@ public class MesCalPlanTeamServiceImpl implements MesCalPlanTeamService {
     }
 
     @Override
-    public void deleteByPlanId(Long planId) {
+    public void deletePlanTeamByPlanId(Long planId) {
         planTeamMapper.deleteByPlanId(planId);
     }
 
