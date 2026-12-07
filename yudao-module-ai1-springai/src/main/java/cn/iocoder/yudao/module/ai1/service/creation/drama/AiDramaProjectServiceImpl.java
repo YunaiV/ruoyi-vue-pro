@@ -389,8 +389,8 @@ public class AiDramaProjectServiceImpl implements AiDramaProjectService {
         Long scriptId = script != null ? script.getId() : null;
         List<AiDramaStoryboardDO> allStoryboards = storyboardService.getStoryboardList(id);
         List<AiDramaStoryboardDO> storyboards = filterList(allStoryboards,
-                storyboard -> Objects.equals(storyboard.getScriptId(), scriptId)
-                        && Objects.equals(storyboard.getVideoStatus(), AiDramaStatusEnum.SUCCESS.getStatus())
+                storyboard -> ObjUtil.equals(storyboard.getScriptId(), scriptId)
+                        && ObjUtil.equals(storyboard.getVideoStatus(), AiDramaStatusEnum.SUCCESS.getStatus())
                         && StrUtil.isNotEmpty(storyboard.getVideoUrl()));
         if (storyboards.size() < 2) {
             throw exception(DRAMA_COMPOSE_STORYBOARD_NOT_SUCCESS, "已完成的镜头不足 2 个");
@@ -440,14 +440,17 @@ public class AiDramaProjectServiceImpl implements AiDramaProjectService {
         }
         // 2.3 当前剧本版本已有完成视频的分镜，而成片没有使用该版本的镜头：剧本的分镜已更新；只新增剧本版本（尚无分镜视频）不算
         if (currentScriptId != null && !scriptIds.contains(currentScriptId) && CollUtil.contains(storyboards, storyboard ->
-                Objects.equals(storyboard.getScriptId(), currentScriptId) && isVideoSuccess(storyboard))) {
+                ObjUtil.equals(storyboard.getScriptId(), currentScriptId) && isVideoSuccess(storyboard))) {
             return AiDramaComposeStaleReasonEnum.SCRIPT_UPDATED.getReason();
         }
         return null;
     }
 
+    /**
+     * 镜头视频是否已生成成功：状态为成功，且有视频地址
+     */
     private static boolean isVideoSuccess(AiDramaStoryboardDO storyboard) {
-        return Objects.equals(storyboard.getVideoStatus(), AiDramaStatusEnum.SUCCESS.getStatus())
+        return ObjUtil.equals(storyboard.getVideoStatus(), AiDramaStatusEnum.SUCCESS.getStatus())
                 && StrUtil.isNotEmpty(storyboard.getVideoUrl());
     }
 

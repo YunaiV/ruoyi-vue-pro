@@ -387,6 +387,9 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         }
     }
 
+    /**
+     * 异常链上是否包含指定的 Redis 错误码
+     */
     private static boolean isRedisError(Throwable e, String code) {
         for (Throwable cause = e; cause != null; cause = cause.getCause()) {
             if (StrUtil.contains(cause.getMessage(), code)) {
@@ -569,6 +572,9 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         }
     }
 
+    /**
+     * 助手消息是否已超时：创建时间早于「流超时 + 认领缓冲」之前
+     */
     private boolean isStaleMessage(AiSessionMessageDO message) {
         if (!AiSessionMessageRoleEnum.isAssistant(message.getRole()) || message.getCreateTime() == null) {
             return false;
@@ -895,6 +901,9 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         return AiSessionMessagePartBuffer.replay(events);
     }
 
+    /**
+     * 确认任务流中的条目已处理
+     */
     private void ackTask(StreamMessageId recordId) {
         getTaskStream().ack(RedisKeyConstants.SESSION_TASK_GROUP, recordId);
     }
@@ -1040,7 +1049,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     private List<Message> buildHistoryMessages(Long sessionId, Long messageId) {
         // 1. 取最近的消息，升序还原为会话顺序
         YudaoAiProperties.Session.History history = aiProperties.getSession().getHistory();
-        List<AiSessionMessageDO> recentMessages = new ArrayList<>(sessionMessageService.getSessionMessageListBySessionIdAndIdLessThan(
+        List<AiSessionMessageDO> recentMessages = new ArrayList<>(sessionMessageService.getSessionMessageListBySessionIdAndIdLt(
                 sessionId, messageId, history.getMaxMessages()));
         recentMessages.sort(Comparator.comparing(AiSessionMessageDO::getId));
         recentMessages.removeIf(message -> AiSessionMessageRoleEnum.isAssistant(message.getRole())
@@ -1165,6 +1174,9 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         return new UserMessage(String.format(ATTACHMENT_USER_MESSAGE_TEMPLATE, attachments));
     }
 
+    /**
+     * 附件是否为图片：按文件名推断类型
+     */
     private static boolean isImageAttachment(String url) {
         return FileTypeUtils.isImage(FileTypeUtils.getMineType(getAttachmentFileName(url)));
     }
@@ -1384,6 +1396,9 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         }
     }
 
+    /**
+     * 下发 error 事件并结束 SSE；客户端已断开时不再处理
+     */
     private static void sendErrorAndComplete(SseEmitter emitter, String message) {
         try {
             emitter.send(SseEmitter.event().name(AiSessionStreamEventEnum.ERROR.getEvent())
@@ -1397,18 +1412,30 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
 
     // ==================== 通用方法 ====================
 
+    /**
+     * 获得生成任务流
+     */
     private RStream<String, String> getTaskStream() {
         return redissonClient.getStream(RedisKeyConstants.SESSION_TASK_STREAM, StringCodec.INSTANCE);
     }
 
+    /**
+     * 获得助手消息的结果流
+     */
     private RStream<String, String> getResultStream(Long messageId) {
         return redissonClient.getStream(String.format(RedisKeyConstants.SESSION_RESULT_STREAM, messageId), StringCodec.INSTANCE);
     }
 
+    /**
+     * 获得助手消息的停止标记
+     */
     private RBucket<String> getStopBucket(Long messageId) {
         return redissonClient.getBucket(String.format(RedisKeyConstants.SESSION_STOP, messageId), StringCodec.INSTANCE);
     }
 
+    /**
+     * 获得停止通知的主题
+     */
     private RTopic getStopTopic() {
         return redissonClient.getTopic(RedisKeyConstants.SESSION_STOP_TOPIC, StringCodec.INSTANCE);
     }

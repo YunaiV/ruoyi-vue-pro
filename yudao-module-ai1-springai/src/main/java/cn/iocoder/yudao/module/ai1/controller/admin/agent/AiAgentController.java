@@ -54,7 +54,7 @@ public class AiAgentController {
 
     @GetMapping("/my-page")
     @Operation(summary = "获得【我的】Agent 分页")
-    public CommonResult<PageResult<AiAgentRespVO>> getAgentMyPage(@Valid AiAgentPageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiAgentRespVO>> getAgentMyPage(@Validated AiAgentPageReqVO pageReqVO) {
         pageReqVO.setUserId(getLoginUserId());
         return success(buildAgentPage(agentService.getAgentPage(pageReqVO)));
     }
@@ -101,12 +101,12 @@ public class AiAgentController {
     @PostMapping("/generate-draft")
     @Operation(summary = "根据描述生成 Agent 草稿", description = "整份草稿一次返回；只用于填充未保存的表单，不会保存")
     public CommonResult<AiAgentDraftRespVO> generateAgentDraft(@Valid @RequestBody AiAgentDraftGenerateReqVO reqVO) {
-        return success(agentService.generateAgentDraft(reqVO));
+        return success(agentService.generateAgentDraft(reqVO, getLoginUserId()));
     }
 
     @GetMapping("/market-page")
     @Operation(summary = "获得 Agent 市场分页", description = "只包含已公开且启用的 Agent；不返回系统指令")
-    public CommonResult<PageResult<AiAgentRespVO>> getAgentMarketPage(@Valid AiAgentPageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiAgentRespVO>> getAgentMarketPage(@Validated AiAgentPageReqVO pageReqVO) {
         PageResult<AiAgentRespVO> pageResult = buildAgentPage(agentService.getAgentPage(pageReqVO.setUserId(null)
                 .setPublicStatus(true).setStatus(CommonStatusEnum.ENABLE.getStatus())));
         pageResult.getList().forEach(agent -> agent.setSystemPrompt(null));
@@ -150,7 +150,7 @@ public class AiAgentController {
     @GetMapping("/page")
     @Operation(summary = "获得 Agent 分页")
     @PreAuthorize("@ss.hasPermission('ai1:agent:query')")
-    public CommonResult<PageResult<AiAgentRespVO>> getAgentPage(@Valid AiAgentPageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiAgentRespVO>> getAgentPage(@Validated AiAgentPageReqVO pageReqVO) {
         return success(buildAgentPage(agentService.getAgentPage(pageReqVO)));
     }
 

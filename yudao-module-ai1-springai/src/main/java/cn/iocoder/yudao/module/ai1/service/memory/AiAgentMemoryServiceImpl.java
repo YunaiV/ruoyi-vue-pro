@@ -98,11 +98,11 @@ public class AiAgentMemoryServiceImpl implements AiAgentMemoryService {
 
     @Override
     public void deleteMemory(Long id) {
-        deleteMemoryListByIds(Collections.singletonList(id));
+        deleteMemoryList(Collections.singletonList(id));
     }
 
     @Override
-    public void deleteMemoryListByIds(List<Long> ids) {
+    public void deleteMemoryList(List<Long> ids) {
         // 1. 校验存在
         if (CollUtil.isEmpty(ids)) {
             return;
@@ -113,6 +113,9 @@ public class AiAgentMemoryServiceImpl implements AiAgentMemoryService {
         memoryMapper.deleteByIds(ids);
     }
 
+    /**
+     * 校验长期记忆存在
+     */
     private AiAgentMemoryDO validateMemoryExists(Long id) {
         AiAgentMemoryDO memory = memoryMapper.selectById(id);
         if (memory == null) {
@@ -178,6 +181,9 @@ public class AiAgentMemoryServiceImpl implements AiAgentMemoryService {
         }
     }
 
+    /**
+     * 校验 Agent 对该用户可用，且开启了长期记忆
+     */
     private void validateMemoryAgent(Long userId, Long agentId) {
         AiAgentDO agent = agentService.validateAgentUsable(agentId, userId);
         if (!Boolean.TRUE.equals(agent.getMemoryEnabled())) {

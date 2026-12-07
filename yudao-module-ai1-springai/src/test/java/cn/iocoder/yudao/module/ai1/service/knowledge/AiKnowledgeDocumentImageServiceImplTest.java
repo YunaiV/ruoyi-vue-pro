@@ -337,7 +337,7 @@ public class AiKnowledgeDocumentImageServiceImplTest extends BaseDbUnitTest {
         assertEquals(2, byChunks.size());
         assertTrue(imageService.getKnowledgeDocumentImageListByChunkIds(Collections.emptyList()).isEmpty());
 
-        imageService.clearKnowledgeDocumentImageChunkIdByChunkIds(Collections.singletonList(500L));
+        imageService.updateKnowledgeDocumentImageChunkIdToNullByChunkIds(Collections.singletonList(500L));
 
         assertNull(imageMapper.selectById(images.get(0).getId()).getChunkId());
         assertEquals(501L, imageMapper.selectById(images.get(1).getId()).getChunkId());

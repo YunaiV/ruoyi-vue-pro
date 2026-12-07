@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.controller.admin.creation.ppt.vo;
 
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.ai1.enums.creation.ppt.AiPptModeEnum;
@@ -8,8 +9,6 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.*;
 import lombok.Data;
-
-import java.util.Objects;
 
 /**
  * @author 芋道源码
@@ -58,13 +57,13 @@ public class AiPptGenerateReqVO {
     @AssertTrue(message = "请输入大纲内容")
     @JsonIgnore
     public boolean isContentValid() {
-        return !Objects.equals(source, AiPptSourceEnum.PASTE.getSource()) || StrUtil.isNotBlank(content);
+        return ObjUtil.notEqual(source, AiPptSourceEnum.PASTE.getSource()) || StrUtil.isNotBlank(content);
     }
 
     @AssertTrue(message = "请上传材料文件")
     @JsonIgnore
     public boolean isFileUrlValid() {
-        return !Objects.equals(source, AiPptSourceEnum.UPLOAD.getSource()) || StrUtil.isNotBlank(fileUrl);
+        return ObjUtil.notEqual(source, AiPptSourceEnum.UPLOAD.getSource()) || StrUtil.isNotBlank(fileUrl);
     }
 
 }

@@ -332,7 +332,7 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
         scriptService.generateStoryboardListMy(USER_ID, chatReqVO());
 
         ArgumentCaptor<List<AiDramaStoryboardDO>> captor = ArgumentCaptor.forClass(List.class);
-        verify(storyboardService).replaceStoryboardList(eq(PROJECT_ID), eq(SCRIPT_ID), captor.capture());
+        verify(storyboardService).updateStoryboardList(eq(PROJECT_ID), eq(SCRIPT_ID), captor.capture());
         verify(projectService).updateProjectStatus(PROJECT_ID, AiDramaProjectStatusEnum.STORYBOARD_READY.getStatus());
         List<AiDramaStoryboardDO> storyboards = captor.getValue();
         assertEquals(2, storyboards.size());
@@ -460,7 +460,7 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
 
         // 断言：替换当前剧本的分镜，不沿用传入的编号，缺省场次按顺序；项目置为分镜就绪
         ArgumentCaptor<List<AiDramaStoryboardDO>> captor = ArgumentCaptor.forClass(List.class);
-        verify(storyboardService).replaceStoryboardList(eq(PROJECT_ID), eq(SCRIPT_ID), captor.capture());
+        verify(storyboardService).updateStoryboardList(eq(PROJECT_ID), eq(SCRIPT_ID), captor.capture());
         assertNull(captor.getValue().get(0).getId());
         assertEquals(PROJECT_ID, captor.getValue().get(0).getProjectId());
         assertEquals(1, captor.getValue().get(0).getSceneNo());
@@ -480,7 +480,7 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
         reqVO.setStoryboards(List.of(first, new AiDramaStoryboardSaveReqVO()));
 
         assertThrows(ServiceException.class, () -> scriptService.importStoryboardListMy(USER_ID, reqVO));
-        verify(storyboardService, never()).replaceStoryboardList(any(), any(), any());
+        verify(storyboardService, never()).updateStoryboardList(any(), any(), any());
     }
 
     @Test
@@ -493,7 +493,7 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
         reqVO.setStoryboards(List.of(new AiDramaStoryboardSaveReqVO()));
 
         assertThrows(ServiceException.class, () -> scriptService.importStoryboardListMy(USER_ID, reqVO));
-        verify(storyboardService, never()).replaceStoryboardList(any(), any(), any());
+        verify(storyboardService, never()).updateStoryboardList(any(), any(), any());
     }
 
     // ========== 思考档位 ==========
@@ -885,7 +885,7 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
         assertTrue(promptCaptor.getAllValues().stream().map(Prompt::getContents).anyMatch(content ->
                 content.contains("本次只拆第 2 场") && content.contains("约 6 秒")));
         ArgumentCaptor<List<AiDramaStoryboardDO>> captor = ArgumentCaptor.forClass(List.class);
-        verify(storyboardService).replaceStoryboardList(eq(PROJECT_ID), eq(SCRIPT_ID), captor.capture());
+        verify(storyboardService).updateStoryboardList(eq(PROJECT_ID), eq(SCRIPT_ID), captor.capture());
         assertEquals(Arrays.asList(1, 2), captor.getValue().stream().map(item -> item.getContinuity().getSceneNumber()).toList());
     }
 

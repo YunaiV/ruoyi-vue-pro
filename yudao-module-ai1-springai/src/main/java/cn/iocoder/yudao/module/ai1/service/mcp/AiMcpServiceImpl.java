@@ -237,6 +237,9 @@ public class AiMcpServiceImpl implements AiMcpService {
         evict(id);
     }
 
+    /**
+     * 校验 MCP 存在，且由该用户创建
+     */
     private AiMcpDO validateMcpEditable(Long id, Long userId) {
         AiMcpDO mcp = validateMcpExists(id);
         if (userId == null || ObjUtil.notEqual(mcp.getUserId(), userId)) {
@@ -274,13 +277,16 @@ public class AiMcpServiceImpl implements AiMcpService {
         validateMcpList(ids, mcp -> AiCommonUtils.isResourcePublic(mcp.getStatus(), mcp.getPublicStatus()));
     }
 
+    /**
+     * 逐个校验 MCP 存在且满足条件；不满足时抛出资源不可用
+     */
     private void validateMcpList(Collection<Long> ids, Predicate<AiMcpDO> predicate) {
         if (CollUtil.isEmpty(ids)) {
             return;
         }
         List<AiMcpDO> list = mcpMapper.selectByIds(ids);
         for (Long id : ids) {
-            AiMcpDO mcp = CollUtil.findOne(list, item -> ObjUtil.equal(item.getId(), id));
+            AiMcpDO mcp = CollUtil.findOne(list, item -> ObjUtil.equals(item.getId(), id));
             if (mcp == null || !predicate.test(mcp)) {
                 throw exception(AGENT_RESOURCE_NOT_ACCESSIBLE, "MCP", mcp != null ? mcp.getName() : id);
             }
@@ -318,10 +324,16 @@ public class AiMcpServiceImpl implements AiMcpService {
         return mcp;
     }
 
+    /**
+     * MCP 是否可被该用户使用：启用，且已公开或属于该用户
+     */
     private static boolean isMcpUsable(AiMcpDO mcp, Long userId) {
         return AiCommonUtils.isResourceUsable(mcp.getStatus(), mcp.getPublicStatus(), mcp.getUserId(), userId);
     }
 
+    /**
+     * 校验 MCP 存在
+     */
     private AiMcpDO validateMcpExists(Long id) {
         AiMcpDO mcp = mcpMapper.selectById(id);
         if (mcp == null) {
@@ -474,7 +486,7 @@ public class AiMcpServiceImpl implements AiMcpService {
             return tools;
         } catch (Exception e) {
             // 异常信息可能带请求头、地址参数里的凭证：脱敏后再写日志，不直接输出异常对象
-            log.warn("[listTools][MCP({}/{}) tools/list 失败：{}]", mcp.getId(), mcp.getName(), describeMcpFailure(mcp, e));
+            log.warn("[getMcpToolList][MCP({}/{}) tools/list 失败：{}]", mcp.getId(), mcp.getName(), describeMcpFailure(mcp, e));
             failureSkipUntil.put(mcp.getId(), System.currentTimeMillis()
                     + aiProperties.getMcp().getFailureSkipSeconds() * 1000L);
             return Collections.emptyList();
@@ -558,6 +570,9 @@ public class AiMcpServiceImpl implements AiMcpService {
         return secrets;
     }
 
+    /**
+     * 值不为空时加入秘密值列表
+     */
     private static void addSecret(List<String> secrets, String value) {
         if (StrUtil.isNotBlank(value)) {
             secrets.add(value);
@@ -629,9 +644,8 @@ public class AiMcpServiceImpl implements AiMcpService {
      */
     private void evictExcept(Long mcpId, String currentKey) {
         String prefix = mcpId + KEY_SEPARATOR;
-        // TODO @AI：notequals 方法；
-        toolsCache.asMap().keySet().removeIf(key -> key.startsWith(prefix) && !key.equals(currentKey));
-        clientCache.asMap().keySet().removeIf(key -> key.startsWith(prefix) && !key.equals(currentKey));
+        toolsCache.asMap().keySet().removeIf(key -> key.startsWith(prefix) && ObjUtil.notEqual(key, currentKey));
+        clientCache.asMap().keySet().removeIf(key -> key.startsWith(prefix) && ObjUtil.notEqual(key, currentKey));
     }
 
     @PreDestroy
@@ -774,6 +788,9 @@ public class AiMcpServiceImpl implements AiMcpService {
         return aiProperties != null ? Math.min(millis, aiProperties.getMcp().getMaxRequestTimeoutMs()) : millis;
     }
 
+    /**
+     * 关闭 MCP 客户端；关闭失败只记录日志
+     */
     private static void closeQuietly(McpSyncClient client) {
         if (client == null) {
             return;

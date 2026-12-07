@@ -118,7 +118,7 @@ public class AiMusicServiceImpl implements AiMusicService {
         AiModelProviderDO provider = modelProviderService.validateModelProvider(model.getProviderId());
 
         // 2. 插入占位行：灵感模式只保留描述；自定义模式保留名称、风格、歌词（纯音乐不要歌词）
-        boolean inspiration = Objects.equals(reqVO.getGenerateMode(), AiMusicGenerateModeEnum.INSPIRATION.getMode());
+        boolean inspiration = ObjUtil.equals(reqVO.getGenerateMode(), AiMusicGenerateModeEnum.INSPIRATION.getMode());
         boolean instrumental = Boolean.TRUE.equals(reqVO.getMakeInstrumental());
         AiMusicDO music = buildPendingMusic(userId, reqVO.getGenerateMode(), model, provider.getId())
                 .setMakeInstrumental(instrumental);
@@ -257,6 +257,9 @@ public class AiMusicServiceImpl implements AiMusicService {
         return new AiMusicLyricRespVO(title, StrUtil.trim(String.join("\n", lines)));
     }
 
+    /**
+     * 校验模型可用，且是 Suno 平台的音乐模型
+     */
     private AiModelDO validateMusicModel(Long modelId) {
         AiModelDO model = modelService.validateModel(modelId);
         if (ObjUtil.notEqual(model.getType(), AiModelTypeEnum.MUSIC.getType())
@@ -266,6 +269,9 @@ public class AiMusicServiceImpl implements AiMusicService {
         return model;
     }
 
+    /**
+     * 校验引用的音乐：属于该用户、已成功，且有上游任务编号与片段编号
+     */
     private AiMusicDO validateRefMusic(Long userId, Long refId) {
         AiMusicDO ref = musicMapper.selectById(refId);
         if (ref == null || ObjUtil.notEqual(ref.getUserId(), userId)
@@ -276,6 +282,9 @@ public class AiMusicServiceImpl implements AiMusicService {
         return ref;
     }
 
+    /**
+     * 校验引用音乐的模型供应商仍存在且启用
+     */
     private AiModelProviderDO validateRefProvider(AiMusicDO ref) {
         AiModelProviderDO provider = ref.getProviderId() != null ? modelProviderService.getModelProvider(ref.getProviderId()) : null;
         if (provider == null || CommonStatusEnum.isDisable(provider.getStatus())) {
@@ -284,6 +293,9 @@ public class AiMusicServiceImpl implements AiMusicService {
         return provider;
     }
 
+    /**
+     * 构建待处理的音乐记录：使用指定的模型与供应商
+     */
     private static AiMusicDO buildPendingMusic(Long userId, Integer generateMode, AiModelDO model, Long providerId) {
         return new AiMusicDO().setUserId(userId).setGenerateMode(generateMode)
                 .setPlatform(model.getPlatform()).setModelId(model.getId()).setModel(model.getModel()).setProviderId(providerId)
@@ -291,6 +303,9 @@ public class AiMusicServiceImpl implements AiMusicService {
                 .setPublicStatus(false).setPlayCount(0);
     }
 
+    /**
+     * 构建待处理的音乐记录：沿用引用音乐的平台、模型与供应商
+     */
     private static AiMusicDO buildPendingMusic(Long userId, Integer generateMode, AiMusicDO ref) {
         return new AiMusicDO().setUserId(userId).setGenerateMode(generateMode)
                 .setPlatform(ref.getPlatform()).setModelId(ref.getModelId()).setModel(ref.getModel()).setProviderId(ref.getProviderId())
@@ -335,7 +350,7 @@ public class AiMusicServiceImpl implements AiMusicService {
     }
 
     @Override
-    public void updateMyMusic(AiMusicUpdateMyReqVO updateReqVO, Long userId) {
+    public void updateMusicMy(AiMusicUpdateMyReqVO updateReqVO, Long userId) {
         // 1. 校验：本人、已完成
         validateMusicSuccess(validateMyMusicExists(updateReqVO.getId(), userId));
 
@@ -369,11 +384,11 @@ public class AiMusicServiceImpl implements AiMusicService {
         if (music == null) {
             throw exception(MUSIC_NOT_EXISTS);
         }
-        if (Objects.equals(music.getUserId(), userId)) {
+        if (ObjUtil.equals(music.getUserId(), userId)) {
             return music;
         }
         if (Boolean.TRUE.equals(music.getPublicStatus())
-                && Objects.equals(music.getStatus(), AiMusicStatusEnum.SUCCESS.getStatus())) {
+                && ObjUtil.equals(music.getStatus(), AiMusicStatusEnum.SUCCESS.getStatus())) {
             return music;
         }
         throw exception(MUSIC_NOT_EXISTS);
@@ -407,6 +422,9 @@ public class AiMusicServiceImpl implements AiMusicService {
         musicMapper.deleteById(id);
     }
 
+    /**
+     * 校验音乐存在
+     */
     private AiMusicDO validateMusicExists(Long id) {
         AiMusicDO music = musicMapper.selectById(id);
         if (music == null) {
@@ -426,12 +444,18 @@ public class AiMusicServiceImpl implements AiMusicService {
         return music;
     }
 
+    /**
+     * 校验音乐已结束：仍在生成中时抛出
+     */
     private static void validateMusicFinished(AiMusicDO music) {
         if (AiMusicStatusEnum.isRunning(music.getStatus())) {
             throw exception(MUSIC_STATUS_NOT_FINISHED);
         }
     }
 
+    /**
+     * 校验音乐已生成成功
+     */
     private static void validateMusicSuccess(AiMusicDO music) {
         if (ObjUtil.notEqual(music.getStatus(), AiMusicStatusEnum.SUCCESS.getStatus())) {
             throw exception(MUSIC_STATUS_NOT_SUCCESS);

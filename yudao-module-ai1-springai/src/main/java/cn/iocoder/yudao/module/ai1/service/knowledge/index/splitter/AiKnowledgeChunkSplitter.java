@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.ai1.service.knowledge.index.splitter;
 
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.knowledge.AiKnowledgeDocumentDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai1.enums.AiDocumentSplitStrategyEnum;
@@ -196,6 +197,9 @@ public class AiKnowledgeChunkSplitter {
         return (double) h2Count / totalLines > 0.1;
     }
 
+    /**
+     * 构建按 Token 数切分的分段器
+     */
     private static TextSplitter buildTokenTextSplitter(Integer chunkMaxTokens) {
         return TokenTextSplitter.builder()
                 .withChunkSize(chunkMaxTokens)
@@ -299,7 +303,7 @@ public class AiKnowledgeChunkSplitter {
         } catch (IllegalStateException ex) {
             throw exception(KNOWLEDGE_CHUNK_SMART_FAIL, ex.getMessage());
         } catch (RuntimeException ex) {
-            if (ex instanceof cn.iocoder.yudao.framework.common.exception.ServiceException) {
+            if (ex instanceof ServiceException) {
                 throw ex;
             }
             log.warn("[splitBySmart][文档({}) 模型({}) 调用失败]", document.getId(), model.getId(), ex);

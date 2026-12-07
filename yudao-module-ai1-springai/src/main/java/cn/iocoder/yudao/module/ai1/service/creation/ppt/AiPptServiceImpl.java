@@ -157,7 +157,7 @@ public class AiPptServiceImpl implements AiPptService {
         AiModelDO chatModel = modelService.getRequiredDefaultModel(AiModelTypeEnum.CHAT.getType());
 
         // 2. 插入生成中的记录：上传材料在生成任务里按地址读取文本；标题先取文件名，粘贴大纲先取首行
-        boolean upload = ObjUtil.equal(reqVO.getSource(), AiPptSourceEnum.UPLOAD.getSource());
+        boolean upload = ObjUtil.equals(reqVO.getSource(), AiPptSourceEnum.UPLOAD.getSource());
         String title = upload ? FileUtil.mainName(HttpUtils.decodeUrlPath(
                 HttpUtils.removeUrlPathQueryAndFragment(reqVO.getFileUrl()))) : buildTitle(reqVO.getContent());
         AiPptDO ppt = BeanUtils.toBean(reqVO, AiPptDO.class, o -> o.setUserId(userId).setTitle(title)
@@ -257,7 +257,7 @@ public class AiPptServiceImpl implements AiPptService {
         validatePptNotInProgress(ppt);
         // 1.2 校验版本：只接受本页历史版本里的地址
         AiPptDO.Slide slide = validateSlideExists(ppt, reqVO.getSlideIndex());
-        if (!anyMatch(slide.getImages(), image -> ObjUtil.equal(image.getUrl(), reqVO.getImageUrl()))) {
+        if (!anyMatch(slide.getImages(), image -> ObjUtil.equals(image.getUrl(), reqVO.getImageUrl()))) {
             throw exception(PPT_SLIDE_VERSION_NOT_EXISTS, reqVO.getSlideIndex());
         }
 
@@ -343,7 +343,7 @@ public class AiPptServiceImpl implements AiPptService {
         prompt.append("\n\n请用").append(language)
                 .append("输出所有分镜内容（theme、title、points、imagePrompt 等均使用该语言；图片中出现的文字也必须是")
                 .append(language).append("）。");
-        String mode = ObjUtil.equal(ppt.getMode(), AiPptModeEnum.DETAILED.getMode())
+        String mode = ObjUtil.equals(ppt.getMode(), AiPptModeEnum.DETAILED.getMode())
                 ? AiPptModeEnum.DETAILED.getName() : AiPptModeEnum.SLIDES.getName();
         prompt.append("\n\n本次生成模式为：").append(mode).append("。请按上述规则控制每页插图中文字的量。");
         return prompt.toString();
@@ -433,7 +433,7 @@ public class AiPptServiceImpl implements AiPptService {
         }
 
         // 1. 生图
-        AiPptDO.Slide slide = findFirst(ppt.getSlides(), item -> ObjUtil.equal(item.getIndex(), index));
+        AiPptDO.Slide slide = findFirst(ppt.getSlides(), item -> ObjUtil.equals(item.getIndex(), index));
         try {
             addSlideImage(slide, drawSlideImage(ppt.getImageModelId(), prompt), prompt);
         } catch (Exception ex) {
@@ -530,8 +530,8 @@ public class AiPptServiceImpl implements AiPptService {
      * 是否仍为这一轮的生成中：状态为生成中、且轮次未变
      */
     private static boolean isRunning(AiPptDO ppt, Integer attempt) {
-        return ppt != null && ObjUtil.equal(ppt.getStatus(), AiPptStatusEnum.IN_PROGRESS.getStatus())
-                && ObjUtil.equal(ppt.getAttempt(), attempt);
+        return ppt != null && ObjUtil.equals(ppt.getStatus(), AiPptStatusEnum.IN_PROGRESS.getStatus())
+                && ObjUtil.equals(ppt.getAttempt(), attempt);
     }
 
     /**
@@ -557,16 +557,22 @@ public class AiPptServiceImpl implements AiPptService {
         slide.setImageUrl(imageUrl).setStatus(AiPptStatusEnum.SUCCESS.getStatus()).setErrorMessage(null);
     }
 
+    /**
+     * 校验 PPT 中存在指定序号的页
+     */
     private static AiPptDO.Slide validateSlideExists(AiPptDO ppt, Integer index) {
-        AiPptDO.Slide slide = findFirst(ppt.getSlides(), item -> ObjUtil.equal(item.getIndex(), index));
+        AiPptDO.Slide slide = findFirst(ppt.getSlides(), item -> ObjUtil.equals(item.getIndex(), index));
         if (slide == null) {
             throw exception(PPT_SLIDE_NOT_EXISTS, index);
         }
         return slide;
     }
 
+    /**
+     * 校验 PPT 不在生成中
+     */
     private static void validatePptNotInProgress(AiPptDO ppt) {
-        if (ObjUtil.equal(ppt.getStatus(), AiPptStatusEnum.IN_PROGRESS.getStatus())) {
+        if (ObjUtil.equals(ppt.getStatus(), AiPptStatusEnum.IN_PROGRESS.getStatus())) {
             throw exception(PPT_STATUS_IN_PROGRESS);
         }
     }
@@ -623,6 +629,9 @@ public class AiPptServiceImpl implements AiPptService {
         }
     }
 
+    /**
+     * 校验 PPT 存在，且属于该用户；不属于时同样按不存在处理
+     */
     private AiPptDO validateMyPptExists(Long id, Long userId) {
         AiPptDO ppt = validatePptExists(id);
         if (ObjUtil.notEqual(ppt.getUserId(), userId)) {
@@ -631,6 +640,9 @@ public class AiPptServiceImpl implements AiPptService {
         return ppt;
     }
 
+    /**
+     * 删除不在生成中的 PPT：以「状态不是生成中」为删除条件，没有删除到时抛出
+     */
     private void deletePptNotInProgress(Long id) {
         if (pptMapper.deleteByIdAndStatusNe(id, AiPptStatusEnum.IN_PROGRESS.getStatus()) == 0) {
             throw exception(PPT_STATUS_IN_PROGRESS);
@@ -695,7 +707,7 @@ public class AiPptServiceImpl implements AiPptService {
     private boolean timeoutPpt(AiPptDO ppt, LocalDateTime deadline) {
         Integer attempt = ppt.getAttempt();
         ppt.getSlides().stream()
-                .filter(slide -> ObjUtil.equal(slide.getStatus(), AiPptStatusEnum.IN_PROGRESS.getStatus()))
+                .filter(slide -> ObjUtil.equals(slide.getStatus(), AiPptStatusEnum.IN_PROGRESS.getStatus()))
                 .forEach(slide -> slide.setStatus(AiPptStatusEnum.FAIL.getStatus()).setErrorMessage("生成超时"));
         finishPpt(ppt, "生成超时");
         return updatePpt(ppt, AiPptStatusEnum.IN_PROGRESS.getStatus(), attempt, deadline);

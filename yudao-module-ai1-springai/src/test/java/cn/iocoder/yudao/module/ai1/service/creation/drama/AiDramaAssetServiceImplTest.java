@@ -446,7 +446,7 @@ public class AiDramaAssetServiceImplTest extends BaseMockitoUnitTest {
 
         assetService.deleteAssetListByProjectId(PROJECT_ID);
 
-        verify(appearanceMapper).deleteByCharacterIds(List.of(CHARACTER_ID));
+        verify(appearanceMapper).deleteListByCharacterIds(List.of(CHARACTER_ID));
         verify(characterMapper).deleteByProjectId(PROJECT_ID);
         verify(locationMapper).deleteByProjectId(PROJECT_ID);
         verify(visualAssetMapper).deleteByProjectId(PROJECT_ID);

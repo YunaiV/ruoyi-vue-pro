@@ -69,7 +69,7 @@ public class AiModelController {
     @GetMapping("/page")
     @Operation(summary = "获得模型分页")
     @PreAuthorize("@ss.hasPermission('ai1:model:query')")
-    public CommonResult<PageResult<AiModelRespVO>> getModelPage(@Valid AiModelPageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiModelRespVO>> getModelPage(@Validated AiModelPageReqVO pageReqVO) {
         PageResult<AiModelDO> pageResult = modelService.getModelPage(pageReqVO);
         return success(BeanUtils.toBean(pageResult, AiModelRespVO.class));
     }

@@ -41,7 +41,7 @@ public interface AiSessionMessageMapper extends BaseMapperX<AiSessionMessageDO> 
                 .orderByAsc(AiSessionMessageDO::getId)), AiSessionMessageDO::getId);
     }
 
-    default List<AiSessionMessageDO> selectListBySessionIdAndIdLessThan(Long sessionId, Long id, Integer limit) {
+    default List<AiSessionMessageDO> selectListBySessionIdAndIdLt(Long sessionId, Long id, Integer limit) {
         return selectListLimitN(new LambdaQueryWrapperX<AiSessionMessageDO>()
                 .eq(AiSessionMessageDO::getSessionId, sessionId)
                 .lt(AiSessionMessageDO::getId, id)
@@ -96,7 +96,7 @@ public interface AiSessionMessageMapper extends BaseMapperX<AiSessionMessageDO> 
                 .eq(AiSessionMessageDO::getStatus, whereStatus));
     }
 
-    default int deleteBySessionIds(Collection<Long> sessionIds) {
+    default int deleteListBySessionIds(Collection<Long> sessionIds) {
         return delete(new LambdaQueryWrapperX<AiSessionMessageDO>().in(AiSessionMessageDO::getSessionId, sessionIds));
     }
 

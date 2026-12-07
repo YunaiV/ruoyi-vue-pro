@@ -471,17 +471,17 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testGetSessionMessageListBySessionIdAndIdLessThan() {
+    public void testGetSessionMessageListBySessionIdAndIdLt() {
         AiSessionMessageDO message1 = insertMessage(SESSION_ID, AiSessionMessageRoleEnum.USER);
         AiSessionMessageDO message2 = insertMessage(SESSION_ID, AiSessionMessageRoleEnum.ASSISTANT);
         AiSessionMessageDO message3 = insertMessage(SESSION_ID, AiSessionMessageRoleEnum.USER);
         insertMessage(SESSION_ID + 1, AiSessionMessageRoleEnum.USER);
 
         // 编号小于指定值的最近 N 条，按编号倒序
-        List<AiSessionMessageDO> list = sessionMessageService.getSessionMessageListBySessionIdAndIdLessThan(SESSION_ID, message3.getId(), 10);
+        List<AiSessionMessageDO> list = sessionMessageService.getSessionMessageListBySessionIdAndIdLt(SESSION_ID, message3.getId(), 10);
         assertEquals(List.of(message2.getId(), message1.getId()), list.stream().map(AiSessionMessageDO::getId).toList());
         assertEquals(List.of(message2.getId()),
-                sessionMessageService.getSessionMessageListBySessionIdAndIdLessThan(SESSION_ID, message3.getId(), 1)
+                sessionMessageService.getSessionMessageListBySessionIdAndIdLt(SESSION_ID, message3.getId(), 1)
                         .stream().map(AiSessionMessageDO::getId).toList());
     }
 

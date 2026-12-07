@@ -18,6 +18,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Collections;
@@ -31,6 +32,7 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
 @Tag(name = "管理后台 - AI 语音识别")
 @RestController
 @RequestMapping("/ai1/asr")
+@Validated
 public class AiAsrController {
 
     @Resource
@@ -48,7 +50,7 @@ public class AiAsrController {
 
     @GetMapping("/my-page")
     @Operation(summary = "获得【我的】识别记录分页")
-    public CommonResult<PageResult<AiAsrRespVO>> getAsrMyPage(@Valid PageParam pageReqVO) {
+    public CommonResult<PageResult<AiAsrRespVO>> getAsrMyPage(@Validated PageParam pageReqVO) {
         PageResult<AiAsrDO> pageResult = asrService.getAsrMyPage(getLoginUserId(), pageReqVO);
         return success(BeanUtils.toBean(pageResult, AiAsrRespVO.class));
     }
@@ -74,7 +76,7 @@ public class AiAsrController {
     @GetMapping("/page")
     @Operation(summary = "获得识别记录分页")
     @PreAuthorize("@ss.hasPermission('ai1:asr:query')")
-    public CommonResult<PageResult<AiAsrRespVO>> getAsrPage(@Valid AiAsrPageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiAsrRespVO>> getAsrPage(@Validated AiAsrPageReqVO pageReqVO) {
         PageResult<AiAsrDO> pageResult = asrService.getAsrPage(pageReqVO);
         return success(new PageResult<>(buildAsrList(pageResult.getList()), pageResult.getTotal()));
     }

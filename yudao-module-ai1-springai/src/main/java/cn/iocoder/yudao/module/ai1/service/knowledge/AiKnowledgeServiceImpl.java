@@ -275,7 +275,7 @@ public class AiKnowledgeServiceImpl implements AiKnowledgeService {
     public AiKnowledgeDO validateKnowledgeReadable(Long id, Long userId, boolean console) {
         AiKnowledgeDO knowledge = validateKnowledgeExists(id);
         // 他人的知识库：必须已公开且启用；停用后即使仍处于公开状态，也只有本人和管理员可读
-        if (console || (userId != null && ObjUtil.equal(knowledge.getUserId(), userId))
+        if (console || (userId != null && ObjUtil.equals(knowledge.getUserId(), userId))
                 || AiCommonUtils.isResourcePublic(knowledge.getStatus(), knowledge.getPublicStatus())) {
             return knowledge;
         }
@@ -317,13 +317,16 @@ public class AiKnowledgeServiceImpl implements AiKnowledgeService {
         validateKnowledgeList(ids, knowledge -> AiCommonUtils.isResourcePublic(knowledge.getStatus(), knowledge.getPublicStatus()));
     }
 
+    /**
+     * 逐个校验知识库存在且满足条件；不满足时抛出资源不可用
+     */
     private void validateKnowledgeList(Collection<Long> ids, Predicate<AiKnowledgeDO> predicate) {
         if (CollUtil.isEmpty(ids)) {
             return;
         }
         List<AiKnowledgeDO> list = knowledgeMapper.selectByIds(ids);
         for (Long id : ids) {
-            AiKnowledgeDO knowledge = CollUtil.findOne(list, item -> ObjUtil.equal(item.getId(), id));
+            AiKnowledgeDO knowledge = CollUtil.findOne(list, item -> ObjUtil.equals(item.getId(), id));
             if (knowledge == null || !predicate.test(knowledge)) {
                 throw exception(AGENT_RESOURCE_NOT_ACCESSIBLE, "知识库", knowledge != null ? knowledge.getName() : id);
             }

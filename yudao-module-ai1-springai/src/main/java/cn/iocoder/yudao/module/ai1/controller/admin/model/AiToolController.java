@@ -68,7 +68,7 @@ public class AiToolController {
     @GetMapping("/page")
     @Operation(summary = "获得工具分页")
     @PreAuthorize("@ss.hasPermission('ai1:tool:query')")
-    public CommonResult<PageResult<AiToolRespVO>> getToolPage(@Valid AiToolPageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiToolRespVO>> getToolPage(@Validated AiToolPageReqVO pageReqVO) {
         PageResult<AiToolDO> pageResult = toolService.getToolPage(pageReqVO);
         return success(BeanUtils.toBean(pageResult, AiToolRespVO.class));
     }

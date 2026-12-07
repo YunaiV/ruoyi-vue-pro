@@ -60,7 +60,7 @@ public class AiKnowledgeChunkController {
     @GetMapping("/page")
     @Operation(summary = "获取分段分页", description = "按文档内顺序")
     public CommonResult<PageResult<AiKnowledgeChunkRespVO>> getKnowledgeChunkPage(
-            @Valid AiKnowledgeChunkPageReqVO pageReqVO) {
+            @Validated AiKnowledgeChunkPageReqVO pageReqVO) {
         // 1. 校验文档存在，且所属知识库属于当前用户
         AiKnowledgeDocumentDO document = knowledgeDocumentService.validateKnowledgeDocumentExists(pageReqVO.getDocumentId());
         knowledgeService.validateKnowledgeOwned(document.getKnowledgeId(), getLoginUserId());

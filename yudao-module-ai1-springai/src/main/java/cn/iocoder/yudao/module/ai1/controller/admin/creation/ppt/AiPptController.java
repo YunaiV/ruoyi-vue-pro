@@ -20,6 +20,7 @@ import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.io.IOException;
@@ -39,6 +40,7 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
 @Tag(name = "管理后台 - AI PPT 生成")
 @RestController
 @RequestMapping("/ai1/ppt")
+@Validated
 public class AiPptController {
 
     @Resource
@@ -81,7 +83,7 @@ public class AiPptController {
 
     @GetMapping("/my-page")
     @Operation(summary = "获得【我的】PPT 分页")
-    public CommonResult<PageResult<AiPptRespVO>> getPptMyPage(@Valid PageParam pageReqVO) {
+    public CommonResult<PageResult<AiPptRespVO>> getPptMyPage(@Validated PageParam pageReqVO) {
         PageResult<AiPptDO> pageResult = pptService.getPptMyPage(getLoginUserId(), pageReqVO);
         return success(new PageResult<>(buildPptDetailList(pageResult.getList()), pageResult.getTotal()));
     }
@@ -118,7 +120,7 @@ public class AiPptController {
     @GetMapping("/page")
     @Operation(summary = "获得 PPT 分页")
     @PreAuthorize("@ss.hasPermission('ai1:ppt:query')")
-    public CommonResult<PageResult<AiPptRespVO>> getPptPage(@Valid AiPptPageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiPptRespVO>> getPptPage(@Validated AiPptPageReqVO pageReqVO) {
         PageResult<AiPptDO> pageResult = pptService.getPptPage(pageReqVO);
         return success(new PageResult<>(buildPptDetailList(pageResult.getList()), pageResult.getTotal()));
     }

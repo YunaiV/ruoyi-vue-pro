@@ -192,6 +192,9 @@ public class AiMindMapServiceImpl implements AiMindMapService {
         });
     }
 
+    /**
+     * 构建 Prompt：消息列表 + 模型参数
+     */
     private Prompt buildPrompt(AiMindMapGenerateReqVO generateReqVO, AiModelDO model, String systemMessage) {
         // 1. 构建 message 列表
         List<Message> chatMessages = buildMessages(generateReqVO, systemMessage);
@@ -201,6 +204,9 @@ public class AiMindMapServiceImpl implements AiMindMapService {
         return new Prompt(chatMessages, options);
     }
 
+    /**
+     * 构建消息列表：系统提示词 + 用户输入的原文
+     */
     private static List<Message> buildMessages(AiMindMapGenerateReqVO generateReqVO, String systemMessage) {
         List<Message> chatMessages = new ArrayList<>();
         // 1. 角色设定
@@ -220,6 +226,9 @@ public class AiMindMapServiceImpl implements AiMindMapService {
         mindMapMapper.deleteById(id);
     }
 
+    /**
+     * 校验思维导图存在
+     */
     private void validateMindMapExists(Long id) {
         if (mindMapMapper.selectById(id) == null) {
             throw exception(MIND_MAP_NOT_EXISTS);

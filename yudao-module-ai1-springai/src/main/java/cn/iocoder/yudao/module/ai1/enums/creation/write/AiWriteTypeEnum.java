@@ -1,12 +1,12 @@
 package cn.iocoder.yudao.module.ai1.enums.creation.write;
 
 import cn.hutool.core.util.ArrayUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.core.ArrayValuable;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
 import java.util.Arrays;
-import java.util.Objects;
 
 /**
  * AI 写作类型（写作场景）的枚举
@@ -54,7 +54,7 @@ public enum AiWriteTypeEnum implements ArrayValuable<Integer> {
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(AiWriteTypeEnum::getType).toArray(Integer[]::new);
 
     public static AiWriteTypeEnum valueOfType(Integer type) {
-        return ArrayUtil.firstMatch(o -> Objects.equals(o.getType(), type), values());
+        return ArrayUtil.firstMatch(o -> ObjUtil.equals(o.getType(), type), values());
     }
 
     @Override

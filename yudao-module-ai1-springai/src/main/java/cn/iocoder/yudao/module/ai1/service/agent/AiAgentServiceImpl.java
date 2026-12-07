@@ -49,7 +49,6 @@ import java.util.function.Consumer;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
-import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.*;
 
 /**
@@ -163,6 +162,9 @@ public class AiAgentServiceImpl implements AiAgentService {
         deleteAgent(id);
     }
 
+    /**
+     * 校验 Agent 存在，且由该用户创建；不是创建者时抛出不可访问
+     */
     private AiAgentDO validateAgentEditable(Long id, Long userId) {
         AiAgentDO agent = validateAgentExists(id);
         if (userId == null || ObjUtil.notEqual(agent.getUserId(), userId)) {
@@ -175,13 +177,13 @@ public class AiAgentServiceImpl implements AiAgentService {
      * 根据描述生成 Agent 草稿：同步调用模型一次，整份解析后返回；草稿不保存为 Agent，记录模型请求日志
      */
     @Override
-    public AiAgentDraftRespVO generateAgentDraft(AiAgentDraftGenerateReqVO reqVO) {
+    public AiAgentDraftRespVO generateAgentDraft(AiAgentDraftGenerateReqVO reqVO, Long userId) {
         // 1. 组装请求：指定模型时校验为启用的对话模型，否则使用默认对话模型
         AiModelDO model = reqVO.getModelId() != null ? modelService.validateChatModel(null, reqVO.getModelId())
                 : modelService.getRequiredDefaultModel(AiModelTypeEnum.CHAT.getType());
         ChatModel chatModel = modelService.getChatModel(model.getId());
         Prompt prompt = buildDraftPrompt(model, reqVO.getDescription());
-        AiRequestLogCreateReqDTO requestLog = requestLogService.buildCreateReqDTO(IdUtil.fastUUID(), getLoginUserId(),
+        AiRequestLogCreateReqDTO requestLog = requestLogService.buildCreateReqDTO(IdUtil.fastUUID(), userId,
                 AiRequestLogBizTypeEnum.AGENT_DRAFT, null, model);
 
         // 2. 同步调用模型，由同一请求的采集 Advisor 记录用量；离开 try 时先关闭采集，再记录请求日志
@@ -230,6 +232,9 @@ public class AiAgentServiceImpl implements AiAgentService {
         return draft;
     }
 
+    /**
+     * 记录草稿生成的模型请求日志：填充状态与失败原因后异步写入，写入任务被拒绝时只记录日志
+     */
     private void createDraftRequestLog(AiRequestLogCreateReqDTO requestLog, AiRequestLogStatusEnum status, Throwable error) {
         requestLog.setStatus(status.getStatus());
         if (error != null) {
@@ -277,7 +282,7 @@ public class AiAgentServiceImpl implements AiAgentService {
             return false;
         }
         if (Boolean.TRUE.equals(agent.getPublicStatus())
-                || (userId != null && ObjUtil.equal(agent.getUserId(), userId))) {
+                || (userId != null && ObjUtil.equals(agent.getUserId(), userId))) {
             return true;
         }
         return hasAgentUpdatePermission(userId);

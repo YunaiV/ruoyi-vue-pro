@@ -14,6 +14,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
@@ -24,6 +25,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 @Tag(name = "管理后台 - AI 短剧生成任务")
 @RestController
 @RequestMapping("/ai1/drama/task")
+@Validated
 public class AiDramaTaskController {
 
     @Resource
@@ -35,7 +37,7 @@ public class AiDramaTaskController {
     @GetMapping("/page")
     @Operation(summary = "获得生成任务分页", description = "由角色形象、场景、视觉资产、镜头视频、成片的状态汇总")
     @PreAuthorize("@ss.hasPermission('ai1:drama:query')")
-    public CommonResult<PageResult<AiDramaTaskRespVO>> getTaskPage(@Valid AiDramaTaskPageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiDramaTaskRespVO>> getTaskPage(@Validated AiDramaTaskPageReqVO pageReqVO) {
         PageResult<AiDramaTaskRespVO> pageResult = taskService.getTaskPage(pageReqVO);
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(convertSet(pageResult.getList(), AiDramaTaskRespVO::getUserId));
         pageResult.getList().forEach(task -> MapUtils.findAndThen(userMap, task.getUserId(),

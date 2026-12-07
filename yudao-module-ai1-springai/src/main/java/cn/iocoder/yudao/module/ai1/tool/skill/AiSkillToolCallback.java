@@ -173,6 +173,9 @@ public class AiSkillToolCallback implements ToolCallback {
                 + skillList;
     }
 
+    /**
+     * 获得技能的模型说明：优先取 SKILL.md 头信息，缺失时回退到技能简介，并把换行替换为空格
+     */
     private static String descriptionOf(AiSkillDO skill, Map<Long, String> descriptions) {
         String description = descriptions != null ? descriptions.get(skill.getId()) : null;
         return StrUtil.trim(StrUtil.replaceChars(StrUtil.blankToDefault(description, StrUtil.nullToEmpty(skill.getDescription())),

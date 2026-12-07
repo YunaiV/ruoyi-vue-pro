@@ -12,7 +12,6 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 
 // TODO DONE @AI：字段要分块么？和界面可以对齐那种感觉？（按 KnowledgeForm 的「基本信息 / 检索 / 解析」三个 Tab 分块，另加归属与公开；字段名、映射不变）
 
@@ -24,7 +23,6 @@ import lombok.EqualsAndHashCode;
 @TableName(value = "ai1_knowledge", autoResultMap = true)
 @KeySequence("ai1_knowledge_seq") // 用于 Oracle、PostgreSQL、Kingbase、DB2、H2 数据库的主键自增。如果是 MySQL 等数据库，可不写。
 @Data
-@EqualsAndHashCode(callSuper = true)
 public class AiKnowledgeDO extends TenantBaseDO {
 
     // ========== 基本信息 ==========

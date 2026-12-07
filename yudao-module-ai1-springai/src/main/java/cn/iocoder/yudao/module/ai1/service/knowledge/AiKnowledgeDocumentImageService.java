@@ -55,7 +55,7 @@ public interface AiKnowledgeDocumentImageService {
      *
      * @param chunkIds 分段编号
      */
-    void clearKnowledgeDocumentImageChunkIdByChunkIds(Collection<Long> chunkIds);
+    void updateKnowledgeDocumentImageChunkIdToNullByChunkIds(Collection<Long> chunkIds);
 
     /**
      * 删除文档下全部图片记录

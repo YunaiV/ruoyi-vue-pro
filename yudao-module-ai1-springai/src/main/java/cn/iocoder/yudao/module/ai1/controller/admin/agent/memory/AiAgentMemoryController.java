@@ -95,7 +95,7 @@ public class AiAgentMemoryController {
     @Parameter(name = "ids", description = "编号列表", required = true)
     @PreAuthorize("@ss.hasPermission('ai1:memory:delete')")
     public CommonResult<Boolean> deleteMemoryList(@RequestParam("ids") List<Long> ids) {
-        memoryService.deleteMemoryListByIds(ids);
+        memoryService.deleteMemoryList(ids);
         return success(true);
     }
 
@@ -111,7 +111,7 @@ public class AiAgentMemoryController {
     @GetMapping("/page")
     @Operation(summary = "获得长期记忆分页")
     @PreAuthorize("@ss.hasPermission('ai1:memory:query')")
-    public CommonResult<PageResult<AiAgentMemoryRespVO>> getMemoryPage(@Valid AiAgentMemoryPageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiAgentMemoryRespVO>> getMemoryPage(@Validated AiAgentMemoryPageReqVO pageReqVO) {
         PageResult<AiAgentMemoryDO> pageResult = memoryService.getMemoryPage(pageReqVO);
         return success(new PageResult<>(buildMemoryRespVOList(pageResult.getList()), pageResult.getTotal()));
     }

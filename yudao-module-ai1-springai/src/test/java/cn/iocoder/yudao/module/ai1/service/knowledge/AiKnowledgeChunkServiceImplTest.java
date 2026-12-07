@@ -234,7 +234,7 @@ public class AiKnowledgeChunkServiceImplTest extends BaseDbUnitTest {
         verify(indexService).deleteKnowledgeChunkIndexList(eq(1L), deleted.capture());
         assertEquals(List.of(a.getId()), convertList(deleted.getValue(), AiKnowledgeChunkDO::getId));
         assertEquals("va", deleted.getValue().get(0).getVectorId());
-        verify(documentImageService).clearKnowledgeDocumentImageChunkIdByChunkIds(List.of(a.getId()));
+        verify(documentImageService).updateKnowledgeDocumentImageChunkIdToNullByChunkIds(List.of(a.getId()));
         assertServiceException(() -> chunkService.deleteKnowledgeChunk(a.getId()), KNOWLEDGE_CHUNK_NOT_EXISTS);
     }
 
@@ -249,7 +249,7 @@ public class AiKnowledgeChunkServiceImplTest extends BaseDbUnitTest {
         ArgumentCaptor<List<AiKnowledgeChunkDO>> deleted = ArgumentCaptor.forClass(List.class);
         verify(indexService).deleteKnowledgeChunkIndexList(eq(1L), deleted.capture());
         assertEquals(List.of(a.getId(), b.getId()), convertList(deleted.getValue(), AiKnowledgeChunkDO::getId));
-        verify(documentImageService).clearKnowledgeDocumentImageChunkIdByChunkIds(List.of(a.getId(), b.getId()));
+        verify(documentImageService).updateKnowledgeDocumentImageChunkIdToNullByChunkIds(List.of(a.getId(), b.getId()));
         verify(knowledgeService, never()).getKnowledge(any()); // 知识库是否还在由索引 Service 判断，不影响删除
         chunkService.deleteKnowledgeChunkByDocumentId(document.getId()); // 没有分段：空操作
         verify(indexService, times(1)).deleteKnowledgeChunkIndexList(any(), anyList());

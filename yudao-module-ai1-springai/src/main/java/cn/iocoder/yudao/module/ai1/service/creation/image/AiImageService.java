@@ -25,7 +25,7 @@ public interface AiImageService {
      * @param pageReqVO 分页条件
      * @return 绘图分页
      */
-    PageResult<AiImageDO> getImagePageMy(Long userId, PageParam pageReqVO);
+    PageResult<AiImageDO> getImageMyPage(Long userId, PageParam pageReqVO);
 
     /**
      * 获取公开的绘图分页：只有公开且已完成的绘图
@@ -33,7 +33,7 @@ public interface AiImageService {
      * @param pageReqVO 分页条件
      * @return 绘图分页
      */
-    PageResult<AiImageDO> getImagePagePublic(AiImagePublicPageReqVO pageReqVO);
+    PageResult<AiImageDO> getImagePublicPage(AiImagePublicPageReqVO pageReqVO);
 
     /**
      * 获得绘图记录

@@ -74,7 +74,7 @@ public interface AiDramaVisualAssetMapper extends BaseMapperX<AiDramaVisualAsset
         return delete(AiDramaVisualAssetDO::getParentId, parentId);
     }
 
-    default int deleteByStoryboardIds(Collection<Long> storyboardIds) {
+    default int deleteListByStoryboardIds(Collection<Long> storyboardIds) {
         return delete(new LambdaQueryWrapperX<AiDramaVisualAssetDO>()
                 .in(AiDramaVisualAssetDO::getStoryboardId, storyboardIds));
     }

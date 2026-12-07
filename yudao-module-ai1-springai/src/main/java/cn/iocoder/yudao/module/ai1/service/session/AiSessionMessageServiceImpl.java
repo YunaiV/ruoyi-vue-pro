@@ -285,8 +285,8 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
     // ========== 内部：生成 worker 使用 ==========
 
     @Override
-    public List<AiSessionMessageDO> getSessionMessageListBySessionIdAndIdLessThan(Long sessionId, Long id, Integer limit) {
-        return sessionMessageMapper.selectListBySessionIdAndIdLessThan(sessionId, id, limit);
+    public List<AiSessionMessageDO> getSessionMessageListBySessionIdAndIdLt(Long sessionId, Long id, Integer limit) {
+        return sessionMessageMapper.selectListBySessionIdAndIdLt(sessionId, id, limit);
     }
 
     @Override
@@ -355,7 +355,7 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
         if (CollUtil.isEmpty(sessionIds)) {
             return;
         }
-        sessionMessageMapper.deleteBySessionIds(sessionIds);
+        sessionMessageMapper.deleteListBySessionIds(sessionIds);
     }
 
     /**

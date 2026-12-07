@@ -224,12 +224,12 @@ public class AiAgentMemoryServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testDeleteMemoryListByIds_success() {
+    public void testDeleteMemoryList_success() {
         AiAgentMemoryDO memory1 = insertMemory(1L, 100L);
         AiAgentMemoryDO memory2 = insertMemory(1L, 200L);
         AiAgentMemoryDO memory3 = insertMemory(2L, 100L);
 
-        memoryService.deleteMemoryListByIds(Arrays.asList(memory1.getId(), memory2.getId()));
+        memoryService.deleteMemoryList(Arrays.asList(memory1.getId(), memory2.getId()));
         // 断言：逻辑删除后不再可见，同一用户可以重新生成
         assertNull(memoryMapper.selectById(memory1.getId()));
         assertNull(memoryMapper.selectById(memory2.getId()));
@@ -238,10 +238,10 @@ public class AiAgentMemoryServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testDeleteMemoryListByIds_notExists() {
+    public void testDeleteMemoryList_notExists() {
         AiAgentMemoryDO memory = insertMemory(1L, 100L);
 
-        assertServiceException(() -> memoryService.deleteMemoryListByIds(Arrays.asList(memory.getId(), memory.getId() + 1000)),
+        assertServiceException(() -> memoryService.deleteMemoryList(Arrays.asList(memory.getId(), memory.getId() + 1000)),
                 MEMORY_NOT_EXISTS);
         assertNotNull(memoryMapper.selectById(memory.getId()));
     }

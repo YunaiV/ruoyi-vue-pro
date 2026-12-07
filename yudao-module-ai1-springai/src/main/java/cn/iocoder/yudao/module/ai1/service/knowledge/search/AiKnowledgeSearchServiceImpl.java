@@ -358,7 +358,7 @@ public class AiKnowledgeSearchServiceImpl implements AiKnowledgeSearchService {
         List<AiKnowledgeVectorHitBO> hits = new ArrayList<>();
         for (Document document : documents) {
             AiKnowledgeChunkDO chunk = chunkByVectorId.get(document.getId());
-            if (chunk != null && ObjUtil.equal(chunk.getKnowledgeId(), knowledge.getId())) {
+            if (chunk != null && ObjUtil.equals(chunk.getKnowledgeId(), knowledge.getId())) {
                 hits.add(AiKnowledgeVectorHitBO.of(chunk.getId(), chunk.getDocumentId(), document.getScore()));
             }
         }
@@ -388,8 +388,8 @@ public class AiKnowledgeSearchServiceImpl implements AiKnowledgeSearchService {
         for (AiKnowledgeChunkDO chunk : chunks) {
             AiKnowledgeDocumentDO document = documents.get(chunk.getDocumentId());
             if (document != null && CommonStatusEnum.isEnable(chunk.getStatus())
-                    && ObjUtil.equal(chunk.getKnowledgeId(), knowledgeId)
-                    && ObjUtil.equal(document.getProcessStatus(), AiKnowledgeProcessStatusEnum.COMPLETED.getValue())) {
+                    && ObjUtil.equals(chunk.getKnowledgeId(), knowledgeId)
+                    && ObjUtil.equals(document.getProcessStatus(), AiKnowledgeProcessStatusEnum.COMPLETED.getValue())) {
                 chunkMap.put(chunk.getId(), chunk);
                 documentMap.put(document.getId(), document);
             }
@@ -476,7 +476,7 @@ public class AiKnowledgeSearchServiceImpl implements AiKnowledgeSearchService {
             neighbors.sort(Comparator.comparingInt(chunk -> Math.abs(chunk.getSort() - item.getSort())));
             int chars = 0;
             for (AiKnowledgeChunkDO neighbor : neighbors) {
-                if (ObjUtil.equal(neighbor.getId(), item.getChunkId()) || hitIds.contains(neighbor.getId())) {
+                if (ObjUtil.equals(neighbor.getId(), item.getChunkId()) || hitIds.contains(neighbor.getId())) {
                     continue; // 命中本身，或已经作为独立命中返回
                 }
                 if (chars + neighbor.getContent().length() > NEIGHBOR_MAX_CHARS) {
@@ -500,7 +500,7 @@ public class AiKnowledgeSearchServiceImpl implements AiKnowledgeSearchService {
         // 1. 找出命中的图片分段
         Set<Long> imageChunkIds = new HashSet<>();
         for (AiKnowledgeChunkSearchRespVO.Item item : items) {
-            if (ObjUtil.equal(item.getSource(), AiKnowledgeChunkSourceEnum.IMAGE.getValue())) {
+            if (ObjUtil.equals(item.getSource(), AiKnowledgeChunkSourceEnum.IMAGE.getValue())) {
                 imageChunkIds.add(item.getChunkId());
             }
         }
@@ -559,7 +559,7 @@ public class AiKnowledgeSearchServiceImpl implements AiKnowledgeSearchService {
         } catch (Exception ex) { // 模型不存在、已禁用等
             log.warn("[rerank][modelId({}) 重排失败: {}]", rerankModelId, ex.getMessage());
             boolean notRerankModel = ex instanceof ServiceException
-                    && ObjUtil.equal(((ServiceException) ex).getCode(), MODEL_USE_TYPE_ERROR.getCode());
+                    && ObjUtil.equals(((ServiceException) ex).getCode(), MODEL_USE_TYPE_ERROR.getCode());
             return degradedRerank(ids, topN, notRerankModel ? "所选模型不是重排序模型" : "重排失败");
         }
     }
@@ -580,6 +580,9 @@ public class AiKnowledgeSearchServiceImpl implements AiKnowledgeSearchService {
         return buildRerankResult(hits, true, reason);
     }
 
+    /**
+     * 构建重排结果
+     */
     private static AiKnowledgeRerankRespBO buildRerankResult(List<AiKnowledgeRerankRespBO.Hit> hits,
                                                              boolean degraded, String reason) {
         return new AiKnowledgeRerankRespBO().setHits(hits).setDegraded(degraded).setDegradeReason(reason);

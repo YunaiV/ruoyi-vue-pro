@@ -366,7 +366,7 @@ public class KlingVideoApi {
         if (taskId == null) {
             throw new AiVideoException("可灵视频任务提交后未返回任务编号，任务是否已创建未知，请勿自动重新提交", true);
         }
-        log.info("[createTask][可灵视频任务已提交，model({}) route({}) taskId({})]", model, route, taskId);
+        log.info("[toTaskRef][可灵视频任务已提交，model({}) route({}) taskId({})]", model, route, taskId);
         return new AiVideoTaskRef(PLATFORM, model, taskId, route, AiVideoUtils.text(root, "request_id"));
     }
 

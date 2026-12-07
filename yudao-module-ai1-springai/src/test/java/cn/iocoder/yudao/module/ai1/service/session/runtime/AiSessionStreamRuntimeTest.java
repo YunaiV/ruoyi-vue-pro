@@ -391,7 +391,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         // 当前提问已落库，应被移除；生成中的占位应被忽略
         history.add(buildMessage(5L, AiSessionMessageRoleEnum.USER, "你好", AiSessionMessageStatusEnum.SUCCESS));
         history.add(buildMessage(6L, AiSessionMessageRoleEnum.ASSISTANT, "", AiSessionMessageStatusEnum.GENERATING));
-        when(sessionMessageService.getSessionMessageListBySessionIdAndIdLessThan(eq(SESSION_ID), eq(MESSAGE_ID), anyInt()))
+        when(sessionMessageService.getSessionMessageListBySessionIdAndIdLt(eq(SESSION_ID), eq(MESSAGE_ID), anyInt()))
                 .thenReturn(history);
 
         runtime.handleTask(RECORD_ID, buildTaskFields());
@@ -906,7 +906,7 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         when(agentService.validateAgentUsable(AGENT_ID, USER_ID)).thenReturn(agent);
         lenient().when(modelService.validateChatModel(1L, 2L)).thenReturn(buildModel(2L, "gpt-4o"));
         lenient().when(modelService.getChatModel(eq(2L), eq(SESSION_ID))).thenReturn(chatModel);
-        lenient().when(sessionMessageService.getSessionMessageListBySessionIdAndIdLessThan(eq(SESSION_ID), eq(MESSAGE_ID), anyInt()))
+        lenient().when(sessionMessageService.getSessionMessageListBySessionIdAndIdLt(eq(SESSION_ID), eq(MESSAGE_ID), anyInt()))
                 .thenReturn(new ArrayList<>());
         when(requestLogService.buildCreateReqDTO(anyString(), any(), any(), any(), any()))
                 .thenAnswer(invocation -> new AiRequestLogCreateReqDTO());

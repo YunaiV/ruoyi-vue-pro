@@ -13,6 +13,7 @@ import com.alibaba.dashscope.aigc.videosynthesis.VideoSynthesisParam;
 import com.alibaba.dashscope.aigc.videosynthesis.VideoSynthesisResult;
 import com.alibaba.dashscope.aigc.videosynthesis.VideoSynthesisUsage;
 import com.alibaba.dashscope.base.AsyncTaskParam;
+import com.alibaba.dashscope.common.DashScopeResult;
 import com.alibaba.dashscope.common.ErrorType;
 import com.alibaba.dashscope.common.Status;
 import com.alibaba.dashscope.exception.ApiException;
@@ -227,7 +228,7 @@ public class DashScopeVideoTaskClient {
     }
 
     private VideoSynthesisResult send(HalfDuplexRequest request, String action, boolean submit) {
-        com.alibaba.dashscope.common.DashScopeResult response;
+        DashScopeResult response;
         try {
             response = client.send(request);
         } catch (ApiException ex) {

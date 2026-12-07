@@ -6,6 +6,9 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
+/**
+ * 联网搜索 Request
+ */
 @Data
 public class AiWebSearchRequest {
 

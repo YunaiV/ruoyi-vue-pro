@@ -58,7 +58,7 @@ public class AiKnowledgeController {
 
     @GetMapping("/my-page")
     @Operation(summary = "获得【我的】知识库分页")
-    public CommonResult<PageResult<AiKnowledgeRespVO>> getKnowledgeMyPage(@Valid AiKnowledgePageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiKnowledgeRespVO>> getKnowledgeMyPage(@Validated AiKnowledgePageReqVO pageReqVO) {
         pageReqVO.setUserId(getLoginUserId());
         pageReqVO.setPublicStatus(null);
         return success(buildKnowledgePage(knowledgeService.getKnowledgePage(pageReqVO), false));
@@ -104,7 +104,7 @@ public class AiKnowledgeController {
 
     @GetMapping("/market-page")
     @Operation(summary = "获得知识库市场分页", description = "同租户、已公开且启用的知识库；只返回摘要，不含文档、分段")
-    public CommonResult<PageResult<AiKnowledgeRespVO>> getKnowledgeMarketPage(@Valid AiKnowledgePageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiKnowledgeRespVO>> getKnowledgeMarketPage(@Validated AiKnowledgePageReqVO pageReqVO) {
         PageResult<AiKnowledgeDO> pageResult = knowledgeService.getKnowledgePage(pageReqVO.setUserId(null)
                 .setPublicStatus(true).setStatus(CommonStatusEnum.ENABLE.getStatus()));
         if (CollUtil.isEmpty(pageResult.getList())) {
@@ -144,7 +144,7 @@ public class AiKnowledgeController {
     @GetMapping("/page")
     @Operation(summary = "获取知识库分页（控制台）", description = "管理员查看租户内全部知识库")
     @PreAuthorize("@ss.hasPermission('ai1:knowledge:query')")
-    public CommonResult<PageResult<AiKnowledgeRespVO>> getKnowledgePage(@Valid AiKnowledgePageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiKnowledgeRespVO>> getKnowledgePage(@Validated AiKnowledgePageReqVO pageReqVO) {
         return success(buildKnowledgePage(knowledgeService.getKnowledgePage(pageReqVO), true));
     }
 

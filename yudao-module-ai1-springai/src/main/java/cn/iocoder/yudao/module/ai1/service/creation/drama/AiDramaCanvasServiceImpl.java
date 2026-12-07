@@ -390,12 +390,18 @@ public class AiDramaCanvasServiceImpl implements AiDramaCanvasService {
         }
     }
 
+    /**
+     * 校验关键帧的插值方式在允许的取值内
+     */
     private static void validateEase(JsonNode key) {
         if (key.has("ease") && !DIRECTOR_EASES.contains(key.path("ease").asText())) {
             throw exception(DRAMA_DIRECTOR_INVALID, "插值方式无效");
         }
     }
 
+    /**
+     * 校验三维向量：必须是 3 个数值；缩放取 0.1 ~ 20，其余取 -100 ~ 100
+     */
     private static void validateVector(JsonNode vector, boolean scale) {
         if (!vector.isArray() || vector.size() != 3) {
             throw exception(DRAMA_DIRECTOR_INVALID, "坐标格式无效");
@@ -403,6 +409,9 @@ public class AiDramaCanvasServiceImpl implements AiDramaCanvasService {
         vector.forEach(value -> validateNumber(value, scale ? 0.1 : -100, scale ? 20 : 100));
     }
 
+    /**
+     * 校验数值为有限数，且在 [min, max] 范围内
+     */
     private static void validateNumber(JsonNode value, double min, double max) {
         if (!isFiniteNumber(value) || value.asDouble() < min || value.asDouble() > max) {
             throw exception(DRAMA_DIRECTOR_INVALID, "数值超出范围");
@@ -426,6 +435,9 @@ public class AiDramaCanvasServiceImpl implements AiDramaCanvasService {
         }
     }
 
+    /**
+     * 是否为有限的数值：排除非数字、NaN 与无穷大
+     */
     private static boolean isFiniteNumber(JsonNode value) {
         return value.isNumber() && Double.isFinite(value.asDouble());
     }

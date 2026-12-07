@@ -212,6 +212,9 @@ public class AiModelServiceImpl implements AiModelService {
         return model;
     }
 
+    /**
+     * 校验模型存在
+     */
     private AiModelDO validateModelExists(Long id) {
         AiModelDO model = modelMapper.selectById(id);
         if (model == null) {
@@ -519,7 +522,7 @@ public class AiModelServiceImpl implements AiModelService {
         return filterList(models, model -> {
             AiModelProviderDO provider = apiKeys.get(model.getProviderId());
             return provider != null && CommonStatusEnum.isEnable(provider.getStatus())
-                    && ObjUtil.equal(model.getPlatform(), provider.getPlatform());
+                    && ObjUtil.equals(model.getPlatform(), provider.getPlatform());
         });
     }
 

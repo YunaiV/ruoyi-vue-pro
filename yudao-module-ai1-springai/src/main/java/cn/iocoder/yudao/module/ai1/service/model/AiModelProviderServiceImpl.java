@@ -138,6 +138,9 @@ public class AiModelProviderServiceImpl implements AiModelProviderService {
         modelProviderMapper.deleteById(id);
     }
 
+    /**
+     * 校验模型供应商存在
+     */
     private AiModelProviderDO validateModelProviderExists(Long id) {
         AiModelProviderDO provider = modelProviderMapper.selectById(id);
         if (provider == null) {
@@ -258,6 +261,9 @@ public class AiModelProviderServiceImpl implements AiModelProviderService {
         return url;
     }
 
+    /**
+     * 校验模型供应商存在，且配置了 API 地址
+     */
     private AiModelProviderDO validateModelProviderWithUrl(Long id) {
         AiModelProviderDO provider = validateModelProviderExists(id);
         if (StrUtil.isBlank(provider.getUrl())) {
@@ -409,6 +415,9 @@ public class AiModelProviderServiceImpl implements AiModelProviderService {
         return request;
     }
 
+    /**
+     * 构建连通测试结果，并计算耗时
+     */
     private static AiModelProviderConnectRespVO buildConnectResult(boolean connectable, Integer httpCode, String message, long startTime) {
         return new AiModelProviderConnectRespVO().setConnectable(connectable).setHttpCode(httpCode).setMessage(message)
                 .setElapsedMs(System.currentTimeMillis() - startTime);

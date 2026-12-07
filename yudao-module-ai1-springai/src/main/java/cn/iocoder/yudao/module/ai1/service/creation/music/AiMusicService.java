@@ -89,7 +89,7 @@ public interface AiMusicService {
      * @param updateReqVO 更新信息
      * @param userId 用户编号
      */
-    void updateMyMusic(AiMusicUpdateMyReqVO updateReqVO, Long userId);
+    void updateMusicMy(AiMusicUpdateMyReqVO updateReqVO, Long userId);
 
     /**
      * 删除【我的】音乐

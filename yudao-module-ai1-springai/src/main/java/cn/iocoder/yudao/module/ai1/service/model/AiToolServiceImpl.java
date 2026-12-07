@@ -72,6 +72,9 @@ public class AiToolServiceImpl implements AiToolService {
         }
     }
 
+    /**
+     * 校验工具名能解析到已注册的 ToolCallback
+     */
     private void validateToolNameExists(String name) {
         ToolCallback toolCallback = toolCallbackResolver.resolve(name);
         if (toolCallback == null) {

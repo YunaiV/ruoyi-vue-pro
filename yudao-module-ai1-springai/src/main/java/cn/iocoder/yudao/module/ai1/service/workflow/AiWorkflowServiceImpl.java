@@ -66,6 +66,9 @@ public class AiWorkflowServiceImpl implements AiWorkflowService {
         workflowMapper.deleteById(id);
     }
 
+    /**
+     * 校验工作流存在
+     */
     private AiWorkflowDO validateWorkflowExists(Long id) {
         if (ObjUtil.isNull(id)) {
             throw exception(WORKFLOW_NOT_EXISTS);
@@ -77,6 +80,9 @@ public class AiWorkflowServiceImpl implements AiWorkflowService {
         return workflow;
     }
 
+    /**
+     * 校验工作流标识唯一；标识为空时不校验
+     */
     private void validateCodeUnique(Long id, String code) {
         if (StrUtil.isBlank(code)) {
             return;
@@ -117,6 +123,9 @@ public class AiWorkflowServiceImpl implements AiWorkflowService {
         return tinyflow.toChain().executeForResult(variables);
     }
 
+    /**
+     * 解析工作流模型并构建 Tinyflow：包含已不支持的 LLM 节点时抛出
+     */
     private Tinyflow parseFlowParam(String graph) {
         // TODO @lesan：可以使用 jackson 哇？
         JSONObject json = JSONObject.parseObject(graph);

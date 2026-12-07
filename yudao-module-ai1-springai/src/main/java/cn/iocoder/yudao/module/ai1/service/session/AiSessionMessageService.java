@@ -103,7 +103,7 @@ public interface AiSessionMessageService {
      * @param limit          数量上限
      * @return 消息列表
      */
-    List<AiSessionMessageDO> getSessionMessageListBySessionIdAndIdLessThan(Long sessionId, Long id, Integer limit);
+    List<AiSessionMessageDO> getSessionMessageListBySessionIdAndIdLt(Long sessionId, Long id, Integer limit);
 
     /**
      * 获得会话中生成中的助手消息编号列表

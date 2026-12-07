@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.ai1.controller.admin.creation.music.vo;
 
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
 import cn.iocoder.yudao.module.ai1.enums.creation.music.AiMusicGenerateModeEnum;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -8,8 +10,6 @@ import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
-
-import java.util.Objects;
 
 /**
  * AI 音乐创作（灵感 / 自定义） Request VO
@@ -50,28 +50,28 @@ public class AiMusicGenerateReqVO {
     @AssertTrue(message = "生成模式只能是灵感模式或自定义模式")
     @JsonIgnore
     public boolean isGenerateModeValid() {
-        return Objects.equals(generateMode, AiMusicGenerateModeEnum.INSPIRATION.getMode())
-                || Objects.equals(generateMode, AiMusicGenerateModeEnum.CUSTOM.getMode());
+        return ObjectUtils.equalsAny(generateMode, AiMusicGenerateModeEnum.INSPIRATION.getMode(),
+                AiMusicGenerateModeEnum.CUSTOM.getMode());
     }
 
     @AssertTrue(message = "请输入歌曲描述")
     @JsonIgnore
     public boolean isPromptValid() {
-        return !Objects.equals(generateMode, AiMusicGenerateModeEnum.INSPIRATION.getMode())
+        return ObjUtil.notEqual(generateMode, AiMusicGenerateModeEnum.INSPIRATION.getMode())
                 || StrUtil.isNotBlank(prompt);
     }
 
     @AssertTrue(message = "请输入歌词")
     @JsonIgnore
     public boolean isLyricValid() {
-        return !Objects.equals(generateMode, AiMusicGenerateModeEnum.CUSTOM.getMode())
+        return ObjUtil.notEqual(generateMode, AiMusicGenerateModeEnum.CUSTOM.getMode())
                 || Boolean.TRUE.equals(makeInstrumental) || StrUtil.isNotBlank(lyric);
     }
 
     @AssertTrue(message = "请输入歌曲名称")
     @JsonIgnore
     public boolean isTitleValid() {
-        return !Objects.equals(generateMode, AiMusicGenerateModeEnum.CUSTOM.getMode())
+        return ObjUtil.notEqual(generateMode, AiMusicGenerateModeEnum.CUSTOM.getMode())
                 || StrUtil.isNotBlank(title);
     }
 
