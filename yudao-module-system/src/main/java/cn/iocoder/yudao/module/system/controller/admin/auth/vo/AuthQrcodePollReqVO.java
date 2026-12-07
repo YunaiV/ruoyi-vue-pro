@@ -4,7 +4,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Pattern;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 import lombok.ToString;
 
 /**
@@ -14,7 +13,6 @@ import lombok.ToString;
  */
 @Schema(description = "管理后台 - 电脑轮询扫码登录 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
 public class AuthQrcodePollReqVO extends AuthQrcodeConfirmReqVO {
 
     @Schema(description = "生成二维码时获得的领取凭证", requiredMode = Schema.RequiredMode.REQUIRED)

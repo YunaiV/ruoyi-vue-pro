@@ -5,11 +5,9 @@ import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 
 @Schema(description = "管理后台 - 岗位分页 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
 public class PostPageReqVO extends PageParam {
 
     @Schema(description = "岗位编码，模糊匹配", example = "yudao")

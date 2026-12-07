@@ -5,11 +5,9 @@ import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 
 @Schema(description = "管理后台 - 通知公告分页 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
 public class NoticePageReqVO extends PageParam {
 
     @Schema(description = "通知公告名称，模糊匹配", example = "芋道")
