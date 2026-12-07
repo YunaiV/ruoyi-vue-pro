@@ -226,7 +226,7 @@ public class FmsClosingPeriodServiceImpl implements FmsClosingPeriodService {
      * @param userId 用户编号
      */
     private void closeSinglePeriod(Long accountSetId, YearMonth month, Long userId) {
-        // 1. 查询结账前概况
+        // 1.1 查询结账前概况
         FmsClosingQueryReqVO queryReqVO = new FmsClosingQueryReqVO()
                 .setAccountSetId(accountSetId).setMonth(month.toString());
         // 1.2 校验结账概况
@@ -279,7 +279,7 @@ public class FmsClosingPeriodServiceImpl implements FmsClosingPeriodService {
                 .setAccountSetId(accountSetId));
 
         // 5. 更新当期结转凭证为已结账
-        closingVoucherService.updateClosingVoucherClosedByPeriod(
+        closingVoucherService.updateClosingVoucherListClosedByPeriod(
                 accountSetId, beginTime, endTime, true);
     }
 
@@ -322,7 +322,7 @@ public class FmsClosingPeriodServiceImpl implements FmsClosingPeriodService {
             throw exception(CLOSING_PERIOD_NOT_CLOSED);
         }
         closingPeriodMapper.deleteById(period.getId());
-        closingVoucherService.updateClosingVoucherClosedByPeriod(accountSetId, beginTime, endTime, false);
+        closingVoucherService.updateClosingVoucherListClosedByPeriod(accountSetId, beginTime, endTime, false);
     }
 
     @Override
@@ -432,6 +432,9 @@ public class FmsClosingPeriodServiceImpl implements FmsClosingPeriodService {
         return true;
     }
 
+    /**
+     * 计算资产负债表期末的资产总计与负债和所有者权益总计的差额绝对值
+     */
     private BigDecimal calculateBalanceSheetDifference(Long accountSetId, YearMonth month, Long userId) {
         FmsReportListReqVO listReqVO = new FmsReportListReqVO().setAccountSetId(accountSetId)
                 .setStartMonth(month.toString()).setEndMonth(month.toString());

@@ -38,7 +38,13 @@ public interface FmsCashFlowStatementReportMapper extends BaseMapperX<FmsCashFlo
                 .eq(FmsCashFlowStatementReportDO::getType, type));
     }
 
-    default void clearAdjustedAmounts(Long accountSetId, Integer fromPeriod, Integer toPeriod, Integer type) {
+    /**
+     * 把指定账套、开始期间、结束期间、期间类型的现金流量表各项目的本期金额、本年累计金额置为 0
+     *
+     * 金额为 0 表示没有人工调整，下次查询重新按公式计算
+     */
+    default void updateListCurrentAmountAndYearAmountToZeroByAccountSetIdAndFromPeriodAndToPeriodAndType(
+            Long accountSetId, Integer fromPeriod, Integer toPeriod, Integer type) {
         update(new FmsCashFlowStatementReportDO(),
                 new LambdaUpdateWrapper<FmsCashFlowStatementReportDO>()
                         .eq(FmsCashFlowStatementReportDO::getAccountSetId, accountSetId)

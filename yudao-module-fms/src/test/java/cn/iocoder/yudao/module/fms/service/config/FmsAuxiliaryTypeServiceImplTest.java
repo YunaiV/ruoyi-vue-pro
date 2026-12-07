@@ -25,6 +25,11 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/**
+ * {@link FmsAuxiliaryTypeServiceImpl} 的单元测试类
+ *
+ * @author 芋道源码
+ */
 @Import(FmsAuxiliaryTypeServiceImpl.class)
 public class FmsAuxiliaryTypeServiceImplTest extends BaseDbUnitTest {
 
@@ -52,7 +57,6 @@ public class FmsAuxiliaryTypeServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         auxiliaryTypeService.initializeDefaultTypes(accountSetId);
-
         // 断言
         List<FmsAuxiliaryTypeDO> types = auxiliaryTypeMapper.selectListByAccountSetId(accountSetId);
         assertEquals(6, types.size());
@@ -75,7 +79,6 @@ public class FmsAuxiliaryTypeServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Map<String, Long> auxiliaryTypeIdMap = auxiliaryTypeService.getAuxiliaryTypeIdMap(accountSetId);
-
         // 断言
         assertEquals(2, auxiliaryTypeIdMap.size());
         assertEquals(customer.getId(), auxiliaryTypeIdMap.get("客户"));
@@ -91,7 +94,6 @@ public class FmsAuxiliaryTypeServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long auxiliaryTypeId = auxiliaryTypeService.createAuxiliaryType(reqVO, 10L);
-
         // 断言
         FmsAuxiliaryTypeDO auxiliaryType = auxiliaryTypeMapper.selectById(auxiliaryTypeId);
         assertEquals("门店", auxiliaryType.getName());
@@ -110,7 +112,7 @@ public class FmsAuxiliaryTypeServiceImplTest extends BaseDbUnitTest {
         reqVO.setAccountSetId(1L);
         reqVO.setName("门店");
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> auxiliaryTypeService.createAuxiliaryType(reqVO, 10L),
                 AUXILIARY_TYPE_NAME_DUPLICATE);
     }
@@ -126,7 +128,7 @@ public class FmsAuxiliaryTypeServiceImplTest extends BaseDbUnitTest {
         reqVO.setAccountSetId(1L);
         reqVO.setName("客户资料");
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> auxiliaryTypeService.updateAuxiliaryType(reqVO, 10L),
                 AUXILIARY_TYPE_SYSTEM_NOT_EDITABLE);
     }
@@ -140,7 +142,7 @@ public class FmsAuxiliaryTypeServiceImplTest extends BaseDbUnitTest {
         when(auxiliaryItemService.getAuxiliaryItemCountByAuxiliaryTypeId(
                 1L, auxiliaryType.getId())).thenReturn(1L);
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> auxiliaryTypeService.deleteAuxiliaryType(
                 1L, auxiliaryType.getId(), 10L), AUXILIARY_TYPE_HAS_ITEM, 1L);
     }
@@ -153,7 +155,7 @@ public class FmsAuxiliaryTypeServiceImplTest extends BaseDbUnitTest {
         when(subjectService.getSubjectCountByAuxiliaryTypeId(1L, auxiliaryType.getId()))
                 .thenReturn(1L);
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> auxiliaryTypeService.deleteAuxiliaryType(
                 1L, auxiliaryType.getId(), 10L), AUXILIARY_TYPE_SUBJECT_IN_USE, 1L);
     }

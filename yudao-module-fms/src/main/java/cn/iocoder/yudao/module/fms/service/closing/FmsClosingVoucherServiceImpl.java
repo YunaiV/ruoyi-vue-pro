@@ -112,7 +112,7 @@ public class FmsClosingVoucherServiceImpl implements FmsClosingVoucherService {
     }
 
     @Override
-    public void updateClosingVoucherClosedByPeriod(Long accountSetId, LocalDateTime beginTime,
+    public void updateClosingVoucherListClosedByPeriod(Long accountSetId, LocalDateTime beginTime,
             LocalDateTime endTime, Boolean closed) {
         List<FmsClosingVoucherDO> closingVouchers = getClosingVoucherListByPeriod(
                 accountSetId, beginTime, endTime);
@@ -157,7 +157,7 @@ public class FmsClosingVoucherServiceImpl implements FmsClosingVoucherService {
         List<FmsClosingVoucherDO> existingVouchers = closingVoucherMapper.selectListByClosingIdAndPeriod(
                 closing.getId(), LocalDateTimeUtils.getMonthBeginTime(month),
                 LocalDateTimeUtils.endOfMonth(LocalDateTimeUtils.getMonthBeginTime(month)));
-        deleteExistingClosingVouchers(
+        deleteExistingClosingVoucherList(
                 generateReqVO.getAccountSetId(), existingVouchers, userId);
         List<FmsSubjectDO> subjects = subjectService.getSubjectList(
                 generateReqVO.getAccountSetId(), null, userId);
@@ -200,13 +200,13 @@ public class FmsClosingVoucherServiceImpl implements FmsClosingVoucherService {
                 .atStartOfDay();
         Long firstVoucherId = null;
         for (List<FmsVoucherEntrySaveReqVO> entries : voucherEntriesList) {
-            FmsVoucherSaveReqVO voucherReqVO = new FmsVoucherSaveReqVO();
-            voucherReqVO.setAccountSetId(generateReqVO.getAccountSetId());
-            voucherReqVO.setVoucherWordId(closing.getVoucherWordId());
-            voucherReqVO.setVoucherTime(voucherTime);
-            voucherReqVO.setVoucherNumber(voucherService.getNextVoucherNumber(
-                    generateReqVO.getAccountSetId(), closing.getVoucherWordId(), voucherTime, userId));
-            voucherReqVO.setEntries(entries);
+            FmsVoucherSaveReqVO voucherReqVO = new FmsVoucherSaveReqVO()
+                    .setAccountSetId(generateReqVO.getAccountSetId())
+                    .setVoucherWordId(closing.getVoucherWordId())
+                    .setVoucherTime(voucherTime)
+                    .setVoucherNumber(voucherService.getNextVoucherNumber(
+                            generateReqVO.getAccountSetId(), closing.getVoucherWordId(), voucherTime, userId))
+                    .setEntries(entries);
             Long voucherId = voucherService.createVoucher(voucherReqVO, userId);
             if (firstVoucherId == null) {
                 firstVoucherId = voucherId;
@@ -237,7 +237,7 @@ public class FmsClosingVoucherServiceImpl implements FmsClosingVoucherService {
         // 1.3 校验结账方案
         FmsClosingSchemeDO closing = closingSchemeService.validateClosingSchemeExists(
                 generateReqVO.getAccountSetId(), generateReqVO.getId());
-        if (!ObjUtil.equal(closing.getType(), FmsClosingTypeEnum.REGULAR.getType())
+        if (ObjUtil.notEqual(closing.getType(), FmsClosingTypeEnum.REGULAR.getType())
                 && !isSpecialClosing(closing)) {
             throw exception(CLOSING_SCHEME_NOT_EXISTS);
         }
@@ -250,7 +250,7 @@ public class FmsClosingVoucherServiceImpl implements FmsClosingVoucherService {
         LocalDateTime monthBeginTime = LocalDateTimeUtils.getMonthBeginTime(month);
         List<FmsClosingVoucherDO> existingVouchers = closingVoucherMapper.selectListByClosingIdAndPeriod(
                 closing.getId(), monthBeginTime, LocalDateTimeUtils.endOfMonth(monthBeginTime));
-        deleteExistingClosingVouchers(generateReqVO.getAccountSetId(), existingVouchers, userId);
+        deleteExistingClosingVoucherList(generateReqVO.getAccountSetId(), existingVouchers, userId);
 
         // 3. 计算结转金额并校验非零
         Map<Long, FmsLedgerSubjectBalanceRespVO> balanceMap = ObjUtil.equal(closing.getTimeType(), FmsClosingTimeTypeEnum.YEAR_BEGIN.getType())
@@ -319,7 +319,7 @@ public class FmsClosingVoucherServiceImpl implements FmsClosingVoucherService {
             existingVouchers.addAll(closingVoucherMapper.selectListByClosingIdAndPeriod(
                     closing.getId(), monthBeginTime, LocalDateTimeUtils.endOfMonth(monthBeginTime)));
         }
-        deleteExistingClosingVouchers(generateReqVO.getAccountSetId(), existingVouchers, userId);
+        deleteExistingClosingVoucherList(generateReqVO.getAccountSetId(), existingVouchers, userId);
 
         // 3. 在同一事务中生成全部结转凭证
         List<Long> voucherIds = new ArrayList<>();
@@ -352,7 +352,7 @@ public class FmsClosingVoucherServiceImpl implements FmsClosingVoucherService {
      * @param closingVouchers 结账凭证关联列表
      * @param userId 用户编号
      */
-    private void deleteExistingClosingVouchers(Long accountSetId, List<FmsClosingVoucherDO> closingVouchers, Long userId) {
+    private void deleteExistingClosingVoucherList(Long accountSetId, List<FmsClosingVoucherDO> closingVouchers, Long userId) {
         if (CollUtil.isEmpty(closingVouchers)) {
             return;
         }
@@ -393,10 +393,8 @@ public class FmsClosingVoucherServiceImpl implements FmsClosingVoucherService {
             return taxBase.multiply(rate).divide(NumberUtils.ONE_HUNDRED, 2, RoundingMode.HALF_UP);
         }
         if (ObjUtil.equal(closing.getType(), FmsClosingTypeEnum.INCOME_TAX.getType())) {
-            FmsReportListReqVO listReqVO = new FmsReportListReqVO();
-            listReqVO.setAccountSetId(accountSetId);
-            listReqVO.setStartMonth(month.toString());
-            listReqVO.setEndMonth(month.toString());
+            FmsReportListReqVO listReqVO = new FmsReportListReqVO().setAccountSetId(accountSetId)
+                    .setStartMonth(month.toString()).setEndMonth(month.toString());
             List<FmsReportItemRespVO> reportItems = incomeStatementService.getIncomeStatement(listReqVO, userId);
             Map<Integer, FmsReportItemRespVO> reportItemMap = convertMap(
                     filterList(reportItems, item -> item.getRowNo() != null),
@@ -444,7 +442,7 @@ public class FmsClosingVoucherServiceImpl implements FmsClosingVoucherService {
         FmsSubjectDO adjustmentClosingSubject = subjectMap.get(closing.getAdjustmentClosingSubjectId());
         FmsSubjectDO otherClosingSubject = subjectMap.get(closing.getOtherClosingSubjectId());
         if (adjustmentSubject == null
-                || !ObjUtil.equal(adjustmentSubject.getType(), FmsSubjectTypeEnum.PROFIT_LOSS.getType())
+                || ObjUtil.notEqual(adjustmentSubject.getType(), FmsSubjectTypeEnum.PROFIT_LOSS.getType())
                 || parentIds.contains(adjustmentSubject.getId())
                 || adjustmentClosingSubject == null
                 || parentIds.contains(adjustmentClosingSubject.getId())
@@ -795,7 +793,7 @@ public class FmsClosingVoucherServiceImpl implements FmsClosingVoucherService {
 
         // 3. 校验指定期间为账套当前会计期间
         String currentMonth = closingPeriodService.getCurrentMonth(accountSetId, accountSet.getStartTime()).toString();
-        if (!ObjUtil.equal(currentMonth, month)) {
+        if (ObjUtil.notEqual(currentMonth, month)) {
             throw exception(CLOSING_NOT_CURRENT_PERIOD);
         }
         return accountSet;

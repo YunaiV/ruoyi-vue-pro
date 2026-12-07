@@ -18,6 +18,7 @@ import cn.iocoder.yudao.module.fms.dal.dataobject.report.cashflow.FmsCashFlowSta
 import cn.iocoder.yudao.module.fms.dal.mysql.report.FmsReportTemplateMapper;
 import cn.iocoder.yudao.module.fms.dal.mysql.report.cashflow.FmsCashFlowExtendDataMapper;
 import cn.iocoder.yudao.module.fms.dal.mysql.report.cashflow.FmsCashFlowStatementReportMapper;
+import cn.iocoder.yudao.module.fms.enums.report.FmsReportPeriodTypeEnum;
 import cn.iocoder.yudao.module.fms.enums.report.FmsReportTypeEnum;
 import cn.iocoder.yudao.module.fms.service.closing.FmsClosingSchemeService;
 import cn.iocoder.yudao.module.fms.service.config.FmsAccountSetService;
@@ -31,6 +32,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -42,6 +44,11 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
+/**
+ * {@link FmsCashFlowStatementServiceImpl} 的单元测试类
+ *
+ * @author 芋道源码
+ */
 @Import({FmsCashFlowStatementServiceImpl.class, FmsReportCommonServiceImpl.class})
 public class FmsCashFlowStatementServiceImplTest extends BaseDbUnitTest {
 
@@ -120,7 +127,6 @@ public class FmsCashFlowStatementServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<FmsReportItemRespVO> result = cashFlowStatementService.getCashFlowStatement(reqVO, 10L);
-
         // 断言
         assertEquals(6, result.size());
         assertEquals(new BigDecimal("1000.00"), result.get(0).getCurrentAmount());
@@ -161,8 +167,7 @@ public class FmsCashFlowStatementServiceImplTest extends BaseDbUnitTest {
         // 调用
         cashFlowStatementService.updateCashFlowStatement(updateReqVO, 10L);
         reports = cashFlowStatementService.getCashFlowStatement(listReqVO, 10L);
-
-        // 断言保存金额和后续行次联动
+        // 断言：保存金额和后续行次联动
         assertEquals(new BigDecimal("80.00"), reports.get(0).getCurrentAmount());
         assertEquals(new BigDecimal("200.00"), reports.get(0).getYearAmount());
         assertEquals(new BigDecimal("80.00"), reports.get(1).getCurrentAmount());
@@ -172,7 +177,6 @@ public class FmsCashFlowStatementServiceImplTest extends BaseDbUnitTest {
         updateReqVO.getItems().get(0).setCurrentAmount(BigDecimal.ZERO).setYearAmount(BigDecimal.ZERO);
         cashFlowStatementService.updateCashFlowStatement(updateReqVO, 10L);
         reports = cashFlowStatementService.getCashFlowStatement(listReqVO, 10L);
-
         // 断言
         assertEquals(new BigDecimal("100.00"), reports.get(0).getCurrentAmount());
         assertEquals(new BigDecimal("150.00"), reports.get(0).getYearAmount());
@@ -208,7 +212,6 @@ public class FmsCashFlowStatementServiceImplTest extends BaseDbUnitTest {
         // 调用
         List<FmsCashFlowAdjustmentRespVO> adjustments = cashFlowStatementService.getCashFlowAdjustmentList(
                 buildQueryReqVO(), 10L);
-
         // 断言
         assertEquals(3, adjustments.size());
         assertEquals(new BigDecimal("200.00"), adjustments.get(0).getCurrentAmount());
@@ -239,7 +242,6 @@ public class FmsCashFlowStatementServiceImplTest extends BaseDbUnitTest {
         adjustments = cashFlowStatementService.getCashFlowAdjustmentList(buildQueryReqVO(), 10L);
         List<FmsReportItemRespVO> statement = cashFlowStatementService.getCashFlowStatement(
                 buildQueryReqVO(), 10L);
-
         // 断言
         assertEquals(new BigDecimal("230.00"), adjustments.get(2).getCurrentAmount());
         assertEquals(new BigDecimal("560.00"), adjustments.get(2).getYearAmount());
@@ -259,7 +261,6 @@ public class FmsCashFlowStatementServiceImplTest extends BaseDbUnitTest {
         // 调用
         FmsCashFlowCheckRespVO result = cashFlowStatementService.checkCashFlowStatement(
                 buildQueryReqVO(), 10L);
-
         // 断言
         assertTrue(result.getBalanced());
         assertTrue(result.getInitialBalanceBalanced());
@@ -267,7 +268,62 @@ public class FmsCashFlowStatementServiceImplTest extends BaseDbUnitTest {
         assertTrue(result.getBalanceSheetReady());
     }
 
+    @Test
+    public void testUpdateCashFlowAdjustment_resetSamePeriodOnly() {
+        // mock 数据：2026-08 可编辑的辅助数据
+        FmsCashFlowExtendDataDO data = new FmsCashFlowExtendDataDO().setAccountSetId(1L).setName("其他")
+                .setRowNo(1).setFormula("[]").setCategory(1).setEditable(true).setSort(0).setLevel(1)
+                .setFromPeriod(202608).setToPeriod(202608).setType(FmsReportPeriodTypeEnum.MONTH.getType())
+                .setCurrentAmount(BigDecimal.ZERO).setYearAmount(BigDecimal.ZERO);
+        cashFlowExtendDataMapper.insert(data);
+        // mock 数据：同账套、同期间、同类型已人工调整的主表项目
+        Integer monthType = FmsReportPeriodTypeEnum.MONTH.getType();
+        FmsCashFlowStatementReportDO report = buildAdjustedReport(1L, 202608, 202608, monthType);
+        cashFlowStatementReportMapper.insert(report);
+        // mock 数据：只有一个条件不同的主表项目（账套、开始期间、结束期间、期间类型），以及两个期间都不同的，不应被波及
+        List<FmsCashFlowStatementReportDO> otherReports = Arrays.asList(
+                buildAdjustedReport(2L, 202608, 202608, monthType),
+                buildAdjustedReport(1L, 202607, 202608, monthType),
+                buildAdjustedReport(1L, 202608, 202609, monthType),
+                buildAdjustedReport(1L, 202608, 202608, FmsReportPeriodTypeEnum.QUARTER.getType()),
+                buildAdjustedReport(1L, 202607, 202607, monthType));
+        otherReports.forEach(cashFlowStatementReportMapper::insert);
+        // 准备参数
+        FmsCashFlowAdjustmentUpdateReqVO.Item itemReqVO = new FmsCashFlowAdjustmentUpdateReqVO.Item();
+        itemReqVO.setId(data.getId());
+        itemReqVO.setCurrentAmount(new BigDecimal("30.00"));
+        itemReqVO.setYearAmount(new BigDecimal("60.00"));
+        FmsCashFlowAdjustmentUpdateReqVO updateReqVO = new FmsCashFlowAdjustmentUpdateReqVO();
+        updateReqVO.setAccountSetId(1L);
+        updateReqVO.setItems(Collections.singletonList(itemReqVO));
+
+        // 调用
+        cashFlowStatementService.updateCashFlowAdjustment(updateReqVO, 10L);
+        // 断言：辅助数据保存了人工金额
+        FmsCashFlowExtendDataDO dataResult = cashFlowExtendDataMapper.selectById(data.getId());
+        assertEquals(0, new BigDecimal("30.00").compareTo(dataResult.getCurrentAmount()));
+        assertEquals(0, new BigDecimal("60.00").compareTo(dataResult.getYearAmount()));
+        // 断言：同期间主表的人工调整金额被清零
+        FmsCashFlowStatementReportDO reportResult = cashFlowStatementReportMapper.selectById(report.getId());
+        assertEquals(0, BigDecimal.ZERO.compareTo(reportResult.getCurrentAmount()));
+        assertEquals(0, BigDecimal.ZERO.compareTo(reportResult.getYearAmount()));
+        // 断言：账套、开始期间、结束期间、期间类型任一不同的主表项目，人工调整金额不变
+        for (FmsCashFlowStatementReportDO other : otherReports) {
+            FmsCashFlowStatementReportDO otherResult = cashFlowStatementReportMapper.selectById(other.getId());
+            assertEquals(0, new BigDecimal("999.00").compareTo(otherResult.getCurrentAmount()));
+            assertEquals(0, new BigDecimal("888.00").compareTo(otherResult.getYearAmount()));
+        }
+    }
+
     // ========== 随机对象 ==========
+
+    private FmsCashFlowStatementReportDO buildAdjustedReport(Long accountSetId, Integer fromPeriod,
+                                                             Integer toPeriod, Integer type) {
+        return new FmsCashFlowStatementReportDO().setAccountSetId(accountSetId).setName("销售商品收到的现金")
+                .setRowNo(1).setFormula("[\"IN1\"]").setEditable(false).setSort(0).setCategory(1).setLevel(2)
+                .setFromPeriod(fromPeriod).setToPeriod(toPeriod).setType(type)
+                .setCurrentAmount(new BigDecimal("999.00")).setYearAmount(new BigDecimal("888.00"));
+    }
 
     private FmsReportListReqVO buildQueryReqVO() {
         FmsReportListReqVO reqVO = new FmsReportListReqVO();

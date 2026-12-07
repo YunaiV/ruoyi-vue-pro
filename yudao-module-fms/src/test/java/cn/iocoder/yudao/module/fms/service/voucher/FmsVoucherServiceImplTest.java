@@ -58,6 +58,11 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.doThrow;
 
+/**
+ * {@link FmsVoucherServiceImpl} 的单元测试类
+ *
+ * @author 芋道源码
+ */
 @Import(FmsVoucherServiceImpl.class)
 public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
 
@@ -120,9 +125,12 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
         voucherMapper.insert(buildVoucher(1L, FmsVoucherStatusEnum.PENDING_REVIEW.getStatus()));
         voucherMapper.insert(buildVoucher(2L, FmsVoucherStatusEnum.PENDING_REVIEW.getStatus()));
 
-        // 调用，并断言
-        assertEquals(1L, voucherService.getVoucherCountByVoucherWordId(1L, 11L));
-        assertEquals(0L, voucherService.getVoucherCountByVoucherWordId(1L, 12L));
+        // 调用
+        Long usedCount = voucherService.getVoucherCountByVoucherWordId(1L, 11L);
+        Long unusedCount = voucherService.getVoucherCountByVoucherWordId(1L, 12L);
+        // 断言
+        assertEquals(1L, usedCount);
+        assertEquals(0L, unusedCount);
     }
 
     @Test
@@ -141,7 +149,6 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
         // 调用
         List<FmsVoucherSubjectAmountVO> result = voucherService.getVoucherSubjectAmountList(
                 Arrays.asList(11L, 12L));
-
         // 断言
         assertEquals(2, result.size());
         assertEquals(0, new BigDecimal("30.00").compareTo(result.get(0).getDebitAmount()));
@@ -158,35 +165,87 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
                 .setAuxiliaries(Collections.singletonList(FmsVoucherEntryDO.AuxiliaryItem.builder()
                         .typeId(31L).itemId(41L).build())));
 
-        // 调用，并断言
-        assertEquals(1L, voucherService.getVoucherEntryCountByAuxiliaryItemIds(
-                1L, Collections.singletonList(41L)));
-        assertEquals(1L, voucherService.getVoucherEntryCountByAuxiliaryTypeId(1L, 31L));
-        assertEquals(0L, voucherService.getVoucherEntryCountByAuxiliaryItemIds(
-                1L, Collections.singletonList(42L)));
-        assertEquals(0L, voucherService.getVoucherEntryCountByAuxiliaryItemIds(
-                1L, Collections.emptyList()));
+        // 调用
+        Long itemCount = voucherService.getVoucherEntryCountByAuxiliaryItemIds(
+                1L, Collections.singletonList(41L));
+        Long typeCount = voucherService.getVoucherEntryCountByAuxiliaryTypeId(1L, 31L);
+        Long otherItemCount = voucherService.getVoucherEntryCountByAuxiliaryItemIds(
+                1L, Collections.singletonList(42L));
+        Long emptyItemCount = voucherService.getVoucherEntryCountByAuxiliaryItemIds(
+                1L, Collections.emptyList());
+        // 断言
+        assertEquals(1L, itemCount);
+        assertEquals(1L, typeCount);
+        assertEquals(0L, otherItemCount);
+        assertEquals(0L, emptyItemCount);
     }
 
     @Test
-    public void testMigrateVoucherEntryAuxiliaries() {
-        // mock 数据
+    public void testUpdateVoucherEntryListAuxiliariesBySubjectId() {
+        // mock 数据：待迁移科目的分录
         FmsVoucherEntryDO entry = new FmsVoucherEntryDO().setAccountSetId(1L)
                 .setVoucherId(11L).setSubjectId(101L);
         voucherEntryMapper.insert(entry);
+        // mock 数据：同账套其它科目、其它账套同编号科目的分录，不应被波及
+        FmsVoucherEntryDO otherSubjectEntry = new FmsVoucherEntryDO().setAccountSetId(1L)
+                .setVoucherId(11L).setSubjectId(102L);
+        voucherEntryMapper.insert(otherSubjectEntry);
+        FmsVoucherEntryDO otherAccountSetEntry = new FmsVoucherEntryDO().setAccountSetId(2L)
+                .setVoucherId(21L).setSubjectId(101L);
+        voucherEntryMapper.insert(otherAccountSetEntry);
+        // 准备参数
         FmsAuxiliaryCombinationDO combination = new FmsAuxiliaryCombinationDO().setId(51L)
                 .setItems(Collections.singletonList(FmsAuxiliaryCombinationDO.AuxiliaryItem.builder()
                         .type(1).typeId(31L).itemId(41L).name("北京客户").build()));
 
         // 调用
-        voucherService.migrateVoucherEntryAuxiliaries(1L, 101L, combination);
-
-        // 断言
+        voucherService.updateVoucherEntryListAuxiliariesBySubjectId(1L, 101L, combination);
+        // 断言：分录归到指定的辅助核算组合
         FmsVoucherEntryDO result = voucherEntryMapper.selectById(entry.getId());
         assertEquals(combination.getId(), result.getAssistCombinationId());
         assertEquals(1, result.getAuxiliaries().size());
         assertEquals(41L, result.getAuxiliaries().get(0).getItemId());
         assertEquals("北京客户", result.getAuxiliaries().get(0).getName());
+        // 断言：其它科目、其它账套的分录不变
+        assertNull(voucherEntryMapper.selectById(otherSubjectEntry.getId()).getAssistCombinationId());
+        assertNull(voucherEntryMapper.selectById(otherAccountSetEntry.getId()).getAssistCombinationId());
+    }
+
+    @Test
+    public void testUpdateVoucherEntryListSubjectBySubjectId() {
+        // mock 数据：待迁移科目的两条分录
+        FmsVoucherEntryDO entry1 = new FmsVoucherEntryDO().setAccountSetId(1L).setVoucherId(11L)
+                .setSubjectId(101L).setSubjectCode("1001").setSubjectName("库存现金");
+        voucherEntryMapper.insert(entry1);
+        FmsVoucherEntryDO entry2 = new FmsVoucherEntryDO().setAccountSetId(1L).setVoucherId(12L)
+                .setSubjectId(101L).setSubjectCode("1001").setSubjectName("库存现金");
+        voucherEntryMapper.insert(entry2);
+        // mock 数据：同账套其它科目、其它账套同编号科目的分录，不应被波及
+        FmsVoucherEntryDO otherSubjectEntry = new FmsVoucherEntryDO().setAccountSetId(1L).setVoucherId(11L)
+                .setSubjectId(102L).setSubjectCode("2202").setSubjectName("应付账款");
+        voucherEntryMapper.insert(otherSubjectEntry);
+        FmsVoucherEntryDO otherAccountSetEntry = new FmsVoucherEntryDO().setAccountSetId(2L).setVoucherId(21L)
+                .setSubjectId(101L).setSubjectCode("1001").setSubjectName("库存现金");
+        voucherEntryMapper.insert(otherAccountSetEntry);
+        // 准备参数
+        FmsSubjectDO targetSubject = buildSubject(111L, "100101", "人民币现金");
+
+        // 调用
+        voucherService.updateVoucherEntryListSubjectBySubjectId(1L, 101L, targetSubject);
+        // 断言：待迁移科目的分录改挂到目标科目，并刷新科目编码、名称快照
+        for (FmsVoucherEntryDO entry : Arrays.asList(entry1, entry2)) {
+            FmsVoucherEntryDO result = voucherEntryMapper.selectById(entry.getId());
+            assertEquals(111L, result.getSubjectId());
+            assertEquals("100101", result.getSubjectCode());
+            assertEquals("人民币现金", result.getSubjectName());
+        }
+        // 断言：其它科目、其它账套的分录不变
+        FmsVoucherEntryDO otherSubjectResult = voucherEntryMapper.selectById(otherSubjectEntry.getId());
+        assertEquals(102L, otherSubjectResult.getSubjectId());
+        assertEquals("2202", otherSubjectResult.getSubjectCode());
+        FmsVoucherEntryDO otherAccountSetResult = voucherEntryMapper.selectById(otherAccountSetEntry.getId());
+        assertEquals(101L, otherAccountSetResult.getSubjectId());
+        assertEquals("1001", otherAccountSetResult.getSubjectCode());
     }
 
     @Test
@@ -199,11 +258,14 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
         voucherEntryMapper.insert(new FmsVoucherEntryDO().setAccountSetId(1L)
                 .setSubjectId(102L).setQuantity(new BigDecimal("3.00")));
 
-        // 调用，并断言
-        assertEquals(1L, voucherService.getVoucherEntryQuantityCountBySubjectIds(
-                1L, Collections.singletonList(101L)));
-        assertEquals(2L, voucherService.getVoucherEntryQuantityCountBySubjectIds(
-                1L, Arrays.asList(101L, 102L)));
+        // 调用
+        Long count = voucherService.getVoucherEntryQuantityCountBySubjectIds(
+                1L, Collections.singletonList(101L));
+        Long bothCount = voucherService.getVoucherEntryQuantityCountBySubjectIds(
+                1L, Arrays.asList(101L, 102L));
+        // 断言
+        assertEquals(1L, count);
+        assertEquals(2L, bothCount);
     }
 
     @Test
@@ -217,7 +279,6 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long voucherId = voucherService.createVoucher(reqVO, 10L);
-
         // 断言
         FmsVoucherDO voucher = voucherMapper.selectById(voucherId);
         assertEquals(1, voucher.getVoucherNumber());
@@ -240,7 +301,6 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long voucherId = voucherService.createVoucher(reqVO, 10L);
-
         // 断言
         FmsVoucherDO voucher = voucherMapper.selectById(voucherId);
         assertEquals(new BigDecimal("-20.00"), voucher.getDebitAmount());
@@ -258,7 +318,6 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long voucherId = voucherService.createVoucher(reqVO, 10L);
-
         // 断言
         FmsVoucherEntryDO entry = CollUtil.getFirst(voucherEntryMapper.selectListByVoucherIds(
                 Collections.singletonList(voucherId)));
@@ -274,7 +333,6 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long voucherId = voucherService.createVoucher(reqVO, 10L);
-
         // 断言
         FmsVoucherDO voucher = voucherMapper.selectById(voucherId);
         assertEquals(0, voucher.getAttachmentCount());
@@ -290,7 +348,7 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
         reqVO.setVoucherNumber(1);
         reqVO.setVoucherTime(LocalDateTime.of(2026, 8, 3, 0, 0));
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> voucherService.createVoucher(reqVO, 10L),
                 VOUCHER_NUMBER_DUPLICATE);
     }
@@ -306,7 +364,6 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long voucherId = voucherService.createVoucher(reqVO, 10L);
-
         // 断言
         assertEquals(1, voucherMapper.selectById(voucherId).getVoucherNumber());
     }
@@ -318,7 +375,7 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
         doThrow(exception(CLOSING_PERIOD_CLOSED)).when(closingPeriodService)
                 .validatePeriodOpen(1L, reqVO.getVoucherTime());
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> voucherService.createVoucher(reqVO, 10L),
                 CLOSING_PERIOD_CLOSED);
     }
@@ -328,7 +385,7 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         FmsVoucherSaveReqVO reqVO = buildSaveReqVO("100.00", "90.00");
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> voucherService.createVoucher(reqVO, 10L),
                 VOUCHER_AMOUNT_UNBALANCED);
     }
@@ -355,7 +412,6 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long voucherId = voucherService.createVoucher(reqVO, 10L);
-
         // 断言
         FmsVoucherEntryDO entry = CollUtil.getFirst(voucherEntryMapper
                 .selectListByVoucherIds(Collections.singletonList(voucherId)));
@@ -364,15 +420,14 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testImportVoucher_success() {
+    public void testImportVoucherList_success() {
         // 准备参数
         List<FmsVoucherImportExcelVO> rows = Arrays.asList(
                 buildImportRow(2, "1002", "采购材料", "100.00", null),
                 buildImportRow(3, "2202", "采购材料", null, "100.00"));
 
         // 调用
-        FmsVoucherImportRespVO result = voucherService.importVoucher(1L, rows, 10L);
-
+        FmsVoucherImportRespVO result = voucherService.importVoucherList(1L, rows, 10L);
         // 断言
         assertEquals(1, result.getSuccessVoucherCount());
         assertEquals(2, result.getSuccessRowCount());
@@ -384,15 +439,14 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testImportVoucher_negativeAmount() {
+    public void testImportVoucherList_negativeAmount() {
         // 准备参数：导入红字凭证时借贷方向保持不变
         List<FmsVoucherImportExcelVO> rows = Arrays.asList(
                 buildImportRow(2, "1002", "红字冲销", "-20.00", null),
                 buildImportRow(3, "2202", "红字冲销", null, "-20.00"));
 
         // 调用
-        FmsVoucherImportRespVO result = voucherService.importVoucher(1L, rows, 10L);
-
+        FmsVoucherImportRespVO result = voucherService.importVoucherList(1L, rows, 10L);
         // 断言
         assertEquals(1, result.getSuccessVoucherCount());
         assertEquals(0, result.getFailureVoucherCount());
@@ -402,7 +456,7 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testImportVoucher_quantityAmountFloor() {
+    public void testImportVoucherList_quantityAmountFloor() {
         // mock 数据
         bankSubject.setQuantityAccounting(true);
         // 准备参数
@@ -412,15 +466,14 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
                 buildImportRow(3, "2202", "采购材料", null, "1.99"));
 
         // 调用
-        FmsVoucherImportRespVO result = voucherService.importVoucher(1L, rows, 10L);
-
+        FmsVoucherImportRespVO result = voucherService.importVoucherList(1L, rows, 10L);
         // 断言
         assertEquals(1, result.getSuccessVoucherCount());
         assertEquals(0, result.getFailureVoucherCount());
     }
 
     @Test
-    public void testImportVoucher_partialSuccess() {
+    public void testImportVoucherList_partialSuccess() {
         // mock 数据
         voucherMapper.insert(buildVoucher(1L, FmsVoucherStatusEnum.PENDING_REVIEW.getStatus())
                 .setVoucherNumber(2).setVoucherTime(LocalDateTime.of(2026, 8, 1, 0, 0)));
@@ -432,8 +485,7 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
                 buildImportRow(5, "2202", "重复凭证", null, "80.00").setVoucherNumber(2));
 
         // 调用
-        FmsVoucherImportRespVO result = voucherService.importVoucher(1L, rows, 10L);
-
+        FmsVoucherImportRespVO result = voucherService.importVoucherList(1L, rows, 10L);
         // 断言
         assertEquals(1, result.getSuccessVoucherCount());
         assertEquals(1, result.getFailureVoucherCount());
@@ -443,7 +495,7 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testImportVoucher_duplicateInSameMonth() {
+    public void testImportVoucherList_duplicateInSameMonth() {
         // 准备参数
         List<FmsVoucherImportExcelVO> rows = Arrays.asList(
                 buildImportRow(2, "1002", "月初凭证", "100.00", null),
@@ -454,8 +506,7 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
                         .setVoucherTime(LocalDateTime.of(2026, 8, 31, 0, 0)));
 
         // 调用
-        FmsVoucherImportRespVO result = voucherService.importVoucher(1L, rows, 10L);
-
+        FmsVoucherImportRespVO result = voucherService.importVoucherList(1L, rows, 10L);
         // 断言
         assertEquals(1, result.getSuccessVoucherCount());
         assertEquals(1, result.getFailureVoucherCount());
@@ -465,7 +516,7 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testImportVoucher_auxiliary() {
+    public void testImportVoucherList_auxiliary() {
         // mock 数据
         bankSubject.setAuxiliaryTypeIds(Collections.singletonList(31L));
         FmsAuxiliaryTypeDO auxiliaryType = new FmsAuxiliaryTypeDO().setId(31L)
@@ -486,9 +537,8 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
         debitRow.getAuxiliaryCodes().put(31L, "KH001");
 
         // 调用
-        FmsVoucherImportRespVO result = voucherService.importVoucher(1L, Arrays.asList(
+        FmsVoucherImportRespVO result = voucherService.importVoucherList(1L, Arrays.asList(
                 debitRow, buildImportRow(3, "2202", "采购材料", null, "100.00")), 10L);
-
         // 断言
         assertEquals(1, result.getSuccessVoucherCount());
         FmsVoucherDO voucher = CollUtil.getFirst(voucherMapper.selectList());
@@ -503,25 +553,38 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
         FmsVoucherDO voucher = buildVoucher(1L, FmsVoucherStatusEnum.APPROVED.getStatus());
         voucherMapper.insert(voucher);
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> voucherService.deleteVoucherList(
                 1L, Collections.singletonList(voucher.getId()), 10L), VOUCHER_APPROVED_NOT_EDITABLE);
     }
 
     @Test
     public void testDeleteVoucherList_reusedVoucherNumber() {
-        // mock 数据
+        // mock 数据：第一张凭证删除后，第二张凭证复用它的凭证号
         FmsVoucherDO firstVoucher = buildVoucher(1L, FmsVoucherStatusEnum.PENDING_REVIEW.getStatus());
         voucherMapper.insert(firstVoucher);
         voucherService.deleteVoucherList(1L, Collections.singletonList(firstVoucher.getId()), 10L);
         FmsVoucherDO secondVoucher = buildVoucher(1L, FmsVoucherStatusEnum.PENDING_REVIEW.getStatus());
         voucherMapper.insert(secondVoucher);
+        FmsVoucherEntryDO secondEntry = buildVoucherEntry(secondVoucher.getId(), cashSubject,
+                new BigDecimal("100.00"), BigDecimal.ZERO);
+        voucherEntryMapper.insert(secondEntry);
+        // mock 数据：另一张凭证和它的分录，不应被波及
+        FmsVoucherDO otherVoucher = buildVoucher(1L, FmsVoucherStatusEnum.PENDING_REVIEW.getStatus())
+                .setVoucherNumber(2);
+        voucherMapper.insert(otherVoucher);
+        FmsVoucherEntryDO otherEntry = buildVoucherEntry(otherVoucher.getId(), cashSubject,
+                new BigDecimal("100.00"), BigDecimal.ZERO);
+        voucherEntryMapper.insert(otherEntry);
 
         // 调用
         voucherService.deleteVoucherList(1L, Collections.singletonList(secondVoucher.getId()), 10L);
-
-        // 断言
+        // 断言：目标凭证和它的分录一起删除
         assertNull(voucherMapper.selectById(secondVoucher.getId()));
+        assertNull(voucherEntryMapper.selectById(secondEntry.getId()));
+        // 断言：另一张凭证和它的分录保留
+        assertNotNull(voucherMapper.selectById(otherVoucher.getId()));
+        assertNotNull(voucherEntryMapper.selectById(otherEntry.getId()));
     }
 
     @Test
@@ -536,7 +599,7 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
         FmsVoucherSaveReqVO reqVO = buildSaveReqVO("100.00", "100.00");
         reqVO.setId(voucher.getId());
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> voucherService.updateVoucher(reqVO, 10L),
                 VOUCHER_CLOSING_GENERATED_NOT_EDITABLE);
     }
@@ -555,7 +618,6 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         voucherService.updateVoucher(reqVO, 10L);
-
         // 断言
         FmsVoucherDO actual = voucherMapper.selectById(voucher.getId());
         assertEquals(3, actual.getAttachmentCount());
@@ -575,7 +637,6 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         voucherService.updateVoucher(reqVO, 10L);
-
         // 断言
         FmsVoucherDO actual = voucherMapper.selectById(voucher.getId());
         assertEquals(0, actual.getAttachmentCount());
@@ -607,7 +668,6 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         voucherService.updateVoucher(reqVO, 10L);
-
         // 断言
         List<FmsVoucherEntryDO> entries = voucherEntryMapper.selectListByVoucherIds(
                 Collections.singletonList(voucher.getId()));
@@ -631,7 +691,6 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         voucherService.updateVoucherAttachments(reqVO, 10L);
-
         // 断言
         FmsVoucherDO actual = voucherMapper.selectById(voucher.getId());
         assertEquals(Arrays.asList("/admin-api/infra/file/4/get", "/admin-api/infra/file/5/get"),
@@ -650,7 +709,7 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
         doThrow(exception(ACCOUNT_SET_ACCESS_DENIED)).when(accountSetService)
                 .validateAccountSetWritePermission(1L, 10L);
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> voucherService.updateVoucherAttachments(reqVO, 10L),
                 ACCOUNT_SET_ACCESS_DENIED);
     }
@@ -666,7 +725,7 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
         reqVO.setAccountSetId(1L);
         reqVO.setAttachmentUrls(Collections.singletonList("/admin-api/infra/file/4/get"));
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> voucherService.updateVoucherAttachments(reqVO, 10L),
                 VOUCHER_APPROVED_NOT_EDITABLE);
     }
@@ -680,14 +739,14 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
                 1L, Collections.singletonList(voucher.getId())))
                 .thenReturn(Collections.singleton(voucher.getId()));
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> voucherService.deleteVoucherList(
                 1L, Collections.singletonList(voucher.getId()), 10L),
                 VOUCHER_CLOSING_GENERATED_NOT_EDITABLE);
     }
 
     @Test
-    public void testUpdateVoucherReviewStatus_closingGenerated() {
+    public void testUpdateVoucherListReviewStatus_closingGenerated() {
         // mock 数据
         FmsVoucherDO voucher = buildVoucher(1L, FmsVoucherStatusEnum.PENDING_REVIEW.getStatus());
         voucherMapper.insert(voucher);
@@ -695,25 +754,29 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
                 1L, Collections.singletonList(voucher.getId())))
                 .thenReturn(Collections.singleton(voucher.getId()));
 
-        // 调用，并断言
-        assertServiceException(() -> voucherService.updateVoucherReviewStatus(
+        // 调用，并断言异常
+        assertServiceException(() -> voucherService.updateVoucherListReviewStatus(
                 1L, Collections.singletonList(voucher.getId()),
                 FmsVoucherStatusEnum.APPROVED.getStatus(), 10L),
                 VOUCHER_CLOSING_GENERATED_NOT_EDITABLE);
     }
 
     @Test
-    public void testUpdateVoucherReviewStatus_success() {
+    public void testUpdateVoucherListReviewStatus_success() {
         // mock 数据
         FmsVoucherDO voucher = buildVoucher(1L, FmsVoucherStatusEnum.PENDING_REVIEW.getStatus());
         voucherMapper.insert(voucher);
 
-        // 调用，并断言
-        voucherService.updateVoucherReviewStatus(1L, Collections.singletonList(voucher.getId()),
+        // 调用：审核
+        voucherService.updateVoucherListReviewStatus(1L, Collections.singletonList(voucher.getId()),
                 FmsVoucherStatusEnum.APPROVED.getStatus(), 10L);
+        // 断言：记录审核人
         assertEquals(10L, voucherMapper.selectById(voucher.getId()).getReviewerUserId());
-        voucherService.updateVoucherReviewStatus(1L, Collections.singletonList(voucher.getId()),
+
+        // 调用：反审核
+        voucherService.updateVoucherListReviewStatus(1L, Collections.singletonList(voucher.getId()),
                 FmsVoucherStatusEnum.PENDING_REVIEW.getStatus(), 10L);
+        // 断言：清空审核人
         assertNull(voucherMapper.selectById(voucher.getId()).getReviewerUserId());
     }
 
@@ -736,7 +799,6 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         voucherService.tidyVoucher(reqVO, 10L);
-
         // 断言
         assertEquals(1, voucherMapper.selectById(first.getId()).getVoucherNumber());
         assertEquals(2, voucherMapper.selectById(second.getId()).getVoucherNumber());
@@ -762,7 +824,6 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         voucherService.tidyVoucher(reqVO, 10L);
-
         // 断言
         assertEquals(3, voucherMapper.selectById(first.getId()).getVoucherNumber());
         assertEquals(1, voucherMapper.selectById(second.getId()).getVoucherNumber());
@@ -784,7 +845,6 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         voucherService.tidyVoucher(reqVO, 10L);
-
         // 断言
         assertEquals(2, voucherMapper.selectById(firstWordVoucher.getId()).getVoucherNumber());
         assertEquals(2, voucherMapper.selectById(secondWordVoucher.getId()).getVoucherNumber());
@@ -798,7 +858,7 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
         doThrow(exception(CLOSING_PERIOD_CLOSED)).when(closingPeriodService)
                 .validatePeriodOpen(1L, LocalDateTime.of(2026, 8, 1, 0, 0));
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> voucherService.tidyVoucher(reqVO, 10L),
                 CLOSING_PERIOD_CLOSED);
     }
@@ -826,7 +886,6 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         voucherService.moveVoucher(reqVO, 10L);
-
         // 断言
         assertEquals(1, voucherMapper.selectById(first.getId()).getVoucherNumber());
         assertEquals(3, voucherMapper.selectById(second.getId()).getVoucherNumber());
@@ -841,7 +900,7 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         FmsVoucherMoveReqVO reqVO = buildMoveReqVO(2, 2);
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> voucherService.moveVoucher(reqVO, 10L),
                 VOUCHER_MOVE_RANGE_INVALID);
     }
@@ -854,7 +913,7 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         FmsVoucherMoveReqVO reqVO = buildMoveReqVO(5, 2);
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> voucherService.moveVoucher(reqVO, 10L),
                 VOUCHER_MOVE_SOURCE_NOT_EXISTS);
     }
@@ -866,7 +925,7 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
         doThrow(exception(CLOSING_PERIOD_CLOSED)).when(closingPeriodService)
                 .validatePeriodOpen(1L, LocalDateTime.of(2026, 8, 1, 0, 0));
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> voucherService.moveVoucher(reqVO, 10L),
                 CLOSING_PERIOD_CLOSED);
     }
@@ -892,7 +951,6 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         PageResult<FmsVoucherDO> pageResult = voucherService.getVoucherPage(reqVO, 10L);
-
         // 断言
         assertEquals(1L, pageResult.getTotal());
         assertEquals(first.getId(), CollUtil.getFirst(pageResult.getList()).getId());
@@ -926,7 +984,6 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         PageResult<FmsVoucherDO> pageResult = voucherService.getVoucherPage(reqVO, 10L);
-
         // 断言
         assertEquals(1L, pageResult.getTotal());
         assertEquals(childVoucher.getId(), CollUtil.getFirst(pageResult.getList()).getId());
@@ -960,7 +1017,6 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         PageResult<FmsVoucherDO> pageResult = voucherService.getVoucherPage(reqVO, 10L);
-
         // 断言
         assertEquals(1L, pageResult.getTotal());
         assertEquals(matchingVoucher.getId(), CollUtil.getFirst(pageResult.getList()).getId());
@@ -982,7 +1038,6 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         PageResult<FmsVoucherDO> pageResult = voucherService.getVoucherPage(reqVO, 10L);
-
         // 断言
         assertEquals(1L, pageResult.getTotal());
         assertEquals(second.getId(), CollUtil.getFirst(pageResult.getList()).getId());
@@ -1005,7 +1060,6 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         PageResult<FmsVoucherDO> pageResult = voucherService.getVoucherPage(reqVO, 10L);
-
         // 断言
         assertEquals(Arrays.asList(firstVoucher.getId(), secondVoucher.getId(), laterVoucher.getId()),
                 pageResult.getList().stream().map(FmsVoucherDO::getId).collect(Collectors.toList()));
@@ -1033,7 +1087,6 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<FmsVoucherStatisticsRespVO> result = voucherService.getVoucherStatisticsList(reqVO, 10L);
-
         // 断言
         assertEquals(2, result.size());
         assertEquals(cashSubject.getId(), result.get(0).getSubjectId());
@@ -1055,7 +1108,6 @@ public class FmsVoucherServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<FmsVoucherStatisticsRespVO> result = voucherService.getVoucherStatisticsList(reqVO, 10L);
-
         // 断言
         assertEquals(1, result.size());
         assertEquals(cashChildSubject.getId(), result.get(0).getSubjectId());

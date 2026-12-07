@@ -43,7 +43,7 @@ public interface FmsInitialBalanceMapper extends BaseMapperX<FmsInitialBalanceDO
                 .in(FmsInitialBalanceDO::getSubjectId, subjectIds));
     }
 
-    default void updateSubject(Long accountSetId, Long subjectId, FmsInitialBalanceDO updateObj) {
+    default void updateByAccountSetIdAndSubjectId(Long accountSetId, Long subjectId, FmsInitialBalanceDO updateObj) {
         update(updateObj, new LambdaUpdateWrapper<FmsInitialBalanceDO>()
                 .eq(FmsInitialBalanceDO::getAccountSetId, accountSetId)
                 .eq(FmsInitialBalanceDO::getSubjectId, subjectId));

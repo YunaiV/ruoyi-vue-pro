@@ -167,21 +167,24 @@ public final class FmsVoucherImportExcelHelper {
         }
     }
 
+    /**
+     * 解析一行导入数据：保留原始单元格文本用于回写错误文件，并按动态的辅助核算类别列读取项目编码
+     */
     private static FmsVoucherImportExcelVO parseRow(Row row, Map<String, Integer> headerIndexes,
             Map<String, Long> auxiliaryTypeMap) {
         FmsVoucherImportExcelVO result = new FmsVoucherImportExcelVO().setRowNumber(row.getRowNum() + 1);
         headerIndexes.forEach((header, index) -> result.getSourceValues().put(header, getCellText(row, index, null)));
-        result.setVoucherTime(getDateTime(row, headerIndexes.get("日期")));
-        result.setVoucherWordName(getCellText(row, headerIndexes.get("凭证字"), null));
-        result.setVoucherNumber(getInteger(row, headerIndexes.get("凭证号")));
-        result.setAttachmentCount(getInteger(row, headerIndexes.get("附件数")));
-        result.setDigest(getCellText(row, headerIndexes.get("摘要"), null));
-        result.setSubjectCode(getCellText(row, headerIndexes.get("科目编码"), null));
-        result.setSubjectName(getCellText(row, headerIndexes.get("科目名称"), null));
-        result.setDebitAmount(getDecimalOrNull(row, headerIndexes.get("借方金额")));
-        result.setCreditAmount(getDecimalOrNull(row, headerIndexes.get("贷方金额")));
-        result.setQuantity(getDecimalOrNull(row, headerIndexes.get("数量")));
-        result.setUnitPrice(getDecimalOrNull(row, headerIndexes.get("单价")));
+        result.setVoucherTime(getDateTime(row, headerIndexes.get("日期")))
+                .setVoucherWordName(getCellText(row, headerIndexes.get("凭证字"), null))
+                .setVoucherNumber(getInteger(row, headerIndexes.get("凭证号")))
+                .setAttachmentCount(getInteger(row, headerIndexes.get("附件数")))
+                .setDigest(getCellText(row, headerIndexes.get("摘要"), null))
+                .setSubjectCode(getCellText(row, headerIndexes.get("科目编码"), null))
+                .setSubjectName(getCellText(row, headerIndexes.get("科目名称"), null))
+                .setDebitAmount(getDecimalOrNull(row, headerIndexes.get("借方金额")))
+                .setCreditAmount(getDecimalOrNull(row, headerIndexes.get("贷方金额")))
+                .setQuantity(getDecimalOrNull(row, headerIndexes.get("数量")))
+                .setUnitPrice(getDecimalOrNull(row, headerIndexes.get("单价")));
         auxiliaryTypeMap.forEach((name, id) -> {
             if (headerIndexes.containsKey(name)) {
                 result.getAuxiliaryCodes().put(id, getCellText(row, headerIndexes.get(name), null));
@@ -190,6 +193,9 @@ public final class FmsVoucherImportExcelHelper {
         return result;
     }
 
+    /**
+     * 读取表头行，返回表头名称到列下标的映射，空表头忽略
+     */
     private static Map<String, Integer> getHeaderIndexes(Row headerRow) {
         if (headerRow == null) {
             return Collections.emptyMap();
@@ -204,6 +210,12 @@ public final class FmsVoucherImportExcelHelper {
         return indexes;
     }
 
+    /**
+     * 读取整数单元格
+     *
+     * 为空或不是数字时返回 null；小数部分为 0 的数值（如 1.0）按整数读取；带非零小数或超出 int 范围时返回 null。
+     * 返回 null 之后是否报错由字段自己决定：凭证号必填，由导入行的字段校验提示；附件数可选，落库时按 0 处理
+     */
     private static Integer getInteger(Row row, Integer columnIndex) {
         BigDecimal value = getDecimalOrNull(row, columnIndex);
         if (value == null) {
@@ -216,6 +228,9 @@ public final class FmsVoucherImportExcelHelper {
         }
     }
 
+    /**
+     * 读取数值单元格，无法解析为数字时返回 null
+     */
     private static BigDecimal getDecimalOrNull(Row row, Integer columnIndex) {
         try {
             return getDecimal(row, columnIndex, null);
@@ -224,6 +239,9 @@ public final class FmsVoucherImportExcelHelper {
         }
     }
 
+    /**
+     * 读取日期单元格并归到当天零点，支持日期格式单元格和文本日期，无法解析时返回 null
+     */
     private static LocalDateTime getDateTime(Row row, Integer columnIndex) {
         Cell cell = row.getCell(columnIndex);
         if (cell != null && cell.getCellType() == CellType.NUMERIC && DateUtil.isCellDateFormatted(cell)) {
@@ -240,6 +258,9 @@ public final class FmsVoucherImportExcelHelper {
         }
     }
 
+    /**
+     * 写入首行表头并冻结，统一设置列宽
+     */
     private static void writeHeader(Workbook workbook, Sheet sheet, List<String> headers) {
         CellStyle style = createHeaderStyle(workbook, IndexedColors.LIGHT_BLUE);
         Row row = sheet.createRow(0);
@@ -252,6 +273,9 @@ public final class FmsVoucherImportExcelHelper {
         setColumnWidths(sheet, headers.size());
     }
 
+    /**
+     * 写入示例行，摘要里提示导入前删除
+     */
     private static void writeExampleRow(Sheet sheet, FmsVoucherImportTemplateVO templateData) {
         Row row = sheet.createRow(1);
         row.createCell(0).setCellValue(LocalDate.now().toString());
@@ -263,6 +287,9 @@ public final class FmsVoucherImportExcelHelper {
         row.createCell(4).setCellValue("示例摘要，导入前请删除示例行");
     }
 
+    /**
+     * 写入科目基础数据工作表，供填写时对照科目编码、数量核算和辅助核算要求
+     */
     private static void writeSubjectSheet(Workbook workbook, List<FmsSubjectDO> subjects,
             List<FmsAuxiliaryTypeDO> auxiliaryTypes) {
         Sheet sheet = workbook.createSheet(SUBJECT_SHEET_NAME);
@@ -287,6 +314,9 @@ public final class FmsVoucherImportExcelHelper {
         setColumnWidths(sheet, headers.size());
     }
 
+    /**
+     * 写入辅助核算项目基础数据工作表，供填写时对照类别和项目编码
+     */
     private static void writeAuxiliarySheet(Workbook workbook, List<FmsAuxiliaryTypeDO> auxiliaryTypes,
             List<FmsAuxiliaryItemDO> auxiliaryItems) {
         Sheet sheet = workbook.createSheet(AUXILIARY_SHEET_NAME);
@@ -304,6 +334,9 @@ public final class FmsVoucherImportExcelHelper {
         setColumnWidths(sheet, headers.size());
     }
 
+    /**
+     * 给凭证字列增加下拉选项，没有凭证字时不加
+     */
     private static void addVoucherWordValidation(Sheet sheet, List<FmsVoucherWordDO> voucherWords,
             int columnIndex) {
         if (CollUtil.isEmpty(voucherWords)) {
@@ -319,6 +352,9 @@ public final class FmsVoucherImportExcelHelper {
         sheet.addValidationData(validation);
     }
 
+    /**
+     * 设置列宽，第 5 列加宽，其余列统一宽度
+     */
     private static void setColumnWidths(Sheet sheet, int columnCount) {
         for (int index = 0; index < columnCount; index++) {
             sheet.setColumnWidth(index, index == 4 ? 8_000 : 4_500);

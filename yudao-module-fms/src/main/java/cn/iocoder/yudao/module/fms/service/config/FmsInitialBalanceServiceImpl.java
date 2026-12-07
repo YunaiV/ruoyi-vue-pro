@@ -207,7 +207,7 @@ public class FmsInitialBalanceServiceImpl implements FmsInitialBalanceService {
     @Transactional(rollbackFor = Exception.class)
     @LogRecord(type = FMS_INITIAL_BALANCE_TYPE, subType = FMS_INITIAL_BALANCE_IMPORT_SUB_TYPE,
             bizNo = "{{#accountSetId}}", success = FMS_INITIAL_BALANCE_IMPORT_SUCCESS)
-    public int importInitialBalance(Long accountSetId,
+    public int importInitialBalanceList(Long accountSetId,
             List<FmsInitialBalanceExcelVO> rows, Long userId) {
         // 1.1 校验账套写权限
         FmsAccountSetDO accountSet = accountSetService.validateAccountSetWritePermission(accountSetId, userId);
@@ -284,8 +284,8 @@ public class FmsInitialBalanceServiceImpl implements FmsInitialBalanceService {
     }
 
     @Override
-    public void updateInitialBalanceSubject(Long accountSetId, Long subjectId, Long targetSubjectId) {
-        initialBalanceMapper.updateSubject(accountSetId, subjectId,
+    public void updateInitialBalanceSubjectBySubjectId(Long accountSetId, Long subjectId, Long targetSubjectId) {
+        initialBalanceMapper.updateByAccountSetIdAndSubjectId(accountSetId, subjectId,
                 new FmsInitialBalanceDO().setSubjectId(targetSubjectId));
     }
 
@@ -341,6 +341,9 @@ public class FmsInitialBalanceServiceImpl implements FmsInitialBalanceService {
                         assistBalance.getProfitLossQuantity())) != null;
     }
 
+    /**
+     * 判断一组数量里是否存在非零值，空值按 0 处理
+     */
     private boolean hasQuantityData(BigDecimal... quantities) {
         return Stream.of(quantities).anyMatch(quantity -> NumberUtils.zeroIfNull(quantity).signum() != 0);
     }
@@ -524,6 +527,9 @@ public class FmsInitialBalanceServiceImpl implements FmsInitialBalanceService {
         return respVO;
     }
 
+    /**
+     * 复制科目余额的十项数量和金额到响应，空值按 0 处理
+     */
     private void copyAmounts(FmsInitialBalanceDO source, FmsInitialBalanceRespVO target) {
         target.setOpeningAmount(NumberUtils.zeroIfNull(source.getOpeningAmount()))
                 .setOpeningQuantity(NumberUtils.zeroIfNull(source.getOpeningQuantity()))
@@ -548,6 +554,9 @@ public class FmsInitialBalanceServiceImpl implements FmsInitialBalanceService {
         return sumBigDecimal(directionBalances, getter);
     }
 
+    /**
+     * 复制保存请求的十项数量和金额到科目余额，空值按 0 处理
+     */
     private void copyAmounts(FmsInitialBalanceSaveReqVO.Amounts source, FmsInitialBalanceDO target) {
         target.setOpeningAmount(NumberUtils.zeroIfNull(source.getOpeningAmount()))
                 .setOpeningQuantity(NumberUtils.zeroIfNull(source.getOpeningQuantity()))
@@ -561,6 +570,9 @@ public class FmsInitialBalanceServiceImpl implements FmsInitialBalanceService {
                 .setProfitLossQuantity(NumberUtils.zeroIfNull(source.getProfitLossQuantity()));
     }
 
+    /**
+     * 复制保存请求的十项数量和金额到辅助核算余额明细，空值按 0 处理
+     */
     private void copyAmounts(FmsInitialBalanceSaveReqVO.Amounts source,
             FmsInitialBalanceDO.AssistBalance target) {
         target.setOpeningAmount(NumberUtils.zeroIfNull(source.getOpeningAmount()))
@@ -575,6 +587,9 @@ public class FmsInitialBalanceServiceImpl implements FmsInitialBalanceService {
                 .setProfitLossQuantity(NumberUtils.zeroIfNull(source.getProfitLossQuantity()));
     }
 
+    /**
+     * 把辅助核算余额明细的十项数量和金额汇总到科目余额
+     */
     private void sumAssistBalances(FmsInitialBalanceDO balance,
             List<FmsInitialBalanceDO.AssistBalance> assists) {
         balance.setOpeningAmount(sumBigDecimal(assists, FmsInitialBalanceDO.AssistBalance::getOpeningAmount))
@@ -589,6 +604,9 @@ public class FmsInitialBalanceServiceImpl implements FmsInitialBalanceService {
                 .setProfitLossQuantity(sumBigDecimal(assists, FmsInitialBalanceDO.AssistBalance::getProfitLossQuantity));
     }
 
+    /**
+     * 校验导入行的科目：编码必填且存在、是末级科目、余额方向与科目一致，数量和金额不能为负
+     */
     private void validateImportSubject(FmsInitialBalanceExcelVO row, FmsSubjectDO subject,
             Set<Long> parentIds) {
         if (StrUtil.isBlank(row.getSubjectCode())) {
@@ -609,6 +627,9 @@ public class FmsInitialBalanceServiceImpl implements FmsInitialBalanceService {
         validateAmounts(row);
     }
 
+    /**
+     * 校验导入行的数量和金额不小于 0
+     */
     private void validateAmounts(FmsInitialBalanceExcelVO row) {
         List<BigDecimal> amounts = Arrays.asList(row.getOpeningQuantity(), row.getOpeningAmount(),
                 row.getYearDebitQuantity(), row.getYearDebitAmount(), row.getYearCreditQuantity(),
@@ -663,6 +684,9 @@ public class FmsInitialBalanceServiceImpl implements FmsInitialBalanceService {
         return itemIds;
     }
 
+    /**
+     * 获得科目启用的辅助核算类别 Map，类别不属于当前账套时抛出业务异常
+     */
     private Map<Long, FmsAuxiliaryTypeDO> getAuxiliaryTypeMap(
             Long accountSetId, List<FmsSubjectDO> subjects) {
         List<FmsAuxiliaryTypeDO> list = auxiliaryTypeService.validateAuxiliaryTypeList(accountSetId,
@@ -670,6 +694,11 @@ public class FmsInitialBalanceServiceImpl implements FmsInitialBalanceService {
         return convertMap(list, FmsAuxiliaryTypeDO::getId);
     }
 
+    /**
+     * 把导入行的金额转成保存请求的金额
+     *
+     * 一月启用时本年累计和损益发生额按 0 处理；年初余额由期初余额和本年累计发生额反推，结果不能为负
+     */
     private void copyAmounts(FmsInitialBalanceExcelVO source,
             FmsInitialBalanceSaveReqVO.Amounts target, FmsSubjectDO subject, boolean january) {
         BigDecimal openingAmount = NumberUtils.zeroIfNull(source.getOpeningAmount());
@@ -697,6 +726,9 @@ public class FmsInitialBalanceServiceImpl implements FmsInitialBalanceService {
                 .setProfitLossQuantity(january ? ZERO : NumberUtils.zeroIfNull(source.getProfitLossQuantity()));
     }
 
+    /**
+     * 判断导入行的数量和金额是否全部为 0
+     */
     private boolean isZeroRow(FmsInitialBalanceExcelVO row) {
         List<BigDecimal> amounts = Arrays.asList(row.getOpeningQuantity(), row.getOpeningAmount(),
                 row.getYearDebitQuantity(), row.getYearDebitAmount(), row.getYearCreditQuantity(),
@@ -704,10 +736,16 @@ public class FmsInitialBalanceServiceImpl implements FmsInitialBalanceService {
         return amounts.stream().map(NumberUtils::zeroIfNull).allMatch(amount -> amount.signum() == 0);
     }
 
+    /**
+     * 构建带行号的导入失败异常
+     */
     private RuntimeException importRowException(FmsInitialBalanceExcelVO row, String message) {
         return exception(INITIAL_BALANCE_IMPORT_ROW_INVALID, row.getRowNumber(), message);
     }
 
+    /**
+     * 把响应的十项数量和金额置为 0
+     */
     private void setZeroAmounts(FmsInitialBalanceRespVO respVO) {
         respVO.setOpeningAmount(ZERO).setOpeningQuantity(ZERO).setYearDebitAmount(ZERO)
                 .setYearDebitQuantity(ZERO).setYearCreditAmount(ZERO).setYearCreditQuantity(ZERO)
@@ -715,6 +753,9 @@ public class FmsInitialBalanceServiceImpl implements FmsInitialBalanceService {
                 .setProfitLossAmount(ZERO).setProfitLossQuantity(ZERO);
     }
 
+    /**
+     * 校验损益类科目的年初余额为 0
+     */
     private void validateProfitLossBalance(FmsSubjectDO subject, BigDecimal yearOpeningAmount) {
         if (ObjUtil.equal(subject.getType(), FmsSubjectTypeEnum.PROFIT_LOSS.getType())
                 && NumberUtils.zeroIfNull(yearOpeningAmount).signum() != 0) {

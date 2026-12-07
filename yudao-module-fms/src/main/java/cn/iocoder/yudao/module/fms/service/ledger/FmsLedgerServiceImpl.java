@@ -372,6 +372,9 @@ public class FmsLedgerServiceImpl implements FmsLedgerService {
         row.setEndingUnitPrice(unitPrice(balanceAmount, balanceQuantity));
     }
 
+    /**
+     * 计算单价：数量为 0 时返回 0，保留 6 位小数
+     */
     private BigDecimal unitPrice(BigDecimal amount, BigDecimal quantity) {
         return quantity.signum() == 0 ? BigDecimal.ZERO : amount.divide(quantity, 6, RoundingMode.HALF_UP);
     }
@@ -669,7 +672,7 @@ public class FmsLedgerServiceImpl implements FmsLedgerService {
         List<FmsLedgerDetailRespVO> result = new ArrayList<>();
         for (FmsLedgerDetailRespVO row : rows) {
             result.add(row);
-            if (!ObjUtil.equal(row.getRowType(), FmsLedgerDetailRespVO.ROW_TYPE_YEAR_TOTAL)) {
+            if (ObjUtil.notEqual(row.getRowType(), FmsLedgerDetailRespVO.ROW_TYPE_YEAR_TOTAL)) {
                 continue;
             }
             YearMonth period = LocalDateTimeUtils.parseYearMonth(row.getPeriod());
@@ -1020,12 +1023,18 @@ public class FmsLedgerServiceImpl implements FmsLedgerService {
         }
     }
 
+    /**
+     * 把初始余额里的辅助核算项目转成计算用的快照
+     */
     private List<AuxiliarySnapshot> buildAuxiliarySnapshots(
             List<FmsInitialBalanceDO.AuxiliaryItem> auxiliaries) {
         return convertList(CollUtil.emptyIfNull(auxiliaries),
                 item -> new AuxiliarySnapshot(item.getItemId(), item.getName()));
     }
 
+    /**
+     * 把凭证分录里的辅助核算项目转成计算用的快照
+     */
     private List<AuxiliarySnapshot> buildAuxiliarySnapshotsFromEntries(
             List<FmsVoucherEntryDO.AuxiliaryItem> auxiliaries) {
         return convertList(CollUtil.emptyIfNull(auxiliaries),
@@ -1709,6 +1718,9 @@ public class FmsLedgerServiceImpl implements FmsLedgerService {
         return result;
     }
 
+    /**
+     * 取借方金额，借方为空时取贷方金额
+     */
     private static BigDecimal firstAmount(BigDecimal debitAmount, BigDecimal creditAmount) {
         return debitAmount != null ? debitAmount : creditAmount;
     }
@@ -1818,9 +1830,21 @@ public class FmsLedgerServiceImpl implements FmsLedgerService {
     @SuppressWarnings("ClassCanBeRecord")
     private static class AuxiliaryCombinationRecord {
 
+        /**
+         * 辅助核算组合编号
+         */
         private final Long id;
+        /**
+         * 科目编号
+         */
         private final Long subjectId;
+        /**
+         * 辅助核算项目快照列表
+         */
         private final List<AuxiliarySnapshot> items;
+        /**
+         * 该组合的初始余额明细列表
+         */
         private final List<FmsInitialBalanceDO.AssistBalance> initialAssists;
     }
 
@@ -1831,7 +1855,13 @@ public class FmsLedgerServiceImpl implements FmsLedgerService {
     @SuppressWarnings("ClassCanBeRecord")
     private static class AuxiliarySnapshot {
 
+        /**
+         * 辅助核算项目编号
+         */
         private final Long itemId;
+        /**
+         * 辅助核算项目名称快照
+         */
         private final String name;
     }
 

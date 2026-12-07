@@ -73,7 +73,7 @@ public interface FmsVoucherService {
      * @param status 审核状态
      * @param userId 用户编号
      */
-    void updateVoucherReviewStatus(Long accountSetId, List<Long> ids, Integer status, Long userId);
+    void updateVoucherListReviewStatus(Long accountSetId, List<Long> ids, Integer status, Long userId);
 
     /**
      * 整理凭证号
@@ -171,17 +171,19 @@ public interface FmsVoucherService {
      * @param subjectId 科目编号
      * @param targetSubject 目标科目
      */
-    void updateVoucherEntrySubject(Long accountSetId, Long subjectId, FmsSubjectDO targetSubject);
+    void updateVoucherEntryListSubjectBySubjectId(Long accountSetId, Long subjectId, FmsSubjectDO targetSubject);
 
     /**
-     * 迁移科目凭证分录的辅助核算
+     * 把科目的全部凭证分录归到指定的辅助核算组合
+     *
+     * 已有凭证分录的科目首次启用辅助核算时，用它迁移历史分录
      *
      * @param accountSetId 账套编号
      * @param subjectId 科目编号
      * @param combination 辅助核算组合
      */
-    void migrateVoucherEntryAuxiliaries(Long accountSetId, Long subjectId,
-                                        FmsAuxiliaryCombinationDO combination);
+    void updateVoucherEntryListAuxiliariesBySubjectId(Long accountSetId, Long subjectId,
+                                                      FmsAuxiliaryCombinationDO combination);
 
     /**
      * 获得使用指定辅助核算项目的凭证分录数量
@@ -238,7 +240,7 @@ public interface FmsVoucherService {
      * @param userId 用户编号
      * @return 导入结果
      */
-    FmsVoucherImportRespVO importVoucher(Long accountSetId, List<FmsVoucherImportExcelVO> rows, Long userId);
+    FmsVoucherImportRespVO importVoucherList(Long accountSetId, List<FmsVoucherImportExcelVO> rows, Long userId);
 
     /**
      * 获得凭证汇总

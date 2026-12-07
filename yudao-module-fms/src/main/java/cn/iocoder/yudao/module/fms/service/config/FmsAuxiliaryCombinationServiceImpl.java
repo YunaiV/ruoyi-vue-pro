@@ -85,13 +85,13 @@ public class FmsAuxiliaryCombinationServiceImpl implements FmsAuxiliaryCombinati
     }
 
     @Override
-    public void updateAuxiliaryCombinationSubject(Long accountSetId, Long subjectId, Long targetSubjectId) {
-        auxiliaryCombinationMapper.updateSubject(accountSetId, subjectId,
+    public void updateAuxiliaryCombinationListSubjectBySubjectId(Long accountSetId, Long subjectId, Long targetSubjectId) {
+        auxiliaryCombinationMapper.updateListByAccountSetIdAndSubjectId(accountSetId, subjectId,
                 new FmsAuxiliaryCombinationDO().setSubjectId(targetSubjectId));
     }
 
     @Override
-    public void deleteAuxiliaryCombinationByAuxiliaryItemIds(
+    public void deleteAuxiliaryCombinationListByAuxiliaryItemIds(
             Long accountSetId, Collection<Long> auxiliaryItemIds) {
         // 1. 校验辅助核算项目编号数组非空
         if (CollUtil.isEmpty(auxiliaryItemIds)) {

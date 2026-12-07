@@ -288,7 +288,7 @@ public class FmsClosingSchemeServiceImpl implements FmsClosingSchemeService {
         // 1.2 校验结账方案
         FmsClosingSchemeDO closing = validateClosingSchemeExists(
                 updateReqVO.getAccountSetId(), updateReqVO.getId());
-        if (!ObjUtil.equal(closing.getType(), FmsClosingTypeEnum.REGULAR.getType())) {
+        if (ObjUtil.notEqual(closing.getType(), FmsClosingTypeEnum.REGULAR.getType())) {
             throw exception(CLOSING_SCHEME_NOT_EXISTS);
         }
         // 1.3 校验凭证字和科目规则
@@ -336,7 +336,7 @@ public class FmsClosingSchemeServiceImpl implements FmsClosingSchemeService {
         accountSetService.validateAccountSetWritePermission(accountSetId, userId);
         // 1.2 校验结账方案
         FmsClosingSchemeDO closing = validateClosingSchemeExists(accountSetId, id);
-        if (!ObjUtil.equal(closing.getType(), FmsClosingTypeEnum.REGULAR.getType())) {
+        if (ObjUtil.notEqual(closing.getType(), FmsClosingTypeEnum.REGULAR.getType())) {
             throw exception(CLOSING_SCHEME_NOT_EXISTS);
         }
         if (closingVoucherService.getClosingVoucherCountByClosingId(id) > 0) {
@@ -521,10 +521,8 @@ public class FmsClosingSchemeServiceImpl implements FmsClosingSchemeService {
             return taxBase.multiply(rate).divide(NumberUtils.ONE_HUNDRED, 2, RoundingMode.HALF_UP);
         }
         if (ObjUtil.equal(closing.getType(), FmsClosingTypeEnum.INCOME_TAX.getType())) {
-            FmsReportListReqVO listReqVO = new FmsReportListReqVO();
-            listReqVO.setAccountSetId(accountSetId);
-            listReqVO.setStartMonth(month.toString());
-            listReqVO.setEndMonth(month.toString());
+            FmsReportListReqVO listReqVO = new FmsReportListReqVO().setAccountSetId(accountSetId)
+                    .setStartMonth(month.toString()).setEndMonth(month.toString());
             List<FmsReportItemRespVO> reportItems = incomeStatementService.getIncomeStatement(listReqVO, userId);
             Map<Integer, FmsReportItemRespVO> reportItemMap = convertMap(
                     filterList(reportItems, item -> item.getRowNo() != null),
@@ -721,7 +719,7 @@ public class FmsClosingSchemeServiceImpl implements FmsClosingSchemeService {
         FmsSubjectDO adjustmentClosingSubject = subjectMap.get(closing.getAdjustmentClosingSubjectId());
         FmsSubjectDO otherClosingSubject = subjectMap.get(closing.getOtherClosingSubjectId());
         if (adjustmentSubject == null
-                || !ObjUtil.equal(adjustmentSubject.getType(), FmsSubjectTypeEnum.PROFIT_LOSS.getType())
+                || ObjUtil.notEqual(adjustmentSubject.getType(), FmsSubjectTypeEnum.PROFIT_LOSS.getType())
                 || parentIds.contains(adjustmentSubject.getId())
                 || adjustmentClosingSubject == null
                 || parentIds.contains(adjustmentClosingSubject.getId())

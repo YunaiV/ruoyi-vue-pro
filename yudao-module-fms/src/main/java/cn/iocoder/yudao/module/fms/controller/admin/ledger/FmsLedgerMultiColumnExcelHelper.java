@@ -72,6 +72,9 @@ public class FmsLedgerMultiColumnExcelHelper {
         return data;
     }
 
+    /**
+     * 按余额方向筛选多栏账的科目列
+     */
     private static List<FmsLedgerMultiColumnRespVO.Column> getColumns(
             FmsLedgerMultiColumnRespVO result, Integer balanceDirection) {
         return filterList(CollUtil.emptyIfNull(result.getColumns()),

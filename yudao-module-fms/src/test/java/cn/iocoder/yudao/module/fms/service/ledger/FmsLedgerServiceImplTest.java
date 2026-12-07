@@ -51,6 +51,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
 
+/**
+ * {@link FmsLedgerServiceImpl} 的单元测试类
+ *
+ * @author 芋道源码
+ */
 @Import(FmsLedgerServiceImpl.class)
 public class FmsLedgerServiceImplTest extends BaseDbUnitTest {
 
@@ -132,7 +137,6 @@ public class FmsLedgerServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<FmsLedgerDetailRespVO> result = ledgerService.getDetailList(reqVO, 10L);
-
         // 断言
         assertEquals(4, result.size());
         assertEquals(new BigDecimal("100.00"), result.get(0).getBalance());
@@ -161,7 +165,6 @@ public class FmsLedgerServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<FmsLedgerDetailRespVO> result = ledgerService.getDetailList(reqVO, 10L);
-
         // 断言
         assertEquals(new BigDecimal("100.00"), CollUtil.getFirst(result).getBalance());
     }
@@ -172,7 +175,7 @@ public class FmsLedgerServiceImplTest extends BaseDbUnitTest {
         FmsLedgerListReqVO reqVO = buildListReqVO();
         reqVO.setStartMonth("2025-12");
 
-        // 调用并断言
+        // 调用，并断言异常
         assertServiceException(() -> ledgerService.getDetailList(reqVO, 10L),
                 LEDGER_PERIOD_BEFORE_ACCOUNT_START);
     }
@@ -191,7 +194,6 @@ public class FmsLedgerServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<FmsSubjectDO> result = ledgerService.getDetailSubjectList(buildListReqVO(), 10L);
-
         // 断言
         assertEquals(Arrays.asList(201L, 202L, 203L), convertList(result, FmsSubjectDO::getId));
     }
@@ -208,7 +210,6 @@ public class FmsLedgerServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<FmsSubjectDO> result = ledgerService.getDetailSubjectList(buildListReqVO(), 10L);
-
         // 断言
         assertEquals(Arrays.asList(301L, 401L, 402L), convertList(result, FmsSubjectDO::getId));
     }
@@ -221,22 +222,29 @@ public class FmsLedgerServiceImplTest extends BaseDbUnitTest {
         when(subjectService.getSubjectList(1L, null, 10L)).thenReturn(subjects);
         insertVoucherEntry(100_000L);
 
-        // 调用，并断言
+        // 调用
         List<FmsSubjectDO> result = ledgerService.getDetailSubjectList(buildListReqVO(), 10L);
+        // 断言
         assertEquals(Short.MAX_VALUE + 1, result.size());
         assertEquals(subjects.get(0).getId(), result.get(0).getId());
 
-        // 调用，并断言：空父级或缺失的根父级也按原语义退出，不把根哨兵当作额外一层
+        // 调用：根科目的父级为空
         subjects.get(0).setParentId(null);
-        assertEquals(Short.MAX_VALUE + 1, ledgerService.getDetailSubjectList(buildListReqVO(), 10L).size());
+        List<FmsSubjectDO> nullParentResult = ledgerService.getDetailSubjectList(buildListReqVO(), 10L);
+        // 断言：空父级按原语义退出，不把根哨兵当作额外一层
+        assertEquals(Short.MAX_VALUE + 1, nullParentResult.size());
+
+        // 调用：根科目的父级不存在
         subjects.get(0).setParentId(-1L);
-        assertEquals(Short.MAX_VALUE + 1, ledgerService.getDetailSubjectList(buildListReqVO(), 10L).size());
+        List<FmsSubjectDO> missingParentResult = ledgerService.getDetailSubjectList(buildListReqVO(), 10L);
+        // 断言：缺失的根父级同样按原语义退出
+        assertEquals(Short.MAX_VALUE + 1, missingParentResult.size());
 
         // mock 数据：超过 Short.MAX_VALUE 层父级时，明确失败而不是丢弃祖先科目
         when(subjectService.getSubjectList(1L, null, 10L))
                 .thenReturn(buildSubjectChain(100_000L, Short.MAX_VALUE + 1));
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertThrows(IllegalStateException.class, () -> ledgerService.getDetailSubjectList(buildListReqVO(), 10L));
     }
 
@@ -261,7 +269,6 @@ public class FmsLedgerServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<FmsLedgerQuantityDetailRespVO> result = ledgerService.getQuantityDetailList(reqVO, 10L);
-
         // 断言
         assertEquals(3, result.size());
         assertEquals(BigDecimal.ZERO, result.get(1).getDebitAmount());
@@ -288,7 +295,6 @@ public class FmsLedgerServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<FmsLedgerQuantityDetailRespVO> result = ledgerService.getQuantityDetailList(reqVO, 10L);
-
         // 断言
         FmsLedgerQuantityDetailRespVO voucherRow = CollUtil.findOne(result,
                 row -> ObjUtil.equal(row.getRowType(), FmsLedgerQuantityDetailRespVO.ROW_TYPE_VOUCHER));
@@ -322,7 +328,6 @@ public class FmsLedgerServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<FmsLedgerSubjectBalanceRespVO> result = ledgerService.getSubjectBalanceList(reqVO, 10L);
-
         // 断言
         FmsLedgerSubjectBalanceRespVO parent = CollUtil.getFirst(result);
         assertEquals(new BigDecimal("80.00"), parent.getPeriodDebitAmount());
@@ -337,7 +342,6 @@ public class FmsLedgerServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<FmsLedgerSubjectBalanceRespVO> result = ledgerService.getSubjectBalanceList(reqVO, 10L);
-
         // 断言
         assertEquals(0, result.size());
     }
@@ -378,7 +382,6 @@ public class FmsLedgerServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<FmsLedgerSubjectBalanceRespVO> result = ledgerService.getSubjectBalanceList(reqVO, 10L);
-
         // 断言
         FmsLedgerSubjectBalanceRespVO subjectBalance = CollUtil.getFirst(result);
         assertEquals("S:" + receivableSubject.getId(), subjectBalance.getNodeKey());
@@ -413,7 +416,6 @@ public class FmsLedgerServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<FmsLedgerQuantityGeneralRespVO> result = ledgerService.getQuantityGeneralList(reqVO, 10L);
-
         // 断言
         assertEquals(1, result.size());
         FmsLedgerQuantityGeneralRespVO parent = CollUtil.getFirst(result);
@@ -437,7 +439,6 @@ public class FmsLedgerServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<FmsLedgerQuantityGeneralRespVO> result = ledgerService.getQuantityGeneralList(reqVO, 10L);
-
         // 断言
         assertEquals(0, result.size());
     }
@@ -453,7 +454,6 @@ public class FmsLedgerServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<FmsLedgerQuantityGeneralRespVO> result = ledgerService.getQuantityGeneralList(reqVO, 10L);
-
         // 断言
         FmsLedgerQuantityGeneralRespVO balance = CollUtil.getFirst(CollUtil.getFirst(result).getChildren());
         assertEquals(FmsDebitCreditDirectionEnum.DEBIT.getName(), balance.getOpeningBalanceDirection());
@@ -478,7 +478,6 @@ public class FmsLedgerServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<FmsLedgerQuantityGeneralRespVO> result = ledgerService.getQuantityGeneralList(reqVO, 10L);
-
         // 断言
         FmsLedgerQuantityGeneralRespVO balance = CollUtil.getFirst(CollUtil.getFirst(result).getChildren());
         assertEquals(FmsDebitCreditDirectionEnum.CREDIT.getName(), balance.getOpeningBalanceDirection());
@@ -520,7 +519,6 @@ public class FmsLedgerServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         FmsLedgerMultiColumnRespVO result = ledgerService.getMultiColumn(reqVO, 10L);
-
         // 断言
         assertEquals(1, result.getColumns().size());
         assertEquals(bankSubject.getId(), CollUtil.getFirst(result.getColumns()).getSubjectId());
@@ -547,7 +545,6 @@ public class FmsLedgerServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<FmsLedgerAuxiliaryDetailRespVO> result = ledgerService.getAuxiliaryDetailList(reqVO, 10L);
-
         // 断言
         assertEquals(4, result.size());
         FmsLedgerAuxiliaryDetailRespVO voucherRow = CollUtil.findOne(result,
@@ -568,7 +565,6 @@ public class FmsLedgerServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<FmsLedgerAuxiliaryDetailRespVO> result = ledgerService.getAuxiliaryDetailList(reqVO, 10L);
-
         // 断言
         FmsLedgerAuxiliaryDetailRespVO voucherRow = CollUtil.findOne(result,
                 row -> row.getRowType().equals(FmsLedgerAuxiliaryDetailRespVO.ROW_TYPE_VOUCHER));
@@ -586,14 +582,13 @@ public class FmsLedgerServiceImplTest extends BaseDbUnitTest {
         reqVO.setAuxiliaryItemId(customerItem.getId());
         reqVO.setSubjectId(receivableSubject.getId());
 
-        // mock 财务参数为按实际净额方向展示
+        // mock 方法（财务参数为按实际净额方向展示）
         when(financeParameterService.getFinanceParameter(1L, 10L)).thenReturn(
                 new FmsFinanceParameterDO().setLedgerBalanceMode(
                         FmsLedgerBalanceModeEnum.OPPOSITE_TO_SUBJECT.getMode()));
 
         // 调用
         List<FmsLedgerAuxiliaryDetailRespVO> result = ledgerService.getAuxiliaryDetailList(reqVO, 10L);
-
         // 断言
         FmsLedgerAuxiliaryDetailRespVO voucherRow = CollUtil.findOne(result,
                 row -> row.getRowType().equals(FmsLedgerAuxiliaryDetailRespVO.ROW_TYPE_VOUCHER));
@@ -612,7 +607,6 @@ public class FmsLedgerServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<FmsLedgerAuxiliaryDetailRespVO> result = ledgerService.getAuxiliaryDetailList(reqVO, 10L);
-
         // 断言
         FmsLedgerAuxiliaryDetailRespVO voucherRow = CollUtil.findOne(result,
                 row -> row.getRowType().equals(FmsLedgerAuxiliaryDetailRespVO.ROW_TYPE_VOUCHER));
@@ -629,7 +623,6 @@ public class FmsLedgerServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<FmsLedgerAuxiliaryBalanceRespVO> result = ledgerService.getAuxiliaryBalanceList(reqVO, 10L);
-
         // 断言
         FmsLedgerAuxiliaryBalanceRespVO balance = CollUtil.getFirst(result);
         assertEquals(customerItem.getName(), balance.getName());
@@ -664,7 +657,6 @@ public class FmsLedgerServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<FmsLedgerAuxiliaryBalanceRespVO> result = ledgerService.getAuxiliaryBalanceList(reqVO, 10L);
-
         // 断言
         assertEquals(0, result.size());
     }
@@ -675,7 +667,7 @@ public class FmsLedgerServiceImplTest extends BaseDbUnitTest {
         FmsLedgerAuxiliaryListReqVO reqVO = buildAuxiliaryListReqVO();
         reqVO.setStartMonth("2025-12");
 
-        // 调用并断言
+        // 调用，并断言异常
         assertServiceException(() -> ledgerService.getAuxiliaryBalanceList(reqVO, 10L),
                 LEDGER_PERIOD_BEFORE_ACCOUNT_START);
     }
@@ -725,7 +717,6 @@ public class FmsLedgerServiceImplTest extends BaseDbUnitTest {
         BigDecimal balance = ledgerService.getAuxiliaryCombinationBalance(
                 1L, "2026-08", receivableSubject.getId(),
                 Collections.singletonList(customerItem.getId()), 10L);
-
         // 断言
         assertEquals(new BigDecimal("140.00"), balance);
     }

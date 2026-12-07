@@ -47,6 +47,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 
+/**
+ * {@link FmsClosingPeriodServiceImpl} 的单元测试类
+ *
+ * @author 芋道源码
+ */
 @Import(FmsClosingPeriodServiceImpl.class)
 public class FmsClosingPeriodServiceImplTest extends BaseDbUnitTest {
 
@@ -80,8 +85,10 @@ public class FmsClosingPeriodServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         LocalDateTime startTime = LocalDateTime.of(2026, 3, 1, 0, 0);
 
-        // 调用，并断言
-        assertEquals(YearMonth.of(2026, 3), closingPeriodService.getCurrentMonth(1L, startTime));
+        // 调用
+        YearMonth result = closingPeriodService.getCurrentMonth(1L, startTime);
+        // 断言
+        assertEquals(YearMonth.of(2026, 3), result);
     }
 
     @Test
@@ -92,9 +99,10 @@ public class FmsClosingPeriodServiceImplTest extends BaseDbUnitTest {
         closingPeriodMapper.insert(new FmsClosingPeriodDO()
                 .setClosingTime(LocalDateTime.of(2026, 7, 31, 0, 0)).setAccountSetId(1L));
 
-        // 调用，并断言
-        assertEquals(YearMonth.of(2026, 8), closingPeriodService.getCurrentMonth(
-                1L, LocalDateTime.of(2026, 3, 1, 0, 0)));
+        // 调用
+        YearMonth result = closingPeriodService.getCurrentMonth(1L, LocalDateTime.of(2026, 3, 1, 0, 0));
+        // 断言
+        assertEquals(YearMonth.of(2026, 8), result);
     }
 
     @Test
@@ -105,8 +113,10 @@ public class FmsClosingPeriodServiceImplTest extends BaseDbUnitTest {
                 new FmsAccountSetDO().setId(1L).setInitialized(true).setStartTime(startTime));
         closingPeriodMapper.insert(buildClosingPeriod(1L, YearMonth.of(2026, 8)));
 
-        // 调用，并断言
-        assertEquals("2026-08", closingPeriodService.getCurrentMonth(1L, 10L));
+        // 调用
+        String result = closingPeriodService.getCurrentMonth(1L, 10L);
+        // 断言
+        assertEquals("2026-08", result);
     }
 
     @Test
@@ -132,7 +142,6 @@ public class FmsClosingPeriodServiceImplTest extends BaseDbUnitTest {
         // 调用
         FmsClosingOverviewRespVO overview = closingPeriodService.getClosingOverview(
                 buildClosingQueryReqVO(), 10L);
-
         // 断言
         assertEquals(1L, overview.getPendingVoucherCount());
         assertEquals(3L, overview.getVoucherCount());
@@ -146,7 +155,6 @@ public class FmsClosingPeriodServiceImplTest extends BaseDbUnitTest {
         // 调用
         FmsClosingOverviewRespVO overview = closingPeriodService.getClosingOverview(
                 buildClosingQueryReqVO(), 10L);
-
         // 断言
         assertEquals(true, overview.getInitialBalanceBalanced());
         assertEquals(true, overview.getVoucherNumberContinuous());
@@ -187,12 +195,11 @@ public class FmsClosingPeriodServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         closingPeriodService.closePeriod(reqVO, 10L);
-
         // 断言
         assertNotNull(closingPeriodMapper.selectByPeriod(1L,
                 LocalDateTime.of(2026, 8, 1, 0, 0),
                 LocalDateTime.of(2026, 8, 31, 23, 59, 59)));
-        verify(closingVoucherService).updateClosingVoucherClosedByPeriod(1L,
+        verify(closingVoucherService).updateClosingVoucherListClosedByPeriod(1L,
                 LocalDateTime.of(2026, 8, 1, 0, 0),
                 LocalDateTimeUtils.endOfMonth(LocalDateTime.of(2026, 8, 1, 0, 0)), true);
     }
@@ -208,7 +215,6 @@ public class FmsClosingPeriodServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         closingPeriodService.closePeriod(reqVO, 10L);
-
         // 断言：目标期间之前的每个月都已登记结账
         assertNotNull(closingPeriodMapper.selectByPeriod(1L,
                 LocalDateTime.of(2026, 8, 1, 0, 0), LocalDateTimeUtils.endOfMonth(
@@ -216,7 +222,7 @@ public class FmsClosingPeriodServiceImplTest extends BaseDbUnitTest {
         assertNotNull(closingPeriodMapper.selectByPeriod(1L,
                 LocalDateTime.of(2026, 9, 1, 0, 0), LocalDateTimeUtils.endOfMonth(
                         LocalDateTime.of(2026, 9, 1, 0, 0))));
-        verify(closingVoucherService).updateClosingVoucherClosedByPeriod(1L,
+        verify(closingVoucherService).updateClosingVoucherListClosedByPeriod(1L,
                 LocalDateTime.of(2026, 9, 1, 0, 0),
                 LocalDateTimeUtils.endOfMonth(LocalDateTime.of(2026, 9, 1, 0, 0)), true);
     }
@@ -311,14 +317,13 @@ public class FmsClosingPeriodServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         closingPeriodService.cancelClosePeriod(reqVO, 10L);
-
         // 断言
         assertNull(closingPeriodMapper.selectByPeriod(1L,
                 LocalDateTime.of(2026, 8, 1, 0, 0),
                 LocalDateTime.of(2026, 8, 31, 23, 59, 59)));
         assertEquals(YearMonth.of(2026, 7), YearMonth.from(closingPeriodMapper
                 .selectLatestByAccountSetId(1L).getClosingTime()));
-        verify(closingVoucherService).updateClosingVoucherClosedByPeriod(1L,
+        verify(closingVoucherService).updateClosingVoucherListClosedByPeriod(1L,
                 LocalDateTime.of(2026, 8, 1, 0, 0),
                 LocalDateTimeUtils.endOfMonth(LocalDateTime.of(2026, 8, 1, 0, 0)), false);
     }
@@ -347,7 +352,7 @@ public class FmsClosingPeriodServiceImplTest extends BaseDbUnitTest {
         assertNotNull(closingPeriodMapper.selectByPeriod(1L,
                 LocalDateTime.of(2026, 8, 1, 0, 0),
                 LocalDateTimeUtils.endOfMonth(LocalDateTime.of(2026, 8, 1, 0, 0))));
-        verify(closingVoucherService, never()).updateClosingVoucherClosedByPeriod(
+        verify(closingVoucherService, never()).updateClosingVoucherListClosedByPeriod(
                 any(), any(), any(), eq(false));
     }
 
@@ -368,7 +373,6 @@ public class FmsClosingPeriodServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         closingPeriodService.cancelClosePeriod(reqVO, 10L);
-
         // 断言：目标期间及之后的结账均已撤销
         assertNull(closingPeriodMapper.selectByPeriod(1L,
                 LocalDateTime.of(2026, 7, 1, 0, 0), LocalDateTimeUtils.endOfMonth(
@@ -376,10 +380,10 @@ public class FmsClosingPeriodServiceImplTest extends BaseDbUnitTest {
         assertNull(closingPeriodMapper.selectByPeriod(1L,
                 LocalDateTime.of(2026, 8, 1, 0, 0), LocalDateTimeUtils.endOfMonth(
                         LocalDateTime.of(2026, 8, 1, 0, 0))));
-        verify(closingVoucherService).updateClosingVoucherClosedByPeriod(1L,
+        verify(closingVoucherService).updateClosingVoucherListClosedByPeriod(1L,
                 LocalDateTime.of(2026, 7, 1, 0, 0),
                 LocalDateTimeUtils.endOfMonth(LocalDateTime.of(2026, 7, 1, 0, 0)), false);
-        verify(closingVoucherService).updateClosingVoucherClosedByPeriod(1L,
+        verify(closingVoucherService).updateClosingVoucherListClosedByPeriod(1L,
                 LocalDateTime.of(2026, 8, 1, 0, 0),
                 LocalDateTimeUtils.endOfMonth(LocalDateTime.of(2026, 8, 1, 0, 0)), false);
     }
@@ -422,7 +426,7 @@ public class FmsClosingPeriodServiceImplTest extends BaseDbUnitTest {
         assertNull(closingPeriodMapper.selectByPeriod(1L,
                 LocalDateTime.of(2026, 8, 1, 0, 0),
                 LocalDateTimeUtils.endOfMonth(LocalDateTime.of(2026, 8, 1, 0, 0))));
-        verify(closingVoucherService, never()).updateClosingVoucherClosedByPeriod(any(), any(), any(), eq(true));
+        verify(closingVoucherService, never()).updateClosingVoucherListClosedByPeriod(any(), any(), any(), eq(true));
     }
 
 }
