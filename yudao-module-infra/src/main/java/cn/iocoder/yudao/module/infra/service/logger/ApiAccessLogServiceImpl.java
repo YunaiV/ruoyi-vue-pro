@@ -57,7 +57,7 @@ public class ApiAccessLogServiceImpl implements ApiAccessLogService {
 
     @Override
     @SuppressWarnings("DuplicatedCode")
-    public Integer cleanAccessLog(Integer exceedDay, Integer deleteLimit) {
+    public Integer cleanApiAccessLog(Integer exceedDay, Integer deleteLimit) {
         int count = 0;
         LocalDateTime expireDate = LocalDateTime.now().minusDays(exceedDay);
         // 循环删除，直到没有满足条件的数据

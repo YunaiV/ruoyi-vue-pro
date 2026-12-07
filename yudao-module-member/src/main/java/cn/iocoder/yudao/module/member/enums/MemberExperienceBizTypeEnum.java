@@ -40,7 +40,9 @@ public enum MemberExperienceBizTypeEnum {
      */
     private final String description;
     /**
-     * 是否为扣减积分
+     * 是否为增加经验
+     *
+     * false 表示扣减：增加会员经验时，传入的正数会被转成负数
      */
     private final boolean add;
 

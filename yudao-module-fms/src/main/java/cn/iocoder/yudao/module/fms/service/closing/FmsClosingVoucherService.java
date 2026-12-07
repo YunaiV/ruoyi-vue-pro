@@ -48,7 +48,7 @@ public interface FmsClosingVoucherService {
      * @param endTime 期间结束时间
      * @param closed 是否已结账
      */
-    void updateClosingVoucherClosedByPeriod(Long accountSetId, LocalDateTime beginTime,
+    void updateClosingVoucherListClosedByPeriod(Long accountSetId, LocalDateTime beginTime,
             LocalDateTime endTime, Boolean closed);
 
     /**

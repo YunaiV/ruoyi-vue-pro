@@ -1,12 +1,12 @@
 package cn.iocoder.yudao.module.ai1.enums.creation.drama;
 
 import cn.hutool.core.util.ArrayUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.core.ArrayValuable;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
 import java.util.Arrays;
-import java.util.Objects;
 
 /**
  * AI 短剧生成任务类型的枚举：管理端「生成任务」把 5 类记录上的状态汇总为一张视图
@@ -40,7 +40,7 @@ public enum AiDramaTaskTypeEnum implements ArrayValuable<Integer> {
     }
 
     public static AiDramaTaskTypeEnum valueOfType(Integer type) {
-        return ArrayUtil.firstMatch(o -> Objects.equals(o.getType(), type), values());
+        return ArrayUtil.firstMatch(o -> ObjUtil.equals(o.getType(), type), values());
     }
 
 }

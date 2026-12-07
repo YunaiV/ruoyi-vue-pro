@@ -369,6 +369,9 @@ public class GlobalExceptionHandler {
         return CommonResult.error(INTERNAL_SERVER_ERROR.getCode(), INTERNAL_SERVER_ERROR.getMsg());
     }
 
+    /**
+     * 异步记录 API 错误日志；构建或提交失败只打印日志，不影响异常响应的返回
+     */
     private void createExceptionLog(HttpServletRequest req, Throwable e) {
         // 插入错误日志
         ApiErrorLogCreateReqDTO errorLog = new ApiErrorLogCreateReqDTO();
@@ -382,26 +385,33 @@ public class GlobalExceptionHandler {
         }
     }
 
+    /**
+     * 填充错误日志：登录用户、异常信息与抛出位置、请求信息；请求参数按访问日志的规则脱敏
+     *
+     * @param errorLog 待填充的错误日志
+     * @param request 请求
+     * @param e 异常，堆栈不能为空
+     */
     private void buildExceptionLog(ApiErrorLogCreateReqDTO errorLog, HttpServletRequest request, Throwable e) {
         // 处理用户信息
-        errorLog.setUserId(WebFrameworkUtils.getLoginUserId(request));
-        errorLog.setUserType(WebFrameworkUtils.getLoginUserType(request));
+        errorLog.setUserId(WebFrameworkUtils.getLoginUserId(request))
+                .setUserType(WebFrameworkUtils.getLoginUserType(request));
         // 设置异常字段
-        errorLog.setExceptionName(e.getClass().getName());
-        errorLog.setExceptionMessage(ExceptionUtil.getMessage(e));
-        errorLog.setExceptionRootCauseMessage(ExceptionUtil.getRootCauseMessage(e));
-        errorLog.setExceptionStackTrace(ExceptionUtil.stacktraceToString(e));
+        errorLog.setExceptionName(e.getClass().getName())
+                .setExceptionMessage(ExceptionUtil.getMessage(e))
+                .setExceptionRootCauseMessage(ExceptionUtil.getRootCauseMessage(e))
+                .setExceptionStackTrace(ExceptionUtil.stacktraceToString(e));
         StackTraceElement[] stackTraceElements = e.getStackTrace();
         Assert.notEmpty(stackTraceElements, "异常 stackTraceElements 不能为空");
         StackTraceElement stackTraceElement = stackTraceElements[0];
-        errorLog.setExceptionClassName(stackTraceElement.getClassName());
-        errorLog.setExceptionFileName(stackTraceElement.getFileName());
-        errorLog.setExceptionMethodName(stackTraceElement.getMethodName());
-        errorLog.setExceptionLineNumber(stackTraceElement.getLineNumber());
+        errorLog.setExceptionClassName(stackTraceElement.getClassName())
+                .setExceptionFileName(stackTraceElement.getFileName())
+                .setExceptionMethodName(stackTraceElement.getMethodName())
+                .setExceptionLineNumber(stackTraceElement.getLineNumber());
         // 设置其它字段
-        errorLog.setTraceId(TracerUtils.getTraceId());
-        errorLog.setApplicationName(applicationName);
-        errorLog.setRequestUrl(request.getRequestURI());
+        errorLog.setTraceId(TracerUtils.getTraceId())
+                .setApplicationName(applicationName)
+                .setRequestUrl(request.getRequestURI());
         // 请求参数与访问日志使用相同的脱敏规则，异常堆栈不受影响
         ApiAccessLog accessLogAnnotation = ApiAccessLogFilter.getApiAccessLogAnnotation(
                 (HandlerMethod) request.getAttribute(ApiAccessLogInterceptor.ATTRIBUTE_HANDLER_METHOD));
@@ -409,11 +419,11 @@ public class GlobalExceptionHandler {
         Map<String, Object> requestParams = MapUtil.<String, Object>builder()
                 .put("query", ApiAccessLogFilter.sanitizeParamMap(ServletUtils.getParamMap(request), sanitizeKeys))
                 .put("body", ApiAccessLogFilter.sanitizeJson(ServletUtils.getBody(request), sanitizeKeys)).build();
-        errorLog.setRequestParams(JsonUtils.toJsonString(requestParams));
-        errorLog.setRequestMethod(request.getMethod());
-        errorLog.setUserAgent(ServletUtils.getUserAgent(request));
-        errorLog.setUserIp(ServletUtils.getClientIP(request));
-        errorLog.setExceptionTime(LocalDateTime.now());
+        errorLog.setRequestParams(JsonUtils.toJsonString(requestParams))
+                .setRequestMethod(request.getMethod())
+                .setUserAgent(ServletUtils.getUserAgent(request))
+                .setUserIp(ServletUtils.getClientIP(request))
+                .setExceptionTime(LocalDateTime.now());
     }
 
     /**

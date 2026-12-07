@@ -89,7 +89,7 @@ public class ErpPurchaseInController {
     @Parameter(name = "ids", description = "编号数组", required = true)
     @PreAuthorize("@ss.hasPermission('erp:purchase-in:delete')")
     public CommonResult<Boolean> deletePurchaseIn(@RequestParam("ids") List<Long> ids) {
-        purchaseInService.deletePurchaseIn(ids);
+        purchaseInService.deletePurchaseInList(ids);
         return success(true);
     }
 

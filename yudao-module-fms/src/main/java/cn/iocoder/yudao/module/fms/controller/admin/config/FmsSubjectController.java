@@ -80,7 +80,7 @@ public class FmsSubjectController {
     @Operation(summary = "更新科目状态")
     @PreAuthorize("@ss.hasPermission('fms:config:subject:update')")
     public CommonResult<Boolean> updateSubjectStatus(@Valid @RequestBody FmsSubjectStatusReqVO statusReqVO) {
-        subjectService.updateSubjectStatus(statusReqVO, getLoginUserId());
+        subjectService.updateSubjectListStatus(statusReqVO, getLoginUserId());
         return success(true);
     }
 

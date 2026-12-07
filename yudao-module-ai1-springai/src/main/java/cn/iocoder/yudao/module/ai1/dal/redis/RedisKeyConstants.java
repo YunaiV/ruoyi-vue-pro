@@ -53,10 +53,31 @@ public interface RedisKeyConstants {
     String SESSION_STOP_TOPIC = "ai1:session:stop";
 
     /**
+     * 会话事件通知：根会话 SSE 连接的跨节点触发通道。子 Agent 终态、根会话的新回复（自动续轮）就绪后广播，
+     * 各节点送达本节点跟随该根会话的连接
+     * <p>
+     * 消息内容为 JSON：根会话编号，子 Agent 终态时另带 subagent_done 事件的 data
+     */
+    String SESSION_EVENT_TOPIC = "ai1:session:event";
+
+    /**
      * 知识库文档导入锁：同一知识库的导入判重与写入串行；使用 Redisson 看门狗续期
      * <p>
      * KEY 格式：ai1:knowledge:document-import-lock:{tenantId}:{knowledgeId}
      */
     String KNOWLEDGE_DOCUMENT_IMPORT_LOCK = "ai1:knowledge:document-import-lock:%s:%d";
+
+    /**
+     * 共享沙箱实例的技能快照同步锁：同一实例的「重读 Agent 技能绑定与授权、写入快照、校验与移除其它会话的快照」串行；
+     * 使用 Redisson 看门狗续期，短等待，等不到时本轮不可用
+     * <p>
+     * 只有共享实例加锁：独立实例的技能目录只挂给本会话的容器，同一会话的执行本来就串行，不加锁。
+     * 共享实例的技能目录整体挂在同一容器内，各会话的快照互相可见；不串行时，会话 A 读到撤权（或解绑）前的技能后，
+     * 会话 B 读到新授权、校验并移除了过期快照，A 之后才写入，已撤权的内容就重新出现在 B 正在使用的容器中。
+     * 写入后再复核也只能事后移除，期间仍可见，因此用实例级的锁把「读取 → 写入 → 校验」放在一起
+     * <p>
+     * KEY 格式：ai1:sandbox:skill-sync-lock:{instanceId}
+     */
+    String SANDBOX_SKILL_SYNC_LOCK = "ai1:sandbox:skill-sync-lock:%d";
 
 }

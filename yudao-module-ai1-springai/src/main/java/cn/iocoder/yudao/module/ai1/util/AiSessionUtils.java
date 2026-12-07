@@ -87,6 +87,35 @@ public class AiSessionUtils {
     }
 
     /**
+     * 获得上下文摘要消息的压缩记录：取第一个 compaction 分块
+     *
+     * @param parts 内容分块
+     * @return 压缩记录；不是摘要消息或缺少分块时返回 null
+     */
+    public static AiSessionMessageDO.Compaction getCompaction(List<AiSessionMessageDO.Part> parts) {
+        if (CollUtil.isEmpty(parts)) {
+            return null;
+        }
+        return parts.stream()
+                .filter(part -> AiSessionMessagePartTypeEnum.isCompaction(part.getType()) && part.getCompaction() != null)
+                .map(AiSessionMessageDO.Part::getCompaction).findFirst().orElse(null);
+    }
+
+    /**
+     * 构建上下文摘要消息的内容分块：正文分块 + 压缩记录分块
+     *
+     * @param text       摘要正文
+     * @param compaction 压缩记录
+     * @return 内容分块列表
+     */
+    public static List<AiSessionMessageDO.Part> buildCompactSummaryParts(String text, AiSessionMessageDO.Compaction compaction) {
+        List<AiSessionMessageDO.Part> parts = buildTextParts(text);
+        parts.add(AiSessionMessageDO.Part.builder().id(PART_ID_PREFIX + 2)
+                .type(AiSessionMessagePartTypeEnum.COMPACTION.getType()).compaction(compaction).build());
+        return parts;
+    }
+
+    /**
      * 构建单个正文分块，用于用户消息
      *
      * @param text 正文

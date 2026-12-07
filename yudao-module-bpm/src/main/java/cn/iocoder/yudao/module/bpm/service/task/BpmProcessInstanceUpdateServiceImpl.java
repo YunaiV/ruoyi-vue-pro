@@ -266,7 +266,7 @@ public class BpmProcessInstanceUpdateServiceImpl implements BpmProcessInstanceUp
             throw exception(PROCESS_INSTANCE_CANCEL_FAIL_NOT_EXISTS);
         }
         // 1.2 只能取消自己的
-        if (!Objects.equals(instance.getStartUserId(), String.valueOf(userId))) {
+        if (ObjUtil.notEqual(instance.getStartUserId(), String.valueOf(userId))) {
             throw exception(PROCESS_INSTANCE_CANCEL_FAIL_NOT_SELF);
         }
         // 1.3 校验允许撤销审批中的申请
@@ -362,7 +362,7 @@ public class BpmProcessInstanceUpdateServiceImpl implements BpmProcessInstanceUp
 
         // 1.3 如果子流程拒绝，设置其父流程也为拒绝状态，且结束父流程
         // 相关问题链接：https://t.zsxq.com/kZhyb
-        if (Objects.equals(status, BpmProcessInstanceStatusEnum.REJECT.getStatus())
+        if (BpmProcessInstanceStatusEnum.isRejectStatus(status)
                 && StrUtil.isNotBlank(instance.getSuperExecutionId())) {
             // 1.3.1 获取父流程实例 并标记为不通过
             Execution execution = runtimeService.createExecutionQuery().executionId(instance.getSuperExecutionId()).singleResult();
@@ -387,7 +387,7 @@ public class BpmProcessInstanceUpdateServiceImpl implements BpmProcessInstanceUp
         if (Objects.equals(status, BpmProcessInstanceStatusEnum.APPROVE.getStatus())) {
             messageService.sendMessageWhenProcessInstanceApprove(
                     BpmProcessInstanceConvert.INSTANCE.buildProcessInstanceApproveMessage(instance));
-        } else if (Objects.equals(status, BpmProcessInstanceStatusEnum.REJECT.getStatus())) {
+        } else if (BpmProcessInstanceStatusEnum.isRejectStatus(status)) {
             messageService.sendMessageWhenProcessInstanceReject(
                     BpmProcessInstanceConvert.INSTANCE.buildProcessInstanceRejectMessage(instance, reason));
         }

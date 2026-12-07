@@ -77,7 +77,7 @@ public class DiscountActivityServiceImpl implements DiscountActivityService {
     public void updateDiscountActivity(DiscountActivityUpdateReqVO updateReqVO) {
         // 校验存在
         DiscountActivityDO discountActivity = validateDiscountActivityExists(updateReqVO.getId());
-        if (discountActivity.getStatus().equals(CommonStatusEnum.DISABLE.getStatus())) { // 已关闭的活动，不能修改噢
+        if (CommonStatusEnum.isDisable(discountActivity.getStatus())) { // 已关闭的活动，不能修改噢
             throw exception(DISCOUNT_ACTIVITY_UPDATE_FAIL_STATUS_CLOSED);
         }
         // 校验商品是否冲突
@@ -89,10 +89,10 @@ public class DiscountActivityServiceImpl implements DiscountActivityService {
         DiscountActivityDO updateObj = DiscountActivityConvert.INSTANCE.convert(updateReqVO);
         discountActivityMapper.updateById(updateObj);
         // 更新商品
-        updateDiscountProduct(updateObj, updateReqVO.getProducts());
+        updateDiscountProductList(updateObj, updateReqVO.getProducts());
     }
 
-    private void updateDiscountProduct(DiscountActivityDO activity, List<DiscountActivityCreateReqVO.Product> products) {
+    private void updateDiscountProductList(DiscountActivityDO activity, List<DiscountActivityCreateReqVO.Product> products) {
         // 第一步，对比新老数据，获得添加、修改、删除的列表
         List<DiscountProductDO> newList = BeanUtils.toBean(products, DiscountProductDO.class,
                 product -> product.setActivityId(activity.getId())
@@ -133,7 +133,7 @@ public class DiscountActivityServiceImpl implements DiscountActivityService {
             activityList.removeIf(item -> ObjectUtil.equal(item.getId(), id));
         }
         // 1.2 查询活动下的所有商品
-        List<DiscountProductDO> productList = discountProductMapper.selectListByActivityId(
+        List<DiscountProductDO> productList = discountProductMapper.selectListByActivityIds(
                 convertList(activityList, DiscountActivityDO::getId));
         Map<Long, List<DiscountProductDO>> productListMap = convertMultiMap(productList, DiscountProductDO::getActivityId);
 
@@ -170,14 +170,14 @@ public class DiscountActivityServiceImpl implements DiscountActivityService {
     public void closeDiscountActivity(Long id) {
         // 校验存在
         DiscountActivityDO activity = validateDiscountActivityExists(id);
-        if (activity.getStatus().equals(CommonStatusEnum.DISABLE.getStatus())) { // 已关闭的活动，不能关闭噢
+        if (CommonStatusEnum.isDisable(activity.getStatus())) { // 已关闭的活动，不能关闭噢
             throw exception(DISCOUNT_ACTIVITY_CLOSE_FAIL_STATUS_CLOSED);
         }
 
         // 更新活动状态
         discountActivityMapper.updateById(new DiscountActivityDO().setId(id).setStatus(CommonStatusEnum.DISABLE.getStatus()));
         // 更新活动商品状态
-        discountProductMapper.updateByActivityId(new DiscountProductDO().setActivityId(id).setActivityStatus(
+        discountProductMapper.updateListByActivityId(new DiscountProductDO().setActivityId(id).setActivityStatus(
                 CommonStatusEnum.DISABLE.getStatus()));
     }
 
@@ -192,7 +192,7 @@ public class DiscountActivityServiceImpl implements DiscountActivityService {
         // 删除活动
         discountActivityMapper.deleteById(id);
         // 删除活动商品
-        discountProductMapper.deleteByActivityId(id);
+        discountProductMapper.deleteListByActivityId(id);
     }
 
     private DiscountActivityDO validateDiscountActivityExists(Long id) {
@@ -214,16 +214,16 @@ public class DiscountActivityServiceImpl implements DiscountActivityService {
     }
 
     @Override
-    public List<DiscountProductDO> getDiscountProductsByActivityId(Long activityId) {
+    public List<DiscountProductDO> getDiscountProductListByActivityId(Long activityId) {
         return discountProductMapper.selectListByActivityId(activityId);
     }
 
     @Override
-    public List<DiscountProductDO> getDiscountProductsByActivityId(Collection<Long> activityIds) {
+    public List<DiscountProductDO> getDiscountProductListByActivityIds(Collection<Long> activityIds) {
         if (CollUtil.isEmpty(activityIds)) {
             return CollUtil.newArrayList();
         }
-        return discountProductMapper.selectList(DiscountProductDO::getActivityId, activityIds);
+        return discountProductMapper.selectListByActivityIds(activityIds);
     }
 
     @Override

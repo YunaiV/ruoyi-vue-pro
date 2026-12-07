@@ -9,10 +9,9 @@ import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
-import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
+import com.baomidou.mybatisplus.extension.handlers.Jackson3TypeHandler;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 
 // TODO DONE @AI：字段要分块么？和界面可以对齐那种感觉？（按 KnowledgeForm 的「基本信息 / 检索 / 解析」三个 Tab 分块，另加归属与公开；字段名、映射不变）
 
@@ -24,7 +23,6 @@ import lombok.EqualsAndHashCode;
 @TableName(value = "ai1_knowledge", autoResultMap = true)
 @KeySequence("ai1_knowledge_seq") // 用于 Oracle、PostgreSQL、Kingbase、DB2、H2 数据库的主键自增。如果是 MySQL 等数据库，可不写。
 @Data
-@EqualsAndHashCode(callSuper = true)
 public class AiKnowledgeDO extends TenantBaseDO {
 
     // ========== 基本信息 ==========
@@ -55,7 +53,7 @@ public class AiKnowledgeDO extends TenantBaseDO {
     /**
      * 上传去重配置；为空按默认值处理
      */
-    @TableField(typeHandler = JacksonTypeHandler.class)
+    @TableField(typeHandler = Jackson3TypeHandler.class)
     private DedupConfig dedupConfig;
 
     // ========== 归属与公开 ==========
@@ -104,7 +102,7 @@ public class AiKnowledgeDO extends TenantBaseDO {
     /**
      * 检索配置
      */
-    @TableField(typeHandler = JacksonTypeHandler.class)
+    @TableField(typeHandler = Jackson3TypeHandler.class)
     private SearchConfig searchConfig;
     /**
      * 全文索引状态
@@ -118,7 +116,7 @@ public class AiKnowledgeDO extends TenantBaseDO {
     /**
      * 解析配置；为空表示内置解析加默认选项
      */
-    @TableField(typeHandler = JacksonTypeHandler.class)
+    @TableField(typeHandler = Jackson3TypeHandler.class)
     private ParseConfig parseConfig;
     /**
      * 图片文字识别（OCR）模型编号，是否调用看 {@link ParseConfig#getImageOcrEnabled()}

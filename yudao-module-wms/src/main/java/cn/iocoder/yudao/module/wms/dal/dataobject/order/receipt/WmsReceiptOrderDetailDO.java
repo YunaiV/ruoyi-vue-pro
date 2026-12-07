@@ -18,8 +18,6 @@ import java.math.BigDecimal;
 @TableName("wms_receipt_order_detail")
 @KeySequence("wms_receipt_order_detail_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
@@ -30,6 +28,7 @@ public class WmsReceiptOrderDetailDO extends BaseDO {
      */
     @TableId
     private Long id;
+
     // ========= 单据商品字段 =========
 
     /**

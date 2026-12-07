@@ -297,7 +297,7 @@ public class BpmTaskQueryServiceImpl implements BpmTaskQueryService {
     }
 
     @Override
-    public List<Task> getTasksByProcessInstanceIds(List<String> processInstanceIds) {
+    public List<Task> getTaskListByProcessInstanceIds(List<String> processInstanceIds) {
         if (CollUtil.isEmpty(processInstanceIds)) {
             return Collections.emptyList();
         }
@@ -368,7 +368,7 @@ public class BpmTaskQueryServiceImpl implements BpmTaskQueryService {
     }
 
     @Override
-    public List<HistoricTaskInstance> getHistoricTasks(Collection<String> taskIds) {
+    public List<HistoricTaskInstance> getHistoricTaskList(Collection<String> taskIds) {
         if (CollUtil.isEmpty(taskIds)) {
             return Collections.emptyList();
         }
@@ -480,7 +480,7 @@ public class BpmTaskQueryServiceImpl implements BpmTaskQueryService {
     }
 
     @Override
-    public List<Attachment> getAttachments(String processInstanceId, Set<String> taskIds, BpmAttachmentTypeEnum attachmentType) {
+    public List<Attachment> getAttachmentList(String processInstanceId, Set<String> taskIds, BpmAttachmentTypeEnum attachmentType) {
         List<Attachment> result = taskService.getProcessInstanceAttachments(processInstanceId);
         if (CollUtil.isNotEmpty(taskIds)) {
             result = filterList(result, attachment -> taskIds.contains(attachment.getTaskId()));

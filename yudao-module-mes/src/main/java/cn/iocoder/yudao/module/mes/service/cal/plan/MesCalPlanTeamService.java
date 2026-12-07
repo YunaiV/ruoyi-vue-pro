@@ -49,6 +49,6 @@ public interface MesCalPlanTeamService {
      *
      * @param planId 排班计划编号
      */
-    void deleteByPlanId(Long planId);
+    void deletePlanTeamByPlanId(Long planId);
 
 }

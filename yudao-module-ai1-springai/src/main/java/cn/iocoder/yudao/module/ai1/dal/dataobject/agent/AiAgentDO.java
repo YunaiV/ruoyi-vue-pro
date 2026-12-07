@@ -7,13 +7,14 @@ import cn.iocoder.yudao.module.ai1.dal.dataobject.knowledge.AiKnowledgeDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.mcp.AiMcpDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelProviderDO;
+import cn.iocoder.yudao.module.ai1.dal.dataobject.sandbox.AiSandboxConfigDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.skill.AiSkillDO;
 import cn.iocoder.yudao.module.ai1.enums.DictTypeConstants;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
-import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
+import com.baomidou.mybatisplus.extension.handlers.Jackson3TypeHandler;
 import lombok.*;
 
 import java.util.List;
@@ -26,8 +27,6 @@ import java.util.List;
 @TableName(value = "ai1_agent", autoResultMap = true)
 @KeySequence("ai1_agent_seq") // 用于 Oracle、PostgreSQL、Kingbase、DB2、H2 数据库的主键自增。如果是 MySQL 等数据库，可不写。
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
@@ -126,7 +125,7 @@ public class AiAgentDO extends TenantBaseDO {
     /**
      * 预设问题，新会话空态的快捷问题，最多 {@link #PRESET_QUESTION_MAX_COUNT} 条
      */
-    @TableField(typeHandler = JacksonTypeHandler.class)
+    @TableField(typeHandler = Jackson3TypeHandler.class)
     private List<String> presetQuestions;
 
     // ========== 能力挂载 ==========
@@ -172,5 +171,22 @@ public class AiAgentDO extends TenantBaseDO {
      * 是否开启长期记忆：开启后对话时注入记忆，并由 Job 归档已完成的消息
      */
     private Boolean memoryEnabled;
+    /**
+     * 是否启用子 Agent：开启后对话时注册 call_agent 工具，委派任务给 {@link #subAgentIds}
+     */
+    private Boolean subAgentEnabled;
+    /**
+     * 子 Agent 编号集合
+     *
+     * 关联 {@link AiAgentDO#getId()}；运行时只保留当前用户可用的 Agent
+     */
+    @TableField(typeHandler = LongListTypeHandler.class)
+    private List<Long> subAgentIds;
+    /**
+     * 沙箱配置编号：为空表示无沙箱（默认），技能走 read_skill；非空时执行前确保本会话的容器就绪，并挂载容器内执行的 Shell 工具
+     *
+     * 关联 {@link AiSandboxConfigDO#getId()}
+     */
+    private Long sandboxConfigId;
 
 }

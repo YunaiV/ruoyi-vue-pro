@@ -35,6 +35,11 @@ public class JsonUtils {
     @Getter
     private static ObjectMapper objectMapper = buildObjectMapper();
 
+    /**
+     * 构建默认的 ObjectMapper：LocalDateTime 按时间戳读写，忽略空 Bean 和未知属性，序列化时不输出 null 字段
+     *
+     * 启用 Jackson 自动配置时，会通过 {@link #init(ObjectMapper)} 替换为 Spring 容器中的 ObjectMapper
+     */
     private static ObjectMapper buildObjectMapper() {
         SimpleModule simpleModule = new SimpleModule()
                 // 解决 LocalDateTime 的序列化

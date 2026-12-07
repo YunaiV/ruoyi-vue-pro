@@ -24,7 +24,7 @@ public interface ImRtcCallMapper extends BaseMapperX<ImRtcCallDO> {
         return selectOne(ImRtcCallDO::getRoom, room);
     }
 
-    default ImRtcCallDO selectLastOneByGroupIdAndStatusIn(Long groupId, Collection<Integer> statuses) {
+    default ImRtcCallDO selectLastOneByGroupIdAndStatuses(Long groupId, Collection<Integer> statuses) {
         return selectLastOne(new LambdaQueryWrapperX<ImRtcCallDO>()
                 .eq(ImRtcCallDO::getGroupId, groupId)
                 .in(ImRtcCallDO::getStatus, statuses));
@@ -37,13 +37,13 @@ public interface ImRtcCallMapper extends BaseMapperX<ImRtcCallDO> {
     }
 
     @SuppressWarnings("UnusedReturnValue")
-    default int updateByIdAndStatusIn(Long id, Collection<Integer> statuses, ImRtcCallDO updateObj) {
+    default int updateByIdAndStatuses(Long id, Collection<Integer> statuses, ImRtcCallDO updateObj) {
         return update(updateObj, Wrappers.<ImRtcCallDO>lambdaUpdate()
                 .eq(ImRtcCallDO::getId, id)
                 .in(ImRtcCallDO::getStatus, statuses));
     }
 
-    default List<ImRtcCallDO> selectListByStatusInAndStartTimeBefore(Collection<Integer> statuses,
+    default List<ImRtcCallDO> selectListByStatusesAndStartTimeBefore(Collection<Integer> statuses,
                                                                     LocalDateTime startTimeBefore) {
         return selectList(new LambdaQueryWrapperX<ImRtcCallDO>()
                 .in(ImRtcCallDO::getStatus, statuses)

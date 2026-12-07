@@ -9,8 +9,6 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.extension.handlers.Jackson3TypeHandler;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -23,8 +21,6 @@ import java.util.List;
 @TableName(value = "oa_work_report", autoResultMap = true)
 @KeySequence("oa_work_report_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class OaWorkReportDO extends BaseDO {
 
     /**

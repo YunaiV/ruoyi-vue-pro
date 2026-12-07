@@ -4,6 +4,7 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.ai1.controller.admin.model.vo.provider.AiModelProviderConnectRespVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.model.vo.provider.AiModelProviderImportModelsReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.model.vo.provider.AiModelProviderPageReqVO;
+import cn.iocoder.yudao.module.ai1.controller.admin.model.vo.provider.AiModelProviderRemoteModelRespVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.model.vo.provider.AiModelProviderSaveReqVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelProviderDO;
 import jakarta.validation.Valid;
@@ -113,15 +114,25 @@ public interface AiModelProviderService {
     AiModelProviderConnectRespVO testModelProvider(Long id);
 
     /**
-     * 拉取供应商的远程模型标识列表
+     * 拉取供应商的远程模型列表：模型标识，以及按供应商返回的元数据解析的上下文窗口、输出 Token 上限
+     *
+     * @param id 编号
+     * @return 远程模型列表
+     */
+    List<AiModelProviderRemoteModelRespVO> getRemoteModelList(Long id);
+
+    /**
+     * 获得供应商下已导入的模型标识列表，含已停用的，用于导入弹窗标记已导入
      *
      * @param id 编号
      * @return 模型标识列表
      */
-    List<String> getRemoteModelList(Long id);
+    List<String> getImportedModelList(Long id);
 
     /**
      * 导入远程模型为对话模型；已存在的模型标识跳过
+     *
+     * 每个模型都要带上下文窗口、输出 Token 上限，缺失或无效时拒绝；导入后为开启
      *
      * @param reqVO 导入信息
      * @return 导入数量

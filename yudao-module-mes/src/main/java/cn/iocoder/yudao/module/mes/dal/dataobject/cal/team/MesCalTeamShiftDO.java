@@ -18,8 +18,6 @@ import java.time.LocalDateTime;
 @TableName("mes_cal_team_shift")
 @KeySequence("mes_cal_team_shift_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

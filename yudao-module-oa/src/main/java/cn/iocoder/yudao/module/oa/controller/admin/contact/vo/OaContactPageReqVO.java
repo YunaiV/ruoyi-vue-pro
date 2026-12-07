@@ -4,11 +4,9 @@ import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Pattern;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 
 @Schema(description = "管理后台 - OA 外部联系人分页 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
 public class OaContactPageReqVO extends PageParam {
 
     @Schema(description = "姓名、拼音、手机或公司名称关键字", example = "张三")

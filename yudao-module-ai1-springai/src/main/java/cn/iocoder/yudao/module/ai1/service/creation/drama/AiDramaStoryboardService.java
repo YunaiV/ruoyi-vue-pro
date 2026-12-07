@@ -106,13 +106,15 @@ public interface AiDramaStoryboardService {
     void deleteStoryboardMy(Long userId, Long id);
 
     /**
-     * 替换剧本的分镜：在事务中删除该剧本旧的、插入新的，其它剧本版本的分镜保留；用于由剧本拆分分镜
+     * 整组更新剧本的分镜：在事务中删除该剧本旧的、插入新的，其它剧本版本的分镜保留；用于由剧本拆分分镜
+     *
+     * 与 {@link #updateStoryboardList(List)} 的区别：本方法按剧本整组替换，不按分镜编号逐条更新
      *
      * @param projectId 项目编号
      * @param scriptId 剧本编号
      * @param storyboards 新的分镜列表
      */
-    void replaceStoryboardList(Long projectId, Long scriptId, List<AiDramaStoryboardDO> storyboards);
+    void updateStoryboardList(Long projectId, Long scriptId, List<AiDramaStoryboardDO> storyboards);
 
     /**
      * 删除项目的全部分镜
@@ -122,7 +124,7 @@ public interface AiDramaStoryboardService {
     void deleteStoryboardListByProjectId(Long projectId);
 
     /**
-     * 批量更新分镜：用于摄影规则、表演指导、关键帧规划的生成结果
+     * 批量更新分镜：按各自的编号逐条更新，不增删；用于摄影规则、表演指导、关键帧规划的生成结果
      *
      * @param updateList 更新的分镜，需要有编号
      */

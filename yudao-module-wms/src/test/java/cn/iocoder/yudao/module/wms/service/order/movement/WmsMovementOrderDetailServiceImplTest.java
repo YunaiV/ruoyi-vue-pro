@@ -15,13 +15,21 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.wms.enums.ErrorCodeConstants.MOVEMENT_ORDER_DETAIL_NOT_EXISTS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+/**
+ * {@link WmsMovementOrderDetailServiceImpl} 的单元测试类
+ *
+ * @author 芋道源码
+ */
 @Import(WmsMovementOrderDetailServiceImpl.class)
 public class WmsMovementOrderDetailServiceImplTest extends BaseDbUnitTest {
 
@@ -36,7 +44,7 @@ public class WmsMovementOrderDetailServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreateMovementOrderDetailList_success() {
-        // mock 数据
+        // 准备参数
         Long orderId = 10L;
         WmsMovementOrderSaveReqVO reqVO = createMovementOrderReqVO(
                 createMovementOrderDetailReqVO(null, 1001L, "1.00"),
@@ -44,31 +52,31 @@ public class WmsMovementOrderDetailServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         movementOrderDetailService.createMovementOrderDetailList(orderId, reqVO);
-
-        // 断言
-        List<WmsMovementOrderDetailDO> details = movementOrderDetailMapper.selectListByOrderId(orderId);
-        assertEquals(2, details.size());
-        assertEquals(orderId, details.get(0).getOrderId());
-        assertEquals(orderId, details.get(1).getOrderId());
-        assertEquals(100L, details.get(0).getSourceWarehouseId());
-        assertEquals(200L, details.get(0).getTargetWarehouseId());
-        assertEquals(0, new BigDecimal("100.00").compareTo(details.get(0).getTotalPrice()));
-        assertEquals(0, new BigDecimal("200.00").compareTo(details.get(1).getTotalPrice()));
+        // 断言：查询不带排序，按 SKU 取明细
+        Map<Long, WmsMovementOrderDetailDO> detailMap = convertMap(
+                movementOrderDetailMapper.selectListByOrderId(orderId), WmsMovementOrderDetailDO::getSkuId);
+        assertEquals(2, detailMap.size());
+        assertEquals(orderId, detailMap.get(1001L).getOrderId());
+        assertEquals(orderId, detailMap.get(1002L).getOrderId());
+        assertEquals(100L, detailMap.get(1001L).getSourceWarehouseId());
+        assertEquals(200L, detailMap.get(1001L).getTargetWarehouseId());
+        assertEquals(0, new BigDecimal("100.00").compareTo(detailMap.get(1001L).getTotalPrice()));
+        assertEquals(0, new BigDecimal("200.00").compareTo(detailMap.get(1002L).getTotalPrice()));
     }
 
     @Test
     public void testCreateMovementOrderDetailList_ignoreId() {
-        // mock 数据
+        // 准备参数
         WmsMovementOrderSaveReqVO reqVO = createMovementOrderReqVO(
                 createMovementOrderDetailReqVO(999L, 1001L, "1.00"));
 
         // 调用
         movementOrderDetailService.createMovementOrderDetailList(10L, reqVO);
-
-        // 断言
+        // 断言：传入的编号不被采用，由数据库重新分配
         List<WmsMovementOrderDetailDO> details = movementOrderDetailMapper.selectListByOrderId(10L);
         assertEquals(1, details.size());
         assertNotNull(details.get(0).getId());
+        assertNotEquals(999L, details.get(0).getId());
         assertEquals(1001L, details.get(0).getSkuId());
     }
 
@@ -80,13 +88,13 @@ public class WmsMovementOrderDetailServiceImplTest extends BaseDbUnitTest {
         WmsMovementOrderDetailDO detail02 = createMovementOrderDetail(orderId, 1002L, "2.00");
         movementOrderDetailMapper.insert(detail01);
         movementOrderDetailMapper.insert(detail02);
+        // 准备参数
         WmsMovementOrderSaveReqVO reqVO = createMovementOrderReqVO(
                 createMovementOrderDetailReqVO(detail01.getId(), 2001L, "11.00"),
                 createMovementOrderDetailReqVO(null, 2002L, "22.00"));
 
         // 调用
         movementOrderDetailService.updateMovementOrderDetailList(orderId, reqVO);
-
         // 断言：修改
         WmsMovementOrderDetailDO dbUpdateDetail = movementOrderDetailMapper.selectById(detail01.getId());
         assertNotNull(dbUpdateDetail);
@@ -112,13 +120,31 @@ public class WmsMovementOrderDetailServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testUpdateMovementOrderDetailList_detailNotExists() {
-        // mock 数据
+        // 准备参数
         WmsMovementOrderSaveReqVO reqVO = createMovementOrderReqVO(
                 createMovementOrderDetailReqVO(999L, 1001L, "1.00"));
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> movementOrderDetailService.updateMovementOrderDetailList(10L, reqVO),
                 MOVEMENT_ORDER_DETAIL_NOT_EXISTS);
+    }
+
+    @Test
+    public void testUpdateMovementOrderDetailList_detailOfOtherOrder() {
+        // mock 数据（另一张移库单的明细）
+        WmsMovementOrderDetailDO otherDetail = createMovementOrderDetail(20L, 1001L, "1.00");
+        movementOrderDetailMapper.insert(otherDetail);
+        // 准备参数：更新移库单 10 的明细，却带了移库单 20 的明细编号
+        WmsMovementOrderSaveReqVO reqVO = createMovementOrderReqVO(
+                createMovementOrderDetailReqVO(otherDetail.getId(), 2001L, "11.00"));
+
+        // 调用，并断言异常
+        assertServiceException(() -> movementOrderDetailService.updateMovementOrderDetailList(10L, reqVO),
+                MOVEMENT_ORDER_DETAIL_NOT_EXISTS);
+        // 断言：另一张移库单的明细没有被修改
+        WmsMovementOrderDetailDO dbOtherDetail = movementOrderDetailMapper.selectById(otherDetail.getId());
+        assertEquals(20L, dbOtherDetail.getOrderId());
+        assertEquals(1001L, dbOtherDetail.getSkuId());
     }
 
     private static WmsMovementOrderSaveReqVO createMovementOrderReqVO(WmsMovementOrderDetailSaveReqVO... details) {

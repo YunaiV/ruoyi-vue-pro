@@ -33,7 +33,7 @@ public class AppPayWalletRechargePackageController {
     @GetMapping("/list")
     @Operation(summary = "获得钱包充值套餐列表")
     public CommonResult<List<AppPayWalletPackageRespVO>> getWalletRechargePackageList() {
-        List<PayWalletRechargePackageDO> list = walletRechargePackageService.getWalletRechargePackageList(
+        List<PayWalletRechargePackageDO> list = walletRechargePackageService.getWalletRechargePackageListByStatus(
                 CommonStatusEnum.ENABLE.getStatus());
         list.sort(Comparator.comparingInt(PayWalletRechargePackageDO::getPayPrice));
         return success(BeanUtils.toBean(list, AppPayWalletPackageRespVO.class));

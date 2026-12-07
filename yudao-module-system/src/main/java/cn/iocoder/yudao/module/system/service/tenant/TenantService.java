@@ -140,6 +140,6 @@ public interface TenantService {
      *
      * @param id 租户编号
      */
-    void validTenant(Long id);
+    void validateTenant(Long id);
 
 }

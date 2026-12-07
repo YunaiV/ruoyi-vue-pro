@@ -44,8 +44,10 @@ public class KeFuMessageServiceImpl implements KeFuMessageService {
 
     @Resource
     private KeFuMessageMapper keFuMessageMapper;
+
     @Resource
     private KeFuConversationService conversationService;
+
     @Resource
     private AdminUserApi adminUserApi;
     @Resource
@@ -112,7 +114,7 @@ public class KeFuMessageServiceImpl implements KeFuMessageService {
         }
 
         // 2.1 情况二：更新未读消息状态为已读
-        keFuMessageMapper.updateReadStatusBatchByIds(convertSet(messageList, KeFuMessageDO::getId),
+        keFuMessageMapper.updateReadStatusByIds(convertSet(messageList, KeFuMessageDO::getId),
                 new KeFuMessageDO().setReadStatus(Boolean.TRUE));
         // 2.2 将管理员未读消息计数更新为零
         conversationService.updateAdminUnreadMessageCountToZero(conversationId);

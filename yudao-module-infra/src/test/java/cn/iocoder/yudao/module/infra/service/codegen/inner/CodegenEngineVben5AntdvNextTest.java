@@ -220,6 +220,11 @@ public class CodegenEngineVben5AntdvNextTest extends CodegenEngineAbstractTest {
         return executeGeneralMasterNormalWithJoinSelect("contact", 100L, true);
     }
 
+    /**
+     * 生成 general 主子表（MASTER_NORMAL），子表只把关联主表的字段设为 select
+     *
+     * 用于检查关联字段单独作为 select 时，导入判定和生成代码仍然正确。
+     */
     private Map<String, String> executeGeneralMasterNormalWithJoinSelect(String subTableName,
                                                                          Long subJoinColumnId,
                                                                          boolean subJoinMany) {
@@ -268,14 +273,22 @@ public class CodegenEngineVben5AntdvNextTest extends CodegenEngineAbstractTest {
                 Arrays.asList(contactTable, teacherTable), Arrays.asList(contactColumns, teacherColumns));
     }
 
+    /**
+     * 断言生成代码符合 antdv-next 的用法
+     *
+     * 覆盖三类约定。不使用旧依赖和深层路径，根导入有序且与实际使用一致，RangePicker 都带上默认属性辅助函数。
+     */
     private static void assertGeneratedCodeCompatibleWithAntdvNext(Map<String, String> result) {
+        // 1. 至少有一个文件从 antdv-next 导入
         assertTrue(result.values().stream().anyMatch(content -> content.contains("from 'antdv-next")),
                 "生成结果应使用 antdv-next");
         result.forEach((filePath, content) -> {
+            // 2. 不使用 ant-design-vue、未导出的深层路径和 Form.Item 写法
             assertFalse(content.contains("ant-design-vue"), filePath + "：不应使用 ant-design-vue");
             assertFalse(content.contains("antdv-next/es/"), filePath + "：不应使用未导出的 antdv-next 深层路径");
             assertFalse(content.contains("<Form.Item"), filePath + "：不应使用 Form.Item");
             assertFalse(content.contains("</Form.Item>"), filePath + "：不应使用 Form.Item");
+            // 3. 根导入按 natural 顺序排列，且导入的组件、类型都被实际使用
             assertRootValueImportsSorted(filePath, content);
             assertRootValueImportMatchesUsage(filePath, content,
                     "\\bDateRangePicker\\s+as\\s+RangePicker\\b", "<RangePicker\\b", "RangePicker");
@@ -289,6 +302,7 @@ public class CodegenEngineVben5AntdvNextTest extends CodegenEngineAbstractTest {
                     "\\bTabs\\b", "<Tabs\\b", "Tabs");
             assertRootTypeImportMatchesUsage(filePath, content,
                     "\\bRule\\b", "\\bRule\\b", "Rule");
+            // 4. RangePicker 的默认属性辅助函数。Vue 模板按组件绑定核对，TypeScript schema 按属性展开核对
             assertRangePickerHelperImportMatchesUsage(filePath, content);
             if (filePath.endsWith(".vue")) {
                 assertRangePickerHelperBindingMatchesComponent(filePath, content);
@@ -353,6 +367,11 @@ public class CodegenEngineVben5AntdvNextTest extends CodegenEngineAbstractTest {
                 usageRegex, bindingName);
     }
 
+    /**
+     * 断言某个名称从 antdv-next 根导入，当且仅当去掉根导入语句后的正文里用到了它
+     *
+     * 缺少导入和多余的孤立导入都会失败。
+     */
     private static void assertRootImportMatchesUsage(String filePath, String content, String importPrefix,
                                                       String expectedImportRegex, String usageRegex,
                                                       String bindingName) {

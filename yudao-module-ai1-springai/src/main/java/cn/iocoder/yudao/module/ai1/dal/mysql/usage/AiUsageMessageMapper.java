@@ -6,6 +6,7 @@ import cn.iocoder.yudao.framework.mybatis.core.util.SqlDialectUtils;
 import cn.iocoder.yudao.module.ai1.controller.admin.usage.vo.AiUsageReqVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionMessageDO;
+import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageRoleEnum;
 import org.apache.ibatis.annotations.Mapper;
 
 import java.util.List;
@@ -21,7 +22,7 @@ import java.util.Map;
 @Mapper
 public interface AiUsageMessageMapper extends BaseMapperX<AiSessionMessageDO> {
 
-    // ========== 用量分析：消息数（用户与助手消息合计），关联会话，排除已删除的会话与消息 ==========
+    // ========== 用量分析：消息数（用户与助手消息合计，不含上下文摘要），关联会话，排除已删除的会话与消息 ==========
 
     /**
      * 获得消息数汇总
@@ -77,6 +78,8 @@ public interface AiUsageMessageMapper extends BaseMapperX<AiSessionMessageDO> {
     default MPJLambdaWrapperX<AiSessionMessageDO> buildUsageQueryWrapper(AiUsageReqVO reqVO) {
         MPJLambdaWrapperX<AiSessionMessageDO> queryWrapper = new MPJLambdaWrapperX<>();
         queryWrapper.innerJoin(AiSessionDO.class, AiSessionDO::getId, AiSessionMessageDO::getSessionId);
+        queryWrapper.in(AiSessionMessageDO::getRole, AiSessionMessageRoleEnum.NORMAL_ROLES);
+        queryWrapper.isNull(AiSessionDO::getParentSessionId); // 子 Agent 会话的消息不计入：消息数只统计用户会话；子会话的模型请求仍按请求日志计入用量
         queryWrapper.eqIfPresent(AiSessionDO::getAgentId, reqVO.getAgentId())
                 .eqIfPresent(AiSessionDO::getUserId, reqVO.getUserId())
                 .eqIfPresent(AiSessionMessageDO::getModelId, reqVO.getModelId())

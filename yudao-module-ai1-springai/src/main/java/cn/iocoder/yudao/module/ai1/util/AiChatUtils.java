@@ -4,27 +4,37 @@ import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.collection.SetUtils;
+import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.openai.OpenAiDelegateChatModel;
 import com.alibaba.cloud.ai.dashscope.chat.DashScopeChatOptions;
+import com.alibaba.cloud.ai.dashscope.common.DashScopeException;
+import com.anthropic.models.messages.OutputConfig;
+import com.anthropic.models.messages.ThinkingConfigAdaptive;
+import com.anthropic.models.messages.ThinkingConfigEnabled;
+import tools.jackson.databind.JsonNode;
+import com.openai.errors.OpenAIServiceException;
 import org.springframework.ai.anthropic.AnthropicChatOptions;
 import org.springframework.ai.chat.messages.*;
+import org.springframework.ai.chat.messages.part.ReasoningPart;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.deepseek.DeepSeekAssistantMessage;
 import org.springframework.ai.deepseek.DeepSeekChatOptions;
 import org.springframework.ai.ollama.api.OllamaChatOptions;
+import org.springframework.ai.ollama.api.ThinkOption;
 import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.tool.ToolCallback;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
 
 import java.util.*;
 
 /**
  * AI 对话的工具类
  *
- * 构建对话的 ChatOptions、Message、工具上下文，读取对话响应的内容。
+ * 构建对话的 ChatOptions、Message、工具上下文，读取对话响应的内容，识别供应商拒绝的「输入上下文超窗」。
  * 思考档位见 {@link AiReasoningUtils}，Token 用量与响应元数据见 {@link AiUsageUtils}
  *
  * @author 芋道源码
@@ -59,6 +69,42 @@ public class AiChatUtils {
             "qwen3-omni-flash", "qwen-omni-turbo"
     );
 
+    /**
+     * Azure OpenAI 的推理模型 ID：Chat Completions 只接受 max_completion_tokens，不接受 max_tokens
+     *
+     * 部署名与模型 ID 一致（可带日期快照后缀）时才能识别；自定义部署名无法判断真实型号
+     *
+     * @see <a href="https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/reasoning#api-and-feature-support">API and feature support</a>
+     */
+    private static final Set<String> AZURE_REASONING_MODELS = SetUtils.asSet(
+            // GPT-6
+            "gpt-6-astra", "gpt-6-sol", "gpt-6-luna", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6.2-astra", "gpt-6.2-sol",
+            // GPT-5
+            "gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna", "gpt-5.5",
+            "gpt-5.4", "gpt-5.4-mini", "gpt-5.4-nano", "gpt-5.4-pro",
+            "gpt-5.3-codex", "gpt-5.2", "gpt-5.2-codex",
+            "gpt-5.1", "gpt-5.1-chat", "gpt-5.1-codex", "gpt-5.1-codex-max", "gpt-5.1-codex-mini",
+            "gpt-5", "gpt-5-mini", "gpt-5-nano", "gpt-5-pro", "gpt-5-codex",
+            // o 系列
+            "o1", "o3", "o3-mini", "o3-pro", "o4-mini", "codex-mini");
+    /**
+     * Azure OpenAI 推理模型中，文档明确接受 temperature 的型号
+     *
+     * Azure 文档的 GPT-6 表格标注各型号均支持 temperature，但「Unsupported parameters」只排除 GPT-6 Astra，
+     * 两处都允许的只有 gpt-6-astra；其它推理模型保守不发送
+     */
+    private static final Set<String> AZURE_TEMPERATURE_REASONING_MODELS = SetUtils.asSet("gpt-6-astra");
+
+    /**
+     * Azure OpenAI 的部署名是否为已知推理模型 ID（可带日期快照后缀）；自定义部署名无法判断真实型号，返回 false
+     *
+     * @param deploymentName 部署名
+     * @return 是否为已知推理模型
+     */
+    public static boolean isAzureReasoningModel(String deploymentName) {
+        return AZURE_REASONING_MODELS.contains(OpenAiDelegateChatModel.getBaseModel(deploymentName));
+    }
+
     public static ChatOptions buildChatOptions(AiPlatformEnum platform, String model, Double temperature, Integer maxTokens) {
         return buildChatOptions(platform, model, temperature, maxTokens, null, null);
     }
@@ -84,8 +130,8 @@ public class AiChatUtils {
      *
      * @param hasMedia 本次 Prompt 是否含 Media（包括选入上下文的历史消息）。通义含 Media 时必须走多模态接口
      * @param reasoningOptions 思考参数（{@link AiReasoningUtils#getReasoningOptions} 返回的深拷贝），null 表示未配置思考，与原有行为一致。
-     *                       通义映射到原生字段；OpenAI 路由 reasoning_effort 写强类型字段、其余键追加到 extraBody；
-     *                       DeepSeek 族整体作为 extraBody
+     *                       通义、Anthropic、Ollama 映射到原生字段；OpenAI 路由（含 Azure）reasoning_effort 写强类型字段、
+     *                       其余键追加到 extraBody；DeepSeek 族整体作为 extraBody
      */
     public static ChatOptions buildChatOptions(AiPlatformEnum platform, String model, Double temperature, Integer maxTokens,
                                                List<ToolCallback> toolCallbacks, Map<String, Object> toolContext,
@@ -132,32 +178,107 @@ public class AiChatUtils {
                 OpenAiChatOptions.Builder openAiBuilder = OpenAiChatOptions.builder().model(model).temperature(temperature).maxTokens(maxTokens)
                         .streamUsage(platform == AiPlatformEnum.OPENAI) // OpenAI 流式需开启才返回用量；复用客户端的厂商保持不发送
                         .toolCallbacks(toolCallbacks).toolContext(toolContext);
-                if (reasoningOptions != null) {
-                    // 已配置思考：reasoning_effort 写强类型字段；其余键只追加到 extraBody（保存时已拒绝与强类型字段同名的键和 null）
-                    Map<String, Object> extraBody = new LinkedHashMap<>();
-                    for (Map.Entry<String, Object> entry : reasoningOptions.entrySet()) {
-                        if (AiReasoningUtils.OPENAI_REASONING_EFFORT.equals(entry.getKey())) {
-                            openAiBuilder.reasoningEffort((String) entry.getValue());
-                        } else {
-                            extraBody.put(entry.getKey(), entry.getValue());
-                        }
-                    }
-                    if (!extraBody.isEmpty()) {
-                        openAiBuilder.extraBody(extraBody);
-                    }
-                }
+                applyOpenAiReasoningOptions(openAiBuilder, reasoningOptions);
                 return openAiBuilder.build();
             case AZURE: // 复用 OpenAI 客户端（Azure 模式），model 为部署名
-                return OpenAiChatOptions.builder().model(model).temperature(temperature).maxTokens(maxTokens)
-                        .toolCallbacks(toolCallbacks).toolContext(toolContext).build();
+                OpenAiChatOptions.Builder azureBuilder = OpenAiChatOptions.builder().model(model)
+                        .toolCallbacks(toolCallbacks).toolContext(toolContext);
+                String azureReasoningEffort = reasoningOptions != null
+                        ? (String) reasoningOptions.get(AiReasoningUtils.OPENAI_REASONING_EFFORT) : null;
+                String azureBaseModel = OpenAiDelegateChatModel.getBaseModel(model);
+                if (azureReasoningEffort == null && !AZURE_REASONING_MODELS.contains(azureBaseModel)) {
+                    // 未指定推理强度，部署名也不是已知推理模型 ID：无法判断真实型号，与原有普通对话一致
+                    azureBuilder.temperature(temperature).maxTokens(maxTokens);
+                } else {
+                    // 指定了推理强度（部署名可为任意别名），或部署名就是已知推理模型 ID：Chat Completions 只认 max_completion_tokens
+                    azureBuilder.maxCompletionTokens(maxTokens);
+                    // 温度：只有 Azure 文档明确允许的型号发送；其它推理模型、无法确定真实型号的别名，不发送模型上的默认温度
+                    if (AZURE_TEMPERATURE_REASONING_MODELS.contains(azureBaseModel)) {
+                        azureBuilder.temperature(temperature);
+                    }
+                }
+                applyOpenAiReasoningOptions(azureBuilder, reasoningOptions);
+                return azureBuilder.build();
             case ANTHROPIC:
-                return AnthropicChatOptions.builder().model(model).temperature(temperature).maxTokens(maxTokens)
-                        .toolCallbacks(toolCallbacks).toolContext(toolContext).build();
+                AnthropicChatOptions.Builder anthropicBuilder = AnthropicChatOptions.builder().model(model).maxTokens(maxTokens)
+                        .toolCallbacks(toolCallbacks).toolContext(toolContext);
+                if (reasoningOptions == null) {
+                    // 未配置思考：与原有行为一致
+                    anthropicBuilder.temperature(temperature);
+                } else {
+                    // 已配置思考：不传模型上的默认温度，较新的 Claude 型号对非默认 temperature 返回 400，开启思考时也不兼容
+                    applyAnthropicReasoningOptions(anthropicBuilder, reasoningOptions);
+                }
+                return anthropicBuilder.build();
             case OLLAMA:
-                return OllamaChatOptions.builder().model(model).temperature(temperature).numPredict(maxTokens)
-                        .toolCallbacks(toolCallbacks).toolContext(toolContext).build();
+                OllamaChatOptions.Builder ollamaBuilder = OllamaChatOptions.builder().model(model).temperature(temperature).numPredict(maxTokens)
+                        .toolCallbacks(toolCallbacks).toolContext(toolContext);
+                if (reasoningOptions != null) {
+                    // 已配置思考：保存时已保证 think 为布尔值，或 low / medium / high
+                    Object think = reasoningOptions.get(AiReasoningUtils.OLLAMA_THINK);
+                    ollamaBuilder.thinkOption(think instanceof Boolean
+                            ? ((Boolean) think ? ThinkOption.ThinkBoolean.ENABLED : ThinkOption.ThinkBoolean.DISABLED)
+                            : new ThinkOption.ThinkLevel((String) think));
+                }
+                return ollamaBuilder.build();
             default:
                 throw new IllegalArgumentException(StrUtil.format("未知平台({})", platform));
+        }
+    }
+
+    /**
+     * OpenAI 路由：reasoning_effort 写强类型字段；其余键只追加到 extraBody（保存时已拒绝与强类型字段同名的键和 null）
+     *
+     * @param reasoningOptions 思考参数，null 表示未配置思考，不做处理
+     */
+    private static void applyOpenAiReasoningOptions(OpenAiChatOptions.Builder builder, Map<String, Object> reasoningOptions) {
+        if (reasoningOptions == null) {
+            return;
+        }
+        Map<String, Object> extraBody = new LinkedHashMap<>();
+        for (Map.Entry<String, Object> entry : reasoningOptions.entrySet()) {
+            if (AiReasoningUtils.OPENAI_REASONING_EFFORT.equals(entry.getKey())) {
+                builder.reasoningEffort((String) entry.getValue());
+            } else {
+                extraBody.put(entry.getKey(), entry.getValue());
+            }
+        }
+        if (!extraBody.isEmpty()) {
+            builder.extraBody(extraBody);
+        }
+    }
+
+    /**
+     * Anthropic 路由：thinking 映射到 thinkingAdaptive / thinkingEnabled / thinkingDisabled，output_config.effort 映射到 effort
+     *
+     * 保存时已校验 type、display、budget_tokens、effort 的取值
+     */
+    @SuppressWarnings("unchecked")
+    private static void applyAnthropicReasoningOptions(AnthropicChatOptions.Builder builder, Map<String, Object> reasoningOptions) {
+        Map<String, Object> thinking = (Map<String, Object>) reasoningOptions.get(AiReasoningUtils.ANTHROPIC_THINKING);
+        if (thinking != null) {
+            String type = (String) thinking.get(AiReasoningUtils.ANTHROPIC_THINKING_TYPE);
+            String display = (String) thinking.get(AiReasoningUtils.ANTHROPIC_THINKING_DISPLAY);
+            if (AiReasoningUtils.ANTHROPIC_THINKING_ADAPTIVE.equals(type)) {
+                if (display != null) {
+                    builder.thinkingAdaptive(ThinkingConfigAdaptive.Display.of(display));
+                } else {
+                    builder.thinkingAdaptive();
+                }
+            } else if (AiReasoningUtils.ANTHROPIC_THINKING_ENABLED.equals(type)) {
+                long budgetTokens = ((Integer) thinking.get(AiReasoningUtils.ANTHROPIC_THINKING_BUDGET_TOKENS)).longValue();
+                if (display != null) {
+                    builder.thinkingEnabled(budgetTokens, ThinkingConfigEnabled.Display.of(display));
+                } else {
+                    builder.thinkingEnabled(budgetTokens);
+                }
+            } else if (AiReasoningUtils.ANTHROPIC_THINKING_DISABLED.equals(type)) {
+                builder.thinkingDisabled();
+            }
+        }
+        Map<String, Object> outputConfig = (Map<String, Object>) reasoningOptions.get(AiReasoningUtils.ANTHROPIC_OUTPUT_CONFIG);
+        if (outputConfig != null) {
+            builder.effort(OutputConfig.Effort.of((String) outputConfig.get(AiReasoningUtils.ANTHROPIC_EFFORT)));
         }
     }
 
@@ -211,7 +332,146 @@ public class AiChatUtils {
             return MapUtil.getStr(output.getMetadata(), OpenAiDelegateChatModel.REASONING_CONTENT_DELTA);
         }
         // 通义千问等通过 metadata 透传 reasoningContent
-        return MapUtil.getStr(output.getMetadata(), OpenAiDelegateChatModel.REASONING_CONTENT);
+        if (output.getMetadata().containsKey(OpenAiDelegateChatModel.REASONING_CONTENT)) {
+            return MapUtil.getStr(output.getMetadata(), OpenAiDelegateChatModel.REASONING_CONTENT);
+        }
+        // Claude、Ollama、OpenAI Responses 等：取 ReasoningPart 的可展示文本
+        return getReasoningPartsText(output);
+    }
+
+    /**
+     * 拼接 AssistantMessage 中 ReasoningPart 的可展示文本
+     *
+     * 1. 流式时每个 chunk 只带本次增量（Claude 的 thinking_delta、Ollama 的 thinking、OpenAI Responses 的推理摘要增量），
+     *    原样拼接，不做 trim
+     * 2. 有原文（text）时取原文；没有原文时取推理摘要（summary）：OpenAI Responses 只返回推理摘要，
+     *    流式已下发过的摘要，SDK 在输出项结束时不会再带上，不会重复追加
+     * 3. 只有签名、opaque 密文（Claude 的 signature、redacted_thinking，OpenAI Responses 的 encrypted_content）的 part 跳过
+     *
+     * @param output 模型输出
+     * @return 可展示文本；没有时返回 null
+     */
+    private static String getReasoningPartsText(AssistantMessage output) {
+        List<ReasoningPart> parts = output.getReasoning();
+        if (parts == null || parts.isEmpty()) {
+            return null;
+        }
+        StringBuilder text = new StringBuilder();
+        for (ReasoningPart part : parts) {
+            String partText = StrUtil.isNotEmpty(part.text()) ? part.text() : part.summary();
+            if (StrUtil.isNotEmpty(partText)) {
+                text.append(partText);
+            }
+        }
+        return text.length() > 0 ? text.toString() : null;
+    }
+
+    // ========== 输入上下文超窗的识别 ==========
+    // 只认各平台结构化返回的精确错误码：
+    // 1. 取码入口只有四种：OpenAI Java SDK 的类型化异常、WebClient 响应体的 /error/code、DashScope 响应体根节点的 /code、
+    //    DashScope 流内错误帧转成的 DashScopeException
+    // 2. 按「平台 + 精确错误码」匹配：不根据 HTTP 状态码、错误文案或 finish_reason 推断，没有返回该字段时一律不算
+    // 3. 没有列出的平台不识别：未证实不等于不支持，拿到实证后再加
+
+    /**
+     * 输入上下文超窗的错误码：OpenAI、Azure OpenAI、豆包（火山方舟）、阿里百炼
+     */
+    private static final String CODE_CONTEXT_LENGTH_EXCEEDED = "context_length_exceeded";
+    /**
+     * 智谱：Prompt 超长；1210 是通用参数错误，不算
+     */
+    private static final String CODE_ZHIPU_PROMPT_TOO_LONG = "1261";
+
+    /**
+     * 异常链的最大遍历层数，避免循环引用
+     */
+    private static final int CAUSE_MAX_DEPTH = 16;
+
+    /**
+     * 判断模型调用的异常，是否为供应商明确拒绝的「输入上下文超窗」
+     *
+     * @param platform 平台
+     * @param e        模型调用抛出的异常
+     * @return 是否为输入上下文超窗
+     */
+    public static boolean isContextLengthExceeded(AiPlatformEnum platform, Throwable e) {
+        if (platform == null || e == null) {
+            return false;
+        }
+        // noinspection EnhancedSwitchMigration
+        switch (platform) {
+            // OpenAI Java SDK：Gemini、Grok 复用同一 SDK，同样只在返回精确错误码时才算
+            case OPENAI:
+            case AZURE:
+            case GEMINI:
+            case GROK:
+                return CODE_CONTEXT_LENGTH_EXCEEDED.equals(getOpenAiErrorCode(e));
+            case ZHIPU:
+                return CODE_ZHIPU_PROMPT_TOO_LONG.equals(getWebClientErrorCode(e, "/error/code"));
+            case BYTEDANCE:
+                return CODE_CONTEXT_LENGTH_EXCEEDED.equals(getWebClientErrorCode(e, "/error/code"));
+            case ALIBABA:
+                // 两条路径取的是同一个结构化错误码：HTTP 非 2xx 的响应体根节点，以及 HTTP 200 的流内错误帧（客户端转成 DashScopeException）。
+                // InvalidParameter 是通用参数错误，输入超长只体现在文案里，不识别
+                return CODE_CONTEXT_LENGTH_EXCEEDED.equals(getWebClientErrorCode(e, "/code"))
+                        || CODE_CONTEXT_LENGTH_EXCEEDED.equals(getDashScopeErrorCode(e));
+            default:
+                return false;
+        }
+    }
+
+    /**
+     * 从异常链中取 OpenAI Java SDK 的错误码
+     */
+    private static String getOpenAiErrorCode(Throwable e) {
+        int depth = 0;
+        for (Throwable cause = e; cause != null && depth < CAUSE_MAX_DEPTH; cause = cause.getCause(), depth++) {
+            if (cause instanceof OpenAIServiceException) {
+                return ((OpenAIServiceException) cause).code().orElse(null);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 从异常链中取 DashScope 客户端的错误码：流内错误帧带 code 时，客户端按该 code 抛出 DashScopeException；
+     * 客户端自身的错误（没有服务端错误码）固定是 DashScopeError，不会命中
+     */
+    private static String getDashScopeErrorCode(Throwable e) {
+        int depth = 0;
+        for (Throwable cause = e; cause != null && depth < CAUSE_MAX_DEPTH; cause = cause.getCause(), depth++) {
+            if (cause instanceof DashScopeException) {
+                return ((DashScopeException) cause).getCode();
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 从异常链中取 WebClient 响应体里的错误码
+     *
+     * @param pointer 错误码在响应体 JSON 中的位置，例如 /error/code
+     */
+    private static String getWebClientErrorCode(Throwable e, String pointer) {
+        int depth = 0;
+        for (Throwable cause = e; cause != null && depth < CAUSE_MAX_DEPTH; cause = cause.getCause(), depth++) {
+            if (!(cause instanceof WebClientResponseException)) {
+                continue;
+            }
+            String body = ((WebClientResponseException) cause).getResponseBodyAsString();
+            if (StrUtil.isBlank(body)) {
+                return null;
+            }
+            try {
+                JsonNode node = JsonUtils.parseTree(body).at(pointer);
+                // 只取标量：字符串或数字都按文本比较
+                return node.isValueNode() && !node.isNull() ? node.asText() : null;
+            } catch (Exception ignored) {
+                // 响应体不是 JSON：不算
+                return null;
+            }
+        }
+        return null;
     }
 
 }

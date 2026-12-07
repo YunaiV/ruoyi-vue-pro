@@ -62,6 +62,9 @@ public class YudaoWxClientConfiguration {
         return config;
     }
 
+    /**
+     * 把公众号配置写入 Redis 存储的 WxMpConfigStorage：基础凭证、HTTP 代理，以及配置了 apiHost 时的自定义域名
+     */
     private void applyWxMpConfig(WxMpDefaultConfigImpl config, WxMpProperties properties) {
         config.setAppId(properties.getAppId());
         config.setSecret(properties.getSecret());
@@ -86,6 +89,11 @@ public class YudaoWxClientConfiguration {
         }
     }
 
+    /**
+     * 把小程序配置写入 Redis 存储的 WxMaConfig：基础凭证与接口地址（空白值视为未配置）、HTTP 代理和重试参数
+     *
+     * 重试间隔至少 1000 毫秒，重试次数不小于 0
+     */
     private void applyWxMaConfig(WxMaDefaultConfigImpl config, WxMaProperties properties) {
         WxMaProperties.ConfigStorage storage = properties.getConfigStorage();
         config.setAppid(StringUtils.trimToNull(properties.getAppid()));

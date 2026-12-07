@@ -10,8 +10,6 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.extension.handlers.Jackson3TypeHandler;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 import org.flowable.engine.history.HistoricProcessInstance;
 
 import java.time.LocalDateTime;
@@ -25,8 +23,6 @@ import java.util.List;
 @TableName(value = "oa_vehicle_return", autoResultMap = true)
 @KeySequence("oa_vehicle_return_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class OaVehicleReturnDO extends BaseDO {
 
     /**

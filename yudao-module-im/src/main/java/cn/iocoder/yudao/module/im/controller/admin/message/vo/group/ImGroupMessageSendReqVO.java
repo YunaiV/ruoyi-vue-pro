@@ -11,9 +11,6 @@ import lombok.Data;
 
 import java.util.List;
 
-/**
- * 群聊消息发送 Request VO
- */
 @Schema(description = "管理后台 - 群聊消息发送 Request VO")
 @Data
 public class ImGroupMessageSendReqVO {

@@ -34,7 +34,7 @@ public interface ProductBrowseHistoryMapper extends BaseMapperX<ProductBrowseHis
                 .orderByDesc(ProductBrowseHistoryDO::getId));
     }
 
-    default void updateUserDeletedByUserId(Long userId, Collection<Long> spuIds, Boolean userDeleted) {
+    default void updateListUserDeletedByUserIdAndSpuIds(Long userId, Collection<Long> spuIds, Boolean userDeleted) {
         update(new LambdaUpdateWrapper<ProductBrowseHistoryDO>()
                 .eq(ProductBrowseHistoryDO::getUserId, userId)
                 .in(CollUtil.isNotEmpty(spuIds), ProductBrowseHistoryDO::getSpuId, spuIds)

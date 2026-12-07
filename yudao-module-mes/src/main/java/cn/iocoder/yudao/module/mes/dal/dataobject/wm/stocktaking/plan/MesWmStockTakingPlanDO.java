@@ -19,8 +19,6 @@ import cn.iocoder.yudao.module.mes.enums.DictTypeConstants;
 @TableName("mes_wm_stock_taking_plan")
 @KeySequence("mes_wm_stock_taking_plan_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

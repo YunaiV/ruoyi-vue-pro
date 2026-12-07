@@ -98,7 +98,7 @@ public class ImGroupMemberController {
         // 1.2 校验当前登录用户是否为群的有效成员，非成员不可查看
         Long loginUserId = getLoginUserId();
         if (CollUtil.findOne(members, member -> loginUserId.equals(member.getUserId())
-                && CommonStatusEnum.ENABLE.getStatus().equals(member.getStatus())) == null) {
+                && CommonStatusEnum.isEnable(member.getStatus())) == null) {
             throw exception(GROUP_MEMBER_NOT_IN_GROUP);
         }
 

@@ -54,11 +54,11 @@ public class WmsMovementOrderDetailController {
     @PreAuthorize("@ss.hasPermission('wms:movement-order:query')")
     public CommonResult<List<WmsMovementOrderDetailRespVO>> getMovementOrderDetailListByOrderId(
             @RequestParam("orderId") Long orderId) {
-        List<WmsMovementOrderDetailDO> list = movementOrderDetailService.getMovementOrderDetailList(orderId);
+        List<WmsMovementOrderDetailDO> list = movementOrderDetailService.getMovementOrderDetailListByOrderId(orderId);
         return success(buildMovementOrderDetailRespVOList(list));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<WmsMovementOrderDetailRespVO> buildMovementOrderDetailRespVOList(List<WmsMovementOrderDetailDO> list) {
         if (CollUtil.isEmpty(list)) {

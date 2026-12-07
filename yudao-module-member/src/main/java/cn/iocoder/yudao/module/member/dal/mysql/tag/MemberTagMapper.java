@@ -22,7 +22,7 @@ public interface MemberTagMapper extends BaseMapperX<MemberTagDO> {
                 .orderByDesc(MemberTagDO::getId));
     }
 
-    default MemberTagDO selelctByName(String name) {
+    default MemberTagDO selectByName(String name) {
         return selectOne(MemberTagDO::getName, name);
     }
 }

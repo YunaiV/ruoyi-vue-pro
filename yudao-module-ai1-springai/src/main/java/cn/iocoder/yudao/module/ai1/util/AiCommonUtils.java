@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.util;
 
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
@@ -95,7 +96,7 @@ public class AiCommonUtils {
      */
     public static boolean isResourceUsable(Integer status, Boolean publicStatus, Long ownerId, Long userId) {
         return isResourcePublic(status, publicStatus)
-                || (CommonStatusEnum.isEnable(status) && userId != null && Objects.equals(ownerId, userId));
+                || (CommonStatusEnum.isEnable(status) && userId != null && ObjUtil.equals(ownerId, userId));
     }
 
     /**
@@ -116,6 +117,9 @@ public class AiCommonUtils {
                 API_CONFIG_PLACEHOLDER_NOT_RESOLVED, API_CONFIG_PLACEHOLDER_NOT_RESOLVED);
     }
 
+    /**
+     * 读取操作系统环境变量：只取系统环境变量这一个配置源
+     */
     private static String getEnvironmentVariable(String name) {
         ConfigurableEnvironment environment = SpringUtil.getBean(ConfigurableEnvironment.class);
         PropertySource<?> source = environment.getPropertySources()

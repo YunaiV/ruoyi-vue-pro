@@ -64,19 +64,19 @@ public class MesCalTeamShiftServiceImpl implements MesCalTeamShiftService {
     private MesCalTeamShiftMapper teamShiftMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesCalPlanService planService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesCalPlanShiftService planShiftService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesCalPlanTeamService planTeamService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesCalHolidayService holidayService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesCalTeamService teamService;
 
     @Transactional(rollbackFor = Exception.class)
@@ -362,12 +362,12 @@ public class MesCalTeamShiftServiceImpl implements MesCalTeamShiftService {
     }
 
     @Override
-    public void deleteByPlanId(Long planId) {
+    public void deleteTeamShiftByPlanId(Long planId) {
         teamShiftMapper.deleteByPlanId(planId);
     }
 
     @Override
-    public void deleteByTeamId(Long teamId) {
+    public void deleteTeamShiftByTeamId(Long teamId) {
         teamShiftMapper.deleteByTeamId(teamId);
     }
 

@@ -7,6 +7,11 @@ import cn.iocoder.yudao.module.pms.controller.admin.pm.project.vo.template.PmsPr
 import cn.iocoder.yudao.module.pms.dal.dataobject.pm.project.PmsProjectTemplateDO;
 import org.apache.ibatis.annotations.Mapper;
 
+/**
+ * PMS 项目模板 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface PmsProjectTemplateMapper extends BaseMapperX<PmsProjectTemplateDO> {
 

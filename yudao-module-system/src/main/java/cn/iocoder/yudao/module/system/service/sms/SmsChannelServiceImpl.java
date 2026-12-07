@@ -29,13 +29,13 @@ import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.SMS_CHANNE
 public class SmsChannelServiceImpl implements SmsChannelService {
 
     @Resource
-    private SmsClientFactory smsClientFactory;
-
-    @Resource
     private SmsChannelMapper smsChannelMapper;
 
     @Resource
     private SmsTemplateService smsTemplateService;
+
+    @Resource
+    private SmsClientFactory smsClientFactory;
 
     @Override
     public Long createSmsChannel(SmsChannelSaveReqVO createReqVO) {

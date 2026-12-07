@@ -3,8 +3,6 @@ package cn.iocoder.yudao.module.pms.controller.admin.kb.content.vo.document;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 import org.springframework.format.annotation.DateTimeFormat;
 
 import java.time.LocalDateTime;
@@ -13,8 +11,6 @@ import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_
 
 @Schema(description = "管理后台 - PMS 知识库文档全局搜索分页 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class PmsKnowledgeDocumentSearchPageReqVO extends PageParam {
 
     @Schema(description = "搜索关键字", example = "产品方案")

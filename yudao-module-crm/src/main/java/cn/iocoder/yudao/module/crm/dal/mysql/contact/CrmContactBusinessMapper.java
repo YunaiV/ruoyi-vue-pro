@@ -21,13 +21,13 @@ public interface CrmContactBusinessMapper extends BaseMapperX<CrmContactBusiness
                 CrmContactBusinessDO::getBusinessId, businessId);
     }
 
-    default void deleteByContactIdAndBusinessId(Long contactId, Collection<Long> businessIds) {
+    default void deleteListByContactIdAndBusinessIds(Long contactId, Collection<Long> businessIds) {
         delete(new LambdaQueryWrapper<CrmContactBusinessDO>()
                 .eq(CrmContactBusinessDO::getContactId, contactId)
                 .in(CrmContactBusinessDO::getBusinessId, businessIds));
     }
 
-    default void deleteByBusinessIdAndContactId(Long businessId, List<Long> contactIds) {
+    default void deleteListByBusinessIdAndContactIds(Long businessId, List<Long> contactIds) {
         delete(new LambdaQueryWrapper<CrmContactBusinessDO>()
                 .eq(CrmContactBusinessDO::getBusinessId, businessId)
                 .in(CrmContactBusinessDO::getContactId, contactIds));

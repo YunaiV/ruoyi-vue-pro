@@ -8,6 +8,11 @@ import org.apache.ibatis.annotations.Mapper;
 import java.util.Collection;
 import java.util.List;
 
+/**
+ * PMS 项目分组 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface PmsProjectGroupMapper extends BaseMapperX<PmsProjectGroupDO> {
 

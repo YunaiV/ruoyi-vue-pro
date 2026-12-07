@@ -43,14 +43,13 @@ public class MailSendServiceImpl implements MailSendService {
     private AdminUserService adminUserService;
     @Resource
     private MemberService memberService;
-
     @Resource
     private MailAccountService mailAccountService;
     @Resource
     private MailTemplateService mailTemplateService;
-
     @Resource
     private MailLogService mailLogService;
+
     @Resource
     private MailProducer mailProducer;
 
@@ -87,13 +86,13 @@ public class MailSendServiceImpl implements MailSendService {
             throw exception(MAIL_SEND_MAIL_NOT_EXISTS);
         }
 
-        // 创建发送日志。如果模板被禁用，则不发送短信，只记录日志
-        Boolean isSend = CommonStatusEnum.ENABLE.getStatus().equals(template.getStatus());
+        // 3. 创建发送日志。如果模板被禁用，则不发送邮件，只记录日志
+        Boolean isSend = CommonStatusEnum.isEnable(template.getStatus());
         String title = formatMailTitle(template.getTitle(), templateParams);
         String content = mailTemplateService.formatMailTemplateContent(template.getContent(), templateParams);
         Long sendLogId = mailLogService.createMailLog(userId, userType, toMailSet, ccMailSet, bccMailSet,
                 account, template, content, templateParams, isSend);
-        // 发送 MQ 消息，异步执行发送短信
+        // 4. 模板启用时，发送 MQ 消息，异步发送邮件
         if (isSend) {
             mailProducer.sendMailSendMessage(sendLogId, toMailSet, ccMailSet, bccMailSet,
                     account.getId(), template.getNickname(), title, content, attachments);
@@ -125,6 +124,11 @@ public class MailSendServiceImpl implements MailSendService {
                 .replace("&nbsp;", " ");
     }
 
+    /**
+     * 按用户类型获得用户的邮箱：后台用户读用户表，会员读会员模块
+     *
+     * 用户编号或类型为空、用户不存在、类型不支持时返回 null，由调用方与显式传入的收件人合并
+     */
     private String getUserMail(Long userId, Integer userType) {
         if (userId == null || userType == null) {
             return null;
@@ -158,6 +162,9 @@ public class MailSendServiceImpl implements MailSendService {
         }
     }
 
+    /**
+     * 组装发送用的 SMTP 账号；有发件人昵称时，发件人写成「昵称 &lt;邮箱&gt;」
+     */
     private MailAccount buildMailAccount(MailAccountDO account, String nickname) {
         String from = StrUtil.isNotEmpty(nickname) ? nickname + " <" + account.getMail() + ">" : account.getMail();
         return new MailAccount().setFrom(from).setAuth(true)

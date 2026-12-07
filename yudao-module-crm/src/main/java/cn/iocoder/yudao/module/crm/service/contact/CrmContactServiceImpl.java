@@ -59,7 +59,7 @@ public class CrmContactServiceImpl implements CrmContactService {
     @Resource
     private CrmPermissionService permissionService;
     @Resource
-    @Lazy
+    @Lazy // 延迟，避免循环依赖报错
     private CrmContractService contractService;
     @Resource
     private CrmContactBusinessService contactBusinessService;
@@ -159,15 +159,21 @@ public class CrmContactServiceImpl implements CrmContactService {
         // 2. 删除联系人
         contactMapper.deleteById(id);
 
-        // 4.1 删除商机关联
+        // 3.1 删除商机关联
         contactBusinessService.deleteContactBusinessByContactId(id);
-        // 4.2 删除数据权限
-        permissionService.deletePermission(CrmBizTypeEnum.CRM_CONTACT.getType(), id);
+        // 3.2 删除数据权限
+        permissionService.deletePermissionByBiz(CrmBizTypeEnum.CRM_CONTACT.getType(), id);
 
-        // 记录操作日志上下文
+        // 4. 记录操作日志上下文
         LogRecordContext.putVariable("contactName", contact.getName());
     }
 
+    /**
+     * 校验联系人存在
+     *
+     * @param id 联系人编号
+     * @return 联系人
+     */
     private CrmContactDO validateContactExists(Long id) {
         CrmContactDO contact = contactMapper.selectById(id);
         if (contact == null) {
@@ -182,7 +188,7 @@ public class CrmContactServiceImpl implements CrmContactService {
             success = CRM_CONTACT_TRANSFER_SUCCESS)
     @CrmPermission(bizType = CrmBizTypeEnum.CRM_CONTACT, bizId = "#reqVO.id", level = CrmPermissionLevelEnum.OWNER)
     public void transferContact(CrmContactTransferReqVO reqVO, Long userId) {
-        // 1 校验联系人是否存在
+        // 1. 校验联系人是否存在
         CrmContactDO contact = validateContactExists(reqVO.getId());
 
         // 2.1 数据权限转移
@@ -198,7 +204,7 @@ public class CrmContactServiceImpl implements CrmContactService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     @CrmPermission(bizType = CrmBizTypeEnum.CRM_CUSTOMER, bizId = "#customerId", level = CrmPermissionLevelEnum.OWNER)
-    public void updateOwnerUserIdByCustomerId(Long customerId, Long ownerUserId) {
+    public void updateContactOwnerUserIdByCustomerId(Long customerId, Long ownerUserId) {
         // 1. 校验存在
         List<CrmContactDO> contacts = contactMapper.selectListByCustomerId(customerId);
         if (CollUtil.isEmpty(contacts)) {
@@ -215,6 +221,12 @@ public class CrmContactServiceImpl implements CrmContactService {
         }
     }
 
+    /**
+     * 记录联系人负责人变更时的操作日志
+     *
+     * @param contact     联系人
+     * @param ownerUserId 新负责人的用户编号
+     */
     @LogRecord(type = CRM_CONTACT_TYPE, subType = CRM_CONTACT_UPDATE_OWNER_USER_SUB_TYPE, bizNo = "{{#contact.id}}",
             success = CRM_CONTACT_UPDATE_OWNER_USER_SUCCESS)
     public void receiveContactLog(CrmContactDO contact, Long ownerUserId) {
@@ -241,11 +253,11 @@ public class CrmContactServiceImpl implements CrmContactService {
 
     @Override
     @CrmPermission(bizType = CrmBizTypeEnum.CRM_CONTACT, bizId = "#ids", level = CrmPermissionLevelEnum.WRITE)
-    public void updateContactContactNextTime(Collection<Long> ids, LocalDateTime contactNextTime) {
+    public void updateContactListContactNextTime(Collection<Long> ids, LocalDateTime contactNextTime) {
         contactMapper.updateBatch(convertList(ids, id -> new CrmContactDO().setId(id).setContactNextTime(contactNextTime)));
     }
 
-    //======================= 查询相关 =======================
+    // ======================= 查询相关 =======================
 
     @Override
     @CrmPermission(bizType = CrmBizTypeEnum.CRM_CONTACT, bizId = "#id", level = CrmPermissionLevelEnum.READ)
@@ -291,7 +303,7 @@ public class CrmContactServiceImpl implements CrmContactService {
         if (CollUtil.isEmpty(contactBusinessList)) {
             return PageResult.empty();
         }
-        return contactMapper.selectPageByBusinessId(pageVO, convertSet(contactBusinessList, CrmContactBusinessDO::getContactId));
+        return contactMapper.selectPageByIds(pageVO, convertSet(contactBusinessList, CrmContactBusinessDO::getContactId));
     }
 
     @Override
@@ -300,8 +312,8 @@ public class CrmContactServiceImpl implements CrmContactService {
     }
 
     @Override
-    public List<CrmContactDO> getContactListByCustomerIdOwnerUserId(Long customerId, Long ownerUserId) {
-        return contactMapper.selectListByCustomerIdOwnerUserId(customerId, ownerUserId);
+    public List<CrmContactDO> getContactListByCustomerIdAndOwnerUserId(Long customerId, Long ownerUserId) {
+        return contactMapper.selectListByCustomerIdAndOwnerUserId(customerId, ownerUserId);
     }
 
     @Override

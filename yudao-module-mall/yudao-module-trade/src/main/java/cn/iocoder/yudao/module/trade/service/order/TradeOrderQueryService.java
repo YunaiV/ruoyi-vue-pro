@@ -48,7 +48,7 @@ public interface TradeOrderQueryService {
      * @param status                订单状态
      * @return 交易订单
      */
-    TradeOrderDO getOrderByUserIdAndStatusAndCombination(Long userId, Long combinationActivityId, Integer status);
+    TradeOrderDO getOrderByUserIdAndCombinationActivityIdAndStatus(Long userId, Long combinationActivityId, Integer status);
 
     /**
      * 获得订单列表
@@ -88,10 +88,10 @@ public interface TradeOrderQueryService {
      *
      * @param userId       用户编号
      * @param status       订单状态。如果为空，则不进行筛选
-     * @param commonStatus 评价状态。如果为空，则不进行筛选
+     * @param commentStatus 评价状态。如果为空，则不进行筛选
      * @return 订单数量
      */
-    Long getOrderCount(Long userId, Integer status, Boolean commonStatus);
+    Long getOrderCount(Long userId, Integer status, Boolean commentStatus);
 
     /**
      * 【前台】获得订单的物流轨迹
@@ -146,7 +146,7 @@ public interface TradeOrderQueryService {
      * @return 交易订单项数组
      */
     default List<TradeOrderItemDO> getOrderItemListByOrderId(Long orderId) {
-        return getOrderItemListByOrderId(singleton(orderId));
+        return getOrderItemListByOrderIds(singleton(orderId));
     }
 
     /**
@@ -155,6 +155,6 @@ public interface TradeOrderQueryService {
      * @param orderIds 交易订单编号数组
      * @return 交易订单项数组
      */
-    List<TradeOrderItemDO> getOrderItemListByOrderId(Collection<Long> orderIds);
+    List<TradeOrderItemDO> getOrderItemListByOrderIds(Collection<Long> orderIds);
 
 }

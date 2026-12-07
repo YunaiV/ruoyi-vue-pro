@@ -46,7 +46,6 @@ import cn.iocoder.yudao.module.iot.service.product.IotProductService;
 import cn.iocoder.yudao.module.iot.service.rule.data.IotDataRuleService;
 import cn.iocoder.yudao.module.iot.service.rule.scene.IotSceneRuleService;
 import cn.iocoder.yudao.module.iot.service.thingmodel.IotThingModelService;
-import com.google.common.base.Objects;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Lazy;
@@ -223,7 +222,7 @@ public class IotDeviceMessageServiceImpl implements IotDeviceMessageService {
             throw exception(DEVICE_MESSAGE_RAW_METHOD_RESERVED);
         }
         // 1.2 只校验 raw.push 请求，其它消息直接跳过
-        if (!Objects.equal(message.getMethod(), IotDeviceMessageMethodEnum.RAW_PUSH.getMethod())
+        if (ObjUtil.notEqual(message.getMethod(), IotDeviceMessageMethodEnum.RAW_PUSH.getMethod())
                 || IotDeviceMessageUtils.isReplyMessage(message)) {
             return null;
         }
@@ -382,49 +381,49 @@ public class IotDeviceMessageServiceImpl implements IotDeviceMessageService {
 
     private Object handleUpstreamDeviceMessage0(IotDeviceMessage message, IotDeviceDO device) {
         // 设备上下线
-        if (Objects.equal(message.getMethod(), IotDeviceMessageMethodEnum.STATE_UPDATE.getMethod())) {
+        if (ObjUtil.equals(message.getMethod(), IotDeviceMessageMethodEnum.STATE_UPDATE.getMethod())) {
             processStateUpdateMessage(message, device);
             return null;
         }
 
         // 属性上报
-        if (Objects.equal(message.getMethod(), IotDeviceMessageMethodEnum.PROPERTY_POST.getMethod())) {
+        if (ObjUtil.equals(message.getMethod(), IotDeviceMessageMethodEnum.PROPERTY_POST.getMethod())) {
             devicePropertyService.saveDeviceProperty(device, message);
             return null;
         }
         // 批量上报（属性+事件+子设备）
-        if (Objects.equal(message.getMethod(), IotDeviceMessageMethodEnum.PROPERTY_PACK_POST.getMethod())) {
+        if (ObjUtil.equals(message.getMethod(), IotDeviceMessageMethodEnum.PROPERTY_PACK_POST.getMethod())) {
             handlePackMessage(message, device);
             return null;
         }
 
         // OTA 上报升级进度
-        if (Objects.equal(message.getMethod(), IotDeviceMessageMethodEnum.OTA_PROGRESS.getMethod())) {
-            otaTaskRecordService.updateOtaRecordProgress(device, message);
+        if (ObjUtil.equals(message.getMethod(), IotDeviceMessageMethodEnum.OTA_PROGRESS.getMethod())) {
+            otaTaskRecordService.updateOtaTaskRecordProgress(device, message);
             return null;
         }
 
         // 设备影子更新
-        if (Objects.equal(message.getMethod(), IotDeviceMessageMethodEnum.SHADOW_UPDATE.getMethod())) {
+        if (ObjUtil.equals(message.getMethod(), IotDeviceMessageMethodEnum.SHADOW_UPDATE.getMethod())) {
             deviceShadowService.handleDeviceShadowUpdate(device, message);
             return null;
         }
 
         // 添加拓扑关系
-        if (Objects.equal(message.getMethod(), IotDeviceMessageMethodEnum.TOPO_ADD.getMethod())) {
+        if (ObjUtil.equals(message.getMethod(), IotDeviceMessageMethodEnum.TOPO_ADD.getMethod())) {
             return deviceService.handleTopoAddMessage(message, device);
         }
         // 删除拓扑关系
-        if (Objects.equal(message.getMethod(), IotDeviceMessageMethodEnum.TOPO_DELETE.getMethod())) {
+        if (ObjUtil.equals(message.getMethod(), IotDeviceMessageMethodEnum.TOPO_DELETE.getMethod())) {
             return deviceService.handleTopoDeleteMessage(message, device);
         }
         // 获取拓扑关系
-        if (Objects.equal(message.getMethod(), IotDeviceMessageMethodEnum.TOPO_GET.getMethod())) {
+        if (ObjUtil.equals(message.getMethod(), IotDeviceMessageMethodEnum.TOPO_GET.getMethod())) {
             return deviceService.handleTopoGetMessage(device);
         }
 
         // 子设备动态注册
-        if (Objects.equal(message.getMethod(), IotDeviceMessageMethodEnum.SUB_DEVICE_REGISTER.getMethod())) {
+        if (ObjUtil.equals(message.getMethod(), IotDeviceMessageMethodEnum.SUB_DEVICE_REGISTER.getMethod())) {
             return deviceService.handleSubDeviceRegisterMessage(message, device);
         }
 
@@ -467,7 +466,7 @@ public class IotDeviceMessageServiceImpl implements IotDeviceMessageService {
         boolean changed = getSelf().handleStateUpdateMessage(message, device, state, time);
 
         // 3. 网关离线：提交后，再联动子设备离线。每个子设备走自己的消息和事务，不加入网关的状态事务
-        if (changed && Objects.equal(state, IotDeviceStateEnum.OFFLINE.getState())
+        if (changed && ObjUtil.equals(state, IotDeviceStateEnum.OFFLINE.getState())
                 && IotProductDeviceTypeEnum.isGateway(device.getDeviceType())) {
             deviceService.handleGatewayOffline(device, time);
         }

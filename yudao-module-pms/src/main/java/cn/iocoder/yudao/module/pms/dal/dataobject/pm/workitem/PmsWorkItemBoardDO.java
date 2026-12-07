@@ -7,8 +7,6 @@ import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 
 /**
  * PMS 工作项看板列 DO
@@ -18,8 +16,6 @@ import lombok.ToString;
 @TableName("pms_work_item_board")
 @KeySequence("pms_work_item_board_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class PmsWorkItemBoardDO extends BaseDO {
 
     /**

@@ -509,7 +509,7 @@ public interface AiDramaAssetService {
      *
      * @param storyboardIds 分镜编号
      */
-    void deleteStoryboardFrameList(Collection<Long> storyboardIds);
+    void deleteStoryboardFrameListByStoryboardIds(Collection<Long> storyboardIds);
 
     // ========== 音频 ==========
 

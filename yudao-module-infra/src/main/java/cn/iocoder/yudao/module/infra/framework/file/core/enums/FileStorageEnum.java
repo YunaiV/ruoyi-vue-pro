@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.infra.framework.file.core.enums;
 
 import cn.hutool.core.util.ArrayUtil;
+import cn.iocoder.yudao.framework.common.core.ArrayValuable;
 import cn.iocoder.yudao.module.infra.framework.file.core.client.FileClient;
 import cn.iocoder.yudao.module.infra.framework.file.core.client.FileClientConfig;
 import cn.iocoder.yudao.module.infra.framework.file.core.client.db.DBFileClient;
@@ -16,6 +17,8 @@ import cn.iocoder.yudao.module.infra.framework.file.core.client.sftp.SftpFileCli
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
+import java.util.Arrays;
+
 /**
  * 文件存储器枚举
  *
@@ -23,7 +26,7 @@ import lombok.Getter;
  */
 @AllArgsConstructor
 @Getter
-public enum FileStorageEnum {
+public enum FileStorageEnum implements ArrayValuable<Integer> {
 
     DB(1, DBFileClientConfig.class, DBFileClient.class),
 
@@ -33,6 +36,8 @@ public enum FileStorageEnum {
 
     S3(20, S3FileClientConfig.class, S3FileClient.class),
     ;
+
+    public static final Integer[] ARRAYS = Arrays.stream(values()).map(FileStorageEnum::getStorage).toArray(Integer[]::new);
 
     /**
      * 存储器
@@ -47,6 +52,11 @@ public enum FileStorageEnum {
      * 客户端类
      */
     private final Class<? extends FileClient> clientClass;
+
+    @Override
+    public Integer[] array() {
+        return ARRAYS;
+    }
 
     public static FileStorageEnum getByStorage(Integer storage) {
         return ArrayUtil.firstMatch(o -> o.getStorage().equals(storage), values());

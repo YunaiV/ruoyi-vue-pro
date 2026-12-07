@@ -84,6 +84,8 @@ public class AjDashboardImageUtilsTest extends BaseMockitoUnitTest {
 
         // 调用，并断言：首尾空格、查询串、锚点被去掉后仍能命中
         assertArrayEquals(CONTENT, AjDashboardImageUtils.read(" " + URL + "?X-Amz-Signature=abc#frag ", 1024));
+        // 锚点在查询串之前：从锚点处截断
+        assertArrayEquals(CONTENT, AjDashboardImageUtils.read(URL + "#frag?X-Amz-Signature=abc", 1024));
     }
 
     @Test

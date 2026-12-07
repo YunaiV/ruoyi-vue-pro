@@ -30,6 +30,7 @@ public class ImFacePackItemServiceImpl implements ImFacePackItemService {
 
     @Resource
     private ImFacePackItemMapper facePackItemMapper;
+
     @Resource
     private ImFacePackService facePackService;
 
@@ -108,6 +109,9 @@ public class ImFacePackItemServiceImpl implements ImFacePackItemService {
         facePackItemMapper.deleteByIds(ids);
     }
 
+    /**
+     * 校验表情包项存在
+     */
     private void validateFacePackItemExists(Long id) {
         if (facePackItemMapper.selectById(id) == null) {
             throw exception(FACE_PACK_ITEM_NOT_EXISTS);

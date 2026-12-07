@@ -64,7 +64,7 @@ public interface ImPrivateMessageMapper extends BaseMapperX<ImPrivateMessageDO> 
                 .eq(ImPrivateMessageDO::getClientMessageId, clientMessageId));
     }
 
-    default int updateBySenderIdAndReceiverIdAndIdLeAndReceiptStatus(Long senderId, Long receiverId, Long maxMessageId,
+    default int updateListBySenderIdAndReceiverIdAndIdLeAndReceiptStatus(Long senderId, Long receiverId, Long maxMessageId,
                                                                      Integer whereReceiptStatus, ImPrivateMessageDO updateObj) {
         return update(updateObj, new LambdaQueryWrapperX<ImPrivateMessageDO>()
                 .eq(ImPrivateMessageDO::getSenderId, senderId)

@@ -72,7 +72,7 @@ public class PmsWorkItemLabelServiceImpl implements PmsWorkItemLabelService {
     }
 
     @Override
-    public void validateWorkItemLabelIds(Collection<Long> ids) {
+    public void validateWorkItemLabelList(Collection<Long> ids) {
         if (CollUtil.isEmpty(ids)) {
             return;
         }

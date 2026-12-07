@@ -46,7 +46,7 @@ public class MpTagServiceImpl implements MpTagService {
     private MpAccountService mpAccountService;
 
     @Resource
-    @Lazy // 延迟加载，为了解决延迟加载
+    @Lazy // 延迟加载，解决循环依赖的问题
     private MpServiceFactory mpServiceFactory;
 
     @Override
@@ -103,6 +103,12 @@ public class MpTagServiceImpl implements MpTagService {
         mpTagMapper.deleteById(tag.getId());
     }
 
+    /**
+     * 校验公众号标签存在
+     *
+     * @param id 编号
+     * @return 公众号标签
+     */
     private MpTagDO validateTagExists(Long id) {
         MpTagDO tag = mpTagMapper.selectById(id);
         if (tag == null) {
@@ -117,7 +123,7 @@ public class MpTagServiceImpl implements MpTagService {
     }
 
     @Override
-    public MpTagDO get(Long id) {
+    public MpTagDO getTag(Long id) {
         return mpTagMapper.selectById(id);
     }
 
@@ -141,8 +147,8 @@ public class MpTagServiceImpl implements MpTagService {
         }
 
         // 第二步，合并更新回自己的数据库；由于标签只有 100 个，所以直接 for 循环操作
-        Map<Long, MpTagDO> tagMap = convertMap(mpTagMapper.selectListByAccountId(accountId),
-                MpTagDO::getTagId);
+        List<MpTagDO> tags = mpTagMapper.selectListByAccountId(accountId);
+        Map<Long, MpTagDO> tagMap = convertMap(tags, MpTagDO::getTagId);
         wxTags.forEach(wxTag -> {
             MpTagDO tag = tagMap.remove(wxTag.getId());
             // 情况一，不存在，新增

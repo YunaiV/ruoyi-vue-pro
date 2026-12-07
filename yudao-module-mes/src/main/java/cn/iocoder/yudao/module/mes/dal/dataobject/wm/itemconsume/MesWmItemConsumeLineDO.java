@@ -17,8 +17,6 @@ import java.math.BigDecimal;
 @TableName("mes_wm_item_consume_line")
 @KeySequence("mes_wm_item_consume_line_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

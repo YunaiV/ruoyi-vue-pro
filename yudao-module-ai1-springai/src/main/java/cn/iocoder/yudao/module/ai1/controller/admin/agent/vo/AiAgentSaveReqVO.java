@@ -110,6 +110,15 @@ public class AiAgentSaveReqVO {
     @Schema(description = "是否开启长期记忆", example = "false")
     private Boolean memoryEnabled;
 
+    @Schema(description = "是否启用子 Agent", example = "false")
+    private Boolean subAgentEnabled;
+
+    @Schema(description = "子 Agent 编号集合", example = "[1, 2]")
+    private List<Long> subAgentIds;
+
+    @Schema(description = "沙箱配置编号；为空表示无沙箱", example = "1")
+    private Long sandboxConfigId;
+
     @AssertTrue(message = "预设问题不能为空，每条不超过 100 个字符")
     @JsonIgnore
     public boolean isPresetQuestionsValid() {

@@ -40,6 +40,8 @@ public interface ErrorCodeConstants {
     ErrorCode MODEL_USED_BY_KNOWLEDGE = new ErrorCode(1_040_001_015, "模型已被知识库使用，禁止删除");
     ErrorCode MODEL_TYPE_UPDATE_NOT_ALLOWED = new ErrorCode(1_040_001_016, "模型类型不允许修改");
     ErrorCode MODEL_PLATFORM_NOT_MATCH_PROVIDER = new ErrorCode(1_040_001_018, "模型平台({})与所属供应商平台({})不一致");
+    ErrorCode MODEL_CHAT_TOKEN_LIMIT_REQUIRED = new ErrorCode(1_040_001_019, "对话模型的上下文窗口、输出 Token 上限必须填写，且大于 0");
+    ErrorCode MODEL_CHAT_TOKEN_LIMIT_EXCEED_CONTEXT = new ErrorCode(1_040_001_020, "对话模型的输出 Token 上限必须小于上下文窗口");
 
     // ========== API 绘画 1-040-005-000 ==========
     ErrorCode IMAGE_NOT_EXISTS = new ErrorCode(1_040_005_000, "图片不存在!");
@@ -113,14 +115,21 @@ public interface ErrorCodeConstants {
     ErrorCode KNOWLEDGE_KEYWORD_INDEX_REBUILDING = new ErrorCode(1_040_009_411, "全文索引正在重建，请稍后再试");
     ErrorCode KNOWLEDGE_DOCUMENT_IMAGE_NOT_EXISTS = new ErrorCode(1_040_009_420, "文档图片不存在!");
 
-    // ========== AI 工具 1-040-010-000 ==========
-    ErrorCode TOOL_NOT_EXISTS = new ErrorCode(1_040_010_000, "工具不存在");
-    ErrorCode TOOL_NAME_NOT_EXISTS = new ErrorCode(1_040_010_001, "工具({})找不到 Bean");
-
     // ========== AI 工作流 1-040-011-000 ==========
     ErrorCode WORKFLOW_NOT_EXISTS = new ErrorCode(1_040_011_000, "工作流不存在");
     ErrorCode WORKFLOW_CODE_EXISTS = new ErrorCode(1_040_011_001, "工作流标识已存在");
-    ErrorCode WORKFLOW_LLM_NODE_NOT_SUPPORTED = new ErrorCode(1_040_011_002, "旧的大模型（LLM）节点暂无法执行，请移除后再试运行");
+    ErrorCode WORKFLOW_GRAPH_INVALID = new ErrorCode(1_040_011_003, "工作流图不合法：{}");
+    ErrorCode WORKFLOW_EXECUTE_FAIL = new ErrorCode(1_040_011_004, "工作流执行失败：{}");
+    ErrorCode WORKFLOW_DISABLED = new ErrorCode(1_040_011_100, "工作流已停用，不能运行");
+    ErrorCode WORKFLOW_RUN_NOT_EXISTS = new ErrorCode(1_040_011_101, "运行记录不存在");
+    ErrorCode WORKFLOW_RUN_NOT_RUNNING = new ErrorCode(1_040_011_102, "运行已结束");
+    ErrorCode WORKFLOW_NODE_RUN_NOT_EXISTS = new ErrorCode(1_040_011_103, "节点运行记录不存在：节点没有执行");
+    ErrorCode WORKFLOW_RUN_NOT_WAITING = new ErrorCode(1_040_011_104, "运行不在等待确认：已被处理或已结束");
+    ErrorCode WORKFLOW_RUN_CONFIRM_EXPIRED = new ErrorCode(1_040_011_105, "等待确认已超时，运行已结束");
+    ErrorCode WORKFLOW_RUN_CONFIRM_VALUE_INVALID = new ErrorCode(1_040_011_106, "确认内容不正确：{}");
+    ErrorCode WORKFLOW_WEB_SEARCH_DISABLED = new ErrorCode(1_040_011_107, "网络搜索未启用，请配置 yudao.ai1.web-search");
+    ErrorCode WORKFLOW_IMAGE_FAIL = new ErrorCode(1_040_011_108, "生图失败：{}");
+    ErrorCode WORKFLOW_CREATION_FAIL = new ErrorCode(1_040_011_109, "{}失败：{}");
 
     // ========== AI PPT 1-040-012-000 ==========
     ErrorCode PPT_NOT_EXISTS = new ErrorCode(1_040_012_000, "PPT 不存在");
@@ -242,6 +251,8 @@ public interface ErrorCodeConstants {
     ErrorCode AGENT_PRESET_QUESTION_INVALID = new ErrorCode(1_040_019_008, "预设问题最多 {} 条，每条不超过 {} 字");
     ErrorCode AGENT_DRAFT_GENERATE_FAIL = new ErrorCode(1_040_019_009, "生成 Agent 草稿失败：{}");
     ErrorCode AGENT_USED_BY_SESSION = new ErrorCode(1_040_019_010, "Agent 已存在会话，请先停用");
+    ErrorCode AGENT_MAX_TOKENS_EXCEED = new ErrorCode(1_040_019_011, "最大 Token 数不能超过所选模型的上限({})");
+    ErrorCode AGENT_SUB_AGENT_REQUIRED = new ErrorCode(1_040_019_012, "已开启子 Agent，请至少选择一个 Agent");
 
     // ========== AI 会话 1-040-020-000 ==========
     ErrorCode SESSION_NOT_EXISTS = new ErrorCode(1_040_020_000, "会话不存在");
@@ -249,6 +260,11 @@ public interface ErrorCodeConstants {
     ErrorCode SESSION_MESSAGE_GENERATING = new ErrorCode(1_040_020_101, "上一条回复仍在生成中，请稍后再发送");
     ErrorCode SESSION_MESSAGE_IMAGE_READ_FAIL = new ErrorCode(1_040_020_102, "读取图片附件({})失败，请重新上传后重试");
     ErrorCode SESSION_WEB_SEARCH_DISABLED = new ErrorCode(1_040_020_103, "当前 Agent 未开启联网搜索");
+    ErrorCode SESSION_MESSAGE_COMPACTING = new ErrorCode(1_040_020_104, "正在整理上下文，请稍后再试");
+    ErrorCode SESSION_MESSAGE_ASK_NOT_PENDING = new ErrorCode(1_040_020_105, "该提问已失效，请直接发送新消息");
+    ErrorCode SESSION_MESSAGE_ASK_ANSWER_INVALID = new ErrorCode(1_040_020_106, "回答无效：{}");
+    ErrorCode SESSION_MESSAGE_ANSWER_SUBMIT_FAIL = new ErrorCode(1_040_020_107, "回答已保存，继续回复的任务提交失败，请重试");
+    ErrorCode SESSION_SUB_AGENT_READ_ONLY = new ErrorCode(1_040_020_108, "子 Agent 会话为只读，请在上层会话中操作");
 
     // ========== AI MCP 1-040-021-000 ==========
     ErrorCode MCP_NOT_EXISTS = new ErrorCode(1_040_021_000, "MCP 不存在");
@@ -274,5 +290,19 @@ public interface ErrorCodeConstants {
 
     // ========== AI 用量分析 1-040-024-000 ==========
     ErrorCode USAGE_DAYS_INVALID = new ErrorCode(1_040_024_002, "统计天数必须在 1 到 {} 天之间");
+
+    // ========== AI 沙箱 1-040-025-000 ==========
+    ErrorCode SANDBOX_CONFIG_NOT_EXISTS = new ErrorCode(1_040_025_000, "沙箱配置不存在");
+    ErrorCode SANDBOX_CONFIG_NAME_DUPLICATE = new ErrorCode(1_040_025_001, "已存在同名的沙箱配置({})");
+    ErrorCode SANDBOX_CONFIG_BACKEND_UNSUPPORTED = new ErrorCode(1_040_025_002, "不支持的执行后端({})，只支持 Docker、Runner");
+    ErrorCode SANDBOX_CONFIG_WORKSPACE_ROOT_INVALID = new ErrorCode(1_040_025_004, "工作目录根必须是绝对路径，且不能包含逗号、冒号或 ..");
+    ErrorCode SANDBOX_CONFIG_USER_REQUIRED = new ErrorCode(1_040_025_005, "开启沙箱配置前，请先选择可用用户");
+    ErrorCode SANDBOX_CONFIG_USED_BY_AGENT = new ErrorCode(1_040_025_006, "沙箱配置已被 Agent 使用，禁止删除");
+    ErrorCode SANDBOX_CONFIG_HAS_CONTAINER = new ErrorCode(1_040_025_007, "沙箱配置仍有未回收的容器，请先停用并等待回收后再删除");
+    ErrorCode SANDBOX_CONFIG_NOT_USABLE = new ErrorCode(1_040_025_008, "沙箱配置({})不可用：已停用、未接入或无权使用");
+    ErrorCode SANDBOX_CONFIG_WORKSPACE_ROOT_OUT_OF_BASE = new ErrorCode(1_040_025_010, "工作目录根不可用：{}");
+    ErrorCode SANDBOX_UNAVAILABLE = new ErrorCode(1_040_025_011, "沙箱不可用：{}");
+    ErrorCode SANDBOX_CONFIG_RUNNER_DISABLED = new ErrorCode(1_040_025_012, "服务未开启 Runner（宿主机执行），请联系部署管理员开启 yudao.ai1.sandbox.runner-enabled");
+    ErrorCode SANDBOX_CONFIG_BACKEND_TYPE_LOCKED = new ErrorCode(1_040_025_013, "执行后端创建后不能修改，请新建沙箱配置");
 
 }

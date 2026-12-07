@@ -148,6 +148,9 @@ public class MesWmReturnVendorServiceImpl implements MesWmReturnVendorService {
                 .setId(id).setStatus(MesWmReturnVendorStatusEnum.FINISHED.getStatus()));
     }
 
+    /**
+     * 按退货明细创建出库事务（数量取负），扣减库存并记录流水
+     */
     private void createTransactionList(MesWmReturnVendorDO returnVendor, List<MesWmReturnVendorDetailDO> details) {
         wmTransactionService.createTransactionList(convertList(details, detail -> new MesWmTransactionSaveReqDTO()
                 .setType(MesWmTransactionTypeEnum.OUT.getType()).setItemId(detail.getItemId())

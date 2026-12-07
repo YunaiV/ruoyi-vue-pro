@@ -16,7 +16,7 @@ public class GeminiChatModel extends OpenAiDelegateChatModel {
 
     public static final String BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/";
     public static final String COMPLETE_PATH = "/chat/completions";
-    public static final String MODEL_DEFAULT = "gemini-2.5-flash";
+    public static final String MODEL_DEFAULT = "gemini-4-neon";
 
     public GeminiChatModel(ChatModel openAiChatModel) {
         super(openAiChatModel);

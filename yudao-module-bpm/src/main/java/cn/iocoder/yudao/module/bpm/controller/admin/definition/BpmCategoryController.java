@@ -53,7 +53,7 @@ public class BpmCategoryController {
     @Parameter(name = "ids", description = "分类编号列表", required = true, example = "1,2,3")
     @PreAuthorize("@ss.hasPermission('bpm:category:update')")
     public CommonResult<Boolean> updateCategorySortBatch(@RequestParam("ids") List<Long> ids) {
-        categoryService.updateCategorySortBatch(ids);
+        categoryService.updateCategoryListSort(ids);
         return success(true);
     }
 

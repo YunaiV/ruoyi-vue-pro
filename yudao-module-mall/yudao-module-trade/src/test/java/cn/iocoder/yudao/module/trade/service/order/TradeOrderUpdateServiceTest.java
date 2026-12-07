@@ -62,6 +62,7 @@ import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServic
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
 import static cn.iocoder.yudao.module.trade.enums.ErrorCodeConstants.ORDER_DELIVERY_FAIL_REFUND_STATUS_NOT_NONE;
 import static cn.iocoder.yudao.module.trade.enums.ErrorCodeConstants.ORDER_DELIVERY_FAIL_STATUS_NOT_UNDELIVERED;
+import static cn.iocoder.yudao.module.trade.enums.ErrorCodeConstants.ORDER_NOT_FOUND;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -232,7 +233,7 @@ public class TradeOrderUpdateServiceTest extends BaseDbUnitTest {
         // 断言调用
         verify(tradeOrderHandler).beforeOrderCreate(any(), any());
         verify(tradeOrderHandler).afterOrderCreate(any(), any());
-        verify(cartService).deleteCart(eq(userId), eq(asSet(1L, 2L)));
+        verify(cartService).deleteCartList(eq(userId), eq(asSet(1L, 2L)));
     }
 
     private static void assertOrderItem(TradeOrderItemDO orderItem, TradeOrderDO order,
@@ -447,6 +448,40 @@ public class TradeOrderUpdateServiceTest extends BaseDbUnitTest {
         assertEquals(dbOrder.getStatus(), TradeOrderStatusEnum.COMPLETED.getStatus());
         assertNotNull(dbOrder.getReceiveTime());
         verify(tradeOrderHandler).afterReceiveOrder(argThat(o -> o.getId().equals(id)));
+    }
+
+    @Test
+    public void testReceiveOrderByMember_otherUser() {
+        // mock 数据（别人的已发货订单）
+        TradeOrderDO order = randomPojo(TradeOrderDO.class, o -> {
+            o.setId(1L).setUserId(10L).setStatus(TradeOrderStatusEnum.DELIVERED.getStatus());
+            o.setReceiveTime(null);
+        });
+        tradeOrderMapper.insert(order);
+
+        // 调用，并断言异常
+        assertServiceException(() -> tradeOrderUpdateService.receiveOrderByMember(20L, 1L), ORDER_NOT_FOUND);
+        // 断言：订单没有被收货
+        TradeOrderDO dbOrder = tradeOrderMapper.selectById(1L);
+        assertEquals(TradeOrderStatusEnum.DELIVERED.getStatus(), dbOrder.getStatus());
+        assertNull(dbOrder.getReceiveTime());
+        verify(tradeOrderHandler, never()).afterReceiveOrder(any());
+    }
+
+    @Test
+    public void testCancelOrderByMember_otherUser() {
+        // mock 数据（别人的待支付订单）
+        TradeOrderDO order = randomPojo(TradeOrderDO.class, o -> {
+            o.setId(1L).setUserId(10L).setStatus(TradeOrderStatusEnum.UNPAID.getStatus());
+        });
+        tradeOrderMapper.insert(order);
+
+        // 调用，并断言异常
+        assertServiceException(() -> tradeOrderUpdateService.cancelOrderByMember(20L, 1L), ORDER_NOT_FOUND);
+        // 断言：订单没有被取消，也没有查询支付单
+        assertEquals(TradeOrderStatusEnum.UNPAID.getStatus(), tradeOrderMapper.selectById(1L).getStatus());
+        verify(payOrderApi, never()).getOrder(any());
+        verify(tradeOrderHandler, never()).afterCancelOrder(any(), any());
     }
 
 }

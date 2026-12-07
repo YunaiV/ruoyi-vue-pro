@@ -3,7 +3,7 @@ package cn.iocoder.yudao.module.member.api.config.dto;
 import lombok.Data;
 
 /**
- * 用户信息 Response DTO
+ * 会员配置 Response DTO
  *
  * @author 芋道源码
  */

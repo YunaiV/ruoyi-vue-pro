@@ -8,10 +8,9 @@ import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
-import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
+import com.baomidou.mybatisplus.extension.handlers.Jackson3TypeHandler;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 
 import java.util.Map;
 
@@ -26,7 +25,6 @@ import java.util.Map;
 @TableName(value = "ai1_knowledge_document", autoResultMap = true)
 @KeySequence("ai1_knowledge_document_seq") // 用于 Oracle、PostgreSQL、Kingbase、DB2、H2 数据库的主键自增。如果是 MySQL 等数据库，可不写。
 @Data
-@EqualsAndHashCode(callSuper = true)
 public class AiKnowledgeDocumentDO extends BaseDO {
 
     // ========== 基本信息 ==========
@@ -92,7 +90,7 @@ public class AiKnowledgeDocumentDO extends BaseDO {
     /**
      * 文档处理信息：本次实际使用的解析配置、解析引擎返回的信息、自动分段实际选用的切分器
      */
-    @TableField(typeHandler = JacksonTypeHandler.class)
+    @TableField(typeHandler = Jackson3TypeHandler.class)
     private ProcessMetadata processMetadata;
     /**
      * 当前文档未删除的分段总数（含停用分段）

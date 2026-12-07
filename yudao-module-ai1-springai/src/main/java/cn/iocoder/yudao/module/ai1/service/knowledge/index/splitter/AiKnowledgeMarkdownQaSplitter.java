@@ -146,7 +146,7 @@ public class AiKnowledgeMarkdownQaSplitter extends TextSplitter {
         }
 
         // 长答案需要切分；问题过长时先截断，保证每个片段（问题 + 正文）不超过上限
-        log.debug("QA 对超过 Token 限制 ({} > {})，开始智能切分: {}", qaTokens, chunkSize, qaPair.question);
+        log.debug("[splitQaPair][QA 对超过 Token 限制 ({} > {})，开始智能切分: {}]", qaTokens, chunkSize, qaPair.question);
         String question = truncateQuestion(qaPair.question);
         if (StrUtil.isEmpty(qaPair.answer)) {
             // 只有一个超长标题、没有正文：仅保留截断后的标题

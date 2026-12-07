@@ -46,7 +46,7 @@ public interface NotifyMessageService {
      * @param userType 用户类型
      * @return 站内信分页
      */
-    PageResult<NotifyMessageDO> getMyMyNotifyMessagePage(NotifyMessageMyPageReqVO pageReqVO, Long userId, Integer userType);
+    PageResult<NotifyMessageDO> getMyNotifyMessagePage(NotifyMessageMyPageReqVO pageReqVO, Long userId, Integer userType);
 
     /**
      * 获得站内信
@@ -83,7 +83,7 @@ public interface NotifyMessageService {
      * @param userType 用户类型
      * @return 更新到的条数
      */
-    int updateNotifyMessageRead(Collection<Long> ids, Long userId, Integer userType);
+    int updateNotifyMessageListRead(Collection<Long> ids, Long userId, Integer userType);
 
     /**
      * 标记所有站内信为已读

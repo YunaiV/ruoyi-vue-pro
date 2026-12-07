@@ -11,6 +11,7 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
 import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -50,16 +51,16 @@ public interface MesProTaskMapper extends BaseMapperX<MesProTaskDO> {
                 .orderByDesc(MesProTaskDO::getId));
     }
 
-    default List<MesProTaskDO> selectListByWorkOrderIds(java.util.Collection<Long> workOrderIds) {
+    default List<MesProTaskDO> selectListByWorkOrderIds(Collection<Long> workOrderIds) {
         return selectList(new LambdaQueryWrapperX<MesProTaskDO>()
                 .in(MesProTaskDO::getWorkOrderId, workOrderIds)
                 .orderByDesc(MesProTaskDO::getId));
     }
 
-    default void updateProducedQuantity(Long id,
-                                        BigDecimal incrProducedQuantity,
-                                        BigDecimal incrQualifyQuantity,
-                                        BigDecimal incrUnqualifyQuantity) {
+    default void updateProducedQuantityIncr(Long id,
+                                            BigDecimal incrProducedQuantity,
+                                            BigDecimal incrQualifyQuantity,
+                                            BigDecimal incrUnqualifyQuantity) {
         update(null, new LambdaUpdateWrapper<MesProTaskDO>()
                 .eq(MesProTaskDO::getId, id)
                 .setIncrBy(MesProTaskDO::getProducedQuantity, incrProducedQuantity)

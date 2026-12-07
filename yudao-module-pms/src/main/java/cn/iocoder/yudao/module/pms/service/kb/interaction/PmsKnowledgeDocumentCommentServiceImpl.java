@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.pms.service.kb.interaction;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.pms.controller.admin.kb.interaction.vo.comment.PmsKnowledgeDocumentCommentSaveReqVO;
 import cn.iocoder.yudao.module.pms.dal.dataobject.kb.content.PmsKnowledgeDocumentDO;
@@ -47,10 +47,10 @@ public class PmsKnowledgeDocumentCommentServiceImpl implements PmsKnowledgeDocum
         // 1.2 校验回复关系
         Long mainId = saveReqVO.getMainId() != null ? saveReqVO.getMainId()
                 : PmsKnowledgeDocumentCommentDO.MAIN_ID_ROOT;
-        if (ObjectUtil.notEqual(PmsKnowledgeDocumentCommentDO.MAIN_ID_ROOT, mainId)) {
+        if (ObjUtil.notEqual(PmsKnowledgeDocumentCommentDO.MAIN_ID_ROOT, mainId)) {
             PmsKnowledgeDocumentCommentDO mainComment = validateCommentExists(mainId);
-            if (ObjectUtil.notEqual(saveReqVO.getDocumentId(), mainComment.getDocumentId())
-                    || ObjectUtil.notEqual(PmsKnowledgeDocumentCommentDO.MAIN_ID_ROOT, mainComment.getMainId())) {
+            if (ObjUtil.notEqual(saveReqVO.getDocumentId(), mainComment.getDocumentId())
+                    || ObjUtil.notEqual(PmsKnowledgeDocumentCommentDO.MAIN_ID_ROOT, mainComment.getMainId())) {
                 throw exception(KNOWLEDGE_DOCUMENT_COMMENT_REPLY_INVALID);
             }
         }
@@ -74,7 +74,7 @@ public class PmsKnowledgeDocumentCommentServiceImpl implements PmsKnowledgeDocum
 
         // 2. 删除主评论时同步删除全部回复
         if (PmsKnowledgeDocumentCommentDO.MAIN_ID_ROOT.equals(comment.getMainId())) {
-            commentMapper.deleteByMainId(comment.getId());
+            commentMapper.deleteListByMainId(comment.getId());
         }
         commentMapper.deleteById(comment.getId());
     }
@@ -89,13 +89,19 @@ public class PmsKnowledgeDocumentCommentServiceImpl implements PmsKnowledgeDocum
     }
 
     @Override
-    public void deleteCommentsByDocumentIds(Collection<Long> documentIds) {
+    public void deleteDocumentCommentListByDocumentIds(Collection<Long> documentIds) {
         if (CollUtil.isEmpty(documentIds)) {
             return;
         }
-        commentMapper.deleteByDocumentIds(documentIds);
+        commentMapper.deleteListByDocumentIds(documentIds);
     }
 
+    /**
+     * 校验评论存在
+     *
+     * @param id 评论编号
+     * @return 评论
+     */
     private PmsKnowledgeDocumentCommentDO validateCommentExists(Long id) {
         PmsKnowledgeDocumentCommentDO comment = commentMapper.selectById(id);
         if (comment == null) {
@@ -104,12 +110,24 @@ public class PmsKnowledgeDocumentCommentServiceImpl implements PmsKnowledgeDocum
         return comment;
     }
 
+    /**
+     * 校验评论属于当前用户
+     *
+     * @param comment 评论
+     * @param userId 后台用户编号
+     */
     private void validateCommentOwner(PmsKnowledgeDocumentCommentDO comment, Long userId) {
-        if (ObjectUtil.notEqual(userId, comment.getUserId())) {
+        if (ObjUtil.notEqual(userId, comment.getUserId())) {
             throw exception(KNOWLEDGE_DOCUMENT_COMMENT_ACCESS_DENIED);
         }
     }
 
+    /**
+     * 校验文档可以评论：当前用户可读，并且是富文本文档
+     *
+     * @param documentId 文档编号
+     * @param userId 后台用户编号
+     */
     private void validateDocumentCommentable(Long documentId, Long userId) {
         PmsKnowledgeDocumentDO document = documentService.getDocument(documentId, userId);
         if (!PmsKnowledgeDocumentTypeEnum.RICH_TEXT.getType().equals(document.getType())) {

@@ -6,8 +6,6 @@ import jakarta.validation.constraints.*;
 
 @Schema(description = "管理后台 - 支付应用信息更新 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class PayAppUpdateReqVO extends PayAppBaseVO {
 
     @Schema(description = "应用编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")

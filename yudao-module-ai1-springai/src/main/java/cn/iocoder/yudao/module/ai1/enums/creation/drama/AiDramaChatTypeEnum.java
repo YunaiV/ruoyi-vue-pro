@@ -1,12 +1,12 @@
 package cn.iocoder.yudao.module.ai1.enums.creation.drama;
 
 import cn.hutool.core.util.ArrayUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.core.ArrayValuable;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
 import java.util.Arrays;
-import java.util.Objects;
 
 /**
  * AI 短剧对话模型生成类型的枚举：生成剧本、打磨剧本、分析资产、拆分分镜，以及为已有分镜生成摄影规则、表演指导、关键帧规划
@@ -46,7 +46,7 @@ public enum AiDramaChatTypeEnum implements ArrayValuable<Integer> {
     }
 
     public static AiDramaChatTypeEnum valueOfType(Integer type) {
-        return ArrayUtil.firstMatch(o -> Objects.equals(o.getType(), type), values());
+        return ArrayUtil.firstMatch(o -> ObjUtil.equals(o.getType(), type), values());
     }
 
 }

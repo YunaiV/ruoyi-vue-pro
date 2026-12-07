@@ -1,5 +1,8 @@
 package cn.iocoder.yudao.module.system.controller.admin.sms.vo.template;
 
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.module.system.enums.sms.SmsTemplateTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -14,10 +17,12 @@ public class SmsTemplateSaveReqVO {
 
     @Schema(description = "短信类型，参见 SmsTemplateTypeEnum 枚举类", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "短信类型不能为空")
+    @InEnum(value = SmsTemplateTypeEnum.class, message = "短信类型必须是 {value}")
     private Integer type;
 
     @Schema(description = "开启状态，参见 CommonStatusEnum 枚举类", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "开启状态不能为空")
+    @InEnum(value = CommonStatusEnum.class, message = "开启状态必须是 {value}")
     private Integer status;
 
     @Schema(description = "模板编码", requiredMode = Schema.RequiredMode.REQUIRED, example = "test_01")

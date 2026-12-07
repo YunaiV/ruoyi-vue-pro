@@ -16,6 +16,7 @@ import org.mockito.Mock;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
@@ -282,7 +283,7 @@ public class AiMcpToolProviderTest extends BaseMockitoUnitTest {
     private static final List<String> ALL_TOOLS = buildAllTools();
 
     private static List<String> buildAllTools() {
-        List<String> tools = new java.util.ArrayList<>(List.of("search", "x", "y", "get_weather", "get_forecast", "get_alerts",
+        List<String> tools = new ArrayList<>(List.of("search", "x", "y", "get_weather", "get_forecast", "get_alerts",
                 "list_cities", "get_history", "search_docs", "read_doc", "list_docs", "create_doc", "delete_doc",
                 "search_" + "a".repeat(80), "search_" + "a".repeat(80) + "_first", "search_" + "a".repeat(80) + "_second"));
         IntStream.range(0, 9).forEach(i -> tools.add("tool_" + i));

@@ -67,7 +67,7 @@ public class CartServiceImpl implements CartService {
     @Override
     public void updateCartCount(Long userId, AppCartUpdateCountReqVO updateReqVO) {
         // 校验 TradeCartDO 存在
-        CartDO cart = cartMapper.selectById(updateReqVO.getId(), userId);
+        CartDO cart = cartMapper.selectByIdAndUserId(updateReqVO.getId(), userId);
         if (cart == null) {
             throw exception(CARD_ITEM_NOT_FOUND);
         }
@@ -80,8 +80,8 @@ public class CartServiceImpl implements CartService {
     }
 
     @Override
-    public void updateCartSelected(Long userId, AppCartUpdateSelectedReqVO updateSelectedReqVO) {
-        cartMapper.updateByIds(updateSelectedReqVO.getIds(), userId,
+    public void updateCartListSelected(Long userId, AppCartUpdateSelectedReqVO updateSelectedReqVO) {
+        cartMapper.updateByIdsAndUserId(updateSelectedReqVO.getIds(), userId,
                 new CartDO().setSelected(updateSelectedReqVO.getSelected()));
     }
 
@@ -89,7 +89,7 @@ public class CartServiceImpl implements CartService {
     @Transactional(rollbackFor = Exception.class)
     public void resetCart(Long userId, AppCartResetReqVO resetReqVO) {
         // 第一步：删除原本的购物项
-        CartDO oldCart = cartMapper.selectById(resetReqVO.getId(), userId);
+        CartDO oldCart = cartMapper.selectByIdAndUserId(resetReqVO.getId(), userId);
         if (oldCart == null) {
             throw exception(CARD_ITEM_NOT_FOUND);
         }
@@ -110,12 +110,12 @@ public class CartServiceImpl implements CartService {
      * 购物车删除商品
      *
      * @param userId 用户编号
-     * @param ids 商品 SKU 编号的数组
+     * @param ids 购物项的编号数组
      */
     @Override
-    public void deleteCart(Long userId, Collection<Long> ids) {
+    public void deleteCartList(Long userId, Collection<Long> ids) {
         // 查询 TradeCartDO 列表
-        List<CartDO> carts = cartMapper.selectListByIds(ids, userId);
+        List<CartDO> carts = cartMapper.selectListByIdsAndUserId(ids, userId);
         if (CollUtil.isEmpty(carts)) {
             return;
         }
@@ -126,8 +126,7 @@ public class CartServiceImpl implements CartService {
 
     @Override
     public Integer getCartCount(Long userId) {
-        // TODO 芋艿：需要算上 selected
-        return cartMapper.selectSumByUserId(userId);
+        return cartMapper.selectSumCountByUserId(userId);
     }
 
     @Override
@@ -147,7 +146,7 @@ public class CartServiceImpl implements CartService {
 
         // 如果 SPU 被删除，则删除购物车对应的商品。延迟删除
         // 为什么不是 SKU 被删除呢？因为 SKU 被删除时，还可以通过 SPU 选择其它 SKU
-        deleteCartIfSpuDeleted(carts, spus);
+        deleteCartListIfSpuDeleted(carts, spus);
 
         // 拼接数据
         return TradeCartConvert.INSTANCE.convertList(carts, spus, skus);
@@ -158,10 +157,16 @@ public class CartServiceImpl implements CartService {
         if (CollUtil.isEmpty(ids)) {
             return Collections.emptyList();
         }
-        return cartMapper.selectListByUserId(userId, ids);
+        return cartMapper.selectListByIdsAndUserId(ids, userId);
     }
 
-    private void deleteCartIfSpuDeleted(List<CartDO> carts, List<ProductSpuRespDTO> spus) {
+    /**
+     * 删除 SPU 已被删除的购物项，并把它们从传入的列表里移除
+     *
+     * @param carts 购物项列表，会被就地修改
+     * @param spus  仍然存在的 SPU 列表
+     */
+    private void deleteCartListIfSpuDeleted(List<CartDO> carts, List<ProductSpuRespDTO> spus) {
         // 如果 SPU 被删除，则删除购物车对应的商品。延迟删除
         carts.removeIf(cart -> {
             if (spus.stream().noneMatch(spu -> spu.getId().equals(cart.getSpuId()))) {
@@ -175,8 +180,9 @@ public class CartServiceImpl implements CartService {
     /**
      * 校验商品 SKU 是否合法
      * 1. 是否存在
-     * 2. 是否下架
-     * 3. 库存不足
+     * 2. 库存是否足够
+     *
+     * 注意：这里不校验 SPU 是否下架，下架的商品由购物车列表归入无效列表、结算时再校验
      *
      * @param skuId 商品 SKU 编号
      * @param count 商品数量

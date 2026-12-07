@@ -32,6 +32,7 @@ import cn.iocoder.yudao.module.mes.service.qc.defectrecord.MesQcDefectRecordServ
 import cn.iocoder.yudao.module.mes.service.qc.indicatorresult.MesQcIndicatorResultService;
 import cn.iocoder.yudao.module.mes.service.qc.template.MesQcTemplateItemService;
 import cn.iocoder.yudao.module.mes.service.wm.productproduce.MesWmProductProduceLineService;
+import cn.iocoder.yudao.module.mes.util.MesQcDefectUtils;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
 import org.springframework.context.annotation.Lazy;
@@ -40,7 +41,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.List;
 import java.util.Objects;
 
@@ -74,7 +74,7 @@ public class MesQcIpqcServiceImpl implements MesQcIpqcService {
     @Lazy
     private MesMdItemService itemService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesQcDefectRecordService defectRecordService;
     @Resource
     @Lazy
@@ -89,7 +89,7 @@ public class MesQcIpqcServiceImpl implements MesQcIpqcService {
     @Lazy
     private MesProFeedbackService feedbackService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesQcIndicatorResultService indicatorResultService;
     @Resource
     @Lazy
@@ -145,6 +145,11 @@ public class MesQcIpqcServiceImpl implements MesQcIpqcService {
         ipqcMapper.updateById(updateObj);
     }
 
+    /**
+     * 校验过程检验单的保存数据，并返回工作站
+     *
+     * 编码唯一；工作站、检测人员存在；工单已确认且产品一致；工序与工作站一致；指定任务时，任务未结束且与检验单的工单、工作站、工序、产品一致
+     */
     private MesMdWorkstationDO validateIpqcSaveData(MesQcIpqcSaveReqVO reqVO) {
         // 校验编号唯一
         validateIpqcCodeUnique(reqVO.getId(), reqVO.getCode());
@@ -167,6 +172,9 @@ public class MesQcIpqcServiceImpl implements MesQcIpqcService {
         return workstation;
     }
 
+    /**
+     * 校验生产任务与检验单一致：同一工单、同一工作站、同一工序、同一产品
+     */
     private void validateTaskRelation(MesProTaskDO task, MesMdWorkstationDO workstation,
                                       MesProWorkOrderDO workOrder, MesQcIpqcSaveReqVO reqVO) {
         if (ObjUtil.notEqual(task.getWorkOrderId(), workOrder.getId())) {
@@ -221,7 +229,7 @@ public class MesQcIpqcServiceImpl implements MesQcIpqcService {
         }
 
         if (Objects.equals(ipqc.getSourceDocType(), MesBizTypeConstants.PRO_FEEDBACK)) {
-            feedbackService.updateProFeedbackWhenIpqcFinish(ipqc.getSourceDocId(), ipqc.getSourceLineId(),
+            feedbackService.updateFeedbackWhenIpqcFinish(ipqc.getSourceDocId(), ipqc.getSourceLineId(),
                     ObjectUtil.defaultIfNull(ipqc.getQualifiedQuantity(), BigDecimal.ZERO),
                     ObjectUtil.defaultIfNull(ipqc.getUnqualifiedQuantity(), BigDecimal.ZERO),
                     ObjectUtil.defaultIfNull(ipqc.getLaborScrapQuantity(), BigDecimal.ZERO),
@@ -242,9 +250,9 @@ public class MesQcIpqcServiceImpl implements MesQcIpqcService {
         // 2.1 删除主表
         ipqcMapper.deleteById(id);
         // 2.2 级联删除行
-        ipqcLineService.deleteListByIpqcId(id);
+        ipqcLineService.deleteIpqcLineByIpqcId(id);
         // 2.3 级联删除缺陷记录
-        defectRecordService.deleteListByQcTypeAndQcId(MesQcTypeEnum.IPQC.getType(), id);
+        defectRecordService.deleteDefectRecordByQcTypeAndQcId(MesQcTypeEnum.IPQC.getType(), id);
     }
 
     @Override
@@ -270,6 +278,9 @@ public class MesQcIpqcServiceImpl implements MesQcIpqcService {
         return ipqc;
     }
 
+    /**
+     * 校验过程检验单（IPQC）编码唯一
+     */
     private void validateIpqcCodeUnique(Long id, String code) {
         MesQcIpqcDO ipqc = ipqcMapper.selectByCode(code);
         if (ipqc == null) {
@@ -280,6 +291,11 @@ public class MesQcIpqcServiceImpl implements MesQcIpqcService {
         }
     }
 
+    /**
+     * 校验来源单据并返回来源单据编号，没有来源时返回 null
+     *
+     * 目前只支持生产报工：来源行必填，必须是该报工的产出行，且为待检验状态；其它来源类型直接报错
+     */
     private String validateAndGetSourceDocCode(Integer sourceDocType, Long sourceDocId, Long sourceLineId) {
         if (sourceDocType == null || sourceDocId == null) {
             return null;
@@ -366,18 +382,10 @@ public class MesQcIpqcServiceImpl implements MesQcIpqcService {
             }
         }
         // 2.2 计算缺陷率
-        BigDecimal criticalRate = BigDecimal.ZERO;
-        BigDecimal majorRate = BigDecimal.ZERO;
-        BigDecimal minorRate = BigDecimal.ZERO;
-        if (ipqc.getCheckQuantity() != null && ipqc.getCheckQuantity().compareTo(BigDecimal.ZERO) > 0) {
-            BigDecimal checkQty = ipqc.getCheckQuantity();
-            criticalRate = BigDecimal.valueOf(totalCritical).multiply(BigDecimal.valueOf(100))
-                    .divide(checkQty, 2, RoundingMode.HALF_UP);
-            majorRate = BigDecimal.valueOf(totalMajor).multiply(BigDecimal.valueOf(100))
-                    .divide(checkQty, 2, RoundingMode.HALF_UP);
-            minorRate = BigDecimal.valueOf(totalMinor).multiply(BigDecimal.valueOf(100))
-                    .divide(checkQty, 2, RoundingMode.HALF_UP);
-        }
+        BigDecimal checkQuantity = ipqc.getCheckQuantity();
+        BigDecimal criticalRate = MesQcDefectUtils.calculateDefectRate(totalCritical, checkQuantity);
+        BigDecimal majorRate = MesQcDefectUtils.calculateDefectRate(totalMajor, checkQuantity);
+        BigDecimal minorRate = MesQcDefectUtils.calculateDefectRate(totalMinor, checkQuantity);
         // 2.3 更新主表
         MesQcIpqcDO updateIpqc = new MesQcIpqcDO().setId(ipqcId)
                 .setCriticalQuantity(totalCritical).setMajorQuantity(totalMajor).setMinorQuantity(totalMinor)

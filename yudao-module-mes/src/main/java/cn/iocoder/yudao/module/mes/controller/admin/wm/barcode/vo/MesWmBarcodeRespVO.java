@@ -54,4 +54,7 @@ public class MesWmBarcodeRespVO {
     @ExcelProperty("创建时间")
     private LocalDateTime createTime;
 
+    @Schema(description = "打印模板编码（同业务类型、已启用的条码配置所绑定的默认打印模板；为空时使用原条码打印）", example = "template1")
+    private String printTemplateCode;
+
 }

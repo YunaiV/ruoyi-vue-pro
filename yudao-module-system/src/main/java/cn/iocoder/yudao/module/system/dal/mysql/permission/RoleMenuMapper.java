@@ -8,6 +8,11 @@ import org.apache.ibatis.annotations.Mapper;
 import java.util.Collection;
 import java.util.List;
 
+/**
+ * 角色和菜单关联 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface RoleMenuMapper extends BaseMapperX<RoleMenuDO> {
 

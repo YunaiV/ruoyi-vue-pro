@@ -28,7 +28,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
  * 一、【集合（多选）字段】的逻辑，规则如下：
  *   1. htmlType 为 checkbox 复选框，javaType 为 String、Integer、Long
  *   2. javaType 保留元素类型，生成代码时派生为 List&lt;T&gt;
- *   3. 数据库使用 varchar / text 存储 JSON 数组字符串（例如 ["a","b"]、[1,2]），通过 MyBatis Plus 的 JacksonTypeHandler 转换
+ *   3. 数据库使用 varchar / text 存储 JSON 数组字符串（例如 ["a","b"]、[1,2]），通过 MyBatis Plus 的 Jackson3TypeHandler 转换
  * 二、【表单：组件按需导入】的逻辑：判断表单使用到的组件、必填校验等，避免生成未使用的 import
  *
  * @author 芋道源码
@@ -213,6 +213,15 @@ public class CodegenHelper {
         return CollUtil.sort(classNames, Comparator.naturalOrder());
     }
 
+    /**
+     * 判断字段是否在指定 Excel 场景中出现
+     *
+     * 导出场景取列表结果中返回的字段，导入场景取新增时填写的字段，其它场景取全部字段。
+     *
+     * @param column 字段
+     * @param scene  使用场景
+     * @return 是否出现
+     */
     private boolean isExcelSceneColumn(CodegenColumnDO column, String scene) {
         if (EXCEL_SCENE_RESP.equals(scene)) {
             return BooleanUtil.isTrue(column.getListOperationResult());
@@ -223,6 +232,14 @@ public class CodegenHelper {
         return true;
     }
 
+    /**
+     * 获得集合字段的 Excel 转换器
+     *
+     * 设置了字典的集合字段使用 MultiDictConvert，未设置字典的使用 JsonConvert。
+     *
+     * @param column 字段
+     * @return 转换器类。非集合字段不需要转换器，返回 null
+     */
     private Class<?> getExcelConverterClass(CodegenColumnDO column) {
         if (!isCollection(column)) {
             return null;

@@ -12,6 +12,11 @@ import org.jspecify.annotations.Nullable;
 import java.util.Collection;
 import java.util.List;
 
+/**
+ * 角色 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface RoleMapper extends BaseMapperX<RoleDO> {
 

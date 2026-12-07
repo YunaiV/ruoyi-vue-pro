@@ -14,8 +14,6 @@ import lombok.*;
 @TableName("mes_md_workstation_worker")
 @KeySequence("mes_md_workstation_worker_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.pms.service.pm.workitem;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.pms.controller.admin.pm.workitem.vo.comment.PmsWorkItemCommentSaveReqVO;
 import cn.iocoder.yudao.module.pms.dal.dataobject.pm.workitem.PmsWorkItemCommentDO;
@@ -48,10 +48,10 @@ public class PmsWorkItemCommentServiceImpl implements PmsWorkItemCommentService 
         PmsWorkItemDO workItem = workItemService.getWritableWorkItem(saveReqVO.getWorkItemId(), userId);
         // 1.2 校验回复关系
         Long mainId = saveReqVO.getMainId() != null ? saveReqVO.getMainId() : PmsWorkItemCommentDO.MAIN_ID_ROOT;
-        if (ObjectUtil.notEqual(PmsWorkItemCommentDO.MAIN_ID_ROOT, mainId)) {
+        if (ObjUtil.notEqual(PmsWorkItemCommentDO.MAIN_ID_ROOT, mainId)) {
             PmsWorkItemCommentDO mainComment = validateCommentExists(mainId);
-            if (ObjectUtil.notEqual(saveReqVO.getWorkItemId(), mainComment.getWorkItemId())
-                    || ObjectUtil.notEqual(PmsWorkItemCommentDO.MAIN_ID_ROOT, mainComment.getMainId())) {
+            if (ObjUtil.notEqual(saveReqVO.getWorkItemId(), mainComment.getWorkItemId())
+                    || ObjUtil.notEqual(PmsWorkItemCommentDO.MAIN_ID_ROOT, mainComment.getMainId())) {
                 throw exception(WORK_ITEM_COMMENT_REPLY_INVALID);
             }
         }
@@ -62,7 +62,7 @@ public class PmsWorkItemCommentServiceImpl implements PmsWorkItemCommentService 
         commentMapper.insert(comment);
         // 2.2 记录评论动态
         workItemActivityService.createWorkItemActivity(workItem.getProjectId(), workItem.getId(), userId,
-                ObjectUtil.equal(PmsWorkItemCommentDO.MAIN_ID_ROOT, mainId) ? COMMENT_CREATED : COMMENT_REPLIED);
+                ObjUtil.equals(PmsWorkItemCommentDO.MAIN_ID_ROOT, mainId) ? COMMENT_CREATED : COMMENT_REPLIED);
         return comment.getId();
     }
 
@@ -95,7 +95,7 @@ public class PmsWorkItemCommentServiceImpl implements PmsWorkItemCommentService 
 
         // 2.1 删除主评论时同步删除全部回复
         if (PmsWorkItemCommentDO.MAIN_ID_ROOT.equals(comment.getMainId())) {
-            commentMapper.deleteByMainId(comment.getId());
+            commentMapper.deleteListByMainId(comment.getId());
         }
         commentMapper.deleteById(comment.getId());
         // 2.2 记录评论删除动态
@@ -133,14 +133,14 @@ public class PmsWorkItemCommentServiceImpl implements PmsWorkItemCommentService 
      * @param userId 后台用户编号
      */
     private void validateCommentOwner(PmsWorkItemCommentDO comment, Long userId) {
-        if (ObjectUtil.notEqual(userId, comment.getUserId())) {
+        if (ObjUtil.notEqual(userId, comment.getUserId())) {
             throw exception(WORK_ITEM_COMMENT_ACCESS_DENIED);
         }
     }
 
     @Override
     public void deleteWorkItemCommentListByWorkItemId(Long workItemId) {
-        commentMapper.deleteByWorkItemId(workItemId);
+        commentMapper.deleteListByWorkItemId(workItemId);
     }
 
     @Override
@@ -148,6 +148,6 @@ public class PmsWorkItemCommentServiceImpl implements PmsWorkItemCommentService 
         if (CollUtil.isEmpty(workItemIds)) {
             return;
         }
-        commentMapper.deleteByWorkItemIds(workItemIds);
+        commentMapper.deleteListByWorkItemIds(workItemIds);
     }
 }

@@ -50,11 +50,11 @@ public interface ErpSaleReturnService {
     void updateSaleReturnRefundPrice(Long id, BigDecimal refundPrice);
 
     /**
-     * 删除销售退货
+     * 批量删除销售退货
      *
      * @param ids 编号数组
      */
-    void deleteSaleReturn(List<Long> ids);
+    void deleteSaleReturnList(List<Long> ids);
 
     /**
      * 获得销售退货

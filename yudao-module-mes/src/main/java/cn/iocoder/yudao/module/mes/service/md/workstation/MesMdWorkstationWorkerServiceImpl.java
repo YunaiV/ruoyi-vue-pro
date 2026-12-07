@@ -54,6 +54,9 @@ public class MesMdWorkstationWorkerServiceImpl implements MesMdWorkstationWorker
         workstationWorkerMapper.updateById(updateObj);
     }
 
+    /**
+     * 校验人力资源的保存数据：岗位存在，且同一工作站下岗位不重复
+     */
     private void validateWorkstationWorkerSaveData(Long id, MesMdWorkstationWorkerSaveReqVO reqVO) {
         // 校验岗位是否存在
         postApi.validPostList(Collections.singleton(reqVO.getPostId()));
@@ -74,6 +77,9 @@ public class MesMdWorkstationWorkerServiceImpl implements MesMdWorkstationWorker
         workstationWorkerMapper.deleteById(id);
     }
 
+    /**
+     * 校验人力资源存在
+     */
     private void validateWorkstationWorkerExists(Long id) {
         if (workstationWorkerMapper.selectById(id) == null) {
             throw exception(MD_WORKSTATION_WORKER_NOT_EXISTS);

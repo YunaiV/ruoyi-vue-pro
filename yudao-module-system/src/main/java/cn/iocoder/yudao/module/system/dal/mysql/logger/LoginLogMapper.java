@@ -8,6 +8,11 @@ import cn.iocoder.yudao.module.system.dal.dataobject.logger.LoginLogDO;
 import cn.iocoder.yudao.module.system.enums.logger.LoginResultEnum;
 import org.apache.ibatis.annotations.Mapper;
 
+/**
+ * 登录日志 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface LoginLogMapper extends BaseMapperX<LoginLogDO> {
 

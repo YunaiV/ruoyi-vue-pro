@@ -36,6 +36,6 @@ public interface MesWmItemConsumeService {
      * @param feedbackId 报工记录编号
      * @return 消耗记录，不存在返回 null
      */
-    MesWmItemConsumeDO getByFeedbackId(Long feedbackId);
+    MesWmItemConsumeDO getItemConsumeByFeedbackId(Long feedbackId);
 
 }

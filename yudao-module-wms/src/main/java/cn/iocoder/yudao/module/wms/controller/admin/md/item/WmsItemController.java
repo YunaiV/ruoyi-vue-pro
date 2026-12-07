@@ -116,7 +116,7 @@ public class WmsItemController {
                 buildItemRespVOList(list));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private WmsItemRespVO buildItemRespVO(WmsItemDO item) {
         if (item == null) {

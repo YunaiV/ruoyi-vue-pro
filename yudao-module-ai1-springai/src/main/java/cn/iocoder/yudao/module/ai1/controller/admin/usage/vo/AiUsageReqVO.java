@@ -3,8 +3,6 @@ package cn.iocoder.yudao.module.ai1.controller.admin.usage.vo;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 import lombok.experimental.Accessors;
 import org.springframework.format.annotation.DateTimeFormat;
 
@@ -19,8 +17,6 @@ import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_
  */
 @Schema(description = "管理后台 - AI 用量分析 Request VO，汇总、趋势、明细共用同一组筛选条件")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Accessors(chain = true)
 public class AiUsageReqVO extends PageParam {
 

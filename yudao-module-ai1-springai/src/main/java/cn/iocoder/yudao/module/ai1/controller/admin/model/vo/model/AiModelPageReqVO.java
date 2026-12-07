@@ -11,7 +11,7 @@ public class AiModelPageReqVO extends PageParam {
     @Schema(description = "模型名字", example = "张三")
     private String name;
 
-    @Schema(description = "模型标识", example = "gpt-3.5-turbo-0125")
+    @Schema(description = "模型标识", example = "deepseek-v4-pro")
     private String model;
 
     @Schema(description = "模型平台", example = "OPENAI")

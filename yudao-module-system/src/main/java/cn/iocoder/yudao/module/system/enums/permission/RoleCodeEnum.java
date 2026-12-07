@@ -1,6 +1,6 @@
 package cn.iocoder.yudao.module.system.enums.permission;
 
-import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
+import cn.hutool.core.util.ObjUtil;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
@@ -26,7 +26,7 @@ public enum RoleCodeEnum {
     private final String name;
 
     public static boolean isSuperAdmin(String code) {
-        return ObjectUtils.equalsAny(code, SUPER_ADMIN.getCode());
+        return ObjUtil.equals(code, SUPER_ADMIN.getCode());
     }
 
 }

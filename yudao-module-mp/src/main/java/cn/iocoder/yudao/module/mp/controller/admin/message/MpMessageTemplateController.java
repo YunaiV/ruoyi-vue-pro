@@ -69,7 +69,7 @@ public class MpMessageTemplateController {
     @Operation(summary = "给粉丝发送模版消息")
     @PreAuthorize("@ss.hasPermission('mp:message-template:send')")
     public CommonResult<Boolean> sendMessageTemplate(@Valid @RequestBody MpMessageTemplateSendReqVO sendReqVO) {
-        messageTemplateService.sendMessageTempalte(sendReqVO);
+        messageTemplateService.sendMessageTemplate(sendReqVO);
         return success(true);
     }
 

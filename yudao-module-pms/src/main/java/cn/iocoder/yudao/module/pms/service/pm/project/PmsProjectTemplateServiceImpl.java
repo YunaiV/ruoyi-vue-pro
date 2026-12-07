@@ -1,6 +1,6 @@
 package cn.iocoder.yudao.module.pms.service.pm.project;
 
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.pms.controller.admin.pm.project.vo.template.PmsProjectTemplatePageReqVO;
@@ -39,7 +39,7 @@ public class PmsProjectTemplateServiceImpl implements PmsProjectTemplateService 
     @Override
     public Long createProjectTemplate(PmsProjectTemplateSaveReqVO createReqVO) {
         // 1. 校验模板名称和协作配置
-        validateProjectTemplateNameDuplicate(createReqVO.getName(), createReqVO.getProjectType(), null);
+        validateProjectTemplateNameUnique(createReqVO.getName(), createReqVO.getProjectType(), null);
         validateProjectTemplateConfig(createReqVO);
 
         // 2. 创建项目模板
@@ -52,7 +52,7 @@ public class PmsProjectTemplateServiceImpl implements PmsProjectTemplateService 
     public void updateProjectTemplate(PmsProjectTemplateSaveReqVO updateReqVO) {
         // 1. 校验模板存在、名称和协作配置
         validateProjectTemplateExists(updateReqVO.getId());
-        validateProjectTemplateNameDuplicate(updateReqVO.getName(), updateReqVO.getProjectType(), updateReqVO.getId());
+        validateProjectTemplateNameUnique(updateReqVO.getName(), updateReqVO.getProjectType(), updateReqVO.getId());
         validateProjectTemplateConfig(updateReqVO);
 
         // 2. 更新项目模板
@@ -115,7 +115,7 @@ public class PmsProjectTemplateServiceImpl implements PmsProjectTemplateService 
     * @param projectType 项目类型
     * @param id 排除的模板编号
     */
-    private void validateProjectTemplateNameDuplicate(String name, Integer projectType, Long id) {
+    private void validateProjectTemplateNameUnique(String name, Integer projectType, Long id) {
         PmsProjectTemplateDO template = projectTemplateMapper
                 .selectByNameAndProjectType(name, projectType);
         if (template == null) {
@@ -124,7 +124,7 @@ public class PmsProjectTemplateServiceImpl implements PmsProjectTemplateService 
         if (id == null) {
             throw exception(PROJECT_TEMPLATE_NAME_DUPLICATE);
         }
-        if (ObjectUtil.notEqual(template.getId(), id)) {
+        if (ObjUtil.notEqual(template.getId(), id)) {
             throw exception(PROJECT_TEMPLATE_NAME_DUPLICATE);
         }
     }
@@ -152,7 +152,7 @@ public class PmsProjectTemplateServiceImpl implements PmsProjectTemplateService 
                 defaultStatusCountMap.merge(status.getWorkItemType(), 1, Integer::sum);
             }
         }
-        if (itemTypes.stream().anyMatch(type -> ObjectUtil.notEqual(defaultStatusCountMap.get(type), 1))) {
+        if (itemTypes.stream().anyMatch(type -> ObjUtil.notEqual(defaultStatusCountMap.get(type), 1))) {
             throw exception(PROJECT_TEMPLATE_CONFIG_INVALID, "每种工作项必须且只能配置一个初始状态");
         }
 
@@ -168,8 +168,8 @@ public class PmsProjectTemplateServiceImpl implements PmsProjectTemplateService 
             }
             for (String statusCode : board.getStatusCodes()) {
                 PmsProjectTemplateSaveReqVO.StatusTemplate status = statusMap.get(statusCode);
-                if (status == null || ObjectUtil.notEqual(status.getWorkItemType(), board.getWorkItemType())
-                        || ObjectUtil.notEqual(status.getBoardCode(), board.getCode())
+                if (status == null || ObjUtil.notEqual(status.getWorkItemType(), board.getWorkItemType())
+                        || ObjUtil.notEqual(status.getBoardCode(), board.getCode())
                         || statusBoardCodeMap.putIfAbsent(statusCode, board.getCode()) != null) {
                     throw exception(PROJECT_TEMPLATE_CONFIG_INVALID, "看板列与状态的类型或编码关系不一致");
                 }
@@ -178,7 +178,7 @@ public class PmsProjectTemplateServiceImpl implements PmsProjectTemplateService 
 
         // 3. 校验每个状态都归属且只归属一个已配置的看板列
         if (saveReqVO.getStatuses().stream().anyMatch(status -> !boardCodes.contains(status.getBoardCode())
-                || ObjectUtil.notEqual(statusBoardCodeMap.get(status.getCode()), status.getBoardCode()))) {
+                || ObjUtil.notEqual(statusBoardCodeMap.get(status.getCode()), status.getBoardCode()))) {
             throw exception(PROJECT_TEMPLATE_CONFIG_INVALID, "状态没有关联看板列或关联了多个看板列");
         }
     }

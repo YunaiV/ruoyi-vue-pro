@@ -48,7 +48,7 @@ import static org.mockito.Mockito.*;
 /**
  * {@link PayWalletRechargeServiceImpl} 的单元测试类
  *
- * 重点覆盖 {@link PayWalletRechargeServiceImpl#updateWalletRechargerPaid(Long, Long)}：回调传入的支付单编号，
+ * 重点覆盖 {@link PayWalletRechargeServiceImpl#updateWalletRechargePaid(Long, Long)}：回调传入的支付单编号，
  * 必须等于充值记录绑定的支付单编号，避免其它支付应用中，相同商户订单编号、金额的支付单被用于串单
  *
  * 以及 {@link PayWalletRechargeServiceImpl#updateWalletRechargeRefunded(Long, String, Long)}：回调传入的退款单编号，
@@ -118,24 +118,24 @@ public class PayWalletRechargeServiceImplUnitTest extends BaseMockitoUnitTest {
     @ParameterizedTest
     @NullSource // 绑定的支付单编号尚未回写
     @ValueSource(longs = PAY_ORDER_ID) // 绑定的是其它支付单
-    public void testUpdateWalletRechargerPaid_unpaidBindingMismatch(Long boundPayOrderId) {
+    public void testUpdateWalletRechargePaid_unpaidBindingMismatch(Long boundPayOrderId) {
         // mock 数据：未支付的充值记录
         mockRecharge(false, boundPayOrderId);
 
         // 调用，并断言异常：在查询支付单前失败
-        assertServiceException(() -> walletRechargeService.updateWalletRechargerPaid(RECHARGE_ID, OTHER_PAY_ORDER_ID),
+        assertServiceException(() -> walletRechargeService.updateWalletRechargePaid(RECHARGE_ID, OTHER_PAY_ORDER_ID),
                 WALLET_RECHARGE_UPDATE_PAID_PAY_ORDER_ID_ERROR);
         assertNoSideEffect();
     }
 
     @Test
-    public void testUpdateWalletRechargerPaid_success() {
+    public void testUpdateWalletRechargePaid_success() {
         // mock 数据：未支付的充值记录，绑定的支付单与回调一致
         PayWalletRechargeDO recharge = mockRecharge(false, PAY_ORDER_ID);
         // mock 方法（支付单）
         when(payOrderService.getOrder(PAY_ORDER_ID)).thenReturn(buildPayOrder());
         // mock 方法（更新支付状态）
-        when(walletRechargeMapper.updateByIdAndPaid(eq(RECHARGE_ID), eq(false), argThat(update ->
+        when(walletRechargeMapper.updateByIdAndPayStatus(eq(RECHARGE_ID), eq(false), argThat(update ->
                 Boolean.TRUE.equals(update.getPayStatus()) && update.getPayTime() != null
                         && Objects.equals(update.getPayChannelCode(), CHANNEL_CODE)))).thenReturn(1);
         // mock 方法（订阅消息，异步执行，这里只断言被调用）
@@ -143,38 +143,38 @@ public class PayWalletRechargeServiceImplUnitTest extends BaseMockitoUnitTest {
         springUtilMockedStatic.when(() -> SpringUtil.getBean(PayWalletRechargeServiceImpl.class)).thenReturn(self);
 
         // 调用
-        walletRechargeService.updateWalletRechargerPaid(RECHARGE_ID, PAY_ORDER_ID);
+        walletRechargeService.updateWalletRechargePaid(RECHARGE_ID, PAY_ORDER_ID);
         // 断言：增加钱包余额；发送订阅消息
         verify(payWalletService).addWalletBalance(WALLET_ID, String.valueOf(RECHARGE_ID),
                 PayWalletBizTypeEnum.RECHARGE, TOTAL_PRICE);
-        verify(self).sendWalletRechargerPaidMessage(PAY_ORDER_ID, recharge);
+        verify(self).sendWalletRechargePaidMessage(PAY_ORDER_ID, recharge);
     }
 
     @Test
-    public void testUpdateWalletRechargerPaid_paidDuplicate() {
+    public void testUpdateWalletRechargePaid_paidDuplicate() {
         // mock 数据：已支付的充值记录
         mockRecharge(true, PAY_ORDER_ID);
 
         // 调用：重复回调，直接返回
-        walletRechargeService.updateWalletRechargerPaid(RECHARGE_ID, PAY_ORDER_ID);
+        walletRechargeService.updateWalletRechargePaid(RECHARGE_ID, PAY_ORDER_ID);
         // 断言
         assertNoSideEffect();
     }
 
     @Test
-    public void testUpdateWalletRechargerPaid_paidBindingMismatch() {
+    public void testUpdateWalletRechargePaid_paidBindingMismatch() {
         // mock 数据：已支付的充值记录
         mockRecharge(true, PAY_ORDER_ID);
 
         // 调用，并断言异常
-        assertServiceException(() -> walletRechargeService.updateWalletRechargerPaid(RECHARGE_ID, OTHER_PAY_ORDER_ID),
+        assertServiceException(() -> walletRechargeService.updateWalletRechargePaid(RECHARGE_ID, OTHER_PAY_ORDER_ID),
                 WALLET_RECHARGE_UPDATE_PAID_PAY_ORDER_ID_ERROR);
         assertNoSideEffect();
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("invalidPayOrders")
-    public void testUpdateWalletRechargerPaid_payOrderInvalid(String name, UnaryOperator<PayOrderDO> payOrderModifier,
+    public void testUpdateWalletRechargePaid_payOrderInvalid(String name, UnaryOperator<PayOrderDO> payOrderModifier,
                                                               ErrorCode errorCode) {
         // mock 数据：未支付的充值记录，绑定的支付单与回调一致
         mockRecharge(false, PAY_ORDER_ID);
@@ -182,7 +182,7 @@ public class PayWalletRechargeServiceImplUnitTest extends BaseMockitoUnitTest {
         when(payOrderService.getOrder(PAY_ORDER_ID)).thenReturn(payOrderModifier.apply(buildPayOrder()));
 
         // 调用，并断言异常：绑定一致时，原有的支付单校验仍然执行
-        assertServiceException(() -> walletRechargeService.updateWalletRechargerPaid(RECHARGE_ID, PAY_ORDER_ID),
+        assertServiceException(() -> walletRechargeService.updateWalletRechargePaid(RECHARGE_ID, PAY_ORDER_ID),
                 errorCode);
         verify(walletRechargeMapper).selectById(RECHARGE_ID);
         verifyNoMoreInteractions(walletRechargeMapper);
@@ -347,7 +347,7 @@ public class PayWalletRechargeServiceImplUnitTest extends BaseMockitoUnitTest {
         when(payRefundApi.getRefund(PAY_REFUND_ID)).thenReturn(buildPayRefund(PayRefundStatusEnum.SUCCESS)
                 .setSuccessTime(successTime));
         // mock 方法（更新退款状态）
-        when(walletRechargeMapper.updateByIdAndRefunded(eq(RECHARGE_ID), eq(PayRefundStatusEnum.WAITING.getStatus()),
+        when(walletRechargeMapper.updateByIdAndRefundStatus(eq(RECHARGE_ID), eq(PayRefundStatusEnum.WAITING.getStatus()),
                 argThat(update -> Objects.equals(update.getId(), RECHARGE_ID)
                         && Objects.equals(update.getRefundStatus(), PayRefundStatusEnum.SUCCESS.getStatus())
                         && Objects.equals(update.getRefundTime(), successTime)
@@ -359,7 +359,7 @@ public class PayWalletRechargeServiceImplUnitTest extends BaseMockitoUnitTest {
         walletRechargeService.updateWalletRechargeRefunded(RECHARGE_ID, MERCHANT_REFUND_ID, PAY_REFUND_ID);
         // 断言：先认领退款状态，再扣减钱包余额，且只扣减一次
         InOrder inOrder = inOrder(walletRechargeMapper, payWalletService);
-        inOrder.verify(walletRechargeMapper).updateByIdAndRefunded(eq(RECHARGE_ID),
+        inOrder.verify(walletRechargeMapper).updateByIdAndRefundStatus(eq(RECHARGE_ID),
                 eq(PayRefundStatusEnum.WAITING.getStatus()), any(PayWalletRechargeDO.class));
         inOrder.verify(payWalletService).reduceWalletBalance(WALLET_ID, RECHARGE_ID,
                 PayWalletBizTypeEnum.RECHARGE_REFUND, TOTAL_PRICE);
@@ -373,7 +373,7 @@ public class PayWalletRechargeServiceImplUnitTest extends BaseMockitoUnitTest {
         // mock 方法（退款单）
         when(payRefundApi.getRefund(PAY_REFUND_ID)).thenReturn(buildPayRefund(PayRefundStatusEnum.FAILURE));
         // mock 方法（更新退款状态）
-        when(walletRechargeMapper.updateByIdAndRefunded(eq(RECHARGE_ID), eq(PayRefundStatusEnum.WAITING.getStatus()),
+        when(walletRechargeMapper.updateByIdAndRefundStatus(eq(RECHARGE_ID), eq(PayRefundStatusEnum.WAITING.getStatus()),
                 argThat(update -> Objects.equals(update.getId(), RECHARGE_ID)
                         && Objects.equals(update.getRefundStatus(), PayRefundStatusEnum.FAILURE.getStatus())
                         && update.getRefundTime() == null && update.getRefundTotalPrice() == null
@@ -383,7 +383,7 @@ public class PayWalletRechargeServiceImplUnitTest extends BaseMockitoUnitTest {
         walletRechargeService.updateWalletRechargeRefunded(RECHARGE_ID, MERCHANT_REFUND_ID, PAY_REFUND_ID);
         // 断言：先认领退款状态，再解冻余额，且只解冻一次
         InOrder inOrder = inOrder(walletRechargeMapper, payWalletService);
-        inOrder.verify(walletRechargeMapper).updateByIdAndRefunded(eq(RECHARGE_ID),
+        inOrder.verify(walletRechargeMapper).updateByIdAndRefundStatus(eq(RECHARGE_ID),
                 eq(PayRefundStatusEnum.WAITING.getStatus()), any(PayWalletRechargeDO.class));
         inOrder.verify(payWalletService).unfreezePrice(WALLET_ID, TOTAL_PRICE);
         verifyNoMoreInteractions(payWalletService);
@@ -397,13 +397,13 @@ public class PayWalletRechargeServiceImplUnitTest extends BaseMockitoUnitTest {
         // mock 方法（退款单）
         when(payRefundApi.getRefund(PAY_REFUND_ID)).thenReturn(buildPayRefund(payRefundStatus));
         // mock 方法（更新退款状态失败，例如说被并发的重复回调处理）
-        when(walletRechargeMapper.updateByIdAndRefunded(eq(RECHARGE_ID), eq(PayRefundStatusEnum.WAITING.getStatus()),
+        when(walletRechargeMapper.updateByIdAndRefundStatus(eq(RECHARGE_ID), eq(PayRefundStatusEnum.WAITING.getStatus()),
                 any(PayWalletRechargeDO.class))).thenReturn(0);
 
         // 调用
         walletRechargeService.updateWalletRechargeRefunded(RECHARGE_ID, MERCHANT_REFUND_ID, PAY_REFUND_ID);
         // 断言：不操作钱包
-        verify(walletRechargeMapper).updateByIdAndRefunded(eq(RECHARGE_ID),
+        verify(walletRechargeMapper).updateByIdAndRefundStatus(eq(RECHARGE_ID),
                 eq(PayRefundStatusEnum.WAITING.getStatus()), any(PayWalletRechargeDO.class));
         verifyNoInteractions(payWalletService);
     }

@@ -7,6 +7,11 @@ import cn.iocoder.yudao.module.system.controller.admin.sms.vo.channel.SmsChannel
 import cn.iocoder.yudao.module.system.dal.dataobject.sms.SmsChannelDO;
 import org.apache.ibatis.annotations.Mapper;
 
+/**
+ * 短信渠道 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface SmsChannelMapper extends BaseMapperX<SmsChannelDO> {
 

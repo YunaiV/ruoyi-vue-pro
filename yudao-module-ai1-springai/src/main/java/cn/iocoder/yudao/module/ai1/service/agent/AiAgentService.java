@@ -75,9 +75,10 @@ public interface AiAgentService {
      * 根据描述生成 Agent 草稿：同步调用模型，整份解析校验后一次返回；只返回草稿，不保存
      *
      * @param reqVO 生成请求
+     * @param userId 用户编号，用于记录模型请求日志
      * @return 草稿
      */
-    AiAgentDraftRespVO generateAgentDraft(@Valid AiAgentDraftGenerateReqVO reqVO);
+    AiAgentDraftRespVO generateAgentDraft(@Valid AiAgentDraftGenerateReqVO reqVO, Long userId);
 
     // ========== 查询 ==========
 
@@ -197,6 +198,22 @@ public interface AiAgentService {
      * @return Agent 列表；集合为空时为空列表
      */
     List<AiAgentDO> getAgentListByMcpIds(Collection<Long> mcpIds);
+
+    /**
+     * 获得绑定指定沙箱配置的 Agent 数量
+     *
+     * @param sandboxConfigId 沙箱配置编号
+     * @return Agent 数量
+     */
+    Long getAgentCountBySandboxConfigId(Long sandboxConfigId);
+
+    /**
+     * 获得绑定指定沙箱配置的 Agent 列表
+     *
+     * @param sandboxConfigIds 沙箱配置编号集合
+     * @return Agent 列表；集合为空时为空列表
+     */
+    List<AiAgentDO> getAgentListBySandboxConfigIds(Collection<Long> sandboxConfigIds);
 
     /**
      * 获得引用指定知识库的 Agent 列表

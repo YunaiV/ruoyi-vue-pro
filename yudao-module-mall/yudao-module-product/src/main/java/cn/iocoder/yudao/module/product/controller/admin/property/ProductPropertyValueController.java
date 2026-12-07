@@ -77,7 +77,7 @@ public class ProductPropertyValueController {
     @Operation(summary = "获得属性值精简列表")
     @Parameter(name = "propertyId", description = "属性项编号", required = true, example = "1024")
     public CommonResult<List<ProductPropertyValueRespVO>> getPropertyValueSimpleList(@RequestParam("propertyId") Long propertyId) {
-        List<ProductPropertyValueDO> list = productPropertyValueService.getPropertyValueListByPropertyId(singleton(propertyId));
+        List<ProductPropertyValueDO> list = productPropertyValueService.getPropertyValueListByPropertyIds(singleton(propertyId));
         return success(convertList(list, value -> new ProductPropertyValueRespVO() // 只返回 id、name 属性
                 .setId(value.getId()).setName(value.getName())));
     }

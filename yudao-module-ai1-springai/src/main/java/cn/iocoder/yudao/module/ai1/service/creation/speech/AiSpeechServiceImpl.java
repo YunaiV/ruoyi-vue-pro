@@ -248,6 +248,9 @@ public class AiSpeechServiceImpl implements AiSpeechService {
         speechMapper.deleteById(id);
     }
 
+    /**
+     * 校验语音存在
+     */
     private AiSpeechDO validateSpeechExists(Long id) {
         AiSpeechDO speech = speechMapper.selectById(id);
         if (speech == null) {
@@ -256,8 +259,11 @@ public class AiSpeechServiceImpl implements AiSpeechService {
         return speech;
     }
 
+    /**
+     * 校验语音已结束：仍在生成中时抛出
+     */
     private static void validateSpeechFinished(AiSpeechDO speech) {
-        if (ObjUtil.equal(speech.getStatus(), AiSpeechStatusEnum.IN_PROGRESS.getStatus())) {
+        if (ObjUtil.equals(speech.getStatus(), AiSpeechStatusEnum.IN_PROGRESS.getStatus())) {
             throw exception(SPEECH_STATUS_NOT_FINISHED);
         }
     }

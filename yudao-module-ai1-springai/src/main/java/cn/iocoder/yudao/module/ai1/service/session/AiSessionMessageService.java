@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.ai1.service.session;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.message.AiSessionMessageAnswerReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.message.AiSessionMessagePageReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.message.AiSessionMessageRespVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.message.AiSessionMessageSendReqVO;
@@ -12,7 +13,6 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
-// TODO DONE @AI：要不要像别的 service 有分块？（已按「我的 / 查询 / 内部」分块）
 /**
  * AI 会话消息 Service 接口
  *
@@ -36,6 +36,10 @@ public interface AiSessionMessageService {
     /**
      * 断线续传（SSE 流式）：校验消息 → 会话 → 用户归属后，从结果流 lastEventId 之后继续转发，不重新生成
      *
+     * 根会话的消息：同发送消息，结束后仍有后台子 Agent、或可能自动续轮时不关闭，同一连接继续接收之后的新回复，
+     * 见 {@link cn.iocoder.yudao.module.ai1.service.session.runtime.AiSessionStreamRuntime#openFollow}；
+     * 重新进入有后台子 Agent 的会话时，前端传最近一条助手消息。子 Agent 会话不跟随
+     *
      * @param userId      用户编号
      * @param messageId   助手消息编号，即结果流标识
      * @param lastEventId 已收到的最后一个事件编号，可为空
@@ -44,12 +48,27 @@ public interface AiSessionMessageService {
     SseEmitter resumeSessionMessageStream(Long userId, Long messageId, String lastEventId);
 
     /**
-     * 停止【我的】会话生成：校验会话归属后，终止会话中生成中的助手消息，跨节点生效
+     * 回答 ask_question 的提问：校验会话归属与待回答的提问 → 登记回答并创建续接占位 → 投递续接任务
+     *
+     * 1. 不打开 SSE 连接：调用方拿返回的续接占位编号，走 {@link #resumeSessionMessageStream} 接收流式结果
+     * 2. 同一提问只登记一次回答：已回答时不再改写，返回原来的续接占位；它仍在生成中、但还没开始执行（投递失败、提交后中断）时重新投递
+     * 3. 可以逐题跳过（单题 skipped 为 true）：续接时原 tool call 的结果按题序标明跳过的题，不编造回答
+     *
+     * @param userId      用户编号
+     * @param answerReqVO 回答信息
+     * @return 续接占位的助手消息编号，即结果流标识
+     */
+    Long answerSessionMessage(Long userId, @Valid AiSessionMessageAnswerReqVO answerReqVO);
+
+    /**
+     * 停止【我的】助手消息生成：校验消息所属会话归属当前用户后，只停止这一条，跨节点生效
+     *
+     * 消息已结束时不处理：迟到的请求不会停掉之后的新一轮
      *
      * @param userId    用户编号
-     * @param sessionId 会话编号
+     * @param messageId 助手消息编号
      */
-    void stopSessionMessageMy(Long userId, Long sessionId);
+    void stopSessionMessageMy(Long userId, Long messageId);
 
     // ========== 查询 ==========
 
@@ -96,14 +115,55 @@ public interface AiSessionMessageService {
     // ========== 内部：生成 worker 使用 ==========
 
     /**
-     * 获得会话中指定消息之前最近的若干条消息，按编号倒序
+     * 获得会话中编号在 (minId, maxId) 之间的全部普通消息，不含上下文摘要
      *
      * @param sessionId 会话编号
-     * @param id             消息编号（不含）
-     * @param limit          数量上限
-     * @return 消息列表
+     * @param minId     最小编号（不含），即摘要的覆盖边界；没有摘要时传 0
+     * @param maxId     最大编号（不含）
+     * @return 消息列表，按编号升序
      */
-    List<AiSessionMessageDO> getSessionMessageListBySessionIdAndIdLessThan(Long sessionId, Long id, Integer limit);
+    List<AiSessionMessageDO> getNormalSessionMessageList(Long sessionId, Long minId, Long maxId);
+
+    /**
+     * 获得助手消息所在轮次的原提问：会话中编号小于该助手消息的最后一条 user 消息；续接时多次提问也是同一条
+     *
+     * @param sessionId 会话编号
+     * @param messageId 助手消息编号（不含）
+     * @return 用户消息；没有时返回 null
+     */
+    AiSessionMessageDO getLastUserSessionMessage(Long sessionId, Long messageId);
+
+    /**
+     * 获得会话最新的一条上下文摘要
+     *
+     * @param sessionId 会话编号
+     * @return 摘要消息；没有时返回 null
+     */
+    AiSessionMessageDO getLatestCompactSummaryMessage(Long sessionId);
+
+    /**
+     * 追加上下文摘要消息：短事务内先锁定会话、再锁定本轮助手消息，校验通过后才插入
+     *
+     * 1. 会话仍存在、本轮助手消息仍在生成中；助手消息的终态写入与这里在同一行上串行
+     * 2. 同一请求编号的摘要已存在时直接复用，不重复插入
+     * 3. 最新摘要与生成本摘要时的基线一致，且覆盖边界前进；其他执行方已落下覆盖不小于本次的摘要时复用它
+     * 4. 两把行锁都取得之后、插入之前，调用 executionChecker 校验执行权；它抛出异常时事务回滚，不落摘要
+     *
+     * @param assistantMessageId 本轮助手消息编号
+     * @param summary            摘要消息：已设置会话、分块、请求编号等
+     * @param executionChecker   执行权校验：调用方已失去执行权（生成已停止、执行锁已不属于它）时抛出异常
+     * @return 生效的摘要消息；校验不通过、没有摘要可用时返回 null
+     */
+    AiSessionMessageDO createCompactSummaryMessage(Long assistantMessageId, AiSessionMessageDO summary, Runnable executionChecker);
+
+    /**
+     * 按请求编号获得会话的上下文摘要，用于摘要落库结果未知时的确认
+     *
+     * @param sessionId 会话编号
+     * @param requestId 请求编号
+     * @return 摘要消息；没有时返回 null
+     */
+    AiSessionMessageDO getCompactSummaryMessageByRequestId(Long sessionId, String requestId);
 
     /**
      * 获得会话中生成中的助手消息编号列表
@@ -114,11 +174,22 @@ public interface AiSessionMessageService {
     List<Long> getGeneratingAssistantMessageIdList(Long sessionId);
 
     /**
-     * 更新消息（worker 回填助手消息）
+     * 获得会话中编号在 id 之后的第一条助手消息，不限状态：跟随会话的连接按它逐条转发新的回复，
+     * 已结束的也不漏（例如在两次复查之间就结束的自动续轮）
+     *
+     * @param sessionId 会话编号
+     * @param id        上一条已转发的助手消息编号
+     * @return 助手消息；没有时返回 null
+     */
+    AiSessionMessageDO getNextAssistantMessage(Long sessionId, Long id);
+
+    /**
+     * 回填仍在生成中的助手消息；已有终态（成功、失败、已停止）时不改动，避免覆盖其他执行方已写入的结果
      *
      * @param updateObj 更新对象
+     * @return 是否回填成功
      */
-    void updateSessionMessage(AiSessionMessageDO updateObj);
+    boolean updateGeneratingAssistantMessage(AiSessionMessageDO updateObj);
 
     /**
      * 把仍在生成中的助手消息标记为失败；已有终态（成功、失败、已停止）时不改动，避免覆盖 worker 已回填的结果
@@ -127,6 +198,41 @@ public interface AiSessionMessageService {
      * @return 是否标记成功
      */
     boolean failGeneratingAssistantMessage(Long id);
+
+    // ========== 内部：子 Agent 使用 ==========
+
+    /**
+     * 创建消息：子会话的提问与 assistant 占位、自动续轮的 assistant 占位
+     *
+     * @param message 消息
+     * @return 编号
+     */
+    Long createSessionMessage(AiSessionMessageDO message);
+
+    /**
+     * 获得多个会话的助手消息列表
+     *
+     * @param sessionIds 会话编号集合
+     * @return 助手消息列表
+     */
+    List<AiSessionMessageDO> getAssistantMessageListBySessionIds(Collection<Long> sessionIds);
+
+    /**
+     * 锁定会话中仍在生成中的助手消息，持有到事务提交：锁定读取，读到最新提交的数据
+     *
+     * @param id        助手消息编号
+     * @param sessionId 会话编号
+     * @return 助手消息；不存在、不属于该会话、已不在生成中时返回 null
+     */
+    AiSessionMessageDO lockGeneratingAssistantMessage(Long id, Long sessionId);
+
+    /**
+     * 修改仍在生成中的助手消息的分块，不做其他处理：已有终态时不改动
+     *
+     * @param id    助手消息编号
+     * @param parts 分块
+     */
+    void updateGeneratingAssistantMessageParts(Long id, List<AiSessionMessageDO.Part> parts);
 
     // ========== 内部：长期记忆归档使用 ==========
 
@@ -165,7 +271,9 @@ public interface AiSessionMessageService {
     // ========== 内部：会话删除使用 ==========
 
     /**
-     * 取消会话下仍在生成的助手消息，用于删除会话前终止后台生成；单个会话取消失败只记录日志，不阻断删除
+     * 取消会话下仍在生成的助手消息，用于删除会话前终止后台生成
+     *
+     * 取消失败时原样抛出、阻断删除：正在整理上下文时不打断摘要，停止不能立即落地，此时拒绝删除，等这一轮结束后再删
      *
      * @param sessionIds 会话编号集合
      */

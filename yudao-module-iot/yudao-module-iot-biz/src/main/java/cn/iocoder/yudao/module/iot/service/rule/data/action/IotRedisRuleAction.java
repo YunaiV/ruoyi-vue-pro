@@ -68,7 +68,7 @@ public class IotRedisRuleAction extends
                 throw new IllegalArgumentException("不支持的 Redis 数据结构类型: " + dataStructure);
         }
 
-        log.info("[execute][消息发送成功] dataStructure: {}, config: {}", dataStructure.getName(), config);
+        log.info("[execute][dataStructure({}) config({}) 消息发送成功]", dataStructure.getName(), config);
     }
 
     /**

@@ -21,6 +21,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * PMS 工作项 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface PmsWorkItemMapper extends BaseMapperX<PmsWorkItemDO> {
 
@@ -117,6 +122,12 @@ public interface PmsWorkItemMapper extends BaseMapperX<PmsWorkItemDO> {
         return workItem != null ? workItem.getSort() : null;
     }
 
+    /**
+     * 查询看板状态下的工作项：只返回生命周期正常的一级工作项，按列内显示顺序排列
+     *
+     * @param statusId 看板状态编号
+     * @return 工作项列表
+     */
     default List<PmsWorkItemDO> selectListByStatusId(Long statusId) {
         return selectList(new LambdaQueryWrapperX<PmsWorkItemDO>()
                 .eq(PmsWorkItemDO::getStatusId, statusId)
@@ -139,6 +150,12 @@ public interface PmsWorkItemMapper extends BaseMapperX<PmsWorkItemDO> {
                 .orderByDesc(PmsWorkItemDO::getId));
     }
 
+    /**
+     * 查询迭代下的工作项：只返回生命周期正常的工作项
+     *
+     * @param iterationId 迭代编号
+     * @return 工作项列表
+     */
     default List<PmsWorkItemDO> selectListByIterationId(Long iterationId) {
         return selectList(new LambdaQueryWrapperX<PmsWorkItemDO>()
                 .eq(PmsWorkItemDO::getIterationId, iterationId)
@@ -247,16 +264,29 @@ public interface PmsWorkItemMapper extends BaseMapperX<PmsWorkItemDO> {
         return selectCount(PmsWorkItemDO::getStatusId, statusId);
     }
 
-    default void updateStatusBySourceStatusId(Long sourceStatusId, Long targetStatusId, Integer targetStatus) {
+    /**
+     * 把某个看板状态下的全部工作项迁移到目标看板状态，同时写入目标状态的语义状态
+     *
+     * @param sourceStatusId 来源看板状态编号
+     * @param targetStatusId 目标看板状态编号
+     * @param targetStatus 目标语义状态
+     */
+    default void updateListStatusIdAndStatusByStatusId(Long sourceStatusId, Long targetStatusId, Integer targetStatus) {
         update(null, new LambdaUpdateWrapper<PmsWorkItemDO>()
                 .set(PmsWorkItemDO::getStatusId, targetStatusId)
                 .set(PmsWorkItemDO::getStatus, targetStatus)
                 .eq(PmsWorkItemDO::getStatusId, sourceStatusId));
     }
 
-    default void updateStatusTypeByStatusId(Long statusId, Integer statusType) {
+    /**
+     * 看板状态的语义状态变化时，同步该状态下全部工作项的语义状态
+     *
+     * @param statusId 看板状态编号
+     * @param status 语义状态，写入工作项的 status 列
+     */
+    default void updateListStatusByStatusId(Long statusId, Integer status) {
         update(null, new LambdaUpdateWrapper<PmsWorkItemDO>()
-                .set(PmsWorkItemDO::getStatus, statusType)
+                .set(PmsWorkItemDO::getStatus, status)
                 .eq(PmsWorkItemDO::getStatusId, statusId));
     }
 
@@ -268,7 +298,14 @@ public interface PmsWorkItemMapper extends BaseMapperX<PmsWorkItemDO> {
                 .eq(PmsWorkItemDO::getId, id));
     }
 
-    default int updateForEdit(PmsWorkItemDO updateObj) {
+    /**
+     * 表单保存工作项：描述、负责人、迭代、父工作项、关联需求、缺陷类型、起止时间、预估工时、附件、标签为空时显式写成 null
+     * （updateById 默认跳过 null，清不掉旧值）
+     *
+     * @param updateObj 更新对象，必须带编号
+     * @return 影响行数
+     */
+    default int updateForSave(PmsWorkItemDO updateObj) {
         return update(updateObj, new LambdaUpdateWrapper<PmsWorkItemDO>()
                 .set(updateObj.getDescription() == null, PmsWorkItemDO::getDescription, null)
                 .set(updateObj.getAssigneeUserId() == null, PmsWorkItemDO::getAssigneeUserId, null)
@@ -284,28 +321,34 @@ public interface PmsWorkItemMapper extends BaseMapperX<PmsWorkItemDO> {
                 .eq(PmsWorkItemDO::getId, updateObj.getId()));
     }
 
-    default void updateIterationIdToNullByIterationId(Long iterationId) {
+    default void updateListIterationIdToNullByIterationId(Long iterationId) {
         update(null, new LambdaUpdateWrapper<PmsWorkItemDO>()
                 .set(PmsWorkItemDO::getIterationId, null)
                 .eq(PmsWorkItemDO::getIterationId, iterationId));
     }
 
-    default void updateParentIdToNullByParentId(Long parentId) {
+    default void updateListParentIdToNullByParentId(Long parentId) {
         update(null, new LambdaUpdateWrapper<PmsWorkItemDO>()
                 .set(PmsWorkItemDO::getParentId, null)
                 .eq(PmsWorkItemDO::getParentId, parentId));
     }
 
-    default void updateRelatedRequirementIdToNullByRelatedRequirementId(Long relatedRequirementId) {
+    default void updateListRelatedRequirementIdToNullByRelatedRequirementId(Long relatedRequirementId) {
         update(null, new LambdaUpdateWrapper<PmsWorkItemDO>()
                 .set(PmsWorkItemDO::getRelatedRequirementId, null)
                 .eq(PmsWorkItemDO::getRelatedRequirementId, relatedRequirementId));
     }
 
-    default void deleteByProjectId(Long projectId) {
+    default void deleteListByProjectId(Long projectId) {
         delete(PmsWorkItemDO::getProjectId, projectId);
     }
 
+    /**
+     * 按工作项筛选条件构建查询条件：项目必填，没有指定生命周期状态时只查正常的工作项；不含排序
+     *
+     * @param pageReqVO 工作项筛选条件
+     * @return 查询条件
+     */
     static LambdaQueryWrapperX<PmsWorkItemDO> buildQueryWrapper(PmsWorkItemPageReqVO pageReqVO) {
         LambdaQueryWrapperX<PmsWorkItemDO> queryWrapper = new LambdaQueryWrapperX<PmsWorkItemDO>()
                 .eq(PmsWorkItemDO::getProjectId, pageReqVO.getProjectId())
@@ -365,6 +408,12 @@ public interface PmsWorkItemMapper extends BaseMapperX<PmsWorkItemDO> {
         });
     }
 
+    /**
+     * 按工作项名称或编号追加模糊查询条件（列名版本，用于聚合查询）
+     *
+     * @param queryWrapper 查询条件
+     * @param keyword 关键词，可匹配名称或去掉前缀后的编号
+     */
     static void appendNameOrSerialNumberQuery(QueryWrapperX<PmsWorkItemDO> queryWrapper, String keyword) {
         if (StrUtil.isBlank(keyword)) {
             return;

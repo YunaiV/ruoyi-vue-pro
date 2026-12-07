@@ -69,7 +69,7 @@ public interface MesWmWarehouseAreaService {
      * @param locationId 库区编号
      * @return 库位列表
      */
-    List<MesWmWarehouseAreaDO> getWarehouseAreaList(Long locationId);
+    List<MesWmWarehouseAreaDO> getWarehouseAreaListByLocationId(Long locationId);
 
     /**
      * 按编号集合获得库位列表
@@ -107,7 +107,7 @@ public interface MesWmWarehouseAreaService {
      * @param allowItemMixing 是否允许物料混放（null 表示不修改）
      * @param allowBatchMixing 是否允许批次混放（null 表示不修改）
      */
-    void updateByLocationId(Long locationId, Boolean allowItemMixing, Boolean allowBatchMixing);
+    void updateWarehouseAreaByLocationId(Long locationId, Boolean allowItemMixing, Boolean allowBatchMixing);
 
     /**
      * 按编码获得库位（如果是虚拟线边库位编码且不存在，会自动插入）

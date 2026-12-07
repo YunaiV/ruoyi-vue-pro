@@ -199,7 +199,7 @@ public class BpmProcessInstanceController {
         if (StrUtil.isNotEmpty(reqVO.getProcessVariablesStr())) {
             reqVO.setProcessVariables(JsonUtils.parseObject(reqVO.getProcessVariablesStr(), Map.class));
         }
-        return success(processInstanceQueryService.getNextApprovalNodes(getLoginUserId(), reqVO));
+        return success(processInstanceQueryService.getNextApprovalNodeList(getLoginUserId(), reqVO));
     }
 
     @GetMapping("/get-bpmn-model-view")

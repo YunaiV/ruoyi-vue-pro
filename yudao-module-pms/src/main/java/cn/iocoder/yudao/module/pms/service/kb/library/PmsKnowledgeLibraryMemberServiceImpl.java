@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.pms.service.kb.library;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.pms.controller.admin.kb.library.vo.member.PmsKnowledgeLibraryUpdateMemberListReqVO;
 import cn.iocoder.yudao.module.pms.dal.dataobject.kb.library.PmsKnowledgeLibraryDO;
@@ -27,10 +28,9 @@ import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 
-import static cn.hutool.core.util.ObjectUtil.notEqual;
+import static cn.hutool.core.util.ObjUtil.notEqual;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMultiMap;
@@ -170,13 +170,13 @@ public class PmsKnowledgeLibraryMemberServiceImpl implements PmsKnowledgeLibrary
         Set<Long> initialMemberUserIds = new LinkedHashSet<>();
         // 两个角色数组统一校验创建人保护和重复用户，避免维护两套不一致的校验分支
         for (Long userId : adminUserIdList) {
-            if (userId == null || Objects.equals(creatorUserId, userId)
+            if (userId == null || ObjUtil.equals(creatorUserId, userId)
                     || !initialMemberUserIds.add(userId)) {
                 throw exception(KNOWLEDGE_LIBRARY_MEMBERS_INVALID);
             }
         }
         for (Long userId : memberUserIdList) {
-            if (userId == null || Objects.equals(creatorUserId, userId)
+            if (userId == null || ObjUtil.equals(creatorUserId, userId)
                     || !initialMemberUserIds.add(userId)) {
                 throw exception(KNOWLEDGE_LIBRARY_MEMBERS_INVALID);
             }
@@ -235,7 +235,7 @@ public class PmsKnowledgeLibraryMemberServiceImpl implements PmsKnowledgeLibrary
         deptApi.validateDeptList(memberDeptIds);
 
         // 2. 保留创建人并重建管理员和普通成员
-        memberMapper.deleteByLibraryIdAndLevels(updateReqVO.getLibraryId(), Arrays.asList(
+        memberMapper.deleteListByLibraryIdAndLevels(updateReqVO.getLibraryId(), Arrays.asList(
                 PmsKnowledgeLibraryMemberLevelEnum.ADMIN.getLevel(),
                 PmsKnowledgeLibraryMemberLevelEnum.MEMBER.getLevel()));
         if (CollUtil.isNotEmpty(updateReqVO.getMembers())) {
@@ -253,7 +253,7 @@ public class PmsKnowledgeLibraryMemberServiceImpl implements PmsKnowledgeLibrary
         removedUserIds.removeAll(retainedUserIds);
         Set<Long> removedDeptIds = convertSet(oldMembers, PmsKnowledgeLibraryMemberDO::getDeptId);
         removedDeptIds.removeAll(memberDeptIds);
-        contentPermissionService.deleteContentPermissionMembersByLibraryId(updateReqVO.getLibraryId(), removedUserIds, removedDeptIds);
+        contentPermissionService.deleteContentPermissionMemberListByLibraryId(updateReqVO.getLibraryId(), removedUserIds, removedDeptIds);
     }
 
     @Override
@@ -273,13 +273,13 @@ public class PmsKnowledgeLibraryMemberServiceImpl implements PmsKnowledgeLibrary
 
         // 2. 退出知识库并清理当前账号的内容级协作权限
         memberMapper.deleteByLibraryIdAndUserId(libraryId, userId);
-        contentPermissionService.deleteContentPermissionMembersByLibraryId(libraryId, Collections.singleton(userId),
+        contentPermissionService.deleteContentPermissionMemberListByLibraryId(libraryId, Collections.singleton(userId),
                 Collections.emptySet());
     }
 
     @Override
-    public void deleteLibraryMembersByLibraryId(Long libraryId) {
-        memberMapper.deleteByLibraryId(libraryId);
+    public void deleteLibraryMemberListByLibraryId(Long libraryId) {
+        memberMapper.deleteListByLibraryId(libraryId);
     }
 
     @Override
@@ -306,6 +306,12 @@ public class PmsKnowledgeLibraryMemberServiceImpl implements PmsKnowledgeLibrary
         return memberMapper.selectLibraryIdListByUserIdOrDeptId(userId, deptId);
     }
 
+    /**
+     * 校验知识库存在且处于正常状态；已移入回收站的知识库按不存在处理
+     *
+     * @param libraryId 知识库编号
+     * @return 知识库
+     */
     private PmsKnowledgeLibraryDO validateLibraryExists(Long libraryId) {
         PmsKnowledgeLibraryDO library = libraryService.getLibrary(libraryId);
         if (library == null || notEqual(PmsKnowledgeDocumentStatusEnum.NORMAL.getStatus(), library.getStatus())) {
@@ -314,14 +320,34 @@ public class PmsKnowledgeLibraryMemberServiceImpl implements PmsKnowledgeLibrary
         return library;
     }
 
+    /**
+     * 判断用户是否为超级管理员
+     *
+     * @param userId 后台用户编号
+     * @return 是否为超级管理员
+     */
     private boolean isSuperAdmin(Long userId) {
         return permissionApi.hasAnyRoles(userId, RoleCodeEnum.SUPER_ADMIN.getCode());
     }
 
+    /**
+     * 判断用户是否为知识库成员；超级管理员视为全部知识库的成员
+     *
+     * @param libraryId 知识库编号
+     * @param userId 后台用户编号
+     * @return 是否为成员
+     */
     private boolean isLibraryMember(Long libraryId, Long userId) {
         return isSuperAdmin(userId) || getLibraryMember(libraryId, userId) != null;
     }
 
+    /**
+     * 获得用户在知识库里的成员身份：优先取用户本人的成员记录，没有时再取所在部门的成员记录
+     *
+     * @param libraryId 知识库编号
+     * @param userId 后台用户编号
+     * @return 成员记录；既不是直接成员、所在部门也不是成员时返回 null
+     */
     private PmsKnowledgeLibraryMemberDO getLibraryMember(Long libraryId, Long userId) {
         PmsKnowledgeLibraryMemberDO member = getMemberByLibraryIdAndUserId(libraryId, userId);
         if (member != null) {

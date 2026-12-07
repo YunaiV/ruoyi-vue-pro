@@ -20,7 +20,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
-import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -60,21 +59,21 @@ public class AiUsageController {
     @GetMapping("/summary")
     @Operation(summary = "获得用量汇总", description = "消息数查会话消息，其余指标查对话请求日志；筛选条件为时间、Agent、模型、用户")
     @PreAuthorize("@ss.hasPermission('ai1:usage:query')")
-    public CommonResult<AiUsageSummaryRespVO> getUsageSummary(@Valid AiUsageReqVO reqVO) {
+    public CommonResult<AiUsageSummaryRespVO> getUsageSummary(@Validated AiUsageReqVO reqVO) {
         return success(usageService.getUsageSummary(reqVO));
     }
 
     @GetMapping("/trend")
     @Operation(summary = "获得用量趋势", description = "默认按日，可通过 granularity=hour 按小时；没有数据的时间点计数补 0，时间点超过 1000 个时只返回有数据的时间点")
     @PreAuthorize("@ss.hasPermission('ai1:usage:query')")
-    public CommonResult<List<AiUsageTrendRespVO>> getUsageTrendList(@Valid AiUsageReqVO reqVO) {
+    public CommonResult<List<AiUsageTrendRespVO>> getUsageTrendList(@Validated AiUsageReqVO reqVO) {
         return success(usageService.getUsageTrendList(reqVO));
     }
 
     @GetMapping("/page")
     @Operation(summary = "获得用量明细分页", description = "dimension：user 用户、agent、model、date")
     @PreAuthorize("@ss.hasPermission('ai1:usage:query')")
-    public CommonResult<PageResult<AiUsageDetailRespVO>> getUsageDetailPage(@Valid AiUsageReqVO reqVO) {
+    public CommonResult<PageResult<AiUsageDetailRespVO>> getUsageDetailPage(@Validated AiUsageReqVO reqVO) {
         PageResult<AiUsageDetailRespVO> pageResult = usageService.getUsageDetailPage(reqVO);
         return success(new PageResult<>(buildUsageDetailList(pageResult.getList()), pageResult.getTotal()));
     }

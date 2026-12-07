@@ -17,8 +17,8 @@ import org.mockito.Mock;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
 
+import java.util.Collections;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -152,7 +152,7 @@ public class IotModbusTcpServerPollSchedulerTest extends BaseMockitoUnitTest {
         point.setPollInterval(200);
         IotModbusDeviceConfigRespDTO device = new IotModbusDeviceConfigRespDTO();
         device.setDeviceId(1L);
-        device.setPoints(List.of(point));
+        device.setPoints(Collections.singletonList(point));
         return device;
     }
 

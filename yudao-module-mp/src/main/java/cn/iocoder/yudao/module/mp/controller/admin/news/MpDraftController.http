@@ -31,7 +31,7 @@ tenant-id: {{adminTenantId}}
   ]
 }
 
-### 请求 /mp/draft/create 接口 => 成功
+### 请求 /mp/draft/update 接口 => 成功
 PUT {{baseUrl}}/mp/draft/update?accountId=1&mediaId=r6ryvl6LrxBU0miaST4Y-q-G9pdsmZw0OYG4FzHQkKfpLfEwIH51wy2bxisx8PvW
 Content-Type: application/json
 Authorization: Bearer {{token}}

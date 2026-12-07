@@ -34,10 +34,10 @@ public class MesCalTeamServiceImpl implements MesCalTeamService {
     private MesCalTeamMapper teamMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesCalTeamMemberService teamMemberService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesCalTeamShiftService teamShiftService;
 
     @Override
@@ -70,9 +70,9 @@ public class MesCalTeamServiceImpl implements MesCalTeamService {
         validateTeamExists(id);
 
         // 2.1 级联删除成员
-        teamMemberService.deleteByTeamId(id);
+        teamMemberService.deleteTeamMemberByTeamId(id);
         // 2.2 级联删除排班记录
-        teamShiftService.deleteByTeamId(id);
+        teamShiftService.deleteTeamShiftByTeamId(id);
         // 2.3 删除班组
         teamMapper.deleteById(id);
     }
@@ -109,6 +109,9 @@ public class MesCalTeamServiceImpl implements MesCalTeamService {
         return team;
     }
 
+    /**
+     * 校验班组编码唯一
+     */
     private void validateTeamCodeUnique(Long id, String code) {
         MesCalTeamDO team = teamMapper.selectByCode(code);
         if (team == null) {

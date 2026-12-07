@@ -6,7 +6,6 @@ import cn.iocoder.yudao.module.oa.enums.announcement.OaAnnouncementTypeEnum;
 import cn.iocoder.yudao.module.oa.enums.schedule.OaPriorityEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 import org.springframework.format.annotation.DateTimeFormat;
 
 import java.time.LocalDateTime;
@@ -15,7 +14,6 @@ import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_
 
 @Schema(description = "管理后台 - OA 公告分页 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
 public class OaAnnouncementPageReqVO extends PageParam {
 
     @Schema(description = "公告标题，模糊匹配", example = "国庆节放假通知")

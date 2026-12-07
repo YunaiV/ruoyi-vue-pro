@@ -28,6 +28,7 @@ import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai1.service.requestlog.AiRequestLogService;
 import cn.iocoder.yudao.module.ai1.service.requestlog.advisor.AiRequestLogAdvisor;
 import cn.iocoder.yudao.module.ai1.service.requestlog.dto.AiRequestLogCreateReqDTO;
+import cn.iocoder.yudao.module.ai1.service.sandbox.AiSandboxConfigService;
 import cn.iocoder.yudao.module.ai1.service.skill.AiSkillService;
 import cn.iocoder.yudao.module.ai1.util.AiChatUtils;
 import jakarta.annotation.Resource;
@@ -49,7 +50,6 @@ import java.util.function.Consumer;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
-import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.*;
 
 /**
@@ -95,6 +95,8 @@ public class AiAgentServiceImpl implements AiAgentService {
     private AiKnowledgeService knowledgeService;
     @Resource
     private AiRequestLogService requestLogService;
+    @Resource
+    private AiSandboxConfigService sandboxConfigService;
 
     @Resource
     private PermissionCommonApi permissionApi;
@@ -153,8 +155,8 @@ public class AiAgentServiceImpl implements AiAgentService {
         AiAgentDO updateObj = buildAgent(updateReqVO).setUserId(existing.getUserId());
         validateAgentConfig(existing, updateObj);
 
-        // 2. 更新：归属保持原值，公开状态、状态不允许修改
-        agentMapper.updateById(updateObj);
+        // 2. 更新：归属保持原值，公开状态、状态不允许修改；沙箱配置选择「无」时置空
+        agentMapper.updateForSave(updateObj);
     }
 
     @Override
@@ -163,6 +165,9 @@ public class AiAgentServiceImpl implements AiAgentService {
         deleteAgent(id);
     }
 
+    /**
+     * 校验 Agent 存在，且由该用户创建；不是创建者时抛出不可访问
+     */
     private AiAgentDO validateAgentEditable(Long id, Long userId) {
         AiAgentDO agent = validateAgentExists(id);
         if (userId == null || ObjUtil.notEqual(agent.getUserId(), userId)) {
@@ -175,13 +180,13 @@ public class AiAgentServiceImpl implements AiAgentService {
      * 根据描述生成 Agent 草稿：同步调用模型一次，整份解析后返回；草稿不保存为 Agent，记录模型请求日志
      */
     @Override
-    public AiAgentDraftRespVO generateAgentDraft(AiAgentDraftGenerateReqVO reqVO) {
+    public AiAgentDraftRespVO generateAgentDraft(AiAgentDraftGenerateReqVO reqVO, Long userId) {
         // 1. 组装请求：指定模型时校验为启用的对话模型，否则使用默认对话模型
         AiModelDO model = reqVO.getModelId() != null ? modelService.validateChatModel(null, reqVO.getModelId())
                 : modelService.getRequiredDefaultModel(AiModelTypeEnum.CHAT.getType());
         ChatModel chatModel = modelService.getChatModel(model.getId());
         Prompt prompt = buildDraftPrompt(model, reqVO.getDescription());
-        AiRequestLogCreateReqDTO requestLog = requestLogService.buildCreateReqDTO(IdUtil.fastUUID(), getLoginUserId(),
+        AiRequestLogCreateReqDTO requestLog = requestLogService.buildCreateReqDTO(IdUtil.fastUUID(), userId,
                 AiRequestLogBizTypeEnum.AGENT_DRAFT, null, model);
 
         // 2. 同步调用模型，由同一请求的采集 Advisor 记录用量；离开 try 时先关闭采集，再记录请求日志
@@ -230,6 +235,9 @@ public class AiAgentServiceImpl implements AiAgentService {
         return draft;
     }
 
+    /**
+     * 记录草稿生成的模型请求日志：填充状态与失败原因后异步写入，写入任务被拒绝时只记录日志
+     */
     private void createDraftRequestLog(AiRequestLogCreateReqDTO requestLog, AiRequestLogStatusEnum status, Throwable error) {
         requestLog.setStatus(status.getStatus());
         if (error != null) {
@@ -277,7 +285,7 @@ public class AiAgentServiceImpl implements AiAgentService {
             return false;
         }
         if (Boolean.TRUE.equals(agent.getPublicStatus())
-                || (userId != null && ObjUtil.equal(agent.getUserId(), userId))) {
+                || (userId != null && ObjUtil.equals(agent.getUserId(), userId))) {
             return true;
         }
         return hasAgentUpdatePermission(userId);
@@ -355,6 +363,19 @@ public class AiAgentServiceImpl implements AiAgentService {
     }
 
     @Override
+    public Long getAgentCountBySandboxConfigId(Long sandboxConfigId) {
+        return agentMapper.selectCountBySandboxConfigId(sandboxConfigId);
+    }
+
+    @Override
+    public List<AiAgentDO> getAgentListBySandboxConfigIds(Collection<Long> sandboxConfigIds) {
+        if (CollUtil.isEmpty(sandboxConfigIds)) {
+            return Collections.emptyList();
+        }
+        return agentMapper.selectListBySandboxConfigIds(sandboxConfigIds);
+    }
+
+    @Override
     public List<AiAgentDO> getAgentListByKnowledgeIds(Collection<Long> knowledgeIds) {
         return agentMapper.selectListByKnowledgeIds(knowledgeIds);
     }
@@ -368,8 +389,14 @@ public class AiAgentServiceImpl implements AiAgentService {
      * @param agent    待保存的 Agent，归属已赋值
      */
     private void validateAgentConfig(AiAgentDO existing, AiAgentDO agent) {
-        // 1. 校验默认模型：启用的对话模型，且属于默认供应商
-        modelService.validateChatModel(agent.getProviderId(), agent.getModelId());
+        // 1.1 校验默认模型：启用的对话模型，且属于默认供应商
+        AiModelDO model = modelService.validateChatModel(agent.getProviderId(), agent.getModelId());
+        // 1.2 最大 Token 数不能超过默认模型的输出上限；会话改选其它模型时，运行时再按实际模型收紧。
+        // 历史数据里模型的上限可能为空或 0：按没有配置处理，不拦截
+        if (agent.getMaxTokens() != null && model.getMaxOutputTokens() != null && model.getMaxOutputTokens() > 0
+                && agent.getMaxTokens() > model.getMaxOutputTokens()) {
+            throw exception(AGENT_MAX_TOKENS_EXCEED, model.getMaxOutputTokens());
+        }
         // 2. 校验绑定的资源：开启的能力至少选择一个，且资源可被 Agent 创建者使用
         validateAgentResourceList(existing, agent);
         // 3. 已公开的 Agent 编辑时，新增的绑定只允许公开资源
@@ -397,6 +424,14 @@ public class AiAgentServiceImpl implements AiAgentService {
         // 3. 校验知识库
         validateBinding(agent.getKnowledgeEnabled(), agent.getKnowledgeBaseIds(), existing != null ? existing.getKnowledgeBaseIds() : null,
                 AGENT_KNOWLEDGE_REQUIRED, ids -> knowledgeService.validateKnowledgeListUsable(ids, userId));
+        // 4. 校验子 Agent：可被 Agent 创建者使用，可以选择自己；嵌套（含自己委派自己）只在运行时按最大深度限制，保存时不裁剪
+        validateBinding(agent.getSubAgentEnabled(), agent.getSubAgentIds(), existing != null ? existing.getSubAgentIds() : null,
+                AGENT_SUB_AGENT_REQUIRED, ids -> ids.forEach(id -> validateAgentUsable(id, userId)));
+        // 5. 校验沙箱配置：与其它资源一致，绑定的配置须已开启、已接入，且编辑人在可用用户内；不可用时须清空或改选后才能保存。
+        // 会话执行时仍按会话的实际用户再校验
+        if (agent.getSandboxConfigId() != null) {
+            sandboxConfigService.validateSandboxConfigUsable(agent.getSandboxConfigId(), userId);
+        }
     }
 
     /**
@@ -471,6 +506,8 @@ public class AiAgentServiceImpl implements AiAgentService {
                 .setKnowledgeEnabled(Boolean.TRUE.equals(reqVO.getKnowledgeEnabled()))
                 .setWebSearchEnabled(Boolean.TRUE.equals(reqVO.getWebSearchEnabled()))
                 .setMemoryEnabled(Boolean.TRUE.equals(reqVO.getMemoryEnabled()))
+                .setSubAgentEnabled(Boolean.TRUE.equals(reqVO.getSubAgentEnabled()))
+                .setSubAgentIds(CollUtil.emptyIfNull(reqVO.getSubAgentIds()))
                 .setSkillIds(CollUtil.emptyIfNull(reqVO.getSkillIds()))
                 .setMcpIds(CollUtil.emptyIfNull(reqVO.getMcpIds()))
                 .setKnowledgeBaseIds(CollUtil.emptyIfNull(reqVO.getKnowledgeBaseIds()))

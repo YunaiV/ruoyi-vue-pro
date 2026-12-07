@@ -20,6 +20,7 @@ import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
 import cn.iocoder.yudao.module.ai1.controller.admin.model.vo.provider.AiModelProviderConnectRespVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.model.vo.provider.AiModelProviderImportModelsReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.model.vo.provider.AiModelProviderPageReqVO;
+import cn.iocoder.yudao.module.ai1.controller.admin.model.vo.provider.AiModelProviderRemoteModelRespVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.model.vo.provider.AiModelProviderSaveReqVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelProviderDO;
@@ -41,19 +42,20 @@ import org.springframework.ai.retry.NonTransientAiException;
 import org.springframework.ai.retry.TransientAiException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.client.RestClientResponseException;
 
+import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.*;
 
 /**
@@ -70,6 +72,14 @@ public class AiModelProviderServiceImpl implements AiModelProviderService {
      * 导入模型的默认排序
      */
     private static final int IMPORT_MODEL_SORT = 100;
+    /**
+     * 远程模型没有返回上下文窗口时的默认值：1m，按十进制
+     */
+    static final int DEFAULT_CONTEXT_TOKENS = 1_000_000;
+    /**
+     * 远程模型没有返回输出上限时的默认值：128k，按十进制
+     */
+    static final int DEFAULT_MAX_OUTPUT_TOKENS = 128_000;
 
     /**
      * 拉取模型请求的连接超时，单位：毫秒
@@ -91,6 +101,8 @@ public class AiModelProviderServiceImpl implements AiModelProviderService {
 
     @Resource
     private AiModelFactory modelFactory;
+    @Resource
+    private TransactionTemplate transactionTemplate;
 
     @Override
     public Long createModelProvider(AiModelProviderSaveReqVO createReqVO) {
@@ -138,6 +150,9 @@ public class AiModelProviderServiceImpl implements AiModelProviderService {
         modelProviderMapper.deleteById(id);
     }
 
+    /**
+     * 校验模型供应商存在
+     */
     private AiModelProviderDO validateModelProviderExists(Long id) {
         AiModelProviderDO provider = modelProviderMapper.selectById(id);
         if (provider == null) {
@@ -216,7 +231,7 @@ public class AiModelProviderServiceImpl implements AiModelProviderService {
     }
 
     @Override
-    public List<String> getRemoteModelList(Long id) {
+    public List<AiModelProviderRemoteModelRespVO> getRemoteModelList(Long id) {
         AiModelProviderDO provider = validateModelProviderWithUrl(id);
         String url = resolveProviderUrl(provider);
         return getRemoteModelList(url, AiCommonUtils.resolveSpringPlaceholders(provider.getApiKey()),
@@ -224,28 +239,36 @@ public class AiModelProviderServiceImpl implements AiModelProviderService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    public List<String> getImportedModelList(Long id) {
+        validateModelProviderExists(id);
+        return convertList(modelMapper.selectListByProviderId(id), model -> StrUtil.trim(model.getModel()));
+    }
+
+    @Override
     public int importRemoteModelList(AiModelProviderImportModelsReqVO reqVO) {
         // 1.1 校验供应商
         AiModelProviderDO provider = validateModelProviderExists(reqVO.getProviderId());
-        // 1.2 过滤已存在的模型标识
-        Set<String> models = new LinkedHashSet<>();
-        for (String model : reqVO.getModels()) {
-            if (StrUtil.isNotBlank(model)) {
-                models.add(model);
+        // 1.2 过滤已存在的模型标识：含已停用的；两边都去掉首尾空白再比较，与导入弹窗的判重一致
+        Map<String, AiModelProviderImportModelsReqVO.Model> models = new LinkedHashMap<>();
+        for (AiModelProviderImportModelsReqVO.Model model : reqVO.getModels()) {
+            if (model != null && StrUtil.isNotBlank(model.getModel())) {
+                models.putIfAbsent(model.getModel().trim(), model);
             }
         }
-        Set<String> existsModels = convertSet(modelMapper.selectListByProviderId(provider.getId()), AiModelDO::getModel);
-        models.removeAll(existsModels);
+        models.keySet().removeAll(getImportedModelList(provider.getId()));
         if (CollUtil.isEmpty(models)) {
             throw exception(MODEL_IMPORT_ALL_EXISTS);
         }
-
-        // 2. 批量插入：名称取模型标识，默认为对话模型、开启
-        List<AiModelDO> list = convertList(models, model -> new AiModelDO().setProviderId(provider.getId())
-                .setPlatform(provider.getPlatform()).setName(model).setModel(model).setType(AiModelTypeEnum.CHAT.getType())
+        // 2. 构建模型：名称取模型标识，默认为对话模型、开启。
+        // 上下文窗口、输出 Token 上限必须填写且有效，与保存模型时是同一个校验，不补默认值
+        List<AiModelDO> list = convertList(models.entrySet(), entry -> new AiModelDO().setProviderId(provider.getId())
+                .setPlatform(provider.getPlatform()).setName(entry.getKey()).setModel(entry.getKey())
+                .setType(AiModelTypeEnum.CHAT.getType())
+                .setContextTokens(entry.getValue().getContextTokens()).setMaxOutputTokens(entry.getValue().getMaxOutputTokens())
                 .setSort(IMPORT_MODEL_SORT).setStatus(CommonStatusEnum.ENABLE.getStatus()));
-        modelMapper.insertBatch(list);
+        list.forEach(AiModelServiceImpl::validateChatTokenLimit);
+        // 短事务包住批量插入：部分数据库的批量插入是逐行执行的，中途失败时整批回滚
+        transactionTemplate.executeWithoutResult(status -> modelMapper.insertBatch(list));
         return list.size();
     }
 
@@ -258,6 +281,9 @@ public class AiModelProviderServiceImpl implements AiModelProviderService {
         return url;
     }
 
+    /**
+     * 校验模型供应商存在，且配置了 API 地址
+     */
     private AiModelProviderDO validateModelProviderWithUrl(Long id) {
         AiModelProviderDO provider = validateModelProviderExists(id);
         if (StrUtil.isBlank(provider.getUrl())) {
@@ -310,14 +336,14 @@ public class AiModelProviderServiceImpl implements AiModelProviderService {
     }
 
     /**
-     * 拉取远程模型标识列表：GET {baseUrl}/models，解析 data[].id
+     * 拉取远程模型列表：GET {baseUrl}/models，解析 data[] 的模型标识与 Token 上限
      *
      * @param baseUrl 接口地址，已解析占位符
      * @param apiKey  API 密钥，已解析占位符
      * @param headers 请求 Header，已解析占位符
-     * @return 模型标识列表
+     * @return 模型列表
      */
-    private static List<String> getRemoteModelList(String baseUrl, String apiKey, Map<String, String> headers) {
+    private static List<AiModelProviderRemoteModelRespVO> getRemoteModelList(String baseUrl, String apiKey, Map<String, String> headers) {
         // 1. 请求 GET /models：非 HTTP 200 时，提示检查配置
         String url = AiCommonUtils.normalizeOpenAiModelListBaseUrl(baseUrl) + "/models";
         HttpOutcome outcome = executeGet(url, apiKey, headers);
@@ -326,8 +352,8 @@ public class AiModelProviderServiceImpl implements AiModelProviderService {
             throw exception(MODEL_PROVIDER_REMOTE_MODEL_LOAD_FAIL);
         }
 
-        // 2. 解析 data[].id：解析失败时，提示检查配置；解析结果为空时，提示无可用模型
-        List<String> models = parseRemoteModelList(outcome.getBody());
+        // 2. 解析 data[]：解析失败时，提示检查配置；解析结果为空时，提示无可用模型
+        List<AiModelProviderRemoteModelRespVO> models = parseRemoteModelList(outcome.getBody());
         if (models == null) {
             log.warn("[getRemoteModelList][地址({}) 模型数据解析失败，body({})]", url, StrUtil.maxLength(outcome.getBody(), 200));
             throw exception(MODEL_PROVIDER_REMOTE_MODEL_LOAD_FAIL);
@@ -339,14 +365,14 @@ public class AiModelProviderServiceImpl implements AiModelProviderService {
     }
 
     /**
-     * 解析 GET /models 响应的 data[].id
+     * 解析 GET /models 响应的 data[]：取每个对象的 id 与 Token 上限；只有 id 的模型同样返回，上限按默认值预填
      *
      * 响应不是 JSON 对象、或 data 存在但不是数组时，视为解析失败（与源码一致）
      *
      * @param body 响应体
-     * @return 模型标识列表；解析失败返回 null
+     * @return 模型列表；解析失败返回 null
      */
-    static List<String> parseRemoteModelList(String body) {
+    static List<AiModelProviderRemoteModelRespVO> parseRemoteModelList(String body) {
         Map<String, Object> root = JsonUtils.parseMap(body);
         if (root == null) {
             return null;
@@ -355,8 +381,101 @@ public class AiModelProviderServiceImpl implements AiModelProviderService {
         if (data != null && !(data instanceof List)) {
             return null;
         }
-        return convertList((List<?>) data, item -> item instanceof Map
-                ? StrUtil.blankToDefault(MapUtil.getStr((Map<?, ?>) item, "id"), null) : null);
+        List<AiModelProviderRemoteModelRespVO> models = new ArrayList<>();
+        if (data != null) {
+            for (Object item : (List<?>) data) {
+                AiModelProviderRemoteModelRespVO model = parseRemoteModel(item);
+                if (model != null) {
+                    models.add(model);
+                }
+            }
+        }
+        return models;
+    }
+
+    /**
+     * 解析单个远程模型的标识、上下文窗口与输出上限，用于导入时预填，管理员可以更正
+     *
+     * 1. 各项按别名顺序取第一个有效的正数；顶层没有时，上下文窗口、输出上限再看 top_provider（OpenRouter 的常见结构）
+     * 2. 供应商没有返回时用默认值：上下文窗口 {@link #DEFAULT_CONTEXT_TOKENS}、输出上限 {@link #DEFAULT_MAX_OUTPUT_TOKENS}
+     * 3. 例外：供应商返回了上下文窗口、没有返回输出上限，而默认的输出上限不小于这个窗口（小窗口模型）时，
+     *    输出上限留空，由管理员填写
+     * 输入上限不解析、不保存：每轮的输入预算由「上下文窗口 - 本轮的输出预留」算出
+     *
+     * @return 远程模型；不是对象、或没有模型标识时返回 null
+     */
+    @SuppressWarnings("unchecked")
+    private static AiModelProviderRemoteModelRespVO parseRemoteModel(Object item) {
+        if (!(item instanceof Map)) {
+            return null;
+        }
+        Map<String, Object> map = (Map<String, Object>) item;
+        String id = MapUtil.getStr(map, "id");
+        if (StrUtil.isBlank(id)) {
+            return null;
+        }
+        Map<String, Object> topProvider = map.get("top_provider") instanceof Map
+                ? (Map<String, Object>) map.get("top_provider") : Collections.emptyMap();
+        // 1. 供应商返回的值
+        Integer contextTokens = ObjUtil.defaultIfNull(getTokens(map, "context_window", "context_length", "max_model_len"),
+                getTokens(topProvider, "context_length"));
+        Integer maxOutputTokens = ObjUtil.defaultIfNull(getTokens(map, "max_output_tokens", "max_completion_tokens", "max_tokens"),
+                getTokens(topProvider, "max_completion_tokens"));
+        // 2. 默认值：默认的输出上限装不进供应商返回的窗口时不使用
+        if (maxOutputTokens == null && (contextTokens == null || DEFAULT_MAX_OUTPUT_TOKENS < contextTokens)) {
+            maxOutputTokens = DEFAULT_MAX_OUTPUT_TOKENS;
+        }
+        if (contextTokens == null) {
+            contextTokens = DEFAULT_CONTEXT_TOKENS;
+        }
+        AiModelProviderRemoteModelRespVO model = new AiModelProviderRemoteModelRespVO();
+        model.setModel(id);
+        model.setContextTokens(contextTokens);
+        model.setMaxOutputTokens(maxOutputTokens);
+        return model;
+    }
+
+    /**
+     * 按别名顺序取第一个有效的 Token 数
+     */
+    private static Integer getTokens(Map<String, Object> map, String... keys) {
+        for (String key : keys) {
+            Integer tokens = parseTokens(map.get(key));
+            if (tokens != null) {
+                return tokens;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 解析 Token 数：正整数，或带 k、m 后缀的写法（十进制，128k = 128000，1m = 1000000）；其它情况返回 null
+     */
+    static Integer parseTokens(Object value) {
+        if (value == null) {
+            return null;
+        }
+        String text = value.toString().trim().toLowerCase();
+        long unit = 1;
+        if (text.endsWith("k")) {
+            unit = 1_000;
+        } else if (text.endsWith("m")) {
+            unit = 1_000_000;
+        }
+        if (unit > 1) {
+            text = text.substring(0, text.length() - 1).trim();
+        }
+        try {
+            BigDecimal tokens = new BigDecimal(text).multiply(BigDecimal.valueOf(unit));
+            // 只接受正整数，且在 int 范围内
+            if (tokens.signum() <= 0 || tokens.stripTrailingZeros().scale() > 0
+                    || tokens.compareTo(BigDecimal.valueOf(Integer.MAX_VALUE)) > 0) {
+                return null;
+            }
+            return tokens.intValueExact();
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     /**
@@ -409,6 +528,9 @@ public class AiModelProviderServiceImpl implements AiModelProviderService {
         return request;
     }
 
+    /**
+     * 构建连通测试结果，并计算耗时
+     */
     private static AiModelProviderConnectRespVO buildConnectResult(boolean connectable, Integer httpCode, String message, long startTime) {
         return new AiModelProviderConnectRespVO().setConnectable(connectable).setHttpCode(httpCode).setMessage(message)
                 .setElapsedMs(System.currentTimeMillis() - startTime);

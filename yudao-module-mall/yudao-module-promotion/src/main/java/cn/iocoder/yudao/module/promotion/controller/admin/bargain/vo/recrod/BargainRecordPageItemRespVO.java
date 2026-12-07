@@ -3,15 +3,11 @@ package cn.iocoder.yudao.module.promotion.controller.admin.bargain.vo.recrod;
 import cn.iocoder.yudao.module.promotion.controller.admin.bargain.vo.activity.BargainActivityRespVO;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 
 import java.time.LocalDateTime;
 
 @Schema(description = "管理后台 - 砍价记录的分页项 Response VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class BargainRecordPageItemRespVO extends BargainRecordBaseVO {
 
     @Schema(description = "记录编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "22901")

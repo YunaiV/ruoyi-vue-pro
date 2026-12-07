@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.erp.service.sale;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.number.MoneyUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
@@ -31,8 +31,6 @@ import java.util.Map;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.*;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.*;
-
-// TODO 芋艿：记录操作日志
 
 /**
  * ERP 销售订单 Service 实现类
@@ -122,6 +120,11 @@ public class ErpSaleOrderServiceImpl implements ErpSaleOrderService {
         updateSaleOrderItemList(updateReqVO.getId(), saleOrderItems);
     }
 
+    /**
+     * 计算销售订单的合计数量与金额
+     *
+     * 总金额 = 产品金额合计 + 税额合计 - 优惠金额；优惠金额按优惠率计算，优惠率为空时按 0 处理
+     */
     private void calculateTotalPrice(ErpSaleOrderDO saleOrder, List<ErpSaleOrderItemDO> saleOrderItems) {
         saleOrder.setTotalCount(getSumValue(saleOrderItems, ErpSaleOrderItemDO::getCount, BigDecimal::add));
         saleOrder.setTotalProductPrice(getSumValue(saleOrderItems, ErpSaleOrderItemDO::getTotalPrice, BigDecimal::add, BigDecimal.ZERO));
@@ -162,9 +165,14 @@ public class ErpSaleOrderServiceImpl implements ErpSaleOrderService {
         }
     }
 
+    /**
+     * 校验订单项的产品存在且已启用，并转换为订单项列表
+     *
+     * 产品单位取产品当前的单位，产品金额、税额由后端按单价、数量、税率计算
+     */
     private List<ErpSaleOrderItemDO> validateSaleOrderItems(List<ErpSaleOrderSaveReqVO.Item> list) {
         // 1. 校验产品存在
-        List<ErpProductDO> productList = productService.validProductList(
+        List<ErpProductDO> productList = productService.validateProductList(
                 convertSet(list, ErpSaleOrderSaveReqVO.Item::getProductId));
         Map<Long, ErpProductDO> productMap = convertMap(productList, ErpProductDO::getId);
         // 2. 转化为 ErpSaleOrderItemDO 列表
@@ -180,6 +188,9 @@ public class ErpSaleOrderServiceImpl implements ErpSaleOrderService {
         }));
     }
 
+    /**
+     * 按销售订单编号整组更新订单项：对比新老数据后，批量新增、修改、删除
+     */
     private void updateSaleOrderItemList(Long id, List<ErpSaleOrderItemDO> newList) {
         // 第一步，对比新老数据，获得添加、修改、删除的列表
         List<ErpSaleOrderItemDO> oldList = saleOrderItemMapper.selectListByOrderId(id);
@@ -241,7 +252,7 @@ public class ErpSaleOrderServiceImpl implements ErpSaleOrderService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void deleteSaleOrder(List<Long> ids) {
+    public void deleteSaleOrderList(List<Long> ids) {
         // 1. 校验不处于已审批
         List<ErpSaleOrderDO> saleOrders = saleOrderMapper.selectByIds(ids);
         if (CollUtil.isEmpty(saleOrders)) {
@@ -278,7 +289,7 @@ public class ErpSaleOrderServiceImpl implements ErpSaleOrderService {
     @Override
     public ErpSaleOrderDO validateSaleOrder(Long id) {
         ErpSaleOrderDO saleOrder = validateSaleOrderExists(id);
-        if (ObjectUtil.notEqual(saleOrder.getStatus(), ErpAuditStatus.APPROVE.getStatus())) {
+        if (ObjUtil.notEqual(saleOrder.getStatus(), ErpAuditStatus.APPROVE.getStatus())) {
             throw exception(SALE_ORDER_NOT_APPROVE);
         }
         return saleOrder;

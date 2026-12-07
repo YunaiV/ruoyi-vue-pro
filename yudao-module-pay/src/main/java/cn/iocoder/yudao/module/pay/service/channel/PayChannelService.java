@@ -60,7 +60,7 @@ public interface PayChannelService {
      *
      * @param appId      应用编号
      * @param code       渠道编码
-     * @return 数量
+     * @return 支付渠道
      */
     PayChannelDO getChannelByAppIdAndCode(Long appId, String code);
 
@@ -72,7 +72,7 @@ public interface PayChannelService {
      * @param id 渠道编号
      * @return 渠道信息
      */
-    PayChannelDO validPayChannel(Long id);
+    PayChannelDO validatePayChannel(Long id);
 
     /**
      * 支付渠道的合法性
@@ -83,7 +83,7 @@ public interface PayChannelService {
      * @param code 支付渠道
      * @return 渠道信息
      */
-    PayChannelDO validPayChannel(Long appId, String code);
+    PayChannelDO validatePayChannel(Long appId, String code);
 
     /**
      * 获得指定应用的开启的渠道列表

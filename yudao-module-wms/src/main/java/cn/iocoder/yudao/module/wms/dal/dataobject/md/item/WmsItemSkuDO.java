@@ -16,8 +16,6 @@ import java.math.BigDecimal;
 @TableName("wms_item_sku")
 @KeySequence("wms_item_sku_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

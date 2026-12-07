@@ -8,9 +8,7 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
-import lombok.ToString;
 
 /**
  * HRM 招聘职位类型 DO
@@ -20,8 +18,6 @@ import lombok.ToString;
 @TableName("hrm_recruit_post_type")
 @KeySequence("hrm_recruit_post_type_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

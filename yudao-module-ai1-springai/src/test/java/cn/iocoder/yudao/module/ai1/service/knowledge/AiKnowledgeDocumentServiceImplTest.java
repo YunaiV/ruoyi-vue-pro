@@ -155,7 +155,7 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
 
     private static AiKnowledgeDocumentImportPreviewReqVO previewReq(String... namesAndUrls) {
         AiKnowledgeDocumentImportPreviewReqVO reqVO = new AiKnowledgeDocumentImportPreviewReqVO().setKnowledgeId(KNOWLEDGE_ID);
-        reqVO.setList(new java.util.ArrayList<>());
+        reqVO.setList(new ArrayList<>());
         for (int i = 0; i < namesAndUrls.length; i += 2) {
             AiKnowledgeDocumentImportPreviewReqVO.Document doc = new AiKnowledgeDocumentImportPreviewReqVO.Document();
             doc.setName(namesAndUrls[i]);
@@ -169,7 +169,7 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         AiKnowledgeDocumentCreateListReqVO reqVO = new AiKnowledgeDocumentCreateListReqVO();
         reqVO.setKnowledgeId(KNOWLEDGE_ID);
         reqVO.setChunkMaxTokens(800);
-        reqVO.setList(new java.util.ArrayList<>());
+        reqVO.setList(new ArrayList<>());
         for (int i = 0; i < namesAndUrls.length; i += 2) {
             AiKnowledgeDocumentCreateListReqVO.Document doc = new AiKnowledgeDocumentCreateListReqVO.Document();
             doc.setName(namesAndUrls[i]);

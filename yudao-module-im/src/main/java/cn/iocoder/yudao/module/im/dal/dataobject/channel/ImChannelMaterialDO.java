@@ -21,8 +21,6 @@ import lombok.*;
 @TableName("im_channel_material")
 @KeySequence("im_channel_material_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

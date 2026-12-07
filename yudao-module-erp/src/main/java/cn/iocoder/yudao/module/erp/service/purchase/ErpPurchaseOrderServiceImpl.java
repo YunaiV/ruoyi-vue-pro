@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.erp.service.purchase;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.number.MoneyUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
@@ -30,8 +30,6 @@ import java.util.Map;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.*;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.*;
-
-// TODO 芋艿：记录操作日志
 
 /**
  * ERP 采购订单 Service 实现类
@@ -110,6 +108,11 @@ public class ErpPurchaseOrderServiceImpl implements ErpPurchaseOrderService {
         updatePurchaseOrderItemList(updateReqVO.getId(), purchaseOrderItems);
     }
 
+    /**
+     * 计算采购订单的合计数量与金额
+     *
+     * 总金额 = 产品金额合计 + 税额合计 - 优惠金额；优惠金额按优惠率计算，优惠率为空时按 0 处理
+     */
     private void calculateTotalPrice(ErpPurchaseOrderDO purchaseOrder, List<ErpPurchaseOrderItemDO> purchaseOrderItems) {
         purchaseOrder.setTotalCount(getSumValue(purchaseOrderItems, ErpPurchaseOrderItemDO::getCount, BigDecimal::add));
         purchaseOrder.setTotalProductPrice(getSumValue(purchaseOrderItems, ErpPurchaseOrderItemDO::getTotalPrice, BigDecimal::add, BigDecimal.ZERO));
@@ -150,9 +153,14 @@ public class ErpPurchaseOrderServiceImpl implements ErpPurchaseOrderService {
         }
     }
 
+    /**
+     * 校验订单项的产品存在且已启用，并转换为订单项列表
+     *
+     * 产品单位取产品当前的单位，产品金额、税额由后端按单价、数量、税率计算
+     */
     private List<ErpPurchaseOrderItemDO> validatePurchaseOrderItems(List<ErpPurchaseOrderSaveReqVO.Item> list) {
         // 1. 校验产品存在
-        List<ErpProductDO> productList = productService.validProductList(
+        List<ErpProductDO> productList = productService.validateProductList(
                 convertSet(list, ErpPurchaseOrderSaveReqVO.Item::getProductId));
         Map<Long, ErpProductDO> productMap = convertMap(productList, ErpProductDO::getId);
         // 2. 转化为 ErpPurchaseOrderItemDO 列表
@@ -168,6 +176,9 @@ public class ErpPurchaseOrderServiceImpl implements ErpPurchaseOrderService {
         }));
     }
 
+    /**
+     * 按采购订单编号整组更新订单项：对比新老数据后，批量新增、修改、删除
+     */
     private void updatePurchaseOrderItemList(Long id, List<ErpPurchaseOrderItemDO> newList) {
         // 第一步，对比新老数据，获得添加、修改、删除的列表
         List<ErpPurchaseOrderItemDO> oldList = purchaseOrderItemMapper.selectListByOrderId(id);
@@ -229,7 +240,7 @@ public class ErpPurchaseOrderServiceImpl implements ErpPurchaseOrderService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void deletePurchaseOrder(List<Long> ids) {
+    public void deletePurchaseOrderList(List<Long> ids) {
         // 1. 校验不处于已审批
         List<ErpPurchaseOrderDO> purchaseOrders = purchaseOrderMapper.selectByIds(ids);
         if (CollUtil.isEmpty(purchaseOrders)) {
@@ -266,7 +277,7 @@ public class ErpPurchaseOrderServiceImpl implements ErpPurchaseOrderService {
     @Override
     public ErpPurchaseOrderDO validatePurchaseOrder(Long id) {
         ErpPurchaseOrderDO purchaseOrder = validatePurchaseOrderExists(id);
-        if (ObjectUtil.notEqual(purchaseOrder.getStatus(), ErpAuditStatus.APPROVE.getStatus())) {
+        if (ObjUtil.notEqual(purchaseOrder.getStatus(), ErpAuditStatus.APPROVE.getStatus())) {
             throw exception(PURCHASE_ORDER_NOT_APPROVE);
         }
         return purchaseOrder;

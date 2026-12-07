@@ -10,6 +10,11 @@ import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 
+/**
+ * PMS 工作项工时记录 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface PmsWorkItemWorkLogMapper extends BaseMapperX<PmsWorkItemWorkLogDO> {
 
@@ -36,17 +41,23 @@ public interface PmsWorkItemWorkLogMapper extends BaseMapperX<PmsWorkItemWorkLog
                 .orderByAsc(PmsWorkItemWorkLogDO::getId));
     }
 
-    default int updateForEdit(PmsWorkItemWorkLogDO updateObj) {
+    /**
+     * 表单保存工时记录：说明为空时显式写成 null（updateById 默认跳过 null，清不掉旧值）
+     *
+     * @param updateObj 更新对象，必须带编号
+     * @return 影响行数
+     */
+    default int updateForSave(PmsWorkItemWorkLogDO updateObj) {
         return update(updateObj, new LambdaUpdateWrapper<PmsWorkItemWorkLogDO>()
                 .set(updateObj.getDescription() == null, PmsWorkItemWorkLogDO::getDescription, null)
                 .eq(PmsWorkItemWorkLogDO::getId, updateObj.getId()));
     }
 
-    default void deleteByProjectId(Long projectId) {
+    default void deleteListByProjectId(Long projectId) {
         delete(PmsWorkItemWorkLogDO::getProjectId, projectId);
     }
 
-    default void deleteByWorkItemId(Long workItemId) {
+    default void deleteListByWorkItemId(Long workItemId) {
         delete(PmsWorkItemWorkLogDO::getWorkItemId, workItemId);
     }
 

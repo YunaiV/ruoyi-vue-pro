@@ -6,15 +6,11 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 
 import java.util.List;
 
 @Schema(description = "管理后台 - HRM 员工月度考勤汇总分页 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class HrmAttendanceMonthRecordPageReqVO extends PageParam {
 
     @Schema(description = "员工姓名或工号，模糊匹配", example = "张三")

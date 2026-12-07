@@ -38,7 +38,7 @@ public interface AiAgentMemoryService {
      *
      * @param ids 编号列表
      */
-    void deleteMemoryListByIds(List<Long> ids);
+    void deleteMemoryList(List<Long> ids);
 
     /**
      * 获得长期记忆

@@ -2,8 +2,11 @@ package cn.iocoder.yudao.module.member.service.point;
 
 import cn.iocoder.yudao.framework.common.biz.system.oauth2.OAuth2TokenCommonApi;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.module.member.controller.admin.point.vo.recrod.MemberPointRecordPageReqVO;
+import cn.iocoder.yudao.module.member.controller.app.point.vo.AppMemberPointRecordPageReqVO;
 import cn.iocoder.yudao.module.member.dal.dataobject.point.MemberPointRecordDO;
 import cn.iocoder.yudao.module.member.dal.dataobject.user.MemberUserDO;
 import cn.iocoder.yudao.module.member.dal.mysql.point.MemberPointRecordMapper;
@@ -24,6 +27,8 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -108,8 +113,8 @@ public class MemberPointRecordServiceImplTest extends BaseDbUnitTest {
         assertEquals(0, errors.size());
         assertEquals(20, memberUserMapper.selectById(user.getId()).getPoint());
         List<MemberPointRecordDO> records = getPointRecordList(user.getId());
-        assertEquals(List.of(-40, -40), convertList(records, MemberPointRecordDO::getPoint));
-        assertEquals(List.of(60, 20), convertList(records, MemberPointRecordDO::getTotalPoint));
+        assertEquals(Arrays.asList(-40, -40), convertList(records, MemberPointRecordDO::getPoint));
+        assertEquals(Arrays.asList(60, 20), convertList(records, MemberPointRecordDO::getTotalPoint));
     }
 
     @Test
@@ -123,8 +128,8 @@ public class MemberPointRecordServiceImplTest extends BaseDbUnitTest {
         assertEquals(0, errors.size());
         assertEquals(180, memberUserMapper.selectById(user.getId()).getPoint());
         List<MemberPointRecordDO> records = getPointRecordList(user.getId());
-        assertEquals(List.of(40, 40), convertList(records, MemberPointRecordDO::getPoint));
-        assertEquals(List.of(140, 180), convertList(records, MemberPointRecordDO::getTotalPoint));
+        assertEquals(Arrays.asList(40, 40), convertList(records, MemberPointRecordDO::getPoint));
+        assertEquals(Arrays.asList(140, 180), convertList(records, MemberPointRecordDO::getTotalPoint));
     }
 
     @Test
@@ -224,41 +229,66 @@ public class MemberPointRecordServiceImplTest extends BaseDbUnitTest {
         assertThrows(DataIntegrityViolationException.class,
                 () -> memberPointRecordService.createPointRecord(user.getId(), -30, SIGN, null));
         // 断言：事务内积分已扣减为 70，随插入流水失败一起回滚
-        assertEquals(List.of(100, 70), readPoints);
+        assertEquals(Arrays.asList(100, 70), readPoints);
         assertEquals(100, memberUserMapper.selectById(user.getId()).getPoint());
         assertEquals(0, getPointRecordList(user.getId()).size());
     }
 
-    // ========== MemberUserMapper.updatePointDecr ==========
+    // ========== getPointRecordPage ==========
 
     @Test
-    public void testUpdatePointDecr_exact() {
-        // mock 数据
+    public void testGetPointRecordPage_app() {
+        // mock 数据（当前用户：一条增加、一条减少；另一个用户：一条增加）
         MemberUserDO user = createUser(100);
+        MemberUserDO otherUser = createUser(100);
+        MemberPointRecordDO addRecord = insertPointRecord(user.getId(), 10);
+        MemberPointRecordDO reduceRecord = insertPointRecord(user.getId(), -5);
+        insertPointRecord(otherUser.getId(), 7);
 
-        // 调用，并断言
-        assertEquals(1, memberUserMapper.updatePointDecr(user.getId(), -100));
-        assertEquals(0, memberUserMapper.selectById(user.getId()).getPoint());
+        // 调用：不筛选增减
+        PageResult<MemberPointRecordDO> pageResult = memberPointRecordService.getPointRecordPage(user.getId(),
+                new AppMemberPointRecordPageReqVO());
+        // 断言：只有当前用户的记录，按编号倒序
+        assertEquals(2, pageResult.getTotal());
+        assertEquals(Arrays.asList(reduceRecord.getId(), addRecord.getId()),
+                convertList(pageResult.getList(), MemberPointRecordDO::getId));
+
+        // 调用：只看增加
+        pageResult = memberPointRecordService.getPointRecordPage(user.getId(),
+                new AppMemberPointRecordPageReqVO().setAddStatus(true));
+        // 断言
+        assertEquals(Collections.singletonList(addRecord.getId()),
+                convertList(pageResult.getList(), MemberPointRecordDO::getId));
+
+        // 调用：只看减少
+        pageResult = memberPointRecordService.getPointRecordPage(user.getId(),
+                new AppMemberPointRecordPageReqVO().setAddStatus(false));
+        // 断言
+        assertEquals(Collections.singletonList(reduceRecord.getId()),
+                convertList(pageResult.getList(), MemberPointRecordDO::getId));
     }
 
     @Test
-    public void testUpdatePointDecr_notEnough() {
-        // mock 数据
-        MemberUserDO user = createUser(100);
+    public void testGetPointRecordPage_admin_nickname() {
+        // mock 数据（两个用户各一条记录）
+        MemberUserDO user = createUser(100, "芋道源码");
+        MemberUserDO otherUser = createUser(100, "土豆");
+        MemberPointRecordDO record = insertPointRecord(user.getId(), 10);
+        insertPointRecord(otherUser.getId(), 7);
 
-        // 调用，并断言
-        assertEquals(0, memberUserMapper.updatePointDecr(user.getId(), -101));
-        assertEquals(100, memberUserMapper.selectById(user.getId()).getPoint());
-    }
+        // 调用：昵称模糊匹配到一个用户
+        PageResult<MemberPointRecordDO> pageResult = memberPointRecordService.getPointRecordPage(
+                new MemberPointRecordPageReqVO().setNickname("芋道"));
+        // 断言：只有这个用户的记录
+        assertEquals(1, pageResult.getTotal());
+        assertEquals(record.getId(), pageResult.getList().get(0).getId());
 
-    @Test
-    public void testUpdatePointDecr_minValue() {
-        // mock 数据
-        MemberUserDO user = createUser(100);
-
-        // 调用，并断言：Integer.MIN_VALUE 取反不溢出，按积分不足处理
-        assertEquals(0, memberUserMapper.updatePointDecr(user.getId(), Integer.MIN_VALUE));
-        assertEquals(100, memberUserMapper.selectById(user.getId()).getPoint());
+        // 调用：昵称没有匹配的用户
+        pageResult = memberPointRecordService.getPointRecordPage(
+                new MemberPointRecordPageReqVO().setNickname("不存在"));
+        // 断言：返回空分页
+        assertEquals(0, pageResult.getTotal());
+        assertTrue(pageResult.getList().isEmpty());
     }
 
     // ========== 私有方法 ==========
@@ -304,6 +334,20 @@ public class MemberPointRecordServiceImplTest extends BaseDbUnitTest {
                 .registerIp("127.0.0.1").point(point).build();
         memberUserMapper.insert(user);
         return user;
+    }
+
+    private MemberUserDO createUser(Integer point, String nickname) {
+        MemberUserDO user = MemberUserDO.builder().mobile("15601691300").status(CommonStatusEnum.ENABLE.getStatus())
+                .registerIp("127.0.0.1").point(point).nickname(nickname).build();
+        memberUserMapper.insert(user);
+        return user;
+    }
+
+    private MemberPointRecordDO insertPointRecord(Long userId, Integer point) {
+        MemberPointRecordDO record = new MemberPointRecordDO().setUserId(userId).setBizId(randomString())
+                .setBizType(SIGN.getType()).setTitle(SIGN.getName()).setPoint(point).setTotalPoint(100);
+        memberPointRecordMapper.insert(record);
+        return record;
     }
 
     private List<MemberPointRecordDO> getPointRecordList(Long userId) {

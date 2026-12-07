@@ -65,6 +65,12 @@ public class TenantDatabaseInterceptor implements TenantLineHandler {
         ignoreTables.put(tableName.toUpperCase(), ignore);
     }
 
+    /**
+     * 按表对应的实体，计算是否忽略租户
+     *
+     * 按顺序判断：非 MyBatis Plus 管理的表忽略；继承 TenantBaseDO 的实体不忽略，即使同时带 @TenantIgnore；
+     * 其余实体带 @TenantIgnore 时忽略，否则不忽略。结果由调用方写入 ignoreTables 缓存。
+     */
     private boolean computeIgnoreTable(String tableName) {
         // 找不到的表，说明不是 yudao 项目里的，不进行拦截（忽略租户）
         TableInfo tableInfo = TableInfoHelper.getTableInfo(tableName);

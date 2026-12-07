@@ -123,7 +123,7 @@ public class MesQcIqcLineServiceImpl implements MesQcIqcLineService {
     }
 
     @Override
-    public void deleteListByIqcId(Long iqcId) {
+    public void deleteIqcLineByIqcId(Long iqcId) {
         iqcLineMapper.deleteByIqcId(iqcId);
     }
 

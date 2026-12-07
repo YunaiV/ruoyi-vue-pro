@@ -35,20 +35,34 @@ public interface ErpStockMapper extends BaseMapperX<ErpStockDO> {
                 ErpStockDO::getWarehouseId, warehouseId);
     }
 
-    default int updateCountIncrement(Long id, BigDecimal count, boolean negativeEnable) {
+    /**
+     * 原子增减库存数量
+     *
+     * @param id 库存编号
+     * @param count 增减数量：正数表示增加，负数表示减少
+     * @param negativeEnable 是否允许扣减为负数；不允许时，只有现有库存不小于扣减数量才会更新
+     * @return 影响行数，0 表示库存不足或记录不存在
+     */
+    default int updateCountIncr(Long id, BigDecimal count, boolean negativeEnable) {
         LambdaUpdateWrapper<ErpStockDO> updateWrapper = new LambdaUpdateWrapper<ErpStockDO>()
                 .eq(ErpStockDO::getId, id);
         if (count.compareTo(BigDecimal.ZERO) > 0) {
-            updateWrapper.setSql("count = count + " + count);
+            updateWrapper.setIncrBy(ErpStockDO::getCount, count);
         } else if (count.compareTo(BigDecimal.ZERO) < 0) {
             if (!negativeEnable) {
                 updateWrapper.ge(ErpStockDO::getCount, count.abs());
             }
-            updateWrapper.setSql("count = count - " + count.abs());
+            updateWrapper.setDecrBy(ErpStockDO::getCount, count.abs());
         }
         return update(null, updateWrapper);
     }
 
+    /**
+     * 查询产品在全部仓库的库存数量之和
+     *
+     * @param productId 产品编号
+     * @return 库存数量之和，没有库存记录时为 0
+     */
     default BigDecimal selectSumByProductId(Long productId) {
         // SQL sum 查询
         List<Map<String, Object>> result = selectMaps(new QueryWrapper<ErpStockDO>()

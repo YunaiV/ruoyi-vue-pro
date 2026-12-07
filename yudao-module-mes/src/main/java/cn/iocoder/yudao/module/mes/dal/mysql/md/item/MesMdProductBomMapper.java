@@ -25,11 +25,11 @@ public interface MesMdProductBomMapper extends BaseMapperX<MesMdProductBomDO> {
                 .orderByDesc(MesMdProductBomDO::getId));
     }
 
-    default List<MesMdProductBomDO> selectByItemId(Long itemId) {
+    default List<MesMdProductBomDO> selectListByItemId(Long itemId) {
         return selectList(MesMdProductBomDO::getItemId, itemId);
     }
 
-    default List<MesMdProductBomDO> selectByItemIds(Collection<Long> itemIds) {
+    default List<MesMdProductBomDO> selectListByItemIds(Collection<Long> itemIds) {
         return selectList(MesMdProductBomDO::getItemId, itemIds);
     }
 

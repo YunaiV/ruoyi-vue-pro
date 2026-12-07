@@ -31,10 +31,10 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 import static cn.iocoder.yudao.module.mes.enums.ErrorCodeConstants.PRO_FEEDBACK_ROUTE_PROCESS_INVALID;
 
 /**
@@ -98,7 +98,7 @@ public class MesWmItemConsumeServiceImpl implements MesWmItemConsumeService {
         List<MesWmItemConsumeLineDO> lines = convertList(boms, bom -> MesWmItemConsumeLineDO.builder()
                 .consumeId(consume.getId()).itemId(bom.getItemId())
                 .quantity(bom.getQuantity().multiply(feedback.getFeedbackQuantity())).build());
-        itemConsumeLineService.createItemConsumeLineBatch(lines);
+        itemConsumeLineService.createItemConsumeLineList(lines);
 
         // 3. 按线边库 FIFO 生成消耗明细
         List<MesWmItemConsumeDetailDO> allDetails = new ArrayList<>();
@@ -107,7 +107,7 @@ public class MesWmItemConsumeServiceImpl implements MesWmItemConsumeService {
                     virtualWarehouse, virtualLocation, virtualArea, allDetails);
         }
         if (CollUtil.isNotEmpty(allDetails)) {
-            itemConsumeDetailService.createItemConsumeDetailBatch(allDetails);
+            itemConsumeDetailService.createItemConsumeDetailList(allDetails);
         }
         return consume;
     }
@@ -126,8 +126,8 @@ public class MesWmItemConsumeServiceImpl implements MesWmItemConsumeService {
         // 查询该物料在线边库中的库存（按 receiptTime 升序 = FIFO；已排除 quantity = 0）
         MesWmMaterialStockListReqVO stockQuery = new MesWmMaterialStockListReqVO().setItemId(line.getItemId())
                 .setWarehouseId(warehouse.getId()).setLocationId(location.getId()).setAreaId(area.getId());
-        List<MesWmMaterialStockDO> stocks = materialStockService.getMaterialStockList(stockQuery)
-                .stream().filter(s -> s.getQuantity().compareTo(BigDecimal.ZERO) > 0).collect(Collectors.toList());
+        List<MesWmMaterialStockDO> materialStocks = materialStockService.getMaterialStockList(stockQuery);
+        List<MesWmMaterialStockDO> stocks = filterList(materialStocks, s -> s.getQuantity().compareTo(BigDecimal.ZERO) > 0);
 
         if (CollUtil.isEmpty(stocks)) {
             // 线边库无该物料库存 → 生成不带批次的明细
@@ -155,6 +155,9 @@ public class MesWmItemConsumeServiceImpl implements MesWmItemConsumeService {
         }
     }
 
+    /**
+     * 构建一条物料消耗明细；库存记录、批次为空表示线边库没有可分配的库存
+     */
     private static MesWmItemConsumeDetailDO buildDetail(Long consumeId, Long lineId, Long materialStockId,
                                                         Long itemId, BigDecimal quantity,
                                                         Long batchId, String batchCode,
@@ -198,7 +201,7 @@ public class MesWmItemConsumeServiceImpl implements MesWmItemConsumeService {
     }
 
     @Override
-    public MesWmItemConsumeDO getByFeedbackId(Long feedbackId) {
+    public MesWmItemConsumeDO getItemConsumeByFeedbackId(Long feedbackId) {
         return itemConsumeMapper.selectByFeedbackId(feedbackId);
     }
 

@@ -7,6 +7,9 @@ import cn.iocoder.yudao.module.mes.controller.admin.dv.subject.vo.MesDvSubjectPa
 import cn.iocoder.yudao.module.mes.dal.dataobject.dv.subject.MesDvSubjectDO;
 import org.apache.ibatis.annotations.Mapper;
 
+/**
+ * MES 点检保养项目 Mapper
+ */
 @Mapper
 public interface MesDvSubjectMapper extends BaseMapperX<MesDvSubjectDO> {
 

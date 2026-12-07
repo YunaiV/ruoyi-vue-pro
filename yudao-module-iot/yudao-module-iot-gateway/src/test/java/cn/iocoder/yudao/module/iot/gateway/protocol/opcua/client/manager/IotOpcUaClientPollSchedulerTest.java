@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -102,7 +103,7 @@ public class IotOpcUaClientPollSchedulerTest {
                 return CompletableFuture.completedFuture(Arrays.asList(new DataValue(new Variant(7)),
                         new DataValue(new Variant(8))));
             }
-            return CompletableFuture.completedFuture(List.of(new DataValue(new Variant(25.5D))));
+            return CompletableFuture.completedFuture(Collections.singletonList(new DataValue(new Variant(25.5D))));
         });
 
         // 调用

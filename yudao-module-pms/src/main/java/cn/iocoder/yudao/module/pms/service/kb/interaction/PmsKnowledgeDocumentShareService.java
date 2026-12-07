@@ -70,6 +70,6 @@ public interface PmsKnowledgeDocumentShareService {
      *
      * @param documentIds 文档编号集合
      */
-    void deleteSharesByDocumentIds(Collection<Long> documentIds);
+    void deleteDocumentShareListByDocumentIds(Collection<Long> documentIds);
 
 }

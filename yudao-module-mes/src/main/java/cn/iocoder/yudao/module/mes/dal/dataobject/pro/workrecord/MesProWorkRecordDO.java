@@ -18,8 +18,6 @@ import java.time.LocalDateTime;
 @TableName("mes_pro_work_record")
 @KeySequence("mes_pro_work_record_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

@@ -89,7 +89,7 @@ public class DiyTemplateController {
     @PreAuthorize("@ss.hasPermission('promotion:diy-template:query')")
     public CommonResult<DiyTemplatePropertyRespVO> getDiyTemplateProperty(@RequestParam("id") Long id) {
         DiyTemplateDO diyTemplate = diyTemplateService.getDiyTemplate(id);
-        List<DiyPageDO> pages = diyPageService.getDiyPageByTemplateId(id);
+        List<DiyPageDO> pages = diyPageService.getDiyPageListByTemplateId(id);
         return success(DiyTemplateConvert.INSTANCE.convertPropertyVo(diyTemplate, pages));
     }
 

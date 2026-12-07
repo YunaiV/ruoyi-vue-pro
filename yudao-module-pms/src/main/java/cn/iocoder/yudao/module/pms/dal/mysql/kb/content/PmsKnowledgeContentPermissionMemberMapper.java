@@ -8,6 +8,11 @@ import org.apache.ibatis.annotations.Mapper;
 import java.util.Collection;
 import java.util.List;
 
+/**
+ * PMS 知识内容协作者 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface PmsKnowledgeContentPermissionMemberMapper extends BaseMapperX<PmsKnowledgeContentPermissionMemberDO> {
 
@@ -26,22 +31,22 @@ public interface PmsKnowledgeContentPermissionMemberMapper extends BaseMapperX<P
                 .eq(PmsKnowledgeContentPermissionMemberDO::getUserId, userId));
     }
 
-    default void deleteByPermissionId(Long permissionId) {
+    default void deleteListByPermissionId(Long permissionId) {
         delete(PmsKnowledgeContentPermissionMemberDO::getPermissionId, permissionId);
     }
 
-    default void deleteByPermissionIds(Collection<Long> permissionIds) {
+    default void deleteListByPermissionIds(Collection<Long> permissionIds) {
         delete(new LambdaQueryWrapperX<PmsKnowledgeContentPermissionMemberDO>()
                 .in(PmsKnowledgeContentPermissionMemberDO::getPermissionId, permissionIds));
     }
 
-    default void deleteByPermissionIdsAndUserIds(Collection<Long> permissionIds, Collection<Long> userIds) {
+    default void deleteListByPermissionIdsAndUserIds(Collection<Long> permissionIds, Collection<Long> userIds) {
         delete(new LambdaQueryWrapperX<PmsKnowledgeContentPermissionMemberDO>()
                 .in(PmsKnowledgeContentPermissionMemberDO::getPermissionId, permissionIds)
                 .in(PmsKnowledgeContentPermissionMemberDO::getUserId, userIds));
     }
 
-    default void deleteByPermissionIdsAndDeptIds(Collection<Long> permissionIds, Collection<Long> deptIds) {
+    default void deleteListByPermissionIdsAndDeptIds(Collection<Long> permissionIds, Collection<Long> deptIds) {
         delete(new LambdaQueryWrapperX<PmsKnowledgeContentPermissionMemberDO>()
                 .in(PmsKnowledgeContentPermissionMemberDO::getPermissionId, permissionIds)
                 .in(PmsKnowledgeContentPermissionMemberDO::getDeptId, deptIds));

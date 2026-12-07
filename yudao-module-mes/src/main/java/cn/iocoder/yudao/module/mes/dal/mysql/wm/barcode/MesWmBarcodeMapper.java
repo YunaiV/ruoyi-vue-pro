@@ -45,7 +45,7 @@ public interface MesWmBarcodeMapper extends BaseMapperX<MesWmBarcodeDO> {
         return selectCount(MesWmBarcodeDO::getConfigId, configId);
     }
 
-    default int deleteByBizTypeAndBizIds(Integer bizType, Collection<Long> bizIds) {
+    default int deleteListByBizTypeAndBizIds(Integer bizType, Collection<Long> bizIds) {
         return delete(new LambdaQueryWrapperX<MesWmBarcodeDO>()
                 .eq(MesWmBarcodeDO::getBizType, bizType)
                 .inIfPresent(MesWmBarcodeDO::getBizId, bizIds));

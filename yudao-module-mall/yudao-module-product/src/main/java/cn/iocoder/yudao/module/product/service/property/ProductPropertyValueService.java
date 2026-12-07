@@ -52,7 +52,7 @@ public interface ProductPropertyValueService {
      * @param propertyIds 属性项目编号数组
      * @return 属性值列表
      */
-    List<ProductPropertyValueDO> getPropertyValueListByPropertyId(Collection<Long> propertyIds);
+    List<ProductPropertyValueDO> getPropertyValueListByPropertyIds(Collection<Long> propertyIds);
 
     /**
      * 根据属性项编号，活的属性值数量
@@ -75,6 +75,6 @@ public interface ProductPropertyValueService {
      *
      * @param propertyId 属性项的编号
      */
-    void deletePropertyValueByPropertyId(Long propertyId);
+    void deletePropertyValueListByPropertyId(Long propertyId);
 
 }

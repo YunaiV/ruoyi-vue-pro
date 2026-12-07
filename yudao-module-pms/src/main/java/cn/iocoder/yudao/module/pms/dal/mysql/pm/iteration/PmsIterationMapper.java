@@ -15,6 +15,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * PMS 项目迭代 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface PmsIterationMapper extends BaseMapperX<PmsIterationDO> {
 
@@ -115,7 +120,7 @@ public interface PmsIterationMapper extends BaseMapperX<PmsIterationDO> {
         return projectStatusCountMap;
     }
 
-    default void deleteByProjectId(Long projectId) {
+    default void deleteListByProjectId(Long projectId) {
         delete(PmsIterationDO::getProjectId, projectId);
     }
 

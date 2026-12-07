@@ -1,0 +1,52 @@
+### 调试 AI 工作流：开始 → 知识检索 → 大模型 → 条件（命中 → 模板 → 结束；默认 → 结束）
+### knowledgeId、modelId 换成本地已有的知识库、对话模型编号；workflowId 换成已保存的工作流
+POST {{baseUrl}}/ai1/workflow/run/debug
+Content-Type: application/json
+Authorization: {{token}}
+tenant-id: {{adminTenantId}}
+
+{
+  "workflowId": 1,
+  "graph": "{\"nodes\":[{\"id\":\"start\",\"type\":\"start\",\"position\":{\"x\":80,\"y\":200},\"data\":{\"name\":\"开始\",\"config\":{\"parameters\":[{\"name\":\"question\",\"required\":true}]}}},{\"id\":\"kb_1\",\"type\":\"knowledge\",\"position\":{\"x\":300,\"y\":200},\"data\":{\"name\":\"检索资料\",\"config\":{\"knowledgeId\":1,\"query\":\"{{start.question}}\",\"topK\":5}}},{\"id\":\"llm_1\",\"type\":\"llm\",\"position\":{\"x\":520,\"y\":200},\"data\":{\"name\":\"生成回答\",\"config\":{\"modelId\":1,\"systemPrompt\":\"只依据资料回答；资料不足时回复“转人工”。\",\"userPrompt\":\"问题：{{start.question}}\\n资料：{{kb_1.text}}\"}}},{\"id\":\"cond_1\",\"type\":\"condition\",\"position\":{\"x\":740,\"y\":200},\"data\":{\"name\":\"是否转人工\",\"config\":{\"cases\":[{\"id\":\"c1\",\"logic\":\"AND\",\"conditions\":[{\"left\":\"{{llm_1.text}}\",\"operator\":\"CONTAINS\",\"right\":\"转人工\"}]}]}}},{\"id\":\"tpl_1\",\"type\":\"template\",\"position\":{\"x\":960,\"y\":120},\"data\":{\"name\":\"转人工话术\",\"config\":{\"template\":\"已为你转接人工客服。问题：{{start.question}}\"}}},{\"id\":\"end\",\"type\":\"end\",\"position\":{\"x\":1180,\"y\":200},\"data\":{\"name\":\"结束\",\"config\":{\"outputs\":[{\"name\":\"answer\",\"value\":\"{{llm_1.text}}\"},{\"name\":\"branch\",\"value\":\"{{cond_1.branch}}\"}]}}}],\"edges\":[{\"id\":\"e1\",\"source\":\"start\",\"target\":\"kb_1\"},{\"id\":\"e2\",\"source\":\"kb_1\",\"target\":\"llm_1\"},{\"id\":\"e3\",\"source\":\"llm_1\",\"target\":\"cond_1\"},{\"id\":\"e4\",\"source\":\"cond_1\",\"sourceHandle\":\"case:c1\",\"target\":\"tpl_1\"},{\"id\":\"e5\",\"source\":\"cond_1\",\"sourceHandle\":\"default\",\"target\":\"end\"},{\"id\":\"e6\",\"source\":\"tpl_1\",\"target\":\"end\"}]}",
+  "inputs": {
+    "question": "耳机无法配对怎么办"
+  }
+}
+
+### 运行已保存的 AI 工作流
+POST {{baseUrl}}/ai1/workflow/run/create
+Content-Type: application/json
+Authorization: {{token}}
+tenant-id: {{adminTenantId}}
+
+{
+  "workflowId": 1,
+  "inputs": {
+    "question": "耳机无法配对怎么办"
+  }
+}
+
+### 获得运行（轮询：运行 + 节点摘要）
+GET {{baseUrl}}/ai1/workflow/run/get?id=1
+Authorization: {{token}}
+tenant-id: {{adminTenantId}}
+
+### 获得运行的图
+GET {{baseUrl}}/ai1/workflow/run/get-graph?id=1
+Authorization: {{token}}
+tenant-id: {{adminTenantId}}
+
+### 获得节点运行（输入、输出快照）
+GET {{baseUrl}}/ai1/workflow/run/get-node?runId=1&nodeKey=llm_1
+Authorization: {{token}}
+tenant-id: {{adminTenantId}}
+
+### 停止运行
+POST {{baseUrl}}/ai1/workflow/run/stop?id=1
+Authorization: {{token}}
+tenant-id: {{adminTenantId}}
+
+### 获得运行分页
+GET {{baseUrl}}/ai1/workflow/run/page?pageNo=1&pageSize=10&workflowId=1
+Authorization: {{token}}
+tenant-id: {{adminTenantId}}

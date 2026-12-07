@@ -16,7 +16,7 @@ public interface MesWmItemConsumeDetailService {
      *
      * @param details 消耗明细列表
      */
-    void createItemConsumeDetailBatch(List<MesWmItemConsumeDetailDO> details);
+    void createItemConsumeDetailList(List<MesWmItemConsumeDetailDO> details);
 
     /**
      * 查询指定消耗记录的所有明细

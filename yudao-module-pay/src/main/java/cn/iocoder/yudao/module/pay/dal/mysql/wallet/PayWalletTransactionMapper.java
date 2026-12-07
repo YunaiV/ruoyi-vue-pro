@@ -21,6 +21,11 @@ import java.util.function.Consumer;
 
 import static cn.iocoder.yudao.module.pay.controller.app.wallet.vo.transaction.AppPayWalletTransactionPageReqVO.*;
 
+/**
+ * 钱包流水 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface PayWalletTransactionMapper extends BaseMapperX<PayWalletTransactionDO> {
 
@@ -56,12 +61,12 @@ public interface PayWalletTransactionMapper extends BaseMapperX<PayWalletTransac
         return selectOne(PayWalletTransactionDO::getNo, no);
     }
 
-    default PayWalletTransactionDO selectByBiz(String bizId, Integer bizType) {
+    default PayWalletTransactionDO selectByBizIdAndBizType(String bizId, Integer bizType) {
         return selectOne(PayWalletTransactionDO::getBizId, bizId,
                 PayWalletTransactionDO::getBizType, bizType);
     }
 
-    default PayWalletTransactionDO selectByBizForUpdate(String bizId, Integer bizType) {
+    default PayWalletTransactionDO selectByBizIdAndBizTypeForUpdate(String bizId, Integer bizType) {
         return selectOneForUpdate(PayWalletTransactionDO::getBizId, bizId,
                 PayWalletTransactionDO::getBizType, bizType);
     }

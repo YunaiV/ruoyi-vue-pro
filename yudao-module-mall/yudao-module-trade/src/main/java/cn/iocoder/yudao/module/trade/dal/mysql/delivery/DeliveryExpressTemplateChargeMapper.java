@@ -9,20 +9,25 @@ import org.apache.ibatis.annotations.Mapper;
 import java.util.Collection;
 import java.util.List;
 
+/**
+ * 快递运费模板计费配置 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface DeliveryExpressTemplateChargeMapper extends BaseMapperX<DeliveryExpressTemplateChargeDO> {
 
-    default List<DeliveryExpressTemplateChargeDO> selectListByTemplateId(Long templateId){
+    default List<DeliveryExpressTemplateChargeDO> selectListByTemplateId(Long templateId) {
         return selectList(new LambdaQueryWrapper<DeliveryExpressTemplateChargeDO>()
                 .eq(DeliveryExpressTemplateChargeDO::getTemplateId, templateId));
     }
 
-    default int deleteByTemplateId(Long templateId){
-       return delete(new LambdaQueryWrapper<DeliveryExpressTemplateChargeDO>()
-               .eq(DeliveryExpressTemplateChargeDO::getTemplateId, templateId));
+    default int deleteListByTemplateId(Long templateId) {
+        return delete(new LambdaQueryWrapper<DeliveryExpressTemplateChargeDO>()
+                .eq(DeliveryExpressTemplateChargeDO::getTemplateId, templateId));
     }
 
-    default List<DeliveryExpressTemplateChargeDO> selectByTemplateIds(Collection<Long> templateIds) {
+    default List<DeliveryExpressTemplateChargeDO> selectListByTemplateIds(Collection<Long> templateIds) {
         return selectList(DeliveryExpressTemplateChargeDO::getTemplateId, templateIds);
     }
 

@@ -108,6 +108,8 @@ public class AiModelServiceImpl implements AiModelService {
         // 1.2 校验思考配置
         AiModelDO model = BeanUtils.toBean(createReqVO, AiModelDO.class);
         validateReasoningConfig(platform, provider, model.getType(), model.getReasoningConfig());
+        // 1.3 校验对话模型的 Token 上限
+        validateChatTokenLimit(model);
 
         // 2. 插入
         normalizeModel(model);
@@ -133,6 +135,8 @@ public class AiModelServiceImpl implements AiModelService {
         // 1.4 校验思考配置
         AiModelDO updateObj = BeanUtils.toBean(updateReqVO, AiModelDO.class);
         validateReasoningConfig(platform, provider, updateObj.getType(), updateObj.getReasoningConfig());
+        // 1.5 校验对话模型的 Token 上限
+        validateChatTokenLimit(updateObj);
 
         // 2. 更新：归一为 null 的字段，由 updateForSave 与普通字段同一条 UPDATE 置空
         normalizeModel(updateObj);
@@ -143,14 +147,38 @@ public class AiModelServiceImpl implements AiModelService {
      * 保存前归一化模型字段
      *
      * 1. 文字识别不使用温度、最大 Token、输入模态，归一为 null
-     * 2. 未配置（null 或档位为空）的思考配置，归一为 null；已配置时只有对话模型能通过 validateReasoningConfig
+     * 2. 上下文窗口只有对话模型使用，其它类型归一为 null
+     * 3. 未配置（null 或档位为空）的思考配置，归一为 null；已配置时只有对话模型能通过 validateReasoningConfig
      */
     private static void normalizeModel(AiModelDO model) {
         if (AiModelTypeEnum.OCR.getType().equals(model.getType())) {
-            model.setTemperature(null).setMaxTokens(null).setInputModalities(null);
+            model.setTemperature(null).setMaxOutputTokens(null).setInputModalities(null);
+        }
+        if (ObjUtil.notEqual(model.getType(), AiModelTypeEnum.CHAT.getType())) {
+            model.setContextTokens(null);
         }
         if (!AiReasoningUtils.isReasoningConfigured(model)) {
             model.setReasoningConfig(null);
+        }
+    }
+
+    /**
+     * 校验对话模型的 Token 上限：上下文窗口、输出上限都必填，且为正数；
+     * 输出上限必须小于上下文窗口（窗口是输入、输出共用的，输出占满窗口时没有输入预算）。
+     * 其它类型不校验，保持原有的取值范围
+     *
+     * 会话按「上下文窗口 - 本轮的输出预留」计算每轮的输入预算，按输出上限约束单条回复；导入远程模型时共用
+     */
+    static void validateChatTokenLimit(AiModelDO model) {
+        if (ObjUtil.notEqual(model.getType(), AiModelTypeEnum.CHAT.getType())) {
+            return;
+        }
+        if (model.getContextTokens() == null || model.getContextTokens() <= 0
+                || model.getMaxOutputTokens() == null || model.getMaxOutputTokens() <= 0) {
+            throw exception(MODEL_CHAT_TOKEN_LIMIT_REQUIRED);
+        }
+        if (model.getMaxOutputTokens() >= model.getContextTokens()) {
+            throw exception(MODEL_CHAT_TOKEN_LIMIT_EXCEED_CONTEXT);
         }
     }
 
@@ -212,6 +240,9 @@ public class AiModelServiceImpl implements AiModelService {
         return model;
     }
 
+    /**
+     * 校验模型存在
+     */
     private AiModelDO validateModelExists(Long id) {
         AiModelDO model = modelMapper.selectById(id);
         if (model == null) {
@@ -519,7 +550,7 @@ public class AiModelServiceImpl implements AiModelService {
         return filterList(models, model -> {
             AiModelProviderDO provider = apiKeys.get(model.getProviderId());
             return provider != null && CommonStatusEnum.isEnable(provider.getStatus())
-                    && ObjUtil.equal(model.getPlatform(), provider.getPlatform());
+                    && ObjUtil.equals(model.getPlatform(), provider.getPlatform());
         });
     }
 

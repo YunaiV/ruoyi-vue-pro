@@ -30,11 +30,11 @@ public interface WmsCheckOrderDetailService {
     void updateCheckOrderDetailList(Long orderId, WmsCheckOrderSaveReqVO reqVO);
 
     /**
-     * 按盘库单编号删除明细列表
+     * 按盘库单编号删除明细
      *
      * @param orderId 盘库单编号
      */
-    void deleteCheckOrderDetailListByOrderId(Long orderId);
+    void deleteCheckOrderDetailByOrderId(Long orderId);
 
     /**
      * 按盘库单编号获得明细列表
@@ -42,7 +42,7 @@ public interface WmsCheckOrderDetailService {
      * @param orderId 盘库单编号
      * @return 明细列表
      */
-    List<WmsCheckOrderDetailDO> getCheckOrderDetailList(Long orderId);
+    List<WmsCheckOrderDetailDO> getCheckOrderDetailListByOrderId(Long orderId);
 
     /**
      * 按盘库单编号集合获得明细列表
@@ -50,7 +50,7 @@ public interface WmsCheckOrderDetailService {
      * @param orderIds 盘库单编号集合
      * @return 明细列表
      */
-    List<WmsCheckOrderDetailDO> getCheckOrderDetailList(Collection<Long> orderIds);
+    List<WmsCheckOrderDetailDO> getCheckOrderDetailListByOrderIds(Collection<Long> orderIds);
 
     /**
      * 校验盘库单明细列表存在

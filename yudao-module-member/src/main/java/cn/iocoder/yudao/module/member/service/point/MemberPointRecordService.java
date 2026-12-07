@@ -17,7 +17,7 @@ public interface MemberPointRecordService {
      * 【管理员】获得积分记录分页
      *
      * @param pageReqVO 分页查询
-     * @return 签到记录分页
+     * @return 积分记录分页
      */
     PageResult<MemberPointRecordDO> getPointRecordPage(MemberPointRecordPageReqVO pageReqVO);
 
@@ -26,7 +26,7 @@ public interface MemberPointRecordService {
      *
      * @param userId 用户编号
      * @param pageReqVO 分页查询
-     * @return 签到记录分页
+     * @return 积分记录分页
      */
     PageResult<MemberPointRecordDO> getPointRecordPage(Long userId, AppMemberPointRecordPageReqVO pageReqVO);
 

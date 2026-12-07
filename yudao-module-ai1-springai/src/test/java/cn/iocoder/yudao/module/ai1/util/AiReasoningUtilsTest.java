@@ -46,15 +46,17 @@ public class AiReasoningUtilsTest {
                 AiPlatformEnum.STEPFUN, AiPlatformEnum.XIAOMI)) {
             assertEquals(AiReasoningUtils.ReasoningRoute.HTTP, AiReasoningUtils.getReasoningRoute(platform), platform.name());
         }
-        // 调用，并断言：OpenAI、通义路由
+        // 调用，并断言：OpenAI（含 Azure）、通义、Anthropic、Ollama 路由
         assertEquals(AiReasoningUtils.ReasoningRoute.OPENAI, AiReasoningUtils.getReasoningRoute(AiPlatformEnum.OPENAI));
         assertEquals(AiReasoningUtils.ReasoningRoute.OPENAI, AiReasoningUtils.getReasoningRoute(AiPlatformEnum.GROK));
         assertEquals(AiReasoningUtils.ReasoningRoute.OPENAI, AiReasoningUtils.getReasoningRoute(AiPlatformEnum.GEMINI));
+        assertEquals(AiReasoningUtils.ReasoningRoute.OPENAI, AiReasoningUtils.getReasoningRoute(AiPlatformEnum.AZURE));
         assertEquals(AiReasoningUtils.ReasoningRoute.ALIBABA, AiReasoningUtils.getReasoningRoute(AiPlatformEnum.ALIBABA));
+        assertEquals(AiReasoningUtils.ReasoningRoute.ANTHROPIC, AiReasoningUtils.getReasoningRoute(AiPlatformEnum.ANTHROPIC));
+        assertEquals(AiReasoningUtils.ReasoningRoute.OLLAMA, AiReasoningUtils.getReasoningRoute(AiPlatformEnum.OLLAMA));
         // 调用，并断言：不支持
-        assertEquals(AiReasoningUtils.ReasoningRoute.UNSUPPORTED, AiReasoningUtils.getReasoningRoute(AiPlatformEnum.ANTHROPIC));
-        assertEquals(AiReasoningUtils.ReasoningRoute.UNSUPPORTED, AiReasoningUtils.getReasoningRoute(AiPlatformEnum.AZURE));
-        assertEquals(AiReasoningUtils.ReasoningRoute.UNSUPPORTED, AiReasoningUtils.getReasoningRoute(AiPlatformEnum.OLLAMA));
+        assertEquals(AiReasoningUtils.ReasoningRoute.UNSUPPORTED, AiReasoningUtils.getReasoningRoute(AiPlatformEnum.SUNO));
+        assertEquals(AiReasoningUtils.ReasoningRoute.UNSUPPORTED, AiReasoningUtils.getReasoningRoute(AiPlatformEnum.MIDJOURNEY));
         assertEquals(AiReasoningUtils.ReasoningRoute.UNSUPPORTED, AiReasoningUtils.getReasoningRoute(null));
     }
 
@@ -87,8 +89,8 @@ public class AiReasoningUtilsTest {
     @Test
     public void testValidateReasoningConfig_platformNotSupported() {
         // 调用，并断言异常
-        assertServiceException(() -> validateReasoning(AiPlatformEnum.ANTHROPIC, deepSeekConfig()),
-                MODEL_REASONING_PLATFORM_NOT_SUPPORTED, AiPlatformEnum.ANTHROPIC.getPlatform());
+        assertServiceException(() -> validateReasoning(AiPlatformEnum.SUNO, deepSeekConfig()),
+                MODEL_REASONING_PLATFORM_NOT_SUPPORTED, AiPlatformEnum.SUNO.getPlatform());
     }
 
     @Test
@@ -171,6 +173,86 @@ public class AiReasoningUtilsTest {
     }
 
     @Test
+    public void testValidateReasoningConfig_azureUsesOpenAiRules() {
+        // 准备参数：合法的 reasoning_effort
+        AiModelDO.ReasoningLevel ok = level("high", new HashMap<>(Map.of("reasoning_effort", "high")));
+        // 准备参数：reasoning_effort 必须是非空字符串
+        AiModelDO.ReasoningLevel blankEffort = level("high", new HashMap<>(Map.of("reasoning_effort", " ")));
+
+        // 调用，并断言
+        assertDoesNotThrow(() -> validateReasoning(AiPlatformEnum.AZURE, config("high", ok)));
+        // 调用，并断言异常
+        assertConfigInvalid(AiPlatformEnum.AZURE, config("high", blankEffort));
+        // 调用，并断言异常：与 OpenAI 一样，不能覆盖强类型字段
+        for (String key : Arrays.asList("temperature", "max_tokens", "max_completion_tokens")) {
+            AiModelDO.ReasoningLevel high = level("high", new HashMap<>(Map.of("reasoning_effort", "high", key, 1)));
+            assertConfigInvalid(AiPlatformEnum.AZURE, config("high", high));
+        }
+    }
+
+    @Test
+    public void testValidateReasoningConfig_anthropicRules() {
+        // 准备参数：合法，adaptive + effort、只有 effort、旧的预算模式、关闭
+        AiModelDO.ReasoningLevel adaptive = level("high", anthropic(
+                new HashMap<>(Map.of("type", "adaptive", "display", "summarized")), "high"));
+        AiModelDO.ReasoningLevel effortOnly = level("low", anthropic(null, "low"));
+        AiModelDO.ReasoningLevel budget = level("budget", anthropic(
+                new HashMap<>(Map.of("type", "enabled", "budget_tokens", 1024, "display", "omitted")), null));
+        AiModelDO.ReasoningLevel off = level("off", anthropic(new HashMap<>(Map.of("type", "disabled")), null));
+
+        // 调用，并断言
+        assertDoesNotThrow(() -> validateReasoning(AiPlatformEnum.ANTHROPIC,
+                config("high", adaptive, effortOnly, budget, off)));
+        // 调用，并断言异常：空参数、其他顶层键（含 OpenAI 的 reasoning_effort、temperature）
+        assertConfigInvalid(AiPlatformEnum.ANTHROPIC, config("off", emptyLevel("off")));
+        assertConfigInvalid(AiPlatformEnum.ANTHROPIC, config("high", level("high", thinking("enabled", "high"))));
+        AiModelDO.ReasoningLevel temperature = level("high", anthropic(null, "high"));
+        temperature.getOptions().put("temperature", 1.0);
+        assertConfigInvalid(AiPlatformEnum.ANTHROPIC, config("high", temperature));
+        // 调用，并断言异常：thinking 不是对象、type 不认识
+        AiModelDO.ReasoningLevel notMap = level("high", new HashMap<>(Map.of("thinking", "adaptive")));
+        assertConfigInvalid(AiPlatformEnum.ANTHROPIC, config("high", notMap));
+        assertConfigInvalid(AiPlatformEnum.ANTHROPIC, config("high",
+                level("high", anthropic(new HashMap<>(Map.of("type", "auto")), null))));
+        // 调用，并断言异常：预算模式缺 budget_tokens、小于 1024、不是整数
+        assertConfigInvalid(AiPlatformEnum.ANTHROPIC, config("budget",
+                level("budget", anthropic(new HashMap<>(Map.of("type", "enabled")), null))));
+        assertConfigInvalid(AiPlatformEnum.ANTHROPIC, config("budget", level("budget", anthropic(
+                new HashMap<>(Map.of("type", "enabled", "budget_tokens", 1023)), null))));
+        assertConfigInvalid(AiPlatformEnum.ANTHROPIC, config("budget", level("budget", anthropic(
+                new HashMap<>(Map.of("type", "enabled", "budget_tokens", "2048")), null))));
+        // 调用，并断言异常：adaptive 不能带 budget_tokens；disabled 不能带 display；display 取值不对
+        assertConfigInvalid(AiPlatformEnum.ANTHROPIC, config("high", level("high", anthropic(
+                new HashMap<>(Map.of("type", "adaptive", "budget_tokens", 2048)), null))));
+        assertConfigInvalid(AiPlatformEnum.ANTHROPIC, config("off", level("off", anthropic(
+                new HashMap<>(Map.of("type", "disabled", "display", "omitted")), null))));
+        assertConfigInvalid(AiPlatformEnum.ANTHROPIC, config("high", level("high", anthropic(
+                new HashMap<>(Map.of("type", "adaptive", "display", "full")), null))));
+        // 调用，并断言异常：effort 取值不对、output_config 带其他键
+        assertConfigInvalid(AiPlatformEnum.ANTHROPIC, config("high", level("high", anthropic(null, "adaptive"))));
+        AiModelDO.ReasoningLevel format = level("high", anthropic(null, "high"));
+        format.getOptions().put("output_config", new HashMap<>(Map.of("effort", "high", "format", "json")));
+        assertConfigInvalid(AiPlatformEnum.ANTHROPIC, config("high", format));
+    }
+
+    @Test
+    public void testValidateReasoningConfig_ollamaRules() {
+        // 准备参数：合法，布尔值或 low / medium / high
+        AiModelDO.ReasoningLevel off = level("off", new HashMap<>(Map.of("think", false)));
+        AiModelDO.ReasoningLevel on = level("on", new HashMap<>(Map.of("think", true)));
+        AiModelDO.ReasoningLevel high = level("high", new HashMap<>(Map.of("think", "high")));
+
+        // 调用，并断言
+        assertDoesNotThrow(() -> validateReasoning(AiPlatformEnum.OLLAMA, config("high", off, on, high)));
+        // 调用，并断言异常：缺 think、think 取值不对、其他键
+        assertConfigInvalid(AiPlatformEnum.OLLAMA, config("off", emptyLevel("off")));
+        assertConfigInvalid(AiPlatformEnum.OLLAMA, config("max", level("max", new HashMap<>(Map.of("think", "max")))));
+        assertConfigInvalid(AiPlatformEnum.OLLAMA, config("on", level("on", new HashMap<>(Map.of("think", "true")))));
+        assertConfigInvalid(AiPlatformEnum.OLLAMA, config("on",
+                level("on", new HashMap<>(Map.of("think", true, "temperature", 1.0)))));
+    }
+
+    @Test
     public void testValidateReasoningConfig_noMaxBytes() {
         // 准备参数：中文按 UTF-8 计 3 字节，1400 个汉字 > 4000 字节；已去掉字节上限
         AiModelDO.ReasoningLevel off = emptyLevel("off");
@@ -231,9 +313,12 @@ public class AiReasoningUtilsTest {
         // 调用，并断言
         assertDoesNotThrow(() -> AiReasoningUtils.validateReasoningRoute(AiPlatformEnum.ANTHROPIC, new AiModelDO()));
         assertDoesNotThrow(() -> AiReasoningUtils.validateReasoningRoute(AiPlatformEnum.DEEPSEEK, managedModel()));
+        assertDoesNotThrow(() -> AiReasoningUtils.validateReasoningRoute(AiPlatformEnum.AZURE, managedModel()));
+        assertDoesNotThrow(() -> AiReasoningUtils.validateReasoningRoute(AiPlatformEnum.ANTHROPIC, managedModel()));
+        assertDoesNotThrow(() -> AiReasoningUtils.validateReasoningRoute(AiPlatformEnum.OLLAMA, managedModel()));
         // 调用，并断言异常
-        assertServiceException(() -> AiReasoningUtils.validateReasoningRoute(AiPlatformEnum.OLLAMA, managedModel()),
-                MODEL_REASONING_PLATFORM_NOT_SUPPORTED, AiPlatformEnum.OLLAMA.getPlatform());
+        assertServiceException(() -> AiReasoningUtils.validateReasoningRoute(AiPlatformEnum.SUNO, managedModel()),
+                MODEL_REASONING_PLATFORM_NOT_SUPPORTED, AiPlatformEnum.SUNO.getPlatform());
     }
 
     @Test
@@ -268,7 +353,7 @@ public class AiReasoningUtilsTest {
 
     @Test
     public void testReasoningConfig_jsonRoundTrip() {
-        // 准备参数：JacksonTypeHandler 存储的就是该 JSON；档位顺序非字母序，档位值含纯数字
+        // 准备参数：Jackson3TypeHandler 存储的就是该 JSON；档位顺序非字母序，档位值含纯数字
         AiModelDO.ReasoningConfig config = config("1", emptyLevel("off"), emptyLevel("1"),
                 level("high", thinking("enabled", "high")));
 
@@ -331,6 +416,20 @@ public class AiReasoningUtilsTest {
         levelOptions.put("thinking", new LinkedHashMap<>(Map.of("type", type)));
         if (effort != null) {
             levelOptions.put("reasoning_effort", effort);
+        }
+        return levelOptions;
+    }
+
+    /**
+     * Anthropic 的思考参数：thinking 为 null 时不放；effort 为 null 时不放 output_config
+     */
+    private static Map<String, Object> anthropic(Map<String, Object> thinking, String effort) {
+        Map<String, Object> levelOptions = new LinkedHashMap<>();
+        if (thinking != null) {
+            levelOptions.put("thinking", new LinkedHashMap<>(thinking));
+        }
+        if (effort != null) {
+            levelOptions.put("output_config", new LinkedHashMap<>(Map.of("effort", effort)));
         }
         return levelOptions;
     }

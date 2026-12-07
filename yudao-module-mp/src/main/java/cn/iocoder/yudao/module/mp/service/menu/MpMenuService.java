@@ -22,11 +22,11 @@ public interface MpMenuService {
     void saveMenu(@Valid MpMenuSaveReqVO createReqVO);
 
     /**
-     * 删除公众号菜单
+     * 删除公众号账号下的全部菜单
      *
      * @param accountId 公众号账号的编号
      */
-    void deleteMenuByAccountId(Long accountId);
+    void deleteMenuListByAccountId(Long accountId);
 
     /**
      * 粉丝点击菜单按钮时，回复对应的消息

@@ -26,6 +26,7 @@ import reactor.core.publisher.Mono;
 import java.net.URI;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -537,7 +538,7 @@ public class SunoApiUnitTest extends BaseMockitoUnitTest {
             }
 
             @Override
-            public java.util.Map<String, Object> hints() {
+            public Map<String, Object> hints() {
                 return Collections.emptyMap();
             }
 

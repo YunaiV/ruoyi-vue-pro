@@ -110,9 +110,9 @@ public interface MesProFeedbackService {
      * @param materialScrapQty    料废数量
      * @param otherScrapQty       其他废品数量
      */
-    void updateProFeedbackWhenIpqcFinish(Long feedbackId, Long sourceLineId,
-                                         BigDecimal qualifiedQty, BigDecimal unqualifiedQty,
-                                         BigDecimal laborScrapQty, BigDecimal materialScrapQty, BigDecimal otherScrapQty);
+    void updateFeedbackWhenIpqcFinish(Long feedbackId, Long sourceLineId,
+                                      BigDecimal qualifiedQty, BigDecimal unqualifiedQty,
+                                      BigDecimal laborScrapQty, BigDecimal materialScrapQty, BigDecimal otherScrapQty);
 
 }
 

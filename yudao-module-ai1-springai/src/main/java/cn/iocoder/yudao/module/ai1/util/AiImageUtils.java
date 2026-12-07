@@ -207,6 +207,9 @@ public class AiImageUtils {
         return prompt.toString();
     }
 
+    /**
+     * 值不为空时，在提示词末尾追加 Midjourney 参数
+     */
     private static void appendMidjourneyParam(StringBuilder prompt, String name, Number value) {
         if (value != null) {
             prompt.append(' ').append(name).append(' ').append(NumberUtil.toStr(value));

@@ -4,6 +4,9 @@ import lombok.Data;
 
 import java.util.List;
 
+/**
+ * 联网搜索 Response
+ */
 @Data
 public class AiWebSearchResponse {
 

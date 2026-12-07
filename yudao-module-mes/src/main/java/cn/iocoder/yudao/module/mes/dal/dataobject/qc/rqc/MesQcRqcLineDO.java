@@ -18,8 +18,6 @@ import java.math.BigDecimal;
 @TableName("mes_qc_rqc_line")
 @KeySequence("mes_qc_rqc_line_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

@@ -121,7 +121,7 @@ public class CombinationActivityServiceImpl implements CombinationActivityServic
         // 校验存在
         CombinationActivityDO activityDO = validateCombinationActivityExists(updateReqVO.getId());
         // 校验状态
-        if (ObjectUtil.equal(activityDO.getStatus(), CommonStatusEnum.DISABLE.getStatus())) {
+        if (CommonStatusEnum.isDisable(activityDO.getStatus())) {
             throw exception(COMBINATION_ACTIVITY_STATUS_DISABLE_NOT_UPDATE);
         }
         // 校验商品冲突
@@ -133,12 +133,12 @@ public class CombinationActivityServiceImpl implements CombinationActivityServic
         CombinationActivityDO updateObj = CombinationActivityConvert.INSTANCE.convert(updateReqVO);
         combinationActivityMapper.updateById(updateObj);
         // 更新商品
-        updateCombinationProduct(updateObj, updateReqVO.getProducts());
+        updateCombinationProductList(updateObj, updateReqVO.getProducts());
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void closeCombinationActivityById(Long id) {
+    public void closeCombinationActivity(Long id) {
         // 校验活动是否存在
         CombinationActivityDO activity = validateCombinationActivityExists(id);
         if (CommonStatusEnum.isDisable(activity.getStatus())) {
@@ -156,7 +156,7 @@ public class CombinationActivityServiceImpl implements CombinationActivityServic
      * @param activity 拼团活动
      * @param products 该活动的最新商品配置
      */
-    private void updateCombinationProduct(CombinationActivityDO activity, List<CombinationProductBaseVO> products) {
+    private void updateCombinationProductList(CombinationActivityDO activity, List<CombinationProductBaseVO> products) {
         // 第一步，对比新老数据，获得添加、修改、删除的列表
         List<CombinationProductDO> newList = CombinationActivityConvert.INSTANCE.convertList(products, activity);
         List<CombinationProductDO> oldList = combinationProductMapper.selectListByActivityIds(CollUtil.newArrayList(activity.getId()));
@@ -219,7 +219,7 @@ public class CombinationActivityServiceImpl implements CombinationActivityServic
     }
 
     @Override
-    public List<CombinationActivityDO> getCombinationActivityListByIds(Collection<Long> ids) {
+    public List<CombinationActivityDO> getCombinationActivityList(Collection<Long> ids) {
         return combinationActivityMapper.selectList(CombinationActivityDO::getId, ids);
     }
 
@@ -229,7 +229,7 @@ public class CombinationActivityServiceImpl implements CombinationActivityServic
     }
 
     @Override
-    public CombinationProductDO selectByActivityIdAndSkuId(Long activityId, Long skuId) {
+    public CombinationProductDO getCombinationProductByActivityIdAndSkuId(Long activityId, Long skuId) {
         return combinationProductMapper.selectOne(
                 CombinationProductDO::getActivityId, activityId,
                 CombinationProductDO::getSkuId, skuId);

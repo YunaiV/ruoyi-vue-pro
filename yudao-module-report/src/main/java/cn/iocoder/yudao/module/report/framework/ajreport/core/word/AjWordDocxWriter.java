@@ -9,6 +9,7 @@ import org.apache.poi.openxml4j.exceptions.InvalidFormatException;
 import org.apache.poi.util.Units;
 import org.apache.poi.wp.usermodel.HeaderFooterType;
 import org.apache.poi.xwpf.usermodel.*;
+import org.apache.xmlbeans.impl.xb.xmlschema.SpaceAttribute;
 import org.openxmlformats.schemas.drawingml.x2006.wordprocessingDrawing.CTInline;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.*;
 
@@ -38,7 +39,9 @@ import static cn.iocoder.yudao.module.report.framework.ajreport.core.word.AjWord
  *    namedStyleType 写成 Heading1～5、Title、Subtitle 样式，字号、粗体同 Univer 的 NAMED_STYLE_MAP；列表写成 numbering
  *    （BULLET_LIST 系为项目符号，ORDER_LIST 系为 1. a. i. 的多级编号，每个 listId 单独编号）
  * 2. 文字：字体（w:rFonts 的 ascii、hAnsi 取 ff，eastAsia 取 eastAsiaFontFamily，没有时同 ff）、字号、粗斜体、下划线、删除线、
- *    颜色、底色（w:shd）、上下标；制表符、分页符（w:br w:type="page"）；超链接（customRanges 的 rangeType 0）
+ *    颜色、底色（w:shd）、上下标；制表符、分页符（w:br w:type="page"）；超链接（customRanges 的 rangeType 0）；
+ *    页码域（customRanges 的 rangeType 5、properties.yudaoBlockKind 为 docField，指令为 PAGE、NUMPAGES）写成 Word 域，
+ *    区间里的文字为域的缓存结果（同浏览器导出：复合域写 w:fldChar + w:instrText，简单域写 w:fldSimple）
  * 3. 表格：列宽（tblGrid，固定布局）、对齐、行高（最小值、固定值）、跨页重复表头（w:tblHeader）、行不跨页、
  *    跨列（gridSpan，被覆盖的格 columnSpan 为 0 不写）、跨行（vMerge，被覆盖的格 rowSpan 为 0 写 continue）、
  *    背景、垂直对齐、四边边框、内边距；单元格里的多个段落、嵌套表格。整篇都没有边框设置的表格写 0.5 磅细线网格（同浏览器导出）
@@ -47,7 +50,7 @@ import static cn.iocoder.yudao.module.report.framework.ajreport.core.word.AjWord
  * 5. 页面：documentStyle 的纸张、方向、页边距、页眉页脚距离；默认、首页、偶数页的页眉页脚
  *
  * 不支持（不承诺）：多节（sectionBreaks 里的分节设置只取文档级的）、分栏、脚注尾注、批注修订、文本框、形状、
- * PNG、JPEG、GIF、BMP 以外的图片格式；页码等域写成当前文字
+ * PNG、JPEG、GIF、BMP 以外的图片格式；PAGE、NUMPAGES 以外的域（含带其他开关的页码域）写成当前文字
  *
  * @author 芋道源码
  */
@@ -107,6 +110,12 @@ public final class AjWordDocxWriter {
      * 颜色 rgb(r, g, b) 或 rgba(r, g, b, a)：group(1～3) 为红绿蓝分量
      */
     private static final Pattern RGB = Pattern.compile("^rgba?\\(\\s*(\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+).*\\)$");
+    /**
+     * 写成 Word 域的页码指令：group(1) 为 PAGE 或 NUMPAGES，group(2) 为可选的 \* MERGEFORMAT；
+     * 写出时按匹配结果用固定的写法，不透传快照里的指令
+     */
+    private static final Pattern PAGE_FIELD_INSTRUCTION = Pattern.compile("^(PAGE|NUMPAGES)(\\s+\\\\\\*\\s*MERGEFORMAT)?$",
+            Pattern.CASE_INSENSITIVE);
 
     private final JSONObject snapshot;
     private final Function<String, byte[]> imageLoader;
@@ -311,7 +320,7 @@ public final class AjWordDocxWriter {
         if (definition != null) {
             writeParagraphStyle(paragraph, definition);
         }
-        // 2. 文字：样式段、超链接相同的连续字符写成一个 run；内容控件写成 w:sdt
+        // 2. 文字：样式段、超链接相同的连续字符写成一个 run；内容控件写成 w:sdt，页码域写成 Word 域
         String[] urls = hyperlinks(body, start, end);
         int i = start;
         while (i < end) {
@@ -322,11 +331,18 @@ public final class AjWordDocxWriter {
                 i = sdtEnd + 1;
                 continue;
             }
+            int fieldEnd = pageFieldEnd(body, urls, start, i, end);
+            if (fieldEnd >= i) {
+                writePageField(paragraph, body, pageFieldStartingAt(body, i), i, fieldEnd + 1);
+                i = fieldEnd + 1;
+                continue;
+            }
             AjWordDocBody.Ch ch = body.chars.get(i);
             String url = urls[i - start];
             int j = i + 1;
             while (j < end && body.chars.get(j).run == ch.run && Objects.equals(urls[j - start], url)
-                    && !isInlineSpecial(body.chars.get(j).c) && !isInlineSpecial(ch.c) && sdtStartingAt(body, j) == null) {
+                    && !isInlineSpecial(body.chars.get(j).c) && !isInlineSpecial(ch.c) && sdtStartingAt(body, j) == null
+                    && pageFieldEnd(body, urls, start, j, end) < 0) {
                 j++;
             }
             XWPFRun run = url == null ? paragraph.createRun() : url.startsWith("#") ? createAnchorRun(paragraph, url.substring(1))
@@ -438,6 +454,124 @@ public final class AjWordDocxWriter {
             }
         }
         return -1;
+    }
+
+    /**
+     * 页码域（PAGE、NUMPAGES）写成 Word 域，区间里的文字为域的缓存结果，按样式段分 run（同普通文字），
+     * 域标记（w:fldChar、w:instrText）的样式取区间第一个字符的：
+     * 复合域（properties.field.sourceKind 为 complex，或 properties.fieldSimple 为 false）写成
+     * w:fldChar begin + w:instrText + separate + 缓存结果 + end；其余写成 w:fldSimple。同 yudao-univer 的 exportDocxBytes
+     */
+    private void writePageField(XWPFParagraph paragraph, AjWordDocBody body, JSONObject range, int start, int end) {
+        JSONObject properties = range.getJSONObject("properties");
+        JSONObject field = properties.get("field") instanceof JSONObject ? properties.getJSONObject("field") : null;
+        String instruction = " " + pageFieldInstruction(range) + " ";
+        AjWordDocBody.Ch first = body.chars.get(start);
+        JSONObject ts = first.run != null ? first.run.getJSONObject("ts") : null;
+        boolean complex = (field != null && "complex".equals(field.getString("sourceKind")))
+                || Boolean.FALSE.equals(properties.get("fieldSimple"));
+        if (!complex) {
+            CTSimpleField simpleField = paragraph.getCTP().addNewFldSimple();
+            simpleField.setInstr(instruction);
+            writeFieldResult(() -> new XWPFRun(simpleField.addNewR(), paragraph), body, start, end);
+            return;
+        }
+        writeFieldChar(paragraph, ts, STFldCharType.BEGIN);
+        XWPFRun instructionRun = paragraph.createRun();
+        writeRunStyle(instructionRun, ts);
+        CTText instructionText = instructionRun.getCTR().addNewInstrText();
+        instructionText.setStringValue(instruction);
+        instructionText.setSpace(SpaceAttribute.Space.PRESERVE);
+        writeFieldChar(paragraph, ts, STFldCharType.SEPARATE);
+        writeFieldResult(paragraph::createRun, body, start, end);
+        writeFieldChar(paragraph, ts, STFldCharType.END);
+    }
+
+    /**
+     * 域的缓存结果：样式段相同的连续字符写成一个 run，保留各段原样式
+     */
+    private void writeFieldResult(Supplier<XWPFRun> runCreator, AjWordDocBody body, int start, int end) {
+        int i = start;
+        while (i < end) {
+            AjWordDocBody.Ch ch = body.chars.get(i);
+            int j = i + 1;
+            while (j < end && body.chars.get(j).run == ch.run) {
+                j++;
+            }
+            XWPFRun run = runCreator.get();
+            writeRunStyle(run, ch.run != null ? ch.run.getJSONObject("ts") : null);
+            writeRunContent(run, body, i, j);
+            i = j;
+        }
+    }
+
+    private void writeFieldChar(XWPFParagraph paragraph, JSONObject ts, STFldCharType.Enum type) {
+        XWPFRun run = paragraph.createRun();
+        writeRunStyle(run, ts);
+        run.getCTR().addNewFldChar().setFldCharType(type);
+    }
+
+    /**
+     * 从 index 开始的页码域在 [index, end) 里的结束位置（含）；不能写成 Word 域时返回 -1，按普通文字写出缓存的页码。
+     * 能写成域的条件：在本段内结束，区间里没有超链接、内容控件的起点和制表符、分页符、图片，缓存结果有可见文字
+     */
+    private static int pageFieldEnd(AjWordDocBody body, String[] urls, int start, int index, int end) {
+        JSONObject range = pageFieldStartingAt(body, index);
+        int fieldEnd = range != null ? rangeEnd(body, range, index, end) : -1;
+        if (fieldEnd < index) {
+            return -1;
+        }
+        boolean visible = false;
+        for (int i = index; i <= fieldEnd; i++) {
+            char c = body.chars.get(i).c;
+            if (urls[i - start] != null || sdtStartingAt(body, i) != null || c == TAB || c == PAGE_BREAK || c == CUSTOM_BLOCK) {
+                return -1;
+            }
+            visible |= c >= ' ';
+        }
+        return visible ? fieldEnd : -1;
+    }
+
+    /**
+     * 从 index 开始的页码域区间：customRanges 里 rangeType 为 5、properties.yudaoBlockKind 为 docField、指令为 PAGE 或 NUMPAGES；
+     * 位置以区间自身的 startIndex、endIndex 为准（填数后会重定位），不取 properties.field 里的位置
+     */
+    private static JSONObject pageFieldStartingAt(AjWordDocBody body, int index) {
+        List<JSONObject> starts = body.chars.get(index).rangeStarts;
+        if (starts != null) {
+            for (JSONObject range : starts) {
+                if (pageFieldInstruction(range) != null) {
+                    return range;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 页码域写出的指令：PAGE 或 NUMPAGES，原指令带 \* MERGEFORMAT 时后接固定的 \* MERGEFORMAT（Word 重算后保留当前结果的格式）；
+     * 不是页码域时返回 null。指令按 properties.fieldInstr、properties.field.instrText、properties.field.fieldType 的顺序
+     * 取第一个非空的（同浏览器导出）
+     */
+    private static String pageFieldInstruction(JSONObject range) {
+        if (!isDocField(range)) {
+            return null;
+        }
+        JSONObject properties = range.getJSONObject("properties");
+        JSONObject field = properties.get("field") instanceof JSONObject ? properties.getJSONObject("field") : null;
+        String instruction = StrUtil.trim(properties.getString("fieldInstr"));
+        if (StrUtil.isEmpty(instruction) && field != null) {
+            instruction = StrUtil.blankToDefault(StrUtil.trim(field.getString("instrText")), StrUtil.trim(field.getString("fieldType")));
+        }
+        if (StrUtil.isEmpty(instruction)) {
+            return null;
+        }
+        Matcher matcher = PAGE_FIELD_INSTRUCTION.matcher(instruction);
+        if (!matcher.matches()) {
+            return null;
+        }
+        String name = matcher.group(1).toUpperCase(Locale.ROOT);
+        return matcher.group(2) != null ? name + " \\* MERGEFORMAT" : name;
     }
 
     private void writeParagraphStyle(XWPFParagraph paragraph, JSONObject definition) {

@@ -18,6 +18,11 @@ import static cn.iocoder.yudao.module.fms.enums.ErrorCodeConstants.DIGEST_NOT_EX
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.verify;
 
+/**
+ * {@link FmsDigestServiceImpl} 的单元测试类
+ *
+ * @author 芋道源码
+ */
 @Import(FmsDigestServiceImpl.class)
 public class FmsDigestServiceImplTest extends BaseDbUnitTest {
 
@@ -38,7 +43,6 @@ public class FmsDigestServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long digestId = digestService.createDigest(reqVO, USER_ID);
-
         // 断言
         FmsDigestDO digest = digestMapper.selectById(digestId);
         assertEquals("购买办公用品", digest.getContent());
@@ -56,7 +60,6 @@ public class FmsDigestServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         digestService.updateDigest(reqVO, USER_ID);
-
         // 断言
         assertEquals("支付办公用品款", digestMapper.selectById(digest.getId()).getContent());
         verify(accountSetService).validateAccountSetWritePermission(1L, USER_ID);
@@ -70,7 +73,7 @@ public class FmsDigestServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         FmsDigestSaveReqVO reqVO = buildSaveReqVO(digest.getId(), 2L, "支付办公用品款");
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> digestService.updateDigest(reqVO, USER_ID), DIGEST_NOT_EXISTS);
         verify(accountSetService).validateAccountSetWritePermission(2L, USER_ID);
     }
@@ -83,7 +86,6 @@ public class FmsDigestServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         digestService.deleteDigest(1L, digest.getId(), USER_ID);
-
         // 断言
         assertNull(digestMapper.selectById(digest.getId()));
         verify(accountSetService).validateAccountSetWritePermission(1L, USER_ID);
@@ -100,7 +102,6 @@ public class FmsDigestServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<FmsDigestDO> list = digestService.getDigestList(1L, USER_ID);
-
         // 断言
         assertEquals(2, list.size());
         assertEquals(second.getId(), CollUtil.getFirst(list).getId());

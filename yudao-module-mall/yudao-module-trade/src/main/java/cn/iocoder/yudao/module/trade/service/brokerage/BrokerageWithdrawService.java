@@ -69,23 +69,23 @@ public interface BrokerageWithdrawService {
     /**
      * 按照 userId，汇总每个用户的提现
      *
-     * @param userIds 用户编号
-     * @param status  提现状态
+     * @param userIds  用户编号
+     * @param statuses 提现状态
      * @return 用户提现汇总 List
      */
-    List<BrokerageWithdrawSummaryRespBO> getWithdrawSummaryListByUserId(Collection<Long> userIds,
-                                                                        Collection<BrokerageWithdrawStatusEnum> status);
+    List<BrokerageWithdrawSummaryRespBO> getWithdrawSummaryListByUserIds(Collection<Long> userIds,
+                                                                        Collection<BrokerageWithdrawStatusEnum> statuses);
 
     /**
      * 按照 userId，汇总每个用户的提现
      *
-     * @param userIds 用户编号
-     * @param status  提现状态
+     * @param userIds  用户编号
+     * @param statuses 提现状态
      * @return 用户提现汇总 Map
      */
-    default Map<Long, BrokerageWithdrawSummaryRespBO> getWithdrawSummaryMapByUserId(Set<Long> userIds,
-                                                                                    Collection<BrokerageWithdrawStatusEnum> status) {
-        return convertMap(getWithdrawSummaryListByUserId(userIds, status), BrokerageWithdrawSummaryRespBO::getUserId);
+    default Map<Long, BrokerageWithdrawSummaryRespBO> getWithdrawSummaryMapByUserIds(Set<Long> userIds,
+                                                                                    Collection<BrokerageWithdrawStatusEnum> statuses) {
+        return convertMap(getWithdrawSummaryListByUserIds(userIds, statuses), BrokerageWithdrawSummaryRespBO::getUserId);
     }
 
 }

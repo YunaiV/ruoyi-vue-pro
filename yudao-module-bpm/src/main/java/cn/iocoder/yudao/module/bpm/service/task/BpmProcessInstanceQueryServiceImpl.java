@@ -122,7 +122,7 @@ public class BpmProcessInstanceQueryServiceImpl implements BpmProcessInstanceQue
     }
 
     @Override
-    public List<ProcessInstance> getProcessInstances(Set<String> ids) {
+    public List<ProcessInstance> getProcessInstanceList(Set<String> ids) {
         return runtimeService.createProcessInstanceQuery().processInstanceIds(ids).includeProcessVariables().list();
     }
 
@@ -133,7 +133,7 @@ public class BpmProcessInstanceQueryServiceImpl implements BpmProcessInstanceQue
     }
 
     @Override
-    public List<HistoricProcessInstance> getHistoricProcessInstances(Set<String> ids) {
+    public List<HistoricProcessInstance> getHistoricProcessInstanceList(Set<String> ids) {
         return historyService.createHistoricProcessInstanceQuery().processInstanceIds(ids).includeProcessVariables()
                 .list();
     }
@@ -362,7 +362,7 @@ public class BpmProcessInstanceQueryServiceImpl implements BpmProcessInstanceQue
     }
 
     @Override
-    public List<ActivityNode> getNextApprovalNodes(Long loginUserId, BpmApprovalDetailReqVO reqVO) {
+    public List<ActivityNode> getNextApprovalNodeList(Long loginUserId, BpmApprovalDetailReqVO reqVO) {
         // 1.1 校验任务存在，且是当前用户的
         Task task = taskQueryService.validateTask(loginUserId, reqVO.getTaskId());
         // 1.2 校验流程实例存在
@@ -547,10 +547,10 @@ public class BpmProcessInstanceQueryServiceImpl implements BpmProcessInstanceQue
         if (value == null) {
             return null;
         }
-        if (!(value instanceof List<?> range) || range.size() != 2) {
+        if (!(value instanceof List<?>) || ((List<?>) value).size() != 2) {
             throw invalidParamException("表单字段({}) 的范围查询值必须是 [开始, 结束]", key);
         }
-        return range;
+        return (List<?>) value;
     }
 
     /**
@@ -594,9 +594,9 @@ public class BpmProcessInstanceQueryServiceImpl implements BpmProcessInstanceQue
         if (StrUtil.isBlankIfStr(date)) {
             return null;
         }
-        if (date instanceof String dateStr) {
+        if (date instanceof String) {
             try {
-                return LocalDateTimeUtil.parseDate(dateStr, DatePattern.NORM_DATE_PATTERN);
+                return LocalDateTimeUtil.parseDate((String) date, DatePattern.NORM_DATE_PATTERN);
             } catch (DateTimeParseException ignored) {
             }
         }
@@ -654,7 +654,7 @@ public class BpmProcessInstanceQueryServiceImpl implements BpmProcessInstanceQue
         List<HistoricTaskInstance> endTasks = filterList(tasks, task -> task.getEndTime() != null);
         // 获取已完成节点的附件
         Set<String> endTaskIds = convertSet(endTasks, HistoricTaskInstance::getId);
-        List<Attachment> attachments = taskQueryService.getAttachments(historicProcessInstance.getId(), endTaskIds, BpmAttachmentTypeEnum.TASK_ATTACHMENT);
+        List<Attachment> attachments = taskQueryService.getAttachmentList(historicProcessInstance.getId(), endTaskIds, BpmAttachmentTypeEnum.TASK_ATTACHMENT);
         Map<String, List<Attachment>> taskAttachmentMap = convertMultiMap(attachments, Attachment::getTaskId);
         List<ActivityNode> approvalNodes = convertList(endTasks, task -> {
             FlowElement flowNode = BpmnModelUtils.getFlowElementById(bpmnModel, task.getTaskDefinitionKey());

@@ -5,7 +5,7 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
-@Schema(description = "管理后台 - 示例转账单创建 Request VO")
+@Schema(description = "管理后台 - 示例提现单 Response VO")
 @Data
 public class PayDemoWithdrawRespVO {
 

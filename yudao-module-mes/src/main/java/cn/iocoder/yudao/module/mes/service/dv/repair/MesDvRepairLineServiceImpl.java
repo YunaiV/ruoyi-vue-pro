@@ -30,7 +30,7 @@ public class MesDvRepairLineServiceImpl implements MesDvRepairLineService {
     private MesDvRepairLineMapper repairLineMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesDvRepairServiceImpl repairService;
     @Resource
     private MesDvSubjectService subjectService;
@@ -76,6 +76,9 @@ public class MesDvRepairLineServiceImpl implements MesDvRepairLineService {
         repairLineMapper.deleteById(id);
     }
 
+    /**
+     * 校验维修工单行的关联数据：维修工单存在；填了项目时，项目存在且启用
+     */
     private void validateRepairLineRelation(MesDvRepairLineSaveReqVO reqVO) {
         // 校验维修工单是否存在
         repairService.validateRepairExists(reqVO.getRepairId());
@@ -85,6 +88,9 @@ public class MesDvRepairLineServiceImpl implements MesDvRepairLineService {
         }
     }
 
+    /**
+     * 校验维修工单行存在
+     */
     private void validateRepairLineExists(Long id) {
         if (repairLineMapper.selectById(id) == null) {
             throw exception(DV_REPAIR_LINE_NOT_EXISTS);
@@ -107,7 +113,7 @@ public class MesDvRepairLineServiceImpl implements MesDvRepairLineService {
     }
 
     @Override
-    public void deleteByRepairId(Long repairId) {
+    public void deleteRepairLineByRepairId(Long repairId) {
         repairLineMapper.deleteByRepairId(repairId);
     }
 

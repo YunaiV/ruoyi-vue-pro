@@ -26,18 +26,16 @@ public class ErpStockServiceImpl implements ErpStockService {
 
     /**
      * 允许库存为负数
-     *
-     * TODO 芋艿：后续做成 db 配置
      */
     private static final Boolean NEGATIVE_STOCK_COUNT_ENABLE = false;
+
+    @Resource
+    private ErpStockMapper stockMapper;
 
     @Resource
     private ErpProductService productService;
     @Resource
     private ErpWarehouseService warehouseService;
-
-    @Resource
-    private ErpStockMapper stockMapper;
 
     @Override
     public ErpStockDO getStock(Long id) {
@@ -61,7 +59,7 @@ public class ErpStockServiceImpl implements ErpStockService {
     }
 
     @Override
-    public BigDecimal updateStockCountIncrement(Long productId, Long warehouseId, BigDecimal count) {
+    public BigDecimal updateStockCountIncr(Long productId, Long warehouseId, BigDecimal count) {
         // 1.1 查询当前库存
         ErpStockDO stock = stockMapper.selectByProductIdAndWarehouseId(productId, warehouseId);
         if (stock == null) {
@@ -75,7 +73,7 @@ public class ErpStockServiceImpl implements ErpStockService {
         }
 
         // 2. 库存变更
-        int updateCount = stockMapper.updateCountIncrement(stock.getId(), count, NEGATIVE_STOCK_COUNT_ENABLE);
+        int updateCount = stockMapper.updateCountIncr(stock.getId(), count, NEGATIVE_STOCK_COUNT_ENABLE);
         if (updateCount == 0) {
             // 此时不好去查询最新库存，所以直接抛出该提示，不提供具体库存数字
             throw exception(STOCK_COUNT_NEGATIVE2, productService.getProduct(productId).getName(),

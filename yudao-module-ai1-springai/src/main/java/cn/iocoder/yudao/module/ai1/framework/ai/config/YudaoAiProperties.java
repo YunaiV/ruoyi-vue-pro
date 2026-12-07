@@ -2,6 +2,8 @@ package cn.iocoder.yudao.module.ai1.framework.ai.config;
 
 import cn.iocoder.yudao.module.ai1.framework.ai.core.webserch.AiWebSearchPlatformEnum;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -125,6 +127,275 @@ public class YudaoAiProperties {
      */
     @Valid
     private Knowledge knowledge = new Knowledge();
+
+    /**
+     * 工作流运行
+     */
+    @Valid
+    private Workflow workflow = new Workflow();
+
+    /**
+     * 工作流运行的配置
+     *
+     * 每个运行中的工作流占用一个运行线程，直到结束；有超时的节点在节点线程中执行与判定，并行分支在本运行的分支线程中执行。
+     * 各项默认 0，表示不限；配置为正数时，运行、并行分支超出的按提交顺序（FIFO）排队等待，节点线程满时节点直接失败
+     */
+    @Data
+    public static class Workflow {
+
+        /**
+         * 单实例同时执行的运行数（多实例部署时为每个实例的数量）
+         *
+         * 0 表示不限；配置为正数时，超出的运行按提交顺序排队，排队时间计入运行最长时长。对照：Dify 的 APP_MAX_ACTIVE_REQUESTS（按应用限制活跃请求）；
+         * n8n 的 N8N_CONCURRENCY_PRODUCTION_LIMIT（仅限生产执行），或队列模式 worker 的 --concurrency
+         */
+        @NotNull(message = "工作流运行并发数不能为空")
+        @Min(value = 0, message = "工作流运行并发数不能为负数，0 表示不限")
+        private Integer workerCount = 0;
+        /**
+         * 单实例同时执行的节点线程数：大模型、知识检索等有超时的节点在节点线程中执行
+         *
+         * 0 表示不限；配置为正数时不排队，节点线程已满则该节点直接失败（“节点线程已满”）。
+         * 对照：Dify 的 MAX_SUBMIT_COUNT（近似，为并行节点线程池的提交上限）；
+         * n8n 没有直接同口径的参数
+         */
+        @NotNull(message = "工作流节点线程数不能为空")
+        @Min(value = 0, message = "工作流节点线程数不能为负数，0 表示不限")
+        private Integer nodeThreadMax = 0;
+        /**
+         * 单个运行内同时执行的并行分支数
+         *
+         * 0 表示不限。对照：Dify 的 GRAPH_ENGINE_MAX_WORKERS（每个图引擎的 worker 数）；n8n 没有直接同口径的参数
+         */
+        @NotNull(message = "工作流并行分支并发数不能为空")
+        @Min(value = 0, message = "工作流并行分支并发数不能为负数，0 表示不限")
+        private Integer branchConcurrency = 0;
+        /**
+         * 单次运行的最长执行时长，从运行开始时间起算（含排队），超出时运行失败；也用于判定执行实例中断后残留的运行
+         *
+         * 0 表示不限：不计算截止时间，也不按时长判定残留运行。对照：Dify 的 WORKFLOW_MAX_EXECUTION_TIME；
+         * n8n 的 EXECUTIONS_TIMEOUT（-1 表示无超时）
+         */
+        @NotNull(message = "工作流运行最长时长不能为空")
+        private Duration runTimeout = Duration.ZERO;
+
+        /**
+         * JS 代码节点的执行限制
+         */
+        @Valid
+        private Code code = new Code();
+        /**
+         * HTTP 请求节点的执行限制
+         */
+        @Valid
+        private Http http = new Http();
+        /**
+         * 联网搜索节点的默认值
+         */
+        @Valid
+        private Search search = new Search();
+        /**
+         * 人工确认节点的默认值
+         */
+        @Valid
+        private Confirm confirm = new Confirm();
+        /**
+         * 生图节点的默认值
+         */
+        @Valid
+        private Image image = new Image();
+        /**
+         * 语音合成节点的执行设置
+         */
+        @Valid
+        private Speech speech = new Speech();
+        /**
+         * 生成视频节点的执行设置
+         */
+        @Valid
+        private Video video = new Video();
+        /**
+         * 生成音乐节点的执行设置
+         */
+        @Valid
+        private Music music = new Music();
+
+        @AssertTrue(message = "工作流运行最长时长不能为负数，0 表示不限")
+        public boolean isRunTimeoutValid() {
+            return runTimeout == null || !runTimeout.isNegative();
+        }
+
+        /**
+         * HTTP 请求节点的执行限制。对照：Dify 的 HTTP_REQUEST_NODE_MAX_TEXT_SIZE
+         */
+        @Data
+        public static class Http {
+
+            /**
+             * 响应体的最大字节数：超出时节点失败，不读取剩余内容
+             */
+            @NotNull(message = "HTTP 请求节点响应体最大字节数不能为空")
+            @Min(value = 1, message = "HTTP 请求节点响应体最大字节数不能小于 1")
+            private Integer maxResponseBytes = 1024 * 1024;
+
+        }
+
+        /**
+         * 联网搜索节点的默认值：节点未配置时使用
+         */
+        @Data
+        public static class Search {
+
+            /**
+             * 默认超时秒数；节点可配置的上限为 30 秒
+             */
+            @NotNull(message = "联网搜索节点默认超时秒数不能为空")
+            @Min(value = 1, message = "联网搜索节点默认超时秒数不能小于 1")
+            @Max(value = 30, message = "联网搜索节点默认超时秒数不能大于 30")
+            private Integer timeoutSeconds = 15;
+            /**
+             * 默认结果条数；节点可配置的上限为 10 条
+             */
+            @NotNull(message = "联网搜索节点默认结果条数不能为空")
+            @Min(value = 1, message = "联网搜索节点默认结果条数不能小于 1")
+            @Max(value = 10, message = "联网搜索节点默认结果条数不能大于 10")
+            private Integer count = 5;
+
+        }
+
+        /**
+         * 人工确认节点的默认值：节点未配置时使用
+         */
+        @Data
+        public static class Confirm {
+
+            /**
+             * 默认超时小时数；节点可配置的上限为 720 小时
+             */
+            @NotNull(message = "人工确认节点默认超时小时数不能为空")
+            @Min(value = 1, message = "人工确认节点默认超时小时数不能小于 1")
+            @Max(value = 720, message = "人工确认节点默认超时小时数不能大于 720")
+            private Integer timeoutHours = 72;
+
+        }
+
+        /**
+         * 生图节点的默认值：节点未配置时使用
+         */
+        @Data
+        public static class Image {
+
+            /**
+             * 默认超时秒数；节点可配置的上限为 600 秒
+             */
+            @NotNull(message = "生图节点默认超时秒数不能为空")
+            @Min(value = 1, message = "生图节点默认超时秒数不能小于 1")
+            @Max(value = 600, message = "生图节点默认超时秒数不能大于 600")
+            private Integer timeoutSeconds = 300;
+            /**
+             * 查询生图结果的间隔
+             */
+            @NotNull(message = "生图节点查询结果间隔不能为空")
+            private Duration pollInterval = Duration.ofSeconds(3);
+
+            @AssertTrue(message = "生图节点查询结果间隔必须大于 0")
+            public boolean isPollIntervalValid() {
+                return pollInterval == null || pollInterval.compareTo(Duration.ZERO) > 0;
+            }
+
+        }
+
+        /**
+         * 语音合成节点的执行设置：提交后在节点线程中等待结果；结果由语音的合成线程产生，腾讯云长文本由每次查询时按任务编号同步
+         */
+        @Data
+        public static class Speech {
+
+            /**
+             * 查询结果的间隔
+             */
+            @NotNull(message = "语音合成节点查询结果间隔不能为空")
+            private Duration pollInterval = Duration.ofSeconds(5);
+
+            @AssertTrue(message = "语音合成节点查询结果间隔必须大于 0")
+            public boolean isPollIntervalValid() {
+                return pollInterval == null || pollInterval.compareTo(Duration.ZERO) > 0;
+            }
+
+        }
+
+        /**
+         * 生成视频节点的执行设置：提交后在节点线程中等待结果；结果由视频的同步任务（AiVideoSyncJob）查询、转存
+         */
+        @Data
+        public static class Video {
+
+            /**
+             * 查询结果的间隔
+             */
+            @NotNull(message = "生成视频节点查询结果间隔不能为空")
+            private Duration pollInterval = Duration.ofSeconds(5);
+
+            @AssertTrue(message = "生成视频节点查询结果间隔必须大于 0")
+            public boolean isPollIntervalValid() {
+                return pollInterval == null || pollInterval.compareTo(Duration.ZERO) > 0;
+            }
+
+        }
+
+        /**
+         * 生成音乐节点的执行设置：提交后在节点线程中等待结果；结果由音乐的同步任务（AiMusicSyncJob）查询、拆分、转存
+         */
+        @Data
+        public static class Music {
+
+            /**
+             * 查询结果的间隔
+             */
+            @NotNull(message = "生成音乐节点查询结果间隔不能为空")
+            private Duration pollInterval = Duration.ofSeconds(5);
+
+            @AssertTrue(message = "生成音乐节点查询结果间隔必须大于 0")
+            public boolean isPollIntervalValid() {
+                return pollInterval == null || pollInterval.compareTo(Duration.ZERO) > 0;
+            }
+
+        }
+
+        /**
+         * JS 代码节点（Rhino）的执行限制。对照：Dify 的 CODE_MAX_STRING_LENGTH、CODE_MAX_DEPTH 等代码执行限制
+         */
+        @Data
+        public static class Code {
+
+            /**
+             * 默认超时秒数：节点未配置 timeoutSeconds 时使用；节点可配置的上限仍为 5 秒
+             */
+            @NotNull(message = "JS 代码节点默认超时秒数不能为空")
+            @Min(value = 1, message = "JS 代码节点默认超时秒数不能小于 1")
+            private Integer timeoutSeconds = 5;
+            /**
+             * 单次执行的解释器指令上限（含正则回溯）
+             */
+            @NotNull(message = "JS 代码节点指令上限不能为空")
+            @Min(value = 1, message = "JS 代码节点指令上限不能小于 1")
+            private Long maxInstructions = 50_000_000L;
+            /**
+             * 解释器最大栈深（递归深度）
+             */
+            @NotNull(message = "JS 代码节点最大栈深不能为空")
+            @Min(value = 1, message = "JS 代码节点最大栈深不能小于 1")
+            private Integer maxStackDepth = 64;
+            /**
+             * main 返回值序列化为 JSON 后的最大字符数
+             */
+            @NotNull(message = "JS 代码节点返回值最大长度不能为空")
+            @Min(value = 1, message = "JS 代码节点返回值最大长度不能小于 1")
+            private Integer maxResultLength = 65536;
+
+        }
+
+    }
 
     /**
      * 提供对话能力的提供方
@@ -255,13 +526,17 @@ public class YudaoAiProperties {
          */
         private Sse sse = new Sse();
         /**
-         * 上下文历史
-         */
-        private History history = new History();
-        /**
          * 工具调用
          */
         private Tool tool = new Tool();
+        /**
+         * 上下文压缩
+         */
+        private Compaction compaction = new Compaction();
+        /**
+         * 子 Agent
+         */
+        private SubAgent subAgent = new SubAgent();
 
         @Data
         public static class Stream {
@@ -297,17 +572,55 @@ public class YudaoAiProperties {
 
         }
 
+        /**
+         * 上下文压缩的配置
+         *
+         * 历史不设固定的 Token、条数上限，也不截断：从最新摘要的覆盖边界之后完整读取，能不能发送只看实际模型的输入预算。
+         * 输入预算 = 模型的上下文窗口 - 本轮的输出预留 - 本轮的固定内容（系统指令、工具定义、当前提问、附件正文）：
+         * 1. 固定内容已经超出输入上限，或历史超出输入预算（压缩之后仍然超出）：本轮以“上下文过长”结束
+         * 2. 主动压缩的 Token 阈值、保留的近期原文预算：取各自的配置值与输入预算中较小的
+         * 模型没有配置上下文窗口（历史数据）时，只按这里的配置值触发压缩；实际超窗由供应商的精确错误码识别，再补救一次
+         */
         @Data
-        public static class History {
+        public static class Compaction {
 
             /**
-             * 历史上下文的 Token 预算：超出时从最早的整轮开始丢弃（F7 护栏）
+             * 是否开启：关闭后不再生成新的摘要，已有的摘要照常使用
              */
-            private Integer maxTokens = 24000;
+            private Boolean enabled = true;
             /**
-             * 读取历史消息的最大条数，仅用于限制单次查询的数据量
+             * 主动压缩的 Token 阈值（估算值）：摘要加其后的原文达到时，在首个对话请求之前压缩。
+             * 实际模型的输入预算更小时取输入预算，见类注释
              */
-            private Integer maxMessages = 200;
+            private Integer triggerTokens = 18000;
+            /**
+             * 主动压缩的消息条数阈值：覆盖边界之后的原文达到时同样触发
+             */
+            private Integer triggerMessages = 160;
+            /**
+             * 压缩后原样保留的近期原文 Token 预算（估算值），按整轮保留，最近一轮始终保留
+             */
+            private Integer keepTokens = 10000;
+            /**
+             * 压缩后原样保留的近期原文条数上限
+             */
+            private Integer keepMessages = 80;
+            /**
+             * 单次摘要调用的输入 Token 上限（估算值）：系统指令、已有摘要、待整理的对话都计入；超出时缩短本次覆盖的上界，不跳过任何一轮
+             */
+            private Integer inputMaxTokens = 16000;
+            /**
+             * 单次摘要调用的输出 Token 上限：对话模型配置的上限更小时取更小的
+             */
+            private Integer outputMaxTokens = 1024;
+            /**
+             * 摘要正文的最大长度（字符），超出截断；要求模型控制的字数取它与输出 Token 上限中较小的
+             */
+            private Integer summaryMaxLength = 3000;
+            /**
+             * 单次摘要调用的超时，单位：毫秒；超时按摘要失败处理
+             */
+            private Long timeoutMs = 60000L;
 
         }
 
@@ -326,6 +639,35 @@ public class YudaoAiProperties {
              * 工具结果返回给模型的最大字符数，超出截断并保留来源
              */
             private Integer resultMaxLength = 8000;
+            /**
+             * 是否提供 ask_question：向用户提问，回答后按原 tool call 续接
+             */
+            private Boolean askQuestionEnabled = true;
+            /**
+             * 是否提供 todo_write：维护本条回复的计划清单
+             */
+            private Boolean todoWriteEnabled = true;
+
+        }
+
+        /**
+         * 子 Agent 的配置：call_agent 不单独限制次数、并发与超时，沿用每条回复的工具调用上限与生成超时
+         */
+        @Data
+        public static class SubAgent {
+
+            /**
+             * 最大嵌套深度：用户会话为第 0 层，达到后不再提供 call_agent
+             */
+            private Integer maxDepth = 5;
+            /**
+             * 子 Agent 结果返回给上层模型的最大字符数，超出截断；完整结果保留在子会话
+             */
+            private Integer resultMaxLength = 8000;
+            /**
+             * 根会话因后台通知自动续轮的连续上限：自上一条用户消息起达到后不再自动续轮，通知仍保留到下一轮
+             */
+            private Integer maxConsecutiveWakes = 5;
 
         }
 

@@ -64,7 +64,7 @@ public class PayDemoWithdrawServiceImpl implements PayDemoWithdrawService {
     public Long transferDemoWithdraw(Long id, Long userId) {
         // 1.1 校验提现单
         PayDemoWithdrawDO withdraw = validateDemoWithdrawCanTransfer(id);
-        // 1.2 特殊：如果是转账失败的情况，需要充值下
+        // 1.2 特殊：如果是转账失败的情况，需要重置下
         if (PayDemoWithdrawStatusEnum.isClosed(withdraw.getStatus())) {
             int updateCount = demoTransferMapper.updateByIdAndStatus(withdraw.getId(), withdraw.getStatus(),
                     new PayDemoWithdrawDO().setStatus(PayDemoWithdrawStatusEnum.WAITING.getStatus()).setTransferErrorMsg(""));
@@ -94,6 +94,12 @@ public class PayDemoWithdrawServiceImpl implements PayDemoWithdrawService {
         return transferRespDTO.getId();
     }
 
+    /**
+     * 校验示例提现单可以发起转账：存在，并且状态是等待提现或提现关闭
+     *
+     * @param id 提现单编号
+     * @return 示例提现单
+     */
     private PayDemoWithdrawDO validateDemoWithdrawCanTransfer(Long id) {
         // 校验存在
         PayDemoWithdrawDO withdraw = demoTransferMapper.selectById(id);
@@ -108,6 +114,12 @@ public class PayDemoWithdrawServiceImpl implements PayDemoWithdrawService {
         return withdraw;
     }
 
+    /**
+     * 按提现方式获得转账渠道编码
+     *
+     * @param type 提现方式
+     * @return 转账渠道编码
+     */
     private String getTransferChannelCode(Integer type) {
         if (ObjectUtil.equal(type, PayDemoWithdrawTypeEnum.ALIPAY.getType())) {
             return PayChannelEnum.ALIPAY_PC.getCode();
@@ -131,7 +143,7 @@ public class PayDemoWithdrawServiceImpl implements PayDemoWithdrawService {
         // 1.1 校验转账单是否存在
         PayDemoWithdrawDO withdraw = demoTransferMapper.selectById(id);
         if (withdraw == null) {
-            log.error("[updateDemoWithdrawStatus][withdraw({}) payOrder({}) 不存在提现单，请进行处理！]", id, payTransferId);
+            log.error("[updateDemoWithdrawTransferred][withdraw({}) payOrder({}) 不存在提现单，请进行处理！]", id, payTransferId);
             throw exception(DEMO_WITHDRAW_NOT_FOUND);
         }
         // 1.2 校验转账单已成结束（成功或失败）
@@ -139,16 +151,16 @@ public class PayDemoWithdrawServiceImpl implements PayDemoWithdrawService {
             || PayDemoWithdrawStatusEnum.isClosed(withdraw.getStatus())) {
             // 特殊：转账单编号相同，直接返回，说明重复回调
             if (ObjectUtil.equal(withdraw.getPayTransferId(), payTransferId)) {
-                log.warn("[updateDemoWithdrawStatus][withdraw({}) 已结束，且转账单编号相同({})，直接返回]", withdraw, payTransferId);
+                log.warn("[updateDemoWithdrawTransferred][withdraw({}) 已结束，且转账单编号相同({})，直接返回]", withdraw, payTransferId);
                 return;
             }
             // 异常：转账单编号不同，说明转账单编号错误
-            log.error("[updateDemoWithdrawStatus][withdraw({}) 转账单不匹配({})，请进行处理！]", withdraw, payTransferId);
+            log.error("[updateDemoWithdrawTransferred][withdraw({}) 转账单不匹配({})，请进行处理！]", withdraw, payTransferId);
             throw exception(DEMO_WITHDRAW_UPDATE_STATUS_FAIL_PAY_TRANSFER_ID_ERROR);
         }
         // 1.3 校验转账单编号，与提现单绑定的转账单编号一致。避免其它支付应用、或重新转账前的转账单被用于更新状态
         if (ObjectUtil.notEqual(withdraw.getPayTransferId(), payTransferId)) {
-            log.error("[updateDemoWithdrawStatus][withdraw({}) 转账单不匹配({})，请进行处理！]", withdraw, payTransferId);
+            log.error("[updateDemoWithdrawTransferred][withdraw({}) 转账单不匹配({})，请进行处理！]", withdraw, payTransferId);
             throw exception(DEMO_WITHDRAW_UPDATE_STATUS_FAIL_PAY_TRANSFER_ID_ERROR);
         }
 
@@ -164,6 +176,13 @@ public class PayDemoWithdrawServiceImpl implements PayDemoWithdrawService {
                         .setTransferErrorMsg(payTransfer.getChannelErrorMsg()));
     }
 
+    /**
+     * 校验转账单可以用于更新示例提现单：存在、已结束（成功或关闭），并且金额、商户转账单号、渠道与提现单一致
+     *
+     * @param withdraw 示例提现单
+     * @param payTransferId 转账单编号
+     * @return 转账单
+     */
     private PayTransferRespDTO validateDemoTransferStatusCanUpdate(PayDemoWithdrawDO withdraw, Long payTransferId) {
         // 1. 校验转账单是否存在
         PayTransferRespDTO payTransfer = payTransferApi.getTransfer(payTransferId);

@@ -1,0 +1,337 @@
+package cn.iocoder.yudao.module.ai1.service.workflow.node.impl;
+
+import cn.hutool.core.util.ReflectUtil;
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.exception.ServiceException;
+import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
+import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
+import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelDO;
+import cn.iocoder.yudao.module.ai1.framework.ai.config.YudaoAiProperties;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.webserch.AiWebFetchResponse;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.webserch.AiWebSearchClient;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.webserch.AiWebSearchResponse;
+import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
+import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
+import cn.iocoder.yudao.module.ai1.service.requestlog.AiRequestLogService;
+import cn.iocoder.yudao.module.ai1.service.requestlog.dto.AiRequestLogCreateReqDTO;
+import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraph;
+import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeContext;
+import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeResult;
+import cn.iocoder.yudao.module.ai1.tool.AiToolContext;
+import cn.iocoder.yudao.module.ai1.tool.knowledge.AiKnowledgeSearchToolProvider;
+import cn.iocoder.yudao.module.ai1.tool.mcp.AiMcpToolProvider;
+import cn.iocoder.yudao.module.ai1.tool.skill.AiSkillToolProvider;
+import cn.iocoder.yudao.module.ai1.tool.websearch.AiWebSearchToolProvider;
+import com.alibaba.fastjson2.JSONObject;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.messages.Message;
+import org.springframework.ai.chat.messages.ToolResponseMessage;
+import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.model.Generation;
+import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.openai.OpenAiChatOptions;
+import org.springframework.ai.tool.ToolCallback;
+import org.springframework.ai.tool.definition.ToolDefinition;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.AGENT_DISABLE;
+import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.AGENT_NOT_ACCESSIBLE;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+/**
+ * {@link AiWorkflowAgentNodeHandler} 的单元测试：按发起用户复核 Agent 可用、使用 Agent 配置单次回答、工具按发起用户装配并限次、
+ * 按 Agent 联网开关装配联网搜索并经工具循环执行
+ *
+ * @author 芋道源码
+ */
+public class AiWorkflowAgentNodeHandlerTest extends BaseMockitoUnitTest {
+
+    @InjectMocks
+    private AiWorkflowAgentNodeHandler handler;
+
+    @Mock
+    private AiAgentService agentService;
+    @Mock
+    private AiModelService modelService;
+    @Mock
+    private AiRequestLogService requestLogService;
+    @Mock
+    private YudaoAiProperties aiProperties;
+    @Mock
+    private AiKnowledgeSearchToolProvider knowledgeSearchToolProvider;
+    @Mock
+    private AiMcpToolProvider mcpToolProvider;
+    @Mock
+    private AiSkillToolProvider skillToolProvider;
+    @Mock
+    private AiWebSearchToolProvider webSearchToolProvider;
+
+    @BeforeEach
+    public void setUp() {
+        lenient().when(aiProperties.getSession()).thenReturn(new YudaoAiProperties.Session());
+    }
+
+    @Test
+    public void testExecute_success() {
+        // 准备：Agent 有系统指令、温度，模型可用；MCP 提供一个工具
+        AiAgentDO agent = AiAgentDO.builder().id(10L).name("客服").userId(1L).status(CommonStatusEnum.ENABLE.getStatus())
+                .systemPrompt("你是客服").providerId(2L).modelId(3L).temperature(0.3).maxTokens(512).build();
+        when(agentService.validateAgentUsable(10L, 1L)).thenReturn(agent);
+        AiModelDO model = AiModelDO.builder().id(3L).platform("OPENAI").model("gpt-4o-mini").maxOutputTokens(256).build();
+        when(modelService.validateChatModel(2L, 3L)).thenReturn(model);
+        ChatModel chatModel = mockChatModel();
+        when(modelService.getChatModel(3L)).thenReturn(chatModel);
+        when(chatModel.call(any(Prompt.class))).thenReturn(new ChatResponse(Collections.singletonList(new Generation(new AssistantMessage("您好")))));
+        when(requestLogService.buildCreateReqDTO(any(), eq(1L), any(), eq(100L), eq(model))).thenReturn(new AiRequestLogCreateReqDTO());
+        ToolCallback mcpTool = mock(ToolCallback.class);
+        lenient().when(mcpTool.getToolDefinition()).thenReturn(ToolDefinition.builder().name("mcp_search").description("d").inputSchema("{}").build());
+        when(mcpToolProvider.getToolCallbacks(any())).thenReturn(Collections.singletonList(mcpTool));
+        // 技能提供方装配失败：跳过、不重试，记录在输入快照
+        when(skillToolProvider.getToolCallbacks(any())).thenThrow(new IllegalStateException("技能服务不可用"));
+        AiWorkflowNodeContext context = context("{\"agentId\":10,\"prompt\":\"问题：{{start.question}}\"}", 1L);
+
+        // 调用
+        Map<String, Object> inputs = handler.buildInputs(context);
+        AiWorkflowNodeResult result = handler.execute(context, inputs);
+
+        // 断言：输出
+        assertEquals("您好", result.getOutputs().get("text"));
+        assertTrue(result.getOutputs().get("usage") instanceof Map);
+        assertEquals(Collections.singletonList("mcp_search"), result.getInputs().get("tools"));
+        assertEquals(1, ((List<?>) result.getInputs().get("skippedToolProviders")).size());
+        // 断言：Prompt 使用 Agent 的系统指令与渲染后的输入
+        ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel).call(promptCaptor.capture());
+        Prompt prompt = promptCaptor.getValue();
+        assertEquals("你是客服", prompt.getSystemMessage().getText());
+        assertEquals("问题：退货", prompt.getUserMessage().getText());
+        assertEquals(0.3, prompt.getOptions().getTemperature());
+        assertEquals(256, prompt.getOptions().getMaxTokens()); // 取 Agent 与模型上限的较小值
+        // 断言：工具按发起用户装配，没有会话
+        ArgumentCaptor<AiToolContext> toolContextCaptor = ArgumentCaptor.forClass(AiToolContext.class);
+        verify(knowledgeSearchToolProvider).getToolCallbacks(toolContextCaptor.capture());
+        AiToolContext toolContext = toolContextCaptor.getValue();
+        assertEquals(1L, toolContext.getUserId());
+        assertEquals(1L, toolContext.getTenantId());
+        assertEquals(agent, toolContext.getAgent());
+        assertNull(toolContext.getSessionId());
+        assertNull(toolContext.getSandbox());
+        assertFalse(toolContext.isWebSearch()); // Agent 未开启联网
+        verify(skillToolProvider).getToolCallbacks(any());
+        verify(webSearchToolProvider).getToolCallbacks(any());
+        verify(agentService).validateAgentUsable(10L, 1L);
+    }
+
+    @Test
+    public void testExecute_webSearch() {
+        // 准备：Agent 开启联网，全局联网搜索客户端可用（支持读取网页）；模型先调用 web_search，再基于结果回答
+        AiWebSearchClient webSearchClient = mock(AiWebSearchClient.class);
+        when(webSearchClient.isFetchSupported()).thenReturn(true);
+        AiWebSearchResponse.WebPage page = new AiWebSearchResponse.WebPage();
+        page.setTitle("退货政策");
+        page.setUrl("https://example.com/return");
+        page.setSummary("七天无理由退货");
+        AiWebSearchResponse searchResponse = new AiWebSearchResponse();
+        searchResponse.setLists(Collections.singletonList(page));
+        when(webSearchClient.search(any())).thenReturn(searchResponse);
+        useWebSearchToolProvider(webSearchClient);
+        AiAgentDO agent = mockAgent(true);
+        ChatModel chatModel = mockChatModel();
+        when(modelService.getChatModel(3L)).thenReturn(chatModel);
+        AssistantMessage toolCall = AssistantMessage.builder().content("").toolCalls(Collections.singletonList(
+                new AssistantMessage.ToolCall("call_1", "function", "web_search", "{\"query\":\"退货政策 2026\"}"))).build();
+        when(chatModel.call(any(Prompt.class)))
+                .thenReturn(new ChatResponse(Collections.singletonList(new Generation(toolCall))))
+                .thenReturn(new ChatResponse(Collections.singletonList(new Generation(
+                        new AssistantMessage("支持七天无理由退货，见 [退货政策](https://example.com/return)")))));
+        AiWorkflowNodeContext context = context("{\"agentId\":10,\"prompt\":\"问题：{{start.question}}\"}", 1L);
+
+        // 调用
+        AiWorkflowNodeResult result = handler.execute(context, handler.buildInputs(context));
+
+        // 断言：输出结构不变，为最终回答；输入快照记录装配的联网工具
+        assertEquals("支持七天无理由退货，见 [退货政策](https://example.com/return)", result.getOutputs().get("text"));
+        assertEquals(Arrays.asList("text", "usage"), new ArrayList<>(result.getOutputs().keySet()));
+        assertEquals(Arrays.asList("web_search", "web_fetch"), result.getInputs().get("tools"));
+        // 断言：工具循环。第一次请求带联网规则；工具真实执行一次，结果（含来源链接）交回模型
+        ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel, times(2)).call(promptCaptor.capture());
+        assertTrue(promptCaptor.getAllValues().get(0).getSystemMessage().getText().contains("## 联网搜索"));
+        verify(webSearchClient).search(any());
+        List<Message> secondMessages = promptCaptor.getAllValues().get(1).getInstructions();
+        ToolResponseMessage toolResponse = (ToolResponseMessage) secondMessages.get(secondMessages.size() - 1);
+        assertEquals("call_1", toolResponse.getResponses().get(0).id());
+        assertEquals("web_search", toolResponse.getResponses().get(0).name());
+        assertTrue(toolResponse.getResponses().get(0).responseData().contains("[退货政策](https://example.com/return)"),
+                toolResponse.getResponses().get(0).responseData());
+    }
+
+    @Test
+    public void testExecute_webFetch() {
+        // 准备：Agent 开启联网；模型调用 web_fetch 读取网页，没有会话、不登记结构化引用时也能正常返回
+        AiWebSearchClient webSearchClient = mock(AiWebSearchClient.class);
+        when(webSearchClient.isFetchSupported()).thenReturn(true);
+        AiWebFetchResponse fetchResponse = new AiWebFetchResponse();
+        fetchResponse.setTitle("退货政策");
+        fetchResponse.setContent("七天无理由退货，运费由买家承担");
+        when(webSearchClient.fetch("https://example.com/return")).thenReturn(fetchResponse);
+        useWebSearchToolProvider(webSearchClient);
+        mockAgent(true);
+        ChatModel chatModel = mockChatModel();
+        when(modelService.getChatModel(3L)).thenReturn(chatModel);
+        AssistantMessage toolCall = AssistantMessage.builder().content("").toolCalls(Collections.singletonList(
+                new AssistantMessage.ToolCall("call_1", "function", "web_fetch", "{\"url\":\"https://example.com/return\"}"))).build();
+        when(chatModel.call(any(Prompt.class)))
+                .thenReturn(new ChatResponse(Collections.singletonList(new Generation(toolCall))))
+                .thenReturn(new ChatResponse(Collections.singletonList(new Generation(new AssistantMessage("运费由买家承担")))));
+        AiWorkflowNodeContext context = context("{\"agentId\":10,\"prompt\":\"hi\"}", 1L);
+
+        // 调用
+        AiWorkflowNodeResult result = handler.execute(context, handler.buildInputs(context));
+
+        // 断言
+        assertEquals("运费由买家承担", result.getOutputs().get("text"));
+        ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel, times(2)).call(promptCaptor.capture());
+        List<Message> secondMessages = promptCaptor.getAllValues().get(1).getInstructions();
+        String responseData = ((ToolResponseMessage) secondMessages.get(secondMessages.size() - 1)).getResponses().get(0).responseData();
+        assertTrue(responseData.contains("七天无理由退货，运费由买家承担"), responseData);
+        assertTrue(responseData.contains("[退货政策](https://example.com/return)"), responseData);
+    }
+
+    @Test
+    public void testExecute_webSearchDisabled() {
+        // 准备：全局客户端可用，但 Agent 未开启联网
+        AiWebSearchClient webSearchClient = mock(AiWebSearchClient.class);
+        useWebSearchToolProvider(webSearchClient);
+        mockAgent(false);
+        ChatModel chatModel = mockChatModel();
+        when(modelService.getChatModel(3L)).thenReturn(chatModel);
+        when(chatModel.call(any(Prompt.class))).thenReturn(new ChatResponse(Collections.singletonList(new Generation(new AssistantMessage("您好")))));
+        AiWorkflowNodeContext context = context("{\"agentId\":10,\"prompt\":\"hi\"}", 1L);
+
+        // 调用
+        AiWorkflowNodeResult result = handler.execute(context, handler.buildInputs(context));
+
+        // 断言：不装配联网工具，不追加联网规则，不访问客户端
+        assertEquals("您好", result.getOutputs().get("text"));
+        assertEquals(Collections.emptyList(), result.getInputs().get("tools"));
+        ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel).call(promptCaptor.capture());
+        assertFalse(promptCaptor.getValue().getSystemMessage().getText().contains("## 联网搜索"));
+        verifyNoInteractions(webSearchClient);
+    }
+
+    @Test
+    public void testExecute_agentDisabled() {
+        when(agentService.validateAgentUsable(10L, 1L)).thenThrow(exception(AGENT_DISABLE, "客服"));
+        AiWorkflowNodeContext context = context("{\"agentId\":10,\"prompt\":\"hi\"}", 1L);
+        ServiceException exception = assertThrows(ServiceException.class, () -> handler.execute(context, handler.buildInputs(context)));
+        assertEquals(AGENT_DISABLE.getCode(), exception.getCode());
+        verify(modelService, never()).validateChatModel(any(), anyLong());
+    }
+
+    @Test
+    public void testExecute_agentNotAccessible() {
+        // 他人私有、无 Agent 管理权限：由 validateAgentUsable 按发起用户判定
+        when(agentService.validateAgentUsable(10L, 2L)).thenThrow(exception(AGENT_NOT_ACCESSIBLE, "他人的 Agent"));
+        AiWorkflowNodeContext context = context("{\"agentId\":10,\"prompt\":\"hi\"}", 2L);
+        ServiceException exception = assertThrows(ServiceException.class, () -> handler.execute(context, handler.buildInputs(context)));
+        assertEquals(AGENT_NOT_ACCESSIBLE.getCode(), exception.getCode());
+        verify(modelService, never()).getChatModel(anyLong());
+    }
+
+    @Test
+    public void testExecute_noUser() {
+        // 没有发起用户：即使是公开 Agent 也不允许
+        AiWorkflowNodeContext context = context("{\"agentId\":10,\"prompt\":\"hi\"}", null);
+        ServiceException exception = assertThrows(ServiceException.class, () -> handler.execute(context, handler.buildInputs(context)));
+        assertEquals(AGENT_NOT_ACCESSIBLE.getCode(), exception.getCode());
+        verify(agentService, never()).validateAgentUsable(any(), any());
+    }
+
+    @Test
+    public void testLimitedToolCallback() {
+        ToolCallback delegate = mock(ToolCallback.class);
+        when(delegate.call(any(), any())).thenReturn("ok");
+        AtomicInteger callCount = new AtomicInteger();
+        AiWorkflowAgentNodeHandler.LimitedToolCallback callback = new AiWorkflowAgentNodeHandler.LimitedToolCallback(delegate, callCount, 2);
+        assertEquals("ok", callback.call("{}"));
+        assertEquals("ok", callback.call("{}"));
+        assertTrue(callback.call("{}").contains("已达上限（2 次）"));
+        verify(delegate, times(2)).call(any(), any());
+    }
+
+    @Test
+    public void testGetTimeoutAndRetries() {
+        AiWorkflowRunGraph.Node node = new AiWorkflowRunGraph.Node("agent_1", "agent", null, JSONObject.parseObject("{}"));
+        assertEquals(120, handler.getTimeoutSeconds(node));
+        assertEquals(300, handler.getTimeoutSeconds(new AiWorkflowRunGraph.Node("agent_1", "agent", null,
+                JSONObject.parseObject("{\"timeoutSeconds\":9999}")))); // 按校验器上限归一
+        assertEquals(0, handler.getMaxRetries(node)); // 工具可能有副作用，不重试
+    }
+
+    /**
+     * 使用真实的联网搜索工具提供者，客户端为给定的 mock
+     */
+    private void useWebSearchToolProvider(AiWebSearchClient webSearchClient) {
+        AiWebSearchToolProvider provider = new AiWebSearchToolProvider();
+        ReflectUtil.setFieldValue(provider, "webSearchClient", webSearchClient);
+        ReflectUtil.setFieldValue(handler, "webSearchToolProvider", provider);
+    }
+
+    /**
+     * 可用的 Agent（编号 10，发起用户 1）与模型；其它工具提供方不提供工具
+     */
+    private AiAgentDO mockAgent(boolean webSearchEnabled) {
+        AiAgentDO agent = AiAgentDO.builder().id(10L).name("客服").userId(1L).status(CommonStatusEnum.ENABLE.getStatus())
+                .systemPrompt("你是客服").providerId(2L).modelId(3L).webSearchEnabled(webSearchEnabled).build();
+        when(agentService.validateAgentUsable(10L, 1L)).thenReturn(agent);
+        AiModelDO model = AiModelDO.builder().id(3L).platform("OPENAI").model("gpt-4o-mini").build();
+        when(modelService.validateChatModel(2L, 3L)).thenReturn(model);
+        when(requestLogService.buildCreateReqDTO(any(), eq(1L), any(), eq(100L), eq(model))).thenReturn(new AiRequestLogCreateReqDTO());
+        return agent;
+    }
+
+    /**
+     * 对话模型：ChatClient 以模型的默认选项为底合并本次选项
+     */
+    private static ChatModel mockChatModel() {
+        ChatModel chatModel = mock(ChatModel.class);
+        lenient().when(chatModel.getOptions()).thenReturn(OpenAiChatOptions.builder().build());
+        return chatModel;
+    }
+
+    private static AiWorkflowNodeContext context(String config, Long userId) {
+        AiWorkflowRunGraph.Node node = new AiWorkflowRunGraph.Node("agent_1", "agent", null, JSONObject.parseObject(config));
+        return new AiWorkflowNodeContext(100L, 1L, userId, node, Collections.<String, Object>singletonMap("start", Collections.singletonMap("question", "退货")));
+    }
+
+}

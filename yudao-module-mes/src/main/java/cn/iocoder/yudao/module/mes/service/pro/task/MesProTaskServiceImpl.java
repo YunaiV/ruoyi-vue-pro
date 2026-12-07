@@ -48,7 +48,7 @@ public class MesProTaskServiceImpl implements MesProTaskService {
     private MesProTaskMapper taskMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesProWorkOrderService workOrderService;
     @Resource
     private MesMdWorkstationService workstationService;
@@ -184,7 +184,7 @@ public class MesProTaskServiceImpl implements MesProTaskService {
     }
 
     @Override
-    public void finishTaskByOrderId(Long workOrderId) {
+    public void finishTaskByWorkOrderId(Long workOrderId) {
         // 1. 读取工单下所有任务，过滤掉已完成/已取消的
         List<MesProTaskDO> tasks = taskMapper.selectListByWorkOrderId(workOrderId);
         LocalDateTime now = LocalDateTime.now();
@@ -199,7 +199,7 @@ public class MesProTaskServiceImpl implements MesProTaskService {
     }
 
     @Override
-    public void cancelTaskByOrderId(Long workOrderId) {
+    public void cancelTaskByWorkOrderId(Long workOrderId) {
         // 1. 读取工单下所有任务，过滤掉已完成/已取消的
         List<MesProTaskDO> tasks = taskMapper.selectListByWorkOrderId(workOrderId);
         LocalDateTime now = LocalDateTime.now();
@@ -214,14 +214,14 @@ public class MesProTaskServiceImpl implements MesProTaskService {
     }
 
     @Override
-    public void updateProducedQuantity(Long id,
-                                       BigDecimal incrProducedQuantity,
-                                       BigDecimal incrQualifyQuantity,
-                                       BigDecimal incrUnqualifyQuantity) {
+    public void updateTaskProducedQuantityIncr(Long id,
+                                               BigDecimal incrProducedQuantity,
+                                               BigDecimal incrQualifyQuantity,
+                                               BigDecimal incrUnqualifyQuantity) {
         // 校验任务存在
         validateTaskExists(id);
         // 更新数量
-        taskMapper.updateProducedQuantity(id, incrProducedQuantity, incrQualifyQuantity, incrUnqualifyQuantity);
+        taskMapper.updateProducedQuantityIncr(id, incrProducedQuantity, incrQualifyQuantity, incrUnqualifyQuantity);
     }
 
 }

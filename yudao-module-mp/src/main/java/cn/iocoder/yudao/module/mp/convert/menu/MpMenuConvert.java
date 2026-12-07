@@ -1,6 +1,5 @@
 package cn.iocoder.yudao.module.mp.convert.menu;
 
-import cn.iocoder.yudao.module.mp.controller.admin.menu.vo.MpMenuRespVO;
 import cn.iocoder.yudao.module.mp.controller.admin.menu.vo.MpMenuSaveReqVO;
 import cn.iocoder.yudao.module.mp.dal.dataobject.menu.MpMenuDO;
 import cn.iocoder.yudao.module.mp.service.message.bo.MpMessageSendOutReqBO;
@@ -16,10 +15,6 @@ import java.util.List;
 public interface MpMenuConvert {
 
     MpMenuConvert INSTANCE = Mappers.getMapper(MpMenuConvert.class);
-
-    MpMenuRespVO convert(MpMenuDO bean);
-
-    List<MpMenuRespVO> convertList(List<MpMenuDO> list);
 
     @Mappings({
             @Mapping(source = "menu.appId", target = "appId"),
@@ -44,7 +39,5 @@ public interface MpMenuConvert {
             @Mapping(source = "miniProgramPagePath", target = "pagePath"),
     })
     WxMenuButton convert(MpMenuSaveReqVO.Menu bean);
-
-    MpMenuDO convert02(MpMenuSaveReqVO.Menu menu);
 
 }

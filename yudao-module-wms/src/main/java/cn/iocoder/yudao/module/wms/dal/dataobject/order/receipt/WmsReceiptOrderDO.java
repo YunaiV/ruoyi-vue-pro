@@ -4,6 +4,7 @@ import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
 import cn.iocoder.yudao.module.wms.dal.dataobject.md.merchant.WmsMerchantDO;
 import cn.iocoder.yudao.module.wms.dal.dataobject.md.warehouse.WmsWarehouseDO;
 import cn.iocoder.yudao.module.wms.enums.DictTypeConstants;
+import cn.iocoder.yudao.module.wms.enums.order.WmsOrderStatusEnum;
 import cn.iocoder.yudao.module.wms.enums.order.WmsReceiptOrderTypeEnum;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -21,8 +22,6 @@ import java.time.LocalDateTime;
 @TableName("wms_receipt_order")
 @KeySequence("wms_receipt_order_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
@@ -51,6 +50,7 @@ public class WmsReceiptOrderDO extends BaseDO {
     /**
      * 入库状态
      *
+     * 枚举 {@link WmsOrderStatusEnum}
      * 字典 {@link DictTypeConstants#ORDER_STATUS}
      */
     private Integer status;

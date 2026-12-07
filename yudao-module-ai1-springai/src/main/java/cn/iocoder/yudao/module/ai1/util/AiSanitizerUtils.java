@@ -149,7 +149,10 @@ public class AiSanitizerUtils {
         return result;
     }
 
-    // TODO @AI：方法注释；TODO @AI：方法内注释；
+    /**
+     * 脱敏单个值：数字、布尔保持原样；键敏感或位于秘密 Map 内时按秘密值处理
+     */
+    // TODO @AI：方法内注释；
     @SuppressWarnings("unchecked")
     private static Object sanitizeValue(String key, Object value, boolean secretMap) {
         if (value == null) {

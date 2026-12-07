@@ -2,8 +2,6 @@ package cn.iocoder.yudao.framework.common.util.spring;
 
 import cn.hutool.extra.spring.SpringUtil;
 
-import java.util.Objects;
-
 /**
  * Spring 工具类
  *
@@ -18,7 +16,7 @@ public class SpringUtils extends SpringUtil {
      */
     public static boolean isProd() {
         String activeProfile = getActiveProfile();
-        return Objects.equals("prod", activeProfile);
+        return "prod".equals(activeProfile);
     }
 
 }

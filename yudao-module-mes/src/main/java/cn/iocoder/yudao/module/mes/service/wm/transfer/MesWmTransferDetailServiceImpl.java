@@ -32,10 +32,10 @@ public class MesWmTransferDetailServiceImpl implements MesWmTransferDetailServic
     private MesWmTransferDetailMapper transferDetailMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesWmTransferService transferService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesWmTransferLineService transferLineService;
     @Resource
     private MesWmWarehouseAreaService warehouseAreaService;
@@ -102,6 +102,9 @@ public class MesWmTransferDetailServiceImpl implements MesWmTransferDetailServic
         transferDetailMapper.deleteByLineId(lineId);
     }
 
+    /**
+     * 校验调拨明细存在
+     */
     private void validateTransferDetailExists(Long id) {
         if (transferDetailMapper.selectById(id) == null) {
             throw exception(WM_TRANSFER_DETAIL_NOT_EXISTS);

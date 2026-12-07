@@ -11,8 +11,6 @@ import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -25,8 +23,6 @@ import java.time.LocalDateTime;
 @TableName("hrm_performance_assessment_stage")
 @KeySequence("hrm_performance_assessment_stage_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class HrmPerformanceAssessmentStageDO extends BaseDO {
 
     /**

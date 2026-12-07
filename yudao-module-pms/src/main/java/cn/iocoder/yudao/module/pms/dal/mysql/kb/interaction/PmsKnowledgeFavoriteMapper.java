@@ -10,6 +10,11 @@ import org.apache.ibatis.annotations.Mapper;
 import java.util.Collection;
 import java.util.List;
 
+/**
+ * PMS 知识收藏（关注）Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface PmsKnowledgeFavoriteMapper extends BaseMapperX<PmsKnowledgeFavoriteDO> {
 
@@ -53,18 +58,18 @@ public interface PmsKnowledgeFavoriteMapper extends BaseMapperX<PmsKnowledgeFavo
                 .in(PmsKnowledgeFavoriteDO::getEntityId, entityIds));
     }
 
-    default void deleteByLibraryId(Long libraryId) {
+    default void deleteListByLibraryId(Long libraryId) {
         delete(PmsKnowledgeFavoriteDO::getLibraryId, libraryId);
     }
 
-    default void deleteByTypeAndEntityIds(Collection<Integer> types, Collection<Long> entityIds) {
+    default void deleteListByTypesAndEntityIds(Collection<Integer> types, Collection<Long> entityIds) {
         delete(new LambdaQueryWrapperX<PmsKnowledgeFavoriteDO>()
                 .in(PmsKnowledgeFavoriteDO::getType, types)
                 .in(PmsKnowledgeFavoriteDO::getEntityId, entityIds));
     }
 
-    default void updateLibraryIdByTypeAndEntityIds(Long libraryId,
-                                                   Collection<Integer> types, Collection<Long> entityIds) {
+    default void updateListLibraryIdByTypesAndEntityIds(Long libraryId,
+                                                        Collection<Integer> types, Collection<Long> entityIds) {
         update(new PmsKnowledgeFavoriteDO().setLibraryId(libraryId),
                 new LambdaQueryWrapperX<PmsKnowledgeFavoriteDO>()
                         .in(PmsKnowledgeFavoriteDO::getType, types)

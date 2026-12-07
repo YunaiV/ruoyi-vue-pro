@@ -1,0 +1,113 @@
+package cn.iocoder.yudao.module.ai1.dal.dataobject.sandbox;
+
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.tenant.core.db.TenantBaseDO;
+import cn.iocoder.yudao.module.ai1.enums.sandbox.AiSandboxBackendTypeEnum;
+import com.baomidou.mybatisplus.annotation.KeySequence;
+import com.baomidou.mybatisplus.annotation.TableField;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
+import com.baomidou.mybatisplus.extension.handlers.Jackson3TypeHandler;
+import lombok.*;
+
+import java.util.List;
+
+/**
+ * AI 沙箱配置 DO：管理员维护的受管理沙箱，Agent 通过 sandbox_config_id 直接引用
+ *
+ * @author 芋道源码
+ */
+@TableName(value = "ai1_sandbox_config", autoResultMap = true)
+@KeySequence("ai1_sandbox_config_seq") // 用于 Oracle、PostgreSQL、Kingbase、DB2、H2 数据库的主键自增。如果是 MySQL 等数据库，可不写。
+@Data
+@EqualsAndHashCode(callSuper = true)
+@ToString(callSuper = true)
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class AiSandboxConfigDO extends TenantBaseDO {
+
+    /**
+     * 编号
+     */
+    @TableId
+    private Long id;
+    /**
+     * 配置名称，同租户唯一
+     */
+    private String name;
+    /**
+     * 执行后端
+     *
+     * 枚举 {@link AiSandboxBackendTypeEnum}；创建后不能修改。Runner 需要部署配置 yudao.ai1.sandbox.runner-enabled 开启
+     */
+    private Integer backendType;
+    /**
+     * 容器镜像：Docker 必填，镜像需要 POSIX shell 与 sleep；改镜像只影响之后新建的容器
+     */
+    private String image;
+    /**
+     * 后端参数：由容器供应层在 docker run 时应用
+     */
+    @TableField(typeHandler = Jackson3TypeHandler.class)
+    private BackendConfig backendConfig;
+    /**
+     * 会话工作区的根目录：执行 worker 上可访问的绝对路径；独立实例的目录为「根目录/租户编号/实例编号」，
+     * 共享实例的目录为「根目录/租户编号/shared/实例编号」，其下每个会话一个子目录
+     *
+     * 修改只影响之后新分配的工作区，已有实例的目录快照记在 {@link AiSandboxInstanceDO#getWorkspacePath()}
+     */
+    private String workspaceRoot;
+    /**
+     * 闲置回收时间，单位：秒；以实例最后活跃时间加该秒数判断闲置
+     */
+    private Integer idleTimeoutSeconds;
+    /**
+     * 是否跨会话复用容器
+     *
+     * 开启时，同一用户在同一 Agent 下使用本配置的新会话，复用已有会话的共享实例（同一容器），每个会话使用各自的子目录；
+     * 同一容器内的会话之间不做隔离（Shell 可以访问其它会话的子目录）。关闭时每个新会话使用独立实例。
+     * 修改只影响之后首次使用沙箱的会话，已关联实例的会话继续使用原实例
+     */
+    private Boolean reuseEnabled;
+    /**
+     * 允许使用的用户编号：同时限制 Agent 编辑人能否绑定、会话的实际用户能否使用；为空表示不授权任何用户
+     */
+    @TableField(typeHandler = Jackson3TypeHandler.class)
+    private List<Long> userIds;
+    /**
+     * 状态
+     *
+     * 枚举 {@link CommonStatusEnum}；新增默认关闭
+     */
+    private Integer status;
+
+    /**
+     * 后端参数
+     */
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class BackendConfig {
+
+        /**
+         * CPU 上限，对应 docker run --cpus；为空时使用默认值
+         */
+        private Double cpus;
+        /**
+         * 内存上限，单位：MB，对应 docker run --memory；为空时使用默认值
+         */
+        private Integer memoryMb;
+        /**
+         * 进程数上限，对应 docker run --pids-limit；为空时使用默认值
+         */
+        private Integer pidsLimit;
+        /**
+         * 是否允许外网：默认禁止（--network none）
+         */
+        private Boolean networkEnabled;
+
+    }
+
+}

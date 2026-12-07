@@ -395,9 +395,10 @@ public class BpmnModelUtils {
      * @return 目标节点 Id；未配置时，返回 null
      */
     public static String parseTimeoutJumpNodeId(FlowElement userTask) {
-        if (!(userTask instanceof Activity activity)) {
+        if (!(userTask instanceof Activity)) {
             return null;
         }
+        Activity activity = (Activity) userTask;
         BoundaryEvent boundaryEvent = CollUtil.findOne(activity.getBoundaryEvents(), event -> ObjUtil.equal(
                 BpmBoundaryEventTypeEnum.USER_TASK_TIMEOUT.getType(),
                 NumberUtils.parseInt(parseBoundaryEventExtensionElement(event, BOUNDARY_EVENT_TYPE)))
@@ -894,9 +895,9 @@ public class BpmnModelUtils {
         List<FlowNode> flowNodes = new ArrayList<>();
         Set<FlowElement> visitElements = new HashSet<>();
         elementIds.forEach(elementId -> {
-            if (getFlowElementById(bpmnModel, elementId) instanceof FlowNode flowNode
-                    && visitElements.add(flowNode)) {
-                flowNodes.add(flowNode);
+            FlowElement element = getFlowElementById(bpmnModel, elementId);
+            if (element instanceof FlowNode && visitElements.add(element)) {
+                flowNodes.add((FlowNode) element);
             }
         });
         if (flowNodes.isEmpty()) {

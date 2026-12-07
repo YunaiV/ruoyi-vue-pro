@@ -55,7 +55,7 @@ public class AiSkillController {
 
     @GetMapping("/my-page")
     @Operation(summary = "获得【我的】技能分页")
-    public CommonResult<PageResult<AiSkillRespVO>> getSkillMyPage(@Valid AiSkillPageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiSkillRespVO>> getSkillMyPage(@Validated AiSkillPageReqVO pageReqVO) {
         pageReqVO.setUserId(getLoginUserId());
         return success(buildSkillPage(skillService.getSkillPage(pageReqVO)));
     }
@@ -109,7 +109,7 @@ public class AiSkillController {
 
     @GetMapping("/market-page")
     @Operation(summary = "获得技能市场分页", description = "只包含本租户已公开且启用的技能")
-    public CommonResult<PageResult<AiSkillRespVO>> getSkillMarketPage(@Valid AiSkillPageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiSkillRespVO>> getSkillMarketPage(@Validated AiSkillPageReqVO pageReqVO) {
         return success(buildSkillPage(skillService.getSkillPage(pageReqVO.setUserId(null).setPublicStatus(true)
                 .setStatus(CommonStatusEnum.ENABLE.getStatus()))));
     }
@@ -136,7 +136,7 @@ public class AiSkillController {
     @GetMapping("/page")
     @Operation(summary = "获得技能分页（控制台）")
     @PreAuthorize("@ss.hasPermission('ai1:skill:query')")
-    public CommonResult<PageResult<AiSkillRespVO>> getSkillPage(@Valid AiSkillPageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiSkillRespVO>> getSkillPage(@Validated AiSkillPageReqVO pageReqVO) {
         return success(buildSkillPage(skillService.getSkillPage(pageReqVO)));
     }
 

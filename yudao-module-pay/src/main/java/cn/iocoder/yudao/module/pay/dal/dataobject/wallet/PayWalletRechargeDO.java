@@ -50,7 +50,7 @@ public class PayWalletRechargeDO extends BaseDO {
     /**
      * 充值套餐编号
      *
-     * 关联 {@link PayWalletRechargeDO#getPackageId()} 字段
+     * 关联 {@link PayWalletRechargePackageDO#getId()} 字段
      */
     private Long packageId;
 

@@ -7,8 +7,6 @@ import jakarta.validation.constraints.*;
 
 @Schema(description = "管理后台 - 签到规则更新 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class MemberSignInConfigUpdateReqVO extends MemberSignInConfigBaseVO {
 
     @Schema(description = "规则自增主键", requiredMode = Schema.RequiredMode.REQUIRED, example = "13653")

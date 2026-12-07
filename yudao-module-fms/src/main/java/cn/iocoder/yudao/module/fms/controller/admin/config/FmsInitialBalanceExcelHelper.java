@@ -102,6 +102,9 @@ public final class FmsInitialBalanceExcelHelper {
         return row;
     }
 
+    /**
+     * 复制科目余额的十项数量和金额到 Excel 行，空值按 0 处理
+     */
     private static void copyAmounts(FmsInitialBalanceRespVO source, FmsInitialBalanceExcelVO target) {
         target.setOpeningAmount(zeroIfNull(source.getOpeningAmount()))
                 .setOpeningQuantity(zeroIfNull(source.getOpeningQuantity()))
@@ -115,6 +118,9 @@ public final class FmsInitialBalanceExcelHelper {
                 .setProfitLossQuantity(zeroIfNull(source.getProfitLossQuantity()));
     }
 
+    /**
+     * 复制辅助核算余额明细的十项数量和金额到 Excel 行，空值按 0 处理
+     */
     private static void copyAmounts(FmsInitialBalanceRespVO.AssistBalance source,
             FmsInitialBalanceExcelVO target) {
         target.setOpeningAmount(zeroIfNull(source.getOpeningAmount()))
@@ -312,6 +318,9 @@ public final class FmsInitialBalanceExcelHelper {
         return result;
     }
 
+    /**
+     * 校验双行表头的前六列与导入模板一致
+     */
     private static boolean hasValidHeaders(Sheet sheet) {
         Row firstRow = sheet.getRow(0);
         Row secondRow = sheet.getRow(1);
@@ -325,6 +334,9 @@ public final class FmsInitialBalanceExcelHelper {
                 && "金额".equals(getCellText(secondRow, 5, null));
     }
 
+    /**
+     * 写入「填写说明」工作表
+     */
     private static void writeInstructions(Workbook workbook) {
         Sheet sheet = workbook.createSheet("填写说明");
         String[] instructions = {

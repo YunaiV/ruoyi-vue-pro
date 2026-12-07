@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.mes.service.wm.barcode;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
@@ -11,6 +12,10 @@ import jakarta.annotation.Resource;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
+
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.mes.enums.ErrorCodeConstants.*;
@@ -28,7 +33,7 @@ public class MesWmBarcodeConfigServiceImpl implements MesWmBarcodeConfigService 
     private MesWmBarcodeConfigMapper barcodeConfigMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesWmBarcodeService barcodeService;
 
     @Override
@@ -67,6 +72,9 @@ public class MesWmBarcodeConfigServiceImpl implements MesWmBarcodeConfigService 
         barcodeConfigMapper.deleteById(id);
     }
 
+    /**
+     * 校验条码配置存在
+     */
     private MesWmBarcodeConfigDO validateBarcodeConfigExists(Long id) {
         MesWmBarcodeConfigDO config = barcodeConfigMapper.selectById(id);
         if (config == null) {
@@ -75,6 +83,9 @@ public class MesWmBarcodeConfigServiceImpl implements MesWmBarcodeConfigService 
         return config;
     }
 
+    /**
+     * 校验业务类型唯一：一种业务类型只能有一条条码配置
+     */
     private void validateBarcodeConfigBizTypeUnique(Long id, Integer bizType) {
         MesWmBarcodeConfigDO config = barcodeConfigMapper.selectByBizType(bizType);
         if (config == null) {
@@ -98,6 +109,14 @@ public class MesWmBarcodeConfigServiceImpl implements MesWmBarcodeConfigService 
     @Override
     public MesWmBarcodeConfigDO getBarcodeConfigByBizType(Integer bizType) {
         return barcodeConfigMapper.selectByBizType(bizType);
+    }
+
+    @Override
+    public List<MesWmBarcodeConfigDO> getBarcodeConfigListByBizTypes(Collection<Integer> bizTypes) {
+        if (CollUtil.isEmpty(bizTypes)) {
+            return Collections.emptyList();
+        }
+        return barcodeConfigMapper.selectList(MesWmBarcodeConfigDO::getBizType, bizTypes);
     }
 
     @Override

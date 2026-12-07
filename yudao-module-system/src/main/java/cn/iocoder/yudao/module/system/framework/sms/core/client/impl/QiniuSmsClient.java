@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.system.framework.sms.core.client.impl;
 import cn.hutool.core.collection.CollStreamUtil;
 import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.lang.Assert;
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.crypto.SecureUtil;
 import cn.hutool.crypto.digest.HmacAlgorithm;
@@ -67,7 +68,7 @@ public class QiniuSmsClient extends AbstractSmsClient {
     /**
      * 请求七牛云短信
      *
-     * @see <a href="https://developer.qiniu.com/sms/5842/sms-api-authentication"</>
+     * @see <a href="https://developer.qiniu.com/sms/5842/sms-api-authentication">鉴权认证</a>
      * @param httpMethod http请求方法
      * @param body http请求消息体
      * @param path URL path
@@ -84,7 +85,7 @@ public class QiniuSmsClient extends AbstractSmsClient {
 
         // 2. 发起请求
         String responseBody;
-        if (Objects.equals(httpMethod, "POST")){
+        if (ObjUtil.equals(httpMethod, "POST")){
             responseBody = HttpUtils.post("https://" + HOST + path, header, JSONUtil.toJsonStr(body));
         } else {
             responseBody = HttpUtils.get("https://" + HOST + path, header);
@@ -92,6 +93,12 @@ public class QiniuSmsClient extends AbstractSmsClient {
         return JSONUtil.parseObj(responseBody);
     }
 
+    /**
+     * 生成七牛云请求的 Authorization 头
+     *
+     * 待签名串依次是「方法 路径」、Host、Content-Type、X-Qiniu-Date 和请求体，用 apiSecret 做 HmacSHA1 并 URL 安全 Base64，
+     * 结果格式为 "Qiniu apiKey:签名"。签名用到的请求头必须与实际发出的请求头一致
+     */
     private String getSignature(String method, String path, String body, String signDate) {
         StringBuilder dataToSign = new StringBuilder();
         dataToSign.append(method.toUpperCase()).append(" ").append(path)

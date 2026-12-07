@@ -67,7 +67,7 @@ public interface MesQcRqcLineService {
      *
      * @param rqcId 退货检验单 ID
      */
-    void deleteByRqcId(Long rqcId);
+    void deleteRqcLineByRqcId(Long rqcId);
 
     /**
      * 统计使用指定计量单位的退货检验行数量

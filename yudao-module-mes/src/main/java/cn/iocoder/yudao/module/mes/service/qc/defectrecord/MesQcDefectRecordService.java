@@ -57,6 +57,6 @@ public interface MesQcDefectRecordService {
      * @param qcType 检验类型
      * @param qcId 检验单 ID
      */
-    void deleteListByQcTypeAndQcId(Integer qcType, Long qcId);
+    void deleteDefectRecordByQcTypeAndQcId(Integer qcType, Long qcId);
 
 }

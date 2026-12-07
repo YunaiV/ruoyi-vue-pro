@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.trade.service.delivery;
 
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.trade.controller.admin.delivery.vo.express.DeliveryExpressCreateReqVO;
@@ -69,7 +70,7 @@ public class DeliveryExpressServiceImpl implements DeliveryExpressService {
         if (id == null) {
             throw exception(EXPRESS_CODE_DUPLICATE);
         }
-        if (!express.getId().equals(id)) {
+        if (ObjUtil.notEqual(express.getId(), id)) {
             throw exception(EXPRESS_CODE_DUPLICATE);
         }
     }
@@ -90,7 +91,7 @@ public class DeliveryExpressServiceImpl implements DeliveryExpressService {
         if (deliveryExpress == null) {
             throw exception(EXPRESS_NOT_EXISTS);
         }
-        if (deliveryExpress.getStatus().equals(CommonStatusEnum.DISABLE.getStatus())) {
+        if (CommonStatusEnum.isDisable(deliveryExpress.getStatus())) {
             throw exception(EXPRESS_STATUS_NOT_ENABLE);
         }
         return deliveryExpress;

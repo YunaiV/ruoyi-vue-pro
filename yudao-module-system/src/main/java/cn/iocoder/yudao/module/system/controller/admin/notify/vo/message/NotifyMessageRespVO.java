@@ -31,7 +31,7 @@ public class NotifyMessageRespVO {
     @Schema(description = "模版内容", requiredMode = Schema.RequiredMode.REQUIRED, example = "测试内容")
     private String templateContent;
 
-    @Schema(description = "模版类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "模版类型，对应 system_notify_template_type 字典", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     private Integer templateType;
 
     @Schema(description = "模版参数", requiredMode = Schema.RequiredMode.REQUIRED)

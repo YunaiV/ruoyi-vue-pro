@@ -7,7 +7,6 @@ import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.crm.controller.admin.clue.vo.CrmCluePageReqVO;
 import cn.iocoder.yudao.module.crm.controller.admin.clue.vo.CrmClueSaveReqVO;
 import cn.iocoder.yudao.module.crm.controller.admin.clue.vo.CrmClueTransferReqVO;
-import cn.iocoder.yudao.module.crm.controller.admin.customer.vo.customer.CrmCustomerSaveReqVO;
 import cn.iocoder.yudao.module.crm.dal.dataobject.clue.CrmClueDO;
 import cn.iocoder.yudao.module.crm.dal.dataobject.followup.CrmFollowUpRecordDO;
 import cn.iocoder.yudao.module.crm.dal.mysql.clue.CrmClueMapper;
@@ -110,6 +109,11 @@ public class CrmClueServiceImpl implements CrmClueService {
         LogRecordContext.putVariable("clueName", oldClue.getName());
     }
 
+    /**
+     * 校验关联的数据都存在
+     *
+     * @param reqVO 新增/修改请求 VO
+     */
     private void validateRelationDataExists(CrmClueSaveReqVO reqVO) {
         // 校验负责人
         if (Objects.nonNull(reqVO.getOwnerUserId()) &&
@@ -123,10 +127,10 @@ public class CrmClueServiceImpl implements CrmClueService {
             success = CRM_CLUE_FOLLOW_UP_SUCCESS)
     @CrmPermission(bizType = CrmBizTypeEnum.CRM_CLUE, bizId = "#id", level = CrmPermissionLevelEnum.WRITE)
     public void updateClueFollowUp(Long id, LocalDateTime contactNextTime, String contactLastContent) {
-        // 校验线索是否存在
+        // 1. 校验线索是否存在
         CrmClueDO oldClue = validateClueExists(id);
 
-        // 更新线索
+        // 2. 更新线索
         clueMapper.updateById(new CrmClueDO().setId(id).setFollowUpStatus(true).setContactNextTime(contactNextTime)
                 .setContactLastTime(LocalDateTime.now()).setContactLastContent(contactLastContent));
 
@@ -147,7 +151,7 @@ public class CrmClueServiceImpl implements CrmClueService {
         clueMapper.deleteById(id);
 
         // 3. 删除数据权限
-        crmPermissionService.deletePermission(CrmBizTypeEnum.CRM_CLUE.getType(), id);
+        crmPermissionService.deletePermissionByBiz(CrmBizTypeEnum.CRM_CLUE.getType(), id);
 
         // 4. 删除跟进
         followUpRecordService.deleteFollowUpRecordByBiz(CrmBizTypeEnum.CRM_CLUE.getType(), id);
@@ -162,7 +166,7 @@ public class CrmClueServiceImpl implements CrmClueService {
             success = CRM_CLUE_TRANSFER_SUCCESS)
     @CrmPermission(bizType = CrmBizTypeEnum.CRM_CLUE, bizId = "#reqVO.id", level = CrmPermissionLevelEnum.OWNER)
     public void transferClue(CrmClueTransferReqVO reqVO, Long userId) {
-        // 1 校验线索是否存在
+        // 1. 校验线索是否存在
         CrmClueDO clue = validateClueExists(reqVO.getId());
 
         // 2.1 数据权限转移
@@ -193,10 +197,10 @@ public class CrmClueServiceImpl implements CrmClueService {
         // 2.2 更新线索
         clueMapper.updateById(new CrmClueDO().setId(id).setTransformStatus(Boolean.TRUE).setCustomerId(customerId));
         // 2.3 复制跟进记录
-        List<CrmFollowUpRecordDO> followUpRecords = followUpRecordService.getFollowUpRecordByBiz(
+        List<CrmFollowUpRecordDO> followUpRecords = followUpRecordService.getFollowUpRecordListByBiz(
                 CrmBizTypeEnum.CRM_CLUE.getType(), singleton(clue.getId()));
         if (CollUtil.isNotEmpty(followUpRecords)) {
-            followUpRecordService.createFollowUpRecordBatch(convertList(followUpRecords, record ->
+            followUpRecordService.createFollowUpRecordList(convertList(followUpRecords, record ->
                     BeanUtils.toBean(record, CrmFollowUpCreateReqBO.class)
                             .setBizType(CrmBizTypeEnum.CRM_CUSTOMER.getType()).setBizId(customerId)));
         }
@@ -205,12 +209,18 @@ public class CrmClueServiceImpl implements CrmClueService {
         LogRecordContext.putVariable("clueName", clue.getName());
     }
 
+    /**
+     * 校验线索存在
+     *
+     * @param id 线索编号
+     * @return 线索
+     */
     private CrmClueDO validateClueExists(Long id) {
-        CrmClueDO crmClueDO = clueMapper.selectById(id);
-        if (crmClueDO == null) {
+        CrmClueDO clue = clueMapper.selectById(id);
+        if (clue == null) {
             throw exception(CLUE_NOT_EXISTS);
         }
-        return crmClueDO;
+        return clue;
     }
 
     @Override

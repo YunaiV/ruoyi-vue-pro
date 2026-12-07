@@ -54,7 +54,7 @@ public interface CombinationRecordService {
      * @param orderId 订单编号
      * @return 拼团记录
      */
-    CombinationRecordDO getCombinationRecord(Long userId, Long orderId);
+    CombinationRecordDO getCombinationRecordByUserIdAndOrderId(Long userId, Long orderId);
 
     /**
      * 【下单前】校验是否满足拼团活动条件
@@ -111,7 +111,7 @@ public interface CombinationRecordService {
      * @param id 拼团记录编号
      * @return 拼团记录
      */
-    CombinationRecordDO getCombinationRecordById(Long id);
+    CombinationRecordDO getCombinationRecord(Long id);
 
     /**
      * 获取指定团长编号的拼团记录
@@ -127,7 +127,7 @@ public interface CombinationRecordService {
      * @param ids 记录编号集合
      * @return 拼团记录列表
      */
-    List<CombinationRecordDO> getCombinationRecordListByIds(Collection<Long> ids);
+    List<CombinationRecordDO> getCombinationRecordList(Collection<Long> ids);
 
     /**
      * 获得指定编号的拼团记录 Map
@@ -135,8 +135,8 @@ public interface CombinationRecordService {
      * @param ids 记录编号集合
      * @return 拼团记录 Map
      */
-    default Map<Long, CombinationRecordDO> getCombinationRecordMapByIds(Collection<Long> ids) {
-        return convertMap(getCombinationRecordListByIds(ids), CombinationRecordDO::getId);
+    default Map<Long, CombinationRecordDO> getCombinationRecordMap(Collection<Long> ids) {
+        return convertMap(getCombinationRecordList(ids), CombinationRecordDO::getId);
     }
 
     /**
@@ -155,7 +155,7 @@ public interface CombinationRecordService {
      * @param headId      团长编号，允许空。目的 headId 设置为 {@link CombinationRecordDO#HEAD_ID_GROUP} 时，可以设置
      * @return 拼团记录数量 Map
      */
-    Map<Long, Integer> getCombinationRecordCountMapByActivity(Collection<Long> activityIds,
+    Map<Long, Integer> getCombinationRecordCountMapByActivityIds(Collection<Long> activityIds,
                                                               @Nullable Integer status,
                                                               @Nullable Long headId);
 

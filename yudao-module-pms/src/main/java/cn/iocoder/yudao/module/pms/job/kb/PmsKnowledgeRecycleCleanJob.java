@@ -27,8 +27,8 @@ public class PmsKnowledgeRecycleCleanJob implements JobHandler {
     @TenantJob
     public String execute(String param) {
         LocalDateTime deleteTime = LocalDateTime.now().minusDays(RETAIN_DAYS);
-        int cleanCount = recycleService.deleteExpiredRecycleRecords(deleteTime);
-        log.info("[execute][清理知识库到期回收站记录 ({}) 条]", cleanCount);
+        int cleanCount = recycleService.deleteExpiredRecycleRecordList(deleteTime);
+        log.info("[execute][cleanCount({}) 清理知识库到期回收站记录完成]", cleanCount);
         return String.format("清理知识库到期回收站记录 %s 条", cleanCount);
     }
 

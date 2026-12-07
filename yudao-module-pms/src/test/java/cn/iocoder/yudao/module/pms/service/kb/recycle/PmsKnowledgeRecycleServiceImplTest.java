@@ -110,8 +110,10 @@ public class PmsKnowledgeRecycleServiceImplTest extends BaseDbUnitTest {
         libraryMapper.insert(library);
         PmsKnowledgeLibraryMemberDO member = randomMemberDO(library.getId(), userId);
         memberMapper.insert(member);
+        // mock 方法
         when(memberService.validateLibraryReadable(library.getId(), userId)).thenReturn(library);
         when(memberService.getMemberByLibraryIdAndUserId(library.getId(), userId)).thenReturn(member);
+        // mock 数据
         PmsKnowledgeDocumentDO parent = randomDocumentDO(library.getId(), 0L, 0L);
         documentMapper.insert(parent);
         PmsKnowledgeDocumentDO child = randomDocumentDO(library.getId(), 0L, parent.getId());
@@ -139,8 +141,10 @@ public class PmsKnowledgeRecycleServiceImplTest extends BaseDbUnitTest {
         libraryMapper.insert(library);
         PmsKnowledgeLibraryMemberDO member = randomMemberDO(library.getId(), userId);
         memberMapper.insert(member);
+        // mock 方法
         when(memberService.validateLibraryReadable(library.getId(), userId)).thenReturn(library);
         when(memberService.getMemberByLibraryIdAndUserId(library.getId(), userId)).thenReturn(member);
+        // mock 数据
         PmsKnowledgeFolderDO deletedFolder = randomFolderDO(library.getId(), 0L);
         folderMapper.insert(deletedFolder);
         PmsKnowledgeFolderDO normalFolder = randomFolderDO(library.getId(), 0L);
@@ -168,8 +172,10 @@ public class PmsKnowledgeRecycleServiceImplTest extends BaseDbUnitTest {
         libraryMapper.insert(library);
         PmsKnowledgeLibraryMemberDO member = randomMemberDO(library.getId(), userId);
         memberMapper.insert(member);
+        // mock 方法
         when(memberService.validateLibraryReadable(library.getId(), userId)).thenReturn(library);
         when(memberService.getMemberByLibraryIdAndUserId(library.getId(), userId)).thenReturn(member);
+        // mock 数据
         PmsKnowledgeDocumentDO parent = randomDocumentDO(library.getId(), 0L, 0L);
         documentMapper.insert(parent);
         PmsKnowledgeDocumentDO child = randomDocumentDO(library.getId(), 0L, parent.getId());
@@ -195,8 +201,10 @@ public class PmsKnowledgeRecycleServiceImplTest extends BaseDbUnitTest {
         libraryMapper.insert(library);
         PmsKnowledgeLibraryMemberDO member = randomMemberDO(library.getId(), userId);
         memberMapper.insert(member);
+        // mock 方法
         when(memberService.validateLibraryReadable(library.getId(), userId)).thenReturn(library);
         when(memberService.getMemberByLibraryIdAndUserId(library.getId(), userId)).thenReturn(member);
+        // mock 数据
         PmsKnowledgeDocumentDO document = randomDocumentDO(library.getId(), 0L, 0L);
         documentMapper.insert(document);
         recycleService.recycleDocument(document, Collections.singletonList(document), userId);
@@ -225,19 +233,21 @@ public class PmsKnowledgeRecycleServiceImplTest extends BaseDbUnitTest {
         libraryMapper.insert(library);
         PmsKnowledgeLibraryMemberDO member = randomMemberDO(library.getId(), userId);
         memberMapper.insert(member);
+        // mock 方法
         when(memberService.validateLibraryReadable(library.getId(), userId)).thenReturn(library);
         when(memberService.getMemberByLibraryIdAndUserId(library.getId(), userId)).thenReturn(member);
+        // mock 数据
         PmsKnowledgeDocumentDO editableDocument = randomDocumentDO(library.getId(), 0L, 0L);
         documentMapper.insert(editableDocument);
         PmsKnowledgeDocumentDO previewDocument = randomDocumentDO(library.getId(), 0L, 0L);
         documentMapper.insert(previewDocument);
         recycleService.recycleDocument(editableDocument, Collections.singletonList(editableDocument), userId);
         recycleService.recycleDocument(previewDocument, Collections.singletonList(previewDocument), userId);
+
+        // mock 方法
         Map<Long, Integer> levelMap = new LinkedHashMap<>();
         levelMap.put(editableDocument.getPermissionId(), PmsKnowledgeContentLevelEnum.EDIT.getLevel());
         levelMap.put(previewDocument.getPermissionId(), PmsKnowledgeContentLevelEnum.PREVIEW.getLevel());
-
-        // mock 方法
         when(contentPermissionService.getCurrentUserContentPermissionLevelMap(anyCollection(), eq(library.getId()), eq(userId)))
                 .thenReturn(levelMap);
 
@@ -257,8 +267,10 @@ public class PmsKnowledgeRecycleServiceImplTest extends BaseDbUnitTest {
         libraryMapper.insert(library);
         PmsKnowledgeLibraryMemberDO member = randomMemberDO(library.getId(), userId);
         memberMapper.insert(member);
+        // mock 方法
         when(memberService.validateLibraryReadable(library.getId(), userId)).thenReturn(library);
         when(memberService.getMemberByLibraryIdAndUserId(library.getId(), userId)).thenReturn(member);
+        // mock 数据
         Long sharedEntityId = 100L;
         Long editablePermissionId = randomLongId();
         Long previewPermissionId = randomLongId();
@@ -270,11 +282,11 @@ public class PmsKnowledgeRecycleServiceImplTest extends BaseDbUnitTest {
         documentMapper.insert(document);
         recycleService.recycleFolder(folder, Collections.singletonList(folder), Collections.emptyList(), userId);
         recycleService.recycleDocument(document, Collections.singletonList(document), userId);
+
+        // mock 方法
         Map<Long, Integer> levelMap = new LinkedHashMap<>();
         levelMap.put(editablePermissionId, PmsKnowledgeContentLevelEnum.EDIT.getLevel());
         levelMap.put(previewPermissionId, PmsKnowledgeContentLevelEnum.PREVIEW.getLevel());
-
-        // mock 方法
         when(contentPermissionService.getCurrentUserContentPermissionLevelMap(anyCollection(), eq(library.getId()), eq(userId)))
                 .thenReturn(levelMap);
 
@@ -314,7 +326,7 @@ public class PmsKnowledgeRecycleServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testCleanExpiredRecycleRecords_onlyDeletesExpired() {
+    public void testDeleteExpiredRecycleRecordList_onlyDeletesExpired() {
         // mock 数据
         Long userId = randomLongId();
         PmsKnowledgeLibraryDO library = randomLibraryDO();
@@ -331,7 +343,7 @@ public class PmsKnowledgeRecycleServiceImplTest extends BaseDbUnitTest {
         recycleService.recycleDocument(recentDocument, Collections.singletonList(recentDocument), userId);
 
         // 调用
-        int cleanCount = recycleService.deleteExpiredRecycleRecords(LocalDateTime.now().minusDays(30));
+        int cleanCount = recycleService.deleteExpiredRecycleRecordList(LocalDateTime.now().minusDays(30));
 
         // 断言
         assertEquals(1, cleanCount);
@@ -340,9 +352,9 @@ public class PmsKnowledgeRecycleServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testDeleteExpiredRecycleRecords_empty() {
+    public void testDeleteExpiredRecycleRecordList_empty() {
         // 调用
-        int cleanCount = recycleService.deleteExpiredRecycleRecords(LocalDateTime.now().minusDays(30));
+        int cleanCount = recycleService.deleteExpiredRecycleRecordList(LocalDateTime.now().minusDays(30));
 
         // 断言
         assertEquals(0, cleanCount);

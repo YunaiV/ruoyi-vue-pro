@@ -80,6 +80,12 @@ public interface WmsWarehouseService {
      */
     List<WmsWarehouseDO> getWarehouseList(Collection<Long> ids);
 
+    /**
+     * 按编号集合获得仓库 Map
+     *
+     * @param ids 编号集合
+     * @return 仓库 Map
+     */
     default Map<Long, WmsWarehouseDO> getWarehouseMap(Collection<Long> ids) {
         return convertMap(getWarehouseList(ids), WmsWarehouseDO::getId);
     }

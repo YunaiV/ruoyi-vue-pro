@@ -7,7 +7,10 @@ import cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.bpm.api.task.BpmProcessInstanceApi;
 import cn.iocoder.yudao.module.bpm.api.task.dto.BpmProcessInstanceCreateReqDTO;
+import cn.iocoder.yudao.module.bpm.enums.task.BpmProcessInstanceStatusEnum;
+import cn.iocoder.yudao.module.crm.controller.admin.contract.vo.contract.CrmContractSaveReqVO;
 import cn.iocoder.yudao.module.crm.dal.dataobject.contract.CrmContractDO;
+import cn.iocoder.yudao.module.crm.dal.dataobject.contract.CrmContractProductDO;
 import cn.iocoder.yudao.module.crm.dal.dataobject.permission.CrmPermissionDO;
 import cn.iocoder.yudao.module.crm.dal.mysql.contract.CrmContractMapper;
 import cn.iocoder.yudao.module.crm.dal.mysql.contract.CrmContractProductMapper;
@@ -20,6 +23,7 @@ import cn.iocoder.yudao.module.crm.service.business.CrmBusinessService;
 import cn.iocoder.yudao.module.crm.service.contact.CrmContactService;
 import cn.iocoder.yudao.module.crm.service.customer.CrmCustomerService;
 import cn.iocoder.yudao.module.crm.service.permission.CrmPermissionService;
+import cn.iocoder.yudao.module.crm.service.permission.bo.CrmPermissionCreateReqBO;
 import cn.iocoder.yudao.module.crm.service.product.CrmProductService;
 import cn.iocoder.yudao.module.crm.service.receivable.CrmReceivableService;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
@@ -37,13 +41,15 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
+import java.math.BigDecimal;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
-import static cn.iocoder.yudao.module.crm.enums.ErrorCodeConstants.CRM_PERMISSION_DENIED;
+import static cn.iocoder.yudao.module.crm.enums.ErrorCodeConstants.*;
 import static java.util.Collections.singleton;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
@@ -109,9 +115,8 @@ public class CrmContractServiceImplTest extends BaseMockitoUnitTest {
         proxyFactory.setProxyTargetClass(true);
         proxyFactory.addAspect(crmPermissionAspect);
         contractServiceProxy = proxyFactory.getProxy();
-        // mock CrmPermissionUtils#isCrmAdmin() 使用的 PermissionCommonApi
+        // mock CrmPermissionUtils#isCrmAdmin() 使用的 PermissionCommonApi，在 mockCrmAdmin 方法中按需 mock 返回值
         springUtilMockedStatic = mockStatic(SpringUtil.class);
-        springUtilMockedStatic.when(() -> SpringUtil.getBean(PermissionCommonApi.class)).thenReturn(permissionCommonApi);
         // mock 登录用户
         MockHttpServletRequest request = new MockHttpServletRequest();
         SecurityFrameworkUtils.setLoginUser(new LoginUser().setId(LOGIN_USER_ID), request);
@@ -229,7 +234,127 @@ public class CrmContractServiceImplTest extends BaseMockitoUnitTest {
         verifyNoInteractions(adminUserApi);
     }
 
+    // ========== 合同金额 ==========
+
+    @Test
+    public void testCreateContract_calculateTotalPrice() {
+        // 准备参数：一个产品项，合同价格 80、数量 2，整单折扣 10%
+        CrmContractSaveReqVO reqVO = new CrmContractSaveReqVO().setName("合同001").setCustomerId(20L)
+                .setOwnerUserId(OWNER_USER_ID).setDiscountPercent(new BigDecimal("10")).setTotalPrice(new BigDecimal("999"))
+                .setProducts(Collections.singletonList(new CrmContractSaveReqVO.Product(1L,
+                        new BigDecimal("100"), new BigDecimal("80"), 2)));
+        // mock 方法（合同编号）
+        when(noRedisDAO.generate(CrmNoRedisDAO.CONTRACT_NO_PREFIX)).thenReturn("HT20240101000001");
+
+        // 调用
+        contractService.createContract(reqVO, LOGIN_USER_ID);
+        // 断言：产品总金额 = 80 * 2 = 160，合同总金额 = 160 - 160 * 10% = 144，不使用传入的合同金额
+        verify(contractMapper).insert(argThat((CrmContractDO contract) ->
+                Objects.equals(contract.getNo(), "HT20240101000001")
+                        && contract.getTotalProductPrice().compareTo(new BigDecimal("160")) == 0
+                        && contract.getTotalPrice().compareTo(new BigDecimal("144")) == 0));
+        verify(contractProductMapper).insertBatch(argThat((Collection<CrmContractProductDO> contractProducts) ->
+                contractProducts.size() == 1
+                        && contractProducts.iterator().next().getTotalPrice().compareTo(new BigDecimal("160")) == 0));
+        // 断言：负责人的数据权限，属于合同的负责人，不是当前用户
+        verify(crmPermissionService).createPermission(argThat((CrmPermissionCreateReqBO createReqBO) ->
+                Objects.equals(createReqBO.getBizType(), CrmBizTypeEnum.CRM_CONTRACT.getType())
+                        && Objects.equals(createReqBO.getUserId(), OWNER_USER_ID)
+                        && CrmPermissionLevelEnum.isOwner(createReqBO.getLevel())));
+    }
+
+    @Test
+    public void testCreateContract_withoutProducts() {
+        // 准备参数：没有产品项，手工填写合同金额
+        CrmContractSaveReqVO reqVO = new CrmContractSaveReqVO().setName("合同001").setCustomerId(20L)
+                .setOwnerUserId(OWNER_USER_ID).setDiscountPercent(new BigDecimal("10")).setTotalPrice(new BigDecimal("500"));
+        // mock 方法（合同编号）
+        when(noRedisDAO.generate(CrmNoRedisDAO.CONTRACT_NO_PREFIX)).thenReturn("HT20240101000001");
+
+        // 调用
+        contractService.createContract(reqVO, LOGIN_USER_ID);
+        // 断言：产品总金额为 0，合同总金额以传入值为准
+        verify(contractMapper).insert(argThat((CrmContractDO contract) ->
+                contract.getTotalProductPrice().compareTo(BigDecimal.ZERO) == 0
+                        && contract.getTotalPrice().compareTo(new BigDecimal("500")) == 0));
+        verify(contractProductMapper, never()).insertBatch(anyCollection());
+    }
+
+    // ========== 合同状态 ==========
+
+    @Test
+    public void testUpdateContract_approved() {
+        // 准备参数
+        CrmContractSaveReqVO reqVO = new CrmContractSaveReqVO().setId(CONTRACT_ID).setName("合同001");
+        // mock 方法（合同已审批通过）
+        when(contractMapper.selectById(CONTRACT_ID)).thenReturn(new CrmContractDO().setId(CONTRACT_ID)
+                .setName("合同001").setAuditStatus(CrmAuditStatusEnum.APPROVE.getStatus()));
+
+        // 调用，并断言异常：只有草稿、审批中可以编辑
+        assertServiceException(() -> contractService.updateContract(reqVO), CONTRACT_UPDATE_FAIL_NOT_DRAFT);
+        // 断言：未更新合同和产品项
+        verify(contractMapper, never()).updateById(any(CrmContractDO.class));
+        verifyNoInteractions(contractProductMapper);
+    }
+
+    @Test
+    public void testUpdateContractAuditStatus_approve() {
+        // mock 方法（合同审批中）
+        when(contractMapper.selectById(CONTRACT_ID)).thenReturn(new CrmContractDO().setId(CONTRACT_ID)
+                .setName("合同001").setAuditStatus(CrmAuditStatusEnum.PROCESS.getStatus()));
+
+        // 调用：入参是流程实例事件里的状态
+        contractService.updateContractAuditStatus(CONTRACT_ID, BpmProcessInstanceStatusEnum.APPROVE.getStatus());
+        // 断言：只更新审批状态
+        verify(contractMapper).updateById(argThat((CrmContractDO contract) ->
+                Objects.equals(contract.getId(), CONTRACT_ID)
+                        && Objects.equals(contract.getAuditStatus(), CrmAuditStatusEnum.APPROVE.getStatus())
+                        && contract.getProcessInstanceId() == null));
+    }
+
+    @Test
+    public void testUpdateContractAuditStatus_notProcess() {
+        // mock 方法（合同是草稿）
+        when(contractMapper.selectById(CONTRACT_ID)).thenReturn(new CrmContractDO().setId(CONTRACT_ID)
+                .setName("合同001").setAuditStatus(CrmAuditStatusEnum.DRAFT.getStatus()));
+
+        // 调用，并断言异常：只有审批中可以更新审批结果
+        assertServiceException(() -> contractService.updateContractAuditStatus(CONTRACT_ID,
+                BpmProcessInstanceStatusEnum.APPROVE.getStatus()), CONTRACT_UPDATE_AUDIT_STATUS_FAIL_NOT_PROCESS);
+        // 断言：未更新
+        verify(contractMapper, never()).updateById(any(CrmContractDO.class));
+    }
+
+    // ========== 删除合同 ==========
+
+    @Test
+    public void testDeleteContract_success() {
+        // mock 方法（合同记录；没有被回款使用）
+        when(contractMapper.selectById(CONTRACT_ID)).thenReturn(new CrmContractDO().setId(CONTRACT_ID).setName("合同001"));
+
+        // 调用
+        contractService.deleteContract(CONTRACT_ID);
+        // 断言：删除合同、合同产品和数据权限
+        verify(contractMapper).deleteById(CONTRACT_ID);
+        verify(contractProductMapper).deleteByContractId(CONTRACT_ID);
+        verify(crmPermissionService).deletePermissionByBiz(CrmBizTypeEnum.CRM_CONTRACT.getType(), CONTRACT_ID);
+    }
+
+    @Test
+    public void testDeleteContract_hasReceivable() {
+        // mock 方法（合同记录；已被回款使用）
+        when(contractMapper.selectById(CONTRACT_ID)).thenReturn(new CrmContractDO().setId(CONTRACT_ID).setName("合同001"));
+        when(receivableService.getReceivableCountByContractId(CONTRACT_ID)).thenReturn(1L);
+
+        // 调用，并断言异常
+        assertServiceException(() -> contractService.deleteContract(CONTRACT_ID), CONTRACT_DELETE_FAIL);
+        // 断言：未删除
+        verify(contractMapper, never()).deleteById(CONTRACT_ID);
+        verifyNoInteractions(contractProductMapper, crmPermissionService);
+    }
+
     private void mockCrmAdmin(boolean crmAdmin) {
+        springUtilMockedStatic.when(() -> SpringUtil.getBean(PermissionCommonApi.class)).thenReturn(permissionCommonApi);
         when(permissionCommonApi.hasAnyRoles(LOGIN_USER_ID, RoleCodeEnum.CRM_ADMIN.getCode())).thenReturn(crmAdmin);
     }
 

@@ -3,7 +3,6 @@ package cn.iocoder.yudao.module.member.service.level;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.NumberUtil;
 import cn.hutool.core.util.ObjUtil;
-import cn.hutool.core.util.ObjectUtil;
 import cn.iocoder.yudao.module.member.controller.admin.level.vo.level.MemberLevelCreateReqVO;
 import cn.iocoder.yudao.module.member.controller.admin.level.vo.level.MemberLevelListReqVO;
 import cn.iocoder.yudao.module.member.controller.admin.level.vo.level.MemberLevelUpdateReqVO;
@@ -79,7 +78,7 @@ public class MemberLevelServiceImpl implements MemberLevelService {
     public void deleteLevel(Long id) {
         // 校验存在
         validateLevelExists(id);
-        // 校验分组下是否有用户
+        // 校验等级下是否有用户
         validateLevelHasUser(id);
         // 删除
         memberLevelMapper.deleteById(id);
@@ -100,7 +99,7 @@ public class MemberLevelServiceImpl implements MemberLevelService {
             if (ObjUtil.notEqual(levelDO.getName(), name)) {
                 continue;
             }
-            if (id == null || !id.equals(levelDO.getId())) {
+            if (ObjUtil.notEqual(levelDO.getId(), id)) {
                 throw exception(LEVEL_NAME_EXISTS, levelDO.getName());
             }
         }
@@ -112,8 +111,7 @@ public class MemberLevelServiceImpl implements MemberLevelService {
             if (ObjUtil.notEqual(levelDO.getLevel(), level)) {
                 continue;
             }
-
-            if (id == null || !id.equals(levelDO.getId())) {
+            if (ObjUtil.notEqual(levelDO.getId(), id)) {
                 throw exception(LEVEL_VALUE_EXISTS, levelDO.getLevel(), levelDO.getName());
             }
         }
@@ -122,17 +120,16 @@ public class MemberLevelServiceImpl implements MemberLevelService {
     @VisibleForTesting
     void validateExperienceOutRange(List<MemberLevelDO> list, Long id, Integer level, Integer experience) {
         for (MemberLevelDO levelDO : list) {
-            if (levelDO.getId().equals(id)) {
+            if (ObjUtil.equals(levelDO.getId(), id)) {
                 continue;
             }
-
             if (levelDO.getLevel() < level) {
                 // 经验大于前一个等级
                 if (experience <= levelDO.getExperience()) {
                     throw exception(LEVEL_EXPERIENCE_MIN, levelDO.getName(), levelDO.getExperience());
                 }
             } else if (levelDO.getLevel() > level) {
-                //小于下一个级别
+                // 小于下一个级别
                 if (experience >= levelDO.getExperience()) {
                     throw exception(LEVEL_EXPERIENCE_MAX, levelDO.getName(), levelDO.getExperience());
                 }
@@ -270,7 +267,7 @@ public class MemberLevelServiceImpl implements MemberLevelService {
     private MemberLevelDO calculateNewLevel(MemberUserDO user, int userExperience) {
         List<MemberLevelDO> list = getEnableLevelList();
         if (CollUtil.isEmpty(list)) {
-            log.warn("计算会员等级失败：会员等级配置不存在");
+            log.warn("[calculateNewLevel][userId({}) 没有开启的会员等级配置，不计算等级]", user.getId());
             return null;
         }
 
@@ -279,18 +276,23 @@ public class MemberLevelServiceImpl implements MemberLevelService {
                 .max(Comparator.nullsFirst(Comparator.comparing(MemberLevelDO::getLevel)))
                 .orElse(null);
         if (matchLevel == null) {
-            log.warn("计算会员等级失败：未找到会员{}经验{}对应的等级配置", user.getId(), userExperience);
+            log.warn("[calculateNewLevel][userId({}) userExperience({}) 未找到对应的等级配置]", user.getId(), userExperience);
             return null;
         }
 
         // 等级没有变化
-        if (ObjectUtil.equal(matchLevel.getId(), user.getLevelId())) {
+        if (ObjUtil.equals(matchLevel.getId(), user.getLevelId())) {
             return null;
         }
 
         return matchLevel;
     }
 
+    /**
+     * 给会员发送等级变动消息，目前还没有实现
+     *
+     * @param level 变动后的等级；管理员取消等级时为空
+     */
     private void notifyMemberLevelChange(Long userId, MemberLevelDO level) {
         //todo: 给会员发消息
     }

@@ -48,7 +48,7 @@ public class IotAlertRecordServiceImpl implements IotAlertRecordService {
             return;
         }
         // 批量更新告警记录的处理状态
-        alertRecordMapper.updateList(ids, IotAlertRecordDO.builder()
+        alertRecordMapper.updateByIds(ids, IotAlertRecordDO.builder()
                 .processStatus(true).processRemark(processRemark).build());
     }
 

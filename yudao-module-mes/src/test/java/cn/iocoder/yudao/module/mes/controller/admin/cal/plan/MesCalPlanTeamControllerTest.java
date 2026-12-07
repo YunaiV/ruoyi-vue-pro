@@ -11,9 +11,9 @@ import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -49,10 +49,10 @@ public class MesCalPlanTeamControllerTest extends BaseMockitoUnitTest {
     @Test
     public void testGetPlanTeamListByPlan_fillTeam() {
         // mock 方法：班组 20 不存在
-        when(planTeamService.getPlanTeamListByPlanId(1L)).thenReturn(List.of(
+        when(planTeamService.getPlanTeamListByPlanId(1L)).thenReturn(Arrays.asList(
                 MesCalPlanTeamDO.builder().id(3L).planId(1L).teamId(20L).remark("缺失").build(),
                 MesCalPlanTeamDO.builder().id(2L).planId(1L).teamId(10L).remark("存在").build()));
-        when(teamService.getTeamMap(List.of(20L, 10L))).thenReturn(Map.of(
+        when(teamService.getTeamMap(Arrays.asList(20L, 10L))).thenReturn(Collections.singletonMap(
                 10L, MesCalTeamDO.builder().id(10L).code("T001").name("A组").build()));
 
         // 调用
@@ -72,7 +72,7 @@ public class MesCalPlanTeamControllerTest extends BaseMockitoUnitTest {
         assertEquals(10L, exists.getTeamId());
         assertEquals("T001", exists.getTeamCode());
         assertEquals("A组", exists.getTeamName());
-        verify(teamService).getTeamMap(List.of(20L, 10L));
+        verify(teamService).getTeamMap(Arrays.asList(20L, 10L));
     }
 
 }

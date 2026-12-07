@@ -64,6 +64,11 @@ public class MpFreePublishController {
         return success(new PageResult<>(publicationRecords.getItems(), publicationRecords.getTotalCount().longValue()));
     }
 
+    /**
+     * 给已发布的每篇图文设置封面图地址，取本系统文件服务里的素材 URL
+     *
+     * @param items 已发布的图文列表
+     */
     private void setFreePublishThumbUrl(List<WxMpFreePublishItem> items) {
         // 1.1 获得 mediaId 数组
         Set<String> mediaIds = new HashSet<>();
@@ -72,8 +77,8 @@ public class MpFreePublishController {
             return;
         }
         // 1.2 批量查询对应的 Media 素材
-        Map<String, MpMaterialDO> materials = CollectionUtils.convertMap(mpMaterialService.getMaterialListByMediaId(mediaIds),
-                MpMaterialDO::getMediaId);
+        List<MpMaterialDO> materialList = mpMaterialService.getMaterialListByMediaIds(mediaIds);
+        Map<String, MpMaterialDO> materials = CollectionUtils.convertMap(materialList, MpMaterialDO::getMediaId);
 
         // 2. 设置回 WxMpFreePublishItem 记录
         items.forEach(item -> item.getContent().getNewsItem().forEach(newsItem ->
@@ -99,7 +104,7 @@ public class MpFreePublishController {
     }
 
     @DeleteMapping("/delete")
-    @Operation(summary = "删除草稿")
+    @Operation(summary = "删除已发布的图文")
     @Parameters({
             @Parameter(name = "accountId", description = "公众号账号的编号", required = true, example = "1024"),
             @Parameter(name = "articleId", description = "发布记录的编号", required = true, example = "2048")

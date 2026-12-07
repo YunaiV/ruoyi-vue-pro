@@ -11,8 +11,6 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.extension.handlers.Jackson3TypeHandler;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 import org.flowable.engine.history.HistoricProcessInstance;
 
 import java.time.LocalDateTime;
@@ -26,8 +24,6 @@ import java.util.List;
 @TableName(value = "oa_official_doc_send", autoResultMap = true)
 @KeySequence("oa_official_doc_send_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class OaOfficialDocSendDO extends BaseDO {
 
     /**

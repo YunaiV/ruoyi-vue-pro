@@ -2,8 +2,8 @@ package cn.iocoder.yudao.module.mp.controller.admin.account;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.mp.controller.admin.account.vo.*;
-import cn.iocoder.yudao.module.mp.convert.account.MpAccountConvert;
 import cn.iocoder.yudao.module.mp.dal.dataobject.account.MpAccountDO;
 import cn.iocoder.yudao.module.mp.service.account.MpAccountService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -58,7 +58,7 @@ public class MpAccountController {
     @PreAuthorize("@ss.hasPermission('mp:account:query')")
     public CommonResult<MpAccountRespVO> getAccount(@RequestParam("id") Long id) {
         MpAccountDO wxAccount = mpAccountService.getAccount(id);
-        return success(MpAccountConvert.INSTANCE.convert(wxAccount));
+        return success(BeanUtils.toBean(wxAccount, MpAccountRespVO.class));
     }
 
     @GetMapping("/page")
@@ -66,7 +66,7 @@ public class MpAccountController {
     @PreAuthorize("@ss.hasPermission('mp:account:query')")
     public CommonResult<PageResult<MpAccountRespVO>> getAccountPage(@Valid MpAccountPageReqVO pageVO) {
         PageResult<MpAccountDO> pageResult = mpAccountService.getAccountPage(pageVO);
-        return success(MpAccountConvert.INSTANCE.convertPage(pageResult));
+        return success(BeanUtils.toBean(pageResult, MpAccountRespVO.class));
     }
 
     @GetMapping("/list-all-simple")
@@ -74,7 +74,7 @@ public class MpAccountController {
     @PreAuthorize("@ss.hasPermission('mp:account:query')")
     public CommonResult<List<MpAccountSimpleRespVO>> getSimpleAccounts() {
         List<MpAccountDO> list = mpAccountService.getAccountList();
-        return success(MpAccountConvert.INSTANCE.convertList02(list));
+        return success(BeanUtils.toBean(list, MpAccountSimpleRespVO.class));
     }
 
     @PutMapping("/generate-qr-code")

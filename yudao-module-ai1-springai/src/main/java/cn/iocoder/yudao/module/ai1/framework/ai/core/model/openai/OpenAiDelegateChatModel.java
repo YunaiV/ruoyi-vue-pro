@@ -1,7 +1,8 @@
 package cn.iocoder.yudao.module.ai1.framework.ai.core.model.openai;
 
 import cn.hutool.core.util.ObjUtil;
-import lombok.RequiredArgsConstructor;
+import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.framework.common.util.collection.SetUtils;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
@@ -9,24 +10,30 @@ import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.openai.OpenAiChatModel;
+import org.springframework.ai.openai.OpenAiChatOptions;
 import reactor.core.publisher.Flux;
 
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * 复用 {@link OpenAiChatModel} 的 {@link ChatModel} 实现类
  *
- * OpenAI、Azure OpenAI，以及其它复用 OpenAiChatModel 的兼容平台（Grok 等，具体见 AiAutoConfiguration、AiModelFactoryImpl），
- * 都经过本类调用 {@link OpenAiChatModel}
+ * OpenAI 的厂商中转、Azure OpenAI，以及其它复用 OpenAiChatModel 的兼容平台（Grok 等，具体见 AiAutoConfiguration、AiModelFactoryImpl），
+ * 都经过本类调用 {@link OpenAiChatModel}；AiModelFactoryImpl 创建的 OpenAI 官方端点改走 Responses API，见 {@link OpenAiResponsesDelegateChatModel}
  *
- * 只补充流式思考内容的本次增量（见 {@link #stream(Prompt)}），工具调用、续调用回传思考内容、默认选项都原样交给 {@link OpenAiChatModel}
+ * 只补充两点，工具调用、续调用回传思考内容、默认选项都原样交给 {@link OpenAiChatModel}：
+ * 1. 流式思考内容的本次增量，见 {@link #stream(Prompt)}
+ * 2. OpenAI 官方端点：不接受 temperature 的型号及推理强度，发送前去掉 temperature，见 {@link #isTemperatureUnsupported(String, String)}
  *
  * @author 芋道源码
  */
-@RequiredArgsConstructor
 public class OpenAiDelegateChatModel implements ChatModel {
 
     /**
@@ -39,13 +46,55 @@ public class OpenAiDelegateChatModel implements ChatModel {
     public static final String REASONING_CONTENT_DELTA = "reasoningContentDelta";
 
     /**
+     * OpenAI 官方端点的主机，含数据驻留端点（如 eu.api.openai.com）
+     */
+    private static final String OFFICIAL_HOST = "api.openai.com";
+
+    private static final String REASONING_EFFORT_NONE = "none";
+    /**
+     * 型号标识的日期快照后缀，例如 gpt-5-2025-08-07
+     */
+    private static final Pattern SNAPSHOT_SUFFIX = Pattern.compile("-\\d{4}-\\d{2}-\\d{2}$");
+    /**
+     * 全档不接受 temperature 的型号：gpt-6.2-astra、gpt-6.2-sol 全档拒绝；gpt-6-astra、gpt-6.1-sol 不支持 none；
+     * gpt-5、gpt-5-mini、gpt-5-nano 任意推理强度都拒绝
+     */
+    private static final Set<String> TEMPERATURE_UNSUPPORTED_MODELS = SetUtils.asSet(
+            "gpt-6.2-astra", "gpt-6.2-sol", "gpt-6-astra", "gpt-6.1-sol",
+            "gpt-5", "gpt-5-mini", "gpt-5-nano");
+    /**
+     * 默认推理强度不为 none 的型号：推理强度为 none 时才接受 temperature
+     */
+    private static final Set<String> DEFAULT_REASONING_MODELS = SetUtils.asSet(
+            "gpt-6.1-terra", "gpt-6-sol", "gpt-6-luna");
+    /**
+     * 默认推理强度为 none 的型号：指定 none 以外的推理强度时不接受 temperature
+     */
+    private static final Set<String> DEFAULT_NONE_REASONING_MODELS = SetUtils.asSet(
+            "gpt-5.2", "gpt-5.4", "gpt-5.4-mini", "gpt-5.4-nano");
+
+    /**
      * 被复用的 {@link OpenAiChatModel}
      */
     private final ChatModel openAiChatModel;
+    /**
+     * 是否为 OpenAI 官方端点；只有官方端点按 {@link #isTemperatureUnsupported(String, String)} 去掉 temperature，
+     * 厂商代理、Azure 及其它复用 OpenAiChatModel 的平台保持原样
+     */
+    private final boolean officialEndpoint;
+
+    public OpenAiDelegateChatModel(ChatModel openAiChatModel) {
+        this(openAiChatModel, false);
+    }
+
+    public OpenAiDelegateChatModel(ChatModel openAiChatModel, boolean officialEndpoint) {
+        this.openAiChatModel = openAiChatModel;
+        this.officialEndpoint = officialEndpoint;
+    }
 
     @Override
     public ChatResponse call(Prompt prompt) {
-        return openAiChatModel.call(prompt);
+        return openAiChatModel.call(removeUnsupportedTemperature(prompt));
     }
 
     /**
@@ -60,8 +109,97 @@ public class OpenAiDelegateChatModel implements ChatModel {
         // 每次调用（含 ChatClient 工具调用的每一轮）独立记录累计值，不放在实例字段，避免缓存的 ChatModel 被并发请求串用
         return Flux.defer(() -> {
             Map<String, String> lastReasoningContents = new HashMap<>();
-            return openAiChatModel.stream(prompt).map(response -> buildReasoningContentDelta(response, lastReasoningContents));
+            return openAiChatModel.stream(removeUnsupportedTemperature(prompt))
+                    .map(response -> buildReasoningContentDelta(response, lastReasoningContents));
         });
+    }
+
+    /**
+     * OpenAI 官方端点：型号及推理强度不接受 temperature 时，去掉请求选项里的 temperature
+     *
+     * 在发给 {@link OpenAiChatModel} 前处理，业务、ChatClient 默认选项回填的温度（如 0.7）也一并去掉；
+     * 工具调用的续调用沿用同一份选项，无需重复处理
+     */
+    private Prompt removeUnsupportedTemperature(Prompt prompt) {
+        if (!officialEndpoint || prompt == null || !(prompt.getOptions() instanceof OpenAiChatOptions)) {
+            return prompt;
+        }
+        OpenAiChatOptions options = (OpenAiChatOptions) prompt.getOptions();
+        if (options.getTemperature() == null
+                || !isTemperatureUnsupported(options.getModel(), options.getReasoningEffort())) {
+            return prompt;
+        }
+        return prompt.mutate().chatOptions(options.mutate().temperature(null).build()).build();
+    }
+
+    /**
+     * 判断 OpenAI 官方型号在该推理强度下是否不接受 temperature
+     *
+     * 依据 OpenAI 官方文档：只有推理强度为 none 时支持 temperature；不支持 none 的型号全档不接受。
+     * 型号标识可带日期快照后缀，例如 gpt-5-2025-08-07；未列出的型号保持原行为
+     *
+     * @param model 型号标识
+     * @param reasoningEffort 请求的推理强度，null 表示使用型号默认值
+     * @return 是否不接受 temperature
+     */
+    public static boolean isTemperatureUnsupported(String model, String reasoningEffort) {
+        String baseModel = getBaseModel(model);
+        if (baseModel == null) {
+            return false;
+        }
+        if (TEMPERATURE_UNSUPPORTED_MODELS.contains(baseModel)) {
+            return true;
+        }
+        if (DEFAULT_REASONING_MODELS.contains(baseModel)) {
+            return !StrUtil.equalsIgnoreCase(REASONING_EFFORT_NONE, reasoningEffort);
+        }
+        if (DEFAULT_NONE_REASONING_MODELS.contains(baseModel)) {
+            return reasoningEffort != null && !StrUtil.equalsIgnoreCase(REASONING_EFFORT_NONE, reasoningEffort);
+        }
+        return false;
+    }
+
+    /**
+     * 判断 OpenAI 官方型号在未指定推理强度时是否默认推理：全档不接受 temperature 的型号、默认推理强度不为 none 的型号
+     *
+     * 型号标识可带日期快照后缀；未列出的型号按不推理处理
+     *
+     * @param model 型号标识
+     * @return 是否默认推理
+     */
+    public static boolean isDefaultReasoningModel(String model) {
+        String baseModel = getBaseModel(model);
+        return baseModel != null && (TEMPERATURE_UNSUPPORTED_MODELS.contains(baseModel)
+                || DEFAULT_REASONING_MODELS.contains(baseModel));
+    }
+
+    /**
+     * 型号标识去掉首尾空白、转小写，并去掉日期快照后缀，例如 gpt-5-2025-08-07 转为 gpt-5
+     *
+     * @param model 型号标识
+     * @return 基础型号标识；model 为 null 时返回 null
+     */
+    public static String getBaseModel(String model) {
+        return model == null ? null : SNAPSHOT_SUFFIX.matcher(model.trim().toLowerCase(Locale.ROOT)).replaceFirst("");
+    }
+
+    /**
+     * 判断 baseUrl 是否为 OpenAI 官方端点：主机为 api.openai.com 或其数据驻留子域名；为空时 SDK 使用官方地址
+     *
+     * @param baseUrl OpenAI 官方 SDK 的 baseUrl
+     * @return 是否为官方端点
+     */
+    public static boolean isOfficialEndpoint(String baseUrl) {
+        if (StrUtil.isBlank(baseUrl)) {
+            return true;
+        }
+        try {
+            String host = URI.create(baseUrl.trim()).getHost();
+            return host != null && (OFFICIAL_HOST.equalsIgnoreCase(host)
+                    || host.toLowerCase(Locale.ROOT).endsWith("." + OFFICIAL_HOST));
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
     }
 
     /**

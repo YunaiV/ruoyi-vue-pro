@@ -32,10 +32,10 @@ public class MesWmProductIssueDetailServiceImpl implements MesWmProductIssueDeta
     private MesWmProductIssueDetailMapper issueDetailMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesWmProductIssueService issueService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesWmProductIssueLineService issueLineService;
     @Resource
     private MesWmWarehouseAreaService warehouseAreaService;
@@ -75,7 +75,7 @@ public class MesWmProductIssueDetailServiceImpl implements MesWmProductIssueDeta
         // 校验主单状态为草稿或待拣货（允许在拣货模式删除明细）
         MesWmProductIssueLineDO line = issueLineService.validateProductIssueLineExists(detail.getLineId());
         MesWmProductIssueDO issue = issueService.validateProductIssueExists(line.getIssueId());
-        if (!ObjectUtils.equalsAny(issue.getStatus(),
+        if (ObjectUtils.notEqualsAny(issue.getStatus(),
                 MesWmProductIssueStatusEnum.PREPARE.getStatus(),
                 MesWmProductIssueStatusEnum.APPROVING.getStatus())) {
             throw exception(WM_PRODUCT_ISSUE_STATUS_INVALID);
@@ -110,6 +110,9 @@ public class MesWmProductIssueDetailServiceImpl implements MesWmProductIssueDeta
         issueDetailMapper.deleteByLineId(lineId);
     }
 
+    /**
+     * 校验领料出库明细存在
+     */
     private void validateProductIssueDetailExists(Long id) {
         if (issueDetailMapper.selectById(id) == null) {
             throw exception(WM_PRODUCT_ISSUE_DETAIL_NOT_EXISTS);

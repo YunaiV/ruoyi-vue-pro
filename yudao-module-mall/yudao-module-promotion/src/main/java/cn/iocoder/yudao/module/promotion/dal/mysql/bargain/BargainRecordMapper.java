@@ -63,7 +63,7 @@ public interface BargainRecordMapper extends BaseMapperX<BargainRecordDO> {
                 .eq(BargainRecordDO::getBargainPrice, whereBargainPrice));
     }
 
-    default Map<Long, Integer> selectUserCountByActivityIdsAndStatus(Collection<Long> activityIds, Integer status) {
+    default Map<Long, Integer> selectUserCountMapByActivityIdsAndStatus(Collection<Long> activityIds, Integer status) {
         // SQL count 查询
         List<Map<String, Object>> result = selectMaps(new QueryWrapper<BargainRecordDO>()
                 .select("COUNT(DISTINCT(user_id)) AS userCount, activity_id AS activityId")
@@ -96,7 +96,7 @@ public interface BargainRecordMapper extends BaseMapperX<BargainRecordDO> {
                 .orderByDesc(BargainRecordDO::getId));
     }
 
-    default PageResult<BargainRecordDO> selectBargainRecordPage(Long userId, PageParam pageParam) {
+    default PageResult<BargainRecordDO> selectPageByUserId(Long userId, PageParam pageParam) {
         return selectPage(pageParam, new LambdaQueryWrapperX<BargainRecordDO>()
                 .eq(BargainRecordDO::getUserId, userId)
                 .orderByDesc(BargainRecordDO::getId));

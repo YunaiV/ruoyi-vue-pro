@@ -53,7 +53,7 @@ public class BpmTaskCandidateExpressionStrategy implements BpmTaskCandidateStrat
             if (ex.getCause() != null && ex.getCause() instanceof PropertyNotFoundException) {
                 return Sets.newHashSet();
             }
-            log.error("[calculateUsersByActivity][表达式({}) 变量({}) 解析报错", param, variables, ex);
+            log.error("[calculateUsersByActivity][表达式({}) 变量({}) 解析报错]", param, variables, ex);
             throw ex;
         }
     }

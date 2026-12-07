@@ -7,7 +7,7 @@ import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
-import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
+import com.baomidou.mybatisplus.extension.handlers.Jackson3TypeHandler;
 import cn.iocoder.yudao.framework.mybatis.core.type.StringListTypeHandler;
 import lombok.*;
 
@@ -23,8 +23,6 @@ import java.util.Map;
 @TableName(value = "ai1_mcp", autoResultMap = true)
 @KeySequence("ai1_mcp_seq") // 用于 Oracle、PostgreSQL、Kingbase、DB2、H2 数据库的主键自增。如果是 MySQL 等数据库，可不写。
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
@@ -54,7 +52,7 @@ public class AiMcpDO extends TenantBaseDO {
     /**
      * 请求头，例如说 {"Authorization":"Bearer xxx"}
      */
-    @TableField(typeHandler = JacksonTypeHandler.class)
+    @TableField(typeHandler = Jackson3TypeHandler.class)
     private Map<String, String> headers;
     /**
      * 完整 MCP 配置，JSON 对象
@@ -94,7 +92,7 @@ public class AiMcpDO extends TenantBaseDO {
     /**
      * 工具快照：最近一次测试连接发现的工具；连接配置变更时清空
      */
-    @TableField(value = "tools_snapshot", typeHandler = JacksonTypeHandler.class)
+    @TableField(value = "tools_snapshot", typeHandler = Jackson3TypeHandler.class)
     private List<Tool> snapshotTools;
 
     /**

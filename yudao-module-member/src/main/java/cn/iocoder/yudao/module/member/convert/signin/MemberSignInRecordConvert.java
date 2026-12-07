@@ -34,7 +34,7 @@ public interface MemberSignInRecordConvert {
         // user 拼接
         Map<Long, MemberUserDO> userMap = convertMap(users, MemberUserDO::getId);
         voPageResult.getList().forEach(record -> MapUtils.findAndThen(userMap, record.getUserId(),
-                memberUserRespDTO -> record.setNickname(memberUserRespDTO.getNickname())));
+                user -> record.setNickname(user.getNickname())));
         return voPageResult;
     }
 
@@ -42,7 +42,7 @@ public interface MemberSignInRecordConvert {
 
     PageResult<AppMemberSignInRecordRespVO> convertPage02(PageResult<MemberSignInRecordDO> pageResult);
 
-    AppMemberSignInRecordRespVO coverRecordToAppRecordVo(MemberSignInRecordDO memberSignInRecordDO);
+    AppMemberSignInRecordRespVO convert02(MemberSignInRecordDO bean);
 
     default MemberSignInRecordDO convert(Long userId, MemberSignInRecordDO lastRecord, List<MemberSignInConfigDO> configs) {
         // 1. 计算是第几天签到

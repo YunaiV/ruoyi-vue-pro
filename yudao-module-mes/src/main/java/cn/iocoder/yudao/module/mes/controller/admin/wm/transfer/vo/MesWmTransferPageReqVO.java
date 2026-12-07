@@ -3,13 +3,9 @@ package cn.iocoder.yudao.module.mes.controller.admin.wm.transfer.vo;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 
 @Schema(description = "管理后台 - MES 转移单分页 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class MesWmTransferPageReqVO extends PageParam {
 
     @Schema(description = "转移单编号", example = "TR2026020001")

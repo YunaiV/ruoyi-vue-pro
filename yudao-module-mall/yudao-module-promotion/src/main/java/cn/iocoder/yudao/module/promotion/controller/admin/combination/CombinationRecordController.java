@@ -48,12 +48,12 @@ public class CombinationRecordController {
             @Valid CombinationRecordReqPageVO pageVO) {
         PageResult<CombinationRecordDO> recordPage = combinationRecordService.getCombinationRecordPage(pageVO);
         // 拼接数据
-        List<CombinationActivityDO> activities = combinationActivityService.getCombinationActivityListByIds(
+        List<CombinationActivityDO> activities = combinationActivityService.getCombinationActivityList(
                 convertSet(recordPage.getList(), CombinationRecordDO::getActivityId));
         List<CombinationProductDO> products = combinationActivityService.getCombinationProductListByActivityIds(
                 convertSet(recordPage.getList(), CombinationRecordDO::getActivityId));
         PageResult<CombinationRecordPageItemRespVO> result = CombinationActivityConvert.INSTANCE.convert(recordPage, activities, products);
-        Map<Long, CombinationRecordDO> headRecords = combinationRecordService.getCombinationRecordMapByIds(
+        Map<Long, CombinationRecordDO> headRecords = combinationRecordService.getCombinationRecordMap(
                 convertSet(recordPage.getList(), CombinationRecordDO::getHeadId,
                         record -> record.getHeadId() != null && record.getHeadId() > 0));
         result.getList().forEach(item -> {

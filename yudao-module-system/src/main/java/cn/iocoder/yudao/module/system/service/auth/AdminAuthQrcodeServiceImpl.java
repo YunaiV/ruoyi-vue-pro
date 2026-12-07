@@ -32,7 +32,7 @@ public class AdminAuthQrcodeServiceImpl implements AdminAuthQrcodeService {
         String secret = IdUtil.simpleUUID();
         qrcodeRedisDAO.create(qrcodeId, DigestUtil.sha256Hex(secret));
         return new AuthQrcodeCreateRespVO().setQrcodeId(qrcodeId).setSecret(secret)
-                .setQrContent(QRCODE_PREFIX + qrcodeId).setExpiresIn((int) AdminAuthQrcodeRedisDAO.EXPIRE_TIME.toSeconds());
+                .setQrContent(QRCODE_PREFIX + qrcodeId).setExpiresIn((int) AdminAuthQrcodeRedisDAO.EXPIRE_TIME.getSeconds());
     }
 
     @Override

@@ -35,6 +35,7 @@ import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.http.Aj
 import cn.iocoder.yudao.module.report.framework.ajreport.core.datasource.jdbc.AjSqlTemplate;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.script.AjScriptExecutor;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.security.AjShareSecurityUtils;
+import cn.iocoder.yudao.module.report.service.ajreport.dataset.AjDataSetDefinitionUtils;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.bo.AjDataSetDefinitionBO;
 import cn.iocoder.yudao.module.report.service.ajreport.datasource.AjDataSourceService;
 import cn.iocoder.yudao.module.system.api.permission.PermissionApi;
@@ -46,17 +47,10 @@ import com.alibaba.fastjson2.JSONReader;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import tools.jackson.core.JacksonException;
-import tools.jackson.core.type.TypeReference;
-import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.MapperFeature;
 import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.ObjectReader;
 import tools.jackson.databind.SerializationFeature;
-import tools.jackson.databind.cfg.CoercionAction;
-import tools.jackson.databind.cfg.CoercionInputShape;
 import tools.jackson.databind.json.JsonMapper;
-import tools.jackson.databind.type.LogicalType;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.starter.annotation.LogRecord;
 import jakarta.annotation.Resource;
@@ -67,7 +61,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.function.Function;
 
@@ -150,20 +143,6 @@ public class AjDataSetServiceImpl implements AjDataSetService {
      */
     static final Set<String> LOGIN_PARAM_NAMES = Collections.unmodifiableSet(new LinkedHashSet<>(
             Arrays.asList(LOGIN_USER_ID, LOGIN_USERNAME, LOGIN_NICKNAME, LOGIN_ROLE_CODES)));
-
-    /**
-     * 数据集定义文件的读取器，同大屏导入 dataset.json 的读取器（AjDashboardServiceImpl）：独立于宿主 Web 的 ObjectMapper，
-     * 不做 XSS 等请求字符串清理，SQL、脚本等文本逐字保留；类型严格，末尾不能有多余内容
-     */
-    private static final ObjectReader DATA_SET_JSON_READER = JsonMapper.builder()
-            .disable(MapperFeature.ALLOW_COERCION_OF_SCALARS)
-            .disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
-            .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
-            .withCoercionConfig(LogicalType.Textual, config -> config
-                    .setCoercion(CoercionInputShape.Integer, CoercionAction.Fail)
-                    .setCoercion(CoercionInputShape.Float, CoercionAction.Fail)
-                    .setCoercion(CoercionInputShape.Boolean, CoercionAction.Fail))
-            .build().readerFor(new TypeReference<List<AjDataSetDefinitionBO>>() {});
 
     /**
      * 结果缓存键的序列化：Map 按键排序，同样的参数得到同样的文本，见 {@link #buildResultCacheKey}
@@ -1317,12 +1296,9 @@ public class AjDataSetServiceImpl implements AjDataSetService {
      * 解析数据集定义文件：同大屏导入的 dataset.json 读取器，文本逐字保留、类型严格；不是 JSON 数组等格式错误整体拒绝
      */
     private static List<AjDataSetDefinitionBO> parseDataSetDefinitions(byte[] content) {
-        if (content == null || StrUtil.isBlank(new String(content, StandardCharsets.UTF_8))) {
-            return Collections.emptyList();
-        }
         try {
-            return DATA_SET_JSON_READER.readValue(content);
-        } catch (JacksonException ex) {
+            return AjDataSetDefinitionUtils.parseDataSetDefinitions(content);
+        } catch (IOException ex) {
             throw exception(AJ_DATA_SET_DEFINITION_INVALID, "文件不是合法的数据集定义 JSON");
         }
     }

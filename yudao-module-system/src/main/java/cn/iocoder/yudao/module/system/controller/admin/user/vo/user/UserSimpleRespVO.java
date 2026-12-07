@@ -19,7 +19,7 @@ public class UserSimpleRespVO {
 
     @Schema(description = "头像")
     private String avatar;
-    @Schema(description = "性别", example = "1")
+    @Schema(description = "用户性别，参见 SexEnum 枚举类", example = "1")
     private Integer sex;
 
     @Schema(description = "部门ID", example = "我是一个用户")

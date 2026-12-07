@@ -180,6 +180,12 @@ public class ImSensitiveWordServiceImpl implements ImSensitiveWordService {
         return sensitiveWordMapper.selectPage(pageReqVO);
     }
 
+    /**
+     * 在指定租户下读取启用的敏感词并构建检测器，同时记下当时的 max(update_time) 作为下次刷新的基线
+     *
+     * @param tenantId 租户编号；关闭多租户时是统一缓存键，不作为查询条件
+     * @return 缓存条目
+     */
     private SensitiveWordBsCache loadFresh(Long tenantId) {
         return TenantUtils.execute(tenantEnable ? tenantId : null, () -> {
             // 先取基线时间再读词库：反过来在两次查询之间出现的新插入会被漏感知
@@ -214,6 +220,9 @@ public class ImSensitiveWordServiceImpl implements ImSensitiveWordService {
         sensitiveWordBsCaches.invalidateAll();
     }
 
+    /**
+     * 校验敏感词存在
+     */
     private void validateSensitiveWordExists(Long id) {
         if (sensitiveWordMapper.selectById(id) == null) {
             throw exception(SENSITIVE_WORD_NOT_EXISTS);

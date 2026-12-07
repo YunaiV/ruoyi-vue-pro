@@ -129,6 +129,11 @@ public class SchedulerManager {
         scheduler.triggerJob(new JobKey(jobHandlerName), data);
     }
 
+    /**
+     * 构建 Cron 触发器
+     *
+     * 触发器以处理器名作为标识。处理器参数和重试配置写入触发器的 JobDataMap，执行时由 JobHandlerInvoker 读取。
+     */
     private Trigger buildTrigger(String jobHandlerName, String jobHandlerParam, String cronExpression,
                                  Integer retryCount, Integer retryInterval) {
         return TriggerBuilder.newTrigger()

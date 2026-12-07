@@ -123,6 +123,7 @@ public class PmsKnowledgeDocumentCommentServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         Long documentId = randomLongId();
         Long userId = randomLongId();
+        // mock 方法
         when(documentService.getDocument(documentId, userId)).thenReturn(new PmsKnowledgeDocumentDO()
                 .setId(documentId).setType(PmsKnowledgeDocumentTypeEnum.FILE.getType()));
 

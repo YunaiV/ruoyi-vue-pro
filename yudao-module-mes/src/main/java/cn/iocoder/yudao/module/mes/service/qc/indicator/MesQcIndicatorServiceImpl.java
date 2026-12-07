@@ -67,6 +67,9 @@ public class MesQcIndicatorServiceImpl implements MesQcIndicatorService {
         indicatorMapper.deleteById(id);
     }
 
+    /**
+     * 校验质检指标的保存数据：编码、名称唯一，结果值属性与结果值类型匹配
+     */
     private void validateIndicatorSaveData(Long id, MesQcIndicatorSaveReqVO saveReqVO) {
         // 校验编码唯一
         validateIndicatorCodeUnique(id, saveReqVO.getCode());
@@ -76,12 +79,18 @@ public class MesQcIndicatorServiceImpl implements MesQcIndicatorService {
         validateResultSpecification(saveReqVO.getResultType(), saveReqVO.getResultSpecification());
     }
 
+    /**
+     * 校验质检指标存在
+     */
     private void validateIndicatorExists(Long id) {
         if (indicatorMapper.selectById(id) == null) {
             throw exception(QC_INDICATOR_NOT_EXISTS);
         }
     }
 
+    /**
+     * 校验质检指标编码唯一
+     */
     private void validateIndicatorCodeUnique(Long id, String code) {
         MesQcIndicatorDO indicator = indicatorMapper.selectByCode(code);
         if (indicator == null) {
@@ -92,6 +101,9 @@ public class MesQcIndicatorServiceImpl implements MesQcIndicatorService {
         }
     }
 
+    /**
+     * 校验质检指标名称唯一
+     */
     private void validateIndicatorNameUnique(Long id, String name) {
         MesQcIndicatorDO indicator = indicatorMapper.selectByName(name);
         if (indicator == null) {
@@ -102,6 +114,9 @@ public class MesQcIndicatorServiceImpl implements MesQcIndicatorService {
         }
     }
 
+    /**
+     * 校验结果值属性：结果值类型是文件或字典时必填
+     */
     private void validateResultSpecification(Integer resultType, String resultSpecification) {
         if (ObjectUtils.equalsAny(resultType, MesQcResultValueTypeEnum.FILE.getType(),
                 MesQcResultValueTypeEnum.DICT.getType())) {

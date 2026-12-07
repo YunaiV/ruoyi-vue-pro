@@ -1,26 +1,27 @@
 package cn.iocoder.yudao.module.ai1.service.workflow;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.ai1.controller.admin.workflow.vo.AiWorkflowPageReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.workflow.vo.AiWorkflowSaveReqVO;
-import cn.iocoder.yudao.module.ai1.controller.admin.workflow.vo.AiWorkflowTestReqVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.workflow.AiWorkflowDO;
 import cn.iocoder.yudao.module.ai1.dal.mysql.workflow.AiWorkflowMapper;
-import com.alibaba.fastjson2.JSONArray;
-import com.alibaba.fastjson2.JSONObject;
-import dev.tinyflow.core.Tinyflow;
+import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraphError;
+import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraphValidator;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.util.Map;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_CODE_EXISTS;
-import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_LLM_NODE_NOT_SUPPORTED;
+import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_GRAPH_INVALID;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_NOT_EXISTS;
 
 /**
@@ -37,8 +38,10 @@ public class AiWorkflowServiceImpl implements AiWorkflowService {
 
     @Override
     public Long createWorkflow(AiWorkflowSaveReqVO createReqVO) {
-        // 1. 参数校验
+        // 1.1 校验标识唯一
         validateCodeUnique(null, createReqVO.getCode());
+        // 1.2 校验图结构：允许保存未完成的图
+        validateGraphStructure(createReqVO.getGraph());
 
         // 2. 插入工作流配置
         AiWorkflowDO workflow = BeanUtils.toBean(createReqVO, AiWorkflowDO.class);
@@ -48,9 +51,12 @@ public class AiWorkflowServiceImpl implements AiWorkflowService {
 
     @Override
     public void updateWorkflow(AiWorkflowSaveReqVO updateReqVO) {
-        // 1. 参数校验
+        // 1.1 校验存在
         validateWorkflowExists(updateReqVO.getId());
+        // 1.2 校验标识唯一
         validateCodeUnique(updateReqVO.getId(), updateReqVO.getCode());
+        // 1.3 校验图结构：允许保存未完成的图
+        validateGraphStructure(updateReqVO.getGraph());
 
         // 2. 更新工作流配置
         AiWorkflowDO workflow = BeanUtils.toBean(updateReqVO, AiWorkflowDO.class);
@@ -66,7 +72,8 @@ public class AiWorkflowServiceImpl implements AiWorkflowService {
         workflowMapper.deleteById(id);
     }
 
-    private AiWorkflowDO validateWorkflowExists(Long id) {
+    @Override
+    public AiWorkflowDO validateWorkflowExists(Long id) {
         if (ObjUtil.isNull(id)) {
             throw exception(WORKFLOW_NOT_EXISTS);
         }
@@ -77,6 +84,9 @@ public class AiWorkflowServiceImpl implements AiWorkflowService {
         return workflow;
     }
 
+    /**
+     * 校验工作流标识唯一；标识为空时不校验
+     */
     private void validateCodeUnique(Long id, String code) {
         if (StrUtil.isBlank(code)) {
             return;
@@ -93,42 +103,39 @@ public class AiWorkflowServiceImpl implements AiWorkflowService {
         }
     }
 
+    /**
+     * 保存前校验工作流图：必须是 JSON 对象；空图草稿不校验，允许先保存基本信息；其它只做结构校验（节点、边），允许保存未完成的图。
+     * 拓扑与节点配置由 validate 接口与执行前的完整校验负责
+     */
+    private void validateGraphStructure(String graph) {
+        List<AiWorkflowGraphError> errors = AiWorkflowRunGraphValidator.validateStructure(graph);
+        if (CollUtil.isNotEmpty(errors)) {
+            throw exception(WORKFLOW_GRAPH_INVALID, errors.get(0).getMessage());
+        }
+    }
+
+    @Override
+    public List<AiWorkflowGraphError> validateWorkflowGraph(String graph) {
+        // 与运行前使用同一完整校验，支持的节点类型与运行一致
+        return AiWorkflowRunGraphValidator.validate(graph).getErrors();
+    }
+
     @Override
     public AiWorkflowDO getWorkflow(Long id) {
         return workflowMapper.selectById(id);
     }
 
     @Override
-    public PageResult<AiWorkflowDO> getWorkflowPage(AiWorkflowPageReqVO pageReqVO) {
-        return workflowMapper.selectPage(pageReqVO);
+    public List<AiWorkflowDO> getWorkflowList(Collection<Long> ids) {
+        if (CollUtil.isEmpty(ids)) {
+            return Collections.emptyList();
+        }
+        return workflowMapper.selectByIds(ids);
     }
 
     @Override
-    public Object testWorkflow(AiWorkflowTestReqVO testReqVO) {
-        // 加载 graph
-        String graph = testReqVO.getGraph() != null ? testReqVO.getGraph()
-                : validateWorkflowExists(testReqVO.getId()).getGraph();
-
-        // 构建 TinyFlow 执行链
-        Tinyflow tinyflow = parseFlowParam(graph);
-
-        // 执行
-        Map<String, Object> variables = testReqVO.getParams();
-        return tinyflow.toChain().executeForResult(variables);
-    }
-
-    private Tinyflow parseFlowParam(String graph) {
-        // TODO @lesan：可以使用 jackson 哇？
-        JSONObject json = JSONObject.parseObject(graph);
-        JSONArray nodeArr = json.getJSONArray("nodes");
-        for (int i = 0; i < nodeArr.size(); i++) {
-            JSONObject node = nodeArr.getJSONObject(i);
-            // 旧的 LLM 节点已断开模型桥接，直接拒绝，避免执行时缺少 LlmProvider
-            if ("llmNode".equals(node.getString("type"))) {
-                throw exception(WORKFLOW_LLM_NODE_NOT_SUPPORTED);
-            }
-        }
-        return new Tinyflow(json.toJSONString());
+    public PageResult<AiWorkflowDO> getWorkflowPage(AiWorkflowPageReqVO pageReqVO) {
+        return workflowMapper.selectPage(pageReqVO);
     }
 
 }

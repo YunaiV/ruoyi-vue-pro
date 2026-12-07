@@ -24,6 +24,7 @@ import cn.iocoder.yudao.module.ai1.service.knowledge.AiKnowledgeService;
 import cn.iocoder.yudao.module.ai1.service.mcp.AiMcpService;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai1.service.requestlog.AiRequestLogService;
+import cn.iocoder.yudao.module.ai1.service.sandbox.AiSandboxConfigService;
 import cn.iocoder.yudao.module.ai1.service.skill.AiSkillService;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
@@ -75,6 +76,8 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
     private AiRequestLogService requestLogService;
     @MockitoBean
     private PermissionCommonApi permissionApi;
+    @MockitoBean
+    private AiSandboxConfigService sandboxConfigService;
 
     // ========== 可见性 ==========
 
@@ -203,6 +206,23 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testCreateAgentMy_maxTokensLimitedByModel() {
+        // 最大 Token 数不能超过默认模型的输出上限；等于上限可以保存
+        when(modelService.validateChatModel(10L, 20L)).thenReturn(new AiModelDO().setId(20L).setMaxOutputTokens(4096));
+        AiAgentSaveReqVO reqVO = buildSaveReqVO();
+        reqVO.setMaxTokens(4097);
+        assertServiceException(() -> agentService.createAgentMy(reqVO, OWNER_ID), AGENT_MAX_TOKENS_EXCEED, 4096);
+
+        reqVO.setMaxTokens(4096);
+        assertEquals(Integer.valueOf(4096), agentMapper.selectById(agentService.createAgentMy(reqVO, OWNER_ID)).getMaxTokens());
+
+        // 历史数据里模型的上限是 0：按没有配置处理，不拦截 Agent 的保存
+        when(modelService.validateChatModel(10L, 20L)).thenReturn(new AiModelDO().setId(20L).setMaxOutputTokens(0));
+        reqVO.setMaxTokens(8000);
+        assertEquals(Integer.valueOf(8000), agentMapper.selectById(agentService.createAgentMy(reqVO, OWNER_ID)).getMaxTokens());
+    }
+
+    @Test
     public void testCreateAgentMy_keepDisabledCapabilityBinding() {
         // 能力关闭时保留绑定（HTML：关闭时保留已选绑定），新增的绑定仍须是本人或已公开的资源
         Long id = agentService.createAgentMy(buildSaveReqVO().setSkillEnabled(false).setSkillIds(List.of(1L, 2L))
@@ -328,6 +348,32 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testCreateAgentMy_subAgent() {
+        // 开启时至少选择一个
+        assertServiceException(() -> agentService.createAgentMy(buildSaveReqVO().setSubAgentEnabled(true)
+                .setSubAgentIds(Collections.emptyList()), OWNER_ID), AGENT_SUB_AGENT_REQUIRED);
+        // 不能选择他人的私有 Agent
+        AiAgentDO others = insertAgent(OTHER_ID, false, CommonStatusEnum.ENABLE.getStatus());
+        assertServiceException(() -> agentService.createAgentMy(buildSaveReqVO().setSubAgentEnabled(true)
+                .setSubAgentIds(List.of(others.getId())), OWNER_ID), AGENT_NOT_ACCESSIBLE, others.getName());
+        // 可以选择本人的 Agent
+        AiAgentDO mine = insertAgent(OWNER_ID, false, CommonStatusEnum.ENABLE.getStatus());
+        Long id = agentService.createAgentMy(buildSaveReqVO().setSubAgentEnabled(true)
+                .setSubAgentIds(List.of(mine.getId())), OWNER_ID);
+        AiAgentDO agent = agentMapper.selectById(id);
+        assertTrue(agent.getSubAgentEnabled());
+        assertEquals(List.of(mine.getId()), agent.getSubAgentIds());
+        // 可以选择自己：与选择其他 Agent 同样校验可用
+        agentService.updateAgentMy(buildSaveReqVO().setId(id).setSubAgentEnabled(true)
+                .setSubAgentIds(List.of(id, mine.getId())), OWNER_ID);
+        assertEquals(List.of(id, mine.getId()), agentMapper.selectById(id).getSubAgentIds());
+        // 自己已停用：与选择停用的其他 Agent 一致，开启子 Agent 时保存失败
+        agentMapper.updateById(new AiAgentDO().setId(id).setStatus(CommonStatusEnum.DISABLE.getStatus()));
+        assertServiceException(() -> agentService.updateAgentMy(buildSaveReqVO().setId(id).setSubAgentEnabled(true)
+                .setSubAgentIds(List.of(id)), OWNER_ID), AGENT_DISABLE, agentMapper.selectById(id).getName());
+    }
+
+    @Test
     public void testUpdateAgentMy_notOwner() {
         AiAgentDO agent = insertAgent(OWNER_ID, false, CommonStatusEnum.ENABLE.getStatus());
         // 管理员也不能通过"我的"接口修改他人 Agent，需走管理端接口
@@ -410,7 +456,7 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
                 + " \"systemPrompt\": \"你是售后客服\\n- 先确认订单号\"}");
         when(chatModel.call(any(Prompt.class))).thenReturn(response);
 
-        AiAgentDraftRespVO draft = agentService.generateAgentDraft(new AiAgentDraftGenerateReqVO().setDescription("售后"));
+        AiAgentDraftRespVO draft = agentService.generateAgentDraft(new AiAgentDraftGenerateReqVO().setDescription("售后"), OWNER_ID);
 
         // 原样返回，由 Agent 表单编辑，保存时再由 AiAgentSaveReqVO 校验
         assertEquals(" 售后助手 ", draft.getName());
@@ -423,6 +469,9 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
         verify(requestLogService).setCreateReqDTO(same(requestLog), same(response), eq("round:1"));
         verify(requestLogService, times(1)).createRequestLogAsync(same(requestLog));
         assertEquals(AiRequestLogStatusEnum.SUCCESS.getStatus(), requestLog.getStatus());
+        // 请求日志归属到调用者
+        verify(requestLogService).buildCreateReqDTO(any(), eq(OWNER_ID), eq(AiRequestLogBizTypeEnum.AGENT_DRAFT),
+                isNull(), any(AiModelDO.class));
         // 草稿不落库
         assertEquals(0, agentMapper.selectCount());
     }
@@ -434,7 +483,7 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
         ChatResponse response = chatResponse("{\"name\": \"只有名称\"}");
         when(chatModel.call(any(Prompt.class))).thenReturn(response);
 
-        assertServiceException(() -> agentService.generateAgentDraft(new AiAgentDraftGenerateReqVO().setDescription("售后")),
+        assertServiceException(() -> agentService.generateAgentDraft(new AiAgentDraftGenerateReqVO().setDescription("售后"), OWNER_ID),
                 AGENT_DRAFT_GENERATE_FAIL, "模型返回的内容无法解析，请重试");
         // 用量照常填充，失败日志只记一次；草稿不落库
         verify(requestLogService).setCreateReqDTO(same(requestLog), same(response), eq("round:1"));
@@ -452,7 +501,7 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
         ChatResponse response = chatResponse("```json\n{\"name\": \"售后助手\", \"systemPrompt\": \"你是售后客服\"}\n```");
         when(chatModel.call(any(Prompt.class))).thenReturn(response);
 
-        assertServiceException(() -> agentService.generateAgentDraft(new AiAgentDraftGenerateReqVO().setDescription("售后")),
+        assertServiceException(() -> agentService.generateAgentDraft(new AiAgentDraftGenerateReqVO().setDescription("售后"), OWNER_ID),
                 AGENT_DRAFT_GENERATE_FAIL, "模型返回的内容无法解析，请重试");
         verify(requestLogService, times(1)).createRequestLogAsync(same(requestLog));
         assertEquals(AiRequestLogStatusEnum.FAIL.getStatus(), requestLog.getStatus());
@@ -466,7 +515,7 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
         when(chatModel.call(any(Prompt.class))).thenThrow(new IllegalStateException("provider boom"));
 
         // 返回用户可读的文案，不透出提供商的异常信息
-        assertServiceException(() -> agentService.generateAgentDraft(new AiAgentDraftGenerateReqVO().setDescription("售后")),
+        assertServiceException(() -> agentService.generateAgentDraft(new AiAgentDraftGenerateReqVO().setDescription("售后"), OWNER_ID),
                 AGENT_DRAFT_GENERATE_FAIL, "模型调用失败，请稍后重试");
         verify(requestLogService, never()).setCreateReqDTO(any(), any(ChatResponse.class), any());
         verify(requestLogService, times(1)).createRequestLogAsync(same(requestLog));
@@ -483,7 +532,7 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
         when(chatModel.call(any(Prompt.class))).thenReturn(chatResponse("{\"name\": \"售后助手\", \"systemPrompt\": \"你是售后客服\"}"));
         doThrow(new TaskRejectedException("rejected")).when(requestLogService).createRequestLogAsync(same(requestLog));
 
-        AiAgentDraftRespVO draft = agentService.generateAgentDraft(new AiAgentDraftGenerateReqVO().setDescription("售后"));
+        AiAgentDraftRespVO draft = agentService.generateAgentDraft(new AiAgentDraftGenerateReqVO().setDescription("售后"), OWNER_ID);
         assertEquals("售后助手", draft.getName());
         verify(requestLogService, times(1)).createRequestLogAsync(same(requestLog));
     }
@@ -496,7 +545,7 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
         when(chatModel.call(any(Prompt.class))).thenThrow(new IllegalStateException("provider boom"));
         doThrow(new TaskRejectedException("rejected")).when(requestLogService).createRequestLogAsync(same(requestLog));
 
-        assertServiceException(() -> agentService.generateAgentDraft(new AiAgentDraftGenerateReqVO().setDescription("售后")),
+        assertServiceException(() -> agentService.generateAgentDraft(new AiAgentDraftGenerateReqVO().setDescription("售后"), OWNER_ID),
                 AGENT_DRAFT_GENERATE_FAIL, "模型调用失败，请稍后重试");
     }
 
@@ -505,7 +554,7 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
         when(modelService.getRequiredDefaultModel(eq(AiModelTypeEnum.CHAT.getType()))).thenReturn(model);
         ChatModel chatModel = mock(ChatModel.class);
         when(modelService.getChatModel(eq(20L))).thenReturn(chatModel);
-        when(requestLogService.buildCreateReqDTO(any(), any(), eq(AiRequestLogBizTypeEnum.AGENT_DRAFT), isNull(), same(model)))
+        when(requestLogService.buildCreateReqDTO(any(), eq(OWNER_ID), eq(AiRequestLogBizTypeEnum.AGENT_DRAFT), isNull(), same(model)))
                 .thenReturn(requestLog);
         return chatModel;
     }
@@ -537,6 +586,36 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
     }
 
     // ========== 工具方法 ==========
+
+    @Test
+    public void testCreateAgentMy_sandboxValidated() {
+        // 绑定沙箱：须为编辑人可用的配置；不可用时不保存
+        doThrow(exception(SANDBOX_CONFIG_NOT_USABLE, "开发沙箱")).when(sandboxConfigService)
+                .validateSandboxConfigUsable(eq(9L), eq(OWNER_ID));
+        assertServiceException(() -> agentService.createAgentMy(buildSaveReqVO().setSandboxConfigId(9L), OWNER_ID),
+                SANDBOX_CONFIG_NOT_USABLE, "开发沙箱");
+
+        Long id = agentService.createAgentMy(buildSaveReqVO().setSandboxConfigId(8L), OWNER_ID);
+        assertEquals(8L, agentMapper.selectById(id).getSandboxConfigId());
+        verify(sandboxConfigService).validateSandboxConfigUsable(eq(8L), eq(OWNER_ID));
+    }
+
+    @Test
+    public void testUpdateAgentMy_sandboxRevalidatedAndCleared() {
+        AiAgentDO agent = insertAgent(OWNER_ID, false, CommonStatusEnum.ENABLE.getStatus());
+        agentMapper.updateById(new AiAgentDO().setId(agent.getId()).setSandboxConfigId(8L));
+
+        // 调用：未改动的旧绑定同样校验；配置已停用（不可用）时不能保存，须清空或改选
+        doThrow(exception(SANDBOX_CONFIG_NOT_USABLE, "开发沙箱")).when(sandboxConfigService)
+                .validateSandboxConfigUsable(eq(8L), eq(OWNER_ID));
+        assertServiceException(() -> agentService.updateAgentMy(buildSaveReqVO().setId(agent.getId()).setSandboxConfigId(8L), OWNER_ID),
+                SANDBOX_CONFIG_NOT_USABLE, "开发沙箱");
+        assertEquals(8L, agentMapper.selectById(agent.getId()).getSandboxConfigId());
+        // 调用：选择「无」时置空，不校验沙箱
+        agentService.updateAgentMy(buildSaveReqVO().setId(agent.getId()).setSandboxConfigId(null), OWNER_ID);
+        assertNull(agentMapper.selectById(agent.getId()).getSandboxConfigId());
+        assertEquals(0L, agentService.getAgentCountBySandboxConfigId(8L));
+    }
 
     private void mockManager(Long userId) {
         when(permissionApi.hasAnyPermissions(eq(userId), eq(AiPermissionConstants.AGENT_UPDATE))).thenReturn(true);

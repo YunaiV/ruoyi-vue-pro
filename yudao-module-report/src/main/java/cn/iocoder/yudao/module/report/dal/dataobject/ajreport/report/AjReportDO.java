@@ -10,7 +10,7 @@ import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
-import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
+import com.baomidou.mybatisplus.extension.handlers.Jackson3TypeHandler;
 import lombok.*;
 
 import java.util.List;
@@ -27,8 +27,6 @@ import java.util.List;
 @TableName(value = "report_aj_report", autoResultMap = true)
 @KeySequence("report_aj_report_seq") // 用于 Oracle、PostgreSQL、Kingbase、DB2、H2 数据库的主键自增。如果是 MySQL 等数据库，可不写。
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
@@ -85,7 +83,7 @@ public class AjReportDO extends BaseDO {
      * 每个编码关联 {@link AjDataSetDO#getCode()}；库里存为 JSON 字符串数组（数据集编码可以含逗号，逗号分隔会丢数据）。
      * null 和空数组都表示没有登记；打印模板至多 1 个
      */
-    @TableField(typeHandler = JacksonTypeHandler.class)
+    @TableField(typeHandler = Jackson3TypeHandler.class)
     private List<String> setCodes;
     /**
      * 数据集默认查询参数 JSON，格式 {数据集编码: {参数名: 参数值}}；大屏、打印模板为空

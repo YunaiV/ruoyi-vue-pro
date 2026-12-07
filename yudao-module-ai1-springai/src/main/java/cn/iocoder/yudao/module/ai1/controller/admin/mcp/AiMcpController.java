@@ -47,7 +47,7 @@ public class AiMcpController {
 
     @GetMapping("/my-page")
     @Operation(summary = "获得【我的】MCP 分页", description = "不返回请求头、完整配置，地址去除用户信息、查询参数；需要时通过 get-my 回显")
-    public CommonResult<PageResult<AiMcpRespVO>> getMcpMyPage(@Valid AiMcpPageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiMcpRespVO>> getMcpMyPage(@Validated AiMcpPageReqVO pageReqVO) {
         return success(buildMcpPage(mcpService.getMcpPage(pageReqVO.setUserId(getLoginUserId()))));
     }
 
@@ -111,7 +111,7 @@ public class AiMcpController {
 
     @GetMapping("/market-page")
     @Operation(summary = "获得 MCP 市场分页", description = "只包含已公开且启用的 MCP；只返回摘要，不返回地址、请求头、环境变量等连接配置")
-    public CommonResult<PageResult<AiMcpRespVO>> getMcpMarketPage(@Valid AiMcpPageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiMcpRespVO>> getMcpMarketPage(@Validated AiMcpPageReqVO pageReqVO) {
         PageResult<AiMcpDO> pageResult = mcpService.getMcpPage(pageReqVO.setUserId(null).setPublicStatus(true)
                 .setStatus(CommonStatusEnum.ENABLE.getStatus()));
         // 白名单字段：名称、描述、传输方式、工具（只包含允许的工具）
@@ -151,7 +151,7 @@ public class AiMcpController {
     @GetMapping("/page")
     @Operation(summary = "获得 MCP 分页", description = "控制台查询：不返回请求头、环境变量等连接配置，地址去除查询参数")
     @PreAuthorize("@ss.hasPermission('ai1:mcp:query')")
-    public CommonResult<PageResult<AiMcpRespVO>> getMcpPage(@Valid AiMcpPageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiMcpRespVO>> getMcpPage(@Validated AiMcpPageReqVO pageReqVO) {
         return success(buildMcpPage(mcpService.getMcpPage(pageReqVO)));
     }
 

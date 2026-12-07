@@ -56,9 +56,9 @@ public class AppCouponTemplateController {
             return success(null);
         }
         // 处理是否可领取
-        Map<Long, Boolean> canCanTakeMap = couponService.getUserCanCanTakeMap(getLoginUserId(), singletonList(template));
+        Map<Long, Boolean> canTakeMap = couponService.getUserCanTakeMap(getLoginUserId(), singletonList(template));
         return success(BeanUtils.toBean(template, AppCouponTemplateRespVO.class)
-                .setCanTake(canCanTakeMap.get(template.getId())));
+                .setCanTake(canTakeMap.get(template.getId())));
     }
 
     @GetMapping("/list")
@@ -83,9 +83,9 @@ public class AppCouponTemplateController {
                 productScopeValue, count);
 
         // 3.1 领取数量
-        Map<Long, Boolean> canCanTakeMap = couponService.getUserCanCanTakeMap(getLoginUserId(), list);
+        Map<Long, Boolean> canTakeMap = couponService.getUserCanTakeMap(getLoginUserId(), list);
         // 3.2 拼接返回
-        return success(CouponTemplateConvert.INSTANCE.convertAppList(list, canCanTakeMap));
+        return success(CouponTemplateConvert.INSTANCE.convertAppList(list, canTakeMap));
     }
 
     @GetMapping("/list-by-ids")
@@ -98,9 +98,9 @@ public class AppCouponTemplateController {
         List<CouponTemplateDO> list = couponTemplateService.getCouponTemplateList(ids);
 
         // 2.1 领取数量
-        Map<Long, Boolean> canCanTakeMap = couponService.getUserCanCanTakeMap(getLoginUserId(), list);
+        Map<Long, Boolean> canTakeMap = couponService.getUserCanTakeMap(getLoginUserId(), list);
         // 2.2 拼接返回
-        return success(CouponTemplateConvert.INSTANCE.convertAppList(list, canCanTakeMap));
+        return success(CouponTemplateConvert.INSTANCE.convertAppList(list, canTakeMap));
     }
 
     @GetMapping("/page")
@@ -117,9 +117,9 @@ public class AppCouponTemplateController {
                 CouponTemplateConvert.INSTANCE.convert(pageReqVO, canTakeTypes, pageReqVO.getProductScope(), productScopeValue));
 
         // 3.1 领取数量
-        Map<Long, Boolean> canCanTakeMap = couponService.getUserCanCanTakeMap(getLoginUserId(), pageResult.getList());
+        Map<Long, Boolean> canTakeMap = couponService.getUserCanTakeMap(getLoginUserId(), pageResult.getList());
         // 3.2 拼接返回
-        return success(CouponTemplateConvert.INSTANCE.convertAppPage(pageResult, canCanTakeMap));
+        return success(CouponTemplateConvert.INSTANCE.convertAppPage(pageResult, canTakeMap));
     }
 
     /**

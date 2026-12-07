@@ -16,7 +16,6 @@ import cn.iocoder.yudao.module.system.service.user.AdminUserService;
 import org.assertj.core.util.Lists;
 import org.dromara.hutool.extra.mail.MailAccount;
 import org.dromara.hutool.extra.mail.MailUtil;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
@@ -65,21 +64,6 @@ public class MailSendServiceImplTest extends BaseMockitoUnitTest {
     @Mock
     private MailProducer mailProducer;
 
-    /**
-     * 用于快速测试你的邮箱账号是否正常
-     */
-    @Test
-    @Disabled
-    public void testDemo() {
-        MailAccount mailAccount = new MailAccount()
-//                .setFrom("奥特曼 <ydym_test@163.com>")
-                .setFrom("ydym_test@163.com") // 邮箱地址
-                .setHost("smtp.163.com").setPort(465).setSslEnable(true) // SMTP 服务器
-                .setAuth(true).setUser("ydym_test@163.com").setPass("WBZTEINMIFVRYSOE".toCharArray()); // 登录账号密码
-        String messageId = MailUtil.send(mailAccount, "7685413@qq.com", "主题", "内容", false);
-        System.out.println("发送结果：" + messageId);
-    }
-
     @Test
     public void testSendSingleMail_success() {
         // 准备参数
@@ -90,7 +74,6 @@ public class MailSendServiceImplTest extends BaseMockitoUnitTest {
         Collection<String> toMails = Lists.newArrayList("admin@test.com");
         Collection<String> ccMails = Lists.newArrayList("cc@test.com");
         Collection<String> bccMails = Lists.newArrayList("bcc@test.com");
-
         // mock adminUserService 的方法
         AdminUserDO user = randomPojo(AdminUserDO.class, o -> o.setEmail("admin@example.com"));
         when(adminUserService.getUser(eq(userId))).thenReturn(user);
@@ -143,7 +126,6 @@ public class MailSendServiceImplTest extends BaseMockitoUnitTest {
         Map<String, Object> templateParams = MapUtil.<String, Object>builder().put("code", "1234")
                 .put("op", "login").build();
         Collection<String> toMails = Lists.newArrayList(mail);
-
         // mock MailTemplateService 的方法
         MailTemplateDO template = randomPojo(MailTemplateDO.class, o -> {
             o.setStatus(CommonStatusEnum.ENABLE.getStatus());
@@ -187,7 +169,6 @@ public class MailSendServiceImplTest extends BaseMockitoUnitTest {
         String templateCode = RandomUtils.randomString();
         Map<String, Object> templateParams = MapUtil.<String, Object>builder().put("shop", "芋道 <商城>").build();
         Collection<String> toMails = Lists.newArrayList("admin@test.com");
-
         // mock MailTemplateService 的方法
         MailTemplateDO template = randomPojo(MailTemplateDO.class, o -> {
             o.setStatus(CommonStatusEnum.ENABLE.getStatus());
@@ -249,7 +230,6 @@ public class MailSendServiceImplTest extends BaseMockitoUnitTest {
         Map<String, Object> templateParams = MapUtil.<String, Object>builder().put("code", "1234")
                 .put("op", "login").build();
         Collection<String> toMails = Lists.newArrayList(mail);
-
         // mock MailTemplateService 的方法
         MailTemplateDO template = randomPojo(MailTemplateDO.class, o -> {
             o.setStatus(CommonStatusEnum.DISABLE.getStatus());
@@ -312,7 +292,6 @@ public class MailSendServiceImplTest extends BaseMockitoUnitTest {
         Map<String, Object> templateParams = MapUtil.<String, Object>builder().put("code", "1234")
                 .put("op", "login").build();
         Collection<String> toMails = Lists.newArrayList("invalid-email"); // 非法邮箱
-
         // mock MailTemplateService 的方法
         MailTemplateDO template = randomPojo(MailTemplateDO.class, o -> {
             o.setStatus(CommonStatusEnum.ENABLE.getStatus());
@@ -460,6 +439,13 @@ public class MailSendServiceImplTest extends BaseMockitoUnitTest {
         return thread;
     };
 
+    /**
+     * mock 指向本机端口的邮箱账号：不启用 SSL/STARTTLS，使用指定的超时时间，用于连接测试内启动的本地 SMTP 监听
+     *
+     * @param port 本地监听端口
+     * @param timeout 邮件发送超时时间（毫秒），0 表示不设置超时
+     * @return 关联该账号的邮件发送消息
+     */
     private MailSendMessage mockLocalMailAccount(int port, int timeout) {
         MailSendMessage message = randomPojo(MailSendMessage.class, o -> o.setNickname("芋艿")
                 .setToMails(Lists.newArrayList("to@example.com")).setCcMails(Collections.emptyList())

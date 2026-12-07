@@ -16,7 +16,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
-import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -58,7 +57,7 @@ public class AiRequestLogController {
     @GetMapping("/page")
     @Operation(summary = "获得请求日志分页")
     @PreAuthorize("@ss.hasPermission('ai1:request-log:query')")
-    public CommonResult<PageResult<AiRequestLogRespVO>> getRequestLogPage(@Valid AiRequestLogPageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiRequestLogRespVO>> getRequestLogPage(@Validated AiRequestLogPageReqVO pageReqVO) {
         PageResult<AiRequestLogDO> pageResult = requestLogService.getRequestLogPage(pageReqVO);
         return success(new PageResult<>(buildRequestLogList(pageResult.getList()), pageResult.getTotal()));
     }
@@ -66,7 +65,7 @@ public class AiRequestLogController {
     @GetMapping("/statistics")
     @Operation(summary = "获得请求日志统计", description = "统计全部匹配筛选条件的记录，不受分页参数影响")
     @PreAuthorize("@ss.hasPermission('ai1:request-log:query')")
-    public CommonResult<AiRequestLogStatisticsRespVO> getRequestLogStatistics(@Valid AiRequestLogPageReqVO pageReqVO) {
+    public CommonResult<AiRequestLogStatisticsRespVO> getRequestLogStatistics(@Validated AiRequestLogPageReqVO pageReqVO) {
         return success(requestLogService.getRequestLogStatistics(pageReqVO));
     }
 

@@ -54,7 +54,7 @@ public class IotMqttAuthHandler extends IotMqttAbstractHandler {
         String clientId = endpoint.clientIdentifier();
         String username = endpoint.auth() != null ? endpoint.auth().getUsername() : null;
         String password = endpoint.auth() != null ? endpoint.auth().getPassword() : null;
-        log.debug("[handleConnect][设备连接请求，客户端 ID: {}，用户名: {}，地址: {}]",
+        log.debug("[handleAuthenticationRequest][clientId({}) username({}) address({}) 设备连接请求]",
                 clientId, username, connectionManager.getEndpointAddress(endpoint));
 
         try {
@@ -85,10 +85,10 @@ public class IotMqttAuthHandler extends IotMqttAbstractHandler {
             registerConnection(endpoint, device, clientId);
             // 3.2 发送设备上线消息
             sendOnlineMessage(device);
-            log.info("[handleConnect][设备认证成功，建立连接，客户端 ID: {}，用户名: {}]", clientId, username);
+            log.info("[handleAuthenticationRequest][clientId({}) username({}) 设备认证成功，建立连接]", clientId, username);
             return true;
         } catch (Exception e) {
-            log.warn("[handleConnect][设备认证失败，拒绝连接，客户端 ID: {}，用户名: {}，错误: {}]",
+            log.warn("[handleAuthenticationRequest][clientId({}) username({}) error({}) 设备认证失败，拒绝连接]",
                     clientId, username, e.getMessage());
             return false;
         }

@@ -200,7 +200,8 @@ public class AjDocumentPdfHandler implements AjDocumentHandler {
             throw exception(AJ_PDF_CONTENT_NOT_EXISTS);
         }
         // 2. 查询参数：库里保存的，请求带了的按数据集、参数覆盖（同 Word）
-        JSONObject setParam = mergeSetParam(parseSetParam(report.getSetParam()), parseSetParam(requestSetParam));
+        JSONObject setParam = AjDocumentSetParamUtils.mergeSetParam(parseSetParam(report.getSetParam()),
+                parseSetParam(requestSetParam));
         JSONObject snapshot = parseSnapshot(report.getContent());
         // 3. 取数：只看实际输出的页面、元素（隐藏、不在绘制顺序里的不取数、不返回）；快照引用、且 set_codes 登记过的数据集，
         //   每个只取一次；没登记的占位符保持原样
@@ -288,30 +289,6 @@ public class AjDocumentPdfHandler implements AjDocumentHandler {
         } catch (JSONException ex) {
             throw exception(AJ_PDF_JSON_INVALID);
         }
-    }
-
-    /**
-     * 合并查询参数，同 AjDocumentWordHandler：overrides 里的数据集参数逐个覆盖 base 里的；都为空时返回 null
-     */
-    private static JSONObject mergeSetParam(JSONObject base, JSONObject overrides) {
-        // 1. 只有一方时直接用它
-        if (base == null || overrides == null) {
-            return base != null ? base : overrides;
-        }
-        // 2. 按数据集合并：请求里的数据集参数逐个覆盖保存的，没出现的参数沿用保存的
-        JSONObject merged = new JSONObject(base);
-        for (Map.Entry<String, Object> entry : overrides.entrySet()) {
-            if (entry.getValue() == null) {
-                continue;
-            }
-            JSONObject params = new JSONObject();
-            if (merged.get(entry.getKey()) instanceof Map) {
-                params.putAll(merged.getJSONObject(entry.getKey()));
-            }
-            params.putAll(overrides.getJSONObject(entry.getKey()));
-            merged.put(entry.getKey(), params);
-        }
-        return merged;
     }
 
     /**

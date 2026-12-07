@@ -9,9 +9,6 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
-/**
- * 私聊消息发送 Request VO
- */
 @Schema(description = "管理后台 - 私聊消息发送 Request VO")
 @Data
 public class ImPrivateMessageSendReqVO {

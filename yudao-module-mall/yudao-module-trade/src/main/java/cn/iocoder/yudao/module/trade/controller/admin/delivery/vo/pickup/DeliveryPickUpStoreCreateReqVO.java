@@ -7,8 +7,6 @@ import jakarta.validation.constraints.*;
 
 @Schema(description = "管理后台 - 自提门店创建 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class DeliveryPickUpStoreCreateReqVO extends DeliveryPickUpStoreBaseVO {
 
 }

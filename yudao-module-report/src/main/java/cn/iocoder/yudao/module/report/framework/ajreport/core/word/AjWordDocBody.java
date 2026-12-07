@@ -4,6 +4,7 @@ import cn.hutool.core.util.RandomUtil;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 
+import java.math.BigDecimal;
 import java.util.*;
 
 /**
@@ -78,6 +79,11 @@ public final class AjWordDocBody {
      * 其余数组里表示位置的字段
      */
     private static final List<String> INDEX_KEYS = Arrays.asList("startIndex", "endIndex", "start", "end", "st", "ed");
+    /**
+     * 页码等文档域的区间：customRanges 的 rangeType（CustomRangeType.CUSTOM）、properties.yudaoBlockKind
+     */
+    static final int RANGE_TYPE_CUSTOM = 5;
+    static final String DOC_FIELD_KIND = "docField";
 
     /**
      * 一个字符及落在它身上的结构
@@ -214,6 +220,10 @@ public final class AjWordDocBody {
         }
         // 3. 自定义区间、装饰：两端都含，起止挂在对应的字符上
         for (JSONObject range : objects(source, "customRanges")) {
+            // 文档域（页码等）的起止缺失、不是整数时不挂，区间里的文字按普通文字处理；避免缺失时默认为 0、小数被截断后误认成域
+            if (isDocField(range) && !(isIndex(range.get("startIndex")) && isIndex(range.get("endIndex")))) {
+                continue;
+            }
             Ch start = result.at(range.getIntValue("startIndex"));
             Ch end = result.at(range.getIntValue("endIndex"));
             if (start != null && end != null) {
@@ -575,6 +585,32 @@ public final class AjWordDocBody {
             }
         }
         return result;
+    }
+
+    /**
+     * 是否页码等文档域的区间：rangeType 为 5，properties.yudaoBlockKind 为 docField
+     */
+    static boolean isDocField(JSONObject range) {
+        if (range.getIntValue("rangeType", -1) != RANGE_TYPE_CUSTOM) {
+            return false;
+        }
+        JSONObject properties = range.get("properties") instanceof JSONObject ? range.getJSONObject("properties") : null;
+        return properties != null && DOC_FIELD_KIND.equals(properties.getString("yudaoBlockKind"));
+    }
+
+    /**
+     * 位置是否为 int 范围内的整数数值；缺失、不是数值、带小数时不是
+     */
+    private static boolean isIndex(Object value) {
+        if (!(value instanceof Number)) {
+            return false;
+        }
+        try {
+            new BigDecimal(value.toString()).intValueExact();
+            return true;
+        } catch (ArithmeticException | NumberFormatException ex) {
+            return false;
+        }
     }
 
     private static List<JSONObject> add(List<JSONObject> list, JSONObject item) {

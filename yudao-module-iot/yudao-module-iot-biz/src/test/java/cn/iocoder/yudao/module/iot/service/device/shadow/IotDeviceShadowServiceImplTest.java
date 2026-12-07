@@ -11,6 +11,7 @@ import cn.iocoder.yudao.module.iot.dal.redis.device.DeviceShadowRedisDAO;
 import cn.iocoder.yudao.module.iot.service.device.IotDeviceService;
 import cn.iocoder.yudao.module.iot.service.device.message.IotDeviceMessageService;
 import cn.iocoder.yudao.module.iot.service.device.property.IotDevicePropertyService;
+import com.google.common.collect.ImmutableMap;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
@@ -19,8 +20,8 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.util.Arrays;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
@@ -97,7 +98,7 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
         // mock 方法
         when(deviceShadowMapper.selectByDeviceId(device.getId())).thenReturn(dbShadow);
         // 准备参数
-        IotDeviceMessage message = buildMessage(device, Map.of("method", "get"));
+        IotDeviceMessage message = buildMessage(device, ImmutableMap.of("method", "get"));
 
         // 调用
         deviceShadowService.handleDeviceShadowUpdate(device, message);
@@ -107,7 +108,7 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
         assertEquals("req-1", reply.getRequestId());
         assertEquals(0, reply.getCode());
         assertEquals(2L, getReplyVersion(reply));
-        assertEquals(Map.of("PowerSwitch", 1), getReplyState(reply).get("desired"));
+        assertEquals(ImmutableMap.of("PowerSwitch", 1), getReplyState(reply).get("desired"));
         verify(deviceShadowRedisDAO, never()).get(any());
     }
 
@@ -119,7 +120,7 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
         when(deviceShadowMapper.selectByDeviceId(device.getId()))
                 .thenReturn(buildShadow(device, 0L, CommonStatusEnum.DISABLE.getStatus()));
         // 准备参数
-        IotDeviceMessage message = buildMessage(device, buildUpdateParams(Map.of("Temperature", 25), null));
+        IotDeviceMessage message = buildMessage(device, buildUpdateParams(ImmutableMap.of("Temperature", 25), null));
 
         // 调用
         deviceShadowService.handleDeviceShadowUpdate(device, message);
@@ -142,14 +143,14 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
         when(deviceShadowMapper.updateByDeviceIdAndVersion(any(), eq(device.getId()), eq(1L))).thenReturn(1);
         // 准备参数
         IotDeviceMessage message = buildMessage(device,
-                buildUpdateParams(Map.of("Temperature", 25, "Humidity", 60), 1L));
+                buildUpdateParams(ImmutableMap.of("Temperature", 25, "Humidity", 60), 1L));
 
         // 调用
         deviceShadowService.handleDeviceShadowUpdate(device, message);
         // 断言：合并 reported，保留 desired，version + 1
         IotDeviceShadowDO update = captureUpdate(device, 1L);
-        assertEquals(Map.of("Temperature", 25, "Humidity", 60), update.getReported());
-        assertEquals(Map.of("PowerSwitch", 1), update.getDesired());
+        assertEquals(ImmutableMap.of("Temperature", 25, "Humidity", 60), update.getReported());
+        assertEquals(ImmutableMap.of("PowerSwitch", 1), update.getDesired());
         assertEquals(2L, update.getVersion());
         verify(deviceShadowRedisDAO).delete(device.getId());
         // 断言：回复新版本
@@ -166,7 +167,7 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
         when(deviceShadowMapper.selectByDeviceId(device.getId())).thenReturn(buildShadow(device, 2L));
         when(deviceShadowMapper.updateByDeviceIdAndVersion(any(), eq(device.getId()), eq(2L))).thenReturn(1);
         // 准备参数：设备携带 DB 当前版本 v2
-        IotDeviceMessage message = buildMessage(device, buildUpdateParams(Map.of("Temperature", 25), 2L));
+        IotDeviceMessage message = buildMessage(device, buildUpdateParams(ImmutableMap.of("Temperature", 25), 2L));
 
         // 调用
         deviceShadowService.handleDeviceShadowUpdate(device, message);
@@ -183,7 +184,7 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
         // mock 方法
         when(deviceShadowMapper.selectByDeviceId(device.getId())).thenReturn(buildShadow(device, 5L));
         // 准备参数：设备携带旧版本 v3
-        IotDeviceMessage message = buildMessage(device, buildUpdateParams(Map.of("Temperature", 25), 3L));
+        IotDeviceMessage message = buildMessage(device, buildUpdateParams(ImmutableMap.of("Temperature", 25), 3L));
 
         // 调用
         deviceShadowService.handleDeviceShadowUpdate(device, message);
@@ -202,7 +203,7 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
         when(deviceShadowMapper.selectByDeviceId(device.getId())).thenReturn(buildShadow(device, 5L));
         when(deviceShadowMapper.updateByDeviceIdAndVersion(any(), eq(device.getId()), eq(5L))).thenReturn(1);
         // 准备参数：不传 version，强制更新
-        IotDeviceMessage message = buildMessage(device, buildUpdateParams(Map.of("Temperature", 25), null));
+        IotDeviceMessage message = buildMessage(device, buildUpdateParams(ImmutableMap.of("Temperature", 25), null));
 
         // 调用
         deviceShadowService.handleDeviceShadowUpdate(device, message);
@@ -224,13 +225,13 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
         when(deviceShadowMapper.updateByDeviceIdAndVersion(any(), eq(device.getId()), eq(1L))).thenReturn(0);
         when(deviceShadowMapper.updateByDeviceIdAndVersion(any(), eq(device.getId()), eq(2L))).thenReturn(1);
         // 准备参数
-        IotDeviceMessage message = buildMessage(device, buildUpdateParams(Map.of("Temperature", 25), null));
+        IotDeviceMessage message = buildMessage(device, buildUpdateParams(ImmutableMap.of("Temperature", 25), null));
 
         // 调用
         deviceShadowService.handleDeviceShadowUpdate(device, message);
         // 断言：重试时基于 v2 合并，保留 Humidity
         IotDeviceShadowDO update = captureUpdate(device, 2L);
-        assertEquals(Map.of("Temperature", 25, "Humidity", 50), update.getReported());
+        assertEquals(ImmutableMap.of("Temperature", 25, "Humidity", 50), update.getReported());
         assertEquals(3L, update.getVersion());
         assertEquals(3L, getReplyVersion(captureReply(device)));
     }
@@ -243,7 +244,7 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
         when(deviceShadowMapper.selectByDeviceId(device.getId())).thenReturn(buildShadow(device, 4L));
         when(deviceShadowMapper.updateByDeviceIdAndVersion(any(), eq(device.getId()), eq(4L))).thenReturn(0);
         // 准备参数
-        IotDeviceMessage message = buildMessage(device, buildUpdateParams(Map.of("Temperature", 25), null));
+        IotDeviceMessage message = buildMessage(device, buildUpdateParams(ImmutableMap.of("Temperature", 25), null));
 
         // 调用
         deviceShadowService.handleDeviceShadowUpdate(device, message);
@@ -266,7 +267,7 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
         // mock 方法
         when(deviceShadowMapper.selectByDeviceId(device.getId())).thenReturn(dbShadow);
         // 准备参数
-        IotDeviceMessage message = buildMessage(device, buildUpdateParams(Map.of("Temperature", 25), 1L));
+        IotDeviceMessage message = buildMessage(device, buildUpdateParams(ImmutableMap.of("Temperature", 25), 1L));
 
         // 调用
         deviceShadowService.handleDeviceShadowUpdate(device, message);
@@ -329,7 +330,7 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
         // mock 方法
         when(deviceShadowMapper.selectByDeviceId(device.getId())).thenReturn(buildShadow(device, 3L));
         // 准备参数
-        IotDeviceMessage message = buildMessage(device, Map.of("method", "update", "version", 3L));
+        IotDeviceMessage message = buildMessage(device, ImmutableMap.of("method", "update", "version", 3L));
 
         // 调用
         deviceShadowService.handleDeviceShadowUpdate(device, message);
@@ -358,7 +359,7 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
         // mock 方法
         when(deviceShadowMapper.selectByDeviceId(device.getId())).thenReturn(buildShadow(device, 3L));
         // 准备参数
-        IotDeviceMessage message = buildMessage(device, Map.of("state", Map.of("reported", Map.of("Temperature", 25))));
+        IotDeviceMessage message = buildMessage(device, ImmutableMap.of("state", ImmutableMap.of("reported", ImmutableMap.of("Temperature", 25))));
 
         // 调用
         deviceShadowService.handleDeviceShadowUpdate(device, message);
@@ -373,7 +374,7 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
         // mock 方法
         when(deviceShadowMapper.selectByDeviceId(device.getId())).thenThrow(new RuntimeException("DB down"));
         // 准备参数
-        IotDeviceMessage message = buildMessage(device, Map.of("method", "get"));
+        IotDeviceMessage message = buildMessage(device, ImmutableMap.of("method", "get"));
 
         // 调用
         assertDoesNotThrow(() -> deviceShadowService.handleDeviceShadowUpdate(device, message));
@@ -391,7 +392,7 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
         when(deviceShadowMapper.selectByDeviceId(device.getId()))
                 .thenReturn(buildShadow(device, 2L), (IotDeviceShadowDO) null);
         // 准备参数
-        IotDeviceMessage message = buildMessage(device, buildUpdateParams(Map.of("Temperature", 25), 2L));
+        IotDeviceMessage message = buildMessage(device, buildUpdateParams(ImmutableMap.of("Temperature", 25), 2L));
 
         // 调用
         deviceShadowService.handleDeviceShadowUpdate(device, message);
@@ -415,15 +416,15 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
         when(deviceShadowMapper.updateByDeviceIdAndVersion(any(), eq(device.getId()), eq(1L))).thenReturn(1);
         when(devicePropertyService.getDeviceServerId(device.getId())).thenReturn("server-1");
         // 准备参数：数值、结构体、数组保持原类型
-        Map<String, Object> desired = Map.of("Temperature", 25, "Location", Map.of("lat", 31.2),
-                "Modes", List.of(1, 2));
+        Map<String, Object> desired = ImmutableMap.of("Temperature", 25, "Location", ImmutableMap.of("lat", 31.2),
+                "Modes", Arrays.asList(1, 2));
 
         // 调用
         deviceShadowService.updateDesiredState(device.getId(), desired);
         // 断言：合并 desired，保留 reported
         IotDeviceShadowDO update = captureUpdate(device, 1L);
         assertEquals(desired, update.getDesired());
-        assertEquals(Map.of("Temperature", 20), update.getReported());
+        assertEquals(ImmutableMap.of("Temperature", 20), update.getReported());
         assertEquals(2L, update.getVersion());
         verify(deviceShadowRedisDAO).delete(device.getId());
         // 断言：推送全量影子，desired 类型不变
@@ -432,7 +433,7 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
         assertEquals(0, push.getCode());
         assertEquals(2L, getReplyVersion(push));
         assertEquals(desired, getReplyState(push).get("desired"));
-        assertEquals(Map.of("Temperature", 20), getReplyState(push).get("reported"));
+        assertEquals(ImmutableMap.of("Temperature", 20), getReplyState(push).get("reported"));
     }
 
     @Test
@@ -446,7 +447,7 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
         when(devicePropertyService.getDeviceServerId(device.getId())).thenReturn(null);
 
         // 调用
-        deviceShadowService.updateDesiredState(device.getId(), Map.of("PowerSwitch", 1));
+        deviceShadowService.updateDesiredState(device.getId(), ImmutableMap.of("PowerSwitch", 1));
         // 断言
         verify(deviceMessageService, never()).sendDeviceMessage(any(), any(), any());
     }
@@ -461,7 +462,7 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
                 .thenReturn(buildShadow(device, 0L, CommonStatusEnum.DISABLE.getStatus()));
 
         // 调用，并断言异常
-        assertServiceException(() -> deviceShadowService.updateDesiredState(device.getId(), Map.of("PowerSwitch", 1)),
+        assertServiceException(() -> deviceShadowService.updateDesiredState(device.getId(), ImmutableMap.of("PowerSwitch", 1)),
                 DEVICE_SHADOW_NOT_ENABLED);
         verify(deviceShadowMapper, never()).updateByDeviceIdAndVersion(any(), any(), any());
     }
@@ -479,7 +480,7 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
         when(deviceShadowMapper.selectByDeviceId(device.getId())).thenReturn(dbShadow);
 
         // 调用，并断言异常
-        assertServiceException(() -> deviceShadowService.updateDesiredState(device.getId(), Map.of("PowerSwitch", 1)),
+        assertServiceException(() -> deviceShadowService.updateDesiredState(device.getId(), ImmutableMap.of("PowerSwitch", 1)),
                 DEVICE_SHADOW_PROPERTY_COUNT_EXCEEDED);
         verify(deviceShadowMapper, never()).updateByDeviceIdAndVersion(any(), any(), any());
     }
@@ -494,7 +495,7 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
         when(deviceShadowMapper.updateByDeviceIdAndVersion(any(), eq(device.getId()), eq(1L))).thenReturn(0);
 
         // 调用，并断言异常
-        assertServiceException(() -> deviceShadowService.updateDesiredState(device.getId(), Map.of("PowerSwitch", 1)),
+        assertServiceException(() -> deviceShadowService.updateDesiredState(device.getId(), ImmutableMap.of("PowerSwitch", 1)),
                 DEVICE_SHADOW_VERSION_CONFLICT);
         verify(deviceShadowMapper, times(3)).updateByDeviceIdAndVersion(any(), eq(device.getId()), eq(1L));
         verify(deviceMessageService, never()).sendDeviceMessage(any(), any(), any());
@@ -551,10 +552,10 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
         verify(deviceShadowRedisDAO, never()).delete(any());
     }
 
-    // ========== updateStatus ==========
+    // ========== updateShadowStatus ==========
 
     @Test
-    public void testUpdateStatus_shadowMissing() {
+    public void testUpdateShadowStatus_shadowMissing() {
         // mock 数据
         IotDeviceDO device = buildDevice();
         // mock 方法
@@ -562,7 +563,7 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
         when(deviceShadowMapper.selectByDeviceId(device.getId())).thenReturn(null);
 
         // 调用
-        deviceShadowService.updateStatus(device.getId(), CommonStatusEnum.DISABLE.getStatus());
+        deviceShadowService.updateShadowStatus(device.getId(), CommonStatusEnum.DISABLE.getStatus());
         // 断言：直接按目标状态创建
         ArgumentCaptor<IotDeviceShadowDO> insertCaptor = ArgumentCaptor.forClass(IotDeviceShadowDO.class);
         verify(deviceShadowMapper).insert(insertCaptor.capture());
@@ -571,7 +572,7 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
     }
 
     @Test
-    public void testUpdateStatus_duplicateKey() {
+    public void testUpdateShadowStatus_duplicateKey() {
         // mock 数据
         IotDeviceDO device = buildDevice();
         // mock 方法：并发创建，插入冲突后读到已启用的影子
@@ -580,7 +581,7 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
         when(deviceShadowMapper.insert(any(IotDeviceShadowDO.class))).thenThrow(new DuplicateKeyException("duplicate"));
 
         // 调用
-        deviceShadowService.updateStatus(device.getId(), CommonStatusEnum.DISABLE.getStatus());
+        deviceShadowService.updateShadowStatus(device.getId(), CommonStatusEnum.DISABLE.getStatus());
         // 断言：改为更新状态，并删除缓存
         ArgumentCaptor<IotDeviceShadowDO> updateCaptor = ArgumentCaptor.forClass(IotDeviceShadowDO.class);
         verify(deviceShadowMapper).updateByDeviceId(updateCaptor.capture(), eq(device.getId()));
@@ -590,7 +591,7 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
     }
 
     @Test
-    public void testUpdateStatus_inTransaction() {
+    public void testUpdateShadowStatus_inTransaction() {
         // mock 数据
         IotDeviceDO device = buildDevice();
         // mock 方法
@@ -600,7 +601,7 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
         TransactionSynchronizationManager.initSynchronization();
         try {
             // 调用
-            deviceShadowService.updateStatus(device.getId(), CommonStatusEnum.DISABLE.getStatus());
+            deviceShadowService.updateShadowStatus(device.getId(), CommonStatusEnum.DISABLE.getStatus());
             // 断言：提交前不删除缓存
             verify(deviceShadowMapper).updateByDeviceId(any(), eq(device.getId()));
             verify(deviceShadowRedisDAO, never()).delete(any());
@@ -612,17 +613,17 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
         }
     }
 
-    // ========== deleteByDeviceId ==========
+    // ========== deleteShadowByDeviceId ==========
 
     @Test
-    public void testDeleteByDeviceId_inTransaction() {
+    public void testDeleteShadowByDeviceId_inTransaction() {
         // 准备参数
         Long deviceId = 2L;
         // mock 事务
         TransactionSynchronizationManager.initSynchronization();
         try {
             // 调用
-            deviceShadowService.deleteByDeviceId(deviceId);
+            deviceShadowService.deleteShadowByDeviceId(deviceId);
             // 断言：提交前不删除缓存
             verify(deviceShadowMapper).deleteByDeviceId(deviceId);
             verify(deviceShadowRedisDAO, never()).delete(any());
@@ -658,7 +659,7 @@ public class IotDeviceShadowServiceImplTest extends BaseMockitoUnitTest {
     private static Map<String, Object> buildUpdateParams(Map<String, Object> reported, Long version) {
         Map<String, Object> params = new HashMap<>();
         params.put("method", "update");
-        params.put("state", Map.of("reported", reported));
+        params.put("state", ImmutableMap.of("reported", reported));
         params.put("version", version);
         return params;
     }

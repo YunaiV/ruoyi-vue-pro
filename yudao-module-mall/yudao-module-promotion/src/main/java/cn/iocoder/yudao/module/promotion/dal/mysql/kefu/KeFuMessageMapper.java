@@ -42,7 +42,7 @@ public interface KeFuMessageMapper extends BaseMapperX<KeFuMessageDO> {
                 .eq(KeFuMessageDO::getReadStatus, readStatus));
     }
 
-    default void updateReadStatusBatchByIds(Collection<Long> ids, KeFuMessageDO keFuMessageDO) {
+    default void updateReadStatusByIds(Collection<Long> ids, KeFuMessageDO keFuMessageDO) {
         update(keFuMessageDO, new LambdaUpdateWrapper<KeFuMessageDO>()
                 .in(KeFuMessageDO::getId, ids));
     }

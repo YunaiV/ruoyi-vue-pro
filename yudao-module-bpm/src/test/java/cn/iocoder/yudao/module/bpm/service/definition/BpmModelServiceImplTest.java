@@ -266,7 +266,7 @@ public class BpmModelServiceImplTest extends BaseMockitoUnitTest {
     }
 
     @Test
-    public void testUpdateModelSortBatch_success() {
+    public void testUpdateModelListSort_success() {
         // 准备参数
         List<String> ids = Arrays.asList("model-1", "model-2", "model-3");
         Model model1 = mockSortableModel("model-1");
@@ -282,7 +282,7 @@ public class BpmModelServiceImplTest extends BaseMockitoUnitTest {
         when(managerQuery.singleResult()).thenReturn(model1, model2, model3);
 
         // 调用
-        modelService.updateModelSortBatch(1L, ids);
+        modelService.updateModelListSort(1L, ids);
 
         // 断言：所有模型（包括第一个）都更新排序，且按 ids 顺序递增（列表按 sort 升序展示）
         verify(repositoryService, times(3)).saveModel(any(Model.class));

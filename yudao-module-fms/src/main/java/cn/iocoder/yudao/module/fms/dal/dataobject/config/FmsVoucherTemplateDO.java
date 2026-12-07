@@ -8,8 +8,6 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.extension.handlers.Jackson3TypeHandler;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -22,8 +20,6 @@ import java.util.List;
 @TableName(value = "fms_voucher_template", autoResultMap = true)
 @KeySequence("fms_voucher_template_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class FmsVoucherTemplateDO extends BaseDO {
 
     /**

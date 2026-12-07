@@ -88,8 +88,13 @@ public interface ImFriendMapper extends BaseMapperX<ImFriendDO> {
                 .orderByDesc(ImFriendDO::getId));
     }
 
+    /**
+     * 重新加好友：恢复好友关系，重置免打扰、置顶、拉黑、备注和来源；delete_time 显式置为 null
+     * <p>
+     * update(null, wrapper) 不触发自动填充，update_time 由调用方传入
+     */
     @SuppressWarnings("UnusedReturnValue")
-    default int updateReAddFields(Long id, Integer status, LocalDateTime addTime,
+    default int updateForReAddById(Long id, Integer status, LocalDateTime addTime,
                                   LocalDateTime updateTime,
                                   Boolean silent, Boolean pinned, Boolean blocked,
                                   String displayName, Integer addSource) {

@@ -68,7 +68,7 @@ public interface MesQcIqcLineService {
      *
      * @param iqcId 来料检验单 ID
      */
-    void deleteListByIqcId(Long iqcId);
+    void deleteIqcLineByIqcId(Long iqcId);
 
     /**
      * 统计使用指定计量单位的来料检验行数量

@@ -81,7 +81,7 @@ public class InfraCategoryServiceImpl implements InfraCategoryService {
     }
 
     private void validateParentCategory(Long id, Long parentId) {
-        if (parentId == null || CategoryDO.PARENT_ID_ROOT.equals(parentId)) {
+        if (parentId == null || InfraCategoryDO.PARENT_ID_ROOT.equals(parentId)) {
             return;
         }
         // 1. 不能设置自己为父分类
@@ -89,7 +89,7 @@ public class InfraCategoryServiceImpl implements InfraCategoryService {
             throw exception(CATEGORY_PARENT_ERROR);
         }
         // 2. 父分类不存在
-        CategoryDO parentCategory = categoryMapper.selectById(parentId);
+        InfraCategoryDO parentCategory = categoryMapper.selectById(parentId);
         if (parentCategory == null) {
             throw exception(CATEGORY_PARENT_NOT_EXITS);
         }
@@ -104,7 +104,7 @@ public class InfraCategoryServiceImpl implements InfraCategoryService {
                 throw exception(CATEGORY_PARENT_IS_CHILD);
             }
             // 3.2 继续递归下一级父分类
-            if (parentId == null || CategoryDO.PARENT_ID_ROOT.equals(parentId)) {
+            if (parentId == null || InfraCategoryDO.PARENT_ID_ROOT.equals(parentId)) {
                 break;
             }
             parentCategory = categoryMapper.selectById(parentId);
@@ -115,7 +115,7 @@ public class InfraCategoryServiceImpl implements InfraCategoryService {
     }
 
     private void validateCategoryNameUnique(Long id, Long parentId, String name) {
-        CategoryDO category = categoryMapper.selectByParentIdAndName(parentId, name);
+        InfraCategoryDO category = categoryMapper.selectByParentIdAndName(parentId, name);
         if (category == null) {
             return;
         }

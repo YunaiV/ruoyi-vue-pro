@@ -139,7 +139,7 @@ public class SeckillConfigServiceImpl implements SeckillConfigService {
 
         // 2. 如果存在关闭，则抛出 SECKILL_CONFIG_DISABLE 业务异常
         configs.forEach(config -> {
-            if (ObjectUtil.equal(config.getStatus(), CommonStatusEnum.DISABLE.getStatus())) {
+            if (CommonStatusEnum.isDisable(config.getStatus())) {
                 throw exception(SECKILL_CONFIG_DISABLE);
             }
         });

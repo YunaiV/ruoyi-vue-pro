@@ -134,7 +134,7 @@ public class MesProWorkOrderServiceImpl implements MesProWorkOrderService {
     }
 
     @Override
-    public MesProWorkOrderDO getWorkOrder(String code) {
+    public MesProWorkOrderDO getWorkOrderByCode(String code) {
         return workOrderMapper.selectByCode(code);
     }
 
@@ -184,7 +184,7 @@ public class MesProWorkOrderServiceImpl implements MesProWorkOrderService {
         }
 
         // 2. 级联完成所有关联任务
-        taskService.finishTaskByOrderId(id);
+        taskService.finishTaskByWorkOrderId(id);
 
         // 3. 更新工单状态为已完成
         workOrderMapper.updateById(new MesProWorkOrderDO().setId(id)
@@ -202,7 +202,7 @@ public class MesProWorkOrderServiceImpl implements MesProWorkOrderService {
         }
 
         // 2. 级联取消所有关联任务
-        taskService.cancelTaskByOrderId(id);
+        taskService.cancelTaskByWorkOrderId(id);
 
         // 3. 更新工单状态为已取消
         workOrderMapper.updateById(new MesProWorkOrderDO().setId(id)
@@ -212,6 +212,12 @@ public class MesProWorkOrderServiceImpl implements MesProWorkOrderService {
 
     // ==================== 校验方法 ====================
 
+    /**
+     * 校验工单的保存数据（创建、修改共用）：编码唯一、产品存在；产品的批次配置要求客户时，客户必填
+     *
+     * @param id    工单编号，创建时为 null
+     * @param reqVO 保存请求
+     */
     private void validateWorkOrderSaveData(Long id, MesProWorkOrderSaveReqVO reqVO) {
         // 1. 校验编码唯一
         validateWorkOrderCodeUnique(id, reqVO.getCode());
@@ -224,6 +230,9 @@ public class MesProWorkOrderServiceImpl implements MesProWorkOrderService {
         }
     }
 
+    /**
+     * 校验工单编码唯一；编码为空时不校验
+     */
     private void validateWorkOrderCodeUnique(Long id, String code) {
         if (code == null) {
             return;
@@ -238,11 +247,11 @@ public class MesProWorkOrderServiceImpl implements MesProWorkOrderService {
     }
 
     @Override
-    public void updateProducedQuantity(Long id, BigDecimal incrQuantityProduced) {
+    public void updateWorkOrderQuantityProducedIncr(Long id, BigDecimal incrQuantityProduced) {
         // 校验工单存在
         validateWorkOrderExists(id);
         // 更新数量
-        workOrderMapper.updateProducedQuantity(id, incrQuantityProduced);
+        workOrderMapper.updateQuantityProducedIncr(id, incrQuantityProduced);
     }
 
     @Override

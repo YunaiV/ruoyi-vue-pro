@@ -6,9 +6,6 @@ import lombok.Data;
 import java.time.LocalDateTime;
 import java.util.List;
 
-/**
- * 群聊消息 Response VO
- */
 @Schema(description = "管理后台 - 群聊消息 Response VO")
 @Data
 public class ImGroupMessageRespVO {

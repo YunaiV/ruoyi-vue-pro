@@ -31,6 +31,7 @@ public class ImChannelServiceImpl implements ImChannelService {
 
     @Resource
     private ImChannelMapper channelMapper;
+
     @Resource
     @Lazy // 延迟加载，解决循环依赖
     private ImChannelMaterialService channelMaterialService;
@@ -107,6 +108,9 @@ public class ImChannelServiceImpl implements ImChannelService {
         channelMapper.deleteById(id);
     }
 
+    /**
+     * 校验频道编码唯一（修改时排除自身）
+     */
     private void validateCodeUnique(Long id, String code) {
         ImChannelDO exist = channelMapper.selectByCode(code);
         if (exist == null) {

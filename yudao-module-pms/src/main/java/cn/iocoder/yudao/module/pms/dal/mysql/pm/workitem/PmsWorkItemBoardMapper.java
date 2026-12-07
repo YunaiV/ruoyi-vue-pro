@@ -7,6 +7,11 @@ import org.apache.ibatis.annotations.Mapper;
 
 import java.util.List;
 
+/**
+ * PMS 工作项看板列 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface PmsWorkItemBoardMapper extends BaseMapperX<PmsWorkItemBoardDO> {
 
@@ -18,13 +23,13 @@ public interface PmsWorkItemBoardMapper extends BaseMapperX<PmsWorkItemBoardDO> 
                 .orderByAsc(PmsWorkItemBoardDO::getId));
     }
 
-    default void deleteByProjectIdAndWorkItemType(Long projectId, Integer workItemType) {
+    default void deleteListByProjectIdAndWorkItemType(Long projectId, Integer workItemType) {
         delete(new LambdaQueryWrapperX<PmsWorkItemBoardDO>()
                 .eq(PmsWorkItemBoardDO::getProjectId, projectId)
                 .eq(PmsWorkItemBoardDO::getWorkItemType, workItemType));
     }
 
-    default void deleteByProjectId(Long projectId) {
+    default void deleteListByProjectId(Long projectId) {
         delete(PmsWorkItemBoardDO::getProjectId, projectId);
     }
 

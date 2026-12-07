@@ -9,8 +9,6 @@ import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 
 /**
  * OA 云盘文件节点 DO
@@ -20,8 +18,6 @@ import lombok.ToString;
 @TableName(value = "oa_file_node", autoResultMap = true)
 @KeySequence("oa_file_node_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class OaFileNodeDO extends BaseDO {
 
     /**

@@ -23,10 +23,10 @@ import java.util.List;
 public interface WmsItemSkuMapper extends BaseMapperX<WmsItemSkuDO> {
 
     /**
-     * 按 SKU 维度分页查询，支持商品 / 品牌 / 分类多表联查筛选。
+     * 按 SKU 维度分页查询，内连商品表，支持按商品编号、商品名称、商品分类、商品品牌，以及 SKU 的规格编号、规格名称、条码筛选
      *
-     * 使用 {@link MPJLambdaWrapperX} 替代 lite 的手写 XML JOIN（见 lite
-     * {@code ItemSkuMapper.selectByBo}），范式参照本模块 {@code WmsInventoryMapper.selectPage}。
+     * @param reqVO 分页查询
+     * @return SKU 分页
      */
     default PageResult<WmsItemSkuDO> selectPage(WmsItemSkuPageReqVO reqVO) {
         MPJLambdaWrapperX<WmsItemSkuDO> query = new MPJLambdaWrapperX<WmsItemSkuDO>()

@@ -101,7 +101,7 @@ public class CrmReceivablePlanController {
         if (receivablePlan == null) {
             return null;
         }
-        return buildReceivableDetailList(Collections.singletonList(receivablePlan)).get(0);
+        return buildReceivablePlanDetailList(Collections.singletonList(receivablePlan)).get(0);
     }
 
     @GetMapping("/page")
@@ -109,7 +109,7 @@ public class CrmReceivablePlanController {
     @PreAuthorize("@ss.hasPermission('crm:receivable-plan:query')")
     public CommonResult<PageResult<CrmReceivablePlanRespVO>> getReceivablePlanPage(@Valid CrmReceivablePlanPageReqVO pageReqVO) {
         PageResult<CrmReceivablePlanDO> pageResult = receivablePlanService.getReceivablePlanPage(pageReqVO, getLoginUserId());
-        return success(new PageResult<>(buildReceivableDetailList(pageResult.getList()), pageResult.getTotal()));
+        return success(new PageResult<>(buildReceivablePlanDetailList(pageResult.getList()), pageResult.getTotal()));
     }
 
     @GetMapping("/page-by-customer")
@@ -117,7 +117,7 @@ public class CrmReceivablePlanController {
     public CommonResult<PageResult<CrmReceivablePlanRespVO>> getReceivablePlanPageByCustomer(@Valid CrmReceivablePlanPageReqVO pageReqVO) {
         Assert.notNull(pageReqVO.getCustomerId(), "客户编号不能为空");
         PageResult<CrmReceivablePlanDO> pageResult = receivablePlanService.getReceivablePlanPageByCustomerId(pageReqVO);
-        return success(new PageResult<>(buildReceivableDetailList(pageResult.getList()), pageResult.getTotal()));
+        return success(new PageResult<>(buildReceivablePlanDetailList(pageResult.getList()), pageResult.getTotal()));
     }
 
     @GetMapping("/export-excel")
@@ -130,10 +130,10 @@ public class CrmReceivablePlanController {
         List<CrmReceivablePlanDO> list = receivablePlanService.getReceivablePlanPage(exportReqVO, getLoginUserId()).getList();
         // 导出 Excel
         ExcelUtils.write(response, "回款计划.xls", "数据", CrmReceivablePlanRespVO.class,
-                buildReceivableDetailList(list));
+                buildReceivablePlanDetailList(list));
     }
 
-    private List<CrmReceivablePlanRespVO> buildReceivableDetailList(List<CrmReceivablePlanDO> receivablePlanList) {
+    private List<CrmReceivablePlanRespVO> buildReceivablePlanDetailList(List<CrmReceivablePlanDO> receivablePlanList) {
         if (CollUtil.isEmpty(receivablePlanList)) {
             return Collections.emptyList();
         }

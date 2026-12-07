@@ -12,7 +12,7 @@ public class SocialUserRespVO {
     @Schema(description = "主键(自增策略)", requiredMode = Schema.RequiredMode.REQUIRED, example = "14569")
     private Long id;
 
-    @Schema(description = "社交平台的类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "30")
+    @Schema(description = "社交平台的类型，参见 SocialTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "30")
     private Integer type;
 
     @Schema(description = "社交 openid", requiredMode = Schema.RequiredMode.REQUIRED, example = "666")

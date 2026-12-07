@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.framework.test.config;
 
+import cn.iocoder.yudao.framework.test.core.util.H2TestFunctions;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnSingleCandidate;
@@ -11,6 +12,7 @@ import org.springframework.boot.sql.init.DatabaseInitializationSettings;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Lazy;
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 
 import javax.sql.DataSource;
 
@@ -35,7 +37,16 @@ public class SqlInitializationTestConfiguration {
 	public DataSourceScriptDatabaseInitializer dataSourceScriptDatabaseInitializer(DataSource dataSource,
 																				   SqlInitializationProperties initializationProperties) {
 		DatabaseInitializationSettings settings = createFrom(initializationProperties);
-		return new DataSourceScriptDatabaseInitializer(dataSource, settings);
+		return new DataSourceScriptDatabaseInitializer(dataSource, settings) {
+
+			@Override
+			protected void customize(ResourceDatabasePopulator populator) {
+				// 执行脚本前，先注册 H2 函数：脚本和之后的测试 SQL 都能使用。只有要执行脚本时才会走到这里，初始化被关闭时不注册
+				H2TestFunctions.register(getDataSource());
+				super.customize(populator);
+			}
+
+		};
 	}
 
 	static DatabaseInitializationSettings createFrom(SqlInitializationProperties properties) {

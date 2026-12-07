@@ -14,7 +14,9 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.util.List;
+import java.util.Map;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.object.ObjectUtils.cloneIgnoreId;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertPojoEquals;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
@@ -153,6 +155,10 @@ public class MailAccountServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetMailAccountPage() {
+        // 准备参数
+        MailAccountPageReqVO reqVO = new MailAccountPageReqVO();
+        reqVO.setMail("768");
+        reqVO.setUsername("yu");
         // mock 数据
         MailAccountDO dbMailAccount = randomPojo(MailAccountDO.class, o -> { // 等会查询到
             o.setMail("768@qq.com");
@@ -163,10 +169,6 @@ public class MailAccountServiceImplTest extends BaseDbUnitTest {
         mailAccountMapper.insert(cloneIgnoreId(dbMailAccount, o -> o.setMail("788@qq.com")));
         // 测试 username 不匹配
         mailAccountMapper.insert(cloneIgnoreId(dbMailAccount, o -> o.setUsername("tudou")));
-        // 准备参数
-        MailAccountPageReqVO reqVO = new MailAccountPageReqVO();
-        reqVO.setMail("768");
-        reqVO.setUsername("yu");
 
         // 调用
         PageResult<MailAccountDO> pageResult = mailAccountService.getMailAccountPage(reqVO);
@@ -197,14 +199,14 @@ public class MailAccountServiceImplTest extends BaseDbUnitTest {
         mailAccountMapper.insert(dbMailAccount01);
         MailAccountDO dbMailAccount02 = randomPojo(MailAccountDO.class);
         mailAccountMapper.insert(dbMailAccount02);
-        // 准备参数
 
         // 调用
         List<MailAccountDO> list = mailAccountService.getMailAccountList();
-        // 断言
+        // 断言：列表查询没有排序，按编号匹配后比较
         assertEquals(2, list.size());
-        assertPojoEquals(dbMailAccount01, list.get(0));
-        assertPojoEquals(dbMailAccount02, list.get(1));
+        Map<Long, MailAccountDO> mailAccountMap = convertMap(list, MailAccountDO::getId);
+        assertPojoEquals(dbMailAccount01, mailAccountMap.get(dbMailAccount01.getId()));
+        assertPojoEquals(dbMailAccount02, mailAccountMap.get(dbMailAccount02.getId()));
     }
 
 }

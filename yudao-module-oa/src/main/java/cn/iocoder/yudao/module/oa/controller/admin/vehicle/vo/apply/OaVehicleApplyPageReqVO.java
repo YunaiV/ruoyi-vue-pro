@@ -6,7 +6,6 @@ import cn.iocoder.yudao.module.bpm.enums.task.BpmProcessInstanceStatusEnum;
 import cn.iocoder.yudao.module.oa.enums.vehicle.OaVehicleReturnStatusEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 import org.springframework.format.annotation.DateTimeFormat;
 
 import java.time.LocalDateTime;
@@ -15,7 +14,6 @@ import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_
 
 @Schema(description = "管理后台 - 用车申请分页 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
 public class OaVehicleApplyPageReqVO extends PageParam {
 
     @Schema(description = "申请单号", example = "YC202609140001")

@@ -40,10 +40,10 @@ import org.springframework.context.annotation.Import;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.Consumer;
 
 import static cn.hutool.core.util.RandomUtil.randomEle;
@@ -138,10 +138,10 @@ public class AdminUserServiceImplTest extends BaseDbUnitTest {
         assertPojoEquals(reqVO, user, "password", "id");
         assertEquals("yudaoyuanma", user.getPassword());
         assertEquals(CommonStatusEnum.ENABLE.getStatus(), user.getStatus());
-        // 断言关联岗位
+        // 断言关联岗位：按用户查询不保证顺序，按岗位编号集合比较
         List<UserPostDO> userPosts = userPostMapper.selectListByUserId(user.getId());
-        assertEquals(1L, userPosts.get(0).getPostId());
-        assertEquals(2L, userPosts.get(1).getPostId());
+        assertEquals(2, userPosts.size());
+        assertEquals(asSet(1L, 2L), CollectionUtils.convertSet(userPosts, UserPostDO::getPostId));
     }
 
     @Test
@@ -192,10 +192,10 @@ public class AdminUserServiceImplTest extends BaseDbUnitTest {
         // 断言
         AdminUserDO user = userMapper.selectById(reqVO.getId());
         assertPojoEquals(reqVO, user, "password");
-        // 断言关联岗位
+        // 断言关联岗位：按用户查询不保证顺序，按岗位编号集合比较
         List<UserPostDO> userPosts = userPostMapper.selectListByUserId(user.getId());
-        assertEquals(2L, userPosts.get(0).getPostId());
-        assertEquals(3L, userPosts.get(1).getPostId());
+        assertEquals(2, userPosts.size());
+        assertEquals(asSet(2L, 3L), CollectionUtils.convertSet(userPosts, UserPostDO::getPostId));
     }
 
     @Test
@@ -291,7 +291,7 @@ public class AdminUserServiceImplTest extends BaseDbUnitTest {
         // 断言
         AdminUserDO user = userMapper.selectById(userId);
         assertEquals(status, user.getStatus());
-        verify(oauth2TokenService).removeAdminUserTokens(List.of(userId));
+        verify(oauth2TokenService).removeAdminUserTokens(Arrays.asList(userId));
     }
 
     @Test
@@ -299,7 +299,7 @@ public class AdminUserServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         AdminUserDO dbUser = randomAdminUserDO(o -> o.setStatus(CommonStatusEnum.ENABLE.getStatus()));
         userMapper.insert(dbUser);
-        doThrow(new IllegalStateException()).when(oauth2TokenService).removeAdminUserTokens(List.of(dbUser.getId()));
+        doThrow(new IllegalStateException()).when(oauth2TokenService).removeAdminUserTokens(Arrays.asList(dbUser.getId()));
 
         // 调用，并断言账号状态回滚
         assertThrows(IllegalStateException.class,
@@ -350,7 +350,7 @@ public class AdminUserServiceImplTest extends BaseDbUnitTest {
         assertNull(userMapper.selectById(userId));
         // 校验调用次数
         verify(permissionService, times(1)).processUserDeleted(eq(userId));
-        verify(oauth2TokenService).removeAdminUserTokens(List.of(userId));
+        verify(oauth2TokenService).removeAdminUserTokens(Arrays.asList(userId));
     }
 
     @Test
@@ -377,7 +377,7 @@ public class AdminUserServiceImplTest extends BaseDbUnitTest {
         mockUserRole(adminUser.getId(), RoleCodeEnum.TENANT_ADMIN);
 
         // 调用，并断言整批未删除
-        assertServiceException(() -> userService.deleteUserList(List.of(ordinaryUser.getId(), adminUser.getId())),
+        assertServiceException(() -> userService.deleteUserList(newArrayList(ordinaryUser.getId(), adminUser.getId())),
                 USER_ADMIN_NOT_ALLOW_DELETE);
         assertNotNull(userMapper.selectById(ordinaryUser.getId()));
         assertNotNull(userMapper.selectById(adminUser.getId()));
@@ -392,10 +392,10 @@ public class AdminUserServiceImplTest extends BaseDbUnitTest {
         Long missingUserId = randomLongId();
 
         // 调用
-        userService.deleteUserList(List.of(dbUser.getId(), missingUserId));
+        userService.deleteUserList(Arrays.asList(dbUser.getId(), missingUserId));
         // 断言
         assertNull(userMapper.selectById(dbUser.getId()));
-        verify(oauth2TokenService).removeAdminUserTokens(List.of(dbUser.getId()));
+        verify(oauth2TokenService).removeAdminUserTokens(Arrays.asList(dbUser.getId()));
     }
 
     private void mockUserRole(Long userId, RoleCodeEnum roleCode) {
@@ -435,8 +435,6 @@ public class AdminUserServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetUserPage() {
-        // mock 数据
-        AdminUserDO dbUser = initGetUserPageData();
         // 准备参数
         UserPageReqVO reqVO = new UserPageReqVO();
         reqVO.setUsername("tu");
@@ -444,6 +442,8 @@ public class AdminUserServiceImplTest extends BaseDbUnitTest {
         reqVO.setStatus(CommonStatusEnum.ENABLE.getStatus());
         reqVO.setCreateTime(buildBetweenTime(2020, 12, 1, 2020, 12, 24));
         reqVO.setDeptId(1L); // 其中，1L 是 2L 的父部门
+        // mock 数据
+        AdminUserDO dbUser = initGetUserPageData();
         // mock 方法
         List<DeptDO> deptList = newArrayList(randomPojo(DeptDO.class, o -> o.setId(2L)));
         when(deptService.getChildDeptList(eq(reqVO.getDeptId()))).thenReturn(deptList);
@@ -498,13 +498,13 @@ public class AdminUserServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetUserListByDeptIds() {
+        // 准备参数
+        Collection<Long> deptIds = singleton(1L);
         // mock 数据
         AdminUserDO dbUser = randomAdminUserDO(o -> o.setDeptId(1L));
         userMapper.insert(dbUser);
         // 测试 deptId 不匹配
         userMapper.insert(cloneIgnoreId(dbUser, o -> o.setDeptId(2L)));
-        // 准备参数
-        Collection<Long> deptIds = singleton(1L);
 
         // 调用
         List<AdminUserDO> list = userService.getUserListByDeptIds(deptIds);
@@ -520,6 +520,7 @@ public class AdminUserServiceImplTest extends BaseDbUnitTest {
     public void testImportUserList_01() {
         // 准备参数
         UserImportExcelVO importUser = randomPojo(UserImportExcelVO.class, o -> {
+            o.setSex(randomEle(SexEnum.values()).getSex()); // 保证 sex 的范围
             o.setEmail(randomEmail());
             o.setMobile(randomMobile());
         });
@@ -630,7 +631,7 @@ public class AdminUserServiceImplTest extends BaseDbUnitTest {
         AdminUserDO user = userMapper.selectByUsername(respVO.getUpdateUsernames().get(0));
         assertPojoEquals(importUser, user);
         assertEquals(0, respVO.getFailureUsernames().size());
-        verify(oauth2TokenService).removeAdminUserTokens(Set.of(dbUser.getId()));
+        verify(oauth2TokenService).removeAdminUserTokens(singleton(dbUser.getId()));
     }
 
     @Test
@@ -815,13 +816,13 @@ public class AdminUserServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetUserListByNickname() {
+        // 准备参数
+        String nickname = "芋";
         // mock 数据
         AdminUserDO user = randomAdminUserDO(o -> o.setNickname("芋头"));
         userMapper.insert(user);
         // 测试 nickname 不匹配
         userMapper.insert(randomAdminUserDO(o -> o.setNickname("源码")));
-        // 准备参数
-        String nickname = "芋";
 
         // 调用
         List<AdminUserDO> result = userService.getUserListByNickname(nickname);
@@ -832,13 +833,13 @@ public class AdminUserServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetUserListByStatus() {
+        // 准备参数
+        Integer status = CommonStatusEnum.DISABLE.getStatus();
         // mock 数据
         AdminUserDO user = randomAdminUserDO(o -> o.setStatus(CommonStatusEnum.DISABLE.getStatus()));
         userMapper.insert(user);
         // 测试 status 不匹配
         userMapper.insert(randomAdminUserDO(o -> o.setStatus(CommonStatusEnum.ENABLE.getStatus())));
-        // 准备参数
-        Integer status = CommonStatusEnum.DISABLE.getStatus();
 
         // 调用
         List<AdminUserDO> result = userService.getUserListByStatus(status);
@@ -872,7 +873,6 @@ public class AdminUserServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         AdminUserDO result = userService.validateUser(user.getId());
-
         // 断言
         assertEquals(user, result);
     }

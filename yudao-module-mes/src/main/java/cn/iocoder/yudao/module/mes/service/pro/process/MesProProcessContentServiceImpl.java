@@ -27,7 +27,7 @@ public class MesProProcessContentServiceImpl implements MesProProcessContentServ
     private MesProProcessContentMapper processContentMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesProProcessService processService;
 
     @Override
@@ -60,6 +60,9 @@ public class MesProProcessContentServiceImpl implements MesProProcessContentServ
         processContentMapper.deleteById(id);
     }
 
+    /**
+     * 校验工序内容存在
+     */
     private void validateProcessContentExists(Long id) {
         if (processContentMapper.selectById(id) == null) {
             throw exception(PRO_PROCESS_CONTENT_NOT_EXISTS);

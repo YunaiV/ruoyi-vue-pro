@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.infra.service.codegen.inner;
 
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.module.infra.dal.dataobject.codegen.CodegenColumnDO;
 import cn.iocoder.yudao.module.infra.dal.dataobject.codegen.CodegenTableDO;
@@ -12,7 +13,6 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -119,7 +119,7 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
                 .setSubJoinColumnId(100L).setSubJoinMany(true);
         List<CodegenColumnDO> contactColumns = getColumnList("contact");
         contactColumns.stream().filter(CodegenColumnDO::getPrimaryKey).findFirst().orElseThrow().setJavaType("String");
-        contactColumns.stream().filter(column -> Objects.equals(column.getId(), 100L))
+        contactColumns.stream().filter(column -> ObjUtil.equals(column.getId(), 100L))
                 .findFirst().orElseThrow().setJavaType("String");
 
         // 调用
@@ -346,6 +346,7 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
         // 断言
         assertResult(result, path);
         if (templateType != CodegenTemplateTypeEnum.MASTER_ERP) {
+            // 断言：非 ERP 模式，子表在主表表单中编辑
             String api = result.get("yudao-ui-admin-uniapp/src/api/infra/demo/index.ts");
             assertTrue(api.contains("studentTeacher?: StudentTeacher | null"));
             String form = result.get("yudao-ui-admin-uniapp/src/pages-infra/demo/form/index.vue");
@@ -361,6 +362,7 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
             assertTrue(form.contains("birthday: undefined"));
             assertTrue(form.contains("function validateSubTables()"));
         } else {
+            // 断言：ERP 模式，子表有独立的表单页
             String contactForm = result.get(
                     "yudao-ui-admin-uniapp/src/pages-infra/demo/student-contact/form/index.vue");
             assertTrue(contactForm.contains(":model-value=\"formData.birthday || Date.now()\""));

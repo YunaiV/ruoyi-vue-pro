@@ -7,6 +7,11 @@ import cn.iocoder.yudao.module.pay.controller.admin.app.vo.PayAppPageReqVO;
 import cn.iocoder.yudao.module.pay.dal.dataobject.app.PayAppDO;
 import org.apache.ibatis.annotations.Mapper;
 
+/**
+ * 支付应用 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface PayAppMapper extends BaseMapperX<PayAppDO> {
 

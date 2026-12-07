@@ -10,6 +10,11 @@ import org.apache.ibatis.annotations.Mapper;
 import java.util.Collection;
 import java.util.List;
 
+/**
+ * 管理后台用户 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface AdminUserMapper extends BaseMapperX<AdminUserDO> {
 

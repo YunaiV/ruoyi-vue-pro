@@ -31,6 +31,7 @@ import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomString;
 import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.SOCIAL_USER_NOT_FOUND;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.eq;
@@ -177,15 +178,15 @@ public class SocialUserServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testAuthSocialUser_notNull() {
-        // mock 数据
-        SocialUserDO socialUser = randomPojo(SocialUserDO.class,
-                o -> o.setType(SocialTypeEnum.GITEE.getType()).setCode("tudou").setState("yuanma"));
-        socialUserMapper.insert(socialUser);
         // 准备参数
         Integer socialType = SocialTypeEnum.GITEE.getType();
         Integer userType = randomEle(SocialTypeEnum.values()).getType();
         String code = "tudou";
         String state = "yuanma";
+        // mock 数据
+        SocialUserDO socialUser = randomPojo(SocialUserDO.class,
+                o -> o.setType(SocialTypeEnum.GITEE.getType()).setCode("tudou").setState("yuanma"));
+        socialUserMapper.insert(socialUser);
 
         // 调用
         SocialUserDO result = socialUserService.authSocialUser(socialType, userType, code, state, null);
@@ -209,6 +210,30 @@ public class SocialUserServiceImplTest extends BaseDbUnitTest {
         // 断言
         assertBindSocialUser(socialType, result, authUser);
         assertEquals(code, result.getCode());
+        assertEquals(state, result.getState());
+    }
+
+    @Test
+    public void testAuthSocialUser_stateNotMatch() {
+        // 准备参数
+        Integer socialType = SocialTypeEnum.GITEE.getType();
+        Integer userType = UserTypeEnum.ADMIN.getValue();
+        String code = "tudou";
+        String state = "yuanma";
+        // mock 数据：code 相同但 state 不同的社交用户，不能直接复用
+        SocialUserDO dbSocialUser = randomPojo(SocialUserDO.class,
+                o -> o.setType(SocialTypeEnum.GITEE.getType()).setCode("tudou").setState("other"));
+        socialUserMapper.insert(dbSocialUser);
+        // mock 方法
+        AuthUser authUser = randomPojo(AuthUser.class);
+        when(socialClientService.getAuthUser(eq(socialType), eq(userType), eq(code), eq(state), isNull())).thenReturn(authUser);
+
+        // 调用
+        SocialUserDO result = socialUserService.authSocialUser(socialType, userType, code, state, null);
+        // 断言：重新授权并保存为新的社交用户
+        verify(socialClientService).getAuthUser(eq(socialType), eq(userType), eq(code), eq(state), isNull());
+        assertNotEquals(dbSocialUser.getId(), result.getId());
+        assertBindSocialUser(socialType, result, authUser);
         assertEquals(state, result.getState());
     }
 
@@ -251,7 +276,6 @@ public class SocialUserServiceImplTest extends BaseDbUnitTest {
         assertNull(socialUser.getUserId());
         String openid = socialUserService.bindSocialUser(
                 new SocialUserBindReqDTO(100L, userType, socialType, code, state, redirectUri));
-
         // 断言：绑定命中 DB 中保存的 code + state，只换取一次令牌
         assertEquals(authUser.getUuid(), openid);
         verify(socialClientService, times(1)).getAuthUser(any(), any(), any(), any(), any());
@@ -302,6 +326,12 @@ public class SocialUserServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetSocialUserPage() {
+        // 准备参数
+        SocialUserPageReqVO reqVO = new SocialUserPageReqVO();
+        reqVO.setType(SocialTypeEnum.GITEE.getType());
+        reqVO.setNickname("芋");
+        reqVO.setOpenid("yudao");
+        reqVO.setCreateTime(buildBetweenTime(2020, 1, 10, 2020, 1, 20));
         // mock 数据
         SocialUserDO dbSocialUser = randomPojo(SocialUserDO.class, o -> { // 等会查询到
             o.setType(SocialTypeEnum.GITEE.getType());
@@ -318,12 +348,6 @@ public class SocialUserServiceImplTest extends BaseDbUnitTest {
         socialUserMapper.insert(cloneIgnoreId(dbSocialUser, o -> o.setOpenid("java")));
         // 测试 createTime 不匹配
         socialUserMapper.insert(cloneIgnoreId(dbSocialUser, o -> o.setCreateTime(buildTime(2020, 1, 21))));
-        // 准备参数
-        SocialUserPageReqVO reqVO = new SocialUserPageReqVO();
-        reqVO.setType(SocialTypeEnum.GITEE.getType());
-        reqVO.setNickname("芋");
-        reqVO.setOpenid("yudao");
-        reqVO.setCreateTime(buildBetweenTime(2020, 1, 10, 2020, 1, 20));
 
         // 调用
         PageResult<SocialUserDO> pageResult = socialUserService.getSocialUserPage(reqVO);

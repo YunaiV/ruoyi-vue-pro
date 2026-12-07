@@ -30,11 +30,11 @@ public interface WmsReceiptOrderDetailService {
     void updateReceiptOrderDetailList(Long orderId, WmsReceiptOrderSaveReqVO reqVO);
 
     /**
-     * 按入库单编号删除明细列表
+     * 按入库单编号删除明细
      *
      * @param orderId 入库单编号
      */
-    void deleteReceiptOrderDetailListByOrderId(Long orderId);
+    void deleteReceiptOrderDetailByOrderId(Long orderId);
 
     /**
      * 按入库单编号获得明细列表
@@ -42,7 +42,7 @@ public interface WmsReceiptOrderDetailService {
      * @param orderId 入库单编号
      * @return 明细列表
      */
-    List<WmsReceiptOrderDetailDO> getReceiptOrderDetailList(Long orderId);
+    List<WmsReceiptOrderDetailDO> getReceiptOrderDetailListByOrderId(Long orderId);
 
     /**
      * 按入库单编号集合获得明细列表
@@ -50,7 +50,7 @@ public interface WmsReceiptOrderDetailService {
      * @param orderIds 入库单编号集合
      * @return 明细列表
      */
-    List<WmsReceiptOrderDetailDO> getReceiptOrderDetailList(Collection<Long> orderIds);
+    List<WmsReceiptOrderDetailDO> getReceiptOrderDetailListByOrderIds(Collection<Long> orderIds);
 
     /**
      * 校验入库单明细列表存在

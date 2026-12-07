@@ -16,8 +16,6 @@ import lombok.*;
 @TableName("mes_wm_sn")
 @KeySequence("mes_wm_sn_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

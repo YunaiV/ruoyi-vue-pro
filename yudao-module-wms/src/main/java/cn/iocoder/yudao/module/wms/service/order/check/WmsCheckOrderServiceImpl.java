@@ -1,10 +1,11 @@
 package cn.iocoder.yudao.module.wms.service.order.check;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.number.MoneyUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
 import cn.iocoder.yudao.module.wms.controller.admin.order.check.vo.detail.WmsCheckOrderDetailSaveReqVO;
 import cn.iocoder.yudao.module.wms.controller.admin.order.check.vo.order.WmsCheckOrderPageReqVO;
 import cn.iocoder.yudao.module.wms.controller.admin.order.check.vo.order.WmsCheckOrderSaveReqVO;
@@ -38,6 +39,7 @@ public class WmsCheckOrderServiceImpl implements WmsCheckOrderService {
 
     @Resource
     private WmsCheckOrderMapper checkOrderMapper;
+
     @Resource
     private WmsCheckOrderDetailService checkOrderDetailService;
     @Resource
@@ -86,15 +88,15 @@ public class WmsCheckOrderServiceImpl implements WmsCheckOrderService {
     public void deleteCheckOrder(Long id) {
         // 1. 校验存在，且可删除
         WmsCheckOrderDO order = validateCheckOrderExists(id);
-        if (ObjectUtil.notEqual(order.getStatus(), WmsOrderStatusEnum.PREPARE.getStatus())
-                && ObjectUtil.notEqual(order.getStatus(), WmsOrderStatusEnum.CANCELED.getStatus())) {
+        if (ObjectUtils.notEqualsAny(order.getStatus(),
+                WmsOrderStatusEnum.PREPARE.getStatus(), WmsOrderStatusEnum.CANCELED.getStatus())) {
             throw exception(CHECK_ORDER_STATUS_NOT_DELETABLE);
         }
 
         // 2.1 删除盘库单
         checkOrderMapper.deleteById(id);
         // 2.2 删除盘库单明细
-        checkOrderDetailService.deleteCheckOrderDetailListByOrderId(id);
+        checkOrderDetailService.deleteCheckOrderDetailByOrderId(id);
     }
 
     @Override
@@ -143,6 +145,11 @@ public class WmsCheckOrderServiceImpl implements WmsCheckOrderService {
         return checkOrderMapper.selectCountByWarehouseId(warehouseId);
     }
 
+    /**
+     * 校验盘库单的保存数据：单号唯一、仓库存在
+     *
+     * @param reqVO 盘库单保存信息
+     */
     private void validateCheckOrderSaveData(WmsCheckOrderSaveReqVO reqVO) {
         // 校验盘库单号唯一
         validateCheckOrderNoUnique(reqVO.getId(), reqVO.getNo());
@@ -150,16 +157,30 @@ public class WmsCheckOrderServiceImpl implements WmsCheckOrderService {
         warehouseService.validateWarehouseExists(reqVO.getWarehouseId());
     }
 
+    /**
+     * 校验盘库单号唯一
+     *
+     * @param id 盘库单编号，新增时为空
+     * @param no 盘库单号
+     */
     private void validateCheckOrderNoUnique(Long id, String no) {
         WmsCheckOrderDO order = checkOrderMapper.selectByNo(no);
         if (order == null) {
             return;
         }
-        if (id == null || ObjectUtil.notEqual(order.getId(), id)) {
+        if (ObjUtil.notEqual(order.getId(), id)) {
             throw exception(CHECK_ORDER_NO_DUPLICATE);
         }
     }
 
+    /**
+     * 计算并填充盘库单的盈亏数量、总金额（账面数量 × 单价）、实际金额（实盘数量 × 单价）
+     *
+     * 没有单价的明细只计入盈亏数量，不计入两个金额
+     *
+     * @param order 盘库单
+     * @param reqVO 盘库单保存信息
+     */
     private void fillCheckOrderTotal(WmsCheckOrderDO order, WmsCheckOrderSaveReqVO reqVO) {
         BigDecimal totalQuantity = BigDecimal.ZERO;
         BigDecimal totalPrice = BigDecimal.ZERO;
@@ -182,6 +203,13 @@ public class WmsCheckOrderServiceImpl implements WmsCheckOrderService {
         order.setTotalQuantity(totalQuantity).setTotalPrice(totalPrice).setActualPrice(actualPrice);
     }
 
+    /**
+     * 计算盈亏数量：实盘数量 - 账面数量，任一为空时按 0 处理
+     *
+     * @param quantity 账面数量
+     * @param checkQuantity 实盘数量
+     * @return 盈亏数量
+     */
     private BigDecimal calculateDifferenceQuantity(BigDecimal quantity, BigDecimal checkQuantity) {
         if (quantity == null || checkQuantity == null) {
             return BigDecimal.ZERO;
@@ -189,6 +217,12 @@ public class WmsCheckOrderServiceImpl implements WmsCheckOrderService {
         return checkQuantity.subtract(quantity);
     }
 
+    /**
+     * 校验盘库单存在
+     *
+     * @param id 盘库单编号
+     * @return 盘库单
+     */
     private WmsCheckOrderDO validateCheckOrderExists(Long id) {
         WmsCheckOrderDO order = id == null ? null : checkOrderMapper.selectById(id);
         if (order == null) {
@@ -205,12 +239,19 @@ public class WmsCheckOrderServiceImpl implements WmsCheckOrderService {
      */
     private WmsCheckOrderDO validateCheckOrderPrepare(Long id) {
         WmsCheckOrderDO order = validateCheckOrderExists(id);
-        if (ObjectUtil.notEqual(order.getStatus(), WmsOrderStatusEnum.PREPARE.getStatus())) {
+        if (ObjUtil.notEqual(order.getStatus(), WmsOrderStatusEnum.PREPARE.getStatus())) {
             throw exception(CHECK_ORDER_STATUS_NOT_PREPARE);
         }
         return order;
     }
 
+    /**
+     * 构建库存盘点请求
+     *
+     * @param order 盘库单
+     * @param details 盘库单明细列表
+     * @return 库存盘点请求
+     */
     private WmsInventoryCheckReqDTO buildCheckInventoryReqDTO(WmsCheckOrderDO order,
                                                              List<WmsCheckOrderDetailDO> details) {
         return new WmsInventoryCheckReqDTO()

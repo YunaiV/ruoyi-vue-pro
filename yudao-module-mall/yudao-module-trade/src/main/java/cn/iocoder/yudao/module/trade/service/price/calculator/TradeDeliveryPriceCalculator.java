@@ -74,7 +74,7 @@ public class TradeDeliveryPriceCalculator implements TradePriceCalculator {
             return;
         }
         DeliveryPickUpStoreDO pickUpStore = deliveryPickUpStoreService.getDeliveryPickUpStore(param.getPickUpStoreId());
-        if (pickUpStore == null || CommonStatusEnum.DISABLE.getStatus().equals(pickUpStore.getStatus())) {
+        if (pickUpStore == null || CommonStatusEnum.isDisable(pickUpStore.getStatus())) {
             throw exception(PICK_UP_STORE_NOT_EXISTS);
         }
     }

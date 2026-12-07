@@ -48,7 +48,7 @@ public interface FmsAuxiliaryCombinationService {
      * @param subjectId 科目编号
      * @param targetSubjectId 目标科目编号
      */
-    void updateAuxiliaryCombinationSubject(Long accountSetId, Long subjectId, Long targetSubjectId);
+    void updateAuxiliaryCombinationListSubjectBySubjectId(Long accountSetId, Long subjectId, Long targetSubjectId);
 
     /**
      * 删除包含指定辅助核算项目的组合
@@ -56,6 +56,6 @@ public interface FmsAuxiliaryCombinationService {
      * @param accountSetId 账套编号
      * @param auxiliaryItemIds 辅助核算项目编号数组
      */
-    void deleteAuxiliaryCombinationByAuxiliaryItemIds(Long accountSetId, Collection<Long> auxiliaryItemIds);
+    void deleteAuxiliaryCombinationListByAuxiliaryItemIds(Long accountSetId, Collection<Long> auxiliaryItemIds);
 
 }

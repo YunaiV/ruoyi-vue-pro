@@ -1,8 +1,11 @@
 package cn.iocoder.yudao.module.infra.service.job;
 
+import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
 import cn.iocoder.yudao.framework.quartz.core.handler.JobHandler;
 import cn.iocoder.yudao.framework.quartz.core.scheduler.SchedulerManager;
 import cn.iocoder.yudao.framework.quartz.core.util.CronUtils;
@@ -20,10 +23,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import java.util.List;
-import java.util.Objects;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.containsAny;
 import static cn.iocoder.yudao.module.infra.enums.ErrorCodeConstants.*;
 
 /**
@@ -79,10 +80,10 @@ public class JobServiceImpl implements JobService {
             throw exception(JOB_UPDATE_ONLY_NORMAL_STATUS);
         }
         // 1.3 校验 JobHandler 是否存在
-        validateJobHandlerExists(updateReqVO.getHandlerName());
+        validateJobHandlerExists(job.getHandlerName());
 
-        // 2. 更新 JobDO
-        JobDO updateObj = BeanUtils.toBean(updateReqVO, JobDO.class);
+        // 2. 更新 JobDO：处理器名字是 Quartz Job 的 key，不允许修改，沿用原值
+        JobDO updateObj = BeanUtils.toBean(updateReqVO, JobDO.class).setHandlerName(job.getHandlerName());
         fillJobMonitorTimeoutEmpty(updateObj);
         jobMapper.updateById(updateObj);
 
@@ -91,6 +92,14 @@ public class JobServiceImpl implements JobService {
                 updateReqVO.getRetryCount(), updateReqVO.getRetryInterval());
     }
 
+    /**
+     * 校验处理器存在
+     *
+     * 处理器名字是 Spring Bean 的名字，Bean 必须实现 JobHandler 接口。
+     * Bean 不存在时抛出 JOB_HANDLER_BEAN_NOT_EXISTS，类型不对时抛出 JOB_HANDLER_BEAN_TYPE_ERROR。
+     *
+     * @param handlerName 处理器名字
+     */
     private void validateJobHandlerExists(String handlerName) {
         try {
             Object handler = SpringUtil.getBean(handlerName);
@@ -107,7 +116,7 @@ public class JobServiceImpl implements JobService {
     @Transactional(rollbackFor = Exception.class)
     public void updateJobStatus(Long id, Integer status) throws SchedulerException {
         // 校验 status
-        if (!containsAny(status, JobStatusEnum.NORMAL.getStatus(), JobStatusEnum.STOP.getStatus())) {
+        if (ObjectUtils.notEqualsAny(status, JobStatusEnum.NORMAL.getStatus(), JobStatusEnum.STOP.getStatus())) {
             throw exception(JOB_CHANGE_STATUS_INVALID);
         }
         // 校验存在
@@ -150,7 +159,7 @@ public class JobServiceImpl implements JobService {
             schedulerManager.addJob(job.getId(), job.getHandlerName(), job.getHandlerParam(), job.getCronExpression(),
                     job.getRetryCount(), job.getRetryInterval());
             // 2.2 如果 status 为暂停，则需要暂停
-            if (Objects.equals(job.getStatus(), JobStatusEnum.STOP.getStatus())) {
+            if (ObjUtil.equals(job.getStatus(), JobStatusEnum.STOP.getStatus())) {
                 schedulerManager.pauseJob(job.getHandlerName());
             }
             log.info("[syncJob][id({}) handlerName({}) 同步完成]", job.getId(), job.getHandlerName());
@@ -172,6 +181,9 @@ public class JobServiceImpl implements JobService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void deleteJobList(List<Long> ids) throws SchedulerException {
+        if (CollUtil.isEmpty(ids)) {
+            return;
+        }
         // 批量删除
         List<JobDO> jobs = jobMapper.selectByIds(ids);
         jobMapper.deleteByIds(ids);
@@ -206,6 +218,11 @@ public class JobServiceImpl implements JobService {
         return jobMapper.selectPage(pageReqVO);
     }
 
+    /**
+     * 监控超时时间为空时，填充为 0
+     *
+     * 数据库字段非空，默认值为 0。updateById 会跳过 null 字段，填充后前端清空的值也能写入。
+     */
     private static void fillJobMonitorTimeoutEmpty(JobDO job) {
         if (job.getMonitorTimeout() == null) {
             job.setMonitorTimeout(0);

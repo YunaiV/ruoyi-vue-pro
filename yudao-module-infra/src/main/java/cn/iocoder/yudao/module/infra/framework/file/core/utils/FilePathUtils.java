@@ -96,7 +96,7 @@ public class FilePathUtils {
         }
         // 不能包含空路径段、当前目录或上级目录，避免目录穿越
         for (String segment : path.split(StrUtil.SLASH, -1)) {
-            if (StrUtil.isEmpty(segment) || ".".equals(segment) || "..".equals(segment)) {
+            if (StrUtil.isEmpty(segment) || StrUtil.equalsAny(segment, ".", "..")) {
                 return false;
             }
         }

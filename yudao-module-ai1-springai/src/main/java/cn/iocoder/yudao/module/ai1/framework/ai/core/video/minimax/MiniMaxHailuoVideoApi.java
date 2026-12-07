@@ -16,6 +16,7 @@ import org.springframework.http.HttpMethod;
 
 import java.net.URI;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
@@ -242,7 +243,7 @@ public class MiniMaxHailuoVideoApi {
     }
 
     private static List<String> getModeNames(Iterable<Mode> modes) {
-        List<String> names = new java.util.ArrayList<>();
+        List<String> names = new ArrayList<>();
         for (Mode mode : modes) {
             names.add(getModeName(mode));
         }

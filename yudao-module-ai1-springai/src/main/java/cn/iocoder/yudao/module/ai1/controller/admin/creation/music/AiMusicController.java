@@ -19,6 +19,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Collections;
@@ -32,6 +33,7 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
 @Tag(name = "管理后台 - AI 音乐生成")
 @RestController
 @RequestMapping("/ai1/music")
+@Validated
 public class AiMusicController {
 
     @Resource
@@ -78,14 +80,14 @@ public class AiMusicController {
 
     @GetMapping("/my-page")
     @Operation(summary = "获得【我的】音乐分页")
-    public CommonResult<PageResult<AiMusicRespVO>> getMusicMyPage(@Valid PageParam pageReqVO) {
+    public CommonResult<PageResult<AiMusicRespVO>> getMusicMyPage(@Validated PageParam pageReqVO) {
         PageResult<AiMusicDO> pageResult = musicService.getMusicMyPage(getLoginUserId(), pageReqVO);
         return success(new PageResult<>(buildMusicList(pageResult.getList(), false), pageResult.getTotal()));
     }
 
     @GetMapping("/market-page")
     @Operation(summary = "获得音乐市场分页", description = "同租户已公开、已完成的音乐")
-    public CommonResult<PageResult<AiMusicRespVO>> getMusicMarketPage(@Valid AiMusicPublicPageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiMusicRespVO>> getMusicMarketPage(@Validated AiMusicPublicPageReqVO pageReqVO) {
         PageResult<AiMusicDO> pageResult = musicService.getMusicPublicPage(pageReqVO);
         return success(new PageResult<>(buildMusicList(pageResult.getList(), false), pageResult.getTotal()));
     }
@@ -101,7 +103,7 @@ public class AiMusicController {
     @PutMapping("/update-my")
     @Operation(summary = "修改【我的】音乐", description = "名称、封面")
     public CommonResult<Boolean> updateMyMusic(@Valid @RequestBody AiMusicUpdateMyReqVO updateReqVO) {
-        musicService.updateMyMusic(updateReqVO, getLoginUserId());
+        musicService.updateMusicMy(updateReqVO, getLoginUserId());
         return success(true);
     }
 
@@ -126,7 +128,7 @@ public class AiMusicController {
     @GetMapping("/page")
     @Operation(summary = "获得音乐分页")
     @PreAuthorize("@ss.hasPermission('ai1:music:query')")
-    public CommonResult<PageResult<AiMusicRespVO>> getMusicPage(@Valid AiMusicPageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiMusicRespVO>> getMusicPage(@Validated AiMusicPageReqVO pageReqVO) {
         PageResult<AiMusicDO> pageResult = musicService.getMusicPage(pageReqVO);
         return success(new PageResult<>(buildMusicList(pageResult.getList(), true), pageResult.getTotal()));
     }

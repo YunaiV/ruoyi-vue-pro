@@ -19,6 +19,8 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 /**
  * 技能工具提供者：Agent 开启 Skills 且绑定了可用技能时，提供 read_skill，并在系统指令末尾追加可用技能清单
  *
+ * 本次执行已有沙箱时不提供：技能由沙箱同步为快照目录，通过 Read 读取、Bash 执行，技能清单由沙箱工具提供者输出
+ *
  * @author 芋道源码
  */
 @Component
@@ -29,22 +31,28 @@ public class AiSkillToolProvider implements AiToolProvider {
     @Resource
     private AiSkillFileService skillFileService;
 
-    // TODO @AI：方法内注释？
     @Override
     public List<ToolCallback> getToolCallbacks(AiToolContext context) {
+        // 1. 有沙箱时，技能走沙箱的快照目录，不再从数据库读取
+        if (context.getSandbox() != null) {
+            return Collections.emptyList();
+        }
+        // 2. 没有可用技能时不提供
         if (CollUtil.isEmpty(getSkills(context))) {
             return Collections.emptyList();
         }
+        // 3. 提供 read_skill，按会话用户与租户读取
         context.getToolTitles().put(AiSkillToolCallback.NAME, AiSkillToolCallback.TITLE);
         return Collections.singletonList(new AiSkillToolCallback(context.getAgent().getId(), context.getUserId(), context.getTenantId(), skillService));
     }
 
-    // TODO @AI：方法内注释？
     @Override
     public String getSystemPrompt(AiToolContext context, List<ToolCallback> toolCallbacks) {
+        // 1. 没有提供 read_skill 时不追加
         if (CollUtil.isEmpty(toolCallbacks)) {
             return null;
         }
+        // 2. 追加可用技能清单：描述取自 SKILL.md 头信息
         List<AiSkillDO> skills = getSkills(context);
         return CollUtil.isEmpty(skills) ? null : AiSkillToolCallback.buildSkillPrompt(skills,
                 skillFileService.getSkillDescriptionMap(convertList(skills, AiSkillDO::getId)));
@@ -53,14 +61,14 @@ public class AiSkillToolProvider implements AiToolProvider {
     /**
      * 按会话发起用户重新取可读技能：每次装配都复核，下架、停用后自动跳过
      */
-    // TODO @AI：方法内注释？
     private List<AiSkillDO> getSkills(AiToolContext context) {
+        // 1. 未开启 Skills、未绑定技能时没有
         AiAgentDO agent = context.getAgent();
-        // TODO @AI：不要取反，getSkillEnabled 一定不为空；
-        if (!Boolean.TRUE.equals(agent.getSkillEnabled()) || CollUtil.isEmpty(agent.getSkillIds())) {
-            return Collections.emptyList();
+        if (agent.getSkillEnabled() && CollUtil.isNotEmpty(agent.getSkillIds())) {
+            // 2. 按会话用户过滤出可用的技能
+            return skillService.getUsableSkillList(agent, context.getUserId());
         }
-        return skillService.getUsableSkillList(agent, context.getUserId());
+        return Collections.emptyList();
     }
 
 }

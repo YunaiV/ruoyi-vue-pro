@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.iot.gateway.protocol.opcua.client.handler.upstream;
 
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.iot.core.biz.dto.IotOpcUaDeviceConfigRespDTO;
 import cn.iocoder.yudao.module.iot.core.enums.IotProtocolTypeEnum;
 import cn.iocoder.yudao.module.iot.core.mq.message.IotDeviceMessage;
@@ -15,6 +16,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -51,17 +55,17 @@ public class IotOpcUaClientUpstreamHandlerTest {
         // {"a":"xxx...","b":"xxx..."}：每个属性 516 字节，两个属性 2 + 516 + 1 + 516 = 1035 字节，超过 1024
         IotOpcUaClientUpstreamHandler handler = new IotOpcUaClientUpstreamHandler(null, "s1", 100, 1024);
         Map<String, Object> properties = new LinkedHashMap<>();
-        properties.put("a", "x".repeat(510));
-        properties.put("b", "x".repeat(510));
+        properties.put("a", StrUtil.repeat('x', 510));
+        properties.put("b", StrUtil.repeat('x', 510));
         properties.put("c", 1);
         // 单个属性超过上限：丢弃
-        properties.put("huge", "x".repeat(2000));
+        properties.put("huge", StrUtil.repeat('x', 2000));
 
         List<Map<String, Object>> result = handler.splitProperties(properties);
 
         assertEquals(2, result.size());
-        assertEquals(List.of("a"), List.copyOf(result.get(0).keySet()));
-        assertEquals(List.of("b", "c"), List.copyOf(result.get(1).keySet()));
+        assertEquals(Collections.singletonList("a"), new ArrayList<>(result.get(0).keySet()));
+        assertEquals(Arrays.asList("b", "c"), new ArrayList<>(result.get(1).keySet()));
     }
 
     @Test
@@ -83,8 +87,8 @@ public class IotOpcUaClientUpstreamHandlerTest {
         verify(messageService, times(2)).sendDeviceMessage(captor.capture(), eq("pk"), eq("dn"), eq("s1"),
                 eq(IotProtocolTypeEnum.OPC_UA_CLIENT));
         assertEquals("thing.property.post", captor.getAllValues().get(0).getMethod());
-        assertEquals(Map.of("a", 1), captor.getAllValues().get(0).getParams());
-        assertEquals(Map.of("b", 2), captor.getAllValues().get(1).getParams());
+        assertEquals(Collections.singletonMap("a", 1), captor.getAllValues().get(0).getParams());
+        assertEquals(Collections.singletonMap("b", 2), captor.getAllValues().get(1).getParams());
     }
 
     @Test
@@ -100,7 +104,7 @@ public class IotOpcUaClientUpstreamHandlerTest {
         handler.collectValue(session, 1L, "nan", new DataValue(new Variant(Double.NaN)), target);
 
         // 断言：只保留 Good 且可转换的值；跳过的每代只告警一次
-        assertEquals(Map.of("good", 1.5D), target);
+        assertEquals(Collections.singletonMap("good", 1.5D), target);
         assertFalse(session.warnOnce("type:1:nan"));
     }
 

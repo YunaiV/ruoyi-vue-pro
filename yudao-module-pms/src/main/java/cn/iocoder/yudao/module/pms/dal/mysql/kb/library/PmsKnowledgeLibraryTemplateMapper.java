@@ -9,6 +9,11 @@ import org.apache.ibatis.annotations.Mapper;
 
 import java.util.List;
 
+/**
+ * PMS 知识库模板 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface PmsKnowledgeLibraryTemplateMapper extends BaseMapperX<PmsKnowledgeLibraryTemplateDO> {
 

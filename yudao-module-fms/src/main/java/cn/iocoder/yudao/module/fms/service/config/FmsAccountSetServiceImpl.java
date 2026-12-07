@@ -220,6 +220,9 @@ public class FmsAccountSetServiceImpl implements FmsAccountSetService {
         return accountSetMapper.selectByIds(ids);
     }
 
+    /**
+     * 校验公司编码唯一，id 为空表示新增
+     */
     private void validateAccountSetCompanyCodeUnique(Long id, String companyCode) {
         FmsAccountSetDO accountSet = accountSetMapper.selectByCompanyCode(companyCode);
         if (accountSet != null && ObjUtil.notEqual(id, accountSet.getId())) {

@@ -10,6 +10,7 @@ import cn.iocoder.yudao.module.member.convert.group.MemberGroupConvert;
 import cn.iocoder.yudao.module.member.dal.dataobject.group.MemberGroupDO;
 import cn.iocoder.yudao.module.member.dal.mysql.group.MemberGroupMapper;
 import cn.iocoder.yudao.module.member.service.user.MemberUserService;
+import com.google.common.annotations.VisibleForTesting;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -64,12 +65,14 @@ public class MemberGroupServiceImpl implements MemberGroupService {
         memberGroupMapper.deleteById(id);
     }
 
+    @VisibleForTesting
     void validateGroupExists(Long id) {
         if (memberGroupMapper.selectById(id) == null) {
             throw exception(GROUP_NOT_EXISTS);
         }
     }
 
+    @VisibleForTesting
     void validateGroupHasUser(Long id) {
         Long count = memberUserService.getUserCountByGroupId(id);
         if (count > 0) {

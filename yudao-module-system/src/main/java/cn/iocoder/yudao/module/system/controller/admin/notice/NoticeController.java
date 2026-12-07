@@ -103,8 +103,8 @@ public class NoticeController {
             @Parameter(name = "transport", description = "推送方式，可选 WEBSOCKET、SSE；为空时使用 WEBSOCKET（兼容旧版本）", example = "SSE")
     })
     @PreAuthorize("@ss.hasPermission('system:notice:update')")
-    public CommonResult<Boolean> push(@RequestParam("id") Long id,
-                                      @RequestParam(value = "transport", defaultValue = TRANSPORT_WEBSOCKET) String transport) {
+    public CommonResult<Boolean> pushNotice(@RequestParam("id") Long id,
+                                            @RequestParam(value = "transport", defaultValue = TRANSPORT_WEBSOCKET) String transport) {
         NoticeDO notice = noticeService.getNotice(id);
         Assert.notNull(notice, "公告不能为空");
         // 通过 SSE 或 WebSocket 推送给在线的用户

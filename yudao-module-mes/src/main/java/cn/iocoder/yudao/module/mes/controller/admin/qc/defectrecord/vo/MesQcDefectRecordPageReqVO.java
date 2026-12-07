@@ -6,13 +6,9 @@ import cn.iocoder.yudao.module.mes.enums.qc.MesQcTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 
 @Schema(description = "管理后台 - MES 质检缺陷记录分页 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class MesQcDefectRecordPageReqVO extends PageParam {
 
     @Schema(description = "检验类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")

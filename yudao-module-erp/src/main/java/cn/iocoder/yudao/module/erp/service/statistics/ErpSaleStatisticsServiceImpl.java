@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.erp.service.statistics;
 import cn.iocoder.yudao.module.erp.dal.mysql.statistics.ErpSaleStatisticsMapper;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
+import org.springframework.validation.annotation.Validated;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -13,6 +14,7 @@ import java.time.LocalDateTime;
  * @author 芋道源码
  */
 @Service
+@Validated
 public class ErpSaleStatisticsServiceImpl implements ErpSaleStatisticsService {
 
     @Resource
@@ -20,7 +22,7 @@ public class ErpSaleStatisticsServiceImpl implements ErpSaleStatisticsService {
 
     @Override
     public BigDecimal getSalePrice(LocalDateTime beginTime, LocalDateTime endTime) {
-        return saleStatisticsMapper.getSalePrice(beginTime, endTime);
+        return saleStatisticsMapper.selectSalePrice(beginTime, endTime);
     }
 
 }

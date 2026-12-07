@@ -187,6 +187,9 @@ public class AiUsageServiceImpl implements AiUsageService {
         return fill ? trendMap.get(key) : trendMap.computeIfAbsent(key, k -> new AiUsageTrendRespVO().setTime(k));
     }
 
+    /**
+     * 构建趋势的时间点键：按日为日期，按小时为「日期 HH:00」
+     */
     private static String buildTrendKey(Map<String, Object> row, boolean hour) {
         String date = StrUtil.subPre(MapUtil.getStr(row, "stat_date"), 10);
         return hour ? String.format("%s %02d:00", date, MapUtil.getInt(row, "stat_hour", 0)) : date;
@@ -311,10 +314,16 @@ public class AiUsageServiceImpl implements AiUsageService {
         return row != null ? new CaseInsensitiveMap<>(row) : null;
     }
 
+    /**
+     * 把查询结果的每一行转为忽略列名大小写的 Map
+     */
     private static List<Map<String, Object>> ignoreCaseList(List<Map<String, Object>> rows) {
         return convertList(rows, row -> ignoreCase(row));
     }
 
+    /**
+     * 按维度的分组值获得明细，不存在时创建
+     */
     private static AiUsageDetailRespVO getDetail(Map<Object, AiUsageDetailRespVO> detailMap, String dimension,
                                                  Map<String, Object> row) {
         Object key = AiUsageReqVO.DIMENSION_DATE.equals(dimension)
@@ -334,6 +343,9 @@ public class AiUsageServiceImpl implements AiUsageService {
         });
     }
 
+    /**
+     * 按维度获得明细的分组值
+     */
     private static Object getKey(AiUsageDetailRespVO detail, String dimension) {
         switch (dimension) {
             case AiUsageReqVO.DIMENSION_AGENT:
@@ -345,6 +357,9 @@ public class AiUsageServiceImpl implements AiUsageService {
         }
     }
 
+    /**
+     * 规范化维度：不是 Agent、模型、日期时按用户处理
+     */
     private static String normalizeDimension(String dimension) {
         if (AiUsageReqVO.DIMENSION_AGENT.equals(dimension) || AiUsageReqVO.DIMENSION_MODEL.equals(dimension)
                 || AiUsageReqVO.DIMENSION_DATE.equals(dimension)) {
@@ -353,10 +368,16 @@ public class AiUsageServiceImpl implements AiUsageService {
         return AiUsageReqVO.DIMENSION_USER;
     }
 
+    /**
+     * 读取最后时间列
+     */
     private static LocalDateTime getLastTime(Map<String, Object> row) {
         return Convert.toLocalDateTime(MapUtil.get(row, "last_time", Object.class));
     }
 
+    /**
+     * 取较晚的时间；任一为空时返回另一个
+     */
     private static LocalDateTime max(LocalDateTime a, LocalDateTime b) {
         if (a == null) {
             return b;

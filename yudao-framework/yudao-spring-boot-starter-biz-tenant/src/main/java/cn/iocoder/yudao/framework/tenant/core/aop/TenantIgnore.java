@@ -13,7 +13,10 @@ import java.lang.annotation.*;
  *
  * 特殊：
  * 1、如果添加到 Controller 类上，则该 URL 自动添加到 {@link TenantProperties#getIgnoreUrls()} 中
- * 2、如果添加到 DO 实体类上，则它对应的表名“相当于”自动添加到 {@link TenantProperties#getIgnoreTables()} 中
+ * 2、如果添加到 DO 实体类上，由 TenantDatabaseInterceptor#ignoreTable 判断是否忽略对应的表：
+ *    全局忽略租户、或表已配置在 {@link TenantProperties#getIgnoreTables()} 中时优先忽略；
+ *    否则才按 DO 计算（computeIgnoreTable），继承 TenantBaseDO 的 DO 即使带本注解仍按租户过滤，
+ *    其余 DO 带本注解时忽略（只看注解是否存在，不解析 enable）
  *
  * @author 芋道源码
  */

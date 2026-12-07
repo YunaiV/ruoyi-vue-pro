@@ -76,8 +76,8 @@ public interface OAuth2ClientService {
      *
      * @return 客户端
      */
-    default OAuth2ClientDO validOAuthClientFromCache(String clientId) {
-        return validOAuthClientFromCache(clientId, null, null, null, null);
+    default OAuth2ClientDO validateOAuth2ClientFromCache(String clientId) {
+        return validateOAuth2ClientFromCache(clientId, null, null, null, null);
     }
 
     /**
@@ -92,7 +92,7 @@ public interface OAuth2ClientService {
      * @param redirectUri 重定向地址
      * @return 客户端
      */
-    OAuth2ClientDO validOAuthClientFromCache(String clientId, String clientSecret, String authorizedGrantType,
-                                             Collection<String> scopes, String redirectUri);
+    OAuth2ClientDO validateOAuth2ClientFromCache(String clientId, String clientSecret, String authorizedGrantType,
+                                                 Collection<String> scopes, String redirectUri);
 
 }

@@ -79,7 +79,7 @@ public class PmsWorkItemStatusController {
     @PreAuthorize("@ss.hasPermission('pms:pm:work-item:update')")
     public CommonResult<Boolean> updateWorkItemStatusSort(
             @Valid @RequestBody PmsWorkItemStatusSortReqVO sortReqVO) {
-        workItemStatusService.updateWorkItemStatusSort(sortReqVO, getLoginUserId());
+        workItemStatusService.updateWorkItemStatusListSort(sortReqVO, getLoginUserId());
         return success(true);
     }
 

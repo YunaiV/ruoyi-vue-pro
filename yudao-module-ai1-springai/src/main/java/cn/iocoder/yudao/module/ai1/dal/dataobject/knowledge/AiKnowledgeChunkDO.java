@@ -7,7 +7,6 @@ import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 
 /**
  * AI 知识库-文档分段 DO
@@ -17,7 +16,6 @@ import lombok.EqualsAndHashCode;
 @TableName(value = "ai1_knowledge_chunk")
 @KeySequence("ai1_knowledge_chunk_seq") // 用于 Oracle、PostgreSQL、Kingbase、DB2、H2 数据库的主键自增。如果是 MySQL 等数据库，可不写。
 @Data
-@EqualsAndHashCode(callSuper = true)
 public class AiKnowledgeChunkDO extends TenantBaseDO {
 
     /**

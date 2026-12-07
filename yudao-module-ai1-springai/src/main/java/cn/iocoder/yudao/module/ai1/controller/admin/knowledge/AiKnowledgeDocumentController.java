@@ -40,7 +40,7 @@ public class AiKnowledgeDocumentController {
     @GetMapping("/page")
     @Operation(summary = "获取文档分页", description = "只允许本人的知识库")
     public CommonResult<PageResult<AiKnowledgeDocumentRespVO>> getKnowledgeDocumentPage(
-            @Valid AiKnowledgeDocumentPageReqVO pageReqVO) {
+            @Validated AiKnowledgeDocumentPageReqVO pageReqVO) {
         knowledgeService.validateKnowledgeOwned(pageReqVO.getKnowledgeId(), getLoginUserId());
         PageResult<AiKnowledgeDocumentDO> pageResult = knowledgeDocumentService.getKnowledgeDocumentPage(pageReqVO);
         return success(BeanUtils.toBean(pageResult, AiKnowledgeDocumentRespVO.class));

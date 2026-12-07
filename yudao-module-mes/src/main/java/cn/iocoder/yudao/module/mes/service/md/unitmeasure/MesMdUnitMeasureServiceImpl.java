@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.mes.service.md.unitmeasure;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.mes.controller.admin.md.unitmeasure.vo.MesMdUnitMeasurePageReqVO;
@@ -22,7 +23,6 @@ import org.springframework.validation.annotation.Validated;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
-import java.util.Objects;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.mes.enums.ErrorCodeConstants.*;
@@ -40,10 +40,10 @@ public class MesMdUnitMeasureServiceImpl implements MesMdUnitMeasureService {
     private MesMdUnitMeasureMapper unitMeasureMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesMdItemService itemService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesProTaskIssueService taskIssueService;
     @Resource
     @Lazy
@@ -116,22 +116,24 @@ public class MesMdUnitMeasureServiceImpl implements MesMdUnitMeasureService {
         unitMeasureMapper.deleteById(id);
     }
 
+    /**
+     * 校验计量单位存在
+     */
     private void validateUnitMeasureExists(Long id) {
         if (unitMeasureMapper.selectById(id) == null) {
             throw exception(MD_UNIT_MEASURE_NOT_EXISTS);
         }
     }
 
+    /**
+     * 校验计量单位编码唯一
+     */
     private void validateUnitMeasureCodeUnique(Long id, String code) {
         MesMdUnitMeasureDO unitMeasure = unitMeasureMapper.selectByCode(code);
         if (unitMeasure == null) {
             return;
         }
-        // 如果 id 为空，说明不用比较是否为相同 id 的记录
-        if (id == null) {
-            throw exception(MD_UNIT_MEASURE_CODE_DUPLICATE);
-        }
-        if (!Objects.equals(unitMeasure.getId(), id)) {
+        if (ObjUtil.notEqual(unitMeasure.getId(), id)) {
             throw exception(MD_UNIT_MEASURE_CODE_DUPLICATE);
         }
     }

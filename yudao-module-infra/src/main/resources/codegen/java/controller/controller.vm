@@ -85,7 +85,7 @@ public class ${sceneEnum.prefixClass}${table.className}Controller {
                 @PreAuthorize("@ss.hasPermission('${permissionPrefix}:delete')")
     #end
     public CommonResult<Boolean> delete${simpleClassName}List(@RequestParam("ids") List<${primaryColumn.javaType}> ids) {
-        ${classNameVar}Service.delete${simpleClassName}ListByIds(ids);
+        ${classNameVar}Service.delete${simpleClassName}List(ids);
         return success(true);
     }
 #end
@@ -158,8 +158,8 @@ public class ${sceneEnum.prefixClass}${table.className}Controller {
               HttpServletResponse response) throws IOException {
         List<${table.className}DO> list = ${classNameVar}Service.get${simpleClassName}List(listReqVO);
         // 导出 Excel
-        ExcelUtils.write(response, "${table.classComment}.xls", "数据", ${table.className}RespVO.class,
-                        BeanUtils.toBean(list, ${table.className}RespVO.class));
+        ExcelUtils.write(response, "${table.classComment}.xls", "数据", ${respVOClass}.class,
+                        BeanUtils.toBean(list, ${respVOClass}.class));
     }
 #end
 #if ($importEnable)
@@ -277,7 +277,7 @@ public class ${sceneEnum.prefixClass}${table.className}Controller {
     @PreAuthorize("@ss.hasPermission('${permissionPrefix}:delete')")
 #end
     public CommonResult<Boolean> delete${subSimpleClassName}List(@RequestParam("ids") List<${subPrimaryColumn.javaType}> ids) {
-        ${classNameVar}Service.delete${subSimpleClassName}ListByIds(ids);
+        ${classNameVar}Service.delete${subSimpleClassName}List(ids);
         return success(true);
     }
 #end

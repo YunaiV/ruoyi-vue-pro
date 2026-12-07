@@ -17,6 +17,7 @@ import cn.iocoder.yudao.module.fms.dal.dataobject.closing.FmsClosingSchemeDO;
 import cn.iocoder.yudao.module.fms.dal.dataobject.closing.FmsClosingVoucherDO;
 import cn.iocoder.yudao.module.fms.dal.dataobject.config.FmsSubjectDO;
 import cn.iocoder.yudao.module.fms.enums.closing.FmsClosingTypeEnum;
+import cn.iocoder.yudao.module.fms.enums.common.FmsDebitCreditDirectionEnum;
 import cn.iocoder.yudao.module.fms.enums.config.FmsSubjectTypeEnum;
 import cn.iocoder.yudao.module.fms.enums.report.FmsFormulaRuleEnum;
 import cn.iocoder.yudao.module.fms.enums.report.FmsReportPeriodTypeEnum;
@@ -215,10 +216,16 @@ public class FmsReportCommonServiceImpl implements FmsReportCommonService {
                 .setEndingCreditAmount(endingBalance.min(BigDecimal.ZERO).abs());
     }
 
+    /**
+     * 取科目发生额的借方金额，记录或金额为空时返回 0
+     */
     private BigDecimal getDebitAmount(FmsVoucherSubjectAmountVO amount) {
         return amount == null ? BigDecimal.ZERO : NumberUtils.zeroIfNull(amount.getDebitAmount());
     }
 
+    /**
+     * 取科目发生额的贷方金额，记录或金额为空时返回 0
+     */
     private BigDecimal getCreditAmount(FmsVoucherSubjectAmountVO amount) {
         return amount == null ? BigDecimal.ZERO : NumberUtils.zeroIfNull(amount.getCreditAmount());
     }
@@ -389,7 +396,7 @@ public class FmsReportCommonServiceImpl implements FmsReportCommonService {
         BigDecimal creditAmount = opening ? NumberUtils.zeroIfNull(balance.getOpeningCreditAmount())
                 : NumberUtils.zeroIfNull(balance.getEndingCreditAmount());
         if (ObjUtil.equal(rule, FmsFormulaRuleEnum.BALANCE.getRule())) {
-            return ObjUtil.equal(subject.getBalanceDirection(), 1)
+            return ObjUtil.equal(subject.getBalanceDirection(), FmsDebitCreditDirectionEnum.DEBIT.getType())
                     ? debitAmount.subtract(creditAmount) : creditAmount.subtract(debitAmount);
         }
         if (ObjUtil.equal(rule, FmsFormulaRuleEnum.DEBIT_BALANCE.getRule())) {
@@ -420,7 +427,7 @@ public class FmsReportCommonServiceImpl implements FmsReportCommonService {
             return creditAmount;
         }
         if (ObjUtil.equal(rule, FmsFormulaRuleEnum.PROFIT_LOSS_AMOUNT.getRule())) {
-            return ObjUtil.equal(subject.getBalanceDirection(), 1)
+            return ObjUtil.equal(subject.getBalanceDirection(), FmsDebitCreditDirectionEnum.DEBIT.getType())
                     ? debitAmount.subtract(creditAmount) : creditAmount.subtract(debitAmount);
         }
         return BigDecimal.ZERO;

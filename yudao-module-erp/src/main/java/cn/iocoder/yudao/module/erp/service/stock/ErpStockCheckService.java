@@ -41,11 +41,11 @@ public interface ErpStockCheckService {
     void updateStockCheckStatus(Long id, Integer status);
 
     /**
-     * 删除库存盘点单
+     * 批量删除库存盘点单
      *
      * @param ids 编号数组
      */
-    void deleteStockCheck(List<Long> ids);
+    void deleteStockCheckList(List<Long> ids);
 
     /**
      * 获得库存盘点单

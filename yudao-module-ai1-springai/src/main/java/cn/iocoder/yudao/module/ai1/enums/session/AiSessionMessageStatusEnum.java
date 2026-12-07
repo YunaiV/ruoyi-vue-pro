@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.enums.session;
 
+import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.core.ArrayValuable;
 import lombok.AllArgsConstructor;
@@ -35,6 +36,10 @@ public enum AiSessionMessageStatusEnum implements ArrayValuable<Integer> {
     @Override
     public Integer[] array() {
         return ARRAYS;
+    }
+
+    public static AiSessionMessageStatusEnum valueOf(Integer status) {
+        return ArrayUtil.firstMatch(item -> item.getStatus().equals(status), values());
     }
 
     public static boolean isGenerating(Integer status) {

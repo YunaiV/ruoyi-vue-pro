@@ -78,12 +78,22 @@ public class IotAlertConfigServiceImpl implements IotAlertConfigService {
         alertConfigMapper.deleteById(id);
     }
 
+    /**
+     * 校验告警配置存在
+     *
+     * @param id 告警配置编号
+     */
     private void validateAlertConfigExists(Long id) {
         if (alertConfigMapper.selectById(id) == null) {
             throw exception(ALERT_CONFIG_NOT_EXISTS);
         }
     }
 
+    /**
+     * 校验接收方式对应的模板：选择了短信、邮件、站内信时，对应的模板编号必填
+     *
+     * @param reqVO 告警配置
+     */
     private void validateReceiveTemplates(IotAlertConfigSaveReqVO reqVO) {
         if (CollUtil.isEmpty(reqVO.getReceiveTypes())) {
             return;
