@@ -21,6 +21,7 @@ import java.util.List;
 
 import static cn.hutool.core.collection.CollUtil.isEmpty;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.util.number.NumberUtils.zeroIfNull;
 import static cn.iocoder.yudao.module.crm.enums.ErrorCodeConstants.*;
 import static java.util.Collections.singleton;
 
@@ -159,18 +160,18 @@ public class CrmPerformanceConfigServiceImpl implements CrmPerformanceConfigServ
      */
     private void fillTargetPrice(CrmPerformanceConfigDO performanceConfig) {
         // 1. 空值设置为 0
-        performanceConfig.setJanuaryTargetPrice(defaultIfNull(performanceConfig.getJanuaryTargetPrice()));
-        performanceConfig.setFebruaryTargetPrice(defaultIfNull(performanceConfig.getFebruaryTargetPrice()));
-        performanceConfig.setMarchTargetPrice(defaultIfNull(performanceConfig.getMarchTargetPrice()));
-        performanceConfig.setAprilTargetPrice(defaultIfNull(performanceConfig.getAprilTargetPrice()));
-        performanceConfig.setMayTargetPrice(defaultIfNull(performanceConfig.getMayTargetPrice()));
-        performanceConfig.setJuneTargetPrice(defaultIfNull(performanceConfig.getJuneTargetPrice()));
-        performanceConfig.setJulyTargetPrice(defaultIfNull(performanceConfig.getJulyTargetPrice()));
-        performanceConfig.setAugustTargetPrice(defaultIfNull(performanceConfig.getAugustTargetPrice()));
-        performanceConfig.setSeptemberTargetPrice(defaultIfNull(performanceConfig.getSeptemberTargetPrice()));
-        performanceConfig.setOctoberTargetPrice(defaultIfNull(performanceConfig.getOctoberTargetPrice()));
-        performanceConfig.setNovemberTargetPrice(defaultIfNull(performanceConfig.getNovemberTargetPrice()));
-        performanceConfig.setDecemberTargetPrice(defaultIfNull(performanceConfig.getDecemberTargetPrice()));
+        performanceConfig.setJanuaryTargetPrice(zeroIfNull(performanceConfig.getJanuaryTargetPrice()));
+        performanceConfig.setFebruaryTargetPrice(zeroIfNull(performanceConfig.getFebruaryTargetPrice()));
+        performanceConfig.setMarchTargetPrice(zeroIfNull(performanceConfig.getMarchTargetPrice()));
+        performanceConfig.setAprilTargetPrice(zeroIfNull(performanceConfig.getAprilTargetPrice()));
+        performanceConfig.setMayTargetPrice(zeroIfNull(performanceConfig.getMayTargetPrice()));
+        performanceConfig.setJuneTargetPrice(zeroIfNull(performanceConfig.getJuneTargetPrice()));
+        performanceConfig.setJulyTargetPrice(zeroIfNull(performanceConfig.getJulyTargetPrice()));
+        performanceConfig.setAugustTargetPrice(zeroIfNull(performanceConfig.getAugustTargetPrice()));
+        performanceConfig.setSeptemberTargetPrice(zeroIfNull(performanceConfig.getSeptemberTargetPrice()));
+        performanceConfig.setOctoberTargetPrice(zeroIfNull(performanceConfig.getOctoberTargetPrice()));
+        performanceConfig.setNovemberTargetPrice(zeroIfNull(performanceConfig.getNovemberTargetPrice()));
+        performanceConfig.setDecemberTargetPrice(zeroIfNull(performanceConfig.getDecemberTargetPrice()));
         // 2. 计算年度目标
         performanceConfig.setYearTargetPrice(performanceConfig.getJanuaryTargetPrice()
                 .add(performanceConfig.getFebruaryTargetPrice())
@@ -184,16 +185,6 @@ public class CrmPerformanceConfigServiceImpl implements CrmPerformanceConfigServ
                 .add(performanceConfig.getOctoberTargetPrice())
                 .add(performanceConfig.getNovemberTargetPrice())
                 .add(performanceConfig.getDecemberTargetPrice()));
-    }
-
-    /**
-     * 金额为空时按 0 处理
-     *
-     * @param value 金额
-     * @return 金额；为空时返回 0
-     */
-    private BigDecimal defaultIfNull(BigDecimal value) {
-        return value == null ? BigDecimal.ZERO : value;
     }
 
 }
