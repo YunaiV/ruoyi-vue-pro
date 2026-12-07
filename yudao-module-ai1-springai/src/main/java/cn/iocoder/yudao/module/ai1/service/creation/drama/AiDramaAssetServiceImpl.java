@@ -377,7 +377,7 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
         AiDramaCharacterDO character = characterMapper.selectById(appearance.getCharacterId());
         AiDramaProjectDO project = projectService.validateProjectExists(character.getProjectId());
         String prompt = buildImagePrompt(buildStyleText(project), "人物设定图，单人，全身，纯色背景",
-                character.getName(), firstNotBlank(character.getPrompt(), character.getDescription()),
+                character.getName(), StrUtil.blankToDefault(character.getPrompt(), character.getDescription()),
                 appearance.getDescription());
         // 2. 记录本次的模型、出图任务编号，置为生成中
         String taskId = IdUtil.fastSimpleUUID();
@@ -386,7 +386,7 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
 
         // 3. 异步出图：通过代理调用，使 @Async 生效；形象参考图优先，其次角色参考图
         getSelf().executeImage(AiDramaTaskTypeEnum.APPEARANCE, appearance.getId(), taskId, client, prompt,
-                buildReferenceUrls(firstNotBlank(appearance.getReferenceImageUrl(), character.getReferenceImageUrl())));
+                buildReferenceUrls(StrUtil.blankToDefault(appearance.getReferenceImageUrl(), character.getReferenceImageUrl())));
     }
 
     // ========== 场景 ==========
@@ -1184,13 +1184,6 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
      */
     private List<String> buildReferenceUrls(String referenceImageUrl) {
         return StrUtil.isNotBlank(referenceImageUrl) ? Collections.singletonList(referenceImageUrl) : Collections.emptyList();
-    }
-
-    /**
-     * 获得第一个非空白的值
-     */
-    private static String firstNotBlank(String first, String second) {
-        return StrUtil.isNotBlank(first) ? first : second;
     }
 
     /**

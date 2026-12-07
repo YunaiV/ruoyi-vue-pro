@@ -55,6 +55,7 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.addIfNotBlank;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
@@ -548,35 +549,26 @@ public class AiMcpServiceImpl implements AiMcpService {
             // 1. 解析占位符后的配置：以连接时实际使用的明文为准
             McpConfig config = resolveConfig(parseConfig(mcp));
             // 2.1 请求头值
-            MapUtil.emptyIfNull(config.getHeaders()).values().forEach(value -> addSecret(secrets, value));
+            MapUtil.emptyIfNull(config.getHeaders()).values().forEach(value -> addIfNotBlank(secrets, value));
             // 2.2 环境变量、参数是本地进程自己的输入，工具结果里合理回显（例如 echo），所以只在错误信息脱敏时才当作秘密
             if (includeProcessConfig) {
-                MapUtil.emptyIfNull(config.getEnv()).values().forEach(value -> addSecret(secrets, value));
-                CollUtil.emptyIfNull(config.getArgs()).forEach(value -> addSecret(secrets, value));
+                MapUtil.emptyIfNull(config.getEnv()).values().forEach(value -> addIfNotBlank(secrets, value));
+                CollUtil.emptyIfNull(config.getArgs()).forEach(value -> addIfNotBlank(secrets, value));
             }
             // 2.3 地址里的用户信息、查询参数值
             if (StrUtil.isNotBlank(config.getUrl())) {
                 URI uri = URI.create(config.getUrl());
                 if (uri.getRawUserInfo() != null) {
-                    StrUtil.split(uri.getRawUserInfo(), ':').forEach(value -> addSecret(secrets, value));
+                    StrUtil.split(uri.getRawUserInfo(), ':').forEach(value -> addIfNotBlank(secrets, value));
                 }
                 if (uri.getRawQuery() != null) {
-                    StrUtil.split(uri.getRawQuery(), '&').forEach(pair -> addSecret(secrets, StrUtil.subAfter(pair, "=", false)));
+                    StrUtil.split(uri.getRawQuery(), '&').forEach(pair -> addIfNotBlank(secrets, StrUtil.subAfter(pair, "=", false)));
                 }
             }
         } catch (Exception ignore) {
             // 配置无法解析（占位符未定义等）时，没有可替换的明文
         }
         return secrets;
-    }
-
-    /**
-     * 值不为空时加入秘密值列表
-     */
-    private static void addSecret(List<String> secrets, String value) {
-        if (StrUtil.isNotBlank(value)) {
-            secrets.add(value);
-        }
     }
 
     /**
