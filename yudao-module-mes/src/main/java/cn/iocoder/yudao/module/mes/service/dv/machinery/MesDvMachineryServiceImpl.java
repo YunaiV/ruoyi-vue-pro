@@ -31,9 +31,9 @@ import org.springframework.validation.annotation.Validated;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.module.mes.enums.ErrorCodeConstants.*;
 
 /**
@@ -208,12 +208,10 @@ public class MesDvMachineryServiceImpl implements MesDvMachineryService {
         // 2. 批量加载设备类型和车间，构建编码到实体的映射
         List<MesDvMachineryTypeDO> allTypes = machineryTypeService.getMachineryTypeList(
                 new MesDvMachineryTypeListReqVO());
-        Map<String, MesDvMachineryTypeDO> typeCodeMap = allTypes.stream()
-                .collect(Collectors.toMap(MesDvMachineryTypeDO::getCode, t -> t, (a, b) -> a));
+        Map<String, MesDvMachineryTypeDO> typeCodeMap = convertMap(allTypes, MesDvMachineryTypeDO::getCode);
         List<MesMdWorkshopDO> allWorkshops = workshopService.getWorkshopListByStatus(
                 CommonStatusEnum.ENABLE.getStatus());
-        Map<String, MesMdWorkshopDO> workshopCodeMap = allWorkshops.stream()
-                .collect(Collectors.toMap(MesMdWorkshopDO::getCode, w -> w, (a, b) -> a));
+        Map<String, MesMdWorkshopDO> workshopCodeMap = convertMap(allWorkshops, MesMdWorkshopDO::getCode);
 
         // 3. 遍历，逐个创建 or 更新
         MesDvMachineryImportRespVO respVO = MesDvMachineryImportRespVO.builder()

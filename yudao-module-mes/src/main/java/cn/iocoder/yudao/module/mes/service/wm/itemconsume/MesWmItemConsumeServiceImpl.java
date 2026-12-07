@@ -31,10 +31,10 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 import static cn.iocoder.yudao.module.mes.enums.ErrorCodeConstants.PRO_FEEDBACK_ROUTE_PROCESS_INVALID;
 
 /**
@@ -126,8 +126,8 @@ public class MesWmItemConsumeServiceImpl implements MesWmItemConsumeService {
         // 查询该物料在线边库中的库存（按 receiptTime 升序 = FIFO；已排除 quantity = 0）
         MesWmMaterialStockListReqVO stockQuery = new MesWmMaterialStockListReqVO().setItemId(line.getItemId())
                 .setWarehouseId(warehouse.getId()).setLocationId(location.getId()).setAreaId(area.getId());
-        List<MesWmMaterialStockDO> stocks = materialStockService.getMaterialStockList(stockQuery)
-                .stream().filter(s -> s.getQuantity().compareTo(BigDecimal.ZERO) > 0).collect(Collectors.toList());
+        List<MesWmMaterialStockDO> materialStocks = materialStockService.getMaterialStockList(stockQuery);
+        List<MesWmMaterialStockDO> stocks = filterList(materialStocks, s -> s.getQuantity().compareTo(BigDecimal.ZERO) > 0);
 
         if (CollUtil.isEmpty(stocks)) {
             // 线边库无该物料库存 → 生成不带批次的明细
