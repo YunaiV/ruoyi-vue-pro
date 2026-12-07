@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.hrm.controller.admin.employee.vo.employee.HrmEmployeeListReqVO;
 import cn.iocoder.yudao.module.hrm.controller.admin.insurance.vo.monthrecord.employee.HrmInsuranceMonthEmployeeProjectUpdateReqVO;
@@ -129,8 +130,7 @@ public class HrmInsuranceMonthEmployeeRecordServiceImpl implements HrmInsuranceM
         }
 
         // 3. 回填员工社保起缴月份
-        LocalDateTime startMonth = YearMonth.of(monthRecord.getYear(), monthRecord.getMonth())
-                .atDay(1).atStartOfDay();
+        LocalDateTime startMonth = LocalDateTimeUtils.getMonthBeginTime(monthRecord.getYear(), monthRecord.getMonth());
         for (HrmInsuranceMonthEmployeeRecordDO employeeRecord : employeeRecords) {
             insuranceEmployeeInfoService.updateSocialSecurityStartMonthIfAbsent(
                     employeeRecord.getEmployeeId(), startMonth);
@@ -358,7 +358,7 @@ public class HrmInsuranceMonthEmployeeRecordServiceImpl implements HrmInsuranceM
             return false;
         }
         YearMonth yearMonth = YearMonth.of(monthRecord.getYear(), monthRecord.getMonth());
-        LocalDateTime monthBeginTime = yearMonth.atDay(1).atStartOfDay();
+        LocalDateTime monthBeginTime = LocalDateTimeUtils.getMonthBeginTime(yearMonth);
         LocalDateTime monthEndTime = yearMonth.atEndOfMonth().atTime(LocalTime.MAX);
         if (employee.getEntryTime() != null && employee.getEntryTime().isAfter(monthEndTime)) {
             return false;
@@ -451,7 +451,7 @@ public class HrmInsuranceMonthEmployeeRecordServiceImpl implements HrmInsuranceM
             monthEmployeeRecordMapper.updateById(employeeRecord);
         }
         insuranceEmployeeInfoService.updateSocialSecurityStartMonthIfAbsent(employeeId,
-                YearMonth.of(monthRecord.getYear(), monthRecord.getMonth()).atDay(1).atStartOfDay());
+                LocalDateTimeUtils.getMonthBeginTime(monthRecord.getYear(), monthRecord.getMonth()));
         return employeeRecord.getId();
     }
 
