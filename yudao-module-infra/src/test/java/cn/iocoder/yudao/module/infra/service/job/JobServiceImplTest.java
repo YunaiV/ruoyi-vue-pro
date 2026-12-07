@@ -118,20 +118,22 @@ public class JobServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         JobDO job = randomPojo(JobDO.class, o -> o.setStatus(JobStatusEnum.NORMAL.getStatus()));
         jobMapper.insert(job);
-        // 准备参数
+        // 准备参数（请求里的处理器名字与原任务不同）
         JobSaveReqVO updateReqVO = randomPojo(JobSaveReqVO.class, o -> {
             o.setId(job.getId());
             o.setCronExpression("0 0/1 * * * ? *");
         });
+        assertNotEquals(job.getHandlerName(), updateReqVO.getHandlerName());
         try (MockedStatic<SpringUtil> springUtilMockedStatic = mockStatic(SpringUtil.class)) {
-            springUtilMockedStatic.when(() -> SpringUtil.getBean(eq(updateReqVO.getHandlerName())))
+            springUtilMockedStatic.when(() -> SpringUtil.getBean(eq(job.getHandlerName())))
                     .thenReturn(jobLogCleanJob);
 
             // 调用
             jobService.updateJob(updateReqVO);
-            // 校验记录的属性是否正确
+            // 校验记录的属性是否正确：处理器名字沿用原值，与 Quartz Job 的 key 一致
             JobDO updateJob = jobMapper.selectById(updateReqVO.getId());
-            assertPojoEquals(updateReqVO, updateJob);
+            assertPojoEquals(updateReqVO, updateJob, "handlerName");
+            assertEquals(job.getHandlerName(), updateJob.getHandlerName());
             // 校验调用
             verify(schedulerManager).updateJob(eq(job.getHandlerName()), eq(updateReqVO.getHandlerParam()),
                     eq(updateReqVO.getCronExpression()), eq(updateReqVO.getRetryCount()), eq(updateReqVO.getRetryInterval()));

@@ -16,9 +16,11 @@ import org.springframework.context.annotation.Import;
 import jakarta.annotation.Resource;
 
 import java.time.LocalDateTime;
+import java.util.Arrays;
 
 import static cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils.buildTime;
 import static cn.iocoder.yudao.framework.common.util.object.ObjectUtils.cloneIgnoreId;
+import static cn.iocoder.yudao.module.bpm.enums.ErrorCodeConstants.USER_GROUP_IS_DISABLE;
 import static cn.iocoder.yudao.module.bpm.enums.ErrorCodeConstants.USER_GROUP_NOT_EXISTS;
 
 /**
@@ -124,6 +126,44 @@ public class BpmUserGroupServiceTest extends BaseDbUnitTest {
        Assertions.assertEquals(1, pageResult.getTotal());
        Assertions.assertEquals(1, pageResult.getList().size());
        AssertUtils.assertPojoEquals(dbUserGroup, pageResult.getList().get(0));
+    }
+
+    @Test
+    public void testValidateUserGroupList_success() {
+        // mock 数据
+        BpmUserGroupDO userGroup1 = RandomUtils.randomPojo(BpmUserGroupDO.class,
+                o -> o.setStatus(CommonStatusEnum.ENABLE.getStatus()));
+        userGroupMapper.insert(userGroup1);
+        BpmUserGroupDO userGroup2 = RandomUtils.randomPojo(BpmUserGroupDO.class,
+                o -> o.setStatus(CommonStatusEnum.ENABLE.getStatus()));
+        userGroupMapper.insert(userGroup2);
+
+        // 调用，无异常
+        userGroupService.validateUserGroupList(Arrays.asList(userGroup1.getId(), userGroup2.getId()));
+    }
+
+    @Test
+    public void testValidateUserGroupList_notExists() {
+        // mock 数据
+        BpmUserGroupDO userGroup = RandomUtils.randomPojo(BpmUserGroupDO.class,
+                o -> o.setStatus(CommonStatusEnum.ENABLE.getStatus()));
+        userGroupMapper.insert(userGroup);
+
+        // 调用, 并断言异常
+        AssertUtils.assertServiceException(() -> userGroupService.validateUserGroupList(
+                Arrays.asList(userGroup.getId(), RandomUtils.randomLongId())), USER_GROUP_NOT_EXISTS);
+    }
+
+    @Test
+    public void testValidateUserGroupList_disable() {
+        // mock 数据
+        BpmUserGroupDO userGroup = RandomUtils.randomPojo(BpmUserGroupDO.class,
+                o -> o.setStatus(CommonStatusEnum.DISABLE.getStatus()));
+        userGroupMapper.insert(userGroup);
+
+        // 调用, 并断言异常
+        AssertUtils.assertServiceException(() -> userGroupService.validateUserGroupList(
+                Arrays.asList(userGroup.getId())), USER_GROUP_IS_DISABLE, userGroup.getName());
     }
 
 }

@@ -7,13 +7,13 @@ import cn.iocoder.yudao.framework.sse.core.codec.SseEventEncoder;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.Collections;
 import java.util.List;
-import java.util.Objects;
 
 /**
  * SSE 消息的发送器，只在 yudao.sse.enable=true 时存在
@@ -146,6 +146,14 @@ public abstract class SseMessageSender {
         }
     }
 
+    /**
+     * 向单个连接发送消息，并按发送结果处理连接
+     *
+     * 发送失败时移除连接。等待发送锁超时视为慢客户端，跳过本条消息，连续失败达到上限后才断开。
+     *
+     * @param connection 连接
+     * @param message    消息
+     */
     private void doSend(SseConnection connection, SseMessage message) {
         SseConnection.SendResult result = connection.send(SseEventEncoder.encodeMessage(message), sendTimeoutMillis);
         if (result == SseConnection.SendResult.SUCCESS) {
@@ -166,6 +174,14 @@ public abstract class SseMessageSender {
         }
     }
 
+    /**
+     * 获得消息要投递的本节点连接
+     *
+     * 按指定连接、指定用户、用户类型广播的优先级匹配。消息带租户时只投递给同租户的连接，避免跨租户投递。
+     *
+     * @param message 消息
+     * @return 连接列表，没有匹配时返回空列表
+     */
     private List<SseConnection> getConnectionList(SseMessage message) {
         Long tenantId = message.getTenantId();
         // 情况一：指定连接
@@ -174,7 +190,7 @@ public abstract class SseMessageSender {
             if (connection == null) {
                 return Collections.emptyList();
             }
-            if (tenantId != null && !Objects.equals(tenantId, connection.getTenantId())) {
+            if (tenantId != null && ObjUtil.notEqual(tenantId, connection.getTenantId())) {
                 log.warn("[getConnectionList][连接({}) 租户({}) 与消息租户({}) 不匹配，忽略投递]",
                         connection.getConnectionId(), connection.getTenantId(), tenantId);
                 return Collections.emptyList();

@@ -65,8 +65,8 @@ public interface PermissionService {
      * @param roleId 角色编号
      * @return 菜单编号集合
      */
-    default Set<Long> getRoleMenuListByRoleId(Long roleId) {
-        return getRoleMenuListByRoleId(singleton(roleId));
+    default Set<Long> getMenuIdListByRoleId(Long roleId) {
+        return getMenuIdListByRoleIds(singleton(roleId));
     }
 
     /**
@@ -75,7 +75,7 @@ public interface PermissionService {
      * @param roleIds 角色编号数组
      * @return 菜单编号集合
      */
-    Set<Long> getRoleMenuListByRoleId(Collection<Long> roleIds);
+    Set<Long> getMenuIdListByRoleIds(Collection<Long> roleIds);
 
     /**
      * 获得拥有指定菜单的角色编号数组，从缓存中获取
@@ -108,7 +108,7 @@ public interface PermissionService {
      * @param roleIds 角色编号集合
      * @return 用户编号集合
      */
-    Set<Long> getUserRoleIdListByRoleId(Collection<Long> roleIds);
+    Set<Long> getUserIdListByRoleIds(Collection<Long> roleIds);
 
     /**
      * 获得用户拥有的角色编号集合

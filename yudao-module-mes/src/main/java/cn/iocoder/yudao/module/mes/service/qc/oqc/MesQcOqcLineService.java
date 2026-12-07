@@ -51,7 +51,7 @@ public interface MesQcOqcLineService {
      *
      * @param oqcId 出货检验单 ID
      */
-    void deleteByOqcId(Long oqcId);
+    void deleteOqcLineByOqcId(Long oqcId);
 
     /**
      * 校验出货检验行存在

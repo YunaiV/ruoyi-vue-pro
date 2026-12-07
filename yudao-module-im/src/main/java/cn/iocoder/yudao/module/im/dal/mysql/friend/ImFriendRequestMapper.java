@@ -83,7 +83,7 @@ public interface ImFriendRequestMapper extends BaseMapperX<ImFriendRequestDO> {
      * <p>
      * handleContent / handleTime 走 LambdaUpdateWrapper.set 显式置 null，updateById 默认会忽略 null 字段
      */
-    default int updateByIdReset(Long id, String applyContent, String displayName, Integer addSource,
+    default int updateResetById(Long id, String applyContent, String displayName, Integer addSource,
                                 LocalDateTime updateTime) {
         return update(null, new LambdaUpdateWrapper<ImFriendRequestDO>()
                 .eq(ImFriendRequestDO::getId, id)

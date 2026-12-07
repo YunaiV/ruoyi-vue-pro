@@ -8,8 +8,6 @@ import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 import org.flowable.engine.history.HistoricProcessInstance;
 
 /**
@@ -22,8 +20,6 @@ import org.flowable.engine.history.HistoricProcessInstance;
 @TableName("oa_resign_apply")
 @KeySequence("oa_resign_apply_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class OaResignApplyDO extends BaseDO {
 
     /**

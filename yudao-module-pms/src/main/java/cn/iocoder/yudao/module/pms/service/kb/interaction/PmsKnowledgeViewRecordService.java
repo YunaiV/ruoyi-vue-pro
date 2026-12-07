@@ -35,7 +35,7 @@ public interface PmsKnowledgeViewRecordService {
      *
      * @param libraryId 知识库编号
      */
-    void deleteViewRecordsByLibraryId(Long libraryId);
+    void deleteViewRecordListByLibraryId(Long libraryId);
 
     /**
      * 删除文件夹和文档的浏览记录
@@ -43,7 +43,7 @@ public interface PmsKnowledgeViewRecordService {
      * @param folderIds 文件夹编号集合
      * @param documentIds 文档编号集合
      */
-    void deleteViewRecordsByEntityIds(Collection<Long> folderIds, Collection<Long> documentIds);
+    void deleteViewRecordListByEntityIds(Collection<Long> folderIds, Collection<Long> documentIds);
 
     /**
      * 更新文件夹和文档浏览记录的所属知识库
@@ -52,7 +52,7 @@ public interface PmsKnowledgeViewRecordService {
      * @param documentIds 文档编号集合
      * @param libraryId 目标知识库编号
      */
-    void updateViewRecordLibraryIdByEntityIds(Collection<Long> folderIds, Collection<Long> documentIds,
-                                              Long libraryId);
+    void updateViewRecordListLibraryIdByEntityIds(Collection<Long> folderIds, Collection<Long> documentIds,
+                                                  Long libraryId);
 
 }

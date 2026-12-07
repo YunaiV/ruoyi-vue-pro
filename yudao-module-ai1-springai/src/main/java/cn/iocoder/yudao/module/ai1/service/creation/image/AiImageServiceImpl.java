@@ -100,13 +100,13 @@ public class AiImageServiceImpl implements AiImageService {
     private FileApi fileApi;
 
     @Override
-    public PageResult<AiImageDO> getImagePageMy(Long userId, PageParam pageReqVO) {
-        return imageMapper.selectPageMy(userId, pageReqVO);
+    public PageResult<AiImageDO> getImageMyPage(Long userId, PageParam pageReqVO) {
+        return imageMapper.selectPageByUserId(userId, pageReqVO);
     }
 
     @Override
-    public PageResult<AiImageDO> getImagePagePublic(AiImagePublicPageReqVO pageReqVO) {
-        return imageMapper.selectPage(pageReqVO);
+    public PageResult<AiImageDO> getImagePublicPage(AiImagePublicPageReqVO pageReqVO) {
+        return imageMapper.selectPageByPublic(pageReqVO);
     }
 
     @Override
@@ -143,10 +143,10 @@ public class AiImageServiceImpl implements AiImageService {
     public Long drawImage(Long userId, AiImageDrawReqVO drawReqVO) {
         // 1. 校验模型；获得客户端时，会校验模型与 API 密钥的平台一致
         AiModelDO model = modelService.validateModel(drawReqVO.getModelId());
-        if (ObjUtil.equal(model.getPlatform(), AiPlatformEnum.MIDJOURNEY.getPlatform())) {
+        if (ObjUtil.equals(model.getPlatform(), AiPlatformEnum.MIDJOURNEY.getPlatform())) {
             throw exception(IMAGE_MODEL_NOT_SUPPORTED, model.getName(), "Midjourney 模型请使用 Midjourney 生成");
         }
-        boolean seedream = ObjUtil.equal(model.getPlatform(), AiPlatformEnum.BYTEDANCE.getPlatform());
+        boolean seedream = ObjUtil.equals(model.getPlatform(), AiPlatformEnum.BYTEDANCE.getPlatform());
         // 宽高：通用模型必填（按宽高请求）；Seedream 按尺寸档位请求，不需要
         if (!seedream && (drawReqVO.getWidth() == null || drawReqVO.getHeight() == null)) {
             throw exception(IMAGE_OPTION_INVALID, "width/height", "图片宽高不能为空");
@@ -261,12 +261,18 @@ public class AiImageServiceImpl implements AiImageService {
         }
     }
 
+    /**
+     * 把进行中的绘图更新为失败；已结束的记录不覆盖
+     */
     private void updateImageFail(Long id, String errorMessage, AiImageDO.SeedreamOptions seedreamOptions) {
         imageMapper.updateByIdAndStatus(id, AiImageStatusEnum.IN_PROGRESS.getStatus(), new AiImageDO()
                 .setStatus(AiImageStatusEnum.FAIL.getStatus()).setErrorMessage(errorMessage)
                 .setSeedreamOptions(seedreamOptions).setFinishTime(LocalDateTime.now()));
     }
 
+    /**
+     * 把地址列表转为指定角色的输入图片
+     */
     private static List<AiImageDO.InputImage> buildInputImages(AiImageInputRoleEnum role, List<String> urls) {
         return convertList(urls, url -> new AiImageDO.InputImage(role.getRole(), url));
     }
@@ -354,6 +360,9 @@ public class AiImageServiceImpl implements AiImageService {
         return count;
     }
 
+    /**
+     * 校验绘图记录存在
+     */
     private AiImageDO validateImageExists(Long id) {
         AiImageDO image = imageMapper.selectById(id);
         if (image == null) {
@@ -362,6 +371,9 @@ public class AiImageServiceImpl implements AiImageService {
         return image;
     }
 
+    /**
+     * 校验绘图记录存在，且属于该用户；不属于时同样按不存在处理
+     */
     private AiImageDO validateImageMy(Long id, Long userId) {
         AiImageDO image = validateImageExists(id);
         if (ObjUtil.notEqual(image.getUserId(), userId)) {
@@ -417,14 +429,17 @@ public class AiImageServiceImpl implements AiImageService {
         return image.getId();
     }
 
+    /**
+     * 校验并返回 Midjourney 生成图片的模式枚举
+     */
     private static AiImageModeEnum validateMidjourneyImagineMode(Integer mode) {
-        if (ObjUtil.equal(mode, AiImageModeEnum.MIDJOURNEY_IMAGINE.getMode())) {
+        if (ObjUtil.equals(mode, AiImageModeEnum.MIDJOURNEY_IMAGINE.getMode())) {
             return AiImageModeEnum.MIDJOURNEY_IMAGINE;
         }
-        if (ObjUtil.equal(mode, AiImageModeEnum.MIDJOURNEY_IMAGE.getMode())) {
+        if (ObjUtil.equals(mode, AiImageModeEnum.MIDJOURNEY_IMAGE.getMode())) {
             return AiImageModeEnum.MIDJOURNEY_IMAGE;
         }
-        if (ObjUtil.equal(mode, AiImageModeEnum.MIDJOURNEY_CONSISTENCY.getMode())) {
+        if (ObjUtil.equals(mode, AiImageModeEnum.MIDJOURNEY_CONSISTENCY.getMode())) {
             return AiImageModeEnum.MIDJOURNEY_CONSISTENCY;
         }
         throw exception(IMAGE_OPTION_INVALID, "mode", "只支持文生图、图生图、一致性");
@@ -544,6 +559,9 @@ public class AiImageServiceImpl implements AiImageService {
         return image.getId();
     }
 
+    /**
+     * 校验模型可用，且属于 Midjourney 平台
+     */
     private AiModelDO validateMidjourneyModel(Long modelId) {
         AiModelDO model = modelService.validateModel(modelId);
         if (ObjUtil.notEqual(model.getPlatform(), AiPlatformEnum.MIDJOURNEY.getPlatform())) {
@@ -552,6 +570,9 @@ public class AiImageServiceImpl implements AiImageService {
         return model;
     }
 
+    /**
+     * 校验 Midjourney 的源图：属于该用户、已成功，且有上游任务编号
+     */
     private AiImageDO validateMidjourneySource(Long id, Long userId) {
         AiImageDO source = validateImageMy(id, userId);
         if (ObjUtil.notEqual(source.getPlatform(), AiPlatformEnum.MIDJOURNEY.getPlatform())
@@ -562,16 +583,25 @@ public class AiImageServiceImpl implements AiImageService {
         return source;
     }
 
+    /**
+     * 在绘图的 Midjourney 按钮里查找第一个匹配的按钮
+     */
     private static MidjourneyApi.Button findButton(AiImageDO image, Predicate<MidjourneyApi.Button> predicate) {
         List<MidjourneyApi.Button> buttons = image.getMidjourneyOptions() != null
                 ? image.getMidjourneyOptions().getButtons() : null;
         return CollUtil.findOne(buttons, predicate::test);
     }
 
+    /**
+     * 构建操作按钮的展示名：依次取文案、表情、自定义编号
+     */
     private static String buildActionLabel(MidjourneyApi.Button button) {
         return StrUtil.blankToDefault(StrUtil.blankToDefault(button.label(), button.emoji()), button.customId());
     }
 
+    /**
+     * 构建进行中的 Midjourney 绘图记录
+     */
     private static AiImageDO buildMidjourneyImage(Long userId, AiModelDO model, Integer mode,
                                                   List<AiImageDO.InputImage> inputImages) {
         // 宽高：默认未知，记为 0（字段不允许为空）；有比例时由 setRatioSize 覆盖，换脸没有比例
@@ -602,6 +632,9 @@ public class AiImageServiceImpl implements AiImageService {
                 .setStatus(AiImageStatusEnum.IN_PROGRESS.getStatus()).setProgress(0);
     }
 
+    /**
+     * 按「宽:高」比例设置宽高；比例格式不正确时不设置
+     */
     private static void setRatioSize(AiImageDO image, String aspectRatio) {
         List<String> parts = StrUtil.split(aspectRatio, ':');
         if (parts.size() == 2 && NumberUtil.isInteger(parts.get(0)) && NumberUtil.isInteger(parts.get(1))) {
@@ -655,6 +688,9 @@ public class AiImageServiceImpl implements AiImageService {
         return count;
     }
 
+    /**
+     * 同步同一个模型供应商下进行中的 Midjourney 任务，返回处理的数量
+     */
     private int midjourneySync(Long providerId, List<AiImageDO> images) {
         // 1. 调用 Midjourney Proxy 获取任务进展
         MidjourneyApi midjourneyApi = modelService.getMidjourneyApi(modelProviderService.validateModelProvider(providerId));
@@ -694,6 +730,9 @@ public class AiImageServiceImpl implements AiImageService {
         images.forEach(image -> updateMidjourneyStatus(image, notify));
     }
 
+    /**
+     * 按 Midjourney 任务的最新状态更新绘图记录：只更新进行中的记录
+     */
     private void updateMidjourneyStatus(AiImageDO image, MidjourneyApi.Notify notify) {
         // 1. 只更新进行中的记录：超时、已完成后迟到的回调，只记录日志
         if (ObjUtil.notEqual(image.getStatus(), AiImageStatusEnum.IN_PROGRESS.getStatus())) {

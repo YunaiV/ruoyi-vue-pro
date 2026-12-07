@@ -2,11 +2,11 @@ package cn.iocoder.yudao.module.mp.controller.admin.message;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.mp.controller.admin.message.vo.autoreply.MpAutoReplyCreateReqVO;
 import cn.iocoder.yudao.module.mp.controller.admin.message.vo.autoreply.MpAutoReplyRespVO;
 import cn.iocoder.yudao.module.mp.controller.admin.message.vo.autoreply.MpAutoReplyUpdateReqVO;
 import cn.iocoder.yudao.module.mp.controller.admin.message.vo.message.MpMessagePageReqVO;
-import cn.iocoder.yudao.module.mp.convert.message.MpAutoReplyConvert;
 import cn.iocoder.yudao.module.mp.dal.dataobject.message.MpAutoReplyDO;
 import cn.iocoder.yudao.module.mp.service.message.MpAutoReplyService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -35,7 +35,7 @@ public class MpAutoReplyController {
     @PreAuthorize("@ss.hasPermission('mp:auto-reply:query')")
     public CommonResult<PageResult<MpAutoReplyRespVO>> getAutoReplyPage(@Valid MpMessagePageReqVO pageVO) {
         PageResult<MpAutoReplyDO> pageResult = mpAutoReplyService.getAutoReplyPage(pageVO);
-        return success(MpAutoReplyConvert.INSTANCE.convertPage(pageResult));
+        return success(BeanUtils.toBean(pageResult, MpAutoReplyRespVO.class));
     }
 
     @GetMapping("/get")
@@ -44,7 +44,7 @@ public class MpAutoReplyController {
     @PreAuthorize("@ss.hasPermission('mp:auto-reply:query')")
     public CommonResult<MpAutoReplyRespVO> getAutoReply(@RequestParam("id") Long id) {
         MpAutoReplyDO autoReply = mpAutoReplyService.getAutoReply(id);
-        return success(MpAutoReplyConvert.INSTANCE.convert(autoReply));
+        return success(BeanUtils.toBean(autoReply, MpAutoReplyRespVO.class));
     }
 
     @PostMapping("/create")

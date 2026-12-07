@@ -64,7 +64,7 @@ public class BargainActivityServiceImpl implements BargainActivityService {
         // 校验存在
         BargainActivityDO activity = validateBargainActivityExists(updateReqVO.getId());
         // 校验状态
-        if (ObjectUtil.equal(activity.getStatus(), CommonStatusEnum.DISABLE.getStatus())) {
+        if (CommonStatusEnum.isDisable(activity.getStatus())) {
             throw exception(BARGAIN_ACTIVITY_STATUS_DISABLE);
         }
         // 校验商品冲突
@@ -95,7 +95,7 @@ public class BargainActivityServiceImpl implements BargainActivityService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void closeBargainActivityById(Long id) {
+    public void closeBargainActivity(Long id) {
         // 校验砍价活动是否存在
         BargainActivityDO activity = validateBargainActivityExists(id);
         if (CommonStatusEnum.isDisable(activity.getStatus())) {

@@ -12,6 +12,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * PMS 项目分组关系 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface PmsProjectGroupRelationMapper extends BaseMapperX<PmsProjectGroupRelationDO> {
 
@@ -69,7 +74,7 @@ public interface PmsProjectGroupRelationMapper extends BaseMapperX<PmsProjectGro
         return row == null ? 0 : ((Number) row.get("count")).intValue();
     }
 
-    default void deleteByUserIdAndGroupId(Long userId, Long groupId) {
+    default void deleteListByUserIdAndGroupId(Long userId, Long groupId) {
         delete(new LambdaQueryWrapperX<PmsProjectGroupRelationDO>()
                 .eq(PmsProjectGroupRelationDO::getUserId, userId)
                 .eq(PmsProjectGroupRelationDO::getGroupId, groupId));
@@ -81,7 +86,7 @@ public interface PmsProjectGroupRelationMapper extends BaseMapperX<PmsProjectGro
                 .eq(PmsProjectGroupRelationDO::getProjectId, projectId));
     }
 
-    default void deleteByProjectId(Long projectId) {
+    default void deleteListByProjectId(Long projectId) {
         delete(PmsProjectGroupRelationDO::getProjectId, projectId);
     }
 

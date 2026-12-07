@@ -33,7 +33,7 @@ public class BpmTaskCandidateGroupStrategy implements BpmTaskCandidateStrategy {
     @Override
     public void validateParam(String param) {
         Set<Long> groupIds = StrUtils.splitToLongSet(param);
-        userGroupService.validUserGroups(groupIds);
+        userGroupService.validateUserGroupList(groupIds);
     }
 
     @Override

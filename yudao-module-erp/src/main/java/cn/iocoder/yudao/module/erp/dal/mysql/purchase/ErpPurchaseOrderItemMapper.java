@@ -8,7 +8,7 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * ERP 采购订单明项目 Mapper
+ * ERP 采购订单项 Mapper
  *
  * @author 芋道源码
  */

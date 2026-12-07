@@ -52,9 +52,9 @@ public class AiVideoUtils {
         }
         // 1. 类型、方式使用的角色：数字人口播为人物图片 + 驱动音频，动作模仿为人物图片 + 动作视频，视频生成按方式
         List<AiVideoInputRoleEnum> roles;
-        if (Objects.equals(type, AiVideoTypeEnum.AVATAR.getType())) {
+        if (ObjUtil.equals(type, AiVideoTypeEnum.AVATAR.getType())) {
             roles = Arrays.asList(AiVideoInputRoleEnum.IMAGE, AiVideoInputRoleEnum.AUDIO);
-        } else if (Objects.equals(type, AiVideoTypeEnum.MOTION.getType())) {
+        } else if (ObjUtil.equals(type, AiVideoTypeEnum.MOTION.getType())) {
             roles = Arrays.asList(AiVideoInputRoleEnum.IMAGE, AiVideoInputRoleEnum.VIDEO);
         } else {
             roles = AiVideoModeEnum.of(mode).getInputRoles();
@@ -192,6 +192,9 @@ public class AiVideoUtils {
                 () -> VertexVeoVideoApi.ofVertexUrl(provider.getUrl(), provider::getApiKey));
     }
 
+    /**
+     * 获得按「类型 + 密钥 + 地址」缓存的客户端，不存在时创建
+     */
     private static <T> T getClient(Class<T> clazz, AiModelProviderDO provider, Func0<T> supplier) {
         String cacheKey = StrUtil.join(":", clazz.getName(), provider.getApiKey(), StrUtil.nullToEmpty(provider.getUrl()));
         return Singleton.get(cacheKey, supplier);

@@ -30,7 +30,7 @@ public class MesWmMiscReceiptLineServiceImpl implements MesWmMiscReceiptLineServ
     private MesWmMiscReceiptLineMapper miscReceiptLineMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesWmMiscReceiptService miscReceiptService;
     @Resource
     @Lazy
@@ -102,7 +102,7 @@ public class MesWmMiscReceiptLineServiceImpl implements MesWmMiscReceiptLineServ
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void deleteByReceiptId(Long receiptId) {
+    public void deleteMiscReceiptLineByReceiptId(Long receiptId) {
         // 先删除明细
         miscReceiptDetailService.deleteMiscReceiptDetailByReceiptId(receiptId);
         // 再删除行

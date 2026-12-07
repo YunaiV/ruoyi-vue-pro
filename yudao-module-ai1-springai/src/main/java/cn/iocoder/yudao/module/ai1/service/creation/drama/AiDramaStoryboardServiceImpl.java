@@ -174,7 +174,7 @@ public class AiDramaStoryboardServiceImpl implements AiDramaStoryboardService {
 
         // 2. 该剧本版本的分镜
         return filterList(storyboardMapper.selectListByProjectId(script.getProjectId()),
-                storyboard -> Objects.equals(storyboard.getScriptId(), scriptId));
+                storyboard -> ObjUtil.equals(storyboard.getScriptId(), scriptId));
     }
 
     @Override
@@ -205,7 +205,7 @@ public class AiDramaStoryboardServiceImpl implements AiDramaStoryboardService {
         if (sceneNo == null) {
             Long finalScriptId = scriptId;
             List<AiDramaStoryboardDO> storyboards = filterList(storyboardMapper.selectListByProjectId(createReqVO.getProjectId()),
-                    item -> Objects.equals(item.getScriptId(), finalScriptId));
+                    item -> ObjUtil.equals(item.getScriptId(), finalScriptId));
             sceneNo = ObjUtil.defaultIfNull(getMaxValue(storyboards, item -> ObjUtil.defaultIfNull(item.getSceneNo(), 0)), 0) + 1;
         } else {
             validateSceneNoUnique(createReqVO.getProjectId(), scriptId, sceneNo, null);
@@ -237,20 +237,20 @@ public class AiDramaStoryboardServiceImpl implements AiDramaStoryboardService {
         AiDramaStoryboardDO storyboard = validateStoryboardMy(id, userId);
         validateVideoNotRunning(storyboard);
         // 删除：关键帧、视频提交记录一并删除
-        assetService.deleteStoryboardFrameList(Collections.singletonList(id));
-        videoSubmissionMapper.deleteByStoryboardIds(Collections.singletonList(id));
+        assetService.deleteStoryboardFrameListByStoryboardIds(Collections.singletonList(id));
+        videoSubmissionMapper.deleteListByStoryboardIds(Collections.singletonList(id));
         storyboardMapper.deleteById(id);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void replaceStoryboardList(Long projectId, Long scriptId, List<AiDramaStoryboardDO> storyboards) {
+    public void updateStoryboardList(Long projectId, Long scriptId, List<AiDramaStoryboardDO> storyboards) {
         // 删除该剧本版本原来的分镜，以及它们的关键帧、视频提交记录
         List<Long> oldIds = convertList(storyboardMapper.selectListByProjectId(projectId), AiDramaStoryboardDO::getId,
-                item -> Objects.equals(item.getScriptId(), scriptId));
-        assetService.deleteStoryboardFrameList(oldIds);
+                item -> ObjUtil.equals(item.getScriptId(), scriptId));
+        assetService.deleteStoryboardFrameListByStoryboardIds(oldIds);
         if (CollUtil.isNotEmpty(oldIds)) {
-            videoSubmissionMapper.deleteByStoryboardIds(oldIds);
+            videoSubmissionMapper.deleteListByStoryboardIds(oldIds);
         }
         storyboardMapper.deleteByProjectIdAndScriptId(projectId, scriptId);
         // 插入新的分镜
@@ -289,8 +289,8 @@ public class AiDramaStoryboardServiceImpl implements AiDramaStoryboardService {
         if (sceneNo == null) {
             return;
         }
-        if (CollUtil.contains(storyboardMapper.selectListByProjectId(projectId), item -> Objects.equals(item.getScriptId(), scriptId)
-                && Objects.equals(item.getSceneNo(), sceneNo) && ObjUtil.notEqual(item.getId(), id))) {
+        if (CollUtil.contains(storyboardMapper.selectListByProjectId(projectId), item -> ObjUtil.equals(item.getScriptId(), scriptId)
+                && ObjUtil.equals(item.getSceneNo(), sceneNo) && ObjUtil.notEqual(item.getId(), id))) {
             throw invalidParamException("镜头序号 {} 已存在", sceneNo);
         }
     }
@@ -308,7 +308,7 @@ public class AiDramaStoryboardServiceImpl implements AiDramaStoryboardService {
      * 校验剧本未修改：剧本修改后，需要重新拆分分镜，才能生成关键帧、镜头视频
      */
     private static void validateScriptNotChanged(AiDramaProjectDO project) {
-        if (ObjUtil.equal(project.getStatus(), AiDramaProjectStatusEnum.SCRIPT_CHANGED.getStatus())) {
+        if (ObjUtil.equals(project.getStatus(), AiDramaProjectStatusEnum.SCRIPT_CHANGED.getStatus())) {
             throw exception(DRAMA_SCRIPT_CHANGED);
         }
     }
@@ -351,7 +351,7 @@ public class AiDramaStoryboardServiceImpl implements AiDramaStoryboardService {
             Long modelId = ObjUtil.defaultIfNull(storyboard.getVideoModelId(), reqVO.getModelId());
             String resolution = storyboard.getVideoModelId() != null ? storyboard.getVideoResolution() : reqVO.getResolution();
             try {
-                AiModelDO model = Objects.equals(modelId, defaultModel.getId()) ? defaultModel : videoService.validateVideoModel(modelId);
+                AiModelDO model = ObjUtil.equals(modelId, defaultModel.getId()) ? defaultModel : videoService.validateVideoModel(modelId);
                 AiModelProviderDO provider = model == defaultModel ? defaultProvider : videoService.validateVideoProvider(model);
                 submitStoryboardVideo(storyboard, model, provider, resolution, null);
             } catch (ServiceException e) {
@@ -730,7 +730,7 @@ public class AiDramaStoryboardServiceImpl implements AiDramaStoryboardService {
         });
         // 2. 参考音频：设置了使用本镜的
         projectAudios.forEach(audio -> {
-            if (Objects.equals(audio.getType(), AiDramaAudioTypeEnum.REFERENCE.getType())
+            if (ObjUtil.equals(audio.getType(), AiDramaAudioTypeEnum.REFERENCE.getType())
                     && CollUtil.contains(audio.getStoryboardIds(), storyboard.getId())) {
                 putIfNotBlank(audios, audio.getFileUrl(), "声音参考《" + StrUtil.blankToDefault(audio.getName(), "参考音频") + "》");
             }
@@ -783,6 +783,9 @@ public class AiDramaStoryboardServiceImpl implements AiDramaStoryboardService {
         return convertList(urls, url -> StrUtil.blankToDefault(mirrors.get(url), url));
     }
 
+    /**
+     * 地址不为空时，把名称登记到该地址下
+     */
     private static void putIfNotBlank(Map<String, Set<String>> map, String url, String name) {
         if (StrUtil.isNotBlank(url)) {
             map.computeIfAbsent(url, key -> new LinkedHashSet<>()).add(name);
@@ -815,7 +818,7 @@ public class AiDramaStoryboardServiceImpl implements AiDramaStoryboardService {
             return null;
         }
         AiDramaLocationDO location = assetService.getLocation(storyboard.getLocationId());
-        return location != null && Objects.equals(location.getProjectId(), project.getId()) ? location : null;
+        return location != null && ObjUtil.equals(location.getProjectId(), project.getId()) ? location : null;
     }
 
     /**
@@ -824,8 +827,8 @@ public class AiDramaStoryboardServiceImpl implements AiDramaStoryboardService {
     private List<AiDramaVisualAssetDO> getStoryboardProps(AiDramaStoryboardDO storyboard, Long projectId) {
         if (storyboard.getVisualAssetIds() != null) {
             return filterList(assetService.getVisualAssetList(storyboard.getVisualAssetIds()), prop ->
-                    Objects.equals(prop.getProjectId(), projectId) && prop.getParentId() == null
-                            && Objects.equals(prop.getKind(), AiDramaVisualAssetKindEnum.PROP.getType()));
+                    ObjUtil.equals(prop.getProjectId(), projectId) && prop.getParentId() == null
+                            && ObjUtil.equals(prop.getKind(), AiDramaVisualAssetKindEnum.PROP.getType()));
         }
         return filterList(assetService.getPropList(projectId), prop -> prop.getReferenceImages() != null
                 && CollUtil.contains(prop.getReferenceImages().getShotNumbers(), storyboard.getSceneNo()));
@@ -1034,7 +1037,7 @@ public class AiDramaStoryboardServiceImpl implements AiDramaStoryboardService {
         if (storyboard == null) {
             throw exception(DRAMA_STORYBOARD_NOT_EXISTS);
         }
-        if (!ObjectUtils.equalsAny(storyboard.getVideoStatus(), AiDramaStatusEnum.IN_PROGRESS.getStatus(),
+        if (ObjectUtils.notEqualsAny(storyboard.getVideoStatus(), AiDramaStatusEnum.IN_PROGRESS.getStatus(),
                 AiDramaStatusEnum.SAVING.getStatus())) {
             throw exception(DRAMA_TASK_NOT_RUNNING);
         }
@@ -1089,7 +1092,7 @@ public class AiDramaStoryboardServiceImpl implements AiDramaStoryboardService {
             return true;
         }
         // 3.1 成功：先更新为转存中，再转存
-        if (Objects.equals(storyboard.getVideoStatus(), AiDramaStatusEnum.IN_PROGRESS.getStatus())) {
+        if (ObjUtil.equals(storyboard.getVideoStatus(), AiDramaStatusEnum.IN_PROGRESS.getStatus())) {
             int updated = storyboardMapper.updateByIdAndVideoStatusAndTaskId(storyboard.getId(),
                     AiDramaStatusEnum.IN_PROGRESS.getStatus(), storyboard.getTaskId(),
                     new AiDramaStoryboardDO().setVideoStatus(AiDramaStatusEnum.SAVING.getStatus()));
@@ -1272,6 +1275,9 @@ public class AiDramaStoryboardServiceImpl implements AiDramaStoryboardService {
         }
     }
 
+    /**
+     * 校验视频提交记录存在，且所属项目属于该用户
+     */
     private AiDramaVideoSubmissionDO validateVideoSubmissionMy(Long id, Long userId) {
         AiDramaVideoSubmissionDO submission = videoSubmissionMapper.selectById(id);
         if (submission == null) {
@@ -1292,6 +1298,9 @@ public class AiDramaStoryboardServiceImpl implements AiDramaStoryboardService {
         return submission;
     }
 
+    /**
+     * 校验提交记录对应的分镜存在
+     */
     private AiDramaStoryboardDO validateSubmissionStoryboard(AiDramaVideoSubmissionDO submission) {
         AiDramaStoryboardDO storyboard = storyboardMapper.selectById(submission.getStoryboardId());
         if (storyboard == null) {
@@ -1304,8 +1313,8 @@ public class AiDramaStoryboardServiceImpl implements AiDramaStoryboardService {
      * 分镜是否仍在提交该请求：待处理，且任务编号为该请求编号
      */
     private static boolean isSubmitting(AiDramaStoryboardDO storyboard, AiDramaVideoSubmissionDO submission) {
-        return Objects.equals(storyboard.getVideoStatus(), AiDramaStatusEnum.PENDING.getStatus())
-                && Objects.equals(storyboard.getTaskId(), submission.getRequestId());
+        return ObjUtil.equals(storyboard.getVideoStatus(), AiDramaStatusEnum.PENDING.getStatus())
+                && ObjUtil.equals(storyboard.getTaskId(), submission.getRequestId());
     }
 
     // ========== 关键帧 ==========
@@ -1331,7 +1340,7 @@ public class AiDramaStoryboardServiceImpl implements AiDramaStoryboardService {
         AiDramaScriptDO script = scriptService.getScriptByProjectId(project.getId());
         Long scriptId = script != null ? script.getId() : null;
         List<AiDramaStoryboardDO> storyboards = filterList(storyboardMapper.selectListByProjectId(project.getId()), item ->
-                Objects.equals(item.getScriptId(), scriptId) && item.getSceneNo() != null
+                ObjUtil.equals(item.getScriptId(), scriptId) && item.getSceneNo() != null
                         && item.getSceneNo() >= reqVO.getStartSceneNo() && item.getSceneNo() <= reqVO.getEndSceneNo());
         if (storyboards.isEmpty()) {
             throw exception(DRAMA_STORYBOARD_EMPTY);
@@ -1431,7 +1440,7 @@ public class AiDramaStoryboardServiceImpl implements AiDramaStoryboardService {
                 || StrUtil.isBlank(frame.getImageUrl())) {
             return false;
         }
-        return Objects.equals(frame.getSourceHash(), buildFrameSourceHash(buildFramePrompt(storyboard, project),
+        return ObjUtil.equals(frame.getSourceHash(), buildFrameSourceHash(buildFramePrompt(storyboard, project),
                 buildFrameReferenceImages(storyboard, project)));
     }
 
@@ -1442,8 +1451,8 @@ public class AiDramaStoryboardServiceImpl implements AiDramaStoryboardService {
         validateVideoNotRunning(storyboard);
         // 1.2 上一个镜头：同一剧本版本，按序号排序；视频需已完成
         List<AiDramaStoryboardDO> storyboards = filterList(storyboardMapper.selectListByProjectId(storyboard.getProjectId()),
-                item -> Objects.equals(item.getScriptId(), storyboard.getScriptId()));
-        int index = CollUtil.indexOf(storyboards, item -> Objects.equals(item.getId(), id));
+                item -> ObjUtil.equals(item.getScriptId(), storyboard.getScriptId()));
+        int index = CollUtil.indexOf(storyboards, item -> ObjUtil.equals(item.getId(), id));
         AiDramaStoryboardDO previous = index > 0 ? storyboards.get(index - 1) : null;
         if (previous == null || ObjUtil.notEqual(previous.getVideoStatus(), AiDramaStatusEnum.SUCCESS.getStatus())
                 || StrUtil.isBlank(previous.getVideoUrl())) {

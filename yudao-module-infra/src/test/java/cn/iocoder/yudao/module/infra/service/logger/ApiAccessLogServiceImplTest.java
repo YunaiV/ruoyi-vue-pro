@@ -75,7 +75,7 @@ public class ApiAccessLogServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testCleanJobLog() {
+    public void testCleanApiAccessLog() {
         // mock 数据
         ApiAccessLogDO log01 = randomPojo(ApiAccessLogDO.class, o -> o.setCreateTime(addTime(Duration.ofDays(-3))));
         apiAccessLogMapper.insert(log01);
@@ -86,7 +86,7 @@ public class ApiAccessLogServiceImplTest extends BaseDbUnitTest {
         Integer deleteLimit = 1;
 
         // 调用
-        Integer count = apiAccessLogService.cleanAccessLog(exceedDay, deleteLimit);
+        Integer count = apiAccessLogService.cleanApiAccessLog(exceedDay, deleteLimit);
         // 断言
         assertEquals(1, count);
         List<ApiAccessLogDO> logs = apiAccessLogMapper.selectList();

@@ -6,8 +6,6 @@ import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 
 /**
  * PMS 项目分组关系 DO
@@ -17,8 +15,6 @@ import lombok.ToString;
 @TableName("pms_project_group_relation")
 @KeySequence("pms_project_group_relation_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class PmsProjectGroupRelationDO extends BaseDO {
 
     /**

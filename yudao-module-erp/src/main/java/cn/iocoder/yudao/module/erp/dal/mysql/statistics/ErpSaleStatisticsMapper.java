@@ -14,7 +14,14 @@ import java.time.LocalDateTime;
 @Mapper
 public interface ErpSaleStatisticsMapper {
 
-    BigDecimal getSalePrice(@Param("beginTime") LocalDateTime beginTime,
-                            @Param("endTime") LocalDateTime endTime);
+    /**
+     * 查询销售金额：已审核销售出库的总金额之和，减去已审核销售退货的总金额之和
+     *
+     * @param beginTime 开始时间，包含；按出库时间、退货时间统计
+     * @param endTime 结束时间，不包含；为空时不限制
+     * @return 销售金额，没有数据时为 0
+     */
+    BigDecimal selectSalePrice(@Param("beginTime") LocalDateTime beginTime,
+                               @Param("endTime") LocalDateTime endTime);
 
 }

@@ -131,7 +131,7 @@ public class AppTradeOrderController {
         // 查询订单
         PageResult<TradeOrderDO> pageResult = tradeOrderQueryService.getOrderPage(getLoginUserId(), reqVO);
         // 查询订单项
-        List<TradeOrderItemDO> orderItems = tradeOrderQueryService.getOrderItemListByOrderId(
+        List<TradeOrderItemDO> orderItems = tradeOrderQueryService.getOrderItemListByOrderIds(
                 convertSet(pageResult.getList(), TradeOrderDO::getId));
         // 最终组合
         return success(TradeOrderConvert.INSTANCE.convertPage02(pageResult, orderItems));

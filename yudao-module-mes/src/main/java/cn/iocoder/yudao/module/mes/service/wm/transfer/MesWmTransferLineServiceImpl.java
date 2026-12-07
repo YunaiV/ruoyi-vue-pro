@@ -32,10 +32,10 @@ public class MesWmTransferLineServiceImpl implements MesWmTransferLineService {
     private MesWmTransferLineMapper transferLineMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesWmTransferService transferService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesWmTransferDetailService transferDetailService;
     @Resource
     private MesMdItemService itemService;
@@ -105,6 +105,9 @@ public class MesWmTransferLineServiceImpl implements MesWmTransferLineService {
         return line;
     }
 
+    /**
+     * 校验转移单行的保存数据：转移单可编辑，物料存在且启用，来源仓库、库区、库位关系正确，库存记录存在且转移数量不超过库存数量
+     */
     private void validateLineSaveData(MesWmTransferLineSaveReqVO reqVO) {
         // 校验父数据可编辑
         transferService.validateTransferEditable(reqVO.getTransferId());

@@ -71,16 +71,16 @@ public class BannerServiceImpl implements BannerService {
     }
 
     @Override
-    public void addBannerBrowseCount(Long id) {
+    public void updateBannerBrowseCountIncr(Long id) {
         // 校验 Banner 是否存在
         validateBannerExists(id);
         // 增加点击次数
-        bannerMapper.updateBrowseCount(id);
+        bannerMapper.updateBrowseCountIncr(id);
     }
 
     @Override
     public List<BannerDO> getBannerListByPosition(Integer position) {
-        return bannerMapper.selectBannerListByPosition(position);
+        return bannerMapper.selectListByPosition(position);
     }
 
 }

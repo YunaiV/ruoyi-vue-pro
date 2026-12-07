@@ -2,10 +2,7 @@ package cn.iocoder.yudao.module.mp.convert.user;
 
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
-import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
-import cn.iocoder.yudao.module.mp.controller.admin.user.vo.MpUserRespVO;
-import cn.iocoder.yudao.module.mp.controller.admin.user.vo.MpUserUpdateReqVO;
 import cn.iocoder.yudao.module.mp.dal.dataobject.account.MpAccountDO;
 import cn.iocoder.yudao.module.mp.dal.dataobject.user.MpUserDO;
 import me.chanjar.weixin.mp.bean.result.WxMpUser;
@@ -20,12 +17,6 @@ import java.util.List;
 public interface MpUserConvert {
 
     MpUserConvert INSTANCE = Mappers.getMapper(MpUserConvert.class);
-
-    MpUserRespVO convert(MpUserDO bean);
-
-    List<MpUserRespVO> convertList(List<MpUserDO> list);
-
-    PageResult<MpUserRespVO> convertPage(PageResult<MpUserDO> page);
 
     @Mappings(value = {
             @Mapping(source = "openId", target = "openid"),
@@ -50,7 +41,5 @@ public interface MpUserConvert {
     default List<MpUserDO> convertList(MpAccountDO account, List<WxMpUser> wxUsers) {
         return CollectionUtils.convertList(wxUsers, wxUser -> convert(account, wxUser));
     }
-
-    MpUserDO convert(MpUserUpdateReqVO bean);
 
 }

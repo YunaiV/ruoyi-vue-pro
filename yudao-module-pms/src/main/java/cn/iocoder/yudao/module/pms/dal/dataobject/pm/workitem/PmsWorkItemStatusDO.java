@@ -8,8 +8,6 @@ import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 
 /**
  * PMS 工作项看板状态 DO
@@ -19,8 +17,6 @@ import lombok.ToString;
 @TableName("pms_work_item_status")
 @KeySequence("pms_work_item_status_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class PmsWorkItemStatusDO extends BaseDO {
 
     /**

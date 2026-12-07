@@ -6,13 +6,9 @@ import cn.iocoder.yudao.module.crm.enums.performance.CrmPerformanceConfigBizType
 import cn.iocoder.yudao.module.crm.enums.performance.CrmPerformanceConfigObjectTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 
 @Schema(description = "管理后台 - CRM 业绩目标设置分页 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class CrmPerformanceConfigPageReqVO extends PageParam {
 
     @Schema(description = "目标对象编号", example = "1")

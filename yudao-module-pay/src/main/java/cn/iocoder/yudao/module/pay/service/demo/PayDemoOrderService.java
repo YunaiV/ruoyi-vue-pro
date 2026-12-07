@@ -51,7 +51,7 @@ public interface PayDemoOrderService {
      * 发起示例订单的退款
      *
      * @param id 编号
-     * @param userIp 用户编号
+     * @param userIp 用户 IP
      */
     void refundDemoOrder(Long id, String userIp);
 

@@ -5,8 +5,6 @@ import jakarta.validation.constraints.*;
 
 @Schema(description = "管理后台 - 支付渠道 更新 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class PayChannelUpdateReqVO extends PayChannelBaseVO {
 
     @Schema(description = "商户编号", requiredMode = Schema.RequiredMode.REQUIRED)

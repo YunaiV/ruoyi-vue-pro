@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.mes.service.wm.itemreceipt;
 
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.mes.controller.admin.wm.itemreceipt.vo.detail.MesWmItemReceiptDetailSaveReqVO;
@@ -17,7 +18,6 @@ import org.springframework.validation.annotation.Validated;
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.Objects;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.mes.enums.ErrorCodeConstants.*;
@@ -38,10 +38,10 @@ public class MesWmItemReceiptDetailServiceImpl implements MesWmItemReceiptDetail
     private MesWmItemReceiptDetailMapper itemReceiptDetailMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesWmItemReceiptService itemReceiptService;
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesWmItemReceiptLineService itemReceiptLineService;
     @Resource
     private MesWmWarehouseAreaService warehouseAreaService;
@@ -82,6 +82,11 @@ public class MesWmItemReceiptDetailServiceImpl implements MesWmItemReceiptDetail
         validateDetailQuantityNotExceed(detail.getLineId());
     }
 
+    /**
+     * 校验采购入库明细的保存数据，并把明细的批次改成入库单行的批次
+     *
+     * 入库单可编辑；行属于该入库单且物料一致；批次管理的物料必须有批次；仓库、库区、库位关系正确；库位混放规则通过
+     */
     private void validateItemReceiptDetailSaveData(MesWmItemReceiptDetailSaveReqVO reqVO) {
         // 校验父单据存在且为可编辑状态
         itemReceiptService.validateItemReceiptEditable(reqVO.getReceiptId());
@@ -90,8 +95,8 @@ public class MesWmItemReceiptDetailServiceImpl implements MesWmItemReceiptDetail
         if (line == null) {
             throw exception(WM_ITEM_RECEIPT_LINE_NOT_EXISTS);
         }
-        if (!Objects.equals(line.getReceiptId(), reqVO.getReceiptId())
-                || !Objects.equals(line.getItemId(), reqVO.getItemId())) {
+        if (ObjUtil.notEqual(line.getReceiptId(), reqVO.getReceiptId())
+                || ObjUtil.notEqual(line.getItemId(), reqVO.getItemId())) {
             throw exception(WM_ITEM_RECEIPT_DETAIL_LINE_MISMATCH);
         }
         reqVO.setBatchId(line.getBatchId());
@@ -105,7 +110,7 @@ public class MesWmItemReceiptDetailServiceImpl implements MesWmItemReceiptDetail
         // 校验库区关系
         warehouseAreaService.validateWarehouseAreaExists(reqVO.getWarehouseId(), reqVO.getLocationId(), reqVO.getAreaId());
         // 校验库位物料/批次混放规则
-        materialStockService.checkAreaMixingRule(reqVO.getAreaId(), reqVO.getItemId(), reqVO.getBatchId());
+        materialStockService.validateAreaMixingRule(reqVO.getAreaId(), reqVO.getItemId(), reqVO.getBatchId());
     }
 
     @Override
@@ -144,6 +149,9 @@ public class MesWmItemReceiptDetailServiceImpl implements MesWmItemReceiptDetail
         itemReceiptDetailMapper.deleteByReceiptId(receiptId);
     }
 
+    /**
+     * 校验采购入库明细存在
+     */
     private MesWmItemReceiptDetailDO validateItemReceiptDetailExists(Long id) {
         MesWmItemReceiptDetailDO detail = itemReceiptDetailMapper.selectById(id);
         if (detail == null) {

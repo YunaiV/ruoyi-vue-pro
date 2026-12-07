@@ -31,7 +31,7 @@ public class MesWmPackageLineServiceImpl implements MesWmPackageLineService {
     private MesWmPackageLineMapper packageLineMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesWmPackageService packageService;
     @Resource
     private MesMdItemService itemService;
@@ -106,6 +106,9 @@ public class MesWmPackageLineServiceImpl implements MesWmPackageLineService {
         workOrderService.validateWorkOrderConfirmed(reqVO.getWorkOrderId());
     }
 
+    /**
+     * 校验装箱明细存在
+     */
     private MesWmPackageLineDO validatePackageLineExists(Long id) {
         MesWmPackageLineDO line = packageLineMapper.selectById(id);
         if (line == null) {

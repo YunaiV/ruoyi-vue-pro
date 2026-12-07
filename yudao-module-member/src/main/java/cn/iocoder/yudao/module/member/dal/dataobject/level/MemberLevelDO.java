@@ -10,15 +10,13 @@ import lombok.*;
 /**
  * 会员等级 DO
  *
- * 配置每个等级需要的积分
+ * 配置每个等级需要的经验
  *
  * @author owen
  */
 @TableName("member_level")
 @KeySequence("member_level_seq") // 用于 Oracle、PostgreSQL、Kingbase、DB2、H2 数据库的主键自增。如果是 MySQL 等数据库，可不写。
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

@@ -87,9 +87,9 @@ public class CrmReceivablePlanServiceImpl implements CrmReceivablePlanService {
     @CrmPermission(bizType = CrmBizTypeEnum.CRM_RECEIVABLE_PLAN, bizId = "#updateReqVO.id", level = CrmPermissionLevelEnum.WRITE)
     public void updateReceivablePlan(CrmReceivablePlanSaveReqVO updateReqVO) {
         updateReqVO.setOwnerUserId(null).setCustomerId(null).setContractId(null); // 防止修改这些字段
-        // 1.1 校验存在
+        // 1.1 校验关联数据是否存在
         validateRelationDataExists(updateReqVO);
-        // 1.2 校验关联数据是否存在
+        // 1.2 校验存在
         CrmReceivablePlanDO oldReceivablePlan = validateReceivablePlanExists(updateReqVO.getId());
         // 1.3 如果已经有对应的回款，则不允许编辑
         if (Objects.nonNull(oldReceivablePlan.getReceivableId())) {
@@ -109,6 +109,11 @@ public class CrmReceivablePlanServiceImpl implements CrmReceivablePlanService {
         LogRecordContext.putVariable("receivablePlan", oldReceivablePlan);
     }
 
+    /**
+     * 校验关联的数据都存在，并用合同的客户编号覆盖请求里的客户编号
+     *
+     * @param reqVO 新增/修改请求 VO
+     */
     private void validateRelationDataExists(CrmReceivablePlanSaveReqVO reqVO) {
         // 校验负责人存在
         if (reqVO.getOwnerUserId() != null) {
@@ -141,12 +146,18 @@ public class CrmReceivablePlanServiceImpl implements CrmReceivablePlanService {
         // 2. 删除
         receivablePlanMapper.deleteById(id);
         // 3. 删除数据权限
-        permissionService.deletePermission(CrmBizTypeEnum.CRM_RECEIVABLE_PLAN.getType(), id);
+        permissionService.deletePermissionByBiz(CrmBizTypeEnum.CRM_RECEIVABLE_PLAN.getType(), id);
 
         // 4. 记录操作日志上下文
         LogRecordContext.putVariable("receivablePlan", receivablePlan);
     }
 
+    /**
+     * 校验回款计划存在
+     *
+     * @param id 回款计划编号
+     * @return 回款计划
+     */
     private CrmReceivablePlanDO validateReceivablePlanExists(Long id) {
         CrmReceivablePlanDO receivablePlan = receivablePlanMapper.selectById(id);
         if (receivablePlan == null) {
@@ -182,7 +193,7 @@ public class CrmReceivablePlanServiceImpl implements CrmReceivablePlanService {
 
     @Override
     public Long getReceivablePlanRemindCount(Long userId) {
-        return receivablePlanMapper.selectReceivablePlanCountByRemind(userId);
+        return receivablePlanMapper.selectCountByRemind(userId);
     }
 
 }

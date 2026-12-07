@@ -85,7 +85,7 @@ public class BpmUserGroupServiceImpl implements BpmUserGroupService {
     }
 
     @Override
-    public void validUserGroups(Collection<Long> ids) {
+    public void validateUserGroupList(Collection<Long> ids) {
         if (CollUtil.isEmpty(ids)) {
             return;
         }
@@ -98,7 +98,7 @@ public class BpmUserGroupServiceImpl implements BpmUserGroupService {
             if (userGroup == null) {
                 throw exception(USER_GROUP_NOT_EXISTS);
             }
-            if (!CommonStatusEnum.ENABLE.getStatus().equals(userGroup.getStatus())) {
+            if (!CommonStatusEnum.isEnable(userGroup.getStatus())) {
                 throw exception(USER_GROUP_IS_DISABLE, userGroup.getName());
             }
         });

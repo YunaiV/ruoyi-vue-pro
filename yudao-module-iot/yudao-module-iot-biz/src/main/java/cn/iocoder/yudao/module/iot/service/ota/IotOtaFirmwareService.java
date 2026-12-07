@@ -91,6 +91,6 @@ public interface IotOtaFirmwareService {
      * @param id  固件编号
      * @return 固件信息
      */
-    IotOtaFirmwareDO validateFirmwareExists(Long id);
+    IotOtaFirmwareDO validateOtaFirmwareExists(Long id);
 
 }

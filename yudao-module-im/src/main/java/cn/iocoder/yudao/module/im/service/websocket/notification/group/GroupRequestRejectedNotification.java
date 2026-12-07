@@ -1,14 +1,12 @@
 package cn.iocoder.yudao.module.im.service.websocket.notification.group;
 
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 
 /**
  * 入群申请被拒绝通知
  * <p>
  * 定向推送给申请人 + 群主 + 全部管理员；admin 侧据此把 unhandledCount 减 1 并从未处理列表移除
  */
-@EqualsAndHashCode(callSuper = true)
 @Data
 public class GroupRequestRejectedNotification extends BaseGroupNotification {
 

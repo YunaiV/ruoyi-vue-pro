@@ -1,12 +1,12 @@
 package cn.iocoder.yudao.module.ai1.enums.creation.drama;
 
 import cn.hutool.core.util.ArrayUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.core.ArrayValuable;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
 import java.util.Arrays;
-import java.util.Objects;
 
 /**
  * AI 短剧画幅的枚举
@@ -45,7 +45,7 @@ public enum AiDramaAspectRatioEnum implements ArrayValuable<String> {
     }
 
     public static AiDramaAspectRatioEnum valueOfRatio(String ratio) {
-        return ArrayUtil.firstMatch(o -> Objects.equals(o.getRatio(), ratio), values());
+        return ArrayUtil.firstMatch(o -> ObjUtil.equals(o.getRatio(), ratio), values());
     }
 
 }

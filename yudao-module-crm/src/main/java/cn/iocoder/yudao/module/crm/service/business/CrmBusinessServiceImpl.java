@@ -141,7 +141,7 @@ public class CrmBusinessServiceImpl implements CrmBusinessService {
         calculateTotalPrice(updateObj, businessProducts);
         businessMapper.updateById(updateObj);
         // 2.2 更新商机关联商品
-        updateBusinessProduct(updateObj.getId(), businessProducts);
+        updateBusinessProductList(updateObj.getId(), businessProducts);
 
         // 3. 记录操作日志上下文
         updateReqVO.setOwnerUserId(oldBusiness.getOwnerUserId()); // 避免操作日志出现“删除负责人”的情况
@@ -157,7 +157,7 @@ public class CrmBusinessServiceImpl implements CrmBusinessService {
         // 1. 校验存在
         CrmBusinessDO business = validateBusinessExists(id);
 
-        // 2. 更新联系人的跟进信息
+        // 2. 更新商机的跟进信息
         businessMapper.updateById(new CrmBusinessDO().setId(id).setFollowUpStatus(true).setContactNextTime(contactNextTime)
                 .setContactLastTime(LocalDateTime.now()));
 
@@ -167,11 +167,17 @@ public class CrmBusinessServiceImpl implements CrmBusinessService {
 
     @Override
     @CrmPermission(bizType = CrmBizTypeEnum.CRM_BUSINESS, bizId = "#ids", level = CrmPermissionLevelEnum.WRITE)
-    public void updateBusinessContactNextTime(Collection<Long> ids, LocalDateTime contactNextTime) {
+    public void updateBusinessListContactNextTime(Collection<Long> ids, LocalDateTime contactNextTime) {
         businessMapper.updateBatch(convertList(ids, id -> new CrmBusinessDO().setId(id).setContactNextTime(contactNextTime)));
     }
 
-    private void updateBusinessProduct(Long id, List<CrmBusinessProductDO> newList) {
+    /**
+     * 更新商机的产品列表：按主键对比新旧列表，分别新增、修改、删除
+     *
+     * @param id      商机编号
+     * @param newList 新的产品列表
+     */
+    private void updateBusinessProductList(Long id, List<CrmBusinessProductDO> newList) {
         List<CrmBusinessProductDO> oldList = businessProductMapper.selectListByBusinessId(id);
         List<List<CrmBusinessProductDO>> diffList = diffList(oldList, newList, // id 不同，就认为是不同的记录
                 (oldVal, newVal) -> oldVal.getId().equals(newVal.getId()));
@@ -187,6 +193,11 @@ public class CrmBusinessServiceImpl implements CrmBusinessService {
         }
     }
 
+    /**
+     * 校验关联的数据都存在
+     *
+     * @param saveReqVO 新增/修改请求 VO
+     */
     private void validateRelationDataExists(CrmBusinessSaveReqVO saveReqVO) {
         // 校验商机状态
         if (saveReqVO.getStatusTypeId() != null) {
@@ -212,14 +223,28 @@ public class CrmBusinessServiceImpl implements CrmBusinessService {
         }
     }
 
+    /**
+     * 校验产品项的有效性，并转换成商机产品列表
+     *
+     * @param list 产品项
+     * @return 商机产品列表，已计算每项的总计价格
+     */
     private List<CrmBusinessProductDO> validateBusinessProducts(List<CrmBusinessSaveReqVO.BusinessProduct> list) {
         // 1. 校验产品存在
-        productService.validProductList(convertSet(list, CrmBusinessSaveReqVO.BusinessProduct::getProductId));
+        productService.validateProductList(convertSet(list, CrmBusinessSaveReqVO.BusinessProduct::getProductId));
         // 2. 转化为 CrmBusinessProductDO 列表
         return convertList(list, o -> BeanUtils.toBean(o, CrmBusinessProductDO.class,
                 item -> item.setTotalPrice(MoneyUtils.priceMultiply(item.getBusinessPrice(), item.getCount()))));
     }
 
+    /**
+     * 计算商机的产品总金额、商机总金额
+     *
+     * 商机总金额 = 产品总金额 - 产品总金额 * 整单折扣
+     *
+     * @param business         商机
+     * @param businessProducts 商机产品列表
+     */
     private void calculateTotalPrice(CrmBusinessDO business, List<CrmBusinessProductDO> businessProducts) {
         business.setTotalProductPrice(getSumValue(businessProducts, CrmBusinessProductDO::getTotalPrice, BigDecimal::add, BigDecimal.ZERO));
         BigDecimal discountPrice = MoneyUtils.priceMultiplyPercent(business.getTotalProductPrice(), business.getDiscountPercent());
@@ -270,12 +295,12 @@ public class CrmBusinessServiceImpl implements CrmBusinessService {
         // 1.2 校验是否关联合同
         validateContractExists(id);
 
-        // 删除商机
+        // 2.1 删除商机
         businessMapper.deleteById(id);
-        // 删除数据权限
-        permissionService.deletePermission(CrmBizTypeEnum.CRM_BUSINESS.getType(), id);
+        // 2.2 删除数据权限
+        permissionService.deletePermissionByBiz(CrmBizTypeEnum.CRM_BUSINESS.getType(), id);
 
-        // 记录操作日志上下文
+        // 3. 记录操作日志上下文
         LogRecordContext.putVariable("businessName", business.getName());
     }
 
@@ -291,14 +316,19 @@ public class CrmBusinessServiceImpl implements CrmBusinessService {
         }
     }
 
+    /**
+     * 校验商机存在
+     *
+     * @param id 商机编号
+     * @return 商机
+     */
     private CrmBusinessDO validateBusinessExists(Long id) {
-        CrmBusinessDO crmBusiness = businessMapper.selectById(id);
-        if (crmBusiness == null) {
+        CrmBusinessDO business = businessMapper.selectById(id);
+        if (business == null) {
             throw exception(BUSINESS_NOT_EXISTS);
         }
-        return crmBusiness;
+        return business;
     }
-
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -306,7 +336,7 @@ public class CrmBusinessServiceImpl implements CrmBusinessService {
             success = CRM_BUSINESS_TRANSFER_SUCCESS)
     @CrmPermission(bizType = CrmBizTypeEnum.CRM_BUSINESS, bizId = "#reqVO.id", level = CrmPermissionLevelEnum.OWNER)
     public void transferBusiness(CrmBusinessTransferReqVO reqVO, Long userId) {
-        // 1 校验商机是否存在
+        // 1. 校验商机是否存在
         CrmBusinessDO business = validateBusinessExists(reqVO.getId());
 
         // 2.1 数据权限转移
@@ -315,11 +345,11 @@ public class CrmBusinessServiceImpl implements CrmBusinessService {
         // 2.2 设置新的负责人
         businessMapper.updateOwnerUserIdById(reqVO.getId(), reqVO.getNewOwnerUserId());
 
-        // 记录操作日志上下文
+        // 3. 记录操作日志上下文
         LogRecordContext.putVariable("business", business);
     }
 
-    //======================= 查询相关 =======================
+    // ======================= 查询相关 =======================
 
     @Override
     @CrmPermission(bizType = CrmBizTypeEnum.CRM_BUSINESS, bizId = "#id", level = CrmPermissionLevelEnum.READ)
@@ -358,7 +388,7 @@ public class CrmBusinessServiceImpl implements CrmBusinessService {
 
     @Override
     @CrmPermission(bizType = CrmBizTypeEnum.CRM_CONTACT, bizId = "#pageReqVO.contactId", level = CrmPermissionLevelEnum.READ)
-    public PageResult<CrmBusinessDO> getBusinessPageByContact(CrmBusinessPageReqVO pageReqVO) {
+    public PageResult<CrmBusinessDO> getBusinessPageByContactId(CrmBusinessPageReqVO pageReqVO) {
         // 1. 查询关联的商机编号
         List<CrmContactBusinessDO> contactBusinessList = contactBusinessService.getContactBusinessListByContactId(
                 pageReqVO.getContactId());
@@ -366,7 +396,7 @@ public class CrmBusinessServiceImpl implements CrmBusinessService {
             return PageResult.empty();
         }
         // 2. 查询商机分页
-        return businessMapper.selectPageByContactId(pageReqVO,
+        return businessMapper.selectPageByIds(pageReqVO,
                 convertSet(contactBusinessList, CrmContactBusinessDO::getBusinessId));
     }
 
@@ -386,8 +416,8 @@ public class CrmBusinessServiceImpl implements CrmBusinessService {
     }
 
     @Override
-    public List<CrmBusinessDO> getBusinessListByCustomerIdOwnerUserId(Long customerId, Long ownerUserId) {
-        return businessMapper.selectListByCustomerIdOwnerUserId(customerId, ownerUserId);
+    public List<CrmBusinessDO> getBusinessListByCustomerIdAndOwnerUserId(Long customerId, Long ownerUserId) {
+        return businessMapper.selectListByCustomerIdAndOwnerUserId(customerId, ownerUserId);
     }
 
     @Override
@@ -398,7 +428,7 @@ public class CrmBusinessServiceImpl implements CrmBusinessService {
 
     @Override
     @CrmPermission(bizType = CrmBizTypeEnum.CRM_CONTACT, bizId = "#contactId", level = CrmPermissionLevelEnum.READ)
-    public List<CrmBusinessDO> getBusinessListByContact(Long contactId) {
+    public List<CrmBusinessDO> getBusinessListByContactId(Long contactId) {
         // 1. 查询关联的商机编号
         List<CrmContactBusinessDO> contactBusinessList = contactBusinessService.getContactBusinessListByContactId(contactId);
         if (CollUtil.isEmpty(contactBusinessList)) {

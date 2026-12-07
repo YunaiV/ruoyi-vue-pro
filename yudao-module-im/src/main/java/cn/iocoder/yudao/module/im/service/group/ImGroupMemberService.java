@@ -40,7 +40,7 @@ public interface ImGroupMemberService {
      * @param userIds 用户编号集合
      * @return 群成员列表
      */
-    List<ImGroupMemberDO> getGroupMembers(Long groupId, Collection<Long> userIds);
+    List<ImGroupMemberDO> getGroupMemberList(Long groupId, Collection<Long> userIds);
 
     /**
      * 根据群组 id 查询群成员（包含所有状态）
@@ -62,7 +62,7 @@ public interface ImGroupMemberService {
      * 获取群里活跃的群主 + 管理员；用于审批通知定向推送
      *
      * @param groupId 群编号
-     * @return 群主 / 管理员的成员记录列表（按入群时间倒序的天然成员表顺序）
+     * @return 群主 / 管理员的成员记录列表（查询没有指定排序，不保证顺序）
      */
     List<ImGroupMemberDO> getGroupMemberListByOwnerAndAdmin(Long groupId);
 
@@ -138,7 +138,7 @@ public interface ImGroupMemberService {
      * @param groupId 群编号
      * @param userIds 用户编号集合
      */
-    void addGroupMembers(Long groupId, Collection<Long> userIds);
+    void addGroupMemberList(Long groupId, Collection<Long> userIds);
 
     /**
      * 批量添加群成员（入群），统一携带加入来源 / 邀请人
@@ -148,7 +148,7 @@ public interface ImGroupMemberService {
      * @param addSource     加入来源
      * @param inviterUserId 邀请人用户编号；NULL 表示主动申请
      */
-    void addGroupMembers(Long groupId, Collection<Long> userIds, Integer addSource, Long inviterUserId);
+    void addGroupMemberList(Long groupId, Collection<Long> userIds, Integer addSource, Long inviterUserId);
 
     /**
      * 校验用户是否为群的有效成员
@@ -165,7 +165,7 @@ public interface ImGroupMemberService {
      * @param groupId 群编号
      * @param userIds 用户编号集合；为空直接返回
      */
-    void validateMembersInGroup(Long groupId, Collection<Long> userIds);
+    void validateMemberListInGroup(Long groupId, Collection<Long> userIds);
 
     /**
      * 更新群成员信息（群内昵称、群名备注、免打扰等）
@@ -183,8 +183,9 @@ public interface ImGroupMemberService {
      * @param groupId 群编号
      * @param userIds 用户编号集合
      * @param role    新角色，见 {@link cn.iocoder.yudao.module.im.enums.group.ImGroupMemberRoleEnum}
+     * @return 影响行数；调用方据此判断目标成员是否都被更新
      */
-    int updateGroupMemberRole(Long groupId, Collection<Long> userIds, Integer role);
+    int updateGroupMemberListRoleByGroupIdAndUserIds(Long groupId, Collection<Long> userIds, Integer role);
 
     /**
      * 统计群内指定 role 的活跃成员数量
@@ -203,7 +204,7 @@ public interface ImGroupMemberService {
      * @param groupId 群编号
      * @param userId  用户编号
      */
-    void removeGroupMember(Long groupId, Long userId);
+    void updateGroupMemberQuit(Long groupId, Long userId);
 
     /**
      * 批量移除指定群成员（设置为 DISABLE 状态）
@@ -213,7 +214,7 @@ public interface ImGroupMemberService {
      * @param groupId 群编号
      * @param userIds 用户编号集合
      */
-    void removeGroupMembers(Long groupId, Collection<Long> userIds);
+    void updateGroupMemberListQuitByGroupIdAndUserIds(Long groupId, Collection<Long> userIds);
 
     /**
      * 移除群的全部成员（设置为 DISABLE 状态）
@@ -222,7 +223,7 @@ public interface ImGroupMemberService {
      *
      * @param groupId 群编号
      */
-    void removeGroupMembersByGroupId(Long groupId);
+    void updateGroupMemberListQuitByGroupId(Long groupId);
 
     /**
      * 批量按 group 统计活跃成员数：(group_id → count)

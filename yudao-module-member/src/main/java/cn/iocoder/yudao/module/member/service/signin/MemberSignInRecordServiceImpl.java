@@ -43,13 +43,13 @@ public class MemberSignInRecordServiceImpl implements MemberSignInRecordService 
 
     @Resource
     private MemberSignInRecordMapper signInRecordMapper;
+
     @Resource
     private MemberSignInConfigService signInConfigService;
     @Resource
     private MemberPointRecordService pointRecordService;
     @Resource
     private MemberLevelService memberLevelService;
-
     @Resource
     private MemberUserService memberUserService;
 
@@ -102,20 +102,20 @@ public class MemberSignInRecordServiceImpl implements MemberSignInRecordService 
     }
 
     @Override
-    public PageResult<MemberSignInRecordDO> getSignRecordPage(Long userId, PageParam pageParam) {
+    public PageResult<MemberSignInRecordDO> getSignInRecordPage(Long userId, PageParam pageParam) {
         return signInRecordMapper.selectPage(userId, pageParam);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public MemberSignInRecordDO createSignRecord(Long userId) {
+    public MemberSignInRecordDO createSignInRecord(Long userId) {
         // 1. 获取当前用户最近的签到
         MemberSignInRecordDO lastRecord = signInRecordMapper.selectLastRecordByUserId(userId);
         // 1.1. 判断是否重复签到
         validateSigned(lastRecord);
 
         // 2.1. 获取所有的签到规则
-        List<MemberSignInConfigDO> signInConfigs = signInConfigService.getSignInConfigList(CommonStatusEnum.ENABLE.getStatus());
+        List<MemberSignInConfigDO> signInConfigs = signInConfigService.getSignInConfigListByStatus(CommonStatusEnum.ENABLE.getStatus());
         // 2.2. 组合数据
         MemberSignInRecordDO record = MemberSignInRecordConvert.INSTANCE.convert(userId, lastRecord, signInConfigs);
 
@@ -123,16 +123,21 @@ public class MemberSignInRecordServiceImpl implements MemberSignInRecordService 
         signInRecordMapper.insert(record);
 
         // 4. 增加积分
-        if (!ObjectUtils.equalsAny(record.getPoint(), null, 0)) {
+        if (ObjectUtils.notEqualsAny(record.getPoint(), null, 0)) {
             pointRecordService.createPointRecord(userId, record.getPoint(), MemberPointBizTypeEnum.SIGN, String.valueOf(record.getId()));
         }
         // 5. 增加经验
-        if (!ObjectUtils.equalsAny(record.getExperience(), null, 0)) {
+        if (ObjectUtils.notEqualsAny(record.getExperience(), null, 0)) {
             memberLevelService.addExperience(userId, record.getExperience(), MemberExperienceBizTypeEnum.SIGN_IN, String.valueOf(record.getId()));
         }
         return record;
     }
 
+    /**
+     * 校验今天还没有签到
+     *
+     * @param signInRecordDO 用户最近的一条签到记录；从未签到时为空
+     */
     private void validateSigned(MemberSignInRecordDO signInRecordDO) {
         if (signInRecordDO == null) {
             return;

@@ -41,7 +41,7 @@ public enum MemberPointBizTypeEnum implements ArrayValuable<Integer> {
      */
     private final String description;
     /**
-     * 是否为扣减积分
+     * 是否为增加积分；false 表示扣减
      */
     private final boolean add;
 

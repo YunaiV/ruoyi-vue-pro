@@ -91,12 +91,18 @@ public class MesMdAutoCodePartServiceImpl implements MesMdAutoCodePartService {
 
     // ==================== 校验方法 ====================
 
+    /**
+     * 校验编码规则组成存在
+     */
     private void validatePartExists(Long id) {
         if (partMapper.selectById(id) == null) {
             throw exception(AUTO_CODE_PART_NOT_EXISTS);
         }
     }
 
+    /**
+     * 校验同一编码规则下只有一个流水号分段；本次不是流水号类型时不校验
+     */
     private void validateSerialNumberPartUnique(Long id, Long ruleId, Integer type) {
         // 只有流水号类型才需要校验
         if (ObjUtil.notEqual(MesMdAutoCodePartTypeEnum.SERIAL_NUMBER.getType(), type)) {
@@ -123,7 +129,7 @@ public class MesMdAutoCodePartServiceImpl implements MesMdAutoCodePartService {
     private void validateFixedCharUnique(Long id, MesMdAutoCodePartSaveReqVO reqVO) {
         // 1.1 所有固定字符分段，按规则分组
         Map<Long, List<MesMdAutoCodePartDO>> fixedPartsByRuleId = convertMultiMap(
-                partMapper.selectByType(MesMdAutoCodePartTypeEnum.FIXED_CHAR.getType()), MesMdAutoCodePartDO::getRuleId);
+                partMapper.selectListByType(MesMdAutoCodePartTypeEnum.FIXED_CHAR.getType()), MesMdAutoCodePartDO::getRuleId);
         // 1.2 本次保存后，本规则的前缀指纹（排除正在修改的分段，加入本次保存的分段）
         List<MesMdAutoCodePartDO> myFixedParts = new ArrayList<>(
                 fixedPartsByRuleId.getOrDefault(reqVO.getRuleId(), Collections.emptyList()));

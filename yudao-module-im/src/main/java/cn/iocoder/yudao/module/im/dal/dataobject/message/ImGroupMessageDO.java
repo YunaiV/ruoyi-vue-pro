@@ -23,8 +23,6 @@ import java.util.List;
 @TableName(value = "im_group_message", autoResultMap = true)
 @KeySequence("im_group_message_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

@@ -165,7 +165,7 @@ public interface IotProductService {
      *
      * @param ids 产品编号集合
      */
-    void validateProductsExist(Collection<Long> ids);
+    void validateProductList(Collection<Long> ids);
 
     /**
      * 同步产品的 TDengine 表结构

@@ -2976,20 +2976,82 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
 
     @Test
     public void testBuildAttachmentUserMessage_readFromUrl() {
+        // 普通文档读取为文本，读取失败的跳过；图片只走 Media，不读取、不下载、不转 Base64
+        String image = "https://cdn.example.com/ai/pic.png?v=2";
         String ok = "https://s3.example.com/ai/note.txt";
         String bad = "https://s3.example.com/ai/bad.txt";
 
         UserMessage message;
-        try (MockedStatic<AiDocumentUtils> documentUtils = mockStatic(AiDocumentUtils.class)) {
+        try (MockedStatic<AiDocumentUtils> documentUtils = mockStatic(AiDocumentUtils.class);
+             MockedStatic<HttpUtil> httpUtil = mockStatic(HttpUtil.class, CALLS_REAL_METHODS)) {
             documentUtils.when(() -> AiDocumentUtils.readUrl(ok)).thenReturn("附件正文内容");
             documentUtils.when(() -> AiDocumentUtils.readUrl(bad)).thenThrow(new IllegalStateException("读取失败"));
-            message = ReflectionTestUtils.invokeMethod(runtime, "buildAttachmentUserMessage", List.of(ok, bad));
+            message = ReflectionTestUtils.invokeMethod(runtime, "buildAttachmentUserMessage", List.of(image, ok, bad));
+            documentUtils.verify(() -> AiDocumentUtils.readUrl(image), never());
+            httpUtil.verify(() -> HttpUtil.downloadBytes(anyString()), never());
         }
 
         assertNotNull(message);
         assertTrue(message.getText().contains("<Attachment name=\"note.txt\">"));
         assertTrue(message.getText().contains("附件正文内容"));
         assertFalse(message.getText().contains("bad.txt"));
+        assertFalse(message.getText().contains("pic.png"));
+    }
+
+    @Test
+    public void testBuildAttachmentUserMessage_onlyImages() {
+        // 只有图片附件：没有需要转为文本的附件，不生成附件消息
+        UserMessage message;
+        try (MockedStatic<AiDocumentUtils> documentUtils = mockStatic(AiDocumentUtils.class)) {
+            message = ReflectionTestUtils.invokeMethod(runtime, "buildAttachmentUserMessage",
+                    List.of("https://cdn.example.com/ai/a.jpg", "https://cdn.example.com/ai/b.webp"));
+            documentUtils.verifyNoInteractions();
+        }
+
+        assertNull(message);
+    }
+
+    @Test
+    public void testBuildUserMessage_imageAsUrl() {
+        // 按文件类型识别图片：地址与 query 原样作为图片 URL，不下载、不转字节；普通文档不进 Media
+        String imageUrl = "https://cdn.example.com/ai/%E5%9B%BE.jpg?w=800&token=a%2Fb";
+        String noteUrl = "https://s3.example.com/ai/note.txt";
+
+        UserMessage message;
+        try (MockedStatic<HttpUtil> httpUtil = mockStatic(HttpUtil.class, CALLS_REAL_METHODS)) {
+            message = ReflectionTestUtils.invokeMethod(runtime, "buildUserMessage", "看图", List.of(imageUrl, noteUrl));
+            httpUtil.verify(() -> HttpUtil.downloadBytes(anyString()), never());
+        }
+
+        assertNotNull(message);
+        assertEquals("看图", message.getText());
+        assertEquals(1, message.getMedia().size());
+        assertEquals(imageUrl, message.getMedia().get(0).getData());
+        assertEquals("image/jpeg", message.getMedia().get(0).getMimeType().toString());
+    }
+
+    @Test
+    public void testHandleTask_imageUrlWithoutInputModality() {
+        // 模型未勾选图片输入：图片仍以 URL 作为 Media 发送，不下载、不转 Base64，也不进附件文本
+        mockGenerate(new AiAgentDO().setId(AGENT_ID).setName("客服").setProviderId(1L).setModelId(2L), "好的");
+        String imageUrl = "https://cdn.example.com/ai/pic.png?v=2";
+        Map<String, String> fields = buildTaskFields();
+        fields.put("attachmentUrls", JsonUtils.toJsonString(List.of(imageUrl)));
+
+        try (MockedStatic<HttpUtil> httpUtil = mockStatic(HttpUtil.class, CALLS_REAL_METHODS)) {
+            runtime.handleTask(RECORD_ID, fields);
+            httpUtil.verify(() -> HttpUtil.downloadBytes(anyString()), never());
+        }
+
+        ArgumentCaptor<Prompt> captor = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel).stream(captor.capture());
+        List<Message> messages = captor.getValue().getInstructions();
+        UserMessage userMessage = assertInstanceOf(UserMessage.class, messages.get(messages.size() - 1));
+        assertEquals(1, userMessage.getMedia().size());
+        assertEquals(imageUrl, userMessage.getMedia().get(0).getData());
+        assertEquals("image/png", userMessage.getMedia().get(0).getMimeType().toString());
+        assertTrue(messages.stream().noneMatch(message -> message.getText() != null
+                && (message.getText().contains("<Attachment") || message.getText().contains("base64"))));
     }
 
     /**

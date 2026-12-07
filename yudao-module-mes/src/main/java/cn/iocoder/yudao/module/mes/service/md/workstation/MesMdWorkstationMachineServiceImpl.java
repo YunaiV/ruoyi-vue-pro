@@ -29,7 +29,7 @@ public class MesMdWorkstationMachineServiceImpl implements MesMdWorkstationMachi
     private MesMdWorkstationMachineMapper workstationMachineMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesMdWorkstationService workstationService;
     @Resource
     private MesDvMachineryService machineryService;
@@ -45,6 +45,9 @@ public class MesMdWorkstationMachineServiceImpl implements MesMdWorkstationMachi
         return machine.getId();
     }
 
+    /**
+     * 校验设备资源的保存数据：设备存在，且还没有分配给任何工作站（一台设备只能分配到一个工作站）
+     */
     private void validateWorkstationMachineSaveData(MesMdWorkstationMachineSaveReqVO reqVO) {
         // 校验设备是否存在
         machineryService.validateMachineryExists(reqVO.getMachineryId());

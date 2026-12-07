@@ -708,7 +708,7 @@ public class AiSessionMessageServiceImpl implements AiSessionMessageService {
         if (CollUtil.isEmpty(sessionIds)) {
             return;
         }
-        sessionMessageMapper.deleteBySessionIds(sessionIds);
+        sessionMessageMapper.deleteListBySessionIds(sessionIds);
     }
 
     /**

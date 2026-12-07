@@ -236,7 +236,7 @@ public class PayRefundServiceTest extends BaseDbAndRedisUnitTest {
                 o -> o.setAppKey("demo"));
         // mock 方法（app）
         PayAppDO app = randomPojo(PayAppDO.class, o -> o.setId(1L));
-        when(appService.validPayApp(eq("demo"))).thenReturn(app);
+        when(appService.validatePayApp(eq("demo"))).thenReturn(app);
 
         // 调用，并断言异常
         assertServiceException(() -> refundService.createRefund(reqDTO),
@@ -259,10 +259,10 @@ public class PayRefundServiceTest extends BaseDbAndRedisUnitTest {
                 o -> o.setAppKey("demo").setMerchantOrderId("100"));
         // mock 方法（app）
         PayAppDO app = randomPojo(PayAppDO.class, o -> o.setId(1L));
-        when(appService.validPayApp(eq("demo"))).thenReturn(app);
+        when(appService.validatePayApp(eq("demo"))).thenReturn(app);
         // mock 数据（order）
         PayOrderDO order = randomPojo(PayOrderDO.class, o -> o.setStatus(status));
-        when(orderService.getOrder(eq(1L), eq("100"))).thenReturn(order);
+        when(orderService.getOrderByAppIdAndMerchantOrderId(eq(1L), eq("100"))).thenReturn(order);
 
         // 调用，并断言异常
         assertServiceException(() -> refundService.createRefund(reqDTO),
@@ -276,12 +276,12 @@ public class PayRefundServiceTest extends BaseDbAndRedisUnitTest {
                 o -> o.setAppKey("demo").setMerchantOrderId("100").setPrice(10));
         // mock 方法（app）
         PayAppDO app = randomPojo(PayAppDO.class, o -> o.setId(1L));
-        when(appService.validPayApp(eq("demo"))).thenReturn(app);
+        when(appService.validatePayApp(eq("demo"))).thenReturn(app);
         // mock 数据（order）
         PayOrderDO order = randomPojo(PayOrderDO.class, o ->
                 o.setStatus(PayOrderStatusEnum.REFUND.getStatus())
                         .setPrice(10).setRefundPrice(1));
-        when(orderService.getOrder(eq(1L), eq("100"))).thenReturn(order);
+        when(orderService.getOrderByAppIdAndMerchantOrderId(eq(1L), eq("100"))).thenReturn(order);
 
         // 调用，并断言异常
         assertServiceException(() -> refundService.createRefund(reqDTO),
@@ -290,25 +290,38 @@ public class PayRefundServiceTest extends BaseDbAndRedisUnitTest {
 
     @Test
     public void testCreateRefund_orderHasRefunding() {
-        // 准备参数
+        // 准备参数：退款金额 9，没有超过订单的可退金额
         PayRefundCreateReqDTO reqDTO = randomPojo(PayRefundCreateReqDTO.class,
-                o -> o.setAppKey("demo").setMerchantOrderId("100").setPrice(10));
+                o -> o.setAppKey("demo").setMerchantOrderId("100").setPrice(9)
+                        .setMerchantRefundId("200"));
         // mock 方法（app）
         PayAppDO app = randomPojo(PayAppDO.class, o -> o.setId(1L));
-        when(appService.validPayApp(eq("demo"))).thenReturn(app);
-        // mock 数据（order）
+        when(appService.validatePayApp(eq("demo"))).thenReturn(app);
+        // mock 方法（order）
         PayOrderDO order = randomPojo(PayOrderDO.class, o ->
                 o.setStatus(PayOrderStatusEnum.REFUND.getStatus())
-                        .setPrice(10).setRefundPrice(1));
-        when(orderService.getOrder(eq(1L), eq("100"))).thenReturn(order);
-        // mock 数据（refund 在退款中）
+                        .setPrice(10).setRefundPrice(1)
+                        .setChannelId(1L).setChannelCode(PayChannelEnum.ALIPAY_APP.getCode()));
+        when(orderService.getOrderByAppIdAndMerchantOrderId(eq(1L), eq("100"))).thenReturn(order);
+        // mock 方法（channel）
+        PayChannelDO channel = randomPojo(PayChannelDO.class, o -> o.setId(10L)
+                .setCode(PayChannelEnum.ALIPAY_APP.getCode()));
+        when(channelService.validatePayChannel(eq(1L))).thenReturn(channel);
+        // mock 方法（client）
+        PayClient<?> client = mock(PayClient.class);
+        when(channelService.getPayClient(eq(10L))).thenReturn(client);
+        // mock 数据（同应用、同订单的另一笔退款，还在退款中）
         PayRefundDO refund = randomPojo(PayRefundDO.class, o ->
-                o.setOrderId(order.getId()).setStatus(PayOrderStatusEnum.WAITING.getStatus()));
+                o.setAppId(1L).setOrderId(order.getId()).setMerchantRefundId("199")
+                        .setStatus(PayRefundStatusEnum.WAITING.getStatus()));
         refundMapper.insert(refund);
 
         // 调用，并断言异常
         assertServiceException(() -> refundService.createRefund(reqDTO),
-                REFUND_PRICE_EXCEED);
+                REFUND_HAS_REFUNDING);
+        // 断言：没有新建退款单，也没有向渠道发起退款
+        assertEquals(1, refundMapper.selectCount());
+        verify(client, never()).unifiedRefund(any());
     }
 
     @Test
@@ -318,17 +331,17 @@ public class PayRefundServiceTest extends BaseDbAndRedisUnitTest {
                 o -> o.setAppKey("demo").setMerchantOrderId("100").setPrice(9));
         // mock 方法（app）
         PayAppDO app = randomPojo(PayAppDO.class, o -> o.setId(1L));
-        when(appService.validPayApp(eq("demo"))).thenReturn(app);
+        when(appService.validatePayApp(eq("demo"))).thenReturn(app);
         // mock 数据（order）
         PayOrderDO order = randomPojo(PayOrderDO.class, o ->
                 o.setStatus(PayOrderStatusEnum.REFUND.getStatus())
                         .setPrice(10).setRefundPrice(1)
                         .setChannelId(1L).setChannelCode(PayChannelEnum.ALIPAY_APP.getCode()));
-        when(orderService.getOrder(eq(1L), eq("100"))).thenReturn(order);
+        when(orderService.getOrderByAppIdAndMerchantOrderId(eq(1L), eq("100"))).thenReturn(order);
         // mock 方法（channel）
         PayChannelDO channel = randomPojo(PayChannelDO.class, o -> o.setId(10L)
                 .setCode(PayChannelEnum.ALIPAY_APP.getCode()));
-        when(channelService.validPayChannel(eq(1L))).thenReturn(channel);
+        when(channelService.validatePayChannel(eq(1L))).thenReturn(channel);
 
         // 调用，并断言异常
         assertServiceException(() -> refundService.createRefund(reqDTO),
@@ -343,17 +356,17 @@ public class PayRefundServiceTest extends BaseDbAndRedisUnitTest {
                         .setMerchantRefundId("200").setReason("测试退款"));
         // mock 方法（app）
         PayAppDO app = randomPojo(PayAppDO.class, o -> o.setId(1L));
-        when(appService.validPayApp(eq("demo"))).thenReturn(app);
+        when(appService.validatePayApp(eq("demo"))).thenReturn(app);
         // mock 数据（order）
         PayOrderDO order = randomPojo(PayOrderDO.class, o ->
                 o.setStatus(PayOrderStatusEnum.REFUND.getStatus())
                         .setPrice(10).setRefundPrice(1)
                         .setChannelId(1L).setChannelCode(PayChannelEnum.ALIPAY_APP.getCode()));
-        when(orderService.getOrder(eq(1L), eq("100"))).thenReturn(order);
+        when(orderService.getOrderByAppIdAndMerchantOrderId(eq(1L), eq("100"))).thenReturn(order);
         // mock 方法（channel）
         PayChannelDO channel = randomPojo(PayChannelDO.class, o -> o.setId(10L)
                 .setCode(PayChannelEnum.ALIPAY_APP.getCode()));
-        when(channelService.validPayChannel(eq(1L))).thenReturn(channel);
+        when(channelService.validatePayChannel(eq(1L))).thenReturn(channel);
         // mock 方法（client）
         PayClient<?> client = mock(PayClient.class);
         when(channelService.getPayClient(eq(10L))).thenReturn(client);
@@ -375,17 +388,17 @@ public class PayRefundServiceTest extends BaseDbAndRedisUnitTest {
                         .setMerchantRefundId("200").setReason("测试退款"));
         // mock 方法（app）
         PayAppDO app = randomPojo(PayAppDO.class, o -> o.setId(1L));
-        when(appService.validPayApp(eq("demo"))).thenReturn(app);
+        when(appService.validatePayApp(eq("demo"))).thenReturn(app);
         // mock 数据（order）
         PayOrderDO order = randomPojo(PayOrderDO.class, o ->
                 o.setStatus(PayOrderStatusEnum.REFUND.getStatus())
                         .setPrice(10).setRefundPrice(1)
                         .setChannelId(10L).setChannelCode(PayChannelEnum.ALIPAY_APP.getCode()));
-        when(orderService.getOrder(eq(1L), eq("100"))).thenReturn(order);
+        when(orderService.getOrderByAppIdAndMerchantOrderId(eq(1L), eq("100"))).thenReturn(order);
         // mock 方法（channel）
         PayChannelDO channel = randomPojo(PayChannelDO.class, o -> o.setId(10L)
                 .setCode(PayChannelEnum.ALIPAY_APP.getCode()));
-        when(channelService.validPayChannel(eq(10L))).thenReturn(channel);
+        when(channelService.validatePayChannel(eq(10L))).thenReturn(channel);
         // mock 方法（client）
         PayClient<?> client = mock(PayClient.class);
         when(channelService.getPayClient(eq(10L))).thenReturn(client);
@@ -578,17 +591,17 @@ public class PayRefundServiceTest extends BaseDbAndRedisUnitTest {
         // mock 方法（mapper）：查询后等待一段时间，放大 select 后 insert 的时间窗口
         PayRefundMapper refundMapperSpy = mock(PayRefundMapper.class, delegatesTo(refundMapper));
         doAnswer(invocation -> {
-            Long count = refundMapper.selectCountByAppIdAndOrderId(invocation.getArgument(0),
+            Long count = refundMapper.selectCountByAppIdAndOrderIdAndStatus(invocation.getArgument(0),
                     invocation.getArgument(1), invocation.getArgument(2));
             Thread.sleep(300);
             return count;
-        }).when(refundMapperSpy).selectCountByAppIdAndOrderId(any(), any(), any());
+        }).when(refundMapperSpy).selectCountByAppIdAndOrderIdAndStatus(any(), any(), any());
         Object target = AopTestUtils.getTargetObject(refundService);
         ReflectionTestUtils.setField(target, "refundMapper", refundMapperSpy);
         List<Throwable> exceptions = new ArrayList<>();
         try {
             // 调用：两个请求并发发起退款
-            List<CompletableFuture<Long>> futures = List.of(
+            List<CompletableFuture<Long>> futures = Arrays.asList(
                     CompletableFuture.supplyAsync(() -> refundService.createRefund(buildRefundCreateReqDTO())),
                     CompletableFuture.supplyAsync(() -> refundService.createRefund(buildRefundCreateReqDTO())));
             for (CompletableFuture<Long> future : futures) {
@@ -716,7 +729,7 @@ public class PayRefundServiceTest extends BaseDbAndRedisUnitTest {
     public void testCreateRefund_channelErrorWhenConcurrentSuccessNotify() {
         // mock 方法（client）
         PayClient<?> client = mockPayClient();
-        PayChannelDO channel = channelService.validPayChannel(10L);
+        PayChannelDO channel = channelService.validatePayChannel(10L);
         mockUnifiedRefundFailure(client);
         when(client.getRefund(any(), any())).thenAnswer(invocation -> {
             // 模拟：退款回调在其它事务中，并发更新为退款成功
@@ -856,9 +869,9 @@ public class PayRefundServiceTest extends BaseDbAndRedisUnitTest {
         doAnswer(invocation -> {
             refundMapper.updateById(new PayRefundDO().setId(failureRefund.getId())
                     .setStatus(PayRefundStatusEnum.WAITING.getStatus()));
-            return refundMapper.updateByIdAndStatusAndClearChannelResult(invocation.getArgument(0),
+            return refundMapper.updateForRetryByIdAndStatus(invocation.getArgument(0),
                     invocation.getArgument(1), invocation.getArgument(2));
-        }).when(refundMapperSpy).updateByIdAndStatusAndClearChannelResult(any(), any(), any());
+        }).when(refundMapperSpy).updateForRetryByIdAndStatus(any(), any(), any());
         Object target = AopTestUtils.getTargetObject(refundService);
         ReflectionTestUtils.setField(target, "refundMapper", refundMapperSpy);
         try {
@@ -1170,7 +1183,7 @@ public class PayRefundServiceTest extends BaseDbAndRedisUnitTest {
         // mock 方法（client）
         PayClient<?> client = mockPayClient();
         PayRefundDO unknownRefund = insertUnknownRefund(LocalDateTime.now().minusHours(1).withNano(0));
-        PayChannelDO channel = channelService.validPayChannel(10L);
+        PayChannelDO channel = channelService.validatePayChannel(10L);
         when(client.unifiedRefund(any(PayRefundUnifiedReqDTO.class))).thenAnswer(invocation -> {
             // 模拟：原退款请求的退款回调，并发更新为退款成功
             refundService.notifyRefund(channel, PayRefundRespDTO.successOf("CHANNEL_R001", LocalDateTime.now(),
@@ -1218,7 +1231,7 @@ public class PayRefundServiceTest extends BaseDbAndRedisUnitTest {
         // mock 方法（client）
         PayClient<?> client = mockPayClient();
         PayRefundDO unknownRefund = insertUnknownRefund(LocalDateTime.now().minusHours(1).withNano(0));
-        PayChannelDO channel = channelService.validPayChannel(10L);
+        PayChannelDO channel = channelService.validatePayChannel(10L);
         when(client.getRefund(any(), any())).thenAnswer(invocation -> {
             // 模拟：退款回调并发更新为退款成功
             refundService.notifyRefund(channel, PayRefundRespDTO.successOf("CHANNEL_R001", LocalDateTime.now(),
@@ -1283,17 +1296,17 @@ public class PayRefundServiceTest extends BaseDbAndRedisUnitTest {
                             .setMerchantRefundId("200").setReason("测试退款"));
             // mock 方法（app）
             PayAppDO app = randomPojo(PayAppDO.class, o -> o.setId(1L));
-            when(appService.validPayApp(eq("demo"))).thenReturn(app);
+            when(appService.validatePayApp(eq("demo"))).thenReturn(app);
             // mock 数据（order）
             PayOrderDO order = randomPojo(PayOrderDO.class, o ->
                     o.setStatus(PayOrderStatusEnum.REFUND.getStatus())
                             .setPrice(10).setRefundPrice(1)
                             .setChannelId(10L).setChannelCode(PayChannelEnum.ALIPAY_APP.getCode()));
-            when(orderService.getOrder(eq(1L), eq("100"))).thenReturn(order);
+            when(orderService.getOrderByAppIdAndMerchantOrderId(eq(1L), eq("100"))).thenReturn(order);
             // mock 方法（channel）
             PayChannelDO channel = randomPojo(PayChannelDO.class, o -> o.setId(10L)
                     .setCode(PayChannelEnum.ALIPAY_APP.getCode()));
-            when(channelService.validPayChannel(eq(10L))).thenReturn(channel);
+            when(channelService.validatePayChannel(eq(10L))).thenReturn(channel);
             // mock 方法（client）
             PayClient<?> client = mock(PayClient.class);
             when(channelService.getPayClient(eq(10L))).thenReturn(client);
@@ -1338,7 +1351,7 @@ public class PayRefundServiceTest extends BaseDbAndRedisUnitTest {
             PayRefundRespDTO refundRespDTO = randomPojo(PayRefundRespDTO.class);
             // mock 方法（channel）
             PayChannelDO channel = randomPojo(PayChannelDO.class, o -> o.setId(10L));
-            when(channelService.validPayChannel(eq(10L))).thenReturn(channel);
+            when(channelService.validatePayChannel(eq(10L))).thenReturn(channel);
 
             // 调用
             refundService.notifyRefund(channelId, refundRespDTO);
@@ -1559,7 +1572,7 @@ public class PayRefundServiceTest extends BaseDbAndRedisUnitTest {
             when(client.getRefund(eq("P110"), eq("R220"))).thenReturn(respDTO);
             // mock 方法（channel）
             PayChannelDO channel = randomPojo(PayChannelDO.class, o -> o.setId(10L));
-            when(channelService.validPayChannel(eq(10L))).thenReturn(channel);
+            when(channelService.validatePayChannel(eq(10L))).thenReturn(channel);
 
             // 调用
             return refundService.syncRefund();
@@ -1628,7 +1641,7 @@ public class PayRefundServiceTest extends BaseDbAndRedisUnitTest {
     public void testSyncRefund_failureWhenRetriedInSameSecond() {
         // mock 方法（client）
         PayClient<?> client = mockPayClient();
-        PayChannelDO channel = channelService.validPayChannel(10L);
+        PayChannelDO channel = channelService.validatePayChannel(10L);
         // 准备参数：已存在退款失败的退款单
         LocalDateTime now = LocalDateTime.now().withNano(0);
         PayRefundDO failureRefund = insertFailureRefund(9);
@@ -1674,7 +1687,7 @@ public class PayRefundServiceTest extends BaseDbAndRedisUnitTest {
     public void testNotifyRefundFailure_concurrentRetry() {
         // mock 方法（client）
         mockPayClient();
-        PayChannelDO channel = channelService.validPayChannel(10L);
+        PayChannelDO channel = channelService.validatePayChannel(10L);
         PayRefundDO unknownRefund = insertUnknownRefund(LocalDateTime.now().minusHours(1).withNano(0));
         // mock 方法（mapper）：读取退款单后，其它请求（独立事务）占位重新发起
         PayRefundMapper refundMapperSpy = mock(PayRefundMapper.class, delegatesTo(refundMapper));
@@ -1708,7 +1721,7 @@ public class PayRefundServiceTest extends BaseDbAndRedisUnitTest {
     public void testNotifyRefundFailure_notRollbackUpdateTime() {
         // mock 方法（client）
         mockPayClient();
-        PayChannelDO channel = channelService.validPayChannel(10L);
+        PayChannelDO channel = channelService.validatePayChannel(10L);
         LocalDateTime updateTime = LocalDateTime.now().plusHours(1).withNano(0);
         PayRefundDO unknownRefund = insertUnknownRefund(updateTime);
 
@@ -1725,7 +1738,7 @@ public class PayRefundServiceTest extends BaseDbAndRedisUnitTest {
     public void testNotifyRefundWaiting_notRollbackUpdateTime() {
         // mock 方法（client）
         mockPayClient();
-        PayChannelDO channel = channelService.validPayChannel(10L);
+        PayChannelDO channel = channelService.validatePayChannel(10L);
         LocalDateTime updateTime = LocalDateTime.now().plusHours(1).withNano(0);
         PayRefundDO unknownRefund = insertUnknownRefund(updateTime);
 
@@ -1742,17 +1755,17 @@ public class PayRefundServiceTest extends BaseDbAndRedisUnitTest {
     private PayClient<?> mockPayClient() {
         // mock 方法（app）
         PayAppDO app = randomPojo(PayAppDO.class, o -> o.setId(1L));
-        when(appService.validPayApp(eq("demo"))).thenReturn(app);
+        when(appService.validatePayApp(eq("demo"))).thenReturn(app);
         // mock 数据（order）
         PayOrderDO order = randomPojo(PayOrderDO.class, o ->
                 o.setStatus(PayOrderStatusEnum.SUCCESS.getStatus())
                         .setPrice(10).setRefundPrice(0)
                         .setChannelId(10L).setChannelCode(PayChannelEnum.ALIPAY_APP.getCode()));
-        when(orderService.getOrder(eq(1L), eq("100"))).thenReturn(order);
+        when(orderService.getOrderByAppIdAndMerchantOrderId(eq(1L), eq("100"))).thenReturn(order);
         // mock 方法（channel）
         PayChannelDO channel = randomPojo(PayChannelDO.class, o -> o.setId(10L).setAppId(1L)
                 .setCode(PayChannelEnum.ALIPAY_APP.getCode()));
-        when(channelService.validPayChannel(eq(10L))).thenReturn(channel);
+        when(channelService.validatePayChannel(eq(10L))).thenReturn(channel);
         // mock 方法（client）
         PayClient<?> client = mock(PayClient.class);
         when(channelService.getPayClient(eq(10L))).thenReturn(client);
@@ -1778,7 +1791,7 @@ public class PayRefundServiceTest extends BaseDbAndRedisUnitTest {
      * 插入退款失败的退款单，关联 {@link #mockPayClient()} 的支付订单
      */
     private PayRefundDO insertFailureRefund(Integer refundPrice) {
-        PayOrderDO order = orderService.getOrder(1L, "100");
+        PayOrderDO order = orderService.getOrderByAppIdAndMerchantOrderId(1L, "100");
         PayRefundDO refund = randomPojo(PayRefundDO.class, o -> o.setAppId(1L).setMerchantRefundId("200")
                 .setOrderId(order.getId()).setOrderNo(order.getNo()).setRefundPrice(refundPrice)
                 .setStatus(PayRefundStatusEnum.FAILURE.getStatus())
@@ -1791,7 +1804,7 @@ public class PayRefundServiceTest extends BaseDbAndRedisUnitTest {
      * 插入结果未知（WAITING，并且没有渠道退款单号）的退款单，关联 {@link #mockPayClient()} 的支付订单
      */
     private PayRefundDO insertUnknownRefund(LocalDateTime updateTime) {
-        PayOrderDO order = orderService.getOrder(1L, "100");
+        PayOrderDO order = orderService.getOrderByAppIdAndMerchantOrderId(1L, "100");
         PayRefundDO refund = randomPojo(PayRefundDO.class, o -> o.setAppId(1L).setMerchantRefundId("200")
                 .setOrderId(order.getId()).setOrderNo(order.getNo()).setChannelId(10L)
                 .setRefundPrice(9).setReason("原退款原因")

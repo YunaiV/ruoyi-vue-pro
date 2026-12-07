@@ -19,8 +19,6 @@ import java.time.LocalDateTime;
 @TableName("im_private_message")
 @KeySequence("im_private_message_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

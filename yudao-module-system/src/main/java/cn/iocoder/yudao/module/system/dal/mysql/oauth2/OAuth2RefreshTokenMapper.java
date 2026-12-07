@@ -12,6 +12,11 @@ import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 
+/**
+ * OAuth2 刷新令牌 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface OAuth2RefreshTokenMapper extends BaseMapperX<OAuth2RefreshTokenDO> {
 
@@ -25,6 +30,15 @@ public interface OAuth2RefreshTokenMapper extends BaseMapperX<OAuth2RefreshToken
         return selectOne(OAuth2RefreshTokenDO::getRefreshToken, refreshToken);
     }
 
+    /**
+     * 获得多个用户的刷新令牌，用于批量撤销令牌
+     *
+     * 只查编号、刷新令牌，其它字段为空：调用方按编号删除记录，并用刷新令牌值清理 Redis 缓存
+     *
+     * @param userIds 用户编号集合
+     * @param userType 用户类型
+     * @return 只含编号、刷新令牌的刷新令牌列表
+     */
     default List<OAuth2RefreshTokenDO> selectListByUserIdsAndUserType(Collection<Long> userIds, Integer userType) {
         return selectList(new LambdaQueryWrapperX<OAuth2RefreshTokenDO>()
                 .select(OAuth2RefreshTokenDO::getId, OAuth2RefreshTokenDO::getRefreshToken)

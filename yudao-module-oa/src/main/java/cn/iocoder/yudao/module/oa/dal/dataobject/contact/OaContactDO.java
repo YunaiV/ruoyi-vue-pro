@@ -6,8 +6,6 @@ import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 
 /**
  * OA 外部联系人 DO
@@ -17,8 +15,6 @@ import lombok.ToString;
 @TableName("oa_contact")
 @KeySequence("oa_contact_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class OaContactDO extends BaseDO {
 
     /**

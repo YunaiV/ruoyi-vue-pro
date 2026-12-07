@@ -11,8 +11,6 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 
 import java.util.List;
 
@@ -26,8 +24,6 @@ import java.util.List;
 @TableName(value = "pms_project_template", autoResultMap = true)
 @KeySequence("pms_project_template_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class PmsProjectTemplateDO extends BaseDO {
 
     /**

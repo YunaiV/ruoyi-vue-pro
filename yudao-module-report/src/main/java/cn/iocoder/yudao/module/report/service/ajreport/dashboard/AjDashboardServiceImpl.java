@@ -30,6 +30,7 @@ import cn.iocoder.yudao.module.report.framework.ajreport.core.security.AjShareSe
 import cn.iocoder.yudao.module.report.framework.ajreport.core.util.AjDashboardImageUtils;
 import cn.iocoder.yudao.module.report.framework.ajreport.core.util.AjDashboardZipUtils.ZipContent;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.AjDataSetService;
+import cn.iocoder.yudao.module.report.service.ajreport.dataset.AjDataSetDefinitionUtils;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.bo.AjDataSetDefinitionBO;
 import cn.iocoder.yudao.module.report.service.ajreport.report.AjReportService;
 import com.alibaba.fastjson2.JSON;
@@ -37,14 +38,6 @@ import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONException;
 import com.alibaba.fastjson2.JSONObject;
 import com.alibaba.fastjson2.JSONWriter;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.MapperFeature;
-import com.fasterxml.jackson.databind.ObjectReader;
-import com.fasterxml.jackson.databind.cfg.CoercionAction;
-import com.fasterxml.jackson.databind.cfg.CoercionInputShape;
-import com.fasterxml.jackson.databind.json.JsonMapper;
-import com.fasterxml.jackson.databind.type.LogicalType;
 import com.mzt.logapi.context.LogRecordContext;
 import com.mzt.logapi.starter.annotation.LogRecord;
 import jakarta.annotation.Resource;
@@ -174,20 +167,6 @@ public class AjDashboardServiceImpl implements AjDashboardService {
      * 导出 JSON 里图片地址的前缀：图片打进 ZIP 的 image 目录，地址改写为 image/&lt;图片编号&gt;，导入时按编号找到图片重新上传
      */
     private static final String IMAGE_URL_PREFIX = IMAGE_DIR + "/";
-
-    /**
-     * dataset.json 的读取器：独立于宿主 Web 的 ObjectMapper，不做 XSS 等请求字符串清理，SQL、脚本等文本逐字保留；
-     * 类型严格：不做字符串与数字、布尔之间的转换，小数不截断成整数，末尾不能有多余内容
-     */
-    private static final ObjectReader DATA_SET_JSON_READER = JsonMapper.builder()
-            .disable(MapperFeature.ALLOW_COERCION_OF_SCALARS)
-            .disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
-            .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
-            .withCoercionConfig(LogicalType.Textual, config -> config
-                    .setCoercion(CoercionInputShape.Integer, CoercionAction.Fail)
-                    .setCoercion(CoercionInputShape.Float, CoercionAction.Fail)
-                    .setCoercion(CoercionInputShape.Boolean, CoercionAction.Fail))
-            .build().readerFor(new TypeReference<List<AjDataSetDefinitionBO>>() {});
 
     @Resource
     private AjReportService reportService;
@@ -790,11 +769,8 @@ public class AjDashboardServiceImpl implements AjDashboardService {
      * 内容为 JSON 的 null 时返回 null，调用方按没有数据集定义处理
      */
     private static List<AjDataSetDefinitionBO> parseDataSetDefinitions(byte[] json) {
-        if (json == null || StrUtil.isBlank(new String(json, StandardCharsets.UTF_8))) {
-            return Collections.emptyList();
-        }
         try {
-            return DATA_SET_JSON_READER.readValue(json);
+            return AjDataSetDefinitionUtils.parseDataSetDefinitions(json);
         } catch (IOException ex) {
             throw exception(AJ_DASHBOARD_IMPORT_FILE_INVALID, DATASET_JSON + " 不是合法的数据集定义");
         }

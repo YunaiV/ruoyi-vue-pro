@@ -93,7 +93,7 @@ public class AppCombinationRecordController {
     @PermitAll
     public CommonResult<AppCombinationRecordDetailRespVO> getCombinationRecordDetail(@RequestParam("id") Long id) {
         // 1. 查找这条拼团记录
-        CombinationRecordDO record = combinationRecordService.getCombinationRecordById(id);
+        CombinationRecordDO record = combinationRecordService.getCombinationRecord(id);
         if (record == null) {
             return success(null);
         }
@@ -105,7 +105,7 @@ public class AppCombinationRecordController {
             headRecord = record;
             memberRecords = combinationRecordService.getCombinationRecordListByHeadId(record.getId());
         } else { // 情况二：团员
-            headRecord = combinationRecordService.getCombinationRecordById(record.getHeadId());
+            headRecord = combinationRecordService.getCombinationRecord(record.getHeadId());
             memberRecords = combinationRecordService.getCombinationRecordListByHeadId(headRecord.getId());
         }
 

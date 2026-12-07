@@ -1,10 +1,8 @@
 package cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard;
 
-import cn.hutool.core.io.IoUtil;
-import cn.iocoder.yudao.framework.common.enums.ContentTypeEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.framework.common.util.http.HttpUtils;
+import cn.iocoder.yudao.framework.common.util.servlet.ServletUtils;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.AjDashboardDesignReqVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.AjDashboardDesignRespVO;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.AjDashboardGetDataReqVO;
@@ -23,7 +21,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
@@ -146,11 +143,7 @@ public class AjDashboardController {
                                 @RequestParam(value = "showDataSet", required = false, defaultValue = "1") Integer showDataSet,
                                 HttpServletResponse response) throws IOException {
         byte[] content = dashboardService.exportDashboard(reportCode, showDataSet);
-        // 先设置响应头再写内容：内容超过响应缓冲区时会先提交响应，之后再设置的响应头不生效
-        response.setContentType(ContentTypeEnum.OCTET_STREAM.getType());
-        response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment;filename=" + HttpUtils.encodeUtf8(reportCode + ".zip"));
-        response.setContentLength(content.length);
-        IoUtil.write(response.getOutputStream(), false, content);
+        ServletUtils.writeAttachment(response, reportCode + ".zip", content);
     }
 
     @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

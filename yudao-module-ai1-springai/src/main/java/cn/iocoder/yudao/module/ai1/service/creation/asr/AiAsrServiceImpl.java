@@ -120,6 +120,9 @@ public class AiAsrServiceImpl implements AiAsrService {
         asrMapper.deleteById(id);
     }
 
+    /**
+     * 校验识别记录存在，且属于该用户；不属于时同样按不存在处理
+     */
     private AiAsrDO validateAsrMyExists(Long id, Long userId) {
         AiAsrDO asr = asrMapper.selectById(id);
         if (asr == null || ObjUtil.notEqual(asr.getUserId(), userId)) {
@@ -148,6 +151,9 @@ public class AiAsrServiceImpl implements AiAsrService {
         asrMapper.deleteById(id);
     }
 
+    /**
+     * 校验识别记录存在
+     */
     private void validateAsrExists(Long id) {
         if (asrMapper.selectById(id) == null) {
             throw exception(ASR_NOT_EXISTS);

@@ -135,6 +135,9 @@ public class AiMcpUtils {
         return result.toString();
     }
 
+    /**
+     * 校验占位符的变量名合法，且符合允许的前缀
+     */
     private static void checkPlaceholder(String body, List<String> prefixes, ErrorCode notAllowed) {
         // prefixes 为 null 表示不限前缀，只要求是合法的变量名
         Matcher bodyMatcher = PLACEHOLDER_BODY.matcher(body);
@@ -144,6 +147,9 @@ public class AiMcpUtils {
         }
     }
 
+    /**
+     * 拼接允许的前缀，用于错误提示
+     */
     private static String joinPrefixes(List<String> prefixes) {
         return CollUtil.isEmpty(prefixes) ? "（未开放）" : String.join("、", prefixes);
     }

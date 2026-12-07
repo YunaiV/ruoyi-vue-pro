@@ -11,6 +11,11 @@ import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 
+/**
+ * PMS 项目收藏 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface PmsProjectFavoriteMapper extends BaseMapperX<PmsProjectFavoriteDO> {
 
@@ -25,7 +30,7 @@ public interface PmsProjectFavoriteMapper extends BaseMapperX<PmsProjectFavorite
                 .orderByDesc(PmsProjectFavoriteDO::getCreateTime)), PmsProjectFavoriteDO::getProjectId);
     }
 
-    default void deleteByProjectIds(Collection<Long> projectIds) {
+    default void deleteListByProjectIds(Collection<Long> projectIds) {
         delete(new LambdaQueryWrapperX<PmsProjectFavoriteDO>()
                 .in(PmsProjectFavoriteDO::getProjectId, projectIds));
     }

@@ -40,7 +40,7 @@ public interface CrmContactMapper extends BaseMapperX<CrmContactDO> {
                 .orderByDesc(CrmContactDO::getId));
     }
 
-    default PageResult<CrmContactDO> selectPageByBusinessId(CrmContactPageReqVO pageVO, Collection<Long> ids) {
+    default PageResult<CrmContactDO> selectPageByIds(CrmContactPageReqVO pageVO, Collection<Long> ids) {
         return selectPage(pageVO, new LambdaQueryWrapperX<CrmContactDO>()
                 .in(CrmContactDO::getId, ids) // 指定联系人编号
                 .likeIfPresent(CrmContactDO::getName, pageVO.getName())
@@ -73,7 +73,7 @@ public interface CrmContactMapper extends BaseMapperX<CrmContactDO> {
         return selectList(CrmContactDO::getCustomerId, customerId);
     }
 
-    default List<CrmContactDO> selectListByCustomerIdOwnerUserId(Long customerId, Long ownerUserId) {
+    default List<CrmContactDO> selectListByCustomerIdAndOwnerUserId(Long customerId, Long ownerUserId) {
         return selectList(CrmContactDO::getCustomerId, customerId,
                 CrmContactDO::getOwnerUserId, ownerUserId);
     }

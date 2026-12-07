@@ -2,8 +2,8 @@ package cn.iocoder.yudao.module.mp.controller.admin.tag;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.mp.controller.admin.tag.vo.*;
-import cn.iocoder.yudao.module.mp.convert.tag.MpTagConvert;
 import cn.iocoder.yudao.module.mp.dal.dataobject.tag.MpTagDO;
 import cn.iocoder.yudao.module.mp.service.tag.MpTagService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -56,8 +56,8 @@ public class MpTagController {
     @Operation(summary = "获取公众号标签详情")
     @PreAuthorize("@ss.hasPermission('mp:tag:query')")
     public CommonResult<MpTagRespVO> get(@RequestParam("id") Long id) {
-        MpTagDO mpTagDO = mpTagService.get(id);
-        return success(MpTagConvert.INSTANCE.convert(mpTagDO));
+        MpTagDO mpTagDO = mpTagService.getTag(id);
+        return success(BeanUtils.toBean(mpTagDO, MpTagRespVO.class));
     }
 
     @GetMapping("/page")
@@ -65,15 +65,15 @@ public class MpTagController {
     @PreAuthorize("@ss.hasPermission('mp:tag:query')")
     public CommonResult<PageResult<MpTagRespVO>> getTagPage(MpTagPageReqVO pageReqVO) {
         PageResult<MpTagDO> pageResult = mpTagService.getTagPage(pageReqVO);
-        return success(MpTagConvert.INSTANCE.convertPage(pageResult));
+        return success(BeanUtils.toBean(pageResult, MpTagRespVO.class));
     }
 
     @GetMapping("/list-all-simple")
-    @Operation(summary = "获取公众号账号精简信息列表")
+    @Operation(summary = "获取公众号标签精简信息列表")
     @PreAuthorize("@ss.hasPermission('mp:account:query')")
     public CommonResult<List<MpTagSimpleRespVO>> getSimpleTags() {
         List<MpTagDO> list = mpTagService.getTagList();
-        return success(MpTagConvert.INSTANCE.convertList02(list));
+        return success(BeanUtils.toBean(list, MpTagSimpleRespVO.class));
     }
 
     @PostMapping("/sync")

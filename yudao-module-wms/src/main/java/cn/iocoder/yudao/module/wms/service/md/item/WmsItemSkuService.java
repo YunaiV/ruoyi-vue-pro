@@ -37,11 +37,11 @@ public interface WmsItemSkuService {
     void updateItemSkuList(Long itemId, @Valid List<WmsItemSkuSaveReqVO> skus);
 
     /**
-     * 按商品编号删除 SKU 列表
+     * 按商品编号删除 SKU
      *
      * @param itemId 商品编号
      */
-    void deleteItemSkuListByItemId(Long itemId);
+    void deleteItemSkuByItemId(Long itemId);
 
     /**
      * 校验 SKU 存在
@@ -57,7 +57,7 @@ public interface WmsItemSkuService {
      * @param itemId 商品编号
      * @return SKU 列表
      */
-    List<WmsItemSkuDO> getItemSkuList(Long itemId);
+    List<WmsItemSkuDO> getItemSkuListByItemId(Long itemId);
 
     /**
      * 按商品编号集合获得 SKU 列表
@@ -65,7 +65,7 @@ public interface WmsItemSkuService {
      * @param itemIds 商品编号集合
      * @return SKU 列表
      */
-    List<WmsItemSkuDO> getItemSkuList(Collection<Long> itemIds);
+    List<WmsItemSkuDO> getItemSkuListByItemIds(Collection<Long> itemIds);
 
     /**
      * 获得 SKU 列表
@@ -110,7 +110,7 @@ public interface WmsItemSkuService {
      * @return 商品编号与 SKU 列表的映射
      */
     default Map<Long, List<WmsItemSkuDO>> getItemSkuMultiMap(Collection<Long> itemIds) {
-        return convertMultiMap(getItemSkuList(itemIds), WmsItemSkuDO::getItemId);
+        return convertMultiMap(getItemSkuListByItemIds(itemIds), WmsItemSkuDO::getItemId);
     }
 
 }

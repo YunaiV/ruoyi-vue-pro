@@ -109,7 +109,7 @@ public interface PmsKnowledgeDocumentService {
      *
      * @param ids 文档编号集合
      */
-    void restoreDocumentList(Collection<Long> ids);
+    void updateDocumentListRestored(Collection<Long> ids);
 
     /**
      * 批量彻底删除文档

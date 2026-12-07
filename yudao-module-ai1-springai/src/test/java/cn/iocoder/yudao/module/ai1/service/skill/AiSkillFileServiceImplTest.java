@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import java.util.Collections;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
@@ -303,6 +304,20 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
         assertTrue(files.stream().map(AiSkillFileDO::getId).toList().containsAll(asList(d.getId(), newId)));
     }
 
+    @Test
+    public void testDeleteSkillFileListBySkillId() {
+        // mock 数据：两个技能各有一组固定节点
+        Long otherSkillId = SKILL_ID + 1;
+        skillFileService.createDefaultSkillFileList(new AiSkillDO().setId(SKILL_ID).setName(SKILL_NAME).setDescription("订单统计"));
+        skillFileService.createDefaultSkillFileList(new AiSkillDO().setId(otherSkillId).setName("refund-analysis").setDescription("退款统计"));
+
+        // 调用
+        skillFileService.deleteSkillFileListBySkillId(SKILL_ID);
+        // 断言：该技能下的全部节点被删除，其它技能的节点不受影响
+        assertTrue(skillFileMapper.selectListBySkillId(SKILL_ID).isEmpty());
+        assertEquals(3, skillFileMapper.selectListBySkillId(otherSkillId).size());
+    }
+
     // ========== 保存内容 ==========
 
     @Test
@@ -447,7 +462,7 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
                 .setContent("---\nname: order-analysis\ndescription: 给模型看的说明\n---\n"));
 
         // 调用，并断言
-        assertEquals("给模型看的说明", skillFileService.getSkillDescriptionMap(java.util.Collections.singletonList(SKILL_ID)).get(SKILL_ID));
+        assertEquals("给模型看的说明", skillFileService.getSkillDescriptionMap(Collections.singletonList(SKILL_ID)).get(SKILL_ID));
     }
 
     // ========== 辅助方法 ==========

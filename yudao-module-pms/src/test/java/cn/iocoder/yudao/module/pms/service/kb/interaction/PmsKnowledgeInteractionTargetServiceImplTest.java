@@ -60,6 +60,7 @@ public class PmsKnowledgeInteractionTargetServiceImplTest extends BaseMockitoUni
                 .setLibraryId(libraryId).setPermissionId(readablePermissionId).setTitle("可读文件夹").setStatus(1);
         PmsKnowledgeFolderDO unreadableFolder = new PmsKnowledgeFolderDO().setId(randomLongId())
                 .setLibraryId(libraryId).setPermissionId(unreadablePermissionId).setTitle("不可读文件夹").setStatus(1);
+        // mock 方法
         when(libraryMemberService.getReadableLibraryIdList(userId)).thenReturn(Collections.singletonList(libraryId));
         when(libraryService.getLibraryList(Collections.singleton(libraryId)))
                 .thenReturn(Collections.singletonList(library));
@@ -68,6 +69,7 @@ public class PmsKnowledgeInteractionTargetServiceImplTest extends BaseMockitoUni
         when(documentService.getDocumentList(anyCollection())).thenReturn(Collections.emptyList());
         when(contentPermissionService.getReadableContentPermissionIdSet(Collections.singleton(libraryId), userId))
                 .thenReturn(Collections.singleton(readablePermissionId));
+        // 准备参数
         List<PmsKnowledgeInteractionItemRespVO> targets = Arrays.asList(
                 new PmsKnowledgeInteractionItemRespVO().setId(randomLongId())
                         .setType(PmsKnowledgeObjectTypeEnum.FOLDER.getType())
@@ -89,6 +91,7 @@ public class PmsKnowledgeInteractionTargetServiceImplTest extends BaseMockitoUni
         // mock 数据
         Long userId = randomLongId();
         Long documentId = randomLongId();
+        // mock 方法
         when(documentService.getDocument(documentId, userId)).thenReturn(new PmsKnowledgeDocumentDO()
                 .setId(documentId).setLibraryId(randomLongId()).setType(PmsKnowledgeObjectTypeEnum.FILE.getType()));
 

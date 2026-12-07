@@ -19,8 +19,6 @@ import java.math.BigDecimal;
 @TableName("wms_inventory_history")
 @KeySequence("wms_inventory_history_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

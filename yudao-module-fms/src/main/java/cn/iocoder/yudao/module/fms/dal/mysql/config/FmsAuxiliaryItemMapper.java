@@ -31,14 +31,14 @@ public interface FmsAuxiliaryItemMapper extends BaseMapperX<FmsAuxiliaryItemDO> 
                 .orderByDesc(FmsAuxiliaryItemDO::getId));
     }
 
-    default FmsAuxiliaryItemDO selectByTypeIdAndCode(Long accountSetId, Long auxiliaryTypeId, String code) {
+    default FmsAuxiliaryItemDO selectByAccountSetIdAndAuxiliaryTypeIdAndCode(Long accountSetId, Long auxiliaryTypeId, String code) {
         return selectOne(new LambdaQueryWrapperX<FmsAuxiliaryItemDO>()
                 .eq(FmsAuxiliaryItemDO::getAccountSetId, accountSetId)
                 .eq(FmsAuxiliaryItemDO::getAuxiliaryTypeId, auxiliaryTypeId)
                 .eq(FmsAuxiliaryItemDO::getCode, code));
     }
 
-    default Long selectCountByAuxiliaryTypeId(Long accountSetId, Long auxiliaryTypeId) {
+    default Long selectCountByAccountSetIdAndAuxiliaryTypeId(Long accountSetId, Long auxiliaryTypeId) {
         return selectCount(new LambdaQueryWrapperX<FmsAuxiliaryItemDO>()
                 .eq(FmsAuxiliaryItemDO::getAccountSetId, accountSetId)
                 .eq(FmsAuxiliaryItemDO::getAuxiliaryTypeId, auxiliaryTypeId));

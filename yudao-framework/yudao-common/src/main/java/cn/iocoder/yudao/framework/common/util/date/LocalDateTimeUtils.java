@@ -386,6 +386,7 @@ public class LocalDateTimeUtils {
         TimeRange currentRange = CollUtil.getFirst(sortedRanges);
         for (int i = 1; i < sortedRanges.size(); i++) {
             TimeRange nextRange = sortedRanges.get(i);
+            // 下一段的开始晚于当前段的结束，两段之间有空隙，不合并；开始等于结束视为首尾相接，会合并
             if (nextRange.getStartTime().isAfter(currentRange.getEndTime())) {
                 result.add(currentRange);
                 currentRange = nextRange;

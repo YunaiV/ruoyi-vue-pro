@@ -6,7 +6,6 @@ import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.MPJLambdaWrapperX;
 import cn.iocoder.yudao.module.crm.controller.admin.receivable.vo.receivable.CrmReceivablePageReqVO;
-import cn.iocoder.yudao.module.crm.dal.dataobject.contract.CrmContractDO;
 import cn.iocoder.yudao.module.crm.dal.dataobject.receivable.CrmReceivableDO;
 import cn.iocoder.yudao.module.crm.enums.common.CrmAuditStatusEnum;
 import cn.iocoder.yudao.module.crm.enums.common.CrmBizTypeEnum;
@@ -65,17 +64,25 @@ public interface CrmReceivableMapper extends BaseMapperX<CrmReceivableDO> {
         CrmPermissionUtils.appendPermissionCondition(query, CrmBizTypeEnum.CRM_RECEIVABLE.getType(),
                 CrmReceivableDO::getId, userId, CrmSceneTypeEnum.OWNER.getType());
         // 未审核
-        query.eq(CrmContractDO::getAuditStatus, CrmAuditStatusEnum.PROCESS.getStatus());
+        query.eq(CrmReceivableDO::getAuditStatus, CrmAuditStatusEnum.PROCESS.getStatus());
         return selectCount(query);
     }
 
-    default List<CrmReceivableDO> selectListByContractIdAndStatus(Long contractId, Collection<Integer> auditStatuses) {
+    default List<CrmReceivableDO> selectListByContractIdAndAuditStatuses(Long contractId, Collection<Integer> auditStatuses) {
         return selectList(new LambdaQueryWrapperX<CrmReceivableDO>()
                 .eq(CrmReceivableDO::getContractId, contractId)
                 .in(CrmReceivableDO::getAuditStatus, auditStatuses));
     }
 
-    default Map<Long, BigDecimal> selectReceivablePriceMapByContractId(Collection<Long> contractIds) {
+    /**
+     * 按合同汇总回款金额
+     *
+     * 只统计草稿、审批中、审批通过的回款
+     *
+     * @param contractIds 合同编号数组
+     * @return key 合同编号，value 回款金额合计；没有回款的合同不在返回结果里
+     */
+    default Map<Long, BigDecimal> selectSumPriceMapByContractIds(Collection<Long> contractIds) {
         if (CollUtil.isEmpty(contractIds)) {
             return Collections.emptyMap();
         }

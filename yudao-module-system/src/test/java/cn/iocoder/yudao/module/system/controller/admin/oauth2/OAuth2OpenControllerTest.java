@@ -83,7 +83,7 @@ public class OAuth2OpenControllerTest extends BaseMockitoUnitTest {
         HttpServletRequest request = mockRequest("test_client_id", "test_client_secret");
         // mock 方法（client）
         OAuth2ClientDO client = randomPojo(OAuth2ClientDO.class).setClientId("test_client_id");
-        when(oauth2ClientService.validOAuthClientFromCache(eq("test_client_id"), eq("test_client_secret"), eq(granType), eq(new ArrayList<>()), eq(redirectUri))).thenReturn(client);
+        when(oauth2ClientService.validateOAuth2ClientFromCache(eq("test_client_id"), eq("test_client_secret"), eq(granType), eq(new ArrayList<>()), eq(redirectUri))).thenReturn(client);
 
         // mock 方法（访问令牌）
         OAuth2AccessTokenDO accessTokenDO = randomPojo(OAuth2AccessTokenDO.class)
@@ -110,7 +110,7 @@ public class OAuth2OpenControllerTest extends BaseMockitoUnitTest {
         HttpServletRequest request = mockRequest("test_client_id", "test_client_secret");
         // mock 方法（client）
         OAuth2ClientDO client = randomPojo(OAuth2ClientDO.class).setClientId("test_client_id");
-        when(oauth2ClientService.validOAuthClientFromCache(eq("test_client_id"), eq("test_client_secret"),
+        when(oauth2ClientService.validateOAuth2ClientFromCache(eq("test_client_id"), eq("test_client_secret"),
                 eq(granType), eq(Lists.newArrayList("write", "read")), isNull())).thenReturn(client);
 
         // mock 方法（访问令牌）
@@ -137,7 +137,7 @@ public class OAuth2OpenControllerTest extends BaseMockitoUnitTest {
         HttpServletRequest request = mockRequest("test_client_id", "test_client_secret");
         // mock 方法（client）
         OAuth2ClientDO client = randomPojo(OAuth2ClientDO.class).setClientId("test_client_id");
-        when(oauth2ClientService.validOAuthClientFromCache(eq("test_client_id"), eq("test_client_secret"),
+        when(oauth2ClientService.validateOAuth2ClientFromCache(eq("test_client_id"), eq("test_client_secret"),
                 eq(granType), eq(Lists.newArrayList()), isNull())).thenReturn(client);
 
         // mock 方法（访问令牌）
@@ -170,7 +170,7 @@ public class OAuth2OpenControllerTest extends BaseMockitoUnitTest {
         String token = randomString();
         // mock 方法（client）
         OAuth2ClientDO client = randomPojo(OAuth2ClientDO.class).setClientId("demo_client_id");
-        when(oauth2ClientService.validOAuthClientFromCache(eq("demo_client_id"),
+        when(oauth2ClientService.validateOAuth2ClientFromCache(eq("demo_client_id"),
                 eq("demo_client_secret"), isNull(), isNull(), isNull())).thenReturn(client);
         // mock 方法（移除）
         when(oauth2GrantService.revokeToken(eq("demo_client_id"), eq(token))).thenReturn(true);
@@ -205,7 +205,7 @@ public class OAuth2OpenControllerTest extends BaseMockitoUnitTest {
         String clientId = randomString();
         // mock 方法（client）
         OAuth2ClientDO client = randomPojo(OAuth2ClientDO.class).setClientId("demo_client_id").setScopes(ListUtil.toList("read", "write", "all"));
-        when(oauth2ClientService.validOAuthClientFromCache(eq(clientId))).thenReturn(client);
+        when(oauth2ClientService.validateOAuth2ClientFromCache(eq(clientId))).thenReturn(client);
         // mock 方法（approve）
         List<OAuth2ApproveDO> approves = asList(
                 randomPojo(OAuth2ApproveDO.class).setScope("read").setApproved(true),
@@ -240,7 +240,7 @@ public class OAuth2OpenControllerTest extends BaseMockitoUnitTest {
         String state = randomString();
         // mock 方法
         OAuth2ClientDO client = randomPojo(OAuth2ClientDO.class);
-        when(oauth2ClientService.validOAuthClientFromCache(eq(clientId), isNull(), eq("authorization_code"),
+        when(oauth2ClientService.validateOAuth2ClientFromCache(eq(clientId), isNull(), eq("authorization_code"),
                 eq(asSet("read", "write")), eq(redirectUri))).thenReturn(client);
 
         // 调用
@@ -261,7 +261,7 @@ public class OAuth2OpenControllerTest extends BaseMockitoUnitTest {
         String state = "test";
         // mock 方法
         OAuth2ClientDO client = randomPojo(OAuth2ClientDO.class);
-        when(oauth2ClientService.validOAuthClientFromCache(eq(clientId), isNull(), eq("implicit"),
+        when(oauth2ClientService.validateOAuth2ClientFromCache(eq(clientId), isNull(), eq("implicit"),
                 eq(asSet("read", "write")), eq(redirectUri))).thenReturn(client);
 
         // 调用
@@ -282,7 +282,7 @@ public class OAuth2OpenControllerTest extends BaseMockitoUnitTest {
         String state = "test";
         // mock 方法（client)
         OAuth2ClientDO client = randomPojo(OAuth2ClientDO.class).setClientId(clientId).setAdditionalInformation(null);
-        when(oauth2ClientService.validOAuthClientFromCache(eq(clientId), isNull(), eq("implicit"),
+        when(oauth2ClientService.validateOAuth2ClientFromCache(eq(clientId), isNull(), eq("implicit"),
                 eq(asSet("read", "write")), eq(redirectUri))).thenReturn(client);
         // mock 方法（场景一）
         when(oauth2ApproveService.checkForPreApproval(isNull(), eq(UserTypeEnum.ADMIN.getValue()),
@@ -314,7 +314,7 @@ public class OAuth2OpenControllerTest extends BaseMockitoUnitTest {
         String state = "test";
         // mock 方法（client)
         OAuth2ClientDO client = randomPojo(OAuth2ClientDO.class).setClientId(clientId).setAdditionalInformation(null);
-        when(oauth2ClientService.validOAuthClientFromCache(eq(clientId), isNull(), eq("authorization_code"),
+        when(oauth2ClientService.validateOAuth2ClientFromCache(eq(clientId), isNull(), eq("authorization_code"),
                 eq(asSet("read", "write")), eq(redirectUri))).thenReturn(client);
         // mock 方法（场景二）
         when(oauth2ApproveService.updateAfterApproval(isNull(), eq(UserTypeEnum.ADMIN.getValue()), eq(clientId),
@@ -357,7 +357,7 @@ public class OAuth2OpenControllerTest extends BaseMockitoUnitTest {
         // 准备参数：按真实 handler 读取访问日志注解
         HandlerMethod handlerMethod = new HandlerMethod(oauth2OpenController, Arrays.stream(
                 OAuth2OpenController.class.getMethods()).filter(method -> method.getName().equals("postAccessToken"))
-                .findFirst().orElseThrow());
+                .findFirst().orElseThrow(AssertionError::new));
         ApiAccessLog annotation = ApiAccessLogFilter.getApiAccessLogAnnotation(handlerMethod);
         assertNotNull(annotation);
 

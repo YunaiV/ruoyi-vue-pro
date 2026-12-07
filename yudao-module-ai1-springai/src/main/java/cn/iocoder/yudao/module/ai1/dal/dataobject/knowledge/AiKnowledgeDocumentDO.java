@@ -11,7 +11,6 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 
 import java.util.Map;
 
@@ -26,7 +25,6 @@ import java.util.Map;
 @TableName(value = "ai1_knowledge_document", autoResultMap = true)
 @KeySequence("ai1_knowledge_document_seq") // 用于 Oracle、PostgreSQL、Kingbase、DB2、H2 数据库的主键自增。如果是 MySQL 等数据库，可不写。
 @Data
-@EqualsAndHashCode(callSuper = true)
 public class AiKnowledgeDocumentDO extends BaseDO {
 
     // ========== 基本信息 ==========

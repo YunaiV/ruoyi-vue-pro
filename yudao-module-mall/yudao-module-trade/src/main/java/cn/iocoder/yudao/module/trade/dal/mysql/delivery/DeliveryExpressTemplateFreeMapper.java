@@ -8,6 +8,11 @@ import org.apache.ibatis.annotations.Mapper;
 import java.util.Collection;
 import java.util.List;
 
+/**
+ * 快递运费模板包邮配置 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface DeliveryExpressTemplateFreeMapper extends BaseMapperX<DeliveryExpressTemplateFreeDO> {
 
@@ -16,7 +21,7 @@ public interface DeliveryExpressTemplateFreeMapper extends BaseMapperX<DeliveryE
                 .eq(DeliveryExpressTemplateFreeDO::getTemplateId, templateId));
     }
 
-    default int deleteByTemplateId(Long templateId) {
+    default int deleteListByTemplateId(Long templateId) {
         return delete(new LambdaQueryWrapper<DeliveryExpressTemplateFreeDO>()
                 .eq(DeliveryExpressTemplateFreeDO::getTemplateId, templateId));
     }

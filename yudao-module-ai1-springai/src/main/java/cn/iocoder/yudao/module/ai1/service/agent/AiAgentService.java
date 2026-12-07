@@ -75,9 +75,10 @@ public interface AiAgentService {
      * 根据描述生成 Agent 草稿：同步调用模型，整份解析校验后一次返回；只返回草稿，不保存
      *
      * @param reqVO 生成请求
+     * @param userId 用户编号，用于记录模型请求日志
      * @return 草稿
      */
-    AiAgentDraftRespVO generateAgentDraft(@Valid AiAgentDraftGenerateReqVO reqVO);
+    AiAgentDraftRespVO generateAgentDraft(@Valid AiAgentDraftGenerateReqVO reqVO, Long userId);
 
     // ========== 查询 ==========
 

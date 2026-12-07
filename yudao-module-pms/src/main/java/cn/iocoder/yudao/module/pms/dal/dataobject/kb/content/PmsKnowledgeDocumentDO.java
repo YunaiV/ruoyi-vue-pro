@@ -12,8 +12,6 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -26,8 +24,6 @@ import java.util.List;
 @TableName(value = "pms_knowledge_document", autoResultMap = true)
 @KeySequence("pms_knowledge_document_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class PmsKnowledgeDocumentDO extends BaseDO {
 
     /**

@@ -36,6 +36,11 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/**
+ * {@link FmsClosingTemplateServiceImpl} 的单元测试类
+ *
+ * @author 芋道源码
+ */
 @Import(FmsClosingTemplateServiceImpl.class)
 public class FmsClosingTemplateServiceImplTest extends BaseDbUnitTest {
 
@@ -67,7 +72,6 @@ public class FmsClosingTemplateServiceImplTest extends BaseDbUnitTest {
         // 调用
         closingTemplateService.initializeClosingTemplates(1L, 10L);
         closingTemplateService.initializeClosingTemplates(1L, 10L);
-
         // 断言
         List<FmsClosingTemplateDO> templates = closingTemplateMapper.selectListByAccountSetId(1L);
         assertEquals(21, templates.size());
@@ -84,7 +88,6 @@ public class FmsClosingTemplateServiceImplTest extends BaseDbUnitTest {
         // 调用
         closingTemplateService.initializeClosingTemplates(1L, 10L);
         closingTemplateService.initializeClosingTemplates(2L, 10L);
-
         // 断言
         assertEquals(21, closingTemplateMapper.selectListByAccountSetId(1L).size());
         assertEquals(21, closingTemplateMapper.selectListByAccountSetId(2L).size());
@@ -97,7 +100,7 @@ public class FmsClosingTemplateServiceImplTest extends BaseDbUnitTest {
         subjects.remove(0);
         when(subjectService.getSubjectList(1L, null, 10L)).thenReturn(subjects);
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> closingTemplateService.initializeClosingTemplates(1L, 10L),
                 CLOSING_TEMPLATE_PRESET_SUBJECT_NOT_EXISTS, "daily-travel-reimbursement", "1001");
         assertEquals(0, closingTemplateMapper.selectCount());
@@ -114,7 +117,6 @@ public class FmsClosingTemplateServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         closingTemplateService.initializeClosingTemplates(1L, 10L);
-
         // 断言：报销电话费，借记销售费用-通讯费，而不是办公用品、差旅费
         List<FmsClosingTemplateDO> templates = closingTemplateMapper.selectListByAccountSetId(1L);
         List<FmsClosingTemplateDO.SubjectRule> telephoneRules = findTemplate(templates, "daily-telephone-expense")
@@ -160,7 +162,7 @@ public class FmsClosingTemplateServiceImplTest extends BaseDbUnitTest {
         subjects.removeIf(subject -> "560109".equals(subject.getCode()));
         when(subjectService.getSubjectList(1L, null, 10L)).thenReturn(subjects);
 
-        // 调用，并断言：不会回退到办公用品、差旅费
+        // 调用，并断言异常：不会回退到办公用品、差旅费
         assertServiceException(() -> closingTemplateService.initializeClosingTemplates(1L, 10L),
                 CLOSING_TEMPLATE_PRESET_SUBJECT_NOT_EXISTS, "daily-telephone-expense", "560109");
         assertEquals(0, closingTemplateMapper.selectCount());
@@ -178,7 +180,6 @@ public class FmsClosingTemplateServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<?> templates = closingTemplateService.getClosingTemplateList(1L, 10L);
-
         // 断言
         assertEquals(1, templates.size());
         verify(accountSetService).validateAccountSetReadPermission(1L, 10L);
@@ -196,7 +197,6 @@ public class FmsClosingTemplateServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = closingTemplateService.createClosingTemplate(reqVO, 10L);
-
         // 断言
         FmsClosingTemplateDO template = closingTemplateMapper.selectById(id);
         assertEquals("结转本月房租", template.getName());
@@ -240,7 +240,6 @@ public class FmsClosingTemplateServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         closingTemplateService.updateClosingTemplate(reqVO, 10L);
-
         // 断言
         assertEquals("修改后模板", closingTemplateMapper.selectById(template.getId()).getName());
     }
@@ -271,7 +270,6 @@ public class FmsClosingTemplateServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         closingTemplateService.deleteClosingTemplate(1L, template.getId(), 10L);
-
         // 断言
         assertNull(closingTemplateMapper.selectById(template.getId()));
         verify(accountSetService).validateAccountSetWritePermission(1L, 10L);

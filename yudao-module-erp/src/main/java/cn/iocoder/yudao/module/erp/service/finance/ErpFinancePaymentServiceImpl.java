@@ -2,7 +2,7 @@ package cn.iocoder.yudao.module.erp.service.finance;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.lang.Assert;
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
@@ -130,6 +130,11 @@ public class ErpFinancePaymentServiceImpl implements ErpFinancePaymentService {
         updateFinancePaymentItemList(updateReqVO.getId(), paymentItems);
     }
 
+    /**
+     * 计算付款单的合计金额
+     *
+     * 合计付款 = 各付款项的本次付款之和；实付金额 = 合计付款 - 优惠金额
+     */
     private void calculateTotalPrice(ErpFinancePaymentDO payment, List<ErpFinancePaymentItemDO> paymentItems) {
         payment.setTotalPrice(getSumValue(paymentItems, ErpFinancePaymentItemDO::getPaymentPrice, BigDecimal::add, BigDecimal.ZERO));
         payment.setPaymentPrice(payment.getTotalPrice().subtract(payment.getDiscountPrice()));
@@ -154,15 +159,20 @@ public class ErpFinancePaymentServiceImpl implements ErpFinancePaymentService {
         }
     }
 
+    /**
+     * 校验付款项关联的采购入库单、采购退货单已审核，且属于同一供应商，并转换为付款项列表
+     *
+     * 应付金额、业务单号取自关联单据，采购退货的应付金额记为负数
+     */
     private List<ErpFinancePaymentItemDO> validateFinancePaymentItems(
             Long supplierId,
             List<ErpFinancePaymentSaveReqVO.Item> list) {
         return convertList(list, o -> BeanUtils.toBean(o, ErpFinancePaymentItemDO.class, item -> {
-            if (ObjectUtil.equal(item.getBizType(), ErpBizTypeEnum.PURCHASE_IN.getType())) {
+            if (ObjUtil.equals(item.getBizType(), ErpBizTypeEnum.PURCHASE_IN.getType())) {
                 ErpPurchaseInDO purchaseIn = purchaseInService.validatePurchaseIn(item.getBizId());
                 Assert.equals(purchaseIn.getSupplierId(), supplierId, "供应商必须相同");
                 item.setTotalPrice(purchaseIn.getTotalPrice()).setBizNo(purchaseIn.getNo());
-            } else if (ObjectUtil.equal(item.getBizType(), ErpBizTypeEnum.PURCHASE_RETURN.getType())) {
+            } else if (ObjUtil.equals(item.getBizType(), ErpBizTypeEnum.PURCHASE_RETURN.getType())) {
                 ErpPurchaseReturnDO purchaseReturn = purchaseReturnService.validatePurchaseReturn(item.getBizId());
                 Assert.equals(purchaseReturn.getSupplierId(), supplierId, "供应商必须相同");
                 item.setTotalPrice(purchaseReturn.getTotalPrice().negate()).setBizNo(purchaseReturn.getNo());
@@ -172,6 +182,9 @@ public class ErpFinancePaymentServiceImpl implements ErpFinancePaymentService {
         }));
     }
 
+    /**
+     * 按付款单编号整组更新付款项，并重新汇总受影响单据的付款金额
+     */
     private void updateFinancePaymentItemList(Long id, List<ErpFinancePaymentItemDO> newList) {
         // 第一步，对比新老数据，获得添加、修改、删除的列表
         List<ErpFinancePaymentItemDO> oldList = financePaymentItemMapper.selectListByPaymentId(id);
@@ -194,6 +207,9 @@ public class ErpFinancePaymentServiceImpl implements ErpFinancePaymentService {
         updatePurchasePrice(CollectionUtils.newArrayList(diffList));
     }
 
+    /**
+     * 按付款项重新汇总关联单据的累计付款，回写采购入库的付款金额、采购退货的退款金额
+     */
     private void updatePurchasePrice(List<ErpFinancePaymentItemDO> paymentItems) {
         paymentItems.forEach(paymentItem -> {
             BigDecimal totalPaymentPrice = financePaymentItemMapper.selectPaymentPriceSumByBizIdAndBizType(
@@ -210,7 +226,7 @@ public class ErpFinancePaymentServiceImpl implements ErpFinancePaymentService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void deleteFinancePayment(List<Long> ids) {
+    public void deleteFinancePaymentList(List<Long> ids) {
         // 1. 校验不处于已审批
         List<ErpFinancePaymentDO> payments = financePaymentMapper.selectByIds(ids);
         if (CollUtil.isEmpty(payments)) {

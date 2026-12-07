@@ -54,6 +54,9 @@ public class MesMdProductSopServiceImpl implements MesMdProductSopService {
         productSopMapper.updateById(updateObj);
     }
 
+    /**
+     * 校验产品 SOP 的保存数据：同一产品下排列顺序唯一；填了工序时，工序存在且启用
+     */
     private void validateProductSopSaveData(MesMdProductSopSaveReqVO reqVO, Long excludeId) {
         // 校验排列顺序的唯一性
         validateSortUnique(reqVO.getItemId(), reqVO.getSort(), excludeId);
@@ -71,12 +74,18 @@ public class MesMdProductSopServiceImpl implements MesMdProductSopService {
         productSopMapper.deleteById(id);
     }
 
+    /**
+     * 校验产品 SOP 存在
+     */
     private void validateProductSopExists(Long id) {
         if (productSopMapper.selectById(id) == null) {
             throw exception(MD_PRODUCT_SOP_NOT_EXISTS);
         }
     }
 
+    /**
+     * 校验同一产品下排列顺序唯一；excludeId 是更新时要排除的自身编号
+     */
     private void validateSortUnique(Long itemId, Integer sort, Long excludeId) {
         Long count = productSopMapper.selectCountByItemIdAndSort(itemId, sort, excludeId);
         if (count > 0) {
@@ -96,7 +105,7 @@ public class MesMdProductSopServiceImpl implements MesMdProductSopService {
 
     @Override
     public List<MesMdProductSopDO> getProductSopListByItemId(Long itemId) {
-        return productSopMapper.selectByItemId(itemId);
+        return productSopMapper.selectListByItemId(itemId);
     }
 
     @Override

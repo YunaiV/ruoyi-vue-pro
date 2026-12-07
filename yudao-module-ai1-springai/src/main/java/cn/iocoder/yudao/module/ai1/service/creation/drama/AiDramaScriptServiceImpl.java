@@ -67,6 +67,7 @@ import java.io.StringReader;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -325,7 +326,7 @@ public class AiDramaScriptServiceImpl implements AiDramaScriptService {
         // 3. 当前剧本的内容变化时，项目置为剧本已变更：需要重新拆分分镜；修改历史版本不影响当前的分镜
         //    正文、大纲、基调、世界观未传时视为不修改
         AiDramaScriptDO latest = scriptMapper.selectLatestByProjectId(updateReqVO.getProjectId());
-        if (latest != null && Objects.equals(latest.getId(), script.getId()) && (current == null
+        if (latest != null && ObjUtil.equals(latest.getId(), script.getId()) && (current == null
                 || (script.getContent() != null && ObjUtil.notEqual(current.getContent(), script.getContent()))
                 || (script.getOutline() != null && ObjUtil.notEqual(current.getOutline(), script.getOutline()))
                 || (script.getTone() != null && ObjUtil.notEqual(current.getTone(), script.getTone()))
@@ -561,7 +562,7 @@ public class AiDramaScriptServiceImpl implements AiDramaScriptService {
                 throw invalidParamException("镜头序号 {} 重复，请调整后再导入", storyboard.getSceneNo());
             }
         }
-        storyboardService.replaceStoryboardList(project.getId(), script.getId(), storyboards);
+        storyboardService.updateStoryboardList(project.getId(), script.getId(), storyboards);
         projectService.updateProjectStatus(project.getId(), AiDramaProjectStatusEnum.STORYBOARD_READY.getStatus());
     }
 
@@ -786,7 +787,7 @@ public class AiDramaScriptServiceImpl implements AiDramaScriptService {
     private void validateStoryboardNotRunning(Long projectId, Long scriptId) {
         List<AiDramaStoryboardDO> storyboards = storyboardService.getStoryboardList(projectId);
         if (CollUtil.contains(storyboards, storyboard ->
-                Objects.equals(storyboard.getScriptId(), scriptId) && AiDramaStatusEnum.isRunning(storyboard.getVideoStatus()))) {
+                ObjUtil.equals(storyboard.getScriptId(), scriptId) && AiDramaStatusEnum.isRunning(storyboard.getVideoStatus()))) {
             throw exception(DRAMA_TASK_RUNNING);
         }
     }
@@ -869,6 +870,9 @@ public class AiDramaScriptServiceImpl implements AiDramaScriptService {
                 + (CollUtil.isNotEmpty(location.getAvailableSlots()) ? "（站位：" + CollUtil.join(location.getAvailableSlots(), "、") + "）" : "")));
     }
 
+    /**
+     * 是否为分镜细化类的生成：摄影规则、表演指导、关键帧规划
+     */
     private static boolean isStoryboardDetail(AiDramaChatTypeEnum type) {
         return ObjectUtils.equalsAny(type, AiDramaChatTypeEnum.PHOTOGRAPHY_RULES, AiDramaChatTypeEnum.ACTING_NOTES,
                 AiDramaChatTypeEnum.FRAME_PLAN);
@@ -878,7 +882,7 @@ public class AiDramaScriptServiceImpl implements AiDramaScriptService {
      * 获得剧本的分镜：按场次排序
      */
     private List<AiDramaStoryboardDO> getScriptStoryboardList(Long projectId, Long scriptId) {
-        return filterList(storyboardService.getStoryboardList(projectId), item -> Objects.equals(item.getScriptId(), scriptId));
+        return filterList(storyboardService.getStoryboardList(projectId), item -> ObjUtil.equals(item.getScriptId(), scriptId));
     }
 
     /**
@@ -966,7 +970,7 @@ public class AiDramaScriptServiceImpl implements AiDramaScriptService {
         }
         // 3. 取根目录的入口文件 SKILL.md，拼接提示词
         AiSkillFileDO file = CollUtil.findOne(skillFileService.getSkillFileListBySkillId(skillId), item ->
-                Objects.equals(item.getParentId(), AiSkillFileDO.PARENT_ID_ROOT) && AiSkillFileDO.NAME_SKILL.equals(item.getName()));
+                ObjUtil.equals(item.getParentId(), AiSkillFileDO.PARENT_ID_ROOT) && AiSkillFileDO.NAME_SKILL.equals(item.getName()));
         if (file == null || StrUtil.isBlank(file.getContent())) {
             return "";
         }
@@ -1096,7 +1100,7 @@ public class AiDramaScriptServiceImpl implements AiDramaScriptService {
         validateStoryboardNotRunning(project.getId(), script.getId());
 
         // 2. 替换该剧本的分镜，项目置为分镜就绪
-        storyboardService.replaceStoryboardList(project.getId(), script.getId(), storyboards);
+        storyboardService.updateStoryboardList(project.getId(), script.getId(), storyboards);
         projectService.updateProjectStatus(project.getId(), AiDramaProjectStatusEnum.STORYBOARD_READY.getStatus());
     }
 
@@ -1210,7 +1214,7 @@ public class AiDramaScriptServiceImpl implements AiDramaScriptService {
         // 2. 按形象序号
         String index = StrUtil.removePrefix(text, "形象").trim();
         if (StrUtil.isNotEmpty(index) && StrUtil.isNumeric(index)) {
-            return findUnique(appearances, appearance -> Objects.equals(appearance.getAppearanceIndex(), Integer.valueOf(index)));
+            return findUnique(appearances, appearance -> ObjUtil.equals(appearance.getAppearanceIndex(), Integer.valueOf(index)));
         }
         // 3. 按变化原因、形象设定
         AiDramaCharacterAppearanceDO appearance = findUnique(appearances, item -> StrUtil.equalsIgnoreCase(StrUtil.trim(item.getChangeReason()), text));
@@ -1224,7 +1228,10 @@ public class AiDramaScriptServiceImpl implements AiDramaScriptService {
         return appearance;
     }
 
-    private static <T> T findUnique(List<T> list, java.util.function.Predicate<T> predicate) {
+    /**
+     * 查找唯一匹配的元素：恰好匹配一个时返回；没有或有多个时返回 null
+     */
+    private static <T> T findUnique(List<T> list, Predicate<T> predicate) {
         List<T> matched = filterList(list, predicate::test);
         return matched.size() == 1 ? matched.get(0) : null;
     }
@@ -1405,11 +1412,17 @@ public class AiDramaScriptServiceImpl implements AiDramaScriptService {
         return value == null || value.isNull() ? null : StrUtil.trimToNull(value.asText());
     }
 
+    /**
+     * 读取正整数字段：不存在、不是整数或不大于 0 时返回 null
+     */
     private static Integer intOrNull(JsonNode node, String field) {
         JsonNode value = node.get(field);
         return value != null && value.canConvertToInt() && value.asInt() > 0 ? value.asInt() : null;
     }
 
+    /**
+     * 读取对象字段并转为 Map：不存在或不是对象时返回 null
+     */
     private static Map<String, Object> mapOrNull(JsonNode node, String field) {
         JsonNode value = node.get(field);
         return value != null && value.isObject()

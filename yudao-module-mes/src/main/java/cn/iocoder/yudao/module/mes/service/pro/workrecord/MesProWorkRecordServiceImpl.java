@@ -98,7 +98,7 @@ public class MesProWorkRecordServiceImpl implements MesProWorkRecordService {
     }
 
     @Override
-    public MesProWorkRecordDO getWorkRecord(Long userId) {
+    public MesProWorkRecordDO getWorkRecordByUserId(Long userId) {
         return workRecordMapper.selectByUserId(userId);
     }
 

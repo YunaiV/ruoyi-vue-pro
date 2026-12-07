@@ -77,6 +77,6 @@ public interface BpmUserGroupService {
      *
      * @param ids 用户组编号数组
      */
-    void validUserGroups(Collection<Long> ids);
+    void validateUserGroupList(Collection<Long> ids);
 
 }

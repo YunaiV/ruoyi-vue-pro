@@ -9,6 +9,11 @@ import cn.iocoder.yudao.module.product.dal.dataobject.favorite.ProductFavoriteDO
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
+/**
+ * 商品收藏 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface ProductFavoriteMapper extends BaseMapperX<ProductFavoriteDO> {
 

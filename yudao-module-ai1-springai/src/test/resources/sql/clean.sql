@@ -17,3 +17,6 @@ DELETE FROM "ai1_knowledge";
 DELETE FROM "ai1_knowledge_document";
 DELETE FROM "ai1_knowledge_chunk";
 DELETE FROM "ai1_knowledge_document_image";
+DELETE FROM "ai1_tool";
+DELETE FROM "ai1_workflow";
+DELETE FROM "ai1_image";

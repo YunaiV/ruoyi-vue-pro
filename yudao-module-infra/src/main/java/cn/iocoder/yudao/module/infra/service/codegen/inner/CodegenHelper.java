@@ -213,6 +213,15 @@ public class CodegenHelper {
         return CollUtil.sort(classNames, Comparator.naturalOrder());
     }
 
+    /**
+     * 判断字段是否在指定 Excel 场景中出现
+     *
+     * 导出场景取列表结果中返回的字段，导入场景取新增时填写的字段，其它场景取全部字段。
+     *
+     * @param column 字段
+     * @param scene  使用场景
+     * @return 是否出现
+     */
     private boolean isExcelSceneColumn(CodegenColumnDO column, String scene) {
         if (EXCEL_SCENE_RESP.equals(scene)) {
             return BooleanUtil.isTrue(column.getListOperationResult());
@@ -223,6 +232,14 @@ public class CodegenHelper {
         return true;
     }
 
+    /**
+     * 获得集合字段的 Excel 转换器
+     *
+     * 设置了字典的集合字段使用 MultiDictConvert，未设置字典的使用 JsonConvert。
+     *
+     * @param column 字段
+     * @return 转换器类。非集合字段不需要转换器，返回 null
+     */
     private Class<?> getExcelConverterClass(CodegenColumnDO column) {
         if (!isCollection(column)) {
             return null;

@@ -32,9 +32,10 @@ public class ImChannelMaterialServiceImpl implements ImChannelMaterialService {
     @Resource
     private ImChannelMaterialMapper channelMaterialMapper;
     @Resource
-    private ImChannelService channelService;
-    @Resource
     private ImChannelMessageMapper channelMessageMapper;
+
+    @Resource
+    private ImChannelService channelService;
 
     // ==================== 用户端 ====================
 

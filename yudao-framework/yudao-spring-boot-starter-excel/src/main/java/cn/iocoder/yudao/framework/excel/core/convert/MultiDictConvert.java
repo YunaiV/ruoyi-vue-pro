@@ -104,6 +104,9 @@ public class MultiDictConvert implements Converter<Object> {
         return new WriteCellData<>(String.join(EXCEL_SEPARATOR, labels));
     }
 
+    /**
+     * 按字段类型组装字典值：String 用半角逗号拼接，数组、集合逐个转换元素类型，其它类型把拼接结果交给 Hutool 转换
+     */
     private static Object convertToFieldValue(Field field, List<String> values) {
         Class<?> fieldClazz = field.getType();
         if (String.class == fieldClazz) {
@@ -135,6 +138,10 @@ public class MultiDictConvert implements Converter<Object> {
         return result;
     }
 
+    /**
+     * 创建集合字段的实例：具体集合类优先用无参构造创建，元素顺序由该集合类决定；
+     * 接口、抽象类或创建失败时回退为 Set 用 LinkedHashSet，其它用 ArrayList，按字典值顺序保存
+     */
     @SuppressWarnings("unchecked")
     private static Collection<Object> createCollection(Class<?> fieldClazz) {
         if (!fieldClazz.isInterface() && !Modifier.isAbstract(fieldClazz.getModifiers())) {
@@ -147,6 +154,9 @@ public class MultiDictConvert implements Converter<Object> {
         return Set.class.isAssignableFrom(fieldClazz) ? new LinkedHashSet<>() : new ArrayList<>();
     }
 
+    /**
+     * 获得集合字段的元素类型；没有声明泛型或无法解析时，按 String 处理
+     */
     private static Class<?> getCollectionElementClazz(Field field) {
         Type genericType = field.getGenericType();
         if (!(genericType instanceof ParameterizedType)) {
@@ -163,6 +173,10 @@ public class MultiDictConvert implements Converter<Object> {
         return String.class;
     }
 
+    /**
+     * 把字段值拆成字典值列表：String 按半角逗号拆分，集合、数组逐个取值，其它类型作为单个值；
+     * 拆出的 null 元素和去空白后为空的值被跳过。顶层 object 不能为 null，由 {@link #convertToExcelData} 提前处理
+     */
     private static List<String> convertToStringList(Object object) {
         List<String> values = new ArrayList<>();
         if (object instanceof String) {

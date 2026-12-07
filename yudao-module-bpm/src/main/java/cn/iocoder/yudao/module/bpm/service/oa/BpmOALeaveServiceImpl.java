@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -90,7 +91,7 @@ public class BpmOALeaveServiceImpl implements BpmOALeaveService {
         // 1.3 修改了请假时间时，校验请假时间，并重新计算请假天数：只修改开始、结束时间中的一个时，使用另一个原来的值
         // 补充说明：只修改类型、原因时，不更新请假天数，避免覆盖并发修改的请假时间
         BpmOALeaveDO updateObj = BeanUtils.toBean(updateReqVO, BpmOALeaveDO.class);
-        Map<String, Object> variables = Map.of();
+        Map<String, Object> variables = Collections.emptyMap();
         if (updateReqVO.getStartTime() != null || updateReqVO.getEndTime() != null) {
             LocalDateTime startTime = ObjUtil.defaultIfNull(updateReqVO.getStartTime(), leave.getStartTime());
             LocalDateTime endTime = ObjUtil.defaultIfNull(updateReqVO.getEndTime(), leave.getEndTime());
@@ -99,7 +100,7 @@ public class BpmOALeaveServiceImpl implements BpmOALeaveService {
             }
             long day = LocalDateTimeUtil.between(startTime, endTime).toDays();
             updateObj.setDay(day);
-            variables = Map.of("day", day); // 请假天数用于条件分支，所以同步到流程变量
+            variables = Collections.singletonMap("day", day); // 请假天数用于条件分支，所以同步到流程变量
         }
 
         // 2. 更新请假申请：按状态条件更新，避免流程结束后仍被修改

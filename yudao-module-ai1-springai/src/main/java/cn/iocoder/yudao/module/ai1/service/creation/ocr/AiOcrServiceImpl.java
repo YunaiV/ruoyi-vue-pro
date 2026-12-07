@@ -103,6 +103,9 @@ public class AiOcrServiceImpl implements AiOcrService {
         ocrMapper.deleteById(id);
     }
 
+    /**
+     * 校验识别记录存在，且属于该用户；不属于时同样按不存在处理
+     */
     private AiOcrDO validateOcrMyExists(Long id, Long userId) {
         AiOcrDO ocr = ocrMapper.selectById(id);
         if (ocr == null || ObjUtil.notEqual(ocr.getUserId(), userId)) {
@@ -131,6 +134,9 @@ public class AiOcrServiceImpl implements AiOcrService {
         ocrMapper.deleteById(id);
     }
 
+    /**
+     * 校验识别记录存在
+     */
     private void validateOcrExists(Long id) {
         if (ocrMapper.selectById(id) == null) {
             throw exception(OCR_NOT_EXISTS);

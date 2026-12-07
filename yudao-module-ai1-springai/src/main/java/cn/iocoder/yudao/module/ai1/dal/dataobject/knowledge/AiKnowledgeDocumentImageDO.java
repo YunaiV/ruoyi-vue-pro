@@ -5,7 +5,6 @@ import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 
 /**
  * AI 知识库-文档图片 DO：一图一行，文件本体走文件服务，这里只记稳定 URL
@@ -15,7 +14,6 @@ import lombok.EqualsAndHashCode;
 @TableName(value = "ai1_knowledge_document_image")
 @KeySequence("ai1_knowledge_document_image_seq") // 用于 Oracle、PostgreSQL、Kingbase、DB2、H2 数据库的主键自增。如果是 MySQL 等数据库，可不写。
 @Data
-@EqualsAndHashCode(callSuper = true)
 public class AiKnowledgeDocumentImageDO extends BaseDO {
 
     /**

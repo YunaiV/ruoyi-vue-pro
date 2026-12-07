@@ -15,7 +15,6 @@ import com.fasterxml.jackson.databind.json.JsonMapper;
 import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -215,7 +214,7 @@ public class AiReasoningUtils {
         }
 
         // 2. 模型类型、平台路由、平台一致
-        if (!Objects.equals(type, AiModelTypeEnum.CHAT.getType())) {
+        if (ObjUtil.notEqual(type, AiModelTypeEnum.CHAT.getType())) {
             throw exception(MODEL_REASONING_CONFIG_INVALID, "只有对话模型可以配置思考");
         }
         ReasoningRoute route = getSupportedReasoningRoute(platform);
@@ -410,11 +409,14 @@ public class AiReasoningUtils {
         return requested;
     }
 
+    /**
+     * 在思考配置里查找指定的档位
+     */
     private static AiModelDO.ReasoningLevel findReasoningLevel(AiModelDO.ReasoningConfig config, String level) {
         if (config == null) {
             return null;
         }
-        return CollUtil.findOne(config.getLevels(), item -> item != null && Objects.equals(item.getLevel(), level));
+        return CollUtil.findOne(config.getLevels(), item -> item != null && ObjUtil.equals(item.getLevel(), level));
     }
 
     /**
@@ -430,6 +432,9 @@ public class AiReasoningUtils {
         getSupportedReasoningRoute(platform);
     }
 
+    /**
+     * 获得平台的思考参数路由；平台不支持时抛出
+     */
     private static ReasoningRoute getSupportedReasoningRoute(AiPlatformEnum platform) {
         ReasoningRoute route = getReasoningRoute(platform);
         if (route == ReasoningRoute.UNSUPPORTED) {

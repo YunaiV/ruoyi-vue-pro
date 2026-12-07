@@ -35,7 +35,7 @@ public interface FmsAccountUserMapper extends BaseMapperX<FmsAccountUserDO> {
                 .orderByAsc(FmsAccountUserDO::getId));
     }
 
-    default void deleteByAccountSetIdAndUserIds(Long accountSetId, Collection<Long> userIds) {
+    default void deleteListByAccountSetIdAndUserIds(Long accountSetId, Collection<Long> userIds) {
         delete(new LambdaQueryWrapperX<FmsAccountUserDO>()
                 .eq(FmsAccountUserDO::getAccountSetId, accountSetId)
                 .in(FmsAccountUserDO::getUserId, userIds));
@@ -45,12 +45,12 @@ public interface FmsAccountUserMapper extends BaseMapperX<FmsAccountUserDO> {
         return selectCount(FmsAccountUserDO::getUserId, userId);
     }
 
-    default void updateDefaultStatusByUserId(Long userId) {
+    default void updateListDefaultStatusToFalseByUserId(Long userId) {
         update(new FmsAccountUserDO().setDefaultStatus(false),
                 new LambdaQueryWrapperX<FmsAccountUserDO>().eq(FmsAccountUserDO::getUserId, userId));
     }
 
-    default void updateDefaultStatusByAccountSetIdAndUserId(Long accountSetId, Long userId) {
+    default void updateDefaultStatusToTrueByAccountSetIdAndUserId(Long accountSetId, Long userId) {
         update(new FmsAccountUserDO().setDefaultStatus(true), new LambdaQueryWrapperX<FmsAccountUserDO>()
                 .eq(FmsAccountUserDO::getAccountSetId, accountSetId).eq(FmsAccountUserDO::getUserId, userId));
     }

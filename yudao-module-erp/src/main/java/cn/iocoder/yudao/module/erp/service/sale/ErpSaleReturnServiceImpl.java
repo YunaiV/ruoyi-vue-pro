@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.erp.service.sale;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.number.MoneyUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
@@ -117,7 +117,7 @@ public class ErpSaleReturnServiceImpl implements ErpSaleReturnService {
         if (updateReqVO.getSaleUserId() != null) {
             adminUserApi.validateUser(updateReqVO.getSaleUserId());
         }
-        // 1.5 校验订单项的有效性
+        // 1.5 校验退货项的有效性
         List<ErpSaleReturnItemDO> saleReturnItems = validateSaleReturnItems(updateReqVO.getItems());
 
         // 2.1 更新退货
@@ -128,14 +128,19 @@ public class ErpSaleReturnServiceImpl implements ErpSaleReturnService {
         // 2.2 更新退货项
         updateSaleReturnItemList(updateReqVO.getId(), saleReturnItems);
 
-        // 3.1 更新销售订单的出库数量
+        // 3.1 更新销售订单的退货数量
         updateSaleOrderReturnCount(updateObj.getOrderId());
-        // 3.2 注意：如果销售订单编号变更了，需要更新“老”销售订单的出库数量
-        if (ObjectUtil.notEqual(saleReturn.getOrderId(), updateObj.getOrderId())) {
+        // 3.2 注意：如果销售订单编号变更了，需要更新“老”销售订单的退货数量
+        if (ObjUtil.notEqual(saleReturn.getOrderId(), updateObj.getOrderId())) {
             updateSaleOrderReturnCount(saleReturn.getOrderId());
         }
     }
 
+    /**
+     * 计算销售退货的合计数量与金额
+     *
+     * 总金额 = 产品金额合计 + 税额合计 - 优惠金额 + 其它费用；优惠金额按优惠率计算，优惠率为空时按 0 处理
+     */
     private void calculateTotalPrice(ErpSaleReturnDO saleReturn, List<ErpSaleReturnItemDO> saleReturnItems) {
         saleReturn.setTotalCount(getSumValue(saleReturnItems, ErpSaleReturnItemDO::getCount, BigDecimal::add));
         saleReturn.setTotalProductPrice(getSumValue(saleReturnItems, ErpSaleReturnItemDO::getTotalPrice, BigDecimal::add, BigDecimal.ZERO));
@@ -149,13 +154,16 @@ public class ErpSaleReturnServiceImpl implements ErpSaleReturnService {
         saleReturn.setTotalPrice(saleReturn.getTotalPrice().subtract(saleReturn.getDiscountPrice()).add(saleReturn.getOtherPrice()));
     }
 
+    /**
+     * 重新汇总并更新销售订单的退货数量：按该订单下全部退货单的退货项汇总
+     */
     private void updateSaleOrderReturnCount(Long orderId) {
-        // 1.1 查询销售订单对应的销售出库单列表
+        // 1.1 查询销售订单对应的销售退货单列表
         List<ErpSaleReturnDO> saleReturns = saleReturnMapper.selectListByOrderId(orderId);
         // 1.2 查询对应的销售订单项的退货数量
         Map<Long, BigDecimal> returnCountMap = saleReturnItemMapper.selectOrderItemCountSumMapByReturnIds(
                 convertList(saleReturns, ErpSaleReturnDO::getId));
-        // 2. 更新销售订单的出库数量
+        // 2. 更新销售订单的退货数量
         saleOrderService.updateSaleOrderReturnCount(orderId, returnCountMap);
     }
 
@@ -205,9 +213,14 @@ public class ErpSaleReturnServiceImpl implements ErpSaleReturnService {
         saleReturnMapper.updateById(new ErpSaleReturnDO().setId(id).setRefundPrice(refundPrice));
     }
 
+    /**
+     * 校验退货项的产品存在且已启用，并转换为退货项列表
+     *
+     * 产品单位取产品当前的单位，产品金额、税额由后端按单价、数量、税率计算
+     */
     private List<ErpSaleReturnItemDO> validateSaleReturnItems(List<ErpSaleReturnSaveReqVO.Item> list) {
         // 1. 校验产品存在
-        List<ErpProductDO> productList = productService.validProductList(
+        List<ErpProductDO> productList = productService.validateProductList(
                 convertSet(list, ErpSaleReturnSaveReqVO.Item::getProductId));
         Map<Long, ErpProductDO> productMap = convertMap(productList, ErpProductDO::getId);
         // 2. 转化为 ErpSaleReturnItemDO 列表
@@ -223,6 +236,9 @@ public class ErpSaleReturnServiceImpl implements ErpSaleReturnService {
         }));
     }
 
+    /**
+     * 按销售退货编号整组更新退货项：对比新老数据后，批量新增、修改、删除
+     */
     private void updateSaleReturnItemList(Long id, List<ErpSaleReturnItemDO> newList) {
         // 第一步，对比新老数据，获得添加、修改、删除的列表
         List<ErpSaleReturnItemDO> oldList = saleReturnItemMapper.selectListByReturnId(id);
@@ -244,7 +260,7 @@ public class ErpSaleReturnServiceImpl implements ErpSaleReturnService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void deleteSaleReturn(List<Long> ids) {
+    public void deleteSaleReturnList(List<Long> ids) {
         // 1. 校验不处于已审批
         List<ErpSaleReturnDO> saleReturns = saleReturnMapper.selectByIds(ids);
         if (CollUtil.isEmpty(saleReturns)) {
@@ -263,10 +279,9 @@ public class ErpSaleReturnServiceImpl implements ErpSaleReturnService {
             // 2.2 删除订单项
             saleReturnItemMapper.deleteByReturnId(saleReturn.getId());
 
-            // 2.3 更新销售订单的出库数量
+            // 2.3 更新销售订单的退货数量
             updateSaleOrderReturnCount(saleReturn.getOrderId());
         });
-
     }
 
     private ErpSaleReturnDO validateSaleReturnExists(Long id) {
@@ -285,7 +300,7 @@ public class ErpSaleReturnServiceImpl implements ErpSaleReturnService {
     @Override
     public ErpSaleReturnDO validateSaleReturn(Long id) {
         ErpSaleReturnDO saleReturn = validateSaleReturnExists(id);
-        if (ObjectUtil.notEqual(saleReturn.getStatus(), ErpAuditStatus.APPROVE.getStatus())) {
+        if (ObjUtil.notEqual(saleReturn.getStatus(), ErpAuditStatus.APPROVE.getStatus())) {
             throw exception(SALE_RETURN_NOT_APPROVE);
         }
         return saleReturn;

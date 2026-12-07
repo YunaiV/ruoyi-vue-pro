@@ -19,6 +19,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Collections;
@@ -35,6 +36,7 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
 @Tag(name = "管理后台 - AI 视频生成")
 @RestController
 @RequestMapping("/ai1/video")
+@Validated
 public class AiVideoController {
 
     @Resource
@@ -57,14 +59,14 @@ public class AiVideoController {
 
     @GetMapping("/my-page")
     @Operation(summary = "获得【我的】视频分页")
-    public CommonResult<PageResult<AiVideoRespVO>> getVideoMyPage(@Valid AiVideoMyPageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiVideoRespVO>> getVideoMyPage(@Validated AiVideoMyPageReqVO pageReqVO) {
         PageResult<AiVideoDO> pageResult = videoService.getVideoMyPage(getLoginUserId(), pageReqVO);
         return success(new PageResult<>(buildVideoList(pageResult.getList(), false), pageResult.getTotal()));
     }
 
     @GetMapping("/market-page")
     @Operation(summary = "获得视频市场分页", description = "同租户已公开、已完成的视频")
-    public CommonResult<PageResult<AiVideoRespVO>> getVideoMarketPage(@Valid AiVideoPublicPageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiVideoRespVO>> getVideoMarketPage(@Validated AiVideoPublicPageReqVO pageReqVO) {
         PageResult<AiVideoDO> pageResult = videoService.getVideoPublicPage(pageReqVO);
         return success(new PageResult<>(buildVideoList(pageResult.getList(), false), pageResult.getTotal()));
     }
@@ -90,7 +92,7 @@ public class AiVideoController {
     @GetMapping("/page")
     @Operation(summary = "获得视频分页")
     @PreAuthorize("@ss.hasPermission('ai1:video:query')")
-    public CommonResult<PageResult<AiVideoRespVO>> getVideoPage(@Valid AiVideoPageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiVideoRespVO>> getVideoPage(@Validated AiVideoPageReqVO pageReqVO) {
         PageResult<AiVideoDO> pageResult = videoService.getVideoPage(pageReqVO);
         return success(new PageResult<>(buildVideoList(pageResult.getList(), true), pageResult.getTotal()));
     }

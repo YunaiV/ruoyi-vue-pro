@@ -31,9 +31,9 @@ public interface RewardActivityMapper extends BaseMapperX<RewardActivityDO> {
                 .orderByDesc(RewardActivityDO::getId));
     }
 
-    default List<RewardActivityDO> selectListBySpuIdAndStatusAndNow(Collection<Long> spuIds,
-                                                                    Collection<Long> categoryIds,
-                                                                    Integer status) {
+    default List<RewardActivityDO> selectListBySpuIdsAndCategoryIdsAndStatusAndNow(Collection<Long> spuIds,
+                                                                                   Collection<Long> categoryIds,
+                                                                                   Integer status) {
         LocalDateTime now = LocalDateTime.now();
         Function<Collection<Long>, String> productScopeValuesFindInSetFunc = ids -> IntStream.range(0, ids.size())
                 .mapToObj(index -> MyBatisUtils.findInSetWithParamIndex("product_scope_values", index))

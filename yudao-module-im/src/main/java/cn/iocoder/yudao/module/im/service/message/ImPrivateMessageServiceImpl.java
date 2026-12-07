@@ -60,7 +60,6 @@ public class ImPrivateMessageServiceImpl implements ImPrivateMessageService {
     private ImSensitiveWordService sensitiveWordService;
     @Resource
     private ImConversationReadService conversationReadService;
-
     @Resource
     private ImWebSocketService imWebSocketService;
 
@@ -248,7 +247,7 @@ public class ImPrivateMessageServiceImpl implements ImPrivateMessageService {
 
         // 2. 回执置 DONE：把 (receiverId → userId) 上 id <= messageId、待回执(PENDING) 的消息标记为已完成
         // status 不再表达已读（保持 NORMAL）；只翻 PENDING 行，避免覆盖 NO_RECEIPT / 已 DONE
-        privateMessageMapper.updateBySenderIdAndReceiverIdAndIdLeAndReceiptStatus(
+        privateMessageMapper.updateListBySenderIdAndReceiverIdAndIdLeAndReceiptStatus(
                 receiverId, userId, messageId, ImMessageReceiptStatusEnum.PENDING.getStatus(),
                 new ImPrivateMessageDO().setReceiptStatus(ImMessageReceiptStatusEnum.DONE.getStatus()));
 

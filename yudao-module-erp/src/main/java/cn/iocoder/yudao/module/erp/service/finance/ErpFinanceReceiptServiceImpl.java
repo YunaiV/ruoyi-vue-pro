@@ -2,7 +2,7 @@ package cn.iocoder.yudao.module.erp.service.finance;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.lang.Assert;
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
@@ -130,6 +130,11 @@ public class ErpFinanceReceiptServiceImpl implements ErpFinanceReceiptService {
         updateFinanceReceiptItemList(updateReqVO.getId(), receiptItems);
     }
 
+    /**
+     * 计算收款单的合计金额
+     *
+     * 合计收款 = 各收款项的本次收款之和；实收金额 = 合计收款 - 优惠金额
+     */
     private void calculateTotalPrice(ErpFinanceReceiptDO receipt, List<ErpFinanceReceiptItemDO> receiptItems) {
         receipt.setTotalPrice(getSumValue(receiptItems, ErpFinanceReceiptItemDO::getReceiptPrice, BigDecimal::add, BigDecimal.ZERO));
         receipt.setReceiptPrice(receipt.getTotalPrice().subtract(receipt.getDiscountPrice()));
@@ -154,15 +159,20 @@ public class ErpFinanceReceiptServiceImpl implements ErpFinanceReceiptService {
         }
     }
 
+    /**
+     * 校验收款项关联的销售出库单、销售退货单已审核，且属于同一客户，并转换为收款项列表
+     *
+     * 应收金额、业务单号取自关联单据，销售退货的应收金额记为负数
+     */
     private List<ErpFinanceReceiptItemDO> validateFinanceReceiptItems(
             Long customerId,
             List<ErpFinanceReceiptSaveReqVO.Item> list) {
         return convertList(list, o -> BeanUtils.toBean(o, ErpFinanceReceiptItemDO.class, item -> {
-            if (ObjectUtil.equal(item.getBizType(), ErpBizTypeEnum.SALE_OUT.getType())) {
+            if (ObjUtil.equals(item.getBizType(), ErpBizTypeEnum.SALE_OUT.getType())) {
                 ErpSaleOutDO saleOut = saleOutService.validateSaleOut(item.getBizId());
                 Assert.equals(saleOut.getCustomerId(), customerId, "客户必须相同");
                 item.setTotalPrice(saleOut.getTotalPrice()).setBizNo(saleOut.getNo());
-            } else if (ObjectUtil.equal(item.getBizType(), ErpBizTypeEnum.SALE_RETURN.getType())) {
+            } else if (ObjUtil.equals(item.getBizType(), ErpBizTypeEnum.SALE_RETURN.getType())) {
                 ErpSaleReturnDO saleReturn = saleReturnService.validateSaleReturn(item.getBizId());
                 Assert.equals(saleReturn.getCustomerId(), customerId, "客户必须相同");
                 item.setTotalPrice(saleReturn.getTotalPrice().negate()).setBizNo(saleReturn.getNo());
@@ -172,6 +182,9 @@ public class ErpFinanceReceiptServiceImpl implements ErpFinanceReceiptService {
         }));
     }
 
+    /**
+     * 按收款单编号整组更新收款项，并重新汇总受影响单据的收款金额
+     */
     private void updateFinanceReceiptItemList(Long id, List<ErpFinanceReceiptItemDO> newList) {
         // 第一步，对比新老数据，获得添加、修改、删除的列表
         List<ErpFinanceReceiptItemDO> oldList = financeReceiptItemMapper.selectListByReceiptId(id);
@@ -194,12 +207,15 @@ public class ErpFinanceReceiptServiceImpl implements ErpFinanceReceiptService {
         updateSalePrice(CollectionUtils.newArrayList(diffList));
     }
 
+    /**
+     * 按收款项重新汇总关联单据的累计收款，回写销售出库的收款金额、销售退货的退款金额
+     */
     private void updateSalePrice(List<ErpFinanceReceiptItemDO> receiptItems) {
         receiptItems.forEach(receiptItem -> {
             BigDecimal totalReceiptPrice = financeReceiptItemMapper.selectReceiptPriceSumByBizIdAndBizType(
                     receiptItem.getBizId(), receiptItem.getBizType());
             if (ErpBizTypeEnum.SALE_OUT.getType().equals(receiptItem.getBizType())) {
-                saleOutService.updateSaleInReceiptPrice(receiptItem.getBizId(), totalReceiptPrice);
+                saleOutService.updateSaleOutReceiptPrice(receiptItem.getBizId(), totalReceiptPrice);
             } else if (ErpBizTypeEnum.SALE_RETURN.getType().equals(receiptItem.getBizType())) {
                 saleReturnService.updateSaleReturnRefundPrice(receiptItem.getBizId(), totalReceiptPrice.negate());
             } else {
@@ -210,7 +226,7 @@ public class ErpFinanceReceiptServiceImpl implements ErpFinanceReceiptService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void deleteFinanceReceipt(List<Long> ids) {
+    public void deleteFinanceReceiptList(List<Long> ids) {
         // 1. 校验不处于已审批
         List<ErpFinanceReceiptDO> receipts = financeReceiptMapper.selectByIds(ids);
         if (CollUtil.isEmpty(receipts)) {

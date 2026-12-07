@@ -40,6 +40,7 @@ public class CrmStatisticsPerformanceTargetServiceImpl implements CrmStatisticsP
 
     @Resource
     private CrmStatisticsPerformanceTargetMapper performanceTargetMapper;
+
     @Resource
     private CrmPerformanceConfigService performanceConfigService;
 
@@ -57,7 +58,7 @@ public class CrmStatisticsPerformanceTargetServiceImpl implements CrmStatisticsP
         }
 
         // 2.1 获得目标配置
-        List<CrmPerformanceConfigDO> performanceConfigs = getPerformanceConfigs(reqVO);
+        List<CrmPerformanceConfigDO> performanceConfigs = getPerformanceConfigList(reqVO);
         // 2.2 获得实际完成金额
         List<CrmStatisticsPerformanceTargetActualRespVO> actualList = ObjUtil.equal(reqVO.getBizType(),
                 CrmPerformanceConfigBizTypeEnum.CRM_RECEIVABLE.getBizType())
@@ -79,7 +80,13 @@ public class CrmStatisticsPerformanceTargetServiceImpl implements CrmStatisticsP
         return result;
     }
 
-    private List<CrmPerformanceConfigDO> getPerformanceConfigs(CrmStatisticsPerformanceTargetReqVO reqVO) {
+    /**
+     * 获得目标配置：选中用户时取该用户的配置，否则取部门（包括子部门）的配置
+     *
+     * @param reqVO 请求参数
+     * @return 目标配置列表
+     */
+    private List<CrmPerformanceConfigDO> getPerformanceConfigList(CrmStatisticsPerformanceTargetReqVO reqVO) {
         // 情况一：选中某个用户
         if (ObjUtil.isNotNull(reqVO.getUserId())) {
             CrmPerformanceConfigDO performanceConfig = performanceConfigService.getPerformanceConfig(reqVO.getUserId(),
@@ -91,12 +98,26 @@ public class CrmStatisticsPerformanceTargetServiceImpl implements CrmStatisticsP
                 CrmPerformanceConfigObjectTypeEnum.DEPT.getObjectType(), reqVO.getYear(), reqVO.getBizType());
     }
 
+    /**
+     * 汇总多个目标配置在指定月份的目标金额
+     *
+     * @param performanceConfigs 目标配置列表
+     * @param month              月份，1 - 12
+     * @return 目标金额合计
+     */
     private BigDecimal getMonthTargetPrice(List<CrmPerformanceConfigDO> performanceConfigs, int month) {
         return performanceConfigs.stream()
                 .map(performanceConfig -> getMonthTargetPrice(performanceConfig, month))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
+    /**
+     * 获得单个目标配置在指定月份的目标金额
+     *
+     * @param performanceConfig 目标配置
+     * @param month             月份，1 - 12
+     * @return 目标金额；没有配置或未设置时返回 0
+     */
     @SuppressWarnings("EnhancedSwitchMigration")
     private BigDecimal getMonthTargetPrice(CrmPerformanceConfigDO performanceConfig, int month) {
         // 1. 无目标配置，返回 0
@@ -148,6 +169,13 @@ public class CrmStatisticsPerformanceTargetServiceImpl implements CrmStatisticsP
         return targetPrice != null ? targetPrice : BigDecimal.ZERO;
     }
 
+    /**
+     * 计算完成率，百分比，保留 2 位小数
+     *
+     * @param currentPrice 实际完成金额
+     * @param targetPrice  目标金额
+     * @return 完成率；目标金额为空或 0 时返回 0
+     */
     private BigDecimal calculateCompletionRate(BigDecimal currentPrice, BigDecimal targetPrice) {
         if (targetPrice == null || targetPrice.compareTo(BigDecimal.ZERO) == 0) {
             return BigDecimal.ZERO;
@@ -172,7 +200,8 @@ public class CrmStatisticsPerformanceTargetServiceImpl implements CrmStatisticsP
         // 2.1 获得部门列表
         List<Long> deptIds = getDeptIds(reqVO.getDeptId());
         // 2.2 获得用户编号
-        return convertList(adminUserApi.getUserListByDeptIds(deptIds), AdminUserRespDTO::getId);
+        List<AdminUserRespDTO> users = adminUserApi.getUserListByDeptIds(deptIds);
+        return convertList(users, AdminUserRespDTO::getId);
     }
 
     /**
@@ -182,7 +211,8 @@ public class CrmStatisticsPerformanceTargetServiceImpl implements CrmStatisticsP
      * @return 部门编号数组
      */
     private List<Long> getDeptIds(Long deptId) {
-        List<Long> deptIds = convertList(deptApi.getChildDeptList(deptId), DeptRespDTO::getId);
+        List<DeptRespDTO> childDepts = deptApi.getChildDeptList(deptId);
+        List<Long> deptIds = convertList(childDepts, DeptRespDTO::getId);
         deptIds.add(deptId);
         return deptIds;
     }

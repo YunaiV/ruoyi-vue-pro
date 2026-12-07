@@ -136,7 +136,7 @@ public class FmsFinanceParameterServiceImpl implements FmsFinanceParameterServic
 
         // 3. 扩展现有科目编码并更新财务参数
         subjectService.expandSubjectCodes(accountSet.getId(), oldRules, newRules);
-        if (updateReqVO.getStandard() != null && !ObjUtil.equal(accountSet.getStandard(), updateReqVO.getStandard())) {
+        if (updateReqVO.getStandard() != null && ObjUtil.notEqual(accountSet.getStandard(), updateReqVO.getStandard())) {
             accountSetService.updateAccountSetStandard(accountSet.getId(), updateReqVO.getStandard(), userId);
         }
         // 当前页面未维护的领域参数保持原值
@@ -151,6 +151,9 @@ public class FmsFinanceParameterServiceImpl implements FmsFinanceParameterServic
                 BeanUtils.toBean(financeParameter, FmsFinanceParameterUpdateReqVO.class));
     }
 
+    /**
+     * 校验账套的财务参数存在
+     */
     private FmsFinanceParameterDO validateFinanceParameterExists(Long accountSetId) {
         FmsFinanceParameterDO financeParameter = financeParameterMapper.selectByAccountSetId(accountSetId);
         if (financeParameter == null) {
@@ -159,6 +162,9 @@ public class FmsFinanceParameterServiceImpl implements FmsFinanceParameterServic
         return financeParameter;
     }
 
+    /**
+     * 校验账套已完成初始化
+     */
     private void validateAccountSetInitialized(FmsAccountSetDO accountSet) {
         if (Boolean.TRUE.equals(accountSet.getInitialized())) {
             return;
@@ -166,10 +172,16 @@ public class FmsFinanceParameterServiceImpl implements FmsFinanceParameterServic
         throw exception(ACCOUNT_SET_NOT_INITIALIZED);
     }
 
+    /**
+     * 按「-」拆分科目编码规则，得到各级编码长度
+     */
     private static List<Integer> parseSubjectCodeRules(String subjectCodeRule) {
         return StrUtils.splitToInteger(subjectCodeRule, "-");
     }
 
+    /**
+     * 校验编码规则的级数等于科目层级，且每级编码长度在允许范围内
+     */
     private static void validateSubjectCodeRules(Integer level, List<Integer> rules) {
         if (ObjUtil.notEqual(rules.size(), level) || rules.stream().anyMatch(
                 rule -> rule < SUBJECT_CODE_LENGTH_MIN || rule > SUBJECT_CODE_LENGTH_MAX)) {

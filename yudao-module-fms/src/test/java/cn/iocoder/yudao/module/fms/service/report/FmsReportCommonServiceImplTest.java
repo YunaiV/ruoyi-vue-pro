@@ -34,6 +34,11 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
+/**
+ * {@link FmsReportCommonServiceImpl} 的单元测试类
+ *
+ * @author 芋道源码
+ */
 @Import(FmsReportCommonServiceImpl.class)
 public class FmsReportCommonServiceImplTest extends BaseDbUnitTest {
 
@@ -99,7 +104,6 @@ public class FmsReportCommonServiceImplTest extends BaseDbUnitTest {
         // 调用
         Map<Long, FmsLedgerSubjectBalanceRespVO> result = reportCommonService.getSubjectBalanceMap(
                 1L, YearMonth.of(2026, 8), YearMonth.of(2026, 8), 10L);
-
         // 断言
         assertProfitLossBalance(result.get(100L));
         assertProfitLossBalance(result.get(101L));
@@ -139,7 +143,6 @@ public class FmsReportCommonServiceImplTest extends BaseDbUnitTest {
                 FmsFormulaRuleEnum.SUBJECT_DEBIT_BALANCE.getRule(), parent, balanceMap, subjectMap, false);
         BigDecimal closingCreditAmount = reportCommonService.calculateBalanceAmount(
                 FmsFormulaRuleEnum.SUBJECT_CREDIT_BALANCE.getRule(), parent, balanceMap, subjectMap, false);
-
         // 断言
         assertAmountEquals("100.00", openingDebitAmount);
         assertAmountEquals("30.00", openingCreditAmount);
@@ -155,13 +158,17 @@ public class FmsReportCommonServiceImplTest extends BaseDbUnitTest {
                 .setPeriodDebitAmount(new BigDecimal("20.00")).setPeriodCreditAmount(new BigDecimal("100.00"))
                 .setYearDebitAmount(new BigDecimal("30.00")).setYearCreditAmount(new BigDecimal("200.00"));
 
-        // 调用，并断言
-        assertAmountEquals("80.00", reportCommonService.calculateIncomeOccurrenceAmount(
-                FmsFormulaRuleEnum.CREDIT_AMOUNT.getRule(), subject, balance, true, "+"));
-        assertAmountEquals("170.00", reportCommonService.calculateIncomeOccurrenceAmount(
-                FmsFormulaRuleEnum.CREDIT_AMOUNT.getRule(), subject, balance, false, "+"));
-        assertAmountEquals("100.00", reportCommonService.calculateIncomeOccurrenceAmount(
-                FmsFormulaRuleEnum.CREDIT_AMOUNT.getRule(), subject, balance, true, "-"));
+        // 调用
+        BigDecimal currentAmount = reportCommonService.calculateIncomeOccurrenceAmount(
+                FmsFormulaRuleEnum.CREDIT_AMOUNT.getRule(), subject, balance, true, "+");
+        BigDecimal yearAmount = reportCommonService.calculateIncomeOccurrenceAmount(
+                FmsFormulaRuleEnum.CREDIT_AMOUNT.getRule(), subject, balance, false, "+");
+        BigDecimal minusAmount = reportCommonService.calculateIncomeOccurrenceAmount(
+                FmsFormulaRuleEnum.CREDIT_AMOUNT.getRule(), subject, balance, true, "-");
+        // 断言
+        assertAmountEquals("80.00", currentAmount);
+        assertAmountEquals("170.00", yearAmount);
+        assertAmountEquals("100.00", minusAmount);
     }
 
     // ========== 随机对象 ==========

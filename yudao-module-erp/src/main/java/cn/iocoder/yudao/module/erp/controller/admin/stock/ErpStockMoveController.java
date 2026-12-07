@@ -94,7 +94,7 @@ public class ErpStockMoveController {
     @Parameter(name = "ids", description = "编号数组", required = true)
     @PreAuthorize("@ss.hasPermission('erp:stock-move:delete')")
     public CommonResult<Boolean> deleteStockMove(@RequestParam("ids") List<Long> ids) {
-        stockMoveService.deleteStockMove(ids);
+        stockMoveService.deleteStockMoveList(ids);
         return success(true);
     }
 
@@ -164,7 +164,7 @@ public class ErpStockMoveController {
                                                       @RequestParam(value = "updateSupport", required = false,
                                                               defaultValue = "false") Boolean updateSupport) throws Exception {
         List<ErpStockMoveItemImportExcelVO> list = ExcelUtils.read(file, ErpStockMoveItemImportExcelVO.class);
-        return success(itemImportService.importItems(list));
+        return success(itemImportService.importProductItemList(list));
     }
 
     private PageResult<ErpStockMoveRespVO> buildStockMoveVOPageResult(PageResult<ErpStockMoveDO> pageResult) {

@@ -72,7 +72,7 @@ public class AiModelProviderController {
     @GetMapping("/page")
     @Operation(summary = "获得模型供应商分页")
     @PreAuthorize("@ss.hasPermission('ai1:model-provider:query')")
-    public CommonResult<PageResult<AiModelProviderRespVO>> getModelProviderPage(@Valid AiModelProviderPageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiModelProviderRespVO>> getModelProviderPage(@Validated AiModelProviderPageReqVO pageReqVO) {
         PageResult<AiModelProviderDO> pageResult = modelProviderService.getModelProviderPage(pageReqVO);
         return success(BeanUtils.toBean(pageResult, AiModelProviderRespVO.class,
                 respVO -> respVO.setApiKey(AiCommonUtils.maskApiKey(respVO.getApiKey()))));

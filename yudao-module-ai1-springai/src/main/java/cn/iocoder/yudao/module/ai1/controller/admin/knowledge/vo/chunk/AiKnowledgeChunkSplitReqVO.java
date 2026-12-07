@@ -5,12 +5,10 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 import org.hibernate.validator.constraints.URL;
 
 @Schema(description = "管理后台 - AI 知识库分段预览 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
 public class AiKnowledgeChunkSplitReqVO extends AiKnowledgeChunkRuleReqVO {
 
     @Schema(description = "知识库编号（按该库的解析配置解析）", requiredMode = Schema.RequiredMode.REQUIRED, example = "1204")

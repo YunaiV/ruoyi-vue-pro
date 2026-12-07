@@ -389,7 +389,7 @@ public class IotSceneRuleServiceImpl implements IotSceneRuleService {
         } catch (Exception e) {
             // 状态事务内，数据访问异常不吞掉，交给事务回滚（见 IotDeviceMessageServiceImpl#handleStateUpdateMessage）
             JdbcUtils.throwIfDataAccessExceptionInTransaction(e);
-            log.error("[matchSingleTrigger][触发器匹配异常] sceneRuleId: {}, triggerType: {}, message: {}",
+            log.error("[matchSingleTrigger][sceneRuleId({}) triggerType({}) message({}) 触发器匹配异常]",
                     sceneRule.getId(), trigger.getType(), message, e);
             return false;
         }

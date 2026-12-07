@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.mes.service.wm.transfer;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.ObjUtil;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
@@ -241,21 +242,22 @@ public class MesWmTransferServiceImpl implements MesWmTransferService {
 
     // ==================== 私有方法 ====================
 
+    /**
+     * 校验转移单编码唯一
+     */
     private void validateCodeUnique(Long id, String code) {
         MesWmTransferDO transfer = transferMapper.selectByCode(code);
         if (transfer == null) {
             return;
         }
-        // 如果 id 为空，说明是新增，存在同名则报错
-        if (id == null) {
-            throw exception(WM_TRANSFER_CODE_DUPLICATE);
-        }
-        // 如果 id 不为空，说明是修改，存在同名且不是自己则报错
-        if (!transfer.getId().equals(id)) {
+        if (ObjUtil.notEqual(transfer.getId(), id)) {
             throw exception(WM_TRANSFER_CODE_DUPLICATE);
         }
     }
 
+    /**
+     * 校验转移单存在，且为草稿状态
+     */
     private MesWmTransferDO validateTransferExistsAndDraft(Long id) {
         MesWmTransferDO transfer = transferMapper.selectById(id);
         if (transfer == null) {
@@ -267,6 +269,9 @@ public class MesWmTransferServiceImpl implements MesWmTransferService {
         return transfer;
     }
 
+    /**
+     * 校验转移单存在，且为待确认状态
+     */
     private MesWmTransferDO validateTransferExistsAndConfirm(Long id) {
         MesWmTransferDO transfer = transferMapper.selectById(id);
         if (transfer == null) {
@@ -278,6 +283,9 @@ public class MesWmTransferServiceImpl implements MesWmTransferService {
         return transfer;
     }
 
+    /**
+     * 校验转移单存在，且为待上架状态
+     */
     private MesWmTransferDO validateTransferExistsAndApproving(Long id) {
         MesWmTransferDO transfer = transferMapper.selectById(id);
         if (transfer == null) {
@@ -289,6 +297,9 @@ public class MesWmTransferServiceImpl implements MesWmTransferService {
         return transfer;
     }
 
+    /**
+     * 校验转移单存在，且为待执行状态
+     */
     private MesWmTransferDO validateTransferExistsAndApproved(Long id) {
         MesWmTransferDO transfer = transferMapper.selectById(id);
         if (transfer == null) {
@@ -300,6 +311,9 @@ public class MesWmTransferServiceImpl implements MesWmTransferService {
         return transfer;
     }
 
+    /**
+     * 校验转移单存在，且不是已完成、已取消状态
+     */
     private MesWmTransferDO validateTransferExistsAndNotFinished(Long id) {
         MesWmTransferDO transfer = transferMapper.selectById(id);
         if (transfer == null) {
@@ -312,6 +326,9 @@ public class MesWmTransferServiceImpl implements MesWmTransferService {
         return transfer;
     }
 
+    /**
+     * 冻结或解冻转移单行关联的来源库存台账
+     */
     private void freezeTransferLineStocks(Long transferId, boolean frozen) {
         List<MesWmTransferLineDO> lines = transferLineService.getTransferLineListByTransferId(transferId);
         if (CollUtil.isEmpty(lines)) {
@@ -319,7 +336,7 @@ public class MesWmTransferServiceImpl implements MesWmTransferService {
         }
         List<Long> materialStockIds = convertList(lines,
                 MesWmTransferLineDO::getMaterialStockId, line -> line.getMaterialStockId() != null);
-        materialStockService.updateMaterialStockFrozen(materialStockIds, frozen);
+        materialStockService.updateMaterialStockListFrozen(materialStockIds, frozen);
     }
 
 }

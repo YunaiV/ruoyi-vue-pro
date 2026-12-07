@@ -3,7 +3,6 @@ package cn.iocoder.yudao.module.im.controller.admin.manager.message.vo.group;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 import org.springframework.format.annotation.DateTimeFormat;
 
 import java.time.LocalDateTime;
@@ -12,7 +11,6 @@ import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_
 
 @Schema(description = "管理后台 - IM 群聊消息分页 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
 public class ImGroupMessageManagerPageReqVO extends PageParam {
 
     @Schema(description = "群编号", example = "1024")

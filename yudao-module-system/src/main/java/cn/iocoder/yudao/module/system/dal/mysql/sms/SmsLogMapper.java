@@ -7,6 +7,11 @@ import cn.iocoder.yudao.module.system.controller.admin.sms.vo.log.SmsLogPageReqV
 import cn.iocoder.yudao.module.system.dal.dataobject.sms.SmsLogDO;
 import org.apache.ibatis.annotations.Mapper;
 
+/**
+ * 短信日志 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface SmsLogMapper extends BaseMapperX<SmsLogDO> {
 

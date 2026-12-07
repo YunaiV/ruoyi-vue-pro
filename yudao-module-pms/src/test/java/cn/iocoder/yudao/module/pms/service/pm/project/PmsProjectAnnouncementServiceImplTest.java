@@ -41,6 +41,7 @@ public class PmsProjectAnnouncementServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         Long projectId = randomLongId();
         Long userId = randomLongId();
+        // mock 方法
         when(projectMemberService.validateProjectWritable(projectId, userId))
                 .thenReturn(new PmsProjectDO().setId(projectId));
         // 准备参数
@@ -64,6 +65,7 @@ public class PmsProjectAnnouncementServiceImplTest extends BaseDbUnitTest {
         PmsProjectAnnouncementDO announcement = new PmsProjectAnnouncementDO()
                 .setProjectId(projectId).setContent("项目启动");
         announcementMapper.insert(announcement);
+        // mock 方法
         when(projectMemberService.validateProjectWritable(projectId, userId))
                 .thenReturn(new PmsProjectDO().setId(projectId));
         // 准备参数
@@ -87,6 +89,7 @@ public class PmsProjectAnnouncementServiceImplTest extends BaseDbUnitTest {
         PmsProjectAnnouncementDO announcement = new PmsProjectAnnouncementDO()
                 .setProjectId(projectId).setContent("项目启动");
         announcementMapper.insert(announcement);
+        // mock 方法
         when(projectMemberService.validateProjectWritable(projectId, userId))
                 .thenReturn(new PmsProjectDO().setId(projectId));
 
@@ -105,6 +108,7 @@ public class PmsProjectAnnouncementServiceImplTest extends BaseDbUnitTest {
         PmsProjectAnnouncementDO announcement = new PmsProjectAnnouncementDO()
                 .setProjectId(projectId).setContent("项目启动");
         announcementMapper.insert(announcement);
+        // mock 方法
         when(projectMemberService.validateProjectReadable(projectId, userId))
                 .thenReturn(new PmsProjectDO().setId(projectId));
 

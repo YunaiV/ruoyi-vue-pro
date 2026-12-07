@@ -20,8 +20,6 @@ import java.math.BigDecimal;
 @TableName("mes_pro_task_issue")
 @KeySequence("mes_pro_task_issue_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

@@ -10,8 +10,6 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -24,8 +22,6 @@ import java.util.List;
 @TableName(value = "pms_knowledge_document_share", autoResultMap = true)
 @KeySequence("pms_knowledge_document_share_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class PmsKnowledgeDocumentShareDO extends BaseDO {
 
     /**

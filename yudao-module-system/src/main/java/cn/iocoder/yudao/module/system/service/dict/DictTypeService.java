@@ -65,7 +65,7 @@ public interface DictTypeService {
      * @param type 字典类型
      * @return 字典类型详情
      */
-    DictTypeDO getDictType(String type);
+    DictTypeDO getDictTypeByType(String type);
 
     /**
      * 获得全部字典类型列表

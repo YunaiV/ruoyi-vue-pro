@@ -31,9 +31,6 @@ import org.springframework.dao.DuplicateKeyException;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Collections;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.Callable;
 
 import static cn.iocoder.yudao.module.im.enums.ErrorCodeConstants.RTC_GROUP_INVITEE_OVER_LIMIT;
@@ -126,7 +123,7 @@ public class ImRtcCallServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testTimeoutInvitingParticipants_groupCall_pushesNoAnswerSkipsEndSession() {
-        // 准备：群通话单候选 CAS 成功；shouldCloseGroupRoom 通过 selectListByRoom 多 JOINED 让其返 false，跳过 endSession
+        // mock 方法（群通话单候选 CAS 成功；shouldCloseGroupRoom 通过 selectListByRoom 多 JOINED 让其返 false，跳过 endSession）
         ImRtcParticipantDO p = buildParticipant(10L, "r1", 100L, ImRtcParticipantStatusEnum.INVITING);
         when(rtcParticipantMapper.selectListByStatusAndInviteTimeBefore(any(), any()))
                 .thenReturn(ListUtil.of(p));
@@ -145,11 +142,10 @@ public class ImRtcCallServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         int result = rtcCallService.timeoutInvitingParticipants(1);
-
         // 断言：成功 1 个；NO_ANSWER 信令推到主叫；不触发 endSession
         assertEquals(1, result);
         verify(webSocketService).sendNotificationAsync(eq(200L), anyInt(), anyInt(), any());
-        verify(rtcCallMapper, never()).updateByIdAndStatusIn(any(), anyCollection(), any());
+        verify(rtcCallMapper, never()).updateByIdAndStatuses(any(), anyCollection(), any());
     }
 
     @Test
@@ -217,7 +213,7 @@ public class ImRtcCallServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testNoAnswerCallCheck_groupCall_pushesNoAnswer() {
-        // 准备：鉴权通过 + 单候选 CAS 成功 + 群通话不关房
+        // mock 方法（鉴权通过 + 单候选 CAS 成功 + 群通话不关房）
         when(rtcParticipantMapper.selectByRoomAndUserId("r1", 100L))
                 .thenReturn(buildParticipant(10L, "r1", 100L, ImRtcParticipantStatusEnum.INVITING));
         ImProperties.Rtc rtcConfig = new ImProperties.Rtc();
@@ -241,10 +237,9 @@ public class ImRtcCallServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         rtcCallService.noAnswerCallCheck(100L, "r1");
-
         // 断言：NO_ANSWER 信令推到主叫 200L；不触发 endSession
         verify(webSocketService).sendNotificationAsync(eq(200L), anyInt(), anyInt(), any());
-        verify(rtcCallMapper, never()).updateByIdAndStatusIn(any(), anyCollection(), any());
+        verify(rtcCallMapper, never()).updateByIdAndStatuses(any(), anyCollection(), any());
     }
 
     // ========== createCall ==========
@@ -273,48 +268,50 @@ public class ImRtcCallServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testAcceptCall_joinedOtherRoom_throwSelfBusy() {
-        // 准备：当前通话仍在邀请中，但用户已加入另一个房间
+        // mock 方法（当前通话仍在邀请中，但用户已加入另一个房间）
         when(imProperties.getRtc()).thenReturn(new ImProperties.Rtc());
         ImRtcCallDO call = buildCall("r1", 200L, ImConversationTypeEnum.PRIVATE, null);
         when(rtcCallMapper.selectByRoom("r1")).thenReturn(call);
         when(rtcParticipantMapper.selectByRoomAndUserId("r1", 100L))
                 .thenReturn(buildParticipant(10L, "r1", 100L, ImRtcParticipantStatusEnum.INVITING));
-        when(rtcParticipantMapper.selectLastOneByUserIdAndStatusInAndRoomNot(eq(100L), anyCollection(), eq("r1")))
+        when(rtcParticipantMapper.selectLastOneByUserIdAndStatusesAndRoomNot(eq(100L), anyCollection(), eq("r1")))
                 .thenReturn(buildParticipant(11L, "r2", 100L, ImRtcParticipantStatusEnum.JOINED));
 
-        // 调用 + 断言：拒绝接听，不覆盖其它房间状态
+        // 调用，并断言异常：拒绝接听
         ServiceException exception = assertThrows(ServiceException.class,
                 () -> rtcCallService.acceptCall(100L, "r1"));
         assertEquals(RTC_SELF_BUSY.getCode(), exception.getCode());
+        // 断言：不覆盖其它房间状态
         verify(rtcParticipantMapper, never()).updateByIdAndStatus(eq(10L), any(), any());
     }
 
     @Test
     public void testJoinCall_joinedOtherRoom_throwSelfBusy() {
-        // 准备：群通话活跃，用户已加入另一个房间
+        // mock 方法（群通话活跃，用户已加入另一个房间）
         when(imProperties.getRtc()).thenReturn(new ImProperties.Rtc());
         ImRtcCallDO call = buildCall("r1", 200L, ImConversationTypeEnum.GROUP, 999L);
         when(rtcCallMapper.selectByRoom("r1")).thenReturn(call);
         when(groupMemberService.validateMemberInGroup(999L, 100L)).thenReturn(new ImGroupMemberDO());
-        when(rtcParticipantMapper.selectLastOneByUserIdAndStatusInAndRoomNot(eq(100L), anyCollection(), eq("r1")))
+        when(rtcParticipantMapper.selectLastOneByUserIdAndStatusesAndRoomNot(eq(100L), anyCollection(), eq("r1")))
                 .thenReturn(buildParticipant(11L, "r2", 100L, ImRtcParticipantStatusEnum.JOINED));
 
-        // 调用 + 断言：拒绝加入，不写参与者状态
+        // 调用，并断言异常：拒绝加入
         ServiceException exception = assertThrows(ServiceException.class,
                 () -> rtcCallService.joinCall(100L, "r1"));
         assertEquals(RTC_SELF_BUSY.getCode(), exception.getCode());
+        // 断言：不写参与者状态
         verify(rtcParticipantMapper, never()).insert(any(ImRtcParticipantDO.class));
         verify(rtcParticipantMapper, never()).updateById(any(ImRtcParticipantDO.class));
     }
 
     @Test
     public void testJoinCall_insertDuplicateKey_reuseExistingParticipant() {
-        // 准备：群通话活跃，首次查询无参与者，插入时命中唯一键
+        // mock 方法（群通话活跃，首次查询无参与者，插入时命中唯一键）
         when(imProperties.getRtc()).thenReturn(new ImProperties.Rtc());
         ImRtcCallDO call = buildCall("r1", 200L, ImConversationTypeEnum.GROUP, 999L);
         when(rtcCallMapper.selectByRoom("r1")).thenReturn(call);
         when(groupMemberService.validateMemberInGroup(999L, 100L)).thenReturn(new ImGroupMemberDO());
-        when(rtcParticipantMapper.selectLastOneByUserIdAndStatusInAndRoomNot(eq(100L), anyCollection(), eq("r1")))
+        when(rtcParticipantMapper.selectLastOneByUserIdAndStatusesAndRoomNot(eq(100L), anyCollection(), eq("r1")))
                 .thenReturn(null);
         when(rtcParticipantMapper.selectByRoomAndUserId("r1", 100L))
                 .thenReturn(null, buildParticipant(10L, "r1", 100L, ImRtcParticipantStatusEnum.JOINED));
@@ -322,7 +319,6 @@ public class ImRtcCallServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用
         ImRtcCallDO result = rtcCallService.joinCall(100L, "r1");
-
         // 断言：不向上抛数据库异常
         assertSame(call, result);
         verify(rtcParticipantMapper, never()).updateById(any(ImRtcParticipantDO.class));

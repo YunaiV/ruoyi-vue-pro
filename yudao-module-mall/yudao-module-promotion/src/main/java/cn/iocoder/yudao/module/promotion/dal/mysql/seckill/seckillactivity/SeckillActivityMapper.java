@@ -49,7 +49,7 @@ public interface SeckillActivityMapper extends BaseMapperX<SeckillActivityDO> {
         return update(null, new LambdaUpdateWrapper<SeckillActivityDO>()
                 .eq(SeckillActivityDO::getId, id)
                 .ge(SeckillActivityDO::getStock, count)
-                .setSql("stock = stock - " + count));
+                .setDecrBy(SeckillActivityDO::getStock, count));
     }
 
     /**
@@ -63,7 +63,7 @@ public interface SeckillActivityMapper extends BaseMapperX<SeckillActivityDO> {
         Assert.isTrue(count > 0);
         return update(null, new LambdaUpdateWrapper<SeckillActivityDO>()
                 .eq(SeckillActivityDO::getId, id)
-                .setSql("stock = stock + " + count));
+                .setIncrBy(SeckillActivityDO::getStock, count));
     }
 
     default PageResult<SeckillActivityDO> selectPage(AppSeckillActivityPageReqVO pageReqVO, Integer status, LocalDateTime dateTime) {

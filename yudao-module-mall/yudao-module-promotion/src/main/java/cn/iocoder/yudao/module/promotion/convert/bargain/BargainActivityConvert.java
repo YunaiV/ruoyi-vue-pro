@@ -20,7 +20,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.framework.common.util.collection.MapUtils.findAndThen;
 
 /**
- * 拼团活动 Convert
+ * 砍价活动 Convert
  *
  * @author HUIHUI
  */

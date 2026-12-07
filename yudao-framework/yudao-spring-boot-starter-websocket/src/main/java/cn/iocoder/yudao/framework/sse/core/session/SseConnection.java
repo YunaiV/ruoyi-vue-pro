@@ -176,6 +176,14 @@ public class SseConnection {
         }
     }
 
+    /**
+     * 在超时时间内获取发送锁
+     *
+     * 等待时被中断会恢复线程的中断标记，并按获取失败处理。
+     *
+     * @param timeoutMillis 等待的毫秒数
+     * @return 是否获得锁
+     */
     private boolean tryLock(long timeoutMillis) {
         try {
             return sendLock.tryLock(timeoutMillis, TimeUnit.MILLISECONDS);

@@ -72,7 +72,7 @@ public class IotOtaFirmwareServiceImpl implements IotOtaFirmwareService {
     @Override
     public void updateOtaFirmware(IotOtaFirmwareUpdateReqVO updateReqVO) {
         // 1. 校验存在
-        validateFirmwareExists(updateReqVO.getId());
+        validateOtaFirmwareExists(updateReqVO.getId());
 
         // 2. 更新数据
         IotOtaFirmwareDO updateObj = BeanUtils.toBean(updateReqVO, IotOtaFirmwareDO.class);
@@ -82,7 +82,7 @@ public class IotOtaFirmwareServiceImpl implements IotOtaFirmwareService {
     @Override
     public void deleteOtaFirmware(Long id) {
         // 1.1 校验存在
-        validateFirmwareExists(id);
+        validateOtaFirmwareExists(id);
         // 1.2 校验是否有进行中的升级任务
         if (otaTaskMapper.selectCountByFirmwareIdAndStatus(id, IotOtaTaskStatusEnum.IN_PROGRESS.getStatus()) > 0) {
             throw exception(OTA_FIRMWARE_DELETE_FAIL_TASK_IN_PROGRESS);
@@ -116,7 +116,7 @@ public class IotOtaFirmwareServiceImpl implements IotOtaFirmwareService {
     }
 
     @Override
-    public IotOtaFirmwareDO validateFirmwareExists(Long id) {
+    public IotOtaFirmwareDO validateOtaFirmwareExists(Long id) {
         IotOtaFirmwareDO firmware = otaFirmwareMapper.selectById(id);
         if (firmware == null) {
             throw exception(OTA_FIRMWARE_NOT_EXISTS);

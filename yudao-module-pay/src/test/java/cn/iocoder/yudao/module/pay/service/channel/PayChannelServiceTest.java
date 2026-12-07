@@ -32,6 +32,11 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+/**
+ * {@link PayChannelServiceImpl} 的单元测试类
+ *
+ * @author 芋道源码
+ */
 @Import({PayChannelServiceImpl.class})
 public class PayChannelServiceTest extends BaseDbUnitTest {
 
@@ -56,7 +61,6 @@ public class PayChannelServiceTest extends BaseDbUnitTest {
             Object parsedConfig = handler.parse(json);
             String legacyJson = json.replace(config.getClass().getName(), "legacy.package." + config.getClass().getSimpleName());
             Object legacyConfig = handler.parse(legacyJson);
-
             // 断言
             assertEquals(config.getClass().getName(), JsonUtils.parseObject(json, "@class", String.class));
             assertEquals(config.getClass(), parsedConfig.getClass());
@@ -74,8 +78,7 @@ public class PayChannelServiceTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () -> handler.parse(json));
-
-        // 断言
+        // 断言：没有构造未注册的配置类，异常信息里不带配置内容
         assertEquals(0, UnregisteredPayClientConfig.constructed);
         assertFalse(error.getMessage().contains("synthetic-secret"));
     }
@@ -120,7 +123,7 @@ public class PayChannelServiceTest extends BaseDbUnitTest {
 
         // 调用
         Long channelId = channelService.createChannel(reqVO);
-        // 校验记录的属性是否正确
+        // 断言
         PayChannelDO channel = channelMapper.selectById(channelId);
         assertPojoEquals(reqVO, channel, "config");
         assertPojoEquals(config, channel.getConfig());
@@ -131,14 +134,14 @@ public class PayChannelServiceTest extends BaseDbUnitTest {
         // mock 数据
         PayChannelDO dbChannel = randomPojo(PayChannelDO.class,
                 o -> o.setConfig(randomWxPayClientConfig()));
-        channelMapper.insert(dbChannel);// @Sql: 先插入出一条存在的数据
+        channelMapper.insert(dbChannel);
         // 准备参数
         PayChannelCreateReqVO reqVO = randomPojo(PayChannelCreateReqVO.class, o -> {
             o.setAppId(dbChannel.getAppId());
             o.setCode(dbChannel.getCode());
         });
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> channelService.createChannel(reqVO), CHANNEL_EXIST_SAME_CHANNEL_ERROR);
     }
 
@@ -149,7 +152,7 @@ public class PayChannelServiceTest extends BaseDbUnitTest {
             o.setCode(PayChannelEnum.ALIPAY_APP.getCode());
             o.setConfig(randomAlipayPayClientConfig());
         });
-        channelMapper.insert(dbChannel);// @Sql: 先插入出一条存在的数据
+        channelMapper.insert(dbChannel);
         // 准备参数
         AlipayPayClientConfig config = randomAlipayPayClientConfig();
         PayChannelUpdateReqVO reqVO = randomPojo(PayChannelUpdateReqVO.class, o -> {
@@ -160,7 +163,7 @@ public class PayChannelServiceTest extends BaseDbUnitTest {
 
         // 调用
         channelService.updateChannel(reqVO);
-        // 校验是否更新正确
+        // 断言
         PayChannelDO channel = channelMapper.selectById(reqVO.getId()); // 获取最新的
         assertPojoEquals(reqVO, channel, "config");
         assertPojoEquals(config, channel.getConfig());
@@ -175,7 +178,7 @@ public class PayChannelServiceTest extends BaseDbUnitTest {
             o.setConfig(JsonUtils.toJsonString(payClientPublicKeyConfig));
         });
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> channelService.updateChannel(reqVO), CHANNEL_NOT_FOUND);
     }
 
@@ -186,13 +189,13 @@ public class PayChannelServiceTest extends BaseDbUnitTest {
             o.setCode(PayChannelEnum.ALIPAY_APP.getCode());
             o.setConfig(randomAlipayPayClientConfig());
         });
-        channelMapper.insert(dbChannel);// @Sql: 先插入出一条存在的数据
+        channelMapper.insert(dbChannel);
         // 准备参数
         Long id = dbChannel.getId();
 
         // 调用
         channelService.deleteChannel(id);
-        // 校验数据不存在了
+        // 断言
         assertNull(channelMapper.selectById(id));
     }
 
@@ -201,7 +204,7 @@ public class PayChannelServiceTest extends BaseDbUnitTest {
         // 准备参数
         Long id = randomLongId();
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> channelService.deleteChannel(id), CHANNEL_NOT_FOUND);
     }
 
@@ -212,13 +215,13 @@ public class PayChannelServiceTest extends BaseDbUnitTest {
             o.setCode(PayChannelEnum.ALIPAY_APP.getCode());
             o.setConfig(randomAlipayPayClientConfig());
         });
-        channelMapper.insert(dbChannel);// @Sql: 先插入出一条存在的数据
+        channelMapper.insert(dbChannel);
         // 准备参数
         Long id = dbChannel.getId();
 
         // 调用
         PayChannelDO channel = channelService.getChannel(id);
-        // 校验是否更新正确
+        // 断言
         assertPojoEquals(dbChannel, channel);
     }
 
@@ -229,18 +232,18 @@ public class PayChannelServiceTest extends BaseDbUnitTest {
             o.setCode(PayChannelEnum.ALIPAY_APP.getCode());
             o.setConfig(randomAlipayPayClientConfig());
         });
-        channelMapper.insert(dbChannel01);// @Sql: 先插入出一条存在的数据
+        channelMapper.insert(dbChannel01);
         PayChannelDO dbChannel02 = randomPojo(PayChannelDO.class, o -> {
             o.setCode(PayChannelEnum.WX_PUB.getCode());
             o.setConfig(randomWxPayClientConfig());
         });
-        channelMapper.insert(dbChannel02);// @Sql: 先插入出一条存在的数据
+        channelMapper.insert(dbChannel02);
         // 准备参数
         Long appId = dbChannel01.getAppId();
 
         // 调用
         List<PayChannelDO> channels = channelService.getChannelListByAppIds(Collections.singleton(appId));
-        // 校验是否更新正确
+        // 断言
         assertEquals(1, channels.size());
         assertPojoEquals(dbChannel01, channels.get(0));
     }
@@ -252,7 +255,7 @@ public class PayChannelServiceTest extends BaseDbUnitTest {
             o.setCode(PayChannelEnum.ALIPAY_APP.getCode());
             o.setConfig(randomAlipayPayClientConfig());
         });
-        channelMapper.insert(dbChannel);// @Sql: 先插入出一条存在的数据
+        channelMapper.insert(dbChannel);
         // 准备参数
         Long appId = dbChannel.getAppId();
         String code = dbChannel.getCode();
@@ -264,98 +267,83 @@ public class PayChannelServiceTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testValidPayChannel_notExists() {
+    public void testValidatePayChannel_notExists() {
         // 准备参数
         Long id = randomLongId();
 
-        // 调用, 并断言异常
-        assertServiceException(() -> channelService.validPayChannel(id), CHANNEL_NOT_FOUND);
+        // 调用，并断言异常
+        assertServiceException(() -> channelService.validatePayChannel(id), CHANNEL_NOT_FOUND);
     }
 
     @Test
-    public void testValidPayChannel_isDisable() {
+    public void testValidatePayChannel_isDisable() {
         // mock 数据
         PayChannelDO dbChannel = randomPojo(PayChannelDO.class, o -> {
             o.setCode(PayChannelEnum.ALIPAY_APP.getCode());
             o.setConfig(randomAlipayPayClientConfig());
             o.setStatus(CommonStatusEnum.DISABLE.getStatus());
         });
-        channelMapper.insert(dbChannel);// @Sql: 先插入出一条存在的数据
+        channelMapper.insert(dbChannel);
         // 准备参数
         Long id = dbChannel.getId();
 
-        // 调用, 并断言异常
-        assertServiceException(() -> channelService.validPayChannel(id), CHANNEL_IS_DISABLE);
+        // 调用，并断言异常
+        assertServiceException(() -> channelService.validatePayChannel(id), CHANNEL_IS_DISABLE);
     }
 
     @Test
-    public void testValidPayChannel_success() {
+    public void testValidatePayChannel_success() {
         // mock 数据
         PayChannelDO dbChannel = randomPojo(PayChannelDO.class, o -> {
             o.setCode(PayChannelEnum.ALIPAY_APP.getCode());
             o.setConfig(randomAlipayPayClientConfig());
             o.setStatus(CommonStatusEnum.ENABLE.getStatus());
         });
-        channelMapper.insert(dbChannel);// @Sql: 先插入出一条存在的数据
+        channelMapper.insert(dbChannel);
         // 准备参数
         Long id = dbChannel.getId();
 
         // 调用
-        PayChannelDO channel = channelService.validPayChannel(id);
-        // 断言异常
+        PayChannelDO channel = channelService.validatePayChannel(id);
+        // 断言
         assertPojoEquals(channel, dbChannel);
     }
 
     @Test
-    public void testValidPayChannel_appIdAndCode() {
+    public void testValidatePayChannel_appIdAndCode() {
         // mock 数据
         PayChannelDO dbChannel = randomPojo(PayChannelDO.class, o -> {
             o.setCode(PayChannelEnum.ALIPAY_APP.getCode());
             o.setConfig(randomAlipayPayClientConfig());
             o.setStatus(CommonStatusEnum.ENABLE.getStatus());
         });
-        channelMapper.insert(dbChannel);// @Sql: 先插入出一条存在的数据
+        channelMapper.insert(dbChannel);
         // 准备参数
         Long appId = dbChannel.getAppId();
         String code = dbChannel.getCode();
 
         // 调用
-        PayChannelDO channel = channelService.validPayChannel(appId, code);
-        // 断言异常
+        PayChannelDO channel = channelService.validatePayChannel(appId, code);
+        // 断言
         assertPojoEquals(channel, dbChannel);
     }
 
     @Test
     public void testGetEnableChannelList() {
         // 准备参数
-        Long appId = randomLongId();
-        // mock 数据 01（enable 不匹配）
-        PayChannelDO dbChannel01 = randomPojo(PayChannelDO.class, o -> {
-            o.setCode(PayChannelEnum.ALIPAY_APP.getCode());
-            o.setConfig(randomAlipayPayClientConfig());
-            o.setStatus(CommonStatusEnum.DISABLE.getStatus());
-        });
-        channelMapper.insert(dbChannel01);// @Sql: 先插入出一条存在的数据
-        // mock 数据 02（appId 不匹配）
-        PayChannelDO dbChannel02 = randomPojo(PayChannelDO.class, o -> {
-            o.setCode(PayChannelEnum.ALIPAY_APP.getCode());
-            o.setConfig(randomAlipayPayClientConfig());
-            o.setStatus(CommonStatusEnum.ENABLE.getStatus());
-        });
-        channelMapper.insert(dbChannel02);// @Sql: 先插入出一条存在的数据
-        // mock 数据 03
-        PayChannelDO dbChannel03 = randomPojo(PayChannelDO.class, o -> {
-            o.setCode(PayChannelEnum.ALIPAY_APP.getCode());
-            o.setConfig(randomAlipayPayClientConfig());
-            o.setAppId(appId);
-            o.setStatus(CommonStatusEnum.ENABLE.getStatus());
-        });
-        channelMapper.insert(dbChannel03);// @Sql: 先插入出一条存在的数据
+        Long appId = 1L;
+        // mock 数据（同应用、已启用：查询到）
+        PayChannelDO dbChannel = insertChannel(appId, CommonStatusEnum.ENABLE.getStatus());
+        // mock 数据（同应用、已禁用：status 不匹配）
+        insertChannel(appId, CommonStatusEnum.DISABLE.getStatus());
+        // mock 数据（其它应用、已启用：appId 不匹配）
+        insertChannel(2L, CommonStatusEnum.ENABLE.getStatus());
 
         // 调用
-        List<PayChannelDO> channel = channelService.getEnableChannelList(appId);
-        // 断言异常
-        assertPojoEquals(channel, dbChannel03);
+        List<PayChannelDO> channels = channelService.getEnableChannelList(appId);
+        // 断言：只返回同应用、已启用的渠道
+        assertEquals(1, channels.size());
+        assertEquals(dbChannel.getId(), channels.get(0).getId());
     }
 
     @Test
@@ -367,7 +355,7 @@ public class PayChannelServiceTest extends BaseDbUnitTest {
             o.setStatus(CommonStatusEnum.ENABLE.getStatus());
         });
         channelMapper.insert(channel);
-        // mock 参数
+        // 准备参数
         Long id = channel.getId();
         // mock 方法
         PayClient mockClient = mock(PayClient.class);
@@ -378,6 +366,20 @@ public class PayChannelServiceTest extends BaseDbUnitTest {
         PayClient<?> client = channelService.getPayClient(id);
         // 断言
         assertSame(client, mockClient);
+    }
+
+    /**
+     * 插入指定应用、指定状态的支付渠道
+     */
+    private PayChannelDO insertChannel(Long appId, Integer status) {
+        PayChannelDO channel = randomPojo(PayChannelDO.class, o -> {
+            o.setCode(PayChannelEnum.ALIPAY_APP.getCode());
+            o.setConfig(randomAlipayPayClientConfig());
+            o.setAppId(appId);
+            o.setStatus(status);
+        });
+        channelMapper.insert(channel);
+        return channel;
     }
 
     public WxPayClientConfig randomWxPayClientConfig() {

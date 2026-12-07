@@ -409,7 +409,7 @@ public class IotOpcUaClientSecurityFactoryTest {
         assertTrue(keyStore.isKeyEntry("gateway-1"));
         X509Certificate cert = factory.getCertificateChain()[0];
         assertTrue(cert.getSubjectX500Principal().getName().contains("CN=Gateway 1"));
-        assertEquals(CertificateUtil.getSanUri(cert).orElseThrow(), factory.getApplicationUri());
+        assertEquals(CertificateUtil.getSanUri(cert).get(), factory.getApplicationUri());
         assertTrue(factory.getApplicationUri().startsWith("urn:yudao:iot:gateway:opc-ua-client:"));
 
         // 修改别名：不重新生成、不覆盖原有证书，启动失败

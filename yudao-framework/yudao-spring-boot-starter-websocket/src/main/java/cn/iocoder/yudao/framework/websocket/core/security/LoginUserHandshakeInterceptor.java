@@ -43,11 +43,19 @@ public class LoginUserHandshakeInterceptor implements HandshakeInterceptor {
         // do nothing
     }
 
+    /**
+     * 从握手请求的参数中，获得客户端编号
+     *
+     * 只支持 Servlet 请求。参数缺失或格式不合法时返回 null，此时连接不参与同客户端的旧连接替换。
+     *
+     * @param request 握手请求
+     * @return 客户端编号
+     */
     private static String getClientId(ServerHttpRequest request) {
-        if (!(request instanceof ServletServerHttpRequest servletRequest)) {
+        if (!(request instanceof ServletServerHttpRequest)) {
             return null;
         }
-        String clientId = servletRequest.getServletRequest().getParameter(WebSocketFrameworkUtils.PARAMETER_CLIENT_ID);
+        String clientId = ((ServletServerHttpRequest) request).getServletRequest().getParameter(WebSocketFrameworkUtils.PARAMETER_CLIENT_ID);
         return WebSocketFrameworkUtils.isValidClientId(clientId) ? clientId : null;
     }
 

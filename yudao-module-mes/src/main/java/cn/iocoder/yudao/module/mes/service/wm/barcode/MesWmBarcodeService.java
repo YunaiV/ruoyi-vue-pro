@@ -43,7 +43,7 @@ public interface MesWmBarcodeService {
      * @param bizType 业务类型
      * @param bizIds 业务编号数组
      */
-    void deleteBarcodeByBizTypeAndBizIds(Integer bizType, Collection<Long> bizIds);
+    void deleteBarcodeListByBizTypeAndBizIds(Integer bizType, Collection<Long> bizIds);
 
     /**
      * 获得条码

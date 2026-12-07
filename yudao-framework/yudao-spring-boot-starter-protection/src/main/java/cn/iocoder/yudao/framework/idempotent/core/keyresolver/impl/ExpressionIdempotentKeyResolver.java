@@ -44,6 +44,11 @@ public class ExpressionIdempotentKeyResolver implements IdempotentKeyResolver {
         return expression.getValue(evaluationContext, String.class);
     }
 
+    /**
+     * 获得被拦截的方法，用于读取参数名
+     *
+     * 切点签名里的方法声明在接口上时，改用目标类上的同签名方法。
+     */
     private static Method getMethod(JoinPoint point) {
         // 处理，声明在类上的情况
         MethodSignature signature = (MethodSignature) point.getSignature();

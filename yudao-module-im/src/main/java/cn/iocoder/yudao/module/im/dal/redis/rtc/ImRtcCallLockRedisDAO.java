@@ -63,7 +63,7 @@ public class ImRtcCallLockRedisDAO {
         RLock lock = redissonClient.getLock(lockKey);
         boolean acquired = lock.tryLock(LOCK_WAIT_MS, LOCK_LEASE_MS, TimeUnit.MILLISECONDS);
         if (!acquired) {
-            log.error("[doLock][lockKey={} 等待 {}ms 仍未获取到锁]", lockKey, LOCK_WAIT_MS);
+            log.error("[doLock][lockKey({}) 等待 waitTime({}ms) 仍未获取到锁]", lockKey, LOCK_WAIT_MS);
             throw exception(RTC_INVITE_BUSY);
         }
         try {
@@ -72,7 +72,7 @@ public class ImRtcCallLockRedisDAO {
             if (lock.isHeldByCurrentThread()) {
                 lock.unlock();
             } else {
-                log.error("[doLock][lockKey={} 业务超过 leaseTime={}ms，锁已被 Redisson 自动释放]", lockKey, LOCK_LEASE_MS);
+                log.error("[doLock][lockKey({}) 业务超过 leaseTime({}ms)，锁已被 Redisson 自动释放]", lockKey, LOCK_LEASE_MS);
             }
         }
     }

@@ -31,7 +31,7 @@ public class MesWmReturnIssueDetailServiceImpl implements MesWmReturnIssueDetail
     private MesWmReturnIssueDetailMapper issueDetailMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesWmReturnIssueLineService issueLineService;
     @Resource
     private MesWmWarehouseAreaService warehouseAreaService;
@@ -93,6 +93,9 @@ public class MesWmReturnIssueDetailServiceImpl implements MesWmReturnIssueDetail
         issueDetailMapper.deleteByLineId(lineId);
     }
 
+    /**
+     * 校验生产退料明细存在
+     */
     private void validateReturnIssueDetailExists(Long id) {
         if (issueDetailMapper.selectById(id) == null) {
             throw exception(WM_RETURN_ISSUE_DETAIL_NOT_EXISTS);
@@ -115,7 +118,7 @@ public class MesWmReturnIssueDetailServiceImpl implements MesWmReturnIssueDetail
         warehouseAreaService.validateWarehouseAreaExists(
                 reqVO.getWarehouseId(), reqVO.getLocationId(), reqVO.getAreaId());
         // 校验库位物料/批次混放规则
-        materialStockService.checkAreaMixingRule(reqVO.getAreaId(), reqVO.getItemId(), reqVO.getBatchId());
+        materialStockService.validateAreaMixingRule(reqVO.getAreaId(), reqVO.getItemId(), reqVO.getBatchId());
         // 校验库存记录
         materialStockService.validateSelectedStock(
                 reqVO.getMaterialStockId(), reqVO.getItemId(), reqVO.getBatchId(), reqVO.getBatchCode(),

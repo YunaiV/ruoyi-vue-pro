@@ -50,7 +50,12 @@ public interface FmsVoucherEntryMapper extends BaseMapperX<FmsVoucherEntryDO> {
                 .orderByAsc(FmsVoucherEntryDO::getId));
     }
 
-    default List<FmsVoucherEntryDO> selectVoucherIdsByCondition(Long accountSetId, Collection<Long> subjectIds, String digest,
+    /**
+     * 按科目、摘要和分录金额范围查询命中的凭证分录，只查询凭证编号
+     *
+     * 返回的 DO 只有 voucherId 字段有值，调用方只能用它收集凭证编号
+     */
+    default List<FmsVoucherEntryDO> selectVoucherIdListByCondition(Long accountSetId, Collection<Long> subjectIds, String digest,
                                                                 BigDecimal minAmount, BigDecimal maxAmount) {
         LambdaQueryWrapperX<FmsVoucherEntryDO> query = new LambdaQueryWrapperX<FmsVoucherEntryDO>()
                 .eq(FmsVoucherEntryDO::getAccountSetId, accountSetId)
@@ -62,7 +67,7 @@ public interface FmsVoucherEntryMapper extends BaseMapperX<FmsVoucherEntryDO> {
         return selectList(query);
     }
 
-    default void deleteByVoucherIds(Collection<Long> voucherIds) {
+    default void deleteListByVoucherIds(Collection<Long> voucherIds) {
         delete(new LambdaQueryWrapperX<FmsVoucherEntryDO>()
                 .in(FmsVoucherEntryDO::getVoucherId, voucherIds));
     }
@@ -81,7 +86,7 @@ public interface FmsVoucherEntryMapper extends BaseMapperX<FmsVoucherEntryDO> {
                 .ne(FmsVoucherEntryDO::getQuantity, BigDecimal.ZERO));
     }
 
-    default void updateSubject(Long accountSetId, Long subjectId, FmsVoucherEntryDO updateObj) {
+    default void updateListByAccountSetIdAndSubjectId(Long accountSetId, Long subjectId, FmsVoucherEntryDO updateObj) {
         update(updateObj, new LambdaUpdateWrapper<FmsVoucherEntryDO>()
                 .eq(FmsVoucherEntryDO::getAccountSetId, accountSetId)
                 .eq(FmsVoucherEntryDO::getSubjectId, subjectId));

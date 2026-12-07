@@ -50,11 +50,11 @@ public enum PmsProjectMemberLevelEnum implements ArrayValuable<Integer> {
     }
 
     public static boolean isOwner(Integer level) {
-        return ObjUtil.equal(OWNER.level, level);
+        return ObjUtil.equals(OWNER.level, level);
     }
 
     public static boolean isAdmin(Integer level) {
-        return ObjUtil.equal(ADMIN.level, level);
+        return ObjUtil.equals(ADMIN.level, level);
     }
 
     public static boolean isManager(Integer level) {
@@ -62,7 +62,7 @@ public enum PmsProjectMemberLevelEnum implements ArrayValuable<Integer> {
     }
 
     public static boolean isWritable(Integer level) {
-        return isManager(level) || ObjUtil.equal(WRITE.level, level);
+        return isManager(level) || ObjUtil.equals(WRITE.level, level);
     }
 
     public static boolean isReadable(Integer level) {
@@ -70,7 +70,7 @@ public enum PmsProjectMemberLevelEnum implements ArrayValuable<Integer> {
     }
 
     public static PmsProjectMemberLevelEnum valueOf(Integer level) {
-        return ArrayUtil.firstMatch(item -> ObjUtil.equal(item.level, level), values());
+        return ArrayUtil.firstMatch(item -> ObjUtil.equals(item.level, level), values());
     }
 
 }

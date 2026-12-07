@@ -15,6 +15,7 @@ import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -24,6 +25,7 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 @Tag(name = "管理后台 - AI 工作流")
 @RestController
 @RequestMapping("/ai1/workflow")
+@Validated
 @Slf4j
 public class AiWorkflowController {
 
@@ -66,7 +68,7 @@ public class AiWorkflowController {
     @GetMapping("/page")
     @Operation(summary = "获得 AI 工作流分页")
     @PreAuthorize("@ss.hasPermission('ai1:workflow:query')")
-    public CommonResult<PageResult<AiWorkflowRespVO>> getWorkflowPage(@Valid AiWorkflowPageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiWorkflowRespVO>> getWorkflowPage(@Validated AiWorkflowPageReqVO pageReqVO) {
         PageResult<AiWorkflowDO> pageResult = workflowService.getWorkflowPage(pageReqVO);
         return success(BeanUtils.toBean(pageResult, AiWorkflowRespVO.class));
     }

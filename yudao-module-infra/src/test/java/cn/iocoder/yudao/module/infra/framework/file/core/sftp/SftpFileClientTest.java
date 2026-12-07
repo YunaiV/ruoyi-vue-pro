@@ -160,6 +160,9 @@ public class SftpFileClientTest {
         verifyNoMoreInteractions(sftp);
     }
 
+    /**
+     * 构建使用 mock Sftp 的客户端，不调用 init()，不连接真实服务器
+     */
     private SftpFileClient buildMockClient(Sftp sftp) {
         SftpFileClientConfig config = new SftpFileClientConfig();
         config.setBasePath("/upload");

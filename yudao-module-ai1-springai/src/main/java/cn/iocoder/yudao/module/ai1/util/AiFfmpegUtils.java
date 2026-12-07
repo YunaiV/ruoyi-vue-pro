@@ -418,6 +418,9 @@ public class AiFfmpegUtils {
         return new int[]{CANVAS_SHORT_SIDE, even(CANVAS_SHORT_SIDE * h / w)};
     }
 
+    /**
+     * 取最接近的偶数
+     */
     private static int even(double value) {
         return (int) Math.round(value / 2) * 2;
     }

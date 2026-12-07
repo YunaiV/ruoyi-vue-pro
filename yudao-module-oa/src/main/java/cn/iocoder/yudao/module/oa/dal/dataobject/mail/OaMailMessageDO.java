@@ -16,7 +16,6 @@ import java.util.List;
 @TableName(value = "oa_mail_message", autoResultMap = true)
 @KeySequence("oa_mail_message_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
 public class OaMailMessageDO extends BaseDO {
 
     /**

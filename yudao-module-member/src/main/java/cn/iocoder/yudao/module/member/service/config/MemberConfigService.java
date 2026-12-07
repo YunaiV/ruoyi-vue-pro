@@ -22,7 +22,7 @@ public interface MemberConfigService {
     /**
      * 获得会员配置
      *
-     * @return 积分配置
+     * @return 会员配置
      */
     MemberConfigDO getConfig();
 

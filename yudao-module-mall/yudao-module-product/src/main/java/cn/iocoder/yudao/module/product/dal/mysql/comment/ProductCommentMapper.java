@@ -9,6 +9,11 @@ import cn.iocoder.yudao.module.product.controller.app.comment.vo.AppCommentPageR
 import cn.iocoder.yudao.module.product.dal.dataobject.comment.ProductCommentDO;
 import org.apache.ibatis.annotations.Mapper;
 
+/**
+ * 商品评论 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface ProductCommentMapper extends BaseMapperX<ProductCommentDO> {
 

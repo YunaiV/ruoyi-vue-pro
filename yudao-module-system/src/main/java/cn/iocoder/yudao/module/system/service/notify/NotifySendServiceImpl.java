@@ -10,7 +10,6 @@ import org.springframework.validation.annotation.Validated;
 
 import jakarta.annotation.Resource;
 import java.util.Map;
-import java.util.Objects;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.system.enums.ErrorCodeConstants.*;
@@ -27,7 +26,6 @@ public class NotifySendServiceImpl implements NotifySendService {
 
     @Resource
     private NotifyTemplateService notifyTemplateService;
-
     @Resource
     private NotifyMessageService notifyMessageService;
 
@@ -45,7 +43,7 @@ public class NotifySendServiceImpl implements NotifySendService {
     public Long sendSingleNotify(Long userId, Integer userType, String templateCode, Map<String, Object> templateParams) {
         // 校验模版
         NotifyTemplateDO template = validateNotifyTemplate(templateCode);
-        if (Objects.equals(template.getStatus(), CommonStatusEnum.DISABLE.getStatus())) {
+        if (CommonStatusEnum.isDisable(template.getStatus())) {
             log.info("[sendSingleNotify][模版({})已经关闭，无法给用户({}/{})发送]", templateCode, userId, userType);
             return null;
         }

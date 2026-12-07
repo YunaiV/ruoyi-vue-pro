@@ -72,6 +72,8 @@ public class AdminUserServiceImpl implements AdminUserService {
 
     @Resource
     private AdminUserMapper userMapper;
+    @Resource
+    private UserPostMapper userPostMapper;
 
     @Resource
     private DeptService deptService;
@@ -82,8 +84,6 @@ public class AdminUserServiceImpl implements AdminUserService {
     @Resource
     private RoleService roleService;
     @Resource
-    private PasswordEncoder passwordEncoder;
-    @Resource
     @Lazy // 延迟，避免循环依赖报错
     private TenantService tenantService;
     @Resource
@@ -91,11 +91,10 @@ public class AdminUserServiceImpl implements AdminUserService {
     private OAuth2TokenService oauth2TokenService;
 
     @Resource
-    private UserPostMapper userPostMapper;
-
-    @Resource
     private ConfigApi configApi;
 
+    @Resource
+    private PasswordEncoder passwordEncoder;
     @Resource
     private AdminUserProducer adminUserProducer;
 
@@ -104,7 +103,7 @@ public class AdminUserServiceImpl implements AdminUserService {
     @LogRecord(type = SYSTEM_USER_TYPE, subType = SYSTEM_USER_CREATE_SUB_TYPE, bizNo = "{{#user.id}}",
             success = SYSTEM_USER_CREATE_SUCCESS)
     public Long createUser(UserSaveReqVO createReqVO) {
-        // 1.1 校验账户配合
+        // 1.1 校验账户额度
         tenantService.handleTenantInfo(tenant -> {
             long count = userMapper.selectCount();
             if (count >= tenant.getAccountCount()) {
@@ -136,7 +135,7 @@ public class AdminUserServiceImpl implements AdminUserService {
         if (ObjUtil.notEqual(configApi.getConfigValueByKey(USER_REGISTER_ENABLED_KEY), "true")) {
             throw exception(USER_REGISTER_DISABLED);
         }
-        // 1.2 校验账户配合
+        // 1.2 校验账户额度
         tenantService.handleTenantInfo(tenant -> {
             long count = userMapper.selectCount();
             if (count >= tenant.getAccountCount()) {
@@ -177,6 +176,11 @@ public class AdminUserServiceImpl implements AdminUserService {
         LogRecordContext.putVariable("user", oldUser);
     }
 
+    /**
+     * 按差集同步用户的岗位关联：只新增缺少的、删除多余的，已有的保持不动
+     *
+     * 岗位编号为 null 时视为清空该用户的全部岗位
+     */
     private void updateUserPost(UserSaveReqVO reqVO, AdminUserDO updateObj) {
         Long userId = reqVO.getId();
         Set<Long> dbPostIds = convertSet(userPostMapper.selectListByUserId(userId), UserPostDO::getPostId);
@@ -185,11 +189,11 @@ public class AdminUserServiceImpl implements AdminUserService {
         Collection<Long> createPostIds = CollUtil.subtract(postIds, dbPostIds);
         Collection<Long> deletePostIds = CollUtil.subtract(dbPostIds, postIds);
         // 执行新增和删除。对于已经授权的岗位，不用做任何处理
-        if (!CollectionUtil.isEmpty(createPostIds)) {
+        if (CollectionUtil.isNotEmpty(createPostIds)) {
             userPostMapper.insertBatch(convertList(createPostIds,
                     postId -> new UserPostDO().setUserId(userId).setPostId(postId)));
         }
-        if (!CollectionUtil.isEmpty(deletePostIds)) {
+        if (CollectionUtil.isNotEmpty(deletePostIds)) {
             userPostMapper.deleteByUserIdAndPostId(userId, deletePostIds);
         }
     }
@@ -215,10 +219,14 @@ public class AdminUserServiceImpl implements AdminUserService {
 
     /**
      * 仅当 nickname 或 avatar 跟旧值不一致时，发送 AdminUserProfileUpdateMessage
+     *
+     * @param oldUser 更新前的用户
+     * @param newNickname 新昵称，为 null 表示本次不修改昵称
+     * @param newAvatar 新头像，为 null 表示本次不修改头像
      */
     private void publishUserProfileUpdatedIfChanged(AdminUserDO oldUser, String newNickname, String newAvatar) {
-        boolean nicknameChanged = newNickname != null && !ObjUtil.equal(oldUser.getNickname(), newNickname);
-        boolean avatarChanged = newAvatar != null && !ObjUtil.equal(oldUser.getAvatar(), newAvatar);
+        boolean nicknameChanged = newNickname != null && ObjUtil.notEqual(oldUser.getNickname(), newNickname);
+        boolean avatarChanged = newAvatar != null && ObjUtil.notEqual(oldUser.getAvatar(), newAvatar);
         if (!nicknameChanged && !avatarChanged) {
             return;
         }
@@ -327,6 +335,12 @@ public class AdminUserServiceImpl implements AdminUserService {
         });
     }
 
+    /**
+     * 校验用户不是管理员（超级管理员或租户管理员），用于禁止禁用、删除管理员
+     *
+     * @param id 用户编号
+     * @param errorCode 是管理员时抛出的错误码，由调用方按禁用或删除场景传入
+     */
     private void validateUserNotAdmin(Long id, ErrorCode errorCode) {
         Set<Long> roleIds = permissionService.getUserRoleIdListByUserId(id);
         if (CollUtil.isEmpty(roleIds)) {
@@ -355,7 +369,7 @@ public class AdminUserServiceImpl implements AdminUserService {
         // 如果有角色编号，查询角色对应的用户编号
         Set<Long> userIds = null;
         if (reqVO.getRoleId() != null) {
-            userIds = permissionService.getUserRoleIdListByRoleId(singleton(reqVO.getRoleId()));
+            userIds = permissionService.getUserIdListByRoleIds(singleton(reqVO.getRoleId()));
             if (CollUtil.isEmpty(userIds)) {
                 return PageResult.empty();
             }
@@ -398,7 +412,7 @@ public class AdminUserServiceImpl implements AdminUserService {
         return userMapper.selectByIds(ids);
     }
 
-    public List<AdminUserDO> getUserListAll() {
+    public List<AdminUserDO> getUserList() {
         return userMapper.selectList();
     }
 
@@ -409,7 +423,7 @@ public class AdminUserServiceImpl implements AdminUserService {
         if (user == null) {
             throw exception(USER_NOT_EXISTS);
         }
-        if (!CommonStatusEnum.ENABLE.getStatus().equals(user.getStatus())) {
+        if (!CommonStatusEnum.isEnable(user.getStatus())) {
             throw exception(USER_IS_DISABLE, user.getNickname());
         }
         return user;
@@ -429,7 +443,7 @@ public class AdminUserServiceImpl implements AdminUserService {
             if (user == null) {
                 throw exception(USER_NOT_EXISTS);
             }
-            if (!CommonStatusEnum.ENABLE.getStatus().equals(user.getStatus())) {
+            if (!CommonStatusEnum.isEnable(user.getStatus())) {
                 throw exception(USER_IS_DISABLE, user.getNickname());
             }
         });
@@ -455,6 +469,14 @@ public class AdminUserServiceImpl implements AdminUserService {
         return deptIds;
     }
 
+    /**
+     * 创建、修改用户前的统一校验：用户存在，用户名、手机号、邮箱唯一，部门和岗位处于开启状态
+     *
+     * 唯一性要跨部门判断，所以整体关闭数据权限执行
+     *
+     * @param id 用户编号，新增时为 null
+     * @return 修改时返回更新前的用户，新增时返回 null
+     */
     private AdminUserDO validateUserForCreateOrUpdate(Long id, String username, String mobile, String email,
                                                Long deptId, Set<Long> postIds) {
         // 关闭数据权限，避免因为没有数据权限，查询不到数据，进而导致唯一校验不正确
@@ -627,6 +649,7 @@ public class AdminUserServiceImpl implements AdminUserService {
             }
             respVO.getUpdateUsernames().add(importUser.getUsername());
         });
+        // 3. 导入后被禁用的用户，移除其令牌
         oauth2TokenService.removeAdminUserTokens(disabledUserIds);
         return respVO;
     }

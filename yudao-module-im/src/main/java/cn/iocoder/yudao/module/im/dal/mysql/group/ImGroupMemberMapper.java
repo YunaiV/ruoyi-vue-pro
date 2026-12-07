@@ -62,15 +62,21 @@ public interface ImGroupMemberMapper extends BaseMapperX<ImGroupMemberDO> {
         return selectList(ImGroupMemberDO::getUserId, userId);
     }
 
+    /**
+     * 按群更新处于指定状态的全部成员
+     */
     @SuppressWarnings("UnusedReturnValue")
-    default int updateByGroupIdAndStatus(Long groupId, Integer oldStatus, ImGroupMemberDO updateObj) {
+    default int updateListByGroupIdAndStatus(Long groupId, Integer oldStatus, ImGroupMemberDO updateObj) {
         return update(updateObj, new LambdaQueryWrapperX<ImGroupMemberDO>()
                 .eq(ImGroupMemberDO::getGroupId, groupId)
                 .eq(ImGroupMemberDO::getStatus, oldStatus));
     }
 
+    /**
+     * 按群更新一组用户里处于指定状态的成员
+     */
     @SuppressWarnings("UnusedReturnValue")
-    default int updateByGroupIdAndUserIdsAndStatus(Long groupId, Collection<Long> userIds,
+    default int updateListByGroupIdAndUserIdsAndStatus(Long groupId, Collection<Long> userIds,
                                                    Integer oldStatus, ImGroupMemberDO updateObj) {
         return update(updateObj, new LambdaQueryWrapperX<ImGroupMemberDO>()
                 .eq(ImGroupMemberDO::getGroupId, groupId)
@@ -112,15 +118,23 @@ public interface ImGroupMemberMapper extends BaseMapperX<ImGroupMemberDO> {
         return result;
     }
 
+    /**
+     * 取消禁言：把 mute_end_time 显式置为 null（updateById 默认跳过 null 字段）
+     */
     @SuppressWarnings("UnusedReturnValue")
-    default int updateMuteEndTimeNull(Long id) {
+    default int updateMuteEndTimeToNullById(Long id) {
         return update(null, Wrappers.<ImGroupMemberDO>lambdaUpdate()
                 .eq(ImGroupMemberDO::getId, id)
                 .set(ImGroupMemberDO::getMuteEndTime, null));
     }
 
+    /**
+     * 重新入群：恢复为有效成员，重置角色、加入来源、邀请人和入群时间；quit_time、mute_end_time 显式置为 null
+     * <p>
+     * update(null, wrapper) 不触发自动填充，update_time 显式写成入群时间
+     */
     @SuppressWarnings("UnusedReturnValue")
-    default int updateRejoinFields(Long id, Integer status, LocalDateTime joinTime,
+    default int updateForRejoinById(Long id, Integer status, LocalDateTime joinTime,
                                    Integer role, Integer addSource, Long inviterUserId) {
         return update(null, Wrappers.<ImGroupMemberDO>lambdaUpdate()
                 .eq(ImGroupMemberDO::getId, id)

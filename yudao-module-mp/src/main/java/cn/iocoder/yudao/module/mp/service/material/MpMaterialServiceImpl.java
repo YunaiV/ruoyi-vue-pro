@@ -40,7 +40,7 @@ import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionU
 import static cn.iocoder.yudao.module.mp.enums.ErrorCodeConstants.*;
 
 /**
- * 公众号素材 Service 接口
+ * 公众号素材 Service 实现类
  *
  * @author 芋道源码
  */
@@ -62,11 +62,11 @@ public class MpMaterialServiceImpl implements MpMaterialService {
     private MpMaterialMapper mpMaterialMapper;
 
     @Resource
-    private FileApi fileApi;
-
-    @Resource
     @Lazy // 延迟加载，解决循环依赖的问题
     private MpAccountService mpAccountService;
+
+    @Resource
+    private FileApi fileApi;
 
     @Resource
     @Lazy // 延迟加载，解决循环依赖的问题
@@ -181,8 +181,8 @@ public class MpMaterialServiceImpl implements MpMaterialService {
     }
 
     @Override
-    public List<MpMaterialDO> getMaterialListByMediaId(Collection<String> mediaIds) {
-        return mpMaterialMapper.selectListByMediaId(mediaIds);
+    public List<MpMaterialDO> getMaterialListByMediaIds(Collection<String> mediaIds) {
+        return mpMaterialMapper.selectListByMediaIds(mediaIds);
     }
 
     @Override
@@ -224,12 +224,19 @@ public class MpMaterialServiceImpl implements MpMaterialService {
                 // 第二步，上传到文件服务
                 return uploadFile(mediaId, file);
             } catch (WxErrorException e) {
-                log.error("[mediaDownload][media({}) 第 ({}) 次下载失败]", mediaId, i);
+                log.error("[downloadMedia][media({}) 第 ({}) 次下载失败]", mediaId, i, e);
             }
         }
         return null;
     }
 
+    /**
+     * 上传文件到文件服务，路径是 mediaId 加上按文件内容识别出的扩展名
+     *
+     * @param mediaId 公众号素材 id
+     * @param file 文件
+     * @return 文件服务的 URL
+     */
     private String uploadFile(String mediaId, File file) {
         String path = mediaId + "." + FileTypeUtil.getType(file);
         return fileApi.createFile(FileUtil.readBytes(file), path);

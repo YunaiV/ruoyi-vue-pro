@@ -8,6 +8,7 @@ import cn.iocoder.yudao.module.system.controller.admin.oauth2.vo.client.OAuth2Cl
 import cn.iocoder.yudao.module.system.controller.admin.oauth2.vo.client.OAuth2ClientSaveReqVO;
 import cn.iocoder.yudao.module.system.dal.dataobject.oauth2.OAuth2ClientDO;
 import cn.iocoder.yudao.module.system.dal.mysql.oauth2.OAuth2ClientMapper;
+import cn.iocoder.yudao.module.system.enums.oauth2.OAuth2GrantTypeEnum;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import org.springframework.context.annotation.Import;
@@ -42,9 +43,11 @@ public class OAuth2ClientServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCreateOAuth2Client_success() {
         // 准备参数
-        OAuth2ClientSaveReqVO reqVO = randomPojo(OAuth2ClientSaveReqVO.class,
-                o -> o.setLogo(randomString()))
-                .setId(null); // 防止 id 被赋值
+        OAuth2ClientSaveReqVO reqVO = randomPojo(OAuth2ClientSaveReqVO.class, o -> {
+            o.setLogo(randomString());
+            o.setStatus(randomCommonStatus());
+            o.setAuthorizedGrantTypes(Collections.singletonList(OAuth2GrantTypeEnum.PASSWORD.getGrantType()));
+        }).setId(null); // 防止 id 被赋值
 
         // 调用
         Long oauth2ClientId = oauth2ClientService.createOAuth2Client(reqVO);
@@ -57,19 +60,21 @@ public class OAuth2ClientServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testUpdateOAuth2Client_success() {
-        // mock 数据
-        OAuth2ClientDO dbOAuth2Client = randomPojo(OAuth2ClientDO.class);
-        oauth2ClientMapper.insert(dbOAuth2Client);// @Sql: 先插入出一条存在的数据
         // 准备参数
+        Long id = randomLongId();
         OAuth2ClientSaveReqVO reqVO = randomPojo(OAuth2ClientSaveReqVO.class, o -> {
-            o.setId(dbOAuth2Client.getId()); // 设置更新的 ID
+            o.setId(id); // 设置更新的 ID
             o.setLogo(randomString());
+            o.setStatus(randomCommonStatus());
+            o.setAuthorizedGrantTypes(Collections.singletonList(OAuth2GrantTypeEnum.PASSWORD.getGrantType()));
         });
+        // mock 数据：先插入出一条存在的数据
+        oauth2ClientMapper.insert(randomPojo(OAuth2ClientDO.class, o -> o.setId(id)));
 
         // 调用
         oauth2ClientService.updateOAuth2Client(reqVO);
-        // 校验是否更新正确
-        OAuth2ClientDO oAuth2Client = oauth2ClientMapper.selectById(reqVO.getId()); // 获取最新的
+        // 断言：校验是否更新正确
+        OAuth2ClientDO oAuth2Client = oauth2ClientMapper.selectById(id); // 获取最新的
         assertPojoEquals(reqVO, oAuth2Client);
     }
 
@@ -107,12 +112,12 @@ public class OAuth2ClientServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testValidateClientIdExists_withId() {
-        // mock 数据
-        OAuth2ClientDO client = randomPojo(OAuth2ClientDO.class).setClientId("tudou");
-        oauth2ClientMapper.insert(client);
         // 准备参数
         Long id = randomLongId();
         String clientId = "tudou";
+        // mock 数据
+        OAuth2ClientDO client = randomPojo(OAuth2ClientDO.class).setClientId("tudou");
+        oauth2ClientMapper.insert(client);
 
         // 调用，不会报错
         assertServiceException(() -> oauth2ClientService.validateClientIdExists(id, clientId), OAUTH2_CLIENT_EXISTS);
@@ -120,11 +125,11 @@ public class OAuth2ClientServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testValidateClientIdExists_noId() {
+        // 准备参数
+        String clientId = "tudou";
         // mock 数据
         OAuth2ClientDO client = randomPojo(OAuth2ClientDO.class).setClientId("tudou");
         oauth2ClientMapper.insert(client);
-        // 准备参数
-        String clientId = "tudou";
 
         // 调用，不会报错
         assertServiceException(() -> oauth2ClientService.validateClientIdExists(null, clientId), OAUTH2_CLIENT_EXISTS);
@@ -158,6 +163,10 @@ public class OAuth2ClientServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetOAuth2ClientPage() {
+        // 准备参数
+        OAuth2ClientPageReqVO reqVO = new OAuth2ClientPageReqVO();
+        reqVO.setName("龙");
+        reqVO.setStatus(CommonStatusEnum.ENABLE.getStatus());
         // mock 数据
         OAuth2ClientDO dbOAuth2Client = randomPojo(OAuth2ClientDO.class, o -> { // 等会查询到
             o.setName("潜龙");
@@ -168,10 +177,6 @@ public class OAuth2ClientServiceImplTest extends BaseDbUnitTest {
         oauth2ClientMapper.insert(cloneIgnoreId(dbOAuth2Client, o -> o.setName("凤凰")));
         // 测试 status 不匹配
         oauth2ClientMapper.insert(cloneIgnoreId(dbOAuth2Client, o -> o.setStatus(CommonStatusEnum.DISABLE.getStatus())));
-        // 准备参数
-        OAuth2ClientPageReqVO reqVO = new OAuth2ClientPageReqVO();
-        reqVO.setName("龙");
-        reqVO.setStatus(CommonStatusEnum.ENABLE.getStatus());
 
         // 调用
         PageResult<OAuth2ClientDO> pageResult = oauth2ClientService.getOAuth2ClientPage(reqVO);
@@ -182,7 +187,7 @@ public class OAuth2ClientServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testValidOAuthClientFromCache() {
+    public void testValidateOAuth2ClientFromCache() {
         try (MockedStatic<SpringUtil> springUtilMockedStatic = mockStatic(SpringUtil.class)) {
             springUtilMockedStatic.when(() -> SpringUtil.getBean(eq(OAuth2ClientServiceImpl.class)))
                     .thenReturn(oauth2ClientService);
@@ -196,30 +201,30 @@ public class OAuth2ClientServiceImplTest extends BaseDbUnitTest {
             oauth2ClientMapper.insert(client02);
 
             // 调用，并断言
-            assertServiceException(() -> oauth2ClientService.validOAuthClientFromCache(randomString(),
+            assertServiceException(() -> oauth2ClientService.validateOAuth2ClientFromCache(randomString(),
                     null, null, null, null), OAUTH2_CLIENT_NOT_EXISTS);
-            assertServiceException(() -> oauth2ClientService.validOAuthClientFromCache("disable",
+            assertServiceException(() -> oauth2ClientService.validateOAuth2ClientFromCache("disable",
                     null, null, null, null), OAUTH2_CLIENT_DISABLE);
-            assertServiceException(() -> oauth2ClientService.validOAuthClientFromCache("default",
+            assertServiceException(() -> oauth2ClientService.validateOAuth2ClientFromCache("default",
                     randomString(), null, null, null), OAUTH2_CLIENT_CLIENT_SECRET_ERROR);
-            assertServiceException(() -> oauth2ClientService.validOAuthClientFromCache("default",
+            assertServiceException(() -> oauth2ClientService.validateOAuth2ClientFromCache("default",
                     null, randomString(), null, null), OAUTH2_CLIENT_AUTHORIZED_GRANT_TYPE_NOT_EXISTS);
-            assertServiceException(() -> oauth2ClientService.validOAuthClientFromCache("default",
+            assertServiceException(() -> oauth2ClientService.validateOAuth2ClientFromCache("default",
                     null, null, Collections.singleton(randomString()), null), OAUTH2_CLIENT_SCOPE_OVER);
-            assertServiceException(() -> oauth2ClientService.validOAuthClientFromCache("default",
+            assertServiceException(() -> oauth2ClientService.validateOAuth2ClientFromCache("default",
                     null, null, null, "test"), OAUTH2_CLIENT_REDIRECT_URI_NOT_MATCH, "test");
             // 成功调用（1：参数完整）
-            OAuth2ClientDO result = oauth2ClientService.validOAuthClientFromCache(client.getClientId(), client.getSecret(),
+            OAuth2ClientDO result = oauth2ClientService.validateOAuth2ClientFromCache(client.getClientId(), client.getSecret(),
                     client.getAuthorizedGrantTypes().get(0), client.getScopes(), client.getRedirectUris().get(0));
             assertPojoEquals(client, result);
             // 成功调用（2：只有 clientId 参数）
-            result = oauth2ClientService.validOAuthClientFromCache(client.getClientId());
+            result = oauth2ClientService.validateOAuth2ClientFromCache(client.getClientId());
             assertPojoEquals(client, result);
         }
     }
 
     @Test
-    public void testValidOAuthClientFromCache_redirectUriExactMatch() {
+    public void testValidateOAuth2ClientFromCache_redirectUriExactMatch() {
         try (MockedStatic<SpringUtil> springUtilMockedStatic = mockStatic(SpringUtil.class)) {
             springUtilMockedStatic.when(() -> SpringUtil.getBean(eq(OAuth2ClientServiceImpl.class)))
                     .thenReturn(oauth2ClientService);
@@ -231,9 +236,9 @@ public class OAuth2ClientServiceImplTest extends BaseDbUnitTest {
             oauth2ClientMapper.insert(client);
 
             // 成功调用：与注册的回调地址完全一致
-            assertPojoEquals(client, oauth2ClientService.validOAuthClientFromCache("default",
+            assertPojoEquals(client, oauth2ClientService.validateOAuth2ClientFromCache("default",
                     null, null, null, "https://sso.iocoder.cn"));
-            assertPojoEquals(client, oauth2ClientService.validOAuthClientFromCache("default",
+            assertPojoEquals(client, oauth2ClientService.validateOAuth2ClientFromCache("default",
                     null, null, null, "https://www.iocoder.cn/callback"));
             // 失败调用：host 前缀、userinfo、端口、路径、query、fragment 等混淆
             for (String redirectUri : Arrays.asList(
@@ -247,7 +252,7 @@ public class OAuth2ClientServiceImplTest extends BaseDbUnitTest {
                     "https://www.iocoder.cn/callback?next=https://evil.com",
                     "https://www.iocoder.cn/callback#evil",
                     "HTTPS://WWW.IOCODER.CN/callback")) {
-                assertServiceException(() -> oauth2ClientService.validOAuthClientFromCache("default",
+                assertServiceException(() -> oauth2ClientService.validateOAuth2ClientFromCache("default",
                         null, null, null, redirectUri), OAUTH2_CLIENT_REDIRECT_URI_NOT_MATCH, redirectUri);
             }
         }

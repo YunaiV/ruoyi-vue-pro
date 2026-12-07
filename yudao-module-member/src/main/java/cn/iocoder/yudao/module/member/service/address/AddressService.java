@@ -43,6 +43,7 @@ public interface AddressService {
     /**
      * 获得用户收件地址
      *
+     * @param userId 用户编号
      * @param id 编号
      * @return 用户收件地址
      */

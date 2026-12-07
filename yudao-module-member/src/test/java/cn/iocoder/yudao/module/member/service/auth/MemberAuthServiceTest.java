@@ -8,16 +8,21 @@ import cn.iocoder.yudao.framework.common.util.collection.ArrayUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.member.controller.app.auth.vo.AppAuthLoginReqVO;
 import cn.iocoder.yudao.module.member.controller.app.auth.vo.AppAuthLoginRespVO;
+import cn.iocoder.yudao.module.member.controller.app.auth.vo.AppAuthRegisterReqVO;
+import cn.iocoder.yudao.module.member.controller.app.auth.vo.AppAuthSmsSendReqVO;
 import cn.iocoder.yudao.module.member.dal.dataobject.user.MemberUserDO;
 import cn.iocoder.yudao.module.member.service.user.MemberUserService;
 import cn.iocoder.yudao.module.system.api.logger.LoginLogApi;
 import cn.iocoder.yudao.module.system.api.logger.dto.LoginLogCreateReqDTO;
 import cn.iocoder.yudao.module.system.api.sms.SmsCodeApi;
+import cn.iocoder.yudao.module.system.api.sms.dto.code.SmsCodeSendReqDTO;
+import cn.iocoder.yudao.module.system.api.sms.dto.code.SmsCodeUseReqDTO;
 import cn.iocoder.yudao.module.system.api.social.SocialClientApi;
 import cn.iocoder.yudao.module.system.api.social.SocialUserApi;
 import cn.iocoder.yudao.module.system.enums.logger.LoginLogTypeEnum;
 import cn.iocoder.yudao.module.system.enums.logger.LoginResultEnum;
 import cn.iocoder.yudao.module.system.enums.oauth2.OAuth2ClientConstants;
+import cn.iocoder.yudao.module.system.enums.sms.SmsSceneEnum;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
@@ -32,6 +37,8 @@ import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomString;
 import static cn.iocoder.yudao.module.member.enums.ErrorCodeConstants.AUTH_LOGIN_BAD_CREDENTIALS;
 import static cn.iocoder.yudao.module.member.enums.ErrorCodeConstants.AUTH_LOGIN_USER_DISABLED;
+import static cn.iocoder.yudao.module.member.enums.ErrorCodeConstants.AUTH_MOBILE_USED;
+import static cn.iocoder.yudao.module.member.enums.ErrorCodeConstants.USER_MOBILE_NOT_EXISTS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.*;
@@ -70,8 +77,9 @@ public class MemberAuthServiceTest extends BaseMockitoUnitTest {
         // mock 方法：账号不存在
         when(userService.getUserByMobile(eq(MOBILE))).thenReturn(null);
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> authService.login(reqVO), AUTH_LOGIN_BAD_CREDENTIALS);
+        // 断言：记录登录失败日志，不校验密码，不签发令牌
         assertLoginLog(null, LoginResultEnum.BAD_CREDENTIALS);
         verify(userService, never()).isPasswordMatch(anyString(), anyString());
         verifyNoTokenIssued();
@@ -86,8 +94,9 @@ public class MemberAuthServiceTest extends BaseMockitoUnitTest {
         when(userService.getUserByMobile(eq(MOBILE))).thenReturn(user);
         when(userService.isPasswordMatch(eq(PASSWORD), eq(user.getPassword()))).thenReturn(false);
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> authService.login(reqVO), AUTH_LOGIN_BAD_CREDENTIALS);
+        // 断言：记录登录失败日志，不签发令牌
         assertLoginLog(user.getId(), LoginResultEnum.BAD_CREDENTIALS);
         verifyNoTokenIssued();
     }
@@ -101,8 +110,9 @@ public class MemberAuthServiceTest extends BaseMockitoUnitTest {
         when(userService.getUserByMobile(eq(MOBILE))).thenReturn(user);
         when(userService.isPasswordMatch(eq(PASSWORD), eq(user.getPassword()))).thenReturn(true);
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> authService.login(reqVO), AUTH_LOGIN_USER_DISABLED);
+        // 断言：记录登录失败日志，不签发令牌
         assertLoginLog(user.getId(), LoginResultEnum.USER_DISABLED);
         verifyNoTokenIssued();
     }
@@ -139,6 +149,117 @@ public class MemberAuthServiceTest extends BaseMockitoUnitTest {
         verifyNoInteractions(smsCodeApi);
     }
 
+    // ========== register ==========
+
+    @Test
+    public void testRegister_mobileUsed() {
+        // 准备参数
+        AppAuthRegisterReqVO reqVO = new AppAuthRegisterReqVO().setMobile(MOBILE).setCode("9999")
+                .setPassword(PASSWORD);
+        // mock 方法（手机号已注册）
+        when(userService.getUserByMobile(eq(MOBILE))).thenReturn(randomUserDO(o -> o.setMobile(MOBILE)));
+
+        // 调用，并断言异常
+        assertServiceException(() -> authService.register(reqVO), AUTH_MOBILE_USED);
+        // 断言：不消费验证码，不创建用户，不发令牌
+        verify(userService, never()).createUserForRegister(any(), any(), any(), any(), any());
+        verify(oauth2TokenApi, never()).createAccessToken(any());
+        verifyNoInteractions(smsCodeApi, loginLogApi);
+    }
+
+    @Test
+    public void testRegister_success() {
+        // 准备参数
+        AppAuthRegisterReqVO reqVO = new AppAuthRegisterReqVO().setMobile(MOBILE).setCode("9999")
+                .setNickname("芋道").setPassword(PASSWORD);
+        // mock 方法（手机号未注册）
+        when(userService.getUserByMobile(eq(MOBILE))).thenReturn(null);
+        // mock 方法（创建用户）
+        MemberUserDO user = randomUserDO(o -> o.setMobile(MOBILE).setStatus(CommonStatusEnum.ENABLE.getStatus()));
+        when(userService.createUserForRegister(eq(MOBILE), eq("芋道"), eq(PASSWORD), isNull(), anyInt()))
+                .thenReturn(user);
+        // mock 方法（令牌）
+        OAuth2AccessTokenRespDTO accessToken = new OAuth2AccessTokenRespDTO().setAccessToken("access-token")
+                .setRefreshToken("refresh-token").setUserId(user.getId());
+        when(oauth2TokenApi.createAccessToken(any())).thenReturn(accessToken);
+
+        // 调用
+        AppAuthLoginRespVO respVO = authService.register(reqVO);
+        // 断言：返回结果
+        assertEquals(user.getId(), respVO.getUserId());
+        assertEquals("access-token", respVO.getAccessToken());
+        // 断言：消费注册场景的验证码
+        verify(smsCodeApi).useSmsCode(argThat((SmsCodeUseReqDTO o) -> MOBILE.equals(o.getMobile())
+                && "9999".equals(o.getCode()) && SmsSceneEnum.MEMBER_REGISTER.getScene().equals(o.getScene())));
+        // 断言：登录日志、最后登录时间
+        verify(loginLogApi).createLoginLog(argThat((LoginLogCreateReqDTO o) -> user.getId().equals(o.getUserId())
+                && LoginResultEnum.SUCCESS.getResult().equals(o.getResult())));
+        verify(userService).updateUserLogin(eq(user.getId()), isNull());
+    }
+
+    // ========== sendSmsCode ==========
+
+    @Test
+    public void testSendSmsCode_registerMobileUsed() {
+        // 准备参数
+        AppAuthSmsSendReqVO reqVO = new AppAuthSmsSendReqVO().setMobile(MOBILE)
+                .setScene(SmsSceneEnum.MEMBER_REGISTER.getScene());
+        // mock 方法（手机号已注册）
+        when(userService.getUserByMobile(eq(MOBILE))).thenReturn(randomUserDO());
+
+        // 调用，并断言异常
+        assertServiceException(() -> authService.sendSmsCode(null, reqVO), AUTH_MOBILE_USED);
+        // 断言：不发送验证码
+        verifyNoInteractions(smsCodeApi);
+    }
+
+    @Test
+    public void testSendSmsCode_updateMobileUsedByOther() {
+        // 准备参数
+        Long userId = 1L;
+        AppAuthSmsSendReqVO reqVO = new AppAuthSmsSendReqVO().setMobile(MOBILE)
+                .setScene(SmsSceneEnum.MEMBER_UPDATE_MOBILE.getScene());
+        // mock 方法（手机号属于另一个用户）
+        when(userService.getUserByMobile(eq(MOBILE))).thenReturn(randomUserDO(o -> o.setId(2L)));
+
+        // 调用，并断言异常
+        assertServiceException(() -> authService.sendSmsCode(userId, reqVO), AUTH_MOBILE_USED);
+        // 断言：不发送验证码
+        verifyNoInteractions(smsCodeApi);
+    }
+
+    @Test
+    public void testSendSmsCode_resetPasswordMobileNotExists() {
+        // 准备参数
+        AppAuthSmsSendReqVO reqVO = new AppAuthSmsSendReqVO().setMobile(MOBILE)
+                .setScene(SmsSceneEnum.MEMBER_RESET_PASSWORD.getScene());
+        // mock 方法（手机号未注册）
+        when(userService.getUserByMobile(eq(MOBILE))).thenReturn(null);
+
+        // 调用，并断言异常
+        assertServiceException(() -> authService.sendSmsCode(null, reqVO), USER_MOBILE_NOT_EXISTS);
+        // 断言：不发送验证码
+        verifyNoInteractions(smsCodeApi);
+    }
+
+    @Test
+    public void testSendSmsCode_updatePassword() {
+        // 准备参数（修改密码时不用传手机号）
+        Long userId = 1L;
+        AppAuthSmsSendReqVO reqVO = new AppAuthSmsSendReqVO()
+                .setScene(SmsSceneEnum.MEMBER_UPDATE_PASSWORD.getScene());
+        // mock 方法（当前登录的用户）
+        when(userService.getUser(eq(userId))).thenReturn(randomUserDO(o -> o.setId(userId).setMobile(MOBILE)));
+
+        // 调用
+        authService.sendSmsCode(userId, reqVO);
+        // 断言：发到当前用户自己的手机号
+        verify(smsCodeApi).sendSmsCode(argThat((SmsCodeSendReqDTO o) -> MOBILE.equals(o.getMobile())
+                && SmsSceneEnum.MEMBER_UPDATE_PASSWORD.getScene().equals(o.getScene())));
+    }
+
+    // ========== 私有方法 ==========
+
     private void assertLoginLog(Long userId, LoginResultEnum result) {
         ArgumentCaptor<LoginLogCreateReqDTO> captor = ArgumentCaptor.forClass(LoginLogCreateReqDTO.class);
         verify(loginLogApi).createLoginLog(captor.capture());
@@ -155,57 +276,6 @@ public class MemberAuthServiceTest extends BaseMockitoUnitTest {
         verify(userService, never()).updateUserLogin(any(), any());
         verifyNoInteractions(socialUserApi, smsCodeApi);
     }
-
-    // TODO 芋艿：后续重构这个单测
-//    @Test
-//    public void testUpdatePassword_success(){
-//        // 准备参数
-//        MemberUserDO userDO = randomUserDO();
-//        memberUserMapper.insert(userDO);
-//
-//        // 新密码
-//        String newPassword = randomString();
-//
-//        // 请求实体
-//        AppMemberUserUpdatePasswordReqVO reqVO = AppMemberUserUpdatePasswordReqVO.builder()
-//                .oldPassword(userDO.getPassword())
-//                .password(newPassword)
-//                .build();
-//
-//        // 测试桩
-//        // 这两个相等是为了返回ture这个结果
-//        when(passwordEncoder.matches(reqVO.getOldPassword(),reqVO.getOldPassword())).thenReturn(true);
-//        when(passwordEncoder.encode(newPassword)).thenReturn(newPassword);
-//
-//        // 更新用户密码
-//        authService.updatePassword(userDO.getId(), reqVO);
-//        assertEquals(memberUserMapper.selectById(userDO.getId()).getPassword(),newPassword);
-//    }
-
-    // TODO 芋艿：后续重构这个单测
-//    @Test
-//    public void testResetPassword_success(){
-//        // 准备参数
-//        MemberUserDO userDO = randomUserDO();
-//        memberUserMapper.insert(userDO);
-//
-//        // 随机密码
-//        String password = randomNumbers(11);
-//        // 随机验证码
-//        String code = randomNumbers(4);
-//
-//        // mock
-//        when(passwordEncoder.encode(password)).thenReturn(password);
-//
-//        // 更新用户密码
-//        AppMemberUserResetPasswordReqVO reqVO = new AppMemberUserResetPasswordReqVO();
-//        reqVO.setMobile(userDO.getMobile());
-//        reqVO.setPassword(password);
-//        reqVO.setCode(code);
-//
-//        authService.resetPassword(reqVO);
-//        assertEquals(memberUserMapper.selectById(userDO.getId()).getPassword(),password);
-//    }
 
     // ========== 随机对象 ==========
 

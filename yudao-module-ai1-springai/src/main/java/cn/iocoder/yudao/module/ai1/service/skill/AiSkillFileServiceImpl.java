@@ -133,11 +133,17 @@ public class AiSkillFileServiceImpl implements AiSkillFileService {
         }
     }
 
+    /**
+     * 按路径找到父目录编号；位于根级时返回根编号
+     */
     private static Long findParentId(Map<String, Long> directoryIds, String path) {
         int index = path.lastIndexOf('/');
         return index < 0 ? AiSkillFileDO.PARENT_ID_ROOT : directoryIds.get(path.substring(0, index));
     }
 
+    /**
+     * 获得路径的最后一段，即节点名称
+     */
     private static String lastSegment(String path) {
         return path.substring(path.lastIndexOf('/') + 1);
     }
@@ -216,7 +222,7 @@ public class AiSkillFileServiceImpl implements AiSkillFileService {
         validateSkillFileNotLocked(skillFile, "移动");
         // 1.2 校验目标目录：不能是自身或其后代，且必须是同一技能下的目录
         Long parentId = moveReqVO.getParentId();
-        if (ObjUtil.equal(parentId, skillFile.getId())) {
+        if (ObjUtil.equals(parentId, skillFile.getId())) {
             throw exception(SKILL_FILE_MOVE_TO_SELF);
         }
         if (isDescendant(skillFile.getSkillId(), skillFile.getId(), parentId)) {
@@ -358,6 +364,9 @@ public class AiSkillFileServiceImpl implements AiSkillFileService {
 
     // ========== 校验 ==========
 
+    /**
+     * 校验技能文件节点存在
+     */
     private AiSkillFileDO validateSkillFileExists(Long id) {
         AiSkillFileDO skillFile = skillFileMapper.selectById(id);
         if (skillFile == null) {
@@ -366,6 +375,9 @@ public class AiSkillFileServiceImpl implements AiSkillFileService {
         return skillFile;
     }
 
+    /**
+     * 校验节点未被锁定；锁定时抛出，并提示不允许的操作
+     */
     private static void validateSkillFileNotLocked(AiSkillFileDO skillFile, String operation) {
         if (Boolean.TRUE.equals(skillFile.getLocked())) {
             throw exception(SKILL_FILE_LOCKED, operation);
@@ -403,7 +415,7 @@ public class AiSkillFileServiceImpl implements AiSkillFileService {
      * 校验父目录：根级直接通过；否则必须是同一技能下的目录
      */
     private void validateParentDirectory(Long skillId, Long parentId) {
-        if (ObjUtil.equal(parentId, AiSkillFileDO.PARENT_ID_ROOT)) {
+        if (ObjUtil.equals(parentId, AiSkillFileDO.PARENT_ID_ROOT)) {
             return;
         }
         AiSkillFileDO parent = skillFileMapper.selectById(parentId);
@@ -415,6 +427,9 @@ public class AiSkillFileServiceImpl implements AiSkillFileService {
         }
     }
 
+    /**
+     * 校验同级下名称唯一：文件与目录共用命名空间，忽略大小写
+     */
     private void validateSkillFileNameUnique(Long id, Long skillId, Long parentId, String name) {
         // 同级文件、目录共用一个命名空间，且忽略大小写（文件与目录同名、仅大小写不同都视为重名）
         for (AiSkillFileDO sibling : skillFileMapper.selectListBySkillIdAndParentId(skillId, parentId)) {
@@ -474,8 +489,11 @@ public class AiSkillFileServiceImpl implements AiSkillFileService {
         return names;
     }
 
+    /**
+     * 是否为根级的 SKILL.md
+     */
     private static boolean isSkillFile(AiSkillFileDO skillFile) {
-        return ObjUtil.equal(skillFile.getParentId(), AiSkillFileDO.PARENT_ID_ROOT)
+        return ObjUtil.equals(skillFile.getParentId(), AiSkillFileDO.PARENT_ID_ROOT)
                 && AiSkillFileDO.NAME_SKILL.equals(skillFile.getName());
     }
 
@@ -493,7 +511,7 @@ public class AiSkillFileServiceImpl implements AiSkillFileService {
             if (current == null) {
                 return false;
             }
-            if (ObjUtil.equal(current.getParentId(), nodeId)) {
+            if (ObjUtil.equals(current.getParentId(), nodeId)) {
                 return true;
             }
             currentId = current.getParentId();

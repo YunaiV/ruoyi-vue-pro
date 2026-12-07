@@ -71,7 +71,7 @@ public interface BpmTaskQueryService {
      * @return 流程任务 Map
      */
     default Map<String, List<Task>> getTaskMapByProcessInstanceIds(List<String> processInstanceIds) {
-        return CollectionUtils.convertMultiMap(getTasksByProcessInstanceIds(processInstanceIds),
+        return CollectionUtils.convertMultiMap(getTaskListByProcessInstanceIds(processInstanceIds),
                 Task::getProcessInstanceId);
     }
 
@@ -81,7 +81,7 @@ public interface BpmTaskQueryService {
      * @param processInstanceIds 流程实例的编号数组
      * @return 流程任务列表
      */
-    List<Task> getTasksByProcessInstanceIds(List<String> processInstanceIds);
+    List<Task> getTaskListByProcessInstanceIds(List<String> processInstanceIds);
 
     /**
      * 获得指定流程实例的流程任务列表，包括所有状态的
@@ -130,7 +130,7 @@ public interface BpmTaskQueryService {
      * @param taskIds 任务编号集合
      * @return 历史任务列表
      */
-    List<HistoricTaskInstance> getHistoricTasks(Collection<String> taskIds);
+    List<HistoricTaskInstance> getHistoricTaskList(Collection<String> taskIds);
 
     /**
      * 获取历史任务 Map
@@ -139,7 +139,7 @@ public interface BpmTaskQueryService {
      * @return 历史任务 Map
      */
     default Map<String, HistoricTaskInstance> getHistoricTaskMap(Collection<String> taskIds) {
-        return CollectionUtils.convertMap(getHistoricTasks(taskIds), HistoricTaskInstance::getId);
+        return CollectionUtils.convertMap(getHistoricTaskList(taskIds), HistoricTaskInstance::getId);
     }
 
     /**
@@ -211,7 +211,7 @@ public interface BpmTaskQueryService {
      * @param attachmentType 附件类型
      * @return 附件集合
      */
-    List<Attachment> getAttachments(String processInstanceId, Set<String> taskIds, BpmAttachmentTypeEnum attachmentType);
+    List<Attachment> getAttachmentList(String processInstanceId, Set<String> taskIds, BpmAttachmentTypeEnum attachmentType);
 
     /**
      * 获得指定用户的退回修改中（WAIT_REVISION）的任务

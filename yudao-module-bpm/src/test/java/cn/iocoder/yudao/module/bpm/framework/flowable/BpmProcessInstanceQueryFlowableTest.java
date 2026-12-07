@@ -508,16 +508,16 @@ public class BpmProcessInstanceQueryFlowableTest extends BaseFlowableUnitTest {
                 () -> getPage("{\"applyDate\": {\"op\": \"dateRange\", \"value\": [\"2026-01-01 00:00:00\", null]}}", 1, 10)).getCode());
     }
 
-    // ========== getNextApprovalNodes ==========
+    // ========== getNextApprovalNodeList ==========
 
     @Test
-    public void testGetNextApprovalNodes() {
+    public void testGetNextApprovalNodeList() {
         // 准备参数
         String processInstanceId = startProcessInstance(1L, null);
         Task task1 = getRunningTask(processInstanceId);
 
         // 调用 + 断言：task1 的下一个节点为 task2，并预测审批人
-        List<ActivityNode> nodes = processInstanceQueryService.getNextApprovalNodes(1L,
+        List<ActivityNode> nodes = processInstanceQueryService.getNextApprovalNodeList(1L,
                 new BpmApprovalDetailReqVO().setTaskId(task1.getId()));
         assertEquals(1, nodes.size());
         assertEquals("task2", nodes.get(0).getId());
@@ -529,7 +529,7 @@ public class BpmProcessInstanceQueryFlowableTest extends BaseFlowableUnitTest {
         // 调用 + 断言：task2 的下一个节点为结束节点，无需审批
         approveRunningTask(processInstanceId);
         Task task2 = getRunningTask(processInstanceId);
-        assertTrue(processInstanceQueryService.getNextApprovalNodes(1L,
+        assertTrue(processInstanceQueryService.getNextApprovalNodeList(1L,
                 new BpmApprovalDetailReqVO().setTaskId(task2.getId())).isEmpty());
     }
 

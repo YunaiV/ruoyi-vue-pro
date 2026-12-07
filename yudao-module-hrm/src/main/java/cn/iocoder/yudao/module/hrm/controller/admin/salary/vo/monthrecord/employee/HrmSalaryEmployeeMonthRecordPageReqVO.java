@@ -6,11 +6,9 @@ import cn.iocoder.yudao.module.hrm.enums.salary.monthrecord.HrmSalaryMonthRecord
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 
 @Schema(description = "管理后台 - HRM 员工月度工资分页 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
 public class HrmSalaryEmployeeMonthRecordPageReqVO extends PageParam {
 
     @Schema(description = "员工编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")

@@ -7,6 +7,11 @@ import cn.iocoder.yudao.module.system.controller.admin.mail.vo.account.MailAccou
 import cn.iocoder.yudao.module.system.dal.dataobject.mail.MailAccountDO;
 import org.apache.ibatis.annotations.Mapper;
 
+/**
+ * 邮箱账号 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface MailAccountMapper extends BaseMapperX<MailAccountDO> {
 

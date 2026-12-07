@@ -52,11 +52,11 @@ public interface IotOtaTaskRecordService {
     PageResult<IotOtaTaskRecordDO> getOtaTaskRecordPage(@Valid IotOtaTaskRecordPageReqVO pageReqVO);
 
     /**
-     * 根据 OTA 任务编号，取消未结束的升级记录
+     * 把 OTA 任务下未结束的升级记录，批量更新为已取消：取消升级任务时调用
      *
      * @param taskId 升级任务编号
      */
-    void cancelTaskRecordListByTaskId(Long taskId);
+    void updateOtaTaskRecordListCanceledByTaskId(Long taskId);
 
     /**
      * 根据设备编号和记录状态，获取 OTA 升级记录列表
@@ -65,7 +65,7 @@ public interface IotOtaTaskRecordService {
      * @param statuses  记录状态集合
      * @return OTA 升级记录列表
      */
-    List<IotOtaTaskRecordDO> getOtaTaskRecordListByDeviceIdAndStatus(Set<Long> deviceIds, Set<Integer> statuses);
+    List<IotOtaTaskRecordDO> getOtaTaskRecordListByDeviceIdsAndStatuses(Set<Long> deviceIds, Set<Integer> statuses);
 
     /**
      * 根据记录状态，获取 OTA 升级记录列表
@@ -73,7 +73,7 @@ public interface IotOtaTaskRecordService {
      * @param status 升级记录状态
      * @return 升级记录列表
      */
-    List<IotOtaTaskRecordDO> getOtaRecordListByStatus(Integer status);
+    List<IotOtaTaskRecordDO> getOtaTaskRecordListByStatus(Integer status);
 
     /**
      * 取消 OTA 升级记录
@@ -86,11 +86,11 @@ public interface IotOtaTaskRecordService {
      * 推送 OTA 升级任务记录
      *
      * @param record   任务记录
-     * @param fireware 固件信息
+     * @param firmware 固件信息
      * @param device   设备信息
      * @return 是否推送成功
      */
-    boolean pushOtaTaskRecord(IotOtaTaskRecordDO record, IotOtaFirmwareDO fireware, IotDeviceDO device);
+    boolean pushOtaTaskRecord(IotOtaTaskRecordDO record, IotOtaFirmwareDO firmware, IotDeviceDO device);
 
     /**
      * 更新 OTA 升级记录进度
@@ -98,6 +98,6 @@ public interface IotOtaTaskRecordService {
      * @param device   设备信息
      * @param message  设备消息
      */
-    void updateOtaRecordProgress(IotDeviceDO device, IotDeviceMessage message);
+    void updateOtaTaskRecordProgress(IotDeviceDO device, IotDeviceMessage message);
 
 }

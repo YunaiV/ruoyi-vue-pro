@@ -12,16 +12,21 @@ import org.apache.ibatis.annotations.Mapper;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/**
+ * 支付通知任务 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface PayNotifyTaskMapper extends BaseMapperX<PayNotifyTaskDO> {
 
     /**
      * 获得需要通知的 PayNotifyTaskDO 记录。需要满足如下条件：
      *
-     * 1. status 非成功
-     * 2. nextNotifyTime 小于当前时间
+     * 1. status 是等待通知、请求成功但结果失败、请求失败三者之一（通知成功、通知失败是终态，不再通知）
+     * 2. nextNotifyTime 小于等于当前时间
      *
-     * @return PayTransactionNotifyTaskDO 数组
+     * @return 需要通知的任务列表
      */
     default List<PayNotifyTaskDO> selectListByNotify() {
         return selectList(new LambdaQueryWrapper<PayNotifyTaskDO>()

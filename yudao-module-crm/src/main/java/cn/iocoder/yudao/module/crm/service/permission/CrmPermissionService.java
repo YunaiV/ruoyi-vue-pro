@@ -1,6 +1,5 @@
 package cn.iocoder.yudao.module.crm.service.permission;
 
-
 import cn.iocoder.yudao.module.crm.controller.admin.permission.vo.CrmPermissionSaveReqVO;
 import cn.iocoder.yudao.module.crm.controller.admin.permission.vo.CrmPermissionUpdateReqVO;
 import cn.iocoder.yudao.module.crm.dal.dataobject.permission.CrmPermissionDO;
@@ -37,11 +36,11 @@ public interface CrmPermissionService {
     Long createPermission(@Valid CrmPermissionCreateReqBO createReqBO);
 
     /**
-     * 创建数据权限
+     * 批量创建数据权限
      *
      * @param createReqBOs 创建信息
      */
-    void createPermissionBatch(@Valid List<CrmPermissionCreateReqBO> createReqBOs);
+    void createPermissionList(@Valid List<CrmPermissionCreateReqBO> createReqBOs);
 
     /**
      * 更新数据权限
@@ -53,26 +52,26 @@ public interface CrmPermissionService {
     /**
      * 数据权限转移
      *
-     * @param crmPermissionTransferReqBO 数据权限转移请求
+     * @param transferReqBO 数据权限转移请求
      */
-    void transferPermission(@Valid CrmPermissionTransferReqBO crmPermissionTransferReqBO);
+    void transferPermission(@Valid CrmPermissionTransferReqBO transferReqBO);
 
     /**
-     * 删除数据权限
+     * 删除数据权限，通过 数据类型 x 某个数据 x 权限级别
      *
      * @param bizType 数据类型，关联 {@link CrmBizTypeEnum}
      * @param bizId   数据编号，关联 {@link CrmBizTypeEnum} 对应模块 DO#getId()
      * @param level   数据权限级别，关联 {@link CrmPermissionLevelEnum}
      */
-    void deletePermission(Integer bizType, Long bizId, Integer level);
+    void deletePermissionByBizAndLevel(Integer bizType, Long bizId, Integer level);
 
     /**
-     * 删除数据权限
+     * 删除数据权限，通过 数据类型 x 某个数据
      *
      * @param bizType 数据类型，关联 {@link CrmBizTypeEnum}
      * @param bizId   数据编号，关联 {@link CrmBizTypeEnum} 对应模块 DO#getId()
      */
-    void deletePermission(Integer bizType, Long bizId);
+    void deletePermissionByBiz(Integer bizType, Long bizId);
 
     /**
      * 批量删除数据权限
@@ -80,7 +79,7 @@ public interface CrmPermissionService {
      * @param ids    权限编号
      * @param userId 用户编号
      */
-    void deletePermissionBatch(Collection<Long> ids, Long userId);
+    void deletePermissionList(Collection<Long> ids, Long userId);
 
     /**
      * 删除指定用户数据权限

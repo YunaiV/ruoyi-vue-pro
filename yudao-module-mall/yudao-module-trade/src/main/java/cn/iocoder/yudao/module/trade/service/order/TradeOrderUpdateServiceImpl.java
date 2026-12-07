@@ -100,11 +100,9 @@ public class TradeOrderUpdateServiceImpl implements TradeOrderUpdateService {
     private TradeOrderMapper tradeOrderMapper;
     @Resource
     private TradeOrderItemMapper tradeOrderItemMapper;
-    @Resource
-    private TradeNoRedisDAO tradeNoRedisDAO;
 
     @Resource
-    private List<TradeOrderHandler> tradeOrderHandlers;
+    private TradeNoRedisDAO tradeNoRedisDAO;
 
     @Resource
     private CartService cartService;
@@ -124,12 +122,14 @@ public class TradeOrderUpdateServiceImpl implements TradeOrderUpdateService {
     @Resource
     private ProductCommentApi productCommentApi;
     @Resource
-    public SocialClientApi socialClientApi;
+    private SocialClientApi socialClientApi;
     @Resource
-    public PayRefundApi payRefundApi;
+    private PayRefundApi payRefundApi;
     @Resource
     private CombinationRecordApi combinationRecordApi;
 
+    @Resource
+    private List<TradeOrderHandler> tradeOrderHandlers;
     @Resource
     private TradeOrderProperties tradeOrderProperties;
 
@@ -206,6 +206,16 @@ public class TradeOrderUpdateServiceImpl implements TradeOrderUpdateService {
         return order;
     }
 
+    /**
+     * 构建交易订单
+     *
+     * 包含订单号、初始状态、收件信息；自提订单会生成核销码
+     *
+     * @param userId          用户编号
+     * @param createReqVO     创建订单请求
+     * @param calculateRespBO 价格计算结果
+     * @return 交易订单，还未入库
+     */
     private TradeOrderDO buildTradeOrder(Long userId, AppTradeOrderCreateReqVO createReqVO,
                                          TradePriceCalculateRespBO calculateRespBO) {
         TradeOrderDO order = TradeOrderConvert.INSTANCE.convert(userId, createReqVO, calculateRespBO);
@@ -234,6 +244,13 @@ public class TradeOrderUpdateServiceImpl implements TradeOrderUpdateService {
         return order;
     }
 
+    /**
+     * 构建交易订单项列表
+     *
+     * @param tradeOrderDO    交易订单
+     * @param calculateRespBO 价格计算结果
+     * @return 交易订单项列表，还未入库
+     */
     private List<TradeOrderItemDO> buildTradeOrderItems(TradeOrderDO tradeOrderDO,
                                                         TradePriceCalculateRespBO calculateRespBO) {
         return TradeOrderConvert.INSTANCE.convertList(tradeOrderDO, calculateRespBO);
@@ -256,7 +273,7 @@ public class TradeOrderUpdateServiceImpl implements TradeOrderUpdateService {
         // 2. 删除购物车商品
         Set<Long> cartIds = convertSet(createReqVO.getItems(), AppTradeOrderSettlementReqVO.Item::getCartId);
         if (CollUtil.isNotEmpty(cartIds)) {
-            cartService.deleteCart(order.getUserId(), cartIds);
+            cartService.deleteCartList(order.getUserId(), cartIds);
         }
 
         // 3. 生成预支付
@@ -271,6 +288,12 @@ public class TradeOrderUpdateServiceImpl implements TradeOrderUpdateService {
         // TODO @LeeYan9: 是可以思考下, 订单的营销优惠记录, 应该记录在哪里, 微信讨论起来!
     }
 
+    /**
+     * 创建支付单，并把支付单编号更新到交易订单上
+     *
+     * @param order      交易订单
+     * @param orderItems 交易订单项列表
+     */
     private void createPayOrder(TradeOrderDO order, List<TradeOrderItemDO> orderItems) {
         // 创建支付单，用于后续的支付
         PayOrderCreateReqDTO payOrderCreateReqDTO = TradeOrderConvert.INSTANCE.convert(
@@ -369,7 +392,7 @@ public class TradeOrderUpdateServiceImpl implements TradeOrderUpdateService {
                     order.getId(), payOrderId, JsonUtils.toJsonString(order), JsonUtils.toJsonString(payOrder));
             throw exception(ORDER_UPDATE_PAID_FAIL_PAY_PRICE_NOT_MATCH);
         }
-        // 2.2 校验支付订单匹配（二次）
+        // 2.3 校验支付订单匹配（二次）
         if (ObjectUtil.notEqual(payOrder.getMerchantOrderId(), order.getId().toString())) {
             log.error("[validatePayOrderPaid][order({}) 支付单不匹配({})，请进行处理！payOrder 数据是：{}]",
                     order.getId(), payOrderId, JsonUtils.toJsonString(payOrder));
@@ -424,6 +447,12 @@ public class TradeOrderUpdateServiceImpl implements TradeOrderUpdateService {
         tradeOrderHandlers.forEach(handler -> handler.afterDeliveryOrder(order));
     }
 
+    /**
+     * 异步发送订单发货的小程序订阅消息
+     *
+     * @param order         交易订单
+     * @param deliveryReqVO 发货请求
+     */
     @Async
     public void sendDeliveryOrderMessage(TradeOrderDO order, TradeOrderDeliveryReqVO deliveryReqVO) {
         // 构建并发送模版消息
@@ -465,6 +494,12 @@ public class TradeOrderUpdateServiceImpl implements TradeOrderUpdateService {
         return order;
     }
 
+    /**
+     * 校验交易订单存在
+     *
+     * @param id 交易订单编号
+     * @return 交易订单
+     */
     @NotNull
     private TradeOrderDO validateOrderExists(Long id) {
         // 校验订单是否存在
@@ -488,7 +523,7 @@ public class TradeOrderUpdateServiceImpl implements TradeOrderUpdateService {
 
     @Override
     public int receiveOrderBySystem() {
-        // 1. 查询过期的待支付订单
+        // 1. 查询超过自动收货时间的已发货订单
         LocalDateTime expireTime = minusTime(tradeOrderProperties.getReceiveExpireTime());
         List<TradeOrderDO> orders = tradeOrderMapper.selectListByStatusAndDeliveryTimeLt(
                 TradeOrderStatusEnum.DELIVERED.getStatus(), expireTime);
@@ -496,7 +531,7 @@ public class TradeOrderUpdateServiceImpl implements TradeOrderUpdateService {
             return 0;
         }
 
-        // 2. 遍历执行，逐个取消
+        // 2. 遍历执行，逐个收货
         int count = 0;
         for (TradeOrderDO order : orders) {
             try {
@@ -543,7 +578,7 @@ public class TradeOrderUpdateServiceImpl implements TradeOrderUpdateService {
     }
 
     /**
-     * 校验交易订单满足可售货的条件
+     * 校验交易订单满足可收货的条件
      * <p>
      * 1. 交易订单待收货
      *
@@ -569,7 +604,7 @@ public class TradeOrderUpdateServiceImpl implements TradeOrderUpdateService {
     @TradeOrderLog(operateType = TradeOrderOperateTypeEnum.MEMBER_CANCEL)
     public void cancelOrderByMember(Long userId, Long id) {
         // 1.1 校验存在
-        TradeOrderDO order = tradeOrderMapper.selectOrderByIdAndUserId(id, userId);
+        TradeOrderDO order = tradeOrderMapper.selectByIdAndUserId(id, userId);
         if (order == null) {
             throw exception(ORDER_NOT_FOUND);
         }
@@ -577,7 +612,7 @@ public class TradeOrderUpdateServiceImpl implements TradeOrderUpdateService {
         if (ObjectUtil.notEqual(order.getStatus(), TradeOrderStatusEnum.UNPAID.getStatus())) {
             throw exception(ORDER_CANCEL_FAIL_STATUS_NOT_UNPAID);
         }
-        // 1.3 校验是否支持延迟（不允许取消）
+        // 1.3 校验支付单是否已支付成功：支付回调延迟时，不允许取消
         if (TradeOrderStatusEnum.isUnpaid(order.getStatus())) {
             PayOrderRespDTO payOrder = payOrderApi.getOrder(order.getPayOrderId());
             if (payOrder != null && PayOrderStatusEnum.isSuccess(payOrder.getStatus())) {
@@ -621,7 +656,7 @@ public class TradeOrderUpdateServiceImpl implements TradeOrderUpdateService {
     @Transactional(rollbackFor = Exception.class)
     @TradeOrderLog(operateType = TradeOrderOperateTypeEnum.SYSTEM_CANCEL)
     public void cancelOrderBySystem(TradeOrderDO order) {
-        // 校验是否支持延迟（不允许取消）
+        // 校验支付单是否已支付成功：支付回调延迟时，不允许取消
         if (TradeOrderStatusEnum.isUnpaid(order.getStatus())) {
             PayOrderRespDTO payOrder = payOrderApi.getOrder(order.getPayOrderId());
             if (payOrder != null && PayOrderStatusEnum.isSuccess(payOrder.getStatus())) {
@@ -667,7 +702,7 @@ public class TradeOrderUpdateServiceImpl implements TradeOrderUpdateService {
      * @param cancelType 订单取消类型
      */
     private void closePayOrder(Long orderId, Long payOrderId, TradeOrderCancelTypeEnum cancelType) {
-        if (!ObjectUtils.equalsAny(cancelType, TradeOrderCancelTypeEnum.MEMBER_CANCEL,
+        if (ObjectUtils.notEqualsAny(cancelType, TradeOrderCancelTypeEnum.MEMBER_CANCEL,
                 TradeOrderCancelTypeEnum.PAY_TIMEOUT)
                 || payOrderId == null || !TransactionSynchronizationManager.isSynchronizationActive()) {
             return;
@@ -726,7 +761,7 @@ public class TradeOrderUpdateServiceImpl implements TradeOrderUpdateService {
     @TradeOrderLog(operateType = TradeOrderOperateTypeEnum.MEMBER_DELETE)
     public void deleteOrder(Long userId, Long id) {
         // 1.1 校验存在
-        TradeOrderDO order = tradeOrderMapper.selectOrderByIdAndUserId(id, userId);
+        TradeOrderDO order = tradeOrderMapper.selectByIdAndUserId(id, userId);
         if (order == null) {
             throw exception(ORDER_NOT_FOUND);
         }
@@ -822,14 +857,22 @@ public class TradeOrderUpdateServiceImpl implements TradeOrderUpdateService {
     @Override
     @TradeOrderLog(operateType = TradeOrderOperateTypeEnum.ADMIN_PICK_UP_RECEIVE)
     public void pickUpOrderByAdmin(Long userId, String pickUpVerifyCode) {
-        getSelf().pickUpOrder(userId, tradeOrderMapper.selectOneByPickUpVerifyCode(pickUpVerifyCode));
+        getSelf().pickUpOrder(userId, tradeOrderMapper.selectByPickUpVerifyCode(pickUpVerifyCode));
     }
 
     @Override
-    public TradeOrderDO getByPickUpVerifyCode(String pickUpVerifyCode) {
-        return tradeOrderMapper.selectOneByPickUpVerifyCode(pickUpVerifyCode);
+    public TradeOrderDO getOrderByPickUpVerifyCode(String pickUpVerifyCode) {
+        return tradeOrderMapper.selectByPickUpVerifyCode(pickUpVerifyCode);
     }
 
+    /**
+     * 核销自提订单的核心实现
+     *
+     * 校验订单是待核销的自提订单、拼团订单已成团、操作人是自提门店的核销员，然后收货
+     *
+     * @param userId 管理员编号
+     * @param order  交易订单，允许为空
+     */
     @Transactional(rollbackFor = Exception.class)
     public void pickUpOrder(Long userId, TradeOrderDO order) {
         if (order == null) {
@@ -898,10 +941,21 @@ public class TradeOrderUpdateServiceImpl implements TradeOrderUpdateService {
                 TradeOrderItemAfterSaleStatusEnum.NONE.getStatus(), null);
     }
 
+    /**
+     * 更新订单项的售后状态
+     *
+     * 以当前售后状态作为更新条件，更新不到时抛出业务异常
+     *
+     * @param id                 订单项编号
+     * @param oldAfterSaleStatus 当前的售后状态
+     * @param newAfterSaleStatus 新的售后状态
+     * @param afterSaleId        售后单编号，允许为空
+     */
     private void updateOrderItemAfterSaleStatus(Long id, Integer oldAfterSaleStatus, Integer newAfterSaleStatus,
                                                 Long afterSaleId) {
         // 更新订单项
-        int updateCount = tradeOrderItemMapper.updateAfterSaleStatus(id, oldAfterSaleStatus, newAfterSaleStatus, afterSaleId);
+        int updateCount = tradeOrderItemMapper.updateAfterSaleStatusByIdAndAfterSaleStatus(id, oldAfterSaleStatus,
+                newAfterSaleStatus, afterSaleId);
         if (updateCount <= 0) {
             throw exception(ORDER_ITEM_UPDATE_AFTER_SALE_STATUS_FAIL);
         }
@@ -930,7 +984,7 @@ public class TradeOrderUpdateServiceImpl implements TradeOrderUpdateService {
             throw exception(ORDER_ITEM_NOT_FOUND);
         }
         // 1.2 校验订单相关状态
-        TradeOrderDO order = tradeOrderMapper.selectOrderByIdAndUserId(orderItem.getOrderId(), userId);
+        TradeOrderDO order = tradeOrderMapper.selectByIdAndUserId(orderItem.getOrderId(), userId);
         if (order == null) {
             throw exception(ORDER_NOT_FOUND);
         }
@@ -957,22 +1011,22 @@ public class TradeOrderUpdateServiceImpl implements TradeOrderUpdateService {
 
     @Override
     public int createOrderItemCommentBySystem() {
-        // 1. 查询过期的待支付订单
+        // 1. 查询超过自动评价时间、还未评价的已完成订单
         LocalDateTime expireTime = minusTime(tradeOrderProperties.getCommentExpireTime());
-        List<TradeOrderDO> orders = tradeOrderMapper.selectListByStatusAndReceiveTimeLt(
+        List<TradeOrderDO> orders = tradeOrderMapper.selectListByStatusAndReceiveTimeLtAndCommentStatus(
                 TradeOrderStatusEnum.COMPLETED.getStatus(), expireTime, false);
         if (CollUtil.isEmpty(orders)) {
             return 0;
         }
 
-        // 2. 遍历执行，逐个取消
+        // 2. 遍历执行，逐个评价
         int count = 0;
         for (TradeOrderDO order : orders) {
             try {
-                getSelf().createOrderItemCommentBySystemBySystem(order);
+                getSelf().createOrderItemCommentBySystem(order);
                 count++;
             } catch (Throwable e) {
-                log.error("[createOrderItemCommentBySystem][order({}) 过期订单异常]", order.getId(), e);
+                log.error("[createOrderItemCommentBySystem][order({}) 自动评价订单异常]", order.getId(), e);
             }
         }
         return count;
@@ -994,7 +1048,7 @@ public class TradeOrderUpdateServiceImpl implements TradeOrderUpdateService {
             return;
         }
         // 1.2 检验订单存在
-        TradeOrderDO order = tradeOrderMapper.selectOrderByIdAndUserId(orderId, userId);
+        TradeOrderDO order = tradeOrderMapper.selectByIdAndUserId(orderId, userId);
         if (order == null) {
             throw exception(ORDER_NOT_FOUND);
         }
@@ -1036,7 +1090,7 @@ public class TradeOrderUpdateServiceImpl implements TradeOrderUpdateService {
     @Override
     public void updateOrderGiveCouponIds(Long userId, Long orderId, List<Long> giveCouponIds) {
         // 1. 检验订单存在
-        TradeOrderDO order = tradeOrderMapper.selectOrderByIdAndUserId(orderId, userId);
+        TradeOrderDO order = tradeOrderMapper.selectByIdAndUserId(orderId, userId);
         if (order == null) {
             throw exception(ORDER_NOT_FOUND);
         }
@@ -1052,7 +1106,7 @@ public class TradeOrderUpdateServiceImpl implements TradeOrderUpdateService {
      */
     @Transactional(rollbackFor = Exception.class)
     @TradeOrderLog(operateType = TradeOrderOperateTypeEnum.SYSTEM_COMMENT)
-    public void createOrderItemCommentBySystemBySystem(TradeOrderDO order) {
+    public void createOrderItemCommentBySystem(TradeOrderDO order) {
         // 1. 查询未评论的订单项
         List<TradeOrderItemDO> orderItems = tradeOrderItemMapper.selectListByOrderIdAndCommentStatus(
                 order.getId(), Boolean.FALSE);

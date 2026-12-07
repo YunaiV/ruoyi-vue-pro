@@ -6,8 +6,6 @@ import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 
 /**
  * OA 云盘收藏 DO
@@ -17,8 +15,6 @@ import lombok.ToString;
 @TableName(value = "oa_file_favorite", autoResultMap = true)
 @KeySequence("oa_file_favorite_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class OaFileFavoriteDO extends BaseDO {
 
     /**

@@ -37,6 +37,7 @@ public class PmsProjectFavoriteServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         Long projectId = randomLongId();
         Long userId = randomLongId();
+        // mock 方法
         when(projectMemberService.validateProjectMember(projectId, userId))
                 .thenReturn(new PmsProjectDO().setId(projectId));
 
@@ -52,8 +53,10 @@ public class PmsProjectFavoriteServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         Long projectId = randomLongId();
         Long userId = randomLongId();
+        // mock 方法
         when(projectMemberService.validateProjectMember(projectId, userId))
                 .thenReturn(new PmsProjectDO().setId(projectId));
+        // mock 数据
         favoriteService.createProjectFavorite(projectId, userId);
 
         // 调用
@@ -68,8 +71,10 @@ public class PmsProjectFavoriteServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         Long projectId = randomLongId();
         Long userId = randomLongId();
+        // mock 方法
         when(projectMemberService.validateProjectMember(projectId, userId))
                 .thenReturn(new PmsProjectDO().setId(projectId));
+        // mock 数据
         favoriteService.createProjectFavorite(projectId, userId);
 
         // 调用

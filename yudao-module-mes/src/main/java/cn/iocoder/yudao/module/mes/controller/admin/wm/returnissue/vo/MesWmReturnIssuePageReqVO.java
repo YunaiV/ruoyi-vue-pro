@@ -3,11 +3,9 @@ package cn.iocoder.yudao.module.mes.controller.admin.wm.returnissue.vo;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 
 @Schema(description = "管理后台 - MES 生产退料单分页 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
 public class MesWmReturnIssuePageReqVO extends PageParam {
 
     @Schema(description = "退料单编号", example = "RI20250226001")

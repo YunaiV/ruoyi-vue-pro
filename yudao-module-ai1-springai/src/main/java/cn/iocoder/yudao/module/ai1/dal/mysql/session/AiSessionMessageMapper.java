@@ -199,7 +199,7 @@ public interface AiSessionMessageMapper extends BaseMapperX<AiSessionMessageDO> 
                 .setSql("update_time = update_time"));
     }
 
-    default int deleteBySessionIds(Collection<Long> sessionIds) {
+    default int deleteListBySessionIds(Collection<Long> sessionIds) {
         return delete(new LambdaQueryWrapperX<AiSessionMessageDO>().in(AiSessionMessageDO::getSessionId, sessionIds));
     }
 

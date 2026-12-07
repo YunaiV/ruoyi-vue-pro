@@ -26,4 +26,5 @@ DELETE FROM "fms_subject";
 DELETE FROM "fms_subject_template";
 DELETE FROM "fms_currency";
 DELETE FROM "fms_account_user";
+DELETE FROM "fms_finance_parameter";
 DELETE FROM "fms_account_set";

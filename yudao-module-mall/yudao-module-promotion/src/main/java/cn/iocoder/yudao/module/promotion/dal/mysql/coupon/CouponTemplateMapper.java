@@ -41,10 +41,17 @@ public interface CouponTemplateMapper extends BaseMapperX<CouponTemplateDO> {
                 .orderByDesc(CouponTemplateDO::getId));
     }
 
-    default int updateTakeCount(Long id, Integer incrCount) {
+    /**
+     * 原子增减优惠劵模板的领取数量
+     *
+     * @param id        优惠劵模板编号
+     * @param incrCount 增加的数量；为负数时表示减少
+     * @return 影响的行数
+     */
+    default int updateTakeCountIncr(Long id, Integer incrCount) {
         LambdaUpdateWrapper<CouponTemplateDO> updateWrapper = new LambdaUpdateWrapper<CouponTemplateDO>()
                 .eq(CouponTemplateDO::getId, id)
-                .setSql("take_count = take_count + " + incrCount);
+                .setIncrBy(CouponTemplateDO::getTakeCount, incrCount);
         // 增加已领取的数量（incrCount 为正数），需要考虑发放数量 totalCount 的限制
         if (incrCount > 0) {
             updateWrapper.and(i -> i.apply("take_count < total_count")

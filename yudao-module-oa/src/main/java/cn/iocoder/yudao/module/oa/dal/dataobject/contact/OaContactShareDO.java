@@ -6,8 +6,6 @@ import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 
 /**
  * OA 联系人关联 DO，creator 为实际共享人，userId 为持有人
@@ -17,8 +15,6 @@ import lombok.ToString;
 @TableName("oa_contact_share")
 @KeySequence("oa_contact_share_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class OaContactShareDO extends BaseDO {
 
     /**

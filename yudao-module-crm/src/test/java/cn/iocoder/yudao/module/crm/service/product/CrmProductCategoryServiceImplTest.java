@@ -43,12 +43,12 @@ public class CrmProductCategoryServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testDeleteProductCategory_success() {
-        // mock 数据
+        // mock 方法（分类记录）
         CrmProductCategoryDO category = new CrmProductCategoryDO().setId(1L).setName("芋道分类").setParentId(0L);
         when(productCategoryMapper.selectById(1L)).thenReturn(category);
         // mock 方法（无子分类、未被产品使用）
         when(productCategoryMapper.selectCountByParentId(1L)).thenReturn(0L);
-        when(crmProductService.getProductByCategoryId(1L)).thenReturn(0L);
+        when(crmProductService.getProductCountByCategoryId(1L)).thenReturn(0L);
 
         // 调用
         productCategoryService.deleteProductCategory(1L);
@@ -71,7 +71,7 @@ public class CrmProductCategoryServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testDeleteProductCategory_existsChildren() {
-        // mock 数据
+        // mock 方法（分类记录）
         when(productCategoryMapper.selectById(1L)).thenReturn(new CrmProductCategoryDO().setId(1L).setName("芋道分类"));
         // mock 方法（存在子分类）
         when(productCategoryMapper.selectCountByParentId(1L)).thenReturn(1L);
@@ -86,11 +86,11 @@ public class CrmProductCategoryServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testDeleteProductCategory_used() {
-        // mock 数据
+        // mock 方法（分类记录）
         when(productCategoryMapper.selectById(1L)).thenReturn(new CrmProductCategoryDO().setId(1L).setName("芋道分类"));
         // mock 方法（被产品使用）
         when(productCategoryMapper.selectCountByParentId(1L)).thenReturn(0L);
-        when(crmProductService.getProductByCategoryId(1L)).thenReturn(1L);
+        when(crmProductService.getProductCountByCategoryId(1L)).thenReturn(1L);
 
         // 调用，并断言异常
         assertServiceException(() -> productCategoryService.deleteProductCategory(1L), PRODUCT_CATEGORY_USED);

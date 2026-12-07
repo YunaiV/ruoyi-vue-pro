@@ -5,8 +5,6 @@ import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 
 /**
  * OA 投票选项 DO
@@ -16,8 +14,6 @@ import lombok.ToString;
 @TableName("oa_vote_option")
 @KeySequence("oa_vote_option_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class OaVoteOptionDO extends BaseDO {
 
     /**

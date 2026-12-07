@@ -70,7 +70,7 @@ public interface ImConversationReadMapper extends BaseMapperX<ImConversationRead
      * @param readTime  已读时间
      * @return 影响行数；0 表示新位置不大于已有位置，未更新
      */
-    default int updateReadMessageIdToLarger(Long id, Long messageId, LocalDateTime readTime) {
+    default int updateReadMessageIdIfLarger(Long id, Long messageId, LocalDateTime readTime) {
         return update(null, Wrappers.<ImConversationReadDO>lambdaUpdate()
                 .set(ImConversationReadDO::getMessageId, messageId)
                 .set(ImConversationReadDO::getReadTime, readTime)

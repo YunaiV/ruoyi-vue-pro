@@ -12,10 +12,15 @@ import org.apache.ibatis.annotations.Mapper;
 import java.util.Collection;
 import java.util.List;
 
+/**
+ * 转账单 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface PayTransferMapper extends BaseMapperX<PayTransferDO> {
 
-    default int updateByIdAndStatus(Long id, List<Integer> whereStatuses, PayTransferDO updateObj) {
+    default int updateByIdAndStatuses(Long id, List<Integer> whereStatuses, PayTransferDO updateObj) {
         return update(updateObj, new LambdaQueryWrapper<PayTransferDO>()
                 .eq(PayTransferDO::getId, id)
                 .in(PayTransferDO::getStatus, whereStatuses));
@@ -28,7 +33,7 @@ public interface PayTransferMapper extends BaseMapperX<PayTransferDO> {
     }
 
     /**
-     * 更新转账单，并清空上一次转账的渠道结果
+     * 重新发起转账时更新转账单，并清空上一次转账的渠道结果
      *
      * 用于转账关闭后重新发起转账，避免新的转账残留上一次的失败原因、渠道转账单号、确认收款 package 信息等
      * 特殊：本次请求没有传递的可选字段（收款人姓名、渠道额外参数、回调地址），也需要清空。原因是：MyBatis Plus 更新时会忽略为 null 的字段
@@ -38,7 +43,7 @@ public interface PayTransferMapper extends BaseMapperX<PayTransferDO> {
      * @param updateObj 更新对象
      * @return 更新数量
      */
-    default int updateByIdAndStatusAndClearChannelResult(Long id, Integer whereStatus, PayTransferDO updateObj) {
+    default int updateForRetryByIdAndStatus(Long id, Integer whereStatus, PayTransferDO updateObj) {
         return update(updateObj, new LambdaUpdateWrapper<PayTransferDO>()
                 .eq(PayTransferDO::getId, id).eq(PayTransferDO::getStatus, whereStatus)
                 .set(PayTransferDO::getChannelTransferNo, null).set(PayTransferDO::getSuccessTime, null)
@@ -57,9 +62,9 @@ public interface PayTransferMapper extends BaseMapperX<PayTransferDO> {
                                 .or().eq(PayTransferDO::getChannelPackageInfo, "")));
     }
 
-    default PayTransferDO selectByAppIdAndMerchantOrderId(Long appId, String merchantOrderId) {
+    default PayTransferDO selectByAppIdAndMerchantTransferId(Long appId, String merchantTransferId) {
         return selectOne(PayTransferDO::getAppId, appId,
-                    PayTransferDO::getMerchantTransferId, merchantOrderId);
+                PayTransferDO::getMerchantTransferId, merchantTransferId);
     }
 
     default PageResult<PayTransferDO> selectPage(PayTransferPageReqVO reqVO) {
@@ -76,7 +81,7 @@ public interface PayTransferMapper extends BaseMapperX<PayTransferDO> {
                 .orderByDesc(PayTransferDO::getId));
     }
 
-    default List<PayTransferDO> selectListByStatus(Collection<Integer> statuses) {
+    default List<PayTransferDO> selectListByStatuses(Collection<Integer> statuses) {
         return selectList(PayTransferDO::getStatus, statuses);
     }
 

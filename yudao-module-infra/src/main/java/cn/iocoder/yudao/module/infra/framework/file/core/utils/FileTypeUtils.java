@@ -205,11 +205,31 @@ public class FileTypeUtils {
         IoUtil.copy(input, response.getOutputStream());
     }
 
+    /**
+     * 拼接 Content-Disposition 响应头
+     *
+     * filename* 携带 UTF-8 编码的完整文件名，供支持 RFC 5987 的浏览器使用。
+     * filename 携带 ASCII 兜底文件名，兼容不识别 filename* 的旧客户端。
+     *
+     * @param dispositionType inline 或 attachment
+     * @param filename        原始文件名
+     * @return 响应头的值
+     */
     private static String buildContentDisposition(String dispositionType, String filename) {
         return StrUtil.format("{};filename=\"{}\";filename*=UTF-8''{}",
                 dispositionType, buildFallbackFilename(filename), HttpUtils.encodeUrlPathSegment(filename));
     }
 
+    /**
+     * 构建 filename 参数使用的 ASCII 兜底文件名
+     *
+     * 文件名放在双引号里，所以双引号和反斜杠要转义，否则会截断或破坏响应头。
+     * 控制字符和非 ASCII 字符替换为 _，避免响应头注入和旧客户端乱码。
+     * 文件名为空时使用 download。
+     *
+     * @param filename 原始文件名
+     * @return 只含可见 ASCII 字符的文件名
+     */
     private static String buildFallbackFilename(String filename) {
         if (StrUtil.isEmpty(filename)) {
             return "download";

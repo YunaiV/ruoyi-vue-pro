@@ -43,28 +43,28 @@ public class CrmFollowUpRecordServiceImpl implements CrmFollowUpRecordService {
     private CrmFollowUpRecordMapper crmFollowUpRecordMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟，避免循环依赖报错
     private CrmPermissionService permissionService;
     @Resource
-    @Lazy
+    @Lazy // 延迟，避免循环依赖报错
     private CrmBusinessService businessService;
     @Resource
-    @Lazy
+    @Lazy // 延迟，避免循环依赖报错
     private CrmClueService clueService;
     @Resource
-    @Lazy
+    @Lazy // 延迟，避免循环依赖报错
     private CrmContactService contactService;
     @Resource
-    @Lazy
+    @Lazy // 延迟，避免循环依赖报错
     private CrmContractService contractService;
     @Resource
-    @Lazy
+    @Lazy // 延迟，避免循环依赖报错
     private CrmCustomerService customerService;
 
     @Override
     @CrmPermission(bizTypeValue = "#createReqVO.bizType", bizId = "#createReqVO.bizId", level = CrmPermissionLevelEnum.WRITE)
     public Long createFollowUpRecord(CrmFollowUpRecordSaveReqVO createReqVO) {
-        // 1. 创建更进记录
+        // 1. 创建跟进记录
         CrmFollowUpRecordDO record = BeanUtils.toBean(createReqVO, CrmFollowUpRecordDO.class);
         crmFollowUpRecordMapper.insert(record);
 
@@ -87,17 +87,17 @@ public class CrmFollowUpRecordServiceImpl implements CrmFollowUpRecordService {
 
         // 3.1 更新 contactIds 对应的记录，只更新 nextTime
         if (CollUtil.isNotEmpty(createReqVO.getContactIds())) {
-            contactService.updateContactContactNextTime(createReqVO.getContactIds(), createReqVO.getNextTime());
+            contactService.updateContactListContactNextTime(createReqVO.getContactIds(), createReqVO.getNextTime());
         }
         // 3.2 需要更新 businessIds 对应的记录，只更新 nextTime
         if (CollUtil.isNotEmpty(createReqVO.getBusinessIds())) {
-            businessService.updateBusinessContactNextTime(createReqVO.getBusinessIds(), createReqVO.getNextTime());
+            businessService.updateBusinessListContactNextTime(createReqVO.getBusinessIds(), createReqVO.getNextTime());
         }
         return record.getId();
     }
 
     @Override
-    public void createFollowUpRecordBatch(List<CrmFollowUpCreateReqBO> list) {
+    public void createFollowUpRecordList(List<CrmFollowUpCreateReqBO> list) {
         if (CollUtil.isEmpty(list)) {
             return;
         }
@@ -106,14 +106,15 @@ public class CrmFollowUpRecordServiceImpl implements CrmFollowUpRecordService {
 
     @Override
     public void deleteFollowUpRecord(Long id, Long userId) {
-        // 校验存在
+        // 1.1 校验存在
         CrmFollowUpRecordDO followUpRecord = validateFollowUpRecordExists(id);
-        // 校验权限
-        if (!permissionService.hasPermission(followUpRecord.getBizType(), followUpRecord.getBizId(), userId, CrmPermissionLevelEnum.OWNER)) {
+        // 1.2 校验权限
+        if (!permissionService.hasPermission(followUpRecord.getBizType(), followUpRecord.getBizId(), userId,
+                CrmPermissionLevelEnum.OWNER)) {
             throw exception(FOLLOW_UP_RECORD_DELETE_DENIED);
         }
 
-        // 删除
+        // 2. 删除
         crmFollowUpRecordMapper.deleteById(id);
     }
 
@@ -122,6 +123,12 @@ public class CrmFollowUpRecordServiceImpl implements CrmFollowUpRecordService {
         crmFollowUpRecordMapper.deleteByBiz(bizType, bizId);
     }
 
+    /**
+     * 校验跟进记录存在
+     *
+     * @param id 跟进记录编号
+     * @return 跟进记录
+     */
     private CrmFollowUpRecordDO validateFollowUpRecordExists(Long id) {
         CrmFollowUpRecordDO followUpRecord = crmFollowUpRecordMapper.selectById(id);
         if (followUpRecord == null) {
@@ -142,7 +149,7 @@ public class CrmFollowUpRecordServiceImpl implements CrmFollowUpRecordService {
     }
 
     @Override
-    public List<CrmFollowUpRecordDO> getFollowUpRecordByBiz(Integer bizType, Collection<Long> bizIds) {
+    public List<CrmFollowUpRecordDO> getFollowUpRecordListByBiz(Integer bizType, Collection<Long> bizIds) {
         return crmFollowUpRecordMapper.selectListByBiz(bizType, bizIds);
     }
 

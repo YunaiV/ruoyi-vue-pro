@@ -77,7 +77,7 @@ public interface PmsKnowledgeFavoriteService {
      *
      * @param libraryId 知识库编号
      */
-    void deleteFavoritesByLibraryId(Long libraryId);
+    void deleteFavoriteListByLibraryId(Long libraryId);
 
     /**
      * 删除文件夹和文档的关注关系
@@ -85,7 +85,7 @@ public interface PmsKnowledgeFavoriteService {
      * @param folderIds 文件夹编号集合
      * @param documentIds 文档编号集合
      */
-    void deleteFavoritesByEntityIds(Collection<Long> folderIds, Collection<Long> documentIds);
+    void deleteFavoriteListByEntityIds(Collection<Long> folderIds, Collection<Long> documentIds);
 
     /**
      * 更新文件夹和文档关注关系的所属知识库
@@ -94,7 +94,7 @@ public interface PmsKnowledgeFavoriteService {
      * @param documentIds 文档编号集合
      * @param libraryId 目标知识库编号
      */
-    void updateFavoriteLibraryIdByEntityIds(Collection<Long> folderIds, Collection<Long> documentIds,
-                                            Long libraryId);
+    void updateFavoriteListLibraryIdByEntityIds(Collection<Long> folderIds, Collection<Long> documentIds,
+                                                Long libraryId);
 
 }

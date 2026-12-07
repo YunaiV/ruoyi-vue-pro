@@ -4,7 +4,6 @@ import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.ReflectUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
-import cn.iocoder.yudao.module.infra.convert.codegen.CodegenConvert;
 import cn.iocoder.yudao.module.infra.dal.dataobject.codegen.CodegenColumnDO;
 import cn.iocoder.yudao.module.infra.dal.dataobject.codegen.CodegenTableDO;
 import cn.iocoder.yudao.module.infra.enums.codegen.CodegenColumnHtmlTypeEnum;
@@ -12,6 +11,7 @@ import cn.iocoder.yudao.module.infra.enums.codegen.CodegenColumnListConditionEnu
 import cn.iocoder.yudao.module.infra.enums.codegen.CodegenTemplateTypeEnum;
 import com.baomidou.mybatisplus.generator.config.po.TableField;
 import com.baomidou.mybatisplus.generator.config.po.TableInfo;
+import com.baomidou.mybatisplus.generator.config.rules.IColumnType;
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.Sets;
 import org.springframework.stereotype.Component;
@@ -22,6 +22,7 @@ import java.util.*;
 import static cn.hutool.core.text.CharSequenceUtil.*;
 import static cn.hutool.core.util.RandomUtil.randomEle;
 import static cn.hutool.core.util.RandomUtil.randomInt;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 
 /**
  * 代码生成器的 Builder，负责：
@@ -97,8 +98,17 @@ public class CodegenBuilder {
         LIST_OPERATION_RESULT_EXCLUDE_COLUMN.remove("createTime"); // 创建时间，还是需要返回的
     }
 
+    /**
+     * 将数据库的表 {@link TableInfo} 构建成 {@link CodegenTableDO}
+     *
+     * 表定义只取表名和表注释，其余字段由 {@link #initTableDefault(CodegenTableDO)} 初始化
+     *
+     * @param tableInfo 数据库的表
+     * @return 表定义
+     */
     public CodegenTableDO buildTable(TableInfo tableInfo) {
-        CodegenTableDO table = CodegenConvert.INSTANCE.convert(tableInfo);
+        CodegenTableDO table = new CodegenTableDO()
+                .setTableName(tableInfo.getName()).setTableComment(tableInfo.getComment());
         initTableDefault(table);
         return table;
     }
@@ -124,7 +134,7 @@ public class CodegenBuilder {
     }
 
     public List<CodegenColumnDO> buildColumns(Long tableId, List<TableField> tableFields) {
-        List<CodegenColumnDO> columns = CodegenConvert.INSTANCE.convertList(tableFields);
+        List<CodegenColumnDO> columns = convertList(tableFields, this::buildColumn);
         int index = 1;
         for (CodegenColumnDO column : columns) {
             column.setTableId(tableId);
@@ -142,6 +152,34 @@ public class CodegenBuilder {
         return columns;
     }
 
+    /**
+     * 将数据库的列 {@link TableField} 转换成 {@link CodegenColumnDO}，只带表结构相关的字段
+     *
+     * 数据类型、是否可空取自 metaInfo，Java 类型取自 columnType；columnType 为空时 Java 类型保持为空
+     *
+     * @param tableField 数据库的列
+     * @return 字段定义
+     */
+    private CodegenColumnDO buildColumn(TableField tableField) {
+        TableField.MetaInfo metaInfo = tableField.getMetaInfo();
+        IColumnType columnType = tableField.getColumnType();
+        return new CodegenColumnDO()
+                .setColumnName(tableField.getName())
+                .setDataType(metaInfo.getJdbcType().name())
+                .setColumnComment(tableField.getComment())
+                .setNullable(metaInfo.isNullable())
+                .setPrimaryKey(tableField.isKeyFlag())
+                .setJavaType(columnType != null ? columnType.getType() : null)
+                .setJavaField(tableField.getPropertyName());
+    }
+
+    /**
+     * 按字段名和是否主键，设置新增、修改、列表查询、列表结果的默认开关
+     *
+     * 主键新增时不传，修改时必传，不作为列表查询条件。查询条件按字段名后缀匹配，未匹配时使用等于。
+     *
+     * @param column 字段
+     */
     private void processColumnOperation(CodegenColumnDO column) {
         // 处理 createOperation 字段
         column.setCreateOperation(!CREATE_OPERATION_EXCLUDE_COLUMN.contains(column.getJavaField())
@@ -163,6 +201,13 @@ public class CodegenBuilder {
         column.setListOperationResult(!LIST_OPERATION_RESULT_EXCLUDE_COLUMN.contains(column.getJavaField()));
     }
 
+    /**
+     * 按字段名后缀和 Java 类型，设置前端的默认显示类型
+     *
+     * Java 类型的规则优先于字段名后缀。都未匹配时使用文本框。
+     *
+     * @param column 字段
+     */
     private void processColumnUI(CodegenColumnDO column) {
         // 基于后缀进行匹配
         COLUMN_HTML_TYPE_MAPPINGS.entrySet().stream()

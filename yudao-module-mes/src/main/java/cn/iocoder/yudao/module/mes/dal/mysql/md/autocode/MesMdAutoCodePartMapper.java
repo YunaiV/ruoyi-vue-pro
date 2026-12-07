@@ -21,7 +21,7 @@ public interface MesMdAutoCodePartMapper extends BaseMapperX<MesMdAutoCodePartDO
                 .orderByAsc(MesMdAutoCodePartDO::getSort));
     }
 
-    default List<MesMdAutoCodePartDO> selectByType(Integer type) {
+    default List<MesMdAutoCodePartDO> selectListByType(Integer type) {
         return selectList(MesMdAutoCodePartDO::getType, type);
     }
 

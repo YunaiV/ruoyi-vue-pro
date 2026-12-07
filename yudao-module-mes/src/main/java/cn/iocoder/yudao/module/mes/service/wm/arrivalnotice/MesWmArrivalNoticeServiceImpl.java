@@ -11,6 +11,7 @@ import cn.iocoder.yudao.module.mes.dal.dataobject.wm.arrivalnotice.MesWmArrivalN
 import cn.iocoder.yudao.module.mes.dal.dataobject.wm.arrivalnotice.MesWmArrivalNoticeLineDO;
 import cn.iocoder.yudao.module.mes.dal.mysql.wm.arrivalnotice.MesWmArrivalNoticeMapper;
 import cn.iocoder.yudao.module.mes.enums.wm.MesWmArrivalNoticeStatusEnum;
+import cn.iocoder.yudao.module.mes.service.md.vendor.MesMdVendorService;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -39,7 +40,7 @@ public class MesWmArrivalNoticeServiceImpl implements MesWmArrivalNoticeService 
     @Resource
     private MesWmArrivalNoticeLineService arrivalNoticeLineService;
     @Resource
-    private cn.iocoder.yudao.module.mes.service.md.vendor.MesMdVendorService vendorService;
+    private MesMdVendorService vendorService;
 
     @Override
     public Long createArrivalNotice(MesWmArrivalNoticeSaveReqVO createReqVO) {
@@ -65,6 +66,9 @@ public class MesWmArrivalNoticeServiceImpl implements MesWmArrivalNoticeService 
         arrivalNoticeMapper.updateById(updateObj);
     }
 
+    /**
+     * 校验到货通知单的保存数据：编码唯一，供应商存在且启用
+     */
     private void validateArrivalNoticeSaveData(MesWmArrivalNoticeSaveReqVO reqVO) {
         // 校验编码唯一
         validateCodeUnique(reqVO.getId(), reqVO.getCode());
@@ -227,6 +231,9 @@ public class MesWmArrivalNoticeServiceImpl implements MesWmArrivalNoticeService 
         return notice;
     }
 
+    /**
+     * 校验到货通知单编码唯一
+     */
     private void validateCodeUnique(Long id, String code) {
         MesWmArrivalNoticeDO notice = arrivalNoticeMapper.selectByCode(code);
         if (notice == null) {

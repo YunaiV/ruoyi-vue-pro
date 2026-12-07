@@ -156,6 +156,9 @@ public class MesWmPackageServiceImpl implements MesWmPackageService {
 
     // ========== 校验方法 ==========
 
+    /**
+     * 校验装箱单存在
+     */
     private MesWmPackageDO validatePackageExists(Long id) {
         MesWmPackageDO packageDO = packageMapper.selectById(id);
         if (packageDO == null) {
@@ -164,6 +167,9 @@ public class MesWmPackageServiceImpl implements MesWmPackageService {
         return packageDO;
     }
 
+    /**
+     * 校验装箱单存在，且为草稿状态
+     */
     private MesWmPackageDO validatePackageExistsAndDraft(Long id) {
         MesWmPackageDO packageDO = validatePackageExists(id);
         if (ObjUtil.notEqual(MesWmPackageStatusEnum.PREPARE.getStatus(), packageDO.getStatus())) {
@@ -172,6 +178,9 @@ public class MesWmPackageServiceImpl implements MesWmPackageService {
         return packageDO;
     }
 
+    /**
+     * 校验装箱单编码唯一
+     */
     private void validateCodeUnique(Long id, String code) {
         MesWmPackageDO packageDO = packageMapper.selectByCode(code);
         if (packageDO == null) {

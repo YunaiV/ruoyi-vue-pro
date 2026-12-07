@@ -2,7 +2,6 @@ package cn.iocoder.yudao.module.crm.service.permission;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
-import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.crm.controller.admin.permission.vo.CrmPermissionSaveReqVO;
 import cn.iocoder.yudao.module.crm.controller.admin.permission.vo.CrmPermissionUpdateReqVO;
@@ -48,18 +47,19 @@ public class CrmPermissionServiceImpl implements CrmPermissionService {
 
     @Resource
     private CrmPermissionMapper permissionMapper;
+
     @Resource
-    @Lazy // 解决依赖循环
+    @Lazy // 延迟，避免循环依赖报错
     private CrmContactService contactService;
     @Resource
-    @Lazy // 解决依赖循环
+    @Lazy // 延迟，避免循环依赖报错
     private CrmBusinessService businessService;
     @Resource
-    @Lazy // 解决依赖循环
+    @Lazy // 延迟，避免循环依赖报错
     private CrmContractService contractService;
+
     @Resource
     private AdminUserApi adminUserApi;
-
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -79,7 +79,7 @@ public class CrmPermissionServiceImpl implements CrmPermissionService {
         if (CollUtil.isEmpty(createPermissions)) {
             return;
         }
-        createPermissionBatch(createPermissions);
+        createPermissionList(createPermissions);
     }
 
     /**
@@ -96,7 +96,7 @@ public class CrmPermissionServiceImpl implements CrmPermissionService {
             return;
         }
         // 2. 添加数据权限
-        List<CrmContactDO> contactList = contactService.getContactListByCustomerIdOwnerUserId(reqVO.getBizId(), userId);
+        List<CrmContactDO> contactList = contactService.getContactListByCustomerIdAndOwnerUserId(reqVO.getBizId(), userId);
         contactList.forEach(item -> createBizTypePermissions(reqVO, type, item.getId(), item.getName(), createPermissions));
     }
 
@@ -114,7 +114,7 @@ public class CrmPermissionServiceImpl implements CrmPermissionService {
             return;
         }
         // 2. 添加数据权限
-        List<CrmBusinessDO> businessList = businessService.getBusinessListByCustomerIdOwnerUserId(reqVO.getBizId(), userId);
+        List<CrmBusinessDO> businessList = businessService.getBusinessListByCustomerIdAndOwnerUserId(reqVO.getBizId(), userId);
         businessList.forEach(item -> createBizTypePermissions(reqVO, type, item.getId(), item.getName(), createPermissions));
     }
 
@@ -132,16 +132,27 @@ public class CrmPermissionServiceImpl implements CrmPermissionService {
             return;
         }
         // 2. 添加数据权限
-        List<CrmContractDO> contractList = contractService.getContractListByCustomerIdOwnerUserId(reqVO.getBizId(), userId);
+        List<CrmContractDO> contractList = contractService.getContractListByCustomerIdAndOwnerUserId(reqVO.getBizId(), userId);
         contractList.forEach(item -> createBizTypePermissions(reqVO, type, item.getId(), item.getName(), createPermissions));
     }
 
+    /**
+     * 构建【同时添加至】某个数据的权限
+     *
+     * 被添加人在该数据上已有任意级别的权限时，直接失败，不覆盖原有权限
+     *
+     * @param reqVO             请求
+     * @param type              数据类型
+     * @param bizId             数据编号
+     * @param name              数据名称，用于错误提示
+     * @param createPermissions 待添加权限列表
+     */
     private void createBizTypePermissions(CrmPermissionSaveReqVO reqVO, Integer type, Long bizId, String name,
                                           List<CrmPermissionCreateReqBO> createPermissions) {
-        AdminUserRespDTO user = adminUserApi.getUser(reqVO.getUserId());
         // 1. 需要考虑，被添加人，是不是应该有对应的权限了；
-        CrmPermissionDO permission = hasAnyPermission(type, bizId, reqVO.getUserId());
+        CrmPermissionDO permission = getPermissionByBizAndUserId(type, bizId, reqVO.getUserId());
         if (ObjUtil.isNotNull(permission)) {
+            AdminUserRespDTO user = adminUserApi.getUser(reqVO.getUserId());
             throw exception(CRM_PERMISSION_CREATE_FAIL_EXISTS, user.getNickname(), CrmBizTypeEnum.getNameByType(type),
                     name, CrmPermissionLevelEnum.getNameByLevel(permission.getLevel()));
         }
@@ -156,6 +167,12 @@ public class CrmPermissionServiceImpl implements CrmPermissionService {
         return createPermission0(createReqBO);
     }
 
+    /**
+     * 创建数据权限，不带事务和数据权限校验，供类内复用
+     *
+     * @param createReqBO 创建信息
+     * @return 编号
+     */
     private Long createPermission0(CrmPermissionCreateReqBO createReqBO) {
         validatePermissionNotExists(Collections.singletonList(createReqBO));
         // 1. 校验用户是否存在
@@ -167,7 +184,7 @@ public class CrmPermissionServiceImpl implements CrmPermissionService {
     }
 
     @Override
-    public void createPermissionBatch(List<CrmPermissionCreateReqBO> createReqBOs) {
+    public void createPermissionList(List<CrmPermissionCreateReqBO> createReqBOs) {
         validatePermissionNotExists(createReqBOs);
         // 1. 校验用户是否存在
         adminUserApi.validateUserList(convertSet(createReqBOs, CrmPermissionCreateReqBO::getUserId));
@@ -183,11 +200,16 @@ public class CrmPermissionServiceImpl implements CrmPermissionService {
         // 1. 校验存在
         validatePermissionExists(updateReqVO.getIds());
         // 2. 更新
-        List<CrmPermissionDO> updateList = CollectionUtils.convertList(updateReqVO.getIds(),
+        List<CrmPermissionDO> updateList = convertList(updateReqVO.getIds(),
                 id -> new CrmPermissionDO().setId(id).setLevel(updateReqVO.getLevel()));
         permissionMapper.updateBatch(updateList);
     }
 
+    /**
+     * 校验数据权限都存在
+     *
+     * @param ids 数据权限编号数组
+     */
     private void validatePermissionExists(Collection<Long> ids) {
         List<CrmPermissionDO> permissionList = permissionMapper.selectByIds(ids);
         if (ObjUtil.notEqual(permissionList.size(), ids.size())) {
@@ -195,11 +217,18 @@ public class CrmPermissionServiceImpl implements CrmPermissionService {
         }
     }
 
+    /**
+     * 校验待创建的数据权限都不存在
+     *
+     * 按数据类型、数据编号、用户编号三个集合分别 IN 查询，任意组合命中即认为已存在
+     *
+     * @param createReqBOs 创建信息
+     */
     private void validatePermissionNotExists(Collection<CrmPermissionCreateReqBO> createReqBOs) {
         Set<Integer> bizTypes = convertSet(createReqBOs, CrmPermissionCreateReqBO::getBizType);
         Set<Long> bizIds = convertSet(createReqBOs, CrmPermissionCreateReqBO::getBizId);
         Set<Long> userIds = convertSet(createReqBOs, CrmPermissionCreateReqBO::getUserId);
-        Long count = permissionMapper.selectListByBiz(bizTypes, bizIds, userIds);
+        Long count = permissionMapper.selectCountByBizTypesAndBizIdsAndUserIds(bizTypes, bizIds, userIds);
         if (count > 0) {
             throw exception(CRM_PERMISSION_CREATE_FAIL);
         }
@@ -209,7 +238,7 @@ public class CrmPermissionServiceImpl implements CrmPermissionService {
     @Transactional(rollbackFor = Exception.class)
     public void transferPermission(CrmPermissionTransferReqBO transferReqBO) {
         String bizTypeName = CrmBizTypeEnum.getNameByType(transferReqBO.getBizType());
-        List<CrmPermissionDO> permissions = permissionMapper.selectByBizTypeAndBizId(
+        List<CrmPermissionDO> permissions = permissionMapper.selectListByBizTypeAndBizId(
                 transferReqBO.getBizType(), transferReqBO.getBizId()); // 获得所有数据权限
         // 1.1 校验数据权限：只有负责人，或者 CRM 管理员，才可以转移
         CrmPermissionDO userPermission = CollUtil.findOne(permissions,
@@ -259,7 +288,7 @@ public class CrmPermissionServiceImpl implements CrmPermissionService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void deletePermission(Integer bizType, Long bizId, Integer level) {
+    public void deletePermissionByBizAndLevel(Integer bizType, Long bizId, Integer level) {
         // 校验存在
         List<CrmPermissionDO> permissions = permissionMapper.selectListByBizTypeAndBizIdAndLevel(
                 bizType, bizId, level);
@@ -272,15 +301,15 @@ public class CrmPermissionServiceImpl implements CrmPermissionService {
     }
 
     @Override
-    public void deletePermission(Integer bizType, Long bizId) {
-        int deletedCount = permissionMapper.deletePermission(bizType, bizId);
+    public void deletePermissionByBiz(Integer bizType, Long bizId) {
+        int deletedCount = permissionMapper.deleteByBizTypeAndBizId(bizType, bizId);
         if (deletedCount == 0) {
             throw exception(CRM_PERMISSION_NOT_EXISTS);
         }
     }
 
     @Override
-    public void deletePermissionBatch(Collection<Long> ids, Long userId) {
+    public void deletePermissionList(Collection<Long> ids, Long userId) {
         List<CrmPermissionDO> permissions = permissionMapper.selectByIds(ids);
         if (CollUtil.isEmpty(permissions)) {
             throw exception(CRM_PERMISSION_NOT_EXISTS);
@@ -290,7 +319,8 @@ public class CrmPermissionServiceImpl implements CrmPermissionService {
             throw exception(CRM_PERMISSION_DELETE_FAIL);
         }
         // 校验操作人是否为负责人
-        CrmPermissionDO permission = permissionMapper.selectByBizAndUserId(permissions.get(0).getBizType(), permissions.get(0).getBizId(), userId);
+        CrmPermissionDO permission = permissionMapper.selectByBizTypeAndBizIdAndUserId(
+                permissions.get(0).getBizType(), permissions.get(0).getBizId(), userId);
         if (permission == null) {
             throw exception(CRM_PERMISSION_DELETE_DENIED);
         }
@@ -320,12 +350,12 @@ public class CrmPermissionServiceImpl implements CrmPermissionService {
 
     @Override
     public List<CrmPermissionDO> getPermissionListByBiz(Integer bizType, Long bizId) {
-        return permissionMapper.selectByBizTypeAndBizId(bizType, bizId);
+        return permissionMapper.selectListByBizTypeAndBizId(bizType, bizId);
     }
 
     @Override
     public List<CrmPermissionDO> getPermissionListByBiz(Integer bizType, Collection<Long> bizIds) {
-        return permissionMapper.selectByBizTypeAndBizIds(bizType, bizIds);
+        return permissionMapper.selectListByBizTypeAndBizIds(bizType, bizIds);
     }
 
     @Override
@@ -335,13 +365,21 @@ public class CrmPermissionServiceImpl implements CrmPermissionService {
 
     @Override
     public boolean hasPermission(Integer bizType, Long bizId, Long userId, CrmPermissionLevelEnum level) {
-        List<CrmPermissionDO> permissionList = permissionMapper.selectByBizTypeAndBizId(bizType, bizId);
+        List<CrmPermissionDO> permissionList = permissionMapper.selectListByBizTypeAndBizId(bizType, bizId);
         return anyMatch(permissionList, permission ->
                 ObjUtil.equal(permission.getUserId(), userId) && ObjUtil.equal(permission.getLevel(), level.getLevel()));
     }
 
-    public CrmPermissionDO hasAnyPermission(Integer bizType, Long bizId, Long userId) {
-        List<CrmPermissionDO> permissionList = permissionMapper.selectByBizTypeAndBizId(bizType, bizId);
+    /**
+     * 获得用户在指定数据上的数据权限，不区分权限级别
+     *
+     * @param bizType 数据类型
+     * @param bizId   数据编号
+     * @param userId  用户编号
+     * @return 数据权限；没有时返回 null
+     */
+    private CrmPermissionDO getPermissionByBizAndUserId(Integer bizType, Long bizId, Long userId) {
+        List<CrmPermissionDO> permissionList = permissionMapper.selectListByBizTypeAndBizId(bizType, bizId);
         return findFirst(permissionList, permission -> ObjUtil.equal(permission.getUserId(), userId));
     }
 

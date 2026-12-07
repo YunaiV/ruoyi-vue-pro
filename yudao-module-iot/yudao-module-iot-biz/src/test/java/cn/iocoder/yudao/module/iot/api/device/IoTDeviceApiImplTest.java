@@ -343,7 +343,7 @@ public class IoTDeviceApiImplTest extends BaseMockitoUnitTest {
     public void testGetOpcUaDeviceConfigList_empty() {
         // mock 方法：没有配置
         IotOpcUaDeviceConfigListReqDTO reqDTO = new IotOpcUaDeviceConfigListReqDTO();
-        when(opcUaConfigService.getDeviceOpcUaConfigList(same(reqDTO))).thenReturn(List.of());
+        when(opcUaConfigService.getDeviceOpcUaConfigList(same(reqDTO))).thenReturn(Collections.emptyList());
 
         // 调用，并断言
         CommonResult<List<IotOpcUaDeviceConfigRespDTO>> result = deviceApi.getOpcUaDeviceConfigList(reqDTO);

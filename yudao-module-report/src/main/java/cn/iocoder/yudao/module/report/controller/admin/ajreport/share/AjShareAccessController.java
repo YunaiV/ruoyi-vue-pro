@@ -4,6 +4,7 @@ import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.framework.common.util.servlet.ServletUtils;
 import cn.iocoder.yudao.framework.tenant.core.aop.TenantIgnore;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dashboard.vo.AjDashboardDesignRespVO;
@@ -19,7 +20,6 @@ import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access.
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.share.vo.access.AjShareVerifyRespVO;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.report.AjReportDO;
 import cn.iocoder.yudao.module.report.enums.ajreport.report.AjReportTypeEnum;
-import cn.iocoder.yudao.module.report.framework.ajreport.core.util.AjServletUtils;
 import cn.iocoder.yudao.module.report.service.ajreport.document.AjDocumentService;
 import cn.iocoder.yudao.module.report.service.ajreport.document.bo.AjDocumentExportBO;
 import cn.iocoder.yudao.module.report.service.ajreport.print.AjPrintService;
@@ -180,7 +180,7 @@ public class AjShareAccessController {
             return documentService.exportDocumentForShare(report.getId(), report.getType(), setParam, exportType);
         });
         // 3. 写出文件
-        AjServletUtils.writeAttachment(response, file.getFileName(), file.getContentType(), file.getContent());
+        ServletUtils.writeAttachment(response, file.getFileName(), file.getContentType(), file.getContent());
     }
 
     @PostMapping("/document-print")
@@ -196,7 +196,7 @@ public class AjShareAccessController {
             return documentService.printDocumentForShare(report.getId(), report.getType(), setParam);
         });
         // 3. 写出文件：浏览器直接打开，放进 iframe 打印
-        AjServletUtils.writeInline(response, file.getFileName(), file.getContentType(), file.getContent());
+        ServletUtils.writeInline(response, file.getFileName(), file.getContentType(), file.getContent());
     }
 
     @GetMapping("/print")

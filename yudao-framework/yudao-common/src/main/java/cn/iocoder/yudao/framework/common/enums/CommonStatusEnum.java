@@ -36,11 +36,11 @@ public enum CommonStatusEnum implements ArrayValuable<Integer> {
     }
 
     public static boolean isEnable(Integer status) {
-        return ObjUtil.equal(ENABLE.status, status);
+        return ObjUtil.equals(ENABLE.status, status);
     }
 
     public static boolean isDisable(Integer status) {
-        return ObjUtil.equal(DISABLE.status, status);
+        return ObjUtil.equals(DISABLE.status, status);
     }
 
 }

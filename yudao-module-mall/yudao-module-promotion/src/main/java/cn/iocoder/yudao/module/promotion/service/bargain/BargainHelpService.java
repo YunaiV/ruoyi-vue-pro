@@ -31,7 +31,7 @@ public interface BargainHelpService {
      * @param activityIds 活动编号
      * @return 助力人数 Map
      */
-    Map<Long, Integer> getBargainHelpUserCountMapByActivity(Collection<Long> activityIds);
+    Map<Long, Integer> getBargainHelpUserCountMapByActivityIds(Collection<Long> activityIds);
 
     /**
      * 【砍价记录】获得助力人数 Map
@@ -39,7 +39,7 @@ public interface BargainHelpService {
      * @param recordIds 记录编号
      * @return 助力人数 Map
      */
-    Map<Long, Integer> getBargainHelpUserCountMapByRecord(Collection<Long> recordIds);
+    Map<Long, Integer> getBargainHelpUserCountMapByRecordIds(Collection<Long> recordIds);
 
     /**
      * 【砍价活动】获得用户的助力次数
@@ -48,7 +48,7 @@ public interface BargainHelpService {
      * @param userId 用户编号
      * @return 助力次数
      */
-    Long getBargainHelpCountByActivity(Long activityId, Long userId);
+    Long getBargainHelpCountByActivityIdAndUserId(Long activityId, Long userId);
 
     /**
      * 获得砍价助力分页

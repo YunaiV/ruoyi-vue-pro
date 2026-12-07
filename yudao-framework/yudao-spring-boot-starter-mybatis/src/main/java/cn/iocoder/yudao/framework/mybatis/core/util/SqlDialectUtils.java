@@ -230,7 +230,7 @@ public class SqlDialectUtils {
      * 科学计数法的正指数最多为 19（尾数只有一位整数），即绝对值小于 1E+20。
      * 达梦转换溢出时报错（MySQL 截断为最大值），超出范围的值按非法值处理为 NULL；同样不含 {n} 量词
      */
-    static final String DM_NUMBER_PATTERN = "^-?([0-9]" + "[0-9]?".repeat(19) + "([.][0-9]+)?|[.][0-9]+"
+    static final String DM_NUMBER_PATTERN = "^-?([0-9]" + StrUtil.repeat("[0-9]?", 19) + "([.][0-9]+)?|[.][0-9]+"
             + "|([0-9]([.][0-9]+)?|[.][0-9]+)[eE]([-][0-9][0-9]?|[+]?1?[0-9]))$";
 
     /**

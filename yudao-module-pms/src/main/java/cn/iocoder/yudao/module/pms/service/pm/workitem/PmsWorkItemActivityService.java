@@ -23,9 +23,9 @@ public interface PmsWorkItemActivityService {
      * @param newMemberUserIds 更新后参与人用户编号
      * @param userId 操作人编号
      */
-    void createWorkItemUpdateActivities(PmsWorkItemDO oldWorkItem, PmsWorkItemDO newWorkItem,
-                                        Collection<Long> oldMemberUserIds, Collection<Long> newMemberUserIds,
-                                        Long userId);
+    void createWorkItemUpdateActivityList(PmsWorkItemDO oldWorkItem, PmsWorkItemDO newWorkItem,
+                                          Collection<Long> oldMemberUserIds, Collection<Long> newMemberUserIds,
+                                          Long userId);
 
     /**
      * 字段发生变化时记录工作项动态

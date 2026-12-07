@@ -1,8 +1,5 @@
 package cn.iocoder.yudao.module.mp.convert.material;
 
-import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.mp.controller.admin.material.vo.MpMaterialRespVO;
-import cn.iocoder.yudao.module.mp.controller.admin.material.vo.MpMaterialUploadRespVO;
 import cn.iocoder.yudao.module.mp.dal.dataobject.account.MpAccountDO;
 import cn.iocoder.yudao.module.mp.dal.dataobject.material.MpMaterialDO;
 import me.chanjar.weixin.mp.bean.material.WxMpMaterial;
@@ -36,12 +33,8 @@ public interface MpMaterialConvert {
     MpMaterialDO convert(String mediaId, String type, String url, MpAccountDO account,
                          String name, String title, String introduction, String mpUrl);
 
-    MpMaterialUploadRespVO convert(MpMaterialDO bean);
-
     default WxMpMaterial convert(String name, File file, String title, String introduction) {
         return new WxMpMaterial(name, file, title, introduction);
     }
-
-    PageResult<MpMaterialRespVO> convertPage(PageResult<MpMaterialDO> page);
 
 }

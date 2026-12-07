@@ -27,8 +27,6 @@ import java.util.List;
 @TableName(value = "im_channel_message", autoResultMap = true)
 @KeySequence("im_channel_message_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

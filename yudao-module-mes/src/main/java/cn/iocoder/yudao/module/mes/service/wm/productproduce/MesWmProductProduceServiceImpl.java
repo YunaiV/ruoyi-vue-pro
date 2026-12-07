@@ -85,6 +85,9 @@ public class MesWmProductProduceServiceImpl implements MesWmProductProduceServic
                 .setId(id).setStatus(MesWmProductProduceStatusEnum.FINISHED.getStatus()));
     }
 
+    /**
+     * 逐行校验明细数量之和等于行数量，再按明细创建入库事务（产出到线边库）
+     */
     private void createTransactionList(Long produceId, List<MesWmProductProduceLineDO> lines) {
         for (MesWmProductProduceLineDO line : lines) {
             // 1. 校验每行明细数量之和等于行数量
@@ -176,6 +179,9 @@ public class MesWmProductProduceServiceImpl implements MesWmProductProduceServic
         return produce;
     }
 
+    /**
+     * 构建一条产出单行
+     */
     private MesWmProductProduceLineDO buildProduceLine(MesWmProductProduceDO produce, MesProFeedbackDO feedback,
                                                        Long batchId, String batchCode,
                                                        BigDecimal quantity, Integer qualityStatus) {
@@ -188,6 +194,9 @@ public class MesWmProductProduceServiceImpl implements MesWmProductProduceServic
                 .build();
     }
 
+    /**
+     * 构建一条产出明细
+     */
     private MesWmProductProduceDetailDO buildProduceDetail(MesWmProductProduceDO produce, MesProFeedbackDO feedback,
                                                            Long batchId, String batchCode,
                                                            Long lineId, BigDecimal quantity,

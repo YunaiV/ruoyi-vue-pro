@@ -294,12 +294,10 @@ public class AiKnowledgeBuiltinParser {
     /**
      * 构造仅含正文的结果
      */
-    // TODO @AI：链式调用！
     public static AiKnowledgeDocumentParseRespBO buildResult(String text, ExtractedImages extracted) {
-        AiKnowledgeDocumentParseRespBO result = new AiKnowledgeDocumentParseRespBO();
-        result.setContent(text).setMdContent(null).setPageCount(extracted != null ? extracted.pageCount : null);
-        result.setImages(extracted != null ? extracted.images : new ArrayList<>());
-        return result;
+        return new AiKnowledgeDocumentParseRespBO().setContent(text).setMdContent(null)
+                .setPageCount(extracted != null ? extracted.pageCount : null)
+                .setImages(extracted != null ? extracted.images : new ArrayList<>());
     }
 
 }

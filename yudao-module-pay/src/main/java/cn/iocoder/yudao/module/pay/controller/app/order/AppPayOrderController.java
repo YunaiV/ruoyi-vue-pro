@@ -58,7 +58,7 @@ public class AppPayOrderController {
                                                  @RequestParam(value = "sync", required = false) Boolean sync) {
         PayOrderDO order = null;
         if (CharSequenceUtil.isNotEmpty(no)) {
-            order = payOrderService.getOrder(no);
+            order = payOrderService.getOrderByNo(no);
         }
         if (ObjUtil.isNull(order) && ObjUtil.isNotNull(id)) {
             order = payOrderService.getOrder(id);

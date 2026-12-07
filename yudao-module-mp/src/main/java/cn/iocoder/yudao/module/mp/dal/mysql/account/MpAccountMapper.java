@@ -10,6 +10,11 @@ import org.apache.ibatis.annotations.Select;
 
 import java.time.LocalDateTime;
 
+/**
+ * 公众号账号 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface MpAccountMapper extends BaseMapperX<MpAccountDO> {
 
@@ -25,6 +30,14 @@ public interface MpAccountMapper extends BaseMapperX<MpAccountDO> {
         return selectOne(MpAccountDO::getAppId, appId);
     }
 
+    /**
+     * 统计更新时间大于指定时间的账号数量，用于判断本地缓存是否需要刷新
+     *
+     * 手写 SQL 没有带 deleted 条件：已删除的账号也会被统计到，是否能感知删除取决于删除时 update_time 是否变化
+     *
+     * @param maxUpdateTime 本地缓存里最大的更新时间
+     * @return 账号数量
+     */
     @Select("SELECT COUNT(*) FROM mp_account WHERE update_time > #{maxUpdateTime}")
     Long selectCountByUpdateTimeGt(LocalDateTime maxUpdateTime);
 

@@ -171,8 +171,7 @@ public class AiKnowledgeKeywordIndexer {
         }
         Set<Long> chunkIds = convertSet(chunks, AiKnowledgeChunkDO::getId);
         chunkIds.remove(null);
-        // TODO @AI：CollUtil 去判断；
-        if (chunkIds.isEmpty()) {
+        if (CollUtil.isEmpty(chunkIds)) {
             return false;
         }
         // 在事务提交后写入：写入时读取的是已提交的数据，回滚的修改不会进入索引

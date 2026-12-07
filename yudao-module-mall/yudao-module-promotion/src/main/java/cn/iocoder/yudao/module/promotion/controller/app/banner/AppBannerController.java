@@ -40,7 +40,7 @@ public class AppBannerController {
     @Parameter(name = "id", description = "Banner 编号", example = "1024")
     @PermitAll
     public CommonResult<Boolean> addBrowseCount(@RequestParam("id") Long id) {
-        bannerService.addBannerBrowseCount(id);
+        bannerService.updateBannerBrowseCountIncr(id);
         return success(true);
     }
 

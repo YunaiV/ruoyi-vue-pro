@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.framework.common.util.string;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.text.StrPool;
 import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.StrUtil;
@@ -25,14 +26,14 @@ public class StrUtils {
 
     /**
      * 给定字符串是否以任何一个字符串开始
-     * 给定字符串和数组为空都返回 false
+     * 给定字符串和集合为空都返回 false
      *
      * @param str      给定字符串
      * @param prefixes 需要检测的开始字符串
      * @since 3.0.6
      */
     public static boolean startWithAny(String str, Collection<String> prefixes) {
-        if (StrUtil.isEmpty(str) || ArrayUtil.isEmpty(prefixes)) {
+        if (StrUtil.isEmpty(str) || CollUtil.isEmpty(prefixes)) {
             return false;
         }
 

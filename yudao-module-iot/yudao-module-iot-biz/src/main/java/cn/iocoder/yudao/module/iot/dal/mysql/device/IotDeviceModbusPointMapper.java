@@ -40,7 +40,13 @@ public interface IotDeviceModbusPointMapper extends BaseMapperX<IotDeviceModbusP
                 IotDeviceModbusPointDO::getIdentifier, identifier);
     }
 
-    default void updateByThingModelId(Long thingModelId, IotDeviceModbusPointDO updateObj) {
+    /**
+     * 按物模型编号，批量更新关联的点位：一个物模型可以被多台设备的点位引用
+     *
+     * @param thingModelId 物模型编号
+     * @param updateObj    更新内容，为 null 的字段不更新
+     */
+    default void updateListByThingModelId(Long thingModelId, IotDeviceModbusPointDO updateObj) {
         update(updateObj, new LambdaQueryWrapperX<IotDeviceModbusPointDO>()
                 .eq(IotDeviceModbusPointDO::getThingModelId, thingModelId));
     }
@@ -49,7 +55,7 @@ public interface IotDeviceModbusPointMapper extends BaseMapperX<IotDeviceModbusP
      * 保存（更新）点位：bitIndex 非空时随实体写入；为空时显式置为 NULL，用于清空位索引
      * <p>
      * 默认更新策略会跳过 null 字段，所以只在为空时追加 set，保证 SET 中 bit_index 只出现一次；
-     * 物模型改名的 {@link #updateByThingModelId} 仍跳过 null，不会误清位索引
+     * 物模型改名的 {@link #updateListByThingModelId} 仍跳过 null，不会误清位索引
      */
     default void updateForSave(IotDeviceModbusPointDO updateObj) {
         update(updateObj, new LambdaUpdateWrapper<IotDeviceModbusPointDO>()

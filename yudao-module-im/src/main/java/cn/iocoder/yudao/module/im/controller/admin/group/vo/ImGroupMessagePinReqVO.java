@@ -4,9 +4,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
-/**
- * 管理后台 - 群消息置顶 / 取消置顶 Request VO
- */
 @Schema(description = "管理后台 - 群消息置顶 / 取消置顶 Request VO")
 @Data
 public class ImGroupMessagePinReqVO {

@@ -154,6 +154,9 @@ public class AiMcpToolProvider implements AiToolProvider {
                 .build();
     }
 
+    /**
+     * 调用 MCP 工具：每次调用前复查授权；失败时只向模型返回脱敏后的信息
+     */
     private String callTool(AiToolContext context, McpTool tool, Map<String, Object> arguments) {
         try {
             // 每次调用都复查最新状态（Agent 仍绑定、MCP 启用且可见、工具仍允许）；使用最新的 MCP 配置调用
@@ -174,6 +177,9 @@ public class AiMcpToolProvider implements AiToolProvider {
         }
     }
 
+    /**
+     * 获得工具的入参 Schema；为空时使用空的 object Schema
+     */
     private static Map<String, Object> getInputSchema(McpSchema.Tool tool) {
         Map<String, Object> inputSchema = tool.inputSchema();
         if (MapUtil.isEmpty(inputSchema)) {

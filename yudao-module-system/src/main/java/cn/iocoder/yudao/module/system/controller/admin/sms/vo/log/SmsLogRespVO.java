@@ -37,7 +37,7 @@ public class SmsLogRespVO {
     @ExcelProperty("模板编码")
     private String templateCode;
 
-    @Schema(description = "短信类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "短信类型，参见 SmsTemplateTypeEnum 枚举类", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @ExcelProperty(value = "短信类型", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.SMS_TEMPLATE_TYPE)
     private Integer templateType;
@@ -62,12 +62,12 @@ public class SmsLogRespVO {
     @ExcelProperty("用户编号")
     private Long userId;
 
-    @Schema(description = "用户类型", example = "1")
+    @Schema(description = "用户类型，参见 UserTypeEnum 枚举", example = "1")
     @ExcelProperty(value = "用户类型", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.USER_TYPE)
     private Integer userType;
 
-    @Schema(description = "发送状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "发送状态，参见 SmsSendStatusEnum 枚举类", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     @ExcelProperty(value = "发送状态", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.SMS_SEND_STATUS)
     private Integer sendStatus;
@@ -92,7 +92,7 @@ public class SmsLogRespVO {
     @ExcelProperty("短信 API 发送返回的序号")
     private String apiSerialNo;
 
-    @Schema(description = "接收状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "接收状态，参见 SmsReceiveStatusEnum 枚举类", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @ExcelProperty(value = "接收状态", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.SMS_RECEIVE_STATUS)
     private Integer receiveStatus;

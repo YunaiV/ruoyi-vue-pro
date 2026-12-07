@@ -8,6 +8,11 @@ import org.apache.ibatis.annotations.Mapper;
 import java.util.Collection;
 import java.util.List;
 
+/**
+ * PMS 工作项参与人 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface PmsWorkItemMemberMapper extends BaseMapperX<PmsWorkItemMemberDO> {
 
@@ -17,11 +22,11 @@ public interface PmsWorkItemMemberMapper extends BaseMapperX<PmsWorkItemMemberDO
                 .orderByAsc(PmsWorkItemMemberDO::getId));
     }
 
-    default void deleteByWorkItemId(Long workItemId) {
+    default void deleteListByWorkItemId(Long workItemId) {
         delete(PmsWorkItemMemberDO::getWorkItemId, workItemId);
     }
 
-    default void deleteByProjectId(Long projectId) {
+    default void deleteListByProjectId(Long projectId) {
         delete(PmsWorkItemMemberDO::getProjectId, projectId);
     }
 

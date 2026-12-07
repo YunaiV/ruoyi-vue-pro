@@ -99,7 +99,7 @@ public interface ProductSkuService {
      *
      * @param spuId spu 编码
      */
-    void deleteSkuBySpuId(Long spuId);
+    void deleteSkuListBySpuId(Long spuId);
 
     /**
      * 更新 sku 属性

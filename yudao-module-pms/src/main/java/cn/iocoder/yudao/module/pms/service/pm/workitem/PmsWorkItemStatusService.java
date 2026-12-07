@@ -50,7 +50,7 @@ public interface PmsWorkItemStatusService {
      * @param sortReqVO 排序信息
      * @param userId 用户编号
      */
-    void updateWorkItemStatusSort(PmsWorkItemStatusSortReqVO sortReqVO, Long userId);
+    void updateWorkItemStatusListSort(PmsWorkItemStatusSortReqVO sortReqVO, Long userId);
 
     /**
      * 保存工作项看板列及其状态映射

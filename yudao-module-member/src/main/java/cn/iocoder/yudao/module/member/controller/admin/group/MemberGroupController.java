@@ -65,7 +65,7 @@ public class MemberGroupController {
     @GetMapping("/list-all-simple")
     @Operation(summary = "获取会员分组精简信息列表", description = "只包含被开启的会员分组，主要用于前端的下拉选项")
     public CommonResult<List<MemberGroupSimpleRespVO>> getSimpleGroupList() {
-        // 获用户列表，只要开启状态的
+        // 获得用户分组列表，只要开启状态的
         List<MemberGroupDO> list = groupService.getEnableGroupList();
         return success(MemberGroupConvert.INSTANCE.convertSimpleList(list));
     }

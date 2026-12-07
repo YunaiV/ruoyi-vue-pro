@@ -33,7 +33,7 @@ public interface AiDramaCharacterAppearanceMapper extends BaseMapperX<AiDramaCha
                 .orderByAsc(AiDramaCharacterAppearanceDO::getAppearanceIndex));
     }
 
-    default int deleteByCharacterIds(Collection<Long> characterIds) {
+    default int deleteListByCharacterIds(Collection<Long> characterIds) {
         return delete(new LambdaQueryWrapperX<AiDramaCharacterAppearanceDO>()
                 .in(AiDramaCharacterAppearanceDO::getCharacterId, characterIds));
     }

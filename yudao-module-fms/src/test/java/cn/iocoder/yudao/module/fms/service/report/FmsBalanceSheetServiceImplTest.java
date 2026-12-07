@@ -50,6 +50,11 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
+/**
+ * {@link FmsBalanceSheetServiceImpl} 的单元测试类
+ *
+ * @author 芋道源码
+ */
 @Import({FmsBalanceSheetServiceImpl.class, FmsReportCommonServiceImpl.class})
 public class FmsBalanceSheetServiceImplTest extends BaseDbUnitTest {
 
@@ -128,7 +133,6 @@ public class FmsBalanceSheetServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         List<FmsBalanceSheetRowRespVO> result = balanceSheetService.getBalanceSheet(reqVO, 10L);
-
         // 断言
         assertEquals(3, result.size());
         assertNotNull(CollUtil.getFirst(result).getAssetName());
@@ -161,7 +165,6 @@ public class FmsBalanceSheetServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         balanceSheetService.updateBalanceSheetFormula(reqVO, 10L);
-
         // 断言
         FmsBalanceSheetConfigDO updateConfig = balanceSheetConfigMapper.selectById(config.getId());
         List<FmsReportFormulaRespVO> formulas = JsonUtils.parseArray(updateConfig.getFormula(), FmsReportFormulaRespVO.class);
@@ -211,7 +214,6 @@ public class FmsBalanceSheetServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         FmsBalanceSheetCheckRespVO result = balanceSheetService.checkBalanceSheet(buildQueryReqVO(), 10L);
-
         // 断言
         assertFalse(result.getBalanced());
         assertFalse(result.getInitialBalanceBalanced());
@@ -246,7 +248,6 @@ public class FmsBalanceSheetServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         FmsBalanceSheetCheckRespVO result = balanceSheetService.checkBalanceSheet(buildQueryReqVO(), 10L);
-
         // 断言
         assertEquals(0, result.getUnmappedSubjects().size());
         assertTrue(result.getProfitLossTransferred());

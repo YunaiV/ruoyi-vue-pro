@@ -65,6 +65,11 @@ public class JobHandlerInvoker extends QuartzJobBean {
         handleException(exception, refireCount, retryCount, retryInterval);
     }
 
+    /**
+     * 按 Bean 名称获取 JobHandler 并执行，返回执行结果
+     *
+     * Bean 不存在、类型不符或执行失败时抛出异常，由调用方记录到 Job 日志并按重试配置处理
+     */
     private String executeInternal(String jobHandlerName, String jobHandlerParam) throws Exception {
         // 获得 JobHandler 对象
         JobHandler jobHandler = applicationContext.getBean(jobHandlerName, JobHandler.class);
@@ -73,6 +78,11 @@ public class JobHandlerInvoker extends QuartzJobBean {
         return jobHandler.execute(jobHandlerParam);
     }
 
+    /**
+     * 更新 Job 日志的执行结果
+     *
+     * 执行失败时，结果记录异常的根因信息。更新日志失败只打印错误，不影响任务本身的结果与重试。
+     */
     private void updateJobLogResultAsync(Long jobLogId, LocalDateTime startTime, String data, Throwable exception,
                                          JobExecutionContext executionContext) {
         LocalDateTime endTime = LocalDateTime.now();
@@ -90,6 +100,18 @@ public class JobHandlerInvoker extends QuartzJobBean {
         }
     }
 
+    /**
+     * 处理任务执行的异常，按需触发 Quartz 重试
+     *
+     * refireCount 是 Quartz 已重新触发的次数。未到 retryCount 上限时，等待 retryInterval 毫秒后抛出
+     * refireImmediately 为 true 的 JobExecutionException，由 Quartz 立即重新执行。到达上限后直接抛出异常。
+     *
+     * @param exception 执行异常，为 null 表示成功
+     * @param refireCount 已重新触发的次数
+     * @param retryCount 重试次数上限
+     * @param retryInterval 重试间隔，单位毫秒
+     * @throws JobExecutionException 需要重试或已到达上限时抛出
+     */
     private void handleException(Throwable exception,
                                  int refireCount, int retryCount, int retryInterval) throws JobExecutionException {
         // 如果有异常，则进行重试

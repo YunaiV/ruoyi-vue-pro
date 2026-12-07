@@ -1,9 +1,10 @@
 package cn.iocoder.yudao.module.system.controller.admin.dict.vo.type;
 
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
+import cn.iocoder.yudao.framework.common.validation.InEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 import org.springframework.format.annotation.DateTimeFormat;
 
 import jakarta.validation.constraints.Size;
@@ -13,7 +14,6 @@ import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_
 
 @Schema(description = "管理后台 - 字典类型分页列表 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
 public class DictTypePageReqVO extends PageParam {
 
     @Schema(description = "字典类型名称，模糊匹配", example = "芋道")
@@ -24,6 +24,7 @@ public class DictTypePageReqVO extends PageParam {
     private String type;
 
     @Schema(description = "展示状态，参见 CommonStatusEnum 枚举类", example = "1")
+    @InEnum(value = CommonStatusEnum.class, message = "展示状态必须是 {value}")
     private Integer status;
 
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)

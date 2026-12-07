@@ -47,6 +47,11 @@ public class DataPermissionAnnotationInterceptor implements MethodInterceptor {
         }
     }
 
+    /**
+     * 获得方法生效的 @DataPermission 注解
+     *
+     * 先找方法，再找类。按方法和目标类缓存结果，没有注解时缓存 DATA_PERMISSION_NULL 占位，避免重复解析。
+     */
     private DataPermission findAnnotation(MethodInvocation methodInvocation) {
         // 1. 从缓存中获取
         Method method = methodInvocation.getMethod();

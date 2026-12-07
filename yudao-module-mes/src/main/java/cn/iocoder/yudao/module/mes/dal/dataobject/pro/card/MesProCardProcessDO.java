@@ -19,8 +19,6 @@ import java.time.LocalDateTime;
 @TableName("mes_pro_card_process")
 @KeySequence("mes_pro_card_process_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

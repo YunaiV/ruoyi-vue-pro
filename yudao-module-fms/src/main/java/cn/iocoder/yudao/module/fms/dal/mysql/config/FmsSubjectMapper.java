@@ -40,7 +40,7 @@ public interface FmsSubjectMapper extends BaseMapperX<FmsSubjectDO> {
                 .in(FmsSubjectDO::getParentId, parentIds));
     }
 
-    default List<FmsSubjectDO> selectListByParentIds(Long accountSetId, Collection<Long> parentIds) {
+    default List<FmsSubjectDO> selectListByAccountSetIdAndParentIds(Long accountSetId, Collection<Long> parentIds) {
         return selectList(new LambdaQueryWrapperX<FmsSubjectDO>()
                 .eq(FmsSubjectDO::getAccountSetId, accountSetId)
                 .in(FmsSubjectDO::getParentId, parentIds)

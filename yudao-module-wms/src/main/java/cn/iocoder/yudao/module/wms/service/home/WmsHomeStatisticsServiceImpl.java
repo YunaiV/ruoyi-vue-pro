@@ -2,7 +2,7 @@ package cn.iocoder.yudao.module.wms.service.home;
 
 import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.map.MapUtil;
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.module.wms.controller.admin.home.vo.WmsHomeInventorySummaryRespVO;
 import cn.iocoder.yudao.module.wms.controller.admin.home.vo.WmsHomeOrderStatusRespVO;
 import cn.iocoder.yudao.module.wms.controller.admin.home.vo.WmsHomeOrderSummaryRespVO;
@@ -13,6 +13,7 @@ import cn.iocoder.yudao.module.wms.enums.order.WmsOrderTypeEnum;
 import cn.iocoder.yudao.module.wms.service.md.warehouse.WmsWarehouseService;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
+import org.springframework.validation.annotation.Validated;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -34,10 +35,12 @@ import static cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils.get
  * @author 芋道源码
  */
 @Service
+@Validated
 public class WmsHomeStatisticsServiceImpl implements WmsHomeStatisticsService {
 
     @Resource
     private WmsHomeStatisticsMapper homeStatisticsMapper;
+
     @Resource
     private WmsWarehouseService warehouseService;
 
@@ -88,7 +91,7 @@ public class WmsHomeStatisticsServiceImpl implements WmsHomeStatisticsService {
     @Override
     public WmsHomeInventorySummaryRespVO getInventorySummary(Long warehouseId, Integer goodsLimit, Integer warehouseLimit) {
         validateWarehouseIfPresent(warehouseId);
-        BigDecimal totalQuantity = ObjectUtil.defaultIfNull(homeStatisticsMapper.selectInventoryTotalQuantity(warehouseId), BigDecimal.ZERO);
+        BigDecimal totalQuantity = ObjUtil.defaultIfNull(homeStatisticsMapper.selectInventoryTotalQuantity(warehouseId), BigDecimal.ZERO);
         List<Map<String, Object>> itemRows = homeStatisticsMapper.selectInventoryItemRank(warehouseId, goodsLimit);
         List<Map<String, Object>> warehouseRows = homeStatisticsMapper.selectInventoryWarehouseRank(warehouseId, warehouseLimit);
         return new WmsHomeInventorySummaryRespVO().setTotalQuantity(totalQuantity)
@@ -107,27 +110,47 @@ public class WmsHomeStatisticsServiceImpl implements WmsHomeStatisticsService {
         }
     }
 
+    /**
+     * 从统计结果里取出指定单据类型、单据状态的单据数量
+     *
+     * @param stats 按单据类型和状态统计的单据数量
+     * @param orderType 单据类型
+     * @param status 单据状态
+     * @return 单据数量，没有对应的统计行时返回 0
+     */
     private long getOrderCount(List<Map<String, Object>> stats, Integer orderType, Integer status) {
         for (Map<String, Object> stat : stats) {
-            if (ObjectUtil.equal(MapUtil.getInt(stat, "orderType"), orderType)
-                    && ObjectUtil.equal(MapUtil.getInt(stat, "status"), status)) {
+            if (ObjUtil.equals(MapUtil.getInt(stat, "orderType"), orderType)
+                    && ObjUtil.equals(MapUtil.getInt(stat, "status"), status)) {
                 return MapUtil.getLong(stat, "count", 0L);
             }
         }
         return 0L;
     }
 
+    /**
+     * 把按商品统计的库存数量排行转换成响应 VO
+     *
+     * @param rows 统计结果
+     * @return 商品库存排行
+     */
     private List<WmsHomeInventorySummaryRespVO.ItemRank> buildInventoryItemRankList(List<Map<String, Object>> rows) {
         return convertList(rows, row -> new WmsHomeInventorySummaryRespVO.ItemRank()
-                .setId(ObjectUtil.defaultIfNull(MapUtil.getLong(row, "id"), MapUtil.getLong(row, "itemId")))
-                .setName(ObjectUtil.defaultIfNull(MapUtil.getStr(row, "name"), MapUtil.getStr(row, "itemName")))
+                .setId(ObjUtil.defaultIfNull(MapUtil.getLong(row, "id"), MapUtil.getLong(row, "itemId")))
+                .setName(ObjUtil.defaultIfNull(MapUtil.getStr(row, "name"), MapUtil.getStr(row, "itemName")))
                 .setQuantity(getBigDecimal(row, "quantity", BigDecimal.ZERO)));
     }
 
+    /**
+     * 把按仓库统计的库存数量排行转换成响应 VO
+     *
+     * @param rows 统计结果
+     * @return 仓库库存排行
+     */
     private List<WmsHomeInventorySummaryRespVO.WarehouseRank> buildInventoryWarehouseRankList(List<Map<String, Object>> rows) {
         return convertList(rows, row -> new WmsHomeInventorySummaryRespVO.WarehouseRank()
-                .setId(ObjectUtil.defaultIfNull(MapUtil.getLong(row, "id"), MapUtil.getLong(row, "warehouseId")))
-                .setName(ObjectUtil.defaultIfNull(MapUtil.getStr(row, "name"), MapUtil.getStr(row, "warehouseName")))
+                .setId(ObjUtil.defaultIfNull(MapUtil.getLong(row, "id"), MapUtil.getLong(row, "warehouseId")))
+                .setName(ObjUtil.defaultIfNull(MapUtil.getStr(row, "name"), MapUtil.getStr(row, "warehouseName")))
                 .setQuantity(getBigDecimal(row, "quantity", BigDecimal.ZERO)));
     }
 

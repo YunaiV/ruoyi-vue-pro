@@ -75,15 +75,21 @@ public class DeliveryExpressTemplateServiceImpl implements DeliveryExpressTempla
         validateTemplateNameUnique(updateReqVO.getName(), updateReqVO.getId());
 
         // 更新运费从表
-        updateExpressTemplateCharge(updateReqVO.getId(), updateReqVO.getChargeMode(), updateReqVO.getCharges());
+        updateExpressTemplateChargeList(updateReqVO.getId(), updateReqVO.getChargeMode(), updateReqVO.getCharges());
         // 更新包邮从表
-        updateExpressTemplateFree(updateReqVO.getId(), updateReqVO.getFrees());
+        updateExpressTemplateFreeList(updateReqVO.getId(), updateReqVO.getFrees());
         // 更新模板主表
         DeliveryExpressTemplateDO updateObj = INSTANCE.convert(updateReqVO);
         expressTemplateMapper.updateById(updateObj);
     }
 
-    private void updateExpressTemplateFree(Long templateId, List<DeliveryExpressTemplateFreeBaseVO> frees) {
+    /**
+     * 按运费模板，整组更新包邮配置：按编号比对，新增、修改、删除
+     *
+     * @param templateId 运费模板编号
+     * @param frees      包邮配置列表
+     */
+    private void updateExpressTemplateFreeList(Long templateId, List<DeliveryExpressTemplateFreeBaseVO> frees) {
         // 第一步，对比新老数据，获得添加、修改、删除的列表
         List<DeliveryExpressTemplateFreeDO> oldList = expressTemplateFreeMapper.selectListByTemplateId(templateId);
         List<DeliveryExpressTemplateFreeDO> newList = INSTANCE.convertTemplateFreeList(templateId, frees);
@@ -102,7 +108,7 @@ public class DeliveryExpressTemplateServiceImpl implements DeliveryExpressTempla
         }
     }
 
-    private void updateExpressTemplateCharge(Long templateId, Integer chargeMode, List<DeliveryExpressTemplateChargeBaseVO> charges) {
+    private void updateExpressTemplateChargeList(Long templateId, Integer chargeMode, List<DeliveryExpressTemplateChargeBaseVO> charges) {
         // 第一步，对比新老数据，获得添加、修改、删除的列表
         List<DeliveryExpressTemplateChargeDO> oldList = expressTemplateChargeMapper.selectListByTemplateId(templateId);
         List<DeliveryExpressTemplateChargeDO> newList = INSTANCE.convertTemplateChargeList(templateId, chargeMode, charges);
@@ -135,9 +141,9 @@ public class DeliveryExpressTemplateServiceImpl implements DeliveryExpressTempla
         // 删除主表
         expressTemplateMapper.deleteById(id);
         // 删除运费从表
-        expressTemplateChargeMapper.deleteByTemplateId(id);
+        expressTemplateChargeMapper.deleteListByTemplateId(id);
         // 删除包邮从表
-        expressTemplateFreeMapper.deleteByTemplateId(id);
+        expressTemplateFreeMapper.deleteListByTemplateId(id);
     }
 
     /**
@@ -155,7 +161,7 @@ public class DeliveryExpressTemplateServiceImpl implements DeliveryExpressTempla
         if (id == null) {
             throw exception(EXPRESS_TEMPLATE_NAME_DUPLICATE);
         }
-        if (!template.getId().equals(id)) {
+        if (ObjectUtil.notEqual(template.getId(), id)) {
             throw exception(EXPRESS_TEMPLATE_NAME_DUPLICATE);
         }
     }
@@ -207,7 +213,7 @@ public class DeliveryExpressTemplateServiceImpl implements DeliveryExpressTempla
         }
         List<DeliveryExpressTemplateDO> templateList = expressTemplateMapper.selectByIds(ids);
         // 查询 templateCharge 数组
-        List<DeliveryExpressTemplateChargeDO> chargeList = expressTemplateChargeMapper.selectByTemplateIds(ids);
+        List<DeliveryExpressTemplateChargeDO> chargeList = expressTemplateChargeMapper.selectListByTemplateIds(ids);
         // 查询 templateFree 数组
         List<DeliveryExpressTemplateFreeDO> freeList = expressTemplateFreeMapper.selectListByTemplateIds(ids);
 

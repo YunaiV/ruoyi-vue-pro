@@ -5,6 +5,7 @@ import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
@@ -35,7 +36,6 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.function.Function;
 
 /**
@@ -203,16 +203,8 @@ public class AiRequestLogServiceImpl implements AiRequestLogService {
     /**
      * 累加各次模型调用的 Token：全部未知时为 null；存在已知值时，未知的调用按 0 计
      */
-    // TODO @AI：CollectionUtils sum；
     private static Long sumTokens(Collection<UsageSnapshot> snapshots, Function<UsageSnapshot, Long> getter) {
-        Long sum = null;
-        for (UsageSnapshot snapshot : snapshots) {
-            Long value = getter.apply(snapshot);
-            if (value != null) {
-                sum = (sum == null ? 0L : sum) + value;
-            }
-        }
-        return sum;
+        return CollectionUtils.getSumValue(snapshots, getter, Long::sum);
     }
 
     /**
@@ -281,7 +273,7 @@ public class AiRequestLogServiceImpl implements AiRequestLogService {
             Map<String, Object> generation = (Map<String, Object>) item;
             Object index = generation.get(AiUsageUtils.GENERATION_INDEX_KEY);
             Map<String, Object> existing = CollUtil.findOne(targetGenerations,
-                    targetGeneration -> Objects.equals(targetGeneration.get(AiUsageUtils.GENERATION_INDEX_KEY), index));
+                    targetGeneration -> ObjUtil.equals(targetGeneration.get(AiUsageUtils.GENERATION_INDEX_KEY), index));
             if (existing == null) {
                 existing = new LinkedHashMap<>();
                 targetGenerations.add(existing);

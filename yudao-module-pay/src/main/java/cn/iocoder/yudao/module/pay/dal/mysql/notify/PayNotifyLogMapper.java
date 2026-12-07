@@ -6,6 +6,11 @@ import org.apache.ibatis.annotations.Mapper;
 
 import java.util.List;
 
+/**
+ * 支付通知日志 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface PayNotifyLogMapper extends BaseMapperX<PayNotifyLogDO> {
 

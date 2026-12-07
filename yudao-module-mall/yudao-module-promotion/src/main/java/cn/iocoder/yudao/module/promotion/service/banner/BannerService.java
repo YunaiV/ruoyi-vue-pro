@@ -59,7 +59,7 @@ public interface BannerService {
      *
      * @param id Banner编号
      */
-    void addBannerBrowseCount(Long id);
+    void updateBannerBrowseCountIncr(Long id);
 
     /**
      * 获得 Banner 列表

@@ -84,6 +84,9 @@ public class AiWorkflowServiceImpl implements AiWorkflowService {
         return workflow;
     }
 
+    /**
+     * 校验工作流标识唯一；标识为空时不校验
+     */
     private void validateCodeUnique(Long id, String code) {
         if (StrUtil.isBlank(code)) {
             return;

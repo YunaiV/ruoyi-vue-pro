@@ -45,7 +45,6 @@ public class S3FileClient extends AbstractFileClient<S3FileClientConfig> {
 
     private S3Client client;
     private S3Presigner presigner;
-    // DONE @AI：presigner、presignDomain 可以融合么？（presignDomain 在创建 presigner 时一起算出，去掉单独的常量、方法）
     /**
      * 预签名 URL 的 Domain，例如 https://bucket.oss-cn-beijing.aliyuncs.com
      *
@@ -102,14 +101,7 @@ public class S3FileClient extends AbstractFileClient<S3FileClientConfig> {
     @Override
     public String upload(byte[] content, String path, String type) {
         // 构造 PutObjectRequest
-        PutObjectRequest putRequest = PutObjectRequest.builder()
-                .bucket(config.getBucket())
-                .key(path)
-                .contentType(type)
-                // SVG 等可携带脚本的文件：直链直接打开时按附件下载；页面中作为图片引用时不受影响
-                .contentDisposition(FileTypeUtils.isScriptable(type) ? CONTENT_DISPOSITION_ATTACHMENT : null)
-                .contentLength((long) content.length)
-                .build();
+        PutObjectRequest putRequest = buildPutObjectRequest(path, type, content.length);
         // 上传文件
         client.putObject(putRequest, RequestBody.fromBytes(content));
         // 拼接返回路径
@@ -124,12 +116,7 @@ public class S3FileClient extends AbstractFileClient<S3FileClientConfig> {
         try {
             FileUtil.writeFromStream(content, tempFile, false);
             // 构造 PutObjectRequest，以实际写入的长度为准
-            PutObjectRequest putRequest = PutObjectRequest.builder()
-                    .bucket(config.getBucket())
-                    .key(path)
-                    .contentType(type)
-                    .contentLength(tempFile.length())
-                    .build();
+            PutObjectRequest putRequest = buildPutObjectRequest(path, type, tempFile.length());
             // 上传文件
             client.putObject(putRequest, RequestBody.fromFile(tempFile));
         } finally {
@@ -137,6 +124,22 @@ public class S3FileClient extends AbstractFileClient<S3FileClientConfig> {
         }
         // 拼接返回路径
         return presignGetUrl(path, null);
+    }
+
+    /**
+     * 构建上传请求
+     *
+     * byte[] 和流两种上传方式共用，保证可携带脚本的文件都按附件下载。
+     */
+    private PutObjectRequest buildPutObjectRequest(String path, String type, long contentLength) {
+        return PutObjectRequest.builder()
+                .bucket(config.getBucket())
+                .key(path)
+                .contentType(type)
+                // SVG 等可携带脚本的文件：直链直接打开时按附件下载；页面中作为图片引用时不受影响
+                .contentDisposition(FileTypeUtils.isScriptable(type) ? CONTENT_DISPOSITION_ATTACHMENT : null)
+                .contentLength(contentLength)
+                .build();
     }
 
     @Override

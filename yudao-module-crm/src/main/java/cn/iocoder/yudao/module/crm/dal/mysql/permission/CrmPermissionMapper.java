@@ -9,27 +9,20 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * crm 数据权限 mapper
+ * CRM 数据权限 Mapper
  *
  * @author HUIHUI
  */
 @Mapper
 public interface CrmPermissionMapper extends BaseMapperX<CrmPermissionDO> {
 
-    default CrmPermissionDO selectByBizTypeAndBizIdByUserId(Integer bizType, Long bizId, Long userId) {
-        return selectOne(new LambdaQueryWrapperX<CrmPermissionDO>()
-                .eq(CrmPermissionDO::getBizType, bizType)
-                .eq(CrmPermissionDO::getBizId, bizId)
-                .eq(CrmPermissionDO::getUserId, userId));
-    }
-
-    default List<CrmPermissionDO> selectByBizTypeAndBizId(Integer bizType, Long bizId) {
+    default List<CrmPermissionDO> selectListByBizTypeAndBizId(Integer bizType, Long bizId) {
         return selectList(new LambdaQueryWrapperX<CrmPermissionDO>()
                 .eq(CrmPermissionDO::getBizType, bizType)
                 .eq(CrmPermissionDO::getBizId, bizId));
     }
 
-    default List<CrmPermissionDO> selectByBizTypeAndBizIds(Integer bizType, Collection<Long> bizIds) {
+    default List<CrmPermissionDO> selectListByBizTypeAndBizIds(Integer bizType, Collection<Long> bizIds) {
         return selectList(new LambdaQueryWrapperX<CrmPermissionDO>()
                 .eq(CrmPermissionDO::getBizType, bizType)
                 .in(CrmPermissionDO::getBizId, bizIds));
@@ -53,20 +46,21 @@ public interface CrmPermissionMapper extends BaseMapperX<CrmPermissionDO> {
                 CrmPermissionDO::getUserId, userId);
     }
 
-    default CrmPermissionDO selectByBizAndUserId(Integer bizType, Long bizId, Long userId) {
+    default CrmPermissionDO selectByBizTypeAndBizIdAndUserId(Integer bizType, Long bizId, Long userId) {
         return selectOne(new LambdaQueryWrapperX<CrmPermissionDO>()
                 .eq(CrmPermissionDO::getBizType, bizType)
                 .eq(CrmPermissionDO::getBizId, bizId)
                 .eq(CrmPermissionDO::getUserId, userId));
     }
 
-    default int deletePermission(Integer bizType, Long bizId) {
+    default int deleteByBizTypeAndBizId(Integer bizType, Long bizId) {
         return delete(new LambdaQueryWrapperX<CrmPermissionDO>()
                 .eq(CrmPermissionDO::getBizType, bizType)
                 .eq(CrmPermissionDO::getBizId, bizId));
     }
 
-    default Long selectListByBiz(Collection<Integer> bizTypes, Collection<Long> bizIds, Collection<Long> userIds) {
+    default Long selectCountByBizTypesAndBizIdsAndUserIds(Collection<Integer> bizTypes, Collection<Long> bizIds,
+                                                          Collection<Long> userIds) {
         return selectCount(new LambdaQueryWrapperX<CrmPermissionDO>()
                 .in(CrmPermissionDO::getBizType, bizTypes)
                 .in(CrmPermissionDO::getBizId, bizIds)

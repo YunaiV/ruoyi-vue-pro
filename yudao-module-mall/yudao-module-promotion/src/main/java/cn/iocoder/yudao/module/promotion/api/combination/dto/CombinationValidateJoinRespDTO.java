@@ -11,16 +11,16 @@ import lombok.Data;
 public class CombinationValidateJoinRespDTO {
 
     /**
-     * 砍价活动编号
+     * 拼团活动编号
      */
     private Long activityId;
     /**
-     * 砍价活动名称
+     * 拼团活动名称
      */
     private String name;
 
     /**
-     * 拼团金额
+     * 拼团金额，单位：分
      */
     private Integer combinationPrice;
 

@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.pms.service.pm.project;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.pms.controller.admin.pm.project.vo.group.PmsProjectGroupMoveReqVO;
 import cn.iocoder.yudao.module.pms.controller.admin.pm.project.vo.group.PmsProjectGroupSaveReqVO;
@@ -53,7 +53,7 @@ public class PmsProjectGroupServiceImpl implements PmsProjectGroupService {
     @Override
     public Long createProjectGroup(PmsProjectGroupSaveReqVO createReqVO, Long userId) {
         // 1. 校验分组名称唯一
-        validateProjectGroupNameDuplicate(userId, createReqVO.getName(), null);
+        validateProjectGroupNameUnique(userId, createReqVO.getName(), null);
 
         // 2. 创建自定义分组，并追加到现有分组末尾
         PmsProjectGroupDO lastGroup = projectGroupMapper.selectLastByUserId(userId);
@@ -70,11 +70,11 @@ public class PmsProjectGroupServiceImpl implements PmsProjectGroupService {
         // 1.1 校验分组存在
         PmsProjectGroupDO group = validateProjectGroupExists(updateReqVO.getId(), userId);
         // 1.2 校验分组为自定义分组
-        if (ObjectUtil.notEqual(PmsProjectGroupTypeEnum.CUSTOM.getType(), group.getType())) {
+        if (ObjUtil.notEqual(PmsProjectGroupTypeEnum.CUSTOM.getType(), group.getType())) {
             throw exception(PROJECT_GROUP_DEFAULT_CANNOT_MODIFY);
         }
         // 1.3 校验分组名称唯一
-        validateProjectGroupNameDuplicate(userId, updateReqVO.getName(), updateReqVO.getId());
+        validateProjectGroupNameUnique(userId, updateReqVO.getName(), updateReqVO.getId());
 
         // 2. 更新分组名称
         projectGroupMapper.updateById(BeanUtils.toBean(updateReqVO, PmsProjectGroupDO.class)
@@ -83,7 +83,7 @@ public class PmsProjectGroupServiceImpl implements PmsProjectGroupService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void updateProjectGroupSort(PmsProjectGroupSortReqVO sortReqVO, Long userId) {
+    public void updateProjectGroupListSort(PmsProjectGroupSortReqVO sortReqVO, Long userId) {
         // 1. 校验排序列表中的分组都属于当前用户
         Set<Long> groupIds = convertSet(sortReqVO.getItems(), PmsProjectGroupSortReqVO.Item::getId);
         if (projectGroupMapper.selectListByIdsAndUserId(groupIds, userId).size() != groupIds.size()) {
@@ -101,12 +101,12 @@ public class PmsProjectGroupServiceImpl implements PmsProjectGroupService {
         // 1.1 校验分组存在
         PmsProjectGroupDO group = validateProjectGroupExists(id, userId);
         // 1.2 校验分组为自定义分组
-        if (ObjectUtil.notEqual(PmsProjectGroupTypeEnum.CUSTOM.getType(), group.getType())) {
+        if (ObjUtil.notEqual(PmsProjectGroupTypeEnum.CUSTOM.getType(), group.getType())) {
             throw exception(PROJECT_GROUP_DEFAULT_CANNOT_DELETE);
         }
 
         // 2. 删除分组及其项目关系
-        projectGroupRelationMapper.deleteByUserIdAndGroupId(userId, id);
+        projectGroupRelationMapper.deleteListByUserIdAndGroupId(userId, id);
         projectGroupMapper.deleteById(id);
     }
 
@@ -208,7 +208,7 @@ public class PmsProjectGroupServiceImpl implements PmsProjectGroupService {
 
     @Override
     public void deleteProjectGroupRelationListByProjectId(Long projectId) {
-        projectGroupRelationMapper.deleteByProjectId(projectId);
+        projectGroupRelationMapper.deleteListByProjectId(projectId);
     }
 
     /**
@@ -269,7 +269,7 @@ public class PmsProjectGroupServiceImpl implements PmsProjectGroupService {
      * @param name 分组名称
      * @param excludeId 排除的项目分组编号
      */
-    private void validateProjectGroupNameDuplicate(Long userId, String name, Long excludeId) {
+    private void validateProjectGroupNameUnique(Long userId, String name, Long excludeId) {
         PmsProjectGroupDO group = projectGroupMapper.selectByUserIdAndName(userId, name, excludeId);
         if (group != null) {
             throw exception(PROJECT_GROUP_NAME_DUPLICATE);

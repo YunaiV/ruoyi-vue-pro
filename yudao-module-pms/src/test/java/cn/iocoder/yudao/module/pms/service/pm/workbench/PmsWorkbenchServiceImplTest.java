@@ -52,6 +52,7 @@ public class PmsWorkbenchServiceImplTest extends BaseDbUnitTest {
         PmsWorkbenchPageReqVO pageReqVO = new PmsWorkbenchPageReqVO().setProjectId(projectId)
                 .setStatus(PmsWorkItemStatusTypeEnum.PROCESSING.getType()).setPriority(2)
                 .setIterationId(iterationId).setEndTime(endTime);
+        // mock 方法
         when(workItemService.getAssignedWorkItemPage(
                 pageReqVO, Collections.singletonList(projectId), userId))
                 .thenReturn(new PageResult<>(Collections.singletonList(
@@ -76,6 +77,7 @@ public class PmsWorkbenchServiceImplTest extends BaseDbUnitTest {
         Map<Integer, Long> typeCountMap = new HashMap<>();
         typeCountMap.put(PmsWorkItemTypeEnum.REQUIREMENT.getType(), 1L);
         typeCountMap.put(PmsWorkItemTypeEnum.DEFECT.getType(), 1L);
+        // mock 方法
         when(workItemService.getAssignedWorkItemTypeCountMap(pageReqVO,
                 Collections.singletonList(projectId), userId))
                 .thenReturn(typeCountMap);

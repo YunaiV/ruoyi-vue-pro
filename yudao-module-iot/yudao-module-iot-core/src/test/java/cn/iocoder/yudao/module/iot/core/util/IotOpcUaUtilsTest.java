@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.iot.core.util;
 
+import cn.hutool.core.util.StrUtil;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -44,7 +45,7 @@ public class IotOpcUaUtilsTest {
         assertFalse(IotOpcUaUtils.isValidNodeId("i=+1"));
         assertFalse(IotOpcUaUtils.isValidNodeId("b=***"));
         assertFalse(IotOpcUaUtils.isValidNodeId("x=1"));
-        assertFalse(IotOpcUaUtils.isValidNodeId("ns=1;s=" + "a".repeat(IotOpcUaUtils.NODE_ID_MAX_LENGTH)));
+        assertFalse(IotOpcUaUtils.isValidNodeId("ns=1;s=" + StrUtil.repeat('a', IotOpcUaUtils.NODE_ID_MAX_LENGTH)));
     }
 
     /**

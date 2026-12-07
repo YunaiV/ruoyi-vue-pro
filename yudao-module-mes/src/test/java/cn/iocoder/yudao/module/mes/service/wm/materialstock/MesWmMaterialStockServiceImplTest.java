@@ -19,7 +19,9 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.function.Consumer;
 
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
+import static cn.iocoder.yudao.module.mes.enums.ErrorCodeConstants.WM_MATERIAL_STOCK_INSUFFICIENT;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.when;
 
@@ -88,6 +90,71 @@ public class MesWmMaterialStockServiceImplTest extends BaseDbUnitTest {
         assertEquals(1, result.getTotal());
         assertEquals(1, result.getList().size());
         assertEquals(normalStock.getId(), result.getList().get(0).getId());
+    }
+
+    @Test
+    public void testUpdateMaterialStockQuantityIncr_increase() {
+        // mock 数据（两条台账行，数量都是 10）
+        MesWmMaterialStockDO stock = createMaterialStockPojo(o -> {});
+        MesWmMaterialStockDO otherStock = createMaterialStockPojo(o -> {});
+        materialStockMapper.insert(stock);
+        materialStockMapper.insert(otherStock);
+
+        // 调用
+        materialStockService.updateMaterialStockQuantityIncr(stock.getId(), new BigDecimal("5.5"), true);
+        // 断言：只有指定的台账行增加
+        assertStockQuantity("15.5", stock.getId());
+        assertStockQuantity("10", otherStock.getId());
+    }
+
+    @Test
+    public void testUpdateMaterialStockQuantityIncr_decreaseToZero() {
+        // mock 数据（两条台账行，数量都是 10）
+        MesWmMaterialStockDO stock = createMaterialStockPojo(o -> {});
+        MesWmMaterialStockDO otherStock = createMaterialStockPojo(o -> {});
+        materialStockMapper.insert(stock);
+        materialStockMapper.insert(otherStock);
+
+        // 调用：扣减数量正好等于库存
+        materialStockService.updateMaterialStockQuantityIncr(stock.getId(), new BigDecimal("-10"), true);
+        // 断言：正好扣到 0，别的台账行不变
+        assertStockQuantity("0", stock.getId());
+        assertStockQuantity("10", otherStock.getId());
+    }
+
+    @Test
+    public void testUpdateMaterialStockQuantityIncr_insufficient() {
+        // mock 数据（要扣减的台账行数量 10；另一条台账行数量充足）
+        MesWmMaterialStockDO stock = createMaterialStockPojo(o -> {});
+        MesWmMaterialStockDO otherStock = createMaterialStockPojo(o -> o.setQuantity(new BigDecimal("100")));
+        materialStockMapper.insert(stock);
+        materialStockMapper.insert(otherStock);
+
+        // 调用，并断言异常：扣减数量只比库存多 0.01
+        assertServiceException(() -> materialStockService.updateMaterialStockQuantityIncr(
+                stock.getId(), new BigDecimal("-10.01"), true), WM_MATERIAL_STOCK_INSUFFICIENT);
+        // 断言：两条台账行的数量都不变
+        assertStockQuantity("10", stock.getId());
+        assertStockQuantity("100", otherStock.getId());
+    }
+
+    @Test
+    public void testUpdateMaterialStockQuantityIncr_allowNegative() {
+        // mock 数据（两条台账行，数量都是 10）
+        MesWmMaterialStockDO stock = createMaterialStockPojo(o -> {});
+        MesWmMaterialStockDO otherStock = createMaterialStockPojo(o -> {});
+        materialStockMapper.insert(stock);
+        materialStockMapper.insert(otherStock);
+
+        // 调用：扣减数量比库存多 0.01，但明确不校验库存充足
+        materialStockService.updateMaterialStockQuantityIncr(stock.getId(), new BigDecimal("-10.01"), false);
+        // 断言：库存扣成负数，别的台账行不变
+        assertStockQuantity("-0.01", stock.getId());
+        assertStockQuantity("10", otherStock.getId());
+    }
+
+    private void assertStockQuantity(String expected, Long stockId) {
+        assertEquals(0, new BigDecimal(expected).compareTo(materialStockMapper.selectById(stockId).getQuantity()));
     }
 
     private MesWmMaterialStockDO createMaterialStockPojo(Consumer<MesWmMaterialStockDO> consumer) {

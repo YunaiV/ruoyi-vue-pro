@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
 import cn.iocoder.yudao.module.mp.controller.admin.user.vo.MpUserPageReqVO;
 import cn.iocoder.yudao.module.mp.controller.admin.user.vo.MpUserUpdateReqVO;
@@ -45,6 +46,9 @@ import static cn.iocoder.yudao.module.mp.enums.ErrorCodeConstants.USER_UPDATE_TA
 public class MpUserServiceImpl implements MpUserService {
 
     @Resource
+    private MpUserMapper mpUserMapper;
+
+    @Resource
     @Lazy // 延迟加载，解决循环依赖的问题
     private MpAccountService mpAccountService;
 
@@ -52,16 +56,13 @@ public class MpUserServiceImpl implements MpUserService {
     @Lazy // 延迟加载，解决循环依赖的问题
     private MpServiceFactory mpServiceFactory;
 
-    @Resource
-    private MpUserMapper mpUserMapper;
-
     @Override
     public MpUserDO getUser(Long id) {
         return mpUserMapper.selectById(id);
     }
 
     @Override
-    public MpUserDO getUser(String appId, String openId) {
+    public MpUserDO getUserByAppIdAndOpenid(String appId, String openId) {
         return mpUserMapper.selectByAppIdAndOpenid(appId, openId);
     }
 
@@ -113,6 +114,13 @@ public class MpUserServiceImpl implements MpUserService {
         }
     }
 
+    /**
+     * 同步一页公众号粉丝：从公众号拉取一页 openid，分批获取粉丝信息并保存
+     *
+     * @param account 公众号账号
+     * @param nextOpenid 这一页的起始 openid，为空时从头开始
+     * @return 下一页的起始 openid；为空表示已经同步完毕
+     */
     private String syncUser0(MpAccountDO account, String nextOpenid) throws WxErrorException {
         // 第一步，从公众号流式加载粉丝
         WxMpService mpService = mpServiceFactory.getRequiredMpService(account.getId());
@@ -126,19 +134,25 @@ public class MpUserServiceImpl implements MpUserService {
         for (List<String> openids : openidsList) {
             log.info("[syncUser][批量加载粉丝信息，openids({})]", openids);
             List<WxMpUser> wxUsers = mpService.getUserService().userInfoList(openids);
-            batchSaveUser(account, wxUsers);
+            saveUserList(account, wxUsers);
         }
 
         // 返回下一次的 nextOpenId
         return wxUserList.getNextOpenid();
     }
 
-    private void batchSaveUser(MpAccountDO account, List<WxMpUser> wxUsers) {
+    /**
+     * 保存一批公众号粉丝：按 appId + openid 匹配，已存在的更新，不存在的批量插入
+     *
+     * @param account 公众号账号
+     * @param wxUsers 公众号粉丝的信息列表
+     */
+    private void saveUserList(MpAccountDO account, List<WxMpUser> wxUsers) {
         if (CollUtil.isEmpty(wxUsers)) {
             return;
         }
         // 1. 获得数据库已保存的粉丝列表
-        List<MpUserDO> dbUsers = mpUserMapper.selectListByAppIdAndOpenid(account.getAppId(),
+        List<MpUserDO> dbUsers = mpUserMapper.selectListByAppIdAndOpenids(account.getAppId(),
                 CollectionUtils.convertList(wxUsers, WxMpUser::getOpenId));
         Map<String, MpUserDO> openId2Users = CollectionUtils.convertMap(dbUsers, MpUserDO::getOpenid);
 
@@ -161,10 +175,10 @@ public class MpUserServiceImpl implements MpUserService {
     }
 
     @Override
-    public void updateUserUnsubscribe(String appId, String openid) {
+    public void updateUserUnsubscribed(String appId, String openid) {
         MpUserDO dbUser = mpUserMapper.selectByAppIdAndOpenid(appId, openid);
         if (dbUser == null) {
-            log.error("[updateUserUnsubscribe][微信公众号粉丝 appId({}) openid({}) 不存在]", appId, openid);
+            log.warn("[updateUserUnsubscribed][微信公众号粉丝 appId({}) openid({}) 不存在]", appId, openid);
             return;
         }
         mpUserMapper.updateById(new MpUserDO().setId(dbUser.getId()).setSubscribeStatus(CommonStatusEnum.DISABLE.getStatus())
@@ -180,10 +194,16 @@ public class MpUserServiceImpl implements MpUserService {
         updateUserTag(user.getAppId(), user.getOpenid(), updateReqVO.getTagIds());
 
         // 第二步，更新基本信息到数据库
-        MpUserDO updateObj = MpUserConvert.INSTANCE.convert(updateReqVO).setId(user.getId());
+        MpUserDO updateObj = BeanUtils.toBean(updateReqVO, MpUserDO.class).setId(user.getId());
         mpUserMapper.updateById(updateObj);
     }
 
+    /**
+     * 校验公众号粉丝存在
+     *
+     * @param id 编号
+     * @return 公众号粉丝
+     */
     private MpUserDO validateUserExists(Long id) {
         MpUserDO user = mpUserMapper.selectById(id);
         if (user == null) {
@@ -192,6 +212,13 @@ public class MpUserServiceImpl implements MpUserService {
         return user;
     }
 
+    /**
+     * 更新粉丝在公众号平台的标签：先取消原有的全部标签，再逐个打上新标签
+     *
+     * @param appId 公众号 appId
+     * @param openid 粉丝的 openid
+     * @param tagIds 公众号的标签编号数组，为空表示只取消原有标签
+     */
     private void updateUserTag(String appId, String openid, List<Long> tagIds) {
         WxMpService mpService = mpServiceFactory.getRequiredMpService(appId);
         try {

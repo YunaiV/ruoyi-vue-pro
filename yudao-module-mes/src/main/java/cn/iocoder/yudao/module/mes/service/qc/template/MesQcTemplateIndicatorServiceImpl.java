@@ -29,7 +29,7 @@ public class MesQcTemplateIndicatorServiceImpl implements MesQcTemplateIndicator
     private MesQcTemplateIndicatorMapper templateIndicatorMapper;
 
     @Resource
-    @Lazy
+    @Lazy // 延迟加载，避免循环依赖
     private MesQcTemplateService templateService;
 
     @Override
@@ -61,6 +61,9 @@ public class MesQcTemplateIndicatorServiceImpl implements MesQcTemplateIndicator
         templateIndicatorMapper.deleteById(id);
     }
 
+    /**
+     * 校验质检方案-检测指标项存在
+     */
     private void validateTemplateIndicatorExists(Long id) {
         if (templateIndicatorMapper.selectById(id) == null) {
             throw exception(QC_TEMPLATE_INDICATOR_NOT_EXISTS);

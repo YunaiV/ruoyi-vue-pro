@@ -50,6 +50,6 @@ public interface ApiErrorLogService {
      * @param exceedDay   超过多少天就进行清理
      * @param deleteLimit 清理的间隔条数
      */
-    Integer cleanErrorLog(Integer exceedDay, Integer deleteLimit);
+    Integer cleanApiErrorLog(Integer exceedDay, Integer deleteLimit);
 
 }

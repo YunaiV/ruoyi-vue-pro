@@ -8,8 +8,9 @@ import cn.iocoder.yudao.module.im.controller.admin.group.vo.member.ImGroupMember
 import cn.iocoder.yudao.module.im.dal.dataobject.group.ImGroupMemberDO;
 import cn.iocoder.yudao.module.im.dal.mysql.group.ImGroupMemberMapper;
 import cn.iocoder.yudao.module.im.enums.group.ImGroupMemberRoleEnum;
+import cn.iocoder.yudao.module.im.service.message.ImGroupMessageService;
+import cn.iocoder.yudao.module.im.service.message.dto.ImGroupMessageSendDTO;
 import cn.iocoder.yudao.module.im.service.websocket.ImWebSocketService;
-import cn.iocoder.yudao.module.im.service.websocket.notification.message.ImGroupMessageNotification;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
@@ -38,7 +39,7 @@ public class ImGroupMemberServiceImplTest extends BaseMockitoUnitTest {
     @Mock
     private ImWebSocketService webSocketService;
     @Mock
-    private cn.iocoder.yudao.module.im.service.message.ImGroupMessageService groupMessageService;
+    private ImGroupMessageService groupMessageService;
 
     // ========== addGroupMember ==========
 
@@ -75,15 +76,16 @@ public class ImGroupMemberServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testAddGroupMember_existingDisabledRecovers() {
-        // 准备：已存在且 DISABLE，应重置为 ENABLE 并重置 role 为 MEMBER
+        // mock 方法（已存在且 DISABLE，应重置为 ENABLE 并重置 role 为 MEMBER）
         ImGroupMemberDO exists = ImGroupMemberDO.builder().id(50L).groupId(10L).userId(1L)
                 .status(CommonStatusEnum.DISABLE.getStatus())
                 .role(ImGroupMemberRoleEnum.ADMIN.getRole()).build();
         when(groupMemberMapper.selectByGroupIdAndUserId(10L, 1L)).thenReturn(exists);
 
+        // 调用
         ImGroupMemberDO result = groupMemberService.addGroupMember(10L, 1L);
-
-        verify(groupMemberMapper).updateRejoinFields(eq(50L), eq(CommonStatusEnum.ENABLE.getStatus()),
+        // 断言
+        verify(groupMemberMapper).updateForRejoinById(eq(50L), eq(CommonStatusEnum.ENABLE.getStatus()),
                 any(), eq(ImGroupMemberRoleEnum.NORMAL.getRole()), isNull(), isNull());
         assertEquals(CommonStatusEnum.ENABLE.getStatus(), result.getStatus());
         assertEquals(ImGroupMemberRoleEnum.NORMAL.getRole(), result.getRole());
@@ -107,11 +109,11 @@ public class ImGroupMemberServiceImplTest extends BaseMockitoUnitTest {
         assertEquals(80L, result.getId());
     }
 
-    // ========== addGroupMembers ==========
+    // ========== addGroupMemberList ==========
 
     @Test
-    public void testAddGroupMembers_mixedInsertAndUpdate() {
-        // 准备：用户 2 不存在（新增），用户 3 已存在且 DISABLE（恢复），用户 4 已存在且 ENABLE（跳过）
+    public void testAddGroupMemberList_mixedInsertAndUpdate() {
+        // mock 方法（用户 2 不存在，新增；用户 3 已存在且 DISABLE，恢复；用户 4 已存在且 ENABLE，跳过）
         ImGroupMemberDO exist3 = ImGroupMemberDO.builder().id(30L).groupId(10L).userId(3L)
                 .status(CommonStatusEnum.DISABLE.getStatus()).build();
         ImGroupMemberDO exist4 = ImGroupMemberDO.builder().id(40L).groupId(10L).userId(4L)
@@ -120,18 +122,17 @@ public class ImGroupMemberServiceImplTest extends BaseMockitoUnitTest {
                 .thenReturn(ListUtil.of(exist3, exist4));
 
         // 调用
-        groupMemberService.addGroupMembers(10L, ListUtil.of(2L, 3L, 4L));
-
+        groupMemberService.addGroupMemberList(10L, ListUtil.of(2L, 3L, 4L));
         // 断言：updates 只有用户 3；inserts 只有用户 2
-        verify(groupMemberMapper).updateRejoinFields(eq(30L), eq(CommonStatusEnum.ENABLE.getStatus()),
+        verify(groupMemberMapper).updateForRejoinById(eq(30L), eq(CommonStatusEnum.ENABLE.getStatus()),
                 any(), eq(ImGroupMemberRoleEnum.NORMAL.getRole()), isNull(), isNull());
         verify(groupMemberMapper).insertBatch(argThat((List<ImGroupMemberDO> list) ->
                 list.size() == 1 && list.get(0).getUserId().equals(2L)));
     }
 
     @Test
-    public void testAddGroupMembers_allExisting_onlyUpdates() {
-        // 准备：传入的 3 个用户都已有记录（全部 DISABLE） → 只做 update，不做 insert
+    public void testAddGroupMemberList_allExisting_onlyUpdates() {
+        // mock 方法（传入的 2 个用户都已有记录且 DISABLE → 只做 update，不做 insert）
         List<ImGroupMemberDO> existing = ListUtil.of(
                 ImGroupMemberDO.builder().id(1L).groupId(10L).userId(2L)
                         .status(CommonStatusEnum.DISABLE.getStatus()).build(),
@@ -141,28 +142,30 @@ public class ImGroupMemberServiceImplTest extends BaseMockitoUnitTest {
         when(groupMemberMapper.selectListByGroupIdAndUserIds(eq(10L), anyCollection()))
                 .thenReturn(existing);
 
-        groupMemberService.addGroupMembers(10L, ListUtil.of(2L, 3L));
-
-        verify(groupMemberMapper, times(2)).updateRejoinFields(anyLong(), eq(CommonStatusEnum.ENABLE.getStatus()),
+        // 调用
+        groupMemberService.addGroupMemberList(10L, ListUtil.of(2L, 3L));
+        // 断言
+        verify(groupMemberMapper, times(2)).updateForRejoinById(anyLong(), eq(CommonStatusEnum.ENABLE.getStatus()),
                 any(), eq(ImGroupMemberRoleEnum.NORMAL.getRole()), isNull(), isNull());
         verify(groupMemberMapper, never()).insertBatch(anyList());
     }
 
     @Test
-    public void testAddGroupMembers_allNew_onlyInserts() {
-        // 准备：都不存在 → 只做 insert
+    public void testAddGroupMemberList_allNew_onlyInserts() {
+        // mock 方法（都不存在 → 只做 insert）
         when(groupMemberMapper.selectListByGroupIdAndUserIds(eq(10L), anyCollection()))
                 .thenReturn(ListUtil.of());
 
-        groupMemberService.addGroupMembers(10L, ListUtil.of(2L, 3L));
-
-        verify(groupMemberMapper, never()).updateRejoinFields(anyLong(), anyInt(), any(), anyInt(), any(), any());
+        // 调用
+        groupMemberService.addGroupMemberList(10L, ListUtil.of(2L, 3L));
+        // 断言
+        verify(groupMemberMapper, never()).updateForRejoinById(anyLong(), anyInt(), any(), anyInt(), any(), any());
         verify(groupMemberMapper).insertBatch(anyList());
     }
 
     @Test
-    public void testAddGroupMembers_allExistingEnabled_nothingHappens() {
-        // 准备：都已存在且 ENABLE → 既不 update 也不 insert
+    public void testAddGroupMemberList_allExistingEnabled_nothingHappens() {
+        // mock 方法（都已存在且 ENABLE → 既不 update 也不 insert）
         List<ImGroupMemberDO> existing = ListUtil.of(
                 ImGroupMemberDO.builder().id(1L).groupId(10L).userId(2L)
                         .status(CommonStatusEnum.ENABLE.getStatus()).build()
@@ -170,25 +173,25 @@ public class ImGroupMemberServiceImplTest extends BaseMockitoUnitTest {
         when(groupMemberMapper.selectListByGroupIdAndUserIds(eq(10L), anyCollection()))
                 .thenReturn(existing);
 
-        groupMemberService.addGroupMembers(10L, ListUtil.of(2L));
-
-        verify(groupMemberMapper, never()).updateRejoinFields(anyLong(), anyInt(), any(), anyInt(), any(), any());
+        // 调用
+        groupMemberService.addGroupMemberList(10L, ListUtil.of(2L));
+        // 断言
+        verify(groupMemberMapper, never()).updateForRejoinById(anyLong(), anyInt(), any(), anyInt(), any(), any());
         verify(groupMemberMapper, never()).insertBatch(anyList());
     }
 
     @Test
-    public void testAddGroupMembers_batchInsertDuplicateFallback() {
-        // 准备：两个新增成员，批量插入失败时降级为逐个 addGroupMember
+    public void testAddGroupMemberList_batchInsertDuplicateFallback() {
+        // mock 方法（两个新增成员，批量插入失败时降级为逐个 addGroupMember）
         when(groupMemberMapper.selectListByGroupIdAndUserIds(eq(10L), anyCollection()))
                 .thenReturn(ListUtil.of());
         doThrow(new DuplicateKeyException("concurrent batch insert"))
                 .when(groupMemberMapper).insertBatch(anyList());
-        // addGroupMember 单条兜底逻辑
+        // mock 方法（addGroupMember 单条兜底逻辑）
         when(groupMemberMapper.selectByGroupIdAndUserId(eq(10L), anyLong())).thenReturn(null);
 
         // 调用
-        groupMemberService.addGroupMembers(10L, ListUtil.of(2L, 3L));
-
+        groupMemberService.addGroupMemberList(10L, ListUtil.of(2L, 3L));
         // 断言：降级为逐条调用 insert
         verify(groupMemberMapper, times(2)).insert(any(ImGroupMemberDO.class));
     }
@@ -229,36 +232,41 @@ public class ImGroupMemberServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testUpdateGroupMember_success() {
+        // mock 方法（成员存在）
         ImGroupMemberDO member = ImGroupMemberDO.builder().id(50L).groupId(10L).userId(1L)
                 .status(CommonStatusEnum.ENABLE.getStatus()).build();
         when(groupMemberMapper.selectByGroupIdAndUserId(10L, 1L)).thenReturn(member);
 
+        // 准备参数
         ImGroupMemberUpdateReqVO reqVO = new ImGroupMemberUpdateReqVO()
                 .setGroupId(10L).setSilent(true).setDisplayUserName("昵称");
 
+        // 调用
         groupMemberService.updateGroupMember(1L, reqVO);
-
+        // 断言
         ArgumentCaptor<ImGroupMemberDO> captor = ArgumentCaptor.forClass(ImGroupMemberDO.class);
         verify(groupMemberMapper).updateById(captor.capture());
         assertEquals(50L, captor.getValue().getId());
         assertTrue(captor.getValue().getSilent());
-        // 公开字段昵称变化 → 全员在线同步 GROUP_MEMBER_NICKNAME_UPDATE
-        verify(groupMessageService).sendGroupMessage(eq(1L), any(cn.iocoder.yudao.module.im.service.message.dto.ImGroupMessageSendDTO.class));
-        // 个人字段 silent 变化 → 仅自己多端同步 GROUP_MEMBER_SETTING_UPDATE
+        // 断言：公开字段昵称变化 → 全员在线同步 GROUP_MEMBER_NICKNAME_UPDATE
+        verify(groupMessageService).sendGroupMessage(eq(1L), any(ImGroupMessageSendDTO.class));
+        // 断言：个人字段 silent 变化 → 仅自己多端同步 GROUP_MEMBER_SETTING_UPDATE
         verify(groupMessageService).sendGroupMessage(eq(1L), eq(ListUtil.of(1L)),
-                any(cn.iocoder.yudao.module.im.service.message.dto.ImGroupMessageSendDTO.class));
+                any(ImGroupMessageSendDTO.class));
     }
 
-    // ========== removeGroupMember ==========
+    // ========== updateGroupMemberQuit ==========
 
     @Test
-    public void testRemoveGroupMember_success() {
+    public void testUpdateGroupMemberQuit_success() {
+        // mock 方法（有效成员）
         ImGroupMemberDO member = ImGroupMemberDO.builder().id(50L).groupId(10L).userId(1L)
                 .status(CommonStatusEnum.ENABLE.getStatus()).build();
         when(groupMemberMapper.selectByGroupIdAndUserId(10L, 1L)).thenReturn(member);
 
-        groupMemberService.removeGroupMember(10L, 1L);
-
+        // 调用
+        groupMemberService.updateGroupMemberQuit(10L, 1L);
+        // 断言：按编号更新为已退出，并记录退出时间
         ArgumentCaptor<ImGroupMemberDO> captor = ArgumentCaptor.forClass(ImGroupMemberDO.class);
         verify(groupMemberMapper).updateById(captor.capture());
         assertEquals(50L, captor.getValue().getId());
@@ -267,36 +275,61 @@ public class ImGroupMemberServiceImplTest extends BaseMockitoUnitTest {
     }
 
     @Test
-    public void testRemoveGroupMember_notInGroup() {
+    public void testUpdateGroupMemberQuit_notInGroup() {
+        // mock 方法（不是群成员）
         when(groupMemberMapper.selectByGroupIdAndUserId(10L, 1L)).thenReturn(null);
 
+        // 调用，并断言异常
         ServiceException exception = assertThrows(ServiceException.class,
-                () -> groupMemberService.removeGroupMember(10L, 1L));
+                () -> groupMemberService.updateGroupMemberQuit(10L, 1L));
         assertEquals(GROUP_MEMBER_NOT_IN_GROUP.getCode(), exception.getCode());
+        // 断言：不更新成员
+        verify(groupMemberMapper, never()).updateById(any(ImGroupMemberDO.class));
     }
 
-    // ========== removeGroupMembers ==========
+    // ========== updateGroupMemberListQuitByGroupIdAndUserIds ==========
 
     @Test
-    public void testRemoveGroupMembers_batch() {
-        groupMemberService.removeGroupMembers(10L, ListUtil.of(2L, 3L));
+    public void testUpdateGroupMemberListQuitByGroupIdAndUserIds() {
+        // 准备参数
+        List<Long> userIds = ListUtil.of(2L, 3L);
 
+        // 调用
+        groupMemberService.updateGroupMemberListQuitByGroupIdAndUserIds(10L, userIds);
+        // 断言：只把这批用户中的有效成员更新为已退出，并记录退出时间
         ArgumentCaptor<ImGroupMemberDO> captor = ArgumentCaptor.forClass(ImGroupMemberDO.class);
-        verify(groupMemberMapper).updateByGroupIdAndUserIdsAndStatus(eq(10L), anyCollection(),
+        verify(groupMemberMapper).updateListByGroupIdAndUserIdsAndStatus(eq(10L), eq(userIds),
                 eq(CommonStatusEnum.ENABLE.getStatus()), captor.capture());
         assertEquals(CommonStatusEnum.DISABLE.getStatus(), captor.getValue().getStatus());
         assertNotNull(captor.getValue().getQuitTime());
     }
 
     @Test
-    public void testRemoveGroupMembersByGroupId() {
-        groupMemberService.removeGroupMembersByGroupId(10L);
-
+    public void testUpdateGroupMemberListQuitByGroupId() {
+        // 调用
+        groupMemberService.updateGroupMemberListQuitByGroupId(10L);
+        // 断言：把群内全部有效成员更新为已退出，并记录退出时间
         ArgumentCaptor<ImGroupMemberDO> captor = ArgumentCaptor.forClass(ImGroupMemberDO.class);
-        verify(groupMemberMapper).updateByGroupIdAndStatus(eq(10L),
+        verify(groupMemberMapper).updateListByGroupIdAndStatus(eq(10L),
                 eq(CommonStatusEnum.ENABLE.getStatus()), captor.capture());
         assertEquals(CommonStatusEnum.DISABLE.getStatus(), captor.getValue().getStatus());
         assertNotNull(captor.getValue().getQuitTime());
+    }
+
+    // ========== updateGroupMemberMuteEndTime ==========
+
+    @Test
+    public void testUpdateGroupMemberMuteEndTime_cancel() {
+        // mock 方法（有效成员）
+        ImGroupMemberDO member = ImGroupMemberDO.builder().id(50L).groupId(10L).userId(1L)
+                .status(CommonStatusEnum.ENABLE.getStatus()).build();
+        when(groupMemberMapper.selectByGroupIdAndUserId(10L, 1L)).thenReturn(member);
+
+        // 调用：到期时间传 null 表示取消禁言
+        groupMemberService.updateGroupMemberMuteEndTime(10L, 1L, null);
+        // 断言：走显式置空的更新，不走会跳过 null 的 updateById
+        verify(groupMemberMapper).updateMuteEndTimeToNullById(50L);
+        verify(groupMemberMapper, never()).updateById(any(ImGroupMemberDO.class));
     }
 
     // ========== getActiveGroupMemberUserIdsByGroupId ==========

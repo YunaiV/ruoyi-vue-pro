@@ -121,7 +121,7 @@ public class PayWalletRechargeControllerSecurityTest {
         // 调用
         assertTrue(controller.updateWalletRechargerPaid(reqDTO).getData());
         // 断言
-        verify(walletRechargeService).updateWalletRechargerPaid(eq(1L), eq(2L));
+        verify(walletRechargeService).updateWalletRechargePaid(eq(1L), eq(2L));
         verifyNoInteractions(permissionApi);
     }
 

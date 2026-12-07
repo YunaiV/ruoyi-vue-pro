@@ -99,28 +99,28 @@ public class PmsWorkItemUserSortServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testUpdateWorkItemUserSort_success() {
+    public void testUpdateWorkItemUserSortList_success() {
         // mock 数据
         PmsProjectDO project = new PmsProjectDO().setName("测试项目").setType(1).setLevel(1);
         projectMapper.insert(project);
-        workItemUserSortService.updateWorkItemUserSort(project.getId(), List.of(50L, 51L), 238L);
-        workItemUserSortService.updateWorkItemUserSort(project.getId(), List.of(50L, 51L), 239L);
+        workItemUserSortService.updateWorkItemUserSortList(project.getId(), Arrays.asList(50L, 51L), 238L);
+        workItemUserSortService.updateWorkItemUserSortList(project.getId(), Arrays.asList(50L, 51L), 239L);
 
         // 调用：连续调整个人排序，并移除不再位于待规划区域的工作项
-        workItemUserSortService.updateWorkItemUserSort(project.getId(), List.of(51L, 50L), 238L);
-        workItemUserSortService.updateWorkItemUserSort(project.getId(), List.of(50L), 238L);
+        workItemUserSortService.updateWorkItemUserSortList(project.getId(), Arrays.asList(51L, 50L), 238L);
+        workItemUserSortService.updateWorkItemUserSortList(project.getId(), Collections.singletonList(50L), 238L);
 
         // 断言：仅保留当前顺序，不影响其他用户的个人排序
         List<PmsWorkItemUserSortDO> userSorts = workItemUserSortMapper
                 .selectListByProjectIdAndUserId(project.getId(), 238L);
-        assertEquals(List.of(50L), convertList(userSorts, PmsWorkItemUserSortDO::getWorkItemId));
+        assertEquals(Collections.singletonList(50L), convertList(userSorts, PmsWorkItemUserSortDO::getWorkItemId));
         assertEquals(1, userSorts.get(0).getSort());
-        assertEquals(List.of(50L, 51L), convertList(workItemUserSortMapper
+        assertEquals(Arrays.asList(50L, 51L), convertList(workItemUserSortMapper
                 .selectListByProjectIdAndUserId(project.getId(), 239L), PmsWorkItemUserSortDO::getWorkItemId));
     }
 
     @Test
-    public void testUpdateWorkItemUserSort_repeated() {
+    public void testUpdateWorkItemUserSortList_repeated() {
         // mock 数据
         PmsProjectDO project = new PmsProjectDO().setName("测试项目").setType(1).setLevel(1);
         projectMapper.insert(project);
@@ -131,9 +131,9 @@ public class PmsWorkItemUserSortServiceImplTest extends BaseDbUnitTest {
         Long secondId = randomLongId();
 
         // 调用：连续保存三次，覆盖同一排序记录重复删除的情况
-        workItemUserSortService.updateWorkItemUserSort(projectId, Arrays.asList(firstId, secondId), userId);
-        workItemUserSortService.updateWorkItemUserSort(projectId, Arrays.asList(secondId, firstId), userId);
-        workItemUserSortService.updateWorkItemUserSort(projectId, Arrays.asList(firstId, secondId), userId);
+        workItemUserSortService.updateWorkItemUserSortList(projectId, Arrays.asList(firstId, secondId), userId);
+        workItemUserSortService.updateWorkItemUserSortList(projectId, Arrays.asList(secondId, firstId), userId);
+        workItemUserSortService.updateWorkItemUserSortList(projectId, Arrays.asList(firstId, secondId), userId);
 
         // 断言
         List<PmsWorkItemUserSortDO> userSorts = workItemUserSortMapper.selectListByProjectIdAndUserId(projectId, userId);
@@ -143,7 +143,7 @@ public class PmsWorkItemUserSortServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testUpdateWorkItemUserSort_deletedRecords() {
+    public void testUpdateWorkItemUserSortList_deletedRecords() {
         // mock 数据
         PmsProjectDO project = new PmsProjectDO().setName("测试项目").setType(1).setLevel(1);
         projectMapper.insert(project);
@@ -156,7 +156,7 @@ public class PmsWorkItemUserSortServiceImplTest extends BaseDbUnitTest {
         PmsWorkItemUserSortDO otherProject = insertUserSort(randomLongId(), workItemId, userId, false);
 
         // 调用
-        workItemUserSortService.updateWorkItemUserSort(projectId, Collections.singletonList(workItemId), userId);
+        workItemUserSortService.updateWorkItemUserSortList(projectId, Collections.singletonList(workItemId), userId);
 
         // 断言：历史记录被清理，其他用户和项目的排序不受影响
         assertEquals(1, workItemUserSortMapper.selectListByProjectIdAndUserId(projectId, userId).size());
@@ -166,7 +166,7 @@ public class PmsWorkItemUserSortServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testUpdateWorkItemUserSort_empty() {
+    public void testUpdateWorkItemUserSortList_empty() {
         // mock 数据
         PmsProjectDO project = new PmsProjectDO().setName("测试项目").setType(1).setLevel(1);
         projectMapper.insert(project);
@@ -177,35 +177,35 @@ public class PmsWorkItemUserSortServiceImplTest extends BaseDbUnitTest {
         insertUserSort(projectId, workItemId, userId, true);
 
         // 调用
-        workItemUserSortService.updateWorkItemUserSort(projectId, Collections.emptyList(), userId);
+        workItemUserSortService.updateWorkItemUserSortList(projectId, Collections.emptyList(), userId);
 
         // 断言
         assertEquals(0, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM pms_work_item_user_sort", Integer.class));
     }
 
     @Test
-    public void testUpdateWorkItemUserSort_projectNotExists() {
+    public void testUpdateWorkItemUserSortList_projectNotExists() {
         // 调用，并断言异常
-        assertServiceException(() -> workItemUserSortService.updateWorkItemUserSort(999L,
-                List.of(50L), 238L), PROJECT_NOT_EXISTS);
+        assertServiceException(() -> workItemUserSortService.updateWorkItemUserSortList(999L,
+                Collections.singletonList(50L), 238L), PROJECT_NOT_EXISTS);
         assertEquals(0L, workItemUserSortMapper.selectCount());
     }
 
     @Test
-    public void testUpdateWorkItemUserSort_projectDeleted() {
+    public void testUpdateWorkItemUserSortList_projectDeleted() {
         // mock 数据
         PmsProjectDO project = new PmsProjectDO().setName("测试项目").setType(1).setLevel(1);
         projectMapper.insert(project);
         projectMapper.deleteById(project.getId());
 
         // 调用，并断言异常
-        assertServiceException(() -> workItemUserSortService.updateWorkItemUserSort(project.getId(),
-                List.of(50L), 238L), PROJECT_NOT_EXISTS);
+        assertServiceException(() -> workItemUserSortService.updateWorkItemUserSortList(project.getId(),
+                Collections.singletonList(50L), 238L), PROJECT_NOT_EXISTS);
         assertEquals(0L, workItemUserSortMapper.selectCount());
     }
 
     @Test
-    public void testUpdateWorkItemUserSort_projectStatusInvalid() {
+    public void testUpdateWorkItemUserSortList_projectStatusInvalid() {
         // mock 数据
         PmsProjectDO project = new PmsProjectDO().setName("测试项目").setType(1).setLevel(1)
                 .setStatus(PmsProjectStatusEnum.RECYCLED.getStatus());
@@ -214,15 +214,15 @@ public class PmsWorkItemUserSortServiceImplTest extends BaseDbUnitTest {
                 .setWorkItemId(50L).setUserId(238L).setSort(1));
 
         // 调用，并断言异常
-        assertServiceException(() -> workItemUserSortService.updateWorkItemUserSort(project.getId(),
-                List.of(51L), 238L), PROJECT_STATUS_INVALID);
+        assertServiceException(() -> workItemUserSortService.updateWorkItemUserSortList(project.getId(),
+                Collections.singletonList(51L), 238L), PROJECT_STATUS_INVALID);
         // 断言：拒绝更新时保留原有个人排序
-        assertEquals(List.of(50L), convertList(workItemUserSortMapper
+        assertEquals(Collections.singletonList(50L), convertList(workItemUserSortMapper
                 .selectListByProjectIdAndUserId(project.getId(), 238L), PmsWorkItemUserSortDO::getWorkItemId));
     }
 
     @Test
-    public void testUpdateWorkItemUserSort_concurrent() throws Exception {
+    public void testUpdateWorkItemUserSortList_concurrent() throws Exception {
         // mock 数据
         PmsProjectDO project = new PmsProjectDO().setName("测试项目").setType(1).setLevel(1);
         projectMapper.insert(project);
@@ -240,7 +240,7 @@ public class PmsWorkItemUserSortServiceImplTest extends BaseDbUnitTest {
                     try {
                         startLatch.await();
                         for (int count = 0; count < 5; count++) {
-                            workItemUserSortService.updateWorkItemUserSort(project.getId(), List.of(51L, 50L), 238L);
+                            workItemUserSortService.updateWorkItemUserSortList(project.getId(), Arrays.asList(51L, 50L), 238L);
                         }
                         return null;
                     } finally {
@@ -260,12 +260,12 @@ public class PmsWorkItemUserSortServiceImplTest extends BaseDbUnitTest {
         // 断言：没有重复的有效记录，顺序与最后一次保存一致
         List<PmsWorkItemUserSortDO> userSorts = workItemUserSortMapper
                 .selectListByProjectIdAndUserId(project.getId(), 238L);
-        assertEquals(List.of(51L, 50L), convertList(userSorts, PmsWorkItemUserSortDO::getWorkItemId));
-        assertEquals(List.of(1, 2), convertList(userSorts, PmsWorkItemUserSortDO::getSort));
+        assertEquals(Arrays.asList(51L, 50L), convertList(userSorts, PmsWorkItemUserSortDO::getWorkItemId));
+        assertEquals(Arrays.asList(1, 2), convertList(userSorts, PmsWorkItemUserSortDO::getSort));
     }
 
     @Test
-    public void testDeleteWorkItemUserSortByWorkItemId_success() {
+    public void testDeleteWorkItemUserSortListByWorkItemId_success() {
         // mock 数据
         Long projectId = randomLongId();
         Long userId = randomLongId();
@@ -275,7 +275,7 @@ public class PmsWorkItemUserSortServiceImplTest extends BaseDbUnitTest {
         PmsWorkItemUserSortDO other = insertUserSort(projectId, randomLongId(), userId, false);
 
         // 调用
-        workItemUserSortService.deleteWorkItemUserSortByWorkItemId(workItemId);
+        workItemUserSortService.deleteWorkItemUserSortListByWorkItemId(workItemId);
 
         // 断言
         assertPojoEquals(other, workItemUserSortMapper.selectById(other.getId()), "createTime", "updateTime");
@@ -283,7 +283,7 @@ public class PmsWorkItemUserSortServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testDeleteWorkItemUserSortByProjectId_success() {
+    public void testDeleteWorkItemUserSortListByProjectId_success() {
         // mock 数据
         Long projectId = randomLongId();
         Long userId = randomLongId();
@@ -293,7 +293,7 @@ public class PmsWorkItemUserSortServiceImplTest extends BaseDbUnitTest {
         PmsWorkItemUserSortDO other = insertUserSort(randomLongId(), workItemId, userId, false);
 
         // 调用
-        workItemUserSortService.deleteWorkItemUserSortByProjectId(projectId);
+        workItemUserSortService.deleteWorkItemUserSortListByProjectId(projectId);
 
         // 断言
         assertPojoEquals(other, workItemUserSortMapper.selectById(other.getId()), "createTime", "updateTime");
@@ -314,13 +314,13 @@ public class PmsWorkItemUserSortServiceImplTest extends BaseDbUnitTest {
         TenantContextHolder.setTenantId(0L);
 
         // 调用，并断言：三个清理入口均保留其他租户的记录
-        workItemUserSortService.updateWorkItemUserSort(projectId, Collections.emptyList(), userId);
+        workItemUserSortService.updateWorkItemUserSortList(projectId, Collections.emptyList(), userId);
         assertEquals(1, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM pms_work_item_user_sort", Integer.class));
         insertUserSort(projectId, workItemId, userId, false);
-        workItemUserSortService.deleteWorkItemUserSortByWorkItemId(workItemId);
+        workItemUserSortService.deleteWorkItemUserSortListByWorkItemId(workItemId);
         assertEquals(1, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM pms_work_item_user_sort", Integer.class));
         insertUserSort(projectId, workItemId, userId, false);
-        workItemUserSortService.deleteWorkItemUserSortByProjectId(projectId);
+        workItemUserSortService.deleteWorkItemUserSortListByProjectId(projectId);
         assertEquals(1, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM pms_work_item_user_sort", Integer.class));
         assertEquals(1L, jdbcTemplate.queryForObject("SELECT tenant_id FROM pms_work_item_user_sort", Long.class));
     }

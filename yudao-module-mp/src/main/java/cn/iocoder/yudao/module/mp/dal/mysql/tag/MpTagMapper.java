@@ -9,6 +9,11 @@ import org.apache.ibatis.annotations.Mapper;
 
 import java.util.List;
 
+/**
+ * 公众号标签 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface MpTagMapper extends BaseMapperX<MpTagDO> {
 

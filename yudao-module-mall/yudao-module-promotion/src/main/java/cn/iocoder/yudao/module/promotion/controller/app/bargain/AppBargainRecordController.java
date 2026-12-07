@@ -128,7 +128,7 @@ public class AppBargainRecordController {
         // 2. 判断是否满助力
         BargainActivityDO activity = bargainActivityService.getBargainActivity(activityId);
         if (activity != null
-            && bargainHelpService.getBargainHelpCountByActivity(activityId, userId) >= activity.getBargainCount()) {
+            && bargainHelpService.getBargainHelpCountByActivityIdAndUserId(activityId, userId) >= activity.getBargainCount()) {
             return AppBargainRecordDetailRespVO.HELP_ACTION_FULL;
         }
         // 3. 允许助力

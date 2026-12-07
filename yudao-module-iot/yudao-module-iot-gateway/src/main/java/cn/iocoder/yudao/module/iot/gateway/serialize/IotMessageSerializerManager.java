@@ -25,7 +25,7 @@ public class IotMessageSerializerManager {
         for (IotSerializeTypeEnum type : IotSerializeTypeEnum.values()) {
             IotMessageSerializer serializer = createSerializer(type);
             serializerMap.put(type, serializer);
-            log.info("[IotSerializerManager][序列化器 {} 创建成功]", type);
+            log.info("[IotMessageSerializerManager][序列化器 {} 创建成功]", type);
         }
     }
 

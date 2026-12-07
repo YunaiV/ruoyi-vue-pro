@@ -10,6 +10,11 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 
+/**
+ * {@link InEnum} 集合校验器，适用于 Collection 字段，要求每个元素都在枚举的 {@link ArrayValuable#array()} 候选值中
+ *
+ * 集合为 null 或空集合时放行；集合中的每个元素须出现在枚举候选值中。校验失败时，提示语中的 {value} 替换为合法候选值
+ */
 public class InEnumCollectionValidator implements ConstraintValidator<InEnum, Collection<?>> {
 
     private List<?> values;
@@ -36,7 +41,7 @@ public class InEnumCollectionValidator implements ConstraintValidator<InEnum, Co
         // 校验不通过，自定义提示语句
         context.disableDefaultConstraintViolation(); // 禁用默认的 message 的值
         context.buildConstraintViolationWithTemplate(context.getDefaultConstraintMessageTemplate()
-                .replaceAll("\\{value}", CollUtil.join(list, ","))).addConstraintViolation(); // 重新添加错误提示语句
+                .replace("{value}", values.toString())).addConstraintViolation(); // 重新添加错误提示语句
         return false;
     }
 

@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.pms.service.kb.content;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.pms.controller.admin.kb.content.vo.folder.PmsKnowledgeFolderMoveReqVO;
 import cn.iocoder.yudao.module.pms.controller.admin.kb.content.vo.folder.PmsKnowledgeFolderSaveReqVO;
@@ -98,7 +98,7 @@ public class PmsKnowledgeFolderServiceImpl implements PmsKnowledgeFolderService 
         // 1.3 校验内容编辑权限
         contentPermissionService.validateContentPermissionWritable(folder.getPermissionId(), folder.getLibraryId(), userId);
         // 1.4 校验文件夹属于请求知识库
-        if (ObjectUtil.notEqual(folder.getLibraryId(), saveReqVO.getLibraryId())) {
+        if (ObjUtil.notEqual(folder.getLibraryId(), saveReqVO.getLibraryId())) {
             throw exception(KNOWLEDGE_FOLDER_PARENT_INVALID);
         }
 
@@ -118,7 +118,7 @@ public class PmsKnowledgeFolderServiceImpl implements PmsKnowledgeFolderService 
         contentPermissionService.validateContentPermissionDeletable(folder.getPermissionId(), folder.getLibraryId(), userId);
 
         // 2. 获得文件夹、子文件夹及其中的文档
-        List<PmsKnowledgeFolderDO> folders = getFolderDescendants(folder);
+        List<PmsKnowledgeFolderDO> folders = getFolderDescendantList(folder);
         List<PmsKnowledgeDocumentDO> documents = documentService.getDocumentListByFolderIds(
                 convertSet(folders, PmsKnowledgeFolderDO::getId));
 
@@ -150,7 +150,7 @@ public class PmsKnowledgeFolderServiceImpl implements PmsKnowledgeFolderService 
         }
 
         // 2. 禁止移动到自身或子文件夹
-        List<PmsKnowledgeFolderDO> folders = getFolderDescendants(folder);
+        List<PmsKnowledgeFolderDO> folders = getFolderDescendantList(folder);
         Set<Long> folderIds = convertSet(folders, PmsKnowledgeFolderDO::getId);
         if (folderIds.contains(moveReqVO.getTargetParentId())) {
             throw exception(KNOWLEDGE_FOLDER_MOVE_INVALID);
@@ -160,10 +160,10 @@ public class PmsKnowledgeFolderServiceImpl implements PmsKnowledgeFolderService 
         List<PmsKnowledgeDocumentDO> documents = documentService.getDocumentListByFolderIds(folderIds);
         Set<Long> sourcePermissionIds = new LinkedHashSet<>(convertSet(folders, PmsKnowledgeFolderDO::getPermissionId));
         sourcePermissionIds.addAll(convertSet(documents, PmsKnowledgeDocumentDO::getPermissionId));
-        Map<Long, Long> clonedPermissionIdMap = ObjectUtil.equal(folder.getLibraryId(), moveReqVO.getTargetLibraryId())
+        Map<Long, Long> clonedPermissionIdMap = ObjUtil.equals(folder.getLibraryId(), moveReqVO.getTargetLibraryId())
                 ? Collections.emptyMap()
-                : contentPermissionService.cloneContentPermissions(sourcePermissionIds, moveReqVO.getTargetLibraryId());
-        boolean crossLibrary = ObjectUtil.notEqual(folder.getLibraryId(), moveReqVO.getTargetLibraryId());
+                : contentPermissionService.cloneContentPermissionList(sourcePermissionIds, moveReqVO.getTargetLibraryId());
+        boolean crossLibrary = ObjUtil.notEqual(folder.getLibraryId(), moveReqVO.getTargetLibraryId());
 
         // 4. 更新目录位置，并同步子文件夹和文档所属知识库与权限
         for (PmsKnowledgeFolderDO item : folders) {
@@ -183,13 +183,13 @@ public class PmsKnowledgeFolderServiceImpl implements PmsKnowledgeFolderService 
         // 5. 跨知识库移动时同步关注和最近浏览记录的当前归属
         if (crossLibrary) {
             Set<Long> documentIds = convertSet(documents, PmsKnowledgeDocumentDO::getId);
-            favoriteService.updateFavoriteLibraryIdByEntityIds(folderIds, documentIds,
+            favoriteService.updateFavoriteListLibraryIdByEntityIds(folderIds, documentIds,
                     moveReqVO.getTargetLibraryId());
-            viewRecordService.updateViewRecordLibraryIdByEntityIds(folderIds, documentIds,
+            viewRecordService.updateViewRecordListLibraryIdByEntityIds(folderIds, documentIds,
                     moveReqVO.getTargetLibraryId());
         }
         if (CollUtil.isNotEmpty(clonedPermissionIdMap)) {
-            contentPermissionService.deleteUnusedContentPermissions(sourcePermissionIds);
+            contentPermissionService.deleteUnusedContentPermissionList(sourcePermissionIds);
         }
     }
 
@@ -228,11 +228,11 @@ public class PmsKnowledgeFolderServiceImpl implements PmsKnowledgeFolderService 
     }
 
     @Override
-    public void restoreFolderList(Collection<Long> ids) {
+    public void updateFolderListRestored(Collection<Long> ids) {
         if (CollUtil.isEmpty(ids)) {
             return;
         }
-        folderMapper.updateToRestoreByIds(ids, PmsKnowledgeDocumentStatusEnum.NORMAL.getStatus());
+        folderMapper.updateRestoredByIds(ids, PmsKnowledgeDocumentStatusEnum.NORMAL.getStatus());
     }
 
     @Override
@@ -262,6 +262,12 @@ public class PmsKnowledgeFolderServiceImpl implements PmsKnowledgeFolderService 
         return folders;
     }
 
+    /**
+     * 校验文件夹存在；已移入回收站的文件夹按不存在处理
+     *
+     * @param id 文件夹编号
+     * @return 文件夹
+     */
     private PmsKnowledgeFolderDO validateFolderExists(Long id) {
         PmsKnowledgeFolderDO folder = folderMapper.selectById(id);
         if (folder == null || PmsKnowledgeDocumentStatusEnum.RECYCLED.getStatus().equals(folder.getStatus())) {
@@ -270,12 +276,19 @@ public class PmsKnowledgeFolderServiceImpl implements PmsKnowledgeFolderService 
         return folder;
     }
 
+    /**
+     * 校验父文件夹属于同一知识库且处于正常状态
+     *
+     * @param libraryId 知识库编号
+     * @param parentId 父文件夹编号，为空或根节点时不校验
+     * @return 父文件夹；放在知识库根目录时返回 null
+     */
     private PmsKnowledgeFolderDO validateFolderParent(Long libraryId, Long parentId) {
         if (parentId == null || PmsKnowledgeFolderDO.PARENT_ID_ROOT.equals(parentId)) {
             return null;
         }
         PmsKnowledgeFolderDO parent = folderMapper.selectById(parentId);
-        if (parent == null || ObjectUtil.notEqual(libraryId, parent.getLibraryId())
+        if (parent == null || ObjUtil.notEqual(libraryId, parent.getLibraryId())
                 || !PmsKnowledgeDocumentStatusEnum.NORMAL.getStatus().equals(parent.getStatus())) {
             throw exception(KNOWLEDGE_FOLDER_PARENT_INVALID);
         }
@@ -285,7 +298,7 @@ public class PmsKnowledgeFolderServiceImpl implements PmsKnowledgeFolderService 
     /**
      * 获得根文件夹及其全部子文件夹，使用 visited 集合避免异常环形数据导致循环
      */
-    private List<PmsKnowledgeFolderDO> getFolderDescendants(PmsKnowledgeFolderDO root) {
+    private List<PmsKnowledgeFolderDO> getFolderDescendantList(PmsKnowledgeFolderDO root) {
         List<PmsKnowledgeFolderDO> folders = new ArrayList<>();
         folders.add(root);
         Set<Long> visitedFolderIds = new LinkedHashSet<>();

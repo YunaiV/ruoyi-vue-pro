@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.erp.service.sale;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.number.MoneyUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
@@ -117,7 +117,7 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
         if (updateReqVO.getSaleUserId() != null) {
             adminUserApi.validateUser(updateReqVO.getSaleUserId());
         }
-        // 1.5 校验订单项的有效性
+        // 1.5 校验出库项的有效性
         List<ErpSaleOutItemDO> saleOutItems = validateSaleOutItems(updateReqVO.getItems());
 
         // 2.1 更新出库
@@ -131,11 +131,16 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
         // 3.1 更新销售订单的出库数量
         updateSaleOrderOutCount(updateObj.getOrderId());
         // 3.2 注意：如果销售订单编号变更了，需要更新“老”销售订单的出库数量
-        if (ObjectUtil.notEqual(saleOut.getOrderId(), updateObj.getOrderId())) {
+        if (ObjUtil.notEqual(saleOut.getOrderId(), updateObj.getOrderId())) {
             updateSaleOrderOutCount(saleOut.getOrderId());
         }
     }
 
+    /**
+     * 计算销售出库的合计数量与金额
+     *
+     * 总金额 = 产品金额合计 + 税额合计 - 优惠金额 + 其它费用；优惠金额按优惠率计算，优惠率为空时按 0 处理
+     */
     private void calculateTotalPrice(ErpSaleOutDO saleOut, List<ErpSaleOutItemDO> saleOutItems) {
         saleOut.setTotalCount(getSumValue(saleOutItems, ErpSaleOutItemDO::getCount, BigDecimal::add));
         saleOut.setTotalProductPrice(getSumValue(saleOutItems, ErpSaleOutItemDO::getTotalPrice, BigDecimal::add, BigDecimal.ZERO));
@@ -149,14 +154,17 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
         saleOut.setTotalPrice(saleOut.getTotalPrice().subtract(saleOut.getDiscountPrice()).add(saleOut.getOtherPrice()));
     }
 
+    /**
+     * 重新汇总并更新销售订单的出库数量：按该订单下全部出库单的出库项汇总
+     */
     private void updateSaleOrderOutCount(Long orderId) {
         // 1.1 查询销售订单对应的销售出库单列表
         List<ErpSaleOutDO> saleOuts = saleOutMapper.selectListByOrderId(orderId);
         // 1.2 查询对应的销售订单项的出库数量
-        Map<Long, BigDecimal> returnCountMap = saleOutItemMapper.selectOrderItemCountSumMapByOutIds(
+        Map<Long, BigDecimal> outCountMap = saleOutItemMapper.selectOrderItemCountSumMapByOutIds(
                 convertList(saleOuts, ErpSaleOutDO::getId));
         // 2. 更新销售订单的出库数量
-        saleOrderService.updateSaleOrderOutCount(orderId, returnCountMap);
+        saleOrderService.updateSaleOrderOutCount(orderId, outCountMap);
     }
 
     @Override
@@ -169,7 +177,7 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
         if (saleOut.getStatus().equals(status)) {
             throw exception(approve ? SALE_OUT_APPROVE_FAIL : SALE_OUT_PROCESS_FAIL);
         }
-        // 1.3 校验已退款
+        // 1.3 校验已收款
         if (!approve && saleOut.getReceiptPrice().compareTo(BigDecimal.ZERO) > 0) {
             throw exception(SALE_OUT_PROCESS_FAIL_EXISTS_RECEIPT);
         }
@@ -194,7 +202,7 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
     }
 
     @Override
-    public void updateSaleInReceiptPrice(Long id, BigDecimal receiptPrice) {
+    public void updateSaleOutReceiptPrice(Long id, BigDecimal receiptPrice) {
         ErpSaleOutDO saleOut = saleOutMapper.selectById(id);
         if (saleOut.getReceiptPrice().compareTo(receiptPrice) == 0) {
             return;
@@ -205,9 +213,14 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
         saleOutMapper.updateById(new ErpSaleOutDO().setId(id).setReceiptPrice(receiptPrice));
     }
 
+    /**
+     * 校验出库项的产品存在且已启用，并转换为出库项列表
+     *
+     * 产品单位取产品当前的单位，产品金额、税额由后端按单价、数量、税率计算
+     */
     private List<ErpSaleOutItemDO> validateSaleOutItems(List<ErpSaleOutSaveReqVO.Item> list) {
         // 1. 校验产品存在
-        List<ErpProductDO> productList = productService.validProductList(
+        List<ErpProductDO> productList = productService.validateProductList(
                 convertSet(list, ErpSaleOutSaveReqVO.Item::getProductId));
         Map<Long, ErpProductDO> productMap = convertMap(productList, ErpProductDO::getId);
         // 2. 转化为 ErpSaleOutItemDO 列表
@@ -223,6 +236,9 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
         }));
     }
 
+    /**
+     * 按销售出库编号整组更新出库项：对比新老数据后，批量新增、修改、删除
+     */
     private void updateSaleOutItemList(Long id, List<ErpSaleOutItemDO> newList) {
         // 第一步，对比新老数据，获得添加、修改、删除的列表
         List<ErpSaleOutItemDO> oldList = saleOutItemMapper.selectListByOutId(id);
@@ -244,7 +260,7 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void deleteSaleOut(List<Long> ids) {
+    public void deleteSaleOutList(List<Long> ids) {
         // 1. 校验不处于已审批
         List<ErpSaleOutDO> saleOuts = saleOutMapper.selectByIds(ids);
         if (CollUtil.isEmpty(saleOuts)) {
@@ -266,7 +282,6 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
             // 2.3 更新销售订单的出库数量
             updateSaleOrderOutCount(saleOut.getOrderId());
         });
-
     }
 
     private ErpSaleOutDO validateSaleOutExists(Long id) {
@@ -285,7 +300,7 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
     @Override
     public ErpSaleOutDO validateSaleOut(Long id) {
         ErpSaleOutDO saleOut = validateSaleOutExists(id);
-        if (ObjectUtil.notEqual(saleOut.getStatus(), ErpAuditStatus.APPROVE.getStatus())) {
+        if (ObjUtil.notEqual(saleOut.getStatus(), ErpAuditStatus.APPROVE.getStatus())) {
             throw exception(SALE_OUT_NOT_APPROVE);
         }
         return saleOut;

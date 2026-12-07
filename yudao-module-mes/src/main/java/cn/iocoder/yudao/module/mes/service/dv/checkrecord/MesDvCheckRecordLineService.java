@@ -42,7 +42,7 @@ public interface MesDvCheckRecordLineService {
      *
      * @param recordId 点检记录编号
      */
-    void deleteByRecordId(Long recordId);
+    void deleteCheckRecordLineByRecordId(Long recordId);
 
     /**
      * 批量创建点检记录明细

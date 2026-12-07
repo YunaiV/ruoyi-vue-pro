@@ -5,8 +5,6 @@ import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 
 /**
  * FMS 凭证字 DO
@@ -16,8 +14,6 @@ import lombok.ToString;
 @TableName("fms_voucher_word")
 @KeySequence("fms_voucher_word_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class FmsVoucherWordDO extends BaseDO {
 
     /**

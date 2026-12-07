@@ -65,9 +65,9 @@ public interface PmsWorkItemService {
      * 更新指定状态下全部工作项的语义状态
      *
      * @param statusId 状态编号
-     * @param statusType 语义状态
+     * @param status 语义状态，写入工作项的 status 列
      */
-    void updateWorkItemStatusTypeByStatusId(Long statusId, Integer statusType);
+    void updateWorkItemListStatusByStatusId(Long statusId, Integer status);
 
     /**
      * 获得指定状态下的工作项数量
@@ -84,7 +84,7 @@ public interface PmsWorkItemService {
      * @param targetStatusId 目标状态编号
      * @param targetStatus 目标语义状态
      */
-    void transferWorkItemStatus(Long sourceStatusId, Long targetStatusId, Integer targetStatus);
+    void updateWorkItemListStatusIdAndStatusByStatusId(Long sourceStatusId, Long targetStatusId, Integer targetStatus);
 
     /**
      * 规划工作项到迭代，或移回待规划
@@ -100,7 +100,7 @@ public interface PmsWorkItemService {
      * @param sortReqVO 排序信息
      * @param userId 用户编号
      */
-    void updateWorkItemSort(PmsWorkItemSortReqVO sortReqVO, Long userId);
+    void updateWorkItemListSort(PmsWorkItemSortReqVO sortReqVO, Long userId);
 
     /**
      * 更新待规划或迭代内工作项顺序
@@ -108,7 +108,7 @@ public interface PmsWorkItemService {
      * @param sortReqVO 排序信息
      * @param userId 用户编号
      */
-    void updateWorkItemPlanningSort(PmsWorkItemPlanningSortReqVO sortReqVO, Long userId);
+    void updateWorkItemListPlanningSort(PmsWorkItemPlanningSortReqVO sortReqVO, Long userId);
 
     /**
      * 归档工作项
@@ -154,7 +154,7 @@ public interface PmsWorkItemService {
      *
      * @param iterationId 迭代编号
      */
-    void clearWorkItemIterationId(Long iterationId);
+    void updateWorkItemListIterationIdToNullByIterationId(Long iterationId);
 
     /**
      * 获得工作项

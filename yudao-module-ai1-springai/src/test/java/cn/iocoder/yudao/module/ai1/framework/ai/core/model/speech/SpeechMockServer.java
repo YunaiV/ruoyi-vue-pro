@@ -8,6 +8,8 @@ import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -290,9 +292,9 @@ public class SpeechMockServer implements AutoCloseable {
      * 按固定大小切分字节，用于模拟任意分块边界
      */
     public static List<byte[]> split(byte[] data, int size) {
-        List<byte[]> chunks = new java.util.ArrayList<>();
+        List<byte[]> chunks = new ArrayList<>();
         for (int i = 0; i < data.length; i += size) {
-            chunks.add(java.util.Arrays.copyOfRange(data, i, Math.min(data.length, i + size)));
+            chunks.add(Arrays.copyOfRange(data, i, Math.min(data.length, i + size)));
         }
         return chunks;
     }
@@ -301,13 +303,13 @@ public class SpeechMockServer implements AutoCloseable {
      * 按指定位置切分字节：用于把边界精确放在多字节字符、base64、帧的中间
      */
     public static List<byte[]> splitAt(byte[] data, int... offsets) {
-        List<byte[]> chunks = new java.util.ArrayList<>();
+        List<byte[]> chunks = new ArrayList<>();
         int start = 0;
         for (int offset : offsets) {
-            chunks.add(java.util.Arrays.copyOfRange(data, start, offset));
+            chunks.add(Arrays.copyOfRange(data, start, offset));
             start = offset;
         }
-        chunks.add(java.util.Arrays.copyOfRange(data, start, data.length));
+        chunks.add(Arrays.copyOfRange(data, start, data.length));
         return chunks;
     }
 

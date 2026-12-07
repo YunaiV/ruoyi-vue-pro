@@ -101,7 +101,7 @@ public class AiSessionController {
     @GetMapping("/page")
     @Operation(summary = "获得会话分页", description = "管理端查看全部用户的会话")
     @PreAuthorize("@ss.hasPermission('ai1:session:query')")
-    public CommonResult<PageResult<AiSessionRespVO>> getSessionPage(@Valid AiSessionPageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiSessionRespVO>> getSessionPage(@Validated AiSessionPageReqVO pageReqVO) {
         PageResult<AiSessionDO> pageResult = sessionService.getSessionPage(pageReqVO);
         List<AiSessionRespVO> list = buildSessionList(pageResult.getList());
         Map<Long, Long> messageCountMap = sessionMessageService.getSessionMessageCountMap(convertSet(list, AiSessionRespVO::getId));

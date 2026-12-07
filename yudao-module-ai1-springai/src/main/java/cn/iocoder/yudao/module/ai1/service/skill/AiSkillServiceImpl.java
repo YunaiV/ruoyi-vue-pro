@@ -182,7 +182,7 @@ public class AiSkillServiceImpl implements AiSkillService {
     @Override
     public AiSkillDO validateSkillReadable(Long id, Long userId, boolean reviewer) {
         AiSkillDO skill = validateSkillExists(id);
-        if (reviewer || (skill.getUserId() != null && ObjUtil.equal(skill.getUserId(), userId))
+        if (reviewer || (skill.getUserId() != null && ObjUtil.equals(skill.getUserId(), userId))
                 || (Boolean.TRUE.equals(skill.getPublicStatus()) && CommonStatusEnum.isEnable(skill.getStatus()))) {
             return skill;
         }
@@ -244,6 +244,9 @@ public class AiSkillServiceImpl implements AiSkillService {
         validateSkillList(ids, skill -> AiCommonUtils.isResourcePublic(skill.getStatus(), skill.getPublicStatus()));
     }
 
+    /**
+     * 逐个校验技能存在且满足条件；不满足时抛出资源不可用
+     */
     private void validateSkillList(Collection<Long> ids, Predicate<AiSkillDO> predicate) {
         if (CollUtil.isEmpty(ids)) {
             return;
@@ -251,7 +254,7 @@ public class AiSkillServiceImpl implements AiSkillService {
         // 查询时按当前租户过滤，其它租户的技能视为不存在
         List<AiSkillDO> skills = skillMapper.selectByIds(ids);
         for (Long id : ids) {
-            AiSkillDO skill = CollUtil.findOne(skills, item -> ObjUtil.equal(item.getId(), id));
+            AiSkillDO skill = CollUtil.findOne(skills, item -> ObjUtil.equals(item.getId(), id));
             if (skill == null || !predicate.test(skill)) {
                 throw exception(AGENT_RESOURCE_NOT_ACCESSIBLE, "技能", skill != null ? skill.getName() : id);
             }
@@ -317,6 +320,9 @@ public class AiSkillServiceImpl implements AiSkillService {
         return result;
     }
 
+    /**
+     * 技能是否可被该用户使用：启用，且已公开或属于该用户
+     */
     private static boolean isSkillUsable(AiSkillDO skill, Long userId) {
         return AiCommonUtils.isResourceUsable(skill.getStatus(), skill.getPublicStatus(), skill.getUserId(), userId);
     }

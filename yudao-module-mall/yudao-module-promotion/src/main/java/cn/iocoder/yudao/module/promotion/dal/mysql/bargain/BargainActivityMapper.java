@@ -35,7 +35,7 @@ public interface BargainActivityMapper extends BaseMapperX<BargainActivityDO> {
      * 更新活动库存
      *
      * @param id    活动编号
-     * @param count 扣减的库存数量
+     * @param count 变更的库存数量：大于 0 表示增加；小于 0 表示扣减，扣减时要求剩余库存充足
      * @return 影响的行数
      */
     default int updateStock(Long id, int count) {
@@ -43,14 +43,14 @@ public interface BargainActivityMapper extends BaseMapperX<BargainActivityDO> {
         if (count > 0) {
             return update(null, new LambdaUpdateWrapper<BargainActivityDO>()
                     .eq(BargainActivityDO::getId, id)
-                    .setSql("stock = stock + " + count));
+                    .setIncrBy(BargainActivityDO::getStock, count));
         }
         // 情况二：扣减库存
         count = -count; // 取正
         return update(null, new LambdaUpdateWrapper<BargainActivityDO>()
                 .eq(BargainActivityDO::getId, id)
                 .ge(BargainActivityDO::getStock, count)
-                .setSql("stock = stock - " + count));
+                .setDecrBy(BargainActivityDO::getStock, count));
     }
 
     /**

@@ -3,7 +3,6 @@ package cn.iocoder.yudao.module.iot.dal.dataobject.thingmodel.model.dataType;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.validation.constraints.Max;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 
 /**
  * IoT 物模型数据类型为时间型或文本型的 DataSpec 定义
@@ -13,7 +12,6 @@ import lombok.EqualsAndHashCode;
  * @author HUIHUI
  */
 @Data
-@EqualsAndHashCode(callSuper = true)
 @JsonIgnoreProperties({"dataType"}) // 忽略子类中的 dataType 字段，从而避免重复
 public class ThingModelDateOrTextDataSpecs extends ThingModelDataSpecs {
 

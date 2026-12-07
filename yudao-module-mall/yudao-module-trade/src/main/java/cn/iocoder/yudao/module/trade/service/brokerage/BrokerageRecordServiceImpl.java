@@ -52,6 +52,7 @@ public class BrokerageRecordServiceImpl implements BrokerageRecordService {
 
     @Resource
     private BrokerageRecordMapper brokerageRecordMapper;
+
     @Resource
     private TradeConfigService tradeConfigService;
     @Resource
@@ -79,7 +80,7 @@ public class BrokerageRecordServiceImpl implements BrokerageRecordService {
         TradeConfigDO memberConfig = tradeConfigService.getTradeConfig();
         // 0 未启用分销功能
         if (memberConfig == null || !BooleanUtil.isTrue(memberConfig.getBrokerageEnabled())) {
-            log.error("[addBrokerage][增加佣金失败：brokerageEnabled 未配置，userId({}) brokerageUserId({}) bizType({}) list({})",
+            log.error("[addBrokerage][增加佣金失败：brokerageEnabled 未配置，userId({}) brokerageUserId({}) bizType({}) list({})]",
                     userId, brokerageUserId, bizType, list);
             return;
         }
@@ -256,7 +257,7 @@ public class BrokerageRecordServiceImpl implements BrokerageRecordService {
     }
 
     @Override
-    public List<UserBrokerageSummaryRespBO> getUserBrokerageSummaryListByUserId(Collection<Long> userIds,
+    public List<UserBrokerageSummaryRespBO> getUserBrokerageSummaryListByUserIds(Collection<Long> userIds,
                                                                                 Integer bizType, Integer status) {
         if (CollUtil.isEmpty(userIds)) {
             return Collections.emptyList();

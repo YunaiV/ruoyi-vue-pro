@@ -36,7 +36,7 @@ public class SysAdminUserParseFunction implements IParseFunction {
         // 获取用户信息
         AdminUserRespDTO user = adminUserApi.getUser(Long.parseLong(value.toString()));
         if (user == null) {
-            log.warn("[apply][获取用户{{}}为空", value);
+            log.warn("[apply][value({}) 获取用户为空]", value);
             return "";
         }
         // 返回格式 芋道源码(13888888888)

@@ -56,6 +56,6 @@ public interface ErpStockService {
      * @param count 增量数量：正数，表示增加；负数，表示减少
      * @return 更新后的库存
      */
-    BigDecimal updateStockCountIncrement(Long productId, Long warehouseId, BigDecimal count);
+    BigDecimal updateStockCountIncr(Long productId, Long warehouseId, BigDecimal count);
 
 }

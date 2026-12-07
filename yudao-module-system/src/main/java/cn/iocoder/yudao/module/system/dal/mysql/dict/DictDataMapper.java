@@ -12,6 +12,11 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 
+/**
+ * 字典数据 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface DictDataMapper extends BaseMapperX<DictDataDO> {
 
@@ -23,7 +28,7 @@ public interface DictDataMapper extends BaseMapperX<DictDataDO> {
         return selectOne(DictDataDO::getDictType, dictType, DictDataDO::getLabel, label);
     }
 
-    default List<DictDataDO> selectByDictTypeAndValues(String dictType, Collection<String> values) {
+    default List<DictDataDO> selectListByDictTypeAndValues(String dictType, Collection<String> values) {
         return selectList(new LambdaQueryWrapper<DictDataDO>().eq(DictDataDO::getDictType, dictType)
                 .in(DictDataDO::getValue, values));
     }

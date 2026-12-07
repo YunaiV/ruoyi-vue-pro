@@ -6,11 +6,9 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 
 @Schema(description = "管理后台 - AI 短剧对话模型流式生成 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
 public class AiDramaChatStreamReqVO extends AiDramaChatReqVO {
 
     @Schema(description = "生成类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")

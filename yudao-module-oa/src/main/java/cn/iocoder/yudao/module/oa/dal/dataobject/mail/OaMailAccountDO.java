@@ -8,8 +8,6 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 
 /**
  * OA 企业邮箱账号 DO
@@ -22,8 +20,6 @@ import lombok.ToString;
 @TableName("oa_mail_account")
 @KeySequence("oa_mail_account_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class OaMailAccountDO extends BaseDO {
 
     /**

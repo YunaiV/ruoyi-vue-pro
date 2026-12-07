@@ -3,13 +3,9 @@ package cn.iocoder.yudao.module.mes.controller.admin.dv.subject.vo;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 
 @Schema(description = "管理后台 - MES 点检保养项目分页 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class MesDvSubjectPageReqVO extends PageParam {
 
     @Schema(description = "项目编码", example = "CHK001")

@@ -17,7 +17,7 @@ import java.util.List;
 @Mapper
 public interface PointProductMapper extends BaseMapperX<PointProductDO> {
 
-    default List<PointProductDO> selectListByActivityId(Collection<Long> activityIds) {
+    default List<PointProductDO> selectListByActivityIds(Collection<Long> activityIds) {
         return selectList(PointProductDO::getActivityId, activityIds);
     }
 
@@ -25,12 +25,12 @@ public interface PointProductMapper extends BaseMapperX<PointProductDO> {
         return selectList(PointProductDO::getActivityId, activityId);
     }
 
-    default void updateByActivityId(PointProductDO pointProductDO) {
+    default void updateListByActivityId(PointProductDO pointProductDO) {
         update(pointProductDO, new LambdaUpdateWrapper<PointProductDO>()
                 .eq(PointProductDO::getActivityId, pointProductDO.getActivityId()));
     }
 
-    default PointProductDO selectListByActivityIdAndSkuId(Long activityId, Long skuId) {
+    default PointProductDO selectByActivityIdAndSkuId(Long activityId, Long skuId) {
         return selectOne(PointProductDO::getActivityId, activityId,
                 PointProductDO::getSkuId, skuId);
     }
@@ -38,7 +38,7 @@ public interface PointProductMapper extends BaseMapperX<PointProductDO> {
     /**
      * 更新活动库存（减少）
      *
-     * @param id    活动编号
+     * @param id    积分商城商品编号
      * @param count 扣减的库存数量(减少库存)
      * @return 影响的行数
      */
@@ -47,13 +47,13 @@ public interface PointProductMapper extends BaseMapperX<PointProductDO> {
         return update(null, new LambdaUpdateWrapper<PointProductDO>()
                 .eq(PointProductDO::getId, id)
                 .ge(PointProductDO::getStock, count)
-                .setSql("stock = stock - " + count));
+                .setDecrBy(PointProductDO::getStock, count));
     }
 
     /**
      * 更新活动库存（增加）
      *
-     * @param id    活动编号
+     * @param id    积分商城商品编号
      * @param count 需要增加的库存（增加库存）
      * @return 影响的行数
      */
@@ -61,6 +61,6 @@ public interface PointProductMapper extends BaseMapperX<PointProductDO> {
         Assert.isTrue(count > 0);
         return update(null, new LambdaUpdateWrapper<PointProductDO>()
                 .eq(PointProductDO::getId, id)
-                .setSql("stock = stock + " + count));
+                .setIncrBy(PointProductDO::getStock, count));
     }
 }

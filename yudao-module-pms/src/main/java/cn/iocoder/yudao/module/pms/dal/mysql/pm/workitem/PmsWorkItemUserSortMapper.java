@@ -9,6 +9,11 @@ import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
 
+/**
+ * PMS 工作项个人排序 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface PmsWorkItemUserSortMapper extends BaseMapperX<PmsWorkItemUserSortDO> {
 
@@ -20,14 +25,31 @@ public interface PmsWorkItemUserSortMapper extends BaseMapperX<PmsWorkItemUserSo
                 .orderByAsc(PmsWorkItemUserSortDO::getId));
     }
 
-    // 个人排序无需保留删除历史，物理删除避免重复排序时逻辑删除记录发生唯一键冲突
+    /**
+     * 物理删除用户在项目下的全部个人排序
+     *
+     * 个人排序无需保留删除历史，物理删除避免重复排序时逻辑删除记录发生唯一键冲突
+     *
+     * @param projectId 项目编号
+     * @param userId 用户编号
+     */
     @Delete("DELETE FROM pms_work_item_user_sort WHERE project_id = #{projectId} AND user_id = #{userId}")
-    void deleteByProjectIdAndUserId(@Param("projectId") Long projectId, @Param("userId") Long userId);
+    void deleteListByProjectIdAndUserId(@Param("projectId") Long projectId, @Param("userId") Long userId);
 
+    /**
+     * 物理删除工作项在全部用户下的个人排序，原因同 {@link #deleteListByProjectIdAndUserId(Long, Long)}
+     *
+     * @param workItemId 工作项编号
+     */
     @Delete("DELETE FROM pms_work_item_user_sort WHERE work_item_id = #{workItemId}")
-    void deleteByWorkItemId(@Param("workItemId") Long workItemId);
+    void deleteListByWorkItemId(@Param("workItemId") Long workItemId);
 
+    /**
+     * 物理删除项目下的全部个人排序，原因同 {@link #deleteListByProjectIdAndUserId(Long, Long)}
+     *
+     * @param projectId 项目编号
+     */
     @Delete("DELETE FROM pms_work_item_user_sort WHERE project_id = #{projectId}")
-    void deleteByProjectId(@Param("projectId") Long projectId);
+    void deleteListByProjectId(@Param("projectId") Long projectId);
 
 }

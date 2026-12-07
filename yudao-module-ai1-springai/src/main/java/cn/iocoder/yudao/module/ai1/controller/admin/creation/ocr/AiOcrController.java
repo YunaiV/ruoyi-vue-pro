@@ -20,6 +20,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Collections;
@@ -37,6 +38,7 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
 @Tag(name = "管理后台 - OCR 文字识别")
 @RestController
 @RequestMapping("/ai1/ocr")
+@Validated
 public class AiOcrController {
 
     @Resource
@@ -65,7 +67,7 @@ public class AiOcrController {
 
     @GetMapping("/my-page")
     @Operation(summary = "获得【我的】识别记录分页")
-    public CommonResult<PageResult<AiOcrRespVO>> getOcrMyPage(@Valid PageParam pageReqVO) {
+    public CommonResult<PageResult<AiOcrRespVO>> getOcrMyPage(@Validated PageParam pageReqVO) {
         PageResult<AiOcrDO> pageResult = ocrService.getOcrMyPage(getLoginUserId(), pageReqVO);
         return success(BeanUtils.toBean(pageResult, AiOcrRespVO.class));
     }
@@ -91,7 +93,7 @@ public class AiOcrController {
     @GetMapping("/page")
     @Operation(summary = "获得识别记录分页")
     @PreAuthorize("@ss.hasPermission('ai1:ocr:query')")
-    public CommonResult<PageResult<AiOcrRespVO>> getOcrPage(@Valid AiOcrPageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiOcrRespVO>> getOcrPage(@Validated AiOcrPageReqVO pageReqVO) {
         PageResult<AiOcrDO> pageResult = ocrService.getOcrPage(pageReqVO);
         return success(new PageResult<>(buildOcrList(pageResult.getList()), pageResult.getTotal()));
     }

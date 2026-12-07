@@ -29,12 +29,17 @@ import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
 import static cn.iocoder.yudao.module.pms.enums.ErrorCodeConstants.KNOWLEDGE_LIBRARY_ACCESS_DENIED;
 import static cn.iocoder.yudao.module.pms.enums.ErrorCodeConstants.KNOWLEDGE_LIBRARY_ADMIN_REQUIRED;
 import static cn.iocoder.yudao.module.pms.enums.ErrorCodeConstants.KNOWLEDGE_LIBRARY_CREATOR_CANNOT_REMOVE;
+import static cn.iocoder.yudao.module.pms.enums.ErrorCodeConstants.KNOWLEDGE_LIBRARY_DIRECT_MEMBER_NOT_EXISTS;
 import static cn.iocoder.yudao.module.pms.enums.ErrorCodeConstants.KNOWLEDGE_LIBRARY_MEMBERS_INVALID;
+import static cn.iocoder.yudao.module.pms.enums.ErrorCodeConstants.KNOWLEDGE_LIBRARY_WRITE_ACCESS_DENIED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -68,6 +73,7 @@ public class PmsKnowledgeLibraryMemberServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         Long libraryId = randomLongId();
         Long userId = randomLongId();
+        // mock 方法
         when(libraryService.getLibrary(libraryId)).thenReturn(randomLibraryDO(libraryId, false));
 
         // 调用，并断言异常
@@ -81,7 +87,9 @@ public class PmsKnowledgeLibraryMemberServiceImplTest extends BaseDbUnitTest {
         Long libraryId = randomLongId();
         Long userId = randomLongId();
         PmsKnowledgeLibraryDO library = randomLibraryDO(libraryId, false);
+        // mock 方法
         when(libraryService.getLibrary(libraryId)).thenReturn(library);
+        // mock 数据
         memberMapper.insert(randomMemberDO(libraryId, userId, null,
                 PmsKnowledgeLibraryMemberLevelEnum.MEMBER.getLevel()));
 
@@ -99,8 +107,10 @@ public class PmsKnowledgeLibraryMemberServiceImplTest extends BaseDbUnitTest {
         Long userId = randomLongId();
         Long deptId = randomLongId();
         PmsKnowledgeLibraryDO library = randomLibraryDO(libraryId, false);
+        // mock 方法
         when(libraryService.getLibrary(libraryId)).thenReturn(library);
         when(adminUserApi.getUser(userId)).thenReturn(new AdminUserRespDTO().setId(userId).setDeptId(deptId));
+        // mock 数据
         memberMapper.insert(randomMemberDO(libraryId, null, deptId,
                 PmsKnowledgeLibraryMemberLevelEnum.MEMBER.getLevel()));
 
@@ -118,8 +128,10 @@ public class PmsKnowledgeLibraryMemberServiceImplTest extends BaseDbUnitTest {
         Long userId = randomLongId();
         Long deptId = randomLongId();
         Long parentDeptId = randomLongId();
+        // mock 方法
         when(libraryService.getLibrary(libraryId)).thenReturn(randomLibraryDO(libraryId, false));
         when(adminUserApi.getUser(userId)).thenReturn(new AdminUserRespDTO().setId(userId).setDeptId(deptId));
+        // mock 数据
         memberMapper.insert(randomMemberDO(libraryId, null, parentDeptId,
                 PmsKnowledgeLibraryMemberLevelEnum.MEMBER.getLevel()));
 
@@ -138,6 +150,7 @@ public class PmsKnowledgeLibraryMemberServiceImplTest extends BaseDbUnitTest {
                 PmsKnowledgeLibraryMemberLevelEnum.MEMBER.getLevel()));
         memberMapper.insert(randomMemberDO(validLibraryId, userId, null,
                 PmsKnowledgeLibraryMemberLevelEnum.MEMBER.getLevel()));
+        // mock 方法
         when(libraryService.getLibraryIdList(null)).thenReturn(Collections.singletonList(validLibraryId));
 
         // 调用
@@ -202,7 +215,9 @@ public class PmsKnowledgeLibraryMemberServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         Long libraryId = randomLongId();
         Long userId = randomLongId();
+        // mock 方法
         when(libraryService.getLibrary(libraryId)).thenReturn(randomLibraryDO(libraryId, true));
+        // mock 数据
         memberMapper.insert(randomMemberDO(libraryId, userId, null,
                 PmsKnowledgeLibraryMemberLevelEnum.ADMIN.getLevel()));
 
@@ -215,7 +230,9 @@ public class PmsKnowledgeLibraryMemberServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         Long libraryId = randomLongId();
         Long userId = randomLongId();
+        // mock 方法
         when(libraryService.getLibrary(libraryId)).thenReturn(randomLibraryDO(libraryId, true));
+        // mock 数据
         memberMapper.insert(randomMemberDO(libraryId, userId, null,
                 PmsKnowledgeLibraryMemberLevelEnum.ADMIN.getLevel()));
 
@@ -228,7 +245,9 @@ public class PmsKnowledgeLibraryMemberServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         Long libraryId = randomLongId();
         Long userId = randomLongId();
+        // mock 方法
         when(libraryService.getLibrary(libraryId)).thenReturn(randomLibraryDO(libraryId, true));
+        // mock 数据
         memberMapper.insert(randomMemberDO(libraryId, userId, null,
                 PmsKnowledgeLibraryMemberLevelEnum.ADMIN.getLevel()));
 
@@ -242,9 +261,12 @@ public class PmsKnowledgeLibraryMemberServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         Long libraryId = randomLongId();
         Long creatorUserId = randomLongId();
+        // mock 方法
         when(libraryService.getLibrary(libraryId)).thenReturn(randomLibraryDO(libraryId, true));
+        // mock 数据
         memberMapper.insert(randomMemberDO(libraryId, creatorUserId, null,
                 PmsKnowledgeLibraryMemberLevelEnum.CREATOR.getLevel()));
+        // 准备参数
         PmsKnowledgeLibraryUpdateMemberListReqVO reqVO = new PmsKnowledgeLibraryUpdateMemberListReqVO()
                 .setLibraryId(libraryId).setMembers(Collections.singletonList(
                         new PmsKnowledgeLibraryUpdateMemberListReqVO.Member().setUserId(randomLongId())
@@ -264,7 +286,9 @@ public class PmsKnowledgeLibraryMemberServiceImplTest extends BaseDbUnitTest {
         Long creatorUserId = randomLongId();
         Long libraryId = randomLongId();
         Long deptId = randomLongId();
+        // mock 方法
         when(libraryService.getLibrary(libraryId)).thenReturn(randomLibraryDO(libraryId, false));
+        // mock 数据
         memberMapper.insert(randomMemberDO(libraryId, creatorUserId, null,
                 PmsKnowledgeLibraryMemberLevelEnum.CREATOR.getLevel()));
         // 准备参数
@@ -289,7 +313,9 @@ public class PmsKnowledgeLibraryMemberServiceImplTest extends BaseDbUnitTest {
         Long libraryId = randomLongId();
         Long memberUserId = randomLongId();
         Long oldMemberUserId = randomLongId();
+        // mock 方法
         when(libraryService.getLibrary(libraryId)).thenReturn(randomLibraryDO(libraryId, false));
+        // mock 数据
         memberMapper.insert(randomMemberDO(libraryId, creatorUserId, null,
                 PmsKnowledgeLibraryMemberLevelEnum.CREATOR.getLevel()));
         memberMapper.insert(randomMemberDO(libraryId, oldMemberUserId, null,
@@ -316,7 +342,9 @@ public class PmsKnowledgeLibraryMemberServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         Long creatorUserId = randomLongId();
         Long libraryId = randomLongId();
+        // mock 方法
         when(libraryService.getLibrary(libraryId)).thenReturn(randomLibraryDO(libraryId, false));
+        // mock 数据
         memberMapper.insert(randomMemberDO(libraryId, creatorUserId, null,
                 PmsKnowledgeLibraryMemberLevelEnum.CREATOR.getLevel()));
         // 准备参数
@@ -335,7 +363,9 @@ public class PmsKnowledgeLibraryMemberServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         Long userId = randomLongId();
         Long libraryId = randomLongId();
+        // mock 方法
         when(libraryService.getLibrary(libraryId)).thenReturn(randomLibraryDO(libraryId, false));
+        // mock 数据
         memberMapper.insert(randomMemberDO(libraryId, userId, null,
                 PmsKnowledgeLibraryMemberLevelEnum.MEMBER.getLevel()));
 
@@ -344,7 +374,7 @@ public class PmsKnowledgeLibraryMemberServiceImplTest extends BaseDbUnitTest {
 
         // 断言
         assertNull(memberMapper.selectByLibraryIdAndUserId(libraryId, userId));
-        verify(contentPermissionService).deleteContentPermissionMembersByLibraryId(libraryId, Collections.singleton(userId),
+        verify(contentPermissionService).deleteContentPermissionMemberListByLibraryId(libraryId, Collections.singleton(userId),
                 Collections.emptySet());
     }
 
@@ -353,13 +383,63 @@ public class PmsKnowledgeLibraryMemberServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         Long creatorUserId = randomLongId();
         Long libraryId = randomLongId();
+        // mock 方法
         when(libraryService.getLibrary(libraryId)).thenReturn(randomLibraryDO(libraryId, false));
+        // mock 数据
         memberMapper.insert(randomMemberDO(libraryId, creatorUserId, null,
                 PmsKnowledgeLibraryMemberLevelEnum.CREATOR.getLevel()));
 
         // 调用，并断言异常
         assertServiceException(() -> memberService.exitLibrary(libraryId, creatorUserId),
                 KNOWLEDGE_LIBRARY_CREATOR_CANNOT_REMOVE);
+    }
+
+    @Test
+    public void testValidateLibraryWritable_publicNonMemberDenied() {
+        // 准备参数
+        Long libraryId = randomLongId();
+        Long userId = randomLongId();
+        Long memberUserId = randomLongId();
+        // mock 方法（公开知识库，由后面的 getLibrary 桩返回，不写库）
+        PmsKnowledgeLibraryDO library = randomLibraryDO(libraryId, true);
+        // mock 数据（一名普通成员；非成员可读公开知识库但不可写）
+        memberMapper.insert(randomMemberDO(libraryId, memberUserId, null,
+                PmsKnowledgeLibraryMemberLevelEnum.MEMBER.getLevel()));
+        // mock 方法
+        when(libraryService.getLibrary(libraryId)).thenReturn(library);
+
+        // 调用：非成员可以读取公开知识库，成员可以写入
+        PmsKnowledgeLibraryDO readableLibrary = memberService.validateLibraryReadable(libraryId, userId);
+        PmsKnowledgeLibraryDO writableLibrary = memberService.validateLibraryWritable(libraryId, memberUserId);
+        // 断言
+        assertEquals(library, readableLibrary);
+        assertEquals(library, writableLibrary);
+
+        // 调用，并断言异常：非成员不能写入
+        assertServiceException(() -> memberService.validateLibraryWritable(libraryId, userId),
+                KNOWLEDGE_LIBRARY_WRITE_ACCESS_DENIED);
+    }
+
+    @Test
+    public void testExitLibrary_deptMemberDenied() {
+        // 准备参数
+        Long userId = randomLongId();
+        Long libraryId = randomLongId();
+        Long deptId = randomLongId();
+        // mock 数据（用户只通过所在部门成为成员，没有直接的成员记录）
+        memberMapper.insert(randomMemberDO(libraryId, null, deptId,
+                PmsKnowledgeLibraryMemberLevelEnum.MEMBER.getLevel()));
+        // mock 方法
+        when(libraryService.getLibrary(libraryId)).thenReturn(randomLibraryDO(libraryId, false));
+        when(adminUserApi.getUser(userId)).thenReturn(new AdminUserRespDTO().setId(userId).setDeptId(deptId));
+
+        // 调用，并断言异常
+        assertServiceException(() -> memberService.exitLibrary(libraryId, userId),
+                KNOWLEDGE_LIBRARY_DIRECT_MEMBER_NOT_EXISTS);
+        // 断言：部门成员记录仍在，也没有清理内容协作关系
+        assertNotNull(memberMapper.selectByLibraryIdAndDeptId(libraryId, deptId));
+        verify(contentPermissionService, never()).deleteContentPermissionMemberListByLibraryId(
+                anyLong(), anyCollection(), anyCollection());
     }
 
     // ========== 随机对象 ==========

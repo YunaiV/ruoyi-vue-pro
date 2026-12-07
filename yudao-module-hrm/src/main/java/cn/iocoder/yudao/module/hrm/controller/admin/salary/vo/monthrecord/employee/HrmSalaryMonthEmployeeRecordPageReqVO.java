@@ -6,13 +6,11 @@ import cn.iocoder.yudao.module.hrm.enums.salary.employee.HrmSalaryEmployeeChange
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 
 import java.util.List;
 
 @Schema(description = "管理后台 - HRM 员工工资表分页 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
 public class HrmSalaryMonthEmployeeRecordPageReqVO extends PageParam {
 
     @Schema(description = "工资表编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")

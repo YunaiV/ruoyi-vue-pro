@@ -23,8 +23,6 @@ import java.time.LocalDateTime;
 @TableName("mes_wm_batch")
 @KeySequence("mes_wm_batch_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

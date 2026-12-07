@@ -1,7 +1,6 @@
 package cn.iocoder.yudao.module.promotion.controller.app.combination;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.util.ObjectUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
@@ -64,7 +63,7 @@ public class AppCombinationActivityController {
     @PermitAll
     public CommonResult<List<AppCombinationActivityRespVO>> getCombinationActivityListByIds(@RequestParam("ids") List<Long> ids) {
         // 1. 获得开启的活动列表
-        List<CombinationActivityDO> activityList = activityService.getCombinationActivityListByIds(ids);
+        List<CombinationActivityDO> activityList = activityService.getCombinationActivityList(ids);
         activityList.removeIf(activity -> CommonStatusEnum.isDisable(activity.getStatus()));
         if (CollUtil.isEmpty(activityList)) {
             return success(Collections.emptyList());
@@ -84,12 +83,12 @@ public class AppCombinationActivityController {
         // 1. 获取活动
         CombinationActivityDO activity = activityService.getCombinationActivity(id);
         if (activity == null
-                || ObjectUtil.equal(activity.getStatus(), CommonStatusEnum.DISABLE.getStatus())) {
+                || CommonStatusEnum.isDisable(activity.getStatus())) {
             return success(null);
         }
 
         // 2. 获取活动商品
-        List<CombinationProductDO> products = activityService.getCombinationProductsByActivityId(activity.getId());
+        List<CombinationProductDO> products = activityService.getCombinationProductListByActivityId(activity.getId());
         return success(CombinationActivityConvert.INSTANCE.convert3(activity, products));
     }
 

@@ -51,12 +51,12 @@ public interface FmsSubjectService {
     void deleteSubjectList(FmsSubjectDeleteReqVO deleteReqVO, Long userId);
 
     /**
-     * 更新会计科目状态
+     * 批量更新会计科目状态，选中科目的全部下级科目一并更新
      *
      * @param statusReqVO 状态更新信息
      * @param userId 当前用户编号
      */
-    void updateSubjectStatus(FmsSubjectStatusReqVO statusReqVO, Long userId);
+    void updateSubjectListStatus(FmsSubjectStatusReqVO statusReqVO, Long userId);
 
     /**
      * 获得会计科目

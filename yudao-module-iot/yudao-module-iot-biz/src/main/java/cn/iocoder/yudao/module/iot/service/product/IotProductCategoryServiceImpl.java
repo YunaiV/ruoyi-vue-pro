@@ -35,10 +35,10 @@ public class IotProductCategoryServiceImpl implements IotProductCategoryService 
 
     @Resource
     private IotProductService productService;
-
     @Resource
     private IotDeviceService deviceService;
 
+    @Override
     public Long createProductCategory(IotProductCategorySaveReqVO createReqVO) {
         // 插入
         IotProductCategoryDO productCategory = BeanUtils.toBean(createReqVO, IotProductCategoryDO.class);
@@ -64,6 +64,11 @@ public class IotProductCategoryServiceImpl implements IotProductCategoryService 
         iotProductCategoryMapper.deleteById(id);
     }
 
+    /**
+     * 校验产品分类存在
+     *
+     * @param id 产品分类编号
+     */
     private void validateProductCategoryExists(Long id) {
         if (iotProductCategoryMapper.selectById(id) == null) {
             throw exception(PRODUCT_CATEGORY_NOT_EXISTS);

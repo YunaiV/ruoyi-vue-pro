@@ -3,13 +3,9 @@ package cn.iocoder.yudao.module.wms.controller.admin.md.item.vo.sku;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 
 @Schema(description = "管理后台 - WMS 商品 SKU 分页 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class WmsItemSkuPageReqVO extends PageParam {
 
     @Schema(description = "商品编号", example = "I00000001")

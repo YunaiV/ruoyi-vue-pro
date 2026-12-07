@@ -89,7 +89,7 @@ public class AiSessionMessageController {
     @Operation(summary = "获得会话消息分页", description = "管理端展开会话正文，按消息编号倒序取最新页，页内按时间正序")
     @PreAuthorize("@ss.hasPermission('ai1:session:query-message')")
     @ApiAccessLog(operateModule = "AI 会话", operateName = "查看会话消息正文", operateType = OperateTypeEnum.GET)
-    public CommonResult<PageResult<AiSessionMessageRespVO>> getSessionMessagePage(@Valid AiSessionMessagePageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiSessionMessageRespVO>> getSessionMessagePage(@Validated AiSessionMessagePageReqVO pageReqVO) {
         PageResult<AiSessionMessageDO> pageResult = sessionMessageService.getSessionMessagePage(pageReqVO);
         return success(new PageResult<>(sessionMessageService.buildSessionMessageRespList(
                 pageResult.getList()), pageResult.getTotal()));

@@ -106,6 +106,12 @@ public class NotifyTemplateServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetNotifyTemplatePage() {
+        // 准备参数
+        NotifyTemplatePageReqVO reqVO = new NotifyTemplatePageReqVO();
+        reqVO.setName("芋");
+        reqVO.setCode("est_01");
+        reqVO.setStatus(CommonStatusEnum.ENABLE.getStatus());
+        reqVO.setCreateTime(buildBetweenTime(2022, 2, 1, 2022, 2, 5));
         // mock 数据
         NotifyTemplateDO dbNotifyTemplate = randomPojo(NotifyTemplateDO.class, o -> { // 等会查询到
             o.setName("芋头");
@@ -122,12 +128,6 @@ public class NotifyTemplateServiceImplTest extends BaseDbUnitTest {
         notifyTemplateMapper.insert(cloneIgnoreId(dbNotifyTemplate, o -> o.setStatus(CommonStatusEnum.DISABLE.getStatus())));
         // 测试 createTime 不匹配
         notifyTemplateMapper.insert(cloneIgnoreId(dbNotifyTemplate, o -> o.setCreateTime(buildTime(2022, 1, 5))));
-        // 准备参数
-        NotifyTemplatePageReqVO reqVO = new NotifyTemplatePageReqVO();
-        reqVO.setName("芋");
-        reqVO.setCode("est_01");
-        reqVO.setStatus(CommonStatusEnum.ENABLE.getStatus());
-        reqVO.setCreateTime(buildBetweenTime(2022, 2, 1, 2022, 2, 5));
 
         // 调用
         PageResult<NotifyTemplateDO> pageResult = notifyTemplateService.getNotifyTemplatePage(reqVO);

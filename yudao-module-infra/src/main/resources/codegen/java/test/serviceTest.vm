@@ -3,8 +3,6 @@ package ${basePackage}.module.${table.moduleName}.service.${table.businessName};
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
-import ${jakartaPackage}.annotation.Resource;
-
 import ${baseFrameworkPackage}.test.core.ut.BaseDbUnitTest;
 
 import ${basePackage}.module.${table.moduleName}.controller.${sceneEnum.basePackage}.${table.businessName}.vo.*;
@@ -59,6 +57,11 @@ import static org.mockito.Mockito.*;
        #end
        #end
 #end
+## 特殊：树表专属逻辑（新增、修改时，父节点使用根节点，避免随机的父编号不存在）
+#if ( $table.templateType == 2 )
+#set ($TreeParentJavaField = $treeParentColumn.javaField.substring(0,1).toUpperCase() + ${treeParentColumn.javaField.substring(1)})##首字母大写
+#set ($TreeParentRoot = "${table.className}DO.${treeParentColumn_javaField_underlineCase.toUpperCase()}_ROOT")
+#end
 /**
  * {@link ${table.className}ServiceImpl} 的单元测试类
  *
@@ -76,7 +79,10 @@ public class ${table.className}ServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCreate${simpleClassName}_success() {
         // 准备参数
-        ${sceneEnum.prefixClass}${table.className}SaveReqVO createReqVO = randomPojo(${sceneEnum.prefixClass}${table.className}SaveReqVO.class).setId(null);
+        ${saveReqVOClass} createReqVO = randomPojo(${saveReqVOClass}.class).setId(null);
+#if ( $table.templateType == 2 )
+        createReqVO.set${TreeParentJavaField}(${TreeParentRoot}); // 父节点使用根节点
+#end
 
         // 调用
         ${primaryColumn.javaType} ${classNameVar}Id = ${classNameVar}Service.create${simpleClassName}(createReqVO);
@@ -93,21 +99,32 @@ public class ${table.className}ServiceImplTest extends BaseDbUnitTest {
         ${table.className}DO db${simpleClassName} = randomPojo(${table.className}DO.class);
         ${classNameVar}Mapper.insert(db${simpleClassName});// @Sql: 先插入出一条存在的数据
         // 准备参数
-        ${sceneEnum.prefixClass}${table.className}SaveReqVO updateReqVO = randomPojo(${sceneEnum.prefixClass}${table.className}SaveReqVO.class, o -> {
+        ${updateReqVOClass} updateReqVO = randomPojo(${updateReqVOClass}.class, o -> {
             o.setId(db${simpleClassName}.getId()); // 设置更新的 ID
+#if ( $table.templateType == 2 )
+            o.set${TreeParentJavaField}(${TreeParentRoot}); // 父节点使用根节点
+#end
         });
 
         // 调用
         ${classNameVar}Service.update${simpleClassName}(updateReqVO);
         // 校验是否更新正确
         ${table.className}DO ${classNameVar} = ${classNameVar}Mapper.selectById(updateReqVO.getId()); // 获取最新的
+#if ($voType == 20)
+        // DO 模式：Service 会 clean() 清空请求中的审计字段，由数据库维护，因此只比较业务字段
+        assertPojoEquals(updateReqVO, ${classNameVar}, "creator", "createTime", "updater", "updateTime");
+        // 校验创建信息保持不变
+        assertEquals(db${simpleClassName}.getCreator(), ${classNameVar}.getCreator());
+        assertEquals(db${simpleClassName}.getCreateTime(), ${classNameVar}.getCreateTime());
+#else
         assertPojoEquals(updateReqVO, ${classNameVar});
+#end
     }
 
     @Test
     public void testUpdate${simpleClassName}_notExists() {
         // 准备参数
-        ${sceneEnum.prefixClass}${table.className}SaveReqVO updateReqVO = randomPojo(${sceneEnum.prefixClass}${table.className}SaveReqVO.class);
+        ${updateReqVOClass} updateReqVO = randomPojo(${updateReqVOClass}.class);
 
         // 调用, 并断言异常
         assertServiceException(() -> ${classNameVar}Service.update${simpleClassName}(updateReqVO), ${simpleClassName_underlineCase.toUpperCase()}_NOT_EXISTS);

@@ -1,14 +1,13 @@
 package cn.iocoder.yudao.module.report.controller.admin.ajreport.dataset;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
-import cn.iocoder.yudao.framework.common.enums.ContentTypeEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.framework.common.util.servlet.ServletUtils;
 import cn.iocoder.yudao.module.report.controller.admin.ajreport.dataset.vo.*;
 import cn.iocoder.yudao.module.report.dal.dataobject.ajreport.dataset.AjDataSetDO;
-import cn.iocoder.yudao.module.report.framework.ajreport.core.util.AjServletUtils;
 import cn.iocoder.yudao.module.report.service.ajreport.dataset.AjDataSetService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -107,7 +106,7 @@ public class AjDataSetController {
     @PreAuthorize("@ss.hasPermission('report:aj:data-set:query')")
     public void exportDataSet(@RequestParam("ids") List<Long> ids, HttpServletResponse response) throws IOException {
         byte[] content = JsonUtils.toJsonByte(dataSetService.exportDataSetList(ids));
-        AjServletUtils.writeAttachment(response, "dataset.json", ContentTypeEnum.OCTET_STREAM.getType(), content);
+        ServletUtils.writeAttachment(response, "dataset.json", content);
     }
 
     @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

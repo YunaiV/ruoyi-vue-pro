@@ -3,13 +3,11 @@ package cn.iocoder.yudao.module.hrm.controller.admin.salary.vo.slip;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 
 import java.util.List;
 
 @Schema(description = "管理后台 - HRM 工资条分页 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
 public class HrmSalarySlipPageReqVO extends PageParam {
     @Schema(description = "工资条记录编号", example = "1024")
     private Long sendRecordId;

@@ -37,12 +37,12 @@ public class PayDemoOrderServiceImplTest extends BaseMockitoUnitTest {
         // mock 数据
         when(payDemoOrderMapper.selectById(eq(1L))).thenReturn(buildOrder(false));
         when(payOrderApi.getOrder(eq(100L))).thenReturn(buildPayOrder(100L, PayOrderStatusEnum.SUCCESS.getStatus(), 10, "1"));
-        when(payDemoOrderMapper.updateByIdAndPayed(eq(1L), eq(false), any())).thenReturn(1);
+        when(payDemoOrderMapper.updateByIdAndPayStatus(eq(1L), eq(false), any())).thenReturn(1);
 
         // 调用
         payDemoOrderService.updateDemoOrderPaid(1L, 100L);
         // 断言
-        verify(payDemoOrderMapper).updateByIdAndPayed(eq(1L), eq(false),
+        verify(payDemoOrderMapper).updateByIdAndPayStatus(eq(1L), eq(false),
                 argThat(updateObj -> updateObj.getPayStatus() && "mock".equals(updateObj.getPayChannelCode())));
     }
 
@@ -55,7 +55,7 @@ public class PayDemoOrderServiceImplTest extends BaseMockitoUnitTest {
         payDemoOrderService.updateDemoOrderPaid(1L, 100L);
         // 断言
         verifyNoInteractions(payOrderApi);
-        verify(payDemoOrderMapper, never()).updateByIdAndPayed(anyLong(), anyBoolean(), any());
+        verify(payDemoOrderMapper, never()).updateByIdAndPayStatus(anyLong(), anyBoolean(), any());
     }
 
     @Test
@@ -67,7 +67,7 @@ public class PayDemoOrderServiceImplTest extends BaseMockitoUnitTest {
         assertServiceException(() -> payDemoOrderService.updateDemoOrderPaid(1L, 200L),
                 DEMO_ORDER_UPDATE_PAID_FAIL_PAY_ORDER_ID_ERROR);
         verifyNoInteractions(payOrderApi);
-        verify(payDemoOrderMapper, never()).updateByIdAndPayed(anyLong(), anyBoolean(), any());
+        verify(payDemoOrderMapper, never()).updateByIdAndPayStatus(anyLong(), anyBoolean(), any());
     }
 
     @Test
@@ -80,7 +80,7 @@ public class PayDemoOrderServiceImplTest extends BaseMockitoUnitTest {
                 DEMO_ORDER_UPDATE_PAID_FAIL_PAY_ORDER_ID_ERROR);
         // 断言：不查询支付单，也不更新订单
         verifyNoInteractions(payOrderApi);
-        verify(payDemoOrderMapper, never()).updateByIdAndPayed(anyLong(), anyBoolean(), any());
+        verify(payDemoOrderMapper, never()).updateByIdAndPayStatus(anyLong(), anyBoolean(), any());
     }
 
     @Test
@@ -92,7 +92,7 @@ public class PayDemoOrderServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> payDemoOrderService.updateDemoOrderPaid(1L, 100L),
                 DEMO_ORDER_UPDATE_PAID_FAIL_PAY_ORDER_STATUS_NOT_SUCCESS);
-        verify(payDemoOrderMapper, never()).updateByIdAndPayed(anyLong(), anyBoolean(), any());
+        verify(payDemoOrderMapper, never()).updateByIdAndPayStatus(anyLong(), anyBoolean(), any());
     }
 
     @Test
@@ -104,7 +104,7 @@ public class PayDemoOrderServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> payDemoOrderService.updateDemoOrderPaid(1L, 100L),
                 DEMO_ORDER_UPDATE_PAID_FAIL_PAY_PRICE_NOT_MATCH);
-        verify(payDemoOrderMapper, never()).updateByIdAndPayed(anyLong(), anyBoolean(), any());
+        verify(payDemoOrderMapper, never()).updateByIdAndPayStatus(anyLong(), anyBoolean(), any());
     }
 
     @Test
@@ -116,7 +116,7 @@ public class PayDemoOrderServiceImplTest extends BaseMockitoUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> payDemoOrderService.updateDemoOrderPaid(1L, 100L),
                 DEMO_ORDER_UPDATE_PAID_FAIL_PAY_ORDER_ID_ERROR);
-        verify(payDemoOrderMapper, never()).updateByIdAndPayed(anyLong(), anyBoolean(), any());
+        verify(payDemoOrderMapper, never()).updateByIdAndPayStatus(anyLong(), anyBoolean(), any());
     }
 
     private static PayDemoOrderDO buildOrder(boolean payStatus) {

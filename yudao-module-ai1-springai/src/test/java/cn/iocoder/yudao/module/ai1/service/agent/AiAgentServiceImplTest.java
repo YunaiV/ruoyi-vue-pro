@@ -456,7 +456,7 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
                 + " \"systemPrompt\": \"你是售后客服\\n- 先确认订单号\"}");
         when(chatModel.call(any(Prompt.class))).thenReturn(response);
 
-        AiAgentDraftRespVO draft = agentService.generateAgentDraft(new AiAgentDraftGenerateReqVO().setDescription("售后"));
+        AiAgentDraftRespVO draft = agentService.generateAgentDraft(new AiAgentDraftGenerateReqVO().setDescription("售后"), OWNER_ID);
 
         // 原样返回，由 Agent 表单编辑，保存时再由 AiAgentSaveReqVO 校验
         assertEquals(" 售后助手 ", draft.getName());
@@ -469,6 +469,9 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
         verify(requestLogService).setCreateReqDTO(same(requestLog), same(response), eq("round:1"));
         verify(requestLogService, times(1)).createRequestLogAsync(same(requestLog));
         assertEquals(AiRequestLogStatusEnum.SUCCESS.getStatus(), requestLog.getStatus());
+        // 请求日志归属到调用者
+        verify(requestLogService).buildCreateReqDTO(any(), eq(OWNER_ID), eq(AiRequestLogBizTypeEnum.AGENT_DRAFT),
+                isNull(), any(AiModelDO.class));
         // 草稿不落库
         assertEquals(0, agentMapper.selectCount());
     }
@@ -480,7 +483,7 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
         ChatResponse response = chatResponse("{\"name\": \"只有名称\"}");
         when(chatModel.call(any(Prompt.class))).thenReturn(response);
 
-        assertServiceException(() -> agentService.generateAgentDraft(new AiAgentDraftGenerateReqVO().setDescription("售后")),
+        assertServiceException(() -> agentService.generateAgentDraft(new AiAgentDraftGenerateReqVO().setDescription("售后"), OWNER_ID),
                 AGENT_DRAFT_GENERATE_FAIL, "模型返回的内容无法解析，请重试");
         // 用量照常填充，失败日志只记一次；草稿不落库
         verify(requestLogService).setCreateReqDTO(same(requestLog), same(response), eq("round:1"));
@@ -498,7 +501,7 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
         ChatResponse response = chatResponse("```json\n{\"name\": \"售后助手\", \"systemPrompt\": \"你是售后客服\"}\n```");
         when(chatModel.call(any(Prompt.class))).thenReturn(response);
 
-        assertServiceException(() -> agentService.generateAgentDraft(new AiAgentDraftGenerateReqVO().setDescription("售后")),
+        assertServiceException(() -> agentService.generateAgentDraft(new AiAgentDraftGenerateReqVO().setDescription("售后"), OWNER_ID),
                 AGENT_DRAFT_GENERATE_FAIL, "模型返回的内容无法解析，请重试");
         verify(requestLogService, times(1)).createRequestLogAsync(same(requestLog));
         assertEquals(AiRequestLogStatusEnum.FAIL.getStatus(), requestLog.getStatus());
@@ -512,7 +515,7 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
         when(chatModel.call(any(Prompt.class))).thenThrow(new IllegalStateException("provider boom"));
 
         // 返回用户可读的文案，不透出提供商的异常信息
-        assertServiceException(() -> agentService.generateAgentDraft(new AiAgentDraftGenerateReqVO().setDescription("售后")),
+        assertServiceException(() -> agentService.generateAgentDraft(new AiAgentDraftGenerateReqVO().setDescription("售后"), OWNER_ID),
                 AGENT_DRAFT_GENERATE_FAIL, "模型调用失败，请稍后重试");
         verify(requestLogService, never()).setCreateReqDTO(any(), any(ChatResponse.class), any());
         verify(requestLogService, times(1)).createRequestLogAsync(same(requestLog));
@@ -529,7 +532,7 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
         when(chatModel.call(any(Prompt.class))).thenReturn(chatResponse("{\"name\": \"售后助手\", \"systemPrompt\": \"你是售后客服\"}"));
         doThrow(new TaskRejectedException("rejected")).when(requestLogService).createRequestLogAsync(same(requestLog));
 
-        AiAgentDraftRespVO draft = agentService.generateAgentDraft(new AiAgentDraftGenerateReqVO().setDescription("售后"));
+        AiAgentDraftRespVO draft = agentService.generateAgentDraft(new AiAgentDraftGenerateReqVO().setDescription("售后"), OWNER_ID);
         assertEquals("售后助手", draft.getName());
         verify(requestLogService, times(1)).createRequestLogAsync(same(requestLog));
     }
@@ -542,7 +545,7 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
         when(chatModel.call(any(Prompt.class))).thenThrow(new IllegalStateException("provider boom"));
         doThrow(new TaskRejectedException("rejected")).when(requestLogService).createRequestLogAsync(same(requestLog));
 
-        assertServiceException(() -> agentService.generateAgentDraft(new AiAgentDraftGenerateReqVO().setDescription("售后")),
+        assertServiceException(() -> agentService.generateAgentDraft(new AiAgentDraftGenerateReqVO().setDescription("售后"), OWNER_ID),
                 AGENT_DRAFT_GENERATE_FAIL, "模型调用失败，请稍后重试");
     }
 
@@ -551,7 +554,7 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
         when(modelService.getRequiredDefaultModel(eq(AiModelTypeEnum.CHAT.getType()))).thenReturn(model);
         ChatModel chatModel = mock(ChatModel.class);
         when(modelService.getChatModel(eq(20L))).thenReturn(chatModel);
-        when(requestLogService.buildCreateReqDTO(any(), any(), eq(AiRequestLogBizTypeEnum.AGENT_DRAFT), isNull(), same(model)))
+        when(requestLogService.buildCreateReqDTO(any(), eq(OWNER_ID), eq(AiRequestLogBizTypeEnum.AGENT_DRAFT), isNull(), same(model)))
                 .thenReturn(requestLog);
         return chatModel;
     }

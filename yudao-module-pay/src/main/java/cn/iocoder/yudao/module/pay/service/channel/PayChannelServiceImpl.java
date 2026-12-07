@@ -39,11 +39,10 @@ import static cn.iocoder.yudao.module.pay.enums.ErrorCodeConstants.*;
 public class PayChannelServiceImpl implements PayChannelService {
 
     @Resource
-    private PayClientFactory payClientFactory;
-
-    @Resource
     private PayChannelMapper payChannelMapper;
 
+    @Resource
+    private PayClientFactory payClientFactory;
     @Resource
     private Validator validator;
 
@@ -105,6 +104,12 @@ public class PayChannelServiceImpl implements PayChannelService {
         payChannelMapper.deleteById(id);
     }
 
+    /**
+     * 校验支付渠道存在
+     *
+     * @param id 渠道编号
+     * @return 支付渠道
+     */
     private PayChannelDO validateChannelExists(Long id) {
         PayChannelDO channel = payChannelMapper.selectById(id);
         if (channel == null) {
@@ -129,31 +134,36 @@ public class PayChannelServiceImpl implements PayChannelService {
     }
 
     @Override
-    public PayChannelDO validPayChannel(Long id) {
+    public PayChannelDO validatePayChannel(Long id) {
         PayChannelDO channel = payChannelMapper.selectById(id);
-        validPayChannel(channel);
+        validatePayChannel(channel);
         return channel;
     }
 
     @Override
-    public PayChannelDO validPayChannel(Long appId, String code) {
+    public PayChannelDO validatePayChannel(Long appId, String code) {
         PayChannelDO channel = payChannelMapper.selectByAppIdAndCode(appId, code);
-        validPayChannel(channel);
+        validatePayChannel(channel);
         return channel;
     }
 
-    private void validPayChannel(PayChannelDO channel) {
+    /**
+     * 校验支付渠道的有效性：存在 + 开启
+     *
+     * @param channel 待校验的支付渠道
+     */
+    private void validatePayChannel(PayChannelDO channel) {
         if (channel == null) {
             throw exception(CHANNEL_NOT_FOUND);
         }
-        if (CommonStatusEnum.DISABLE.getStatus().equals(channel.getStatus())) {
+        if (CommonStatusEnum.isDisable(channel.getStatus())) {
             throw exception(CHANNEL_IS_DISABLE);
         }
     }
 
     @Override
     public List<PayChannelDO> getEnableChannelList(Long appId) {
-        return payChannelMapper.selectListByAppId(appId, CommonStatusEnum.ENABLE.getStatus());
+        return payChannelMapper.selectListByAppIdAndStatus(appId, CommonStatusEnum.ENABLE.getStatus());
     }
 
     @Override
@@ -163,7 +173,7 @@ public class PayChannelServiceImpl implements PayChannelService {
 
     @Override
     public PayClient getPayClient(Long id) {
-        PayChannelDO channel = validPayChannel(id);
+        PayChannelDO channel = validatePayChannel(id);
         return payClientFactory.createOrUpdatePayClient(id, channel.getCode(), channel.getConfig());
     }
 

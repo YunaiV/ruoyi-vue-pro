@@ -74,6 +74,15 @@ public class LocalFileClient extends AbstractFileClient<LocalFileClientConfig> {
         return FileUtil.getInputStream(file);
     }
 
+    /**
+     * 获得文件在本地磁盘的绝对路径
+     *
+     * 先校验相对路径的格式，再按存储根目录解析并规范化。
+     * 规范化后仍须位于存储根目录内，防止 ../ 等方式越出目录，否则抛出 FILE_PATH_INVALID。
+     *
+     * @param path 相对存储根目录的文件路径
+     * @return 绝对路径
+     */
     private String getFilePath(String path) {
         FilePathUtils.validatePath(path);
         Path basePath = Paths.get(config.getBasePath()).toAbsolutePath().normalize();

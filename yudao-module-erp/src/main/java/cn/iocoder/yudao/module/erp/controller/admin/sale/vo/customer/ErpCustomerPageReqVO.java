@@ -12,8 +12,6 @@ import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_
 
 @Schema(description = "管理后台 - ERP 客户分页 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class ErpCustomerPageReqVO extends PageParam {
 
     @Schema(description = "客户名称", example = "张三")

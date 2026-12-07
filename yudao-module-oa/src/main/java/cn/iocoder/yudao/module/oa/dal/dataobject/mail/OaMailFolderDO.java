@@ -15,7 +15,6 @@ import java.time.LocalDateTime;
 @TableName("oa_mail_folder")
 @KeySequence("oa_mail_folder_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
 public class OaMailFolderDO extends BaseDO {
 
     /**

@@ -59,11 +59,11 @@ public interface ErpSaleOrderService {
     void updateSaleOrderReturnCount(Long orderId, Map<Long, BigDecimal> returnCountMap);
 
     /**
-     * 删除销售订单
+     * 批量删除销售订单
      *
      * @param ids 编号数组
      */
-    void deleteSaleOrder(List<Long> ids);
+    void deleteSaleOrderList(List<Long> ids);
 
     /**
      * 获得销售订单
