@@ -3,16 +3,12 @@ package cn.iocoder.yudao.module.pay.controller.admin.notify.vo;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 
 import java.time.LocalDateTime;
 import java.util.List;
 
 @Schema(description = "管理后台 - 回调通知的明细 Response VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class PayNotifyTaskDetailRespVO extends PayNotifyTaskRespVO {
 
     @Schema(description = "回调日志列表")

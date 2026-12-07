@@ -25,7 +25,9 @@ public interface PayTransferService {
 
     /**
      * 获取转账单
+     *
      * @param id 转账单编号
+     * @return 转账单
      */
     PayTransferDO getTransfer(Long id);
 

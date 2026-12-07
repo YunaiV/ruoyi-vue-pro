@@ -3,7 +3,7 @@ package cn.iocoder.yudao.module.pay.controller.app.wallet.vo.transaction;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
-@Schema(description = "用户 APP - 钱包流水统计 Request VO")
+@Schema(description = "用户 APP - 钱包流水统计 Response VO")
 @Data
 public class AppPayWalletTransactionSummaryRespVO {
 

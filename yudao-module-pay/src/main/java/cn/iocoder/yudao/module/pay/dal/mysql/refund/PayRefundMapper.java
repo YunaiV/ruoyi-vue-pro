@@ -17,6 +17,11 @@ import org.apache.ibatis.annotations.Select;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/**
+ * 支付退款单 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface PayRefundMapper extends BaseMapperX<PayRefundDO> {
 
@@ -30,7 +35,7 @@ public interface PayRefundMapper extends BaseMapperX<PayRefundDO> {
                 .eq(PayRefundDO::getMerchantRefundId, merchantRefundId));
     }
 
-    default Long selectCountByAppIdAndOrderId(Long appId, Long orderId, Integer status) {
+    default Long selectCountByAppIdAndOrderIdAndStatus(Long appId, Long orderId, Integer status) {
         return selectCount(new LambdaQueryWrapperX<PayRefundDO>()
                 .eq(PayRefundDO::getAppId, appId)
                 .eq(PayRefundDO::getOrderId, orderId)
@@ -113,7 +118,7 @@ public interface PayRefundMapper extends BaseMapperX<PayRefundDO> {
     }
 
     /**
-     * 更新退款单，并清空上一次退款的渠道结果
+     * 重新发起退款时更新退款单，并清空上一次退款的渠道结果
      *
      * 用于退款失败后重新发起退款，避免新的退款结果残留上一次的失败原因、渠道退款单号等
      *
@@ -122,7 +127,7 @@ public interface PayRefundMapper extends BaseMapperX<PayRefundDO> {
      * @param update 更新对象
      * @return 更新数量
      */
-    default int updateByIdAndStatusAndClearChannelResult(Long id, Integer status, PayRefundDO update) {
+    default int updateForRetryByIdAndStatus(Long id, Integer status, PayRefundDO update) {
         return update(update, new LambdaUpdateWrapper<PayRefundDO>()
                 .eq(PayRefundDO::getId, id).eq(PayRefundDO::getStatus, status)
                 .set(PayRefundDO::getChannelRefundNo, null).set(PayRefundDO::getSuccessTime, null)

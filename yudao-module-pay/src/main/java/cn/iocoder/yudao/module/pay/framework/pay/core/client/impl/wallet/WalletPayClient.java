@@ -120,7 +120,7 @@ public class WalletPayClient extends AbstractPayClient<NonePayClientConfig> {
                     walletTransaction.getCreateTime(), outTradeNo, walletTransaction);
         }
         // 其它状态为无效状态
-        log.error("[doGetOrder] 支付单 {} 的状态不正确", outTradeNo);
+        log.error("[doGetOrder][支付单({}) 的状态不正确]", outTradeNo);
         throw new IllegalStateException(String.format("支付单[%s] 状态不正确", outTradeNo));
     }
 
@@ -154,7 +154,7 @@ public class WalletPayClient extends AbstractPayClient<NonePayClientConfig> {
             return PayRefundRespDTO.successOf(payWalletTransaction.getNo(), payWalletTransaction.getCreateTime(),
                     reqDTO.getOutRefundNo(), payWalletTransaction);
         } catch (Throwable ex) {
-            log.error("[doUnifiedRefund][reqDOT({}) 异常]", reqDTO, ex);
+            log.error("[doUnifiedRefund][reqDTO({}) 异常]", reqDTO, ex);
             Integer errorCode = INTERNAL_SERVER_ERROR.getCode();
             String errorMsg = INTERNAL_SERVER_ERROR.getMsg();
             if (ex instanceof ServiceException) {
@@ -198,7 +198,7 @@ public class WalletPayClient extends AbstractPayClient<NonePayClientConfig> {
         }
         // 退款成功，但钱包流水不存在，为无效状态
         if (PayRefundStatusEnum.isSuccess(payRefund.getStatus())) {
-            log.error("[doGetRefund] 支付退款单 {} 的钱包流水不存在", outRefundNo);
+            log.error("[doGetRefund][支付退款单({}) 的钱包流水不存在]", outRefundNo);
             throw new IllegalStateException(String.format("支付退款单[%s] 钱包流水不能为空", outRefundNo));
         }
         // 待退款，但钱包流水不存在：可能未退款、或者退款事务尚未提交，返回结果未知（没有渠道退款单号），不能作为退款失败
@@ -269,7 +269,7 @@ public class WalletPayClient extends AbstractPayClient<NonePayClientConfig> {
                     outTradeNo, transfer);
         }
         // 其它状态为无效状态
-        log.error("[doGetTransfer] 转账单 {} 的状态不正确", outTradeNo);
+        log.error("[doGetTransfer][转账单({}) 的状态不正确]", outTradeNo);
         throw new IllegalStateException(String.format("转账单[%s] 状态不正确", outTradeNo));
     }
 

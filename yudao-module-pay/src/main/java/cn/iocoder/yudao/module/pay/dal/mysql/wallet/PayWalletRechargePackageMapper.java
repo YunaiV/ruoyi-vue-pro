@@ -10,6 +10,11 @@ import org.apache.ibatis.annotations.Mapper;
 
 import java.util.List;
 
+/**
+ * 钱包充值套餐 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface PayWalletRechargePackageMapper extends BaseMapperX<PayWalletRechargePackageDO> {
 

@@ -228,7 +228,7 @@ public abstract class AbstractPayClient<Config extends PayClientConfig> implemen
         } catch (ServiceException ex) { // 业务异常，都是实现类已经翻译，所以直接抛出即可
             throw ex;
         } catch (Throwable ex) {
-            log.error("[doParseTransferNotify][客户端({}) params({}) body({}) headers({}) 解析失败]",
+            log.error("[parseTransferNotify][客户端({}) params({}) body({}) headers({}) 解析失败]",
                     getId(), params, body, headers, ex);
             throw buildPayException(ex);
         }

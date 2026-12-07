@@ -99,7 +99,7 @@ public abstract class AbstractWxPayClient extends AbstractPayClient<WxPayClientC
                     throw new IllegalArgumentException(String.format("未知的 API 版本(%s)", config.getApiVersion()));
             }
         } catch (WxPayException e) {
-            log.error("[doUnifiedOrder][支付({}) 发起微信支付异常", reqDTO, e);
+            log.error("[doUnifiedOrder][支付({}) 发起微信支付异常]", reqDTO, e);
             String errorCode = getErrorCode(e);
             String errorMessage = getErrorMessage(e);
             return PayOrderRespDTO.closedOf(errorCode, errorMessage,
@@ -504,7 +504,7 @@ public abstract class AbstractWxPayClient extends AbstractPayClient<WxPayClientC
             return PayTransferRespDTO.closedOf(state, response.getFailReason(),
                     response.getOutBillNo(), response).setChannelTransferNo(response.getTransferBillNo());
         } catch (WxPayException e) {
-            log.error("[doUnifiedTransfer][转账({}) 发起微信支付异常", reqDTO, e);
+            log.error("[doUnifiedTransfer][转账({}) 发起微信支付异常]", reqDTO, e);
             // 参考 https://gitee.com/yudaocode/yudao-mall-uniapp/issues/ID0PFR，网络异常不能误判为转账关闭
             if (hasCause(e, IOException.class)) {
                 throw e;

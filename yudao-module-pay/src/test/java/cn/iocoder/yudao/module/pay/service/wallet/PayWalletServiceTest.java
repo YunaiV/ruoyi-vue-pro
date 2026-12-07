@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.pay.service.wallet;
 
+import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbAndRedisUnitTest;
 import cn.iocoder.yudao.module.pay.dal.dataobject.refund.PayRefundDO;
 import cn.iocoder.yudao.module.pay.dal.dataobject.wallet.PayWalletDO;
@@ -39,6 +40,8 @@ import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServic
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomString;
 import static cn.iocoder.yudao.module.pay.enums.ErrorCodeConstants.REFUND_NOT_FOUND;
+import static cn.iocoder.yudao.module.pay.enums.ErrorCodeConstants.WALLET_BALANCE_NOT_ENOUGH;
+import static cn.iocoder.yudao.module.pay.enums.ErrorCodeConstants.WALLET_FREEZE_PRICE_NOT_ENOUGH;
 import static cn.iocoder.yudao.module.pay.enums.ErrorCodeConstants.WALLET_REFUND_EXIST;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -114,18 +117,23 @@ public class PayWalletServiceTest extends BaseDbAndRedisUnitTest {
 
     @Test
     public void testOrderRefund_success() {
-        // mock 数据
+        // mock 数据（钱包：余额 100、累计支出 30、累计充值 130）
         PayRefundDO refund = insertWalletRefund();
+        // mock 数据（其它钱包：金额相同，不应该被波及）
+        PayWalletDO otherWallet = insertWallet(2L, 100, 0);
         // mock 方法
         mockRefundAndWalletTransaction();
 
         // 调用
         PayWalletTransactionDO transaction = walletService.orderRefund(refund.getNo(), 30, "测试退款");
-        // 断言
+        // 断言：退款流水
         assertEquals(30, transaction.getPrice());
         assertEquals(String.valueOf(refund.getId()), transaction.getBizId());
         assertEquals(PayWalletBizTypeEnum.PAYMENT_REFUND.getType(), transaction.getBizType());
-        assertEquals(130, walletMapper.selectById(transaction.getWalletId()).getBalance());
+        // 断言：余额增加、累计支出减少，冻结金额、累计充值不变
+        assertWallet(transaction.getWalletId(), 130, 0, 0, 130);
+        // 断言：其它钱包不变
+        assertWallet(otherWallet.getId(), 100, 0, 30, 130);
     }
 
     @Test // 已退款到钱包（例如说：退款入账后，更新退款单失败，退款单仍是 WAITING），使用原退款单号重新发起：返回原退款流水，不重复增加余额
@@ -185,14 +193,14 @@ public class PayWalletServiceTest extends BaseDbAndRedisUnitTest {
             status.setRollbackOnly();
         });
         // 断言：退款流水、余额一起回滚
-        assertNull(walletTransactionMapper.selectByBiz(String.valueOf(refund.getId()),
+        assertNull(walletTransactionMapper.selectByBizIdAndBizType(String.valueOf(refund.getId()),
                 PayWalletBizTypeEnum.PAYMENT_REFUND.getType()));
         assertEquals(100, walletMapper.selectById(walletId).getBalance());
 
         // 调用：再次退款到钱包
         PayWalletTransactionDO transaction = walletService.orderRefund(refund.getNo(), 30, "测试退款");
         // 断言：只记录一条退款流水，只增加一次余额
-        assertEquals(transaction.getId(), walletTransactionMapper.selectByBiz(String.valueOf(refund.getId()),
+        assertEquals(transaction.getId(), walletTransactionMapper.selectByBizIdAndBizType(String.valueOf(refund.getId()),
                 PayWalletBizTypeEnum.PAYMENT_REFUND.getType()).getId());
         assertEquals(130, walletMapper.selectById(walletId).getBalance());
     }
@@ -219,7 +227,7 @@ public class PayWalletServiceTest extends BaseDbAndRedisUnitTest {
             assertTrue(firstWritten.await(10, TimeUnit.SECONDS));
             // 调用：第二个请求在调用方事务中，先查询退款流水（不存在），再退款到钱包，在退款单的行锁上等待
             Future<PayWalletTransactionDO> future02 = executor.submit(() -> transactionTemplate.execute(status -> {
-                assertNull(walletTransactionMapper.selectByBiz(String.valueOf(refund.getId()),
+                assertNull(walletTransactionMapper.selectByBizIdAndBizType(String.valueOf(refund.getId()),
                         PayWalletBizTypeEnum.PAYMENT_REFUND.getType()));
                 return walletService.orderRefund(refund.getNo(), 30, "测试退款");
             }));
@@ -276,6 +284,188 @@ public class PayWalletServiceTest extends BaseDbAndRedisUnitTest {
         assertEquals(130, walletMapper.selectById(transaction.getWalletId()).getBalance());
     }
 
+    @Test
+    public void testReduceWalletBalance_payment() {
+        // mock 数据（钱包：余额 100、累计支出 30）
+        PayWalletDO wallet = insertWallet(1L, 100, 0);
+        // mock 数据（其它钱包：同样满足扣减条件，不应该被波及）
+        PayWalletDO otherWallet = insertWallet(2L, 100, 0);
+        // mock 方法（钱包流水）
+        when(walletTransactionService.createWalletTransaction(any())).thenAnswer(invocation ->
+                createWalletTransaction(invocation.getArgument(0)));
+
+        // 调用
+        PayWalletTransactionDO transaction = walletService.reduceWalletBalance(wallet.getId(), 10L,
+                PayWalletBizTypeEnum.PAYMENT, 40);
+        // 断言：余额减少、累计支出增加
+        assertWallet(wallet.getId(), 60, 0, 70, 130);
+        // 断言：其它钱包不变
+        assertWallet(otherWallet.getId(), 100, 0, 30, 130);
+        // 断言：流水金额为负数，流水余额是扣减后的余额
+        assertEquals(wallet.getId(), transaction.getWalletId());
+        assertEquals(-40, transaction.getPrice());
+        assertEquals(60, transaction.getBalance());
+        assertEquals("10", transaction.getBizId());
+        assertEquals(PayWalletBizTypeEnum.PAYMENT.getType(), transaction.getBizType());
+    }
+
+    @Test
+    public void testReduceWalletBalance_paymentBalanceNotEnough() {
+        // mock 数据（钱包：余额 100、累计支出 30）
+        PayWalletDO wallet = insertWallet(1L, 100, 0);
+        // mock 数据（其它钱包：余额 200，够扣 101，不应该被波及）
+        PayWalletDO otherWallet = insertWallet(2L, 200, 0);
+
+        // 调用，并断言异常
+        assertServiceException(() -> walletService.reduceWalletBalance(wallet.getId(), 10L,
+                PayWalletBizTypeEnum.PAYMENT, 101), WALLET_BALANCE_NOT_ENOUGH);
+        // 断言：两个钱包都不变，没有生成流水
+        assertWallet(wallet.getId(), 100, 0, 30, 130);
+        assertWallet(otherWallet.getId(), 200, 0, 30, 130);
+        verify(walletTransactionService, never()).createWalletTransaction(any());
+    }
+
+    @Test
+    public void testReduceWalletBalance_rechargeRefund() {
+        // mock 数据（钱包：余额 60、冻结金额 40、累计充值 130）
+        PayWalletDO wallet = insertWallet(1L, 60, 40);
+        // mock 数据（其它钱包：同样满足扣减条件，不应该被波及）
+        PayWalletDO otherWallet = insertWallet(2L, 60, 40);
+        // mock 方法（钱包流水）
+        when(walletTransactionService.createWalletTransaction(any())).thenAnswer(invocation ->
+                createWalletTransaction(invocation.getArgument(0)));
+
+        // 调用
+        PayWalletTransactionDO transaction = walletService.reduceWalletBalance(wallet.getId(), 20L,
+                PayWalletBizTypeEnum.RECHARGE_REFUND, 40);
+        // 断言：只扣减冻结金额、累计充值；余额在冻结时已经扣减，这里不变
+        assertWallet(wallet.getId(), 60, 0, 30, 90);
+        // 断言：其它钱包不变
+        assertWallet(otherWallet.getId(), 60, 40, 30, 130);
+        // 断言：流水金额为负数，流水余额是当前余额
+        assertEquals(wallet.getId(), transaction.getWalletId());
+        assertEquals(-40, transaction.getPrice());
+        assertEquals(60, transaction.getBalance());
+        assertEquals("20", transaction.getBizId());
+        assertEquals(PayWalletBizTypeEnum.RECHARGE_REFUND.getType(), transaction.getBizType());
+    }
+
+    @Test
+    public void testReduceWalletBalance_rechargeRefundFreezePriceNotEnough() {
+        // mock 数据（钱包：余额 60、冻结金额 40、累计充值 130）
+        PayWalletDO wallet = insertWallet(1L, 60, 40);
+        // mock 数据（其它钱包：冻结金额 100，够扣 41，不应该被波及）
+        PayWalletDO otherWallet = insertWallet(2L, 60, 100);
+
+        // 调用，并断言异常：退款金额 41 超过冻结金额 40。只断言是业务异常，不把现在的错误码写成预期
+        assertThrows(ServiceException.class, () -> walletService.reduceWalletBalance(wallet.getId(), 20L,
+                PayWalletBizTypeEnum.RECHARGE_REFUND, 41));
+        // 断言：两个钱包都不变，没有生成流水
+        assertWallet(wallet.getId(), 60, 40, 30, 130);
+        assertWallet(otherWallet.getId(), 60, 100, 30, 130);
+        verify(walletTransactionService, never()).createWalletTransaction(any());
+    }
+
+    @Test
+    public void testReduceWalletBalance_rechargeRefundTotalRechargeNotEnough() {
+        // mock 数据（钱包：余额 60、冻结金额 200、累计充值 130）
+        PayWalletDO wallet = insertWallet(1L, 60, 200);
+
+        // 调用，并断言异常：退款金额 131 没有超过冻结金额，但超过累计充值 130。只断言是业务异常，不把现在的错误码写成预期
+        assertThrows(ServiceException.class, () -> walletService.reduceWalletBalance(wallet.getId(), 20L,
+                PayWalletBizTypeEnum.RECHARGE_REFUND, 131));
+        // 断言：钱包不变，没有生成流水
+        assertWallet(wallet.getId(), 60, 200, 30, 130);
+        verify(walletTransactionService, never()).createWalletTransaction(any());
+    }
+
+    @Test
+    public void testAddWalletBalance_recharge() {
+        // mock 数据（钱包：余额 100、累计充值 130）
+        PayWalletDO wallet = insertWallet(1L, 100, 0);
+        // mock 数据（其它钱包：金额相同，不应该被波及）
+        PayWalletDO otherWallet = insertWallet(2L, 100, 0);
+        // mock 方法（钱包流水）
+        when(walletTransactionService.createWalletTransaction(any())).thenAnswer(invocation ->
+                createWalletTransaction(invocation.getArgument(0)));
+
+        // 调用
+        PayWalletTransactionDO transaction = walletService.addWalletBalance(wallet.getId(), "10",
+                PayWalletBizTypeEnum.RECHARGE, 40);
+        // 断言：余额、累计充值增加，冻结金额、累计支出不变
+        assertWallet(wallet.getId(), 140, 0, 30, 170);
+        // 断言：其它钱包不变
+        assertWallet(otherWallet.getId(), 100, 0, 30, 130);
+        // 断言：流水金额为正数，流水余额是充值后的余额
+        assertEquals(wallet.getId(), transaction.getWalletId());
+        assertEquals(40, transaction.getPrice());
+        assertEquals(140, transaction.getBalance());
+        assertEquals("10", transaction.getBizId());
+        assertEquals(PayWalletBizTypeEnum.RECHARGE.getType(), transaction.getBizType());
+    }
+
+    @Test
+    public void testFreezePrice() {
+        // mock 数据（钱包：余额 100、冻结金额 0）
+        PayWalletDO wallet = insertWallet(1L, 100, 0);
+        // mock 数据（其它钱包：同样满足冻结条件，不应该被波及）
+        PayWalletDO otherWallet = insertWallet(2L, 100, 0);
+
+        // 调用：冻结 40
+        walletService.freezePrice(wallet.getId(), 40);
+        // 断言：余额减少、冻结金额增加，其它钱包不变
+        assertWallet(wallet.getId(), 60, 40, 30, 130);
+        assertWallet(otherWallet.getId(), 100, 0, 30, 130);
+
+        // 调用，并断言异常：冻结金额 61 超过余额 60
+        assertServiceException(() -> walletService.freezePrice(wallet.getId(), 61), WALLET_BALANCE_NOT_ENOUGH);
+        // 断言：两个钱包都不变
+        assertWallet(wallet.getId(), 60, 40, 30, 130);
+        assertWallet(otherWallet.getId(), 100, 0, 30, 130);
+    }
+
+    @Test
+    public void testUnfreezePrice() {
+        // mock 数据（钱包：余额 60、冻结金额 40）
+        PayWalletDO wallet = insertWallet(1L, 60, 40);
+        // mock 数据（其它钱包：冻结金额 100，够解冻 41，不应该被波及）
+        PayWalletDO otherWallet = insertWallet(2L, 60, 100);
+
+        // 调用，并断言异常：解冻金额 41 超过冻结金额 40
+        assertServiceException(() -> walletService.unfreezePrice(wallet.getId(), 41),
+                WALLET_FREEZE_PRICE_NOT_ENOUGH);
+        // 断言：两个钱包都不变
+        assertWallet(wallet.getId(), 60, 40, 30, 130);
+        assertWallet(otherWallet.getId(), 60, 100, 30, 130);
+
+        // 调用：解冻 40
+        walletService.unfreezePrice(wallet.getId(), 40);
+        // 断言：余额增加、冻结金额减少，其它钱包不变
+        assertWallet(wallet.getId(), 100, 0, 30, 130);
+        assertWallet(otherWallet.getId(), 60, 100, 30, 130);
+    }
+
+    /**
+     * 插入指定用户的钱包：累计支出为 30，累计充值为 130
+     */
+    private PayWalletDO insertWallet(Long userId, Integer balance, Integer freezePrice) {
+        PayWalletDO wallet = new PayWalletDO().setUserId(userId).setUserType(2)
+                .setBalance(balance).setFreezePrice(freezePrice).setTotalExpense(30).setTotalRecharge(130);
+        walletMapper.insert(wallet);
+        return wallet;
+    }
+
+    /**
+     * 断言钱包在数据库里的余额、冻结金额、累计支出、累计充值
+     */
+    private void assertWallet(Long id, int balance, int freezePrice, int totalExpense, int totalRecharge) {
+        PayWalletDO wallet = walletMapper.selectById(id);
+        assertEquals(balance, wallet.getBalance());
+        assertEquals(freezePrice, wallet.getFreezePrice());
+        assertEquals(totalExpense, wallet.getTotalExpense());
+        assertEquals(totalRecharge, wallet.getTotalRecharge());
+    }
+
     /**
      * 插入钱包、钱包支付流水、退款单：钱包余额为 100
      */
@@ -322,7 +512,7 @@ public class PayWalletServiceTest extends BaseDbAndRedisUnitTest {
         when(walletTransactionService.getWalletTransactionByNo(any())).thenAnswer(invocation ->
                 walletTransactionMapper.selectByNo(invocation.getArgument(0)));
         when(walletTransactionService.getWalletTransactionForUpdate(any(), any())).thenAnswer(invocation ->
-                walletTransactionMapper.selectByBizForUpdate(invocation.getArgument(0),
+                walletTransactionMapper.selectByBizIdAndBizTypeForUpdate(invocation.getArgument(0),
                         ((PayWalletBizTypeEnum) invocation.getArgument(1)).getType()));
         when(walletTransactionService.createWalletTransaction(any())).thenAnswer(invocation ->
                 createWalletTransaction(invocation.getArgument(0)));

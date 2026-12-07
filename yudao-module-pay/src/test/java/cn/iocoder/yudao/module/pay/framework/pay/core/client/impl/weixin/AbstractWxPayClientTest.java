@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.pay.framework.pay.core.client.impl.weixin;
 
+import cn.hutool.core.map.MapUtil;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.pay.enums.refund.PayRefundStatusEnum;
 import cn.iocoder.yudao.module.pay.enums.transfer.PayTransferStatusEnum;
@@ -20,7 +21,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.IOException;
-import java.util.Map;
 
 import static cn.iocoder.yudao.module.pay.framework.pay.core.client.impl.weixin.WxPayClientConfig.API_VERSION_V3;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -192,7 +192,7 @@ public class AbstractWxPayClientTest extends BaseMockitoUnitTest {
         return new PayTransferUnifiedReqDTO().setUserIp("127.0.0.1").setOutTransferNo("T001")
                 .setPrice(100).setSubject("佣金提现").setUserAccount("openid")
                 .setNotifyUrl("http://127.0.0.1/transfer")
-                .setChannelExtras(Map.of("sceneId", "1000", "sceneReportInfos", "[]"));
+                .setChannelExtras(MapUtil.builder("sceneId", "1000").put("sceneReportInfos", "[]").build());
     }
 
 }

@@ -6,8 +6,6 @@ import java.time.LocalDateTime;
 
 @Schema(description = "管理后台 - 支付渠道 Response VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class PayChannelRespVO extends PayChannelBaseVO {
 
     @Schema(description = "商户编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")

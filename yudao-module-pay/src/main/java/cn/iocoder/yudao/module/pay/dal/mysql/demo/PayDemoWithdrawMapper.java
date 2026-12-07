@@ -7,10 +7,15 @@ import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.module.pay.dal.dataobject.demo.PayDemoWithdrawDO;
 import org.apache.ibatis.annotations.Mapper;
 
+/**
+ * 示例提现单 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface PayDemoWithdrawMapper extends BaseMapperX<PayDemoWithdrawDO> {
 
-    default  PageResult<PayDemoWithdrawDO> selectPage(PageParam pageParam){
+    default PageResult<PayDemoWithdrawDO> selectPage(PageParam pageParam) {
         return selectPage(pageParam, new LambdaQueryWrapperX<PayDemoWithdrawDO>()
                 .orderByDesc(PayDemoWithdrawDO::getId));
     }
