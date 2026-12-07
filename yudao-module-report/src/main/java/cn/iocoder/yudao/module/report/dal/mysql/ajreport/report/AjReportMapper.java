@@ -82,7 +82,7 @@ public interface AjReportMapper extends BaseMapperX<AjReportDO> {
         return update(updateObj, new LambdaUpdateWrapper<AjReportDO>()
                 .eq(AjReportDO::getId, id).in(AjReportDO::getType, types)
                 .eq(AjReportDO::getVersion, version)
-                .setSql("version = version + 1"));
+                .setIncrBy(AjReportDO::getVersion, 1));
     }
 
     /**
