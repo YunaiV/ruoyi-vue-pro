@@ -10,7 +10,6 @@ import cn.iocoder.yudao.module.hrm.enums.employee.info.HrmEmployeeTypeEnum;
 import cn.iocoder.yudao.module.hrm.enums.employee.info.HrmEmployeeTodoTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 import org.springframework.format.annotation.DateTimeFormat;
 
 import java.time.LocalDateTime;
@@ -20,7 +19,6 @@ import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_
 
 @Schema(description = "管理后台 - HRM 员工档案分页 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
 public class HrmEmployeePageReqVO extends SortablePageParam {
 
     @Schema(description = "员工编号列表", example = "1,2")

@@ -3,13 +3,11 @@ package cn.iocoder.yudao.module.hrm.controller.admin.salary.vo.employeeinfo;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 
 import java.util.List;
 
 @Schema(description = "管理后台 - HRM 员工薪资信息分页 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
 public class HrmSalaryEmployeeInfoPageReqVO extends PageParam {
 
     @Schema(description = "员工编号", example = "1024")
