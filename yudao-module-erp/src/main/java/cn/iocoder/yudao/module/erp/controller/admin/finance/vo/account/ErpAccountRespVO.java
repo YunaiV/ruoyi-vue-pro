@@ -39,7 +39,7 @@ public class ErpAccountRespVO {
     @ExcelProperty("排序")
     private Integer sort;
 
-    @Schema(description = "是否默认", example = "1")
+    @Schema(description = "是否默认", example = "true")
     @ExcelProperty("是否默认")
     private Boolean defaultStatus;
 

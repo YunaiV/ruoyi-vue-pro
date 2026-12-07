@@ -22,7 +22,7 @@ public class UserSimpleRespVO {
     @Schema(description = "性别", example = "1")
     private Integer sex;
 
-    @Schema(description = "部门ID", example = "我是一个用户")
+    @Schema(description = "部门ID", example = "1024")
     private Long deptId;
     @Schema(description = "部门名称", example = "IT 部")
     private String deptName;

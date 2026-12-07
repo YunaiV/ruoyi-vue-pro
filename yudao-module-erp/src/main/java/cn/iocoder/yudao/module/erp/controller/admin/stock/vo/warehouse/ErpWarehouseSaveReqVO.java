@@ -39,7 +39,7 @@ public class ErpWarehouseSaveReqVO {
     @Schema(description = "搬运费，单位：元", example = "9903")
     private BigDecimal truckagePrice;
 
-    @Schema(description = "开启状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "开启状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @NotNull(message = "开启状态不能为空")
     @InEnum(CommonStatusEnum.class)
     private Integer status;

@@ -27,7 +27,7 @@ public class AiWorkflowSaveReqVO {
     @NotEmpty(message = "工作流模型不能为空")
     private String graph;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "FLOW")
+    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @NotNull(message = "状态不能为空")
     private Integer status;
 

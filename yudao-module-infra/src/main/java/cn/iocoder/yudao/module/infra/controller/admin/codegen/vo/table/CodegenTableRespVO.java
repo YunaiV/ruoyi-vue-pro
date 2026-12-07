@@ -52,7 +52,7 @@ public class CodegenTableRespVO {
     private Long masterTableId;
     @Schema(description = "子表关联主表的字段编号", example = "4096")
     private Long subJoinColumnId;
-    @Schema(description = "主表与子表是否一对多", example = "4096")
+    @Schema(description = "主表与子表是否一对多", example = "true")
     private Boolean subJoinMany;
 
     @Schema(description = "树表的父字段编号", example = "8192")

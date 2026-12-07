@@ -21,7 +21,7 @@ public class IotDeviceMessagePageReqVO extends PageParam {
     @NotNull(message = "设备编号不能为空")
     private Long deviceId;
 
-    @Schema(description = "消息类型", example = "property")
+    @Schema(description = "消息类型", example = "thing.property.post")
     @InEnum(IotDeviceMessageMethodEnum.class)
     private String method;
 

@@ -21,7 +21,7 @@ public class ImPrivateMessageManagerPageReqVO extends PageParam {
     @Schema(description = "接收人编号", example = "2048")
     private Long receiverId;
 
-    @Schema(description = "消息类型", example = "1")
+    @Schema(description = "消息类型", example = "101")
     private Integer type; // 参见 ImContentTypeEnum 枚举类
 
     @Schema(description = "消息内容", example = "你好")

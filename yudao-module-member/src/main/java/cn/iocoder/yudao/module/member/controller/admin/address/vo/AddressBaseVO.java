@@ -30,7 +30,7 @@ public class AddressBaseVO {
     @NotNull(message = "收件详细地址不能为空")
     private String detailAddress;
 
-    @Schema(description = "是否默认", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "是否默认", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     @NotNull(message = "是否默认不能为空")
     private Boolean defaultStatus;
 

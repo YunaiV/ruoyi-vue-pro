@@ -36,7 +36,7 @@ public class BrokerageWithdrawPageReqVO extends PageParam {
     @Schema(description = "银行名称", example = "1")
     private String bankName;
 
-    @Schema(description = "状态", example = "1")
+    @Schema(description = "状态", example = "10")
     @InEnum(value = BrokerageWithdrawStatusEnum.class, message = "状态必须是 {value}")
     private Integer status;
 

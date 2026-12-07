@@ -24,7 +24,7 @@ public class IotSceneRuleSaveReqVO {
     @Schema(description = "场景描述", example = "你猜")
     private String description;
 
-    @Schema(description = "场景状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "场景状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @NotNull(message = "场景状态不能为空")
     @InEnum(CommonStatusEnum.class)
     private Integer status;

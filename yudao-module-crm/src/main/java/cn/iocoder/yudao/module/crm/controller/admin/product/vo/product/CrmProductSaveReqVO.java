@@ -35,7 +35,7 @@ public class CrmProductSaveReqVO {
     @DiffLogField(name = "价格")
     private BigDecimal price;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "上架")
+    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "状态不能为空")
     @DiffLogField(name = "状态", function = CrmProductStatusParseFunction.NAME)
     private Integer status;

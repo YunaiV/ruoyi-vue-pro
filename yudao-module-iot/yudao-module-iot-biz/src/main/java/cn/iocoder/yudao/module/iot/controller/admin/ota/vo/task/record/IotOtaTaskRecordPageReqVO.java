@@ -13,7 +13,7 @@ public class IotOtaTaskRecordPageReqVO extends PageParam {
     @Schema(description = "升级任务编号", example = "1024")
     private Long taskId;
 
-    @Schema(description = "升级记录状态", example = "5")
+    @Schema(description = "升级记录状态", example = "10")
     @InEnum(IotOtaTaskRecordStatusEnum.class)
     private Integer status;
 

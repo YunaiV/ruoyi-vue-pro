@@ -46,7 +46,7 @@ public class CrmCustomerPageReqVO extends PageParam {
     @InEnum(CrmSceneTypeEnum.class)
     private Integer sceneType; // 场景类型，为 null 时则表示全部
 
-    @Schema(description = "是否为公海数据", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
+    @Schema(description = "是否为公海数据", example = "false")
     private Boolean pool; // null 则表示为不是公海数据
 
     @Schema(description = "联系状态", example = "1")

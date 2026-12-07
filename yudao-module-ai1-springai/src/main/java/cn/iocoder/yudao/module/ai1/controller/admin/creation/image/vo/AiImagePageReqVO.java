@@ -28,7 +28,7 @@ public class AiImagePageReqVO extends PageParam {
     @Schema(description = "绘画状态", example = "1")
     private Integer status;
 
-    @Schema(description = "是否发布", example = "1")
+    @Schema(description = "是否发布", example = "true")
     private Boolean publicStatus;
 
     @Schema(description = "创建时间")

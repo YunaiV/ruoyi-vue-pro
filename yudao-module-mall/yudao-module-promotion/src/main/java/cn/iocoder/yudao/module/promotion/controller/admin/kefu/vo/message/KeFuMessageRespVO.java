@@ -35,7 +35,7 @@ public class KeFuMessageRespVO {
     @Schema(description = "消息", requiredMode = Schema.RequiredMode.REQUIRED)
     private String content;
 
-    @Schema(description = "是否已读", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "是否已读", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     private Boolean readStatus;
 
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)
