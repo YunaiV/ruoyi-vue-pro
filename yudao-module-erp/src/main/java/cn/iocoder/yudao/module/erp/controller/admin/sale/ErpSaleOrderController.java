@@ -97,7 +97,7 @@ public class ErpSaleOrderController {
     @Parameter(name = "ids", description = "编号数组", required = true)
     @PreAuthorize("@ss.hasPermission('erp:sale-order:delete')")
     public CommonResult<Boolean> deleteSaleOrder(@RequestParam("ids") List<Long> ids) {
-        saleOrderService.deleteSaleOrder(ids);
+        saleOrderService.deleteSaleOrderList(ids);
         return success(true);
     }
 
@@ -167,7 +167,7 @@ public class ErpSaleOrderController {
                                                       @RequestParam(value = "updateSupport", required = false,
                                                               defaultValue = "false") Boolean updateSupport) throws Exception {
         List<ErpSaleOrderItemImportExcelVO> list = ExcelUtils.read(file, ErpSaleOrderItemImportExcelVO.class);
-        return success(itemImportService.importItems(list));
+        return success(itemImportService.importProductItemList(list));
     }
 
     private PageResult<ErpSaleOrderRespVO> buildSaleOrderVOPageResult(PageResult<ErpSaleOrderDO> pageResult) {

@@ -18,7 +18,8 @@ public interface ErpProductItemImportService {
      * 解析明细 Excel，返回回填行
      *
      * @param items Excel 行（基础父类 VO 的各业务子类）
+     * @return 解析结果，rows 为可回填到明细表格的行
      */
-    ErpImportRespVO importItems(List<? extends ErpProductItemImportVO> items);
+    ErpImportRespVO importProductItemList(List<? extends ErpProductItemImportVO> items);
 
 }

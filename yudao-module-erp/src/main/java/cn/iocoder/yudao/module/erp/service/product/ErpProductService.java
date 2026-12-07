@@ -45,12 +45,12 @@ public interface ErpProductService {
     void deleteProduct(Long id);
 
     /**
-     * 校验产品们的有效性
+     * 校验产品列表的有效性：都存在且已启用
      *
      * @param ids 编号数组
      * @return 产品列表
      */
-    List<ErpProductDO> validProductList(Collection<Long> ids);
+    List<ErpProductDO> validateProductList(Collection<Long> ids);
 
     /**
      * 获得产品

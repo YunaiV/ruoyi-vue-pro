@@ -35,9 +35,9 @@ public interface ErpSaleReturnItemMapper extends BaseMapperX<ErpSaleReturnItemDO
     }
 
     /**
-     * 基于销售订单编号，查询每个销售订单项的退货数量之和
+     * 基于销售退货编号数组，查询每个销售订单项的退货数量之和
      *
-     * @param returnIds 出库订单项编号数组
+     * @param returnIds 销售退货编号数组
      * @return key：销售订单项编号；value：退货数量之和
      */
     default Map<Long, BigDecimal> selectOrderItemCountSumMapByReturnIds(Collection<Long> returnIds) {

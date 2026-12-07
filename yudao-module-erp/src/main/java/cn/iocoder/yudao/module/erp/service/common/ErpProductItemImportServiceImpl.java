@@ -50,7 +50,7 @@ public class ErpProductItemImportServiceImpl implements ErpProductItemImportServ
     private ErpWarehouseService warehouseService;
 
     @Override
-    public ErpImportRespVO importItems(List<? extends ErpProductItemImportVO> items) {
+    public ErpImportRespVO importProductItemList(List<? extends ErpProductItemImportVO> items) {
         // 1. 参数校验
         if (CollUtil.isEmpty(items)) {
             throw exception(ERP_IMPORT_LIST_IS_EMPTY);

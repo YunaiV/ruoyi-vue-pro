@@ -59,11 +59,11 @@ public interface ErpPurchaseOrderService {
     void updatePurchaseOrderReturnCount(Long orderId, Map<Long, BigDecimal> returnCountMap);
 
     /**
-     * 删除采购订单
+     * 批量删除采购订单
      *
      * @param ids 编号数组
      */
-    void deletePurchaseOrder(List<Long> ids);
+    void deletePurchaseOrderList(List<Long> ids);
 
     /**
      * 获得采购订单

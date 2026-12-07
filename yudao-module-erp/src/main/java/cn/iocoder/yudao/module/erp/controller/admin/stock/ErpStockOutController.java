@@ -98,7 +98,7 @@ public class ErpStockOutController {
     @Parameter(name = "ids", description = "编号数组", required = true)
     @PreAuthorize("@ss.hasPermission('erp:stock-out:delete')")
     public CommonResult<Boolean> deleteStockOut(@RequestParam("ids") List<Long> ids) {
-        stockOutService.deleteStockOut(ids);
+        stockOutService.deleteStockOutList(ids);
         return success(true);
     }
 
@@ -168,7 +168,7 @@ public class ErpStockOutController {
                                                       @RequestParam(value = "updateSupport", required = false,
                                                               defaultValue = "false") Boolean updateSupport) throws Exception {
         List<ErpStockOutItemImportExcelVO> list = ExcelUtils.read(file, ErpStockOutItemImportExcelVO.class);
-        return success(itemImportService.importItems(list));
+        return success(itemImportService.importProductItemList(list));
     }
 
     private PageResult<ErpStockOutRespVO> buildStockOutVOPageResult(PageResult<ErpStockOutDO> pageResult) {

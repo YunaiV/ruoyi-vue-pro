@@ -33,6 +33,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.*;
 
 // TODO 芋艿：记录操作日志
+
 /**
  * ERP 其它入库单 Service 实现类
  *
@@ -136,13 +137,18 @@ public class ErpStockInServiceImpl implements ErpStockInService {
         });
     }
 
+    /**
+     * 校验入库项的产品、仓库存在且已启用，并转换为入库项列表
+     *
+     * 产品单位取产品当前的单位，合计金额由后端按单价、数量计算
+     */
     private List<ErpStockInItemDO> validateStockInItems(List<ErpStockInSaveReqVO.Item> list) {
         // 1.1 校验产品存在
-        List<ErpProductDO> productList = productService.validProductList(
+        List<ErpProductDO> productList = productService.validateProductList(
                 convertSet(list, ErpStockInSaveReqVO.Item::getProductId));
         Map<Long, ErpProductDO> productMap = convertMap(productList, ErpProductDO::getId);
         // 1.2 校验仓库存在
-        warehouseService.validWarehouseList(convertSet(
+        warehouseService.validateWarehouseList(convertSet(
                 list, ErpStockInSaveReqVO.Item::getWarehouseId));
         // 2. 转化为 ErpStockInItemDO 列表
         return convertList(list, o -> BeanUtils.toBean(o, ErpStockInItemDO.class, item -> item
@@ -150,6 +156,9 @@ public class ErpStockInServiceImpl implements ErpStockInService {
                 .setTotalPrice(MoneyUtils.priceMultiply(item.getProductPrice(), item.getCount()))));
     }
 
+    /**
+     * 按入库单编号整组更新入库项：对比新老数据后，批量新增、修改、删除
+     */
     private void updateStockInItemList(Long id, List<ErpStockInItemDO> newList) {
         // 第一步，对比新老数据，获得添加、修改、删除的列表
         List<ErpStockInItemDO> oldList = stockInItemMapper.selectListByInId(id);
@@ -171,7 +180,7 @@ public class ErpStockInServiceImpl implements ErpStockInService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void deleteStockIn(List<Long> ids) {
+    public void deleteStockInList(List<Long> ids) {
         // 1. 校验不处于已审批
         List<ErpStockInDO> stockIns = stockInMapper.selectByIds(ids);
         if (CollUtil.isEmpty(stockIns)) {

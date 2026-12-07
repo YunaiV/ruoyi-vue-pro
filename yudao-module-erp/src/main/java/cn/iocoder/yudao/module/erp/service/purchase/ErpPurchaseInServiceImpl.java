@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.erp.service.purchase;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.number.MoneyUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
@@ -112,7 +112,7 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
         ErpPurchaseOrderDO purchaseOrder = purchaseOrderService.validatePurchaseOrder(updateReqVO.getOrderId());
         // 1.3 校验结算账户
         accountService.validateAccount(updateReqVO.getAccountId());
-        // 1.4 校验订单项的有效性
+        // 1.4 校验入库项的有效性
         List<ErpPurchaseInItemDO> purchaseInItems = validatePurchaseInItems(updateReqVO.getItems());
 
         // 2.1 更新入库
@@ -126,11 +126,16 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
         // 3.1 更新采购订单的入库数量
         updatePurchaseOrderInCount(updateObj.getOrderId());
         // 3.2 注意：如果采购订单编号变更了，需要更新“老”采购订单的入库数量
-        if (ObjectUtil.notEqual(purchaseIn.getOrderId(), updateObj.getOrderId())) {
+        if (ObjUtil.notEqual(purchaseIn.getOrderId(), updateObj.getOrderId())) {
             updatePurchaseOrderInCount(purchaseIn.getOrderId());
         }
     }
 
+    /**
+     * 计算采购入库的合计数量与金额
+     *
+     * 总金额 = 产品金额合计 + 税额合计 - 优惠金额 + 其它费用；优惠金额按优惠率计算，优惠率为空时按 0 处理
+     */
     private void calculateTotalPrice(ErpPurchaseInDO purchaseIn, List<ErpPurchaseInItemDO> purchaseInItems) {
         purchaseIn.setTotalCount(getSumValue(purchaseInItems, ErpPurchaseInItemDO::getCount, BigDecimal::add));
         purchaseIn.setTotalProductPrice(getSumValue(purchaseInItems, ErpPurchaseInItemDO::getTotalPrice, BigDecimal::add, BigDecimal.ZERO));
@@ -144,6 +149,11 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
         purchaseIn.setTotalPrice(purchaseIn.getTotalPrice().subtract(purchaseIn.getDiscountPrice()).add(purchaseIn.getOtherPrice()));
     }
 
+    /**
+     * 重新汇总并更新采购订单的入库数量
+     *
+     * 入库数量只统计已审核的入库单；该订单下全部入库单的数量之和，不能超过采购订单项的数量
+     */
     private void updatePurchaseOrderInCount(Long orderId) {
         // 1.1 查询已审核入库单，计算入库进度
         List<ErpPurchaseInDO> approvedIns = purchaseInMapper.selectListByOrderIdAndStatus(
@@ -217,9 +227,14 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
         purchaseInMapper.updateById(new ErpPurchaseInDO().setId(id).setPaymentPrice(paymentPrice));
     }
 
+    /**
+     * 校验入库项的产品存在且已启用，并转换为入库项列表
+     *
+     * 产品单位取产品当前的单位，产品金额、税额由后端按单价、数量、税率计算
+     */
     private List<ErpPurchaseInItemDO> validatePurchaseInItems(List<ErpPurchaseInSaveReqVO.Item> list) {
         // 1. 校验产品存在
-        List<ErpProductDO> productList = productService.validProductList(
+        List<ErpProductDO> productList = productService.validateProductList(
                 convertSet(list, ErpPurchaseInSaveReqVO.Item::getProductId));
         Map<Long, ErpProductDO> productMap = convertMap(productList, ErpProductDO::getId);
         // 2. 转化为 ErpPurchaseInItemDO 列表
@@ -235,6 +250,9 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
         }));
     }
 
+    /**
+     * 按采购入库编号整组更新入库项：对比新老数据后，批量新增、修改、删除
+     */
     private void updatePurchaseInItemList(Long id, List<ErpPurchaseInItemDO> newList) {
         // 第一步，对比新老数据，获得添加、修改、删除的列表
         List<ErpPurchaseInItemDO> oldList = purchaseInItemMapper.selectListByInId(id);
@@ -256,7 +274,7 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void deletePurchaseIn(List<Long> ids) {
+    public void deletePurchaseInList(List<Long> ids) {
         // 1. 校验不处于已审批
         List<ErpPurchaseInDO> purchaseIns = purchaseInMapper.selectByIds(ids);
         if (CollUtil.isEmpty(purchaseIns)) {
@@ -278,7 +296,6 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
             // 2.3 更新采购订单的入库数量
             updatePurchaseOrderInCount(purchaseIn.getOrderId());
         });
-
     }
 
     private ErpPurchaseInDO validatePurchaseInExists(Long id) {
@@ -297,7 +314,7 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
     @Override
     public ErpPurchaseInDO validatePurchaseIn(Long id) {
         ErpPurchaseInDO purchaseIn = validatePurchaseInExists(id);
-        if (ObjectUtil.notEqual(purchaseIn.getStatus(), ErpAuditStatus.APPROVE.getStatus())) {
+        if (ObjUtil.notEqual(purchaseIn.getStatus(), ErpAuditStatus.APPROVE.getStatus())) {
             throw exception(PURCHASE_IN_NOT_APPROVE);
         }
         return purchaseIn;

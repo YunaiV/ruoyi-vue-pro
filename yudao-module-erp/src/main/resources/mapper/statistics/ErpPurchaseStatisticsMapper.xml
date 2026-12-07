@@ -2,7 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="cn.iocoder.yudao.module.erp.dal.mysql.statistics.ErpPurchaseStatisticsMapper">
 
-    <select id="getPurchasePrice" resultType="java.math.BigDecimal">
+    <select id="selectPurchasePrice" resultType="java.math.BigDecimal">
         SELECT
             (SELECT COALESCE(SUM(total_price), 0)
              FROM erp_purchase_in
@@ -14,7 +14,7 @@
                    AND tenant_id = ${@cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder@getTenantId()}
                </if>
                AND deleted = 0
-               AND status = 20) -
+               AND status = ${@cn.iocoder.yudao.module.erp.enums.ErpAuditStatus@APPROVE.status}) -
             (SELECT COALESCE(SUM(total_price), 0)
                 FROM erp_purchase_return
                 WHERE return_time >= #{beginTime}
@@ -25,7 +25,7 @@
                     AND tenant_id = ${@cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder@getTenantId()}
                 </if>
                 AND deleted = 0
-                AND status = 20)
+                AND status = ${@cn.iocoder.yudao.module.erp.enums.ErpAuditStatus@APPROVE.status})
         ${@cn.iocoder.yudao.framework.mybatis.core.util.SqlDialectUtils@fromDual()}
     </select>
 

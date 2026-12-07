@@ -41,11 +41,11 @@ public interface ErpStockInService {
     void updateStockInStatus(Long id, Integer status);
 
     /**
-     * 删除其它入库单
+     * 批量删除其它入库单
      *
      * @param ids 编号数组
      */
-    void deleteStockIn(List<Long> ids);
+    void deleteStockInList(List<Long> ids);
 
     /**
      * 获得其它入库单

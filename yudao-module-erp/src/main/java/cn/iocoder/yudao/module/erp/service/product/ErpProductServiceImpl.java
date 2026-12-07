@@ -48,6 +48,7 @@ public class ErpProductServiceImpl implements ErpProductService {
 
     @Resource
     private ErpProductMapper productMapper;
+
     @Resource
     private ErpProductCategoryService productCategoryService;
     @Resource
@@ -137,7 +138,7 @@ public class ErpProductServiceImpl implements ErpProductService {
     }
 
     @Override
-    public List<ErpProductDO> validProductList(Collection<Long> ids) {
+    public List<ErpProductDO> validateProductList(Collection<Long> ids) {
         if (CollUtil.isEmpty(ids)) {
             return Collections.emptyList();
         }
@@ -145,7 +146,7 @@ public class ErpProductServiceImpl implements ErpProductService {
         Map<Long, ErpProductDO> productMap = convertMap(list, ErpProductDO::getId);
         for (Long id : ids) {
             ErpProductDO product = productMap.get(id);
-            if (productMap.get(id) == null) {
+            if (product == null) {
                 throw exception(PRODUCT_NOT_EXISTS);
             }
             if (CommonStatusEnum.isDisable(product.getStatus())) {
@@ -196,6 +197,9 @@ public class ErpProductServiceImpl implements ErpProductService {
         return new PageResult<>(buildProductVOList(pageResult.getList()), pageResult.getTotal());
     }
 
+    /**
+     * 拼装产品 VO 列表：批量查询产品分类、产品单位后，填充分类名、单位名
+     */
     private List<ErpProductRespVO> buildProductVOList(List<ErpProductDO> list) {
         if (CollUtil.isEmpty(list)) {
             return Collections.emptyList();

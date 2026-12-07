@@ -42,7 +42,7 @@ public class ErpStockRecordServiceImpl implements ErpStockRecordService {
     @Transactional(rollbackFor = Exception.class)
     public void createStockRecord(ErpStockRecordCreateReqBO createReqBO) {
         // 1. 更新库存
-        BigDecimal totalCount = stockService.updateStockCountIncrement(
+        BigDecimal totalCount = stockService.updateStockCountIncr(
                 createReqBO.getProductId(), createReqBO.getWarehouseId(), createReqBO.getCount());
         // 2. 创建库存明细
         ErpStockRecordDO stockRecord = BeanUtils.toBean(createReqBO, ErpStockRecordDO.class)

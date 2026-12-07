@@ -41,11 +41,11 @@ public interface ErpFinancePaymentService {
     void updateFinancePaymentStatus(Long id, Integer status);
 
     /**
-     * 删除付款单
+     * 批量删除付款单
      *
      * @param ids 编号数组
      */
-    void deleteFinancePayment(List<Long> ids);
+    void deleteFinancePaymentList(List<Long> ids);
 
     /**
      * 获得付款单
