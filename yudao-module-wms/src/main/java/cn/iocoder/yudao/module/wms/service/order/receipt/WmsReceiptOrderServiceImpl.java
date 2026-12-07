@@ -1,10 +1,11 @@
 package cn.iocoder.yudao.module.wms.service.order.receipt;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.number.MoneyUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.framework.common.util.object.ObjectUtils;
 import cn.iocoder.yudao.module.wms.controller.admin.order.receipt.vo.detail.WmsReceiptOrderDetailSaveReqVO;
 import cn.iocoder.yudao.module.wms.controller.admin.order.receipt.vo.order.WmsReceiptOrderPageReqVO;
 import cn.iocoder.yudao.module.wms.controller.admin.order.receipt.vo.order.WmsReceiptOrderSaveReqVO;
@@ -40,6 +41,7 @@ public class WmsReceiptOrderServiceImpl implements WmsReceiptOrderService {
 
     @Resource
     private WmsReceiptOrderMapper receiptOrderMapper;
+
     @Resource
     private WmsReceiptOrderDetailService receiptOrderDetailService;
     @Resource
@@ -90,15 +92,15 @@ public class WmsReceiptOrderServiceImpl implements WmsReceiptOrderService {
     public void deleteReceiptOrder(Long id) {
         // 1. 校验存在，且可删除
         WmsReceiptOrderDO order = validateReceiptOrderExists(id);
-        if (ObjectUtil.notEqual(order.getStatus(), WmsOrderStatusEnum.PREPARE.getStatus())
-                && ObjectUtil.notEqual(order.getStatus(), WmsOrderStatusEnum.CANCELED.getStatus())) {
+        if (ObjectUtils.notEqualsAny(order.getStatus(),
+                WmsOrderStatusEnum.PREPARE.getStatus(), WmsOrderStatusEnum.CANCELED.getStatus())) {
             throw exception(RECEIPT_ORDER_STATUS_NOT_DELETABLE);
         }
 
         // 2.1 删除入库单
         receiptOrderMapper.deleteById(id);
         // 2.2 删除入库单明细
-        receiptOrderDetailService.deleteReceiptOrderDetailListByOrderId(id);
+        receiptOrderDetailService.deleteReceiptOrderDetailByOrderId(id);
     }
 
     @Override
@@ -152,6 +154,11 @@ public class WmsReceiptOrderServiceImpl implements WmsReceiptOrderService {
         return receiptOrderMapper.selectCountByWarehouseId(warehouseId);
     }
 
+    /**
+     * 校验入库单的保存数据：单号唯一、仓库存在；有供应商时，校验往来企业是供应商
+     *
+     * @param reqVO 入库单保存信息
+     */
     private void validateReceiptOrderSaveData(WmsReceiptOrderSaveReqVO reqVO) {
         // 校验入库单号唯一
         validateReceiptOrderNoUnique(reqVO.getId(), reqVO.getNo());
@@ -163,16 +170,30 @@ public class WmsReceiptOrderServiceImpl implements WmsReceiptOrderService {
         }
     }
 
+    /**
+     * 校验入库单号唯一
+     *
+     * @param id 入库单编号，新增时为空
+     * @param no 入库单号
+     */
     private void validateReceiptOrderNoUnique(Long id, String no) {
         WmsReceiptOrderDO order = receiptOrderMapper.selectByNo(no);
         if (order == null) {
             return;
         }
-        if (id == null || ObjectUtil.notEqual(order.getId(), id)) {
+        if (ObjUtil.notEqual(order.getId(), id)) {
             throw exception(RECEIPT_ORDER_NO_DUPLICATE);
         }
     }
 
+    /**
+     * 计算并填充入库单的总数量、总金额
+     *
+     * 明细的行金额为空时，按单价 × 数量计算；仍为空的明细不计入总金额
+     *
+     * @param order 入库单
+     * @param reqVO 入库单保存信息
+     */
     private void fillReceiptOrderTotal(WmsReceiptOrderDO order, WmsReceiptOrderSaveReqVO reqVO) {
         BigDecimal totalQuantity = BigDecimal.ZERO;
         BigDecimal totalPrice = BigDecimal.ZERO;
@@ -191,6 +212,16 @@ public class WmsReceiptOrderServiceImpl implements WmsReceiptOrderService {
         order.setTotalQuantity(totalQuantity).setTotalPrice(totalPrice);
     }
 
+    /**
+     * 获得明细的行金额
+     *
+     * 优先取明细上已有的行金额；为空时按单价 × 数量计算，单价或数量为空则返回 null
+     *
+     * @param quantity 数量
+     * @param price 单价
+     * @param totalPrice 明细上的行金额
+     * @return 行金额
+     */
     private static BigDecimal getDetailTotalPrice(BigDecimal quantity, BigDecimal price, BigDecimal totalPrice) {
         if (totalPrice != null) {
             return totalPrice;
@@ -198,6 +229,12 @@ public class WmsReceiptOrderServiceImpl implements WmsReceiptOrderService {
         return MoneyUtils.priceMultiply(price, quantity);
     }
 
+    /**
+     * 校验入库单存在
+     *
+     * @param id 入库单编号
+     * @return 入库单
+     */
     private WmsReceiptOrderDO validateReceiptOrderExists(Long id) {
         WmsReceiptOrderDO order = id == null ? null : receiptOrderMapper.selectById(id);
         if (order == null) {
@@ -214,7 +251,7 @@ public class WmsReceiptOrderServiceImpl implements WmsReceiptOrderService {
      */
     private WmsReceiptOrderDO validateReceiptOrderPrepare(Long id) {
         WmsReceiptOrderDO order = validateReceiptOrderExists(id);
-        if (ObjectUtil.notEqual(order.getStatus(), WmsOrderStatusEnum.PREPARE.getStatus())) {
+        if (ObjUtil.notEqual(order.getStatus(), WmsOrderStatusEnum.PREPARE.getStatus())) {
             throw exception(RECEIPT_ORDER_STATUS_NOT_PREPARE);
         }
         return order;

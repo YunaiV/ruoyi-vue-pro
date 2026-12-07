@@ -20,8 +20,6 @@ import java.time.LocalDateTime;
 @TableName("wms_check_order_detail")
 @KeySequence("wms_check_order_detail_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
@@ -32,6 +30,7 @@ public class WmsCheckOrderDetailDO extends BaseDO {
      */
     @TableId
     private Long id;
+
     // ========= 单据商品字段 =========
 
     /**

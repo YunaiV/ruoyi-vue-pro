@@ -14,8 +14,6 @@ import lombok.*;
 @TableName("wms_item")
 @KeySequence("wms_item_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

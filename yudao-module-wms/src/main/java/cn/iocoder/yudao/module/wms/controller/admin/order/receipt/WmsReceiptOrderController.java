@@ -122,7 +122,7 @@ public class WmsReceiptOrderController {
             return success(null);
         }
         // 获得入库单的明细列表
-        List<WmsReceiptOrderDetailDO> detailList = receiptOrderDetailService.getReceiptOrderDetailList(id);
+        List<WmsReceiptOrderDetailDO> detailList = receiptOrderDetailService.getReceiptOrderDetailListByOrderId(id);
         // 拼接结果返回
         WmsReceiptOrderRespVO respVO = buildReceiptOrderRespVO(order)
                 .setDetails(buildReceiptOrderDetailRespVOList(detailList));
@@ -149,7 +149,7 @@ public class WmsReceiptOrderController {
                 buildReceiptOrderRespVOList(list));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private WmsReceiptOrderRespVO buildReceiptOrderRespVO(WmsReceiptOrderDO order) {
         if (order == null) {

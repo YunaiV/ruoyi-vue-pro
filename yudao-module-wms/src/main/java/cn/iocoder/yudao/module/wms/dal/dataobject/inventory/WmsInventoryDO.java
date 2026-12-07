@@ -18,8 +18,6 @@ import java.math.BigDecimal;
 @TableName("wms_inventory")
 @KeySequence("wms_inventory_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

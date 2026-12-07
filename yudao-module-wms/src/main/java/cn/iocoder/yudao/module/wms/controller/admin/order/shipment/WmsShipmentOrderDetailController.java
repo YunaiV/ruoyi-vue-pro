@@ -52,11 +52,11 @@ public class WmsShipmentOrderDetailController {
     @PreAuthorize("@ss.hasPermission('wms:shipment-order:query')")
     public CommonResult<List<WmsShipmentOrderDetailRespVO>> getShipmentOrderDetailListByOrderId(
             @RequestParam("orderId") Long orderId) {
-        List<WmsShipmentOrderDetailDO> list = shipmentOrderDetailService.getShipmentOrderDetailList(orderId);
+        List<WmsShipmentOrderDetailDO> list = shipmentOrderDetailService.getShipmentOrderDetailListByOrderId(orderId);
         return success(buildShipmentOrderDetailRespVOList(list));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<WmsShipmentOrderDetailRespVO> buildShipmentOrderDetailRespVOList(List<WmsShipmentOrderDetailDO> list) {
         if (CollUtil.isEmpty(list)) {

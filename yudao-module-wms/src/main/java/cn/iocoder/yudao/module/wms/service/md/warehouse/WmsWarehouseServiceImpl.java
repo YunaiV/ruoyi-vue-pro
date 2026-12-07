@@ -77,11 +77,22 @@ public class WmsWarehouseServiceImpl implements WmsWarehouseService {
         warehouseMapper.updateById(updateObj);
     }
 
+    /**
+     * 校验仓库的保存数据：仓库名称、仓库编号唯一
+     *
+     * @param reqVO 仓库保存信息
+     */
     private void validateWarehouseSaveData(WmsWarehouseSaveReqVO reqVO) {
         validateWarehouseNameUnique(reqVO.getId(), reqVO.getName());
         validateWarehouseCodeUnique(reqVO.getId(), reqVO.getCode());
     }
 
+    /**
+     * 校验仓库名称唯一
+     *
+     * @param id 主键，新增时为空
+     * @param name 仓库名称
+     */
     private void validateWarehouseNameUnique(Long id, String name) {
         WmsWarehouseDO warehouse = warehouseMapper.selectByName(name);
         if (warehouse == null) {
@@ -92,6 +103,12 @@ public class WmsWarehouseServiceImpl implements WmsWarehouseService {
         }
     }
 
+    /**
+     * 校验仓库编号唯一
+     *
+     * @param id 主键，新增时为空
+     * @param code 仓库编号
+     */
     private void validateWarehouseCodeUnique(Long id, String code) {
         WmsWarehouseDO warehouse = warehouseMapper.selectByCode(code);
         if (warehouse == null) {
@@ -113,6 +130,11 @@ public class WmsWarehouseServiceImpl implements WmsWarehouseService {
         warehouseMapper.deleteById(id);
     }
 
+    /**
+     * 校验仓库没有库存余额，也没有被入库单、出库单、移库单、盘库单使用
+     *
+     * @param id 仓库编号
+     */
     private void validateWarehouseUnused(Long id) {
         if (inventoryService.getInventoryCountByWarehouseId(id) > 0) {
             throw exception(WAREHOUSE_HAS_INVENTORY);

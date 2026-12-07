@@ -32,14 +32,6 @@ import java.util.Map;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 
-/**
- * WMS 商品 SKU Controller。
- *
- * <p>SKU 维度的查询入口：弹窗 / 选择器场景使用，按 SKU 一行展开，支持商品 / 品牌 / 分类多表联查筛选。
- * 复用商品权限 {@code wms:item:query}，不单独建权限点（lite 也是商品/SKU 共用 {@code wms:item:list}）。
- *
- * <p>SKU 的新增 / 修改 / 删除仍随商品弹窗一并维护，不在本 Controller 暴露。
- */
 @Tag(name = "管理后台 - WMS 商品 SKU")
 @RestController
 @RequestMapping("/wms/item-sku")
@@ -57,13 +49,13 @@ public class WmsItemSkuController {
 
     @GetMapping("/page")
     @Operation(summary = "获得商品 SKU 分页", description = "按 SKU 维度分页，支持商品 / 品牌 / 分类多表联查筛选")
-    @PreAuthorize("@ss.hasPermission('wms:item:query')")
+    @PreAuthorize("@ss.hasPermission('wms:item:query')") // 复用商品的查询权限；SKU 的新增、修改、删除随商品一并维护，这里不提供
     public CommonResult<PageResult<WmsItemSkuRespVO>> getItemSkuPage(@Valid WmsItemSkuPageReqVO pageReqVO) {
         PageResult<WmsItemSkuDO> pageResult = itemSkuService.getItemSkuPage(pageReqVO);
         return success(new PageResult<>(buildItemSkuRespVOList(pageResult.getList()), pageResult.getTotal()));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<WmsItemSkuRespVO> buildItemSkuRespVOList(List<WmsItemSkuDO> list) {
         if (CollUtil.isEmpty(list)) {

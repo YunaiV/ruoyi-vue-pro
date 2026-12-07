@@ -15,13 +15,21 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.wms.enums.ErrorCodeConstants.RECEIPT_ORDER_DETAIL_NOT_EXISTS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+/**
+ * {@link WmsReceiptOrderDetailServiceImpl} 的单元测试类
+ *
+ * @author 芋道源码
+ */
 @Import(WmsReceiptOrderDetailServiceImpl.class)
 public class WmsReceiptOrderDetailServiceImplTest extends BaseDbUnitTest {
 
@@ -36,7 +44,7 @@ public class WmsReceiptOrderDetailServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreateReceiptOrderDetailList_success() {
-        // mock 数据
+        // 准备参数
         Long orderId = 10L;
         WmsReceiptOrderSaveReqVO reqVO = createReceiptOrderReqVO(
                 createReceiptOrderDetailReqVO(null, 1001L, "1.00"),
@@ -44,29 +52,29 @@ public class WmsReceiptOrderDetailServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         receiptOrderDetailService.createReceiptOrderDetailList(orderId, reqVO);
-
-        // 断言
-        List<WmsReceiptOrderDetailDO> details = receiptOrderDetailMapper.selectListByOrderId(orderId);
-        assertEquals(2, details.size());
-        assertEquals(orderId, details.get(0).getOrderId());
-        assertEquals(orderId, details.get(1).getOrderId());
-        assertEquals(0, new BigDecimal("100.00").compareTo(details.get(0).getTotalPrice()));
-        assertEquals(0, new BigDecimal("200.00").compareTo(details.get(1).getTotalPrice()));
+        // 断言：查询不带排序，按 SKU 取明细
+        Map<Long, WmsReceiptOrderDetailDO> detailMap = convertMap(
+                receiptOrderDetailMapper.selectListByOrderId(orderId), WmsReceiptOrderDetailDO::getSkuId);
+        assertEquals(2, detailMap.size());
+        assertEquals(orderId, detailMap.get(1001L).getOrderId());
+        assertEquals(orderId, detailMap.get(1002L).getOrderId());
+        assertEquals(0, new BigDecimal("100.00").compareTo(detailMap.get(1001L).getTotalPrice()));
+        assertEquals(0, new BigDecimal("200.00").compareTo(detailMap.get(1002L).getTotalPrice()));
     }
 
     @Test
     public void testCreateReceiptOrderDetailList_ignoreId() {
-        // mock 数据
+        // 准备参数
         WmsReceiptOrderSaveReqVO reqVO = createReceiptOrderReqVO(
                 createReceiptOrderDetailReqVO(999L, 1001L, "1.00"));
 
         // 调用
         receiptOrderDetailService.createReceiptOrderDetailList(10L, reqVO);
-
-        // 断言
+        // 断言：传入的编号不被采用，由数据库重新分配
         List<WmsReceiptOrderDetailDO> details = receiptOrderDetailMapper.selectListByOrderId(10L);
         assertEquals(1, details.size());
         assertNotNull(details.get(0).getId());
+        assertNotEquals(999L, details.get(0).getId());
         assertEquals(1001L, details.get(0).getSkuId());
     }
 
@@ -78,13 +86,13 @@ public class WmsReceiptOrderDetailServiceImplTest extends BaseDbUnitTest {
         WmsReceiptOrderDetailDO detail02 = createReceiptOrderDetail(orderId, 1002L, "2.00");
         receiptOrderDetailMapper.insert(detail01);
         receiptOrderDetailMapper.insert(detail02);
+        // 准备参数
         WmsReceiptOrderSaveReqVO reqVO = createReceiptOrderReqVO(
                 createReceiptOrderDetailReqVO(detail01.getId(), 2001L, "11.00"),
                 createReceiptOrderDetailReqVO(null, 2002L, "22.00"));
 
         // 调用
         receiptOrderDetailService.updateReceiptOrderDetailList(orderId, reqVO);
-
         // 断言：修改
         WmsReceiptOrderDetailDO dbUpdateDetail = receiptOrderDetailMapper.selectById(detail01.getId());
         assertNotNull(dbUpdateDetail);
@@ -108,13 +116,31 @@ public class WmsReceiptOrderDetailServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testUpdateReceiptOrderDetailList_detailNotExists() {
-        // mock 数据
+        // 准备参数
         WmsReceiptOrderSaveReqVO reqVO = createReceiptOrderReqVO(
                 createReceiptOrderDetailReqVO(999L, 1001L, "1.00"));
 
-        // 调用，并断言
+        // 调用，并断言异常
         assertServiceException(() -> receiptOrderDetailService.updateReceiptOrderDetailList(10L, reqVO),
                 RECEIPT_ORDER_DETAIL_NOT_EXISTS);
+    }
+
+    @Test
+    public void testUpdateReceiptOrderDetailList_detailOfOtherOrder() {
+        // mock 数据（另一张入库单的明细）
+        WmsReceiptOrderDetailDO otherDetail = createReceiptOrderDetail(20L, 1001L, "1.00");
+        receiptOrderDetailMapper.insert(otherDetail);
+        // 准备参数：更新入库单 10 的明细，却带了入库单 20 的明细编号
+        WmsReceiptOrderSaveReqVO reqVO = createReceiptOrderReqVO(
+                createReceiptOrderDetailReqVO(otherDetail.getId(), 2001L, "11.00"));
+
+        // 调用，并断言异常
+        assertServiceException(() -> receiptOrderDetailService.updateReceiptOrderDetailList(10L, reqVO),
+                RECEIPT_ORDER_DETAIL_NOT_EXISTS);
+        // 断言：另一张入库单的明细没有被修改
+        WmsReceiptOrderDetailDO dbOtherDetail = receiptOrderDetailMapper.selectById(otherDetail.getId());
+        assertEquals(20L, dbOtherDetail.getOrderId());
+        assertEquals(1001L, dbOtherDetail.getSkuId());
     }
 
     private static WmsReceiptOrderSaveReqVO createReceiptOrderReqVO(WmsReceiptOrderDetailSaveReqVO... details) {

@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.wms.service.md.item;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.wms.controller.admin.md.item.vo.item.WmsItemListReqVO;
@@ -33,6 +33,7 @@ public class WmsItemServiceImpl implements WmsItemService {
 
     @Resource
     private WmsItemMapper itemMapper;
+
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private WmsItemCategoryService categoryService;
@@ -71,6 +72,11 @@ public class WmsItemServiceImpl implements WmsItemService {
         itemSkuService.updateItemSkuList(updateReqVO.getId(), updateReqVO.getSkus());
     }
 
+    /**
+     * 校验商品的保存数据：商品编号、商品名称唯一，商品分类、商品品牌存在
+     *
+     * @param reqVO 商品保存信息
+     */
     private void validateItemSaveData(WmsItemSaveReqVO reqVO) {
         // 校验商品编号唯一
         validateItemCodeUnique(reqVO.getId(), reqVO.getCode());
@@ -82,30 +88,52 @@ public class WmsItemServiceImpl implements WmsItemService {
         validateBrandExists(reqVO.getBrandId());
     }
 
+    /**
+     * 校验商品编号唯一
+     *
+     * @param id 主键，新增时为空
+     * @param code 商品编号
+     */
     private void validateItemCodeUnique(Long id, String code) {
         WmsItemDO item = itemMapper.selectByCode(code);
         if (item == null) {
             return;
         }
-        if (id == null || ObjectUtil.notEqual(item.getId(), id)) {
+        if (ObjUtil.notEqual(item.getId(), id)) {
             throw exception(ITEM_CODE_DUPLICATE);
         }
     }
 
+    /**
+     * 校验商品名称唯一
+     *
+     * @param id 主键，新增时为空
+     * @param name 商品名称
+     */
     private void validateItemNameUnique(Long id, String name) {
         WmsItemDO item = itemMapper.selectByName(name);
         if (item == null) {
             return;
         }
-        if (id == null || ObjectUtil.notEqual(item.getId(), id)) {
+        if (ObjUtil.notEqual(item.getId(), id)) {
             throw exception(ITEM_NAME_DUPLICATE);
         }
     }
 
+    /**
+     * 校验商品分类存在
+     *
+     * @param categoryId 商品分类编号
+     */
     private void validateCategoryExists(Long categoryId) {
         categoryService.validateItemCategoryExists(categoryId);
     }
 
+    /**
+     * 校验商品品牌存在，品牌为空时不校验
+     *
+     * @param brandId 商品品牌编号
+     */
     private void validateBrandExists(Long brandId) {
         if (brandId == null) {
             return;
@@ -120,7 +148,7 @@ public class WmsItemServiceImpl implements WmsItemService {
         validateItemExists(id);
 
         // 删除商品和 SKU
-        itemSkuService.deleteItemSkuListByItemId(id);
+        itemSkuService.deleteItemSkuByItemId(id);
         itemMapper.deleteById(id);
     }
 
