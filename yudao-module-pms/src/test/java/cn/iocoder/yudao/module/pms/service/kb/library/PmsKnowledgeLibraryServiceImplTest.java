@@ -109,7 +109,9 @@ public class PmsKnowledgeLibraryServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         Long libraryId = randomLongId();
         Long userId = randomLongId();
+        // mock 方法
         when(memberService.validateLibraryAdmin(libraryId, userId)).thenReturn(randomLibraryDO(true).setId(libraryId));
+        // 准备参数
         PmsKnowledgeLibrarySaveReqVO reqVO = randomSaveReqVO().setId(libraryId).setOpenStatus(true);
 
         // 调用
@@ -124,7 +126,9 @@ public class PmsKnowledgeLibraryServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         Long libraryId = randomLongId();
         Long userId = randomLongId();
+        // mock 方法
         when(memberService.validateLibraryAdmin(libraryId, userId)).thenReturn(randomLibraryDO(false).setId(libraryId));
+        // 准备参数
         PmsKnowledgeLibrarySaveReqVO reqVO = randomSaveReqVO().setId(libraryId).setOpenStatus(true);
 
         // 调用
@@ -143,6 +147,7 @@ public class PmsKnowledgeLibraryServiceImplTest extends BaseDbUnitTest {
         PmsKnowledgeLibraryDO memberLibrary = randomLibraryDO(false);
         libraryMapper.insert(memberLibrary);
         libraryMapper.insert(randomLibraryDO(false));
+        // mock 方法
         when(memberService.getJoinedLibraryIdList(userId))
                 .thenReturn(Collections.singletonList(memberLibrary.getId()));
         // 准备参数
@@ -168,6 +173,7 @@ public class PmsKnowledgeLibraryServiceImplTest extends BaseDbUnitTest {
         libraryMapper.insert(publicLibrary);
         PmsKnowledgeLibraryDO memberLibrary = randomLibraryDO(false);
         libraryMapper.insert(memberLibrary);
+        // mock 方法（已加入、可读的知识库和分组过滤）
         when(memberService.getJoinedLibraryIdList(userId)).thenReturn(Collections.singletonList(memberLibrary.getId()));
         List<Long> readableLibraryIds = Arrays.asList(publicLibrary.getId(), memberLibrary.getId());
         when(memberService.getReadableLibraryIdList(userId)).thenReturn(readableLibraryIds);

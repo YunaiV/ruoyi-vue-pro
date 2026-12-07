@@ -187,6 +187,7 @@ public class PmsKnowledgeDocumentLabelServiceImplTest extends BaseDbUnitTest {
         documentMapper.insert(targetDocument);
         documentMapper.insert(otherDocument);
         documentMapper.insert(unreadableDocument);
+        // mock 方法
         when(libraryMemberService.getReadableLibraryIdList(userId)).thenReturn(Collections.singletonList(libraryId));
         when(contentPermissionService.getReadableContentPermissionIdSet(Collections.singletonList(libraryId), userId))
                 .thenReturn(new HashSet<>(Arrays.asList(targetDocument.getPermissionId(), otherDocument.getPermissionId())));

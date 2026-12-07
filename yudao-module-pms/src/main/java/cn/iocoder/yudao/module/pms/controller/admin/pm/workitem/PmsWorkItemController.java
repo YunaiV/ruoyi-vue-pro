@@ -55,6 +55,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
@@ -125,7 +126,7 @@ public class PmsWorkItemController {
     @Operation(summary = "更新看板列内工作项顺序")
     @PreAuthorize("@ss.hasPermission('pms:pm:work-item:update')")
     public CommonResult<Boolean> updateWorkItemSort(@Valid @RequestBody PmsWorkItemSortReqVO sortReqVO) {
-        workItemService.updateWorkItemSort(sortReqVO, getLoginUserId());
+        workItemService.updateWorkItemListSort(sortReqVO, getLoginUserId());
         return success(true);
     }
 
@@ -133,7 +134,7 @@ public class PmsWorkItemController {
     @Operation(summary = "更新待规划或迭代内工作项顺序")
     @PreAuthorize("@ss.hasPermission('pms:pm:work-item:update')")
     public CommonResult<Boolean> updateWorkItemPlanningSort(@Valid @RequestBody PmsWorkItemPlanningSortReqVO sortReqVO) {
-        workItemService.updateWorkItemPlanningSort(sortReqVO, getLoginUserId());
+        workItemService.updateWorkItemListPlanningSort(sortReqVO, getLoginUserId());
         return success(true);
     }
 
@@ -273,8 +274,8 @@ public class PmsWorkItemController {
         Map<Long, PmsWorkItemLabelDO> labelMap = workItemLabelService.getWorkItemLabelMap(
                 convertSetByFlatMap(workItems, PmsWorkItemRespVO::getLabelIds, List::stream));
         // 1.2 批量查询负责人和参与人用户
-        Set<Long> userIds = convertSetByFlatMap(workItems, workItem -> java.util.stream.Stream.concat(
-                java.util.stream.Stream.of(workItem.getAssigneeUserId()),
+        Set<Long> userIds = convertSetByFlatMap(workItems, workItem -> Stream.concat(
+                Stream.of(workItem.getAssigneeUserId()),
                 memberUserIdListMap.getOrDefault(workItem.getId(), Collections.emptyList()).stream()));
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(userIds);
         // 2. 拼接工作项展示字段

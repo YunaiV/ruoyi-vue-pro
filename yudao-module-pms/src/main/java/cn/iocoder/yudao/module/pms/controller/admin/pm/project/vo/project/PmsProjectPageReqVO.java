@@ -7,13 +7,9 @@ import cn.iocoder.yudao.module.pms.enums.pm.project.PmsProjectSortTypeEnum;
 import cn.iocoder.yudao.module.pms.enums.pm.project.PmsProjectStatusEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 
 @Schema(description = "管理后台 - PMS 项目分页 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class PmsProjectPageReqVO extends PageParam {
 
     @Schema(description = "项目名称", example = "官网")

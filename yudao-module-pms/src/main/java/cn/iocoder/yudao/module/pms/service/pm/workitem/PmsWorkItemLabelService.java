@@ -69,6 +69,6 @@ public interface PmsWorkItemLabelService {
      *
      * @param ids 标签编号集合
      */
-    void validateWorkItemLabelIds(Collection<Long> ids);
+    void validateWorkItemLabelList(Collection<Long> ids);
 
 }

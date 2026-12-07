@@ -40,7 +40,7 @@ public class PmsWorkItemUserSortServiceImpl implements PmsWorkItemUserSortServic
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void updateWorkItemUserSort(Long projectId, List<Long> workItemIds, Long userId) {
+    public void updateWorkItemUserSortList(Long projectId, List<Long> workItemIds, Long userId) {
         // 1.1 锁定项目，避免并发更新个人排序产生重复记录（https://t.zsxq.com/V48Hl）
         PmsProjectDO project = projectService.getProjectForUpdate(projectId);
         // 1.2 校验锁定后的项目状态，避免项目并发回收、删除后继续写入个人排序
@@ -52,7 +52,7 @@ public class PmsWorkItemUserSortServiceImpl implements PmsWorkItemUserSortServic
         }
 
         // 2. 删除原有个人排序
-        workItemUserSortMapper.deleteByProjectIdAndUserId(projectId, userId);
+        workItemUserSortMapper.deleteListByProjectIdAndUserId(projectId, userId);
 
         // 3. 按请求顺序保存个人排序
         for (int index = 0; index < workItemIds.size(); index++) {
@@ -80,13 +80,13 @@ public class PmsWorkItemUserSortServiceImpl implements PmsWorkItemUserSortServic
     }
 
     @Override
-    public void deleteWorkItemUserSortByWorkItemId(Long workItemId) {
-        workItemUserSortMapper.deleteByWorkItemId(workItemId);
+    public void deleteWorkItemUserSortListByWorkItemId(Long workItemId) {
+        workItemUserSortMapper.deleteListByWorkItemId(workItemId);
     }
 
     @Override
-    public void deleteWorkItemUserSortByProjectId(Long projectId) {
-        workItemUserSortMapper.deleteByProjectId(projectId);
+    public void deleteWorkItemUserSortListByProjectId(Long projectId) {
+        workItemUserSortMapper.deleteListByProjectId(projectId);
     }
 
 }

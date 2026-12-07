@@ -61,7 +61,7 @@ public class PmsKnowledgeGroupController {
     @PreAuthorize("@ss.hasPermission('pms:kb:library:update')")
     public CommonResult<Boolean> updateGroupSort(
             @Valid @RequestBody PmsKnowledgeGroupSortReqVO sortReqVO) {
-        knowledgeGroupService.updateGroupSort(sortReqVO, getLoginUserId());
+        knowledgeGroupService.updateGroupListSort(sortReqVO, getLoginUserId());
         return success(true);
     }
 

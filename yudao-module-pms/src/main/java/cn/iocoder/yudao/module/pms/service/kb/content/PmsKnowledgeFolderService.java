@@ -93,7 +93,7 @@ public interface PmsKnowledgeFolderService {
      *
      * @param ids 文件夹编号集合
      */
-    void restoreFolderList(Collection<Long> ids);
+    void updateFolderListRestored(Collection<Long> ids);
 
     /**
      * 批量彻底删除文件夹

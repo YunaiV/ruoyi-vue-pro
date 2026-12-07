@@ -7,8 +7,6 @@ import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 
 import java.time.LocalDateTime;
 
@@ -20,8 +18,6 @@ import java.time.LocalDateTime;
 @TableName("pms_knowledge_library")
 @KeySequence("pms_knowledge_library_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class PmsKnowledgeLibraryDO extends BaseDO {
 
     /**

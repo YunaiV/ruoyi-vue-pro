@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.pms.service.kb.interaction;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.module.pms.dal.dataobject.kb.content.PmsKnowledgeFolderDO;
 import cn.iocoder.yudao.module.pms.dal.mysql.kb.content.PmsKnowledgeFolderMapper;
 import cn.iocoder.yudao.module.pms.enums.kb.content.PmsKnowledgeDocumentStatusEnum;
@@ -42,7 +42,7 @@ public class PmsKnowledgeFolderReadServiceImpl implements PmsKnowledgeFolderRead
             throw exception(KNOWLEDGE_FOLDER_NOT_EXISTS);
         }
         // 1.2 校验文件夹未被回收
-        if (ObjectUtil.notEqual(PmsKnowledgeDocumentStatusEnum.NORMAL.getStatus(), folder.getStatus())) {
+        if (ObjUtil.notEqual(PmsKnowledgeDocumentStatusEnum.NORMAL.getStatus(), folder.getStatus())) {
             throw exception(KNOWLEDGE_FOLDER_NOT_EXISTS);
         }
 

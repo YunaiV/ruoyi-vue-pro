@@ -7,6 +7,11 @@ import org.apache.ibatis.annotations.Mapper;
 
 import java.util.List;
 
+/**
+ * PMS 工作项标签 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface PmsWorkItemLabelMapper extends BaseMapperX<PmsWorkItemLabelDO> {
 

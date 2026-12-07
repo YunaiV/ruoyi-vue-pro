@@ -7,8 +7,6 @@ import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 
 /**
  * PMS 知识文档点赞 DO
@@ -18,8 +16,6 @@ import lombok.ToString;
 @TableName("pms_knowledge_document_like")
 @KeySequence("pms_knowledge_document_like_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class PmsKnowledgeDocumentLikeDO extends BaseDO {
 
     /**

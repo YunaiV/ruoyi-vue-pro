@@ -5,8 +5,6 @@ import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 
 /**
  * PMS 知识库文档标签 DO
@@ -16,8 +14,6 @@ import lombok.ToString;
 @TableName("pms_knowledge_document_label")
 @KeySequence("pms_knowledge_document_label_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class PmsKnowledgeDocumentLabelDO extends BaseDO {
 
     /**

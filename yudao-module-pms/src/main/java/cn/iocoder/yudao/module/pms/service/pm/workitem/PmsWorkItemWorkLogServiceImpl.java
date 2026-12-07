@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.pms.service.pm.workitem;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.number.NumberUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
@@ -85,14 +85,14 @@ public class PmsWorkItemWorkLogServiceImpl implements PmsWorkItemWorkLogService 
         // 1.1 校验工时记录存在
         PmsWorkItemWorkLogDO workLog = validateWorkLogExists(saveReqVO.getId());
         // 1.2 校验工时记录属于请求工作项
-        if (ObjectUtil.notEqual(workLog.getWorkItemId(), saveReqVO.getWorkItemId())) {
+        if (ObjUtil.notEqual(workLog.getWorkItemId(), saveReqVO.getWorkItemId())) {
             throw exception(WORK_ITEM_WORK_LOG_INVALID);
         }
         // 1.3 校验工作项可编辑
         PmsWorkItemDO workItem = workItemService.getWritableWorkItem(workLog.getWorkItemId(), userId);
 
         // 2.1 更新投入工时和说明
-        workLogMapper.updateForEdit(BeanUtils.toBean(saveReqVO, PmsWorkItemWorkLogDO.class)
+        workLogMapper.updateForSave(BeanUtils.toBean(saveReqVO, PmsWorkItemWorkLogDO.class)
                 .setId(workLog.getId()).setDescription(StrUtil.trim(saveReqVO.getDescription())));
         // 2.2 记录工时更新动态
         workItemActivityService.createWorkItemActivity(
@@ -214,12 +214,12 @@ public class PmsWorkItemWorkLogServiceImpl implements PmsWorkItemWorkLogService 
 
     @Override
     public void deleteWorkItemWorkLogListByProjectId(Long projectId) {
-        workLogMapper.deleteByProjectId(projectId);
+        workLogMapper.deleteListByProjectId(projectId);
     }
 
     @Override
     public void deleteWorkItemWorkLogListByWorkItemId(Long workItemId) {
-        workLogMapper.deleteByWorkItemId(workItemId);
+        workLogMapper.deleteListByWorkItemId(workItemId);
     }
 
     /**

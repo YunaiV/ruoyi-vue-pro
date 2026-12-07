@@ -61,11 +61,11 @@ public class PmsKnowledgeDocumentLikeServiceImpl implements PmsKnowledgeDocument
     }
 
     @Override
-    public void deleteLikesByDocumentIds(Collection<Long> documentIds) {
+    public void deleteDocumentLikeListByDocumentIds(Collection<Long> documentIds) {
         if (CollUtil.isEmpty(documentIds)) {
             return;
         }
-        documentLikeMapper.deleteByDocumentIds(documentIds);
+        documentLikeMapper.deleteListByDocumentIds(documentIds);
     }
 
 }

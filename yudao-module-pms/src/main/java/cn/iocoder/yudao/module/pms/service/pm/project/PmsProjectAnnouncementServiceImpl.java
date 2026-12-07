@@ -1,6 +1,6 @@
 package cn.iocoder.yudao.module.pms.service.pm.project;
 
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.pms.controller.admin.pm.project.vo.announcement.PmsProjectAnnouncementSaveReqVO;
 import cn.iocoder.yudao.module.pms.dal.dataobject.pm.project.PmsProjectAnnouncementDO;
@@ -45,7 +45,7 @@ public class PmsProjectAnnouncementServiceImpl implements PmsProjectAnnouncement
         // 1.1 校验公告存在
         PmsProjectAnnouncementDO announcement = validateAnnouncementExists(saveReqVO.getId());
         // 1.2 校验公告属于请求项目
-        if (ObjectUtil.notEqual(announcement.getProjectId(), saveReqVO.getProjectId())) {
+        if (ObjUtil.notEqual(announcement.getProjectId(), saveReqVO.getProjectId())) {
             throw exception(PROJECT_ANNOUNCEMENT_NOT_EXISTS);
         }
         // 1.3 校验项目编辑权限
@@ -86,7 +86,7 @@ public class PmsProjectAnnouncementServiceImpl implements PmsProjectAnnouncement
 
     @Override
     public void deleteProjectAnnouncementListByProjectId(Long projectId) {
-        announcementMapper.deleteByProjectId(projectId);
+        announcementMapper.deleteListByProjectId(projectId);
     }
 
     /**

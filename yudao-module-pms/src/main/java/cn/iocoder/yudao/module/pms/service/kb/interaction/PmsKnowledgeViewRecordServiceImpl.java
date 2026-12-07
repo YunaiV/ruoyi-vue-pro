@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.pms.service.kb.interaction;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.module.pms.controller.admin.kb.interaction.vo.PmsKnowledgeInteractionItemRespVO;
 import cn.iocoder.yudao.module.pms.controller.admin.kb.interaction.vo.viewrecord.PmsKnowledgeRecentListRespVO;
 import cn.iocoder.yudao.module.pms.dal.dataobject.kb.interaction.PmsKnowledgeViewRecordDO;
@@ -52,7 +52,7 @@ public class PmsKnowledgeViewRecordServiceImpl implements PmsKnowledgeViewRecord
     public void createViewRecord(Long libraryId, Integer type, Long entityId, Long userId) {
         // 1. 已浏览过同一对象时，更新当前归属和最后访问时间
         LocalDateTime viewTime = LocalDateTime.now();
-        if (viewRecordMapper.updateLibraryIdAndCreateTimeByUserIdAndTypeAndEntityId(
+        if (viewRecordMapper.updateListLibraryIdAndCreateTimeByUserIdAndTypeAndEntityId(
                 libraryId, viewTime, userId, type, entityId) > 0) {
             return;
         }
@@ -78,7 +78,7 @@ public class PmsKnowledgeViewRecordServiceImpl implements PmsKnowledgeViewRecord
         List<PmsKnowledgeViewRecordDO> records = viewRecordMapper.selectListByUserIdAndCreateTimeAfter(
                 userId, todayBeginTime.minusDays(RECENT_HISTORY_DAYS));
         if (libraryId != null) {
-            records.removeIf(record -> ObjectUtil.notEqual(libraryId, record.getLibraryId()));
+            records.removeIf(record -> ObjUtil.notEqual(libraryId, record.getLibraryId()));
         }
         List<PmsKnowledgeInteractionItemRespVO> items = interactionTargetService.getReadableItemList(
                 convertList(records, record -> new PmsKnowledgeInteractionItemRespVO().setId(record.getId())
@@ -107,35 +107,43 @@ public class PmsKnowledgeViewRecordServiceImpl implements PmsKnowledgeViewRecord
     }
 
     @Override
-    public void deleteViewRecordsByLibraryId(Long libraryId) {
-        viewRecordMapper.deleteByLibraryId(libraryId);
+    public void deleteViewRecordListByLibraryId(Long libraryId) {
+        viewRecordMapper.deleteListByLibraryId(libraryId);
     }
 
     @Override
-    public void deleteViewRecordsByEntityIds(Collection<Long> folderIds, Collection<Long> documentIds) {
+    public void deleteViewRecordListByEntityIds(Collection<Long> folderIds, Collection<Long> documentIds) {
         if (CollUtil.isNotEmpty(folderIds)) {
-            viewRecordMapper.deleteByTypeAndEntityIds(Collections.singleton(
+            viewRecordMapper.deleteListByTypesAndEntityIds(Collections.singleton(
                     PmsKnowledgeObjectTypeEnum.FOLDER.getType()), folderIds);
         }
         if (CollUtil.isNotEmpty(documentIds)) {
-            viewRecordMapper.deleteByTypeAndEntityIds(Arrays.asList(PmsKnowledgeObjectTypeEnum.DOCUMENT.getType(),
+            viewRecordMapper.deleteListByTypesAndEntityIds(Arrays.asList(PmsKnowledgeObjectTypeEnum.DOCUMENT.getType(),
                     PmsKnowledgeObjectTypeEnum.FILE.getType()), documentIds);
         }
     }
 
     @Override
-    public void updateViewRecordLibraryIdByEntityIds(Collection<Long> folderIds, Collection<Long> documentIds,
-                                                     Long libraryId) {
+    public void updateViewRecordListLibraryIdByEntityIds(Collection<Long> folderIds, Collection<Long> documentIds,
+                                                         Long libraryId) {
         if (CollUtil.isNotEmpty(folderIds)) {
-            viewRecordMapper.updateLibraryIdByTypeAndEntityIds(libraryId,
+            viewRecordMapper.updateListLibraryIdByTypesAndEntityIds(libraryId,
                     Collections.singleton(PmsKnowledgeObjectTypeEnum.FOLDER.getType()), folderIds);
         }
         if (CollUtil.isNotEmpty(documentIds)) {
-            viewRecordMapper.updateLibraryIdByTypeAndEntityIds(libraryId,
+            viewRecordMapper.updateListLibraryIdByTypesAndEntityIds(libraryId,
                     Arrays.asList(PmsKnowledgeObjectTypeEnum.DOCUMENT.getType(), PmsKnowledgeObjectTypeEnum.FILE.getType()), documentIds);
         }
     }
 
+    /**
+     * 把浏览对象加入分组；同一分组内同一对象只保留第一次出现的记录，也就是最近一次浏览
+     *
+     * @param items 分组内的浏览对象
+     * @param keys 分组内已出现的对象标识
+     * @param key 当前对象标识，由类型和编号组成
+     * @param item 当前浏览对象
+     */
     private void addRecentItem(List<PmsKnowledgeInteractionItemRespVO> items, Set<String> keys,
                                String key, PmsKnowledgeInteractionItemRespVO item) {
         if (keys.add(key)) {

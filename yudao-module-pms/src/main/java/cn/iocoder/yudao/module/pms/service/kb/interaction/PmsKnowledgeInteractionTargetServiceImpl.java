@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.pms.service.kb.interaction;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.module.pms.controller.admin.kb.interaction.vo.PmsKnowledgeInteractionItemRespVO;
 import cn.iocoder.yudao.module.pms.dal.dataobject.kb.content.PmsKnowledgeDocumentDO;
 import cn.iocoder.yudao.module.pms.dal.dataobject.kb.content.PmsKnowledgeFolderDO;
@@ -66,7 +66,7 @@ public class PmsKnowledgeInteractionTargetServiceImpl implements PmsKnowledgeInt
             return folderReadService.getReadableFolder(entityId, userId).getLibraryId();
         }
         PmsKnowledgeDocumentDO document = documentService.getDocument(entityId, userId);
-        if (ObjectUtil.notEqual(type, document.getType())) {
+        if (ObjUtil.notEqual(type, document.getType())) {
             throw exception(KNOWLEDGE_INTERACTION_OBJECT_INVALID);
         }
         return document.getLibraryId();
@@ -131,7 +131,7 @@ public class PmsKnowledgeInteractionTargetServiceImpl implements PmsKnowledgeInt
             Set<Long> readablePermissionIds) {
         // 1. 仅处理仍处于正常状态的所属知识库
         PmsKnowledgeLibraryDO library = libraryMap.get(target.getLibraryId());
-        if (library == null || ObjectUtil.notEqual(
+        if (library == null || ObjUtil.notEqual(
                 PmsKnowledgeDocumentStatusEnum.NORMAL.getStatus(), library.getStatus())) {
             return null;
         }

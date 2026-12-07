@@ -120,7 +120,7 @@ public class PmsProjectGroupServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testUpdateProjectGroupSort_success() {
+    public void testUpdateProjectGroupListSort_success() {
         // mock 数据
         Long userId = randomLongId();
         PmsProjectGroupDO firstGroup = randomProjectGroupDO(userId, "分组一", 0,
@@ -135,7 +135,7 @@ public class PmsProjectGroupServiceImplTest extends BaseDbUnitTest {
                 new PmsProjectGroupSortReqVO.Item().setId(secondGroup.getId()).setSort(1)));
 
         // 调用
-        projectGroupService.updateProjectGroupSort(reqVO, userId);
+        projectGroupService.updateProjectGroupListSort(reqVO, userId);
 
         // 断言
         assertEquals(2, projectGroupMapper.selectById(firstGroup.getId()).getSort());
@@ -143,7 +143,7 @@ public class PmsProjectGroupServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testUpdateProjectGroupSort_notOwner() {
+    public void testUpdateProjectGroupListSort_notOwner() {
         // mock 数据
         PmsProjectGroupDO group = randomProjectGroupDO(randomLongId(), "其他用户分组", 0,
                 PmsProjectGroupTypeEnum.CUSTOM.getType());
@@ -153,7 +153,7 @@ public class PmsProjectGroupServiceImplTest extends BaseDbUnitTest {
                 new PmsProjectGroupSortReqVO.Item().setId(group.getId()).setSort(1)));
 
         // 调用，并断言异常
-        assertServiceException(() -> projectGroupService.updateProjectGroupSort(reqVO, randomLongId()),
+        assertServiceException(() -> projectGroupService.updateProjectGroupListSort(reqVO, randomLongId()),
                 PROJECT_GROUP_NOT_EXISTS);
     }
 

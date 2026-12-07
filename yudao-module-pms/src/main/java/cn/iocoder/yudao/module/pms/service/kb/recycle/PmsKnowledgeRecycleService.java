@@ -102,6 +102,6 @@ public interface PmsKnowledgeRecycleService {
      * @param deleteTime 删除截止时间
      * @return 处理的回收站记录数量
      */
-    int deleteExpiredRecycleRecords(LocalDateTime deleteTime);
+    int deleteExpiredRecycleRecordList(LocalDateTime deleteTime);
 
 }

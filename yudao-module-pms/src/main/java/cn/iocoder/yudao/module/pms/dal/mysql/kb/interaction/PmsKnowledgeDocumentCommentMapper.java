@@ -8,6 +8,11 @@ import org.apache.ibatis.annotations.Mapper;
 import java.util.Collection;
 import java.util.List;
 
+/**
+ * PMS 知识库文档评论 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface PmsKnowledgeDocumentCommentMapper extends BaseMapperX<PmsKnowledgeDocumentCommentDO> {
 
@@ -18,11 +23,11 @@ public interface PmsKnowledgeDocumentCommentMapper extends BaseMapperX<PmsKnowle
                 .orderByAsc(PmsKnowledgeDocumentCommentDO::getId));
     }
 
-    default void deleteByMainId(Long mainId) {
+    default void deleteListByMainId(Long mainId) {
         delete(PmsKnowledgeDocumentCommentDO::getMainId, mainId);
     }
 
-    default void deleteByDocumentIds(Collection<Long> documentIds) {
+    default void deleteListByDocumentIds(Collection<Long> documentIds) {
         delete(new LambdaQueryWrapperX<PmsKnowledgeDocumentCommentDO>()
                 .in(PmsKnowledgeDocumentCommentDO::getDocumentId, documentIds));
     }

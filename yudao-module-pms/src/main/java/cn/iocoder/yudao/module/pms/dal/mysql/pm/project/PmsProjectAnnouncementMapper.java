@@ -7,6 +7,11 @@ import org.apache.ibatis.annotations.Mapper;
 
 import java.util.List;
 
+/**
+ * PMS 项目公告 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface PmsProjectAnnouncementMapper extends BaseMapperX<PmsProjectAnnouncementDO> {
 
@@ -17,7 +22,7 @@ public interface PmsProjectAnnouncementMapper extends BaseMapperX<PmsProjectAnno
                 .orderByDesc(PmsProjectAnnouncementDO::getId));
     }
 
-    default void deleteByProjectId(Long projectId) {
+    default void deleteListByProjectId(Long projectId) {
         delete(new LambdaQueryWrapperX<PmsProjectAnnouncementDO>()
                 .eq(PmsProjectAnnouncementDO::getProjectId, projectId));
     }
