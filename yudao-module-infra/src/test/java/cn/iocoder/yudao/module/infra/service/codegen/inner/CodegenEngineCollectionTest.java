@@ -123,6 +123,7 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
         assertTrue(doContent.contains("private List<Long> refIds;"));
         assertTrue(doContent.contains("private List<Long> scores;"));
         assertTrue(doContent.contains("private Integer sex;"));
+        assertDOLombokAnnotations(doContent, "InfraStudentDO");
         // 断言：SaveReqVO 必填集合使用 @NotEmpty；仅展示的集合字段不在表单中
         String saveReqVO = findFile(result, "/InfraStudentSaveReqVO.java");
         assertTrue(saveReqVO.contains("@NotEmpty(message = \"标签不能为空\")\n    private List<String> tags;"));
@@ -178,6 +179,7 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
         assertTrue(doContent.contains("@ExcelProperty(value = \"分数\", converter = JsonConvert.class)\n"
                 + "    @TableField(typeHandler = JacksonTypeHandler.class)\n"
                 + "    private List<Long> scores;"));
+        assertDOLombokAnnotations(doContent, "InfraStudentDO");
         // 断言：ServiceImpl 直接使用 DO 新增、修改，clean() 语句完整
         String serviceImpl = findFile(result, "/InfraStudentServiceImpl.java");
         assertTrue(serviceImpl.contains("        student.clean(); // 清理掉创建、更新时间等相关属性值\n"
@@ -274,6 +276,10 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
         String teacherDO = findFile(result, "/InfraStudentTeacherDO.java");
         assertTrue(teacherDO.contains("@TableName(value = \"infra_student_teacher\", autoResultMap = true)"));
         assertTrue(teacherDO.contains("@TableField(typeHandler = JacksonTypeHandler.class)\n    private List<Integer> levels;"));
+        // 断言：主表、子表的 DO 都不显式声明 callSuper
+        assertDOLombokAnnotations(studentDO, "InfraStudentDO");
+        assertDOLombokAnnotations(contactDO, "InfraStudentContactDO");
+        assertDOLombokAnnotations(teacherDO, "InfraStudentTeacherDO");
     }
 
     // ==================== 前端 ====================
@@ -447,6 +453,7 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
             if (voType == CodegenVOTypeEnum.VO) {
                 assertSaveReqVOJson(classLoader.loadClass(findClassName(sources, "/InfraCodegenCollectionSaveReqVO.java")));
             }
+            assertDOCallSuper(doClass);
             // 断言：数据库的保存、读取、查询、更新
             DataSource dataSource = createDataSource(voType.name().toLowerCase(), h2Sql);
             try (SqlSession sqlSession = createSqlSessionFactory(dataSource, mapperClass).openSession(true)) {
@@ -508,6 +515,23 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
         mapper.updateById(updateA);
         assertEquals("[]", selectRaw(dataSource, idA, "levels"));
         assertEquals("[1,\"" + BIG_LONG + "\"]", selectRaw(dataSource, idA, "ref_ids"));
+    }
+
+    /**
+     * 断言：DO 省略显式的 callSuper 注解后，equals、hashCode、toString 仍然包含 BaseDO 的字段
+     *
+     * 依赖 lombok.config 的 callsuper=CALL 生效，只靠源码断言看不出来，所以用编译后的类验证。
+     */
+    private static void assertDOCallSuper(Class<?> doClass) throws Exception {
+        Object a = newInstance(doClass);
+        Object b = newInstance(doClass);
+        assertEquals(a, b);
+        assertEquals(a.hashCode(), b.hashCode());
+        // creator 是 BaseDO 的字段
+        set(b, "creator", "1");
+        assertNotEquals(a, b);
+        assertTrue(b.toString().contains("super=BaseDO("), b.toString());
+        assertTrue(b.toString().contains("creator=1"), b.toString());
     }
 
     /**
@@ -976,6 +1000,18 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
             assertFalse(content.contains("$dictType") || content.contains("DICT_TYPE.null"),
                     path + "：存在未解析的字典类型");
         });
+    }
+
+    /**
+     * 断言 DO 的 Lombok 注解：保留 @Data 和 BaseDO 继承，不显式声明 callSuper
+     *
+     * 根目录 lombok.config 已配置 callsuper=CALL，模板不再生成只声明 callSuper = true 的两个注解。
+     */
+    private static void assertDOLombokAnnotations(String doContent, String className) {
+        assertTrue(doContent.contains("@Data\n@Builder\n@NoArgsConstructor\n@AllArgsConstructor\n"), doContent);
+        assertTrue(doContent.contains("public class " + className + " extends BaseDO {"), doContent);
+        assertFalse(doContent.contains("@EqualsAndHashCode"), doContent);
+        assertFalse(doContent.contains("@ToString"), doContent);
     }
 
     private static String findFile(Map<String, String> result, String suffix) {
