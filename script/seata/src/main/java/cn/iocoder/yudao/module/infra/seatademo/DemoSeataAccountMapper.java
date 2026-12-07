@@ -34,7 +34,7 @@ public interface DemoSeataAccountMapper extends BaseMapperX<DemoSeataAccountDO> 
      */
     default int updateBalanceDecr(Long userId, Integer amount) {
         LambdaUpdateWrapper<DemoSeataAccountDO> updateWrapper = new LambdaUpdateWrapper<DemoSeataAccountDO>()
-                .setSql(" balance = balance - " + amount)
+                .setDecrBy(DemoSeataAccountDO::getBalance, amount)
                 .eq(DemoSeataAccountDO::getUserId, userId)
                 .ge(DemoSeataAccountDO::getBalance, amount); // 条件扣减：余额足够才更新，避免扣成负数
         return update(null, updateWrapper);
