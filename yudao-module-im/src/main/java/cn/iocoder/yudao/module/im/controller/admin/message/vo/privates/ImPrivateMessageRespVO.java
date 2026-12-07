@@ -5,9 +5,6 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * 私聊消息 Response VO
- */
 @Schema(description = "管理后台 - 私聊消息 Response VO")
 @Data
 public class ImPrivateMessageRespVO {

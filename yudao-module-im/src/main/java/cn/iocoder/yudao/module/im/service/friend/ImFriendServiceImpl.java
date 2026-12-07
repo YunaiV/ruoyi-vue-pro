@@ -89,6 +89,9 @@ public class ImFriendServiceImpl implements ImFriendService {
         }
     }
 
+    /**
+     * 获得自身的代理对象，让 {@link #getFriendState(Long, Long)} 上的 @Cacheable 生效
+     */
     private ImFriendService getSelf() {
         return SpringUtil.getBean(getClass());
     }
@@ -300,7 +303,7 @@ public class ImFriendServiceImpl implements ImFriendService {
         // 情况二：复用 DISABLE 旧记录 → 恢复 ENABLE + 重置 silent / pinned / blocked，对齐"重新加好友"语义
         if (exists != null) {
             LocalDateTime now = LocalDateTime.now();
-            friendMapper.updateReAddFields(exists.getId(), CommonStatusEnum.ENABLE.getStatus(), now, now,
+            friendMapper.updateForReAddById(exists.getId(), CommonStatusEnum.ENABLE.getStatus(), now, now,
                     false, false, false, displayName, addSource);
             return;
         }

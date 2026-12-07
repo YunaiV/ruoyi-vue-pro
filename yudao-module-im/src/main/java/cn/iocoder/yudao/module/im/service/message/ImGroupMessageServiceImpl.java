@@ -70,7 +70,6 @@ public class ImGroupMessageServiceImpl implements ImGroupMessageService {
     private ImSensitiveWordService sensitiveWordService;
     @Resource
     private ImConversationReadService conversationReadService;
-
     @Resource
     private ImWebSocketService imWebSocketService;
 
@@ -514,6 +513,9 @@ public class ImGroupMessageServiceImpl implements ImGroupMessageService {
         return convertMap(getGroupMessageList(ids), ImGroupMessageDO::getId);
     }
 
+    /**
+     * 获得自身的代理对象，让 {@link #readGroupMessageEvent(Long, Long, Long, Long)} 上的 @Async 生效
+     */
     private ImGroupMessageServiceImpl getSelf() {
         return SpringUtil.getBean(getClass());
     }

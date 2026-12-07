@@ -24,8 +24,6 @@ import java.time.LocalDateTime;
 @TableName("im_friend")
 @KeySequence("im_friend_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

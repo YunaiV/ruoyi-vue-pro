@@ -123,7 +123,7 @@ public class LiveKitClient {
                 return 0;
             }
             if (!response.isOk()) {
-                log.warn("[listParticipants][LiveKit 返回非 2xx status={} room={} body={}]",
+                log.warn("[listParticipants][status({}) room({}) body({}) LiveKit 返回非 2xx]",
                         response.getStatus(), room, response.body());
                 return -1;
             }
@@ -199,7 +199,7 @@ public class LiveKitClient {
             String actualSha = Base64.encode(DigestUtil.sha256(rawBody));
             return Objects.equals(expectedSha.toString(), actualSha);
         } catch (Exception e) {
-            log.warn("[verifyWebhookSignature][签名解析异常 bodyLength={}]",
+            log.warn("[verifyWebhookSignature][bodyLength({}) 签名解析异常]",
                     rawBody == null ? 0 : rawBody.length(), e);
             return false;
         }

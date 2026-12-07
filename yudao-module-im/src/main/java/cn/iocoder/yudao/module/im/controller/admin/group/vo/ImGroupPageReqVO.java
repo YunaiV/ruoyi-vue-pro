@@ -10,8 +10,6 @@ import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_
 
 @Schema(description = "管理后台 - 群分页 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class ImGroupPageReqVO extends PageParam {
 
     @Schema(description = "群名称", example = "芋艿")

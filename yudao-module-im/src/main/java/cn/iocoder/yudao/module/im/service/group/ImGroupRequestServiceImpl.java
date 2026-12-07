@@ -62,7 +62,6 @@ public class ImGroupRequestServiceImpl implements ImGroupRequestService {
     @Resource
     @Lazy // 避免循环依赖
     private ImGroupMessageService groupMessageService;
-
     @Resource
     private ImWebSocketService websocketService;
 
@@ -77,7 +76,7 @@ public class ImGroupRequestServiceImpl implements ImGroupRequestService {
         ImGroupDO group = groupService.validateGroupExists(groupId);
         // 1.2 校验未在群中
         ImGroupMemberDO member = groupMemberService.getGroupMember(groupId, userId);
-        if (member != null && !CommonStatusEnum.DISABLE.getStatus().equals(member.getStatus())) {
+        if (member != null && !CommonStatusEnum.isDisable(member.getStatus())) {
             throw exception(GROUP_REQUEST_ALREADY_MEMBER);
         }
 
@@ -116,7 +115,7 @@ public class ImGroupRequestServiceImpl implements ImGroupRequestService {
         groupService.validateGroupExists(request.getGroupId());
         // 1.3 复核申请人是否已在群中；幂等避免重复广播 1509 / 1510 入群事件
         ImGroupMemberDO applicant = groupMemberService.getGroupMember(request.getGroupId(), request.getUserId());
-        if (applicant != null && CommonStatusEnum.ENABLE.getStatus().equals(applicant.getStatus())) {
+        if (applicant != null && CommonStatusEnum.isEnable(applicant.getStatus())) {
             throw exception(GROUP_REQUEST_ALREADY_MEMBER);
         }
         // 2. 入群前校验人数上限；群已满抛错让操作人选择拒绝
@@ -332,7 +331,7 @@ public class ImGroupRequestServiceImpl implements ImGroupRequestService {
     private void resetApplyRequest(ImGroupRequestDO request, ImGroupRequestApplyReqVO reqVO) {
         // 1. 更新申请内容、来源和处理状态
         LocalDateTime now = LocalDateTime.now();
-        groupRequestMapper.updateApplyByIdReset(request.getId(),
+        groupRequestMapper.updateApplyResetById(request.getId(),
                 reqVO.getApplyContent(), reqVO.getAddSource(), now);
         // 2. 同步内存对象，后续通知构建直接复用
         request.setApplyContent(reqVO.getApplyContent()).setAddSource(reqVO.getAddSource())
@@ -351,7 +350,7 @@ public class ImGroupRequestServiceImpl implements ImGroupRequestService {
     private void resetInviteRequest(ImGroupRequestDO request, Long inviterUserId, Integer inviteSource) {
         // 1. 更新邀请人、来源和处理状态
         LocalDateTime now = LocalDateTime.now();
-        groupRequestMapper.updateInviteByIdReset(request.getId(), inviterUserId, inviteSource, now);
+        groupRequestMapper.updateInviteResetById(request.getId(), inviterUserId, inviteSource, now);
         // 2. 同步内存对象，后续通知构建直接复用
         request.setInviterUserId(inviterUserId).setAddSource(inviteSource)
                 .setHandleResult(ImGroupRequestHandleResultEnum.UNHANDLED.getResult())
