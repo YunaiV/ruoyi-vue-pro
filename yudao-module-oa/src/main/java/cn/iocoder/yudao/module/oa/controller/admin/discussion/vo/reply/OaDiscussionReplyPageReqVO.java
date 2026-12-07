@@ -4,11 +4,9 @@ import cn.iocoder.yudao.framework.common.pojo.SortablePageParam;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 
 @Schema(description = "管理后台 - OA 讨论回复分页 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
 public class OaDiscussionReplyPageReqVO extends SortablePageParam {
 
     @Schema(description = "讨论编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")

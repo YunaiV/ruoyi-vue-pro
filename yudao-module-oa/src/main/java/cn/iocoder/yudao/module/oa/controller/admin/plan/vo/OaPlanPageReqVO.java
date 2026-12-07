@@ -6,7 +6,6 @@ import cn.iocoder.yudao.module.oa.enums.plan.OaPlanStatusEnum;
 import cn.iocoder.yudao.module.oa.enums.plan.OaPlanTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 import org.springframework.format.annotation.DateTimeFormat;
 
 import java.time.LocalDateTime;
@@ -15,7 +14,6 @@ import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_
 
 @Schema(description = "管理后台 - OA 工作计划分页 Request VO")
 @Data
-@EqualsAndHashCode(callSuper = true)
 public class OaPlanPageReqVO extends PageParam {
 
     @Schema(description = "标题", example = "本周工作计划")

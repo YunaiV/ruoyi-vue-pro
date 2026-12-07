@@ -8,8 +8,6 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.time.LocalDateTime;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 
 /**
  * OA 云盘共享权限 DO
@@ -19,8 +17,6 @@ import lombok.ToString;
 @TableName(value = "oa_file_permission", autoResultMap = true)
 @KeySequence("oa_file_permission_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class OaFilePermissionDO extends BaseDO {
 
     /**

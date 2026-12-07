@@ -5,8 +5,6 @@ import cn.iocoder.yudao.module.oa.enums.supply.*;
 import cn.iocoder.yudao.module.oa.enums.DictTypeConstants;
 import com.baomidou.mybatisplus.annotation.*;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 import cn.iocoder.yudao.module.bpm.enums.task.BpmProcessInstanceStatusEnum;
 import cn.iocoder.yudao.module.system.api.dept.dto.DeptRespDTO;
 import org.flowable.engine.history.HistoricProcessInstance;
@@ -23,8 +21,6 @@ import java.util.List;
 @TableName(value = "oa_supply_apply", autoResultMap = true)
 @KeySequence("oa_supply_apply_seq")
 @Data
-@EqualsAndHashCode(callSuper = true)
-@ToString(callSuper = true)
 public class OaSupplyApplyDO extends BaseDO {
 
     /**
