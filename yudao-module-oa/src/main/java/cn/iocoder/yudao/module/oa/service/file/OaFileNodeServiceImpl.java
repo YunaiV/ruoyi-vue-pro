@@ -479,7 +479,7 @@ public class OaFileNodeServiceImpl implements OaFileNodeService {
                 .setUrl(null);
         if (ObjUtil.equal(node.getType(), OaFileNodeTypeEnum.FILE.getType())
                 && level >= OaFilePermissionLevelEnum.DOWNLOAD.getLevel()) {
-            respVO.setUrl(fileApi.presignGetUrl(node.getUrl(), properties.getFile().getDownloadUrlExpireSeconds()));
+            respVO.setUrl(fileApi.presignGetUrlQuietly(node.getUrl(), properties.getFile().getDownloadUrlExpireSeconds()));
         }
         return respVO;
     }

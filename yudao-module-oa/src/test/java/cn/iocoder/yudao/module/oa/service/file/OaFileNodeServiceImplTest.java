@@ -319,7 +319,7 @@ public class OaFileNodeServiceImplTest extends BaseDbUnitTest {
         fileNodeMapper.insert(node);
 
         // mock 方法
-        when(fileApi.presignGetUrl(node.getUrl(), 300)).thenReturn("https://example.com/files/download.txt");
+        when(fileApi.presignGetUrlQuietly(node.getUrl(), 300)).thenReturn("https://example.com/files/download.txt");
         when(fileFavoriteService.getFileFavoriteListByUserIdAndNodeIds(eq(1L), anyCollection()))
                 .thenReturn(Collections.singletonList(new OaFileFavoriteDO().setNodeId(node.getId())));
 
@@ -333,7 +333,7 @@ public class OaFileNodeServiceImplTest extends BaseDbUnitTest {
         assertEquals(4, result.getLevel());
         assertTrue(result.getFavorite());
         assertEquals("https://example.com/files/download.txt", result.getUrl());
-        verify(fileApi).presignGetUrl(node.getUrl(), 300);
+        verify(fileApi).presignGetUrlQuietly(node.getUrl(), 300);
     }
 
     @Test
@@ -372,7 +372,7 @@ public class OaFileNodeServiceImplTest extends BaseDbUnitTest {
                 .setSubjectId(1L).setLevel(2);
         when(filePermissionService.getFilePermissionListByNodeIds(anyCollection()))
                 .thenReturn(Collections.singletonList(permission));
-        when(fileApi.presignGetUrl(node.getUrl(), 300)).thenReturn("https://example.com/download.txt");
+        when(fileApi.presignGetUrlQuietly(node.getUrl(), 300)).thenReturn("https://example.com/download.txt");
 
         // 调用
         OaFileNodeRespVO result = fileNodeService.getFileNode(1L, 1L);
@@ -380,6 +380,24 @@ public class OaFileNodeServiceImplTest extends BaseDbUnitTest {
         // 断言
         assertEquals(2, result.getLevel());
         assertEquals("https://example.com/download.txt", result.getUrl());
+        verify(fileApi).presignGetUrlQuietly(node.getUrl(), 300);
+    }
+
+    @Test
+    public void testGetFileNode_nonS3Fallback() {
+        // mock 数据：本地/数据库等不支持预签名的文件客户端应平滑回退原 URL，不抛系统异常
+        OaFileNodeDO node = randomFileNodeDO(1L, 0L, 0).setType(1)
+                .setUrl("http://127.0.0.1:48080/admin-api/infra/file/4/get/demo.txt");
+        node.setCreator("1");
+        fileNodeMapper.insert(node);
+
+        when(fileApi.presignGetUrlQuietly(node.getUrl(), 300)).thenCallRealMethod();
+        when(fileApi.presignGetUrl(node.getUrl(), 300)).thenThrow(new UnsupportedOperationException("不支持的操作"));
+
+        OaFileNodeRespVO result = fileNodeService.getFileNode(node.getId(), 1L);
+
+        assertEquals(node.getUrl(), result.getUrl());
+        verify(fileApi).presignGetUrlQuietly(node.getUrl(), 300);
         verify(fileApi).presignGetUrl(node.getUrl(), 300);
     }
 
