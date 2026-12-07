@@ -32,7 +32,7 @@ public class AppMemberSignInConfigController {
     @Operation(summary = "获得签到规则列表")
     @PermitAll
     public CommonResult<List<AppMemberSignInConfigRespVO>> getSignInConfigList() {
-        List<MemberSignInConfigDO> pageResult = signInConfigService.getSignInConfigList(CommonStatusEnum.ENABLE.getStatus());
+        List<MemberSignInConfigDO> pageResult = signInConfigService.getSignInConfigListByStatus(CommonStatusEnum.ENABLE.getStatus());
         return success(MemberSignInConfigConvert.INSTANCE.convertList02(pageResult));
     }
 

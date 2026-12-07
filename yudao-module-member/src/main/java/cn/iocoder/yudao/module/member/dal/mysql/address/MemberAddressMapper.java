@@ -7,6 +7,11 @@ import org.apache.ibatis.annotations.Mapper;
 
 import java.util.List;
 
+/**
+ * 用户收件地址 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface MemberAddressMapper extends BaseMapperX<MemberAddressDO> {
 
@@ -14,9 +19,9 @@ public interface MemberAddressMapper extends BaseMapperX<MemberAddressDO> {
         return selectOne(MemberAddressDO::getId, id, MemberAddressDO::getUserId, userId);
     }
 
-    default List<MemberAddressDO> selectListByUserIdAndDefaulted(Long userId, Boolean defaulted) {
+    default List<MemberAddressDO> selectListByUserIdAndDefaultStatus(Long userId, Boolean defaultStatus) {
         return selectList(new LambdaQueryWrapperX<MemberAddressDO>().eq(MemberAddressDO::getUserId, userId)
-                .eqIfPresent(MemberAddressDO::getDefaultStatus, defaulted));
+                .eqIfPresent(MemberAddressDO::getDefaultStatus, defaultStatus));
     }
 
 }

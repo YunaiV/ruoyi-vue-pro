@@ -10,9 +10,9 @@ import cn.iocoder.yudao.module.member.api.config.dto.MemberConfigRespDTO;
 public interface MemberConfigApi {
 
     /**
-     * 获得积分配置
+     * 获得会员配置
      *
-     * @return 积分配置
+     * @return 会员配置；还没有保存过配置时为空
      */
     MemberConfigRespDTO getConfig();
 }

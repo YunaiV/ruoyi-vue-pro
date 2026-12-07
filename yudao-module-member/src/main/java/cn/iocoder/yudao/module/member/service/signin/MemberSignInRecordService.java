@@ -28,7 +28,7 @@ public interface MemberSignInRecordService {
      * @param pageParam 分页查询
      * @return 签到记录分页
      */
-    PageResult<MemberSignInRecordDO> getSignRecordPage(Long userId, PageParam pageParam);
+    PageResult<MemberSignInRecordDO> getSignInRecordPage(Long userId, PageParam pageParam);
 
     /**
      * 创建签到记录
@@ -36,7 +36,7 @@ public interface MemberSignInRecordService {
      * @param userId 用户编号
      * @return 签到记录
      */
-    MemberSignInRecordDO createSignRecord(Long userId);
+    MemberSignInRecordDO createSignInRecord(Long userId);
 
     /**
      * 根据用户编号，获得个人签到统计信息
@@ -45,6 +45,5 @@ public interface MemberSignInRecordService {
      * @return 个人签到统计信息
      */
     AppMemberSignInRecordSummaryRespVO getSignInRecordSummary(Long userId);
-
 
 }
