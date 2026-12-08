@@ -17,7 +17,7 @@ import java.util.List;
 public interface PostService {
 
     /**
-     * 创建岗位
+     * 新增岗位
      *
      * @param createReqVO 岗位信息
      * @return 岗位编号
@@ -32,47 +32,47 @@ public interface PostService {
     void updatePost(PostSaveReqVO updateReqVO);
 
     /**
-     * 删除岗位信息
+     * 删除岗位
      *
      * @param id 岗位编号
      */
     void deletePost(Long id);
 
     /**
-     * 批量删除岗位信息
+     * 批量删除岗位
      *
      * @param ids 岗位编号数组
      */
     void deletePostList(List<Long> ids);
 
     /**
-     * 获得岗位列表
+     * 按编号查询岗位列表
      *
      * @param ids 岗位编号数组
-     * @return 部门列表
+     * @return 岗位列表
      */
     List<PostDO> getPostList(@Nullable Collection<Long> ids);
 
     /**
-     * 获得符合条件的岗位列表
+     * 查询符合条件的岗位列表
      *
      * @param ids 岗位编号数组。如果为空，不进行筛选
      * @param statuses 状态数组。如果为空，不进行筛选
-     * @return 部门列表
+     * @return 岗位列表
      */
     List<PostDO> getPostList(@Nullable Collection<Long> ids,
                              @Nullable Collection<Integer> statuses);
 
     /**
-     * 获得岗位分页列表
+     * 查询岗位分页
      *
      * @param reqVO 分页条件
-     * @return 部门分页列表
+     * @return 岗位分页
      */
     PageResult<PostDO> getPostPage(PostPageReqVO reqVO);
 
     /**
-     * 获得岗位信息
+     * 查询岗位详情
      *
      * @param id 岗位编号
      * @return 岗位信息
