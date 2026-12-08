@@ -373,7 +373,7 @@ public class AiMusicServiceImpl implements AiMusicService {
         validateMusicSuccess(validateMusicVisible(id, userId));
 
         // 2. 增加播放次数
-        musicMapper.updatePlayCountIncr(id);
+        musicMapper.updatePlayCountIncrById(id);
     }
 
     /**
@@ -612,7 +612,7 @@ public class AiMusicServiceImpl implements AiMusicService {
     @Transactional(rollbackFor = Exception.class)
     public void splitMusic(AiMusicDO music, List<SunoApi.Clip> clips) {
         // 1. 占位行更新为第 1 首：影响 0 行，说明已被其它执行者拆分，整体跳过
-        int updated = musicMapper.updateByIdAndUnsplit(music.getId(), AiMusicStatusEnum.IN_PROGRESS.getStatus(),
+        int updated = musicMapper.updateByIdAndStatusAndUnsplit(music.getId(), AiMusicStatusEnum.IN_PROGRESS.getStatus(),
                 buildClipMusic(new AiMusicDO(), clips.get(0)));
         if (updated == 0) {
             log.info("[splitMusic][music({}) 已被拆分，跳过]", music.getId());

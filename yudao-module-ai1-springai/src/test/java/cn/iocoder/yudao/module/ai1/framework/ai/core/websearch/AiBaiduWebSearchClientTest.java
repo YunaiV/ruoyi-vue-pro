@@ -46,7 +46,6 @@ public class AiBaiduWebSearchClientTest {
 
         // 调用
         AiWebSearchResponse response = client.search(new AiWebSearchRequest().setQuery("芋道源码").setCount(5));
-
         // 断言：结果
         assertEquals(1L, response.getTotal());
         AiWebSearchResponse.WebPage page = response.getLists().get(0);
@@ -78,7 +77,6 @@ public class AiBaiduWebSearchClientTest {
         // 调用：不传条数、超过上限
         AiWebSearchResponse response = client.search(new AiWebSearchRequest().setQuery("a"));
         client.search(new AiWebSearchRequest().setQuery("a").setCount(100));
-
         // 断言
         assertEquals(0L, response.getTotal());
         assertEquals(10, JsonUtils.parseTree(server.requests().get(0).body())

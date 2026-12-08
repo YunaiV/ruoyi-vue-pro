@@ -211,7 +211,7 @@ public class AiKnowledgeVectorFlowTest extends BaseDbUnitTest {
     @Test
     public void testDeleteByDocumentRemovesVectors() {
         index(knowledge1, document1, "aaaa bbbb");
-        chunkService.deleteKnowledgeChunkByDocumentId(document1.getId());
+        chunkService.deleteKnowledgeChunkListByDocumentId(document1.getId());
         assertTrue(search(1L, "aaaa bbbb", new AiKnowledgeDO.SearchConfig().setSimilarityThreshold(0D)).isEmpty());
     }
 

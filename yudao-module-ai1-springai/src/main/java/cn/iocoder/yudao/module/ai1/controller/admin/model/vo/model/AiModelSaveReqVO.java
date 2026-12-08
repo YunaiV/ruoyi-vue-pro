@@ -93,9 +93,6 @@ public class AiModelSaveReqVO {
     @Valid
     private ReasoningConfig reasoningConfig;
 
-    /**
-     * 思考配置
-     */
     @Schema(name = "AiModelReasoningConfigSaveReqVO", description = "管理后台 - AI 模型思考配置")
     @Data
     public static class ReasoningConfig {
@@ -148,9 +145,6 @@ public class AiModelSaveReqVO {
 
     }
 
-    /**
-     * 思考档位
-     */
     @Schema(name = "AiModelReasoningLevelSaveReqVO", description = "管理后台 - AI 模型思考档位")
     @Data
     public static class ReasoningLevel {

@@ -11,9 +11,6 @@ import java.time.LocalDateTime;
 
 import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND;
 
-/**
- * @author 芋道源码
- */
 @Schema(description = "管理后台 - AI PPT 分页 Request VO")
 @Data
 public class AiPptPageReqVO extends PageParam {

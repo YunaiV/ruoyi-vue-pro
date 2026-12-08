@@ -390,13 +390,14 @@ public class AiChatUtilsTest {
 
     @Test
     public void testGetChatResponseReasoningContent_claudeStream() {
-        // 准备：按 Claude 流式的分块构造，thinking_delta、signature_delta、最后的 message_delta
+        // 准备参数：按 Claude 流式的分块构造，thinking_delta、signature_delta、最后的 message_delta
         List<ChatResponse> chunks = List.of(
                 buildReasoningResponse(Map.of("thinking", true), ReasoningPart.of("先想")),
                 buildReasoningResponse(Map.of("thinking", true), ReasoningPart.of(" 一下\n")),
                 buildReasoningResponse(Map.of("signature", "sig"), new ReasoningPart("", null,
                         new OpaquePayload("anthropic", "signature", "sig"), Map.of())),
                 buildReasoningResponse(Map.of(), TextPart.of("")));
+
         // 调用
         StringBuilder reasoning = new StringBuilder();
         for (ChatResponse chunk : chunks) {
@@ -411,10 +412,10 @@ public class AiChatUtilsTest {
 
     @Test
     public void testGetChatResponseReasoningContent_ollama() {
-        // 准备：Ollama 同时写 thinking metadata 和 ReasoningPart
+        // 准备参数：Ollama 同时写 thinking metadata 和 ReasoningPart
         ChatResponse response = buildReasoningResponse(Map.of("thinking", " 思考 "),
                 ReasoningPart.of(" 思考 "), TextPart.of("回答"));
-        // 调用，并断言：只取一份，不重复拼接
+        // 只取一份，不重复拼接
         assertEquals(" 思考 ", AiChatUtils.getChatResponseReasoningContent(response));
     }
 

@@ -168,6 +168,6 @@ public interface AiDramaScriptService {
      *
      * @param projectId 项目编号
      */
-    void deleteScriptByProjectId(Long projectId);
+    void deleteScriptListByProjectId(Long projectId);
 
 }

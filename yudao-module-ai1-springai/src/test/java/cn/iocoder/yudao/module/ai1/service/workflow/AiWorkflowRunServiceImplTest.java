@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.ai1.service.workflow;
 
 import cn.hutool.extra.spring.SpringUtil;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
+import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.ai1.controller.admin.workflow.vo.run.AiWorkflowRunConfirmReqVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.workflow.AiWorkflowNodeRunDO;
@@ -13,11 +14,17 @@ import cn.iocoder.yudao.module.ai1.enums.workflow.AiWorkflowRunStatusEnum;
 import cn.iocoder.yudao.module.ai1.service.workflow.engine.AiWorkflowRunExecutor;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraphParser;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.impl.AiWorkflowConfirmNodeHandler;
+import jakarta.annotation.Resource;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
+import org.springframework.boot.autoconfigure.transaction.TransactionAutoConfiguration;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.NestedTestConfiguration;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.interceptor.TransactionAspectSupport;
@@ -30,8 +37,10 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.RejectedExecutionException;
 
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_EXECUTE_FAIL;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_RUN_NOT_RUNNING;
+import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_RUN_NOT_WAITING;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -100,7 +109,7 @@ public class AiWorkflowRunServiceImplTest extends BaseMockitoUnitTest {
     @Test
     public void testStopWorkflowRun_running() throws Exception {
         when(workflowRunMapper.selectById(1L)).thenReturn(run(RUN_RUNNING));
-        when(workflowRunMapper.updateByIdAndStatusInAndClearCheckpoint(eq(1L), eq(RUN_STOPPABLE), any())).thenReturn(1);
+        when(workflowRunMapper.updateForFinishByIdAndStatusIn(eq(1L), eq(RUN_STOPPABLE), any())).thenReturn(1);
 
         try (MockedStatic<SpringUtil> ignored = mockSelf()) {
             workflowRunService.stopWorkflowRun(1L);
@@ -108,11 +117,11 @@ public class AiWorkflowRunServiceImplTest extends BaseMockitoUnitTest {
 
         // 先在事务方法中提交运行、运行中节点运行的已取消，再通知运行线程
         InOrder inOrder = inOrder(workflowRunMapper, workflowNodeRunMapper, workflowRunExecutor);
-        inOrder.verify(workflowRunMapper).updateByIdAndStatusInAndClearCheckpoint(eq(1L), eq(RUN_STOPPABLE),
+        inOrder.verify(workflowRunMapper).updateForFinishByIdAndStatusIn(eq(1L), eq(RUN_STOPPABLE),
                 argThat(update -> AiWorkflowRunStatusEnum.CANCELED.getStatus().equals(update.getStatus())));
-        inOrder.verify(workflowNodeRunMapper).updateByRunIdAndStatus(eq(1L), eq(NODE_WAITING),
+        inOrder.verify(workflowNodeRunMapper).updateListByRunIdAndStatus(eq(1L), eq(NODE_WAITING),
                 argThat(update -> AiWorkflowNodeRunStatusEnum.CANCELED.getStatus().equals(update.getStatus())));
-        inOrder.verify(workflowNodeRunMapper).updateByRunIdAndStatus(eq(1L), eq(NODE_RUNNING),
+        inOrder.verify(workflowNodeRunMapper).updateListByRunIdAndStatus(eq(1L), eq(NODE_RUNNING),
                 argThat(update -> AiWorkflowNodeRunStatusEnum.CANCELED.getStatus().equals(update.getStatus())));
         inOrder.verify(workflowRunExecutor).cancel(1L);
         // 事务边界：停止入口不开事务，已取消在独立的事务方法中提交
@@ -125,7 +134,7 @@ public class AiWorkflowRunServiceImplTest extends BaseMockitoUnitTest {
     public void testStopWorkflowRun_switchedToWaiting() {
         // 读到运行中后，运行挂起为等待确认（或反过来提交确认）：条件同时覆盖两种状态，仍然停止成功，而不是提示已结束
         when(workflowRunMapper.selectById(1L)).thenReturn(run(RUN_RUNNING));
-        when(workflowRunMapper.updateByIdAndStatusInAndClearCheckpoint(eq(1L), argThat(statuses ->
+        when(workflowRunMapper.updateForFinishByIdAndStatusIn(eq(1L), argThat(statuses ->
                 statuses.contains(RUN_RUNNING) && statuses.contains(RUN_WAITING)), any())).thenReturn(1);
 
         try (MockedStatic<SpringUtil> ignored = mockSelf()) {
@@ -145,7 +154,7 @@ public class AiWorkflowRunServiceImplTest extends BaseMockitoUnitTest {
             assertEquals(WORKFLOW_RUN_NOT_RUNNING.getCode(), ex.getCode());
         }
 
-        verify(workflowNodeRunMapper, never()).updateByRunIdAndStatus(anyLong(), any(), any());
+        verify(workflowNodeRunMapper, never()).updateListByRunIdAndStatus(anyLong(), any(), any());
         verify(workflowRunExecutor, never()).cancel(anyLong());
     }
 
@@ -155,7 +164,7 @@ public class AiWorkflowRunServiceImplTest extends BaseMockitoUnitTest {
         AiWorkflowRunDO failedRun = run(AiWorkflowRunStatusEnum.FAILED.getStatus());
         when(workflowRunMapper.selectById(1L)).thenReturn(run(RUN_WAITING), failedRun);
         when(workflowNodeRunMapper.selectFirstByRunIdAndStatus(1L, NODE_WAITING)).thenReturn(waitingNodeRun(System.currentTimeMillis() - 1000));
-        when(workflowRunMapper.updateByIdAndStatusAndClearCheckpoint(eq(1L), eq(RUN_WAITING), any())).thenReturn(1);
+        when(workflowRunMapper.updateForFinishByIdAndStatus(eq(1L), eq(RUN_WAITING), any())).thenReturn(1);
         when(workflowNodeRunMapper.updateByIdAndStatus(eq(10L), eq(NODE_WAITING), any())).thenReturn(1);
 
         try (MockedStatic<SpringUtil> ignored = mockSelf()) {
@@ -163,7 +172,7 @@ public class AiWorkflowRunServiceImplTest extends BaseMockitoUnitTest {
             assertEquals(WORKFLOW_RUN_NOT_RUNNING.getCode(), ex.getCode());
         }
 
-        verify(workflowRunMapper).updateByIdAndStatusAndClearCheckpoint(eq(1L), eq(RUN_WAITING),
+        verify(workflowRunMapper).updateForFinishByIdAndStatus(eq(1L), eq(RUN_WAITING),
                 argThat(update -> AiWorkflowRunStatusEnum.FAILED.getStatus().equals(update.getStatus())));
         verify(workflowRunExecutor, never()).cancel(anyLong());
     }
@@ -171,24 +180,10 @@ public class AiWorkflowRunServiceImplTest extends BaseMockitoUnitTest {
     // ========== 等待确认超时 ==========
 
     @Test
-    public void testExpireWorkflowRunIfTimeout_success() {
-        when(workflowNodeRunMapper.selectFirstByRunIdAndStatus(1L, NODE_WAITING)).thenReturn(waitingNodeRun(System.currentTimeMillis() - 1000));
-        when(workflowRunMapper.updateByIdAndStatusAndClearCheckpoint(eq(1L), eq(RUN_WAITING), any())).thenReturn(1);
-        when(workflowNodeRunMapper.updateByIdAndStatus(eq(10L), eq(NODE_WAITING), any())).thenReturn(1);
-
-        assertTrue(workflowRunService.expireWorkflowRunIfTimeout(run(RUN_WAITING)));
-
-        // 本次等待的节点运行、其它运行中的节点运行（例如说循环节点）一并失败
-        verify(workflowNodeRunMapper).updateByIdAndStatus(eq(10L), eq(NODE_WAITING),
-                argThat(update -> AiWorkflowNodeRunStatusEnum.FAILED.getStatus().equals(update.getStatus())));
-        verify(workflowNodeRunMapper).updateByRunIdAndStatus(eq(1L), eq(NODE_RUNNING), any());
-    }
-
-    @Test
     public void testExpireWorkflowRunIfTimeout_nextWait() {
         // 读到已超时的等待后，运行被提交确认、又在下一个确认节点挂起：运行条件更新命中新的等待，但读到的节点运行已不在等待确认
         when(workflowNodeRunMapper.selectFirstByRunIdAndStatus(1L, NODE_WAITING)).thenReturn(waitingNodeRun(System.currentTimeMillis() - 1000));
-        when(workflowRunMapper.updateByIdAndStatusAndClearCheckpoint(eq(1L), eq(RUN_WAITING), any())).thenReturn(1);
+        when(workflowRunMapper.updateForFinishByIdAndStatus(eq(1L), eq(RUN_WAITING), any())).thenReturn(1);
         when(workflowNodeRunMapper.updateByIdAndStatus(eq(10L), eq(NODE_WAITING), any())).thenReturn(0);
         TransactionStatus transactionStatus = mock(TransactionStatus.class);
 
@@ -199,7 +194,7 @@ public class AiWorkflowRunServiceImplTest extends BaseMockitoUnitTest {
 
         // 回滚，不终结新的等待
         verify(transactionStatus).setRollbackOnly();
-        verify(workflowNodeRunMapper, never()).updateByRunIdAndStatus(anyLong(), any(), any());
+        verify(workflowNodeRunMapper, never()).updateListByRunIdAndStatus(anyLong(), any(), any());
     }
 
     @Test
@@ -207,7 +202,7 @@ public class AiWorkflowRunServiceImplTest extends BaseMockitoUnitTest {
         // 读不到等待确认的节点运行（已被提交确认或停止）：不处理，不按超时终结
         assertFalse(workflowRunService.expireWorkflowRunIfTimeout(run(RUN_WAITING)));
 
-        verify(workflowRunMapper, never()).updateByIdAndStatusAndClearCheckpoint(anyLong(), any(), any());
+        verify(workflowRunMapper, never()).updateForFinishByIdAndStatus(anyLong(), any(), any());
     }
 
     @Test
@@ -216,7 +211,7 @@ public class AiWorkflowRunServiceImplTest extends BaseMockitoUnitTest {
 
         assertFalse(workflowRunService.expireWorkflowRunIfTimeout(run(RUN_WAITING)));
 
-        verify(workflowRunMapper, never()).updateByIdAndStatusAndClearCheckpoint(anyLong(), any(), any());
+        verify(workflowRunMapper, never()).updateForFinishByIdAndStatus(anyLong(), any(), any());
     }
 
     // ========== 节点结果写入 ==========
@@ -269,8 +264,8 @@ public class AiWorkflowRunServiceImplTest extends BaseMockitoUnitTest {
                 NODE_RUNNING.equals(update.getStatus()) && Boolean.TRUE.equals(update.getOutputs().get("approved"))
                         && Long.valueOf(2L).equals(update.getOutputs().get(AiWorkflowGraphParser.OUTPUT_CONFIRM_USER_ID))));
         inOrder.verify(workflowRunExecutor).resume(eq(run), any(), eq("{}"));
-        verify(workflowRunMapper, never()).updateByIdAndStatusAndClearCheckpoint(anyLong(), any(), any());
-        verify(workflowRunMapper, never()).clearCheckpointByIdAndStatusAndCheckpoint(anyLong(), any(), any());
+        verify(workflowRunMapper, never()).updateForFinishByIdAndStatus(anyLong(), any(), any());
+        verify(workflowRunMapper, never()).updateCheckpointToNullByIdAndStatusAndCheckpoint(anyLong(), any(), any());
     }
 
     @Test
@@ -281,7 +276,7 @@ public class AiWorkflowRunServiceImplTest extends BaseMockitoUnitTest {
         when(workflowNodeRunMapper.updateByIdAndStatus(eq(10L), eq(NODE_WAITING), any())).thenReturn(1);
         doThrow(new RejectedExecutionException()).when(workflowRunExecutor).resume(any(), any(), any());
         when(workflowRunMapper.updateByIdAndStatusAndCheckpoint(eq(1L), eq(RUN_RUNNING), eq("{}"), any())).thenReturn(1);
-        when(workflowNodeRunMapper.updateByIdAndStatusAndClearOutputs(eq(10L), eq(NODE_RUNNING), any())).thenReturn(1);
+        when(workflowNodeRunMapper.updateForRevertByIdAndStatus(eq(10L), eq(NODE_RUNNING), any())).thenReturn(1);
 
         try (MockedStatic<SpringUtil> ignored = mockSelf()) {
             ServiceException ex = assertThrows(ServiceException.class, () -> workflowRunService.confirmWorkflowRun(confirmReqVO(), 2L));
@@ -291,10 +286,10 @@ public class AiWorkflowRunServiceImplTest extends BaseMockitoUnitTest {
         // 退回绑定本次等待的检查点：运行已进入下一次等待时不命中
         verify(workflowRunMapper).updateByIdAndStatusAndCheckpoint(eq(1L), eq(RUN_RUNNING), eq("{}"),
                 argThat(update -> RUN_WAITING.equals(update.getStatus())));
-        verify(workflowNodeRunMapper).updateByIdAndStatusAndClearOutputs(eq(10L), eq(NODE_RUNNING),
+        verify(workflowNodeRunMapper).updateForRevertByIdAndStatus(eq(10L), eq(NODE_RUNNING),
                 argThat(update -> NODE_WAITING.equals(update.getStatus())));
         // 不改为失败
-        verify(workflowNodeRunMapper, never()).updateByRunIdAndStatus(anyLong(), any(), any());
+        verify(workflowNodeRunMapper, never()).updateListByRunIdAndStatus(anyLong(), any(), any());
     }
 
     @Test
@@ -310,8 +305,8 @@ public class AiWorkflowRunServiceImplTest extends BaseMockitoUnitTest {
             workflowRunService.confirmWorkflowRun(confirmReqVO(), 2L);
         }
 
-        verify(workflowNodeRunMapper, never()).updateByIdAndStatusAndClearOutputs(anyLong(), any(), any());
-        verify(workflowNodeRunMapper, never()).updateByRunIdAndStatus(anyLong(), any(), any());
+        verify(workflowNodeRunMapper, never()).updateForRevertByIdAndStatus(anyLong(), any(), any());
+        verify(workflowNodeRunMapper, never()).updateListByRunIdAndStatus(anyLong(), any(), any());
     }
 
     // ========== 恢复执行 ==========
@@ -319,7 +314,7 @@ public class AiWorkflowRunServiceImplTest extends BaseMockitoUnitTest {
     @Test
     public void testClaimWorkflowRunResume() {
         // 运行中并且检查点仍是请求带的时清空检查点，先到者领取（检查点按请求带的内容绑定，不是只判断非空）
-        when(workflowRunMapper.clearCheckpointByIdAndStatusAndCheckpoint(1L, RUN_RUNNING, "cp-a")).thenReturn(1, 0);
+        when(workflowRunMapper.updateCheckpointToNullByIdAndStatusAndCheckpoint(1L, RUN_RUNNING, "cp-a")).thenReturn(1, 0);
 
         assertTrue(workflowRunService.claimWorkflowRunResume(1L, "cp-a"));
         assertFalse(workflowRunService.claimWorkflowRunResume(1L, "cp-a"));
@@ -367,7 +362,7 @@ public class AiWorkflowRunServiceImplTest extends BaseMockitoUnitTest {
         AiWorkflowNodeRunDO nodeRun = waitingNodeRun(System.currentTimeMillis() + 60_000L);
         when(workflowRunMapper.selectById(1L)).thenReturn(run);
         when(workflowNodeRunMapper.selectFirstByRunIdAndStatus(1L, NODE_WAITING)).thenReturn(nodeRun);
-        when(workflowNodeRunMapper.selectByRunIdAndNodeKey(1L, "confirm_1", AiWorkflowNodeRunDO.ITERATION_INDEX_NONE)).thenReturn(nodeRun);
+        when(workflowNodeRunMapper.selectByRunIdAndNodeKeyAndIterationIndex(1L, "confirm_1", AiWorkflowNodeRunDO.ITERATION_INDEX_NONE)).thenReturn(nodeRun);
         return run;
     }
 
@@ -390,6 +385,330 @@ public class AiWorkflowRunServiceImplTest extends BaseMockitoUnitTest {
         return new AiWorkflowNodeRunDO().setId(10L).setRunId(1L).setNodeKey("confirm_1")
                 .setIterationIndex(AiWorkflowNodeRunDO.ITERATION_INDEX_NONE).setStatus(NODE_WAITING)
                 .setInputs(inputs).setStartTime(LocalDateTime.now().minusMinutes(1));
+    }
+
+    // ========== 实际数据库 ==========
+
+    /**
+     * 在 H2 中验证状态守卫的条件更新
+     *
+     * 与外层用例的差异：外层 Mapper 为 mock，只能核对调用参数；本类用真实 Mapper 与 Spring 事务，
+     * 从 Service 入口放入状态不符的记录，断言条件更新不命中、数据不变，以及事务内后一步不命中时前一步回滚
+     */
+    @Nested
+    @NestedTestConfiguration(NestedTestConfiguration.EnclosingConfiguration.OVERRIDE)
+    @Import({AiWorkflowRunServiceImpl.class, TransactionAutoConfiguration.class})
+    class DbTest extends BaseDbUnitTest {
+
+        // 与外层的 mock 同名：本类内是 Spring 容器中的真实实现
+        @Resource
+        private AiWorkflowRunServiceImpl workflowRunService;
+        @Resource
+        private AiWorkflowRunMapper workflowRunMapper;
+        @Resource
+        private AiWorkflowNodeRunMapper workflowNodeRunMapper;
+
+        @MockitoBean
+        private AiWorkflowService workflowService;
+        @MockitoBean
+        private AiWorkflowRunExecutor workflowRunExecutor;
+
+        @Test
+        public void testStopWorkflowRun_waiting() {
+            // mock 数据：等待确认的运行（带检查点），其等待确认、运行中、已成功的节点运行，以及另一个运行的等待确认节点运行
+            AiWorkflowRunDO run = insertRun(RUN_WAITING, "cp");
+            AiWorkflowNodeRunDO waitingNodeRun = insertNodeRun(run.getId(), "confirm_1", NODE_WAITING, futureInputs());
+            AiWorkflowNodeRunDO runningNodeRun = insertNodeRun(run.getId(), "loop_1", NODE_RUNNING, null);
+            AiWorkflowNodeRunDO successNodeRun = insertNodeRun(run.getId(), "start",
+                    AiWorkflowNodeRunStatusEnum.SUCCESS.getStatus(), null);
+            AiWorkflowRunDO otherRun = insertRun(RUN_WAITING, "cp-other");
+            AiWorkflowNodeRunDO otherNodeRun = insertNodeRun(otherRun.getId(), "confirm_1", NODE_WAITING, futureInputs());
+
+            // 调用
+            workflowRunService.stopWorkflowRun(run.getId());
+            // 断言：运行改为已取消并清空检查点，本运行等待确认、运行中的节点运行改为已取消
+            AiWorkflowRunDO dbRun = workflowRunMapper.selectById(run.getId());
+            assertEquals(AiWorkflowRunStatusEnum.CANCELED.getStatus(), dbRun.getStatus());
+            assertNull(dbRun.getCheckpoint());
+            assertEquals(AiWorkflowNodeRunStatusEnum.CANCELED.getStatus(), workflowNodeRunMapper.selectById(waitingNodeRun.getId()).getStatus());
+            assertEquals(AiWorkflowNodeRunStatusEnum.CANCELED.getStatus(), workflowNodeRunMapper.selectById(runningNodeRun.getId()).getStatus());
+            // 断言：已结束的节点运行、其它运行不受影响
+            assertEquals(AiWorkflowNodeRunStatusEnum.SUCCESS.getStatus(), workflowNodeRunMapper.selectById(successNodeRun.getId()).getStatus());
+            assertEquals(RUN_WAITING, workflowRunMapper.selectById(otherRun.getId()).getStatus());
+            assertEquals("cp-other", workflowRunMapper.selectById(otherRun.getId()).getCheckpoint());
+            assertEquals(NODE_WAITING, workflowNodeRunMapper.selectById(otherNodeRun.getId()).getStatus());
+            verify(workflowRunExecutor).cancel(run.getId());
+        }
+
+        @Test
+        public void testCancelWorkflowRun_finished() {
+            // mock 数据：读到运行中后，运行已成功结束
+            AiWorkflowRunDO run = insertRun(AiWorkflowRunStatusEnum.SUCCESS.getStatus(), "cp");
+            AiWorkflowNodeRunDO nodeRun = insertNodeRun(run.getId(), "loop_1", NODE_RUNNING, null);
+            // 准备参数：读取时的快照仍为运行中
+            AiWorkflowRunDO snapshot = workflowRunMapper.selectById(run.getId()).setStatus(RUN_RUNNING);
+
+            // 调用，并断言异常
+            assertServiceException(() -> workflowRunService.cancelWorkflowRun(snapshot), WORKFLOW_RUN_NOT_RUNNING);
+            // 断言：运行、节点运行都没有改
+            AiWorkflowRunDO dbRun = workflowRunMapper.selectById(run.getId());
+            assertEquals(AiWorkflowRunStatusEnum.SUCCESS.getStatus(), dbRun.getStatus());
+            assertEquals("cp", dbRun.getCheckpoint());
+            assertEquals(NODE_RUNNING, workflowNodeRunMapper.selectById(nodeRun.getId()).getStatus());
+        }
+
+        @Test
+        public void testExpireWorkflowRunIfTimeout_success() {
+            // mock 数据：等待确认已超时的运行，以及运行中的循环节点运行
+            AiWorkflowRunDO run = insertRun(RUN_WAITING, "cp");
+            AiWorkflowNodeRunDO waitingNodeRun = insertNodeRun(run.getId(), "confirm_1", NODE_WAITING,
+                    expireInputs(System.currentTimeMillis() - 1000));
+            AiWorkflowNodeRunDO runningNodeRun = insertNodeRun(run.getId(), "loop_1", NODE_RUNNING, null);
+
+            // 调用
+            boolean expired = workflowRunService.expireWorkflowRunIfTimeout(workflowRunMapper.selectById(run.getId()));
+            // 断言：运行改为失败并清空检查点，节点运行都改为失败
+            assertTrue(expired);
+            AiWorkflowRunDO dbRun = workflowRunMapper.selectById(run.getId());
+            assertEquals(AiWorkflowRunStatusEnum.FAILED.getStatus(), dbRun.getStatus());
+            assertEquals(AiWorkflowRunServiceImpl.CONFIRM_TIMEOUT_ERROR_MESSAGE, dbRun.getErrorMessage());
+            assertNull(dbRun.getCheckpoint());
+            assertEquals(AiWorkflowNodeRunStatusEnum.FAILED.getStatus(), workflowNodeRunMapper.selectById(waitingNodeRun.getId()).getStatus());
+            assertEquals(AiWorkflowNodeRunStatusEnum.FAILED.getStatus(), workflowNodeRunMapper.selectById(runningNodeRun.getId()).getStatus());
+        }
+
+        @Test
+        public void testExpireWorkflowRunIfTimeout_confirmedFirst() {
+            // mock 数据：读到等待确认后，运行已被提交确认改为运行中，节点运行仍是超时的等待确认
+            AiWorkflowRunDO run = insertRun(RUN_RUNNING, "cp");
+            AiWorkflowNodeRunDO nodeRun = insertNodeRun(run.getId(), "confirm_1", NODE_WAITING,
+                    expireInputs(System.currentTimeMillis() - 1000));
+            // 准备参数：读取时的快照仍为等待确认
+            AiWorkflowRunDO snapshot = workflowRunMapper.selectById(run.getId()).setStatus(RUN_WAITING);
+
+            // 调用
+            boolean expired = workflowRunService.expireWorkflowRunIfTimeout(snapshot);
+            // 断言：运行的状态条件不命中，运行、节点运行都没有改
+            assertFalse(expired);
+            AiWorkflowRunDO dbRun = workflowRunMapper.selectById(run.getId());
+            assertEquals(RUN_RUNNING, dbRun.getStatus());
+            assertEquals("cp", dbRun.getCheckpoint());
+            assertEquals(NODE_WAITING, workflowNodeRunMapper.selectById(nodeRun.getId()).getStatus());
+        }
+
+        @Test
+        public void testConfirmWorkflowRun_success() {
+            // mock 数据：等待确认的运行（带检查点）、未超时的确认节点运行
+            AiWorkflowRunDO run = insertRun(RUN_WAITING, "cp");
+            AiWorkflowNodeRunDO nodeRun = insertNodeRun(run.getId(), "confirm_1", NODE_WAITING, futureInputs());
+            // 准备参数
+            AiWorkflowRunConfirmReqVO reqVO = confirmReqVO();
+            reqVO.setRunId(run.getId());
+
+            // 调用
+            workflowRunService.confirmWorkflowRun(reqVO, 100L);
+            // 断言：运行改为运行中、检查点保留到运行线程领取；确认结果写入节点运行
+            AiWorkflowRunDO dbRun = workflowRunMapper.selectById(run.getId());
+            assertEquals(RUN_RUNNING, dbRun.getStatus());
+            assertEquals("cp", dbRun.getCheckpoint());
+            AiWorkflowNodeRunDO dbNodeRun = workflowNodeRunMapper.selectById(nodeRun.getId());
+            assertEquals(NODE_RUNNING, dbNodeRun.getStatus());
+            assertEquals(true, dbNodeRun.getOutputs().get("approved"));
+            verify(workflowRunExecutor).resume(any(), any(), eq("cp"));
+        }
+
+        @Test
+        public void testConfirmWorkflowRun_rejectedThenReverted() {
+            // mock 数据：等待确认的运行、未超时的确认节点运行
+            AiWorkflowRunDO run = insertRun(RUN_WAITING, "cp");
+            AiWorkflowNodeRunDO nodeRun = insertNodeRun(run.getId(), "confirm_1", NODE_WAITING, futureInputs());
+            // 准备参数
+            AiWorkflowRunConfirmReqVO reqVO = confirmReqVO();
+            reqVO.setRunId(run.getId());
+            // mock 方法：运行线程不接受
+            doThrow(new RejectedExecutionException()).when(workflowRunExecutor).resume(any(), any(), any());
+
+            // 调用，并断言异常
+            assertServiceException(() -> workflowRunService.confirmWorkflowRun(reqVO, 100L), WORKFLOW_EXECUTE_FAIL,
+                    "当前无法继续运行，请稍后重新提交");
+            // 断言：退回等待确认，检查点不变，确认结果被丢弃
+            AiWorkflowRunDO dbRun = workflowRunMapper.selectById(run.getId());
+            assertEquals(RUN_WAITING, dbRun.getStatus());
+            assertEquals("cp", dbRun.getCheckpoint());
+            AiWorkflowNodeRunDO dbNodeRun = workflowNodeRunMapper.selectById(nodeRun.getId());
+            assertEquals(NODE_WAITING, dbNodeRun.getStatus());
+            assertNull(dbNodeRun.getOutputs());
+        }
+
+        @Test
+        public void testResumeWaitingRun_notWaiting() {
+            // mock 数据：运行已被其它提交改为运行中
+            AiWorkflowRunDO run = insertRun(RUN_RUNNING, "cp");
+            AiWorkflowNodeRunDO nodeRun = insertNodeRun(run.getId(), "confirm_1", NODE_WAITING, futureInputs());
+
+            // 调用，并断言异常
+            assertServiceException(() -> workflowRunService.resumeWaitingRun(run.getId(), nodeRun.getId(),
+                    Collections.singletonMap("approved", true)), WORKFLOW_RUN_NOT_WAITING);
+            // 断言：节点运行没有写入确认结果
+            AiWorkflowNodeRunDO dbNodeRun = workflowNodeRunMapper.selectById(nodeRun.getId());
+            assertEquals(NODE_WAITING, dbNodeRun.getStatus());
+            assertNull(dbNodeRun.getOutputs());
+        }
+
+        @Test
+        public void testRevertResumedRun_checkpointClaimed() {
+            // mock 数据：运行中，检查点已是下一次等待的
+            AiWorkflowRunDO run = insertRun(RUN_RUNNING, "cp-next");
+            AiWorkflowNodeRunDO nodeRun = insertNodeRun(run.getId(), "confirm_1", NODE_RUNNING, null);
+
+            // 调用
+            boolean reverted = workflowRunService.revertResumedRun(run.getId(), nodeRun.getId(), "cp");
+            // 断言：检查点条件不命中，运行、节点运行都没有改
+            assertFalse(reverted);
+            assertEquals(RUN_RUNNING, workflowRunMapper.selectById(run.getId()).getStatus());
+            assertEquals(NODE_RUNNING, workflowNodeRunMapper.selectById(nodeRun.getId()).getStatus());
+        }
+
+        @Test
+        public void testRevertResumedRun_nodeRunFinishedRollback() {
+            // mock 数据：运行中且检查点仍是本次的，但确认节点运行已结束
+            AiWorkflowRunDO run = insertRun(RUN_RUNNING, "cp");
+            AiWorkflowNodeRunDO nodeRun = insertNodeRun(run.getId(), "confirm_1",
+                    AiWorkflowNodeRunStatusEnum.SUCCESS.getStatus(), null);
+
+            // 调用
+            boolean reverted = workflowRunService.revertResumedRun(run.getId(), nodeRun.getId(), "cp");
+            // 断言：节点运行的条件不命中，已退回的运行随事务回滚，仍为运行中
+            assertFalse(reverted);
+            assertEquals(RUN_RUNNING, workflowRunMapper.selectById(run.getId()).getStatus());
+            assertEquals(AiWorkflowNodeRunStatusEnum.SUCCESS.getStatus(), workflowNodeRunMapper.selectById(nodeRun.getId()).getStatus());
+        }
+
+        @Test
+        public void testClaimWorkflowRunResume() {
+            // mock 数据：运行中待领取的运行、已进入下一次等待（检查点已换）的运行、已取消的运行
+            AiWorkflowRunDO run = insertRun(RUN_RUNNING, "cp");
+            AiWorkflowRunDO nextRun = insertRun(RUN_RUNNING, "cp-next");
+            AiWorkflowRunDO canceledRun = insertRun(AiWorkflowRunStatusEnum.CANCELED.getStatus(), "cp");
+
+            // 调用：按正确检查点领取两次，按旧检查点领取已换检查点的运行，以及领取已取消的运行
+            boolean claimed = workflowRunService.claimWorkflowRunResume(run.getId(), "cp");
+            boolean claimedAgain = workflowRunService.claimWorkflowRunResume(run.getId(), "cp");
+            boolean staleClaimed = workflowRunService.claimWorkflowRunResume(nextRun.getId(), "cp");
+            boolean canceledClaimed = workflowRunService.claimWorkflowRunResume(canceledRun.getId(), "cp");
+            // 断言：只有第一次领取命中并清空检查点
+            assertTrue(claimed);
+            assertFalse(claimedAgain);
+            assertNull(workflowRunMapper.selectById(run.getId()).getCheckpoint());
+            // 断言：旧检查点不命中，当前检查点、状态不变
+            assertFalse(staleClaimed);
+            AiWorkflowRunDO dbNextRun = workflowRunMapper.selectById(nextRun.getId());
+            assertEquals("cp-next", dbNextRun.getCheckpoint());
+            assertEquals(RUN_RUNNING, dbNextRun.getStatus());
+            // 断言：已取消的不命中、检查点不变
+            assertFalse(canceledClaimed);
+            assertEquals("cp", workflowRunMapper.selectById(canceledRun.getId()).getCheckpoint());
+        }
+
+        @Test
+        public void testWaitWorkflowRun() {
+            // mock 数据：运行中的运行、已取消的运行
+            AiWorkflowRunDO run = insertRun(RUN_RUNNING, null);
+            AiWorkflowRunDO canceledRun = insertRun(AiWorkflowRunStatusEnum.CANCELED.getStatus(), null);
+            // 准备参数
+            AiWorkflowNodeRunDO nodeRun = buildNodeRun(run.getId(), "confirm_1", NODE_WAITING, futureInputs());
+            AiWorkflowNodeRunDO canceledNodeRun = buildNodeRun(canceledRun.getId(), "confirm_1", NODE_WAITING, futureInputs());
+
+            // 调用
+            boolean waited = workflowRunService.waitWorkflowRun(run.getId(), "cp-a", nodeRun);
+            boolean canceledWaited = workflowRunService.waitWorkflowRun(canceledRun.getId(), "cp-b", canceledNodeRun);
+            // 断言：运行中的改为等待确认、写入检查点并插入节点运行；已取消的不写检查点、不插入
+            assertTrue(waited);
+            AiWorkflowRunDO dbRun = workflowRunMapper.selectById(run.getId());
+            assertEquals(RUN_WAITING, dbRun.getStatus());
+            assertEquals("cp-a", dbRun.getCheckpoint());
+            assertNotNull(workflowNodeRunMapper.selectById(nodeRun.getId()));
+            assertFalse(canceledWaited);
+            assertNull(workflowRunMapper.selectById(canceledRun.getId()).getCheckpoint());
+            assertNull(canceledNodeRun.getId());
+        }
+
+        @Test
+        public void testUpdateWorkflowRunCheckpoint() {
+            // mock 数据：运行中的运行、已取消的运行（带检查点）
+            AiWorkflowRunDO run = insertRun(RUN_RUNNING, null);
+            AiWorkflowRunDO canceledRun = insertRun(AiWorkflowRunStatusEnum.CANCELED.getStatus(), "cp-old");
+
+            // 调用：写入运行中、已取消的检查点
+            workflowRunService.updateWorkflowRunCheckpoint(run.getId(), "cp");
+            workflowRunService.updateWorkflowRunCheckpoint(canceledRun.getId(), "cp-new");
+            // 断言：写入只对运行中生效
+            assertEquals("cp", workflowRunMapper.selectById(run.getId()).getCheckpoint());
+            assertEquals("cp-old", workflowRunMapper.selectById(canceledRun.getId()).getCheckpoint());
+
+            // 调用：清空已取消的检查点
+            workflowRunService.updateWorkflowRunCheckpoint(canceledRun.getId(), null);
+            // 断言：清空不限状态
+            assertNull(workflowRunMapper.selectById(canceledRun.getId()).getCheckpoint());
+        }
+
+        @Test
+        public void testFinishWorkflowNodeRun() {
+            // mock 数据：运行中的运行及其运行中、已取消的节点运行；已取消的运行及其运行中的节点运行
+            AiWorkflowRunDO run = insertRun(RUN_RUNNING, null);
+            AiWorkflowNodeRunDO nodeRun = insertNodeRun(run.getId(), "template_1", NODE_RUNNING, null);
+            AiWorkflowNodeRunDO canceledNodeRun = insertNodeRun(run.getId(), "template_2",
+                    AiWorkflowNodeRunStatusEnum.CANCELED.getStatus(), null);
+            AiWorkflowRunDO canceledRun = insertRun(AiWorkflowRunStatusEnum.CANCELED.getStatus(), null);
+            AiWorkflowNodeRunDO stoppedNodeRun = insertNodeRun(canceledRun.getId(), "template_1", NODE_RUNNING, null);
+            // 准备参数
+            Integer success = AiWorkflowNodeRunStatusEnum.SUCCESS.getStatus();
+
+            // 调用
+            int updated = workflowRunService.finishWorkflowNodeRun(run.getId(), nodeRun.getId(),
+                    new AiWorkflowNodeRunDO().setStatus(success));
+            int canceledUpdated = workflowRunService.finishWorkflowNodeRun(run.getId(), canceledNodeRun.getId(),
+                    new AiWorkflowNodeRunDO().setStatus(success));
+            int stoppedUpdated = workflowRunService.finishWorkflowNodeRun(canceledRun.getId(), stoppedNodeRun.getId(),
+                    new AiWorkflowNodeRunDO().setStatus(success));
+            // 断言：只有运行、节点运行都仍为运行中时写入
+            assertEquals(1, updated);
+            assertEquals(success, workflowNodeRunMapper.selectById(nodeRun.getId()).getStatus());
+            assertEquals(0, canceledUpdated);
+            assertEquals(AiWorkflowNodeRunStatusEnum.CANCELED.getStatus(), workflowNodeRunMapper.selectById(canceledNodeRun.getId()).getStatus());
+            assertEquals(0, stoppedUpdated);
+            assertEquals(NODE_RUNNING, workflowNodeRunMapper.selectById(stoppedNodeRun.getId()).getStatus());
+        }
+
+        private AiWorkflowRunDO insertRun(Integer status, String checkpoint) {
+            AiWorkflowRunDO run = new AiWorkflowRunDO().setWorkflowId(1L).setGraph(CONFIRM_GRAPH).setStatus(status)
+                    .setUserId(100L).setStartTime(LocalDateTime.now().minusMinutes(1)).setCheckpoint(checkpoint);
+            workflowRunMapper.insert(run);
+            return run;
+        }
+
+        private AiWorkflowNodeRunDO insertNodeRun(Long runId, String nodeKey, Integer status, Map<String, Object> inputs) {
+            AiWorkflowNodeRunDO nodeRun = buildNodeRun(runId, nodeKey, status, inputs);
+            workflowNodeRunMapper.insert(nodeRun);
+            return nodeRun;
+        }
+
+        private AiWorkflowNodeRunDO buildNodeRun(Long runId, String nodeKey, Integer status, Map<String, Object> inputs) {
+            return new AiWorkflowNodeRunDO().setRunId(runId).setNodeKey(nodeKey)
+                    .setIterationIndex(AiWorkflowNodeRunDO.ITERATION_INDEX_NONE).setStatus(status)
+                    .setInputs(inputs).setStartTime(LocalDateTime.now().minusMinutes(1));
+        }
+
+        private Map<String, Object> futureInputs() {
+            return expireInputs(System.currentTimeMillis() + 60_000L);
+        }
+
+        private Map<String, Object> expireInputs(long expireTime) {
+            Map<String, Object> inputs = new LinkedHashMap<>();
+            inputs.put(AiWorkflowConfirmNodeHandler.INPUT_EXPIRE_TIME, expireTime);
+            return inputs;
+        }
+
     }
 
 }

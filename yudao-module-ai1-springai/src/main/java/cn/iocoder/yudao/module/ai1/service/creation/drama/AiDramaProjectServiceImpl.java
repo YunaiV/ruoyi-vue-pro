@@ -372,7 +372,7 @@ public class AiDramaProjectServiceImpl implements AiDramaProjectService {
         assetService.deleteAssetListByProjectId(id);
         // 2.2 删除分镜（含视频提交记录）、剧本
         storyboardService.deleteStoryboardListByProjectId(id);
-        scriptService.deleteScriptByProjectId(id);
+        scriptService.deleteScriptListByProjectId(id);
         // 2.3 删除画布、3D 导演工程
         canvasService.deleteCanvasByProjectId(id);
         // 2.4 删除项目

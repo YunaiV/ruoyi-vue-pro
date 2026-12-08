@@ -475,8 +475,10 @@ public class AiAgentMemoryServiceImplTest extends BaseDbUnitTest {
             when(archiveMemoryTool.generate(any(), eq(ARCHIVE_USER_ID), eq("旧记忆"), anyList(), eq(2000))).thenReturn("新记忆");
             doReturn(true).when(archiveService).updateMemoryIfUnchanged(memory, "新记忆", 13L);
 
-            // 调用，并断言
-            assertTrue(archiveService.archiveMemory(buildAgent(), ARCHIVE_USER_ID, 2000));
+            // 调用
+            boolean result = archiveService.archiveMemory(buildAgent(), ARCHIVE_USER_ID, 2000);
+            // 断言
+            assertTrue(result);
             // 断言：先收尾孤儿生成，再读取生成中消息之前的已完成消息，最后调用模型
             InOrder inOrder = inOrder(archiveSessionStreamRuntime, archiveSessionMessageService, archiveMemoryTool);
             inOrder.verify(archiveSessionStreamRuntime).failStaleMessage(argThat(message -> Long.valueOf(20L).equals(message.getId())));
@@ -492,8 +494,9 @@ public class AiAgentMemoryServiceImplTest extends BaseDbUnitTest {
                     AiSessionMessageStatusEnum.SUCCESS.getStatus(), 0L, null, AiAgentMemoryServiceImpl.ARCHIVE_BATCH_SIZE))
                     .thenThrow(new IllegalStateException("数据库超时"));
 
-            // 调用，并断言：异常抛出，不调用模型、不写入
+            // 调用，并断言异常：异常抛出，不调用模型、不写入
             assertThrows(IllegalStateException.class, () -> archiveService.archiveMemory(buildAgent(), ARCHIVE_USER_ID, 2000));
+            // 断言
             verifyNoInteractions(archiveMemoryTool);
         }
 
@@ -502,8 +505,10 @@ public class AiAgentMemoryServiceImplTest extends BaseDbUnitTest {
             // mock 方法
             mockNewMessages(0L, null, List.of());
 
-            // 调用，并断言
-            assertFalse(archiveService.archiveMemory(buildAgent(), ARCHIVE_USER_ID, 2000));
+            // 调用
+            boolean result = archiveService.archiveMemory(buildAgent(), ARCHIVE_USER_ID, 2000);
+            // 断言
+            assertFalse(result);
             verifyNoInteractions(archiveMemoryTool, archiveSessionStreamRuntime);
         }
 
@@ -523,8 +528,10 @@ public class AiAgentMemoryServiceImplTest extends BaseDbUnitTest {
             when(archiveMemoryTool.generate(any(), eq(ARCHIVE_USER_ID), eq("旧记忆"), anyList(), eq(2000))).thenReturn("新记忆");
             doReturn(true).when(archiveService).updateMemoryIfUnchanged(memory, "新记忆", 21L);
 
-            // 调用，并断言：水位线越过已收尾的孤儿生成
-            assertTrue(archiveService.archiveMemory(buildAgent(), ARCHIVE_USER_ID, 2000));
+            // 调用
+            boolean result = archiveService.archiveMemory(buildAgent(), ARCHIVE_USER_ID, 2000);
+            // 断言：水位线越过已收尾的孤儿生成
+            assertTrue(result);
             InOrder inOrder = inOrder(archiveSessionStreamRuntime, archiveSessionMessageService);
             inOrder.verify(archiveSessionStreamRuntime).failStaleMessage(generatingMessage);
             inOrder.verify(archiveSessionMessageService).getSessionMessageListBySessionIdsAndStatusAndIdBetween(SESSION_IDS,
@@ -536,8 +543,10 @@ public class AiAgentMemoryServiceImplTest extends BaseDbUnitTest {
             // mock 方法：生成仍在执行或未超时，安全前缀为空
             mockNewMessages(0L, 12L, List.of());
 
-            // 调用，并断言：不收尾，也不调用模型
-            assertFalse(archiveService.archiveMemory(buildAgent(), ARCHIVE_USER_ID, 2000));
+            // 调用
+            boolean result = archiveService.archiveMemory(buildAgent(), ARCHIVE_USER_ID, 2000);
+            // 断言：不收尾，也不调用模型
+            assertFalse(result);
             verify(archiveSessionStreamRuntime).failStaleMessage(argThat(message -> Long.valueOf(12L).equals(message.getId())));
             verifyNoInteractions(archiveMemoryTool);
         }
@@ -548,8 +557,10 @@ public class AiAgentMemoryServiceImplTest extends BaseDbUnitTest {
             mockNewMessages(0L, null, List.of(buildMessage(12L)));
             when(archiveMemoryTool.generate(any(), any(), any(), anyList(), anyInt())).thenReturn(" ");
 
-            // 调用，并断言：模型无输出时不写入，水位线不前进
-            assertFalse(archiveService.archiveMemory(buildAgent(), ARCHIVE_USER_ID, 2000));
+            // 调用
+            boolean result = archiveService.archiveMemory(buildAgent(), ARCHIVE_USER_ID, 2000);
+            // 断言：模型无输出时不写入，水位线不前进
+            assertFalse(result);
             verify(archiveService, never()).createMemoryIfAgentExists(any());
         }
 
@@ -562,8 +573,10 @@ public class AiAgentMemoryServiceImplTest extends BaseDbUnitTest {
             when(archiveMemoryTool.generate(any(), any(), any(), anyList(), anyInt())).thenReturn("新记忆");
             doReturn(false).when(archiveService).updateMemoryIfUnchanged(memory, "新记忆", 12L);
 
-            // 调用，并断言：放弃本次结果，不重新插入
-            assertFalse(archiveService.archiveMemory(buildAgent(), ARCHIVE_USER_ID, 2000));
+            // 调用
+            boolean result = archiveService.archiveMemory(buildAgent(), ARCHIVE_USER_ID, 2000);
+            // 断言：放弃本次结果，不重新插入
+            assertFalse(result);
             verify(archiveService, never()).createMemoryIfAgentExists(any());
         }
 
@@ -574,8 +587,10 @@ public class AiAgentMemoryServiceImplTest extends BaseDbUnitTest {
             when(archiveMemoryTool.generate(any(), any(), any(), anyList(), anyInt())).thenReturn("新记忆");
             doReturn(false).when(archiveService).createMemoryIfAgentExists(any());
 
-            // 调用，并断言：放弃本次结果
-            assertFalse(archiveService.archiveMemory(buildAgent(), ARCHIVE_USER_ID, 2000));
+            // 调用
+            boolean result = archiveService.archiveMemory(buildAgent(), ARCHIVE_USER_ID, 2000);
+            // 断言：放弃本次结果
+            assertFalse(result);
             verify(archiveService, never()).updateMemoryIfUnchanged(any(), any(), any());
         }
 

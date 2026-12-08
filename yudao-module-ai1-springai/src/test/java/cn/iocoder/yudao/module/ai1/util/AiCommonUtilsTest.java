@@ -112,17 +112,23 @@ public class AiCommonUtilsTest {
         headers.put("X-Empty", null);
         headers.put(" ", "ignored");
 
-        // 调用，并断言：有会话编号时替换占位符，名称去掉首尾空格，空值转为空串，空名称跳过
+        // 调用
         Map<String, String> withSession = AiCommonUtils.buildRequestHeaders(headers, 42L);
+        // 断言：有会话编号时替换占位符，名称去掉首尾空格，空值转为空串，空名称跳过
         assertEquals(Arrays.asList("X-Provider", "X-Session", "X-Empty"), withSession.keySet().stream().toList());
         assertEquals("provider", withSession.get("X-Provider"));
         assertEquals("s-42", withSession.get("X-Session"));
         assertEquals("", withSession.get("X-Empty"));
-        // 调用，并断言：没有会话编号时跳过带占位符的 Header
+
+        // 调用
         Map<String, String> withoutSession = AiCommonUtils.buildRequestHeaders(headers, null);
+        // 断言：没有会话编号时跳过带占位符的 Header
         assertEquals(Arrays.asList("X-Provider", "X-Empty"), withoutSession.keySet().stream().toList());
-        // 调用，并断言：入参为空时返回空 Map
-        assertTrue(AiCommonUtils.buildRequestHeaders(null, 42L).isEmpty());
+
+        // 调用
+        boolean result = AiCommonUtils.buildRequestHeaders(null, 42L).isEmpty();
+        // 断言：入参为空时返回空 Map
+        assertTrue(result);
         assertTrue(AiCommonUtils.buildRequestHeaders(Map.of(), 42L).isEmpty());
     }
 
@@ -236,17 +242,17 @@ public class AiCommonUtilsTest {
     @Test
     public void testResolveSpringPlaceholders_onlySystemEnvironment() {
         try (MockedStatic<SpringUtil> spring = mockStatic(SpringUtil.class)) {
-            // 准备参数：配置文件里的服务端配置，与操作系统环境变量
+            // 配置文件里的服务端配置，与操作系统环境变量
             MockEnvironment environment = environment(Map.of("OPENAI_API_KEY", "sk-from-env", "CORP_KEY", "corp-secret"));
             environment.setProperty("spring.datasource.password", "db-secret-pass");
             environment.setProperty("DB_PASSWORD_IN_YAML", "yaml-secret");
             spring.when(() -> SpringUtil.getBean(ConfigurableEnvironment.class)).thenReturn(environment);
 
-            // 调用，并断言：任意环境变量名都可解析，支持默认值
+            // 任意环境变量名都可解析，支持默认值
             assertEquals("sk-from-env", AiCommonUtils.resolveSpringPlaceholders("${OPENAI_API_KEY}"));
             assertEquals("Bearer corp-secret", AiCommonUtils.resolveSpringPlaceholders("Bearer ${CORP_KEY}"));
             assertEquals("dft", AiCommonUtils.resolveSpringPlaceholders("${AI_NOT_DEFINED:dft}"));
-            // 调用，并断言：配置文件里的配置不读取，且错误信息不含配置值
+            // 配置文件里的配置不读取，且错误信息不含配置值
             for (String value : List.of("${spring.datasource.password}", "${DB_PASSWORD_IN_YAML}",
                     "${AI_X:${spring.datasource.password}}", "${")) {
                 ServiceException ex = assertThrows(ServiceException.class, () -> AiCommonUtils.resolveSpringPlaceholders(value), value);

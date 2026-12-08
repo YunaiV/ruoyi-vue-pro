@@ -448,7 +448,7 @@ public class AiSpeechServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         AiSpeechDO speech = insertSpeech(OTHER_USER_ID, AiSpeechStatusEnum.SUCCESS, LocalDateTime.now());
 
-        // 调用，并断言：不是本人的，按不存在处理
+        // 调用，并断言异常：不是本人的，按不存在处理
         assertServiceException(() -> speechService.getSpeechMy(speech.getId(), USER_ID), SPEECH_NOT_EXISTS);
         assertServiceException(() -> speechService.getSpeechMy(-1L, USER_ID), SPEECH_NOT_EXISTS);
     }
@@ -472,9 +472,10 @@ public class AiSpeechServiceImplTest extends BaseDbUnitTest {
         AiSpeechDO running = insertSpeech(USER_ID, AiSpeechStatusEnum.IN_PROGRESS, LocalDateTime.now());
         AiSpeechDO other = insertSpeech(OTHER_USER_ID, AiSpeechStatusEnum.SUCCESS, LocalDateTime.now());
 
-        // 调用，并断言：生成中的不能删除；别人的按不存在处理
+        // 调用，并断言异常：生成中的不能删除；别人的按不存在处理
         assertServiceException(() -> speechService.deleteSpeechMy(running.getId(), USER_ID), SPEECH_STATUS_NOT_FINISHED);
         assertServiceException(() -> speechService.deleteSpeechMy(other.getId(), USER_ID), SPEECH_NOT_EXISTS);
+        // 断言
         speechService.deleteSpeechMy(success.getId(), USER_ID);
         // 断言
         assertNull(speechMapper.selectById(success.getId()));
@@ -522,9 +523,12 @@ public class AiSpeechServiceImplTest extends BaseDbUnitTest {
         // mock 数据：别人的语音，管理端也能查看
         AiSpeechDO dbSpeech = insertSpeech(OTHER_USER_ID, AiSpeechStatusEnum.SUCCESS, LocalDateTime.now());
 
-        // 调用，并断言
-        assertPojoEquals(dbSpeech, speechService.getSpeech(dbSpeech.getId()));
-        assertNull(speechService.getSpeech(-1L));
+        // 调用
+        AiSpeechDO speech = speechService.getSpeech(dbSpeech.getId());
+        AiSpeechDO notExists = speechService.getSpeech(-1L);
+        // 断言
+        assertPojoEquals(dbSpeech, speech);
+        assertNull(notExists);
     }
 
     @Test
@@ -551,6 +555,7 @@ public class AiSpeechServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> speechService.deleteSpeech(dbSpeech.getId()), SPEECH_STATUS_NOT_FINISHED);
+        // 断言
         assertNotNull(speechMapper.selectById(dbSpeech.getId()));
     }
 

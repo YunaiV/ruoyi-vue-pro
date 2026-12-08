@@ -238,6 +238,12 @@ public class AiWorkflowRunExecutor {
                 new SynchronousQueue<>(), buildThreadFactory("ai-workflow-node-"));
     }
 
+    /**
+     * 创建守护线程的线程工厂，避免线程池阻止 JVM 退出
+     *
+     * @param namePrefix 线程名前缀
+     * @return 线程工厂
+     */
     private static ThreadFactory buildThreadFactory(String namePrefix) {
         return ThreadFactoryBuilder.create().setNamePrefix(namePrefix).setDaemon(true).build();
     }
@@ -299,7 +305,7 @@ public class AiWorkflowRunExecutor {
         if (node == null || !AiWorkflowNodeTypeEnum.CONFIRM.getType().equals(node.getType())) {
             return null;
         }
-        AiWorkflowNodeRunDO nodeRun = workflowRunService.getWorkflowNodeRunByRunIdAndNodeKey(runId, node.getId(),
+        AiWorkflowNodeRunDO nodeRun = workflowRunService.getWorkflowNodeRunByRunIdAndNodeKeyAndIterationIndex(runId, node.getId(),
                 getIterationIndex(node, checkpoint.getState()));
         if (nodeRun == null || !AiWorkflowNodeRunStatusEnum.RUNNING.getStatus().equals(nodeRun.getStatus())
                 || nodeRun.getOutputs() == null) {
@@ -399,7 +405,7 @@ public class AiWorkflowRunExecutor {
         // 2. 运行中的节点同时改为失败
         AiWorkflowNodeRunDO nodeRunUpdateObj = new AiWorkflowNodeRunDO().setStatus(AiWorkflowNodeRunStatusEnum.FAILED.getStatus())
                 .setErrorMessage(errorMessage).setEndTime(now);
-        workflowRunService.updateWorkflowNodeRunByRunIdAndStatus(run.getId(), AiWorkflowNodeRunStatusEnum.RUNNING.getStatus(),
+        workflowRunService.updateWorkflowNodeRunListByRunIdAndStatus(run.getId(), AiWorkflowNodeRunStatusEnum.RUNNING.getStatus(),
                 nodeRunUpdateObj);
         return true;
     }
@@ -456,6 +462,12 @@ public class AiWorkflowRunExecutor {
         }
     }
 
+    /**
+     * 启动时恢复一个带检查点的运行：运行图不通过校验时改为失败；检查点无法解析时转交运行线程改为失败；
+     * 只有已提交确认的才转交运行线程从检查点继续，其余跳过
+     *
+     * @param run 运行
+     */
     private void resumeConfirmedRun(AiWorkflowRunDO run) {
         // 1. 运行图：创建时已校验，当前校验不通过时无法恢复，改为失败
         AiWorkflowRunGraphValidator.Result result = AiWorkflowRunGraphValidator.validate(run.getGraph());
@@ -658,7 +670,7 @@ public class AiWorkflowRunExecutor {
      */
     private void finishRunningNodeRuns(RunHandle handle, AiWorkflowNodeRunStatusEnum status, String errorMessage) {
         try {
-            workflowRunService.updateWorkflowNodeRunByRunIdAndStatus(handle.run.getId(), AiWorkflowNodeRunStatusEnum.RUNNING.getStatus(),
+            workflowRunService.updateWorkflowNodeRunListByRunIdAndStatus(handle.run.getId(), AiWorkflowNodeRunStatusEnum.RUNNING.getStatus(),
                     new AiWorkflowNodeRunDO().setStatus(status.getStatus()).setEndTime(LocalDateTime.now())
                             .setErrorMessage(StrUtil.maxLength(errorMessage, ERROR_MESSAGE_MAX_LENGTH - 3)));
         } catch (Exception ex) {

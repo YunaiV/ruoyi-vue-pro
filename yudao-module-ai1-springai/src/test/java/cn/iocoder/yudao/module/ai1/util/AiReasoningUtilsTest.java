@@ -39,14 +39,14 @@ public class AiReasoningUtilsTest {
 
     @Test
     public void testGetReasoningRoute() {
-        // 调用，并断言：HTTP 路由
+        // HTTP 路由
         for (AiPlatformEnum platform : Arrays.asList(AiPlatformEnum.DEEPSEEK, AiPlatformEnum.BYTEDANCE,
                 AiPlatformEnum.TENCENT, AiPlatformEnum.SILICONFLOW, AiPlatformEnum.BAIDU, AiPlatformEnum.ZHIPU,
                 AiPlatformEnum.IFLYTEK, AiPlatformEnum.MINIMAX, AiPlatformEnum.MOONSHOT, AiPlatformEnum.BAICHUAN,
                 AiPlatformEnum.STEPFUN, AiPlatformEnum.XIAOMI)) {
             assertEquals(AiReasoningUtils.ReasoningRoute.HTTP, AiReasoningUtils.getReasoningRoute(platform), platform.name());
         }
-        // 调用，并断言：OpenAI（含 Azure）、通义、Anthropic、Ollama 路由
+        // OpenAI（含 Azure）、通义、Anthropic、Ollama 路由
         assertEquals(AiReasoningUtils.ReasoningRoute.OPENAI, AiReasoningUtils.getReasoningRoute(AiPlatformEnum.OPENAI));
         assertEquals(AiReasoningUtils.ReasoningRoute.OPENAI, AiReasoningUtils.getReasoningRoute(AiPlatformEnum.GROK));
         assertEquals(AiReasoningUtils.ReasoningRoute.OPENAI, AiReasoningUtils.getReasoningRoute(AiPlatformEnum.GEMINI));
@@ -54,7 +54,7 @@ public class AiReasoningUtilsTest {
         assertEquals(AiReasoningUtils.ReasoningRoute.ALIBABA, AiReasoningUtils.getReasoningRoute(AiPlatformEnum.ALIBABA));
         assertEquals(AiReasoningUtils.ReasoningRoute.ANTHROPIC, AiReasoningUtils.getReasoningRoute(AiPlatformEnum.ANTHROPIC));
         assertEquals(AiReasoningUtils.ReasoningRoute.OLLAMA, AiReasoningUtils.getReasoningRoute(AiPlatformEnum.OLLAMA));
-        // 调用，并断言：不支持
+        // 不支持
         assertEquals(AiReasoningUtils.ReasoningRoute.UNSUPPORTED, AiReasoningUtils.getReasoningRoute(AiPlatformEnum.SUNO));
         assertEquals(AiReasoningUtils.ReasoningRoute.UNSUPPORTED, AiReasoningUtils.getReasoningRoute(AiPlatformEnum.MIDJOURNEY));
         assertEquals(AiReasoningUtils.ReasoningRoute.UNSUPPORTED, AiReasoningUtils.getReasoningRoute(null));
@@ -64,13 +64,12 @@ public class AiReasoningUtilsTest {
 
     @Test
     public void testValidateReasoningConfig_success() {
-        // 调用，并断言
         assertDoesNotThrow(() -> validateReasoning(AiPlatformEnum.DEEPSEEK, deepSeekConfig()));
     }
 
     @Test
     public void testValidateReasoningConfig_nullOrEmptyLevels() {
-        // 调用，并断言：不修改 / 清空，不做平台校验；清空时默认档位由 AiModelSaveReqVO 校验
+        // 不修改 / 清空，不做平台校验；清空时默认档位由 AiModelSaveReqVO 校验
         assertDoesNotThrow(() -> AiReasoningUtils.validateReasoningConfig(AiPlatformEnum.ANTHROPIC, null, CHAT, null));
         assertDoesNotThrow(() -> AiReasoningUtils.validateReasoningConfig(AiPlatformEnum.ANTHROPIC, null, CHAT,
                 config(null)));
@@ -104,36 +103,36 @@ public class AiReasoningUtilsTest {
 
     @Test
     public void testValidateReasoningConfig_httpForbiddenKeys() {
-        // 调用，并断言异常：顶层禁止的键
+        // 顶层禁止的键
         for (String key : Arrays.asList("model", "messages", "stream", "stream_options", "tools", "tool_choice")) {
             AiModelDO.ReasoningLevel off = emptyLevel("off");
             off.getOptions().put(key, "x");
             assertConfigInvalid(AiPlatformEnum.DEEPSEEK, config("off", off));
         }
 
-        // 准备参数：HTTP 路由允许覆盖其它顶层字段、允许嵌套
+        // HTTP 路由允许覆盖其它顶层字段、允许嵌套
         AiModelDO.ReasoningLevel off = emptyLevel("off");
         off.getOptions().put("temperature", 1.0);
         off.getOptions().put("thinking", new HashMap<>(Map.of("type", "disabled")));
-        // 调用，并断言
         assertDoesNotThrow(() -> validateReasoning(AiPlatformEnum.ZHIPU, config("off", off)));
     }
 
     @Test
     public void testValidateReasoningConfig_openAiRules() {
-        // 准备参数：允许 reasoning_effort 和追加的新字段
+        // 允许 reasoning_effort 和追加的新字段
         AiModelDO.ReasoningLevel ok = emptyLevel("low");
         ok.getOptions().put("reasoning_effort", "low");
         ok.getOptions().put("reasoning", new HashMap<>(Map.of("effort", "low")));
-        // 准备参数：reasoning_effort 必须是非空字符串
+        // reasoning_effort 必须是非空字符串
         AiModelDO.ReasoningLevel badEffort = emptyLevel("low");
         badEffort.getOptions().put("reasoning_effort", 1);
 
-        // 调用，并断言
+        // 合法配置校验通过
         assertDoesNotThrow(() -> validateReasoning(AiPlatformEnum.OPENAI, config("low", ok)));
-        // 调用，并断言异常
+
+        // reasoning_effort 不合法
         assertConfigInvalid(AiPlatformEnum.OPENAI, config("low", badEffort));
-        // 调用，并断言异常：不能覆盖强类型字段
+        // 不能覆盖强类型字段
         for (String key : Arrays.asList("temperature", "max_tokens", "max_completion_tokens", "top_p", "tools")) {
             AiModelDO.ReasoningLevel low = emptyLevel("low");
             low.getOptions().put(key, 1);
@@ -143,29 +142,30 @@ public class AiReasoningUtilsTest {
 
     @Test
     public void testValidateReasoningConfig_tongYiRules() {
-        // 准备参数：合法
+        // 合法
         AiModelDO.ReasoningLevel off = level("off", new HashMap<>(Map.of("enable_thinking", false)));
         AiModelDO.ReasoningLevel high = level("high",
                 new HashMap<>(Map.of("enable_thinking", true, "thinking_budget", 8192)));
-        // 准备参数：enable_thinking 不是布尔
+        // enable_thinking 不是布尔
         AiModelDO.ReasoningLevel notBool = level("off", new HashMap<>(Map.of("enable_thinking", "false")));
-        // 准备参数：其他键
+        // 其他键
         AiModelDO.ReasoningLevel otherKey = level("off",
                 new HashMap<>(Map.of("enable_thinking", false, "temperature", 1)));
-        // 准备参数：预算非正整数
+        // 预算非正整数
         AiModelDO.ReasoningLevel badBudget = level("high",
                 new HashMap<>(Map.of("enable_thinking", true, "thinking_budget", 0)));
-        // 准备参数：预算为 null
+        // 预算为 null
         Map<String, Object> nullBudgetOptions = new HashMap<>();
         nullBudgetOptions.put("enable_thinking", true);
         nullBudgetOptions.put("thinking_budget", null);
         AiModelDO.ReasoningLevel nullBudget = level("high", nullBudgetOptions);
 
-        // 调用，并断言
+        // 合法配置校验通过
         assertDoesNotThrow(() -> validateReasoning(AiPlatformEnum.ALIBABA, config("high", off, high)));
-        // 调用，并断言异常：缺 enable_thinking
+
+        // 缺 enable_thinking
         assertConfigInvalid(AiPlatformEnum.ALIBABA, config("off", emptyLevel("off")));
-        // 调用，并断言异常
+        // enable_thinking 不是布尔、其他键、预算非正整数、预算为 null
         assertConfigInvalid(AiPlatformEnum.ALIBABA, config("off", notBool));
         assertConfigInvalid(AiPlatformEnum.ALIBABA, config("off", otherKey));
         assertConfigInvalid(AiPlatformEnum.ALIBABA, config("high", badBudget));
@@ -174,16 +174,17 @@ public class AiReasoningUtilsTest {
 
     @Test
     public void testValidateReasoningConfig_azureUsesOpenAiRules() {
-        // 准备参数：合法的 reasoning_effort
+        // 合法的 reasoning_effort
         AiModelDO.ReasoningLevel ok = level("high", new HashMap<>(Map.of("reasoning_effort", "high")));
-        // 准备参数：reasoning_effort 必须是非空字符串
+        // reasoning_effort 必须是非空字符串
         AiModelDO.ReasoningLevel blankEffort = level("high", new HashMap<>(Map.of("reasoning_effort", " ")));
 
-        // 调用，并断言
+        // 合法配置校验通过
         assertDoesNotThrow(() -> validateReasoning(AiPlatformEnum.AZURE, config("high", ok)));
-        // 调用，并断言异常
+
+        // reasoning_effort 为空白
         assertConfigInvalid(AiPlatformEnum.AZURE, config("high", blankEffort));
-        // 调用，并断言异常：与 OpenAI 一样，不能覆盖强类型字段
+        // 与 OpenAI 一样，不能覆盖强类型字段
         for (String key : Arrays.asList("temperature", "max_tokens", "max_completion_tokens")) {
             AiModelDO.ReasoningLevel high = level("high", new HashMap<>(Map.of("reasoning_effort", "high", key, 1)));
             assertConfigInvalid(AiPlatformEnum.AZURE, config("high", high));
@@ -192,7 +193,7 @@ public class AiReasoningUtilsTest {
 
     @Test
     public void testValidateReasoningConfig_anthropicRules() {
-        // 准备参数：合法，adaptive + effort、只有 effort、旧的预算模式、关闭
+        // 合法，adaptive + effort、只有 effort、旧的预算模式、关闭
         AiModelDO.ReasoningLevel adaptive = level("high", anthropic(
                 new HashMap<>(Map.of("type", "adaptive", "display", "summarized")), "high"));
         AiModelDO.ReasoningLevel effortOnly = level("low", anthropic(null, "low"));
@@ -200,35 +201,36 @@ public class AiReasoningUtilsTest {
                 new HashMap<>(Map.of("type", "enabled", "budget_tokens", 1024, "display", "omitted")), null));
         AiModelDO.ReasoningLevel off = level("off", anthropic(new HashMap<>(Map.of("type", "disabled")), null));
 
-        // 调用，并断言
+        // 合法配置校验通过
         assertDoesNotThrow(() -> validateReasoning(AiPlatformEnum.ANTHROPIC,
                 config("high", adaptive, effortOnly, budget, off)));
-        // 调用，并断言异常：空参数、其他顶层键（含 OpenAI 的 reasoning_effort、temperature）
+
+        // 空参数、其他顶层键（含 OpenAI 的 reasoning_effort、temperature）
         assertConfigInvalid(AiPlatformEnum.ANTHROPIC, config("off", emptyLevel("off")));
         assertConfigInvalid(AiPlatformEnum.ANTHROPIC, config("high", level("high", thinking("enabled", "high"))));
         AiModelDO.ReasoningLevel temperature = level("high", anthropic(null, "high"));
         temperature.getOptions().put("temperature", 1.0);
         assertConfigInvalid(AiPlatformEnum.ANTHROPIC, config("high", temperature));
-        // 调用，并断言异常：thinking 不是对象、type 不认识
+        // thinking 不是对象、type 不认识
         AiModelDO.ReasoningLevel notMap = level("high", new HashMap<>(Map.of("thinking", "adaptive")));
         assertConfigInvalid(AiPlatformEnum.ANTHROPIC, config("high", notMap));
         assertConfigInvalid(AiPlatformEnum.ANTHROPIC, config("high",
                 level("high", anthropic(new HashMap<>(Map.of("type", "auto")), null))));
-        // 调用，并断言异常：预算模式缺 budget_tokens、小于 1024、不是整数
+        // 预算模式缺 budget_tokens、小于 1024、不是整数
         assertConfigInvalid(AiPlatformEnum.ANTHROPIC, config("budget",
                 level("budget", anthropic(new HashMap<>(Map.of("type", "enabled")), null))));
         assertConfigInvalid(AiPlatformEnum.ANTHROPIC, config("budget", level("budget", anthropic(
                 new HashMap<>(Map.of("type", "enabled", "budget_tokens", 1023)), null))));
         assertConfigInvalid(AiPlatformEnum.ANTHROPIC, config("budget", level("budget", anthropic(
                 new HashMap<>(Map.of("type", "enabled", "budget_tokens", "2048")), null))));
-        // 调用，并断言异常：adaptive 不能带 budget_tokens；disabled 不能带 display；display 取值不对
+        // adaptive 不能带 budget_tokens；disabled 不能带 display；display 取值不对
         assertConfigInvalid(AiPlatformEnum.ANTHROPIC, config("high", level("high", anthropic(
                 new HashMap<>(Map.of("type", "adaptive", "budget_tokens", 2048)), null))));
         assertConfigInvalid(AiPlatformEnum.ANTHROPIC, config("off", level("off", anthropic(
                 new HashMap<>(Map.of("type", "disabled", "display", "omitted")), null))));
         assertConfigInvalid(AiPlatformEnum.ANTHROPIC, config("high", level("high", anthropic(
                 new HashMap<>(Map.of("type", "adaptive", "display", "full")), null))));
-        // 调用，并断言异常：effort 取值不对、output_config 带其他键
+        // effort 取值不对、output_config 带其他键
         assertConfigInvalid(AiPlatformEnum.ANTHROPIC, config("high", level("high", anthropic(null, "adaptive"))));
         AiModelDO.ReasoningLevel format = level("high", anthropic(null, "high"));
         format.getOptions().put("output_config", new HashMap<>(Map.of("effort", "high", "format", "json")));
@@ -237,14 +239,15 @@ public class AiReasoningUtilsTest {
 
     @Test
     public void testValidateReasoningConfig_ollamaRules() {
-        // 准备参数：合法，布尔值或 low / medium / high
+        // 合法，布尔值或 low / medium / high
         AiModelDO.ReasoningLevel off = level("off", new HashMap<>(Map.of("think", false)));
         AiModelDO.ReasoningLevel on = level("on", new HashMap<>(Map.of("think", true)));
         AiModelDO.ReasoningLevel high = level("high", new HashMap<>(Map.of("think", "high")));
 
-        // 调用，并断言
+        // 合法配置校验通过
         assertDoesNotThrow(() -> validateReasoning(AiPlatformEnum.OLLAMA, config("high", off, on, high)));
-        // 调用，并断言异常：缺 think、think 取值不对、其他键
+
+        // 缺 think、think 取值不对、其他键
         assertConfigInvalid(AiPlatformEnum.OLLAMA, config("off", emptyLevel("off")));
         assertConfigInvalid(AiPlatformEnum.OLLAMA, config("max", level("max", new HashMap<>(Map.of("think", "max")))));
         assertConfigInvalid(AiPlatformEnum.OLLAMA, config("on", level("on", new HashMap<>(Map.of("think", "true")))));
@@ -254,11 +257,10 @@ public class AiReasoningUtilsTest {
 
     @Test
     public void testValidateReasoningConfig_noMaxBytes() {
-        // 准备参数：中文按 UTF-8 计 3 字节，1400 个汉字 > 4000 字节；已去掉字节上限
+        // 中文按 UTF-8 计 3 字节，1400 个汉字 > 4000 字节；已去掉字节上限
         AiModelDO.ReasoningLevel off = emptyLevel("off");
         off.getOptions().put("note", StrUtil.repeat('思', 1400));
 
-        // 调用，并断言
         assertDoesNotThrow(() -> validateReasoning(AiPlatformEnum.DEEPSEEK, config("off", off)));
     }
 
@@ -266,13 +268,13 @@ public class AiReasoningUtilsTest {
 
     @Test
     public void testResolveReasoningLevel_unconfigured() {
-        // 准备参数
         AiModelDO unmanaged = new AiModelDO();
 
-        // 调用，并断言
+        // 没有配置思考档位，或档位为空时，返回 null
         assertNull(AiReasoningUtils.resolveReasoningLevel(unmanaged, null));
         assertNull(AiReasoningUtils.resolveReasoningLevel(unmanaged.setReasoningConfig(config(null)), ""));
-        // 调用，并断言异常
+
+        // 没有配置思考档位，却指定了档位
         assertServiceException(() -> AiReasoningUtils.resolveReasoningLevel(new AiModelDO(), "high"),
                 MODEL_REASONING_NOT_CONFIGURED);
     }
@@ -282,10 +284,13 @@ public class AiReasoningUtilsTest {
         // 准备参数
         AiModelDO managed = managedModel();
 
-        // 调用，并断言
-        assertEquals("high", AiReasoningUtils.resolveReasoningLevel(managed, null));
+        // 调用
+        String result = AiReasoningUtils.resolveReasoningLevel(managed, null);
+        // 断言
+        assertEquals("high", result);
         assertEquals("high", AiReasoningUtils.resolveReasoningLevel(managed, ""));
         assertEquals("off", AiReasoningUtils.resolveReasoningLevel(managed, "off"));
+
         // 调用，并断言异常
         assertServiceException(() -> AiReasoningUtils.resolveReasoningLevel(managed, "ultra"),
                 MODEL_REASONING_LEVEL_NOT_SUPPORTED, "ultra");
@@ -302,20 +307,22 @@ public class AiReasoningUtilsTest {
         AiModelDO model = managedModel();
         Collections.reverse(model.getReasoningConfig().getLevels());
 
-        // 调用，并断言
-        assertEquals("high", AiReasoningUtils.resolveReasoningLevel(model, null));
+        // 调用
+        String result = AiReasoningUtils.resolveReasoningLevel(model, null);
+        // 断言
+        assertEquals("high", result);
         assertEquals("max", AiReasoningUtils.getReasoningOptions(model, "max").get("reasoning_effort"));
         assertEquals("disabled", asMap(AiReasoningUtils.getReasoningOptions(model, "off").get("thinking")).get("type"));
     }
 
     @Test
     public void testValidateReasoningRoute() {
-        // 调用，并断言
         assertDoesNotThrow(() -> AiReasoningUtils.validateReasoningRoute(AiPlatformEnum.ANTHROPIC, new AiModelDO()));
         assertDoesNotThrow(() -> AiReasoningUtils.validateReasoningRoute(AiPlatformEnum.DEEPSEEK, managedModel()));
         assertDoesNotThrow(() -> AiReasoningUtils.validateReasoningRoute(AiPlatformEnum.AZURE, managedModel()));
         assertDoesNotThrow(() -> AiReasoningUtils.validateReasoningRoute(AiPlatformEnum.ANTHROPIC, managedModel()));
         assertDoesNotThrow(() -> AiReasoningUtils.validateReasoningRoute(AiPlatformEnum.OLLAMA, managedModel()));
+
         // 调用，并断言异常
         assertServiceException(() -> AiReasoningUtils.validateReasoningRoute(AiPlatformEnum.SUNO, managedModel()),
                 MODEL_REASONING_PLATFORM_NOT_SUPPORTED, AiPlatformEnum.SUNO.getPlatform());
@@ -323,14 +330,13 @@ public class AiReasoningUtilsTest {
 
     @Test
     public void testGetReasoningOptions_deepCopy() {
-        // 准备参数
         AiModelDO model = managedModel();
 
-        // 调用，并断言
+        // 不指定档位时返回 null；指定档位时返回该档位的思考参数
         assertNull(AiReasoningUtils.getReasoningOptions(model, null));
         Map<String, Object> levelOptions = AiReasoningUtils.getReasoningOptions(model, "high");
         assertEquals("high", levelOptions.get("reasoning_effort"));
-        // 断言：修改返回值不影响模型上的思考参数（含嵌套）
+        // 修改返回值不影响模型上的思考参数（含嵌套）
         asMap(levelOptions.get("thinking")).put("type", "disabled");
         levelOptions.put("reasoning_effort", "max");
         Map<String, Object> again = AiReasoningUtils.getReasoningOptions(model, "high");

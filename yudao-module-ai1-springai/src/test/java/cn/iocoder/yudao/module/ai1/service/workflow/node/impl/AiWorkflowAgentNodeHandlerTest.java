@@ -100,7 +100,7 @@ public class AiWorkflowAgentNodeHandlerTest extends BaseMockitoUnitTest {
 
     @Test
     public void testExecute_success() {
-        // 准备：Agent 有系统指令、温度，模型可用；MCP 提供一个工具
+        // mock 方法：Agent 有系统指令、温度，模型可用；MCP 提供一个工具
         AiAgentDO agent = AiAgentDO.builder().id(10L).name("客服").userId(1L).status(CommonStatusEnum.ENABLE.getStatus())
                 .systemPrompt("你是客服").providerId(2L).modelId(3L).temperature(0.3).maxTokens(512).build();
         when(agentService.validateAgentUsable(10L, 1L)).thenReturn(agent);
@@ -120,7 +120,6 @@ public class AiWorkflowAgentNodeHandlerTest extends BaseMockitoUnitTest {
         // 调用
         Map<String, Object> inputs = handler.buildInputs(context);
         AiWorkflowNodeResult result = handler.execute(context, inputs);
-
         // 断言：输出
         assertEquals("您好", result.getOutputs().get("text"));
         assertTrue(result.getOutputs().get("usage") instanceof Map);
@@ -151,7 +150,7 @@ public class AiWorkflowAgentNodeHandlerTest extends BaseMockitoUnitTest {
 
     @Test
     public void testExecute_webSearch() {
-        // 准备：Agent 开启联网，全局联网搜索客户端可用（支持读取网页）；模型先调用 web_search，再基于结果回答
+        // mock 方法：Agent 开启联网，全局联网搜索客户端可用（支持读取网页）；模型先调用 web_search，再基于结果回答
         AiWebSearchClient webSearchClient = mock(AiWebSearchClient.class);
         when(webSearchClient.isFetchSupported()).thenReturn(true);
         AiWebSearchResponse.WebPage page = new AiWebSearchResponse.WebPage();
@@ -175,7 +174,6 @@ public class AiWorkflowAgentNodeHandlerTest extends BaseMockitoUnitTest {
 
         // 调用
         AiWorkflowNodeResult result = handler.execute(context, handler.buildInputs(context));
-
         // 断言：输出结构不变，为最终回答；输入快照记录装配的联网工具
         assertEquals("支持七天无理由退货，见 [退货政策](https://example.com/return)", result.getOutputs().get("text"));
         assertEquals(Arrays.asList("text", "usage"), new ArrayList<>(result.getOutputs().keySet()));
@@ -195,7 +193,7 @@ public class AiWorkflowAgentNodeHandlerTest extends BaseMockitoUnitTest {
 
     @Test
     public void testExecute_webFetch() {
-        // 准备：Agent 开启联网；模型调用 web_fetch 读取网页，没有会话、不登记结构化引用时也能正常返回
+        // mock 方法：Agent 开启联网；模型调用 web_fetch 读取网页，没有会话、不登记结构化引用时也能正常返回
         AiWebSearchClient webSearchClient = mock(AiWebSearchClient.class);
         when(webSearchClient.isFetchSupported()).thenReturn(true);
         AiWebFetchResponse fetchResponse = new AiWebFetchResponse();
@@ -215,7 +213,6 @@ public class AiWorkflowAgentNodeHandlerTest extends BaseMockitoUnitTest {
 
         // 调用
         AiWorkflowNodeResult result = handler.execute(context, handler.buildInputs(context));
-
         // 断言
         assertEquals("运费由买家承担", result.getOutputs().get("text"));
         ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
@@ -228,7 +225,7 @@ public class AiWorkflowAgentNodeHandlerTest extends BaseMockitoUnitTest {
 
     @Test
     public void testExecute_webSearchDisabled() {
-        // 准备：全局客户端可用，但 Agent 未开启联网
+        // mock 方法：全局客户端可用，但 Agent 未开启联网
         AiWebSearchClient webSearchClient = mock(AiWebSearchClient.class);
         useWebSearchToolProvider(webSearchClient);
         mockAgent(false);
@@ -239,7 +236,6 @@ public class AiWorkflowAgentNodeHandlerTest extends BaseMockitoUnitTest {
 
         // 调用
         AiWorkflowNodeResult result = handler.execute(context, handler.buildInputs(context));
-
         // 断言：不装配联网工具，不追加联网规则，不访问客户端
         assertEquals("您好", result.getOutputs().get("text"));
         assertEquals(Collections.emptyList(), result.getInputs().get("tools"));

@@ -258,7 +258,7 @@ public class AiDramaAssetServiceImplTest extends BaseMockitoUnitTest {
         when(response.getResult().getOutput().getB64Json()).thenReturn(null);
         when(response.getResult().getOutput().getUrl()).thenReturn("https://provider.example.com/tmp.png");
         when(imageModel.call(any(ImagePrompt.class))).thenReturn(response);
-        // 准备：库中的记录，旧任务（task-old）生成中；每次读取返回新对象，避免回填修改到库中的数据
+        // mock 方法：库中的记录，旧任务（task-old）生成中；每次读取返回新对象，避免回填修改到库中的数据
         AtomicReference<Integer> dbStatus = new AtomicReference<>(AiDramaStatusEnum.IN_PROGRESS.getStatus());
         AtomicReference<String> dbTaskId = new AtomicReference<>("task-old");
         List<AiDramaCharacterAppearanceDO> written = new ArrayList<>();
@@ -274,7 +274,7 @@ public class AiDramaAssetServiceImplTest extends BaseMockitoUnitTest {
             dbStatus.set(updateObj.getStatus());
             return 1;
         });
-        // 准备：旧任务上传期间，被管理员标记失败并重新提交，任务编号换成 task-new
+        // mock 方法：旧任务上传期间，被管理员标记失败并重新提交，任务编号换成 task-new
         when(fileApi.createFile(any(byte[].class))).thenAnswer(invocation -> {
             if (Objects.equals(dbTaskId.get(), "task-old")) {
                 dbStatus.set(AiDramaStatusEnum.FAIL.getStatus());
@@ -289,6 +289,7 @@ public class AiDramaAssetServiceImplTest extends BaseMockitoUnitTest {
 
         try (MockedStatic<HttpUtil> httpUtil = mockStatic(HttpUtil.class)) {
             httpUtil.when(() -> HttpUtil.downloadBytes("https://provider.example.com/tmp.png")).thenReturn(new byte[]{1});
+
             // 调用：旧任务上传完成后回写，不命中，新任务仍生成中
             assetService.executeImage(AiDramaTaskTypeEnum.APPEARANCE, APPEARANCE_ID, "task-old", client, "提示词",
                     Collections.emptyList());
@@ -324,7 +325,7 @@ public class AiDramaAssetServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testExecuteImage_visualAssetResubmittedDuringDraw() {
-        // 准备：库中的记录，旧任务（task-old）生成中
+        // mock 方法：库中的记录，旧任务（task-old）生成中
         AtomicReference<Integer> dbStatus = new AtomicReference<>(AiDramaStatusEnum.IN_PROGRESS.getStatus());
         AtomicReference<String> dbTaskId = new AtomicReference<>("task-old");
         List<AiDramaVisualAssetDO> written = new ArrayList<>();
@@ -338,7 +339,7 @@ public class AiDramaAssetServiceImplTest extends BaseMockitoUnitTest {
             dbStatus.set(updateObj.getStatus());
             return 1;
         });
-        // 准备：旧任务出图期间，被管理员标记失败并重新提交，任务编号换成 task-new；出图失败
+        // mock 方法：旧任务出图期间，被管理员标记失败并重新提交，任务编号换成 task-new；出图失败
         ImageModel imageModel = mock(ImageModel.class);
         when(imageModel.call(any(ImagePrompt.class))).thenAnswer(invocation -> {
             if (Objects.equals(dbTaskId.get(), "task-old")) {
@@ -447,11 +448,11 @@ public class AiDramaAssetServiceImplTest extends BaseMockitoUnitTest {
         assetService.deleteAssetListByProjectId(PROJECT_ID);
 
         verify(appearanceMapper).deleteListByCharacterIds(List.of(CHARACTER_ID));
-        verify(characterMapper).deleteByProjectId(PROJECT_ID);
-        verify(locationMapper).deleteByProjectId(PROJECT_ID);
-        verify(visualAssetMapper).deleteByProjectId(PROJECT_ID);
-        verify(audioMapper).deleteByProjectId(PROJECT_ID);
-        verify(motionReferenceMapper).deleteByProjectId(PROJECT_ID);
+        verify(characterMapper).deleteListByProjectId(PROJECT_ID);
+        verify(locationMapper).deleteListByProjectId(PROJECT_ID);
+        verify(visualAssetMapper).deleteListByProjectId(PROJECT_ID);
+        verify(audioMapper).deleteListByProjectId(PROJECT_ID);
+        verify(motionReferenceMapper).deleteListByProjectId(PROJECT_ID);
     }
 
     // ========== 音频 ==========

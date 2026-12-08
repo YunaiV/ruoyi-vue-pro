@@ -10,11 +10,6 @@ import java.time.LocalDateTime;
 
 import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND;
 
-/**
- * 管理后台 - AI 用量分析 Request VO
- *
- * @author 芋道源码
- */
 @Schema(description = "管理后台 - AI 用量分析 Request VO，汇总、趋势、明细共用同一组筛选条件")
 @Data
 @Accessors(chain = true)

@@ -124,7 +124,7 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
     public void testUpdateModelProvider_syncPlatform() {
         mockProvider();
         modelProviderService.updateModelProvider(buildSaveReqVO(PROVIDER_ID).setPlatform("DeepSeek"));
-        verify(modelMapper).updateByProviderId(eq(PROVIDER_ID), argThat(model -> "DeepSeek".equals(model.getPlatform())));
+        verify(modelMapper).updateListByProviderId(eq(PROVIDER_ID), argThat(model -> "DeepSeek".equals(model.getPlatform())));
     }
 
     @Test
@@ -213,15 +213,17 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testGetRemoteModelList_success() throws IOException {
-        // mock HTTP 服务
+        // mock 方法：HTTP 服务
         List<Map<String, String>> received = new CopyOnWriteArrayList<>();
         HttpServer server = startModelsServer("/v1/models", received);
         try {
             // mock 数据
             mockProvider(baseUrl(server) + "/v1", API_KEY, null);
 
-            // 调用，并断言
-            assertEquals(List.of("a", "b"), getModelIds(modelProviderService.getRemoteModelList(PROVIDER_ID)));
+            // 调用
+            List<String> modelIds = getModelIds(modelProviderService.getRemoteModelList(PROVIDER_ID));
+            // 断言
+            assertEquals(List.of("a", "b"), modelIds);
             assertEquals(1, received.size());
         } finally {
             server.stop(0);
@@ -259,7 +261,7 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testGetRemoteModelList_staticHeaders() throws IOException {
-        // mock HTTP 服务
+        // mock 方法：HTTP 服务
         List<Map<String, String>> received = new CopyOnWriteArrayList<>();
         HttpServer server = startModelsServer("/proxy/v1/models", received);
         try {
@@ -292,9 +294,10 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
                 .thenThrow(new IllegalStateException(secret, HttpClientErrorException.create(HttpStatus.NOT_FOUND,
                         "Not Found", HttpHeaders.EMPTY, secret.getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8)));
 
-        // 调用，并断言：取到实际状态码，说明不含原文
+        // 调用：依次返回 401、401、404
         for (int expectedCode : List.of(401, 401, 404)) {
             AiModelProviderConnectRespVO result = modelProviderService.testModelProvider(PROVIDER_ID);
+            // 断言：取到实际状态码，说明不含原文
             assertFalse(result.getConnectable());
             assertEquals(expectedCode, result.getHttpCode());
             assertTrue(result.getMessage().contains("HTTP " + expectedCode));
@@ -309,8 +312,9 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
         when(modelFactory.getOrCreateChatModel(any(), any(), any(), any(), any()))
                 .thenThrow(new ServiceException(MODEL_PROVIDER_HEADERS_NOT_SUPPORTED.getCode(), "平台(OpenAI)不支持自定义 Header"));
 
-        // 调用，并断言：业务提示可直接返回，状态码留空
+        // 调用
         AiModelProviderConnectRespVO result = modelProviderService.testModelProvider(PROVIDER_ID);
+        // 断言：业务提示可直接返回，状态码留空
         assertFalse(result.getConnectable());
         assertNull(result.getHttpCode());
         assertEquals("连通失败：平台(OpenAI)不支持自定义 Header", result.getMessage());
@@ -318,13 +322,13 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testParseRemoteModelList() {
-        // 调用，并断言过滤无效模型
+        // 过滤无效模型
         assertEquals(List.of("gpt-4o", "qwen3"), getModelIds(AiModelProviderServiceImpl.parseRemoteModelList(
                 "{\"data\":[{\"id\":\"gpt-4o\"},{\"id\":\"\"},\"x\",{\"id\":\"qwen3\"}]}")));
-        // 调用，并断言空列表
+        // 空列表
         assertTrue(AiModelProviderServiceImpl.parseRemoteModelList("{\"object\":\"list\"}").isEmpty());
         assertTrue(AiModelProviderServiceImpl.parseRemoteModelList("{\"data\":[]}").isEmpty());
-        // 调用，并断言解析失败
+        // 解析失败
         assertNull(AiModelProviderServiceImpl.parseRemoteModelList("{\"data\":{\"id\":\"gpt-4o\"}}"));
         assertNull(AiModelProviderServiceImpl.parseRemoteModelList("not json"));
     }
@@ -439,6 +443,7 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> modelProviderService.importRemoteModelList(reqVO), MODEL_IMPORT_ALL_EXISTS);
+        // 断言
         verify(modelMapper, never()).insertBatch(any());
     }
 

@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.ai1.service.workflow.graph;
 
 import cn.hutool.core.util.NumberUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.ai1.enums.workflow.AiWorkflowNodeTypeEnum;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraph.Edge;
@@ -18,7 +19,6 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -755,7 +755,7 @@ public class AiWorkflowGraphParser {
             return null;
         }
         for (Object item : nodes) {
-            if (item instanceof JSONObject nodeObj && Objects.equals(nodeId, nodeObj.getString("id"))) {
+            if (item instanceof JSONObject nodeObj && ObjUtil.equals(nodeId, nodeObj.getString("id"))) {
                 return buildNode(nodeId, nodeObj);
             }
         }

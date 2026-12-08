@@ -251,7 +251,7 @@ public class AiSandboxConfigServiceImplTest extends BaseDbUnitTest {
         // 调用：仍有未回收的容器时禁止删除
         assertServiceException(() -> sandboxConfigService.deleteSandboxConfig(id), SANDBOX_CONFIG_HAS_CONTAINER);
         // 调用：已回收后允许删除，实例行保留
-        sandboxInstanceMapper.updateToRecycled(instance.getId(), AiSandboxInstanceStatusEnum.ACTIVE.getStatus(), null, null);
+        sandboxInstanceMapper.updateRecycledByIdAndStatusAndContainerIdAndLastActiveTime(instance.getId(), AiSandboxInstanceStatusEnum.ACTIVE.getStatus(), null, null);
         sandboxConfigService.deleteSandboxConfig(id);
         assertNull(sandboxConfigMapper.selectById(id));
         assertNotNull(sandboxInstanceMapper.selectById(instance.getId()));

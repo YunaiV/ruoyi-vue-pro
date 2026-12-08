@@ -285,7 +285,7 @@ public class AiSkillFileServiceImpl implements AiSkillFileService {
 
     @Override
     public void deleteSkillFileListBySkillId(Long skillId) {
-        skillFileMapper.deleteBySkillId(skillId);
+        skillFileMapper.deleteListBySkillId(skillId);
     }
 
     @Override

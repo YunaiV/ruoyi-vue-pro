@@ -54,7 +54,6 @@ public class DeepSeekOcrModelTest {
 
         // 调用
         String text = buildModel(null).call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)).getResult().getOutput();
-
         // 断言：结果
         assertEquals("标题\n正文\n第二页", text);
         // 断言：请求只有 file、purpose 两个字段，file 带文件名
@@ -77,7 +76,6 @@ public class DeepSeekOcrModelTest {
 
         // 调用
         buildModel("rich_layout_recognition").call(buildPrompt(MimeTypeUtils.IMAGE_JPEG, IMAGE));
-
         // 断言
         Request request = server.lastRequest();
         assertTrue(request.body().contains("rich_layout_recognition"));
@@ -148,7 +146,6 @@ public class DeepSeekOcrModelTest {
 
         // 调用
         String text = model.call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)).getResult().getOutput();
-
         // 断言：识别出图片中的 YUDAO OCR 2026
         System.out.println("[testCall_live][DeepSeek] " + text);
         String normalized = StrUtil.cleanBlank(text).toUpperCase();

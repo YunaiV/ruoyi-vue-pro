@@ -86,6 +86,7 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> skillFileService.createDefaultSkillFileList(
                 new AiSkillDO().setId(SKILL_ID).setName(SKILL_NAME).setDescription("> 多行")),
                 SKILL_FILE_SKILL_MD_INVALID, "description 需要写在一行");
+        // 断言
         assertTrue(skillFileMapper.selectListBySkillId(SKILL_ID).isEmpty());
     }
 
@@ -144,7 +145,7 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
         insertSkillFile(AiSkillFileDO.PARENT_ID_ROOT, "Guide", AiSkillFileTypeEnum.DIRECTORY.getType(), false);
         insertSkillFile(AiSkillFileDO.PARENT_ID_ROOT, "a.md", AiSkillFileTypeEnum.FILE.getType(), false);
 
-        // 调用，并断言：仅大小写不同视为重名
+        // 调用，并断言异常：仅大小写不同视为重名
         assertServiceException(() -> skillFileService.createSkillFile(buildCreateReqVO(AiSkillFileDO.PARENT_ID_ROOT,
                 "guide", AiSkillFileTypeEnum.DIRECTORY.getType())), SKILL_FILE_NAME_DUPLICATE, "guide");
         assertServiceException(() -> skillFileService.createSkillFile(buildCreateReqVO(AiSkillFileDO.PARENT_ID_ROOT,
@@ -389,15 +390,25 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         AiSkillDO skill = new AiSkillDO().setId(SKILL_ID).setName(SKILL_NAME);
 
-        // 调用，并断言：文件
-        assertEquals("# 报表格式", skillFileService.readSkillFile(skill, "reference/guide.md"));
-        // 调用，并断言：目录返回子节点
-        assertEquals("路径(reference)是目录，包含：guide.md", skillFileService.readSkillFile(skill, "reference"));
-        // 调用，并断言：不存在
-        assertEquals("技能(order-analysis)中不存在文件(reference/none.md)",
-                skillFileService.readSkillFile(skill, "reference/none.md"));
-        // 调用，并断言：文件路径列表
-        assertEquals(List.of("reference/guide.md"), skillFileService.getSkillFilePathList(SKILL_ID));
+        // 调用：文件
+        String result = skillFileService.readSkillFile(skill, "reference/guide.md");
+        // 断言
+        assertEquals("# 报表格式", result);
+
+        // 调用：目录返回子节点
+        String result2 = skillFileService.readSkillFile(skill, "reference");
+        // 断言
+        assertEquals("路径(reference)是目录，包含：guide.md", result2);
+
+        // 调用：不存在
+        String result3 = skillFileService.readSkillFile(skill, "reference/none.md");
+        // 断言
+        assertEquals("技能(order-analysis)中不存在文件(reference/none.md)", result3);
+
+        // 调用：文件路径列表
+        List<String> skillFilePathList = skillFileService.getSkillFilePathList(SKILL_ID);
+        // 断言
+        assertEquals(List.of("reference/guide.md"), skillFilePathList);
     }
 
     @Test
@@ -405,10 +416,12 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         AiSkillDO skill = new AiSkillDO().setId(SKILL_ID).setName(SKILL_NAME);
 
-        // 调用，并断言：拒绝越界、绝对路径
+        // 调用：越界、绝对路径
         for (String path : asList("../SKILL.md", "reference/../SKILL.md", "/etc/passwd",
                 "reference\\a.md", "./SKILL.md", "reference//a.md")) {
-            assertTrue(skillFileService.readSkillFile(skill, path).startsWith("路径(" + path + ")不合法"), path);
+            String result = skillFileService.readSkillFile(skill, path);
+            // 断言：拒绝
+            assertTrue(result.startsWith("路径(" + path + ")不合法"), path);
         }
     }
 
@@ -419,9 +432,10 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
                 "a:guide.md", AiSkillFileTypeEnum.FILE.getType()));
         skillFileMapper.updateById(new AiSkillFileDO().setId(id).setContent("# 冒号"));
 
-        // 调用，并断言
-        assertEquals("# 冒号", skillFileService.readSkillFile(new AiSkillDO().setId(SKILL_ID).setName(SKILL_NAME),
-                "a:guide.md"));
+        // 调用
+        String result = skillFileService.readSkillFile(new AiSkillDO().setId(SKILL_ID).setName(SKILL_NAME), "a:guide.md");
+        // 断言
+        assertEquals("# 冒号", result);
     }
 
     // ========== 导入、模型说明 ==========
@@ -461,8 +475,10 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
         skillFileMapper.updateById(new AiSkillFileDO().setId(file.getId())
                 .setContent("---\nname: order-analysis\ndescription: 给模型看的说明\n---\n"));
 
-        // 调用，并断言
-        assertEquals("给模型看的说明", skillFileService.getSkillDescriptionMap(Collections.singletonList(SKILL_ID)).get(SKILL_ID));
+        // 调用
+        String result = skillFileService.getSkillDescriptionMap(Collections.singletonList(SKILL_ID)).get(SKILL_ID);
+        // 断言
+        assertEquals("给模型看的说明", result);
     }
 
     // ========== 辅助方法 ==========

@@ -169,8 +169,9 @@ public class AiSkillServiceImplTest extends BaseDbUnitTest {
         byte[] zip = buildZip("SKILL.md", "---\nname: order-analysis\ndescription: 订单统计\n---\n");
         doThrow(new IllegalStateException("写文件失败")).when(skillFileService).createImportedSkillFileList(any(), any());
 
-        // 调用，并断言：技能与文件在同一事务内写入
+        // 调用，并断言异常：技能与文件在同一事务内写入
         assertThrows(IllegalStateException.class, () -> skillService.importSkillMy(zip, USER_ID));
+        // 断言
         verify(transactionTemplate).execute(any());
     }
 
@@ -244,6 +245,7 @@ public class AiSkillServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> skillService.deleteSkillMy(1000L, USER_ID), SKILL_NOT_EXISTS);
         assertServiceException(() -> skillService.deleteSkillMy(other.getId(), USER_ID), SKILL_NOT_OWNER);
         assertServiceException(() -> skillService.deleteSkillMy(used.getId(), USER_ID), SKILL_USED_BY_AGENT);
+        // 断言
         assertNotNull(skillMapper.selectById(used.getId()));
     }
 
@@ -367,8 +369,9 @@ public class AiSkillServiceImplTest extends BaseDbUnitTest {
         AiSkillDO market = insertSkill("order-analysis", CommonStatusEnum.ENABLE.getStatus(), OTHER_USER_ID, true);
         AiSkillDO normal = insertSkill("refund-policy", CommonStatusEnum.ENABLE.getStatus());
 
-        // 调用，并断言
+        // 调用
         List<AiSkillDO> skills = skillService.getUsableSkillList(buildAgent(mine.getId(), market.getId(), normal.getId()), USER_ID);
+        // 断言
         assertEquals(singletonList("refund-policy"), skills.stream().map(AiSkillDO::getName).toList());
     }
 
@@ -410,15 +413,26 @@ public class AiSkillServiceImplTest extends BaseDbUnitTest {
         insertSkill("not-bound", CommonStatusEnum.ENABLE.getStatus());
         mockAgent(enable.getId(), disable.getId(), otherPrivate.getId());
 
-        // 调用，并断言：停用、他人私有、未绑定、不存在，都拒绝
-        assertEquals("技能(refund-policy)已停用或不可用", skillService.readSkillFile(AGENT_ID, USER_ID, "refund-policy", null));
-        assertEquals("技能(other-private)已停用或不可用", skillService.readSkillFile(AGENT_ID, USER_ID, "other-private", null));
-        assertEquals("技能(not-bound)已停用或不可用", skillService.readSkillFile(AGENT_ID, USER_ID, "not-bound", null));
-        assertEquals("技能(none)已停用或不可用", skillService.readSkillFile(AGENT_ID, USER_ID, "none", null));
-        // 调用，并断言：Agent 不存在
-        assertEquals("技能(order-analysis)已停用或不可用", skillService.readSkillFile(AGENT_ID + 1, USER_ID, "order-analysis", null));
-        // 调用，并断言：其它用户使用共享 Agent，读不到所有者的私有技能，也读不到已下架的技能
-        assertEquals("技能(order-analysis)已停用或不可用", skillService.readSkillFile(AGENT_ID, 3L, "order-analysis", null));
+        // 调用：停用、他人私有、未绑定、不存在，都拒绝
+        String result = skillService.readSkillFile(AGENT_ID, USER_ID, "refund-policy", null);
+        String result2 = skillService.readSkillFile(AGENT_ID, USER_ID, "other-private", null);
+        String result3 = skillService.readSkillFile(AGENT_ID, USER_ID, "not-bound", null);
+        String result4 = skillService.readSkillFile(AGENT_ID, USER_ID, "none", null);
+        // 断言
+        assertEquals("技能(refund-policy)已停用或不可用", result);
+        assertEquals("技能(other-private)已停用或不可用", result2);
+        assertEquals("技能(not-bound)已停用或不可用", result3);
+        assertEquals("技能(none)已停用或不可用", result4);
+
+        // 调用：Agent 不存在
+        String result5 = skillService.readSkillFile(AGENT_ID + 1, USER_ID, "order-analysis", null);
+        // 断言
+        assertEquals("技能(order-analysis)已停用或不可用", result5);
+
+        // 调用：其它用户使用共享 Agent
+        String result6 = skillService.readSkillFile(AGENT_ID, 3L, "order-analysis", null);
+        // 断言：读不到所有者的私有技能，也读不到已下架的技能
+        assertEquals("技能(order-analysis)已停用或不可用", result6);
         verify(skillFileService, never()).readSkillFile(any(), any());
     }
 
@@ -430,15 +444,25 @@ public class AiSkillServiceImplTest extends BaseDbUnitTest {
         when(skillFileService.readSkillFile(any(), any())).thenReturn("内容");
         AiSkillToolCallback readSkill = new AiSkillToolCallback(AGENT_ID, 3L, null, skillService);
 
-        // 调用，并断言：未传 path 读取 SKILL.md
-        assertEquals("内容", readSkill.call("{\"name\":\"order-analysis\"}"));
+        // 调用：未传 path
+        String withoutPath = readSkill.call("{\"name\":\"order-analysis\"}");
+        // 断言：读取 SKILL.md
+        assertEquals("内容", withoutPath);
         verify(skillFileService).readSkillFile(any(), eq("SKILL.md"));
-        // 调用，并断言：传入 path 读取指定文件
-        assertEquals("内容", readSkill.call("{\"name\":\"order-analysis\",\"path\":\"reference/guide.md\"}"));
+
+        // 调用：传入 path
+        String withPath = readSkill.call("{\"name\":\"order-analysis\",\"path\":\"reference/guide.md\"}");
+        // 断言：读取指定文件
+        assertEquals("内容", withPath);
         verify(skillFileService).readSkillFile(any(), eq("reference/guide.md"));
-        // 调用，并断言：每次读取都重新校验，下架后拒绝
+
+        // mock 数据：下架技能
         skillMapper.updateById(new AiSkillDO().setId(skill.getId()).setPublicStatus(false));
-        assertEquals("技能(order-analysis)已停用或不可用", readSkill.call("{\"name\":\"order-analysis\"}"));
+
+        // 调用
+        String offShelf = readSkill.call("{\"name\":\"order-analysis\"}");
+        // 断言：每次读取都重新校验，下架后拒绝
+        assertEquals("技能(order-analysis)已停用或不可用", offShelf);
         verify(skillFileService, times(2)).readSkillFile(any(), any());
     }
 

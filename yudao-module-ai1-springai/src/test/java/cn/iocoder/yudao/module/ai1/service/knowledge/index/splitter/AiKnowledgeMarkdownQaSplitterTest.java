@@ -18,10 +18,8 @@ public class AiKnowledgeMarkdownQaSplitterTest {
 
     @Test
     public void testSplitText_empty() {
-        // 准备参数
         AiKnowledgeMarkdownQaSplitter splitter = new AiKnowledgeMarkdownQaSplitter(100);
 
-        // 调用，并断言
         assertEquals(List.of(), splitter.splitText(null));
         assertEquals(List.of(), splitter.splitText(""));
     }
@@ -40,10 +38,10 @@ public class AiKnowledgeMarkdownQaSplitterTest {
 
     @Test
     public void testSplitText_englishTokenEstimate() {
-        // 准备参数：英文 1 单词 ≈ 1.3 Token，“hello world”、“foo bar” 各约 2 Token
+        // 英文 1 单词 ≈ 1.3 Token，“hello world”、“foo bar” 各约 2 Token
         String text = "hello world\n\nfoo bar";
 
-        // 调用，并断言：上限 4 时合并，上限 3 时分开
+        // 上限 4 时合并，上限 3 时分开
         assertEquals(List.of(text), new AiKnowledgeMarkdownQaSplitter(4).splitText(text));
         assertEquals(List.of("hello world", "foo bar"), new AiKnowledgeMarkdownQaSplitter(3).splitText(text));
     }
@@ -100,10 +98,10 @@ public class AiKnowledgeMarkdownQaSplitterTest {
 
     @Test
     public void testSplitText_trailingHeadingWithoutNewline() {
-        // 准备参数：文件末尾的标题行没有换行
+        // 文件末尾的标题行没有换行
         AiKnowledgeMarkdownQaSplitter splitter = new AiKnowledgeMarkdownQaSplitter(100);
 
-        // 调用，并断言：识别为标题，不能把标题行同时当成答案重复输出
+        // 识别为标题，不能把标题行同时当成答案重复输出
         assertEquals(List.of("## 问题一\n答案一", "## 末尾问题"), splitter.splitText("## 问题一\n答案一\n## 末尾问题"));
         assertEquals(List.of("## 唯一问题"), splitter.splitText("## 唯一问题"));
     }

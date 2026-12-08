@@ -111,10 +111,10 @@ public class AiSandboxToolProviderTest {
 
     @Test
     public void testDockerRead_executedInContainer() throws Exception {
-        // 准备：宿主上工作目录之外的 canary，以及工作目录内指向它的符号链接（容器内的 ln -s 可以做到）
+        // 准备参数：宿主上工作目录之外的 canary，以及工作目录内指向它的符号链接（容器内的 ln -s 可以做到）
         Path canary = Files.writeString(tempDir.resolve("canary.txt"), "ai1-canary-" + System.nanoTime(), StandardCharsets.UTF_8);
         Files.createSymbolicLink(workspace.resolve("leak.txt"), canary);
-        // mock：容器内解析后不在允许的目录（退出码 4）
+        // mock 方法：容器内解析后不在允许的目录（退出码 4）
         when(dockerClient.exec(anyString(), anyString(), any(), any(), anyInt(), anyLong()))
                 .thenReturn(new AiSandboxDockerClient.ExecBytesResult(4, new byte[0], false, "", false));
 
@@ -284,6 +284,7 @@ public class AiSandboxToolProviderTest {
 
         // 断言：同样的工具名，不访问 Docker
         assertEquals(TOOL_NAMES, tools.keySet());
+
         // 调用：Bash 在宿主机的会话目录执行（输出当前目录），运行技能脚本，产物写到会话目录。
         // Windows 用 cmd.exe 原生命令，按相对会话目录的路径调用，避免路径含空格时的引号转义
         String bash = tools.get("Bash").call(JsonUtils.toJsonString(Map.of("command", windows
@@ -330,7 +331,7 @@ public class AiSandboxToolProviderTest {
     @Test
     public void testCall_recheckEveryCall() {
         Map<String, ToolCallback> tools = getTools();
-        // mock：管理员撤销授权
+        // mock 方法：管理员撤销授权
         when(sandboxConfigService.getSandboxConfigUnusableReason(any(), eq(USER_ID))).thenReturn("无权使用沙箱配置");
 
         // 调用：下一次调用即失效，不执行库工具，也不进入容器读写文件

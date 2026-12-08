@@ -324,16 +324,18 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         when(wakeStream.read(any(StreamReadArgs.class))).thenReturn(Map.of(RECORD_ID, Map.of("type", "done", "data", "")));
 
         try (var mocked = mockConstruction(SseEmitter.class)) {
-            // 调用：发送消息并跟随；断言：本轮转发到终态后不关闭，等待触发
+            // 调用：发送消息并跟随
             runtime.openFollow(SESSION_ID, MESSAGE_ID, null);
             SseEmitter emitter = mocked.constructed().get(0);
+            // 断言：本轮转发到终态后不关闭，等待触发
             verify(sessionEventManager).addSubscriber(eq(SESSION_ID), same(emitter), any());
             verify(emitter).send(sseEvent("stream", "\"" + MESSAGE_ID + "\""));
             verify(emitter).send(sseEvent("done", null));
             verify(emitter, never()).complete();
 
-            // 调用：子 Agent 结束、续轮已创建后触发；断言：同一连接下发新的消息编号与续轮的正文，没有后续后下发 idle 并关闭
+            // 调用：子 Agent 结束、续轮已创建后触发
             trigger.get().run();
+            // 断言：同一连接下发新的消息编号与续轮的正文，没有后续后下发 idle 并关闭
             InOrder inOrder = inOrder(emitter);
             inOrder.verify(emitter).send(sseEvent("stream", "\"" + wakeMessageId + "\""));
             inOrder.verify(emitter).send(sseEvent("done", null));
@@ -490,11 +492,11 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
         try (var mocked = mockConstruction(SseEmitter.class)) {
             runtime.openFollow(SESSION_ID, MESSAGE_ID, null);
             SseEmitter emitter = mocked.constructed().get(0);
+
             // 调用：客户端断开（连接结束回调只注册一次）
             ArgumentCaptor<Runnable> completion = ArgumentCaptor.forClass(Runnable.class);
             verify(emitter, times(1)).onCompletion(completion.capture());
             completion.getValue().run();
-
             // 断言：移除登记；之后的触发不再复查
             verify(sessionEventManager).removeSubscriber(SESSION_ID, emitter);
             trigger.get().run();

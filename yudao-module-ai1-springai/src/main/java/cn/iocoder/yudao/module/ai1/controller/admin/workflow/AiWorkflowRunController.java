@@ -120,7 +120,7 @@ public class AiWorkflowRunController {
     @GetMapping("/page")
     @Operation(summary = "获得 AI 工作流运行分页", description = "不含图、入参、输出")
     @PreAuthorize("@ss.hasPermission('ai1:workflow:query')")
-    public CommonResult<PageResult<AiWorkflowRunRespVO>> getWorkflowRunPage(@Valid AiWorkflowRunPageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiWorkflowRunRespVO>> getWorkflowRunPage(@Validated AiWorkflowRunPageReqVO pageReqVO) {
         PageResult<AiWorkflowRunDO> pageResult = workflowRunService.getWorkflowRunPage(pageReqVO);
         return success(new PageResult<>(buildWorkflowRunList(pageResult.getList()), pageResult.getTotal()));
     }

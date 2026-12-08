@@ -402,6 +402,7 @@ public class AiUsageServiceImplTest extends BaseDbUnitTest {
         // 断言：成功、失败、取消都计入；只有 Agent 1、2
         assertEquals(2L, summary.getActiveAgentCount());
         assertEquals(4L, summary.getRequestCount());
+
         // 调用：按用户筛选
         reqVO.setUserId(2L);
         assertEquals(1L, usageService.getUsageSummary(reqVO).getActiveAgentCount());
@@ -574,15 +575,20 @@ public class AiUsageServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetUsageMy_invalidParams() {
-        // 调用，并断言：没有用户编号
+        // 调用，并断言异常：没有用户编号
         assertServiceException(() -> usageService.getUsageMy(null, 7), UNAUTHORIZED);
-        // 调用，并断言：天数为空、超出 1 ~ 366
+
+        // 调用，并断言异常：天数为空、超出 1 ~ 366
         assertServiceException(() -> usageService.getUsageMy(1L, null), USAGE_DAYS_INVALID, 366);
         assertServiceException(() -> usageService.getUsageMy(1L, 0), USAGE_DAYS_INVALID, 366);
         assertServiceException(() -> usageService.getUsageMy(1L, 367), USAGE_DAYS_INVALID, 366);
-        // 调用，并断言：边界 1、366 可用
-        assertEquals(1, usageService.getUsageMy(1L, 1).getTrends().size());
-        assertEquals(366, usageService.getUsageMy(1L, 366).getTrends().size());
+
+        // 调用：边界 1、366
+        AiUsageMyRespVO minUsage = usageService.getUsageMy(1L, 1);
+        AiUsageMyRespVO maxUsage = usageService.getUsageMy(1L, 366);
+        // 断言：可用，按天数返回趋势
+        assertEquals(1, minUsage.getTrends().size());
+        assertEquals(366, maxUsage.getTrends().size());
     }
 
     /**

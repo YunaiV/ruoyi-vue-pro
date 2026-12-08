@@ -652,7 +652,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreateMcpMy_intranetAllowed() {
-        // 调用，并断言：MCP 由有权限的用户登记，内网、本机地址正常保存
+        // MCP 由有权限的用户登记，内网、本机地址正常保存
         for (String url : List.of("http://127.0.0.1:9/mcp", "http://10.0.0.8/mcp", "http://[fd00::1]/mcp")) {
             Long id = mcpService.createMcpMy(buildCreateReqVO().setUrl(url), OWNER_ID);
             assertEquals(url, mcpMapper.selectById(id).getUrl());
@@ -661,7 +661,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreateMcpMy_remoteUrlInvalid() {
-        // 调用，并断言：非 http(s)、地址里携带用户名密码，拒绝
+        // 非 http(s)、地址里携带用户名密码，拒绝
         for (String url : List.of("ftp://example.com/mcp", "https://user:pass@example.com/mcp")) {
             assertServiceException(() -> mcpService.createMcpMy(buildCreateReqVO().setUrl(url), OWNER_ID),
                     MCP_URL_NOT_ALLOWED, url.startsWith("ftp") ? "只支持 http / https" : "地址不允许携带用户名、密码，请改用请求头");
@@ -876,7 +876,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         McpSyncClient slowClient = mock(McpSyncClient.class);
         CountDownLatch initializing = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
-        // mock slowClient 的方法
+        // mock 方法（slowClient）
         when(slowClient.initialize()).thenAnswer(invocation -> {
             initializing.countDown();
             assertTrue(release.await(5, TimeUnit.SECONDS));
@@ -915,7 +915,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         CountDownLatch secondStarted = new CountDownLatch(1);
         AtomicReference<Thread> secondThread = new AtomicReference<>();
         CountDownLatch release = new CountDownLatch(1);
-        // mock firstClient 的方法
+        // mock 方法（firstClient）
         when(firstClient.initialize()).thenAnswer(invocation -> {
             initializing.countDown();
             assertTrue(release.await(5, TimeUnit.SECONDS));
@@ -960,15 +960,17 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testListTools_initializeFailureCanRetry() {
         createRetryableService();
-        // mock failedClient 和 readyClient 的方法
+        // mock 方法（failedClient 和 readyClient）
         when(failedClient.initialize()).thenThrow(new IllegalStateException("建连失败"));
         List<McpSchema.Tool> tools = buildTools();
         when(readyClient.listTools()).thenReturn(new McpSchema.ListToolsResult(tools, null, null));
         // 准备参数
         AiMcpDO mcp = buildMcp();
 
-        // 调用，并断言
-        assertTrue(listTools(mcp, failedClient).isEmpty());
+        // 调用
+        boolean result = listTools(mcp, failedClient).isEmpty();
+        // 断言
+        assertTrue(result);
         verify(failedClient).closeGracefully();
         assertEquals(tools, listTools(mcp, readyClient));
         assertEquals(tools, listTools(mcp, readyClient));
@@ -1035,15 +1037,17 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testListTools_listFailureCanRetry() {
         createRetryableService();
-        // mock readyClient 的方法
+        // mock 方法（readyClient）
         List<McpSchema.Tool> tools = buildTools();
         when(readyClient.listTools()).thenThrow(new IllegalStateException("列举失败"))
                 .thenReturn(new McpSchema.ListToolsResult(tools, null, null));
         // 准备参数
         AiMcpDO mcp = buildMcp();
 
-        // 调用，并断言
-        assertTrue(listTools(mcp, readyClient).isEmpty());
+        // 调用
+        boolean result = listTools(mcp, readyClient).isEmpty();
+        // 断言
+        assertTrue(result);
         assertEquals(tools, listTools(mcp, readyClient));
         assertEquals(tools, listTools(mcp, readyClient));
         verify(readyClient).initialize();
@@ -1053,13 +1057,15 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testListTools_successfulEmptyResultIsCached() {
         createRetryableService();
-        // mock readyClient 的方法
+        // mock 方法（readyClient）
         when(readyClient.listTools()).thenReturn(new McpSchema.ListToolsResult(List.of(), null, null));
         // 准备参数
         AiMcpDO mcp = buildMcp();
 
-        // 调用，并断言
-        assertTrue(listTools(mcp, readyClient).isEmpty());
+        // 调用
+        boolean result = listTools(mcp, readyClient).isEmpty();
+        // 断言
+        assertTrue(result);
         assertTrue(listTools(mcp, readyClient).isEmpty());
         verify(readyClient).initialize();
         verify(readyClient).listTools();
@@ -1068,7 +1074,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testListTools_closeFailureDoesNotPreventRetry() {
         createRetryableService();
-        // mock failedClient 和 readyClient 的方法
+        // mock 方法（failedClient 和 readyClient）
         when(failedClient.initialize()).thenThrow(new IllegalStateException("建连失败"));
         doThrow(new IllegalStateException("关闭失败")).when(failedClient).closeGracefully();
         List<McpSchema.Tool> tools = buildTools();
@@ -1076,8 +1082,10 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         AiMcpDO mcp = buildMcp();
 
-        // 调用，并断言
-        assertTrue(listTools(mcp, failedClient).isEmpty());
+        // 调用
+        boolean result = listTools(mcp, failedClient).isEmpty();
+        // 断言
+        assertTrue(result);
         assertEquals(tools, listTools(mcp, readyClient));
         verify(failedClient).closeGracefully();
         verify(readyClient).initialize();
@@ -1087,7 +1095,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
     @MethodSource("callFailures")
     public void testCallTool_failureRebuildsClient(RuntimeException failure) {
         createRetryableService();
-        // mock failedClient 和 readyClient 的方法
+        // mock 方法（failedClient 和 readyClient）
         List<McpSchema.Tool> tools = buildTools();
         when(failedClient.listTools()).thenReturn(new McpSchema.ListToolsResult(tools, null, null));
         when(failedClient.callTool(any())).thenAnswer(invocation -> {
@@ -1099,16 +1107,25 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         AiMcpDO mcp = buildMcp();
 
         withClients(() -> {
-            // 调用，并断言失败原样返回，本次不自动重跑
-            assertEquals(tools, runtimeService.getMcpToolList(mcp));
+            // 调用
+            List<McpSchema.Tool> toolList = runtimeService.getMcpToolList(mcp);
+            // 断言
+            assertEquals(tools, toolList);
+
+            // 调用，并断言异常：失败原样返回
             assertSame(failure, assertThrows(RuntimeException.class,
                     () -> runtimeService.callMcpTool(mcp, "calculator", null)));
+            // 断言：本次不自动重跑
             verify(failedClient).callTool(any());
             verify(failedClient).closeGracefully();
             verify(readyClient, never()).callTool(any());
-            // 调用，并断言工具缓存已清理，下次列举和调用使用新客户端
-            assertEquals(tools, runtimeService.getMcpToolList(mcp));
-            assertEquals("工具结果", runtimeService.callMcpTool(mcp, "calculator", Map.of()));
+
+            // 调用：下次列举和调用
+            List<McpSchema.Tool> retryToolList = runtimeService.getMcpToolList(mcp);
+            String result = runtimeService.callMcpTool(mcp, "calculator", Map.of());
+            // 断言：工具缓存已清理，使用新客户端
+            assertEquals(tools, retryToolList);
+            assertEquals("工具结果", result);
             verify(readyClient).initialize();
             verify(readyClient).listTools();
             verify(readyClient).callTool(any());
@@ -1127,7 +1144,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCallTool_businessErrorKeepsClient() {
         createRetryableService();
-        // mock readyClient 的方法
+        // mock 方法（readyClient）
         McpError failure = McpError.builder(McpSchema.ErrorCodes.INVALID_PARAMS).message("参数错误").build();
         List<McpSchema.Tool> tools = buildTools();
         when(readyClient.listTools()).thenReturn(new McpSchema.ListToolsResult(tools, null, null));
@@ -1136,12 +1153,21 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         AiMcpDO mcp = buildMcp();
 
         withClients(() -> {
-            // 调用，并断言业务错误保留客户端和工具缓存
-            assertEquals(tools, runtimeService.getMcpToolList(mcp));
+            // 调用
+            List<McpSchema.Tool> toolList = runtimeService.getMcpToolList(mcp);
+            // 断言
+            assertEquals(tools, toolList);
+
+            // 调用，并断言异常：业务错误
             assertSame(failure, assertThrows(McpError.class,
                     () -> runtimeService.callMcpTool(mcp, "calculator", Map.of())));
-            assertEquals(tools, runtimeService.getMcpToolList(mcp));
-            assertEquals("工具结果", runtimeService.callMcpTool(mcp, "calculator", Map.of()));
+
+            // 调用：再次列举和调用
+            List<McpSchema.Tool> retryToolList = runtimeService.getMcpToolList(mcp);
+            String result = runtimeService.callMcpTool(mcp, "calculator", Map.of());
+            // 断言：业务错误保留客户端和工具缓存
+            assertEquals(tools, retryToolList);
+            assertEquals("工具结果", result);
             verify(readyClient).initialize();
             verify(readyClient).listTools();
             verify(readyClient, never()).closeGracefully();
@@ -1153,15 +1179,18 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
     @ValueSource(booleans = {false, true})
     public void testCallTool_resultKeepsClient(boolean isError) {
         createRetryableService();
-        // mock readyClient 的方法
+        // mock 方法（readyClient）
         when(readyClient.callTool(any())).thenReturn(buildCallToolResult(isError));
         // 准备参数
         AiMcpDO mcp = buildMcp();
 
         withClients(() -> {
-            // 调用，并断言工具结果（含 isError）均不会断开连接
-            assertEquals("工具结果", runtimeService.callMcpTool(mcp, "calculator", Map.of()));
-            assertEquals("工具结果", runtimeService.callMcpTool(mcp, "calculator", Map.of()));
+            // 调用：连续调用两次
+            String first = runtimeService.callMcpTool(mcp, "calculator", Map.of());
+            String second = runtimeService.callMcpTool(mcp, "calculator", Map.of());
+            // 断言：工具结果（含 isError）均不会断开连接
+            assertEquals("工具结果", first);
+            assertEquals("工具结果", second);
             verify(readyClient).initialize();
             verify(readyClient, times(2)).callTool(any());
             verify(readyClient, never()).closeGracefully();
@@ -1172,7 +1201,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCallTool_closeFailureKeepsOriginalError() {
         createRetryableService();
-        // mock failedClient 和 readyClient 的方法
+        // mock 方法（failedClient 和 readyClient）
         McpTransportException failure = new McpTransportException("连接断开");
         when(failedClient.callTool(any())).thenThrow(failure);
         doThrow(new IllegalStateException("关闭失败")).when(failedClient).closeGracefully();
@@ -1181,10 +1210,14 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         AiMcpDO mcp = buildMcp();
 
         withClients(() -> {
-            // 调用，并断言释放失败不掩盖调用错误，也不妨碍下次重建
+            // 调用，并断言异常：释放失败不掩盖调用错误
             assertSame(failure, assertThrows(McpTransportException.class,
                     () -> runtimeService.callMcpTool(mcp, "calculator", Map.of())));
-            assertEquals("工具结果", runtimeService.callMcpTool(mcp, "calculator", Map.of()));
+
+            // 调用：再次调用
+            String result = runtimeService.callMcpTool(mcp, "calculator", Map.of());
+            // 断言：不妨碍下次重建
+            assertEquals("工具结果", result);
             verify(failedClient).closeGracefully();
             verify(readyClient).initialize();
             return null;
@@ -1195,7 +1228,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
     @ValueSource(booleans = {false, true})
     public void testCallTool_lateFailureKeepsNewClient(boolean configChanged) {
         createRetryableService();
-        // mock failedClient 和 readyClient 的方法
+        // mock 方法（failedClient 和 readyClient）
         List<McpSchema.Tool> tools = buildTools();
         when(failedClient.listTools()).thenReturn(new McpSchema.ListToolsResult(tools, null, null));
         when(readyClient.listTools()).thenReturn(new McpSchema.ListToolsResult(tools, null, null));
@@ -1217,12 +1250,21 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         });
 
         withClients(() -> {
-            // 调用，并断言旧调用失败不能清理新客户端或新工具缓存
-            assertEquals(tools, runtimeService.getMcpToolList(mcp));
+            // 调用
+            List<McpSchema.Tool> toolList = runtimeService.getMcpToolList(mcp);
+            // 断言
+            assertEquals(tools, toolList);
+
+            // 调用，并断言异常：旧调用失败
             assertSame(failure, assertThrows(McpTransportException.class,
                     () -> runtimeService.callMcpTool(mcp, "calculator", Map.of())));
-            assertEquals(tools, runtimeService.getMcpToolList(newMcp));
-            assertEquals("工具结果", runtimeService.callMcpTool(newMcp, "calculator", Map.of()));
+
+            // 调用：使用新配置列举和调用
+            List<McpSchema.Tool> newToolList = runtimeService.getMcpToolList(newMcp);
+            String result = runtimeService.callMcpTool(newMcp, "calculator", Map.of());
+            // 断言：旧调用失败不能清理新客户端或新工具缓存
+            assertEquals(tools, newToolList);
+            assertEquals("工具结果", result);
             verify(failedClient).closeGracefully();
             verify(readyClient).initialize();
             verify(readyClient).listTools();
@@ -1234,7 +1276,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCallTool_failureKeepsOtherMcpClient() {
         createRetryableService();
-        // mock failedClient 和 readyClient 的方法
+        // mock 方法（failedClient 和 readyClient）
         McpTransportException failure = new McpTransportException("连接断开");
         when(failedClient.callTool(any())).thenThrow(failure);
         List<McpSchema.Tool> tools = buildTools();
@@ -1245,12 +1287,23 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         AiMcpDO otherMcp = buildMcp().setId(2L);
 
         withClients(() -> {
-            // 调用，并断言某个 MCP 失败不影响其他服务的连接与工具缓存
+            // 调用，并断言异常：某个 MCP 第一次失败
             assertThrows(McpTransportException.class, () -> runtimeService.callMcpTool(mcp, "calculator", Map.of()));
-            assertEquals(tools, runtimeService.getMcpToolList(otherMcp));
+
+            // 调用
+            List<McpSchema.Tool> otherToolList = runtimeService.getMcpToolList(otherMcp);
+            // 断言
+            assertEquals(tools, otherToolList);
+
+            // 调用，并断言异常：某个 MCP 第二次失败
             assertThrows(McpTransportException.class, () -> runtimeService.callMcpTool(mcp, "calculator", Map.of()));
-            assertEquals(tools, runtimeService.getMcpToolList(otherMcp));
-            assertEquals("工具结果", runtimeService.callMcpTool(otherMcp, "calculator", Map.of()));
+
+            // 调用：其他服务列举和调用
+            List<McpSchema.Tool> retryOtherToolList = runtimeService.getMcpToolList(otherMcp);
+            String result = runtimeService.callMcpTool(otherMcp, "calculator", Map.of());
+            // 断言：某个 MCP 失败不影响其他服务的连接与工具缓存
+            assertEquals(tools, retryOtherToolList);
+            assertEquals("工具结果", result);
             verify(readyClient).initialize();
             verify(readyClient).listTools();
             verify(readyClient, never()).closeGracefully();
@@ -1263,7 +1316,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
     @Test
     @Timeout(15)
     public void testStreamableHttp_initializeListAndCall() throws Exception {
-        // mock HTTP 服务
+        // mock 方法：HTTP 服务
         List<String> methods = new CopyOnWriteArrayList<>();
         List<String> paths = new CopyOnWriteArrayList<>();
         List<String> headers = new CopyOnWriteArrayList<>();
@@ -1309,11 +1362,14 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
                     .setUrl("http://127.0.0.1:" + server.getAddress().getPort() + "/proxy/mcp?key=test")
                     .setHeaders(Map.of("X-Probe", "compatibility"));
 
-            // 调用，并断言工具发现和调用
-            assertEquals(1, runtimeService.getMcpToolList(mcp).size());
-            assertEquals("echo", runtimeService.getMcpToolList(mcp).get(0).name());
-            assertEquals("hello", runtimeService.callMcpTool(mcp, "echo", Map.of("value", "hello")));
-            // 断言 HTTP 请求
+            // 调用：工具发现和调用
+            List<McpSchema.Tool> toolList = runtimeService.getMcpToolList(mcp);
+            String result = runtimeService.callMcpTool(mcp, "echo", Map.of("value", "hello"));
+            // 断言
+            assertEquals(1, toolList.size());
+            assertEquals("echo", toolList.get(0).name());
+            assertEquals("hello", result);
+            // 断言：HTTP 请求
             assertTrue(methods.containsAll(List.of("initialize", "notifications/initialized", "tools/list", "tools/call")));
             assertTrue(paths.stream().allMatch("/proxy/mcp?key=test"::equals));
             assertTrue(headers.stream().allMatch("compatibility"::equals));

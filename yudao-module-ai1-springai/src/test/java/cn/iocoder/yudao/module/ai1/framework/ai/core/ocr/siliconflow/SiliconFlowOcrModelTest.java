@@ -55,7 +55,6 @@ public class SiliconFlowOcrModelTest {
 
         // 调用
         String text = buildModel(null).call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)).getResult().getOutput();
-
         // 断言：结果
         assertEquals("Hello OCR\n硅基流动", text);
         // 断言：请求
@@ -78,7 +77,6 @@ public class SiliconFlowOcrModelTest {
 
         // 调用
         buildModel("PaddlePaddle/PaddleOCR-VL").call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE));
-
         // 断言
         assertEquals("PaddlePaddle/PaddleOCR-VL", JsonUtils.parseTree(server.lastRequest().body()).path("model").asText());
     }
@@ -166,7 +164,6 @@ public class SiliconFlowOcrModelTest {
 
         // 调用
         String text = model.call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)).getResult().getOutput();
-
         // 断言：识别出图片中的 YUDAO OCR 2026
         System.out.println("[testCall_live][SiliconFlow] " + text);
         String normalized = StrUtil.cleanBlank(text).toUpperCase();

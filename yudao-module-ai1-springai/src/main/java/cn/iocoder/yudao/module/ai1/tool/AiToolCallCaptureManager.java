@@ -98,15 +98,17 @@ public class AiToolCallCaptureManager implements ToolCallingManager {
      *
      * 直接返回、已登记待回答提问时不读取：本轮即将结束，通知保留到之后的轮次
      */
-    // TODO @AI：方法内注释？
     private ToolExecutionResult appendNotice(ToolExecutionResult result) {
+        // 1. 没有通知来源、直接返回、待回答提问时，本批不追加
         if (context.getNoticeSource() == null || result.returnDirect() || context.isAskPending()) {
             return result;
         }
+        // 2. 取一条待处理的通知；没有时原样返回
         Message notice = context.getNoticeSource().poll();
         if (notice == null) {
             return result;
         }
+        // 3. 追加到工具结果之后，作为下一次模型请求的输入
         List<Message> history = new ArrayList<>(result.conversationHistory());
         history.add(notice);
         return ToolExecutionResult.builder().conversationHistory(history).returnDirect(false).build();

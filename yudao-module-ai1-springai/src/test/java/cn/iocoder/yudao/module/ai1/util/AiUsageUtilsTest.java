@@ -46,15 +46,14 @@ public class AiUsageUtilsTest {
 
     @Test
     public void testExtractUsage_nullResponse() {
-        // 调用，并断言
         assertUsage(AiUsageUtils.extractUsage(null, OPENAI), null, null);
     }
 
     @Test
     public void testExtractUsage_emptyUsageIsUnknown() {
-        // 调用，并断言：默认 ChatResponseMetadata 的 usage 即为 EmptyUsage
+        // 默认 ChatResponseMetadata 的 usage 即为 EmptyUsage
         assertUsage(AiUsageUtils.extractUsage(new ChatResponse(Collections.emptyList()), OPENAI), null, null);
-        // 调用，并断言：显式 EmptyUsage
+        // 显式 EmptyUsage
         assertUsage(AiUsageUtils.extractUsage(buildResponse(new EmptyUsage()), OPENAI), null, null);
     }
 
@@ -71,9 +70,10 @@ public class AiUsageUtilsTest {
 
     @Test
     public void testExtractUsage_providedTotalIgnored() {
-        // 调用，并断言：标准 getter，厂商给的 total 与 input + output 不同，不读取，只取输入、输出
+        // 标准 getter，厂商给的 total 与 input + output 不同，不读取，只取输入、输出
         assertUsage(AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(10, 5, 999)), OPENAI), 10L, 5L);
-        // 调用，并断言：OpenAI 官方 SDK 原生用量，同样归一
+
+        // OpenAI 官方 SDK 原生用量，同样归一
         CompletionUsage nativeUsage = CompletionUsage.builder().promptTokens(10).completionTokens(5).totalTokens(999).build();
         assertUsage(AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(10, 5, 999, nativeUsage)), OPENAI),
                 10L, 5L);
@@ -81,25 +81,27 @@ public class AiUsageUtilsTest {
 
     @Test
     public void testExtractUsage_openAiStreamPlaceholderIsUnknown() {
-        // 准备参数：Spring AI 2.x 的 OpenAI 流式正文 chunk 没有 usage 时，用只含三项 0 的 CompletionUsage 占位；
+        // Spring AI 2.x 的 OpenAI 流式正文 chunk 没有 usage 时，用只含三项 0 的 CompletionUsage 占位；
         // 厂商只返回三项 0 时，SDK 解析结果与占位完全相同，同样按未知处理（无法区分的边界）
         CompletionUsage placeholder = CompletionUsage.builder().promptTokens(0).completionTokens(0).totalTokens(0).build();
         Usage placeholderUsage = new DefaultUsage(0, 0, 0, placeholder);
 
-        // 调用，并断言：不是厂商明确返回的用量，输入、输出未知；复用 OpenAI 客户端的 Grok 同样
+        // 不是厂商明确返回的用量，输入、输出未知；复用 OpenAI 客户端的 Grok 同样
         assertFalse(AiUsageUtils.isUsagePresent(placeholderUsage));
         assertUsage(AiUsageUtils.extractUsage(buildResponse(placeholderUsage), OPENAI), null, null);
         assertUsage(AiUsageUtils.extractUsage(buildResponse(placeholderUsage), AiPlatformEnum.GROK.getPlatform()),
                 null, null);
-        // 调用，并断言：厂商明确返回的用量，输出为 0 也保留
+
+        // 厂商明确返回的用量，输出为 0 也保留
         CompletionUsage realUsage = CompletionUsage.builder().promptTokens(3).completionTokens(0).totalTokens(3).build();
         assertUsage(AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(3, 0, 3, realUsage)), OPENAI), 3L, 0L);
-        // 调用，并断言：厂商明确返回三项 0，且带 details，与占位不相等，保留 0
+
+        // 厂商明确返回三项 0，且带 details，与占位不相等，保留 0
         CompletionUsage zeroWithDetails = CompletionUsage.builder().promptTokens(0).completionTokens(0).totalTokens(0)
                 .promptTokensDetails(CompletionUsage.PromptTokensDetails.builder().cachedTokens(0).build()).build();
         assertTrue(AiUsageUtils.isUsagePresent(new DefaultUsage(0, 0, 0, zeroWithDetails)));
         assertUsage(AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(0, 0, 0, zeroWithDetails)), OPENAI), 0L, 0L);
-        // 调用，并断言：null、EmptyUsage 无效；没有原生用量的 0 是有效用量
+        // null、EmptyUsage 无效；没有原生用量的 0 是有效用量
         assertFalse(AiUsageUtils.isUsagePresent(null));
         assertFalse(AiUsageUtils.isUsagePresent(new EmptyUsage()));
         assertTrue(AiUsageUtils.isUsagePresent(new DefaultUsage(0, 0, 0)));
@@ -120,44 +122,43 @@ public class AiUsageUtilsTest {
 
     @Test
     public void testExtractUsage_anthropicSdkUsageWithoutCacheFields() {
-        // 准备参数
         com.anthropic.models.messages.Usage nativeUsage = parseAnthropicUsage(
                 "{\"input_tokens\":100,\"output_tokens\":20}", com.anthropic.models.messages.Usage.class);
 
-        // 调用，并断言：缓存字段未返回，视为没有缓存分量
+        // 缓存字段未返回，视为没有缓存分量
         assertUsage(AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(100, 20, 120, nativeUsage)), ANTHROPIC),
                 100L, 20L);
     }
 
     @Test
     public void testExtractUsage_anthropicSdkStreamDeltaUsage() {
-        // 准备参数：流式 message_delta 的用量，Spring AI 已沿用 message_start 的输入、缓存，计入 promptTokens
+        // 流式 message_delta 的用量，Spring AI 已沿用 message_start 的输入、缓存，计入 promptTokens
         MessageDeltaUsage nativeUsage = parseAnthropicUsage("{\"output_tokens\":20}", MessageDeltaUsage.class);
 
-        // 调用，并断言
         assertUsage(AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(170, 20, 190, nativeUsage, 40L, 30L)), ANTHROPIC),
                 170L, 20L);
     }
 
     @Test
     public void testExtractUsage_anthropicWithoutNativeUsage() {
-        // 调用，并断言：框架聚合后丢失原生用量，无法确认缓存部分，输入未知，输出取 getter
+        // 框架聚合后丢失原生用量，无法确认缓存部分，输入未知，输出取 getter
         assertUsage(AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(10, 5)), ANTHROPIC), null, 5L);
     }
 
     @Test
     public void testExtractUsage_partialNativeMap() {
-        // 调用，并断言：只有输出 KEY，输入保持未知，不能退回 getter 当成 0
+        // 只有输出 KEY，输入保持未知，不能退回 getter 当成 0
         Map<String, Object> outputOnly = MapUtil.of("completion_tokens", 7);
         assertUsage(AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(null, 7, null, outputOnly)), OPENAI),
                 null, 7L);
-        // 调用，并断言：输入 KEY 明确为 null
+        // 输入 KEY 明确为 null
         Map<String, Object> explicitNull = new HashMap<>();
         explicitNull.put("prompt_tokens", null);
         explicitNull.put("completion_tokens", 3);
         assertUsage(AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(null, 3, null, explicitNull)), OPENAI),
                 null, 3L);
-        // 调用，并断言：只有输入 KEY
+
+        // 只有输入 KEY
         Map<String, Object> inputOnly = MapUtil.of("input_tokens", 9);
         assertUsage(AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(9, null, null, inputOnly)), OPENAI),
                 9L, null);
@@ -165,13 +166,14 @@ public class AiUsageUtilsTest {
 
     @Test
     public void testExtractUsage_anthropicNativeMap() {
-        // 调用，并断言：Map 原生用量同样归一缓存
+        // Map 原生用量同样归一缓存
         Map<String, Object> nativeUsage = MapUtil.<String, Object>builder()
                 .put("input_tokens", 50).put("output_tokens", 8)
                 .put("cache_read_input_tokens", 10).put("cache_creation_input_tokens", 5).build();
         assertUsage(AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(50, 8, 58, nativeUsage)), ANTHROPIC),
                 65L, 8L);
-        // 调用，并断言：基础输入缺失，输入未知，输出保留
+
+        // 基础输入缺失，输入未知，输出保留
         Map<String, Object> missingBase = MapUtil.<String, Object>builder()
                 .put("output_tokens", 8).put("cache_read_input_tokens", 10).build();
         assertUsage(AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(0, 8, 8, missingBase)), ANTHROPIC),
@@ -180,10 +182,10 @@ public class AiUsageUtilsTest {
 
     @Test
     public void testExtractUsage_unknownNativeRecordUsesGetter() {
-        // 准备参数：未知厂商的原生 record
+        // 未知厂商的原生 record
         CustomNativeUsage nativeUsage = new CustomNativeUsage(10, Optional.of(3), Optional.empty(), new HashMap<>());
 
-        // 调用，并断言：使用标准 getter
+        // 使用标准 getter
         assertUsage(AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(10, 2, null, nativeUsage)), OPENAI),
                 10L, 2L);
     }
@@ -192,17 +194,19 @@ public class AiUsageUtilsTest {
 
     @Test
     public void testExtractUsage_openAiCacheRead() {
-        // 调用，并断言：prompt_tokens_details.cached_tokens 明确返回
+        // prompt_tokens_details.cached_tokens 明确返回
         CompletionUsage cached = CompletionUsage.builder().promptTokens(100).completionTokens(5).totalTokens(105)
                 .promptTokensDetails(CompletionUsage.PromptTokensDetails.builder().cachedTokens(40).build()).build();
         assertEquals(40L, AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(100, 5, 105, cached)), OPENAI)
                 .getCacheReadInputTokens());
-        // 调用，并断言：明确返回 0，保留 0
+
+        // 明确返回 0，保留 0
         CompletionUsage zero = CompletionUsage.builder().promptTokens(100).completionTokens(5).totalTokens(105)
                 .promptTokensDetails(CompletionUsage.PromptTokensDetails.builder().cachedTokens(0).build()).build();
         assertEquals(0L, AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(100, 5, 105, zero)), OPENAI)
                 .getCacheReadInputTokens());
-        // 调用，并断言：有 details 但没有 cached_tokens、没有 details，都为未知
+
+        // 有 details 但没有 cached_tokens、没有 details，都为未知
         CompletionUsage noCachedTokens = CompletionUsage.builder().promptTokens(100).completionTokens(5).totalTokens(105)
                 .promptTokensDetails(CompletionUsage.PromptTokensDetails.builder().audioTokens(1).build()).build();
         assertNull(AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(100, 5, 105, noCachedTokens)), OPENAI)
@@ -214,11 +218,12 @@ public class AiUsageUtilsTest {
 
     @Test
     public void testExtractUsage_cacheReadWithoutNativeUsage() {
-        // 调用，并断言：没有原生用量时，不使用 Usage#getCacheReadInputTokens() 兜底（可能是框架累加或默认值）
+        // 没有原生用量时，不使用 Usage#getCacheReadInputTokens() 兜底（可能是框架累加或默认值）
         UsageSnapshot usage = AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(100, 5, 105, null, 40L, 0L)), OPENAI);
         assertUsage(usage, 100L, 5L);
         assertNull(usage.getCacheReadInputTokens());
-        // 调用，并断言：未知厂商的原生 record 同样不兜底
+
+        // 未知厂商的原生 record 同样不兜底
         CustomNativeUsage customUsage = new CustomNativeUsage(100, Optional.of(40), Optional.empty(), new HashMap<>());
         assertNull(AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(100, 5, 105, customUsage, 40L, 0L)), OPENAI)
                 .getCacheReadInputTokens());
@@ -226,16 +231,18 @@ public class AiUsageUtilsTest {
 
     @Test
     public void testExtractUsage_deepSeekCacheRead() {
-        // 调用，并断言：原生 prompt_tokens_details.cached_tokens
+        // 原生 prompt_tokens_details.cached_tokens
         DeepSeekApi.Usage cached = new DeepSeekApi.Usage(5, 100, 105, new DeepSeekApi.Usage.PromptTokensDetails(60));
         UsageSnapshot usage = AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(100, 5, 105, cached)), DEEP_SEEK);
         assertUsage(usage, 100L, 5L);
         assertEquals(60L, usage.getCacheReadInputTokens());
-        // 调用，并断言：明确返回 0
+
+        // 明确返回 0
         DeepSeekApi.Usage zero = new DeepSeekApi.Usage(5, 100, 105, new DeepSeekApi.Usage.PromptTokensDetails(0));
         assertEquals(0L, AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(100, 5, 105, zero)), DEEP_SEEK)
                 .getCacheReadInputTokens());
-        // 调用，并断言：没有 details、details 内为 null，都为未知
+
+        // 没有 details、details 内为 null，都为未知
         DeepSeekApi.Usage noDetails = new DeepSeekApi.Usage(5, 100, 105);
         assertNull(AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(100, 5, 105, noDetails)), DEEP_SEEK)
                 .getCacheReadInputTokens());
@@ -246,45 +253,49 @@ public class AiUsageUtilsTest {
 
     @Test
     public void testExtractUsage_anthropicCacheRead() {
-        // 调用，并断言：官方 SDK，缓存读取取 Spring AI 从原生 Optional 转换的值，缓存写入不计入
+        // 官方 SDK，缓存读取取 Spring AI 从原生 Optional 转换的值，缓存写入不计入
         com.anthropic.models.messages.Usage cached = parseAnthropicUsage(
                 "{\"input_tokens\":100,\"output_tokens\":20,\"cache_creation_input_tokens\":30,\"cache_read_input_tokens\":40}",
                 com.anthropic.models.messages.Usage.class);
         assertEquals(40L, AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(170, 20, 190, cached, 40L, 30L)), ANTHROPIC)
                 .getCacheReadInputTokens());
-        // 调用，并断言：官方 SDK，没有返回缓存字段时为未知
+
+        // 官方 SDK，没有返回缓存字段时为未知
         com.anthropic.models.messages.Usage noCache = parseAnthropicUsage(
                 "{\"input_tokens\":100,\"output_tokens\":20}", com.anthropic.models.messages.Usage.class);
         assertNull(AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(100, 20, 120, noCache)), ANTHROPIC)
                 .getCacheReadInputTokens());
-        // 调用，并断言：原生 Map，明确返回 0
+
+        // 原生 Map，明确返回 0
         Map<String, Object> zeroMap = MapUtil.<String, Object>builder()
                 .put("input_tokens", 50).put("output_tokens", 8).put("cache_read_input_tokens", 0).build();
         assertEquals(0L, AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(50, 8, 58, zeroMap)), ANTHROPIC)
                 .getCacheReadInputTokens());
-        // 调用，并断言：原生 Map 基础输入缺失，完整输入未知，缓存读取也不记录
+
+        // 原生 Map 基础输入缺失，完整输入未知，缓存读取也不记录
         Map<String, Object> missingBase = MapUtil.<String, Object>builder()
                 .put("output_tokens", 8).put("cache_read_input_tokens", 10).build();
         assertNull(AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(0, 8, 8, missingBase)), ANTHROPIC)
                 .getCacheReadInputTokens());
-        // 调用，并断言：原生用量丢失，即使 getter 有缓存读取也为未知
+        // 原生用量丢失，即使 getter 有缓存读取也为未知
         assertNull(AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(170, 20, 190, null, 40L, 30L)), ANTHROPIC)
                 .getCacheReadInputTokens());
     }
 
     @Test
     public void testExtractUsage_anthropicMessageCacheReadFromNative() {
-        // 调用，并断言：消息级用量以原生 Optional 为准，明确 0 为 0，不受映射值影响
+        // 消息级用量以原生 Optional 为准，明确 0 为 0，不受映射值影响
         com.anthropic.models.messages.Usage zero = parseAnthropicUsage(
                 "{\"input_tokens\":100,\"output_tokens\":20,\"cache_read_input_tokens\":0}", com.anthropic.models.messages.Usage.class);
         assertEquals(0L, AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(100, 20, 120, zero, 40L, null)), ANTHROPIC)
                 .getCacheReadInputTokens());
-        // 调用，并断言：原生未返回，即使映射值为 40 也为未知
+
+        // 原生未返回，即使映射值为 40 也为未知
         com.anthropic.models.messages.Usage noCache = parseAnthropicUsage(
                 "{\"input_tokens\":100,\"output_tokens\":20}", com.anthropic.models.messages.Usage.class);
         assertNull(AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(100, 20, 120, noCache, 40L, null)), ANTHROPIC)
                 .getCacheReadInputTokens());
-        // 调用，并断言：原生字段类型不符，访问器抛异常，缓存读取未知，输入、输出保留
+        // 原生字段类型不符，访问器抛异常，缓存读取未知，输入、输出保留
         com.anthropic.models.messages.Usage malformed = parseAnthropicUsage(
                 "{\"input_tokens\":100,\"output_tokens\":20,\"cache_read_input_tokens\":{\"bad\":true}}",
                 com.anthropic.models.messages.Usage.class);
@@ -295,19 +306,20 @@ public class AiUsageUtilsTest {
 
     @Test
     public void testExtractUsage_anthropicDeltaCacheRead() {
-        // 调用，并断言：delta 明确返回的缓存读取优先，明确 0 为 0
+        // delta 明确返回的缓存读取优先，明确 0 为 0
         MessageDeltaUsage explicitZero = parseAnthropicUsage("{\"output_tokens\":20,\"cache_read_input_tokens\":0}",
                 MessageDeltaUsage.class);
         assertEquals(0L, AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(170, 20, 190, explicitZero, 40L, 30L)), ANTHROPIC)
                 .getCacheReadInputTokens());
-        // 调用，并断言：delta 未返回，取同一轮 message_start 映射的值
+
+        // delta 未返回，取同一轮 message_start 映射的值
         MessageDeltaUsage absent = parseAnthropicUsage("{\"output_tokens\":20}", MessageDeltaUsage.class);
         assertEquals(40L, AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(170, 20, 190, absent, 40L, 30L)), ANTHROPIC)
                 .getCacheReadInputTokens());
-        // 调用，并断言：delta、message_start 都未返回，未知
+        // delta、message_start 都未返回，未知
         assertNull(AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(100, 20, 120, absent)), ANTHROPIC)
                 .getCacheReadInputTokens());
-        // 调用，并断言：delta 字段类型不符，未知，不退回映射值；输入、输出保留
+        // delta 字段类型不符，未知，不退回映射值；输入、输出保留
         MessageDeltaUsage malformed = parseAnthropicUsage("{\"output_tokens\":20,\"cache_read_input_tokens\":{\"bad\":true}}",
                 MessageDeltaUsage.class);
         UsageSnapshot usage = AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(170, 20, 190, malformed, 40L, 30L)), ANTHROPIC);
@@ -330,7 +342,7 @@ public class AiUsageUtilsTest {
 
     @Test
     public void testExtractUsage_nativeMapCacheReadStrict() {
-        // 调用，并断言：false、小数、负数、溢出、非法类型不能转换成明确的 0 或截断值
+        // false、小数、负数、溢出、非法类型不能转换成明确的 0 或截断值
         for (Object invalid : List.of(false, true, 0.5, 3.7f, -1, "99999999999999999999", "1.5", "abc", Map.of("v", 1))) {
             Map<String, Object> nativeMap = MapUtil.<String, Object>builder()
                     .put("prompt_tokens", 100).put("completion_tokens", 5)
@@ -338,13 +350,14 @@ public class AiUsageUtilsTest {
             assertNull(AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(100, 5, 105, nativeMap)), OPENAI)
                     .getCacheReadInputTokens(), String.valueOf(invalid));
         }
-        // 调用，并断言：嵌套字段无效时，不影响读取 DeepSeek 兼容的 prompt_cache_hit_tokens
+
+        // 嵌套字段无效时，不影响读取 DeepSeek 兼容的 prompt_cache_hit_tokens
         Map<String, Object> fallback = MapUtil.<String, Object>builder()
                 .put("prompt_tokens", 100).put("completion_tokens", 5)
                 .put("prompt_tokens_details", MapUtil.of("cached_tokens", false)).put("prompt_cache_hit_tokens", 0).build();
         assertEquals(0L, AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(100, 5, 105, fallback)), OPENAI)
                 .getCacheReadInputTokens());
-        // 调用，并断言：合法整数（含 0、整数值小数、数字字符串）保留
+        // 合法整数（含 0、整数值小数、数字字符串）保留
         for (Object valid : List.of(0, 12L, 12.0, "12")) {
             Map<String, Object> nativeMap = MapUtil.<String, Object>builder()
                     .put("prompt_tokens", 100).put("completion_tokens", 5).put("prompt_cache_hit_tokens", valid).build();
@@ -352,7 +365,7 @@ public class AiUsageUtilsTest {
             assertEquals(expected, AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(100, 5, 105, nativeMap)), OPENAI)
                     .getCacheReadInputTokens(), String.valueOf(valid));
         }
-        // 调用，并断言：Anthropic 原生 Map，缓存读取为 false、小数时未知，完整输入的历史计算不变
+        // Anthropic 原生 Map，缓存读取为 false、小数时未知，完整输入的历史计算不变
         for (Object invalid : List.of(false, 0.5)) {
             Map<String, Object> anthropicMap = MapUtil.<String, Object>builder()
                     .put("input_tokens", 50).put("output_tokens", 8).put("cache_read_input_tokens", invalid).build();
@@ -364,7 +377,7 @@ public class AiUsageUtilsTest {
 
     @Test
     public void testExtractUsage_nativeMapCacheReadRequiresStrictBase() {
-        // 调用，并断言：OpenAI 兼容 Map，输入或输出不是合法非负整数时，缓存读取不可用于统计；输入、输出仍按原有宽松转换
+        // OpenAI 兼容 Map，输入或输出不是合法非负整数时，缓存读取不可用于统计；输入、输出仍按原有宽松转换
         for (Object[] base : List.of(new Object[]{true, 5}, new Object[]{100, 0.5}, new Object[]{-1, 5})) {
             Map<String, Object> nativeMap = MapUtil.<String, Object>builder()
                     .put("prompt_tokens", base[0]).put("completion_tokens", base[1])
@@ -377,7 +390,7 @@ public class AiUsageUtilsTest {
 
     @Test
     public void testExtractUsage_anthropicMapCacheReadRequiresStrictCreation() {
-        // 调用，并断言：缓存写入为 true、小数时，缓存读取不可用于统计；完整输入仍按原有宽松转换
+        // 缓存写入为 true、小数时，缓存读取不可用于统计；完整输入仍按原有宽松转换
         for (Object creation : List.of(true, 0.5)) {
             Map<String, Object> nativeMap = new HashMap<>();
             nativeMap.put("input_tokens", 50);
@@ -388,7 +401,7 @@ public class AiUsageUtilsTest {
             assertNotNull(usage.getInputTokens());
             assertNull(usage.getCacheReadInputTokens(), String.valueOf(creation));
         }
-        // 调用，并断言：缓存写入为 null、合法整数时可用；基础输入为 true 时不可用
+        // 缓存写入为 null、合法整数时可用；基础输入为 true 时不可用
         Map<String, Object> nullCreation = new HashMap<>();
         nullCreation.put("input_tokens", 50);
         nullCreation.put("output_tokens", 8);
@@ -406,8 +419,9 @@ public class AiUsageUtilsTest {
 
     @Test
     public void testExtractUsage_emptyNativeMapIsUnknown() {
-        // 调用，并断言：空的原生用量 Map 没有任何字段，不能退回 getter（null 已补成 0）当成 0
+        // 调用
         UsageSnapshot usage = AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(0, 0, 0, new HashMap<>())), OPENAI);
+        // 断言：空的原生用量 Map 没有任何字段，不能退回 getter（null 已补成 0）当成 0
         assertUsage(usage, null, null);
         assertNull(usage.getCacheReadInputTokens());
         assertUsage(AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(0, 0, 0, new HashMap<>())), ANTHROPIC), null, null);
@@ -415,24 +429,27 @@ public class AiUsageUtilsTest {
 
     @Test
     public void testExtractUsage_nativeMapCacheRead() {
-        // 调用，并断言：嵌套 prompt_tokens_details.cached_tokens 优先
+        // 嵌套 prompt_tokens_details.cached_tokens 优先
         Map<String, Object> nested = MapUtil.<String, Object>builder()
                 .put("prompt_tokens", 100).put("completion_tokens", 5)
                 .put("prompt_tokens_details", MapUtil.of("cached_tokens", 30))
                 .put("prompt_cache_hit_tokens", 99).build();
         assertEquals(30L, AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(100, 5, 105, nested)), OPENAI)
                 .getCacheReadInputTokens());
-        // 调用，并断言：DeepSeek 兼容的 prompt_cache_hit_tokens，明确返回 0
+
+        // DeepSeek 兼容的 prompt_cache_hit_tokens，明确返回 0
         Map<String, Object> hitZero = MapUtil.<String, Object>builder()
                 .put("prompt_tokens", 100).put("completion_tokens", 5).put("prompt_cache_hit_tokens", 0).build();
         assertEquals(0L, AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(100, 5, 105, hitZero)), OPENAI)
                 .getCacheReadInputTokens());
-        // 调用，并断言：没有缓存字段为未知
+
+        // 没有缓存字段为未知
         Map<String, Object> noCache = MapUtil.<String, Object>builder()
                 .put("prompt_tokens", 100).put("completion_tokens", 5).build();
         assertNull(AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(100, 5, 105, noCache)), OPENAI)
                 .getCacheReadInputTokens());
-        // 调用，并断言：输入未知时缓存读取也不记录
+
+        // 输入未知时缓存读取也不记录
         Map<String, Object> noInput = MapUtil.<String, Object>builder()
                 .put("completion_tokens", 5).put("prompt_tokens_details", MapUtil.of("cached_tokens", 30)).build();
         assertNull(AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(null, 5, null, noInput)), OPENAI)
@@ -443,7 +460,6 @@ public class AiUsageUtilsTest {
 
     @Test
     public void testExtractResponseMetadata_null() {
-        // 调用，并断言
         assertNull(AiUsageUtils.extractResponseMetadata(null));
     }
 
@@ -470,7 +486,6 @@ public class AiUsageUtilsTest {
 
         // 调用
         Map<String, Object> result = AiUsageUtils.extractResponseMetadata(response);
-
         // 断言：响应级独立 getter
         assertEquals("resp-1", result.get("id"));
         assertEquals("gpt-test", result.get("model"));
@@ -528,9 +543,10 @@ public class AiUsageUtilsTest {
         assertEquals(40L, ((Number) usage.get("cacheReadInputTokens")).longValue());
         assertEquals(30L, ((Number) usage.get("cacheWriteInputTokens")).longValue());
 
-        // 调用，并断言：未返回缓存用量时为 null，不是 0
+        // 调用
         Map<String, Object> noCacheUsage = asMap(AiUsageUtils.extractResponseMetadata(
                 buildResponse(new DefaultUsage(10, 5, 15))).get("usage"));
+        // 断言：未返回缓存用量时为 null，不是 0
         assertNull(noCacheUsage.get("cacheReadInputTokens"));
         assertNull(noCacheUsage.get("cacheWriteInputTokens"));
     }
@@ -539,7 +555,6 @@ public class AiUsageUtilsTest {
     public void testExtractResponseMetadata_emptyUsage() {
         // 调用
         Map<String, Object> result = AiUsageUtils.extractResponseMetadata(buildResponse(new EmptyUsage()));
-
         // 断言：标记为 EmptyUsage
         assertEquals(true, asMap(result.get("usage")).get("empty"));
         // 断言：默认 EmptyRateLimit 不保存
@@ -563,7 +578,6 @@ public class AiUsageUtilsTest {
         details.put("reasoning_tokens", 999);
         details.put("added", true);
         nested.put("audio_tokens", 888);
-
         // 断言：原生字段完整保留，Optional 展开，快照与原对象脱钩
         Map<String, Object> nativeUsageMap = asMap(asMap(result.get("usage")).get("nativeUsage"));
         assertEquals(10, nativeUsageMap.get("inputTokens"));
@@ -590,7 +604,6 @@ public class AiUsageUtilsTest {
 
         // 调用
         Map<String, Object> result = AiUsageUtils.extractResponseMetadata(response);
-
         // 断言：其余字段正常
         assertEquals("resp-2", result.get("id"));
         assertEquals(1, asMap(result.get("usage")).get("promptTokens"));

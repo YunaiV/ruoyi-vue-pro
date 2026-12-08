@@ -90,7 +90,7 @@ public interface AiKnowledgeDocumentService {
      *
      * @param knowledgeId 知识库编号
      */
-    void deleteKnowledgeDocumentByKnowledgeId(Long knowledgeId);
+    void deleteKnowledgeDocumentListByKnowledgeId(Long knowledgeId);
 
     // ========== 查询 ==========
 

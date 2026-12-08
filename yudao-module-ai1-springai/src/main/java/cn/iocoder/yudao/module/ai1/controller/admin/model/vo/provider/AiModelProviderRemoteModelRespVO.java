@@ -3,13 +3,6 @@ package cn.iocoder.yudao.module.ai1.controller.admin.model.vo.provider;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
-/**
- * 管理后台 - AI 模型供应商的远程模型 Response VO
- *
- * 上下文窗口、输出上限来自供应商模型列表的元数据，用于导入时预填，可手工更正；没有取到的为空
- *
- * @author 芋道源码
- */
 @Schema(description = "管理后台 - AI 模型供应商的远程模型 Response VO")
 @Data
 public class AiModelProviderRemoteModelRespVO {

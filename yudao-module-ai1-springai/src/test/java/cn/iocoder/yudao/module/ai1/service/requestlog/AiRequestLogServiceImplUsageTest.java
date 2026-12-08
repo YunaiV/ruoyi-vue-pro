@@ -271,11 +271,14 @@ public class AiRequestLogServiceImplUsageTest extends BaseDbUnitTest {
         assertEquals(10L, metadataUsageLong(requestLog.getResponseMetadata(), "promptTokens"));
         assertEquals(2L, metadataUsageLong(requestLog.getResponseMetadata(), "completionTokens"));
 
-        // 调用，并断言：另一次请求，明确返回 0 的 usage 仍是有效值，替换用量与元数据
+        // 准备参数
         createReqDTO = buildOpenAiCreateReqDTO("req-zero-metadata");
+
+        // 调用：另一次请求，明确返回 0 的 usage 仍是有效值，替换用量与元数据
         requestLogService.setCreateReqDTO(createReqDTO, cacheUsageResponse("round-1", 10, 2, 4));
         requestLogService.setCreateReqDTO(createReqDTO, new ChatResponse(List.of(new Generation(new AssistantMessage("x"))),
                 ChatResponseMetadata.builder().id("round-1").usage(new DefaultUsage(0, 0, 0)).build()));
+        // 断言
         assertEquals(0L, createReqDTO.getInputTokens());
         assertEquals(0L, createReqDTO.getOutputTokens());
         assertEquals(0L, metadataUsageLong(createReqDTO.getResponseMetadata(), "promptTokens"));

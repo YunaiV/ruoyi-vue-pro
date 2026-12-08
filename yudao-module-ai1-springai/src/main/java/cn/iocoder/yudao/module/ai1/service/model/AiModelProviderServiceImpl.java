@@ -134,7 +134,7 @@ public class AiModelProviderServiceImpl implements AiModelProviderService {
 
         // 3. 平台变化时，同步到其下的模型：模型的平台随供应商
         if (ObjUtil.notEqual(provider.getPlatform(), updateReqVO.getPlatform())) {
-            modelMapper.updateByProviderId(provider.getId(), new AiModelDO().setPlatform(updateReqVO.getPlatform()));
+            modelMapper.updateListByProviderId(provider.getId(), new AiModelDO().setPlatform(updateReqVO.getPlatform()));
         }
     }
 

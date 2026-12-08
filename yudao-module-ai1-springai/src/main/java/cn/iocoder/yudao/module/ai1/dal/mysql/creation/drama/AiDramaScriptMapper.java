@@ -43,7 +43,7 @@ public interface AiDramaScriptMapper extends BaseMapperX<AiDramaScriptDO> {
                 .in(AiDramaScriptDO::getProjectId, projectIds));
     }
 
-    default int deleteByProjectId(Long projectId) {
+    default int deleteListByProjectId(Long projectId) {
         return delete(AiDramaScriptDO::getProjectId, projectId);
     }
 

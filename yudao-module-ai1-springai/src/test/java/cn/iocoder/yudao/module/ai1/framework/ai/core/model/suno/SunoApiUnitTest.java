@@ -121,7 +121,7 @@ public class SunoApiUnitTest extends BaseMockitoUnitTest {
         // mock 方法：中转返回业务失败
         mockResponse(HttpStatus.OK, "{\"code\":\"fail\",\"message\":\"余额不足\",\"data\":null}");
 
-        // 调用并断言：原因原样抛出
+        // 调用，并断言异常：原因原样抛出
         IllegalStateException exception = assertThrows(IllegalStateException.class, () -> sunoApi.submitMusic(
                 new SunoApi.MusicRequest("a", null, null, null, "chirp-v4", false, null, null, null)));
         assertEquals("余额不足", exception.getMessage());
@@ -132,7 +132,7 @@ public class SunoApiUnitTest extends BaseMockitoUnitTest {
         // mock 方法：成功但没有 data
         mockResponse(HttpStatus.OK, "{\"code\":\"success\",\"data\":null}");
 
-        // 调用并断言
+        // 调用，并断言异常
         IllegalStateException exception = assertThrows(IllegalStateException.class, () -> sunoApi.submitMusic(
                 new SunoApi.MusicRequest("a", null, null, null, "chirp-v4", false, null, null, null)));
         assertTrue(exception.getMessage().contains("未返回任务编号"));
@@ -143,7 +143,7 @@ public class SunoApiUnitTest extends BaseMockitoUnitTest {
         // mock 方法：HTTP 401，New API 的 error.message 格式
         mockResponse(HttpStatus.UNAUTHORIZED, "{\"error\":{\"message\":\"无效的令牌\"}}");
 
-        // 调用并断言
+        // 调用，并断言异常
         IllegalStateException exception = assertThrows(IllegalStateException.class, () -> sunoApi.submitMusic(
                 new SunoApi.MusicRequest("a", null, null, null, "chirp-v4", false, null, null, null)));
         assertTrue(exception.getMessage().contains("401"), exception.getMessage());
@@ -155,7 +155,7 @@ public class SunoApiUnitTest extends BaseMockitoUnitTest {
         // mock 方法：网关返回 HTML
         mockResponse(HttpStatus.OK, "<html>bad gateway</html>");
 
-        // 调用并断言
+        // 调用，并断言异常
         IllegalStateException exception = assertThrows(IllegalStateException.class, () -> sunoApi.submitMusic(
                 new SunoApi.MusicRequest("a", null, null, null, "chirp-v4", false, null, null, null)));
         assertEquals("中转返回格式不正确", exception.getMessage());
@@ -305,7 +305,7 @@ public class SunoApiUnitTest extends BaseMockitoUnitTest {
                     .body("{\"error\":{\"message\":\"Invalid URL (POST /suno/uploads/audio-url)\"}}").build());
         });
 
-        // 调用并断言：只给出路径，不暴露中转地址
+        // 调用，并断言异常：只给出路径，不暴露中转地址
         IllegalStateException exception = assertThrows(IllegalStateException.class,
                 () -> sunoApi.uploadAudioUrl("https://example.com/a.mp3"));
         assertEquals("当前中转不支持该接口（HTTP 404）：/suno/uploads/audio-url", exception.getMessage());
@@ -373,7 +373,7 @@ public class SunoApiUnitTest extends BaseMockitoUnitTest {
         // mock 方法
         mockResponse(HttpStatus.OK, "{\"code\":\"success\",\"data\":{\"task_id\":\"task-1\"}}");
 
-        // 调用并断言
+        // 调用，并断言异常
         assertThrows(IllegalStateException.class, () -> sunoApi.fetchTasks(List.of("task-1")));
     }
 

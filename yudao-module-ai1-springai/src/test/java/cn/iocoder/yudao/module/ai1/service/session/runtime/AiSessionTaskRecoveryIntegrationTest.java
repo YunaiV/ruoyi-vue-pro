@@ -180,28 +180,30 @@ public class AiSessionTaskRecoveryIntegrationTest extends BaseMockitoUnitTest {
 
     @Test
     public void testReclaim_activeWorkerIsNotRegenerated() throws Exception {
-        // 准备任务，交给第一个节点生成
+        // mock 数据：任务，交给第一个节点生成
         StreamMessageId recordId = addTask();
         Map<String, String> fields = taskStream.readGroup(SESSION_TASK_GROUP, "first",
                 StreamReadGroupArgs.neverDelivered().count(1)).get(recordId);
         Future<?> generation = executor.submit(() -> firstWorker.handleTask(recordId, fields));
         assertTrue(generated.await(5, TimeUnit.SECONDS));
 
-        // 等待超过两次看门狗租期，再模拟 PEL 空闲超过认领阈值
+        // 准备参数：等待超过两次看门狗租期，再模拟 PEL 空闲超过认领阈值
         Thread.sleep(3200);
         assertTrue(secondClient.getLock(String.format(SESSION_TASK_LOCK, MESSAGE_ID)).isLocked());
         Map<StreamMessageId, Map<String, String>> reclaimed = reclaimTask(recordId);
         assertTrue(reclaimed.containsKey(recordId));
-        secondWorker.handleTask(recordId, reclaimed.get(recordId), true);
 
-        // 断言第二个节点没有生成或确认在途任务
+        // 调用：第二个节点接管
+        secondWorker.handleTask(recordId, reclaimed.get(recordId), true);
+        // 断言：第二个节点没有生成或确认在途任务
         assertEquals(1, taskStream.getPendingInfo(SESSION_TASK_GROUP).getTotal());
         assertEquals(List.of("ping", "delta"), resultTypes());
         verify(chatModel, times(1)).stream(any(Prompt.class));
 
-        // 调用第一个节点继续完成，并断言只有一份输出
+        // 调用：第一个节点继续完成
         release.countDown();
         generation.get(5, TimeUnit.SECONDS);
+        // 断言：只有一份输出
         assertEquals("第一段第二段", AiSessionMessageDOTexts.text(message.get()));
         assertEquals(AiSessionMessageStatusEnum.SUCCESS.getStatus(), message.get().getStatus());
         List<String> types = resultTypes();
@@ -256,37 +258,39 @@ public class AiSessionTaskRecoveryIntegrationTest extends BaseMockitoUnitTest {
 
     @Test
     public void testReclaim_stoppedWorkerKeepsPartialResult() throws Exception {
-        // 准备任务，交给第一个节点生成
+        // mock 数据：任务，交给第一个节点生成
         StreamMessageId recordId = addTask();
         Map<String, String> fields = taskStream.readGroup(SESSION_TASK_GROUP, "first",
                 StreamReadGroupArgs.neverDelivered().count(1)).get(recordId);
         Future<?> generation = executor.submit(() -> firstWorker.handleTask(recordId, fields));
         assertTrue(generated.await(5, TimeUnit.SECONDS));
 
-        // 停止节点 Redis 客户端，模拟节点退出导致看门狗停止续期
+        // 准备参数：停止节点 Redis 客户端，模拟节点退出导致看门狗停止续期
         firstClient.shutdown();
         Thread.sleep(2000);
         assertFalse(secondClient.getLock(String.format(SESSION_TASK_LOCK, MESSAGE_ID)).isLocked());
         Map<StreamMessageId, Map<String, String>> reclaimed = reclaimTask(recordId);
-        secondWorker.handleTask(recordId, reclaimed.get(recordId), true);
 
-        // 断言接管只保留部分内容并标记失败，不再次调用模型
+        // 调用：第二个节点接管
+        secondWorker.handleTask(recordId, reclaimed.get(recordId), true);
+        // 断言：接管只保留部分内容并标记失败，不再次调用模型
         assertEquals("第一段", AiSessionMessageDOTexts.text(message.get()));
         assertEquals(AiSessionMessageStatusEnum.FAILED.getStatus(), message.get().getStatus());
         assertEquals(List.of("ping", "delta", "error", "done"), resultTypes());
         assertEquals(0, taskStream.getPendingInfo(SESSION_TASK_GROUP).getTotal());
         verify(chatModel, times(1)).stream(any(Prompt.class));
 
-        // 调用旧节点恢复，断言不追加旧增量或覆盖回填结果
+        // 调用：旧节点恢复
         release.countDown();
         generation.get(5, TimeUnit.SECONDS);
+        // 断言：不追加旧增量或覆盖回填结果
         assertEquals("第一段", AiSessionMessageDOTexts.text(message.get()));
         assertEquals(List.of("ping", "delta", "error", "done"), resultTypes());
     }
 
     @Test
     public void testStop_crossNode() throws Exception {
-        // 准备任务，交给第一个节点生成；第一个节点订阅停止通知
+        // mock 数据：任务，交给第一个节点生成；第一个节点订阅停止通知
         startWithoutWorker(firstWorker);
         StreamMessageId recordId = addTask();
         Map<String, String> fields = taskStream.readGroup(SESSION_TASK_GROUP, "first",
@@ -298,7 +302,6 @@ public class AiSessionTaskRecoveryIntegrationTest extends BaseMockitoUnitTest {
             // 调用：请求落在第二个节点
             secondWorker.cancel(SESSION_ID, true);
             generation.get(5, TimeUnit.SECONDS);
-
             // 断言：保留已生成内容，人工停止为「已停止」，只写 done，并确认任务
             assertEquals("第一段", AiSessionMessageDOTexts.text(message.get()));
             assertEquals(AiSessionMessageStatusEnum.STOPPED.getStatus(), message.get().getStatus());
@@ -313,7 +316,7 @@ public class AiSessionTaskRecoveryIntegrationTest extends BaseMockitoUnitTest {
 
     @Test
     public void testStop_deferredDuringCompaction() throws Exception {
-        // 准备：两轮历史达到压缩阈值；摘要模型调用阻塞，直到释放
+        // mock 方法：两轮历史达到压缩阈值；摘要模型调用阻塞，直到释放
         YudaoAiProperties compactorProperties = (YudaoAiProperties) ReflectionTestUtils.getField(
                 ReflectionTestUtils.getField(firstWorker, "sessionCompactor"), "aiProperties");
         compactorProperties.getSession().getCompaction().setTriggerTokens(1);
@@ -361,7 +364,6 @@ public class AiSessionTaskRecoveryIntegrationTest extends BaseMockitoUnitTest {
 
         // 调用：用户的停止落在第二个节点
         secondWorker.cancel(SESSION_ID, true);
-
         // 断言：停止记在压缩阶段标记上，过期时间原子改写为停止意图的（比压缩阶段标记的 90 秒长，压缩结束前不会过期）；
         // 摘要没有被打断，旧轮还在执行
         assertEquals(phaseValue + ":stop", stopBucket.get());
@@ -396,7 +398,7 @@ public class AiSessionTaskRecoveryIntegrationTest extends BaseMockitoUnitTest {
 
     @Test
     public void testStop_intentWithoutSubscription() throws Exception {
-        // 准备任务，交给第一个节点生成；模拟停止通知的订阅已断开
+        // mock 数据：任务，交给第一个节点生成；模拟停止通知的订阅已断开
         startWithoutWorker(firstWorker);
         RTopic stopTopic = firstClient.getTopic(SESSION_STOP_TOPIC, StringCodec.INSTANCE);
         stopTopic.removeListener((Integer) ReflectionTestUtils.getField(firstWorker, "stopListenerId"));
@@ -410,7 +412,6 @@ public class AiSessionTaskRecoveryIntegrationTest extends BaseMockitoUnitTest {
             // 调用：停止通知丢失，由定时检查停止意图兜底
             secondWorker.cancel(SESSION_ID, true);
             generation.get(5, TimeUnit.SECONDS);
-
             // 断言
             assertEquals("第一段", AiSessionMessageDOTexts.text(message.get()));
             assertEquals(AiSessionMessageStatusEnum.STOPPED.getStatus(), message.get().getStatus());
@@ -422,7 +423,7 @@ public class AiSessionTaskRecoveryIntegrationTest extends BaseMockitoUnitTest {
 
     @Test
     public void testStop_queued() {
-        // 准备任务，尚未被任何 worker 读取
+        // mock 数据：任务，尚未被任何 worker 读取
         StreamMessageId recordId = addTask();
 
         // 调用：无人执行时由请求节点直接收尾
@@ -443,7 +444,7 @@ public class AiSessionTaskRecoveryIntegrationTest extends BaseMockitoUnitTest {
 
     @Test
     public void testConsume_missingGroupRecovered() throws Exception {
-        // 准备：启动一个 worker 后删除任务队列，消费组随之丢失
+        // 准备参数：启动一个 worker 后删除任务队列，消费组随之丢失
         YudaoAiProperties properties = (YudaoAiProperties) ReflectionTestUtils.getField(secondWorker, "aiProperties");
         properties.getSession().getWorker().setCount(1);
         secondWorker.start();

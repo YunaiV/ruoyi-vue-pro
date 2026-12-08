@@ -42,9 +42,10 @@ public class AiSkillUtilsTest {
 
     @Test
     public void testParse_wrappedByTopDirectory() throws IOException {
-        // 准备：单一顶层目录包裹，并带有 macOS 元数据
+        // 准备参数：单一顶层目录包裹，并带有 macOS 元数据
         byte[] zip = zip(entries("pkg/SKILL.md", SKILL_MD, "pkg/scripts/run.txt", "x",
                 "__MACOSX/pkg/._SKILL.md", "junk", "pkg/.DS_Store", "junk"));
+
         // 调用
         AiSkillUtils.ParsedSkill parsed = AiSkillUtils.parseZip(zip);
         // 断言：去掉包裹目录，忽略元数据
@@ -80,7 +81,7 @@ public class AiSkillUtilsTest {
 
     @Test
     public void testParse_notUtf8() throws IOException {
-        // 准备：GBK 编码的文本
+        // 准备参数：GBK 编码的文本
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try (ZipOutputStream zip = new ZipOutputStream(out)) {
             zip.putNextEntry(new ZipEntry("SKILL.md"));
@@ -164,7 +165,7 @@ public class AiSkillUtilsTest {
 
     @Test
     public void testParse_symlink() throws IOException {
-        // 准备：把中央目录里第一个条目标记为 Unix 符号链接
+        // 准备参数：把中央目录里第一个条目标记为 Unix 符号链接
         byte[] zip = zip(entries("SKILL.md", SKILL_MD, "link.md", "SKILL.md"));
         markFirstEntryAsSymlink(zip);
         assertInvalid(zip, "符号链接");

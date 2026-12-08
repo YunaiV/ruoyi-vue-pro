@@ -183,7 +183,6 @@ public class AiMindMapServiceImplTest extends BaseMockitoUnitTest {
     public void testGenerateMindMap_selectedModelWithoutRole() {
         // 调用
         generate(Flux.just(chunk("# 主题", new DefaultUsage(1, 1, 2))));
-
         // 断言：只校验用户所选模型，不查询“导图助手”角色、不回落默认模型
         verify(modalService).validateModel(MODEL_ID);
         verify(modalService, never()).getRequiredDefaultModel(any());
@@ -206,8 +205,9 @@ public class AiMindMapServiceImplTest extends BaseMockitoUnitTest {
         when(modalService.validateModel(MODEL_ID)).thenReturn(AiModelDO.builder().id(MODEL_ID)
                 .platform(AiPlatformEnum.OPENAI.getPlatform()).model(MODEL).type(AiModelTypeEnum.IMAGE.getType()).build());
 
-        // 调用，并断言：返回错误帧
+        // 调用
         CommonResult<AiMindMapGenerateRespVO> result = generateFail();
+        // 断言：返回错误帧
         assertEquals(ErrorCodeConstants.MODEL_USE_TYPE_ERROR.getCode(), result.getCode());
         // 断言：流开始前拒绝，不插入记录、不调用模型
         verify(mindMapMapper, never()).insert(any(AiMindMapDO.class));
@@ -219,8 +219,9 @@ public class AiMindMapServiceImplTest extends BaseMockitoUnitTest {
         // mock 方法：所选模型已禁用
         when(modalService.validateModel(MODEL_ID)).thenThrow(exception(ErrorCodeConstants.MODEL_DISABLE));
 
-        // 调用，并断言：原因作为错误帧返回，不回落其它模型
+        // 调用
         CommonResult<AiMindMapGenerateRespVO> result = generateFail();
+        // 断言：原因作为错误帧返回，不回落其它模型
         assertEquals(ErrorCodeConstants.MODEL_DISABLE.getCode(), result.getCode());
         verify(modalService, never()).getRequiredDefaultModel(any());
         verify(mindMapMapper, never()).insert(any(AiMindMapDO.class));
@@ -230,7 +231,6 @@ public class AiMindMapServiceImplTest extends BaseMockitoUnitTest {
     public void testGenerateMindMap_blankErrorMessage() {
         // 调用：异常消息为空
         List<CommonResult<AiMindMapGenerateRespVO>> results = generate(Flux.error(new IllegalStateException()));
-
         // 断言：回落为异常类名
         assertEquals("思维导图生成失败：java.lang.IllegalStateException", results.get(0).getMsg());
         assertFinish(AiRequestLogStatusEnum.FAIL, null, "java.lang.IllegalStateException", null, null, null);
@@ -258,7 +258,7 @@ public class AiMindMapServiceImplTest extends BaseMockitoUnitTest {
         // mock 方法：stream 工厂同步抛错
         when(chatModel.stream(any(Prompt.class))).thenThrow(new IllegalStateException("sync-error"));
 
-        // 调用，并断言原异常抛出
+        // 调用，并断言异常：原异常抛出
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> mindMapService.generateMindMap(buildReqVO(), USER_ID));
         assertEquals("sync-error", ex.getMessage());

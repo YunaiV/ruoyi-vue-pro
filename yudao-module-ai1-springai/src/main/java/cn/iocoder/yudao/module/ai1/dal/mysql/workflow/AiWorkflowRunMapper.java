@@ -47,20 +47,20 @@ public interface AiWorkflowRunMapper extends BaseMapperX<AiWorkflowRunDO> {
     }
 
     /**
-     * 条件更新并清空检查点：只在状态仍为 whereStatus 时更新
+     * 结束场景（停止、超时）的条件更新：写入 updateObj，并清空检查点；只在状态仍为 whereStatus 时更新
      *
      * @return 更新条数：0 表示状态已变化
      */
-    default int updateByIdAndStatusAndClearCheckpoint(Long id, Integer whereStatus, AiWorkflowRunDO updateObj) {
-        return updateByIdAndStatusInAndClearCheckpoint(id, Collections.singletonList(whereStatus), updateObj);
+    default int updateForFinishByIdAndStatus(Long id, Integer whereStatus, AiWorkflowRunDO updateObj) {
+        return updateForFinishByIdAndStatusIn(id, Collections.singletonList(whereStatus), updateObj);
     }
 
     /**
-     * 条件更新并清空检查点：只在状态仍为 whereStatuses 之一时更新
+     * 结束场景（停止、超时）的条件更新：写入 updateObj，并清空检查点；只在状态仍为 whereStatuses 之一时更新
      *
      * @return 更新条数：0 表示状态已变化
      */
-    default int updateByIdAndStatusInAndClearCheckpoint(Long id, Collection<Integer> whereStatuses, AiWorkflowRunDO updateObj) {
+    default int updateForFinishByIdAndStatusIn(Long id, Collection<Integer> whereStatuses, AiWorkflowRunDO updateObj) {
         return update(updateObj, new LambdaUpdateWrapper<AiWorkflowRunDO>()
                 .set(AiWorkflowRunDO::getCheckpoint, null)
                 .eq(AiWorkflowRunDO::getId, id).in(AiWorkflowRunDO::getStatus, whereStatuses));
@@ -84,7 +84,7 @@ public interface AiWorkflowRunMapper extends BaseMapperX<AiWorkflowRunDO> {
      *
      * @return 更新条数：0 表示状态已变化、检查点已被领取或已是下一次等待的
      */
-    default int clearCheckpointByIdAndStatusAndCheckpoint(Long id, Integer whereStatus, String whereCheckpoint) {
+    default int updateCheckpointToNullByIdAndStatusAndCheckpoint(Long id, Integer whereStatus, String whereCheckpoint) {
         return update(null, new LambdaUpdateWrapper<AiWorkflowRunDO>()
                 .set(AiWorkflowRunDO::getCheckpoint, null)
                 .eq(AiWorkflowRunDO::getId, id).eq(AiWorkflowRunDO::getStatus, whereStatus)

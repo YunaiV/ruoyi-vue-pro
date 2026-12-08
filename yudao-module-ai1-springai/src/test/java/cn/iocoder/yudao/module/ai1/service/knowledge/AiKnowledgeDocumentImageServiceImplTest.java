@@ -337,7 +337,7 @@ public class AiKnowledgeDocumentImageServiceImplTest extends BaseDbUnitTest {
         assertEquals(2, byChunks.size());
         assertTrue(imageService.getKnowledgeDocumentImageListByChunkIds(Collections.emptyList()).isEmpty());
 
-        imageService.updateKnowledgeDocumentImageChunkIdToNullByChunkIds(Collections.singletonList(500L));
+        imageService.updateKnowledgeDocumentImageListChunkIdToNullByChunkIds(Collections.singletonList(500L));
 
         assertNull(imageMapper.selectById(images.get(0).getId()).getChunkId());
         assertEquals(501L, imageMapper.selectById(images.get(1).getId()).getChunkId());
@@ -345,17 +345,17 @@ public class AiKnowledgeDocumentImageServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testDeleteByDocumentId_andKnowledgeId() {
+    public void testDeleteKnowledgeDocumentImageListByDocumentId_andKnowledgeId() {
         imageService.saveKnowledgeDocumentImageList(knowledge(), document(), Arrays.asList(parsed(1), parsed(2)));
         AiKnowledgeDocumentDO other = new AiKnowledgeDocumentDO().setId(11L).setKnowledgeId(KNOWLEDGE_ID);
         imageService.saveKnowledgeDocumentImageList(knowledge(), other, Collections.singletonList(parsed(1)));
 
-        imageService.deleteKnowledgeDocumentImageByDocumentId(DOCUMENT_ID);
+        imageService.deleteKnowledgeDocumentImageListByDocumentId(DOCUMENT_ID);
 
         assertEquals(0, imageService.getKnowledgeDocumentImageCountByDocumentId(DOCUMENT_ID));
         assertEquals(1, imageService.getKnowledgeDocumentImageCountByDocumentId(11L));
 
-        imageService.deleteKnowledgeDocumentImageByKnowledgeId(KNOWLEDGE_ID);
+        imageService.deleteKnowledgeDocumentImageListByKnowledgeId(KNOWLEDGE_ID);
 
         assertEquals(0, imageService.getKnowledgeDocumentImageCountByDocumentId(11L));
     }

@@ -194,7 +194,7 @@ public interface AiWorkflowRunService {
      * @param iterationIndex 循环轮次；循环外为 -1
      * @return 节点运行；不存在时为 null
      */
-    AiWorkflowNodeRunDO getWorkflowNodeRunByRunIdAndNodeKey(Long runId, String nodeKey, Integer iterationIndex);
+    AiWorkflowNodeRunDO getWorkflowNodeRunByRunIdAndNodeKeyAndIterationIndex(Long runId, String nodeKey, Integer iterationIndex);
 
     /**
      * 创建节点运行
@@ -222,6 +222,6 @@ public interface AiWorkflowRunService {
      * @param updateObj   更新内容
      * @return 更新条数
      */
-    int updateWorkflowNodeRunByRunIdAndStatus(Long runId, Integer whereStatus, AiWorkflowNodeRunDO updateObj);
+    int updateWorkflowNodeRunListByRunIdAndStatus(Long runId, Integer whereStatus, AiWorkflowNodeRunDO updateObj);
 
 }

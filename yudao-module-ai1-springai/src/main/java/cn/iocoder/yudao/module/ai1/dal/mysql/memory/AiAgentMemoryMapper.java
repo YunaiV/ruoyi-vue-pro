@@ -56,7 +56,7 @@ public interface AiAgentMemoryMapper extends BaseMapperX<AiAgentMemoryDO> {
      * @param lastMessageId 新的水位线
      * @return 影响行数
      */
-    default int updateContentAndLastMessageIdMax(Long id, String content, Long lastMessageId) {
+    default int updateContentAndLastMessageIdMaxById(Long id, String content, Long lastMessageId) {
         return update(new AiAgentMemoryDO().setContent(content), new LambdaUpdateWrapper<AiAgentMemoryDO>()
                 .setSql("last_message_id = CASE WHEN last_message_id > " + lastMessageId
                         + " THEN last_message_id ELSE " + lastMessageId + " END")

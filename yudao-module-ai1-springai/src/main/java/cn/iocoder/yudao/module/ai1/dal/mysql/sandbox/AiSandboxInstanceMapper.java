@@ -54,7 +54,7 @@ public interface AiSandboxInstanceMapper extends BaseMapperX<AiSandboxInstanceDO
      * @param whereStatus      预期状态
      * @param whereContainerId 预期容器编号，为空时要求容器编号为空
      */
-    default int updateToInitializing(Long id, Integer whereStatus, String whereContainerId) {
+    default int updateInitializingByIdAndStatusAndContainerId(Long id, Integer whereStatus, String whereContainerId) {
         return update(new LambdaUpdateWrapper<AiSandboxInstanceDO>()
                 .eq(AiSandboxInstanceDO::getId, id)
                 .eq(AiSandboxInstanceDO::getStatus, whereStatus)
@@ -66,9 +66,11 @@ public interface AiSandboxInstanceMapper extends BaseMapperX<AiSandboxInstanceDO
     }
 
     /**
-     * 初始化成功：写入容器编号，转为「使用中」并写入活跃时间
+     * 初始化成功：写入容器编号，转为「使用中」并写入活跃时间；只在仍为「初始化中」时生效
+     *
+     * @return 更新行数；为 0 表示实例已被回收或重建
      */
-    default int updateToActive(Long id, String containerId) {
+    default int updateActiveByIdAndInitializing(Long id, String containerId) {
         return update(new LambdaUpdateWrapper<AiSandboxInstanceDO>()
                 .eq(AiSandboxInstanceDO::getId, id)
                 .eq(AiSandboxInstanceDO::getStatus, AiSandboxInstanceStatusEnum.INITIALIZING.getStatus())
@@ -78,12 +80,12 @@ public interface AiSandboxInstanceMapper extends BaseMapperX<AiSandboxInstanceDO
     }
 
     /**
-     * 开始使用已有容器、本轮执行收尾：只刷新活跃时间，状态保持「使用中」
+     * 开始使用已有容器、本轮执行收尾：只刷新活跃时间，状态保持「使用中」；只在仍为「使用中」时生效
      *
      * @param whereContainerId 预期容器编号；为空时要求容器编号为空（Runner 实例没有容器）
      * @return 更新行数；为 0 表示容器已被回收或更换
      */
-    default int updateLastActiveTime(Long id, String whereContainerId) {
+    default int updateLastActiveTimeByIdAndActiveAndContainerId(Long id, String whereContainerId) {
         return update(new LambdaUpdateWrapper<AiSandboxInstanceDO>()
                 .eq(AiSandboxInstanceDO::getId, id)
                 .eq(AiSandboxInstanceDO::getStatus, AiSandboxInstanceStatusEnum.ACTIVE.getStatus())
@@ -100,7 +102,8 @@ public interface AiSandboxInstanceMapper extends BaseMapperX<AiSandboxInstanceDO
      * @param whereContainerId     预期容器编号，为空时不限制
      * @param whereLastActiveTime  预期活跃时间，为空时不限制；回收 Job 用它确认候选读出之后没有新的执行开始使用
      */
-    default int updateToRecycled(Long id, Integer whereStatus, String whereContainerId, LocalDateTime whereLastActiveTime) {
+    default int updateRecycledByIdAndStatusAndContainerIdAndLastActiveTime(Long id, Integer whereStatus,
+                                                                           String whereContainerId, LocalDateTime whereLastActiveTime) {
         return update(new LambdaUpdateWrapper<AiSandboxInstanceDO>()
                 .eq(AiSandboxInstanceDO::getId, id)
                 .eq(AiSandboxInstanceDO::getStatus, whereStatus)
@@ -112,7 +115,7 @@ public interface AiSandboxInstanceMapper extends BaseMapperX<AiSandboxInstanceDO
     /**
      * 已回收实例的容器确认删除后，清空容器编号：只在仍为已回收、且容器编号未变时生效
      */
-    default int updateContainerIdToNullByRecycled(Long id, String whereContainerId) {
+    default int updateContainerIdToNullByIdAndRecycledAndContainerId(Long id, String whereContainerId) {
         return update(new LambdaUpdateWrapper<AiSandboxInstanceDO>()
                 .eq(AiSandboxInstanceDO::getId, id)
                 .eq(AiSandboxInstanceDO::getStatus, AiSandboxInstanceStatusEnum.RECYCLED.getStatus())
@@ -123,7 +126,7 @@ public interface AiSandboxInstanceMapper extends BaseMapperX<AiSandboxInstanceDO
     /**
      * 写入工作目录快照；为空时清空（目录清理完成）
      */
-    default void updateWorkspacePath(Long id, String workspacePath) {
+    default void updateWorkspacePathById(Long id, String workspacePath) {
         update(new LambdaUpdateWrapper<AiSandboxInstanceDO>()
                 .eq(AiSandboxInstanceDO::getId, id)
                 .set(AiSandboxInstanceDO::getWorkspacePath, workspacePath));

@@ -49,7 +49,7 @@ public class MidjourneyApiTests {
     @Test
     @Disabled
     public void testGetTaskList() {
-        // 准备参数。该参数可以通过 MidjourneyApi.SubmitResponse 的 result 获取
+        // 准备参数：该参数可以通过 MidjourneyApi.SubmitResponse 的 result 获取
 //        String taskId = "1720277033455953";
         String taskId = "1720277214045971";
 

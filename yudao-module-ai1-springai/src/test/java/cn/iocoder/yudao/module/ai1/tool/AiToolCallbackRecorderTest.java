@@ -54,8 +54,9 @@ public class AiToolCallbackRecorderTest {
             throw new IllegalStateException("连接超时");
         }, buffer, AiToolContext.builder().build(), 5);
 
-        // 调用，并断言：异常继续抛出，登记失败
+        // 调用，并断言异常：异常继续抛出，登记失败
         assertThrows(IllegalStateException.class, () -> callback.call("{}"));
+        // 断言
         AiSessionMessageDO.ToolCall toolCall = buffer.getParts().get(0).getToolCall();
         assertEquals(AiSessionMessageToolStatusEnum.FAIL.getStatus(), toolCall.getStatus());
         assertEquals("连接超时", toolCall.getError());
@@ -89,8 +90,9 @@ public class AiToolCallbackRecorderTest {
         buffer.freeze();
         ToolCallback callback = wrap(input -> "结果", buffer, AiToolContext.builder().build(), 5);
 
-        // 调用，并断言：不执行原工具
+        // 调用，并断言异常：不执行原工具
         assertThrows(CancellationException.class, () -> callback.call("{}"));
+        // 断言
         assertTrue(buffer.getParts().isEmpty());
     }
 
@@ -122,13 +124,16 @@ public class AiToolCallbackRecorderTest {
         ToolCallback callback = AiToolCallbackRecorder.wrap(singletonList(delegate), buffer,
                 AiToolContext.builder().build(), 5, null).get(0);
 
-        // 调用，并断言：没有上下文时走原工具的 call(String)
+        // 调用
         callback.call("{}");
+        // 断言：没有上下文时走原工具的 call(String)
         assertEquals("plain", path.get());
         callback.call("{}", null);
         assertEquals("plain", path.get());
-        // 调用，并断言：有上下文时原样传入
+
+        // 调用
         callback.call("{}", new ToolContext(singletonMap("k", "v")));
+        // 断言：有上下文时原样传入
         assertEquals("context", path.get());
     }
 
@@ -151,7 +156,7 @@ public class AiToolCallbackRecorderTest {
             throw new IllegalStateException("连接超时");
         }, buffer, AiToolContext.builder().build(), 5);
 
-        // 调用，并断言：抛出的仍是原工具异常，登记异常挂在 suppressed 上
+        // 调用，并断言异常：抛出的仍是原工具异常，登记异常挂在 suppressed 上
         IllegalStateException ex = assertThrows(IllegalStateException.class, () -> callback.call("{}"));
         assertEquals("连接超时", ex.getMessage());
         assertEquals(1, ex.getSuppressed().length);
@@ -179,8 +184,9 @@ public class AiToolCallbackRecorderTest {
             return "结果";
         }, buffer, AiToolContext.builder().build(), 5);
 
-        // 调用，并断言：原工具只执行一次，分块按失败结束一次
+        // 调用，并断言异常：原工具只执行一次，分块按失败结束一次
         assertThrows(IllegalArgumentException.class, () -> callback.call("{}"));
+        // 断言
         assertEquals(1, calls.get());
         AiSessionMessageDO.ToolCall toolCall = buffer.getParts().get(0).getToolCall();
         assertEquals(AiSessionMessageToolStatusEnum.FAIL.getStatus(), toolCall.getStatus());

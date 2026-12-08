@@ -362,7 +362,6 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
         } finally {
             aiProperties.getSession().getSubAgent().setMaxDepth(maxDepth);
         }
-
         // 断言：删除不受最大嵌套深度限制，调低前创建的更深子会话也先上层后下层取消、删除
         List<Long> ids = Arrays.asList(rootId, childId, grandchildId, leafId);
         ids.forEach(id -> assertNull(sessionMapper.selectById(id)));
@@ -396,7 +395,6 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
         assertFalse(update.isDone());
         release.countDown();
         delete.get(10, TimeUnit.SECONDS);
-
         // 断言：删除提交后才执行，子会话已随上层会话删除
         assertEquals(0, update.get(10, TimeUnit.SECONDS));
         assertNull(sessionMapper.selectById(rootId));
@@ -507,8 +505,10 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
         sessionService.createSessionMy(100L, new AiSessionCreateMyReqVO().setAgentId(1L));
         sessionService.createSessionMy(300L, new AiSessionCreateMyReqVO().setAgentId(2L));
 
-        // 调用，并断言：去重并按用户编号升序
-        assertEquals(Arrays.asList(100L, 200L), sessionService.getUserIdListByAgentId(1L));
+        // 调用：去重并按用户编号升序
+        List<Long> userIdListByAgentId = sessionService.getUserIdListByAgentId(1L);
+        // 断言
+        assertEquals(Arrays.asList(100L, 200L), userIdListByAgentId);
     }
 
     @Test

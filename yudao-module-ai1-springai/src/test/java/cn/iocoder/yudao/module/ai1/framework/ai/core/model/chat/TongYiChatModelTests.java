@@ -106,7 +106,7 @@ public class TongYiChatModelTests {
     @Test
     @Disabled
     public void testRerank() {
-        // 准备环境
+        // 准备参数
         RerankModel rerankModel = new DashScopeRerankModel(
                 DashScopeApi.builder()
                         .apiKey(API_KEY)

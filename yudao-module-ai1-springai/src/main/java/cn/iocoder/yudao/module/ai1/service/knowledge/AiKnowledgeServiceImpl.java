@@ -121,9 +121,9 @@ public class AiKnowledgeServiceImpl implements AiKnowledgeService {
         }
 
         // 2. 删除知识库下的所有文档及分段、向量、图片，全文索引
-        knowledgeDocumentService.deleteKnowledgeDocumentByKnowledgeId(id);
+        knowledgeDocumentService.deleteKnowledgeDocumentListByKnowledgeId(id);
         knowledgeKeywordIndexer.deleteKnowledge(id);
-        knowledgeDocumentImageService.deleteKnowledgeDocumentImageByKnowledgeId(id);
+        knowledgeDocumentImageService.deleteKnowledgeDocumentImageListByKnowledgeId(id);
 
         // 3. 删除知识库
         // 特殊：知识库需要最后删除，不然相关的配置会找不到

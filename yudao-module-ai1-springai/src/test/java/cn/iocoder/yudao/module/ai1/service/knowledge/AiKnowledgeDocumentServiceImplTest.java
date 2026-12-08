@@ -635,7 +635,7 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         documentMapper.update(null, new LambdaUpdateWrapper<AiKnowledgeDocumentDO>()
                 .eq(AiKnowledgeDocumentDO::getId, failed.getId())
                 .set(AiKnowledgeDocumentDO::getUpdateTime, LocalDateTime.now().minusHours(2)));
-        documentMapper.updateTouch(failed.getId());
+        documentMapper.updateTouchById(failed.getId());
         assertEquals(0, documentMapper.updateByIdAndProcessStatusInOrUpdateTimeLt(pending, statuses, minUpdateTime));
     }
 
@@ -706,7 +706,7 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testUpdateKnowledgeDocument_mergesRuleAndClearsIrrelevant() {
         AiKnowledgeDocumentDO document = insertDocument("a.txt", TEXT_A, 3);
-        documentMapper.updateNameAndChunkRule(document.getId(), "a.txt",
+        documentMapper.updateNameAndChunkRuleById(document.getId(), "a.txt",
                 new AiKnowledgeDocumentDO().setChunkStrategy(2).setChunkMaxTokens(800).setDelimiter("\n\n"));
 
         // 改为按正则：delimiter 被清空；未传的 chunkMaxTokens 沿用
@@ -788,8 +788,8 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
 
         documentService.deleteKnowledgeDocument(completed.getId());
         assertNull(documentMapper.selectById(completed.getId()));
-        verify(chunkService).deleteKnowledgeChunkByDocumentId(completed.getId());
-        verify(documentImageService).deleteKnowledgeDocumentImageByDocumentId(completed.getId());
+        verify(chunkService).deleteKnowledgeChunkListByDocumentId(completed.getId());
+        verify(documentImageService).deleteKnowledgeDocumentImageListByDocumentId(completed.getId());
     }
 
     @Test
@@ -809,11 +809,11 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testDeleteByKnowledgeId_includesProcessing() {
+    public void testDeleteKnowledgeDocumentListByKnowledgeId_includesProcessing() {
         insertDocument("a.txt", TEXT_A, 3);
         insertDocument("b.txt", TEXT_B, AiKnowledgeProcessStatusEnum.PROCESSING.getValue());
 
-        documentService.deleteKnowledgeDocumentByKnowledgeId(KNOWLEDGE_ID);
+        documentService.deleteKnowledgeDocumentListByKnowledgeId(KNOWLEDGE_ID);
 
         assertEquals(0L, documentMapper.selectCount());
     }

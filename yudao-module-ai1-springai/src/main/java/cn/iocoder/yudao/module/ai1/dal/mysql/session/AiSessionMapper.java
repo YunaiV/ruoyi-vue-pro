@@ -91,7 +91,7 @@ public interface AiSessionMapper extends BaseMapperX<AiSessionDO> {
      * @param title 标题，为空时不修改
      * @param pinned 是否置顶，为空时不修改
      */
-    default void updateTitleAndPinned(Long id, String title, Boolean pinned) {
+    default void updateTitleAndPinnedById(Long id, String title, Boolean pinned) {
         LambdaUpdateWrapper<AiSessionDO> wrapper = new LambdaUpdateWrapper<AiSessionDO>().eq(AiSessionDO::getId, id);
         // 置顶时间显式写入，取消置顶时清空
         if (pinned != null) {
@@ -107,7 +107,7 @@ public interface AiSessionMapper extends BaseMapperX<AiSessionDO> {
      * @param webSearch 是否联网搜索，为空时不修改
      * @param reasoningLevel 思考档位，为 null 时不修改，空串时清空（使用模型默认档位）
      */
-    default void updateSettings(Long id, Boolean webSearch, String reasoningLevel) {
+    default void updateWebSearchAndReasoningLevelById(Long id, Boolean webSearch, String reasoningLevel) {
         LambdaUpdateWrapper<AiSessionDO> wrapper = new LambdaUpdateWrapper<AiSessionDO>().eq(AiSessionDO::getId, id)
                 .setSql("update_time = update_time");
         if (webSearch != null) {
@@ -135,7 +135,7 @@ public interface AiSessionMapper extends BaseMapperX<AiSessionDO> {
     /**
      * 切换会话模型：显式写入，支持置空；思考档位按模型区分，同时恢复为模型默认档位
      */
-    default void updateModelId(Long id, Long modelId) {
+    default void updateModelIdById(Long id, Long modelId) {
         update(new LambdaUpdateWrapper<AiSessionDO>().eq(AiSessionDO::getId, id)
                 .set(AiSessionDO::getModelId, modelId).set(AiSessionDO::getReasoningLevel, null));
     }

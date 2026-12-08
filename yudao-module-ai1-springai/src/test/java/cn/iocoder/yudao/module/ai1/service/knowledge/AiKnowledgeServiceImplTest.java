@@ -362,9 +362,9 @@ public class AiKnowledgeServiceImplTest extends BaseDbUnitTest {
         knowledgeService.deleteKnowledgeMy(knowledge.getId(), OWNER_ID);
 
         assertNull(knowledgeMapper.selectById(knowledge.getId()));
-        verify(documentService).deleteKnowledgeDocumentByKnowledgeId(knowledge.getId());
+        verify(documentService).deleteKnowledgeDocumentListByKnowledgeId(knowledge.getId());
         verify(keywordIndexer).deleteKnowledge(knowledge.getId());
-        verify(documentImageService).deleteKnowledgeDocumentImageByKnowledgeId(knowledge.getId());
+        verify(documentImageService).deleteKnowledgeDocumentImageListByKnowledgeId(knowledge.getId());
     }
 
     @Test

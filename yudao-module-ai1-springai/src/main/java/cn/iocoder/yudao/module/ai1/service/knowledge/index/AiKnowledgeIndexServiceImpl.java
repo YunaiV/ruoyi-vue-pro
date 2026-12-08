@@ -301,17 +301,17 @@ public class AiKnowledgeIndexServiceImpl implements AiKnowledgeIndexService {
     private AiKnowledgeChunkSplitRespBO chunk(AiKnowledgeDO knowledge, AiKnowledgeDocumentDO document,
                                                 List<AiKnowledgeDocumentImageDO> images) {
         // 1. 清理旧分段（向量、全文索引、图片关联）
-        knowledgeChunkService.deleteKnowledgeChunkByDocumentId(document.getId());
+        knowledgeChunkService.deleteKnowledgeChunkListByDocumentId(document.getId());
 
         // 2. 文本分段；每个阶段开始前刷新心跳，长耗时（智能分段、向量化）不会被误判为任务丢失
-        documentMapper.updateTouch(document.getId());
+        documentMapper.updateTouchById(document.getId());
         AiKnowledgeChunkSplitRespBO splitResult = knowledgeChunkSplitter.split(document, document.getContent());
-        documentMapper.updateTouch(document.getId());
+        documentMapper.updateTouchById(document.getId());
         List<AiKnowledgeChunkDO> chunks = new ArrayList<>(knowledgeChunkService.createKnowledgeChunkList(document, splitResult.getChunks(),
                 AiKnowledgeChunkSourceEnum.TEXT.getValue()));
 
         // 3. 图片分段：图注 + OCR 文本，追加在正文之后，并与图片绑定
-        documentMapper.updateTouch(document.getId());
+        documentMapper.updateTouchById(document.getId());
         List<AiKnowledgeImageChunkRespBO> imageChunks = CollUtil.isEmpty(images) ? Collections.emptyList()
                 : knowledgeDocumentImageService.buildKnowledgeDocumentImageChunkList(knowledge, images);
         if (CollUtil.isNotEmpty(imageChunks)) {
@@ -326,7 +326,7 @@ public class AiKnowledgeIndexServiceImpl implements AiKnowledgeIndexService {
         }
 
         // 4. 向量化 + 全文索引
-        documentMapper.updateTouch(document.getId());
+        documentMapper.updateTouchById(document.getId());
         indexKnowledgeChunkList(knowledge, chunks);
         return splitResult;
     }
@@ -339,7 +339,7 @@ public class AiKnowledgeIndexServiceImpl implements AiKnowledgeIndexService {
             if (documentMapper.selectById(oldDocumentId) != null) {
                 knowledgeDocumentService.deleteKnowledgeDocument(oldDocumentId);
             }
-            documentMapper.updateReplaceDocumentIdToNull(documentId);
+            documentMapper.updateReplaceDocumentIdToNullById(documentId);
         } catch (Exception ex) {
             log.warn("[replaceOldDocument][新文档({}) 替换旧文档({}) 失败，保留待替换编号，再次处理时重试]",
                     documentId, oldDocumentId, ex);
@@ -589,7 +589,7 @@ public class AiKnowledgeIndexServiceImpl implements AiKnowledgeIndexService {
      */
     private void cleanChunksQuietly(Long documentId) {
         try {
-            knowledgeChunkService.deleteKnowledgeChunkByDocumentId(documentId);
+            knowledgeChunkService.deleteKnowledgeChunkListByDocumentId(documentId);
             documentMapper.updateById(new AiKnowledgeDocumentDO().setId(documentId).setChunkCount(0));
         } catch (Exception ex) {
             log.warn("[cleanChunksQuietly][文档({}) 清理分段失败]", documentId, ex);

@@ -177,7 +177,7 @@ public class AiAgentMemoryServiceImpl implements AiAgentMemoryService {
             memoryMapper.insert(AiAgentMemoryDO.builder().agentId(agentId).userId(userId)
                     .content("").lastMessageId(lastMessageId).build());
         } else {
-            memoryMapper.updateContentAndLastMessageIdMax(memory.getId(), "", lastMessageId);
+            memoryMapper.updateContentAndLastMessageIdMaxById(memory.getId(), "", lastMessageId);
         }
     }
 

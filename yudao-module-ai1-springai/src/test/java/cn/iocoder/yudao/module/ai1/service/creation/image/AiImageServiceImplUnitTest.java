@@ -185,6 +185,7 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
         // 调用，并断言异常
         assertServiceException(() -> imageService.drawImage(USER_ID, buildDrawReqVO()), IMAGE_MODEL_NOT_SUPPORTED,
                 "绘图模型", "Midjourney 模型请使用 Midjourney 生成");
+        // 断言
         verifyNoInteractions(imageMapper);
     }
 
@@ -713,8 +714,10 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
         when(otherMidjourneyApi.getTaskList(Set.of("task-same"))).thenReturn(Collections.singletonList(
                 buildNotify("task-same", "FAILURE", null, "被拒绝")));
 
-        // 调用，并断言：各自使用自己中转的结果，不串
-        assertEquals(2, imageService.midjourneySync());
+        // 调用
+        Integer count = imageService.midjourneySync();
+        // 断言：各自使用自己中转的结果，不串
+        assertEquals(2, count);
         verify(imageMapper).updateByIdAndStatus(eq(1L), eq(IN_PROGRESS), argThat((AiImageDO update) ->
                 update.getStatus() == null && Objects.equals(update.getProgress(), 45)
                         && Objects.equals(update.getMidjourneyOptions().getProviderStatus(), "IN_PROGRESS")));
@@ -736,8 +739,10 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
         when(otherMidjourneyApi.getTaskList(Set.of("task-b"))).thenReturn(Collections.singletonList(
                 buildNotify("task-b", "MODAL", null, null)));
 
-        // 调用，并断言：不影响其它密钥；MODAL 仍在进行中
-        assertEquals(1, imageService.midjourneySync());
+        // 调用
+        Integer count = imageService.midjourneySync();
+        // 断言：不影响其它密钥；MODAL 仍在进行中
+        assertEquals(1, count);
         verify(imageMapper).updateByIdAndStatus(eq(2L), eq(IN_PROGRESS), argThat((AiImageDO update) ->
                 update.getStatus() == null && update.getProgress() == null
                         && Objects.equals(update.getMidjourneyOptions().getProviderStatus(), "MODAL")));
@@ -753,8 +758,10 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
                 buildNotify("task-cancel", "CANCEL", null, null),
                 buildNotify("task-unknown", "SOMETHING_NEW", null, null)));
 
-        // 调用，并断言：CANCEL 视为失败；未知状态不更新状态
-        assertEquals(2, imageService.midjourneySync());
+        // 调用
+        Integer count = imageService.midjourneySync();
+        // 断言：CANCEL 视为失败；未知状态不更新状态
+        assertEquals(2, count);
         verify(imageMapper).updateByIdAndStatus(eq(1L), eq(IN_PROGRESS), argThat((AiImageDO update) ->
                 Objects.equals(update.getStatus(), AiImageStatusEnum.FAIL.getStatus())
                         && Objects.equals(update.getErrorMessage(), "任务已取消")));
@@ -773,8 +780,10 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
                 "task-a", null, "SUCCESS", null, null, null, null, null, null, null, imageUrl, "100%", null, buttons)));
         when(fileApi.createFile(any(byte[].class))).thenReturn("https://file/mj.png");
 
-        // 调用，并断言：转存图片，并记录按钮
-        assertEquals(1, imageService.midjourneySync());
+        // 调用
+        Integer count = imageService.midjourneySync();
+        // 断言：转存图片，并记录按钮
+        assertEquals(1, count);
         verify(imageMapper).updateByIdAndStatus(eq(1L), eq(IN_PROGRESS), argThat((AiImageDO update) ->
                 Objects.equals(update.getStatus(), AiImageStatusEnum.SUCCESS.getStatus())
                         && Objects.equals(update.getProgress(), 100)
@@ -879,8 +888,10 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
         when(imageMapper.updateByIdAndStatus(eq(1L), eq(IN_PROGRESS), any(AiImageDO.class))).thenReturn(1);
         when(imageMapper.updateByIdAndStatus(eq(2L), eq(IN_PROGRESS), any(AiImageDO.class))).thenReturn(0); // 已被回调更新
 
-        // 调用，并断言
-        assertEquals(1, imageService.timeoutImage());
+        // 调用
+        int count = imageService.timeoutImage();
+        // 断言
+        assertEquals(1, count);
         verify(imageMapper).selectListByStatusAndCreateTimeLt(eq(IN_PROGRESS), argThat((LocalDateTime time) ->
                 time.isBefore(LocalDateTime.now().minusMinutes(9))));
         verifyImageFail(1L, "生成超时：超过 10 分钟未完成");
@@ -960,9 +971,10 @@ public class AiImageServiceImplUnitTest extends BaseMockitoUnitTest {
         when(chatModel.call(any(Prompt.class))).thenReturn(new ChatResponse(Collections.singletonList(
                 new Generation(new AssistantMessage("  雨后的小巷里，一只橘猫，电影感光线  ")))));
 
-        // 调用，并断言
-        assertEquals("雨后的小巷里，一只橘猫，电影感光线",
-                imageService.optimizePrompt(USER_ID, new AiImageOptimizePromptReqVO().setPrompt("一只猫在雨后的小巷")));
+        // 调用
+        String result = imageService.optimizePrompt(USER_ID, new AiImageOptimizePromptReqVO().setPrompt("一只猫在雨后的小巷"));
+        // 断言
+        assertEquals("雨后的小巷里，一只橘猫，电影感光线", result);
         verify(chatModel).call(argThat((Prompt prompt) -> prompt.getInstructions().size() == 2
                 && Objects.equals(prompt.getInstructions().get(0).getText(), AiImageServiceImpl.OPTIMIZE_PROMPT_SYSTEM)
                 && Objects.equals(prompt.getInstructions().get(1).getText(), "一只猫在雨后的小巷")));

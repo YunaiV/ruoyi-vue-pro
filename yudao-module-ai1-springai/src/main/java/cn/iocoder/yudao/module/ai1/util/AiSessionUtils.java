@@ -51,14 +51,26 @@ public class AiSessionUtils {
      */
     public static final String PART_ID_PREFIX = "p";
 
-    // TODO @AI：注释补齐；
+    /**
+     * 工具入参展示：敏感键的值统一替换成的打码文本
+     */
     private static final String MASK = "******";
+    /**
+     * 工具入参展示：累计字符数用尽后，提示省略参数个数的键
+     */
     private static final String OMITTED_KEY = "_omitted";
+    /**
+     * 工具入参展示：入参不是 JSON 对象时，存放截断后原文的键
+     */
     private static final String RAW_KEY = "_raw";
     /**
      * 截断、省略时的提示
+     *
+     * 1. ELLIPSIS：超过嵌套层数的对象、列表，以及超长字符串的末尾
+     * 2. TRUNCATED_FORMAT：正文截断，占位符为原长
+     * 3. OMITTED_ITEMS_FORMAT：列表超过保留项数或累计字符数用尽，占位符为省略的项数
+     * 4. OMITTED_ARGS_FORMAT：累计字符数用尽后剩余的参数，占位符为省略的参数个数
      */
-    // TODO @AI：注释补齐；
     private static final String ELLIPSIS = "…";
     private static final String TRUNCATED_FORMAT = ELLIPSIS + "（已截断，原长 {} 字符）";
     private static final String OMITTED_ITEMS_FORMAT = ELLIPSIS + "（省略 {} 项）";

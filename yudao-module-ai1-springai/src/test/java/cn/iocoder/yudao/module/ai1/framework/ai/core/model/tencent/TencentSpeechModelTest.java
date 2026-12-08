@@ -53,10 +53,11 @@ public class TencentSpeechModelTest {
                 .thenReturn(buildResult(TencentTtsApi.TtsTaskStatus.FAILED, null, "VoiceType 不存在"));
         List<String> taskIds = new ArrayList<>();
 
-        // 调用，并断言：抛出任务的错误信息；任务编号已经交出
+        // 调用，并断言异常：抛出任务的错误信息；任务编号已经交出
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> speechModel.synthesize("长文本", "101001", "mp3", null, taskIds::add));
         assertEquals("VoiceType 不存在", ex.getMessage());
+        // 断言
         assertEquals("task-1", taskIds.get(0));
     }
 
@@ -69,9 +70,12 @@ public class TencentSpeechModelTest {
                 .thenReturn(null);
         List<String> taskIds = new ArrayList<>();
 
-        // 调用，并断言：返回 null，由调用方按任务编号继续查询；不重新提交
-        assertNull(speechModel.synthesize("长文本", "101001", "mp3", null, taskIds::add));
-        assertNull(speechModel.synthesize("长文本", "101001", "mp3", null, taskIds::add));
+        // 调用：同一文本合成两次
+        byte[] first = speechModel.synthesize("长文本", "101001", "mp3", null, taskIds::add);
+        byte[] second = speechModel.synthesize("长文本", "101001", "mp3", null, taskIds::add);
+        // 断言：返回 null，由调用方按任务编号继续查询；不重新提交
+        assertNull(first);
+        assertNull(second);
         assertEquals(2, taskIds.size());
         verify(api, times(2)).createTask(any(), any(), any(), any());
     }
@@ -83,9 +87,10 @@ public class TencentSpeechModelTest {
         when(api.createTask(any(), any(), any(), any())).thenThrow(new IllegalStateException("提交失败"));
         Consumer<String> taskIdConsumer = mock(Consumer.class);
 
-        // 调用，并断言：异常直接抛出，不交出任务编号，也不等待
+        // 调用，并断言异常：异常直接抛出，不交出任务编号，也不等待
         assertThrows(IllegalStateException.class,
                 () -> speechModel.synthesize("长文本", "101001", "mp3", null, taskIdConsumer));
+        // 断言
         verifyNoInteractions(taskIdConsumer);
         verify(api, never()).waitTask(any(), any(), any(), any());
     }

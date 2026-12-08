@@ -18,7 +18,6 @@ import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
-import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -33,8 +32,6 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.*;
 
 /**
- * 管理后台 - AI 沙箱实例 Controller
- *
  * @author 芋道源码
  */
 @Tag(name = "管理后台 - AI 沙箱实例")
@@ -54,7 +51,7 @@ public class AiSandboxInstanceController {
     @GetMapping("/page")
     @Operation(summary = "获得沙箱实例分页", description = "沙箱实例页签使用：可按沙箱配置筛选，已回收的实例仍可查，附带所属的未删除会话")
     @PreAuthorize("@ss.hasPermission('ai1:sandbox:query')")
-    public CommonResult<PageResult<AiSandboxInstanceRespVO>> getSandboxInstancePage(@Valid AiSandboxInstancePageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiSandboxInstanceRespVO>> getSandboxInstancePage(@Validated AiSandboxInstancePageReqVO pageReqVO) {
         PageResult<AiSandboxInstanceDO> pageResult = sandboxInstanceService.getSandboxInstancePage(pageReqVO);
         if (CollUtil.isEmpty(pageResult.getList())) {
             return success(PageResult.empty(pageResult.getTotal()));

@@ -645,7 +645,6 @@ public class AiModelFactoryImplTest {
         List<ChatResponse> chunks = model.stream(new Prompt(new UserMessage("你好"), AiChatUtils.buildChatOptions(
                 AiPlatformEnum.OPENAI, "gpt-5.4", 0.7, 100, null, null, false,
                 Map.of("reasoning_effort", "high")))).collectList().block();
-
         // 断言：请求路径、鉴权、Header
         assertEquals(List.of("/v1/responses"), paths());
         assertEquals("Bearer test-key", requests.get(0).authorization());
@@ -890,7 +889,6 @@ public class AiModelFactoryImplTest {
         List<ChatResponse> chunks = model.stream(new Prompt(new UserMessage("你好"), AiChatUtils.buildChatOptions(
                 AiPlatformEnum.AZURE, "gpt-5.4", 0.7, 100, null, null, false,
                 Map.of("reasoning_effort", "high")))).collectList().block();
-
         // 断言：请求路径为 v1 的 responses，不带 api-version；密钥放在 api-key Header，不发 Authorization；供应商 Header 原样带上
         assertEquals(List.of("/openai/v1/responses"), paths());
         assertNull(requests.get(0).query(), requests.get(0).query());
@@ -988,7 +986,6 @@ public class AiModelFactoryImplTest {
         List<ChatResponse> chunks = ChatClient.create(model).prompt(new Prompt(new UserMessage("上海天气"),
                 AiChatUtils.buildChatOptions(AiPlatformEnum.AZURE, "gpt-5.4", null, 100, List.of(tool), null, false,
                         Map.of("reasoning_effort", "low")))).stream().chatResponse().collectList().block();
-
         // 断言：工具执行一次，两轮都发到 v1 的 responses
         assertEquals(1, toolCalls.get());
         assertEquals(List.of("/openai/v1/responses", "/openai/v1/responses"), paths());

@@ -60,20 +60,25 @@ public class AiMemoryToolTest extends BaseMockitoUnitTest {
         when(memoryService.getMemoryByAgentIdAndUserId(1L, 100L))
                 .thenReturn(AiAgentMemoryDO.builder().content("## 用户画像\n- 程序员").build());
 
-        // 调用，并断言
-        assertEquals("## 用户画像\n- 程序员", memoryTool.loadMemory(1L, 100L));
-        // 调用，并断言：编号为空时不查询
-        assertNull(memoryTool.loadMemory(null, 100L));
+        // 调用
+        String result = memoryTool.loadMemory(1L, 100L);
+        // 断言
+        assertEquals("## 用户画像\n- 程序员", result);
+
+        // 调用：编号为空
+        String nullIdResult = memoryTool.loadMemory(null, 100L);
+        // 断言：不查询
+        assertNull(nullIdResult);
         verify(memoryService, never()).getMemoryByAgentIdAndUserId(isNull(), any());
     }
 
     @Test
     public void testMergePrompt() {
-        // 调用，并断言：按模板合入记忆
+        // 按模板合入记忆
         assertEquals("你是客服\n\n以下是该用户的历史长期记忆（Markdown），请在回答时结合这些信息；"
                 + "若与用户当前表述冲突，以当前表述为准：\n## 用户画像\n- 程序员",
                 memoryTool.mergePrompt("你是客服", "  ## 用户画像\n- 程序员 \n"));
-        // 调用，并断言：记忆为空时原样返回
+        // 记忆为空时原样返回
         assertEquals("你是客服", memoryTool.mergePrompt("你是客服", " "));
         assertEquals("", memoryTool.mergePrompt(null, null));
     }
@@ -86,6 +91,7 @@ public class AiMemoryToolTest extends BaseMockitoUnitTest {
 
         // 调用，并断言异常
         assertServiceException(() -> memoryTool.generate(buildAgent(), 100L, null, List.of(), 2000), MODEL_TYPE_NOT_CHAT);
+        // 断言
         verifyNoInteractions(requestLogService);
     }
 
@@ -121,9 +127,10 @@ public class AiMemoryToolTest extends BaseMockitoUnitTest {
         // mock 方法：标题与内容压成一行
         mockChat("##用户画像-后端工程师##偏好习惯-简洁回答");
 
-        // 调用，并断言
-        assertEquals("## 用户画像\n- 后端工程师\n\n## 偏好习惯\n- 简洁回答",
-                memoryTool.generate(buildAgent(), 100L, null, List.of(), 2000));
+        // 调用
+        String result = memoryTool.generate(buildAgent(), 100L, null, List.of(), 2000);
+        // 断言
+        assertEquals("## 用户画像\n- 后端工程师\n\n## 偏好习惯\n- 简洁回答", result);
     }
 
     @Test
@@ -138,8 +145,11 @@ public class AiMemoryToolTest extends BaseMockitoUnitTest {
         ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
         verify(chatModel).call(promptCaptor.capture());
         assertTrue(promptCaptor.getValue().getInstructions().get(0).getText().endsWith("总长度不超过 2000 字。"));
-        // 调用，并断言：按长度上限截断，不拆开代理对
-        assertEquals("用户喜欢", memoryTool.generate(buildAgent(), 100L, null, List.of(), 5));
+
+        // 调用
+        String result = memoryTool.generate(buildAgent(), 100L, null, List.of(), 5);
+        // 断言：按长度上限截断，不拆开代理对
+        assertEquals("用户喜欢", result);
     }
 
     @Test
@@ -147,8 +157,10 @@ public class AiMemoryToolTest extends BaseMockitoUnitTest {
         // mock 方法
         mockChat("  ");
 
-        // 调用，并断言：模型无输出时返回空，由调用方跳过写入
-        assertTrue(memoryTool.generate(buildAgent(), 100L, null, List.of(), 2000).isBlank());
+        // 调用
+        boolean result = memoryTool.generate(buildAgent(), 100L, null, List.of(), 2000).isBlank();
+        // 断言：模型无输出时返回空，由调用方跳过写入
+        assertTrue(result);
     }
 
     @Test
@@ -157,8 +169,9 @@ public class AiMemoryToolTest extends BaseMockitoUnitTest {
         mockChat("x");
         when(chatModel.call(any(Prompt.class))).thenThrow(new IllegalStateException("模型超时"));
 
-        // 调用，并断言：异常抛出，请求日志记为失败
+        // 调用，并断言异常：异常抛出，请求日志记为失败
         assertThrows(IllegalStateException.class, () -> memoryTool.generate(buildAgent(), 100L, null, List.of(), 2000));
+        // 断言
         verify(requestLogService).createRequestLogAsync(argThatLog(AiRequestLogStatusEnum.FAIL));
     }
 

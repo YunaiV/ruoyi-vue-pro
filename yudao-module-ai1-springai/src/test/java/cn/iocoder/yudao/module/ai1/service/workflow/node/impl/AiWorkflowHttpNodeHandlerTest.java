@@ -77,7 +77,7 @@ public class AiWorkflowHttpNodeHandlerTest extends BaseMockitoUnitTest {
     @Test
     @SuppressWarnings("unchecked")
     public void testExecute_success() {
-        // 准备：POST JSON，引用按 JSON 值替换（含引号的文本不破坏结构）；凭据类请求头照常发送
+        // 准备参数：POST JSON，引用按 JSON 值替换（含引号的文本不破坏结构）；凭据类请求头照常发送
         AiWorkflowNodeContext context = context("{\"method\":\"POST\",\"url\":\"" + baseUrl() + "/v1/{{start.path}}\","
                 + "\"params\":[{\"name\":\"q\",\"value\":\"{{start.query}}\"}],"
                 + "\"headers\":[{\"name\":\"X-Trace\",\"value\":\"t-{{start.path}}\"},{\"name\":\"Authorization\",\"value\":\"Bearer abc\"}],"
@@ -86,7 +86,6 @@ public class AiWorkflowHttpNodeHandlerTest extends BaseMockitoUnitTest {
         // 调用
         Map<String, Object> inputs = handler.buildInputs(context);
         AiWorkflowNodeResult result = handler.execute(context, inputs);
-
         // 断言：请求
         assertEquals("POST /v1/search?q=%E8%AF%B4+%22hi%22", lastRequest.get("line"));
         assertEquals("t-search", lastRequest.get("X-Trace"));

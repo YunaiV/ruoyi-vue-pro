@@ -72,7 +72,7 @@ public class AiKnowledgeDocumentImageServiceImpl implements AiKnowledgeDocumentI
     public List<AiKnowledgeDocumentImageDO> saveKnowledgeDocumentImageList(AiKnowledgeDO knowledge, AiKnowledgeDocumentDO document,
                                                        List<AiKnowledgeDocumentParseRespBO.Image> images) {
         // 1. 先清理旧图：重新解析时以本次结果为准
-        deleteKnowledgeDocumentImageByDocumentId(document.getId());
+        deleteKnowledgeDocumentImageListByDocumentId(document.getId());
         if (CollUtil.isEmpty(images) || !isImageExtractEnabled(knowledge)) {
             return new ArrayList<>();
         }
@@ -256,23 +256,23 @@ public class AiKnowledgeDocumentImageServiceImpl implements AiKnowledgeDocumentI
     }
 
     @Override
-    public void updateKnowledgeDocumentImageChunkIdToNullByChunkIds(Collection<Long> chunkIds) {
+    public void updateKnowledgeDocumentImageListChunkIdToNullByChunkIds(Collection<Long> chunkIds) {
         if (CollUtil.isEmpty(chunkIds)) {
             return;
         }
-        imageMapper.updateChunkIdToNullByChunkIds(chunkIds);
+        imageMapper.updateListChunkIdToNullByChunkIds(chunkIds);
     }
 
     // ========== 删除 ==========
 
     @Override
-    public void deleteKnowledgeDocumentImageByDocumentId(Long documentId) {
-        imageMapper.deleteByDocumentId(documentId);
+    public void deleteKnowledgeDocumentImageListByDocumentId(Long documentId) {
+        imageMapper.deleteListByDocumentId(documentId);
     }
 
     @Override
-    public void deleteKnowledgeDocumentImageByKnowledgeId(Long knowledgeId) {
-        imageMapper.deleteByKnowledgeId(knowledgeId);
+    public void deleteKnowledgeDocumentImageListByKnowledgeId(Long knowledgeId) {
+        imageMapper.deleteListByKnowledgeId(knowledgeId);
     }
 
     // ========== 查询 ==========

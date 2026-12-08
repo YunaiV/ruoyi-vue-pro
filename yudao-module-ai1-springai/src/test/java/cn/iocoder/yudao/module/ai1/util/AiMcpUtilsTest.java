@@ -71,19 +71,20 @@ public class AiMcpUtilsTest {
 
     @Test
     public void testValidateRemoteUrl() {
-        // 调用，并断言：本机、内网、公网地址都允许（MCP 由有权限的用户登记）
+        // 本机、内网、公网地址都允许（MCP 由有权限的用户登记）
         for (String url : List.of("http://127.0.0.1:8080/mcp", "http://192.168.1.10/mcp", "http://[fd00::1]/mcp",
                 "https://8.8.8.8/mcp")) {
             assertDoesNotThrow(() -> AiMcpUtils.validateRemoteUrl(url), url);
         }
-        // 调用，并断言：只支持 http / https
+
+        // 调用，并断言异常：只支持 http / https
         assertServiceException(() -> AiMcpUtils.validateRemoteUrl("ftp://example.com/x"),
                 MCP_URL_NOT_ALLOWED, "只支持 http / https");
     }
 
     @Test
     public void testValidateRemoteUrl_userInfo() {
-        // 调用，并断言：URL 里的用户名、密码会出现在日志、错误信息里，保存与连接时都拒绝，请改用请求头
+        // 调用，并断言异常：URL 里的用户名、密码会出现在日志、错误信息里，保存与连接时都拒绝，请改用请求头
         assertServiceException(() -> AiMcpUtils.validateRemoteUrl("https://user:pass@example.com/mcp"),
                 MCP_URL_NOT_ALLOWED, "地址不允许携带用户名、密码，请改用请求头");
     }

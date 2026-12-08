@@ -252,7 +252,7 @@ public class AiDramaStoryboardServiceImpl implements AiDramaStoryboardService {
         if (CollUtil.isNotEmpty(oldIds)) {
             videoSubmissionMapper.deleteListByStoryboardIds(oldIds);
         }
-        storyboardMapper.deleteByProjectIdAndScriptId(projectId, scriptId);
+        storyboardMapper.deleteListByProjectIdAndScriptId(projectId, scriptId);
         // 插入新的分镜
         storyboardMapper.insertBatch(storyboards);
     }
@@ -264,8 +264,8 @@ public class AiDramaStoryboardServiceImpl implements AiDramaStoryboardService {
 
     @Override
     public void deleteStoryboardListByProjectId(Long projectId) {
-        videoSubmissionMapper.deleteByProjectId(projectId);
-        storyboardMapper.deleteByProjectId(projectId);
+        videoSubmissionMapper.deleteListByProjectId(projectId);
+        storyboardMapper.deleteListByProjectId(projectId);
     }
 
     /**

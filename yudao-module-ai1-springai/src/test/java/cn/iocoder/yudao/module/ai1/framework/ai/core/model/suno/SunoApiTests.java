@@ -22,7 +22,7 @@ public class SunoApiTests {
         SunoApi.MusicRequest request = new SunoApi.MusicRequest("一首关于夏日海边的轻快流行歌",
                 null, null, null, "chirp-v4", false, null, null, null);
 
-        // 调用方法
+        // 调用
         String taskId = sunoApi.submitMusic(request);
         // 打印结果
         System.out.println(taskId);
@@ -36,7 +36,7 @@ public class SunoApiTests {
                 "[Verse]\n海风吹过沙滩\n[Chorus]\n我们一起奔跑", "pop, female vocals", "夏日海风",
                 "chirp-v4", false, null, null, null);
 
-        // 调用方法
+        // 调用
         String taskId = sunoApi.submitMusic(request);
         // 打印结果
         System.out.println(taskId);
@@ -50,7 +50,7 @@ public class SunoApiTests {
                 "[Verse 2]\n夕阳落在海面", "pop", "夏日海风（续）",
                 "chirp-v4", false, "task-id", "clip-id", 60);
 
-        // 调用方法
+        // 调用
         String taskId = sunoApi.submitMusic(request);
         // 打印结果
         System.out.println(taskId);

@@ -180,7 +180,7 @@ public class AiWorkflowRunServiceImpl implements AiWorkflowRunService {
         AiWorkflowRunDO updateObj = new AiWorkflowRunDO().setStatus(AiWorkflowRunStatusEnum.CANCELED.getStatus())
                 .setErrorMessage(AiWorkflowRunExecutor.CANCELED_ERROR_MESSAGE).setEndTime(now)
                 .setDuration(Duration.between(run.getStartTime(), now).toMillis());
-        int updated = workflowRunMapper.updateByIdAndStatusInAndClearCheckpoint(run.getId(), Arrays.asList(
+        int updated = workflowRunMapper.updateForFinishByIdAndStatusIn(run.getId(), Arrays.asList(
                 AiWorkflowRunStatusEnum.RUNNING.getStatus(), AiWorkflowRunStatusEnum.WAITING.getStatus()), updateObj);
         if (updated == 0) {
             throw exception(WORKFLOW_RUN_NOT_RUNNING);
@@ -201,7 +201,7 @@ public class AiWorkflowRunServiceImpl implements AiWorkflowRunService {
         }
         // 1.2 校验节点、轮次正在等待确认
         Integer iterationIndex = ObjUtil.defaultIfNull(reqVO.getIterationIndex(), AiWorkflowNodeRunDO.ITERATION_INDEX_NONE);
-        AiWorkflowNodeRunDO nodeRun = workflowNodeRunMapper.selectByRunIdAndNodeKey(run.getId(), reqVO.getNodeKey(), iterationIndex);
+        AiWorkflowNodeRunDO nodeRun = workflowNodeRunMapper.selectByRunIdAndNodeKeyAndIterationIndex(run.getId(), reqVO.getNodeKey(), iterationIndex);
         if (nodeRun == null || !AiWorkflowNodeRunStatusEnum.WAITING.getStatus().equals(nodeRun.getStatus())) {
             throw exception(WORKFLOW_RUN_NOT_WAITING);
         }
@@ -267,7 +267,7 @@ public class AiWorkflowRunServiceImpl implements AiWorkflowRunService {
         if (updated == 0) {
             return false;
         }
-        updated = workflowNodeRunMapper.updateByIdAndStatusAndClearOutputs(nodeRunId, AiWorkflowNodeRunStatusEnum.RUNNING.getStatus(),
+        updated = workflowNodeRunMapper.updateForRevertByIdAndStatus(nodeRunId, AiWorkflowNodeRunStatusEnum.RUNNING.getStatus(),
                 new AiWorkflowNodeRunDO().setStatus(AiWorkflowNodeRunStatusEnum.WAITING.getStatus()));
         if (updated == 0) {
             TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
@@ -282,10 +282,15 @@ public class AiWorkflowRunServiceImpl implements AiWorkflowRunService {
     private void finishNodeRuns(Long runId, AiWorkflowNodeRunStatusEnum status, String errorMessage, LocalDateTime endTime) {
         AiWorkflowNodeRunDO updateObj = new AiWorkflowNodeRunDO().setStatus(status.getStatus())
                 .setErrorMessage(errorMessage).setEndTime(endTime);
-        workflowNodeRunMapper.updateByRunIdAndStatus(runId, AiWorkflowNodeRunStatusEnum.WAITING.getStatus(), updateObj);
-        workflowNodeRunMapper.updateByRunIdAndStatus(runId, AiWorkflowNodeRunStatusEnum.RUNNING.getStatus(), updateObj);
+        workflowNodeRunMapper.updateListByRunIdAndStatus(runId, AiWorkflowNodeRunStatusEnum.WAITING.getStatus(), updateObj);
+        workflowNodeRunMapper.updateListByRunIdAndStatus(runId, AiWorkflowNodeRunStatusEnum.RUNNING.getStatus(), updateObj);
     }
 
+    /**
+     * 获得自身的代理对象，解决类内调用时 AOP 不生效的问题
+     *
+     * @return 自己
+     */
     private AiWorkflowRunServiceImpl getSelf() {
         return SpringUtil.getBean(getClass());
     }
@@ -328,7 +333,7 @@ public class AiWorkflowRunServiceImpl implements AiWorkflowRunService {
     @Override
     public AiWorkflowNodeRunDO getWorkflowNodeRun(Long runId, String nodeKey, Integer iterationIndex) {
         validateWorkflowRunExists(runId);
-        AiWorkflowNodeRunDO nodeRun = workflowNodeRunMapper.selectByRunIdAndNodeKey(runId, nodeKey,
+        AiWorkflowNodeRunDO nodeRun = workflowNodeRunMapper.selectByRunIdAndNodeKeyAndIterationIndex(runId, nodeKey,
                 ObjUtil.defaultIfNull(iterationIndex, AiWorkflowNodeRunDO.ITERATION_INDEX_NONE));
         if (nodeRun == null) {
             throw exception(WORKFLOW_NODE_RUN_NOT_EXISTS);
@@ -370,7 +375,7 @@ public class AiWorkflowRunServiceImpl implements AiWorkflowRunService {
 
     @Override
     public boolean claimWorkflowRunResume(Long id, String checkpoint) {
-        return workflowRunMapper.clearCheckpointByIdAndStatusAndCheckpoint(id, AiWorkflowRunStatusEnum.RUNNING.getStatus(), checkpoint) > 0;
+        return workflowRunMapper.updateCheckpointToNullByIdAndStatusAndCheckpoint(id, AiWorkflowRunStatusEnum.RUNNING.getStatus(), checkpoint) > 0;
     }
 
     @Override
@@ -405,7 +410,7 @@ public class AiWorkflowRunServiceImpl implements AiWorkflowRunService {
             return false;
         }
         // 2.1 超时：运行改为失败并清空检查点。与提交确认、停止的加锁顺序一致（先运行、再节点运行）
-        int updated = workflowRunMapper.updateByIdAndStatusAndClearCheckpoint(run.getId(), AiWorkflowRunStatusEnum.WAITING.getStatus(),
+        int updated = workflowRunMapper.updateForFinishByIdAndStatus(run.getId(), AiWorkflowRunStatusEnum.WAITING.getStatus(),
                 new AiWorkflowRunDO().setStatus(AiWorkflowRunStatusEnum.FAILED.getStatus())
                         .setErrorMessage(CONFIRM_TIMEOUT_ERROR_MESSAGE).setEndTime(now)
                         .setDuration(Duration.between(run.getStartTime(), now).toMillis()));
@@ -444,8 +449,8 @@ public class AiWorkflowRunServiceImpl implements AiWorkflowRunService {
     }
 
     @Override
-    public AiWorkflowNodeRunDO getWorkflowNodeRunByRunIdAndNodeKey(Long runId, String nodeKey, Integer iterationIndex) {
-        return workflowNodeRunMapper.selectByRunIdAndNodeKey(runId, nodeKey, iterationIndex);
+    public AiWorkflowNodeRunDO getWorkflowNodeRunByRunIdAndNodeKeyAndIterationIndex(Long runId, String nodeKey, Integer iterationIndex) {
+        return workflowNodeRunMapper.selectByRunIdAndNodeKeyAndIterationIndex(runId, nodeKey, iterationIndex);
     }
 
     @Override
@@ -460,8 +465,8 @@ public class AiWorkflowRunServiceImpl implements AiWorkflowRunService {
     }
 
     @Override
-    public int updateWorkflowNodeRunByRunIdAndStatus(Long runId, Integer whereStatus, AiWorkflowNodeRunDO updateObj) {
-        return workflowNodeRunMapper.updateByRunIdAndStatus(runId, whereStatus, updateObj);
+    public int updateWorkflowNodeRunListByRunIdAndStatus(Long runId, Integer whereStatus, AiWorkflowNodeRunDO updateObj) {
+        return workflowNodeRunMapper.updateListByRunIdAndStatus(runId, whereStatus, updateObj);
     }
 
 }

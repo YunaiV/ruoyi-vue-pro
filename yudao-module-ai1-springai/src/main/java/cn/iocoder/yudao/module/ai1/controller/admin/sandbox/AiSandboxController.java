@@ -96,7 +96,7 @@ public class AiSandboxController {
     @GetMapping("/page")
     @Operation(summary = "获得沙箱配置分页", description = "附带绑定的 Agent 名称、未回收的容器数量")
     @PreAuthorize("@ss.hasPermission('ai1:sandbox:query')")
-    public CommonResult<PageResult<AiSandboxConfigRespVO>> getSandboxConfigPage(@Valid AiSandboxConfigPageReqVO pageReqVO) {
+    public CommonResult<PageResult<AiSandboxConfigRespVO>> getSandboxConfigPage(@Validated AiSandboxConfigPageReqVO pageReqVO) {
         PageResult<AiSandboxConfigDO> pageResult = sandboxConfigService.getSandboxConfigPage(pageReqVO);
         if (CollUtil.isEmpty(pageResult.getList())) {
             return success(PageResult.empty(pageResult.getTotal()));

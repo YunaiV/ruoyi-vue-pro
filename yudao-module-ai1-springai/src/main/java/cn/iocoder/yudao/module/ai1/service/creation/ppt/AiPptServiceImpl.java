@@ -522,7 +522,7 @@ public class AiPptServiceImpl implements AiPptService {
                 .setFinishCount((int) count(slides, slide -> StrUtil.isNotBlank(slide.getImageUrl())))
                 .setStatus(ppt.getStatus()).setAttempt(ppt.getAttempt())
                 .setErrorMessage(ppt.getErrorMessage()).setFinishTime(ppt.getFinishTime());
-        return pptMapper.updateByIdAndStatusAndAttempt(ppt.getId(), whereStatus, whereAttempt, whereUpdateTimeLt,
+        return pptMapper.updateByIdAndStatusAndAttemptAndUpdateTimeLt(ppt.getId(), whereStatus, whereAttempt, whereUpdateTimeLt,
                 updateObj) > 0;
     }
 

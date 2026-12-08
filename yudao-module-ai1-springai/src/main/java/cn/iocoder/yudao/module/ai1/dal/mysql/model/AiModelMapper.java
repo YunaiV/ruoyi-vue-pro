@@ -64,7 +64,7 @@ public interface AiModelMapper extends BaseMapperX<AiModelDO> {
         return selectList(AiModelDO::getProviderId, providerId);
     }
 
-    default int updateByProviderId(Long providerId, AiModelDO updateObj) {
+    default int updateListByProviderId(Long providerId, AiModelDO updateObj) {
         return update(updateObj, new LambdaQueryWrapperX<AiModelDO>().eq(AiModelDO::getProviderId, providerId));
     }
 

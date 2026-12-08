@@ -112,12 +112,12 @@ public class AiSessionServiceImpl implements AiSessionService {
         // 2.1 更新标题、置顶：标题为空时不修改，取消置顶时清空置顶时间
         String title = StrUtil.trimToNull(updateReqVO.getTitle());
         if (title != null || updateReqVO.getPinned() != null) {
-            sessionMapper.updateTitleAndPinned(updateReqVO.getId(), title, updateReqVO.getPinned());
+            sessionMapper.updateTitleAndPinnedById(updateReqVO.getId(), title, updateReqVO.getPinned());
         }
         // 2.2 更新联网搜索、思考档位：字段为空时不修改，思考档位为空串时清空；不改变会话的活跃时间
         String reasoningLevel = StrUtil.trim(updateReqVO.getReasoningLevel());
         if (updateReqVO.getWebSearch() != null || reasoningLevel != null) {
-            sessionMapper.updateSettings(updateReqVO.getId(), updateReqVO.getWebSearch(), reasoningLevel);
+            sessionMapper.updateWebSearchAndReasoningLevelById(updateReqVO.getId(), updateReqVO.getWebSearch(), reasoningLevel);
         }
     }
 
@@ -131,7 +131,7 @@ public class AiSessionServiceImpl implements AiSessionService {
         }
 
         // 2. 显式写入，支持置空；思考档位恢复为模型默认
-        sessionMapper.updateModelId(updateReqVO.getId(), updateReqVO.getModelId());
+        sessionMapper.updateModelIdById(updateReqVO.getId(), updateReqVO.getModelId());
     }
 
     @Override
@@ -434,6 +434,12 @@ public class AiSessionServiceImpl implements AiSessionService {
         return getAssistantMessageSession(sessionMessageService.getSessionMessage(messageId));
     }
 
+    /**
+     * 获得 assistant 消息所在的会话
+     *
+     * @param message 消息
+     * @return 会话；消息为空、不是 assistant 消息、会话已删除时为 null
+     */
     private AiSessionDO getAssistantMessageSession(AiSessionMessageDO message) {
         if (message == null || !AiSessionMessageRoleEnum.isAssistant(message.getRole())) {
             return null;
@@ -603,6 +609,12 @@ public class AiSessionServiceImpl implements AiSessionService {
         return previousAsk == null || ObjUtil.notEqual(previousAsk.getContinuationMessageId(), replies.get(index).getId());
     }
 
+    /**
+     * 判断会话是否有已结束、但完成通知仍待处理的子会话
+     *
+     * @param sessionId 父会话编号
+     * @return 是否存在通知待处理、且 assistant 消息已不在生成中的子会话
+     */
     private boolean hasFinishedPendingChild(Long sessionId) {
         List<AiSessionDO> children = sessionMapper.selectListByParentSessionIdAndNoticeStatus(sessionId,
                 AiSessionNoticeStatusEnum.PENDING.getStatus());

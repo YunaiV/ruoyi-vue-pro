@@ -40,8 +40,10 @@ public class AiSessionUtilsTest {
         AiSessionMessageDO.Part text2 = AiSessionMessageDO.Part.builder().id("p4")
                 .type(AiSessionMessagePartTypeEnum.TEXT.getType()).text("第二段").build();
 
-        // 调用，并断言：只拼接正文分块
-        assertEquals("第一段\n\n第二段", AiSessionUtils.getText(Arrays.asList(reasoning, text1, tool, text2)));
+        // 调用
+        String result = AiSessionUtils.getText(Arrays.asList(reasoning, text1, tool, text2));
+        // 断言：只拼接正文分块
+        assertEquals("第一段\n\n第二段", result);
         assertEquals("", AiSessionUtils.getText(null));
     }
 

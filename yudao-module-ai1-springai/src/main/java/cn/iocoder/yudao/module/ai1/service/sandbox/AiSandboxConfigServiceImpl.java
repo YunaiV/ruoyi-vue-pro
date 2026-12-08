@@ -150,6 +150,12 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
         sandboxConfigMapper.deleteById(id);
     }
 
+    /**
+     * 校验沙箱配置存在
+     *
+     * @param id 编号
+     * @return 沙箱配置
+     */
     private AiSandboxConfigDO validateSandboxConfigExists(Long id) {
         AiSandboxConfigDO config = sandboxConfigMapper.selectById(id);
         if (config == null) {
@@ -251,6 +257,11 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
         return "工作目录根必须是 " + base + " 下直属的目录";
     }
 
+    /**
+     * 获得部署配置的工作目录基准
+     *
+     * @return 规范化后的绝对路径；未配置、不是绝对路径或路径不合法时为 null
+     */
     private Path getWorkspaceBase() {
         if (StrUtil.isBlank(workspaceBase)) {
             return null;
@@ -346,6 +357,11 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
                 + AiSandboxRunnerShell.getShellName() + " 可执行命令。Runner 直接在宿主机上执行，不做隔离，只用于受信部署");
     }
 
+    /**
+     * 删除测试时创建的探测目录：先删子项再删目录，失败只记日志，不影响测试结果
+     *
+     * @param directory 探测目录
+     */
     private static void deleteProbeDirectory(Path directory) {
         try (Stream<Path> paths = Files.walk(directory, new FileVisitOption[0])) {
             List<Path> list = new ArrayList<>(paths.toList());
@@ -360,6 +376,12 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
 
     // ========== 校验与构建 ==========
 
+    /**
+     * 校验保存的沙箱配置：字段、名称唯一、可用用户，以及开启时的前提
+     *
+     * @param id     编号；新增时为 null
+     * @param config 由请求构建的配置
+     */
     private void validateSandboxConfig(Long id, AiSandboxConfigDO config) {
         // 1. 字段：执行后端、工作目录根
         validateSandboxConfigFields(config);
@@ -406,6 +428,11 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
         }
     }
 
+    /**
+     * 校验执行后端已接入；Runner 还要求部署配置显式开启
+     *
+     * @param config 沙箱配置
+     */
     private void validateBackendType(AiSandboxConfigDO config) {
         if (!AiSandboxBackendTypeEnum.isSupported(config.getBackendType())) {
             throw exception(SANDBOX_CONFIG_BACKEND_UNSUPPORTED, config.getBackendType());
@@ -415,6 +442,11 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
         }
     }
 
+    /**
+     * 校验沙箱配置可以开启：执行后端可用，且至少选择了一个可用用户
+     *
+     * @param config 沙箱配置
+     */
     private void validateSandboxConfigEnable(AiSandboxConfigDO config) {
         validateBackendType(config);
         if (CollUtil.isEmpty(config.getUserIds())) {

@@ -17,7 +17,6 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception0;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_EXECUTE_FAIL;
@@ -144,7 +143,7 @@ public class AiWorkflowConditionNodeHandler implements AiWorkflowNodeHandler {
         if (leftNumber != null && rightNumber != null) {
             return leftNumber.compareTo(rightNumber) == 0;
         }
-        return Objects.equals(formatValue(left), formatValue(right));
+        return ObjUtil.equals(formatValue(left), formatValue(right));
     }
 
     /**

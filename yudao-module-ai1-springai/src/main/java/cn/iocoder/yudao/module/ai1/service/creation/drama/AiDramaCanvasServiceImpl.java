@@ -447,7 +447,7 @@ public class AiDramaCanvasServiceImpl implements AiDramaCanvasService {
     @Override
     public void deleteCanvasByProjectId(Long projectId) {
         canvasMapper.deleteByProjectId(projectId);
-        directorMapper.deleteByProjectId(projectId);
+        directorMapper.deleteListByProjectId(projectId);
     }
 
 }

@@ -196,7 +196,7 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
         validateCharacterMy(id, userId);
         // 删除：角色形象、样音一并删除
         appearanceMapper.deleteListByCharacterIds(Collections.singleton(id));
-        audioMapper.deleteByCharacterId(id);
+        audioMapper.deleteListByCharacterId(id);
         characterMapper.deleteById(id);
     }
 
@@ -627,7 +627,7 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
         AiDramaVisualAssetDO visualAsset = validateVisualAssetMy(id, userId);
         validateCurrentProp(visualAsset);
         // 删除：历史版本一并删除
-        visualAssetMapper.deleteByParentId(id);
+        visualAssetMapper.deleteListByParentId(id);
         visualAssetMapper.deleteById(id);
     }
 
@@ -837,11 +837,11 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
             appearanceMapper.deleteListByCharacterIds(characterIds);
         }
         // 2. 角色、场景、视觉资产、音频
-        characterMapper.deleteByProjectId(projectId);
-        locationMapper.deleteByProjectId(projectId);
-        visualAssetMapper.deleteByProjectId(projectId);
-        audioMapper.deleteByProjectId(projectId);
-        motionReferenceMapper.deleteByProjectId(projectId);
+        characterMapper.deleteListByProjectId(projectId);
+        locationMapper.deleteListByProjectId(projectId);
+        visualAssetMapper.deleteListByProjectId(projectId);
+        audioMapper.deleteListByProjectId(projectId);
+        motionReferenceMapper.deleteListByProjectId(projectId);
     }
 
     // ========== 出图 ==========

@@ -5,9 +5,6 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * @author 芋道源码
- */
 @Schema(description = "管理后台 - AI 文字识别 Response VO")
 @Data
 public class AiOcrRespVO {

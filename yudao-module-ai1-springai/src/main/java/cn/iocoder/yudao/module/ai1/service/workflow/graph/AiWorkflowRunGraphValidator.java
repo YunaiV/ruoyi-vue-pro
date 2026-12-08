@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.ai1.service.workflow.graph;
 
 import cn.hutool.core.map.MapUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.ai1.enums.creation.video.AiVideoInputRoleEnum;
 import cn.iocoder.yudao.module.ai1.enums.creation.video.AiVideoModeEnum;
@@ -30,7 +31,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.regex.Pattern;
@@ -396,7 +396,7 @@ public class AiWorkflowRunGraphValidator {
         for (Edge edge : edgeList) {
             String sourceParentId = nodeMap.get(edge.getSource()).getParentId();
             String targetParentId = nodeMap.get(edge.getTarget()).getParentId();
-            if (!Objects.equals(sourceParentId, targetParentId)) {
+            if (ObjUtil.notEqual(sourceParentId, targetParentId)) {
                 errors.add(AiWorkflowGraphError.ofEdge(edge.getId(), "target", "连线(" + edge.getSource() + " -> " + edge.getTarget()
                         + ")不能跨越循环容器：循环体内的节点只能与同一循环体内的节点连线，循环通过自身连接前后节点"));
             }
