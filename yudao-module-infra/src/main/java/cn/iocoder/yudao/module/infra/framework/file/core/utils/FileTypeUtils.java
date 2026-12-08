@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.infra.framework.file.core.utils;
 
 import cn.hutool.core.io.IoUtil;
+import com.google.common.io.ByteStreams;
 import cn.hutool.core.lang.Assert;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.http.HttpUtils;
@@ -79,7 +80,7 @@ public class FileTypeUtils {
         // 注意：读取、重置失败时直接抛出，不能按文件名兜底，否则后续输出的内容会缺失头部
         byte[] head;
         try (InputStream lookahead = new LookaheadInputStream(data, DETECT_LIMIT)) {
-            head = IoUtil.readBytes(lookahead, DETECT_LIMIT);
+            head = ByteStreams.toByteArray(lookahead);
         }
         return detectContent(head, name);
     }
