@@ -1,6 +1,100 @@
+<!-- 分类树表页 -->
+<script setup lang="ts">
+import type { FormInstance } from 'element-plus'
+import type { InfraCategoryListReqVO, InfraCategoryRespVO } from '@/api/infra/demo'
+import { handleTree } from '@/utils/tree'
+import download from '@/utils/download'
+import {
+  deleteCategory,
+  exportCategory,
+  getCategoryList
+} from '@/api/infra/demo'
+import CategoryForm from './CategoryForm.vue'
+
+defineOptions({ name: 'InfraCategory' })
+
+const message = useMessage()
+const { t } = useI18n()
+
+const loading = ref(true)
+const list = ref<InfraCategoryRespVO[]>([])
+const queryParams = reactive<InfraCategoryListReqVO>({
+  name: undefined
+})
+const queryFormRef = ref<FormInstance>()
+const exportLoading = ref(false)
+const formRef = ref<InstanceType<typeof CategoryForm>>()
+
+/** 刷新列表 */
+async function handleRefresh() {
+  loading.value = true
+  try {
+    const data = await getCategoryList(queryParams)
+    list.value = handleTree(data, 'id', 'parentId')
+  } finally {
+    loading.value = false
+  }
+}
+
+/** 搜索列表 */
+async function handleQuery() {
+  await handleRefresh()
+}
+
+/** 重置搜索条件 */
+async function handleReset() {
+  queryFormRef.value?.resetFields()
+  await handleQuery()
+}
+
+/** 新增或编辑分类 */
+function handleForm(id?: number) {
+  return formRef.value?.open(id)
+}
+
+/** 删除分类 */
+async function handleDelete(id: number) {
+  try {
+    await message.delConfirm()
+    // 发起删除
+    await deleteCategory(id)
+    message.success(t('common.delSuccess'))
+    // 刷新列表
+    await handleRefresh()
+  } catch {}
+}
+
+/** 导出分类 */
+async function handleExport() {
+  try {
+    await message.exportConfirm()
+    exportLoading.value = true
+    // 发起导出
+    const data = await exportCategory(queryParams)
+    download.excel(data, '分类.xls')
+  } catch {
+  } finally {
+    exportLoading.value = false
+  }
+}
+
+/** 展开或折叠全部分类 */
+const isExpandAll = ref(true) // 是否展开，默认全部展开
+const refreshTable = ref(true) // 重新渲染表格状态
+async function handleToggleExpandAll() {
+  refreshTable.value = false
+  isExpandAll.value = !isExpandAll.value
+  await nextTick()
+  refreshTable.value = true
+}
+
+/** 初始化 */
+onMounted(handleRefresh)
+</script>
+
 <template>
+  <!-- 搜索 -->
   <ContentWrap>
-    <!-- 搜索工作栏 -->
     <el-form
       class="-mb-15px"
       :model="queryParams"
@@ -19,11 +113,11 @@
       </el-form-item>
       <el-form-item>
         <el-button @click="handleQuery"><Icon icon="ep:search" class="mr-5px" /> 搜索</el-button>
-        <el-button @click="resetQuery"><Icon icon="ep:refresh" class="mr-5px" /> 重置</el-button>
+        <el-button @click="handleReset"><Icon icon="ep:refresh" class="mr-5px" /> 重置</el-button>
         <el-button
           type="primary"
           plain
-          @click="openForm('create')"
+          @click="handleForm()"
           v-hasPermi="['infra:category:create']"
         >
           <Icon icon="ep:plus" class="mr-5px" /> 新增
@@ -37,7 +131,7 @@
         >
           <Icon icon="ep:download" class="mr-5px" /> 导出
         </el-button>
-        <el-button type="danger" plain @click="toggleExpandAll">
+        <el-button type="danger" plain @click="handleToggleExpandAll">
           <Icon icon="ep:sort" class="mr-5px" /> 展开/折叠
         </el-button>
       </el-form-item>
@@ -63,7 +157,7 @@
           <el-button
             link
             type="primary"
-            @click="openForm('update', scope.row.id)"
+            @click="handleForm(scope.row.id)"
             v-hasPermi="['infra:category:update']"
           >
             编辑
@@ -79,110 +173,8 @@
         </template>
       </el-table-column>
     </el-table>
-    <!-- 分页 -->
-    <Pagination
-      :total="total"
-      v-model:page="queryParams.pageNo"
-      v-model:limit="queryParams.pageSize"
-      @pagination="getList"
-    />
   </ContentWrap>
 
-  <!-- 表单弹窗：添加/修改 -->
-  <CategoryForm ref="formRef" @success="getList" />
+  <!-- 表单弹窗 -->
+  <CategoryForm ref="formRef" @success="handleRefresh" />
 </template>
-
-<script setup lang="ts">
-import { isEmpty } from '@/utils/is'
-import { handleTree } from '@/utils/tree'
-import download from '@/utils/download'
-import { CategoryApi, Category } from '@/api/infra/demo'
-import CategoryForm from './CategoryForm.vue'
-
-/** 分类 列表 */
-defineOptions({ name: 'InfraCategory' })
-
-const message = useMessage() // 消息弹窗
-const { t } = useI18n() // 国际化
-
-const loading = ref(true) // 列表的加载中
-const list = ref<Category[]>([]) // 列表的数据
-const queryParams = reactive({
-  name: undefined
-})
-const queryFormRef = ref() // 搜索的表单
-const exportLoading = ref(false) // 导出的加载中
-
-/** 查询列表 */
-const getList = async () => {
-  loading.value = true
-  try {
-    const data = await CategoryApi.getCategoryList(queryParams)
-    list.value = handleTree(data, 'id', 'parentId')
-  } finally {
-    loading.value = false
-  }
-}
-
-/** 搜索按钮操作 */
-const handleQuery = () => {
-  queryParams.pageNo = 1
-  getList()
-}
-
-/** 重置按钮操作 */
-const resetQuery = () => {
-  queryFormRef.value.resetFields()
-  handleQuery()
-}
-
-/** 添加/修改操作 */
-const formRef = ref()
-const openForm = (type: string, id?: number) => {
-  formRef.value.open(type, id)
-}
-
-/** 删除按钮操作 */
-const handleDelete = async (id: number) => {
-  try {
-    // 删除的二次确认
-    await message.delConfirm()
-    // 发起删除
-    await CategoryApi.deleteCategory(id)
-    message.success(t('common.delSuccess'))
-    // 刷新列表
-    await getList()
-  } catch {}
-}
-
-
-/** 导出按钮操作 */
-const handleExport = async () => {
-  try {
-    // 导出的二次确认
-    await message.exportConfirm()
-    // 发起导出
-    exportLoading.value = true
-    const data = await CategoryApi.exportCategory(queryParams)
-    download.excel(data, '分类.xls')
-  } catch {
-  } finally {
-    exportLoading.value = false
-  }
-}
-
-/** 展开/折叠操作 */
-const isExpandAll = ref(true) // 是否展开，默认全部展开
-const refreshTable = ref(true) // 重新渲染表格状态
-const toggleExpandAll = async () => {
-  refreshTable.value = false
-  isExpandAll.value = !isExpandAll.value
-  await nextTick()
-  refreshTable.value = true
-}
-
-/** 初始化 **/
-onMounted(() => {
-  getList()
-})
-</script>

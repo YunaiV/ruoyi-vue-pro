@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import type { FormRules } from 'element-plus';
-import type { StudentApi } from '#/api/infra/demo';
+import type { StudentTeacher } from '#/api/infra/demo';
 
 import { nextTick, reactive, ref, watch } from 'vue';
 
@@ -27,7 +27,7 @@ const props = defineProps<{
 }>()
 
 const formRef = ref();
-const formData = ref<Partial<StudentApi.StudentTeacher>>({
+const formData = ref<Partial<StudentTeacher>>({
                     id: undefined,
                     studentId: undefined,
                     name: undefined,
@@ -49,13 +49,14 @@ const rules = reactive<FormRules>({
                 avatar: [{ required: true, message: '头像不能为空', trigger: 'blur' }],
                 memo: [{ required: true, message: '备注不能为空', trigger: 'blur' }],
 });
-/** 暴露出表单校验方法和表单值获取方法 */
-defineExpose({
-  validate: async () => await formRef.value?.validate(),
-  getValues: ()=> formData.value,
-});
+/** 校验学生班主任 */
+async function validate() {
+  return await formRef.value?.validate();
+}
 
-/** 监听主表的关联字段的变化，加载对应的子表数据 */
+defineExpose({ getValues: () => formData.value, validate });
+
+/** 随主表的关联字段加载学生班主任 */
 watch(
     () => props.studentId,
     async (val) => {
@@ -75,7 +76,9 @@ watch(
         return;
       }
       await nextTick();
-      formData.value = await getStudentTeacherByStudentId(props.studentId!);
+      const data = await getStudentTeacherByStudentId(props.studentId!);
+      if (!data) return;
+      formData.value = data;
     },
     { immediate: true },
 );

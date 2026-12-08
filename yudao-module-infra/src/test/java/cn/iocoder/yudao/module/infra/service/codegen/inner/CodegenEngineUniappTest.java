@@ -8,6 +8,8 @@ import cn.iocoder.yudao.module.infra.enums.codegen.CodegenFrontTypeEnum;
 import cn.iocoder.yudao.module.infra.enums.codegen.CodegenTemplateTypeEnum;
 import com.baomidou.mybatisplus.annotation.DbType;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.util.Arrays;
 import java.util.HashMap;
@@ -93,9 +95,10 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
         // 断言
         String api = result.get("yudao-ui-admin-uniapp/src/api/infra/demo/index.ts");
         assertTrue(api.contains("birthday: number"));
-        assertTrue(api.contains("createTime?: number"));
+        assertTrue(api.contains("createTime?: number // 创建时间"));
         assertTrue(api.contains("memo: number"));
         assertFalse(api.contains("createTime?: Date"));
+        assertFalse(api.contains("createTime: Date"));
         String form = result.get("yudao-ui-admin-uniapp/src/pages-infra/demo/form/index.vue");
         assertTrue(form.contains("v-model=\"formData.memo\""));
         assertTrue(form.contains(":precision=\"2\""));
@@ -135,7 +138,11 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
         assertFalse(detail.contains("Number(props.id)"));
         String subForm = result.get("yudao-ui-admin-uniapp/src/pages-infra/demo/student-contact/form/index.vue");
         assertTrue(subForm.contains("id?: string"));
-        assertTrue(subForm.contains("studentId: string"));
+        assertTrue(subForm.contains("studentId?: string"));
+        // 断言：字符串主键、关联字段按原值使用，不经过数字编号解析
+        assertTrue(subForm.contains("  studentId: props.studentId,"));
+        assertTrue(subForm.contains("  const id = props.id\n"));
+        assertFalse(subForm.contains("parseId("));
     }
 
     @Test
@@ -281,6 +288,88 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
         testExecute_master(CodegenTemplateTypeEnum.MASTER_ERP, "/vue3_admin_uniapp_master_erp");
     }
 
+    @ParameterizedTest
+    @CsvSource({"ONE, false", "ONE, true", "TREE, false", "MASTER_NORMAL, false", "MASTER_INNER, false",
+            "MASTER_ERP, false", "MASTER_ERP, true"})
+    public void testExecute_pageEntries(CodegenTemplateTypeEnum templateType, boolean stringPrimaryKey) {
+        // 准备参数
+        boolean tree = templateType == CodegenTemplateTypeEnum.TREE;
+        CodegenTableDO table = getTable(tree ? "category" : "student")
+                .setFrontType(CodegenFrontTypeEnum.VUE3_ADMIN_UNIAPP_WOT.getType())
+                .setTemplateType(templateType.getType());
+        List<CodegenColumnDO> columns = getColumnList(tree ? "category" : "student");
+        if (stringPrimaryKey) {
+            columns.stream().filter(CodegenColumnDO::getPrimaryKey).findFirst().orElseThrow().setJavaType("String");
+        }
+        // 调用
+        Map<String, String> result;
+        if (templateType == CodegenTemplateTypeEnum.ONE || tree) {
+            result = codegenEngine.execute(DbType.MYSQL, table, columns, null, null);
+        } else {
+            CodegenTableDO contactTable = getTable("contact").setTemplateType(CodegenTemplateTypeEnum.SUB.getType())
+                    .setFrontType(CodegenFrontTypeEnum.VUE3_ADMIN_UNIAPP_WOT.getType())
+                    .setSubJoinColumnId(100L).setSubJoinMany(true);
+            CodegenTableDO teacherTable = getTable("teacher").setTemplateType(CodegenTemplateTypeEnum.SUB.getType())
+                    .setFrontType(CodegenFrontTypeEnum.VUE3_ADMIN_UNIAPP_WOT.getType())
+                    .setSubJoinColumnId(200L).setSubJoinMany(false);
+            result = codegenEngine.execute(DbType.MYSQL, table, columns, Arrays.asList(contactTable, teacherTable),
+                    Arrays.asList(getColumnList("contact"), getColumnList("teacher")));
+        }
+        String root = "yudao-ui-admin-uniapp/src/pages-infra/demo/";
+        String index = result.get(root + "index.vue");
+        String form = result.get(root + "form/index.vue");
+        String detail = result.get(root + "detail/index.vue");
+
+        // 断言：列表页的同职责入口与样本一致
+        assertTrue(index.contains("function handleRefresh() {"));
+        assertTrue(index.contains("function handleForm("));
+        assertFalse(index.contains("function handleAdd"));
+        assertFalse(index.contains("function reload"));
+        assertFalse(form.contains("getTitle"));
+        // 断言：表单入口编号，数字主键经过 parseId，0 或非法值返回上一页；字符串主键按原值使用
+        assertTrue(form.contains("  if (props.id === undefined) return\n"));
+        if (stringPrimaryKey) {
+            assertTrue(form.contains("  const id = props.id\n  if (!id) return handleBack()\n"));
+            assertFalse(form.contains("parseId(props.id)"));
+            assertFalse(detail.contains("parseId(props.id)"));
+        } else {
+            assertTrue(form.contains("  const id = parseId(props.id)\n  if (!id) return handleBack()\n"));
+            assertTrue(form.contains("import { parseId } from '@/utils/id'"));
+            assertTrue(detail.contains("const id = parseId(props.id)"));
+        }
+        // 断言：先写入编号再加载详情，提交按已加载的编号判断新增或更新
+        assertTrue(form.contains("  formData.value.id = id\n  formLoading.value = true\n"));
+        assertTrue(form.contains("if (props.id !== undefined && !formData.value.id) return"));
+        if (tree) {
+            // 树表：顶层新增不带上级，进入子层后带当前上级；表单的上级按 parseId 解析，0 是合法根
+            assertTrue(index.contains("url: parentId === 0 ? '/pages-infra/demo/form/index' : `/pages-infra/demo/form/index?parentId=${parentId}`,"));
+            assertTrue(form.contains("parentId: parseId(props.parentId),"));
+            assertTrue(index.startsWith("<!-- 分类树表页 -->\n"));
+        }
+        if (templateType == CodegenTemplateTypeEnum.MASTER_NORMAL || templateType == CodegenTemplateTypeEnum.MASTER_INNER) {
+            // 普通、内嵌：本地行增删用 Add / Remove，不发删除请求
+            assertTrue(form.contains("/** 添加学生联系人 */\nfunction handleStudentContactAdd() {"));
+            assertTrue(form.contains("/** 移除学生联系人 */\nfunction handleStudentContactRemove(index: number) {"));
+            assertFalse(form.contains("function addStudentContact"));
+            assertFalse(form.contains("function removeStudentContact"));
+            assertTrue(form.contains("getStudentContactListByStudentId(id),\n      getStudentTeacherByStudentId(id),"));
+        }
+        if (templateType == CodegenTemplateTypeEnum.MASTER_ERP) {
+            // ERP：主表详情加载后刷新子表分页；子表独立新增、编辑、删除
+            int loading = detail.indexOf("toast.loading('加载中...')");
+            int refresh = detail.indexOf("nextTick(handleStudentContactRefresh)");
+            int load = detail.indexOf("detailData.value = await getStudent(id)");
+            assertTrue(loading > 0 && loading < refresh && refresh < load, "子表刷新放在加载提示之后、主表请求之前");
+            assertTrue(detail.contains("async function getDetail() {"));
+            assertTrue(detail.contains("function handleStudentContactRefresh() {"));
+            assertTrue(detail.contains("function handleStudentContactForm(item?: StudentContact) {"));
+            assertTrue(detail.contains("async function handleStudentContactDelete(item: StudentContact) {"));
+            assertTrue(detail.contains("async function queryStudentContactList(pageNo: number, pageSize: number) {"));
+            assertFalse(detail.contains("loadMain"));
+            assertFalse(detail.contains("function openStudentContact"));
+        }
+    }
+
     private void testExecute_duplicateMasterField(CodegenTemplateTypeEnum templateType) {
         // 准备主表
         CodegenTableDO table = getTable("student")
@@ -348,7 +437,7 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
         if (templateType != CodegenTemplateTypeEnum.MASTER_ERP) {
             // 断言：非 ERP 模式，子表在主表表单中编辑
             String api = result.get("yudao-ui-admin-uniapp/src/api/infra/demo/index.ts");
-            assertTrue(api.contains("studentTeacher?: StudentTeacher | null"));
+            assertTrue(api.contains("studentTeacher?: StudentTeacher // 学生班主任"));
             String form = result.get("yudao-ui-admin-uniapp/src/pages-infra/demo/form/index.vue");
             assertTrue(form.contains("ref<Partial<StudentTeacher> | null>(null)"));
             assertTrue(form.contains("studentTeacher.value = studentTeacherData || null"));

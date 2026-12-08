@@ -9,22 +9,22 @@
 #else
 #set ($subFormColumns = $subColumns)
 #end
-#set ($apiName = "${table.moduleName.substring(0,1).toUpperCase()}${table.moduleName.substring(1)}${simpleClassName}Api")
 #set ($hasRequiredColumn = $codegenHelper.hasFormRequiredColumn($codegenHelper.excludeColumn($subColumns, $subJoinColumn)))## 是否有必填字段（排除 join 字段）
 <script lang="ts" setup>
-#if ($subTable.subJoinMany) ## 一对多
-  import type { VxeTableGridOptions } from '#/adapter/vxe-table';
-  import type { ${apiName} } from '#/api/${table.moduleName}/${table.businessName}';
+#if ($subTable.subJoinMany)## 一对多
+import type { VxeTableGridOptions } from '#/adapter/vxe-table';
+import type { ${subSimpleClassName} } from '#/api/${table.moduleName}/${table.businessName}';
 
-  import { h, watch, nextTick } from 'vue';
+import { h, nextTick, watch } from 'vue';
 
-  import { $t } from '#/locales';
+import { $t } from '#/locales';
 #else
+import type { ${subSimpleClassName} } from '#/api/${table.moduleName}/${table.businessName}';
 
-  import { watch, nextTick } from 'vue';
+import { nextTick, watch } from 'vue';
 #end
 
-#if ($subTable.subJoinMany) ## 一对多
+#if ($subTable.subJoinMany)## 一对多
 import { Plus } from "@vben/icons";
 import { Button#if ($codegenHelper.hasFormHtmlType($subFormColumns, "checkbox")), CheckboxGroup#end#if ($codegenHelper.hasFormHtmlType($subFormColumns, "datetime")), DatePicker#end#if ($codegenHelper.hasFormHtmlType($subFormColumns, "input")), Input#end#if ($hasRequiredColumn), message#end#if ($codegenHelper.hasFormHtmlType($subFormColumns, "radio")), RadioGroup#end#if ($codegenHelper.hasFormHtmlType($subFormColumns, "select")), Select#end#if ($codegenHelper.hasFormHtmlType($subFormColumns, "textarea") || $codegenHelper.hasFormHtmlType($subFormColumns, "editor")), Textarea#end } from 'ant-design-vue';
 #if ($codegenHelper.hasFormHtmlType($subFormColumns, "imageUpload") && $codegenHelper.hasFormHtmlType($subFormColumns, "fileUpload"))
@@ -47,7 +47,7 @@ const props = defineProps<{
    ${subJoinColumn.javaField}?: number // ${subJoinColumn.columnComment}（主表的关联字段）
 }>()
 
-#if ($subTable.subJoinMany) ## 一对多
+#if ($subTable.subJoinMany)## 一对多
 const [Grid, gridApi] = useVbenVxeGrid({
 gridOptions: {
   columns: use${subSimpleClassName}GridEditColumns(),
@@ -64,21 +64,21 @@ gridOptions: {
   toolbarConfig: {
     enabled: false,
   },
-} as VxeTableGridOptions<${apiName}.${subSimpleClassName}>,
+} as VxeTableGridOptions<${subSimpleClassName}>,
 });
 
-/** 添加${subTable.classComment} */
-const handleAdd = async () => {
-  await gridApi.grid.insertAt({} as ${apiName}.${subSimpleClassName}, -1);
+/** 新增${subTable.classComment} */
+async function handleAdd() {
+  await gridApi.grid.insertAt({} as ${subSimpleClassName}, -1);
 }
 
 /** 删除${subTable.classComment} */
-const handleDelete =  async (row: ${apiName}.${subSimpleClassName}) => {
+async function handleDelete(row: ${subSimpleClassName}) {
   await gridApi.grid.remove(row);
 }
 
-/** 获取当前子表数据，新增行不提交表格生成的临时编号 */
-function getData(): Partial<${apiName}.${subSimpleClassName}>[] {
+/** 获取${subTable.classComment}，新增行不提交表格生成的临时编号 */
+function getData(): Partial<${subSimpleClassName}>[] {
   const { fullData } = gridApi.grid.getTableData();
   const inserted = new Set(gridApi.grid.getInsertRecords());
   return fullData.map((row) =>
@@ -86,7 +86,7 @@ function getData(): Partial<${apiName}.${subSimpleClassName}>[] {
   );
 }
 
-/** 校验子表必填字段 */
+/** 校验${subTable.classComment} */
 function validate(): boolean {
 #if ($hasRequiredColumn)
   for (const [index, row] of getData().entries()) {
@@ -110,7 +110,7 @@ function validate(): boolean {
 
 defineExpose({ getData, validate });
 
-/** 监听主表的关联字段的变化，加载对应的子表数据 */
+/** 随主表的关联字段加载${subTable.classComment} */
 watch(
     () => props.${subJoinColumn.javaField},
     async (val) => {
@@ -139,7 +139,7 @@ watch(
     { immediate: true },
 );
 #else
-const [Form, formApi] = useVbenForm({
+const [Form, formApi] = useVbenForm<${subSimpleClassName}>({
   commonConfig: {
     componentProps: {
       class: 'w-full',
@@ -152,16 +152,15 @@ const [Form, formApi] = useVbenForm({
   showDefaultActions: false
 });
 
-/** 暴露出表单校验方法和表单值获取方法 */
-defineExpose({
-  validate: async () => {
-    const { valid } = await formApi.validate();
-    return valid;
-  },
-  getValues: formApi.getValues,
-});
+/** 校验${subTable.classComment} */
+async function validate() {
+  const { valid } = await formApi.validate();
+  return valid;
+}
 
-/** 监听主表的关联字段的变化，加载对应的子表数据 */
+defineExpose({ getValues: formApi.getValues, validate });
+
+/** 随主表的关联字段加载${subTable.classComment} */
 watch(
     () => props.${subJoinColumn.javaField},
     async (val) => {
@@ -181,9 +180,10 @@ watch(
 #end
 #end
       }
-      await formApi.setValues(data);
+      if (data) await formApi.setValues(data);
 #else
-      await formApi.setValues(await get${subSimpleClassName}By${SubJoinColumnName}(props.${subJoinColumn.javaField}!));
+      const data = await get${subSimpleClassName}By${SubJoinColumnName}(props.${subJoinColumn.javaField}!);
+      if (data) await formApi.setValues(data);
 #end
     },
     { immediate: true },
@@ -192,12 +192,12 @@ watch(
 </script>
 
 <template>
-#if ($subTable.subJoinMany) ## 一对多
+#if ($subTable.subJoinMany)## 一对多
   <Grid class="mx-4">
       #foreach($column in $subColumns)
           #if ($column.createOperation || $column.updateOperation)
               #set ($javaField = $column.javaField)
-              #if ( $column.id == $subJoinColumn.id) ## 特殊：忽略主子表的 join 字段，不用填写
+              #if ( $column.id == $subJoinColumn.id)## 特殊：忽略主子表的 join 字段，不用填写
               #elseif ($column.htmlType == "input" && !$column.primaryKey)## 忽略主键，不用在表单里
                 <template #${javaField}="{ row }">
                   <Input v-model:value="row.${javaField}" />
@@ -247,7 +247,7 @@ watch(
           size="small"
           type="link"
           danger
-          @click="handleDelete(row as ${apiName}.${subSimpleClassName})"
+          @click="handleDelete(row as ${subSimpleClassName})"
           v-access:code="['${subTable.moduleName}:${simpleClassName_strikeCase}:delete']"
       >
         {{ $t('ui.actionTitle.delete') }}

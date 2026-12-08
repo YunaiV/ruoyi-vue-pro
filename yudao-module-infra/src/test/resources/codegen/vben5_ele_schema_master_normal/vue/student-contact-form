@@ -1,12 +1,12 @@
 <script lang="ts" setup>
-   import type { VxeTableGridOptions } from '#/adapter/vxe-table';
-  import type { InfraStudentApi } from '#/api/infra/demo';
+import type { VxeTableGridOptions } from '#/adapter/vxe-table';
+import type { StudentContact } from '#/api/infra/demo';
 
-  import { watch, nextTick } from 'vue';
+import { nextTick, watch } from 'vue';
 
-  import { $t } from '#/locales';
+import { $t } from '#/locales';
 
- import { Plus } from "@vben/icons";
+import { Plus } from "@vben/icons";
 import { ElButton, ElDatePicker, ElInput, ElMessage, ElOption, ElRadio, ElRadioGroup, ElSelect } from 'element-plus';
 import { ImageUpload, FileUpload } from "#/components/upload";
 import { ACTION_ICON, TableAction, useVbenVxeGrid } from '#/adapter/vxe-table';
@@ -17,7 +17,7 @@ const props = defineProps<{
    studentId?: number // 学生编号（主表的关联字段）
 }>()
 
- const [Grid, gridApi] = useVbenVxeGrid({
+const [Grid, gridApi] = useVbenVxeGrid({
 gridOptions: {
   columns: useStudentContactGridEditColumns(),
   border: true,
@@ -33,21 +33,21 @@ gridOptions: {
   toolbarConfig: {
     enabled: false,
   },
-} as VxeTableGridOptions<InfraStudentApi.StudentContact>,
+} as VxeTableGridOptions<StudentContact>,
 });
 
-/** 添加学生联系人 */
-const onAdd = async () => {
-  await gridApi.grid.insertAt({} as InfraStudentApi.StudentContact, -1);
+/** 新增学生联系人 */
+async function handleAdd() {
+  await gridApi.grid.insertAt({} as StudentContact, -1);
 }
 
 /** 删除学生联系人 */
-const onDelete =  async (row: InfraStudentApi.StudentContact) => {
+async function handleDelete(row: StudentContact) {
   await gridApi.grid.remove(row);
 }
 
-/** 获取当前子表数据，新增行不提交表格生成的临时编号 */
-function getData(): Partial<InfraStudentApi.StudentContact>[] {
+/** 获取学生联系人，新增行不提交表格生成的临时编号 */
+function getData(): Partial<StudentContact>[] {
   const { fullData } = gridApi.grid.getTableData();
   const inserted = new Set(gridApi.grid.getInsertRecords());
   return fullData.map((row) =>
@@ -55,7 +55,7 @@ function getData(): Partial<InfraStudentApi.StudentContact>[] {
   );
 }
 
-/** 校验子表必填字段 */
+/** 校验学生联系人 */
 function validate(): boolean {
   for (const [index, row] of getData().entries()) {
     if (
@@ -127,7 +127,7 @@ function validate(): boolean {
 
 defineExpose({ getData, validate });
 
-/** 监听主表的关联字段的变化，加载对应的子表数据 */
+/** 随主表的关联字段加载学生联系人 */
 watch(
     () => props.studentId,
     async (val) => {
@@ -143,8 +143,8 @@ watch(
 </script>
 
 <template>
-   <Grid class="mx-4">
-                 <template #name="{ row }">
+  <Grid class="mx-4">
+                <template #name="{ row }">
                   <ElInput v-model="row.name" />
                 </template>
                 <template #description="{ row }">
@@ -187,14 +187,14 @@ watch(
             type: 'danger', link: true,
             icon: ACTION_ICON.DELETE,
             auth: ['infra:student:delete'],
-            onClick: onDelete.bind(null, row as InfraStudentApi.StudentContact),
+            onClick: handleDelete.bind(null, row as StudentContact),
           },
         ]"
       />
     </template>
   </Grid>
   <div class="flex justify-center -mt-4">
-    <ElButton :icon="Plus" type="primary" plain @click="onAdd" v-access:code="['infra:student:create']">
+    <ElButton :icon="Plus" type="primary" plain @click="handleAdd" v-access:code="['infra:student:create']">
       {{ $t('ui.actionTitle.create', ['学生联系人']) }}
     </ElButton>
   </div>

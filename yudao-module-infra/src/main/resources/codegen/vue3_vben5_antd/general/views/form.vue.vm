@@ -1,6 +1,8 @@
+#parse("codegen/vue3_vben5_ele/schema/api/types.vm")
+<!-- ${table.classComment}新增和编辑表单 -->
 <script lang="ts" setup>
 import type { Rule } from 'ant-design-vue/es/form';
-import type { ${simpleClassName}Api } from '#/api/${table.moduleName}/${table.businessName}';
+import type { #if ($table.templateType == 2 && $respVOType != $saveReqVOType)${respVOType}, #end${saveReqVOType} } from '#/api/${table.moduleName}/${table.businessName}';
 
 import { computed, ref } from 'vue';
 
@@ -29,17 +31,17 @@ import { handleTree } from '@vben/utils'
   #foreach ($subSimpleClassName in $subSimpleClassNames)
   #set ($index = $foreach.count - 1)
   #set ($subSimpleClassName_strikeCase = $subSimpleClassName_strikeCases.get($index))
-  import ${subSimpleClassName}Form from './${subSimpleClassName_strikeCase}-form.vue'
+import ${subSimpleClassName}Form from './${subSimpleClassName_strikeCase}-form.vue';
   #end
 #end
 
 import { $t } from '#/locales';
 import { get${simpleClassName}, create${simpleClassName}, update${simpleClassName} } from '#/api/${table.moduleName}/${table.businessName}';
 
-const emit = defineEmits(['success']);
+const emit = defineEmits<{ success: [] }>();
 
 const formRef = ref();
-const formData = ref<Partial<${simpleClassName}Api.${simpleClassName}>>({
+const formData = ref<Partial<${saveReqVOType}>>({
 #foreach ($column in $columns)
   #if ($column.createOperation || $column.updateOperation)
     #if ($column.htmlType == "checkbox")
@@ -66,21 +68,16 @@ const rules: Record<string, Rule[]> = {
 #if ( $table.templateType == 2 )
 const ${classNameVar}Tree = ref<any[]>([]) // 树形结构
 #end
-const getTitle = computed(() => {
-  return formData.value?.id
-    ? $t('ui.actionTitle.edit', ['${table.classComment}'])
-    : $t('ui.actionTitle.create', ['${table.classComment}']);
-});
+const title = computed(() => `#[[${formData.value?.id ? '编辑' : '新增'}]]#${table.classComment}`);
 
 ## 特殊：主子表专属逻辑
 #if ( $table.templateType == 10 || $table.templateType == 12 )
   #if ( $subTables && $subTables.size() > 0 )
-  /** 子表的表单 */
-  const subTabsName = ref('$subClassNameVars.get(0)')
+const subTabsName = ref('$subClassNameVars.get(0)');
     #foreach ($subClassNameVar in $subClassNameVars)
       #set ($index = $foreach.count - 1)
       #set ($subSimpleClassName = $subSimpleClassNames.get($index))
-      const ${subClassNameVar}FormRef = ref<InstanceType<typeof ${subSimpleClassName}Form>>()
+const ${subClassNameVar}FormRef = ref<InstanceType<typeof ${subSimpleClassName}Form>>();
     #end
   #end
 #end
@@ -103,10 +100,10 @@ function resetForm() {
 
 ## 特殊：树表专属逻辑
 #if ( $table.templateType == 2 )
-/** 获得${table.classComment}树 */
+/** 加载上级${table.classComment}的树 */
 async function get${simpleClassName}Tree() {
   ${classNameVar}Tree.value = []
-  const data: Partial<${simpleClassName}Api.${simpleClassName}>[] = await get${simpleClassName}List({}); // 顶级节点只有编号、名称，所以使用 Partial
+  const data: Partial<${respVOType}>[] = await get${simpleClassName}List({}); // 顶级节点只有编号、名称，所以使用 Partial
   data.unshift({
     id: 0,
     name: '顶级${table.classComment}',
@@ -115,54 +112,57 @@ async function get${simpleClassName}Tree() {
 }
 #end
 
-const [Modal, modalApi] = useVbenModal({
+#if (${table.templateType} == 2)## 树表：新增下级时，预设上级
+const [Modal, modalApi] = useVbenModal<{ id?: number; ${treeParentColumn.javaField}?: number }>({
+#else
+const [Modal, modalApi] = useVbenModal<{ id?: number }>({
+#end
   async onConfirm() {
+    // 校验表单
     await formRef.value?.validate();
-    ## 特殊：主子表专属逻辑
+## 特殊：主子表专属逻辑
     #if ( $table.templateType == 10 || $table.templateType == 12 )
       #if ( $subTables && $subTables.size() > 0 )
-        // 校验子表单
         #foreach ($subTable in $subTables)
           #set ($index = $foreach.count - 1)
           #set ($subClassNameVar = $subClassNameVars.get($index))
-          #if ($subTable.subJoinMany) ## 一对多
-            if (!${subClassNameVar}FormRef.value?.validate()) {
-              subTabsName.value = '${subClassNameVar}';
-              return;
-            }
+          #if ($subTable.subJoinMany)## 一对多
+    if (!${subClassNameVar}FormRef.value?.validate()) {
+      subTabsName.value = '${subClassNameVar}';
+      return;
+    }
           #else
-            try {
-              await ${subClassNameVar}FormRef.value?.validate()
-            } catch (e) {
-              subTabsName.value = '${subClassNameVar}'
-              return
-            }
+    try {
+      await ${subClassNameVar}FormRef.value?.validate();
+    } catch {
+      subTabsName.value = '${subClassNameVar}';
+      return;
+    }
           #end
         #end
       #end
     #end
     modalApi.lock();
-    // 提交表单
-    const data = formData.value as ${simpleClassName}Api.${simpleClassName};
-    ## 特殊：主子表专属逻辑
+    try {
+      // 提交请求
+      const data = formData.value as ${saveReqVOType};
+## 特殊：主子表专属逻辑
     #if ( $table.templateType == 10 || $table.templateType == 12 )
       #if ( $subTables && $subTables.size() > 0 )
-        // 拼接子表的数据
         #foreach ($subTable in $subTables)
           #set ($index = $foreach.count - 1)
           #set ($subClassNameVar = $subClassNameVars.get($index))
           #if ($subTable.subJoinMany)
-            data.${subClassNameVar}s = ${subClassNameVar}FormRef.value?.getData();
+      data.${subClassNameVar}s = ${subClassNameVar}FormRef.value?.getData();
           #else
-            data.${subClassNameVar} = ${subClassNameVar}FormRef.value?.getValues();
+      data.${subClassNameVar} = ${subClassNameVar}FormRef.value?.getValues();
           #end
         #end
       #end
     #end
-    try {
       await (formData.value?.id ? update${simpleClassName}(data) : create${simpleClassName}(data));
-      // 关闭并提示
       await modalApi.close();
+      // 发送操作成功的事件
       emit('success');
       message.success({
         content: $t('ui.actionMessage.operationSuccess'),
@@ -176,37 +176,44 @@ const [Modal, modalApi] = useVbenModal({
       resetForm()
       return;
     }
-    // 加载数据
-    let data = modalApi.getData() as ${simpleClassName}Api.${simpleClassName};
-    if (!data) {
+#if ( $table.templateType == 2 )
+    await get${simpleClassName}Tree();
+#end
+    const data = modalApi.getData();
+#if (${table.templateType} == 2)## 树表特有
+    if (!data?.id) {
+      // 新增下级时，预设上级${table.classComment}
+      if (data?.${treeParentColumn.javaField} !== undefined) {
+        formData.value.${treeParentColumn.javaField} = data.${treeParentColumn.javaField};
+      }
       return;
     }
-    if (data.id) {
-      modalApi.lock();
-      try {
-        data = await get${simpleClassName}(data.id);
-      } finally {
-        modalApi.unlock();
-      }
-    }
-    formData.value = data;
+#else
+    if (!data?.id) return;
+#end
+    formData.value = { id: data.id };
+    modalApi.lock();
+    try {
+      formData.value = await get${simpleClassName}(data.id);
 #foreach ($column in $codegenHelper.getCollectionFormColumns($columns))
 #if ($codegenHelper.isLongCollection($column))## Long 集合：转换为字符串，与字符串的字典值一致，避免精度丢失
-    formData.value.${column.javaField} = (formData.value.${column.javaField} ?? []).map(String); // 多选字段：历史数据可能为 null
+      formData.value.${column.javaField} = (formData.value.${column.javaField} ?? []).map(String); // 多选字段：历史数据可能为 null
 #else
-    formData.value.${column.javaField} ??= []; // 多选字段：历史数据可能为 null
+      formData.value.${column.javaField} ??= []; // 多选字段：历史数据可能为 null
 #end
 #end
-#if ( $table.templateType == 2 )
-    // 加载树数据
-    await get${simpleClassName}Tree()
-#end
+    } catch (error) {
+      await modalApi.close();
+      throw error;
+    } finally {
+      modalApi.unlock();
+    }
   },
 });
 </script>
 
 <template>
-  <Modal :title="getTitle">
+  <Modal :title="title">
     <Form
       ref="formRef"
       :model="formData"
@@ -332,7 +339,7 @@ const [Modal, modalApi] = useVbenModal({
         #end
       #end
     </Form>
-    ## 特殊：主子表专属逻辑
+## 特殊：主子表专属逻辑
     #if ( $table.templateType == 10 || $table.templateType == 12 )
       <!-- 子表的表单 -->
       <Tabs v-model:active-key="subTabsName">

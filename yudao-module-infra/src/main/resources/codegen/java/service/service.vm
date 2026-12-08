@@ -19,7 +19,7 @@ import ${PageParamClassName};
 public interface ${table.className}Service {
 
     /**
-     * 创建${table.classComment}
+     * 新增${table.classComment}
      *
      * @param ${saveReqVOVar} 创建信息
      * @return 编号
@@ -60,7 +60,7 @@ public interface ${table.className}Service {
 #end
 
     /**
-     * 获得${table.classComment}
+     * 查询${table.classComment}
      *
      * @param id 编号
      * @return ${table.classComment}
@@ -70,7 +70,7 @@ public interface ${table.className}Service {
 ## 特殊：树表专属逻辑（树不需要分页接口）
 #if ( $table.templateType != 2 )
     /**
-     * 获得${table.classComment}分页
+     * 查询${table.classComment}分页
      *
      * @param pageReqVO 分页查询
      * @return ${table.classComment}分页
@@ -78,7 +78,7 @@ public interface ${table.className}Service {
     PageResult<${table.className}DO> get${simpleClassName}Page(${sceneEnum.prefixClass}${table.className}PageReqVO pageReqVO);
 #else
     /**
-     * 获得${table.classComment}列表
+     * 查询${table.classComment}列表
      *
      * @param listReqVO 查询条件
      * @return ${table.classComment}列表
@@ -94,12 +94,10 @@ public interface ${table.className}Service {
 #set ($subJoinColumn = $subJoinColumns.get($index))##当前 join 字段
 #set ($SubJoinColumnName = $subJoinColumn.javaField.substring(0,1).toUpperCase() + ${subJoinColumn.javaField.substring(1)})##首字母大写
 #set ($subClassNameVar = $subClassNameVars.get($index))
-    // ==================== 子表（$subTable.classComment） ====================
-
 ## 情况一：MASTER_ERP 时，需要分查询页子表
 #if ( $table.templateType == 11 )
     /**
-     * 获得${subTable.classComment}分页
+     * 查询${subTable.classComment}分页
      *
      * @param pageReqVO 分页查询
      * @param ${subJoinColumn.javaField} ${subJoinColumn.columnComment}
@@ -111,7 +109,7 @@ public interface ${table.className}Service {
 #else
     #if ( $subTable.subJoinMany )
     /**
-     * 获得${subTable.classComment}列表
+     * 查询${subTable.classComment}列表
      *
      * @param ${subJoinColumn.javaField} ${subJoinColumn.columnComment}
      * @return ${subTable.classComment}列表
@@ -120,7 +118,7 @@ public interface ${table.className}Service {
 
     #else
     /**
-     * 获得${subTable.classComment}
+     * 查询${subTable.classComment}
      *
      * @param ${subJoinColumn.javaField} ${subJoinColumn.columnComment}
      * @return ${subTable.classComment}
@@ -132,7 +130,7 @@ public interface ${table.className}Service {
 ## 特殊：MASTER_ERP 时，支持单个的新增、修改、删除操作
 #if ( $table.templateType == 11 )
     /**
-     * 创建${subTable.classComment}
+     * 新增${subTable.classComment}
      *
      * @param ${subClassNameVar} 创建信息
      * @return 编号
@@ -163,7 +161,7 @@ public interface ${table.className}Service {
 #end
 
 	/**
-	 * 获得${subTable.classComment}
+	 * 查询${subTable.classComment}
 	 *
 	 * @param id 编号
      * @return ${subTable.classComment}

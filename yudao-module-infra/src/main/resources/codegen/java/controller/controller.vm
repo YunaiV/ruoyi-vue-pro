@@ -48,7 +48,7 @@ public class ${sceneEnum.prefixClass}${table.className}Controller {
     private ${table.className}Service ${classNameVar}Service;
 
     @PostMapping("/create")
-    @Operation(summary = "创建${table.classComment}")
+    @Operation(summary = "新增${table.classComment}")
 #if ($sceneEnum.scene == 1)
     @PreAuthorize("@ss.hasPermission('${permissionPrefix}:create')")
 #end
@@ -91,7 +91,7 @@ public class ${sceneEnum.prefixClass}${table.className}Controller {
 #end
 
     @GetMapping("/get")
-    @Operation(summary = "获得${table.classComment}")
+    @Operation(summary = "查询${table.classComment}")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
 #if ($sceneEnum.scene == 1)
     @PreAuthorize("@ss.hasPermission('${permissionPrefix}:query')")
@@ -107,7 +107,7 @@ public class ${sceneEnum.prefixClass}${table.className}Controller {
 
 #if ( $table.templateType != 2 )
     @GetMapping("/page")
-    @Operation(summary = "获得${table.classComment}分页")
+    @Operation(summary = "查询${table.classComment}分页")
 #if ($sceneEnum.scene == 1)
     @PreAuthorize("@ss.hasPermission('${permissionPrefix}:query')")
 #end
@@ -123,7 +123,7 @@ public class ${sceneEnum.prefixClass}${table.className}Controller {
 ## 特殊：树表专属逻辑（树不需要分页接口）
 #else
     @GetMapping("/list")
-    @Operation(summary = "获得${table.classComment}列表")
+    @Operation(summary = "查询${table.classComment}列表")
 #if ($sceneEnum.scene == 1)
     @PreAuthorize("@ss.hasPermission('${permissionPrefix}:query')")
 #end
@@ -196,12 +196,11 @@ public class ${sceneEnum.prefixClass}${table.className}Controller {
 #set ($subSimpleClassName_strikeCase = $subSimpleClassName_strikeCases.get($index))
 #set ($subJoinColumn_strikeCase = $subJoinColumn_strikeCases.get($index))
 #set ($subClassNameVar = $subClassNameVars.get($index))
-    // ==================== 子表（$subTable.classComment） ====================
 
 ## 情况一：MASTER_ERP 时，需要分查询页子表
 #if ( $table.templateType == 11 )
     @GetMapping("/${subSimpleClassName_strikeCase}/page")
-    @Operation(summary = "获得${subTable.classComment}分页")
+    @Operation(summary = "查询${subTable.classComment}分页")
     @Parameter(name = "${subJoinColumn.javaField}", description = "${subJoinColumn.columnComment}")
 #if ($sceneEnum.scene == 1)
     @PreAuthorize("@ss.hasPermission('${permissionPrefix}:query')")
@@ -215,7 +214,7 @@ public class ${sceneEnum.prefixClass}${table.className}Controller {
 #else
     #if ( $subTable.subJoinMany )
     @GetMapping("/${subSimpleClassName_strikeCase}/list-by-${subJoinColumn_strikeCase}")
-    @Operation(summary = "获得${subTable.classComment}列表")
+    @Operation(summary = "查询${subTable.classComment}列表")
     @Parameter(name = "${subJoinColumn.javaField}", description = "${subJoinColumn.columnComment}")
 #if ($sceneEnum.scene == 1)
     @PreAuthorize("@ss.hasPermission('${permissionPrefix}:query')")
@@ -226,7 +225,7 @@ public class ${sceneEnum.prefixClass}${table.className}Controller {
 
     #else
     @GetMapping("/${subSimpleClassName_strikeCase}/get-by-${subJoinColumn_strikeCase}")
-    @Operation(summary = "获得${subTable.classComment}")
+    @Operation(summary = "查询${subTable.classComment}")
     @Parameter(name = "${subJoinColumn.javaField}", description = "${subJoinColumn.columnComment}")
 #if ($sceneEnum.scene == 1)
     @PreAuthorize("@ss.hasPermission('${permissionPrefix}:query')")
@@ -240,7 +239,7 @@ public class ${sceneEnum.prefixClass}${table.className}Controller {
 ## 特殊：MASTER_ERP 时，支持单个的新增、修改、删除操作
 #if ( $table.templateType == 11 )
     @PostMapping("/${subSimpleClassName_strikeCase}/create")
-    @Operation(summary = "创建${subTable.classComment}")
+    @Operation(summary = "新增${subTable.classComment}")
 #if ($sceneEnum.scene == 1)
     @PreAuthorize("@ss.hasPermission('${permissionPrefix}:create')")
 #end
@@ -283,7 +282,7 @@ public class ${sceneEnum.prefixClass}${table.className}Controller {
 #end
 
 	@GetMapping("/${subSimpleClassName_strikeCase}/get")
-	@Operation(summary = "获得${subTable.classComment}")
+	@Operation(summary = "查询${subTable.classComment}")
 	@Parameter(name = "id", description = "编号", required = true)
 #if ($sceneEnum.scene == 1)
     @PreAuthorize("@ss.hasPermission('${permissionPrefix}:query')")

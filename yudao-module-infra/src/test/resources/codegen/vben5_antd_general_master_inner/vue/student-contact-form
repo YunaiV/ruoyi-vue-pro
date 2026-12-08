@@ -1,15 +1,15 @@
 <script lang="ts" setup>
-import type { StudentApi } from '#/api/infra/demo';
+import type { StudentContact } from '#/api/infra/demo';
 
- import { ref, h, watch } from 'vue';
+import { ref, h, watch } from 'vue';
 
 import { DICT_TYPE } from '@vben/constants';
 import { getDictOptions } from '@vben/hooks';
 
- import { message, Button, Input, Textarea, Select, RadioGroup, Radio, DatePicker } from 'ant-design-vue';
+import { message, Button, Input, Textarea, Select, RadioGroup, Radio, DatePicker } from 'ant-design-vue';
 import { $t } from '#/locales';
 
- import type { VxeTableInstance } from '#/adapter/vxe-table';
+import type { VxeTableInstance } from '#/adapter/vxe-table';
 import { Plus } from "@vben/icons";
 import { VxeColumn, VxeTable } from '#/adapter/vxe-table';
 import { getStudentContactListByStudentId } from '#/api/infra/demo';
@@ -19,21 +19,21 @@ const props = defineProps<{
    studentId?: number // 学生编号（主表的关联字段）
 }>()
 
- const list = ref<StudentApi.StudentContact[]>([]) // 列表的数据
+const list = ref<StudentContact[]>([]) // 列表的数据
 const tableRef = ref<VxeTableInstance>();
 
-/** 添加学生联系人 */
+/** 新增学生联系人 */
 async function handleAdd() {
-  await tableRef.value?.insertAt({} as StudentApi.StudentContact, -1);
+  await tableRef.value?.insertAt({} as StudentContact, -1);
 }
 
 /** 删除学生联系人 */
-async function handleDelete(row: StudentApi.StudentContact) {
+async function handleDelete(row: StudentContact) {
   await tableRef.value?.remove(row);
 }
 
-/** 获取当前子表数据，新增行不提交表格生成的临时编号 */
-function getData(): Partial<StudentApi.StudentContact>[] {
+/** 获取学生联系人，新增行不提交表格生成的临时编号 */
+function getData(): Partial<StudentContact>[] {
   const table = tableRef.value;
   if (!table) {
     return [];
@@ -45,7 +45,7 @@ function getData(): Partial<StudentApi.StudentContact>[] {
   );
 }
 
-/** 校验子表必填字段 */
+/** 校验学生联系人 */
 function validate(): boolean {
   for (const [index, row] of getData().entries()) {
     if (
@@ -117,7 +117,7 @@ function validate(): boolean {
 
 defineExpose({ getData, validate });
 
-/** 监听主表的关联字段的变化，加载对应的子表数据 */
+/** 随主表的关联字段加载学生联系人 */
 watch(
     () => props.studentId,
     async (val) => {
@@ -132,8 +132,8 @@ watch(
 </script>
 
 <template>
-   <VxeTable ref="tableRef" :data="list" show-overflow class="mx-4">
-                 <VxeColumn field="name" title="名字" align="center">
+  <VxeTable ref="tableRef" :data="list" show-overflow class="mx-4">
+                <VxeColumn field="name" title="名字" align="center">
                   <template #default="{ row }">
                     <Input v-model:value="row.name" />
                   </template>

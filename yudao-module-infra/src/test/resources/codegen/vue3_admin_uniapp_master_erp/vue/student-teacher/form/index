@@ -1,7 +1,115 @@
+<!-- 学生班主任新增和编辑表单 -->
+<script lang="ts" setup>
+import type { FormInstance } from '@wot-ui/ui/components/wd-form/types'
+import type { StudentTeacher } from '@/api/infra/demo'
+import { computed, onMounted, ref } from 'vue'
+import { useToast } from '@wot-ui/ui/components/wd-toast'
+import { createStudentTeacher, getStudentTeacher, updateStudentTeacher } from '@/api/infra/demo'
+import { delay, navigateBackPlus } from '@/utils'
+import { getBoolDictOptions } from '@/hooks/useDict'
+import { DICT_TYPE } from '@/utils/constants'
+import { formatDateTime } from '@/utils/date'
+import { parseId } from '@/utils/id'
+import { createFormSchema } from '@/utils/wot'
+
+const props = defineProps<{
+  id?: string
+  studentId?: string
+}>()
+
+definePage({
+  style: {
+    navigationBarTitleText: '',
+    navigationStyle: 'custom',
+  },
+})
+
+const toast = useToast()
+const title = computed(() => `${formData.value.id ? '编辑' : '新增'}学生班主任`)
+const formData = ref<Partial<StudentTeacher>>({
+  id: undefined,
+  studentId: parseId(props.studentId),
+  name: '',
+  description: '',
+  birthday: undefined,
+  sex: undefined,
+  enabled: undefined,
+  avatar: '',
+  video: undefined,
+  memo: '',
+}) // 表单数据
+const formLoading = ref(false) // 表单加载或提交中
+const birthdayVisible = ref(false) // 出生日期选择器状态
+const formSchema = createFormSchema({
+  studentId: [{ required: true, message: '学生编号不能为空' }],
+  name: [{ required: true, message: '名字不能为空' }],
+  description: [{ required: true, message: '简介不能为空' }],
+  birthday: [{ required: true, message: '出生日期不能为空' }],
+  sex: [{ required: true, message: '性别不能为空' }],
+  enabled: [{ required: true, message: '是否有效不能为空' }],
+  avatar: [{ required: true, message: '头像不能为空' }],
+  memo: [{ required: true, message: '备注不能为空' }],
+}) // 表单校验规则
+const formRef = ref<FormInstance>() // 表单组件引用
+
+/** 返回上一页 */
+function handleBack() {
+  navigateBackPlus()
+}
+
+/** 加载学生班主任详情 */
+async function getDetail() {
+  if (props.id === undefined) {
+    if (!formData.value.studentId) handleBack()
+    return
+  }
+  const id = parseId(props.id)
+  if (!id) return handleBack()
+  formData.value.id = id
+  formLoading.value = true
+  try {
+    const data = await getStudentTeacher(id)
+    if (!data) return handleBack()
+    formData.value = data
+  } catch (error) {
+    handleBack()
+    throw error
+  } finally {
+    formLoading.value = false
+  }
+}
+
+/** 提交表单 */
+async function handleSubmit() {
+  if (props.id !== undefined && !formData.value.id) return
+  // 校验表单
+  const { valid } = await formRef.value.validate()
+  if (!valid) return
+  formLoading.value = true
+  try {
+    // 提交请求
+    const data = formData.value as StudentTeacher
+    if (formData.value.id) {
+      await updateStudentTeacher(data)
+      toast.success('修改成功')
+    } else {
+      await createStudentTeacher(data)
+      toast.success('新增成功')
+    }
+    delay(handleBack)
+  } finally {
+    formLoading.value = false
+  }
+}
+
+/** 初始化 */
+onMounted(getDetail)
+</script>
+
 <template>
   <view class="yd-page-container">
-    <!-- 顶部导航栏 -->
-    <wd-navbar :title="getTitle" left-arrow placeholder safe-area-inset-top fixed @click-left="handleBack" />
+    <!-- 导航栏 -->
+    <wd-navbar :title="title" left-arrow placeholder safe-area-inset-top fixed @click-left="handleBack" />
 
     <!-- 表单区域 -->
     <wd-form ref="formRef" :model="formData" :schema="formSchema">
@@ -65,7 +173,7 @@
       </wd-cell-group>
     </wd-form>
 
-    <!-- 底部保存按钮 -->
+    <!-- 底部操作 -->
     <view class="yd-detail-footer">
       <wd-button type="primary" block :loading="formLoading" @click="handleSubmit">
         保存
@@ -73,95 +181,3 @@
     </view>
   </view>
 </template>
-
-<script lang="ts" setup>
-import type { FormInstance } from '@wot-ui/ui/components/wd-form/types'
-import type { StudentTeacher } from '@/api/infra/demo'
-import { computed, onMounted, ref } from 'vue'
-import { useToast } from '@wot-ui/ui/components/wd-toast'
-import { createStudentTeacher, getStudentTeacher, updateStudentTeacher } from '@/api/infra/demo'
-import { delay, navigateBackPlus } from '@/utils'
-import { getBoolDictOptions } from '@/hooks/useDict'
-import { DICT_TYPE } from '@/utils/constants'
-import { formatDateTime } from '@/utils/date'
-import { createFormSchema } from '@/utils/wot'
-
-const props = defineProps<{
-  id?: number
-  studentId: number
-}>()
-
-definePage({
-  style: { navigationBarTitleText: '', navigationStyle: 'custom' },
-})
-
-const toast = useToast()
-const getTitle = computed(() => props.id ? '编辑学生班主任' : '新增学生班主任')
-const formLoading = ref(false) // 表单提交状态
-const formData = ref<Partial<StudentTeacher>>({
-  id: undefined,
-  studentId: props.studentId,
-  name: '',
-  description: '',
-  birthday: undefined,
-  sex: undefined,
-  enabled: undefined,
-  avatar: '',
-  video: undefined,
-  memo: '',
-}) // 表单数据
-const birthdayVisible = ref(false) // 出生日期选择器状态
-const formSchema = createFormSchema({
-  studentId: [{ required: true, message: '学生编号不能为空' }],
-  name: [{ required: true, message: '名字不能为空' }],
-  description: [{ required: true, message: '简介不能为空' }],
-  birthday: [{ required: true, message: '出生日期不能为空' }],
-  sex: [{ required: true, message: '性别不能为空' }],
-  enabled: [{ required: true, message: '是否有效不能为空' }],
-  avatar: [{ required: true, message: '头像不能为空' }],
-  memo: [{ required: true, message: '备注不能为空' }],
-}) // 表单校验规则
-const formRef = ref<FormInstance>() // 表单组件引用
-
-/** 返回上一页 */
-function handleBack() {
-  navigateBackPlus()
-}
-
-/** 加载学生班主任详情 */
-async function getDetail() {
-  if (props.id) {
-    formData.value = await getStudentTeacher(props.id)
-  }
-}
-
-/** 提交表单 */
-async function handleSubmit() {
-  const { valid } = await formRef.value.validate()
-  if (!valid) {
-    return
-  }
-  formLoading.value = true
-  try {
-    const data = {
-      ...formData.value,
-      studentId: props.studentId ?? formData.value.studentId,
-    } as StudentTeacher
-    if (props.id) {
-      await updateStudentTeacher(data)
-      toast.success('修改成功')
-    } else {
-      await createStudentTeacher(data)
-      toast.success('新增成功')
-    }
-    delay(handleBack)
-  } finally {
-    formLoading.value = false
-  }
-}
-
-/** 初始化 */
-onMounted(() => {
-  getDetail()
-})
-</script>

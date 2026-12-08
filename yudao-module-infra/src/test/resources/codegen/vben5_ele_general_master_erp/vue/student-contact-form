@@ -1,6 +1,7 @@
 <script lang="ts" setup>
-  import type { StudentApi } from '#/api/infra/demo';
   import type { FormRules } from 'element-plus';
+
+  import type { StudentContact } from '#/api/infra/demo';
 
   import { computed, ref, reactive } from 'vue';
 
@@ -15,15 +16,11 @@
 
   import { getStudentContact, createStudentContact, updateStudentContact } from '#/api/infra/demo';
 
-  const emit = defineEmits(['success']);
-  const getTitle = computed(() => {
-    return formData.value?.id
-        ? $t('ui.actionTitle.edit', ['学生联系人'])
-        : $t('ui.actionTitle.create', ['学生联系人']);
-  });
+  const emit = defineEmits<{ success: [] }>();
 
+  const title = computed(() => `${formData.value?.id ? '编辑' : '新增'}学生联系人`);
   const formRef = ref();
-  const formData = ref<Partial<StudentApi.StudentContact>>({
+  const formData = ref<Partial<StudentContact>>({
             id: undefined,
             studentId: undefined,
             name: undefined,
@@ -46,17 +43,17 @@
           memo: [{ required: true, message: '备注不能为空', trigger: 'blur' }],
   });
 
-  const [Modal, modalApi] = useVbenModal({
+  const [Modal, modalApi] = useVbenModal<{ id?: number; studentId: number }>({
     async onConfirm() {
+      // 校验表单
       await formRef.value?.validate();
-
       modalApi.lock();
-      // 提交表单
-      const data = formData.value as StudentApi.StudentContact;
       try {
+        // 提交请求
+        const data = formData.value as StudentContact;
         await (formData.value?.id ? updateStudentContact(data) : createStudentContact(data));
-        // 关闭并提示
         await modalApi.close();
+        // 发送操作成功的事件
         emit('success');
         ElMessage.success($t('ui.actionMessage.operationSuccess'));
       } finally {
@@ -68,27 +65,27 @@
         resetForm()
         return;
       }
-
-      // 加载数据
-      let data = modalApi.getData() as StudentApi.StudentContact;
-      if (!data) {
-        return;
-      }
+      const data = modalApi.getData();
+      if (!data) return;
+      let studentContact: Partial<StudentContact> = { studentId: data.studentId };
       if (data.id) {
+        formData.value = { id: data.id, studentId: data.studentId };
         modalApi.lock();
         try {
-          data = await getStudentContact(data.id);
+          studentContact = await getStudentContact(data.id);
+        } catch (error) {
+          await modalApi.close();
+          throw error;
         } finally {
           modalApi.unlock();
         }
       }
-      // 设置到 values
-      formData.value = data;
+      formData.value = studentContact;
     },
   });
 
   /** 重置表单 */
-  const resetForm = () => {
+  function resetForm() {
     formData.value = {
               id: undefined,
               studentId: undefined,
@@ -106,7 +103,7 @@
 </script>
 
 <template>
-  <Modal :title="getTitle">
+  <Modal :title="title">
     <ElForm
       ref="formRef"
       :model="formData"

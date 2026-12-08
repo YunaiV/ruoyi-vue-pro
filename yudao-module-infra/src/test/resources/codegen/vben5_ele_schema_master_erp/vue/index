@@ -1,6 +1,7 @@
+<!-- 学生列表页 -->
 <script lang="ts" setup>
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
-import type { InfraStudentApi } from '#/api/infra/demo';
+import type { InfraStudentRespVO } from '#/api/infra/demo';
 
 import { ref } from 'vue';
 
@@ -23,37 +24,34 @@ import Form from './modules/form.vue';
 import StudentContactList from './modules/student-contact-list.vue';
 import StudentTeacherList from './modules/student-teacher-list.vue';
 
- /** 子表的列表 */
-const subTabsName = ref('studentContact')
-const selectStudent = ref<InfraStudentApi.Student>();
+const subTabsName = ref('studentContact');
+const selectStudent = ref<InfraStudentRespVO>();
 const [FormModal, formModalApi] = useVbenModal({
   connectedComponent: Form,
   destroyOnClose: true,
 });
+const checkedIds = ref<number[]>([]);
 
-/** 刷新表格 */
+/** 刷新列表 */
 function handleRefresh() {
-  gridApi.query();
+  return gridApi.query();
 }
 
-/** 创建学生 */
-function handleCreate() {
-  formModalApi.setData(null).open();
-}
-
-/** 编辑学生 */
-function handleEdit(row: InfraStudentApi.Student) {
-  formModalApi.setData(row).open();
+/** 新增或编辑学生 */
+function handleForm(id?: number) {
+  formModalApi.setData({ id }).open();
 }
 
 /** 删除学生 */
-async function handleDelete(row: InfraStudentApi.Student) {
+async function handleDelete(row: InfraStudentRespVO) {
   const loadingInstance = ElLoading.service({
     text: $t('ui.actionMessage.deleting', [row.id]),
   });
   try {
-    await deleteStudent(row.id!);
+    // 发起删除
+    await deleteStudent(row.id);
     ElMessage.success($t('ui.actionMessage.deleteSuccess', [row.id]));
+    // 刷新列表
     handleRefresh();
   } finally {
     loadingInstance.close();
@@ -67,30 +65,31 @@ async function handleDeleteBatch() {
     text: $t('ui.actionMessage.deletingBatch'),
   });
   try {
+    // 发起批量删除
     await deleteStudentList(checkedIds.value);
     checkedIds.value = [];
     ElMessage.success($t('ui.actionMessage.deleteSuccess'));
+    // 刷新列表
     handleRefresh();
   } finally {
     loadingInstance.close();
   }
 }
 
-const checkedIds = ref<number[]>([]);
+/** 记录勾选的学生编号 */
 function handleRowCheckboxChange({
   records,
 }: {
-  records: InfraStudentApi.Student[];
+  records: InfraStudentRespVO[];
 }) {
-  checkedIds.value = records.map((item) => item.id!);
+  checkedIds.value = records.map((item) => item.id);
 }
 
-/** 导出表格 */
+/** 导出学生 */
 async function handleExport() {
   const data = await exportStudent(await gridApi.formApi.getValues());
   downloadFileFromBlobPart({ fileName: '学生.xls', source: data });
 }
-
 
 const [Grid, gridApi] = useVbenVxeGrid({
   formOptions: {
@@ -120,9 +119,9 @@ const [Grid, gridApi] = useVbenVxeGrid({
       refresh: true,
       search: true,
     },
-  } as VxeTableGridOptions<InfraStudentApi.Student>,
+  } as VxeTableGridOptions<InfraStudentRespVO>,
   gridEvents: {
-    cellClick: ({ row }: { row: InfraStudentApi.Student}) => {
+    cellClick: ({ row }: { row: InfraStudentRespVO }) => {
       selectStudent.value = row;
     },
     checkboxAll: handleRowCheckboxChange,
@@ -134,7 +133,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
 <template>
   <Page auto-content-height>
     <FormModal @success="handleRefresh" />
-   <div>
+  <div>
     <Grid table-title="学生列表">
       <template #toolbar-tools>
         <TableAction
@@ -144,7 +143,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
               type: 'primary',
               icon: ACTION_ICON.ADD,
               auth: ['infra:student:create'],
-              onClick: handleCreate,
+              onClick: () => handleForm(),
             },
             {
               label: $t('ui.actionTitle.export'),
@@ -173,7 +172,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
               link: true,
               icon: ACTION_ICON.EDIT,
               auth: ['infra:student:update'],
-              onClick: handleEdit.bind(null, row),
+              onClick: () => handleForm(row.id),
             },
             {
               label: $t('common.delete'),
@@ -190,7 +189,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
         />
       </template>
     </Grid>
-     <!-- 子表的表单 -->
+    <!-- 子表的列表 -->
     <ElTabs v-model="subTabsName" class="mt-2">
           <ElTabPane name="studentContact" label="学生联系人">
             <StudentContactList :student-id="selectStudent?.id" />

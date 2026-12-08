@@ -15,7 +15,7 @@ import cn.iocoder.yudao.framework.common.pojo.PageParam;
 public interface InfraCategoryService {
 
     /**
-     * 创建分类
+     * 新增分类
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -38,7 +38,7 @@ public interface InfraCategoryService {
 
 
     /**
-     * 获得分类
+     * 查询分类
      *
      * @param id 编号
      * @return 分类
@@ -46,7 +46,7 @@ public interface InfraCategoryService {
     InfraCategoryDO getCategory(Long id);
 
     /**
-     * 获得分类列表
+     * 查询分类列表
      *
      * @param listReqVO 查询条件
      * @return 分类列表

@@ -1,3 +1,34 @@
+<script setup lang="ts">
+import type { StudentTeacher } from '@/api/infra/demo'
+import { DICT_TYPE } from '@/utils/dict'
+import { dateFormatter } from '@/utils/formatTime'
+import { getStudentTeacherByStudentId } from '@/api/infra/demo'
+
+const props = defineProps<{
+  studentId?: number // 学生编号（主表的关联字段）
+}>()
+const loading = ref(false)
+const list = ref<StudentTeacher[]>([])
+
+/** 刷新列表 */
+async function handleRefresh() {
+  loading.value = true
+  try {
+    const data = await getStudentTeacherByStudentId(props.studentId)
+    if (!data) {
+      return
+    }
+    list.value.push(data)
+  } finally {
+    loading.value = false
+  }
+}
+
+
+/** 初始化 */
+onMounted(handleRefresh)
+</script>
+
 <template>
   <!-- 列表 -->
   <ContentWrap>
@@ -41,34 +72,3 @@
     </el-table>
   </ContentWrap>
 </template>
-<script setup lang="ts">
-import { DICT_TYPE } from '@/utils/dict'
-import { dateFormatter } from '@/utils/formatTime'
-import { StudentApi, StudentTeacher } from '@/api/infra/demo'
-
-const props = defineProps<{
-  studentId?: number // 学生编号（主表的关联字段）
-}>()
-const loading = ref(false) // 列表的加载中
-const list = ref<StudentTeacher[]>([]) // 列表的数据
-
-/** 查询列表 */
-const getList = async () => {
-  loading.value = true
-  try {
-    const data = await StudentApi.getStudentTeacherByStudentId(props.studentId)
-    if (!data) {
-      return
-    }
-    list.value.push(data)
-  } finally {
-    loading.value = false
-  }
-}
-
-
-/** 初始化 **/
-onMounted(() => {
-  getList()
-})
-</script>

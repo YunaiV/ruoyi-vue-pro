@@ -1,7 +1,8 @@
-#set ($apiName = "${table.moduleName.substring(0,1).toUpperCase()}${table.moduleName.substring(1)}${simpleClassName}Api")
+#parse("codegen/vue3_vben5_ele/schema/api/types.vm")
+<!-- ${table.classComment}#if ($table.templateType == 2)树表页#{else}列表页#end -->
 <script lang="ts" setup>
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
-import type { ${apiName} } from '#/api/${table.moduleName}/${table.businessName}';
+import type { ${respVOType} } from '#/api/${table.moduleName}/${table.businessName}';
 
 import { ref } from 'vue';
 
@@ -42,11 +43,10 @@ import ${subSimpleClassName}List from './modules/${subSimpleClassName_strikeCase
     #end
 #end
 
-#if ($table.templateType == 12 || $table.templateType == 11) ## 内嵌和erp情况
-/** 子表的列表 */
-const subTabsName = ref('$subClassNameVars.get(0)')
+#if ($table.templateType == 12 || $table.templateType == 11)## 内嵌和erp情况
+const subTabsName = ref('$subClassNameVars.get(0)');
 #if ($table.templateType == 11)
-const select${simpleClassName} = ref<${apiName}.${simpleClassName}>();
+const select${simpleClassName} = ref<${respVOType}>();
 #end
 #end
 const [FormModal, formModalApi] = useVbenModal({
@@ -58,64 +58,53 @@ const [ImportFormModal, importFormModalApi] = useVbenModal({
   connectedComponent: ${simpleClassName}Import,
   destroyOnClose: true,
 });
-
-/** 导入${table.classComment} */
-function handleImport() {
-  importFormModalApi.open();
-}
 #end
 #if (${table.templateType} == 2)## 树表特有：控制表格展开收缩
-
-/** 切换树形展开/收缩状态 */
 const isExpanded = ref(true);
-function handleExpand() {
-  isExpanded.value = !isExpanded.value;
-  gridApi.grid.setAllTreeExpand(isExpanded.value);
-}
+#end
+#if ($table.templateType != 2 && $deleteBatchEnable)
+const checkedIds = ref<number[]>([]);
 #end
 
-/** 刷新表格 */
+/** 刷新列表 */
 function handleRefresh() {
-#if ($table.templateType == 12) ## 内嵌情况
-  gridApi.reload();
+#if ($table.templateType == 12)## 内嵌情况：重新加载，收起已展开的子表
+  return gridApi.reload();
 #else
-  gridApi.query();
+  return gridApi.query();
 #end
 }
 
-/** 创建${table.classComment} */
-function handleCreate() {
-  formModalApi.setData(null).open();
+#if (${table.templateType} == 2)## 树表：支持新增下级
+/** 新增或编辑${table.classComment} */
+function handleForm(id?: number, ${treeParentColumn.javaField}?: number) {
+  formModalApi.setData({ id, ${treeParentColumn.javaField} }).open();
 }
-#if (${table.templateType} == 2)## 树表特有：新增下级
-
-/** 添加下级${table.classComment} */
-function handleAppend(row: ${apiName}.${simpleClassName}) {
-  formModalApi.setData({ ${treeParentColumn.javaField}: row.id }).open();
+#else
+/** 新增或编辑${table.classComment} */
+function handleForm(id?: number) {
+  formModalApi.setData({ id }).open();
 }
 #end
-
-/** 编辑${table.classComment} */
-function handleEdit(row: ${apiName}.${simpleClassName}) {
-  formModalApi.setData(row).open();
-}
 
 /** 删除${table.classComment} */
-async function handleDelete(row: ${apiName}.${simpleClassName}) {
+async function handleDelete(row: ${respVOType}) {
   const hideLoading = message.loading({
     content: $t('ui.actionMessage.deleting', [row.id]),
     duration: 0,
   });
   try {
-    await delete${simpleClassName}(row.id!);
+    // 发起删除
+    await delete${simpleClassName}(row.id#if ($voType == 20)!#end);
     message.success($t('ui.actionMessage.deleteSuccess', [row.id]));
+    // 刷新列表
     handleRefresh();
   } finally {
     hideLoading();
   }
 }
-
 #if ($table.templateType != 2 && $deleteBatchEnable)
+
 /** 批量删除${table.classComment} */
 async function handleDeleteBatch() {
   await confirm($t('ui.actionMessage.deleteBatchConfirm'));
@@ -124,31 +113,47 @@ async function handleDeleteBatch() {
     duration: 0,
   });
   try {
+    // 发起批量删除
     await delete${simpleClassName}List(checkedIds.value);
     checkedIds.value = [];
     message.success($t('ui.actionMessage.deleteSuccess'));
+    // 刷新列表
     handleRefresh();
   } finally {
     hideLoading();
   }
 }
 
-const checkedIds = ref<number[]>([]);
+/** 记录勾选的${table.classComment}编号 */
 function handleRowCheckboxChange({
   records,
 }: {
-  records: ${apiName}.${simpleClassName}[];
+  records: ${respVOType}[];
 }) {
-  checkedIds.value = records.map((item) => item.id!);
+  checkedIds.value = records.map((item) => item.id#if ($voType == 20)!#end);
 }
 #end
 
-/** 导出表格 */
+/** 导出${table.classComment} */
 async function handleExport() {
   const data = await export${simpleClassName}(await gridApi.formApi.getValues());
   downloadFileFromBlobPart({ fileName: '${table.classComment}.xls', source: data });
 }
+#if ($importEnable)
 
+/** 导入${table.classComment} */
+function handleImport() {
+  importFormModalApi.open();
+}
+#end
+#if (${table.templateType} == 2)## 树表特有：控制表格展开收缩
+
+/** 展开或折叠全部${table.classComment} */
+function handleToggleExpandAll() {
+  isExpanded.value = !isExpanded.value;
+  gridApi.grid.setAllTreeExpand(isExpanded.value);
+}
+#end
 
 const [Grid, gridApi] = useVbenVxeGrid({
   formOptions: {
@@ -205,11 +210,11 @@ const [Grid, gridApi] = useVbenVxeGrid({
       reserve: true,
     },
 #end
-  } as VxeTableGridOptions<${apiName}.${simpleClassName}>,
+  } as VxeTableGridOptions<${respVOType}>,
 #if (${table.templateType} == 11 || (${table.templateType} != 2 && $deleteBatchEnable))
   gridEvents: {
   #if(${table.templateType} == 11)
-    cellClick: ({ row }: { row: ${apiName}.${simpleClassName}}) => {
+    cellClick: ({ row }: { row: ${respVOType} }) => {
       select${simpleClassName}.value = row;
     },
   #end
@@ -228,13 +233,13 @@ const [Grid, gridApi] = useVbenVxeGrid({
 #if ($importEnable)
     <ImportFormModal @success="handleRefresh" />
 #end
-#if ($table.templateType == 11) ## erp情况
+#if ($table.templateType == 11)## erp情况
   <div>
 #end
     <Grid table-title="${table.classComment}列表">
-        #if ($table.templateType == 12) ## 内嵌情况
+        #if ($table.templateType == 12)## 内嵌情况
           <template #expand_content="{ row }">
-            <!-- 子表的表单 -->
+            <!-- 子表的列表 -->
             <Tabs v-model:active-key="subTabsName" class="mx-8">
                 #foreach ($subTable in $subTables)
                     #set ($index = $foreach.count - 1)
@@ -256,13 +261,13 @@ const [Grid, gridApi] = useVbenVxeGrid({
               type: 'primary',
               icon: ACTION_ICON.ADD,
               auth: ['${table.moduleName}:${simpleClassName_strikeCase}:create'],
-              onClick: handleCreate,
+              onClick: () => handleForm(),
             },
             #if (${table.templateType} == 2)## 树表特有：展开/收缩按钮
             {
               label: isExpanded ? '收缩' : '展开',
               type: 'primary',
-              onClick: handleExpand,
+              onClick: handleToggleExpandAll,
             },
             #end
 #if ($importEnable)
@@ -303,7 +308,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
               type: 'link',
               icon: ACTION_ICON.ADD,
               auth: ['${table.moduleName}:${simpleClassName_strikeCase}:create'],
-              onClick: handleAppend.bind(null, row),
+              onClick: () => handleForm(undefined, row.id),
             },
             #end
             {
@@ -311,7 +316,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
               type: 'link',
               icon: ACTION_ICON.EDIT,
               auth: ['${table.moduleName}:${simpleClassName_strikeCase}:update'],
-              onClick: handleEdit.bind(null, row),
+              onClick: () => handleForm(row.id),
             },
             {
               label: $t('common.delete'),
@@ -328,8 +333,8 @@ const [Grid, gridApi] = useVbenVxeGrid({
         />
       </template>
     </Grid>
-#if ($table.templateType == 11) ## erp情况
-    <!-- 子表的表单 -->
+#if ($table.templateType == 11)## erp情况
+    <!-- 子表的列表 -->
     <Tabs v-model:active-key="subTabsName" class="mt-2">
         #foreach ($subTable in $subTables)
             #set ($index = $foreach.count - 1)

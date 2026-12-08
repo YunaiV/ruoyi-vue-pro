@@ -41,7 +41,7 @@ public class InfraStudentController {
     private InfraStudentService studentService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建学生")
+    @Operation(summary = "新增学生")
     @PreAuthorize("@ss.hasPermission('infra:student:create')")
     public CommonResult<Long> createStudent(@Valid @RequestBody InfraStudentSaveReqVO createReqVO) {
         return success(studentService.createStudent(createReqVO));
@@ -74,7 +74,7 @@ public class InfraStudentController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得学生")
+    @Operation(summary = "查询学生")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('infra:student:query')")
     public CommonResult<InfraStudentRespVO> getStudent(@RequestParam("id") Long id) {
@@ -83,7 +83,7 @@ public class InfraStudentController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得学生分页")
+    @Operation(summary = "查询学生分页")
     @PreAuthorize("@ss.hasPermission('infra:student:query')")
     public CommonResult<PageResult<InfraStudentRespVO>> getStudentPage(@Valid InfraStudentPageReqVO pageReqVO) {
         PageResult<InfraStudentDO> pageResult = studentService.getStudentPage(pageReqVO);
@@ -103,20 +103,18 @@ public class InfraStudentController {
                         BeanUtils.toBean(list, InfraStudentRespVO.class));
     }
 
-    // ==================== 子表（学生联系人） ====================
 
     @GetMapping("/student-contact/list-by-student-id")
-    @Operation(summary = "获得学生联系人列表")
+    @Operation(summary = "查询学生联系人列表")
     @Parameter(name = "studentId", description = "学生编号")
     @PreAuthorize("@ss.hasPermission('infra:student:query')")
     public CommonResult<List<InfraStudentContactDO>> getStudentContactListByStudentId(@RequestParam("studentId") Long studentId) {
         return success(studentService.getStudentContactListByStudentId(studentId));
     }
 
-    // ==================== 子表（学生班主任） ====================
 
     @GetMapping("/student-teacher/get-by-student-id")
-    @Operation(summary = "获得学生班主任")
+    @Operation(summary = "查询学生班主任")
     @Parameter(name = "studentId", description = "学生编号")
     @PreAuthorize("@ss.hasPermission('infra:student:query')")
     public CommonResult<InfraStudentTeacherDO> getStudentTeacherByStudentId(@RequestParam("studentId") Long studentId) {

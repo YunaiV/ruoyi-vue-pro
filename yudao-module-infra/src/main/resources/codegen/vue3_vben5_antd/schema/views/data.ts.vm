@@ -1,7 +1,7 @@
-#set ($apiName = "${table.moduleName.substring(0,1).toUpperCase()}${table.moduleName.substring(1)}${simpleClassName}Api")
+#parse("codegen/vue3_vben5_ele/schema/api/types.vm")
 import type { VbenFormSchema } from '#/adapter/form';
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
-import type { ${apiName} } from '#/api/${table.moduleName}/${table.businessName}';
+import type { ${respVOType}#if ($saveReqVOType != $respVOType), ${saveReqVOType}#end#foreach ($subSimpleClassName in $subSimpleClassNames), ${subSimpleClassName}#end } from '#/api/${table.moduleName}/${table.businessName}';
 
 import { DICT_TYPE } from '@vben/constants';
 ## 特殊：集合字段的字典标签展示，需要使用 getDictLabel
@@ -40,7 +40,7 @@ import { getRangePickerDefaultProps } from '#/utils';
 #end
 
 /** 新增/修改的表单 */
-export function useFormSchema(): VbenFormSchema[] {
+export function useFormSchema(): VbenFormSchema<${saveReqVOType}>[] {
   return [
     {
       fieldName: 'id',
@@ -58,7 +58,7 @@ export function useFormSchema(): VbenFormSchema[] {
       componentProps: {
         allowClear: true,
         api: async () => {
-          const data: Partial<${apiName}.${simpleClassName}>[] = await get${simpleClassName}List({}); // 顶级节点只有编号、名称，所以使用 Partial
+          const data: Partial<${respVOType}>[] = await get${simpleClassName}List({}); // 顶级节点只有编号、名称，所以使用 Partial
           data.unshift({
             id: 0,
             ${treeNameColumn.javaField}: '顶级${table.classComment}',
@@ -234,12 +234,12 @@ export function useGridFormSchema(): VbenFormSchema[] {
 }
 
 /** 列表的字段 */
-export function useGridColumns(): VxeTableGridOptions<${apiName}.${simpleClassName}>['columns'] {
+export function useGridColumns(): VxeTableGridOptions<${respVOType}>['columns'] {
   return [
 #if ($table.templateType != 2 && $deleteBatchEnable)
   { type: 'checkbox', width: 40 },
 #end
-#if ($table.templateType == 12) ## 内嵌情况
+#if ($table.templateType == 12)## 内嵌情况
       { type: 'expand', width: 80, slots: { content: 'expand_content' } },
 #end
 #foreach($column in $columns)
@@ -287,11 +287,9 @@ export function useGridColumns(): VxeTableGridOptions<${apiName}.${simpleClassNa
     #set ($subSimpleClassName = $subSimpleClassNames.get($index))
     #set ($subJoinColumn = $subJoinColumns.get($index))##当前 join 字段
     #set ($subSimpleClassName_strikeCase = $subSimpleClassName_strikeCases.get($index))
-// ==================== 子表（$subTable.classComment） ====================
-
-#if ($table.templateType == 11) ## erp 情况
-/** 新增/修改的表单 */
-export function use${subSimpleClassName}FormSchema(): VbenFormSchema[] {
+#if ($table.templateType == 11)## erp 情况
+/** ${subTable.classComment}新增/修改的表单 */
+export function use${subSimpleClassName}FormSchema(): VbenFormSchema<${subSimpleClassName}>[] {
     return [
         {
             fieldName: 'id',
@@ -317,7 +315,7 @@ export function use${subSimpleClassName}FormSchema(): VbenFormSchema[] {
                     #elseif ($javaType == "Boolean")
                         #set ($dictMethod = "boolean")
                     #end
-                    #if ( $column.id == $subJoinColumn.id) ## 特殊：忽略主子表的 join 字段，不用填写
+                    #if ( $column.id == $subJoinColumn.id)## 特殊：忽略主子表的 join 字段，不用填写
                     #else
                         {
                             fieldName: '${javaField}',
@@ -397,7 +395,7 @@ export function use${subSimpleClassName}FormSchema(): VbenFormSchema[] {
     ];
 }
 
-/** 列表的搜索表单 */
+/** ${subTable.classComment}列表的搜索表单 */
 export function use${subSimpleClassName}GridFormSchema(): VbenFormSchema[] {
     return [
         #foreach($column in $subColumns)
@@ -448,8 +446,8 @@ export function use${subSimpleClassName}GridFormSchema(): VbenFormSchema[] {
     ];
 }
 
-/** 列表的字段 */
-export function use${subSimpleClassName}GridColumns(): VxeTableGridOptions<${apiName}.${subSimpleClassName}>['columns'] {
+/** ${subTable.classComment}列表的字段 */
+export function use${subSimpleClassName}GridColumns(): VxeTableGridOptions<${subSimpleClassName}>['columns'] {
     return [
         #if ($table.templateType != 2 && $deleteBatchEnable)
             { type: 'checkbox', width: 40 },
@@ -489,13 +487,13 @@ export function use${subSimpleClassName}GridColumns(): VxeTableGridOptions<${api
 }
 
 #else
-    #if ($subTable.subJoinMany) ## 一对多
-    /** 新增/修改列表的字段 */
-    export function use${subSimpleClassName}GridEditColumns(): VxeTableGridOptions<${apiName}.${subSimpleClassName}>['columns'] {
+    #if ($subTable.subJoinMany)## 一对多
+    /** ${subTable.classComment}新增/修改列表的字段 */
+    export function use${subSimpleClassName}GridEditColumns(): VxeTableGridOptions<${subSimpleClassName}>['columns'] {
         return [
             #foreach($column in $subColumns)
                 #if ($column.createOperation || $column.updateOperation)
-                    #if (!$column.primaryKey && $column.id != $subJoinColumn.id) ## 特殊：忽略主子表的 join 字段，不用填写；编辑列跟随新增、修改操作，与表格的编辑插槽一致
+                    #if (!$column.primaryKey && $column.id != $subJoinColumn.id)## 特殊：忽略主子表的 join 字段，不用填写；编辑列跟随新增、修改操作，与表格的编辑插槽一致
                         #set ($dictType = $column.dictType)
                         #set ($javaType = $column.javaType)
                         #set ($javaField = $column.javaField)
@@ -539,8 +537,8 @@ export function use${subSimpleClassName}GridColumns(): VxeTableGridOptions<${api
     }
 
     #else
-    /** 新增/修改的表单 */
-    export function use${subSimpleClassName}FormSchema(): VbenFormSchema[] {
+    /** ${subTable.classComment}新增/修改的表单 */
+    export function use${subSimpleClassName}FormSchema(): VbenFormSchema<${subSimpleClassName}>[] {
         return [
             {
                 fieldName: 'id',
@@ -566,7 +564,7 @@ export function use${subSimpleClassName}GridColumns(): VxeTableGridOptions<${api
                         #elseif ($javaType == "Boolean")
                             #set ($dictMethod = "boolean")
                         #end
-                        #if ( $column.id == $subJoinColumn.id) ## 特殊：忽略主子表的 join 字段，不用填写
+                        #if ( $column.id == $subJoinColumn.id)## 特殊：忽略主子表的 join 字段，不用填写
                         #else
                             {
                                 fieldName: '${javaField}',
@@ -647,9 +645,9 @@ export function use${subSimpleClassName}GridColumns(): VxeTableGridOptions<${api
     }
 
     #end
-    #if ($table.templateType == 12) ## 内嵌情况
-    /** 列表的字段 */
-    export function use${subSimpleClassName}GridColumns(): VxeTableGridOptions<${apiName}.${subSimpleClassName}>['columns'] {
+    #if ($table.templateType == 12)## 内嵌情况
+    /** ${subTable.classComment}列表的字段 */
+    export function use${subSimpleClassName}GridColumns(): VxeTableGridOptions<${subSimpleClassName}>['columns'] {
         return [
             #foreach($column in $subColumns)
                 #if ($column.listOperationResult)

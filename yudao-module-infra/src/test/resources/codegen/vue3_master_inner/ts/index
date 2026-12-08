@@ -1,97 +1,115 @@
 import request from '@/config/axios'
 import type { Dayjs } from 'dayjs';
 
-/** 学生联系人信息 */
+/** 学生分页 Request VO */
+export interface InfraStudentPageReqVO extends PageParam {
+  name?: string // 名字
+  birthday?: string // 出生日期
+  sex?: number // 性别
+  enabled?: boolean // 是否有效
+  createTime?: string[] // 创建时间
+}
+
+/** 学生新增/修改 Request VO */
+export interface InfraStudentSaveReqVO {
+  id?: number // 编号
+  name: string // 名字
+  description: string // 简介
+  birthday: string | Dayjs // 出生日期
+  sex: number // 性别
+  enabled: boolean // 是否有效
+  avatar: string // 头像
+  video: string // 附件
+  memo: string // 备注
+  studentContacts?: StudentContact[] // 学生联系人列表
+  studentTeacher?: StudentTeacher // 学生班主任
+}
+
+/** 学生 Response VO */
+export interface InfraStudentRespVO {
+  id: number // 编号
+  name: string // 名字
+  description: string // 简介
+  birthday: string | Dayjs // 出生日期
+  sex: number // 性别
+  enabled: boolean // 是否有效
+  avatar: string // 头像
+  video: string // 附件
+  memo: string // 备注
+  createTime?: string | Dayjs // 创建时间
+}
+
+/** 学生联系人（后端直接使用 InfraStudentContactDO） */
 export interface StudentContact {
-          id: number; // 编号
-          studentId?: number; // 学生编号
-          name?: string; // 名字
-          description?: string; // 简介
-          birthday?: string | Dayjs; // 出生日期
-          sex?: number; // 性别
-          enabled?: boolean; // 是否有效
-          avatar?: string; // 头像
-          video: string; // 附件
-          memo?: string; // 备注
+  id?: number // 编号
+  studentId?: number // 学生编号
+  name: string // 名字
+  description: string // 简介
+  birthday: string | Dayjs // 出生日期
+  sex: number // 性别
+  enabled: boolean // 是否有效
+  avatar: string // 头像
+  video?: string // 附件
+  memo: string // 备注
+  createTime?: string | Dayjs // 创建时间
 }
 
-/** 学生班主任信息 */
+/** 学生班主任（后端直接使用 InfraStudentTeacherDO） */
 export interface StudentTeacher {
-          id: number; // 编号
-          studentId?: number; // 学生编号
-          name?: string; // 名字
-          description?: string; // 简介
-          birthday?: string | Dayjs; // 出生日期
-          sex?: number; // 性别
-          enabled?: boolean; // 是否有效
-          avatar?: string; // 头像
-          video: string; // 附件
-          memo?: string; // 备注
+  id?: number // 编号
+  studentId?: number // 学生编号
+  name: string // 名字
+  description: string // 简介
+  birthday: string | Dayjs // 出生日期
+  sex: number // 性别
+  enabled: boolean // 是否有效
+  avatar: string // 头像
+  video?: string // 附件
+  memo: string // 备注
+  createTime?: string | Dayjs // 创建时间
 }
 
-/** 学生信息 */
-export interface Student {
-          id: number; // 编号
-          name?: string; // 名字
-          description?: string; // 简介
-          birthday?: string | Dayjs; // 出生日期
-          sex?: number; // 性别
-          enabled?: boolean; // 是否有效
-          avatar?: string; // 头像
-          video?: string; // 附件
-          memo?: string; // 备注
-            studentContacts?: StudentContact[]
-          studentTeacher?: StudentTeacher
+/** 查询学生分页 */
+export const getStudentPage = async (params: InfraStudentPageReqVO) => {
+  return await request.get<PageResult<InfraStudentRespVO[]>>({ url: `/infra/student/page`, params })
 }
 
-// 学生 API
-export const StudentApi = {
-  // 查询学生分页
-  getStudentPage: async (params: any) => {
-    return await request.get({ url: `/infra/student/page`, params })
-  },
+/** 查询学生 */
+export const getStudent = async (id: number) => {
+  return await request.get<InfraStudentRespVO>({ url: `/infra/student/get?id=` + id })
+}
 
-  // 查询学生详情
-  getStudent: async (id: number) => {
-    return await request.get({ url: `/infra/student/get?id=` + id })
-  },
+/** 新增学生 */
+export const createStudent = async (data: InfraStudentSaveReqVO) => {
+  return await request.post<number>({ url: `/infra/student/create`, data })
+}
 
-  // 新增学生
-  createStudent: async (data: Student) => {
-    return await request.post({ url: `/infra/student/create`, data })
-  },
+/** 更新学生 */
+export const updateStudent = async (data: InfraStudentSaveReqVO) => {
+  return await request.put<boolean>({ url: `/infra/student/update`, data })
+}
 
-  // 修改学生
-  updateStudent: async (data: Student) => {
-    return await request.put({ url: `/infra/student/update`, data })
-  },
+/** 删除学生 */
+export const deleteStudent = async (id: number) => {
+  return await request.delete<boolean>({ url: `/infra/student/delete?id=` + id })
+}
 
-  // 删除学生
-  deleteStudent: async (id: number) => {
-    return await request.delete({ url: `/infra/student/delete?id=` + id })
-  },
+/** 批量删除学生 */
+export const deleteStudentList = async (ids: number[]) => {
+  return await request.delete<boolean>({ url: `/infra/student/delete-list?ids=${ids.join(',')}` })
+}
 
-  /** 批量删除学生 */
-  deleteStudentList: async (ids: number[]) => {
-    return await request.delete({ url: `/infra/student/delete-list?ids=${ids.join(',')}` })
-  },
+/** 导出学生 Excel */
+export const exportStudent = async (params: InfraStudentPageReqVO) => {
+  return await request.download<Blob>({ url: `/infra/student/export-excel`, params })
+}
 
-  // 导出学生 Excel
-  exportStudent: async (params) => {
-    return await request.download({ url: `/infra/student/export-excel`, params })
-  },
+/** 查询学生联系人列表 */
+export const getStudentContactListByStudentId = async (studentId: number) => {
+  return await request.get<StudentContact[]>({ url: `/infra/student/student-contact/list-by-student-id?studentId=` + studentId })
+}
 
-// ==================== 子表（学生联系人） ====================
-
-  // 获得学生联系人列表
-  getStudentContactListByStudentId: async (studentId) => {
-    return await request.get({ url: `/infra/student/student-contact/list-by-student-id?studentId=` + studentId })
-  },
-
-// ==================== 子表（学生班主任） ====================
-
-  // 获得学生班主任
-  getStudentTeacherByStudentId: async (studentId) => {
-    return await request.get({ url: `/infra/student/student-teacher/get-by-student-id?studentId=` + studentId })
-  }
+/** 查询学生班主任 */
+export const getStudentTeacherByStudentId = async (studentId: number) => {
+  return await request.get<StudentTeacher | null>({ url: `/infra/student/student-teacher/get-by-student-id?studentId=` + studentId })
 }

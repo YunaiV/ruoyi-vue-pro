@@ -1,6 +1,7 @@
+<!-- 学生新增和编辑表单 -->
 <script lang="ts" setup>
 import type { Rule } from 'ant-design-vue/es/form';
-import type { StudentApi } from '#/api/infra/demo';
+import type { InfraStudentSaveReqVO } from '#/api/infra/demo';
 
 import { computed, ref } from 'vue';
 
@@ -10,16 +11,16 @@ import { getDictOptions } from '@vben/hooks';
 import { Tinymce as RichTextarea } from '#/components/tinymce';
 import { ImageUpload, FileUpload } from "#/components/upload";
 import { message, Tabs, Form, Input, Textarea, Select, RadioGroup, Radio, DatePicker } from 'ant-design-vue';
-  import StudentContactForm from './student-contact-form.vue'
-  import StudentTeacherForm from './student-teacher-form.vue'
+import StudentContactForm from './student-contact-form.vue';
+import StudentTeacherForm from './student-teacher-form.vue';
 
 import { $t } from '#/locales';
 import { getStudent, createStudent, updateStudent } from '#/api/infra/demo';
 
-const emit = defineEmits(['success']);
+const emit = defineEmits<{ success: [] }>();
 
 const formRef = ref();
-const formData = ref<Partial<StudentApi.Student>>({
+const formData = ref<Partial<InfraStudentSaveReqVO>>({
         id: undefined,
         name: undefined,
         description: undefined,
@@ -40,16 +41,11 @@ const rules: Record<string, Rule[]> = {
         video: [{ required: true, message: '附件不能为空', trigger: 'blur' }],
         memo: [{ required: true, message: '备注不能为空', trigger: 'blur' }],
 };
-const getTitle = computed(() => {
-  return formData.value?.id
-    ? $t('ui.actionTitle.edit', ['学生'])
-    : $t('ui.actionTitle.create', ['学生']);
-});
+const title = computed(() => `${formData.value?.id ? '编辑' : '新增'}学生`);
 
-  /** 子表的表单 */
-  const subTabsName = ref('studentContact')
-      const studentContactFormRef = ref<InstanceType<typeof StudentContactForm>>()
-      const studentTeacherFormRef = ref<InstanceType<typeof StudentTeacherForm>>()
+const subTabsName = ref('studentContact');
+const studentContactFormRef = ref<InstanceType<typeof StudentContactForm>>();
+const studentTeacherFormRef = ref<InstanceType<typeof StudentTeacherForm>>();
 
 /** 重置表单 */
 function resetForm() {
@@ -68,30 +64,29 @@ function resetForm() {
 }
 
 
-const [Modal, modalApi] = useVbenModal({
+const [Modal, modalApi] = useVbenModal<{ id?: number }>({
   async onConfirm() {
+    // 校验表单
     await formRef.value?.validate();
-            // 校验子表单
-             if (!studentContactFormRef.value?.validate()) {
-              subTabsName.value = 'studentContact';
-              return;
-            }
-            try {
-              await studentTeacherFormRef.value?.validate()
-            } catch (e) {
-              subTabsName.value = 'studentTeacher'
-              return
-            }
-    modalApi.lock();
-    // 提交表单
-    const data = formData.value as StudentApi.Student;
-            // 拼接子表的数据
-            data.studentContacts = studentContactFormRef.value?.getData();
-            data.studentTeacher = studentTeacherFormRef.value?.getValues();
+    if (!studentContactFormRef.value?.validate()) {
+      subTabsName.value = 'studentContact';
+      return;
+    }
     try {
+      await studentTeacherFormRef.value?.validate();
+    } catch {
+      subTabsName.value = 'studentTeacher';
+      return;
+    }
+    modalApi.lock();
+    try {
+      // 提交请求
+      const data = formData.value as InfraStudentSaveReqVO;
+      data.studentContacts = studentContactFormRef.value?.getData();
+      data.studentTeacher = studentTeacherFormRef.value?.getValues();
       await (formData.value?.id ? updateStudent(data) : createStudent(data));
-      // 关闭并提示
       await modalApi.close();
+      // 发送操作成功的事件
       emit('success');
       message.success({
         content: $t('ui.actionMessage.operationSuccess'),
@@ -105,26 +100,24 @@ const [Modal, modalApi] = useVbenModal({
       resetForm()
       return;
     }
-    // 加载数据
-    let data = modalApi.getData() as StudentApi.Student;
-    if (!data) {
-      return;
+    const data = modalApi.getData();
+    if (!data?.id) return;
+    formData.value = { id: data.id };
+    modalApi.lock();
+    try {
+      formData.value = await getStudent(data.id);
+    } catch (error) {
+      await modalApi.close();
+      throw error;
+    } finally {
+      modalApi.unlock();
     }
-    if (data.id) {
-      modalApi.lock();
-      try {
-        data = await getStudent(data.id);
-      } finally {
-        modalApi.unlock();
-      }
-    }
-    formData.value = data;
   },
 });
 </script>
 
 <template>
-  <Modal :title="getTitle">
+  <Modal :title="title">
     <Form
       ref="formRef"
       :model="formData"
@@ -177,7 +170,7 @@ const [Modal, modalApi] = useVbenModal({
               <RichTextarea v-model="formData.memo" height="500px" />
             </Form.Item>
     </Form>
-          <!-- 子表的表单 -->
+      <!-- 子表的表单 -->
       <Tabs v-model:active-key="subTabsName">
           <Tabs.TabPane key="studentContact" tab="学生联系人" force-render>
             <StudentContactForm ref="studentContactFormRef" :student-id="formData?.id" />

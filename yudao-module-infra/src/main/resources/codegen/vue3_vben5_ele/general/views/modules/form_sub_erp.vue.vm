@@ -2,9 +2,11 @@
 #set ($subColumns = $subColumnsList.get($subIndex))##当前字段数组
 #set ($subJoinColumn = $subJoinColumns.get($subIndex))##当前 join 字段
 #set ($subSimpleClassName = $subSimpleClassNames.get($subIndex))
+#set ($subClassNameVar = $subClassNameVars.get($subIndex))
 <script lang="ts" setup>
-  import type { ${simpleClassName}Api } from '#/api/${table.moduleName}/${table.businessName}';
   import type { FormRules } from 'element-plus';
+
+  import type { ${subSimpleClassName} } from '#/api/${table.moduleName}/${table.businessName}';
 
   import { computed, ref, reactive } from 'vue';
 
@@ -29,15 +31,11 @@
 
   import { get${subSimpleClassName}, create${subSimpleClassName}, update${subSimpleClassName} } from '#/api/${table.moduleName}/${table.businessName}';
 
-  const emit = defineEmits(['success']);
-  const getTitle = computed(() => {
-    return formData.value?.id
-        ? $t('ui.actionTitle.edit', ['${subTable.classComment}'])
-        : $t('ui.actionTitle.create', ['${subTable.classComment}']);
-  });
+  const emit = defineEmits<{ success: [] }>();
 
+  const title = computed(() => `#[[${formData.value?.id ? '编辑' : '新增'}]]#${subTable.classComment}`);
   const formRef = ref();
-  const formData = ref<Partial<${simpleClassName}Api.${subSimpleClassName}>>({
+  const formData = ref<Partial<${subSimpleClassName}>>({
     #foreach ($column in $subColumns)
       #if ($column.createOperation || $column.updateOperation)
         #if ($column.htmlType == "checkbox")
@@ -61,17 +59,17 @@
     #end
   });
 
-  const [Modal, modalApi] = useVbenModal({
+  const [Modal, modalApi] = useVbenModal<{ id?: number; ${subJoinColumn.javaField}: number }>({
     async onConfirm() {
+      // 校验表单
       await formRef.value?.validate();
-
       modalApi.lock();
-      // 提交表单
-      const data = formData.value as ${simpleClassName}Api.${subSimpleClassName};
       try {
+        // 提交请求
+        const data = formData.value as ${subSimpleClassName};
         await (formData.value?.id ? update${subSimpleClassName}(data) : create${subSimpleClassName}(data));
-        // 关闭并提示
         await modalApi.close();
+        // 发送操作成功的事件
         emit('success');
         ElMessage.success($t('ui.actionMessage.operationSuccess'));
       } finally {
@@ -83,34 +81,34 @@
         resetForm()
         return;
       }
-
-      // 加载数据
-      let data = modalApi.getData() as ${simpleClassName}Api.${subSimpleClassName};
-      if (!data) {
-        return;
-      }
+      const data = modalApi.getData();
+      if (!data) return;
+      let ${subClassNameVar}: Partial<${subSimpleClassName}> = { ${subJoinColumn.javaField}: data.${subJoinColumn.javaField} };
       if (data.id) {
+        formData.value = { id: data.id, ${subJoinColumn.javaField}: data.${subJoinColumn.javaField} };
         modalApi.lock();
         try {
-          data = await get${subSimpleClassName}(data.id);
+          ${subClassNameVar} = await get${subSimpleClassName}(data.id);
+        } catch (error) {
+          await modalApi.close();
+          throw error;
         } finally {
           modalApi.unlock();
         }
       }
-      // 设置到 values
-      formData.value = data;
 #foreach ($column in $codegenHelper.getCollectionFormColumns($subColumns))
 #if ($codegenHelper.isLongCollection($column))## Long 集合：转换为字符串，与字符串的字典值一致，避免精度丢失
-      formData.value.${column.javaField} = (formData.value.${column.javaField} ?? []).map(String); // 多选字段：历史数据可能为 null
+      ${subClassNameVar}.${column.javaField} = (${subClassNameVar}.${column.javaField} ?? []).map(String); // 多选字段：历史数据可能为 null
 #else
-      formData.value.${column.javaField} ??= []; // 多选字段：历史数据可能为 null
+      ${subClassNameVar}.${column.javaField} ??= []; // 多选字段：历史数据可能为 null
 #end
 #end
+      formData.value = ${subClassNameVar};
     },
   });
 
   /** 重置表单 */
-  const resetForm = () => {
+  function resetForm() {
     formData.value = {
       #foreach ($column in $subColumns)
         #if ($column.createOperation || $column.updateOperation)
@@ -127,7 +125,7 @@
 </script>
 
 <template>
-  <Modal :title="getTitle">
+  <Modal :title="title">
     <ElForm
       ref="formRef"
       :model="formData"

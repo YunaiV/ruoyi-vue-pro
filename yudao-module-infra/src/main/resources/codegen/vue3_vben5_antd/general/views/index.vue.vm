@@ -1,3 +1,4 @@
+#parse("codegen/vue3_vben5_ele/schema/api/types.vm")
 #set ($rangePickerEnable = false)## 搜索：日期的范围查询
 #set ($datePickerEnable = false)## 搜索：日期的非范围查询
 #set ($formatDateTimeEnable = false)## 列表：日期时间字段
@@ -11,8 +12,9 @@
     #set ($formatDateTimeEnable = true)
   #end
 #end
+<!-- ${table.classComment}#if ($table.templateType == 2)树表页#{else}列表页#end -->
 <script lang="ts" setup>
-import type { ${simpleClassName}Api } from '#/api/${table.moduleName}/${table.businessName}';
+import type { ${respVOType} } from '#/api/${table.moduleName}/${table.businessName}';
 
 import { ref, h, reactive, onMounted } from 'vue';
 
@@ -35,7 +37,7 @@ import { getRangePickerDefaultProps } from '#/utils/rangePickerProps';
     #foreach ($subSimpleClassName in $subSimpleClassNames)
     #set ($index = $foreach.count - 1)
     #set ($subSimpleClassName_strikeCase = $subSimpleClassName_strikeCases.get($index))
-    import ${subSimpleClassName}List from './modules/${subSimpleClassName_strikeCase}-list.vue'
+import ${subSimpleClassName}List from './modules/${subSimpleClassName_strikeCase}-list.vue';
     #end
 #end
 
@@ -49,13 +51,14 @@ import { get${simpleClassName}Page, delete${simpleClassName},#if ($deleteBatchEn
 import ${simpleClassName}Import from './modules/import-form.vue';
 #end
 
-#if ($table.templateType == 12 || $table.templateType == 11) ## 内嵌和erp情况
-/** 子表的列表 */
-const subTabsName = ref('$subClassNameVars.get(0)')
+#if ($table.templateType == 12 || $table.templateType == 11)## 内嵌和erp情况
+const subTabsName = ref('$subClassNameVars.get(0)');
 #if ($table.templateType == 11)
-const select${simpleClassName} = ref<${simpleClassName}Api.${simpleClassName}>();
-async function onCellClick({ row }: { row: ${simpleClassName}Api.${simpleClassName} }) {
-  select${simpleClassName}.value = row
+const select${simpleClassName} = ref<${respVOType}>();
+
+/** 选中${table.classComment}，联动下方子表 */
+function handleCellClick({ row }: { row: ${respVOType} }) {
+  select${simpleClassName}.value = row;
 }
 #end
 #end
@@ -64,7 +67,7 @@ const loading = ref(true) // 列表的加载中
 #if ( $table.templateType == 2 )
 const list = ref<any[]>([]) // 树列表的数据
 #else
-const list = ref<${simpleClassName}Api.${simpleClassName}[]>([]) // 列表的数据
+const list = ref<${respVOType}[]>([]) // 列表的数据
 #end
 
 ## 特殊：树表专属逻辑（树不需要分页接口）
@@ -86,8 +89,8 @@ const queryParams = reactive({
 const queryFormRef = ref() // 搜索的表单
 const exportLoading = ref(false) // 导出的加载中
 
-/** 查询列表 */
-async function getList() {
+/** 刷新列表 */
+async function handleRefresh() {
   loading.value = true
   try {
     const params = cloneDeep(queryParams) as any;
@@ -100,7 +103,7 @@ async function getList() {
               #end
           #end
       #end
-      ## 特殊：树表专属逻辑（树不需要分页接口）
+## 特殊：树表专属逻辑（树不需要分页接口）
       #if ( $table.templateType == 2 )
         list.value = await get${simpleClassName}List(params);
       #else
@@ -113,16 +116,16 @@ async function getList() {
   }
 }
 
-/** 搜索按钮操作 */
+/** 搜索列表 */
 function handleQuery() {
 #if ( $table.templateType != 2 )
   queryParams.pageNo = 1
 #end
-  getList()
+  handleRefresh()
 }
 
-/** 重置按钮操作 */
-function resetQuery() {
+/** 重置搜索条件 */
+function handleReset() {
   queryFormRef.value.resetFields()
   handleQuery()
 }
@@ -143,33 +146,29 @@ function handleImport() {
 }
 #end
 
-/** 创建${table.classComment} */
-function handleCreate() {
-  formModalApi.setData(null).open();
+/** 新增或编辑${table.classComment} */
+#if (${table.templateType} == 2)## 树表：支持新增下级
+function handleForm(id?: number, ${treeParentColumn.javaField}?: number) {
+  formModalApi.setData({ id, ${treeParentColumn.javaField} }).open();
 }
-
-/** 编辑${table.classComment} */
-function handleEdit(row: ${simpleClassName}Api.${simpleClassName}) {
-  formModalApi.setData(row).open();
-}
-
-#if (${table.templateType} == 2)## 树表特有：新增下级
-/** 新增下级${table.classComment} */
-function handleAppend(row: ${simpleClassName}Api.${simpleClassName}) {
-  formModalApi.setData({ ${treeParentColumn.javaField}: row.id }).open();
+#else
+function handleForm(id?: number) {
+  formModalApi.setData({ id }).open();
 }
 #end
 
 /** 删除${table.classComment} */
-async function handleDelete(row: ${simpleClassName}Api.${simpleClassName}) {
+async function handleDelete(row: ${respVOType}) {
   const hideLoading = message.loading({
     content: $t('ui.actionMessage.deleting', [row.id]),
     duration: 0,
   });
   try {
-    await delete${simpleClassName}(row.id!);
+    // 发起删除
+    await delete${simpleClassName}(row.id#if ($voType == 20)!#end);
     message.success($t('ui.actionMessage.deleteSuccess', [row.id]));
-    await getList();
+    // 刷新列表
+    await handleRefresh();
   } finally {
     hideLoading();
   }
@@ -183,26 +182,30 @@ async function handleDeleteBatch() {
     duration: 0,
   });
   try {
+    // 发起批量删除
     await delete${simpleClassName}List(checkedIds.value);
     checkedIds.value = [];
     message.success($t('ui.actionMessage.deleteSuccess'));
-    await getList();
+    // 刷新列表
+    await handleRefresh();
   } finally {
     hideLoading();
   }
 }
 
-const checkedIds = ref<number[]>([])
+const checkedIds = ref<number[]>([]); // 勾选的${table.classComment}编号
+
+/** 记录勾选的${table.classComment}编号 */
 function handleRowCheckboxChange({
   records,
 }: {
-  records: ${simpleClassName}Api.${simpleClassName}[];
+  records: ${respVOType}[];
 }) {
-  checkedIds.value = records.map((item) => item.id!);
+  checkedIds.value = records.map((item) => item.id#if ($voType == 20)!#end);
 }
 #end
 
-/** 导出表格 */
+/** 导出${table.classComment} */
 async function handleExport() {
 try {
   exportLoading.value = true;
@@ -225,9 +228,10 @@ try {
 
 
 #if (${table.templateType} == 2)
-/** 切换树形展开/收缩状态 */
-const isExpanded = ref(true);
-function handleExpand() {
+const isExpanded = ref(true); // 是否展开全部
+
+/** 展开或折叠全部${table.classComment} */
+function handleToggleExpandAll() {
   isExpanded.value = !isExpanded.value;
   tableRef.value?.setAllTreeExpand(isExpanded.value);
 }
@@ -241,16 +245,14 @@ function setTableToolbarRef(el: any) {
 function setTableRef(el: any) {
   tableRef.value = el;
 }
-onMounted(() => {
-  getList();
-});
+onMounted(handleRefresh);
 </script>
 
 <template>
   <Page auto-content-height>
-    <FormModal @success="getList" />
+    <FormModal @success="handleRefresh" />
 #if ($importEnable)
-    <ImportFormModal @success="getList" />
+    <ImportFormModal @success="handleRefresh" />
 #end
 
     <Card v-if="!hiddenSearchBar" class="mb-4">
@@ -330,7 +332,7 @@ onMounted(() => {
               #end
           #end
         <Form.Item>
-          <Button class="ml-2" @click="resetQuery"> 重置 </Button>
+          <Button class="ml-2" @click="handleReset"> 重置 </Button>
           <Button class="ml-2" @click="handleQuery" type="primary">
             搜索
           </Button>
@@ -346,7 +348,7 @@ onMounted(() => {
             v-model:hidden-search="hiddenSearchBar"
         >
         #if (${table.templateType} == 2)
-          <Button @click="handleExpand" class="mr-2">
+          <Button @click="handleToggleExpandAll" class="mr-2">
             {{ isExpanded ? '收缩' : '展开' }}
           </Button>
         #end
@@ -354,7 +356,7 @@ onMounted(() => {
               class="ml-2"
               :icon="h(Plus)"
               type="primary"
-              @click="handleCreate"
+              @click="handleForm()"
               v-access:code="['${permissionPrefix}:create']"
           >
             {{ $t('ui.actionTitle.create', ['${table.classComment}']) }}
@@ -406,8 +408,8 @@ onMounted(() => {
           reserve: true,
         }"
         #end
-#if ($table.templateType == 11) ## erp情况
-          @cell-click="onCellClick"
+#if ($table.templateType == 11)## erp情况
+          @cell-click="handleCellClick"
           :row-config="{
             keyField: 'id',
             isHover: true,
@@ -424,7 +426,7 @@ onMounted(() => {
 #if ($table.templateType != 2 && $deleteBatchEnable)
         <VxeColumn type="checkbox" width="40" />
 #end
-          ## 特殊：主子表专属逻辑
+## 特殊：主子表专属逻辑
           #if ( $table.templateType == 12 && $subTables && $subTables.size() > 0 )
             <!-- 子表的列表 -->
             <VxeColumn type="expand" width="60">
@@ -479,7 +481,7 @@ onMounted(() => {
   <Button
       size="small"
       type="link"
-      @click="handleAppend(row)"
+      @click="handleForm(undefined, row.id)"
       v-access:code="['${permissionPrefix}:create']"
   >
     新增下级
@@ -488,7 +490,7 @@ onMounted(() => {
             <Button
                 size="small"
                 type="link"
-                @click="handleEdit(row)"
+                @click="handleForm(row.id)"
                 v-access:code="['${permissionPrefix}:update']"
             >
               {{ $t('ui.actionTitle.edit') }}
@@ -517,12 +519,12 @@ onMounted(() => {
             v-model:current="queryParams.pageNo"
             v-model:page-size="queryParams.pageSize"
             show-size-changer
-            @change="getList"
+            @change="handleRefresh"
         />
       </div>
 #end
     </Card>
-#if ($table.templateType == 11) ## erp情况
+#if ($table.templateType == 11)## erp情况
   <Card>
     <!-- 子表的表单 -->
     <Tabs v-model:active-key="subTabsName">
