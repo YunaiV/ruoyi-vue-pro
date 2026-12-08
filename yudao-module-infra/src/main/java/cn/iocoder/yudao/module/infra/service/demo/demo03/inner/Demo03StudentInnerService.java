@@ -18,7 +18,7 @@ import java.util.List;
 public interface Demo03StudentInnerService {
 
     /**
-     * 创建学生
+     * 新增学生
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -47,7 +47,7 @@ public interface Demo03StudentInnerService {
     void deleteDemo03StudentList(List<Long> ids);
 
     /**
-     * 获得学生
+     * 查询学生详情
      *
      * @param id 编号
      * @return 学生
@@ -55,27 +55,23 @@ public interface Demo03StudentInnerService {
     Demo03StudentDO getDemo03Student(Long id);
 
     /**
-     * 获得学生分页
+     * 查询学生分页
      *
      * @param pageReqVO 分页查询
      * @return 学生分页
      */
     PageResult<Demo03StudentDO> getDemo03StudentPage(Demo03StudentInnerPageReqVO pageReqVO);
 
-    // ==================== 子表（学生课程） ====================
-
     /**
-     * 获得学生课程列表
+     * 查询学生课程列表
      *
      * @param studentId 学生编号
      * @return 学生课程列表
      */
     List<Demo03CourseDO> getDemo03CourseListByStudentId(Long studentId);
 
-    // ==================== 子表（学生班级） ====================
-
     /**
-     * 获得学生班级
+     * 查询学生班级
      *
      * @param studentId 学生编号
      * @return 学生班级

@@ -117,8 +117,6 @@ public class Demo03StudentInnerServiceImpl implements Demo03StudentInnerService 
         return demo03StudentInnerMapper.selectPage(pageReqVO);
     }
 
-    // ==================== 子表（学生课程） ====================
-
     @Override
     public List<Demo03CourseDO> getDemo03CourseListByStudentId(Long studentId) {
         return demo03CourseInnerMapper.selectListByStudentId(studentId);
@@ -160,8 +158,6 @@ public class Demo03StudentInnerServiceImpl implements Demo03StudentInnerService 
     private void deleteDemo03CourseByStudentIds(List<Long> studentIds) {
         demo03CourseInnerMapper.deleteByStudentIds(studentIds);
     }
-
-    // ==================== 子表（学生班级） ====================
 
     @Override
     public Demo03GradeDO getDemo03GradeByStudentId(Long studentId) {

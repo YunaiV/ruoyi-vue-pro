@@ -105,8 +105,6 @@ public class Demo03StudentErpServiceImpl implements Demo03StudentErpService {
         return demo03StudentErpMapper.selectPage(pageReqVO);
     }
 
-    // ==================== 子表（学生课程） ====================
-
     @Override
     public PageResult<Demo03CourseDO> getDemo03CoursePage(PageParam pageReqVO, Long studentId) {
         return demo03CourseErpMapper.selectPage(pageReqVO, studentId);
@@ -157,8 +155,6 @@ public class Demo03StudentErpServiceImpl implements Demo03StudentErpService {
     private void deleteDemo03CourseByStudentIds(List<Long> studentIds) {
         demo03CourseErpMapper.deleteByStudentIds(studentIds);
     }
-
-    // ==================== 子表（学生班级） ====================
 
     @Override
     public PageResult<Demo03GradeDO> getDemo03GradePage(PageParam pageReqVO, Long studentId) {
