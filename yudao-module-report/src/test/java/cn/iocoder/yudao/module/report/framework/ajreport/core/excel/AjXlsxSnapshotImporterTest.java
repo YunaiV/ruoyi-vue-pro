@@ -133,7 +133,6 @@ class AjXlsxSnapshotImporterTest {
     void testImportXlsx_snapshotContent() throws IOException {
         // 调用
         JSONObject snapshot = AjXlsxSnapshotImporter.importXlsx(sampleXlsx());
-
         // 断言：是带格式版本标记的快照，JSON 文本能被服务端按落库内容解析
         AjUniverSnapshotUtil.parse(JSON.toJSONString(snapshot));
         assertEquals("[\"sheet-1\",\"sheet-2\"]", JSON.toJSONString(snapshot.getJSONArray("sheetOrder")));
@@ -234,7 +233,6 @@ class AjXlsxSnapshotImporterTest {
 
         // 调用
         JSONObject snapshot = AjXlsxSnapshotImporter.importXlsx(out.toByteArray());
-
         // 断言：日期换成 1900 系统的序列值（2026-11-29 12:00 是 46355.5），时间、普通数值不动，日期公式的缓存值同样换算
         JSONObject cells = snapshot.getJSONObject("sheets").getJSONObject("sheet-1").getJSONObject("cellData");
         assertEquals(46355.5, cells.getJSONObject("0").getJSONObject("0").getDoubleValue("v"));
@@ -281,7 +279,6 @@ class AjXlsxSnapshotImporterTest {
 
         // 调用
         JSONObject snapshot = AjXlsxSnapshotImporter.importXlsx(out.toByteArray());
-
         // 断言：前 5 个日历日期加 1462 天，时刻与累计时长（36:00 是 1.5）原样
         JSONObject cells = snapshot.getJSONObject("sheets").getJSONObject("sheet-1").getJSONObject("cellData");
         for (int i = 0; i < formats.length; i++) {
@@ -321,7 +318,6 @@ class AjXlsxSnapshotImporterTest {
 
         // 调用
         JSONObject snapshot = AjXlsxSnapshotImporter.importXlsx(out.toByteArray());
-
         // 断言：错误值带类型标记，文本没有
         JSONObject cells = snapshot.getJSONObject("sheets").getJSONObject("sheet-1").getJSONObject("cellData");
         assertEquals("#N/A", cells.getJSONObject("0").getJSONObject("1").getString("v"));
@@ -342,7 +338,7 @@ class AjXlsxSnapshotImporterTest {
 
     @Test
     void testImportXlsx_notXlsx() {
-        // 调用并断言：不是 xlsx 的内容抛出异常，由服务层转成导入失败的提示
+        // 调用，并断言异常：不是 xlsx 的内容抛出异常，由服务层转成导入失败的提示
         assertThrows(Exception.class, () -> AjXlsxSnapshotImporter.importXlsx("not a zip".getBytes()));
     }
 
@@ -355,7 +351,6 @@ class AjXlsxSnapshotImporterTest {
         List<JSONObject> sheets = AjUniverSnapshotReader.read(
                 AjUniverSnapshotUtil.parse(JSON.toJSONString(AjXlsxSnapshotImporter.importXlsx(source))));
         byte[] exported = AjXlsExportUtil.toXlsxBytes(sheets);
-
         // 断言：值、公式、合并、隐藏行、数字格式、字体、垂直对齐、换行、旋转、图片位置与来源一致。
         // 下列差异来自导出的既有口径，与导入无关，把来源按这些口径换算后再比较：
         // 1. 没有设置水平对齐的单元格（Excel 的「常规」）：数值导出成靠右、逻辑值居中、文本靠左，即常规对齐显示出来的样子
@@ -378,7 +373,6 @@ class AjXlsxSnapshotImporterTest {
         List<JSONObject> sheets = AjUniverSnapshotReader.read(
                 AjUniverSnapshotUtil.parse(JSON.toJSONString(AjXlsxSnapshotImporter.importXlsx(first))));
         byte[] second = AjXlsExportUtil.toXlsxBytes(sheets);
-
         // 断言：文件往返后值、合并、样式、行高列宽、图片一致
         // 非细线的边框不比较线型，原因同上
         assertEquals(lineStyles(normalize(describe(first))), lineStyles(normalize(describe(second))), resource);

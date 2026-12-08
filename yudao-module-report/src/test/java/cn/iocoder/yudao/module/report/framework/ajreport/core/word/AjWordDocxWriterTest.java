@@ -31,7 +31,6 @@ public class AjWordDocxWriterTest {
         // 调用
         byte[] docx = AjWordDocxWriter.write(snapshot, null);
         writeSample("filled-many.docx", docx);
-
         // 断言：用 POI 打开
         try (XWPFDocument document = new XWPFDocument(new ByteArrayInputStream(docx))) {
             // 段落：标题为标题 1、居中、加粗；占位符已替换；SDT 写成 w:sdt，保留别名、绑定路径
@@ -95,7 +94,6 @@ public class AjWordDocxWriterTest {
 
         // 调用
         byte[] docx = AjWordDocxWriter.write(filled, null);
-
         // 断言：文字与制表符、分页按顺序；软分页写成 w:lastRenderedPageBreak，只有一个硬分页
         try (XWPFDocument document = new XWPFDocument(new ByteArrayInputStream(docx))) {
             String xml = document.getDocument().xmlText();
@@ -122,7 +120,6 @@ public class AjWordDocxWriterTest {
 
         // 调用
         byte[] docx = AjWordDocxWriter.write(snapshot, null);
-
         // 断言：w:date 带 w:fullDate、格式，导回时日期不丢
         try (XWPFDocument document = new XWPFDocument(new ByteArrayInputStream(docx))) {
             String xml = document.getParagraphs().get(2).getCTP().xmlText();
@@ -145,7 +142,6 @@ public class AjWordDocxWriterTest {
 
         // 调用：不因单个日期失败
         byte[] docx = AjWordDocxWriter.write(snapshot, null);
-
         // 断言：省略 w:fullDate，可见文字照常
         try (XWPFDocument document = new XWPFDocument(new ByteArrayInputStream(docx))) {
             String xml = document.getParagraphs().get(2).getCTP().xmlText();
@@ -197,7 +193,6 @@ public class AjWordDocxWriterTest {
         // 调用
         byte[] docx = AjWordDocxWriter.write(filled, null);
         writeSample("page-fields.docx", docx);
-
         // 断言
         try (XWPFDocument document = new XWPFDocument(new ByteArrayInputStream(docx))) {
             // 页脚：默认、首页、偶数页三个页脚各写一遍，每个都是 PAGE、NUMPAGES 两个复合域；前后文字、缓存结果各一次，顺序不变
@@ -255,7 +250,6 @@ public class AjWordDocxWriterTest {
 
         // 调用
         byte[] docx = AjWordDocxWriter.write(filled, null);
-
         // 断言
         try (XWPFDocument document = new XWPFDocument(new ByteArrayInputStream(docx))) {
             // 简单域：w:fldSimple 里两个 run，各自保留加粗、斜体
@@ -325,7 +319,6 @@ public class AjWordDocxWriterTest {
         byte[] docx = AjWordDocxWriter.write(filled, null);
         byte[] plainDocx = AjWordDocxWriter.write(AjWordSnapshotFiller.fill(plain, java.util.Collections.emptyMap()), null);
         byte[] validDocx = AjWordDocxWriter.write(AjWordSnapshotFiller.fill(valid, java.util.Collections.emptyMap()), null);
-
         // 断言：填数后只留下非 docField 的区间（仍按原处理落在 0），三个无效的页码域不挂区间
         List<Object> ranges = filled.getJSONObject("body").getJSONArray("customRanges");
         assertEquals(1, ranges.size(), filled.toJSONString());
@@ -379,7 +372,6 @@ public class AjWordDocxWriterTest {
         // 调用
         byte[] docx = AjWordDocxWriter.write(snapshot, null);
         byte[] plainDocx = AjWordDocxWriter.write(plain, null);
-
         // 断言：不写域，也不输出快照里的指令；缓存文字、样式段的合并与没有这些区间时完全相同
         try (XWPFDocument document = new XWPFDocument(new ByteArrayInputStream(docx));
              XWPFDocument plainDocument = new XWPFDocument(new ByteArrayInputStream(plainDocx))) {

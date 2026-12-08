@@ -131,7 +131,7 @@ public class AjReportServiceImpl implements AjReportService {
         }
 
         // 2. 更新：版本号不一致时不更新
-        if (reportMapper.updateByIdAndVersion(updateObj, oldReport.getId(), types, updateReqVO.getVersion()) == 0) {
+        if (reportMapper.updateByIdAndTypesAndVersion(oldReport.getId(), types, updateReqVO.getVersion(), updateObj) == 0) {
             throw buildUpdateFailedException(oldReport.getId(), types);
         }
 
@@ -197,6 +197,13 @@ public class AjReportServiceImpl implements AjReportService {
         return copy.getId();
     }
 
+    /**
+     * 校验报表存在且类型在给定范围内；返回的记录不含模板内容
+     *
+     * @param id 报表编号，为空时按不存在处理
+     * @param types 允许的报表类型
+     * @return 报表
+     */
     private AjReportDO validateReportExists(Long id, Collection<String> types) {
         AjReportDO report = id == null ? null : reportMapper.selectMetaById(id, types);
         if (report == null) {
@@ -257,16 +264,16 @@ public class AjReportServiceImpl implements AjReportService {
         }
         // 2. 更新：版本号一致才保存并加一，与修改基本信息共用同一个版本号
         List<String> types = Collections.singletonList(type);
-        if (reportMapper.updateByIdAndVersion(updateObj, id, types, version) == 0) {
+        if (reportMapper.updateByIdAndTypesAndVersion(id, types, version, updateObj) == 0) {
             throw buildUpdateFailedException(id, types);
         }
         return version + 1;
     }
 
     @Override
-    public void increaseDownloadCount(String reportCode) {
+    public void updateReportDownloadCountIncr(String reportCode) {
         // 大屏导出时调用：只对大屏计数，报表不存在时忽略，不动版本号
-        reportMapper.updateDownloadCountIncr(reportCode, AjReportTypeEnum.SCREEN_TYPES);
+        reportMapper.updateDownloadCountIncrByCodeAndTypes(reportCode, AjReportTypeEnum.SCREEN_TYPES);
     }
 
     // ========== 可见范围 ==========
@@ -322,6 +329,12 @@ public class AjReportServiceImpl implements AjReportService {
                 Arrays.asList(RoleCodeEnum.SUPER_ADMIN.getCode(), RoleCodeEnum.TENANT_ADMIN.getCode()));
     }
 
+    /**
+     * 请求是否提交了可见范围：范围值、用户名单、角色名单任一项不为 null 即算提交
+     *
+     * @param reqVO 保存请求
+     * @return 是否提交
+     */
     private static boolean hasViewScope(AjReportSaveReqVO reqVO) {
         return ObjUtil.isNotNull(reqVO.getViewScope()) || reqVO.getViewUserIds() != null || reqVO.getViewRoleIds() != null;
     }

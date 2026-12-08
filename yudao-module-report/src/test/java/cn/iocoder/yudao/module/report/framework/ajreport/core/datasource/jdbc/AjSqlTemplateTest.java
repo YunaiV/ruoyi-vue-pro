@@ -53,7 +53,6 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
                 + " and create_time < '${endTime}' group by city_name", ctx("startTime", "2023-05-12", "endTime", "2023-05-13"));
         BoundSql single = parse("SELECT DATE_FORMAT(create_time,'%Y-%m-%d') create_time,sum(nums) sum_nums  FROM aj_report_city"
                 + " where city_name ='${city_name}' group by create_time ;", ctx("city_name", "北京"));
-
         // 断言：引号里的参数整个换成 ?，不含参数的字符串（日期格式）原样保留
         assertEquals("SELECT city_name,sum(nums) sum_nums  FROM aj_report_city where create_time>=? and create_time < ? group by city_name",
                 total.getSql());
@@ -69,7 +68,6 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
     public void testParse_quotedValue_structureUnchanged() {
         // 调用：参数值含引号、注释符、分号、占位符
         BoundSql boundSql = parse("select * from t where a = '${a}' and b = 'x'", ctx("a", "1' or '1'='1; -- ${b}"));
-
         // 断言：只是一个绑定值，参数值里的占位符不再解析
         assertEquals("select * from t where a = ? and b = 'x'", boundSql.getSql());
         assertEquals(Collections.singletonList("1' or '1'='1; -- ${b}"), AjSqlTemplate.getArgs(boundSql));
@@ -80,7 +78,6 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
         // 调用：LIKE、多个参数、两个单引号转义、MySQL 的 \% 与双引号字符串
         BoundSql like = parse("select * from t where name like '%${k}%' or code = '${a}-''${b}'''", ctx("k", "张", "a", 1, "b", 2));
         BoundSql escape = parse("select * from t where name like '\\%${k}' or n = \"${k}\"", ctx("k", "x"));
-
         // 断言
         assertEquals("select * from t where name like ? or code = ?", like.getSql());
         assertEquals(Arrays.asList("%张%", "1-'2'"), AjSqlTemplate.getArgs(like));
@@ -90,8 +87,9 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
 
     @Test
     public void testParse_quotedValue_nullLikeAj() {
-        // 调用，并断言：同源，参数缺失或为 null 时拼入文本 null
+        // 调用
         BoundSql boundSql = parse("select * from t where a = '${a}' and b = '${b}'", ctx("b", null));
+        // 断言：同源，参数缺失或为 null 时拼入文本 null
         assertEquals(Arrays.asList("null", "null"), AjSqlTemplate.getArgs(boundSql));
     }
 
@@ -104,7 +102,6 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
         // 调用
         BoundSql boundSql = AjSqlTemplate.parse("select * from t where a = '${u}' and b = \"${u}\" and c = '${v}'"
                 + " and d like '%${u}%' and e = '${u}${u}' and f = '${u}''' and g = '${p}'", MYSQL_URL, values, values, null, serverNames);
-
         // 断言：只由一个可空参数组成、值为 null 的字符串写成 NULL（单引号、MySQL 双引号都是）；有值时同普通参数绑定；
         // 与其他文字、第二个占位符、转义引号写在一起时，以及普通参数，仍按同源拼入文本 null
         assertEquals("select * from t where a = NULL and b = NULL and c = ? and d like ? and e = ? and f = ? and g = ?",
@@ -126,7 +123,6 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
         // 调用：Oracle、MySQL、PostgreSQL 都有 N'…' 字符串
         for (String url : new String[]{"jdbc:oracle:thin:@//127.0.0.1:1521/orcl", MYSQL_URL, PG_URL}) {
             BoundSql boundSql = AjSqlTemplate.parse(template, url, values, values, null, serverNames);
-
             // 断言：只由服务端参数组成、值为 null 时，N 前缀一并换成 NULL；有值、普通参数、与其他文字写在一起时同原约定（N 后接 ?）；
             // then'…' 的 N 属于关键字，不是前缀，NULL 与前后的关键字之间补空格；colN 也不是前缀
             assertEquals("select * from t where a = NULL and b = NULL and c in (NULL) and d = N? and e = N?"
@@ -144,7 +140,6 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
 
         // 调用
         BoundSql boundSql = AjSqlTemplate.parse(template, PG_URL, values, values, null, serverNames);
-
         // 断言：PostgreSQL 系的 E'…' 前缀一并换成 NULL；有值时前缀一并换成 ?
         assertEquals("select * from t where a = NULL and b = NULL and c = ? and d = 'x'||NULL", boundSql.getSql());
         assertEquals(Collections.singletonList("alice"), AjSqlTemplate.getArgs(boundSql));
@@ -158,7 +153,6 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
         // 调用：含参数的 E'…'、e'…' 整段换成一个 ?；不含参数的 E'…' 原样
         BoundSql boundSql = AjSqlTemplate.parse("select E'it\\'s' as a from t where b = e'${v}' and c like E'%${v}%'",
                 PG_URL, ctx("v", "it's"), null, null);
-
         // 断言：不留下 E?，绑定值保留原值和整段文字
         assertEquals("select E'it\\'s' as a from t where b = ? and c like ?", boundSql.getSql());
         assertEquals(Arrays.asList("it's", "%it's%"), AjSqlTemplate.getArgs(boundSql));
@@ -171,25 +165,28 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
                 + " where id = ${id} and name = '${name}'";
         for (String url : Arrays.asList(PG_URL, "jdbc:opengauss://h:5432/d", "jdbc:kingbase8://h:54321/d")) {
             BoundSql boundSql = AjSqlTemplate.parse(template, url, ctx("id", 1, "name", "n"), null, null);
-
             // 断言：E'…' 整段原样，之后的占位符照常绑定
             assertEquals("select E'it\\'s' as a, e'C:\\\\' as b, 'C:\\' as c, E'\\'' as d from t where id = ? and name = ?",
                     boundSql.getSql(), url);
             assertEquals(Arrays.asList(1, "n"), AjSqlTemplate.getArgs(boundSql), url);
         }
 
-        // 调用，并断言：前缀须完整，LIKE'C:\' 的 E 属于关键字，字符串仍到 \' 结束
+        // 调用
         BoundSql like = AjSqlTemplate.parse("select * from t where p LIKE'C:\\' and id = ${id}", PG_URL, ctx("id", 1), null, null);
+        // 断言：前缀须完整，LIKE'C:\' 的 E 属于关键字，字符串仍到 \' 结束
         assertEquals("select * from t where p LIKE'C:\\' and id = ?", like.getSql());
         assertEquals(Collections.singletonList(1), AjSqlTemplate.getArgs(like));
-        // 调用，并断言：动态 SQL 同样跳过 E'…'，里面的 --# 只是文字
+
+        // 调用
         BoundSql dynamic = AjSqlTemplate.parse("--#dynamic\nselect E'--#if \\'' as a from t\n--#if id\nwhere id = ${id}\n--#end",
                 PG_URL, ctx("id", 1), null, null);
+        // 断言：动态 SQL 同样跳过 E'…'，里面的 --# 只是文字
         assertEquals("select E'--#if \\'' as a from t\nwhere id = ?\n", dynamic.getSql());
         assertEquals(Collections.singletonList(1), AjSqlTemplate.getArgs(dynamic));
 
-        // 调用，并断言：E'…' 含参数时没有反斜杠转义照常绑定；有反斜杠转义时报错（E'\%' 是 %，换成绑定值含义会变）
+        // 调用
         BoundSql escaped = AjSqlTemplate.parse("select * from t where a like E'%${k}%'", PG_URL, ctx("k", "x"), null, null);
+        // 断言：E'…' 含参数时没有反斜杠转义照常绑定；有反斜杠转义时报错（E'\%' 是 %，换成绑定值含义会变）
         assertEquals("select * from t where a like ?", escaped.getSql());
         assertEquals(Collections.singletonList("%x%"), AjSqlTemplate.getArgs(escaped));
         assertServiceExceptionCode(() -> AjSqlTemplate.parse("select * from t where a like E'\\%${k}'", PG_URL,
@@ -201,7 +198,7 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
 
     @Test
     public void testParse_quotedValue_nullableNames_executeOnH2() throws SQLException {
-        // 准备参数：H2 内存库，有一行 name 恰好是文本 'null'
+        // H2 内存库，有一行 name 恰好是文本 'null'
         String url = "jdbc:h2:mem:ajsql_" + UUID.randomUUID().toString().replace("-", "") + ";DB_CLOSE_DELAY=-1";
         try (Connection connection = DriverManager.getConnection(url, "sa", "");
              Statement statement = connection.createStatement()) {
@@ -210,10 +207,10 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
             String template = "select id from t where name = '${u}' order by id";
             Map<String, Object> values = ctx("u", null);
 
-            // 调用，并断言：可空参数为 null 时比较不成立，查不到文本 'null' 的行，也查不到 SQL NULL 的行
+            // 可空参数为 null 时比较不成立，查不到文本 'null' 的行，也查不到 SQL NULL 的行
             assertEquals(Collections.emptyList(), queryIds(connection,
                     AjSqlTemplate.parse(template, url, values, values, null, Collections.singleton("u"))));
-            // 调用，并断言：普通参数按同源约定，匹配文本 'null' 的行
+            // 普通参数按同源约定，匹配文本 'null' 的行
             assertEquals(Collections.singletonList(1), queryIds(connection, AjSqlTemplate.parse(template, url, values, values, null)));
         }
     }
@@ -229,7 +226,6 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
         for (String url : new String[]{MYSQL_URL, PG_URL}) {
             // 调用：cond 是 SQL 片段，片段里的服务端参数同样原样绑定
             BoundSql boundSql = AjSqlTemplate.parse(template, url, values, values, Collections.singleton("cond"), serverNames);
-
             // 断言：服务端参数的字符串原样绑定，不转数字；普通参数的数字串仍按数字；空列表仍为 NULL
             assertEquals("select * from t where role_code in (?, ?, ?) and owner = ? and id = ? and x in (NULL) and role_code in (?, ?, ?)",
                     boundSql.getSql(), url);
@@ -244,7 +240,7 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
 
     @Test
     public void testParse_serverNames_roleCodesOnH2() throws SQLException {
-        // 准备参数：H2 内存库，角色标识 001、1、01 是不同的字符串
+        // H2 内存库，角色标识 001、1、01 是不同的字符串
         String url = "jdbc:h2:mem:ajsql_" + UUID.randomUUID().toString().replace("-", "") + ";DB_CLOSE_DELAY=-1";
         try (Connection connection = DriverManager.getConnection(url, "sa", "");
              Statement statement = connection.createStatement()) {
@@ -253,12 +249,13 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
             String template = "select id from t where role_code in (${r}) order by id";
             Set<String> serverNames = Collections.singleton("r");
 
-            // 调用，并断言：按字符串比较，只查到标识完全相同的行
+            // 按字符串比较，只查到标识完全相同的行
             Map<String, Object> values = ctx("r", Collections.singletonList("001"));
             assertEquals(Collections.singletonList(1), queryIds(connection, AjSqlTemplate.parse(template, url, values, values, null, serverNames)));
             values = ctx("r", Arrays.asList("1", "admin"));
             assertEquals(Collections.singletonList(2), queryIds(connection, AjSqlTemplate.parse(template, url, values, values, null, serverNames)));
-            // 调用，并断言：普通参数同源按数字绑定，数据库按数字比较，三行都匹配
+
+            // 普通参数同源按数字绑定，数据库按数字比较，三行都匹配
             values = ctx("r", Collections.singletonList("001"));
             assertEquals(Arrays.asList(1, 2, 3), queryIds(connection, AjSqlTemplate.parse(template, url, values, values, null)));
         }
@@ -282,7 +279,6 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
                         + " and n = ${n} and s = ${s} and m = ${missing} limit ${size}",
                 ctx("id", "5", "amount", "-1.50", "big", "123456789012345678901234567890", "flag", true, "n", 7, "s", "1 or 1=1",
                         "size", "10"));
-
         // 断言：数字串按数字绑定，数字、布尔原样，其余按字符串，缺失为 NULL 关键字
         assertEquals("select * from t where id = ? and amount > ? and big = ? and flag = ? and n = ? and s = ? and m = NULL limit ?",
                 boundSql.getSql());
@@ -299,7 +295,6 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
         BoundSql empty = parse("select * from t where id in (${ids})", ctx("ids", Collections.emptyList()));
         // 不是 in 列表的唯一元素时，逗号字符串是一个值
         BoundSql notList = parse("select * from t where id in (0, ${ids}) or v = ${ids}", ctx("ids", "1,2"));
-
         // 断言
         assertEquals("select * from t where id in (?, ?, ?) and code IN ( ?, ? )", text.getSql());
         assertEquals(Arrays.asList(1L, 2L, 3L, "a", "b'c"), AjSqlTemplate.getArgs(text));
@@ -313,9 +308,11 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
 
     @Test
     public void testParse_structurePositions() {
-        // 调用，并断言：表名、列名、函数名的位置也只得到绑定值，由数据库报语法错误
+        // 调用
         BoundSql boundSql = parse("select ${fn}(1) from ${tbl} order by ${col}", ctx("fn", "sleep", "tbl", "t where 1=1", "col", "id"));
+        // 断言：表名、列名、函数名的位置也只得到绑定值，由数据库报语法错误
         assertEquals("select ?(1) from ? order by ?", boundSql.getSql());
+
         // 调用，并断言异常：引号里的标识符不能绑定
         assertServiceExceptionCode(() -> parse("select `${col}` from t", ctx("col", "id")), AJ_DATA_SET_SQL_TEMPLATE_INVALID);
         assertServiceExceptionCode(() -> AjSqlTemplate.parse("select \"${col}\" from t", PG_URL, ctx("col", "id"), null, null),
@@ -332,6 +329,7 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
             // 断言：反斜杠之后的 '${a}' 仍在引号外开始，绑定为字符串；# 不是注释
             assertEquals("select \"NAME\" from t where p = 'C:\\' and a = ? and b = ? -- ${a}\n# ? /* '${a}' */", boundSql.getSql(), url);
             assertEquals(Arrays.asList("x", 2, 2), AjSqlTemplate.getArgs(boundSql), url);
+
             // 调用，并断言异常：双引号里是标识符，不能绑定
             assertServiceExceptionCode(() -> AjSqlTemplate.parse("select \"${col}\" from t", url, ctx("col", "id"), null, null),
                     AJ_DATA_SET_SQL_TEMPLATE_INVALID);
@@ -340,8 +338,9 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
 
     @Test
     public void testParse_commentsAndPlaceholderErrors() {
-        // 调用，并断言：注释原样保留，不取参数值
+        // 调用
         BoundSql boundSql = parse("select 1 -- ${a} '\n# ${a}\n/* '${a}' */ from t where a = ${a}", ctx("a", "x"));
+        // 断言：注释原样保留，不取参数值
         assertEquals("select 1 -- ${a} '\n# ${a}\n/* '${a}' */ from t where a = ?", boundSql.getSql());
         assertEquals(Collections.singletonList("x"), AjSqlTemplate.getArgs(boundSql));
         // SQL Server：-- 行注释到 CR 或 LF 结束，单独的 CR、CRLF 原样保留，之后的列表参数按顺序绑定
@@ -358,6 +357,7 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
         assertEquals(Arrays.asList(3, "x"), AjSqlTemplate.getArgs(boundSql));
         // 非 MySQL 系：# 不是注释
         assertEquals("select a # ?", AjSqlTemplate.parse("select a # ${b}", PG_URL, ctx("b", 1), null, null).getSql());
+
         // 调用，并断言异常：占位符没有闭合、嵌套，同源报参数替换不完整
         assertServiceException(() -> parse("select ${a", ctx()), AJ_DATA_SET_PARAM_INCOMPLETE);
         assertServiceException(() -> parse("select '${a'", ctx()), AJ_DATA_SET_PARAM_INCOMPLETE);
@@ -379,7 +379,6 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
         // 调用
         BoundSql boundSql = AjSqlTemplate.parse("select * from aj_report_city ${city_name} group by create_time",
                 MYSQL_URL, values, raw, fragments);
-
         // 断言：片段是语句结构，片段里的参数取原始值绑定
         assertEquals("select * from aj_report_city where city_name = ? and n > ? group by create_time", boundSql.getSql());
         assertEquals(Arrays.asList("北京", 3L), AjSqlTemplate.getArgs(boundSql));
@@ -394,7 +393,6 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
         // 调用
         BoundSql boundSql = AjSqlTemplate.parse("select * from t ${cond} where d = '${d}'", MYSQL_URL,
                 values, ctx("cond", "x", "d", "today"), fragments);
-
         // 断言：空串片段去掉条件；引号里只是绑定值，取替换值（同源，例如脚本把日期换成当天）
         assertEquals("select * from t  where d = ?", boundSql.getSql());
         assertEquals(Collections.singletonList("2026-01-01"), AjSqlTemplate.getArgs(boundSql));
@@ -412,7 +410,6 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
 
         // 调用
         AjSqlTemplate.bind(statement, boundSql);
-
         // 断言：字符串字面量按未指定类型绑定（同字面量由数据库推断类型），其余按值的类型绑定
         org.mockito.Mockito.verify(statement).setObject(1, "2024-01-01", java.sql.Types.OTHER);
         org.mockito.Mockito.verify(statement).setObject(2, "a", java.sql.Types.OTHER);
@@ -437,7 +434,6 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
 
             // 调用
             AjSqlTemplate.bind(statement, boundSql);
-
             // 断言：字符串字面量按未指定类型绑定
             org.mockito.Mockito.verify(statement).setObject(1, "2024-01-01", java.sql.Types.OTHER);
             org.mockito.Mockito.verify(statement).setObject(2, "a", java.sql.Types.OTHER);
@@ -480,7 +476,6 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
         BoundSql none = parse(template, ctx("status", null));
         // 调用：字符串、列表有值
         BoundSql all = parse(template, ctx("name", "张", "ids", Arrays.asList(1, 2)));
-
         // 断言：只保留有值的条件，指令行整行去掉；参数值仍是绑定值
         assertEquals("select id from t\nwhere 1 = 1\n  and status = ?\n  and flag = ?\norder by id", zero.getSql());
         assertEquals(Arrays.asList(0, false), AjSqlTemplate.getArgs(zero));
@@ -513,7 +508,6 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
         BoundSql typeAndSub = parse(template, ctx("type", "2", "sub", "x"));
         BoundSql kwOnly = parse(template, ctx("kw", "k"));
         BoundSql none = parse(template, ctx());
-
         // 断言：只保留第一个成立的分支；内层分支按 sub 选择；都不成立时保留 --#else
         assertEquals("select id from t where 1 = 1\n  and type = ?\norder by id", typeOnly.getSql());
         assertEquals(Collections.singletonList(1), AjSqlTemplate.getArgs(typeOnly));
@@ -527,7 +521,7 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
 
     @Test
     public void testParse_dynamic_forKeepsItemOrder() {
-        // 准备参数：按关键字列表重复 like 条件，用 or 连接；前后各有普通参数
+        // 按关键字列表重复 like 条件，用 or 连接；前后各有普通参数
         String template = "--#dynamic\n"
                 + "select id from t where status = '${status}'\n"
                 + "--#if kws\n"
@@ -541,17 +535,18 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
         String expectedSql = "select id from t where status = ?\nand (\n  name like ?\n or name like ?\n or name like ?\n)\nand id > ?";
         List<Object> expectedArgs = Arrays.asList("A", "%b%", "%a%", "%c%", 5);
 
-        // 调用，并断言：列表、数组、逗号分隔的字符串（预览的示例值）结果相同，绑定值按列表顺序，循环体里的值不拼进 SQL
+        // 列表、数组、逗号分隔的字符串（预览的示例值）结果相同，绑定值按列表顺序，循环体里的值不拼进 SQL
         for (Object kws : new Object[]{Arrays.asList("b", "a", "c"), new String[]{"b", "a", "c"}, "b, a,'c'"}) {
             BoundSql boundSql = parse(template, ctx("status", "A", "kws", kws, "min", 5));
             assertEquals(expectedSql, boundSql.getSql());
             assertEquals(expectedArgs, AjSqlTemplate.getArgs(boundSql));
         }
-        // 调用，并断言：列表项是 SQL 文本时仍只是绑定值
+
+        // 列表项是 SQL 文本时仍只是绑定值
         BoundSql injected = parse(template, ctx("status", "A", "kws", Collections.singletonList("x' or '1'='1"), "min", 5));
         assertEquals("select id from t where status = ?\nand (\n  name like ?\n)\nand id > ?", injected.getSql());
         assertEquals(Arrays.asList("A", "%x' or '1'='1%", 5), AjSqlTemplate.getArgs(injected));
-        // 调用，并断言：空列表、空串时整段条件去掉
+        // 空列表、空串时整段条件去掉
         assertEquals("select id from t where status = ?\nand id > ?",
                 parse(template, ctx("status", "A", "kws", "", "min", 5)).getSql());
     }
@@ -569,7 +564,6 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
 
         // 调用
         BoundSql boundSql = parse(template, ctx("vals", Arrays.asList(3, null, "", 0, "7")));
-
         // 断言：null、空串这两项的循环体为空，不留下连续的 or；0 有值
         assertEquals("select id from t where\n  id = ?\n or id = ?\n or id = ?\n", boundSql.getSql());
         assertEquals(Arrays.asList(3, 0, 7L), AjSqlTemplate.getArgs(boundSql));
@@ -591,7 +585,6 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
 
         // 调用
         BoundSql boundSql = parse(template, ctx("x", "p", "groups", Arrays.asList(Arrays.asList(1, 2), Collections.singletonList(3))));
-
         // 断言：外层按组、内层按组内元素，绑定顺序同列表顺序
         assertEquals("select ? as a from t where\n(\n?\n , ?\n)\n and (\n?\n)\nand b = ?", boundSql.getSql());
         assertEquals(Arrays.asList("p", 1, 2, 3, "p"), AjSqlTemplate.getArgs(boundSql));
@@ -612,7 +605,6 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
                 Collections.singleton("loginRoleCodes"));
         BoundSql normal = AjSqlTemplate.parse(String.format(template, "codes"), MYSQL_URL, values, values, null,
                 Collections.singleton("loginRoleCodes"));
-
         // 断言：服务端参数的项原样按字符串绑定；普通参数的项同引号外的规则，数字串转数字
         assertEquals("select id from t where\nrole = ?\n or role = ?\n", server.getSql());
         assertEquals(Arrays.asList("001", "1"), AjSqlTemplate.getArgs(server));
@@ -621,23 +613,24 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
 
     @Test
     public void testParse_dynamic_emptyListInStillNull() {
-        // 调用，并断言：动态 SQL 里没有用 --#if 包起来的 in 列表，空列表照旧为 in (NULL)
+        // 调用
         BoundSql boundSql = parse("--#dynamic\nselect id from t where id in (${ids})", ctx("ids", Collections.emptyList()));
+        // 断言：动态 SQL 里没有用 --#if 包起来的 in 列表，空列表照旧为 in (NULL)
         assertEquals("select id from t where id in (NULL)", boundSql.getSql());
         assertTrue(AjSqlTemplate.getArgs(boundSql).isEmpty());
     }
 
     @Test
     public void testParse_notDynamic_unchanged() {
-        // 准备参数：没有 --#dynamic 的旧 SQL 里碰巧有 --# 注释
+        // 没有 --#dynamic 的旧 SQL 里碰巧有 --# 注释
         String template = "select id from t where 1 = 1\n--#if a\n and a = ${a}\n--#end\n and id in (${ids})";
         Map<String, Object> values = ctx("a", null, "ids", Collections.emptyList());
 
-        // 调用，并断言：注释原样保留，占位符同原来绑定（null 为 NULL、空列表为 NULL）
+        // 注释原样保留，占位符同原来绑定（null 为 NULL、空列表为 NULL）
         BoundSql old = parse(template, values);
         assertEquals("select id from t where 1 = 1\n--#if a\n and a = NULL\n--#end\n and id in (NULL)", old.getSql());
         assertTrue(AjSqlTemplate.getArgs(old).isEmpty());
-        // 调用，并断言：--#dynamic 不在第一行、后面还有其他文字时都不开启
+        // --#dynamic 不在第一行、后面还有其他文字时都不开启
         assertEquals("select 1\n--#dynamic\n" + old.getSql(), parse("select 1\n--#dynamic\n" + template, values).getSql());
         assertEquals("--#dynamic on\n" + old.getSql(), parse("--#dynamic on\n" + template, values).getSql());
     }
@@ -649,7 +642,6 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
         Map<String, Object> values = ctx("cond", "and c = ${c} --#end", "c", 2);
         BoundSql fragment = AjSqlTemplate.parse("--#dynamic\nselect id from t where 1 = 1 ${cond}", MYSQL_URL, values,
                 values, Collections.singleton("cond"));
-
         // 断言：都不是指令，原样保留
         assertEquals("select '--#if x' as a /* --#end */ from t\n-- --#else\nwhere b = ?", boundSql.getSql());
         assertEquals("select id from t where 1 = 1 and c = ? --#end", fragment.getSql());
@@ -674,6 +666,7 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
         for (String template : templates) {
             assertServiceExceptionCode(() -> parse("--#dynamic\n" + template, ctx()), AJ_DATA_SET_SQL_DYNAMIC_INVALID);
         }
+
         // 调用，并断言异常：不成立的分支里的绑定错误同样报出
         assertServiceExceptionCode(() -> parse("--#dynamic\nselect 1\n--#if a\nselect `${a}`\n--#end", ctx()),
                 AJ_DATA_SET_SQL_TEMPLATE_INVALID);
@@ -684,29 +677,35 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
         // 准备参数：指令写在 in 括号里，保留的分支只有 ${ids}
         String template = "--#dynamic\nselect id from t where id in (\n--#if ids\n${ids}\n--#else\nNULL\n--#end\n) order by id";
 
-        // 调用，并断言：展开后是 in 括号里的唯一元素，逗号分隔的字符串照旧拆成多个值，带引号的元素按字符串
+        // 调用
         BoundSql csv = parse(template, ctx("ids", "2,3"));
+        // 断言：展开后是 in 括号里的唯一元素，逗号分隔的字符串照旧拆成多个值，带引号的元素按字符串
         assertEquals("select id from t where id in (\n?, ?\n) order by id", csv.getSql());
         assertEquals(Arrays.asList(2L, 3L), AjSqlTemplate.getArgs(csv));
         assertEquals(Arrays.asList("007", "a"), AjSqlTemplate.getArgs(parse(template, ctx("ids", "'007', 'a'"))));
-        // 调用，并断言：没有值时走 --#else
+
+        // 调用
         BoundSql none = parse(template, ctx("ids", ""));
+        // 断言：没有值时走 --#else
         assertEquals("select id from t where id in (\nNULL\n) order by id", none.getSql());
         assertTrue(AjSqlTemplate.getArgs(none).isEmpty());
 
         // 准备参数：括号里另有按条件保留的元素
         String withExtra = "--#dynamic\nselect id from t where id in (\n${ids}\n--#if extra\n, ${extra}\n--#end\n)";
-        // 调用，并断言：保留了其他元素时同单个值（同 in (${ids}, ${extra})）；没有保留时仍是唯一元素
+
+        // 调用
         BoundSql extra = parse(withExtra, ctx("ids", "2,3", "extra", 9));
+        // 断言：保留了其他元素时同单个值（同 in (${ids}, ${extra})）；没有保留时仍是唯一元素
         assertEquals("select id from t where id in (\n?\n, ?\n)", extra.getSql());
         assertEquals(Arrays.asList("2,3", 9), AjSqlTemplate.getArgs(extra));
         BoundSql noExtra = parse(withExtra, ctx("ids", "2,3"));
         assertEquals("select id from t where id in (\n?, ?\n)", noExtra.getSql());
         assertEquals(Arrays.asList(2L, 3L), AjSqlTemplate.getArgs(noExtra));
 
-        // 调用，并断言：in 括号里用 --#for 逐项写时，每一项都不是唯一元素，同单个值
+        // 调用
         BoundSql loop = parse("--#dynamic\nselect id from t where id in (\n--#for i in ids join ,\n${i}\n--#end\n)",
                 ctx("ids", "2,3"));
+        // 断言：in 括号里用 --#for 逐项写时，每一项都不是唯一元素，同单个值
         assertEquals("select id from t where id in (\n?\n , ?\n)", loop.getSql());
         assertEquals(Arrays.asList(2L, 3L), AjSqlTemplate.getArgs(loop));
     }
@@ -724,7 +723,6 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
 
         // 调用
         BoundSql boundSql = parse(template, ctx("codes", "'007', 008, '', 'O''Brien'"));
-
         // 断言：带引号的元素引号内外都按字符串（保留前导零、还原转义的引号），'' 没有值；不带引号的元素引号外按数字
         assertEquals("select id from t where\n(code = ? or name = ?)\n or (code = ? or name = ?)\n or (code = ? or name = ?)\n",
                 boundSql.getSql());
@@ -740,18 +738,24 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
         String template = "--#dynamic\nselect $$ a --#end ' $$ as a, $fn$ x\n--#else\n--#end\n $fn$ as b from t\n"
                 + "--#if id\nwhere id = ${id}\n--#end";
 
-        // 调用，并断言：美元引用原样保留，里面的 --# 不是指令；外面的指令照常
+        // 调用
         BoundSql boundSql = AjSqlTemplate.parse(template, PG_URL, ctx("id", 1), null, null);
+        // 断言：美元引用原样保留，里面的 --# 不是指令；外面的指令照常
         assertEquals("select $$ a --#end ' $$ as a, $fn$ x\n--#else\n--#end\n $fn$ as b from t\nwhere id = ?\n", boundSql.getSql());
         assertEquals(Collections.singletonList(1), AjSqlTemplate.getArgs(boundSql));
+
         // 调用，并断言异常：美元引用里的占位符绑定不上，报错
         assertServiceExceptionCode(() -> AjSqlTemplate.parse("--#dynamic\nselect $q$ ${id} $q$", PG_URL, ctx("id", 1), null, null),
                 AJ_DATA_SET_SQL_TEMPLATE_INVALID);
-        // 调用，并断言：旧模式（没有 --#dynamic）同原来，美元引用不单独识别
+        // 调用
         BoundSql old = AjSqlTemplate.parse("select $$ '${id}' $$", PG_URL, ctx("id", 1), null, null);
+        // 断言：旧模式（没有 --#dynamic）同原来，美元引用不单独识别
         assertEquals("select $$ ? $$", old.getSql());
-        // 调用，并断言：${ 是占位符，不是美元引用
-        assertEquals("select ?", AjSqlTemplate.parse("--#dynamic\nselect ${id}", PG_URL, ctx("id", 1), null, null).getSql());
+
+        // 调用
+        String result = AjSqlTemplate.parse("--#dynamic\nselect ${id}", PG_URL, ctx("id", 1), null, null).getSql();
+        // 断言：${ 是占位符，不是美元引用
+        assertEquals("select ?", result);
     }
 
     @Test
@@ -780,7 +784,6 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
         // 调用
         BoundSql boundSql = AjSqlTemplate.parse(template, MYSQL_URL, values, ctx("frag", "and 1 = 1"), Collections.singleton("frag"),
                 Collections.singleton("loginUsername"));
-
         // 断言：只取了外层条件的值；循环列表、片段、引号里的占位符、嵌套 --#if 的条件都没有取值
         assertTrue(AjSqlTemplate.getArgs(boundSql).isEmpty());
         assertEquals("select 1\n", boundSql.getSql());
@@ -789,7 +792,7 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
 
     @Test
     public void testParse_dynamic_executeOnH2() throws SQLException {
-        // 准备参数：H2 内存库，编号字符串带前导零
+        // H2 内存库，编号字符串带前导零
         String url = "jdbc:h2:mem:ajsqldyn_" + UUID.randomUUID().toString().replace("-", "") + ";DB_CLOSE_DELAY=-1";
         try (Connection connection = DriverManager.getConnection(url, "sa", "")) {
             try (Statement statement = connection.createStatement()) {
@@ -801,7 +804,7 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
             BoundSql loop = AjSqlTemplate.parse("--#dynamic\nselect id from t where\n--#for c in codes join or\ncode = ${c}\n--#end\n"
                     + "order by id", url, ctx("codes", "'007', '008'"), null, null);
 
-            // 调用，并断言：in 括号里的指令不影响拆分；带引号的循环项按字符串比较，不会匹配 7、8
+            // in 括号里的指令不影响拆分；带引号的循环项按字符串比较，不会匹配 7、8
             assertEquals(Arrays.asList(2, 3), queryIds(connection, in));
             assertEquals(Arrays.asList(1, 3), queryIds(connection, loop));
         }
@@ -828,7 +831,6 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
         // 调用：同 AjJdbcManager#query，count 与当页基于同一次解析
         BoundSql count = AjSqlTemplate.wrap(boundSql, "select count(1) as count from (", "\n) as gaeaExecute");
         BoundSql page = AjSqlTemplate.paginate(boundSql, new PostgreDialect(), 10, 5);
-
         // 断言：count、当页的模板部分完全相同；分页的绑定值追加在模板的绑定值之后
         String body = "select id from t where 1 = 1\nand status = ?\nand id in (\n?\n , ?\n)\norder by id";
         assertEquals("select count(1) as count from (" + body + "\n) as gaeaExecute", count.getSql());
@@ -874,7 +876,6 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
         // 调用：同 AjJdbcManager#query，解析后分页
         BoundSql boundSql = AjSqlTemplate.parse(template.toString(), PG_URL, values, null, null);
         BoundSql page = AjSqlTemplate.paginate(boundSql, new PostgreDialect(), 10, 5);
-
         // 断言：结果同逐个绑定；分页的绑定值追加在模板的绑定值之后
         assertEquals(expected.toString(), boundSql.getSql());
         assertEquals(expectedArgs, AjSqlTemplate.getArgs(boundSql));
@@ -909,7 +910,6 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
 
         // 调用
         BoundSql boundSql = AjSqlTemplate.parse(template.toString(), MYSQL_URL, values, values, null);
-
         // 断言：每处按展开后的 SQL 判断，标记与绑定值一一对应
         assertEquals(expected.toString(), boundSql.getSql());
         assertEquals(expectedArgs, AjSqlTemplate.getArgs(boundSql));
@@ -919,7 +919,7 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
 
     @Test
     public void testBindAndWrap_executeOnH2() throws SQLException {
-        // 准备参数：H2 内存库
+        // H2 内存库
         String url = "jdbc:h2:mem:ajsql_" + UUID.randomUUID().toString().replace("-", "") + ";DB_CLOSE_DELAY=-1";
         try (Connection connection = DriverManager.getConnection(url, "sa", "")) {
             try (Statement statement = connection.createStatement()) {
@@ -931,7 +931,7 @@ public class AjSqlTemplateTest extends BaseMockitoUnitTest {
                     "max", "9"), null, null);
             BoundSql count = AjSqlTemplate.wrap(boundSql, "select count(1) from (", "\n) as c");
 
-            // 调用，并断言：字符串、列表、日期字符串、NULL、数字都能绑定执行
+            // 字符串、列表、日期字符串、NULL、数字都能绑定执行
             assertEquals(Arrays.asList(1, 2), queryIds(connection, boundSql));
             assertEquals(Collections.singletonList(2), queryIds(connection, count));
         }

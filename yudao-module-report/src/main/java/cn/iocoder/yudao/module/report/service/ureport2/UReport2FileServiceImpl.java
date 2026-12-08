@@ -84,6 +84,11 @@ public class UReport2FileServiceImpl implements UReport2FileService {
         deleteFile(file);
     }
 
+    /**
+     * 删除模板，并发布新的版本号、移除本实例的模板缓存
+     *
+     * @param file 模板
+     */
     private void deleteFile(UReport2FileDO file) {
         // 逻辑删除，删除后可以重新创建同名模板
         ureport2FileMapper.deleteById(file.getId());
@@ -127,6 +132,11 @@ public class UReport2FileServiceImpl implements UReport2FileService {
         return ureport2FileVersionRedisDAO.refresh(tenantId, UReport2FileNameUtils.addPrefix(name));
     }
 
+    /**
+     * 获得版本号所属的租户编号：没有租户上下文时按全局租户
+     *
+     * @return 租户编号
+     */
     private static Long getTenantId() {
         return ObjUtil.defaultIfNull(TenantContextHolder.getTenantId(), TenantUtils.GLOBAL_TENANT_ID);
     }

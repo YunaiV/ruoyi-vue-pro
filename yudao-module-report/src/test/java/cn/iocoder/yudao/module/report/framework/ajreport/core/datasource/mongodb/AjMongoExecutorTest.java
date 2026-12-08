@@ -55,7 +55,6 @@ public class AjMongoExecutorTest {
         // 调用
         Document query = AjMongoExecutor.parseQuery("{\"collection\":\"orders\",\"filter\":{\"createTime\":{\"$gte\":{\"$date\":\"2026-01-01T00:00:00Z\"}}},"
                 + "\"projection\":{\"_id\":0},\"sort\":{\"createTime\":-1},\"limit\":100}");
-
         // 断言：Extended JSON 的日期解析为 Date
         assertEquals("orders", query.getString("collection"));
         assertTrue(((Document) ((Document) query.get("filter")).get("createTime")).get("$gte") instanceof Date);
@@ -100,7 +99,6 @@ public class AjMongoExecutorTest {
         // 调用
         Document result = (Document) AjMongoExecutor.bindParams(filter, params("minAge", 18, "statuses", Arrays.asList(1, 2),
                 "name", "{\"$ne\":null}", "code", 7, "key", "x"));
-
         // 断言：数字、数组保持类型；文本里的操作符写法只是字符串；参数不存在时整体占位为 null
         assertEquals(18, ((Document) result.get("age")).get("$gte"));
         assertEquals(Arrays.asList(1, 2), ((Document) result.get("status")).get("$in"));
@@ -140,7 +138,6 @@ public class AjMongoExecutorTest {
 
         // 调用
         JSONObject row = (JSONObject) AjMongoExecutor.convertValue(document);
-
         // 断言：字段顺序同文档；ObjectId 转十六进制，日期按 GMT+8 格式化，Decimal128 转 BigDecimal，二进制转 Base64
         assertEquals(Arrays.asList("_id", "createTime", "amount", "nan", "data", "buyer", "count", "empty"), Arrays.asList(row.keySet().toArray()));
         assertEquals("65f0a1b2c3d4e5f6a7b8c9d0", row.get("_id"));
@@ -160,9 +157,10 @@ public class AjMongoExecutorTest {
 
     @Test
     public void testParseConnectUrl() {
-        // 调用，并断言：不带账号的地址可以解析
+        // 不带账号的地址可以解析
         assertEquals(Collections.singletonList("127.0.0.1:27017"),
                 AjMongoExecutor.parseConnectUrl(" mongodb://127.0.0.1:27017/?authSource=admin ").getHosts());
+
         // 调用，并断言异常：带账号口令、非 MongoDB 连接串、格式错误；错误信息不回显口令
         ServiceException ex = assertServiceExceptionCode(() -> AjMongoExecutor.parseConnectUrl("mongodb://u:s3cret@h:27017"),
                 AJ_DATA_SOURCE_CONFIG_INVALID);
@@ -177,12 +175,11 @@ public class AjMongoExecutorTest {
         // 调用：认证库取连接地址的 authSource
         MongoClientSettings settings = AjMongoExecutor.buildSettings(new AjMongoConnectionConfig(
                 "mongodb://h:27017/biz?authSource=auth%5Fdb", "report", "reader", "p"));
-
         // 断言：账号、口令、认证库
         assertEquals("reader", settings.getCredential().getUserName());
         assertEquals("auth_db", settings.getCredential().getSource());
         assertArrayEquals("p".toCharArray(), settings.getCredential().getPassword());
-        // 调用，并断言：没有 authSource 时取连接地址里的库，没有用户名时不认证
+        // 没有 authSource 时取连接地址里的库，没有用户名时不认证
         assertEquals("biz", AjMongoExecutor.buildSettings(new AjMongoConnectionConfig("mongodb://h:27017/biz", "report", "u", ""))
                 .getCredential().getSource());
         assertNull(AjMongoExecutor.buildSettings(new AjMongoConnectionConfig("mongodb://h:27017", "report", "", "p")).getCredential());
@@ -242,7 +239,6 @@ public class AjMongoExecutorTest {
 
             // 调用：status 按数字绑定
             PageResult<JSONObject> result = executor.query(config, query, params("status", 1), page);
-
             // 断言：status = 1 的 6 条（no 为奇数），倒序第 2 页为 no 7、5；字符串 "1" 不会匹配数字
             assertEquals(6L, result.getTotal());
             assertEquals(Arrays.asList(7, 5), Arrays.asList(result.getList().get(0).get("no"), result.getList().get(1).get("no")));
@@ -259,7 +255,6 @@ public class AjMongoExecutorTest {
             page.setPageNo(3);
             page.setPageSize(4);
             PageResult<JSONObject> result = executor.query(config, "{\"collection\":\"" + collectionName + "\",\"limit\":10}", null, page);
-
             // 断言：总数受 limit 限制为 10，第 3 页只剩 2 条：no 9、10
             assertEquals(10L, result.getTotal());
             assertEquals(2, result.getList().size());
@@ -270,6 +265,7 @@ public class AjMongoExecutorTest {
             properties.getSql().setMaxRows(5);
             assertServiceExceptionCode(() -> executor.query(config, "{\"collection\":\"" + collectionName + "\"}", null, null),
                     AJ_DATA_SOURCE_ROWS_EXCEED);
+            // 断言
             assertEquals(5, executor.query(config, "{\"collection\":\"" + collectionName + "\",\"limit\":5}", null, null).getList().size());
         }
 

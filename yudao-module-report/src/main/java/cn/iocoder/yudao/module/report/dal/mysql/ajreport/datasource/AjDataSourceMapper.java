@@ -31,7 +31,7 @@ public interface AjDataSourceMapper extends BaseMapperX<AjDataSourceDO> {
         return selectOne(AjDataSourceDO::getCode, code);
     }
 
-    default List<AjDataSourceDO> selectList(Integer status, Collection<String> types) {
+    default List<AjDataSourceDO> selectListByStatusAndTypes(Integer status, Collection<String> types) {
         return selectList(new LambdaQueryWrapperX<AjDataSourceDO>()
                 .eq(AjDataSourceDO::getStatus, status)
                 .in(AjDataSourceDO::getType, types)

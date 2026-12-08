@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.report.framework.ureport2.core.web;
 
 import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.security.core.LoginUser;
 import jakarta.servlet.ServletContext;
 import jakarta.servlet.http.HttpServletRequest;
@@ -11,7 +12,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.util.WebUtils;
 
 import java.util.Enumeration;
-import java.util.Objects;
 
 /**
  * 为 UReport2 提供稳定 Session 编号的 {@link HttpServletRequest} 包装类
@@ -80,7 +80,7 @@ public class UReport2SessionRequestWrapper extends HttpServletRequestWrapper {
     private String getOrCreateId(HttpSession session) {
         synchronized (WebUtils.getSessionMutex(session)) {
             String id = (String) session.getAttribute(ID_ATTRIBUTE);
-            if (id != null && Objects.equals(identity, session.getAttribute(IDENTITY_ATTRIBUTE))) {
+            if (id != null && ObjUtil.equals(identity, session.getAttribute(IDENTITY_ATTRIBUTE))) {
                 return id;
             }
             // 首次访问，或者登录身份变化：重新生成编号

@@ -12,7 +12,6 @@ import lombok.RequiredArgsConstructor;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -59,7 +58,7 @@ public class UReport2ReportDefinitionCache implements ReportDefinitionCache {
         // 先读取版本号，再读取本地缓存：版本号一致，说明本地缓存是最新的
         String version = fileVersionRedisDAO.get(tenantId, file);
         CachedReportDefinition cached = reportDefinitions.get(key);
-        if (cached != null && Objects.equals(cached.version, version)) {
+        if (cached != null && ObjUtil.equals(cached.version, version)) {
             return cached.reportDefinition;
         }
         // 未命中：记录本次读取到的版本号，UReport2 加载、解析模板后，写入缓存时使用

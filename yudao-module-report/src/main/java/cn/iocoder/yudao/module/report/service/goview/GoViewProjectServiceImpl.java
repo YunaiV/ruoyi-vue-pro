@@ -55,6 +55,11 @@ public class GoViewProjectServiceImpl implements GoViewProjectService {
         goViewProjectMapper.deleteById(id);
     }
 
+    /**
+     * 校验项目存在
+     *
+     * @param id 项目编号
+     */
     private void validateProjectExists(Long id) {
         if (goViewProjectMapper.selectById(id) == null) {
             throw exception(GO_VIEW_PROJECT_NOT_EXISTS);

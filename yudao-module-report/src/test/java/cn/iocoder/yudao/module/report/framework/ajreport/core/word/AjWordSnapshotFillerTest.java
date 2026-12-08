@@ -20,7 +20,7 @@ public class AjWordSnapshotFillerTest {
 
     @Test
     public void testCollectSetCodes() {
-        // 调用，并断言：占位符、SDT 绑定、明细行 listKey 引用的数据集
+        // 占位符、SDT 绑定、明细行 listKey 引用的数据集
         assertEquals(new HashSet<>(Arrays.asList("summary", "sales", "other")),
                 AjWordSnapshotFiller.collectSetCodes(template()));
     }
@@ -30,7 +30,6 @@ public class AjWordSnapshotFillerTest {
         // 调用：明细 3 行
         JSONObject snapshot = AjWordSnapshotFiller.fill(template(), data(salesRows()));
         writeSample("filled-many.json", snapshot.toJSONString());
-
         // 断言：正文同 yudao-univer；序号从 1 开始；明细行外取第一行；未取数的数据集原样保留
         JSONObject body = snapshot.getJSONObject("body");
         assertEquals(filledStream(new String[]{"1", "张三", "300"}, new String[]{"2", "李四", "200"},
@@ -71,21 +70,26 @@ public class AjWordSnapshotFillerTest {
 
     @Test
     public void testFill_oneRowAndEmpty() {
-        // 调用，并断言：明细 1 行
+        // 调用
         JSONObject one = AjWordSnapshotFiller.fill(template(), data(Collections.singletonList(salesRows().get(0))));
+        // 断言：明细 1 行
         assertEquals(filledStream(new String[]{"1", "张三", "300"}), one.getJSONObject("body").getString("dataStream"));
 
-        // 调用，并断言：明细没有数据，按模板的 placeholder 留一行写「暂无明细数据」，同 yudao-univer
+        // 调用
         JSONObject empty = AjWordSnapshotFiller.fill(template(), data(Collections.emptyList()));
+        // 断言：明细没有数据，按模板的 placeholder 留一行写「暂无明细数据」，同 yudao-univer
         assertEquals(filledStream(new String[]{"暂无明细数据", "", ""}), empty.getJSONObject("body").getString("dataStream"));
         assertEquals(3, empty.getJSONObject("tableSource").getJSONObject("tbl_sales").getJSONArray("tableRows").size());
 
-        // 调用，并断言：改为 remove 时删掉明细行
+        // 调用
         JSONObject removed = AjWordSnapshotFiller.fill(withLoop("emptyStrategy", "remove"), data(Collections.emptyList()));
+        // 断言：改为 remove 时删掉明细行
         assertEquals(filledStream(), removed.getJSONObject("body").getString("dataStream"));
         assertEquals(2, removed.getJSONObject("tableSource").getJSONObject("tbl_sales").getJSONArray("tableRows").size());
-        // 调用，并断言：改为 keep-blank 时留一行、占位符填空
+
+        // 调用
         JSONObject blank = AjWordSnapshotFiller.fill(withLoop("emptyStrategy", "keep-blank"), data(Collections.emptyList()));
+        // 断言：改为 keep-blank 时留一行、占位符填空
         assertEquals(filledStream(new String[]{"", "", ""}), blank.getJSONObject("body").getString("dataStream"));
     }
 
@@ -93,7 +97,6 @@ public class AjWordSnapshotFillerTest {
     public void testFill_setNotQueried_keptAsIs() {
         // 调用：没有取数（数据集不在登记范围）
         JSONObject snapshot = AjWordSnapshotFiller.fill(template(), new HashMap<>());
-
         // 断言：占位符、明细行原样保留
         String stream = snapshot.getJSONObject("body").getString("dataStream");
         assertTrue(stream.contains("销售报告 #{summary.year}"), stream);
@@ -136,7 +139,6 @@ public class AjWordSnapshotFillerTest {
 
         // 调用
         JSONObject filled = AjWordSnapshotFiller.fill(snapshot, data);
-
         // 断言：先按完整列名，再按对象、数组路径，同 yudao-univer 的 resolvePathValue
         String stream = filled.getJSONObject("body").getString("dataStream");
         assertTrue(stream.contains("负责人：刘总|乙|精确列名，地区：华东"), stream);
@@ -159,7 +161,6 @@ public class AjWordSnapshotFillerTest {
 
         // 调用：明细没有数据
         JSONObject filled = AjWordSnapshotFiller.fill(snapshot, data(Collections.emptyList()));
-
         // 断言：第一格是两段提示，不再被 SDT 的值覆盖；段落都有定义
         JSONObject filledBody = filled.getJSONObject("body");
         String stream = filledBody.getString("dataStream");

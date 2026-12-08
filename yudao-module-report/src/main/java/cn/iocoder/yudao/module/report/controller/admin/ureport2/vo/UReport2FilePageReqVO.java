@@ -5,8 +5,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
 /**
- * 管理后台 - UReport2 报表模板分页 Request VO
- *
  * @author 芋道源码
  */
 @Schema(description = "管理后台 - UReport2 报表模板分页 Request VO")

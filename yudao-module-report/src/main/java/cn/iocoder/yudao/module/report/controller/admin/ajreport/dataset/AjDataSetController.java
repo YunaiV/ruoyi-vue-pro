@@ -80,7 +80,7 @@ public class AjDataSetController {
     @GetMapping("/page")
     @Operation(summary = "获得 AJ 数据集分页")
     @PreAuthorize("@ss.hasPermission('report:aj:data-set:query')")
-    public CommonResult<PageResult<AjDataSetRespVO>> getDataSetPage(@Valid AjDataSetPageReqVO pageReqVO) {
+    public CommonResult<PageResult<AjDataSetRespVO>> getDataSetPage(@Validated AjDataSetPageReqVO pageReqVO) {
         PageResult<AjDataSetDO> pageResult = dataSetService.getDataSetPage(pageReqVO);
         return success(BeanUtils.toBean(pageResult, AjDataSetRespVO.class));
     }

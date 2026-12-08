@@ -11,7 +11,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
-import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
@@ -46,7 +45,7 @@ public class UReport2FileController {
     @GetMapping("/page")
     @Operation(summary = "获得 UReport2 报表模板分页")
     @PreAuthorize("@ss.hasAnyPermissions('report:ureport:query', 'report:ureport:design')")
-    public CommonResult<PageResult<UReport2FileRespVO>> getFilePage(@Valid UReport2FilePageReqVO pageReqVO) {
+    public CommonResult<PageResult<UReport2FileRespVO>> getFilePage(@Validated UReport2FilePageReqVO pageReqVO) {
         PageResult<UReport2FileDO> pageResult = ureport2FileService.getFilePage(pageReqVO);
         return success(BeanUtils.toBean(pageResult, UReport2FileRespVO.class));
     }

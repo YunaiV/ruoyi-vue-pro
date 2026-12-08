@@ -47,7 +47,6 @@ public class AjDashboardZipUtilsTest extends BaseMockitoUnitTest {
 
         // 调用
         ZipContent content = unzip(entries);
-
         // 断言：dashboard、dataset 内容正确，图片按 UUID 文件名（去掉扩展名）索引
         assertEquals("{}", new String(content.dashboardJson()));
         assertEquals("[]", new String(content.dataSetJson()));
@@ -65,7 +64,6 @@ public class AjDashboardZipUtilsTest extends BaseMockitoUnitTest {
 
         // 调用
         ZipContent content = unzip(entries);
-
         // 断言：能识别 dashboard.json，没有 dataset，图片按文件名（去掉扩展名）索引
         assertNotNull(content.dashboardJson());
         assertNull(content.dataSetJson());
@@ -84,7 +82,6 @@ public class AjDashboardZipUtilsTest extends BaseMockitoUnitTest {
 
         // 调用
         ZipContent content = unzip(entries);
-
         // 断言：垃圾文件与目录条目被忽略，只剩 dashboard.json
         assertNotNull(content.dashboardJson());
         assertTrue(content.images().isEmpty());
@@ -98,19 +95,20 @@ public class AjDashboardZipUtilsTest extends BaseMockitoUnitTest {
         for (int i = 0; i < AjDashboardZipUtils.MAX_ENTRIES; i++) { // 加上第一个，共 501 个
             entries.put("top/image/img" + i + ".png", PNG);
         }
+
         // 调用，并断言异常
         assertServiceException(() -> unzip(entries), AJ_DASHBOARD_IMPORT_LIMIT_EXCEEDED, "条目数超过 500");
     }
 
     @Test
     public void testUnzip_exactlyMaxEntries_ok() {
-        // 准备参数：条目总数恰好等于 MAX_ENTRIES
+        // 条目总数恰好等于 MAX_ENTRIES
         Map<String, byte[]> entries = new LinkedHashMap<>();
         entries.put("top/dashboard.json", utf8("{}"));
         for (int i = 0; i < AjDashboardZipUtils.MAX_ENTRIES - 1; i++) {
             entries.put("top/image/img" + i + ".png", PNG);
         }
-        // 调用，并断言：未超限，图片数为 MAX_ENTRIES - 1
+        // 未超限，图片数为 MAX_ENTRIES - 1
         assertEquals(AjDashboardZipUtils.MAX_ENTRIES - 1, unzip(entries).images().size());
     }
 
@@ -121,6 +119,7 @@ public class AjDashboardZipUtilsTest extends BaseMockitoUnitTest {
         Map<String, byte[]> entries = new LinkedHashMap<>();
         entries.put("top/dashboard.json", utf8("{}"));
         entries.put("top/image/big.png", big);
+
         // 调用，并断言异常
         assertServiceException(() -> unzip(entries), AJ_DASHBOARD_IMPORT_LIMIT_EXCEEDED,
                 "条目 top/image/big.png 解压后超过 20 MB");
@@ -128,11 +127,11 @@ public class AjDashboardZipUtilsTest extends BaseMockitoUnitTest {
 
     @Test
     public void testUnzip_entryAtLimit_ok() {
-        // 准备参数：单个图片条目解压后恰好等于单条上限
+        // 单个图片条目解压后恰好等于单条上限
         byte[] atLimit = new byte[(int) AjDashboardZipUtils.MAX_ENTRY_BYTES];
         Map<String, byte[]> entries = new LinkedHashMap<>();
         entries.put("top/image/limit.png", atLimit);
-        // 调用，并断言：解压成功，识别到 1 张图片
+        // 解压成功，识别到 1 张图片
         assertEquals(1, unzip(entries).images().size());
     }
 
@@ -144,29 +143,31 @@ public class AjDashboardZipUtilsTest extends BaseMockitoUnitTest {
         for (int i = 0; i < 6; i++) {
             entries.put("top/image/img" + i + ".png", each);
         }
+
         // 调用，并断言异常
         assertServiceException(() -> unzip(entries), AJ_DASHBOARD_IMPORT_LIMIT_EXCEEDED, "总解压大小超过 100 MB");
     }
 
     @Test
     public void testUnzip_directoryEntryBytesCounted() {
-        // 准备参数：5 个 19 MB 的图片（95 MB，未超限），另有一个带内容的目录条目 19 MB，合计超过 100 MB
+        // 5 个 19 MB 的图片（95 MB，未超限），另有一个带内容的目录条目 19 MB，合计超过 100 MB
         byte[] each = new byte[19 * 1024 * 1024];
         Map<String, byte[]> entries = new LinkedHashMap<>();
         entries.put("top/", each);
         for (int i = 0; i < 5; i++) {
             entries.put("top/image/img" + i + ".png", each);
         }
-        // 调用，并断言异常：目录条目的解包字节同样计入总量
+
+        // 目录条目的解包字节同样计入总量
         assertServiceException(() -> unzip(entries), AJ_DASHBOARD_IMPORT_LIMIT_EXCEEDED, "总解压大小超过 100 MB");
 
-        // 调用，并断言异常：目录条目同样受单条上限约束
+        // 目录条目同样受单条上限约束
         Map<String, byte[]> single = new LinkedHashMap<>();
         single.put("top/image/", new byte[(int) AjDashboardZipUtils.MAX_ENTRY_BYTES + 1]);
         assertServiceException(() -> unzip(single), AJ_DASHBOARD_IMPORT_LIMIT_EXCEEDED,
                 "条目 top/image/ 解压后超过 20 MB");
 
-        // 调用，并断言：去掉目录条目里的内容后同一个包照常导入
+        // 去掉目录条目里的内容后同一个包照常导入
         entries.put("top/", new byte[0]);
         assertEquals(5, unzip(entries).images().size());
     }
@@ -178,6 +179,7 @@ public class AjDashboardZipUtilsTest extends BaseMockitoUnitTest {
                 "\\windows\\dashboard.json", "C:/dashboard.json", "top\\dashboard.json", "top/image/a..png"}) {
             Map<String, byte[]> entries = new LinkedHashMap<>();
             entries.put(name, utf8("{}"));
+
             // 调用，并断言异常：条目名不合法
             assertServiceException(() -> unzip(entries), AJ_DASHBOARD_IMPORT_FILE_INVALID,
                     "条目名不合法：" + name);
@@ -191,6 +193,7 @@ public class AjDashboardZipUtilsTest extends BaseMockitoUnitTest {
                 "top/image/sub/a.png", "top/other.json", "a/b/c/dashboard.json", "top/image/a b.png"}) {
             Map<String, byte[]> entries = new LinkedHashMap<>();
             entries.put(name, utf8("{}"));
+
             // 调用，并断言异常：不支持的文件
             assertServiceException(() -> unzip(entries), AJ_DASHBOARD_IMPORT_FILE_INVALID, "不支持的文件：" + name);
         }
@@ -202,6 +205,7 @@ public class AjDashboardZipUtilsTest extends BaseMockitoUnitTest {
         Map<String, byte[]> entries = new LinkedHashMap<>();
         entries.put("a/dashboard.json", utf8("{}"));
         entries.put("b/dashboard.json", utf8("{}"));
+
         // 调用，并断言异常
         assertServiceException(() -> unzip(entries), AJ_DASHBOARD_IMPORT_FILE_INVALID, "重复的 dashboard.json");
     }
@@ -216,6 +220,7 @@ public class AjDashboardZipUtilsTest extends BaseMockitoUnitTest {
         entries.put("top/dashboard.json", utf8("{\"k\":\"" + StrUtil.repeat("0123456789abcdef", 4096) + "\"}"));
         byte[] zip = zip(entries);
         byte[] truncated = java.util.Arrays.copyOf(zip, zip.length / 2);
+
         // 调用，并断言异常
         assertServiceException(() -> AjDashboardZipUtils.unzip(new ByteArrayInputStream(truncated), tmpDir),
                 AJ_DASHBOARD_IMPORT_FILE_INVALID, "不是有效的 ZIP 文件");
@@ -223,12 +228,12 @@ public class AjDashboardZipUtilsTest extends BaseMockitoUnitTest {
 
     @Test
     public void testDetectImageExt() {
-        // 调用，并断言：按文件头识别 PNG、JPEG、GIF、WebP
+        // 按文件头识别 PNG、JPEG、GIF、WebP
         assertEquals("png", AjDashboardZipUtils.detectImageExt(PNG));
         assertEquals("jpg", AjDashboardZipUtils.detectImageExt(new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0, 0, 0, 0, 0, 0, 0, 0, 0}));
         assertEquals("gif", AjDashboardZipUtils.detectImageExt(utf8("GIF89a000000")));
         assertEquals("webp", AjDashboardZipUtils.detectImageExt(utf8("RIFF0000WEBP")));
-        // 调用，并断言：SVG、内容过短、null 均不识别，返回 null
+        // SVG、内容过短、null 均不识别，返回 null
         assertNull(AjDashboardZipUtils.detectImageExt(utf8("<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>")));
         assertNull(AjDashboardZipUtils.detectImageExt(utf8("short")));
         assertNull(AjDashboardZipUtils.detectImageExt(null));

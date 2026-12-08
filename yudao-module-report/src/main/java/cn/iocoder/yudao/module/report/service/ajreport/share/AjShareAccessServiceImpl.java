@@ -161,6 +161,15 @@ public class AjShareAccessServiceImpl implements AjShareAccessService {
         return validateAccess(accessToken, AjReportTypeEnum.DOCUMENT_TYPES);
     }
 
+    /**
+     * 校验访问令牌：签名、分享与报表仍可用，且与令牌记录的分享、报表一致
+     *
+     * 任一项不满足都抛同一个「链接无效」，不区分原因，避免泄露分享是否存在
+     *
+     * @param accessToken 访问令牌
+     * @param expectedReportTypes 本接口接受的报表类型
+     * @return 分享的报表
+     */
     private AjReportDO validateAccess(String accessToken, Collection<String> expectedReportTypes) {
         // 1. 按令牌里的 shareId 查出当前租户的分享，用它的种子校验签名、解析访问令牌
         Long shareId = getUnverifiedShareId(accessToken);
@@ -257,6 +266,13 @@ public class AjShareAccessServiceImpl implements AjShareAccessService {
         return report;
     }
 
+    /**
+     * 按固定时间比较两个字符串，避免按比较耗时猜出令牌种子
+     *
+     * @param expected 期望值，null 按空串处理
+     * @param actual 实际值，null 按空串处理
+     * @return 是否相等
+     */
     private static boolean constantTimeEquals(String expected, String actual) {
         return MessageDigest.isEqual(StrUtil.nullToEmpty(expected).getBytes(StandardCharsets.UTF_8),
                 StrUtil.nullToEmpty(actual).getBytes(StandardCharsets.UTF_8));
