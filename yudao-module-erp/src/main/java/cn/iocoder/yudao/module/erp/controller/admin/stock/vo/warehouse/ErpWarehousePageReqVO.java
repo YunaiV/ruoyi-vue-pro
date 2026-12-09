@@ -13,7 +13,7 @@ public class ErpWarehousePageReqVO extends PageParam {
     @Schema(description = "仓库名称", example = "李四")
     private String name;
 
-    @Schema(description = "开启状态", example = "1")
+    @Schema(description = "开启状态，参见 CommonStatusEnum 枚举", example = "1")
     @InEnum(CommonStatusEnum.class)
     private Integer status;
 

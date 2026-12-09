@@ -32,7 +32,7 @@ public class ErpFinanceReceiptPageReqVO extends PageParam {
     @Schema(description = "收款账户编号", example = "31189")
     private Long accountId;
 
-    @Schema(description = "收款状态", example = "2")
+    @Schema(description = "收款状态，参见 ErpAuditStatus 枚举", example = "10")
     private Integer status;
 
     @Schema(description = "备注", example = "你猜")

@@ -31,6 +31,8 @@ public class ErpProductUnitDO extends BaseDO {
     private String name;
     /**
      * 单位状态
+     *
+     * 枚举 {@link cn.iocoder.yudao.framework.common.enums.CommonStatusEnum}
      */
     private Integer status;
 

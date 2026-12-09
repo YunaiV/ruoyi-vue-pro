@@ -30,7 +30,7 @@ public interface ErpPurchaseInItemMapper extends BaseMapperX<ErpPurchaseInItemDO
         return selectList(ErpPurchaseInItemDO::getInId, inIds);
     }
 
-    default int deleteByInId(Long inId) {
+    default int deleteListByInId(Long inId) {
         return delete(ErpPurchaseInItemDO::getInId, inId);
     }
 

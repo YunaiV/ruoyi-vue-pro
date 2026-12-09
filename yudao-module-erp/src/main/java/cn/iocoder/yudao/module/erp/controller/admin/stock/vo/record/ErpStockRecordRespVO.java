@@ -34,7 +34,7 @@ public class ErpStockRecordRespVO {
     @ExcelProperty("总库存量")
     private BigDecimal totalCount;
 
-    @Schema(description = "业务类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
+    @Schema(description = "业务类型，参见 ErpStockRecordBizTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     @ExcelProperty(value = "业务类型", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.STOCK_RECORD_BIZ_TYPE)
     private Integer bizType;

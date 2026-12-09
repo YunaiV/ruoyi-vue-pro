@@ -62,7 +62,7 @@ public class ErpStockCheckController {
     private ErpProductItemImportService itemImportService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建库存盘点单")
+    @Operation(summary = "新增库存盘点单")
     @PreAuthorize("@ss.hasPermission('erp:stock-check:create')")
     public CommonResult<Long> createStockCheck(@Valid @RequestBody ErpStockCheckSaveReqVO createReqVO) {
         return success(stockCheckService.createStockCheck(createReqVO));
@@ -95,7 +95,7 @@ public class ErpStockCheckController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得库存盘点单")
+    @Operation(summary = "查询库存盘点单")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('erp:stock-check:query')")
     public CommonResult<ErpStockCheckRespVO> getStockCheck(@RequestParam("id") Long id) {
@@ -113,7 +113,7 @@ public class ErpStockCheckController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得库存盘点单分页")
+    @Operation(summary = "查询库存盘点单分页")
     @PreAuthorize("@ss.hasPermission('erp:stock-check:query')")
     public CommonResult<PageResult<ErpStockCheckRespVO>> getStockCheckPage(@Valid ErpStockCheckPageReqVO pageReqVO) {
         PageResult<ErpStockCheckDO> pageResult = stockCheckService.getStockCheckPage(pageReqVO);
@@ -133,9 +133,9 @@ public class ErpStockCheckController {
     }
 
     @GetMapping("/get-import-template")
-    @Operation(summary = "获得库存盘点单明细导入模板")
+    @Operation(summary = "下载库存盘点单明细导入模板")
     public void importTemplate(HttpServletResponse response) throws IOException {
-        // 手动创建导出 demo
+        // 手动创建导入 demo
         List<ErpStockCheckItemImportExcelVO> list = Collections.singletonList(
                 ErpStockCheckItemImportExcelVO.builder()
                         .productBarCode("示例产品条码").warehouseName("示例仓库")

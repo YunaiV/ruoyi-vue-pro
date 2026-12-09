@@ -284,18 +284,24 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
             }
         });
 
-        // 2. 遍历删除，并记录操作日志
+        // 2. 遍历删除
         purchaseIns.forEach(purchaseIn -> {
-            // 2.1 删除订单
+            // 2.1 删除采购入库
             purchaseInMapper.deleteById(purchaseIn.getId());
-            // 2.2 删除订单项
-            purchaseInItemMapper.deleteByInId(purchaseIn.getId());
+            // 2.2 删除采购入库项
+            purchaseInItemMapper.deleteListByInId(purchaseIn.getId());
 
             // 2.3 更新采购订单的入库数量
             updatePurchaseOrderInCount(purchaseIn.getOrderId());
         });
     }
 
+    /**
+     * 校验采购入库存在
+     *
+     * @param id 编号
+     * @return 采购入库
+     */
     private ErpPurchaseInDO validatePurchaseInExists(Long id) {
         ErpPurchaseInDO purchaseIn = purchaseInMapper.selectById(id);
         if (purchaseIn == null) {
@@ -322,8 +328,6 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
     public PageResult<ErpPurchaseInDO> getPurchaseInPage(ErpPurchaseInPageReqVO pageReqVO) {
         return purchaseInMapper.selectPage(pageReqVO);
     }
-
-    // ==================== 采购入库项 ====================
 
     @Override
     public List<ErpPurchaseInItemDO> getPurchaseInItemListByInId(Long inId) {

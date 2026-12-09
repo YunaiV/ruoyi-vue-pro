@@ -187,7 +187,7 @@ public class ErpStockInServiceImplTest extends BaseMockitoUnitTest {
         stockInService.deleteStockInList(Collections.singletonList(1L));
         // 断言：删除入库单和入库项
         verify(stockInMapper).deleteById(1L);
-        verify(stockInItemMapper).deleteByInId(1L);
+        verify(stockInItemMapper).deleteListByInId(1L);
     }
 
     @Test

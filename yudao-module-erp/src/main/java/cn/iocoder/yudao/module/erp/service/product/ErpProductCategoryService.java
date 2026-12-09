@@ -21,7 +21,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface ErpProductCategoryService {
 
     /**
-     * 创建产品分类
+     * 新增产品分类
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -43,7 +43,7 @@ public interface ErpProductCategoryService {
     void deleteProductCategory(Long id);
 
     /**
-     * 获得产品分类
+     * 查询产品分类
      *
      * @param id 编号
      * @return 产品分类
@@ -51,7 +51,7 @@ public interface ErpProductCategoryService {
     ErpProductCategoryDO getProductCategory(Long id);
 
     /**
-     * 获得产品分类列表
+     * 查询产品分类列表
      *
      * @param listReqVO 查询条件
      * @return 产品分类列表
@@ -59,7 +59,7 @@ public interface ErpProductCategoryService {
     List<ErpProductCategoryDO> getProductCategoryList(ErpProductCategoryListReqVO listReqVO);
 
     /**
-     * 获得产品分类列表
+     * 按编号查询产品分类列表
      *
      * @param ids 编号数组
      * @return 产品分类列表
@@ -67,7 +67,7 @@ public interface ErpProductCategoryService {
     List<ErpProductCategoryDO> getProductCategoryList(Collection<Long> ids);
 
     /**
-     * 获得产品分类 Map
+     * 查询指定编号的产品分类 Map
      *
      * @param ids 编号数组
      * @return 产品分类 Map
@@ -77,7 +77,7 @@ public interface ErpProductCategoryService {
     }
 
     /**
-     * 根据编码获得产品分类
+     * 按编码查询产品分类
      *
      * @param code 分类编码
      * @return 产品分类
@@ -85,7 +85,7 @@ public interface ErpProductCategoryService {
     ErpProductCategoryDO getProductCategoryByCode(String code);
 
     /**
-     * 根据名称获得产品分类列表
+     * 按名称查询产品分类列表
      *
      * @param name 分类名称
      * @return 产品分类列表

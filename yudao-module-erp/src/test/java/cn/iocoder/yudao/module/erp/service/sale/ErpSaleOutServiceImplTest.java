@@ -282,7 +282,7 @@ public class ErpSaleOutServiceImplTest extends BaseMockitoUnitTest {
         saleOutService.deleteSaleOutList(Collections.singletonList(1L));
         // 断言：删除出库单、出库项，并按剩下的出库单重新汇总销售订单的出库数量
         verify(saleOutMapper).deleteById(1L);
-        verify(saleOutItemMapper).deleteByOutId(1L);
+        verify(saleOutItemMapper).deleteListByOutId(1L);
         verify(saleOrderService).updateSaleOrderOutCount(10L, outCountMap);
     }
 
@@ -298,7 +298,7 @@ public class ErpSaleOutServiceImplTest extends BaseMockitoUnitTest {
                 SALE_OUT_DELETE_FAIL_APPROVE, "XSCK002");
         // 断言：整批不删除
         verify(saleOutMapper, never()).deleteById(any(Long.class));
-        verify(saleOutItemMapper, never()).deleteByOutId(any());
+        verify(saleOutItemMapper, never()).deleteListByOutId(any());
     }
 
     @Test

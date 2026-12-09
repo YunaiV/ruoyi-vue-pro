@@ -23,7 +23,7 @@ public interface ErpPurchaseOrderItemMapper extends BaseMapperX<ErpPurchaseOrder
         return selectList(ErpPurchaseOrderItemDO::getOrderId, orderIds);
     }
 
-    default int deleteByOrderId(Long orderId) {
+    default int deleteListByOrderId(Long orderId) {
         return delete(ErpPurchaseOrderItemDO::getOrderId, orderId);
     }
 

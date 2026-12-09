@@ -271,7 +271,7 @@ public class ErpSaleOrderServiceImplTest extends BaseMockitoUnitTest {
         saleOrderService.deleteSaleOrderList(Collections.singletonList(1L));
         // 断言：删除订单和订单项
         verify(saleOrderMapper).deleteById(1L);
-        verify(saleOrderItemMapper).deleteByOrderId(1L);
+        verify(saleOrderItemMapper).deleteListByOrderId(1L);
     }
 
     @Test

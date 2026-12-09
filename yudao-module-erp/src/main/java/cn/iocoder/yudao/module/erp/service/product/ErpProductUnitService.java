@@ -22,7 +22,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface ErpProductUnitService {
 
     /**
-     * 创建产品单位
+     * 新增产品单位
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -44,7 +44,7 @@ public interface ErpProductUnitService {
     void deleteProductUnit(Long id);
 
     /**
-     * 获得产品单位
+     * 查询产品单位
      *
      * @param id 编号
      * @return 产品单位
@@ -52,7 +52,7 @@ public interface ErpProductUnitService {
     ErpProductUnitDO getProductUnit(Long id);
 
     /**
-     * 获得产品单位分页
+     * 查询产品单位分页
      *
      * @param pageReqVO 分页查询
      * @return 产品单位分页
@@ -60,7 +60,7 @@ public interface ErpProductUnitService {
     PageResult<ErpProductUnitDO> getProductUnitPage(ErpProductUnitPageReqVO pageReqVO);
 
     /**
-     * 获得指定状态的产品单位列表
+     * 查询指定状态的产品单位列表
      *
      * @param status 状态
      * @return 产品单位列表
@@ -68,7 +68,7 @@ public interface ErpProductUnitService {
     List<ErpProductUnitDO> getProductUnitListByStatus(Integer status);
 
     /**
-     * 获得产品单位列表
+     * 按编号查询产品单位列表
      *
      * @param ids 编号数组
      * @return 产品单位列表
@@ -76,7 +76,7 @@ public interface ErpProductUnitService {
     List<ErpProductUnitDO> getProductUnitList(Collection<Long> ids);
 
     /**
-     * 获得产品单位 Map
+     * 查询指定编号的产品单位 Map
      *
      * @param ids 编号数组
      * @return 产品单位 Map
@@ -86,7 +86,7 @@ public interface ErpProductUnitService {
     }
 
     /**
-     * 根据名称获得产品单位
+     * 按名称查询产品单位
      *
      * @param name 单位名称
      * @return 产品单位

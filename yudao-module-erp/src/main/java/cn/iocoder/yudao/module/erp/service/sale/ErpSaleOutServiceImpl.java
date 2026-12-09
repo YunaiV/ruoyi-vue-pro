@@ -272,18 +272,24 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
             }
         });
 
-        // 2. 遍历删除，并记录操作日志
+        // 2. 遍历删除
         saleOuts.forEach(saleOut -> {
-            // 2.1 删除订单
+            // 2.1 删除销售出库
             saleOutMapper.deleteById(saleOut.getId());
-            // 2.2 删除订单项
-            saleOutItemMapper.deleteByOutId(saleOut.getId());
+            // 2.2 删除销售出库项
+            saleOutItemMapper.deleteListByOutId(saleOut.getId());
 
             // 2.3 更新销售订单的出库数量
             updateSaleOrderOutCount(saleOut.getOrderId());
         });
     }
 
+    /**
+     * 校验销售出库存在
+     *
+     * @param id 编号
+     * @return 销售出库
+     */
     private ErpSaleOutDO validateSaleOutExists(Long id) {
         ErpSaleOutDO saleOut = saleOutMapper.selectById(id);
         if (saleOut == null) {
@@ -310,8 +316,6 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
     public PageResult<ErpSaleOutDO> getSaleOutPage(ErpSaleOutPageReqVO pageReqVO) {
         return saleOutMapper.selectPage(pageReqVO);
     }
-
-    // ==================== 销售出库项 ====================
 
     @Override
     public List<ErpSaleOutItemDO> getSaleOutItemListByOutId(Long outId) {

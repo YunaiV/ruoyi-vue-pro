@@ -11,7 +11,7 @@ public class ErpProductUnitPageReqVO extends PageParam {
     @Schema(description = "单位名字", example = "芋艿")
     private String name;
 
-    @Schema(description = "单位状态", example = "1")
+    @Schema(description = "单位状态，参见 CommonStatusEnum 枚举", example = "1")
     private Integer status;
 
 }

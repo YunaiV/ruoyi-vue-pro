@@ -23,7 +23,7 @@ public interface ErpStockOutItemMapper extends BaseMapperX<ErpStockOutItemDO> {
         return selectList(ErpStockOutItemDO::getOutId, outIds);
     }
 
-    default int deleteByOutId(Long outId) {
+    default int deleteListByOutId(Long outId) {
         return delete(ErpStockOutItemDO::getOutId, outId);
     }
 

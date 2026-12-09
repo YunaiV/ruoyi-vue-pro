@@ -18,7 +18,7 @@ import java.util.List;
 public interface ErpStockInService {
 
     /**
-     * 创建其它入库单
+     * 新增其它入库单
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -48,7 +48,7 @@ public interface ErpStockInService {
     void deleteStockInList(List<Long> ids);
 
     /**
-     * 获得其它入库单
+     * 查询其它入库单
      *
      * @param id 编号
      * @return 其它入库单
@@ -56,17 +56,15 @@ public interface ErpStockInService {
     ErpStockInDO getStockIn(Long id);
 
     /**
-     * 获得其它入库单分页
+     * 查询其它入库单分页
      *
      * @param pageReqVO 分页查询
      * @return 其它入库单分页
      */
     PageResult<ErpStockInDO> getStockInPage(ErpStockInPageReqVO pageReqVO);
 
-    // ==================== 入库项 ====================
-
     /**
-     * 获得其它入库单项列表
+     * 查询指定其它入库单的其它入库单项列表
      *
      * @param inId 入库编号
      * @return 其它入库单项列表
@@ -74,15 +72,15 @@ public interface ErpStockInService {
     List<ErpStockInItemDO> getStockInItemListByInId(Long inId);
 
     /**
-     * 获得其它入库单项 List
+     * 批量查询指定其它入库单的其它入库单项列表
      *
      * @param inIds 入库编号数组
-     * @return 其它入库单项 List
+     * @return 其它入库单项列表
      */
     List<ErpStockInItemDO> getStockInItemListByInIds(Collection<Long> inIds);
 
     /**
-     * 获得引用指定产品的其它入库项数量
+     * 查询引用指定产品的其它入库项数量
      *
      * @param productId 产品编号
      * @return 数量

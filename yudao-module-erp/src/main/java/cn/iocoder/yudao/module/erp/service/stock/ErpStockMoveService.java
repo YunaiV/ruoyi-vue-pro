@@ -18,7 +18,7 @@ import java.util.List;
 public interface ErpStockMoveService {
 
     /**
-     * 创建库存调拨单
+     * 新增库存调拨单
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -48,7 +48,7 @@ public interface ErpStockMoveService {
     void deleteStockMoveList(List<Long> ids);
 
     /**
-     * 获得库存调拨单
+     * 查询库存调拨单
      *
      * @param id 编号
      * @return 库存调拨单
@@ -56,17 +56,15 @@ public interface ErpStockMoveService {
     ErpStockMoveDO getStockMove(Long id);
 
     /**
-     * 获得库存调拨单分页
+     * 查询库存调拨单分页
      *
      * @param pageReqVO 分页查询
      * @return 库存调拨单分页
      */
     PageResult<ErpStockMoveDO> getStockMovePage(ErpStockMovePageReqVO pageReqVO);
 
-    // ==================== 调拨项 ====================
-
     /**
-     * 获得库存调拨单项列表
+     * 查询指定库存调拨单的库存调拨单项列表
      *
      * @param moveId 调拨编号
      * @return 库存调拨单项列表
@@ -74,10 +72,10 @@ public interface ErpStockMoveService {
     List<ErpStockMoveItemDO> getStockMoveItemListByMoveId(Long moveId);
 
     /**
-     * 获得库存调拨单项 List
+     * 批量查询指定库存调拨单的库存调拨单项列表
      *
      * @param moveIds 调拨编号数组
-     * @return 库存调拨单项 List
+     * @return 库存调拨单项列表
      */
     List<ErpStockMoveItemDO> getStockMoveItemListByMoveIds(Collection<Long> moveIds);
 

@@ -67,7 +67,7 @@ public class ErpFinanceReceiptServiceImpl implements ErpFinanceReceiptService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long createFinanceReceipt(ErpFinanceReceiptSaveReqVO createReqVO) {
-        // 1.1 校验订单项的有效性
+        // 1.1 校验收款单项的有效性
         List<ErpFinanceReceiptItemDO> receiptItems = validateFinanceReceiptItems(
                 createReqVO.getCustomerId(), createReqVO.getItems());
         // 1.2 校验客户
@@ -238,7 +238,7 @@ public class ErpFinanceReceiptServiceImpl implements ErpFinanceReceiptService {
             }
         });
 
-        // 2. 遍历删除，并记录操作日志
+        // 2. 遍历删除
         receipts.forEach(receipt -> {
             // 2.1 删除收款单
             financeReceiptMapper.deleteById(receipt.getId());
@@ -251,6 +251,12 @@ public class ErpFinanceReceiptServiceImpl implements ErpFinanceReceiptService {
         });
     }
 
+    /**
+     * 校验收款单存在
+     *
+     * @param id 编号
+     * @return 收款单
+     */
     private ErpFinanceReceiptDO validateFinanceReceiptExists(Long id) {
         ErpFinanceReceiptDO receipt = financeReceiptMapper.selectById(id);
         if (receipt == null) {
@@ -268,8 +274,6 @@ public class ErpFinanceReceiptServiceImpl implements ErpFinanceReceiptService {
     public PageResult<ErpFinanceReceiptDO> getFinanceReceiptPage(ErpFinanceReceiptPageReqVO pageReqVO) {
         return financeReceiptMapper.selectPage(pageReqVO);
     }
-
-    // ==================== 收款单项 ====================
 
     @Override
     public List<ErpFinanceReceiptItemDO> getFinanceReceiptItemListByReceiptId(Long receiptId) {

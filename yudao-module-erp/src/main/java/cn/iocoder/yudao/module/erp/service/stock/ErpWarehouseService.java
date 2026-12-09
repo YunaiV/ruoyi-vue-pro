@@ -22,7 +22,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface ErpWarehouseService {
 
     /**
-     * 创建仓库
+     * 新增仓库
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -52,7 +52,7 @@ public interface ErpWarehouseService {
     void deleteWarehouse(Long id);
 
     /**
-     * 获得仓库
+     * 查询仓库
      *
      * @param id 编号
      * @return 仓库
@@ -68,7 +68,7 @@ public interface ErpWarehouseService {
     List<ErpWarehouseDO> validateWarehouseList(Collection<Long> ids);
 
     /**
-     * 获得指定状态的仓库列表
+     * 查询指定状态的仓库列表
      *
      * @param status 状态
      * @return 仓库列表
@@ -76,7 +76,7 @@ public interface ErpWarehouseService {
     List<ErpWarehouseDO> getWarehouseListByStatus(Integer status);
 
     /**
-     * 获得仓库列表
+     * 按编号查询仓库列表
      *
      * @param ids 编号数组
      * @return 仓库列表
@@ -84,7 +84,7 @@ public interface ErpWarehouseService {
     List<ErpWarehouseDO> getWarehouseList(Collection<Long> ids);
 
     /**
-     * 获得仓库 Map
+     * 查询指定编号的仓库 Map
      *
      * @param ids 编号数组
      * @return 仓库 Map
@@ -94,7 +94,7 @@ public interface ErpWarehouseService {
     }
 
     /**
-     * 获得仓库列表（按仓库名称）
+     * 按名称查询仓库列表
      *
      * @param names 仓库名称数组
      * @return 仓库列表
@@ -102,7 +102,7 @@ public interface ErpWarehouseService {
     List<ErpWarehouseDO> getWarehouseListByNames(Collection<String> names);
 
     /**
-     * 获得仓库 Map（按仓库名称）
+     * 查询指定名称的仓库 Map
      *
      * @param names 仓库名称数组
      * @return 仓库 Map，key 为仓库名称
@@ -112,7 +112,7 @@ public interface ErpWarehouseService {
     }
 
     /**
-     * 获得仓库分页
+     * 查询仓库分页
      *
      * @param pageReqVO 分页查询
      * @return 仓库分页

@@ -86,6 +86,11 @@ public class ErpProductCategoryServiceImpl implements ErpProductCategoryService 
         productCategoryMapper.deleteById(id);
     }
 
+    /**
+     * 校验产品分类存在
+     *
+     * @param id 编号
+     */
     private void validateProductCategoryExists(Long id) {
         if (productCategoryMapper.selectById(id) == null) {
             throw exception(PRODUCT_CATEGORY_NOT_EXISTS);

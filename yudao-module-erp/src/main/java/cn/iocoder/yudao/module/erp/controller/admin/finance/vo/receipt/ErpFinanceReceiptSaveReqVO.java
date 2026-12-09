@@ -50,7 +50,7 @@ public class ErpFinanceReceiptSaveReqVO {
         @Schema(description = "收款项编号", example = "11756")
         private Long id;
 
-        @Schema(description = "业务类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+        @Schema(description = "业务类型，参见 ErpBizTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "21")
         @NotNull(message = "业务类型不能为空")
         private Integer bizType;
 
