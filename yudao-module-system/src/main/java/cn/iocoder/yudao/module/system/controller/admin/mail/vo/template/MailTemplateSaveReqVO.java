@@ -19,7 +19,7 @@ public class MailTemplateSaveReqVO {
     @NotNull(message = "名称不能为空")
     private String name;
 
-    @Schema(description = "模版编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "test")
+    @Schema(description = "模版编码", requiredMode = Schema.RequiredMode.REQUIRED, example = "test")
     @NotNull(message = "模版编号不能为空")
     private String code;
 

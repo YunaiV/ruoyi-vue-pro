@@ -13,7 +13,7 @@ import java.util.Map;
 @Data
 public class NotifyTemplateSendReqVO {
 
-    @Schema(description = "用户id", requiredMode = Schema.RequiredMode.REQUIRED, example = "01")
+    @Schema(description = "用户编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     @NotNull(message = "用户id不能为空")
     private Long userId;
 
@@ -22,7 +22,7 @@ public class NotifyTemplateSendReqVO {
     @InEnum(value = UserTypeEnum.class, message = "用户类型必须是 {value}")
     private Integer userType;
 
-    @Schema(description = "模板编码", requiredMode = Schema.RequiredMode.REQUIRED, example = "01")
+    @Schema(description = "模板编码", requiredMode = Schema.RequiredMode.REQUIRED, example = "test_01")
     @NotEmpty(message = "模板编码不能为空")
     private String templateCode;
 

@@ -20,7 +20,7 @@ import java.util.Set;
 public interface TenantService {
 
     /**
-     * 创建租户
+     * 新增租户
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -57,7 +57,7 @@ public interface TenantService {
     void deleteTenantList(List<Long> ids);
 
     /**
-     * 获得租户
+     * 查询租户
      *
      * @param id 编号
      * @return 租户
@@ -65,7 +65,7 @@ public interface TenantService {
     TenantDO getTenant(Long id);
 
     /**
-     * 获得租户分页
+     * 查询租户分页
      *
      * @param pageReqVO 分页查询
      * @return 租户分页
@@ -73,7 +73,7 @@ public interface TenantService {
     PageResult<TenantDO> getTenantPage(TenantPageReqVO pageReqVO);
 
     /**
-     * 获得名字对应的租户
+     * 按租户名查询租户
      *
      * @param name 租户名
      * @return 租户
@@ -81,7 +81,7 @@ public interface TenantService {
     TenantDO getTenantByName(String name);
 
     /**
-     * 获得域名对应的租户
+     * 按域名查询租户
      *
      * @param website 域名
      * @return 租户
@@ -89,7 +89,7 @@ public interface TenantService {
     TenantDO getTenantByWebsite(String website);
 
     /**
-     * 获得使用指定套餐的租户数量
+     * 查询使用指定套餐的租户数量
      *
      * @param packageId 租户套餐编号
      * @return 租户数量
@@ -97,15 +97,15 @@ public interface TenantService {
     Long getTenantCountByPackageId(Long packageId);
 
     /**
-     * 获得使用指定套餐的租户数组
+     * 查询使用指定套餐的租户列表
      *
      * @param packageId 租户套餐编号
-     * @return 租户数组
+     * @return 租户列表
      */
     List<TenantDO> getTenantListByPackageId(Long packageId);
 
     /**
-     * 获得指定状态的租户列表
+     * 查询指定状态的租户列表
      *
      * @param status 状态
      * @return 租户列表
@@ -129,9 +129,9 @@ public interface TenantService {
     void handleTenantMenu(TenantMenuHandler handler);
 
     /**
-     * 获得所有租户
+     * 查询全部租户的编号列表
      *
-     * @return 租户编号数组
+     * @return 租户编号列表
      */
     List<Long> getTenantIdList();
 

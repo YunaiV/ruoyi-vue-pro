@@ -30,7 +30,7 @@ public class MailLogController {
     private MailLogService mailLogService;
 
     @GetMapping("/page")
-    @Operation(summary = "获得邮箱日志分页")
+    @Operation(summary = "查询邮件日志分页")
     @PreAuthorize("@ss.hasPermission('system:mail-log:query')")
     public CommonResult<PageResult<MailLogRespVO>> getMailLogPage(@Valid MailLogPageReqVO pageVO) {
         PageResult<MailLogDO> pageResult = mailLogService.getMailLogPage(pageVO);
@@ -38,7 +38,7 @@ public class MailLogController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得邮箱日志")
+    @Operation(summary = "查询邮件日志")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('system:mail-log:query')")
     public CommonResult<MailLogRespVO> getMailLog(@RequestParam("id") Long id) {

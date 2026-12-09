@@ -16,7 +16,7 @@ import java.util.List;
 public interface TenantPackageService {
 
     /**
-     * 创建租户套餐
+     * 新增租户套餐
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -45,7 +45,7 @@ public interface TenantPackageService {
     void deleteTenantPackageList(List<Long> ids);
 
     /**
-     * 获得租户套餐
+     * 查询租户套餐
      *
      * @param id 编号
      * @return 租户套餐
@@ -53,7 +53,7 @@ public interface TenantPackageService {
     TenantPackageDO getTenantPackage(Long id);
 
     /**
-     * 获得租户套餐分页
+     * 查询租户套餐分页
      *
      * @param pageReqVO 分页查询
      * @return 租户套餐分页
@@ -61,7 +61,7 @@ public interface TenantPackageService {
     PageResult<TenantPackageDO> getTenantPackagePage(TenantPackagePageReqVO pageReqVO);
 
     /**
-     * 校验租户套餐
+     * 校验租户套餐存在且已开启
      *
      * @param id 编号
      * @return 租户套餐
@@ -69,10 +69,10 @@ public interface TenantPackageService {
     TenantPackageDO validateTenantPackage(Long id);
 
     /**
-     * 获得指定状态的租户套餐列表
+     * 查询指定状态的租户套餐列表
      *
      * @param status 状态
-     * @return 租户套餐
+     * @return 租户套餐列表
      */
     List<TenantPackageDO> getTenantPackageListByStatus(Integer status);
 

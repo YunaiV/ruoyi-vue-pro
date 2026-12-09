@@ -21,7 +21,7 @@ public class SmsClientTests {
     // ========== 阿里云 ==========
 
     @Test
-    @Disabled
+    @Disabled("需要真实的短信平台账号，手动执行")
     public void testAliyunSmsClient_getSmsTemplate() throws Throwable {
         SmsChannelProperties properties = new SmsChannelProperties()
                 .setApiKey(System.getenv("SMS_ALIYUN_ACCESS_KEY"))
@@ -36,7 +36,7 @@ public class SmsClientTests {
     }
 
     @Test
-    @Disabled
+    @Disabled("需要真实的短信平台账号，手动执行")
     public void testAliyunSmsClient_sendSms() throws Throwable {
         SmsChannelProperties properties = new SmsChannelProperties()
                 .setApiKey(System.getenv("SMS_ALIYUN_ACCESS_KEY"))
@@ -56,7 +56,7 @@ public class SmsClientTests {
     // ========== 腾讯云 ==========
 
     @Test
-    @Disabled
+    @Disabled("需要真实的短信平台账号，手动执行")
     public void testTencentSmsClient_sendSms() throws Throwable {
         String sdkAppId = "1400500458";
         SmsChannelProperties properties = new SmsChannelProperties()
@@ -75,7 +75,7 @@ public class SmsClientTests {
     }
 
     @Test
-    @Disabled
+    @Disabled("需要真实的短信平台账号，手动执行")
     public void testTencentSmsClient_getSmsTemplate() throws Throwable {
         String sdkAppId = "1400500458";
         SmsChannelProperties properties = new SmsChannelProperties()
@@ -94,7 +94,7 @@ public class SmsClientTests {
     // ========== 华为云 ==========
 
     @Test
-    @Disabled
+    @Disabled("需要真实的短信平台账号，手动执行")
     public void testHuaweiSmsClient_sendSms() throws Throwable {
         String sender = "x8824060312575";
         SmsChannelProperties properties = new SmsChannelProperties()
@@ -116,7 +116,7 @@ public class SmsClientTests {
     // ========== 七牛云 ==========
 
     @Test
-    @Disabled
+    @Disabled("需要真实的短信平台账号，手动执行")
     public void testQiniuSmsClient_sendSms() throws Throwable {
         SmsChannelProperties properties = new SmsChannelProperties()
                 .setApiKey("SMS_QINIU_ACCESS_KEY")
@@ -134,7 +134,7 @@ public class SmsClientTests {
     }
 
     @Test
-    @Disabled
+    @Disabled("需要真实的短信平台账号，手动执行")
     public void testQiniuSmsClient_getSmsTemplate() throws Throwable {
         SmsChannelProperties properties = new SmsChannelProperties()
                 .setApiKey("SMS_QINIU_ACCESS_KEY")

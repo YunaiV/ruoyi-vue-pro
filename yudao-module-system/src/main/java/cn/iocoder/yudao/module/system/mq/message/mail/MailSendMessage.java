@@ -8,7 +8,7 @@ import java.io.File;
 import java.util.Collection;
 
 /**
- * 邮箱发送消息
+ * 邮件发送消息
  *
  * @author 芋道源码
  */
@@ -34,7 +34,7 @@ public class MailSendMessage {
      */
     private Collection<String> bccMails;
     /**
-     * 邮件账号编号
+     * 邮箱账号编号
      */
     @NotNull(message = "邮件账号编号不能为空")
     private Long accountId;

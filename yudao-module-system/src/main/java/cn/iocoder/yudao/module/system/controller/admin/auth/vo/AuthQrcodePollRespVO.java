@@ -13,7 +13,7 @@ import lombok.ToString;
 @Data
 public class AuthQrcodePollRespVO {
 
-    @Schema(description = "扫码状态，参见 AuthQrcodeStatusEnum", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "扫码状态，参见 AuthQrcodeStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer status;
 
     @Schema(description = "电脑独立登录结果，仅确认成功时返回")

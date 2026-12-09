@@ -33,6 +33,7 @@ public interface OAuth2CodeService {
      * 使用授权码
      *
      * @param code 授权码
+     * @return 授权码的信息
      */
     OAuth2CodeDO consumeAuthorizationCode(String code);
 

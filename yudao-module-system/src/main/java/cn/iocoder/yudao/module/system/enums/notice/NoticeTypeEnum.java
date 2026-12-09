@@ -15,7 +15,13 @@ import java.util.Arrays;
 @AllArgsConstructor
 public enum NoticeTypeEnum implements ArrayValuable<Integer> {
 
+    /**
+     * 通知
+     */
     NOTICE(1),
+    /**
+     * 公告
+     */
     ANNOUNCEMENT(2);
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(NoticeTypeEnum::getType).toArray(Integer[]::new);

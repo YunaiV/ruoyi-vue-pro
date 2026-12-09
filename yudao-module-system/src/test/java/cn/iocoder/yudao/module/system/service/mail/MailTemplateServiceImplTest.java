@@ -90,7 +90,7 @@ public class MailTemplateServiceImplTest extends BaseDbUnitTest {
         MailTemplateSaveReqVO reqVO = randomPojo(MailTemplateSaveReqVO.class)
                 .setId(null).setCode(dbMailTemplate.getCode());
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> mailTemplateService.createMailTemplate(reqVO),
                 MAIL_TEMPLATE_CODE_EXISTS, dbMailTemplate.getCode());
     }
@@ -106,7 +106,7 @@ public class MailTemplateServiceImplTest extends BaseDbUnitTest {
         MailTemplateSaveReqVO reqVO = randomPojo(MailTemplateSaveReqVO.class)
                 .setId(dbMailTemplate.getId()).setCode(otherMailTemplate.getCode());
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> mailTemplateService.updateMailTemplate(reqVO),
                 MAIL_TEMPLATE_CODE_EXISTS, otherMailTemplate.getCode());
     }
@@ -132,7 +132,7 @@ public class MailTemplateServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         MailTemplateSaveReqVO reqVO = randomPojo(MailTemplateSaveReqVO.class);
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> mailTemplateService.updateMailTemplate(reqVO), MAIL_TEMPLATE_NOT_EXISTS);
     }
 
@@ -146,7 +146,7 @@ public class MailTemplateServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         mailTemplateService.deleteMailTemplate(id);
-        // 校验数据不存在了
+        // 断言：数据不存在了
         assertNull(mailTemplateMapper.selectById(id));
     }
 
@@ -155,7 +155,7 @@ public class MailTemplateServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         Long id = randomLongId();
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> mailTemplateService.deleteMailTemplate(id), MAIL_TEMPLATE_NOT_EXISTS);
     }
 
@@ -413,7 +413,7 @@ public class MailTemplateServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testCountByAccountId() {
+    public void testGetMailTemplateCountByAccountId() {
         // mock 数据
         MailTemplateDO dbMailTemplate = randomPojo(MailTemplateDO.class);
         mailTemplateMapper.insert(dbMailTemplate);
@@ -430,7 +430,7 @@ public class MailTemplateServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testDifferenceWithHtmlContent() {
-        // 准备包含 HTML 格式的模板内容
+        // 准备参数：包含 HTML 格式的模板内容
         String content = "<div style='font-family: Arial, sans-serif; color: #333;'>" +
                 "<h1>Welcome, {username}!</h1>" +
                 "<p>Your account has been created successfully.</p>" +
@@ -452,7 +452,6 @@ public class MailTemplateServiceImplTest extends BaseDbUnitTest {
 
         // 1. 使用 parseTemplateContentParams：只提取参数名称，忽略了 HTML 格式
         List<String> parsedParams = mailTemplateService.parseTemplateContentParams(content);
-        System.out.println("parseTemplateContentParams结果：" + parsedParams);
 
         // 断言：只提取了纯参数名称，没有 HTML 格式
         assertEquals(6, parsedParams.size());
@@ -469,7 +468,6 @@ public class MailTemplateServiceImplTest extends BaseDbUnitTest {
 
         // 2. 使用 formatMailTemplateContent：处理 HTML 格式，生成最终内容
         String formattedContent = mailTemplateService.formatMailTemplateContent(content, params);
-        System.out.println("formatMailTemplateContent结果：" + formattedContent);
 
         // 断言：HTML 格式被保留并处理
         Document document = Jsoup.parseBodyFragment(formattedContent);

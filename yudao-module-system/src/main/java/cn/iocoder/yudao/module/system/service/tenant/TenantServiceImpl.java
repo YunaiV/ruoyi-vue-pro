@@ -91,23 +91,23 @@ public class TenantServiceImpl implements TenantService {
     @DSTransactional // 多数据源，使用 @DSTransactional 保证本地事务，以及数据源的切换
     @DataPermission(enable = false) // 参见 https://gitee.com/zhijiantianya/ruoyi-vue-pro/pulls/1154 说明
     public Long createTenant(TenantSaveReqVO createReqVO) {
-        // 校验租户名称是否重复
+        // 1.1 校验租户名称是否重复
         validateTenantNameDuplicate(createReqVO.getName(), null);
-        // 校验租户域名是否重复
+        // 1.2 校验租户域名是否重复
         validateTenantWebsiteDuplicate(createReqVO.getWebsites(), null);
-        // 校验套餐被禁用
+        // 1.3 校验套餐被禁用
         TenantPackageDO tenantPackage = tenantPackageService.validateTenantPackage(createReqVO.getPackageId());
 
-        // 创建租户
+        // 2. 创建租户
         TenantDO tenant = BeanUtils.toBean(createReqVO, TenantDO.class);
         tenantMapper.insert(tenant);
-        // 创建租户的管理员
+        // 3. 创建租户的管理员
         TenantUtils.execute(tenant.getId(), () -> {
-            // 创建角色
+            // 3.1 创建角色
             Long roleId = createRole(tenantPackage);
-            // 创建用户，并分配角色
+            // 3.2 创建用户，并分配角色
             Long userId = createUser(roleId, createReqVO);
-            // 修改租户的管理员
+            // 3.3 修改租户的管理员
             tenantMapper.updateById(new TenantDO().setId(tenant.getId()).setContactUserId(userId));
         });
         return tenant.getId();
@@ -132,8 +132,8 @@ public class TenantServiceImpl implements TenantService {
      */
     private Long createRole(TenantPackageDO tenantPackage) {
         // 创建角色
-        RoleSaveReqVO reqVO = new RoleSaveReqVO();
-        reqVO.setName(RoleCodeEnum.TENANT_ADMIN.getName()).setCode(RoleCodeEnum.TENANT_ADMIN.getCode())
+        RoleSaveReqVO reqVO = new RoleSaveReqVO()
+                .setName(RoleCodeEnum.TENANT_ADMIN.getName()).setCode(RoleCodeEnum.TENANT_ADMIN.getCode())
                 .setSort(0).setRemark("系统自动生成");
         Long roleId = roleService.createRole(reqVO, RoleTypeEnum.SYSTEM.getType());
         // 分配权限
@@ -144,24 +144,30 @@ public class TenantServiceImpl implements TenantService {
     @Override
     @DSTransactional // 多数据源，使用 @DSTransactional 保证本地事务，以及数据源的切换
     public void updateTenant(TenantSaveReqVO updateReqVO) {
-        // 校验存在
+        // 1.1 校验存在
         TenantDO tenant = validateUpdateTenant(updateReqVO.getId());
-        // 校验租户名称是否重复
+        // 1.2 校验租户名称是否重复
         validateTenantNameDuplicate(updateReqVO.getName(), updateReqVO.getId());
-        // 校验租户域名是否重复
+        // 1.3 校验租户域名是否重复
         validateTenantWebsiteDuplicate(updateReqVO.getWebsites(), updateReqVO.getId());
-        // 校验套餐被禁用
+        // 1.4 校验套餐被禁用
         TenantPackageDO tenantPackage = tenantPackageService.validateTenantPackage(updateReqVO.getPackageId());
 
-        // 更新租户
+        // 2. 更新租户
         TenantDO updateObj = BeanUtils.toBean(updateReqVO, TenantDO.class);
         tenantMapper.updateById(updateObj);
-        // 如果套餐发生变化，则修改其角色的权限
+        // 3. 如果套餐发生变化，则修改其角色的权限
         if (ObjUtil.notEqual(tenant.getPackageId(), updateReqVO.getPackageId())) {
             updateTenantRoleMenu(tenant.getId(), tenantPackage.getMenuIds());
         }
     }
 
+    /**
+     * 校验租户名称没有被其它租户使用
+     *
+     * @param name 租户名
+     * @param id   修改时传当前租户编号；新增时为 null
+     */
     private void validateTenantNameDuplicate(String name, Long id) {
         TenantDO tenant = tenantMapper.selectByName(name);
         if (tenant == null) {
@@ -171,7 +177,7 @@ public class TenantServiceImpl implements TenantService {
         if (id == null) {
             throw exception(TENANT_NAME_DUPLICATE, name);
         }
-        if (!tenant.getId().equals(id)) {
+        if (ObjUtil.notEqual(tenant.getId(), id)) {
             throw exception(TENANT_NAME_DUPLICATE, name);
         }
     }
@@ -201,11 +207,11 @@ public class TenantServiceImpl implements TenantService {
     @DSTransactional
     public void updateTenantRoleMenu(Long tenantId, Set<Long> menuIds) {
         TenantUtils.execute(tenantId, () -> {
-            // 获得所有角色
+            // 1. 获得所有角色
             List<RoleDO> roles = roleService.getRoleList();
             roles.forEach(role -> Assert.isTrue(tenantId.equals(role.getTenantId()), "角色({}/{}) 租户不匹配",
                     role.getId(), role.getTenantId(), tenantId)); // 兜底校验
-            // 重新分配每个角色的权限
+            // 2. 重新分配每个角色的权限
             roles.forEach(role -> {
                 // 如果是租户管理员，重新分配其权限为租户套餐的权限
                 if (ObjUtil.equals(role.getCode(), RoleCodeEnum.TENANT_ADMIN.getCode())) {
@@ -224,9 +230,10 @@ public class TenantServiceImpl implements TenantService {
 
     @Override
     public void deleteTenant(Long id) {
-        // 校验存在
+        // 1. 校验存在
         validateUpdateTenant(id);
-        // 删除
+
+        // 2. 删除
         tenantMapper.deleteById(id);
     }
 

@@ -77,6 +77,18 @@ public class OAuth2Utils {
         return HttpUtils.append(redirectUri, vars, keys, true);
     }
 
+    /**
+     * 构建授权失败时，重定向的 URI
+     *
+     * 授权码模式（responseType 含 code）把错误拼在 query 上，简化模式拼在 fragment 上
+     *
+     * @param redirectUri 重定向 URI
+     * @param responseType 响应类型
+     * @param state 状态
+     * @param error 错误码
+     * @param description 错误描述
+     * @return 授权失败的重定向 URI
+     */
     public static String buildUnsuccessfulRedirect(String redirectUri, String responseType, String state,
                                                    String error, String description) {
         Map<String, String> query = new LinkedHashMap<String, String>();
@@ -88,14 +100,32 @@ public class OAuth2Utils {
         return HttpUtils.append(redirectUri, query, null, !responseType.contains("code"));
     }
 
+    /**
+     * 计算距离过期时间的剩余秒数
+     *
+     * @param expireTime 过期时间
+     * @return 剩余秒数
+     */
     public static long getExpiresIn(LocalDateTime expireTime) {
         return LocalDateTimeUtil.between(LocalDateTime.now(), expireTime, ChronoUnit.SECONDS);
     }
 
+    /**
+     * 把授权范围列表拼接成以空格分隔的字符串
+     *
+     * @param scopes 授权范围列表
+     * @return 授权范围字符串
+     */
     public static String buildScopeStr(Collection<String> scopes) {
         return CollUtil.join(scopes, " ");
     }
 
+    /**
+     * 把以空格分隔的授权范围字符串拆成列表
+     *
+     * @param scope 授权范围字符串
+     * @return 授权范围列表
+     */
     public static List<String> buildScopes(String scope) {
         return StrUtil.split(scope, ' ');
     }

@@ -17,12 +17,12 @@ public class UserSimpleRespVO {
     @Schema(description = "用户昵称", requiredMode = Schema.RequiredMode.REQUIRED, example = "芋道")
     private String nickname;
 
-    @Schema(description = "头像")
+    @Schema(description = "用户头像", example = "https://www.iocoder.cn/xxx.png")
     private String avatar;
     @Schema(description = "用户性别，参见 SexEnum 枚举类", example = "1")
     private Integer sex;
 
-    @Schema(description = "部门ID", example = "我是一个用户")
+    @Schema(description = "部门编号", example = "1024")
     private Long deptId;
     @Schema(description = "部门名称", example = "IT 部")
     private String deptName;

@@ -16,7 +16,7 @@ import jakarta.validation.constraints.Size;
 public class LoginLogCreateReqDTO {
 
     /**
-     * 日志类型
+     * 日志类型，参见 LoginLogTypeEnum 枚举
      */
     @NotNull(message = "日志类型不能为空")
     private Integer logType;
@@ -30,7 +30,7 @@ public class LoginLogCreateReqDTO {
      */
     private Long userId;
     /**
-     * 用户类型
+     * 用户类型，参见 UserTypeEnum 枚举
      */
     @NotNull(message = "用户类型不能为空")
     private Integer userType;
@@ -42,7 +42,7 @@ public class LoginLogCreateReqDTO {
     private String username;
 
     /**
-     * 登录结果
+     * 登录结果，参见 LoginResultEnum 枚举
      */
     @NotNull(message = "登录结果不能为空")
     private Integer result;

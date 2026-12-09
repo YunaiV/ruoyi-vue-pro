@@ -27,7 +27,7 @@ public class SocialWxaSubscribeMessageSendReqDTO {
     /**
      * 用户类型
      *
-     * 关联 {@link UserTypeEnum}
+     * 枚举 {@link UserTypeEnum}
      */
     @NotNull(message = "用户类型不能为空")
     private Integer userType;

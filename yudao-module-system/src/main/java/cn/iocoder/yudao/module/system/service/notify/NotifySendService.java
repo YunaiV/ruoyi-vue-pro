@@ -13,24 +13,21 @@ public interface NotifySendService {
     /**
      * 发送单条站内信给管理后台的用户
      *
-     * 在 mobile 为空时，使用 userId 加载对应管理员的手机号
-     *
      * @param userId 用户编号
-     * @param templateCode 短信模板编号
-     * @param templateParams 短信模板参数
-     * @return 发送日志编号
+     * @param templateCode 站内信模板编码
+     * @param templateParams 站内信模板参数
+     * @return 站内信编号；模板关闭时不发送，返回 null
      */
     Long sendSingleNotifyToAdmin(Long userId,
                                  String templateCode, Map<String, Object> templateParams);
+
     /**
      * 发送单条站内信给用户 APP 的用户
      *
-     * 在 mobile 为空时，使用 userId 加载对应会员的手机号
-     *
      * @param userId 用户编号
-     * @param templateCode 站内信模板编号
+     * @param templateCode 站内信模板编码
      * @param templateParams 站内信模板参数
-     * @return 发送日志编号
+     * @return 站内信编号；模板关闭时不发送，返回 null
      */
     Long sendSingleNotifyToMember(Long userId,
                                   String templateCode, Map<String, Object> templateParams);
@@ -40,13 +37,16 @@ public interface NotifySendService {
      *
      * @param userId 用户编号
      * @param userType 用户类型
-     * @param templateCode 站内信模板编号
+     * @param templateCode 站内信模板编码
      * @param templateParams 站内信模板参数
-     * @return 发送日志编号
+     * @return 站内信编号；模板关闭时不发送，返回 null
      */
-    Long sendSingleNotify( Long userId, Integer userType,
-                           String templateCode, Map<String, Object> templateParams);
+    Long sendSingleNotify(Long userId, Integer userType,
+                          String templateCode, Map<String, Object> templateParams);
 
+    /**
+     * 批量发送站内信，暂未实现，调用时抛出 {@link UnsupportedOperationException}
+     */
     default void sendBatchNotify(List<String> mobiles, List<Long> userIds, Integer userType,
                                  String templateCode, Map<String, Object> templateParams) {
         throw new UnsupportedOperationException("暂时不支持该操作，感兴趣可以实现该功能哟！");

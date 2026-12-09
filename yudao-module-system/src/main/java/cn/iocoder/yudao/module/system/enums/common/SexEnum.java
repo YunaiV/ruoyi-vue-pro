@@ -19,7 +19,7 @@ public enum SexEnum implements ArrayValuable<Integer> {
     MALE(1),
     /** 女 */
     FEMALE(2),
-    /* 未知 */
+    /** 未知 */
     UNKNOWN(0);
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(SexEnum::getSex).toArray(Integer[]::new);

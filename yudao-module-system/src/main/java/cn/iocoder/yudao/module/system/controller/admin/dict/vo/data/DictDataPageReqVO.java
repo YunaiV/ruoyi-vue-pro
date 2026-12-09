@@ -8,7 +8,7 @@ import lombok.Data;
 
 import jakarta.validation.constraints.Size;
 
-@Schema(description = "管理后台 - 字典类型分页列表 Request VO")
+@Schema(description = "管理后台 - 字典数据分页列表 Request VO")
 @Data
 public class DictDataPageReqVO extends PageParam {
 
@@ -16,7 +16,7 @@ public class DictDataPageReqVO extends PageParam {
     @Size(max = 100, message = "字典标签长度不能超过100个字符")
     private String label;
 
-    @Schema(description = "字典类型，模糊匹配", example = "sys_common_sex")
+    @Schema(description = "字典类型", example = "sys_common_sex")
     @Size(max = 100, message = "字典类型类型长度不能超过100个字符")
     private String dictType;
 

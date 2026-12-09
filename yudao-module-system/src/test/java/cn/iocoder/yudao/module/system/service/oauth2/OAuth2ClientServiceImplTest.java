@@ -83,7 +83,7 @@ public class OAuth2ClientServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         OAuth2ClientSaveReqVO reqVO = randomPojo(OAuth2ClientSaveReqVO.class);
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> oauth2ClientService.updateOAuth2Client(reqVO), OAUTH2_CLIENT_NOT_EXISTS);
     }
 
@@ -97,7 +97,7 @@ public class OAuth2ClientServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         oauth2ClientService.deleteOAuth2Client(id);
-        // 校验数据不存在了
+        // 断言：数据不存在了
         assertNull(oauth2ClientMapper.selectById(id));
     }
 
@@ -106,12 +106,12 @@ public class OAuth2ClientServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         Long id = randomLongId();
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> oauth2ClientService.deleteOAuth2Client(id), OAUTH2_CLIENT_NOT_EXISTS);
     }
 
     @Test
-    public void testValidateClientIdExists_withId() {
+    public void testValidateClientIdUnique_withId() {
         // 准备参数
         Long id = randomLongId();
         String clientId = "tudou";
@@ -119,20 +119,20 @@ public class OAuth2ClientServiceImplTest extends BaseDbUnitTest {
         OAuth2ClientDO client = randomPojo(OAuth2ClientDO.class).setClientId("tudou");
         oauth2ClientMapper.insert(client);
 
-        // 调用，不会报错
-        assertServiceException(() -> oauth2ClientService.validateClientIdExists(id, clientId), OAUTH2_CLIENT_EXISTS);
+        // 调用，并断言异常
+        assertServiceException(() -> oauth2ClientService.validateClientIdUnique(id, clientId), OAUTH2_CLIENT_EXISTS);
     }
 
     @Test
-    public void testValidateClientIdExists_noId() {
+    public void testValidateClientIdUnique_noId() {
         // 准备参数
         String clientId = "tudou";
         // mock 数据
         OAuth2ClientDO client = randomPojo(OAuth2ClientDO.class).setClientId("tudou");
         oauth2ClientMapper.insert(client);
 
-        // 调用，不会报错
-        assertServiceException(() -> oauth2ClientService.validateClientIdExists(null, clientId), OAUTH2_CLIENT_EXISTS);
+        // 调用，并断言异常
+        assertServiceException(() -> oauth2ClientService.validateClientIdUnique(null, clientId), OAUTH2_CLIENT_EXISTS);
     }
 
     @Test
@@ -143,8 +143,9 @@ public class OAuth2ClientServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         Long id = clientDO.getId();
 
-        // 调用，并断言
+        // 调用
         OAuth2ClientDO dbClientDO = oauth2ClientService.getOAuth2Client(id);
+        // 断言
         assertPojoEquals(clientDO, dbClientDO);
     }
 
@@ -156,8 +157,9 @@ public class OAuth2ClientServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         String clientId = clientDO.getClientId();
 
-        // 调用，并断言
+        // 调用
         OAuth2ClientDO dbClientDO = oauth2ClientService.getOAuth2ClientFromCache(clientId);
+        // 断言
         assertPojoEquals(clientDO, dbClientDO);
     }
 
@@ -192,7 +194,7 @@ public class OAuth2ClientServiceImplTest extends BaseDbUnitTest {
             springUtilMockedStatic.when(() -> SpringUtil.getBean(eq(OAuth2ClientServiceImpl.class)))
                     .thenReturn(oauth2ClientService);
 
-            // mock 方法
+            // mock 数据
             OAuth2ClientDO client = randomPojo(OAuth2ClientDO.class).setClientId("default")
                     .setStatus(CommonStatusEnum.ENABLE.getStatus());
             oauth2ClientMapper.insert(client);
@@ -229,7 +231,7 @@ public class OAuth2ClientServiceImplTest extends BaseDbUnitTest {
             springUtilMockedStatic.when(() -> SpringUtil.getBean(eq(OAuth2ClientServiceImpl.class)))
                     .thenReturn(oauth2ClientService);
 
-            // mock 方法
+            // mock 数据
             OAuth2ClientDO client = randomPojo(OAuth2ClientDO.class).setClientId("default")
                     .setStatus(CommonStatusEnum.ENABLE.getStatus())
                     .setRedirectUris(Arrays.asList("https://sso.iocoder.cn", "https://www.iocoder.cn/callback"));

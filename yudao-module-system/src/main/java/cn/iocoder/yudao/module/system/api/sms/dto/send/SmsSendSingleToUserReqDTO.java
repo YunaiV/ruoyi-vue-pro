@@ -24,7 +24,7 @@ public class SmsSendSingleToUserReqDTO {
     @Mobile
     private String mobile;
     /**
-     * 短信模板编号
+     * 短信模板编码
      */
     @NotEmpty(message = "短信模板编号不能为空")
     private String templateCode;

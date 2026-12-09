@@ -18,7 +18,7 @@ import java.util.Map;
 public interface NotifyMessageService {
 
     /**
-     * 创建站内信
+     * 新增站内信
      *
      * @param userId 用户编号
      * @param userType 用户类型
@@ -31,7 +31,7 @@ public interface NotifyMessageService {
                              NotifyTemplateDO template, String templateContent, Map<String, Object> templateParams);
 
     /**
-     * 获得站内信分页
+     * 查询站内信分页
      *
      * @param pageReqVO 分页查询
      * @return 站内信分页
@@ -39,7 +39,7 @@ public interface NotifyMessageService {
     PageResult<NotifyMessageDO> getNotifyMessagePage(NotifyMessagePageReqVO pageReqVO);
 
     /**
-     * 获得【我的】站内信分页
+     * 查询【我的】站内信分页
      *
      * @param pageReqVO 分页查询
      * @param userId 用户编号
@@ -49,7 +49,7 @@ public interface NotifyMessageService {
     PageResult<NotifyMessageDO> getMyNotifyMessagePage(NotifyMessageMyPageReqVO pageReqVO, Long userId, Integer userType);
 
     /**
-     * 获得站内信
+     * 查询站内信
      *
      * @param id 编号
      * @return 站内信
@@ -57,7 +57,7 @@ public interface NotifyMessageService {
     NotifyMessageDO getNotifyMessage(Long id);
 
     /**
-     * 获得【我的】未读站内信列表
+     * 查询【我的】未读站内信列表
      *
      * @param userId   用户编号
      * @param userType 用户类型
@@ -67,11 +67,11 @@ public interface NotifyMessageService {
     List<NotifyMessageDO> getUnreadNotifyMessageList(Long userId, Integer userType, Integer size);
 
     /**
-     * 统计用户未读站内信条数
+     * 查询【我的】未读站内信数量
      *
      * @param userId   用户编号
      * @param userType 用户类型
-     * @return 返回未读站内信条数
+     * @return 未读站内信数量
      */
     Long getUnreadNotifyMessageCount(Long userId, Integer userType);
 

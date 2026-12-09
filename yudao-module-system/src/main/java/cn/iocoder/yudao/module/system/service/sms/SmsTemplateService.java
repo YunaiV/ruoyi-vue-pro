@@ -18,7 +18,7 @@ import java.util.Map;
 public interface SmsTemplateService {
 
     /**
-     * 创建短信模板
+     * 新增短信模板
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -47,7 +47,7 @@ public interface SmsTemplateService {
     void deleteSmsTemplateList(List<Long> ids);
 
     /**
-     * 获得短信模板
+     * 查询短信模板
      *
      * @param id 编号
      * @return 短信模板
@@ -55,7 +55,7 @@ public interface SmsTemplateService {
     SmsTemplateDO getSmsTemplate(Long id);
 
     /**
-     * 获得短信模板，从缓存中
+     * 按编码查询短信模板，从缓存中
      *
      * @param code 模板编码
      * @return 短信模板
@@ -63,7 +63,7 @@ public interface SmsTemplateService {
     SmsTemplateDO getSmsTemplateByCodeFromCache(String code);
 
     /**
-     * 获得短信模板分页
+     * 查询短信模板分页
      *
      * @param pageReqVO 分页查询
      * @return 短信模板分页
@@ -71,7 +71,7 @@ public interface SmsTemplateService {
     PageResult<SmsTemplateDO> getSmsTemplatePage(SmsTemplatePageReqVO pageReqVO);
 
     /**
-     * 获得指定状态的短信模板列表
+     * 查询指定状态的短信模板列表
      *
      * @param status 状态
      * @return 短信模板列表
@@ -79,7 +79,7 @@ public interface SmsTemplateService {
     List<SmsTemplateDO> getSmsTemplateListByStatus(Integer status);
 
     /**
-     * 获得指定短信渠道下的短信模板数量
+     * 查询指定短信渠道下的短信模板数量
      *
      * @param channelId 短信渠道编号
      * @return 数量

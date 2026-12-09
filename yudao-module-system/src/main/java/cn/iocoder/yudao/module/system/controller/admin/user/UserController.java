@@ -23,7 +23,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
-import java.util.Collections;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
@@ -60,7 +59,7 @@ public class UserController {
     }
 
     @PutMapping("update")
-    @Operation(summary = "修改用户")
+    @Operation(summary = "更新用户")
     @PreAuthorize("@ss.hasPermission('system:user:update')")
     public CommonResult<Boolean> updateUser(@Valid @RequestBody UserSaveReqVO reqVO) {
         userService.updateUser(reqVO);
@@ -94,7 +93,7 @@ public class UserController {
     }
 
     @PutMapping("/update-status")
-    @Operation(summary = "修改用户状态")
+    @Operation(summary = "更新用户状态")
     @PreAuthorize("@ss.hasPermission('system:user:update')")
     public CommonResult<Boolean> updateUserStatus(@Valid @RequestBody UserUpdateStatusReqVO reqVO) {
         userService.updateUserStatus(reqVO.getId(), reqVO.getStatus());
@@ -102,10 +101,10 @@ public class UserController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得用户分页列表")
+    @Operation(summary = "查询用户分页")
     @PreAuthorize("@ss.hasPermission('system:user:query')")
     public CommonResult<PageResult<UserRespVO>> getUserPage(@Valid UserPageReqVO pageReqVO) {
-        // 获得用户分页列表
+        // 查询用户分页
         PageResult<AdminUserDO> pageResult = userService.getUserPage(pageReqVO);
         if (CollUtil.isEmpty(pageResult.getList())) {
             return success(new PageResult<>(pageResult.getTotal()));
@@ -118,7 +117,7 @@ public class UserController {
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获得用户详情列表")
+    @Operation(summary = "查询用户列表")
     @Parameter(name = "ids", description = "编号列表", required = true, example = "[1024]")
     @PreAuthorize("@ss.hasPermission('system:user:query')")
     public CommonResult<List<UserRespVO>> getUserList(@RequestParam("ids") List<Long> ids) {
@@ -132,7 +131,7 @@ public class UserController {
     }
 
     @GetMapping({"/list-all-simple", "/simple-list"})
-    @Operation(summary = "获取用户精简信息列表", description = "只包含被开启的用户，主要用于前端的下拉选项")
+    @Operation(summary = "查询用户精简列表", description = "只包含被开启的用户，主要用于前端的下拉选项")
     public CommonResult<List<UserSimpleRespVO>> getSimpleUserList(
             @RequestParam(value = "deptId", required = false) Long deptId) {
         List<AdminUserDO> list = userService.getUserListByStatus(
@@ -145,7 +144,7 @@ public class UserController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得用户详情")
+    @Operation(summary = "查询用户")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('system:user:query')")
     public CommonResult<UserRespVO> getUser(@RequestParam("id") Long id) {
@@ -159,7 +158,7 @@ public class UserController {
     }
 
     @GetMapping("/export-excel")
-    @Operation(summary = "导出用户")
+    @Operation(summary = "导出用户 Excel")
     @PreAuthorize("@ss.hasPermission('system:user:export')")
     @ApiAccessLog(operateType = EXPORT)
     public void exportUserExcel(@Validated UserPageReqVO exportReqVO,
@@ -174,7 +173,7 @@ public class UserController {
     }
 
     @GetMapping("/get-import-template")
-    @Operation(summary = "获得导入用户模板")
+    @Operation(summary = "下载用户导入模板")
     public void importTemplate(HttpServletResponse response) throws IOException {
         // 手动创建导出 demo
         List<UserImportExcelVO> list = Arrays.asList(
@@ -203,7 +202,7 @@ public class UserController {
     // ==================== 免鉴权接口（用于 IM 点头像弹名片、加好友搜索等场景） ====================
 
     @GetMapping("/get-simple")
-    @Operation(summary = "获得用户精简信息", description = "用于点头像弹名片等场景；免鉴权")
+    @Operation(summary = "查询用户精简信息", description = "用于点头像弹名片等场景；免鉴权")
     @Parameter(name = "id", description = "用户编号", required = true, example = "1024")
     public CommonResult<UserSimpleRespVO> getSimpleUser(@RequestParam("id") Long id) {
         AdminUserDO user = userService.getUser(id);
@@ -218,7 +217,7 @@ public class UserController {
     }
 
     @GetMapping("/list-by-nickname")
-    @Operation(summary = "按昵称模糊搜索用户精简信息", description = "用于加好友等场景；免鉴权；当前仅按昵称匹配")
+    @Operation(summary = "按昵称查询用户精简列表", description = "用于加好友等场景；免鉴权；当前仅按昵称匹配")
     @Parameter(name = "nickname", description = "昵称关键词", required = true, example = "芋道")
     public CommonResult<List<UserSimpleRespVO>> getSimpleUserListByNickname(@RequestParam("nickname") String nickname) {
         if (StrUtil.isBlank(nickname)) {

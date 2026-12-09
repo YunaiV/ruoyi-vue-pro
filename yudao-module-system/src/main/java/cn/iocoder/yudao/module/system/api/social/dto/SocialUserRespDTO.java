@@ -29,6 +29,8 @@ public class SocialUserRespDTO {
 
     /**
      * 关联的用户编号
+     *
+     * 未绑定用户时为空
      */
     private Long userId;
 

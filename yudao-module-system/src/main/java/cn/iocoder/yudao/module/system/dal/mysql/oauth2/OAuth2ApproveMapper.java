@@ -15,7 +15,13 @@ import java.util.List;
 @Mapper
 public interface OAuth2ApproveMapper extends BaseMapperX<OAuth2ApproveDO> {
 
-    default int update(OAuth2ApproveDO updateObj) {
+    /**
+     * 按用户、客户端和授权范围更新批准记录
+     *
+     * @param updateObj 更新对象，其 userId、userType、clientId、scope 作为条件
+     * @return 更新条数
+     */
+    default int updateByUserIdAndUserTypeAndClientIdAndScope(OAuth2ApproveDO updateObj) {
         return update(updateObj, new LambdaQueryWrapperX<OAuth2ApproveDO>()
                 .eq(OAuth2ApproveDO::getUserId, updateObj.getUserId())
                 .eq(OAuth2ApproveDO::getUserType, updateObj.getUserType())

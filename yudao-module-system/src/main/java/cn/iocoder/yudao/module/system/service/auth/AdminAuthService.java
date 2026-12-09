@@ -48,7 +48,7 @@ public interface AdminAuthService {
     void logout(String token, Integer logType);
 
     /**
-     * 短信验证码发送
+     * 发送短信验证码
      *
      * @param reqVO 发送请求
      */
@@ -79,7 +79,7 @@ public interface AdminAuthService {
     AuthLoginRespVO refreshToken(String refreshToken);
 
     /**
-     * 用户注册
+     * 注册用户
      *
      * @param createReqVO 注册用户
      * @return 注册结果

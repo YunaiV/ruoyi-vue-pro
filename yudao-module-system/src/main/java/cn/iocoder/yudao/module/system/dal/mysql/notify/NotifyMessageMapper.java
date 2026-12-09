@@ -39,7 +39,15 @@ public interface NotifyMessageMapper extends BaseMapperX<NotifyMessageDO> {
                 .orderByDesc(NotifyMessageDO::getId));
     }
 
-    default int updateListRead(Collection<Long> ids, Long userId, Integer userType) {
+    /**
+     * 将指定编号中属于该用户的未读站内信更新为已读
+     *
+     * @param ids 站内信编号集合
+     * @param userId 用户编号
+     * @param userType 用户类型
+     * @return 更新条数，已读的站内信不重复更新
+     */
+    default int updateReadByIdsAndUserIdAndUserType(Collection<Long> ids, Long userId, Integer userType) {
         return update(new NotifyMessageDO().setReadStatus(true).setReadTime(LocalDateTime.now()),
                 new LambdaQueryWrapperX<NotifyMessageDO>()
                         .in(NotifyMessageDO::getId, ids)
@@ -48,7 +56,14 @@ public interface NotifyMessageMapper extends BaseMapperX<NotifyMessageDO> {
                         .eq(NotifyMessageDO::getReadStatus, false));
     }
 
-    default int updateListRead(Long userId, Integer userType) {
+    /**
+     * 将该用户的全部未读站内信更新为已读
+     *
+     * @param userId 用户编号
+     * @param userType 用户类型
+     * @return 更新条数
+     */
+    default int updateListReadByUserIdAndUserType(Long userId, Integer userType) {
         return update(new NotifyMessageDO().setReadStatus(true).setReadTime(LocalDateTime.now()),
                 new LambdaQueryWrapperX<NotifyMessageDO>()
                         .eq(NotifyMessageDO::getUserId, userId)

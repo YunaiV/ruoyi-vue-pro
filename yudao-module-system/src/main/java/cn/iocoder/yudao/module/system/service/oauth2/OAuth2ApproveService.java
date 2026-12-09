@@ -40,12 +40,12 @@ public interface OAuth2ApproveService {
     boolean updateAfterApproval(Long userId, Integer userType, String clientId, Map<String, Boolean> requestedScopes);
 
     /**
-     * 获得用户的批准列表，排除已过期的
+     * 查询用户在指定客户端下的批准列表，排除已过期的
      *
      * @param userId 用户编号
      * @param userType 用户类型
      * @param clientId 客户端编号
-     * @return 是否授权通过
+     * @return 批准列表
      */
     List<OAuth2ApproveDO> getApproveList(Long userId, Integer userType, String clientId);
 

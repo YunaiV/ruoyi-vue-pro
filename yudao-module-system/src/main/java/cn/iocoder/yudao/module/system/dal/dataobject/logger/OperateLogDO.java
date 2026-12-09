@@ -37,7 +37,7 @@ public class OperateLogDO extends BaseDO {
     /**
      * 用户类型
      *
-     * 关联 {@link  UserTypeEnum}
+     * 枚举 {@link UserTypeEnum}
      */
     private Integer userType;
     /**

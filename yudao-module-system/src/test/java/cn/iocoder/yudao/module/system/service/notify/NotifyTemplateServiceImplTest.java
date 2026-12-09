@@ -67,7 +67,7 @@ public class NotifyTemplateServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         notifyTemplateService.updateNotifyTemplate(reqVO);
-        // 校验是否更新正确
+        // 断言
         NotifyTemplateDO notifyTemplate = notifyTemplateMapper.selectById(reqVO.getId()); // 获取最新的
         assertPojoEquals(reqVO, notifyTemplate);
     }
@@ -77,7 +77,7 @@ public class NotifyTemplateServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         NotifyTemplateSaveReqVO reqVO = randomPojo(NotifyTemplateSaveReqVO.class);
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> notifyTemplateService.updateNotifyTemplate(reqVO), NOTIFY_TEMPLATE_NOT_EXISTS);
     }
 
@@ -91,7 +91,7 @@ public class NotifyTemplateServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         notifyTemplateService.deleteNotifyTemplate(id);
-        // 校验数据不存在了
+        // 断言：数据不存在了
         assertNull(notifyTemplateMapper.selectById(id));
     }
 
@@ -100,7 +100,7 @@ public class NotifyTemplateServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         Long id = randomLongId();
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> notifyTemplateService.deleteNotifyTemplate(id), NOTIFY_TEMPLATE_NOT_EXISTS);
     }
 

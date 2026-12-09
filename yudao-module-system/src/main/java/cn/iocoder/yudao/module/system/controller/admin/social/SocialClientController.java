@@ -35,7 +35,7 @@ public class SocialClientController {
     private SocialClientApi socialClientApi;
 
     @PostMapping("/create")
-    @Operation(summary = "创建社交客户端")
+    @Operation(summary = "新增社交客户端")
     @PreAuthorize("@ss.hasPermission('system:social-client:create')")
     public CommonResult<Long> createSocialClient(@Valid @RequestBody SocialClientSaveReqVO createReqVO) {
         return success(socialClientService.createSocialClient(createReqVO));
@@ -59,8 +59,8 @@ public class SocialClientController {
     }
 
     @DeleteMapping("/delete-list")
-    @Parameter(name = "ids", description = "编号列表", required = true)
     @Operation(summary = "批量删除社交客户端")
+    @Parameter(name = "ids", description = "编号列表", required = true)
     @PreAuthorize("@ss.hasPermission('system:social-client:delete')")
     public CommonResult<Boolean> deleteSocialClientList(@RequestParam("ids") List<Long> ids) {
         socialClientService.deleteSocialClientList(ids);
@@ -68,7 +68,7 @@ public class SocialClientController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得社交客户端")
+    @Operation(summary = "查询社交客户端")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('system:social-client:query')")
     public CommonResult<SocialClientRespVO> getSocialClient(@RequestParam("id") Long id) {
@@ -77,7 +77,7 @@ public class SocialClientController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得社交客户端分页")
+    @Operation(summary = "查询社交客户端分页")
     @PreAuthorize("@ss.hasPermission('system:social-client:query')")
     public CommonResult<PageResult<SocialClientRespVO>> getSocialClientPage(@Valid SocialClientPageReqVO pageVO) {
         PageResult<SocialClientDO> pageResult = socialClientService.getSocialClientPage(pageVO);

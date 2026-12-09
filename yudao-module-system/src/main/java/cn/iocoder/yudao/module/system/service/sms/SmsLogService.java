@@ -17,7 +17,7 @@ import java.util.Map;
 public interface SmsLogService {
 
     /**
-     * 创建短信日志
+     * 新增短信日志
      *
      * @param mobile 手机号
      * @param userId 用户编号
@@ -59,7 +59,7 @@ public interface SmsLogService {
                                 LocalDateTime receiveTime, String apiReceiveCode, String apiReceiveMsg);
 
     /**
-     * 获得短信日志
+     * 查询短信日志
      *
      * @param id 日志编号
      * @return 短信日志
@@ -67,7 +67,7 @@ public interface SmsLogService {
     SmsLogDO getSmsLog(Long id);
 
     /**
-     * 获得短信日志分页
+     * 查询短信日志分页
      *
      * @param pageReqVO 分页查询
      * @return 短信日志分页

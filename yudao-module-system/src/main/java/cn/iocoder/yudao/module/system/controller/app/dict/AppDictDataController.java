@@ -31,7 +31,7 @@ public class AppDictDataController {
     private DictDataService dictDataService;
 
     @GetMapping("/type")
-    @Operation(summary = "根据字典类型查询字典数据信息")
+    @Operation(summary = "按字典类型查询字典数据列表")
     @Parameter(name = "type", description = "字典类型", required = true, example = "common_status")
     @PermitAll
     public CommonResult<List<AppDictDataRespVO>> getDictDataListByType(@RequestParam("type") String type) {

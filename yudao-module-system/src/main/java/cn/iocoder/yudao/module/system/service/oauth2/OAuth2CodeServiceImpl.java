@@ -57,6 +57,9 @@ public class OAuth2CodeServiceImpl implements OAuth2CodeService {
         return codeDO;
     }
 
+    /**
+     * 生成授权码的值
+     */
     private static String generateCode() {
         return IdUtil.fastSimpleUUID();
     }

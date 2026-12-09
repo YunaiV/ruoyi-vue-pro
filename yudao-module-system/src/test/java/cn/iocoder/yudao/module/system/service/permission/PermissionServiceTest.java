@@ -72,7 +72,7 @@ public class PermissionServiceTest extends BaseDbUnitTest {
             RoleDO role = randomPojo(RoleDO.class, o -> o.setId(100L)
                     .setStatus(CommonStatusEnum.ENABLE.getStatus()));
             when(roleService.getRoleListFromCache(eq(singleton(100L)))).thenReturn(toList(role));
-            // mock 其它方法
+            // mock 方法（超管判断）
             when(roleService.hasAnySuperAdmin(eq(asSet(100L)))).thenReturn(true);
 
             // 调用，并断言
@@ -171,12 +171,12 @@ public class PermissionServiceTest extends BaseDbUnitTest {
     public void testProcessRoleDeleted() {
         // 准备参数
         Long roleId = randomLongId();
-        // mock 数据 UserRole
+        // mock 数据（UserRole）
         UserRoleDO userRoleDO01 = randomPojo(UserRoleDO.class, o -> o.setRoleId(roleId)); // 被删除
         userRoleMapper.insert(userRoleDO01);
         UserRoleDO userRoleDO02 = randomPojo(UserRoleDO.class); // 不被删除
         userRoleMapper.insert(userRoleDO02);
-        // mock 数据 RoleMenu
+        // mock 数据（RoleMenu）
         RoleMenuDO roleMenuDO01 = randomPojo(RoleMenuDO.class, o -> o.setRoleId(roleId)); // 被删除
         roleMenuMapper.insert(roleMenuDO01);
         RoleMenuDO roleMenuDO02 = randomPojo(RoleMenuDO.class); // 不被删除
@@ -184,11 +184,11 @@ public class PermissionServiceTest extends BaseDbUnitTest {
 
         // 调用
         permissionService.processRoleDeleted(roleId);
-        // 断言数据 RoleMenuDO
+        // 断言：RoleMenuDO
         List<RoleMenuDO> dbRoleMenus = roleMenuMapper.selectList();
         assertEquals(1, dbRoleMenus.size());
         assertPojoEquals(dbRoleMenus.get(0), roleMenuDO02);
-        // 断言数据 UserRoleDO
+        // 断言：UserRoleDO
         List<UserRoleDO> dbUserRoles = userRoleMapper.selectList();
         assertEquals(1, dbUserRoles.size());
         assertPojoEquals(dbUserRoles.get(0), userRoleDO02);
@@ -206,7 +206,7 @@ public class PermissionServiceTest extends BaseDbUnitTest {
 
         // 调用
         permissionService.processMenuDeleted(menuId);
-        // 断言数据
+        // 断言
         List<RoleMenuDO> dbRoleMenus = roleMenuMapper.selectList();
         assertEquals(1, dbRoleMenus.size());
         assertPojoEquals(dbRoleMenus.get(0), roleMenuDO02);
@@ -313,7 +313,7 @@ public class PermissionServiceTest extends BaseDbUnitTest {
 
         // 调用
         permissionService.processUserDeleted(userId);
-        // 断言数据
+        // 断言
         List<UserRoleDO> dbUserRoles = userRoleMapper.selectList();
         assertEquals(1, dbUserRoles.size());
         assertPojoEquals(dbUserRoles.get(0), userRoleDO02);
@@ -437,9 +437,9 @@ public class PermissionServiceTest extends BaseDbUnitTest {
 
             // 准备参数
             Long userId = 1L;
-            // mock 用户的角色编号
+            // mock 数据（用户的角色编号）
             userRoleMapper.insert(randomPojo(UserRoleDO.class).setUserId(userId).setRoleId(2L));
-            // mock 获得用户的角色
+            // mock 方法（用户的角色）
             RoleDO roleDO = randomPojo(RoleDO.class, o -> o.setDataScope(DataScopeEnum.ALL.getScope())
                     .setStatus(CommonStatusEnum.ENABLE.getStatus()));
             when(roleService.getRoleListFromCache(eq(singleton(2L)))).thenReturn(toList(roleDO));
@@ -461,13 +461,13 @@ public class PermissionServiceTest extends BaseDbUnitTest {
 
             // 准备参数
             Long userId = 1L;
-            // mock 用户的角色编号
+            // mock 数据（用户的角色编号）
             userRoleMapper.insert(randomPojo(UserRoleDO.class).setUserId(userId).setRoleId(2L));
-            // mock 获得用户的角色
+            // mock 方法（用户的角色）
             RoleDO roleDO = randomPojo(RoleDO.class, o -> o.setDataScope(DataScopeEnum.DEPT_CUSTOM.getScope())
                     .setStatus(CommonStatusEnum.ENABLE.getStatus()));
             when(roleService.getRoleListFromCache(eq(singleton(2L)))).thenReturn(toList(roleDO));
-            // mock 部门的返回
+            // mock 方法（用户的部门）
             when(userService.getUser(eq(1L))).thenReturn(new AdminUserDO().setDeptId(3L),
                     null, null); // 最后返回 null 的目的，看看会不会重复调用
 
@@ -490,13 +490,13 @@ public class PermissionServiceTest extends BaseDbUnitTest {
 
             // 准备参数
             Long userId = 1L;
-            // mock 用户的角色编号
+            // mock 数据（用户的角色编号）
             userRoleMapper.insert(randomPojo(UserRoleDO.class).setUserId(userId).setRoleId(2L));
-            // mock 获得用户的角色
+            // mock 方法（用户的角色）
             RoleDO roleDO = randomPojo(RoleDO.class, o -> o.setDataScope(DataScopeEnum.DEPT_CUSTOM.getScope())
                     .setStatus(CommonStatusEnum.ENABLE.getStatus()));
             when(roleService.getRoleListFromCache(eq(singleton(2L)))).thenReturn(toList(roleDO));
-            // mock 部门的返回：用户未设置部门
+            // mock 方法（用户的部门）：用户未设置部门
             when(userService.getUser(eq(1L))).thenReturn(new AdminUserDO()); // deptId 为 null
 
             // 调用
@@ -518,13 +518,13 @@ public class PermissionServiceTest extends BaseDbUnitTest {
 
             // 准备参数
             Long userId = 1L;
-            // mock 用户的角色编号
+            // mock 数据（用户的角色编号）
             userRoleMapper.insert(randomPojo(UserRoleDO.class).setUserId(userId).setRoleId(2L));
-            // mock 获得用户的角色
+            // mock 方法（用户的角色）
             RoleDO roleDO = randomPojo(RoleDO.class, o -> o.setDataScope(DataScopeEnum.DEPT_ONLY.getScope())
                     .setStatus(CommonStatusEnum.ENABLE.getStatus()));
             when(roleService.getRoleListFromCache(eq(singleton(2L)))).thenReturn(toList(roleDO));
-            // mock 部门的返回
+            // mock 方法（用户的部门）
             when(userService.getUser(eq(1L))).thenReturn(new AdminUserDO().setDeptId(3L),
                     null, null); // 最后返回 null 的目的，看看会不会重复调用
 
@@ -546,16 +546,16 @@ public class PermissionServiceTest extends BaseDbUnitTest {
 
             // 准备参数
             Long userId = 1L;
-            // mock 用户的角色编号
+            // mock 数据（用户的角色编号）
             userRoleMapper.insert(randomPojo(UserRoleDO.class).setUserId(userId).setRoleId(2L));
-            // mock 获得用户的角色
+            // mock 方法（用户的角色）
             RoleDO roleDO = randomPojo(RoleDO.class, o -> o.setDataScope(DataScopeEnum.DEPT_AND_CHILD.getScope())
                     .setStatus(CommonStatusEnum.ENABLE.getStatus()));
             when(roleService.getRoleListFromCache(eq(singleton(2L)))).thenReturn(toList(roleDO));
-            // mock 部门的返回
+            // mock 方法（用户的部门）
             when(userService.getUser(eq(1L))).thenReturn(new AdminUserDO().setDeptId(3L),
                     null, null); // 最后返回 null 的目的，看看会不会重复调用
-            // mock 方法（部门)
+            // mock 方法（子部门）
             DeptDO deptDO = randomPojo(DeptDO.class);
             when(deptService.getChildDeptIdListFromCache(eq(3L))).thenReturn(singleton(deptDO.getId()));
 
@@ -578,13 +578,13 @@ public class PermissionServiceTest extends BaseDbUnitTest {
 
             // 准备参数
             Long userId = 1L;
-            // mock 用户的角色编号
+            // mock 数据（用户的角色编号）
             userRoleMapper.insert(randomPojo(UserRoleDO.class).setUserId(userId).setRoleId(2L));
-            // mock 获得用户的角色
+            // mock 方法（用户的角色）
             RoleDO roleDO = randomPojo(RoleDO.class, o -> o.setDataScope(DataScopeEnum.DEPT_AND_CHILD.getScope())
                     .setStatus(CommonStatusEnum.ENABLE.getStatus()));
             when(roleService.getRoleListFromCache(eq(singleton(2L)))).thenReturn(toList(roleDO));
-            // mock 部门的返回：用户未设置部门
+            // mock 方法（用户的部门）：用户未设置部门
             when(userService.getUser(eq(1L))).thenReturn(new AdminUserDO()); // deptId 为 null
 
             // 调用
@@ -605,9 +605,9 @@ public class PermissionServiceTest extends BaseDbUnitTest {
 
             // 准备参数
             Long userId = 1L;
-            // mock 用户的角色编号
+            // mock 数据（用户的角色编号）
             userRoleMapper.insert(randomPojo(UserRoleDO.class).setUserId(userId).setRoleId(2L));
-            // mock 获得用户的角色
+            // mock 方法（用户的角色）
             RoleDO roleDO = randomPojo(RoleDO.class, o -> o.setDataScope(DataScopeEnum.SELF.getScope())
                     .setStatus(CommonStatusEnum.ENABLE.getStatus()));
             when(roleService.getRoleListFromCache(eq(singleton(2L)))).thenReturn(toList(roleDO));

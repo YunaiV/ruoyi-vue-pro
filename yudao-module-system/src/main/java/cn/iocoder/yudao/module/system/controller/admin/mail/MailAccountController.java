@@ -31,14 +31,14 @@ public class MailAccountController {
     private MailAccountService mailAccountService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建邮箱账号")
+    @Operation(summary = "新增邮箱账号")
     @PreAuthorize("@ss.hasPermission('system:mail-account:create')")
     public CommonResult<Long> createMailAccount(@Valid @RequestBody MailAccountSaveReqVO createReqVO) {
         return success(mailAccountService.createMailAccount(createReqVO));
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改邮箱账号")
+    @Operation(summary = "更新邮箱账号")
     @PreAuthorize("@ss.hasPermission('system:mail-account:update')")
     public CommonResult<Boolean> updateMailAccount(@Valid @RequestBody MailAccountSaveReqVO updateReqVO) {
         mailAccountService.updateMailAccount(updateReqVO);
@@ -64,7 +64,7 @@ public class MailAccountController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得邮箱账号")
+    @Operation(summary = "查询邮箱账号")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('system:mail-account:query')")
     public CommonResult<MailAccountRespVO> getMailAccount(@RequestParam("id") Long id) {
@@ -73,7 +73,7 @@ public class MailAccountController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得邮箱账号分页")
+    @Operation(summary = "查询邮箱账号分页")
     @PreAuthorize("@ss.hasPermission('system:mail-account:query')")
     public CommonResult<PageResult<MailAccountRespVO>> getMailAccountPage(@Valid MailAccountPageReqVO pageReqVO) {
         PageResult<MailAccountDO> pageResult = mailAccountService.getMailAccountPage(pageReqVO);
@@ -81,7 +81,7 @@ public class MailAccountController {
     }
 
     @GetMapping({"/list-all-simple", "simple-list"})
-    @Operation(summary = "获得邮箱账号精简列表")
+    @Operation(summary = "查询邮箱账号精简列表")
     public CommonResult<List<MailAccountSimpleRespVO>> getSimpleMailAccountList() {
         List<MailAccountDO> list = mailAccountService.getMailAccountList();
         return success(BeanUtils.toBean(list, MailAccountSimpleRespVO.class));

@@ -36,9 +36,8 @@ public class MailSendSingleToUserReqDTO {
      */
     private List<@Email String> bccMails;
 
-
     /**
-     * 邮件模板编号
+     * 邮件模板编码
      */
     @NotNull(message = "邮件模板编号不能为空")
     private String templateCode;

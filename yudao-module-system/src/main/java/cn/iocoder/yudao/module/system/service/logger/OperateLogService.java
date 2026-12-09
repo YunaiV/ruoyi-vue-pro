@@ -21,7 +21,7 @@ public interface OperateLogService {
     void createOperateLog(OperateLogCreateReqDTO createReqDTO);
 
     /**
-     * 获得操作日志
+     * 查询操作日志
      *
      * @param id 编号
      * @return 操作日志
@@ -29,19 +29,19 @@ public interface OperateLogService {
     OperateLogDO getOperateLog(Long id);
 
     /**
-     * 获得操作日志分页列表
+     * 查询操作日志分页
      *
      * @param pageReqVO 分页条件
-     * @return 操作日志分页列表
+     * @return 操作日志分页
      */
     PageResult<OperateLogDO> getOperateLogPage(OperateLogPageReqVO pageReqVO);
 
     /**
-     * 获得操作日志分页列表
+     * 查询操作日志分页，供模块 API 调用
      *
-     * @param pageReqVO 分页条件
-     * @return 操作日志分页列表
+     * @param pageReqDTO 分页条件
+     * @return 操作日志分页
      */
-    PageResult<OperateLogDO> getOperateLogPage(OperateLogPageReqDTO pageReqVO);
+    PageResult<OperateLogDO> getOperateLogPage(OperateLogPageReqDTO pageReqDTO);
 
 }

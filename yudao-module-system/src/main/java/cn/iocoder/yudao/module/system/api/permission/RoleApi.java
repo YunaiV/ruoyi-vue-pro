@@ -24,7 +24,7 @@ public interface RoleApi {
     void validRoleList(Collection<Long> ids);
 
     /**
-     * 获得角色信息
+     * 查询角色
      *
      * @param id 角色编号
      * @return 角色信息
@@ -32,15 +32,15 @@ public interface RoleApi {
     RoleRespDTO getRole(Long id);
 
     /**
-     * 获得角色信息数组
+     * 按编号查询角色列表
      *
      * @param ids 角色编号数组
-     * @return 角色信息数组
+     * @return 角色列表
      */
     List<RoleRespDTO> getRoleList(Collection<Long> ids);
 
     /**
-     * 获得指定编号的角色 Map
+     * 查询指定编号的角色 Map
      *
      * @param ids 角色编号数组
      * @return 角色 Map

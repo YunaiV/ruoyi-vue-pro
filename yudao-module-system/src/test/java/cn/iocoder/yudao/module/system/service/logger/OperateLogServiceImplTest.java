@@ -29,13 +29,13 @@ public class OperateLogServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testCreateOperateLog() {
-        OperateLogCreateReqDTO reqVO = RandomUtils.randomPojo(OperateLogCreateReqDTO.class);
+        OperateLogCreateReqDTO reqDTO = RandomUtils.randomPojo(OperateLogCreateReqDTO.class);
 
-        // 调研
-        operateLogServiceImpl.createOperateLog(reqVO);
+        // 调用
+        operateLogServiceImpl.createOperateLog(reqDTO);
         // 断言
         OperateLogDO operateLogDO = operateLogMapper.selectOne(null);
-        assertPojoEquals(reqVO, operateLogDO);
+        assertPojoEquals(reqDTO, operateLogDO);
     }
 
     @Test

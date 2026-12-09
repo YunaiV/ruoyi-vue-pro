@@ -86,7 +86,7 @@ public class SmsCodeServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
-    public void sendSmsCode_success() {
+    public void testSendSmsCode_success() {
         // 准备参数
         SmsCodeSendReqDTO reqDTO = randomPojo(SmsCodeSendReqDTO.class, o -> {
             o.setMobile("15601691300");
@@ -95,19 +95,19 @@ public class SmsCodeServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用
         smsCodeService.sendSmsCode(reqDTO);
-        // 断言 code 验证码
+        // 断言：code 验证码
         SmsCodeDO smsCodeDO = smsCodeMapper.selectOne(null);
         assertPojoEquals(reqDTO, smsCodeDO);
         assertEquals("9999", smsCodeDO.getCode());
         assertEquals(1, smsCodeDO.getTodayIndex());
         assertFalse(smsCodeDO.getUsed());
-        // 断言调用
+        // 断言：调用
         verify(smsSendService).sendSingleSms(eq(reqDTO.getMobile()), isNull(), isNull(),
                 eq("user-sms-login"), eq(MapUtil.of("code", "9999")));
     }
 
     @Test
-    public void sendSmsCode_register() {
+    public void testSendSmsCode_register() {
         // 准备参数
         SmsCodeSendReqDTO reqDTO = randomPojo(SmsCodeSendReqDTO.class, o -> {
             o.setMobile("15601691300");
@@ -116,19 +116,19 @@ public class SmsCodeServiceImplTest extends BaseDbAndRedisUnitTest {
 
         // 调用
         smsCodeService.sendSmsCode(reqDTO);
-        // 断言 code 验证码
+        // 断言：code 验证码
         SmsCodeDO smsCodeDO = smsCodeMapper.selectOne(null);
         assertPojoEquals(reqDTO, smsCodeDO);
         assertEquals("9999", smsCodeDO.getCode());
         assertEquals(1, smsCodeDO.getTodayIndex());
         assertFalse(smsCodeDO.getUsed());
-        // 断言调用
+        // 断言：调用
         verify(smsSendService).sendSingleSms(eq(reqDTO.getMobile()), isNull(), isNull(),
                 eq("user-sms-register"), eq(MapUtil.of("code", "9999")));
     }
 
     @Test
-    public void useSmsCode_registerSceneAndSingleUse() {
+    public void testUseSmsCode_registerSceneAndSingleUse() {
         // 准备参数
         SmsCodeUseReqDTO reqDTO = randomPojo(SmsCodeUseReqDTO.class, o -> {
             o.setMobile("15601691300");
@@ -158,7 +158,7 @@ public class SmsCodeServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
-    public void sendSmsCode_tooFast() {
+    public void testSendSmsCode_tooFast() {
         // 准备参数
         SmsCodeSendReqDTO reqDTO = randomPojo(SmsCodeSendReqDTO.class, o -> {
             o.setMobile("15601691300");
@@ -176,7 +176,7 @@ public class SmsCodeServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
-    public void sendSmsCode_exceedDay() {
+    public void testSendSmsCode_exceedDay() {
         // mock 数据
         SmsCodeDO smsCodeDO = randomPojo(SmsCodeDO.class,
                 o -> o.setMobile("15601691300").setTodayIndex(10).setUsed(false).setCreateTime(LocalDateTime.now()));
@@ -186,6 +186,7 @@ public class SmsCodeServiceImplTest extends BaseDbAndRedisUnitTest {
             o.setMobile("15601691300");
             o.setScene(SmsSceneEnum.MEMBER_LOGIN.getScene());
         });
+        // mock 方法
         when(smsCodeProperties.getSendFrequency()).thenReturn(Duration.ofMillis(0));
 
         // 调用，并断言异常
@@ -194,7 +195,7 @@ public class SmsCodeServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
-    public void sendSmsCode_sendFrequencyByScene() {
+    public void testSendSmsCode_sendFrequencyByScene() {
         // 调用：登录、注册场景连续发送，互不限制发送间隔
         smsCodeService.sendSmsCode(buildSendReqDTO("15601691300", SmsSceneEnum.MEMBER_LOGIN, "10.0.0.1"));
         smsCodeService.sendSmsCode(buildSendReqDTO("15601691300", SmsSceneEnum.MEMBER_REGISTER, "10.0.0.1"));
@@ -210,7 +211,7 @@ public class SmsCodeServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
-    public void sendSmsCode_exceedDayAcrossScene() {
+    public void testSendSmsCode_exceedDayAcrossScene() {
         // mock 数据：注册场景刚发送过，且手机号当天已达上限
         smsCodeMapper.insert(randomPojo(SmsCodeDO.class, o -> o.setId(null).setMobile("15601691300")
                 .setScene(SmsSceneEnum.MEMBER_REGISTER.getScene()).setTodayIndex(10).setUsed(false)
@@ -234,6 +235,7 @@ public class SmsCodeServiceImplTest extends BaseDbAndRedisUnitTest {
             o.setMobile("15601691300");
             o.setScene(randomEle(SmsSceneEnum.values()).getScene());
         });
+        // mock 数据
         smsCodeMapper.insert(randomPojo(SmsCodeDO.class, o -> {
             o.setMobile(reqDTO.getMobile()).setScene(reqDTO.getScene())
                     .setCode(reqDTO.getCode()).setUsed(false);
@@ -256,9 +258,10 @@ public class SmsCodeServiceImplTest extends BaseDbAndRedisUnitTest {
             o.setScene(SmsSceneEnum.MEMBER_LOGIN.getScene());
             o.setCode("9999");
         });
+        // mock 数据
         smsCodeMapper.insert(randomPojo(SmsCodeDO.class, o -> o.setId(null).setMobile(reqDTO.getMobile())
                 .setScene(reqDTO.getScene()).setCode("9999").setUsed(false).setCreateTime(LocalDateTime.now())));
-        // 第一次使用校验通过（已读到未使用）后停住，等第二次使用完成后再认领
+        // mock 方法：第一次使用校验通过（已读到未使用）后停住，等第二次使用完成后再认领
         CountDownLatch firstValidated = new CountDownLatch(1);
         CountDownLatch secondUsed = new CountDownLatch(1);
         doAnswer(invocation -> {
@@ -288,12 +291,13 @@ public class SmsCodeServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
-    public void validateSmsCode_success() {
+    public void testValidateSmsCode_success() {
         // 准备参数
         SmsCodeValidateReqDTO reqDTO = randomPojo(SmsCodeValidateReqDTO.class, o -> {
             o.setMobile("15601691300");
             o.setScene(randomEle(SmsSceneEnum.values()).getScene());
         });
+        // mock 数据
         smsCodeMapper.insert(randomPojo(SmsCodeDO.class, o -> o.setMobile(reqDTO.getMobile())
                 .setScene(reqDTO.getScene()).setCode(reqDTO.getCode()).setUsed(false)));
 
@@ -302,7 +306,7 @@ public class SmsCodeServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
-    public void validateSmsCode_notFound() {
+    public void testValidateSmsCode_notFound() {
         // 准备参数
         SmsCodeValidateReqDTO reqDTO = randomPojo(SmsCodeValidateReqDTO.class, o -> {
             o.setMobile("15601691300");
@@ -315,12 +319,13 @@ public class SmsCodeServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
-    public void validateSmsCode_expired() {
+    public void testValidateSmsCode_expired() {
         // 准备参数
         SmsCodeValidateReqDTO reqDTO = randomPojo(SmsCodeValidateReqDTO.class, o -> {
             o.setMobile("15601691300");
             o.setScene(randomEle(SmsSceneEnum.values()).getScene());
         });
+        // mock 数据
         smsCodeMapper.insert(randomPojo(SmsCodeDO.class, o -> o.setMobile(reqDTO.getMobile())
                 .setScene(reqDTO.getScene()).setCode(reqDTO.getCode()).setUsed(false)
                 .setCreateTime(LocalDateTime.now().minusMinutes(6))));
@@ -331,12 +336,13 @@ public class SmsCodeServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
-    public void validateSmsCode_used() {
+    public void testValidateSmsCode_used() {
         // 准备参数
         SmsCodeValidateReqDTO reqDTO = randomPojo(SmsCodeValidateReqDTO.class, o -> {
             o.setMobile("15601691300");
             o.setScene(randomEle(SmsSceneEnum.values()).getScene());
         });
+        // mock 数据
         smsCodeMapper.insert(randomPojo(SmsCodeDO.class, o -> o.setMobile(reqDTO.getMobile())
                 .setScene(reqDTO.getScene()).setCode(reqDTO.getCode()).setUsed(true)
                 .setCreateTime(LocalDateTime.now())));
@@ -347,7 +353,7 @@ public class SmsCodeServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
-    public void sendSmsCode_exceedIpPerDay() {
+    public void testSendSmsCode_exceedIpPerDay() {
         // mock 方法：每个 IP 每日最多发送 2 条
         when(smsCodeProperties.getSendMaximumQuantityPerIpPerDay()).thenReturn(2);
 
@@ -373,7 +379,7 @@ public class SmsCodeServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
-    public void sendSmsCode_exceedIpPerHour() {
+    public void testSendSmsCode_exceedIpPerHour() {
         // mock 方法：每个 IP 每日最多发送 3 条、每小时最多发送 2 条
         when(smsCodeProperties.getSendMaximumQuantityPerIpPerDay()).thenReturn(3);
         when(smsCodeProperties.getSendMaximumQuantityPerIpPerHour()).thenReturn(2);
@@ -408,10 +414,11 @@ public class SmsCodeServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
-    public void sendSmsCode_hourNotBypassDay() {
+    public void testSendSmsCode_hourNotBypassDay() {
         // mock 方法：每个 IP 每日最多发送 2 条、每小时最多发送 10 条
         when(smsCodeProperties.getSendMaximumQuantityPerIpPerDay()).thenReturn(2);
         when(smsCodeProperties.getSendMaximumQuantityPerIpPerHour()).thenReturn(10);
+        // mock 数据：同一 IP 已发送 2 条
         smsCodeService.sendSmsCode(buildSendReqDTO("15601691301", "10.0.0.1"));
         smsCodeService.sendSmsCode(buildSendReqDTO("15601691302", "10.0.0.1"));
 
@@ -425,7 +432,7 @@ public class SmsCodeServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
-    public void sendSmsCode_tooFastNotConsumeIpCount() {
+    public void testSendSmsCode_tooFastNotConsumeIpCount() {
         // mock 方法：每个 IP 每日、每小时最多发送 1 条
         when(smsCodeProperties.getSendMaximumQuantityPerIpPerDay()).thenReturn(1);
         when(smsCodeProperties.getSendMaximumQuantityPerIpPerHour()).thenReturn(1);
@@ -446,7 +453,7 @@ public class SmsCodeServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
-    public void validateSmsCode_exceedValidateMaximumQuantity() {
+    public void testValidateSmsCode_exceedValidateMaximumQuantity() {
         // mock 数据
         SmsCodeDO smsCodeDO = insertSmsCode(1L, "9999");
 
@@ -470,7 +477,7 @@ public class SmsCodeServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
-    public void validateSmsCode_correctNotConsumeCount() {
+    public void testValidateSmsCode_correctNotConsumeCount() {
         // mock 数据
         SmsCodeDO smsCodeDO = insertSmsCode(1L, "9999");
 
@@ -492,7 +499,7 @@ public class SmsCodeServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
-    public void validateSmsCode_resendResetCount() {
+    public void testValidateSmsCode_resendResetCount() {
         // mock 数据：旧验证码错误次数达到上限
         insertSmsCode(1L, "1111");
         for (int i = 0; i < 5; i++) {
@@ -515,7 +522,7 @@ public class SmsCodeServiceImplTest extends BaseDbAndRedisUnitTest {
     }
 
     @Test
-    public void validateSmsCode_expiredOrUsedNotConsumeCount() {
+    public void testValidateSmsCode_expiredOrUsedNotConsumeCount() {
         // mock 数据：已过期的验证码
         SmsCodeDO expiredSmsCode = insertSmsCode(1L, "9999", false, LocalDateTime.now().minusMinutes(6));
         // 调用，并断言异常：错误的验证码也返回过期，且不计数

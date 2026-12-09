@@ -90,15 +90,15 @@ public class OAuth2OpenController {
     @PostMapping("/token")
     @PermitAll
     @ApiAccessLog(sanitizeKeys = "code") // 授权码可换取访问令牌，不记录；refresh_token、password、client_secret 已在默认敏感字段中
-    @Operation(summary = "获得访问令牌", description = "适合 code 授权码模式，或者 implicit 简化模式；在 sso.vue 单点登录界面被【获取】调用")
+    @Operation(summary = "获得访问令牌", description = "适合 authorization_code 授权码、password 密码、client_credentials 客户端、refresh_token 刷新模式，不支持 implicit 简化模式")
     @Parameters({
             @Parameter(name = "grant_type", required = true, description = "授权类型", example = "code"),
-            @Parameter(name = "code", description = "授权范围", example = "userinfo.read"),
+            @Parameter(name = "code", description = "授权码", example = "1024"),
             @Parameter(name = "redirect_uri", description = "重定向 URI", example = "https://www.iocoder.cn"),
             @Parameter(name = "state", description = "状态", example = "1"),
             @Parameter(name = "username", example = "tudou"),
-            @Parameter(name = "password", example = "cai"), // 多个使用空格分隔
-            @Parameter(name = "scope", example = "user_info"),
+            @Parameter(name = "password", example = "cai"),
+            @Parameter(name = "scope", example = "user_info"), // 多个使用空格分隔
             @Parameter(name = "refresh_token", example = "123424233"),
     })
     @SuppressWarnings("EnhancedSwitchMigration")
@@ -197,7 +197,7 @@ public class OAuth2OpenController {
      * 对应 Spring Security OAuth 的 AuthorizationEndpoint 类的 authorize 方法
      */
     @GetMapping("/authorize")
-    @Operation(summary = "获得授权信息", description = "适合 code 授权码模式，或者 implicit 简化模式；在 sso.vue 单点登录界面被【获取】调用")
+    @Operation(summary = "查询授权信息", description = "适合 code 授权码模式，或者 implicit 简化模式；在 sso.vue 单点登录界面被【获取】调用")
     @Parameter(name = "clientId", required = true, description = "客户端编号", example = "tudou")
     public CommonResult<OAuth2OpenAuthorizeInfoRespVO> authorize(@RequestParam("clientId") String clientId) {
         // 0. 校验用户已经登录。通过 Spring Security 实现
@@ -281,7 +281,7 @@ public class OAuth2OpenController {
         if (StrUtil.equals(responseType, "code")) {
             return OAuth2GrantTypeEnum.AUTHORIZATION_CODE;
         }
-        if (StrUtil.equalsAny(responseType, "token")) {
+        if (StrUtil.equals(responseType, "token")) {
             return OAuth2GrantTypeEnum.IMPLICIT;
         }
         throw exception0(BAD_REQUEST.getCode(), "response_type 参数值只允许 code 和 token");

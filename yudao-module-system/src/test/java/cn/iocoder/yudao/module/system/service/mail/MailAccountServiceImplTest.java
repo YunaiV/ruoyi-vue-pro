@@ -71,7 +71,7 @@ public class MailAccountServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         mailAccountService.updateMailAccount(reqVO);
-        // 校验是否更新正确
+        // 断言
         MailAccountDO mailAccount = mailAccountMapper.selectById(reqVO.getId()); // 获取最新的
         assertPojoEquals(reqVO, mailAccount);
     }
@@ -110,7 +110,7 @@ public class MailAccountServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         MailAccountSaveReqVO reqVO = randomPojo(MailAccountSaveReqVO.class);
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> mailAccountService.updateMailAccount(reqVO), MAIL_ACCOUNT_NOT_EXISTS);
     }
 
@@ -126,7 +126,7 @@ public class MailAccountServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         mailAccountService.deleteMailAccount(id);
-        // 校验数据不存在了
+        // 断言：数据不存在了
         assertNull(mailAccountMapper.selectById(id));
     }
 
@@ -149,7 +149,7 @@ public class MailAccountServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         Long id = randomLongId();
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> mailAccountService.deleteMailAccount(id), MAIL_ACCOUNT_NOT_EXISTS);
     }
 

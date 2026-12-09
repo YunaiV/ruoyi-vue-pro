@@ -33,7 +33,7 @@ public class MenuController {
     private MenuService menuService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建菜单")
+    @Operation(summary = "新增菜单")
     @PreAuthorize("@ss.hasPermission('system:menu:create')")
     public CommonResult<Long> createMenu(@Valid @RequestBody MenuSaveVO createReqVO) {
         Long menuId = menuService.createMenu(createReqVO);
@@ -41,7 +41,7 @@ public class MenuController {
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改菜单")
+    @Operation(summary = "更新菜单")
     @PreAuthorize("@ss.hasPermission('system:menu:update')")
     public CommonResult<Boolean> updateMenu(@Valid @RequestBody MenuSaveVO updateReqVO) {
         menuService.updateMenu(updateReqVO);
@@ -67,7 +67,7 @@ public class MenuController {
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获取菜单列表", description = "用于【菜单管理】界面。超级管理员的查询范围不受租户套餐限制")
+    @Operation(summary = "查询菜单列表", description = "用于【菜单管理】界面。超级管理员的查询范围不受租户套餐限制")
     @PreAuthorize("@ss.hasPermission('system:menu:query')")
     public CommonResult<List<MenuRespVO>> getMenuList(@Valid MenuListReqVO reqVO) {
         List<MenuDO> list = menuService.getMenuListByTenant(reqVO);
@@ -76,7 +76,7 @@ public class MenuController {
     }
 
     @GetMapping({"/list-all-simple", "simple-list"})
-    @Operation(summary = "获取菜单精简信息列表",
+    @Operation(summary = "查询菜单精简列表",
             description = "只包含被开启的菜单，用于【角色分配菜单】等功能的选项。超级管理员的查询范围不受租户套餐限制")
     public CommonResult<List<MenuSimpleRespVO>> getSimpleMenuList() {
         List<MenuDO> list = menuService.getMenuListByTenant(
@@ -87,7 +87,7 @@ public class MenuController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获取菜单信息")
+    @Operation(summary = "查询菜单")
     @PreAuthorize("@ss.hasPermission('system:menu:query')")
     public CommonResult<MenuRespVO> getMenu(@RequestParam("id") Long id) {
         MenuDO menu = menuService.getMenu(id);

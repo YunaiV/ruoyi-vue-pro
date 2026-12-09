@@ -21,7 +21,7 @@ public class NotifyTemplatePageReqVO extends PageParam {
     @Schema(description = "模版名称", example = "我是名称")
     private String name;
 
-    @Schema(description = "状态，参见 CommonStatusEnum 枚举类", example = "1")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "1")
     @InEnum(value = CommonStatusEnum.class, message = "状态必须是 {value}")
     private Integer status;
 
