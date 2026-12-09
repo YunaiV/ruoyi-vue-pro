@@ -15,7 +15,7 @@ public class PayOrderExportReqVO {
     @Schema(description = "应用编号", example = "1024")
     private Long appId;
 
-    @Schema(description = "渠道编码", example = "wx_app")
+    @Schema(description = "渠道编码，参见 PayChannelEnum 枚举", example = "wx_app")
     private String channelCode;
 
     @Schema(description = "商户订单编号", example = "4096")
@@ -27,7 +27,7 @@ public class PayOrderExportReqVO {
     @Schema(description = "支付单号", example = "2014888")
     private String no;
 
-    @Schema(description = "支付状态", example = "0")
+    @Schema(description = "支付状态，参见 PayOrderStatusEnum 枚举", example = "0")
     private Integer status;
 
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)

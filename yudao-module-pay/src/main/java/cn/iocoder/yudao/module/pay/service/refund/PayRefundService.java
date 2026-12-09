@@ -17,7 +17,7 @@ import java.util.List;
 public interface PayRefundService {
 
     /**
-     * 获得退款订单
+     * 查询退款订单
      *
      * @param id 编号
      * @return 退款订单
@@ -25,7 +25,7 @@ public interface PayRefundService {
     PayRefundDO getRefund(Long id);
 
     /**
-     * 获得退款订单
+     * 按退款单号查询退款订单
      *
      * @param no 外部退款单号
      * @return 退款订单
@@ -33,7 +33,7 @@ public interface PayRefundService {
     PayRefundDO getRefundByNo(String no);
 
     /**
-     * 获得退款订单，并锁定（FOR UPDATE）
+     * 查询退款订单，并锁定（FOR UPDATE）
      *
      * 注意：需要在事务中调用，锁持有到事务提交
      *
@@ -43,7 +43,7 @@ public interface PayRefundService {
     PayRefundDO getRefundForUpdate(Long id);
 
     /**
-     * 获得指定应用的退款数量
+     * 查询指定应用的退款订单数量
      *
      * @param appId 应用编号
      * @return 退款数量
@@ -51,7 +51,7 @@ public interface PayRefundService {
     Long getRefundCountByAppId(Long appId);
 
     /**
-     * 获得退款订单分页
+     * 查询退款订单分页
      *
      * @param pageReqVO 分页查询
      * @return 退款订单分页
@@ -59,7 +59,7 @@ public interface PayRefundService {
     PageResult<PayRefundDO> getRefundPage(PayRefundPageReqVO pageReqVO);
 
     /**
-     * 获得退款订单列表, 用于 Excel 导出
+     * 查询符合条件的退款订单列表，用于 Excel 导出
      *
      * @param exportReqVO 查询条件
      * @return 退款订单列表
@@ -70,7 +70,7 @@ public interface PayRefundService {
      * 创建退款申请
      *
      * @param reqDTO 退款申请信息
-     * @return 退款单号
+     * @return 退款单编号
      */
     Long createRefund(PayRefundCreateReqDTO reqDTO);
 

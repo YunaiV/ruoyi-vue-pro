@@ -16,7 +16,7 @@ public class PayWalletTransactionPageReqVO extends PageParam  {
     @Schema(description = "用户编号", example = "1024")
     private Long userId;
 
-    @Schema(description = "用户类型", example = "1")
+    @Schema(description = "用户类型，参见 UserTypeEnum 枚举", example = "1")
     @InEnum(UserTypeEnum.class)
     private Integer userType;
 

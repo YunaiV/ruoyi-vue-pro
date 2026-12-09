@@ -15,7 +15,7 @@ public class PayRefundExportReqVO {
     @Schema(description = "应用编号", example = "1024")
     private Long appId;
 
-    @Schema(description = "渠道编码", example = "wx_app")
+    @Schema(description = "渠道编码，参见 PayChannelEnum 枚举", example = "wx_app")
     private String channelCode;
 
     @Schema(description = "商户支付单号", example = "10")
@@ -30,7 +30,7 @@ public class PayRefundExportReqVO {
     @Schema(description = "渠道退款单号", example = "40")
     private String channelRefundNo;
 
-    @Schema(description = "退款状态", example = "0")
+    @Schema(description = "退款状态，参见 PayRefundStatusEnum 枚举", example = "0")
     private Integer status;
 
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)

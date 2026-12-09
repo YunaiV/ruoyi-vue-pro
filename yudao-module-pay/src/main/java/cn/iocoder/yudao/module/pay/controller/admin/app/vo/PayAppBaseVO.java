@@ -22,7 +22,7 @@ public class PayAppBaseVO {
     @NotNull(message = "应用名不能为空")
     private String name;
 
-    @Schema(description = "开启状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "开启状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @NotNull(message = "开启状态不能为空")
     @InEnum(CommonStatusEnum.class)
     private Integer status;

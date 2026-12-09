@@ -37,7 +37,7 @@ public class PayTransferRespVO {
 
     @ExcelProperty(value = "转账渠道", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.CHANNEL_CODE)
-    @Schema(description = "转账渠道编码", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "转账渠道编码，参见 PayChannelEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED)
     private String channelCode;
 
     @ExcelProperty("商户转账单编号")
@@ -46,7 +46,7 @@ public class PayTransferRespVO {
 
     @ExcelProperty(value = "转账状态", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.TRANSFER_STATUS)
-    @Schema(description = "转账状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "转账状态，参见 PayTransferStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     private Integer status;
 
     @ExcelProperty("转账成功时间")

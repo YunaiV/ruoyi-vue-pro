@@ -19,7 +19,7 @@ public class PayAppPageReqVO extends PageParam {
     @Schema(description = "应用标识", example = "yudao")
     private String appKey;
 
-    @Schema(description = "开启状态", example = "0")
+    @Schema(description = "开启状态，参见 CommonStatusEnum 枚举", example = "0")
     private Integer status;
 
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)

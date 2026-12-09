@@ -35,7 +35,7 @@ public enum PayWalletBizTypeEnum implements ArrayValuable<Integer> {
 
     @Override
     public Integer[] array() {
-         return ARRAYS;
+        return ARRAYS;
     }
 
     public static PayWalletBizTypeEnum valueOf(Integer type) {

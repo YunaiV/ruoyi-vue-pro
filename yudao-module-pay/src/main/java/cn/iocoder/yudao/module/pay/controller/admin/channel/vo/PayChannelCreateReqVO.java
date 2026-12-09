@@ -10,7 +10,7 @@ import jakarta.validation.constraints.NotNull;
 @Data
 public class PayChannelCreateReqVO extends PayChannelBaseVO {
 
-    @Schema(description = "渠道编码", requiredMode = Schema.RequiredMode.REQUIRED, example = "alipay_pc")
+    @Schema(description = "渠道编码，参见 PayChannelEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "alipay_pc")
     @NotNull(message = "渠道编码不能为空")
     private String code;
 

@@ -18,7 +18,13 @@ public enum PayRefundStatusEnum {
     SUCCESS(10, "退款成功"),
     FAILURE(20, "退款失败");
 
+    /**
+     * 状态
+     */
     private final Integer status;
+    /**
+     * 状态名
+     */
     private final String name;
 
     public static boolean isSuccess(Integer status) {

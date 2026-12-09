@@ -20,14 +20,14 @@ public class PayDemoWithdrawCreateReqVO {
     @Min(value = 1, message = "提现金额必须大于零")
     private Integer price;
 
-    @Schema(description = "收款人账号", requiredMode= Schema.RequiredMode.REQUIRED, example = "test1")
+    @Schema(description = "收款人账号", requiredMode = Schema.RequiredMode.REQUIRED, example = "test1")
     @NotBlank(message = "收款人账号不能为空")
     private String userAccount;
 
     @Schema(description = "收款人姓名", example = "test1")
     private String userName;
 
-    @Schema(description = "提现方式", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "提现方式，参见 PayDemoWithdrawTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "提现方式不能为空")
     @InEnum(PayDemoWithdrawTypeEnum.class)
     private Integer type;

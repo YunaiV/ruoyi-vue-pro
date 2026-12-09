@@ -9,7 +9,6 @@ import cn.iocoder.yudao.module.pay.service.wallet.PayWalletRechargePackageServic
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -24,14 +23,13 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 @RestController
 @RequestMapping("/pay/wallet-recharge-package")
 @Validated
-@Slf4j
 public class AppPayWalletRechargePackageController {
 
     @Resource
     private PayWalletRechargePackageService walletRechargePackageService;
 
     @GetMapping("/list")
-    @Operation(summary = "获得钱包充值套餐列表")
+    @Operation(summary = "查询钱包充值套餐列表")
     public CommonResult<List<AppPayWalletPackageRespVO>> getWalletRechargePackageList() {
         List<PayWalletRechargePackageDO> list = walletRechargePackageService.getWalletRechargePackageListByStatus(
                 CommonStatusEnum.ENABLE.getStatus());

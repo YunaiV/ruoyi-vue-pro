@@ -15,7 +15,7 @@ import jakarta.validation.Valid;
 public interface PayDemoWithdrawService {
 
     /**
-     * 创建示例提现单
+     * 新增示例提现单
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -32,14 +32,15 @@ public interface PayDemoWithdrawService {
     Long transferDemoWithdraw(Long id, Long userId);
 
     /**
-     * 获得示例提现单分页
+     * 查询示例提现单分页
      *
-     * @param pageVO 分页查询参数
+     * @param pageReqVO 分页查询参数
+     * @return 示例提现单分页
      */
-    PageResult<PayDemoWithdrawDO> getDemoWithdrawPage(PageParam pageVO);
+    PageResult<PayDemoWithdrawDO> getDemoWithdrawPage(PageParam pageReqVO);
 
     /**
-     * 更新示例提现单的状态
+     * 更新示例提现单的转账状态
      *
      * @param id 编号
      * @param payTransferId 转账单编号

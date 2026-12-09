@@ -12,6 +12,7 @@ import cn.iocoder.yudao.module.pay.dal.dataobject.transfer.PayTransferDO;
 import cn.iocoder.yudao.module.pay.service.app.PayAppService;
 import cn.iocoder.yudao.module.pay.service.transfer.PayTransferService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletResponse;
@@ -43,7 +44,8 @@ public class PayTransferController {
     private PayAppService payAppService;
 
     @GetMapping("/get")
-    @Operation(summary = "获得转账订单")
+    @Operation(summary = "查询转账单")
+    @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('pay:transfer:query')")
     public CommonResult<PayTransferRespVO> getTransfer(@RequestParam("id") Long id) {
         PayTransferDO transfer = payTransferService.getTransfer(id);
@@ -61,10 +63,10 @@ public class PayTransferController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得转账订单分页")
+    @Operation(summary = "查询转账单分页")
     @PreAuthorize("@ss.hasPermission('pay:transfer:query')")
-    public CommonResult<PageResult<PayTransferRespVO>> getTransferPage(@Valid PayTransferPageReqVO pageVO) {
-        PageResult<PayTransferDO> pageResult = payTransferService.getTransferPage(pageVO);
+    public CommonResult<PageResult<PayTransferRespVO>> getTransferPage(@Valid PayTransferPageReqVO pageReqVO) {
+        PageResult<PayTransferDO> pageResult = payTransferService.getTransferPage(pageReqVO);
 
         // 拼接数据
         Map<Long, PayAppDO> apps = payAppService.getAppMap(convertList(pageResult.getList(), PayTransferDO::getAppId));
@@ -76,11 +78,11 @@ public class PayTransferController {
     }
 
     @GetMapping("/export-excel")
-    @Operation(summary = "导出转账订单 Excel")
+    @Operation(summary = "导出转账单 Excel")
     @PreAuthorize("@ss.hasPermission('pay:transfer:export')")
     @ApiAccessLog(operateType = EXPORT)
-    public void exportTransfer(PayTransferPageReqVO pageReqVO,
-                               HttpServletResponse response) throws IOException {
+    public void exportTransferExcel(PayTransferPageReqVO pageReqVO,
+                                    HttpServletResponse response) throws IOException {
         pageReqVO.setPageSize(PAGE_SIZE_NONE);
         PageResult<PayTransferRespVO> pageResult = getTransferPage(pageReqVO).getData();
 

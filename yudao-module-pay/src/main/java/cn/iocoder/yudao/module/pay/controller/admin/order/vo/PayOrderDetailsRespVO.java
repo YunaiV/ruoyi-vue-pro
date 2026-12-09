@@ -21,9 +21,7 @@ public class PayOrderDetailsRespVO extends PayOrderBaseVO {
     @Schema(description = "更新时间", requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime updateTime;
 
-    /**
-     * 支付订单扩展
-     */
+    @Schema(description = "支付订单扩展")
     private PayOrderExtension extension;
 
     @Data
