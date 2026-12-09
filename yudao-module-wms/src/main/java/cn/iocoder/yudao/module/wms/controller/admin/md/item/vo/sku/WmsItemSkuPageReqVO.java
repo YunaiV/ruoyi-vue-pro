@@ -8,7 +8,7 @@ import lombok.Data;
 @Data
 public class WmsItemSkuPageReqVO extends PageParam {
 
-    @Schema(description = "商品编号", example = "I00000001")
+    @Schema(description = "商品编码", example = "I00000001")
     private String itemCode;
 
     @Schema(description = "商品名称", example = "华为 nova flip")

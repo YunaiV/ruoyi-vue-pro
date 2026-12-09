@@ -27,7 +27,7 @@ public class WmsMerchantRespVO {
     @ExcelProperty("往来企业名称")
     private String name;
 
-    @Schema(description = "往来企业类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "往来企业类型，参见 WmsMerchantTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     @ExcelProperty(value = "往来企业类型", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.MERCHANT_TYPE)
     private Integer type;

@@ -13,7 +13,7 @@ import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_
 @Data
 public class WmsItemPageReqVO extends PageParam {
 
-    @Schema(description = "商品编号", example = "ITEM001")
+    @Schema(description = "商品编码", example = "ITEM001")
     private String code;
 
     @Schema(description = "商品名称", example = "华为 nova flip")

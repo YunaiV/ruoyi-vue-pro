@@ -20,7 +20,7 @@ public class WmsReceiptOrderPageReqVO extends PageParam {
     @Schema(description = "入库单号", example = "RK202605110001")
     private String no;
 
-    @Schema(description = "单据状态", example = "0")
+    @Schema(description = "单据状态，参见 WmsOrderStatusEnum 枚举", example = "0")
     @InEnum(WmsOrderStatusEnum.class)
     private Integer status;
 
@@ -46,7 +46,7 @@ public class WmsReceiptOrderPageReqVO extends PageParam {
     @Schema(description = "最大总金额", example = "1000.00")
     private BigDecimal totalPriceMax;
 
-    @Schema(description = "入库类型", example = "101")
+    @Schema(description = "入库类型，参见 WmsReceiptOrderTypeEnum 枚举", example = "101")
     @InEnum(WmsReceiptOrderTypeEnum.class)
     private Integer type;
 

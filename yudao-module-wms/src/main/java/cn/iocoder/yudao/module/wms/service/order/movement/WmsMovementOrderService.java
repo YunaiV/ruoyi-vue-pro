@@ -14,7 +14,7 @@ import jakarta.validation.Valid;
 public interface WmsMovementOrderService {
 
     /**
-     * 创建移库单
+     * 新增移库单
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -36,7 +36,7 @@ public interface WmsMovementOrderService {
     void deleteMovementOrder(Long id);
 
     /**
-     * 完成移库
+     * 完成移库单
      *
      * @param id 编号
      */
@@ -50,7 +50,7 @@ public interface WmsMovementOrderService {
     void cancelMovementOrder(Long id);
 
     /**
-     * 获得移库单
+     * 查询移库单
      *
      * @param id 编号
      * @return 移库单
@@ -58,7 +58,7 @@ public interface WmsMovementOrderService {
     WmsMovementOrderDO getMovementOrder(Long id);
 
     /**
-     * 获得移库单分页
+     * 查询移库单分页
      *
      * @param pageReqVO 分页查询
      * @return 移库单分页
@@ -66,7 +66,7 @@ public interface WmsMovementOrderService {
     PageResult<WmsMovementOrderDO> getMovementOrderPage(WmsMovementOrderPageReqVO pageReqVO);
 
     /**
-     * 获得指定仓库的移库单数量
+     * 查询指定仓库的移库单数量
      *
      * @param warehouseId 仓库编号
      * @return 移库单数量

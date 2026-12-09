@@ -21,7 +21,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface WmsMerchantService {
 
     /**
-     * 创建往来企业
+     * 新增往来企业
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -69,7 +69,7 @@ public interface WmsMerchantService {
     WmsMerchantDO validateCustomerMerchantExists(Long id);
 
     /**
-     * 获得往来企业
+     * 查询往来企业
      *
      * @param id 编号
      * @return 往来企业
@@ -77,7 +77,7 @@ public interface WmsMerchantService {
     WmsMerchantDO getMerchant(Long id);
 
     /**
-     * 获得往来企业分页
+     * 查询往来企业分页
      *
      * @param pageReqVO 分页查询
      * @return 往来企业分页
@@ -85,7 +85,7 @@ public interface WmsMerchantService {
     PageResult<WmsMerchantDO> getMerchantPage(WmsMerchantPageReqVO pageReqVO);
 
     /**
-     * 获得往来企业列表
+     * 查询符合条件的往来企业列表
      *
      * @param listReqVO 查询条件
      * @return 往来企业列表
@@ -93,7 +93,7 @@ public interface WmsMerchantService {
     List<WmsMerchantDO> getMerchantList(WmsMerchantListReqVO listReqVO);
 
     /**
-     * 按编号集合获得往来企业列表
+     * 按编号查询往来企业列表
      *
      * @param ids 编号集合
      * @return 往来企业列表
@@ -101,7 +101,7 @@ public interface WmsMerchantService {
     List<WmsMerchantDO> getMerchantList(Collection<Long> ids);
 
     /**
-     * 按编号集合获得往来企业 Map
+     * 查询指定编号的往来企业 Map
      *
      * @param ids 编号集合
      * @return 往来企业 Map

@@ -67,7 +67,7 @@ public class WmsCheckOrderController {
     private AdminUserApi adminUserApi;
 
     @PostMapping("/create")
-    @Operation(summary = "创建盘库单")
+    @Operation(summary = "新增盘库单")
     @PreAuthorize("@ss.hasPermission('wms:check-order:create')")
     public CommonResult<Long> createCheckOrder(@Valid @RequestBody WmsCheckOrderSaveReqVO createReqVO) {
         return success(checkOrderService.createCheckOrder(createReqVO));
@@ -91,7 +91,7 @@ public class WmsCheckOrderController {
     }
 
     @PutMapping("/complete")
-    @Operation(summary = "完成盘库")
+    @Operation(summary = "完成盘库单")
     @Parameter(name = "id", description = "编号", required = true)
     @PreAuthorize("@ss.hasPermission('wms:check-order:complete')")
     public CommonResult<Boolean> completeCheckOrder(@RequestParam("id") Long id) {
@@ -109,7 +109,7 @@ public class WmsCheckOrderController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得盘库单")
+    @Operation(summary = "查询盘库单")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('wms:check-order:query')")
     public CommonResult<WmsCheckOrderRespVO> getCheckOrder(@RequestParam("id") Long id) {
@@ -126,7 +126,7 @@ public class WmsCheckOrderController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得盘库单分页")
+    @Operation(summary = "查询盘库单分页")
     @PreAuthorize("@ss.hasPermission('wms:check-order:query')")
     public CommonResult<PageResult<WmsCheckOrderRespVO>> getCheckOrderPage(@Valid WmsCheckOrderPageReqVO pageReqVO) {
         PageResult<WmsCheckOrderDO> pageResult = checkOrderService.getCheckOrderPage(pageReqVO);

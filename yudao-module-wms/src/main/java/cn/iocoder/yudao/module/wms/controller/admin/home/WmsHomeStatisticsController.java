@@ -32,7 +32,7 @@ public class WmsHomeStatisticsController {
     private WmsHomeStatisticsService homeStatisticsService;
 
     @GetMapping("/order-summary")
-    @Operation(summary = "获得首页单据汇总统计")
+    @Operation(summary = "查询首页单据汇总统计")
     @Parameter(name = "warehouseId", description = "仓库编号", example = "1024")
     @PreAuthorize("@ss.hasPermission('wms:home:query')")
     public CommonResult<List<WmsHomeOrderSummaryRespVO>> getOrderSummary(
@@ -41,7 +41,7 @@ public class WmsHomeStatisticsController {
     }
 
     @GetMapping("/order-trend")
-    @Operation(summary = "获得首页单据趋势")
+    @Operation(summary = "查询首页单据趋势")
     @Parameter(name = "days", description = "天数", example = "7")
     @PreAuthorize("@ss.hasPermission('wms:home:query')")
     public CommonResult<List<WmsHomeOrderTrendRespVO>> getOrderTrend(
@@ -51,7 +51,7 @@ public class WmsHomeStatisticsController {
     }
 
     @GetMapping("/inventory-summary")
-    @Operation(summary = "获得首页库存汇总统计")
+    @Operation(summary = "查询首页库存汇总统计")
     @Parameter(name = "warehouseId", description = "仓库编号", example = "1024")
     @PreAuthorize("@ss.hasPermission('wms:home:query')")
     public CommonResult<WmsHomeInventorySummaryRespVO> getInventorySummary(

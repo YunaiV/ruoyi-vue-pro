@@ -19,7 +19,7 @@ public class WmsCheckOrderDetailRespVO {
     @Schema(description = "商品编号", example = "2048")
     private Long itemId;
 
-    @Schema(description = "商品编号", example = "SPU-APPLE")
+    @Schema(description = "商品编码", example = "SPU-APPLE")
     private String itemCode;
 
     @Schema(description = "商品名称", example = "红富士苹果")

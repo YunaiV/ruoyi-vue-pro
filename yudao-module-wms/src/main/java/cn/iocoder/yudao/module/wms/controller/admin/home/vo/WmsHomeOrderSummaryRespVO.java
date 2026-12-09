@@ -9,7 +9,7 @@ import java.util.List;
 @Data
 public class WmsHomeOrderSummaryRespVO {
 
-    @Schema(description = "单据类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "单据类型，参见 WmsOrderTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer type;
 
     @Schema(description = "单据总数", requiredMode = Schema.RequiredMode.REQUIRED, example = "12")

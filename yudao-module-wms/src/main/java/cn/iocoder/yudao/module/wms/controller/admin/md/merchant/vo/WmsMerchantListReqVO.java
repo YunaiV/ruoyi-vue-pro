@@ -17,11 +17,11 @@ public class WmsMerchantListReqVO {
     @Schema(description = "往来企业名称", example = "华为")
     private String name;
 
-    @Schema(description = "往来企业类型", example = "2")
+    @Schema(description = "往来企业类型，参见 WmsMerchantTypeEnum 枚举", example = "2")
     @InEnum(value = WmsMerchantTypeEnum.class, message = "往来企业类型必须是 {value}")
     private Integer type;
 
-    @Schema(description = "往来企业类型数组", example = "2,3")
+    @Schema(description = "往来企业类型数组，参见 WmsMerchantTypeEnum 枚举", example = "2,3")
     @InEnum(value = WmsMerchantTypeEnum.class, message = "往来企业类型必须是 {value}")
     private List<Integer> types;
 

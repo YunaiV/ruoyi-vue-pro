@@ -21,11 +21,11 @@ public class WmsInventoryPageReqVO extends PageParam {
      */
     public static final String TYPE_ITEM = "item";
 
-    @Schema(description = "统计维度", requiredMode = Schema.RequiredMode.REQUIRED, example = "warehouse")
+    @Schema(description = "统计维度：warehouse 按仓库，item 按商品", requiredMode = Schema.RequiredMode.REQUIRED, example = "warehouse")
     @NotBlank(message = "统计维度不能为空")
     private String type;
 
-    @Schema(description = "商品编号", example = "ITEM001")
+    @Schema(description = "商品编码", example = "ITEM001")
     private String itemCode;
 
     @Schema(description = "商品名称", example = "红富士苹果")

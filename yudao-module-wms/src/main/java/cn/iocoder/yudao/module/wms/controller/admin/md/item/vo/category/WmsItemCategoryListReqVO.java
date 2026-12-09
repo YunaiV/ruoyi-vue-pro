@@ -18,7 +18,7 @@ public class WmsItemCategoryListReqVO {
     @Schema(description = "分类名称", example = "原料")
     private String name;
 
-    @Schema(description = "状态", example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "0")
     @InEnum(value = CommonStatusEnum.class, message = "状态必须是 {value}")
     private Integer status;
 
