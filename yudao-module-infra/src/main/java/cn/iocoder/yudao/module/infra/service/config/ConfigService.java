@@ -16,7 +16,7 @@ import java.util.List;
 public interface ConfigService {
 
     /**
-     * 创建参数配置
+     * 新增参数配置
      *
      * @param createReqVO 创建信息
      * @return 配置编号
@@ -45,7 +45,7 @@ public interface ConfigService {
     void deleteConfigList(List<Long> ids);
 
     /**
-     * 获得参数配置
+     * 查询参数配置
      *
      * @param id 配置编号
      * @return 参数配置
@@ -53,7 +53,7 @@ public interface ConfigService {
     ConfigDO getConfig(Long id);
 
     /**
-     * 根据参数键，获得参数配置
+     * 按参数键名查询参数配置
      *
      * @param key 配置键
      * @return 参数配置
@@ -61,10 +61,10 @@ public interface ConfigService {
     ConfigDO getConfigByKey(String key);
 
     /**
-     * 获得参数配置分页列表
+     * 查询参数配置分页
      *
      * @param reqVO 分页条件
-     * @return 分页列表
+     * @return 参数配置分页
      */
     PageResult<ConfigDO> getConfigPage(ConfigPageReqVO reqVO);
 

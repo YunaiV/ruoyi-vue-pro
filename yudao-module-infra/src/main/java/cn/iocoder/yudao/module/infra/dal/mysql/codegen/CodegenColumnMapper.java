@@ -8,6 +8,11 @@ import org.apache.ibatis.annotations.Mapper;
 import java.util.Collection;
 import java.util.List;
 
+/**
+ * 代码生成字段定义 Mapper
+ *
+ * @author 芋道源码
+ */
 @Mapper
 public interface CodegenColumnMapper extends BaseMapperX<CodegenColumnDO> {
 
@@ -21,9 +26,9 @@ public interface CodegenColumnMapper extends BaseMapperX<CodegenColumnDO> {
         delete(CodegenColumnDO::getTableId, tableId);
     }
 
-    default void deleteListByTableId(Collection<Long> tableIds) {
+    default void deleteListByTableIds(Collection<Long> tableIds) {
         delete(new LambdaQueryWrapperX<CodegenColumnDO>()
-               .in(CodegenColumnDO::getTableId, tableIds));
+                .in(CodegenColumnDO::getTableId, tableIds));
     }
 
 }

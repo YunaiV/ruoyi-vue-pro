@@ -46,14 +46,14 @@ import static cn.iocoder.yudao.module.infra.enums.ErrorCodeConstants.*;
 public class CodegenServiceImpl implements CodegenService {
 
     @Resource
-    private DatabaseTableService databaseTableService;
-    @Resource
-    private DataSourceConfigService dataSourceConfigService;
-
-    @Resource
     private CodegenTableMapper codegenTableMapper;
     @Resource
     private CodegenColumnMapper codegenColumnMapper;
+
+    @Resource
+    private DatabaseTableService databaseTableService;
+    @Resource
+    private DataSourceConfigService dataSourceConfigService;
 
     @Resource
     private CodegenBuilder codegenBuilder;
@@ -72,6 +72,14 @@ public class CodegenServiceImpl implements CodegenService {
         return ids;
     }
 
+    /**
+     * 从数据源读取指定表的结构，导入为代码生成的表定义和字段定义
+     *
+     * @param author             作者
+     * @param dataSourceConfigId 数据源配置编号
+     * @param tableName          表名
+     * @return 表定义编号
+     */
     private Long createCodegen(String author, Long dataSourceConfigId, String tableName) {
         // 从数据库中，获得数据库表结构
         TableInfo tableInfo = databaseTableService.getTable(dataSourceConfigId, tableName);
@@ -331,7 +339,7 @@ public class CodegenServiceImpl implements CodegenService {
         // 批量删除 table 表定义
         codegenTableMapper.deleteByIds(tableIds);
         // 批量删除 column 字段定义
-        codegenColumnMapper.deleteListByTableId(tableIds);
+        codegenColumnMapper.deleteListByTableIds(tableIds);
     }
 
     @Override
@@ -404,8 +412,8 @@ public class CodegenServiceImpl implements CodegenService {
     public List<DatabaseTableRespVO> getDatabaseTableList(Long dataSourceConfigId, String name, String comment) {
         List<TableInfo> tables = databaseTableService.getTableList(dataSourceConfigId, name, comment);
         // 移除在 Codegen 中，已经存在的
-        Set<String> existsTables = convertSet(
-                codegenTableMapper.selectListByDataSourceConfigId(dataSourceConfigId), CodegenTableDO::getTableName);
+        List<CodegenTableDO> codegenTables = codegenTableMapper.selectListByDataSourceConfigId(dataSourceConfigId);
+        Set<String> existsTables = convertSet(codegenTables, CodegenTableDO::getTableName);
         tables.removeIf(table -> existsTables.contains(table.getName()));
         return BeanUtils.toBean(tables, DatabaseTableRespVO.class);
     }

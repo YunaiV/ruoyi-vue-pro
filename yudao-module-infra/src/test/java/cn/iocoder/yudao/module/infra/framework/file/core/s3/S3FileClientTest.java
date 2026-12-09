@@ -25,6 +25,11 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+/**
+ * {@link S3FileClient} 的单元测试
+ *
+ * @author 芋道源码
+ */
 @SuppressWarnings("resource")
 public class S3FileClientTest {
 
@@ -38,7 +43,6 @@ public class S3FileClientTest {
 
         // 调用
         String result = client.presignGetUrl("avatar/中文 100%+文件.jpg", 300);
-
         // 断言
         assertEquals("https://static.iocoder.cn/avatar/%E4%B8%AD%E6%96%87%20100%25+%E6%96%87%E4%BB%B6.jpg", result);
     }
@@ -53,7 +57,6 @@ public class S3FileClientTest {
 
         // 调用
         String result = client.presignGetUrl("https://static.iocoder.cn/avatar/%E4%B8%AD%E6%96%87%20100%25+%E6%96%87%E4%BB%B6.jpg?token=1", 300);
-
         // 断言
         assertEquals("https://static.iocoder.cn/avatar/%E4%B8%AD%E6%96%87%20100%25+%E6%96%87%E4%BB%B6.jpg", result);
     }
@@ -74,7 +77,6 @@ public class S3FileClientTest {
 
         // 调用
         String result = client.presignGetUrl("avatar/中文 100%+文件.jpg", 300);
-
         // 断言
         assertTrue(result.contains("/yudao/avatar/%E4%B8%AD%E6%96%87%20100%25"));
         assertTrue(result.contains("%E6%96%87%E4%BB%B6.jpg"));
@@ -101,7 +103,6 @@ public class S3FileClientTest {
         String historyResult = client.presignGetUrl(
                 "http://127.0.0.1:9000/yudao/avatar/%E5%9B%BE%E6%A0%87.svg?X-Amz-Signature=old", 300);
         String putResult = client.presignPutUrl("avatar/图标.svg");
-
         // 断言：GET 签名要求按附件下载；PUT 签名不额外约束请求头，兼容前端直传
         assertTrue(result.contains("/yudao/avatar/%E5%9B%BE%E6%A0%87.svg"));
         assertTrue(result.contains("response-content-disposition=attachment"));
@@ -131,7 +132,6 @@ public class S3FileClientTest {
         // 调用：已签发的预签名地址再次签名（带上 fragment）
         String result = client.presignGetUrl(uploaded + "#page", null);
         String svgResult = client.presignGetUrl(uploadedSvg, null);
-
         // 断言：对象名不变，不会把整个服务商地址当作对象名
         assertTrue(uploaded.startsWith("https://test-bucket.oss-cn-beijing.aliyuncs.com/ai1/ppt/%E4%B8%AD%E6%96%87%20100%25"), uploaded);
         assertEquals(HttpUtils.removeUrlPathQueryAndFragment(uploaded), HttpUtils.removeUrlPathQueryAndFragment(result));
@@ -156,7 +156,7 @@ public class S3FileClientTest {
         config.setEnablePublicAccess(true);
         S3FileClient client = new S3FileClient(0L, config);
         client.init();
-        // mock S3 客户端
+        // mock 方法（S3 客户端）
         S3Client s3Client = mock(S3Client.class);
         ReflectUtil.setFieldValue(client, "client", s3Client);
 
@@ -164,7 +164,6 @@ public class S3FileClientTest {
         client.upload(new byte[]{1}, "avatar/图标.svg", "image/svg+xml");
         client.upload(new byte[]{1}, "avatar/页面.html", "text/html");
         client.upload(new byte[]{1}, "avatar/头像.jpg", "image/jpeg");
-
         // 断言：可携带脚本的对象按附件下载，普通图片不设置
         ArgumentCaptor<PutObjectRequest> requestCaptor = ArgumentCaptor.forClass(PutObjectRequest.class);
         verify(s3Client, times(3)).putObject(requestCaptor.capture(), any(RequestBody.class));
@@ -177,6 +176,7 @@ public class S3FileClientTest {
 
     @Test
     public void testPresignPutUrl_aliyunUsesEndpointInsteadOfCustomDomain() {
+        // 准备参数：阿里云 OSS 配置自定义域名
         S3FileClientConfig config = new S3FileClientConfig();
         config.setAccessKey("access-key");
         config.setAccessSecret("access-secret");
@@ -188,13 +188,15 @@ public class S3FileClientTest {
         S3FileClient client = new S3FileClient(0L, config);
         client.init();
 
+        // 调用
         String result = client.presignPutUrl("avatar.jpg");
-
+        // 断言：使用服务商的 endpoint 签名，不使用自定义域名
         assertTrue(result.startsWith("https://test-bucket.oss-cn-beijing.aliyuncs.com/"));
     }
 
     @Test
     public void testPresignPutUrl_qiniuUsesEndpointInsteadOfCustomDomain() {
+        // 准备参数：七牛云配置自定义域名
         S3FileClientConfig config = new S3FileClientConfig();
         config.setAccessKey("access-key");
         config.setAccessSecret("access-secret");
@@ -206,8 +208,9 @@ public class S3FileClientTest {
         S3FileClient client = new S3FileClient(0L, config);
         client.init();
 
+        // 调用
         String result = client.presignPutUrl("avatar.jpg");
-
+        // 断言：使用服务商的 endpoint 签名，不使用自定义域名
         assertTrue(result.startsWith("https://test-bucket.s3-cn-south-1.qiniucs.com/"));
     }
 

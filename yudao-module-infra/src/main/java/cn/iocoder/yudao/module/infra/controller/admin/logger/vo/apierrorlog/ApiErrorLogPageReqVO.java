@@ -16,7 +16,7 @@ public class ApiErrorLogPageReqVO extends PageParam {
     @Schema(description = "用户编号", example = "666")
     private Long userId;
 
-    @Schema(description = "用户类型", example = "1")
+    @Schema(description = "用户类型，参见 UserTypeEnum 枚举", example = "1")
     private Integer userType;
 
     @Schema(description = "应用名", example = "dashboard")
@@ -29,7 +29,7 @@ public class ApiErrorLogPageReqVO extends PageParam {
     @Schema(description = "异常发生时间")
     private LocalDateTime[] exceptionTime;
 
-    @Schema(description = "处理状态", example = "0")
+    @Schema(description = "处理状态，参见 ApiErrorLogProcessStatusEnum 枚举", example = "0")
     private Integer processStatus;
 
 }

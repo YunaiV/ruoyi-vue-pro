@@ -18,7 +18,7 @@ import java.util.List;
 public interface FileService {
 
     /**
-     * 获得文件分页
+     * 查询文件分页
      *
      * @param pageReqVO 分页查询
      * @return 文件分页
@@ -58,6 +58,7 @@ public interface FileService {
      */
     FilePresignedUrlRespVO presignPutUrl(@NotEmpty(message = "文件名不能为空") String name,
                                          String directory);
+
     /**
      * 生成文件预签名地址信息，用于读取
      *
@@ -77,12 +78,19 @@ public interface FileService {
     List<String> presignGetUrlList(List<String> urls, Integer expirationSeconds);
 
     /**
-     * 创建文件
+     * 新增文件
      *
      * @param createReqVO 创建信息
      * @return 编号
      */
     Long createFile(FileCreateReqVO createReqVO);
+
+    /**
+     * 查询文件
+     *
+     * @param id 编号
+     * @return 文件
+     */
     FileDO getFile(Long id);
 
     /**
@@ -100,7 +108,7 @@ public interface FileService {
     void deleteFileList(List<Long> ids) throws Exception;
 
     /**
-     * 获得文件内容
+     * 查询文件内容
      *
      * @param configId 配置编号
      * @param path     文件路径
@@ -118,7 +126,7 @@ public interface FileService {
     InputStream getFileStream(Long configId, String path) throws Exception;
 
     /**
-     * 获得文件
+     * 查询文件
      *
      * @param configId 配置编号
      * @param path     文件路径

@@ -47,6 +47,11 @@ public abstract class AbstractFileClient<Config extends FileClientConfig> implem
      */
     protected abstract void doInit();
 
+    /**
+     * 刷新配置：配置变化时，重新初始化
+     *
+     * @param config 新的文件配置
+     */
     public final void refresh(Config config) {
         // 判断是否更新
         if (config.equals(this.originalConfig)) {
@@ -66,7 +71,7 @@ public abstract class AbstractFileClient<Config extends FileClientConfig> implem
 
     /**
      * 格式化文件的 URL 访问地址
-     * 使用场景：local、ftp、db，通过 FileController 的 getFile 来获取文件内容
+     * 使用场景：local、ftp、sftp、db，通过 FileController 的 getFileContent 来获取文件内容
      *
      * @param domain 自定义域名
      * @param path 文件路径

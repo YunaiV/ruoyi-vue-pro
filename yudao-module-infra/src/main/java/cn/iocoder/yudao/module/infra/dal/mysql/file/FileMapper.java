@@ -8,7 +8,7 @@ import cn.iocoder.yudao.module.infra.dal.dataobject.file.FileDO;
 import org.apache.ibatis.annotations.Mapper;
 
 /**
- * 文件操作 Mapper
+ * 文件 Mapper
  *
  * @author 芋道源码
  */

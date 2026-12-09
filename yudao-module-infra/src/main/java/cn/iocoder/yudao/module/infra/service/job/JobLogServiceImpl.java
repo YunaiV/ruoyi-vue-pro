@@ -29,11 +29,11 @@ public class JobLogServiceImpl implements JobLogService {
     @Override
     public Long createJobLog(Long jobId, LocalDateTime beginTime,
                              String jobHandlerName, String jobHandlerParam, Integer executeIndex) {
-        JobLogDO log = JobLogDO.builder().jobId(jobId).handlerName(jobHandlerName)
+        JobLogDO jobLog = JobLogDO.builder().jobId(jobId).handlerName(jobHandlerName)
                 .handlerParam(jobHandlerParam).executeIndex(executeIndex)
                 .beginTime(beginTime).status(JobLogStatusEnum.RUNNING.getStatus()).build();
-        jobLogMapper.insert(log);
-        return log.getId();
+        jobLogMapper.insert(jobLog);
+        return jobLog.getId();
     }
 
     @Override
@@ -45,8 +45,8 @@ public class JobLogServiceImpl implements JobLogService {
                     .result(result).build();
             jobLogMapper.updateById(updateObj);
         } catch (Exception ex) {
-            log.error("[updateJobLogResultAsync][logId({}) endTime({}) duration({}) success({}) result({})]",
-                    logId, endTime, duration, success, result);
+            log.error("[updateJobLogResultAsync][logId({}) endTime({}) duration({}) success({}) result({}) 更新任务日志失败]",
+                    logId, endTime, duration, success, result, ex);
         }
     }
 
@@ -57,7 +57,7 @@ public class JobLogServiceImpl implements JobLogService {
         LocalDateTime expireDate = LocalDateTime.now().minusDays(exceedDay);
         // 循环删除，直到没有满足条件的数据
         for (int i = 0; i < Short.MAX_VALUE; i++) {
-            int deleteCount = jobLogMapper.deleteByCreateTimeLt(expireDate, deleteLimit);
+            int deleteCount = jobLogMapper.deleteListByCreateTimeLt(expireDate, deleteLimit);
             count += deleteCount;
             // 达到删除预期条数，说明到底了
             if (deleteCount < deleteLimit) {

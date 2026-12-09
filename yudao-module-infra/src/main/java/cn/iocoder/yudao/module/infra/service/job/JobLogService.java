@@ -13,18 +13,18 @@ import cn.iocoder.yudao.module.infra.dal.dataobject.job.JobLogDO;
 public interface JobLogService extends JobLogFrameworkService {
 
     /**
-     * 获得定时任务
+     * 查询定时任务日志
      *
      * @param id 编号
-     * @return 定时任务
+     * @return 定时任务日志
      */
     JobLogDO getJobLog(Long id);
 
     /**
-     * 获得定时任务分页
+     * 查询定时任务日志分页
      *
      * @param pageReqVO 分页查询
-     * @return 定时任务分页
+     * @return 定时任务日志分页
      */
     PageResult<JobLogDO> getJobLogPage(JobLogPageReqVO pageReqVO);
 
@@ -33,6 +33,7 @@ public interface JobLogService extends JobLogFrameworkService {
      *
      * @param exceedDay   超过多少天就进行清理
      * @param deleteLimit 清理的间隔条数
+     * @return 清理的条数
      */
     Integer cleanJobLog(Integer exceedDay, Integer deleteLimit);
 

@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.infra.framework.file.core.client;
 
+import cn.hutool.core.io.IoUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.RandomUtil;
 import cn.hutool.extra.ftp.FtpMode;
@@ -80,7 +81,7 @@ public class RemoteFileClientStreamIntegrationTest {
             }
             // 之后共享连接与独立连接仍可正常读写
             try (InputStream input = client.getStream(existing)) {
-                assertArrayEquals("exists".getBytes(), input.readAllBytes());
+                assertArrayEquals("exists".getBytes(), IoUtil.readBytes(input, false));
             }
             assertArrayEquals("exists".getBytes(), client.getContent(existing));
         } finally {
@@ -130,9 +131,9 @@ public class RemoteFileClientStreamIntegrationTest {
 
             // 2. 读取流未结束时，共享连接上的其它操作不被阻塞，读取完成后内容完整
             try (InputStream input = client.getStream(path)) {
-                byte[] head = input.readNBytes(1024);
+                byte[] head = IoUtil.readBytes(input, 1024);
                 client.upload("other".getBytes(), otherPath, "text/plain");
-                byte[] rest = input.readAllBytes();
+                byte[] rest = IoUtil.readBytes(input, false);
                 byte[] actual = Arrays.copyOf(head, head.length + rest.length);
                 System.arraycopy(rest, 0, actual, head.length, rest.length);
                 assertArrayEquals(content, actual);

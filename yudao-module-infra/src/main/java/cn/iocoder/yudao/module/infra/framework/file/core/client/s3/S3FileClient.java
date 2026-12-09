@@ -130,6 +130,11 @@ public class S3FileClient extends AbstractFileClient<S3FileClientConfig> {
      * 构建上传请求
      *
      * byte[] 和流两种上传方式共用，保证可携带脚本的文件都按附件下载。
+     *
+     * @param path          对象名
+     * @param type          文件的 MIME 类型
+     * @param contentLength 内容长度，单位：字节
+     * @return 上传请求
      */
     private PutObjectRequest buildPutObjectRequest(String path, String type, long contentLength) {
         return PutObjectRequest.builder()

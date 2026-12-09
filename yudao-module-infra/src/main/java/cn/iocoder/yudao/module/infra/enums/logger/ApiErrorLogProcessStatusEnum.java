@@ -21,7 +21,7 @@ public enum ApiErrorLogProcessStatusEnum {
      */
     private final Integer status;
     /**
-     * 资源类型名
+     * 状态名
      */
     private final String name;
 

@@ -22,7 +22,7 @@ public enum CodegenColumnHtmlTypeEnum {
     ;
 
     /**
-     * 条件
+     * 类型
      */
     private final String type;
 

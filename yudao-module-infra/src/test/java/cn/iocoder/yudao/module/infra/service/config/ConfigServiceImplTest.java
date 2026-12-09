@@ -62,7 +62,7 @@ public class ConfigServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         configService.updateConfig(reqVO);
-        // 校验是否更新正确
+        // 断言
         ConfigDO config = configMapper.selectById(reqVO.getId()); // 获取最新的
         assertPojoEquals(reqVO, config);
     }
@@ -79,7 +79,7 @@ public class ConfigServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         configService.deleteConfig(id);
-        // 校验数据不存在了
+        // 断言：配置已被删除
         assertNull(configMapper.selectById(id));
     }
 
@@ -93,7 +93,7 @@ public class ConfigServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         Long id = dbConfig.getId();
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> configService.deleteConfig(id), CONFIG_CAN_NOT_DELETE_SYSTEM_TYPE);
     }
 
@@ -103,18 +103,19 @@ public class ConfigServiceImplTest extends BaseDbUnitTest {
         ConfigDO dbConfigDO = randomConfigDO();
         configMapper.insert(dbConfigDO);// @Sql: 先插入出一条存在的数据
 
-        // 调用成功
+        // 调用：存在时不抛出异常
         configService.validateConfigExists(dbConfigDO.getId());
     }
 
     @Test
-    public void testValidateConfigExist_notExists() {
+    public void testValidateConfigExists_notExists() {
+        // 调用，并断言异常
         assertServiceException(() -> configService.validateConfigExists(randomLongId()), CONFIG_NOT_EXISTS);
     }
 
     @Test
     public void testValidateConfigKeyUnique_success() {
-        // 调用，成功
+        // 调用：不存在重复键时不抛出异常
         configService.validateConfigKeyUnique(randomLongId(), randomString());
     }
 
@@ -125,7 +126,7 @@ public class ConfigServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         configMapper.insert(randomConfigDO(o -> o.setConfigKey(key)));
 
-        // 调用，校验异常
+        // 调用，并断言异常
         assertServiceException(() -> configService.validateConfigKeyUnique(null, key),
                 CONFIG_KEY_DUPLICATE);
     }
@@ -138,7 +139,7 @@ public class ConfigServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         configMapper.insert(randomConfigDO(o -> o.setConfigKey(key)));
 
-        // 调用，校验异常
+        // 调用，并断言异常
         assertServiceException(() -> configService.validateConfigKeyUnique(id, key),
                 CONFIG_KEY_DUPLICATE);
     }

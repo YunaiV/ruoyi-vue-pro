@@ -11,7 +11,6 @@ import cn.iocoder.yudao.module.infra.dal.mysql.config.ConfigMapper;
 import cn.iocoder.yudao.module.infra.enums.config.ConfigTypeEnum;
 import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Resource;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -24,7 +23,6 @@ import static cn.iocoder.yudao.module.infra.enums.ErrorCodeConstants.*;
  * 参数配置 Service 实现类
  */
 @Service
-@Slf4j
 @Validated
 public class ConfigServiceImpl implements ConfigService {
 
@@ -37,8 +35,8 @@ public class ConfigServiceImpl implements ConfigService {
         validateConfigKeyUnique(null, createReqVO.getKey());
 
         // 插入参数配置；VO 的 key 对应 DO 的 configKey
-        ConfigDO config = BeanUtils.toBean(createReqVO, ConfigDO.class).setConfigKey(createReqVO.getKey());
-        config.setType(ConfigTypeEnum.CUSTOM.getType());
+        ConfigDO config = BeanUtils.toBean(createReqVO, ConfigDO.class).setConfigKey(createReqVO.getKey())
+                .setType(ConfigTypeEnum.CUSTOM.getType());
         configMapper.insert(config);
         return config.getId();
     }
@@ -100,7 +98,7 @@ public class ConfigServiceImpl implements ConfigService {
     }
 
     @VisibleForTesting
-    public ConfigDO validateConfigExists(Long id) {
+    ConfigDO validateConfigExists(Long id) {
         if (id == null) {
             return null;
         }
@@ -112,7 +110,7 @@ public class ConfigServiceImpl implements ConfigService {
     }
 
     @VisibleForTesting
-    public void validateConfigKeyUnique(Long id, String key) {
+    void validateConfigKeyUnique(Long id, String key) {
         ConfigDO config = configMapper.selectByKey(key);
         if (config == null) {
             return;

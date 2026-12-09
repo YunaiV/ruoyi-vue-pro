@@ -13,7 +13,7 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * 基于 DB 存储的文件客户端的配置类
+ * 基于 DB 存储的文件客户端
  *
  * @author 芋道源码
  */
@@ -47,7 +47,7 @@ public class DBFileClient extends AbstractFileClient<DBFileClientConfig> {
 
     @Override
     public void delete(String path) {
-        fileContentMapper.deleteByConfigIdAndPath(getId(), path);
+        fileContentMapper.deleteListByConfigIdAndPath(getId(), path);
     }
 
     @Override

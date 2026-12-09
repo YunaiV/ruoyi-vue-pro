@@ -14,7 +14,7 @@ public class CodegenCreateListReqVO {
     @NotNull(message = "数据源配置的编号不能为空")
     private Long dataSourceConfigId;
 
-    @Schema(description = "表名数组", requiredMode = Schema.RequiredMode.REQUIRED, example = "[1, 2, 3]")
+    @Schema(description = "表名数组", requiredMode = Schema.RequiredMode.REQUIRED, example = "[\"system_user\", \"system_role\"]")
     @NotNull(message = "表名数组不能为空")
     private List<String> tableNames;
 

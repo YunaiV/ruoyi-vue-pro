@@ -48,7 +48,7 @@ public class CodegenController {
     private CodegenService codegenService;
 
     @GetMapping("/db/table/list")
-    @Operation(summary = "获得数据库自带的表定义列表", description = "会过滤掉已经导入 Codegen 的表")
+    @Operation(summary = "查询数据库自带的表定义列表", description = "会过滤掉已经导入 Codegen 的表")
     @Parameters({
             @Parameter(name = "dataSourceConfigId", description = "数据源配置的编号", required = true, example = "1"),
             @Parameter(name = "name", description = "表名，模糊匹配", example = "yudao"),
@@ -63,7 +63,7 @@ public class CodegenController {
     }
 
     @GetMapping("/table/list")
-    @Operation(summary = "获得表定义列表")
+    @Operation(summary = "查询表定义列表")
     @Parameter(name = "dataSourceConfigId", description = "数据源配置的编号", required = true, example = "1")
     @PreAuthorize("@ss.hasPermission('infra:codegen:query')")
     public CommonResult<List<CodegenTableRespVO>> getCodegenTableList(@RequestParam(value = "dataSourceConfigId") Long dataSourceConfigId) {
@@ -72,7 +72,7 @@ public class CodegenController {
     }
 
     @GetMapping("/table/page")
-    @Operation(summary = "获得表定义分页")
+    @Operation(summary = "查询表定义分页")
     @PreAuthorize("@ss.hasPermission('infra:codegen:query')")
     public CommonResult<PageResult<CodegenTableRespVO>> getCodegenTablePage(@Valid CodegenTablePageReqVO pageReqVO) {
         PageResult<CodegenTableDO> pageResult = codegenService.getCodegenTablePage(pageReqVO);
@@ -80,7 +80,7 @@ public class CodegenController {
     }
 
     @GetMapping({"/detail", "/get-detail"})
-    @Operation(summary = "获得表和字段的明细")
+    @Operation(summary = "查询表和字段定义详情")
     @Parameter(name = "tableId", description = "表编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('infra:codegen:query')")
     public CommonResult<CodegenDetailRespVO> getCodegenDetail(@RequestParam("tableId") Long tableId) {
@@ -93,23 +93,23 @@ public class CodegenController {
         return success(respVO);
     }
 
-    @Operation(summary = "基于数据库的表结构，创建代码生成器的表和字段定义")
     @PostMapping("/create-list")
+    @Operation(summary = "基于数据库的表结构，新增代码生成器的表和字段定义")
     @PreAuthorize("@ss.hasPermission('infra:codegen:create')")
     public CommonResult<List<Long>> createCodegenList(@Valid @RequestBody CodegenCreateListReqVO reqVO) {
         return success(codegenService.createCodegenList(getLoginUserNickname(), reqVO));
     }
 
-    @Operation(summary = "更新数据库的表和字段定义")
     @PutMapping("/update")
+    @Operation(summary = "更新数据库的表和字段定义")
     @PreAuthorize("@ss.hasPermission('infra:codegen:update')")
     public CommonResult<Boolean> updateCodegen(@Valid @RequestBody CodegenUpdateReqVO updateReqVO) {
         codegenService.updateCodegen(updateReqVO);
         return success(true);
     }
 
-    @Operation(summary = "基于数据库的表结构，同步数据库的表和字段定义")
     @PutMapping("/sync-from-db")
+    @Operation(summary = "基于数据库的表结构，同步数据库的表和字段定义")
     @Parameter(name = "tableId", description = "表编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('infra:codegen:update')")
     public CommonResult<Boolean> syncCodegenFromDB(@RequestParam("tableId") Long tableId) {
@@ -117,8 +117,8 @@ public class CodegenController {
         return success(true);
     }
 
-    @Operation(summary = "删除数据库的表和字段定义")
     @DeleteMapping("/delete")
+    @Operation(summary = "删除数据库的表和字段定义")
     @Parameter(name = "tableId", description = "表编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('infra:codegen:delete')")
     public CommonResult<Boolean> deleteCodegen(@RequestParam("tableId") Long tableId) {
@@ -126,8 +126,8 @@ public class CodegenController {
         return success(true);
     }
 
-    @Operation(summary = "批量删除数据库的表和字段定义")
     @DeleteMapping("/delete-list")
+    @Operation(summary = "批量删除数据库的表和字段定义")
     @Parameter(name = "tableIds", description = "表编号列表", required = true)
     @PreAuthorize("@ss.hasPermission('infra:codegen:delete')")
     public CommonResult<Boolean> deleteCodegenList(@RequestParam("tableIds") List<Long> tableIds) {
@@ -135,8 +135,8 @@ public class CodegenController {
         return success(true);
     }
 
-    @Operation(summary = "预览生成代码")
     @GetMapping("/preview")
+    @Operation(summary = "预览生成代码")
     @Parameter(name = "tableId", description = "表编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('infra:codegen:preview')")
     public CommonResult<List<CodegenPreviewRespVO>> previewCodegen(@RequestParam("tableId") Long tableId) {
@@ -146,8 +146,8 @@ public class CodegenController {
                 entry -> new CodegenPreviewRespVO().setFilePath(entry.getKey()).setCode(entry.getValue())));
     }
 
-    @Operation(summary = "下载生成代码")
     @GetMapping("/download")
+    @Operation(summary = "下载生成代码")
     @Parameter(name = "tableId", description = "表编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('infra:codegen:download')")
     public void downloadCodegen(@RequestParam("tableId") Long tableId,

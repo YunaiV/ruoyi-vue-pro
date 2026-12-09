@@ -19,11 +19,11 @@ public enum CodegenVOTypeEnum {
     DO(20, "DO");
 
     /**
-     * 场景
+     * 类型
      */
     private final Integer type;
     /**
-     * 场景名
+     * 类型名
      */
     private final String name;
 

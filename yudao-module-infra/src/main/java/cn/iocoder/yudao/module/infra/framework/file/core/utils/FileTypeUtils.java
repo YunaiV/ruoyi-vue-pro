@@ -14,6 +14,7 @@ import org.apache.tika.mime.MimeTypeException;
 import org.apache.tika.mime.MimeTypes;
 
 import java.io.BufferedInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 
@@ -79,9 +80,29 @@ public class FileTypeUtils {
         // 注意：读取、重置失败时直接抛出，不能按文件名兜底，否则后续输出的内容会缺失头部
         byte[] head;
         try (InputStream lookahead = new LookaheadInputStream(data, DETECT_LIMIT)) {
-            head = lookahead.readNBytes(DETECT_LIMIT);
+            head = readHead(lookahead);
         }
         return detectContent(head, name);
+    }
+
+    /**
+     * 读取文件头部，最多 {@link #DETECT_LIMIT} 字节
+     *
+     * 不使用 Hutool 的 IoUtil.readBytes：它会把 IOException 包装成 IORuntimeException，调用方拿不到原异常
+     *
+     * @param in 文件流
+     * @return 文件头部
+     */
+    private static byte[] readHead(InputStream in) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buffer = new byte[IoUtil.DEFAULT_BUFFER_SIZE];
+        int remaining = DETECT_LIMIT;
+        int count;
+        while (remaining > 0 && (count = in.read(buffer, 0, Math.min(buffer.length, remaining))) != -1) {
+            out.write(buffer, 0, count);
+            remaining -= count;
+        }
+        return out.toByteArray();
     }
 
     private static String detectContent(byte[] data, String name) {
