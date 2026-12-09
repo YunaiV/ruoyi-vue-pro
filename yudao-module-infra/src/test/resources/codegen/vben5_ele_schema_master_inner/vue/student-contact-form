@@ -2,8 +2,6 @@
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { StudentContact } from '#/api/infra/demo';
 
-import { nextTick, watch } from 'vue';
-
 import { $t } from '#/locales';
 
 import { Plus } from "@vben/icons";
@@ -12,10 +10,6 @@ import { ImageUpload, FileUpload } from "#/components/upload";
 import { ACTION_ICON, TableAction, useVbenVxeGrid } from '#/adapter/vxe-table';
 import { useStudentContactGridEditColumns } from '../data';
 import { getStudentContactListByStudentId } from '#/api/infra/demo';
-
-const props = defineProps<{
-   studentId?: number // 学生编号（主表的关联字段）
-}>()
 
 const [Grid, gridApi] = useVbenVxeGrid({
 gridOptions: {
@@ -36,13 +30,18 @@ gridOptions: {
 } as VxeTableGridOptions<StudentContact>,
 });
 
-/** 新增学生联系人 */
+/** 加载学生联系人 */
+async function load(studentId: number) {
+  await gridApi.grid.loadData(await getStudentContactListByStudentId(studentId));
+}
+
+/** 添加学生联系人 */
 async function handleAdd() {
   await gridApi.grid.insertAt({} as StudentContact, -1);
 }
 
-/** 删除学生联系人 */
-async function handleDelete(row: StudentContact) {
+/** 移除学生联系人 */
+async function handleRemove(row: StudentContact) {
   await gridApi.grid.remove(row);
 }
 
@@ -125,21 +124,7 @@ function validate(): boolean {
   return true;
 }
 
-defineExpose({ getData, validate });
-
-/** 随主表的关联字段加载学生联系人 */
-watch(
-    () => props.studentId,
-    async (val) => {
-      await nextTick();
-      if (!val) {
-        await gridApi.grid.loadData([]);
-        return;
-      }
-      await gridApi.grid.loadData(await getStudentContactListByStudentId(props.studentId!));
-    },
-    { immediate: true },
-);
+defineExpose({ getData, load, validate });
 </script>
 
 <template>
@@ -187,7 +172,7 @@ watch(
             type: 'danger', link: true,
             icon: ACTION_ICON.DELETE,
             auth: ['infra:student:delete'],
-            onClick: handleDelete.bind(null, row as StudentContact),
+            onClick: handleRemove.bind(null, row as StudentContact),
           },
         ]"
       />

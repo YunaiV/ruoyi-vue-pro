@@ -3,7 +3,7 @@
 import type { Rule } from 'ant-design-vue/es/form';
 import type { InfraStudentSaveReqVO } from '#/api/infra/demo';
 
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 
 import { useVbenModal } from '@vben/common-ui';
 import { DICT_TYPE } from '@vben/constants';
@@ -105,7 +105,13 @@ const [Modal, modalApi] = useVbenModal<{ id?: number }>({
     formData.value = { id: data.id };
     modalApi.lock();
     try {
-      formData.value = await getStudent(data.id);
+      await nextTick();
+      const [detail] = await Promise.all([
+        getStudent(data.id),
+        studentContactFormRef.value!.load(data.id),
+        studentTeacherFormRef.value!.load(data.id),
+      ]);
+      formData.value = detail;
     } catch (error) {
       await modalApi.close();
       throw error;
@@ -173,10 +179,10 @@ const [Modal, modalApi] = useVbenModal<{ id?: number }>({
       <!-- 子表的表单 -->
       <Tabs v-model:active-key="subTabsName">
           <Tabs.TabPane key="studentContact" tab="学生联系人" force-render>
-            <StudentContactForm ref="studentContactFormRef" :student-id="formData?.id" />
+            <StudentContactForm ref="studentContactFormRef" />
           </Tabs.TabPane>
           <Tabs.TabPane key="studentTeacher" tab="学生班主任" force-render>
-            <StudentTeacherForm ref="studentTeacherFormRef" :student-id="formData?.id" />
+            <StudentTeacherForm ref="studentTeacherFormRef" />
           </Tabs.TabPane>
       </Tabs>
   </Modal>

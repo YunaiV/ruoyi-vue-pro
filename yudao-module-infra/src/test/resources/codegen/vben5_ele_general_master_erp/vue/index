@@ -88,6 +88,9 @@ async function handleDelete(row: InfraStudentRespVO) {
   try {
     // 发起删除
     await deleteStudent(row.id);
+    if (selectStudent.value?.id === row.id) {
+      selectStudent.value = undefined;
+    }
     ElMessage.success($t('ui.actionMessage.deleteSuccess', [row.id]));
     // 刷新列表
     await handleRefresh();
@@ -104,6 +107,9 @@ async function handleDeleteBatch() {
   try {
     // 发起批量删除
     await deleteStudentList(checkedIds.value);
+    if (selectStudent.value?.id && checkedIds.value.includes(selectStudent.value.id)) {
+      selectStudent.value = undefined;
+    }
     checkedIds.value = [];
     ElMessage.success($t('ui.actionMessage.deleteSuccess'));
     // 刷新列表

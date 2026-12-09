@@ -83,7 +83,7 @@ public class DeptController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "查询部门详情")
+    @Operation(summary = "查询部门")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('system:dept:query')")
     public CommonResult<DeptRespVO> getDept(@RequestParam("id") Long id) {

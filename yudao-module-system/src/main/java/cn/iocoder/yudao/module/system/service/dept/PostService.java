@@ -72,7 +72,7 @@ public interface PostService {
     PageResult<PostDO> getPostPage(PostPageReqVO reqVO);
 
     /**
-     * 查询岗位详情
+     * 查询岗位
      *
      * @param id 岗位编号
      * @return 岗位信息

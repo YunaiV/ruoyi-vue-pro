@@ -136,12 +136,28 @@ public class CodegenEngineVue3Test extends CodegenEngineAbstractTest {
         } else {
             assertTrue(index.contains("reactive<InfraStudentPageReqVO>({"));
             assertTrue(index.contains("const data = await getStudentPage(queryParams)"));
+            // 日期字段与 el-date-picker 的 value-format="x" 一致，不使用 Element Plus 不接受的 Dayjs
+            String api = result.get("yudao-ui-admin-vue3/src/api/infra/demo/index.ts");
+            assertTrue(api.contains("  birthday: string | number // 出生日期"));
+            assertFalse(api.contains("Dayjs"));
         }
 
         // 断言：表单按入口编号加载，按已加载的编号选择新增或更新
+        boolean subForm = templateType == CodegenTemplateTypeEnum.MASTER_NORMAL
+                || templateType == CodegenTemplateTypeEnum.MASTER_INNER;
         assertTrue(form.contains("async function open(id?: number) {"));
-        assertTrue(form.contains("    formData.value.id = id\n    formLoading.value = true\n    try {\n      formData.value = await get"));
+        if (subForm) {
+            // 主表与子表在同一个加载边界内，子表加载结束前不能保存
+            assertTrue(form.contains("    formData.value.id = id\n    formLoading.value = true\n    try {\n"
+                    + "      await nextTick()\n      const [data] = await Promise.all([\n        getStudent(id),\n"
+                    + "        studentContactFormRef.value!.load(id),\n        studentTeacherFormRef.value!.load(id)\n      ])\n"
+                    + "      formData.value = data\n"));
+        } else {
+            assertTrue(form.contains("    formData.value.id = id\n    formLoading.value = true\n    try {\n      formData.value = await get"));
+        }
         assertTrue(form.contains("dialogVisible.value = false\n      throw error"));
+        // 字段校验失败返回 false 后直接结束，其它异常继续抛出
+        assertTrue(form.contains("const valid = await formRef.value!.validate(() => undefined)\n  if (!valid) return"));
         assertTrue(form.contains("    if (data.id) {\n      await update"));
         assertTrue(form.contains(":title=\"title\""));
         assertFalse(form.contains("formType"));
@@ -149,31 +165,94 @@ public class CodegenEngineVue3Test extends CodegenEngineAbstractTest {
         assertTrue(form.contains("const emit = defineEmits<{ success: [] }>()"));
 
         // 断言：主子表的本地行增删和独立保存的子表各自命名
-        if (templateType == CodegenTemplateTypeEnum.MASTER_NORMAL || templateType == CodegenTemplateTypeEnum.MASTER_INNER) {
+        if (subForm) {
             String contactForm = result.get(root + "components/StudentContactForm.vue");
             assertTrue(contactForm.contains("/** 添加学生联系人 */\nfunction handleAdd() {"));
             assertTrue(contactForm.contains("/** 移除学生联系人 */\nfunction handleRemove(index: number) {"));
             assertTrue(contactForm.contains("@click=\"handleRemove($index)\""));
-            assertTrue(contactForm.contains("await getStudentContactListByStudentId(val)"));
+            assertTrue(contactForm.contains("async function load(studentId: number) {"));
+            assertTrue(contactForm.contains("formData.value = await getStudentContactListByStudentId(studentId)"));
+            assertTrue(contactForm.contains("return formRef.value!.validate(() => undefined)"));
+            assertTrue(contactForm.contains("defineExpose({ load, validate, getData })"));
+            assertFalse(contactForm.contains("defineProps"));
             String teacherForm = result.get(root + "components/StudentTeacherForm.vue");
-            assertTrue(teacherForm.contains("const data = await getStudentTeacherByStudentId(val)"));
-            assertTrue(form.contains("await studentContactFormRef.value!.validate()"));
+            assertTrue(teacherForm.contains("const data = await getStudentTeacherByStudentId(studentId)\n"
+                    + "    // 未维护学生班主任时保留空表单\n    if (!data) return\n    formData.value = data"));
+            assertTrue(form.contains("if (!(await studentContactFormRef.value!.validate())) {\n"
+                    + "    subTabsName.value = 'studentContact'\n    return\n  }"));
+            assertTrue(form.contains("<StudentContactForm ref=\"studentContactFormRef\" />"));
             assertTrue(form.contains("data.studentContacts = studentContactFormRef.value!.getData()"));
             assertTrue(form.contains("data.studentTeacher = studentTeacherFormRef.value!.getData()"));
         }
         if (templateType == CodegenTemplateTypeEnum.MASTER_ERP) {
+            // 主表 current-change(null) 归一化为未选中，子表按可选的关联编号绑定
+            assertTrue(index.contains("const currentRow = ref<InfraStudentRespVO>()"));
+            assertTrue(index.contains("function handleCurrentChange(row: InfraStudentRespVO | null) {\n"
+                    + "  currentRow.value = row ?? undefined\n}"));
+            assertTrue(index.contains("<StudentContactList :student-id=\"currentRow?.id\" />"));
+            assertFalse(index.contains("currentRow.value = {}"));
             String contactList = result.get(root + "components/StudentContactList.vue");
+            assertTrue(contactList.contains("studentId?: number // 学生编号，未选中学生时为空"));
             assertTrue(contactList.contains("return formRef.value?.open(id, props.studentId)"));
-            assertTrue(contactList.contains("const data = await getStudentContactPage(queryParams)"));
+            assertTrue(contactList.contains("const studentId = props.studentId\n  if (!studentId) return"));
+            assertTrue(contactList.contains("const data = await getStudentContactPage({ ...queryParams, studentId })"));
+            assertTrue(contactList.contains("    if (!studentId) {\n      list.value = []\n      total.value = 0\n      return\n    }"));
             assertTrue(contactList.contains("await deleteStudentContact(id)"));
             String contactForm = result.get(root + "components/StudentContactForm.vue");
             assertTrue(contactForm.contains("async function open(id: number | undefined, studentId: number) {"));
             assertTrue(contactForm.contains("'新增'}学生联系人`)"));
             assertTrue(contactForm.contains("await updateStudentContact(data)"));
+            assertTrue(contactForm.contains("const valid = await formRef.value!.validate(() => undefined)\n  if (!valid) return"));
+            String api = result.get("yudao-ui-admin-vue3/src/api/infra/demo/index.ts");
+            assertTrue(api.contains("getStudentContactPage = async (params: PageParam & { studentId: number })"));
         }
         if (templateType == CodegenTemplateTypeEnum.MASTER_INNER) {
             String contactList = result.get(root + "components/StudentContactList.vue");
-            assertTrue(contactList.contains("list.value = await getStudentContactListByStudentId(props.studentId)"));
+            assertTrue(contactList.contains("studentId?: number // 学生编号（主表的关联字段）"));
+            assertTrue(contactList.contains("const studentId = props.studentId\n  if (!studentId) return"));
+            assertTrue(contactList.contains("list.value = await getStudentContactListByStudentId(studentId)"));
+            String teacherList = result.get(root + "components/StudentTeacherList.vue");
+            // 一对一刷新时替换列表，不追加旧数据
+            assertTrue(teacherList.contains("const data = await getStudentTeacherByStudentId(studentId)\n"
+                    + "    list.value = data ? [data] : []"));
+            assertFalse(teacherList.contains(".push("));
+            String api = result.get("yudao-ui-admin-vue3/src/api/infra/demo/index.ts");
+            assertTrue(api.contains("request.get<StudentTeacher | null>"));
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = CodegenTemplateTypeEnum.class, names = {"MASTER_NORMAL", "MASTER_ERP", "MASTER_INNER"})
+    public void testExecute_vue3_stringSubJoinColumn(CodegenTemplateTypeEnum templateType) {
+        // 准备参数：子表的关联字段为字符串
+        CodegenTableDO table = getTable("student")
+                .setFrontType(CodegenFrontTypeEnum.VUE3_ELEMENT_PLUS.getType())
+                .setTemplateType(templateType.getType());
+        CodegenTableDO contactTable = getTable("contact")
+                .setTemplateType(CodegenTemplateTypeEnum.SUB.getType())
+                .setFrontType(CodegenFrontTypeEnum.VUE3_ELEMENT_PLUS.getType())
+                .setSubJoinColumnId(100L).setSubJoinMany(true);
+        List<CodegenColumnDO> contactColumns = getColumnList("contact");
+        contactColumns.stream().filter(column -> Long.valueOf(100L).equals(column.getId()))
+                .forEach(column -> column.setJavaType("String"));
+
+        // 调用
+        Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, getColumnList("student"),
+                Arrays.asList(contactTable), Arrays.asList(contactColumns));
+        // 断言：前端关联编号的类型取自子表关联字段
+        String api = result.get("yudao-ui-admin-vue3/src/api/infra/demo/index.ts");
+        String root = "yudao-ui-admin-vue3/src/views/infra/demo/components/";
+        if (templateType == CodegenTemplateTypeEnum.MASTER_ERP) {
+            assertTrue(api.contains("getStudentContactPage = async (params: PageParam & { studentId: string })"));
+            assertTrue(result.get(root + "StudentContactList.vue").contains("studentId?: string"));
+            assertTrue(result.get(root + "StudentContactForm.vue")
+                    .contains("async function open(id: number | undefined, studentId: string) {"));
+        } else {
+            assertTrue(api.contains("getStudentContactListByStudentId = async (studentId: string)"));
+            assertTrue(result.get(root + "StudentContactForm.vue").contains("async function load(studentId: string) {"));
+        }
+        if (templateType == CodegenTemplateTypeEnum.MASTER_INNER) {
+            assertTrue(result.get(root + "StudentContactList.vue").contains("studentId?: string"));
         }
     }
 

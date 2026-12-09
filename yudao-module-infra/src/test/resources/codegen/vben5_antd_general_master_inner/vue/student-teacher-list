@@ -24,8 +24,10 @@ const list = ref<StudentTeacher[]>([]) // 列表的数据
 async function handleRefresh() {
   loading.value = true
   try {
-    if (!props.studentId){
-      return []
+    if (!props.studentId) {
+      // 主表为空时，清空旧数据
+      list.value = [];
+      return;
     }
            const data = await getStudentTeacherByStudentId(props.studentId!);
            list.value = data ? [data] : [];
@@ -34,13 +36,10 @@ async function handleRefresh() {
   }
 }
 
-/** 随主表的关联字段加载学生班主任 */
+/** 随主表的关联字段加载学生班主任，主表为空时清空旧数据 */
 watch(
   () => props.studentId,
-  async (val) => {
-    if (!val) {
-      return;
-    }
+  async () => {
     await nextTick();
     await handleRefresh()
   },

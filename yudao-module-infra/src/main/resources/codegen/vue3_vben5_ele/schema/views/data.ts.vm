@@ -58,11 +58,9 @@ export function useFormSchema(): VbenFormSchema<${saveReqVOType}>[] {
       componentProps: {
         clearable: true,
         api: async () => {
-          const data: Partial<${respVOType}>[] = await get${simpleClassName}List({}); // 顶级节点只有编号、名称，所以使用 Partial
-          data.unshift({
-            id: 0,
-            ${treeNameColumn.javaField}: '顶级${table.classComment}',
-          });
+          const data = await get${simpleClassName}List({});
+          // 顶级节点只有编号、名称，仅对该虚拟节点做类型断言
+          data.unshift({ id: 0, ${treeNameColumn.javaField}: '顶级${table.classComment}' } as ${respVOType});
           return handleTree(data, 'id', '${treeParentColumn.javaField}');
         },
         labelField: '${treeNameColumn.javaField}',

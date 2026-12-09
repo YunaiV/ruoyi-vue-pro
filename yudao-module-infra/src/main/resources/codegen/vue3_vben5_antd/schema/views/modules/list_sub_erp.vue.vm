@@ -14,7 +14,7 @@ import ${subSimpleClassName}Form from './${subSimpleClassName_strikeCase}-form.v
 import {#if ($deleteBatchEnable) confirm,#end useVbenModal } from '@vben/common-ui';
 import { message } from 'ant-design-vue';
 #end
-import {#if ($table.templateType == 11 && $deleteBatchEnable) ref,#end nextTick, watch } from 'vue';
+import {#if ($table.templateType != 11) nextTick,#end#if ($table.templateType == 11 && $deleteBatchEnable) ref,#end watch } from 'vue';
 #if ($table.templateType == 11)## erp
 import { $t } from '#/locales';
 import { ACTION_ICON, TableAction, useVbenVxeGrid } from '#/adapter/vxe-table';
@@ -119,8 +119,8 @@ const [Grid, gridApi] = useVbenVxeGrid({
     proxyConfig: {
       ajax: {
         query: async ({ page }, formValues) => {
-          if (!props.${subJoinColumn.javaField}){
-              return []
+          if (!props.${subJoinColumn.javaField}) {
+            return { list: [], total: 0 };
           }
           return await get${subSimpleClassName}Page({
             pageNo: page.currentPage,
@@ -176,6 +176,18 @@ async function handleRefresh() {
 #end
 }
 
+#if ($table.templateType == 11)## erp
+/** 随选中的主表更新${subTable.classComment}，主表为空时清空旧数据 */
+watch(
+  () => props.${subJoinColumn.javaField},
+  () => {
+#if ($deleteBatchEnable)
+    checkedIds.value = [];
+#end
+    gridApi.reload();
+  },
+);
+#else
 /** 随主表的关联字段加载${subTable.classComment} */
 watch(
   () => props.${subJoinColumn.javaField},
@@ -188,6 +200,7 @@ watch(
   },
   { immediate: true },
 );
+#end
 </script>
 
 <template>

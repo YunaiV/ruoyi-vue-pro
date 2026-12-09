@@ -1,15 +1,9 @@
 <script lang="ts" setup>
 import type { StudentTeacher } from '#/api/infra/demo';
 
-import { nextTick, watch } from 'vue';
-
 import { useVbenForm } from '#/adapter/form';
 import { useStudentTeacherFormSchema } from '../data';
 import { getStudentTeacherByStudentId } from '#/api/infra/demo';
-
-const props = defineProps<{
-   studentId?: number // 学生编号（主表的关联字段）
-}>()
 
 const [Form, formApi] = useVbenForm<StudentTeacher>({
   commonConfig: {
@@ -24,28 +18,20 @@ const [Form, formApi] = useVbenForm<StudentTeacher>({
   showDefaultActions: false
 });
 
+/** 加载学生班主任，不存在时保留空表单 */
+async function load(studentId: number) {
+  const data = await getStudentTeacherByStudentId(studentId);
+  if (!data) return;
+  await formApi.setValues(data);
+}
+
 /** 校验学生班主任 */
 async function validate() {
   const { valid } = await formApi.validate();
   return valid;
 }
 
-defineExpose({ getValues: formApi.getValues, validate });
-
-/** 随主表的关联字段加载学生班主任 */
-watch(
-    () => props.studentId,
-    async (val) => {
-      await nextTick();
-      await formApi.resetForm();
-      if (!val) {
-        return;
-      }
-      const data = await getStudentTeacherByStudentId(props.studentId!);
-      if (data) await formApi.setValues(data);
-    },
-    { immediate: true },
-);
+defineExpose({ getValues: formApi.getValues, load, validate });
 </script>
 
 <template>

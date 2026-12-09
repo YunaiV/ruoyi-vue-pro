@@ -367,6 +367,19 @@ function handleBack() {
   navigateBackPlus('/pages-${table.moduleName}/${table.businessName}/index')
 }
 
+#if ($table.templateType == 2)
+/** 加载上级${table.classComment}树 */
+async function getTree() {
+  const data = await get${simpleClassName}List()
+  treeData.value = [{
+    ${primaryColumn.javaField}: 0,
+    ${treeNameColumn.javaField}: '顶级${table.classComment}',
+    ${treeParentColumn.javaField}: 0,
+    children: handleTree(data, '${primaryColumn.javaField}', '${treeParentColumn.javaField}'),
+  } as ${respVOType}]
+}
+
+#end
 /** 加载${table.classComment}详情 */
 async function getDetail() {
   if (props.id === undefined) return
@@ -492,18 +505,14 @@ async function handleSubmit() {
 }
 
 /** 初始化 */
-onMounted(async () => {
 #if ($table.templateType == 2)
-  const data = await get${simpleClassName}List()
-  treeData.value = [{
-    ${primaryColumn.javaField}: 0,
-    ${treeNameColumn.javaField}: '顶级${table.classComment}',
-    ${treeParentColumn.javaField}: 0,
-    children: handleTree(data, '${primaryColumn.javaField}', '${treeParentColumn.javaField}'),
-  } as ${respVOType}]
-#end
+onMounted(() => {
+  getTree()
   getDetail()
 })
+#else
+onMounted(getDetail)
+#end
 </script>
 
 <template>

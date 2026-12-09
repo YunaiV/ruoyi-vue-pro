@@ -197,12 +197,12 @@ onShow(getDetail)
           <dict-tag :type="DICT_TYPE.${column.dictType.toUpperCase()}" :value="detailData?.${column.javaField}" />
         </wd-cell>
 #elseif ($column.javaType == "LocalDateTime")
-        <wd-cell title="${column.columnComment}" :value="formatDateTime(detailData?.${column.javaField}) || '-'" />
+        <wd-cell title="${column.columnComment}" :value="formatDateTime(detailData?.${column.javaField})" />
 ## 多选字段（无字典）：数组拼接展示
 #elseif ($codegenHelper.isCollection($column))
-        <wd-cell title="${column.columnComment}" :value="detailData?.${column.javaField}?.join('、') || '-'" />
+        <wd-cell title="${column.columnComment}" :value="detailData?.${column.javaField}?.join('、')" />
 #else
-        <wd-cell title="${column.columnComment}" :value="detailData?.${column.javaField} ?? '-'" />
+        <wd-cell title="${column.columnComment}" :value="detailData?.${column.javaField}" />
 #end
 #end
 #end
@@ -233,9 +233,9 @@ onShow(getDetail)
 #if ($codegenHelper.isCollection($column) && $column.dictType && "" != $column.dictType)## 多选字段（字典）：展示字典标签，与主表一致
             ${column.columnComment}：<dict-tag :type="DICT_TYPE.${column.dictType.toUpperCase()}" :value="item.${column.javaField}" />
 #elseif ($codegenHelper.isCollection($column))## 多选字段（无字典）：数组拼接展示
-            ${column.columnComment}：{{ item.${column.javaField}?.join('、') || '-' }}
+            ${column.columnComment}：{{ item.${column.javaField}?.join('、') }}
 #else
-            ${column.columnComment}：{{ item.${column.javaField} ?? '-' }}
+            ${column.columnComment}：{{ item.${column.javaField} }}
 #end
           </view>
 #end
@@ -250,9 +250,9 @@ onShow(getDetail)
 #if ($codegenHelper.isCollection($column) && $column.dictType && "" != $column.dictType)## 多选字段（字典）：展示字典标签，与主表一致
               ${column.columnComment}：<dict-tag :type="DICT_TYPE.${column.dictType.toUpperCase()}" :value="${subClassNameVar}.${column.javaField}" />
 #elseif ($codegenHelper.isCollection($column))## 多选字段（无字典）：数组拼接展示
-              ${column.columnComment}：{{ ${subClassNameVar}.${column.javaField}?.join('、') || '-' }}
+              ${column.columnComment}：{{ ${subClassNameVar}.${column.javaField}?.join('、') }}
 #else
-              ${column.columnComment}：{{ ${subClassNameVar}.${column.javaField} ?? '-' }}
+              ${column.columnComment}：{{ ${subClassNameVar}.${column.javaField} }}
 #end
             </view>
 #end

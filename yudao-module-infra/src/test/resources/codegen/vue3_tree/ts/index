@@ -1,5 +1,4 @@
 import request from '@/config/axios'
-import type { Dayjs } from 'dayjs';
 
 /** 分类列表 Request VO */
 export interface InfraCategoryListReqVO {

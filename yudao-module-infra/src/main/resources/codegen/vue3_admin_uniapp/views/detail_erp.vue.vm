@@ -223,12 +223,12 @@ onShow(getDetail)
           <dict-tag :type="DICT_TYPE.${column.dictType.toUpperCase()}" :value="detailData?.${column.javaField}" />
         </wd-cell>
 #elseif ($column.javaType == "LocalDateTime")
-        <wd-cell title="${column.columnComment}" :value="formatDateTime(detailData?.${column.javaField}) || '-'" />
+        <wd-cell title="${column.columnComment}" :value="formatDateTime(detailData?.${column.javaField})" />
 ## 多选字段（无字典）：数组拼接展示
 #elseif ($codegenHelper.isCollection($column))
-        <wd-cell title="${column.columnComment}" :value="detailData?.${column.javaField}?.join('、') || '-'" />
+        <wd-cell title="${column.columnComment}" :value="detailData?.${column.javaField}?.join('、')" />
 #else
-        <wd-cell title="${column.columnComment}" :value="detailData?.${column.javaField} ?? '-'" />
+        <wd-cell title="${column.columnComment}" :value="detailData?.${column.javaField}" />
 #end
 #end
 #end
@@ -283,18 +283,18 @@ onShow(getDetail)
 #if ($codegenHelper.isCollection($column) && $column.dictType && "" != $column.dictType)## 多选字段（字典）：展示字典标签，与主表一致
               ${column.columnComment}：<dict-tag :type="DICT_TYPE.${column.dictType.toUpperCase()}" :value="item.${column.javaField}" />
 #elseif ($codegenHelper.isCollection($column))## 多选字段（无字典）：数组拼接展示
-              ${column.columnComment}：{{ item.${column.javaField}?.join('、') || '-' }}
+              ${column.columnComment}：{{ item.${column.javaField}?.join('、') }}
 #else
-              ${column.columnComment}：{{ item.${column.javaField} ?? '-' }}
+              ${column.columnComment}：{{ item.${column.javaField} }}
 #end
             </view>
 #end
 #end
             <view class="mt-16rpx flex justify-end gap-16rpx">
-              <wd-button size="small" variant="plain" @click="handle${subClassNameVar.substring(0,1).toUpperCase()}${subClassNameVar.substring(1)}Form(item)">
+              <wd-button v-if="hasAccessByCodes(['${permissionPrefix}:update'])" size="small" variant="plain" @click="handle${subClassNameVar.substring(0,1).toUpperCase()}${subClassNameVar.substring(1)}Form(item)">
                 编辑
               </wd-button>
-              <wd-button size="small" type="danger" variant="plain" @click="handle${subClassNameVar.substring(0,1).toUpperCase()}${subClassNameVar.substring(1)}Delete(item)">
+              <wd-button v-if="hasAccessByCodes(['${permissionPrefix}:delete'])" size="small" type="danger" variant="plain" @click="handle${subClassNameVar.substring(0,1).toUpperCase()}${subClassNameVar.substring(1)}Delete(item)">
                 删除
               </wd-button>
             </view>

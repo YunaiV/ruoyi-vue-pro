@@ -47,7 +47,7 @@ public interface Demo03StudentInnerService {
     void deleteDemo03StudentList(List<Long> ids);
 
     /**
-     * 查询学生详情
+     * 查询学生
      *
      * @param id 编号
      * @return 学生

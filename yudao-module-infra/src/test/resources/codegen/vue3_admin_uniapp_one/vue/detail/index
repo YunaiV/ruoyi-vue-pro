@@ -107,20 +107,20 @@ onUnload(() => {
     <!-- 详情内容 -->
     <view>
       <wd-cell-group border>
-        <wd-cell title="编号" :value="detailData?.id ?? '-'" />
-        <wd-cell title="名字" :value="detailData?.name ?? '-'" />
-        <wd-cell title="简介" :value="detailData?.description ?? '-'" />
-        <wd-cell title="出生日期" :value="formatDateTime(detailData?.birthday) || '-'" />
+        <wd-cell title="编号" :value="detailData?.id" />
+        <wd-cell title="名字" :value="detailData?.name" />
+        <wd-cell title="简介" :value="detailData?.description" />
+        <wd-cell title="出生日期" :value="formatDateTime(detailData?.birthday)" />
         <wd-cell title="性别">
           <dict-tag :type="DICT_TYPE.SYSTEM_USER_SEX" :value="detailData?.sex" />
         </wd-cell>
         <wd-cell title="是否有效">
           <dict-tag :type="DICT_TYPE.INFRA_BOOLEAN_STRING" :value="detailData?.enabled" />
         </wd-cell>
-        <wd-cell title="头像" :value="detailData?.avatar ?? '-'" />
-        <wd-cell title="附件" :value="detailData?.video ?? '-'" />
-        <wd-cell title="备注" :value="detailData?.memo ?? '-'" />
-        <wd-cell title="创建时间" :value="formatDateTime(detailData?.createTime) || '-'" />
+        <wd-cell title="头像" :value="detailData?.avatar" />
+        <wd-cell title="附件" :value="detailData?.video" />
+        <wd-cell title="备注" :value="detailData?.memo" />
+        <wd-cell title="创建时间" :value="formatDateTime(detailData?.createTime)" />
       </wd-cell-group>
     </view>
 

@@ -105,9 +105,9 @@ onUnload(() => {
     <!-- 详情内容 -->
     <view>
       <wd-cell-group border>
-        <wd-cell title="编号" :value="detailData?.id ?? '-'" />
-        <wd-cell title="名字" :value="detailData?.name ?? '-'" />
-        <wd-cell title="父编号" :value="detailData?.parentId ?? '-'" />
+        <wd-cell title="编号" :value="detailData?.id" />
+        <wd-cell title="名字" :value="detailData?.name" />
+        <wd-cell title="父编号" :value="detailData?.parentId" />
       </wd-cell-group>
     </view>
 

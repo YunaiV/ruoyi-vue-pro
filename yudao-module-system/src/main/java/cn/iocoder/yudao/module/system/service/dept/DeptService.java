@@ -45,7 +45,7 @@ public interface DeptService {
     void deleteDeptList(List<Long> ids, Long userId);
 
     /**
-     * 查询部门详情
+     * 查询部门
      *
      * @param id 部门编号
      * @return 部门信息
@@ -61,7 +61,7 @@ public interface DeptService {
     List<DeptDO> getDeptList(Collection<Long> ids);
 
     /**
-     * 查询部门列表
+     * 查询符合条件的部门列表
      *
      * @param reqVO 筛选条件请求 VO
      * @return 部门列表

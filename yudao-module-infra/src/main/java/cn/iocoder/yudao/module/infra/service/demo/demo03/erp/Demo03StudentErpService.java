@@ -48,7 +48,7 @@ public interface Demo03StudentErpService {
     void deleteDemo03StudentList(List<Long> ids);
 
     /**
-     * 查询学生详情
+     * 查询学生
      *
      * @param id 编号
      * @return 学生
@@ -102,7 +102,7 @@ public interface Demo03StudentErpService {
     void deleteDemo03CourseList(List<Long> ids);
 
     /**
-     * 查询学生课程详情
+     * 查询学生课程
      *
      * @param id 编号
      * @return 学生课程
@@ -148,7 +148,7 @@ public interface Demo03StudentErpService {
     void deleteDemo03GradeList(List<Long> ids);
 
     /**
-     * 查询学生班级详情
+     * 查询学生班级
      *
      * @param id 编号
      * @return 学生班级

@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.infra.service.codegen.inner;
 
+import cn.hutool.core.util.ReUtil;
 import cn.iocoder.yudao.module.infra.dal.dataobject.codegen.CodegenColumnDO;
 import cn.iocoder.yudao.module.infra.dal.dataobject.codegen.CodegenTableDO;
 import cn.iocoder.yudao.module.infra.enums.codegen.CodegenFrontTypeEnum;
@@ -10,6 +11,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -152,7 +155,7 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
                 .setTemplateType(CodegenTemplateTypeEnum.SUB.getType()).setSubJoinColumnId(200L).setSubJoinMany(false);
         // 调用
         Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, getColumnList("student"),
-                List.of(contact, teacher), List.of(getColumnList("contact"), getColumnList("teacher")));
+                Arrays.asList(contact, teacher), Arrays.asList(getColumnList("contact"), getColumnList("teacher")));
         // 断言：新增和删除以当前表格为准，不重复追加，新增临时编号不提交
         String form = findFile(result, "/student-contact-form.vue");
         assertTrue(form.contains("getTableData()"));
@@ -180,10 +183,46 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
         }
         assertTrue(form.contains("function validate(): boolean"));
         assertTrue(form.contains("=== undefined"));
-        assertTrue(form.contains("loadData([])") || form.contains("list.value = []"));
+        // 断言：子表由父表单在同一加载边界内调用 load，不再各自监听关联编号
+        assertTrue(form.contains("async function load(studentId: number) {"));
+        assertFalse(form.contains("watch("));
         String parentForm = findFile(result, "/modules/form.vue");
+        assertTrue(parentForm.contains("await nextTick();\n      const [detail] = await Promise.all(["));
+        assertTrue(parentForm.contains("studentContactFormRef.value!.load(data.id),\n"
+                + "        studentTeacherFormRef.value!.load(data.id),"));
+        String teacherForm = findFile(result, "/student-teacher-form.vue");
+        // 断言：一对一子表查不到时保留空表单，不把 null 写进表单数据
+        assertTrue(teacherForm.contains("if (!data) return;"));
         assertTrue(parentForm.contains("studentContactFormRef.value?.validate()"));
         assertFalse(parentForm.contains("TODO 列表值校验"));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = CodegenFrontTypeEnum.class, names = {
+            "VUE3_VBEN5_ANTD_SCHEMA", "VUE3_VBEN5_ANTD_GENERAL",
+            "VUE3_VBEN5_ANTDV_NEXT_SCHEMA", "VUE3_VBEN5_ANTDV_NEXT_GENERAL",
+            "VUE3_VBEN5_EP_SCHEMA", "VUE3_VBEN5_EP_GENERAL"})
+    public void testExecute_erpDeleteSelected(CodegenFrontTypeEnum frontType) {
+        // 准备参数
+        CodegenTableDO table = getTable("student").setFrontType(frontType.getType())
+                .setTemplateType(CodegenTemplateTypeEnum.MASTER_ERP.getType());
+        CodegenTableDO contact = getTable("contact").setFrontType(frontType.getType())
+                .setTemplateType(CodegenTemplateTypeEnum.SUB.getType()).setSubJoinColumnId(100L).setSubJoinMany(true);
+        // 调用
+        Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, getColumnList("student"),
+                Collections.singletonList(contact), Collections.singletonList(getColumnList("contact")));
+        // 断言：删除（含批量）当前选中的主表后清空选中，子表不能继续为已删除的主表新增
+        String index = findFile(result, "/index.vue");
+        assertTrue(index.contains("if (selectStudent.value?.id === row.id) {\n      selectStudent.value = undefined;"));
+        assertTrue(index.contains("if (selectStudent.value?.id && checkedIds.value.includes(selectStudent.value.id)) {\n"
+                + "      selectStudent.value = undefined;"));
+        // 断言：没有主表时，子表清空旧数据；schema 的分页查询仍返回分页结构
+        String list = findFile(result, "/student-contact-list.vue");
+        if (frontType.name().endsWith("SCHEMA")) {
+            assertTrue(list.contains("return { list: [], total: 0 };"));
+        } else {
+            assertTrue(list.contains("list.value = [];\n      total.value = 0;"));
+        }
     }
 
     @ParameterizedTest
@@ -197,7 +236,7 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
                 .setTemplateType(CodegenTemplateTypeEnum.SUB.getType()).setSubJoinColumnId(100L).setSubJoinMany(true);
         // 调用
         Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, getColumnList("student"),
-                List.of(contact), List.of(getColumnList("contact")));
+                Collections.singletonList(contact), Collections.singletonList(getColumnList("contact")));
         // 断言：ERP 子表查询实际调用的工具必须导入
         String index = findFile(result, "/index.vue");
         assertTrue(index.contains("<VbenVxeTableToolbar"));
@@ -478,7 +517,7 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
                         continue;
                     }
                     assertTrue(exports.contains(symbol), path + "：导入了 API 未导出的 " + symbol);
-                    assertTrue(Pattern.compile("\\b" + symbol + "\\b").matcher(content).results().count() >= 2,
+                    assertTrue(ReUtil.count(Pattern.compile("\\b" + symbol + "\\b"), content) >= 2,
                             path + "：导入的 " + symbol + " 未被使用");
                     importCount++;
                 }
@@ -491,7 +530,7 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
                 assertTrue(script.start() < template.start(), path + "：script 应在 template 之前");
                 assertFalse(SCRIPT_BLOCK_PATTERN.matcher(content).region(script.end(), content.length()).find(),
                         path + "：只能有一个顶层 script");
-                assertTrue(content.strip().endsWith("</template>") || content.strip().endsWith("</style>"),
+                assertTrue(content.trim().endsWith("</template>") || content.trim().endsWith("</style>"),
                         path + "：顶层 template 应完整闭合");
             }
         }
@@ -585,7 +624,7 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
         CodegenTableDO teacher = getTable("teacher").setFrontType(frontType.getType())
                 .setTemplateType(CodegenTemplateTypeEnum.SUB.getType()).setSubJoinColumnId(200L).setSubJoinMany(false);
         return codegenEngine.execute(DbType.MYSQL, table, getColumnList("student"),
-                List.of(contact, teacher), List.of(getColumnList("contact"), getColumnList("teacher")));
+                Arrays.asList(contact, teacher), Arrays.asList(getColumnList("contact"), getColumnList("teacher")));
     }
 
     private static String findFile(Map<String, String> result, String suffix) {

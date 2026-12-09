@@ -56,7 +56,13 @@ async function open(id?: number) {
     formData.value.id = id
     formLoading.value = true
     try {
-      formData.value = await getStudent(id)
+      await nextTick()
+      const [data] = await Promise.all([
+        getStudent(id),
+        studentContactFormRef.value!.load(id),
+        studentTeacherFormRef.value!.load(id)
+      ])
+      formData.value = data
     } catch (error) {
       dialogVisible.value = false
       throw error
@@ -69,16 +75,13 @@ async function open(id?: number) {
 /** 提交表单 */
 async function submitForm() {
   // 校验表单
-  await formRef.value!.validate()
-  try {
-    await studentContactFormRef.value!.validate()
-  } catch {
+  const valid = await formRef.value!.validate(() => undefined)
+  if (!valid) return
+  if (!(await studentContactFormRef.value!.validate())) {
     subTabsName.value = 'studentContact'
     return
   }
-  try {
-    await studentTeacherFormRef.value!.validate()
-  } catch {
+  if (!(await studentTeacherFormRef.value!.validate())) {
     subTabsName.value = 'studentTeacher'
     return
   }
@@ -179,10 +182,10 @@ defineExpose({ open })
     <!-- 子表的表单 -->
     <el-tabs v-model="subTabsName">
       <el-tab-pane label="学生联系人" name="studentContact">
-        <StudentContactForm ref="studentContactFormRef" :student-id="formData.id" />
+        <StudentContactForm ref="studentContactFormRef" />
       </el-tab-pane>
       <el-tab-pane label="学生班主任" name="studentTeacher">
-        <StudentTeacherForm ref="studentTeacherFormRef" :student-id="formData.id" />
+        <StudentTeacherForm ref="studentTeacherFormRef" />
       </el-tab-pane>
     </el-tabs>
     <template #footer>

@@ -15,13 +15,9 @@
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { ${subSimpleClassName} } from '#/api/${table.moduleName}/${table.businessName}';
 
-import { nextTick, watch } from 'vue';
-
 import { $t } from '#/locales';
 #else
 import type { ${subSimpleClassName} } from '#/api/${table.moduleName}/${table.businessName}';
-
-import { nextTick, watch } from 'vue';
 #end
 
 #if ($subTable.subJoinMany)## 一对多
@@ -43,10 +39,6 @@ import { use${subSimpleClassName}FormSchema } from '../data';
 import { get${subSimpleClassName}By${SubJoinColumnName} } from '#/api/${table.moduleName}/${table.businessName}';
 #end
 
-const props = defineProps<{
-   ${subJoinColumn.javaField}?: number // ${subJoinColumn.columnComment}（主表的关联字段）
-}>()
-
 #if ($subTable.subJoinMany)## 一对多
 const [Grid, gridApi] = useVbenVxeGrid({
 gridOptions: {
@@ -67,13 +59,33 @@ gridOptions: {
 } as VxeTableGridOptions<${subSimpleClassName}>,
 });
 
-/** 新增${subTable.classComment} */
+/** 加载${subTable.classComment} */
+async function load(${subJoinColumn.javaField}: number) {
+#if ($codegenHelper.hasCollectionFormColumn($subColumns))
+  const list = await get${subSimpleClassName}ListBy${SubJoinColumnName}(${subJoinColumn.javaField});
+  // 多选字段：历史数据可能为 null，归一化为空数组
+  list.forEach((row) => {
+#foreach ($column in $codegenHelper.getCollectionFormColumns($subColumns))
+#if ($codegenHelper.isLongCollection($column))## Long 集合：转换为字符串，与字符串的字典值一致，避免精度丢失
+    row.${column.javaField} = (row.${column.javaField} ?? []).map(String);
+#else
+    row.${column.javaField} ??= [];
+#end
+#end
+  });
+  await gridApi.grid.loadData(list);
+#else
+  await gridApi.grid.loadData(await get${subSimpleClassName}ListBy${SubJoinColumnName}(${subJoinColumn.javaField}));
+#end
+}
+
+/** 添加${subTable.classComment} */
 async function handleAdd() {
   await gridApi.grid.insertAt({} as ${subSimpleClassName}, -1);
 }
 
-/** 删除${subTable.classComment} */
-async function handleDelete(row: ${subSimpleClassName}) {
+/** 移除${subTable.classComment} */
+async function handleRemove(row: ${subSimpleClassName}) {
   await gridApi.grid.remove(row);
 }
 
@@ -108,36 +120,7 @@ function validate(): boolean {
   return true;
 }
 
-defineExpose({ getData, validate });
-
-/** 随主表的关联字段加载${subTable.classComment} */
-watch(
-    () => props.${subJoinColumn.javaField},
-    async (val) => {
-      await nextTick();
-      if (!val) {
-        await gridApi.grid.loadData([]);
-        return;
-      }
-#if ($codegenHelper.hasCollectionFormColumn($subColumns))
-      const list = await get${subSimpleClassName}ListBy${SubJoinColumnName}(props.${subJoinColumn.javaField}!);
-      // 多选字段：历史数据可能为 null，归一化为空数组
-      list.forEach((row) => {
-#foreach ($column in $codegenHelper.getCollectionFormColumns($subColumns))
-#if ($codegenHelper.isLongCollection($column))## Long 集合：转换为字符串，与字符串的字典值一致，避免精度丢失
-        row.${column.javaField} = (row.${column.javaField} ?? []).map(String);
-#else
-        row.${column.javaField} ??= [];
-#end
-#end
-      });
-      await gridApi.grid.loadData(list);
-#else
-      await gridApi.grid.loadData(await get${subSimpleClassName}ListBy${SubJoinColumnName}(props.${subJoinColumn.javaField}!));
-#end
-    },
-    { immediate: true },
-);
+defineExpose({ getData, load, validate });
 #else
 const [Form, formApi] = useVbenForm<${subSimpleClassName}>({
   commonConfig: {
@@ -152,42 +135,27 @@ const [Form, formApi] = useVbenForm<${subSimpleClassName}>({
   showDefaultActions: false
 });
 
+/** 加载${subTable.classComment}，不存在时保留空表单 */
+async function load(${subJoinColumn.javaField}: number) {
+  const data = await get${subSimpleClassName}By${SubJoinColumnName}(${subJoinColumn.javaField});
+  if (!data) return;
+#foreach ($column in $codegenHelper.getCollectionFormColumns($subColumns))
+#if ($codegenHelper.isLongCollection($column))## Long 集合：转换为字符串，与字符串的字典值一致，避免精度丢失
+  data.${column.javaField} = (data.${column.javaField} ?? []).map(String); // 多选字段：历史数据可能为 null
+#else
+  data.${column.javaField} ??= []; // 多选字段：历史数据可能为 null
+#end
+#end
+  await formApi.setValues(data);
+}
+
 /** 校验${subTable.classComment} */
 async function validate() {
   const { valid } = await formApi.validate();
   return valid;
 }
 
-defineExpose({ getValues: formApi.getValues, validate });
-
-/** 随主表的关联字段加载${subTable.classComment} */
-watch(
-    () => props.${subJoinColumn.javaField},
-    async (val) => {
-      await nextTick();
-      await formApi.resetForm();
-      if (!val) {
-        return;
-      }
-#if ($codegenHelper.hasCollectionFormColumn($subColumns))
-      const data = await get${subSimpleClassName}By${SubJoinColumnName}(props.${subJoinColumn.javaField}!);
-      if (data) {
-#foreach ($column in $codegenHelper.getCollectionFormColumns($subColumns))
-#if ($codegenHelper.isLongCollection($column))## Long 集合：转换为字符串，与字符串的字典值一致，避免精度丢失
-        data.${column.javaField} = (data.${column.javaField} ?? []).map(String); // 多选字段：历史数据可能为 null
-#else
-        data.${column.javaField} ??= []; // 多选字段：历史数据可能为 null
-#end
-#end
-      }
-      if (data) await formApi.setValues(data);
-#else
-      const data = await get${subSimpleClassName}By${SubJoinColumnName}(props.${subJoinColumn.javaField}!);
-      if (data) await formApi.setValues(data);
-#end
-    },
-    { immediate: true },
-);
+defineExpose({ getValues: formApi.getValues, load, validate });
 #end
 </script>
 
@@ -256,7 +224,7 @@ watch(
             type: 'danger', link: true,
             icon: ACTION_ICON.DELETE,
             auth: ['${permissionPrefix}:delete'],
-            onClick: handleDelete.bind(null, row as ${subSimpleClassName}),
+            onClick: handleRemove.bind(null, row as ${subSimpleClassName}),
           },
         ]"
       />

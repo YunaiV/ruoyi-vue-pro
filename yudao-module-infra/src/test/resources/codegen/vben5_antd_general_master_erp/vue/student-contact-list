@@ -114,8 +114,11 @@ function handleReset() {
 async function handleRefresh() {
   loading.value = true
   try {
-    if (!props.studentId){
-      return []
+    if (!props.studentId) {
+      // 主表为空时，清空旧数据
+      list.value = [];
+      total.value = 0;
+      return;
     }
         const params = cloneDeep(queryParams) as any;
                     if (params.birthday && Array.isArray(params.birthday)) {
@@ -133,17 +136,14 @@ async function handleRefresh() {
   }
 }
 
-/** 随主表的关联字段加载学生联系人 */
+/** 随主表的关联字段加载学生联系人，主表为空时清空旧数据 */
 watch(
   () => props.studentId,
-  async (val) => {
-    if (!val) {
-      return;
-    }
+  async () => {
+    checkedIds.value = [];
     await nextTick();
     await handleRefresh()
   },
-  { immediate: true },
 );
 
 /** 初始化 */

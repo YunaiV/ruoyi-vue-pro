@@ -89,7 +89,19 @@ async function open(id?: number) {
     formData.value.id = id
     formLoading.value = true
     try {
+## 特殊：主子表专属逻辑（主表和子表在同一个 loading 内加载完成后才能保存）
+#if ( ($table.templateType == 10 || $table.templateType == 12) && $subTables && $subTables.size() > 0 )
+      await nextTick()
+      const [data] = await Promise.all([
+        get${simpleClassName}(id),
+#foreach ($subClassNameVar in $subClassNameVars)
+        ${subClassNameVar}FormRef.value!.load(id)#if ($foreach.hasNext),#end
+#end
+      ])
+      formData.value = data
+#else
       formData.value = await get${simpleClassName}(id)
+#end
 #foreach ($column in $codegenHelper.getCollectionFormColumns($columns))
 #if ($codegenHelper.isLongCollection($column))## Long 集合：转换为字符串，与字符串的字典值一致，避免精度丢失
       formData.value.${column.javaField} = (formData.value.${column.javaField} ?? []).map(String) // 多选字段：历史数据可能为 null
@@ -113,16 +125,15 @@ async function open(id?: number) {
 /** 提交表单 */
 async function submitForm() {
   // 校验表单
-  await formRef.value!.validate()
+  const valid = await formRef.value!.validate(() => undefined)
+  if (!valid) return
 ## 特殊：主子表专属逻辑
 #if ( $table.templateType == 10 || $table.templateType == 12 )
 #if ( $subTables && $subTables.size() > 0 )
   #foreach ($subTable in $subTables)
   #set ($index = $foreach.count - 1)
   #set ($subClassNameVar = $subClassNameVars.get($index))
-  try {
-    await ${subClassNameVar}FormRef.value!.validate()
-  } catch {
+  if (!(await ${subClassNameVar}FormRef.value!.validate())) {
     subTabsName.value = '${subClassNameVar}'
     return
   }
@@ -321,7 +332,7 @@ defineExpose({ open })
       #set ($subSimpleClassName = $subSimpleClassNames.get($index))
       #set ($subJoinColumn_strikeCase = $subJoinColumn_strikeCases.get($index))
       <el-tab-pane label="${subTable.classComment}" name="$subClassNameVar">
-        <${subSimpleClassName}Form ref="${subClassNameVar}FormRef" :${subJoinColumn_strikeCase}="formData.id" />
+        <${subSimpleClassName}Form ref="${subClassNameVar}FormRef" />
       </el-tab-pane>
     #end
     </el-tabs>

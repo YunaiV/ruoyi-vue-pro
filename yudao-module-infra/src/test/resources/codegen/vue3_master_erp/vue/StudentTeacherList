@@ -13,47 +13,28 @@ import StudentTeacherForm from './StudentTeacherForm.vue'
 const { t } = useI18n()
 const message = useMessage()
 const props = defineProps<{
-  studentId?: number // 学生编号（主表的关联字段）
+  studentId?: number // 学生编号，未选中学生时为空
 }>()
 const loading = ref(false)
 const list = ref<StudentTeacher[]>([])
 const total = ref(0)
-const queryParams = reactive({
+const queryParams = reactive<PageParam>({
   pageNo: 1,
-  pageSize: 10,
-  studentId: undefined as unknown
+  pageSize: 10
 })
-
-/** 监听主表的关联字段的变化，加载对应的子表数据 */
-watch(
-  () => props.studentId,
-  (val: number) => {
-    if (!val) {
-      list.value = []
-      return
-    }
-    queryParams.studentId = val
-    handleQuery()
-  },
-    { immediate: true, deep: true }
-)
 
 /** 刷新列表 */
 async function handleRefresh() {
+  const studentId = props.studentId
+  if (!studentId) return
   loading.value = true
   try {
-    const data = await getStudentTeacherPage(queryParams)
+    const data = await getStudentTeacherPage({ ...queryParams, studentId })
     list.value = data.list
     total.value = data.total
   } finally {
     loading.value = false
   }
-}
-
-/** 搜索列表 */
-async function handleQuery() {
-  queryParams.pageNo = 1
-  await handleRefresh()
 }
 
 /** 新增或编辑学生班主任 */
@@ -96,6 +77,21 @@ async function handleDeleteBatch() {
     await handleRefresh()
   } catch {}
 }
+
+/** 监听主表的关联字段的变化，加载对应的子表数据 */
+watch(
+  () => props.studentId,
+  (studentId) => {
+    if (!studentId) {
+      list.value = []
+      total.value = 0
+      return
+    }
+    queryParams.pageNo = 1
+    handleRefresh()
+  },
+  { immediate: true }
+)
 </script>
 
 <template>

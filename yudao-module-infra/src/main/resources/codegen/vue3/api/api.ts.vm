@@ -1,8 +1,7 @@
 import request from '@/config/axios'
-import type { Dayjs } from 'dayjs';
 #set ($baseURL = "/${table.moduleName}/${simpleClassName_strikeCase}")
-## 字段的 TS 类型：新增、修改和返回
-#macro (vue3ApiFieldType $column)#if ($codegenHelper.isCollection($column))${codegenHelper.getCollectionTsType($column)}#elseif (${column.javaType.toLowerCase()} == "long" || ${column.javaType.toLowerCase()} == "integer" || ${column.javaType.toLowerCase()} == "short" || ${column.javaType.toLowerCase()} == "double" || ${column.javaType.toLowerCase()} == "bigdecimal")number#elseif (${column.javaType.toLowerCase()} == "date" || ${column.javaType.toLowerCase()} == "localdate" || ${column.javaType.toLowerCase()} == "localdatetime")string | Dayjs#else${column.javaType.toLowerCase()}#end#end
+## 字段的 TS 类型：新增、修改和返回（日期为后端返回的时间戳或日期选择器 value-format="x" 的值）
+#macro (vue3ApiFieldType $column)#if ($codegenHelper.isCollection($column))${codegenHelper.getCollectionTsType($column)}#elseif (${column.javaType.toLowerCase()} == "long" || ${column.javaType.toLowerCase()} == "integer" || ${column.javaType.toLowerCase()} == "short" || ${column.javaType.toLowerCase()} == "double" || ${column.javaType.toLowerCase()} == "bigdecimal")number#elseif (${column.javaType.toLowerCase()} == "date" || ${column.javaType.toLowerCase()} == "localdate" || ${column.javaType.toLowerCase()} == "localdatetime")string | number#else${column.javaType.toLowerCase()}#end#end
 ## 字段的 TS 类型：查询条件（集合字段按单个元素查询，日期按搜索栏的 value-format 提交字符串）
 #macro (vue3ApiQueryType $column)#if ($codegenHelper.isLongCollection($column))string#elseif ($codegenHelper.isCollection($column))#if (${column.javaType} == "String")string#{else}number#end#elseif (${column.javaType.toLowerCase()} == "date" || ${column.javaType.toLowerCase()} == "localdate" || ${column.javaType.toLowerCase()} == "localdatetime")string#elseif (${column.javaType.toLowerCase()} == "long" || ${column.javaType.toLowerCase()} == "integer" || ${column.javaType.toLowerCase()} == "short" || ${column.javaType.toLowerCase()} == "double" || ${column.javaType.toLowerCase()} == "bigdecimal")number#else${column.javaType.toLowerCase()}#end#end
 ## 请求、响应类型名：和后端 VO 一致；VO 类型为 DO 时，新增、修改和返回共用一个类型
@@ -169,24 +168,25 @@ export const import${simpleClassName} = async (data: FormData) => {
 #set ($SubJoinColumnName = $subJoinColumn.javaField.substring(0,1).toUpperCase() + ${subJoinColumn.javaField.substring(1)})##首字母大写
 #set ($subSimpleClassName_strikeCase = $subSimpleClassName_strikeCases.get($index))
 #set ($subJoinColumn_strikeCase = $subJoinColumn_strikeCases.get($index))
+#if (${subJoinColumn.javaType.toLowerCase()} == "string")#set ($subJoinTsType = "string")#else#set ($subJoinTsType = "number")#end##关联字段的 TS 类型
 ## 情况一：MASTER_ERP 时，需要分查询页子表
 #if ( $table.templateType == 11 )
 
 /** 查询${subTable.classComment}分页 */
-export const get${subSimpleClassName}Page = async (params: PageParam & { ${subJoinColumn.javaField}: number }) => {
+export const get${subSimpleClassName}Page = async (params: PageParam & { ${subJoinColumn.javaField}: ${subJoinTsType} }) => {
   return await request.get<PageResult<${subSimpleClassName}[]>>({ url: `${baseURL}/${subSimpleClassName_strikeCase}/page`, params })
 }
 ## 情况二：非 MASTER_ERP 时，需要列表查询子表
 #elseif ( $subTable.subJoinMany )
 
 /** 查询${subTable.classComment}列表 */
-export const get${subSimpleClassName}ListBy${SubJoinColumnName} = async (${subJoinColumn.javaField}: number) => {
+export const get${subSimpleClassName}ListBy${SubJoinColumnName} = async (${subJoinColumn.javaField}: ${subJoinTsType}) => {
   return await request.get<${subSimpleClassName}[]>({ url: `${baseURL}/${subSimpleClassName_strikeCase}/list-by-${subJoinColumn_strikeCase}?${subJoinColumn.javaField}=` + ${subJoinColumn.javaField} })
 }
 #else
 
 /** 查询${subTable.classComment} */
-export const get${subSimpleClassName}By${SubJoinColumnName} = async (${subJoinColumn.javaField}: number) => {
+export const get${subSimpleClassName}By${SubJoinColumnName} = async (${subJoinColumn.javaField}: ${subJoinTsType}) => {
   return await request.get<${subSimpleClassName} | null>({ url: `${baseURL}/${subSimpleClassName_strikeCase}/get-by-${subJoinColumn_strikeCase}?${subJoinColumn.javaField}=` + ${subJoinColumn.javaField} })
 }
 #end

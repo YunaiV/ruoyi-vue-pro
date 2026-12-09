@@ -2,7 +2,7 @@
 <script lang="ts" setup>
 import type { InfraStudentRespVO, InfraStudentSaveReqVO } from '#/api/infra/demo';
 
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 
 import { useVbenModal } from '@vben/common-ui';
 
@@ -75,7 +75,13 @@ const [Modal, modalApi] = useVbenModal<{ id?: number }>({
     formData.value = { id: data.id };
     modalApi.lock();
     try {
-      formData.value = await getStudent(data.id);
+      await nextTick();
+      const [detail] = await Promise.all([
+        getStudent(data.id),
+        studentContactFormRef.value!.load(data.id),
+        studentTeacherFormRef.value!.load(data.id),
+      ]);
+      formData.value = detail;
       await formApi.setValues(formData.value);
     } catch (error) {
       await modalApi.close();
@@ -93,10 +99,10 @@ const [Modal, modalApi] = useVbenModal<{ id?: number }>({
     <!-- 子表的表单 -->
     <ElTabs v-model="subTabsName">
       <ElTabPane name="studentContact" label="学生联系人">
-        <StudentContactForm ref="studentContactFormRef" :student-id="formData?.id" />
+        <StudentContactForm ref="studentContactFormRef" />
       </ElTabPane>
       <ElTabPane name="studentTeacher" label="学生班主任">
-        <StudentTeacherForm ref="studentTeacherFormRef" :student-id="formData?.id" />
+        <StudentTeacherForm ref="studentTeacherFormRef" />
       </ElTabPane>
     </ElTabs>
   </Modal>

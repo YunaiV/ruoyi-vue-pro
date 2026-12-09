@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.infra.service.codegen.inner;
 
+import cn.hutool.core.io.FileUtil;
+import cn.hutool.core.io.resource.ResourceUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.biz.system.dict.DictDataCommonApi;
 import cn.iocoder.yudao.framework.common.biz.system.dict.dto.DictDataRespDTO;
@@ -61,6 +63,7 @@ import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -104,73 +107,9 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
      *
      * 当前模块仅在测试运行期依赖 junit-jupiter-engine（junit-jupiter 的 runtime 依赖），所以与生成代码一起动态编译：
      * 直接使用 JupiterTestEngine 发现、执行测试类，返回每个用例「方法名 状态」，失败时附带异常堆栈。
+     * 源码放在测试资源中，保持本类与 JDK 8 分支的源码兼容。
      */
-    private static final String JUNIT_RUNNER_SOURCE = """
-            package cn.iocoder.yudao.codegen.runtime;
-
-            import org.junit.jupiter.engine.JupiterTestEngine;
-            import org.junit.platform.engine.*;
-            import org.junit.platform.engine.discovery.DiscoverySelectors;
-            import org.junit.platform.engine.reporting.OutputDirectoryProvider;
-
-            import java.io.PrintWriter;
-            import java.io.StringWriter;
-            import java.nio.file.Files;
-            import java.nio.file.Path;
-            import java.util.*;
-            import java.util.function.BiFunction;
-
-            public class GeneratedTestRunner implements BiFunction<Class<?>, Path, List<String>> {
-
-                @Override
-                public List<String> apply(Class<?> testClass, Path outputDir) {
-                    ConfigurationParameters parameters = new ConfigurationParameters() {
-                        public Optional<String> get(String key) { return Optional.empty(); }
-                        public Optional<Boolean> getBoolean(String key) { return Optional.empty(); }
-                        @SuppressWarnings("deprecation") public int size() { return 0; }
-                        public Set<String> keySet() { return Collections.emptySet(); }
-                    };
-                    OutputDirectoryProvider outputDirectoryProvider = new OutputDirectoryProvider() {
-                        public Path getRootDirectory() { return outputDir; }
-                        public Path createOutputDirectory(TestDescriptor descriptor) throws java.io.IOException {
-                            return Files.createDirectories(outputDir.resolve(Integer.toHexString(descriptor.getUniqueId().hashCode())));
-                        }
-                    };
-                    EngineDiscoveryRequest request = new EngineDiscoveryRequest() {
-                        public <T extends DiscoverySelector> List<T> getSelectorsByType(Class<T> type) {
-                            DiscoverySelector selector = DiscoverySelectors.selectClass(testClass);
-                            return type.isInstance(selector) ? List.of(type.cast(selector)) : List.of();
-                        }
-                        public <T extends DiscoveryFilter<?>> List<T> getFiltersByType(Class<T> type) { return List.of(); }
-                        public ConfigurationParameters getConfigurationParameters() { return parameters; }
-                        public OutputDirectoryProvider getOutputDirectoryProvider() { return outputDirectoryProvider; }
-                    };
-                    JupiterTestEngine engine = new JupiterTestEngine();
-                    TestDescriptor root = engine.discover(request, UniqueId.forEngine(engine.getId()));
-                    List<String> results = new ArrayList<>();
-                    EngineExecutionListener listener = new EngineExecutionListener() {
-                        public void executionSkipped(TestDescriptor descriptor, String reason) {
-                            results.add(descriptor.getDisplayName() + " SKIPPED " + reason);
-                        }
-                        public void executionFinished(TestDescriptor descriptor, TestExecutionResult result) {
-                            if (descriptor.isTest() || result.getStatus() != TestExecutionResult.Status.SUCCESSFUL) {
-                                results.add(descriptor.getDisplayName() + " " + result.getStatus()
-                                        + result.getThrowable().map(GeneratedTestRunner::stackTrace).orElse(""));
-                            }
-                        }
-                    };
-                    engine.execute(ExecutionRequest.create(root, listener, parameters, outputDirectoryProvider));
-                    return results;
-                }
-
-                private static String stackTrace(Throwable throwable) {
-                    StringWriter writer = new StringWriter();
-                    throwable.printStackTrace(new PrintWriter(writer));
-                    return "\\n" + writer;
-                }
-
-            }
-            """;
+    private static final String JUNIT_RUNNER_SOURCE = ResourceUtil.readUtf8Str("codegen/runtime/GeneratedTestRunner.java.txt");
 
     /**
      * 超过 JavaScript 安全整数范围的 Long，序列化为字符串
@@ -534,7 +473,7 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
                 assertTrue(form.contains("formData.value.tags ??= []"));
                 assertTrue(form.contains("formData.value.refIds = (formData.value.refIds ?? []).map(String)"));
                 String detail = findFile(result, "/detail/index.vue");
-                assertTrue(detail.contains("detailData?.scores?.join('、') || '-'"));
+                assertTrue(detail.contains(":value=\"detailData?.scores?.join('、')\""));
                 break;
             }
             default:
@@ -689,15 +628,16 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
         // 与 BaseDbUnitTest 约定一致：sql/create_tables.sql 建表，sql/clean.sql 在每个用例后清理
         String h2Sql = findFile(result, "sql/h2.sql");
         Path sqlDir = Files.createDirectories(classesDir.resolve("sql"));
-        Files.writeString(sqlDir.resolve("create_tables.sql"), h2Sql, StandardCharsets.UTF_8);
-        Files.writeString(sqlDir.resolve("clean.sql"), Arrays.stream(h2Sql.split("\n"))
-                .filter(line -> line.startsWith("DELETE FROM")).collect(Collectors.joining("\n")), StandardCharsets.UTF_8);
+        FileUtil.writeUtf8String(h2Sql, sqlDir.resolve("create_tables.sql").toFile());
+        FileUtil.writeUtf8String(Arrays.stream(h2Sql.split("\n"))
+                .filter(line -> line.startsWith("DELETE FROM")).collect(Collectors.joining("\n")),
+                sqlDir.resolve("clean.sql").toFile());
         // 运行：每个用例使用独立的 H2 内存库；Mapper 扫描范围使用生成器配置的 basePackage，覆盖生成的 Mapper
         String caseName = templateType.name().toLowerCase() + "_" + voType.name().toLowerCase();
-        Map<String, String> properties = Map.of(
-                "spring.datasource.url", "jdbc:h2:mem:codegen_service_test_" + caseName
-                        + ";MODE=MYSQL;DATABASE_TO_UPPER=false;NON_KEYWORDS=value;",
-                "yudao.info.base-package", codegenProperties.getBasePackage());
+        Map<String, String> properties = new HashMap<>();
+        properties.put("spring.datasource.url", "jdbc:h2:mem:codegen_service_test_" + caseName
+                + ";MODE=MYSQL;DATABASE_TO_UPPER=false;NON_KEYWORDS=value;");
+        properties.put("yudao.info.base-package", codegenProperties.getBasePackage());
         List<String> results = new ArrayList<>();
         runWithClassLoader(classesDir, classLoader -> {
             Class<?> testClass = classLoader.loadClass(findClassName(sources, "/CodegenSampleServiceImplTest.java"));
@@ -727,7 +667,7 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
 
         // 断言：生成的全部用例真实执行并通过，没有跳过
         String queryMethod = tree ? "testGetSampleList()" : "testGetSamplePage()";
-        List<String> expected = new ArrayList<>(List.of("testCreateSample_success() SUCCESSFUL",
+        List<String> expected = new ArrayList<>(Arrays.asList("testCreateSample_success() SUCCESSFUL",
                 "testUpdateSample_success() SUCCESSFUL", "testUpdateSample_notExists() SUCCESSFUL",
                 "testDeleteSample_success() SUCCESSFUL", "testDeleteSample_notExists() SUCCESSFUL",
                 queryMethod + " SUCCESSFUL"));
@@ -1003,12 +943,12 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
      * 写入生成单测的执行日志：每个用例的执行结果，以及生成的单测代码
      */
     private static void writeServiceTestLog(String caseName, List<String> results, String serviceTest) throws IOException {
-        Path logFile = Files.createDirectories(Path.of("target", "codegen-service-test-runtime"))
+        Path logFile = Files.createDirectories(Paths.get("target", "codegen-service-test-runtime"))
                 .resolve(caseName + ".log").toAbsolutePath();
         StringBuilder log = new StringBuilder("# 生成的 ServiceImplTest 执行结果（" + caseName + "）\n");
         results.forEach(item -> log.append(item).append("\n"));
         log.append("\n# 生成的 ServiceImplTest 代码\n").append(serviceTest);
-        Files.writeString(logFile, log.toString(), StandardCharsets.UTF_8);
+        FileUtil.writeUtf8String(log.toString(), logFile.toFile());
         results.forEach(item -> System.out.println("[codegen-service-test-runtime] " + caseName + " " + StrUtil.subBefore(item, "\n", false)));
         System.out.println("[codegen-service-test-runtime] " + caseName + " 日志：" + logFile);
     }
@@ -1309,7 +1249,7 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
         List<CodegenColumnDO> teacherColumns = getColumnList("teacher");
         teacherColumns.add(buildColumn("levels", "levels", "Integer", "system_user_sex", "等级", false));
         Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, getColumnList("student"),
-                List.of(contact, teacher), List.of(contactColumns, teacherColumns));
+                Arrays.asList(contact, teacher), Arrays.asList(contactColumns, teacherColumns));
         assertNoUnresolvedReference(result);
         return result;
     }

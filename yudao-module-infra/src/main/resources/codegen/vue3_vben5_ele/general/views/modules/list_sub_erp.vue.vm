@@ -161,8 +161,13 @@ async function handleReset() {
 async function handleRefresh() {
   loading.value = true
   try {
-    if (!props.${subJoinColumn.javaField}){
-      return []
+    if (!props.${subJoinColumn.javaField}) {
+      // 主表为空时，清空旧数据
+      list.value = [];
+#if ($table.templateType == 11)## erp
+      total.value = 0;
+#end
+      return;
     }
       ## 特殊：树表专属逻辑（树不需要分页接口）
       #if ($table.templateType == 11)## erp
@@ -193,17 +198,19 @@ async function handleRefresh() {
   }
 }
 
-/** 随主表的关联字段加载${subTable.classComment} */
+/** 随主表的关联字段加载${subTable.classComment}，主表为空时清空旧数据 */
 watch(
     () => props.${subJoinColumn.javaField},
-    async (val) => {
-      if (!val) {
-        return;
-      }
+    async () => {
+#if ($table.templateType == 11 && $deleteBatchEnable)## erp
+      checkedIds.value = [];
+#end
       await nextTick();
       await handleRefresh()
     },
+#if ($table.templateType != 11)## erp 由 onMounted 首次加载
     { immediate: true },
+#end
 );
 
 #if ($table.templateType == 11)## erp

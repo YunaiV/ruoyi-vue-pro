@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.infra.service.codegen.inner;
 
 import cn.hutool.core.util.ObjUtil;
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.module.infra.dal.dataobject.codegen.CodegenColumnDO;
 import cn.iocoder.yudao.module.infra.dal.dataobject.codegen.CodegenTableDO;
@@ -16,6 +17,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -299,7 +301,7 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
                 .setTemplateType(templateType.getType());
         List<CodegenColumnDO> columns = getColumnList(tree ? "category" : "student");
         if (stringPrimaryKey) {
-            columns.stream().filter(CodegenColumnDO::getPrimaryKey).findFirst().orElseThrow().setJavaType("String");
+            columns.stream().filter(CodegenColumnDO::getPrimaryKey).findFirst().get().setJavaType("String");
         }
         // 调用
         Map<String, String> result;
@@ -340,11 +342,22 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
         // 断言：先写入编号再加载详情，提交按已加载的编号判断新增或更新
         assertTrue(form.contains("  formData.value.id = id\n  formLoading.value = true\n"));
         assertTrue(form.contains("if (props.id !== undefined && !formData.value.id) return"));
+        // 断言：列表、详情的普通字段原样展示，不逐字段补「-」占位
+        for (String page : new String[]{index, detail}) {
+            assertFalse(page.contains("|| '-'"), page);
+            assertFalse(page.contains("?? '-'"), page);
+        }
         if (tree) {
             // 树表：顶层新增不带上级，进入子层后带当前上级；表单的上级按 parseId 解析，0 是合法根
             assertTrue(index.contains("url: parentId === 0 ? '/pages-infra/demo/form/index' : `/pages-infra/demo/form/index?parentId=${parentId}`,"));
             assertTrue(form.contains("parentId: parseId(props.parentId),"));
             assertTrue(index.startsWith("<!-- 分类树表页 -->\n"));
+            // 树表：上级树和详情分别加载，上级树加载失败不阻断编辑详情
+            assertTrue(form.contains("/** 加载上级分类树 */\nasync function getTree() {\n  const data = await getCategoryList()\n"));
+            assertTrue(form.contains("onMounted(() => {\n  getTree()\n  getDetail()\n})"));
+            assertFalse(form.contains("onMounted(async"));
+        } else {
+            assertTrue(form.contains("onMounted(getDetail)"));
         }
         if (templateType == CodegenTemplateTypeEnum.MASTER_NORMAL || templateType == CodegenTemplateTypeEnum.MASTER_INNER) {
             // 普通、内嵌：本地行增删用 Add / Remove，不发删除请求
@@ -367,6 +380,12 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
             assertTrue(detail.contains("async function queryStudentContactList(pageNo: number, pageSize: number) {"));
             assertFalse(detail.contains("loadMain"));
             assertFalse(detail.contains("function openStudentContact"));
+            // ERP：子表行的编辑、删除按钮按主表的更新、删除权限显示
+            assertTrue(detail.contains("<wd-button v-if=\"hasAccessByCodes(['infra:student:update'])\" size=\"small\" variant=\"plain\" @click=\"handleStudentContactForm(item)\">"));
+            assertTrue(detail.contains("<wd-button v-if=\"hasAccessByCodes(['infra:student:delete'])\" size=\"small\" type=\"danger\" variant=\"plain\" @click=\"handleStudentContactDelete(item)\">"));
+            assertTrue(detail.contains("@click=\"handleStudentTeacherForm(item)\">"));
+            assertEquals(3, StrUtil.count(detail, "hasAccessByCodes(['infra:student:update'])"), detail);
+            assertEquals(3, StrUtil.count(detail, "hasAccessByCodes(['infra:student:delete'])"), detail);
         }
     }
 

@@ -166,6 +166,11 @@ async function handleDelete(row: ${respVOType}) {
   try {
     // 发起删除
     await delete${simpleClassName}(row.id#if ($voType == 20)!#end);
+#if ($table.templateType == 11)## erp：删除选中的主表记录后，清空子表关联
+    if (select${simpleClassName}.value?.id === row.id) {
+      select${simpleClassName}.value = undefined;
+    }
+#end
     message.success($t('ui.actionMessage.deleteSuccess', [row.id]));
     // 刷新列表
     await handleRefresh();
@@ -184,6 +189,11 @@ async function handleDeleteBatch() {
   try {
     // 发起批量删除
     await delete${simpleClassName}List(checkedIds.value);
+#if ($table.templateType == 11)## erp：删除选中的主表记录后，清空子表关联
+    if (select${simpleClassName}.value?.id && checkedIds.value.includes(select${simpleClassName}.value.id)) {
+      select${simpleClassName}.value = undefined;
+    }
+#end
     checkedIds.value = [];
     message.success($t('ui.actionMessage.deleteSuccess'));
     // 刷新列表

@@ -195,20 +195,20 @@ onShow(getDetail)
     <view class="pb-160rpx">
       <!-- 主表 -->
       <wd-cell-group border title="学生信息">
-        <wd-cell title="编号" :value="detailData?.id ?? '-'" />
-        <wd-cell title="名字" :value="detailData?.name ?? '-'" />
-        <wd-cell title="简介" :value="detailData?.description ?? '-'" />
-        <wd-cell title="出生日期" :value="formatDateTime(detailData?.birthday) || '-'" />
+        <wd-cell title="编号" :value="detailData?.id" />
+        <wd-cell title="名字" :value="detailData?.name" />
+        <wd-cell title="简介" :value="detailData?.description" />
+        <wd-cell title="出生日期" :value="formatDateTime(detailData?.birthday)" />
         <wd-cell title="性别">
           <dict-tag :type="DICT_TYPE.SYSTEM_USER_SEX" :value="detailData?.sex" />
         </wd-cell>
         <wd-cell title="是否有效">
           <dict-tag :type="DICT_TYPE.INFRA_BOOLEAN_STRING" :value="detailData?.enabled" />
         </wd-cell>
-        <wd-cell title="头像" :value="detailData?.avatar ?? '-'" />
-        <wd-cell title="附件" :value="detailData?.video ?? '-'" />
-        <wd-cell title="备注" :value="detailData?.memo ?? '-'" />
-        <wd-cell title="创建时间" :value="formatDateTime(detailData?.createTime) || '-'" />
+        <wd-cell title="头像" :value="detailData?.avatar" />
+        <wd-cell title="附件" :value="detailData?.video" />
+        <wd-cell title="备注" :value="detailData?.memo" />
+        <wd-cell title="创建时间" :value="formatDateTime(detailData?.createTime)" />
       </wd-cell-group>
 
       <!-- 子表：学生联系人 -->
@@ -242,40 +242,40 @@ onShow(getDetail)
             class="mb-16rpx rounded-12rpx bg-white p-24rpx shadow-sm"
           >
             <view class="mb-8rpx text-28rpx text-[#666]">
-              学生编号：{{ item.studentId ?? '-' }}
+              学生编号：{{ item.studentId }}
             </view>
             <view class="mb-8rpx text-28rpx text-[#666]">
-              名字：{{ item.name ?? '-' }}
+              名字：{{ item.name }}
             </view>
             <view class="mb-8rpx text-28rpx text-[#666]">
-              简介：{{ item.description ?? '-' }}
+              简介：{{ item.description }}
             </view>
             <view class="mb-8rpx text-28rpx text-[#666]">
-              出生日期：{{ item.birthday ?? '-' }}
+              出生日期：{{ item.birthday }}
             </view>
             <view class="mb-8rpx text-28rpx text-[#666]">
-              性别：{{ item.sex ?? '-' }}
+              性别：{{ item.sex }}
             </view>
             <view class="mb-8rpx text-28rpx text-[#666]">
-              是否有效：{{ item.enabled ?? '-' }}
+              是否有效：{{ item.enabled }}
             </view>
             <view class="mb-8rpx text-28rpx text-[#666]">
-              头像：{{ item.avatar ?? '-' }}
+              头像：{{ item.avatar }}
             </view>
             <view class="mb-8rpx text-28rpx text-[#666]">
-              附件：{{ item.video ?? '-' }}
+              附件：{{ item.video }}
             </view>
             <view class="mb-8rpx text-28rpx text-[#666]">
-              备注：{{ item.memo ?? '-' }}
+              备注：{{ item.memo }}
             </view>
             <view class="mb-8rpx text-28rpx text-[#666]">
-              创建时间：{{ item.createTime ?? '-' }}
+              创建时间：{{ item.createTime }}
             </view>
             <view class="mt-16rpx flex justify-end gap-16rpx">
-              <wd-button size="small" variant="plain" @click="handleStudentContactForm(item)">
+              <wd-button v-if="hasAccessByCodes(['infra:student:update'])" size="small" variant="plain" @click="handleStudentContactForm(item)">
                 编辑
               </wd-button>
-              <wd-button size="small" type="danger" variant="plain" @click="handleStudentContactDelete(item)">
+              <wd-button v-if="hasAccessByCodes(['infra:student:delete'])" size="small" type="danger" variant="plain" @click="handleStudentContactDelete(item)">
                 删除
               </wd-button>
             </view>
@@ -313,40 +313,40 @@ onShow(getDetail)
             class="mb-16rpx rounded-12rpx bg-white p-24rpx shadow-sm"
           >
             <view class="mb-8rpx text-28rpx text-[#666]">
-              学生编号：{{ item.studentId ?? '-' }}
+              学生编号：{{ item.studentId }}
             </view>
             <view class="mb-8rpx text-28rpx text-[#666]">
-              名字：{{ item.name ?? '-' }}
+              名字：{{ item.name }}
             </view>
             <view class="mb-8rpx text-28rpx text-[#666]">
-              简介：{{ item.description ?? '-' }}
+              简介：{{ item.description }}
             </view>
             <view class="mb-8rpx text-28rpx text-[#666]">
-              出生日期：{{ item.birthday ?? '-' }}
+              出生日期：{{ item.birthday }}
             </view>
             <view class="mb-8rpx text-28rpx text-[#666]">
-              性别：{{ item.sex ?? '-' }}
+              性别：{{ item.sex }}
             </view>
             <view class="mb-8rpx text-28rpx text-[#666]">
-              是否有效：{{ item.enabled ?? '-' }}
+              是否有效：{{ item.enabled }}
             </view>
             <view class="mb-8rpx text-28rpx text-[#666]">
-              头像：{{ item.avatar ?? '-' }}
+              头像：{{ item.avatar }}
             </view>
             <view class="mb-8rpx text-28rpx text-[#666]">
-              附件：{{ item.video ?? '-' }}
+              附件：{{ item.video }}
             </view>
             <view class="mb-8rpx text-28rpx text-[#666]">
-              备注：{{ item.memo ?? '-' }}
+              备注：{{ item.memo }}
             </view>
             <view class="mb-8rpx text-28rpx text-[#666]">
-              创建时间：{{ item.createTime ?? '-' }}
+              创建时间：{{ item.createTime }}
             </view>
             <view class="mt-16rpx flex justify-end gap-16rpx">
-              <wd-button size="small" variant="plain" @click="handleStudentTeacherForm(item)">
+              <wd-button v-if="hasAccessByCodes(['infra:student:update'])" size="small" variant="plain" @click="handleStudentTeacherForm(item)">
                 编辑
               </wd-button>
-              <wd-button size="small" type="danger" variant="plain" @click="handleStudentTeacherDelete(item)">
+              <wd-button v-if="hasAccessByCodes(['infra:student:delete'])" size="small" type="danger" variant="plain" @click="handleStudentTeacherDelete(item)">
                 删除
               </wd-button>
             </view>

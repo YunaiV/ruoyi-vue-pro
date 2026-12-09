@@ -73,7 +73,7 @@ public class PostController {
     }
 
     @GetMapping(value = "/get")
-    @Operation(summary = "查询岗位详情")
+    @Operation(summary = "查询岗位")
     @Parameter(name = "id", description = "岗位编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('system:post:query')")
     public CommonResult<PostRespVO> getPost(@RequestParam("id") Long id) {

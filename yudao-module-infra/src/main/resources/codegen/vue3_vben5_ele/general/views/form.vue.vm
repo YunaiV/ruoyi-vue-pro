@@ -34,7 +34,7 @@ import ${subSimpleClassName}Form from './${subSimpleClassName_strikeCase}-form.v
   #end
 #end
 
-import { computed, ref, reactive } from 'vue';
+import { computed,#if ($table.templateType == 10 || $table.templateType == 12) nextTick,#end ref, reactive } from 'vue';
 import { $t } from '#/locales';
 import { get${simpleClassName}, create${simpleClassName}, update${simpleClassName} } from '#/api/${table.moduleName}/${table.businessName}';
 
@@ -101,13 +101,11 @@ function resetForm() {
 
 /** 加载上级${table.classComment}的树 */
 async function get${simpleClassName}Tree() {
-  ${classNameVar}Tree.value = []
-  const data: Partial<${respVOType}>[] = await get${simpleClassName}List({}); // 顶级节点只有编号、名称，所以使用 Partial
-  data.unshift({
-    id: 0,
-    name: '顶级${table.classComment}',
-  });
-  ${classNameVar}Tree.value = handleTree(data);
+  ${classNameVar}Tree.value = [];
+  const data = await get${simpleClassName}List({});
+  // 顶级节点只有编号、名称，仅对该虚拟节点做类型断言
+  data.unshift({ id: 0, ${treeNameColumn.javaField}: '顶级${table.classComment}' } as ${respVOType});
+  ${classNameVar}Tree.value = handleTree(data, 'id', '${treeParentColumn.javaField}');
 }
 #end
 
@@ -169,16 +167,21 @@ const [Modal, modalApi] = useVbenModal<{ id?: number }>({
       resetForm()
       return;
     }
-#if ( $table.templateType == 2 )
-    // 加载上级${table.classComment}的树
-    await get${simpleClassName}Tree();
-#end
     const data = modalApi.getData();
 #if (${table.templateType} == 2)## 树表特有
     if (!data?.id) {
-      // 新增下级时，预设上级${table.classComment}
-      if (data?.${treeParentColumn.javaField} !== undefined) {
-        formData.value.${treeParentColumn.javaField} = data.${treeParentColumn.javaField};
+      modalApi.lock();
+      try {
+        await get${simpleClassName}Tree();
+        // 新增下级时，预设上级${table.classComment}
+        if (data?.${treeParentColumn.javaField} !== undefined) {
+          formData.value.${treeParentColumn.javaField} = data.${treeParentColumn.javaField};
+        }
+      } catch (error) {
+        await modalApi.close();
+        throw error;
+      } finally {
+        modalApi.unlock();
       }
       return;
     }
@@ -188,7 +191,24 @@ const [Modal, modalApi] = useVbenModal<{ id?: number }>({
     formData.value = { id: data.id };
     modalApi.lock();
     try {
+#if (${table.templateType} == 2)## 树表：上级选项与详情在同一次锁定内加载
+      const [detail] = await Promise.all([
+        get${simpleClassName}(data.id),
+        get${simpleClassName}Tree(),
+      ]);
+      formData.value = detail;
+#elseif ( $table.templateType == 10 || $table.templateType == 12 )## 主子表：主表与子表在同一次锁定内加载完成，才允许保存
+      await nextTick();
+      const [detail] = await Promise.all([
+        get${simpleClassName}(data.id),
+  #foreach ($subClassNameVar in $subClassNameVars)
+        ${subClassNameVar}FormRef.value!.load(data.id),
+  #end
+      ]);
+      formData.value = detail;
+#else
       formData.value = await get${simpleClassName}(data.id);
+#end
 #foreach ($column in $codegenHelper.getCollectionFormColumns($columns))
 #if ($codegenHelper.isLongCollection($column))## Long 集合：转换为字符串，与字符串的字典值一致，避免精度丢失
       formData.value.${column.javaField} = (formData.value.${column.javaField} ?? []).map(String); // 多选字段：历史数据可能为 null
@@ -339,9 +359,8 @@ const [Modal, modalApi] = useVbenModal<{ id?: number }>({
           #set ($index = $foreach.count - 1)
           #set ($subClassNameVar = $subClassNameVars.get($index))
           #set ($subSimpleClassName = $subSimpleClassNames.get($index))
-          #set ($subJoinColumn_strikeCase = $subJoinColumn_strikeCases.get($index))
           <ElTabPane name="$subClassNameVar" label="${subTable.classComment}">
-            <${subSimpleClassName}Form ref="${subClassNameVar}FormRef" :${subJoinColumn_strikeCase}="formData?.id" />
+            <${subSimpleClassName}Form ref="${subClassNameVar}FormRef" />
           </ElTabPane>
         #end
       </ElTabs>

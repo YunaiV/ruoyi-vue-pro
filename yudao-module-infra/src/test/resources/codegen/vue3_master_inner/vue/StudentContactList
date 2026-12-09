@@ -12,14 +12,15 @@ const list = ref<StudentContact[]>([])
 
 /** 刷新列表 */
 async function handleRefresh() {
+  const studentId = props.studentId
+  if (!studentId) return
   loading.value = true
   try {
-    list.value = await getStudentContactListByStudentId(props.studentId)
+    list.value = await getStudentContactListByStudentId(studentId)
   } finally {
     loading.value = false
   }
 }
-
 
 /** 初始化 */
 onMounted(handleRefresh)

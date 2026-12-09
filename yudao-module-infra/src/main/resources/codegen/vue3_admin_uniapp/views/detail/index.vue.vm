@@ -157,11 +157,11 @@ onUnload(() => {
           <dict-tag :type="DICT_TYPE.${column.dictType.toUpperCase()}" :value="detailData?.${javaField}" />
         </wd-cell>
     #elseif ($column.javaType == "LocalDateTime")
-        <wd-cell title="${comment}" :value="formatDateTime(detailData?.${javaField}) || '-'" />
+        <wd-cell title="${comment}" :value="formatDateTime(detailData?.${javaField})" />
     #elseif ($codegenHelper.isCollection($column))## 多选字段（无字典）：数组拼接展示
-        <wd-cell title="${comment}" :value="detailData?.${javaField}?.join('、') || '-'" />
+        <wd-cell title="${comment}" :value="detailData?.${javaField}?.join('、')" />
     #else
-        <wd-cell title="${comment}" :value="detailData?.${javaField} ?? '-'" />
+        <wd-cell title="${comment}" :value="detailData?.${javaField}" />
     #end
   #end
 #end

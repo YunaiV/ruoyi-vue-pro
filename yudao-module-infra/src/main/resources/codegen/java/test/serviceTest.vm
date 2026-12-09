@@ -7,20 +7,20 @@ import ${baseFrameworkPackage}.test.core.ut.BaseDbUnitTest;
 import ${basePackage}.module.${table.moduleName}.controller.${sceneEnum.basePackage}.${table.businessName}.vo.*;
 import ${basePackage}.module.${table.moduleName}.dal.dataobject.${table.businessName}.${table.className}DO;
 import ${basePackage}.module.${table.moduleName}.dal.mysql.${table.businessName}.${table.className}Mapper;
+#if ( $table.templateType != 2 )
 import ${PageResultClassName};
+#end
 
 import ${jakartaPackage}.annotation.Resource;
 import org.springframework.context.annotation.Import;
-import java.util.*;
-import java.time.LocalDateTime;
+#if ( $table.templateType == 2 )
+import java.util.List;
+#end
 
-import static cn.hutool.core.util.RandomUtil.*;
 import static ${basePackage}.module.${table.moduleName}.enums.ErrorCodeConstants.*;
 import static ${baseFrameworkPackage}.test.core.util.AssertUtils.*;
 import static ${baseFrameworkPackage}.test.core.util.RandomUtils.*;
-import static ${DateUtilsClassName}.*;
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
 
 ## 特殊：树表专属逻辑（新增、修改时，父节点使用根节点，避免随机的父编号不存在）
 #if ( $table.templateType == 2 )

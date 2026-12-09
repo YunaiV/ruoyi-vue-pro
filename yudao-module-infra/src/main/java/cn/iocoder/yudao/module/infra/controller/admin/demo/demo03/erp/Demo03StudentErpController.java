@@ -72,7 +72,7 @@ public class Demo03StudentErpController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "查询学生详情")
+    @Operation(summary = "查询学生")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('infra:demo03-student:query')")
     public CommonResult<Demo03StudentErpRespVO> getDemo03Student(@RequestParam("id") Long id) {
@@ -144,7 +144,7 @@ public class Demo03StudentErpController {
     }
 
     @GetMapping("/demo03-course/get")
-    @Operation(summary = "查询学生课程详情")
+    @Operation(summary = "查询学生课程")
     @Parameter(name = "id", description = "编号", required = true)
     @PreAuthorize("@ss.hasPermission('infra:demo03-student:query')")
     public CommonResult<Demo03CourseDO> getDemo03Course(@RequestParam("id") Long id) {
@@ -194,7 +194,7 @@ public class Demo03StudentErpController {
     }
 
     @GetMapping("/demo03-grade/get")
-    @Operation(summary = "查询学生班级详情")
+    @Operation(summary = "查询学生班级")
     @Parameter(name = "id", description = "编号", required = true)
     @PreAuthorize("@ss.hasPermission('infra:demo03-student:query')")
     public CommonResult<Demo03GradeDO> getDemo03Grade(@RequestParam("id") Long id) {

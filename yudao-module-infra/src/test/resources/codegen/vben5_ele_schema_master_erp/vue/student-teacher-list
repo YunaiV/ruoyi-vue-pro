@@ -5,7 +5,7 @@ import type { StudentTeacher } from '#/api/infra/demo';
 import StudentTeacherForm from './student-teacher-form.vue'
 import { useVbenModal } from '@vben/common-ui';
 import { ElMessage, ElLoading } from 'element-plus';
-import { ref, nextTick, watch } from 'vue';
+import { ref, watch } from 'vue';
 import { $t } from '#/locales';
 import { ACTION_ICON, TableAction, useVbenVxeGrid } from '#/adapter/vxe-table';
 
@@ -83,8 +83,8 @@ const [Grid, gridApi] = useVbenVxeGrid({
     proxyConfig: {
       ajax: {
         query: async ({ page }, formValues) => {
-          if (!props.studentId){
-              return []
+          if (!props.studentId) {
+            return { list: [], total: 0 };
           }
           return await getStudentTeacherPage({
             pageNo: page.currentPage,
@@ -119,17 +119,13 @@ function handleRefresh() {
   return gridApi.query();
 }
 
-/** 随主表的关联字段加载学生班主任 */
+/** 随选中的主表更新学生班主任，主表为空时清空旧数据 */
 watch(
   () => props.studentId,
-  async (val) => {
-    if (!val) {
-      return;
-    }
-    await nextTick();
-    await handleRefresh()
+  () => {
+    checkedIds.value = [];
+    gridApi.reload();
   },
-  { immediate: true },
 );
 </script>
 

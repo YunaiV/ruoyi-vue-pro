@@ -2,7 +2,7 @@
 import type { FormRules } from 'element-plus';
 import type { StudentTeacher } from '#/api/infra/demo';
 
-import { nextTick, reactive, ref, watch } from 'vue';
+import { reactive, ref } from 'vue';
 
 import { DICT_TYPE } from '@vben/constants';
 import { getDictOptions } from '@vben/hooks';
@@ -21,10 +21,6 @@ import {
 import { Tinymce as RichTextarea } from '#/components/tinymce';
 import { getStudentTeacherByStudentId } from '#/api/infra/demo';
 import { ImageUpload, FileUpload } from "#/components/upload";
-
-const props = defineProps<{
-   studentId?: number // 学生编号（主表的关联字段）
-}>()
 
 const formRef = ref();
 const formData = ref<Partial<StudentTeacher>>({
@@ -49,39 +45,19 @@ const rules = reactive<FormRules>({
                 avatar: [{ required: true, message: '头像不能为空', trigger: 'blur' }],
                 memo: [{ required: true, message: '备注不能为空', trigger: 'blur' }],
 });
+/** 加载学生班主任，不存在时保留可编辑的空表单 */
+async function load(studentId: number) {
+  const data = await getStudentTeacherByStudentId(studentId);
+  if (!data) return;
+  formData.value = data;
+}
+
 /** 校验学生班主任 */
 async function validate() {
   return await formRef.value?.validate();
 }
 
-defineExpose({ getValues: () => formData.value, validate });
-
-/** 随主表的关联字段加载学生班主任 */
-watch(
-    () => props.studentId,
-    async (val) => {
-      formData.value = {
-        id: undefined,
-        studentId: undefined,
-        name: undefined,
-        description: undefined,
-        birthday: undefined,
-        sex: undefined,
-        enabled: undefined,
-        avatar: undefined,
-        video: undefined,
-        memo: undefined,
-      };
-      if (!val) {
-        return;
-      }
-      await nextTick();
-      const data = await getStudentTeacherByStudentId(props.studentId!);
-      if (!data) return;
-      formData.value = data;
-    },
-    { immediate: true },
-);
+defineExpose({ getValues: () => formData.value, load, validate });
 </script>
 
 <template>

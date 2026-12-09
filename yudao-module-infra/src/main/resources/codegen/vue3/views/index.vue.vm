@@ -123,9 +123,6 @@ async function handleDelete(id: number) {
     // 发起删除
     await delete${simpleClassName}(id)
     message.success(t('common.delSuccess'))
-#if ( $table.templateType == 11 )
-    currentRow.value = {}
-#end
     // 刷新列表
     await handleRefresh()
   } catch {}
@@ -176,9 +173,9 @@ async function handleExport() {
 #if ( $table.templateType == 11 )
 
 /** 选中${table.classComment}，联动下方子表 */
-const currentRow = ref<Partial<${respVOType}>>({})
-function handleCurrentChange(row: ${respVOType}) {
-  currentRow.value = row
+const currentRow = ref<${respVOType}>()
+function handleCurrentChange(row: ${respVOType} | null) {
+  currentRow.value = row ?? undefined
 }
 #end
 ## 特殊：树表专属逻辑
@@ -472,7 +469,7 @@ onMounted(handleRefresh)
         #set ($subSimpleClassName = $subSimpleClassNames.get($index))
         #set ($subJoinColumn_strikeCase = $subJoinColumn_strikeCases.get($index))
       <el-tab-pane label="${subTable.classComment}" name="$subClassNameVar">
-        <${subSimpleClassName}List :${subJoinColumn_strikeCase}="currentRow.id" />
+        <${subSimpleClassName}List :${subJoinColumn_strikeCase}="currentRow?.id" />
       </el-tab-pane>
       #end
     </el-tabs>

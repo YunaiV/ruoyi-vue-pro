@@ -73,7 +73,6 @@ async function handleDelete(id: number) {
     // 发起删除
     await deleteStudent(id)
     message.success(t('common.delSuccess'))
-    currentRow.value = {}
     // 刷新列表
     await handleRefresh()
   } catch {}
@@ -113,9 +112,9 @@ async function handleExport() {
 }
 
 /** 选中学生，联动下方子表 */
-const currentRow = ref<Partial<InfraStudentRespVO>>({})
-function handleCurrentChange(row: InfraStudentRespVO) {
-  currentRow.value = row
+const currentRow = ref<InfraStudentRespVO>()
+function handleCurrentChange(row: InfraStudentRespVO | null) {
+  currentRow.value = row ?? undefined
 }
 
 /** 初始化 */
@@ -304,10 +303,10 @@ onMounted(handleRefresh)
   <ContentWrap>
     <el-tabs model-value="studentContact">
       <el-tab-pane label="学生联系人" name="studentContact">
-        <StudentContactList :student-id="currentRow.id" />
+        <StudentContactList :student-id="currentRow?.id" />
       </el-tab-pane>
       <el-tab-pane label="学生班主任" name="studentTeacher">
-        <StudentTeacherList :student-id="currentRow.id" />
+        <StudentTeacherList :student-id="currentRow?.id" />
       </el-tab-pane>
     </el-tabs>
   </ContentWrap>

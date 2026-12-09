@@ -100,9 +100,7 @@ async function handleSubmit() {
 }
 
 /** 初始化 */
-onMounted(async () => {
-  getDetail()
-})
+onMounted(getDetail)
 </script>
 
 <template>

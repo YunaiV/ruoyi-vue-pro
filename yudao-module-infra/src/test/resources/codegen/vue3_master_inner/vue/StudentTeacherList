@@ -12,18 +12,16 @@ const list = ref<StudentTeacher[]>([])
 
 /** 刷新列表 */
 async function handleRefresh() {
+  const studentId = props.studentId
+  if (!studentId) return
   loading.value = true
   try {
-    const data = await getStudentTeacherByStudentId(props.studentId)
-    if (!data) {
-      return
-    }
-    list.value.push(data)
+    const data = await getStudentTeacherByStudentId(studentId)
+    list.value = data ? [data] : []
   } finally {
     loading.value = false
   }
 }
-
 
 /** 初始化 */
 onMounted(handleRefresh)

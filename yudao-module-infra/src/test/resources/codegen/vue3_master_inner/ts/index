@@ -1,5 +1,4 @@
 import request from '@/config/axios'
-import type { Dayjs } from 'dayjs';
 
 /** 学生分页 Request VO */
 export interface InfraStudentPageReqVO extends PageParam {
@@ -15,7 +14,7 @@ export interface InfraStudentSaveReqVO {
   id?: number // 编号
   name: string // 名字
   description: string // 简介
-  birthday: string | Dayjs // 出生日期
+  birthday: string | number // 出生日期
   sex: number // 性别
   enabled: boolean // 是否有效
   avatar: string // 头像
@@ -30,13 +29,13 @@ export interface InfraStudentRespVO {
   id: number // 编号
   name: string // 名字
   description: string // 简介
-  birthday: string | Dayjs // 出生日期
+  birthday: string | number // 出生日期
   sex: number // 性别
   enabled: boolean // 是否有效
   avatar: string // 头像
   video: string // 附件
   memo: string // 备注
-  createTime?: string | Dayjs // 创建时间
+  createTime?: string | number // 创建时间
 }
 
 /** 学生联系人（后端直接使用 InfraStudentContactDO） */
@@ -45,13 +44,13 @@ export interface StudentContact {
   studentId?: number // 学生编号
   name: string // 名字
   description: string // 简介
-  birthday: string | Dayjs // 出生日期
+  birthday: string | number // 出生日期
   sex: number // 性别
   enabled: boolean // 是否有效
   avatar: string // 头像
   video?: string // 附件
   memo: string // 备注
-  createTime?: string | Dayjs // 创建时间
+  createTime?: string | number // 创建时间
 }
 
 /** 学生班主任（后端直接使用 InfraStudentTeacherDO） */
@@ -60,13 +59,13 @@ export interface StudentTeacher {
   studentId?: number // 学生编号
   name: string // 名字
   description: string // 简介
-  birthday: string | Dayjs // 出生日期
+  birthday: string | number // 出生日期
   sex: number // 性别
   enabled: boolean // 是否有效
   avatar: string // 头像
   video?: string // 附件
   memo: string // 备注
-  createTime?: string | Dayjs // 创建时间
+  createTime?: string | number // 创建时间
 }
 
 /** 查询学生分页 */

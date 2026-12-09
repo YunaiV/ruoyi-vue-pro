@@ -72,7 +72,7 @@ public class Demo03StudentInnerController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "查询学生详情")
+    @Operation(summary = "查询学生")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('infra:demo03-student:query')")
     public CommonResult<Demo03StudentInnerRespVO> getDemo03Student(@RequestParam("id") Long id) {

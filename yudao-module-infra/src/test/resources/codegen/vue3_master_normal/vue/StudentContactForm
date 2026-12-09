@@ -1,11 +1,8 @@
 <script setup lang="ts">
+import type { FormInstance, FormRules } from 'element-plus'
 import { getIntDictOptions, getBoolDictOptions, DICT_TYPE } from '@/utils/dict'
-import type { FormRules } from 'element-plus'
 import { getStudentContactListByStudentId } from '@/api/infra/demo'
 
-const props = defineProps<{
-  studentId?: number // 学生编号（主表的关联字段）
-}>()
 const formLoading = ref(false)
 const formData = ref<any[]>([])
 const formRules = reactive<FormRules>({
@@ -18,33 +15,22 @@ const formRules = reactive<FormRules>({
   avatar: [{ required: true, message: '头像不能为空', trigger: 'blur' }],
   memo: [{ required: true, message: '备注不能为空', trigger: 'blur' }]
 })
-const formRef = ref()
+const formRef = ref<FormInstance>()
 
-/** 监听主表的关联字段的变化，加载对应的子表数据 */
-watch(
-  () => props.studentId,
-  async (val) => {
-    // 1. 重置表单
-    formData.value = []
-    // 2. val 非空，则加载数据
-    if (!val) {
-      return;
-    }
-    try {
-      formLoading.value = true
-      formData.value = await getStudentContactListByStudentId(val)
-    } finally {
-      formLoading.value = false
-    }
-  },
-  { immediate: true }
-)
+/** 加载学生联系人，由主表编辑时和主表一起加载 */
+async function load(studentId: number) {
+  formLoading.value = true
+  try {
+    formData.value = await getStudentContactListByStudentId(studentId)
+  } finally {
+    formLoading.value = false
+  }
+}
 
 /** 添加学生联系人 */
 function handleAdd() {
-  const row = {
+  formData.value.push({
     id: undefined,
-    studentId: undefined,
     name: undefined,
     description: undefined,
     birthday: undefined,
@@ -53,9 +39,7 @@ function handleAdd() {
     avatar: undefined,
     video: undefined,
     memo: undefined
-  }
-  row.studentId = props.studentId as any
-  formData.value.push(row)
+  })
 }
 
 /** 移除学生联系人 */
@@ -63,17 +47,17 @@ function handleRemove(index: number) {
   formData.value.splice(index, 1)
 }
 
-/** 表单校验 */
+/** 校验学生联系人，字段校验不通过时返回 false */
 function validate() {
-  return formRef.value.validate()
+  return formRef.value!.validate(() => undefined)
 }
 
-/** 表单值 */
+/** 获取学生联系人 */
 function getData() {
   return formData.value
 }
 
-defineExpose({ validate, getData })
+defineExpose({ load, validate, getData })
 </script>
 
 <template>
