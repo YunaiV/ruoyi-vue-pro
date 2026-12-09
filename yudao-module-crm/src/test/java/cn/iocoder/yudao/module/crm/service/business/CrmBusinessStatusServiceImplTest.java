@@ -128,7 +128,7 @@ public class CrmBusinessStatusServiceImplTest extends BaseMockitoUnitTest {
         businessStatusService.deleteBusinessStatusType(TYPE_ID);
         // 断言：删除状态组和它下面的状态
         verify(businessStatusTypeMapper).deleteById(TYPE_ID);
-        verify(businessStatusMapper).deleteByTypeId(TYPE_ID);
+        verify(businessStatusMapper).deleteListByTypeId(TYPE_ID);
     }
 
     @Test
@@ -141,7 +141,7 @@ public class CrmBusinessStatusServiceImplTest extends BaseMockitoUnitTest {
         assertServiceException(() -> businessStatusService.deleteBusinessStatusType(TYPE_ID), BUSINESS_STATUS_DELETE_FAIL_USED);
         // 断言：未删除
         verify(businessStatusTypeMapper, never()).deleteById(TYPE_ID);
-        verify(businessStatusMapper, never()).deleteByTypeId(TYPE_ID);
+        verify(businessStatusMapper, never()).deleteListByTypeId(TYPE_ID);
     }
 
     @Test

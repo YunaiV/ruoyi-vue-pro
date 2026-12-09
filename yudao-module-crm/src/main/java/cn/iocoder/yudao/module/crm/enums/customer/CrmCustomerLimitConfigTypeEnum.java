@@ -30,11 +30,11 @@ public enum CrmCustomerLimitConfigTypeEnum implements ArrayValuable<Integer> {
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(CrmCustomerLimitConfigTypeEnum::getType).toArray(Integer[]::new);
 
     /**
-     * 状态
+     * 规则类型
      */
     private final Integer type;
     /**
-     * 状态名
+     * 规则类型名称
      */
     private final String name;
 

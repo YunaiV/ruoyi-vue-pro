@@ -72,7 +72,7 @@ public class CrmContactSaveReqVO {
     @DiffLogField(name = "地址")
     private String detailAddress;
 
-    @Schema(description = "性别")
+    @Schema(description = "性别，参见 system_user_sex 字典", example = "1")
     @DiffLogField(name = "性别", function = SysSexParseFunction.NAME)
     private Integer sex;
 
@@ -92,7 +92,7 @@ public class CrmContactSaveReqVO {
     @DiffLogField(name = "备注")
     private String remark;
 
-    @Schema(description = "关联商机 ID", example = "122233")
+    @Schema(description = "关联商机编号", example = "122233")
     private Long businessId; // 注意：该字段用于在【商机】详情界面「新建联系人」时，自动进行关联
 
 }

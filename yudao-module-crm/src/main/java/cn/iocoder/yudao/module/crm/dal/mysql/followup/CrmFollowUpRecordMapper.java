@@ -18,10 +18,10 @@ import java.util.List;
 @Mapper
 public interface CrmFollowUpRecordMapper extends BaseMapperX<CrmFollowUpRecordDO> {
 
-    default PageResult<CrmFollowUpRecordDO> selectPage(CrmFollowUpRecordPageReqVO reqVO) {
-        return selectPage(reqVO, new LambdaQueryWrapperX<CrmFollowUpRecordDO>()
-                .eqIfPresent(CrmFollowUpRecordDO::getBizType, reqVO.getBizType())
-                .eqIfPresent(CrmFollowUpRecordDO::getBizId, reqVO.getBizId())
+    default PageResult<CrmFollowUpRecordDO> selectPage(CrmFollowUpRecordPageReqVO pageReqVO) {
+        return selectPage(pageReqVO, new LambdaQueryWrapperX<CrmFollowUpRecordDO>()
+                .eqIfPresent(CrmFollowUpRecordDO::getBizType, pageReqVO.getBizType())
+                .eqIfPresent(CrmFollowUpRecordDO::getBizId, pageReqVO.getBizId())
                 .orderByDesc(CrmFollowUpRecordDO::getId));
     }
 

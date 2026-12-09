@@ -30,7 +30,7 @@ public class CrmProductCategoryController {
     private CrmProductCategoryService productCategoryService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建产品分类")
+    @Operation(summary = "新增产品分类")
     @PreAuthorize("@ss.hasPermission('crm:product-category:create')")
     public CommonResult<Long> createProductCategory(@Valid @RequestBody CrmProductCategoryCreateReqVO createReqVO) {
         return success(productCategoryService.createProductCategory(createReqVO));
@@ -54,7 +54,7 @@ public class CrmProductCategoryController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得产品分类")
+    @Operation(summary = "查询产品分类")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('crm:product-category:query')")
     public CommonResult<CrmProductCategoryRespVO> getProductCategory(@RequestParam("id") Long id) {
@@ -63,7 +63,7 @@ public class CrmProductCategoryController {
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获得产品分类列表")
+    @Operation(summary = "查询产品分类列表")
     @PreAuthorize("@ss.hasPermission('crm:product-category:query')")
     public CommonResult<List<CrmProductCategoryRespVO>> getProductCategoryList(@Valid CrmProductCategoryListReqVO listReqVO) {
         List<CrmProductCategoryDO> list = productCategoryService.getProductCategoryList(listReqVO);

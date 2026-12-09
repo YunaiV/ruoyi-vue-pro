@@ -7,7 +7,7 @@ import lombok.Data;
 @Data
 public class CrmStatisticCustomerIndustryRespVO {
 
-    @Schema(description = "客户行业ID", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "客户行业，参见 crm_customer_industry 字典", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     private Integer industryId;
 
     @Schema(description = "客户个数", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")

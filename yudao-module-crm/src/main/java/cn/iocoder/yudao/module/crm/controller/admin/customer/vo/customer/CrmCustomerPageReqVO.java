@@ -29,24 +29,24 @@ public class CrmCustomerPageReqVO extends PageParam {
     @Schema(description = "手机", example = "18000000000")
     private String mobile;
 
-    @Schema(description = "所属行业", example = "1")
+    @Schema(description = "所属行业，参见 crm_customer_industry 字典", example = "1")
     private Integer industryId;
 
-    @Schema(description = "客户等级", example = "1")
+    @Schema(description = "客户等级，参见 CrmCustomerLevelEnum 枚举", example = "1")
     private Integer level;
 
-    @Schema(description = "客户来源", example = "1")
+    @Schema(description = "客户来源，参见 crm_customer_source 字典", example = "1")
     private Integer source;
 
-    @Schema(description = "场景类型", example = "1")
+    @Schema(description = "场景类型，参见 CrmSceneTypeEnum 枚举；为空时表示全部", example = "1")
     @InEnum(CrmSceneTypeEnum.class)
-    private Integer sceneType; // 场景类型，为 null 时则表示全部
+    private Integer sceneType;
 
-    @Schema(description = "是否为公海数据", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
-    private Boolean pool; // null 则表示为不是公海数据
+    @Schema(description = "是否为公海数据。为 null 则表示不是公海数据", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
+    private Boolean pool;
 
-    @Schema(description = "联系状态", example = "1")
-    private Integer contactStatus; // backlog 查询条件
+    @Schema(description = "联系状态（backlog 查询条件）：1 - 今日需联系；2 - 已逾期；3 - 已联系", example = "1")
+    private Integer contactStatus;
 
     @Schema(description = "跟进状态", example = "true")
     private Boolean followUpStatus;

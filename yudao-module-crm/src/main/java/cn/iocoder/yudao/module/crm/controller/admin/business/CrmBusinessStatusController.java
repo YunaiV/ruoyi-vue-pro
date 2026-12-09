@@ -39,7 +39,7 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
 public class CrmBusinessStatusController {
 
     @Resource
-    private CrmBusinessStatusService businessStatusTypeService;
+    private CrmBusinessStatusService businessStatusService;
 
     @Resource
     private AdminUserApi adminUserApi;
@@ -47,17 +47,17 @@ public class CrmBusinessStatusController {
     private DeptApi deptApi;
 
     @PostMapping("/create")
-    @Operation(summary = "创建商机状态")
+    @Operation(summary = "新增商机状态")
     @PreAuthorize("@ss.hasPermission('crm:business-status:create')")
     public CommonResult<Long> createBusinessStatus(@Valid @RequestBody CrmBusinessStatusSaveReqVO createReqVO) {
-        return success(businessStatusTypeService.createBusinessStatus(createReqVO));
+        return success(businessStatusService.createBusinessStatus(createReqVO));
     }
 
     @PutMapping("/update")
     @Operation(summary = "更新商机状态")
     @PreAuthorize("@ss.hasPermission('crm:business-status:update')")
     public CommonResult<Boolean> updateBusinessStatus(@Valid @RequestBody CrmBusinessStatusSaveReqVO updateReqVO) {
-        businessStatusTypeService.updateBusinessStatus(updateReqVO);
+        businessStatusService.updateBusinessStatus(updateReqVO);
         return success(true);
     }
 
@@ -66,30 +66,30 @@ public class CrmBusinessStatusController {
     @Parameter(name = "id", description = "编号", required = true)
     @PreAuthorize("@ss.hasPermission('crm:business-status:delete')")
     public CommonResult<Boolean> deleteBusinessStatusType(@RequestParam("id") Long id) {
-        businessStatusTypeService.deleteBusinessStatusType(id);
+        businessStatusService.deleteBusinessStatusType(id);
         return success(true);
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得商机状态")
+    @Operation(summary = "查询商机状态")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('crm:business-status:query')")
     public CommonResult<CrmBusinessStatusRespVO> getBusinessStatusType(@RequestParam("id") Long id) {
-        CrmBusinessStatusTypeDO statusType = businessStatusTypeService.getBusinessStatusType(id);
+        CrmBusinessStatusTypeDO statusType = businessStatusService.getBusinessStatusType(id);
         if (statusType == null) {
             return success(null);
         }
-        List<CrmBusinessStatusDO> statuses = businessStatusTypeService.getBusinessStatusListByTypeId(id);
+        List<CrmBusinessStatusDO> statuses = businessStatusService.getBusinessStatusListByTypeId(id);
         return success(BeanUtils.toBean(statusType, CrmBusinessStatusRespVO.class,
                 statusTypeVO -> statusTypeVO.setStatuses(BeanUtils.toBean(statuses, CrmBusinessStatusRespVO.Status.class))));
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得商机状态分页")
+    @Operation(summary = "查询商机状态分页")
     @PreAuthorize("@ss.hasPermission('crm:business-status:query')")
     public CommonResult<PageResult<CrmBusinessStatusRespVO>> getBusinessStatusPage(@Valid PageParam pageReqVO) {
         // 1. 查询数据
-        PageResult<CrmBusinessStatusTypeDO> pageResult = businessStatusTypeService.getBusinessStatusTypePage(pageReqVO);
+        PageResult<CrmBusinessStatusTypeDO> pageResult = businessStatusService.getBusinessStatusTypePage(pageReqVO);
         if (CollUtil.isEmpty(pageResult.getList())) {
             return success(PageResult.empty(pageResult.getTotal()));
         }
@@ -106,9 +106,9 @@ public class CrmBusinessStatusController {
     }
 
     @GetMapping("/type-simple-list")
-    @Operation(summary = "获得商机状态组列表")
+    @Operation(summary = "查询商机状态组精简列表")
     public CommonResult<List<CrmBusinessStatusRespVO>> getBusinessStatusTypeSimpleList() {
-        List<CrmBusinessStatusTypeDO> list = businessStatusTypeService.getBusinessStatusTypeList();
+        List<CrmBusinessStatusTypeDO> list = businessStatusService.getBusinessStatusTypeList();
         // 过滤掉部门不匹配的
         Long deptId = adminUserApi.getUser(getLoginUserId()).getDeptId();
         list.removeIf(statusType -> CollUtil.isNotEmpty(statusType.getDeptIds()) && !statusType.getDeptIds().contains(deptId));
@@ -116,10 +116,10 @@ public class CrmBusinessStatusController {
     }
 
     @GetMapping("/status-simple-list")
-    @Operation(summary = "获得商机状态列表")
+    @Operation(summary = "查询指定商机状态组的状态列表")
     @Parameter(name = "typeId", description = "商机状态组", required = true, example = "1024")
     public CommonResult<List<CrmBusinessStatusRespVO.Status>> getBusinessStatusSimpleList(@RequestParam("typeId") Long typeId) {
-        List<CrmBusinessStatusDO> list = businessStatusTypeService.getBusinessStatusListByTypeId(typeId);
+        List<CrmBusinessStatusDO> list = businessStatusService.getBusinessStatusListByTypeId(typeId);
         return success(BeanUtils.toBean(list, CrmBusinessStatusRespVO.Status.class));
     }
 

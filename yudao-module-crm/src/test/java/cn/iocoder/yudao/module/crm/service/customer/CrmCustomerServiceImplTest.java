@@ -287,7 +287,7 @@ public class CrmCustomerServiceImplTest extends BaseMockitoUnitTest {
                         && createReqBO.getPostOwnerUserId() == null));
         // 断言：先清空联系人的负责人，再删除客户负责人的数据权限。清空联系人负责人的入口要校验客户的负责人权限，顺序反了会被拒绝
         InOrder inOrder = inOrder(contactService, permissionService);
-        inOrder.verify(contactService).updateContactOwnerUserIdByCustomerId(1L, null);
+        inOrder.verify(contactService).updateContactListOwnerUserIdByCustomerId(1L, null);
         inOrder.verify(permissionService).deletePermissionByBizAndLevel(BIZ_TYPE, 1L, CrmPermissionLevelEnum.OWNER.getLevel());
         assertEquals("客户1", LogRecordContext.getVariable("customerName"));
     }

@@ -63,7 +63,7 @@ public class CrmCustomerController {
     private AdminUserApi adminUserApi;
 
     @PostMapping("/create")
-    @Operation(summary = "创建客户")
+    @Operation(summary = "新增客户")
     @PreAuthorize("@ss.hasPermission('crm:customer:create')")
     public CommonResult<Long> createCustomer(@Valid @RequestBody CrmCustomerSaveReqVO createReqVO) {
         return success(customerService.createCustomer(createReqVO, getLoginUserId()));
@@ -99,22 +99,22 @@ public class CrmCustomerController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得客户")
+    @Operation(summary = "查询客户")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('crm:customer:query')")
     public CommonResult<CrmCustomerRespVO> getCustomer(@RequestParam("id") Long id) {
-        // 1. 获取客户
+        // 1. 查询客户
         CrmCustomerDO customer = customerService.getCustomer(id);
         // 2. 拼接数据
         return success(buildCustomerDetail(customer));
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得客户分页")
+    @Operation(summary = "查询客户分页")
     @PreAuthorize("@ss.hasPermission('crm:customer:query')")
-    public CommonResult<PageResult<CrmCustomerRespVO>> getCustomerPage(@Valid CrmCustomerPageReqVO pageVO) {
+    public CommonResult<PageResult<CrmCustomerRespVO>> getCustomerPage(@Valid CrmCustomerPageReqVO pageReqVO) {
         // 1. 查询客户分页
-        PageResult<CrmCustomerDO> pageResult = customerService.getCustomerPage(pageVO, getLoginUserId());
+        PageResult<CrmCustomerDO> pageResult = customerService.getCustomerPage(pageReqVO, getLoginUserId());
         if (CollUtil.isEmpty(pageResult.getList())) {
             return success(PageResult.empty(pageResult.getTotal()));
         }
@@ -123,42 +123,42 @@ public class CrmCustomerController {
     }
 
     @GetMapping("/put-pool-remind-page")
-    @Operation(summary = "获得待进入公海客户分页")
+    @Operation(summary = "查询待进入公海的客户分页")
     @PreAuthorize("@ss.hasPermission('crm:customer:query')")
-    public CommonResult<PageResult<CrmCustomerRespVO>> getPutPoolRemindCustomerPage(@Valid CrmCustomerPageReqVO pageVO) {
+    public CommonResult<PageResult<CrmCustomerRespVO>> getPutPoolRemindCustomerPage(@Valid CrmCustomerPageReqVO pageReqVO) {
         // 1. 查询客户分页
-        PageResult<CrmCustomerDO> pageResult = customerService.getPutPoolRemindCustomerPage(pageVO, getLoginUserId());
+        PageResult<CrmCustomerDO> pageResult = customerService.getPutPoolRemindCustomerPage(pageReqVO, getLoginUserId());
         // 2. 拼接数据
         return success(new PageResult<>(buildCustomerDetailList(pageResult.getList()), pageResult.getTotal()));
     }
 
     @GetMapping("/put-pool-remind-count")
-    @Operation(summary = "获得待进入公海客户数量")
+    @Operation(summary = "查询待进入公海的客户数量")
     @PreAuthorize("@ss.hasPermission('crm:customer:query')")
     public CommonResult<Long> getPutPoolRemindCustomerCount() {
         return success(customerService.getPutPoolRemindCustomerCount(getLoginUserId()));
     }
 
     @GetMapping("/today-contact-count")
-    @Operation(summary = "获得今日需联系客户数量")
+    @Operation(summary = "查询今日需联系客户数量")
     @PreAuthorize("@ss.hasPermission('crm:customer:query')")
     public CommonResult<Long> getTodayContactCustomerCount() {
         return success(customerService.getTodayContactCustomerCount(getLoginUserId()));
     }
 
     @GetMapping("/follow-count")
-    @Operation(summary = "获得分配给我、待跟进的线索数量的客户数量")
+    @Operation(summary = "查询分配给我的、待跟进的客户数量")
     @PreAuthorize("@ss.hasPermission('crm:customer:query')")
     public CommonResult<Long> getFollowCustomerCount() {
         return success(customerService.getFollowCustomerCount(getLoginUserId()));
     }
 
     @GetMapping(value = "/simple-list")
-    @Operation(summary = "获取客户精简信息列表", description = "只包含有读权限的客户，主要用于前端的下拉选项")
+    @Operation(summary = "查询客户精简列表", description = "只包含有读权限的客户，主要用于前端的下拉选项")
     public CommonResult<List<CrmCustomerRespVO>> getCustomerSimpleList() {
-        CrmCustomerPageReqVO reqVO = new CrmCustomerPageReqVO();
-        reqVO.setPageSize(PAGE_SIZE_NONE); // 不分页
-        List<CrmCustomerDO> list = customerService.getCustomerPage(reqVO, getLoginUserId()).getList();
+        CrmCustomerPageReqVO pageReqVO = new CrmCustomerPageReqVO();
+        pageReqVO.setPageSize(PAGE_SIZE_NONE); // 不分页
+        List<CrmCustomerDO> list = customerService.getCustomerPage(pageReqVO, getLoginUserId()).getList();
         return success(convertList(list, customer -> // 只返回 id、name 精简字段
                 new CrmCustomerRespVO().setId(customer.getId()).setName(customer.getName())));
     }
@@ -167,17 +167,17 @@ public class CrmCustomerController {
     @Operation(summary = "导出客户 Excel")
     @PreAuthorize("@ss.hasPermission('crm:customer:export')")
     @ApiAccessLog(operateType = EXPORT)
-    public void exportCustomerExcel(@Valid CrmCustomerPageReqVO pageVO,
+    public void exportCustomerExcel(@Valid CrmCustomerPageReqVO pageReqVO,
                                     HttpServletResponse response) throws IOException {
-        pageVO.setPageSize(PAGE_SIZE_NONE); // 不分页
-        List<CrmCustomerDO> list = customerService.getCustomerPage(pageVO, getLoginUserId()).getList();
+        pageReqVO.setPageSize(PAGE_SIZE_NONE); // 不分页
+        List<CrmCustomerDO> list = customerService.getCustomerPage(pageReqVO, getLoginUserId()).getList();
         // 导出 Excel
         ExcelUtils.write(response, "客户.xls", "数据", CrmCustomerRespVO.class,
                 buildCustomerDetailList(list));
     }
 
     @GetMapping("/get-import-template")
-    @Operation(summary = "获得导入客户模板")
+    @Operation(summary = "下载客户导入模板")
     public void importTemplate(HttpServletResponse response) throws IOException {
         // 手动创建导出 demo
         List<CrmCustomerImportExcelVO> list = Arrays.asList(
@@ -220,7 +220,7 @@ public class CrmCustomerController {
     // ==================== 公海相关操作 ====================
 
     @PutMapping("/put-pool")
-    @Operation(summary = "数据放入公海")
+    @Operation(summary = "客户放入公海")
     @Parameter(name = "id", description = "客户编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('crm:customer:update')")
     public CommonResult<Boolean> putCustomerPool(@RequestParam("id") Long id) {
@@ -238,7 +238,7 @@ public class CrmCustomerController {
     }
 
     @PutMapping("/distribute")
-    @Operation(summary = "分配公海给对应负责人")
+    @Operation(summary = "分配公海客户给负责人")
     @PreAuthorize("@ss.hasPermission('crm:customer:distribute')")
     public CommonResult<Boolean> distributeCustomer(@Valid @RequestBody CrmCustomerDistributeReqVO distributeReqVO) {
         customerService.receiveCustomer(distributeReqVO.getIds(), distributeReqVO.getOwnerUserId(), Boolean.FALSE);
@@ -258,11 +258,11 @@ public class CrmCustomerController {
         if (CollUtil.isEmpty(list)) {
             return Collections.emptyList();
         }
-        // 1.1 获取创建人、负责人列表
+        // 1.1 查询创建人、负责人列表
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(convertSetByFlatMap(list,
-                contact -> Stream.of(NumberUtils.parseLong(contact.getCreator()), contact.getOwnerUserId())));
+                customer -> Stream.of(NumberUtils.parseLong(customer.getCreator()), customer.getOwnerUserId())));
         Map<Long, DeptRespDTO> deptMap = deptApi.getDeptMap(convertSet(userMap.values(), AdminUserRespDTO::getDeptId));
-        // 1.2 获取距离进入公海的时间
+        // 1.2 查询距离进入公海的时间
         Map<Long, Long> poolDayMap = getPoolDayMap(list);
         // 2. 转换成 VO
         return BeanUtils.toBean(list, CrmCustomerRespVO.class, customerVO -> {
@@ -282,7 +282,7 @@ public class CrmCustomerController {
     }
 
     /**
-     * 获取距离进入公海的时间 Map
+     * 查询距离进入公海的时间 Map
      *
      * @param list 客户列表
      * @return key 客户编号, value 距离进入公海的时间

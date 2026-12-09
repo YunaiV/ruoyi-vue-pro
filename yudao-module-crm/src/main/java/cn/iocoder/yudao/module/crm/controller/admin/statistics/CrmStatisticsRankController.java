@@ -28,59 +28,59 @@ public class CrmStatisticsRankController {
     private CrmStatisticsRankService rankService;
 
     @GetMapping("/get-contract-price-rank")
-    @Operation(summary = "获得合同金额排行榜")
+    @Operation(summary = "查询合同金额排行榜")
     @PreAuthorize("@ss.hasPermission('crm:statistics-rank:query')")
-    public CommonResult<List<CrmStatisticsRankRespVO>> getContractPriceRank(@Valid CrmStatisticsRankReqVO rankingReqVO) {
-        return success(rankService.getContractPriceRank(rankingReqVO));
+    public CommonResult<List<CrmStatisticsRankRespVO>> getContractPriceRank(@Valid CrmStatisticsRankReqVO rankReqVO) {
+        return success(rankService.getContractPriceRank(rankReqVO));
     }
 
     @GetMapping("/get-receivable-price-rank")
-    @Operation(summary = "获得回款金额排行榜")
+    @Operation(summary = "查询回款金额排行榜")
     @PreAuthorize("@ss.hasPermission('crm:statistics-rank:query')")
-    public CommonResult<List<CrmStatisticsRankRespVO>> getReceivablePriceRank(@Valid CrmStatisticsRankReqVO rankingReqVO) {
-        return success(rankService.getReceivablePriceRank(rankingReqVO));
+    public CommonResult<List<CrmStatisticsRankRespVO>> getReceivablePriceRank(@Valid CrmStatisticsRankReqVO rankReqVO) {
+        return success(rankService.getReceivablePriceRank(rankReqVO));
     }
 
     @GetMapping("/get-contract-count-rank")
-    @Operation(summary = "获得签约合同数量排行榜")
+    @Operation(summary = "查询签约合同数量排行榜")
     @PreAuthorize("@ss.hasPermission('crm:statistics-rank:query')")
-    public CommonResult<List<CrmStatisticsRankRespVO>> getContractCountRank(@Valid CrmStatisticsRankReqVO rankingReqVO) {
-        return success(rankService.getContractCountRank(rankingReqVO));
+    public CommonResult<List<CrmStatisticsRankRespVO>> getContractCountRank(@Valid CrmStatisticsRankReqVO rankReqVO) {
+        return success(rankService.getContractCountRank(rankReqVO));
     }
 
     @GetMapping("/get-product-sales-rank")
-    @Operation(summary = "获得产品销量排行榜")
+    @Operation(summary = "查询产品销量排行榜")
     @PreAuthorize("@ss.hasPermission('crm:statistics-rank:query')")
-    public CommonResult<List<CrmStatisticsRankRespVO>> getProductSalesRank(@Valid CrmStatisticsRankReqVO rankingReqVO) {
-        return success(rankService.getProductSalesRank(rankingReqVO));
+    public CommonResult<List<CrmStatisticsRankRespVO>> getProductSalesRank(@Valid CrmStatisticsRankReqVO rankReqVO) {
+        return success(rankService.getProductSalesRank(rankReqVO));
     }
 
     @GetMapping("/get-customer-count-rank")
-    @Operation(summary = "获得新增客户数排行榜")
+    @Operation(summary = "查询新增客户数排行榜")
     @PreAuthorize("@ss.hasPermission('crm:statistics-rank:query')")
-    public CommonResult<List<CrmStatisticsRankRespVO>> getCustomerCountRank(@Valid CrmStatisticsRankReqVO rankingReqVO) {
-        return success(rankService.getCustomerCountRank(rankingReqVO));
+    public CommonResult<List<CrmStatisticsRankRespVO>> getCustomerCountRank(@Valid CrmStatisticsRankReqVO rankReqVO) {
+        return success(rankService.getCustomerCountRank(rankReqVO));
     }
 
     @GetMapping("/get-contacts-count-rank")
-    @Operation(summary = "获得新增联系人数排行榜")
+    @Operation(summary = "查询新增联系人数排行榜")
     @PreAuthorize("@ss.hasPermission('crm:statistics-rank:query')")
-    public CommonResult<List<CrmStatisticsRankRespVO>> getContactsCountRank(@Valid CrmStatisticsRankReqVO rankingReqVO) {
-        return success(rankService.getContactsCountRank(rankingReqVO));
+    public CommonResult<List<CrmStatisticsRankRespVO>> getContactCountRank(@Valid CrmStatisticsRankReqVO rankReqVO) {
+        return success(rankService.getContactCountRank(rankReqVO));
     }
 
     @GetMapping("/get-follow-count-rank")
-    @Operation(summary = "获得跟进次数排行榜")
+    @Operation(summary = "查询跟进次数排行榜")
     @PreAuthorize("@ss.hasPermission('crm:statistics-rank:query')")
-    public CommonResult<List<CrmStatisticsRankRespVO>> getFollowCountRank(@Valid CrmStatisticsRankReqVO rankingReqVO) {
-        return success(rankService.getFollowCountRank(rankingReqVO));
+    public CommonResult<List<CrmStatisticsRankRespVO>> getFollowCountRank(@Valid CrmStatisticsRankReqVO rankReqVO) {
+        return success(rankService.getFollowCountRank(rankReqVO));
     }
 
     @GetMapping("/get-follow-customer-count-rank")
-    @Operation(summary = "获得跟进客户数排行榜")
+    @Operation(summary = "查询跟进客户数排行榜")
     @PreAuthorize("@ss.hasPermission('crm:statistics-rank:query')")
-    public CommonResult<List<CrmStatisticsRankRespVO>> getFollowCustomerCountRank(@Valid CrmStatisticsRankReqVO rankingReqVO) {
-        return success(rankService.getFollowCustomerCountRank(rankingReqVO));
+    public CommonResult<List<CrmStatisticsRankRespVO>> getFollowCustomerCountRank(@Valid CrmStatisticsRankReqVO rankReqVO) {
+        return success(rankService.getFollowCustomerCountRank(rankReqVO));
     }
 
 }

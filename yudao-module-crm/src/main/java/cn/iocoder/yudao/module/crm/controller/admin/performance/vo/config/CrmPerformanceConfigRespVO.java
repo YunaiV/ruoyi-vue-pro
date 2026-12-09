@@ -19,7 +19,7 @@ public class CrmPerformanceConfigRespVO {
     @Schema(description = "目标对象名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "销售部")
     private String objectName;
 
-    @Schema(description = "目标对象类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "目标对象类型，参见 CrmPerformanceConfigObjectTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     private Integer objectType;
 
     @Schema(description = "年份", requiredMode = Schema.RequiredMode.REQUIRED, example = "2026")
@@ -61,7 +61,7 @@ public class CrmPerformanceConfigRespVO {
     @Schema(description = "十二月目标金额", requiredMode = Schema.RequiredMode.REQUIRED)
     private BigDecimal decemberTargetPrice;
 
-    @Schema(description = "目标类型",
+    @Schema(description = "目标类型，参见 CrmPerformanceConfigBizTypeEnum 枚举",
             requiredMode = Schema.RequiredMode.REQUIRED, example = "5")
     private Integer bizType;
 

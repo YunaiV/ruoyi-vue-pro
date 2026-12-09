@@ -36,7 +36,7 @@ public class CrmNoRedisDAOTest extends BaseRedisUnitTest {
         // 清理本用例写入的序号
         String today = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE);
         stringRedisTemplate.delete(RedisKeyConstants.NO + CrmNoRedisDAO.CONTRACT_NO_PREFIX + today);
-        stringRedisTemplate.delete(RedisKeyConstants.NO + CrmNoRedisDAO.RECEIVABLE_PREFIX + today);
+        stringRedisTemplate.delete(RedisKeyConstants.NO + CrmNoRedisDAO.RECEIVABLE_NO_PREFIX + today);
     }
 
     @Test
@@ -47,11 +47,11 @@ public class CrmNoRedisDAOTest extends BaseRedisUnitTest {
         // 调用
         String contractNo1 = noRedisDAO.generate(CrmNoRedisDAO.CONTRACT_NO_PREFIX);
         String contractNo2 = noRedisDAO.generate(CrmNoRedisDAO.CONTRACT_NO_PREFIX);
-        String receivableNo = noRedisDAO.generate(CrmNoRedisDAO.RECEIVABLE_PREFIX);
+        String receivableNo = noRedisDAO.generate(CrmNoRedisDAO.RECEIVABLE_NO_PREFIX);
         // 断言：前缀 + 日期 + 6 位自增；不同前缀各自计数
         assertEquals(CrmNoRedisDAO.CONTRACT_NO_PREFIX + today + "000001", contractNo1);
         assertEquals(CrmNoRedisDAO.CONTRACT_NO_PREFIX + today + "000002", contractNo2);
-        assertEquals(CrmNoRedisDAO.RECEIVABLE_PREFIX + today + "000001", receivableNo);
+        assertEquals(CrmNoRedisDAO.RECEIVABLE_NO_PREFIX + today + "000001", receivableNo);
         // 断言：Redis 里的序号带过期时间
         String key = RedisKeyConstants.NO + CrmNoRedisDAO.CONTRACT_NO_PREFIX + today;
         assertEquals("2", stringRedisTemplate.opsForValue().get(key));

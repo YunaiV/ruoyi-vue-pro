@@ -19,9 +19,9 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface CrmProductCategoryService {
 
     /**
-     * 创建产品分类
+     * 新增产品分类
      *
-     * @param createReqVO 创建信息
+     * @param createReqVO 新增信息
      * @return 编号
      */
     Long createProductCategory(@Valid CrmProductCategoryCreateReqVO createReqVO);
@@ -41,7 +41,7 @@ public interface CrmProductCategoryService {
     void deleteProductCategory(Long id);
 
     /**
-     * 获得产品分类
+     * 查询产品分类
      *
      * @param id 编号
      * @return 产品分类
@@ -49,15 +49,15 @@ public interface CrmProductCategoryService {
     CrmProductCategoryDO getProductCategory(Long id);
 
     /**
-     * 获得产品分类列表
+     * 查询产品分类列表
      *
-     * @param listReqVO 列表请求
+     * @param listReqVO 列表查询条件
      * @return 产品分类列表
      */
     List<CrmProductCategoryDO> getProductCategoryList(CrmProductCategoryListReqVO listReqVO);
 
     /**
-     * 获得产品分类列表
+     * 按编号查询产品分类列表
      *
      * @param ids 编号数组
      * @return 产品分类列表
@@ -65,7 +65,7 @@ public interface CrmProductCategoryService {
     List<CrmProductCategoryDO> getProductCategoryList(Collection<Long> ids);
 
     /**
-     * 获得产品分类 Map
+     * 查询指定编号的产品分类 Map
      *
      * @param ids 编号数组
      * @return 产品分类 Map

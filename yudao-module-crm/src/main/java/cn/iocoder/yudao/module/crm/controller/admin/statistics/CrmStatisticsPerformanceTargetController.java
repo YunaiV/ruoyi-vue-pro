@@ -28,7 +28,7 @@ public class CrmStatisticsPerformanceTargetController {
     private CrmStatisticsPerformanceTargetService performanceTargetService;
 
     @GetMapping("/get-performance-target-summary")
-    @Operation(summary = "获取业绩目标完成情况")
+    @Operation(summary = "查询业绩目标完成情况")
     @PreAuthorize("@ss.hasPermission('crm:statistics-performance-target:query')")
     public CommonResult<List<CrmStatisticsPerformanceTargetRespVO>> getPerformanceTargetSummary(@Valid CrmStatisticsPerformanceTargetReqVO reqVO) {
         return success(performanceTargetService.getPerformanceTargetSummary(reqVO));

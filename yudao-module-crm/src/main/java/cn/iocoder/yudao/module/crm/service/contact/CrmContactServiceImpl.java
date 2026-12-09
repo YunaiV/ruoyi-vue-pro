@@ -160,7 +160,7 @@ public class CrmContactServiceImpl implements CrmContactService {
         contactMapper.deleteById(id);
 
         // 3.1 删除商机关联
-        contactBusinessService.deleteContactBusinessByContactId(id);
+        contactBusinessService.deleteContactBusinessListByContactId(id);
         // 3.2 删除数据权限
         permissionService.deletePermissionByBiz(CrmBizTypeEnum.CRM_CONTACT.getType(), id);
 
@@ -204,13 +204,13 @@ public class CrmContactServiceImpl implements CrmContactService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     @CrmPermission(bizType = CrmBizTypeEnum.CRM_CUSTOMER, bizId = "#customerId", level = CrmPermissionLevelEnum.OWNER)
-    public void updateContactOwnerUserIdByCustomerId(Long customerId, Long ownerUserId) {
+    public void updateContactListOwnerUserIdByCustomerId(Long customerId, Long ownerUserId) {
         // 1. 校验存在
         List<CrmContactDO> contacts = contactMapper.selectListByCustomerId(customerId);
         if (CollUtil.isEmpty(contacts)) {
             return;
         }
-        int count = contactMapper.updateOwnerUserIdByCustomerId(customerId, ownerUserId);
+        int count = contactMapper.updateListOwnerUserIdByCustomerId(customerId, ownerUserId);
         if (count == 0) {
             throw exception(CONTACT_UPDATE_OWNER_USER_FAIL);
         }
@@ -280,9 +280,9 @@ public class CrmContactServiceImpl implements CrmContactService {
 
     @Override
     public List<CrmContactDO> getContactList(Long userId) {
-        CrmContactPageReqVO reqVO = new CrmContactPageReqVO();
-        reqVO.setPageSize(PAGE_SIZE_NONE); // 不分页
-        return contactMapper.selectPage(reqVO, userId).getList();
+        CrmContactPageReqVO pageReqVO = new CrmContactPageReqVO();
+        pageReqVO.setPageSize(PAGE_SIZE_NONE); // 不分页
+        return contactMapper.selectPage(pageReqVO, userId).getList();
     }
 
     @Override
@@ -291,19 +291,21 @@ public class CrmContactServiceImpl implements CrmContactService {
     }
 
     @Override
-    @CrmPermission(bizType = CrmBizTypeEnum.CRM_CUSTOMER, bizId = "#pageVO.customerId", level = CrmPermissionLevelEnum.READ)
-    public PageResult<CrmContactDO> getContactPageByCustomerId(CrmContactPageReqVO pageVO) {
-        return contactMapper.selectPageByCustomerId(pageVO);
+    @CrmPermission(bizType = CrmBizTypeEnum.CRM_CUSTOMER, bizId = "#pageReqVO.customerId", level = CrmPermissionLevelEnum.READ)
+    public PageResult<CrmContactDO> getContactPageByCustomerId(CrmContactPageReqVO pageReqVO) {
+        return contactMapper.selectPageByCustomerId(pageReqVO);
     }
 
     @Override
-    @CrmPermission(bizType = CrmBizTypeEnum.CRM_BUSINESS, bizId = "#pageVO.businessId", level = CrmPermissionLevelEnum.READ)
-    public PageResult<CrmContactDO> getContactPageByBusinessId(CrmContactPageReqVO pageVO) {
-        List<CrmContactBusinessDO> contactBusinessList = contactBusinessService.getContactBusinessListByBusinessId(pageVO.getBusinessId());
+    @CrmPermission(bizType = CrmBizTypeEnum.CRM_BUSINESS, bizId = "#pageReqVO.businessId", level = CrmPermissionLevelEnum.READ)
+    public PageResult<CrmContactDO> getContactPageByBusinessId(CrmContactPageReqVO pageReqVO) {
+        // 1. 查询关联的联系人编号
+        List<CrmContactBusinessDO> contactBusinessList = contactBusinessService.getContactBusinessListByBusinessId(pageReqVO.getBusinessId());
         if (CollUtil.isEmpty(contactBusinessList)) {
             return PageResult.empty();
         }
-        return contactMapper.selectPageByIds(pageVO, convertSet(contactBusinessList, CrmContactBusinessDO::getContactId));
+        // 2. 查询联系人分页
+        return contactMapper.selectPageByIds(pageReqVO, convertSet(contactBusinessList, CrmContactBusinessDO::getContactId));
     }
 
     @Override

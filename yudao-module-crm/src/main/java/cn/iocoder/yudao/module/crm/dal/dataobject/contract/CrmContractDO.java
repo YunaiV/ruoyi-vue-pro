@@ -98,7 +98,7 @@ public class CrmContractDO extends BaseDO {
      */
     private BigDecimal discountPercent;
     /**
-     * 合同总金额，单位：分
+     * 合同总金额，单位：元
      */
     private BigDecimal totalPrice;
     /**

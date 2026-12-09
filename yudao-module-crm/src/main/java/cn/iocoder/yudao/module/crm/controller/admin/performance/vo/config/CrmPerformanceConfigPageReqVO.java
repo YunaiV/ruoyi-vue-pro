@@ -14,14 +14,14 @@ public class CrmPerformanceConfigPageReqVO extends PageParam {
     @Schema(description = "目标对象编号", example = "1")
     private Long objectId;
 
-    @Schema(description = "目标对象类型", example = "2")
+    @Schema(description = "目标对象类型，参见 CrmPerformanceConfigObjectTypeEnum 枚举", example = "2")
     @InEnum(value = CrmPerformanceConfigObjectTypeEnum.class, message = "目标对象类型，必须是 {value}")
     private Integer objectType;
 
     @Schema(description = "年份", example = "2026")
     private Integer year;
 
-    @Schema(description = "目标类型", example = "5")
+    @Schema(description = "目标类型，参见 CrmPerformanceConfigBizTypeEnum 枚举", example = "5")
     @InEnum(value = CrmPerformanceConfigBizTypeEnum.class, message = "目标类型，必须是 {value}")
     private Integer bizType;
 

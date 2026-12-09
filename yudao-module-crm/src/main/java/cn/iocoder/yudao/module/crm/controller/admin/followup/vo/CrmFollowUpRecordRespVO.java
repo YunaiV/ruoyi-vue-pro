@@ -20,13 +20,13 @@ public class CrmFollowUpRecordRespVO {
     @Schema(description = "编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "28800")
     private Long id;
 
-    @Schema(description = "数据类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "数据类型，参见 CrmBizTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     private Integer bizType;
 
     @Schema(description = "数据编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "5564")
     private Long bizId;
 
-    @Schema(description = "跟进类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "跟进类型，参见 crm_follow_up_type 字典", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     @DictFormat(CRM_FOLLOW_UP_TYPE)
     private Integer type;
 
@@ -43,7 +43,7 @@ public class CrmFollowUpRecordRespVO {
 
     @Schema(description = "关联的联系人编号数组")
     private List<Long> contactIds;
-    @Schema(description = "关联的联系人名称数组")
+    @Schema(description = "关联的联系人数组")
     private List<CrmBusinessRespVO> contacts;
 
     @Schema(description = "图片")

@@ -15,16 +15,16 @@ import java.util.List;
 public interface CrmContactBusinessService {
 
     /**
-     * 创建联系人与商机的关联【通过联系人，关联商机】
+     * 新增联系人与商机的关联【通过联系人，关联商机】
      *
-     * @param createReqVO 创建信息
+     * @param createReqVO 新增信息
      */
     void createContactBusinessList(@Valid CrmContactBusinessReqVO createReqVO);
 
     /**
-     * 创建联系人与商机的关联【通过商机，关联联系人】
+     * 新增联系人与商机的关联【通过商机，关联联系人】
      *
-     * @param createReqVO 创建信息
+     * @param createReqVO 新增信息
      */
     void createContactBusinessList2(@Valid CrmContactBusiness2ReqVO createReqVO);
 
@@ -43,25 +43,25 @@ public interface CrmContactBusinessService {
     void deleteContactBusinessList2(@Valid CrmContactBusiness2ReqVO deleteReqVO);
 
     /**
-     * 删除联系人与商机的关联，基于联系人编号
+     * 删除指定联系人的全部商机关联
      *
      * @param contactId 联系人编号
      */
-    void deleteContactBusinessByContactId(Long contactId);
+    void deleteContactBusinessListByContactId(Long contactId);
 
     /**
-     * 获得联系人与商机的关联列表，基于联系人编号
+     * 查询指定联系人的商机关联列表
      *
      * @param contactId 联系人编号
-     * @return 联系人商机关联
+     * @return 联系人商机关联列表
      */
     List<CrmContactBusinessDO> getContactBusinessListByContactId(Long contactId);
 
     /**
-     * 获得联系人与商机的关联列表，基于商机编号
+     * 查询指定商机的联系人关联列表
      *
      * @param businessId 商机编号
-     * @return 联系人商机关联
+     * @return 联系人商机关联列表
      */
     List<CrmContactBusinessDO> getContactBusinessListByBusinessId(Long businessId);
 

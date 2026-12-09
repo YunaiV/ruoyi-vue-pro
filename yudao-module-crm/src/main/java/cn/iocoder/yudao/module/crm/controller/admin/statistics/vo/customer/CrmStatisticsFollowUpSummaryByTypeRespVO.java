@@ -8,7 +8,7 @@ import lombok.Data;
 @Data
 public class CrmStatisticsFollowUpSummaryByTypeRespVO {
 
-    @Schema(description = "跟进类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "跟进类型，参见 crm_follow_up_type 字典", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer followUpType;
 
     @Schema(description = "跟进次数", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")

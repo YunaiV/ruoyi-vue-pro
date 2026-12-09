@@ -28,7 +28,7 @@ import static cn.iocoder.yudao.framework.common.util.json.JsonUtils.toJsonString
 import static cn.iocoder.yudao.module.crm.enums.ErrorCodeConstants.CRM_PERMISSION_DENIED;
 
 /**
- * Crm 数据权限校验 AOP 切面
+ * CRM 数据权限校验 AOP 切面
  *
  * @author HUIHUI
  */
@@ -43,6 +43,12 @@ public class CrmPermissionAspect {
     @Resource
     private AdminUserApi adminUserApi;
 
+    /**
+     * 在标注 {@link CrmPermission} 的方法执行前，校验当前登录用户的数据权限
+     *
+     * @param joinPoint     切点
+     * @param crmPermission 数据权限注解
+     */
     @Before("@annotation(crmPermission)")
     public void doBefore(JoinPoint joinPoint, CrmPermission crmPermission) {
         // 对应 issue：https://github.com/YunaiV/ruoyi-vue-pro/pull/1221
@@ -128,8 +134,8 @@ public class CrmPermissionAspect {
     /**
      * 校验用户权限是否有效
      *
-     * @param userPermission   用户拥有的权限
-     * @param permissionLevel  需要的权限级别
+     * @param userPermission  用户拥有的权限
+     * @param permissionLevel 需要的权限级别
      * @return 是否有效
      */
     @SuppressWarnings("RedundantIfStatement")

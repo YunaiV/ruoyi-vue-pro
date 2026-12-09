@@ -15,7 +15,7 @@ public class CrmContactBusiness2ReqVO {
     @NotNull(message="商机不能为空")
     private Long businessId;
 
-    @Schema(description = "联系人编号数组", requiredMode = Schema.RequiredMode.REQUIRED, example = "20878")
+    @Schema(description = "联系人编号数组", requiredMode = Schema.RequiredMode.REQUIRED, example = "[20878]")
     @NotEmpty(message="联系人数组不能为空")
     private List<Long> contactIds;
 

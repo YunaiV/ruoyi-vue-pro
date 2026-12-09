@@ -16,22 +16,22 @@ import java.util.List;
 public interface CrmOwnerRecordService {
 
     /**
-     * 创建负责人变更记录
+     * 新增负责人变更记录
      *
-     * @param createReqBO 创建信息
+     * @param createReqBO 新增信息
      * @return 编号
      */
     Long createOwnerRecord(@Valid CrmOwnerRecordCreateReqBO createReqBO);
 
     /**
-     * 批量创建负责人变更记录
+     * 批量新增负责人变更记录
      *
-     * @param createReqBOs 创建信息
+     * @param createReqBOs 新增信息数组
      */
     void createOwnerRecordList(@Valid List<CrmOwnerRecordCreateReqBO> createReqBOs);
 
     /**
-     * 进入公海客户数(按日期)
+     * 查询进入公海客户数(按日期)
      *
      * @param reqVO 请求参数
      * @return 统计数据
@@ -39,7 +39,7 @@ public interface CrmOwnerRecordService {
     List<CrmStatisticsPoolSummaryByDateRespVO> getPoolCustomerPutCountByDate(CrmStatisticsCustomerReqVO reqVO);
 
     /**
-     * 公海领取客户数(按日期)
+     * 查询公海领取客户数(按日期)
      *
      * @param reqVO 请求参数
      * @return 统计数据
@@ -47,7 +47,7 @@ public interface CrmOwnerRecordService {
     List<CrmStatisticsPoolSummaryByDateRespVO> getPoolCustomerTakeCountByDate(CrmStatisticsCustomerReqVO reqVO);
 
     /**
-     * 进入公海客户数(按用户)
+     * 查询进入公海客户数(按用户)
      *
      * @param reqVO 请求参数
      * @return 统计数据
@@ -55,7 +55,7 @@ public interface CrmOwnerRecordService {
     List<CrmStatisticsPoolSummaryByUserRespVO> getPoolCustomerPutCountByUser(CrmStatisticsCustomerReqVO reqVO);
 
     /**
-     * 公海领取客户数(按用户)
+     * 查询公海领取客户数(按用户)
      *
      * @param reqVO 请求参数
      * @return 统计数据

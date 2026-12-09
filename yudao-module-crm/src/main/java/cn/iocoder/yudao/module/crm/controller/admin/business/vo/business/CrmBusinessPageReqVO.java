@@ -19,8 +19,8 @@ public class CrmBusinessPageReqVO extends PageParam {
     @Schema(description = "联系人编号", example = "10795")
     private Long contactId;
 
-    @Schema(description = "场景类型", example = "1")
+    @Schema(description = "场景类型，参见 CrmSceneTypeEnum 枚举；为空时表示全部", example = "1")
     @InEnum(CrmSceneTypeEnum.class)
-    private Integer sceneType; // 场景类型，为 null 时则表示全部
+    private Integer sceneType;
 
 }

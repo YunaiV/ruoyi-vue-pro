@@ -19,11 +19,11 @@ public class CrmCustomerRespVO {
     @ExcelProperty("编号")
     private Long id;
 
-    @Schema(description = "客户名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "13563")
+    @Schema(description = "客户名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "赵六")
     @ExcelProperty("客户名称")
     private String name;
 
-    @Schema(description = "跟进状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "13563")
+    @Schema(description = "跟进状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     @ExcelProperty(value = "跟进状态", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.BOOLEAN_STRING)
     private Boolean followUpStatus;
@@ -43,40 +43,40 @@ public class CrmCustomerRespVO {
     @Schema(description = "负责人的用户编号", example = "25682")
     @ExcelProperty("负责人的用户编号")
     private Long ownerUserId;
-    @Schema(description = "负责人名字", example = "25682")
+    @Schema(description = "负责人名字", example = "芋道")
     @ExcelProperty("负责人名字")
     private String ownerUserName;
     @Schema(description = "负责人部门")
     @ExcelProperty("负责人部门")
     private String ownerUserDeptName;
 
-    @Schema(description = "锁定状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "13563")
+    @Schema(description = "锁定状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
     @ExcelProperty(value = "锁定状态", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.BOOLEAN_STRING)
     private Boolean lockStatus;
 
-    @Schema(description = "成交状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "13563")
+    @Schema(description = "成交状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
     @ExcelProperty(value = "成交状态", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.BOOLEAN_STRING)
     private Boolean dealStatus;
 
-    @Schema(description = "手机", example = "25682")
+    @Schema(description = "手机", example = "18000000000")
     @ExcelProperty("手机")
     private String mobile;
 
-    @Schema(description = "电话", example = "25682")
+    @Schema(description = "电话", example = "18000000000")
     @ExcelProperty("电话")
     private String telephone;
 
-    @Schema(description = "QQ", example = "25682")
+    @Schema(description = "QQ", example = "123456789")
     @ExcelProperty("QQ")
     private String qq;
 
-    @Schema(description = "wechat", example = "25682")
+    @Schema(description = "微信", example = "123456789")
     @ExcelProperty("wechat")
     private String wechat;
 
-    @Schema(description = "email", example = "25682")
+    @Schema(description = "邮箱", example = "123456789@qq.com")
     @ExcelProperty("email")
     private String email;
 
@@ -90,22 +90,22 @@ public class CrmCustomerRespVO {
     @ExcelProperty("详细地址")
     private String detailAddress;
 
-    @Schema(description = "所属行业", requiredMode = Schema.RequiredMode.REQUIRED, example = "13563")
+    @Schema(description = "所属行业，参见 crm_customer_industry 字典", requiredMode = Schema.RequiredMode.REQUIRED, example = "13563")
     @ExcelProperty(value = "所属行业", converter = DictConvert.class)
     @DictFormat(cn.iocoder.yudao.module.crm.enums.DictTypeConstants.CRM_CUSTOMER_INDUSTRY)
     private Integer industryId;
 
-    @Schema(description = "客户等级", requiredMode = Schema.RequiredMode.REQUIRED, example = "13563")
+    @Schema(description = "客户等级，参见 CrmCustomerLevelEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @ExcelProperty(value = "客户等级", converter = DictConvert.class)
     @DictFormat(cn.iocoder.yudao.module.crm.enums.DictTypeConstants.CRM_CUSTOMER_LEVEL)
     private Integer level;
 
-    @Schema(description = "客户来源", requiredMode = Schema.RequiredMode.REQUIRED, example = "13563")
+    @Schema(description = "客户来源，参见 crm_customer_source 字典", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @ExcelProperty(value = "客户来源", converter = DictConvert.class)
     @DictFormat(cn.iocoder.yudao.module.crm.enums.DictTypeConstants.CRM_CUSTOMER_SOURCE)
     private Integer source;
 
-    @Schema(description = "负责人的用户编号", example = "25682")
+    @Schema(description = "备注", example = "随便")
     @ExcelProperty("备注")
     private String remark;
 
@@ -124,7 +124,7 @@ public class CrmCustomerRespVO {
     @ExcelProperty("创建人名字")
     private String creatorName;
 
-    @Schema(description = "距离加入公海时间", example = "1")
+    @Schema(description = "距离进入公海的天数", example = "1")
     private Long poolDay;
 
 }

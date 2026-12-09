@@ -8,10 +8,10 @@ import lombok.Data;
 @Data
 public class CrmProductPageReqVO extends PageParam {
 
-    @Schema(description = "产品名称", example = "李四")
+    @Schema(description = "产品名称，模糊匹配", example = "李四")
     private String name;
 
-    @Schema(description = "状态", example = "1")
+    @Schema(description = "状态，参见 CrmProductStatusEnum 枚举", example = "1")
     private Integer status;
 
 }
