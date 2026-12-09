@@ -22,7 +22,7 @@ public class BpmCommentRespVO {
     @Schema(description = "流程实例编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "4096")
     private String processInstanceId;
 
-    @Schema(description = "评论类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "评论类型，参见 BpmCommentTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     private String type;
 
     @Schema(description = "评论内容", requiredMode = Schema.RequiredMode.REQUIRED, example = "请关注报销发票附件")

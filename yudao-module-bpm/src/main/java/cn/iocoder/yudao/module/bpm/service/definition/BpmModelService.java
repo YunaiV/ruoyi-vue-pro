@@ -17,15 +17,15 @@ import java.util.List;
 public interface BpmModelService {
 
     /**
-     * 获得流程模型列表
+     * 查询流程模型列表
      *
-     * @param name 模型名称
+     * @param name 流程模型名称
      * @return 流程模型列表
      */
     List<Model> getModelList(String name);
 
     /**
-     * 根据分类编码获得流程模型数量
+     * 查询指定分类编码的流程模型数量
      *
      * @param category 分类编码
      * @return 流程模型数量
@@ -33,7 +33,7 @@ public interface BpmModelService {
     Long getModelCountByCategory(String category);
 
     /**
-     * 创建流程模型
+     * 新增流程模型
      *
      * @param modelVO 创建信息
      * @return 创建的流程模型的编号
@@ -57,7 +57,7 @@ public interface BpmModelService {
     BpmModelSaveReqVO exportModel(String id);
 
     /**
-     * 获得流程模块
+     * 查询流程模型
      *
      * @param id 编号
      * @return 流程模型
@@ -65,7 +65,7 @@ public interface BpmModelService {
     Model getModel(String id);
 
     /**
-     * 获得流程模型的 BPMN XML
+     * 查询流程模型的 BPMN XML
      *
      * @param id 编号
      * @return BPMN XML
@@ -73,7 +73,7 @@ public interface BpmModelService {
     byte[] getModelBpmnXML(String id);
 
     /**
-     * 修改流程模型的 BPMN XML
+     * 更新流程模型的 BPMN XML
      *
      * @param id      编号
      * @param bpmnXml BPMN XML
@@ -81,7 +81,7 @@ public interface BpmModelService {
     void updateModelBpmnXml(String id, String bpmnXml);
 
     /**
-     * 修改流程模型
+     * 更新流程模型
      *
      * @param userId 用户编号
      * @param updateReqVO 更新信息
@@ -89,7 +89,7 @@ public interface BpmModelService {
     void updateModel(Long userId, @Valid BpmModelSaveReqVO updateReqVO);
 
     /**
-     * 批量更新模型排序
+     * 批量更新流程模型排序
      *
      * @param userId 用户编号
      * @param ids 编号列表
@@ -97,7 +97,7 @@ public interface BpmModelService {
     void updateModelListSort(Long userId, List<String> ids);
 
     /**
-     * 将流程模型，部署成一个流程定义
+     * 部署流程模型
      *
      * @param userId 用户编号
      * @param id 编号
@@ -105,7 +105,7 @@ public interface BpmModelService {
     void deployModel(Long userId, String id);
 
     /**
-     * 删除模型
+     * 删除流程模型
      *
      * @param userId  用户编号
      * @param id 编号
@@ -113,7 +113,7 @@ public interface BpmModelService {
     void deleteModel(Long userId, String id);
 
     /**
-     * 清理模型，包括流程实例
+     * 清理流程模型，包括流程实例
      *
      * @param userId  用户编号
      * @param id 编号
@@ -121,7 +121,7 @@ public interface BpmModelService {
     void cleanModel(Long userId, String id);
 
     /**
-     * 修改模型的状态，实际更新的部署的流程定义的状态
+     * 更新流程模型状态，实际更新的是已部署的流程定义的状态
      *
      * @param userId 用户编号
      * @param id    编号
@@ -130,7 +130,7 @@ public interface BpmModelService {
     void updateModelState(Long userId, String id, Integer state);
 
     /**
-     * 获得流程定义编号对应的 BPMN Model
+     * 查询流程定义编号对应的 BPMN Model
      *
      * @param processDefinitionId 流程定义编号
      * @return BPMN Model
@@ -140,7 +140,7 @@ public interface BpmModelService {
     // ========== 仿钉钉/飞书的精简模型 =========
 
     /**
-     * 获取仿钉钉流程设计模型结构
+     * 查询仿钉钉流程设计模型
      *
      * @param modelId 流程模型编号
      * @return 仿钉钉流程设计模型结构

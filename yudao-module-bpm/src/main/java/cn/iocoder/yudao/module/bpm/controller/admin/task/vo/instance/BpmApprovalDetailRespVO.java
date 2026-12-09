@@ -16,8 +16,8 @@ import java.util.Map;
 @Data
 public class BpmApprovalDetailRespVO {
 
-    @Schema(description = "流程实例的状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
-    private Integer status; // 参见 BpmProcessInstanceStatusEnum 枚举
+    @Schema(description = "流程实例的状态，参见 BpmProcessInstanceStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    private Integer status;
 
     @Schema(description = "活动节点列表", requiredMode = Schema.RequiredMode.REQUIRED)
     private List<ActivityNode> activityNodes;
@@ -54,11 +54,11 @@ public class BpmApprovalDetailRespVO {
         @Schema(description = "节点名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "发起人")
         private String name;
 
-        @Schema(description = "节点类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
-        private Integer nodeType; // 参见 BpmSimpleModelNodeType 枚举
+        @Schema(description = "节点类型，参见 BpmSimpleModelNodeTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+        private Integer nodeType;
 
-        @Schema(description = "节点状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
-        private Integer status; // 参见 BpmTaskStatusEnum 枚举
+        @Schema(description = "节点状态，参见 BpmTaskStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+        private Integer status;
 
         @Schema(description = "节点的开始时间")
         private LocalDateTime startTime;
@@ -68,8 +68,8 @@ public class BpmApprovalDetailRespVO {
         @Schema(description = "审批节点的任务信息")
         private List<ActivityNodeTask> tasks;
 
-        @Schema(description = "候选人策略", example = "35")
-        private Integer candidateStrategy; // 参见 BpmTaskCandidateStrategyEnum 枚举。主要用于发起时，审批节点、抄送节点自选
+        @Schema(description = "候选人策略，参见 BpmTaskCandidateStrategyEnum 枚举", example = "35")
+        private Integer candidateStrategy; // 主要用于发起时，审批节点、抄送节点自选
 
         @Schema(description = "候选人用户 ID 列表", requiredMode = Schema.RequiredMode.NOT_REQUIRED, example = "1818")
         @JsonIgnore // 不返回，只是方便后续读取，赋值给 candidateUsers
@@ -116,8 +116,8 @@ public class BpmApprovalDetailRespVO {
         @Schema(description = "退回修改的处理人")
         private UserSimpleBaseVO revisionAssigneeUser;
 
-        @Schema(description = "任务状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
-        private Integer status;  // 参见 BpmTaskStatusEnum 枚举
+        @Schema(description = "任务状态，参见 BpmTaskStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+        private Integer status;
 
         @Schema(description = "审批意见", example = "同意")
         private String reason;

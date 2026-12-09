@@ -26,16 +26,16 @@ public interface BpmTaskQueryService {
     // ========== Query 查询相关方法 ==========
 
     /**
-     * 获得待办的流程任务分页
+     * 查询待办的流程任务分页
      *
      * @param userId    用户编号
-     * @param pageReqVO 分页请求
+     * @param pageReqVO 分页查询
      * @return 流程任务分页
      */
     PageResult<Task> getTaskTodoPage(Long userId, BpmTaskPageReqVO pageReqVO);
 
     /**
-     * 获得用户（待办）的任务：
+     * 查询用户（待办）的任务：
      * 1. 根据 taskId 查询待办任务
      * 2. 如果任务不存在（或者已审核），获取指定流程下，首个需要处理任务
      *
@@ -47,25 +47,25 @@ public interface BpmTaskQueryService {
     BpmTaskRespVO getTodoTask(Long userId, String taskId, String processInstanceId);
 
     /**
-     * 获得已办的流程任务分页
+     * 查询已办的流程任务分页
      *
      * @param userId    用户编号
-     * @param pageReqVO 分页请求
+     * @param pageReqVO 分页查询
      * @return 流程任务分页
      */
     PageResult<HistoricTaskInstance> getTaskDonePage(Long userId, BpmTaskPageReqVO pageReqVO);
 
     /**
-     * 获得全部的流程任务分页
+     * 查询全部的流程任务分页
      *
      * @param userId    用户编号
-     * @param pageReqVO 分页请求
+     * @param pageReqVO 分页查询
      * @return 流程任务分页
      */
     PageResult<HistoricTaskInstance> getTaskPage(Long userId, BpmTaskPageReqVO pageReqVO);
 
     /**
-     * 获得流程任务 Map
+     * 查询指定流程实例的流程任务 Map
      *
      * @param processInstanceIds 流程实例的编号数组
      * @return 流程任务 Map
@@ -76,7 +76,7 @@ public interface BpmTaskQueryService {
     }
 
     /**
-     * 获得流程任务列表
+     * 查询指定流程实例的流程任务列表
      *
      * @param processInstanceIds 流程实例的编号数组
      * @return 流程任务列表
@@ -84,7 +84,7 @@ public interface BpmTaskQueryService {
     List<Task> getTaskListByProcessInstanceIds(List<String> processInstanceIds);
 
     /**
-     * 获得指定流程实例的流程任务列表，包括所有状态的
+     * 查询指定流程实例的流程任务列表，包括所有状态的
      *
      * @param processInstanceId 流程实例的编号
      * @param asc               是否升序
@@ -95,8 +95,9 @@ public interface BpmTaskQueryService {
     /**
      * 校验任务是否存在，并且是否是分配给自己的任务
      *
-     * @param userId 用户 id
-     * @param taskId task id
+     * @param userId 用户编号
+     * @param taskId 任务编号
+     * @return 任务
      */
     Task validateTask(Long userId, String taskId);
 
@@ -109,7 +110,7 @@ public interface BpmTaskQueryService {
     Task validateTaskExists(String id);
 
     /**
-     * 获取任务
+     * 查询任务
      *
      * @param id 任务编号
      * @return 任务
@@ -117,7 +118,7 @@ public interface BpmTaskQueryService {
     Task getTask(String id);
 
     /**
-     * 获取历史任务
+     * 查询历史任务
      *
      * @param id 任务编号
      * @return 历史任务
@@ -125,7 +126,7 @@ public interface BpmTaskQueryService {
     HistoricTaskInstance getHistoricTask(String id);
 
     /**
-     * 获取历史任务列表
+     * 按编号查询历史任务列表
      *
      * @param taskIds 任务编号集合
      * @return 历史任务列表
@@ -133,7 +134,7 @@ public interface BpmTaskQueryService {
     List<HistoricTaskInstance> getHistoricTaskList(Collection<String> taskIds);
 
     /**
-     * 获取历史任务 Map
+     * 查询指定编号的历史任务 Map
      *
      * @param taskIds 任务编号集合
      * @return 历史任务 Map
@@ -143,43 +144,44 @@ public interface BpmTaskQueryService {
     }
 
     /**
-     * 根据条件查询正在进行中的任务
+     * 查询指定流程实例中，符合条件的进行中的任务列表
      *
      * @param processInstanceId 流程实例编号，不允许为空
      * @param assigned          是否分配了审批人，允许空
      * @param taskDefineKey     任务定义 Key，允许空
+     * @return 进行中的任务列表
      */
     List<Task> getRunningTaskListByProcessInstanceId(String processInstanceId,
                                                      Boolean assigned,
                                                      String taskDefineKey);
 
     /**
-     * 获取当前任务的可退回的 UserTask 集合
+     * 查询当前任务的可退回的 UserTask 列表
      *
-     * @param id 当前的任务 ID
+     * @param id 当前的任务编号
      * @return 可以退回的节点列表
      */
     List<UserTask> getUserTaskListByReturn(String id);
 
     /**
-     * 获取指定任务的子任务列表（多层）
+     * 查询指定任务的子任务列表（多层）
      *
-     * @param parentTaskId 父任务 ID
+     * @param parentTaskId 父任务编号
      * @param tasks 任务列表
      * @return 子任务列表
      */
     <T extends TaskInfo> List<T> getAllChildrenTaskListByParentTaskId(String parentTaskId, List<T> tasks);
 
     /**
-     * 获取指定任务的子任务列表
+     * 查询指定任务的子任务列表
      *
-     * @param parentTaskId 父任务ID
+     * @param parentTaskId 父任务编号
      * @return 子任务列表
      */
     List<Task> getTaskListByParentTaskId(String parentTaskId);
 
     /**
-     * 获得指定流程实例的活动实例列表
+     * 查询指定流程实例的活动实例列表
      *
      * @param processInstanceId 流程实例的编号
      * @return 活动实例列表
@@ -187,34 +189,33 @@ public interface BpmTaskQueryService {
     List<HistoricActivityInstance> getActivityListByProcessInstanceId(String processInstanceId);
 
     /**
-     * 获得执行编号对应的活动实例
+     * 查询执行编号对应的活动实例列表
      *
      * @param executionId 执行编号
-     * @return 活动实例
+     * @return 活动实例列表
      */
     List<HistoricActivityInstance> getHistoricActivityListByExecutionId(String executionId);
 
     /**
-     * 获得指定流程实例的已完成的流程任务列表，不包含取消状态
+     * 查询指定流程实例的已完成的流程任务列表，不包含取消状态
      *
      * @param processInstanceId 流程实例的编号
      * @return 流程任务列表
      */
     List<HistoricTaskInstance> getFinishedTaskListByProcessInstanceIdWithoutCancel(String processInstanceId);
 
-
     /**
-     * 根据条件获取附件
+     * 查询符合条件的附件列表
      *
-     * @param processInstanceId 流程 id
-     * @param taskIds 任务 id 集合
+     * @param processInstanceId 流程实例编号
+     * @param taskIds 任务编号集合
      * @param attachmentType 附件类型
-     * @return 附件集合
+     * @return 附件列表
      */
     List<Attachment> getAttachmentList(String processInstanceId, Set<String> taskIds, BpmAttachmentTypeEnum attachmentType);
 
     /**
-     * 获得指定用户的退回修改中（WAIT_REVISION）的任务
+     * 查询指定用户的退回修改中（WAIT_REVISION）的任务
      *
      * @param userId            用户编号，即修改人
      * @param processInstanceId 流程实例编号；为空时，不限制流程实例
@@ -224,12 +225,12 @@ public interface BpmTaskQueryService {
     Task getRevisionTask(Long userId, String processInstanceId, String taskId);
 
     /**
-     * 获得指定用户的退回修改中（WAIT_REVISION）的任务分页
+     * 查询指定用户的退回修改中（WAIT_REVISION）的任务分页
      *
      * @param userId 用户编号，即修改人
-     * @param pageVO 分页请求
+     * @param pageReqVO 分页查询
      * @return 任务分页，包含任务变量
      */
-    PageResult<Task> getRevisionTaskPage(Long userId, BpmTaskPageReqVO pageVO);
+    PageResult<Task> getRevisionTaskPage(Long userId, BpmTaskPageReqVO pageReqVO);
 
 }

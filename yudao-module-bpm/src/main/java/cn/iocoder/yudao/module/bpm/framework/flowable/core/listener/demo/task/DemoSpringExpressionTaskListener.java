@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
 public class DemoSpringExpressionTaskListener {
 
     public void notify(DelegateTask delegateTask) {
-        log.info("[execute][task({}) 被调用]", delegateTask.getId());
+        log.info("[notify][task({}) 被调用]", delegateTask.getId());
     }
 
 }

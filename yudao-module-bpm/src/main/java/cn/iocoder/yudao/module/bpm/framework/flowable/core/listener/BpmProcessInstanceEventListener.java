@@ -36,7 +36,7 @@ public class BpmProcessInstanceEventListener extends AbstractFlowableEngineEvent
     @Lazy // 延迟加载，避免循环依赖
     private BpmProcessInstanceUpdateService processInstanceUpdateService;
 
-    public BpmProcessInstanceEventListener(){
+    public BpmProcessInstanceEventListener() {
         super(PROCESS_INSTANCE_EVENTS);
     }
 

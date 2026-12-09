@@ -34,7 +34,7 @@ public class BpmCategoryController {
     private BpmCategoryService categoryService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建流程分类")
+    @Operation(summary = "新增流程分类")
     @PreAuthorize("@ss.hasPermission('bpm:category:create')")
     public CommonResult<Long> createCategory(@Valid @RequestBody BpmCategorySaveReqVO createReqVO) {
         return success(categoryService.createCategory(createReqVO));
@@ -49,7 +49,7 @@ public class BpmCategoryController {
     }
 
     @PutMapping("/update-sort-batch")
-    @Operation(summary = "批量更新流程分类的排序")
+    @Operation(summary = "批量更新流程分类排序")
     @Parameter(name = "ids", description = "分类编号列表", required = true, example = "1,2,3")
     @PreAuthorize("@ss.hasPermission('bpm:category:update')")
     public CommonResult<Boolean> updateCategorySortBatch(@RequestParam("ids") List<Long> ids) {
@@ -67,7 +67,7 @@ public class BpmCategoryController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得流程分类")
+    @Operation(summary = "查询流程分类")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('bpm:category:query')")
     public CommonResult<BpmCategoryRespVO> getCategory(@RequestParam("id") Long id) {
@@ -76,7 +76,7 @@ public class BpmCategoryController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得流程分类分页")
+    @Operation(summary = "查询流程分类分页")
     @PreAuthorize("@ss.hasPermission('bpm:category:query')")
     public CommonResult<PageResult<BpmCategoryRespVO>> getCategoryPage(@Valid BpmCategoryPageReqVO pageReqVO) {
         PageResult<BpmCategoryDO> pageResult = categoryService.getCategoryPage(pageReqVO);
@@ -84,7 +84,7 @@ public class BpmCategoryController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获取流程分类的精简信息列表", description = "只包含被开启的分类，主要用于前端的下拉选项")
+    @Operation(summary = "查询流程分类精简列表", description = "只包含被开启的分类，主要用于前端的下拉选项")
     public CommonResult<List<BpmCategoryRespVO>> getCategorySimpleList() {
         List<BpmCategoryDO> list = categoryService.getCategoryListByStatus(CommonStatusEnum.ENABLE.getStatus());
         list.sort(Comparator.comparingInt(BpmCategoryDO::getSort));

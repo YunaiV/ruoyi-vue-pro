@@ -29,7 +29,7 @@ public class BpmProcessListenerController {
     private BpmProcessListenerService processListenerService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建流程监听器")
+    @Operation(summary = "新增流程监听器")
     @PreAuthorize("@ss.hasPermission('bpm:process-listener:create')")
     public CommonResult<Long> createProcessListener(@Valid @RequestBody BpmProcessListenerSaveReqVO createReqVO) {
         return success(processListenerService.createProcessListener(createReqVO));
@@ -53,7 +53,7 @@ public class BpmProcessListenerController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得流程监听器")
+    @Operation(summary = "查询流程监听器")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('bpm:process-listener:query')")
     public CommonResult<BpmProcessListenerRespVO> getProcessListener(@RequestParam("id") Long id) {
@@ -62,7 +62,7 @@ public class BpmProcessListenerController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得流程监听器分页")
+    @Operation(summary = "查询流程监听器分页")
     @PreAuthorize("@ss.hasPermission('bpm:process-listener:query')")
     public CommonResult<PageResult<BpmProcessListenerRespVO>> getProcessListenerPage(
             @Valid BpmProcessListenerPageReqVO pageReqVO) {

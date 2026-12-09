@@ -56,11 +56,11 @@ public class BpmProcessListenerServiceImpl implements BpmProcessListenerService 
             try {
                 Class<?> clazz = Class.forName(createReqVO.getValue());
                 if (createReqVO.getType().equals(BpmProcessListenerTypeEnum.EXECUTION.getType())
-                    && !JavaDelegate.class.isAssignableFrom(clazz)) {
+                        && !JavaDelegate.class.isAssignableFrom(clazz)) {
                     throw exception(PROCESS_LISTENER_CLASS_IMPLEMENTS_ERROR, createReqVO.getValue(),
                             JavaDelegate.class.getName());
                 } else if (createReqVO.getType().equals(BpmProcessListenerTypeEnum.TASK.getType())
-                    && !TaskListener.class.isAssignableFrom(clazz)) {
+                        && !TaskListener.class.isAssignableFrom(clazz)) {
                     throw exception(PROCESS_LISTENER_CLASS_IMPLEMENTS_ERROR, createReqVO.getValue(),
                             TaskListener.class.getName());
                 }

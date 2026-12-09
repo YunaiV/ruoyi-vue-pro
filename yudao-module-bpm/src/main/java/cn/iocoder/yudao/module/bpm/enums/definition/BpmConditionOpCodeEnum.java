@@ -22,8 +22,17 @@ public enum BpmConditionOpCodeEnum {
     CONTAINS("contain", "包含", " var:contains(%s, %s) "),
     NOT_CONTAINS("!contain", "不包含", " !var:contains(%s, %s) ");
 
+    /**
+     * 操作符
+     */
     private final String code;
+    /**
+     * 描述
+     */
     private final String des;
+    /**
+     * 表达式模板
+     */
     private final String symbol;
 
     public static BpmConditionOpCodeEnum fromCode(String code) {

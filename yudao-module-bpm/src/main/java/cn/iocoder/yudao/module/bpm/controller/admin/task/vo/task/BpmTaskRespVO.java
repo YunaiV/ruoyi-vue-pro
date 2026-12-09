@@ -29,10 +29,10 @@ public class BpmTaskRespVO {
     @Schema(description = "持续时间", example = "1000")
     private Long durationInMillis;
 
-    @Schema(description = "任务状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
-    private Integer status; // 参见 BpmTaskStatusEnum 枚举
+    @Schema(description = "任务状态，参见 BpmTaskStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    private Integer status;
 
-    @Schema(description = "审批理由", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "审批理由", requiredMode = Schema.RequiredMode.REQUIRED, example = "同意")
     private String reason;
 
     @Schema(description = "签名", example = "https://www.iocoder.cn/sign.png")
@@ -94,8 +94,8 @@ public class BpmTaskRespVO {
     @Schema(description = "退回修改的批次编号", example = "a1b2c3") // 待办任务退回修改过时返回，审批时传递
     private String revisionId;
 
-    @Schema(description = "节点类型", example = "10")
-    private Integer nodeType; // 参见 BpmSimpleModelNodeTypeEnum 枚举。
+    @Schema(description = "节点类型，参见 BpmSimpleModelNodeTypeEnum 枚举", example = "10")
+    private Integer nodeType;
 
     @Data
     @Schema(description = "流程实例")

@@ -20,7 +20,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface BpmProcessInstanceQueryService {
 
     /**
-     * 获得流程实例
+     * 查询流程实例
      *
      * @param id 流程实例的编号
      * @return 流程实例
@@ -28,7 +28,7 @@ public interface BpmProcessInstanceQueryService {
     ProcessInstance getProcessInstance(String id);
 
     /**
-     * 获得流程实例列表
+     * 按编号查询流程实例列表
      *
      * @param ids 流程实例的编号集合
      * @return 流程实例列表
@@ -36,17 +36,17 @@ public interface BpmProcessInstanceQueryService {
     List<ProcessInstance> getProcessInstanceList(Set<String> ids);
 
     /**
-     * 获得流程实例 Map
+     * 查询指定编号的流程实例 Map
      *
      * @param ids 流程实例的编号集合
-     * @return 流程实例列表 Map
+     * @return 流程实例 Map
      */
     default Map<String, ProcessInstance> getProcessInstanceMap(Set<String> ids) {
         return convertMap(getProcessInstanceList(ids), ProcessInstance::getProcessInstanceId);
     }
 
     /**
-     * 获得历史的流程实例
+     * 查询历史的流程实例
      *
      * @param id 流程实例的编号
      * @return 历史的流程实例
@@ -54,7 +54,7 @@ public interface BpmProcessInstanceQueryService {
     HistoricProcessInstance getHistoricProcessInstance(String id);
 
     /**
-     * 获得历史的流程实例列表
+     * 按编号查询历史的流程实例列表
      *
      * @param ids 流程实例的编号集合
      * @return 历史的流程实例列表
@@ -62,38 +62,38 @@ public interface BpmProcessInstanceQueryService {
     List<HistoricProcessInstance> getHistoricProcessInstanceList(Set<String> ids);
 
     /**
-     * 获得历史的流程实例 Map
+     * 查询指定编号的历史的流程实例 Map
      *
      * @param ids 流程实例的编号集合
-     * @return 历史的流程实例列表 Map
+     * @return 历史的流程实例 Map
      */
     default Map<String, HistoricProcessInstance> getHistoricProcessInstanceMap(Set<String> ids) {
         return convertMap(getHistoricProcessInstanceList(ids), HistoricProcessInstance::getId);
     }
 
     /**
-     * 获得流程实例的分页
+     * 查询流程实例分页
      *
      * @param userId    用户编号
-     * @param pageReqVO 分页请求
-     * @return 流程实例的分页
+     * @param pageReqVO 分页查询
+     * @return 流程实例分页
      */
     PageResult<HistoricProcessInstance> getProcessInstancePage(Long userId,
                                                                @Valid BpmProcessInstancePageReqVO pageReqVO);
 
     /**
-     * 获取审批详情。
+     * 查询审批详情
      * <p>
      * 可以是准备发起的流程、进行中的流程、已经结束的流程
      *
      * @param loginUserId  登录人的用户编号
      * @param reqVO 请求信息
-     * @return 流程实例的进度
+     * @return 审批详情
      */
     BpmApprovalDetailRespVO getApprovalDetail(Long loginUserId, @Valid BpmApprovalDetailReqVO reqVO);
 
     /**
-     * 获取下一个执行节点信息
+     * 查询下一个执行节点列表
      *
      * @param loginUserId 登录人的用户编号
      * @param reqVO 请求信息
@@ -102,7 +102,7 @@ public interface BpmProcessInstanceQueryService {
     List<BpmApprovalDetailRespVO.ActivityNode> getNextApprovalNodeList(Long loginUserId, @Valid BpmApprovalDetailReqVO reqVO);
 
     /**
-     * 获取流程实例的 BPMN 模型视图
+     * 查询流程实例的 BPMN 模型视图
      *
      * @param id 流程实例的编号
      * @return BPMN 模型视图

@@ -20,7 +20,13 @@ public enum BpmChildProcessMultiInstanceSourceTypeEnum implements ArrayValuable<
     NUMBER_FORM(2, "数字表单"),
     MULTIPLE_FORM(3, "多选表单");
 
+    /**
+     * 类型
+     */
     private final Integer type;
+    /**
+     * 名字
+     */
     private final String name;
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(BpmChildProcessMultiInstanceSourceTypeEnum::getType).toArray(Integer[]::new);

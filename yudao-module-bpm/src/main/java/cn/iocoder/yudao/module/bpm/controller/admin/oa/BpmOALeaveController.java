@@ -37,34 +37,34 @@ public class BpmOALeaveController {
     private BpmOALeaveService leaveService;
 
     @PostMapping("/create")
+    @Operation(summary = "新增请假申请")
     @PreAuthorize("@ss.hasPermission('bpm:oa-leave:create')")
-    @Operation(summary = "创建请求申请")
     public CommonResult<Long> createLeave(@Valid @RequestBody BpmOALeaveCreateReqVO createReqVO) {
         return success(leaveService.createLeave(getLoginUserId(), createReqVO));
     }
 
     @PutMapping("/update")
-    @PreAuthorize("@ss.hasPermission('bpm:oa-leave:create')")
     @Operation(summary = "更新请假申请", description = "只能在审批中修改，审批结果由之后的【通过】处理")
+    @PreAuthorize("@ss.hasPermission('bpm:oa-leave:create')")
     public CommonResult<Boolean> updateLeave(@Valid @RequestBody BpmOALeaveUpdateReqVO updateReqVO) {
         leaveService.updateLeave(updateReqVO);
         return success(true);
     }
 
     @GetMapping("/get")
-    @PreAuthorize("@ss.hasPermission('bpm:oa-leave:query')")
-    @Operation(summary = "获得请假申请")
+    @Operation(summary = "查询请假申请")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
+    @PreAuthorize("@ss.hasPermission('bpm:oa-leave:query')")
     public CommonResult<BpmOALeaveRespVO> getLeave(@RequestParam("id") Long id) {
         BpmOALeaveDO leave = leaveService.getLeave(id);
         return success(BeanUtils.toBean(leave, BpmOALeaveRespVO.class));
     }
 
     @GetMapping("/page")
+    @Operation(summary = "查询请假申请分页")
     @PreAuthorize("@ss.hasPermission('bpm:oa-leave:query')")
-    @Operation(summary = "获得请假申请分页")
-    public CommonResult<PageResult<BpmOALeaveRespVO>> getLeavePage(@Valid BpmOALeavePageReqVO pageVO) {
-        PageResult<BpmOALeaveDO> pageResult = leaveService.getLeavePage(getLoginUserId(), pageVO);
+    public CommonResult<PageResult<BpmOALeaveRespVO>> getLeavePage(@Valid BpmOALeavePageReqVO pageReqVO) {
+        PageResult<BpmOALeaveDO> pageResult = leaveService.getLeavePage(getLoginUserId(), pageReqVO);
         return success(BeanUtils.toBean(pageResult, BpmOALeaveRespVO.class));
     }
 

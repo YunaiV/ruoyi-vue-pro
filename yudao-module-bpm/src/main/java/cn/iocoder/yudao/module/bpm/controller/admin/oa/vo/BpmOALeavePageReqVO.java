@@ -3,8 +3,6 @@ package cn.iocoder.yudao.module.bpm.controller.admin.oa.vo;
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
 import org.springframework.format.annotation.DateTimeFormat;
 
 import java.time.LocalDateTime;
@@ -15,10 +13,10 @@ import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_
 @Data
 public class BpmOALeavePageReqVO extends PageParam {
 
-    @Schema(description = "状态", example = "1")
-    private Integer status; // 参见 BpmProcessInstanceResultEnum 枚举
+    @Schema(description = "状态，参见 BpmProcessInstanceStatusEnum 枚举", example = "1")
+    private Integer status;
 
-    @Schema(description = "请假类型，参见 bpm_oa_type", example = "1")
+    @Schema(description = "请假类型，参见 bpm_oa_leave_type 字典", example = "1")
     private Integer type;
 
     @Schema(description = "原因，模糊匹配", example = "阅读芋道源码")
