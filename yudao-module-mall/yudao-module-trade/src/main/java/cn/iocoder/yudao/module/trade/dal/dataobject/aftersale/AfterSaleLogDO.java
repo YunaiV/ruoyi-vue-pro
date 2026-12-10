@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.trade.dal.dataobject.aftersale;
 import cn.iocoder.yudao.framework.common.enums.UserTypeEnum;
 import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
 import cn.iocoder.yudao.module.trade.enums.aftersale.AfterSaleOperateTypeEnum;
+import cn.iocoder.yudao.module.trade.enums.aftersale.AfterSaleStatusEnum;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -48,10 +49,14 @@ public class AfterSaleLogDO extends BaseDO {
     private Long afterSaleId;
     /**
      * 操作前状态
+     *
+     * 枚举 {@link AfterSaleStatusEnum}
      */
     private Integer beforeStatus;
     /**
      * 操作后状态
+     *
+     * 枚举 {@link AfterSaleStatusEnum}
      */
     private Integer afterStatus;
 

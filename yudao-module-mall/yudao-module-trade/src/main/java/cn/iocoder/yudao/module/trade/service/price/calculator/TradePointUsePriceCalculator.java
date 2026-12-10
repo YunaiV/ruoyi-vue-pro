@@ -83,12 +83,26 @@ public class TradePointUsePriceCalculator implements TradePriceCalculator {
         TradePriceCalculatorHelper.recountAllPrice(result);
     }
 
+    /**
+     * 判断积分抵扣是否开启，并且配置了 1 积分抵扣的金额
+     *
+     * @param config 会员配置
+     * @return 是否开启
+     */
     private boolean isDeductPointEnable(MemberConfigRespDTO config) {
         return config != null &&
                 BooleanUtil.isTrue(config.getPointTradeDeductEnable()) &&  // 积分功能是否启用
                 config.getPointTradeDeductUnitPrice() != null && config.getPointTradeDeductUnitPrice() > 0; // 有没有配置：1 积分抵扣多少分
     }
 
+    /**
+     * 计算积分抵扣的金额，并把使用的积分记录到 result 中
+     *
+     * @param config   会员配置
+     * @param usePoint 用户剩余积分
+     * @param result   价格计算结果
+     * @return 积分抵扣的金额，单位：分
+     */
     private Integer calculatePointPrice(MemberConfigRespDTO config, Integer usePoint, TradePriceCalculateRespBO result) {
         // 每个订单最多可以使用的积分数量
         if (config.getPointTradeDeductMaxPrice() != null && config.getPointTradeDeductMaxPrice() > 0) {

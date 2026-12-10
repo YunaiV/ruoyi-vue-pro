@@ -17,15 +17,15 @@ public interface CombinationRecordApi {
      * 校验是否满足拼团条件
      *
      * @param userId     用户编号
-     * @param activityId 活动编号
+     * @param activityId 拼团活动编号
      * @param headId     团长编号
-     * @param skuId      sku 编号
+     * @param skuId      SKU 编号
      * @param count      数量
      */
     void validateCombinationRecord(Long userId, Long activityId, Long headId, Long skuId, Integer count);
 
     /**
-     * 创建开团记录
+     * 新增拼团记录
      *
      * @param reqDTO 请求 DTO
      * @return 拼团信息
@@ -47,9 +47,9 @@ public interface CombinationRecordApi {
      * 如果校验失败，则抛出业务异常
      *
      * @param userId     用户编号
-     * @param activityId 活动编号
+     * @param activityId 拼团活动编号
      * @param headId     团长编号
-     * @param skuId      sku 编号
+     * @param skuId      SKU 编号
      * @param count      数量
      * @return 拼团信息
      */

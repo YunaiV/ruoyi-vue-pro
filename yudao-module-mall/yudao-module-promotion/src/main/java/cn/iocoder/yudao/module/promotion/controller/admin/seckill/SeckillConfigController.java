@@ -30,7 +30,7 @@ public class SeckillConfigController {
     private SeckillConfigService seckillConfigService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建秒杀时段")
+    @Operation(summary = "新增秒杀时段")
     @PreAuthorize("@ss.hasPermission('promotion:seckill-config:create')")
     public CommonResult<Long> createSeckillConfig(@Valid @RequestBody SeckillConfigCreateReqVO createReqVO) {
         return success(seckillConfigService.createSeckillConfig(createReqVO));
@@ -45,9 +45,9 @@ public class SeckillConfigController {
     }
 
     @PutMapping("/update-status")
-    @Operation(summary = "修改时段配置状态")
+    @Operation(summary = "更新秒杀时段状态")
     @PreAuthorize("@ss.hasPermission('promotion:seckill-config:update')")
-    public CommonResult<Boolean> updateSeckillConfigStatus(@Valid @RequestBody SeckillConfigUpdateStatusReqVo reqVO) {
+    public CommonResult<Boolean> updateSeckillConfigStatus(@Valid @RequestBody SeckillConfigUpdateStatusReqVO reqVO) {
         seckillConfigService.updateSeckillConfigStatus(reqVO.getId(), reqVO.getStatus());
         return success(true);
     }
@@ -62,7 +62,7 @@ public class SeckillConfigController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得秒杀时段")
+    @Operation(summary = "查询秒杀时段")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('promotion:seckill-config:query')")
     public CommonResult<SeckillConfigRespVO> getSeckillConfig(@RequestParam("id") Long id) {
@@ -71,7 +71,7 @@ public class SeckillConfigController {
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获得所有秒杀时段列表")
+    @Operation(summary = "查询秒杀时段列表")
     @PreAuthorize("@ss.hasPermission('promotion:seckill-config:query')")
     public CommonResult<List<SeckillConfigRespVO>> getSeckillConfigList() {
         List<SeckillConfigDO> list = seckillConfigService.getSeckillConfigList();
@@ -79,18 +79,18 @@ public class SeckillConfigController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获得所有开启状态的秒杀时段精简列表", description = "主要用于前端的下拉选项")
-    public CommonResult<List<SeckillConfigSimpleRespVO>> getSeckillConfigSimpleList() {
+    @Operation(summary = "查询秒杀时段精简列表", description = "只包含开启的时段，主要用于前端的下拉选项")
+    public CommonResult<List<SeckillConfigSimpleRespVO>> getSimpleSeckillConfigList() {
         List<SeckillConfigDO> list = seckillConfigService.getSeckillConfigListByStatus(
                 CommonStatusEnum.ENABLE.getStatus());
         return success(SeckillConfigConvert.INSTANCE.convertList1(list));
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得秒杀时间段分页")
+    @Operation(summary = "查询秒杀时段分页")
     @PreAuthorize("@ss.hasPermission('promotion:seckill-config:query')")
-    public CommonResult<PageResult<SeckillConfigRespVO>> getSeckillActivityPage(@Valid SeckillConfigPageReqVO pageVO) {
-        PageResult<SeckillConfigDO> pageResult = seckillConfigService.getSeckillConfigPage(pageVO);
+    public CommonResult<PageResult<SeckillConfigRespVO>> getSeckillConfigPage(@Valid SeckillConfigPageReqVO pageReqVO) {
+        PageResult<SeckillConfigDO> pageResult = seckillConfigService.getSeckillConfigPage(pageReqVO);
         return success(SeckillConfigConvert.INSTANCE.convertPage(pageResult));
     }
 

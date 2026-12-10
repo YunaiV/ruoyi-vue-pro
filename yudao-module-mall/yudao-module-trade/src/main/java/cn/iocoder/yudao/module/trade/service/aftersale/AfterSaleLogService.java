@@ -24,10 +24,10 @@ public interface AfterSaleLogService {
     void createAfterSaleLog(AfterSaleLogCreateReqBO createReqBO);
 
     /**
-     * 获取售后日志
+     * 查询指定售后的日志列表
      *
      * @param afterSaleId 售后编号
-     * @return 售后日志
+     * @return 售后日志列表
      */
     List<AfterSaleLogDO> getAfterSaleLogList(Long afterSaleId);
 

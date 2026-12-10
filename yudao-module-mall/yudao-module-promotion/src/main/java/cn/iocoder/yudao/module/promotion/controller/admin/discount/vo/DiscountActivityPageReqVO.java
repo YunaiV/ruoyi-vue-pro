@@ -16,7 +16,7 @@ public class DiscountActivityPageReqVO extends PageParam {
     @Schema(description = "活动标题", example = "一个标题")
     private String name;
 
-    @Schema(description = "活动状态", example = "1")
+    @Schema(description = "活动状态，参见 CommonStatusEnum 枚举", example = "1")
     private Integer status;
 
     @Schema(description = "创建时间")

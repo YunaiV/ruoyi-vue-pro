@@ -23,36 +23,36 @@ import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_
 import static cn.iocoder.yudao.framework.common.util.date.DateUtils.TIME_ZONE_DEFAULT;
 
 /**
-* 优惠劵模板 Base VO，提供给添加、修改、详细的子 VO 使用
+* 优惠券模板 Base VO，提供给添加、修改、详细的子 VO 使用
 * 如果子 VO 存在差异的字段，请不要添加到这里，影响 Swagger 文档生成
 */
 @Data
 public class CouponTemplateBaseVO {
 
-    @Schema(description = "优惠劵名", requiredMode = Schema.RequiredMode.REQUIRED, example = "春节送送送")
+    @Schema(description = "优惠券名", requiredMode = Schema.RequiredMode.REQUIRED, example = "春节送送送")
     @NotNull(message = "优惠劵名不能为空")
     private String name;
 
     @Schema(description = "优惠券说明", example = "优惠券使用说明")
     private String description;
 
-    @Schema(description = "发行总量", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024") // -1 - 则表示不限制发放数量
+    @Schema(description = "发行总量，-1 表示不限制发放数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     @NotNull(message = "发行总量不能为空")
     private Integer totalCount;
 
-    @Schema(description = "每人限领个数", requiredMode = Schema.RequiredMode.REQUIRED, example = "66") // -1 - 则表示不限制
+    @Schema(description = "每人限领个数，-1 表示不限制", requiredMode = Schema.RequiredMode.REQUIRED, example = "66")
     @NotNull(message = "每人限领个数不能为空")
     private Integer takeLimitCount;
 
-    @Schema(description = "领取方式", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "领取方式，参见 CouponTakeTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "领取方式不能为空")
     private Integer takeType;
 
-    @Schema(description = "是否设置满多少金额可用", requiredMode = Schema.RequiredMode.REQUIRED, example = "100") // 单位：分；0 - 不限制
+    @Schema(description = "是否设置满多少金额可用，单位：分；0 - 不限制", requiredMode = Schema.RequiredMode.REQUIRED, example = "100")
     @NotNull(message = "是否设置满多少金额可用不能为空")
     private Integer usePrice;
 
-    @Schema(description = "商品范围", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "商品范围，参见 PromotionProductScopeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "商品范围不能为空")
     @InEnum(PromotionProductScopeEnum.class)
     private Integer productScope;
@@ -60,7 +60,7 @@ public class CouponTemplateBaseVO {
     @Schema(description = "商品范围编号的数组", example = "[1, 3]")
     private List<Long> productScopeValues;
 
-    @Schema(description = "生效日期类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "生效日期类型，参见 CouponTemplateValidityTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "生效日期类型不能为空")
     @InEnum(CouponTemplateValidityTypeEnum.class)
     private Integer validityType;
@@ -83,19 +83,19 @@ public class CouponTemplateBaseVO {
     @Min(value = 1L, message = "开始天数必须大于 1")
     private Integer fixedEndTerm;
 
-    @Schema(description = "优惠类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "优惠类型，参见 PromotionDiscountTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "优惠类型不能为空")
     @InEnum(PromotionDiscountTypeEnum.class)
     private Integer discountType;
 
-    @Schema(description = "折扣百分比", example = "80") //  例如说，80% 为 80
+    @Schema(description = "折扣百分比，例如说 80% 为 80", example = "80")
     private Integer discountPercent;
 
-    @Schema(description = "优惠金额", example = "10")
+    @Schema(description = "优惠金额，单位：分", example = "10")
     @Min(value = 0, message = "优惠金额需要大于等于 0")
     private Integer discountPrice;
 
-    @Schema(description = "折扣上限", example = "100") // 单位：分，仅在 discountType 为 PERCENT 使用
+    @Schema(description = "折扣上限，单位：分，仅在 discountType 为 PERCENT 使用", example = "100")
     private Integer discountLimitPrice;
 
     @AssertTrue(message = "商品范围编号的数组不能为空")
@@ -137,7 +137,7 @@ public class CouponTemplateBaseVO {
     @JsonIgnore
     public boolean isDiscountPercentValid() {
         return ObjectUtil.notEqual(discountType, PromotionDiscountTypeEnum.PERCENT.getType())
-                || (discountPercent != null && discountPercent >= 1 && discountPercent<= 99);
+                || (discountPercent != null && discountPercent >= 1 && discountPercent <= 99);
     }
 
     @AssertTrue(message = "优惠金额不能为空")

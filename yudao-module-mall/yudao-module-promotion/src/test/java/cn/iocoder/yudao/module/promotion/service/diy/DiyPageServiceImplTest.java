@@ -63,7 +63,7 @@ public class DiyPageServiceImplTest extends BaseDbUnitTest {
             o.setName("芋道首页");
         });
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> diyPageService.createDiyPage(reqVO), DIY_PAGE_NAME_USED, "芋道首页");
     }
 
@@ -89,7 +89,7 @@ public class DiyPageServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         DiyPageUpdateReqVO reqVO = randomPojo(DiyPageUpdateReqVO.class);
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> diyPageService.updateDiyPage(reqVO), DIY_PAGE_NOT_EXISTS);
     }
 
@@ -112,7 +112,7 @@ public class DiyPageServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         Long id = randomLongId();
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> diyPageService.deleteDiyPage(id), DIY_PAGE_NOT_EXISTS);
     }
 

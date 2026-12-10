@@ -39,7 +39,7 @@ public class DeliveryPickUpStoreController {
     private AdminUserApi adminUserApi;
 
     @PostMapping("/create")
-    @Operation(summary = "创建自提门店")
+    @Operation(summary = "新增自提门店")
     @PreAuthorize("@ss.hasPermission('trade:delivery:pick-up-store:create')")
     public CommonResult<Long> createDeliveryPickUpStore(@Valid @RequestBody DeliveryPickUpStoreCreateReqVO createReqVO) {
         return success(deliveryPickUpStoreService.createDeliveryPickUpStore(createReqVO));
@@ -63,7 +63,7 @@ public class DeliveryPickUpStoreController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得自提门店")
+    @Operation(summary = "查询自提门店")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('trade:delivery:pick-up-store:query')")
     public CommonResult<DeliveryPickUpStoreRespVO> getDeliveryPickUpStore(@RequestParam("id") Long id) {
@@ -78,7 +78,7 @@ public class DeliveryPickUpStoreController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获得自提门店精简信息列表")
+    @Operation(summary = "查询自提门店精简列表")
     public CommonResult<List<DeliveryPickUpStoreSimpleRespVO>> getSimpleDeliveryPickUpStoreList() {
         List<DeliveryPickUpStoreDO> list = deliveryPickUpStoreService.getDeliveryPickUpStoreListByStatus(
                 CommonStatusEnum.ENABLE.getStatus());
@@ -86,7 +86,7 @@ public class DeliveryPickUpStoreController {
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获得自提门店列表")
+    @Operation(summary = "查询自提门店列表")
     @Parameter(name = "ids", description = "编号列表", required = true, example = "1024,2048")
     @PreAuthorize("@ss.hasPermission('trade:delivery:pick-up-store:query')")
     public CommonResult<List<DeliveryPickUpStoreRespVO>> getDeliveryPickUpStoreList(@RequestParam("ids") Collection<Long> ids) {
@@ -95,10 +95,10 @@ public class DeliveryPickUpStoreController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得自提门店分页")
+    @Operation(summary = "查询自提门店分页")
     @PreAuthorize("@ss.hasPermission('trade:delivery:pick-up-store:query')")
-    public CommonResult<PageResult<DeliveryPickUpStoreRespVO>> getDeliveryPickUpStorePage(@Valid DeliveryPickUpStorePageReqVO pageVO) {
-        PageResult<DeliveryPickUpStoreDO> pageResult = deliveryPickUpStoreService.getDeliveryPickUpStorePage(pageVO);
+    public CommonResult<PageResult<DeliveryPickUpStoreRespVO>> getDeliveryPickUpStorePage(@Valid DeliveryPickUpStorePageReqVO pageReqVO) {
+        PageResult<DeliveryPickUpStoreDO> pageResult = deliveryPickUpStoreService.getDeliveryPickUpStorePage(pageReqVO);
         return success(DeliveryPickUpStoreConvert.INSTANCE.convertPage(pageResult));
     }
 

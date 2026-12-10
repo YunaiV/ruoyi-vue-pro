@@ -61,6 +61,11 @@ public class DeliveryPickUpStoreServiceImpl implements DeliveryPickUpStoreServic
         deliveryPickUpStoreMapper.deleteById(id);
     }
 
+    /**
+     * 校验自提门店是否存在
+     *
+     * @param id 自提门店编号
+     */
     private void validateDeliveryPickUpStoreExists(Long id) {
         DeliveryPickUpStoreDO deliveryPickUpStore = deliveryPickUpStoreMapper.selectById(id);
         if (deliveryPickUpStore == null) {

@@ -11,16 +11,16 @@ import cn.iocoder.yudao.module.promotion.enums.coupon.CouponTakeTypeEnum;
 import java.util.*;
 
 /**
- * 优惠劵 Service 接口
+ * 优惠券 Service 接口
  *
  * @author 芋道源码
  */
 public interface CouponService {
 
     /**
-     * 使用优惠劵
+     * 使用优惠券
      *
-     * @param id      优惠劵编号
+     * @param id      优惠券编号
      * @param userId  用户编号
      * @param orderId 订单编号
      */
@@ -34,9 +34,9 @@ public interface CouponService {
     void returnUsedCoupon(Long id);
 
     /**
-     * 回收优惠劵
+     * 回收优惠券
      *
-     * @param id 优惠劵编号
+     * @param id 优惠券编号
      */
     void deleteCoupon(Long id);
 
@@ -64,14 +64,14 @@ public interface CouponService {
     /**
      * 【管理员】给指定用户批量发送优惠券
      *
-     * @param giveCoupons  key: 优惠劵模版编号，value：对应的数量
+     * @param giveCoupons key: 优惠券模板编号，value：对应的数量
      * @param userId      用户编号
      * @return 优惠券编号列表
      */
     List<Long> takeCouponsByAdmin(Map<Long, Integer> giveCoupons, Long userId);
 
     /**
-     * 【管理员】作废指定用户的指定优惠劵
+     * 【管理员】作废指定用户的指定优惠券
      *
      * @param giveCouponIds  赠送的优惠券编号
      * @param userId         用户编号
@@ -105,41 +105,41 @@ public interface CouponService {
     // ======================= 查询相关 =======================
 
     /**
-     * 获得未使用的优惠劵数量
+     * 查询未使用的优惠券数量
      *
      * @param userId 用户编号
-     * @return 未使用的优惠劵数量
+     * @return 未使用的优惠券数量
      */
     Long getUnusedCouponCount(Long userId);
 
     /**
-     * 获得优惠劵分页
+     * 查询优惠券分页
      *
      * @param pageReqVO 分页查询
-     * @return 优惠劵分页
+     * @return 优惠券分页
      */
     PageResult<CouponDO> getCouponPage(CouponPageReqVO pageReqVO);
 
     /**
-     * 获得用户的优惠劵列表
+     * 查询指定用户和状态的优惠券列表
      *
      * @param userId 用户编号
-     * @param status 优惠劵状态
-     * @return 优惠劵列表
+     * @param status 优惠券状态
+     * @return 优惠券列表
      */
     List<CouponDO> getCouponList(Long userId, Integer status);
 
     /**
-     * 统计会员领取优惠券的数量
+     * 查询会员领取各优惠券模板的数量 Map
      *
-     * @param templateIds 优惠券模板编号列表
+     * @param templateIds 优惠券模板编号数组
      * @param userId      用户编号
-     * @return 领取优惠券的数量
+     * @return key: 优惠券模板编号，value: 领取数量
      */
     Map<Long, Integer> getTakeCountMapByTemplateIds(Collection<Long> templateIds, Long userId);
 
     /**
-     * 获取会员领取指定优惠券的数量
+     * 查询会员领取指定优惠券模板的数量
      *
      * @param templateId 优惠券模板编号
      * @param userId     用户编号
@@ -151,28 +151,28 @@ public interface CouponService {
     }
 
     /**
-     * 获取用户是否可以领取优惠券
+     * 查询用户是否可以领取各优惠券模板
      *
-     * @param userId    用户编号
-     * @param templates 优惠券列表
-     * @return 是否可以领取
+     * @param userId    用户编号，未登录时为空
+     * @param templates 优惠券模板列表
+     * @return key: 优惠券模板编号，value: 是否可以领取
      */
     Map<Long, Boolean> getUserCanTakeMap(Long userId, List<CouponTemplateDO> templates);
 
     /**
-     * 【会员】获得优惠劵
+     * 【会员】查询优惠券
      *
      * @param userId 用户编号
      * @param id     编号
-     * @return 优惠劵
+     * @return 优惠券
      */
     CouponDO getCoupon(Long userId, Long id);
 
     /**
-     * 【管理员】获得优惠劵
+     * 【管理员】查询优惠券
      *
      * @param id 编号
-     * @return 优惠劵
+     * @return 优惠券
      */
     CouponDO getCoupon(Long id);
 

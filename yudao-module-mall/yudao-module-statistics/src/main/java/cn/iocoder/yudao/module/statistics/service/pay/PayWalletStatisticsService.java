@@ -13,7 +13,7 @@ import java.time.LocalDateTime;
 public interface PayWalletStatisticsService {
 
     /**
-     * 获取钱包统计
+     * 查询钱包统计
      *
      * @param beginTime 起始时间
      * @param endTime   截止时间
@@ -22,7 +22,7 @@ public interface PayWalletStatisticsService {
     WalletSummaryRespBO getWalletSummary(LocalDateTime beginTime, LocalDateTime endTime);
 
     /**
-     * 获取钱包充值统计
+     * 查询钱包充值统计
      *
      * @param beginTime 起始时间
      * @param endTime   截止时间
@@ -31,7 +31,7 @@ public interface PayWalletStatisticsService {
     RechargeSummaryRespBO getUserRechargeSummary(LocalDateTime beginTime, LocalDateTime endTime);
 
     /**
-     * 获取充值金额合计
+     * 查询充值金额合计
      *
      * @return 充值金额合计
      */

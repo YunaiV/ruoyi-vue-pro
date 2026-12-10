@@ -18,10 +18,10 @@ public class ProductSkuRespVO {
     @Schema(description = "销售价格，单位：分", requiredMode = Schema.RequiredMode.REQUIRED, example = "1999")
     private Integer price;
 
-    @Schema(description = "市场价", example = "2999")
+    @Schema(description = "市场价，单位：分", example = "2999")
     private Integer marketPrice;
 
-    @Schema(description = "成本价", example = "19")
+    @Schema(description = "成本价，单位：分", example = "19")
     private Integer costPrice;
 
     @Schema(description = "条形码", example = "15156165456")
@@ -33,10 +33,10 @@ public class ProductSkuRespVO {
     @Schema(description = "库存", requiredMode = Schema.RequiredMode.REQUIRED, example = "200")
     private Integer stock;
 
-    @Schema(description = "商品重量,单位：kg 千克", example = "1.2")
+    @Schema(description = "商品重量，单位：kg 千克", example = "1.2")
     private Double weight;
 
-    @Schema(description = "商品体积,单位：m^3 平米", example = "2.5")
+    @Schema(description = "商品体积，单位：m^3 立方米", example = "2.5")
     private Double volume;
 
     @Schema(description = "一级分销的佣金，单位：分", example = "199")

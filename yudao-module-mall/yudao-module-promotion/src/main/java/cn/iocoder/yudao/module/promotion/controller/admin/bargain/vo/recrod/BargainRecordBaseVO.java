@@ -16,7 +16,7 @@ import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_
 @Data
 public class BargainRecordBaseVO {
 
-    @Schema(description = "砍价活动名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "22690")
+    @Schema(description = "砍价活动编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "22690")
     @NotNull(message = "砍价活动名称不能为空")
     private Long activityId;
 
@@ -40,7 +40,7 @@ public class BargainRecordBaseVO {
     @NotNull(message = "当前砍价，单位：分不能为空")
     private Integer bargainPrice;
 
-    @Schema(description = "砍价状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "砍价状态，参见 BargainRecordStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "砍价状态不能为空")
     private Integer status;
 

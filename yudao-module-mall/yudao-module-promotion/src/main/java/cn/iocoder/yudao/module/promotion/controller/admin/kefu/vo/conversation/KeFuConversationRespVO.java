@@ -25,16 +25,16 @@ public class KeFuConversationRespVO {
     @Schema(description = "最后聊天内容", requiredMode = Schema.RequiredMode.REQUIRED, example = "嗨，您好啊")
     private String lastMessageContent;
 
-    @Schema(description = "最后发送的消息类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "最后发送的消息类型，参见 KeFuMessageContentTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer lastMessageContentType;
 
     @Schema(description = "管理端置顶", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
     private Boolean adminPinned;
 
-    @Schema(description = "用户是否可见", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
+    @Schema(description = "用户是否删除（true 时用户不可见）", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
     private Boolean userDeleted;
 
-    @Schema(description = "管理员是否可见", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
+    @Schema(description = "管理员是否删除（true 时管理员不可见）", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
     private Boolean adminDeleted;
 
     @Schema(description = "管理员未读消息数", requiredMode = Schema.RequiredMode.REQUIRED, example = "6")

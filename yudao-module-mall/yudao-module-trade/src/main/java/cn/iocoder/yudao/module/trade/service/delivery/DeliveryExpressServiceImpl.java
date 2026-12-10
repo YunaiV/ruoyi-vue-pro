@@ -33,7 +33,7 @@ public class DeliveryExpressServiceImpl implements DeliveryExpressService {
 
     @Override
     public Long createDeliveryExpress(DeliveryExpressCreateReqVO createReqVO) {
-        //校验编码是否唯一
+        // 校验编码是否唯一
         validateExpressCodeUnique(createReqVO.getCode(), null);
         // 插入
         DeliveryExpressDO deliveryExpress = DeliveryExpressConvert.INSTANCE.convert(createReqVO);
@@ -46,7 +46,7 @@ public class DeliveryExpressServiceImpl implements DeliveryExpressService {
     public void updateDeliveryExpress(DeliveryExpressUpdateReqVO updateReqVO) {
         // 校验存在
         validateDeliveryExpressExists(updateReqVO.getId());
-        //校验编码是否唯一
+        // 校验编码是否唯一
         validateExpressCodeUnique(updateReqVO.getCode(), updateReqVO.getId());
         // 更新
         DeliveryExpressDO updateObj = DeliveryExpressConvert.INSTANCE.convert(updateReqVO);
@@ -61,6 +61,12 @@ public class DeliveryExpressServiceImpl implements DeliveryExpressService {
         deliveryExpressMapper.deleteById(id);
     }
 
+    /**
+     * 校验快递公司编码是否唯一
+     *
+     * @param code 快递公司编码
+     * @param id   快递公司编号，新增时为 null
+     */
     private void validateExpressCodeUnique(String code, Long id) {
         DeliveryExpressDO express = deliveryExpressMapper.selectByCode(code);
         if (express == null) {
@@ -74,6 +80,12 @@ public class DeliveryExpressServiceImpl implements DeliveryExpressService {
             throw exception(EXPRESS_CODE_DUPLICATE);
         }
     }
+
+    /**
+     * 校验快递公司是否存在
+     *
+     * @param id 快递公司编号
+     */
     private void validateDeliveryExpressExists(Long id) {
         if (deliveryExpressMapper.selectById(id) == null) {
             throw exception(EXPRESS_NOT_EXISTS);

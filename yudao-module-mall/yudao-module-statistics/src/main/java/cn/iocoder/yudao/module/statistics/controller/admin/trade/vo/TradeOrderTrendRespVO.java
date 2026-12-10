@@ -7,7 +7,7 @@ import lombok.Data;
 @Data
 public class TradeOrderTrendRespVO {
 
-    @Schema(description = "日期", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
+    @Schema(description = "日期", requiredMode = Schema.RequiredMode.REQUIRED, example = "2023-12-16")
     private String date;
 
     @Schema(description = "订单数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")

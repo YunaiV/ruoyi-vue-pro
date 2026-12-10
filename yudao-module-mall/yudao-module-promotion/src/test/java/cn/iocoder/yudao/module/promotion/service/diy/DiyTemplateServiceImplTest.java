@@ -97,7 +97,7 @@ public class DiyTemplateServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         DiyTemplateUpdateReqVO reqVO = randomPojo(DiyTemplateUpdateReqVO.class);
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> diyTemplateService.updateDiyTemplate(reqVO), DIY_TEMPLATE_NOT_EXISTS);
     }
 
@@ -136,7 +136,7 @@ public class DiyTemplateServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         Long id = randomLongId();
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> diyTemplateService.deleteDiyTemplate(id), DIY_TEMPLATE_NOT_EXISTS);
     }
 
@@ -150,7 +150,7 @@ public class DiyTemplateServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         Long id = dbDiyTemplate.getId();
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> diyTemplateService.deleteDiyTemplate(id), DIY_TEMPLATE_USED_CANNOT_DELETE);
         // 校验模板、页面都未删除
         assertNotNull(diyTemplateMapper.selectById(id));
@@ -170,7 +170,7 @@ public class DiyTemplateServiceImplTest extends BaseDbUnitTest {
         doCallRealMethod().doThrow(new IllegalStateException("删除页面失败"))
                 .when(diyPageService).deleteDiyPage(anyLong());
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertThrows(IllegalStateException.class, () -> diyTemplateService.deleteDiyTemplate(id));
         // 校验模板、页面都已回滚
         assertNotNull(diyTemplateMapper.selectById(id));

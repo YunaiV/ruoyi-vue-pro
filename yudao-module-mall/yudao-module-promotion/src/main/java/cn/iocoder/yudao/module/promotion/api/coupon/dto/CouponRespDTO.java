@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.promotion.api.coupon.dto;
 
 import cn.iocoder.yudao.module.promotion.enums.common.PromotionDiscountTypeEnum;
+import cn.iocoder.yudao.module.promotion.enums.common.PromotionProductScopeEnum;
 import cn.iocoder.yudao.module.promotion.enums.coupon.CouponStatusEnum;
 import cn.iocoder.yudao.module.promotion.enums.coupon.CouponTakeTypeEnum;
 import lombok.Data;
@@ -9,7 +10,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * 优惠劵 Response DTO
+ * 优惠券 Response DTO
  *
  * @author 芋道源码
  */
@@ -18,19 +19,19 @@ public class CouponRespDTO {
 
     // ========== 基本信息 BEGIN ==========
     /**
-     * 优惠劵编号
+     * 优惠券编号
      */
     private Long id;
     /**
-     * 优惠劵模板编号
+     * 优惠券模板编号
      */
     private Integer templateId;
     /**
-     * 优惠劵名
+     * 优惠券名
      */
     private String name;
     /**
-     * 优惠码状态
+     * 优惠券状态
      *
      * 枚举 {@link CouponStatusEnum}
      */
@@ -68,6 +69,8 @@ public class CouponRespDTO {
     private LocalDateTime validEndTime;
     /**
      * 商品范围
+     *
+     * 枚举 {@link PromotionProductScopeEnum}
      */
     private Integer productScope;
     /**
@@ -79,6 +82,8 @@ public class CouponRespDTO {
     // ========== 使用效果 BEGIN ==========
     /**
      * 折扣类型
+     *
+     * 枚举 {@link PromotionDiscountTypeEnum}
      */
     private Integer discountType;
     /**

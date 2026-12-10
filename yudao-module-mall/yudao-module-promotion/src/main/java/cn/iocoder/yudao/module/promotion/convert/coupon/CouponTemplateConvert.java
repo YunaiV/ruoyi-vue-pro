@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 优惠劵模板 Convert
+ * 优惠券模板 Convert
  *
  * @author 芋道源码
  */

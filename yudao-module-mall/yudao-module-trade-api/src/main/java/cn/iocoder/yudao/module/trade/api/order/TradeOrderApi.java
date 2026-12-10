@@ -13,7 +13,7 @@ import java.util.List;
 public interface TradeOrderApi {
 
     /**
-     * 获得订单列表
+     * 按编号查询订单列表
      *
      * @param ids 订单编号数组
      * @return 订单列表
@@ -21,7 +21,7 @@ public interface TradeOrderApi {
     List<TradeOrderRespDTO> getOrderList(Collection<Long> ids);
 
     /**
-     * 获得订单
+     * 查询订单
      *
      * @param id 订单编号
      * @return 订单

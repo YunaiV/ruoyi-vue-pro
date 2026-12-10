@@ -27,7 +27,7 @@ public class BrokerageWithdrawRespVO {
     @Schema(description = "当前总佣金", requiredMode = Schema.RequiredMode.REQUIRED, example = "18576")
     private Integer totalPrice;
 
-    @Schema(description = "提现类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "提现类型，参见 BrokerageWithdrawTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer type;
 
     @Schema(description = "真实姓名", example = "赵六")
@@ -45,7 +45,7 @@ public class BrokerageWithdrawRespVO {
     @Schema(description = "收款码", example = "https://www.iocoder.cn")
     private String qrCodeUrl;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "状态，参见 BrokerageWithdrawStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer status;
 
     @Schema(description = "审核驳回原因", example = "不对")

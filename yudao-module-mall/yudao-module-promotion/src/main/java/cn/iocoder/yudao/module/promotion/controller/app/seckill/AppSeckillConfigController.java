@@ -28,7 +28,7 @@ public class AppSeckillConfigController {
     private SeckillConfigService configService;
 
     @GetMapping("/list")
-    @Operation(summary = "获得秒杀时间段列表")
+    @Operation(summary = "查询秒杀时段列表")
     @PermitAll
     public CommonResult<List<AppSeckillConfigRespVO>> getSeckillConfigList() {
         List<SeckillConfigDO> list = configService.getSeckillConfigListByStatus(CommonStatusEnum.ENABLE.getStatus());

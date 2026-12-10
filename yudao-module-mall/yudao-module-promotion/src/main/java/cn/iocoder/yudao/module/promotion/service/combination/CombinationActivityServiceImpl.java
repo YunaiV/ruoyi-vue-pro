@@ -82,7 +82,7 @@ public class CombinationActivityServiceImpl implements CombinationActivityServic
     private void validateProductConflict(Long spuId, Long activityId) {
         // 查询所有开启的拼团活动
         List<CombinationActivityDO> activityList = combinationActivityMapper.selectListByStatus(CommonStatusEnum.ENABLE.getStatus());
-        if (activityId != null) { // 时排除自己
+        if (activityId != null) { // 更新时排除自己
             activityList.removeIf(item -> ObjectUtil.equal(item.getId(), activityId));
         }
         // 查找是否有其它活动，选择了该产品

@@ -19,17 +19,17 @@ import java.util.List;
 public interface DiscountActivityService {
 
     /**
-     * 基于指定 SKU 编号数组，获得匹配的限时折扣商品
+     * 查询指定 SKU 匹配的限时折扣商品列表
      *
      * 注意，匹配的条件，仅仅是日期符合，并且处于开启状态
      *
      * @param skuIds SKU 编号数组
-     * @return 匹配的限时折扣商品
+     * @return 限时折扣商品列表
      */
     List<DiscountProductDO> getMatchDiscountProductListBySkuIds(Collection<Long> skuIds);
 
     /**
-     * 创建限时折扣活动
+     * 新增限时折扣活动
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -58,7 +58,7 @@ public interface DiscountActivityService {
     void deleteDiscountActivity(Long id);
 
     /**
-     * 获得限时折扣活动
+     * 查询限时折扣活动
      *
      * @param id 编号
      * @return 限时折扣活动
@@ -66,7 +66,7 @@ public interface DiscountActivityService {
     DiscountActivityDO getDiscountActivity(Long id);
 
     /**
-     * 获得限时折扣活动分页
+     * 查询限时折扣活动分页
      *
      * @param pageReqVO 分页查询
      * @return 限时折扣活动分页
@@ -74,18 +74,18 @@ public interface DiscountActivityService {
     PageResult<DiscountActivityDO> getDiscountActivityPage(DiscountActivityPageReqVO pageReqVO);
 
     /**
-     * 获得活动编号对应的商品列表
+     * 查询指定限时折扣活动的商品列表
      *
-     * @param activityId 活动编号
-     * @return 活动的商品列表
+     * @param activityId 限时折扣活动编号
+     * @return 限时折扣商品列表
      */
     List<DiscountProductDO> getDiscountProductListByActivityId(Long activityId);
 
     /**
-     * 获得活动编号对应的商品列表
+     * 查询指定限时折扣活动的商品列表
      *
-     * @param activityIds 活动编号
-     * @return 活动的商品列表
+     * @param activityIds 限时折扣活动编号数组
+     * @return 限时折扣商品列表
      */
     List<DiscountProductDO> getDiscountProductListByActivityIds(Collection<Long> activityIds);
 

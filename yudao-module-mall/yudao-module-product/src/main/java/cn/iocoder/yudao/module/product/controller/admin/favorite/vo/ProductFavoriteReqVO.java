@@ -5,7 +5,7 @@ import lombok.Data;
 
 import jakarta.validation.constraints.NotNull;
 
-@Schema(description = "管理后台 - 商品收藏的单个 Response VO")
+@Schema(description = "管理后台 - 商品收藏的单个 Request VO")
 @Data
 public class ProductFavoriteReqVO extends  ProductFavoriteBaseVO {
 

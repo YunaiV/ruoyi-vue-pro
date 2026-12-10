@@ -108,6 +108,13 @@ public class DeliveryExpressTemplateServiceImpl implements DeliveryExpressTempla
         }
     }
 
+    /**
+     * 按运费模板，整组更新运费配置：按编号比对，新增、修改、删除
+     *
+     * @param templateId 运费模板编号
+     * @param chargeMode 配送计费方式
+     * @param charges    运费配置列表
+     */
     private void updateExpressTemplateChargeList(Long templateId, Integer chargeMode, List<DeliveryExpressTemplateChargeBaseVO> charges) {
         // 第一步，对比新老数据，获得添加、修改、删除的列表
         List<DeliveryExpressTemplateChargeDO> oldList = expressTemplateChargeMapper.selectListByTemplateId(templateId);
@@ -166,6 +173,11 @@ public class DeliveryExpressTemplateServiceImpl implements DeliveryExpressTempla
         }
     }
 
+    /**
+     * 校验快递运费模板是否存在
+     *
+     * @param id 运费模板编号
+     */
     private void validateDeliveryExpressTemplateExists(Long id) {
         if (expressTemplateMapper.selectById(id) == null) {
             throw exception(EXPRESS_TEMPLATE_NOT_EXISTS);

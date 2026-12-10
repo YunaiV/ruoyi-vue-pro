@@ -18,7 +18,7 @@ public class DiyTemplateRespVO extends DiyTemplateBaseVO {
     @Schema(description = "是否使用", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     private Boolean used;
 
-    @Schema(description = "使用时间", example = "使用时间")
+    @Schema(description = "使用时间")
     private LocalDateTime usedTime;
 
 }

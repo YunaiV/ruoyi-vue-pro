@@ -14,7 +14,7 @@ import jakarta.validation.constraints.NotNull;
 @Data
 public class SeckillProductBaseVO {
 
-    @Schema(description = "商品sku_id", requiredMode = Schema.RequiredMode.REQUIRED, example = "30563")
+    @Schema(description = "商品 SKU 编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "30563")
     @NotNull(message = "商品sku_id不能为空")
     private Long skuId;
 

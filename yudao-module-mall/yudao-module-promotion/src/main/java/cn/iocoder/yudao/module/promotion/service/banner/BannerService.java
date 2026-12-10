@@ -17,7 +17,7 @@ import java.util.List;
 public interface BannerService {
 
     /**
-     * 创建 Banner
+     * 新增 Banner
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -39,7 +39,7 @@ public interface BannerService {
     void deleteBanner(Long id);
 
     /**
-     * 获得 Banner
+     * 查询 Banner
      *
      * @param id 编号
      * @return Banner
@@ -47,22 +47,22 @@ public interface BannerService {
     BannerDO getBanner(Long id);
 
     /**
-     * 获得 Banner 分页
+     * 查询 Banner 分页
      *
      * @param pageReqVO 分页查询
-     * @return Banner分页
+     * @return Banner 分页
      */
     PageResult<BannerDO> getBannerPage(BannerPageReqVO pageReqVO);
 
     /**
      * 增加 Banner 点击量
      *
-     * @param id Banner编号
+     * @param id Banner 编号
      */
     void updateBannerBrowseCountIncr(Long id);
 
     /**
-     * 获得 Banner 列表
+     * 查询指定定位的 Banner 列表
      *
      * @param position 定位
      * @return Banner 列表

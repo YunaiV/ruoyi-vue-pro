@@ -100,6 +100,12 @@ public class RewardActivityServiceImpl implements RewardActivityService {
         rewardActivityMapper.deleteById(id);
     }
 
+    /**
+     * 校验满减送活动是否存在
+     *
+     * @param id 满减送活动编号
+     * @return 满减送活动
+     */
     private RewardActivityDO validateRewardActivityExists(Long id) {
         RewardActivityDO activity = rewardActivityMapper.selectById(id);
         if (activity == null) {
@@ -174,6 +180,12 @@ public class RewardActivityServiceImpl implements RewardActivityService {
         }
     }
 
+    /**
+     * 校验商品范围对应的商品 SPU 或商品分类是否存在
+     *
+     * @param productScope       商品范围
+     * @param productScopeValues 商品范围编号数组
+     */
     private void validateProductScope(Integer productScope, List<Long> productScopeValues) {
         if (Objects.equals(PromotionProductScopeEnum.SPU.getScope(), productScope)) {
             productSpuApi.validateSpuList(productScopeValues);

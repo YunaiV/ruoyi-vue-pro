@@ -60,7 +60,7 @@ public class DeliveryPickUpStoreBaseVO {
     @NotNull(message = "经度不能为空")
     private Double longitude;
 
-    @Schema(description = "门店状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "门店状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "门店状态不能为空")
     @InEnum(CommonStatusEnum.class)
     private Integer status;

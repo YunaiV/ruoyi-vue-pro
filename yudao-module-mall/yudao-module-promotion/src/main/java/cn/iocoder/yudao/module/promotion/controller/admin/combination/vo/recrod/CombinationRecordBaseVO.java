@@ -65,7 +65,7 @@ public class CombinationRecordBaseVO {
     @Schema(description = "已参团人数", requiredMode = Schema.RequiredMode.REQUIRED, example = "5")
     private Integer userCount;
 
-    @Schema(description = "拼团状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "拼团状态，参见 CombinationRecordStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer status;
 
     @Schema(description = "是否虚拟成团", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")

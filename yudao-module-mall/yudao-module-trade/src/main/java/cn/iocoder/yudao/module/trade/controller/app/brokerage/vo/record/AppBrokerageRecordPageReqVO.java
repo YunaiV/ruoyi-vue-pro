@@ -12,7 +12,7 @@ import java.time.LocalDateTime;
 
 import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND;
 
-@Schema(description = "应用 App - 分销记录分页 Request VO")
+@Schema(description = "用户 App - 分销记录分页 Request VO")
 @Data
 public class AppBrokerageRecordPageReqVO extends PageParam {
 
@@ -20,11 +20,11 @@ public class AppBrokerageRecordPageReqVO extends PageParam {
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
     private LocalDateTime[] createTime;
 
-    @Schema(description = "业务类型", example = "1")
+    @Schema(description = "业务类型，参见 BrokerageRecordBizTypeEnum 枚举", example = "1")
     @InEnum(value = BrokerageRecordBizTypeEnum.class, message = "业务类型必须是 {value}")
     private Integer bizType;
 
-    @Schema(description = "状态", example = "1")
+    @Schema(description = "状态，参见 BrokerageRecordStatusEnum 枚举", example = "1")
     @InEnum(value = BrokerageRecordStatusEnum.class, message = "状态必须是 {value}")
     private Integer status;
 

@@ -39,7 +39,7 @@ public class TradeStatisticsDO extends BaseDO {
      */
     private Integer orderCreateCount;
     /**
-     * 支付订单商品数
+     * 支付订单数
      */
     private Integer orderPayCount;
     /**

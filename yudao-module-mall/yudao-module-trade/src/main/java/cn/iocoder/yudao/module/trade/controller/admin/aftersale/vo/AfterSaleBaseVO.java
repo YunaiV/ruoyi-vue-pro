@@ -21,15 +21,15 @@ public class AfterSaleBaseVO {
     @NotNull(message = "售后流水号不能为空")
     private String no;
 
-    @Schema(description = "售后状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
+    @Schema(description = "售后状态，参见 AfterSaleStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     @NotNull(message = "售后状态不能为空")
     private Integer status;
 
-    @Schema(description = "售后类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "20")
+    @Schema(description = "售后类型，参见 AfterSaleTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "20")
     @NotNull(message = "售后类型不能为空")
     private Integer type;
 
-    @Schema(description = "售后方式", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
+    @Schema(description = "售后方式，参见 AfterSaleWayEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     @NotNull(message = "售后方式不能为空")
     private Integer way;
 

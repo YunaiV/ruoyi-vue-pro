@@ -32,8 +32,6 @@ import static org.mockito.Mockito.when;
  */
 public class TradePriceServiceImplTest extends BaseMockitoUnitTest {
 
-    // DONE @AI：我记得有个 validatorutils 还是啥？可以简化这个？（已去掉自建的 Validator，改用 ValidationUtils#validate，校验失败时抛出 ConstraintViolationException）
-
     @InjectMocks
     private TradePriceServiceImpl tradePriceService;
 
@@ -134,7 +132,6 @@ public class TradePriceServiceImplTest extends BaseMockitoUnitTest {
         assertEquals(skuList.get(2).getProperties(), calculateRespBO.getItems().get(2).getProperties());
     }
 
-    // DONE @AI：VO 不做单测；（原在 AppTradeOrderSettlementReqVOTest，已删除该 VO 单测类，VO 的参数校验由实际 Controller 的 MVC 验证覆盖；这里只保留结算 BO 的购买数量校验）
     @Test
     public void testValidateCalculateReqBO_itemCountInvalid() {
         for (Integer count : Arrays.asList(-1, 0, null)) {

@@ -16,7 +16,7 @@ public class DiyPageBaseVO {
     @Schema(description = "装修模板编号", example = "26179")
     private Long templateId;
 
-    @Schema(description = "页面名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "王五")
+    @Schema(description = "页面名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "首页")
     @NotNull(message = "页面名称不能为空")
     private String name;
 

@@ -5,7 +5,7 @@ import lombok.Data;
 
 import jakarta.validation.constraints.NotNull;
 
-@Schema(description = "管理后台 - 优惠劵模板更新 Request VO")
+@Schema(description = "管理后台 - 优惠券模板更新 Request VO")
 @Data
 public class CouponTemplateUpdateReqVO extends CouponTemplateBaseVO {
 

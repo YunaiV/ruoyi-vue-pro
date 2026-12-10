@@ -57,7 +57,7 @@ public class TradeOrderItemDO extends BaseDO {
     /**
      * 商品 SPU 名称
      *
-     * 冗余 ProductSkuDO 的 spuName 编号
+     * 冗余 ProductSpuDO 的 name 字段
      */
     private String spuName;
     /**
@@ -130,7 +130,7 @@ public class TradeOrderItemDO extends BaseDO {
     // ========== 营销基本信息 ==========
 
     /**
-     * 优惠劵减免金额，单位：分
+     * 优惠券减免金额，单位：分
      *
      * 对应 taobao 的 trade.coupon_fee 字段
      */

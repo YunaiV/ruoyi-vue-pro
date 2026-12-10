@@ -17,7 +17,7 @@ import java.util.List;
 public interface ArticleCategoryService {
 
     /**
-     * 创建文章分类
+     * 新增文章分类
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -39,7 +39,7 @@ public interface ArticleCategoryService {
     void deleteArticleCategory(Long id);
 
     /**
-     * 获得文章分类
+     * 查询文章分类
      *
      * @param id 编号
      * @return 文章分类
@@ -47,7 +47,7 @@ public interface ArticleCategoryService {
     ArticleCategoryDO getArticleCategory(Long id);
 
     /**
-     * 获得文章分类分页
+     * 查询文章分类分页
      *
      * @param pageReqVO 分页查询
      * @return 文章分类分页
@@ -55,7 +55,7 @@ public interface ArticleCategoryService {
     PageResult<ArticleCategoryDO> getArticleCategoryPage(ArticleCategoryPageReqVO pageReqVO);
 
     /**
-     * 获得指定状态的文章分类列表
+     * 查询指定状态的文章分类列表
      *
      * @param status 状态
      * @return 文章分类列表

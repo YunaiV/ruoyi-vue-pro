@@ -58,13 +58,13 @@ public class AppTradeOrderController {
     private TradeOrderProperties tradeOrderProperties;
 
     @GetMapping("/settlement")
-    @Operation(summary = "获得订单结算信息")
+    @Operation(summary = "查询订单结算信息")
     public CommonResult<AppTradeOrderSettlementRespVO> settlementOrder(@Valid AppTradeOrderSettlementReqVO settlementReqVO) {
         return success(tradeOrderUpdateService.settlementOrder(getLoginUserId(), settlementReqVO));
     }
 
     @GetMapping("/settlement-product")
-    @Operation(summary = "获得商品结算信息", description = "用于商品列表、商品详情，获得参与活动后的价格信息")
+    @Operation(summary = "查询商品结算信息", description = "用于商品列表、商品详情，获得参与活动后的价格信息")
     @Parameter(name = "spuIds", description = "商品 SPU 编号数组")
     @PermitAll
     public CommonResult<List<AppTradeProductSettlementRespVO>> settlementProduct(@RequestParam("spuIds") List<Long> spuIds) {
@@ -72,7 +72,7 @@ public class AppTradeOrderController {
     }
 
     @PostMapping("/create")
-    @Operation(summary = "创建订单")
+    @Operation(summary = "新增交易订单")
     public CommonResult<AppTradeOrderCreateRespVO> createOrder(@Valid @RequestBody AppTradeOrderCreateReqVO createReqVO) {
         TradeOrderDO order = tradeOrderUpdateService.createOrder(getLoginUserId(), createReqVO);
         return success(new AppTradeOrderCreateRespVO().setId(order.getId()).setPayOrderId(order.getPayOrderId()));
@@ -88,7 +88,7 @@ public class AppTradeOrderController {
     }
 
     @GetMapping("/get-detail")
-    @Operation(summary = "获得交易订单")
+    @Operation(summary = "查询交易订单详情")
     @Parameters({
             @Parameter(name = "id", description = "交易订单编号"),
             @Parameter(name = "sync", description = "是否同步支付状态", example = "true")
@@ -118,7 +118,7 @@ public class AppTradeOrderController {
     }
 
     @GetMapping("/get-express-track-list")
-    @Operation(summary = "获得交易订单的物流轨迹")
+    @Operation(summary = "查询交易订单的物流轨迹列表")
     @Parameter(name = "id", description = "交易订单编号")
     public CommonResult<List<AppOrderExpressTrackRespDTO>> getOrderExpressTrackList(@RequestParam("id") Long id) {
         return success(TradeOrderConvert.INSTANCE.convertList02(
@@ -126,10 +126,10 @@ public class AppTradeOrderController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得交易订单分页")
-    public CommonResult<PageResult<AppTradeOrderPageItemRespVO>> getOrderPage(AppTradeOrderPageReqVO reqVO) {
+    @Operation(summary = "查询交易订单分页")
+    public CommonResult<PageResult<AppTradeOrderPageItemRespVO>> getOrderPage(AppTradeOrderPageReqVO pageReqVO) {
         // 查询订单
-        PageResult<TradeOrderDO> pageResult = tradeOrderQueryService.getOrderPage(getLoginUserId(), reqVO);
+        PageResult<TradeOrderDO> pageResult = tradeOrderQueryService.getOrderPage(getLoginUserId(), pageReqVO);
         // 查询订单项
         List<TradeOrderItemDO> orderItems = tradeOrderQueryService.getOrderItemListByOrderIds(
                 convertSet(pageResult.getList(), TradeOrderDO::getId));
@@ -138,7 +138,7 @@ public class AppTradeOrderController {
     }
 
     @GetMapping("/get-count")
-    @Operation(summary = "获得交易订单数量")
+    @Operation(summary = "查询交易订单数量")
     public CommonResult<Map<String, Long>> getOrderCount() {
         Map<String, Long> orderCount = Maps.newLinkedHashMapWithExpectedSize(5);
         // 全部
@@ -184,10 +184,8 @@ public class AppTradeOrderController {
         return success(true);
     }
 
-    // ========== 订单项 ==========
-
     @GetMapping("/item/get")
-    @Operation(summary = "获得交易订单项")
+    @Operation(summary = "查询交易订单项")
     @Parameter(name = "id", description = "交易订单项编号")
     public CommonResult<AppTradeOrderItemRespVO> getOrderItem(@RequestParam("id") Long id) {
         TradeOrderItemDO item = tradeOrderQueryService.getOrderItem(getLoginUserId(), id);
@@ -195,7 +193,7 @@ public class AppTradeOrderController {
     }
 
     @PostMapping("/item/create-comment")
-    @Operation(summary = "创建交易订单项的评价")
+    @Operation(summary = "新增交易订单项的评价")
     public CommonResult<Long> createOrderItemComment(@RequestBody AppTradeOrderItemCommentCreateReqVO createReqVO) {
         return success(tradeOrderUpdateService.createOrderItemCommentByMember(getLoginUserId(), createReqVO));
     }

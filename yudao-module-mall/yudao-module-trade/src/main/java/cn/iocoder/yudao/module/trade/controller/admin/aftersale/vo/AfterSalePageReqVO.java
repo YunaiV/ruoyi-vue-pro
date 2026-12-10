@@ -23,19 +23,19 @@ public class AfterSalePageReqVO extends PageParam {
     @Schema(description = "售后流水号", example = "202211190847450020500077")
     private String no;
 
-    @Schema(description = "售后状态", example = "10")
+    @Schema(description = "售后状态，参见 AfterSaleStatusEnum 枚举", example = "10")
     @InEnum(value = AfterSaleStatusEnum.class, message = "售后状态必须是 {value}")
     private Integer status;
 
-    @Schema(description = "售后类型", example = "20")
+    @Schema(description = "售后类型，参见 AfterSaleTypeEnum 枚举", example = "20")
     @InEnum(value = AfterSaleTypeEnum.class, message = "售后类型必须是 {value}")
     private Integer type;
 
-    @Schema(description = "售后方式", example = "10")
+    @Schema(description = "售后方式，参见 AfterSaleWayEnum 枚举", example = "10")
     @InEnum(value = AfterSaleWayEnum.class, message = "售后方式必须是 {value}")
     private Integer way;
 
-    @Schema(description = "订单编号", example = "18078")
+    @Schema(description = "订单流水号", example = "2022111917190001")
     private String orderNo;
 
     @Schema(description = "商品 SPU 名称", example = "李四")

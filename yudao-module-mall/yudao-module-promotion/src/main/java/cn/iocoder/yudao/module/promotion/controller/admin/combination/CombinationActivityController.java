@@ -48,7 +48,7 @@ public class CombinationActivityController {
     private ProductSpuApi productSpuApi;
 
     @PostMapping("/create")
-    @Operation(summary = "创建拼团活动")
+    @Operation(summary = "新增拼团活动")
     @PreAuthorize("@ss.hasPermission('promotion:combination-activity:create')")
     public CommonResult<Long> createCombinationActivity(@Valid @RequestBody CombinationActivityCreateReqVO createReqVO) {
         return success(combinationActivityService.createCombinationActivity(createReqVO));
@@ -81,7 +81,7 @@ public class CombinationActivityController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得拼团活动")
+    @Operation(summary = "查询拼团活动")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('promotion:combination-activity:query')")
     public CommonResult<CombinationActivityRespVO> getCombinationActivity(@RequestParam("id") Long id) {
@@ -91,7 +91,7 @@ public class CombinationActivityController {
     }
 
     @GetMapping("/list-by-ids")
-    @Operation(summary = "获得拼团活动列表，基于活动编号数组")
+    @Operation(summary = "查询指定编号的拼团活动列表")
     @Parameter(name = "ids", description = "活动编号数组", required = true, example = "[1024, 1025]")
     public CommonResult<List<CombinationActivityRespVO>> getCombinationActivityListByIds(@RequestParam("ids") List<Long> ids) {
         // 1. 获得开启的活动列表
@@ -108,12 +108,12 @@ public class CombinationActivityController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得拼团活动分页")
+    @Operation(summary = "查询拼团活动分页")
     @PreAuthorize("@ss.hasPermission('promotion:combination-activity:query')")
     public CommonResult<PageResult<CombinationActivityPageItemRespVO>> getCombinationActivityPage(
-            @Valid CombinationActivityPageReqVO pageVO) {
+            @Valid CombinationActivityPageReqVO pageReqVO) {
         // 查询拼团活动
-        PageResult<CombinationActivityDO> pageResult = combinationActivityService.getCombinationActivityPage(pageVO);
+        PageResult<CombinationActivityDO> pageResult = combinationActivityService.getCombinationActivityPage(pageReqVO);
         if (CollUtil.isEmpty(pageResult.getList())) {
             return success(PageResult.empty(pageResult.getTotal()));
         }

@@ -34,7 +34,7 @@ public class DiyTemplateController {
     private DiyPageService diyPageService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建装修模板")
+    @Operation(summary = "新增装修模板")
     @PreAuthorize("@ss.hasPermission('promotion:diy-template:create')")
     public CommonResult<Long> createDiyTemplate(@Valid @RequestBody DiyTemplateCreateReqVO createReqVO) {
         return success(diyTemplateService.createDiyTemplate(createReqVO));
@@ -66,7 +66,7 @@ public class DiyTemplateController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得装修模板")
+    @Operation(summary = "查询装修模板")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('promotion:diy-template:query')")
     public CommonResult<DiyTemplateRespVO> getDiyTemplate(@RequestParam("id") Long id) {
@@ -75,16 +75,16 @@ public class DiyTemplateController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得装修模板分页")
+    @Operation(summary = "查询装修模板分页")
     @PreAuthorize("@ss.hasPermission('promotion:diy-template:query')")
-    public CommonResult<PageResult<DiyTemplateRespVO>> getDiyTemplatePage(@Valid DiyTemplatePageReqVO pageVO) {
-        PageResult<DiyTemplateDO> pageResult = diyTemplateService.getDiyTemplatePage(pageVO);
+    public CommonResult<PageResult<DiyTemplateRespVO>> getDiyTemplatePage(@Valid DiyTemplatePageReqVO pageReqVO) {
+        PageResult<DiyTemplateDO> pageResult = diyTemplateService.getDiyTemplatePage(pageReqVO);
         return success(DiyTemplateConvert.INSTANCE.convertPage(pageResult));
     }
 
     // TODO @疯狂：这个要不和 getDiyTemplate 合并，然后 DiyTemplateRespVO 里面直接把 DiyPagePropertyRespVO 也加上。减少 VO 好了，管理后台 get 多返回点数据，也问题不大的。目的，还是想尽可能降低大家的理解成本哈；
     @GetMapping("/get-property")
-    @Operation(summary = "获得装修模板属性")
+    @Operation(summary = "查询装修模板属性")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('promotion:diy-template:query')")
     public CommonResult<DiyTemplatePropertyRespVO> getDiyTemplateProperty(@RequestParam("id") Long id) {

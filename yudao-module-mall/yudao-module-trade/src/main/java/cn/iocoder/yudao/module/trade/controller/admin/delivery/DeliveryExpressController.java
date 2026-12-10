@@ -35,7 +35,7 @@ public class DeliveryExpressController {
     private DeliveryExpressService deliveryExpressService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建快递公司")
+    @Operation(summary = "新增快递公司")
     @PreAuthorize("@ss.hasPermission('trade:delivery:express:create')")
     public CommonResult<Long> createDeliveryExpress(@Valid @RequestBody DeliveryExpressCreateReqVO createReqVO) {
         return success(deliveryExpressService.createDeliveryExpress(createReqVO));
@@ -59,7 +59,7 @@ public class DeliveryExpressController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得快递公司")
+    @Operation(summary = "查询快递公司")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('trade:delivery:express:query')")
     public CommonResult<DeliveryExpressRespVO> getDeliveryExpress(@RequestParam("id") Long id) {
@@ -68,17 +68,17 @@ public class DeliveryExpressController {
     }
 
     @GetMapping("/list-all-simple")
-    @Operation(summary = "获取快递公司精简信息列表", description = "主要用于前端的下拉选项")
+    @Operation(summary = "查询快递公司精简列表", description = "主要用于前端的下拉选项")
     public CommonResult<List<DeliveryExpressSimpleRespVO>> getSimpleDeliveryExpressList() {
         List<DeliveryExpressDO> list = deliveryExpressService.getDeliveryExpressListByStatus(CommonStatusEnum.ENABLE.getStatus());
         return success(DeliveryExpressConvert.INSTANCE.convertList1(list));
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得快递公司分页")
+    @Operation(summary = "查询快递公司分页")
     @PreAuthorize("@ss.hasPermission('trade:delivery:express:query')")
-    public CommonResult<PageResult<DeliveryExpressRespVO>> getDeliveryExpressPage(@Valid DeliveryExpressPageReqVO pageVO) {
-        PageResult<DeliveryExpressDO> pageResult = deliveryExpressService.getDeliveryExpressPage(pageVO);
+    public CommonResult<PageResult<DeliveryExpressRespVO>> getDeliveryExpressPage(@Valid DeliveryExpressPageReqVO pageReqVO) {
+        PageResult<DeliveryExpressDO> pageResult = deliveryExpressService.getDeliveryExpressPage(pageReqVO);
         return success(DeliveryExpressConvert.INSTANCE.convertPage(pageResult));
     }
 

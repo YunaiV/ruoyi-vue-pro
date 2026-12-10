@@ -24,7 +24,7 @@ public interface BrokerageWithdrawService {
     /**
      * 【管理员】审核佣金提现
      *
-     * @param id          佣金编号
+     * @param id          提现编号
      * @param status      审核状态
      * @param auditReason 驳回原因
      * @param userIp 操作 IP
@@ -32,7 +32,7 @@ public interface BrokerageWithdrawService {
     void auditBrokerageWithdraw(Long id, BrokerageWithdrawStatusEnum status, String auditReason, String userIp);
 
     /**
-     * 获得佣金提现
+     * 查询佣金提现
      *
      * @param id 编号
      * @return 佣金提现
@@ -40,7 +40,7 @@ public interface BrokerageWithdrawService {
     BrokerageWithdrawDO getBrokerageWithdraw(Long id);
 
     /**
-     * 获得佣金提现分页
+     * 查询佣金提现分页
      *
      * @param pageReqVO 分页查询
      * @return 佣金提现分页
@@ -48,7 +48,7 @@ public interface BrokerageWithdrawService {
     PageResult<BrokerageWithdrawDO> getBrokerageWithdrawPage(BrokerageWithdrawPageReqVO pageReqVO);
 
     /**
-     * 【会员】创建佣金提现
+     * 【会员】新增佣金提现
      *
      * @param userId      会员用户编号
      * @param createReqVO 创建信息

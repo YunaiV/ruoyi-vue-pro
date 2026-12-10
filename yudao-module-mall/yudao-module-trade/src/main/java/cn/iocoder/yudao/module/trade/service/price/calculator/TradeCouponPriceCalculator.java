@@ -28,7 +28,7 @@ import static cn.iocoder.yudao.module.trade.enums.ErrorCodeConstants.PRICE_CALCU
 import static cn.iocoder.yudao.module.trade.enums.ErrorCodeConstants.PRICE_CALCULATE_COUPON_NOT_MATCH_NORMAL_ORDER;
 
 /**
- * 优惠劵的 {@link TradePriceCalculator} 实现类
+ * 优惠券的 {@link TradePriceCalculator} 实现类
  *
  * @author 芋道源码
  */
@@ -41,7 +41,7 @@ public class TradeCouponPriceCalculator implements TradePriceCalculator {
 
     @Override
     public void calculate(TradePriceCalculateReqBO param, TradePriceCalculateRespBO result) {
-        // 只有【普通】订单，才允许使用优惠劵
+        // 只有【普通】订单，才允许使用优惠券
         if (ObjectUtil.notEqual(result.getType(), TradeOrderTypeEnum.NORMAL.getType())) {
             if (param.getCouponId() != null) {
                 throw exception(PRICE_CALCULATE_COUPON_NOT_MATCH_NORMAL_ORDER);
@@ -49,13 +49,13 @@ public class TradeCouponPriceCalculator implements TradePriceCalculator {
             return;
         }
 
-        // 1.1 加载用户的优惠劵列表
+        // 1.1 加载用户的优惠券列表
         List<CouponRespDTO> coupons = couponApi.getCouponListByUserId(param.getUserId(), CouponStatusEnum.UNUSED.getStatus());
         coupons.removeIf(coupon -> LocalDateTimeUtils.beforeNow(coupon.getValidEndTime()));
-        // 1.2 计算优惠劵的使用条件
+        // 1.2 计算优惠券的使用条件
         result.setCoupons(calculateCoupons(coupons, result));
 
-        // 2. 校验优惠劵是否可用
+        // 2. 校验优惠券是否可用
         if (param.getCouponId() == null) {
             return;
         }
@@ -75,7 +75,7 @@ public class TradeCouponPriceCalculator implements TradePriceCalculator {
         // 3.2 计算分摊的优惠金额
         List<Integer> divideCouponPrices = TradePriceCalculatorHelper.dividePrice(orderItems, couponPrice);
 
-        // 4.1 记录使用的优惠劵
+        // 4.1 记录使用的优惠券
         result.setCouponId(param.getCouponId());
         // 4.2 记录优惠明细
         TradePriceCalculatorHelper.addPromotion(result, orderItems,
@@ -92,26 +92,26 @@ public class TradeCouponPriceCalculator implements TradePriceCalculator {
     }
 
     /**
-     * 计算用户的优惠劵列表（可用 + 不可用）
+     * 计算用户的优惠券列表（可用 + 不可用）
      *
-     * @param coupons 优惠劵
+     * @param coupons 优惠券列表
      * @param result 计算结果
-     * @return 优惠劵列表
+     * @return 优惠券列表
      */
     private List<TradePriceCalculateRespBO.Coupon> calculateCoupons(List<CouponRespDTO> coupons,
                                                                     TradePriceCalculateRespBO result) {
         return convertList(coupons, coupon -> {
             TradePriceCalculateRespBO.Coupon matchCoupon = BeanUtils.toBean(coupon, TradePriceCalculateRespBO.Coupon.class);
-            // 1.1 优惠劵未到使用时间
+            // 1.1 优惠券未到使用时间
             if (LocalDateTimeUtils.afterNow(coupon.getValidStartTime())) {
                 return matchCoupon.setMatch(false).setMismatchReason("优惠劵未到使用时间");
             }
-            // 1.2 优惠劵没有匹配的商品
+            // 1.2 优惠券没有匹配的商品
             List<TradePriceCalculateRespBO.OrderItem> orderItems = filterMatchCouponOrderItems(result, coupon);
             if (CollUtil.isEmpty(orderItems)) {
                 return matchCoupon.setMatch(false).setMismatchReason("优惠劵没有匹配的商品");
             }
-            // 1.3 差 %1$,.2f 元可用优惠劵
+            // 1.3 订单金额未达到优惠券的使用门槛
             Integer totalPayPrice = TradePriceCalculatorHelper.calculateTotalPayPrice(orderItems);
             if (totalPayPrice < coupon.getUsePrice()) {
                 return matchCoupon.setMatch(false)
@@ -128,6 +128,13 @@ public class TradeCouponPriceCalculator implements TradePriceCalculator {
         });
     }
 
+    /**
+     * 计算优惠券的优惠金额
+     *
+     * @param coupon        优惠券
+     * @param totalPayPrice 可优惠的订单项应付总金额，单位：分
+     * @return 优惠金额，单位：分
+     */
     private Integer getCouponPrice(CouponRespDTO coupon, Integer totalPayPrice) {
         if (PromotionDiscountTypeEnum.PRICE.getType().equals(coupon.getDiscountType())) { // 减价
             return coupon.getDiscountPrice();
@@ -140,10 +147,10 @@ public class TradeCouponPriceCalculator implements TradePriceCalculator {
     }
 
     /**
-     * 获得优惠劵可使用的订单项（商品）列表
+     * 筛选优惠券可使用的订单项（商品）列表
      *
      * @param result 计算结果
-     * @param coupon 优惠劵
+     * @param coupon 优惠券
      * @return 订单项（商品）列表
      */
     private List<TradePriceCalculateRespBO.OrderItem> filterMatchCouponOrderItems(TradePriceCalculateRespBO result,

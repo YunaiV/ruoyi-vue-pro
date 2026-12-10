@@ -51,15 +51,15 @@ public class DiscountActivityBaseVO {
         @NotNull(message = "商品 SKU 编号不能为空")
         private Long skuId;
 
-        @Schema(description = "优惠类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+        @Schema(description = "优惠类型，参见 PromotionDiscountTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
         @NotNull(message = "优惠类型不能为空")
         @InEnum(PromotionDiscountTypeEnum.class)
         private Integer discountType;
 
-        @Schema(description = "折扣百分比", example = "80") // 例如说，80% 为 80
+        @Schema(description = "折扣百分比，例如说 80% 为 80", example = "80")
         private Integer discountPercent;
 
-        @Schema(description = "优惠金额", example = "10")
+        @Schema(description = "优惠金额，单位：分", example = "10")
         @Min(value = 0, message = "优惠金额需要大于等于 0")
         private Integer discountPrice;
 

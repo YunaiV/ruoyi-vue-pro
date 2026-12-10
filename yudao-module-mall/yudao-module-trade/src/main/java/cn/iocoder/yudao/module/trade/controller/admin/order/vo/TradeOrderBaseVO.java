@@ -23,10 +23,10 @@ public class TradeOrderBaseVO {
     @Schema(description = "下单时间", requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime createTime;
 
-    @Schema(description = "订单类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "订单类型，参见 TradeOrderTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer type;
 
-    @Schema(description = "订单来源", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "订单来源，参见 TerminalEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer terminal;
 
     @Schema(description = "用户编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "2048")
@@ -38,7 +38,7 @@ public class TradeOrderBaseVO {
     @Schema(description = "用户备注", requiredMode = Schema.RequiredMode.REQUIRED, example = "你猜")
     private String userRemark;
 
-    @Schema(description = "订单状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "订单状态，参见 TradeOrderStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer status;
 
     @Schema(description = "购买的商品数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
@@ -50,7 +50,7 @@ public class TradeOrderBaseVO {
     @Schema(description = "订单取消时间")
     private LocalDateTime cancelTime;
 
-    @Schema(description = "取消类型", example = "10")
+    @Schema(description = "取消类型，参见 TradeOrderCancelTypeEnum 枚举", example = "10")
     private Integer cancelType;
 
     @Schema(description = "商家备注", example = "你猜一下")
@@ -87,10 +87,10 @@ public class TradeOrderBaseVO {
 
     // ========== 收件 + 物流基本信息 ==========
 
-    @Schema(description = "配送方式", example = "10")
+    @Schema(description = "配送方式，参见 DeliveryTypeEnum 枚举", example = "1")
     private Integer deliveryType;
 
-    @Schema(description = "自提门店", example = "10")
+    @Schema(description = "自提门店编号", example = "10")
     private Long pickUpStoreId;
 
     @Schema(description = "自提核销码", example = "10")
@@ -133,10 +133,10 @@ public class TradeOrderBaseVO {
 
     // ========== 营销基本信息 ==========
 
-    @Schema(description = "优惠劵编号", example = "1024")
+    @Schema(description = "优惠券编号", example = "1024")
     private Long couponId;
 
-    @Schema(description = "优惠劵减免金额", requiredMode = Schema.RequiredMode.REQUIRED, example = "100")
+    @Schema(description = "优惠券减免金额", requiredMode = Schema.RequiredMode.REQUIRED, example = "100")
     private Integer couponPrice;
 
     @Schema(description = "积分抵扣的金额", requiredMode = Schema.RequiredMode.REQUIRED, example = "100")

@@ -66,6 +66,11 @@ public class ArticleCategoryServiceImpl implements ArticleCategoryService {
         articleCategoryMapper.deleteById(id);
     }
 
+    /**
+     * 校验文章分类是否存在
+     *
+     * @param id 文章分类编号
+     */
     private void validateArticleCategoryExists(Long id) {
         if (articleCategoryMapper.selectById(id) == null) {
             throw exception(ARTICLE_CATEGORY_NOT_EXISTS);

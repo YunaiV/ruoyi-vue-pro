@@ -61,7 +61,7 @@ public class TradeOrderItemBaseVO {
 
     // ========== 售后基本信息 ==========
 
-    @Schema(description = "售后状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "售后状态，参见 TradeOrderItemAfterSaleStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer afterSaleStatus;
 
 }

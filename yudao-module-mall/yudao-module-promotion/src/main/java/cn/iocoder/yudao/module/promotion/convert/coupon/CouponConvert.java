@@ -16,7 +16,7 @@ import java.time.LocalDateTime;
 import java.util.Collection;
 
 /**
- * 优惠劵 Convert
+ * 优惠券 Convert
  *
  * @author 芋道源码
  */

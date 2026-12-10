@@ -92,6 +92,12 @@ public class DiscountActivityServiceImpl implements DiscountActivityService {
         updateDiscountProductList(updateObj, updateReqVO.getProducts());
     }
 
+    /**
+     * 更新限时折扣活动的商品列表
+     *
+     * @param activity 限时折扣活动
+     * @param products 该活动的最新商品配置
+     */
     private void updateDiscountProductList(DiscountActivityDO activity, List<DiscountActivityCreateReqVO.Product> products) {
         // 第一步，对比新老数据，获得添加、修改、删除的列表
         List<DiscountProductDO> newList = BeanUtils.toBean(products, DiscountProductDO.class,
@@ -129,7 +135,7 @@ public class DiscountActivityServiceImpl implements DiscountActivityService {
         // 1.1 查询所有开启的折扣活动
         List<DiscountActivityDO> activityList = discountActivityMapper.selectList(DiscountActivityDO::getStatus,
                 CommonStatusEnum.ENABLE.getStatus());
-        if (id != null) { // 时排除自己
+        if (id != null) { // 更新时排除自己
             activityList.removeIf(item -> ObjectUtil.equal(item.getId(), id));
         }
         // 1.2 查询活动下的所有商品
@@ -195,6 +201,12 @@ public class DiscountActivityServiceImpl implements DiscountActivityService {
         discountProductMapper.deleteListByActivityId(id);
     }
 
+    /**
+     * 校验限时折扣活动是否存在
+     *
+     * @param id 限时折扣活动编号
+     * @return 限时折扣活动
+     */
     private DiscountActivityDO validateDiscountActivityExists(Long id) {
         DiscountActivityDO discountActivity = discountActivityMapper.selectById(id);
         if (discountActivity == null) {

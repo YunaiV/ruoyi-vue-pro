@@ -71,7 +71,7 @@ public class TradeBrokerageOrderHandler implements TradeOrderHandler {
             return;
         }
 
-        // 售后的订单项，已经在 afterCancelOrderItem 回滚库存，所以这里不需要重复回滚
+        // 售后的订单项，已经在 afterCancelOrderItem 取消佣金，所以这里不需要重复取消
         orderItems = filterOrderItemListByNoneAfterSale(orderItems);
         if (CollUtil.isEmpty(orderItems)) {
             return;

@@ -73,7 +73,7 @@ public class ArticleServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         ArticleUpdateReqVO reqVO = randomPojo(ArticleUpdateReqVO.class);
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> articleService.updateArticle(reqVO), ARTICLE_NOT_EXISTS);
     }
 
@@ -96,7 +96,7 @@ public class ArticleServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         Long id = randomLongId();
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> articleService.deleteArticle(id), ARTICLE_NOT_EXISTS);
     }
 

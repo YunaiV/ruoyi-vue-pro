@@ -68,12 +68,22 @@ public class ArticleServiceImpl implements ArticleService {
         articleMapper.deleteById(id);
     }
 
+    /**
+     * 校验文章是否存在
+     *
+     * @param id 文章编号
+     */
     private void validateArticleExists(Long id) {
         if (articleMapper.selectById(id) == null) {
             throw exception(ARTICLE_NOT_EXISTS);
         }
     }
 
+    /**
+     * 校验文章分类是否存在
+     *
+     * @param categoryId 文章分类编号
+     */
     private void validateArticleCategoryExists(Long categoryId) {
         ArticleCategoryDO articleCategory = articleCategoryService.getArticleCategory(categoryId);
         if (articleCategory == null) {
@@ -99,7 +109,7 @@ public class ArticleServiceImpl implements ArticleService {
 
     @Override
     public List<ArticleDO> getArticleListByRecommend(Boolean recommendHot, Boolean recommendBanner) {
-        return articleMapper.selectList(recommendHot, recommendBanner);
+        return articleMapper.selectListByRecommendHotAndRecommendBanner(recommendHot, recommendBanner);
     }
 
     @Override

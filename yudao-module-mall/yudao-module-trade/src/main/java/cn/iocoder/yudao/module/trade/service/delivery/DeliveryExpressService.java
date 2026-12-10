@@ -18,7 +18,7 @@ import java.util.List;
 public interface DeliveryExpressService {
 
     /**
-     * 创建快递公司
+     * 新增快递公司
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -40,7 +40,7 @@ public interface DeliveryExpressService {
     void deleteDeliveryExpress(Long id);
 
     /**
-     * 获得快递公司
+     * 查询快递公司
      *
      * @param id 编号
      * @return 快递公司
@@ -56,7 +56,7 @@ public interface DeliveryExpressService {
     DeliveryExpressDO validateDeliveryExpress(Long id);
 
     /**
-     * 获得快递公司分页
+     * 查询快递公司分页
      *
      * @param pageReqVO 分页查询
      * @return 快递公司分页
@@ -64,7 +64,7 @@ public interface DeliveryExpressService {
     PageResult<DeliveryExpressDO> getDeliveryExpressPage(DeliveryExpressPageReqVO pageReqVO);
 
     /**
-     * 获得快递公司列表, 用于 Excel 导出
+     * 查询快递公司列表，用于 Excel 导出
      *
      * @param exportReqVO 查询条件
      * @return 快递公司列表
@@ -72,7 +72,7 @@ public interface DeliveryExpressService {
     List<DeliveryExpressDO> getDeliveryExpressList(DeliveryExpressExportReqVO exportReqVO);
 
     /**
-     * 获取指定状态的快递公司列表
+     * 查询指定状态的快递公司列表
      *
      * @param status 状态
      * @return 快递公司列表

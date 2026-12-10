@@ -50,13 +50,13 @@ public class TradePointGiveCalculator implements TradePriceCalculator {
         List<TradePriceCalculateRespBO.OrderItem> orderItems = filterList(result.getItems(), TradePriceCalculateRespBO.OrderItem::getSelected);
         List<Integer> dividePoints = TradePriceCalculatorHelper.dividePrice(orderItems, givePoint);
 
-        // 3.2 更新 SKU 赠送积分
+        // 3.1 更新 SKU 赠送积分
         for (int i = 0; i < orderItems.size(); i++) {
             TradePriceCalculateRespBO.OrderItem orderItem = orderItems.get(i);
             // 商品可能赠送了积分，所以这里要加上
             orderItem.setGivePoint(orderItem.getGivePoint() + dividePoints.get(i));
         }
-        // 3.3 更新订单赠送积分
+        // 3.2 更新订单赠送积分
         TradePriceCalculatorHelper.recountAllGivePoint(result);
     }
 

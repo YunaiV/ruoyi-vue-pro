@@ -40,19 +40,19 @@ public class AppProductBrowseHistoryController {
     @DeleteMapping(value = "/delete")
     @Operation(summary = "删除商品浏览记录")
     public CommonResult<Boolean> deleteBrowseHistory(@RequestBody @Valid AppProductBrowseHistoryDeleteReqVO reqVO) {
-        productBrowseHistoryService.hideUserBrowseHistory(getLoginUserId(), reqVO.getSpuIds());
-        return success(Boolean.TRUE);
+        productBrowseHistoryService.updateBrowseHistoryListUserDeleted(getLoginUserId(), reqVO.getSpuIds());
+        return success(true);
     }
 
     @DeleteMapping(value = "/clean")
     @Operation(summary = "清空商品浏览记录")
     public CommonResult<Boolean> deleteBrowseHistory() {
-        productBrowseHistoryService.hideUserBrowseHistory(getLoginUserId(), null);
-        return success(Boolean.TRUE);
+        productBrowseHistoryService.updateBrowseHistoryListUserDeleted(getLoginUserId(), null);
+        return success(true);
     }
 
     @GetMapping(value = "/page")
-    @Operation(summary = "获得商品浏览记录分页")
+    @Operation(summary = "查询商品浏览记录分页")
     public CommonResult<PageResult<AppProductBrowseHistoryRespVO>> getBrowseHistoryPage(AppProductBrowseHistoryPageReqVO reqVO) {
         ProductBrowseHistoryPageReqVO pageReqVO = BeanUtils.toBean(reqVO, ProductBrowseHistoryPageReqVO.class)
                 .setUserId(getLoginUserId())

@@ -36,7 +36,7 @@ public class KeFuConversationController {
     private MemberUserApi memberUserApi;
 
     @GetMapping("/get")
-    @Operation(summary = "获得客服会话")
+    @Operation(summary = "查询客服会话")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('promotion:kefu-conversation:query')")
     public CommonResult<KeFuConversationRespVO> getConversation(@RequestParam("id") Long id) {
@@ -72,7 +72,7 @@ public class KeFuConversationController {
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获得客服会话列表")
+    @Operation(summary = "查询客服会话列表")
     @PreAuthorize("@ss.hasPermission('promotion:kefu-conversation:query')")
     public CommonResult<List<KeFuConversationRespVO>> getConversationList() {
         // 查询会话列表
@@ -81,8 +81,8 @@ public class KeFuConversationController {
 
         // 拼接数据
         Map<Long, MemberUserRespDTO> userMap = memberUserApi.getUserMap(convertSet(respList, KeFuConversationRespVO::getUserId));
-        respList.forEach(item-> findAndThen(userMap, item.getUserId(),
-                memberUser-> item.setUserAvatar(memberUser.getAvatar()).setUserNickname(memberUser.getNickname())));
+        respList.forEach(item -> findAndThen(userMap, item.getUserId(),
+                memberUser -> item.setUserAvatar(memberUser.getAvatar()).setUserNickname(memberUser.getNickname())));
         return success(respList);
     }
 

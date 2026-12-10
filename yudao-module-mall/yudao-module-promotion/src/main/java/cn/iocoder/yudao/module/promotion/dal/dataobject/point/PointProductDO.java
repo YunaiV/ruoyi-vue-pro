@@ -26,7 +26,7 @@ public class PointProductDO extends BaseDO {
     @TableId
     private Long id;
     /**
-     * 积分商城活动 id
+     * 积分商城活动编号
      *
      * 关联 {@link PointActivityDO#getId()}
      */
@@ -58,7 +58,7 @@ public class PointProductDO extends BaseDO {
     /**
      * 积分商城商品状态
      *
-     * 枚举 {@link CommonStatusEnum 对应的类}
+     * 枚举 {@link CommonStatusEnum}
      */
     private Integer activityStatus;
 

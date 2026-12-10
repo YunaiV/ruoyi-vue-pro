@@ -25,7 +25,7 @@ public class BrokerageRecordBaseVO {
     @NotEmpty(message = "业务编号不能为空")
     private String bizId;
 
-    @Schema(description = "业务类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "业务类型，参见 BrokerageRecordBizTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "业务类型不能为空")
     private Integer bizType;
 
@@ -45,7 +45,7 @@ public class BrokerageRecordBaseVO {
     @NotNull(message = "说明不能为空")
     private String description;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "状态，参见 BrokerageRecordStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "状态不能为空")
     private Integer status;
 

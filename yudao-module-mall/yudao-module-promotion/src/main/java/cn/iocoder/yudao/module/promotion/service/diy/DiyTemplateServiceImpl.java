@@ -75,6 +75,12 @@ public class DiyTemplateServiceImpl implements DiyTemplateService {
         diyTemplateMapper.updateById(updateObj);
     }
 
+    /**
+     * 校验装修模板的名称是否唯一
+     *
+     * @param id   装修模板编号，新增时为空
+     * @param name 模板名称
+     */
     void validateNameUnique(Long id, String name) {
         if (StrUtil.isBlank(name)) {
             return;
@@ -108,6 +114,12 @@ public class DiyTemplateServiceImpl implements DiyTemplateService {
                 .forEach(page -> diyPageService.deleteDiyPage(page.getId()));
     }
 
+    /**
+     * 校验装修模板是否存在
+     *
+     * @param id 装修模板编号
+     * @return 装修模板
+     */
     private DiyTemplateDO validateDiyTemplateExists(Long id) {
         DiyTemplateDO diyTemplateDO = diyTemplateMapper.selectById(id);
         if (diyTemplateDO == null) {
@@ -139,10 +151,10 @@ public class DiyTemplateServiceImpl implements DiyTemplateService {
             if (used.getId().equals(id)) {
                 return;
             }
-            this.updateTemplateUsed(used.getId(), false, null);
+            updateTemplateUsed(used.getId(), false, null);
         }
         // 更新为已使用
-        this.updateTemplateUsed(id, true, LocalDateTime.now());
+        updateTemplateUsed(id, true, LocalDateTime.now());
     }
 
     /**

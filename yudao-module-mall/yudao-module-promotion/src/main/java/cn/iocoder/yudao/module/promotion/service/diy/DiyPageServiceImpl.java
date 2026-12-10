@@ -89,6 +89,11 @@ public class DiyPageServiceImpl implements DiyPageService {
         diyPageMapper.deleteById(id);
     }
 
+    /**
+     * 校验装修页面是否存在
+     *
+     * @param id 装修页面编号
+     */
     private void validateDiyPageExists(Long id) {
         if (diyPageMapper.selectById(id) == null) {
             throw exception(DIY_PAGE_NOT_EXISTS);

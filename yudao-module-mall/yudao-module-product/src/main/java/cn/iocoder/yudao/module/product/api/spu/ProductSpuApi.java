@@ -47,8 +47,9 @@ public interface ProductSpuApi {
     List<ProductSpuRespDTO> validateSpuList(Collection<Long> ids);
 
     /**
-     * 获得 SPU
+     * 查询 SPU
      *
+     * @param id SPU 编号
      * @return SPU
      */
     ProductSpuRespDTO getSpu(Long id);

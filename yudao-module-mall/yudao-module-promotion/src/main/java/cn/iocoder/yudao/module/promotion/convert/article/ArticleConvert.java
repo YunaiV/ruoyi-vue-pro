@@ -35,6 +35,6 @@ public interface ArticleConvert {
 
     PageResult<AppArticleRespVO> convertPage02(PageResult<ArticleDO> articlePage);
 
-    List<AppArticleRespVO> convertList03(List<ArticleDO> articleCategoryListByRecommendHotAndRecommendBanner);
+    List<AppArticleRespVO> convertList03(List<ArticleDO> list);
 
 }

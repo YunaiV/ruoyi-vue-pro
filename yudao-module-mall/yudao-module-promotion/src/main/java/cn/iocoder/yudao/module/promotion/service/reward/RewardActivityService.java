@@ -26,7 +26,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface RewardActivityService {
 
     /**
-     * 创建满减送活动
+     * 新增满减送活动
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -55,7 +55,7 @@ public interface RewardActivityService {
     void deleteRewardActivity(Long id);
 
     /**
-     * 获得满减送活动
+     * 查询满减送活动
      *
      * @param id 编号
      * @return 满减送活动
@@ -63,7 +63,7 @@ public interface RewardActivityService {
     RewardActivityDO getRewardActivity(Long id);
 
     /**
-     * 获得满减送活动分页
+     * 查询满减送活动分页
      *
      * @param pageReqVO 分页查询
      * @return 满减送活动分页
@@ -71,13 +71,20 @@ public interface RewardActivityService {
     PageResult<RewardActivityDO> getRewardActivityPage(RewardActivityPageReqVO pageReqVO);
 
     /**
-     * 获得 spuId 商品匹配的的满减送活动列表
+     * 查询指定 SPU 匹配的满减送活动列表
      *
-     * @param spuIds   SPU 编号数组
+     * @param spuIds SPU 编号数组
      * @return 满减送活动列表
      */
     List<RewardActivityMatchRespDTO> getMatchRewardActivityListBySpuIds(Collection<Long> spuIds);
 
+    /**
+     * 拼接满减送活动规则的描述
+     *
+     * @param conditionType 条件类型
+     * @param rule          优惠规则
+     * @return 规则描述，例如：满 100 元减 10、包邮
+     */
     default String getRewardActivityRuleDescription(Integer conditionType, RewardActivityDO.Rule rule) {
         String description = "";
         if (PromotionConditionTypeEnum.PRICE.getType().equals(conditionType)) {

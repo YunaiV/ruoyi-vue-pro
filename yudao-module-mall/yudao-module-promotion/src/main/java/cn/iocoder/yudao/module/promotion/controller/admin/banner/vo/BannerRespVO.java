@@ -7,12 +7,12 @@ import java.time.LocalDateTime;
 
 @Schema(description = "管理后台 - Banner Response VO")
 @Data
-public class BannerRespVO  extends BannerBaseVO {
+public class BannerRespVO extends BannerBaseVO {
 
-    @Schema(description = "编号", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Long id;
 
-    @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED, example = "2022-07-01 23:59:59")
+    @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime createTime;
 
 }

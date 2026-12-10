@@ -84,7 +84,7 @@ public class ProductCategoryServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         ProductCategorySaveReqVO reqVO = randomPojo(ProductCategorySaveReqVO.class);
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> productCategoryService.updateCategory(reqVO), CATEGORY_NOT_EXISTS);
     }
 
@@ -107,7 +107,7 @@ public class ProductCategoryServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         Long id = randomLongId();
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> productCategoryService.deleteCategory(id), CATEGORY_NOT_EXISTS);
     }
 

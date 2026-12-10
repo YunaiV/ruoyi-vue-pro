@@ -16,7 +16,7 @@ public class DeliveryExpressTemplatePageReqVO extends PageParam {
     @Schema(description = "模板名称", example = "王五")
     private String name;
 
-    @Schema(description = "配送计费方式 1:按件 2:按重量 3:按体积")
+    @Schema(description = "配送计费方式，参见 DeliveryExpressChargeModeEnum 枚举", example = "1")
     private Integer chargeMode;
 
     @Schema(description = "创建时间")

@@ -68,6 +68,11 @@ public class TradeDeliveryPriceCalculator implements TradePriceCalculator {
         }
     }
 
+    /**
+     * 计算门店自提：传入自提门店时，校验其存在且启用
+     *
+     * @param param 计算参数
+     */
     private void calculateByPickUp(TradePriceCalculateReqBO param) {
         if (param.getPickUpStoreId() == null) {
             // 价格计算时，如果为空就不算~最终下单，会校验该字段不允许空
@@ -81,6 +86,12 @@ public class TradeDeliveryPriceCalculator implements TradePriceCalculator {
 
     // ========= 快递发货 ==========
 
+    /**
+     * 计算快递发货的运费
+     *
+     * @param param  计算参数
+     * @param result 计算结果
+     */
     private void calculateExpress(TradePriceCalculateReqBO param, TradePriceCalculateRespBO result) {
         // 0. 得到收件地址区域
         if (param.getAddressId() == null) {
@@ -108,7 +119,7 @@ public class TradeDeliveryPriceCalculator implements TradePriceCalculator {
                 deliveryExpressTemplateService.getExpressTemplateMapByIdsAndArea(deliveryTemplateIds, address.getAreaId());
         // 2.2 计算配送费用
         if (CollUtil.isEmpty(expressTemplateMap)) {
-            log.error("[calculate][找不到商品 templateIds {} areaId{} 对应的运费模板]", deliveryTemplateIds, address.getAreaId());
+            log.error("[calculateExpress][找不到商品 templateIds {} areaId{} 对应的运费模板]", deliveryTemplateIds, address.getAreaId());
             throw exception(PRICE_CALCULATE_DELIVERY_PRICE_TEMPLATE_NOT_FOUND);
         }
         calculateDeliveryPrice(selectedItem, expressTemplateMap, result);
@@ -131,6 +142,13 @@ public class TradeDeliveryPriceCalculator implements TradePriceCalculator {
                 result.getPrice().getPayPrice() >= config.getDeliveryExpressFreePrice();
     }
 
+    /**
+     * 按商品运费模板，计算并分摊运费
+     *
+     * @param selectedSkus       选中的订单商品 SKU
+     * @param expressTemplateMap 运费模板 Map
+     * @param result             计算结果
+     */
     private void calculateDeliveryPrice(List<OrderItem> selectedSkus,
                                         Map<Long, DeliveryExpressTemplateRespBO> expressTemplateMap,
                                         TradePriceCalculateRespBO result) {
@@ -203,8 +221,10 @@ public class TradeDeliveryPriceCalculator implements TradePriceCalculator {
     /**
      * 检查是否包邮
      *
+     * @param orderItems   SKU 商品项目
      * @param chargeMode   配送计费方式
      * @param templateFree 包邮配置
+     * @return 是否包邮
      */
     private boolean isExpressTemplateFree(List<OrderItem> orderItems, Integer chargeMode,
                                           DeliveryExpressTemplateRespBO.Free templateFree) {
@@ -216,6 +236,13 @@ public class TradeDeliveryPriceCalculator implements TradePriceCalculator {
         return totalChargeValue >= templateFree.getFreeCount() && totalPrice >= templateFree.getFreePrice();
     }
 
+    /**
+     * 按配送计费方式，计算订单商品的计费总量
+     *
+     * @param orderItems SKU 商品项目
+     * @param chargeMode 配送计费方式
+     * @return 计费总量
+     */
     private double getTotalChargeValue(List<OrderItem> orderItems, Integer chargeMode) {
         double total = 0;
         for (OrderItem orderItem : orderItems) {
@@ -224,6 +251,13 @@ public class TradeDeliveryPriceCalculator implements TradePriceCalculator {
         return total;
     }
 
+    /**
+     * 按配送计费方式，计算单个订单商品的计费量
+     *
+     * @param orderItem  SKU 商品项目
+     * @param chargeMode 配送计费方式
+     * @return 计费量
+     */
     private double getChargeValue(OrderItem orderItem, Integer chargeMode) {
         DeliveryExpressChargeModeEnum chargeModeEnum = DeliveryExpressChargeModeEnum.valueOf(chargeMode);
         switch (chargeModeEnum) {

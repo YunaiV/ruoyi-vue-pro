@@ -245,7 +245,7 @@ public class SeckillActivityServiceImpl implements SeckillActivityService {
     @Transactional(rollbackFor = Exception.class)
     public void deleteSeckillActivity(Long id) {
         // 校验存在
-        SeckillActivityDO seckillActivity = this.validateSeckillActivityExists(id);
+        SeckillActivityDO seckillActivity = validateSeckillActivityExists(id);
         if (CommonStatusEnum.isEnable(seckillActivity.getStatus())) {
             throw exception(SECKILL_ACTIVITY_DELETE_FAIL_STATUS_NOT_CLOSED_OR_END);
         }
@@ -257,6 +257,12 @@ public class SeckillActivityServiceImpl implements SeckillActivityService {
         seckillProductMapper.deleteByIds(convertSet(products, SeckillProductDO::getId));
     }
 
+    /**
+     * 校验秒杀活动是否存在
+     *
+     * @param id 秒杀活动编号
+     * @return 秒杀活动
+     */
     private SeckillActivityDO validateSeckillActivityExists(Long id) {
         SeckillActivityDO seckillActivity = seckillActivityMapper.selectById(id);
         if (seckillActivity == null) {

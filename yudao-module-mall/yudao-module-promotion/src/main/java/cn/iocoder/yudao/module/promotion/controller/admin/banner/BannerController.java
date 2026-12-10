@@ -31,7 +31,7 @@ public class BannerController {
     private BannerService bannerService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建 Banner")
+    @Operation(summary = "新增 Banner")
     @PreAuthorize("@ss.hasPermission('promotion:banner:create')")
     public CommonResult<Long> createBanner(@Valid @RequestBody BannerCreateReqVO createReqVO) {
         return success(bannerService.createBanner(createReqVO));
@@ -55,7 +55,7 @@ public class BannerController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得 Banner")
+    @Operation(summary = "查询 Banner")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('promotion:banner:query')")
     public CommonResult<BannerRespVO> getBanner(@RequestParam("id") Long id) {
@@ -64,10 +64,10 @@ public class BannerController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得 Banner 分页")
+    @Operation(summary = "查询 Banner 分页")
     @PreAuthorize("@ss.hasPermission('promotion:banner:query')")
-    public CommonResult<PageResult<BannerRespVO>> getBannerPage(@Valid BannerPageReqVO pageVO) {
-        PageResult<BannerDO> pageResult = bannerService.getBannerPage(pageVO);
+    public CommonResult<PageResult<BannerRespVO>> getBannerPage(@Valid BannerPageReqVO pageReqVO) {
+        PageResult<BannerDO> pageResult = bannerService.getBannerPage(pageReqVO);
         return success(BannerConvert.INSTANCE.convertPage(pageResult));
     }
 

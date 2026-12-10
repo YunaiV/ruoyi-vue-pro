@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 
 /**
- * 优惠劵的 {@link TradeOrderHandler} 实现类
+ * 优惠券的 {@link TradeOrderHandler} 实现类
  *
  * @author 芋道源码
  */
@@ -37,7 +37,7 @@ public class TradeCouponOrderHandler implements TradeOrderHandler {
         if (order.getCouponId() == null || order.getCouponId() <= 0) {
             return;
         }
-        // 不在前置扣减的原因，是因为优惠劵要记录使用的订单号
+        // 不在前置扣减的原因，是因为优惠券要记录使用的订单号
         couponApi.useCoupon(new CouponUseReqDTO().setId(order.getCouponId()).setUserId(order.getUserId())
                 .setOrderId(order.getId()));
     }
@@ -63,7 +63,7 @@ public class TradeCouponOrderHandler implements TradeOrderHandler {
     public void afterCancelOrder(TradeOrderDO order, List<TradeOrderItemDO> orderItems) {
         // 情况一：退还订单使用的优惠券
         if (order.getCouponId() != null && order.getCouponId() > 0) {
-            // 退回优惠劵
+            // 退回优惠券
             couponApi.returnUsedCoupon(order.getCouponId());
         }
         // 情况二：收回赠送的优惠券

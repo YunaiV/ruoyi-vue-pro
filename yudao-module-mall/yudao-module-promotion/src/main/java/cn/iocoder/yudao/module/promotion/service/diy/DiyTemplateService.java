@@ -17,7 +17,7 @@ import jakarta.validation.Valid;
 public interface DiyTemplateService {
 
     /**
-     * 创建装修模板
+     * 新增装修模板
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -39,7 +39,7 @@ public interface DiyTemplateService {
     void deleteDiyTemplate(Long id);
 
     /**
-     * 获得装修模板
+     * 查询装修模板
      *
      * @param id 编号
      * @return 装修模板
@@ -47,7 +47,7 @@ public interface DiyTemplateService {
     DiyTemplateDO getDiyTemplate(Long id);
 
     /**
-     * 获得装修模板分页
+     * 查询装修模板分页
      *
      * @param pageReqVO 分页查询
      * @return 装修模板分页
@@ -69,7 +69,7 @@ public interface DiyTemplateService {
     void updateDiyTemplateProperty(DiyTemplatePropertyUpdateRequestVO updateReqVO);
 
     /**
-     * 获取使用中的装修模板
+     * 查询使用中的装修模板
      *
      * @return 装修模板
      */

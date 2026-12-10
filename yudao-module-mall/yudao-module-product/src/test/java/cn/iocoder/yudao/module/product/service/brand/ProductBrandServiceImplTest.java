@@ -76,7 +76,7 @@ public class ProductBrandServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         ProductBrandUpdateReqVO reqVO = randomPojo(ProductBrandUpdateReqVO.class);
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> brandService.updateBrand(reqVO), BRAND_NOT_EXISTS);
     }
 
@@ -99,7 +99,7 @@ public class ProductBrandServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         Long id = randomLongId();
 
-        // 调用, 并断言异常
+        // 调用，并断言异常
         assertServiceException(() -> brandService.deleteBrand(id), BRAND_NOT_EXISTS);
     }
 

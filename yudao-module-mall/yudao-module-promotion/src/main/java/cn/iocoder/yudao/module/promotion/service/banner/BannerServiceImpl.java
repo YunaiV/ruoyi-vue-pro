@@ -17,7 +17,7 @@ import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionU
 import static cn.iocoder.yudao.module.promotion.enums.ErrorCodeConstants.BANNER_NOT_EXISTS;
 
 /**
- * 首页 banner 实现类
+ * 首页 Banner Service 实现类
  *
  * @author xia
  */
@@ -40,7 +40,7 @@ public class BannerServiceImpl implements BannerService {
     @Override
     public void updateBanner(BannerUpdateReqVO updateReqVO) {
         // 校验存在
-        this.validateBannerExists(updateReqVO.getId());
+        validateBannerExists(updateReqVO.getId());
         // 更新
         BannerDO updateObj = BannerConvert.INSTANCE.convert(updateReqVO);
         bannerMapper.updateById(updateObj);
@@ -49,11 +49,16 @@ public class BannerServiceImpl implements BannerService {
     @Override
     public void deleteBanner(Long id) {
         // 校验存在
-        this.validateBannerExists(id);
+        validateBannerExists(id);
         // 删除
         bannerMapper.deleteById(id);
     }
 
+    /**
+     * 校验 Banner 是否存在
+     *
+     * @param id Banner 编号
+     */
     private void validateBannerExists(Long id) {
         if (bannerMapper.selectById(id) == null) {
             throw exception(BANNER_NOT_EXISTS);

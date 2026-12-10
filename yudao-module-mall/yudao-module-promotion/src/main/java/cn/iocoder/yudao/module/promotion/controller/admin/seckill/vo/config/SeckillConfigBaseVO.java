@@ -34,7 +34,7 @@ public class SeckillConfigBaseVO {
     @NotNull(message = "秒杀轮播图不能为空")
     private List<String> sliderPicUrls;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @NotNull(message = "状态不能为空")
     private Integer status;
 

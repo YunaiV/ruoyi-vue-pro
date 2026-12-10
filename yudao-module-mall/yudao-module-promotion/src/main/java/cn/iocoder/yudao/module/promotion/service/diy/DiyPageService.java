@@ -19,7 +19,7 @@ import java.util.List;
 public interface DiyPageService {
 
     /**
-     * 创建装修页面
+     * 新增装修页面
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -41,7 +41,7 @@ public interface DiyPageService {
     void deleteDiyPage(Long id);
 
     /**
-     * 获得装修页面
+     * 查询装修页面
      *
      * @param id 编号
      * @return 装修页面
@@ -49,15 +49,15 @@ public interface DiyPageService {
     DiyPageDO getDiyPage(Long id);
 
     /**
-     * 获得装修页面列表
+     * 按编号查询装修页面列表
      *
-     * @param ids 编号
+     * @param ids 编号数组
      * @return 装修页面列表
      */
     List<DiyPageDO> getDiyPageList(Collection<Long> ids);
 
     /**
-     * 获得装修页面分页
+     * 查询装修页面分页
      *
      * @param pageReqVO 分页查询
      * @return 装修页面分页
@@ -72,7 +72,7 @@ public interface DiyPageService {
     void updateDiyPageProperty(DiyPagePropertyUpdateRequestVO updateReqVO);
 
     /**
-     * 获得模板所属的页面列表
+     * 查询指定模板的装修页面列表
      *
      * @param templateId 模板编号
      * @return 装修页面列表

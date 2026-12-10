@@ -50,11 +50,11 @@ public class TradeOrderController {
     private MemberUserApi memberUserApi;
 
     @GetMapping("/page")
-    @Operation(summary = "获得交易订单分页")
+    @Operation(summary = "查询交易订单分页")
     @PreAuthorize("@ss.hasPermission('trade:order:query')")
-    public CommonResult<PageResult<TradeOrderPageItemRespVO>> getOrderPage(TradeOrderPageReqVO reqVO) {
+    public CommonResult<PageResult<TradeOrderPageItemRespVO>> getOrderPage(TradeOrderPageReqVO pageReqVO) {
         // 查询订单
-        PageResult<TradeOrderDO> pageResult = tradeOrderQueryService.getOrderPage(reqVO);
+        PageResult<TradeOrderDO> pageResult = tradeOrderQueryService.getOrderPage(pageReqVO);
         if (CollUtil.isEmpty(pageResult.getList())) {
             return success(PageResult.empty());
         }
@@ -71,14 +71,14 @@ public class TradeOrderController {
     }
 
     @GetMapping({"/summary", "/get-summary"})
-    @Operation(summary = "获得交易订单统计")
+    @Operation(summary = "查询交易订单统计")
     @PreAuthorize("@ss.hasPermission('trade:order:query')")
     public CommonResult<TradeOrderSummaryRespVO> getOrderSummary(TradeOrderPageReqVO reqVO) {
         return success(tradeOrderQueryService.getOrderSummary(reqVO));
     }
 
     @GetMapping("/get-detail")
-    @Operation(summary = "获得交易订单详情")
+    @Operation(summary = "查询交易订单详情")
     @Parameter(name = "id", description = "订单编号", required = true, example = "1")
     @PreAuthorize("@ss.hasPermission('trade:order:query')")
     public CommonResult<TradeOrderDetailRespVO> getOrderDetail(@RequestParam("id") Long id) {
@@ -99,7 +99,7 @@ public class TradeOrderController {
     }
 
     @GetMapping("/get-express-track-list")
-    @Operation(summary = "获得交易订单的物流轨迹")
+    @Operation(summary = "查询交易订单的物流轨迹列表")
     @Parameter(name = "id", description = "交易订单编号")
     @PreAuthorize("@ss.hasPermission('trade:order:query')")
     public CommonResult<List<?>> getOrderExpressTrackList(@RequestParam("id") Long id) {
@@ -116,7 +116,7 @@ public class TradeOrderController {
     }
 
     @PutMapping("/update-remark")
-    @Operation(summary = "订单备注")
+    @Operation(summary = "更新订单备注")
     @PreAuthorize("@ss.hasPermission('trade:order:update')")
     public CommonResult<Boolean> updateOrderRemark(@RequestBody TradeOrderRemarkReqVO reqVO) {
         tradeOrderUpdateService.updateOrderRemark(reqVO);
@@ -132,7 +132,7 @@ public class TradeOrderController {
     }
 
     @PutMapping("/update-address")
-    @Operation(summary = "修改订单收货地址")
+    @Operation(summary = "更新订单收货地址")
     @PreAuthorize("@ss.hasPermission('trade:order:update')")
     public CommonResult<Boolean> updateOrderAddress(@RequestBody TradeOrderUpdateAddressReqVO reqVO) {
         tradeOrderUpdateService.updateOrderAddress(reqVO);
@@ -140,7 +140,7 @@ public class TradeOrderController {
     }
 
     @PutMapping("/pick-up-by-id")
-    @Operation(summary = "订单核销")
+    @Operation(summary = "按编号核销订单")
     @Parameter(name = "id", description = "交易订单编号")
     @PreAuthorize("@ss.hasPermission('trade:order:pick-up')")
     public CommonResult<Boolean> pickUpOrderById(@RequestParam("id") Long id) {
@@ -149,7 +149,7 @@ public class TradeOrderController {
     }
 
     @PutMapping("/pick-up-by-verify-code")
-    @Operation(summary = "订单核销")
+    @Operation(summary = "按核销码核销订单")
     @Parameter(name = "pickUpVerifyCode", description = "自提核销码")
     @PreAuthorize("@ss.hasPermission('trade:order:pick-up')")
     public CommonResult<Boolean> pickUpOrderByVerifyCode(@RequestParam("pickUpVerifyCode") String pickUpVerifyCode) {

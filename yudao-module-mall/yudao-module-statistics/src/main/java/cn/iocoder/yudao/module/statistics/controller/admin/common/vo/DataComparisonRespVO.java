@@ -11,10 +11,10 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class DataComparisonRespVO<T> {
 
-    @Schema(description = "当前数据", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
+    @Schema(description = "当前数据", requiredMode = Schema.RequiredMode.REQUIRED)
     private T value;
 
-    @Schema(description = "参照数据", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
+    @Schema(description = "参照数据", requiredMode = Schema.RequiredMode.REQUIRED)
     private T reference;
 
 }

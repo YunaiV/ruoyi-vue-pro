@@ -19,7 +19,7 @@ import java.util.Set;
 public interface BargainActivityService {
 
     /**
-     * 创建砍价活动
+     * 新增砍价活动
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -39,7 +39,7 @@ public interface BargainActivityService {
      * 如果更新失败（库存不足），则抛出业务异常
      *
      * @param id    砍价活动编号
-     * @param count 购买数量
+     * @param count 库存变化数量，负数为扣减，正数为恢复
      */
     void updateBargainActivityStock(Long id, Integer count);
 
@@ -58,7 +58,7 @@ public interface BargainActivityService {
     void deleteBargainActivity(Long id);
 
     /**
-     * 获得砍价活动
+     * 查询砍价活动
      *
      * @param id 编号
      * @return 砍价活动
@@ -66,7 +66,7 @@ public interface BargainActivityService {
     BargainActivityDO getBargainActivity(Long id);
 
     /**
-     * 获得砍价活动列表
+     * 按编号查询砍价活动列表
      *
      * @param ids 编号数组
      * @return 砍价活动列表
@@ -82,7 +82,7 @@ public interface BargainActivityService {
     BargainActivityDO validateBargainActivityCanJoin(Long id);
 
     /**
-     * 获得砍价活动分页
+     * 查询砍价活动分页
      *
      * @param pageReqVO 分页查询
      * @return 砍价活动分页
@@ -90,7 +90,7 @@ public interface BargainActivityService {
     PageResult<BargainActivityDO> getBargainActivityPage(BargainActivityPageReqVO pageReqVO);
 
     /**
-     * 获取正在进行的活动分页数据
+     * 查询进行中的砍价活动分页
      *
      * @param pageReqVO 分页请求
      * @return 砍价活动分页
@@ -98,17 +98,17 @@ public interface BargainActivityService {
     PageResult<BargainActivityDO> getBargainActivityPage(PageParam pageReqVO);
 
     /**
-     * 获取正在进行的活动分页数据
+     * 查询进行中的砍价活动列表
      *
      * @param count 需要的数量
-     * @return 砍价活动分页
+     * @return 砍价活动列表
      */
     List<BargainActivityDO> getBargainActivityListByCount(Integer count);
 
     /**
-     * 获得 SPU 进行中的砍价活动
+     * 查询指定 SPU 进行中的砍价活动
      *
-     * @param spuId SPU 编号数组
+     * @param spuId SPU 编号
      * @return 砍价活动
      */
     BargainActivityDO getMatchBargainActivityBySpuId(Long spuId);

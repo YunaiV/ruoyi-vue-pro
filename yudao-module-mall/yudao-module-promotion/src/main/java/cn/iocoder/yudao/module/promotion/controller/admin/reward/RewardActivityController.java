@@ -30,7 +30,7 @@ public class RewardActivityController {
     private RewardActivityService rewardActivityService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建满减送活动")
+    @Operation(summary = "新增满减送活动")
     @PreAuthorize("@ss.hasPermission('promotion:reward-activity:create')")
     public CommonResult<Long> createRewardActivity(@Valid @RequestBody RewardActivityCreateReqVO createReqVO) {
         return success(rewardActivityService.createRewardActivity(createReqVO));
@@ -63,7 +63,7 @@ public class RewardActivityController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得满减送活动")
+    @Operation(summary = "查询满减送活动")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('promotion:reward-activity:query')")
     public CommonResult<RewardActivityRespVO> getRewardActivity(@RequestParam("id") Long id) {
@@ -72,10 +72,10 @@ public class RewardActivityController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得满减送活动分页")
+    @Operation(summary = "查询满减送活动分页")
     @PreAuthorize("@ss.hasPermission('promotion:reward-activity:query')")
-    public CommonResult<PageResult<RewardActivityRespVO>> getRewardActivityPage(@Valid RewardActivityPageReqVO pageVO) {
-        PageResult<RewardActivityDO> pageResult = rewardActivityService.getRewardActivityPage(pageVO);
+    public CommonResult<PageResult<RewardActivityRespVO>> getRewardActivityPage(@Valid RewardActivityPageReqVO pageReqVO) {
+        PageResult<RewardActivityDO> pageResult = rewardActivityService.getRewardActivityPage(pageReqVO);
         return success(BeanUtils.toBean(pageResult, RewardActivityRespVO.class));
     }
 

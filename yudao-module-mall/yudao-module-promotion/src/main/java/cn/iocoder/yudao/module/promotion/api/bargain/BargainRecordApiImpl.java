@@ -8,7 +8,7 @@ import org.springframework.validation.annotation.Validated;
 import jakarta.annotation.Resource;
 
 /**
- * 砍价活动 API 实现类
+ * 砍价记录 API 实现类
  *
  * @author HUIHUI
  */

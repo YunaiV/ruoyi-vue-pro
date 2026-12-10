@@ -35,7 +35,7 @@ public class DiscountActivityController {
     private DiscountActivityService discountActivityService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建限时折扣活动")
+    @Operation(summary = "新增限时折扣活动")
     @PreAuthorize("@ss.hasPermission('promotion:discount-activity:create')")
     public CommonResult<Long> createDiscountActivity(@Valid @RequestBody DiscountActivityCreateReqVO createReqVO) {
         return success(discountActivityService.createDiscountActivity(createReqVO));
@@ -68,7 +68,7 @@ public class DiscountActivityController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得限时折扣活动")
+    @Operation(summary = "查询限时折扣活动")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('promotion:discount-activity:query')")
     public CommonResult<DiscountActivityRespVO> getDiscountActivity(@RequestParam("id") Long id) {
@@ -82,10 +82,10 @@ public class DiscountActivityController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得限时折扣活动分页")
+    @Operation(summary = "查询限时折扣活动分页")
     @PreAuthorize("@ss.hasPermission('promotion:discount-activity:query')")
-    public CommonResult<PageResult<DiscountActivityRespVO>> getDiscountActivityPage(@Valid DiscountActivityPageReqVO pageVO) {
-        PageResult<DiscountActivityDO> pageResult = discountActivityService.getDiscountActivityPage(pageVO);
+    public CommonResult<PageResult<DiscountActivityRespVO>> getDiscountActivityPage(@Valid DiscountActivityPageReqVO pageReqVO) {
+        PageResult<DiscountActivityDO> pageResult = discountActivityService.getDiscountActivityPage(pageReqVO);
         if (CollUtil.isEmpty(pageResult.getList())) {
             return success(PageResult.empty(pageResult.getTotal()));
         }

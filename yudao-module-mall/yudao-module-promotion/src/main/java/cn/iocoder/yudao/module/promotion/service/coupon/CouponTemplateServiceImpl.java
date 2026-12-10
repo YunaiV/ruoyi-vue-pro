@@ -24,7 +24,7 @@ import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionU
 import static cn.iocoder.yudao.module.promotion.enums.ErrorCodeConstants.*;
 
 /**
- * 优惠劵模板 Service 实现类
+ * 优惠券模板 Service 实现类
  *
  * @author 芋道源码
  */
@@ -102,6 +102,12 @@ public class CouponTemplateServiceImpl implements CouponTemplateService {
         couponTemplateMapper.deleteById(id);
     }
 
+    /**
+     * 校验优惠券模板是否存在
+     *
+     * @param id 优惠券模板编号
+     * @return 优惠券模板
+     */
     private CouponTemplateDO validateCouponTemplateExists(Long id) {
         CouponTemplateDO couponTemplate = couponTemplateMapper.selectById(id);
         if (couponTemplate == null) {
@@ -110,6 +116,13 @@ public class CouponTemplateServiceImpl implements CouponTemplateService {
         return couponTemplate;
     }
 
+    /**
+     * 校验发放数量不能小于每人限领数量，仅在用户领取时校验
+     *
+     * @param takeType       领取方式
+     * @param totalCount     发放数量
+     * @param takeLimitCount 每人限领个数
+     */
     private void validateTotalCountNotLessThanTakeLimitCount(Integer takeType, Integer totalCount, Integer takeLimitCount) {
         // 修复 https://gitee.com/yudaocode/yudao-mall-uniapp/issues/IJLP6Q 反馈
         if (CouponTakeTypeEnum.isUser(takeType)
@@ -120,6 +133,12 @@ public class CouponTemplateServiceImpl implements CouponTemplateService {
         }
     }
 
+    /**
+     * 校验商品范围对应的商品或分类是否存在
+     *
+     * @param productScope       商品范围
+     * @param productScopeValues 商品范围编号的数组
+     */
     private void validateProductScope(Integer productScope, List<Long> productScopeValues) {
         if (Objects.equals(PromotionProductScopeEnum.SPU.getScope(), productScope)) {
             productSpuApi.validateSpuList(productScopeValues);

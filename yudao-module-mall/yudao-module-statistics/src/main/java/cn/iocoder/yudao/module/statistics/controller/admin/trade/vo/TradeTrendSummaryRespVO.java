@@ -16,8 +16,8 @@ public class TradeTrendSummaryRespVO {
     @JsonFormat(pattern = FORMAT_YEAR_MONTH_DAY)
     private LocalDate date;
 
-    @Schema(description = "营业额", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
-    private Integer turnoverPrice; // 营业额 = 商品支付金额 + 充值金额
+    @Schema(description = "营业额，商品支付金额 + 充值金额", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
+    private Integer turnoverPrice;
 
     @Schema(description = "订单支付金额", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Integer orderPayPrice;
@@ -34,7 +34,7 @@ public class TradeTrendSummaryRespVO {
     @Schema(description = "充值金额", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Integer rechargePrice;
 
-    @Schema(description = "支出金额", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
-    private Integer expensePrice; // 余额支付金额 + 支付佣金金额 + 商品退款金额
+    @Schema(description = "支出金额，余额支付金额 + 支付佣金金额 + 商品退款金额", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
+    private Integer expensePrice;
 
 }

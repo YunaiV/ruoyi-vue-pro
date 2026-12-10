@@ -31,14 +31,14 @@ public class ArticleController {
     private ArticleService articleService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建文章管理")
+    @Operation(summary = "新增文章")
     @PreAuthorize("@ss.hasPermission('promotion:article:create')")
     public CommonResult<Long> createArticle(@Valid @RequestBody ArticleCreateReqVO createReqVO) {
         return success(articleService.createArticle(createReqVO));
     }
 
     @PutMapping("/update")
-    @Operation(summary = "更新文章管理")
+    @Operation(summary = "更新文章")
     @PreAuthorize("@ss.hasPermission('promotion:article:update')")
     public CommonResult<Boolean> updateArticle(@Valid @RequestBody ArticleUpdateReqVO updateReqVO) {
         articleService.updateArticle(updateReqVO);
@@ -46,7 +46,7 @@ public class ArticleController {
     }
 
     @DeleteMapping("/delete")
-    @Operation(summary = "删除文章管理")
+    @Operation(summary = "删除文章")
     @Parameter(name = "id", description = "编号", required = true)
     @PreAuthorize("@ss.hasPermission('promotion:article:delete')")
     public CommonResult<Boolean> deleteArticle(@RequestParam("id") Long id) {
@@ -55,7 +55,7 @@ public class ArticleController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得文章管理")
+    @Operation(summary = "查询文章")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('promotion:article:query')")
     public CommonResult<ArticleRespVO> getArticle(@RequestParam("id") Long id) {
@@ -64,10 +64,10 @@ public class ArticleController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得文章管理分页")
+    @Operation(summary = "查询文章分页")
     @PreAuthorize("@ss.hasPermission('promotion:article:query')")
-    public CommonResult<PageResult<ArticleRespVO>> getArticlePage(@Valid ArticlePageReqVO pageVO) {
-        PageResult<ArticleDO> pageResult = articleService.getArticlePage(pageVO);
+    public CommonResult<PageResult<ArticleRespVO>> getArticlePage(@Valid ArticlePageReqVO pageReqVO) {
+        PageResult<ArticleDO> pageResult = articleService.getArticlePage(pageReqVO);
         return success(ArticleConvert.INSTANCE.convertPage(pageResult));
     }
 

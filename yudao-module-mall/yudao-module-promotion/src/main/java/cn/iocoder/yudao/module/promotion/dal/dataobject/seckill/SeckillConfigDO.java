@@ -49,7 +49,7 @@ public class SeckillConfigDO extends BaseDO {
     /**
      * 状态
      *
-     * 枚举 {@link CommonStatusEnum 对应的类}
+     * 枚举 {@link CommonStatusEnum}
      */
     private Integer status;
 

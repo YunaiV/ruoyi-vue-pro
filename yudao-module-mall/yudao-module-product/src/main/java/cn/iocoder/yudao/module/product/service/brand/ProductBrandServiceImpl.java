@@ -63,12 +63,23 @@ public class ProductBrandServiceImpl implements ProductBrandService {
         brandMapper.deleteById(id);
     }
 
+    /**
+     * 校验品牌是否存在
+     *
+     * @param id 品牌编号
+     */
     private void validateBrandExists(Long id) {
         if (brandMapper.selectById(id) == null) {
             throw exception(BRAND_NOT_EXISTS);
         }
     }
 
+    /**
+     * 校验品牌名称是否唯一
+     *
+     * @param id   品牌编号，新增时为空
+     * @param name 品牌名称
+     */
     @VisibleForTesting
     public void validateBrandNameUnique(Long id, String name) {
         ProductBrandDO brand = brandMapper.selectByName(name);

@@ -108,6 +108,7 @@ public class BrokerageRecordServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testAddBrokerage_usesOrderBrokerageUser() {
+        // mock 方法
         TradeConfigDO tradeConfig = new TradeConfigDO();
         tradeConfig.setBrokerageEnabled(true);
         tradeConfig.setBrokerageFirstPercent(10);
@@ -116,9 +117,10 @@ public class BrokerageRecordServiceImplTest extends BaseDbUnitTest {
                 .setBrokeragePrice(0);
         when(brokerageUserService.getBrokerageUser(200L)).thenReturn(orderBrokerageUser);
 
+        // 调用
         brokerageRecordService.addBrokerage(100L, 200L, BrokerageRecordBizTypeEnum.ORDER,
                 ListUtil.of(new BrokerageAddReqBO("1", 1000, null, null, 100L, "订单商品")));
-
+        // 断言
         List<BrokerageRecordDO> records = brokerageRecordMapper.selectList(null);
         assertEquals(1, records.size());
         assertEquals(200L, records.get(0).getUserId());

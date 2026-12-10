@@ -16,7 +16,7 @@ import java.util.List;
 public interface ProductBrandService {
 
     /**
-     * 创建品牌
+     * 新增品牌
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -38,7 +38,7 @@ public interface ProductBrandService {
     void deleteBrand(Long id);
 
     /**
-     * 获得品牌
+     * 查询品牌
      *
      * @param id 编号
      * @return 品牌
@@ -46,30 +46,30 @@ public interface ProductBrandService {
     ProductBrandDO getBrand(Long id);
 
     /**
-     * 获得品牌列表
+     * 按编号查询品牌列表
      *
-     * @param ids 编号
+     * @param ids 编号数组
      * @return 品牌列表
      */
     List<ProductBrandDO> getBrandList(Collection<Long> ids);
 
     /**
-     * 获得品牌列表
+     * 查询品牌列表
      *
-     * @param listReqVO 请求参数
+     * @param listReqVO 查询条件
      * @return 品牌列表
      */
     List<ProductBrandDO> getBrandList(ProductBrandListReqVO listReqVO);
 
     /**
-     * 验证选择的商品分类是否合法
+     * 校验品牌是否有效：存在且未禁用
      *
-     * @param id 分类编号
+     * @param id 品牌编号
      */
     void validateProductBrand(Long id);
 
     /**
-     * 获得品牌分页
+     * 查询品牌分页
      *
      * @param pageReqVO 分页查询
      * @return 品牌分页
@@ -77,10 +77,10 @@ public interface ProductBrandService {
     PageResult<ProductBrandDO> getBrandPage(ProductBrandPageReqVO pageReqVO);
 
     /**
-     * 获取指定状态的品牌列表
+     * 查询指定状态的品牌列表
      *
      * @param status 状态
-     * @return  返回品牌列表
+     * @return 品牌列表
      */
     List<ProductBrandDO> getBrandListByStatus(Integer status);
 }

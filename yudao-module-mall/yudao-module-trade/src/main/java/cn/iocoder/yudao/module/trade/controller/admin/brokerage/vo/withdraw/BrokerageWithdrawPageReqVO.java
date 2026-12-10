@@ -19,7 +19,7 @@ public class BrokerageWithdrawPageReqVO extends PageParam {
     @Schema(description = "用户编号", example = "11436")
     private Long userId;
 
-    @Schema(description = "提现类型", example = "1")
+    @Schema(description = "提现类型，参见 BrokerageWithdrawTypeEnum 枚举", example = "1")
     @InEnum(value = BrokerageWithdrawTypeEnum.class, message = "提现类型必须是 {value}")
     private Integer type;
 
@@ -32,7 +32,7 @@ public class BrokerageWithdrawPageReqVO extends PageParam {
     @Schema(description = "银行名称", example = "1")
     private String bankName;
 
-    @Schema(description = "状态", example = "1")
+    @Schema(description = "状态，参见 BrokerageWithdrawStatusEnum 枚举", example = "10")
     @InEnum(value = BrokerageWithdrawStatusEnum.class, message = "状态必须是 {value}")
     private Integer status;
 

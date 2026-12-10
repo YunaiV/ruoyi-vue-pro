@@ -85,6 +85,11 @@ public class SeckillConfigServiceImpl implements SeckillConfigService {
         seckillConfigMapper.deleteById(id);
     }
 
+    /**
+     * 校验秒杀时段是否存在
+     *
+     * @param id 秒杀时段编号
+     */
     private void validateSeckillConfigExists(Long id) {
         if (seckillConfigMapper.selectById(id) == null) {
             throw exception(SECKILL_CONFIG_NOT_EXISTS);
@@ -96,6 +101,7 @@ public class SeckillConfigServiceImpl implements SeckillConfigService {
      *
      * @param startTimeStr 开始时间
      * @param endTimeStr   结束时间
+     * @param id           秒杀时段编号，新增时为空
      */
     private void validateSeckillConfigConflict(String startTimeStr, String endTimeStr, Long id) {
         // 1. 查询出所有的时段配置
@@ -146,8 +152,8 @@ public class SeckillConfigServiceImpl implements SeckillConfigService {
     }
 
     @Override
-    public PageResult<SeckillConfigDO> getSeckillConfigPage(SeckillConfigPageReqVO pageVO) {
-        return seckillConfigMapper.selectPage(pageVO);
+    public PageResult<SeckillConfigDO> getSeckillConfigPage(SeckillConfigPageReqVO pageReqVO) {
+        return seckillConfigMapper.selectPage(pageReqVO);
     }
 
     @Override
