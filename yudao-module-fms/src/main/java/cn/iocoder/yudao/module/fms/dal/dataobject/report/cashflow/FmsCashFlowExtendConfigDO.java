@@ -46,7 +46,7 @@ public class FmsCashFlowExtendConfigDO extends BaseDO {
      */
     private String remark;
     /**
-     * 表格标识
+     * 现金流量表分类，目前只用 1（主表）
      */
     private Integer category;
     /**

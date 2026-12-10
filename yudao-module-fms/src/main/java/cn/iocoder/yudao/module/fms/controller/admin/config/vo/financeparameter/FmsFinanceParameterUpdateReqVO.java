@@ -20,7 +20,7 @@ public class FmsFinanceParameterUpdateReqVO {
     @NotNull(message = "账套编号不能为空")
     private Long accountSetId;
 
-    @Schema(description = "会计制度", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "会计制度，参见 FmsAccountingStandardEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "会计制度不能为空")
     @InEnum(FmsAccountingStandardEnum.class)
     @DiffLogField(name = "会计制度")
@@ -39,7 +39,7 @@ public class FmsFinanceParameterUpdateReqVO {
     @DiffLogField(name = "科目编码规则")
     private String subjectCodeRule;
 
-    @Schema(description = "账簿余额方向模式", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "账簿余额方向模式，参见 FmsLedgerBalanceModeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "账簿余额方向模式不能为空")
     @InEnum(FmsLedgerBalanceModeEnum.class)
     @DiffLogField(name = "账簿余额方向")

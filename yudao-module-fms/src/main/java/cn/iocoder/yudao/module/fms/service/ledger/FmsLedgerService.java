@@ -28,7 +28,7 @@ public interface FmsLedgerService {
     // ==================== 公共查询 ====================
 
     /**
-     * 获得指定期间的账簿凭证分录列表
+     * 查询指定期间的账簿凭证分录列表
      *
      * @param accountSetId 账套编号
      * @param beginTime 开始时间
@@ -40,7 +40,7 @@ public interface FmsLedgerService {
             LocalDateTime endTime, Long userId);
 
     /**
-     * 获得指定辅助核算组合的余额
+     * 查询指定辅助核算组合的余额
      *
      * @param accountSetId 账套编号
      * @param month 会计期间
@@ -55,7 +55,7 @@ public interface FmsLedgerService {
     // ==================== 明细账 ====================
 
     /**
-     * 获得明细账列表
+     * 查询明细账
      *
      * @param listReqVO 列表查询参数
      * @param userId 用户编号
@@ -64,7 +64,7 @@ public interface FmsLedgerService {
     List<FmsLedgerDetailRespVO> getDetailList(FmsLedgerListReqVO listReqVO, Long userId);
 
     /**
-     * 获得指定期间有发生额的明细账科目树
+     * 查询指定期间有发生额的明细账科目列表，包含这些科目的上级科目
      *
      * @param listReqVO 查询参数
      * @param userId 用户编号
@@ -75,7 +75,7 @@ public interface FmsLedgerService {
     // ==================== 总账 ====================
 
     /**
-     * 获得总账列表
+     * 查询总账
      *
      * @param listReqVO 列表查询参数
      * @param userId 用户编号
@@ -86,7 +86,7 @@ public interface FmsLedgerService {
     // ==================== 科目余额表 ====================
 
     /**
-     * 获得科目余额表列表
+     * 查询科目余额表
      *
      * @param listReqVO 列表查询参数
      * @param userId 用户编号
@@ -98,7 +98,7 @@ public interface FmsLedgerService {
     // ==================== 多栏账 ====================
 
     /**
-     * 获得多栏账
+     * 查询多栏账
      *
      * @param listReqVO 列表查询参数
      * @param userId 用户编号
@@ -109,7 +109,7 @@ public interface FmsLedgerService {
     // ==================== 核算项目明细账 ====================
 
     /**
-     * 获得核算项目明细账列表
+     * 查询核算项目明细账
      *
      * @param listReqVO 列表查询参数
      * @param userId 用户编号
@@ -121,7 +121,7 @@ public interface FmsLedgerService {
     // ==================== 核算项目余额表 ====================
 
     /**
-     * 获得核算项目余额表列表
+     * 查询核算项目余额表
      *
      * @param listReqVO 列表查询参数
      * @param userId 用户编号
@@ -133,7 +133,7 @@ public interface FmsLedgerService {
     // ==================== 数量金额明细账 ====================
 
     /**
-     * 获得数量金额明细账列表
+     * 查询数量金额明细账
      *
      * @param listReqVO 列表查询参数
      * @param userId 用户编号
@@ -144,7 +144,7 @@ public interface FmsLedgerService {
     // ==================== 数量金额总账 ====================
 
     /**
-     * 获得数量金额总账列表
+     * 查询数量金额总账
      *
      * @param listReqVO 列表查询参数
      * @param userId 用户编号

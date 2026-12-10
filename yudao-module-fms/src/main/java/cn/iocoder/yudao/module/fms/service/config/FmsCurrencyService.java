@@ -23,7 +23,7 @@ public interface FmsCurrencyService {
     FmsCurrencyDO initializeStandardCurrency(Long accountSetId, FmsCurrencyPresetEnum presetCurrency);
 
     /**
-     * 创建币别
+     * 新增币别
      *
      * @param createReqVO 创建信息
      * @param userId 用户编号
@@ -49,7 +49,7 @@ public interface FmsCurrencyService {
     void deleteCurrency(Long accountSetId, Long id, Long userId);
 
     /**
-     * 获得币别列表
+     * 查询币别列表
      *
      * @param accountSetId 账套编号
      * @param userId 用户编号
@@ -58,7 +58,7 @@ public interface FmsCurrencyService {
     List<FmsCurrencyDO> getCurrencyList(Long accountSetId, Long userId);
 
     /**
-     * 获得币别
+     * 查询币别
      *
      * @param accountSetId 账套编号
      * @param id 币别编号

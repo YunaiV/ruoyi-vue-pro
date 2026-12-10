@@ -19,7 +19,7 @@ import java.util.Set;
 public interface FmsClosingVoucherService {
 
     /**
-     * 获得指定期间的结转凭证关联列表
+     * 查询指定期间的结转凭证关联列表
      *
      * @param accountSetId 账套编号
      * @param beginTime 期间开始时间
@@ -30,7 +30,7 @@ public interface FmsClosingVoucherService {
             LocalDateTime beginTime, LocalDateTime endTime);
 
     /**
-     * 获得指定方案和期间的结转凭证关联列表
+     * 查询指定方案和期间的结转凭证关联列表
      *
      * @param closingId 结账方案编号
      * @param beginTime 开始时间，为空时不限制
@@ -52,7 +52,7 @@ public interface FmsClosingVoucherService {
             LocalDateTime endTime, Boolean closed);
 
     /**
-     * 获得方案已生成的结转凭证数量
+     * 查询方案已生成的结转凭证数量
      *
      * @param closingId 方案编号
      * @return 结转凭证数量
@@ -60,11 +60,11 @@ public interface FmsClosingVoucherService {
     Long getClosingVoucherCountByClosingId(Long closingId);
 
     /**
-     * 获得结转凭证编号集合
+     * 查询指定凭证中属于结转凭证的凭证编号集合
      *
      * @param accountSetId 账套编号
      * @param voucherIds 凭证编号数组
-     * @return 结转凭证编号集合
+     * @return 属于结转凭证的凭证编号集合
      */
     Set<Long> getClosingVoucherIdSet(Long accountSetId, Collection<Long> voucherIds);
 

@@ -41,7 +41,7 @@ public class FmsCashFlowStatementController {
     private FmsCashFlowStatementService cashFlowStatementService;
 
     @GetMapping("/get")
-    @Operation(summary = "获得现金流量表")
+    @Operation(summary = "查询现金流量表")
     @PreAuthorize("@ss.hasPermission('fms:report:cash-flow-statement:query')")
     public CommonResult<List<FmsReportItemRespVO>> getCashFlowStatement(
             @Valid FmsReportListReqVO listReqVO) {
@@ -49,7 +49,7 @@ public class FmsCashFlowStatementController {
     }
 
     @GetMapping("/export-excel")
-    @Operation(summary = "导出现金流量表")
+    @Operation(summary = "导出现金流量表 Excel")
     @PreAuthorize("@ss.hasPermission('fms:report:cash-flow-statement:export')")
     @ApiAccessLog(operateType = OperateTypeEnum.EXPORT)
     public void exportCashFlowStatement(@Valid FmsReportListReqVO listReqVO,
@@ -77,7 +77,7 @@ public class FmsCashFlowStatementController {
     }
 
     @GetMapping("/adjustment/list")
-    @Operation(summary = "获得现金流量辅助数据列表")
+    @Operation(summary = "查询现金流量辅助数据列表")
     @PreAuthorize("@ss.hasPermission('fms:report:cash-flow-statement:query')")
     public CommonResult<List<FmsCashFlowAdjustmentRespVO>> getCashFlowAdjustmentList(@Valid FmsReportListReqVO listReqVO) {
         return success(cashFlowStatementService.getCashFlowAdjustmentList(listReqVO, getLoginUserId()));

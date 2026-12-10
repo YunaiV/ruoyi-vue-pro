@@ -51,9 +51,9 @@ public class FmsInitialBalanceController {
     private FmsAccountSetService accountSetService;
 
     @GetMapping("/list")
-    @Operation(summary = "获得初始余额列表")
+    @Operation(summary = "查询初始余额列表")
     @Parameter(name = "accountSetId", description = "账套编号", required = true, example = "1024")
-    @Parameter(name = "subjectType", description = "科目类型", required = true, example = "1")
+    @Parameter(name = "subjectType", description = "科目类型，参见 FmsSubjectTypeEnum 枚举", required = true, example = "1")
     @PreAuthorize("@ss.hasPermission('fms:config:initial-balance:query')")
     public CommonResult<List<FmsInitialBalanceRespVO>> getInitialBalanceList(
             @RequestParam("accountSetId") @NotNull Long accountSetId,
@@ -70,7 +70,7 @@ public class FmsInitialBalanceController {
     }
 
     @GetMapping("/trial-balance")
-    @Operation(summary = "获得试算平衡结果")
+    @Operation(summary = "查询试算平衡结果")
     @Parameter(name = "accountSetId", description = "账套编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('fms:config:initial-balance:query')")
     public CommonResult<FmsTrialBalanceRespVO> getTrialBalance(
@@ -79,7 +79,7 @@ public class FmsInitialBalanceController {
     }
 
     @GetMapping("/export-excel")
-    @Operation(summary = "导出初始余额")
+    @Operation(summary = "导出初始余额 Excel")
     @Parameter(name = "accountSetId", description = "账套编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('fms:config:initial-balance:export')")
     @ApiAccessLog(operateType = OperateTypeEnum.EXPORT)
@@ -95,7 +95,7 @@ public class FmsInitialBalanceController {
     }
 
     @GetMapping("/get-import-template")
-    @Operation(summary = "获得初始余额导入模板")
+    @Operation(summary = "下载初始余额导入模板")
     @Parameter(name = "accountSetId", description = "账套编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('fms:config:initial-balance:import')")
     @ApiAccessLog(operateType = OperateTypeEnum.EXPORT)
@@ -117,6 +117,7 @@ public class FmsInitialBalanceController {
     @PostMapping("/import")
     @Operation(summary = "导入初始余额")
     @Parameter(name = "accountSetId", description = "账套编号", required = true, example = "1024")
+    @Parameter(name = "file", description = "Excel 文件", required = true)
     @PreAuthorize("@ss.hasPermission('fms:config:initial-balance:import')")
     @ApiAccessLog(operateType = OperateTypeEnum.IMPORT)
     public CommonResult<Integer> importInitialBalance(

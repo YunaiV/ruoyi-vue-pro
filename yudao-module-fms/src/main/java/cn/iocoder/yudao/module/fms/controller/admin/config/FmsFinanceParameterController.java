@@ -33,7 +33,7 @@ public class FmsFinanceParameterController {
     private FmsFinanceParameterService financeParameterService;
 
     @GetMapping("/get")
-    @Operation(summary = "获得财务参数")
+    @Operation(summary = "查询财务参数")
     @Parameter(name = "accountSetId", description = "账套编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('fms:config:finance-parameter:query')")
     public CommonResult<FmsFinanceParameterRespVO> getFinanceParameter(

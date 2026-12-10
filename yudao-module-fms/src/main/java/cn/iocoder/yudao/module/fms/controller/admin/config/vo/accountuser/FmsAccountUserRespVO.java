@@ -22,7 +22,7 @@ public class FmsAccountUserRespVO {
     @Schema(description = "用户邮箱", example = "finance@example.com")
     private String email;
 
-    @Schema(description = "用户状态", example = "0")
+    @Schema(description = "用户状态，参见 CommonStatusEnum 枚举", example = "0")
     private Integer status;
 
     @Schema(description = "是否默认账套", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
@@ -31,7 +31,7 @@ public class FmsAccountUserRespVO {
     @Schema(description = "是否账套创建人", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     private Boolean founder;
 
-    @Schema(description = "成员权限级别", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "成员权限级别，参见 FmsAccountUserLevelEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     private Integer level;
 
 }

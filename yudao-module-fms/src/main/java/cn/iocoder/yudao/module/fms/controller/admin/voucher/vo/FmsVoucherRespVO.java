@@ -44,7 +44,7 @@ public class FmsVoucherRespVO {
     @Schema(description = "合计金额", requiredMode = Schema.RequiredMode.REQUIRED)
     private BigDecimal total;
 
-    @Schema(description = "审核状态", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "审核状态，参见 FmsVoucherStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED)
     private Integer status;
 
     @Schema(description = "是否为结账生成凭证", requiredMode = Schema.RequiredMode.REQUIRED)
@@ -112,7 +112,7 @@ public class FmsVoucherRespVO {
         @Data
         public static class AuxiliaryItem {
 
-            @Schema(description = "辅助核算类型", requiredMode = Schema.RequiredMode.REQUIRED)
+            @Schema(description = "辅助核算类型，参见 FmsAuxiliaryTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED)
             private Integer type;
 
             @Schema(description = "辅助核算类别编号", requiredMode = Schema.RequiredMode.REQUIRED)

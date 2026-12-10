@@ -72,7 +72,7 @@ public class FmsAccountSetRespVO {
     @Schema(description = "启用期间")
     private LocalDateTime startTime;
 
-    @Schema(description = "会计制度", example = "1")
+    @Schema(description = "会计制度，参见 FmsAccountingStandardEnum 枚举", example = "1")
     private Integer standard;
 
     @Schema(description = "是否已初始化", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
@@ -89,7 +89,7 @@ public class FmsAccountSetRespVO {
     @Schema(description = "是否账套创建人", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     private Boolean founder;
 
-    @Schema(description = "当前用户的成员权限级别", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
+    @Schema(description = "当前用户的成员权限级别，参见 FmsAccountUserLevelEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
     private Integer level;
 
 }

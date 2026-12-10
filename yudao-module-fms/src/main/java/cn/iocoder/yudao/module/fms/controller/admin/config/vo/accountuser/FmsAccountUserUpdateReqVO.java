@@ -32,7 +32,7 @@ public class FmsAccountUserUpdateReqVO {
         @NotNull(message = "成员用户编号不能为空")
         private Long userId;
 
-        @Schema(description = "成员权限级别", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+        @Schema(description = "成员权限级别，参见 FmsAccountUserLevelEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
         @NotNull(message = "成员权限级别不能为空")
         @InEnum(FmsAccountUserLevelEnum.class)
         private Integer level;

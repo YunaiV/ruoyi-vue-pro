@@ -41,7 +41,7 @@ public class FmsReportFormulaUpdateReqVO {
         @Pattern(regexp = "[+-]", message = "运算符必须是 + 或 -")
         private String operator;
 
-        @Schema(description = "取数规则", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+        @Schema(description = "取数规则，参见 FmsFormulaRuleEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
         @NotNull(message = "取数规则不能为空")
         @InEnum(value = FmsFormulaRuleEnum.class, message = "取数规则必须是 {value}")
         private Integer rules;

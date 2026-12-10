@@ -11,7 +11,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
-@Schema(description = "管理后台 - FMS 现金流量表修改 Request VO")
+@Schema(description = "管理后台 - FMS 现金流量表更新 Request VO")
 @Data
 public class FmsCashFlowStatementUpdateReqVO {
 
@@ -34,7 +34,7 @@ public class FmsCashFlowStatementUpdateReqVO {
     @Valid
     private List<Item> items = new ArrayList<>();
 
-    @Schema(description = "管理后台 - FMS 现金流量表修改项 Request VO")
+    @Schema(description = "管理后台 - FMS 现金流量表更新项 Request VO")
     @Data
     public static class Item {
 

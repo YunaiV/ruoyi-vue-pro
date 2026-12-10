@@ -12,7 +12,7 @@ import java.math.BigDecimal;
 @ExcelIgnoreUnannotated
 public class FmsLedgerGeneralRespVO {
 
-    @Schema(description = "行类型", example = "2")
+    @Schema(description = "行类型：1 期初余额，3 本期合计，4 本年累计", example = "3")
     private Integer rowType;
 
     @Schema(description = "科目编号", example = "1024")

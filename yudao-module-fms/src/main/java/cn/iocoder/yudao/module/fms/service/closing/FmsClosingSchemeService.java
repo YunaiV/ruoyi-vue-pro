@@ -26,7 +26,7 @@ public interface FmsClosingSchemeService {
     void initializeDefaultClosingSchemes(Long accountSetId, Long userId);
 
     /**
-     * 获得账套下指定类型的结账方案
+     * 查询账套下指定类型的结账方案
      *
      * @param accountSetId 账套编号
      * @param type 结账业务类型
@@ -44,7 +44,7 @@ public interface FmsClosingSchemeService {
     FmsClosingSchemeDO validateClosingSchemeExists(Long accountSetId, Long id);
 
     /**
-     * 获得引用指定科目的结账方案数量
+     * 查询引用指定科目的结账方案数量
      *
      * @param accountSetId 账套编号
      * @param subjectIds 科目编号数组
@@ -53,7 +53,7 @@ public interface FmsClosingSchemeService {
     Long getClosingSchemeCountBySubjectIds(Long accountSetId, Collection<Long> subjectIds);
 
     /**
-     * 获得引用指定凭证字的结账方案数量
+     * 查询引用指定凭证字的结账方案数量
      *
      * @param accountSetId 账套编号
      * @param voucherWordId 凭证字编号
@@ -71,7 +71,7 @@ public interface FmsClosingSchemeService {
     Long saveProfitLossSettings(FmsProfitLossSettingsSaveReqVO saveReqVO, Long userId);
 
     /**
-     * 获得结账方案列表
+     * 查询结账方案列表
      *
      * @param queryReqVO 查询参数
      * @param userId 用户编号
@@ -80,7 +80,7 @@ public interface FmsClosingSchemeService {
     List<FmsClosingSchemeRespVO> getClosingSchemeList(FmsClosingQueryReqVO queryReqVO, Long userId);
 
     /**
-     * 创建结账方案
+     * 新增结账方案
      *
      * @param createReqVO 创建参数
      * @param userId 用户编号

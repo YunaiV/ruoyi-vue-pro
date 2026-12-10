@@ -21,7 +21,7 @@ public class FmsReportFormulaRespVO {
     @Schema(description = "运算符", example = "+")
     private String operator;
 
-    @Schema(description = "取数规则", example = "0")
+    @Schema(description = "取数规则，参见 FmsFormulaRuleEnum 枚举", example = "0")
     private Integer rules;
 
     @Schema(description = "期初金额", example = "100.00")

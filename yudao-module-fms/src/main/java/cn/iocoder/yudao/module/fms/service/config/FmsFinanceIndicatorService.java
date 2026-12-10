@@ -14,7 +14,7 @@ import java.util.List;
 public interface FmsFinanceIndicatorService {
 
     /**
-     * 创建首页财务指标
+     * 新增首页财务指标
      *
      * @param createReqVO 创建信息
      * @param userId 当前用户编号
@@ -40,7 +40,7 @@ public interface FmsFinanceIndicatorService {
     void deleteFinanceIndicator(Long accountSetId, Long id, Long userId);
 
     /**
-     * 获得首页财务指标
+     * 查询首页财务指标
      *
      * @param accountSetId 账套编号
      * @param id 指标编号
@@ -50,7 +50,7 @@ public interface FmsFinanceIndicatorService {
     FmsFinanceIndicatorDO getFinanceIndicator(Long accountSetId, Long id, Long userId);
 
     /**
-     * 获得首页财务指标列表
+     * 查询首页财务指标列表
      *
      * @param accountSetId 账套编号
      * @param userId 当前用户编号
@@ -59,7 +59,7 @@ public interface FmsFinanceIndicatorService {
     List<FmsFinanceIndicatorDO> getFinanceIndicatorList(Long accountSetId, Long userId);
 
     /**
-     * 获得已启用的首页财务指标列表
+     * 查询已启用的首页财务指标列表
      *
      * @param accountSetId 账套编号
      * @param userId 当前用户编号

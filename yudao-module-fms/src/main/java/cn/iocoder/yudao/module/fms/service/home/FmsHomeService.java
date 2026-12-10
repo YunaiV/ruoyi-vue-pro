@@ -11,7 +11,7 @@ import cn.iocoder.yudao.module.fms.controller.admin.home.vo.FmsHomeRespVO;
 public interface FmsHomeService {
 
     /**
-     * 获得首页
+     * 查询首页数据
      *
      * @param accountSetId 账套编号
      * @param userId 当前用户编号
@@ -20,7 +20,7 @@ public interface FmsHomeService {
     FmsHomeRespVO getHome(Long accountSetId, Long userId);
 
     /**
-     * 获得财务指标明细
+     * 查询首页财务指标明细
      *
      * @param accountSetId 账套编号
      * @param metricKey 指标标识

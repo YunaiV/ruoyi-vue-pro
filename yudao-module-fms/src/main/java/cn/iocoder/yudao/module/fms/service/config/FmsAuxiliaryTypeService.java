@@ -24,7 +24,7 @@ public interface FmsAuxiliaryTypeService {
     void initializeDefaultTypes(Long accountSetId);
 
     /**
-     * 创建辅助核算类别
+     * 新增辅助核算类别
      *
      * @param createReqVO 创建信息
      * @param userId 当前用户编号
@@ -50,7 +50,7 @@ public interface FmsAuxiliaryTypeService {
     void deleteAuxiliaryType(Long accountSetId, Long id, Long userId);
 
     /**
-     * 获得辅助核算类别
+     * 查询辅助核算类别
      *
      * @param accountSetId 账套编号
      * @param id 辅助核算类别编号
@@ -60,7 +60,7 @@ public interface FmsAuxiliaryTypeService {
     FmsAuxiliaryTypeDO getAuxiliaryType(Long accountSetId, Long id, Long userId);
 
     /**
-     * 获得辅助核算类别列表
+     * 查询账套的辅助核算类别列表
      *
      * @param accountSetId 账套编号
      * @param userId 当前用户编号
@@ -69,7 +69,7 @@ public interface FmsAuxiliaryTypeService {
     List<FmsAuxiliaryTypeDO> getAuxiliaryTypeList(Long accountSetId, Long userId);
 
     /**
-     * 获得账套的辅助核算类别列表
+     * 查询账套的辅助核算类别列表
      *
      * @param accountSetId 账套编号
      * @return 辅助核算类别列表
@@ -77,7 +77,7 @@ public interface FmsAuxiliaryTypeService {
     List<FmsAuxiliaryTypeDO> getAuxiliaryTypeList(Long accountSetId);
 
     /**
-     * 获得辅助核算类别列表
+     * 按编号查询辅助核算类别列表
      *
      * @param ids 辅助核算类别编号数组
      * @return 辅助核算类别列表
@@ -85,7 +85,7 @@ public interface FmsAuxiliaryTypeService {
     List<FmsAuxiliaryTypeDO> getAuxiliaryTypeList(Collection<Long> ids);
 
     /**
-     * 获得辅助核算类别 Map
+     * 按编号查询辅助核算类别 Map
      *
      * @param ids 辅助核算类别编号数组
      * @return 辅助核算类别 Map
@@ -95,7 +95,7 @@ public interface FmsAuxiliaryTypeService {
     }
 
     /**
-     * 获得账套的辅助核算类别 Map
+     * 查询账套的辅助核算类别 Map
      *
      * @param accountSetId 账套编号
      * @param userId 当前用户编号
@@ -106,7 +106,7 @@ public interface FmsAuxiliaryTypeService {
     }
 
     /**
-     * 获得辅助核算类别名称与编号 Map
+     * 查询辅助核算类别名称与编号 Map
      *
      * @param accountSetId 账套编号
      * @return 辅助核算类别名称与编号 Map

@@ -52,7 +52,7 @@ public class FmsVoucherPageReqVO extends PageParam {
     @Schema(description = "制单人后台用户编号", example = "1")
     private Long creatorUserId;
 
-    @Schema(description = "审核状态", example = "0")
+    @Schema(description = "审核状态，参见 FmsVoucherStatusEnum 枚举", example = "0")
     @InEnum(FmsVoucherStatusEnum.class)
     private Integer status;
 

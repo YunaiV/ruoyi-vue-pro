@@ -51,7 +51,7 @@ public class FmsVoucherTemplateEntryVO {
     @Data
     public static class AuxiliaryItem {
 
-        @Schema(description = "辅助核算类型")
+        @Schema(description = "辅助核算类型，参见 FmsAuxiliaryTypeEnum 枚举")
         private Integer type;
 
         @Schema(description = "辅助核算类别编号", requiredMode = Schema.RequiredMode.REQUIRED)

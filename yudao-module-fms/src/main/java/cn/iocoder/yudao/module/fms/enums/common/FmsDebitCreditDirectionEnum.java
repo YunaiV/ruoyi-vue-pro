@@ -8,7 +8,7 @@ import lombok.Getter;
 import java.util.Arrays;
 
 /**
- * FMS 方向枚举
+ * FMS 借贷方向枚举
  *
  * @author 芋道源码
  */
@@ -23,7 +23,7 @@ public enum FmsDebitCreditDirectionEnum implements ArrayValuable<Integer> {
             .map(FmsDebitCreditDirectionEnum::getType).toArray(Integer[]::new);
 
     /**
-     * 类型
+     * 方向
      */
     private final Integer type;
     /**

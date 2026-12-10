@@ -54,7 +54,7 @@ public class FmsAccountSetDO extends BaseDO {
      */
     private String legalRepresentative;
     /**
-     * 身份证号
+     * 法人身份证号
      */
     private String legalRepresentativeIdNumber;
     /**
@@ -94,7 +94,7 @@ public class FmsAccountSetDO extends BaseDO {
      */
     private String email;
     /**
-     * 其他
+     * 其他联系方式
      */
     private String otherContact;
     /**
