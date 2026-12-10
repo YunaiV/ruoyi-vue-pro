@@ -15,11 +15,10 @@ import java.util.List;
 public interface AddressService {
 
     /**
-     * 创建用户收件地址
-     *
+     * 新增用户收件地址
      *
      * @param userId 用户编号
-     * @param createReqVO 创建信息
+     * @param createReqVO 新增信息
      * @return 编号
      */
     Long createAddress(Long userId, @Valid AppAddressCreateReqVO createReqVO);
@@ -41,7 +40,7 @@ public interface AddressService {
     void deleteAddress(Long userId, Long id);
 
     /**
-     * 获得用户收件地址
+     * 查询用户收件地址
      *
      * @param userId 用户编号
      * @param id 编号
@@ -50,7 +49,7 @@ public interface AddressService {
     MemberAddressDO getAddress(Long userId, Long id);
 
     /**
-     * 获得用户收件地址列表
+     * 查询用户收件地址列表
      *
      * @param userId 用户编号
      * @return 用户收件地址列表
@@ -58,7 +57,7 @@ public interface AddressService {
     List<MemberAddressDO> getAddressList(Long userId);
 
     /**
-     * 获得用户默认的收件地址
+     * 查询用户默认的收件地址
      *
      * @param userId 用户编号
      * @return 用户收件地址

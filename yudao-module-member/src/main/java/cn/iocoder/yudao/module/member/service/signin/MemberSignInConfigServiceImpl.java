@@ -31,7 +31,7 @@ public class MemberSignInConfigServiceImpl implements MemberSignInConfigService 
 
     @Override
     public Long createSignInConfig(MemberSignInConfigCreateReqVO createReqVO) {
-        // 判断是否重复插入签到天数
+        // 校验签到天数唯一
         validateSignInConfigDayUnique(createReqVO.getDay(), null);
 
         // 插入
@@ -45,10 +45,10 @@ public class MemberSignInConfigServiceImpl implements MemberSignInConfigService 
     public void updateSignInConfig(MemberSignInConfigUpdateReqVO updateReqVO) {
         // 校验存在
         validateSignInConfigExists(updateReqVO.getId());
-        // 判断是否重复插入签到天数
+        // 校验签到天数唯一
         validateSignInConfigDayUnique(updateReqVO.getDay(), updateReqVO.getId());
 
-        // 判断更新
+        // 更新
         MemberSignInConfigDO updateObj = MemberSignInConfigConvert.INSTANCE.convert(updateReqVO);
         memberSignInConfigMapper.updateById(updateObj);
     }

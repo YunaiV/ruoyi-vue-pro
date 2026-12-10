@@ -20,7 +20,7 @@ public class MemberExperienceRecordBaseVO {
     @NotNull(message = "业务编号不能为空")
     private String bizId;
 
-    @Schema(description = "业务类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "业务类型，参见 MemberExperienceBizTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "业务类型不能为空")
     private Integer bizType;
 

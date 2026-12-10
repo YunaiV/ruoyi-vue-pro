@@ -4,8 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotEmpty;
 import lombok.Data;
 
-
-@Schema(description = "用户 APP - 获得获取小程序码 Request VO")
+@Schema(description = "用户 App - 生成小程序码 Request VO")
 @Data
 public class AppSocialWxaQrcodeReqVO {
 

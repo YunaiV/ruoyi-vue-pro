@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 
-@Schema(description = "用户 APP - 登录 Response VO")
+@Schema(description = "用户 App - 登录 Response VO")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

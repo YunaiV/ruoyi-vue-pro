@@ -3,7 +3,7 @@ package cn.iocoder.yudao.module.member.controller.app.address.vo;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
-@Schema(description = "用户 APP - 用户收件地址 Response VO")
+@Schema(description = "用户 App - 用户收件地址 Response VO")
 @Data
 public class AppAddressRespVO extends AppAddressBaseVO {
 

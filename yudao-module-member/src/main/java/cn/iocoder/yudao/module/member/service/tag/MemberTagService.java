@@ -18,9 +18,9 @@ import java.util.List;
 public interface MemberTagService {
 
     /**
-     * 创建会员标签
+     * 新增会员标签
      *
-     * @param createReqVO 创建信息
+     * @param createReqVO 新增信息
      * @return 编号
      */
     Long createTag(@Valid MemberTagCreateReqVO createReqVO);
@@ -40,7 +40,7 @@ public interface MemberTagService {
     void deleteTag(Long id);
 
     /**
-     * 获得会员标签
+     * 查询会员标签
      *
      * @param id 编号
      * @return 会员标签
@@ -48,7 +48,7 @@ public interface MemberTagService {
     MemberTagDO getTag(Long id);
 
     /**
-     * 获得会员标签列表
+     * 按编号查询会员标签列表
      *
      * @param ids 编号
      * @return 会员标签列表
@@ -56,7 +56,7 @@ public interface MemberTagService {
     List<MemberTagDO> getTagList(Collection<Long> ids);
 
     /**
-     * 获得会员标签分页
+     * 查询会员标签分页
      *
      * @param pageReqVO 分页查询
      * @return 会员标签分页
@@ -64,9 +64,9 @@ public interface MemberTagService {
     PageResult<MemberTagDO> getTagPage(MemberTagPageReqVO pageReqVO);
 
     /**
-     * 获取标签列表
+     * 查询全部会员标签列表
      *
-     * @return 标签列表
+     * @return 会员标签列表
      */
     List<MemberTagDO> getTagList();
 

@@ -262,7 +262,7 @@ public class MemberLevelServiceImpl implements MemberLevelService {
      *
      * @param user           会员
      * @param userExperience 会员当前的经验值
-     * @return 会员新的等级，null表示无变化
+     * @return 会员新的等级，null 表示无变化
      */
     private MemberLevelDO calculateNewLevel(MemberUserDO user, int userExperience) {
         List<MemberLevelDO> list = getEnableLevelList();
@@ -291,6 +291,7 @@ public class MemberLevelServiceImpl implements MemberLevelService {
     /**
      * 给会员发送等级变动消息，目前还没有实现
      *
+     * @param userId 用户编号
      * @param level 变动后的等级；管理员取消等级时为空
      */
     private void notifyMemberLevelChange(Long userId, MemberLevelDO level) {

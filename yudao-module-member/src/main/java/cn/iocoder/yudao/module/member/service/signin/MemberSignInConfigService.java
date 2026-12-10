@@ -15,9 +15,9 @@ import java.util.List;
 public interface MemberSignInConfigService {
 
     /**
-     * 创建签到规则
+     * 新增签到规则
      *
-     * @param createReqVO 创建信息
+     * @param createReqVO 新增信息
      * @return 编号
      */
     Long createSignInConfig(@Valid MemberSignInConfigCreateReqVO createReqVO);
@@ -37,7 +37,7 @@ public interface MemberSignInConfigService {
     void deleteSignInConfig(Long id);
 
     /**
-     * 获得签到规则
+     * 查询签到规则
      *
      * @param id 编号
      * @return 签到规则
@@ -45,14 +45,14 @@ public interface MemberSignInConfigService {
     MemberSignInConfigDO getSignInConfig(Long id);
 
     /**
-     * 获得签到规则列表
+     * 查询签到规则列表
      *
      * @return 签到规则列表，按签到天数升序
      */
     List<MemberSignInConfigDO> getSignInConfigList();
 
     /**
-     * 获得指定状态的签到规则列表
+     * 查询指定状态的签到规则列表
      *
      * @param status 状态
      * @return 签到规则列表，按签到天数升序

@@ -32,7 +32,7 @@ public class MemberExperienceRecordController {
     private MemberExperienceRecordService experienceLogService;
 
     @GetMapping("/get")
-    @Operation(summary = "获得会员经验记录")
+    @Operation(summary = "查询会员经验记录")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('member:experience-record:query')")
     public CommonResult<MemberExperienceRecordRespVO> getExperienceRecord(@RequestParam("id") Long id) {
@@ -41,7 +41,7 @@ public class MemberExperienceRecordController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得会员经验记录分页")
+    @Operation(summary = "查询会员经验记录分页")
     @PreAuthorize("@ss.hasPermission('member:experience-record:query')")
     public CommonResult<PageResult<MemberExperienceRecordRespVO>> getExperienceRecordPage(
             @Valid MemberExperienceRecordPageReqVO pageVO) {

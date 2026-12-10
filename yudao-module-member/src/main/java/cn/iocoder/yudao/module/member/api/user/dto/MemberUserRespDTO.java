@@ -7,7 +7,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 /**
- * 用户信息 Response DTO
+ * 会员用户 Response DTO
  *
  * @author 芋道源码
  */
@@ -15,7 +15,7 @@ import java.time.LocalDateTime;
 public class MemberUserRespDTO {
 
     /**
-     * 用户ID
+     * 用户编号
      */
     private Long id;
     /**

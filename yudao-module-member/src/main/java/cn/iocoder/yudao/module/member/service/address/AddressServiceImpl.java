@@ -49,7 +49,7 @@ public class AddressServiceImpl implements AddressService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void updateAddress(Long userId, AppAddressUpdateReqVO updateReqVO) {
-        // 校验存在,校验是否能够操作
+        // 校验存在，校验是否能够操作
         validateAddressExists(userId, updateReqVO.getId());
 
         // 如果修改的是默认收件地址，则将原默认地址修改为非默认
@@ -66,7 +66,7 @@ public class AddressServiceImpl implements AddressService {
 
     @Override
     public void deleteAddress(Long userId, Long id) {
-        // 校验存在,校验是否能够操作
+        // 校验存在，校验是否能够操作
         validateAddressExists(userId, id);
         // 删除
         memberAddressMapper.deleteById(id);

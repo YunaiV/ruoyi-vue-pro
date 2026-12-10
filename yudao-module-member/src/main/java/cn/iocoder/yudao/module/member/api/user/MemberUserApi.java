@@ -18,7 +18,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface MemberUserApi {
 
     /**
-     * 获得会员用户信息
+     * 查询会员用户
      *
      * @param id 用户编号
      * @return 用户信息
@@ -26,15 +26,15 @@ public interface MemberUserApi {
     MemberUserRespDTO getUser(Long id);
 
     /**
-     * 获得会员用户信息们
+     * 按编号查询会员用户列表
      *
      * @param ids 用户编号的数组
-     * @return 用户信息们
+     * @return 会员用户列表
      */
     List<MemberUserRespDTO> getUserList(Collection<Long> ids);
 
     /**
-     * 获得会员用户 Map
+     * 查询指定编号的会员用户 Map
      *
      * @param ids 用户编号的数组
      * @return 会员用户 Map
@@ -48,7 +48,7 @@ public interface MemberUserApi {
     }
 
     /**
-     * 基于用户昵称，模糊匹配用户列表
+     * 按昵称模糊查询会员用户列表
      *
      * @param nickname 用户昵称，模糊匹配
      * @return 用户信息的列表
@@ -56,7 +56,7 @@ public interface MemberUserApi {
     List<MemberUserRespDTO> getUserListByNickname(String nickname);
 
     /**
-     * 基于手机号，精准匹配用户
+     * 按手机号查询会员用户
      *
      * @param mobile 手机号
      * @return 用户信息

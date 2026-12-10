@@ -10,7 +10,7 @@ import cn.iocoder.yudao.module.member.api.address.dto.MemberAddressRespDTO;
 public interface MemberAddressApi {
 
     /**
-     * 获得用户收件地址
+     * 查询用户收件地址
      *
      * @param id 收件地址编号
      * @param userId 用户编号
@@ -19,7 +19,7 @@ public interface MemberAddressApi {
     MemberAddressRespDTO getAddress(Long id, Long userId);
 
     /**
-     * 获得用户默认收件地址
+     * 查询用户默认收件地址
      *
      * @param userId 用户编号
      * @return 用户收件地址

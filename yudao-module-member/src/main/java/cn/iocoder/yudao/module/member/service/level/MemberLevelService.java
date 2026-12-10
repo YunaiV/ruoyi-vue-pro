@@ -20,9 +20,9 @@ import java.util.List;
 public interface MemberLevelService {
 
     /**
-     * 创建会员等级
+     * 新增会员等级
      *
-     * @param createReqVO 创建信息
+     * @param createReqVO 新增信息
      * @return 编号
      */
     Long createLevel(@Valid MemberLevelCreateReqVO createReqVO);
@@ -42,7 +42,7 @@ public interface MemberLevelService {
     void deleteLevel(Long id);
 
     /**
-     * 获得会员等级
+     * 查询会员等级
      *
      * @param id 编号
      * @return 会员等级
@@ -50,7 +50,7 @@ public interface MemberLevelService {
     MemberLevelDO getLevel(Long id);
 
     /**
-     * 获得会员等级列表
+     * 按编号查询会员等级列表
      *
      * @param ids 编号
      * @return 会员等级列表
@@ -58,7 +58,7 @@ public interface MemberLevelService {
     List<MemberLevelDO> getLevelList(Collection<Long> ids);
 
     /**
-     * 获得会员等级列表
+     * 查询符合条件的会员等级列表
      *
      * @param listReqVO 查询参数
      * @return 会员等级列表
@@ -66,7 +66,7 @@ public interface MemberLevelService {
     List<MemberLevelDO> getLevelList(MemberLevelListReqVO listReqVO);
 
     /**
-     * 获得指定状态的会员等级列表
+     * 查询指定状态的会员等级列表
      *
      * @param status 状态
      * @return 会员等级列表
@@ -74,7 +74,7 @@ public interface MemberLevelService {
     List<MemberLevelDO> getLevelListByStatus(Integer status);
 
     /**
-     * 获得开启状态的会员等级列表
+     * 查询开启状态的会员等级列表
      *
      * @return 会员等级列表
      */
@@ -83,16 +83,16 @@ public interface MemberLevelService {
     }
 
     /**
-     * 修改会员的等级
+     * 更新会员的等级
      *
-     * @param updateReqVO 修改参数
+     * @param updateReqVO 更新信息
      */
     void updateUserLevel(MemberUserUpdateLevelReqVO updateReqVO);
 
     /**
      * 增加会员经验
      *
-     * @param userId     会员ID
+     * @param userId     会员编号
      * @param experience 经验
      * @param bizType    业务类型
      * @param bizId      业务编号

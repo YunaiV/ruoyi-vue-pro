@@ -18,7 +18,7 @@ public class AddressBaseVO {
     @NotNull(message = "收件人名称不能为空")
     private String name;
 
-    @Schema(description = "手机号", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "手机号", requiredMode = Schema.RequiredMode.REQUIRED, example = "15601691300")
     @NotNull(message = "手机号不能为空")
     private String mobile;
 
@@ -26,11 +26,11 @@ public class AddressBaseVO {
     @NotNull(message = "地区编码不能为空")
     private Long areaId;
 
-    @Schema(description = "收件详细地址", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "收件详细地址", requiredMode = Schema.RequiredMode.REQUIRED, example = "芋道路 1 号")
     @NotNull(message = "收件详细地址不能为空")
     private String detailAddress;
 
-    @Schema(description = "是否默认", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "是否默认", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
     @NotNull(message = "是否默认不能为空")
     private Boolean defaultStatus;
 

@@ -20,7 +20,7 @@ public class MemberLevelRecordBaseVO {
     @NotNull(message = "等级编号不能为空")
     private Long levelId;
 
-    @Schema(description = "会员等级", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "会员等级", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "会员等级不能为空")
     private Integer level;
 

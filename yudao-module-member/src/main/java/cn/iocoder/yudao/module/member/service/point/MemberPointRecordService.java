@@ -14,7 +14,7 @@ import cn.iocoder.yudao.module.member.enums.point.MemberPointBizTypeEnum;
 public interface MemberPointRecordService {
 
     /**
-     * 【管理员】获得积分记录分页
+     * 【管理员】查询积分记录分页
      *
      * @param pageReqVO 分页查询
      * @return 积分记录分页
@@ -22,7 +22,7 @@ public interface MemberPointRecordService {
     PageResult<MemberPointRecordDO> getPointRecordPage(MemberPointRecordPageReqVO pageReqVO);
 
     /**
-     * 【会员】获得积分记录分页
+     * 【会员】查询积分记录分页
      *
      * @param userId 用户编号
      * @param pageReqVO 分页查询
@@ -33,7 +33,7 @@ public interface MemberPointRecordService {
     /**
      * 创建用户积分记录
      *
-     * @param userId  用户ID
+     * @param userId  用户编号
      * @param point   变动积分
      * @param bizType 业务类型
      * @param bizId   业务编号

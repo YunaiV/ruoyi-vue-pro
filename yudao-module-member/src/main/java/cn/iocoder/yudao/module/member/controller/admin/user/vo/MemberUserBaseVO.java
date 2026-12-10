@@ -24,7 +24,7 @@ public class MemberUserBaseVO {
     @NotNull(message = "手机号不能为空")
     private String mobile;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @NotNull(message = "状态不能为空")
     private Byte status;
 
@@ -45,16 +45,16 @@ public class MemberUserBaseVO {
     @URL(message = "头像必须是 URL 格式")
     private String avatar;
 
-    @Schema(description = "用户昵称", example = "李四")
+    @Schema(description = "真实姓名", example = "李四")
     private String name;
 
-    @Schema(description = "用户性别", example = "1")
+    @Schema(description = "用户性别，参见 SexEnum 枚举", example = "1")
     private Integer sex;
 
     @Schema(description = "所在地编号", example = "4371")
     private Long areaId;
 
-    @Schema(description = "所在地全程", example = "上海上海市普陀区")
+    @Schema(description = "所在地全称", example = "上海上海市普陀区")
     private String areaName;
 
     @Schema(description = "出生日期", example = "2023-03-12")
