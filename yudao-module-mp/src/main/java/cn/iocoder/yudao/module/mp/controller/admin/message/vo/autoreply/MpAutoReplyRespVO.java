@@ -11,14 +11,14 @@ import java.util.List;
 @Data
 public class MpAutoReplyRespVO {
 
-    @Schema(description = "回复类型 参见 MpAutoReplyTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "回复类型，参见 MpAutoReplyTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer type;
 
     // ==================== 请求消息 ====================
 
     @Schema(description = "请求的关键字 当 type 为 MpAutoReplyTypeEnum#KEYWORD 时，必填", example = "关键字")
     private String requestKeyword;
-    @Schema(description = "请求的匹配方式 当 type 为 MpAutoReplyTypeEnum#KEYWORD 时，必填", example = "1")
+    @Schema(description = "请求的匹配方式，参见 MpAutoReplyMatchEnum 枚举；当 type 为 MpAutoReplyTypeEnum#KEYWORD 时，必填", example = "1")
     private Integer requestMatch;
 
     @Schema(description = "请求的消息类型 当 type 为 MpAutoReplyTypeEnum#MESSAGE 时，必填", example = "text")
@@ -26,7 +26,7 @@ public class MpAutoReplyRespVO {
 
     // ==================== 响应消息 ====================
 
-    @Schema(description = "回复的消息类型 枚举 TEXT、IMAGE、VOICE、VIDEO、NEWS、MUSIC", requiredMode = Schema.RequiredMode.REQUIRED, minLength = 1, example = "text")
+    @Schema(description = "回复的消息类型，参见 WxConsts.XmlMsgType 枚举", requiredMode = Schema.RequiredMode.REQUIRED, minLength = 1, example = "text")
     private String responseMessageType;
 
     @Schema(description = "回复的消息内容", example = "欢迎关注")
@@ -39,7 +39,7 @@ public class MpAutoReplyRespVO {
 
     @Schema(description = "缩略图的媒体 id", example = "123456")
     private String responseThumbMediaId;
-    @Schema(description = "缩略图的媒体 URL",example = "https://www.iocoder.cn/xxx.jpg")
+    @Schema(description = "缩略图的媒体 URL", example = "https://www.iocoder.cn/xxx.jpg")
     private String responseThumbMediaUrl;
 
     @Schema(description = "回复的标题", example = "视频标题")

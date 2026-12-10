@@ -20,7 +20,7 @@ import static cn.iocoder.yudao.module.mp.enums.ErrorCodeConstants.USER_NOT_EXIST
 public interface MpUserService {
 
     /**
-     * 获得公众号粉丝
+     * 查询公众号粉丝
      *
      * @param id 编号
      * @return 公众号粉丝
@@ -28,7 +28,7 @@ public interface MpUserService {
     MpUserDO getUser(Long id);
 
     /**
-     * 使用 appId + openId，获得公众号粉丝
+     * 按 appId + openid 查询公众号粉丝
      *
      * @param appId 公众号 appId
      * @param openId 公众号 openId
@@ -37,7 +37,7 @@ public interface MpUserService {
     MpUserDO getUserByAppIdAndOpenid(String appId, String openId);
 
     /**
-     * 获得公众号粉丝。若不存在，则抛出业务异常
+     * 查询公众号粉丝，不存在时抛出业务异常
      *
      * @param id 编号
      * @return 公众号粉丝
@@ -51,7 +51,7 @@ public interface MpUserService {
     }
 
     /**
-     * 获得公众号粉丝列表
+     * 按编号查询公众号粉丝列表
      *
      * @param ids 编号
      * @return 公众号粉丝列表
@@ -59,7 +59,7 @@ public interface MpUserService {
     List<MpUserDO> getUserList(Collection<Long> ids);
 
     /**
-     * 获得公众号粉丝分页
+     * 查询公众号粉丝分页
      *
      * @param pageReqVO 分页查询
      * @return 公众号粉丝分页
@@ -78,7 +78,7 @@ public interface MpUserService {
     MpUserDO saveUser(String appId, WxMpUser wxMpUser);
 
     /**
-     * 同步一个公众号粉丝
+     * 同步公众号账号下的全部粉丝
      *
      * @param accountId 公众号账号的编号
      */

@@ -132,7 +132,7 @@ public class MpUserServiceImpl implements MpUserService {
         // 第二步，分批加载粉丝信息
         List<List<String>> openidsList = CollUtil.split(wxUserList.getOpenids(), 100);
         for (List<String> openids : openidsList) {
-            log.info("[syncUser][批量加载粉丝信息，openids({})]", openids);
+            log.info("[syncUser0][批量加载粉丝信息，openids({})]", openids);
             List<WxMpUser> wxUsers = mpService.getUserService().userInfoList(openids);
             saveUserList(account, wxUsers);
         }
@@ -231,7 +231,7 @@ public class MpUserServiceImpl implements MpUserService {
             if (CollUtil.isEmpty(tagIds)) {
                 return;
             }
-            for (Long tagId: tagIds) {
+            for (Long tagId : tagIds) {
                 mpService.getUserTagService().batchTagging(tagId, new String[]{openid});
             }
         } catch (WxErrorException e) {

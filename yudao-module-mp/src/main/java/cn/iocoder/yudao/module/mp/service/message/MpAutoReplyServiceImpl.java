@@ -53,8 +53,8 @@ public class MpAutoReplyServiceImpl implements MpAutoReplyService {
     private Validator validator;
 
     @Override
-    public PageResult<MpAutoReplyDO> getAutoReplyPage(MpMessagePageReqVO pageVO) {
-        return mpAutoReplyMapper.selectPage(pageVO);
+    public PageResult<MpAutoReplyDO> getAutoReplyPage(MpMessagePageReqVO pageReqVO) {
+        return mpAutoReplyMapper.selectPage(pageReqVO);
     }
 
     @Override

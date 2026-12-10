@@ -5,7 +5,7 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
-@Schema(description = "管理后台 - 某一天的消息发送概况数据 Response VO")
+@Schema(description = "管理后台 - 某一天的粉丝累计数据 Response VO")
 @Data
 public class MpStatisticsUserCumulateRespVO {
 

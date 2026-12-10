@@ -28,8 +28,8 @@ public class MpMaterialController {
     @Resource
     private MpMaterialService mpMaterialService;
 
-    @Operation(summary = "上传临时素材")
     @PostMapping("/upload-temporary")
+    @Operation(summary = "上传临时素材")
     @PreAuthorize("@ss.hasPermission('mp:material:upload-temporary')")
     public CommonResult<MpMaterialUploadRespVO> uploadTemporaryMaterial(
             @Valid MpMaterialUploadTemporaryReqVO reqVO) throws IOException {
@@ -37,8 +37,8 @@ public class MpMaterialController {
         return success(BeanUtils.toBean(material, MpMaterialUploadRespVO.class));
     }
 
-    @Operation(summary = "上传永久素材")
     @PostMapping("/upload-permanent")
+    @Operation(summary = "上传永久素材")
     @PreAuthorize("@ss.hasPermission('mp:material:upload-permanent')")
     public CommonResult<MpMaterialUploadRespVO> uploadPermanentMaterial(
             @Valid MpMaterialUploadPermanentReqVO reqVO) throws IOException {
@@ -46,8 +46,8 @@ public class MpMaterialController {
         return success(BeanUtils.toBean(material, MpMaterialUploadRespVO.class));
     }
 
-    @Operation(summary = "删除素材")
     @DeleteMapping("/delete-permanent")
+    @Operation(summary = "删除素材")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mp:material:delete')")
     public CommonResult<Boolean> deleteMaterial(@RequestParam("id") Long id) {
@@ -55,16 +55,16 @@ public class MpMaterialController {
         return success(true);
     }
 
-    @Operation(summary = "上传图文内容中的图片")
     @PostMapping("/upload-news-image")
+    @Operation(summary = "上传图文内容中的图片")
     @PreAuthorize("@ss.hasPermission('mp:material:upload-news-image')")
     public CommonResult<String> uploadNewsImage(@Valid MpMaterialUploadNewsImageReqVO reqVO)
             throws IOException {
         return success(mpMaterialService.uploadNewsImage(reqVO));
     }
 
-    @Operation(summary = "获得素材分页")
     @GetMapping("/page")
+    @Operation(summary = "查询素材分页")
     @PreAuthorize("@ss.hasPermission('mp:material:query')")
     public CommonResult<PageResult<MpMaterialRespVO>> getMaterialPage(@Valid MpMaterialPageReqVO pageReqVO) {
         PageResult<MpMaterialDO> pageResult = mpMaterialService.getMaterialPage(pageReqVO);

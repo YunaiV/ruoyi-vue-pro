@@ -16,24 +16,23 @@ import me.chanjar.weixin.mp.bean.message.WxMpXmlOutMessage;
 public interface MpAutoReplyService {
 
     /**
-     * 获得公众号自动回复分页
+     * 查询公众号自动回复分页
      *
-     * @param pageVO 分页请求
-     * @return 自动回复分页结果
+     * @param pageReqVO 分页查询
+     * @return 公众号自动回复分页
      */
-    PageResult<MpAutoReplyDO> getAutoReplyPage(MpMessagePageReqVO pageVO);
+    PageResult<MpAutoReplyDO> getAutoReplyPage(MpMessagePageReqVO pageReqVO);
 
     /**
-     * 获得公众号自动回复
+     * 查询公众号自动回复
      *
      * @param id 编号
      * @return 自动回复
      */
     MpAutoReplyDO getAutoReply(Long id);
 
-
     /**
-     * 创建公众号自动回复
+     * 新增公众号自动回复
      *
      * @param createReqVO 创建请求
      * @return 自动回复的编号
