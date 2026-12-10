@@ -40,7 +40,7 @@ public class ImFriendManagerController {
     private AdminUserApi adminUserApi;
 
     @GetMapping("/page")
-    @Operation(summary = "获得好友关系分页")
+    @Operation(summary = "查询好友关系分页")
     @PreAuthorize("@ss.hasPermission('im:manager:friend:query')")
     public CommonResult<PageResult<ImFriendManagerRespVO>> getFriendPage(
             @Valid ImFriendManagerPageReqVO pageReqVO) {
@@ -49,6 +49,7 @@ public class ImFriendManagerController {
         if (CollUtil.isEmpty(pageResult.getList())) {
             return success(PageResult.empty(pageResult.getTotal()));
         }
+
         // 2.1 一次性批量查询用户 + 好友的昵称
         Set<Long> userIds = convertSetByFlatMap(pageResult.getList(),
                 f -> Stream.of(f.getUserId(), f.getFriendUserId()));

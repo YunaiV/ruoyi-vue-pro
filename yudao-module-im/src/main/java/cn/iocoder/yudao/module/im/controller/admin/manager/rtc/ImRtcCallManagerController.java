@@ -49,7 +49,7 @@ public class ImRtcCallManagerController {
     private AdminUserApi adminUserApi;
 
     @GetMapping("/page")
-    @Operation(summary = "获得通话记录分页")
+    @Operation(summary = "查询通话记录分页")
     @PreAuthorize("@ss.hasPermission('im:manager:rtc:query')")
     public CommonResult<PageResult<ImRtcCallManagerRespVO>> getCallPage(@Valid ImRtcCallManagerPageReqVO pageReqVO) {
         PageResult<ImRtcCallDO> pageResult = rtcCallService.getCallPage(pageReqVO);
@@ -57,7 +57,7 @@ public class ImRtcCallManagerController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得通话记录详情")
+    @Operation(summary = "查询通话记录")
     @Parameter(name = "id", description = "通话编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('im:manager:rtc:query')")
     public CommonResult<ImRtcCallManagerRespVO> getCall(@RequestParam("id") Long id) {
@@ -69,7 +69,7 @@ public class ImRtcCallManagerController {
     }
 
     @GetMapping("/participant-list")
-    @Operation(summary = "获得通话参与者列表")
+    @Operation(summary = "查询通话参与者列表")
     @Parameter(name = "id", description = "通话编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('im:manager:rtc:query')")
     public CommonResult<List<ImRtcParticipantManagerRespVO>> getCallParticipantList(@RequestParam("id") Long id) {
@@ -86,7 +86,7 @@ public class ImRtcCallManagerController {
                         user -> vo.setUserNickname(user.getNickname()))));
     }
 
-    // ========== 私有方法：VO 组装 ==========
+    // ========== VO 拼装 ==========
 
     private PageResult<ImRtcCallManagerRespVO> buildCallRespVOPage(PageResult<ImRtcCallDO> pageResult) {
         if (CollUtil.isEmpty(pageResult.getList())) {

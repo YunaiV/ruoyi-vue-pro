@@ -17,8 +17,8 @@ public class ImConversationReadRespVO {
     @Schema(description = "读位置编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Long id;
 
-    @Schema(description = "会话类型", example = "1")
-    private Integer conversationType; // 参见 ImConversationTypeEnum 枚举
+    @Schema(description = "会话类型，参见 ImConversationTypeEnum 枚举", example = "1")
+    private Integer conversationType;
 
     @Schema(description = "目标编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "2048")
     private Long targetId;

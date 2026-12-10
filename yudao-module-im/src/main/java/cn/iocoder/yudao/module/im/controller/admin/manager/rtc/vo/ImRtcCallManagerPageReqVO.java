@@ -16,17 +16,17 @@ public class ImRtcCallManagerPageReqVO extends PageParam {
     @Schema(description = "发起人用户编号", example = "1024")
     private Long inviterUserId;
 
-    @Schema(description = "会话类型", example = "1")
-    private Integer conversationType; // 参见 ImConversationTypeEnum 枚举类
+    @Schema(description = "会话类型，参见 ImConversationTypeEnum 枚举", example = "1")
+    private Integer conversationType;
 
-    @Schema(description = "媒体类型", example = "1")
-    private Integer mediaType; // 参见 ImRtcCallMediaTypeEnum 枚举类
+    @Schema(description = "媒体类型，参见 ImRtcCallMediaTypeEnum 枚举", example = "1")
+    private Integer mediaType;
 
-    @Schema(description = "通话状态", example = "10")
-    private Integer status; // 参见 ImRtcCallStatusEnum 枚举类
+    @Schema(description = "通话状态，参见 ImRtcCallStatusEnum 枚举", example = "10")
+    private Integer status;
 
-    @Schema(description = "结束原因", example = "1")
-    private Integer endReason; // 参见 ImRtcCallEndReasonEnum 枚举类
+    @Schema(description = "结束原因，参见 ImRtcCallEndReasonEnum 枚举", example = "1")
+    private Integer endReason;
 
     @Schema(description = "发起时间", example = "[2026-04-01 00:00:00, 2026-04-30 23:59:59]")
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)

@@ -173,7 +173,7 @@ public class ImGroupMessageServiceImpl implements ImGroupMessageService {
             throw exception(MESSAGE_ALREADY_RECALLED);
         }
         // 1.5 撤回时间窗仅约束撤回自己的消息；群主 / 管理员治理他人违规消息不受时间限制
-        if (ObjUtil.equal(message.getSenderId(), userId)) {
+        if (ObjUtil.equals(message.getSenderId(), userId)) {
             int recallTimeoutMinutes = imProperties.getMessage().getRecallTimeoutMinutes();
             if (message.getSendTime().plusMinutes(recallTimeoutMinutes).isBefore(LocalDateTime.now())) {
                 throw exception(MESSAGE_RECALL_TIMEOUT, recallTimeoutMinutes);
@@ -193,22 +193,21 @@ public class ImGroupMessageServiceImpl implements ImGroupMessageService {
 
     @Override
     public List<ImGroupMessageDO> pullGroupMessageList(Long userId, Long minId, Integer size) {
+        // 1. 校验单次拉取数量
         int maxPullSize = imProperties.getMessage().getMaxPullSize();
         if (size > maxPullSize) {
             throw exception(MESSAGE_PULL_SIZE_EXCEEDED, maxPullSize);
         }
 
-        // 0. 拉取时间窗；超过窗口的老消息不再通过离线通道推送
+        // 2.1 拉取时间窗；超过窗口的老消息不再通过离线通道推送
         LocalDateTime minSendTime = LocalDateTime.now().minusDays(imProperties.getMessage().getGroupPullMaxDays());
-
-        // 1. 候选群 = 用户曾经加入的所有群（含退群）；可见性与时间窗都交给 SQL，退群群最多贡献 0 条
+        // 2.2 候选群 = 用户曾经加入的所有群（含退群）；可见性与时间窗都交给 SQL，退群群最多贡献 0 条
         Set<Long> groupIds = convertSet(groupMemberService.getGroupMemberListByUserId(userId),
                 ImGroupMemberDO::getGroupId);
         if (CollUtil.isEmpty(groupIds)) {
             return Collections.emptyList();
         }
-
-        // 2. 按 receiver_user_ids 快照过滤可见性，结果按 id 升序
+        // 2.3 按 receiver_user_ids 快照过滤可见性，结果按 id 升序
         List<ImGroupMessageDO> messages = groupMessageMapper.selectListByMinId(userId, groupIds, minId, minSendTime, size);
 
         // 3. 补齐本人发送的回执消息的已读人数

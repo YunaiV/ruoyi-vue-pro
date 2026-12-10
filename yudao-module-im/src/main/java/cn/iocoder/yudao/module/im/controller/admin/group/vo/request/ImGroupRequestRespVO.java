@@ -21,8 +21,8 @@ public class ImGroupRequestRespVO {
     @Schema(description = "邀请人用户编号；NULL 表示用户主动申请", example = "200")
     private Long inviterUserId;
 
-    @Schema(description = "处理结果", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
-    private Integer handleResult; // 参见 ImGroupRequestHandleResultEnum 枚举
+    @Schema(description = "处理结果，参见 ImGroupRequestHandleResultEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    private Integer handleResult;
 
     @Schema(description = "申请理由", example = "我想加入这个群")
     private String applyContent;
@@ -33,8 +33,8 @@ public class ImGroupRequestRespVO {
     @Schema(description = "处理人用户编号", example = "31460")
     private Long handleUserId;
 
-    @Schema(description = "加入来源", example = "1")
-    private Integer addSource; // 参见 ImGroupAddSourceEnum 枚举
+    @Schema(description = "加入来源，参见 ImGroupAddSourceEnum 枚举", example = "1")
+    private Integer addSource;
 
     @Schema(description = "处理时间")
     private LocalDateTime handleTime;
@@ -50,19 +50,19 @@ public class ImGroupRequestRespVO {
     @Schema(description = "申请人 / 被邀请人昵称（实时聚合自 AdminUser）", example = "芋道")
     private String userNickname;
 
-    @Schema(description = "申请人 / 被邀请人头像（实时聚合自 AdminUser）")
+    @Schema(description = "申请人 / 被邀请人头像（实时聚合自 AdminUser）", example = "https://www.iocoder.cn/1.png")
     private String userAvatar;
 
     @Schema(description = "邀请人昵称（实时聚合自 AdminUser）", example = "老张")
     private String inviterNickname;
 
-    @Schema(description = "邀请人头像（实时聚合自 AdminUser）")
+    @Schema(description = "邀请人头像（实时聚合自 AdminUser）", example = "https://www.iocoder.cn/1.png")
     private String inviterAvatar;
 
     @Schema(description = "群名称（实时聚合自 ImGroup）", example = "芋道技术交流群")
     private String groupName;
 
-    @Schema(description = "群头像（实时聚合自 ImGroup）")
+    @Schema(description = "群头像（实时聚合自 ImGroup）", example = "https://www.iocoder.cn/1.png")
     private String groupAvatar;
 
 }

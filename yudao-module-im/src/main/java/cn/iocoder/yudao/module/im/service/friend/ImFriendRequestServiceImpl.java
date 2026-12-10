@@ -34,7 +34,6 @@ import org.springframework.validation.annotation.Validated;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Objects;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.im.enums.ErrorCodeConstants.*;
@@ -68,7 +67,7 @@ public class ImFriendRequestServiceImpl implements ImFriendRequestService {
     public ImFriendRequestDO applyFriend(Long fromUserId, ImFriendRequestApplyReqVO reqVO) {
         Long toUserId = reqVO.getToUserId();
         // 1.1 校验：不能加自己
-        if (Objects.equals(fromUserId, toUserId)) {
+        if (ObjUtil.equals(fromUserId, toUserId)) {
             throw exception(FRIEND_ADD_SELF);
         }
         // 1.2 校验对方存在且启用
@@ -170,7 +169,7 @@ public class ImFriendRequestServiceImpl implements ImFriendRequestService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void agreeFriendRequest(Long userId, Long requestId) {
-        // 1.1 校验申请存在、未处理、操作人是接收方
+        // 1. 校验申请存在、未处理、操作人是接收方
         ImFriendRequestDO request = validateRequestForHandle(userId, requestId);
 
         // 2. 乐观锁更新申请处理结果
@@ -225,7 +224,7 @@ public class ImFriendRequestServiceImpl implements ImFriendRequestService {
         if (maxId != null && maxRequest == null) {
             return ListUtil.of();
         }
-        return friendRequestMapper.selectMyList(userId,
+        return friendRequestMapper.selectListByUserId(userId,
                 maxRequest != null ? maxRequest.getUpdateTime() : null,
                 maxRequest != null ? maxRequest.getId() : null,
                 limit);

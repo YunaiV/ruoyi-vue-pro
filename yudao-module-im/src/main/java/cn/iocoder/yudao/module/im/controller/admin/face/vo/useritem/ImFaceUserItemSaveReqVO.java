@@ -8,7 +8,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
-@Schema(description = "IM 个人表情新增 Request VO")
+@Schema(description = "管理后台 - IM 个人表情新增 Request VO")
 @Data
 public class ImFaceUserItemSaveReqVO {
 

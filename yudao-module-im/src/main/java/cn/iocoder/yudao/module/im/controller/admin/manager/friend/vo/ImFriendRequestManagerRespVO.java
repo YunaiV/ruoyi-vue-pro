@@ -27,14 +27,14 @@ public class ImFriendRequestManagerRespVO {
     @Schema(description = "申请理由", example = "我是芋艿")
     private String applyContent;
 
-    @Schema(description = "发起方对接收方的备注")
+    @Schema(description = "发起方对接收方的备注", example = "老张")
     private String displayName;
 
-    @Schema(description = "添加来源", example = "1")
-    private Integer addSource; // 参见 ImFriendAddSourceEnum 枚举类
+    @Schema(description = "添加来源，参见 ImFriendAddSourceEnum 枚举", example = "1")
+    private Integer addSource;
 
-    @Schema(description = "处理结果", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
-    private Integer handleResult; // 参见 ImFriendRequestHandleResultEnum 枚举类
+    @Schema(description = "处理结果，参见 ImFriendRequestHandleResultEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    private Integer handleResult;
 
     @Schema(description = "处理理由", example = "暂不通过")
     private String handleContent;

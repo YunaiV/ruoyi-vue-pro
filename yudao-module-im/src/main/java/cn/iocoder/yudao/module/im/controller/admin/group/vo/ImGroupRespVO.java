@@ -20,16 +20,16 @@ public class ImGroupRespVO {
     @Schema(description = "群主用户编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "31460")
     private Long ownerUserId;
 
-    @Schema(description = "群头像")
+    @Schema(description = "群头像", example = "https://www.iocoder.cn/1.png")
     private String avatar;
 
-    @Schema(description = "群公告")
+    @Schema(description = "群公告", example = "欢迎加入")
     private String notice;
 
-    @Schema(description = "是否封禁")
+    @Schema(description = "是否封禁", example = "false")
     private Boolean banned;
 
-    @Schema(description = "是否全群禁言")
+    @Schema(description = "是否全群禁言", example = "false")
     private Boolean mutedAll;
 
     @Schema(description = "进群是否需群主 / 管理员审批", example = "false")
@@ -38,7 +38,7 @@ public class ImGroupRespVO {
     @Schema(description = "封禁时间")
     private LocalDateTime bannedTime;
 
-    @Schema(description = "群状态", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "群状态，参见 CommonStatusEnum 枚举（0 正常 / 1 已解散）", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     private Integer status;
 
     @Schema(description = "解散时间")
@@ -47,13 +47,13 @@ public class ImGroupRespVO {
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime createTime;
 
-    @Schema(description = "当前登录用户在该群的成员状态：在群 / 已退群（历史退群群仍返回，供前端展示离线消息的群名 / 头像）")
-    private Integer joinStatus; // 参见 CommonStatusEnum 枚举
+    @Schema(description = "当前登录用户在该群的成员状态，参见 CommonStatusEnum 枚举（0 在群 / 1 已退群）", example = "0")
+    private Integer joinStatus;
 
-    @Schema(description = "当前登录用户对该群的备注")
+    @Schema(description = "当前登录用户对该群的备注", example = "技术交流群")
     private String groupRemark;
 
-    @Schema(description = "当前登录用户是否免打扰")
+    @Schema(description = "当前登录用户是否免打扰", example = "false")
     private Boolean silent;
 
     @Schema(description = "群置顶消息列表，按 pin 顺序（最先置顶的在前）；非该群有效成员时为空")

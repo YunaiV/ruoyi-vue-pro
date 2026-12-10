@@ -15,10 +15,10 @@ public class ImGroupManagerRespVO {
     @Schema(description = "群名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "技术交流群")
     private String name;
 
-    @Schema(description = "群头像")
+    @Schema(description = "群头像", example = "https://www.iocoder.cn/1.png")
     private String avatar;
 
-    @Schema(description = "群公告")
+    @Schema(description = "群公告", example = "欢迎加入")
     private String notice;
 
     @Schema(description = "群主用户编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
@@ -30,8 +30,8 @@ public class ImGroupManagerRespVO {
     @Schema(description = "群成员数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "12")
     private Integer memberCount;
 
-    @Schema(description = "群状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
-    private Integer status; // 参见 CommonStatusEnum 枚举类
+    @Schema(description = "群状态，参见 CommonStatusEnum 枚举（0 正常 / 1 已解散）", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    private Integer status;
 
     @Schema(description = "解散时间")
     private LocalDateTime dissolvedTime;
@@ -39,10 +39,10 @@ public class ImGroupManagerRespVO {
     @Schema(description = "是否封禁", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
     private Boolean banned;
 
-    @Schema(description = "是否全群禁言")
+    @Schema(description = "是否全群禁言", example = "false")
     private Boolean mutedAll;
 
-    @Schema(description = "封禁原因")
+    @Schema(description = "封禁原因", example = "违规内容")
     private String bannedReason;
 
     @Schema(description = "封禁时间")

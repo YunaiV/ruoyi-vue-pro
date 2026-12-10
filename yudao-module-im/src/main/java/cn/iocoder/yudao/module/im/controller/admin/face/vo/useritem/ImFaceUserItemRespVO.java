@@ -3,7 +3,7 @@ package cn.iocoder.yudao.module.im.controller.admin.face.vo.useritem;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
-@Schema(description = "IM 个人表情 Response VO")
+@Schema(description = "管理后台 - IM 个人表情 Response VO")
 @Data
 public class ImFaceUserItemRespVO {
 

@@ -47,10 +47,10 @@ public interface ImPrivateMessageService {
     ImPrivateMessageDO recallPrivateMessage(Long userId, Long messageId);
 
     /**
-     * 拉取私聊消息（增量）
+     * 增量拉取私聊消息
      *
      * @param userId 当前用户编号
-     * @param minId  最小消息 id（不含）
+     * @param minId  最小消息编号（不含）
      * @param size   拉取数量
      * @return 消息列表
      */
@@ -69,35 +69,41 @@ public interface ImPrivateMessageService {
     void readPrivateMessages(Long userId, Long receiverId, Long messageId);
 
     /**
-     * 查询对方已读到我发的最大消息 id
+     * 查询对方已读到我发出消息的最大编号
      * <p>
      * 用于多端 / 离线场景下的已读位置补齐：客户端进入会话或断线重连后，
      * 调用此接口拿到对方的 maxReadId，再按 id <= maxReadId 更新本地自发消息的回执状态，弥补离线期间错过的 RECEIPT 推送事件。
      *
      * @param userId 当前用户编号
      * @param peerId 对方用户编号
-     * @return 对方已读到的最大消息 id；对方一条都没读过时返回 null
+     * @return 对方已读到的最大消息编号；对方一条都没读过时返回 null
      */
     Long getMaxReadMessageId(Long userId, Long peerId);
 
     /**
-     * 查询私聊历史消息（游标拉取）
+     * 查询私聊历史消息列表（游标拉取）
      *
      * @param userId 当前用户编号
      * @param reqVO  拉取请求
-     * @return 消息列表（按 id 倒序）
+     * @return 消息列表（按编号倒序）
      */
     List<ImPrivateMessageDO> getPrivateMessageList(Long userId, ImPrivateMessageListReqVO reqVO);
 
     // ==================== 管理后台 ====================
 
     /**
-     * 【管理后台】分页查询私聊消息
+     * 【管理后台】查询私聊消息分页
+     *
+     * @param reqVO 分页查询条件
+     * @return 私聊消息分页
      */
     PageResult<ImPrivateMessageDO> getPrivateMessagePage(ImPrivateMessageManagerPageReqVO reqVO);
 
     /**
-     * 【管理后台】获取私聊消息详情
+     * 【管理后台】查询私聊消息
+     *
+     * @param id 消息编号
+     * @return 私聊消息
      */
     ImPrivateMessageDO getPrivateMessage(Long id);
 

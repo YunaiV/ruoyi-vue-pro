@@ -29,8 +29,8 @@ public class ImFriendRespVO {
     @Schema(description = "好友展示备注的拼音（小写无空格）", example = "laozhang")
     private String displayNamePinyin;
 
-    @Schema(description = "添加来源", example = "1")
-    private Integer addSource; // 参见 ImFriendAddSourceEnum 枚举
+    @Schema(description = "添加来源，参见 ImFriendAddSourceEnum 枚举", example = "1")
+    private Integer addSource;
 
     @Schema(description = "是否置顶联系人", example = "false")
     private Boolean pinned;
@@ -38,7 +38,7 @@ public class ImFriendRespVO {
     @Schema(description = "是否拉黑（仅自己可见）", example = "false")
     private Boolean blocked;
 
-    @Schema(description = "好友状态", example = "0")
+    @Schema(description = "好友状态，参见 CommonStatusEnum 枚举", example = "0")
     private Integer status;
 
     @Schema(description = "添加好友时间")
@@ -58,7 +58,7 @@ public class ImFriendRespVO {
     @Schema(description = "好友昵称的拼音（小写无空格）", example = "yudao")
     private String nicknamePinyin;
 
-    @Schema(description = "好友头像（实时聚合自 AdminUser）")
+    @Schema(description = "好友头像（实时聚合自 AdminUser）", example = "https://www.iocoder.cn/avatar.png")
     private String avatar;
 
 }

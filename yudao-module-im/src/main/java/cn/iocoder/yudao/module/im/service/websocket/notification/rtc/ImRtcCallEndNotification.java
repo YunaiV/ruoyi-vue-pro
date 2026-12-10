@@ -12,10 +12,10 @@ import lombok.Data;
  * <p>
  * 文案分场景：
  * 群聊：「语音通话已经结束」；发起人信息走配对的 {@link ImRtcCallStartNotification}
- * 私聊：仿微信准气泡，按 endReason × selfSend 视角转换文案（HANGUP / CANCEL / REJECT / BUSY / ERROR）
+ * 私聊：仿微信准气泡，按 endReason × selfSend 视角转换文案（HANGUP / CANCEL / REJECT / BUSY / NO_ANSWER）
  * <p>
- * 与 {@link ImRtcCallStartNotification} 两段式配对：START 在 invite 事务里 INSERT，END 在 cancel / leave 事务里 INSERT；
- * 两段位于不同请求 / 事务，自增 id 保证聊天流顺序
+ * 与 {@link ImRtcCallStartNotification} 两段式配对：START 在发起通话的事务里 INSERT，END 在结束通话的事务里 INSERT；
+ * 自增 id 保证聊天流顺序
  *
  * @author 芋道源码
  */
@@ -36,6 +36,8 @@ public class ImRtcCallEndNotification {
     private Integer mediaType;
     /**
      * 结束原因
+     *
+     * 枚举 {@link ImRtcCallEndReasonEnum}
      */
     private Integer endReason;
     /**

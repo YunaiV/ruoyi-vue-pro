@@ -1,6 +1,6 @@
 package cn.iocoder.yudao.module.im.service.face;
 
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.im.controller.admin.face.vo.useritem.ImFaceUserItemSaveReqVO;
@@ -71,7 +71,7 @@ public class ImFaceUserItemServiceImpl implements ImFaceUserItemService {
             throw exception(FACE_USER_ITEM_NOT_EXISTS);
         }
         // 1.2 校验归属：防止 A 用户传 B 用户的表情 id 删别人的
-        if (ObjectUtil.notEqual(item.getUserId(), userId)) {
+        if (ObjUtil.notEqual(item.getUserId(), userId)) {
             throw exception(FACE_USER_ITEM_NOT_OWN);
         }
 

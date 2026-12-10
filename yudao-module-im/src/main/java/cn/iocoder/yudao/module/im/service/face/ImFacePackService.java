@@ -18,9 +18,9 @@ public interface ImFacePackService {
     // ==================== 用户端 ====================
 
     /**
-     * 获取所有启用的表情包，按 sort 升序
+     * 查询启用的表情包列表（按排序升序）
      *
-     * @return 启用的表情包列表
+     * @return 表情包列表
      */
     List<ImFacePackDO> getEnabledFacePackList();
 
@@ -36,7 +36,7 @@ public interface ImFacePackService {
     // ==================== 管理后台 ====================
 
     /**
-     * 分页查询表情包
+     * 查询表情包分页
      *
      * @param reqVO 分页查询条件
      * @return 表情包分页
@@ -44,7 +44,7 @@ public interface ImFacePackService {
     PageResult<ImFacePackDO> getFacePackPage(ImFacePackPageReqVO reqVO);
 
     /**
-     * 获取表情包详情
+     * 查询表情包
      *
      * @param id 表情包编号
      * @return 表情包 DO
@@ -60,9 +60,9 @@ public interface ImFacePackService {
     Long createFacePack(@Valid ImFacePackSaveReqVO reqVO);
 
     /**
-     * 修改表情包
+     * 更新表情包
      *
-     * @param reqVO 修改请求
+     * @param reqVO 更新请求
      */
     void updateFacePack(@Valid ImFacePackSaveReqVO reqVO);
 

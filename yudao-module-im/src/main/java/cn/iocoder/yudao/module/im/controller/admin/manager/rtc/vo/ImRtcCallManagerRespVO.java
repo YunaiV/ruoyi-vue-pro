@@ -12,14 +12,14 @@ public class ImRtcCallManagerRespVO {
     @Schema(description = "编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Long id;
 
-    @Schema(description = "业务通话编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "uuid-xxx")
+    @Schema(description = "业务通话编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "f47ac10b58cc4372a567")
     private String room;
 
-    @Schema(description = "会话类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
-    private Integer conversationType; // 参见 ImConversationTypeEnum 枚举类
+    @Schema(description = "会话类型，参见 ImConversationTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    private Integer conversationType;
 
-    @Schema(description = "媒体类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
-    private Integer mediaType; // 参见 ImRtcCallMediaTypeEnum 枚举类
+    @Schema(description = "媒体类型，参见 ImRtcCallMediaTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    private Integer mediaType;
 
     @Schema(description = "发起人用户编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Long inviterUserId;
@@ -33,11 +33,11 @@ public class ImRtcCallManagerRespVO {
     @Schema(description = "群名称；私聊为空", example = "测试群")
     private String groupName;
 
-    @Schema(description = "通话状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
-    private Integer status; // 参见 ImRtcCallStatusEnum 枚举类
+    @Schema(description = "通话状态，参见 ImRtcCallStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
+    private Integer status;
 
-    @Schema(description = "结束原因", example = "1")
-    private Integer endReason; // 参见 ImRtcCallEndReasonEnum 枚举类
+    @Schema(description = "结束原因，参见 ImRtcCallEndReasonEnum 枚举", example = "1")
+    private Integer endReason;
 
     @Schema(description = "发起时间", requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime startTime;

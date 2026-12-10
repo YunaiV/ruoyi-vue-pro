@@ -7,8 +7,8 @@ import lombok.Data;
 @Data
 public class ImStatisticsManagerMessageTypeRespVO {
 
-    @Schema(description = "消息类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
-    private Integer type; // 参见 ImContentTypeEnum 枚举类
+    @Schema(description = "消息类型，参见 ImContentTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    private Integer type;
 
     @Schema(description = "消息数", requiredMode = Schema.RequiredMode.REQUIRED, example = "8000")
     private Long value;

@@ -61,10 +61,10 @@ public interface ImGroupMessageService {
     ImGroupMessageDO recallGroupMessage(Long userId, Long messageId);
 
     /**
-     * 拉取群聊消息（增量）
+     * 增量拉取群聊消息
      *
      * @param userId 当前用户编号
-     * @param minId  最小消息 id（不含）
+     * @param minId  最小消息编号（不含）
      * @param size   拉取数量
      * @return 消息列表
      */
@@ -80,7 +80,7 @@ public interface ImGroupMessageService {
     void readGroupMessages(Long userId, Long groupId, Long messageId);
 
     /**
-     * 获取群消息的已读用户列表
+     * 查询群聊消息的已读用户编号列表
      *
      * @param userId    当前用户编号
      * @param groupId   群编号
@@ -90,28 +90,34 @@ public interface ImGroupMessageService {
     List<Long> getGroupReadUserIds(Long userId, Long groupId, Long messageId);
 
     /**
-     * 查询群聊历史消息（游标拉取）
+     * 查询群聊历史消息列表（游标拉取）
      *
      * @param userId 当前用户编号
      * @param reqVO  拉取请求
-     * @return 消息列表（按 id 倒序）
+     * @return 消息列表（按编号倒序）
      */
     List<ImGroupMessageDO> getGroupMessageList(Long userId, ImGroupMessageListReqVO reqVO);
 
     // ==================== 管理后台 ====================
 
     /**
-     * 【管理后台】分页查询群聊消息
+     * 【管理后台】查询群聊消息分页
+     *
+     * @param reqVO 分页查询条件
+     * @return 群聊消息分页
      */
     PageResult<ImGroupMessageDO> getGroupMessagePage(ImGroupMessageManagerPageReqVO reqVO);
 
     /**
-     * 【管理后台】获取群聊消息详情
+     * 【管理后台】查询群聊消息
+     *
+     * @param id 消息编号
+     * @return 群聊消息
      */
     ImGroupMessageDO getGroupMessage(Long id);
 
     /**
-     * 批量按消息编号查询群聊消息
+     * 按编号查询群聊消息列表
      *
      * @param ids 消息编号集合
      * @return 消息列表
@@ -119,7 +125,7 @@ public interface ImGroupMessageService {
     List<ImGroupMessageDO> getGroupMessageList(Collection<Long> ids);
 
     /**
-     * 批量按消息编号查询群聊消息，返回 messageId → DO 映射
+     * 查询指定编号的群聊消息 Map
      *
      * @param ids 消息编号集合
      * @return 消息 Map（key = 消息编号）

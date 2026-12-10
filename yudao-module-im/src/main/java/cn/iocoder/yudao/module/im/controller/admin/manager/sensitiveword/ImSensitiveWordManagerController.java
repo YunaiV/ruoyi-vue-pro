@@ -48,7 +48,7 @@ public class ImSensitiveWordManagerController {
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改敏感词")
+    @Operation(summary = "更新敏感词")
     @PreAuthorize("@ss.hasPermission('im:manager:sensitive-word:update')")
     public CommonResult<Boolean> updateSensitiveWord(@Valid @RequestBody ImSensitiveWordSaveReqVO updateReqVO) {
         sensitiveWordService.updateSensitiveWord(updateReqVO);
@@ -76,7 +76,7 @@ public class ImSensitiveWordManagerController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得敏感词详情")
+    @Operation(summary = "查询敏感词")
     @Parameter(name = "id", description = "敏感词编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('im:manager:sensitive-word:query')")
     public CommonResult<ImSensitiveWordRespVO> getSensitiveWord(@RequestParam("id") Long id) {
@@ -85,7 +85,7 @@ public class ImSensitiveWordManagerController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得敏感词分页")
+    @Operation(summary = "查询敏感词分页")
     @PreAuthorize("@ss.hasPermission('im:manager:sensitive-word:query')")
     public CommonResult<PageResult<ImSensitiveWordRespVO>> getSensitiveWordPage(
             @Valid ImSensitiveWordPageReqVO pageReqVO) {

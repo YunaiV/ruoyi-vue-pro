@@ -33,8 +33,8 @@ public class ImChannelSaveReqVO {
     @NotNull(message = "排序不能为空")
     private Integer sort;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @NotNull(message = "状态不能为空")
-    private Integer status; // 参见 CommonStatusEnum 枚举类（0 启用 / 1 禁用）
+    private Integer status;
 
 }

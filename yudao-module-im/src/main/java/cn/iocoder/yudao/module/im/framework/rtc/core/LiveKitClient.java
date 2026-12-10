@@ -4,6 +4,7 @@ import cn.hutool.core.codec.Base64;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.lang.Assert;
 import cn.hutool.core.map.MapUtil;
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.crypto.digest.DigestUtil;
 import cn.hutool.http.HttpRequest;
@@ -22,7 +23,6 @@ import java.time.Instant;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Objects;
 
 /**
  * LiveKit 客户端
@@ -66,7 +66,7 @@ public class LiveKitClient {
      *
      * @param identity    用户唯一标识；写入 sub claim；同 identity 重连会踢前一个连接
      * @param displayName 客户端展示名；可空
-     * @param room    房间名
+     * @param room        房间名
      * @return JWT 字符串
      */
     public String signJoinToken(String identity, String displayName, String room) {
@@ -197,7 +197,7 @@ public class LiveKitClient {
             }
             // 计算 body 的 sha256，并与 JWT 内 claim 对比
             String actualSha = Base64.encode(DigestUtil.sha256(rawBody));
-            return Objects.equals(expectedSha.toString(), actualSha);
+            return ObjUtil.equals(expectedSha.toString(), actualSha);
         } catch (Exception e) {
             log.warn("[verifyWebhookSignature][bodyLength({}) 签名解析异常]",
                     rawBody == null ? 0 : rawBody.length(), e);
@@ -230,7 +230,7 @@ public class LiveKitClient {
     /**
      * Twirp 协议 POST 调用；统一处理 ws→http 协议切换、签 admin token、Bearer 头、JSON body、超时
      *
-     * @param path     Twirp 端点路径，例如 {@code /twirp/livekit.RoomService/DeleteRoom}
+     * @param path Twirp 端点路径，例如 {@code /twirp/livekit.RoomService/DeleteRoom}
      * @param room 房间名；写入 JSON body 的 room 字段
      * @return HTTP 响应；调用方负责 close 与状态码判断
      */

@@ -71,7 +71,7 @@ public class ImRtcParticipantDO extends BaseDO {
      */
     private LocalDateTime acceptTime;
     /**
-     * 离开时间；未加入 NULL
+     * 离开时间；离开、拒绝或振铃超时时写入，未写入为 NULL（通话结束时批量改为未应答的参与者不写）
      */
     private LocalDateTime leaveTime;
 
