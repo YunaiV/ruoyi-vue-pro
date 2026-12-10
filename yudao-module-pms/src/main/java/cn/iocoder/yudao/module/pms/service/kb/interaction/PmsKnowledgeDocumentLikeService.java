@@ -29,7 +29,7 @@ public interface PmsKnowledgeDocumentLikeService {
     void deleteDocumentLike(Long documentId, Long userId);
 
     /**
-     * 获得文档的点赞列表
+     * 查询文档的点赞列表
      *
      * @param documentId 文档编号
      * @return 点赞列表

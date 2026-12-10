@@ -23,7 +23,7 @@ public class PmsKnowledgeContentPermissionUpdateReqVO {
     @NotNull(message = "是否公开不能为空")
     private Boolean openStatus;
 
-    @Schema(description = "公开协作等级", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
+    @Schema(description = "公开协作等级，参见 PmsKnowledgeContentLevelEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
     @NotNull(message = "公开协作等级不能为空")
     @InEnum(PmsKnowledgeContentLevelEnum.class)
     private Integer openLevel;
@@ -43,7 +43,7 @@ public class PmsKnowledgeContentPermissionUpdateReqVO {
         @Schema(description = "部门编号", example = "100")
         private Long deptId;
 
-        @Schema(description = "协作等级", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
+        @Schema(description = "协作等级，参见 PmsKnowledgeContentLevelEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
         @NotNull(message = "协作等级不能为空")
         @InEnum(PmsKnowledgeContentLevelEnum.class)
         private Integer level;

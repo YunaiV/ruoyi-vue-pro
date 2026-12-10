@@ -22,7 +22,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface PmsKnowledgeDocumentService {
 
     /**
-     * 创建文档
+     * 新增文档
      *
      * @param createReqVO 创建信息
      * @param userId 用户编号
@@ -31,7 +31,7 @@ public interface PmsKnowledgeDocumentService {
     Long createDocument(PmsKnowledgeDocumentCreateReqVO createReqVO, Long userId);
 
     /**
-     * 更新文档内容
+     * 更新文档
      *
      * @param updateReqVO 更新信息
      * @param userId 用户编号
@@ -55,7 +55,7 @@ public interface PmsKnowledgeDocumentService {
     void moveDocument(PmsKnowledgeDocumentMoveReqVO moveReqVO, Long userId);
 
     /**
-     * 获得文档，校验当前用户有内容读取权限
+     * 查询文档，校验当前用户有内容读取权限
      *
      * @param id 文档编号
      * @param userId 用户编号
@@ -64,7 +64,7 @@ public interface PmsKnowledgeDocumentService {
     PmsKnowledgeDocumentDO getDocument(Long id, Long userId);
 
     /**
-     * 获得文档
+     * 查询文档
      *
      * @param id 文档编号
      * @return 文档
@@ -72,7 +72,7 @@ public interface PmsKnowledgeDocumentService {
     PmsKnowledgeDocumentDO getDocument(Long id);
 
     /**
-     * 获得文档列表
+     * 按编号查询文档列表
      *
      * @param ids 文档编号集合
      * @return 文档列表
@@ -80,7 +80,7 @@ public interface PmsKnowledgeDocumentService {
     List<PmsKnowledgeDocumentDO> getDocumentList(Collection<Long> ids);
 
     /**
-     * 获得文档 Map
+     * 按编号查询文档 Map
      *
      * @param ids 文档编号集合
      * @return 文档编号到文档的 Map
@@ -90,7 +90,7 @@ public interface PmsKnowledgeDocumentService {
     }
 
     /**
-     * 获得知识库的全部文档列表
+     * 查询知识库的全部文档列表
      *
      * @param libraryId 知识库编号
      * @return 文档列表
@@ -119,7 +119,7 @@ public interface PmsKnowledgeDocumentService {
     void deleteDocumentList(Collection<Long> ids);
 
     /**
-     * 获得文件夹及其子文件夹下的全部文档
+     * 查询文件夹及其子文件夹下的全部文档
      *
      * @param folderIds 文件夹编号集合
      * @return 文档及其子文档列表
@@ -137,7 +137,9 @@ public interface PmsKnowledgeDocumentService {
                           Map<Long, Long> permissionIdMap);
 
     /**
-     * 使用 MySQL 搜索当前用户可读的文档（用户可按需二次开发，使用 Elasticsearch 检索）
+     * 查询文档搜索分页，按关键字模糊匹配标题和正文，仅返回当前用户可读的文档
+     *
+     * 可按需二次开发，改用 Elasticsearch 等搜索引擎检索
      *
      * @param pageReqVO 分页搜索条件
      * @param userId 用户编号
@@ -147,7 +149,7 @@ public interface PmsKnowledgeDocumentService {
             PmsKnowledgeDocumentSearchPageReqVO pageReqVO, Long userId);
 
     /**
-     * 获得知识库的正常文档列表，仅返回当前用户有内容读取权限的文档
+     * 查询知识库的正常文档列表，仅返回当前用户有内容读取权限的文档
      *
      * @param libraryId 知识库编号
      * @param userId 用户编号
@@ -156,7 +158,7 @@ public interface PmsKnowledgeDocumentService {
     List<PmsKnowledgeDocumentDO> getDocumentList(Long libraryId, Long userId);
 
     /**
-     * 获得知识库文档类型数量 Map
+     * 查询知识库文档类型数量 Map
      *
      * @param libraryIds 知识库编号集合
      * @return 知识库编号到文档类型数量 Map
@@ -164,7 +166,7 @@ public interface PmsKnowledgeDocumentService {
     Map<Long, Map<Integer, Long>> getDocumentTypeCountMap(Collection<Long> libraryIds);
 
     /**
-     * 获得仍被文档引用的内容权限编号集合
+     * 查询仍被文档引用的内容权限编号集合
      *
      * @param permissionIds 内容权限编号集合
      * @return 被引用的内容权限编号集合

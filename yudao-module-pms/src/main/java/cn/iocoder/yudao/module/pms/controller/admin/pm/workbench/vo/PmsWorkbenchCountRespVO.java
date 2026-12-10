@@ -4,7 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.experimental.Accessors;
 
-@Schema(description = "管理后台 - PMS 工作台数量响应 VO")
+@Schema(description = "管理后台 - PMS 工作台数量 Response VO")
 @Data
 @Accessors(chain = true)
 public class PmsWorkbenchCountRespVO {

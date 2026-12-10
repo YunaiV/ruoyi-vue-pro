@@ -10,7 +10,7 @@ import lombok.Data;
 @Data
 public class PmsKnowledgeFavoriteSaveReqVO {
 
-    @Schema(description = "对象类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
+    @Schema(description = "对象类型，参见 PmsKnowledgeObjectTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
     @NotNull(message = "对象类型不能为空")
     @InEnum(value = PmsKnowledgeObjectTypeEnum.class, message = "对象类型必须是 {value}")
     private Integer type;

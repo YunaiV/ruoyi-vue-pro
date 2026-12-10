@@ -22,7 +22,7 @@ public class PmsKnowledgeLibraryTemplateRespVO {
     @Schema(description = "模板封面地址", example = "/static/pms/kb/template/product.png")
     private String coverUrl;
 
-    @Schema(description = "模板状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "模板状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     private Integer status;
 
     @Schema(description = "显示顺序", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")

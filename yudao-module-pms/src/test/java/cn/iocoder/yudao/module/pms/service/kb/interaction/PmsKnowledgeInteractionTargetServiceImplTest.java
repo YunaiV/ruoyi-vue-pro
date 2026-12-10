@@ -80,7 +80,6 @@ public class PmsKnowledgeInteractionTargetServiceImplTest extends BaseMockitoUni
 
         // 调用
         List<PmsKnowledgeInteractionItemRespVO> items = interactionTargetService.getReadableItemList(targets, userId);
-
         // 断言
         assertEquals(1, items.size());
         assertEquals(readableFolder.getId(), CollUtil.getFirst(items).getEntityId());

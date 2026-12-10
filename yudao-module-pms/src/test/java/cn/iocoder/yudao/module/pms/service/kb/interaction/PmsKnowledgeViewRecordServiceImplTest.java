@@ -58,7 +58,6 @@ public class PmsKnowledgeViewRecordServiceImplTest extends BaseDbUnitTest {
         viewRecordService.createViewRecord(sourceLibraryId, type, documentId, userId);
         LocalDateTime firstViewTime = CollUtil.getFirst(viewRecordMapper.selectList()).getCreateTime();
         viewRecordService.createViewRecord(targetLibraryId, type, documentId, userId);
-
         // 断言
         assertEquals(1, viewRecordMapper.selectList().size());
         PmsKnowledgeViewRecordDO record = CollUtil.getFirst(viewRecordMapper.selectList());
@@ -92,7 +91,6 @@ public class PmsKnowledgeViewRecordServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         PmsKnowledgeRecentListRespVO recentItems = viewRecordService.getRecentViewRecordList(null, userId);
-
         // 断言
         assertEquals(1, recentItems.getTodayItems().size());
         assertEquals(folderId, CollUtil.getFirst(recentItems.getTodayItems()).getEntityId());
@@ -115,7 +113,6 @@ public class PmsKnowledgeViewRecordServiceImplTest extends BaseDbUnitTest {
         // 调用
         viewRecordService.deleteViewRecordListByEntityIds(Collections.singleton(folderId),
                 Collections.singleton(documentId));
-
         // 断言
         assertTrue(CollUtil.isEmpty(viewRecordMapper.selectListByUserIdAndCreateTimeAfter(
                 userId, LocalDateTime.now().minusDays(1))));
@@ -141,7 +138,6 @@ public class PmsKnowledgeViewRecordServiceImplTest extends BaseDbUnitTest {
         // 调用
         viewRecordService.updateViewRecordListLibraryIdByEntityIds(Collections.singleton(entityId),
                 Collections.singleton(entityId), targetLibraryId);
-
         // 断言
         assertEquals(targetLibraryId, viewRecordMapper.selectById(folderRecord.getId()).getLibraryId());
         assertEquals(targetLibraryId, viewRecordMapper.selectById(fileRecord.getId()).getLibraryId());

@@ -71,7 +71,6 @@ public class PmsWorkItemWorkLogServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         Long id = workLogService.createWorkItemWorkLog(reqVO, userId);
-
         // 断言
         PmsWorkItemWorkLogDO workLog = workLogMapper.selectById(id);
         assertEquals(workItem.getProjectId(), workLog.getProjectId());
@@ -98,7 +97,6 @@ public class PmsWorkItemWorkLogServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         workLogService.updateWorkItemWorkLog(reqVO, userId);
-
         // 断言
         PmsWorkItemWorkLogDO updatedWorkLog = workLogMapper.selectById(workLog.getId());
         assertEquals(5, updatedWorkLog.getActualHours());
@@ -137,7 +135,6 @@ public class PmsWorkItemWorkLogServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         PmsWorkItemWorkLogSummaryRespVO summary = workLogService.getWorkItemWorkLogSummary(workItem.getId(), userId);
-
         // 断言
         assertEquals(10, summary.getEstimatedHours());
         assertEquals(7, summary.getActualHours());
@@ -170,7 +167,6 @@ public class PmsWorkItemWorkLogServiceImplTest extends BaseDbUnitTest {
                 .setIterationName("第一");
         PmsProjectWorkLogReportRespVO report = workLogService.getProjectWorkItemWorkLogReport(
                 reqVO, userId);
-
         // 断言
         assertEquals(2, report.getDates().size());
         assertEquals(today.minusDays(1).toString(), CollUtil.getFirst(report.getDates()));

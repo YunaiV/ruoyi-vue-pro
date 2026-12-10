@@ -58,7 +58,7 @@ public class PmsKnowledgeFavoriteController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得我的关注分页")
+    @Operation(summary = "查询我的关注分页")
     @PreAuthorize("@ss.hasPermission('pms:kb:library:query')")
     public CommonResult<PageResult<PmsKnowledgeInteractionItemRespVO>> getFavoritePage(
             @Valid PmsKnowledgeFavoritePageReqVO pageReqVO) {
@@ -66,7 +66,7 @@ public class PmsKnowledgeFavoriteController {
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获得知识库内我的关注列表")
+    @Operation(summary = "查询知识库内我的关注列表")
     @Parameter(name = "libraryId", description = "知识库编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('pms:kb:library:query')")
     public CommonResult<List<PmsKnowledgeInteractionItemRespVO>> getFavoriteListByLibraryId(

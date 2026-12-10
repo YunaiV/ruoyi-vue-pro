@@ -287,7 +287,7 @@ public class PmsKnowledgeDocumentServiceImpl implements PmsKnowledgeDocumentServ
             return PageResult.empty();
         }
 
-        // 2. 使用 MySQL 对标题和正文进行模糊搜索
+        // 2. 按标题和正文模糊搜索
         return documentMapper.selectPage(pageReqVO, readableLibraryIds, readablePermissionIds,
                 PmsKnowledgeDocumentStatusEnum.ACTIVE_STATUSES);
     }
@@ -431,7 +431,7 @@ public class PmsKnowledgeDocumentServiceImpl implements PmsKnowledgeDocumentServ
     }
 
     /**
-     * 获得根文档及全部子文档列表
+     * 查询根文档及全部子文档列表
      *
      * @param root 根文档
      * @return 根文档及全部子文档列表

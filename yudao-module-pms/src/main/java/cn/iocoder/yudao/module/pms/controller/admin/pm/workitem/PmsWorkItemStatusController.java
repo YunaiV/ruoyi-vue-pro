@@ -15,6 +15,7 @@ import cn.iocoder.yudao.module.pms.dal.dataobject.pm.workitem.PmsWorkItemStatusD
 import cn.iocoder.yudao.module.pms.service.pm.workitem.PmsWorkItemStatusService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.Parameters;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
@@ -49,7 +50,7 @@ public class PmsWorkItemStatusController {
     private PmsWorkItemStatusService workItemStatusService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建工作项状态")
+    @Operation(summary = "新增工作项状态")
     @PreAuthorize("@ss.hasPermission('pms:pm:work-item:update')")
     public CommonResult<Long> createWorkItemStatus(
             @Valid @RequestBody PmsWorkItemStatusCreateReqVO createReqVO) {
@@ -102,7 +103,7 @@ public class PmsWorkItemStatusController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得工作项状态详情")
+    @Operation(summary = "查询工作项状态")
     @Parameter(name = "id", description = "状态编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('pms:pm:work-item:query')")
     public CommonResult<PmsWorkItemStatusRespVO> getWorkItemStatus(@RequestParam("id") Long id) {
@@ -111,7 +112,11 @@ public class PmsWorkItemStatusController {
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获得工作项看板状态列表")
+    @Operation(summary = "查询工作项看板状态列表")
+    @Parameters({
+            @Parameter(name = "projectId", description = "项目编号", required = true, example = "1024"),
+            @Parameter(name = "type", description = "工作项类型，参见 PmsWorkItemTypeEnum 枚举", required = true, example = "3")
+    })
     @PreAuthorize("@ss.hasPermission('pms:pm:work-item:query')")
     public CommonResult<List<PmsWorkItemStatusRespVO>> getWorkItemStatusList(
             @RequestParam("projectId") Long projectId, @RequestParam("type") Integer workItemType) {
@@ -121,7 +126,11 @@ public class PmsWorkItemStatusController {
     }
 
     @GetMapping("/get-board-config")
-    @Operation(summary = "获得工作项看板列和状态映射")
+    @Operation(summary = "查询工作项看板列和状态映射")
+    @Parameters({
+            @Parameter(name = "projectId", description = "项目编号", required = true, example = "1024"),
+            @Parameter(name = "type", description = "工作项类型，参见 PmsWorkItemTypeEnum 枚举", required = true, example = "3")
+    })
     @PreAuthorize("@ss.hasPermission('pms:pm:work-item:query')")
     public CommonResult<PmsWorkItemBoardConfigRespVO> getWorkItemBoardConfig(
             @RequestParam("projectId") Long projectId, @RequestParam("type") Integer workItemType) {

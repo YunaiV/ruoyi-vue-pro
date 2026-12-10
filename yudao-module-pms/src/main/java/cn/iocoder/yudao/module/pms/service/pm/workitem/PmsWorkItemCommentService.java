@@ -14,7 +14,7 @@ import java.util.List;
 public interface PmsWorkItemCommentService {
 
     /**
-     * 创建工作项评论或回复
+     * 新增工作项评论或回复
      *
      * @param saveReqVO 保存信息
      * @param userId 用户编号
@@ -53,7 +53,7 @@ public interface PmsWorkItemCommentService {
     void deleteWorkItemCommentListByWorkItemIds(Collection<Long> workItemIds);
 
     /**
-     * 获得工作项的评论和回复列表
+     * 查询工作项的评论和回复列表
      *
      * @param workItemId 工作项编号
      * @param userId 用户编号

@@ -10,7 +10,7 @@ import lombok.Data;
 @Data
 public class PmsKnowledgeFavoritePageReqVO extends PageParam {
 
-    @Schema(description = "对象类型", example = "3")
+    @Schema(description = "对象类型，参见 PmsKnowledgeObjectTypeEnum 枚举", example = "3")
     @InEnum(value = PmsKnowledgeObjectTypeEnum.class, message = "对象类型必须是 {value}")
     private Integer type;
 

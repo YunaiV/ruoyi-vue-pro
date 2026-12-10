@@ -20,7 +20,7 @@ import java.util.Map;
 public interface PmsWorkItemStatusService {
 
     /**
-     * 创建自定义看板状态，追加到项目工作项类型的状态末尾
+     * 新增自定义看板状态，追加到项目工作项类型的状态末尾
      *
      * @param createReqVO 创建信息
      * @param userId 用户编号
@@ -77,7 +77,7 @@ public interface PmsWorkItemStatusService {
     void initProjectWorkItemStatuses(Long projectId, Integer projectType);
 
     /**
-     * 获得工作项状态，不存在时抛出异常
+     * 查询工作项状态，不存在时抛出异常
      *
      * @param id 状态编号
      * @return 工作项状态
@@ -85,7 +85,7 @@ public interface PmsWorkItemStatusService {
     PmsWorkItemStatusDO getWorkItemStatus(Long id);
 
     /**
-     * 获得用户可读的工作项状态
+     * 查询用户可读的工作项状态
      *
      * @param id 状态编号
      * @param userId 用户编号
@@ -94,7 +94,7 @@ public interface PmsWorkItemStatusService {
     PmsWorkItemStatusDO getWorkItemStatus(Long id, Long userId);
 
     /**
-     * 获得项目指定工作项类型的已保存状态列表
+     * 查询项目指定工作项类型的已保存状态列表
      *
      * @param projectId 项目编号
      * @param workItemType 工作项类型
@@ -103,7 +103,7 @@ public interface PmsWorkItemStatusService {
     List<PmsWorkItemStatusDO> getWorkItemStatusList(Long projectId, Integer workItemType);
 
     /**
-     * 获得项目指定工作项类型的已保存看板列
+     * 查询项目指定工作项类型的已保存看板列
      *
      * @param projectId 项目编号
      * @param workItemType 工作项类型
@@ -112,7 +112,7 @@ public interface PmsWorkItemStatusService {
     List<PmsWorkItemBoardDO> getWorkItemBoardList(Long projectId, Integer workItemType);
 
     /**
-     * 获得工作项的初始状态
+     * 查询工作项的初始状态
      *
      * @param projectId 项目编号
      * @param workItemType 工作项类型
@@ -121,7 +121,7 @@ public interface PmsWorkItemStatusService {
     PmsWorkItemStatusDO getDefaultWorkItemStatus(Long projectId, Integer workItemType);
 
     /**
-     * 获得项目指定工作项类型的看板状态列表
+     * 查询项目指定工作项类型的看板状态列表
      *
      * @param projectId 项目编号
      * @param workItemType 工作项类型
@@ -131,7 +131,7 @@ public interface PmsWorkItemStatusService {
     List<PmsWorkItemStatusDO> getWorkItemStatusList(Long projectId, Integer workItemType, Long userId);
 
     /**
-     * 校验并获得看板状态
+     * 校验看板状态并返回
      *
      * @param id 状态编号
      * @param projectId 项目编号
@@ -141,7 +141,7 @@ public interface PmsWorkItemStatusService {
     PmsWorkItemStatusDO validateWorkItemStatus(Long id, Long projectId, Integer workItemType);
 
     /**
-     * 获得工作项状态 Map
+     * 查询指定编号的工作项状态 Map
      *
      * @param ids 状态编号集合
      * @return 工作项状态 Map

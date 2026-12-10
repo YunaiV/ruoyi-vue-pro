@@ -48,14 +48,14 @@ public class PmsWorkItemCommentController {
     private AdminUserApi adminUserApi;
 
     @PostMapping("/create")
-    @Operation(summary = "创建工作项评论")
+    @Operation(summary = "新增工作项评论")
     @PreAuthorize("@ss.hasPermission('pms:pm:work-item:update')")
     public CommonResult<Long> createWorkItemComment(@Valid @RequestBody PmsWorkItemCommentSaveReqVO saveReqVO) {
         return success(commentService.createWorkItemComment(saveReqVO, getLoginUserId()));
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改工作项评论")
+    @Operation(summary = "更新工作项评论")
     @PreAuthorize("@ss.hasPermission('pms:pm:work-item:update')")
     public CommonResult<Boolean> updateWorkItemComment(@Valid @RequestBody PmsWorkItemCommentSaveReqVO saveReqVO) {
         commentService.updateWorkItemComment(saveReqVO, getLoginUserId());
@@ -72,7 +72,8 @@ public class PmsWorkItemCommentController {
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获得工作项评论列表")
+    @Operation(summary = "查询工作项评论列表")
+    @Parameter(name = "workItemId", description = "工作项编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('pms:pm:work-item:query')")
     public CommonResult<List<PmsWorkItemCommentRespVO>> getWorkItemCommentList(
             @RequestParam("workItemId") Long workItemId) {

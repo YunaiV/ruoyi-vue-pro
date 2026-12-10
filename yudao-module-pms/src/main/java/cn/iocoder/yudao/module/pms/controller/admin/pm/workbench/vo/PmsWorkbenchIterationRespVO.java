@@ -18,13 +18,13 @@ public class PmsWorkbenchIterationRespVO {
     @Schema(description = "项目名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "商城项目")
     private String projectName;
 
-    @Schema(description = "项目类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "项目类型，参见 PmsProjectTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer projectType;
 
     @Schema(description = "迭代名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "第一个迭代")
     private String name;
 
-    @Schema(description = "迭代状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "迭代状态，参见 PmsIterationStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     private Integer status;
 
     @Schema(description = "开始时间", example = "2026-01-01 00:00:00")

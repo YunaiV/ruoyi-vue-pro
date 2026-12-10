@@ -62,7 +62,6 @@ public class PmsWorkbenchServiceImplTest extends BaseDbUnitTest {
         // 调用
         PageResult<PmsWorkItemDO> pageResult = workbenchService.getWorkbenchWorkItemPage(
                 pageReqVO, userId);
-
         // 断言
         assertEquals(1, pageResult.getTotal());
     }
@@ -86,7 +85,6 @@ public class PmsWorkbenchServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         PmsWorkbenchCountRespVO count = workbenchService.getWorkbenchCount(pageReqVO, userId);
-
         // 断言
         assertEquals(1, count.getRequirementCount());
         assertEquals(1, count.getDefectCount());

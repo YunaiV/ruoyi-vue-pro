@@ -18,10 +18,10 @@ public class PmsWorkbenchWorkItemRespVO {
     @Schema(description = "项目名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "商城项目")
     private String projectName;
 
-    @Schema(description = "项目类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "项目类型，参见 PmsProjectTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer projectType;
 
-    @Schema(description = "工作项类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "工作项类型，参见 PmsWorkItemTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     private Integer type;
 
     @Schema(description = "工作项序号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
@@ -30,7 +30,7 @@ public class PmsWorkbenchWorkItemRespVO {
     @Schema(description = "工作项名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "优化登录页")
     private String name;
 
-    @Schema(description = "优先级", example = "2")
+    @Schema(description = "优先级，参见 PmsWorkItemPriorityEnum 枚举", example = "2")
     private Integer priority;
 
     @Schema(description = "负责人用户编号", example = "1024")
@@ -51,7 +51,7 @@ public class PmsWorkbenchWorkItemRespVO {
     @Schema(description = "状态名称", example = "进行中")
     private String statusName;
 
-    @Schema(description = "语义状态", example = "2")
+    @Schema(description = "语义状态，参见 PmsWorkItemStatusTypeEnum 枚举", example = "2")
     private Integer status;
 
     @Schema(description = "进度", example = "60")

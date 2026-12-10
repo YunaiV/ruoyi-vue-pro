@@ -26,7 +26,7 @@ public interface PmsProjectFavoriteService {
     void deleteProjectFavorite(Long projectId, Long userId);
 
     /**
-     * 获得用户收藏的项目编号列表
+     * 查询用户收藏的项目编号列表
      *
      * @param userId 后台用户编号
      * @return 项目编号列表

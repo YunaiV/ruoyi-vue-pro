@@ -17,7 +17,7 @@ import java.util.Set;
 public interface PmsKnowledgeContentPermissionService {
 
     /**
-     * 创建默认内容权限，公开仅可预览，创建人固定拥有管理权限
+     * 新增默认内容权限，公开仅可预览，创建人固定拥有管理权限
      *
      * @param libraryId 知识库编号
      * @param userId 用户编号
@@ -85,7 +85,7 @@ public interface PmsKnowledgeContentPermissionService {
     boolean isContentReadable(Long permissionId, Long libraryId, Long userId);
 
     /**
-     * 获得内容权限，校验当前用户有读取权限
+     * 查询内容权限，校验当前用户有读取权限
      *
      * @param permissionId 内容权限编号
      * @param userId 用户编号
@@ -94,7 +94,7 @@ public interface PmsKnowledgeContentPermissionService {
     PmsKnowledgeContentPermissionDO getContentPermission(Long permissionId, Long userId);
 
     /**
-     * 获得内容权限的协作者列表，校验当前用户有读取权限
+     * 查询内容权限的协作者列表，校验当前用户有读取权限
      *
      * @param permissionId 内容权限编号
      * @param userId 用户编号
@@ -103,7 +103,7 @@ public interface PmsKnowledgeContentPermissionService {
     List<PmsKnowledgeContentPermissionMemberDO> getContentPermissionMemberList(Long permissionId, Long userId);
 
     /**
-     * 获得当前用户对内容的协作等级，无权限时返回 {@code null}
+     * 查询当前用户对内容的协作等级，无权限时返回 {@code null}
      *
      * @param permissionId 内容权限编号
      * @param libraryId 知识库编号
@@ -113,7 +113,7 @@ public interface PmsKnowledgeContentPermissionService {
     Integer getCurrentUserContentPermissionLevel(Long permissionId, Long libraryId, Long userId);
 
     /**
-     * 获得当前用户对一批内容的协作等级 Map，无权限的权限编号对应 {@code null}
+     * 查询当前用户对一批内容的协作等级 Map，无权限的权限编号对应 {@code null}
      *
      * @param permissionIds 内容权限编号集合
      * @param libraryId 知识库编号
@@ -123,7 +123,7 @@ public interface PmsKnowledgeContentPermissionService {
     Map<Long, Integer> getCurrentUserContentPermissionLevelMap(Collection<Long> permissionIds, Long libraryId, Long userId);
 
     /**
-     * 获得当前用户在知识库中可读的内容权限编号集合
+     * 查询当前用户在知识库中可读的内容权限编号集合
      *
      * @param libraryIds 知识库编号集合
      * @param userId 用户编号

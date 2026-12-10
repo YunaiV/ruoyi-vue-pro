@@ -34,7 +34,7 @@ public class PmsKnowledgeTreeRespVO {
         @Schema(description = "协作权限编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
         private Long permissionId;
 
-        @Schema(description = "当前用户协作等级", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
+        @Schema(description = "当前用户协作等级，参见 PmsKnowledgeContentLevelEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
         private Integer currentUserLevel;
 
         @Schema(description = "父文件夹编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
@@ -60,7 +60,7 @@ public class PmsKnowledgeTreeRespVO {
         @Schema(description = "协作权限编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
         private Long permissionId;
 
-        @Schema(description = "当前用户协作等级", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
+        @Schema(description = "当前用户协作等级，参见 PmsKnowledgeContentLevelEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
         private Integer currentUserLevel;
 
         @Schema(description = "父文档编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
@@ -69,7 +69,7 @@ public class PmsKnowledgeTreeRespVO {
         @Schema(description = "文档标题", requiredMode = Schema.RequiredMode.REQUIRED, example = "产品说明")
         private String title;
 
-        @Schema(description = "文档类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
+        @Schema(description = "文档类型，参见 PmsKnowledgeDocumentTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
         private Integer type;
 
         @Schema(description = "文件类型", example = "pdf")

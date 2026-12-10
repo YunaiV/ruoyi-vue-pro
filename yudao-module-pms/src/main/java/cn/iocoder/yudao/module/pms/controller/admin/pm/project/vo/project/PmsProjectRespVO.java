@@ -16,13 +16,13 @@ public class PmsProjectRespVO {
     @Schema(description = "项目名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "官网重构")
     private String name;
 
-    @Schema(description = "项目状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "项目状态，参见 PmsProjectStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer status;
 
-    @Schema(description = "项目类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "项目类型，参见 PmsProjectTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer type;
 
-    @Schema(description = "项目优先级", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
+    @Schema(description = "项目优先级，参见 PmsProjectLevelEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
     private Integer level;
 
     @Schema(description = "项目描述", example = "完成官网前后端重构")

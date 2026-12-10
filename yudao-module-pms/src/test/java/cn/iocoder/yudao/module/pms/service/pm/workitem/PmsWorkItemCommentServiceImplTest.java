@@ -57,7 +57,6 @@ public class PmsWorkItemCommentServiceImplTest extends BaseDbUnitTest {
         Long replyId = commentService.createWorkItemComment(new PmsWorkItemCommentSaveReqVO()
                 .setWorkItemId(workItemId).setMainId(rootId).setReplyUserId(userId).setContent("回复"),
                 randomLongId());
-
         // 断言
         assertEquals("  主评论  ", commentMapper.selectById(rootId).getContent());
         assertEquals(rootId, commentMapper.selectById(replyId).getMainId());
@@ -106,7 +105,6 @@ public class PmsWorkItemCommentServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         commentService.deleteWorkItemComment(root.getId(), userId);
-
         // 断言
         assertNull(commentMapper.selectById(root.getId()));
         assertNull(commentMapper.selectById(reply.getId()));

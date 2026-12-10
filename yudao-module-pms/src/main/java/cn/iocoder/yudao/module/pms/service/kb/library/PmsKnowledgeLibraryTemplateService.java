@@ -16,7 +16,7 @@ import java.util.List;
 public interface PmsKnowledgeLibraryTemplateService {
 
     /**
-     * 创建知识库模板
+     * 新增知识库模板
      *
      * @param createReqVO 创建信息
      * @return 模板编号
@@ -38,7 +38,7 @@ public interface PmsKnowledgeLibraryTemplateService {
     void deleteLibraryTemplate(Long id);
 
     /**
-     * 获得知识库模板
+     * 查询知识库模板
      *
      * @param id 模板编号
      * @return 知识库模板
@@ -46,7 +46,7 @@ public interface PmsKnowledgeLibraryTemplateService {
     PmsKnowledgeLibraryTemplateDO getLibraryTemplate(Long id);
 
     /**
-     * 获得知识库模板分页
+     * 查询知识库模板分页
      *
      * @param pageReqVO 分页查询
      * @return 知识库模板分页
@@ -55,7 +55,7 @@ public interface PmsKnowledgeLibraryTemplateService {
             PmsKnowledgeLibraryTemplatePageReqVO pageReqVO);
 
     /**
-     * 获得知识库模板列表
+     * 按状态查询知识库模板列表，状态为空时查询全部
      *
      * @param status 模板状态，为空时返回全部状态
      * @return 知识库模板列表

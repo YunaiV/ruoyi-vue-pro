@@ -13,7 +13,7 @@ import java.util.List;
 public interface PmsKnowledgeFolderReadService {
 
     /**
-     * 获得当前用户可读的文件夹
+     * 查询当前用户可读的文件夹
      *
      * @param id 文件夹编号
      * @param userId 用户编号
@@ -22,7 +22,7 @@ public interface PmsKnowledgeFolderReadService {
     PmsKnowledgeFolderDO getReadableFolder(Long id, Long userId);
 
     /**
-     * 获得文件夹列表
+     * 按编号查询文件夹列表
      *
      * @param ids 文件夹编号集合
      * @return 文件夹列表

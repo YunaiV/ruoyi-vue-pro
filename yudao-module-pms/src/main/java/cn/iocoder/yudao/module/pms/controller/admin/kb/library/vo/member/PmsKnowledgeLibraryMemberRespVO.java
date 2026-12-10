@@ -31,7 +31,7 @@ public class PmsKnowledgeLibraryMemberRespVO {
     @Schema(description = "父部门名称")
     private String parentDeptName;
 
-    @Schema(description = "成员等级", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
+    @Schema(description = "成员等级，参见 PmsKnowledgeLibraryMemberLevelEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
     private Integer level;
 
 }
