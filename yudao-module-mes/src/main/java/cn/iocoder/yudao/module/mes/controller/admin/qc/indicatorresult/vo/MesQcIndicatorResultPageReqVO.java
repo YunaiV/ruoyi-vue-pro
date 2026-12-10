@@ -13,7 +13,7 @@ public class MesQcIndicatorResultPageReqVO extends PageParam {
     @Schema(description = "关联质检单ID", example = "1")
     private Long qcId;
 
-    @Schema(description = "质检类型", example = "1")
+    @Schema(description = "质检类型，参见 MesQcTypeEnum 枚举", example = "1")
     @InEnum(MesQcTypeEnum.class)
     private Integer qcType;
 

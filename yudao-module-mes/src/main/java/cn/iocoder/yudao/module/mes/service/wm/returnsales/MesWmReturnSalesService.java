@@ -14,7 +14,7 @@ import jakarta.validation.Valid;
 public interface MesWmReturnSalesService {
 
     /**
-     * 创建销售退货单
+     * 新增销售退货单
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -22,7 +22,7 @@ public interface MesWmReturnSalesService {
     Long createReturnSales(@Valid MesWmReturnSalesSaveReqVO createReqVO);
 
     /**
-     * 修改销售退货单
+     * 更新销售退货单
      *
      * @param updateReqVO 修改信息
      */
@@ -36,7 +36,7 @@ public interface MesWmReturnSalesService {
     void deleteReturnSales(Long id);
 
     /**
-     * 获得销售退货单
+     * 查询销售退货单
      *
      * @param id 编号
      * @return 销售退货单
@@ -44,7 +44,7 @@ public interface MesWmReturnSalesService {
     MesWmReturnSalesDO getReturnSales(Long id);
 
     /**
-     * 获得销售退货单分页
+     * 查询销售退货单分页
      *
      * @param pageReqVO 分页参数
      * @return 销售退货单分页
@@ -68,28 +68,28 @@ public interface MesWmReturnSalesService {
     MesWmReturnSalesDO validateReturnSalesExistsAndPrepare(Long id);
 
     /**
-     * 提交销售退货单（草稿 -> 待执行）
+     * 提交销售退货单（草稿 → 待检验/待执行）
      *
      * @param id 编号
      */
     void submitReturnSales(Long id);
 
     /**
-     * 执行退货（待执行 -> 待上架）
+     * 执行退货（待执行 → 待上架）
      *
      * @param id 编号
      */
     void finishReturnSales(Long id);
 
     /**
-     * 执行上架（待上架 -> 已完成），更新库存台账
+     * 执行上架（待上架 → 已完成），更新库存台账
      *
      * @param id 编号
      */
     void stockReturnSales(Long id);
 
     /**
-     * 取消销售退货单（任意非已完成/已取消状态 -> 已取消）
+     * 取消销售退货单（任意非已完成/已取消状态 → 已取消）
      *
      * @param id 编号
      */

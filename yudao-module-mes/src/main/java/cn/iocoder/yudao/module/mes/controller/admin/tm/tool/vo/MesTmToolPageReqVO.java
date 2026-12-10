@@ -23,7 +23,7 @@ public class MesTmToolPageReqVO extends PageParam {
     @Schema(description = "型号规格", example = "M5-100")
     private String specification;
 
-    @Schema(description = "状态", example = "1")
+    @Schema(description = "状态，参见 MesTmToolStatusEnum 枚举", example = "1")
     private Integer status;
 
 }

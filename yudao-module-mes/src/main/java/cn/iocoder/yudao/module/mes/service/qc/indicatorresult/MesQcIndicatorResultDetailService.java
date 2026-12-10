@@ -12,7 +12,7 @@ import java.util.List;
 public interface MesQcIndicatorResultDetailService {
 
     /**
-     * 批量创建检验结果明细
+     * 批量新增检验结果明细
      *
      * @param details 明细列表
      */
@@ -26,15 +26,15 @@ public interface MesQcIndicatorResultDetailService {
     void createOrUpdateDetailList(List<MesQcIndicatorResultDetailDO> details);
 
     /**
-     * 根据检验结果 ID 获取明细列表
+     * 按检验结果编号查询检验结果明细列表
      *
      * @param resultId 检验结果 ID
-     * @return 明细列表
+     * @return 检验结果明细列表
      */
     List<MesQcIndicatorResultDetailDO> getDetailListByResultId(Long resultId);
 
     /**
-     * 根据检验结果 ID 删除所有明细
+     * 按检验结果编号删除所有检验结果明细
      *
      * @param resultId 检验结果 ID
      */

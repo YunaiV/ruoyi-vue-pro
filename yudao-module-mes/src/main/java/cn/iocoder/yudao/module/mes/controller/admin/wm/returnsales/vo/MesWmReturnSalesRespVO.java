@@ -44,7 +44,7 @@ public class MesWmReturnSalesRespVO {
     @Schema(description = "退货原因", example = "质量问题")
     private String returnReason;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 MesWmReturnSalesStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     private Integer status;
 
     @Schema(description = "备注", example = "备注")

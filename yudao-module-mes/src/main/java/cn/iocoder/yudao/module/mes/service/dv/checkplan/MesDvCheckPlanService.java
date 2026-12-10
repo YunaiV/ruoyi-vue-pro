@@ -20,7 +20,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface MesDvCheckPlanService {
 
     /**
-     * 创建点检保养方案
+     * 新增点检保养方案
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -80,7 +80,7 @@ public interface MesDvCheckPlanService {
     MesDvCheckPlanDO validateCheckPlanPrepare(Long planId);
 
     /**
-     * 获得点检保养方案
+     * 查询点检保养方案
      *
      * @param id 编号
      * @return 方案
@@ -88,7 +88,7 @@ public interface MesDvCheckPlanService {
     MesDvCheckPlanDO getCheckPlan(Long id);
 
     /**
-     * 获得点检保养方案分页
+     * 查询点检保养方案分页
      *
      * @param pageReqVO 分页查询
      * @return 方案分页
@@ -96,7 +96,7 @@ public interface MesDvCheckPlanService {
     PageResult<MesDvCheckPlanDO> getCheckPlanPage(MesDvCheckPlanPageReqVO pageReqVO);
 
     /**
-     * 获得点检保养方案列表
+     * 按编号查询点检保养方案列表
      *
      * @param ids 编号数组
      * @return 方案列表
@@ -104,7 +104,7 @@ public interface MesDvCheckPlanService {
     List<MesDvCheckPlanDO> getCheckPlanList(Collection<Long> ids);
 
     /**
-     * 获得点检保养方案 Map
+     * 查询指定编号的点检保养方案 Map
      *
      * @param ids 编号数组
      * @return 方案 Map

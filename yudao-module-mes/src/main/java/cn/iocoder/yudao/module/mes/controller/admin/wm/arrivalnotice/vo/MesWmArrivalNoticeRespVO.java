@@ -51,7 +51,7 @@ public class MesWmArrivalNoticeRespVO {
     @ExcelProperty("联系电话")
     private String contactTelephone;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 MesWmArrivalNoticeStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @ExcelProperty("状态")
     private Integer status;
 

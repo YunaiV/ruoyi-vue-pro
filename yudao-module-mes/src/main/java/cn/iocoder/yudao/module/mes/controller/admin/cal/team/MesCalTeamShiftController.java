@@ -43,7 +43,7 @@ public class MesCalTeamShiftController {
     private MesCalPlanShiftService planShiftService;
 
     @GetMapping("/list")
-    @Operation(summary = "获得班组排班列表")
+    @Operation(summary = "查询班组排班列表")
     @PreAuthorize("@ss.hasPermission('mes:cal-team-shift:query')")
     public CommonResult<List<MesCalTeamShiftRespVO>> getTeamShiftList(@Valid MesCalTeamShiftListReqVO reqVO) {
         List<MesCalTeamShiftDO> list = teamShiftService.getTeamShiftList(reqVO);

@@ -55,7 +55,7 @@ public class MesMdAutoCodePartDO extends BaseDO {
      */
     private String dateFormat;
 
-    // ========== 当 MesMdAutoCodePartTypeEnum#INPUT_CHAR 时，使用 ==========
+    // ========== 当 MesMdAutoCodePartTypeEnum#FIXED_CHAR 时，使用 ==========
     /**
      * 固定字符
      */

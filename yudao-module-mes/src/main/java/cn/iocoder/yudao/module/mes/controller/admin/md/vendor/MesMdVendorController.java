@@ -42,7 +42,7 @@ public class MesMdVendorController {
     private MesMdVendorService vendorService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建供应商")
+    @Operation(summary = "新增供应商")
     @PreAuthorize("@ss.hasPermission('mes:md-vendor:create')")
     public CommonResult<Long> createVendor(@Valid @RequestBody MesMdVendorSaveReqVO createReqVO) {
         return success(vendorService.createVendor(createReqVO));
@@ -66,7 +66,7 @@ public class MesMdVendorController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得供应商")
+    @Operation(summary = "查询供应商")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:md-vendor:query')")
     public CommonResult<MesMdVendorRespVO> getVendor(@RequestParam("id") Long id) {
@@ -75,7 +75,7 @@ public class MesMdVendorController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得供应商分页")
+    @Operation(summary = "查询供应商分页")
     @PreAuthorize("@ss.hasPermission('mes:md-vendor:query')")
     public CommonResult<PageResult<MesMdVendorRespVO>> getVendorPage(@Valid MesMdVendorPageReqVO pageReqVO) {
         PageResult<MesMdVendorDO> pageResult = vendorService.getVendorPage(pageReqVO);
@@ -96,7 +96,7 @@ public class MesMdVendorController {
     }
 
     @GetMapping("/get-import-template")
-    @Operation(summary = "获得供应商导入模板")
+    @Operation(summary = "下载供应商导入模板")
     public void importTemplate(HttpServletResponse response) throws IOException {
         // 手动创建导出 demo
         List<MesMdVendorImportExcelVO> list = Collections.singletonList(

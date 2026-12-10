@@ -19,7 +19,7 @@ public class MesQcIndicatorResultRespVO {
     @Schema(description = "关联质检单ID", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Long qcId;
 
-    @Schema(description = "质检类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "质检类型，参见 MesQcTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer qcType;
 
     @Schema(description = "产品物料ID", example = "1")

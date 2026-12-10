@@ -139,7 +139,7 @@ public class MesWmProductReceiptServiceImpl implements MesWmProductReceiptServic
             throw exception(WM_PRODUCT_RECPT_STATUS_ERROR);
         }
 
-        // 执行上架（待上架 → 待入库）
+        // 执行上架（待上架 → 待执行入库）
         productReceiptMapper.updateById(new MesWmProductReceiptDO()
                 .setId(id).setStatus(MesWmProductReceiptStatusEnum.APPROVED.getStatus()));
     }

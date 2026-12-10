@@ -27,7 +27,7 @@ public class MesDvMachineryTypeRespVO {
     @Schema(description = "父类型编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     private Long parentId;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @ExcelProperty("状态")
     private Integer status;
 

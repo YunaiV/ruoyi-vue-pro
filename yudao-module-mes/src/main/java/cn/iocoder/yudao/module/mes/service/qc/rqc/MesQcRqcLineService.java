@@ -8,33 +8,33 @@ import cn.iocoder.yudao.module.mes.dal.dataobject.qc.rqc.MesQcRqcLineDO;
 import java.util.List;
 
 /**
- * MES 退货检验行 Service 接口
+ * MES 退货检验单行 Service 接口
  *
  * @author 芋道源码
  */
 public interface MesQcRqcLineService {
 
     /**
-     * 校验退货检验行存在
+     * 校验退货检验单行存在
      *
      * @param id 编号
-     * @return 退货检验行
+     * @return 退货检验单行
      */
     MesQcRqcLineDO validateRqcLineExists(Long id);
 
     /**
-     * 获得退货检验行
+     * 查询退货检验单行
      *
      * @param id 编号
-     * @return 退货检验行
+     * @return 退货检验单行
      */
     MesQcRqcLineDO getRqcLine(Long id);
 
     /**
-     * 获得退货检验行分页
+     * 查询退货检验单行分页
      *
      * @param pageReqVO 分页查询
-     * @return 退货检验行分页
+     * @return 退货检验单行分页
      */
     PageResult<MesQcRqcLineDO> getRqcLinePage(MesQcRqcLinePageReqVO pageReqVO);
 
@@ -55,22 +55,22 @@ public interface MesQcRqcLineService {
     void recalculateLineDefectStats(Long rqcId, List<MesQcDefectRecordDO> records);
 
     /**
-     * 根据退货检验单 ID 获取所有行
+     * 按退货检验单编号查询退货检验单行列表
      *
      * @param rqcId 退货检验单 ID
-     * @return 行列表
+     * @return 退货检验单行列表
      */
     List<MesQcRqcLineDO> getRqcLineListByRqcId(Long rqcId);
 
     /**
-     * 根据退货检验单 ID 级联删除所有行
+     * 按退货检验单编号级联删除所有退货检验单行
      *
      * @param rqcId 退货检验单 ID
      */
     void deleteRqcLineByRqcId(Long rqcId);
 
     /**
-     * 统计使用指定计量单位的退货检验行数量
+     * 查询使用指定计量单位的退货检验单行数量
      *
      * @param unitMeasureId 计量单位编号
      * @return 引用数量

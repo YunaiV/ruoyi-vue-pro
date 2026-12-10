@@ -26,7 +26,7 @@ public class MesMdAutoCodePartRespVO {
     @ExcelProperty("分段序号")
     private Integer sort;
 
-    @Schema(description = "分段类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "分段类型，参见 MesMdAutoCodePartTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @ExcelProperty(value = "分段类型", converter = DictConvert.class)
     @DictFormat("mes_auto_code_part_type")
     private Integer type;
@@ -55,7 +55,7 @@ public class MesMdAutoCodePartRespVO {
     @ExcelProperty("流水号是否循环")
     private Boolean cycleFlag;
 
-    @Schema(description = "循环方式", example = "3")
+    @Schema(description = "循环方式，参见 MesMdAutoCodeCycleMethodEnum 枚举", example = "3")
     @ExcelProperty(value = "循环方式", converter = DictConvert.class)
     @DictFormat("mes_auto_code_cycle_method")
     private Integer cycleMethod;

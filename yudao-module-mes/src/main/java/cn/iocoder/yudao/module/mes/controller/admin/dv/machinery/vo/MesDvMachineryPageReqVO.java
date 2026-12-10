@@ -28,7 +28,7 @@ public class MesDvMachineryPageReqVO extends PageParam {
     @Schema(description = "所属车间编号", example = "200")
     private Long workshopId;
 
-    @Schema(description = "设备状态", example = "1")
+    @Schema(description = "设备状态，参见 MesDvMachineryStatusEnum 枚举", example = "1")
     private Integer status;
 
 }

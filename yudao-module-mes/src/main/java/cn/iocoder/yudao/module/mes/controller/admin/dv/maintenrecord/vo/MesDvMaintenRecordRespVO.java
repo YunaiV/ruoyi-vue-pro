@@ -77,7 +77,7 @@ public class MesDvMaintenRecordRespVO {
     @ExcelProperty("保养人")
     private String nickname;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
+    @Schema(description = "状态，参见 MesDvMaintenRecordStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @ExcelProperty(value = "状态", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.MES_MAINTEN_RECORD_STATUS)
     private Integer status;

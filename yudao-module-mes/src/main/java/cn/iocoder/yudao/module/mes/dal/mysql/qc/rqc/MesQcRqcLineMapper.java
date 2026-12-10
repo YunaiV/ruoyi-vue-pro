@@ -10,7 +10,7 @@ import org.apache.ibatis.annotations.Mapper;
 import java.util.List;
 
 /**
- * MES 退货检验行 Mapper
+ * MES 退货检验单行 Mapper
  *
  * @author 芋道源码
  */

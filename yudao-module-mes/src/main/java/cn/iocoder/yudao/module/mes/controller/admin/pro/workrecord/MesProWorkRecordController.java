@@ -53,7 +53,7 @@ public class MesProWorkRecordController {
     private AdminUserApi adminUserApi;
 
     @GetMapping("/log/page")
-    @Operation(summary = "获得工作记录流水分页")
+    @Operation(summary = "查询工作记录流水分页")
     @PreAuthorize("@ss.hasPermission('mes:pro-workrecord:query')")
     public CommonResult<PageResult<MesProWorkRecordLogRespVO>> getWorkRecordLogPage(
             @Valid MesProWorkRecordLogPageReqVO pageReqVO) {
@@ -62,7 +62,7 @@ public class MesProWorkRecordController {
     }
 
     @GetMapping("/log/get")
-    @Operation(summary = "获得工作记录流水")
+    @Operation(summary = "查询工作记录流水")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:pro-workrecord:query')")
     public CommonResult<MesProWorkRecordLogRespVO> getWorkRecordLog(@RequestParam("id") Long id) {
@@ -71,7 +71,7 @@ public class MesProWorkRecordController {
     }
 
     @GetMapping("/log/export-excel")
-    @Operation(summary = "导出工作记录 Excel")
+    @Operation(summary = "导出工作记录流水 Excel")
     @PreAuthorize("@ss.hasPermission('mes:pro-workrecord:export')")
     @ApiAccessLog(operateType = EXPORT)
     public void exportWorkRecordLogExcel(@Valid MesProWorkRecordLogPageReqVO pageReqVO,
@@ -98,14 +98,14 @@ public class MesProWorkRecordController {
     }
 
     @GetMapping("/get-my")
-    @Operation(summary = "获取当前用户绑定的工作站状态")
+    @Operation(summary = "查询当前用户绑定的工作站状态")
     @PreAuthorize("@ss.hasPermission('mes:pro-workrecord:query')")
     public CommonResult<MesProWorkRecordRespVO> getMyWorkRecord() {
         MesProWorkRecordDO record = workRecordService.getWorkRecordByUserId(getLoginUserId());
         return success(buildWorkRecordRespVO(record));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private MesProWorkRecordLogRespVO buildWorkRecordLogRespVO(MesProWorkRecordLogDO log) {
         if (log == null) {

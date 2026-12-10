@@ -15,26 +15,26 @@ import java.util.List;
 public interface MesQcOqcLineService {
 
     /**
-     * 获得出货检验行
+     * 查询出货检验单行
      *
      * @param id 编号
-     * @return 出货检验行
+     * @return 出货检验单行
      */
     MesQcOqcLineDO getOqcLine(Long id);
 
     /**
-     * 获得出货检验行分页
+     * 查询出货检验单行分页
      *
      * @param pageReqVO 分页查询
-     * @return 出货检验行分页
+     * @return 出货检验单行分页
      */
     PageResult<MesQcOqcLineDO> getOqcLinePage(MesQcOqcLinePageReqVO pageReqVO);
 
     /**
-     * 根据出货检验单 ID 查询所有行
+     * 按出货检验单编号查询出货检验单行列表
      *
      * @param oqcId 出货检验单 ID
-     * @return 行列表
+     * @return 出货检验单行列表
      */
     List<MesQcOqcLineDO> getOqcLineListByOqcId(Long oqcId);
 
@@ -47,17 +47,17 @@ public interface MesQcOqcLineService {
     void createLinesFromTemplate(Long oqcId, Long templateId);
 
     /**
-     * 根据出货检验单 ID 级联删除所有行
+     * 按出货检验单编号级联删除所有出货检验单行
      *
      * @param oqcId 出货检验单 ID
      */
     void deleteOqcLineByOqcId(Long oqcId);
 
     /**
-     * 校验出货检验行存在
+     * 校验出货检验单行存在
      *
      * @param id 编号
-     * @return 出货检验行
+     * @return 出货检验单行
      */
     MesQcOqcLineDO validateOqcLineExists(Long id);
 
@@ -70,7 +70,7 @@ public interface MesQcOqcLineService {
     void recalculateLineDefectStats(Long oqcId, List<MesQcDefectRecordDO> records);
 
     /**
-     * 统计使用指定计量单位的出货检验行数量
+     * 查询使用指定计量单位的出货检验单行数量
      *
      * @param unitMeasureId 计量单位编号
      * @return 引用数量

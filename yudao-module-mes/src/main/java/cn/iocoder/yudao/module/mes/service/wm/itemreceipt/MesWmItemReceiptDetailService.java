@@ -12,7 +12,7 @@ import java.util.List;
 public interface MesWmItemReceiptDetailService {
 
     /**
-     * 创建采购入库明细
+     * 新增采购入库明细
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -20,7 +20,7 @@ public interface MesWmItemReceiptDetailService {
     Long createItemReceiptDetail(@Valid MesWmItemReceiptDetailSaveReqVO createReqVO);
 
     /**
-     * 修改采购入库明细
+     * 更新采购入库明细
      *
      * @param updateReqVO 修改信息
      */
@@ -34,7 +34,7 @@ public interface MesWmItemReceiptDetailService {
     void deleteItemReceiptDetail(Long id);
 
     /**
-     * 获得采购入库明细
+     * 查询采购入库明细
      *
      * @param id 编号
      * @return 采购入库明细
@@ -42,7 +42,7 @@ public interface MesWmItemReceiptDetailService {
     MesWmItemReceiptDetailDO getItemReceiptDetail(Long id);
 
     /**
-     * 按入库单编号获得明细列表
+     * 按入库单编号查询明细列表
      *
      * @param receiptId 入库单编号
      * @return 明细列表
@@ -50,7 +50,7 @@ public interface MesWmItemReceiptDetailService {
     List<MesWmItemReceiptDetailDO> getItemReceiptDetailListByReceiptId(Long receiptId);
 
     /**
-     * 按入库单行编号获得明细列表
+     * 按入库单行编号查询明细列表
      *
      * @param lineId 行编号
      * @return 明细列表

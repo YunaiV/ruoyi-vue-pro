@@ -14,7 +14,7 @@ import java.util.List;
 public interface MesWmMiscIssueLineService {
 
     /**
-     * 创建杂项出库单行
+     * 新增杂项出库单行
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -22,7 +22,7 @@ public interface MesWmMiscIssueLineService {
     Long createMiscIssueLine(@Valid MesWmMiscIssueLineSaveReqVO createReqVO);
 
     /**
-     * 修改杂项出库单行
+     * 更新杂项出库单行
      *
      * @param updateReqVO 修改信息
      */
@@ -36,7 +36,7 @@ public interface MesWmMiscIssueLineService {
     void deleteMiscIssueLine(Long id);
 
     /**
-     * 获得杂项出库单行
+     * 查询杂项出库单行
      *
      * @param id 编号
      * @return 杂项出库单行
@@ -44,7 +44,7 @@ public interface MesWmMiscIssueLineService {
     MesWmMiscIssueLineDO getMiscIssueLine(Long id);
 
     /**
-     * 获得杂项出库单行分页
+     * 查询杂项出库单行分页
      *
      * @param pageReqVO 分页参数
      * @return 杂项出库单行分页
@@ -52,15 +52,15 @@ public interface MesWmMiscIssueLineService {
     PageResult<MesWmMiscIssueLineDO> getMiscIssueLinePage(MesWmMiscIssueLinePageReqVO pageReqVO);
 
     /**
-     * 按出库单编号获得行列表
+     * 按出库单编号查询杂项出库单行列表
      *
      * @param issueId 出库单编号
-     * @return 行列表
+     * @return 杂项出库单行列表
      */
     List<MesWmMiscIssueLineDO> getMiscIssueLineListByIssueId(Long issueId);
 
     /**
-     * 按出库单编号批量删除行
+     * 按出库单编号删除杂项出库单行
      *
      * @param issueId 出库单编号
      */

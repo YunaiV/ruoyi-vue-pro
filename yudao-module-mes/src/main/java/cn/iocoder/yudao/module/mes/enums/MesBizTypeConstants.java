@@ -23,8 +23,8 @@ public final class MesBizTypeConstants {
 
     public static final int WM_ARRIVAL_NOTICE = 100; // 到货通知单：MesWmArrivalNoticeDO
     public static final int WM_WAREHOUSE = 102; // 仓库：MesWmWarehouseDO
-    public static final int WM_LOCATION = 103; // 库位：MesWmLocationDO
-    public static final int WM_AREA = 104; // 库位：MesWmStorageAreaDO
+    public static final int WM_LOCATION = 103; // 库区：MesWmWarehouseLocationDO
+    public static final int WM_AREA = 104; // 库位：MesWmWarehouseAreaDO
     public static final int WM_PACKAGE = 105; // 装箱单：MesWmPackageDO
     public static final int WM_STOCK = 106; // 库存：MesWmMaterialStockDO
     public static final int WM_BATCH = 107; // 批次：MesWmBatchDO
@@ -65,7 +65,7 @@ public final class MesBizTypeConstants {
 
     // ========== TM 工装夹具模块 [500, 600) ==========
 
-    public static final int TM_TOOL = 500; // 工装：MesToolDO
+    public static final int TM_TOOL = 500; // 工装：MesTmToolDO
 
     // ========== MD 主数据模块 [600, 700) ==========
 

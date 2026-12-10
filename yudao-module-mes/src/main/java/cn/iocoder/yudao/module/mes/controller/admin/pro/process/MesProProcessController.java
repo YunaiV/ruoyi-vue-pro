@@ -39,7 +39,7 @@ public class MesProProcessController {
     private MesProProcessService processService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建生产工序")
+    @Operation(summary = "新增生产工序")
     @PreAuthorize("@ss.hasPermission('mes:pro-process:create')")
     public CommonResult<Long> createProcess(@Valid @RequestBody MesProProcessSaveReqVO createReqVO) {
         return success(processService.createProcess(createReqVO));
@@ -63,7 +63,7 @@ public class MesProProcessController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得生产工序")
+    @Operation(summary = "查询生产工序")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:pro-process:query')")
     public CommonResult<MesProProcessRespVO> getProcess(@RequestParam("id") Long id) {
@@ -72,7 +72,7 @@ public class MesProProcessController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得生产工序分页")
+    @Operation(summary = "查询生产工序分页")
     @PreAuthorize("@ss.hasPermission('mes:pro-process:query')")
     public CommonResult<PageResult<MesProProcessRespVO>> getProcessPage(@Valid MesProProcessPageReqVO pageReqVO) {
         PageResult<MesProProcessDO> pageResult = processService.getProcessPage(pageReqVO);
@@ -80,7 +80,7 @@ public class MesProProcessController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获得生产工序精简列表", description = "只包含被开启的工序，主要用于前端的下拉选项")
+    @Operation(summary = "查询生产工序精简列表", description = "只包含被开启的工序，主要用于前端的下拉选项")
     public CommonResult<List<MesProProcessRespVO>> getProcessSimpleList() {
         List<MesProProcessDO> list = processService.getProcessListByStatus(CommonStatusEnum.ENABLE.getStatus());
         return success(convertList(list, process -> new MesProProcessRespVO()

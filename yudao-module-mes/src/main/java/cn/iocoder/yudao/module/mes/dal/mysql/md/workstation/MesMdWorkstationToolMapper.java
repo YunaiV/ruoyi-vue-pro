@@ -2,7 +2,6 @@ package cn.iocoder.yudao.module.mes.dal.mysql.md.workstation;
 
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.module.mes.dal.dataobject.md.workstation.MesMdWorkstationToolDO;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
 import java.util.List;
@@ -20,9 +19,8 @@ public interface MesMdWorkstationToolMapper extends BaseMapperX<MesMdWorkstation
     }
 
     default MesMdWorkstationToolDO selectByWorkstationIdAndToolTypeId(Long workstationId, Long toolTypeId) {
-        return selectOne(new LambdaQueryWrapper<MesMdWorkstationToolDO>()
-                .eq(MesMdWorkstationToolDO::getWorkstationId, workstationId)
-                .eq(MesMdWorkstationToolDO::getToolTypeId, toolTypeId));
+        return selectOne(MesMdWorkstationToolDO::getWorkstationId, workstationId,
+                MesMdWorkstationToolDO::getToolTypeId, toolTypeId);
     }
 
     default void deleteByWorkstationId(Long workstationId) {

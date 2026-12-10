@@ -16,11 +16,11 @@ public class MesWmBarcodeConfigRespVO {
     @ExcelProperty("编号")
     private Long id;
 
-    @Schema(description = "条码格式", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "条码格式，参见 BarcodeFormatEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @ExcelProperty("条码格式")
     private Integer format;
 
-    @Schema(description = "业务类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "102")
+    @Schema(description = "业务类型，参见 BarcodeBizTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "102")
     @ExcelProperty("业务类型")
     private Integer bizType;
 
@@ -40,7 +40,7 @@ public class MesWmBarcodeConfigRespVO {
     @ExcelProperty("默认打印模板")
     private String defaultTemplate;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @ExcelProperty("状态")
     private Integer status;
 

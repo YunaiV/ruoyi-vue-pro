@@ -17,7 +17,7 @@ import java.util.List;
 public interface MesWmProductSalesService {
 
     /**
-     * 创建销售出库单
+     * 新增销售出库单
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -25,7 +25,7 @@ public interface MesWmProductSalesService {
     Long createProductSales(@Valid MesWmProductSalesSaveReqVO createReqVO);
 
     /**
-     * 修改销售出库单
+     * 更新销售出库单
      *
      * @param updateReqVO 修改信息
      */
@@ -39,7 +39,7 @@ public interface MesWmProductSalesService {
     void deleteProductSales(Long id);
 
     /**
-     * 获得销售出库单
+     * 查询销售出库单
      *
      * @param id 编号
      * @return 销售出库单
@@ -47,7 +47,7 @@ public interface MesWmProductSalesService {
     MesWmProductSalesDO getProductSales(Long id);
 
     /**
-     * 获得销售出库单分页
+     * 查询销售出库单分页
      *
      * @param pageReqVO 分页参数
      * @return 销售出库单分页
@@ -88,7 +88,7 @@ public interface MesWmProductSalesService {
     void shippingProductSales(@Valid MesWmProductSalesShippingReqVO reqVO);
 
     /**
-     * 执行出库（待出库 → 已完成），扣减库存
+     * 执行出库（待执行出库 → 已完成），扣减库存
      *
      * @param id 编号
      */
@@ -109,7 +109,7 @@ public interface MesWmProductSalesService {
     void confirmProductSales(Long id);
 
     /**
-     * 按客户编号获得销售出库单列表
+     * 按客户编号查询销售出库单列表
      *
      * @param clientId 客户编号
      * @return 出库单列表

@@ -22,10 +22,10 @@ public class MesDvRepairPageReqVO extends PageParam {
     @Schema(description = "设备编号", example = "1")
     private Long machineryId;
 
-    @Schema(description = "维修结果", example = "1")
+    @Schema(description = "维修结果，参见 MesDvRepairResultEnum 枚举", example = "1")
     private Integer result;
 
-    @Schema(description = "状态", example = "10")
+    @Schema(description = "状态，参见 MesDvRepairStatusEnum 枚举", example = "0")
     private Integer status;
 
     @Schema(description = "报修日期")

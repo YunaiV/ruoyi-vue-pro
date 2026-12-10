@@ -44,14 +44,14 @@ public class MesWmReturnSalesLineController {
     private MesMdUnitMeasureService unitMeasureService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建销售退货单行")
+    @Operation(summary = "新增销售退货单行")
     @PreAuthorize("@ss.hasPermission('mes:wm-return-sales:create')")
     public CommonResult<Long> createReturnSalesLine(@Valid @RequestBody MesWmReturnSalesLineSaveReqVO createReqVO) {
         return success(returnSalesLineService.createReturnSalesLine(createReqVO));
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改销售退货单行")
+    @Operation(summary = "更新销售退货单行")
     @PreAuthorize("@ss.hasPermission('mes:wm-return-sales:update')")
     public CommonResult<Boolean> updateReturnSalesLine(@Valid @RequestBody MesWmReturnSalesLineSaveReqVO updateReqVO) {
         returnSalesLineService.updateReturnSalesLine(updateReqVO);
@@ -68,7 +68,7 @@ public class MesWmReturnSalesLineController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得销售退货单行")
+    @Operation(summary = "查询销售退货单行")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:wm-return-sales:query')")
     public CommonResult<MesWmReturnSalesLineRespVO> getReturnSalesLine(@RequestParam("id") Long id) {
@@ -80,7 +80,7 @@ public class MesWmReturnSalesLineController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得销售退货单行分页")
+    @Operation(summary = "查询销售退货单行分页")
     @PreAuthorize("@ss.hasPermission('mes:wm-return-sales:query')")
     public CommonResult<PageResult<MesWmReturnSalesLineRespVO>> getReturnSalesLinePage(
             @Valid MesWmReturnSalesLinePageReqVO pageReqVO) {
@@ -89,7 +89,7 @@ public class MesWmReturnSalesLineController {
     }
 
     @GetMapping("/list-by-return-sales")
-    @Operation(summary = "获得销售退货单行列表（按退货单编号）")
+    @Operation(summary = "查询销售退货单行列表（按退货单编号）")
     @Parameter(name = "returnId", description = "退货单编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:wm-return-sales:query')")
     public CommonResult<List<MesWmReturnSalesLineRespVO>> getReturnSalesLineListByReturnId(
@@ -98,7 +98,7 @@ public class MesWmReturnSalesLineController {
         return success(buildRespVOList(list));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<MesWmReturnSalesLineRespVO> buildRespVOList(List<MesWmReturnSalesLineDO> list) {
         if (CollUtil.isEmpty(list)) {

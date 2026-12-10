@@ -12,7 +12,7 @@ import java.util.List;
 public interface MesWmItemConsumeDetailService {
 
     /**
-     * 批量创建消耗明细
+     * 批量新增物料消耗记录明细
      *
      * @param details 消耗明细列表
      */

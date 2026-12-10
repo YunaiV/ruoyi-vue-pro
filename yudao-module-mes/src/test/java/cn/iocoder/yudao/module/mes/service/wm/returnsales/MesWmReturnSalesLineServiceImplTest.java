@@ -52,7 +52,6 @@ public class MesWmReturnSalesLineServiceImplTest extends BaseDbUnitTest {
         Integer checkResult = MesQcCheckResultEnum.PASS.getType();
         BigDecimal qualifiedQty = new BigDecimal("100");
         BigDecimal unqualifiedQty = BigDecimal.ZERO;
-
         // mock 数据
         MesWmReturnSalesLineDO lineDO = randomPojo(MesWmReturnSalesLineDO.class, o -> o.setQuantity(qualifiedQty));
         returnSalesLineMapper.insert(lineDO);
@@ -60,7 +59,6 @@ public class MesWmReturnSalesLineServiceImplTest extends BaseDbUnitTest {
         // 调用（sourceDocId 传 null 不联动主表状态）
         returnSalesLineService.updateReturnSalesLineWhenRqcFinish(
                 lineDO.getId(), null, checkResult, qualifiedQty, unqualifiedQty);
-
         // 断言：验证质量状态更新为合格
         MesWmReturnSalesLineDO updateLine = returnSalesLineMapper.selectById(lineDO.getId());
         assertEquals(MesWmQualityStatusEnum.PASS.getStatus(), updateLine.getQualityStatus());
@@ -72,7 +70,6 @@ public class MesWmReturnSalesLineServiceImplTest extends BaseDbUnitTest {
         Integer checkResult = MesQcCheckResultEnum.FAIL.getType();
         BigDecimal qualifiedQty = BigDecimal.ZERO;
         BigDecimal unqualifiedQty = new BigDecimal("100");
-
         // mock 数据
         MesWmReturnSalesLineDO lineDO = randomPojo(MesWmReturnSalesLineDO.class, o -> o.setQuantity(unqualifiedQty));
         returnSalesLineMapper.insert(lineDO);
@@ -80,7 +77,6 @@ public class MesWmReturnSalesLineServiceImplTest extends BaseDbUnitTest {
         // 调用
         returnSalesLineService.updateReturnSalesLineWhenRqcFinish(
                 lineDO.getId(), null, checkResult, qualifiedQty, unqualifiedQty);
-
         // 断言：验证质量状态更新为不合格
         MesWmReturnSalesLineDO updateLine = returnSalesLineMapper.selectById(lineDO.getId());
         assertEquals(MesWmQualityStatusEnum.FAIL.getStatus(), updateLine.getQualityStatus());
@@ -92,7 +88,6 @@ public class MesWmReturnSalesLineServiceImplTest extends BaseDbUnitTest {
         Integer checkResult = MesQcCheckResultEnum.PASS.getType();
         BigDecimal qualifiedQty = new BigDecimal("70");
         BigDecimal unqualifiedQty = new BigDecimal("30");
-
         // mock 数据
         MesWmReturnSalesLineDO lineDO = randomPojo(MesWmReturnSalesLineDO.class, o ->
                 o.setQuantity(new BigDecimal("100")));
@@ -101,7 +96,6 @@ public class MesWmReturnSalesLineServiceImplTest extends BaseDbUnitTest {
         // 调用
         returnSalesLineService.updateReturnSalesLineWhenRqcFinish(
                 lineDO.getId(), null, checkResult, qualifiedQty, unqualifiedQty);
-
         // 断言：原行变为合格，数量调整为合格数量
         MesWmReturnSalesLineDO originalLine = returnSalesLineMapper.selectById(lineDO.getId());
         assertEquals(MesWmQualityStatusEnum.PASS.getStatus(), originalLine.getQualityStatus());

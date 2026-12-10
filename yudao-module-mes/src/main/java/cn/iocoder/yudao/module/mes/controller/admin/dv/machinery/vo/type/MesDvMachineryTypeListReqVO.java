@@ -12,7 +12,7 @@ public class MesDvMachineryTypeListReqVO {
     @Schema(description = "类型名称", example = "数控机床")
     private String name;
 
-    @Schema(description = "状态", example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "0")
     private Integer status;
 
 }

@@ -57,7 +57,7 @@ public class MesProWorkOrderController {
     private MesMdUnitMeasureService unitMeasureService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建生产工单")
+    @Operation(summary = "新增生产工单")
     @PreAuthorize("@ss.hasPermission('mes:pro-work-order:create')")
     public CommonResult<Long> createWorkOrder(@Valid @RequestBody MesProWorkOrderSaveReqVO createReqVO) {
         return success(workOrderService.createWorkOrder(createReqVO));
@@ -81,7 +81,7 @@ public class MesProWorkOrderController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得生产工单")
+    @Operation(summary = "查询生产工单")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:pro-work-order:query')")
     public CommonResult<MesProWorkOrderRespVO> getWorkOrder(@RequestParam("id") Long id) {
@@ -93,7 +93,7 @@ public class MesProWorkOrderController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得生产工单分页")
+    @Operation(summary = "查询生产工单分页")
     @PreAuthorize("@ss.hasPermission('mes:pro-work-order:query')")
     public CommonResult<PageResult<MesProWorkOrderRespVO>> getWorkOrderPage(@Valid MesProWorkOrderPageReqVO pageReqVO) {
         PageResult<MesProWorkOrderDO> pageResult = workOrderService.getWorkOrderPage(pageReqVO);
@@ -139,7 +139,7 @@ public class MesProWorkOrderController {
         return success(true);
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<MesProWorkOrderRespVO> buildWorkOrderRespVOList(List<MesProWorkOrderDO> list) {
         if (CollUtil.isEmpty(list)) {

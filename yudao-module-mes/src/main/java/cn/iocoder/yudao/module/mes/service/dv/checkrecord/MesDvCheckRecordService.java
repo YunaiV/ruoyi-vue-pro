@@ -15,7 +15,7 @@ import jakarta.validation.Valid;
 public interface MesDvCheckRecordService {
 
     /**
-     * 创建设备点检记录
+     * 新增设备点检记录
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -30,7 +30,7 @@ public interface MesDvCheckRecordService {
     void updateCheckRecord(@Valid MesDvCheckRecordSaveReqVO updateReqVO);
 
     /**
-     * 提交点检记录（状态从草稿变为已完成）
+     * 提交设备点检记录（草稿→已完成）
      *
      * @param id 编号
      */
@@ -58,7 +58,7 @@ public interface MesDvCheckRecordService {
     void validateCheckRecordDraft(Long id);
 
     /**
-     * 获得指定设备的点检记录数量
+     * 查询指定设备的点检记录数量
      *
      * @param machineryId 设备编号
      * @return 点检记录数量
@@ -66,7 +66,7 @@ public interface MesDvCheckRecordService {
     Long getCheckRecordCountByMachineryId(Long machineryId);
 
     /**
-     * 获得设备点检记录
+     * 查询设备点检记录
      *
      * @param id 编号
      * @return 设备点检记录
@@ -74,7 +74,7 @@ public interface MesDvCheckRecordService {
     MesDvCheckRecordDO getCheckRecord(Long id);
 
     /**
-     * 获得设备点检记录分页
+     * 查询设备点检记录分页
      *
      * @param pageReqVO 分页查询
      * @return 设备点检记录分页

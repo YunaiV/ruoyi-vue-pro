@@ -16,10 +16,10 @@ public class MesWmBarcodePageReqVO extends PageParam {
     @Schema(description = "条码配置编号", example = "1")
     private Long configId;
 
-    @Schema(description = "条码格式", example = "1")
+    @Schema(description = "条码格式，参见 BarcodeFormatEnum 枚举", example = "1")
     private Integer format;
 
-    @Schema(description = "业务类型", example = "102")
+    @Schema(description = "业务类型，参见 BarcodeBizTypeEnum 枚举", example = "102")
     private Integer bizType;
 
     @Schema(description = "条码内容", example = "WH-WH001")
@@ -34,7 +34,7 @@ public class MesWmBarcodePageReqVO extends PageParam {
     @Schema(description = "业务名称", example = "原料仓")
     private String bizName;
 
-    @Schema(description = "状态", example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "0")
     private Integer status;
 
     @Schema(description = "创建时间")

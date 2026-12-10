@@ -12,7 +12,7 @@ public class MesQcDefectRecordRespVO {
     @Schema(description = "编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Long id;
 
-    @Schema(description = "检验类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "检验类型，参见 MesQcTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer qcType;
 
     @Schema(description = "检验单 ID", requiredMode = Schema.RequiredMode.REQUIRED, example = "100")
@@ -24,7 +24,7 @@ public class MesQcDefectRecordRespVO {
     @Schema(description = "缺陷描述", requiredMode = Schema.RequiredMode.REQUIRED, example = "表面划伤")
     private String name;
 
-    @Schema(description = "缺陷等级", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "缺陷等级，参见 MesQcDefectLevelEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer level;
 
     @Schema(description = "缺陷数量", example = "1")

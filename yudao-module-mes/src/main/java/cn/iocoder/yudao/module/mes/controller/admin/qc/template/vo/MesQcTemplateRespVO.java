@@ -25,11 +25,11 @@ public class MesQcTemplateRespVO {
     @ExcelProperty("方案名称")
     private String name;
 
-    @Schema(description = "检测种类", requiredMode = Schema.RequiredMode.REQUIRED, example = "[1, 3]")
+    @Schema(description = "检测种类，参见 MesQcTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "[1, 3]")
     @ExcelProperty("检测种类")
     private List<Integer> types;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @ExcelProperty("状态")
     private Integer status;
 

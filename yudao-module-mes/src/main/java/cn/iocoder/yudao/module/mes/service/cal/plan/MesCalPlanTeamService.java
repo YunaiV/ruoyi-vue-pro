@@ -14,7 +14,7 @@ import java.util.List;
 public interface MesCalPlanTeamService {
 
     /**
-     * 创建计划班组关联
+     * 新增计划班组关联
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -29,7 +29,7 @@ public interface MesCalPlanTeamService {
     void deletePlanTeam(Long id);
 
     /**
-     * 获得指定排班计划的班组列表
+     * 查询指定排班计划的班组列表
      *
      * @param planId 排班计划编号
      * @return 班组关联列表
@@ -37,7 +37,7 @@ public interface MesCalPlanTeamService {
     List<MesCalPlanTeamDO> getPlanTeamListByPlanId(Long planId);
 
     /**
-     * 获得指定排班计划的班组数量
+     * 查询指定排班计划的班组数量
      *
      * @param planId 排班计划编号
      * @return 班组数量
@@ -45,7 +45,7 @@ public interface MesCalPlanTeamService {
     Long getPlanTeamCountByPlanId(Long planId);
 
     /**
-     * 根据排班计划编号删除所有班组关联
+     * 按排班计划编号删除所有班组关联
      *
      * @param planId 排班计划编号
      */

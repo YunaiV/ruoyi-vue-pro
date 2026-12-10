@@ -14,10 +14,10 @@ public class MesWmTransferPageReqVO extends PageParam {
     @Schema(description = "转移单名称", example = "钢板转移单")
     private String name;
 
-    @Schema(description = "转移单类型", example = "1")
+    @Schema(description = "转移单类型，参见 MesWmTransferTypeEnum 枚举", example = "1")
     private Integer type;
 
-    @Schema(description = "单据状态", example = "0")
+    @Schema(description = "单据状态，参见 MesWmTransferStatusEnum 枚举", example = "0")
     private Integer status;
 
 }

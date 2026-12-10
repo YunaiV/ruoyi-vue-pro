@@ -14,7 +14,7 @@ import jakarta.validation.Valid;
 public interface MesWmPackageLineService {
 
     /**
-     * 创建装箱明细
+     * 新增装箱明细
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -22,7 +22,7 @@ public interface MesWmPackageLineService {
     Long createPackageLine(@Valid MesWmPackageLineSaveReqVO createReqVO);
 
     /**
-     * 修改装箱明细
+     * 更新装箱明细
      *
      * @param updateReqVO 修改信息
      */
@@ -36,7 +36,7 @@ public interface MesWmPackageLineService {
     void deletePackageLine(Long id);
 
     /**
-     * 获得装箱明细
+     * 查询装箱明细
      *
      * @param id 编号
      * @return 装箱明细
@@ -44,15 +44,15 @@ public interface MesWmPackageLineService {
     MesWmPackageLineDO getPackageLine(Long id);
 
     /**
-     * 获得装箱明细分页
+     * 查询装箱明细分页
      *
      * @param pageReqVO 分页查询
-     * @return 分页结果
+     * @return 装箱明细分页
      */
     PageResult<MesWmPackageLineDO> getPackageLinePage(MesWmPackageLinePageReqVO pageReqVO);
 
     /**
-     * 根据装箱单 ID 删除所有明细
+     * 按装箱单编号删除装箱明细
      *
      * @param packageId 装箱单 ID
      */

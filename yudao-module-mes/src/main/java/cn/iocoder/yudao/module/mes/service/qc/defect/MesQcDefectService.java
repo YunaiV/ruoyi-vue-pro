@@ -20,7 +20,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface MesQcDefectService {
 
     /**
-     * 创建缺陷类型
+     * 新增缺陷类型
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -42,7 +42,7 @@ public interface MesQcDefectService {
     void deleteDefect(Long id);
 
     /**
-     * 获得缺陷类型
+     * 查询缺陷类型
      *
      * @param id 编号
      * @return 缺陷类型
@@ -50,7 +50,7 @@ public interface MesQcDefectService {
     MesQcDefectDO getDefect(Long id);
 
     /**
-     * 获得缺陷类型分页
+     * 查询缺陷类型分页
      *
      * @param pageReqVO 分页查询
      * @return 缺陷类型分页
@@ -58,14 +58,14 @@ public interface MesQcDefectService {
     PageResult<MesQcDefectDO> getDefectPage(MesQcDefectPageReqVO pageReqVO);
 
     /**
-     * 获得缺陷类型列表
+     * 查询全部缺陷类型列表
      *
      * @return 缺陷类型列表
      */
     List<MesQcDefectDO> getDefectList();
 
     /**
-     * 获得缺陷类型列表
+     * 按编号查询缺陷类型列表
      *
      * @param ids 编号数组
      * @return 缺陷类型列表
@@ -73,7 +73,7 @@ public interface MesQcDefectService {
     List<MesQcDefectDO> getDefectList(Collection<Long> ids);
 
     /**
-     * 获得缺陷类型 Map
+     * 查询指定编号的缺陷类型 Map
      *
      * @param ids 编号数组
      * @return 缺陷类型 Map

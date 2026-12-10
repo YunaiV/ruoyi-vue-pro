@@ -38,7 +38,7 @@ public class MesDvCheckPlanMachineryController {
     private MesDvMachineryService machineryService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建方案设备关联")
+    @Operation(summary = "新增方案设备关联")
     @PreAuthorize("@ss.hasPermission('mes:dv-check-plan:update')")
     public CommonResult<Long> createCheckPlanMachinery(@Valid @RequestBody MesDvCheckPlanMachinerySaveReqVO createReqVO) {
         return success(checkPlanMachineryService.createCheckPlanMachinery(createReqVO));
@@ -54,7 +54,7 @@ public class MesDvCheckPlanMachineryController {
     }
 
     @GetMapping("/list-by-plan")
-    @Operation(summary = "获得指定方案的设备列表")
+    @Operation(summary = "查询指定方案的设备列表")
     @Parameter(name = "planId", description = "方案编号", required = true)
     @PreAuthorize("@ss.hasPermission('mes:dv-check-plan:query')")
     public CommonResult<List<MesDvCheckPlanMachineryRespVO>> getCheckPlanMachineryListByPlan(
@@ -63,7 +63,7 @@ public class MesDvCheckPlanMachineryController {
         return success(buildCheckPlanMachineryRespVOList(list));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<MesDvCheckPlanMachineryRespVO> buildCheckPlanMachineryRespVOList(
             List<MesDvCheckPlanMachineryDO> list) {

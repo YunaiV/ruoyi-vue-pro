@@ -12,7 +12,7 @@ import java.util.List;
 public interface MesWmProductProduceLineService {
 
     /**
-     * 创建生产入库单行（内部使用）
+     * 新增生产入库单行（内部使用）
      *
      * @param line 行数据
      */
@@ -22,7 +22,7 @@ public interface MesWmProductProduceLineService {
      * 校验生产入库单行存在
      *
      * @param id 行 ID
-     * @return 行数据
+     * @return 生产入库单行
      */
     MesWmProductProduceLineDO validateProductProduceLineExists(Long id);
 
@@ -34,26 +34,26 @@ public interface MesWmProductProduceLineService {
     void updateProductProduceLine(MesWmProductProduceLineDO line);
 
     /**
-     * 根据入库单 ID 获取行列表
+     * 按入库单编号查询生产入库单行列表
      *
      * @param produceId 入库单 ID
-     * @return 行列表
+     * @return 生产入库单行列表
      */
     List<MesWmProductProduceLineDO> getProductProduceLineListByProduceId(Long produceId);
 
     /**
-     * 根据报工记录 ID 获取行列表
+     * 按报工记录编号查询生产入库单行列表
      *
      * @param feedbackId 报工记录 ID
-     * @return 行列表
+     * @return 生产入库单行列表
      */
     List<MesWmProductProduceLineDO> getProductProduceLineListByFeedbackId(Long feedbackId);
 
     /**
-     * 获得生产入库单行分页
+     * 查询生产入库单行分页
      *
      * @param pageReqVO 分页查询参数
-     * @return 行分页列表
+     * @return 生产入库单行分页
      */
     PageResult<MesWmProductProduceLineDO> getProductProduceLinePage(MesWmProductProduceLinePageReqVO pageReqVO);
 

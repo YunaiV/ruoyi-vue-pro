@@ -44,14 +44,14 @@ public class MesWmProductReceiptLineController {
     private MesMdUnitMeasureService unitMeasureService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建产品收货单行")
+    @Operation(summary = "新增产品收货单行")
     @PreAuthorize("@ss.hasPermission('mes:wm-product-receipt:create')")
     public CommonResult<Long> createProductReceiptLine(@Valid @RequestBody MesWmProductReceiptLineSaveReqVO createReqVO) {
         return success(productReceiptLineService.createProductReceiptLine(createReqVO));
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改产品收货单行")
+    @Operation(summary = "更新产品收货单行")
     @PreAuthorize("@ss.hasPermission('mes:wm-product-receipt:update')")
     public CommonResult<Boolean> updateProductReceiptLine(@Valid @RequestBody MesWmProductReceiptLineSaveReqVO updateReqVO) {
         productReceiptLineService.updateProductReceiptLine(updateReqVO);
@@ -68,7 +68,7 @@ public class MesWmProductReceiptLineController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得产品收货单行")
+    @Operation(summary = "查询产品收货单行")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:wm-product-receipt:query')")
     public CommonResult<MesWmProductReceiptLineRespVO> getProductReceiptLine(@RequestParam("id") Long id) {
@@ -80,7 +80,7 @@ public class MesWmProductReceiptLineController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得产品收货单行分页")
+    @Operation(summary = "查询产品收货单行分页")
     @PreAuthorize("@ss.hasPermission('mes:wm-product-receipt:query')")
     public CommonResult<PageResult<MesWmProductReceiptLineRespVO>> getProductReceiptLinePage(
             @Valid MesWmProductReceiptLinePageReqVO pageReqVO) {
@@ -88,7 +88,7 @@ public class MesWmProductReceiptLineController {
         return success(new PageResult<>(buildRespVOList(pageResult.getList()), pageResult.getTotal()));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<MesWmProductReceiptLineRespVO> buildRespVOList(List<MesWmProductReceiptLineDO> list) {
         if (CollUtil.isEmpty(list)) {

@@ -22,7 +22,7 @@ public class MesDvCheckRecordPageReqVO extends PageParam {
     @Schema(description = "点检人编号", example = "1")
     private Long userId;
 
-    @Schema(description = "状态", example = "10")
+    @Schema(description = "状态，参见 MesDvCheckRecordStatusEnum 枚举", example = "10")
     private Integer status;
 
     @Schema(description = "点检时间")

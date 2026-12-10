@@ -24,7 +24,6 @@ public class MesMdAutoCodeDatePartStrategyTest {
 
         // 调用
         String result = strategy.generate(part, context);
-
         // 断言：默认格式为 yyyyMMdd，长度为 8
         assertEquals(8, result.length());
         assertTrue(result.matches("\\d{8}"));

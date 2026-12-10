@@ -49,7 +49,7 @@ public class MesProCardProcessController {
     private AdminUserApi adminUserApi;
 
     @PostMapping("/create")
-    @Operation(summary = "创建流转卡工序记录")
+    @Operation(summary = "新增流转卡工序记录")
     @PreAuthorize("@ss.hasPermission('mes:pro-card:create')")
     public CommonResult<Long> createCardProcess(@Valid @RequestBody MesProCardProcessSaveReqVO createReqVO) {
         return success(cardProcessService.createCardProcess(createReqVO));
@@ -73,7 +73,7 @@ public class MesProCardProcessController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得流转卡工序记录")
+    @Operation(summary = "查询流转卡工序记录")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:pro-card:query')")
     public CommonResult<MesProCardProcessRespVO> getCardProcess(@RequestParam("id") Long id) {
@@ -85,14 +85,14 @@ public class MesProCardProcessController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得流转卡工序记录分页")
+    @Operation(summary = "查询流转卡工序记录分页")
     @PreAuthorize("@ss.hasPermission('mes:pro-card:query')")
     public CommonResult<PageResult<MesProCardProcessRespVO>> getCardProcessPage(@Valid MesProCardProcessPageReqVO pageReqVO) {
         PageResult<MesProCardProcessDO> pageResult = cardProcessService.getCardProcessPage(pageReqVO);
         return success(new PageResult<>(buildCardProcessRespVOList(pageResult.getList()), pageResult.getTotal()));
     }
 
-    // ==================== 拼接 VO ====================
+    // ========== VO 拼装 ==========
 
     private List<MesProCardProcessRespVO> buildCardProcessRespVOList(List<MesProCardProcessDO> list) {
         if (CollUtil.isEmpty(list)) {

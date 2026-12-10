@@ -36,11 +36,11 @@ public class MesCalPlanRespVO {
     @ExcelProperty("结束日期")
     private LocalDateTime endDate;
 
-    @Schema(description = "轮班方式", example = "1")
+    @Schema(description = "轮班方式，参见 MesCalShiftTypeEnum 枚举", example = "1")
     @ExcelProperty("轮班方式")
     private Integer shiftType;
 
-    @Schema(description = "倒班方式", example = "1")
+    @Schema(description = "倒班方式，参见 MesCalShiftMethodEnum 枚举", example = "1")
     @ExcelProperty("倒班方式")
     private Integer shiftMethod;
 
@@ -48,7 +48,7 @@ public class MesCalPlanRespVO {
     @ExcelProperty("倒班天数")
     private Integer shiftCount;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 MesCalPlanStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @ExcelProperty("状态")
     private Integer status;
 

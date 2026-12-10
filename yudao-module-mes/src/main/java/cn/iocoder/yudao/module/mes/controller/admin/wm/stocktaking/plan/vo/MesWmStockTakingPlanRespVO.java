@@ -24,7 +24,7 @@ public class MesWmStockTakingPlanRespVO {
     @ExcelProperty("方案名称")
     private String name;
 
-    @Schema(description = "盘点类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "盘点类型，参见 MesWmStockTakingTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @ExcelProperty("盘点类型")
     private Integer type;
 
@@ -44,7 +44,7 @@ public class MesWmStockTakingPlanRespVO {
     @ExcelProperty("是否冻结库存")
     private Boolean frozen;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @ExcelProperty("状态")
     private Integer status;
 

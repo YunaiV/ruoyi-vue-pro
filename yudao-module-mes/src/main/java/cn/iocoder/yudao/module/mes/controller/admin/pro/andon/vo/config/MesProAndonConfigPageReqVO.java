@@ -11,7 +11,7 @@ public class MesProAndonConfigPageReqVO extends PageParam {
     @Schema(description = "呼叫原因", example = "设备故障")
     private String reason;
 
-    @Schema(description = "级别", example = "1")
+    @Schema(description = "级别，参见 MesProAndonLevelEnum 枚举", example = "1")
     private Integer level;
 
 }

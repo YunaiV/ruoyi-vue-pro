@@ -12,7 +12,7 @@ import java.util.List;
 public interface MesWmProductIssueDetailService {
 
     /**
-     * 创建领料出库明细
+     * 新增领料出库明细
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -34,7 +34,7 @@ public interface MesWmProductIssueDetailService {
     void deleteProductIssueDetail(Long id);
 
     /**
-     * 获得领料出库明细
+     * 查询领料出库明细
      *
      * @param id 编号
      * @return 领料出库明细
@@ -42,30 +42,30 @@ public interface MesWmProductIssueDetailService {
     MesWmProductIssueDetailDO getProductIssueDetail(Long id);
 
     /**
-     * 根据行ID获取明细列表
+     * 按行编号查询领料出库明细列表
      *
      * @param lineId 行ID
-     * @return 明细列表
+     * @return 领料出库明细列表
      */
     List<MesWmProductIssueDetailDO> getProductIssueDetailListByLineId(Long lineId);
 
     /**
-     * 根据领料单ID获取明细列表
+     * 按领料单编号查询领料出库明细列表
      *
      * @param issueId 领料单ID
-     * @return 明细列表
+     * @return 领料出库明细列表
      */
     List<MesWmProductIssueDetailDO> getProductIssueDetailListByIssueId(Long issueId);
 
     /**
-     * 根据领料单ID删除明细
+     * 按领料单编号删除领料出库明细
      *
      * @param issueId 领料单ID
      */
     void deleteProductIssueDetailByIssueId(Long issueId);
 
     /**
-     * 根据行ID删除明细
+     * 按行编号删除领料出库明细
      *
      * @param lineId 行ID
      */

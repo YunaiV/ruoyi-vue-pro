@@ -12,7 +12,7 @@ import jakarta.validation.Valid;
 public interface MesWmReturnIssueService {
 
     /**
-     * 创建生产退料单
+     * 新增生产退料单
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -20,7 +20,7 @@ public interface MesWmReturnIssueService {
     Long createReturnIssue(@Valid MesWmReturnIssueSaveReqVO createReqVO);
 
     /**
-     * 修改生产退料单
+     * 更新生产退料单
      *
      * @param updateReqVO 修改信息
      */
@@ -34,7 +34,7 @@ public interface MesWmReturnIssueService {
     void deleteReturnIssue(Long id);
 
     /**
-     * 获得生产退料单
+     * 查询生产退料单
      *
      * @param id 编号
      * @return 生产退料单
@@ -42,7 +42,7 @@ public interface MesWmReturnIssueService {
     MesWmReturnIssueDO getReturnIssue(Long id);
 
     /**
-     * 获得生产退料单分页
+     * 查询生产退料单分页
      *
      * @param pageReqVO 分页参数
      * @return 生产退料单分页
@@ -58,7 +58,7 @@ public interface MesWmReturnIssueService {
     MesWmReturnIssueDO validateReturnIssueExists(Long id);
 
     /**
-     * 校验生产退料单存在且为准备中状态
+     * 校验生产退料单存在且为草稿状态
      *
      * @param id 编号
      * @return 生产退料单

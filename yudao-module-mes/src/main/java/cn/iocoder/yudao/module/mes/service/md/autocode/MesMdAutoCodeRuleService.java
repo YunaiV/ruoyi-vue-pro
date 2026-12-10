@@ -16,7 +16,7 @@ import java.util.List;
 public interface MesMdAutoCodeRuleService {
 
     /**
-     * 创建编码规则
+     * 新增编码规则
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -38,7 +38,7 @@ public interface MesMdAutoCodeRuleService {
     void deleteAutoCodeRule(Long id);
 
     /**
-     * 获得编码规则
+     * 查询编码规则
      *
      * @param id 编号
      * @return 编码规则
@@ -46,14 +46,14 @@ public interface MesMdAutoCodeRuleService {
     MesMdAutoCodeRuleDO getAutoCodeRule(Long id);
 
     /**
-     * 获得编码规则列表
+     * 查询全部编码规则列表
      *
      * @return 编码规则列表
      */
     List<MesMdAutoCodeRuleDO> getAutoCodeRuleList();
 
     /**
-     * 获得编码规则分页
+     * 查询编码规则分页
      *
      * @param pageReqVO 分页查询
      * @return 编码规则分页
@@ -61,7 +61,7 @@ public interface MesMdAutoCodeRuleService {
     PageResult<MesMdAutoCodeRuleDO> getAutoCodeRulePage(MesMdAutoCodeRulePageReqVO pageReqVO);
 
     /**
-     * 获得编码规则列表（根据状态）
+     * 查询指定状态的编码规则列表
      *
      * @param status 状态
      * @return 编码规则列表
@@ -69,7 +69,7 @@ public interface MesMdAutoCodeRuleService {
     List<MesMdAutoCodeRuleDO> getAutoCodeRuleListByStatus(Integer status);
 
     /**
-     * 根据规则编码获取规则
+     * 按规则编码查询编码规则
      *
      * @param code 规则编码
      * @return 编码规则

@@ -8,7 +8,7 @@ import cn.iocoder.yudao.module.mes.controller.admin.wm.miscissue.vo.line.MesWmMi
 public interface MesWmMiscIssueDetailService {
 
     /**
-     * 创建杂项出库明细
+     * 新增杂项出库明细
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -23,14 +23,14 @@ public interface MesWmMiscIssueDetailService {
     void updateMiscIssueDetail(MesWmMiscIssueLineSaveReqVO updateReqVO);
 
     /**
-     * 删除杂项出库明细（根据出库单ID）
+     * 按出库单编号删除杂项出库明细
      *
      * @param issueId 出库单ID
      */
     void deleteMiscIssueDetailByIssueId(Long issueId);
 
     /**
-     * 删除杂项出库明细（根据行ID）
+     * 按行编号删除杂项出库明细
      *
      * @param lineId 行ID
      */

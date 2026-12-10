@@ -65,20 +65,19 @@ public class MesWmProductProduceServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testSplitPendingAndFinishProduce_withUnqualified() {
-        // 准备数据：插入一个 PREPARE 状态的产出单
+        // 准备参数
         Long feedbackId = randomLongId();
         Long sourceLineId = 100L;
         Long itemId = randomLongId();
         Long batchId = randomLongId();
         String batchCode = "BATCH-001";
-
+        // mock 数据（草稿状态的生产入库单）
         MesWmProductProduceDO produce = randomPojo(MesWmProductProduceDO.class, o -> {
             o.setFeedbackId(feedbackId);
             o.setStatus(MesWmProductProduceStatusEnum.PREPARE.getStatus());
         });
         productProduceMapper.insert(produce);
-
-        // mock: 虚拟线边库
+        // mock 方法（虚拟线边库）
         Long whId = randomLongId(), locId = randomLongId(), areaId = randomLongId();
         MesWmWarehouseDO wh = new MesWmWarehouseDO(); wh.setId(whId);
         MesWmWarehouseLocationDO loc = new MesWmWarehouseLocationDO(); loc.setId(locId);
@@ -86,8 +85,7 @@ public class MesWmProductProduceServiceImplTest extends BaseDbUnitTest {
         when(warehouseService.getWarehouseByCode(MesWmWarehouseDO.WIP_VIRTUAL_WAREHOUSE)).thenReturn(wh);
         when(locationService.getWarehouseLocationByCode(MesWmWarehouseLocationDO.WIP_VIRTUAL_LOCATION)).thenReturn(loc);
         when(areaService.getWarehouseAreaByCode(MesWmWarehouseAreaDO.WIP_VIRTUAL_AREA)).thenReturn(area);
-
-        // mock: 通过 sourceLineId 直接定位 PENDING 产出行
+        // mock 方法（通过 sourceLineId 直接定位待检产出行）
         MesWmProductProduceLineDO pendingLine = MesWmProductProduceLineDO.builder()
                 .id(sourceLineId).produceId(produce.getId()).feedbackId(feedbackId)
                 .itemId(itemId).quantity(BigDecimal.valueOf(100))
@@ -96,8 +94,7 @@ public class MesWmProductProduceServiceImplTest extends BaseDbUnitTest {
                 .build();
         when(productProduceLineService.validateProductProduceLineExists(sourceLineId))
                 .thenReturn(pendingLine);
-
-        // mock: finishProductProduce 内部查行和明细（用于创建库存事务）
+        // mock 方法（finishProductProduce 内部查行和明细，用于创建库存事务）
         MesWmProductProduceLineDO qualifiedLine = MesWmProductProduceLineDO.builder()
                 .id(100L).produceId(produce.getId()).itemId(itemId)
                 .quantity(BigDecimal.valueOf(80))
@@ -110,8 +107,7 @@ public class MesWmProductProduceServiceImplTest extends BaseDbUnitTest {
                 .build();
         when(productProduceLineService.getProductProduceLineListByProduceId(produce.getId()))
                 .thenReturn(ListUtil.of(qualifiedLine, unqualifiedLine));
-
-        // mock: finishProductProduce 中按行查明细
+        // mock 方法（finishProductProduce 中按行查明细）
         MesWmProductProduceDetailDO qualifiedDetail = MesWmProductProduceDetailDO.builder()
                 .lineId(100L).quantity(BigDecimal.valueOf(80)).build();
         MesWmProductProduceDetailDO unqualifiedDetail = MesWmProductProduceDetailDO.builder()
@@ -124,8 +120,7 @@ public class MesWmProductProduceServiceImplTest extends BaseDbUnitTest {
         // 调用
         productProduceService.splitPendingAndFinishProduce(feedbackId, sourceLineId,
                 BigDecimal.valueOf(80), BigDecimal.valueOf(20));
-
-        // 断言 1：不合格品行 - 新建了一行
+        // 断言：不合格品行 - 新建了一行
         ArgumentCaptor<MesWmProductProduceLineDO> lineCaptor = ArgumentCaptor.forClass(MesWmProductProduceLineDO.class);
         verify(productProduceLineService).createProductProduceLine(lineCaptor.capture());
         MesWmProductProduceLineDO createdLine = lineCaptor.getValue();
@@ -133,38 +128,37 @@ public class MesWmProductProduceServiceImplTest extends BaseDbUnitTest {
         assertEquals(0, BigDecimal.valueOf(20).compareTo(createdLine.getQuantity()));
         assertEquals(itemId, createdLine.getItemId());
 
-        // 断言 2：原待检行 - 更新为合格品
+        // 断言：原待检行 - 更新为合格品
         ArgumentCaptor<MesWmProductProduceLineDO> updateCaptor = ArgumentCaptor.forClass(MesWmProductProduceLineDO.class);
         verify(productProduceLineService).updateProductProduceLine(updateCaptor.capture());
         MesWmProductProduceLineDO updatedLine = updateCaptor.getValue();
         assertEquals(MesWmQualityStatusEnum.PASS.getStatus(), updatedLine.getQualityStatus());
         assertEquals(0, BigDecimal.valueOf(80).compareTo(updatedLine.getQuantity()));
 
-        // 断言 3：生成了 2 条明细（不合格品明细 + 合格品明细）
+        // 断言：生成了 2 条明细（不合格品明细 + 合格品明细）
         verify(productProduceDetailService, times(2)).createProductProduceDetail(any());
 
-        // 断言 4：产出单状态更新为已完成
+        // 断言：生产入库单状态更新为已完成
         MesWmProductProduceDO updatedProduce = productProduceMapper.selectById(produce.getId());
         assertEquals(MesWmProductProduceStatusEnum.FINISHED.getStatus(), updatedProduce.getStatus());
 
-        // 断言 5：创建了库存事务
+        // 断言：创建了库存事务
         verify(wmTransactionService, times(2)).createTransaction(any());
     }
 
     @Test
     public void testSplitPendingAndFinishProduce_allQualified() {
-        // 准备数据：全部合格品场景
+        // 准备参数（全部合格品场景）
         Long feedbackId = randomLongId();
         Long sourceLineId = 200L;
         Long itemId = randomLongId();
-
+        // mock 数据（草稿状态的生产入库单）
         MesWmProductProduceDO produce = randomPojo(MesWmProductProduceDO.class, o -> {
             o.setFeedbackId(feedbackId);
             o.setStatus(MesWmProductProduceStatusEnum.PREPARE.getStatus());
         });
         productProduceMapper.insert(produce);
-
-        // mock: 虚拟线边库
+        // mock 方法（虚拟线边库）
         Long whId = randomLongId(), locId = randomLongId(), areaId = randomLongId();
         MesWmWarehouseDO wh = new MesWmWarehouseDO(); wh.setId(whId);
         MesWmWarehouseLocationDO loc = new MesWmWarehouseLocationDO(); loc.setId(locId);
@@ -172,8 +166,7 @@ public class MesWmProductProduceServiceImplTest extends BaseDbUnitTest {
         when(warehouseService.getWarehouseByCode(any())).thenReturn(wh);
         when(locationService.getWarehouseLocationByCode(any())).thenReturn(loc);
         when(areaService.getWarehouseAreaByCode(any())).thenReturn(area);
-
-        // mock: 通过 sourceLineId 直接定位 PENDING 产出行
+        // mock 方法（通过 sourceLineId 直接定位待检产出行）
         MesWmProductProduceLineDO pendingLine = MesWmProductProduceLineDO.builder()
                 .id(sourceLineId).produceId(produce.getId()).feedbackId(feedbackId)
                 .itemId(itemId).quantity(BigDecimal.valueOf(50))
@@ -181,8 +174,7 @@ public class MesWmProductProduceServiceImplTest extends BaseDbUnitTest {
                 .build();
         when(productProduceLineService.validateProductProduceLineExists(sourceLineId))
                 .thenReturn(pendingLine);
-
-        // mock: finishProductProduce 查行和明细
+        // mock 方法（finishProductProduce 查行和明细）
         MesWmProductProduceLineDO qualifiedLine = MesWmProductProduceLineDO.builder()
                 .id(200L).produceId(produce.getId()).itemId(itemId)
                 .quantity(BigDecimal.valueOf(50))
@@ -198,28 +190,29 @@ public class MesWmProductProduceServiceImplTest extends BaseDbUnitTest {
         // 调用：不合格品数量 = 0
         productProduceService.splitPendingAndFinishProduce(feedbackId, sourceLineId,
                 BigDecimal.valueOf(50), BigDecimal.ZERO);
-
-        // 断言 1：没有新建行（不合格品数量为 0）
+        // 断言：没有新建行（不合格品数量为 0）
         verify(productProduceLineService, never()).createProductProduceLine(any());
 
-        // 断言 2：更新了原待检行为合格
+        // 断言：更新了原待检行为合格
         ArgumentCaptor<MesWmProductProduceLineDO> updateCaptor = ArgumentCaptor.forClass(MesWmProductProduceLineDO.class);
         verify(productProduceLineService).updateProductProduceLine(updateCaptor.capture());
         assertEquals(MesWmQualityStatusEnum.PASS.getStatus(), updateCaptor.getValue().getQualityStatus());
 
-        // 断言 3：只生成了 1 条明细（全部合格品）
+        // 断言：只生成了 1 条明细（全部合格品）
         verify(productProduceDetailService, times(1)).createProductProduceDetail(any());
 
-        // 断言 4：产出单状态更新为已完成
+        // 断言：生产入库单状态更新为已完成
         MesWmProductProduceDO updatedProduce = productProduceMapper.selectById(produce.getId());
         assertEquals(MesWmProductProduceStatusEnum.FINISHED.getStatus(), updatedProduce.getStatus());
     }
 
     @Test
     public void testSplitPendingAndFinishProduce_produceNotExists() {
-        // 调用不存在的 feedbackId，应该抛异常
+        // 准备参数（不存在的 feedbackId）
         Long feedbackId = randomLongId();
         Long sourceLineId = randomLongId();
+
+        // 调用，并断言异常
         ServiceException ex = assertThrows(ServiceException.class, () ->
                 productProduceService.splitPendingAndFinishProduce(feedbackId, sourceLineId,
                         BigDecimal.TEN, BigDecimal.ZERO));
@@ -228,28 +221,27 @@ public class MesWmProductProduceServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testSplitPendingAndFinishProduce_lineNotExists() {
-        // 准备数据：产出单存在，但 sourceLineId 对应的行不存在
+        // 准备参数
         Long feedbackId = randomLongId();
         Long sourceLineId = randomLongId();
+        // mock 数据（生产入库单存在，但 sourceLineId 对应的行不存在）
         MesWmProductProduceDO produce = randomPojo(MesWmProductProduceDO.class, o -> {
             o.setFeedbackId(feedbackId);
             o.setStatus(MesWmProductProduceStatusEnum.PREPARE.getStatus());
         });
         productProduceMapper.insert(produce);
-
-        // mock: 虚拟线边库
+        // mock 方法（虚拟线边库）
         MesWmWarehouseDO wh = new MesWmWarehouseDO(); wh.setId(1L);
         MesWmWarehouseLocationDO loc = new MesWmWarehouseLocationDO(); loc.setId(1L);
         MesWmWarehouseAreaDO area = new MesWmWarehouseAreaDO(); area.setId(1L);
         when(warehouseService.getWarehouseByCode(any())).thenReturn(wh);
         when(locationService.getWarehouseLocationByCode(any())).thenReturn(loc);
         when(areaService.getWarehouseAreaByCode(any())).thenReturn(area);
-
-        // mock: validateProductProduceLineExists 抛异常
+        // mock 方法（validateProductProduceLineExists 抛异常）
         when(productProduceLineService.validateProductProduceLineExists(sourceLineId))
                 .thenThrow(new ServiceException(WM_PRODUCT_PRODUCE_LINE_NOT_EXISTS));
 
-        // 调用，应该抛异常
+        // 调用，并断言异常
         ServiceException ex = assertThrows(ServiceException.class, () ->
                 productProduceService.splitPendingAndFinishProduce(feedbackId, sourceLineId,
                         BigDecimal.TEN, BigDecimal.ZERO));

@@ -25,7 +25,7 @@ public class MesWmProductSalesPageReqVO extends PageParam {
     @Schema(description = "客户编号", example = "1")
     private Long clientId;
 
-    @Schema(description = "状态", example = "0")
+    @Schema(description = "状态，参见 MesWmProductSalesStatusEnum 枚举", example = "0")
     private Integer status;
 
     @Schema(description = "计划发货日期")

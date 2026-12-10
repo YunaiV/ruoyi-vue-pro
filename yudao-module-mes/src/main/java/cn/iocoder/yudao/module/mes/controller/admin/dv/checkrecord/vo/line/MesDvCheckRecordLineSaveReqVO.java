@@ -20,7 +20,7 @@ public class MesDvCheckRecordLineSaveReqVO {
     @NotNull(message = "点检项目不能为空")
     private Long subjectId;
 
-    @Schema(description = "点检结果", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "点检结果，参见 MesDvCheckResultEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "点检结果不能为空")
     private Integer checkStatus;
 

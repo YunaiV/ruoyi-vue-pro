@@ -44,7 +44,7 @@ public class MesDvCheckPlanRespVO {
     @ExcelProperty("周期数量")
     private Integer cycleCount;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 MesDvCheckPlanStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @ExcelProperty("状态")
     private Integer status;
 

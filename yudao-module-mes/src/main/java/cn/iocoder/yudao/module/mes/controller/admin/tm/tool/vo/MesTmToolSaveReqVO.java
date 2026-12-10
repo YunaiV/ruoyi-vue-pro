@@ -45,7 +45,7 @@ public class MesTmToolSaveReqVO {
     @NotNull(message = "可用数量不能为空")
     private Integer availableQuantity;
 
-    @Schema(description = "保养维护类型", example = "1")
+    @Schema(description = "保养维护类型，参见 MesTmMaintenTypeEnum 枚举", example = "1")
     private Integer maintenType;
 
     @Schema(description = "下次保养周期（次数）", example = "100")
@@ -54,7 +54,7 @@ public class MesTmToolSaveReqVO {
     @Schema(description = "下次保养日期", example = "2024-06-01 00:00:00")
     private LocalDateTime nextMaintenDate;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "状态，参见 MesTmToolStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "状态不能为空")
     private Integer status;
 

@@ -36,7 +36,7 @@ public class MesDvMachinerySaveReqVO {
     @NotNull(message = "所属车间不能为空")
     private Long workshopId;
 
-    @Schema(description = "设备状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "设备状态，参见 MesDvMachineryStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "设备状态不能为空")
     private Integer status;
 

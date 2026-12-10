@@ -13,7 +13,7 @@ import java.time.LocalDateTime;
 import cn.iocoder.yudao.module.mes.enums.DictTypeConstants;
 
 /**
- * MES 产品收货（入库）单 DO
+ * MES 产品收货单 DO
  */
 @TableName("mes_wm_product_receipt")
 @KeySequence("mes_wm_product_receipt_seq")

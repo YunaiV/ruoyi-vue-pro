@@ -26,7 +26,7 @@ import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionU
 import static cn.iocoder.yudao.module.mes.enums.ErrorCodeConstants.WM_OUTSOURCE_RECEIPT_LINE_NOT_EXISTS;
 
 /**
- * MES 委外收货单行 Service 实现类
+ * MES 外协入库单行 Service 实现类
  */
 @Service
 @Validated
@@ -119,7 +119,7 @@ public class MesWmOutsourceReceiptLineServiceImpl implements MesWmOutsourceRecei
     }
 
     /**
-     * 校验委外收货单行存在
+     * 校验外协入库单行存在
      */
     private void validateOutsourceReceiptLineExists(Long id) {
         if (lineMapper.selectById(id) == null) {

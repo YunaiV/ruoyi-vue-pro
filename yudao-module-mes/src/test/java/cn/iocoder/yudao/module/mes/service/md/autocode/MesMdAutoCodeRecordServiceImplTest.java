@@ -75,7 +75,7 @@ public class MesMdAutoCodeRecordServiceImplTest {
                 .setFixCharacter("ITEM_").setLength(5).setSort(1);
         MesMdAutoCodePartDO part2 = new MesMdAutoCodePartDO().setType(MesMdAutoCodePartTypeEnum.SERIAL_NUMBER.getType())
                 .setSerialStartNo(1).setSerialStep(1).setLength(4).setSort(2).setCycleFlag(false);
-        // mock
+        // mock 方法
         when(ruleService.getAutoCodeRuleByCode(ruleCode)).thenReturn(rule);
         when(partService.getAutoCodePartListByRuleId(1L)).thenReturn(Arrays.asList(part1, part2));
         when(fixedCharStrategy.generate(eq(part1), any(MesMdAutoCodeContext.class))).thenReturn("ITEM_");
@@ -107,7 +107,7 @@ public class MesMdAutoCodeRecordServiceImplTest {
                 .setFixCharacter("M").setLength(1).setSort(1);
         MesMdAutoCodePartDO part2 = new MesMdAutoCodePartDO().setType(MesMdAutoCodePartTypeEnum.SERIAL_NUMBER.getType())
                 .setSerialStartNo(1).setSerialStep(1).setLength(5).setSort(2).setCycleFlag(false);
-        // mock
+        // mock 方法
         when(ruleService.getAutoCodeRuleByCode(ruleCode)).thenReturn(rule);
         when(partService.getAutoCodePartListByRuleId(5L)).thenReturn(Arrays.asList(part1, part2));
         when(fixedCharStrategy.generate(eq(part1), any(MesMdAutoCodeContext.class))).thenReturn("M");
@@ -144,7 +144,7 @@ public class MesMdAutoCodeRecordServiceImplTest {
                 .setLength(1).setSort(1);
         MesMdAutoCodePartDO part2 = new MesMdAutoCodePartDO().setType(MesMdAutoCodePartTypeEnum.SERIAL_NUMBER.getType())
                 .setSerialStartNo(1).setSerialStep(1).setLength(4).setSort(2).setCycleFlag(false);
-        // mock
+        // mock 方法
         when(ruleService.getAutoCodeRuleByCode(ruleCode)).thenReturn(rule);
         when(partService.getAutoCodePartListByRuleId(2L)).thenReturn(Arrays.asList(part1, part2));
         when(inputCharStrategy.generate(eq(part1), any(MesMdAutoCodeContext.class))).thenReturn("A");
@@ -170,7 +170,7 @@ public class MesMdAutoCodeRecordServiceImplTest {
                 .setPadded(true).setMaxLength(10).setPaddedChar("0").setPaddedMethod(1);
         MesMdAutoCodePartDO part1 = new MesMdAutoCodePartDO().setType(MesMdAutoCodePartTypeEnum.FIXED_CHAR.getType())
                 .setFixCharacter("IT").setLength(2).setSort(1);
-        // mock
+        // mock 方法
         when(ruleService.getAutoCodeRuleByCode(ruleCode)).thenReturn(rule);
         when(partService.getAutoCodePartListByRuleId(3L)).thenReturn(Arrays.asList(part1));
         when(fixedCharStrategy.generate(eq(part1), any(MesMdAutoCodeContext.class))).thenReturn("IT");
@@ -192,8 +192,7 @@ public class MesMdAutoCodeRecordServiceImplTest {
                 .setDateFormat("yyyyMMdd").setLength(8).setSort(1);
         MesMdAutoCodePartDO part2 = new MesMdAutoCodePartDO().setType(MesMdAutoCodePartTypeEnum.SERIAL_NUMBER.getType())
                 .setSerialStartNo(1).setSerialStep(1).setLength(4).setSort(2).setCycleFlag(false);
-
-        // mock
+        // mock 方法
         when(ruleService.getAutoCodeRuleByCode(ruleCode)).thenReturn(rule);
         when(partService.getAutoCodePartListByRuleId(4L)).thenReturn(Arrays.asList(part1, part2));
         when(dateStrategy.generate(eq(part1), any(MesMdAutoCodeContext.class))).thenReturn("20260304");

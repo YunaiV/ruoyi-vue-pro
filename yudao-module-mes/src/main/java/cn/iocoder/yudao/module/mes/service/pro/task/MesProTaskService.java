@@ -21,7 +21,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface MesProTaskService {
 
     /**
-     * 创建生产任务
+     * 新增生产任务
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -43,7 +43,7 @@ public interface MesProTaskService {
     void deleteTask(Long id);
 
     /**
-     * 获得生产任务
+     * 查询生产任务
      *
      * @param id 编号
      * @return 生产任务
@@ -51,7 +51,7 @@ public interface MesProTaskService {
     MesProTaskDO getTask(Long id);
 
     /**
-     * 获得生产任务分页
+     * 查询生产任务分页
      *
      * @param pageReqVO 分页查询
      * @return 生产任务分页
@@ -59,7 +59,7 @@ public interface MesProTaskService {
     PageResult<MesProTaskDO> getTaskPage(MesProTaskPageReqVO pageReqVO);
 
     /**
-     * 根据工单编号列表，批量获得生产任务列表
+     * 按工单编号查询生产任务列表
      *
      * @param workOrderIds 工单编号列表
      * @return 生产任务列表
@@ -83,7 +83,7 @@ public interface MesProTaskService {
     MesProTaskDO validateTaskNotFinished(Long id);
 
     /**
-     * 获得生产任务列表
+     * 按编号查询生产任务列表
      *
      * @param ids 编号列表
      * @return 生产任务列表
@@ -91,7 +91,7 @@ public interface MesProTaskService {
     List<MesProTaskDO> getTaskList(Collection<Long> ids);
 
     /**
-     * 获得生产任务 Map
+     * 查询指定编号的生产任务 Map
      *
      * @param ids 编号列表
      * @return 生产任务 Map
@@ -101,14 +101,14 @@ public interface MesProTaskService {
     }
 
     /**
-     * 根据工单编号，完成所有关联任务
+     * 按工单编号完成所有关联任务
      *
      * @param workOrderId 工单编号
      */
     void finishTaskByWorkOrderId(Long workOrderId);
 
     /**
-     * 根据工单编号，取消所有关联任务
+     * 按工单编号取消所有关联任务
      *
      * @param workOrderId 工单编号
      */

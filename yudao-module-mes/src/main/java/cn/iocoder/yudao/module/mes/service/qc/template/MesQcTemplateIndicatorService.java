@@ -16,7 +16,7 @@ import java.util.List;
 public interface MesQcTemplateIndicatorService {
 
     /**
-     * 创建检测指标项
+     * 新增检测指标项
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -38,7 +38,7 @@ public interface MesQcTemplateIndicatorService {
     void deleteTemplateIndicator(Long id);
 
     /**
-     * 获得检测指标项
+     * 查询检测指标项
      *
      * @param id 编号
      * @return 检测指标项
@@ -46,7 +46,7 @@ public interface MesQcTemplateIndicatorService {
     MesQcTemplateIndicatorDO getTemplateIndicator(Long id);
 
     /**
-     * 获得检测指标项分页
+     * 查询检测指标项分页
      *
      * @param pageReqVO 分页查询
      * @return 检测指标项分页
@@ -54,14 +54,14 @@ public interface MesQcTemplateIndicatorService {
     PageResult<MesQcTemplateIndicatorDO> getTemplateIndicatorPage(MesQcTemplateIndicatorPageReqVO pageReqVO);
 
     /**
-     * 根据方案编号删除所有检测指标项
+     * 按方案编号删除所有检测指标项
      *
      * @param templateId 质检方案编号
      */
     void deleteTemplateIndicatorByTemplateId(Long templateId);
 
     /**
-     * 根据方案编号，获得检测指标项列表
+     * 按方案编号查询检测指标项列表
      *
      * @param templateId 质检方案编号
      * @return 检测指标项列表
@@ -69,7 +69,7 @@ public interface MesQcTemplateIndicatorService {
     List<MesQcTemplateIndicatorDO> getTemplateIndicatorListByTemplateId(Long templateId);
 
     /**
-     * 获取指定计量单位的检测指标项数量
+     * 查询使用指定计量单位的检测指标项数量
      *
      * @param unitMeasureId 计量单位编号
      * @return 检测指标项数量

@@ -46,7 +46,7 @@ public class MesWmReturnIssueLineRespVO {
     @Schema(description = "是否需要质检", example = "false")
     private Boolean rqcCheckFlag;
 
-    @Schema(description = "质量状态", example = "0")
+    @Schema(description = "质量状态，参见 MesWmQualityStatusEnum 枚举", example = "0")
     private Integer qualityStatus;
 
     @Schema(description = "退货检验单 ID", example = "21601")

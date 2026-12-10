@@ -67,8 +67,7 @@ public class MesWmItemReceiptServiceImplTest extends BaseDbUnitTest {
         });
         itemReceiptMapper.insert(receipt);
         Long receiptId = receipt.getId();
-
-        // mock 明细列表
+        // mock 方法（明细列表）
         MesWmItemReceiptDetailDO detail1 = randomPojo(MesWmItemReceiptDetailDO.class, o -> {
             o.setReceiptId(receiptId);
             o.setQuantity(BigDecimal.valueOf(100));
@@ -82,7 +81,6 @@ public class MesWmItemReceiptServiceImplTest extends BaseDbUnitTest {
 
         // 调用
         itemReceiptService.finishItemReceipt(receiptId);
-
         // 断言 1：状态更新为已完成
         MesWmItemReceiptDO updated = itemReceiptMapper.selectById(receiptId);
         assertEquals(MesWmItemReceiptStatusEnum.FINISHED.getStatus(), updated.getStatus());
@@ -101,14 +99,12 @@ public class MesWmItemReceiptServiceImplTest extends BaseDbUnitTest {
         });
         itemReceiptMapper.insert(receipt);
         Long receiptId = receipt.getId();
-
-        // mock 空明细
+        // mock 方法（空明细）
         when(itemReceiptDetailService.getItemReceiptDetailListByReceiptId(eq(receiptId)))
                 .thenReturn(Collections.emptyList());
 
         // 调用
         itemReceiptService.finishItemReceipt(receiptId);
-
         // 断言 1：状态更新为已完成
         MesWmItemReceiptDO updated = itemReceiptMapper.selectById(receiptId);
         assertEquals(MesWmItemReceiptStatusEnum.FINISHED.getStatus(), updated.getStatus());

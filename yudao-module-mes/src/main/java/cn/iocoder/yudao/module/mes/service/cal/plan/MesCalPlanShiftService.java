@@ -20,7 +20,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface MesCalPlanShiftService {
 
     /**
-     * 创建计划班次
+     * 新增计划班次
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -42,7 +42,7 @@ public interface MesCalPlanShiftService {
     void deletePlanShift(Long id);
 
     /**
-     * 获得计划班次
+     * 查询计划班次
      *
      * @param id 编号
      * @return 计划班次
@@ -50,7 +50,7 @@ public interface MesCalPlanShiftService {
     MesCalPlanShiftDO getPlanShift(Long id);
 
     /**
-     * 获得计划班次分页
+     * 查询计划班次分页
      *
      * @param pageReqVO 分页查询
      * @return 计划班次分页
@@ -58,7 +58,7 @@ public interface MesCalPlanShiftService {
     PageResult<MesCalPlanShiftDO> getPlanShiftPage(MesCalPlanShiftPageReqVO pageReqVO);
 
     /**
-     * 获得指定排班计划的班次列表
+     * 查询指定排班计划的班次列表
      *
      * @param planId 排班计划编号
      * @return 班次列表
@@ -66,7 +66,7 @@ public interface MesCalPlanShiftService {
     List<MesCalPlanShiftDO> getPlanShiftListByPlanId(Long planId);
 
     /**
-     * 获得指定排班计划的班次数量
+     * 查询指定排班计划的班次数量
      *
      * @param planId 排班计划编号
      * @return 班次数量
@@ -74,7 +74,7 @@ public interface MesCalPlanShiftService {
     Long getPlanShiftCountByPlanId(Long planId);
 
     /**
-     * 根据轮班方式添加默认班次
+     * 按轮班方式添加默认班次
      *
      * @param planId    排班计划编号
      * @param shiftType 轮班方式
@@ -82,7 +82,7 @@ public interface MesCalPlanShiftService {
     void addDefaultPlanShift(Long planId, Integer shiftType);
 
     /**
-     * 获得计划班次列表
+     * 按编号查询计划班次列表
      *
      * @param ids 班次编号集合
      * @return 班次列表
@@ -90,7 +90,7 @@ public interface MesCalPlanShiftService {
     List<MesCalPlanShiftDO> getPlanShiftList(Collection<Long> ids);
 
     /**
-     * 获得计划班次 Map
+     * 查询指定编号的计划班次 Map
      *
      * @param ids 班次编号集合
      * @return 班次 Map，key 为编号
@@ -100,7 +100,7 @@ public interface MesCalPlanShiftService {
     }
 
     /**
-     * 根据排班计划编号删除所有班次
+     * 按排班计划编号删除所有班次
      *
      * @param planId 排班计划编号
      */

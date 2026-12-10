@@ -19,7 +19,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface MesDvMachineryTypeService {
 
     /**
-     * 创建设备类型
+     * 新增设备类型
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -41,7 +41,7 @@ public interface MesDvMachineryTypeService {
     void deleteMachineryType(Long id);
 
     /**
-     * 获得设备类型
+     * 查询设备类型
      *
      * @param id 编号
      * @return 设备类型
@@ -49,7 +49,7 @@ public interface MesDvMachineryTypeService {
     MesDvMachineryTypeDO getMachineryType(Long id);
 
     /**
-     * 获得设备类型列表
+     * 查询符合条件的设备类型列表
      *
      * @param listReqVO 列表查询
      * @return 设备类型列表
@@ -57,7 +57,7 @@ public interface MesDvMachineryTypeService {
     List<MesDvMachineryTypeDO> getMachineryTypeList(MesDvMachineryTypeListReqVO listReqVO);
 
     /**
-     * 获得设备类型列表
+     * 按编号查询设备类型列表
      *
      * @param ids 编号数组
      * @return 设备类型列表
@@ -65,7 +65,7 @@ public interface MesDvMachineryTypeService {
     List<MesDvMachineryTypeDO> getMachineryTypeList(Collection<Long> ids);
 
     /**
-     * 获得设备类型 Map
+     * 查询指定编号的设备类型 Map
      *
      * @param ids 编号数组
      * @return 设备类型 Map
@@ -75,7 +75,7 @@ public interface MesDvMachineryTypeService {
     }
 
     /**
-     * 获得指定父类型下的所有子类型（递归）
+     * 查询指定父类型下的所有子类型（递归）
      *
      * @param parentId 父类型编号
      * @return 子类型列表

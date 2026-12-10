@@ -13,7 +13,7 @@ import lombok.*;
 import java.math.BigDecimal;
 
 /**
- * MES 产品收货（入库）单明细 DO
+ * MES 产品收货单明细 DO
  */
 @TableName("mes_wm_product_receipt_detail")
 @KeySequence("mes_wm_product_receipt_detail_seq")

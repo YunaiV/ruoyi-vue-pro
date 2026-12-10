@@ -37,7 +37,7 @@ public class MesCalTeamController {
     private MesCalTeamService teamService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建班组")
+    @Operation(summary = "新增班组")
     @PreAuthorize("@ss.hasPermission('mes:cal-team:create')")
     public CommonResult<Long> createTeam(@Valid @RequestBody MesCalTeamSaveReqVO createReqVO) {
         return success(teamService.createTeam(createReqVO));
@@ -61,7 +61,7 @@ public class MesCalTeamController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得班组")
+    @Operation(summary = "查询班组")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('mes:cal-team:query')")
     public CommonResult<MesCalTeamRespVO> getTeam(@RequestParam("id") Long id) {
@@ -70,7 +70,7 @@ public class MesCalTeamController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得班组分页")
+    @Operation(summary = "查询班组分页")
     @PreAuthorize("@ss.hasPermission('mes:cal-team:query')")
     public CommonResult<PageResult<MesCalTeamRespVO>> getTeamPage(@Valid MesCalTeamPageReqVO pageReqVO) {
         PageResult<MesCalTeamDO> pageResult = teamService.getTeamPage(pageReqVO);
@@ -78,7 +78,7 @@ public class MesCalTeamController {
     }
 
     @GetMapping("/list")
-    @Operation(summary = "获得班组列表")
+    @Operation(summary = "查询班组列表")
     @PreAuthorize("@ss.hasPermission('mes:cal-team:query')")
     public CommonResult<List<MesCalTeamRespVO>> getTeamList() {
         List<MesCalTeamDO> list = teamService.getTeamList();
