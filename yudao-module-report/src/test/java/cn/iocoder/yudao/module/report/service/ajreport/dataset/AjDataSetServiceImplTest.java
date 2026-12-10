@@ -4191,7 +4191,6 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
 
     // ========== Pro 能力：前置处理（PRO.02）、登录用户变量（PRO.03）、PostgreSQL / Oracle 分页（PRO.04） ==========
 
-    // DONE @AI：融合到 AjDataSetServiceImpl Test 单测里噢；（原 AjDataSetServiceImplProTest，并入为本类的 @Nested ProTest）
     /**
      * 参考 AJ-Report Pro 增加的能力：前置处理（PRO.02）、登录用户变量（PRO.03）、PostgreSQL / Oracle 分页（PRO.04）
      *
@@ -5584,7 +5583,6 @@ public class AjDataSetServiceImplTest extends BaseDbUnitTest {
 
     // ========== 真实 MySQL ==========
 
-    // DONE @AI：融合到 AjDataSetServiceImpl Test 里。不要单独；（原 AjDataSetServiceImplMysqlIntegrationTest，并入为本类的 @Nested MysqlIntegrationTest）
     /**
      * 真实 {@link AjJdbcManager} 连接真实 MySQL：
      * sql.read-only 拒绝写入、连接 autoCommit/readOnly 复原、max-rows 的 MySQL 分支（SQL_SELECT_LIMIT 复原）、MySQL 分页、

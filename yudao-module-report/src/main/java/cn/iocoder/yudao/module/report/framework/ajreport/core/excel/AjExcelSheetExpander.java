@@ -735,7 +735,7 @@ public class AjExcelSheetExpander {
         // 1. 单元格格式：没有格式、常规或数值才写成数值
         JSONObject ct = v.get(KEY_CELL_TYPE) instanceof Map ? v.getJSONObject(KEY_CELL_TYPE) : null;
         String t = ct == null ? null : ct.getString("t");
-        if (t != null && !ObjectUtils.equalsAny(t, "g", "n", "u")) {
+        if (t != null && ObjectUtils.notEqualsAny(t, "g", "n", "u")) {
             return false;
         }
         // 2. 取数值：数字，或数值格式下的纯数字文本；最多 15 位有效数字，double 能准确表示（不溢出、不下溢、往返值不变）

@@ -54,7 +54,7 @@ public class AjDataSourceController {
     private AjDataSourceService dataSourceService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建 AJ 数据源")
+    @Operation(summary = "新增 AJ 数据源")
     @PreAuthorize("@ss.hasPermission('report:aj:data-source:create')")
     @ApiAccessLog(sanitizeKeys = "config")
     public CommonResult<Long> createDataSource(@Valid @RequestBody AjDataSourceSaveReqVO createReqVO) {
@@ -62,7 +62,7 @@ public class AjDataSourceController {
     }
 
     @PutMapping("/update")
-    @Operation(summary = "修改 AJ 数据源")
+    @Operation(summary = "更新 AJ 数据源")
     @PreAuthorize("@ss.hasPermission('report:aj:data-source:update')")
     @ApiAccessLog(sanitizeKeys = "config")
     public CommonResult<Boolean> updateDataSource(@Valid @RequestBody AjDataSourceSaveReqVO updateReqVO) {
@@ -89,7 +89,7 @@ public class AjDataSourceController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得 AJ 数据源")
+    @Operation(summary = "查询 AJ 数据源")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('report:aj:data-source:query')")
     public CommonResult<AjDataSourceRespVO> getDataSource(@RequestParam("id") Long id) {
@@ -126,7 +126,7 @@ public class AjDataSourceController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得 AJ 数据源分页")
+    @Operation(summary = "查询 AJ 数据源分页")
     @PreAuthorize("@ss.hasPermission('report:aj:data-source:query')")
     public CommonResult<PageResult<AjDataSourceRespVO>> getDataSourcePage(@Validated AjDataSourcePageReqVO pageReqVO) {
         PageResult<AjDataSourceDO> pageResult = dataSourceService.getDataSourcePage(pageReqVO);
@@ -136,7 +136,7 @@ public class AjDataSourceController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获得 AJ 数据源精简列表", description = "只包含开启、且类型可用的数据源，主要用于数据集的下拉选项")
+    @Operation(summary = "查询 AJ 数据源精简列表", description = "只包含开启、且类型可用的数据源，主要用于数据集的下拉选项")
     public CommonResult<List<AjDataSourceRespVO>> getSimpleDataSourceList() {
         List<String> types = convertList(dataSourceService.getDataSourceTypeList(), item -> item.getKey().getType());
         List<AjDataSourceDO> list = dataSourceService.getDataSourceList(CommonStatusEnum.ENABLE.getStatus(), types);
@@ -150,12 +150,12 @@ public class AjDataSourceController {
     @PreAuthorize("@ss.hasPermission('report:aj:data-source:query')")
     @ApiAccessLog(sanitizeKeys = "config")
     public CommonResult<Boolean> testConnection(@Valid @RequestBody AjDataSourceTestReqVO reqVO) {
-        dataSourceService.testConnection(reqVO);
+        dataSourceService.testDataSourceConnection(reqVO);
         return success(true);
     }
 
     @GetMapping("/type-list")
-    @Operation(summary = "获得 AJ 数据源类型的连接表单字段", description = "主要用于数据源的新增、修改表单；类型名称、排序、启用取宿主字典")
+    @Operation(summary = "查询 AJ 数据源类型的连接表单字段", description = "主要用于数据源的新增、修改表单；类型名称、排序、启用取宿主字典")
     public CommonResult<List<AjDataSourceTypeRespVO>> getDataSourceTypeList() {
         return success(convertList(Arrays.asList(AjDataSourceTypeEnum.values()), type -> new AjDataSourceTypeRespVO(type.getType(),
                 convertList(type.getFormItems(), item -> {

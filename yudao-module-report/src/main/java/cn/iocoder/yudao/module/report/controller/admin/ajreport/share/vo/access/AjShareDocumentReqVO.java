@@ -16,7 +16,7 @@ public class AjShareDocumentReqVO {
     @Size(max = 8192, message = "查询参数长度不能超过 8192")
     private String setParam;
 
-    @Schema(description = "导出的文件格式，仅导出使用：Excel 报表必填，可以是 excel、pdf、word；Word、PDF 报表只导出本格式，可不传",
+    @Schema(description = "导出的文件格式，参见 AjExcelExportTypeEnum 枚举；仅导出使用：Excel 报表必填，可以是 excel、pdf、word；Word、PDF 报表只导出本格式，可不传",
             example = "excel")
     @InEnum(value = AjExcelExportTypeEnum.class, message = "导出类型必须是 {value}")
     private String exportType;

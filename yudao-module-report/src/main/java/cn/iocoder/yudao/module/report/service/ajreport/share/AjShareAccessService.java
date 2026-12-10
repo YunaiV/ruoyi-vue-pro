@@ -22,7 +22,7 @@ import java.util.Map;
 public interface AjShareAccessService {
 
     /**
-     * 获得分享的基本信息：报表类型、名称、是否需要分享码
+     * 查询分享的基本信息：报表类型、名称、是否需要分享码
      *
      * 分享不存在、禁用、过期，或其报表不存在、禁用，统一抛「链接已失效」
      *
@@ -39,7 +39,7 @@ public interface AjShareAccessService {
      * @param reqVO 分享编码、分享码
      * @return 访问令牌及其有效期
      */
-    AjShareVerifyRespVO verify(AjShareVerifyReqVO reqVO);
+    AjShareVerifyRespVO verifyShare(AjShareVerifyReqVO reqVO);
 
     /**
      * 校验访问令牌，并重新查库校验分享和报表，供匿名访问接口调用
@@ -67,7 +67,7 @@ public interface AjShareAccessService {
     AjReportDO validateDocumentAccess(String accessToken);
 
     /**
-     * 匿名访问大屏：形状同管理端的大屏详情
+     * 匿名查询大屏：形状同管理端的大屏详情
      *
      * @param accessToken 访问令牌
      * @return 大屏详情
@@ -75,7 +75,7 @@ public interface AjShareAccessService {
     AjDashboardDesignRespVO getDashboard(String accessToken);
 
     /**
-     * 匿名访问大屏取数：数据集编码必须在该报表已保存组件引用的数据集里，否则拒绝
+     * 匿名查询大屏图层的数据：数据集编码必须在该报表已保存组件引用的数据集里，否则拒绝
      *
      * @param accessToken 访问令牌
      * @param reqVO       取数请求
@@ -84,7 +84,7 @@ public interface AjShareAccessService {
     List<Map<String, Object>> getDashboardData(String accessToken, AjDashboardGetDataReqVO reqVO);
 
     /**
-     * 匿名访问大屏表格组件分页取数（上游跟进 UP-F23）：令牌、数据集范围的校验同 {@link #getDashboardData}
+     * 匿名查询大屏表格组件的数据分页（上游跟进 UP-F23）：令牌、数据集范围的校验同 {@link #getDashboardData}
      *
      * @param accessToken 访问令牌
      * @param reqVO       取数请求，contextData 带 pageNo、pageSize
@@ -95,25 +95,23 @@ public interface AjShareAccessService {
     // ========== 多租户 ==========
 
     /**
-     * 按分享编码获得分享所属的租户编号，并校验租户可用（未禁用、未过期）
+     * 按分享编码查询分享所属的租户编号，并校验租户可用（未禁用、未过期）
      *
      * 只用这一次查询忽略租户，不采用请求头里的租户编号；分享不存在、已删除，或租户不可用，统一抛「链接已失效」
      *
      * @param shareCode 分享编码
      * @return 租户编号
      */
-    // DONE @AI：getTenantIdByShareCode？还是 Code 这样更统一点；已统一为 getTenantIdByShareCode(String shareCode)
     Long getTenantIdByShareCode(String shareCode);
 
     /**
-     * 按访问令牌获得分享所属的租户编号，同 {@link #getTenantIdByShareCode(String)}
+     * 按访问令牌查询分享所属的租户编号，同 {@link #getTenantIdByShareCode(String)}
      *
      * 这里只校验令牌的签名和有效期，切换租户后仍须调用 {@link #validateAccess(String, String)} 完整校验
      *
      * @param accessToken 访问令牌
      * @return 租户编号
      */
-    // DONE @AI：getTenantIdByAccessToken
     Long getTenantIdByAccessToken(String accessToken);
 
 }

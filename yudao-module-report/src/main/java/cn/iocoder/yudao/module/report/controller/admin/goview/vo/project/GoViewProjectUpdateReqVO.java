@@ -18,7 +18,7 @@ public class GoViewProjectUpdateReqVO {
     @Schema(description = "项目名称", example = "王五")
     private String name;
 
-    @Schema(description = "发布状态", example = "1")
+    @Schema(description = "发布状态，参见 CommonStatusEnum 枚举", example = "1")
     @InEnum(value = CommonStatusEnum.class, message = "发布状态必须是 {value}")
     private Integer status;
 
