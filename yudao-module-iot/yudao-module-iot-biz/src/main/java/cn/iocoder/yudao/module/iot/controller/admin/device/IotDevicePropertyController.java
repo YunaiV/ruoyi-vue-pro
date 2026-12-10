@@ -46,7 +46,7 @@ public class IotDevicePropertyController {
     private IotDeviceService deviceService;
 
     @GetMapping("/get-latest")
-    @Operation(summary = "获取设备属性最新属性")
+    @Operation(summary = "查询设备最新属性列表")
     @Parameter(name = "deviceId", description = "设备编号", required = true)
     @PreAuthorize("@ss.hasPermission('iot:device:property-query')")
     public CommonResult<List<IotDevicePropertyDetailRespVO>> getLatestDeviceProperties(
@@ -79,7 +79,7 @@ public class IotDevicePropertyController {
     }
 
     @GetMapping("/history-list")
-    @Operation(summary = "获取设备属性历史数据列表")
+    @Operation(summary = "查询设备属性历史数据列表")
     @PreAuthorize("@ss.hasPermission('iot:device:property-query')")
     public CommonResult<List<IotDevicePropertyRespVO>> getHistoryDevicePropertyList(
             @Valid IotDevicePropertyHistoryListReqVO listReqVO) {

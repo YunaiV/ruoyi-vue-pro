@@ -141,6 +141,9 @@ public class IotOpcUaServerValueConverter {
         return decimal.intValueExact();
     }
 
+    /**
+     * 数值：数字或数字字符串转为 BigDecimal；其它类型、NaN、Infinity 抛出异常，由 toVariant 按不匹配处理
+     */
     private static BigDecimal toDecimal(Object value) {
         if (value instanceof BigDecimal) {
             return (BigDecimal) value;
@@ -158,6 +161,9 @@ public class IotOpcUaServerValueConverter {
         throw new IllegalArgumentException("需要数值：" + value);
     }
 
+    /**
+     * 布尔：Boolean，或忽略大小写的 "true" / "false"、"1" / "0"；其它值返回 null
+     */
     private static Boolean toBoolean(Object value) {
         if (value instanceof Boolean) {
             return (Boolean) value;
@@ -172,6 +178,9 @@ public class IotOpcUaServerValueConverter {
         return null;
     }
 
+    /**
+     * 日期时间：毫秒时间戳（数值或纯数字字符串），或 ISO-8601 字符串
+     */
     private static DateTime toDateTime(Object value) {
         if (value instanceof Number) {
             // 超出 long 范围的毫秒时间戳不截断，按不匹配处理

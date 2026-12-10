@@ -122,11 +122,17 @@ public class IotDeviceApiImpl implements IotDeviceCommonApi {
                 new ParameterizedTypeReference<CommonResult<Boolean>>() { });
     }
 
+    /**
+     * 使用默认的 RestTemplate 发起 POST 请求
+     */
     private <T, R> CommonResult<R> doPost(String url, T body,
                                           ParameterizedTypeReference<CommonResult<R>> responseType) {
         return doPost(restTemplate, url, body, responseType);
     }
 
+    /**
+     * 发起 POST 请求：请求异常或响应体为空时记日志，返回 INTERNAL_SERVER_ERROR，不抛出
+     */
     private <T, R> CommonResult<R> doPost(RestTemplate template, String url, T body,
                                           ParameterizedTypeReference<CommonResult<R>> responseType) {
         try {

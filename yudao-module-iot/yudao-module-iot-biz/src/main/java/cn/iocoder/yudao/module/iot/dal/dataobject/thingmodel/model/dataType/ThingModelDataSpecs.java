@@ -29,6 +29,8 @@ public abstract class ThingModelDataSpecs {
 
     /**
      * 数据类型
+     *
+     * 枚举 {@link cn.iocoder.yudao.module.iot.enums.thingmodel.IotDataSpecsDataTypeEnum}
      */
     private String dataType;
 

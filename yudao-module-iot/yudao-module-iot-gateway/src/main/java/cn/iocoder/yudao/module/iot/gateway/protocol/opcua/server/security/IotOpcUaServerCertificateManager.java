@@ -110,6 +110,9 @@ public class IotOpcUaServerCertificateManager {
         }
     }
 
+    /**
+     * 构建 Milo 的证书管理器：证书工厂只返回已加载的服务端证书，客户端证书按信任列表校验，未信任的放进 rejected
+     */
     private DefaultCertificateManager buildCertificateManager(Path pkiDir, KeyPair keyPair) throws Exception {
         CertificateQuarantine quarantine = FileBasedCertificateQuarantine.create(pkiDir.resolve("rejected"));
         X509Certificate[] chain = certificateChain;
@@ -133,6 +136,9 @@ public class IotOpcUaServerCertificateManager {
         return new DefaultCertificateManager(quarantine, group);
     }
 
+    /**
+     * 加载服务端 keystore（私钥、证书链、应用 URI）；文件不存在时生成自签名证书并写入（0600）
+     */
     private KeyPair loadOrCreateKeyStore(Path file) throws Exception {
         char[] password = config.getKeystorePassword().toCharArray();
         String alias = config.getKeystoreAlias();

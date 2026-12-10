@@ -19,7 +19,7 @@ import java.util.Map;
 public interface IotOpcUaServerNodeService {
 
     /**
-     * 创建 OPC UA Server 节点
+     * 新增 OPC UA Server 节点
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -41,7 +41,7 @@ public interface IotOpcUaServerNodeService {
     void deleteOpcUaServerNode(Long id);
 
     /**
-     * 获得 OPC UA Server 节点
+     * 查询 OPC UA Server 节点
      *
      * @param id 编号
      * @return OPC UA Server 节点
@@ -49,7 +49,7 @@ public interface IotOpcUaServerNodeService {
     IotOpcUaServerNodeDO getOpcUaServerNode(Long id);
 
     /**
-     * 获得 OPC UA Server 节点分页
+     * 查询 OPC UA Server 节点分页
      *
      * @param pageReqVO 分页查询
      * @return OPC UA Server 节点分页
@@ -57,7 +57,7 @@ public interface IotOpcUaServerNodeService {
     PageResult<IotOpcUaServerNodeDO> getOpcUaServerNodePage(IotOpcUaServerNodePageReqVO pageReqVO);
 
     /**
-     * 获得启用的节点列表，按配置编号分组
+     * 查询指定配置下启用的 OPC UA Server 节点，按配置编号分组
      *
      * @param configIds 配置编号集合
      * @return 配置编号 -> 节点列表
@@ -65,7 +65,7 @@ public interface IotOpcUaServerNodeService {
     Map<Long, List<IotOpcUaServerNodeDO>> getEnabledOpcUaServerNodeMapByConfigIds(Collection<Long> configIds);
 
     /**
-     * 获得产品的属性物模型
+     * 查询指定产品的属性物模型 Map
      *
      * @param productIds 产品编号集合
      * @return 物模型编号 -> 物模型

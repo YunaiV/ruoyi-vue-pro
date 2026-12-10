@@ -21,7 +21,7 @@ public enum IotProductStatusEnum implements ArrayValuable<Integer> {
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(IotProductStatusEnum::getStatus).toArray(Integer[]::new);
 
     /**
-     * 类型
+     * 状态
      */
     private final Integer status;
     /**

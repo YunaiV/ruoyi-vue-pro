@@ -20,7 +20,7 @@ public class IotDataRuleRespVO {
     @Schema(description = "数据流转规则描述", example = "你猜")
     private String description;
 
-    @Schema(description = "数据流转规则状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "数据流转规则状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer status;
 
     @Schema(description = "数据源配置数组", requiredMode = Schema.RequiredMode.REQUIRED)

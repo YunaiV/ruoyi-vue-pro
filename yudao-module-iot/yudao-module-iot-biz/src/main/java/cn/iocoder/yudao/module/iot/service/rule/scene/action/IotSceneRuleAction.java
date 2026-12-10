@@ -14,7 +14,7 @@ import javax.annotation.Nullable;
 public interface IotSceneRuleAction {
 
     /**
-     * 执行场景联动
+     * 执行场景联动的动作
      *
      * @param message 消息，允许空
      *                1. 空的情况：定时触发

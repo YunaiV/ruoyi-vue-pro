@@ -52,7 +52,7 @@ public class IotDataSinkServiceImpl implements IotDataSinkService {
     @Override
     public void updateDataSink(IotDataSinkSaveReqVO updateReqVO) {
         // 校验存在
-        validateDataBridgeExists(updateReqVO.getId());
+        validateDataSinkExists(updateReqVO.getId());
         // 校验名称唯一
         validateDataSinkNameUnique(updateReqVO.getId(), updateReqVO.getName());
         // 更新
@@ -63,7 +63,7 @@ public class IotDataSinkServiceImpl implements IotDataSinkService {
     @Override
     public void deleteDataSink(Long id) {
         // 校验存在
-        validateDataBridgeExists(id);
+        validateDataSinkExists(id);
         // 校验是否被数据流转规则使用
         if (CollUtil.isNotEmpty(dataRuleService.getDataRuleListBySinkId(id))) {
             throw exception(DATA_SINK_DELETE_FAIL_USED_BY_RULE);
@@ -72,17 +72,22 @@ public class IotDataSinkServiceImpl implements IotDataSinkService {
         dataSinkMapper.deleteById(id);
     }
 
-    private void validateDataBridgeExists(Long id) {
+    /**
+     * 校验数据目的是否存在
+     *
+     * @param id 数据目的编号
+     */
+    private void validateDataSinkExists(Long id) {
         if (dataSinkMapper.selectById(id) == null) {
             throw exception(DATA_SINK_NOT_EXISTS);
         }
     }
 
     /**
-     * 校验数据流转目的名称唯一性
+     * 校验数据目的名称唯一性
      *
-     * @param id   数据流转目的编号（用于更新时排除自身）
-     * @param name 数据流转目的名称
+     * @param id   数据目的编号（用于更新时排除自身）
+     * @param name 数据目的名称
      */
     private void validateDataSinkNameUnique(Long id, String name) {
         if (StrUtil.isBlank(name)) {

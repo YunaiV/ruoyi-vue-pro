@@ -80,7 +80,7 @@ public class IotWebSocketDataRuleAction extends
             // 1.1 获取或创建 WebSocket 客户端
             IotWebSocketClient webSocketClient = getProducer(config);
 
-            // 1.2 检查连接状态，如果断开则使用分布式锁保证重连的线程安全
+            // 1.2 检查连接状态，如果断开则加单机锁重连，保证线程安全
             if (!webSocketClient.isConnected()) {
                 reconnectWithLock(webSocketClient, config);
             }

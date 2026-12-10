@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.iot.core.biz.dto;
 
 import cn.iocoder.yudao.module.iot.core.enums.modbus.IotModbusByteOrderEnum;
+import cn.iocoder.yudao.module.iot.core.enums.modbus.IotModbusFunctionCodeEnum;
 import cn.iocoder.yudao.module.iot.core.enums.modbus.IotModbusRawDataTypeEnum;
 import lombok.Data;
 
@@ -32,7 +33,7 @@ public class IotModbusPointRespDTO {
     /**
      * Modbus 功能码
      *
-     * 取值范围：FC01-04（读线圈、读离散输入、读保持寄存器、读输入寄存器）
+     * 枚举 {@link IotModbusFunctionCodeEnum}，取值范围：FC01-04（读线圈、读离散输入、读保持寄存器、读输入寄存器）
      */
     private Integer functionCode;
     /**

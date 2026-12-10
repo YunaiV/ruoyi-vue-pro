@@ -152,6 +152,12 @@ public class IotDevicePropertyIoTDBDAO implements IotDevicePropertyDAO {
         return userColumns;
     }
 
+    /**
+     * 构建产品属性表的列：按物模型的数据类型映射为 IoTDB 数据类型，不支持的数据类型抛出异常
+     *
+     * @param thingModels 属性类物模型列表
+     * @return 列列表
+     */
     private List<IotDevicePropertyIoTDBMapper.Column> buildColumnList(List<IotThingModelDO> thingModels) {
         return convertList(thingModels, thingModel -> {
             String type = TYPE_MAPPING.get(thingModel.getProperty().getDataType());

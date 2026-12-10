@@ -20,7 +20,7 @@ public class IotSceneRuleRespVO {
     @Schema(description = "场景描述", example = "你猜")
     private String description;
 
-    @Schema(description = "场景状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "场景状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer status;
 
     @Schema(description = "触发器数组", requiredMode = Schema.RequiredMode.REQUIRED)

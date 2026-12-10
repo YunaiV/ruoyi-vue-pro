@@ -20,6 +20,9 @@ public enum IotThingModelServiceCallTypeEnum implements ArrayValuable<String> {
 
     public static final String[] ARRAYS = Arrays.stream(values()).map(IotThingModelServiceCallTypeEnum::getType).toArray(String[]::new);
 
+    /**
+     * 调用方式
+     */
     private final String type;
 
     @Override

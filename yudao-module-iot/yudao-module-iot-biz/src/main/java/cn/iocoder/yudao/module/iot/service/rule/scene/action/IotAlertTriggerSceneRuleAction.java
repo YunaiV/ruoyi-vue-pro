@@ -73,6 +73,13 @@ public class IotAlertTriggerSceneRuleAction implements IotSceneRuleAction {
         });
     }
 
+    /**
+     * 给告警配置的接收人，按配置的接收方式发送告警消息
+     *
+     * @param config        告警配置
+     * @param deviceMessage 设备消息，定时触发时为空
+     * @param device        设备，定时触发时为空
+     */
     private void sendAlertMessage(IotAlertConfigDO config,
                                   @Nullable IotDeviceMessage deviceMessage,
                                   @Nullable IotDeviceDO device) {
@@ -95,10 +102,10 @@ public class IotAlertTriggerSceneRuleAction implements IotSceneRuleAction {
             return;
         }
         String templateCode = resolveTemplateCode(config, typeEnum);
-        if (StrUtil.isBlank(templateCode)) {//为了兼容老的结构
-            templateCode=typeEnum.getTemplateCode();
+        if (StrUtil.isBlank(templateCode)) { // 为了兼容老的结构
+            templateCode = typeEnum.getTemplateCode();
             log.warn("[sendAlertMessageToUser][配置({}) 用户({}) 接收方式({}) 未配置模板，使用默认模板（{}）]",
-                    config.getId(), userId, typeEnum,templateCode);
+                    config.getId(), userId, typeEnum, templateCode);
         }
         try {
             switch (typeEnum) {
@@ -123,6 +130,13 @@ public class IotAlertTriggerSceneRuleAction implements IotSceneRuleAction {
         }
     }
 
+    /**
+     * 获得指定接收方式的模板编码，告警配置未填写时使用接收方式的默认模板
+     *
+     * @param config   告警配置
+     * @param typeEnum 接收方式
+     * @return 模板编码
+     */
     private String resolveTemplateCode(IotAlertConfigDO config, IotAlertReceiveTypeEnum typeEnum) {
         String templateCode = null;
         switch (typeEnum) {
@@ -141,6 +155,14 @@ public class IotAlertTriggerSceneRuleAction implements IotSceneRuleAction {
         return StrUtil.blankToDefault(templateCode, typeEnum.getTemplateCode());
     }
 
+    /**
+     * 构建告警消息的模板参数
+     *
+     * @param config        告警配置
+     * @param deviceMessage 设备消息，定时触发时为空
+     * @param device        设备，定时触发时为空
+     * @return 模板参数
+     */
     private Map<String, Object> buildTemplateParams(IotAlertConfigDO config,
                                                     @Nullable IotDeviceMessage deviceMessage,
                                                     @Nullable IotDeviceDO device) {

@@ -107,7 +107,15 @@ public abstract class IotHttpAbstractHandler implements Handler<RoutingContext> 
 
     // ========== 序列化相关方法 ==========
 
-    protected static  <T> T deserializeRequest(RoutingContext context, Class<T> clazz) {
+    /**
+     * 解析请求体为指定类型：请求体为空时抛出参数错误
+     *
+     * @param context RoutingContext 对象
+     * @param clazz   目标类型
+     * @param <T>     目标类型泛型
+     * @return 解析后的对象
+     */
+    protected static <T> T deserializeRequest(RoutingContext context, Class<T> clazz) {
         byte[] body = context.body().buffer() != null ? context.body().buffer().getBytes() : null;
         if (ArrayUtil.isEmpty(body)) {
             throw invalidParamException("请求体不能为空");
@@ -119,6 +127,12 @@ public abstract class IotHttpAbstractHandler implements Handler<RoutingContext> 
         return JsonUtils.toJsonString(data);
     }
 
+    /**
+     * 写出 HTTP 响应：状态码固定为 200，业务结果由 JSON 里的 code 表达
+     *
+     * @param context RoutingContext 对象
+     * @param data    响应结果
+     */
     @SuppressWarnings("deprecation")
     public static void writeResponse(RoutingContext context, CommonResult<?> data) {
         context.response()

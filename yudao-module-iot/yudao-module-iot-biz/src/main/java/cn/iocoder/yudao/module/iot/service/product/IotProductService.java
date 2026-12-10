@@ -25,7 +25,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface IotProductService {
 
     /**
-     * 创建产品
+     * 新增产品
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -62,7 +62,7 @@ public interface IotProductService {
     void deleteProduct(Long id);
 
     /**
-     * 获得产品
+     * 查询产品
      *
      * @param id 编号
      * @return 产品
@@ -70,7 +70,7 @@ public interface IotProductService {
     IotProductDO getProduct(Long id);
 
     /**
-     * 【缓存】获得产品
+     * 【缓存】查询产品
      * <p>
      * 注意：该方法会忽略租户信息，所以调用时，需要确认会不会有跨租户访问的风险！！！
      *
@@ -80,9 +80,9 @@ public interface IotProductService {
     IotProductDO getProductFromCache(Long id);
 
     /**
-     * 根据产品 key 获得产品
+     * 按产品标识查询产品
      *
-     * @param productKey 产品 key
+     * @param productKey 产品标识
      * @return 产品
      */
     IotProductDO getProductByProductKey(String productKey);
@@ -104,7 +104,7 @@ public interface IotProductService {
     IotProductDO validateProductExists(String productKey);
 
     /**
-     * 获得产品分页
+     * 查询产品分页
      *
      * @param pageReqVO 分页查询
      * @return 产品分页
@@ -120,22 +120,22 @@ public interface IotProductService {
     void updateProductStatus(Long id, Integer status);
 
     /**
-     * 获得所有产品
+     * 查询全部产品列表
      *
      * @return 产品列表
      */
     List<IotProductDO> getProductList();
 
     /**
-     * 根据设备类型获得产品列表
+     * 查询指定设备类型的产品列表
      *
      * @param deviceType 设备类型（可选）
      * @return 产品列表
      */
-    List<IotProductDO> getProductList(@Nullable Integer deviceType);
+    List<IotProductDO> getProductListByDeviceType(@Nullable Integer deviceType);
 
     /**
-     * 获得产品数量
+     * 查询产品数量
      *
      * @param createTime 创建时间，如果为空，则统计所有产品数量
      * @return 产品数量
@@ -143,7 +143,7 @@ public interface IotProductService {
     Long getProductCount(@Nullable LocalDateTime createTime);
 
     /**
-     * 批量获得产品列表
+     * 按编号查询产品列表
      *
      * @param ids 产品编号集合
      * @return 产品列表
@@ -151,7 +151,7 @@ public interface IotProductService {
     List<IotProductDO> getProductList(Collection<Long> ids);
 
     /**
-     * 批量获得产品 Map
+     * 查询指定编号的产品 Map
      *
      * @param ids 产品编号集合
      * @return 产品 Map（key: 产品编号, value: 产品）
@@ -168,9 +168,11 @@ public interface IotProductService {
     void validateProductList(Collection<Long> ids);
 
     /**
-     * 同步产品的 TDengine 表结构
+     * 同步产品属性表结构到时序库
      *
-     * 目的：当 MySQL 和 TDengine 不同步时，强制将指定产品的表结构同步到 TDengine 中
+     * 目的：当 MySQL 和时序库（TDengine、IoTDB、QuestDB）不同步时，强制将指定产品的属性表结构同步到时序库中
+     *
+     * @param id 产品编号
      */
     void syncProductPropertyTable(Long id);
 

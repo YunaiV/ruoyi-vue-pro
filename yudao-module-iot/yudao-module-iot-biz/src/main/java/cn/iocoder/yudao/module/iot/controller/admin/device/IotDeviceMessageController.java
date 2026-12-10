@@ -49,7 +49,7 @@ public class IotDeviceMessageController {
     private SecurityFrameworkService securityFrameworkService;
 
     @GetMapping("/page")
-    @Operation(summary = "获得设备消息分页")
+    @Operation(summary = "查询设备消息分页")
     @PreAuthorize("@ss.hasPermission('iot:device:message-query')")
     public CommonResult<PageResult<IotDeviceMessageRespVO>> getDeviceMessagePage(
             @Valid IotDeviceMessagePageReqVO pageReqVO) {
@@ -58,7 +58,7 @@ public class IotDeviceMessageController {
     }
 
     @GetMapping("/pair-page")
-    @Operation(summary = "获得设备消息对分页")
+    @Operation(summary = "查询设备消息对分页")
     @PreAuthorize("@ss.hasPermission('iot:device:message-query')")
     public CommonResult<PageResult<IotDeviceMessageRespPairVO>> getDeviceMessagePairPage(
             @Valid IotDeviceMessagePageReqVO pageReqVO) {
@@ -86,7 +86,7 @@ public class IotDeviceMessageController {
     }
 
     @PostMapping("/send")
-    @Operation(summary = "发送消息", description = "可用于设备模拟")
+    @Operation(summary = "发送设备消息", description = "可用于设备模拟")
     @PreAuthorize("@ss.hasPermission('iot:device:message-send')")
     public CommonResult<Boolean> sendDeviceMessage(@Valid @RequestBody IotDeviceMessageSendReqVO sendReqVO) {
         // 1. 校验透传下发的权限：透传下发是新增的危险能力（可以直接驱动 Modbus 写），需要独立的按钮权限；raw.post 不提供模拟（会改写在线状态和路由）

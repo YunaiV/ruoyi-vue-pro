@@ -99,6 +99,11 @@ public class IotDataRuleServiceImpl implements IotDataRuleService {
         dataRuleMapper.deleteById(id);
     }
 
+    /**
+     * 校验数据流转规则是否存在
+     *
+     * @param id 数据流转规则编号
+     */
     private void validateDataRuleExists(Long id) {
         if (dataRuleMapper.selectById(id) == null) {
             throw exception(DATA_RULE_NOT_EXISTS);
@@ -192,6 +197,16 @@ public class IotDataRuleServiceImpl implements IotDataRuleService {
         return dataRuleMapper.selectListBySinkId(sinkId);
     }
 
+    /**
+     * 从缓存中查询匹配指定设备、消息方法和标识符的数据流转规则列表
+     *
+     * 只返回规则的编号和数据目的编号数组；需要经过 {@link #getSelf()} 调用，缓存才会生效
+     *
+     * @param deviceId   设备编号
+     * @param method     消息方法
+     * @param identifier 标识符，为空时只匹配未限定标识符的规则
+     * @return 数据流转规则列表
+     */
     @Cacheable(value = RedisKeyConstants.DATA_RULE_LIST,
                key = "#deviceId + '_' + #method + '_' + (#identifier ?: '')")
     public List<IotDataRuleDO> getDataRuleListByConditionFromCache(Long deviceId, String method, String identifier) {
@@ -267,6 +282,14 @@ public class IotDataRuleServiceImpl implements IotDataRuleService {
         return new ArrayList<>(matchedRuleMap.values());
     }
 
+    /**
+     * 收集命中的数据流转规则，按规则编号去重
+     *
+     * @param matchedRuleMap 已命中的规则，key 为规则编号
+     * @param deviceId       设备编号
+     * @param method         消息方法
+     * @param identifier     标识符
+     */
     private void collectMatchedRules(Map<Long, IotDataRuleDO> matchedRuleMap,
                                      Long deviceId, String method, String identifier) {
         getSelf().getDataRuleListByConditionFromCache(deviceId, method, identifier)
@@ -298,7 +321,7 @@ public class IotDataRuleServiceImpl implements IotDataRuleService {
                     return;
                 }
 
-                // 执行数据桥接操作
+                // 执行数据流转动作
                 executeDataRuleAction(message, dataSink);
             } catch (Exception e) {
                 // 状态事务内，数据访问异常不吞掉，交给事务回滚
@@ -334,6 +357,11 @@ public class IotDataRuleServiceImpl implements IotDataRuleService {
         });
     }
 
+    /**
+     * 获得自身的代理对象，解决 AOP 生效问题
+     *
+     * @return 自己
+     */
     private IotDataRuleServiceImpl getSelf() {
         return SpringUtils.getBean(IotDataRuleServiceImpl.class);
     }

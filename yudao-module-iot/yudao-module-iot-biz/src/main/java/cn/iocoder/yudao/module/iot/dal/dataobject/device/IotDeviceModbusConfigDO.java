@@ -63,13 +63,13 @@ public class IotDeviceModbusConfigDO extends TenantBaseDO {
     /**
      * 模式
      *
-     * @see IotModbusModeEnum
+     * 枚举 {@link IotModbusModeEnum}
      */
     private Integer mode;
     /**
      * 数据帧格式
      *
-     * @see IotModbusFrameFormatEnum
+     * 枚举 {@link IotModbusFrameFormatEnum}
      */
     private Integer frameFormat;
     /**

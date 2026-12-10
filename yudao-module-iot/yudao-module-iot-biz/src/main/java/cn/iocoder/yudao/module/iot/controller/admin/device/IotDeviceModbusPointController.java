@@ -29,7 +29,7 @@ public class IotDeviceModbusPointController {
     private IotDeviceModbusPointService modbusPointService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建设备 Modbus 点位配置")
+    @Operation(summary = "新增设备 Modbus 点位配置")
     @PreAuthorize("@ss.hasPermission('iot:device:update')")
     public CommonResult<Long> createDeviceModbusPoint(@Valid @RequestBody IotDeviceModbusPointSaveReqVO createReqVO) {
         return success(modbusPointService.createDeviceModbusPoint(createReqVO));
@@ -53,7 +53,7 @@ public class IotDeviceModbusPointController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得设备 Modbus 点位配置")
+    @Operation(summary = "查询设备 Modbus 点位配置")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('iot:device:query')")
     public CommonResult<IotDeviceModbusPointRespVO> getDeviceModbusPoint(@RequestParam("id") Long id) {
@@ -62,7 +62,7 @@ public class IotDeviceModbusPointController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得设备 Modbus 点位配置分页")
+    @Operation(summary = "查询设备 Modbus 点位配置分页")
     @PreAuthorize("@ss.hasPermission('iot:device:query')")
     public CommonResult<PageResult<IotDeviceModbusPointRespVO>> getDeviceModbusPointPage(@Valid IotDeviceModbusPointPageReqVO pageReqVO) {
         PageResult<IotDeviceModbusPointDO> pageResult = modbusPointService.getDeviceModbusPointPage(pageReqVO);

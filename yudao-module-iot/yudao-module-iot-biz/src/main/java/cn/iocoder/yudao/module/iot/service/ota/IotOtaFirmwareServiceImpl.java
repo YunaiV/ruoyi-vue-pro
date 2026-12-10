@@ -43,6 +43,7 @@ public class IotOtaFirmwareServiceImpl implements IotOtaFirmwareService {
     private IotOtaFirmwareMapper otaFirmwareMapper;
     @Resource
     private IotOtaTaskMapper otaTaskMapper;
+
     @Lazy
     @Resource
     private IotProductService productService;

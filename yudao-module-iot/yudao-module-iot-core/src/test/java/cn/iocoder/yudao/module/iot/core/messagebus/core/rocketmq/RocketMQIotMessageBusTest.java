@@ -35,7 +35,7 @@ import static org.junit.jupiter.api.Assertions.*;
         "rocketmq.producer.send-message-timeout=10000"
 })
 @Slf4j
-@Disabled
+@Disabled("集成测试，需要本地启动 RocketMQ（127.0.0.1:9876）")
 public class RocketMQIotMessageBusTest {
 
     @Resource

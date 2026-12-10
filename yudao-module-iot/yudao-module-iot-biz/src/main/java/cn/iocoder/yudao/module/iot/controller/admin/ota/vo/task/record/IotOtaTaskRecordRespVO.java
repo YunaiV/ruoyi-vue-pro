@@ -30,7 +30,7 @@ public class IotOtaTaskRecordRespVO {
     @Schema(description = "来源固件版本", example = "1.0.0")
     private String fromFirmwareVersion;
 
-    @Schema(description = "升级状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "升级状态，参见 IotOtaTaskRecordStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "30")
     private Integer status;
 
     @Schema(description = "升级进度，百分比", requiredMode = Schema.RequiredMode.REQUIRED, example = "50")

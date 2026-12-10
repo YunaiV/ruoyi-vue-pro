@@ -22,8 +22,14 @@ public enum IotRedisDataStructureEnum implements ArrayValuable<Integer> {
     ZSET(5, "ZSet"),
     STRING(6, "String");
 
+    /**
+     * 类型
+     */
     private final Integer type;
 
+    /**
+     * 名字
+     */
     private final String name;
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(IotRedisDataStructureEnum::getType).toArray(Integer[]::new);

@@ -23,7 +23,13 @@ public enum IotSceneRuleConditionTypeEnum implements ArrayValuable<Integer> {
 
     ;
 
+    /**
+     * 类型
+     */
     private final Integer type;
+    /**
+     * 名字
+     */
     private final String name;
 
     public static final Integer[] ARRAYS = Arrays.stream(values()).map(IotSceneRuleConditionTypeEnum::getType).toArray(Integer[]::new);

@@ -76,6 +76,9 @@ public class IotOpcUaServerIdentityValidator extends AbstractUsernameIdentityVal
         this.liveSessionsSupplier = liveSessionsSupplier;
     }
 
+    /**
+     * 替换当前时间的来源（测试用）
+     */
     void setClock(LongSupplier clock) {
         this.clock = clock;
     }

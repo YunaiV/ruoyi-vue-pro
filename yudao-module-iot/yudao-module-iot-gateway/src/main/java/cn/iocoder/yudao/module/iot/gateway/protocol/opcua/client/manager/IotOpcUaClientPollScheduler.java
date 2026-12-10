@@ -246,6 +246,9 @@ public class IotOpcUaClientPollScheduler {
         }).onFailure(e -> log.warn("[handleReadResult][设备 {} 属性上报无法提交，丢弃]", deviceId, e));
     }
 
+    /**
+     * 设备所有轮询点位的采集间隔（去重，忽略未配置或不大于 0 的间隔）
+     */
     private static Set<Integer> getPollIntervals(IotOpcUaDeviceConfigRespDTO config) {
         Set<Integer> intervals = new HashSet<>();
         for (IotOpcUaPointRespDTO point : CollUtil.emptyIfNull(config.getPoints())) {
@@ -256,6 +259,9 @@ public class IotOpcUaClientPollScheduler {
         return intervals;
     }
 
+    /**
+     * 点位的采集方式是否为 Read 轮询
+     */
     private static boolean isPoll(IotOpcUaPointRespDTO point) {
         return IotOpcUaCollectModeEnum.POLL.getMode().equals(point.getCollectMode());
     }

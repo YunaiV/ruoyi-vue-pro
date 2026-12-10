@@ -22,7 +22,7 @@ public interface IotDeviceOpcUaConfigService {
     void saveDeviceOpcUaConfig(@Valid IotDeviceOpcUaConfigSaveReqVO saveReqVO);
 
     /**
-     * 获得设备 OPC UA 连接配置
+     * 查询设备 OPC UA 连接配置
      *
      * @param id 编号
      * @return 设备 OPC UA 连接配置
@@ -30,7 +30,7 @@ public interface IotDeviceOpcUaConfigService {
     IotDeviceOpcUaConfigDO getDeviceOpcUaConfig(Long id);
 
     /**
-     * 根据设备编号获得 OPC UA 连接配置
+     * 按设备编号查询设备 OPC UA 连接配置
      *
      * @param deviceId 设备编号
      * @return 设备 OPC UA 连接配置
@@ -38,7 +38,7 @@ public interface IotDeviceOpcUaConfigService {
     IotDeviceOpcUaConfigDO getDeviceOpcUaConfigByDeviceId(Long deviceId);
 
     /**
-     * 获得 OPC UA 连接配置列表
+     * 查询符合条件的设备 OPC UA 连接配置列表
      *
      * @param listReqDTO 查询参数
      * @return OPC UA 连接配置列表

@@ -220,6 +220,12 @@ public class IotThingModelServiceImpl implements IotThingModelService {
         return null;
     }
 
+    /**
+     * 获得文本类型属性的最大长度
+     *
+     * @param thingModel 物模型
+     * @return 最大长度（字节）；数据定义不是文本类型时返回 null
+     */
     private Integer getTextLength(IotThingModelDO thingModel) {
         ThingModelDataSpecs dataSpecs = thingModel.getProperty().getDataSpecs();
         if (!(dataSpecs instanceof ThingModelDateOrTextDataSpecs)) {
@@ -228,6 +234,13 @@ public class IotThingModelServiceImpl implements IotThingModelService {
         return ((ThingModelDateOrTextDataSpecs) dataSpecs).getLength();
     }
 
+    /**
+     * 转换为字符串：超过最大长度（UTF-8 字节数）时视为无法转换
+     *
+     * @param value  字符串
+     * @param length 最大长度，为 null 时不限制
+     * @return 字符串；无法转换时返回 null
+     */
     private String convertToVarchar(String value, Integer length) {
         if (value == null) {
             return null;
@@ -238,6 +251,12 @@ public class IotThingModelServiceImpl implements IotThingModelService {
         return value;
     }
 
+    /**
+     * 转换为 int：必须是没有小数部分、且在 int 范围内的数值
+     *
+     * @param value 设备上报值
+     * @return int 值；无法转换时返回 null
+     */
     private Integer convertToInt(Object value) {
         BigDecimal decimal = convertToBigDecimal(value);
         if (decimal == null) {
@@ -250,6 +269,12 @@ public class IotThingModelServiceImpl implements IotThingModelService {
         }
     }
 
+    /**
+     * 转换为 float：超出 float 范围（无穷大）时视为无法转换
+     *
+     * @param value 设备上报值
+     * @return float 值；无法转换时返回 null
+     */
     private Float convertToFloat(Object value) {
         BigDecimal decimal = convertToBigDecimal(value);
         if (decimal == null) {
@@ -259,6 +284,12 @@ public class IotThingModelServiceImpl implements IotThingModelService {
         return Float.isFinite(result) ? result : null;
     }
 
+    /**
+     * 转换为 double：超出 double 范围（无穷大）时视为无法转换
+     *
+     * @param value 设备上报值
+     * @return double 值；无法转换时返回 null
+     */
     private Double convertToDouble(Object value) {
         BigDecimal decimal = convertToBigDecimal(value);
         if (decimal == null) {
@@ -268,6 +299,12 @@ public class IotThingModelServiceImpl implements IotThingModelService {
         return Double.isFinite(result) ? result : null;
     }
 
+    /**
+     * 转换为 BigDecimal：布尔值、空白和非数字文本都视为无法转换
+     *
+     * @param value 设备上报值
+     * @return BigDecimal 值；无法转换时返回 null
+     */
     private BigDecimal convertToBigDecimal(Object value) {
         if (value instanceof Boolean) {
             return null;
@@ -283,6 +320,13 @@ public class IotThingModelServiceImpl implements IotThingModelService {
         }
     }
 
+    /**
+     * 转换枚举类型的上报值：支持枚举值或枚举名称，结果要在 tinyint 范围内，并且是物模型定义过的枚举值
+     *
+     * @param thingModel 物模型
+     * @param value      设备上报值
+     * @return 枚举值；无法转换时返回 null
+     */
     private Byte convertEnumToTinyInt(IotThingModelDO thingModel, Object value) {
         Integer intValue = convertToInt(value);
         if (intValue == null && value instanceof CharSequence) {
@@ -298,11 +342,25 @@ public class IotThingModelServiceImpl implements IotThingModelService {
         return intValue.byteValue();
     }
 
+    /**
+     * 按枚举名称获得枚举值
+     *
+     * @param thingModel 物模型
+     * @param name       枚举名称
+     * @return 枚举值；找不到时返回 null
+     */
     private Integer getEnumValueByName(IotThingModelDO thingModel, String name) {
         ThingModelBoolOrEnumDataSpecs dataSpecs = getEnumDataSpecsByName(thingModel, name);
         return dataSpecs != null ? dataSpecs.getValue() : null;
     }
 
+    /**
+     * 按枚举名称获得枚举项的数据定义
+     *
+     * @param thingModel 物模型
+     * @param name       枚举名称
+     * @return 枚举项的数据定义；找不到时返回 null
+     */
     private ThingModelBoolOrEnumDataSpecs getEnumDataSpecsByName(IotThingModelDO thingModel, String name) {
         if (CollUtil.isEmpty(thingModel.getProperty().getDataSpecsList())) {
             return null;
@@ -319,6 +377,13 @@ public class IotThingModelServiceImpl implements IotThingModelService {
         return null;
     }
 
+    /**
+     * 按枚举值获得枚举项的数据定义
+     *
+     * @param thingModel 物模型
+     * @param value      枚举值
+     * @return 枚举项的数据定义；找不到时返回 null
+     */
     private ThingModelBoolOrEnumDataSpecs getEnumDataSpecsByValue(IotThingModelDO thingModel, Integer value) {
         if (CollUtil.isEmpty(thingModel.getProperty().getDataSpecsList())) {
             return null;
@@ -335,6 +400,12 @@ public class IotThingModelServiceImpl implements IotThingModelService {
         return null;
     }
 
+    /**
+     * 转换布尔类型的上报值：支持布尔值、"true" / "false" 文本（忽略大小写）和数值 0、1
+     *
+     * @param value 设备上报值
+     * @return 1 表示 true，0 表示 false；无法转换时返回 null
+     */
     private Byte convertBoolToTinyInt(Object value) {
         if (value instanceof Boolean) {
             return (Boolean) value ? (byte) 1 : (byte) 0;
@@ -355,10 +426,22 @@ public class IotThingModelServiceImpl implements IotThingModelService {
         return intValue.byteValue();
     }
 
+    /**
+     * 判断数值是否在 tinyint（byte）范围内
+     *
+     * @param value 数值
+     * @return 是否在范围内
+     */
     private boolean isTinyInt(Integer value) {
         return value >= Byte.MIN_VALUE && value <= Byte.MAX_VALUE;
     }
 
+    /**
+     * 转换日期类型的上报值为毫秒时间戳：支持日期时间对象、数值时间戳，以及 ISO 带时区、本地时间格式的文本
+     *
+     * @param value 设备上报值
+     * @return 毫秒时间戳；无法转换时返回 null
+     */
     private Long convertToTimestamp(Object value) {
         if (value instanceof LocalDateTime) {
             return LocalDateTimeUtil.toEpochMilli((LocalDateTime) value);
@@ -406,6 +489,12 @@ public class IotThingModelServiceImpl implements IotThingModelService {
         }
     }
 
+    /**
+     * 转换为 long：必须是没有小数部分、且在 long 范围内的数值
+     *
+     * @param value 设备上报值
+     * @return long 值；无法转换时返回 null
+     */
     private Long convertToLong(Object value) {
         BigDecimal decimal = convertToBigDecimal(value);
         if (decimal == null) {
@@ -429,6 +518,13 @@ public class IotThingModelServiceImpl implements IotThingModelService {
         }
     }
 
+    /**
+     * 校验功能标识符在产品下唯一；新增时另外校验不能使用系统保留字
+     *
+     * @param id         物模型编号，新增时为 null
+     * @param productId  产品编号
+     * @param identifier 功能标识符
+     */
     private void validateIdentifierUnique(Long id, Long productId, String identifier) {
         // 1. 情况一：创建时校验
         if (id == null) {
@@ -463,6 +559,12 @@ public class IotThingModelServiceImpl implements IotThingModelService {
         }
     }
 
+    /**
+     * 校验功能名称在产品下唯一
+     *
+     * @param productId 产品编号
+     * @param name      功能名称
+     */
     private void validateNameUnique(Long productId, String name) {
         IotThingModelDO thingModel = thingModelMapper.selectByProductIdAndName(productId, name);
         if (thingModel != null) {
@@ -470,16 +572,31 @@ public class IotThingModelServiceImpl implements IotThingModelService {
         }
     }
 
+    /**
+     * 删除产品的物模型列表缓存
+     *
+     * @param productId 产品编号
+     */
     private void deleteThingModelListCache(Long productId) {
         // 保证 Spring AOP 触发
         getSelf().deleteThingModelListCache0(productId);
     }
 
+    /**
+     * 删除产品的物模型列表缓存：只用于触发 {@link CacheEvict}，需要经 Spring 代理调用
+     *
+     * @param productId 产品编号
+     */
     @CacheEvict(value = RedisKeyConstants.THING_MODEL_LIST, key = "#productId")
     @TenantIgnore // 忽略租户信息
     public void deleteThingModelListCache0(Long productId) {
     }
 
+    /**
+     * 获得自身的代理对象，解决 AOP 生效问题
+     *
+     * @return 自己
+     */
     private IotThingModelServiceImpl getSelf() {
         return SpringUtil.getBean(getClass());
     }

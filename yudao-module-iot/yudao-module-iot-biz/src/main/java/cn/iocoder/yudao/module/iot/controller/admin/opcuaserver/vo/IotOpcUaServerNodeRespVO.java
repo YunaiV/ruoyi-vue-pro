@@ -39,7 +39,7 @@ public class IotOpcUaServerNodeRespVO {
     @Schema(description = "浏览名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "line1.temperature")
     private String browseName;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     private Integer status;
 
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)

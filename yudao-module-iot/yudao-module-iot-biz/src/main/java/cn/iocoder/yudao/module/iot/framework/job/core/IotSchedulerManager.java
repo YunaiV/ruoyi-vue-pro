@@ -176,6 +176,13 @@ public class IotSchedulerManager {
         scheduler.triggerJob(new JobKey(jobName));
     }
 
+    /**
+     * 构建 CRON 触发器，标识与任务名相同
+     *
+     * @param jobName 任务名
+     * @param cronExpression CRON 表达式
+     * @return 触发器
+     */
     private Trigger buildTrigger(String jobName, String cronExpression) {
         return TriggerBuilder.newTrigger()
                 .withIdentity(jobName)

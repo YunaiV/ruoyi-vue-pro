@@ -5,7 +5,9 @@ import com.baomidou.dynamic.datasource.annotation.DS;
 import java.lang.annotation.*;
 
 /**
- * TDEngine 数据源
+ * TDengine 数据源
+ *
+ * 对应 spring.datasource.dynamic.datasource.tdengine 条目
  *
  * @author 芋道源码
  */

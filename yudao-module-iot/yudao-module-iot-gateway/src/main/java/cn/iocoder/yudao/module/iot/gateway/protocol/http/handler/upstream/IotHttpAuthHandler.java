@@ -21,7 +21,7 @@ import static cn.iocoder.yudao.module.iot.gateway.enums.ErrorCodeConstants.DEVIC
 /**
  * IoT 网关 HTTP 协议的【认证】处理器
  *
- * 参考 <a href="阿里云 IoT —— HTTPS 连接通信">https://help.aliyun.com/zh/iot/user-guide/establish-connections-over-https</a>
+ * 参考 <a href="https://help.aliyun.com/zh/iot/user-guide/establish-connections-over-https">阿里云 IoT —— HTTPS 连接通信</a>
  *
  * @author 芋道源码
  */
@@ -71,7 +71,7 @@ public class IotHttpAuthHandler extends IotHttpAbstractHandler {
         deviceMessageService.sendDeviceStateMessage(message,
                 deviceInfo.getProductKey(), deviceInfo.getDeviceName(), serverId);
 
-        // 构建响应数据
+        // 4. 构建响应数据
         return success(MapUtil.of("token", token));
     }
 

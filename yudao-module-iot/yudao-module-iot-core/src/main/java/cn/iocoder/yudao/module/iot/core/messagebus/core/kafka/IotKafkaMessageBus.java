@@ -148,6 +148,9 @@ public class IotKafkaMessageBus implements IotMessageBus {
         kafkaTemplate.destroy();
     }
 
+    /**
+     * 构建生产者配置：沿用 spring.kafka.producer 的配置，键值统一用 String 序列化
+     */
     private static Map<String, Object> buildProducerProperties(KafkaProperties kafkaProperties) {
         Map<String, Object> properties = new HashMap<>(kafkaProperties.buildProducerProperties());
         properties.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
@@ -155,6 +158,10 @@ public class IotKafkaMessageBus implements IotMessageBus {
         return properties;
     }
 
+    /**
+     * 构建消费者配置：沿用 spring.kafka.consumer 的配置，指定消费分组、关闭自动提交（由监听器手动 ack），
+     * 未配置 auto-offset-reset 时从最早的消息开始消费
+     */
     private static Map<String, Object> buildConsumerProperties(KafkaProperties kafkaProperties, String group) {
         Map<String, Object> properties = new HashMap<>(kafkaProperties.buildConsumerProperties());
         properties.put(ConsumerConfig.GROUP_ID_CONFIG, group);

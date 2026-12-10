@@ -34,7 +34,7 @@ public class IotDeviceOpcUaPointRespVO {
     @Schema(description = "NodeId", requiredMode = Schema.RequiredMode.REQUIRED, example = "nsu=urn:example;s=Temperature")
     private String nodeId;
 
-    @Schema(description = "采集方式", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "采集方式，参见 IotOpcUaCollectModeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Integer collectMode;
 
     @Schema(description = "采集间隔（毫秒）", requiredMode = Schema.RequiredMode.REQUIRED, example = "5000")
@@ -43,7 +43,7 @@ public class IotDeviceOpcUaPointRespVO {
     @Schema(description = "是否可写", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
     private Boolean writable;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     private Integer status;
 
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)

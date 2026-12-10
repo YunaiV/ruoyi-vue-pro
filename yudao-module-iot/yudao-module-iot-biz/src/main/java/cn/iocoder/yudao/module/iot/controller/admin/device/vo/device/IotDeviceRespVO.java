@@ -51,14 +51,14 @@ public class IotDeviceRespVO {
     @ExcelProperty("产品 Key")
     private String productKey;
 
-    @Schema(description = "设备类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "设备类型，参见 IotProductDeviceTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @ExcelProperty("设备类型")
     private Integer deviceType;
 
     @Schema(description = "网关设备 ID", example = "16380")
     private Long gatewayId;
 
-    @Schema(description = "设备状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "设备状态，参见 IotDeviceStateEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @ExcelProperty(value = "设备状态", converter = DictConvert.class)
     @DictFormat(DEVICE_STATE)
     private Integer state;

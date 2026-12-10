@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.iot.core.biz.dto;
 
+import cn.iocoder.yudao.module.iot.core.enums.modbus.IotModbusFrameFormatEnum;
+import cn.iocoder.yudao.module.iot.core.enums.modbus.IotModbusModeEnum;
 import lombok.Data;
 
 import java.util.List;
@@ -48,11 +50,15 @@ public class IotModbusDeviceConfigRespDTO {
      */
     private Integer retryInterval;
     /**
-     * 模式
+     * 工作模式
+     *
+     * 枚举 {@link IotModbusModeEnum}
      */
     private Integer mode;
     /**
      * 数据帧格式
+     *
+     * 枚举 {@link IotModbusFrameFormatEnum}
      */
     private Integer frameFormat;
 

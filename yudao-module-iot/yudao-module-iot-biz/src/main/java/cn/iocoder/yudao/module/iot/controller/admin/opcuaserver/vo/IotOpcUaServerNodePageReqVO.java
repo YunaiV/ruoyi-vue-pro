@@ -19,7 +19,7 @@ public class IotOpcUaServerNodePageReqVO extends PageParam {
     @Schema(description = "浏览名称（模糊匹配）", example = "temperature")
     private String browseName;
 
-    @Schema(description = "状态", example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "0")
     private Integer status;
 
 }

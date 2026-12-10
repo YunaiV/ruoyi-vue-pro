@@ -186,6 +186,9 @@ public class IotOpcUaServerProtocol implements IotProtocol {
         stop0();
     }
 
+    /**
+     * 停止协议服务：{@link #stop()} 和启动失败的回滚共用，日志前缀统一写 [stop]
+     */
     private void stop0() {
         running = false;
         if (subscriber != null) {
@@ -219,6 +222,9 @@ public class IotOpcUaServerProtocol implements IotProtocol {
         log.info("[stop][IoT OPC UA Server 协议 {} 已停止]", getId());
     }
 
+    /**
+     * 构建 Milo Server 配置：应用信息、端点、证书、身份校验和动态限额
+     */
     private OpcUaServerConfig buildServerConfig() {
         return OpcUaServerConfig.builder()
                 .setApplicationUri(certificateManager.getApplicationUri())
@@ -389,6 +395,9 @@ public class IotOpcUaServerProtocol implements IotProtocol {
             this.maxMonitoredItemsPerSession = config.getMaxMonitoredItemsPerSession();
         }
 
+        /**
+         * 按当前生效的配置更新会话级限额：网关上限与各配置中大于 0 的上限取较小值
+         */
         void update(List<IotOpcUaServerConfigRespDTO> configs) {
             int subscriptions = config.getMaxSubscriptionsPerSession();
             int monitoredItems = config.getMaxMonitoredItemsPerSession();

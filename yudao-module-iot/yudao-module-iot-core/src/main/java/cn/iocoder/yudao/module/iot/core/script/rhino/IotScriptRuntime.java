@@ -170,6 +170,9 @@ final class IotScriptRuntime {
         }
     }
 
+    /**
+     * 校验当前线程是创建本运行时的 JS 线程：Rhino 的 Context、Script、作用域都不跨线程共享
+     */
     private void checkOwner() {
         if (Thread.currentThread() != owner) {
             throw new IllegalStateException("IotScriptRuntime 只能在创建它的 JS 线程上使用");

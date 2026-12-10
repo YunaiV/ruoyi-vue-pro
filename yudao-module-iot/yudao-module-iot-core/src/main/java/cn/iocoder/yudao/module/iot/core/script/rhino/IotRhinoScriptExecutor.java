@@ -213,6 +213,9 @@ public class IotRhinoScriptExecutor implements IotScriptExecutor {
         }
     }
 
+    /**
+     * 在 JS 线程上执行任务：过期或已终结的任务不启动；执行受预算约束，另挂一个计时器兜底不经过观察器的原生长操作
+     */
     private void run(IotScriptTask task, String function, String ctxJson, long deadlineNanos) {
         if (System.nanoTime() >= deadlineNanos) { // 出队时已过期（等待方通常已先终结；finish 只会成功一次）
             finish(task, IotScriptResult.timeout("排队期间超过截止时间"));
@@ -277,6 +280,9 @@ public class IotRhinoScriptExecutor implements IotScriptExecutor {
         return true;
     }
 
+    /**
+     * 获得当前 JS 线程的运行时，没有时创建
+     */
     private IotScriptRuntime runtime() {
         IotScriptRuntime runtime = runtimes.get();
         if (runtime == null) { // 只有预热，或线程被替换后的首次调用才会进入：创建封存的标准对象
@@ -335,10 +341,16 @@ public class IotRhinoScriptExecutor implements IotScriptExecutor {
         return isGlobalOpen() || openKeys.contains(source.getKey());
     }
 
+    /**
+     * 是否全局熔断：预热失败，或卡住的线程数达到上限
+     */
     private boolean isGlobalOpen() {
         return warmUpFailed || stuckThreads >= maxStuckThreads;
     }
 
+    /**
+     * 记录一次执行超时：时间窗口内达到 {@link #BREAKER_TIMEOUT_COUNT} 次时，本节点熔断该脚本
+     */
     private void recordTimeout(IotScriptSource source) {
         long now = System.nanoTime();
         Deque<Long> times = recentTimeouts.computeIfAbsent(source.getKey(), key -> new ArrayDeque<>());
@@ -384,6 +396,9 @@ public class IotRhinoScriptExecutor implements IotScriptExecutor {
         }
     }
 
+    /**
+     * 计算从开始时间（System.nanoTime）到现在的耗时（毫秒）
+     */
     private static long elapsedMillis(long startNanos) {
         return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos);
     }
@@ -496,6 +511,9 @@ public class IotRhinoScriptExecutor implements IotScriptExecutor {
             }
         }
 
+        /**
+         * 是否已终结
+         */
         boolean isFinished() {
             return state.get() == DONE;
         }
