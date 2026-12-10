@@ -19,7 +19,7 @@ public class AiWorkflowNodeRunRespVO {
     @Schema(description = "节点名称，取自本次运行的图", example = "生成回答")
     private String nodeName;
 
-    @Schema(description = "节点类型，取自本次运行的图", requiredMode = Schema.RequiredMode.REQUIRED, example = "llm")
+    @Schema(description = "节点类型，参见 AiWorkflowNodeTypeEnum 枚举；取自本次运行的图", requiredMode = Schema.RequiredMode.REQUIRED, example = "llm")
     private String nodeType;
 
     @Schema(description = "状态，参见 AiWorkflowNodeRunStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "20")

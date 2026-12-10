@@ -35,7 +35,7 @@ public class AiDramaTaskController {
     private AdminUserApi adminUserApi;
 
     @GetMapping("/page")
-    @Operation(summary = "获得生成任务分页", description = "由角色形象、场景、视觉资产、镜头视频、成片的状态汇总")
+    @Operation(summary = "查询生成任务分页", description = "由角色形象、场景、视觉资产、镜头视频、成片的状态汇总")
     @PreAuthorize("@ss.hasPermission('ai1:drama:query')")
     public CommonResult<PageResult<AiDramaTaskRespVO>> getTaskPage(@Validated AiDramaTaskPageReqVO pageReqVO) {
         PageResult<AiDramaTaskRespVO> pageResult = taskService.getTaskPage(pageReqVO);
@@ -46,7 +46,7 @@ public class AiDramaTaskController {
     }
 
     @PutMapping("/resubmit")
-    @Operation(summary = "重新提交", description = "只支持已失败的任务；使用上次的模型")
+    @Operation(summary = "重新提交生成任务", description = "只支持已失败的任务；使用上次的模型")
     @PreAuthorize("@ss.hasPermission('ai1:drama:task')")
     public CommonResult<Boolean> resubmitTask(@Valid @RequestBody AiDramaTaskActionReqVO reqVO) {
         taskService.resubmitTask(reqVO);
@@ -54,7 +54,7 @@ public class AiDramaTaskController {
     }
 
     @PutMapping("/sync")
-    @Operation(summary = "同步状态", description = "只支持生成中、转存中的镜头视频")
+    @Operation(summary = "同步生成任务状态", description = "只支持生成中、转存中的镜头视频")
     @PreAuthorize("@ss.hasPermission('ai1:drama:task')")
     public CommonResult<Boolean> syncTask(@Valid @RequestBody AiDramaTaskActionReqVO reqVO) {
         taskService.syncTask(reqVO);
@@ -62,7 +62,7 @@ public class AiDramaTaskController {
     }
 
     @PutMapping("/update-fail")
-    @Operation(summary = "标记失败", description = "只支持进行中的任务")
+    @Operation(summary = "标记生成任务失败", description = "只支持进行中的任务")
     @PreAuthorize("@ss.hasPermission('ai1:drama:task')")
     public CommonResult<Boolean> updateTaskFail(@Valid @RequestBody AiDramaTaskActionReqVO reqVO) {
         taskService.updateTaskFail(reqVO);

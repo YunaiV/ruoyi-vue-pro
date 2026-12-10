@@ -53,13 +53,13 @@ public class AiSessionController {
     // ==================== 我的 ====================
 
     @PostMapping("/create-my")
-    @Operation(summary = "创建【我的】会话", description = "可一并保存选择的模型、联网搜索、思考档位")
+    @Operation(summary = "新增【我的】会话", description = "可一并保存选择的模型、联网搜索、思考档位")
     public CommonResult<Long> createSessionMy(@Valid @RequestBody AiSessionCreateMyReqVO createReqVO) {
         return success(sessionService.createSessionMy(getLoginUserId(), createReqVO));
     }
 
     @PutMapping("/update-my")
-    @Operation(summary = "修改【我的】会话", description = "修改标题、置顶、联网搜索、思考档位；字段为空时不修改")
+    @Operation(summary = "更新【我的】会话", description = "更新标题、置顶、联网搜索、思考档位；字段为空时不修改")
     public CommonResult<Boolean> updateSessionMy(@Valid @RequestBody AiSessionUpdateMyReqVO updateReqVO) {
         sessionService.updateSessionMy(getLoginUserId(), updateReqVO);
         return success(true);
@@ -81,7 +81,7 @@ public class AiSessionController {
     }
 
     @GetMapping("/get-my")
-    @Operation(summary = "获得【我的】会话")
+    @Operation(summary = "查询【我的】会话")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     public CommonResult<AiSessionRespVO> getSessionMy(@RequestParam("id") Long id) {
         AiSessionDO session = sessionService.validateSessionMy(getLoginUserId(), id);
@@ -89,7 +89,7 @@ public class AiSessionController {
     }
 
     @GetMapping("/my-list")
-    @Operation(summary = "获得【我的】会话列表", description = "置顶在前，其余按最近活跃时间倒序；agentId 为空时返回全部")
+    @Operation(summary = "查询【我的】会话列表", description = "置顶在前，其余按最近活跃时间倒序；agentId 为空时返回全部")
     @Parameter(name = "agentId", description = "Agent 编号", example = "1")
     public CommonResult<List<AiSessionRespVO>> getSessionMyList(@RequestParam(value = "agentId", required = false) Long agentId) {
         List<AiSessionDO> list = sessionService.getSessionListByUserId(getLoginUserId(), agentId);
@@ -99,7 +99,7 @@ public class AiSessionController {
     // ==================== 管理 ====================
 
     @GetMapping("/page")
-    @Operation(summary = "获得会话分页", description = "管理端查看全部用户的会话")
+    @Operation(summary = "查询会话分页", description = "管理端查看全部用户的会话")
     @PreAuthorize("@ss.hasPermission('ai1:session:query')")
     public CommonResult<PageResult<AiSessionRespVO>> getSessionPage(@Validated AiSessionPageReqVO pageReqVO) {
         PageResult<AiSessionDO> pageResult = sessionService.getSessionPage(pageReqVO);

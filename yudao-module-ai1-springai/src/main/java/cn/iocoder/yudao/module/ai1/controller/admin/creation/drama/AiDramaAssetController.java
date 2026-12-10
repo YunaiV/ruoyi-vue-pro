@@ -32,13 +32,13 @@ public class AiDramaAssetController {
     // ================ 角色 ================
 
     @PostMapping("/character/create")
-    @Operation(summary = "创建角色", description = "同时创建主形象（序号 0）")
+    @Operation(summary = "新增角色", description = "同时创建主形象（序号 0）")
     public CommonResult<Long> createCharacter(@Valid @RequestBody AiDramaCharacterSaveReqVO createReqVO) {
         return success(assetService.createCharacterMy(getLoginUserId(), createReqVO));
     }
 
     @PutMapping("/character/update")
-    @Operation(summary = "修改角色")
+    @Operation(summary = "更新角色")
     public CommonResult<Boolean> updateCharacter(@Valid @RequestBody AiDramaCharacterSaveReqVO updateReqVO) {
         assetService.updateCharacterMy(getLoginUserId(), updateReqVO);
         return success(true);
@@ -55,13 +55,13 @@ public class AiDramaAssetController {
     // ================ 角色形象 ================
 
     @PostMapping("/appearance/create")
-    @Operation(summary = "创建角色形象")
+    @Operation(summary = "新增角色形象")
     public CommonResult<Long> createAppearance(@Valid @RequestBody AiDramaAppearanceSaveReqVO createReqVO) {
         return success(assetService.createAppearanceMy(getLoginUserId(), createReqVO));
     }
 
     @PutMapping("/appearance/update")
-    @Operation(summary = "修改角色形象", description = "可修改选用的候选图")
+    @Operation(summary = "更新角色形象", description = "可修改选用的候选图")
     public CommonResult<Boolean> updateAppearance(@Valid @RequestBody AiDramaAppearanceSaveReqVO updateReqVO) {
         assetService.updateAppearanceMy(getLoginUserId(), updateReqVO);
         return success(true);
@@ -104,13 +104,13 @@ public class AiDramaAssetController {
     // ================ 场景 ================
 
     @PostMapping("/location/create")
-    @Operation(summary = "创建场景")
+    @Operation(summary = "新增场景")
     public CommonResult<Long> createLocation(@Valid @RequestBody AiDramaLocationSaveReqVO createReqVO) {
         return success(assetService.createLocationMy(getLoginUserId(), createReqVO));
     }
 
     @PutMapping("/location/update")
-    @Operation(summary = "修改场景", description = "可修改选用的候选图")
+    @Operation(summary = "更新场景", description = "可修改选用的候选图")
     public CommonResult<Boolean> updateLocation(@Valid @RequestBody AiDramaLocationSaveReqVO updateReqVO) {
         assetService.updateLocationMy(getLoginUserId(), updateReqVO);
         return success(true);
@@ -153,13 +153,13 @@ public class AiDramaAssetController {
     // ================ 视觉资产 ================
 
     @PostMapping("/visual-asset/create")
-    @Operation(summary = "创建道具")
+    @Operation(summary = "新增道具")
     public CommonResult<Long> createVisualAsset(@Valid @RequestBody AiDramaVisualAssetSaveReqVO createReqVO) {
         return success(assetService.createVisualAssetMy(getLoginUserId(), createReqVO));
     }
 
     @PutMapping("/visual-asset/update")
-    @Operation(summary = "修改道具")
+    @Operation(summary = "更新道具")
     public CommonResult<Boolean> updateVisualAsset(@Valid @RequestBody AiDramaVisualAssetSaveReqVO updateReqVO) {
         assetService.updateVisualAssetMy(getLoginUserId(), updateReqVO);
         return success(true);
@@ -203,7 +203,7 @@ public class AiDramaAssetController {
     }
 
     @PutMapping("/audio/update")
-    @Operation(summary = "修改配乐、参考音频", description = "名称、使用的分镜、音量、起始偏移；使用的分镜为空表示候选")
+    @Operation(summary = "更新配乐、参考音频", description = "名称、使用的分镜、音量、起始偏移；使用的分镜为空表示候选")
     public CommonResult<Boolean> updateAudio(@Valid @RequestBody AiDramaAudioUpdateReqVO updateReqVO) {
         assetService.updateAudioMy(getLoginUserId(), updateReqVO);
         return success(true);
@@ -240,7 +240,7 @@ public class AiDramaAssetController {
     // ================ 动作参考 ================
 
     @PostMapping("/motion-reference/create")
-    @Operation(summary = "添加动作参考视频", description = "文件先通过文件上传接口上传；2 ~ 30 秒、24 ~ 60fps 的 H.264 / H.265")
+    @Operation(summary = "新增动作参考视频", description = "文件先通过文件上传接口上传；2 ~ 30 秒、24 ~ 60fps 的 H.264 / H.265")
     public CommonResult<Long> createMotionReference(@Valid @RequestBody AiDramaMotionReferenceCreateReqVO createReqVO) {
         return success(assetService.createMotionReferenceMy(getLoginUserId(), createReqVO));
     }

@@ -12,17 +12,17 @@ tenant-id: {{adminTenantId}}
   "speed": 1.2
 }
 
-### 我的语音分页
+### 查询【我的】语音分页
 GET {{baseUrl}}/admin-api/ai1/speech/my-page?pageNo=1&pageSize=10
 Authorization: {{token}}
 tenant-id: {{adminTenantId}}
 
-### 查询我的语音详情
+### 查询【我的】语音
 GET {{baseUrl}}/admin-api/ai1/speech/get-my?id={{speechId}}
 Authorization: {{token}}
 tenant-id: {{adminTenantId}}
 
-### 删除我的语音
+### 删除【我的】语音
 DELETE {{baseUrl}}/admin-api/ai1/speech/delete-my?id={{speechId}}
 Authorization: {{token}}
 tenant-id: {{adminTenantId}}

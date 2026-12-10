@@ -21,14 +21,14 @@ import java.util.Map;
 public interface AiSkillFileService {
 
     /**
-     * 创建技能的固定文件：SKILL.md（含头信息）、scripts/、reference/
+     * 新增技能的固定文件：SKILL.md（含头信息）、scripts/、reference/
      *
      * @param skill 技能
      */
     void createDefaultSkillFileList(AiSkillDO skill);
 
     /**
-     * 按解析后的 ZIP 包创建技能的文件树：SKILL.md、scripts/、reference/ 固定且锁定，其它节点不锁定
+     * 按解析后的 ZIP 包新增技能的文件树：SKILL.md、scripts/、reference/ 固定且锁定，其它节点不锁定
      *
      * @param skill  技能
      * @param parsed 解析结果，已校验大小、类型、头信息
@@ -36,7 +36,7 @@ public interface AiSkillFileService {
     void createImportedSkillFileList(AiSkillDO skill, AiSkillUtils.ParsedSkill parsed);
 
     /**
-     * 获得技能 SKILL.md 头信息中的 description，即模型看到的说明；头信息缺失或损坏的技能不在结果中
+     * 查询技能 SKILL.md 头信息中的 description，即模型看到的说明；头信息缺失或损坏的技能不在结果中
      *
      * @param skillIds 技能编号集合
      * @return 说明 Map，key 为技能编号
@@ -44,7 +44,7 @@ public interface AiSkillFileService {
     Map<Long, String> getSkillDescriptionMap(Collection<Long> skillIds);
 
     /**
-     * 创建目录或文件：文件只允许文本类型，并填充默认内容
+     * 新增技能目录或文件：文件只允许文本类型，并填充默认内容
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -66,7 +66,7 @@ public interface AiSkillFileService {
     void moveSkillFile(@Valid AiSkillFileMoveReqVO moveReqVO);
 
     /**
-     * 保存文件内容：校验大小；SKILL.md 还要校验头信息（不回写技能简介）
+     * 更新技能文件内容：校验大小；SKILL.md 还要校验头信息（不回写技能简介）
      *
      * @param contentReqVO 内容信息
      */
@@ -87,7 +87,7 @@ public interface AiSkillFileService {
     void deleteSkillFileListBySkillId(Long skillId);
 
     /**
-     * 获得节点，包含文件内容
+     * 查询技能文件，包含文件内容
      *
      * @param id 编号
      * @return 节点
@@ -95,7 +95,7 @@ public interface AiSkillFileService {
     AiSkillFileDO getSkillFile(Long id);
 
     /**
-     * 获得技能下的全部节点，包含文件内容；目录优先、按排序号升序
+     * 查询技能下的全部节点，包含文件内容；目录优先、按排序号升序
      *
      * @param skillId 技能编号
      * @return 节点列表
@@ -103,7 +103,7 @@ public interface AiSkillFileService {
     List<AiSkillFileDO> getSkillFileListBySkillId(Long skillId);
 
     /**
-     * 获得技能的文件数量（不含目录）
+     * 查询技能的文件数量（不含目录）
      *
      * @param skillIds 技能编号集合
      * @return 文件数量 Map，key 为技能编号
@@ -111,7 +111,7 @@ public interface AiSkillFileService {
     Map<Long, Integer> getSkillFileCountMap(Collection<Long> skillIds);
 
     /**
-     * 获得技能下全部文件的相对路径，例如 reference/guide.md
+     * 查询技能下全部文件的相对路径，例如 reference/guide.md
      *
      * @param skillId 技能编号
      * @return 相对路径列表

@@ -28,7 +28,7 @@ public class AiDramaProjectRespVO {
     @Schema(description = "故事想法", example = "末班地铁上……")
     private String idea;
 
-    @Schema(description = "画风", example = "2")
+    @Schema(description = "画风，参见 AiDramaStyleEnum 枚举", example = "2")
     private Integer style;
 
     @Schema(description = "美学技能编号", example = "1")
@@ -40,22 +40,22 @@ public class AiDramaProjectRespVO {
     @Schema(description = "分镜技能编号：有序")
     private List<Long> storyboardSkillIds;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
+    @Schema(description = "状态，参见 AiDramaProjectStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private Integer status;
 
     @Schema(description = "是否公开", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
     private Boolean publicStatus;
 
-    @Schema(description = "画幅：项目的设置，成片使用", example = "9:16")
+    @Schema(description = "画幅：项目的设置，成片使用，参见 AiDramaAspectRatioEnum 枚举", example = "9:16")
     private String composeAspectRatio;
 
-    @Schema(description = "转场类型", example = "1")
+    @Schema(description = "转场类型，参见 AiDramaTransitionTypeEnum 枚举", example = "1")
     private Integer composeTransitionType;
 
     @Schema(description = "转场时长（秒）", example = "0.5")
     private Double composeTransitionDurationSeconds;
 
-    @Schema(description = "成片状态", example = "40")
+    @Schema(description = "成片状态，参见 AiDramaStatusEnum 枚举", example = "40")
     private Integer composeStatus;
 
     @Schema(description = "合成进度（百分比）", example = "100")
@@ -79,7 +79,7 @@ public class AiDramaProjectRespVO {
     @Schema(description = "成片是否需要重新合成：成片使用的镜头视频被替换、镜头被删除，或之后新增了已完成视频的镜头；只在项目详情返回", example = "false")
     private Boolean composeStale;
 
-    @Schema(description = "需要重新合成的原因：只在项目详情返回", example = "镜头视频已更换")
+    @Schema(description = "需要重新合成的原因：只在项目详情返回", example = "成片使用的镜头视频已更换")
     private String composeStaleReason;
 
     @Schema(description = "镜头数", example = "8")

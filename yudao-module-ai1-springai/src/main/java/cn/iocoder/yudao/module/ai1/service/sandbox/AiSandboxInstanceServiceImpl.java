@@ -116,6 +116,7 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private AiAgentService agentService;
+
     @Resource
     private AiSandboxDockerClient dockerClient;
     @Resource
@@ -669,7 +670,7 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
                 count++;
             }
         }
-        // 1. 候选：使用中、且至少已闲置宽限时间的实例；不按配置筛选，配置已删除的实例也能回收
+        // 1.1 候选：使用中、且至少已闲置宽限时间的实例；不按配置筛选，配置已删除的实例也能回收
         LocalDateTime now = LocalDateTime.now();
         List<AiSandboxInstanceDO> candidates = sandboxInstanceMapper.selectListByStatusAndLastActiveTimeLe(
                 AiSandboxInstanceStatusEnum.ACTIVE.getStatus(), now.minusSeconds(DISABLED_RECYCLE_GRACE_SECONDS));
@@ -854,7 +855,7 @@ public class AiSandboxInstanceServiceImpl implements AiSandboxInstanceService {
         if (instance != null && instance.getWorkspacePath() != null) {
             Path workspace = Paths.get(instance.getWorkspacePath());
             boolean shared = AiSandboxWorkspaceUtils.isShared(instance.getWorkspacePath());
-            // 2. 共享实例：其它会话正在执行时跳过，下次重试；否则删除本会话的子目录，当前节点访问不到实例目录时保留，下次重试。
+            // 2.1 共享实例：其它会话正在执行时跳过，下次重试；否则删除本会话的子目录，当前节点访问不到实例目录时保留，下次重试。
             //    同一用户、同一 Agent 下尚未关联实例的会话正在执行时也跳过：它可能已查到本实例、即将复用关联，
             //    此时回收容器、删除目录会让它关联到已清理的实例（复用的关联只在会话行上条件更新）
             //    须先查未关联、再查已关联，不加锁。不变式：本会话已删除，不再能被新请求选为复用来源（复用只查未删除会话），

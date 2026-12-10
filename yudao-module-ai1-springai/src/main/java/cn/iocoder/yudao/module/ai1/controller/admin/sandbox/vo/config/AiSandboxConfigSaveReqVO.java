@@ -24,7 +24,7 @@ public class AiSandboxConfigSaveReqVO {
     @Size(max = 64, message = "配置名称长度不能超过 64 个字符")
     private String name;
 
-    @Schema(description = "执行后端：Docker、Runner（宿主机执行，需部署开启）；创建后不能修改", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "执行后端，参见 AiSandboxBackendTypeEnum 枚举；Runner 在宿主机执行，需部署开启；创建后不能修改", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     @NotNull(message = "执行后端不能为空")
     @InEnum(AiSandboxBackendTypeEnum.class)
     private Integer backendType;
@@ -52,7 +52,7 @@ public class AiSandboxConfigSaveReqVO {
     @Schema(description = "允许使用的用户编号；为空表示不授权任何用户", example = "[1, 2]")
     private List<Long> userIds;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "状态不能为空")
     @InEnum(CommonStatusEnum.class)
     private Integer status;

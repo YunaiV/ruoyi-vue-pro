@@ -21,7 +21,7 @@ public class AiMindMapRespVO {
     @Schema(description = "生成的思维导图内容")
     private String generatedContent;
 
-    @Schema(description = "平台", requiredMode = Schema.RequiredMode.REQUIRED, example = "DEEPSEEK")
+    @Schema(description = "平台，参见 AiPlatformEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "DEEPSEEK")
     private String platform;
 
     @Schema(description = "模型", requiredMode = Schema.RequiredMode.REQUIRED, example = "deepseek-v4-pro")

@@ -87,11 +87,12 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private AiAgentService agentService;
-    @Resource
-    private AiSandboxDockerClient dockerClient;
 
     @Resource
     private AdminUserApi adminUserApi;
+
+    @Resource
+    private AiSandboxDockerClient dockerClient;
 
     @Override
     public Long createSandboxConfig(AiSandboxConfigSaveReqVO createReqVO) {

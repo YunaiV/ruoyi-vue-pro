@@ -21,7 +21,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface AiWorkflowService {
 
     /**
-     * 创建 AI 工作流
+     * 新增 AI 工作流
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -51,7 +51,7 @@ public interface AiWorkflowService {
     AiWorkflowDO validateWorkflowExists(Long id);
 
     /**
-     * 获得 AI 工作流
+     * 查询 AI 工作流
      *
      * @param id 编号
      * @return AI 工作流
@@ -59,7 +59,7 @@ public interface AiWorkflowService {
     AiWorkflowDO getWorkflow(Long id);
 
     /**
-     * 获得 AI 工作流列表
+     * 按编号查询 AI 工作流列表
      *
      * @param ids 编号数组
      * @return AI 工作流列表
@@ -67,7 +67,7 @@ public interface AiWorkflowService {
     List<AiWorkflowDO> getWorkflowList(Collection<Long> ids);
 
     /**
-     * 获得 AI 工作流 Map
+     * 查询指定编号的 AI 工作流 Map
      *
      * @param ids 编号数组
      * @return AI 工作流 Map，key 为编号
@@ -77,7 +77,7 @@ public interface AiWorkflowService {
     }
 
     /**
-     * 获得 AI 工作流分页
+     * 查询 AI 工作流分页
      *
      * @param pageReqVO 分页查询
      * @return AI 工作流分页

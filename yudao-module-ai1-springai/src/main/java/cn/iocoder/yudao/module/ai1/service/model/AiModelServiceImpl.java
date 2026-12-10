@@ -436,11 +436,11 @@ public class AiModelServiceImpl implements AiModelService {
     @Override
     public AiPlatformEnum validateReasoningPlatform(AiModelDO model) {
         AiPlatformEnum platform = AiPlatformEnum.validatePlatform(model.getPlatform());
-        // 未配置思考：不查 API 密钥、不校验，与现状一致
+        // 未配置思考：不查模型供应商、不校验，与现状一致
         if (!AiReasoningUtils.isReasoningConfigured(model)) {
             return platform;
         }
-        // 已配置思考：选客户端用 API 密钥的平台，路由用模型的平台，两者必须一致（库里已有的不一致数据也在这里拒绝）
+        // 已配置思考：选客户端用模型供应商的平台，路由用模型的平台，两者必须一致（库里已有的不一致数据也在这里拒绝）
         AiModelProviderDO provider = modelProviderService.validateModelProvider(model.getProviderId());
         if (!platform.getPlatform().equals(provider.getPlatform())) {
             throw exception(MODEL_REASONING_PLATFORM_MISMATCH, platform.getPlatform(), provider.getPlatform());
@@ -468,7 +468,7 @@ public class AiModelServiceImpl implements AiModelService {
 
     @Override
     public MidjourneyApi getMidjourneyApi(AiModelProviderDO provider) {
-        // 绘图记录绑定的 API 密钥，平台可能在之后被修改，所以仍需校验
+        // 绘图记录绑定的模型供应商，平台可能在之后被修改，所以仍需校验
         if (ObjUtil.notEqual(provider.getPlatform(), AiPlatformEnum.MIDJOURNEY.getPlatform())) {
             throw exception(IMAGE_MODEL_PLATFORM_MISMATCH, AiPlatformEnum.MIDJOURNEY.getPlatform(), provider.getPlatform());
         }
@@ -485,9 +485,9 @@ public class AiModelServiceImpl implements AiModelService {
     }
 
     /**
-     * 校验绘图模型的平台，与 API 密钥的平台一致
+     * 校验绘图模型的平台，与模型供应商的平台一致
      *
-     * 客户端按 API 密钥的平台创建，而绘图参数按模型的平台构建，两者不一致时会请求错误的平台
+     * 客户端按模型供应商的平台创建，而绘图参数按模型的平台构建，两者不一致时会请求错误的平台
      */
     private static AiPlatformEnum validateImagePlatform(AiModelDO model, AiModelProviderDO provider) {
         if (ObjUtil.notEqual(model.getPlatform(), provider.getPlatform())) {

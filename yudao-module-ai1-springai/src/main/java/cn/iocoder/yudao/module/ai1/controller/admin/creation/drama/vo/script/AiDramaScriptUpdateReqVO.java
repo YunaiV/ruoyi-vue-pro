@@ -33,7 +33,7 @@ public class AiDramaScriptUpdateReqVO {
     @Schema(description = "剧本正文", example = "……")
     private String content;
 
-    @Schema(description = "创作模式", example = "1")
+    @Schema(description = "创作模式，参见 AiDramaScriptCreationModeEnum 枚举", example = "1")
     @InEnum(AiDramaScriptCreationModeEnum.class)
     private Integer creationMode;
 

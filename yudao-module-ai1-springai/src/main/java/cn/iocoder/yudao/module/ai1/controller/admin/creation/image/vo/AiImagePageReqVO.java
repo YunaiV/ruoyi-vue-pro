@@ -16,19 +16,19 @@ public class AiImagePageReqVO extends PageParam {
     @Schema(description = "用户编号", example = "28987")
     private Long userId;
 
-    @Schema(description = "平台", example = "OPENAI")
+    @Schema(description = "平台，参见 AiPlatformEnum 枚举", example = "OPENAI")
     private String platform;
 
-    @Schema(description = "生成方式", example = "20")
+    @Schema(description = "生成方式，参见 AiImageModeEnum 枚举", example = "20")
     private Integer mode;
 
-    @Schema(description = "提示词", example = "1")
+    @Schema(description = "提示词", example = "长城")
     private String prompt;
 
-    @Schema(description = "绘画状态", example = "1")
+    @Schema(description = "绘画状态，参见 AiImageStatusEnum 枚举", example = "20")
     private Integer status;
 
-    @Schema(description = "是否发布", example = "1")
+    @Schema(description = "是否发布", example = "true")
     private Boolean publicStatus;
 
     @Schema(description = "创建时间")

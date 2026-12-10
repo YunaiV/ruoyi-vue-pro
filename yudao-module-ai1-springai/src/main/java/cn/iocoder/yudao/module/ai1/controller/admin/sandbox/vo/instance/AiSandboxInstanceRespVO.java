@@ -25,7 +25,7 @@ public class AiSandboxInstanceRespVO {
     @Schema(description = "是否共享实例：同一用户、同一 Agent 的会话复用，各用会话子目录", requiredMode = Schema.RequiredMode.REQUIRED, example = "false")
     private Boolean shared;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "状态，参见 AiSandboxInstanceStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     private Integer status;
 
     @Schema(description = "最后活跃时间", requiredMode = Schema.RequiredMode.REQUIRED)

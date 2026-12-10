@@ -13,7 +13,6 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
@@ -26,14 +25,13 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 @RestController
 @RequestMapping("/ai1/workflow")
 @Validated
-@Slf4j
 public class AiWorkflowController {
 
     @Resource
     private AiWorkflowService workflowService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建 AI 工作流")
+    @Operation(summary = "新增 AI 工作流")
     @PreAuthorize("@ss.hasPermission('ai1:workflow:create')")
     public CommonResult<Long> createWorkflow(@Valid @RequestBody AiWorkflowSaveReqVO createReqVO) {
         return success(workflowService.createWorkflow(createReqVO));
@@ -57,7 +55,7 @@ public class AiWorkflowController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得 AI 工作流")
+    @Operation(summary = "查询 AI 工作流")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('ai1:workflow:query')")
     public CommonResult<AiWorkflowRespVO> getWorkflow(@RequestParam("id") Long id) {
@@ -66,7 +64,7 @@ public class AiWorkflowController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得 AI 工作流分页")
+    @Operation(summary = "查询 AI 工作流分页")
     @PreAuthorize("@ss.hasPermission('ai1:workflow:query')")
     public CommonResult<PageResult<AiWorkflowRespVO>> getWorkflowPage(@Validated AiWorkflowPageReqVO pageReqVO) {
         PageResult<AiWorkflowDO> pageResult = workflowService.getWorkflowPage(pageReqVO);

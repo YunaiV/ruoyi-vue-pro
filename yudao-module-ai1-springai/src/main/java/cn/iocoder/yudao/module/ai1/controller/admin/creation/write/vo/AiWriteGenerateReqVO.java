@@ -23,7 +23,7 @@ import static cn.iocoder.yudao.module.ai1.enums.creation.write.AiWriteTypeEnum.*
 @Data
 public class AiWriteGenerateReqVO {
 
-    @Schema(description = "写作场景", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "写作场景，参见 AiWriteTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "写作场景不能为空")
     @InEnum(value = AiWriteTypeEnum.class, message = "写作场景必须是 {value}")
     private Integer type;
@@ -38,16 +38,16 @@ public class AiWriteGenerateReqVO {
     @Schema(description = "原文 / 本周完成事项（按场景）", example = "领导我要辞职")
     private String originalContent;
 
-    @Schema(description = "长度", example = "1")
+    @Schema(description = "长度，参见 ai1_write_length 字典", example = "1")
     private Integer length;
 
-    @Schema(description = "格式", example = "1")
+    @Schema(description = "格式，参见 ai1_write_format 字典", example = "1")
     private Integer format;
 
-    @Schema(description = "语气", example = "1")
+    @Schema(description = "语气，参见 ai1_write_tone 字典", example = "1")
     private Integer tone;
 
-    @Schema(description = "输出语言", example = "1")
+    @Schema(description = "输出语言，参见 ai1_write_language 字典", example = "1")
     private Integer language;
 
     @Schema(description = "场景参数（周报、小红书、润色 / 改写、文本翻译使用）")
@@ -94,11 +94,11 @@ public class AiWriteGenerateReqVO {
 
         // ========== 文本翻译 ==========
 
-        @Schema(description = "源语言，1 表示自动检测", example = "1")
+        @Schema(description = "源语言，参见 AiWriteLanguageEnum 枚举，1 表示自动检测", example = "1")
         @InEnum(value = AiWriteLanguageEnum.class, message = "源语言必须是 {value}")
         private Integer sourceLanguage;
 
-        @Schema(description = "目标语言", example = "3")
+        @Schema(description = "目标语言，参见 AiWriteLanguageEnum 枚举", example = "3")
         @InEnum(value = AiWriteLanguageEnum.class, message = "目标语言必须是 {value}")
         private Integer targetLanguage;
 

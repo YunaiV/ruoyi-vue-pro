@@ -26,17 +26,17 @@ tenant-id: {{adminTenantId}}
   }
 }
 
-### 获得运行（轮询：运行 + 节点摘要）
+### 查询运行（轮询：运行 + 节点摘要）
 GET {{baseUrl}}/ai1/workflow/run/get?id=1
 Authorization: {{token}}
 tenant-id: {{adminTenantId}}
 
-### 获得运行的图
+### 查询运行的图
 GET {{baseUrl}}/ai1/workflow/run/get-graph?id=1
 Authorization: {{token}}
 tenant-id: {{adminTenantId}}
 
-### 获得节点运行（输入、输出快照）
+### 查询节点运行（输入、输出快照）
 GET {{baseUrl}}/ai1/workflow/run/get-node?runId=1&nodeKey=llm_1
 Authorization: {{token}}
 tenant-id: {{adminTenantId}}
@@ -46,7 +46,7 @@ POST {{baseUrl}}/ai1/workflow/run/stop?id=1
 Authorization: {{token}}
 tenant-id: {{adminTenantId}}
 
-### 获得运行分页
+### 查询运行分页
 GET {{baseUrl}}/ai1/workflow/run/page?pageNo=1&pageSize=10&workflowId=1
 Authorization: {{token}}
 tenant-id: {{adminTenantId}}

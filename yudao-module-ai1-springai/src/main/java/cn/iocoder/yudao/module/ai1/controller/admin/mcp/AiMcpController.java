@@ -46,13 +46,13 @@ public class AiMcpController {
     // ========== 我的 MCP ==========
 
     @GetMapping("/my-page")
-    @Operation(summary = "获得【我的】MCP 分页", description = "不返回请求头、完整配置，地址去除用户信息、查询参数；需要时通过 get-my 回显")
+    @Operation(summary = "查询【我的】MCP 分页", description = "不返回请求头、完整配置，地址去除用户信息、查询参数；需要时通过 get-my 回显")
     public CommonResult<PageResult<AiMcpRespVO>> getMcpMyPage(@Validated AiMcpPageReqVO pageReqVO) {
         return success(buildMcpPage(mcpService.getMcpPage(pageReqVO.setUserId(getLoginUserId()))));
     }
 
     @PostMapping("/create-my")
-    @Operation(summary = "创建【我的】MCP", description = "STDIO 需要额外拥有 ai1:mcp:stdio 权限，服务端校验；"
+    @Operation(summary = "新增【我的】MCP", description = "STDIO 需要额外拥有 ai1:mcp:stdio 权限，服务端校验；"
             + "至少勾选一个允许的工具，服务端按当前连接配置实时校验，并同时保存工具快照")
     @PreAuthorize("@ss.hasPermission('ai1:mcp:create')")
     public CommonResult<Long> createMcpMy(@Validated({Default.class, AiMcpSaveReqVO.CreateGroup.class})
@@ -80,7 +80,7 @@ public class AiMcpController {
     }
 
     @GetMapping("/get-my")
-    @Operation(summary = "获得【我的】MCP", description = "只有所有者能回显请求头、完整配置")
+    @Operation(summary = "查询【我的】MCP", description = "只有所有者能回显请求头、完整配置")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     public CommonResult<AiMcpRespVO> getMcpMy(@RequestParam("id") Long id) {
         AiMcpDO mcp = mcpService.getMcp(id);
@@ -99,7 +99,7 @@ public class AiMcpController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获得可用 MCP 精简列表", description = "当前用户可绑定的 MCP：启用，且已公开或属于自己")
+    @Operation(summary = "查询可用 MCP 精简列表", description = "当前用户可绑定的 MCP：启用，且已公开或属于自己")
     public CommonResult<List<AiMcpRespVO>> getMcpSimpleList() {
         List<AiMcpDO> list = mcpService.getUsableMcpList(getLoginUserId());
         return success(convertList(list, mcp -> new AiMcpRespVO().setId(mcp.getId()).setName(mcp.getName())
@@ -110,7 +110,7 @@ public class AiMcpController {
     // ========== MCP 市场 ==========
 
     @GetMapping("/market-page")
-    @Operation(summary = "获得 MCP 市场分页", description = "只包含已公开且启用的 MCP；只返回摘要，不返回地址、请求头、环境变量等连接配置")
+    @Operation(summary = "查询 MCP 市场分页", description = "只包含已公开且启用的 MCP；只返回摘要，不返回地址、请求头、环境变量等连接配置")
     public CommonResult<PageResult<AiMcpRespVO>> getMcpMarketPage(@Validated AiMcpPageReqVO pageReqVO) {
         PageResult<AiMcpDO> pageResult = mcpService.getMcpPage(pageReqVO.setUserId(null).setPublicStatus(true)
                 .setStatus(CommonStatusEnum.ENABLE.getStatus()));
@@ -125,7 +125,7 @@ public class AiMcpController {
     // ========== MCP 管理（控制台）：只保留查询与公开、不公开 ==========
 
     @PutMapping("/update-public-status")
-    @Operation(summary = "公开、不公开 MCP 到市场", description = "公开条件：启用，且所有者已勾选允许的工具")
+    @Operation(summary = "上架、下架 MCP 市场", description = "公开条件：启用，且所有者已勾选允许的工具")
     @Parameter(name = "id", description = "编号", required = true)
     @Parameter(name = "publicStatus", description = "是否公开", required = true)
     @PreAuthorize("@ss.hasPermission('ai1:mcp:public')")
@@ -136,7 +136,7 @@ public class AiMcpController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得 MCP", description = "控制台查询：不返回请求头、环境变量等连接配置，地址去除查询参数")
+    @Operation(summary = "查询 MCP", description = "控制台查询：不返回请求头、环境变量等连接配置，地址去除查询参数")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('ai1:mcp:query')")
     public CommonResult<AiMcpRespVO> getMcp(@RequestParam("id") Long id) {
@@ -149,7 +149,7 @@ public class AiMcpController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得 MCP 分页", description = "控制台查询：不返回请求头、环境变量等连接配置，地址去除查询参数")
+    @Operation(summary = "查询 MCP 分页", description = "控制台查询：不返回请求头、环境变量等连接配置，地址去除查询参数")
     @PreAuthorize("@ss.hasPermission('ai1:mcp:query')")
     public CommonResult<PageResult<AiMcpRespVO>> getMcpPage(@Validated AiMcpPageReqVO pageReqVO) {
         return success(buildMcpPage(mcpService.getMcpPage(pageReqVO)));

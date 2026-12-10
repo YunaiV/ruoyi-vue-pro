@@ -105,10 +105,16 @@ public class AiChatUtils {
         return AZURE_REASONING_MODELS.contains(OpenAiDelegateChatModel.getBaseModel(deploymentName));
     }
 
+    /**
+     * 构建 ChatOptions：不带工具，Prompt 不含 Media，不配置思考
+     */
     public static ChatOptions buildChatOptions(AiPlatformEnum platform, String model, Double temperature, Integer maxTokens) {
         return buildChatOptions(platform, model, temperature, maxTokens, null, null);
     }
 
+    /**
+     * 构建 ChatOptions：带工具，Prompt 不含 Media，不配置思考
+     */
     public static ChatOptions buildChatOptions(AiPlatformEnum platform, String model, Double temperature, Integer maxTokens,
                                                List<ToolCallback> toolCallbacks, Map<String, Object> toolContext) {
         return buildChatOptions(platform, model, temperature, maxTokens, toolCallbacks, toolContext, false);
@@ -282,6 +288,13 @@ public class AiChatUtils {
         }
     }
 
+    /**
+     * 按消息类型构建 Message：支持 user、assistant、system；tool 与未知类型抛出异常
+     *
+     * @param type    消息类型，取 {@link MessageType} 的值
+     * @param content 消息内容
+     * @return 消息
+     */
     public static Message buildMessage(String type, String content) {
         if (MessageType.USER.getValue().equals(type)) {
             return new UserMessage(content);
@@ -298,6 +311,9 @@ public class AiChatUtils {
         throw new IllegalArgumentException(StrUtil.format("未知消息类型({})", type));
     }
 
+    /**
+     * 构建通用的工具上下文：当前线程的登录用户、租户编号
+     */
     public static Map<String, Object> buildCommonToolContext() {
         Map<String, Object> context = new HashMap<>();
         context.put(TOOL_CONTEXT_LOGIN_USER, SecurityFrameworkUtils.getLoginUser());
@@ -305,6 +321,12 @@ public class AiChatUtils {
         return context;
     }
 
+    /**
+     * 读取对话响应的正文
+     *
+     * @param response 对话响应
+     * @return 正文；响应或输出为空时返回 null
+     */
     @SuppressWarnings("ConstantValue")
     public static String getChatResponseContent(ChatResponse response) {
         if (response == null
@@ -315,6 +337,12 @@ public class AiChatUtils {
         return response.getResult().getOutput().getText();
     }
 
+    /**
+     * 读取对话响应的思考内容：按平台从专属消息、元数据或 ReasoningPart 中取
+     *
+     * @param response 对话响应
+     * @return 思考内容；没有时返回 null
+     */
     @SuppressWarnings("ConstantValue")
     public static String getChatResponseReasoningContent(ChatResponse response) {
         if (response == null

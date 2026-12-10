@@ -22,7 +22,7 @@ public interface AiSkillService {
     // ========== 我的 ==========
 
     /**
-     * 创建【我的】技能，并生成 SKILL.md、scripts/、reference/
+     * 新增【我的】技能，并生成 SKILL.md、scripts/、reference/
      *
      * @param createReqVO 创建信息
      * @param userId      用户编号
@@ -85,7 +85,7 @@ public interface AiSkillService {
     void updateSkillPublicStatus(Long id, Boolean publicStatus);
 
     /**
-     * 获得技能
+     * 查询技能
      *
      * @param id 编号
      * @return 技能
@@ -101,7 +101,7 @@ public interface AiSkillService {
     AiSkillDO validateSkillExists(Long id);
 
     /**
-     * 获得技能分页
+     * 查询技能分页
      *
      * @param pageReqVO 分页查询
      * @return 技能分页
@@ -109,7 +109,7 @@ public interface AiSkillService {
     PageResult<AiSkillDO> getSkillPage(AiSkillPageReqVO pageReqVO);
 
     /**
-     * 获得技能列表
+     * 按编号查询技能列表
      *
      * @param ids 编号集合
      * @return 技能列表
@@ -119,7 +119,7 @@ public interface AiSkillService {
     // ========== Agent 绑定 ==========
 
     /**
-     * 获得指定用户可用的技能列表：启用，且已公开或属于该用户
+     * 查询指定用户可用的技能列表：启用，且已公开或属于该用户
      *
      * @param userId 用户编号；为空表示管理后台，只包含已公开的技能
      * @return 技能列表
@@ -144,7 +144,7 @@ public interface AiSkillService {
     // ========== 对话 ==========
 
     /**
-     * 获得会话用户可用的 Agent 技能；同名歧义的技能不返回
+     * 查询会话用户可用的 Agent 技能；同名歧义的技能不返回
      *
      * @param agent  Agent
      * @param userId 会话发起用户编号

@@ -17,7 +17,7 @@ import java.util.List;
 public interface AiSandboxConfigService {
 
     /**
-     * 创建沙箱配置
+     * 新增沙箱配置
      *
      * @param createReqVO 创建信息
      * @return 编号
@@ -47,7 +47,7 @@ public interface AiSandboxConfigService {
     void deleteSandboxConfig(Long id);
 
     /**
-     * 获得沙箱配置
+     * 查询沙箱配置
      *
      * @param id 编号
      * @return 沙箱配置
@@ -55,7 +55,7 @@ public interface AiSandboxConfigService {
     AiSandboxConfigDO getSandboxConfig(Long id);
 
     /**
-     * 获得沙箱配置分页
+     * 查询沙箱配置分页
      *
      * @param pageReqVO 分页查询
      * @return 沙箱配置分页
@@ -63,14 +63,14 @@ public interface AiSandboxConfigService {
     PageResult<AiSandboxConfigDO> getSandboxConfigPage(AiSandboxConfigPageReqVO pageReqVO);
 
     /**
-     * 获得全部沙箱配置，用于管理端筛选
+     * 查询全部沙箱配置列表，用于管理端筛选
      *
      * @return 沙箱配置列表
      */
     List<AiSandboxConfigDO> getSandboxConfigList();
 
     /**
-     * 获得指定用户可绑定的沙箱配置：已开启、已接入，且用户在可用用户内
+     * 查询指定用户可绑定的沙箱配置列表：已开启、已接入，且用户在可用用户内
      *
      * @param userId 用户编号
      * @return 沙箱配置列表
@@ -87,7 +87,7 @@ public interface AiSandboxConfigService {
     AiSandboxConfigDO validateSandboxConfigUsable(Long id, Long userId);
 
     /**
-     * 获得沙箱配置对指定用户不可用的原因
+     * 查询沙箱配置对指定用户不可用的原因
      *
      * @param config 沙箱配置，可为空
      * @param userId 用户编号
@@ -96,7 +96,7 @@ public interface AiSandboxConfigService {
     String getSandboxConfigUnusableReason(AiSandboxConfigDO config, Long userId);
 
     /**
-     * 获得工作目录根不可用的原因：须是部署配置 yudao.ai1.sandbox.workspace-base 下直属的真实目录（不是符号链接）；
+     * 查询工作目录根不可用的原因：须是部署配置 yudao.ai1.sandbox.workspace-base 下直属的真实目录（不是符号链接）；
      * 未配置基准时沙箱一律不可用
      *
      * @param workspaceRoot 工作目录根

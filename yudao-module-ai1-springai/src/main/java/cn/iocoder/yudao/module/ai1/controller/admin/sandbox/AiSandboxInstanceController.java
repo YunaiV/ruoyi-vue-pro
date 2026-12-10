@@ -49,7 +49,7 @@ public class AiSandboxInstanceController {
     private AdminUserApi adminUserApi;
 
     @GetMapping("/page")
-    @Operation(summary = "获得沙箱实例分页", description = "沙箱实例页签使用：可按沙箱配置筛选，已回收的实例仍可查，附带所属的未删除会话")
+    @Operation(summary = "查询沙箱实例分页", description = "沙箱实例页签使用：可按沙箱配置筛选，已回收的实例仍可查，附带所属的未删除会话")
     @PreAuthorize("@ss.hasPermission('ai1:sandbox:query')")
     public CommonResult<PageResult<AiSandboxInstanceRespVO>> getSandboxInstancePage(@Validated AiSandboxInstancePageReqVO pageReqVO) {
         PageResult<AiSandboxInstanceDO> pageResult = sandboxInstanceService.getSandboxInstancePage(pageReqVO);

@@ -132,6 +132,15 @@ public class AiWorkflowConfirmNodeHandler implements AiWorkflowNodeHandler {
         return result;
     }
 
+    /**
+     * 按字段类型规整一个非空的表单值：数字、布尔、单选、文本，不合法时抛出业务异常
+     *
+     * @param type    字段类型
+     * @param label   字段名称，用于提示
+     * @param value   提交的值
+     * @param options 单选的可选值
+     * @return 规整后的值
+     */
     private static Object convertValue(String type, String label, Object value, Object options) {
         // 1. 数字
         if (CONFIRM_FIELD_TYPE_NUMBER.equals(type)) {

@@ -21,7 +21,7 @@ public interface AiDramaProjectService {
     // ========== 我的项目 ==========
 
     /**
-     * 创建项目
+     * 新增项目
      *
      * @param userId 用户编号
      * @param createReqVO 创建信息
@@ -30,7 +30,7 @@ public interface AiDramaProjectService {
     Long createProject(Long userId, AiDramaProjectSaveReqVO createReqVO);
 
     /**
-     * 修改我的项目
+     * 更新我的项目
      *
      * @param userId 用户编号
      * @param updateReqVO 修改信息
@@ -38,7 +38,7 @@ public interface AiDramaProjectService {
     void updateProjectMy(Long userId, AiDramaProjectSaveReqVO updateReqVO);
 
     /**
-     * 修改项目的状态：剧本变更、分镜就绪时由剧本、分镜流程调用；编辑步骤由前端维护，不保存
+     * 更新项目的状态：剧本变更、分镜就绪时由剧本、分镜流程调用；编辑步骤由前端维护，不保存
      *
      * @param id 编号
      * @param status 状态，参见 {@link cn.iocoder.yudao.module.ai1.enums.creation.drama.AiDramaProjectStatusEnum}
@@ -54,7 +54,7 @@ public interface AiDramaProjectService {
     void deleteProjectMy(Long id, Long userId);
 
     /**
-     * 获得我的项目分页
+     * 查询我的项目分页
      *
      * @param userId 用户编号
      * @param pageReqVO 分页查询
@@ -82,7 +82,7 @@ public interface AiDramaProjectService {
     // ========== 公开广场 ==========
 
     /**
-     * 获得公开项目分页：已公开且成片已完成
+     * 查询公开项目分页：已公开且成片已完成
      *
      * @param pageReqVO 分页查询
      * @return 分页
@@ -90,7 +90,7 @@ public interface AiDramaProjectService {
     PageResult<AiDramaProjectDO> getProjectPublicPage(AiDramaProjectPublicPageReqVO pageReqVO);
 
     /**
-     * 获得公开项目
+     * 查询公开项目
      *
      * @param id 编号
      * @return 项目
@@ -100,7 +100,7 @@ public interface AiDramaProjectService {
     // ========== 管理 ==========
 
     /**
-     * 获得项目分页
+     * 查询项目分页
      *
      * @param pageReqVO 分页查询
      * @return 分页
@@ -108,7 +108,7 @@ public interface AiDramaProjectService {
     PageResult<AiDramaProjectDO> getProjectPage(AiDramaProjectPageReqVO pageReqVO);
 
     /**
-     * 获得项目
+     * 查询项目
      *
      * @param id 编号
      * @return 项目
@@ -124,15 +124,15 @@ public interface AiDramaProjectService {
     AiDramaProjectDO validateProjectExists(Long id);
 
     /**
-     * 获得项目列表
+     * 按编号查询项目列表
      *
-     * @param ids 编号
+     * @param ids 编号数组
      * @return 项目列表
      */
     List<AiDramaProjectDO> getProjectList(Collection<Long> ids);
 
     /**
-     * 获得用户的项目列表
+     * 查询用户的项目列表
      *
      * @param userId 用户编号
      * @return 项目列表
@@ -140,7 +140,7 @@ public interface AiDramaProjectService {
     List<AiDramaProjectDO> getProjectListByUserId(Long userId);
 
     /**
-     * 修改项目的公开状态
+     * 更新项目的公开状态
      *
      * @param updateReqVO 修改信息
      */
@@ -161,7 +161,7 @@ public interface AiDramaProjectService {
     void recomposeProject(Long id);
 
     /**
-     * 获得成片需要重新合成的原因：成片使用的镜头视频被替换（重新生成成功、选用或恢复历史视频）、使用的镜头被删除，
+     * 查询成片需要重新合成的原因：成片使用的镜头视频被替换（重新生成成功、选用或恢复历史视频）、使用的镜头被删除，
      * 提交合成后同一剧本版本新增了已完成视频的镜头，或当前剧本版本的分镜已有完成视频而成片未使用该版本；
      * 只改镜头文字、合成时只选部分镜头或调整顺序不算
      *
@@ -173,7 +173,7 @@ public interface AiDramaProjectService {
     String getComposeStaleReason(AiDramaProjectDO project, List<AiDramaStoryboardDO> storyboards, Long currentScriptId);
 
     /**
-     * 获得成片的生成任务分页：有成片状态的项目
+     * 查询成片的生成任务分页：有成片状态的项目
      *
      * @param pageParam 分页参数
      * @param reqVO 筛选条件

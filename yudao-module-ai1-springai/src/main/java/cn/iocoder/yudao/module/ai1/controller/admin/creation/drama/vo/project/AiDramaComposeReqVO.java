@@ -26,12 +26,12 @@ public class AiDramaComposeReqVO {
     @Size(min = 2, message = "至少选择 2 个已完成的镜头")
     private List<Long> storyboardIds;
 
-    @Schema(description = "画幅", requiredMode = Schema.RequiredMode.REQUIRED, example = "9:16")
+    @Schema(description = "画幅，参见 AiDramaAspectRatioEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "9:16")
     @NotBlank(message = "画幅不能为空")
     @InEnum(AiDramaAspectRatioEnum.class)
     private String aspectRatio;
 
-    @Schema(description = "转场类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "转场类型，参见 AiDramaTransitionTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "转场类型不能为空")
     @InEnum(AiDramaTransitionTypeEnum.class)
     private Integer transitionType;

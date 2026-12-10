@@ -25,7 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-@Schema(description = "管理后台 - API 模型新增/修改 Request VO")
+@Schema(description = "管理后台 - AI 模型新增/修改 Request VO")
 @Data
 public class AiModelSaveReqVO {
 
@@ -36,7 +36,7 @@ public class AiModelSaveReqVO {
     @NotNull(message = "模型供应商编号不能为空")
     private Long providerId;
 
-    @Schema(description = "模型名字", requiredMode = Schema.RequiredMode.REQUIRED, example = "张三")
+    @Schema(description = "模型名字", requiredMode = Schema.RequiredMode.REQUIRED, example = "DeepSeek V4 Pro")
     @NotEmpty(message = "模型名字不能为空")
     @Size(max = 64, message = "模型名字不能超过 64 个字符")
     private String name;
@@ -54,12 +54,12 @@ public class AiModelSaveReqVO {
     @Size(max = 100, message = "模型标识不能超过 100 个字符")
     private String model;
 
-    @Schema(description = "模型平台", requiredMode = Schema.RequiredMode.REQUIRED, example = "OPENAI")
+    @Schema(description = "模型平台，参见 AiPlatformEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "OPENAI")
     @NotEmpty(message = "模型平台不能为空")
     @InEnum(AiPlatformEnum.class)
     private String platform;
 
-    @Schema(description = "模型类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "模型类型，参见 AiModelTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "模型类型不能为空")
     @InEnum(AiModelTypeEnum.class)
     private Integer type;
@@ -68,7 +68,7 @@ public class AiModelSaveReqVO {
     @NotNull(message = "排序不能为空")
     private Integer sort;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @InEnum(CommonStatusEnum.class)
     @NotNull(message = "状态不能为空")
     private Integer status;
@@ -85,7 +85,7 @@ public class AiModelSaveReqVO {
     @Min(value = 0, message = "输出 Token 上限不能小于 0")
     private Integer maxOutputTokens;
 
-    @Schema(description = "输入模态数组", example = "[\"text\", \"image\"]")
+    @Schema(description = "输入模态数组，参见 AiModelInputModalityEnum 枚举", example = "[\"text\", \"image\"]")
     @InEnum(AiModelInputModalityEnum.class)
     private List<String> inputModalities;
 

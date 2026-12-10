@@ -62,7 +62,7 @@ public interface AiSandboxInstanceService {
     void updateSandboxActiveTime(AiSandboxRuntimeBO runtime);
 
     /**
-     * 获得沙箱实例分页
+     * 查询沙箱实例分页
      *
      * @param pageReqVO 分页查询
      * @return 沙箱实例分页
@@ -70,7 +70,7 @@ public interface AiSandboxInstanceService {
     PageResult<AiSandboxInstanceDO> getSandboxInstancePage(AiSandboxInstancePageReqVO pageReqVO);
 
     /**
-     * 获得指定配置下未回收（初始化、使用中）的实例
+     * 查询指定配置下未回收（初始化、使用中）的实例列表
      *
      * @param sandboxConfigIds 沙箱配置编号集合
      * @return 实例列表
@@ -78,7 +78,7 @@ public interface AiSandboxInstanceService {
     List<AiSandboxInstanceDO> getUnrecycledSandboxInstanceList(Collection<Long> sandboxConfigIds);
 
     /**
-     * 获得实例关联的未删除会话：沙箱实例列表展示使用；共享实例可能关联多个会话
+     * 查询实例关联的未删除会话：沙箱实例列表展示使用；共享实例可能关联多个会话
      *
      * @param instanceIds 实例编号集合
      * @return 实例编号 → 会话列表

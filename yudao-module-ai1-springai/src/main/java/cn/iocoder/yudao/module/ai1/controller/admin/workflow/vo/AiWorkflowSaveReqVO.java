@@ -20,14 +20,14 @@ public class AiWorkflowSaveReqVO {
     @NotEmpty(message = "工作流名称不能为空")
     private String name;
 
-    @Schema(description = "备注", example = "FLOW")
+    @Schema(description = "备注", example = "售后问答流程")
     private String remark;
 
     @Schema(description = "工作流模型", requiredMode = Schema.RequiredMode.REQUIRED, example = "{}")
     @NotEmpty(message = "工作流模型不能为空")
     private String graph;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "FLOW")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     @NotNull(message = "状态不能为空")
     private Integer status;
 

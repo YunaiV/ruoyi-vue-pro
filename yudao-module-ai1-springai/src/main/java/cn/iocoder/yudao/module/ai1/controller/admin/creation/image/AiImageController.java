@@ -42,21 +42,21 @@ public class AiImageController {
     private AiImageService imageService;
 
     @GetMapping("/my-page")
-    @Operation(summary = "获取【我的】绘图分页")
+    @Operation(summary = "查询【我的】绘图分页")
     public CommonResult<PageResult<AiImageRespVO>> getImagePageMy(@Validated PageParam pageReqVO) {
         PageResult<AiImageDO> pageResult = imageService.getImageMyPage(getLoginUserId(), pageReqVO);
         return success(BeanUtils.toBean(pageResult, AiImageRespVO.class, AiImageController::clearMyResp));
     }
 
     @GetMapping("/market-page")
-    @Operation(summary = "获取图片市场分页")
+    @Operation(summary = "查询图片市场分页")
     public CommonResult<PageResult<AiImageRespVO>> getImageMarketPage(@Validated AiImagePublicPageReqVO pageReqVO) {
         PageResult<AiImageDO> pageResult = imageService.getImagePublicPage(pageReqVO);
         return success(BeanUtils.toBean(pageResult, AiImageRespVO.class, AiImageController::clearPublicResp));
     }
 
     @GetMapping("/market-detail")
-    @Operation(summary = "获取图片市场详情")
+    @Operation(summary = "查询图片市场详情")
     @Parameter(name = "id", required = true, description = "绘画编号", example = "1024")
     public CommonResult<AiImageRespVO> getImageMarketDetail(@RequestParam("id") Long id) {
         AiImageDO image = imageService.getImagePublic(id);
@@ -73,7 +73,7 @@ public class AiImageController {
     }
 
     @GetMapping("/get-my")
-    @Operation(summary = "获取【我的】绘图记录", description = "包含按钮动作、局部重绘产生的子任务")
+    @Operation(summary = "查询【我的】绘图记录", description = "包含按钮动作、局部重绘产生的子任务")
     @Parameter(name = "id", required = true, description = "绘画编号", example = "1024")
     public CommonResult<AiImageRespVO> getImageMy(@RequestParam("id") Long id) {
         AiImageDO image = imageService.getImage(id);
@@ -96,7 +96,7 @@ public class AiImageController {
     }
 
     @GetMapping("/my-list-by-ids")
-    @Operation(summary = "获取【我的】绘图记录列表")
+    @Operation(summary = "按编号查询【我的】绘图记录列表")
     @Parameter(name = "ids", required = true, description = "绘画编号数组", example = "1024,2048")
     public CommonResult<List<AiImageRespVO>> getImageListMyByIds(@RequestParam("ids") List<Long> ids) {
         List<AiImageDO> imageList = imageService.getImageList(ids);
@@ -169,7 +169,7 @@ public class AiImageController {
     // ================ 图片生成管理 ================
 
     @GetMapping("/page")
-    @Operation(summary = "获得绘画分页")
+    @Operation(summary = "查询绘画分页")
     @PreAuthorize("@ss.hasPermission('ai1:image:query')")
     public CommonResult<PageResult<AiImageRespVO>> getImagePage(@Validated AiImagePageReqVO pageReqVO) {
         PageResult<AiImageDO> pageResult = imageService.getImagePage(pageReqVO);
@@ -177,7 +177,7 @@ public class AiImageController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得绘画", description = "任务详情：包含按钮动作、局部重绘产生的子任务")
+    @Operation(summary = "查询绘画", description = "任务详情：包含按钮动作、局部重绘产生的子任务")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('ai1:image:query')")
     public CommonResult<AiImageRespVO> getImage(@RequestParam("id") Long id) {

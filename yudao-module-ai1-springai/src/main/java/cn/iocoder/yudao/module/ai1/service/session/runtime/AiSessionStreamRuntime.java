@@ -532,6 +532,9 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         submit(messageId, agentId, sessionId, "", null, false, true);
     }
 
+    /**
+     * 投递生成任务：组装任务字段后写入任务队列
+     */
     private void submit(Long messageId, Long agentId, Long sessionId, String content,
                         List<String> attachmentUrls, boolean continuation, boolean modelOnly) {
         // 1. 组装任务字段
@@ -1093,7 +1096,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         String errorNotice = null;
         if (stopNotice != null) {
             // 3.1 停止：保留已生成的内容；人工停止为「已停止」，节点停机中断为「失败」并另写 error
-            log.info("[executeTask][助手消息({}) 生成已停止：{}]", messageId, stopNotice);
+            log.info("[runTask][助手消息({}) 生成已停止：{}]", messageId, stopNotice);
             boolean terminated = TERMINATED_NOTICE.equals(stopNotice);
             status = terminated ? AiSessionMessageStatusEnum.STOPPED.getStatus() : AiSessionMessageStatusEnum.FAILED.getStatus();
             errorNotice = terminated ? null : stopNotice;
@@ -1102,7 +1105,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
             if (!lock.isHeldByThread(workerThreadId)) {
                 return null;
             }
-            log.warn("[executeTask][助手消息({}) 生成失败]", messageId, failure);
+            log.warn("[runTask][助手消息({}) 生成失败]", messageId, failure);
             status = AiSessionMessageStatusEnum.FAILED.getStatus();
             errorNotice = failure instanceof ContextTooLongException ? CONTEXT_TOO_LONG_MESSAGE : FAILED_NOTICE;
         } else {

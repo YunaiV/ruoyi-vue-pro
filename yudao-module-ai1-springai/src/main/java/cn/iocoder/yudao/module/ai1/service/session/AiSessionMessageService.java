@@ -73,7 +73,7 @@ public interface AiSessionMessageService {
     // ========== 查询 ==========
 
     /**
-     * 获得消息
+     * 查询会话消息
      *
      * @param id 编号
      * @return 消息
@@ -81,7 +81,7 @@ public interface AiSessionMessageService {
     AiSessionMessageDO getSessionMessage(Long id);
 
     /**
-     * 获得会话的消息列表，按编号升序
+     * 查询会话的消息列表，按编号升序
      *
      * @param sessionId 会话编号
      * @return 消息列表
@@ -89,7 +89,7 @@ public interface AiSessionMessageService {
     List<AiSessionMessageDO> getSessionMessageListBySessionId(Long sessionId);
 
     /**
-     * 获得会话消息分页，按编号倒序取最新页，页内按时间正序
+     * 查询会话消息分页，按编号倒序取最新页，页内按时间正序
      *
      * @param pageReqVO 分页查询
      * @return 消息分页
@@ -97,7 +97,7 @@ public interface AiSessionMessageService {
     PageResult<AiSessionMessageDO> getSessionMessagePage(AiSessionMessagePageReqVO pageReqVO);
 
     /**
-     * 获得会话的消息数
+     * 查询会话的消息数
      *
      * @param sessionIds 会话编号集合
      * @return 会话编号 => 消息数
@@ -115,7 +115,7 @@ public interface AiSessionMessageService {
     // ========== 内部：生成 worker 使用 ==========
 
     /**
-     * 获得会话中编号在 (minId, maxId) 之间的全部普通消息，不含上下文摘要
+     * 查询会话中编号在 (minId, maxId) 之间的全部普通消息，不含上下文摘要
      *
      * @param sessionId 会话编号
      * @param minId     最小编号（不含），即摘要的覆盖边界；没有摘要时传 0
@@ -125,7 +125,7 @@ public interface AiSessionMessageService {
     List<AiSessionMessageDO> getNormalSessionMessageList(Long sessionId, Long minId, Long maxId);
 
     /**
-     * 获得助手消息所在轮次的原提问：会话中编号小于该助手消息的最后一条 user 消息；续接时多次提问也是同一条
+     * 查询助手消息所在轮次的原提问：会话中编号小于该助手消息的最后一条 user 消息；续接时多次提问也是同一条
      *
      * @param sessionId 会话编号
      * @param messageId 助手消息编号（不含）
@@ -134,7 +134,7 @@ public interface AiSessionMessageService {
     AiSessionMessageDO getLastUserSessionMessage(Long sessionId, Long messageId);
 
     /**
-     * 获得会话最新的一条上下文摘要
+     * 查询会话最新的一条上下文摘要
      *
      * @param sessionId 会话编号
      * @return 摘要消息；没有时返回 null
@@ -157,7 +157,7 @@ public interface AiSessionMessageService {
     AiSessionMessageDO createCompactSummaryMessage(Long assistantMessageId, AiSessionMessageDO summary, Runnable executionChecker);
 
     /**
-     * 按请求编号获得会话的上下文摘要，用于摘要落库结果未知时的确认
+     * 按请求编号查询会话的上下文摘要，用于摘要落库结果未知时的确认
      *
      * @param sessionId 会话编号
      * @param requestId 请求编号
@@ -166,7 +166,7 @@ public interface AiSessionMessageService {
     AiSessionMessageDO getCompactSummaryMessageByRequestId(Long sessionId, String requestId);
 
     /**
-     * 获得会话中生成中的助手消息编号列表
+     * 查询会话中生成中的助手消息编号列表
      *
      * @param sessionId 会话编号
      * @return 消息编号列表
@@ -174,7 +174,7 @@ public interface AiSessionMessageService {
     List<Long> getGeneratingAssistantMessageIdList(Long sessionId);
 
     /**
-     * 获得会话中编号在 id 之后的第一条助手消息，不限状态：跟随会话的连接按它逐条转发新的回复，
+     * 查询会话中编号在 id 之后的第一条助手消息，不限状态：跟随会话的连接按它逐条转发新的回复，
      * 已结束的也不漏（例如在两次复查之间就结束的自动续轮）
      *
      * @param sessionId 会话编号
@@ -202,7 +202,7 @@ public interface AiSessionMessageService {
     // ========== 内部：子 Agent 使用 ==========
 
     /**
-     * 创建消息：子会话的提问与 assistant 占位、自动续轮的 assistant 占位
+     * 新增会话消息：子会话的提问与 assistant 占位、自动续轮的 assistant 占位
      *
      * @param message 消息
      * @return 编号
@@ -210,7 +210,7 @@ public interface AiSessionMessageService {
     Long createSessionMessage(AiSessionMessageDO message);
 
     /**
-     * 获得多个会话的助手消息列表
+     * 查询多个会话的助手消息列表
      *
      * @param sessionIds 会话编号集合
      * @return 助手消息列表
@@ -227,7 +227,7 @@ public interface AiSessionMessageService {
     AiSessionMessageDO lockGeneratingAssistantMessage(Long id, Long sessionId);
 
     /**
-     * 修改仍在生成中的助手消息的分块，不做其他处理：已有终态时不改动
+     * 更新仍在生成中的助手消息的分块，不做其他处理：已有终态时不改动
      *
      * @param id    助手消息编号
      * @param parts 分块
@@ -237,7 +237,7 @@ public interface AiSessionMessageService {
     // ========== 内部：长期记忆归档使用 ==========
 
     /**
-     * 获得多个会话中，编号大于 id 的第一条指定状态的消息
+     * 查询多个会话中，编号大于 id 的第一条指定状态的消息
      *
      * @param sessionIds 会话编号集合
      * @param status     状态
@@ -247,7 +247,7 @@ public interface AiSessionMessageService {
     AiSessionMessageDO getFirstSessionMessageBySessionIdsAndStatusAndIdGt(Collection<Long> sessionIds, Integer status, Long id);
 
     /**
-     * 获得多个会话中，编号在 (minId, maxId) 之间的指定状态消息，按编号升序
+     * 查询多个会话中，编号在 (minId, maxId) 之间的指定状态消息，按编号升序
      *
      * @param sessionIds 会话编号集合
      * @param status     状态
@@ -260,7 +260,7 @@ public interface AiSessionMessageService {
                                                                                     Long minId, Long maxId, Integer limit);
 
     /**
-     * 获得多个会话中指定状态的最大消息编号
+     * 查询多个会话中指定状态的最大消息编号
      *
      * @param sessionIds 会话编号集合
      * @param status     消息状态

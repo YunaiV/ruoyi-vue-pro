@@ -23,7 +23,7 @@ public interface AiSpeechService {
     Long generateSpeech(Long userId, AiSpeechGenerateReqVO reqVO);
 
     /**
-     * 获得【我的】语音分页
+     * 查询【我的】语音分页
      *
      * @param userId 用户编号
      * @param pageReqVO 分页查询
@@ -32,7 +32,7 @@ public interface AiSpeechService {
     PageResult<AiSpeechDO> getSpeechMyPage(Long userId, PageParam pageReqVO);
 
     /**
-     * 获得【我的】语音：生成中的，先同步一次结果
+     * 查询【我的】语音：生成中的，先同步一次结果
      *
      * @param id 编号
      * @param userId 用户编号
@@ -51,7 +51,7 @@ public interface AiSpeechService {
     // ========== 语音生成管理 ==========
 
     /**
-     * 获得语音分页
+     * 查询语音分页
      *
      * @param pageReqVO 分页查询
      * @return 语音分页
@@ -59,7 +59,7 @@ public interface AiSpeechService {
     PageResult<AiSpeechDO> getSpeechPage(AiSpeechPageReqVO pageReqVO);
 
     /**
-     * 获得语音
+     * 查询语音
      *
      * @param id 编号
      * @return 语音

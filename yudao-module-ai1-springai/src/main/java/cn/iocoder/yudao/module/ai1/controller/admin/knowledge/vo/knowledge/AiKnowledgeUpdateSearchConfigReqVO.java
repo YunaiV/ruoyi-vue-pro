@@ -5,7 +5,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
-@Schema(description = "管理后台 - AI 知识库保存检索配置（召回测试“保存为库配置”）Request VO")
+@Schema(description = "管理后台 - AI 知识库更新检索配置（召回测试“保存为库配置”）Request VO")
 @Data
 public class AiKnowledgeUpdateSearchConfigReqVO {
 

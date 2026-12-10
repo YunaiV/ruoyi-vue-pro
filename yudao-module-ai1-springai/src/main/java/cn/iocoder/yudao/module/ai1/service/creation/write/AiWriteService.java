@@ -16,7 +16,7 @@ import reactor.core.publisher.Flux;
 public interface AiWriteService {
 
     /**
-     * 生成写作内容
+     * 生成写作内容（流式）
      *
      * @param generateReqVO 作文生成请求参数
      * @param userId        用户编号
@@ -32,7 +32,7 @@ public interface AiWriteService {
     void deleteWrite(Long id);
 
     /**
-     * 获得写作
+     * 查询写作
      *
      * @param id 编号
      * @return AI 写作
@@ -40,7 +40,7 @@ public interface AiWriteService {
     AiWriteDO getWrite(Long id);
 
     /**
-     * 获得写作分页
+     * 查询写作分页
      *
      * @param pageReqVO 分页查询
      * @return AI 写作分页

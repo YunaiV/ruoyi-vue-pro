@@ -156,7 +156,8 @@ public class AiSandboxSkillSnapshotManager {
 
     /**
      * 共享实例：校验并移除其它会话的过期快照。同一用户、同一 Agent 当前可用的技能相同，除与本轮快照指纹相同的目录外，
-     * 其它内容（异指纹的快照、未完成的临时目录、非目录项）都已过期。调用方须持有实例的同步锁：期间没有其它同步在写入
+     * 其它内容（异指纹的快照、未完成的临时目录、非目录项）都已过期。调用方不加锁，在写入本会话的快照之后再调用本方法校验，
+     * 见 {@link AiSandboxInstanceServiceImpl} 的技能快照同步
      *
      * 1. 正在执行的会话：仍在使用自己的快照，不移除；有过期内容时返回原因，由调用方让本轮不可用，待其完成后重试
      * 2. 其它会话：移除过期内容；无法移除时返回原因
@@ -220,6 +221,13 @@ public class AiSandboxSkillSnapshotManager {
     record SkillFiles(AiSkillDO skill, TreeMap<String, AiSkillFileDO> files, String description) {
     }
 
+    /**
+     * 读取会话用户当前可用的技能及其文件：名称不能作为目录名、文件树不合法或缺少 SKILL.md 的技能跳过
+     *
+     * @param agent  Agent
+     * @param userId 会话用户编号
+     * @return 技能及其文件，按技能名称排序；Agent 未开启技能时为空
+     */
     private List<SkillFiles> loadSkills(AiAgentDO agent, Long userId) {
         if (!Boolean.TRUE.equals(agent.getSkillEnabled()) || CollUtil.isEmpty(agent.getSkillIds())) {
             return List.of();
@@ -293,6 +301,9 @@ public class AiSandboxSkillSnapshotManager {
                 && !StrUtil.endWithAny(name, " ", ".");
     }
 
+    /**
+     * 解析 SKILL.md 头信息中的 description；解析失败时返回 null，不影响快照
+     */
     private static String parseDescription(String content) {
         try {
             return AiSkillUtils.parseFrontmatter(content).get("description");
@@ -320,16 +331,25 @@ public class AiSandboxSkillSnapshotManager {
         return HexUtil.encodeHexStr(digest.digest()).substring(0, FINGERPRINT_LENGTH);
     }
 
+    /**
+     * 把一段文本计入指纹，末尾追加分隔字节，避免相邻文本拼接后产生歧义
+     */
     private static void update(MessageDigest digest, String text) {
         digest.update(text.getBytes(StandardCharsets.UTF_8));
         digest.update((byte) 0);
     }
 
+    /**
+     * 取文件内容的 UTF-8 字节；目录没有内容，返回空数组
+     */
     private static byte[] getContentBytes(AiSkillFileDO file) {
         return AiSkillFileTypeEnum.isFile(file.getType()) ? StrUtil.nullToEmpty(file.getContent()).getBytes(StandardCharsets.UTF_8)
                 : new byte[0];
     }
 
+    /**
+     * 把技能文件写入临时目录：每个技能一个子目录，路径越界时失败；scripts/ 下的文件可执行，其余只读
+     */
     private static void writeSnapshot(Path temp, List<SkillFiles> skills) throws IOException {
         createDirectory(temp);
         for (SkillFiles skill : skills) {
@@ -363,6 +383,9 @@ public class AiSandboxSkillSnapshotManager {
         setPermissions(directory, "rwxr-xr-x");
     }
 
+    /**
+     * 设置 POSIX 权限；文件系统不支持 POSIX 权限时跳过
+     */
     private static void setPermissions(Path path, String permissions) throws IOException {
         // Windows 不支持 POSIX 权限：不设置，避免只读属性导致之后删除失败
         if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
@@ -370,6 +393,9 @@ public class AiSandboxSkillSnapshotManager {
         }
     }
 
+    /**
+     * 删除快照目录或文件，失败时抛出异常，由调用方让本轮同步失败
+     */
     private static void deleteOrThrow(Path path, Path anchor) throws IOException {
         if (!AiSandboxInstanceServiceImpl.deleteDirectory(path, path.getFileName().toString(), anchor)) {
             throw new IOException("技能快照删除失败：" + path);

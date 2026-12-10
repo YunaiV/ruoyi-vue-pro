@@ -21,7 +21,7 @@ public class AiSpeechRespVO {
     @Schema(description = "模型编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "31")
     private Long modelId;
 
-    @Schema(description = "平台", requiredMode = Schema.RequiredMode.REQUIRED, example = "MINIMAX")
+    @Schema(description = "平台，参见 AiPlatformEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "MINIMAX")
     private String platform;
 
     @Schema(description = "模型标识", requiredMode = Schema.RequiredMode.REQUIRED, example = "speech-2.8-hd")

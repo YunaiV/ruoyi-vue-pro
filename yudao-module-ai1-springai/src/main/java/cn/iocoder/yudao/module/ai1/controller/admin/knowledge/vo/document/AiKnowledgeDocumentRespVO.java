@@ -27,10 +27,10 @@ public class AiKnowledgeDocumentRespVO {
     @Schema(description = "原文件字节数", example = "1024")
     private Long fileSize;
 
-    @Schema(description = "导入方式：10 上传、20 远程链接", example = "10")
+    @Schema(description = "导入方式，参见 AiKnowledgeDocumentSourceEnum 枚举", example = "10")
     private Integer source;
 
-    @Schema(description = "处理状态：0 待处理、1 解析中、2 处理中、3 处理完成、4 处理失败", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
+    @Schema(description = "处理状态，参见 AiKnowledgeProcessStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "3")
     private Integer processStatus;
 
     @Schema(description = "处理失败消息", example = "文档加载失败!")
@@ -66,7 +66,7 @@ public class AiKnowledgeDocumentRespVO {
     @Schema(description = "解析文本的 SHA-256", example = "e3b0c442...")
     private String contentHash;
 
-    @Schema(description = "分段方式：1 自动、2 按分隔符、3 正则、4 智能", example = "1")
+    @Schema(description = "分段方式，参见 AiKnowledgeChunkStrategyEnum 枚举", example = "1")
     private Integer chunkStrategy;
 
     @Schema(description = "分段最大 Token 数", example = "800")

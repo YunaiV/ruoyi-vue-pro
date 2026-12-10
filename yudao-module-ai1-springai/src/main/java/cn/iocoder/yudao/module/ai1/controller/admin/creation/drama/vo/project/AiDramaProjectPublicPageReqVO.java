@@ -13,10 +13,10 @@ public class AiDramaProjectPublicPageReqVO extends PageParam {
     @Schema(description = "关键字：作品名称或画风", example = "地铁")
     private String keyword;
 
-    @Schema(description = "画幅：按成片实际使用的画幅筛选", example = "9:16")
+    @Schema(description = "画幅：按成片实际使用的画幅筛选，参见 AiDramaAspectRatioEnum 枚举", example = "9:16")
     private String aspectRatio;
 
-    @Schema(description = "时长", example = "1")
+    @Schema(description = "时长，参见 AiDramaDurationTypeEnum 枚举", example = "1")
     @InEnum(value = AiDramaDurationTypeEnum.class, message = "时长必须是 {value}")
     private Integer durationType;
 

@@ -18,10 +18,10 @@ public class AiWritePageReqVO extends PageParam {
     @Schema(description = "用户编号", example = "28404")
     private Long userId;
 
-    @Schema(description = "写作类型", example = "1")
+    @Schema(description = "写作类型，参见 AiWriteTypeEnum 枚举", example = "1")
     private Integer type;
 
-    @Schema(description = "平台", example = "ALIBABA")
+    @Schema(description = "平台，参见 AiPlatformEnum 枚举", example = "ALIBABA")
     private String platform;
 
     @Schema(description = "创建时间")

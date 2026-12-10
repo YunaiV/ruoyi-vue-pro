@@ -22,15 +22,15 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 public interface AiDramaStoryboardService {
 
     /**
-     * 获得项目的分镜列表：按场次排序
+     * 查询项目的分镜列表：按场次排序
      *
      * @param projectId 项目编号
      * @return 分镜列表
      */
-    List<AiDramaStoryboardDO> getStoryboardList(Long projectId);
+    List<AiDramaStoryboardDO> getStoryboardListByProjectId(Long projectId);
 
     /**
-     * 获得多个项目的分镜列表
+     * 查询多个项目的分镜列表
      *
      * @param projectIds 项目编号
      * @return 分镜列表
@@ -38,7 +38,7 @@ public interface AiDramaStoryboardService {
     List<AiDramaStoryboardDO> getStoryboardListByProjectIds(Collection<Long> projectIds);
 
     /**
-     * 获得多个项目的分镜 Map
+     * 查询多个项目的分镜 Map
      *
      * @param projectIds 项目编号
      * @return 分镜 Map：key 为项目编号
@@ -48,7 +48,7 @@ public interface AiDramaStoryboardService {
     }
 
     /**
-     * 获得分镜
+     * 查询分镜
      *
      * @param id 编号
      * @return 分镜
@@ -56,7 +56,7 @@ public interface AiDramaStoryboardService {
     AiDramaStoryboardDO getStoryboard(Long id);
 
     /**
-     * 获得【我的】分镜：包括历史剧本版本的分镜，用于核对画布节点绑定的镜头
+     * 查询【我的】分镜：包括历史剧本版本的分镜，用于核对画布节点绑定的镜头
      *
      * @param userId 用户编号
      * @param id     编号
@@ -65,7 +65,7 @@ public interface AiDramaStoryboardService {
     AiDramaStoryboardDO getStoryboardMy(Long userId, Long id);
 
     /**
-     * 获得【我的】剧本版本的分镜列表：按镜头序号排序，用于只读查看历史版本
+     * 查询【我的】剧本版本的分镜列表：按镜头序号排序，用于只读查看历史版本
      *
      * @param userId   用户编号
      * @param scriptId 剧本编号
@@ -81,7 +81,7 @@ public interface AiDramaStoryboardService {
     void validateStoryboardVideoNotRunning(Long id);
 
     /**
-     * 创建我的分镜
+     * 新增我的分镜
      *
      * @param userId 用户编号
      * @param createReqVO 创建信息
@@ -90,7 +90,7 @@ public interface AiDramaStoryboardService {
     Long createStoryboardMy(Long userId, AiDramaStoryboardSaveReqVO createReqVO);
 
     /**
-     * 修改我的分镜：镜头视频生成中时不允许
+     * 更新我的分镜：镜头视频生成中时不允许
      *
      * @param userId 用户编号
      * @param updateReqVO 修改信息
@@ -169,7 +169,7 @@ public interface AiDramaStoryboardService {
     void syncStoryboardVideo(Long id);
 
     /**
-     * 获得镜头视频的生成任务分页：生成过视频的镜头
+     * 查询镜头视频的生成任务分页：生成过视频的镜头
      *
      * @param pageParam 分页参数
      * @param reqVO 筛选条件
@@ -199,7 +199,7 @@ public interface AiDramaStoryboardService {
     // ========== 镜头视频：提交记录 ==========
 
     /**
-     * 获得我的镜头的视频提交记录：新的在前
+     * 查询我的镜头的视频提交记录：新的在前
      *
      * @param userId 用户编号
      * @param storyboardId 分镜编号
@@ -278,7 +278,7 @@ public interface AiDramaStoryboardService {
     // ========== 声音 ==========
 
     /**
-     * 获得我的镜头的声音预览：生成镜头视频时使用的发言角色、参考音频
+     * 查询我的镜头的声音预览：生成镜头视频时使用的发言角色、参考音频
      *
      * @param userId 用户编号
      * @param id 分镜编号
@@ -287,7 +287,7 @@ public interface AiDramaStoryboardService {
     AiDramaStoryboardVoiceRespVO getStoryboardVoiceMy(Long userId, Long id);
 
     /**
-     * 设置我的镜头的发言角色：为空时按台词自动识别
+     * 更新我的镜头的发言角色：为空时按台词自动识别
      *
      * @param userId 用户编号
      * @param reqVO 请求

@@ -120,6 +120,9 @@ final class AiWorkflowCreationNodeUtils {
         }
     }
 
+    /**
+     * 追加一个地址：格式化为文本并去掉两端空白，空白时跳过
+     */
     private static void addUrl(List<String> urls, Object value) {
         String url = StrUtil.trim(AiWorkflowGraphParser.formatValue(value));
         if (StrUtil.isNotEmpty(url)) {

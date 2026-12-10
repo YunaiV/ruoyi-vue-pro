@@ -40,6 +40,9 @@ public class AiSandboxRunnerShell {
     private static final List<String> WINDOWS_ENV_NAMES = Arrays.asList("PATH", "PATHEXT", "SystemRoot", "SystemDrive",
             "WINDIR", "ComSpec", "TEMP", "TMP");
 
+    /**
+     * 判断应用所在宿主机是否为 Windows
+     */
     public static boolean isWindows() {
         return StrUtil.startWithIgnoreCase(System.getProperty("os.name"), "windows");
     }
@@ -111,6 +114,9 @@ public class AiSandboxRunnerShell {
         return env;
     }
 
+    /**
+     * 获得 Windows 的命令行 Shell：ComSpec 指向 cmd.exe 时用它，否则按名称从 PATH 查找
+     */
     private static String getWindowsCommandShell() {
         String comSpec = System.getenv("ComSpec");
         if (StrUtil.isNotBlank(comSpec) && comSpec.toLowerCase(Locale.ROOT).endsWith("cmd.exe")) {

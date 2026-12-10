@@ -15,7 +15,7 @@ import lombok.Data;
 @Data
 public class AiMusicGenerateReqVO {
 
-    @Schema(description = "生成模式：1 灵感模式 2 自定义模式", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "生成模式，参见 AiMusicGenerateModeEnum 枚举，只支持灵感模式、自定义模式", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     @NotNull(message = "生成模式不能为空")
     private Integer generateMode;
 

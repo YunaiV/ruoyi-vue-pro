@@ -50,14 +50,14 @@ public class AiAgentMemoryController {
     // ==================== 我的 ====================
 
     @GetMapping("/get-my")
-    @Operation(summary = "获得【我的】长期记忆", description = "不存在时返回空")
+    @Operation(summary = "查询【我的】长期记忆", description = "不存在时返回空")
     @Parameter(name = "agentId", description = "Agent 编号", required = true, example = "1")
     public CommonResult<AiAgentMemoryRespVO> getMemoryMy(@RequestParam("agentId") Long agentId) {
         return success(BeanUtils.toBean(memoryService.getMemoryMy(getLoginUserId(), agentId), AiAgentMemoryRespVO.class));
     }
 
     @PutMapping("/update-my")
-    @Operation(summary = "修改【我的】长期记忆")
+    @Operation(summary = "更新【我的】长期记忆")
     public CommonResult<Boolean> updateMemoryMy(@Valid @RequestBody AiAgentMemoryUpdateMyReqVO updateReqVO) {
         memoryService.updateMemoryMy(getLoginUserId(), updateReqVO);
         return success(true);
@@ -100,7 +100,7 @@ public class AiAgentMemoryController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得长期记忆")
+    @Operation(summary = "查询长期记忆")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('ai1:memory:query')")
     public CommonResult<AiAgentMemoryRespVO> getMemory(@RequestParam("id") Long id) {
@@ -109,7 +109,7 @@ public class AiAgentMemoryController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得长期记忆分页")
+    @Operation(summary = "查询长期记忆分页")
     @PreAuthorize("@ss.hasPermission('ai1:memory:query')")
     public CommonResult<PageResult<AiAgentMemoryRespVO>> getMemoryPage(@Validated AiAgentMemoryPageReqVO pageReqVO) {
         PageResult<AiAgentMemoryDO> pageResult = memoryService.getMemoryPage(pageReqVO);

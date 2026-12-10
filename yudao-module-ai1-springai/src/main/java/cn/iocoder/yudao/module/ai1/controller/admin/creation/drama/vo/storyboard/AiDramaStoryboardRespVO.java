@@ -33,7 +33,7 @@ public class AiDramaStoryboardRespVO {
     @Schema(description = "画面描述", example = "空荡站台，列车灯光由远及近")
     private String sceneText;
 
-    @Schema(description = "场景类型", example = "1")
+    @Schema(description = "场景类型，参见 AiDramaSceneTypeEnum 枚举", example = "1")
     private Integer sceneType;
 
     @Schema(description = "景别", example = "中景")
@@ -75,7 +75,7 @@ public class AiDramaStoryboardRespVO {
     @Schema(description = "上游视频任务编号", example = "cgt-xxx")
     private String taskId;
 
-    @Schema(description = "镜头视频状态", example = "40")
+    @Schema(description = "镜头视频状态，参见 AiDramaStatusEnum 枚举", example = "40")
     private Integer videoStatus;
 
     @Schema(description = "镜头视频地址", example = "https://www.iocoder.cn/1.mp4")

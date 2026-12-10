@@ -138,6 +138,9 @@ public class SiliconFlowImageModel implements ImageModel {
 		return new ImageResponse(imageGenerationList, openAiImageResponseMetadata);
 	}
 
+    /**
+     * 合并请求级选项与默认选项：请求级有值时优先；非硅基流动的选项只取通用的 ImageOptions 字段
+     */
     private SiliconFlowImageOptions mergeOptions(@Nullable ImageOptions runtimeOptions, SiliconFlowImageOptions defaultOptions) {
         if (runtimeOptions == null) {
             return defaultOptions;

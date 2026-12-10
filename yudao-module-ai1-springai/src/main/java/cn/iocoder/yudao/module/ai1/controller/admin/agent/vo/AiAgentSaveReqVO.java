@@ -43,7 +43,7 @@ public class AiAgentSaveReqVO {
     @Schema(description = "头像", example = "https://www.iocoder.cn/1.png")
     private String avatar;
 
-    @Schema(description = "分类，字典 ai1_agent_category", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "分类，参见 ai1_agent_category 字典", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @NotNull(message = "分类不能为空")
     @InDict(type = DictTypeConstants.AI_AGENT_CATEGORY, message = "分类不正确")
     private Integer category;

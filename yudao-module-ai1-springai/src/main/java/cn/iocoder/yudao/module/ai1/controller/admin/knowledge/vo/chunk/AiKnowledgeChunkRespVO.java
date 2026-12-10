@@ -36,7 +36,7 @@ public class AiKnowledgeChunkRespVO {
     @Schema(description = "召回次数", example = "10")
     private Integer retrievalCount;
 
-    @Schema(description = "状态：0 启用、1 禁用", example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "0")
     private Integer status;
 
     @Schema(description = "文档内排序，从 1 开始", example = "1")
@@ -45,7 +45,7 @@ public class AiKnowledgeChunkRespVO {
     @Schema(description = "原文段落序号，从 0 开始", example = "0")
     private Integer paragraphIndex;
 
-    @Schema(description = "来源：10 文档正文、20 图片", example = "10")
+    @Schema(description = "来源，参见 AiKnowledgeChunkSourceEnum 枚举", example = "10")
     private Integer source;
 
     @Schema(description = "内容哈希（SHA-256）")

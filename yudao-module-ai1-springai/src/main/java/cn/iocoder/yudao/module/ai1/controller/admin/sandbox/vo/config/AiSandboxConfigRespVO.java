@@ -16,7 +16,7 @@ public class AiSandboxConfigRespVO {
     @Schema(description = "配置名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "Python 沙箱")
     private String name;
 
-    @Schema(description = "执行后端", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "执行后端，参见 AiSandboxBackendTypeEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
     private Integer backendType;
 
     @Schema(description = "容器镜像", example = "python:3.12-slim")
@@ -37,7 +37,7 @@ public class AiSandboxConfigRespVO {
     @Schema(description = "允许使用的用户编号", example = "[1, 2]")
     private List<Long> userIds;
 
-    @Schema(description = "状态", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
+    @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     private Integer status;
 
     @Schema(description = "绑定的 Agent 名称")

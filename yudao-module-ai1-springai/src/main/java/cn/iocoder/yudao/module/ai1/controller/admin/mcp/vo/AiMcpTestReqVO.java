@@ -24,7 +24,7 @@ import java.util.Map;
 @Data
 public class AiMcpTestReqVO {
 
-    @Schema(description = "传输方式", requiredMode = Schema.RequiredMode.REQUIRED, example = "http")
+    @Schema(description = "传输方式，参见 AiMcpTransportEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "http")
     @NotEmpty(message = "传输方式不能为空")
     @InEnum(AiMcpTransportEnum.class)
     private String transport;

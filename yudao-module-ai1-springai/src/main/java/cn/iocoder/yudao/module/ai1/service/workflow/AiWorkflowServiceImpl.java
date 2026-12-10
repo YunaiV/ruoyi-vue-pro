@@ -12,7 +12,6 @@ import cn.iocoder.yudao.module.ai1.dal.mysql.workflow.AiWorkflowMapper;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraphError;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraphValidator;
 import jakarta.annotation.Resource;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.Collection;
@@ -30,7 +29,6 @@ import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_NOT_
  * @author lesan
  */
 @Service
-@Slf4j
 public class AiWorkflowServiceImpl implements AiWorkflowService {
 
     @Resource

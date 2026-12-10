@@ -72,7 +72,7 @@ public interface AiKnowledgeDocumentImageService {
     void deleteKnowledgeDocumentImageListByKnowledgeId(Long knowledgeId);
 
     /**
-     * 获得图片
+     * 查询知识库文档图片
      *
      * @param id 编号
      * @return 图片
@@ -80,7 +80,7 @@ public interface AiKnowledgeDocumentImageService {
     AiKnowledgeDocumentImageDO getKnowledgeDocumentImage(Long id);
 
     /**
-     * 获得文档的图片列表，按 sort、id 升序
+     * 查询指定文档的图片列表，按 sort、id 升序
      *
      * @param documentId 文档编号
      * @return 图片列表
@@ -88,7 +88,7 @@ public interface AiKnowledgeDocumentImageService {
     List<AiKnowledgeDocumentImageDO> getKnowledgeDocumentImageListByDocumentId(Long documentId);
 
     /**
-     * 按分段批量获得图片列表（召回图证）
+     * 按分段编号查询图片列表（召回图证）
      *
      * @param chunkIds 分段编号
      * @return 图片列表
@@ -96,7 +96,7 @@ public interface AiKnowledgeDocumentImageService {
     List<AiKnowledgeDocumentImageDO> getKnowledgeDocumentImageListByChunkIds(Collection<Long> chunkIds);
 
     /**
-     * 文档的图片数量
+     * 查询指定文档的图片数量
      *
      * @param documentId 文档编号
      * @return 数量

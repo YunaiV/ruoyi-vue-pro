@@ -30,23 +30,23 @@ public interface AiDramaAssetService {
     // ========== 角色 ==========
 
     /**
-     * 获得项目的角色列表
+     * 查询项目的角色列表
      *
      * @param projectId 项目编号
      * @return 角色列表
      */
-    List<AiDramaCharacterDO> getCharacterList(Long projectId);
+    List<AiDramaCharacterDO> getCharacterListByProjectId(Long projectId);
 
     /**
-     * 获得角色列表
+     * 按编号查询角色列表
      *
-     * @param ids 编号
+     * @param ids 编号数组
      * @return 角色列表
      */
     List<AiDramaCharacterDO> getCharacterList(Collection<Long> ids);
 
     /**
-     * 创建我的角色：同时创建第 1 个形象
+     * 新增我的角色：同时创建第 1 个形象
      *
      * @param userId 用户编号
      * @param createReqVO 创建信息
@@ -55,7 +55,7 @@ public interface AiDramaAssetService {
     Long createCharacterMy(Long userId, AiDramaCharacterSaveReqVO createReqVO);
 
     /**
-     * 创建角色：同时创建第 1 个形象；不校验项目归属，用于从剧本分析资产
+     * 新增角色：同时创建第 1 个形象；不校验项目归属，用于从剧本分析资产
      *
      * @param character 角色
      * @return 编号
@@ -63,7 +63,7 @@ public interface AiDramaAssetService {
     Long createCharacter(AiDramaCharacterDO character);
 
     /**
-     * 修改我的角色
+     * 更新我的角色
      *
      * @param userId 用户编号
      * @param updateReqVO 修改信息
@@ -81,7 +81,7 @@ public interface AiDramaAssetService {
     // ========== 角色形象 ==========
 
     /**
-     * 获得角色的形象列表
+     * 查询角色的形象列表
      *
      * @param characterIds 角色编号
      * @return 角色形象列表
@@ -89,7 +89,7 @@ public interface AiDramaAssetService {
     List<AiDramaCharacterAppearanceDO> getAppearanceListByCharacterIds(Collection<Long> characterIds);
 
     /**
-     * 获得角色的形象 Map
+     * 查询角色的形象 Map
      *
      * @param characterIds 角色编号
      * @return 角色形象 Map：key 为角色编号
@@ -99,7 +99,7 @@ public interface AiDramaAssetService {
     }
 
     /**
-     * 获得角色形象
+     * 查询角色形象
      *
      * @param id 编号
      * @return 角色形象
@@ -107,15 +107,15 @@ public interface AiDramaAssetService {
     AiDramaCharacterAppearanceDO getAppearance(Long id);
 
     /**
-     * 获得角色形象列表
+     * 按编号查询角色形象列表
      *
-     * @param ids 编号
+     * @param ids 编号数组
      * @return 角色形象列表
      */
     List<AiDramaCharacterAppearanceDO> getAppearanceList(Collection<Long> ids);
 
     /**
-     * 创建我的角色形象：序号排在该角色已有形象之后
+     * 新增我的角色形象：序号排在该角色已有形象之后
      *
      * @param userId 用户编号
      * @param createReqVO 创建信息
@@ -124,7 +124,7 @@ public interface AiDramaAssetService {
     Long createAppearanceMy(Long userId, AiDramaAppearanceSaveReqVO createReqVO);
 
     /**
-     * 修改我的角色形象：选用的候选图需已生成成功
+     * 更新我的角色形象：选用的候选图需已生成成功
      *
      * @param userId 用户编号
      * @param updateReqVO 修改信息
@@ -172,7 +172,7 @@ public interface AiDramaAssetService {
     void resubmitAppearanceImage(Long id);
 
     /**
-     * 获得角色形象的生成任务分页：生成过的角色形象
+     * 查询角色形象的生成任务分页：生成过的角色形象
      *
      * @param pageParam 分页参数
      * @param reqVO 筛选条件
@@ -193,15 +193,15 @@ public interface AiDramaAssetService {
     // ========== 场景 ==========
 
     /**
-     * 获得项目的场景列表
+     * 查询项目的场景列表
      *
      * @param projectId 项目编号
      * @return 场景列表
      */
-    List<AiDramaLocationDO> getLocationList(Long projectId);
+    List<AiDramaLocationDO> getLocationListByProjectId(Long projectId);
 
     /**
-     * 获得场景
+     * 查询场景
      *
      * @param id 编号
      * @return 场景
@@ -209,7 +209,7 @@ public interface AiDramaAssetService {
     AiDramaLocationDO getLocation(Long id);
 
     /**
-     * 创建我的场景
+     * 新增我的场景
      *
      * @param userId 用户编号
      * @param createReqVO 创建信息
@@ -218,7 +218,7 @@ public interface AiDramaAssetService {
     Long createLocationMy(Long userId, AiDramaLocationSaveReqVO createReqVO);
 
     /**
-     * 创建场景：不校验项目归属，用于从剧本分析资产
+     * 新增场景：不校验项目归属，用于从剧本分析资产
      *
      * @param location 场景
      * @return 编号
@@ -226,7 +226,7 @@ public interface AiDramaAssetService {
     Long createLocation(AiDramaLocationDO location);
 
     /**
-     * 修改我的场景：选用的候选图需已生成成功
+     * 更新我的场景：选用的候选图需已生成成功
      *
      * @param userId 用户编号
      * @param updateReqVO 修改信息
@@ -274,7 +274,7 @@ public interface AiDramaAssetService {
     void resubmitLocationImage(Long id);
 
     /**
-     * 获得场景的生成任务分页：生成过的场景
+     * 查询场景的生成任务分页：生成过的场景
      *
      * @param pageParam 分页参数
      * @param reqVO 筛选条件
@@ -295,39 +295,39 @@ public interface AiDramaAssetService {
     // ========== 视觉资产 ==========
 
     /**
-     * 获得项目的视觉资产列表：包含道具、关键帧，以及它们的历史版本
+     * 查询项目的视觉资产列表：包含道具、关键帧，以及它们的历史版本
      *
      * @param projectId 项目编号
      * @return 视觉资产列表
      */
-    List<AiDramaVisualAssetDO> getVisualAssetList(Long projectId);
+    List<AiDramaVisualAssetDO> getVisualAssetListByProjectId(Long projectId);
 
     /**
-     * 获得项目的当前道具列表：不含历史版本
+     * 查询项目的当前道具列表：不含历史版本
      *
      * @param projectId 项目编号
      * @return 道具列表
      */
-    List<AiDramaVisualAssetDO> getPropList(Long projectId);
+    List<AiDramaVisualAssetDO> getPropListByProjectId(Long projectId);
 
     /**
-     * 获得镜头的当前关键帧
+     * 查询镜头的当前关键帧
      *
      * @param storyboardId 分镜编号
      * @return 关键帧；不存在时为 null
      */
-    AiDramaVisualAssetDO getStoryboardFrame(Long storyboardId);
+    AiDramaVisualAssetDO getStoryboardFrameByStoryboardId(Long storyboardId);
 
     /**
-     * 获得多个镜头的当前关键帧
+     * 查询多个镜头的当前关键帧
      *
      * @param storyboardIds 分镜编号
      * @return 关键帧列表
      */
-    List<AiDramaVisualAssetDO> getStoryboardFrameList(Collection<Long> storyboardIds);
+    List<AiDramaVisualAssetDO> getStoryboardFrameListByStoryboardIds(Collection<Long> storyboardIds);
 
     /**
-     * 获得视觉资产
+     * 查询视觉资产
      *
      * @param id 编号
      * @return 视觉资产
@@ -335,15 +335,15 @@ public interface AiDramaAssetService {
     AiDramaVisualAssetDO getVisualAsset(Long id);
 
     /**
-     * 获得视觉资产列表
+     * 按编号查询视觉资产列表
      *
-     * @param ids 编号
+     * @param ids 编号数组
      * @return 视觉资产列表
      */
     List<AiDramaVisualAssetDO> getVisualAssetList(Collection<Long> ids);
 
     /**
-     * 创建我的道具
+     * 新增我的道具
      *
      * @param userId 用户编号
      * @param createReqVO 创建信息
@@ -352,7 +352,7 @@ public interface AiDramaAssetService {
     Long createVisualAssetMy(Long userId, AiDramaVisualAssetSaveReqVO createReqVO);
 
     /**
-     * 创建视觉资产：不校验项目归属，用于从剧本分析资产
+     * 新增视觉资产：不校验项目归属，用于从剧本分析资产
      *
      * @param visualAsset 视觉资产
      * @return 编号
@@ -360,7 +360,7 @@ public interface AiDramaAssetService {
     Long createVisualAsset(AiDramaVisualAssetDO visualAsset);
 
     /**
-     * 修改我的道具：历史版本、关键帧不能修改
+     * 更新我的道具：历史版本、关键帧不能修改
      *
      * @param userId 用户编号
      * @param updateReqVO 修改信息
@@ -426,7 +426,7 @@ public interface AiDramaAssetService {
     void resubmitVisualAssetImage(Long id);
 
     /**
-     * 获得视觉资产的生成任务分页：生成过的视觉资产
+     * 查询视觉资产的生成任务分页：生成过的视觉资产
      *
      * @param pageParam 分页参数
      * @param reqVO 筛选条件
@@ -514,26 +514,26 @@ public interface AiDramaAssetService {
     // ========== 音频 ==========
 
     /**
-     * 获得项目的音频列表
+     * 查询项目的音频列表
      *
      * @param projectId 项目编号
      * @return 音频列表
      */
-    List<AiDramaAudioDO> getAudioList(Long projectId);
+    List<AiDramaAudioDO> getAudioListByProjectId(Long projectId);
 
     /**
-     * 获得项目角色的样音 Map：只包含有角色的音频
+     * 查询项目角色的样音 Map：只包含有角色的音频
      *
      * @param projectId 项目编号
      * @return 样音 Map：key 为角色编号
      */
     default Map<Long, List<AiDramaAudioDO>> getAudioMapByProjectId(Long projectId) {
-        return convertMultiMap(filterList(getAudioList(projectId), audio -> audio.getCharacterId() != null),
+        return convertMultiMap(filterList(getAudioListByProjectId(projectId), audio -> audio.getCharacterId() != null),
                 AiDramaAudioDO::getCharacterId);
     }
 
     /**
-     * 获得音频
+     * 查询音频
      *
      * @param id 编号
      * @return 音频
@@ -567,7 +567,7 @@ public interface AiDramaAssetService {
     void selectAudioMy(Long userId, Long id);
 
     /**
-     * 修改我的配乐、参考音频：名称、使用的分镜、音量、起始偏移
+     * 更新我的配乐、参考音频：名称、使用的分镜、音量、起始偏移
      *
      * @param userId 用户编号
      * @param updateReqVO 修改信息
@@ -575,12 +575,12 @@ public interface AiDramaAssetService {
     void updateAudioMy(Long userId, AiDramaAudioUpdateReqVO updateReqVO);
 
     /**
-     * 获得项目的参考音频列表
+     * 查询项目的参考音频列表
      *
      * @param projectId 项目编号
      * @return 参考音频列表
      */
-    List<AiDramaAudioDO> getReferenceAudioList(Long projectId);
+    List<AiDramaAudioDO> getReferenceAudioListByProjectId(Long projectId);
 
     /**
      * 删除我的音频：是角色选用的样音时，取消选用
@@ -602,15 +602,15 @@ public interface AiDramaAssetService {
     // ========== 动作参考 ==========
 
     /**
-     * 获得项目的动作参考列表：新的在前
+     * 查询项目的动作参考列表：新的在前
      *
      * @param projectId 项目编号
      * @return 动作参考列表
      */
-    List<AiDramaMotionReferenceDO> getMotionReferenceList(Long projectId);
+    List<AiDramaMotionReferenceDO> getMotionReferenceListByProjectId(Long projectId);
 
     /**
-     * 创建我的动作参考：读取视频的时长、帧率、编码，不符合动作参考视频要求的拒绝
+     * 新增我的动作参考：读取视频的时长、帧率、编码，不符合动作参考视频要求的拒绝
      *
      * @param userId 用户编号
      * @param createReqVO 创建信息

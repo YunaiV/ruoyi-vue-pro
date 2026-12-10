@@ -244,6 +244,9 @@ public class OpenAiResponsesDelegateChatModel implements ChatModel {
         return azure ? AiChatUtils.isAzureReasoningModel(model) : OpenAiDelegateChatModel.isDefaultReasoningModel(model);
     }
 
+    /**
+     * 合并两个 Map，返回新的 Map：override 里的同名键覆盖 base
+     */
     private static <V> Map<String, V> merge(Map<String, V> base, Map<String, V> override) {
         Map<String, V> result = new HashMap<>();
         if (CollUtil.isNotEmpty(base)) {

@@ -17,7 +17,7 @@ import java.util.List;
 public interface AiDramaScriptMapper extends BaseMapperX<AiDramaScriptDO> {
 
     /**
-     * 获得项目的当前剧本：最新一条
+     * 查询项目的当前剧本：最新一条
      */
     default AiDramaScriptDO selectLatestByProjectId(Long projectId) {
         return selectFirstOne(new LambdaQueryWrapperX<AiDramaScriptDO>()
@@ -26,7 +26,7 @@ public interface AiDramaScriptMapper extends BaseMapperX<AiDramaScriptDO> {
     }
 
     /**
-     * 获得项目的全部剧本版本：新的在前
+     * 查询项目的全部剧本版本：新的在前
      */
     default List<AiDramaScriptDO> selectListByProjectId(Long projectId) {
         return selectList(new LambdaQueryWrapperX<AiDramaScriptDO>()
@@ -35,7 +35,7 @@ public interface AiDramaScriptMapper extends BaseMapperX<AiDramaScriptDO> {
     }
 
     /**
-     * 获得多个项目的剧本编号：只查编号、项目编号，不查正文
+     * 查询多个项目的剧本编号：只查编号、项目编号，不查正文
      */
     default List<AiDramaScriptDO> selectIdListByProjectIds(Collection<Long> projectIds) {
         return selectList(new LambdaQueryWrapperX<AiDramaScriptDO>()

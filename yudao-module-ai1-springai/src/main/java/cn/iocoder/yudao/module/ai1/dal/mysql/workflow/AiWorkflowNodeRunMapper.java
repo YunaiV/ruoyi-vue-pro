@@ -17,7 +17,7 @@ import java.util.List;
 public interface AiWorkflowNodeRunMapper extends BaseMapperX<AiWorkflowNodeRunDO> {
 
     /**
-     * 获得运行的节点摘要：不读输入、输出快照，按开始时间（再按编号）升序
+     * 查询运行的节点摘要：不读输入、输出快照，按开始时间（再按编号）升序
      */
     default List<AiWorkflowNodeRunDO> selectSummaryListByRunId(Long runId) {
         return selectList(new LambdaQueryWrapperX<AiWorkflowNodeRunDO>()
@@ -30,7 +30,7 @@ public interface AiWorkflowNodeRunMapper extends BaseMapperX<AiWorkflowNodeRunDO
     }
 
     /**
-     * 获得节点运行：含输入、输出快照
+     * 查询节点运行：含输入、输出快照
      */
     default AiWorkflowNodeRunDO selectByRunIdAndNodeKeyAndIterationIndex(Long runId, String nodeKey, Integer iterationIndex) {
         return selectOne(AiWorkflowNodeRunDO::getRunId, runId, AiWorkflowNodeRunDO::getNodeKey, nodeKey,
@@ -38,7 +38,7 @@ public interface AiWorkflowNodeRunMapper extends BaseMapperX<AiWorkflowNodeRunDO
     }
 
     /**
-     * 获得运行下指定状态的第一个节点运行：含输入、输出快照，用于取等待确认的节点
+     * 查询运行下指定状态的第一个节点运行：含输入、输出快照，用于取等待确认的节点
      */
     default AiWorkflowNodeRunDO selectFirstByRunIdAndStatus(Long runId, Integer status) {
         return selectFirstOne(new LambdaQueryWrapperX<AiWorkflowNodeRunDO>()

@@ -23,7 +23,6 @@ import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeContext;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeHandler;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeResult;
 import com.alibaba.fastjson2.JSON;
-import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import jakarta.annotation.Resource;
 import jakarta.validation.ConstraintViolation;
@@ -104,28 +103,10 @@ public class AiWorkflowImageNodeHandler implements AiWorkflowNodeHandler {
         inputs.put(CONFIG_CREF_URL, StrUtil.emptyToNull(AiWorkflowGraphParser.render(config.getString(CONFIG_CREF_URL), state)));
         inputs.put(CONFIG_SREF_URL, StrUtil.emptyToNull(AiWorkflowGraphParser.render(config.getString(CONFIG_SREF_URL), state)));
         List<String> referenceImageUrls = new ArrayList<>();
-        if (config.get(CONFIG_REFERENCE_IMAGE_URLS) instanceof JSONArray) {
-            for (Object url : config.getJSONArray(CONFIG_REFERENCE_IMAGE_URLS)) {
-                Object value = url instanceof String ? AiWorkflowGraphParser.evaluate((String) url, state) : null;
-                if (value instanceof List) {
-                    for (Object item : (List<?>) value) {
-                        addUrl(referenceImageUrls, item);
-                    }
-                } else {
-                    addUrl(referenceImageUrls, value);
-                }
-            }
-        }
+        AiWorkflowCreationNodeUtils.renderUrls(config.get(CONFIG_REFERENCE_IMAGE_URLS), state, referenceImageUrls);
         inputs.put(CONFIG_REFERENCE_IMAGE_URLS, referenceImageUrls.isEmpty() ? null : referenceImageUrls);
         inputs.values().removeIf(ObjUtil::isNull);
         return inputs;
-    }
-
-    private static void addUrl(List<String> urls, Object value) {
-        String url = StrUtil.trim(AiWorkflowGraphParser.formatValue(value));
-        if (StrUtil.isNotEmpty(url)) {
-            urls.add(url);
-        }
     }
 
     @Override

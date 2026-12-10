@@ -54,14 +54,14 @@ public class AiSkillController {
     // ========== 个人 ==========
 
     @GetMapping("/my-page")
-    @Operation(summary = "获得【我的】技能分页")
+    @Operation(summary = "查询【我的】技能分页")
     public CommonResult<PageResult<AiSkillRespVO>> getSkillMyPage(@Validated AiSkillPageReqVO pageReqVO) {
         pageReqVO.setUserId(getLoginUserId());
         return success(buildSkillPage(skillService.getSkillPage(pageReqVO)));
     }
 
     @PostMapping("/create-my")
-    @Operation(summary = "创建【我的】技能", description = "自动生成固定文件 SKILL.md、scripts/、reference/；默认私有")
+    @Operation(summary = "新增【我的】技能", description = "自动生成固定文件 SKILL.md、scripts/、reference/；默认私有")
     @PreAuthorize("@ss.hasPermission('ai1:skill:create')")
     public CommonResult<Long> createSkillMy(@Valid @RequestBody AiSkillSaveReqVO createReqVO) {
         return success(skillService.createSkillMy(createReqVO, getLoginUserId()));
@@ -108,14 +108,14 @@ public class AiSkillController {
     // ========== 市场 ==========
 
     @GetMapping("/market-page")
-    @Operation(summary = "获得技能市场分页", description = "只包含本租户已公开且启用的技能")
+    @Operation(summary = "查询技能市场分页", description = "只包含本租户已公开且启用的技能")
     public CommonResult<PageResult<AiSkillRespVO>> getSkillMarketPage(@Validated AiSkillPageReqVO pageReqVO) {
         return success(buildSkillPage(skillService.getSkillPage(pageReqVO.setUserId(null).setPublicStatus(true)
                 .setStatus(CommonStatusEnum.ENABLE.getStatus()))));
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获得可用技能精简列表", description = "当前用户可绑定的技能：启用，且已公开或属于自己；不返回文件内容")
+    @Operation(summary = "查询可用技能精简列表", description = "当前用户可绑定的技能：启用，且已公开或属于自己；不返回文件内容")
     public CommonResult<List<AiSkillRespVO>> getSkillSimpleList() {
         List<AiSkillDO> list = skillService.getUsableSkillList(getLoginUserId());
         return success(convertList(list, skill -> new AiSkillRespVO().setId(skill.getId()).setName(skill.getName())
@@ -123,7 +123,7 @@ public class AiSkillController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得技能", description = "本人的技能、同租户已公开且启用的技能可读；拥有发布权限的管理员可读全部")
+    @Operation(summary = "查询技能", description = "本人的技能、同租户已公开且启用的技能可读；拥有发布权限的管理员可读全部")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     public CommonResult<AiSkillRespVO> getSkill(@RequestParam("id") Long id) {
         boolean publishPermission = securityFrameworkService.hasPermission(AiPermissionConstants.SKILL_PUBLISH);
@@ -134,7 +134,7 @@ public class AiSkillController {
     // ========== 控制台：只保留查询与公开、下架 ==========
 
     @GetMapping("/page")
-    @Operation(summary = "获得技能分页（控制台）")
+    @Operation(summary = "查询技能分页（控制台）")
     @PreAuthorize("@ss.hasPermission('ai1:skill:query')")
     public CommonResult<PageResult<AiSkillRespVO>> getSkillPage(@Validated AiSkillPageReqVO pageReqVO) {
         return success(buildSkillPage(skillService.getSkillPage(pageReqVO)));

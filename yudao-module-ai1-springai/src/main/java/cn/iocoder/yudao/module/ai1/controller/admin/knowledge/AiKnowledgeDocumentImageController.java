@@ -39,7 +39,7 @@ public class AiKnowledgeDocumentImageController {
     private AiKnowledgeService knowledgeService;
 
     @GetMapping("/list")
-    @Operation(summary = "获得文档的图片列表", description = "按文档内顺序返回")
+    @Operation(summary = "查询指定文档的图片列表", description = "按文档内顺序返回")
     @Parameter(name = "documentId", description = "文档编号", required = true, example = "1024")
     public CommonResult<List<AiKnowledgeDocumentImageRespVO>> getDocumentImageList(
             @RequestParam("documentId") Long documentId) {

@@ -43,7 +43,7 @@ public class AiRequestLogController {
     private AdminUserApi adminUserApi;
 
     @GetMapping("/get")
-    @Operation(summary = "获得请求日志")
+    @Operation(summary = "查询请求日志")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('ai1:request-log:query')")
     public CommonResult<AiRequestLogRespVO> getRequestLog(@RequestParam("id") Long id) {
@@ -55,7 +55,7 @@ public class AiRequestLogController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得请求日志分页")
+    @Operation(summary = "查询请求日志分页")
     @PreAuthorize("@ss.hasPermission('ai1:request-log:query')")
     public CommonResult<PageResult<AiRequestLogRespVO>> getRequestLogPage(@Validated AiRequestLogPageReqVO pageReqVO) {
         PageResult<AiRequestLogDO> pageResult = requestLogService.getRequestLogPage(pageReqVO);
@@ -63,7 +63,7 @@ public class AiRequestLogController {
     }
 
     @GetMapping("/statistics")
-    @Operation(summary = "获得请求日志统计", description = "统计全部匹配筛选条件的记录，不受分页参数影响")
+    @Operation(summary = "查询请求日志统计", description = "统计全部匹配筛选条件的记录，不受分页参数影响")
     @PreAuthorize("@ss.hasPermission('ai1:request-log:query')")
     public CommonResult<AiRequestLogStatisticsRespVO> getRequestLogStatistics(@Validated AiRequestLogPageReqVO pageReqVO) {
         return success(requestLogService.getRequestLogStatistics(pageReqVO));

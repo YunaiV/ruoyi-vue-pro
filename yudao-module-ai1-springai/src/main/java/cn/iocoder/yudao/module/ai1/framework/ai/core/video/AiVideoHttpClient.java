@@ -100,6 +100,9 @@ public class AiVideoHttpClient {
                 .build();
     }
 
+    /**
+     * 创建底层 HTTP 客户端：限制连接超时，传输层不自动重试、不跟随重定向
+     */
     private static HttpClient buildHttpClient() {
         return HttpClient.create()
                 .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, CONNECT_TIMEOUT_MILLIS)
@@ -142,6 +145,9 @@ public class AiVideoHttpClient {
         }
     }
 
+    /**
+     * 读取响应的状态码、响应头和响应体；没有响应体时为空数组
+     */
     private static Mono<HttpResult> readResult(ClientResponse response) {
         int status = response.statusCode().value();
         HttpHeaders headers = response.headers().asHttpHeaders();
@@ -149,6 +155,9 @@ public class AiVideoHttpClient {
                 .map(body -> new HttpResult(status, headers, body));
     }
 
+    /**
+     * 把传输层异常转换为 {@link AiVideoException}：提交请求除「连接被拒绝」外都标记为结果未知，错误信息里的凭证打码
+     */
     private AiVideoException convertException(Throwable cause, String action, boolean submit) {
         String unknownHint = submit ? "，任务是否已创建未知，请勿自动重新提交" : "";
         if (cause instanceof TimeoutException) {

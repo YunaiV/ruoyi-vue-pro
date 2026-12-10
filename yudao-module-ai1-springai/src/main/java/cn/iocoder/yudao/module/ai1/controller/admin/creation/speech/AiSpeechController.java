@@ -56,14 +56,14 @@ public class AiSpeechController {
     }
 
     @GetMapping("/my-page")
-    @Operation(summary = "获得【我的】语音分页")
+    @Operation(summary = "查询【我的】语音分页")
     public CommonResult<PageResult<AiSpeechRespVO>> getSpeechMyPage(@Validated PageParam pageReqVO) {
         PageResult<AiSpeechDO> pageResult = speechService.getSpeechMyPage(getLoginUserId(), pageReqVO);
         return success(new PageResult<>(convertList(pageResult.getList(), this::buildSpeech), pageResult.getTotal()));
     }
 
     @GetMapping("/get-my")
-    @Operation(summary = "获得【我的】语音")
+    @Operation(summary = "查询【我的】语音")
     @Parameter(name = "id", required = true, description = "编号", example = "1024")
     public CommonResult<AiSpeechRespVO> getSpeechMy(@RequestParam("id") Long id) {
         AiSpeechDO speech = speechService.getSpeechMy(id, getLoginUserId());
@@ -81,7 +81,7 @@ public class AiSpeechController {
     // ================ 语音生成管理 ================
 
     @GetMapping("/page")
-    @Operation(summary = "获得语音分页")
+    @Operation(summary = "查询语音分页")
     @PreAuthorize("@ss.hasPermission('ai1:speech:query')")
     public CommonResult<PageResult<AiSpeechRespVO>> getSpeechPage(@Validated AiSpeechPageReqVO pageReqVO) {
         PageResult<AiSpeechDO> pageResult = speechService.getSpeechPage(pageReqVO);
@@ -89,7 +89,7 @@ public class AiSpeechController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得语音")
+    @Operation(summary = "查询语音")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('ai1:speech:query')")
     public CommonResult<AiSpeechRespVO> getSpeech(@RequestParam("id") Long id) {

@@ -22,10 +22,10 @@ public class AiDramaCharacterRespVO {
     @Schema(description = "别名、称呼，多个以逗号分隔", example = "小夏,林司机")
     private String aliases;
 
-    @Schema(description = "角色层级", example = "S")
+    @Schema(description = "角色层级，参见 AiDramaCharacterRoleLevelEnum 枚举", example = "S")
     private String roleLevel;
 
-    @Schema(description = "性别", example = "2")
+    @Schema(description = "性别，参见 SexEnum 枚举", example = "2")
     private Integer sex;
 
     @Schema(description = "年龄段", example = "25 岁左右")
@@ -34,7 +34,7 @@ public class AiDramaCharacterRespVO {
     @Schema(description = "性格标签")
     private List<String> personalityTags;
 
-    @Schema(description = "服装华丽度", example = "2")
+    @Schema(description = "服装华丽度，参见 AiDramaCharacterCostumeTierEnum 枚举", example = "2")
     private Integer costumeTier;
 
     @Schema(description = "角色设定", example = "25 岁")

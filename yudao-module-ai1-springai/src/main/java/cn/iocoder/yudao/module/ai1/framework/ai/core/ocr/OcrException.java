@@ -66,6 +66,9 @@ public class OcrException extends RuntimeException {
         this.requestId = requestId;
     }
 
+    /**
+     * 拼接异常信息：[平台] 原因，有错误码、请求 ID 时追加在后面
+     */
     private static String buildMessage(String platform, String vendorCode, String requestId, String message) {
         StringBuilder sb = new StringBuilder("[").append(platform).append("] ").append(message);
         if (StrUtil.isNotEmpty(vendorCode)) {

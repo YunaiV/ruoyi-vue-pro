@@ -583,6 +583,9 @@ public class AiModelFactoryImpl implements AiModelFactory {
         });
     }
 
+    /**
+     * 构建客户端缓存的 Key：类名，有参数时再拼上以 _ 连接的参数
+     */
     private static String buildClientCacheKey(Class<?> clazz, Object... params) {
         if (ArrayUtil.isEmpty(params)) {
             return clazz.getName();
@@ -1175,6 +1178,9 @@ public class AiModelFactoryImpl implements AiModelFactory {
         return vectorStore;
     }
 
+    /**
+     * 构造 VectorStore 需要的 ObservationRegistry 提供者：取值时再从 Spring 容器获取
+     */
     private static ObjectProvider<ObservationRegistry> getObservationRegistry() {
         return new ObjectProvider<ObservationRegistry>() {
 
@@ -1186,6 +1192,9 @@ public class AiModelFactoryImpl implements AiModelFactory {
         };
     }
 
+    /**
+     * 构造 VectorStore 需要的观测约定提供者：固定使用默认的 {@link DefaultVectorStoreObservationConvention}
+     */
     private static ObjectProvider<VectorStoreObservationConvention> getCustomObservationConvention() {
         return new ObjectProvider<VectorStoreObservationConvention>() {
 

@@ -205,6 +205,9 @@ public class AiWorkflowHttpNodeHandler implements AiWorkflowNodeHandler {
         return bytes;
     }
 
+    /**
+     * 请求头中没有 Content-Type（不区分大小写）时，设置默认值
+     */
     private static void setDefaultContentType(HttpRequest request, Map<String, String> headers, String contentType) {
         if (headers.keySet().stream().noneMatch("Content-Type"::equalsIgnoreCase)) {
             request.header("Content-Type", contentType);

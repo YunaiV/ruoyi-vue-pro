@@ -26,7 +26,7 @@ public interface AiAsrService {
     AiAsrDO recognizeAsr(Long userId, AiAsrRecognizeReqVO reqVO);
 
     /**
-     * 获得【我的】识别记录分页
+     * 查询【我的】识别记录分页
      *
      * @param userId 用户编号
      * @param pageReqVO 分页查询
@@ -35,7 +35,7 @@ public interface AiAsrService {
     PageResult<AiAsrDO> getAsrMyPage(Long userId, PageParam pageReqVO);
 
     /**
-     * 获得【我的】识别记录
+     * 查询【我的】识别记录
      *
      * @param id 编号
      * @param userId 用户编号
@@ -54,7 +54,7 @@ public interface AiAsrService {
     // ========== 语音识别管理 ==========
 
     /**
-     * 获得识别记录分页
+     * 查询识别记录分页
      *
      * @param pageReqVO 分页查询
      * @return 识别记录分页
@@ -62,7 +62,7 @@ public interface AiAsrService {
     PageResult<AiAsrDO> getAsrPage(AiAsrPageReqVO pageReqVO);
 
     /**
-     * 获得识别记录
+     * 查询识别记录
      *
      * @param id 编号
      * @return 识别记录

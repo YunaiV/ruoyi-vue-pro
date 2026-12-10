@@ -369,6 +369,9 @@ public class AiSandboxDockerClient {
         return args;
     }
 
+    /**
+     * 构建容器标签参数：租户编号（关闭多租户时不写）、实例编号、挂载目录、创建时间
+     */
     private static List<String> buildLabelArgs(Long tenantId, Long instanceId, Path hostDirectory) {
         List<String> args = new ArrayList<>();
         if (tenantId != null) {
@@ -380,6 +383,9 @@ public class AiSandboxDockerClient {
         return args;
     }
 
+    /**
+     * 判断命令失败是否因为容器不存在；超时、被中断时结果不明，不算不存在
+     */
     private static boolean isNoSuchContainer(CommandResult result) {
         return !result.isTimedOut() && StrUtil.containsAnyIgnoreCase(result.getStderr(), "No such container", "No such object");
     }
@@ -413,6 +419,9 @@ public class AiSandboxDockerClient {
         }
     }
 
+    /**
+     * 等待指定时长；被中断时恢复中断标记后返回，由调用方处理
+     */
     private static void sleepQuietly(long millis) {
         try {
             Thread.sleep(millis);
