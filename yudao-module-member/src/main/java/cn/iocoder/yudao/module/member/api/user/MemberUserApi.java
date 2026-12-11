@@ -21,14 +21,14 @@ public interface MemberUserApi {
      * 查询会员用户
      *
      * @param id 用户编号
-     * @return 用户信息
+     * @return 会员用户
      */
     MemberUserRespDTO getUser(Long id);
 
     /**
      * 按编号查询会员用户列表
      *
-     * @param ids 用户编号的数组
+     * @param ids 用户编号集合
      * @return 会员用户列表
      */
     List<MemberUserRespDTO> getUserList(Collection<Long> ids);
@@ -36,7 +36,7 @@ public interface MemberUserApi {
     /**
      * 查询指定编号的会员用户 Map
      *
-     * @param ids 用户编号的数组
+     * @param ids 用户编号集合
      * @return 会员用户 Map
      */
     default Map<Long, MemberUserRespDTO> getUserMap(Collection<Long> ids) {
@@ -51,7 +51,7 @@ public interface MemberUserApi {
      * 按昵称模糊查询会员用户列表
      *
      * @param nickname 用户昵称，模糊匹配
-     * @return 用户信息的列表
+     * @return 会员用户列表
      */
     List<MemberUserRespDTO> getUserListByNickname(String nickname);
 
