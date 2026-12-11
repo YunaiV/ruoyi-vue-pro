@@ -51,13 +51,13 @@ public class BpmCommentController {
     @PreAuthorize("@ss.hasPermission('bpm:task:query')")
     public CommonResult<List<BpmCommentRespVO>> getCommentListByProcessInstanceId(
             @RequestParam("processInstanceId") String processInstanceId) {
-        // 获得评论列表
+        // 查询评论列表
         List<Comment> commentList = commentService.getCommentListByProcessInstanceId(processInstanceId);
         if (CollUtil.isEmpty(commentList)) {
             return success(Collections.emptyList());
         }
 
-        // 拼接 VO
+        // 拼装 VO
         Map<String, HistoricTaskInstance> taskMap = taskQueryService.getHistoricTaskMap(
                 convertSet(commentList, Comment::getTaskId));
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(
