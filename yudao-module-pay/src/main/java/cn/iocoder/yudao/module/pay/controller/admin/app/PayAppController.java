@@ -24,7 +24,7 @@ import java.util.List;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 
-@Tag(name = "管理后台 - 支付应用信息")
+@Tag(name = "管理后台 - 支付应用")
 @RestController
 @RequestMapping("/pay/app")
 @Validated
