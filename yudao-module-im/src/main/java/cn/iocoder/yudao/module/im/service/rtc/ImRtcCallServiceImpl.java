@@ -411,7 +411,7 @@ public class ImRtcCallServiceImpl implements ImRtcCallService {
             pushParticipantDisconnectedNotification(call, userId);
         }
 
-        // 4. 触发关房判定：私聊任一方离开必关；群通话仅在「无人在房 + 无人响铃」时关
+        // 4. 触发关房判定：私聊任一方离开必关；群通话在「无人在房」或「只剩一人且无人响铃」时关
         endSessionIfTerminal(call, userId);
     }
 
@@ -572,7 +572,7 @@ public class ImRtcCallServiceImpl implements ImRtcCallService {
 
         // 3. 推 1603 通知参与方 / 全群参与方
         pushParticipantDisconnectedNotification(call, userId);
-        // 4. 触发关房判定：私聊任一方离开必关；群通话仅在「无人在房 + 无人响铃」时关
+        // 4. 触发关房判定：私聊任一方离开必关；群通话在「无人在房」或「只剩一人且无人响铃」时关
         endSessionIfTerminal(call, userId);
     }
 
@@ -820,7 +820,7 @@ public class ImRtcCallServiceImpl implements ImRtcCallService {
     }
 
     /**
-     * 关房判定收口：私聊任一方离开必关；群通话仅在「无人在房 + 无人响铃」时关
+     * 关房判定收口：私聊任一方离开必关；群通话在「无人在房」或「只剩一人且无人响铃」时关
      * <p>
      * end reason 按 call.status 自动推：CREATED（没人接通过）= CANCEL；RUNNING（有人接通过）= HANGUP
      *
