@@ -64,6 +64,7 @@ export function get${simpleClassName}List(params) {
   })
 }
 #end
+#if ($exportEnable)
 // 导出${table.classComment} Excel
 export function export${simpleClassName}Excel(params) {
   return request({
@@ -73,6 +74,7 @@ export function export${simpleClassName}Excel(params) {
     responseType: 'blob'
   })
 }
+#end
 #if ($importEnable)
 
 // 下载${table.classComment}导入模板

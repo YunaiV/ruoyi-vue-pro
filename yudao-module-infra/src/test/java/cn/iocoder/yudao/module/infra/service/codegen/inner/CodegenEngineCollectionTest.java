@@ -678,6 +678,54 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
     }
 
     /**
+     * 导入、导出开关的四种组合下，生成的 Controller、Service、VO、DO 均能编译：
+     * 关闭的一侧不残留未使用或缺失的 import，共用的 HttpServletResponse、IOException、ExcelUtils 只在实际引用时保留
+     */
+    @ParameterizedTest
+    @CsvSource({
+            "ONE, VO, false, false", "ONE, VO, true, false", "ONE, VO, false, true", "ONE, VO, true, true",
+            "ONE, DO, false, false", "ONE, DO, true, false", "ONE, DO, false, true", "ONE, DO, true, true",
+            "TREE, VO, false, false", "TREE, VO, true, false", "TREE, VO, false, true", "TREE, VO, true, true",
+            "TREE, DO, false, false", "TREE, DO, true, false", "TREE, DO, false, true", "TREE, DO, true, true"})
+    public void testExecute_compile_excelEnable(CodegenTemplateTypeEnum templateType, CodegenVOTypeEnum voType,
+                                                boolean importEnable, boolean exportEnable) throws Exception {
+        // 准备参数：status 带字典，覆盖导出的字典转换 import
+        boolean tree = templateType == CodegenTemplateTypeEnum.TREE;
+        codegenProperties.setVoType(voType.getType()).setImportEnable(importEnable).setExportEnable(exportEnable);
+        codegenEngine.initGlobalBindingMap();
+        CodegenTableDO table = new CodegenTableDO().setId(1L).setScene(CodegenSceneEnum.ADMIN.getScene())
+                .setTableName("codegen_sample").setTableComment("代码生成单测示例表")
+                .setModuleName("codegen").setBusinessName("sample")
+                .setClassName("CodegenSample").setClassComment("单测示例").setAuthor("芋道源码")
+                .setFrontType(CodegenFrontTypeEnum.VUE3_VBEN5_ANTD_GENERAL.getType())
+                .setTemplateType(templateType.getType());
+        if (tree) {
+            table.setTreeParentColumnId(3L).setTreeNameColumnId(2L);
+        }
+        List<CodegenColumnDO> columns = buildServiceTestColumns(tree);
+        columns.stream().filter(column -> "status".equals(column.getJavaField()))
+                .forEach(column -> column.setDictType("common_status"));
+
+        // 调用：生成代码，并编译 DO、Mapper、VO、Service、ServiceImplTest、Controller
+        Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, columns, null, null);
+        Map<String, String> sources = filterServiceTestSources(result);
+        result.forEach((path, content) -> {
+            if (path.contains(JAVA_SOURCE_ROOT) && path.endsWith("Controller.java")) {
+                sources.put(path, content);
+            }
+        });
+        compile(sources);
+
+        // 断言：Controller 按开关生成导入、导出接口
+        String controller = findFile(result, "/CodegenSampleController.java");
+        assertEquals(importEnable, controller.contains("@PostMapping(\"/import\")"));
+        assertEquals(exportEnable, controller.contains("@GetMapping(\"/export-excel\")"));
+        String excelSource = findFile(result, voType == CodegenVOTypeEnum.DO ? "/CodegenSampleDO.java" : "/CodegenSampleRespVO.java");
+        assertEquals(exportEnable, excelSource.contains("@ExcelProperty("));
+        assertEquals(exportEnable, excelSource.contains("@DictFormat(\"common_status\")"));
+    }
+
+    /**
      * 断言：JSON 数组的保存、读取，Mapper 生成的“包含该元素”“不包含该元素”查询，以及更新
      */
     private void assertCrudAndQuery(BaseMapperX<Object> mapper, Class<?> doClass, Method selectPage,

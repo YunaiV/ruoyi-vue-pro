@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { StudentTeacher } from '@/api/infra/demo'
-import { DICT_TYPE } from '@/utils/dict'
-import { dateFormatter } from '@/utils/formatTime'
+import { DICT_TYPE } from '@/utils/constants'
+import { dateFormatter } from '@/utils/date'
 import { isEmpty } from '@/utils/is'
 import {
   deleteStudentTeacher,

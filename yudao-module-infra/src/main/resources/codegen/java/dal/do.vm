@@ -15,9 +15,10 @@ import com.baomidou.mybatisplus.annotation.*;
 import ${JacksonTypeHandlerClassName};
 #end
 import ${BaseDOClassName};
-## 处理 Excel 导出 + Schema 注解（仅 DO 模式）
+## 处理 Excel 导出 + Schema 注解（仅 DO 模式；Excel 导出仅开启导出时）
 #if ($voType == 20)
 import io.swagger.v3.oas.annotations.media.Schema;
+#if ($exportEnable)
 import org.apache.fesod.sheet.annotation.*;
 #foreach ($column in $columns)
     #if ("$!column.dictType" != "")## 有设置数据字典
@@ -28,6 +29,7 @@ import org.apache.fesod.sheet.annotation.*;
 #end
 #foreach ($converterClassName in $codegenHelper.getExcelConverterClassNames($columns, "all"))## 集合字段的 Excel 转换器
 import ${converterClassName};
+#end
 #end
 #end
 
@@ -49,7 +51,9 @@ import ${converterClassName};
 ## 处理 Excel 导出 + Schema 注解（仅 DO 模式）
 #if ($voType == 20)
 @Schema(description = "${sceneEnum.name} - ${table.classComment} Response VO")
+#if ($exportEnable)
 @ExcelIgnoreUnannotated
+#end
 #end
 public class ${table.className}DO extends BaseDO {
 
@@ -73,7 +77,8 @@ public class ${table.className}DO extends BaseDO {
 #if ($voType == 20)
 ## 1. 处理 Swagger 注解
     @Schema(description = "${column.columnComment}"#if (!${column.nullable}), requiredMode = Schema.RequiredMode.REQUIRED#end#if ("$!column.example" != ""), example = "${column.example}"#end)
-## 2. 处理 Excel 导出
+## 2. 处理 Excel 导出（仅开启导出时）
+#if ($exportEnable)
 #if ($codegenHelper.isCollection($column))## 集合字段
     @ExcelProperty(value = "${column.columnComment}", converter = ${codegenHelper.getExcelConverter($column)}.class)
 #if ("$!column.dictType" != "")
@@ -84,6 +89,7 @@ public class ${table.className}DO extends BaseDO {
     @DictFormat("${column.dictType}") // TODO 代码优化：建议设置到对应的 DictTypeConstants 枚举类中
 #else
     @ExcelProperty("${column.columnComment}")
+#end
 #end
 #end
 ## 3. 处理字段定义

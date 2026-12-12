@@ -19,10 +19,10 @@ import { ContentWrap, Page, useVbenModal } from '@vben/common-ui';
 import { DICT_TYPE } from '@vben/constants';
 import { getDictOptions } from '@vben/hooks';
 import { useTableToolbar, VbenVxeTableToolbar } from '@vben/plugins/vxe-table';
-import { cloneDeep, downloadFileFromBlobPart#if ($formatDateTimeEnable), formatDateTime#end } from '@vben/utils';
+import { cloneDeep#if ($exportEnable), downloadFileFromBlobPart#end#if ($formatDateTimeEnable), formatDateTime#end } from '@vben/utils';
 import { ElButton, ElMessage, ElLoading,#if ($table.templateType == 11 || $table.templateType == 12) ElTabs, ElTabPane,#end#if ($table.templateType != 2) ElPagination,#end ElForm, ElFormItem,#if ($datePickerEnable) ElDatePicker,#end ElSelect, ElOption, ElInput } from 'element-plus';
 import ${simpleClassName}Form from './modules/form.vue';
-import { Download, Plus#if ($table.templateType != 2 && $deleteBatchEnable), Trash2#end } from '@vben/icons';
+import { #if ($exportEnable)Download, #{end}Plus#if ($table.templateType != 2 && $deleteBatchEnable), Trash2#end } from '@vben/icons';
 import { VxeColumn, VxeTable } from '#/adapter/vxe-table';
 
 ## 特殊：主子表专属逻辑
@@ -37,10 +37,10 @@ import { VxeColumn, VxeTable } from '#/adapter/vxe-table';
 import { $t } from '#/locales';
 #if (${table.templateType} == 2)## 树表接口
 import { isEmpty } from '@vben/utils';
-import { get${simpleClassName}List, delete${simpleClassName}, export${simpleClassName} } from '#/api/${table.moduleName}/${table.businessName}';
+import { get${simpleClassName}List, delete${simpleClassName}#if ($exportEnable), export${simpleClassName}#end } from '#/api/${table.moduleName}/${table.businessName}';
 #else## 标准表接口
 import { isEmpty } from '@vben/utils';
-import { get${simpleClassName}Page, delete${simpleClassName},#if ($deleteBatchEnable) delete${simpleClassName}List,#end export${simpleClassName} } from '#/api/${table.moduleName}/${table.businessName}';
+import { get${simpleClassName}Page, delete${simpleClassName}#if ($deleteBatchEnable), delete${simpleClassName}List#end#if ($exportEnable), export${simpleClassName}#end } from '#/api/${table.moduleName}/${table.businessName}';
 #end
 #if ($importEnable)
 import ${simpleClassName}Import from './modules/import-form.vue';
@@ -75,7 +75,9 @@ const queryParams = reactive({
 #end
 })
 const queryFormRef = ref() // 搜索的表单
+#if ($exportEnable)
 const exportLoading = ref(false) // 导出的加载中
+#end
 #if ($table.templateType != 2 && $deleteBatchEnable)
 const checkedIds = ref<number[]>([])
 #end
@@ -197,6 +199,7 @@ function handleRowCheckboxChange({
   checkedIds.value = records.map((item) => item.id#if ($voType == 20)!#end);
 }
 #end
+#if ($exportEnable)
 
 /** 导出${table.classComment} */
 async function handleExport() {
@@ -218,6 +221,7 @@ try {
   exportLoading.value = false;
 }
 }
+#end
 #if ($importEnable)
 
 /** 导入${table.classComment} */
@@ -380,6 +384,7 @@ onMounted(handleRefresh);
             导入
           </ElButton>
 #end
+#if ($exportEnable)
           <ElButton
               :icon="h(Download)"
               type="primary"
@@ -390,6 +395,7 @@ onMounted(handleRefresh);
           >
             {{ $t('ui.actionTitle.export') }}
           </ElButton>
+#end
         #if ($table.templateType != 2 && $deleteBatchEnable)
           <ElButton
               :icon="h(Trash2)"

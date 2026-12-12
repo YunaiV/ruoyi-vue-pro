@@ -7,7 +7,13 @@ import type { ${respVOType} } from '#/api/${table.moduleName}/${table.businessNa
 import { ref } from 'vue';
 
 import {#if ($table.templateType != 2 && $deleteBatchEnable) confirm,#end Page, useVbenModal } from '@vben/common-ui';
-import { downloadFileFromBlobPart#if ($table.templateType != 2 && $deleteBatchEnable), isEmpty#end } from '@vben/utils';
+#if ($exportEnable && $table.templateType != 2 && $deleteBatchEnable)
+import { downloadFileFromBlobPart, isEmpty } from '@vben/utils';
+#elseif ($exportEnable)
+import { downloadFileFromBlobPart } from '@vben/utils';
+#elseif ($table.templateType != 2 && $deleteBatchEnable)
+import { isEmpty } from '@vben/utils';
+#end
 
 import { message#if ($table.templateType == 11 || $table.templateType == 12), Tabs#end } from 'ant-design-vue';
 
@@ -15,7 +21,9 @@ import { ACTION_ICON, TableAction, useVbenVxeGrid } from '#/adapter/vxe-table';
 #if (${table.templateType} == 2)## 树表接口
 import {
   delete${simpleClassName},
+#if ($exportEnable)
   export${simpleClassName},
+#end
   get${simpleClassName}List,
 } from '#/api/${table.moduleName}/${table.businessName}';
 #else## 标准表接口
@@ -23,7 +31,9 @@ import {
   delete${simpleClassName},#if ($deleteBatchEnable)
 
   delete${simpleClassName}List,#end
+#if ($exportEnable)
   export${simpleClassName},
+#end
   get${simpleClassName}Page,
 } from '#/api/${table.moduleName}/${table.businessName}';
 #end
@@ -143,12 +153,14 @@ function handleRowCheckboxChange({
   checkedIds.value = records.map((item) => item.id#if ($voType == 20)!#end);
 }
 #end
+#if ($exportEnable)
 
 /** 导出${table.classComment} */
 async function handleExport() {
   const data = await export${simpleClassName}(await gridApi.formApi.getValues());
   downloadFileFromBlobPart({ fileName: '${table.classComment}.xls', source: data });
 }
+#end
 #if ($importEnable)
 
 /** 导入${table.classComment} */
@@ -288,6 +300,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
               onClick: handleImport,
             },
 #end
+#if ($exportEnable)
             {
               label: $t('ui.actionTitle.export'),
               type: 'primary',
@@ -295,6 +308,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
               auth: ['${table.moduleName}:${simpleClassName_strikeCase}:export'],
               onClick: handleExport,
             },
+#end
             #if ($table.templateType != 2 && $deleteBatchEnable)
             {
               label: $t('ui.actionTitle.deleteBatch'),

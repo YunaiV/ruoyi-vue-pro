@@ -38,6 +38,13 @@ export interface InfraStudentRespVO {
   createTime?: Date | string; // 创建时间
 }
 
+/** 学生导入 Response VO */
+export interface InfraStudentImportRespVO {
+  successCount: number; // 导入成功的数量
+  failureCount: number; // 导入失败的数量
+  failureRows: Record<number, string>; // 导入失败的数据集合，key 为行号，value 为失败原因
+}
+
 /** 查询学生分页 */
 export function getStudentPage(params: InfraStudentPageReqVO) {
   return requestClient.get<PageResult<InfraStudentRespVO>>('/infra/student/page', {
@@ -84,5 +91,7 @@ export function importStudentTemplate() {
 
 /** 导入学生 */
 export function importStudent(file: File) {
-  return requestClient.upload('/infra/student/import', { file });
+  return requestClient.upload<InfraStudentImportRespVO>('/infra/student/import', {
+    file,
+  });
 }

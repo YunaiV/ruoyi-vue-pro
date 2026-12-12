@@ -12,11 +12,52 @@
 #end
 import type { FormInstance } from 'element-plus'
 import type { ${queryReqVOType}, ${respVOType} } from '@/api/${table.moduleName}/${table.businessName}'
-import { getIntDictOptions, getStrDictOptions, getBoolDictOptions, DICT_TYPE } from '@/utils/dict'
+## 只导入实际用到的字典常量与字典选项方法：与下方搜索项、列表列的渲染规则一致，避免生成未使用的导入
+#set ($useIntDictOptions = false)
+#set ($useStrDictOptions = false)
+#set ($useBoolDictOptions = false)
+#set ($useDictOptions = false)
+#set ($useDictTag = false)
+#foreach ($column in $columns)
+#if ($column.listOperation && $column.htmlType != "input" && ($column.htmlType == "select" || $column.htmlType == "radio" || $codegenHelper.isCollection($column)) && "" != $column.dictType)
+#if ($codegenHelper.isLongCollection($column) || $column.javaType == "String")
+#set ($useStrDictOptions = true)
+#elseif ($column.javaType == "Integer" || $column.javaType == "Long" || $column.javaType == "Byte" || $column.javaType == "Short")
+#set ($useIntDictOptions = true)
+#elseif ($column.javaType == "Boolean")
+#set ($useBoolDictOptions = true)
+#else
+## 其它 Java 类型：下方渲染时使用默认的 getDictOptions
+#set ($useDictOptions = true)
+#end
+#end
+#if ($column.listOperationResult && $column.javaType != "LocalDateTime" && $column.dictType && "" != $column.dictType)
+#set ($useDictTag = true)
+#end
+#end
+#set ($dictMethods = [])
+#if ($useIntDictOptions)
+#set ($ignored = $dictMethods.add("getIntDictOptions"))
+#end
+#if ($useStrDictOptions)
+#set ($ignored = $dictMethods.add("getStrDictOptions"))
+#end
+#if ($useBoolDictOptions)
+#set ($ignored = $dictMethods.add("getBoolDictOptions"))
+#end
+#if ($useDictOptions)
+#set ($ignored = $dictMethods.add("getDictOptions"))
+#end
+#if (!$dictMethods.isEmpty() || $useDictTag)
+import { DICT_TYPE } from '@/utils/constants'
+#end
+#if (!$dictMethods.isEmpty())
+import { #foreach ($dictMethod in $dictMethods)$dictMethod#if ($foreach.hasNext), #end#end } from '@/utils/dict'
+#end
 #if ($table.templateType != 2 && $deleteBatchEnable)
 import { isEmpty } from '@/utils/is'
 #end
-import { dateFormatter } from '@/utils/formatTime'
+import { dateFormatter } from '@/utils/date'
 #if ($importEnable)
 import ${simpleClassName}ImportForm from './${simpleClassName}ImportForm.vue'
 #end
@@ -24,13 +65,17 @@ import ${simpleClassName}ImportForm from './${simpleClassName}ImportForm.vue'
 #if ( $table.templateType == 2 )
 import { handleTree } from '@/utils/tree'
 #end
+#if ($exportEnable)
 import download from '@/utils/download'
+#end
 import {
   delete${simpleClassName},
 #if ($table.templateType != 2 && $deleteBatchEnable)
   delete${simpleClassName}List,
 #end
+#if ($exportEnable)
   export${simpleClassName},
+#end
 #if ( $table.templateType == 2 )
   get${simpleClassName}List
 #else
@@ -73,7 +118,9 @@ const queryParams = reactive<${queryReqVOType}>({
   #end
 })
 const queryFormRef = ref<FormInstance>()
+#if ($exportEnable)
 const exportLoading = ref(false)
+#end
 const formRef = ref<InstanceType<typeof ${simpleClassName}Form>>()
 #if ($importEnable)
 const importRef = ref<InstanceType<typeof ${simpleClassName}ImportForm>>()
@@ -155,6 +202,7 @@ function handleImport() {
   importRef.value?.open()
 }
 #end
+#if ($exportEnable)
 
 /** 导出${table.classComment} */
 async function handleExport() {
@@ -169,6 +217,7 @@ async function handleExport() {
     exportLoading.value = false
   }
 }
+#end
 ## 特殊：主子表专属逻辑
 #if ( $table.templateType == 11 )
 
@@ -302,6 +351,7 @@ onMounted(handleRefresh)
           <Icon icon="ep:upload" class="mr-5px" /> 导入
         </el-button>
 #end
+#if ($exportEnable)
         <el-button
           type="success"
           plain
@@ -311,6 +361,7 @@ onMounted(handleRefresh)
         >
           <Icon icon="ep:download" class="mr-5px" /> 导出
         </el-button>
+#end
 ## 特殊：树表专属逻辑
 #if ( $table.templateType == 2 )
         <el-button type="danger" plain @click="handleToggleExpandAll">

@@ -7,8 +7,17 @@
 #if (${subJoinColumn.javaType.toLowerCase()} == "string")#set ($subJoinTsType = "string")#else#set ($subJoinTsType = "number")#end##关联字段的 TS 类型
 <script setup lang="ts">
 import type { ${subSimpleClassName} } from '@/api/${table.moduleName}/${table.businessName}'
-import { getIntDictOptions, getStrDictOptions, getBoolDictOptions, DICT_TYPE } from '@/utils/dict'
-import { dateFormatter } from '@/utils/formatTime'
+## 只在列表有字典列时导入字典常量：与下方列表列的渲染规则一致，避免生成未使用的导入
+#set ($useDictTag = false)
+#foreach ($column in $subColumns)
+#if ($column.listOperationResult && $column.id != $subJoinColumn.id && $column.javaType != "LocalDateTime" && $column.dictType && "" != $column.dictType)
+#set ($useDictTag = true)
+#end
+#end
+#if ($useDictTag)
+import { DICT_TYPE } from '@/utils/constants'
+#end
+import { dateFormatter } from '@/utils/date'
 #if ($table.templateType == 11 && $deleteBatchEnable)
 import { isEmpty } from '@/utils/is'
 #end

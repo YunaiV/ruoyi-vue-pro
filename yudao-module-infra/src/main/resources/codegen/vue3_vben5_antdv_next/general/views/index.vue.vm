@@ -26,10 +26,10 @@ import { Page, useVbenModal } from '@vben/common-ui';
 import { DICT_TYPE } from '@vben/constants';
 import { getDictOptions } from '@vben/hooks';
 import { useTableToolbar, VbenVxeTableToolbar } from '@vben/plugins/vxe-table';
-import { cloneDeep, downloadFileFromBlobPart,#if ($formatDateTimeEnable) formatDateTime,#end isEmpty } from '@vben/utils';
+import { cloneDeep,#if ($exportEnable) downloadFileFromBlobPart,#end#if ($formatDateTimeEnable) formatDateTime,#end isEmpty } from '@vben/utils';
 import { Button, Card,#if ($datePickerEnable) DatePicker,#end Form, FormItem, Input, message#if ($table.templateType != 2), Pagination#end#if ($rangePickerEnable), DateRangePicker as RangePicker#end, Select#if ($selectOptionEnable), SelectOption#end#if ( $table.templateType == 11 || $table.templateType == 12 ), TabPane, Tabs#end } from 'antdv-next';
 import ${simpleClassName}Form from './modules/form.vue';
-import { Download, Plus#if ($table.templateType != 2 && $deleteBatchEnable), Trash2#end } from '@vben/icons';
+import { #if ($exportEnable)Download, #{end}Plus#if ($table.templateType != 2 && $deleteBatchEnable), Trash2#end } from '@vben/icons';
 import { DictTag } from '#/components/dict-tag';
 import { VxeColumn, VxeTable } from '#/adapter/vxe-table';
 #if ($rangePickerEnable)
@@ -47,9 +47,9 @@ import ${subSimpleClassName}List from './modules/${subSimpleClassName_strikeCase
 
 import { $t } from '#/locales';
 #if (${table.templateType} == 2)## 树表接口
-import { get${simpleClassName}List, delete${simpleClassName}, export${simpleClassName} } from '#/api/${table.moduleName}/${table.businessName}';
+import { get${simpleClassName}List, delete${simpleClassName}#if ($exportEnable), export${simpleClassName}#end } from '#/api/${table.moduleName}/${table.businessName}';
 #else## 标准表接口
-import { get${simpleClassName}Page, delete${simpleClassName},#if ($deleteBatchEnable) delete${simpleClassName}List,#end export${simpleClassName} } from '#/api/${table.moduleName}/${table.businessName}';
+import { get${simpleClassName}Page, delete${simpleClassName}#if ($deleteBatchEnable), delete${simpleClassName}List#end#if ($exportEnable), export${simpleClassName}#end } from '#/api/${table.moduleName}/${table.businessName}';
 #end
 #if ($importEnable)
 import ${simpleClassName}Import from './modules/import-form.vue';
@@ -91,7 +91,9 @@ const queryParams = reactive({
 #end
 })
 const queryFormRef = ref() // 搜索的表单
+#if ($exportEnable)
 const exportLoading = ref(false) // 导出的加载中
+#end
 
 /** 刷新列表 */
 async function handleRefresh() {
@@ -218,6 +220,7 @@ function handleRowCheckboxChange({
   checkedIds.value = records.map((item) => item.id#if ($voType == 20)!#end);
 }
 #end
+#if ($exportEnable)
 
 /** 导出${table.classComment} */
 async function handleExport() {
@@ -239,6 +242,7 @@ try {
   exportLoading.value = false;
 }
 }
+#end
 
 
 #if (${table.templateType} == 2)
@@ -385,6 +389,7 @@ onMounted(handleRefresh);
             导入
           </Button>
 #end
+#if ($exportEnable)
           <Button
               :icon="h(Download)"
               type="primary"
@@ -395,6 +400,7 @@ onMounted(handleRefresh);
           >
             {{ $t('ui.actionTitle.export') }}
           </Button>
+#end
         #if ($table.templateType != 2 && $deleteBatchEnable)
           <Button
               :icon="h(Trash2)"

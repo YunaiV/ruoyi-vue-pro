@@ -54,7 +54,8 @@ public abstract class CodegenEngineAbstractTest extends BaseMockitoUnitTest {
             .setVoType(CodegenVOTypeEnum.VO.getType())
             .setDeleteBatchEnable(true)
             .setUnitTestEnable(true)
-            .setImportEnable(false);
+            .setImportEnable(false)
+            .setExportEnable(true); // 历史快照包含导出，显式开启；关闭导出的产物由开关组合用例断言
 
     @BeforeEach
     public void setUp() {

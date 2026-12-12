@@ -123,6 +123,15 @@ export interface ${subSimpleClassName} {
 #end
 }
 #end
+#if ($importEnable)
+
+/** ${table.classComment}导入 Response VO */
+export interface ${importRespVOType} {
+  successCount: number; // 导入成功的数量
+  failureCount: number; // 导入失败的数量
+  failureRows: Record<number, string>; // 导入失败的数据集合，key 为行号，value 为失败原因
+}
+#end
 
 #if ( $table.templateType != 2 )
 /** 查询${table.classComment}分页 */
@@ -168,11 +177,13 @@ export function delete${simpleClassName}List(ids: number[]) {
   );
 }
 #end
+#if ($exportEnable)
 
 /** 导出${table.classComment} Excel */
 export function export${simpleClassName}(params: ${queryReqVOType}) {
   return requestClient.download('${baseURL}/export-excel', { params });
 }
+#end
 #if ($importEnable)
 
 /** 下载${table.classComment}导入模板 */
@@ -180,17 +191,12 @@ export function import${simpleClassName}Template() {
   return requestClient.download('${baseURL}/get-import-template');
 }
 
-#if ($vbenImportFormData)
-/** 导入${table.classComment} */
-export function import${simpleClassName}(data: FormData) {
-  return requestClient.post('${baseURL}/import', data);
-}
-#else
 /** 导入${table.classComment} */
 export function import${simpleClassName}(file: File) {
-  return requestClient.upload('${baseURL}/import', { file });
+  return requestClient.upload<${importRespVOType}>('${baseURL}/import', {
+    file,
+  });
 }
-#end
 #end
 ## 特殊：主子表专属逻辑
 #foreach ($subTable in $subTables)

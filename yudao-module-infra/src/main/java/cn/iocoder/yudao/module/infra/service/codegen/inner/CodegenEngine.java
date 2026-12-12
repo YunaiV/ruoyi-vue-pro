@@ -351,7 +351,8 @@ public class CodegenEngine {
         globalBindingMap.put("jakartaPackage", jakartaEnable ? "jakarta" : "javax");
         globalBindingMap.put("voType", codegenProperties.getVoType());
         globalBindingMap.put("deleteBatchEnable", codegenProperties.getDeleteBatchEnable());
-        globalBindingMap.put("importEnable", codegenProperties.getImportEnable());
+        globalBindingMap.put("importEnable", Boolean.TRUE.equals(codegenProperties.getImportEnable()));
+        globalBindingMap.put("exportEnable", Boolean.TRUE.equals(codegenProperties.getExportEnable()));
         // 全局 Java Bean
         globalBindingMap.put("CommonResultClassName", CommonResult.class.getName());
         globalBindingMap.put("PageResultClassName", PageResult.class.getName());
@@ -421,7 +422,7 @@ public class CodegenEngine {
                     return;
                 }
             } else if (isImportTemplate(vmPath)) {
-                // 关闭 import 时，跳过 ImportExcelVO / ImportRespVO 的生成
+                // 关闭 import 时，跳过 ImportExcelVO、ImportRespVO 和前端导入弹窗的生成
                 if (!Boolean.TRUE.equals(codegenProperties.getImportEnable())) {
                     return;
                 }

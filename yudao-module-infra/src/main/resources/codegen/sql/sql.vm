@@ -1,10 +1,13 @@
-## 通用变量定义
+## 通用变量定义：按钮权限，导出、导入随生成开关追加
+#set ($functionNames = ['查询', '创建', '更新', '删除'])
+#set ($functionOps = ['query', 'create', 'update', 'delete'])
+#if ($exportEnable)
+#set ($ignored = $functionNames.add('导出'))
+#set ($ignored = $functionOps.add('export'))
+#end
 #if ($importEnable)
-#set ($functionNames = ['查询', '创建', '更新', '删除', '导出', '导入'])
-#set ($functionOps = ['query', 'create', 'update', 'delete', 'export', 'import'])
-#else
-#set ($functionNames = ['查询', '创建', '更新', '删除', '导出'])
-#set ($functionOps = ['query', 'create', 'update', 'delete', 'export'])
+#set ($ignored = $functionNames.add('导入'))
+#set ($ignored = $functionOps.add('import'))
 #end
 ##
 ## 宏定义：生成按钮 SQL（通用部分）

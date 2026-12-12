@@ -14,21 +14,33 @@ import io.swagger.v3.oas.annotations.Operation;
 
 import ${jakartaPackage}.validation.constraints.*;
 import ${jakartaPackage}.validation.*;
+## 导出、导入共用：HttpServletResponse、IOException、ExcelUtils
+#if ($exportEnable || $importEnable)
 import ${jakartaPackage}.servlet.http.*;
+#end
 import java.util.*;
+#if ($exportEnable || $importEnable)
 import java.io.IOException;
+#end
 
+## PageParam：导出时用于取消分页，ERP 子表分页用作请求参数
+#if ($exportEnable || $table.templateType == 11)
 import ${PageParamClassName};
+#end
 import ${PageResultClassName};
 import ${CommonResultClassName};
 import ${BeanUtils};
 import static ${CommonResultClassName}.success;
 
+#if ($exportEnable || $importEnable)
 import ${ExcelUtilsClassName};
 
+#end
+#if ($exportEnable)
 import ${ApiAccessLogClassName};
 import static ${OperateTypeEnumClassName}.*;
 
+#end
 import ${basePackage}.module.${table.moduleName}.controller.${sceneEnum.basePackage}.${table.businessName}.vo.*;
 import ${basePackage}.module.${table.moduleName}.dal.dataobject.${table.businessName}.${table.className}DO;
 ## 特殊：主子表专属逻辑
@@ -137,6 +149,7 @@ public class ${sceneEnum.prefixClass}${table.className}Controller {
     }
 
 #end
+#if ($exportEnable)
     @GetMapping("/export-excel")
     @Operation(summary = "导出${table.classComment} Excel")
 #if ($sceneEnum.scene == 1)
@@ -162,8 +175,11 @@ public class ${sceneEnum.prefixClass}${table.className}Controller {
                         BeanUtils.toBean(list, ${respVOClass}.class));
     }
 #end
+#end
 #if ($importEnable)
+#if ($exportEnable)
 
+#end
     @GetMapping("/get-import-template")
     @Operation(summary = "获得导入${table.classComment}模板")
 #if ($sceneEnum.scene == 1)
@@ -185,7 +201,9 @@ public class ${sceneEnum.prefixClass}${table.className}Controller {
         return success(${classNameVar}Service.import${simpleClassName}List(list));
     }
 #end
+#if ($exportEnable || $importEnable)
 
+#end
 ## 特殊：主子表专属逻辑
 #foreach ($subTable in $subTables)
 #set ($index = $foreach.count - 1)

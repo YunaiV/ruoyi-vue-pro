@@ -11,3 +11,4 @@
 #set ($saveReqVOType = $simpleClassName)
 #set ($respVOType = $simpleClassName)
 #end
+#set ($importRespVOType = "${sceneEnum.prefixClass}${table.className}ImportRespVO")## 导入结果的类型，开启 importEnable 时使用

@@ -104,6 +104,16 @@ export interface ${subSimpleClassName} {
 #end
 }
 #end
+#if ($importEnable)
+#set ($importRespVOType = "${sceneEnum.prefixClass}${table.className}ImportRespVO")
+
+/** ${table.classComment}导入 Response VO */
+export interface ${importRespVOType} {
+  successCount: number // 导入成功的数量
+  failureCount: number // 导入失败的数量
+  failureRows: Record<number, string> // 导入失败的数据集合，key 为行号，value 为失败原因
+}
+#end
 
 #if ( $table.templateType != 2 )
 /** 查询${table.classComment}分页 */
@@ -143,11 +153,13 @@ export const delete${simpleClassName}List = async (ids: number[]) => {
   return await request.delete<boolean>({ url: `${baseURL}/delete-list?ids=${ids.join(',')}` })
 }
 #end
+#if ($exportEnable)
 
 /** 导出${table.classComment} Excel */
 export const export${simpleClassName} = async (params: ${queryReqVOType}) => {
   return await request.download<Blob>({ url: `${baseURL}/export-excel`, params })
 }
+#end
 #if ($importEnable)
 
 /** 下载${table.classComment}导入模板 */
@@ -156,8 +168,12 @@ export const import${simpleClassName}Template = async () => {
 }
 
 /** 导入${table.classComment} */
-export const import${simpleClassName} = async (data: FormData) => {
-  return await request.upload({ url: `${baseURL}/import`, data })
+export const import${simpleClassName} = async (file: File) => {
+  return await request.post<${importRespVOType}>({
+    url: `${baseURL}/import`,
+    data: { file },
+    headersType: 'multipart/form-data'
+  })
 }
 #end
 ## 特殊：主子表专属逻辑

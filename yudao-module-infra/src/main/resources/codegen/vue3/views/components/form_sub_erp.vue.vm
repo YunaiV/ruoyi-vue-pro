@@ -6,7 +6,42 @@
 <script setup lang="ts">
 import type { FormInstance, FormRules } from 'element-plus'
 import type { ${subSimpleClassName} } from '@/api/${table.moduleName}/${table.businessName}'
-import { getIntDictOptions, getStrDictOptions, getBoolDictOptions, DICT_TYPE } from '@/utils/dict'
+## 只导入实际用到的字典常量与字典选项方法：与下方字段的渲染规则一致，避免生成未使用的导入
+#set ($useIntDictOptions = false)
+#set ($useStrDictOptions = false)
+#set ($useBoolDictOptions = false)
+#set ($useDictOptions = false)
+#foreach ($column in $subColumns)
+#if (($column.createOperation || $column.updateOperation) && $column.id != $subJoinColumn.id && ($column.htmlType == "select" || $column.htmlType == "checkbox" || $column.htmlType == "radio") && "" != $column.dictType)
+#if ($codegenHelper.isLongCollection($column) || $column.javaType == "String")
+#set ($useStrDictOptions = true)
+#elseif ($column.javaType == "Integer" || $column.javaType == "Long" || $column.javaType == "Byte" || $column.javaType == "Short")
+#set ($useIntDictOptions = true)
+#elseif ($column.javaType == "Boolean")
+#set ($useBoolDictOptions = true)
+#else
+## 其它 Java 类型：下方渲染时使用默认的 getDictOptions
+#set ($useDictOptions = true)
+#end
+#end
+#end
+#set ($dictMethods = [])
+#if ($useIntDictOptions)
+#set ($ignored = $dictMethods.add("getIntDictOptions"))
+#end
+#if ($useStrDictOptions)
+#set ($ignored = $dictMethods.add("getStrDictOptions"))
+#end
+#if ($useBoolDictOptions)
+#set ($ignored = $dictMethods.add("getBoolDictOptions"))
+#end
+#if ($useDictOptions)
+#set ($ignored = $dictMethods.add("getDictOptions"))
+#end
+#if (!$dictMethods.isEmpty())
+import { DICT_TYPE } from '@/utils/constants'
+import { #foreach ($dictMethod in $dictMethods)$dictMethod#if ($foreach.hasNext), #end#end } from '@/utils/dict'
+#end
 import {
   create${subSimpleClassName},
   get${subSimpleClassName},
@@ -28,7 +63,7 @@ const formData = ref<Partial<${subSimpleClassName}>>({
   $column.javaField: [] as string[],
       #elseif ($column.htmlType == "checkbox")
   $column.javaField: [],
-      #elseif ($column.htmlType == "fileUpload")## UploadFile 的 modelValue 不允许 undefined，使用空字符串
+      #elseif ($column.htmlType == "fileUpload")## FileUpload 的 modelValue 不允许 undefined，使用空字符串
   $column.javaField: '',
       #else
   $column.javaField: undefined,
@@ -107,7 +142,7 @@ function resetForm() {
   #if ($column.createOperation || $column.updateOperation)
       #if ($column.htmlType == "checkbox")
     $column.javaField: [],
-      #elseif ($column.htmlType == "fileUpload")## UploadFile 的 modelValue 不允许 undefined，使用空字符串
+      #elseif ($column.htmlType == "fileUpload")## FileUpload 的 modelValue 不允许 undefined，使用空字符串
     $column.javaField: '',
       #else
     $column.javaField: undefined,
@@ -154,11 +189,11 @@ defineExpose({ open })
       </el-form-item>
         #elseif($column.htmlType == "imageUpload")## 图片上传
       <el-form-item label="${comment}" prop="${javaField}">
-        <UploadImg v-model="formData.${javaField}" />
+        <ImageUpload v-model="formData.${javaField}" />
       </el-form-item>
         #elseif($column.htmlType == "fileUpload")## 文件上传
       <el-form-item label="${comment}" prop="${javaField}">
-        <UploadFile v-model="formData.${javaField}" />
+        <FileUpload v-model="formData.${javaField}" />
       </el-form-item>
         #elseif($column.htmlType == "editor")## 文本编辑器
       <el-form-item label="${comment}" prop="${javaField}">

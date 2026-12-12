@@ -357,11 +357,12 @@ public class CodegenEngineVben5AntdvNextTest extends CodegenEngineAbstractTest {
         assertGeneratedCodeCompatibleWithAntdvNext(result);
         String content = result.get(IMPORT_FORM_PATH);
         assertNotNull(content, IMPORT_FORM_PATH + "：未生成导入表单");
-        assertTrue(content.contains("<Upload"), IMPORT_FORM_PATH + "：应生成 Upload 组件");
-        assertRootValueImport(IMPORT_FORM_PATH, content, "\\bUpload\\b");
-        assertTrue(content.contains("beforeUpload(file: File)"), IMPORT_FORM_PATH + "：上传参数应使用原生 File 类型");
-        assertFalse(content.contains("UploadFile"), IMPORT_FORM_PATH + "：不应使用上传列表项类型 UploadFile");
-        assertFalse(content.contains("as unknown as File"), IMPORT_FORM_PATH + "：不应通过双重断言转换上传文件");
+        // 弹窗、选择文件和模板下载由应用的 ExcelImportForm 公共组件提供，导入表单不再直接使用 UI 库
+        assertTrue(content.contains("import { ExcelImportForm } from '#/components/excel-import-form';"),
+                IMPORT_FORM_PATH + "：应复用 ExcelImportForm 公共组件");
+        assertTrue(content.contains("<ExcelImportForm"), IMPORT_FORM_PATH + "：应渲染 ExcelImportForm");
+        assertFalse(content.contains("from 'antdv-next'"), IMPORT_FORM_PATH + "：不应直接导入 UI 库");
+        assertFalse(content.contains("<Upload"), IMPORT_FORM_PATH + "：不应再自行渲染 Upload");
         assertFalse(content.contains("FileType"), IMPORT_FORM_PATH + "：不应继续使用旧 FileType");
     }
 

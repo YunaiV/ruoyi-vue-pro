@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { FormInstance, FormRules } from 'element-plus'
-import { getIntDictOptions, getBoolDictOptions, DICT_TYPE } from '@/utils/dict'
+import { DICT_TYPE } from '@/utils/constants'
+import { getIntDictOptions, getBoolDictOptions } from '@/utils/dict'
 import { getStudentTeacherByStudentId } from '@/api/infra/demo'
 
 const formLoading = ref(false)
@@ -87,10 +88,10 @@ defineExpose({ load, validate, getData })
       </el-radio-group>
     </el-form-item>
     <el-form-item label="头像" prop="avatar">
-      <UploadImg v-model="formData.avatar" />
+      <ImageUpload v-model="formData.avatar" />
     </el-form-item>
     <el-form-item label="附件" prop="video">
-      <UploadFile v-model="formData.video" />
+      <FileUpload v-model="formData.video" />
     </el-form-item>
     <el-form-item label="备注" prop="memo">
       <Editor v-model="formData.memo" height="150px" />

@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.infra.service.codegen.inner;
 
 import cn.hutool.core.util.ReUtil;
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.infra.dal.dataobject.codegen.CodegenColumnDO;
 import cn.iocoder.yudao.module.infra.dal.dataobject.codegen.CodegenTableDO;
 import cn.iocoder.yudao.module.infra.enums.codegen.CodegenFrontTypeEnum;
@@ -122,7 +123,7 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
             "VUE3_VBEN5_ANTD_SCHEMA", "VUE3_VBEN5_ANTD_GENERAL",
             "VUE3_VBEN5_ANTDV_NEXT_SCHEMA", "VUE3_VBEN5_ANTDV_NEXT_GENERAL",
             "VUE3_VBEN5_EP_SCHEMA", "VUE3_VBEN5_EP_GENERAL"})
-    public void testExecute_importRemovalClearsPayload(CodegenFrontTypeEnum frontType) {
+    public void testExecute_vbenImportForm(CodegenFrontTypeEnum frontType) {
         // 准备参数
         codegenProperties.setImportEnable(true);
         codegenEngine.initGlobalBindingMap();
@@ -130,14 +131,67 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
                 .setTemplateType(CodegenTemplateTypeEnum.ONE.getType());
         // 调用
         Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, getColumnList("student"), null, null);
-        // 断言：移除可视文件时也清空提交来源
-        String form = findFile(result, "/import-form.vue");
-        assertTrue(form.contains(":on-remove=\"handleRemove\""));
-        assertTrue(form.contains("formApi.setFieldValue('file', undefined)") || form.contains("fileRef.value = null"));
-        if (frontType == CodegenFrontTypeEnum.VUE3_VBEN5_EP_SCHEMA
-                || frontType == CodegenFrontTypeEnum.VUE3_VBEN5_EP_GENERAL) {
-            assertTrue(form.contains(":on-exceed=\"handleExceed\""));
+        // 断言：导入弹窗复用应用的 ExcelImportForm，选择文件、移除和模板下载交给公共组件
+        String form = findFile(result, "/modules/import-form.vue");
+        assertTrue(form.startsWith("<!-- 学生导入表单 -->\n<script lang=\"ts\" setup>\n"));
+        assertTrue(form.contains("import type { InfraStudentImportRespVO } from '#/api/infra/demo';"));
+        assertTrue(form.contains("import { importStudent, importStudentTemplate } from '#/api/infra/demo';"));
+        assertTrue(form.contains("import { ExcelImportForm } from '#/components/excel-import-form';"));
+        assertTrue(form.contains(":import-api=\"importStudent\""));
+        assertTrue(form.contains(":template-api=\"importStudentTemplate\""));
+        assertTrue(form.contains("template-file-name=\"学生导入模板.xls\""));
+        assertTrue(form.contains("@success=\"emit('success')\""));
+        // 断言：结果文案写在生成页面，按后端 ImportRespVO 的 successCount、failureCount、failureRows 拼接
+        assertTrue(form.contains("function formatResult(result: InfraStudentImportRespVO) {"));
+        assertTrue(form.contains("Object.entries(result.failureRows)"));
+        assertTrue(form.contains("${result.successCount}") && form.contains("${result.failureCount}"));
+        // 断言：后端导入接口不支持覆盖更新，不显示「是否覆盖」；不再自行渲染上传组件或使用其它模块的结果结构
+        for (String legacy : new String[]{"update-support-text", "useVbenModal", "<Upload", "<ElUpload", "FormData",
+                "useImportFormSchema", "createNames", "formatExcelImportSummary", "response?.data"}) {
+            assertFalse(form.contains(legacy), "导入表单不再使用：" + legacy);
         }
+        // 断言：API 的导入结果类型声明在方法前，导入以 upload 提交文件
+        String api = findFile(result, "yudao-ui-admin-vben/src/api/infra/demo/index.ts");
+        int typeIndex = api.indexOf("/** 学生导入 Response VO */\nexport interface InfraStudentImportRespVO {\n"
+                + "  successCount: number; // 导入成功的数量\n  failureCount: number; // 导入失败的数量\n"
+                + "  failureRows: Record<number, string>; // 导入失败的数据集合，key 为行号，value 为失败原因\n}");
+        assertTrue(typeIndex > 0);
+        assertTrue(typeIndex < api.indexOf("export function "), "请求、响应类型放在方法前");
+        assertTrue(api.contains("export function importStudentTemplate() {\n"
+                + "  return requestClient.download('/infra/student/get-import-template');\n}"));
+        assertTrue(api.contains("export function importStudent(file: File) {\n"
+                + "  return requestClient.upload<InfraStudentImportRespVO>('/infra/student/import', {\n    file,\n  });\n}"));
+        assertFalse(api.contains("FormData"));
+        // 断言：schema 的 data.ts 不再生成导入表单的 schema
+        if (frontType.name().endsWith("_SCHEMA")) {
+            assertFalse(findFile(result, "yudao-ui-admin-vben/src/views/infra/demo/data.ts").contains("Import"));
+        }
+        // 断言：列表页的导入入口
+        String index = findFile(result, "yudao-ui-admin-vben/src/views/infra/demo/index.vue");
+        assertTrue(index.contains("import StudentImport from './modules/import-form.vue';"));
+        assertTrue(index.contains("connectedComponent: StudentImport,"));
+        assertTrue(index.contains("<ImportFormModal @success=\"handleRefresh\" />"));
+        assertTrue(index.contains("'infra:student:import'"));
+    }
+
+    @Test
+    public void testExecute_vbenImportFormSameAcrossApps() {
+        // 准备参数
+        codegenProperties.setImportEnable(true);
+        codegenEngine.initGlobalBindingMap();
+        // 调用：三个应用的 schema、general 共用一份导入模板，产物逐字一致
+        Set<String> forms = new HashSet<>();
+        for (CodegenFrontTypeEnum frontType : new CodegenFrontTypeEnum[]{
+                CodegenFrontTypeEnum.VUE3_VBEN5_ANTD_SCHEMA, CodegenFrontTypeEnum.VUE3_VBEN5_ANTD_GENERAL,
+                CodegenFrontTypeEnum.VUE3_VBEN5_ANTDV_NEXT_SCHEMA, CodegenFrontTypeEnum.VUE3_VBEN5_ANTDV_NEXT_GENERAL,
+                CodegenFrontTypeEnum.VUE3_VBEN5_EP_SCHEMA, CodegenFrontTypeEnum.VUE3_VBEN5_EP_GENERAL}) {
+            CodegenTableDO table = getTable("student").setFrontType(frontType.getType())
+                    .setTemplateType(CodegenTemplateTypeEnum.ONE.getType());
+            forms.add(findFile(codegenEngine.execute(DbType.MYSQL, table, getColumnList("student"), null, null),
+                    "/modules/import-form.vue"));
+        }
+        // 断言
+        assertEquals(1, forms.size());
     }
 
     @ParameterizedTest
@@ -255,7 +309,7 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
     }
 
     @Test
-    public void testExecute_vue3ImportUploadResponse() {
+    public void testExecute_vue3ImportForm() {
         // 准备参数
         codegenProperties.setImportEnable(true);
         codegenEngine.initGlobalBindingMap();
@@ -263,20 +317,184 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
                 .setTemplateType(CodegenTemplateTypeEnum.ONE.getType());
         // 调用
         Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, getColumnList("student"), null, null);
-        // 断言
+        // 断言：导入弹窗复用 ExcelImportForm，对外仍暴露 open 和 success
         String form = findFile(result, "/StudentImportForm.vue");
+        assertTrue(form.startsWith("<!-- 学生导入表单 -->\n<script setup lang=\"ts\">\n"));
+        assertTrue(form.contains("import type { InfraStudentImportRespVO } from '@/api/infra/demo'"));
         assertTrue(form.contains("import { importStudent, importStudentTemplate } from '@/api/infra/demo'"));
-        assertTrue(form.contains("const res = await importStudent(formData)"));
-        assertTrue(form.contains("const data = res.data"));
-        // 断言：列表页的导入入口和 API 具名导出一致
+        assertTrue(form.contains("import { ExcelImportForm } from '@/components/excel-import-form'"));
+        assertTrue(form.contains("defineOptions({ name: 'StudentImportForm' })"));
+        assertTrue(form.contains("const emit = defineEmits<{ success: [] }>()"));
+        assertTrue(form.contains("const importFormRef = ref<InstanceType<typeof ExcelImportForm>>()"));
+        assertTrue(form.contains("function open() {\n  importFormRef.value?.open()\n}"));
+        assertTrue(form.contains("defineExpose({ open })"));
+        assertTrue(form.contains(":import-api=\"importStudent\""));
+        assertTrue(form.contains(":template-api=\"importStudentTemplate\""));
+        assertTrue(form.contains("template-file-name=\"学生导入模板.xls\""));
+        // 断言：结果文案写在生成页面，按后端 ImportRespVO 的 successCount、failureCount、failureRows 拼接
+        assertTrue(form.contains("function formatResult(result: InfraStudentImportRespVO) {"));
+        assertTrue(form.contains("Object.entries(result.failureRows)"));
+        assertTrue(form.contains("${result.successCount}") && form.contains("${result.failureCount}"));
+        for (String legacy : new String[]{"update-support-text", "<el-upload", "FormData", "res.data",
+                "createNames", "formatExcelImportSummary"}) {
+            assertFalse(form.contains(legacy), "导入表单不再使用：" + legacy);
+        }
+        // 断言：API 的导入结果类型声明在方法前，导入按 multipart 提交并由请求层取出 data
         String api = findFile(result, "yudao-ui-admin-vue3/src/api/infra/demo/index.ts");
-        assertTrue(api.contains("export const importStudent = async (data: FormData) =>"));
-        assertTrue(api.contains("export const importStudentTemplate = async () =>"));
+        int typeIndex = api.indexOf("/** 学生导入 Response VO */\nexport interface InfraStudentImportRespVO {\n"
+                + "  successCount: number // 导入成功的数量\n  failureCount: number // 导入失败的数量\n"
+                + "  failureRows: Record<number, string> // 导入失败的数据集合，key 为行号，value 为失败原因\n}");
+        assertTrue(typeIndex > 0);
+        assertTrue(typeIndex < api.indexOf("export const "), "请求、响应类型放在方法前");
+        assertTrue(api.contains("export const importStudentTemplate = async () => {\n"
+                + "  return await request.download<Blob>({ url: `/infra/student/get-import-template` })\n}"));
+        assertTrue(api.contains("export const importStudent = async (file: File) => {\n"
+                + "  return await request.post<InfraStudentImportRespVO>({\n    url: `/infra/student/import`,\n"
+                + "    data: { file },\n    headersType: 'multipart/form-data'\n  })\n}"));
+        assertFalse(api.contains("request.upload"));
+        // 断言：列表页的导入入口
         String index = findFile(result, "yudao-ui-admin-vue3/src/views/infra/demo/index.vue");
+        assertTrue(index.contains("import StudentImportForm from './StudentImportForm.vue'"));
         assertTrue(index.contains("const importRef = ref<InstanceType<typeof StudentImportForm>>()"));
-        assertTrue(index.contains("@success=\"handleRefresh\""));
+        assertTrue(index.contains("<StudentImportForm ref=\"importRef\" @success=\"handleRefresh\" />"));
+        assertTrue(index.contains("v-hasPermi=\"['infra:student:import']\""));
     }
 
+    @ParameterizedTest
+    @CsvSource({
+            "VUE2_ELEMENT_UI,,", "VUE2_ELEMENT_UI, false, false", "VUE2_ELEMENT_UI, true, false", "VUE2_ELEMENT_UI, false, true", "VUE2_ELEMENT_UI, true, true",
+            "VUE3_ELEMENT_PLUS,,", "VUE3_ELEMENT_PLUS, false, false", "VUE3_ELEMENT_PLUS, true, false", "VUE3_ELEMENT_PLUS, false, true", "VUE3_ELEMENT_PLUS, true, true",
+            "VUE3_ADMIN_UNIAPP_WOT,,", "VUE3_ADMIN_UNIAPP_WOT, false, false", "VUE3_ADMIN_UNIAPP_WOT, true, false", "VUE3_ADMIN_UNIAPP_WOT, false, true", "VUE3_ADMIN_UNIAPP_WOT, true, true",
+            "VUE3_VBEN2_ANTD_SCHEMA,,", "VUE3_VBEN2_ANTD_SCHEMA, false, false", "VUE3_VBEN2_ANTD_SCHEMA, true, false", "VUE3_VBEN2_ANTD_SCHEMA, false, true", "VUE3_VBEN2_ANTD_SCHEMA, true, true",
+            "VUE3_VBEN5_ANTD_SCHEMA,,", "VUE3_VBEN5_ANTD_SCHEMA, false, false", "VUE3_VBEN5_ANTD_SCHEMA, true, false", "VUE3_VBEN5_ANTD_SCHEMA, false, true", "VUE3_VBEN5_ANTD_SCHEMA, true, true",
+            "VUE3_VBEN5_ANTD_GENERAL,,", "VUE3_VBEN5_ANTD_GENERAL, false, false", "VUE3_VBEN5_ANTD_GENERAL, true, false", "VUE3_VBEN5_ANTD_GENERAL, false, true", "VUE3_VBEN5_ANTD_GENERAL, true, true",
+            "VUE3_VBEN5_ANTDV_NEXT_SCHEMA,,", "VUE3_VBEN5_ANTDV_NEXT_SCHEMA, false, false", "VUE3_VBEN5_ANTDV_NEXT_SCHEMA, true, false", "VUE3_VBEN5_ANTDV_NEXT_SCHEMA, false, true", "VUE3_VBEN5_ANTDV_NEXT_SCHEMA, true, true",
+            "VUE3_VBEN5_ANTDV_NEXT_GENERAL,,", "VUE3_VBEN5_ANTDV_NEXT_GENERAL, false, false", "VUE3_VBEN5_ANTDV_NEXT_GENERAL, true, false", "VUE3_VBEN5_ANTDV_NEXT_GENERAL, false, true", "VUE3_VBEN5_ANTDV_NEXT_GENERAL, true, true",
+            "VUE3_VBEN5_EP_SCHEMA,,", "VUE3_VBEN5_EP_SCHEMA, false, false", "VUE3_VBEN5_EP_SCHEMA, true, false", "VUE3_VBEN5_EP_SCHEMA, false, true", "VUE3_VBEN5_EP_SCHEMA, true, true",
+            "VUE3_VBEN5_EP_GENERAL,,", "VUE3_VBEN5_EP_GENERAL, false, false", "VUE3_VBEN5_EP_GENERAL, true, false", "VUE3_VBEN5_EP_GENERAL, false, true", "VUE3_VBEN5_EP_GENERAL, true, true"})
+    public void testExecute_excelEnableToggle(CodegenFrontTypeEnum frontType, Boolean importEnable, Boolean exportEnable) {
+        // 准备参数：null 表示配置项缺失或为空值；导入、导出两个开关独立
+        codegenProperties.setImportEnable(importEnable).setExportEnable(exportEnable);
+        codegenEngine.initGlobalBindingMap();
+        boolean importEnabled = Boolean.TRUE.equals(importEnable);
+        boolean exportEnabled = Boolean.TRUE.equals(exportEnable);
+        CodegenTableDO table = getTable("student").setFrontType(frontType.getType())
+                .setTemplateType(CodegenTemplateTypeEnum.ONE.getType());
+        // 调用
+        Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, getColumnList("student"), null, null);
+
+        // 断言：后端导入 VO、Controller 接口、Service 方法和菜单按钮权限只随导入开关生成
+        String voRoot = "yudao-module-infra/src/main/java/cn/iocoder/yudao/module/infra/controller/admin/demo/vo/";
+        assertEquals(importEnabled, result.containsKey(voRoot + "InfraStudentImportExcelVO.java"));
+        assertEquals(importEnabled, result.containsKey(voRoot + "InfraStudentImportRespVO.java"));
+        String controller = findFile(result, "/InfraStudentController.java");
+        assertEquals(importEnabled, controller.contains("@GetMapping(\"/get-import-template\")"));
+        assertEquals(importEnabled, controller.contains("@PostMapping(\"/import\")"));
+        assertEquals(importEnabled, controller.contains("MultipartFile"));
+        assertEquals(importEnabled, controller.contains("@PreAuthorize(\"@ss.hasPermission('infra:student:import')\")"));
+        assertEquals(importEnabled, findFile(result, "/InfraStudentService.java").contains("importStudentList("));
+        String serviceImpl = findFile(result, "/InfraStudentServiceImpl.java");
+        assertEquals(importEnabled, serviceImpl.contains("importStudentList("));
+        assertEquals(importEnabled, serviceImpl.contains("AtomicInteger"));
+        result.forEach((path, content) -> {
+            if (path.startsWith("yudao-module-infra/") && !path.endsWith("Controller.java")
+                    && !path.endsWith("Service.java") && !path.endsWith("ServiceImpl.java")
+                    && !path.contains("/vo/InfraStudentImport")) {
+                assertFalse(content.contains("ImportRespVO") || content.contains("ImportExcelVO"),
+                        path + "：其它后端文件不引用导入 VO");
+            }
+        });
+        // 断言：后端导出接口、导出专用 import 和 VO 的 Excel 注解只随导出开关生成
+        assertEquals(exportEnabled, controller.contains("@GetMapping(\"/export-excel\")"));
+        assertEquals(exportEnabled, controller.contains("@PreAuthorize(\"@ss.hasPermission('infra:student:export')\")"));
+        assertEquals(exportEnabled, controller.contains("@ApiAccessLog(operateType = EXPORT)"));
+        assertEquals(exportEnabled, controller.contains("import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;"));
+        assertEquals(exportEnabled, controller.contains("OperateTypeEnum"));
+        assertEquals(exportEnabled, controller.contains("import cn.iocoder.yudao.framework.common.pojo.PageParam;"));
+        // 断言：导入、导出共用的 import 在任一开关开启时保留，且必须被实际引用
+        boolean excelEnabled = importEnabled || exportEnabled;
+        assertEquals(excelEnabled, controller.contains("import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;"));
+        assertEquals(excelEnabled, controller.contains(".servlet.http.*;"));
+        assertEquals(excelEnabled, controller.contains("import java.io.IOException;"));
+        assertEquals(excelEnabled, controller.contains("HttpServletResponse response"));
+        assertFalse(controller.contains("\n\n\n"), "开关组合不留连续空行");
+        String respVO = findFile(result, "/InfraStudentRespVO.java");
+        assertEquals(exportEnabled, respVO.contains("@ExcelIgnoreUnannotated"));
+        assertEquals(exportEnabled, respVO.contains("@ExcelProperty("));
+        assertEquals(exportEnabled, respVO.contains("import org.apache.fesod"));
+        assertEquals(exportEnabled, respVO.contains("DictFormat"));
+        // 断言：菜单按钮权限按开关追加，查询、创建、更新、删除不受影响
+        String sql = findFile(result, "sql/sql.sql");
+        assertEquals(importEnabled, sql.contains("'infra:student:import'"));
+        assertEquals(exportEnabled, sql.contains("'infra:student:export'"));
+        assertEquals(exportEnabled, sql.contains("'学生导出'"));
+        assertTrue(sql.contains("'infra:student:query'") && sql.contains("'infra:student:delete'"));
+
+        // 断言：前端导入弹窗、API、导入按钮和权限只在开启导入时生成，关闭或缺省时不留残余
+        boolean vue3 = frontType == CodegenFrontTypeEnum.VUE3_ELEMENT_PLUS;
+        boolean vben5 = frontType.name().startsWith("VUE3_VBEN5_");
+        boolean uniapp = frontType == CodegenFrontTypeEnum.VUE3_ADMIN_UNIAPP_WOT;
+        assertEquals(importEnabled && vue3, result.keySet().stream().anyMatch(path -> path.endsWith("/StudentImportForm.vue")));
+        assertEquals(importEnabled && vben5, result.keySet().stream().anyMatch(path -> path.endsWith("/modules/import-form.vue")));
+        boolean frontImport = false;
+        boolean frontExport = false;
+        for (Map.Entry<String, String> entry : result.entrySet()) {
+            String path = entry.getKey();
+            String content = entry.getValue();
+            if (path.startsWith("yudao-module-infra/") || path.startsWith("sql/")) {
+                continue;
+            }
+            boolean importResidue = content.contains("importStudent") || content.contains("infra:student:import")
+                    || content.contains("ImportForm") || content.contains("import-form") || content.contains("/import'")
+                    || content.contains("/import`") || content.contains("ImportRespVO");
+            if (!importEnabled) {
+                assertFalse(importResidue, path + "：关闭导入时不应生成导入相关代码");
+            }
+            frontImport |= importResidue;
+            // 前端导出 API、按钮、函数、状态及只供导出使用的 import
+            boolean exportResidue = content.contains("exportStudent") || content.contains("export-excel")
+                    || content.contains("infra:student:export") || content.contains("handleExport")
+                    || content.contains("exportLoading") || content.contains("downloadFileFromBlobPart")
+                    || content.contains("@/utils/download'") || ReUtil.contains("\\bDownload\\b", content);
+            if (!exportEnabled) {
+                assertFalse(exportResidue, path + "：关闭导出时不应生成导出相关代码");
+            }
+            frontExport |= exportResidue;
+        }
+        // UniApp 管理端没有导入、导出功能，开关只影响后端和菜单
+        assertEquals(importEnabled && !uniapp, frontImport);
+        assertEquals(exportEnabled && !uniapp, frontExport);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "TREE, false", "TREE, true", "MASTER_NORMAL, false", "MASTER_NORMAL, true",
+            "MASTER_ERP, false", "MASTER_ERP, true", "MASTER_INNER, false", "MASTER_INNER, true"})
+    public void testExecute_exportEnableToggle_templateType(CodegenTemplateTypeEnum templateType, Boolean exportEnable) {
+        // 准备参数：只开关导出，导入保持关闭
+        codegenProperties.setImportEnable(false).setExportEnable(exportEnable);
+        codegenEngine.initGlobalBindingMap();
+        // 调用
+        Map<String, String> result = executeScene(CodegenFrontTypeEnum.VUE3_VBEN5_ANTD_SCHEMA, templateType);
+        boolean tree = templateType == CodegenTemplateTypeEnum.TREE;
+        String controller = findFile(result, tree ? "/InfraCategoryController.java" : "/InfraStudentController.java");
+        // 断言：导出接口、导出专用 import 随开关生成；ERP 子表分页仍需要 PageParam
+        assertEquals(exportEnable, controller.contains("/export-excel"));
+        assertEquals(exportEnable, controller.contains("ApiAccessLog"));
+        assertEquals(exportEnable, controller.contains("ExcelUtils"));
+        assertEquals(exportEnable || templateType == CodegenTemplateTypeEnum.MASTER_ERP,
+                controller.contains("import cn.iocoder.yudao.framework.common.pojo.PageParam;"));
+        // 断言：关闭导出不新增连续空行（树表的历史模板在删除接口后本就有一处，开启导出时同样存在）
+        codegenProperties.setExportEnable(true);
+        codegenEngine.initGlobalBindingMap();
+        String exportController = findFile(executeScene(CodegenFrontTypeEnum.VUE3_VBEN5_ANTD_SCHEMA, templateType),
+                tree ? "/InfraCategoryController.java" : "/InfraStudentController.java");
+        assertEquals(StrUtil.count(exportController, "\n\n\n"), StrUtil.count(controller, "\n\n\n"), controller);
+        assertEquals(exportEnable, findFile(result, "sql/sql.sql").contains(tree ? "'infra:category:export'" : "'infra:student:export'"));
+        String index = findFile(result, "/views/infra/demo/index.vue");
+        assertEquals(exportEnable, index.contains("handleExport"));
+        assertEquals(exportEnable, index.contains("downloadFileFromBlobPart"));
+    }
 
     @Test
     public void testExecute_vben2DateRangeFormat() {

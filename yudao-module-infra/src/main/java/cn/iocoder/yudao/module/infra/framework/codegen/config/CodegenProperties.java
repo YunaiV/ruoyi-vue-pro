@@ -56,9 +56,19 @@ public class CodegenProperties {
     private Boolean unitTestEnable;
 
     /**
-     * 是否生成 Excel 导入接口
+     * 是否生成 Excel 导入功能
+     *
+     * 开启后生成导入的 Controller 接口、Service 方法、VO、前端导入弹窗和导入按钮权限。
+     * 默认值由 application.yaml 配置；为 null 时按 false 处理
      */
-    @NotNull(message = "是否生成 Excel 导入接口不能为空")
     private Boolean importEnable;
+
+    /**
+     * 是否生成 Excel 导出功能
+     *
+     * 开启后生成导出的 Controller 接口、VO 的 Excel 注解、前端导出 API 和按钮、导出按钮权限。
+     * 默认值由 application.yaml 配置；为 null 时按 false 处理
+     */
+    private Boolean exportEnable;
 
 }

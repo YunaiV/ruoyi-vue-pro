@@ -2,9 +2,10 @@
 <script setup lang="ts">
 import type { FormInstance } from 'element-plus'
 import type { InfraStudentPageReqVO, InfraStudentRespVO } from '@/api/infra/demo'
-import { getIntDictOptions, getBoolDictOptions, DICT_TYPE } from '@/utils/dict'
+import { DICT_TYPE } from '@/utils/constants'
+import { getIntDictOptions, getBoolDictOptions } from '@/utils/dict'
 import { isEmpty } from '@/utils/is'
-import { dateFormatter } from '@/utils/formatTime'
+import { dateFormatter } from '@/utils/date'
 import download from '@/utils/download'
 import {
   deleteStudent,

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { FormInstance, FormRules } from 'element-plus'
-import { getIntDictOptions, getBoolDictOptions, DICT_TYPE } from '@/utils/dict'
+import { DICT_TYPE } from '@/utils/constants'
+import { getIntDictOptions, getBoolDictOptions } from '@/utils/dict'
 import { getStudentContactListByStudentId } from '@/api/infra/demo'
 
 const formLoading = ref(false)
@@ -129,14 +130,14 @@ defineExpose({ load, validate, getData })
       <el-table-column label="头像" min-width="200">
         <template #default="{ row, $index }">
           <el-form-item :prop="`${$index}.avatar`" :rules="formRules.avatar" class="mb-0px!">
-            <UploadImg v-model="row.avatar" />
+            <ImageUpload v-model="row.avatar" />
           </el-form-item>
         </template>
       </el-table-column>
       <el-table-column label="附件" min-width="200">
         <template #default="{ row, $index }">
           <el-form-item :prop="`${$index}.video`" :rules="formRules.video" class="mb-0px!">
-            <UploadFile v-model="row.video" />
+            <FileUpload v-model="row.video" />
           </el-form-item>
         </template>
       </el-table-column>
