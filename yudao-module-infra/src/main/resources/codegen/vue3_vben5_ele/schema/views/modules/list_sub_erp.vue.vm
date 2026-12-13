@@ -7,7 +7,7 @@
 #set ($SubJoinColumnName = $subJoinColumn.javaField.substring(0,1).toUpperCase() + ${subJoinColumn.javaField.substring(1)})##首字母大写
 <script lang="ts" setup>
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
-import type { ${subSimpleClassName} } from '#/api/${table.moduleName}/${table.businessName}';
+import type { ${subSimpleClassName} } from '#/api/${frontModuleName}/${frontBusinessName}';
 
 #if ($table.templateType == 11)## erp
 import ${subSimpleClassName}Form from './${subSimpleClassName_strikeCase}-form.vue'
@@ -23,16 +23,16 @@ import { useVbenVxeGrid } from '#/adapter/vxe-table';
 #end
 
 #if ($table.templateType == 11)## erp
-import { delete${subSimpleClassName},#if ($deleteBatchEnable) delete${subSimpleClassName}List,#end get${subSimpleClassName}Page } from '#/api/${table.moduleName}/${table.businessName}';
+import { delete${subSimpleClassName},#if ($deleteBatchEnable) delete${subSimpleClassName}List,#end get${subSimpleClassName}Page } from '#/api/${frontModuleName}/${frontBusinessName}';
 import { use${subSimpleClassName}GridFormSchema, use${subSimpleClassName}GridColumns } from '../data';
 #if ($deleteBatchEnable)
 import { isEmpty } from '@vben/utils';
 #end
 #else
 #if ($subTable.subJoinMany)## 一对多
-import { get${subSimpleClassName}ListBy${SubJoinColumnName} } from '#/api/${table.moduleName}/${table.businessName}';
+import { get${subSimpleClassName}ListBy${SubJoinColumnName} } from '#/api/${frontModuleName}/${frontBusinessName}';
 #else
-import { get${subSimpleClassName}By${SubJoinColumnName} } from '#/api/${table.moduleName}/${table.businessName}';
+import { get${subSimpleClassName}By${SubJoinColumnName} } from '#/api/${frontModuleName}/${frontBusinessName}';
 #end
 import { use${subSimpleClassName}GridColumns } from '../data';
 #end

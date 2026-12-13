@@ -16,7 +16,7 @@ import type { VxeTableInstance } from '#/adapter/vxe-table';
 #else
 import type { FormRules } from 'element-plus';
 #end
-import type { ${subSimpleClassName} } from '#/api/${table.moduleName}/${table.businessName}';
+import type { ${subSimpleClassName} } from '#/api/${frontModuleName}/${frontBusinessName}';
 
 #if ($subTable.subJoinMany)
 import { ref } from 'vue';
@@ -26,7 +26,7 @@ import { reactive, ref } from 'vue';
 
 #if ($codegenHelper.hasFormDict($subFormColumns))
 import { DICT_TYPE } from '@vben/constants';
-import { getDictOptions } from '@vben/hooks';
+import { getBoolDictOptions, getIntDictOptions, getStringDictOptions } from '@vben/hooks';
 #end
 #if ($subTable.subJoinMany)
 import { Plus } from '@vben/icons';
@@ -67,12 +67,12 @@ import {
 
 #if ($subTable.subJoinMany)## 一对多
 import { VxeColumn, VxeTable } from '#/adapter/vxe-table';
-import { get${subSimpleClassName}ListBy${SubJoinColumnName} } from '#/api/${table.moduleName}/${table.businessName}';
+import { get${subSimpleClassName}ListBy${SubJoinColumnName} } from '#/api/${frontModuleName}/${frontBusinessName}';
 #else
 #if ($codegenHelper.hasFormHtmlType($subFormColumns, "editor"))
 import { Tinymce as RichTextarea } from '#/components/tinymce';
 #end
-import { get${subSimpleClassName}By${SubJoinColumnName} } from '#/api/${table.moduleName}/${table.businessName}';
+import { get${subSimpleClassName}By${SubJoinColumnName} } from '#/api/${frontModuleName}/${frontBusinessName}';
 #end
 #if ($codegenHelper.hasFormHtmlType($subFormColumns, "imageUpload") && $codegenHelper.hasFormHtmlType($subFormColumns, "fileUpload"))
 import { ImageUpload, FileUpload } from "#/components/upload";
@@ -209,13 +209,13 @@ defineExpose({ getValues: () => formData.value, load, validate });
               #set ($javaField = $column.javaField)
               #set ($javaType = $column.javaType)
               #if ($codegenHelper.isLongCollection($column))## Long 集合：使用字符串的字典值，避免超过 JS 安全整数后精度丢失
-                  #set ($dictMethod = "string")
+                  #set ($dictMethod = "getStringDictOptions")
               #elseif ($javaType == "Integer" || $javaType == "Long" || $javaType == "Byte" || $javaType == "Short")
-                  #set ($dictMethod = "number")
+                  #set ($dictMethod = "getIntDictOptions")
               #elseif ($javaType == "String")
-                  #set ($dictMethod = "string")
+                  #set ($dictMethod = "getStringDictOptions")
               #elseif ($javaType == "Boolean")
-                  #set ($dictMethod = "boolean")
+                  #set ($dictMethod = "getBoolDictOptions")
               #end
               #if ( $column.id == $subJoinColumn.id)## 特殊：忽略主子表的 join 字段，不用填写
               #elseif ($column.htmlType == "input" && !$column.primaryKey)## 忽略主键，不用在表单里
@@ -242,7 +242,7 @@ defineExpose({ getValues: () => formData.value, load, validate });
                     <ElSelect v-model="row.${javaField}" placeholder="请选择${comment}">
                         #if ("" != $dictType)## 有数据字典
                           <ElOption
-                              v-for="dict in getDictOptions(DICT_TYPE.$dictType.toUpperCase(), '$dictMethod')"
+                              v-for="dict in ${dictMethod}(DICT_TYPE.$dictType.toUpperCase())"
                               :key="#if ($column.javaType == 'Boolean')String(dict.value)#{else}dict.value#end"
                               :value="dict.value"
                               :label="dict.label"
@@ -259,7 +259,7 @@ defineExpose({ getValues: () => formData.value, load, validate });
                     <ElCheckboxGroup v-model="row.${javaField}">
                         #if ("" != $dictType)## 有数据字典
                           <ElCheckbox
-                              v-for="dict in getDictOptions(DICT_TYPE.$dictType.toUpperCase(), '$dictMethod')"
+                              v-for="dict in ${dictMethod}(DICT_TYPE.$dictType.toUpperCase())"
                               :key="#if ($column.javaType == 'Boolean')String(dict.value)#{else}dict.value#end"
                               :value="dict.value"
                           >
@@ -277,7 +277,7 @@ defineExpose({ getValues: () => formData.value, load, validate });
                     <ElRadioGroup v-model="row.${javaField}">
                         #if ("" != $dictType)## 有数据字典
                           <ElRadio
-                              v-for="dict in getDictOptions(DICT_TYPE.$dictType.toUpperCase(), '$dictMethod')"
+                              v-for="dict in ${dictMethod}(DICT_TYPE.$dictType.toUpperCase())"
                               :key="#if ($column.javaType == 'Boolean')String(dict.value)#{else}dict.value#end"
                               :value="dict.value"
                           >
@@ -344,13 +344,13 @@ defineExpose({ getValues: () => formData.value, load, validate });
               #set ($javaType = $column.javaType)
               #set ($comment = $column.columnComment)
               #if ($codegenHelper.isLongCollection($column))## Long 集合：使用字符串的字典值，避免超过 JS 安全整数后精度丢失
-                  #set ($dictMethod = "string")
+                  #set ($dictMethod = "getStringDictOptions")
               #elseif ($javaType == "Integer" || $javaType == "Long" || $javaType == "Byte" || $javaType == "Short")
-                  #set ($dictMethod = "number")
+                  #set ($dictMethod = "getIntDictOptions")
               #elseif ($javaType == "String")
-                  #set ($dictMethod = "string")
+                  #set ($dictMethod = "getStringDictOptions")
               #elseif ($javaType == "Boolean")
-                  #set ($dictMethod = "boolean")
+                  #set ($dictMethod = "getBoolDictOptions")
               #end
               #if ($column.htmlType == "input" && !$column.primaryKey)## 忽略主键，不用在表单里
                 <ElFormItem label="${comment}" prop="${javaField}">
@@ -373,7 +373,7 @@ defineExpose({ getValues: () => formData.value, load, validate });
                   <ElSelect v-model="formData.${javaField}" placeholder="请选择${comment}">
                       #if ("" != $dictType)## 有数据字典
                         <ElOption
-                            v-for="dict in getDictOptions(DICT_TYPE.$dictType.toUpperCase(), '$dictMethod')"
+                            v-for="dict in ${dictMethod}(DICT_TYPE.$dictType.toUpperCase())"
                             :key="#if ($column.javaType == 'Boolean')String(dict.value)#{else}dict.value#end"
                             :value="dict.value"
                             :label="dict.label"
@@ -388,7 +388,7 @@ defineExpose({ getValues: () => formData.value, load, validate });
                   <ElCheckboxGroup v-model="formData.${javaField}">
                       #if ("" != $dictType)## 有数据字典
                         <ElCheckbox
-                            v-for="dict in getDictOptions(DICT_TYPE.$dictType.toUpperCase(), '$dictMethod')"
+                            v-for="dict in ${dictMethod}(DICT_TYPE.$dictType.toUpperCase())"
                             :key="#if ($column.javaType == 'Boolean')String(dict.value)#{else}dict.value#end"
                             :value="dict.value"
                         >
@@ -404,7 +404,7 @@ defineExpose({ getValues: () => formData.value, load, validate });
                   <ElRadioGroup v-model="formData.${javaField}">
                       #if ("" != $dictType)## 有数据字典
                         <ElRadio
-                            v-for="dict in getDictOptions(DICT_TYPE.$dictType.toUpperCase(), '$dictMethod')"
+                            v-for="dict in ${dictMethod}(DICT_TYPE.$dictType.toUpperCase())"
                             :key="#if ($column.javaType == 'Boolean')String(dict.value)#{else}dict.value#end"
                             :value="dict.value"
                         >

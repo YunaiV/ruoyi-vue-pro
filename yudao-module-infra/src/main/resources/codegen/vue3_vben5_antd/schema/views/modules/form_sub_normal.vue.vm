@@ -13,13 +13,13 @@
 <script lang="ts" setup>
 #if ($subTable.subJoinMany)## 一对多
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
-import type { ${subSimpleClassName} } from '#/api/${table.moduleName}/${table.businessName}';
+import type { ${subSimpleClassName} } from '#/api/${frontModuleName}/${frontBusinessName}';
 
 import { h } from 'vue';
 
 import { $t } from '#/locales';
 #else
-import type { ${subSimpleClassName} } from '#/api/${table.moduleName}/${table.businessName}';
+import type { ${subSimpleClassName} } from '#/api/${frontModuleName}/${frontBusinessName}';
 #end
 
 #if ($subTable.subJoinMany)## 一对多
@@ -34,11 +34,11 @@ import { FileUpload } from "#/components/upload";
 #end
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
 import { use${subSimpleClassName}GridEditColumns } from '../data';
-import { get${subSimpleClassName}ListBy${SubJoinColumnName} } from '#/api/${table.moduleName}/${table.businessName}';
+import { get${subSimpleClassName}ListBy${SubJoinColumnName} } from '#/api/${frontModuleName}/${frontBusinessName}';
 #else
 import { useVbenForm } from '#/adapter/form';
 import { use${subSimpleClassName}FormSchema } from '../data';
-import { get${subSimpleClassName}By${SubJoinColumnName} } from '#/api/${table.moduleName}/${table.businessName}';
+import { get${subSimpleClassName}By${SubJoinColumnName} } from '#/api/${frontModuleName}/${frontBusinessName}';
 #end
 
 #if ($subTable.subJoinMany)## 一对多

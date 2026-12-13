@@ -48,10 +48,10 @@
 <!-- ${subTable.classComment}新增和编辑表单 -->
 <script lang="ts" setup>
 import type { FormInstance } from '@wot-ui/ui/components/wd-form/types'
-import type { ${subSimpleClassName} } from '@/api/${table.moduleName}/${table.businessName}'
+import type { ${subSimpleClassName} } from '@/api/${frontModuleName}/${frontBusinessName}'
 import { computed, onMounted, ref } from 'vue'
 import { useToast } from '@wot-ui/ui/components/wd-toast'
-import { create${subSimpleClassName}, get${subSimpleClassName}, update${subSimpleClassName} } from '@/api/${table.moduleName}/${table.businessName}'
+import { create${subSimpleClassName}, get${subSimpleClassName}, update${subSimpleClassName} } from '@/api/${frontModuleName}/${frontBusinessName}'
 import { delay, navigateBackPlus } from '@/utils'
 #if ($hasBoolDict == 1 || $hasIntCollectionDict == 1 || $hasStrCollectionDict == 1)
 #set ($dictImportNames = "")
@@ -303,9 +303,9 @@ onMounted(getDetail)
 #end
           />
 #elseif ($column.htmlType == "imageUpload")
-          <yd-upload-img v-model="formData.${column.javaField}" directory="${table.moduleName}/${table.businessName}" />
+          <yd-upload-img v-model="formData.${column.javaField}" directory="${frontModuleName}/${frontBusinessName}" />
 #elseif ($column.htmlType == "fileUpload")
-          <yd-upload-file v-model="formData.${column.javaField}" :limit="1" directory="${table.moduleName}/${table.businessName}" />
+          <yd-upload-file v-model="formData.${column.javaField}" directory="${frontModuleName}/${frontBusinessName}" />
 #else
           <wd-input v-model="formData.${column.javaField}" clearable placeholder="请输入${column.columnComment}" />
 #end

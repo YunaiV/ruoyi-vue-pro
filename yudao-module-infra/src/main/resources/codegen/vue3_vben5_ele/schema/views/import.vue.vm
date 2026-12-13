@@ -2,9 +2,9 @@
 #parse("codegen/vue3_vben5_ele/schema/api/types.vm")
 <!-- ${table.classComment}导入表单 -->
 <script lang="ts" setup>
-import type { ${importRespVOType} } from '#/api/${table.moduleName}/${table.businessName}';
+import type { ${importRespVOType} } from '#/api/${frontModuleName}/${frontBusinessName}';
 
-import { import${simpleClassName}, import${simpleClassName}Template } from '#/api/${table.moduleName}/${table.businessName}';
+import { import${simpleClassName}, import${simpleClassName}Template } from '#/api/${frontModuleName}/${frontBusinessName}';
 import { ExcelImportForm } from '#/components/excel-import-form';
 
 const emit = defineEmits<{ success: [] }>();

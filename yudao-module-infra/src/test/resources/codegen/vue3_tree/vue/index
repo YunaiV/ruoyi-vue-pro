@@ -9,7 +9,7 @@ import {
   exportCategory,
   getCategoryList
 } from '@/api/infra/demo'
-import CategoryForm from './CategoryForm.vue'
+import CategoryForm from './modules/form.vue'
 
 defineOptions({ name: 'InfraCategory' })
 

@@ -297,7 +297,7 @@ onMounted(getDetail)
             <yd-upload-img v-model="formData.avatar" directory="infra/demo" />
           </wd-form-item>
           <wd-form-item title="附件" title-width="180rpx" prop="video">
-            <yd-upload-file v-model="formData.video" :limit="1" directory="infra/demo" />
+            <yd-upload-file v-model="formData.video" directory="infra/demo" />
           </wd-form-item>
           <wd-form-item title="备注" title-width="180rpx" prop="memo">
             <wd-textarea
@@ -379,7 +379,7 @@ onMounted(getDetail)
             <yd-upload-img v-model="item.avatar" directory="infra/demo" />
           </wd-form-item>
           <wd-form-item title="附件" title-width="180rpx">
-            <yd-upload-file v-model="item.video" :limit="1" directory="infra/demo" />
+            <yd-upload-file v-model="item.video" directory="infra/demo" />
           </wd-form-item>
           <wd-form-item title="备注" title-width="180rpx">
             <wd-textarea
@@ -457,7 +457,7 @@ onMounted(getDetail)
             <yd-upload-img v-model="studentTeacher.avatar" directory="infra/demo" />
           </wd-form-item>
           <wd-form-item title="附件" title-width="180rpx">
-            <yd-upload-file v-model="studentTeacher.video" :limit="1" directory="infra/demo" />
+            <yd-upload-file v-model="studentTeacher.video" directory="infra/demo" />
           </wd-form-item>
           <wd-form-item title="备注" title-width="180rpx">
             <wd-textarea

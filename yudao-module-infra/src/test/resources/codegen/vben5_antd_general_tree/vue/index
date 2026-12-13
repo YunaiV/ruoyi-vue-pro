@@ -5,7 +5,6 @@ import type { InfraCategoryRespVO } from '#/api/infra/demo';
 import { ref, h, reactive, onMounted } from 'vue';
 
 import { Page, useVbenModal } from '@vben/common-ui';
-import { getDictOptions } from '@vben/hooks';
 import { useTableToolbar, VbenVxeTableToolbar } from '@vben/plugins/vxe-table';
 import { cloneDeep, downloadFileFromBlobPart, isEmpty } from '@vben/utils';
 import { Button, Card, message, Form, Select, Input } from 'ant-design-vue';

@@ -25,7 +25,7 @@
   #end
 #end
 <script lang="ts" setup>
-import type { ${subSimpleClassName} } from '#/api/${table.moduleName}/${table.businessName}';
+import type { ${subSimpleClassName} } from '#/api/${frontModuleName}/${frontBusinessName}';
 
 #if ($table.templateType == 11)## erp
 import { reactive, ref, h, nextTick, watch, onMounted } from 'vue';
@@ -35,7 +35,7 @@ import { ref, nextTick, watch } from 'vue';
 
 import { DICT_TYPE } from '@vben/constants';
 #if ($table.templateType == 11 && $dictOptionsEnable)
-import { getDictOptions } from '@vben/hooks';
+import { getBoolDictOptions, getIntDictOptions, getStringDictOptions } from '@vben/hooks';
 #end
 
 import { DictTag } from '#/components/dict-tag';
@@ -57,13 +57,13 @@ import { Card } from 'ant-design-vue';
 #end
 
 #if ($table.templateType == 11)## erp
-import { delete${subSimpleClassName},#if ($deleteBatchEnable) delete${subSimpleClassName}List,#end get${subSimpleClassName}Page } from '#/api/${table.moduleName}/${table.businessName}';
+import { delete${subSimpleClassName},#if ($deleteBatchEnable) delete${subSimpleClassName}List,#end get${subSimpleClassName}Page } from '#/api/${frontModuleName}/${frontBusinessName}';
 import { cloneDeep#if ($deleteBatchEnable), isEmpty#end } from '@vben/utils';
 #else
 #if ($subTable.subJoinMany)## 一对多
-import { get${subSimpleClassName}ListBy${SubJoinColumnName} } from '#/api/${table.moduleName}/${table.businessName}';
+import { get${subSimpleClassName}ListBy${SubJoinColumnName} } from '#/api/${frontModuleName}/${frontBusinessName}';
 #else
-import { get${subSimpleClassName}By${SubJoinColumnName} } from '#/api/${table.moduleName}/${table.businessName}';
+import { get${subSimpleClassName}By${SubJoinColumnName} } from '#/api/${frontModuleName}/${frontBusinessName}';
 #end
 #end
 
@@ -251,13 +251,13 @@ onMounted(handleRefresh);
                       #set ($javaType = $column.javaType)
                       #set ($comment = $column.columnComment)
                       #if ($codegenHelper.isLongCollection($column))## Long 集合：使用字符串的字典值，避免超过 JS 安全整数后精度丢失
-                          #set ($dictMethod = "string")
+                          #set ($dictMethod = "getStringDictOptions")
                       #elseif ($javaType == "Integer" || $javaType == "Long" || $javaType == "Byte" || $javaType == "Short")
-                          #set ($dictMethod = "number")
+                          #set ($dictMethod = "getIntDictOptions")
                       #elseif ($javaType == "String")
-                          #set ($dictMethod = "string")
+                          #set ($dictMethod = "getStringDictOptions")
                       #elseif ($javaType == "Boolean")
-                          #set ($dictMethod = "boolean")
+                          #set ($dictMethod = "getBoolDictOptions")
                       #end
                       #if ($column.htmlType == "input")
                         <Form.Item label="${comment}" name="${javaField}">
@@ -279,7 +279,7 @@ onMounted(handleRefresh);
                           >
                               #if ("" != $dictType)## 设置了 dictType 数据字典的情况
                                 <Select.Option
-                                    v-for="dict in getDictOptions(DICT_TYPE.$dictType.toUpperCase(), '$dictMethod')"
+                                    v-for="dict in ${dictMethod}(DICT_TYPE.$dictType.toUpperCase())"
                                     :key="#if ($column.javaType == 'Boolean')String(dict.value)#{else}dict.value#end"
                                     :value="dict.value"
                                 >

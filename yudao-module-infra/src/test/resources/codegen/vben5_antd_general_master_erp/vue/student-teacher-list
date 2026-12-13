@@ -4,7 +4,7 @@ import type { StudentTeacher } from '#/api/infra/demo';
 import { reactive, ref, h, nextTick, watch, onMounted } from 'vue';
 
 import { DICT_TYPE } from '@vben/constants';
-import { getDictOptions } from '@vben/hooks';
+import { getBoolDictOptions, getIntDictOptions } from '@vben/hooks';
 
 import { DictTag } from '#/components/dict-tag';
 import { getRangePickerDefaultProps } from '#/utils/rangePickerProps';
@@ -193,7 +193,7 @@ onMounted(handleRefresh);
                               class="w-full"
                           >
                                 <Select.Option
-                                    v-for="dict in getDictOptions(DICT_TYPE.SYSTEM_USER_SEX, 'number')"
+                                    v-for="dict in getIntDictOptions(DICT_TYPE.SYSTEM_USER_SEX)"
                                     :key="dict.value"
                                     :value="dict.value"
                                 >
@@ -209,7 +209,7 @@ onMounted(handleRefresh);
                               class="w-full"
                           >
                                 <Select.Option
-                                    v-for="dict in getDictOptions(DICT_TYPE.INFRA_BOOLEAN_STRING, 'boolean')"
+                                    v-for="dict in getBoolDictOptions(DICT_TYPE.INFRA_BOOLEAN_STRING)"
                                     :key="String(dict.value)"
                                     :value="dict.value"
                                 >

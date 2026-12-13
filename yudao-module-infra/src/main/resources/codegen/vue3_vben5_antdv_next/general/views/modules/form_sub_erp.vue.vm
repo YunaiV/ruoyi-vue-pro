@@ -10,14 +10,14 @@
 #end
 <script lang="ts" setup>
 import type { Rule } from 'antdv-next';
-import type { ${subSimpleClassName} } from '#/api/${table.moduleName}/${table.businessName}';
+import type { ${subSimpleClassName} } from '#/api/${frontModuleName}/${frontBusinessName}';
 
 import { computed, ref } from 'vue';
 
 import { useVbenModal } from '@vben/common-ui';
 #if ($codegenHelper.hasFormDict($subColumns))
 import { DICT_TYPE } from '@vben/constants';
-import { getDictOptions } from '@vben/hooks';
+import { getBoolDictOptions, getIntDictOptions, getStringDictOptions } from '@vben/hooks';
 #end
 #if ($codegenHelper.hasFormHtmlType($subColumns, "editor"))
 import { Tinymce as RichTextarea } from '#/components/tinymce';
@@ -33,7 +33,7 @@ import {#if ($codegenHelper.hasFormHtmlType($subColumns, "checkbox")) Checkbox, 
 
 import { $t } from '#/locales';
 
-import { get${subSimpleClassName}, create${subSimpleClassName}, update${subSimpleClassName} } from '#/api/${table.moduleName}/${table.businessName}';
+import { get${subSimpleClassName}, create${subSimpleClassName}, update${subSimpleClassName} } from '#/api/${frontModuleName}/${frontBusinessName}';
 
 const emit = defineEmits<{ success: [] }>();
 
@@ -145,13 +145,13 @@ function resetForm(){
           #set ($javaType = $column.javaType)
           #set ($comment = $column.columnComment)
           #if ($codegenHelper.isLongCollection($column))## Long 集合：使用字符串的字典值，避免超过 JS 安全整数后精度丢失
-            #set ($dictMethod = "string")
+            #set ($dictMethod = "getStringDictOptions")
           #elseif ($javaType == "Integer" || $javaType == "Long" || $javaType == "Byte" || $javaType == "Short")
-            #set ($dictMethod = "number")
+            #set ($dictMethod = "getIntDictOptions")
           #elseif ($javaType == "String")
-            #set ($dictMethod = "string")
+            #set ($dictMethod = "getStringDictOptions")
           #elseif ($javaType == "Boolean")
-            #set ($dictMethod = "boolean")
+            #set ($dictMethod = "getBoolDictOptions")
           #end
           #if ($column.htmlType == "input" && !$column.primaryKey)## 忽略主键，不用在表单里
             <FormItem label="${comment}" name="${javaField}">
@@ -174,7 +174,7 @@ function resetForm(){
               <Select v-model:value="formData.${javaField}" placeholder="请选择${comment}">
                 #if ("" != $dictType)## 有数据字典
                   <SelectOption
-                          v-for="dict in getDictOptions(DICT_TYPE.$dictType.toUpperCase(), '$dictMethod')"
+                          v-for="dict in ${dictMethod}(DICT_TYPE.$dictType.toUpperCase())"
                           :key="#if ($column.javaType == 'Boolean')String(dict.value)#{else}dict.value#end"
                           :value="dict.value"
                   >
@@ -190,7 +190,7 @@ function resetForm(){
               <CheckboxGroup v-model:value="formData.${javaField}">
                 #if ("" != $dictType)## 有数据字典
                   <Checkbox
-                          v-for="dict in getDictOptions(DICT_TYPE.$dictType.toUpperCase(), '$dictMethod')"
+                          v-for="dict in ${dictMethod}(DICT_TYPE.$dictType.toUpperCase())"
                           :key="#if ($column.javaType == 'Boolean')String(dict.value)#{else}dict.value#end"
                           :value="dict.value"
                   >
@@ -206,7 +206,7 @@ function resetForm(){
               <RadioGroup v-model:value="formData.${javaField}">
                 #if ("" != $dictType)## 有数据字典
                   <Radio
-                          v-for="dict in getDictOptions(DICT_TYPE.$dictType.toUpperCase(), '$dictMethod')"
+                          v-for="dict in ${dictMethod}(DICT_TYPE.$dictType.toUpperCase())"
                           :key="#if ($column.javaType == 'Boolean')String(dict.value)#{else}dict.value#end"
                           :value="dict.value"
                   >

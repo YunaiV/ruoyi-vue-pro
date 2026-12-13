@@ -6,7 +6,7 @@
 #set ($saveReqVOType = $simpleClassName)
 #end
 import type { FormInstance, FormRules } from 'element-plus'
-import type { ${saveReqVOType} } from '@/api/${table.moduleName}/${table.businessName}'
+import type { ${saveReqVOType} } from '@/api/${frontModuleName}/${frontBusinessName}'
 ## 只导入实际用到的字典常量与字典选项方法：与下方字段的渲染规则一致，避免生成未使用的导入
 #set ($useIntDictOptions = false)
 #set ($useStrDictOptions = false)
@@ -31,7 +31,7 @@ import type { ${saveReqVOType} } from '@/api/${table.moduleName}/${table.busines
 #set ($ignored = $dictMethods.add("getIntDictOptions"))
 #end
 #if ($useStrDictOptions)
-#set ($ignored = $dictMethods.add("getStrDictOptions"))
+#set ($ignored = $dictMethods.add("getStringDictOptions"))
 #end
 #if ($useBoolDictOptions)
 #set ($ignored = $dictMethods.add("getBoolDictOptions"))
@@ -50,7 +50,7 @@ import {
   get${simpleClassName}List,
 #end
   update${simpleClassName}
-} from '@/api/${table.moduleName}/${table.businessName}'
+} from '@/api/${frontModuleName}/${frontBusinessName}'
 ## 特殊：树表专属逻辑
 #if ( $table.templateType == 2 )
 import { defaultProps, handleTree } from '@/utils/tree'
@@ -58,7 +58,8 @@ import { defaultProps, handleTree } from '@/utils/tree'
 ## 特殊：主子表专属逻辑
 #if ( $table.templateType == 10 || $table.templateType == 12 )
 #foreach ($subSimpleClassName in $subSimpleClassNames)
-import ${subSimpleClassName}Form from './components/${subSimpleClassName}Form.vue'
+#set ($subSimpleClassName_strikeCase = $subSimpleClassName_strikeCases.get($foreach.index))
+import ${subSimpleClassName}Form from './${subSimpleClassName_strikeCase}-form.vue'
 #end
 #end
 
@@ -255,11 +256,11 @@ defineExpose({ open })
         #set ($comment = $column.columnComment)
         #set ($dictMethod = "getDictOptions")## 计算使用哪个 dict 字典方法
         #if ($codegenHelper.isLongCollection($column))## Long 集合：使用字符串的字典值，避免超过 JS 安全整数后精度丢失
-            #set ($dictMethod = "getStrDictOptions")
+            #set ($dictMethod = "getStringDictOptions")
         #elseif ($javaType == "Integer" || $javaType == "Long" || $javaType == "Byte" || $javaType == "Short")
             #set ($dictMethod = "getIntDictOptions")
         #elseif ($javaType == "String")
-            #set ($dictMethod = "getStrDictOptions")
+            #set ($dictMethod = "getStringDictOptions")
         #elseif ($javaType == "Boolean")
             #set ($dictMethod = "getBoolDictOptions")
         #end

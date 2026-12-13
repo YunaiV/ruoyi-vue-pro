@@ -11,13 +11,13 @@
 #end
 <!-- ${table.classComment}#if ($table.templateType == 2)树表页#{else}列表页#end -->
 <script lang="ts" setup>
-import type { ${respVOType} } from '#/api/${table.moduleName}/${table.businessName}';
+import type { ${respVOType} } from '#/api/${frontModuleName}/${frontBusinessName}';
 
 import { ref, h, reactive, onMounted } from 'vue';
 
 import { ContentWrap, Page, useVbenModal } from '@vben/common-ui';
 import { DICT_TYPE } from '@vben/constants';
-import { getDictOptions } from '@vben/hooks';
+import { getBoolDictOptions, getIntDictOptions, getStringDictOptions } from '@vben/hooks';
 import { useTableToolbar, VbenVxeTableToolbar } from '@vben/plugins/vxe-table';
 import { cloneDeep#if ($exportEnable), downloadFileFromBlobPart#end#if ($formatDateTimeEnable), formatDateTime#end } from '@vben/utils';
 import { ElButton, ElMessage, ElLoading,#if ($table.templateType == 11 || $table.templateType == 12) ElTabs, ElTabPane,#end#if ($table.templateType != 2) ElPagination,#end ElForm, ElFormItem,#if ($datePickerEnable) ElDatePicker,#end ElSelect, ElOption, ElInput } from 'element-plus';
@@ -37,10 +37,10 @@ import { VxeColumn, VxeTable } from '#/adapter/vxe-table';
 import { $t } from '#/locales';
 #if (${table.templateType} == 2)## 树表接口
 import { isEmpty } from '@vben/utils';
-import { get${simpleClassName}List, delete${simpleClassName}#if ($exportEnable), export${simpleClassName}#end } from '#/api/${table.moduleName}/${table.businessName}';
+import { get${simpleClassName}List, delete${simpleClassName}#if ($exportEnable), export${simpleClassName}#end } from '#/api/${frontModuleName}/${frontBusinessName}';
 #else## 标准表接口
 import { isEmpty } from '@vben/utils';
-import { get${simpleClassName}Page, delete${simpleClassName}#if ($deleteBatchEnable), delete${simpleClassName}List#end#if ($exportEnable), export${simpleClassName}#end } from '#/api/${table.moduleName}/${table.businessName}';
+import { get${simpleClassName}Page, delete${simpleClassName}#if ($deleteBatchEnable), delete${simpleClassName}List#end#if ($exportEnable), export${simpleClassName}#end } from '#/api/${frontModuleName}/${frontBusinessName}';
 #end
 #if ($importEnable)
 import ${simpleClassName}Import from './modules/import-form.vue';
@@ -279,13 +279,13 @@ onMounted(handleRefresh);
                   #set ($javaType = $column.javaType)
                   #set ($comment = $column.columnComment)
                   #if ($codegenHelper.isLongCollection($column))## Long 集合：使用字符串的字典值，避免超过 JS 安全整数后精度丢失
-                      #set ($dictMethod = "string")
+                      #set ($dictMethod = "getStringDictOptions")
                   #elseif ($javaType == "Integer" || $javaType == "Long" || $javaType == "Byte" || $javaType == "Short")
-                      #set ($dictMethod = "number")
+                      #set ($dictMethod = "getIntDictOptions")
                   #elseif ($javaType == "String")
-                      #set ($dictMethod = "string")
+                      #set ($dictMethod = "getStringDictOptions")
                   #elseif ($javaType == "Boolean")
-                      #set ($dictMethod = "boolean")
+                      #set ($dictMethod = "getBoolDictOptions")
                   #end
                   #if ($column.htmlType == "input")
                     <ElFormItem label="${comment}">
@@ -307,7 +307,7 @@ onMounted(handleRefresh);
                       >
                           #if ("" != $dictType)## 设置了 dictType 数据字典的情况
                             <ElOption
-                                v-for="dict in getDictOptions(DICT_TYPE.$dictType.toUpperCase(), '$dictMethod')"
+                                v-for="dict in ${dictMethod}(DICT_TYPE.$dictType.toUpperCase())"
                                 :key="#if ($column.javaType == 'Boolean')String(dict.value)#{else}dict.value#end"
                                 :value="dict.value"
                                 :label="dict.label"

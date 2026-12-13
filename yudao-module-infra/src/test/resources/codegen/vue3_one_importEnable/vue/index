@@ -4,9 +4,9 @@ import type { FormInstance } from 'element-plus'
 import type { InfraStudentPageReqVO, InfraStudentRespVO } from '@/api/infra/demo'
 import { DICT_TYPE } from '@/utils/constants'
 import { getIntDictOptions, getBoolDictOptions } from '@/utils/dict'
-import { isEmpty } from '@/utils/is'
+import { isEmpty } from '@/utils'
 import { dateFormatter } from '@/utils/date'
-import StudentImportForm from './StudentImportForm.vue'
+import StudentImportForm from './modules/import-form.vue'
 import download from '@/utils/download'
 import {
   deleteStudent,
@@ -14,7 +14,7 @@ import {
   exportStudent,
   getStudentPage
 } from '@/api/infra/demo'
-import StudentForm from './StudentForm.vue'
+import StudentForm from './modules/form.vue'
 
 defineOptions({ name: 'InfraStudent' })
 

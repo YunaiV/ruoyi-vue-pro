@@ -31,7 +31,7 @@ import type { FormInstance, FormRules } from 'element-plus'
 #set ($ignored = $dictMethods.add("getIntDictOptions"))
 #end
 #if ($useStrDictOptions)
-#set ($ignored = $dictMethods.add("getStrDictOptions"))
+#set ($ignored = $dictMethods.add("getStringDictOptions"))
 #end
 #if ($useBoolDictOptions)
 #set ($ignored = $dictMethods.add("getBoolDictOptions"))
@@ -44,9 +44,9 @@ import { DICT_TYPE } from '@/utils/constants'
 import { #foreach ($dictMethod in $dictMethods)$dictMethod#if ($foreach.hasNext), #end#end } from '@/utils/dict'
 #end
 #if ( $subTable.subJoinMany )
-import { get${subSimpleClassName}ListBy${SubJoinColumnName} } from '@/api/${table.moduleName}/${table.businessName}'
+import { get${subSimpleClassName}ListBy${SubJoinColumnName} } from '@/api/${frontModuleName}/${frontBusinessName}'
 #else
-import { get${subSimpleClassName}By${SubJoinColumnName} } from '@/api/${table.moduleName}/${table.businessName}'
+import { get${subSimpleClassName}By${SubJoinColumnName} } from '@/api/${frontModuleName}/${frontBusinessName}'
 #end
 
 const formLoading = ref(false)
@@ -158,11 +158,11 @@ defineExpose({ load, validate, getData })
         #set ($comment = $column.columnComment)
         #set ($dictMethod = "getDictOptions")## 计算使用哪个 dict 字典方法
         #if ($codegenHelper.isLongCollection($column))## Long 集合：使用字符串的字典值，避免超过 JS 安全整数后精度丢失
-            #set ($dictMethod = "getStrDictOptions")
+            #set ($dictMethod = "getStringDictOptions")
         #elseif ($javaType == "Integer" || $javaType == "Long" || $javaType == "Byte" || $javaType == "Short")
             #set ($dictMethod = "getIntDictOptions")
         #elseif ($javaType == "String")
-            #set ($dictMethod = "getStrDictOptions")
+            #set ($dictMethod = "getStringDictOptions")
         #elseif ($javaType == "Boolean")
             #set ($dictMethod = "getBoolDictOptions")
         #end
@@ -308,11 +308,11 @@ defineExpose({ load, validate, getData })
       #set ($comment = $column.columnComment)
       #set ($dictMethod = "getDictOptions")## 计算使用哪个 dict 字典方法
       #if ($codegenHelper.isLongCollection($column))## Long 集合：使用字符串的字典值，避免超过 JS 安全整数后精度丢失
-        #set ($dictMethod = "getStrDictOptions")
+        #set ($dictMethod = "getStringDictOptions")
       #elseif ($javaType == "Integer" || $javaType == "Long" || $javaType == "Byte" || $javaType == "Short")
         #set ($dictMethod = "getIntDictOptions")
       #elseif ($javaType == "String")
-          #set ($dictMethod = "getStrDictOptions")
+          #set ($dictMethod = "getStringDictOptions")
       #elseif ($javaType == "Boolean")
           #set ($dictMethod = "getBoolDictOptions")
       #end

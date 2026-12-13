@@ -5,7 +5,6 @@ import type { InfraCategoryRespVO } from '#/api/infra/demo';
 import { ref, h, reactive, onMounted } from 'vue';
 
 import { ContentWrap, Page, useVbenModal } from '@vben/common-ui';
-import { getDictOptions } from '@vben/hooks';
 import { useTableToolbar, VbenVxeTableToolbar } from '@vben/plugins/vxe-table';
 import { cloneDeep, downloadFileFromBlobPart } from '@vben/utils';
 import { ElButton, ElMessage, ElLoading, ElForm, ElFormItem, ElSelect, ElOption, ElInput } from 'element-plus';

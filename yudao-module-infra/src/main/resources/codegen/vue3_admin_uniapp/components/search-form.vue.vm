@@ -31,7 +31,7 @@
 #else
 #set ($queryReqVOType = "${sceneEnum.prefixClass}${table.className}PageReqVO")
 #end
-import type { ${queryReqVOType} } from '@/api/${table.moduleName}/${table.businessName}'
+import type { ${queryReqVOType} } from '@/api/${frontModuleName}/${frontBusinessName}'
 import { computed, reactive, ref } from 'vue'
 import { getNavbarHeight } from '@/utils'
 #if ($hasDateTimeBetween == 1)
@@ -221,7 +221,7 @@ function handleReset() {
   #end
 #end
       <view class="yd-search-form-actions">
-        <wd-button class="flex-1" plain @click="handleReset">
+        <wd-button class="flex-1" variant="plain" @click="handleReset">
           重置
         </wd-button>
         <wd-button class="flex-1" type="primary" @click="handleSearch">

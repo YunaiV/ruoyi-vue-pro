@@ -1,9 +1,9 @@
 #set ($importRespVOType = "${sceneEnum.prefixClass}${table.className}ImportRespVO")
 <!-- ${table.classComment}导入表单 -->
 <script setup lang="ts">
-import type { ${importRespVOType} } from '@/api/${table.moduleName}/${table.businessName}'
+import type { ${importRespVOType} } from '@/api/${frontModuleName}/${frontBusinessName}'
 
-import { import${simpleClassName}, import${simpleClassName}Template } from '@/api/${table.moduleName}/${table.businessName}'
+import { import${simpleClassName}, import${simpleClassName}Template } from '@/api/${frontModuleName}/${frontBusinessName}'
 import { ExcelImportForm } from '@/components/excel-import-form'
 
 defineOptions({ name: '${simpleClassName}ImportForm' })

@@ -2,7 +2,7 @@
 <!-- ${table.classComment}#if ($table.templateType == 2)树表页#{else}列表页#end -->
 <script lang="ts" setup>
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
-import type { ${respVOType} } from '#/api/${table.moduleName}/${table.businessName}';
+import type { ${respVOType} } from '#/api/${frontModuleName}/${frontBusinessName}';
 
 import { ref } from 'vue';
 
@@ -25,7 +25,7 @@ import {
   export${simpleClassName},
 #end
   get${simpleClassName}List,
-} from '#/api/${table.moduleName}/${table.businessName}';
+} from '#/api/${frontModuleName}/${frontBusinessName}';
 #else## 标准表接口
 import {
   delete${simpleClassName},#if ($deleteBatchEnable)
@@ -35,7 +35,7 @@ import {
   export${simpleClassName},
 #end
   get${simpleClassName}Page,
-} from '#/api/${table.moduleName}/${table.businessName}';
+} from '#/api/${frontModuleName}/${frontBusinessName}';
 #end
 #if ($importEnable)
 import ${simpleClassName}Import from './modules/import-form.vue';

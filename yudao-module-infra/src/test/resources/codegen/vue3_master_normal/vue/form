@@ -9,8 +9,8 @@ import {
   getStudent,
   updateStudent
 } from '@/api/infra/demo'
-import StudentContactForm from './components/StudentContactForm.vue'
-import StudentTeacherForm from './components/StudentTeacherForm.vue'
+import StudentContactForm from './student-contact-form.vue'
+import StudentTeacherForm from './student-teacher-form.vue'
 
 defineOptions({ name: 'StudentForm' })
 const emit = defineEmits<{ success: [] }>()

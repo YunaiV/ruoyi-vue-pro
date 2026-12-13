@@ -6,7 +6,7 @@
 #set ($SubJoinColumnName = $subJoinColumn.javaField.substring(0,1).toUpperCase() + ${subJoinColumn.javaField.substring(1)})##首字母大写
 #if (${subJoinColumn.javaType.toLowerCase()} == "string")#set ($subJoinTsType = "string")#else#set ($subJoinTsType = "number")#end##关联字段的 TS 类型
 <script setup lang="ts">
-import type { ${subSimpleClassName} } from '@/api/${table.moduleName}/${table.businessName}'
+import type { ${subSimpleClassName} } from '@/api/${frontModuleName}/${frontBusinessName}'
 ## 只在列表有字典列时导入字典常量：与下方列表列的渲染规则一致，避免生成未使用的导入
 #set ($useDictTag = false)
 #foreach ($column in $subColumns)
@@ -19,7 +19,7 @@ import { DICT_TYPE } from '@/utils/constants'
 #end
 import { dateFormatter } from '@/utils/date'
 #if ($table.templateType == 11 && $deleteBatchEnable)
-import { isEmpty } from '@/utils/is'
+import { isEmpty } from '@/utils'
 #end
 #if ($table.templateType == 11)
 import {
@@ -28,14 +28,14 @@ import {
   delete${subSimpleClassName}List,
 #end
   get${subSimpleClassName}Page
-} from '@/api/${table.moduleName}/${table.businessName}'
+} from '@/api/${frontModuleName}/${frontBusinessName}'
 #elseif ( $subTable.subJoinMany )
-import { get${subSimpleClassName}ListBy${SubJoinColumnName} } from '@/api/${table.moduleName}/${table.businessName}'
+import { get${subSimpleClassName}ListBy${SubJoinColumnName} } from '@/api/${frontModuleName}/${frontBusinessName}'
 #else
-import { get${subSimpleClassName}By${SubJoinColumnName} } from '@/api/${table.moduleName}/${table.businessName}'
+import { get${subSimpleClassName}By${SubJoinColumnName} } from '@/api/${frontModuleName}/${frontBusinessName}'
 #end
 #if ($table.templateType == 11)
-import ${subSimpleClassName}Form from './${subSimpleClassName}Form.vue'
+import ${subSimpleClassName}Form from './${subSimpleClassName_strikeCases.get($subIndex)}-form.vue'
 #end
 
 #if ($table.templateType == 11)

@@ -53,7 +53,7 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
 
         // 调用并断言数字、布尔字典
         Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, columns, null, null);
-        String searchForm = result.get("yudao-ui-admin-uniapp/src/pages-infra/demo/components/search-form.vue");
+        String searchForm = result.get("yudao-ui-admin-uniapp/src/pages-infra/demo/modules/search-form.vue");
         assertFalse(searchForm.contains("<wd-radio"));
         assertTrue(searchForm.contains("all-option"));
         assertTrue(searchForm.contains(":columns=\"getIntDictOptions(DICT_TYPE.SYSTEM_USER_SEX)\""));
@@ -63,7 +63,7 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
         columns.stream().filter(column -> "sex".equals(column.getJavaField())).findFirst().orElseThrow()
                 .setJavaType("String");
         result = codegenEngine.execute(DbType.MYSQL, table, columns, null, null);
-        searchForm = result.get("yudao-ui-admin-uniapp/src/pages-infra/demo/components/search-form.vue");
+        searchForm = result.get("yudao-ui-admin-uniapp/src/pages-infra/demo/modules/search-form.vue");
         assertTrue(searchForm.contains(":columns=\"getStrDictOptions(DICT_TYPE.SYSTEM_USER_SEX)\""));
         assertTrue(searchForm.contains("sex: undefined as string | undefined,"));
     }
@@ -160,7 +160,7 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
         String index = result.get("yudao-ui-admin-uniapp/src/pages-infra/demo/index.vue");
         assertTrue(index.contains("currentParentId.value === 0\n  ? list.value"));
         assertFalse(index.contains("list.value.filter"));
-        String breadcrumb = result.get("yudao-ui-admin-uniapp/src/pages-infra/demo/components/breadcrumb.vue");
+        String breadcrumb = result.get("yudao-ui-admin-uniapp/src/pages-infra/demo/modules/breadcrumb.vue");
         assertTrue(breadcrumb.contains("modelValue: number"));
         assertFalse(breadcrumb.contains("TreeValue"));
     }
@@ -463,7 +463,9 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
             assertTrue(form.contains("v-model=\"item.sex\""));
             assertTrue(form.contains("<yd-upload-img v-model=\"item.avatar\""));
             assertTrue(form.contains("<yd-upload-file v-model=\"item.video\""));
-            assertTrue(form.contains("<yd-upload-file v-model=\"item.video\" :limit=\"1\""));
+            // 单文件上传依赖组件默认的 maxNumber = 1，不传组件不存在的 limit
+            assertTrue(form.contains("<yd-upload-file v-model=\"item.video\" directory=\"infra/demo\" />"));
+            assertFalse(form.contains(":limit="));
             assertTrue(form.contains("v-model=\"item.description\""));
             assertTrue(form.contains("v-model=\"item.memo\""));
             assertTrue(form.contains("birthday: undefined"));
@@ -476,7 +478,8 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
             assertTrue(contactForm.contains("v-model=\"formData.sex\""));
             assertTrue(contactForm.contains("<yd-upload-img v-model=\"formData.avatar\""));
             assertTrue(contactForm.contains("<yd-upload-file v-model=\"formData.video\""));
-            assertTrue(contactForm.contains("<yd-upload-file v-model=\"formData.video\" :limit=\"1\""));
+            assertTrue(contactForm.contains("<yd-upload-file v-model=\"formData.video\" directory=\"infra/demo\" />"));
+            assertFalse(contactForm.contains(":limit="));
             assertTrue(contactForm.contains("v-model=\"formData.description\""));
             assertTrue(contactForm.contains("v-model=\"formData.memo\""));
             assertTrue(contactForm.contains("birthday: undefined"));

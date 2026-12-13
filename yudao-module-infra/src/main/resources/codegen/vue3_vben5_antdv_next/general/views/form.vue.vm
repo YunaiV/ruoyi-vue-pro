@@ -8,14 +8,14 @@
 <!-- ${table.classComment}新增和编辑表单 -->
 <script lang="ts" setup>
 import type { Rule } from 'antdv-next';
-import type { #if ($table.templateType == 2 && $respVOType != $saveReqVOType)${respVOType}, #end${saveReqVOType} } from '#/api/${table.moduleName}/${table.businessName}';
+import type { #if ($table.templateType == 2 && $respVOType != $saveReqVOType)${respVOType}, #end${saveReqVOType} } from '#/api/${frontModuleName}/${frontBusinessName}';
 
 import { computed,#if ($table.templateType == 10 || $table.templateType == 12) nextTick,#end ref } from 'vue';
 
 import { useVbenModal } from '@vben/common-ui';
 #if ($codegenHelper.hasFormDict($columns))
 import { DICT_TYPE } from '@vben/constants';
-import { getDictOptions } from '@vben/hooks';
+import { getBoolDictOptions, getIntDictOptions, getStringDictOptions } from '@vben/hooks';
 #end
 #if ($codegenHelper.hasFormHtmlType($columns, "editor"))
 import { Tinymce as RichTextarea } from '#/components/tinymce';
@@ -29,7 +29,7 @@ import { FileUpload } from "#/components/upload";
 #end
 import {#if ($codegenHelper.hasFormHtmlType($columns, "checkbox")) Checkbox, CheckboxGroup,#end#if ($codegenHelper.hasFormHtmlType($columns, "datetime")) DatePicker,#end Form, FormItem#if ($codegenHelper.hasFormHtmlType($columns, "input")), Input#end, message#if ($codegenHelper.hasFormHtmlType($columns, "radio")), Radio, RadioGroup#end#if ($codegenHelper.hasFormHtmlType($columns, "select")), Select#end#if ($selectOptionEnable), SelectOption#end#if ( $table.templateType == 10 || $table.templateType == 12 ), TabPane, Tabs#end#if ($codegenHelper.hasFormHtmlType($columns, "textarea")), TextArea#end#if ($table.templateType == 2), TreeSelect#end } from 'antdv-next';
 #if($table.templateType == 2)## 树表需要导入这些
-import { get${simpleClassName}List } from '#/api/${table.moduleName}/${table.businessName}';
+import { get${simpleClassName}List } from '#/api/${frontModuleName}/${frontBusinessName}';
 import { handleTree } from '@vben/utils'
 #end
 ## 特殊：主子表专属逻辑
@@ -42,7 +42,7 @@ import ${subSimpleClassName}Form from './${subSimpleClassName_strikeCase}-form.v
 #end
 
 import { $t } from '#/locales';
-import { get${simpleClassName}, create${simpleClassName}, update${simpleClassName} } from '#/api/${table.moduleName}/${table.businessName}';
+import { get${simpleClassName}, create${simpleClassName}, update${simpleClassName} } from '#/api/${frontModuleName}/${frontBusinessName}';
 
 const emit = defineEmits<{ success: [] }>();
 
@@ -255,13 +255,13 @@ const [Modal, modalApi] = useVbenModal<{ id?: number }>({
           #set ($javaType = $column.javaType)
           #set ($comment = $column.columnComment)
           #if ($codegenHelper.isLongCollection($column))## Long 集合：使用字符串的字典值，避免超过 JS 安全整数后精度丢失
-            #set ($dictMethod = "string")
+            #set ($dictMethod = "getStringDictOptions")
           #elseif ($javaType == "Integer" || $javaType == "Long" || $javaType == "Byte" || $javaType == "Short")
-            #set ($dictMethod = "number")
+            #set ($dictMethod = "getIntDictOptions")
           #elseif ($javaType == "String")
-            #set ($dictMethod = "string")
+            #set ($dictMethod = "getStringDictOptions")
           #elseif ($javaType == "Boolean")
-            #set ($dictMethod = "boolean")
+            #set ($dictMethod = "getBoolDictOptions")
           #end
           #if ( $table.templateType == 2 && $column.id == $treeParentColumn.id )
             <FormItem label="${comment}" name="${javaField}">
@@ -307,7 +307,7 @@ const [Modal, modalApi] = useVbenModal<{ id?: number }>({
               <Select v-model:value="formData.${javaField}" placeholder="请选择${comment}">
                 #if ("" != $dictType)## 有数据字典
                   <SelectOption
-                          v-for="dict in getDictOptions(DICT_TYPE.$dictType.toUpperCase(), '$dictMethod')"
+                          v-for="dict in ${dictMethod}(DICT_TYPE.$dictType.toUpperCase())"
                           :key="#if ($column.javaType == 'Boolean')String(dict.value)#{else}dict.value#end"
                           :value="dict.value"
                   >
@@ -323,7 +323,7 @@ const [Modal, modalApi] = useVbenModal<{ id?: number }>({
               <CheckboxGroup v-model:value="formData.${javaField}">
                 #if ("" != $dictType)## 有数据字典
                   <Checkbox
-                          v-for="dict in getDictOptions(DICT_TYPE.$dictType.toUpperCase(), '$dictMethod')"
+                          v-for="dict in ${dictMethod}(DICT_TYPE.$dictType.toUpperCase())"
                           :key="#if ($column.javaType == 'Boolean')String(dict.value)#{else}dict.value#end"
                           :value="dict.value"
                  >
@@ -339,7 +339,7 @@ const [Modal, modalApi] = useVbenModal<{ id?: number }>({
               <RadioGroup v-model:value="formData.${javaField}">
                 #if ("" != $dictType)## 有数据字典
                   <Radio
-                          v-for="dict in getDictOptions(DICT_TYPE.$dictType.toUpperCase(), '$dictMethod')"
+                          v-for="dict in ${dictMethod}(DICT_TYPE.$dictType.toUpperCase())"
                           :key="#if ($column.javaType == 'Boolean')String(dict.value)#{else}dict.value#end"
                           :value="dict.value"
                   >

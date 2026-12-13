@@ -4,7 +4,7 @@
 #set ($subSimpleClassName = $subSimpleClassNames.get($subIndex))
 #set ($subClassNameVar = $subClassNameVars.get($subIndex))
 <script lang="ts" setup>
-import type { ${subSimpleClassName} } from '#/api/${table.moduleName}/${table.businessName}';
+import type { ${subSimpleClassName} } from '#/api/${frontModuleName}/${frontBusinessName}';
 
 import { computed, ref } from 'vue';
 
@@ -13,7 +13,7 @@ import { useVbenModal } from '@vben/common-ui';
 import { ElMessage } from 'element-plus';
 
 import { useVbenForm } from '#/adapter/form';
-import { create${subSimpleClassName}, get${subSimpleClassName}, update${subSimpleClassName} } from '#/api/${table.moduleName}/${table.businessName}';
+import { create${subSimpleClassName}, get${subSimpleClassName}, update${subSimpleClassName} } from '#/api/${frontModuleName}/${frontBusinessName}';
 import { $t } from '#/locales';
 
 import { use${subSimpleClassName}FormSchema } from '../data';

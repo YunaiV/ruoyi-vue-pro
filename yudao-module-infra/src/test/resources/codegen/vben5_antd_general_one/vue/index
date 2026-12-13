@@ -6,7 +6,7 @@ import { ref, h, reactive, onMounted } from 'vue';
 
 import { Page, useVbenModal } from '@vben/common-ui';
 import { DICT_TYPE } from '@vben/constants';
-import { getDictOptions } from '@vben/hooks';
+import { getBoolDictOptions, getIntDictOptions } from '@vben/hooks';
 import { useTableToolbar, VbenVxeTableToolbar } from '@vben/plugins/vxe-table';
 import { cloneDeep, downloadFileFromBlobPart, formatDateTime, isEmpty } from '@vben/utils';
 import { Button, Card, message, Pagination, Form, RangePicker, DatePicker, Select, Input } from 'ant-design-vue';
@@ -192,7 +192,7 @@ onMounted(handleRefresh);
                            class="w-full"
                       >
                             <Select.Option
-                                v-for="dict in getDictOptions(DICT_TYPE.SYSTEM_USER_SEX, 'number')"
+                                v-for="dict in getIntDictOptions(DICT_TYPE.SYSTEM_USER_SEX)"
                                 :key="dict.value"
                                 :value="dict.value"
                             >
@@ -208,7 +208,7 @@ onMounted(handleRefresh);
                            class="w-full"
                       >
                             <Select.Option
-                                v-for="dict in getDictOptions(DICT_TYPE.INFRA_BOOLEAN_STRING, 'boolean')"
+                                v-for="dict in getBoolDictOptions(DICT_TYPE.INFRA_BOOLEAN_STRING)"
                                 :key="String(dict.value)"
                                 :value="dict.value"
                             >

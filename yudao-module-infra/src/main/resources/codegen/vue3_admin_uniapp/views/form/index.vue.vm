@@ -104,7 +104,7 @@ import type {
   ${subSimpleClassName},
 #end
 #end
-} from '@/api/${table.moduleName}/${table.businessName}'
+} from '@/api/${frontModuleName}/${frontBusinessName}'
 import { computed, onMounted, ref } from 'vue'
 import { useToast } from '@wot-ui/ui/components/wd-toast'
 #if ($table.templateType == 10 || $table.templateType == 12)
@@ -123,11 +123,11 @@ import {
 #end
 #end
   update${simpleClassName},
-} from '@/api/${table.moduleName}/${table.businessName}'
+} from '@/api/${frontModuleName}/${frontBusinessName}'
 #elseif ($table.templateType == 2)
-import { create${simpleClassName}, get${simpleClassName}, get${simpleClassName}List, update${simpleClassName} } from '@/api/${table.moduleName}/${table.businessName}'
+import { create${simpleClassName}, get${simpleClassName}, get${simpleClassName}List, update${simpleClassName} } from '@/api/${frontModuleName}/${frontBusinessName}'
 #else
-import { create${simpleClassName}, get${simpleClassName}, update${simpleClassName} } from '@/api/${table.moduleName}/${table.businessName}'
+import { create${simpleClassName}, get${simpleClassName}, update${simpleClassName} } from '@/api/${frontModuleName}/${frontBusinessName}'
 #end
 #if ($hasGetDictOptions == 1 || $hasGetIntDictOptions == 1 || $hasGetStrDictOptions == 1 || $hasGetBoolDictOptions == 1)
 #set ($dictImportNames = "")
@@ -364,7 +364,7 @@ function validateSubTables() {
 #end
 /** 返回上一页 */
 function handleBack() {
-  navigateBackPlus('/pages-${table.moduleName}/${table.businessName}/index')
+  navigateBackPlus('/pages-${frontModuleName}/${frontBusinessName}/index')
 }
 
 #if ($table.templateType == 2)
@@ -497,7 +497,7 @@ async function handleSubmit() {
       toast.success('新增成功')
     }
     // 通知列表刷新并返回
-    uni.$emit('${table.moduleName}:${table.businessName}:reload')
+    uni.$emit('${frontModuleName}:${frontBusinessName}:reload')
     delay(handleBack)
   } finally {
     formLoading.value = false
@@ -662,12 +662,12 @@ onMounted(getDetail)
 ## 图片上传 → yd-upload-img（包 wd-form-item 才能注册到 wd-form 做校验/错误展示）
 #elseif ($column.htmlType == "imageUpload")
           <wd-form-item title="${comment}" title-width="180rpx" prop="${javaField}">
-            <yd-upload-img v-model="formData.${javaField}" directory="${table.moduleName}/${table.businessName}" />
+            <yd-upload-img v-model="formData.${javaField}" directory="${frontModuleName}/${frontBusinessName}" />
           </wd-form-item>
 ## 文件上传 → yd-upload-file
 #elseif ($column.htmlType == "fileUpload")
           <wd-form-item title="${comment}" title-width="180rpx" prop="${javaField}">
-            <yd-upload-file v-model="formData.${javaField}" :limit="1" directory="${table.moduleName}/${table.businessName}" />
+            <yd-upload-file v-model="formData.${javaField}" directory="${frontModuleName}/${frontBusinessName}" />
           </wd-form-item>
 ## 默认：文本输入
 #else
@@ -835,11 +835,11 @@ onMounted(getDetail)
           </wd-form-item>
 #elseif ($column.htmlType == "imageUpload")
           <wd-form-item title="${column.columnComment}" title-width="180rpx">
-            <yd-upload-img v-model="item.${column.javaField}" directory="${table.moduleName}/${table.businessName}" />
+            <yd-upload-img v-model="item.${column.javaField}" directory="${frontModuleName}/${frontBusinessName}" />
           </wd-form-item>
 #elseif ($column.htmlType == "fileUpload")
           <wd-form-item title="${column.columnComment}" title-width="180rpx">
-            <yd-upload-file v-model="item.${column.javaField}" :limit="1" directory="${table.moduleName}/${table.businessName}" />
+            <yd-upload-file v-model="item.${column.javaField}" directory="${frontModuleName}/${frontBusinessName}" />
           </wd-form-item>
 #else
           <wd-form-item title="${column.columnComment}" title-width="180rpx">
@@ -965,11 +965,11 @@ onMounted(getDetail)
           </wd-form-item>
 #elseif ($column.htmlType == "imageUpload")
           <wd-form-item title="${column.columnComment}" title-width="180rpx">
-            <yd-upload-img v-model="${subClassNameVar}.${column.javaField}" directory="${table.moduleName}/${table.businessName}" />
+            <yd-upload-img v-model="${subClassNameVar}.${column.javaField}" directory="${frontModuleName}/${frontBusinessName}" />
           </wd-form-item>
 #elseif ($column.htmlType == "fileUpload")
           <wd-form-item title="${column.columnComment}" title-width="180rpx">
-            <yd-upload-file v-model="${subClassNameVar}.${column.javaField}" :limit="1" directory="${table.moduleName}/${table.businessName}" />
+            <yd-upload-file v-model="${subClassNameVar}.${column.javaField}" directory="${frontModuleName}/${frontBusinessName}" />
           </wd-form-item>
 #else
           <wd-form-item title="${column.columnComment}" title-width="180rpx">

@@ -435,12 +435,16 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
                 assertTrue(api.contains(": string[] // 标签"));
                 assertTrue(api.contains(": number[] // 等级"));
                 assertTrue(api.contains(": (number | string)[] // 关联编号"));
-                String form = findFile(result, "/StudentForm.vue");
+                String form = findFile(result, "/demo/modules/form.vue");
                 // 注意：tags 是最后一个必填规则，末尾逗号会被 prettyCode 去除
                 assertTrue(form.contains("tags: [{ required: true, type: 'array', message: '标签不能为空', trigger: 'change' }]"));
                 assertTrue(form.contains("formData.value.tags = formData.value.tags ?? []"));
                 assertTrue(form.contains("formData.value.refIds = (formData.value.refIds ?? []).map(String)"));
-                assertTrue(form.contains("getStrDictOptions(DICT_TYPE.SYSTEM_USER_SEX)"));
+                assertTrue(form.contains("getStringDictOptions(DICT_TYPE.SYSTEM_USER_SEX)"));
+                assertFalse(form.contains("getStrDictOptions"));
+                String index = findFile(result, "/demo/index.vue");
+                assertTrue(index.contains("getStringDictOptions(DICT_TYPE.SYSTEM_USER_SEX)"));
+                assertFalse(index.contains("getStrDictOptions"));
                 break;
             }
             case VUE3_VBEN5_ANTD_SCHEMA:
@@ -449,7 +453,17 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
                 String data = findFile(result, "/data.ts");
                 assertTrue(data.contains("defaultValue: [],"));
                 assertTrue(data.contains("getDictLabel(DICT_TYPE.SYSTEM_USER_SEX, value)"));
-                assertTrue(data.contains("getDictOptions(DICT_TYPE.SYSTEM_USER_SEX, 'string')"));
+                // 固定类型的字典选项使用具名入口，未使用的入口不导入
+                assertTrue(data.contains("getStringDictOptions(DICT_TYPE.SYSTEM_USER_SEX)"));
+                assertFalse(data.contains("getDictOptions("));
+                assertTrue(data.contains("from '@vben/hooks';"));
+                data.lines().filter(line -> line.contains("from '@vben/hooks'")).forEach(line -> {
+                    for (String dictMethod : new String[]{"getBoolDictOptions", "getIntDictOptions", "getStringDictOptions"}) {
+                        if (line.contains(dictMethod)) {
+                            assertTrue(StrUtil.count(data, dictMethod) > 1, "未使用的导入：" + dictMethod);
+                        }
+                    }
+                });
                 String form = findFile(result, "/modules/form.vue");
                 assertTrue(form.contains("tags ??= []"));
                 assertTrue(form.contains("formData.value.refIds = (formData.value.refIds ?? []).map(String);"));
@@ -496,10 +510,12 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
                 break;
             }
             case VUE3_ELEMENT_PLUS: {
-                String contactForm = findFile(result, "/components/StudentContactForm.vue");
+                String contactForm = findFile(result, "/modules/student-contact-form.vue");
                 assertTrue(contactForm.contains("row.tags = row.tags ?? []"));
                 assertTrue(contactForm.contains("row.refIds = (row.refIds ?? []).map(String)"));
-                String teacherForm = findFile(result, "/components/StudentTeacherForm.vue");
+                assertTrue(contactForm.contains("getStringDictOptions(DICT_TYPE.SYSTEM_USER_SEX)"));
+                assertFalse(contactForm.contains("getStrDictOptions"));
+                String teacherForm = findFile(result, "/modules/student-teacher-form.vue");
                 assertTrue(teacherForm.contains("formData.value.levels = formData.value.levels ?? []"));
                 break;
             }
@@ -542,6 +558,10 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
             String contactForm = findFile(erpResult, "/student-contact/form/index.vue");
             assertTrue(contactForm.contains("<wd-checkbox-group v-model=\"formData.tags\">"));
             assertTrue(contactForm.contains("formData.value.tags ??= []"));
+        } else if (frontType == CodegenFrontTypeEnum.VUE3_ELEMENT_PLUS) {
+            String contactForm = findFile(erpResult, "/modules/student-contact-form.vue");
+            assertTrue(contactForm.contains("getStringDictOptions(DICT_TYPE.SYSTEM_USER_SEX)"));
+            assertFalse(contactForm.contains("getStrDictOptions"));
         } else if (frontType.name().startsWith("VUE3_VBEN5")) {
             String contactForm = findFile(erpResult, "/student-contact-form.vue");
             assertTrue(contactForm.contains("tags ??= []"));

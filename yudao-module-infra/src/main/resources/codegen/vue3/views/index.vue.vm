@@ -11,7 +11,7 @@
 #set ($respVOType = $simpleClassName)
 #end
 import type { FormInstance } from 'element-plus'
-import type { ${queryReqVOType}, ${respVOType} } from '@/api/${table.moduleName}/${table.businessName}'
+import type { ${queryReqVOType}, ${respVOType} } from '@/api/${frontModuleName}/${frontBusinessName}'
 ## 只导入实际用到的字典常量与字典选项方法：与下方搜索项、列表列的渲染规则一致，避免生成未使用的导入
 #set ($useIntDictOptions = false)
 #set ($useStrDictOptions = false)
@@ -40,7 +40,7 @@ import type { ${queryReqVOType}, ${respVOType} } from '@/api/${table.moduleName}
 #set ($ignored = $dictMethods.add("getIntDictOptions"))
 #end
 #if ($useStrDictOptions)
-#set ($ignored = $dictMethods.add("getStrDictOptions"))
+#set ($ignored = $dictMethods.add("getStringDictOptions"))
 #end
 #if ($useBoolDictOptions)
 #set ($ignored = $dictMethods.add("getBoolDictOptions"))
@@ -55,11 +55,11 @@ import { DICT_TYPE } from '@/utils/constants'
 import { #foreach ($dictMethod in $dictMethods)$dictMethod#if ($foreach.hasNext), #end#end } from '@/utils/dict'
 #end
 #if ($table.templateType != 2 && $deleteBatchEnable)
-import { isEmpty } from '@/utils/is'
+import { isEmpty } from '@/utils'
 #end
 import { dateFormatter } from '@/utils/date'
 #if ($importEnable)
-import ${simpleClassName}ImportForm from './${simpleClassName}ImportForm.vue'
+import ${simpleClassName}ImportForm from './modules/import-form.vue'
 #end
 ## 特殊：树表专属逻辑
 #if ( $table.templateType == 2 )
@@ -81,12 +81,13 @@ import {
 #else
   get${simpleClassName}Page
 #end
-} from '@/api/${table.moduleName}/${table.businessName}'
-import ${simpleClassName}Form from './${simpleClassName}Form.vue'
+} from '@/api/${frontModuleName}/${frontBusinessName}'
+import ${simpleClassName}Form from './modules/form.vue'
 ## 特殊：主子表专属逻辑
 #if ( $table.templateType != 10 )
 #foreach ($subSimpleClassName in $subSimpleClassNames)
-import ${subSimpleClassName}List from './components/${subSimpleClassName}List.vue'
+#set ($subSimpleClassName_strikeCase = $subSimpleClassName_strikeCases.get($foreach.index))
+import ${subSimpleClassName}List from './modules/${subSimpleClassName_strikeCase}-list.vue'
 #end
 #end
 
@@ -264,11 +265,11 @@ onMounted(handleRefresh)
             #set ($comment = $column.columnComment)
             #set ($dictMethod = "getDictOptions")## 计算使用哪个 dict 字典方法
             #if ($codegenHelper.isLongCollection($column))## Long 集合：使用字符串的字典值，避免超过 JS 安全整数后精度丢失
-                #set ($dictMethod = "getStrDictOptions")
+                #set ($dictMethod = "getStringDictOptions")
             #elseif ($javaType == "Integer" || $javaType == "Long" || $javaType == "Byte" || $javaType == "Short")
                 #set ($dictMethod = "getIntDictOptions")
             #elseif ($javaType == "String")
-                #set ($dictMethod = "getStrDictOptions")
+                #set ($dictMethod = "getStringDictOptions")
             #elseif ($javaType == "Boolean")
                 #set ($dictMethod = "getBoolDictOptions")
             #end

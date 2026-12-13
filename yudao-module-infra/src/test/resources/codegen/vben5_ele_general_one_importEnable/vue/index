@@ -6,7 +6,7 @@ import { ref, h, reactive, onMounted } from 'vue';
 
 import { ContentWrap, Page, useVbenModal } from '@vben/common-ui';
 import { DICT_TYPE } from '@vben/constants';
-import { getDictOptions } from '@vben/hooks';
+import { getBoolDictOptions, getIntDictOptions } from '@vben/hooks';
 import { useTableToolbar, VbenVxeTableToolbar } from '@vben/plugins/vxe-table';
 import { cloneDeep, downloadFileFromBlobPart, formatDateTime } from '@vben/utils';
 import { ElButton, ElMessage, ElLoading, ElPagination, ElForm, ElFormItem, ElDatePicker, ElSelect, ElOption, ElInput } from 'element-plus';
@@ -195,7 +195,7 @@ onMounted(handleRefresh);
                            class="!w-[240px]"
                       >
                             <ElOption
-                                v-for="dict in getDictOptions(DICT_TYPE.SYSTEM_USER_SEX, 'number')"
+                                v-for="dict in getIntDictOptions(DICT_TYPE.SYSTEM_USER_SEX)"
                                 :key="dict.value"
                                 :value="dict.value"
                                 :label="dict.label"
@@ -210,7 +210,7 @@ onMounted(handleRefresh);
                            class="!w-[240px]"
                       >
                             <ElOption
-                                v-for="dict in getDictOptions(DICT_TYPE.INFRA_BOOLEAN_STRING, 'boolean')"
+                                v-for="dict in getBoolDictOptions(DICT_TYPE.INFRA_BOOLEAN_STRING)"
                                 :key="String(dict.value)"
                                 :value="dict.value"
                                 :label="dict.label"

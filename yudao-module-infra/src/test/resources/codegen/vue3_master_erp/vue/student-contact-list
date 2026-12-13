@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import type { StudentTeacher } from '@/api/infra/demo'
+import type { StudentContact } from '@/api/infra/demo'
 import { DICT_TYPE } from '@/utils/constants'
 import { dateFormatter } from '@/utils/date'
-import { isEmpty } from '@/utils/is'
+import { isEmpty } from '@/utils'
 import {
-  deleteStudentTeacher,
-  deleteStudentTeacherList,
-  getStudentTeacherPage
+  deleteStudentContact,
+  deleteStudentContactList,
+  getStudentContactPage
 } from '@/api/infra/demo'
-import StudentTeacherForm from './StudentTeacherForm.vue'
+import StudentContactForm from './student-contact-form.vue'
 
 const { t } = useI18n()
 const message = useMessage()
@@ -16,7 +16,7 @@ const props = defineProps<{
   studentId?: number // 学生编号，未选中学生时为空
 }>()
 const loading = ref(false)
-const list = ref<StudentTeacher[]>([])
+const list = ref<StudentContact[]>([])
 const total = ref(0)
 const queryParams = reactive<PageParam>({
   pageNo: 1,
@@ -29,7 +29,7 @@ async function handleRefresh() {
   if (!studentId) return
   loading.value = true
   try {
-    const data = await getStudentTeacherPage({ ...queryParams, studentId })
+    const data = await getStudentContactPage({ ...queryParams, studentId })
     list.value = data.list
     total.value = data.total
   } finally {
@@ -37,8 +37,8 @@ async function handleRefresh() {
   }
 }
 
-/** 新增或编辑学生班主任 */
-const formRef = ref<InstanceType<typeof StudentTeacherForm>>()
+/** 新增或编辑学生联系人 */
+const formRef = ref<InstanceType<typeof StudentContactForm>>()
 function handleForm(id?: number) {
   if (!props.studentId) {
     message.error('请选择一个学生')
@@ -47,30 +47,30 @@ function handleForm(id?: number) {
   return formRef.value?.open(id, props.studentId)
 }
 
-/** 删除学生班主任 */
+/** 删除学生联系人 */
 async function handleDelete(id: number) {
   try {
     await message.delConfirm()
     // 发起删除
-    await deleteStudentTeacher(id)
+    await deleteStudentContact(id)
     message.success(t('common.delSuccess'))
     // 刷新列表
     await handleRefresh()
   } catch {}
 }
 
-/** 记录勾选的学生班主任编号 */
+/** 记录勾选的学生联系人编号 */
 const checkedIds = ref<number[]>([])
-function handleRowCheckboxChange(records: StudentTeacher[]) {
+function handleRowCheckboxChange(records: StudentContact[]) {
   checkedIds.value = records.map((item) => item.id!)
 }
 
-/** 批量删除学生班主任 */
+/** 批量删除学生联系人 */
 async function handleDeleteBatch() {
   try {
     await message.delConfirm()
     // 发起批量删除
-    await deleteStudentTeacherList(checkedIds.value)
+    await deleteStudentContactList(checkedIds.value)
     checkedIds.value = []
     message.success(t('common.delSuccess'))
     // 刷新列表
@@ -183,5 +183,5 @@ watch(
     />
   </ContentWrap>
     <!-- 表单弹窗：添加/修改 -->
-    <StudentTeacherForm ref="formRef" @success="handleRefresh" />
+    <StudentContactForm ref="formRef" @success="handleRefresh" />
 </template>

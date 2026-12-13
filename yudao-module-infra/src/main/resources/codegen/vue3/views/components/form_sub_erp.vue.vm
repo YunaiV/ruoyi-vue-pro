@@ -5,7 +5,7 @@
 #if (${subJoinColumn.javaType.toLowerCase()} == "string")#set ($subJoinTsType = "string")#else#set ($subJoinTsType = "number")#end##关联字段的 TS 类型
 <script setup lang="ts">
 import type { FormInstance, FormRules } from 'element-plus'
-import type { ${subSimpleClassName} } from '@/api/${table.moduleName}/${table.businessName}'
+import type { ${subSimpleClassName} } from '@/api/${frontModuleName}/${frontBusinessName}'
 ## 只导入实际用到的字典常量与字典选项方法：与下方字段的渲染规则一致，避免生成未使用的导入
 #set ($useIntDictOptions = false)
 #set ($useStrDictOptions = false)
@@ -30,7 +30,7 @@ import type { ${subSimpleClassName} } from '@/api/${table.moduleName}/${table.bu
 #set ($ignored = $dictMethods.add("getIntDictOptions"))
 #end
 #if ($useStrDictOptions)
-#set ($ignored = $dictMethods.add("getStrDictOptions"))
+#set ($ignored = $dictMethods.add("getStringDictOptions"))
 #end
 #if ($useBoolDictOptions)
 #set ($ignored = $dictMethods.add("getBoolDictOptions"))
@@ -46,7 +46,7 @@ import {
   create${subSimpleClassName},
   get${subSimpleClassName},
   update${subSimpleClassName}
-} from '@/api/${table.moduleName}/${table.businessName}'
+} from '@/api/${frontModuleName}/${frontBusinessName}'
 
 const emit = defineEmits<{ success: [] }>()
 
@@ -174,11 +174,11 @@ defineExpose({ open })
         #set ($comment = $column.columnComment)
         #set ($dictMethod = "getDictOptions")## 计算使用哪个 dict 字典方法
         #if ($codegenHelper.isLongCollection($column))## Long 集合：使用字符串的字典值，避免超过 JS 安全整数后精度丢失
-            #set ($dictMethod = "getStrDictOptions")
+            #set ($dictMethod = "getStringDictOptions")
         #elseif ($javaType == "Integer" || $javaType == "Long" || $javaType == "Byte" || $javaType == "Short")
             #set ($dictMethod = "getIntDictOptions")
         #elseif ($javaType == "String")
-            #set ($dictMethod = "getStrDictOptions")
+            #set ($dictMethod = "getStringDictOptions")
         #elseif ($javaType == "Boolean")
             #set ($dictMethod = "getBoolDictOptions")
         #end

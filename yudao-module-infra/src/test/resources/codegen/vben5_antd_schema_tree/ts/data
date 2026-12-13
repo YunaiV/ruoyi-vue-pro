@@ -2,7 +2,6 @@ import type { VbenFormSchema } from '#/adapter/form';
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { InfraCategoryRespVO, InfraCategorySaveReqVO } from '#/api/infra/demo';
 
-import { getDictOptions } from '@vben/hooks';
 import { getCategoryList } from '#/api/infra/demo';
 import { handleTree } from '@vben/utils';
 

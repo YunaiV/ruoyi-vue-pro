@@ -318,7 +318,7 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
         // 调用
         Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, getColumnList("student"), null, null);
         // 断言：导入弹窗复用 ExcelImportForm，对外仍暴露 open 和 success
-        String form = findFile(result, "/StudentImportForm.vue");
+        String form = findFile(result, "yudao-ui-admin-vue3/src/views/infra/demo/modules/import-form.vue");
         assertTrue(form.startsWith("<!-- 学生导入表单 -->\n<script setup lang=\"ts\">\n"));
         assertTrue(form.contains("import type { InfraStudentImportRespVO } from '@/api/infra/demo'"));
         assertTrue(form.contains("import { importStudent, importStudentTemplate } from '@/api/infra/demo'"));
@@ -354,7 +354,7 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
         assertFalse(api.contains("request.upload"));
         // 断言：列表页的导入入口
         String index = findFile(result, "yudao-ui-admin-vue3/src/views/infra/demo/index.vue");
-        assertTrue(index.contains("import StudentImportForm from './StudentImportForm.vue'"));
+        assertTrue(index.contains("import StudentImportForm from './modules/import-form.vue'"));
         assertTrue(index.contains("const importRef = ref<InstanceType<typeof StudentImportForm>>()"));
         assertTrue(index.contains("<StudentImportForm ref=\"importRef\" @success=\"handleRefresh\" />"));
         assertTrue(index.contains("v-hasPermi=\"['infra:student:import']\""));
@@ -434,8 +434,10 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
         boolean vue3 = frontType == CodegenFrontTypeEnum.VUE3_ELEMENT_PLUS;
         boolean vben5 = frontType.name().startsWith("VUE3_VBEN5_");
         boolean uniapp = frontType == CodegenFrontTypeEnum.VUE3_ADMIN_UNIAPP_WOT;
-        assertEquals(importEnabled && vue3, result.keySet().stream().anyMatch(path -> path.endsWith("/StudentImportForm.vue")));
-        assertEquals(importEnabled && vben5, result.keySet().stream().anyMatch(path -> path.endsWith("/modules/import-form.vue")));
+        assertEquals(importEnabled && vue3, result.keySet().stream().anyMatch(path -> path.startsWith("yudao-ui-admin-vue3/")
+                && path.endsWith("/modules/import-form.vue")));
+        assertEquals(importEnabled && vben5, result.keySet().stream().anyMatch(path -> !path.startsWith("yudao-ui-admin-vue3/")
+                && path.endsWith("/modules/import-form.vue")));
         boolean frontImport = false;
         boolean frontExport = false;
         for (Map.Entry<String, String> entry : result.entrySet()) {
@@ -620,7 +622,7 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
                 : findFile(result, "yudao-ui-admin-uniapp/src/pages-infra/demo/index.vue");
         assertTrue(index.startsWith("<!-- " + name + (tree ? "树表页" : "列表页") + " -->\n"));
         String form = frontType == CodegenFrontTypeEnum.VUE3_ELEMENT_PLUS
-                ? findFile(result, "yudao-ui-admin-vue3/src/views/infra/demo/" + (tree ? "Category" : "Student") + "Form.vue")
+                ? findFile(result, "yudao-ui-admin-vue3/src/views/infra/demo/modules/form.vue")
                 : findFile(result, "yudao-ui-admin-uniapp/src/pages-infra/demo/form/index.vue");
         assertTrue(form.startsWith("<!-- " + name + "新增和编辑表单 -->\n"));
         assertTrue(form.contains("const title = computed(() => `${formData.value.id ? '编辑' : '新增'}" + name + "`)"));
