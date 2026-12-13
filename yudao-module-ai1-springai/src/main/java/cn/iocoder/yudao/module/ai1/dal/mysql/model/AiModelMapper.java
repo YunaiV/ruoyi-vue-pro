@@ -60,6 +60,14 @@ public interface AiModelMapper extends BaseMapperX<AiModelDO> {
         return selectCount(AiModelDO::getProviderId, providerId);
     }
 
+    default AiModelDO selectFirstByProviderIdAndTypeAndStatus(Long providerId, Integer type, Integer status) {
+        return selectFirstOne(new LambdaQueryWrapperX<AiModelDO>()
+                .eq(AiModelDO::getProviderId, providerId)
+                .eq(AiModelDO::getType, type)
+                .eq(AiModelDO::getStatus, status)
+                .orderByAsc(AiModelDO::getSort).orderByAsc(AiModelDO::getId));
+    }
+
     default List<AiModelDO> selectListByProviderId(Long providerId) {
         return selectList(AiModelDO::getProviderId, providerId);
     }
