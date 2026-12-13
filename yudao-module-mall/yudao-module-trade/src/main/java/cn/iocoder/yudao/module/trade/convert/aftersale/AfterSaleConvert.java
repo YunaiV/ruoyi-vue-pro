@@ -19,12 +19,13 @@ import cn.iocoder.yudao.module.trade.framework.order.config.TradeOrderProperties
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.Mappings;
+import org.mapstruct.ReportingPolicy;
 import org.mapstruct.factory.Mappers;
 
 import java.util.List;
 import java.util.Map;
 
-@Mapper
+@Mapper(unmappedTargetPolicy = ReportingPolicy.IGNORE)
 public interface AfterSaleConvert {
 
     AfterSaleConvert INSTANCE = Mappers.getMapper(AfterSaleConvert.class);

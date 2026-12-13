@@ -10,6 +10,7 @@ import cn.iocoder.yudao.module.promotion.controller.app.coupon.vo.template.AppCo
 import cn.iocoder.yudao.module.promotion.controller.app.coupon.vo.template.AppCouponTemplateRespVO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.coupon.CouponTemplateDO;
 import org.mapstruct.Mapper;
+import org.mapstruct.ReportingPolicy;
 import org.mapstruct.factory.Mappers;
 
 import java.util.List;
@@ -20,7 +21,7 @@ import java.util.Map;
  *
  * @author 芋道源码
  */
-@Mapper
+@Mapper(unmappedTargetPolicy = ReportingPolicy.IGNORE)
 public interface CouponTemplateConvert {
 
     CouponTemplateConvert INSTANCE = Mappers.getMapper(CouponTemplateConvert.class);
