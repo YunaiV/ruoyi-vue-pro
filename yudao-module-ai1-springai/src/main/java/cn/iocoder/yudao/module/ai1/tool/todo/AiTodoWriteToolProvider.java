@@ -58,12 +58,11 @@ public class AiTodoWriteToolProvider implements AiToolProvider {
      */
     static final String SUCCESS_RESULT = "计划已更新。请继续按计划推进，并及时更新各事项的状态。";
 
-    private static final String DESCRIPTION = """
-            创建并维护本次回复的计划清单，让用户看到进度。用于需要 3 步及以上的复杂任务，简单任务不要使用。
-            使用说明：
-            - 每次提交完整清单，覆盖上一次；每项包含 content（要做的事）、activeForm（进行中的描述）、status（pending、in_progress、completed）
-            - 同一时间最多一项 in_progress；开始一项前标记为 in_progress，完成后立即标记为 completed
-            - 最多 20 项，每项文字不超过 200 个字符""";
+    private static final String DESCRIPTION = "创建并维护本次回复的计划清单，让用户看到进度。用于需要 3 步及以上的复杂任务，简单任务不要使用。\n"
+            + "使用说明：\n"
+            + "- 每次提交完整清单，覆盖上一次；每项包含 content（要做的事）、activeForm（进行中的描述）、status（pending、in_progress、completed）\n"
+            + "- 同一时间最多一项 in_progress；开始一项前标记为 in_progress，完成后立即标记为 completed\n"
+            + "- 最多 20 项，每项文字不超过 200 个字符";
 
     @Resource
     private YudaoAiProperties aiProperties;

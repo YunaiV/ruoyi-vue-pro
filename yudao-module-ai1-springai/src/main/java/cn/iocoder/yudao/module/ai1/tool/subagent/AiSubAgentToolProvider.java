@@ -60,14 +60,13 @@ public class AiSubAgentToolProvider implements AiToolProvider {
     static final String PARAM_SUBAGENT_TYPE = "subagent_type";
     static final String PARAM_RUN_IN_BACKGROUND = "run_in_background";
 
-    private static final String DESCRIPTION = """
-            把一个独立的子任务委派给子 Agent 执行。子 Agent 在独立的会话中工作，看不到当前对话，只能看到 prompt；执行结束后返回它的最终回复。
-            使用说明：
-            - subagent_type 必须是下列子 Agent 之一；prompt 写清完整任务、必要背景与期望返回的内容
-            - description 用 3~10 个字概括任务，用于展示
-            - run_in_background 为 true 时后台执行：立即返回启动回执，子 Agent 结束后会以系统通知告知结果，不要轮询或重复调用；需要依赖结果才能继续时，用同步执行
-            - 子 Agent 返回的内容用户看不到，需要时请在回复中转述
-            可用的子 Agent：""";
+    private static final String DESCRIPTION = "把一个独立的子任务委派给子 Agent 执行。子 Agent 在独立的会话中工作，看不到当前对话，只能看到 prompt；执行结束后返回它的最终回复。\n"
+            + "使用说明：\n"
+            + "- subagent_type 必须是下列子 Agent 之一；prompt 写清完整任务、必要背景与期望返回的内容\n"
+            + "- description 用 3~10 个字概括任务，用于展示\n"
+            + "- run_in_background 为 true 时后台执行：立即返回启动回执，子 Agent 结束后会以系统通知告知结果，不要轮询或重复调用；需要依赖结果才能继续时，用同步执行\n"
+            + "- 子 Agent 返回的内容用户看不到，需要时请在回复中转述\n"
+            + "可用的子 Agent：";
 
     private static final String BACKGROUND_RECEIPT = "已在后台启动子 Agent「{}」（子会话 {}）。结束后会以系统通知告知结果，无需轮询或重复调用，可以继续处理其他事情。";
     private static final String BACKGROUND_LAUNCH_UNKNOWN = "后台子 Agent「{}」（子会话 {}）的启动状态暂无法确认：它可能已在后台执行，"
