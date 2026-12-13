@@ -68,29 +68,26 @@ public class AiSandboxToolProvider implements AiToolProvider {
      */
     private static final Set<String> RUNNER_WRITE_TOOLS = Set.of(AiSandboxDockerFileToolCallback.WRITE, AiSandboxDockerFileToolCallback.EDIT);
 
-    private static final String SYSTEM_PROMPT = """
-            ## 沙箱
-            你可以在本会话专属的 Linux 容器中工作：
-            - 工作目录是 %1$s，本会话的文件都放在这里；文件在本会话的后续回复中保留，其它会话看不到
-            - Bash 在容器内以非 root 用户执行命令，可用的命令行工具由镜像决定，能否访问外网由沙箱配置决定（默认禁止）；本次回复结束时，容器内仍在运行的命令会被结束
-            - Read 读取文本文件（可指定起始行与行数），Write 写入文件、Edit 替换文件中的文本，只能写入工作目录；查找、批量处理文件用 Bash
-            - 不要尝试访问容器以外的资源，也不要在文件中写入密钥""";
+    private static final String SYSTEM_PROMPT = "## 沙箱\n"
+            + "你可以在本会话专属的 Linux 容器中工作：\n"
+            + "- 工作目录是 %1$s，本会话的文件都放在这里；文件在本会话的后续回复中保留，其它会话看不到\n"
+            + "- Bash 在容器内以非 root 用户执行命令，可用的命令行工具由镜像决定，能否访问外网由沙箱配置决定（默认禁止）；本次回复结束时，容器内仍在运行的命令会被结束\n"
+            + "- Read 读取文本文件（可指定起始行与行数），Write 写入文件、Edit 替换文件中的文本，只能写入工作目录；查找、批量处理文件用 Bash\n"
+            + "- 不要尝试访问容器以外的资源，也不要在文件中写入密钥";
 
-    private static final String SHARED_SYSTEM_PROMPT = """
-            ## 沙箱
-            你可以在 Linux 容器中工作，该容器由同一用户在同一 Agent 下的多个会话共用：
-            - 本会话的工作目录是 %1$s，本会话的文件都放在这里，文件在本会话的后续回复中保留；%2$s 下的其它目录属于其它会话，不要读取或修改
-            - Bash 在容器内以非 root 用户执行命令，当前目录为 %1$s，可用的命令行工具由镜像决定，能否访问外网由沙箱配置决定（默认禁止）；本次回复结束时，本次在后台启动的命令会被结束
-            - Read 读取文本文件（可指定起始行与行数），Write 写入文件、Edit 替换文件中的文本，只能写入本会话的工作目录；查找、批量处理文件用 Bash
-            - 不要结束不属于本会话的进程，不要尝试访问容器以外的资源，也不要在文件中写入密钥""";
+    private static final String SHARED_SYSTEM_PROMPT = "## 沙箱\n"
+            + "你可以在 Linux 容器中工作，该容器由同一用户在同一 Agent 下的多个会话共用：\n"
+            + "- 本会话的工作目录是 %1$s，本会话的文件都放在这里，文件在本会话的后续回复中保留；%2$s 下的其它目录属于其它会话，不要读取或修改\n"
+            + "- Bash 在容器内以非 root 用户执行命令，当前目录为 %1$s，可用的命令行工具由镜像决定，能否访问外网由沙箱配置决定（默认禁止）；本次回复结束时，本次在后台启动的命令会被结束\n"
+            + "- Read 读取文本文件（可指定起始行与行数），Write 写入文件、Edit 替换文件中的文本，只能写入本会话的工作目录；查找、批量处理文件用 Bash\n"
+            + "- 不要结束不属于本会话的进程，不要尝试访问容器以外的资源，也不要在文件中写入密钥";
 
-    private static final String RUNNER_SYSTEM_PROMPT = """
-            ## 执行环境
-            你可以在服务器主机（%2$s）上工作：
-            - 工作目录是 %1$s，本会话的文件都放在这里，文件在本会话的后续回复中保留
-            - Bash 通过 %3$s 执行命令，请使用该 Shell 的语法，当前目录为工作目录；本次回复结束时，本次在后台启动的命令会被结束
-            - Read 读取文本文件（可指定起始行与行数，使用绝对路径），Write 写入文件、Edit 替换文件中的文本，只能写入工作目录
-            - 只在工作目录内工作，不要读取或修改工作目录以外的文件，不要结束不是本次启动的进程，也不要在文件中写入密钥""";
+    private static final String RUNNER_SYSTEM_PROMPT = "## 执行环境\n"
+            + "你可以在服务器主机（%2$s）上工作：\n"
+            + "- 工作目录是 %1$s，本会话的文件都放在这里，文件在本会话的后续回复中保留\n"
+            + "- Bash 通过 %3$s 执行命令，请使用该 Shell 的语法，当前目录为工作目录；本次回复结束时，本次在后台启动的命令会被结束\n"
+            + "- Read 读取文本文件（可指定起始行与行数，使用绝对路径），Write 写入文件、Edit 替换文件中的文本，只能写入工作目录\n"
+            + "- 只在工作目录内工作，不要读取或修改工作目录以外的文件，不要结束不是本次启动的进程，也不要在文件中写入密钥";
 
     @Resource
     private AiSandboxConfigService sandboxConfigService;

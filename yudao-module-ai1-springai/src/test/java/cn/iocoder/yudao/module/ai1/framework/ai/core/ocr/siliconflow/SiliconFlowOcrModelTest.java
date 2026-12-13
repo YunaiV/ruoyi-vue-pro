@@ -49,9 +49,8 @@ public class SiliconFlowOcrModelTest {
     @Test
     public void testCall_success() {
         // 准备参数
-        server.enqueue(Response.json(200, """
-                {"id":"0192","object":"chat.completion","model":"deepseek-ai/DeepSeek-OCR",\
-                "choices":[{"index":0,"message":{"role":"assistant","content":"\\nHello OCR\\n硅基流动\\n"}}]}"""));
+        server.enqueue(Response.json(200, "{\"id\":\"0192\",\"object\":\"chat.completion\",\"model\":\"deepseek-ai/DeepSeek-OCR\","
+                + "\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\\nHello OCR\\n硅基流动\\n\"}}]}"));
 
         // 调用
         String text = buildModel(null).call(buildPrompt(MimeTypeUtils.IMAGE_PNG, IMAGE)).getResult().getOutput();
@@ -84,8 +83,7 @@ public class SiliconFlowOcrModelTest {
     @Test
     public void testCall_businessError() {
         // 准备参数：硅基流动的错误体 {"code":20015,"message":"...","data":null}
-        server.enqueue(Response.json(400, """
-                {"code":20015,"message":"The parameter is invalid. Please check again.","data":null}"""));
+        server.enqueue(Response.json(400, "{\"code\":20015,\"message\":\"The parameter is invalid. Please check again.\",\"data\":null}"));
 
         // 调用，并断言异常
         OcrException ex = assertThrows(OcrException.class,
