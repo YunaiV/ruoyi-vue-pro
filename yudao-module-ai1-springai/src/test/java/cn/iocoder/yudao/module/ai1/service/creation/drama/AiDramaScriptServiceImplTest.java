@@ -741,15 +741,14 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
 
     @Test
     public void testSplitScriptScenes_headings() {
-        String content = """
-                开场前的说明
-                第一场 地铁车厢 夜
-                林夏上车。
-                第一场雪落在站台上。
-                场景2：站台
-                周远追出车门。
-                内景 出租屋 日
-                两人对坐。""";
+        String content = "开场前的说明\n"
+                + "第一场 地铁车厢 夜\n"
+                + "林夏上车。\n"
+                + "第一场雪落在站台上。\n"
+                + "场景2：站台\n"
+                + "周远追出车门。\n"
+                + "内景 出租屋 日\n"
+                + "两人对坐。";
 
         List<String> scenes = AiDramaScriptServiceImpl.splitScriptScenes(content);
 
@@ -764,14 +763,13 @@ public class AiDramaScriptServiceImplTest extends BaseMockitoUnitTest {
     @Test
     public void testSplitScriptScenes_bracketHeadings() {
         // 准备：前言在第一个标题之前；标题带全角括号的预计时长、方括号
-        String content = """
-                本剧讲述末班车上的相遇。
-                第一场（预计 20 秒）
-                林夏上车。
-                【第二场】站台（预计 12 秒）
-                周远追出车门。
-                [第3场] 出租屋
-                两人对坐。""";
+        String content = "本剧讲述末班车上的相遇。\n"
+                + "第一场（预计 20 秒）\n"
+                + "林夏上车。\n"
+                + "【第二场】站台（预计 12 秒）\n"
+                + "周远追出车门。\n"
+                + "[第3场] 出租屋\n"
+                + "两人对坐。";
 
         List<String> scenes = AiDramaScriptServiceImpl.splitScriptScenes(content);
         int[] budgets = AiDramaScriptServiceImpl.estimateSceneSeconds(scenes);

@@ -75,6 +75,11 @@
             <groupId>cn.iocoder.spring-ai</groupId>
             <artifactId>spring-ai-starter-model-openai</artifactId>
             <exclusions>
+                <!-- 两条均排除，由 SpringDoc 统一提供 swagger-annotations-jakarta 版本，避免 Schema.$dynamicRef() NoSuchMethodError -->
+                <exclusion>
+                    <groupId>io.swagger.core.v3</groupId>
+                    <artifactId>swagger-annotations</artifactId>
+                </exclusion>
                 <exclusion>
                     <groupId>io.swagger.core.v3</groupId>
                     <artifactId>swagger-annotations-jakarta</artifactId>
@@ -84,6 +89,13 @@
         <dependency>
             <groupId>cn.iocoder.spring-ai</groupId>
             <artifactId>spring-ai-starter-model-anthropic</artifactId>
+            <exclusions>
+                <!-- 同上，排除非 Jakarta 的 swagger-annotations -->
+                <exclusion>
+                    <groupId>io.swagger.core.v3</groupId>
+                    <artifactId>swagger-annotations</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
         <dependency>
             <groupId>cn.iocoder.spring-ai</groupId>
@@ -122,6 +134,13 @@
             <!-- 火山方舟：豆包 Seedream 绘图 -->
             <groupId>com.volcengine</groupId>
             <artifactId>volcengine-java-sdk-ark-runtime</artifactId>
+            <exclusions>
+                <!-- 同上，排除非 Jakarta 的 swagger-annotations -->
+                <exclusion>
+                    <groupId>io.swagger.core.v3</groupId>
+                    <artifactId>swagger-annotations</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
         <!-- OCR 文字识别：腾讯云、火山引擎官方 SDK（阿里百炼、硅基流动、百度走 HTTP，无需额外依赖） -->
         <dependency>
