@@ -29,6 +29,7 @@ import cn.iocoder.yudao.module.ai1.dal.mysql.model.AiModelProviderMapper;
 import cn.iocoder.yudao.module.ai1.enums.model.AiModelTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.AiModelFactory;
+import cn.iocoder.yudao.module.ai1.util.AiChatUtils;
 import cn.iocoder.yudao.module.ai1.util.AiCommonUtils;
 import com.anthropic.errors.AnthropicServiceException;
 import com.openai.errors.OpenAIServiceException;
@@ -214,19 +215,29 @@ public class AiModelProviderServiceImpl implements AiModelProviderService {
             resolveProviderUrl(provider);
         }
 
-        // 2. 用供应商自己的配置创建对话客户端，不指定模型（使用 SDK 默认模型），真实调用一次
+        // 2. 选择模型：优先该供应商下启用的对话模型，没有时为 null，使用 SDK 默认模型
+        AiModelDO model = modelMapper.selectFirstByProviderIdAndTypeAndStatus(id,
+                AiModelTypeEnum.CHAT.getType(), CommonStatusEnum.ENABLE.getStatus());
+        String modelName = model != null ? model.getModel() : null;
+        String modelLabel = modelName != null ? "模型(" + modelName + ")" : "SDK 默认模型";
+
+        // 3. 用供应商自己的配置创建对话客户端，真实调用一次
         long startTime = System.currentTimeMillis();
         try {
             ChatModel chatModel = modelFactory.getOrCreateChatModel(platform, provider.getApiKey(), provider.getUrl(),
                     provider.getHeaders(), null);
-            chatModel.call(new Prompt(CONNECT_TEST_TEXT));
-            return buildConnectResult(true, HttpStatus.HTTP_OK, "连通正常：对话调用成功（SDK 默认模型）", startTime);
+            // 选定模型时，按平台构建 ChatOptions 带上型号；未选定时不带 ChatOptions，与原有行为一致
+            Prompt prompt = modelName != null
+                    ? new Prompt(CONNECT_TEST_TEXT, AiChatUtils.buildChatOptions(platform, modelName, null, null))
+                    : new Prompt(CONNECT_TEST_TEXT);
+            chatModel.call(prompt);
+            return buildConnectResult(true, HttpStatus.HTTP_OK, "连通正常：对话调用成功（" + modelLabel + "）", startTime);
         } catch (RuntimeException ex) {
-            // 3. 失败：不回传异常原文，避免带出密钥、Header、上游响应
+            // 4. 失败：不回传异常原文，避免带出密钥、Header、上游响应
             Integer httpCode = getHttpCode(ex);
-            log.warn("[testModelProvider][供应商({}) 平台({}) 连通测试失败，httpCode({}) 异常({})]",
-                    id, platform.getPlatform(), httpCode, ex.getClass().getName());
-            return buildConnectResult(false, httpCode, buildConnectFailMessage(ex, httpCode), startTime);
+            log.warn("[testModelProvider][供应商({}) 平台({}) 模型({}) 连通测试失败，httpCode({}) 异常({})]",
+                    id, platform.getPlatform(), modelName, httpCode, ex.getClass().getName());
+            return buildConnectResult(false, httpCode, buildConnectFailMessage(ex, httpCode, modelLabel), startTime);
         }
     }
 
@@ -321,8 +332,10 @@ public class AiModelProviderServiceImpl implements AiModelProviderService {
 
     /**
      * 连通测试失败的说明：业务异常是本系统的提示，可直接返回；其它只给出状态码或异常类型，不回传原文
+     *
+     * @param modelLabel 本次使用的模型说明：「模型(xxx)」或「SDK 默认模型」
      */
-    private static String buildConnectFailMessage(RuntimeException ex, Integer httpCode) {
+    private static String buildConnectFailMessage(RuntimeException ex, Integer httpCode, String modelLabel) {
         if (ex instanceof ServiceException) {
             return "连通失败：" + ex.getMessage();
         }
@@ -330,9 +343,9 @@ public class AiModelProviderServiceImpl implements AiModelProviderService {
             return "认证失败：HTTP " + httpCode + "，请检查 API 密钥";
         }
         if (httpCode != null) {
-            return "调用失败：HTTP " + httpCode + "，请检查服务地址、Header，以及 SDK 默认模型是否可用";
+            return "调用失败：HTTP " + httpCode + "，请检查服务地址、Header，以及" + modelLabel + "是否可用";
         }
-        return "调用失败（" + ex.getClass().getSimpleName() + "），请检查服务地址、密钥、Header，以及 SDK 默认模型是否可用";
+        return "调用失败（" + ex.getClass().getSimpleName() + "），请检查服务地址、密钥、Header，以及" + modelLabel + "是否可用";
     }
 
     /**
