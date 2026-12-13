@@ -23,14 +23,16 @@ import cn.iocoder.yudao.module.ai1.service.knowledge.index.AiKnowledgeIndexServi
 import cn.iocoder.yudao.module.ai1.service.knowledge.index.bo.AiKnowledgeDocumentParseRespBO;
 import cn.iocoder.yudao.module.ai1.service.knowledge.index.splitter.AiKnowledgeChunkSplitter;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
-import jakarta.annotation.Resource;
+import javax.annotation.Resource;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.LocalDateTime;
@@ -72,17 +74,17 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
     @Resource
     private AiKnowledgeDocumentMapper documentMapper;
 
-    @MockitoBean
+    @MockBean
     private AiKnowledgeService knowledgeService;
-    @MockitoBean
+    @MockBean
     private AiKnowledgeChunkService chunkService;
-    @MockitoBean
+    @MockBean
     private AiKnowledgeIndexService processService;
-    @MockitoBean
+    @MockBean
     private AiKnowledgeDocumentImageService documentImageService;
-    @MockitoBean
+    @MockBean
     private AiModelService modelService;
-    @MockitoBean
+    @MockBean
     private AiKnowledgeDocumentLockRedisDAO documentLockRedisDAO;
 
     private AiKnowledgeDO knowledge;
@@ -459,7 +461,7 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         assertEquals(AiKnowledgeDocumentImportResultEnum.OVERWRITE.getValue(), changed.getResult());
         // b.txt：没有变化，正常导入
         assertFalse(resp.getItems().get(1).getChanged());
-        assertEquals(List.of(resp.getItems().get(1).getDocumentId()), resp.getIds());
+        assertEquals(ImmutableList.of(resp.getItems().get(1).getDocumentId()), resp.getIds());
         assertEquals(2L, documentMapper.selectCount());
         assertNotNull(documentMapper.selectById(appeared.getId()));
         verify(processService, times(1)).processKnowledgeDocumentAsync(any(), anyBoolean());
@@ -530,7 +532,7 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
                 createListReq("a.txt", "https://x/a.txt", "b.txt", "https://x/b.txt"));
 
         verify(documentLockRedisDAO).lockKnowledge(eq(KNOWLEDGE_ID), any());
-        assertEquals(List.of("commit", "async", "async"), events); // 先提交，再逐个触发异步
+        assertEquals(ImmutableList.of("commit", "async", "async"), events); // 先提交，再逐个触发异步
         assertEquals(2, resp.getIds().size());
     }
 
@@ -681,7 +683,7 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
                 futures.add(executor.submit(() -> {
                     start.await();
                     try {
-                        documentService.reprocessKnowledgeDocumentList(List.of(document.getId()));
+                        documentService.reprocessKnowledgeDocumentList(ImmutableList.of(document.getId()));
                         return true;
                     } catch (ServiceException ex) {
                         assertEquals(KNOWLEDGE_DOCUMENT_PROCESSING.getCode(), ex.getCode());
@@ -765,12 +767,12 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         AiKnowledgeDocumentDO parsing = insertDocument("b.txt", TEXT_B, AiKnowledgeProcessStatusEnum.PARSING.getValue());
 
         // 全部在处理中：提示
-        assertServiceException(() -> documentService.reprocessKnowledgeDocumentList(List.of(parsing.getId())),
+        assertServiceException(() -> documentService.reprocessKnowledgeDocumentList(ImmutableList.of(parsing.getId())),
                 KNOWLEDGE_DOCUMENT_PROCESSING);
         verifyNoInteractions(processService);
 
         // 批量：处理中的文档自动跳过，其余重新处理
-        documentService.reprocessKnowledgeDocumentList(List.of(failed.getId(), parsing.getId()));
+        documentService.reprocessKnowledgeDocumentList(ImmutableList.of(failed.getId(), parsing.getId()));
         assertEquals(AiKnowledgeProcessStatusEnum.PENDING.getValue(), documentMapper.selectById(failed.getId()).getProcessStatus());
         assertEquals(AiKnowledgeProcessStatusEnum.PARSING.getValue(), documentMapper.selectById(parsing.getId()).getProcessStatus());
         verify(processService).processKnowledgeDocumentAsync(eq(failed.getId()), eq(true)); // 重新解析 + 重切
@@ -799,11 +801,11 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         AiKnowledgeDocumentDO processing = insertDocument("c.txt", TEXT_B, AiKnowledgeProcessStatusEnum.PROCESSING.getValue());
 
         // 有处理中的：整体不删
-        assertServiceException(() -> documentService.deleteKnowledgeDocumentList(List.of(a.getId(), processing.getId())),
+        assertServiceException(() -> documentService.deleteKnowledgeDocumentList(ImmutableList.of(a.getId(), processing.getId())),
                 KNOWLEDGE_DOCUMENT_PROCESSING);
         assertNotNull(documentMapper.selectById(a.getId()));
 
-        documentService.deleteKnowledgeDocumentList(List.of(a.getId(), b.getId()));
+        documentService.deleteKnowledgeDocumentList(ImmutableList.of(a.getId(), b.getId()));
         assertNull(documentMapper.selectById(a.getId()));
         assertNull(documentMapper.selectById(b.getId()));
     }
@@ -825,7 +827,7 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         AiKnowledgeDocumentDO document = insertDocument("a.txt", TEXT_A, 3);
         documentMapper.updateById(new AiKnowledgeDocumentDO().setId(document.getId()).setMdContent("# MD").setPageCount(3)
                 .setImageCount(2).setChunkCount(5).setProcessMetadata(new AiKnowledgeDocumentDO.ProcessMetadata()
-                        .setParseSnapshot(Map.of("engine", 2)).setEngineMetadata(Map.of("version", "1.0"))));
+                        .setParseSnapshot(ImmutableMap.of("engine", 2)).setEngineMetadata(ImmutableMap.of("version", "1.0"))));
 
         assertEquals(TEXT_A, documentService.previewKnowledgeDocument(document.getId(), null).getContent()); // 缺省原文
         assertEquals("https://x/a.txt", documentService.previewKnowledgeDocument(document.getId(), null).getUrl());
@@ -833,8 +835,8 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         AiKnowledgeDocumentPreviewRespVO.Summary summary = documentService.previewKnowledgeDocument(document.getId(), "SUMMARY").getSummary();
         assertEquals(3, summary.getPageCount());
         assertEquals(5, summary.getChunkCount());
-        assertEquals(Map.of("engine", 2), summary.getParseSnapshot());
-        assertEquals(Map.of("version", "1.0"), summary.getEngineMetadata());
+        assertEquals(ImmutableMap.of("engine", 2), summary.getParseSnapshot());
+        assertEquals(ImmutableMap.of("version", "1.0"), summary.getEngineMetadata());
         assertServiceException(() -> documentService.previewKnowledgeDocument(document.getId(), "PDF"),
                 KNOWLEDGE_DOCUMENT_PREVIEW_UNSUPPORTED, "PDF");
     }
@@ -846,11 +848,11 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
         documentMapper.updateById(new AiKnowledgeDocumentDO().setId(completed.getId()).setChunkCount(7));
         documentMapper.updateById(new AiKnowledgeDocumentDO().setId(failed.getId()).setChunkCount(2).setProcessErrorMessage("失败原因"));
 
-        List<AiKnowledgeDocumentProcessRespVO> process = documentService.getKnowledgeDocumentProcessList(List.of(completed.getId(), failed.getId()));
+        List<AiKnowledgeDocumentProcessRespVO> process = documentService.getKnowledgeDocumentProcessList(ImmutableList.of(completed.getId(), failed.getId()));
         assertEquals(2, process.size());
         assertEquals("失败原因", process.stream().filter(p -> p.getId().equals(failed.getId())).findFirst().get().getProcessErrorMessage());
 
-        long[] stats = documentService.getKnowledgeStatsMap(List.of(KNOWLEDGE_ID)).get(KNOWLEDGE_ID);
+        long[] stats = documentService.getKnowledgeStatsMap(ImmutableList.of(KNOWLEDGE_ID)).get(KNOWLEDGE_ID);
         assertEquals(1, stats[0]); // 只统计处理完成的文档
         assertEquals(7, stats[1]);
         assertEquals(1L, documentService.getKnowledgeDocumentCountByCompleted(KNOWLEDGE_ID));
@@ -859,9 +861,9 @@ public class AiKnowledgeDocumentServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testBuildMarkdownPreview_sourceAndEmptyReason() {
         AiKnowledgeDocumentDO.ProcessMetadata builtin = new AiKnowledgeDocumentDO.ProcessMetadata()
-                .setParseSnapshot(Map.of("engine", 1));
+                .setParseSnapshot(ImmutableMap.of("engine", 1));
         AiKnowledgeDocumentDO.ProcessMetadata docling = new AiKnowledgeDocumentDO.ProcessMetadata()
-                .setParseSnapshot(Map.of("engine", 2));
+                .setParseSnapshot(ImmutableMap.of("engine", 2));
 
         // 内置解析的 Markdown 源文件：原文
         AiKnowledgeDocumentPreviewRespVO md = AiKnowledgeDocumentServiceImpl.buildMarkdownPreview(new AiKnowledgeDocumentPreviewRespVO(),

@@ -11,11 +11,13 @@ import cn.iocoder.yudao.module.ai1.dal.dataobject.skill.AiSkillFileDO;
 import cn.iocoder.yudao.module.ai1.dal.mysql.skill.AiSkillFileMapper;
 import cn.iocoder.yudao.module.ai1.enums.skill.AiSkillFileTypeEnum;
 import cn.iocoder.yudao.module.ai1.util.AiSkillUtils;
-import jakarta.annotation.Resource;
+import java.util.stream.Collectors;
+import javax.annotation.Resource;
+import com.google.common.collect.ImmutableList;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.boot.test.mock.mockito.MockBean;
 
 import java.util.List;
 
@@ -43,7 +45,7 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
     @Resource
     private AiSkillFileMapper skillFileMapper;
 
-    @MockitoBean
+    @MockBean
     private AiSkillService skillService;
 
     @BeforeEach
@@ -300,7 +302,7 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
         // 断言
         List<AiSkillFileDO> files = skillFileMapper.selectListBySkillId(SKILL_ID);
         assertEquals(2, files.size());
-        assertTrue(files.stream().map(AiSkillFileDO::getId).toList().containsAll(asList(d.getId(), newId)));
+        assertTrue(files.stream().map(AiSkillFileDO::getId).collect(Collectors.toList()).containsAll(asList(d.getId(), newId)));
     }
 
     // ========== 保存内容 ==========
@@ -382,7 +384,7 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
         assertEquals("技能(order-analysis)中不存在文件(reference/none.md)",
                 skillFileService.readSkillFile(skill, "reference/none.md"));
         // 调用，并断言：文件路径列表
-        assertEquals(List.of("reference/guide.md"), skillFileService.getSkillFilePathList(SKILL_ID));
+        assertEquals(ImmutableList.of("reference/guide.md"), skillFileService.getSkillFilePathList(SKILL_ID));
     }
 
     @Test

@@ -1,8 +1,8 @@
 package cn.iocoder.yudao.module.ai1.controller.admin.agent.vo;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
+import javax.validation.constraints.NotBlank;
+import javax.validation.constraints.Size;
 import lombok.Data;
 
 @Schema(description = "管理后台 - AI Agent 草稿生成 Request VO")

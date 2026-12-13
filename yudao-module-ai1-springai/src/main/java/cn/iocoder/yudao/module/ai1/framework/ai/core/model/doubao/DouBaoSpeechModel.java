@@ -10,6 +10,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.DataBufferUtils;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Mono;
@@ -130,8 +131,8 @@ public class DouBaoSpeechModel extends AbstractAiSpeechModel {
                 .bodyValue(JsonUtils.toJsonByte(body))
                 .exchangeToMono(response -> {
                     logId[0] = response.headers().asHttpHeaders().getFirst(HEADER_LOG_ID);
-                    if (!response.statusCode().is2xxSuccessful()) {
-                        int status = response.statusCode().value();
+                    if (!HttpStatusCode.valueOf(response.rawStatusCode()).is2xxSuccessful()) {
+                        int status = response.rawStatusCode();
                         return response.bodyToMono(byte[].class).defaultIfEmpty(new byte[0])
                                 .flatMap(errorBody -> Mono.error(buildHttpException(status, errorBody,
                                         logId[0], clientRequestId)));

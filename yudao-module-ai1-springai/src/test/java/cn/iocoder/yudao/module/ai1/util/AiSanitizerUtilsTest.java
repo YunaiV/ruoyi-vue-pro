@@ -1,5 +1,8 @@
 package cn.iocoder.yudao.module.ai1.util;
 
+import cn.hutool.core.util.StrUtil;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;
@@ -32,7 +35,7 @@ public class AiSanitizerUtilsTest {
     public void testSanitizeText_keepNormalText() {
         assertEquals("max_tokens: 4096 exceeds limit, inputTokens=3", AiSanitizerUtils.sanitizeText("max_tokens: 4096 exceeds limit, inputTokens=3"));
         assertNull(AiSanitizerUtils.sanitizeText(null));
-        assertEquals(AiSanitizerUtils.TEXT_MAX_LENGTH, AiSanitizerUtils.sanitizeText("a".repeat(5000)).length());
+        assertEquals(AiSanitizerUtils.TEXT_MAX_LENGTH, AiSanitizerUtils.sanitizeText(StrUtil.repeat("a", 5000)).length());
     }
 
     @Test
@@ -43,14 +46,14 @@ public class AiSanitizerUtilsTest {
         Map<String, Object> metadata = new LinkedHashMap<>();
         metadata.put("usage", usage);
         metadata.put("authorization", "Bearer abc");
-        metadata.put("headers", Map.of("X-Custom", "secret"));
-        metadata.put("generations", List.of(Map.of("text", "Bearer xyz ok")));
+        metadata.put("headers", ImmutableMap.of("X-Custom", "secret"));
+        metadata.put("generations", ImmutableList.of(ImmutableMap.of("text", "Bearer xyz ok")));
 
         Map<String, Object> result = AiSanitizerUtils.sanitizeMetadata(metadata);
         assertEquals(usage, result.get("usage"));
         assertEquals("***", result.get("authorization"));
-        assertEquals(Map.of("X-Custom", "***"), result.get("headers"));
-        assertEquals(List.of(Map.of("text", "Bearer *** ok")), result.get("generations"));
+        assertEquals(ImmutableMap.of("X-Custom", "***"), result.get("headers"));
+        assertEquals(ImmutableList.of(ImmutableMap.of("text", "Bearer *** ok")), result.get("generations"));
         // 不修改入参
         assertEquals("Bearer abc", metadata.get("authorization"));
         assertNull(AiSanitizerUtils.sanitizeMetadata(null));
@@ -68,8 +71,8 @@ public class AiSanitizerUtilsTest {
     @Test
     public void testRedactSecrets() {
         // 长的秘密值先替换，空白值忽略
-        assertEquals("a *** b ***", AiSanitizerUtils.redactSecrets("a abc-123 b abc", List.of("abc", "abc-123", " ")));
-        assertNull(AiSanitizerUtils.redactSecrets(null, List.of("abc")));
+        assertEquals("a *** b ***", AiSanitizerUtils.redactSecrets("a abc-123 b abc", ImmutableList.of("abc", "abc-123", " ")));
+        assertNull(AiSanitizerUtils.redactSecrets(null, ImmutableList.of("abc")));
         assertEquals("plain", AiSanitizerUtils.redactSecrets("plain", null));
     }
 
@@ -82,7 +85,7 @@ public class AiSanitizerUtilsTest {
         assertFalse(result.contains("AAAAAAAAAAAAAAAA"), result);
         assertFalse(result.contains("ya29.token"), result);
         assertFalse(result.contains("\n"), result);
-        assertTrue(AiSanitizerUtils.sanitizeMessage("x".repeat(1000), 200).length() <= 203);
+        assertTrue(AiSanitizerUtils.sanitizeMessage(StrUtil.repeat("x", 1000), 200).length() <= 203);
         assertEquals("", AiSanitizerUtils.sanitizeMessage(null, 200));
     }
 

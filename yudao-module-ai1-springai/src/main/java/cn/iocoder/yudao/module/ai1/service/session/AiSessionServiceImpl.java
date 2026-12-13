@@ -12,7 +12,7 @@ import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionDO;
 import cn.iocoder.yudao.module.ai1.dal.mysql.session.AiSessionMapper;
 import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
-import jakarta.annotation.Resource;
+import javax.annotation.Resource;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

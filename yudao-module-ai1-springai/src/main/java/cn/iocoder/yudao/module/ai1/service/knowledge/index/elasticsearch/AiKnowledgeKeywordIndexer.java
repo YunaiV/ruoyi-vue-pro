@@ -20,7 +20,7 @@ import cn.iocoder.yudao.module.ai1.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai1.service.knowledge.index.elasticsearch.AiKnowledgeElasticsearchClient.ElasticsearchException;
 import cn.iocoder.yudao.module.ai1.service.knowledge.search.bo.AiKnowledgeKeywordHitBO;
 import com.fasterxml.jackson.databind.JsonNode;
-import jakarta.annotation.Resource;
+import javax.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 

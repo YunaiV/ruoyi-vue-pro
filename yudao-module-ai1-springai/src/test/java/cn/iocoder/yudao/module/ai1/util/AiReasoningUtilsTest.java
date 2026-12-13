@@ -6,6 +6,7 @@ import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai1.enums.model.AiModelTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
+import com.google.common.collect.ImmutableMap;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -112,7 +113,7 @@ public class AiReasoningUtilsTest {
         // 准备参数：HTTP 路由允许覆盖其它顶层字段、允许嵌套
         AiModelDO.ReasoningLevel off = emptyLevel("off");
         off.getOptions().put("temperature", 1.0);
-        off.getOptions().put("thinking", new HashMap<>(Map.of("type", "disabled")));
+        off.getOptions().put("thinking", new HashMap<>(ImmutableMap.of("type", "disabled")));
         // 调用，并断言
         assertDoesNotThrow(() -> validateReasoning(AiPlatformEnum.ZHIPU, config("off", off)));
     }
@@ -122,7 +123,7 @@ public class AiReasoningUtilsTest {
         // 准备参数：允许 reasoning_effort 和追加的新字段
         AiModelDO.ReasoningLevel ok = emptyLevel("low");
         ok.getOptions().put("reasoning_effort", "low");
-        ok.getOptions().put("reasoning", new HashMap<>(Map.of("effort", "low")));
+        ok.getOptions().put("reasoning", new HashMap<>(ImmutableMap.of("effort", "low")));
         // 准备参数：reasoning_effort 必须是非空字符串
         AiModelDO.ReasoningLevel badEffort = emptyLevel("low");
         badEffort.getOptions().put("reasoning_effort", 1);
@@ -142,17 +143,17 @@ public class AiReasoningUtilsTest {
     @Test
     public void testValidateReasoningConfig_tongYiRules() {
         // 准备参数：合法
-        AiModelDO.ReasoningLevel off = level("off", new HashMap<>(Map.of("enable_thinking", false)));
+        AiModelDO.ReasoningLevel off = level("off", new HashMap<>(ImmutableMap.of("enable_thinking", false)));
         AiModelDO.ReasoningLevel high = level("high",
-                new HashMap<>(Map.of("enable_thinking", true, "thinking_budget", 8192)));
+                new HashMap<>(ImmutableMap.of("enable_thinking", true, "thinking_budget", 8192)));
         // 准备参数：enable_thinking 不是布尔
-        AiModelDO.ReasoningLevel notBool = level("off", new HashMap<>(Map.of("enable_thinking", "false")));
+        AiModelDO.ReasoningLevel notBool = level("off", new HashMap<>(ImmutableMap.of("enable_thinking", "false")));
         // 准备参数：其他键
         AiModelDO.ReasoningLevel otherKey = level("off",
-                new HashMap<>(Map.of("enable_thinking", false, "temperature", 1)));
+                new HashMap<>(ImmutableMap.of("enable_thinking", false, "temperature", 1)));
         // 准备参数：预算非正整数
         AiModelDO.ReasoningLevel badBudget = level("high",
-                new HashMap<>(Map.of("enable_thinking", true, "thinking_budget", 0)));
+                new HashMap<>(ImmutableMap.of("enable_thinking", true, "thinking_budget", 0)));
         // 准备参数：预算为 null
         Map<String, Object> nullBudgetOptions = new HashMap<>();
         nullBudgetOptions.put("enable_thinking", true);
@@ -328,7 +329,7 @@ public class AiReasoningUtilsTest {
 
     private static Map<String, Object> thinking(String type, String effort) {
         Map<String, Object> levelOptions = new LinkedHashMap<>();
-        levelOptions.put("thinking", new LinkedHashMap<>(Map.of("type", type)));
+        levelOptions.put("thinking", new LinkedHashMap<>(ImmutableMap.of("type", type)));
         if (effort != null) {
             levelOptions.put("reasoning_effort", effort);
         }

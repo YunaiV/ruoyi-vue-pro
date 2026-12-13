@@ -20,7 +20,9 @@ import cn.iocoder.yudao.module.ai1.service.knowledge.search.AiKnowledgeSearchSer
 import cn.iocoder.yudao.module.ai1.service.knowledge.search.bo.AiKnowledgeChunkSearchReqBO;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelProviderService;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
-import jakarta.annotation.Resource;
+import java.util.stream.Collectors;
+import javax.annotation.Resource;
+import com.google.common.collect.ImmutableList;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.document.Document;
@@ -32,7 +34,7 @@ import org.springframework.ai.tokenizer.TokenCountEstimator;
 import org.springframework.ai.vectorstore.SimpleVectorStore;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.context.annotation.Import;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.boot.test.mock.mockito.MockBean;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -67,21 +69,21 @@ public class AiKnowledgeVectorFlowTest extends BaseDbUnitTest {
     @Resource
     private AiKnowledgeDocumentMapper documentMapper;
 
-    @MockitoBean
+    @MockBean
     private AiKnowledgeService knowledgeService;
-    @MockitoBean
+    @MockBean
     private AiModelService modelService;
-    @MockitoBean
+    @MockBean
     private AiModelProviderService modelProviderService;
-    @MockitoBean
+    @MockBean
     private AiKnowledgeDocumentImageService documentImageService;
-    @MockitoBean
+    @MockBean
     private TokenCountEstimator tokenCountEstimator;
-    @MockitoBean
+    @MockBean
     private AiKnowledgeDocumentService documentService;
-    @MockitoBean
+    @MockBean
     private AiKnowledgeParseCache parseCache;
-    @MockitoBean
+    @MockBean
     private AiKnowledgeChunkSplitter chunkSplitter;
 
     private AiKnowledgeDO knowledge1;
@@ -126,7 +128,7 @@ public class AiKnowledgeVectorFlowTest extends BaseDbUnitTest {
     }
 
     private List<AiKnowledgeChunkDO> index(AiKnowledgeDO knowledge, AiKnowledgeDocumentDO document, String... contents) {
-        List<AiKnowledgeChunkDO> chunks = chunkService.createKnowledgeChunkList(document, List.of(contents), AiKnowledgeChunkSourceEnum.TEXT.getValue());
+        List<AiKnowledgeChunkDO> chunks = chunkService.createKnowledgeChunkList(document, ImmutableList.copyOf(contents), AiKnowledgeChunkSourceEnum.TEXT.getValue());
         indexService.indexKnowledgeChunkList(knowledge, chunks);
         return chunks;
     }
@@ -134,7 +136,7 @@ public class AiKnowledgeVectorFlowTest extends BaseDbUnitTest {
     private List<String> search(Long knowledgeId, String query, AiKnowledgeDO.SearchConfig override) {
         AiKnowledgeChunkSearchRespVO resp = searchService.searchKnowledgeChunk(new AiKnowledgeChunkSearchReqBO()
                 .setKnowledgeId(knowledgeId).setContent(query).setSearchConfig(override));
-        return resp.getList().stream().map(AiKnowledgeChunkSearchRespVO.Item::getContent).toList();
+        return resp.getList().stream().map(AiKnowledgeChunkSearchRespVO.Item::getContent).collect(Collectors.toList());
     }
 
     @Test
@@ -146,7 +148,7 @@ public class AiKnowledgeVectorFlowTest extends BaseDbUnitTest {
 
         assertEquals("aaaa bbbb", hits.get(0)); // 最相似的在前
         assertEquals(2, hits.size()); // 只含知识库 1 的分段，不会混入知识库 2
-        assertEquals(List.of("aaaa bbbb"), search(2L, "aaaa bbbb", new AiKnowledgeDO.SearchConfig().setTopK(5)));
+        assertEquals(ImmutableList.of("aaaa bbbb"), search(2L, "aaaa bbbb", new AiKnowledgeDO.SearchConfig().setTopK(5)));
         // 回写了向量编号，且分段数已维护
         assertTrue(chunkMapper.selectListByKnowledgeId(1L).stream().allMatch(chunk -> !chunk.getVectorId().isEmpty()));
         assertEquals(2, documentMapper.selectById(document1.getId()).getChunkCount());
@@ -160,7 +162,7 @@ public class AiKnowledgeVectorFlowTest extends BaseDbUnitTest {
         assertEquals(2, search(1L, "aaaa bbbb", new AiKnowledgeDO.SearchConfig().setSimilarityThreshold(0D)).size());
         // 较高阈值：只留下足够相似的
         List<String> filtered = search(1L, "aaaa bbbb", new AiKnowledgeDO.SearchConfig().setSimilarityThreshold(0.95D));
-        assertEquals(List.of("aaaa bbbb"), filtered);
+        assertEquals(ImmutableList.of("aaaa bbbb"), filtered);
     }
 
     @Test
@@ -190,7 +192,7 @@ public class AiKnowledgeVectorFlowTest extends BaseDbUnitTest {
         chunkService.updateKnowledgeChunk(new AiKnowledgeChunkSaveReqVO().setId(chunk.getId()).setContent("hhhh kkkk"));
 
         List<String> hits = search(1L, "hhhh kkkk", new AiKnowledgeDO.SearchConfig().setSimilarityThreshold(0.95D));
-        assertEquals(List.of("hhhh kkkk"), hits);
+        assertEquals(ImmutableList.of("hhhh kkkk"), hits);
         assertEquals(1, search(1L, "aaaa bbbb", new AiKnowledgeDO.SearchConfig().setSimilarityThreshold(0D)).size()); // 旧向量已被删除，不会重复
     }
 
@@ -226,7 +228,7 @@ public class AiKnowledgeVectorFlowTest extends BaseDbUnitTest {
 
         indexService.reindexKnowledgeChunkByKnowledgeId(1L, 10L);
 
-        assertEquals(List.of("aaaa bbbb"), search(1L, "aaaa bbbb", null));
+        assertEquals(ImmutableList.of("aaaa bbbb"), search(1L, "aaaa bbbb", null));
     }
 
     /**

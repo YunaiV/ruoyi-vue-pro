@@ -14,8 +14,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.model.SimpleApiKey;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.client.ClientHttpResponse;
-import org.springframework.http.client.ReactorClientHttpRequestFactory;
 import org.springframework.web.client.ResponseErrorHandler;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -34,7 +34,7 @@ import java.util.Set;
  * 通义千问（阿里云百炼）的语音合成模型：Qwen-TTS 非流式 HTTP
  *
  * 1. 使用 spring-ai-alibaba-dashscope 的 {@link DashScopeQwenTTSApi} 构建请求、解析响应；
- *    传输层沿用 {@link AiSpeechUtils#buildHttpClient()}：不自动重发、不跟随重定向，单次请求有超时
+ *    传输层沿用 {@link AiSpeechUtils#buildRequestFactory(Duration)}：不自动重发、不跟随重定向，单次请求有超时
  * 2. 响应 output.audio.url 为 24 小时有效的临时地址，这里有界下载为字节，不保存临时地址。
  *    不使用 DashScopeAudioSpeechModel：只返回地址时，它给出的是空音频
  * 3. 只放行接口文档中的 qwen3-tts-flash；CosyVoice、Qwen-Audio 等其它系列协议不同，不隐式放行
@@ -78,13 +78,10 @@ public class TongYiSpeechModel extends AbstractAiSpeechModel {
         }
         this.timeout = timeout;
         this.maxAudioSize = maxAudioSize;
-        ReactorClientHttpRequestFactory requestFactory = new ReactorClientHttpRequestFactory(AiSpeechUtils.buildHttpClient());
-        requestFactory.setReadTimeout(timeout);
-        requestFactory.setExchangeTimeout(timeout);
         this.api = DashScopeQwenTTSApi.builder()
                 .baseUrl(StrUtil.blankToDefault(baseUrl, DEFAULT_BASE_URL))
                 .apiKey(new SimpleApiKey(apiKey))
-                .restClientBuilder(RestClient.builder().requestFactory(requestFactory))
+                .restClientBuilder(RestClient.builder().requestFactory(AiSpeechUtils.buildRequestFactory(timeout)))
                 .webClientBuilder(WebClient.builder()) // 只用于流式合成，这里不使用
                 .responseErrorHandler(new ErrorHandler(apiKey))
                 .build();
@@ -154,12 +151,17 @@ public class TongYiSpeechModel extends AbstractAiSpeechModel {
 
         @Override
         public boolean hasError(ClientHttpResponse response) throws IOException {
-            return !response.getStatusCode().is2xxSuccessful();
+            return !HttpStatusCode.valueOf(response.getRawStatusCode()).is2xxSuccessful();
+        }
+
+        @Override
+        public void handleError(ClientHttpResponse response) throws IOException {
+            handleError(null, null, response);
         }
 
         @Override
         public void handleError(URI url, HttpMethod method, ClientHttpResponse response) throws IOException {
-            int status = response.getStatusCode().value();
+            int status = response.getRawStatusCode();
             JsonNode root = AiSpeechUtils.parseJson(IoUtil.readBytes(response.getBody(), AiSpeechUtils.MAX_JSON_SIZE));
             String requestId = root != null ? StrUtil.emptyToNull(root.path("request_id").asText(null)) : null;
             String code = root != null ? StrUtil.emptyToNull(root.path("code").asText(null)) : null;

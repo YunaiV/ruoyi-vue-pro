@@ -8,8 +8,8 @@ import cn.iocoder.yudao.module.ai1.enums.knowledge.AiKnowledgeFusionStrategyEnum
 import cn.iocoder.yudao.module.ai1.enums.knowledge.AiKnowledgeParseEngineEnum;
 import cn.iocoder.yudao.module.ai1.enums.knowledge.AiKnowledgeRetrievalModeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.*;
+import javax.validation.Valid;
+import javax.validation.constraints.*;
 import lombok.Data;
 
 @Schema(description = "管理后台 - AI 知识库新增/修改 Request VO")

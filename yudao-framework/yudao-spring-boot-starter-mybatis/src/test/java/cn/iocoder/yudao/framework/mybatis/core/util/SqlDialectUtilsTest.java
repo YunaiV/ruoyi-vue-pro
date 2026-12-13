@@ -143,6 +143,16 @@ public class SqlDialectUtilsTest {
     }
 
     @Test
+    public void testHour() {
+        assertEquals("HOUR(t.create_time)", SqlDialectUtils.hour(Dialect.ORIGINAL, "t.create_time"));
+        assertEquals("CAST(EXTRACT(HOUR FROM t.create_time) AS INTEGER)", SqlDialectUtils.hour(Dialect.POSTGRESQL, "t.create_time"));
+        // Oracle：DATE 不支持 EXTRACT(HOUR)，先转为 TIMESTAMP(9)，避免默认精度 6 将小数秒进位到下一小时
+        assertEquals("EXTRACT(HOUR FROM CAST(t.create_time AS TIMESTAMP(9)))", SqlDialectUtils.hour(Dialect.ORACLE, "t.create_time"));
+        assertEquals("DATEPART(HOUR, t.create_time)", SqlDialectUtils.hour(Dialect.SQLSERVER, "t.create_time"));
+        assertEquals("HOUR(t.create_time)", SqlDialectUtils.hour(Dialect.H2, "t.create_time"));
+    }
+
+    @Test
     public void testCustomerDealCycle() {
         String original = "COALESCE(TRUNCATE(AVG(TIMESTAMPDIFF(DAY, customer.create_time, contract.order_date)), 1), 0)";
         assertEquals(original, SqlDialectUtils.customerDealCycle(Dialect.ORIGINAL, "customer.create_time", "contract.order_date"));

@@ -981,8 +981,8 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
                 model.getModel(), ObjUtil.defaultIfNull(agent.getTemperature(), model.getTemperature()),
                 ObjUtil.defaultIfNull(agent.getMaxTokens(), model.getMaxTokens()),
                 toolCallbacks, CollUtil.isNotEmpty(toolCallbacks) ? toolContextMap : null,
-                CollUtil.anyMatch(messages, message -> message instanceof UserMessage userMessage
-                        && CollUtil.isNotEmpty(userMessage.getMedia())), reasoningOptions);
+                CollUtil.anyMatch(messages, message -> message instanceof UserMessage
+                        && CollUtil.isNotEmpty(((UserMessage) message).getMedia())), reasoningOptions);
         Prompt prompt = new Prompt(messages, chatOptions);
 
         // 6. 流式会话：一次生成写一行请求日志，biz_id 指向助手消息，并记录 Agent 与会话维度。
@@ -1152,14 +1152,14 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
             try {
                 String content = AiDocumentUtils.readUrl(url);
                 if (StrUtil.isNotEmpty(content)) {
-                    attachments.append(attachments.isEmpty() ? "" : "\n\n")
+                    attachments.append(attachments.length() == 0 ? "" : "\n\n")
                             .append("<Attachment name=\"").append(name).append("\">").append(content).append("</Attachment>");
                 }
             } catch (Exception e) {
                 log.error("[buildAttachmentUserMessage][读取附件({}) 发生异常]", name, e);
             }
         }
-        if (attachments.isEmpty()) {
+        if (attachments.length() == 0) {
             return null;
         }
         return new UserMessage(String.format(ATTACHMENT_USER_MESSAGE_TEMPLATE, attachments));

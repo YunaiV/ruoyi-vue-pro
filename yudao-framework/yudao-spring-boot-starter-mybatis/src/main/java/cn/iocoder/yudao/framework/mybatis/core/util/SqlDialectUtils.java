@@ -474,6 +474,40 @@ public class SqlDialectUtils {
     }
 
     /**
+     * 小时（0-23）；原有片段为 HOUR(column)
+     *
+     * 仅适用于不带时区的日期时间列（LocalDateTime 契约）
+     *
+     * @param column 列名
+     * @return SQL 片段
+     */
+    public static String hour(String column) {
+        return hour(getDialect(), column);
+    }
+
+    /**
+     * 按指定方言提取小时：Oracle 的 DATE 不支持 EXTRACT(HOUR)，需先转为 TIMESTAMP(9)，避免默认精度 6 将小数秒进位到下一小时；
+     * SQL Server 没有 HOUR 函数。
+     *
+     * @param dialect 已识别的数据库方言
+     * @param column 代码中固定的安全列名
+     * @return 小时 SQL 表达式
+     */
+    static String hour(Dialect dialect, String column) {
+        checkColumn(column);
+        switch (dialect) {
+            case POSTGRESQL:
+                return "CAST(EXTRACT(HOUR FROM " + column + ") AS INTEGER)";
+            case ORACLE:
+                return "EXTRACT(HOUR FROM CAST(" + column + " AS TIMESTAMP(9)))";
+            case SQLSERVER:
+                return "DATEPART(HOUR, " + column + ")";
+            default:
+                return "HOUR(" + column + ")";
+        }
+    }
+
+    /**
      * 日期部件：PostgreSQL 的 EXTRACT 返回 numeric，需要转为整数；原有片段与 SQL Server 均为 field(column)
      *
      * @param dialect 已识别的数据库方言

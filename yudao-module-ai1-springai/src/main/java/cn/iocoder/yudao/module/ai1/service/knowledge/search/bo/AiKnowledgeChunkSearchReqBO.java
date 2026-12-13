@@ -1,8 +1,8 @@
 package cn.iocoder.yudao.module.ai1.service.knowledge.search.bo;
 
 import cn.iocoder.yudao.module.ai1.dal.dataobject.knowledge.AiKnowledgeDO;
-import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.NotNull;
+import javax.validation.constraints.NotEmpty;
+import javax.validation.constraints.NotNull;
 import lombok.Data;
 import lombok.experimental.Accessors;
 

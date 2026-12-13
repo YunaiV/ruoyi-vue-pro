@@ -28,6 +28,9 @@ import cn.iocoder.yudao.module.ai1.util.AiReasoningUtils;
 import cn.iocoder.yudao.module.ai1.util.AiSanitizerUtils;
 import javax.annotation.Resource;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiSpeechModel;
+import com.google.common.collect.ImmutableList;
+import lombok.Value;
+import lombok.experimental.Accessors;
 import org.springframework.ai.audio.transcription.TranscriptionModel;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.UserMessage;
@@ -275,7 +278,13 @@ public class AiModelServiceImpl implements AiModelService {
     /**
      * 模型及其供应商
      */
-    private record ModelWithProvider(AiModelDO model, AiModelProviderDO provider) {
+    @Value
+    @Accessors(fluent = true)
+    private static class ModelWithProvider {
+
+        AiModelDO model;
+        AiModelProviderDO provider;
+
     }
 
     @Override
@@ -326,7 +335,7 @@ public class AiModelServiceImpl implements AiModelService {
         AiPlatformEnum platform = AiPlatformEnum.validatePlatform(provider.getPlatform());
         ChatModel chatModel = modelFactory.getOrCreateChatModel(platform, provider.getApiKey(), provider.getUrl(),
                 provider.getHeaders(), null);
-        Prompt prompt = new Prompt(List.of(new UserMessage(TEST_TEXT)),
+        Prompt prompt = new Prompt(ImmutableList.of(new UserMessage(TEST_TEXT)),
                 AiChatUtils.buildChatOptions(platform, model.getModel(), null, TEST_MAX_TOKENS));
         ChatResponse response = ChatClient.create(chatModel).prompt(prompt).call().chatResponse();
         String content = AiChatUtils.getChatResponseContent(response);

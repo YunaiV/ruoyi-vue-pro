@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.ai1.service.knowledge.index.splitter;
 
+import cn.hutool.core.util.StrUtil;
+import com.google.common.collect.ImmutableList;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -32,7 +34,7 @@ public class AiKnowledgeSmartChunkSplitterTest {
     @Test
     public void testToUnits_longLineSplitAtSentenceEnd() {
         String sentence = "这是一个比较长的句子，用来测试按句末标点切分的逻辑是否正常工作。";
-        String content = sentence.repeat(30); // 一行，远超 300 字
+        String content = StrUtil.repeat(sentence, 30); // 一行，远超 300 字
         List<AiKnowledgeSmartChunkSplitter.Unit> units = AiKnowledgeSmartChunkSplitter.buildUnitList(content);
         assertTrue(units.size() > 1);
         assertEquals(content.length(), units.get(units.size() - 1).getEnd());
@@ -42,9 +44,9 @@ public class AiKnowledgeSmartChunkSplitterTest {
     public void testRequestBoundariesAndToPieces() {
         List<AiKnowledgeSmartChunkSplitter.Unit> units = AiKnowledgeSmartChunkSplitter.buildUnitList(CONTENT);
         List<Integer> boundaries = AiKnowledgeSmartChunkSplitter.requestBoundaryList(CONTENT, units, (system, user) -> "[0, 2, 4]");
-        assertEquals(List.of(0, 2, 4), boundaries);
+        assertEquals(ImmutableList.of(0, 2, 4), boundaries);
         // 正文全部从原文截取，各段拼接还原全文
-        assertEquals(List.of("第一行\n第二行", "第三行\n第四行", "第五行"), AiKnowledgeSmartChunkSplitter.buildPieceList(CONTENT, units, boundaries));
+        assertEquals(ImmutableList.of("第一行\n第二行", "第三行\n第四行", "第五行"), AiKnowledgeSmartChunkSplitter.buildPieceList(CONTENT, units, boundaries));
     }
 
     @Test
@@ -52,15 +54,15 @@ public class AiKnowledgeSmartChunkSplitterTest {
         List<AiKnowledgeSmartChunkSplitter.Unit> units = AiKnowledgeSmartChunkSplitter.buildUnitList(CONTENT);
         List<Integer> boundaries = AiKnowledgeSmartChunkSplitter.requestBoundaryList(CONTENT, units, (system, user) ->
                 "```json\n[{\"start\":0,\"title\":\"A\"},{\"start\":3,\"title\":\"B\"}]\n```");
-        assertEquals(List.of(0, 3), boundaries);
+        assertEquals(ImmutableList.of(0, 3), boundaries);
     }
 
     @Test
     public void testRequestBoundaries_firstBoundaryAlwaysWindowStart() {
         List<AiKnowledgeSmartChunkSplitter.Unit> units = AiKnowledgeSmartChunkSplitter.buildUnitList(CONTENT);
         // 模型没有声明起点 0，也没有给任何边界：窗口起点自动补入
-        assertEquals(List.of(0), AiKnowledgeSmartChunkSplitter.requestBoundaryList(CONTENT, units, (system, user) -> "[]"));
-        assertEquals(List.of(0, 2), AiKnowledgeSmartChunkSplitter.requestBoundaryList(CONTENT, units, (system, user) -> "[2]"));
+        assertEquals(ImmutableList.of(0), AiKnowledgeSmartChunkSplitter.requestBoundaryList(CONTENT, units, (system, user) -> "[]"));
+        assertEquals(ImmutableList.of(0, 2), AiKnowledgeSmartChunkSplitter.requestBoundaryList(CONTENT, units, (system, user) -> "[2]"));
     }
 
     @Test
@@ -94,15 +96,15 @@ public class AiKnowledgeSmartChunkSplitterTest {
     @Test
     public void testToPieces_invalidBoundaries() {
         List<AiKnowledgeSmartChunkSplitter.Unit> units = AiKnowledgeSmartChunkSplitter.buildUnitList(CONTENT);
-        assertThrows(IllegalStateException.class, () -> AiKnowledgeSmartChunkSplitter.buildPieceList(CONTENT, units, List.of(1, 2)));
-        assertThrows(IllegalStateException.class, () -> AiKnowledgeSmartChunkSplitter.buildPieceList(CONTENT, units, List.of(0, 5)));
+        assertThrows(IllegalStateException.class, () -> AiKnowledgeSmartChunkSplitter.buildPieceList(CONTENT, units, ImmutableList.of(1, 2)));
+        assertThrows(IllegalStateException.class, () -> AiKnowledgeSmartChunkSplitter.buildPieceList(CONTENT, units, ImmutableList.of(0, 5)));
     }
 
     @Test
     public void testWindows_multipleCallsAndWindowStartIsBoundary() {
         // 每行 1000 字，约 8 行一个窗口
-        String line = "字".repeat(999) + "\n";
-        String content = line.repeat(20);
+        String line = StrUtil.repeat("字", 999) + "\n";
+        String content = StrUtil.repeat(line, 20);
         List<AiKnowledgeSmartChunkSplitter.Unit> units = AiKnowledgeSmartChunkSplitter.buildUnitList(content);
         int expectedCalls = AiKnowledgeSmartChunkSplitter.estimateCalls(content);
         assertTrue(expectedCalls >= 2);

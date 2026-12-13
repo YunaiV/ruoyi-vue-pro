@@ -13,7 +13,7 @@ import cn.iocoder.yudao.module.ai1.dal.dataobject.skill.AiSkillFileDO;
 import cn.iocoder.yudao.module.ai1.dal.mysql.skill.AiSkillFileMapper;
 import cn.iocoder.yudao.module.ai1.enums.skill.AiSkillFileTypeEnum;
 import cn.iocoder.yudao.module.ai1.util.AiSkillUtils;
-import jakarta.annotation.Resource;
+import javax.annotation.Resource;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

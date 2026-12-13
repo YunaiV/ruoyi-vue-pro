@@ -9,8 +9,10 @@ import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai1.enums.requestlog.AiRequestLogBizTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.requestlog.AiRequestLogStatusEnum;
 import cn.iocoder.yudao.module.ai1.service.requestlog.dto.AiRequestLogCreateReqDTO;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import com.openai.models.completions.CompletionUsage;
-import jakarta.annotation.Resource;
+import javax.annotation.Resource;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
@@ -78,10 +80,10 @@ public class AiRequestLogServiceImplUsageTest extends BaseDbUnitTest {
                 AiRequestLogBizTypeEnum.CHAT, 2002L, model);
         createReqDTO.setStatus(AiRequestLogStatusEnum.FAIL.getStatus())
                 .setErrorMessage("401 Unauthorized, Authorization: Bearer sk-abcdef1234567890, apiKey=sk-zzzzzzzzzzzz");
-        createReqDTO.getResponseMetadata().put("headers", Map.of("X-Token", "secret-1"));
-        createReqDTO.getResponseMetadata().put("env", Map.of("DB_PASSWORD", "secret-2"));
+        createReqDTO.getResponseMetadata().put("headers", ImmutableMap.of("X-Token", "secret-1"));
+        createReqDTO.getResponseMetadata().put("env", ImmutableMap.of("DB_PASSWORD", "secret-2"));
         createReqDTO.getResponseMetadata().put("apiKey", "sk-plain-key-12345");
-        createReqDTO.getResponseMetadata().put("usage", Map.of("inputTokens", 3));
+        createReqDTO.getResponseMetadata().put("usage", ImmutableMap.of("inputTokens", 3));
 
         // 调用
         requestLogService.createRequestLog(createReqDTO);
@@ -93,7 +95,7 @@ public class AiRequestLogServiceImplUsageTest extends BaseDbUnitTest {
         assertFalse(metadata.contains("secret-1"));
         assertFalse(metadata.contains("secret-2"));
         assertFalse(metadata.contains("sk-plain"));
-        assertEquals(Map.of("inputTokens", 3), requestLog.getResponseMetadata().get("usage"));
+        assertEquals(ImmutableMap.of("inputTokens", 3), requestLog.getResponseMetadata().get("usage"));
     }
 
     @Test
@@ -255,7 +257,7 @@ public class AiRequestLogServiceImplUsageTest extends BaseDbUnitTest {
         requestLogService.setCreateReqDTO(createReqDTO, cacheUsageResponse("round-1", 10, 2, 4));
 
         // 调用：同一轮后续 chunk 为 DefaultUsage(0, 0, 0, 空 Map)
-        requestLogService.setCreateReqDTO(createReqDTO, nativeMapUsageResponse("round-1", Map.of()));
+        requestLogService.setCreateReqDTO(createReqDTO, nativeMapUsageResponse("round-1", ImmutableMap.of()));
         // 断言：用量与元数据 usage 都保留上一份有效值；其余元数据照常合并
         assertEquals(10L, createReqDTO.getInputTokens());
         assertEquals(2L, createReqDTO.getOutputTokens());
@@ -274,7 +276,7 @@ public class AiRequestLogServiceImplUsageTest extends BaseDbUnitTest {
         // 调用，并断言：另一次请求，明确返回 0 的 usage 仍是有效值，替换用量与元数据
         createReqDTO = buildOpenAiCreateReqDTO("req-zero-metadata");
         requestLogService.setCreateReqDTO(createReqDTO, cacheUsageResponse("round-1", 10, 2, 4));
-        requestLogService.setCreateReqDTO(createReqDTO, new ChatResponse(List.of(new Generation(new AssistantMessage("x"))),
+        requestLogService.setCreateReqDTO(createReqDTO, new ChatResponse(ImmutableList.of(new Generation(new AssistantMessage("x"))),
                 ChatResponseMetadata.builder().id("round-1").usage(new DefaultUsage(0, 0, 0)).build()));
         assertEquals(0L, createReqDTO.getInputTokens());
         assertEquals(0L, createReqDTO.getOutputTokens());
@@ -343,7 +345,7 @@ public class AiRequestLogServiceImplUsageTest extends BaseDbUnitTest {
             usageBuilder.promptTokensDetails(CompletionUsage.PromptTokensDetails.builder().cachedTokens(cachedTokens).build());
         }
         DefaultUsage usage = new DefaultUsage(inputTokens, outputTokens, inputTokens + outputTokens, usageBuilder.build());
-        return new ChatResponse(List.of(new Generation(new AssistantMessage("x"))),
+        return new ChatResponse(ImmutableList.of(new Generation(new AssistantMessage("x"))),
                 ChatResponseMetadata.builder().id(id).usage(usage).build());
     }
 
@@ -356,7 +358,7 @@ public class AiRequestLogServiceImplUsageTest extends BaseDbUnitTest {
                 + ",\"completion_tokens\":" + outputTokens + ",\"total_tokens\":" + (inputTokens + outputTokens)
                 + ",\"prompt_tokens_details\":{\"cached_tokens\":{\"bad\":true}}}", CompletionUsage.class);
         DefaultUsage usage = new DefaultUsage(inputTokens, outputTokens, inputTokens + outputTokens, nativeUsage);
-        return new ChatResponse(List.of(new Generation(new AssistantMessage("x"))),
+        return new ChatResponse(ImmutableList.of(new Generation(new AssistantMessage("x"))),
                 ChatResponseMetadata.builder().id(id).usage(usage).build());
     }
 
@@ -364,7 +366,7 @@ public class AiRequestLogServiceImplUsageTest extends BaseDbUnitTest {
      * 构建原生用量为 Map 的响应，标准 getter 为 0
      */
     private static ChatResponse nativeMapUsageResponse(String id, Map<String, Object> nativeUsage) {
-        return new ChatResponse(List.of(new Generation(new AssistantMessage("x"))),
+        return new ChatResponse(ImmutableList.of(new Generation(new AssistantMessage("x"))),
                 ChatResponseMetadata.builder().id(id).usage(new DefaultUsage(0, 0, 0, nativeUsage)).build());
     }
 
@@ -376,7 +378,7 @@ public class AiRequestLogServiceImplUsageTest extends BaseDbUnitTest {
         if (id != null) {
             builder.id(id);
         }
-        return new ChatResponse(List.of(new Generation(new AssistantMessage("x"))), builder.build());
+        return new ChatResponse(ImmutableList.of(new Generation(new AssistantMessage("x"))), builder.build());
     }
 
     private static ChatResponse usageResponse(String id, int inputTokens, int outputTokens) {
@@ -384,7 +386,7 @@ public class AiRequestLogServiceImplUsageTest extends BaseDbUnitTest {
         if (id != null) {
             builder.id(id);
         }
-        return new ChatResponse(List.of(new Generation(new AssistantMessage("x"))), builder.build());
+        return new ChatResponse(ImmutableList.of(new Generation(new AssistantMessage("x"))), builder.build());
     }
 
     private void insertLog(Long userId, Long agentId, Long sessionId, LocalDateTime beginTime,

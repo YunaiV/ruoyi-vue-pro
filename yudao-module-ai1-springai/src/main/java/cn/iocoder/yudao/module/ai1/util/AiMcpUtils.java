@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.MCP_PLACEHOLDER_NOT_ALLOWED;
@@ -115,7 +116,7 @@ public class AiMcpUtils {
         }
         validatePlaceholders(text, prefixes, notAllowed);
         Matcher matcher = PLACEHOLDER.matcher(text);
-        StringBuilder result = new StringBuilder();
+        StringBuffer result = new StringBuffer();
         while (matcher.find()) {
             String body = matcher.group(1);
             Matcher bodyMatcher = PLACEHOLDER_BODY.matcher(body);
@@ -182,7 +183,7 @@ public class AiMcpUtils {
     public static String redactSecrets(String text, List<String> secrets) {
         // 过短的值不参与替换，其余复用通用的秘密值替换（长的先替换）
         return AiSanitizerUtils.redactSecrets(text, CollUtil.emptyIfNull(secrets).stream()
-                .filter(secret -> StrUtil.length(secret) >= SECRET_MIN_LENGTH).toList());
+                .filter(secret -> StrUtil.length(secret) >= SECRET_MIN_LENGTH).collect(Collectors.toList()));
     }
 
     // ========== 远程地址 ==========

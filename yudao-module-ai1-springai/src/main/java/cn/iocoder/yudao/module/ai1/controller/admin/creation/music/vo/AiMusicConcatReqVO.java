@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.ai1.controller.admin.creation.music.vo;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.NotNull;
+import javax.validation.constraints.NotNull;
 import lombok.Data;
 
 /**

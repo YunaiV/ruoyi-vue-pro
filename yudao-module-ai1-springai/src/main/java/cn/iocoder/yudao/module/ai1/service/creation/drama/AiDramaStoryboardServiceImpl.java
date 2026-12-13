@@ -37,7 +37,7 @@ import cn.iocoder.yudao.module.ai1.service.creation.video.AiVideoService;
 import cn.iocoder.yudao.module.ai1.util.AiFfmpegUtils;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
 import com.google.common.annotations.VisibleForTesting;
-import jakarta.annotation.Resource;
+import javax.annotation.Resource;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;

@@ -22,7 +22,7 @@ import cn.iocoder.yudao.module.ai1.service.knowledge.index.elasticsearch.AiKnowl
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai1.util.AiCommonUtils;
 import cn.iocoder.yudao.module.ai1.util.AiKnowledgeUtils;
-import jakarta.annotation.Resource;
+import javax.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;

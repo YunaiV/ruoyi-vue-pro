@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.service.knowledge;
 
+import cn.hutool.core.util.StrUtil;
 import cn.hutool.http.HttpUtil;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.knowledge.AiKnowledgeDO;
@@ -15,12 +16,12 @@ import cn.iocoder.yudao.module.ai1.service.knowledge.index.bo.AiKnowledgeImageCh
 import cn.iocoder.yudao.module.ai1.service.knowledge.index.bo.AiKnowledgeDocumentParseRespBO;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
-import jakarta.annotation.Resource;
+import javax.annotation.Resource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import org.springframework.context.annotation.Import;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.boot.test.mock.mockito.MockBean;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -52,11 +53,11 @@ public class AiKnowledgeDocumentImageServiceImplTest extends BaseDbUnitTest {
     @Resource
     private AiKnowledgeDocumentImageMapper imageMapper;
 
-    @MockitoBean
+    @MockBean
     private FileApi fileApi;
-    @MockitoBean
+    @MockBean
     private AiModelService modelService;
-    @MockitoBean
+    @MockBean
     private YudaoAiProperties aiProperties;
 
     private YudaoAiProperties.Knowledge knowledgeProperties;
@@ -318,7 +319,7 @@ public class AiKnowledgeDocumentImageServiceImplTest extends BaseDbUnitTest {
         // 空
         assertEquals("", AiKnowledgeDocumentImageServiceImpl.buildChunkContent(new AiKnowledgeDocumentImageDO()));
         // 长度受限
-        String longOcr = "字".repeat(5000);
+        String longOcr = StrUtil.repeat("字", 5000);
         assertEquals(AiKnowledgeDocumentImageServiceImpl.IMAGE_CHUNK_MAX_LENGTH,
                 AiKnowledgeDocumentImageServiceImpl.buildChunkContent(new AiKnowledgeDocumentImageDO().setOcrText(longOcr)).length());
     }

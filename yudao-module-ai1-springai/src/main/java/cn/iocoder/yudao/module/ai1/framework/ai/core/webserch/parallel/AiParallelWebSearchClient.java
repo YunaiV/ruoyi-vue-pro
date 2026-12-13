@@ -19,6 +19,7 @@ import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.DataBufferUtils;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.web.reactive.function.client.ClientResponse;
@@ -222,8 +223,8 @@ public class AiParallelWebSearchClient implements AiWebSearchClient {
                         if (initialize && StrUtil.isNotEmpty(responseSessionId)) {
                             sessionId.set(responseSessionId);
                         }
-                        int status = response.statusCode().value();
-                        if (id == null || !response.statusCode().is2xxSuccessful()) {
+                        int status = response.rawStatusCode();
+                        if (id == null || !HttpStatusCode.valueOf(response.rawStatusCode()).is2xxSuccessful()) {
                             // 不使用响应体：读到第一段（或结束）后取消读取，由 WebClient 关闭连接，避免响应体不结束时占用连接
                             return response.bodyToFlux(DataBuffer.class).take(1).doOnNext(DataBufferUtils::release)
                                     .then().thenReturn(new McpResponse(status, null)).flux();

@@ -28,7 +28,7 @@ import reactor.core.publisher.Mono;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.Function;
-import java.util.function.Predicate;
+import java.util.function.IntPredicate;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 
@@ -53,7 +53,7 @@ public class AiBoChaWebSearchClient implements AiWebSearchClient {
 
     private final WebClient webClient;
 
-    private final Predicate<HttpStatusCode> STATUS_PREDICATE = status -> !status.is2xxSuccessful();
+    private final IntPredicate STATUS_PREDICATE = status -> !HttpStatusCode.valueOf(status).is2xxSuccessful();
 
     private final Function<Object, Function<ClientResponse, Mono<? extends Throwable>>> EXCEPTION_FUNCTION =
             reqParam -> response -> response.bodyToMono(String.class).handle((responseBody, sink) -> {
@@ -84,7 +84,7 @@ public class AiBoChaWebSearchClient implements AiWebSearchClient {
                 .uri("/v1/web-search")
                 .bodyValue(webSearchRequest)
                 .retrieve()
-                .onStatus(STATUS_PREDICATE, EXCEPTION_FUNCTION.apply(webSearchRequest))
+                .onRawStatus(STATUS_PREDICATE, EXCEPTION_FUNCTION.apply(webSearchRequest))
                 .bodyToMono(new ParameterizedTypeReference<CommonResult<WebSearchResponse>>() {})
                 .block();
         if (response == null) {
@@ -116,7 +116,7 @@ public class AiBoChaWebSearchClient implements AiWebSearchClient {
                 .uri(FETCH_URL)
                 .bodyValue(webFetchRequest)
                 .retrieve()
-                .onStatus(STATUS_PREDICATE, EXCEPTION_FUNCTION.apply(webFetchRequest))
+                .onRawStatus(STATUS_PREDICATE, EXCEPTION_FUNCTION.apply(webFetchRequest))
                 .bodyToMono(WebFetchResponse.class)
                 .block();
         if (response == null) {

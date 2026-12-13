@@ -22,10 +22,12 @@ import cn.iocoder.yudao.module.ai1.enums.requestlog.AiRequestLogStatusEnum;
 import cn.iocoder.yudao.module.ai1.enums.creation.write.AiWriteTypeEnum;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai1.service.requestlog.AiRequestLogServiceImpl;
-import jakarta.annotation.Resource;
-import jakarta.validation.ConstraintViolation;
-import jakarta.validation.Validation;
-import jakarta.validation.Validator;
+import javax.annotation.Resource;
+import javax.validation.ConstraintViolation;
+import javax.validation.Validation;
+import javax.validation.Validator;
+import com.google.common.collect.ImmutableMap;
+import com.google.common.collect.ImmutableSet;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,7 +43,7 @@ import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.context.annotation.Import;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import reactor.core.publisher.Flux;
 
 import java.time.Duration;
@@ -78,11 +80,11 @@ public class AiWriteServiceImplTest extends BaseDbUnitTest {
     /**
      * 字典标签：与现库 ai1_write_language / ai1_write_tone 的值一致
      */
-    private static final Map<String, Map<Integer, String>> DICT_LABELS = Map.of(
-            DictTypeConstants.AI_WRITE_LANGUAGE, Map.of(1, "自动", 2, "中文", 3, "英文", 4, "韩语", 5, "日语"),
-            DictTypeConstants.AI_WRITE_TONE, Map.of(1, "自动", 5, "专业"),
-            DictTypeConstants.AI_WRITE_FORMAT, Map.of(1, "自动"),
-            DictTypeConstants.AI_WRITE_LENGTH, Map.of(1, "自动"));
+    private static final Map<String, Map<Integer, String>> DICT_LABELS = ImmutableMap.of(
+            DictTypeConstants.AI_WRITE_LANGUAGE, ImmutableMap.of(1, "自动", 2, "中文", 3, "英文", 4, "韩语", 5, "日语"),
+            DictTypeConstants.AI_WRITE_TONE, ImmutableMap.of(1, "自动", 5, "专业"),
+            DictTypeConstants.AI_WRITE_FORMAT, ImmutableMap.of(1, "自动"),
+            DictTypeConstants.AI_WRITE_LENGTH, ImmutableMap.of(1, "自动"));
 
     @Resource
     private AiWriteServiceImpl writeService;
@@ -92,7 +94,7 @@ public class AiWriteServiceImplTest extends BaseDbUnitTest {
     @Resource
     private AiRequestLogMapper requestLogMapper;
 
-    @MockitoBean
+    @MockBean
     private AiModelService modalService;
 
     private ChatModel chatModel;
@@ -336,11 +338,11 @@ public class AiWriteServiceImplTest extends BaseDbUnitTest {
     }
 
     private static void assertValid(AiWriteGenerateReqVO reqVO) {
-        assertEquals(Set.of(), validate(reqVO));
+        assertEquals(ImmutableSet.of(), validate(reqVO));
     }
 
     private static void assertInvalid(AiWriteGenerateReqVO reqVO, String message) {
-        assertEquals(Set.of(message), validate(reqVO));
+        assertEquals(ImmutableSet.of(message), validate(reqVO));
     }
 
     /**

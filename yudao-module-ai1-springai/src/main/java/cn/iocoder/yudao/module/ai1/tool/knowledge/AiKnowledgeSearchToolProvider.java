@@ -16,7 +16,7 @@ import cn.iocoder.yudao.module.ai1.service.knowledge.search.AiKnowledgeSearchSer
 import cn.iocoder.yudao.module.ai1.service.knowledge.search.bo.AiKnowledgeChunkSearchReqBO;
 import cn.iocoder.yudao.module.ai1.tool.AiToolContext;
 import cn.iocoder.yudao.module.ai1.tool.AiToolProvider;
-import jakarta.annotation.Resource;
+import javax.annotation.Resource;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

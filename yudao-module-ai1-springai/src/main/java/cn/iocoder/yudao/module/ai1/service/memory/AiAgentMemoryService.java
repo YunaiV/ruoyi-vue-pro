@@ -5,7 +5,7 @@ import cn.iocoder.yudao.module.ai1.controller.admin.agent.memory.vo.AiAgentMemor
 import cn.iocoder.yudao.module.ai1.controller.admin.agent.memory.vo.AiAgentMemoryUpdateMyReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.agent.memory.vo.AiAgentMemoryUpdateReqVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.memory.AiAgentMemoryDO;
-import jakarta.validation.Valid;
+import javax.validation.Valid;
 
 import java.util.List;
 

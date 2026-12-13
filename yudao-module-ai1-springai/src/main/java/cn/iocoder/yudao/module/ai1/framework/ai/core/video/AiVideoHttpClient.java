@@ -9,6 +9,7 @@ import org.springframework.core.io.buffer.DataBufferLimitException;
 import org.springframework.core.io.buffer.DataBufferUtils;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.web.reactive.function.client.ClientResponse;
 import org.springframework.web.reactive.function.client.WebClient;
@@ -143,7 +144,7 @@ public class AiVideoHttpClient {
     }
 
     private static Mono<HttpResult> readResult(ClientResponse response) {
-        int status = response.statusCode().value();
+        int status = response.rawStatusCode();
         HttpHeaders headers = response.headers().asHttpHeaders();
         return response.bodyToMono(byte[].class).defaultIfEmpty(new byte[0])
                 .map(body -> new HttpResult(status, headers, body));
@@ -196,9 +197,9 @@ public class AiVideoHttpClient {
         try (OutputStream out = Files.newOutputStream(target, StandardOpenOption.CREATE,
                 StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE)) {
             Mono<Integer> mono = client.get().uri(uri).exchangeToMono(response -> {
-                if (!response.statusCode().is2xxSuccessful()) {
+                if (!HttpStatusCode.valueOf(response.rawStatusCode()).is2xxSuccessful()) {
                     return response.releaseBody().then(Mono.error(new IllegalStateException(
-                            "下载视频失败（HTTP " + response.statusCode().value() + "）")));
+                            "下载视频失败（HTTP " + response.rawStatusCode() + "）")));
                 }
                 Flux<DataBuffer> flux = response.bodyToFlux(DataBuffer.class).map(buffer -> {
                     if (size.addAndGet(buffer.readableByteCount()) > maxBytes) {

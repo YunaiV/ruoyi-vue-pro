@@ -2,8 +2,11 @@ package cn.iocoder.yudao.module.ai1.tool;
 
 import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.webserch.AiWebSearchResponse;
+import lombok.AllArgsConstructor;
 import lombok.Builder;
+import lombok.Data;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 import java.util.List;
 import java.util.Map;
@@ -103,8 +106,18 @@ public class AiToolContext {
      * @param content      分块内容
      * @param score        相似度
      */
-    public record ChunkRef(Long id, Long knowledgeId, Long documentId, String documentName,
-                            String content, Double score) {
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class ChunkRef {
+
+        private Long id;
+        private Long knowledgeId;
+        private Long documentId;
+        private String documentName;
+        private String content;
+        private Double score;
+
     }
 
     /**

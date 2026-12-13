@@ -11,10 +11,11 @@ import cn.iocoder.yudao.module.ai1.dal.mysql.session.AiSessionMapper;
 import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
-import jakarta.annotation.Resource;
+import java.util.stream.Collectors;
+import javax.annotation.Resource;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.boot.test.mock.mockito.MockBean;
 
 import java.time.LocalDateTime;
 import java.util.Arrays;
@@ -45,11 +46,11 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
     @Resource
     private AiSessionMapper sessionMapper;
 
-    @MockitoBean
+    @MockBean
     private AiAgentService agentService;
-    @MockitoBean
+    @MockBean
     private AiModelService modelService;
-    @MockitoBean
+    @MockBean
     private AiSessionMessageService sessionMessageService;
 
     @Test
@@ -221,13 +222,13 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
         // 调用：按 Agent 筛选，置顶在前
         List<AiSessionDO> list = sessionService.getSessionListByUserId(100L, 1L);
         // 断言
-        assertEquals(Arrays.asList(id1, id2), list.stream().map(AiSessionDO::getId).toList());
+        assertEquals(Arrays.asList(id1, id2), list.stream().map(AiSessionDO::getId).collect(Collectors.toList()));
 
         // 调用：不传 Agent 时返回本人全部会话
         list = sessionService.getSessionListByUserId(100L, null);
         // 断言
         assertEquals(new HashSet<>(Arrays.asList(id1, id2, id4)),
-                new HashSet<>(list.stream().map(AiSessionDO::getId).toList()));
+                new HashSet<>(list.stream().map(AiSessionDO::getId).collect(Collectors.toList())));
     }
 
     @Test
@@ -242,7 +243,7 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
         List<AiSessionDO> list = sessionService.getSessionListByAgentIdAndUserId(1L, 100L);
         // 断言
         assertEquals(new HashSet<>(Arrays.asList(id1, id2)),
-                new HashSet<>(list.stream().map(AiSessionDO::getId).toList()));
+                new HashSet<>(list.stream().map(AiSessionDO::getId).collect(Collectors.toList())));
     }
 
     @Test
@@ -267,12 +268,12 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
         // 调用：不传 Agent 时跨 Agent 查询
         PageResult<AiSessionDO> pageResult = sessionService.getSessionPage(new AiSessionPageReqVO());
         // 断言
-        assertEquals(Arrays.asList(id3, id2, id1), pageResult.getList().stream().map(AiSessionDO::getId).toList());
+        assertEquals(Arrays.asList(id3, id2, id1), pageResult.getList().stream().map(AiSessionDO::getId).collect(Collectors.toList()));
 
         // 调用：按 Agent、用户筛选
         pageResult = sessionService.getSessionPage(new AiSessionPageReqVO().setAgentId(2L).setUserId(100L));
         // 断言
-        assertEquals(Collections.singletonList(id2), pageResult.getList().stream().map(AiSessionDO::getId).toList());
+        assertEquals(Collections.singletonList(id2), pageResult.getList().stream().map(AiSessionDO::getId).collect(Collectors.toList()));
     }
 
 }

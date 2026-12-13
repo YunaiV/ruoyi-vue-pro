@@ -17,7 +17,7 @@ import cn.iocoder.yudao.module.ai1.dal.mysql.knowledge.AiKnowledgeDocumentMapper
 import cn.iocoder.yudao.module.ai1.enums.knowledge.AiKnowledgeChunkSourceEnum;
 import cn.iocoder.yudao.module.ai1.enums.knowledge.AiKnowledgeProcessStatusEnum;
 import cn.iocoder.yudao.module.ai1.service.knowledge.index.AiKnowledgeIndexService;
-import jakarta.annotation.Resource;
+import javax.annotation.Resource;
 import org.springframework.ai.tokenizer.TokenCountEstimator;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;

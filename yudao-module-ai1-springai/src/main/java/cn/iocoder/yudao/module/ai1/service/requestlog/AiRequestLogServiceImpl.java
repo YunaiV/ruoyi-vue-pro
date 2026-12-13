@@ -18,7 +18,7 @@ import cn.iocoder.yudao.module.ai1.service.requestlog.dto.AiRequestLogCreateReqD
 import cn.iocoder.yudao.module.ai1.util.AiSanitizerUtils;
 import cn.iocoder.yudao.module.ai1.util.AiUsageUtils;
 import cn.iocoder.yudao.module.ai1.util.AiUsageUtils.UsageSnapshot;
-import jakarta.annotation.Resource;
+import javax.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.metadata.Usage;
 import org.springframework.ai.chat.model.ChatResponse;

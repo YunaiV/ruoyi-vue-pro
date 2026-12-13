@@ -6,7 +6,7 @@ import cn.iocoder.yudao.module.ai1.controller.admin.creation.image.vo.*;
 import cn.iocoder.yudao.module.ai1.controller.admin.creation.image.vo.midjourney.*;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.creation.image.AiImageDO;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.midjourney.api.MidjourneyApi;
-import jakarta.validation.Valid;
+import javax.validation.Valid;
 
 import java.util.List;
 

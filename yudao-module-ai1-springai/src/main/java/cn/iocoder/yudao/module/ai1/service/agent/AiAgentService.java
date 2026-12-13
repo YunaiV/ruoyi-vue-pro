@@ -7,7 +7,7 @@ import cn.iocoder.yudao.module.ai1.controller.admin.agent.vo.AiAgentPageReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.agent.vo.AiAgentSaveReqVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai1.enums.AiPermissionConstants;
-import jakarta.validation.Valid;
+import javax.validation.Valid;
 
 import java.util.Collection;
 import java.util.List;

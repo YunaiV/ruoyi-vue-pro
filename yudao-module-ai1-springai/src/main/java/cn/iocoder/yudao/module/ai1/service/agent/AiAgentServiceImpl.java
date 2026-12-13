@@ -30,7 +30,8 @@ import cn.iocoder.yudao.module.ai1.service.requestlog.advisor.AiRequestLogAdviso
 import cn.iocoder.yudao.module.ai1.service.requestlog.dto.AiRequestLogCreateReqDTO;
 import cn.iocoder.yudao.module.ai1.service.skill.AiSkillService;
 import cn.iocoder.yudao.module.ai1.util.AiChatUtils;
-import jakarta.annotation.Resource;
+import javax.annotation.Resource;
+import com.google.common.collect.ImmutableList;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
@@ -65,14 +66,13 @@ public class AiAgentServiceImpl implements AiAgentService {
     /**
      * 草稿生成的系统指令
      */
-    private static final String DRAFT_SYSTEM_PROMPT = """
-            你是 Agent 配置助手。请根据用户对 Agent 的描述，生成一份 Agent 配置草稿。
-            只输出一个 JSON 对象，不要输出解释或代码块围栏，字段如下：
-            - name：名称，不超过 20 个字
-            - description：一句话描述，不超过 100 个字
-            - welcomeMessage：欢迎语，不超过 100 个字
-            - presetQuestions：预设问题数组，3 到 5 条，每条不超过 30 个字
-            - systemPrompt：系统指令，包含角色定位、能力边界、回答风格与注意事项，使用 Markdown，不超过 1500 个字""";
+    private static final String DRAFT_SYSTEM_PROMPT = "你是 Agent 配置助手。请根据用户对 Agent 的描述，生成一份 Agent 配置草稿。\n"
+            + "只输出一个 JSON 对象，不要输出解释或代码块围栏，字段如下：\n"
+            + "- name：名称，不超过 20 个字\n"
+            + "- description：一句话描述，不超过 100 个字\n"
+            + "- welcomeMessage：欢迎语，不超过 100 个字\n"
+            + "- presetQuestions：预设问题数组，3 到 5 条，每条不超过 30 个字\n"
+            + "- systemPrompt：系统指令，包含角色定位、能力边界、回答风格与注意事项，使用 Markdown，不超过 1500 个字";
     /**
      * 草稿生成的温度
      */
@@ -207,7 +207,7 @@ public class AiAgentServiceImpl implements AiAgentService {
     private static Prompt buildDraftPrompt(AiModelDO model, String description) {
         ChatOptions options = AiChatUtils.buildChatOptions(AiPlatformEnum.validatePlatform(model.getPlatform()),
                 model.getModel(), DRAFT_TEMPERATURE, DRAFT_MAX_TOKENS);
-        return new Prompt(List.of(new SystemMessage(DRAFT_SYSTEM_PROMPT), new UserMessage(description)), options);
+        return new Prompt(ImmutableList.of(new SystemMessage(DRAFT_SYSTEM_PROMPT), new UserMessage(description)), options);
     }
 
     /**

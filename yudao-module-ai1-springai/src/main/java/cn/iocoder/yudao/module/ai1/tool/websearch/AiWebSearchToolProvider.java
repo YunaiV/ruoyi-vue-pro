@@ -79,27 +79,25 @@ public class AiWebSearchToolProvider implements AiToolProvider {
      */
     static final String RESULT_CITE_TIP = "回答时用到上面的内容，请用 Markdown 链接标注对应的网址。";
 
-    private static final String INPUT_SCHEMA = """
-            {
-              "type": "object",
-              "properties": {
-                "query": { "type": "string", "description": "搜索关键词" }
-              },
-              "required": ["query"]
-            }""";
+    private static final String INPUT_SCHEMA = "{\n"
+            + "  \"type\": \"object\",\n"
+            + "  \"properties\": {\n"
+            + "    \"query\": { \"type\": \"string\", \"description\": \"搜索关键词\" }\n"
+            + "  },\n"
+            + "  \"required\": [\"query\"]\n"
+            + "}";
 
     private static final ToolDefinition TOOL_DEFINITION = ToolDefinition.builder().name(NAME)
             .description("联网搜索最新信息，返回网页标题、链接与摘要。需要实时、最新或知识范围外的信息时调用。")
             .inputSchema(INPUT_SCHEMA).build();
 
-    private static final String FETCH_INPUT_SCHEMA = """
-            {
-              "type": "object",
-              "properties": {
-                "url": { "type": "string", "description": "网页地址，必须是 http 或 https 开头的完整地址" }
-              },
-              "required": ["url"]
-            }""";
+    private static final String FETCH_INPUT_SCHEMA = "{\n"
+            + "  \"type\": \"object\",\n"
+            + "  \"properties\": {\n"
+            + "    \"url\": { \"type\": \"string\", \"description\": \"网页地址，必须是 http 或 https 开头的完整地址\" }\n"
+            + "  },\n"
+            + "  \"required\": [\"url\"]\n"
+            + "}";
 
     private static final ToolDefinition FETCH_TOOL_DEFINITION = ToolDefinition.builder().name(FETCH_NAME)
             .description("读取指定网址的网页正文。用户给出网址，或需要查看某个搜索结果的完整内容时调用。")

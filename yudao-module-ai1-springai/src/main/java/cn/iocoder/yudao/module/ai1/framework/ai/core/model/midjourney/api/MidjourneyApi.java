@@ -21,11 +21,12 @@ import org.springframework.web.reactive.function.client.ClientResponse;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Mono;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
-import java.util.function.Predicate;
+import java.util.function.IntPredicate;
 
 /**
  * Midjourney API
@@ -36,15 +37,17 @@ import java.util.function.Predicate;
 @Slf4j
 public class MidjourneyApi {
 
-    private final Predicate<HttpStatusCode> STATUS_PREDICATE = status -> !status.is2xxSuccessful();
+    private final IntPredicate STATUS_PREDICATE = status -> !HttpStatusCode.valueOf(status).is2xxSuccessful();
 
     private final Function<Object, Function<ClientResponse, Mono<? extends Throwable>>> EXCEPTION_FUNCTION =
-            reqParam -> response -> response.bodyToMono(String.class).defaultIfEmpty("").handle((responseBody, sink) -> {
-                HttpRequest request = response.request();
+            reqParam -> response -> response.createException().handle((ex, sink) -> {
+                // Spring 5.3 的 ClientResponse 没有公开 request()，从 createException() 的异常中取本次请求与响应体
+                HttpRequest request = ex.getRequest();
+                String responseBody = ex.getResponseBodyAsString(StandardCharsets.UTF_8);
                 log.error("[midjourney-api] 调用失败！请求方式:[{}]，请求地址:[{}]，请求参数:[{}]，响应数据: [{}]",
                         request.getMethod(), request.getURI(), reqParam, responseBody);
                 // 中转没有该接口（例如说不支持融图、换脸、局部重绘），转为明确的错误
-                if (response.statusCode().value() == HttpStatus.NOT_FOUND.value()) {
+                if (response.rawStatusCode() == HttpStatus.NOT_FOUND.value()) {
                     sink.error(new IllegalStateException("[midjourney-api] 中转不支持该接口：" + request.getURI().getPath()));
                     return;
                 }
@@ -156,7 +159,7 @@ public class MidjourneyApi {
                 .uri(uri)
                 .body(Mono.just(JsonUtils.toJsonString(body)), String.class)
                 .retrieve()
-                .onStatus(STATUS_PREDICATE, EXCEPTION_FUNCTION.apply(body))
+                .onRawStatus(STATUS_PREDICATE, EXCEPTION_FUNCTION.apply(body))
                 .bodyToMono(String.class)
                 .block();
     }

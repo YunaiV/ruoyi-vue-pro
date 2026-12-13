@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.ai1.tool.method;
 
 import cn.hutool.core.util.StrUtil;
-import jakarta.annotation.PostConstruct;
+import javax.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.stereotype.Service;

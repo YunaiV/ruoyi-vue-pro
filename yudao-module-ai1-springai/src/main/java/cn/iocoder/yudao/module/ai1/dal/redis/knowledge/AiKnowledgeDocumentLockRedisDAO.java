@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.ai1.dal.redis.knowledge;
 
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
-import jakarta.annotation.Resource;
+import javax.annotation.Resource;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
 import org.springframework.stereotype.Repository;

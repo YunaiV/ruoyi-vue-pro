@@ -6,7 +6,7 @@ import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.session.AiSession
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.session.AiSessionUpdateModelReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.session.AiSessionUpdateMyReqVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionDO;
-import jakarta.validation.Valid;
+import javax.validation.Valid;
 
 import java.util.Collection;
 import java.util.List;

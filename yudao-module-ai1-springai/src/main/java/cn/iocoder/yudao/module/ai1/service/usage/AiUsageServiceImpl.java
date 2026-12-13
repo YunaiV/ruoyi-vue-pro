@@ -20,7 +20,7 @@ import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai1.dal.mysql.usage.AiUsageMapper;
 import cn.iocoder.yudao.module.ai1.dal.mysql.usage.AiUsageMessageMapper;
 import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
-import jakarta.annotation.Resource;
+import javax.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 

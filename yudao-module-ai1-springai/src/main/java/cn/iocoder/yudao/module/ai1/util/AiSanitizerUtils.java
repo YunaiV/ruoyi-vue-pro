@@ -2,6 +2,8 @@ package cn.iocoder.yudao.module.ai1.util;
 
 import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.StrUtil;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableSet;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -12,6 +14,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * AI 脱敏工具：敏感键判定、已知秘密值替换、异常文本与元数据中的 apiKey、Authorization、Bearer token、
@@ -33,12 +36,12 @@ public class AiSanitizerUtils {
     /**
      * 键名包含这些片段时，值整体脱敏（小写比较）
      */
-    private static final List<String> SENSITIVE_KEY_PARTS = List.of("apikey", "api_key", "api-key", "authorization",
+    private static final List<String> SENSITIVE_KEY_PARTS = ImmutableList.of("apikey", "api_key", "api-key", "authorization",
             "token", "secret", "password", "passwd", "credential", "cookie");
     /**
      * 键名等于这些值时，Map 下的全部值脱敏（MCP 请求头、STDIO 环境变量）
      */
-    private static final Set<String> SECRET_MAP_KEYS = Set.of("headers", "env", "environment");
+    private static final Set<String> SECRET_MAP_KEYS = ImmutableSet.of("headers", "env", "environment");
 
     // TODO @AI：注释
     private static final Pattern BEARER_PATTERN = Pattern.compile("(?i)(bearer\\s+)[^\\s\"',;]+");
@@ -90,7 +93,7 @@ public class AiSanitizerUtils {
         }
         String result = text;
         List<String> sorted = secrets.stream().filter(StrUtil::isNotBlank).distinct()
-                .sorted((a, b) -> Integer.compare(b.length(), a.length())).toList();
+                .sorted((a, b) -> Integer.compare(b.length(), a.length())).collect(Collectors.toList());
         for (String secret : sorted) {
             result = result.replace(secret, MASK);
         }

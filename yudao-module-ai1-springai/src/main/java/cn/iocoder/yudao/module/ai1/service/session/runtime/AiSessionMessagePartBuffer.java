@@ -263,8 +263,8 @@ public class AiSessionMessagePartBuffer implements AiToolContext.RefCollector {
         }
         boolean changed = false;
         for (AiToolContext.ChunkRef chunk : list) {
-            if (chunk != null && chunk.id() != null && !chunks.containsKey(chunk.id())) {
-                chunks.put(chunk.id(), chunk);
+            if (chunk != null && chunk.getId() != null && !chunks.containsKey(chunk.getId())) {
+                chunks.put(chunk.getId(), chunk);
                 changed = true;
             }
         }

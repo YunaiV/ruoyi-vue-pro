@@ -67,7 +67,7 @@ public class AiDeepSeekWebSearchClient implements AiWebSearchClient {
                 .uri("/v1/tools/search")
                 .bodyValue(searchRequest)
                 .retrieve()
-                .onStatus(HttpStatusCode::isError, this::buildException)
+                .onRawStatus(status -> HttpStatusCode.valueOf(status).isError(), this::buildException)
                 .bodyToMono(SearchResponse.class)
                 .block();
         if (response == null) {
@@ -95,7 +95,7 @@ public class AiDeepSeekWebSearchClient implements AiWebSearchClient {
                 .uri("/v1/tools/fetch")
                 .bodyValue(fetchRequest)
                 .retrieve()
-                .onStatus(HttpStatusCode::isError, this::buildException)
+                .onRawStatus(status -> HttpStatusCode.valueOf(status).isError(), this::buildException)
                 .bodyToMono(FetchResponse.class)
                 .block();
         if (response == null) {
@@ -109,11 +109,11 @@ public class AiDeepSeekWebSearchClient implements AiWebSearchClient {
      */
     private Mono<? extends Throwable> buildException(ClientResponse response) {
         return response.bodyToMono(String.class).defaultIfEmpty("").map(body -> {
-            log.error("[AiDeepSeekWebSearchClient] 调用失败！状态码: [{}]，响应数据: [{}]", response.statusCode(), body);
+            log.error("[AiDeepSeekWebSearchClient] 调用失败！状态码: [{}]，响应数据: [{}]", response.rawStatusCode(), body);
             ErrorResponse error = JsonUtils.parseObjectQuietly(body, ErrorResponse.class);
             String message = error != null && error.getError() != null ? error.getError().getMessage() : null;
             return new IllegalStateException(String.format("[AiDeepSeekWebSearchClient] 调用失败！status = %s, message = %s",
-                    response.statusCode().value(), StrUtil.blankToDefault(message, body)));
+                    response.rawStatusCode(), StrUtil.blankToDefault(message, body)));
         });
     }
 

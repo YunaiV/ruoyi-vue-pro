@@ -7,7 +7,7 @@ import cn.iocoder.yudao.module.ai1.controller.admin.skill.vo.file.AiSkillFileRen
 import cn.iocoder.yudao.module.ai1.dal.dataobject.skill.AiSkillDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.skill.AiSkillFileDO;
 import cn.iocoder.yudao.module.ai1.util.AiSkillUtils;
-import jakarta.validation.Valid;
+import javax.validation.Valid;
 
 import java.util.Collection;
 import java.util.List;

@@ -6,7 +6,7 @@ import cn.iocoder.yudao.module.ai1.controller.admin.model.vo.tool.AiToolPageReqV
 import cn.iocoder.yudao.module.ai1.controller.admin.model.vo.tool.AiToolSaveReqVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiToolDO;
 import cn.iocoder.yudao.module.ai1.dal.mysql.model.AiToolMapper;
-import jakarta.annotation.Resource;
+import javax.annotation.Resource;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.resolution.ToolCallbackResolver;
 import org.springframework.stereotype.Service;

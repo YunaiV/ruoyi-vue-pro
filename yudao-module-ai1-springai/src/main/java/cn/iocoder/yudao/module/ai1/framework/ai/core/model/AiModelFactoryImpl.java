@@ -121,6 +121,8 @@ import org.springframework.ai.vectorstore.redis.RedisVectorStore;
 import org.springframework.ai.vectorstore.redis.autoconfigure.RedisVectorStoreAutoConfiguration;
 import org.springframework.ai.vectorstore.redis.autoconfigure.RedisVectorStoreProperties;
 import org.springframework.beans.BeansException;
+import org.springframework.beans.factory.NoSuchBeanDefinitionException;
+import org.springframework.beans.factory.NoUniqueBeanDefinitionException;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.data.redis.RedisProperties;
 import org.springframework.http.HttpHeaders;
@@ -137,6 +139,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.Timer;
 import java.util.TimerTask;
+import java.util.function.Supplier;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
@@ -1078,22 +1081,47 @@ public class AiModelFactoryImpl implements AiModelFactory {
     }
 
     private static ObjectProvider<ObservationRegistry> getObservationRegistry() {
-        return new ObjectProvider<ObservationRegistry>() {
-
-            @Override
-            public ObservationRegistry getObject() throws BeansException {
-                return SpringUtil.getBean(ObservationRegistry.class);
-            }
-
-        };
+        return buildObjectProvider(() -> SpringUtil.getBean(ObservationRegistry.class));
     }
 
     private static ObjectProvider<VectorStoreObservationConvention> getCustomObservationConvention() {
-        return new ObjectProvider<VectorStoreObservationConvention>() {
+        return buildObjectProvider(DefaultVectorStoreObservationConvention::new);
+    }
+
+    /**
+     * 创建按需取对象的 {@link ObjectProvider}：Spring 5.3 中它的方法都是抽象的，这里按 Spring 6 的默认实现补齐
+     */
+    private static <T> ObjectProvider<T> buildObjectProvider(Supplier<T> supplier) {
+        return new ObjectProvider<T>() {
 
             @Override
-            public VectorStoreObservationConvention getObject() throws BeansException {
-                return new DefaultVectorStoreObservationConvention();
+            public T getObject() throws BeansException {
+                return supplier.get();
+            }
+
+            @Override
+            public T getObject(Object... args) throws BeansException {
+                throw new UnsupportedOperationException("Retrieval with arguments not supported");
+            }
+
+            @Override
+            public T getIfAvailable() throws BeansException {
+                try {
+                    return getObject();
+                } catch (NoUniqueBeanDefinitionException ex) {
+                    throw ex;
+                } catch (NoSuchBeanDefinitionException ex) {
+                    return null;
+                }
+            }
+
+            @Override
+            public T getIfUnique() throws BeansException {
+                try {
+                    return getObject();
+                } catch (NoSuchBeanDefinitionException ex) {
+                    return null;
+                }
             }
 
         };

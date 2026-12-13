@@ -5,8 +5,11 @@ import cn.hutool.core.map.MapUtil;
 import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai1.util.AiUsageUtils.UsageSnapshot;
 import com.anthropic.models.messages.MessageDeltaUsage;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import com.openai.models.completions.CompletionUsage;
 import lombok.SneakyThrows;
+import lombok.Value;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.metadata.ChatGenerationMetadata;
@@ -331,7 +334,7 @@ public class AiUsageUtilsTest {
     @Test
     public void testExtractUsage_nativeMapCacheReadStrict() {
         // 调用，并断言：false、小数、负数、溢出、非法类型不能转换成明确的 0 或截断值
-        for (Object invalid : List.of(false, true, 0.5, 3.7f, -1, "99999999999999999999", "1.5", "abc", Map.of("v", 1))) {
+        for (Object invalid : ImmutableList.of(false, true, 0.5, 3.7f, -1, "99999999999999999999", "1.5", "abc", ImmutableMap.of("v", 1))) {
             Map<String, Object> nativeMap = MapUtil.<String, Object>builder()
                     .put("prompt_tokens", 100).put("completion_tokens", 5)
                     .put("prompt_tokens_details", MapUtil.of("cached_tokens", invalid)).build();
@@ -345,7 +348,7 @@ public class AiUsageUtilsTest {
         assertEquals(0L, AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(100, 5, 105, fallback)), OPENAI)
                 .getCacheReadInputTokens());
         // 调用，并断言：合法整数（含 0、整数值小数、数字字符串）保留
-        for (Object valid : List.of(0, 12L, 12.0, "12")) {
+        for (Object valid : ImmutableList.of(0, 12L, 12.0, "12")) {
             Map<String, Object> nativeMap = MapUtil.<String, Object>builder()
                     .put("prompt_tokens", 100).put("completion_tokens", 5).put("prompt_cache_hit_tokens", valid).build();
             Long expected = "0".equals(String.valueOf(valid)) ? 0L : 12L;
@@ -353,7 +356,7 @@ public class AiUsageUtilsTest {
                     .getCacheReadInputTokens(), String.valueOf(valid));
         }
         // 调用，并断言：Anthropic 原生 Map，缓存读取为 false、小数时未知，完整输入的历史计算不变
-        for (Object invalid : List.of(false, 0.5)) {
+        for (Object invalid : ImmutableList.of(false, 0.5)) {
             Map<String, Object> anthropicMap = MapUtil.<String, Object>builder()
                     .put("input_tokens", 50).put("output_tokens", 8).put("cache_read_input_tokens", invalid).build();
             UsageSnapshot usage = AiUsageUtils.extractUsage(buildResponse(new DefaultUsage(50, 8, 58, anthropicMap)), ANTHROPIC);
@@ -365,7 +368,7 @@ public class AiUsageUtilsTest {
     @Test
     public void testExtractUsage_nativeMapCacheReadRequiresStrictBase() {
         // 调用，并断言：OpenAI 兼容 Map，输入或输出不是合法非负整数时，缓存读取不可用于统计；输入、输出仍按原有宽松转换
-        for (Object[] base : List.of(new Object[]{true, 5}, new Object[]{100, 0.5}, new Object[]{-1, 5})) {
+        for (Object[] base : ImmutableList.of(new Object[]{true, 5}, new Object[]{100, 0.5}, new Object[]{-1, 5})) {
             Map<String, Object> nativeMap = MapUtil.<String, Object>builder()
                     .put("prompt_tokens", base[0]).put("completion_tokens", base[1])
                     .put("prompt_tokens_details", MapUtil.of("cached_tokens", 1)).build();
@@ -378,7 +381,7 @@ public class AiUsageUtilsTest {
     @Test
     public void testExtractUsage_anthropicMapCacheReadRequiresStrictCreation() {
         // 调用，并断言：缓存写入为 true、小数时，缓存读取不可用于统计；完整输入仍按原有宽松转换
-        for (Object creation : List.of(true, 0.5)) {
+        for (Object creation : ImmutableList.of(true, 0.5)) {
             Map<String, Object> nativeMap = new HashMap<>();
             nativeMap.put("input_tokens", 50);
             nativeMap.put("output_tokens", 8);
@@ -645,8 +648,14 @@ public class AiUsageUtilsTest {
     /**
      * 模拟未知厂商的原生用量 record（Spring AI 各厂商原生用量均为 record，需覆盖 record 转换）
      */
-    public record CustomNativeUsage(Integer inputTokens, Optional<Integer> cachedTokens,
-                                    Optional<Integer> missingTokens, Map<String, Object> details) {
+    @Value
+    public static class CustomNativeUsage {
+
+        Integer inputTokens;
+        Optional<Integer> cachedTokens;
+        Optional<Integer> missingTokens;
+        Map<String, Object> details;
+
     }
 
     /**

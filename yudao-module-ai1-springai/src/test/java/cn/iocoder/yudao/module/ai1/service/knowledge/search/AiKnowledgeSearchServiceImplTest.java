@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.ai1.service.knowledge.search;
 
+import cn.hutool.core.io.IoUtil;
 import cn.hutool.core.util.ObjUtil;
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
@@ -30,9 +32,10 @@ import cn.iocoder.yudao.module.ai1.service.knowledge.search.bo.AiKnowledgeKeywor
 import cn.iocoder.yudao.module.ai1.service.knowledge.search.bo.AiKnowledgeRerankRespBO;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai1.util.AiKnowledgeUtils;
+import com.google.common.collect.ImmutableList;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
-import jakarta.annotation.Resource;
+import javax.annotation.Resource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,8 +44,8 @@ import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.context.annotation.Import;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.IOException;
@@ -82,24 +85,24 @@ import static org.mockito.Mockito.*;
 @Import(AiKnowledgeSearchServiceImpl.class)
 public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
 
-    @MockitoSpyBean
+    @SpyBean
     private AiKnowledgeSearchServiceImpl searchService;
     @Resource
     private AiKnowledgeChunkMapper chunkMapper;
     @Resource
     private AiKnowledgeDocumentMapper documentMapper;
 
-    @MockitoBean
+    @MockBean
     private AiKnowledgeService knowledgeService;
-    @MockitoBean
+    @MockBean
     private AiModelService modelService;
-    @MockitoBean
+    @MockBean
     private AiKnowledgeDocumentImageService documentImageService;
-    @MockitoBean
+    @MockBean
     private AiKnowledgeKeywordIndexer keywordIndexer;
-    @MockitoBean
+    @MockBean
     private AiKnowledgeChunkService chunkService;
-    @MockitoBean
+    @MockBean
     private AiKnowledgeDocumentService documentService;
 
     private static final Long RERANK_MODEL_ID = 66L;
@@ -179,7 +182,7 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
         AiKnowledgeChunkDO chunk = new AiKnowledgeChunkDO().setKnowledgeId(knowledgeId).setDocumentId(doc.getId())
                 .setContent(content).setContentLength(content.length()).setTokens(content.length())
                 .setVectorId("vec-" + content).setRetrievalCount(0).setStatus(status).setSort(sort)
-                .setContentHash("h".repeat(64)).setSource(source);
+                .setContentHash(StrUtil.repeat("h", 64)).setSource(source);
         chunkMapper.insert(chunk);
         return chunk;
     }
@@ -273,7 +276,7 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
 
         AiKnowledgeChunkSearchRespVO resp = searchService.searchKnowledgeChunk(req("问题"));
 
-        assertEquals(List.of(better.getId(), good.getId()), resp.getList().stream().map(AiKnowledgeChunkSearchRespVO.Item::getChunkId).toList());
+        assertEquals(ImmutableList.of(better.getId(), good.getId()), resp.getList().stream().map(AiKnowledgeChunkSearchRespVO.Item::getChunkId).collect(Collectors.toList()));
         AiKnowledgeChunkSearchRespVO.Item first = resp.getList().get(0);
         assertEquals(0.9D, first.getScore());
         assertEquals(0.9D, first.getVectorScore());
@@ -319,7 +322,7 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
         AiKnowledgeChunkDO onlyKeyword = textChunk("只全文", 3);
         vectorHit(onlyVector, 0.9);
         vectorHit(both, 0.8);
-        doReturn(List.of(keywordHit(both, 12.5), keywordHit(onlyKeyword, 8.0)))
+        doReturn(ImmutableList.of(keywordHit(both, 12.5), keywordHit(onlyKeyword, 8.0)))
                 .when(keywordIndexer).search(eq(knowledge), eq("E1001"), anyInt());
 
         AiKnowledgeChunkSearchRespVO resp = searchService.searchKnowledgeChunk(req("E1001"));
@@ -384,20 +387,20 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
         doThrow(new IllegalStateException()).when(keywordIndexer).search(any(), anyString(), anyInt());
         AiKnowledgeChunkSearchRespVO resp = searchService.searchKnowledgeChunk(req("问题"));
         assertEquals("VECTOR", resp.getMode());
-        assertEquals(List.of("全文检索失败，本次仅返回向量检索结果：IllegalStateException"), resp.getDegradeReasons());
+        assertEquals(ImmutableList.of("全文检索失败，本次仅返回向量检索结果：IllegalStateException"), resp.getDegradeReasons());
         assertEquals(1, resp.getList().size());
 
         // 消息为空白：同样用异常类名
         doThrow(new IllegalStateException("  ")).when(keywordIndexer).search(any(), anyString(), anyInt());
         resp = searchService.searchKnowledgeChunk(req("问题"));
-        assertEquals(List.of("全文检索失败，本次仅返回向量检索结果：IllegalStateException"), resp.getDegradeReasons());
+        assertEquals(ImmutableList.of("全文检索失败，本次仅返回向量检索结果：IllegalStateException"), resp.getDegradeReasons());
     }
 
     @Test
     public void testSearch_keywordMode_skipsVectorWhenKeywordWorks() {
         knowledge.setRetrievalMode("KEYWORD");
         AiKnowledgeChunkDO chunk = textChunk("错误码 E1001", 1);
-        doReturn(List.of(keywordHit(chunk, 9.0))).when(keywordIndexer).search(any(), anyString(), anyInt());
+        doReturn(ImmutableList.of(keywordHit(chunk, 9.0))).when(keywordIndexer).search(any(), anyString(), anyInt());
 
         AiKnowledgeChunkSearchRespVO resp = searchService.searchKnowledgeChunk(req("E1001"));
 
@@ -431,7 +434,7 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
         knowledge.setRetrievalMode("HYBRID");
         when(vectorStore.similaritySearch(any(SearchRequest.class))).thenThrow(new IllegalArgumentException("向量库异常"));
         AiKnowledgeChunkDO chunk = textChunk("错误码 E1001", 1);
-        doReturn(List.of(keywordHit(chunk, 9.0))).when(keywordIndexer).search(any(), anyString(), anyInt());
+        doReturn(ImmutableList.of(keywordHit(chunk, 9.0))).when(keywordIndexer).search(any(), anyString(), anyInt());
 
         AiKnowledgeChunkSearchRespVO resp = searchService.searchKnowledgeChunk(req("E1001"));
 
@@ -441,7 +444,7 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
         assertEquals(1, resp.getDegradeReasons().size());
         assertTrue(resp.getDegradeReasons().get(0).contains("向量检索失败，本次仅返回全文检索结果"));
         assertTrue(resp.getDegradeReasons().get(0).contains("向量库异常"));
-        assertEquals(List.of(chunk.getId()), resp.getList().stream().map(AiKnowledgeChunkSearchRespVO.Item::getChunkId).toList());
+        assertEquals(ImmutableList.of(chunk.getId()), resp.getList().stream().map(AiKnowledgeChunkSearchRespVO.Item::getChunkId).collect(Collectors.toList()));
     }
 
     @Test
@@ -461,7 +464,7 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
         // 库配置为向量模式，本次请求覆盖为混合：两路都执行，库配置不变、不写库
         AiKnowledgeChunkDO both = textChunk("两路", 1);
         vectorHit(both, 0.8);
-        doReturn(List.of(keywordHit(both, 5.0))).when(keywordIndexer).search(any(), anyString(), anyInt());
+        doReturn(ImmutableList.of(keywordHit(both, 5.0))).when(keywordIndexer).search(any(), anyString(), anyInt());
 
         AiKnowledgeChunkSearchRespVO resp = searchService.searchKnowledgeChunk(req("两路").setRetrievalMode("HYBRID"));
 
@@ -484,7 +487,7 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
         knowledge.setRetrievalMode("KEYWORD");
         AiKnowledgeChunkDO disabled = insertChunk(document, "停用", 1, 1, 10, 1L);
         AiKnowledgeChunkDO good = textChunk("好", 2);
-        doReturn(List.of(keywordHit(disabled, 9.0), keywordHit(good, 5.0))).when(keywordIndexer).search(any(), anyString(), anyInt());
+        doReturn(ImmutableList.of(keywordHit(disabled, 9.0), keywordHit(good, 5.0))).when(keywordIndexer).search(any(), anyString(), anyInt());
 
         AiKnowledgeChunkSearchRespVO resp = searchService.searchKnowledgeChunk(req("问题"));
 
@@ -574,14 +577,14 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
         AiKnowledgeChunkDO b = textChunk("乙", 2);
         vectorHit(a, 0.9);
         vectorHit(b, 0.8);
-        AiKnowledgeRerankRespBO rerankResult = new AiKnowledgeRerankRespBO().setDegraded(false).setHits(List.of(
+        AiKnowledgeRerankRespBO rerankResult = new AiKnowledgeRerankRespBO().setDegraded(false).setHits(ImmutableList.of(
                 new AiKnowledgeRerankRespBO.Hit().setChunkId(b.getId()).setScore(0.95),
                 new AiKnowledgeRerankRespBO.Hit().setChunkId(a.getId()).setScore(0.4)));
         doReturn(rerankResult).when(searchService).rerank(eq(20L), eq("问题"), anyMap(), eq(3));
 
         AiKnowledgeChunkSearchRespVO resp = searchService.searchKnowledgeChunk(req("问题"));
 
-        assertEquals(List.of(b.getId(), a.getId()), resp.getList().stream().map(AiKnowledgeChunkSearchRespVO.Item::getChunkId).toList());
+        assertEquals(ImmutableList.of(b.getId(), a.getId()), resp.getList().stream().map(AiKnowledgeChunkSearchRespVO.Item::getChunkId).collect(Collectors.toList()));
         assertEquals(0.95D, resp.getList().get(0).getRerankScore());
         assertEquals(0.95D, resp.getList().get(0).getScore()); // 排序分取重排分
         assertEquals(0.8D, resp.getList().get(0).getVectorScore()); // 原始分数保留用于诊断
@@ -593,7 +596,7 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
         // 候选内容按融合顺序传入
         ArgumentCaptor<Map<Long, String>> candidates = ArgumentCaptor.forClass(Map.class);
         verify(searchService).rerank(eq(20L), eq("问题"), candidates.capture(), eq(3));
-        assertEquals(List.of(a.getId(), b.getId()), new ArrayList<>(candidates.getValue().keySet()));
+        assertEquals(ImmutableList.of(a.getId(), b.getId()), new ArrayList<>(candidates.getValue().keySet()));
     }
 
     @Test
@@ -648,7 +651,7 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
     private void handleRerank(HttpExchange exchange) throws IOException {
         rerankLastPath = exchange.getRequestURI().getPath();
         rerankLastAuthorization = exchange.getRequestHeaders().getFirst("Authorization");
-        rerankLastBody = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+        rerankLastBody = new String(IoUtil.readBytes(exchange.getRequestBody(), false), StandardCharsets.UTF_8);
         byte[] bytes = rerankResponseBody.getBytes(StandardCharsets.UTF_8);
         exchange.sendResponseHeaders(rerankStatus, bytes.length);
         exchange.getResponseBody().write(bytes);
@@ -813,8 +816,8 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
         AiKnowledgeChunkSearchRespVO.Item item = searchService.searchKnowledgeChunk(req("问题")).getList().get(0);
 
         assertEquals(c2.getId(), item.getChunkId());
-        assertEquals(List.of("前一段"), item.getNeighborBefore().stream().map(AiKnowledgeChunkSearchRespVO.Neighbor::getContent).toList());
-        assertEquals(List.of("后一段"), item.getNeighborAfter().stream().map(AiKnowledgeChunkSearchRespVO.Neighbor::getContent).toList());
+        assertEquals(ImmutableList.of("前一段"), item.getNeighborBefore().stream().map(AiKnowledgeChunkSearchRespVO.Neighbor::getContent).collect(Collectors.toList()));
+        assertEquals(ImmutableList.of("后一段"), item.getNeighborAfter().stream().map(AiKnowledgeChunkSearchRespVO.Neighbor::getContent).collect(Collectors.toList()));
         assertEquals(c1.getId(), item.getNeighborBefore().get(0).getChunkId());
         assertEquals(c3.getId(), item.getNeighborAfter().get(0).getChunkId());
     }
@@ -860,7 +863,7 @@ public class AiKnowledgeSearchServiceImplTest extends BaseDbUnitTest {
         AiKnowledgeDocumentImageDO image = new AiKnowledgeDocumentImageDO().setId(7L).setChunkId(imageChunk.getId()).setPageNo(3)
                 .setUrl("https://oss/tmp/7.png").setCaption("图 5 合格证列表").setFigureNo("图 5")
                 .setFigureTitle("合格证列表").setSectionTitle("2.3").setOcrText("OCR");
-        when(documentImageService.getKnowledgeDocumentImageListByChunkIds(any())).thenReturn(List.of(image));
+        when(documentImageService.getKnowledgeDocumentImageListByChunkIds(any())).thenReturn(ImmutableList.of(image));
 
         AiKnowledgeChunkSearchRespVO resp = searchService.searchKnowledgeChunk(req("合格证"));
 

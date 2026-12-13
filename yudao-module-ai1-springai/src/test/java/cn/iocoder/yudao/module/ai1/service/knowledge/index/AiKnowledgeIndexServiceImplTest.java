@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.ai1.service.knowledge.index;
 
+import cn.hutool.core.io.IoUtil;
+import cn.hutool.core.util.StrUtil;
 import cn.hutool.crypto.digest.DigestUtil;
 import cn.hutool.http.HttpUtil;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
@@ -31,9 +33,11 @@ import cn.iocoder.yudao.module.ai1.service.knowledge.index.parse.AiKnowledgePars
 import cn.iocoder.yudao.module.ai1.service.knowledge.index.splitter.AiKnowledgeChunkSplitter;
 import cn.iocoder.yudao.module.ai1.service.knowledge.index.splitter.AiKnowledgeSmartChunkSplitter;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
-import jakarta.annotation.Resource;
+import javax.annotation.Resource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -44,7 +48,7 @@ import org.springframework.ai.document.Document;
 import org.springframework.ai.tokenizer.TokenCountEstimator;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.context.annotation.Import;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.IOException;
@@ -86,6 +90,11 @@ import static org.mockito.Mockito.*;
 @Import({AiKnowledgeIndexServiceImpl.class, YudaoAiProperties.class})
 public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
 
+    /**
+     * 解析用例（ParseTest）使用的图片字节：JDK 8 的内部类不能声明非常量的静态字段
+     */
+    private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 1, 2, 3, 4};
+
     @Resource
     private AiKnowledgeIndexServiceImpl indexService;
     @Resource
@@ -95,23 +104,23 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
     @Resource
     private AiKnowledgeChunkMapper chunkMapper;
 
-    @MockitoBean
+    @MockBean
     private AiKnowledgeService knowledgeService;
-    @MockitoBean
+    @MockBean
     private AiKnowledgeParseCache parseCache;
-    @MockitoBean
+    @MockBean
     private AiKnowledgeChunkSplitter chunkSplitter;
-    @MockitoBean
+    @MockBean
     private AiKnowledgeChunkService chunkService;
-    @MockitoBean
+    @MockBean
     private AiKnowledgeDocumentImageService documentImageService;
-    @MockitoBean
+    @MockBean
     private AiKnowledgeDocumentService documentService;
-    @MockitoBean
+    @MockBean
     private TokenCountEstimator tokenCountEstimator;
-    @MockitoBean
+    @MockBean
     private AiModelService modelService;
-    @MockitoBean
+    @MockBean
     private AiKnowledgeKeywordIndexer keywordIndexer;
 
     private final VectorStore vectorStore = mock(VectorStore.class);
@@ -139,7 +148,7 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
         });
         when(chunkSplitter.split(any(), any())).thenAnswer(invocation -> {
             String content = invocation.getArgument(1);
-            return new AiKnowledgeChunkSplitRespBO().setChunks(List.of(content.split("\n"))).setOverlapTokens(50)
+            return new AiKnowledgeChunkSplitRespBO().setChunks(ImmutableList.copyOf(content.split("\n"))).setOverlapTokens(50)
                     .setSplitter("semantic");
         });
         when(documentImageService.saveKnowledgeDocumentImageList(any(), any(), any())).thenReturn(new ArrayList<>());
@@ -160,8 +169,8 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
 
     private static AiKnowledgeDocumentParseRespBO parseResult(String content) {
         return new AiKnowledgeDocumentParseRespBO().setContent(content).setMdContent("# " + content).setPageCount(2)
-                .setElementCount(5).setTableCount(1).setParseSnapshot(Map.of("engine", 1))
-                .setEngineMetadata(Map.of("k", "v"));
+                .setElementCount(5).setTableCount(1).setParseSnapshot(ImmutableMap.of("engine", 1))
+                .setEngineMetadata(ImmutableMap.of("k", "v"));
     }
 
     // ========== 成功 ==========
@@ -171,8 +180,8 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
         AiKnowledgeDocumentDO document = insertDocument(null, AiKnowledgeProcessStatusEnum.PENDING.getValue(), null);
         when(parseCache.parse(any(), any(), anyBoolean(), any())).thenReturn(parseResult("第一段\n第二段"));
         AiKnowledgeDocumentImageDO image = new AiKnowledgeDocumentImageDO().setId(7L);
-        when(documentImageService.saveKnowledgeDocumentImageList(any(), any(), any())).thenReturn(new ArrayList<>(List.of(image)));
-        when(documentImageService.buildKnowledgeDocumentImageChunkList(any(), any())).thenReturn(List.of(
+        when(documentImageService.saveKnowledgeDocumentImageList(any(), any(), any())).thenReturn(new ArrayList<>(ImmutableList.of(image)));
+        when(documentImageService.buildKnowledgeDocumentImageChunkList(any(), any())).thenReturn(ImmutableList.of(
                 new AiKnowledgeImageChunkRespBO().setImageId(7L).setContent("图 1 流程图")));
 
         indexService.processKnowledgeDocument(document.getId(), true);
@@ -192,14 +201,14 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
         assertEquals(1, done.getTableCount());
         assertEquals(1, done.getImageCount());
         // metadata：parseSnapshot + engineMetadata + 分段快照；实际生效的重叠回写
-        assertEquals(Map.of("engine", 1), done.getProcessMetadata().getParseSnapshot());
-        assertEquals(Map.of("k", "v"), done.getProcessMetadata().getEngineMetadata());
+        assertEquals(ImmutableMap.of("engine", 1), done.getProcessMetadata().getParseSnapshot());
+        assertEquals(ImmutableMap.of("k", "v"), done.getProcessMetadata().getEngineMetadata());
         assertEquals("semantic", done.getProcessMetadata().getSplitter());
         assertEquals(50, done.getChunkOverlapTokens());
         // 先清理旧分段 → 文本分段 → 图片分段（绑定）→ 向量化 + 索引
         verify(chunkService).deleteKnowledgeChunkByDocumentId(document.getId());
-        verify(chunkService).createKnowledgeChunkList(any(), eq(List.of("第一段", "第二段")), eq(AiKnowledgeChunkSourceEnum.TEXT.getValue()));
-        verify(chunkService).createKnowledgeChunkList(any(), eq(List.of("图 1 流程图")), eq(AiKnowledgeChunkSourceEnum.IMAGE.getValue()));
+        verify(chunkService).createKnowledgeChunkList(any(), eq(ImmutableList.of("第一段", "第二段")), eq(AiKnowledgeChunkSourceEnum.TEXT.getValue()));
+        verify(chunkService).createKnowledgeChunkList(any(), eq(ImmutableList.of("图 1 流程图")), eq(AiKnowledgeChunkSourceEnum.IMAGE.getValue()));
         verify(documentImageService).updateKnowledgeDocumentImageChunkId(eq(7L), any());
         ArgumentCaptor<List<Document>> indexed = ArgumentCaptor.forClass(List.class);
         verify(vectorStore).add(indexed.capture());
@@ -221,7 +230,7 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
 
         indexService.processKnowledgeDocument(document.getId(), true);
 
-        assertEquals(List.of(AiKnowledgeProcessStatusEnum.PARSING.getValue(), AiKnowledgeProcessStatusEnum.PROCESSING.getValue()), seen);
+        assertEquals(ImmutableList.of(AiKnowledgeProcessStatusEnum.PARSING.getValue(), AiKnowledgeProcessStatusEnum.PROCESSING.getValue()), seen);
     }
 
     // ========== 仅重切 ==========
@@ -366,7 +375,7 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
         when(knowledgeService.validateKnowledgeExists(knowledge.getId())).thenReturn(knowledge);
         when(parseCache.parse(eq(knowledge), any(), eq(true), any())).thenReturn(new AiKnowledgeDocumentParseRespBO().setContent("甲乙丙"));
         // setUp 已给 split 打了按行分段的桩，这里用 doReturn 覆盖，避免打桩时触发它
-        doReturn(new AiKnowledgeChunkSplitRespBO().setChunks(List.of("甲", "乙丙")))
+        doReturn(new AiKnowledgeChunkSplitRespBO().setChunks(ImmutableList.of("甲", "乙丙")))
                 .when(chunkSplitter).split(any(), eq("甲乙丙"));
         AiKnowledgeChunkSplitReqVO reqVO = new AiKnowledgeChunkSplitReqVO();
         reqVO.setKnowledgeId(knowledge.getId());
@@ -390,7 +399,7 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testEstimateKnowledgeChunkSplitModelCallCount_smartUsesSplitterEstimateWithoutCallingModel() {
-        String content = "这是一句话。".repeat(3000);
+        String content = StrUtil.repeat("这是一句话。", 3000);
         when(knowledgeService.validateKnowledgeExists(knowledge.getId())).thenReturn(knowledge);
         when(parseCache.parse(eq(knowledge), any(), eq(true), any())).thenReturn(new AiKnowledgeDocumentParseRespBO().setContent(content));
         AiKnowledgeChunkSplitReqVO reqVO = new AiKnowledgeChunkSplitReqVO();
@@ -475,8 +484,8 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
     public void testIndexKnowledgeChunkList_vectorModeDoesNotWriteKeywordIndex() {
         AiKnowledgeChunkDO chunk = insertChunk(9L, "内容", 1, 0, "");
 
-        indexService.indexKnowledgeChunkList(knowledge, List.of(chunk));
-        indexService.indexKnowledgeChunkList(knowledge, List.of()); // 空列表：空操作
+        indexService.indexKnowledgeChunkList(knowledge, ImmutableList.of(chunk));
+        indexService.indexKnowledgeChunkList(knowledge, ImmutableList.of()); // 空列表：空操作
 
         verify(vectorStore, times(1)).add(anyList());
         verify(keywordIndexer, never()).indexChunks(any(), anyList()); // 向量模式不写，也就不会误报写入失败
@@ -488,7 +497,7 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
         AiKnowledgeChunkDO chunk = insertChunk(9L, "内容", 1, 0, "");
 
         // 新分段（手动新增、文档处理）：只写向量，跳过全文索引
-        indexService.indexKnowledgeChunkList(knowledge, List.of(chunk));
+        indexService.indexKnowledgeChunkList(knowledge, ImmutableList.of(chunk));
         verify(vectorStore, times(1)).add(anyList());
         verify(keywordIndexer, never()).indexChunks(any(), anyList());
 
@@ -520,7 +529,7 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
 
         indexService.reindexKnowledgeChunk(knowledge, chunk);
 
-        verify(vectorStore).delete(List.of("v1"));
+        verify(vectorStore).delete(ImmutableList.of("v1"));
         verify(vectorStore, never()).add(anyList());
         assertEquals("", chunkMapper.selectById(chunk.getId()).getVectorId()); // 停用即从向量库移除
         ArgumentCaptor<List<AiKnowledgeChunkDO>> indexed = ArgumentCaptor.forClass(List.class);
@@ -533,9 +542,9 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
         AiKnowledgeChunkDO withVector = insertChunk(9L, "甲", 1, 0, "v1");
         AiKnowledgeChunkDO withoutVector = insertChunk(9L, "乙", 2, 1, "");
 
-        indexService.deleteKnowledgeChunkVectorList(knowledge, List.of(withVector, withoutVector));
+        indexService.deleteKnowledgeChunkVectorList(knowledge, ImmutableList.of(withVector, withoutVector));
 
-        verify(vectorStore).delete(List.of("v1")); // 只处理有向量编号的
+        verify(vectorStore).delete(ImmutableList.of("v1")); // 只处理有向量编号的
         assertEquals("", chunkMapper.selectById(withVector.getId()).getVectorId());
         assertEquals("", withVector.getVectorId()); // 入参上的向量编号同步清空
         verifyNoInteractions(keywordIndexer); // 不处理全文索引
@@ -556,11 +565,11 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
         AiKnowledgeChunkDO a = insertChunk(9L, "甲", 1, 0, "va");
         AiKnowledgeChunkDO b = insertChunk(9L, "乙", 2, 1, ""); // 停用的没有向量
 
-        indexService.deleteKnowledgeChunkIndexList(knowledge.getId(), List.of(a, b));
-        indexService.deleteKnowledgeChunkIndexList(knowledge.getId(), List.of()); // 空列表：空操作
+        indexService.deleteKnowledgeChunkIndexList(knowledge.getId(), ImmutableList.of(a, b));
+        indexService.deleteKnowledgeChunkIndexList(knowledge.getId(), ImmutableList.of()); // 空列表：空操作
 
-        verify(vectorStore).delete(List.of("va"));
-        verify(keywordIndexer, times(1)).deleteChunks(knowledge.getId(), List.of(a.getId(), b.getId()));
+        verify(vectorStore).delete(ImmutableList.of("va"));
+        verify(keywordIndexer, times(1)).deleteChunks(knowledge.getId(), ImmutableList.of(a.getId(), b.getId()));
     }
 
     @Test
@@ -568,11 +577,11 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
         when(knowledgeService.getKnowledge(knowledge.getId())).thenReturn(null);
         AiKnowledgeChunkDO a = insertChunk(9L, "甲", 1, 0, "va");
 
-        indexService.deleteKnowledgeChunkIndexList(knowledge.getId(), List.of(a));
+        indexService.deleteKnowledgeChunkIndexList(knowledge.getId(), ImmutableList.of(a));
 
         verify(modelService, never()).getOrCreateVectorStore(any(), any()); // 无法定位向量库，跳过向量
         verify(vectorStore, never()).delete(anyList());
-        verify(keywordIndexer).deleteChunks(knowledge.getId(), List.of(a.getId())); // 全文索引仍然删除
+        verify(keywordIndexer).deleteChunks(knowledge.getId(), ImmutableList.of(a.getId())); // 全文索引仍然删除
     }
 
     // ========== 知识库索引 ==========
@@ -588,7 +597,7 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
 
         indexService.reindexKnowledgeChunkByKnowledgeId(knowledge.getId(), 5L);
 
-        verify(oldStore).delete(List.of("old-a")); // 旧向量模型下的向量被清理
+        verify(oldStore).delete(ImmutableList.of("old-a")); // 旧向量模型下的向量被清理
         verify(vectorStore, times(1)).add(anyList()); // 只重写启用的
         assertFalse(chunkMapper.selectById(enabled.getId()).getVectorId().isEmpty());
         verify(keywordIndexer).rebuild(knowledge.getId());
@@ -602,7 +611,7 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
         indexService.reindexKnowledgeChunkByKnowledgeId(knowledge.getId(), null);
 
         verify(modelService, never()).getOrCreateVectorStore(eq(5L), any());
-        verify(vectorStore).delete(List.of("va"));
+        verify(vectorStore).delete(ImmutableList.of("va"));
         verify(vectorStore).add(anyList());
         verify(keywordIndexer, never()).rebuild(any()); // 向量模式不重建全文索引
     }
@@ -637,8 +646,6 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
      */
     @Nested
     class ParseTest {
-
-        private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 1, 2, 3, 4};
 
         private MockedStatic<HttpUtil> httpUtilMock;
         private HttpServer doclingServer;
@@ -694,26 +701,34 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
 
         private void handleDocling(HttpExchange exchange) throws IOException {
             String path = exchange.getRequestURI().getPath();
-            byte[] body = exchange.getRequestBody().readAllBytes();
+            byte[] body = IoUtil.readBytes(exchange.getRequestBody(), false);
             int status = 200;
             String response = "{}";
             switch (path) {
-                case "/health", "/ready" -> {
+                case "/health":
+                case "/ready":
                     if ("/health".equals(path)) {
                         doclingHealthRequests.incrementAndGet();
                         sleepQuietly(doclingHealthDelayMillis);
                     }
                     response = "{\"status\":\"ok\"}";
-                }
-                case "/version" -> response = "{\"docling-serve\":\"1.5.0\"}";
-                case "/v1/convert/file/async" -> {
+                    break;
+                case "/version":
+                    response = "{\"docling-serve\":\"1.5.0\"}";
+                    break;
+                case "/v1/convert/file/async":
                     doclingSubmits.add(new String(body, StandardCharsets.ISO_8859_1));
                     status = doclingSubmitStatus;
                     response = "{\"task_id\":\"t1\",\"task_status\":\"pending\"}";
-                }
-                case "/v1/status/poll/t1" -> response = "{\"task_status\":\"success\"}";
-                case "/v1/result/t1" -> response = doclingResult();
-                default -> status = 404;
+                    break;
+                case "/v1/status/poll/t1":
+                    response = "{\"task_status\":\"success\"}";
+                    break;
+                case "/v1/result/t1":
+                    response = doclingResult();
+                    break;
+                default:
+                    status = 404;
             }
             byte[] bytes = response.getBytes(StandardCharsets.UTF_8);
             exchange.sendResponseHeaders(status, bytes.length);
@@ -721,7 +736,7 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
             exchange.close();
         }
 
-        private static void sleepQuietly(long millis) {
+        private void sleepQuietly(long millis) {
             if (millis <= 0) {
                 return;
             }
@@ -732,7 +747,7 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
             }
         }
 
-        private static String doclingResult() {
+        private String doclingResult() {
             String uri = "data:image/png;base64," + Base64.getEncoder().encodeToString(PNG);
             String json = "{\"body\":{\"children\":[{\"$ref\":\"#/pictures/0\"},{\"$ref\":\"#/pictures/1\"}]},"
                     + "\"texts\":[{\"label\":\"text\",\"text\":\"x\"}],\"tables\":[{}],"
@@ -827,7 +842,7 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
             assertEquals(1, result.getTableCount());
             assertEquals(2, result.getImages().size());
             assertArrayEquals(PNG, result.getImages().get(0).getBytes());
-            var snapshot = result.getParseSnapshot();
+            Map<String, Object> snapshot = result.getParseSnapshot();
             assertEquals(2, snapshot.get("engine"));
             assertEquals(true, snapshot.get("ocrEnabled"));
             assertEquals(true, snapshot.get("tableStructureEnabled"));
@@ -891,7 +906,7 @@ public class AiKnowledgeIndexServiceImplTest extends BaseDbUnitTest {
             assertEquals("placeholder", result.getParseSnapshot().get("imageExportMode"));
             assertEquals(false, result.getParseSnapshot().get("imageExtractEnabled"));
             assertEquals(false, result.getParseSnapshot().get("ocrEnabled"));
-            assertEquals(List.of(), result.getParseSnapshot().get("ocrLang"), "扫描页 OCR 关闭时不发送语言");
+            assertEquals(ImmutableList.of(), result.getParseSnapshot().get("ocrLang"), "扫描页 OCR 关闭时不发送语言");
             String submit = doclingSubmits.get(0);
             assertTrue(submit.contains("name=\"image_export_mode\"\r\n\r\nplaceholder\r\n"));
             assertTrue(submit.contains("name=\"do_ocr\"\r\n\r\nfalse\r\n"));

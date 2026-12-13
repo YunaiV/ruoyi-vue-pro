@@ -14,6 +14,7 @@ import com.google.common.collect.ImmutableSet;
 import lombok.Value;
 import lombok.experimental.Accessors;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
@@ -21,6 +22,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -258,10 +260,10 @@ public class BaiduOcrModel implements OcrModel {
                     .body(String.class);
         } catch (RestClientResponseException ex) {
             // 换 token 失败时返回 {"error":"invalid_client","error_description":"..."}，4xx 表示 API Key / Secret Key 不正确
-            int status = ex.getStatusCode().value();
-            OcrException.Type type = ex.getStatusCode().is4xxClientError() && status != HttpStatus.TOO_MANY_REQUESTS.value()
+            int status = ex.getRawStatusCode();
+            OcrException.Type type = HttpStatusCode.valueOf(status).is4xxClientError() && status != HttpStatus.TOO_MANY_REQUESTS.value()
                     ? OcrException.Type.AUTH_FAILED : OcrUtils.typeOfHttpStatus(status);
-            throw buildTokenException(type, JsonUtils.parseObjectQuietly(ex.getResponseBodyAsString(), JsonNode.class),
+            throw buildTokenException(type, JsonUtils.parseObjectQuietly(ex.getResponseBodyAsString(StandardCharsets.UTF_8), JsonNode.class),
                     "HTTP " + status);
         } catch (RestClientException ex) {
             throw OcrUtils.convertRestClientException(PLATFORM, ex, clientId, clientSecret);

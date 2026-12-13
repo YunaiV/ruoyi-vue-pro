@@ -33,9 +33,13 @@ import cn.iocoder.yudao.module.ai1.util.AiImageUtils;
 import com.alibaba.cloud.ai.model.RerankModel;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import com.sun.net.httpserver.HttpServer;
 import com.volcengine.ark.runtime.model.images.generation.ImagesResponse;
 import com.volcengine.ark.runtime.service.ArkService;
+import lombok.Value;
+import lombok.experimental.Accessors;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -82,6 +86,7 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.MODEL_PROVIDER_HEADERS_NOT_SUPPORTED;
@@ -330,7 +335,7 @@ public class AiModelFactoryImplTest {
         modelA.call(new ImagePrompt("一只猫", StabilityAiImageOptions.builder().model("model-a").build()));
         modelB.call(new ImagePrompt("一只狗", StabilityAiImageOptions.builder().model("model-b").build()));
         // 断言：各自使用自己的模型拼接请求路径，不会串用
-        assertEquals(List.of("/v1/generation/model-a/text-to-image", "/v1/generation/model-b/text-to-image"),
+        assertEquals(ImmutableList.of("/v1/generation/model-a/text-to-image", "/v1/generation/model-b/text-to-image"),
                 paths());
     }
 
@@ -343,7 +348,7 @@ public class AiModelFactoryImplTest {
         // 调用
         imageModel.call(new ImagePrompt("一只猫", StabilityAiImageOptions.builder().build()));
         // 断言：使用默认模型
-        assertEquals(List.of("/v1/generation/" + StabilityAiApi.DEFAULT_IMAGE_MODEL + "/text-to-image"), paths());
+        assertEquals(ImmutableList.of("/v1/generation/" + StabilityAiApi.DEFAULT_IMAGE_MODEL + "/text-to-image"), paths());
     }
 
     @Test
@@ -356,11 +361,11 @@ public class AiModelFactoryImplTest {
         assertSame(arkService, modelFactory.getOrCreateArkService("sk-ark-test", url));
         assertNotSame(arkService, modelFactory.getOrCreateArkService("sk-ark-other", url));
         AiImageDO image = new AiImageDO().setModel("doubao-seedream-5-0-flash-260915").setPrompt("一只猫")
-                .setInputImages(List.of(new AiImageDO.InputImage(AiImageInputRoleEnum.REFERENCE.getRole(), "https://file/1.png")))
+                .setInputImages(ImmutableList.of(new AiImageDO.InputImage(AiImageInputRoleEnum.REFERENCE.getRole(), "https://file/1.png")))
                 .setSeedreamOptions(new AiImageDO.SeedreamOptions().setSize("2K").setWatermark(false));
         ImagesResponse response = arkService.generateImages(AiImageUtils.buildSeedreamRequest(image));
         // 断言：请求自定义 URL 的路径，并解析返回
-        assertEquals(List.of("/api/v3/images/generations"), paths());
+        assertEquals(ImmutableList.of("/api/v3/images/generations"), paths());
         assertTrue(requests.get(0).body().contains("\"model\":\"doubao-seedream-5-0-flash-260915\""));
         assertTrue(requests.get(0).body().contains("\"size\":\"2K\""));
         assertTrue(requests.get(0).body().contains("\"image\":[\"https://file/1.png\"]"));
@@ -386,22 +391,22 @@ public class AiModelFactoryImplTest {
         ChatResponse response = model.call(new Prompt(new UserMessage("你好")));
         // 断言：请求不压缩的响应，完整解析
         assertEquals("ok", response.getResult().getOutput().getText());
-        assertEquals(List.of("identity"), acceptEncodings());
+        assertEquals(ImmutableList.of("identity"), acceptEncodings());
     }
 
     @Test
     public void testDeepSeekCall_identityWithReasoning() {
         // 准备参数：思考参数在本次请求的 extraBody 中，供应商 Header、Accept-Encoding: identity 不受影响
         DeepSeekChatModel model = buildDeepSeekModel(AiModelFactoryImpl.buildDeepSeekApiBuilder("test-key",
-                Map.of("X-Provider", "provider")).baseUrl(baseUrl).build());
-        Map<String, Object> enabled = Map.of("thinking", Map.of("type", "enabled"));
+                ImmutableMap.of("X-Provider", "provider")).baseUrl(baseUrl).build());
+        Map<String, Object> enabled = ImmutableMap.of("thinking", ImmutableMap.of("type", "enabled"));
 
         // 调用
         ChatResponse response = model.call(new Prompt(new UserMessage("你好"), AiChatUtils.buildChatOptions(
                 AiPlatformEnum.DEEPSEEK, "deepseek-chat", 0.7, 1024, null, null, false, enabled)));
         // 断言
         assertEquals("ok", response.getResult().getOutput().getText());
-        assertEquals(List.of("identity"), acceptEncodings());
+        assertEquals(ImmutableList.of("identity"), acceptEncodings());
         assertEquals("Bearer test-key", requests.get(0).authorization());
         assertEquals("provider", requests.get(0).provider());
         assertEquals("enabled", requests.get(0).json().at("/thinking/type").asText());
@@ -445,7 +450,7 @@ public class AiModelFactoryImplTest {
             ChatResponse response = model.call(new Prompt(new UserMessage("你好")));
             // 断言
             assertEquals("ok", response.getResult().getOutput().getText(), url);
-            assertEquals(List.of("/v1/chat/completions"), paths(), url);
+            assertEquals(ImmutableList.of("/v1/chat/completions"), paths(), url);
         }
     }
 
@@ -582,7 +587,7 @@ public class AiModelFactoryImplTest {
     @ValueSource(strings = {"", "/v1/", "/proxy/v1"})
     public void testStream_endpointAndReasoningDeltas(String prefix) {
         // 准备参数
-        scriptedResponses = List.of(reasoningStream());
+        scriptedResponses = ImmutableList.of(reasoningStream());
         ChatModel model = modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "test-key", baseUrl + prefix);
 
         // 调用
@@ -603,7 +608,7 @@ public class AiModelFactoryImplTest {
     @ValueSource(strings = {"想|完", "想", "想| |\n|完"})
     public void testStream_toolLoopReasoningPerCompletion(String secondRound) {
         // 准备参数：第一轮推理“想”后调用工具；第二轮是新的 completion，推理从头累计
-        List<String> fragments = List.of(secondRound.split("\\|", -1));
+        List<String> fragments = ImmutableList.copyOf(secondRound.split("\\|", -1));
         AtomicInteger toolCalls = new AtomicInteger();
         ToolCallback tool = FunctionToolCallback.builder("probe_tool", (String value) -> {
             toolCalls.incrementAndGet();
@@ -611,13 +616,13 @@ public class AiModelFactoryImplTest {
         }).inputType(String.class).description("探针工具").build();
         StringBuilder round2 = new StringBuilder(sse("round-2", "{\"role\":\"assistant\",\"reasoning_content\":\"\"}"));
         for (String fragment : fragments) {
-            round2.append(sse("round-2", JsonUtils.toJsonString(Map.of("reasoning_content", fragment))));
+            round2.append(sse("round-2", JsonUtils.toJsonString(ImmutableMap.of("reasoning_content", fragment))));
         }
         // 同一 completion 内后续分片的累计推理不变，不应重复输出
         round2.append(sse("round-2", "{\"content\":\"你好\"}"))
                 .append(sse("round-2", "{\"reasoning_content\":\"\"}"))
                 .append("data: [DONE]\n\n");
-        scriptedResponses = List.of(sse("round-1", "{\"role\":\"assistant\",\"reasoning_content\":\"想\"}")
+        scriptedResponses = ImmutableList.of(sse("round-1", "{\"role\":\"assistant\",\"reasoning_content\":\"想\"}")
                 + toolCallSse("round-1", "probe_tool", "\"probe\""), round2.toString());
         ChatModel model = modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "test-key", baseUrl);
 
@@ -628,7 +633,7 @@ public class AiModelFactoryImplTest {
                 .stream().chatResponse().collectList().block(Duration.ofSeconds(30));
         // 断言：两轮推理各自取增量，保留两轮；工具执行 1 次、请求 2 次
         assertNotNull(chunks);
-        List<String> expected = new ArrayList<>(List.of("想"));
+        List<String> expected = new ArrayList<>(ImmutableList.of("想"));
         expected.addAll(fragments);
         assertEquals(String.join("", expected), thinking(chunks));
         assertEquals("你好", content(chunks));
@@ -646,8 +651,8 @@ public class AiModelFactoryImplTest {
         // 准备参数：同一个客户端，依次使用开启（含覆盖 temperature）、关闭、未配置三种思考参数
         ChatModel model = modelFactory.getOrCreateChatModel(AiPlatformEnum.MOONSHOT, "reasoning-key", baseUrl);
         assertSame(model, modelFactory.getOrCreateChatModel(AiPlatformEnum.MOONSHOT, "reasoning-key", baseUrl));
-        Map<String, Object> enabled = Map.of("thinking", Map.of("type", "enabled"), "temperature", 1.0);
-        Map<String, Object> disabled = Map.of("thinking", Map.of("type", "disabled"));
+        Map<String, Object> enabled = ImmutableMap.of("thinking", ImmutableMap.of("type", "enabled"), "temperature", 1.0);
+        Map<String, Object> disabled = ImmutableMap.of("thinking", ImmutableMap.of("type", "disabled"));
 
         // 调用：同步、流式交替
         assertEquals("ok", model.call(new Prompt(new UserMessage("一"), moonshotOptions(null, enabled)))
@@ -679,7 +684,7 @@ public class AiModelFactoryImplTest {
         for (int i = 0; i < 8; i++) {
             String type = i % 2 == 0 ? "enabled" : "disabled";
             Prompt prompt = new Prompt(new UserMessage(type),
-                    moonshotOptions(null, Map.of("thinking", Map.of("type", type))));
+                    moonshotOptions(null, ImmutableMap.of("thinking", ImmutableMap.of("type", type))));
             futures.add(CompletableFuture.supplyAsync(() -> model.call(prompt)));
         }
 
@@ -700,8 +705,8 @@ public class AiModelFactoryImplTest {
             toolCalls.incrementAndGet();
             return "tool:" + value;
         }).inputType(String.class).description("探针工具").build();
-        ChatOptions options = moonshotOptions(List.of(tool), Map.of("thinking", Map.of("type", "enabled")));
-        scriptedResponses = List.of(CHAT_TOOL_CALL_RESPONSE, CHAT_RESPONSE,
+        ChatOptions options = moonshotOptions(ImmutableList.of(tool), ImmutableMap.of("thinking", ImmutableMap.of("type", "enabled")));
+        scriptedResponses = ImmutableList.of(CHAT_TOOL_CALL_RESPONSE, CHAT_RESPONSE,
                 toolCallSse("round-1", "probe_tool", "\"probe\""), CHAT_STREAM_RESPONSE);
         ChatModel model = modelFactory.getOrCreateChatModel(AiPlatformEnum.MOONSHOT, "tool-key", baseUrl);
 
@@ -731,7 +736,7 @@ public class AiModelFactoryImplTest {
         ChatModel model = modelFactory.getOrCreateChatModel(AiPlatformEnum.MOONSHOT, "image-key", baseUrl);
         UserMessage message = UserMessage.builder().text("描述图片")
                 .media(new Media(MimeTypeUtils.IMAGE_PNG, URI.create("https://files.example.invalid/cat.png"))).build();
-        ChatOptions options = moonshotOptions(null, Map.of("thinking", Map.of("type", "enabled")));
+        ChatOptions options = moonshotOptions(null, ImmutableMap.of("thinking", ImmutableMap.of("type", "enabled")));
 
         // 调用：同步、流式
         model.call(new Prompt(message, options));
@@ -775,7 +780,7 @@ public class AiModelFactoryImplTest {
                 null, 1L));
         // 只有 {session} Header、但没有会话编号：没有实际发出的 Header，等同于无 Header
         assertSame(plain, modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "cache-key", baseUrl,
-                Map.of("X-Session", "{session}"), null));
+                ImmutableMap.of("X-Session", "{session}"), null));
 
         // 使用 {session}：同一会话复用，不同会话隔离
         ChatModel session1 = modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "cache-key", baseUrl,
@@ -787,7 +792,7 @@ public class AiModelFactoryImplTest {
                 headers(), 2L));
 
         // 不使用 {session}：跨会话复用
-        Map<String, String> staticHeaders = Map.of("X-Provider", "provider");
+        Map<String, String> staticHeaders = ImmutableMap.of("X-Provider", "provider");
         ChatModel shared = modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "cache-key", baseUrl,
                 staticHeaders, 1L);
         assertNotSame(plain, shared);
@@ -795,9 +800,9 @@ public class AiModelFactoryImplTest {
                 staticHeaders, 2L));
         // Header 名称大小写、顺序不同视为同一配置；值变化、密钥变化都是新实例
         assertSame(shared, modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "cache-key", baseUrl,
-                Map.of("x-provider", "provider"), 3L));
+                ImmutableMap.of("x-provider", "provider"), 3L));
         assertNotSame(shared, modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "cache-key", baseUrl,
-                Map.of("X-Provider", "changed"), 1L));
+                ImmutableMap.of("X-Provider", "changed"), 1L));
         assertNotSame(shared, modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "cache-key-2", baseUrl,
                 staticHeaders, 1L));
     }
@@ -806,13 +811,13 @@ public class AiModelFactoryImplTest {
     public void testChatModelCache_headerChangeSendsNewHeader() {
         // 准备参数
         modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "test-key", baseUrl,
-                Map.of("X-Provider", "provider"), 1L).call(new Prompt(new UserMessage("你好")));
+                ImmutableMap.of("X-Provider", "provider"), 1L).call(new Prompt(new UserMessage("你好")));
 
         // 调用：Header 变化后重新获取
         modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "test-key", baseUrl,
-                Map.of("X-Provider", "changed"), 1L).call(new Prompt(new UserMessage("你好")));
+                ImmutableMap.of("X-Provider", "changed"), 1L).call(new Prompt(new UserMessage("你好")));
         // 断言：新配置立即生效
-        assertEquals(List.of("provider", "changed"), requests.stream().map(Request::provider).toList());
+        assertEquals(ImmutableList.of("provider", "changed"), requests.stream().map(Request::provider).collect(Collectors.toList()));
     }
 
     @Test
@@ -822,14 +827,14 @@ public class AiModelFactoryImplTest {
 
         // 断言：只有 {session} Header 时等同于无 Header；Header 相同复用，变化后是新实例
         assertSame(plain, modelFactory.getOrCreateEmbeddingModel(AiPlatformEnum.OPENAI, "cache-key", baseUrl,
-                Map.of("X-Session", "{session}"), "m"));
+                ImmutableMap.of("X-Session", "{session}"), "m"));
         EmbeddingModel withHeader = modelFactory.getOrCreateEmbeddingModel(AiPlatformEnum.OPENAI, "cache-key", baseUrl,
-                Map.of("X-Provider", "provider"), "m");
+                ImmutableMap.of("X-Provider", "provider"), "m");
         assertNotSame(plain, withHeader);
         assertSame(withHeader, modelFactory.getOrCreateEmbeddingModel(AiPlatformEnum.OPENAI, "cache-key", baseUrl,
-                Map.of("X-Provider", "provider"), "m"));
+                ImmutableMap.of("X-Provider", "provider"), "m"));
         assertNotSame(withHeader, modelFactory.getOrCreateEmbeddingModel(AiPlatformEnum.OPENAI, "cache-key", baseUrl,
-                Map.of("X-Provider", "changed"), "m"));
+                ImmutableMap.of("X-Provider", "changed"), "m"));
     }
 
     @Test
@@ -852,23 +857,23 @@ public class AiModelFactoryImplTest {
         RerankModel plain = modelFactory.getOrCreateRerankModel(AiPlatformEnum.SILICONFLOW, "cache-key", baseUrl, null, "m");
 
         // 断言：配置相同复用（空 Header 等同于没有）；密钥、地址、模型、Header 任一变化后是新实例
-        assertSame(plain, modelFactory.getOrCreateRerankModel(AiPlatformEnum.SILICONFLOW, "cache-key", baseUrl, Map.of(), "m"));
+        assertSame(plain, modelFactory.getOrCreateRerankModel(AiPlatformEnum.SILICONFLOW, "cache-key", baseUrl, ImmutableMap.of(), "m"));
         assertNotSame(plain, modelFactory.getOrCreateRerankModel(AiPlatformEnum.SILICONFLOW, "other-key", baseUrl, null, "m"));
         assertNotSame(plain, modelFactory.getOrCreateRerankModel(AiPlatformEnum.SILICONFLOW, "cache-key", baseUrl + "/v1", null, "m"));
         assertNotSame(plain, modelFactory.getOrCreateRerankModel(AiPlatformEnum.SILICONFLOW, "cache-key", baseUrl, null, "m2"));
         RerankModel withHeader = modelFactory.getOrCreateRerankModel(AiPlatformEnum.SILICONFLOW, "cache-key", baseUrl,
-                Map.of("X-Provider", "provider"), "m");
+                ImmutableMap.of("X-Provider", "provider"), "m");
         assertNotSame(plain, withHeader);
         assertSame(withHeader, modelFactory.getOrCreateRerankModel(AiPlatformEnum.SILICONFLOW, "cache-key", baseUrl,
-                Map.of("X-Provider", "provider"), "m"));
+                ImmutableMap.of("X-Provider", "provider"), "m"));
         assertNotSame(withHeader, modelFactory.getOrCreateRerankModel(AiPlatformEnum.SILICONFLOW, "cache-key", baseUrl,
-                Map.of("X-Provider", "changed"), "m"));
+                ImmutableMap.of("X-Provider", "changed"), "m"));
     }
 
     @Test
     public void testChatModelCache_baseUrlAndHeaderChange() {
         // 准备参数
-        Map<String, String> headers = Map.of("X-Provider", "provider");
+        Map<String, String> headers = ImmutableMap.of("X-Provider", "provider");
         ChatModel chat = modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "test-key", baseUrl, headers, 42L);
         assertSame(chat, modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "test-key", baseUrl, headers, 42L));
 
@@ -882,7 +887,7 @@ public class AiModelFactoryImplTest {
 
         // 调用：请求 Header 变化
         ChatModel changedHeader = modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, "test-key",
-                baseUrl + "/proxy/v1", Map.of("X-Provider", "changed"), 42L);
+                baseUrl + "/proxy/v1", ImmutableMap.of("X-Provider", "changed"), 42L);
         changedHeader.stream(new Prompt(new UserMessage("当前消息"))).collectList().block(Duration.ofSeconds(30));
         // 断言
         assertNotSame(changedUrl, changedHeader);
@@ -895,17 +900,17 @@ public class AiModelFactoryImplTest {
     public void testEmbeddingModelCache_baseUrlAndHeaderChange() {
         // 准备参数
         EmbeddingModel embedding = modelFactory.getOrCreateEmbeddingModel(AiPlatformEnum.OPENAI, "test-key", baseUrl,
-                Map.of("X-Provider", "provider"), "test-model");
+                ImmutableMap.of("X-Provider", "provider"), "test-model");
         embedding.embed("旧配置");
 
         // 调用：接口地址、请求 Header 变化
         EmbeddingModel changed = modelFactory.getOrCreateEmbeddingModel(AiPlatformEnum.OPENAI, "test-key",
-                baseUrl + "/proxy/v1", Map.of("X-Provider", "changed"), "test-model");
+                baseUrl + "/proxy/v1", ImmutableMap.of("X-Provider", "changed"), "test-model");
         changed.embed("新配置");
         // 断言
         assertNotSame(embedding, changed);
         assertSame(changed, modelFactory.getOrCreateEmbeddingModel(AiPlatformEnum.OPENAI, "test-key",
-                baseUrl + "/proxy/v1", Map.of("X-Provider", "changed"), "test-model"));
+                baseUrl + "/proxy/v1", ImmutableMap.of("X-Provider", "changed"), "test-model"));
         assertEquals(2, requests.size());
         assertEquals("/v1/embeddings", requests.get(0).path());
         assertEquals("provider", requests.get(0).provider());
@@ -920,11 +925,11 @@ public class AiModelFactoryImplTest {
     public void testUnsupportedPlatform() {
         // 对话：智谱走 Spring AI 自动配置的客户端，暂不支持自定义 Header，直接拒绝，不静默丢弃
         assertServiceException(() -> modelFactory.getOrCreateChatModel(AiPlatformEnum.ZHIPU, "sk", baseUrl,
-                Map.of("X-Provider", "provider"), 1L), MODEL_PROVIDER_HEADERS_NOT_SUPPORTED,
+                ImmutableMap.of("X-Provider", "provider"), 1L), MODEL_PROVIDER_HEADERS_NOT_SUPPORTED,
                 AiPlatformEnum.ZHIPU.getName());
         // 向量：通义
         assertServiceException(() -> modelFactory.getOrCreateEmbeddingModel(AiPlatformEnum.ALIBABA, "sk", baseUrl,
-                Map.of("X-Provider", "provider"), "text-embedding-v3"), MODEL_PROVIDER_HEADERS_NOT_SUPPORTED,
+                ImmutableMap.of("X-Provider", "provider"), "text-embedding-v3"), MODEL_PROVIDER_HEADERS_NOT_SUPPORTED,
                 AiPlatformEnum.ALIBABA.getName());
         assertTrue(requests.isEmpty());
     }
@@ -932,11 +937,11 @@ public class AiModelFactoryImplTest {
     // ========== 工具方法 ==========
 
     private List<String> paths() {
-        return requests.stream().map(Request::path).toList();
+        return requests.stream().map(Request::path).collect(Collectors.toList());
     }
 
     private List<String> acceptEncodings() {
-        return requests.stream().map(request -> String.valueOf(request.acceptEncoding())).toList();
+        return requests.stream().map(request -> String.valueOf(request.acceptEncoding())).collect(Collectors.toList());
     }
 
     private static Map<String, String> headers() {
@@ -990,8 +995,8 @@ public class AiModelFactoryImplTest {
     }
 
     private static String toolCallSse(String id, String name, String arguments) {
-        String delta = JsonUtils.toJsonString(Map.of("role", "assistant", "tool_calls", List.of(Map.of(
-                "index", 0, "id", "call-probe", "type", "function", "function", Map.of(
+        String delta = JsonUtils.toJsonString(ImmutableMap.of("role", "assistant", "tool_calls", ImmutableList.of(ImmutableMap.of(
+                "index", 0, "id", "call-probe", "type", "function", "function", ImmutableMap.of(
                         "name", name, "arguments", arguments)))));
         return sse(id, delta)
                 + "data: {\"id\":\"" + id + "\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"test-model\","
@@ -999,8 +1004,18 @@ public class AiModelFactoryImplTest {
                 + "data: [DONE]\n\n";
     }
 
-    private record Request(String path, String authorization, String provider, String session,
-                           String acceptEncoding, String apiKey, String query, String body) {
+    @Value
+    @Accessors(fluent = true)
+    private static class Request {
+
+        String path;
+        String authorization;
+        String provider;
+        String session;
+        String acceptEncoding;
+        String apiKey;
+        String query;
+        String body;
 
         JsonNode json() {
             return JsonUtils.parseTree(body);

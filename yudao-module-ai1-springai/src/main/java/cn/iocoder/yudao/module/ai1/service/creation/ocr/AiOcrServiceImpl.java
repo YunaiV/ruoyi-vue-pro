@@ -18,7 +18,7 @@ import cn.iocoder.yudao.module.ai1.framework.ai.core.ocr.OcrPrompt;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai1.util.FileTypeUtils;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
-import jakarta.annotation.Resource;
+import javax.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.content.Media;
 import org.springframework.core.io.ByteArrayResource;

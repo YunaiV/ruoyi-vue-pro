@@ -1,8 +1,8 @@
 package cn.iocoder.yudao.module.ai1.controller.admin.knowledge.vo.knowledge;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotNull;
+import javax.validation.Valid;
+import javax.validation.constraints.NotNull;
 import lombok.Data;
 
 @Schema(description = "管理后台 - AI 知识库保存检索配置（召回测试“保存为库配置”）Request VO")

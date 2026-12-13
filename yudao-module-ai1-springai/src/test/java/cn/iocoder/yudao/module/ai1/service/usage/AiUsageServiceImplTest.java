@@ -18,10 +18,10 @@ import cn.iocoder.yudao.module.ai1.dal.mysql.session.AiSessionMessageMapper;
 import cn.iocoder.yudao.module.ai1.enums.requestlog.AiRequestLogBizTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.requestlog.AiRequestLogStatusEnum;
 import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
-import jakarta.annotation.Resource;
+import javax.annotation.Resource;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.boot.test.mock.mockito.MockBean;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -58,7 +58,7 @@ public class AiUsageServiceImplTest extends BaseDbUnitTest {
     @Resource
     private AiSessionMessageMapper sessionMessageMapper;
 
-    @MockitoBean
+    @MockBean
     private AiAgentService agentService;
 
     /**
@@ -442,11 +442,11 @@ public class AiUsageServiceImplTest extends BaseDbUnitTest {
         reqVO.setDimension(AiUsageReqVO.DIMENSION_AGENT);
         reqVO.setPageSize(PageParam.PAGE_SIZE_NONE);
         List<AiUsageDetailRespVO> list = usageService.getUsageDetailPage(reqVO).getList();
-        AiUsageDetailRespVO agent1 = list.stream().filter(detail -> detail.getAgentId() == 1L).findFirst().orElseThrow();
+        AiUsageDetailRespVO agent1 = list.stream().filter(detail -> detail.getAgentId() == 1L).findFirst().get();
         assertEquals(2L, agent1.getCacheCoveredRequestCount());
         assertEquals(2L, agent1.getCacheEligibleRequestCount());
         assertEquals(new BigDecimal("26.67"), agent1.getCacheHitRate());
-        AiUsageDetailRespVO agent2 = list.stream().filter(detail -> detail.getAgentId() == 2L).findFirst().orElseThrow();
+        AiUsageDetailRespVO agent2 = list.stream().filter(detail -> detail.getAgentId() == 2L).findFirst().get();
         assertEquals(0L, agent2.getCacheCoveredRequestCount());
         assertEquals(2L, agent2.getCacheEligibleRequestCount());
         assertNull(agent2.getCacheHitRate());
@@ -619,12 +619,12 @@ public class AiUsageServiceImplTest extends BaseDbUnitTest {
         PageResult<AiUsageDetailRespVO> page = usageService.getUsageDetailPage(reqVO);
         // 断言：模型 7 只有用量未知的请求，模型 8 明确为 0
         assertEquals(2L, page.getTotal());
-        AiUsageDetailRespVO model7 = page.getList().stream().filter(o -> o.getModelId() == 7L).findFirst().orElseThrow();
+        AiUsageDetailRespVO model7 = page.getList().stream().filter(o -> o.getModelId() == 7L).findFirst().get();
         assertEquals(1L, model7.getRequestCount());
         assertNull(model7.getInputTokens());
         assertNull(model7.getOutputTokens());
         assertNull(model7.getTotalTokens());
-        AiUsageDetailRespVO model8 = page.getList().stream().filter(o -> o.getModelId() == 8L).findFirst().orElseThrow();
+        AiUsageDetailRespVO model8 = page.getList().stream().filter(o -> o.getModelId() == 8L).findFirst().get();
         assertEquals(0L, model8.getInputTokens());
         assertEquals(0L, model8.getTotalTokens());
     }

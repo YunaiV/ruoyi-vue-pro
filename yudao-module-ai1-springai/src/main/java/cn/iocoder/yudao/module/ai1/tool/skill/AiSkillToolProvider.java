@@ -7,7 +7,7 @@ import cn.iocoder.yudao.module.ai1.service.skill.AiSkillFileService;
 import cn.iocoder.yudao.module.ai1.service.skill.AiSkillService;
 import cn.iocoder.yudao.module.ai1.tool.AiToolContext;
 import cn.iocoder.yudao.module.ai1.tool.AiToolProvider;
-import jakarta.annotation.Resource;
+import javax.annotation.Resource;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.stereotype.Component;
 

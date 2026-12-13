@@ -8,7 +8,7 @@ import cn.iocoder.yudao.module.ai1.controller.admin.mcp.vo.AiMcpTestReqVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.mcp.AiMcpDO;
 import io.modelcontextprotocol.spec.McpSchema;
-import jakarta.validation.Valid;
+import javax.validation.Valid;
 
 import java.util.Collection;
 import java.util.List;

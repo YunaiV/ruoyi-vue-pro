@@ -15,6 +15,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.DataBufferUtils;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.reactive.function.client.WebClient;
@@ -166,12 +167,12 @@ public class AiKeenableWebSearchClient implements AiWebSearchClient {
                     .uri(uri)
                     .bodyValue(body)
                     .exchangeToMono(response -> {
-                        if (response.statusCode().is2xxSuccessful()) {
+                        if (HttpStatusCode.valueOf(response.rawStatusCode()).is2xxSuccessful()) {
                             return response.toEntity(responseType);
                         }
                         // 不使用响应体：读到第一段（或结束）后取消读取，由 WebClient 关闭连接，避免响应体不结束时占用连接
                         return response.bodyToFlux(DataBuffer.class).take(1).doOnNext(DataBufferUtils::release)
-                                .then().thenReturn(ResponseEntity.status(response.statusCode().value()).<T>build());
+                                .then().thenReturn(ResponseEntity.status(response.rawStatusCode()).<T>build());
                     })
                     .timeout(timeout)
                     .block();
@@ -182,7 +183,7 @@ public class AiKeenableWebSearchClient implements AiWebSearchClient {
         if (entity == null) {
             throw buildException(uri, "empty response");
         }
-        int status = entity.getStatusCode().value();
+        int status = entity.getStatusCodeValue();
         if (status == HttpStatus.TOO_MANY_REQUESTS.value()) {
             throw buildException(uri, "status = 429, rate limited");
         }

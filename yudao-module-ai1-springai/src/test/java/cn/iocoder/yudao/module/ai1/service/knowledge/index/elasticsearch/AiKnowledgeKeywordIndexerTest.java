@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.ai1.service.knowledge.index.elasticsearch;
 
+import cn.hutool.core.io.IoUtil;
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
@@ -12,9 +14,10 @@ import cn.iocoder.yudao.module.ai1.enums.knowledge.AiKnowledgeSearchIndexStatusE
 import cn.iocoder.yudao.module.ai1.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai1.service.knowledge.search.bo.AiKnowledgeKeywordHitBO;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.google.common.collect.ImmutableList;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
-import jakarta.annotation.Resource;
+import javax.annotation.Resource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -106,7 +109,7 @@ public class AiKnowledgeKeywordIndexerTest {
         when(chunkMapper.selectByIds(anyCollection())).thenAnswer(invocation -> {
             Collection<?> ids = invocation.getArgument(0);
             synchronized (dbChunks) {
-                return dbChunks.values().stream().filter(chunk -> ids.contains(chunk.getId())).toList();
+                return dbChunks.values().stream().filter(chunk -> ids.contains(chunk.getId())).collect(Collectors.toList());
             }
         });
     }
@@ -120,7 +123,7 @@ public class AiKnowledgeKeywordIndexerTest {
         String path = exchange.getRequestURI().getPath();
         String query = exchange.getRequestURI().getQuery();
         String method = exchange.getRequestMethod();
-        String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+        String body = new String(IoUtil.readBytes(exchange.getRequestBody(), false), StandardCharsets.UTF_8);
         requests.add(method + " " + path + (query != null ? "?" + query : "") + " | " + body);
         int status = 200;
         String response = "{}";
@@ -854,7 +857,7 @@ public class AiKnowledgeKeywordIndexerTest {
             AiKnowledgeChunkDO chunk = new AiKnowledgeChunkDO().setKnowledgeId(knowledge.getId()).setDocumentId(9L)
                     .setContent(content).setContentLength(content.length()).setTokens(content.length())
                     .setVectorId("").setRetrievalCount(0).setStatus(0).setSort(1)
-                    .setContentHash("h".repeat(64)).setSource(10);
+                    .setContentHash(StrUtil.repeat("h", 64)).setSource(10);
             chunkMapper.insert(chunk);
             return chunk;
         }
@@ -865,7 +868,7 @@ public class AiKnowledgeKeywordIndexerTest {
         private List<Integer> committedIndexStatuses() throws SQLException {
             List<Integer> statuses = new ArrayList<>();
             try (Connection first = dataSource.getConnection(); Connection second = dataSource.getConnection()) {
-                for (Connection connection : List.of(first, second)) {
+                for (Connection connection : ImmutableList.of(first, second)) {
                     try (PreparedStatement statement = connection.prepareStatement(
                             "SELECT \"search_index_status\" FROM \"ai1_knowledge\" WHERE \"id\" = ?")) {
                         statement.setLong(1, knowledge.getId());
@@ -1021,7 +1024,7 @@ public class AiKnowledgeKeywordIndexerTest {
             // 事务已提交、分段已入库；索引写入失败发生在提交后的回调里
             assertEquals(1, requestsOf("POST /_bulk").size());
             assertFalse(indexer.isAvailable());
-            assertEquals(List.of(AiKnowledgeSearchIndexStatusEnum.FAILED.getValue(), AiKnowledgeSearchIndexStatusEnum.FAILED.getValue()),
+            assertEquals(ImmutableList.of(AiKnowledgeSearchIndexStatusEnum.FAILED.getValue(), AiKnowledgeSearchIndexStatusEnum.FAILED.getValue()),
                     committedIndexStatuses(), "提交后的回调把索引状态置为失败，并已落库");
         }
 
@@ -1037,7 +1040,7 @@ public class AiKnowledgeKeywordIndexerTest {
 
             assertEquals(1, requestsOf("POST /yudao_ai1_knowledge_chunk/_delete_by_query").size());
             assertNull(chunkMapper.selectById(chunk.getId()));
-            assertEquals(List.of(AiKnowledgeSearchIndexStatusEnum.FAILED.getValue(), AiKnowledgeSearchIndexStatusEnum.FAILED.getValue()),
+            assertEquals(ImmutableList.of(AiKnowledgeSearchIndexStatusEnum.FAILED.getValue(), AiKnowledgeSearchIndexStatusEnum.FAILED.getValue()),
                     committedIndexStatuses(), "提交后的回调把索引状态置为失败，并已落库");
         }
 
@@ -1047,7 +1050,7 @@ public class AiKnowledgeKeywordIndexerTest {
 
             assertFalse(indexer.indexChunks(knowledge, Collections.singletonList(insertChunk("写入失败"))));
 
-            assertEquals(List.of(AiKnowledgeSearchIndexStatusEnum.FAILED.getValue(), AiKnowledgeSearchIndexStatusEnum.FAILED.getValue()),
+            assertEquals(ImmutableList.of(AiKnowledgeSearchIndexStatusEnum.FAILED.getValue(), AiKnowledgeSearchIndexStatusEnum.FAILED.getValue()),
                     committedIndexStatuses());
         }
 
@@ -1184,17 +1187,17 @@ public class AiKnowledgeKeywordIndexerTest {
             doThrow(new IllegalStateException("模拟读取分段时数据库故障")).when(chunkMapper).selectList(any(LambdaQueryWrapperX.class));
             indexer.rebuild(KNOWLEDGE_A);
             assertEquals(AiKnowledgeSearchIndexStatusEnum.FAILED, statusOf(KNOWLEDGE_A));
-            assertEquals(List.of(11L), search(KNOWLEDGE_A, "GENONE"));
-            assertEquals(List.of(13L), search(KNOWLEDGE_A, "GHOSTWORD"));
+            assertEquals(ImmutableList.of(11L), search(KNOWLEDGE_A, "GENONE"));
+            assertEquals(ImmutableList.of(13L), search(KNOWLEDGE_A, "GHOSTWORD"));
 
             // 2. 重试成功：覆盖为数据库内容，清理已不存在的分段；其他知识库不受影响
             doReturn(Collections.singletonList(v2)).when(chunkMapper).selectList(any(LambdaQueryWrapperX.class));
             indexer.rebuild(KNOWLEDGE_A);
             assertEquals(AiKnowledgeSearchIndexStatusEnum.READY, statusOf(KNOWLEDGE_A));
-            assertEquals(List.of(11L), search(KNOWLEDGE_A, "GENTWO"));
+            assertEquals(ImmutableList.of(11L), search(KNOWLEDGE_A, "GENTWO"));
             assertTrue(search(KNOWLEDGE_A, "GENONE").isEmpty());
             assertTrue(search(KNOWLEDGE_A, "GHOSTWORD").isEmpty(), "数据库已不存在的分段被清理");
-            assertEquals(List.of(21L), search(KNOWLEDGE_B, "OTHERLIB"));
+            assertEquals(ImmutableList.of(21L), search(KNOWLEDGE_B, "OTHERLIB"));
         }
 
         /**
@@ -1224,7 +1227,7 @@ public class AiKnowledgeKeywordIndexerTest {
             writer.get().join(10000);
 
             assertEquals(AiKnowledgeSearchIndexStatusEnum.READY, statusOf(KNOWLEDGE_A));
-            assertEquals(List.of(11L), search(KNOWLEDGE_A, "EDITWORD"));
+            assertEquals(ImmutableList.of(11L), search(KNOWLEDGE_A, "EDITWORD"));
             assertTrue(search(KNOWLEDGE_A, "INITONE").isEmpty(), "批次中的旧快照已被随后的编辑覆盖");
             assertTrue(search(KNOWLEDGE_A, "GHOSTWORD").isEmpty(), "批次后删除的分段不会复活");
         }

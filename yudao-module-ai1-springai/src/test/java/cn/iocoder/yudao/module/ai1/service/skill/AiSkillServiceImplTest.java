@@ -16,8 +16,9 @@ import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai1.tool.skill.AiSkillToolCallback;
-import jakarta.annotation.Resource;
-import jakarta.validation.ConstraintViolationException;
+import java.util.stream.Collectors;
+import javax.annotation.Resource;
+import javax.validation.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -27,7 +28,7 @@ import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.context.annotation.Import;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -66,13 +67,13 @@ public class AiSkillServiceImplTest extends BaseDbUnitTest {
     @Resource
     private AiSkillMapper skillMapper;
 
-    @MockitoBean
+    @MockBean
     private AiSkillFileService skillFileService;
-    @MockitoBean
+    @MockBean
     private AiAgentService agentService;
-    @MockitoBean
+    @MockBean
     private AiModelService modelService;
-    @MockitoBean
+    @MockBean
     private TransactionTemplate transactionTemplate;
 
     @BeforeEach
@@ -208,15 +209,15 @@ public class AiSkillServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> skillService.validateSkillReadable(adminSkill.getId(), OTHER_USER_ID, false),
                 SKILL_NOT_OWNER);
         assertEquals(singletonList(otherPublic.getId()),
-                skillService.getUsableSkillList(OTHER_USER_ID).stream().map(AiSkillDO::getId).toList());
+                skillService.getUsableSkillList(OTHER_USER_ID).stream().map(AiSkillDO::getId).collect(Collectors.toList()));
         // 断言：控制台精简列表、控制台 Agent 保存只认公开技能
         assertEquals(singletonList(otherPublic.getId()),
-                skillService.getUsableSkillList((Long) null).stream().map(AiSkillDO::getId).toList());
+                skillService.getUsableSkillList((Long) null).stream().map(AiSkillDO::getId).collect(Collectors.toList()));
         assertServiceException(() -> skillService.validateSkillListPublic(singletonList(adminSkill.getId())),
                 AGENT_RESOURCE_NOT_ACCESSIBLE, "技能", "admin-skill");
         // 断言：admin 作为所有者，个人精简列表可见，可修改
         assertEquals(Arrays.asList(adminSkill.getId(), otherPublic.getId()),
-                skillService.getUsableSkillList(ADMIN_USER_ID).stream().map(AiSkillDO::getId).toList());
+                skillService.getUsableSkillList(ADMIN_USER_ID).stream().map(AiSkillDO::getId).collect(Collectors.toList()));
         skillService.updateSkillMy(reqVO, ADMIN_USER_ID);
         assertEquals("其它简介", skillMapper.selectById(adminSkill.getId()).getDescription());
     }
@@ -350,14 +351,14 @@ public class AiSkillServiceImplTest extends BaseDbUnitTest {
         // 调用：Agent 所有者发起会话
         List<AiSkillDO> skills = skillService.getUsableSkillList(agent, USER_ID);
         // 断言：只包含启用、且公开或本人创建的技能
-        assertEquals(Arrays.asList("order-analysis", "other-public"), skills.stream().map(AiSkillDO::getName).toList());
+        assertEquals(Arrays.asList("order-analysis", "other-public"), skills.stream().map(AiSkillDO::getName).collect(Collectors.toList()));
         String prompt = AiSkillToolCallback.buildSkillPrompt(skills, Collections.emptyMap());
         assertTrue(prompt.contains("order-analysis"));
         assertFalse(prompt.contains("refund-policy"));
 
         // 调用：其它用户使用共享 Agent，看不到所有者的私有技能
         List<AiSkillDO> otherUserSkills = skillService.getUsableSkillList(agent, 3L);
-        assertEquals(singletonList("other-public"), otherUserSkills.stream().map(AiSkillDO::getName).toList());
+        assertEquals(singletonList("other-public"), otherUserSkills.stream().map(AiSkillDO::getName).collect(Collectors.toList()));
     }
 
     @Test
@@ -369,7 +370,7 @@ public class AiSkillServiceImplTest extends BaseDbUnitTest {
 
         // 调用，并断言
         List<AiSkillDO> skills = skillService.getUsableSkillList(buildAgent(mine.getId(), market.getId(), normal.getId()), USER_ID);
-        assertEquals(singletonList("refund-policy"), skills.stream().map(AiSkillDO::getName).toList());
+        assertEquals(singletonList("refund-policy"), skills.stream().map(AiSkillDO::getName).collect(Collectors.toList()));
     }
 
     @Test

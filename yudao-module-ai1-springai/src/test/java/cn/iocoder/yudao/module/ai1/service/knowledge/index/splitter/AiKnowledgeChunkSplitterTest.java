@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.service.knowledge.index.splitter;
 
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.knowledge.AiKnowledgeDocumentDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai1.enums.knowledge.AiKnowledgeChunkStrategyEnum;
@@ -9,6 +10,7 @@ import cn.iocoder.yudao.module.ai1.service.knowledge.index.bo.AiKnowledgeChunkSp
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
 import cn.iocoder.yudao.framework.common.exception.ErrorCode;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
+import com.google.common.collect.ImmutableList;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.Test;
@@ -150,7 +152,7 @@ public class AiKnowledgeChunkSplitterTest {
     @Test
     public void testSplit_delimiter_thenMaxTokens() {
         AiKnowledgeDocumentDO document = rule(2).setDelimiter("---").setChunkMaxTokens(20);
-        String longPiece = "这是一个很长很长的句子。".repeat(10); // 超过 20 Token，需继续切
+        String longPiece = StrUtil.repeat("这是一个很长很长的句子。", 10); // 超过 20 Token，需继续切
         AiKnowledgeChunkSplitRespBO result = chunkSplitter.split(document, "短段---" + longPiece + "---尾段");
         assertEquals(0, result.getOverlapTokens()); // 分隔符默认不重叠
         assertEquals("短段", result.getChunks().get(0));
@@ -162,7 +164,7 @@ public class AiKnowledgeChunkSplitterTest {
     public void testSplit_regex_keepHeadings() {
         AiKnowledgeDocumentDO document = rule(3).setChunkRegex("(?m)^# ");
         AiKnowledgeChunkSplitRespBO result = chunkSplitter.split(document, "# 一\n甲\n# 二\n乙");
-        assertEquals(List.of("# 一\n甲", "# 二\n乙"), result.getChunks());
+        assertEquals(ImmutableList.of("# 一\n甲", "# 二\n乙"), result.getChunks());
     }
 
     @Test
@@ -185,7 +187,7 @@ public class AiKnowledgeChunkSplitterTest {
 
         AiKnowledgeChunkSplitRespBO result = chunkSplitter.split(document, CONTENT);
 
-        assertEquals(List.of("第一行\n第二行", "第三行\n第四行", "第五行"), result.getChunks());
+        assertEquals(ImmutableList.of("第一行\n第二行", "第三行\n第四行", "第五行"), result.getChunks());
         verify(chatModel, times(1)).call(any(Prompt.class));
         assertNull(result.getSplitter()); // 智能分段不记录切分器
     }
@@ -196,8 +198,8 @@ public class AiKnowledgeChunkSplitterTest {
         AiKnowledgeDocumentDO document = rule(4).setChunkModelId(MODEL_ID);
 
         // 同一文档、同一正文连续两次分段，都直接调用模型
-        assertEquals(List.of("第一行\n第二行\n第三行", "第四行\n第五行"), chunkSplitter.split(document, CONTENT).getChunks());
-        assertEquals(List.of("第一行\n第二行\n第三行", "第四行\n第五行"), chunkSplitter.split(document, CONTENT).getChunks());
+        assertEquals(ImmutableList.of("第一行\n第二行\n第三行", "第四行\n第五行"), chunkSplitter.split(document, CONTENT).getChunks());
+        assertEquals(ImmutableList.of("第一行\n第二行\n第三行", "第四行\n第五行"), chunkSplitter.split(document, CONTENT).getChunks());
         verify(chatModel, times(2)).call(any(Prompt.class));
     }
 
@@ -221,7 +223,7 @@ public class AiKnowledgeChunkSplitterTest {
     }
 
     private static ChatResponse reply(String text) {
-        return new ChatResponse(List.of(new Generation(new AssistantMessage(text))));
+        return new ChatResponse(ImmutableList.of(new Generation(new AssistantMessage(text))));
     }
 
 }

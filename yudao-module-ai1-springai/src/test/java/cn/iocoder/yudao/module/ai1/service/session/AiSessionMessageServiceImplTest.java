@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.service.session;
 
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.message.AiSessionMessagePageReqVO;
@@ -16,15 +17,17 @@ import cn.iocoder.yudao.module.ai1.service.knowledge.AiKnowledgeDocumentService;
 import cn.iocoder.yudao.module.ai1.service.knowledge.AiKnowledgeChunkService;
 import cn.iocoder.yudao.module.ai1.service.session.runtime.AiSessionStreamRuntime;
 import cn.iocoder.yudao.module.ai1.util.AiSessionUtils;
-import jakarta.annotation.Resource;
+import java.util.stream.Collectors;
+import javax.annotation.Resource;
+import com.google.common.collect.ImmutableList;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.redisson.client.RedisTimeoutException;
 import org.springframework.context.annotation.Import;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -55,21 +58,21 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
     @Resource
     private AiSessionMessageServiceImpl sessionMessageService;
 
-    @MockitoSpyBean
+    @SpyBean
     private AiSessionMessageMapper sessionMessageMapper;
 
     @Resource
     private PlatformTransactionManager transactionManager;
 
-    @MockitoBean
+    @MockBean
     private AiSessionService sessionService;
-    @MockitoBean
+    @MockBean
     private AiAgentService agentService;
-    @MockitoBean
+    @MockBean
     private AiSessionStreamRuntime sessionStreamRuntime;
-    @MockitoBean
+    @MockBean
     private AiKnowledgeChunkService knowledgeChunkService;
-    @MockitoBean
+    @MockBean
     private AiKnowledgeDocumentService knowledgeDocumentService;
 
     private final SseEmitter openEmitter = new SseEmitter();
@@ -117,12 +120,12 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
         String url = "https://s3.example.com/ai/a.pdf?X-Amz-Signature=abc";
 
         sessionMessageService.sendSessionMessageStream(USER_ID,
-                buildSendReqVO().setAttachmentUrls(List.of(" " + url + " ", url, "  ")));
+                buildSendReqVO().setAttachmentUrls(ImmutableList.of(" " + url + " ", url, "  ")));
 
         AiSessionMessageDO userMessage = sessionMessageMapper.selectListBySessionId(SESSION_ID).get(0);
-        assertEquals(List.of(url), userMessage.getAttachmentUrls());
+        assertEquals(ImmutableList.of(url), userMessage.getAttachmentUrls());
         verify(sessionStreamRuntime).submit(any(), eq(AGENT_ID), eq(SESSION_ID), any(), eq(false),
-                eq(List.of(url)), isNull());
+                eq(ImmutableList.of(url)), isNull());
     }
 
     @Test
@@ -130,10 +133,10 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
         String signed = "https://s3.example.com/ai/a.pdf?X-Amz-Signature=temp";
         String plain = "https://example.com/docs/guide.pdf";
         AiSessionMessageDO message = new AiSessionMessageDO().setSessionId(SESSION_ID).setRole(AiSessionMessageRoleEnum.USER.getRole())
-                .setStatus(AiSessionMessageStatusEnum.SUCCESS.getStatus()).setAttachmentUrls(List.of(signed, plain));
+                .setStatus(AiSessionMessageStatusEnum.SUCCESS.getStatus()).setAttachmentUrls(ImmutableList.of(signed, plain));
         sessionMessageMapper.insert(message);
 
-        List<AiSessionMessageRespVO> list = sessionMessageService.buildSessionMessageRespList(List.of(message));
+        List<AiSessionMessageRespVO> list = sessionMessageService.buildSessionMessageRespList(ImmutableList.of(message));
 
         List<AiSessionMessageRespVO.Attachment> attachments = list.get(0).getAttachments();
         assertEquals("a.pdf", attachments.get(0).getName());
@@ -147,10 +150,10 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
         doThrow(new IllegalStateException("redis down")).when(sessionStreamRuntime).cancel(1L);
 
         // 单个会话取消失败不影响其他会话，也不抛出（不阻断删除）
-        sessionMessageService.cancelSessionMessageGeneration(List.of(1L, 2L));
+        sessionMessageService.cancelSessionMessageGeneration(ImmutableList.of(1L, 2L));
         verify(sessionStreamRuntime).cancel(1L);
         verify(sessionStreamRuntime).cancel(2L);
-        sessionMessageService.cancelSessionMessageGeneration(List.of());
+        sessionMessageService.cancelSessionMessageGeneration(ImmutableList.of());
         verify(sessionStreamRuntime, times(2)).cancel(any());
     }
 
@@ -310,10 +313,10 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
         sessionMessageMapper.insert(new AiSessionMessageDO().setSessionId(SESSION_ID).setRole(AiSessionMessageRoleEnum.ASSISTANT.getRole())
                 .setStatus(AiSessionMessageStatusEnum.FAILED.getStatus()));
         Integer success = AiSessionMessageStatusEnum.SUCCESS.getStatus();
-        assertNull(sessionMessageService.getMaxSessionMessageId(List.of(), success));
-        assertEquals(message.getId(), sessionMessageService.getMaxSessionMessageId(List.of(SESSION_ID), success));
+        assertNull(sessionMessageService.getMaxSessionMessageId(ImmutableList.of(), success));
+        assertEquals(message.getId(), sessionMessageService.getMaxSessionMessageId(ImmutableList.of(SESSION_ID), success));
 
-        sessionMessageService.deleteSessionMessageListBySessionIds(List.of(SESSION_ID));
+        sessionMessageService.deleteSessionMessageListBySessionIds(ImmutableList.of(SESSION_ID));
         assertEquals(0, sessionMessageMapper.selectCount());
     }
 
@@ -378,11 +381,11 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
     @ValueSource(ints = {47, 48, 49, 50, 51, 100})
     public void testCreateRoundMessages_titleLength(int length) {
         AiSessionDO session = new AiSessionDO().setId(SESSION_ID).setTitle(AiSessionDO.TITLE_DEFAULT);
-        String title = "问".repeat(length);
+        String title = StrUtil.repeat("问", length);
 
         sessionMessageService.createRoundMessages(session, "  " + title + "  ", null);
 
-        verify(sessionService).updateSessionTitle(SESSION_ID, length > 50 ? "问".repeat(47) + "..." : title);
+        verify(sessionService).updateSessionTitle(SESSION_ID, length > 50 ? StrUtil.repeat("问", 47) + "..." : title);
     }
 
     @Test
@@ -436,7 +439,7 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
 
         List<AiSessionMessageDO> messages = sessionMessageMapper.selectListBySessionId(SESSION_ID);
         assertEquals(6, messages.size());
-        assertEquals(List.of("原提问", "原提问", "编辑后的提问"), List.of(
+        assertEquals(ImmutableList.of("原提问", "原提问", "编辑后的提问"), ImmutableList.of(
                 messages.get(0).getParts().get(0).getText(), messages.get(2).getParts().get(0).getText(),
                 messages.get(4).getParts().get(0).getText()));
     }
@@ -479,10 +482,10 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
 
         // 编号小于指定值的最近 N 条，按编号倒序
         List<AiSessionMessageDO> list = sessionMessageService.getSessionMessageListBySessionIdAndIdLessThan(SESSION_ID, message3.getId(), 10);
-        assertEquals(List.of(message2.getId(), message1.getId()), list.stream().map(AiSessionMessageDO::getId).toList());
-        assertEquals(List.of(message2.getId()),
+        assertEquals(ImmutableList.of(message2.getId(), message1.getId()), list.stream().map(AiSessionMessageDO::getId).collect(Collectors.toList()));
+        assertEquals(ImmutableList.of(message2.getId()),
                 sessionMessageService.getSessionMessageListBySessionIdAndIdLessThan(SESSION_ID, message3.getId(), 1)
-                        .stream().map(AiSessionMessageDO::getId).toList());
+                        .stream().map(AiSessionMessageDO::getId).collect(Collectors.toList()));
     }
 
     @Test
@@ -494,7 +497,7 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
         sessionMessageMapper.insert(new AiSessionMessageDO().setSessionId(SESSION_ID)
                 .setRole(AiSessionMessageRoleEnum.ASSISTANT.getRole()).setStatus(AiSessionMessageStatusEnum.SUCCESS.getStatus()));
 
-        assertEquals(List.of(generating.getId()), sessionMessageService.getGeneratingAssistantMessageIdList(SESSION_ID));
+        assertEquals(ImmutableList.of(generating.getId()), sessionMessageService.getGeneratingAssistantMessageIdList(SESSION_ID));
     }
 
     // ========== 工具方法 ==========

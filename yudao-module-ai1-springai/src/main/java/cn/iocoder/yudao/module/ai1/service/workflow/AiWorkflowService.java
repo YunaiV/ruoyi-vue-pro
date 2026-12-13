@@ -5,7 +5,7 @@ import cn.iocoder.yudao.module.ai1.controller.admin.workflow.vo.AiWorkflowPageRe
 import cn.iocoder.yudao.module.ai1.controller.admin.workflow.vo.AiWorkflowSaveReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.workflow.vo.AiWorkflowTestReqVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.workflow.AiWorkflowDO;
-import jakarta.validation.Valid;
+import javax.validation.Valid;
 
 /**
  * AI 工作流 Service 接口

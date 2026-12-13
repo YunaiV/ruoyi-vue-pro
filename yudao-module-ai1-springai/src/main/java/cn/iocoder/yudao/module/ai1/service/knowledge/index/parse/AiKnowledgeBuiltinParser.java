@@ -7,7 +7,6 @@ import cn.hutool.crypto.SecureUtil;
 import cn.iocoder.yudao.module.ai1.service.knowledge.index.bo.AiKnowledgeDocumentParseRespBO;
 import cn.iocoder.yudao.module.ai1.service.knowledge.index.parse.docling.AiKnowledgeDoclingResultParser;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -118,7 +117,7 @@ public class AiKnowledgeBuiltinParser {
     // TODO @AI：方法注释；TODO @AI：方法内注释；
     private static void extractFromPdf(byte[] bytes, int maxCount, long maxBytes, ExtractedImages result) throws Exception {
         Set<String> seen = new HashSet<>();
-        try (PDDocument document = Loader.loadPDF(bytes)) {
+        try (PDDocument document = PDDocument.load(bytes)) {
             result.pageCount = document.getNumberOfPages();
             int pageNo = 0;
             for (PDPage page : document.getPages()) {

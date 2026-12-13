@@ -6,7 +6,7 @@ import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.*;
 import java.util.*;
-import jakarta.validation.constraints.*;
+import javax.validation.constraints.*;
 
 @Schema(description = "管理后台 - AI 模型供应商新增/修改 Request VO")
 @Data

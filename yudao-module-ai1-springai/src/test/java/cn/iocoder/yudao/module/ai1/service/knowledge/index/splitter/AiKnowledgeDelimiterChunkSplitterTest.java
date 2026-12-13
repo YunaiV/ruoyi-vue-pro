@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.service.knowledge.index.splitter;
 
+import com.google.common.collect.ImmutableList;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -16,29 +17,29 @@ public class AiKnowledgeDelimiterChunkSplitterTest {
 
     @Test
     public void testSplit_literalDelimiter() {
-        assertEquals(List.of("甲", "乙", "丙"), AiKnowledgeDelimiterChunkSplitter.split("甲---乙---丙", "---"));
+        assertEquals(ImmutableList.of("甲", "乙", "丙"), AiKnowledgeDelimiterChunkSplitter.split("甲---乙---丙", "---"));
     }
 
     @Test
     public void testSplit_newlineDelimiter_notTrimmed() {
         // 分隔符就是两个换行，不做 trim
-        assertEquals(List.of("第一段\n仍是第一段", "第二段"), AiKnowledgeDelimiterChunkSplitter.split("第一段\n仍是第一段\n\n第二段", "\n\n"));
+        assertEquals(ImmutableList.of("第一段\n仍是第一段", "第二段"), AiKnowledgeDelimiterChunkSplitter.split("第一段\n仍是第一段\n\n第二段", "\n\n"));
     }
 
     @Test
     public void testSplit_dropBlankPieces() {
-        assertEquals(List.of("a", "b"), AiKnowledgeDelimiterChunkSplitter.split("|a||  |b|", "|"));
+        assertEquals(ImmutableList.of("a", "b"), AiKnowledgeDelimiterChunkSplitter.split("|a||  |b|", "|"));
     }
 
     @Test
     public void testSplit_regexMetaCharsAreLiteral() {
-        assertEquals(List.of("a", "b"), AiKnowledgeDelimiterChunkSplitter.split("a.*b".replace(".*", "(.*)"), "(.*)"));
+        assertEquals(ImmutableList.of("a", "b"), AiKnowledgeDelimiterChunkSplitter.split("a.*b".replace(".*", "(.*)"), "(.*)"));
     }
 
     @Test
     public void testSplit_empty() {
         assertTrue(AiKnowledgeDelimiterChunkSplitter.split("", "|").isEmpty());
-        assertEquals(List.of("abc"), AiKnowledgeDelimiterChunkSplitter.split("abc", ""));
+        assertEquals(ImmutableList.of("abc"), AiKnowledgeDelimiterChunkSplitter.split("abc", ""));
     }
 
 }
