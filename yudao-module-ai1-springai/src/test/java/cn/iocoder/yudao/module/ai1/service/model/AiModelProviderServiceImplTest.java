@@ -30,6 +30,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.retry.NonTransientAiException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -192,13 +193,87 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
         assertTrue(result.getConnectable());
         assertEquals(200, result.getHttpCode());
         assertNotNull(result.getElapsedMs());
-        // 断言：不指定模型，使用 SDK 默认模型；不查询模型表
+        assertEquals("连通正常：对话调用成功（SDK 默认模型）", result.getMessage());
+        // 断言：按供应商查询启用的对话模型，没有时不指定模型，使用 SDK 默认模型
+        verify(modelMapper).selectFirstByProviderIdAndTypeAndStatus(eq(PROVIDER_ID),
+                eq(AiModelTypeEnum.CHAT.getType()), eq(CommonStatusEnum.ENABLE.getStatus()));
         ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
         verify(chatModel).call(promptCaptor.capture());
         Prompt prompt = promptCaptor.getValue();
         assertEquals("hi", prompt.getContents());
         assertTrue(prompt.getOptions() == null || prompt.getOptions().getModel() == null);
-        verifyNoInteractions(modelMapper);
+    }
+
+    @Test
+    public void testTestModelProvider_enabledChatModel() {
+        // mock 数据
+        mockProvider("https://api.example.com/v1", API_KEY, null);
+        // mock 方法：供应商下启用的对话模型
+        mockEnabledChatModel("gpt-4o-mini");
+        ChatModel chatModel = mock(ChatModel.class);
+        when(modelFactory.getOrCreateChatModel(AiPlatformEnum.OPENAI, API_KEY, "https://api.example.com/v1",
+                null, null)).thenReturn(chatModel);
+
+        // 调用
+        AiModelProviderConnectRespVO result = modelProviderService.testModelProvider(PROVIDER_ID);
+        // 断言：提示带上实际使用的模型
+        assertTrue(result.getConnectable());
+        assertEquals(200, result.getHttpCode());
+        assertEquals("连通正常：对话调用成功（模型(gpt-4o-mini)）", result.getMessage());
+        // 断言：Prompt 带上选定的模型，ChatOptions 是平台自己的类型
+        ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel).call(promptCaptor.capture());
+        assertEquals("hi", promptCaptor.getValue().getContents());
+        OpenAiChatOptions options = assertInstanceOf(OpenAiChatOptions.class, promptCaptor.getValue().getOptions());
+        assertEquals("gpt-4o-mini", options.getModel());
+    }
+
+    @Test
+    public void testTestModelProvider_enabledChatModelAllPlatforms() {
+        // 准备参数：所有支持对话的平台
+        List<AiPlatformEnum> platforms = ImmutableList.of(AiPlatformEnum.ALIBABA, AiPlatformEnum.DEEPSEEK, AiPlatformEnum.BYTEDANCE,
+                AiPlatformEnum.TENCENT, AiPlatformEnum.SILICONFLOW, AiPlatformEnum.BAIDU, AiPlatformEnum.ZHIPU,
+                AiPlatformEnum.IFLYTEK, AiPlatformEnum.MINIMAX, AiPlatformEnum.MOONSHOT, AiPlatformEnum.BAICHUAN,
+                AiPlatformEnum.STEPFUN, AiPlatformEnum.XIAOMI, AiPlatformEnum.OPENAI, AiPlatformEnum.GEMINI,
+                AiPlatformEnum.GROK, AiPlatformEnum.AZURE, AiPlatformEnum.ANTHROPIC, AiPlatformEnum.OLLAMA);
+        for (AiPlatformEnum platform : platforms) {
+            // mock 方法
+            String modelName = "model-" + platform.getPlatform().toLowerCase();
+            when(modelProviderMapper.selectById(PROVIDER_ID)).thenReturn(new AiModelProviderDO().setId(PROVIDER_ID)
+                    .setPlatform(platform.getPlatform()).setApiKey(API_KEY));
+            mockEnabledChatModel(modelName);
+            ChatModel chatModel = mock(ChatModel.class);
+            when(modelFactory.getOrCreateChatModel(any(), any(), any(), any(), any())).thenReturn(chatModel);
+
+            // 调用
+            AiModelProviderConnectRespVO result = modelProviderService.testModelProvider(PROVIDER_ID);
+            // 断言：每个平台的 Prompt 都带上选定的模型
+            assertTrue(result.getConnectable(), platform.getPlatform());
+            assertEquals("连通正常：对话调用成功（模型(" + modelName + ")）", result.getMessage());
+            verify(modelFactory).getOrCreateChatModel(eq(platform), eq(API_KEY), isNull(), isNull(), isNull());
+            ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
+            verify(chatModel).call(promptCaptor.capture());
+            assertNotNull(promptCaptor.getValue().getOptions(), platform.getPlatform());
+            assertEquals(modelName, promptCaptor.getValue().getOptions().getModel(), platform.getPlatform());
+        }
+    }
+
+    @Test
+    public void testTestModelProvider_enabledChatModelFail() {
+        // mock 数据
+        mockProvider("https://api.example.com/v1", API_KEY, null);
+        // mock 方法：选定的模型调用失败
+        mockEnabledChatModel("gpt-x");
+        ChatModel chatModel = mock(ChatModel.class);
+        when(modelFactory.getOrCreateChatModel(any(), any(), any(), any(), any())).thenReturn(chatModel);
+        when(chatModel.call(any(Prompt.class))).thenThrow(new NonTransientAiException("404 - model not found"));
+
+        // 调用
+        AiModelProviderConnectRespVO result = modelProviderService.testModelProvider(PROVIDER_ID);
+        // 断言：提示指向实际使用的模型，而不是 SDK 默认模型
+        assertFalse(result.getConnectable());
+        assertEquals(404, result.getHttpCode());
+        assertEquals("调用失败：HTTP 404，请检查服务地址、Header，以及模型(gpt-x)是否可用", result.getMessage());
     }
 
     @Test
@@ -233,9 +308,9 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
         assertFalse(result.getConnectable());
         assertNull(result.getHttpCode());
         assertTrue(result.getMessage().contains("IllegalStateException"));
+        assertTrue(result.getMessage().contains("SDK 默认模型"));
         assertFalse(result.getMessage().contains(API_KEY));
         assertNotNull(result.getElapsedMs());
-        verifyNoInteractions(modelMapper);
     }
 
     @Test
@@ -420,6 +495,11 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
     private void mockProvider() {
         when(modelProviderMapper.selectById(PROVIDER_ID)).thenReturn(new AiModelProviderDO().setId(PROVIDER_ID)
                 .setName("OpenAI").setPlatform(AiPlatformEnum.OPENAI.getPlatform()).setApiKey(API_KEY).setStatus(CommonStatusEnum.ENABLE.getStatus()));
+    }
+
+    private void mockEnabledChatModel(String model) {
+        when(modelMapper.selectFirstByProviderIdAndTypeAndStatus(eq(PROVIDER_ID), eq(AiModelTypeEnum.CHAT.getType()),
+                eq(CommonStatusEnum.ENABLE.getStatus()))).thenReturn(new AiModelDO().setModel(model));
     }
 
     private void mockProvider(String url, String apiKey, Map<String, String> headers) {

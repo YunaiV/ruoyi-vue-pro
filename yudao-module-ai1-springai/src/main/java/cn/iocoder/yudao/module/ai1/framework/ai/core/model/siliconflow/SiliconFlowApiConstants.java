@@ -29,6 +29,6 @@ public final class SiliconFlowApiConstants {
 
     public static final String DEFAULT_IMAGE_MODEL = "Kwai-Kolors/Kolors";
 
-	public static final String PROVIDER_NAME = "Siiconflow";
+	public static final String PROVIDER_NAME = "siliconflow";
 
 }
