@@ -136,9 +136,11 @@ public class CodegenEngineVue3Test extends CodegenEngineAbstractTest {
         } else {
             assertTrue(index.contains("reactive<InfraStudentPageReqVO>({"));
             assertTrue(index.contains("const data = await getStudentPage(queryParams)"));
-            // 日期字段与 el-date-picker 的 value-format="x" 一致，不使用 Element Plus 不接受的 Dayjs
+            // 日期字段默认 Date，el-date-picker 的 v-model 接受 Date；不使用 Element Plus 不接受的 Dayjs
             String api = result.get("yudao-ui-admin-vue3/src/api/infra/demo/index.ts");
-            assertTrue(api.contains("  birthday: string | number // 出生日期"));
+            assertTrue(api.contains("  birthday: Date // 出生日期"));
+            assertTrue(api.contains("  createTime?: Date // 创建时间"));
+            assertFalse(api.contains("string | number"));
             assertFalse(api.contains("Dayjs"));
         }
 

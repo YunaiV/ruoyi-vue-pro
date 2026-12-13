@@ -34,7 +34,7 @@ export interface InfraStudentRespVO {
   avatar: string // 头像
   video: string // 附件
   memo: string // 备注
-  createTime?: number // 创建时间
+  createTime?: Date // 创建时间
 }
 
 /** 学生联系人（后端直接使用 InfraStudentContactDO） */
@@ -49,7 +49,7 @@ export interface StudentContact {
   avatar: string // 头像
   video?: string // 附件
   memo: string // 备注
-  createTime?: number // 创建时间
+  createTime?: Date // 创建时间
 }
 
 /** 学生班主任（后端直接使用 InfraStudentTeacherDO） */
@@ -64,7 +64,7 @@ export interface StudentTeacher {
   avatar: string // 头像
   video?: string // 附件
   memo: string // 备注
-  createTime?: number // 创建时间
+  createTime?: Date // 创建时间
 }
 
 /** 查询学生分页 */

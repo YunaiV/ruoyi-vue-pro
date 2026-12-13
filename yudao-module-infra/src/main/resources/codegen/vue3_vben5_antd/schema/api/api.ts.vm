@@ -1,2 +1,6 @@
-#set ($dateTsType = "Dayjs | string")## 日期字段的类型：antd、antdv-next 的 DatePicker 值为 Dayjs
+#set ($localDateTsType = "Dayjs | string")## 纯日期字段（LocalDate）沿用原有类型
+## schema 主表单的值由 useVbenForm 管理，日期时间字段沿用默认的 Date；普通、内嵌主子表的子表在表格行内直接 v-model 绑定 antd 的 DatePicker，新增、修改的日期时间字段为 Dayjs | string
+#if ($table.templateType == 10 || $table.templateType == 12)
+#set ($subFormDateTsType = "Dayjs | string")
+#end
 #parse("codegen/vue3_vben5_ele/schema/api/api.ts.vm")

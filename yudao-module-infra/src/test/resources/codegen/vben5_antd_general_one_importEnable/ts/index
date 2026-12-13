@@ -36,7 +36,7 @@ export interface InfraStudentRespVO {
   avatar: string; // 头像
   video: string; // 附件
   memo: string; // 备注
-  createTime?: Dayjs | string; // 创建时间
+  createTime?: Date; // 创建时间
 }
 
 /** 学生导入 Response VO */

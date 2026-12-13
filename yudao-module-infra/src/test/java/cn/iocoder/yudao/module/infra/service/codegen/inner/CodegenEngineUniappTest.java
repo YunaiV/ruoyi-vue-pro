@@ -97,10 +97,9 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
         // 断言
         String api = result.get("yudao-ui-admin-uniapp/src/api/infra/demo/index.ts");
         assertTrue(api.contains("birthday: number"));
-        assertTrue(api.contains("createTime?: number // 创建时间"));
+        assertTrue(api.contains("createTime?: Date // 创建时间"));
         assertTrue(api.contains("memo: number"));
-        assertFalse(api.contains("createTime?: Date"));
-        assertFalse(api.contains("createTime: Date"));
+        assertFalse(api.contains("createTime?: number"));
         String form = result.get("yudao-ui-admin-uniapp/src/pages-infra/demo/form/index.vue");
         assertTrue(form.contains("v-model=\"formData.memo\""));
         assertTrue(form.contains(":precision=\"2\""));

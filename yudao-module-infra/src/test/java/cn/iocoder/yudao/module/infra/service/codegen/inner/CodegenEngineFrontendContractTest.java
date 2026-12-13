@@ -676,14 +676,21 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
             assertTrue(api.contains("/** 查询学生分页 */\nexport function getStudentPage(params: InfraStudentPageReqVO) {\n"
                     + "  return requestClient.get<PageResult<InfraStudentRespVO>>("));
             assertTrue(api.contains("export function exportStudent(params: InfraStudentPageReqVO) {"));
-            // 断言：日期类型跟随各 UI 库的日期组件取值
-            if (ele) {
-                assertFalse(api.contains("Dayjs"));
-                assertTrue(api.contains(": Date | string; // "));
-            } else {
-                assertTrue(api.contains("import type { Dayjs } from 'dayjs';"));
-                assertTrue(api.contains(": Dayjs | string; // "));
+            // 断言：日期字段默认 Date；表单直接 v-model 绑定 antd 系 DatePicker 的新增、修改日期字段保留 Dayjs | string，
+            // 即 general 的主表、子表，以及 schema 普通、内嵌主子表的行内子表
+            boolean mainDayjs = !ele && !schema;
+            boolean subDayjs = !ele && (!schema || templateType == CodegenTemplateTypeEnum.MASTER_NORMAL
+                    || templateType == CodegenTemplateTypeEnum.MASTER_INNER);
+            assertTrue(api.contains("  createTime?: Date; // 创建时间"));
+            assertFalse(api.contains("Date | string"));
+            assertTrue(api.contains(mainDayjs ? "  birthday: Dayjs | string; // 出生日期" : "  birthday: Date; // 出生日期"));
+            if (templateType != CodegenTemplateTypeEnum.ONE) {
+                String contactType = StrUtil.subBetween(api, "export interface StudentContact {", "}");
+                assertTrue(contactType.contains(subDayjs ? "  birthday: Dayjs | string; // " : "  birthday: Date; // "), contactType);
             }
+            boolean hasDayjs = mainDayjs || (subDayjs && templateType != CodegenTemplateTypeEnum.ONE);
+            assertEquals(hasDayjs, api.contains("import type { Dayjs } from 'dayjs';"));
+            assertEquals(hasDayjs, api.contains("Dayjs"));
         }
         // 断言：接口注释统一为查询、新增、更新、删除，不保留等号横幅
         assertTrue(api.contains("/** 查询" + name + " */"));
@@ -824,6 +831,35 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
             assertTrue(subForm.contains("const emit = defineEmits<{ success: [] }>();"));
             assertFalse(subForm.contains("getTitle"));
         }
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '#', value = {
+            "VUE3_ELEMENT_PLUS#  birthday: string | number // 出生日期#  createTime?: Date // 创建时间#false",
+            "VUE3_VBEN5_EP_SCHEMA#  birthday: Date | string; // 出生日期#  createTime?: Date; // 创建时间#false",
+            "VUE3_VBEN5_EP_GENERAL#  birthday: Date | string; // 出生日期#  createTime?: Date; // 创建时间#false",
+            "VUE3_VBEN5_ANTD_SCHEMA#  birthday: Dayjs | string; // 出生日期#  createTime?: Date; // 创建时间#true",
+            "VUE3_VBEN5_ANTD_GENERAL#  birthday: Dayjs | string; // 出生日期#  createTime?: Date; // 创建时间#true",
+            "VUE3_VBEN5_ANTDV_NEXT_SCHEMA#  birthday: Dayjs | string; // 出生日期#  createTime?: Date; // 创建时间#true",
+            "VUE3_VBEN5_ANTDV_NEXT_GENERAL#  birthday: Dayjs | string; // 出生日期#  createTime?: Date; // 创建时间#true",
+            "VUE3_ADMIN_UNIAPP_WOT#  birthday: number // 出生日期#  createTime?: Date // 创建时间#false"})
+    public void testExecute_localDateKeepsOriginalTsType(CodegenFrontTypeEnum frontType, String birthdayField,
+                                                          String createTimeField, boolean hasDayjs) {
+        // 准备参数：出生日期改为纯日期 LocalDate
+        CodegenTableDO table = getTable("student").setFrontType(frontType.getType())
+                .setTemplateType(CodegenTemplateTypeEnum.ONE.getType());
+        List<CodegenColumnDO> columns = getColumnList("student");
+        columns.stream().filter(column -> "birthday".equals(column.getJavaField())).findFirst()
+                .orElseThrow(IllegalStateException::new).setJavaType("LocalDate");
+
+        // 调用
+        Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, columns, null, null);
+        String api = findFile(result, "/src/api/infra/demo/index.ts");
+
+        // 断言：纯日期沿用原有类型，日期时间的 createTime 仍为 Date
+        assertTrue(api.contains(birthdayField), api);
+        assertTrue(api.contains(createTimeField), api);
+        assertEquals(hasDayjs, api.contains("import type { Dayjs } from 'dayjs';"));
     }
 
     private Map<String, String> executeScene(CodegenFrontTypeEnum frontType, CodegenTemplateTypeEnum templateType) {
