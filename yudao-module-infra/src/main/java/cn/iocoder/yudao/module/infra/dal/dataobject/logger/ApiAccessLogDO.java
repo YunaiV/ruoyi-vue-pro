@@ -35,6 +35,16 @@ public class ApiAccessLogDO extends BaseDO {
     public static final Integer RESULT_MSG_MAX_LENGTH = 512;
 
     /**
+     * {@link #operateModule} 的最大长度
+     */
+    public static final Integer OPERATE_MODULE_MAX_LENGTH = 50;
+
+    /**
+     * {@link #operateName} 的最大长度
+     */
+    public static final Integer OPERATE_NAME_MAX_LENGTH = 50;
+
+    /**
      * 编号
      */
     @TableId

@@ -85,7 +85,7 @@ public class ImGroupRequestController {
     }
 
     @GetMapping("/unhandled-list")
-    @Operation(summary = "查询「我管理的所有群」下的未处理加群申请列表（不分页）；前端 store 据此派生横幅红点 + Drawer 列表")
+    @Operation(summary = "查询「我管理的所有群」下的未处理加群申请列表", description = "不分页；前端 store 据此派生横幅红点 + Drawer 列表")
     public CommonResult<List<ImGroupRequestRespVO>> getUnhandledRequestList() {
         List<ImGroupRequestDO> list = groupRequestService.getUnhandledRequestListByOwnerOrAdmin(getLoginUserId());
         return success(buildVOList(list));

@@ -118,7 +118,7 @@ public class ProductSpuController {
     }
 
     @GetMapping("/get-count")
-    @Operation(summary = "获得商品 SPU 分页 tab count（支持按 name/categoryId/createTime 筛选）")
+    @Operation(summary = "获得商品 SPU 分页 tab count", description = "支持按 name/categoryId/createTime 筛选")
     @PreAuthorize("@ss.hasPermission('product:spu:query')")
     public CommonResult<Map<Integer, Long>> getSpuCount(ProductSpuPageReqVO reqVO) {
         return success(productSpuService.getTabsCount(reqVO));
