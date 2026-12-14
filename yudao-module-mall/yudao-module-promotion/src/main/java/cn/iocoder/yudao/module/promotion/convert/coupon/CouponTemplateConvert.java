@@ -2,10 +2,9 @@ package cn.iocoder.yudao.module.promotion.convert.coupon;
 
 import cn.hutool.core.map.MapUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.promotion.controller.admin.coupon.vo.template.CouponTemplateCreateReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.coupon.vo.template.CouponTemplatePageReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.coupon.vo.template.CouponTemplateRespVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.coupon.vo.template.CouponTemplateUpdateReqVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.coupon.vo.template.CouponTemplateSaveReqVO;
 import cn.iocoder.yudao.module.promotion.controller.app.coupon.vo.template.AppCouponTemplatePageReqVO;
 import cn.iocoder.yudao.module.promotion.controller.app.coupon.vo.template.AppCouponTemplateRespVO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.coupon.CouponTemplateDO;
@@ -26,9 +25,7 @@ public interface CouponTemplateConvert {
 
     CouponTemplateConvert INSTANCE = Mappers.getMapper(CouponTemplateConvert.class);
 
-    CouponTemplateDO convert(CouponTemplateCreateReqVO bean);
-
-    CouponTemplateDO convert(CouponTemplateUpdateReqVO bean);
+    CouponTemplateDO convert(CouponTemplateSaveReqVO bean);
 
     CouponTemplateRespVO convert(CouponTemplateDO bean);
 

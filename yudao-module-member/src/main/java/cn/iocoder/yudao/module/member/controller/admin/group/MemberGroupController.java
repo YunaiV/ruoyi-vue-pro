@@ -32,14 +32,14 @@ public class MemberGroupController {
     @PostMapping("/create")
     @Operation(summary = "新增用户分组")
     @PreAuthorize("@ss.hasPermission('member:group:create')")
-    public CommonResult<Long> createGroup(@Valid @RequestBody MemberGroupCreateReqVO createReqVO) {
+    public CommonResult<Long> createGroup(@Valid @RequestBody MemberGroupSaveReqVO createReqVO) {
         return success(groupService.createGroup(createReqVO));
     }
 
     @PutMapping("/update")
     @Operation(summary = "更新用户分组")
     @PreAuthorize("@ss.hasPermission('member:group:update')")
-    public CommonResult<Boolean> updateGroup(@Valid @RequestBody MemberGroupUpdateReqVO updateReqVO) {
+    public CommonResult<Boolean> updateGroup(@Valid @RequestBody MemberGroupSaveReqVO updateReqVO) {
         groupService.updateGroup(updateReqVO);
         return success(true);
     }

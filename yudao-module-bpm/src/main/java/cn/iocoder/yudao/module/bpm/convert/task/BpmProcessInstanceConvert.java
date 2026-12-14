@@ -10,7 +10,7 @@ import cn.iocoder.yudao.framework.common.util.date.DateUtils;
 import cn.iocoder.yudao.framework.common.util.number.NumberUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.bpm.api.event.BpmProcessInstanceStatusEvent;
-import cn.iocoder.yudao.module.bpm.controller.admin.base.user.UserSimpleBaseVO;
+import cn.iocoder.yudao.module.bpm.controller.admin.base.user.UserSimpleRespVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.BpmModelMetaInfoVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.simple.BpmSimpleModelNodeVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.process.BpmProcessDefinitionRespVO;
@@ -78,14 +78,14 @@ public interface BpmProcessInstanceConvert {
             if (userMap != null) {
                 AdminUserRespDTO startUser = userMap.get(NumberUtils.parseLong(pageResult.getList().get(i).getStartUserId()));
                 if (startUser != null) {
-                    respVO.setStartUser(BeanUtils.toBean(startUser, UserSimpleBaseVO.class));
+                    respVO.setStartUser(BeanUtils.toBean(startUser, UserSimpleRespVO.class));
                     MapUtils.findAndThen(deptMap, startUser.getDeptId(), dept -> respVO.getStartUser().setDeptName(dept.getName()));
                 }
                 if (CollUtil.isNotEmpty(respVO.getTasks())) {
                     respVO.getTasks().forEach(task -> {
                         AdminUserRespDTO assigneeUser = userMap.get(task.getAssignee());
                         if (assigneeUser != null) {
-                            task.setAssigneeUser(BeanUtils.toBean(assigneeUser, UserSimpleBaseVO.class));
+                            task.setAssigneeUser(BeanUtils.toBean(assigneeUser, UserSimpleRespVO.class));
                             MapUtils.findAndThen(deptMap, assigneeUser.getDeptId(), dept -> task.getAssigneeUser().setDeptName(dept.getName()));
                         }
                     });
@@ -113,7 +113,7 @@ public interface BpmProcessInstanceConvert {
         copyTo(processDefinitionInfo, respVO.getProcessDefinition());
         // user
         if (startUser != null) {
-            respVO.setStartUser(BeanUtils.toBean(startUser, UserSimpleBaseVO.class));
+            respVO.setStartUser(BeanUtils.toBean(startUser, UserSimpleRespVO.class));
             if (dept != null) {
                 respVO.getStartUser().setDeptName(dept.getName());
             }
@@ -173,7 +173,7 @@ public interface BpmProcessInstanceConvert {
         return respVO;
     }
 
-    default UserSimpleBaseVO buildUser(String userIdStr,
+    default UserSimpleRespVO buildUser(String userIdStr,
                                        Map<Long, AdminUserRespDTO> userMap,
                                        Map<Long, DeptRespDTO> deptMap) {
         if (StrUtil.isEmpty(userIdStr)) {
@@ -183,7 +183,7 @@ public interface BpmProcessInstanceConvert {
         return buildUser(userId, userMap, deptMap);
     }
 
-    default UserSimpleBaseVO buildUser(Long userId,
+    default UserSimpleRespVO buildUser(Long userId,
                                        Map<Long, AdminUserRespDTO> userMap,
                                        Map<Long, DeptRespDTO> deptMap) {
         if (userId == null) {
@@ -193,7 +193,7 @@ public interface BpmProcessInstanceConvert {
         if (user == null) {
             return null;
         }
-        UserSimpleBaseVO userVO = BeanUtils.toBean(user, UserSimpleBaseVO.class);
+        UserSimpleRespVO userVO = BeanUtils.toBean(user, UserSimpleRespVO.class);
         DeptRespDTO dept = user.getDeptId() != null ? deptMap.get(user.getDeptId()) : null;
         if (dept != null) {
             userVO.setDeptName(dept.getName());
@@ -304,7 +304,7 @@ public interface BpmProcessInstanceConvert {
                                                                     BpmProcessDefinitionInfoDO processDefinitionInfo,
                                                                     List<HistoricTaskInstance> tasks,
                                                                     Map<Long, AdminUserRespDTO> userMap,
-                                                                    UserSimpleBaseVO startUser) {
+                                                                    UserSimpleRespVO startUser) {
         BpmModelMetaInfoVO.PrintTemplateSetting printTemplateSetting = processDefinitionInfo.getPrintTemplateSetting();
         BpmProcessPrintDataRespVO printData = new BpmProcessPrintDataRespVO();
         // 打印模板是否开启

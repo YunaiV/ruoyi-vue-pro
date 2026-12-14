@@ -2,9 +2,8 @@ package cn.iocoder.yudao.module.promotion.service.bargain;
 
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.promotion.controller.admin.bargain.vo.activity.BargainActivityCreateReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.bargain.vo.activity.BargainActivityPageReqVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.bargain.vo.activity.BargainActivityUpdateReqVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.bargain.vo.activity.BargainActivitySaveReqVO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.bargain.BargainActivityDO;
 import jakarta.validation.Valid;
 
@@ -24,14 +23,14 @@ public interface BargainActivityService {
      * @param createReqVO 创建信息
      * @return 编号
      */
-    Long createBargainActivity(@Valid BargainActivityCreateReqVO createReqVO);
+    Long createBargainActivity(@Valid BargainActivitySaveReqVO createReqVO);
 
     /**
      * 更新砍价活动
      *
      * @param updateReqVO 更新信息
      */
-    void updateBargainActivity(@Valid BargainActivityUpdateReqVO updateReqVO);
+    void updateBargainActivity(@Valid BargainActivitySaveReqVO updateReqVO);
 
     /**
      * 更新砍价活动库存

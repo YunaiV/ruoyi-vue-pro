@@ -2,9 +2,8 @@ package cn.iocoder.yudao.module.promotion.service.seckill;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.promotion.api.seckill.dto.SeckillValidateJoinRespDTO;
-import cn.iocoder.yudao.module.promotion.controller.admin.seckill.vo.activity.SeckillActivityCreateReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.seckill.vo.activity.SeckillActivityPageReqVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.seckill.vo.activity.SeckillActivityUpdateReqVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.seckill.vo.activity.SeckillActivitySaveReqVO;
 import cn.iocoder.yudao.module.promotion.controller.app.seckill.vo.activity.AppSeckillActivityPageReqVO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.seckill.SeckillActivityDO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.seckill.SeckillProductDO;
@@ -26,14 +25,14 @@ public interface SeckillActivityService {
      * @param createReqVO 创建信息
      * @return 编号
      */
-    Long createSeckillActivity(@Valid SeckillActivityCreateReqVO createReqVO);
+    Long createSeckillActivity(@Valid SeckillActivitySaveReqVO createReqVO);
 
     /**
      * 更新秒杀活动
      *
      * @param updateReqVO 更新信息
      */
-    void updateSeckillActivity(@Valid SeckillActivityUpdateReqVO updateReqVO);
+    void updateSeckillActivity(@Valid SeckillActivitySaveReqVO updateReqVO);
 
     /**
      * 更新秒杀库存（减少）

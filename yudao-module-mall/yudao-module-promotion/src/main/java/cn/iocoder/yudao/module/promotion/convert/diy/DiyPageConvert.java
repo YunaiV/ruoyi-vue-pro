@@ -19,9 +19,7 @@ public interface DiyPageConvert {
 
     DiyPageConvert INSTANCE = Mappers.getMapper(DiyPageConvert.class);
 
-    DiyPageDO convert(DiyPageCreateReqVO bean);
-
-    DiyPageDO convert(DiyPageUpdateReqVO bean);
+    DiyPageDO convert(DiyPageSaveReqVO bean);
 
     DiyPageRespVO convert(DiyPageDO bean);
 
@@ -29,7 +27,7 @@ public interface DiyPageConvert {
 
     PageResult<DiyPageRespVO> convertPage(PageResult<DiyPageDO> page);
 
-    DiyPageCreateReqVO convertCreateVo(Long templateId, String name, String remark);
+    DiyPageSaveReqVO convertCreateVo(Long templateId, String name, String remark);
 
     DiyPagePropertyRespVO convertPropertyVo(DiyPageDO diyPage);
 

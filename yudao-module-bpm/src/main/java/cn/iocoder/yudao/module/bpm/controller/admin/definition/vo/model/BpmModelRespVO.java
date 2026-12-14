@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model;
 
-import cn.iocoder.yudao.module.bpm.controller.admin.base.dept.DeptSimpleBaseVO;
-import cn.iocoder.yudao.module.bpm.controller.admin.base.user.UserSimpleBaseVO;
+import cn.iocoder.yudao.module.bpm.controller.admin.base.dept.DeptSimpleRespVO;
+import cn.iocoder.yudao.module.bpm.controller.admin.base.user.UserSimpleRespVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.simple.BpmSimpleModelNodeVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.process.BpmProcessDefinitionRespVO;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -38,10 +38,10 @@ public class BpmModelRespVO extends BpmModelMetaInfoVO {
     private LocalDateTime createTime;
 
     @Schema(description = "可发起的用户数组")
-    private List<UserSimpleBaseVO> startUsers;
+    private List<UserSimpleRespVO> startUsers;
 
     @Schema(description = "可发起的部门数组")
-    private List<DeptSimpleBaseVO> startDepts;
+    private List<DeptSimpleRespVO> startDepts;
 
     @Schema(description = "BPMN XML")
     private String bpmnXml;

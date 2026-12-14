@@ -121,11 +121,20 @@ public class CodegenEngineVue3Test extends CodegenEngineAbstractTest {
                 assertFalse(content.contains("Api."), path + "：不再使用对象式 API");
                 assertFalse(content.contains("openForm"), path + "：新增和编辑入口统一为 handleForm");
                 assertFalse(content.contains("getList()"), path + "：刷新入口统一为 handleRefresh");
+                assertFalse(content.contains("dateFormatter"), path + "：表格日期时间列统一用 dateTimeColumnFormatter");
             }
         });
+        if (templateType == CodegenTemplateTypeEnum.MASTER_ERP || templateType == CodegenTemplateTypeEnum.MASTER_INNER) {
+            // 子列表的日期时间列同样用 dateTimeColumnFormatter
+            String contactList = result.get(root + "modules/student-contact-list.vue");
+            assertTrue(contactList.contains("import { dateTimeColumnFormatter } from '@/utils/date'"));
+            assertTrue(contactList.contains(":formatter=\"dateTimeColumnFormatter\""));
+        }
         if (tree) {
             // 树表：展开或折叠全部，仍按 v-if 重建表格；没有分页参数
             assertTrue(index.contains("@click=\"handleToggleExpandAll\""));
+            // 没有日期时间列时不导入 dateTimeColumnFormatter
+            assertFalse(index.contains("dateTimeColumnFormatter"));
             assertTrue(index.contains("/** 展开或折叠全部分类 */"));
             assertTrue(index.contains("v-if=\"refreshTable\""));
             assertTrue(index.contains("list.value = handleTree(data, 'id', 'parentId')"));
@@ -136,6 +145,9 @@ public class CodegenEngineVue3Test extends CodegenEngineAbstractTest {
         } else {
             assertTrue(index.contains("reactive<InfraStudentPageReqVO>({"));
             assertTrue(index.contains("const data = await getStudentPage(queryParams)"));
+            // 表格日期时间列用 dateTimeColumnFormatter
+            assertTrue(index.contains("import { dateTimeColumnFormatter } from '@/utils/date'"));
+            assertTrue(index.contains(":formatter=\"dateTimeColumnFormatter\""));
             // 日期字段默认 Date，el-date-picker 的 v-model 接受 Date；不使用 Element Plus 不接受的 Dayjs
             String api = result.get("yudao-ui-admin-vue3/src/api/infra/demo/index.ts");
             assertTrue(api.contains("  birthday: Date // 出生日期"));

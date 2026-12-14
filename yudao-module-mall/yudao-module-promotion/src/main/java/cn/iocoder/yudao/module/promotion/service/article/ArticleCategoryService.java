@@ -1,9 +1,8 @@
 package cn.iocoder.yudao.module.promotion.service.article;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.promotion.controller.admin.article.vo.category.ArticleCategoryCreateReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.article.vo.category.ArticleCategoryPageReqVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.article.vo.category.ArticleCategoryUpdateReqVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.article.vo.category.ArticleCategorySaveReqVO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.article.ArticleCategoryDO;
 
 import jakarta.validation.Valid;
@@ -22,14 +21,14 @@ public interface ArticleCategoryService {
      * @param createReqVO 创建信息
      * @return 编号
      */
-    Long createArticleCategory(@Valid ArticleCategoryCreateReqVO createReqVO);
+    Long createArticleCategory(@Valid ArticleCategorySaveReqVO createReqVO);
 
     /**
      * 更新文章分类
      *
      * @param updateReqVO 更新信息
      */
-    void updateArticleCategory(@Valid ArticleCategoryUpdateReqVO updateReqVO);
+    void updateArticleCategory(@Valid ArticleCategorySaveReqVO updateReqVO);
 
     /**
      * 删除文章分类

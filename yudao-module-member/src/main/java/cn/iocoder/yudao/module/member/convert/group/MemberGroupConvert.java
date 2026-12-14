@@ -1,10 +1,9 @@
 package cn.iocoder.yudao.module.member.convert.group;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.member.controller.admin.group.vo.MemberGroupCreateReqVO;
 import cn.iocoder.yudao.module.member.controller.admin.group.vo.MemberGroupRespVO;
+import cn.iocoder.yudao.module.member.controller.admin.group.vo.MemberGroupSaveReqVO;
 import cn.iocoder.yudao.module.member.controller.admin.group.vo.MemberGroupSimpleRespVO;
-import cn.iocoder.yudao.module.member.controller.admin.group.vo.MemberGroupUpdateReqVO;
 import cn.iocoder.yudao.module.member.dal.dataobject.group.MemberGroupDO;
 import org.mapstruct.Mapper;
 import org.mapstruct.ReportingPolicy;
@@ -22,9 +21,7 @@ public interface MemberGroupConvert {
 
     MemberGroupConvert INSTANCE = Mappers.getMapper(MemberGroupConvert.class);
 
-    MemberGroupDO convert(MemberGroupCreateReqVO bean);
-
-    MemberGroupDO convert(MemberGroupUpdateReqVO bean);
+    MemberGroupDO convert(MemberGroupSaveReqVO bean);
 
     MemberGroupRespVO convert(MemberGroupDO bean);
 

@@ -32,14 +32,14 @@ public class CouponTemplateController {
     @PostMapping("/create")
     @Operation(summary = "新增优惠券模板")
     @PreAuthorize("@ss.hasPermission('promotion:coupon-template:create')")
-    public CommonResult<Long> createCouponTemplate(@Valid @RequestBody CouponTemplateCreateReqVO createReqVO) {
+    public CommonResult<Long> createCouponTemplate(@Valid @RequestBody CouponTemplateSaveReqVO createReqVO) {
         return success(couponTemplateService.createCouponTemplate(createReqVO));
     }
 
     @PutMapping("/update")
     @Operation(summary = "更新优惠券模板")
     @PreAuthorize("@ss.hasPermission('promotion:coupon-template:update')")
-    public CommonResult<Boolean> updateCouponTemplate(@Valid @RequestBody CouponTemplateUpdateReqVO updateReqVO) {
+    public CommonResult<Boolean> updateCouponTemplate(@Valid @RequestBody CouponTemplateSaveReqVO updateReqVO) {
         couponTemplateService.updateCouponTemplate(updateReqVO);
         return success(true);
     }

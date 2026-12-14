@@ -21,9 +21,7 @@ public interface DiyTemplateConvert {
 
     DiyTemplateConvert INSTANCE = Mappers.getMapper(DiyTemplateConvert.class);
 
-    DiyTemplateDO convert(DiyTemplateCreateReqVO bean);
-
-    DiyTemplateDO convert(DiyTemplateUpdateReqVO bean);
+    DiyTemplateDO convert(DiyTemplateSaveReqVO bean);
 
     DiyTemplateRespVO convert(DiyTemplateDO bean);
 

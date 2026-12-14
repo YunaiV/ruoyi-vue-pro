@@ -1,9 +1,8 @@
 package cn.iocoder.yudao.module.member.service.tag;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.member.controller.admin.tag.vo.MemberTagCreateReqVO;
 import cn.iocoder.yudao.module.member.controller.admin.tag.vo.MemberTagPageReqVO;
-import cn.iocoder.yudao.module.member.controller.admin.tag.vo.MemberTagUpdateReqVO;
+import cn.iocoder.yudao.module.member.controller.admin.tag.vo.MemberTagSaveReqVO;
 import cn.iocoder.yudao.module.member.dal.dataobject.tag.MemberTagDO;
 
 import jakarta.validation.Valid;
@@ -23,14 +22,14 @@ public interface MemberTagService {
      * @param createReqVO 新增信息
      * @return 编号
      */
-    Long createTag(@Valid MemberTagCreateReqVO createReqVO);
+    Long createTag(@Valid MemberTagSaveReqVO createReqVO);
 
     /**
      * 更新会员标签
      *
      * @param updateReqVO 更新信息
      */
-    void updateTag(@Valid MemberTagUpdateReqVO updateReqVO);
+    void updateTag(@Valid MemberTagSaveReqVO updateReqVO);
 
     /**
      * 删除会员标签

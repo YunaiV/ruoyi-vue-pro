@@ -2,9 +2,8 @@ package cn.iocoder.yudao.module.promotion.service.combination;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
-import cn.iocoder.yudao.module.promotion.controller.admin.combination.vo.activity.CombinationActivityCreateReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.combination.vo.activity.CombinationActivityPageReqVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.combination.vo.activity.CombinationActivityUpdateReqVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.combination.vo.activity.CombinationActivitySaveReqVO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.combination.CombinationActivityDO;
 import cn.iocoder.yudao.module.promotion.dal.mysql.combination.CombinationActivityMapper;
 import org.junit.jupiter.api.Disabled;
@@ -40,7 +39,7 @@ public class CombinationActivityServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCreateCombinationActivity_success() {
         // 准备参数
-        CombinationActivityCreateReqVO reqVO = randomPojo(CombinationActivityCreateReqVO.class);
+        CombinationActivitySaveReqVO reqVO = randomPojo(CombinationActivitySaveReqVO.class);
 
         // 调用
         Long combinationActivityId = combinationActivityService.createCombinationActivity(reqVO);
@@ -48,7 +47,7 @@ public class CombinationActivityServiceImplTest extends BaseDbUnitTest {
         assertNotNull(combinationActivityId);
         // 校验记录的属性是否正确
         CombinationActivityDO combinationActivity = combinationActivityMapper.selectById(combinationActivityId);
-        assertPojoEquals(reqVO, combinationActivity);
+        assertPojoEquals(reqVO, combinationActivity, "id");
     }
 
     @Test
@@ -57,7 +56,7 @@ public class CombinationActivityServiceImplTest extends BaseDbUnitTest {
         CombinationActivityDO dbCombinationActivity = randomPojo(CombinationActivityDO.class);
         combinationActivityMapper.insert(dbCombinationActivity);// @Sql: 先插入出一条存在的数据
         // 准备参数
-        CombinationActivityUpdateReqVO reqVO = randomPojo(CombinationActivityUpdateReqVO.class, o -> {
+        CombinationActivitySaveReqVO reqVO = randomPojo(CombinationActivitySaveReqVO.class, o -> {
             o.setId(dbCombinationActivity.getId()); // 设置更新的 ID
         });
 
@@ -71,7 +70,7 @@ public class CombinationActivityServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testUpdateCombinationActivity_notExists() {
         // 准备参数
-        CombinationActivityUpdateReqVO reqVO = randomPojo(CombinationActivityUpdateReqVO.class);
+        CombinationActivitySaveReqVO reqVO = randomPojo(CombinationActivitySaveReqVO.class);
 
         // 调用, 并断言异常
         assertServiceException(() -> combinationActivityService.updateCombinationActivity(reqVO), COMBINATION_ACTIVITY_NOT_EXISTS);

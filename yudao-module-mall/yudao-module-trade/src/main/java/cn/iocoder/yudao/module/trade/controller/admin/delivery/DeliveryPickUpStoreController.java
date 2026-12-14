@@ -7,7 +7,7 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
-import cn.iocoder.yudao.module.trade.controller.admin.base.system.user.UserSimpleBaseVO;
+import cn.iocoder.yudao.module.trade.controller.admin.base.system.user.UserSimpleRespVO;
 import cn.iocoder.yudao.module.trade.controller.admin.delivery.vo.pickup.*;
 import cn.iocoder.yudao.module.trade.convert.delivery.DeliveryPickUpStoreConvert;
 import cn.iocoder.yudao.module.trade.dal.dataobject.delivery.DeliveryPickUpStoreDO;
@@ -41,14 +41,14 @@ public class DeliveryPickUpStoreController {
     @PostMapping("/create")
     @Operation(summary = "新增自提门店")
     @PreAuthorize("@ss.hasPermission('trade:delivery:pick-up-store:create')")
-    public CommonResult<Long> createDeliveryPickUpStore(@Valid @RequestBody DeliveryPickUpStoreCreateReqVO createReqVO) {
+    public CommonResult<Long> createDeliveryPickUpStore(@Valid @RequestBody DeliveryPickUpStoreSaveReqVO createReqVO) {
         return success(deliveryPickUpStoreService.createDeliveryPickUpStore(createReqVO));
     }
 
     @PutMapping("/update")
     @Operation(summary = "更新自提门店")
     @PreAuthorize("@ss.hasPermission('trade:delivery:pick-up-store:update')")
-    public CommonResult<Boolean> updateDeliveryPickUpStore(@Valid @RequestBody DeliveryPickUpStoreUpdateReqVO updateReqVO) {
+    public CommonResult<Boolean> updateDeliveryPickUpStore(@Valid @RequestBody DeliveryPickUpStoreSaveReqVO updateReqVO) {
         deliveryPickUpStoreService.updateDeliveryPickUpStore(updateReqVO);
         return success(true);
     }
@@ -74,7 +74,7 @@ public class DeliveryPickUpStoreController {
         List<AdminUserRespDTO> verifyUsers = CollUtil.isNotEmpty(deliveryPickUpStore.getVerifyUserIds()) ?
                 adminUserApi.getUserList(deliveryPickUpStore.getVerifyUserIds()) : null;
         return success(DeliveryPickUpStoreConvert.INSTANCE.convert01(deliveryPickUpStore)
-                .setVerifyUsers(BeanUtils.toBean(verifyUsers, UserSimpleBaseVO.class)));
+                .setVerifyUsers(BeanUtils.toBean(verifyUsers, UserSimpleRespVO.class)));
     }
 
     @GetMapping("/simple-list")

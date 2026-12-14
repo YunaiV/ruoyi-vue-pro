@@ -36,14 +36,14 @@ public class DiyTemplateController {
     @PostMapping("/create")
     @Operation(summary = "新增装修模板")
     @PreAuthorize("@ss.hasPermission('promotion:diy-template:create')")
-    public CommonResult<Long> createDiyTemplate(@Valid @RequestBody DiyTemplateCreateReqVO createReqVO) {
+    public CommonResult<Long> createDiyTemplate(@Valid @RequestBody DiyTemplateSaveReqVO createReqVO) {
         return success(diyTemplateService.createDiyTemplate(createReqVO));
     }
 
     @PutMapping("/update")
     @Operation(summary = "更新装修模板")
     @PreAuthorize("@ss.hasPermission('promotion:diy-template:update')")
-    public CommonResult<Boolean> updateDiyTemplate(@Valid @RequestBody DiyTemplateUpdateReqVO updateReqVO) {
+    public CommonResult<Boolean> updateDiyTemplate(@Valid @RequestBody DiyTemplateSaveReqVO updateReqVO) {
         diyTemplateService.updateDiyTemplate(updateReqVO);
         return success(true);
     }

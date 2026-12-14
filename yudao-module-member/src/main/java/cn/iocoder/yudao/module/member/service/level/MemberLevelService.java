@@ -1,9 +1,8 @@
 package cn.iocoder.yudao.module.member.service.level;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
-import cn.iocoder.yudao.module.member.controller.admin.level.vo.level.MemberLevelCreateReqVO;
 import cn.iocoder.yudao.module.member.controller.admin.level.vo.level.MemberLevelListReqVO;
-import cn.iocoder.yudao.module.member.controller.admin.level.vo.level.MemberLevelUpdateReqVO;
+import cn.iocoder.yudao.module.member.controller.admin.level.vo.level.MemberLevelSaveReqVO;
 import cn.iocoder.yudao.module.member.controller.admin.user.vo.MemberUserUpdateLevelReqVO;
 import cn.iocoder.yudao.module.member.dal.dataobject.level.MemberLevelDO;
 import cn.iocoder.yudao.module.member.enums.MemberExperienceBizTypeEnum;
@@ -25,14 +24,14 @@ public interface MemberLevelService {
      * @param createReqVO 新增信息
      * @return 编号
      */
-    Long createLevel(@Valid MemberLevelCreateReqVO createReqVO);
+    Long createLevel(@Valid MemberLevelSaveReqVO createReqVO);
 
     /**
      * 更新会员等级
      *
      * @param updateReqVO 更新信息
      */
-    void updateLevel(@Valid MemberLevelUpdateReqVO updateReqVO);
+    void updateLevel(@Valid MemberLevelSaveReqVO updateReqVO);
 
     /**
      * 删除会员等级

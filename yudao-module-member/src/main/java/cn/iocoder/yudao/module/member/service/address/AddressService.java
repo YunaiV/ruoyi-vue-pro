@@ -1,7 +1,6 @@
 package cn.iocoder.yudao.module.member.service.address;
 
-import cn.iocoder.yudao.module.member.controller.app.address.vo.AppAddressCreateReqVO;
-import cn.iocoder.yudao.module.member.controller.app.address.vo.AppAddressUpdateReqVO;
+import cn.iocoder.yudao.module.member.controller.app.address.vo.AppAddressSaveReqVO;
 import cn.iocoder.yudao.module.member.dal.dataobject.address.MemberAddressDO;
 
 import jakarta.validation.Valid;
@@ -21,7 +20,7 @@ public interface AddressService {
      * @param createReqVO 新增信息
      * @return 编号
      */
-    Long createAddress(Long userId, @Valid AppAddressCreateReqVO createReqVO);
+    Long createAddress(Long userId, @Valid AppAddressSaveReqVO createReqVO);
 
     /**
      * 更新用户收件地址
@@ -29,7 +28,7 @@ public interface AddressService {
      * @param userId 用户编号
      * @param updateReqVO 更新信息
      */
-    void updateAddress(Long userId, @Valid AppAddressUpdateReqVO updateReqVO);
+    void updateAddress(Long userId, @Valid AppAddressSaveReqVO updateReqVO);
 
     /**
      * 删除用户收件地址

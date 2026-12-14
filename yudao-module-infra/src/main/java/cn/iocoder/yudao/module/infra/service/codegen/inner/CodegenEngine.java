@@ -524,9 +524,9 @@ public class CodegenEngine {
         if (!StrUtil.containsAny(vmPath, "vben5", "vue3_admin_uniapp")) {
             content = content.replaceAll(",\\r?\\n}", "\n}").replaceAll(",\\r?\\n  }", "\n  }");
         }
-        // Vue 界面：去除多的 dateFormatter，只有一个的情况下，说明没使用到
-        if (StrUtil.count(content, "dateFormatter") == 1) {
-            content = StrUtils.removeLineContains(content, "dateFormatter");
+        // Vue 界面：去除多的 dateTimeColumnFormatter，只有一个的情况下，说明没使用到
+        if (StrUtil.count(content, "dateTimeColumnFormatter") == 1) {
+            content = StrUtils.removeLineContains(content, "dateTimeColumnFormatter");
         }
         // Vue2 界面：修正 $refs
         if (StrUtil.count(content, "this.refs") >= 1) {

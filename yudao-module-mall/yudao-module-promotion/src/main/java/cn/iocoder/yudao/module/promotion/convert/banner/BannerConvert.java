@@ -1,9 +1,8 @@
 package cn.iocoder.yudao.module.promotion.convert.banner;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.promotion.controller.admin.banner.vo.BannerCreateReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.banner.vo.BannerRespVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.banner.vo.BannerUpdateReqVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.banner.vo.BannerSaveReqVO;
 import cn.iocoder.yudao.module.promotion.controller.app.banner.vo.AppBannerRespVO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.banner.BannerDO;
 import org.mapstruct.Mapper;
@@ -23,9 +22,7 @@ public interface BannerConvert {
 
     BannerRespVO convert(BannerDO banner);
 
-    BannerDO convert(BannerCreateReqVO createReqVO);
-
-    BannerDO convert(BannerUpdateReqVO updateReqVO);
+    BannerDO convert(BannerSaveReqVO saveReqVO);
 
     List<AppBannerRespVO> convertList01(List<BannerDO> bannerList);
 

@@ -1,9 +1,8 @@
 package cn.iocoder.yudao.module.promotion.service.seckill;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.promotion.controller.admin.seckill.vo.config.SeckillConfigCreateReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.seckill.vo.config.SeckillConfigPageReqVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.seckill.vo.config.SeckillConfigUpdateReqVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.seckill.vo.config.SeckillConfigSaveReqVO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.seckill.SeckillConfigDO;
 
 import jakarta.validation.Valid;
@@ -23,14 +22,14 @@ public interface SeckillConfigService {
      * @param createReqVO 创建信息
      * @return 编号
      */
-    Long createSeckillConfig(@Valid SeckillConfigCreateReqVO createReqVO);
+    Long createSeckillConfig(@Valid SeckillConfigSaveReqVO createReqVO);
 
     /**
      * 更新秒杀时段
      *
      * @param updateReqVO 更新信息
      */
-    void updateSeckillConfig(@Valid SeckillConfigUpdateReqVO updateReqVO);
+    void updateSeckillConfig(@Valid SeckillConfigSaveReqVO updateReqVO);
 
     /**
      * 删除秒杀时段

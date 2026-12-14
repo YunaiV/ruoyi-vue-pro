@@ -5,10 +5,9 @@ import cn.hutool.core.collection.ListUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.page.DiyPageCreateReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.page.DiyPagePageReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.page.DiyPagePropertyUpdateRequestVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.page.DiyPageUpdateReqVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.page.DiyPageSaveReqVO;
 import cn.iocoder.yudao.module.promotion.convert.diy.DiyPageConvert;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.diy.DiyPageDO;
 import cn.iocoder.yudao.module.promotion.dal.mysql.diy.DiyPageMapper;
@@ -20,6 +19,7 @@ import java.util.Collection;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.invalidParamException;
 import static cn.iocoder.yudao.module.promotion.enums.ErrorCodeConstants.DIY_PAGE_NAME_USED;
 import static cn.iocoder.yudao.module.promotion.enums.ErrorCodeConstants.DIY_PAGE_NOT_EXISTS;
 
@@ -36,19 +36,22 @@ public class DiyPageServiceImpl implements DiyPageService {
     private DiyPageMapper diyPageMapper;
 
     @Override
-    public Long createDiyPage(DiyPageCreateReqVO createReqVO) {
+    public Long createDiyPage(DiyPageSaveReqVO createReqVO) {
         // 校验名称唯一
         validateNameUnique(null, createReqVO.getTemplateId(), createReqVO.getName());
         // 插入
-        DiyPageDO diyPage = DiyPageConvert.INSTANCE.convert(createReqVO);
+        DiyPageDO diyPage = DiyPageConvert.INSTANCE.convert(createReqVO).setId(null); // 创建时不接受指定编号
         diyPage.setProperty("{}");
         diyPageMapper.insert(diyPage);
         return diyPage.getId();
     }
 
     @Override
-    public void updateDiyPage(DiyPageUpdateReqVO updateReqVO) {
+    public void updateDiyPage(DiyPageSaveReqVO updateReqVO) {
         // 校验存在
+        if (updateReqVO.getId() == null) {
+            throw invalidParamException("装修页面编号不能为空");
+        }
         validateDiyPageExists(updateReqVO.getId());
         // 校验名称唯一
         validateNameUnique(updateReqVO.getId(), updateReqVO.getTemplateId(), updateReqVO.getName());

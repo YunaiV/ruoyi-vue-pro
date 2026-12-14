@@ -1,10 +1,9 @@
 package cn.iocoder.yudao.module.promotion.service.diy;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.page.DiyPageCreateReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.page.DiyPagePageReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.page.DiyPagePropertyUpdateRequestVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.page.DiyPageUpdateReqVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.page.DiyPageSaveReqVO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.diy.DiyPageDO;
 
 import jakarta.validation.Valid;
@@ -24,14 +23,14 @@ public interface DiyPageService {
      * @param createReqVO 创建信息
      * @return 编号
      */
-    Long createDiyPage(@Valid DiyPageCreateReqVO createReqVO);
+    Long createDiyPage(@Valid DiyPageSaveReqVO createReqVO);
 
     /**
      * 更新装修页面
      *
      * @param updateReqVO 更新信息
      */
-    void updateDiyPage(@Valid DiyPageUpdateReqVO updateReqVO);
+    void updateDiyPage(@Valid DiyPageSaveReqVO updateReqVO);
 
     /**
      * 删除装修页面

@@ -41,14 +41,14 @@ public class SeckillActivityController {
     @PostMapping("/create")
     @Operation(summary = "新增秒杀活动")
     @PreAuthorize("@ss.hasPermission('promotion:seckill-activity:create')")
-    public CommonResult<Long> createSeckillActivity(@Valid @RequestBody SeckillActivityCreateReqVO createReqVO) {
+    public CommonResult<Long> createSeckillActivity(@Valid @RequestBody SeckillActivitySaveReqVO createReqVO) {
         return success(seckillActivityService.createSeckillActivity(createReqVO));
     }
 
     @PutMapping("/update")
     @Operation(summary = "更新秒杀活动")
     @PreAuthorize("@ss.hasPermission('promotion:seckill-activity:update')")
-    public CommonResult<Boolean> updateSeckillActivity(@Valid @RequestBody SeckillActivityUpdateReqVO updateReqVO) {
+    public CommonResult<Boolean> updateSeckillActivity(@Valid @RequestBody SeckillActivitySaveReqVO updateReqVO) {
         seckillActivityService.updateSeckillActivity(updateReqVO);
         return success(true);
     }

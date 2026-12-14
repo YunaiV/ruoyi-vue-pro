@@ -2,9 +2,8 @@ package cn.iocoder.yudao.module.promotion.service.diy;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
-import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.template.DiyTemplateCreateReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.template.DiyTemplatePageReqVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.template.DiyTemplateUpdateReqVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.template.DiyTemplateSaveReqVO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.diy.DiyPageDO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.diy.DiyTemplateDO;
 import cn.iocoder.yudao.module.promotion.dal.mysql.diy.DiyPageMapper;
@@ -55,15 +54,16 @@ public class DiyTemplateServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCreateDiyTemplate_success() {
         // 准备参数
-        DiyTemplateCreateReqVO reqVO = randomPojo(DiyTemplateCreateReqVO.class);
+        DiyTemplateSaveReqVO reqVO = randomPojo(DiyTemplateSaveReqVO.class, o -> o.setId(Long.MAX_VALUE)); // 创建时传入的编号应被忽略
 
         // 调用
         Long diyTemplateId = diyTemplateService.createDiyTemplate(reqVO);
         // 断言
         assertNotNull(diyTemplateId);
+        assertNotEquals(reqVO.getId(), diyTemplateId);
         // 校验记录的属性是否正确
         DiyTemplateDO diyTemplate = diyTemplateMapper.selectById(diyTemplateId);
-        assertPojoEquals(reqVO, diyTemplate);
+        assertPojoEquals(reqVO, diyTemplate, "id");
         assertEquals("{}", diyTemplate.getProperty());
         // 校验默认页面：首页、我的
         List<DiyPageDO> pages = diyPageMapper.selectListByTemplateId(diyTemplateId);
@@ -81,7 +81,7 @@ public class DiyTemplateServiceImplTest extends BaseDbUnitTest {
         DiyTemplateDO dbDiyTemplate = randomPojo(DiyTemplateDO.class);
         diyTemplateMapper.insert(dbDiyTemplate);// @Sql: 先插入出一条存在的数据
         // 准备参数
-        DiyTemplateUpdateReqVO reqVO = randomPojo(DiyTemplateUpdateReqVO.class, o -> {
+        DiyTemplateSaveReqVO reqVO = randomPojo(DiyTemplateSaveReqVO.class, o -> {
             o.setId(dbDiyTemplate.getId()); // 设置更新的 ID
         });
 
@@ -95,7 +95,7 @@ public class DiyTemplateServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testUpdateDiyTemplate_notExists() {
         // 准备参数
-        DiyTemplateUpdateReqVO reqVO = randomPojo(DiyTemplateUpdateReqVO.class);
+        DiyTemplateSaveReqVO reqVO = randomPojo(DiyTemplateSaveReqVO.class);
 
         // 调用，并断言异常
         assertServiceException(() -> diyTemplateService.updateDiyTemplate(reqVO), DIY_TEMPLATE_NOT_EXISTS);

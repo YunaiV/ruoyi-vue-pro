@@ -3,10 +3,9 @@ package cn.iocoder.yudao.module.trade.service.delivery;
 import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.trade.controller.admin.delivery.vo.express.DeliveryExpressCreateReqVO;
 import cn.iocoder.yudao.module.trade.controller.admin.delivery.vo.express.DeliveryExpressExportReqVO;
 import cn.iocoder.yudao.module.trade.controller.admin.delivery.vo.express.DeliveryExpressPageReqVO;
-import cn.iocoder.yudao.module.trade.controller.admin.delivery.vo.express.DeliveryExpressUpdateReqVO;
+import cn.iocoder.yudao.module.trade.controller.admin.delivery.vo.express.DeliveryExpressSaveReqVO;
 import cn.iocoder.yudao.module.trade.convert.delivery.DeliveryExpressConvert;
 import cn.iocoder.yudao.module.trade.dal.dataobject.delivery.DeliveryExpressDO;
 import cn.iocoder.yudao.module.trade.dal.mysql.delivery.DeliveryExpressMapper;
@@ -17,6 +16,7 @@ import jakarta.annotation.Resource;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.invalidParamException;
 import static cn.iocoder.yudao.module.trade.enums.ErrorCodeConstants.*;
 
 /**
@@ -32,19 +32,22 @@ public class DeliveryExpressServiceImpl implements DeliveryExpressService {
     private DeliveryExpressMapper deliveryExpressMapper;
 
     @Override
-    public Long createDeliveryExpress(DeliveryExpressCreateReqVO createReqVO) {
+    public Long createDeliveryExpress(DeliveryExpressSaveReqVO createReqVO) {
         // 校验编码是否唯一
         validateExpressCodeUnique(createReqVO.getCode(), null);
-        // 插入
-        DeliveryExpressDO deliveryExpress = DeliveryExpressConvert.INSTANCE.convert(createReqVO);
+        // 插入：新增不接受指定编号
+        DeliveryExpressDO deliveryExpress = DeliveryExpressConvert.INSTANCE.convert(createReqVO).setId(null);
         deliveryExpressMapper.insert(deliveryExpress);
         // 返回
         return deliveryExpress.getId();
     }
 
     @Override
-    public void updateDeliveryExpress(DeliveryExpressUpdateReqVO updateReqVO) {
+    public void updateDeliveryExpress(DeliveryExpressSaveReqVO updateReqVO) {
         // 校验存在
+        if (updateReqVO.getId() == null) {
+            throw invalidParamException("编号不能为空");
+        }
         validateDeliveryExpressExists(updateReqVO.getId());
         // 校验编码是否唯一
         validateExpressCodeUnique(updateReqVO.getCode(), updateReqVO.getId());

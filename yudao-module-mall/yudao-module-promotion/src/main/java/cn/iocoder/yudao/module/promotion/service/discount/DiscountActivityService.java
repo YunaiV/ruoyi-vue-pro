@@ -1,9 +1,8 @@
 package cn.iocoder.yudao.module.promotion.service.discount;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.promotion.controller.admin.discount.vo.DiscountActivityCreateReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.discount.vo.DiscountActivityPageReqVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.discount.vo.DiscountActivityUpdateReqVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.discount.vo.DiscountActivitySaveReqVO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.discount.DiscountActivityDO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.discount.DiscountProductDO;
 import jakarta.validation.Valid;
@@ -34,14 +33,14 @@ public interface DiscountActivityService {
      * @param createReqVO 创建信息
      * @return 编号
      */
-    Long createDiscountActivity(@Valid DiscountActivityCreateReqVO createReqVO);
+    Long createDiscountActivity(@Valid DiscountActivitySaveReqVO createReqVO);
 
     /**
      * 更新限时折扣活动
      *
      * @param updateReqVO 更新信息
      */
-    void updateDiscountActivity(@Valid DiscountActivityUpdateReqVO updateReqVO);
+    void updateDiscountActivity(@Valid DiscountActivitySaveReqVO updateReqVO);
 
     /**
      * 关闭限时折扣活动

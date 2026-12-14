@@ -32,14 +32,14 @@ public class DiyPageController {
     @PostMapping("/create")
     @Operation(summary = "新增装修页面")
     @PreAuthorize("@ss.hasPermission('promotion:diy-page:create')")
-    public CommonResult<Long> createDiyPage(@Valid @RequestBody DiyPageCreateReqVO createReqVO) {
+    public CommonResult<Long> createDiyPage(@Valid @RequestBody DiyPageSaveReqVO createReqVO) {
         return success(diyPageService.createDiyPage(createReqVO));
     }
 
     @PutMapping("/update")
     @Operation(summary = "更新装修页面")
     @PreAuthorize("@ss.hasPermission('promotion:diy-page:update')")
-    public CommonResult<Boolean> updateDiyPage(@Valid @RequestBody DiyPageUpdateReqVO updateReqVO) {
+    public CommonResult<Boolean> updateDiyPage(@Valid @RequestBody DiyPageSaveReqVO updateReqVO) {
         diyPageService.updateDiyPage(updateReqVO);
         return success(true);
     }

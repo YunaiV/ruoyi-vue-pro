@@ -50,14 +50,14 @@ public class CombinationActivityController {
     @PostMapping("/create")
     @Operation(summary = "新增拼团活动")
     @PreAuthorize("@ss.hasPermission('promotion:combination-activity:create')")
-    public CommonResult<Long> createCombinationActivity(@Valid @RequestBody CombinationActivityCreateReqVO createReqVO) {
+    public CommonResult<Long> createCombinationActivity(@Valid @RequestBody CombinationActivitySaveReqVO createReqVO) {
         return success(combinationActivityService.createCombinationActivity(createReqVO));
     }
 
     @PutMapping("/update")
     @Operation(summary = "更新拼团活动")
     @PreAuthorize("@ss.hasPermission('promotion:combination-activity:update')")
-    public CommonResult<Boolean> updateCombinationActivity(@Valid @RequestBody CombinationActivityUpdateReqVO updateReqVO) {
+    public CommonResult<Boolean> updateCombinationActivity(@Valid @RequestBody CombinationActivitySaveReqVO updateReqVO) {
         combinationActivityService.updateCombinationActivity(updateReqVO);
         return success(true);
     }

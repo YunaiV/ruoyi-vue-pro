@@ -3,9 +3,8 @@ package cn.iocoder.yudao.module.product.service.brand;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
-import cn.iocoder.yudao.module.product.controller.admin.brand.vo.ProductBrandCreateReqVO;
 import cn.iocoder.yudao.module.product.controller.admin.brand.vo.ProductBrandPageReqVO;
-import cn.iocoder.yudao.module.product.controller.admin.brand.vo.ProductBrandUpdateReqVO;
+import cn.iocoder.yudao.module.product.controller.admin.brand.vo.ProductBrandSaveReqVO;
 import cn.iocoder.yudao.module.product.dal.dataobject.brand.ProductBrandDO;
 import cn.iocoder.yudao.module.product.dal.mysql.brand.ProductBrandMapper;
 import org.junit.jupiter.api.Disabled;
@@ -43,7 +42,7 @@ public class ProductBrandServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCreateBrand_success() {
         // 准备参数
-        ProductBrandCreateReqVO reqVO = randomPojo(ProductBrandCreateReqVO.class);
+        ProductBrandSaveReqVO reqVO = randomPojo(ProductBrandSaveReqVO.class);
 
         // 调用
         Long brandId = brandService.createBrand(reqVO);
@@ -51,7 +50,7 @@ public class ProductBrandServiceImplTest extends BaseDbUnitTest {
         assertNotNull(brandId);
         // 校验记录的属性是否正确
         ProductBrandDO brand = brandMapper.selectById(brandId);
-        assertPojoEquals(reqVO, brand);
+        assertPojoEquals(reqVO, brand, "id");
     }
 
     @Test
@@ -60,7 +59,7 @@ public class ProductBrandServiceImplTest extends BaseDbUnitTest {
         ProductBrandDO dbBrand = randomPojo(ProductBrandDO.class);
         brandMapper.insert(dbBrand);// @Sql: 先插入出一条存在的数据
         // 准备参数
-        ProductBrandUpdateReqVO reqVO = randomPojo(ProductBrandUpdateReqVO.class, o -> {
+        ProductBrandSaveReqVO reqVO = randomPojo(ProductBrandSaveReqVO.class, o -> {
             o.setId(dbBrand.getId()); // 设置更新的 ID
         });
 
@@ -74,7 +73,7 @@ public class ProductBrandServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testUpdateBrand_notExists() {
         // 准备参数
-        ProductBrandUpdateReqVO reqVO = randomPojo(ProductBrandUpdateReqVO.class);
+        ProductBrandSaveReqVO reqVO = randomPojo(ProductBrandSaveReqVO.class);
 
         // 调用，并断言异常
         assertServiceException(() -> brandService.updateBrand(reqVO), BRAND_NOT_EXISTS);

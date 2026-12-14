@@ -3,10 +3,9 @@ package cn.iocoder.yudao.module.promotion.controller.admin.discount;
 import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.promotion.controller.admin.discount.vo.DiscountActivityCreateReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.discount.vo.DiscountActivityPageReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.discount.vo.DiscountActivityRespVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.discount.vo.DiscountActivityUpdateReqVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.discount.vo.DiscountActivitySaveReqVO;
 import cn.iocoder.yudao.module.promotion.convert.discount.DiscountActivityConvert;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.discount.DiscountActivityDO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.discount.DiscountProductDO;
@@ -37,14 +36,14 @@ public class DiscountActivityController {
     @PostMapping("/create")
     @Operation(summary = "新增限时折扣活动")
     @PreAuthorize("@ss.hasPermission('promotion:discount-activity:create')")
-    public CommonResult<Long> createDiscountActivity(@Valid @RequestBody DiscountActivityCreateReqVO createReqVO) {
+    public CommonResult<Long> createDiscountActivity(@Valid @RequestBody DiscountActivitySaveReqVO createReqVO) {
         return success(discountActivityService.createDiscountActivity(createReqVO));
     }
 
     @PutMapping("/update")
     @Operation(summary = "更新限时折扣活动")
     @PreAuthorize("@ss.hasPermission('promotion:discount-activity:update')")
-    public CommonResult<Boolean> updateDiscountActivity(@Valid @RequestBody DiscountActivityUpdateReqVO updateReqVO) {
+    public CommonResult<Boolean> updateDiscountActivity(@Valid @RequestBody DiscountActivitySaveReqVO updateReqVO) {
         discountActivityService.updateDiscountActivity(updateReqVO);
         return success(true);
     }

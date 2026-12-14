@@ -38,14 +38,14 @@ public class PayAppController {
     @PostMapping("/create")
     @Operation(summary = "新增支付应用")
     @PreAuthorize("@ss.hasPermission('pay:app:create')")
-    public CommonResult<Long> createApp(@Valid @RequestBody PayAppCreateReqVO createReqVO) {
+    public CommonResult<Long> createApp(@Valid @RequestBody PayAppSaveReqVO createReqVO) {
         return success(appService.createApp(createReqVO));
     }
 
     @PutMapping("/update")
     @Operation(summary = "更新支付应用")
     @PreAuthorize("@ss.hasPermission('pay:app:update')")
-    public CommonResult<Boolean> updateApp(@Valid @RequestBody PayAppUpdateReqVO updateReqVO) {
+    public CommonResult<Boolean> updateApp(@Valid @RequestBody PayAppSaveReqVO updateReqVO) {
         appService.updateApp(updateReqVO);
         return success(true);
     }

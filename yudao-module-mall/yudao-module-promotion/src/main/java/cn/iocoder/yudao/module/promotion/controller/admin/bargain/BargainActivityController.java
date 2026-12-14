@@ -47,14 +47,14 @@ public class BargainActivityController {
     @PostMapping("/create")
     @Operation(summary = "新增砍价活动")
     @PreAuthorize("@ss.hasPermission('promotion:bargain-activity:create')")
-    public CommonResult<Long> createBargainActivity(@Valid @RequestBody BargainActivityCreateReqVO createReqVO) {
+    public CommonResult<Long> createBargainActivity(@Valid @RequestBody BargainActivitySaveReqVO createReqVO) {
         return success(bargainActivityService.createBargainActivity(createReqVO));
     }
 
     @PutMapping("/update")
     @Operation(summary = "更新砍价活动")
     @PreAuthorize("@ss.hasPermission('promotion:bargain-activity:update')")
-    public CommonResult<Boolean> updateBargainActivity(@Valid @RequestBody BargainActivityUpdateReqVO updateReqVO) {
+    public CommonResult<Boolean> updateBargainActivity(@Valid @RequestBody BargainActivitySaveReqVO updateReqVO) {
         bargainActivityService.updateBargainActivity(updateReqVO);
         return success(true);
     }

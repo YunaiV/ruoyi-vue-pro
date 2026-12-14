@@ -32,14 +32,14 @@ public class SeckillConfigController {
     @PostMapping("/create")
     @Operation(summary = "新增秒杀时段")
     @PreAuthorize("@ss.hasPermission('promotion:seckill-config:create')")
-    public CommonResult<Long> createSeckillConfig(@Valid @RequestBody SeckillConfigCreateReqVO createReqVO) {
+    public CommonResult<Long> createSeckillConfig(@Valid @RequestBody SeckillConfigSaveReqVO createReqVO) {
         return success(seckillConfigService.createSeckillConfig(createReqVO));
     }
 
     @PutMapping("/update")
     @Operation(summary = "更新秒杀时段")
     @PreAuthorize("@ss.hasPermission('promotion:seckill-config:update')")
-    public CommonResult<Boolean> updateSeckillConfig(@Valid @RequestBody SeckillConfigUpdateReqVO updateReqVO) {
+    public CommonResult<Boolean> updateSeckillConfig(@Valid @RequestBody SeckillConfigSaveReqVO updateReqVO) {
         seckillConfigService.updateSeckillConfig(updateReqVO);
         return success(true);
     }

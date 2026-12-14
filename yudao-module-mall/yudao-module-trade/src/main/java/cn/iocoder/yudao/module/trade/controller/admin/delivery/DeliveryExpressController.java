@@ -37,14 +37,14 @@ public class DeliveryExpressController {
     @PostMapping("/create")
     @Operation(summary = "新增快递公司")
     @PreAuthorize("@ss.hasPermission('trade:delivery:express:create')")
-    public CommonResult<Long> createDeliveryExpress(@Valid @RequestBody DeliveryExpressCreateReqVO createReqVO) {
+    public CommonResult<Long> createDeliveryExpress(@Valid @RequestBody DeliveryExpressSaveReqVO createReqVO) {
         return success(deliveryExpressService.createDeliveryExpress(createReqVO));
     }
 
     @PutMapping("/update")
     @Operation(summary = "更新快递公司")
     @PreAuthorize("@ss.hasPermission('trade:delivery:express:update')")
-    public CommonResult<Boolean> updateDeliveryExpress(@Valid @RequestBody DeliveryExpressUpdateReqVO updateReqVO) {
+    public CommonResult<Boolean> updateDeliveryExpress(@Valid @RequestBody DeliveryExpressSaveReqVO updateReqVO) {
         deliveryExpressService.updateDeliveryExpress(updateReqVO);
         return success(true);
     }

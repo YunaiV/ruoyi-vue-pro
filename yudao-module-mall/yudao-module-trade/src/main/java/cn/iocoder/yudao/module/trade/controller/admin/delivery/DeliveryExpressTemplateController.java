@@ -32,14 +32,14 @@ public class DeliveryExpressTemplateController {
     @PostMapping("/create")
     @Operation(summary = "新增快递运费模板")
     @PreAuthorize("@ss.hasPermission('trade:delivery:express-template:create')")
-    public CommonResult<Long> createDeliveryExpressTemplate(@Valid @RequestBody DeliveryExpressTemplateCreateReqVO createReqVO) {
+    public CommonResult<Long> createDeliveryExpressTemplate(@Valid @RequestBody DeliveryExpressTemplateSaveReqVO createReqVO) {
         return success(deliveryExpressTemplateService.createDeliveryExpressTemplate(createReqVO));
     }
 
     @PutMapping("/update")
     @Operation(summary = "更新快递运费模板")
     @PreAuthorize("@ss.hasPermission('trade:delivery:express-template:update')")
-    public CommonResult<Boolean> updateDeliveryExpressTemplate(@Valid @RequestBody DeliveryExpressTemplateUpdateReqVO updateReqVO) {
+    public CommonResult<Boolean> updateDeliveryExpressTemplate(@Valid @RequestBody DeliveryExpressTemplateSaveReqVO updateReqVO) {
         deliveryExpressTemplateService.updateDeliveryExpressTemplate(updateReqVO);
         return success(true);
     }

@@ -1,9 +1,8 @@
 package cn.iocoder.yudao.module.promotion.service.coupon;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.promotion.controller.admin.coupon.vo.template.CouponTemplateCreateReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.coupon.vo.template.CouponTemplatePageReqVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.coupon.vo.template.CouponTemplateUpdateReqVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.coupon.vo.template.CouponTemplateSaveReqVO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.coupon.CouponTemplateDO;
 import cn.iocoder.yudao.module.promotion.enums.coupon.CouponTakeTypeEnum;
 
@@ -41,14 +40,14 @@ public interface CouponTemplateService {
      * @param createReqVO 创建信息
      * @return 编号
      */
-    Long createCouponTemplate(@Valid CouponTemplateCreateReqVO createReqVO);
+    Long createCouponTemplate(@Valid CouponTemplateSaveReqVO createReqVO);
 
     /**
      * 更新优惠券模板
      *
      * @param updateReqVO 更新信息
      */
-    void updateCouponTemplate(@Valid CouponTemplateUpdateReqVO updateReqVO);
+    void updateCouponTemplate(@Valid CouponTemplateSaveReqVO updateReqVO);
 
     /**
      * 更新优惠券模板状态

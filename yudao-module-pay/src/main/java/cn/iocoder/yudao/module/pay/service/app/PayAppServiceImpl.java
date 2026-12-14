@@ -4,9 +4,8 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.pay.controller.admin.app.vo.PayAppCreateReqVO;
 import cn.iocoder.yudao.module.pay.controller.admin.app.vo.PayAppPageReqVO;
-import cn.iocoder.yudao.module.pay.controller.admin.app.vo.PayAppUpdateReqVO;
+import cn.iocoder.yudao.module.pay.controller.admin.app.vo.PayAppSaveReqVO;
 import cn.iocoder.yudao.module.pay.convert.app.PayAppConvert;
 import cn.iocoder.yudao.module.pay.dal.dataobject.app.PayAppDO;
 import cn.iocoder.yudao.module.pay.dal.mysql.app.PayAppMapper;
@@ -22,6 +21,7 @@ import java.util.Collections;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.invalidParamException;
 import static cn.iocoder.yudao.module.pay.enums.ErrorCodeConstants.*;
 
 /**
@@ -44,20 +44,23 @@ public class PayAppServiceImpl implements PayAppService {
     private PayRefundService refundService;
 
     @Override
-    public Long createApp(PayAppCreateReqVO createReqVO) {
+    public Long createApp(PayAppSaveReqVO createReqVO) {
         // 验证 appKey 是否重复
         validateAppKeyUnique(null, createReqVO.getAppKey());
 
         // 插入
-        PayAppDO app = PayAppConvert.INSTANCE.convert(createReqVO);
+        PayAppDO app = PayAppConvert.INSTANCE.convert(createReqVO).setId(null); // 创建时不接受指定编号
         appMapper.insert(app);
         // 返回
         return app.getId();
     }
 
     @Override
-    public void updateApp(PayAppUpdateReqVO updateReqVO) {
+    public void updateApp(PayAppSaveReqVO updateReqVO) {
         // 校验存在
+        if (updateReqVO.getId() == null) {
+            throw invalidParamException("应用编号不能为空");
+        }
         validateAppExists(updateReqVO.getId());
         // 验证 appKey 是否重复
         validateAppKeyUnique(updateReqVO.getId(), updateReqVO.getAppKey());

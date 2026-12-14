@@ -1,9 +1,8 @@
 package cn.iocoder.yudao.module.promotion.service.banner;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.promotion.controller.admin.banner.vo.BannerCreateReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.banner.vo.BannerPageReqVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.banner.vo.BannerUpdateReqVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.banner.vo.BannerSaveReqVO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.banner.BannerDO;
 
 import jakarta.validation.Valid;
@@ -22,14 +21,14 @@ public interface BannerService {
      * @param createReqVO 创建信息
      * @return 编号
      */
-    Long createBanner(@Valid BannerCreateReqVO createReqVO);
+    Long createBanner(@Valid BannerSaveReqVO createReqVO);
 
     /**
      * 更新 Banner
      *
      * @param updateReqVO 更新信息
      */
-    void updateBanner(@Valid BannerUpdateReqVO updateReqVO);
+    void updateBanner(@Valid BannerSaveReqVO updateReqVO);
 
     /**
      * 删除 Banner

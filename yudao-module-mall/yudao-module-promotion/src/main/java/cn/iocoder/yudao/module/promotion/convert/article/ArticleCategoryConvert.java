@@ -20,9 +20,7 @@ public interface ArticleCategoryConvert {
 
     ArticleCategoryConvert INSTANCE = Mappers.getMapper(ArticleCategoryConvert.class);
 
-    ArticleCategoryDO convert(ArticleCategoryCreateReqVO bean);
-
-    ArticleCategoryDO convert(ArticleCategoryUpdateReqVO bean);
+    ArticleCategoryDO convert(ArticleCategorySaveReqVO bean);
 
     ArticleCategoryRespVO convert(ArticleCategoryDO bean);
 

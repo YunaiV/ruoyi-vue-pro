@@ -2,10 +2,9 @@ package cn.iocoder.yudao.module.member.controller.admin.tag;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.member.controller.admin.tag.vo.MemberTagCreateReqVO;
 import cn.iocoder.yudao.module.member.controller.admin.tag.vo.MemberTagPageReqVO;
 import cn.iocoder.yudao.module.member.controller.admin.tag.vo.MemberTagRespVO;
-import cn.iocoder.yudao.module.member.controller.admin.tag.vo.MemberTagUpdateReqVO;
+import cn.iocoder.yudao.module.member.controller.admin.tag.vo.MemberTagSaveReqVO;
 import cn.iocoder.yudao.module.member.convert.tag.MemberTagConvert;
 import cn.iocoder.yudao.module.member.dal.dataobject.tag.MemberTagDO;
 import cn.iocoder.yudao.module.member.service.tag.MemberTagService;
@@ -35,14 +34,14 @@ public class MemberTagController {
     @PostMapping("/create")
     @Operation(summary = "新增会员标签")
     @PreAuthorize("@ss.hasPermission('member:tag:create')")
-    public CommonResult<Long> createTag(@Valid @RequestBody MemberTagCreateReqVO createReqVO) {
+    public CommonResult<Long> createTag(@Valid @RequestBody MemberTagSaveReqVO createReqVO) {
         return success(tagService.createTag(createReqVO));
     }
 
     @PutMapping("/update")
     @Operation(summary = "更新会员标签")
     @PreAuthorize("@ss.hasPermission('member:tag:update')")
-    public CommonResult<Boolean> updateTag(@Valid @RequestBody MemberTagUpdateReqVO updateReqVO) {
+    public CommonResult<Boolean> updateTag(@Valid @RequestBody MemberTagSaveReqVO updateReqVO) {
         tagService.updateTag(updateReqVO);
         return success(true);
     }

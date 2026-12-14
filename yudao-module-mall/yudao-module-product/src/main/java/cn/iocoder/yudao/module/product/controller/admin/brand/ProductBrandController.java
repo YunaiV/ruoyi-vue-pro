@@ -33,14 +33,14 @@ public class ProductBrandController {
     @PostMapping("/create")
     @Operation(summary = "新增品牌")
     @PreAuthorize("@ss.hasPermission('product:brand:create')")
-    public CommonResult<Long> createBrand(@Valid @RequestBody ProductBrandCreateReqVO createReqVO) {
+    public CommonResult<Long> createBrand(@Valid @RequestBody ProductBrandSaveReqVO createReqVO) {
         return success(brandService.createBrand(createReqVO));
     }
 
     @PutMapping("/update")
     @Operation(summary = "更新品牌")
     @PreAuthorize("@ss.hasPermission('product:brand:update')")
-    public CommonResult<Boolean> updateBrand(@Valid @RequestBody ProductBrandUpdateReqVO updateReqVO) {
+    public CommonResult<Boolean> updateBrand(@Valid @RequestBody ProductBrandSaveReqVO updateReqVO) {
         brandService.updateBrand(updateReqVO);
         return success(true);
     }

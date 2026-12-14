@@ -2,9 +2,8 @@ package cn.iocoder.yudao.module.promotion.service.combination;
 
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.promotion.controller.admin.combination.vo.activity.CombinationActivityCreateReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.combination.vo.activity.CombinationActivityPageReqVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.combination.vo.activity.CombinationActivityUpdateReqVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.combination.vo.activity.CombinationActivitySaveReqVO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.combination.CombinationActivityDO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.combination.CombinationProductDO;
 import jakarta.validation.Valid;
@@ -26,14 +25,14 @@ public interface CombinationActivityService {
      * @param createReqVO 创建信息
      * @return 编号
      */
-    Long createCombinationActivity(@Valid CombinationActivityCreateReqVO createReqVO);
+    Long createCombinationActivity(@Valid CombinationActivitySaveReqVO createReqVO);
 
     /**
      * 更新拼团活动
      *
      * @param updateReqVO 更新信息
      */
-    void updateCombinationActivity(@Valid CombinationActivityUpdateReqVO updateReqVO);
+    void updateCombinationActivity(@Valid CombinationActivitySaveReqVO updateReqVO);
 
     /**
      * 关闭拼团活动

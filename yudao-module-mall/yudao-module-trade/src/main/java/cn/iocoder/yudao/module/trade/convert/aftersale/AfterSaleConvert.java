@@ -9,7 +9,8 @@ import cn.iocoder.yudao.module.trade.controller.admin.aftersale.vo.AfterSaleResp
 import cn.iocoder.yudao.module.trade.controller.admin.aftersale.vo.log.AfterSaleLogRespVO;
 import cn.iocoder.yudao.module.trade.controller.admin.base.member.user.MemberUserRespVO;
 import cn.iocoder.yudao.module.trade.controller.admin.base.product.property.ProductPropertyValueDetailRespVO;
-import cn.iocoder.yudao.module.trade.controller.admin.order.vo.TradeOrderBaseVO;
+import cn.iocoder.yudao.module.trade.controller.admin.order.vo.TradeOrderItemRespVO;
+import cn.iocoder.yudao.module.trade.controller.admin.order.vo.TradeOrderRespVO;
 import cn.iocoder.yudao.module.trade.controller.app.aftersale.vo.AppAfterSaleCreateReqVO;
 import cn.iocoder.yudao.module.trade.dal.dataobject.aftersale.AfterSaleDO;
 import cn.iocoder.yudao.module.trade.dal.dataobject.aftersale.AfterSaleLogDO;
@@ -78,7 +79,7 @@ public interface AfterSaleConvert {
 
     List<AfterSaleLogRespVO> convertList1(List<AfterSaleLogDO> list);
     AfterSaleDetailRespVO convert02(AfterSaleDO bean);
-    AfterSaleDetailRespVO.OrderItem convert02(TradeOrderItemDO bean);
-    TradeOrderBaseVO convert(TradeOrderDO bean);
+    TradeOrderItemRespVO convert02(TradeOrderItemDO bean);
+    TradeOrderRespVO convert(TradeOrderDO bean);
 
 }

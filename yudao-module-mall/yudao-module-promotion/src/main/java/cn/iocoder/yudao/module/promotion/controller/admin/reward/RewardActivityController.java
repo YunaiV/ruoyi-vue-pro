@@ -3,10 +3,9 @@ package cn.iocoder.yudao.module.promotion.controller.admin.reward;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.module.promotion.controller.admin.reward.vo.RewardActivityCreateReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.reward.vo.RewardActivityPageReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.reward.vo.RewardActivityRespVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.reward.vo.RewardActivityUpdateReqVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.reward.vo.RewardActivitySaveReqVO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.reward.RewardActivityDO;
 import cn.iocoder.yudao.module.promotion.service.reward.RewardActivityService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -32,14 +31,14 @@ public class RewardActivityController {
     @PostMapping("/create")
     @Operation(summary = "新增满减送活动")
     @PreAuthorize("@ss.hasPermission('promotion:reward-activity:create')")
-    public CommonResult<Long> createRewardActivity(@Valid @RequestBody RewardActivityCreateReqVO createReqVO) {
+    public CommonResult<Long> createRewardActivity(@Valid @RequestBody RewardActivitySaveReqVO createReqVO) {
         return success(rewardActivityService.createRewardActivity(createReqVO));
     }
 
     @PutMapping("/update")
     @Operation(summary = "更新满减送活动")
     @PreAuthorize("@ss.hasPermission('promotion:reward-activity:update')")
-    public CommonResult<Boolean> updateRewardActivity(@Valid @RequestBody RewardActivityUpdateReqVO updateReqVO) {
+    public CommonResult<Boolean> updateRewardActivity(@Valid @RequestBody RewardActivitySaveReqVO updateReqVO) {
         rewardActivityService.updateRewardActivity(updateReqVO);
         return success(true);
     }

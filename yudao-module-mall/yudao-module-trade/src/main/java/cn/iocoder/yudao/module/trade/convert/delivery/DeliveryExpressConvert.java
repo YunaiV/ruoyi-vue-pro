@@ -2,10 +2,6 @@ package cn.iocoder.yudao.module.trade.convert.delivery;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.trade.controller.admin.delivery.vo.express.*;
-import cn.iocoder.yudao.module.trade.controller.admin.delivery.vo.express.DeliveryExpressCreateReqVO;
-import cn.iocoder.yudao.module.trade.controller.admin.delivery.vo.express.DeliveryExpressExcelVO;
-import cn.iocoder.yudao.module.trade.controller.admin.delivery.vo.express.DeliveryExpressRespVO;
-import cn.iocoder.yudao.module.trade.controller.admin.delivery.vo.express.DeliveryExpressUpdateReqVO;
 import cn.iocoder.yudao.module.trade.controller.app.delivery.vo.express.AppDeliveryExpressRespVO;
 import cn.iocoder.yudao.module.trade.dal.dataobject.delivery.DeliveryExpressDO;
 import org.mapstruct.Mapper;
@@ -19,9 +15,7 @@ public interface DeliveryExpressConvert {
 
     DeliveryExpressConvert INSTANCE = Mappers.getMapper(DeliveryExpressConvert.class);
 
-    DeliveryExpressDO convert(DeliveryExpressCreateReqVO bean);
-
-    DeliveryExpressDO convert(DeliveryExpressUpdateReqVO bean);
+    DeliveryExpressDO convert(DeliveryExpressSaveReqVO bean);
 
     DeliveryExpressRespVO convert(DeliveryExpressDO bean);
 

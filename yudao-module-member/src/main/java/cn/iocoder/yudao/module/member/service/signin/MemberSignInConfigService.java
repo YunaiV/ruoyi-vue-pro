@@ -1,7 +1,6 @@
 package cn.iocoder.yudao.module.member.service.signin;
 
-import cn.iocoder.yudao.module.member.controller.admin.signin.vo.config.MemberSignInConfigCreateReqVO;
-import cn.iocoder.yudao.module.member.controller.admin.signin.vo.config.MemberSignInConfigUpdateReqVO;
+import cn.iocoder.yudao.module.member.controller.admin.signin.vo.config.MemberSignInConfigSaveReqVO;
 import cn.iocoder.yudao.module.member.dal.dataobject.signin.MemberSignInConfigDO;
 
 import jakarta.validation.Valid;
@@ -20,14 +19,14 @@ public interface MemberSignInConfigService {
      * @param createReqVO 新增信息
      * @return 编号
      */
-    Long createSignInConfig(@Valid MemberSignInConfigCreateReqVO createReqVO);
+    Long createSignInConfig(@Valid MemberSignInConfigSaveReqVO createReqVO);
 
     /**
      * 更新签到规则
      *
      * @param updateReqVO 更新信息
      */
-    void updateSignInConfig(@Valid MemberSignInConfigUpdateReqVO updateReqVO);
+    void updateSignInConfig(@Valid MemberSignInConfigSaveReqVO updateReqVO);
 
     /**
      * 删除签到规则

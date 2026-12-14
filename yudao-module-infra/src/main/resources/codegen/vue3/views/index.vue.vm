@@ -57,7 +57,7 @@ import { #foreach ($dictMethod in $dictMethods)$dictMethod#if ($foreach.hasNext)
 #if ($table.templateType != 2 && $deleteBatchEnable)
 import { isEmpty } from '@/utils'
 #end
-import { dateFormatter } from '@/utils/date'
+import { dateTimeColumnFormatter } from '@/utils/date'
 #if ($importEnable)
 import ${simpleClassName}ImportForm from './modules/import-form.vue'
 #end
@@ -456,7 +456,7 @@ onMounted(handleRefresh)
         label="${comment}"
         align="center"
         prop="${javaField}"
-        :formatter="dateFormatter"
+        :formatter="dateTimeColumnFormatter"
         width="180px"
       />
         #elseif($column.dictType && "" != $column.dictType)## 数据字典

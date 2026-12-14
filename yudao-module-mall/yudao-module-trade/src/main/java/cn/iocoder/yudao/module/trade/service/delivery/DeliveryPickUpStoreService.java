@@ -21,14 +21,14 @@ public interface DeliveryPickUpStoreService {
      * @param createReqVO 创建信息
      * @return 编号
      */
-    Long createDeliveryPickUpStore(@Valid DeliveryPickUpStoreCreateReqVO createReqVO);
+    Long createDeliveryPickUpStore(@Valid DeliveryPickUpStoreSaveReqVO createReqVO);
 
     /**
      * 更新自提门店
      *
      * @param updateReqVO 更新信息
      */
-    void updateDeliveryPickUpStore(@Valid DeliveryPickUpStoreUpdateReqVO updateReqVO);
+    void updateDeliveryPickUpStore(@Valid DeliveryPickUpStoreSaveReqVO updateReqVO);
 
     /**
      * 删除自提门店

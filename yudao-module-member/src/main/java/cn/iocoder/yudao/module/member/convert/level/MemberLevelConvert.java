@@ -1,10 +1,9 @@
 package cn.iocoder.yudao.module.member.convert.level;
 
 import cn.iocoder.yudao.module.member.api.level.dto.MemberLevelRespDTO;
-import cn.iocoder.yudao.module.member.controller.admin.level.vo.level.MemberLevelCreateReqVO;
 import cn.iocoder.yudao.module.member.controller.admin.level.vo.level.MemberLevelRespVO;
+import cn.iocoder.yudao.module.member.controller.admin.level.vo.level.MemberLevelSaveReqVO;
 import cn.iocoder.yudao.module.member.controller.admin.level.vo.level.MemberLevelSimpleRespVO;
-import cn.iocoder.yudao.module.member.controller.admin.level.vo.level.MemberLevelUpdateReqVO;
 import cn.iocoder.yudao.module.member.controller.app.level.vo.level.AppMemberLevelRespVO;
 import cn.iocoder.yudao.module.member.dal.dataobject.level.MemberLevelDO;
 import org.mapstruct.Mapper;
@@ -23,9 +22,7 @@ public interface MemberLevelConvert {
 
     MemberLevelConvert INSTANCE = Mappers.getMapper(MemberLevelConvert.class);
 
-    MemberLevelDO convert(MemberLevelCreateReqVO bean);
-
-    MemberLevelDO convert(MemberLevelUpdateReqVO bean);
+    MemberLevelDO convert(MemberLevelSaveReqVO bean);
 
     MemberLevelRespVO convert(MemberLevelDO bean);
 

@@ -1,10 +1,9 @@
 package cn.iocoder.yudao.module.promotion.service.diy;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.template.DiyTemplateCreateReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.template.DiyTemplatePageReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.template.DiyTemplatePropertyUpdateRequestVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.template.DiyTemplateUpdateReqVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.template.DiyTemplateSaveReqVO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.diy.DiyTemplateDO;
 
 import jakarta.validation.Valid;
@@ -22,14 +21,14 @@ public interface DiyTemplateService {
      * @param createReqVO 创建信息
      * @return 编号
      */
-    Long createDiyTemplate(@Valid DiyTemplateCreateReqVO createReqVO);
+    Long createDiyTemplate(@Valid DiyTemplateSaveReqVO createReqVO);
 
     /**
      * 更新装修模板
      *
      * @param updateReqVO 更新信息
      */
-    void updateDiyTemplate(@Valid DiyTemplateUpdateReqVO updateReqVO);
+    void updateDiyTemplate(@Valid DiyTemplateSaveReqVO updateReqVO);
 
     /**
      * 删除装修模板

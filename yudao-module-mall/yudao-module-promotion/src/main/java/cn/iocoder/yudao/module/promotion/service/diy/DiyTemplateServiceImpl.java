@@ -4,10 +4,9 @@ import cn.hutool.core.util.BooleanUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.template.DiyTemplateCreateReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.template.DiyTemplatePageReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.template.DiyTemplatePropertyUpdateRequestVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.template.DiyTemplateUpdateReqVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.diy.vo.template.DiyTemplateSaveReqVO;
 import cn.iocoder.yudao.module.promotion.convert.diy.DiyPageConvert;
 import cn.iocoder.yudao.module.promotion.convert.diy.DiyTemplateConvert;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.diy.DiyTemplateDO;
@@ -20,6 +19,7 @@ import org.springframework.validation.annotation.Validated;
 import java.time.LocalDateTime;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.invalidParamException;
 import static cn.iocoder.yudao.module.promotion.enums.ErrorCodeConstants.*;
 
 /**
@@ -39,11 +39,11 @@ public class DiyTemplateServiceImpl implements DiyTemplateService {
 
     @Transactional(rollbackFor = Exception.class)
     @Override
-    public Long createDiyTemplate(DiyTemplateCreateReqVO createReqVO) {
+    public Long createDiyTemplate(DiyTemplateSaveReqVO createReqVO) {
         // 校验名称唯一
         validateNameUnique(null, createReqVO.getName());
         // 插入
-        DiyTemplateDO diyTemplate = DiyTemplateConvert.INSTANCE.convert(createReqVO);
+        DiyTemplateDO diyTemplate = DiyTemplateConvert.INSTANCE.convert(createReqVO).setId(null); // 创建时不接受指定编号
         diyTemplate.setProperty("{}");
         diyTemplateMapper.insert(diyTemplate);
         // 创建默认页面
@@ -65,8 +65,11 @@ public class DiyTemplateServiceImpl implements DiyTemplateService {
     }
 
     @Override
-    public void updateDiyTemplate(DiyTemplateUpdateReqVO updateReqVO) {
+    public void updateDiyTemplate(DiyTemplateSaveReqVO updateReqVO) {
         // 校验存在
+        if (updateReqVO.getId() == null) {
+            throw invalidParamException("装修模板编号不能为空");
+        }
         validateDiyTemplateExists(updateReqVO.getId());
         // 校验名称唯一
         validateNameUnique(updateReqVO.getId(), updateReqVO.getName());

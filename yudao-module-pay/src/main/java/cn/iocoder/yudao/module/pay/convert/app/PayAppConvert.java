@@ -2,10 +2,9 @@ package cn.iocoder.yudao.module.pay.convert.app;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
-import cn.iocoder.yudao.module.pay.controller.admin.app.vo.PayAppCreateReqVO;
 import cn.iocoder.yudao.module.pay.controller.admin.app.vo.PayAppPageItemRespVO;
 import cn.iocoder.yudao.module.pay.controller.admin.app.vo.PayAppRespVO;
-import cn.iocoder.yudao.module.pay.controller.admin.app.vo.PayAppUpdateReqVO;
+import cn.iocoder.yudao.module.pay.controller.admin.app.vo.PayAppSaveReqVO;
 import cn.iocoder.yudao.module.pay.dal.dataobject.app.PayAppDO;
 import cn.iocoder.yudao.module.pay.dal.dataobject.channel.PayChannelDO;
 import org.mapstruct.Mapper;
@@ -27,11 +26,7 @@ public interface PayAppConvert {
 
     PayAppConvert INSTANCE = Mappers.getMapper(PayAppConvert.class);
 
-    PayAppPageItemRespVO pageConvert (PayAppDO bean);
-
-    PayAppDO convert(PayAppCreateReqVO bean);
-
-    PayAppDO convert(PayAppUpdateReqVO bean);
+    PayAppDO convert(PayAppSaveReqVO bean);
 
     PayAppRespVO convert(PayAppDO bean);
 

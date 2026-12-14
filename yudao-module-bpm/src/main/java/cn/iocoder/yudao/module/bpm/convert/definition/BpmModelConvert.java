@@ -4,8 +4,8 @@ import cn.hutool.core.util.ArrayUtil;
 import cn.iocoder.yudao.framework.common.util.date.DateUtils;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.module.bpm.controller.admin.base.dept.DeptSimpleBaseVO;
-import cn.iocoder.yudao.module.bpm.controller.admin.base.user.UserSimpleBaseVO;
+import cn.iocoder.yudao.module.bpm.controller.admin.base.dept.DeptSimpleRespVO;
+import cn.iocoder.yudao.module.bpm.controller.admin.base.user.UserSimpleRespVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.BpmModelMetaInfoVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.BpmModelRespVO;
 import cn.iocoder.yudao.module.bpm.controller.admin.definition.vo.model.BpmModelSaveReqVO;
@@ -100,8 +100,8 @@ public interface BpmModelConvert {
             }
         }
         // User、Dept
-        modelRespVO.setStartUsers(BeanUtils.toBean(startUsers, UserSimpleBaseVO.class))
-                .setStartDepts(BeanUtils.toBean(startDepts, DeptSimpleBaseVO.class));
+        modelRespVO.setStartUsers(BeanUtils.toBean(startUsers, UserSimpleRespVO.class))
+                .setStartDepts(BeanUtils.toBean(startDepts, DeptSimpleRespVO.class));
         return modelRespVO;
     }
 

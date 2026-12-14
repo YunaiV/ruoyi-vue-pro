@@ -1,9 +1,8 @@
 package cn.iocoder.yudao.module.promotion.service.article;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.promotion.controller.admin.article.vo.article.ArticleCreateReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.article.vo.article.ArticlePageReqVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.article.vo.article.ArticleUpdateReqVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.article.vo.article.ArticleSaveReqVO;
 import cn.iocoder.yudao.module.promotion.controller.app.article.vo.article.AppArticlePageReqVO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.article.ArticleDO;
 
@@ -23,14 +22,14 @@ public interface ArticleService {
      * @param createReqVO 创建信息
      * @return 编号
      */
-    Long createArticle(@Valid ArticleCreateReqVO createReqVO);
+    Long createArticle(@Valid ArticleSaveReqVO createReqVO);
 
     /**
      * 更新文章
      *
      * @param updateReqVO 更新信息
      */
-    void updateArticle(@Valid ArticleUpdateReqVO updateReqVO);
+    void updateArticle(@Valid ArticleSaveReqVO updateReqVO);
 
     /**
      * 删除文章

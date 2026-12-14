@@ -33,14 +33,14 @@ public class ArticleCategoryController {
     @PostMapping("/create")
     @Operation(summary = "新增文章分类")
     @PreAuthorize("@ss.hasPermission('promotion:article-category:create')")
-    public CommonResult<Long> createArticleCategory(@Valid @RequestBody ArticleCategoryCreateReqVO createReqVO) {
+    public CommonResult<Long> createArticleCategory(@Valid @RequestBody ArticleCategorySaveReqVO createReqVO) {
         return success(articleCategoryService.createArticleCategory(createReqVO));
     }
 
     @PutMapping("/update")
     @Operation(summary = "更新文章分类")
     @PreAuthorize("@ss.hasPermission('promotion:article-category:update')")
-    public CommonResult<Boolean> updateArticleCategory(@Valid @RequestBody ArticleCategoryUpdateReqVO updateReqVO) {
+    public CommonResult<Boolean> updateArticleCategory(@Valid @RequestBody ArticleCategorySaveReqVO updateReqVO) {
         articleCategoryService.updateArticleCategory(updateReqVO);
         return success(true);
     }

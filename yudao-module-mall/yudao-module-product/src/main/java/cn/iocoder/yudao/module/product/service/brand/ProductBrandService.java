@@ -21,14 +21,14 @@ public interface ProductBrandService {
      * @param createReqVO 创建信息
      * @return 编号
      */
-    Long createBrand(@Valid ProductBrandCreateReqVO createReqVO);
+    Long createBrand(@Valid ProductBrandSaveReqVO createReqVO);
 
     /**
      * 更新品牌
      *
      * @param updateReqVO 更新信息
      */
-    void updateBrand(@Valid ProductBrandUpdateReqVO updateReqVO);
+    void updateBrand(@Valid ProductBrandSaveReqVO updateReqVO);
 
     /**
      * 删除品牌

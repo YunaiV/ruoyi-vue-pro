@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { StudentTeacher } from '@/api/infra/demo'
 import { DICT_TYPE } from '@/utils/constants'
-import { dateFormatter } from '@/utils/date'
+import { dateTimeColumnFormatter } from '@/utils/date'
 import { isEmpty } from '@/utils'
 import {
   deleteStudentTeacher,
@@ -130,7 +130,7 @@ watch(
         label="出生日期"
         align="center"
         prop="birthday"
-        :formatter="dateFormatter"
+        :formatter="dateTimeColumnFormatter"
         width="180px"
       />
       <el-table-column label="性别" align="center" prop="sex">
@@ -150,7 +150,7 @@ watch(
         label="创建时间"
         align="center"
         prop="createTime"
-        :formatter="dateFormatter"
+        :formatter="dateTimeColumnFormatter"
         width="180px"
       />
       <el-table-column label="操作" align="center">

@@ -17,7 +17,7 @@ import type { ${subSimpleClassName} } from '@/api/${frontModuleName}/${frontBusi
 #if ($useDictTag)
 import { DICT_TYPE } from '@/utils/constants'
 #end
-import { dateFormatter } from '@/utils/date'
+import { dateTimeColumnFormatter } from '@/utils/date'
 #if ($table.templateType == 11 && $deleteBatchEnable)
 import { isEmpty } from '@/utils'
 #end
@@ -195,7 +195,7 @@ onMounted(handleRefresh)
         label="${comment}"
         align="center"
         prop="${javaField}"
-        :formatter="dateFormatter"
+        :formatter="dateTimeColumnFormatter"
         width="180px"
       />
         #elseif($column.dictType && "" != $column.dictType)## 数据字典

@@ -1,9 +1,8 @@
 package cn.iocoder.yudao.module.promotion.service.banner;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.promotion.controller.admin.banner.vo.BannerCreateReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.banner.vo.BannerPageReqVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.banner.vo.BannerUpdateReqVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.banner.vo.BannerSaveReqVO;
 import cn.iocoder.yudao.module.promotion.convert.banner.BannerConvert;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.banner.BannerDO;
 import cn.iocoder.yudao.module.promotion.dal.mysql.banner.BannerMapper;
@@ -14,6 +13,7 @@ import jakarta.annotation.Resource;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.invalidParamException;
 import static cn.iocoder.yudao.module.promotion.enums.ErrorCodeConstants.BANNER_NOT_EXISTS;
 
 /**
@@ -29,17 +29,20 @@ public class BannerServiceImpl implements BannerService {
     private BannerMapper bannerMapper;
 
     @Override
-    public Long createBanner(BannerCreateReqVO createReqVO) {
+    public Long createBanner(BannerSaveReqVO createReqVO) {
         // 插入
-        BannerDO banner = BannerConvert.INSTANCE.convert(createReqVO);
+        BannerDO banner = BannerConvert.INSTANCE.convert(createReqVO).setId(null); // 创建时不接受指定编号
         bannerMapper.insert(banner);
         // 返回
         return banner.getId();
     }
 
     @Override
-    public void updateBanner(BannerUpdateReqVO updateReqVO) {
+    public void updateBanner(BannerSaveReqVO updateReqVO) {
         // 校验存在
+        if (updateReqVO.getId() == null) {
+            throw invalidParamException("banner 编号不能为空");
+        }
         validateBannerExists(updateReqVO.getId());
         // 更新
         BannerDO updateObj = BannerConvert.INSTANCE.convert(updateReqVO);

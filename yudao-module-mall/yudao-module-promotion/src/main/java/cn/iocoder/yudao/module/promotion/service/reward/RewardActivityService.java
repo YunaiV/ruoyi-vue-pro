@@ -5,9 +5,8 @@ import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.number.MoneyUtils;
 import cn.iocoder.yudao.module.promotion.api.reward.dto.RewardActivityMatchRespDTO;
-import cn.iocoder.yudao.module.promotion.controller.admin.reward.vo.RewardActivityCreateReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.reward.vo.RewardActivityPageReqVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.reward.vo.RewardActivityUpdateReqVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.reward.vo.RewardActivitySaveReqVO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.reward.RewardActivityDO;
 import cn.iocoder.yudao.module.promotion.enums.common.PromotionConditionTypeEnum;
 import jakarta.validation.Valid;
@@ -31,14 +30,14 @@ public interface RewardActivityService {
      * @param createReqVO 创建信息
      * @return 编号
      */
-    Long createRewardActivity(@Valid RewardActivityCreateReqVO createReqVO);
+    Long createRewardActivity(@Valid RewardActivitySaveReqVO createReqVO);
 
     /**
      * 更新满减送活动
      *
      * @param updateReqVO 更新信息
      */
-    void updateRewardActivity(@Valid RewardActivityUpdateReqVO updateReqVO);
+    void updateRewardActivity(@Valid RewardActivitySaveReqVO updateReqVO);
 
     /**
      * 关闭满减送活动

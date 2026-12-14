@@ -4,9 +4,8 @@ import cn.hutool.core.util.RandomUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
-import cn.iocoder.yudao.module.pay.controller.admin.app.vo.PayAppCreateReqVO;
 import cn.iocoder.yudao.module.pay.controller.admin.app.vo.PayAppPageReqVO;
-import cn.iocoder.yudao.module.pay.controller.admin.app.vo.PayAppUpdateReqVO;
+import cn.iocoder.yudao.module.pay.controller.admin.app.vo.PayAppSaveReqVO;
 import cn.iocoder.yudao.module.pay.dal.dataobject.app.PayAppDO;
 import cn.iocoder.yudao.module.pay.dal.mysql.app.PayAppMapper;
 import cn.iocoder.yudao.module.pay.service.order.PayOrderService;
@@ -52,17 +51,19 @@ public class PayAppServiceTest extends BaseDbUnitTest {
     @Test
     public void testCreateApp_success() {
         // 准备参数
-        PayAppCreateReqVO reqVO = randomPojo(PayAppCreateReqVO.class, o ->
-                o.setStatus((RandomUtil.randomEle(CommonStatusEnum.values()).getStatus()))
+        PayAppSaveReqVO reqVO = randomPojo(PayAppSaveReqVO.class, o ->
+                o.setId(Long.MAX_VALUE)
+                        .setStatus((RandomUtil.randomEle(CommonStatusEnum.values()).getStatus()))
                         .setOrderNotifyUrl(randomURL())
                         .setRefundNotifyUrl(randomURL()));
 
         // 调用
         Long appId = appService.createApp(reqVO);
-        // 断言
+        // 断言：创建时忽略传入的编号
         assertNotNull(appId);
+        assertNotEquals(reqVO.getId(), appId);
         PayAppDO app = appMapper.selectById(appId);
-        assertPojoEquals(reqVO, app);
+        assertPojoEquals(reqVO, app, "id");
     }
 
     @Test
@@ -71,7 +72,7 @@ public class PayAppServiceTest extends BaseDbUnitTest {
         PayAppDO dbApp = randomPojo(PayAppDO.class);
         appMapper.insert(dbApp);
         // 准备参数
-        PayAppUpdateReqVO reqVO = randomPojo(PayAppUpdateReqVO.class, o -> {
+        PayAppSaveReqVO reqVO = randomPojo(PayAppSaveReqVO.class, o -> {
             o.setStatus(CommonStatusEnum.ENABLE.getStatus());
             o.setOrderNotifyUrl(randomURL()).setRefundNotifyUrl(randomURL()).setTransferNotifyUrl(randomURL());
             o.setId(dbApp.getId()); // 设置更新的 ID
@@ -87,7 +88,7 @@ public class PayAppServiceTest extends BaseDbUnitTest {
     @Test
     public void testUpdateApp_notExists() {
         // 准备参数
-        PayAppUpdateReqVO reqVO = randomPojo(PayAppUpdateReqVO.class, o ->
+        PayAppSaveReqVO reqVO = randomPojo(PayAppSaveReqVO.class, o ->
                 o.setStatus((RandomUtil.randomEle(CommonStatusEnum.values()).getStatus())));
 
         // 调用，并断言异常
@@ -100,7 +101,7 @@ public class PayAppServiceTest extends BaseDbUnitTest {
         PayAppDO dbApp = randomPojo(PayAppDO.class);
         appMapper.insert(dbApp);
         // 准备参数：使用已存在的应用标识
-        PayAppCreateReqVO reqVO = randomPojo(PayAppCreateReqVO.class, o ->
+        PayAppSaveReqVO reqVO = randomPojo(PayAppSaveReqVO.class, o ->
                 o.setStatus(CommonStatusEnum.ENABLE.getStatus()).setAppKey(dbApp.getAppKey()));
 
         // 调用，并断言异常
@@ -117,7 +118,7 @@ public class PayAppServiceTest extends BaseDbUnitTest {
         PayAppDO dbApp02 = randomPojo(PayAppDO.class);
         appMapper.insert(dbApp02);
         // 准备参数：把应用 02 的应用标识，改成应用 01 的
-        PayAppUpdateReqVO reqVO = randomPojo(PayAppUpdateReqVO.class, o -> {
+        PayAppSaveReqVO reqVO = randomPojo(PayAppSaveReqVO.class, o -> {
             o.setStatus(CommonStatusEnum.ENABLE.getStatus());
             o.setAppKey(dbApp01.getAppKey());
             o.setId(dbApp02.getId());
@@ -135,7 +136,7 @@ public class PayAppServiceTest extends BaseDbUnitTest {
         PayAppDO dbApp = randomPojo(PayAppDO.class);
         appMapper.insert(dbApp);
         // 准备参数：应用标识保持不变，只修改应用名
-        PayAppUpdateReqVO reqVO = randomPojo(PayAppUpdateReqVO.class, o -> {
+        PayAppSaveReqVO reqVO = randomPojo(PayAppSaveReqVO.class, o -> {
             o.setStatus(CommonStatusEnum.ENABLE.getStatus());
             o.setAppKey(dbApp.getAppKey()).setName("新的应用名");
             o.setId(dbApp.getId());

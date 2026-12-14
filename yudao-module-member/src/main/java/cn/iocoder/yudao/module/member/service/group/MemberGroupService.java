@@ -2,9 +2,8 @@ package cn.iocoder.yudao.module.member.service.group;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.member.controller.admin.group.vo.MemberGroupCreateReqVO;
 import cn.iocoder.yudao.module.member.controller.admin.group.vo.MemberGroupPageReqVO;
-import cn.iocoder.yudao.module.member.controller.admin.group.vo.MemberGroupUpdateReqVO;
+import cn.iocoder.yudao.module.member.controller.admin.group.vo.MemberGroupSaveReqVO;
 import cn.iocoder.yudao.module.member.dal.dataobject.group.MemberGroupDO;
 
 import jakarta.validation.Valid;
@@ -24,14 +23,14 @@ public interface MemberGroupService {
      * @param createReqVO 新增信息
      * @return 编号
      */
-    Long createGroup(@Valid MemberGroupCreateReqVO createReqVO);
+    Long createGroup(@Valid MemberGroupSaveReqVO createReqVO);
 
     /**
      * 更新用户分组
      *
      * @param updateReqVO 更新信息
      */
-    void updateGroup(@Valid MemberGroupUpdateReqVO updateReqVO);
+    void updateGroup(@Valid MemberGroupSaveReqVO updateReqVO);
 
     /**
      * 删除用户分组

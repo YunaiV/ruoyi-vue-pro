@@ -2,10 +2,8 @@ package cn.iocoder.yudao.module.promotion.convert.discount;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.module.promotion.controller.admin.discount.vo.DiscountActivityBaseVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.discount.vo.DiscountActivityCreateReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.discount.vo.DiscountActivityRespVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.discount.vo.DiscountActivityUpdateReqVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.discount.vo.DiscountActivitySaveReqVO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.discount.DiscountActivityDO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.discount.DiscountProductDO;
 import org.mapstruct.Mapper;
@@ -24,15 +22,13 @@ public interface DiscountActivityConvert {
 
     DiscountActivityConvert INSTANCE = Mappers.getMapper(DiscountActivityConvert.class);
 
-    DiscountActivityDO convert(DiscountActivityCreateReqVO bean);
-
-    DiscountActivityDO convert(DiscountActivityUpdateReqVO bean);
+    DiscountActivityDO convert(DiscountActivitySaveReqVO bean);
 
     DiscountActivityRespVO convert(DiscountActivityDO bean);
 
     List<DiscountActivityRespVO> convertList(List<DiscountActivityDO> list);
 
-    List<DiscountActivityBaseVO.Product> convertList2(List<DiscountProductDO> list);
+    List<DiscountActivityRespVO.Product> convertList2(List<DiscountProductDO> list);
 
     PageResult<DiscountActivityRespVO> convertPage(PageResult<DiscountActivityDO> page);
 
@@ -43,7 +39,7 @@ public interface DiscountActivityConvert {
         return pageResult;
     }
 
-    DiscountProductDO convert(DiscountActivityBaseVO.Product bean);
+    DiscountProductDO convert(DiscountActivitySaveReqVO.Product bean);
 
     default DiscountActivityRespVO convert(DiscountActivityDO activity, List<DiscountProductDO> products) {
         return BeanUtils.toBean(activity, DiscountActivityRespVO.class).setProducts(convertList2(products));

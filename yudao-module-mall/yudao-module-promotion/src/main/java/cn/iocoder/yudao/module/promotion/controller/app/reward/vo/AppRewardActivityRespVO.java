@@ -1,6 +1,6 @@
 package cn.iocoder.yudao.module.promotion.controller.app.reward.vo;
 
-import cn.iocoder.yudao.module.promotion.controller.admin.reward.vo.RewardActivityBaseVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.reward.vo.RewardActivityRespVO;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -40,7 +40,7 @@ public class AppRewardActivityRespVO {
 
     @Schema(description = "优惠规则")
     @Data
-    public static class Rule extends RewardActivityBaseVO.Rule {
+    public static class Rule extends RewardActivityRespVO.Rule {
 
         @Schema(description = "规则描述")
         private String description; // 通过 {@link #limit}、{@link #discountPrice} 等字段进行拼接

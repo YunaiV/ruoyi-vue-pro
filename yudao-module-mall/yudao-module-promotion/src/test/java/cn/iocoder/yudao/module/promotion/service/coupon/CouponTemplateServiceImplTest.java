@@ -6,9 +6,8 @@ import cn.iocoder.yudao.framework.common.util.collection.ArrayUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.product.api.category.ProductCategoryApi;
 import cn.iocoder.yudao.module.product.api.spu.ProductSpuApi;
-import cn.iocoder.yudao.module.promotion.controller.admin.coupon.vo.template.CouponTemplateCreateReqVO;
 import cn.iocoder.yudao.module.promotion.controller.admin.coupon.vo.template.CouponTemplatePageReqVO;
-import cn.iocoder.yudao.module.promotion.controller.admin.coupon.vo.template.CouponTemplateUpdateReqVO;
+import cn.iocoder.yudao.module.promotion.controller.admin.coupon.vo.template.CouponTemplateSaveReqVO;
 import cn.iocoder.yudao.module.promotion.dal.dataobject.coupon.CouponTemplateDO;
 import cn.iocoder.yudao.module.promotion.dal.mysql.coupon.CouponTemplateMapper;
 import cn.iocoder.yudao.module.promotion.enums.common.PromotionDiscountTypeEnum;
@@ -23,10 +22,12 @@ import jakarta.annotation.Resource;
 import java.time.LocalDateTime;
 import java.util.function.Consumer;
 
+import static cn.iocoder.yudao.framework.common.exception.enums.GlobalErrorCodeConstants.BAD_REQUEST;
 import static cn.iocoder.yudao.framework.common.util.date.LocalDateTimeUtils.buildTime;
 import static cn.iocoder.yudao.framework.common.util.object.ObjectUtils.cloneIgnoreId;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertPojoEquals;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceExceptionCode;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomLongId;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomPojo;
 import static cn.iocoder.yudao.module.promotion.enums.ErrorCodeConstants.COUPON_TEMPLATE_NOT_ENOUGH;
@@ -55,7 +56,8 @@ public class CouponTemplateServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCreateCouponTemplate_success() {
         // 准备参数
-        CouponTemplateCreateReqVO reqVO = randomPojo(CouponTemplateCreateReqVO.class, o -> {
+        CouponTemplateSaveReqVO reqVO = randomPojo(CouponTemplateSaveReqVO.class, o -> {
+            o.setId(Long.MAX_VALUE); // 创建时传入的编号应被忽略
             o.setTotalCount(10);
             o.setTakeLimitCount(2);
             o.setTakeType(CouponTakeTypeEnum.USER.getType());
@@ -72,9 +74,10 @@ public class CouponTemplateServiceImplTest extends BaseDbUnitTest {
         Long couponTemplateId = couponTemplateService.createCouponTemplate(reqVO);
         // 断言
         assertNotNull(couponTemplateId);
+        assertNotEquals(reqVO.getId(), couponTemplateId);
         // 校验记录的属性是否正确
         CouponTemplateDO couponTemplate = couponTemplateMapper.selectById(couponTemplateId);
-        assertPojoEquals(reqVO, couponTemplate);
+        assertPojoEquals(reqVO, couponTemplate, "id");
     }
 
     @Test
@@ -83,7 +86,7 @@ public class CouponTemplateServiceImplTest extends BaseDbUnitTest {
         CouponTemplateDO dbCouponTemplate = randomCouponTemplateDO();
         couponTemplateMapper.insert(dbCouponTemplate);// @Sql: 先插入出一条存在的数据
         // 准备参数
-        CouponTemplateUpdateReqVO reqVO = randomPojo(CouponTemplateUpdateReqVO.class, o -> {
+        CouponTemplateSaveReqVO reqVO = randomPojo(CouponTemplateSaveReqVO.class, o -> {
             o.setId(dbCouponTemplate.getId()); // 设置更新的 ID
             o.setTotalCount(10);
             o.setTakeLimitCount(2);
@@ -107,16 +110,25 @@ public class CouponTemplateServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testUpdateCouponTemplate_notExists() {
         // 准备参数
-        CouponTemplateUpdateReqVO reqVO = randomPojo(CouponTemplateUpdateReqVO.class, o -> o.setId(randomLongId()));
+        CouponTemplateSaveReqVO reqVO = randomPojo(CouponTemplateSaveReqVO.class, o -> o.setId(randomLongId()));
 
         // 调用，并断言异常
         assertServiceException(() -> couponTemplateService.updateCouponTemplate(reqVO), COUPON_TEMPLATE_NOT_EXISTS);
     }
 
     @Test
+    public void testUpdateCouponTemplate_idNull() {
+        // 准备参数
+        CouponTemplateSaveReqVO reqVO = randomPojo(CouponTemplateSaveReqVO.class, o -> o.setId(null));
+
+        // 调用，并断言异常
+        assertServiceExceptionCode(() -> couponTemplateService.updateCouponTemplate(reqVO), BAD_REQUEST);
+    }
+
+    @Test
     public void testCreateCouponTemplate_takeLimitCountGreaterThanTotalCount() {
         // 准备参数
-        CouponTemplateCreateReqVO reqVO = randomPojo(CouponTemplateCreateReqVO.class, o -> {
+        CouponTemplateSaveReqVO reqVO = randomPojo(CouponTemplateSaveReqVO.class, o -> {
             o.setTotalCount(1);
             o.setTakeLimitCount(2);
             o.setTakeType(CouponTakeTypeEnum.USER.getType());
@@ -139,7 +151,7 @@ public class CouponTemplateServiceImplTest extends BaseDbUnitTest {
         CouponTemplateDO couponTemplate = randomCouponTemplateDO();
         couponTemplateMapper.insert(couponTemplate);
         // 准备参数
-        CouponTemplateUpdateReqVO reqVO = randomPojo(CouponTemplateUpdateReqVO.class, o -> {
+        CouponTemplateSaveReqVO reqVO = randomPojo(CouponTemplateSaveReqVO.class, o -> {
             o.setId(couponTemplate.getId()); // 设置更新的 ID
             o.setTotalCount(1);
             o.setTakeLimitCount(2);

@@ -30,14 +30,14 @@ public class MemberLevelController {
     @PostMapping("/create")
     @Operation(summary = "新增会员等级")
     @PreAuthorize("@ss.hasPermission('member:level:create')")
-    public CommonResult<Long> createLevel(@Valid @RequestBody MemberLevelCreateReqVO createReqVO) {
+    public CommonResult<Long> createLevel(@Valid @RequestBody MemberLevelSaveReqVO createReqVO) {
         return success(levelService.createLevel(createReqVO));
     }
 
     @PutMapping("/update")
     @Operation(summary = "更新会员等级")
     @PreAuthorize("@ss.hasPermission('member:level:update')")
-    public CommonResult<Boolean> updateLevel(@Valid @RequestBody MemberLevelUpdateReqVO updateReqVO) {
+    public CommonResult<Boolean> updateLevel(@Valid @RequestBody MemberLevelSaveReqVO updateReqVO) {
         levelService.updateLevel(updateReqVO);
         return success(true);
     }
