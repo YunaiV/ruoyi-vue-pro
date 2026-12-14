@@ -8,6 +8,7 @@ import org.springframework.boot.web.servlet.ServletRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+// TODO @AI：看看后续要不要分开关？？？
 /**
  * MCP 示例：人员查询 MCP Server 配置
  *

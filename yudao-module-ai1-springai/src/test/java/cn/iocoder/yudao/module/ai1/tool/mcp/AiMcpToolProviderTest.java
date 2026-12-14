@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.springframework.ai.tool.ToolCallback;
+import org.springframework.ai.tool.execution.ToolExecutionException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.ArrayList;
@@ -29,7 +30,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 /**
- * {@link AiMcpToolProvider} 的单元测试：工具名规则、允许工具过滤、会话用户复查、失败跳过、Tool Search 阈值
+ * {@link AiMcpToolProvider} 的单元测试：工具名规则、允许工具过滤、会话用户复查、失败跳过、Tool Search 阈值、入参解析与工具错误
  *
  * @author 芋道源码
  */
@@ -105,8 +106,54 @@ public class AiMcpToolProviderTest extends BaseMockitoUnitTest {
 
         String result = callbacks.get(0).call("{\"query\":\"北京\"}");
 
-        assertEquals("搜索结果", JsonUtils.parseObject(result, String.class));
+        assertEquals("搜索结果", result);
         verify(mcpService).callMcpTool(mcp, toolName, arguments);
+    }
+
+    @Test
+    public void testBuildTools_illegalToolNames() {
+        // mock 方法
+        List<String> toolNames = List.of("repo.search", "repo/search", "issue.list");
+        AiMcpDO mcp = buildMcp(1L, "GitHub").setAllowedTools(toolNames);
+        stubListTools(mcp, toolNames);
+        when(mcpService.validateToolCallable(any(AiAgentDO.class), eq(USER_ID), eq(1L), eq("repo/search"))).thenReturn(mcp);
+        when(mcpService.callMcpTool(mcp, "repo/search", Map.of())).thenReturn("ok");
+
+        // 调用
+        List<ToolCallback> callbacks = toolProvider.getToolCallbacks(buildContext(List.of(1L)));
+        // 断言：非法字符替换为下划线；净化后重名的两个工具都暴露，并追加摘要消歧
+        List<String> names = names(callbacks);
+        assertEquals(3, names.size());
+        names.forEach(name -> assertTrue(name.matches("[a-zA-Z0-9_-]{1,64}"), name));
+        assertTrue(names.get(0).startsWith("github__repo_search_"), names.get(0));
+        assertTrue(names.get(1).startsWith("github__repo_search_"), names.get(1));
+        assertNotEquals(names.get(0), names.get(1));
+        assertEquals("github__issue_list", names.get(2));
+        // 断言：调用仍使用原始工具名
+        assertEquals("ok", callbacks.get(1).call("{}"));
+    }
+
+    @Test
+    public void testBuildTools_sameNameMcpsStable() {
+        // mock 方法：两次装配的 MCP 顺序相反
+        AiMcpDO first = buildMcp(1L, "GitHub");
+        AiMcpDO second = buildMcp(2L, "GitHub");
+        when(mcpService.getUsableMcpList(any(AiAgentDO.class), eq(USER_ID)))
+                .thenReturn(List.of(first, second), List.of(second, first));
+        when(mcpService.getMcpToolList(first)).thenReturn(buildTools(List.of("search")));
+        when(mcpService.getMcpToolList(second)).thenReturn(buildTools(List.of("search")));
+        when(mcpService.validateToolCallable(any(AiAgentDO.class), eq(USER_ID), eq(2L), eq("search"))).thenReturn(second);
+        when(mcpService.callMcpTool(second, "search", Map.of())).thenReturn("second");
+
+        // 调用
+        List<String> names = names(toolProvider.getToolCallbacks(buildContext(List.of(1L, 2L))));
+        List<ToolCallback> reversed = toolProvider.getToolCallbacks(buildContext(List.of(1L, 2L)));
+        // 断言：同名 MCP 的同名工具都暴露，都不占用原名；顺序变化后同一个名字仍指向同一个 MCP
+        assertEquals(2, names.size());
+        assertNotEquals(names.get(0), names.get(1));
+        names.forEach(name -> assertTrue(name.matches("github__search_[0-9a-f]{16}"), name));
+        assertEquals(List.of(names.get(1), names.get(0)), names(reversed));
+        assertEquals("second", reversed.get(0).call("{}"));
     }
 
     // ========== 允许工具、复查、失败跳过 ==========
@@ -172,9 +219,62 @@ public class AiMcpToolProviderTest extends BaseMockitoUnitTest {
         when(mcpService.validateToolCallable(any(AiAgentDO.class), eq(USER_ID), eq(1L), eq("search")))
                 .thenThrow(exception(MCP_TOOL_NOT_CALLABLE, "search", "MCP 已删除、禁用或不再对你可见"));
 
-        Exception ex = assertThrows(Exception.class, () -> callbacks.get(0).call("{}"));
+        // ToolExecutionException 才会被 Spring AI 的 ToolCallingManager 作为工具结果返回给模型，不中断本轮
+        ToolExecutionException ex = assertThrows(ToolExecutionException.class, () -> callbacks.get(0).call("{}"));
 
         assertTrue(ex.getMessage().contains("MCP 工具调用失败"), ex.getMessage());
+        verify(mcpService, never()).callMcpTool(any(), any(), any());
+    }
+
+    @Test
+    public void testCallTool_failureDescribedByLatestMcp() {
+        // mock 方法：最新配置换了地址凭证，调用失败
+        AiMcpDO stale = buildMcp(1L, "GitHub");
+        AiMcpDO latest = buildMcp(1L, "GitHub").setUrl("https://new.example.com/mcp?token=new-secret");
+        List<ToolCallback> callbacks = buildTools(List.of(stale), List.of("search"));
+        IllegalStateException failure = new IllegalStateException("连接失败 token=new-secret");
+        when(mcpService.validateToolCallable(any(AiAgentDO.class), eq(USER_ID), eq(1L), eq("search"))).thenReturn(latest);
+        when(mcpService.callMcpTool(latest, "search", Map.of())).thenThrow(failure);
+        when(mcpService.describeMcpFailure(latest, failure)).thenReturn("连接失败 token=***");
+
+        // 调用，并断言异常
+        ToolExecutionException ex = assertThrows(ToolExecutionException.class, () -> callbacks.get(0).call("{}"));
+        // 断言：按最新配置脱敏，不带原异常
+        assertEquals("MCP 工具调用失败：连接失败 token=***", ex.getMessage());
+        assertNull(ex.getCause().getCause());
+        verify(mcpService, never()).describeMcpFailure(eq(stale), any());
+    }
+
+    @Test
+    public void testCallTool_confirmAddedAfterAssembly() {
+        // mock 方法：装配时不需要确认，执行前改为需要确认
+        AiMcpDO mcp = buildMcp(1L, "GitHub");
+        AiMcpDO latest = buildMcp(1L, "GitHub").setConfirmTools(List.of("search"));
+        stubListTools(mcp, List.of("search"));
+        AiToolContext context = buildContext(List.of(1L));
+        List<ToolCallback> callbacks = toolProvider.getToolCallbacks(context);
+        when(mcpService.validateToolCallable(any(AiAgentDO.class), eq(USER_ID), eq(1L), eq("search"))).thenReturn(latest);
+
+        // 调用，并断言异常
+        ToolExecutionException ex = assertThrows(ToolExecutionException.class, () -> callbacks.get(0).call("{}"));
+        // 断言：本次不执行；登记到确认名单，重新调用时由运行时请求用户确认
+        assertTrue(ex.getMessage().contains("需要用户确认"), ex.getMessage());
+        assertEquals(Set.of("github__search"), context.getConfirmToolNames());
+        verify(mcpService, never()).callMcpTool(any(), any(), any());
+    }
+
+    @Test
+    public void testCallTool_invalidArguments() {
+        // mock 方法
+        List<ToolCallback> callbacks = buildTools(List.of(buildMcp(1L, "GitHub")), List.of("search"));
+
+        // 调用，并断言异常：入参不是 JSON 对象时作为工具错误返回，不回显原始入参
+        for (String input : List.of("{bad", "[1]", "\"text\"", "null")) {
+            ToolExecutionException ex = assertThrows(ToolExecutionException.class, () -> callbacks.get(0).call(input));
+            assertTrue(ex.getMessage().contains("不是合法的 JSON 对象"), ex.getMessage());
+        }
+        // 断言：没有复查、调用
+        verify(mcpService, never()).validateToolCallable(any(), any(), any(), any());
         verify(mcpService, never()).callMcpTool(any(), any(), any());
     }
 
@@ -274,6 +374,65 @@ public class AiMcpToolProviderTest extends BaseMockitoUnitTest {
         assertEquals(Set.of("a__y"), context.getConfirmToolNames());
     }
 
+    @Test
+    public void testToolCallProxy_arguments() {
+        // mock 方法
+        AiMcpDO mcp = buildMcp(1L, "a");
+        List<ToolCallback> callbacks = buildProxyTools(mcp, buildContext(List.of(1L)));
+        when(mcpService.validateToolCallable(any(AiAgentDO.class), eq(USER_ID), eq(1L), eq("x"))).thenReturn(mcp);
+        when(mcpService.callMcpTool(mcp, "x", Map.of())).thenReturn("ok");
+
+        // 调用，并断言异常：arguments 给出但不是对象，不能当成空对象调用
+        for (String arguments : List.of("\"oops\"", "[1]", "null")) {
+            ToolExecutionException ex = assertThrows(ToolExecutionException.class,
+                    () -> callbacks.get(1).call("{\"name\":\"a__x\",\"arguments\":" + arguments + "}"));
+            assertTrue(ex.getMessage().contains("arguments 必须是 JSON 对象"), ex.getMessage());
+        }
+        // 调用，并断言异常：入参 JSON 解析失败，检索、代理都作为工具错误返回
+        assertThrows(ToolExecutionException.class, () -> callbacks.get(0).call("{bad"));
+        assertThrows(ToolExecutionException.class, () -> callbacks.get(1).call("{bad"));
+        verify(mcpService, never()).validateToolCallable(any(), any(), any(), any());
+        // 调用：省略 arguments 时按空对象调用
+        assertEquals("ok", callbacks.get(1).call("{\"name\":\"a__x\"}"));
+    }
+
+    @Test
+    public void testToolCallProxy_failureDescribedByLatestMcp() {
+        // mock 方法
+        AiMcpDO stale = buildMcp(1L, "a");
+        AiMcpDO latest = buildMcp(1L, "a").setUrl("https://new.example.com/mcp?token=new-secret");
+        List<ToolCallback> callbacks = buildProxyTools(stale, buildContext(List.of(1L)));
+        IllegalStateException failure = new IllegalStateException("连接失败 token=new-secret");
+        when(mcpService.validateToolCallable(any(AiAgentDO.class), eq(USER_ID), eq(1L), eq("x"))).thenReturn(latest);
+        when(mcpService.callMcpTool(latest, "x", Map.of())).thenThrow(failure);
+        when(mcpService.describeMcpFailure(latest, failure)).thenReturn("连接失败 token=***");
+
+        // 调用，并断言异常
+        ToolExecutionException ex = assertThrows(ToolExecutionException.class,
+                () -> callbacks.get(1).call("{\"name\":\"a__x\",\"arguments\":{}}"));
+        // 断言
+        assertEquals("MCP 工具调用失败：连接失败 token=***", ex.getMessage());
+        verify(mcpService, never()).describeMcpFailure(eq(stale), any());
+    }
+
+    @Test
+    public void testToolCallProxy_confirmAddedAfterAssembly() {
+        // mock 方法：经代理调用的工具在执行前改为需要确认
+        AiMcpDO mcp = buildMcp(1L, "a");
+        AiMcpDO latest = buildMcp(1L, "a").setConfirmTools(List.of("x"));
+        AiToolContext context = buildContext(List.of(1L));
+        List<ToolCallback> callbacks = buildProxyTools(mcp, context);
+        when(mcpService.validateToolCallable(any(AiAgentDO.class), eq(USER_ID), eq(1L), eq("x"))).thenReturn(latest);
+
+        // 调用，并断言异常
+        ToolExecutionException ex = assertThrows(ToolExecutionException.class,
+                () -> callbacks.get(1).call("{\"name\":\"a__x\",\"arguments\":{}}"));
+        // 断言：本次不执行；代理调用无法逐个确认，不登记确认名单（登记后会绕过确认直接执行）
+        assertTrue(ex.getMessage().contains("需要用户确认"), ex.getMessage());
+        assertTrue(context.getConfirmToolNames().isEmpty());
+        verify(mcpService, never()).callMcpTool(any(), any(), any());
+    }
+
     // ========== 测试数据 ==========
 
     private List<ToolCallback> buildTools(List<AiMcpDO> mcps, List<String> toolNames) {
@@ -282,6 +441,17 @@ public class AiMcpToolProviderTest extends BaseMockitoUnitTest {
             when(mcpService.getMcpToolList(mcp)).thenReturn(buildTools(toolNames));
         }
         return toolProvider.getToolCallbacks(buildContext(mcps.stream().map(AiMcpDO::getId).toList()));
+    }
+
+    /**
+     * 工具检索模式：阈值设为 2，MCP 暴露 x、y 两个工具，返回检索、代理两个工具
+     */
+    private List<ToolCallback> buildProxyTools(AiMcpDO mcp, AiToolContext context) {
+        YudaoAiProperties properties = new YudaoAiProperties();
+        properties.getMcp().setToolSearchThreshold(2);
+        ReflectionTestUtils.setField(toolProvider, "aiProperties", properties);
+        stubListTools(mcp, List.of("x", "y"));
+        return toolProvider.getToolCallbacks(context);
     }
 
     private void stubListTools(AiMcpDO mcp, List<String> toolNames) {

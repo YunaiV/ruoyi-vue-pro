@@ -100,6 +100,31 @@ public class AiMcpUtilsTest {
     }
 
     @Test
+    public void testRedactSecrets_variants() {
+        // 授权头只回显令牌；查询参数值解码后回显
+        assertEquals("token *** and ***", AiMcpUtils.redactSecrets("token tk-abcdef123 and a+b/c123",
+                List.of("Bearer tk-abcdef123", "a%2Bb%2Fc123")));
+        // 请求头值 URL 编码后回显
+        assertEquals("echo ***", AiMcpUtils.redactSecrets("echo custom+secret", List.of("custom secret")));
+        // 非法的 URL 编码不影响原值替换
+        assertEquals("echo ***", AiMcpUtils.redactSecrets("echo 100%-secret", List.of("100%-secret")));
+        // 脱敏错误信息同样覆盖只回显令牌的情况
+        assertFalse(AiMcpUtils.sanitize("invalid credential tk-abcdef123", List.of("Bearer tk-abcdef123"))
+                .contains("tk-abcdef123"));
+    }
+
+    @Test
+    public void testIsPublicHeader() {
+        // 协商类公开请求头，忽略大小写
+        assertTrue(AiMcpUtils.isPublicHeader("Accept"));
+        assertTrue(AiMcpUtils.isPublicHeader("content-type"));
+        // 鉴权、自定义请求头仍按秘密处理
+        assertFalse(AiMcpUtils.isPublicHeader("Authorization"));
+        assertFalse(AiMcpUtils.isPublicHeader("X-Api-Key"));
+        assertFalse(AiMcpUtils.isPublicHeader(null));
+    }
+
+    @Test
     public void testMaskUrl() {
         // 去掉用户信息、查询参数、锚点，只保留协议、主机、端口、路径
         assertEquals("https://host.com:8443/mcp", AiMcpUtils.maskUrl("https://user:pass@host.com:8443/mcp?api_key=sk-1#frag"));

@@ -38,6 +38,7 @@ import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
+import org.springframework.ai.tool.function.FunctionToolCallback;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -45,6 +46,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.AGENT_DISABLE;
@@ -67,7 +69,7 @@ import static org.mockito.Mockito.when;
 
 /**
  * {@link AiWorkflowAgentNodeHandler} 的单元测试：按发起用户复核 Agent 可用、使用 Agent 配置单次回答、工具按发起用户装配并限次、
- * 按 Agent 联网开关装配联网搜索并经工具循环执行
+ * 按 Agent 联网开关装配联网搜索并经工具循环执行，需要用户确认的工具不提供
  *
  * @author 芋道源码
  */
@@ -146,6 +148,44 @@ public class AiWorkflowAgentNodeHandlerTest extends BaseMockitoUnitTest {
         verify(skillToolProvider).getToolCallbacks(any());
         verify(webSearchToolProvider).getToolCallbacks(any());
         verify(agentService).validateAgentUsable(10L, 1L);
+    }
+
+    @Test
+    public void testExecute_confirmToolNotProvided() {
+        // mock 方法：Agent 与模型可用；模型调用普通工具一次后回答
+        mockAgent(false);
+        ChatModel chatModel = mockChatModel();
+        when(modelService.getChatModel(3L)).thenReturn(chatModel);
+        AssistantMessage toolCall = AssistantMessage.builder().content("").toolCalls(Collections.singletonList(
+                new AssistantMessage.ToolCall("call_1", "function", "mcp_search", "{}"))).build();
+        when(chatModel.call(any(Prompt.class)))
+                .thenReturn(new ChatResponse(Collections.singletonList(new Generation(toolCall))))
+                .thenReturn(new ChatResponse(Collections.singletonList(new Generation(new AssistantMessage("已查到")))));
+        // mock 方法：MCP 提供一个普通工具和一个需要用户确认的工具，后者登记到 confirmToolNames
+        AtomicInteger mcpCallCount = new AtomicInteger();
+        Function<Map<String, Object>, String> mcpFunction = arguments -> "订单 " + mcpCallCount.incrementAndGet();
+        ToolCallback mcpTool = FunctionToolCallback.builder("mcp_search", mcpFunction).description("d")
+                .inputType(Map.class).inputSchema("{\"type\":\"object\",\"properties\":{}}").build();
+        ToolCallback confirmTool = mock(ToolCallback.class);
+        when(confirmTool.getToolDefinition()).thenReturn(ToolDefinition.builder().name("mcp_delete").description("d").inputSchema("{}").build());
+        when(mcpToolProvider.getToolCallbacks(any())).thenAnswer(invocation -> {
+            ((AiToolContext) invocation.getArgument(0)).getConfirmToolNames().add("mcp_delete");
+            return Arrays.asList(mcpTool, confirmTool);
+        });
+        AiWorkflowNodeContext context = context("{\"agentId\":10,\"prompt\":\"hi\"}", 1L);
+
+        // 调用
+        AiWorkflowNodeResult result = handler.execute(context, handler.buildInputs(context));
+        // 断言：需要确认的工具不提供给模型，普通工具照常执行
+        assertEquals("已查到", result.getOutputs().get("text"));
+        assertEquals(Collections.singletonList("mcp_search"), result.getInputs().get("tools"));
+        assertEquals(1, mcpCallCount.get());
+        verify(confirmTool, never()).call(any(), any());
+        ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel, times(2)).call(promptCaptor.capture());
+        List<Message> secondMessages = promptCaptor.getAllValues().get(1).getInstructions();
+        // FunctionToolCallback 默认把返回值序列化为 JSON，String 结果带引号
+        assertEquals("\"订单 1\"", ((ToolResponseMessage) secondMessages.get(secondMessages.size() - 1)).getResponses().get(0).responseData());
     }
 
     @Test

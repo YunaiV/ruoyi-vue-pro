@@ -61,6 +61,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception0;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.AGENT_A2A_NOT_SUPPORTED;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.AGENT_NOT_ACCESSIBLE;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_EXECUTE_FAIL;
@@ -87,7 +88,8 @@ import static cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraph
  *    来源以 Markdown 链接留在工具结果与回复正文中，输出结构不变
  * 4. 工具循环：经 ChatClient 同步调用，由 ToolCallingAdvisor 执行工具、把结果交回模型，直到模型给出回答；
  *    请求日志的采集 Advisor 位于循环之内，按每一轮模型调用累计用量
- * 5. 暂不支持：需要用户互动的 ask_question、依赖会话的 todo_write、会创建子会话或后台续接的子 Agent、沙箱、长期记忆
+ * 5. 暂不支持：需要用户互动的 ask_question、调用前需要用户确认的工具（提供方登记到 confirmToolNames 的不提供）、
+ *    依赖会话的 todo_write、会创建子会话或后台续接的子 Agent、沙箱、长期记忆
  * 6. 不重试：工具可能有副作用
  *
  * @author 芋道源码
@@ -181,7 +183,9 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
         // TODO @AI：Arrays.asList(knowledgeSearchToolProvider, mcpToolProvider, skillToolProvider, webSearchToolProvider) 放过来，更简洁一点噢；
         for (AiToolProvider toolProvider : Arrays.asList(knowledgeSearchToolProvider, mcpToolProvider, skillToolProvider, webSearchToolProvider)) {
             try {
-                List<ToolCallback> providerCallbacks = toolProvider.getToolCallbacks(toolContext);
+                // 需要用户确认的工具不提供：工作流里没有用户可以确认，节点也不经过会话运行时的确认门控
+                List<ToolCallback> providerCallbacks = filterList(toolProvider.getToolCallbacks(toolContext),
+                        callback -> !toolContext.getConfirmToolNames().contains(callback.getToolDefinition().name()));
                 if (CollUtil.isEmpty(providerCallbacks)) {
                     continue;
                 }
