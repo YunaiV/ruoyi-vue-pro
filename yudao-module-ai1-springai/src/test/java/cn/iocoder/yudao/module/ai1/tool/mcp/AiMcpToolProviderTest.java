@@ -19,6 +19,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.IntStream;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -245,6 +246,32 @@ public class AiMcpToolProviderTest extends BaseMockitoUnitTest {
 
         assertEquals(List.of("mcp_tool_search", "mcp_tool_call"),
                 names(buildTools(List.of(buildMcp(1L, "a")), List.of("x", "y"))));
+    }
+
+    @Test
+    public void testGetToolCallbacks_confirmToolsRegistered() {
+        AiMcpDO mcp = buildMcp(1L, "GitHub").setAllowedTools(List.of("search", "delete_repo"))
+                .setConfirmTools(List.of("delete_repo"));
+        stubListTools(mcp, List.of("search", "delete_repo"));
+        AiToolContext context = buildContext(List.of(1L));
+
+        // 需确认的工具：登记到上下文，由统一的工具执行入口在调用前拦截
+        assertEquals(List.of("github__search", "github__delete_repo"), names(toolProvider.getToolCallbacks(context)));
+        assertEquals(Set.of("github__delete_repo"), context.getConfirmToolNames());
+    }
+
+    @Test
+    public void testGetToolCallbacks_toolSearchKeepsConfirmToolsDirect() {
+        YudaoAiProperties properties = new YudaoAiProperties();
+        properties.getMcp().setToolSearchThreshold(2);
+        ReflectionTestUtils.setField(toolProvider, "aiProperties", properties);
+        AiMcpDO mcp = buildMcp(1L, "a").setConfirmTools(List.of("y"));
+        stubListTools(mcp, List.of("x", "y"));
+        AiToolContext context = buildContext(List.of(1L));
+
+        // 工具检索模式：需确认的工具不走代理调用，保持直接暴露，确认卡片才能对应到具体工具
+        assertEquals(List.of("mcp_tool_search", "mcp_tool_call", "a__y"), names(toolProvider.getToolCallbacks(context)));
+        assertEquals(Set.of("a__y"), context.getConfirmToolNames());
     }
 
     // ========== 测试数据 ==========

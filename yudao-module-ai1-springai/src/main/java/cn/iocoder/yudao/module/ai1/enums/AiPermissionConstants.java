@@ -23,6 +23,13 @@ public interface AiPermissionConstants {
      */
     String SKILL_PUBLISH = "ai1:skill:publish";
 
+    // ========== 工作流 ==========
+
+    /**
+     * 工作流管理：拥有该权限的管理员可查看租户内全部工作流、运行记录，并下架已公开的工作流
+     */
+    String WORKFLOW_MANAGE = "ai1:workflow:manage";
+
     // ========== MCP ==========
 
     /**
@@ -37,5 +44,13 @@ public interface AiPermissionConstants {
      * 登记本地进程（stdio）MCP
      */
     String MCP_STDIO = "ai1:mcp:stdio";
+
+    // ========== 工具 ==========
+
+    /**
+     * 编写 JAVA 脚本（自定义工具、自定义 Hook）：脚本与宿主同一个 JVM，单列权限
+     */
+    // TODO @AI：不搞这个把？我看目前 js 就没搞，有点过度了；
+    String TOOL_JAVA = "ai1:tool:java";
 
 }

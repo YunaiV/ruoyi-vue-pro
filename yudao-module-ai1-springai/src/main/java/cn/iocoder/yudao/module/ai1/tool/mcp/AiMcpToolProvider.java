@@ -78,17 +78,45 @@ public class AiMcpToolProvider implements AiToolProvider {
         if (tools.size() < aiProperties.getMcp().getToolSearchThreshold()) {
             List<ToolCallback> callbacks = new ArrayList<>(tools.size());
             for (McpTool tool : tools) {
-                context.getToolTitles().put(tool.name(), "MCP · " + tool.mcp().getName());
-                callbacks.add(buildToolCallback(context, tool));
+                callbacks.add(buildDirectToolCallback(context, tool));
             }
             return callbacks;
         }
-        // 2.2 达到阈值：改为检索 + 代理调用
+        // 2.2 达到阈值：改为检索 + 代理调用；需要用户确认的工具仍直接暴露，运行时按工具名在执行前暂停
         context.getToolTitles().put(NAME_TOOL_SEARCH, "检索 MCP 工具");
         context.getToolTitles().put(NAME_TOOL_CALL, "调用 MCP 工具");
         Map<String, McpTool> toolMap = new LinkedHashMap<>();
-        tools.forEach(tool -> toolMap.put(tool.name(), tool));
-        return Arrays.asList(new ToolSearchCallback(toolMap), new ToolCallProxyCallback(context, toolMap));
+        List<ToolCallback> callbacks = new ArrayList<>();
+        for (McpTool tool : tools) {
+            if (isConfirmRequired(tool)) {
+                callbacks.add(buildDirectToolCallback(context, tool));
+            } else {
+                toolMap.put(tool.name(), tool);
+            }
+        }
+        if (!toolMap.isEmpty()) {
+            callbacks.add(0, new ToolSearchCallback(toolMap));
+            callbacks.add(1, new ToolCallProxyCallback(context, toolMap));
+        }
+        return callbacks;
+    }
+
+    /**
+     * 直接暴露单个工具：登记标题；需要用户确认时登记到工具上下文
+     */
+    private ToolCallback buildDirectToolCallback(AiToolContext context, McpTool tool) {
+        context.getToolTitles().put(tool.name(), "MCP · " + tool.mcp().getName());
+        if (isConfirmRequired(tool)) {
+            context.getConfirmToolNames().add(tool.name());
+        }
+        return buildToolCallback(context, tool);
+    }
+
+    /**
+     * 工具调用前是否需要用户确认
+     */
+    private static boolean isConfirmRequired(McpTool tool) {
+        return CollUtil.contains(tool.mcp().getConfirmTools(), tool.tool().name());
     }
 
     @Override

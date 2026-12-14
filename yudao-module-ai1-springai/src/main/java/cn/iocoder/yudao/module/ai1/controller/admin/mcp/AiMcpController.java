@@ -99,12 +99,14 @@ public class AiMcpController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获得可用 MCP 精简列表", description = "当前用户可绑定的 MCP：启用，且已公开或属于自己")
+    @Operation(summary = "获得可用 MCP 精简列表", description = "当前用户可绑定的 MCP：启用，且已公开或属于自己；工具只包含允许的工具")
     public CommonResult<List<AiMcpRespVO>> getMcpSimpleList() {
         List<AiMcpDO> list = mcpService.getUsableMcpList(getLoginUserId());
         return success(convertList(list, mcp -> new AiMcpRespVO().setId(mcp.getId()).setName(mcp.getName())
                 .setDescription(mcp.getDescription()).setTransport(mcp.getTransport())
-                .setPublicStatus(mcp.getPublicStatus()).setUserId(mcp.getUserId())));
+                .setPublicStatus(mcp.getPublicStatus()).setUserId(mcp.getUserId())
+                .setToolSchemas(filterList(mcp.getToolSchemas(),
+                        tool -> CollUtil.contains(mcp.getAllowedTools(), tool.getName())))));
     }
 
     // ========== MCP 市场 ==========
@@ -118,7 +120,7 @@ public class AiMcpController {
         return success(new PageResult<>(convertList(pageResult.getList(), mcp -> new AiMcpRespVO()
                 .setId(mcp.getId()).setName(mcp.getName()).setDescription(mcp.getDescription())
                 .setTransport(mcp.getTransport()).setCreateTime(mcp.getCreateTime())
-                .setSnapshotTools(filterList(CollUtil.emptyIfNull(mcp.getSnapshotTools()),
+                .setToolSchemas(filterList(mcp.getToolSchemas(),
                         tool -> CollUtil.contains(mcp.getAllowedTools(), tool.getName())))), pageResult.getTotal()));
     }
 

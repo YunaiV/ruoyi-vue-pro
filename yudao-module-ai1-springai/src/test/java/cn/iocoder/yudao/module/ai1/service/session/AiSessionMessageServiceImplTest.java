@@ -5,6 +5,7 @@ import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.message.AiSessionMessageAnswerReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.message.AiSessionMessagePageReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.message.AiSessionMessageSendReqVO;
+import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.message.AiSessionMessageToolConfirmReqVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionDO;
@@ -12,10 +13,13 @@ import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionMessageDO;
 import cn.iocoder.yudao.module.ai1.dal.mysql.session.AiSessionMessageMapper;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageRoleEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageStatusEnum;
+import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageToolConfirmStatusEnum;
+import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageToolStatusEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionNoticeStatusEnum;
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.message.AiSessionMessageRespVO;
 import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
+import cn.iocoder.yudao.module.ai1.service.safety.AiSensitiveWordConfigService;
 import cn.iocoder.yudao.module.ai1.service.knowledge.AiKnowledgeDocumentService;
 import cn.iocoder.yudao.module.ai1.service.knowledge.AiKnowledgeChunkService;
 import cn.iocoder.yudao.module.ai1.service.session.runtime.AiSessionStreamRuntime;
@@ -83,6 +87,8 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
     private AiKnowledgeChunkService knowledgeChunkService;
     @MockitoBean
     private AiKnowledgeDocumentService knowledgeDocumentService;
+    @MockitoBean
+    private AiSensitiveWordConfigService sensitiveWordConfigService;
 
     private final SseEmitter openEmitter = new SseEmitter();
     private final SseEmitter errorEmitter = new SseEmitter();
@@ -92,6 +98,8 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
         when(sessionStreamRuntime.openFollow(any(), any(), any())).thenReturn(openEmitter);
         when(sessionStreamRuntime.error(anyString())).thenReturn(errorEmitter);
         when(modelService.validateChatModel(any(), any())).thenReturn(new AiModelDO().setId(MODEL_ID).setModel("gpt-4o"));
+        // 内容安全：默认没有命中，原样返回
+        when(sensitiveWordConfigService.filterSensitiveWord(any(), any())).thenAnswer(invocation -> invocation.getArgument(1));
         when(sessionService.validateSessionMy(any(), any())).thenAnswer(invocation -> new AiSessionDO()
                 .setId(invocation.getArgument(1)).setAgentId(AGENT_ID).setUserId(USER_ID));
     }
@@ -125,6 +133,33 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
         // 断言：跟随会话，回复结束后同一连接继续接收子 Agent 结束与新的回复
         verify(sessionStreamRuntime).openFollow(SESSION_ID, assistantMessage.getId(), null);
         verify(sessionStreamRuntime, never()).open(any(), any());
+    }
+
+    @Test
+    public void testSendSessionMessageStream_sensitiveWordReplaced() {
+        mockSession("已有标题");
+        mockAgent(false);
+        when(sensitiveWordConfigService.filterSensitiveWord(any(), eq("底价是多少"))).thenReturn("***是多少");
+
+        sessionMessageService.sendSessionMessageStream(USER_ID, buildSendReqVO().setContent("底价是多少"));
+
+        // 断言：落库与投递的都是替换后的内容
+        List<AiSessionMessageDO> messages = sessionMessageMapper.selectListBySessionId(SESSION_ID);
+        assertEquals("***是多少", messages.get(0).getParts().get(0).getText());
+        verify(sessionStreamRuntime).submit(eq(messages.get(1).getId()), eq(AGENT_ID), eq(SESSION_ID), eq("***是多少"), isNull());
+    }
+
+    @Test
+    public void testSendSessionMessageStream_sensitiveWordBlocked() {
+        mockSession("已有标题");
+        mockAgent(false);
+        when(sensitiveWordConfigService.filterSensitiveWord(any(), any())).thenThrow(exception(SENSITIVE_WORD_BLOCKED));
+
+        // 断言：返回错误流，不落库、不投递
+        assertSame(errorEmitter, sessionMessageService.sendSessionMessageStream(USER_ID, buildSendReqVO().setContent("底价是多少")));
+        verify(sessionStreamRuntime).error(SENSITIVE_WORD_BLOCKED.getMsg());
+        assertTrue(sessionMessageMapper.selectListBySessionId(SESSION_ID).isEmpty());
+        verify(sessionStreamRuntime, never()).submit(any(), any(), any(), any(), any());
     }
 
     @Test
@@ -881,6 +916,25 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
     // ========== 回答提问 ==========
 
     @Test
+    public void testAnswerSessionMessage_sensitiveWord() {
+        mockSession("已有标题");
+        mockAgent(false);
+        AiSessionMessageDO message = insertAskMessage(AiSessionMessageStatusEnum.SUCCESS.getStatus());
+
+        // 断言：自定义回答被阻断时不登记回答、不投递
+        when(sensitiveWordConfigService.filterSensitiveWord(any(), eq("底价"))).thenThrow(exception(SENSITIVE_WORD_BLOCKED));
+        assertServiceException(() -> sessionMessageService.answerSessionMessage(USER_ID,
+                buildAnswerReqVO(message.getId(), List.of("A"), "底价")), SENSITIVE_WORD_BLOCKED);
+        assertEquals(1, sessionMessageMapper.selectListBySessionId(SESSION_ID).size());
+        verify(sessionStreamRuntime, never()).submitContinuation(any(), any(), any());
+        // 断言：登记的是替换后的自定义回答
+        when(sensitiveWordConfigService.filterSensitiveWord(any(), eq("成本价"))).thenReturn("***");
+        sessionMessageService.answerSessionMessage(USER_ID, buildAnswerReqVO(message.getId(), List.of("A"), "成本价"));
+        AiSessionMessageDO.Ask ask = sessionMessageMapper.selectById(message.getId()).getParts().get(0).getToolCall().getAsk();
+        assertEquals("***", ask.getAnswers().get(0).getText());
+    }
+
+    @Test
     public void testAnswerSessionMessage_success() {
         mockSession("已有标题");
         mockAgent(false);
@@ -1125,6 +1179,137 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
                 List.of(buildAnswer(List.of("A", "B"), null))).get(0).getOptions());
         assertEquals("其他", AiSessionMessageServiceImpl.validateAskAnswers(ask,
                 List.of(buildAnswer(null, "其他"))).get(0).getText());
+    }
+
+    // ========== 确认工具调用 ==========
+
+    @Test
+    public void testConfirmSessionMessageTool_approved() {
+        mockSession("已有标题");
+        mockAgent(false);
+        AiSessionMessageDO message = insertConfirmMessage(AiSessionMessageStatusEnum.SUCCESS.getStatus());
+
+        // 调用
+        Long continuationId = sessionMessageService.confirmSessionMessageTool(USER_ID, buildConfirmReqVO(message.getId(), true));
+        // 断言：创建续接占位并投递
+        List<AiSessionMessageDO> messages = sessionMessageMapper.selectListBySessionId(SESSION_ID);
+        assertEquals(2, messages.size());
+        assertEquals(messages.get(1).getId(), continuationId);
+        assertEquals(AiSessionMessageStatusEnum.GENERATING.getStatus(), messages.get(1).getStatus());
+        verify(sessionService).touchSession(SESSION_ID);
+        verify(sessionStreamRuntime).submitContinuation(continuationId, AGENT_ID, SESSION_ID);
+        // 断言：登记决定；分块结束为成功、已允许，原始调用不变，还没执行
+        AiSessionMessageDO.ToolCall toolCall = messages.get(0).getParts().get(0).getToolCall();
+        assertEquals(AiSessionMessageToolStatusEnum.SUCCESS.getStatus(), toolCall.getStatus());
+        assertEquals(AiSessionMessageToolConfirmStatusEnum.APPROVED.getStatus(), toolCall.getConfirmStatus());
+        assertNotNull(toolCall.getEndTime());
+        AiSessionMessageDO.Ask ask = toolCall.getAsk();
+        assertTrue(ask.getApproved());
+        assertEquals(continuationId, ask.getContinuationMessageId());
+        assertNotNull(ask.getAnswerTime());
+        assertEquals("call_1", ask.getToolCallId());
+        assertEquals("{\"receiver\":\"法务部\"}", ask.getArguments());
+        assertNull(ask.getExecuteTime());
+    }
+
+    @Test
+    public void testConfirmSessionMessageTool_rejected() {
+        mockSession("已有标题");
+        mockAgent(false);
+        AiSessionMessageDO message = insertConfirmMessage(AiSessionMessageStatusEnum.SUCCESS.getStatus());
+
+        // 调用
+        Long continuationId = sessionMessageService.confirmSessionMessageTool(USER_ID, buildConfirmReqVO(message.getId(), false));
+        // 断言：同样续接；分块结束为失败、已拒绝，回放给模型的是拒绝说明
+        verify(sessionStreamRuntime).submitContinuation(continuationId, AGENT_ID, SESSION_ID);
+        AiSessionMessageDO.ToolCall toolCall = sessionMessageMapper.selectById(message.getId()).getParts().get(0).getToolCall();
+        assertEquals(AiSessionMessageToolStatusEnum.FAIL.getStatus(), toolCall.getStatus());
+        assertEquals(AiSessionMessageToolConfirmStatusEnum.REJECTED.getStatus(), toolCall.getConfirmStatus());
+        assertEquals(AiSessionMessageServiceImpl.TOOL_CONFIRM_REJECTED_ERROR, toolCall.getError());
+        assertFalse(toolCall.getAsk().getApproved());
+        assertTrue(AiAskQuestionUtils.buildToolResponse(toolCall.getAsk()).contains("拒绝"));
+    }
+
+    @Test
+    public void testConfirmSessionMessageTool_duplicate() {
+        mockSession("已有标题");
+        mockAgent(false);
+        AiSessionMessageDO message = insertConfirmMessage(AiSessionMessageStatusEnum.SUCCESS.getStatus());
+        Long continuationId = sessionMessageService.confirmSessionMessageTool(USER_ID, buildConfirmReqVO(message.getId(), true));
+
+        // 重复提交（决定不同也不改写）、已开始执行：返回同一编号，不再投递
+        when(sessionStreamRuntime.isResultStreamExists(continuationId)).thenReturn(true);
+        assertEquals(continuationId, sessionMessageService.confirmSessionMessageTool(USER_ID,
+                buildConfirmReqVO(message.getId(), false)));
+        assertTrue(sessionMessageMapper.selectById(message.getId()).getParts().get(0).getToolCall().getAsk().getApproved());
+        assertEquals(2, sessionMessageMapper.selectListBySessionId(SESSION_ID).size());
+        verify(sessionStreamRuntime, times(1)).submitContinuation(any(), any(), any());
+    }
+
+    @Test
+    public void testConfirmSessionMessageTool_notWaiting() {
+        mockSession("已有标题");
+        mockAgent(false);
+        // 回复已停止：不能确认
+        AiSessionMessageDO stopped = insertConfirmMessage(AiSessionMessageStatusEnum.STOPPED.getStatus());
+        assertServiceException(() -> sessionMessageService.confirmSessionMessageTool(USER_ID,
+                buildConfirmReqVO(stopped.getId(), true)), SESSION_MESSAGE_TOOL_CONFIRM_NOT_WAITING);
+        // 之后已发送过新消息：确认已失效
+        AiSessionMessageDO message = insertConfirmMessage(AiSessionMessageStatusEnum.SUCCESS.getStatus());
+        insertMessage(SESSION_ID, AiSessionMessageRoleEnum.USER);
+        assertServiceException(() -> sessionMessageService.confirmSessionMessageTool(USER_ID,
+                buildConfirmReqVO(message.getId(), true)), SESSION_MESSAGE_TOOL_CONFIRM_NOT_WAITING);
+        // 分块编号不对
+        AiSessionMessageToolConfirmReqVO otherPart = buildConfirmReqVO(stopped.getId(), true);
+        otherPart.setPartId("p9");
+        assertServiceException(() -> sessionMessageService.confirmSessionMessageTool(USER_ID, otherPart),
+                SESSION_MESSAGE_TOOL_CONFIRM_NOT_WAITING);
+        verify(sessionStreamRuntime, never()).submitContinuation(any(), any(), any());
+    }
+
+    @Test
+    public void testAnswerSessionMessage_confirmNotAnswerable() {
+        mockSession("已有标题");
+        mockAgent(false);
+        AiSessionMessageDO message = insertConfirmMessage(AiSessionMessageStatusEnum.SUCCESS.getStatus());
+
+        // 断言：工具调用确认不能走回答提问的接口
+        assertServiceException(() -> sessionMessageService.answerSessionMessage(USER_ID,
+                buildAnswerReqVO(message.getId(), List.of("A"), null)), SESSION_MESSAGE_ASK_NOT_PENDING);
+    }
+
+    @Test
+    public void testUpdateSuccessAssistantMessageParts() {
+        AiSessionMessageDO success = insertConfirmMessage(AiSessionMessageStatusEnum.SUCCESS.getStatus());
+        AiSessionMessageDO generating = insertGeneratingAssistant(SESSION_ID);
+        List<AiSessionMessageDO.Part> parts = List.of(new AiSessionMessageDO.Part().setId("p2").setType("text").setText("新"));
+
+        // 断言：只改成功状态的消息
+        assertTrue(sessionMessageService.updateSuccessAssistantMessageParts(success.getId(), parts));
+        assertEquals("新", sessionMessageMapper.selectById(success.getId()).getParts().get(0).getText());
+        assertFalse(sessionMessageService.updateSuccessAssistantMessageParts(generating.getId(), parts));
+    }
+
+    private AiSessionMessageDO insertConfirmMessage(Integer status) {
+        AiSessionMessageDO.Ask ask = new AiSessionMessageDO.Ask().setConfirm(true).setToolCallId("call_1")
+                .setToolName("send_notice").setArguments("{\"receiver\":\"法务部\"}");
+        AiSessionMessageDO message = new AiSessionMessageDO().setSessionId(SESSION_ID)
+                .setRole(AiSessionMessageRoleEnum.ASSISTANT.getRole()).setStatus(status)
+                .setParts(new ArrayList<>(List.of(new AiSessionMessageDO.Part().setId("p1").setType("tool")
+                        .setToolCall(new AiSessionMessageDO.ToolCall().setName("send_notice")
+                                .setStatus(AiSessionMessageToolStatusEnum.RUNNING.getStatus())
+                                .setConfirmStatus(AiSessionMessageToolConfirmStatusEnum.WAITING.getStatus())
+                                .setStartTime(System.currentTimeMillis()).setAsk(ask)))));
+        sessionMessageMapper.insert(message);
+        return message;
+    }
+
+    private static AiSessionMessageToolConfirmReqVO buildConfirmReqVO(Long messageId, boolean approved) {
+        AiSessionMessageToolConfirmReqVO reqVO = new AiSessionMessageToolConfirmReqVO();
+        reqVO.setMessageId(messageId);
+        reqVO.setPartId("p1");
+        reqVO.setApproved(approved);
+        return reqVO;
     }
 
     private AiSessionMessageDO insertAskMessage(Integer status) {

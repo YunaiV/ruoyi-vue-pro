@@ -24,16 +24,12 @@ public class AiSandboxConfigSaveReqVO {
     @Size(max = 64, message = "配置名称长度不能超过 64 个字符")
     private String name;
 
-    @Schema(description = "执行后端：Docker、Runner（宿主机执行，需部署开启）；创建后不能修改", requiredMode = Schema.RequiredMode.REQUIRED, example = "2")
+    @Schema(description = "执行后端：Docker、本机 Runner（宿主机执行，需部署开启）；远程 Runner 暂未接入；创建后不能修改", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     @NotNull(message = "执行后端不能为空")
     @InEnum(AiSandboxBackendTypeEnum.class)
     private Integer backendType;
 
-    @Schema(description = "容器镜像，Docker 必填；建议带 digest 固定版本", example = "python:3.12-slim")
-    @Size(max = 255, message = "容器镜像长度不能超过 255 个字符")
-    private String image;
-
-    @Schema(description = "后端参数")
+    @Schema(description = "后端参数：Docker 的镜像与资源限制")
     @Valid
     private BackendConfig backendConfig;
 
@@ -57,6 +53,20 @@ public class AiSandboxConfigSaveReqVO {
     @InEnum(CommonStatusEnum.class)
     private Integer status;
 
+    @Schema(description = "是否提供命令执行工具（Bash、BashOutput、KillShell）；为空时默认开启", example = "true")
+    private Boolean shellEnabled;
+
+    @Schema(description = "是否提供文件读取工具（Read）；为空时默认开启", example = "true")
+    private Boolean readEnabled;
+
+    @Schema(description = "是否提供文件写入工具（Write、Edit）；为空时默认开启", example = "true")
+    private Boolean writeEnabled;
+
+    @Schema(description = "允许执行的命令名；为空表示不限制", example = "[\"python3\", \"ls\"]")
+    @Size(max = 50, message = "允许执行的命令不能超过 50 个")
+    private List<@NotBlank(message = "允许执行的命令不能为空") @Size(max = 64, message = "允许执行的命令长度不能超过 64 个字符")
+            @Pattern(regexp = "^[A-Za-z0-9._+-]+$", message = "允许执行的命令只能是命令名，由字母、数字、点、下划线、加号、减号组成") String> allowedShellCommands;
+
     @AssertTrue(message = "Docker 沙箱必须填写容器镜像，且不能以 - 开头、不能包含空白")
     @JsonIgnore
     public boolean isImageValid() {
@@ -64,13 +74,17 @@ public class AiSandboxConfigSaveReqVO {
         if (!AiSandboxBackendTypeEnum.isDocker(backendType)) {
             return true;
         }
-        String trimImage = StrUtil.trim(image);
+        String trimImage = backendConfig != null ? StrUtil.trim(backendConfig.getImage()) : null;
         return StrUtil.isNotEmpty(trimImage) && !StrUtil.startWith(trimImage, "-") && !StrUtil.containsBlank(trimImage);
     }
 
     @Schema(description = "后端参数")
     @Data
     public static class BackendConfig {
+
+        @Schema(description = "容器镜像，Docker 必填；建议带 digest 固定版本", example = "python:3.12-slim")
+        @Size(max = 255, message = "容器镜像长度不能超过 255 个字符")
+        private String image;
 
         @Schema(description = "CPU 上限，为空时默认 1", example = "1")
         @DecimalMin(value = "0.1", message = "CPU 上限不能小于 0.1")

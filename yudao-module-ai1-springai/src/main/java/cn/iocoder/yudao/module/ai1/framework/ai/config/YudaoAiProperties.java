@@ -118,6 +118,11 @@ public class YudaoAiProperties {
     private Mcp mcp = new Mcp();
 
     /**
+     * 自定义工具（工具管理菜单）
+     */
+    private CustomTool customTool = new CustomTool();
+
+    /**
      * 长期记忆
      */
     private Memory memory = new Memory();
@@ -644,9 +649,13 @@ public class YudaoAiProperties {
              */
             private Boolean askQuestionEnabled = true;
             /**
-             * 是否提供 todo_write：维护本条回复的计划清单
+             * 是否提供 todo_write：维护本条回复的任务清单
              */
-            private Boolean todoWriteEnabled = true;
+            private Boolean taskEnabled = true;
+            /**
+             * Agent 挂载的工作流：每次调用等待运行结束的最长秒数，超时后停止这次运行
+             */
+            private Integer workflowTimeoutSeconds = 300;
 
         }
 
@@ -701,6 +710,26 @@ public class YudaoAiProperties {
          * 单次请求超时时间上限，单位：毫秒
          */
         private Long maxRequestTimeoutMs = 600_000L;
+
+    }
+
+    @Data
+    public static class CustomTool {
+
+        // TODO @AI：workflow 也没这样的配置，是不是不要有 javaEnabled 字段噢；
+        /**
+         * 是否允许 JAVA 脚本（自定义工具、自定义 Hook）；默认关闭，仅平台管理员开启。
+         * JAVA 脚本由 Groovy 加载，与宿主同一个 JVM、没有隔离，开启后还需要 ai1:tool:java 权限
+         */
+        private Boolean javaEnabled = false;
+        /**
+         * 单次脚本执行的超时时间，单位：秒
+         */
+        private Integer timeoutSeconds = 30;
+        /**
+         * 工具结果返回给模型的最大字符数，超出截断
+         */
+        private Integer maxResultLength = 65536;
 
     }
 

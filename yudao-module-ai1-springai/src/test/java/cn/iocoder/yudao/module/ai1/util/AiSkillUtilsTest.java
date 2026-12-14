@@ -171,6 +171,122 @@ public class AiSkillUtilsTest {
         assertInvalid(zip, "符号链接");
     }
 
+    @Test
+    public void testParse_version() throws IOException {
+        // 头信息里写了 version
+        AiSkillUtils.ParsedSkill parsed = AiSkillUtils.parseZip(zip(entries("SKILL.md",
+                "---\nname: order-analysis\ndescription: 订单统计\nversion: \"1.2.0\"\n---\n")));
+        assertEquals("1.2.0", parsed.version());
+        // 没有写、或过长：不取
+        assertNull(AiSkillUtils.parseZip(zip(entries("SKILL.md", SKILL_MD))).version());
+        assertNull(AiSkillUtils.parseZip(zip(entries("SKILL.md", "---\nname: order-analysis\ndescription: 订单统计\nversion: "
+                + StrUtil.repeat('1', 33) + "\n---\n"))).version());
+    }
+
+    @Test
+    public void testParseFiles_success() {
+        // 准备参数：带一个系统元数据文件
+        Map<String, byte[]> files = files("SKILL.md", SKILL_MD, "reference/deep/a.json", "{}",
+                "reference/guide.md", "# 指南", "reference/.DS_Store", "junk");
+
+        // 调用
+        AiSkillUtils.ParsedSkill parsed = AiSkillUtils.parseFiles(files);
+        // 断言：目录由文件路径推出，元数据忽略
+        assertEquals("Order-Analysis", parsed.name());
+        assertEquals("订单统计口径", parsed.description());
+        assertNull(parsed.version());
+        assertEquals(Arrays.asList("reference", "reference/deep"), parsed.directories());
+        assertEquals(Arrays.asList("SKILL.md", "reference/deep/a.json", "reference/guide.md"),
+                parsed.files().stream().map(AiSkillUtils.ParsedFile::path).collect(Collectors.toList()));
+    }
+
+    @Test
+    public void testParseFiles_invalid() {
+        // 目录下没有 SKILL.md
+        assertFilesInvalid(files("README.md", "# 说明"), "该目录下必须有 SKILL.md");
+        // 类型不支持的文件应由调用方先去掉，传进来时拒绝
+        assertFilesInvalid(files("SKILL.md", SKILL_MD, "scripts/run.py", "print(1)"), "类型不支持");
+        // 路径不合法、层级过深
+        assertFilesInvalid(files("SKILL.md", SKILL_MD, "../evil.md", "x"), "不合法");
+        assertFilesInvalid(files("SKILL.md", SKILL_MD, "a/b/c/d/e/f/g.md", "x"), "目录层级不能超过");
+        // 仅大小写不同
+        assertFilesInvalid(files("SKILL.md", SKILL_MD, "a.md", "x", "A.md", "y"), "仅大小写不同");
+        // 单个文件、合计、数量超限
+        assertFilesInvalid(files("SKILL.md", SKILL_MD, "big.md", StrUtil.repeat('a', AiSkillUtils.FILE_SIZE_MAX + 1)),
+                "不能超过 256 KB");
+        Map<String, byte[]> many = files("SKILL.md", SKILL_MD);
+        for (int i = 0; i < 9; i++) {
+            many.put("f" + i + ".md", StrUtil.repeat('a', AiSkillUtils.FILE_SIZE_MAX).getBytes(StandardCharsets.UTF_8));
+        }
+        assertFilesInvalid(many, "文件合计不能超过 2 MB");
+        Map<String, byte[]> count = files("SKILL.md", SKILL_MD);
+        for (int i = 0; i < AiSkillUtils.ENTRY_COUNT_MAX; i++) {
+            count.put("f" + i + ".md", "x".getBytes(StandardCharsets.UTF_8));
+        }
+        assertFilesInvalid(count, "文件数不能超过 200 个");
+        // 不是 UTF-8 文本
+        Map<String, byte[]> binary = files("SKILL.md", SKILL_MD);
+        binary.put("a.md", new byte[]{(byte) 0xFF, (byte) 0xFE, 0x00});
+        assertFilesInvalid(binary, "不是 UTF-8 编码");
+    }
+
+    @Test
+    public void testIsFileTypeSupported() {
+        assertTrue(AiSkillUtils.isFileTypeSupported("SKILL.md"));
+        assertTrue(AiSkillUtils.isFileTypeSupported("reference/Data.CSV"));
+        assertFalse(AiSkillUtils.isFileTypeSupported("scripts/run.py"));
+        assertFalse(AiSkillUtils.isFileTypeSupported("LICENSE"));
+    }
+
+    @Test
+    public void testValidateGitUrl() {
+        assertEquals("https://github.com/yudaocode/ai-skills.git",
+                AiSkillUtils.validateGitUrl(" https://github.com/yudaocode/ai-skills.git "));
+        assertEquals("http://gitlab.local:8080/a/b.git", AiSkillUtils.validateGitUrl("http://gitlab.local:8080/a/b.git"));
+        // 只支持 http / https
+        for (String url : Arrays.asList("file:///etc/passwd", "ssh://git@github.com/a/b.git", "git@github.com:a/b.git",
+                "git://github.com/a/b.git", "ext::sh -c id", "/tmp/repo", "")) {
+            ServiceException ex = assertThrows(ServiceException.class, () -> AiSkillUtils.validateGitUrl(url), url);
+            assertEquals(SKILL_IMPORT_INVALID.getCode(), ex.getCode());
+        }
+        // 缺少主机名、携带用户名密码
+        assertGitUrlInvalid("https:///a/b.git", "缺少主机名");
+        assertGitUrlInvalid("https://user:token@github.com/a/b.git", "不允许携带用户名、密码");
+        assertGitUrlInvalid("https://token@github.com/a/b.git", "不允许携带用户名、密码");
+    }
+
+    @Test
+    public void testNormalizeGitDirectory() {
+        assertEquals("", AiSkillUtils.normalizeGitDirectory(null));
+        assertEquals("", AiSkillUtils.normalizeGitDirectory(" / "));
+        assertEquals("skills/sql-daily-report", AiSkillUtils.normalizeGitDirectory("/skills/sql-daily-report/"));
+        for (String directory : Arrays.asList("../a", "a/../b", "a//b", "a/./b", "a\\b")) {
+            ServiceException ex = assertThrows(ServiceException.class,
+                    () -> AiSkillUtils.normalizeGitDirectory(directory), directory);
+            assertEquals(SKILL_IMPORT_INVALID.getCode(), ex.getCode());
+        }
+    }
+
+    private static Map<String, byte[]> files(String... pathAndContent) {
+        Map<String, byte[]> map = new LinkedHashMap<>();
+        for (int i = 0; i < pathAndContent.length; i += 2) {
+            map.put(pathAndContent[i], pathAndContent[i + 1].getBytes(StandardCharsets.UTF_8));
+        }
+        return map;
+    }
+
+    private static void assertFilesInvalid(Map<String, byte[]> files, String messagePart) {
+        ServiceException ex = assertThrows(ServiceException.class, () -> AiSkillUtils.parseFiles(files));
+        assertEquals(SKILL_IMPORT_INVALID.getCode(), ex.getCode());
+        assertTrue(ex.getMessage().contains(messagePart), ex.getMessage());
+    }
+
+    private static void assertGitUrlInvalid(String url, String messagePart) {
+        ServiceException ex = assertThrows(ServiceException.class, () -> AiSkillUtils.validateGitUrl(url));
+        assertEquals(SKILL_IMPORT_INVALID.getCode(), ex.getCode());
+        assertTrue(ex.getMessage().contains(messagePart), ex.getMessage());
+    }
+
     private static void markFirstEntryAsSymlink(byte[] zip) {
         for (int i = 0; i < zip.length - 46; i++) {
             if ((zip[i] & 0xFF) == 0x50 && (zip[i + 1] & 0xFF) == 0x4b && zip[i + 2] == 0x01 && zip[i + 3] == 0x02) {

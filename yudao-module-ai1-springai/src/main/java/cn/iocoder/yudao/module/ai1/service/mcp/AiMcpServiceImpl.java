@@ -179,8 +179,10 @@ public class AiMcpServiceImpl implements AiMcpService {
     public Long createMcpMy(AiMcpSaveReqVO createReqVO, Long userId) {
         // 1. 按当前连接配置实时测试，允许的工具须都在服务端返回的工具中；不信任客户端提交的工具清单
         AiMcpDO mcp = buildMcp(BeanUtils.toBean(createReqVO, AiMcpDO.class)).setId(null).setUserId(userId).setPublicStatus(false);
-        List<AiMcpDO.Tool> snapshotTools = validateAllowedToolsByConnect(mcp, createReqVO.getAllowedTools());
-        mcp.setSnapshotTools(snapshotTools).setAllowedTools(createReqVO.getAllowedTools());
+        List<AiMcpDO.Tool> toolSchemas = validateAllowedToolsByConnect(mcp, createReqVO.getAllowedTools());
+        validateConfirmTools(createReqVO.getConfirmTools(), createReqVO.getAllowedTools());
+        mcp.setToolSchemas(toolSchemas).setAllowedTools(createReqVO.getAllowedTools())
+                .setConfirmTools(createReqVO.getConfirmTools());
 
         // 2. 一次保存 MCP、工具快照与允许的工具
         mcpMapper.insert(mcp);
@@ -195,8 +197,14 @@ public class AiMcpServiceImpl implements AiMcpService {
         // 2. 只更新允许的工具：不要求、也不覆盖连接配置
         if (updateReqVO.isAllowedToolsOnly()) {
             if (updateReqVO.getAllowedTools() != null) {
-                validateAllowedTools(updateReqVO.getAllowedTools(), oldMcp.getSnapshotTools());
-                mcpMapper.updateById(new AiMcpDO().setId(oldMcp.getId()).setAllowedTools(updateReqVO.getAllowedTools()));
+                validateAllowedTools(updateReqVO.getAllowedTools(), oldMcp.getToolSchemas());
+            }
+            // 需确认的工具跟随允许的工具：提交了则校验，未提交则去掉不再允许的
+            List<String> confirmTools = buildConfirmTools(updateReqVO.getConfirmTools(), oldMcp.getConfirmTools(),
+                    ObjUtil.defaultIfNull(updateReqVO.getAllowedTools(), oldMcp.getAllowedTools()));
+            if (updateReqVO.getAllowedTools() != null || confirmTools != null) {
+                mcpMapper.updateById(new AiMcpDO().setId(oldMcp.getId()).setAllowedTools(updateReqVO.getAllowedTools())
+                        .setConfirmTools(confirmTools));
             }
             return;
         }
@@ -209,14 +217,17 @@ public class AiMcpServiceImpl implements AiMcpService {
             // 3.1 连接配置变化、未勾选工具（未重新测试直接保存）：清空工具快照与允许清单，所有者重新测试、勾选后才可使用工具
             updateObj.setAllowedTools(new ArrayList<>());
         } else if (connectionChanged || (allowedTools != null && !convertSet(
-                CollUtil.emptyIfNull(oldMcp.getSnapshotTools()), AiMcpDO.Tool::getName).containsAll(allowedTools))) {
+                oldMcp.getToolSchemas(), AiMcpDO.Tool::getName).containsAll(allowedTools))) {
             // 3.2 用新配置测试后勾选，或勾选了已保存快照外的工具：按当前连接配置实时校验，同时刷新工具快照
-            updateObj.setSnapshotTools(validateAllowedToolsByConnect(updateObj, allowedTools)).setAllowedTools(allowedTools);
+            updateObj.setToolSchemas(validateAllowedToolsByConnect(updateObj, allowedTools)).setAllowedTools(allowedTools);
         } else {
             // 3.3 在已保存的工具快照内勾选（上一分支已按快照做过集合校验）；为 null 时不更新该列，保持原值
             updateObj.setAllowedTools(allowedTools);
         }
-        mcpMapper.updateForSave(updateObj, connectionChanged && updateObj.getSnapshotTools() == null);
+        // 3.4 需确认的工具跟随保存后的允许工具
+        updateObj.setConfirmTools(buildConfirmTools(updateReqVO.getConfirmTools(), oldMcp.getConfirmTools(),
+                ObjUtil.defaultIfNull(updateObj.getAllowedTools(), oldMcp.getAllowedTools())));
+        mcpMapper.updateForSave(updateObj, connectionChanged && updateObj.getToolSchemas() == null);
 
         // 4. 释放本节点的旧连接，下次使用时按新配置重建
         evict(updateReqVO.getId());
@@ -406,7 +417,7 @@ public class AiMcpServiceImpl implements AiMcpService {
         // 3. 构建：允许的工具由调用方按场景设置
         return mcp.setUrl(url).setHeaders(headers)
                 .setRequestTimeoutMs(ObjUtil.defaultIfNull(mcp.getRequestTimeoutMs(), DEFAULT_REQUEST_TIMEOUT_MS))
-                .setAllowedTools(null).setSnapshotTools(null)
+                .setAllowedTools(null).setConfirmTools(null).setToolSchemas(null)
                 .setConfig(JsonUtils.toJsonString(config));
     }
 
@@ -435,17 +446,52 @@ public class AiMcpServiceImpl implements AiMcpService {
             throw exception(MCP_CONNECT_FAILED, result.getMessage());
         }
         // 2. 允许的工具须都在服务端返回的工具中
-        List<AiMcpDO.Tool> snapshot = buildSnapshotTools(result);
+        List<AiMcpDO.Tool> snapshot = buildToolSchemas(result);
         validateAllowedTools(allowedTools, snapshot);
         return snapshot;
     }
 
     /**
-     * 将连通测试发现的工具转为工具快照：只保存名称、描述
+     * 将连通测试发现的工具转为工具快照：保存名称、描述、入参 Schema
      */
-    private static List<AiMcpDO.Tool> buildSnapshotTools(AiMcpConnectRespVO result) {
-        return convertList(result.getTools(),
-                tool -> new AiMcpDO.Tool().setName(tool.getName()).setDescription(tool.getDescription()));
+    private static List<AiMcpDO.Tool> buildToolSchemas(AiMcpConnectRespVO result) {
+        return convertList(result.getTools(), tool -> new AiMcpDO.Tool().setName(tool.getName())
+                .setDescription(tool.getDescription()).setInputSchema(tool.getInputSchema()));
+    }
+
+    /**
+     * 校验需确认的工具都在允许的工具内
+     *
+     * @param confirmTools 需确认的工具
+     * @param allowedTools 允许的工具
+     */
+    private static void validateConfirmTools(List<String> confirmTools, List<String> allowedTools) {
+        for (String tool : CollUtil.emptyIfNull(confirmTools)) {
+            if (!CollUtil.contains(allowedTools, tool)) {
+                throw exception(MCP_CONFIRM_TOOL_INVALID, tool);
+            }
+        }
+    }
+
+    /**
+     * 计算保存的需确认工具：提交了则校验后使用；未提交则沿用已保存的，并去掉不再允许的工具
+     *
+     * @param confirmTools    提交的需确认工具，null 表示保持不变
+     * @param oldConfirmTools 已保存的需确认工具
+     * @param allowedTools    保存后的允许工具
+     * @return 需确认工具；null 表示不更新
+     */
+    private static List<String> buildConfirmTools(List<String> confirmTools, List<String> oldConfirmTools,
+                                                  List<String> allowedTools) {
+        if (confirmTools != null) {
+            validateConfirmTools(confirmTools, allowedTools);
+            return confirmTools;
+        }
+        if (CollUtil.isEmpty(oldConfirmTools)) {
+            return null;
+        }
+        List<String> retained = filterList(oldConfirmTools, tool -> CollUtil.contains(allowedTools, tool));
+        return retained.size() == oldConfirmTools.size() ? null : retained;
     }
 
     /**
@@ -496,6 +542,24 @@ public class AiMcpServiceImpl implements AiMcpService {
 
     @Override
     public String callMcpTool(AiMcpDO mcp, String toolName, Map<String, Object> arguments) {
+        return callMcpToolResult(mcp, toolName, arguments).getValue();
+    }
+
+    @Override
+    public String callMcpToolOrThrow(AiMcpDO mcp, String toolName, Map<String, Object> arguments) {
+        Map.Entry<Boolean, String> result = callMcpToolResult(mcp, toolName, arguments);
+        if (result.getKey()) {
+            throw exception(MCP_TOOL_CALL_ERROR, toolName, StrUtil.maxLength(result.getValue(), 500));
+        }
+        return result.getValue();
+    }
+
+    /**
+     * 调用 MCP 工具
+     *
+     * @return key 为工具是否返回错误结果（isError），value 为文本结果：去掉回显的凭证，并按上限截断
+     */
+    private Map.Entry<Boolean, String> callMcpToolResult(AiMcpDO mcp, String toolName, Map<String, Object> arguments) {
         McpSyncClient client = getOrCreateClient(mcp);
         // 同一客户端的调用串行执行，避免 stdio 管道并发读写错乱
         synchronized (client) {
@@ -519,7 +583,8 @@ public class AiMcpServiceImpl implements AiMcpService {
                 throw e;
             }
             // 先去掉回显的凭证，再截断：避免秘密值被截断边界切开后漏出片段
-            return truncateResult(AiMcpUtils.redactSecrets(readText(result), collectSecrets(mcp, false)));
+            return new AbstractMap.SimpleImmutableEntry<>(result != null && Boolean.TRUE.equals(result.isError()),
+                    truncateResult(AiMcpUtils.redactSecrets(readText(result), collectSecrets(mcp, false))));
         }
     }
 
@@ -601,7 +666,8 @@ public class AiMcpServiceImpl implements AiMcpService {
             }
             McpSchema.ListToolsResult listResult = client.listTools();
             result.setTools(convertList(listResult != null ? listResult.tools() : null, tool -> new AiMcpConnectRespVO.Tool()
-                    .setName(tool.name()).setTitle(tool.title()).setDescription(tool.description())));
+                    .setName(tool.name()).setTitle(tool.title()).setDescription(tool.description())
+                    .setInputSchema(tool.inputSchema())));
             return result.setToolCount(result.getTools().size())
                     .setMessage("连接成功，发现 " + result.getTools().size() + " 个工具")
                     .setElapsedMs(System.currentTimeMillis() - startTime);

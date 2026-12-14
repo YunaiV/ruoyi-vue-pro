@@ -486,6 +486,31 @@ public class AiSandboxInstanceServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testEnsure_toolSwitch() throws Exception {
+        AiSandboxConfigDO config = insertConfig(Collections.singletonList(USER_ID));
+        AiSessionDO session = insertSession(null);
+        AiAgentDO agent = buildSkillAgent(config);
+        mockSkill("echo v1");
+
+        // 调用：历史配置没有开关（按开启处理），同步技能快照
+        AiSandboxRuntimeBO first = sandboxInstanceService.ensureSandboxInitialized(session, agent);
+        assertTrue(first.isShellEnabled() && first.isReadEnabled() && first.isWriteEnabled());
+        Path snapshot = first.getSkillSnapshot().getHostPath();
+        assertTrue(Files.exists(snapshot));
+
+        // 调用：关闭文件读取、文件写入；不再同步快照，已有的快照移除，技能改由 read_skill 提供
+        sandboxConfigMapper.updateById(new AiSandboxConfigDO().setId(config.getId()).setReadEnabled(false).setWriteEnabled(false));
+        AiSandboxRuntimeBO second = sandboxInstanceService.ensureSandboxInitialized(sessionMapper.selectById(session.getId()), agent);
+        assertTrue(second.isShellEnabled());
+        assertFalse(second.isReadEnabled() || second.isWriteEnabled());
+        assertNull(second.getSkillSnapshot());
+        assertNull(second.getSkillError());
+        assertFalse(Files.exists(snapshot));
+        // 断言：容器只创建一次
+        verify(dockerClient, times(1)).createContainer(any());
+    }
+
+    @Test
     public void testEnsure_skillSnapshotInvalidFileSkipped() {
         AiSandboxConfigDO config = insertConfig(Collections.singletonList(USER_ID));
         AiSessionDO session = insertSession(null);
@@ -820,7 +845,7 @@ public class AiSandboxInstanceServiceImplTest extends BaseDbUnitTest {
         assertNull(instance.getContainerId());
         assertNull(runtime.getContainerId());
         assertFalse(runtime.isShared());
-        assertEquals(AiSandboxBackendTypeEnum.RUNNER.getType(), runtime.getBackendType());
+        assertEquals(AiSandboxBackendTypeEnum.RUNNER_LOCAL.getType(), runtime.getBackendType());
         assertEquals(runtime.getSessionWorkspacePath().toString(), runtime.getContainerWorkingDirectory());
         assertEquals(runtime.getSkillSnapshot().getHostPath().toString(), runtime.getSkillSnapshot().getPath());
         assertTrue(Files.exists(runtime.getSkillSnapshot().getHostPath().resolve("demo/scripts/run.sh")));
@@ -1405,8 +1430,8 @@ public class AiSandboxInstanceServiceImplTest extends BaseDbUnitTest {
 
     private AiSandboxConfigDO insertConfig(List<Long> userIds, boolean reuseEnabled) {
         AiSandboxConfigDO config = new AiSandboxConfigDO().setName("docker-" + System.nanoTime()).setReuseEnabled(reuseEnabled)
-                .setBackendType(AiSandboxBackendTypeEnum.DOCKER.getType()).setImage("alpine:3.20")
-                .setBackendConfig(new AiSandboxConfigDO.BackendConfig()).setWorkspaceRoot(root.toString())
+                .setBackendType(AiSandboxBackendTypeEnum.DOCKER.getType())
+                .setBackendConfig(AiSandboxConfigDO.BackendConfig.builder().image("alpine:3.20").build()).setWorkspaceRoot(root.toString())
                 .setIdleTimeoutSeconds(AiSandboxConfigServiceImpl.DEFAULT_IDLE_TIMEOUT_SECONDS)
                 .setUserIds(userIds).setStatus(CommonStatusEnum.ENABLE.getStatus());
         sandboxConfigMapper.insert(config);
@@ -1463,7 +1488,7 @@ public class AiSandboxInstanceServiceImplTest extends BaseDbUnitTest {
 
     private AiSandboxConfigDO insertRunnerConfig() {
         AiSandboxConfigDO config = new AiSandboxConfigDO().setName("runner-" + System.nanoTime()).setReuseEnabled(true)
-                .setBackendType(AiSandboxBackendTypeEnum.RUNNER.getType()).setWorkspaceRoot(root.toString())
+                .setBackendType(AiSandboxBackendTypeEnum.RUNNER_LOCAL.getType()).setWorkspaceRoot(root.toString())
                 .setUserIds(Collections.singletonList(USER_ID)).setStatus(CommonStatusEnum.ENABLE.getStatus());
         sandboxConfigMapper.insert(config);
         return config;

@@ -21,6 +21,7 @@ import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionMessageDO;
 import cn.iocoder.yudao.module.ai1.dal.redis.RedisKeyConstants;
+import cn.iocoder.yudao.module.ai1.enums.agent.AiAgentModeEnum;
 import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai1.enums.requestlog.AiRequestLogBizTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.requestlog.AiRequestLogStatusEnum;
@@ -30,6 +31,7 @@ import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageRoleEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageStatusEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionStreamEventEnum;
 import cn.iocoder.yudao.module.ai1.framework.ai.config.YudaoAiProperties;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.a2a.AiA2aClient;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.openai.OpenAiResponsesDelegateChatModel;
 import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai1.service.memory.AiMemoryTool;
@@ -37,15 +39,21 @@ import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai1.service.requestlog.AiRequestLogService;
 import cn.iocoder.yudao.module.ai1.service.requestlog.advisor.AiRequestLogAdvisor;
 import cn.iocoder.yudao.module.ai1.service.requestlog.dto.AiRequestLogCreateReqDTO;
+import cn.iocoder.yudao.module.ai1.hook.AiAgentHookChain;
+import cn.iocoder.yudao.module.ai1.service.hook.AiHookService;
+import cn.iocoder.yudao.module.ai1.service.safety.AiSensitiveWordConfigService;
 import cn.iocoder.yudao.module.ai1.service.sandbox.AiSandboxInstanceService;
 import cn.iocoder.yudao.module.ai1.service.sandbox.bo.AiSandboxRuntimeBO;
 import cn.iocoder.yudao.module.ai1.service.session.AiSessionMessageService;
 import cn.iocoder.yudao.module.ai1.service.session.AiSessionService;
 import cn.iocoder.yudao.module.ai1.service.session.bo.AiSessionSubAgentChainBO;
 import cn.iocoder.yudao.module.ai1.tool.AiToolCallCaptureManager;
+import cn.iocoder.yudao.module.ai1.tool.AiToolChoiceAdvisor;
 import cn.iocoder.yudao.module.ai1.tool.AiToolCallbackRecorder;
 import cn.iocoder.yudao.module.ai1.tool.AiToolContext;
 import cn.iocoder.yudao.module.ai1.tool.AiToolProvider;
+import cn.iocoder.yudao.module.ai1.util.AiA2aUtils;
+import cn.iocoder.yudao.module.ai1.util.AiAskQuestionUtils;
 import cn.iocoder.yudao.module.ai1.util.AiChatUtils;
 import cn.iocoder.yudao.module.ai1.util.AiDocumentUtils;
 import cn.iocoder.yudao.module.ai1.util.FileTypeUtils;
@@ -73,6 +81,7 @@ import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.content.Media;
@@ -202,6 +211,15 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     private static final long COMPACTION_PHASE_BUFFER_MILLIS = 30_000;
 
     /**
+     * 续接时已允许的工具不在本轮工具列表里的结果说明
+     */
+    static final String TOOL_CONFIRM_UNAVAILABLE_RESULT = "工具（{}）已不可用，没有执行";
+    /**
+     * 续接时已允许的工具执行失败的结果说明
+     */
+    static final String TOOL_CONFIRM_FAILED_RESULT = "工具（{}）执行失败：{}";
+
+    /**
      * 停止意图键的取值：用户已请求停止
      */
     static final String STOP_VALUE_REQUESTED = "1";
@@ -316,6 +334,10 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     private AiRequestLogService requestLogService;
     @Resource
     private AiSandboxInstanceService sandboxInstanceService;
+    @Resource
+    private AiSensitiveWordConfigService sensitiveWordConfigService;
+    @Resource
+    private AiHookService hookService;
 
     @Resource
     private AiMemoryTool memoryTool;
@@ -1080,7 +1102,8 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
             if (parentContext != null) {
                 parentContext.removeChild(context);
             }
-            buffer.freeze();
+            // 正常结束时保留已登记的「待确认」工具，等用户确认后续接；停止、失败时改为没有执行
+            buffer.freeze(stopNotice == null && failure == null);
             // 2.4 沙箱的本轮执行收尾：在回填终态之前，结束本轮在容器里启动的进程并刷新活跃时间；不回收容器、不删除目录，容器与文件留给下一次执行。
             // 发起时无需另行刷新：ensureSandboxInitialized 复用运行中的容器、重建或新建容器时都已写入活跃时间；
             // 每次沙箱工具调用完成后也会刷新（见 AiSandboxToolCallback），闲置从最近一次调用或本轮收尾算起。
@@ -1093,7 +1116,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         String errorNotice = null;
         if (stopNotice != null) {
             // 3.1 停止：保留已生成的内容；人工停止为「已停止」，节点停机中断为「失败」并另写 error
-            log.info("[executeTask][助手消息({}) 生成已停止：{}]", messageId, stopNotice);
+            log.info("[runTask][助手消息({}) 生成已停止：{}]", messageId, stopNotice);
             boolean terminated = TERMINATED_NOTICE.equals(stopNotice);
             status = terminated ? AiSessionMessageStatusEnum.STOPPED.getStatus() : AiSessionMessageStatusEnum.FAILED.getStatus();
             errorNotice = terminated ? null : stopNotice;
@@ -1102,7 +1125,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
             if (!lock.isHeldByThread(workerThreadId)) {
                 return null;
             }
-            log.warn("[executeTask][助手消息({}) 生成失败]", messageId, failure);
+            log.warn("[runTask][助手消息({}) 生成失败]", messageId, failure);
             status = AiSessionMessageStatusEnum.FAILED.getStatus();
             errorNotice = failure instanceof ContextTooLongException ? CONTEXT_TOO_LONG_MESSAGE : FAILED_NOTICE;
         } else {
@@ -1269,6 +1292,41 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     // ==================== 生成编排 ====================
 
     /**
+     * 执行一次远端 A2A 的生成：把本轮提问转发给远端的 A2A 智能体，回复按正文增量下发
+     *
+     * 上下文由远端按 contextId（每个会话固定）维护，这里只发送本轮提问的文本；
+     * 本地的模型、系统指令、工具、知识库、记忆、Hook、上下文压缩都不参与，附件不转发，也不记请求日志（没有本地模型与用量）
+     *
+     * @param context   运行上下文
+     * @param buffer    内容分块缓冲
+     * @param result    生成结果
+     * @param messageId 助手消息编号
+     * @param agent     远端 A2A 的 Agent
+     * @param session   会话
+     * @param content   用户提问内容
+     * @param resumed   是否为续接、续轮：远端 A2A 没有本地的提问工具与后台子 Agent，没有可续的内容
+     */
+    private void generateA2a(RunContext context, AiSessionMessagePartBuffer buffer, GenerateResult result,
+                             Long messageId, AiAgentDO agent, AiSessionDO session, String content, boolean resumed) {
+        // 1. 模型一栏记为 a2a:{Agent 名称}，没有模型编号与用量
+        result.setModel(AiA2aUtils.getModelName(agent));
+        if (resumed || StrUtil.isBlank(content)) {
+            log.info("[generateA2a][助手消息({}) 没有需要转发的提问，直接结束]", messageId);
+            return;
+        }
+
+        // 2. 转发提问：增量在当前线程下发，停止生成时由存活检查中止，并通知远端取消任务
+        AiA2aClient.send(agent.getA2aConfig(), AiA2aUtils.getContextId(session), content, delta -> {
+            context.checkActive();
+            buffer.appendDelta(AiSessionMessagePartTypeEnum.TEXT.getType(), delta);
+        }, context::checkActive);
+
+        // 3. 下发实际「模型」
+        context.checkActive();
+        appendResult(messageId, AiSessionStreamEventEnum.USAGE.getEvent(), JsonUtils.toJsonString(result.toUsage()));
+    }
+
+    /**
      * 执行一次生成：校验 Agent 与模型 → 装配长期记忆、工具 → 读取上下文视图（需要时压缩） → 流式会话 → 记录用量与请求日志
      *
      * @param context   运行上下文
@@ -1294,6 +1352,11 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
             throw new IllegalStateException("会话(" + sessionId + ") 不存在");
         }
         AiAgentDO agent = agentService.validateAgentUsable(agentId, session.getUserId());
+        // 远端 A2A 的 Agent：把提问转发给远端，不进入本地的模型、工具、记忆编排
+        if (AiAgentModeEnum.isA2a(agent.getAgentMode())) {
+            generateA2a(context, buffer, result, messageId, agent, session, content, continuation || modelOnly);
+            return;
+        }
         // 1.2 本轮设置：取本轮的原提问（助手消息之前最近的一条 user 消息；续接时多次提问也是同一条），按它发送时的快照，
         // 之后会话改选的模型、设置不影响本轮。没有快照的存量消息：联网关闭、模型默认档位
         AiSessionMessageDO originalUserMessage = sessionMessageService.getLastUserSessionMessage(sessionId, messageId);
@@ -1311,6 +1374,11 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
                 : StrUtil.replace(aiProperties.getSession().getDefaultSystemPrompt(),
                 YudaoAiProperties.Session.AGENT_NAME_PLACEHOLDER, agent.getName());
         systemPrompt = injectMemory(agent, session, systemPrompt);
+        // 内容安全：Agent 开启敏感词过滤时，追加约束模型回复的系统指令（阻断、替换两种动作）
+        String sensitiveWordPrompt = sensitiveWordConfigService.buildSensitiveWordPrompt(agent);
+        if (StrUtil.isNotEmpty(sensitiveWordPrompt)) {
+            systemPrompt = systemPrompt + "\n\n" + sensitiveWordPrompt;
+        }
 
         // 3.1 后台子 Agent 的通知：本轮开始时读取已结束的结果，登记为 notice 分块；续轮没有读到时直接结束
         List<AiSessionMessageDO.Notice> notices = consumeNotices(buffer, sessionId, messageId);
@@ -1339,6 +1407,8 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         // 开启子 Agent 时，每批工具执行之后读取已结束的后台结果
         Long tenantId = TenantContextHolder.getTenantId();
         AiSessionSubAgentChainBO chain = sessionService.getSubAgentChain(session);
+        // Hook 链：按 Agent 的选择顺序加载已开启的 Hook，在本条回复的模型执行前后、每次工具执行前后调用
+        AiAgentHookChain hookChain = hookService.buildAgentHookChain(agent, session.getUserId(), sessionId, messageId);
         AiToolContext toolContext = AiToolContext.builder().tenantId(tenantId)
                 .userId(session.getUserId()).agent(agent).sessionId(sessionId).messageId(messageId)
                 .webSearch(webSearch && Boolean.TRUE.equals(agent.getWebSearchEnabled()))
@@ -1347,6 +1417,9 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
                 .noticeSource(Boolean.TRUE.equals(agent.getSubAgentEnabled())
                         ? () -> pollNotices(buffer, sessionId, messageId, tenantId) : null)
                 .sandbox(sandbox)
+                .hookChain(hookChain)
+                .toolConfirmEnabled(chain.getDepth() == 0)
+                .maxIterations(ObjUtil.defaultIfNull(agent.getMaxIterations(), AiAgentDO.MAX_ITERATIONS_DEFAULT))
                 .build();
         List<ToolCallback> toolCallbacks = new ArrayList<>();
         StringBuilder systemPromptBuilder = new StringBuilder(systemPrompt);
@@ -1368,22 +1441,29 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         }
         toolCallbacks = AiToolCallbackRecorder.wrap(toolCallbacks, buffer, toolContext,
                 aiProperties.getSession().getTool().getMaxCallsPerReply(), toolContext.getToolTitles());
+        // 3.4 续接：先执行用户已允许的工具，结果写回原确认，由下面的上下文视图按原 tool call 回放给模型
+        if (continuation) {
+            executeApprovedTool(context, messageId, sessionId, originalUserMessage, toolCallbacks, toolContext);
+        }
 
         // 4.1 当前提问：先于上下文视图构建，它和系统指令、工具定义一起占用模型的输入上限。
         // 续接时没有当前提问：原提问与带回答的 tool call 都在会话历史的末尾（最新一轮），由上下文视图还原
-        SystemMessage systemMessage = new SystemMessage(systemPromptBuilder.toString());
+        // Hook：模型执行前，可以改写系统指令
+        SystemMessage systemMessage = new SystemMessage(hookChain.beforeModel(systemPromptBuilder.toString(), content));
         boolean historyOnly = continuation || modelOnly;
         UserMessage userMessage = historyOnly ? null : buildUserMessage(content, attachmentUrls);
         UserMessage attachmentMessage = historyOnly ? null : buildAttachmentUserMessage(attachmentUrls);
         // 4.2 上下文视图：最新摘要 + 覆盖边界之后的原文。主动压缩在首个对话请求之前，达到阈值才尝试；
         // 同一轮合计最多发起一次摘要调用，由运行上下文记录：没有真正发起调用的不算（没有进入压缩阶段、调用前的准备失败），之后仍可补救
         AiPlatformEnum platform = AiPlatformEnum.validatePlatform(model.getPlatform());
-        boolean compactionEnabled = Boolean.TRUE.equals(aiProperties.getSession().getCompaction().getEnabled());
+        boolean compactionEnabled = Boolean.TRUE.equals(aiProperties.getSession().getCompaction().getEnabled())
+                && !Boolean.FALSE.equals(agent.getCompactionEnabled());
         // 本轮的输出预留：对话请求的最大 Token 数。上下文窗口是输入、输出共用的，输入预算要把它扣掉
         Integer maxTokens = resolveMaxTokens(agent, model);
         long noticeChars = noticeMessage != null ? StrUtil.length(noticeMessage.getText()) : 0;
         AiSessionCompactor.View view = sessionCompactor.loadView(sessionId, messageId, model, maxTokens,
                 getPromptOverheadChars(systemMessage, userMessage, attachmentMessage, toolCallbacks) + noticeChars);
+        view.setCompactionConfig(agent.getCompactionConfig());
         // 4.3 续接：从本轮的原提问恢复附件，回放时替换历史里的原提问（最近一轮始终在视图里，即视图中最后一条 user 消息），见 buildPrompt。
         // 原提问的正文已按历史计入视图，这里只把附件正文计入固定占用，按已有算法重算历史预算；压缩后重读视图沿用这个预算
         if (continuation) {
@@ -1421,7 +1501,8 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
                 model.getModel(), ObjUtil.defaultIfNull(agent.getTemperature(), model.getTemperature()),
                 maxTokens,
                 toolCallbacks, CollUtil.isNotEmpty(toolCallbacks) ? toolContextMap : null,
-                userMessage != null && CollUtil.isNotEmpty(userMessage.getMedia()), reasoningOptions);
+                userMessage != null && CollUtil.isNotEmpty(userMessage.getMedia()), reasoningOptions,
+                model.getTopP(), model.getTopK());
         // 续接走 OpenAI 官方 Responses 时，同一模型保存的输出项（加密 reasoning、原 call_id）按原顺序回放；其它路由不回放密文
         Long responsesReplayModelId = continuation && chatModel instanceof OpenAiResponsesDelegateChatModel
                 ? model.getId() : null;
@@ -1460,6 +1541,9 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
                 throw retryException;
             }
         }
+
+        // 6.5 Hook：模型执行后，传入本条回复的正文；正文已流式下发，这里只读
+        hookChain.afterModel(AiSessionUtils.getText(buffer.getParts()));
 
         // 7. 下发用量与实际模型
         context.checkActive();
@@ -1603,6 +1687,8 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
                 new AiToolCallCaptureManager(AiToolCallCaptureManager.DEFAULT_DELEGATE, toolContext,
                         chatModel instanceof OpenAiResponsesDelegateChatModel)).build();
         InterruptAdvisor interruptAdvisor = InterruptAdvisor.builder().interruptSignal(toolContext::isAskPending).build();
+        // 工具选择策略：位于工具循环之内，每次模型请求之前按 Agent 的配置设置 tool_choice
+        AiToolChoiceAdvisor toolChoiceAdvisor = new AiToolChoiceAdvisor(toolContext);
         AiRequestLogStatusEnum logStatus = AiRequestLogStatusEnum.FAIL;
         Throwable logError = null;
         try {
@@ -1611,7 +1697,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
             // 不等消费线程取完已到达的 chunk；在消费线程写入时，工具分块可能排到本轮正文之前，提问中断时队列中尚未取出的正文也会丢失。
             // concatWith 保证本轮所有 chunk 都经过 doOnNext 之后，才开始执行工具
             Flux<ChatResponse> chunks = ChatClient.create(chatModel).prompt(prompt)
-                    .advisors(requestLogAdvisor, toolCallingAdvisor, interruptAdvisor)
+                    .advisors(requestLogAdvisor, toolCallingAdvisor, interruptAdvisor, toolChoiceAdvisor)
                     .stream().chatResponse()
                     .doOnNext(chunk -> {
                         // 停止后不再写入增量：已收到停止时，当前分块不追加到消息
@@ -1878,6 +1964,9 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
      * 构建当前提问：图片附件以 URL 作为 {@link Media} 与文本放在同一条消息，由供应商读取
      */
     private UserMessage buildUserMessage(String content, List<String> attachmentUrls) {
+        // TODO @yunai：【Spring AI / Ollama】图片输入（F-11 一级）未通过：Spring AI 的 OllamaChatModel 把 URL 字符串原样放进 images，
+        //  而 Ollama 只接受 Base64 编码的图片，真实服务会拒绝；模型页按 AiModelServiceImpl#getModelCapabilityHintList 提示。
+        //  后续验证方向：确认 Spring AI 或 Ollama 是否提供按 URL 读取图片的方式（这里不下载、不转 Base64）
         List<Media> medias = new ArrayList<>();
         for (String url : CollUtil.emptyIfNull(attachmentUrls)) {
             if (isImageAttachment(url)) {
@@ -2410,6 +2499,73 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
      */
     private RBucket<String> getStopBucket(Long messageId) {
         return redissonClient.getBucket(String.format(RedisKeyConstants.SESSION_STOP, messageId), StringCodec.INSTANCE);
+    }
+
+    /**
+     * 续接时执行用户已允许的工具：暂停时随分块保存在上一条助手消息的确认上，结果写回该确认，由上下文视图按原 tool call 回放给模型
+     *
+     * 1. 只执行一次：执行前先写入开始执行的时间；已写入时（重复投递、接管）不再执行，没有保存结果的按「结果未知」回放
+     * 2. 经工具包装执行：与模型发起的调用一样经过 Hook、展示与次数上限，确认闸门按已允许放行，执行过程登记在本条续接消息里
+     * 3. 工具失败时把错误说明作为结果；生成被停止时抛出，按停止收尾
+     *
+     * @param context             运行上下文
+     * @param messageId           续接的助手消息编号
+     * @param sessionId           会话编号
+     * @param originalUserMessage 本轮的原提问，可为空
+     * @param toolCallbacks       已包装的工具
+     * @param toolContext         工具上下文
+     */
+    private void executeApprovedTool(RunContext context, Long messageId, Long sessionId,
+                                     AiSessionMessageDO originalUserMessage, List<ToolCallback> toolCallbacks,
+                                     AiToolContext toolContext) {
+        // 1.1 找到本次续接对应的确认：原提问之后的最后一条消息，确认已允许、记录的续接占位是本条、还没执行
+        if (originalUserMessage == null) {
+            return;
+        }
+        AiSessionMessageDO message = CollUtil.getLast(sessionMessageService.getNormalSessionMessageList(
+                sessionId, originalUserMessage.getId(), messageId));
+        AiSessionMessageDO.Ask ask = message != null ? AiAskQuestionUtils.getAsk(message.getParts()) : null;
+        if (!AiAskQuestionUtils.isConfirm(ask) || !Boolean.TRUE.equals(ask.getApproved())
+                || ObjUtil.notEqual(ask.getContinuationMessageId(), messageId) || ask.getExecuteTime() != null) {
+            return;
+        }
+        // 1.2 先登记开始执行：没有写入（消息状态已变化）时不执行
+        ask.setExecuteTime(System.currentTimeMillis());
+        if (!sessionMessageService.updateSuccessAssistantMessageParts(message.getId(), message.getParts())) {
+            log.warn("[executeApprovedTool][助手消息({}) 登记工具({}) 开始执行失败，不再执行]", message.getId(), ask.getToolName());
+            return;
+        }
+
+        // 2. 执行：工具已不在本轮的工具列表里（Agent 改了配置）时不执行，说明原因
+        String output;
+        ToolCallback callback = CollUtil.findOne(toolCallbacks,
+                item -> ask.getToolName().equals(item.getToolDefinition().name()));
+        if (callback == null) {
+            output = StrUtil.format(TOOL_CONFIRM_UNAVAILABLE_RESULT, ask.getToolName());
+        } else {
+            Map<String, Object> toolContextMap = new HashMap<>();
+            toolContextMap.put(AiToolContext.TOOL_CONTEXT_KEY, toolContext);
+            toolContextMap.put(AiChatUtils.TOOL_CONTEXT_TENANT_ID, toolContext.getTenantId());
+            toolContext.getApprovedToolName().set(ask.getToolName());
+            try {
+                output = callback.call(StrUtil.blankToDefault(ask.getArguments(), "{}"), new ToolContext(toolContextMap));
+            } catch (RuntimeException e) {
+                if (context.isStopped()) {
+                    throw e;
+                }
+                log.warn("[executeApprovedTool][助手消息({}) 已允许的工具({}) 执行失败]", messageId, ask.getToolName(), e);
+                output = StrUtil.format(TOOL_CONFIRM_FAILED_RESULT, ask.getToolName(),
+                        StrUtil.blankToDefault(e.getMessage(), e.getClass().getSimpleName()));
+            } finally {
+                toolContext.getApprovedToolName().set(null);
+            }
+        }
+
+        // 3. 保存结果：续接与之后的历史回放都按它还原，不重复执行
+        ask.setResult(AiAskQuestionUtils.buildConfirmResult(output));
+        if (!sessionMessageService.updateSuccessAssistantMessageParts(message.getId(), message.getParts())) {
+            log.warn("[executeApprovedTool][助手消息({}) 保存工具({}) 结果失败]", message.getId(), ask.getToolName());
+        }
     }
 
     /**

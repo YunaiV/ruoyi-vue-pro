@@ -8,6 +8,7 @@ import cn.iocoder.yudao.framework.common.util.validation.ValidationUtils;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
+import cn.iocoder.yudao.module.ai1.controller.admin.model.vo.model.AiModelCapabilityHintRespVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.model.vo.model.AiModelPageReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.model.vo.model.AiModelRespVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.model.vo.model.AiModelSaveReqVO;
@@ -15,6 +16,7 @@ import cn.iocoder.yudao.module.ai1.controller.admin.model.vo.model.AiModelTestRe
 import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelProviderDO;
 import cn.iocoder.yudao.module.ai1.dal.mysql.model.AiModelMapper;
+import cn.iocoder.yudao.module.ai1.enums.model.AiModelCapabilityEnum;
 import cn.iocoder.yudao.module.ai1.enums.model.AiModelTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.AiModelFactory;
@@ -434,7 +436,7 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         ArgumentCaptor<Wrapper<AiModelDO>> wrapperCaptor = ArgumentCaptor.forClass(Wrapper.class);
         verify(modelMapper).update(any(AiModelDO.class), wrapperCaptor.capture());
         String sqlSet = ((LambdaUpdateWrapper<AiModelDO>) wrapperCaptor.getValue()).getSqlSet();
-        for (String column : List.of("description=", "icon_url=", "temperature=", "context_tokens=", "max_output_tokens=",
+        for (String column : List.of("description=", "icon_url=", "temperature=", "top_p=", "top_k=", "context_tokens=", "max_output_tokens=",
                 "input_modalities=", "reasoning_config=")) {
             assertTrue(sqlSet.contains(column), column + " -> " + sqlSet);
         }
@@ -652,6 +654,10 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         // 与前端表单一致：温度 0~2；输入、输出 Token 上限为正数，不设固定的最大值（各模型差别很大）
         assertDoesNotThrow(() -> ValidationUtils.validate(buildSaveReqVO(null).setTemperature(2.0).setMaxOutputTokens(393216).setContextTokens(1048576)));
         assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(buildSaveReqVO(null).setTemperature(2.1)));
+        // Top-P 0~1，Top-K 不小于 1；都可不填
+        assertDoesNotThrow(() -> ValidationUtils.validate(buildSaveReqVO(null).setTopP(1.0).setTopK(1)));
+        assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(buildSaveReqVO(null).setTopP(1.1)));
+        assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(buildSaveReqVO(null).setTopK(0)));
         // 参数校验只拦负数：0 对其它模型类型一直是合法输入；对话模型必须为正数，由服务层按类型校验
         assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(buildSaveReqVO(null).setMaxOutputTokens(-1)));
         assertDoesNotThrow(() -> ValidationUtils.validate(buildSaveReqVO(null).setType(AiModelTypeEnum.EMBEDDING.getType()).setMaxOutputTokens(0)));
@@ -1456,6 +1462,22 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
     public void testTestModel_notExists() {
         assertServiceException(() -> modelService.testModel(MODEL_ID), MODEL_NOT_EXISTS);
         verifyNoInteractions(modelProviderService, modelFactory);
+    }
+
+    // ========== 测试能力提示 ==========
+
+    @Test
+    public void testGetModelCapabilityHintList() {
+        // 调用
+        List<AiModelCapabilityHintRespVO> list = modelService.getModelCapabilityHintList();
+        // 断言：Spring AI 只有 Ollama 图片输入一项（一级），不查库、不建模型
+        assertEquals(1, list.size());
+        AiModelCapabilityHintRespVO hint = list.get(0);
+        assertEquals(AiPlatformEnum.OLLAMA.getPlatform(), hint.getPlatform());
+        assertEquals(1, hint.getLevel());
+        assertEquals(AiModelCapabilityEnum.IMAGE_INPUT.getFeature(), hint.getFeature());
+        assertTrue(hint.getMessage().contains("Base64"), hint.getMessage());
+        verifyNoInteractions(modelMapper, modelProviderService, modelFactory);
     }
 
     // ========== 测试数据 ==========

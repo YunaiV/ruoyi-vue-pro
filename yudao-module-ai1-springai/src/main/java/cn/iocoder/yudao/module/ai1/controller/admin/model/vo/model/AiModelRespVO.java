@@ -43,6 +43,12 @@ public class AiModelRespVO {
     @Schema(description = "温度参数", example = "1")
     private Double temperature;
 
+    @Schema(description = "核采样参数 Top-P", example = "0.9")
+    private Double topP;
+
+    @Schema(description = "Top-K 候选词采样参数", example = "40")
+    private Integer topK;
+
     @Schema(description = "上下文窗口 Token 数", example = "128000")
     private Integer contextTokens;
 

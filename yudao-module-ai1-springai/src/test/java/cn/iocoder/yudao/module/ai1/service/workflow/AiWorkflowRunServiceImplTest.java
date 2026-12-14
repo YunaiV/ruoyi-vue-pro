@@ -1,12 +1,18 @@
 package cn.iocoder.yudao.module.ai1.service.workflow;
 
 import cn.hutool.extra.spring.SpringUtil;
+import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
+import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
+import cn.iocoder.yudao.module.ai1.controller.admin.workflow.vo.run.AiWorkflowNodeDebugReqVO;
+import cn.iocoder.yudao.module.ai1.controller.admin.workflow.vo.run.AiWorkflowNodeDebugRespVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.workflow.vo.run.AiWorkflowRunConfirmReqVO;
+import cn.iocoder.yudao.module.ai1.dal.dataobject.workflow.AiWorkflowDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.workflow.AiWorkflowNodeRunDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.workflow.AiWorkflowRunDO;
+import cn.iocoder.yudao.module.ai1.dal.dataobject.workflow.AiWorkflowVersionDO;
 import cn.iocoder.yudao.module.ai1.dal.mysql.workflow.AiWorkflowNodeRunMapper;
 import cn.iocoder.yudao.module.ai1.dal.mysql.workflow.AiWorkflowRunMapper;
 import cn.iocoder.yudao.module.ai1.enums.workflow.AiWorkflowNodeRunStatusEnum;
@@ -37,14 +43,23 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.RejectedExecutionException;
 
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_DISABLED;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_EXECUTE_FAIL;
+import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_GRAPH_INVALID;
+import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_NODE_DEBUG_NOT_SUPPORTED;
+import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_NOT_OWNER;
+import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_NOT_PUBLISHED;
+import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_RUN_NOT_OWNER;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_RUN_NOT_RUNNING;
+import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_VERSION_NOT_EXISTS;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_RUN_NOT_WAITING;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -103,6 +118,125 @@ public class AiWorkflowRunServiceImplTest extends BaseMockitoUnitTest {
     private AiWorkflowService workflowService;
     @Mock
     private AiWorkflowRunExecutor workflowRunExecutor;
+
+    // ========== 调试、正式运行 ==========
+
+    @Test
+    public void testDebugWorkflow_draft() {
+        // mock 数据：自己的工作流
+        when(workflowService.validateWorkflowOwner(10L, 1L)).thenReturn(new AiWorkflowDO().setId(10L)
+                .setStatus(CommonStatusEnum.ENABLE.getStatus()).setUserId(1L));
+
+        // 调用
+        TenantUtils.execute(1L, () -> workflowRunService.debugWorkflow(10L, CONFIRM_GRAPH, null, 1L));
+        // 断言：草稿调试不记录版本号，图保存到运行
+        verify(workflowRunMapper).insert(argThat((AiWorkflowRunDO run) -> run.getVersion() == null
+                && CONFIRM_GRAPH.equals(run.getGraph()) && Long.valueOf(10L).equals(run.getWorkflowId())));
+        verify(workflowRunExecutor).submit(any(), any());
+    }
+
+    @Test
+    public void testDebugWorkflow_notOwnerOrDisabled() {
+        // 他人的工作流：不能调试
+        when(workflowService.validateWorkflowOwner(10L, 2L)).thenThrow(exception(WORKFLOW_NOT_OWNER));
+        assertServiceException(() -> workflowRunService.debugWorkflow(10L, CONFIRM_GRAPH, null, 2L), WORKFLOW_NOT_OWNER);
+        // 已停用：不能调试
+        when(workflowService.validateWorkflowOwner(10L, 1L)).thenReturn(new AiWorkflowDO().setId(10L)
+                .setStatus(CommonStatusEnum.DISABLE.getStatus()).setUserId(1L));
+        assertServiceException(() -> workflowRunService.debugWorkflow(10L, CONFIRM_GRAPH, null, 1L), WORKFLOW_DISABLED);
+        // 断言：都没有创建运行
+        verify(workflowRunMapper, never()).insert(any(AiWorkflowRunDO.class));
+    }
+
+    @Test
+    public void testDebugWorkflowNode_success() {
+        // mock 数据：自己的工作流；试跑结束节点
+        when(workflowService.validateWorkflowOwner(10L, 1L)).thenReturn(new AiWorkflowDO().setId(10L)
+                .setStatus(CommonStatusEnum.ENABLE.getStatus()).setUserId(1L));
+        when(workflowRunExecutor.debugNode(eq(1L), eq(1L), argThat(node -> "end".equals(node.getId())), eq(Map.of("confirm_1", Map.of("approved", true)))))
+                .thenReturn(new AiWorkflowRunExecutor.NodeDebugResult(true, Map.of("a", 1), Map.of("approved", true), null, 12L));
+
+        // 调用：不创建运行
+        AiWorkflowNodeDebugRespVO result = TenantUtils.execute(1L, () -> workflowRunService.debugWorkflowNode(new AiWorkflowNodeDebugReqVO()
+                .setWorkflowId(10L).setGraph(CONFIRM_GRAPH).setNodeKey("end").setState(Map.of("confirm_1", Map.of("approved", true))), 1L));
+        assertEquals(AiWorkflowNodeRunStatusEnum.SUCCESS.getStatus(), result.getStatus());
+        assertEquals(Map.of("approved", true), result.getOutputs());
+        assertEquals(12L, result.getDuration());
+        verify(workflowRunMapper, never()).insert(any(AiWorkflowRunDO.class));
+    }
+
+    @Test
+    public void testDebugWorkflowNode_invalid() {
+        when(workflowService.validateWorkflowOwner(10L, 1L)).thenReturn(new AiWorkflowDO().setId(10L)
+                .setStatus(CommonStatusEnum.ENABLE.getStatus()).setUserId(1L));
+        AiWorkflowNodeDebugReqVO reqVO = new AiWorkflowNodeDebugReqVO().setWorkflowId(10L).setGraph(CONFIRM_GRAPH);
+
+        // 节点不存在；开始、人工确认节点不支持试跑
+        assertServiceException(() -> workflowRunService.debugWorkflowNode(reqVO.setNodeKey("ghost"), 1L), WORKFLOW_GRAPH_INVALID, "节点(ghost)不存在");
+        assertServiceException(() -> workflowRunService.debugWorkflowNode(reqVO.setNodeKey("start"), 1L), WORKFLOW_NODE_DEBUG_NOT_SUPPORTED, "开始");
+        assertServiceException(() -> workflowRunService.debugWorkflowNode(reqVO.setNodeKey("confirm_1"), 1L), WORKFLOW_NODE_DEBUG_NOT_SUPPORTED, "人工确认");
+        // 已停用：不能试跑
+        when(workflowService.validateWorkflowOwner(10L, 1L)).thenReturn(new AiWorkflowDO().setId(10L)
+                .setStatus(CommonStatusEnum.DISABLE.getStatus()).setUserId(1L));
+        assertServiceException(() -> workflowRunService.debugWorkflowNode(reqVO.setNodeKey("end"), 1L), WORKFLOW_DISABLED);
+        verify(workflowRunExecutor, never()).debugNode(any(), any(), any(), any());
+    }
+
+    @Test
+    public void testExecuteWorkflow_version() {
+        // mock 数据：线上版本 v3
+        when(workflowService.validateWorkflowUsable(10L, 2L)).thenReturn(new AiWorkflowDO().setId(10L).setVersion(3)
+                .setGraph("{\"draft\":true}"));
+        when(workflowService.getWorkflowVersion(10L, 3)).thenReturn(new AiWorkflowVersionDO().setWorkflowId(10L)
+                .setVersion(3).setGraph(CONFIRM_GRAPH));
+
+        // 调用
+        TenantUtils.execute(1L, () -> workflowRunService.executeWorkflow(10L, null, 2L));
+        // 断言：正式运行只记录版本号，不保存图；执行的是版本的图而不是草稿
+        verify(workflowRunMapper).insert(argThat((AiWorkflowRunDO run) -> Integer.valueOf(3).equals(run.getVersion())
+                && run.getGraph() == null && Long.valueOf(2L).equals(run.getUserId())));
+        verify(workflowRunExecutor).submit(any(), argThat(runGraph -> runGraph.getNodeMap().containsKey("confirm_1")));
+    }
+
+    @Test
+    public void testExecuteWorkflow_notUsable() {
+        // 没有发布：不能正式运行
+        when(workflowService.validateWorkflowUsable(10L, 1L)).thenThrow(exception(WORKFLOW_NOT_PUBLISHED));
+        assertServiceException(() -> workflowRunService.executeWorkflow(10L, null, 1L), WORKFLOW_NOT_PUBLISHED);
+        // 版本读不到：不能正式运行
+        when(workflowService.validateWorkflowUsable(11L, 1L)).thenReturn(new AiWorkflowDO().setId(11L).setVersion(1));
+        assertServiceException(() -> workflowRunService.executeWorkflow(11L, null, 1L), WORKFLOW_VERSION_NOT_EXISTS);
+        verify(workflowRunMapper, never()).insert(any(AiWorkflowRunDO.class));
+    }
+
+    @Test
+    public void testGetWorkflowRunGraph() {
+        // 草稿调试：取运行上保存的图
+        assertEquals(CONFIRM_GRAPH, workflowRunService.getWorkflowRunGraph(
+                new AiWorkflowRunDO().setWorkflowId(10L).setGraph(CONFIRM_GRAPH)));
+        // 正式运行：按版本号取版本的图；版本读不到时为空
+        when(workflowService.getWorkflowVersion(10L, 3)).thenReturn(new AiWorkflowVersionDO().setGraph("{\"v\":3}"));
+        assertEquals("{\"v\":3}", workflowRunService.getWorkflowRunGraph(new AiWorkflowRunDO().setWorkflowId(10L).setVersion(3)));
+        assertNull(workflowRunService.getWorkflowRunGraph(new AiWorkflowRunDO().setWorkflowId(10L).setVersion(4)));
+    }
+
+    @Test
+    public void testValidateWorkflowRunAccessible() {
+        // mock 数据：用户 2 在用户 1 的工作流上触发的运行，已结束
+        AiWorkflowRunDO run = new AiWorkflowRunDO().setId(1L).setWorkflowId(10L).setUserId(2L)
+                .setStatus(AiWorkflowRunStatusEnum.SUCCESS.getStatus()).setStartTime(LocalDateTime.now());
+        when(workflowRunMapper.selectById(1L)).thenReturn(run);
+        when(workflowService.getWorkflow(10L)).thenReturn(new AiWorkflowDO().setId(10L).setUserId(1L));
+
+        // 触发用户本人、工作流所有者、管理员可以访问；其他用户不可以
+        assertSame(run, workflowRunService.validateWorkflowRunAccessible(1L, 2L, false));
+        assertSame(run, workflowRunService.validateWorkflowRunAccessible(1L, 1L, false));
+        assertSame(run, workflowRunService.validateWorkflowRunAccessible(1L, 3L, true));
+        assertServiceException(() -> workflowRunService.validateWorkflowRunAccessible(1L, 3L, false), WORKFLOW_RUN_NOT_OWNER);
+        // 工作流已删除：只有触发用户本人、管理员可以访问
+        when(workflowService.getWorkflow(10L)).thenReturn(null);
+        assertServiceException(() -> workflowRunService.validateWorkflowRunAccessible(1L, 1L, false), WORKFLOW_RUN_NOT_OWNER);
+    }
 
     // ========== 停止 ==========
 

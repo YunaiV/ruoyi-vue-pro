@@ -125,7 +125,7 @@ public class AiWorkflowCodeNodeHandler implements AiWorkflowNodeHandler {
      * @return main 返回值序列化后的 JSON 文本
      * @throws cn.iocoder.yudao.framework.common.exception.ServiceException 语法错误、运行错误、超出预算、返回值不合法
      */
-    static String runScript(String code, String inputJson, long timeoutMillis, YudaoAiProperties.Workflow.Code limits) {
+    public static String runScript(String code, String inputJson, long timeoutMillis, YudaoAiProperties.Workflow.Code limits) {
         // 当前线程已有 Context 时，enterContext 会复用它（ClassShutter、指令观察器都不是本执行器的），因此直接拒绝
         if (Context.getCurrentContext() != null) {
             throw exception0(WORKFLOW_EXECUTE_FAIL.getCode(), "JS 代码不能在已有 Rhino Context 的线程中执行");

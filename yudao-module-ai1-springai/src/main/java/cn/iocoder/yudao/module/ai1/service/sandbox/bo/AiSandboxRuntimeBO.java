@@ -68,6 +68,18 @@ public class AiSandboxRuntimeBO {
      */
     private String containerWorkingDirectory;
     /**
+     * 是否提供命令执行工具（Bash、BashOutput、KillShell）：取自装配时的沙箱配置
+     */
+    private boolean shellEnabled;
+    /**
+     * 是否提供文件读取工具（Read）：取自装配时的沙箱配置；关闭时不同步技能快照，技能改由 read_skill 读取
+     */
+    private boolean readEnabled;
+    /**
+     * 是否提供文件写入工具（Write、Edit）：取自装配时的沙箱配置
+     */
+    private boolean writeEnabled;
+    /**
      * 本轮的技能快照：执行前按会话用户同步，本轮的 Read、Bash 都使用这一份；没有可用技能、或本轮同步失败时为空
      */
     private AiSandboxSkillSnapshotBO skillSnapshot;

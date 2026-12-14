@@ -465,7 +465,8 @@ public class AiSandboxDockerIntegrationTest extends BaseDbUnitTest {
         AiSandboxConfigSaveReqVO reqVO = new AiSandboxConfigSaveReqVO();
         reqVO.setName("docker-it");
         reqVO.setBackendType(AiSandboxBackendTypeEnum.DOCKER.getType());
-        reqVO.setImage(image);
+        reqVO.setBackendConfig(new AiSandboxConfigSaveReqVO.BackendConfig());
+        reqVO.getBackendConfig().setImage(image);
         reqVO.setWorkspaceRoot(root.toString());
         reqVO.setStatus(CommonStatusEnum.DISABLE.getStatus());
 
@@ -481,7 +482,7 @@ public class AiSandboxDockerIntegrationTest extends BaseDbUnitTest {
         }
 
         // 调用：镜像不存在时如实失败
-        reqVO.setImage("ai1-sandbox-not-exists:latest");
+        reqVO.getBackendConfig().setImage("ai1-sandbox-not-exists:latest");
         assertFalse(sandboxConfigService.testSandboxConfig(reqVO).getSuccess());
     }
 
@@ -491,8 +492,8 @@ public class AiSandboxDockerIntegrationTest extends BaseDbUnitTest {
 
     private AiSandboxConfigDO insertConfig(boolean reuseEnabled) {
         AiSandboxConfigDO config = new AiSandboxConfigDO().setName("docker-it-" + System.nanoTime()).setReuseEnabled(reuseEnabled)
-                .setBackendType(AiSandboxBackendTypeEnum.DOCKER.getType()).setImage(image)
-                .setBackendConfig(new AiSandboxConfigDO.BackendConfig()).setWorkspaceRoot(root.toString())
+                .setBackendType(AiSandboxBackendTypeEnum.DOCKER.getType())
+                .setBackendConfig(AiSandboxConfigDO.BackendConfig.builder().image(image).build()).setWorkspaceRoot(root.toString())
                 .setIdleTimeoutSeconds(AiSandboxConfigServiceImpl.DEFAULT_IDLE_TIMEOUT_SECONDS)
                 .setUserIds(Collections.singletonList(USER_ID)).setStatus(CommonStatusEnum.ENABLE.getStatus());
         sandboxConfigMapper.insert(config);

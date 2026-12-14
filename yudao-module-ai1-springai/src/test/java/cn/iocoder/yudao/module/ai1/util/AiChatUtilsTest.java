@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.ai1.util;
 
 import cn.hutool.core.map.MapUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
+import cn.iocoder.yudao.module.ai1.enums.agent.AiToolChoiceStrategyEnum;
 import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.grok.GrokChatModel;
 import com.alibaba.cloud.ai.dashscope.chat.DashScopeChatOptions;
@@ -27,12 +28,16 @@ import org.springframework.ai.chat.messages.part.TextPart;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
+import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.deepseek.DeepSeekChatOptions;
 import org.springframework.ai.ollama.api.OllamaChatOptions;
 import org.springframework.ai.ollama.api.ThinkOption;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
+import org.springframework.ai.tool.ToolCallback;
+import org.springframework.ai.tool.definition.DefaultToolDefinition;
+import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
 import reactor.core.publisher.Flux;
@@ -142,6 +147,105 @@ public class AiChatUtilsTest {
         verify(completions).createStreaming(paramsCaptor.capture(), any());
         return JsonUtils.parseObject(com.openai.core.ObjectMappers.jsonMapper()
                 .writeValueAsString(paramsCaptor.getValue()._body()), Map.class);
+    }
+
+    // ========== applyToolChoice ==========
+
+    @Test
+    public void testApplyToolChoice_unchanged() {
+        List<ToolCallback> tools = List.of(buildToolCallback("order_query"));
+        ChatOptions options = AiChatUtils.buildChatOptions(AiPlatformEnum.OPENAI, "gpt-4o", 0.7, 1024, tools, null);
+        // 自动、未配置：不设置
+        assertSame(options, AiChatUtils.applyToolChoice(options, AiToolChoiceStrategyEnum.AUTO.getStrategy(), null));
+        assertSame(options, AiChatUtils.applyToolChoice(options, null, null));
+        // 指定的工具不在本次下发的工具里：不设置
+        assertSame(options, AiChatUtils.applyToolChoice(options, AiToolChoiceStrategyEnum.SPECIFIC.getStrategy(), "missing"));
+        // 没有工具：不设置
+        ChatOptions noTools = AiChatUtils.buildChatOptions(AiPlatformEnum.OPENAI, "gpt-4o", 0.7, 1024);
+        assertSame(noTools, AiChatUtils.applyToolChoice(noTools, AiToolChoiceStrategyEnum.REQUIRED.getStrategy(), null));
+        // Ollama 没有 tool_choice：不设置
+        ChatOptions ollama = AiChatUtils.buildChatOptions(AiPlatformEnum.OLLAMA, "qwen3", 0.7, 1024, tools, null);
+        assertSame(ollama, AiChatUtils.applyToolChoice(ollama, AiToolChoiceStrategyEnum.REQUIRED.getStrategy(), null));
+    }
+
+    @Test
+    public void testApplyToolChoice_openAi() {
+        List<ToolCallback> tools = List.of(buildToolCallback("order_query"));
+        ChatOptions options = AiChatUtils.buildChatOptions(AiPlatformEnum.OPENAI, "gpt-4o", 0.7, 1024, tools, null);
+
+        OpenAiChatOptions none = (OpenAiChatOptions) AiChatUtils.applyToolChoice(options, AiToolChoiceStrategyEnum.NONE.getStrategy(), null);
+        OpenAiChatOptions required = (OpenAiChatOptions) AiChatUtils.applyToolChoice(options, AiToolChoiceStrategyEnum.REQUIRED.getStrategy(), null);
+        OpenAiChatOptions specific = (OpenAiChatOptions) AiChatUtils.applyToolChoice(options,
+                AiToolChoiceStrategyEnum.SPECIFIC.getStrategy(), "order_query");
+        // 断言：字符串形式，其它参数与工具保留；原对象不变
+        assertEquals("none", none.getToolChoice());
+        assertEquals("required", required.getToolChoice());
+        assertEquals("function", JsonUtils.parseTree((String) specific.getToolChoice()).get("type").asText());
+        assertEquals("order_query", JsonUtils.parseTree((String) specific.getToolChoice()).get("function").get("name").asText());
+        assertEquals("gpt-4o", required.getModel());
+        assertEquals(1, required.getToolCallbacks().size());
+        assertNull(((OpenAiChatOptions) options).getToolChoice());
+    }
+
+    @Test
+    public void testApplyToolChoice_deepSeekAndTongYi() {
+        List<ToolCallback> tools = List.of(buildToolCallback("order_query"));
+        // DeepSeek 客户端：none、required 为字符串，指定工具为对象
+        ChatOptions deepSeek = AiChatUtils.buildChatOptions(AiPlatformEnum.DEEPSEEK, "deepseek-chat", 0.7, 1024, tools, null);
+        assertEquals("required", ((DeepSeekChatOptions) AiChatUtils.applyToolChoice(deepSeek,
+                AiToolChoiceStrategyEnum.REQUIRED.getStrategy(), null)).getToolChoice());
+        Object deepSeekSpecific = ((DeepSeekChatOptions) AiChatUtils.applyToolChoice(deepSeek,
+                AiToolChoiceStrategyEnum.SPECIFIC.getStrategy(), "order_query")).getToolChoice();
+        assertEquals(Map.of("type", "function", "function", Map.of("name", "order_query")), deepSeekSpecific);
+
+        // 通义：不支持 required，不设置；none、指定工具照常
+        ChatOptions tongYi = AiChatUtils.buildChatOptions(AiPlatformEnum.ALIBABA, LISTED_MODEL, 0.7, 1024, tools, null);
+        assertSame(tongYi, AiChatUtils.applyToolChoice(tongYi, AiToolChoiceStrategyEnum.REQUIRED.getStrategy(), null));
+        DashScopeChatOptions tongYiNone = (DashScopeChatOptions) AiChatUtils.applyToolChoice(tongYi,
+                AiToolChoiceStrategyEnum.NONE.getStrategy(), null);
+        assertEquals("none", tongYiNone.getToolChoice());
+        assertEquals(LISTED_MODEL, tongYiNone.getModel());
+        assertEquals(1, tongYiNone.getToolCallbacks().size());
+        assertEquals(Map.of("type", "function", "function", Map.of("name", "order_query")), ((DashScopeChatOptions)
+                AiChatUtils.applyToolChoice(tongYi, AiToolChoiceStrategyEnum.SPECIFIC.getStrategy(), "order_query")).getToolChoice());
+    }
+
+    @Test
+    public void testApplyToolChoice_anthropic() {
+        List<ToolCallback> tools = List.of(buildToolCallback("order_query"));
+        ChatOptions options = AiChatUtils.buildChatOptions(AiPlatformEnum.ANTHROPIC, "claude-sonnet-5-5", 0.7, 1024, tools, null);
+        assertTrue(((AnthropicChatOptions) AiChatUtils.applyToolChoice(options,
+                AiToolChoiceStrategyEnum.NONE.getStrategy(), null)).getToolChoice().isNone());
+        assertTrue(((AnthropicChatOptions) AiChatUtils.applyToolChoice(options,
+                AiToolChoiceStrategyEnum.REQUIRED.getStrategy(), null)).getToolChoice().isAny());
+        assertEquals("order_query", ((AnthropicChatOptions) AiChatUtils.applyToolChoice(options,
+                AiToolChoiceStrategyEnum.SPECIFIC.getStrategy(), "order_query")).getToolChoice().asTool().name());
+
+        // 已配置思考：只接受 auto、none，「必须使用 / 指定工具」不设置
+        Map<String, Object> reasoningOptions = Map.of(AiReasoningUtils.ANTHROPIC_THINKING,
+                Map.of(AiReasoningUtils.ANTHROPIC_THINKING_TYPE, AiReasoningUtils.ANTHROPIC_THINKING_ADAPTIVE));
+        ChatOptions thinking = AiChatUtils.buildChatOptions(AiPlatformEnum.ANTHROPIC, "claude-sonnet-5-5", 0.7, 1024,
+                tools, null, false, reasoningOptions);
+        assertSame(thinking, AiChatUtils.applyToolChoice(thinking, AiToolChoiceStrategyEnum.REQUIRED.getStrategy(), null));
+        assertSame(thinking, AiChatUtils.applyToolChoice(thinking, AiToolChoiceStrategyEnum.SPECIFIC.getStrategy(), "order_query"));
+        assertTrue(((AnthropicChatOptions) AiChatUtils.applyToolChoice(thinking,
+                AiToolChoiceStrategyEnum.NONE.getStrategy(), null)).getToolChoice().isNone());
+    }
+
+    private static ToolCallback buildToolCallback(String name) {
+        return new ToolCallback() {
+
+            @Override
+            public ToolDefinition getToolDefinition() {
+                return DefaultToolDefinition.builder().name(name).description("测试").inputSchema("{}").build();
+            }
+
+            @Override
+            public String call(String toolInput) {
+                return "结果";
+            }
+
+        };
     }
 
     // ========== buildChatOptions：思考参数 ==========
@@ -384,6 +488,54 @@ public class AiChatUtilsTest {
         assertEquals("mimo-v2.6-flash", options.getModel());
         assertEquals(0.7, options.getTemperature());
         assertEquals(1024, options.getMaxTokens());
+    }
+
+    @Test
+    public void testBuildChatOptions_sampling() {
+        // 调用：各平台带上 Top-P、Top-K
+        DashScopeChatOptions dashScope = (DashScopeChatOptions) AiChatUtils.buildChatOptions(AiPlatformEnum.ALIBABA,
+                "qwen-test", 0.7, 1024, null, null, false, null, 0.9, 40);
+        DeepSeekChatOptions deepSeek = (DeepSeekChatOptions) AiChatUtils.buildChatOptions(AiPlatformEnum.DEEPSEEK,
+                "deepseek-test", 0.7, 1024, null, null, false, null, 0.9, 40);
+        OpenAiChatOptions openAi = (OpenAiChatOptions) AiChatUtils.buildChatOptions(AiPlatformEnum.OPENAI,
+                "gpt-test", 0.7, 1024, null, null, false, null, 0.9, 40);
+        AnthropicChatOptions anthropic = (AnthropicChatOptions) AiChatUtils.buildChatOptions(AiPlatformEnum.ANTHROPIC,
+                "claude-test", 0.7, 1024, null, null, false, null, 0.9, 40);
+        OllamaChatOptions ollama = (OllamaChatOptions) AiChatUtils.buildChatOptions(AiPlatformEnum.OLLAMA,
+                "qwen3", 0.7, 1024, null, null, false, null, 0.9, 40);
+        // 断言：通义、Anthropic、Ollama 发送 Top-P、Top-K；OpenAI 协议的平台只发送 Top-P
+        assertEquals(0.9, dashScope.getTopP());
+        assertEquals(40, dashScope.getTopK());
+        assertEquals(0.9, deepSeek.getTopP());
+        assertNull(deepSeek.getTopK());
+        assertEquals(0.9, openAi.getTopP());
+        assertNull(openAi.getTopK());
+        assertEquals(0.9, anthropic.getTopP());
+        assertEquals(40, anthropic.getTopK());
+        assertEquals(0.9, ollama.getTopP());
+        assertEquals(40, ollama.getTopK());
+    }
+
+    @Test
+    public void testBuildChatOptions_samplingSkipped() {
+        // 准备参数
+        Map<String, Object> anthropicOptions = new LinkedHashMap<>();
+        anthropicOptions.put("thinking", new LinkedHashMap<>(Map.of("type", "adaptive")));
+        Map<String, Object> azureOptions = new LinkedHashMap<>();
+        azureOptions.put("reasoning_effort", "high");
+
+        // 调用
+        AnthropicChatOptions anthropic = (AnthropicChatOptions) AiChatUtils.buildChatOptions(AiPlatformEnum.ANTHROPIC,
+                "claude-test", 0.7, 1024, null, null, false, anthropicOptions, 0.9, 40);
+        OpenAiChatOptions azure = (OpenAiChatOptions) AiChatUtils.buildChatOptions(AiPlatformEnum.AZURE,
+                "my-deployment", 0.7, 1024, null, null, false, azureOptions, 0.9, 40);
+        OpenAiChatOptions none = (OpenAiChatOptions) AiChatUtils.buildChatOptions(AiPlatformEnum.OPENAI,
+                "gpt-test", 0.7, 1024, null, null, false, null);
+        // 断言：Anthropic 已配置思考、Azure 推理模型不发送；未传入时为 null，使用厂商默认值
+        assertNull(anthropic.getTopP());
+        assertNull(anthropic.getTopK());
+        assertNull(azure.getTopP());
+        assertNull(none.getTopP());
     }
 
     // ========== getChatResponseReasoningContent ==========

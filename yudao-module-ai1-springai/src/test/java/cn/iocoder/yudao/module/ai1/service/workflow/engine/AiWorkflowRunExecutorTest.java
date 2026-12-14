@@ -8,6 +8,7 @@ import cn.iocoder.yudao.module.ai1.enums.workflow.AiWorkflowNodeTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.workflow.AiWorkflowRunStatusEnum;
 import cn.iocoder.yudao.module.ai1.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai1.service.workflow.AiWorkflowRunService;
+import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraphParser;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraph;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraphValidator;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeContext;
@@ -724,6 +725,77 @@ public class AiWorkflowRunExecutorTest {
         assertTrue(staleRunStartTime.isBefore(LocalDateTime.now().minusMinutes(10)));
         assertTrue(staleRunStartTime.isAfter(LocalDateTime.now().minusMinutes(10).minus(AiWorkflowRunExecutor.STALE_RUN_GRACE)
                 .minusMinutes(1)));
+    }
+
+    // ========== 单节点试跑 ==========
+
+    @Test
+    public void testDebugNode_success() {
+        AiWorkflowRunGraph.Node node = AiWorkflowGraphParser.findNode(BRANCH_GRAPH, "big");
+
+        AiWorkflowRunExecutor.NodeDebugResult result = executor.debugNode(1L, 1L, node, Map.of("start", Map.of("n", 5)));
+
+        // 用手填的上游输出渲染；不创建节点运行
+        assertTrue(result.success());
+        assertEquals(Map.of("output", "大：5"), result.outputs());
+        assertNull(result.errorMessage());
+        assertTrue(insertedNodeRuns.isEmpty());
+        verify(workflowRunService, never()).createWorkflowNodeRun(any());
+    }
+
+    @Test
+    public void testDebugNode_failed() {
+        AiWorkflowRunGraph.Node node = AiWorkflowGraphParser.findNode(BRANCH_GRAPH, "start");
+
+        AiWorkflowRunExecutor.NodeDebugResult result = executor.debugNode(1L, 1L, node, Map.of());
+
+        // 失败：返回原因与已准备的输入，不抛出异常
+        assertEquals(false, result.success());
+        assertEquals("缺少必填参数(n)", result.errorMessage());
+        assertEquals(Map.of("inputs", Map.of()), result.inputs());
+        assertNull(result.outputs());
+    }
+
+    @Test
+    public void testDebugNode_timeout() {
+        // 配置了超时的节点：提交到节点线程，超时后失败
+        CountDownLatch release = new CountDownLatch(1);
+        AiWorkflowNodeHandler slowHandler = new AiWorkflowNodeHandler() {
+            @Override
+            public AiWorkflowNodeTypeEnum getType() {
+                return AiWorkflowNodeTypeEnum.HTTP;
+            }
+
+            @Override
+            public Map<String, Object> buildInputs(AiWorkflowNodeContext context) {
+                return Map.of("url", "http://example.com");
+            }
+
+            @Override
+            public AiWorkflowNodeResult execute(AiWorkflowNodeContext context, Map<String, Object> inputs) {
+                try {
+                    release.await(5, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return AiWorkflowNodeResult.of(Map.of("body", "late"));
+            }
+
+            @Override
+            public Integer getTimeoutSeconds(AiWorkflowRunGraph.Node node) {
+                return 1;
+            }
+        };
+        setUpExecutor(List.of(slowHandler));
+        AiWorkflowRunGraph.Node node = new AiWorkflowRunGraph.Node("http_1", AiWorkflowNodeTypeEnum.HTTP.getType(), "http_1",
+                new com.alibaba.fastjson2.JSONObject());
+
+        AiWorkflowRunExecutor.NodeDebugResult result = executor.debugNode(1L, 1L, node, Map.of());
+        release.countDown();
+
+        assertEquals(false, result.success());
+        assertEquals("执行超时（1 秒）", result.errorMessage());
+        assertEquals(Map.of("url", "http://example.com"), result.inputs());
     }
 
     private static AiWorkflowRunDO run(Map<String, Object> input) {

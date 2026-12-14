@@ -41,10 +41,10 @@ public interface AiMcpMapper extends BaseMapperX<AiMcpDO> {
                 .orderByAsc(AiMcpDO::getId));
     }
 
-    default void updateForSave(AiMcpDO mcp, boolean clearSnapshotTools) {
+    default void updateForSave(AiMcpDO mcp, boolean clearToolSchemas) {
         update(mcp, new LambdaUpdateWrapper<AiMcpDO>().eq(AiMcpDO::getId, mcp.getId())
                 .set(mcp.getUrl() == null, AiMcpDO::getUrl, null)
-                .set(clearSnapshotTools, AiMcpDO::getSnapshotTools, null));
+                .set(clearToolSchemas, AiMcpDO::getToolSchemas, null));
     }
 
 }

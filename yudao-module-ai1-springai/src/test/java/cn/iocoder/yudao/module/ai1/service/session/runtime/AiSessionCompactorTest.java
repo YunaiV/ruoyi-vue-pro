@@ -359,6 +359,43 @@ public class AiSessionCompactorTest extends BaseMockitoUnitTest {
     }
 
     @Test
+    public void testLimit_agentCompactionConfig() {
+        // 视图约 6 个 Token、4 条消息；全局阈值 18000 个 Token、160 条
+        AiSessionCompactor.View view = buildView(buildTurn(1L, "一问一问", "一答一答"), buildTurn(3L, "二问", "二答"));
+        assertFalse(compactor.isCompactionRequired(view));
+        // Agent 覆盖 Token 阈值：达到 6 触发，7 不触发
+        assertTrue(compactor.isCompactionRequired(view.setCompactionConfig(new AiAgentDO.CompactionConfig().setTriggerTokens(6))));
+        assertFalse(compactor.isCompactionRequired(view.setCompactionConfig(new AiAgentDO.CompactionConfig().setTriggerTokens(7))));
+        // Agent 覆盖消息条数阈值：达到 4 条触发；0 表示不按条数
+        assertTrue(compactor.isCompactionRequired(view.setCompactionConfig(new AiAgentDO.CompactionConfig().setTriggerMessages(4))));
+        aiProperties.getSession().getCompaction().setTriggerMessages(4);
+        assertTrue(compactor.isCompactionRequired(view.setCompactionConfig(null)));
+        assertFalse(compactor.isCompactionRequired(view.setCompactionConfig(new AiAgentDO.CompactionConfig().setTriggerMessages(0))));
+        // Token 阈值为 0（自动）：有历史预算时取预算的 80%；没有预算时退回全局配置
+        AiAgentDO.CompactionConfig auto = new AiAgentDO.CompactionConfig().setTriggerTokens(0).setTriggerMessages(0);
+        assertFalse(compactor.isCompactionRequired(view.setCompactionConfig(auto)));
+        assertTrue(compactor.isCompactionRequired(view.setHistoryMaxTokens(7)));
+        assertFalse(compactor.isCompactionRequired(view.setHistoryMaxTokens(10)));
+    }
+
+    @Test
+    public void testPlan_agentCompactionConfig() {
+        // 全局保留 10000 个 Token：两轮都保留，没有可整理的前缀
+        AiSessionCompactor.View view = buildView(buildTurn(1L, "一问一问", "一答一答"), buildTurn(3L, "二问", "二答"));
+        assertNull(compactor.plan(view));
+        // Agent 覆盖保留 2 个 Token：只留最近一轮
+        assertEquals(2L, compactor.plan(view.setCompactionConfig(new AiAgentDO.CompactionConfig().setKeepTokens(2)))
+                .getCoveredThroughMessageId());
+        // 保留 Token 数为 0（自动）：取历史预算的 25%；预算 8 时是 2 个 Token，没有预算时退回全局配置
+        view.setCompactionConfig(new AiAgentDO.CompactionConfig().setKeepTokens(0));
+        assertNull(compactor.plan(view));
+        assertEquals(2L, compactor.plan(view.setHistoryMaxTokens(8)).getCoveredThroughMessageId());
+        // Agent 覆盖保留 2 条消息：只留最近一轮
+        view.setHistoryMaxTokens(null).setCompactionConfig(new AiAgentDO.CompactionConfig().setKeepMessages(2));
+        assertEquals(2L, compactor.plan(view).getCoveredThroughMessageId());
+    }
+
+    @Test
     public void testPlan_keepBudgetShrinkByModelInputBudget() {
         // 保留预算取配置值与模型输入预算中较小的：配置保留 9 个 Token 时两轮都保留，没有可整理的前缀；
         // 预算 2 时保留预算是 2 个 Token，只留最近一轮

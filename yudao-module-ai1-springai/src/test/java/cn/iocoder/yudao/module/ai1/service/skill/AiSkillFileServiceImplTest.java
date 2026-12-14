@@ -445,7 +445,7 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         AiSkillDO skill = new AiSkillDO().setId(SKILL_ID).setName(SKILL_NAME);
         String skillMd = "---\nname: order-analysis\ndescription: 订单统计\n---\n# 正文\n";
-        AiSkillUtils.ParsedSkill parsed = new AiSkillUtils.ParsedSkill(SKILL_NAME, "订单统计",
+        AiSkillUtils.ParsedSkill parsed = new AiSkillUtils.ParsedSkill(SKILL_NAME, "订单统计", null,
                 asList("reference", "reference/sub", "docs"),
                 asList(new AiSkillUtils.ParsedFile("SKILL.md", skillMd),
                         new AiSkillUtils.ParsedFile("reference/sub/a.md", "# a"),

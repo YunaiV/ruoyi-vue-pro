@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
+import cn.iocoder.yudao.module.ai1.enums.model.AiModelCapabilityEnum;
 import cn.iocoder.yudao.module.ai1.enums.model.AiModelTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.AiModelFactory;
@@ -16,6 +17,7 @@ import cn.iocoder.yudao.module.ai1.framework.ai.core.rerank.AiRerankOptions;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.module.ai1.controller.admin.model.vo.model.AiModelCapabilityHintRespVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.model.vo.model.AiModelPageReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.model.vo.model.AiModelSaveReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.model.vo.model.AiModelTestRespVO;
@@ -147,7 +149,7 @@ public class AiModelServiceImpl implements AiModelService {
      * 保存前归一化模型字段
      *
      * 1. 文字识别不使用温度、最大 Token、输入模态，归一为 null
-     * 2. 上下文窗口只有对话模型使用，其它类型归一为 null
+     * 2. 上下文窗口、Top-P、Top-K 只有对话模型使用，其它类型归一为 null
      * 3. 未配置（null 或档位为空）的思考配置，归一为 null；已配置时只有对话模型能通过 validateReasoningConfig
      */
     private static void normalizeModel(AiModelDO model) {
@@ -155,7 +157,7 @@ public class AiModelServiceImpl implements AiModelService {
             model.setTemperature(null).setMaxOutputTokens(null).setInputModalities(null);
         }
         if (ObjUtil.notEqual(model.getType(), AiModelTypeEnum.CHAT.getType())) {
-            model.setContextTokens(null);
+            model.setContextTokens(null).setTopP(null).setTopK(null);
         }
         if (!AiReasoningUtils.isReasoningConfigured(model)) {
             model.setReasoningConfig(null);
@@ -348,6 +350,15 @@ public class AiModelServiceImpl implements AiModelService {
             respVO.setSuccess(false).setMessage(buildTestFailMessage(ex, provider));
         }
         return respVO.setElapsedMs(System.currentTimeMillis() - beginTime);
+    }
+
+    @Override
+    public List<AiModelCapabilityHintRespVO> getModelCapabilityHintList() {
+        // Ollama 图片输入：见 AiSessionStreamRuntime#buildUserMessage 的 TODO
+        return List.of(new AiModelCapabilityHintRespVO().setPlatform(AiPlatformEnum.OLLAMA.getPlatform())
+                .setLevel(AiModelCapabilityEnum.IMAGE_INPUT.getLevel())
+                .setFeature(AiModelCapabilityEnum.IMAGE_INPUT.getFeature())
+                .setMessage("图片输入暂不可用：Ollama 只接受 Base64 编码的图片，当前按 URL 原样发送，Ollama 服务会拒绝"));
     }
 
     /**

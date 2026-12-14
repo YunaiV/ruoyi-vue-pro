@@ -72,6 +72,18 @@ public interface AiAgentMapper extends BaseMapperX<AiAgentDO> {
         return selectCountByListColumn("mcp_ids", mcpIds);
     }
 
+    default Long selectCountByToolIds(Collection<Long> toolIds) {
+        return selectCountByListColumn("tool_ids", toolIds);
+    }
+
+    default List<AiAgentDO> selectListByToolIds(Collection<Long> toolIds) {
+        return selectListByListColumn("tool_ids", toolIds);
+    }
+
+    default Long selectCountByWorkflowIds(Collection<Long> workflowIds) {
+        return selectCountByListColumn("workflow_ids", workflowIds);
+    }
+
     default Long selectCountByKnowledgeIds(Collection<Long> knowledgeIds) {
         return selectCountByListColumn("knowledge_base_ids", knowledgeIds);
     }
@@ -96,12 +108,30 @@ public interface AiAgentMapper extends BaseMapperX<AiAgentDO> {
         return selectList(new LambdaQueryWrapperX<AiAgentDO>().in(AiAgentDO::getSandboxConfigId, sandboxConfigIds));
     }
 
+    default Long selectCountBySensitiveWordConfigId(Long sensitiveWordConfigId) {
+        return selectCount(AiAgentDO::getSensitiveWordConfigId, sensitiveWordConfigId);
+    }
+
+    default Long selectCountByHookIds(Collection<Long> hookIds) {
+        return selectCountByListColumn("hook_ids", hookIds);
+    }
+
+    default List<AiAgentDO> selectListByHookIds(Collection<Long> hookIds) {
+        return selectListByListColumn("hook_ids", hookIds);
+    }
+
     /**
-     * 保存 Agent：沙箱配置编号显式写入，选择「无」时置空
+     * 保存 Agent：沙箱配置编号、敏感词配置编号、指定的工具名称、上下文压缩参数显式写入，清空时置空
      */
     default void updateForSave(AiAgentDO agent) {
         update(agent, new LambdaUpdateWrapper<AiAgentDO>().eq(AiAgentDO::getId, agent.getId())
-                .set(agent.getSandboxConfigId() == null, AiAgentDO::getSandboxConfigId, null));
+                .set(agent.getSandboxConfigId() == null, AiAgentDO::getSandboxConfigId, null)
+                .set(agent.getSensitiveWordConfigId() == null, AiAgentDO::getSensitiveWordConfigId, null)
+                .set(agent.getToolChoiceName() == null, AiAgentDO::getToolChoiceName, null)
+                .set(agent.getCompactionConfig() == null, AiAgentDO::getCompactionConfig, null)
+                .set(agent.getA2aConfig() == null, AiAgentDO::getA2aConfig, null)
+                .set(agent.getProviderId() == null, AiAgentDO::getProviderId, null)
+                .set(agent.getModelId() == null, AiAgentDO::getModelId, null));
     }
 
     default Long selectCountByListColumn(String column, Collection<Long> ids) {

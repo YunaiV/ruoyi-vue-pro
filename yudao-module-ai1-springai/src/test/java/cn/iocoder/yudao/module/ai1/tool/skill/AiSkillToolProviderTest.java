@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.ai1.tool.skill;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.skill.AiSkillDO;
+import cn.iocoder.yudao.module.ai1.service.sandbox.bo.AiSandboxRuntimeBO;
 import cn.iocoder.yudao.module.ai1.service.skill.AiSkillFileService;
 import cn.iocoder.yudao.module.ai1.service.skill.AiSkillService;
 import cn.iocoder.yudao.module.ai1.tool.AiToolContext;
@@ -80,6 +81,26 @@ public class AiSkillToolProviderTest extends BaseMockitoUnitTest {
         assertEquals(1, callbacks.size());
         assertEquals(AiSkillToolCallback.NAME, callbacks.get(0).getToolDefinition().name());
         assertEquals(AiSkillToolCallback.TITLE, context.getToolTitles().get(AiSkillToolCallback.NAME));
+    }
+
+    @Test
+    public void testGetToolCallbacks_sandbox() {
+        // 准备参数：Agent 绑定了沙箱
+        AiSandboxRuntimeBO sandbox = AiSandboxRuntimeBO.builder().readEnabled(true).build();
+        AiToolContext context = AiToolContext.builder().tenantId(TENANT_ID).userId(USER_ID).sandbox(sandbox)
+                .agent(buildContext(true).getAgent()).build();
+
+        // 调用：沙箱提供文件读取时，技能由沙箱的快照提供，不提供 read_skill，也不查询技能
+        assertTrue(skillToolProvider.getToolCallbacks(context).isEmpty());
+        verifyNoInteractions(skillService);
+
+        // 调用：沙箱关闭了文件读取，没有快照，仍提供 read_skill
+        sandbox.setReadEnabled(false);
+        when(skillService.getUsableSkillList(context.getAgent(), USER_ID))
+                .thenReturn(Collections.singletonList(buildSkill()));
+        List<ToolCallback> callbacks = skillToolProvider.getToolCallbacks(context);
+        assertEquals(1, callbacks.size());
+        assertEquals(AiSkillToolCallback.NAME, callbacks.get(0).getToolDefinition().name());
     }
 
     @Test

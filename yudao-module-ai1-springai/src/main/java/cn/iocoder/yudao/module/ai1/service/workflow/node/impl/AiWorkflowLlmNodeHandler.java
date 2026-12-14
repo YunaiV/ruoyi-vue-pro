@@ -15,6 +15,7 @@ import cn.iocoder.yudao.module.ai1.service.requestlog.advisor.AiRequestLogAdviso
 import cn.iocoder.yudao.module.ai1.service.requestlog.dto.AiRequestLogCreateReqDTO;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraphParser;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraph;
+import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowStructuredOutputUtils;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeContext;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeHandler;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeResult;
@@ -45,8 +46,10 @@ import static cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraph
 /**
  * AI 工作流「大模型」节点处理器：用 ai1 模型管理中的对话模型，非流式调用一次
  *
- * 配置：modelId、systemPrompt、userPrompt、temperature、maxTokens、timeoutSeconds、maxRetries；
- * 输入快照：渲染后的提示词与模型参数；输出 {"text": 回复, "usage": {promptTokens, completionTokens, totalTokens}}；
+ * 配置：modelId、systemPrompt、userPrompt、temperature、maxTokens、structuredOutput、timeoutSeconds、maxRetries；
+ * 输入快照：渲染后的提示词与模型参数，开启结构化输出时带上 JSON Schema；
+ * 输出 {"text": 回复, "usage": {promptTokens, completionTokens, totalTokens}}，
+ * 开启结构化输出时多一个 "structured": 按 JSON Schema 解析出的对象，见 {@link AiWorkflowStructuredOutputUtils}；
  * 每次调用（含重试的每次尝试）写一条请求日志，业务类型为工作流、业务编号为运行编号
  *
  * @author 芋道源码
@@ -79,6 +82,7 @@ public class AiWorkflowLlmNodeHandler implements AiWorkflowNodeHandler {
         inputs.put(CONFIG_USER_PROMPT, AiWorkflowGraphParser.render(config.getString(CONFIG_USER_PROMPT), context.getState()));
         inputs.put(CONFIG_TEMPERATURE, config.getDouble(CONFIG_TEMPERATURE));
         inputs.put(CONFIG_MAX_TOKENS, config.getInteger(CONFIG_MAX_TOKENS));
+        inputs.put(CONFIG_STRUCTURED_OUTPUT, AiWorkflowStructuredOutputUtils.getSchema(config));
         return inputs;
     }
 
@@ -99,14 +103,17 @@ public class AiWorkflowLlmNodeHandler implements AiWorkflowNodeHandler {
 
         // 2. 构建 Prompt：温度、最大 Token 数为空时使用模型配置
         List<Message> messages = new ArrayList<>();
-        String systemPrompt = (String) inputs.get(CONFIG_SYSTEM_PROMPT);
+        // 开启结构化输出时，把 JSON Schema 追加到系统提示词
+        String schema = (String) inputs.get(CONFIG_STRUCTURED_OUTPUT);
+        String systemPrompt = AiWorkflowStructuredOutputUtils.appendInstruction((String) inputs.get(CONFIG_SYSTEM_PROMPT), schema);
         if (StrUtil.isNotBlank(systemPrompt)) {
             messages.add(new SystemMessage(systemPrompt));
         }
         messages.add(new UserMessage(userPrompt));
         ChatOptions options = AiChatUtils.buildChatOptions(platform, model.getModel(),
                 ObjUtil.defaultIfNull((Double) inputs.get(CONFIG_TEMPERATURE), model.getTemperature()),
-                ObjUtil.defaultIfNull((Integer) inputs.get(CONFIG_MAX_TOKENS), model.getMaxOutputTokens()));
+                ObjUtil.defaultIfNull((Integer) inputs.get(CONFIG_MAX_TOKENS), model.getMaxOutputTokens()),
+                null, null, false, null, model.getTopP(), model.getTopK());
         Prompt prompt = new Prompt(messages, options);
 
         // 3. 调用模型，并记录请求日志
@@ -133,6 +140,9 @@ public class AiWorkflowLlmNodeHandler implements AiWorkflowNodeHandler {
         Map<String, Object> outputs = new LinkedHashMap<>();
         outputs.put(OUTPUT_TEXT, text);
         outputs.put(OUTPUT_USAGE, usage);
+        if (schema != null) {
+            outputs.put(OUTPUT_STRUCTURED, AiWorkflowStructuredOutputUtils.parse(text, schema));
+        }
         return AiWorkflowNodeResult.of(outputs);
     }
 

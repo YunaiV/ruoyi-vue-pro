@@ -140,7 +140,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         assertEquals(60000L, mcp.getRequestTimeoutMs());
         // 允许的工具与服务端实时返回的工具快照一并保存
         assertEquals(List.of("search"), mcp.getAllowedTools());
-        assertEquals(List.of("search", "fetch"), mcp.getSnapshotTools().stream().map(AiMcpDO.Tool::getName).toList());
+        assertEquals(List.of("search", "fetch"), mcp.getToolSchemas().stream().map(AiMcpDO.Tool::getName).toList());
         // 按提交的连接配置实时测试（而不是客户端提交的工具清单）
         verify(mcpService).testConnect(argThat(arg -> "http://127.0.0.1:9/mcp".equals(arg.getUrl())
                 && Map.of("Authorization", "Bearer x").equals(arg.getHeaders())));
@@ -334,7 +334,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         assertEquals("新名称", dbMcp.getName());
         assertEquals("http://new/mcp", dbMcp.getUrl());
         assertEquals(OWNER_ID, dbMcp.getUserId()); // 归属不变
-        assertNull(dbMcp.getSnapshotTools());
+        assertNull(dbMcp.getToolSchemas());
         assertTrue(dbMcp.getAllowedTools().isEmpty());
         assertNoFailure(mcp.getId());
         verify(mcpService, never()).testConnect(any());
@@ -355,7 +355,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
                 .setAllowedTools(List.of("new_tool")), OWNER_ID);
         AiMcpDO dbMcp = mcpMapper.selectById(mcp.getId());
         assertEquals("http://new/mcp", dbMcp.getUrl());
-        assertEquals(List.of("fetch", "new_tool"), dbMcp.getSnapshotTools().stream().map(AiMcpDO.Tool::getName).toList());
+        assertEquals(List.of("fetch", "new_tool"), dbMcp.getToolSchemas().stream().map(AiMcpDO.Tool::getName).toList());
         assertEquals(List.of("new_tool"), dbMcp.getAllowedTools());
         verify(mcpService, times(2)).testConnect(argThat(arg -> "http://new/mcp".equals(arg.getUrl())));
     }
@@ -381,7 +381,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         mcpService.updateMcpMy(buildHttpReqVO().setId(mcp.getId()).setHeaders(Map.of("Authorization", "Bearer new")), OWNER_ID);
 
         AiMcpDO dbMcp = mcpMapper.selectById(mcp.getId());
-        assertNull(dbMcp.getSnapshotTools());
+        assertNull(dbMcp.getToolSchemas());
         assertTrue(dbMcp.getAllowedTools().isEmpty());
     }
 
@@ -393,7 +393,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         mcpService.updateMcpMy(buildHttpReqVO().setId(mcp.getId()).setName("改名").setDescription("描述")
                 .setRequestTimeoutMs(30000L), OWNER_ID);
         AiMcpDO dbMcp = mcpMapper.selectById(mcp.getId());
-        assertEquals(2, dbMcp.getSnapshotTools().size());
+        assertEquals(2, dbMcp.getToolSchemas().size());
         assertEquals(List.of("search"), dbMcp.getAllowedTools());
         assertEquals(30000L, dbMcp.getRequestTimeoutMs());
 
@@ -424,7 +424,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         mcpService.updateMcpMy(buildHttpReqVO().setId(mcp.getId()).setAllowedTools(List.of("search", "new_tool")), OWNER_ID);
         AiMcpDO dbMcp = mcpMapper.selectById(mcp.getId());
         assertEquals(List.of("search", "new_tool"), dbMcp.getAllowedTools());
-        assertEquals(List.of("search", "new_tool"), dbMcp.getSnapshotTools().stream().map(AiMcpDO.Tool::getName).toList());
+        assertEquals(List.of("search", "new_tool"), dbMcp.getToolSchemas().stream().map(AiMcpDO.Tool::getName).toList());
     }
 
     @Test
@@ -441,7 +441,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         assertEquals(oldMcp.getUrl(), dbMcp.getUrl());
         assertEquals(oldMcp.getConfig(), dbMcp.getConfig());
         assertEquals(oldMcp.getStatus(), dbMcp.getStatus());
-        assertEquals(2, dbMcp.getSnapshotTools().size());
+        assertEquals(2, dbMcp.getToolSchemas().size());
         assertTrue(hasFailure(mcpService, mcp.getId()));
 
         // allowedTools 为空列表：清空
@@ -481,6 +481,32 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         assertServiceException(() -> mcpService.updateMcpMy(new AiMcpSaveReqVO().setId(noTools.getId())
                 .setAllowedTools(List.of("search")), OWNER_ID), MCP_ALLOWED_TOOL_INVALID, "search");
         assertEquals(List.of("search"), mcpMapper.selectById(mcp.getId()).getAllowedTools());
+    }
+
+    @Test
+    public void testUpdateMcpMy_confirmTools() {
+        AiMcpDO mcp = insertMcpWithTools(OWNER_ID);
+
+        // 需确认的工具必须在允许的工具内
+        assertServiceException(() -> mcpService.updateMcpMy(new AiMcpSaveReqVO().setId(mcp.getId())
+                .setAllowedTools(List.of("search")).setConfirmTools(List.of("fetch")), OWNER_ID),
+                MCP_CONFIRM_TOOL_INVALID, "fetch");
+        // 允许的工具、需确认的工具一起更新
+        mcpService.updateMcpMy(new AiMcpSaveReqVO().setId(mcp.getId())
+                .setAllowedTools(List.of("search", "fetch")).setConfirmTools(List.of("search", "fetch")), OWNER_ID);
+        assertEquals(List.of("search", "fetch"), mcpMapper.selectById(mcp.getId()).getConfirmTools());
+
+        // 需确认的工具不传：沿用已保存的，并去掉不再允许的工具
+        mcpService.updateMcpMy(new AiMcpSaveReqVO().setId(mcp.getId()).setAllowedTools(List.of("fetch")), OWNER_ID);
+        AiMcpDO dbMcp = mcpMapper.selectById(mcp.getId());
+        assertEquals(List.of("fetch"), dbMcp.getAllowedTools());
+        assertEquals(List.of("fetch"), dbMcp.getConfirmTools());
+
+        // 需确认的工具为空列表：清空
+        mcpService.updateMcpMy(new AiMcpSaveReqVO().setId(mcp.getId()).setConfirmTools(List.of()), OWNER_ID);
+        dbMcp = mcpMapper.selectById(mcp.getId());
+        assertEquals(List.of("fetch"), dbMcp.getAllowedTools());
+        assertTrue(dbMcp.getConfirmTools().isEmpty());
     }
 
     @ParameterizedTest
@@ -625,7 +651,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
         mcpService.testMcpConnect(buildTestReqVO().setUrl("http://draft/mcp"));
         AiMcpDO dbMcp = mcpMapper.selectById(mcp.getId());
         assertEquals(oldMcp.getUrl(), dbMcp.getUrl());
-        assertEquals(oldMcp.getSnapshotTools(), dbMcp.getSnapshotTools());
+        assertEquals(oldMcp.getToolSchemas(), dbMcp.getToolSchemas());
         assertEquals(oldMcp.getAllowedTools(), dbMcp.getAllowedTools());
     }
 
@@ -1430,7 +1456,7 @@ public class AiMcpServiceImplTest extends BaseDbUnitTest {
      */
     private AiMcpDO insertMcpWithTools(Long userId) {
         AiMcpDO mcp = insertMcp(userId, false, CommonStatusEnum.ENABLE.getStatus());
-        mcp.setSnapshotTools(List.of(new AiMcpDO.Tool("search", "搜索"), new AiMcpDO.Tool("fetch", "抓取")))
+        mcp.setToolSchemas(List.of(new AiMcpDO.Tool("search", "搜索"), new AiMcpDO.Tool("fetch", "抓取")))
                 .setAllowedTools(List.of("search"));
         mcpMapper.updateById(mcp);
         return mcp;

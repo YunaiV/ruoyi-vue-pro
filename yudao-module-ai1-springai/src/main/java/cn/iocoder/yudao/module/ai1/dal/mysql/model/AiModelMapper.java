@@ -50,6 +50,8 @@ public interface AiModelMapper extends BaseMapperX<AiModelDO> {
                 .set(model.getDescription() == null, AiModelDO::getDescription, null, JDBC_TYPE_VARCHAR)
                 .set(model.getIconUrl() == null, AiModelDO::getIconUrl, null, JDBC_TYPE_VARCHAR)
                 .set(model.getTemperature() == null, AiModelDO::getTemperature, null, JDBC_TYPE_DOUBLE)
+                .set(model.getTopP() == null, AiModelDO::getTopP, null, JDBC_TYPE_DOUBLE)
+                .set(model.getTopK() == null, AiModelDO::getTopK, null, JDBC_TYPE_INTEGER)
                 .set(model.getMaxOutputTokens() == null, AiModelDO::getMaxOutputTokens, null, JDBC_TYPE_INTEGER)
                 .set(model.getContextTokens() == null, AiModelDO::getContextTokens, null, JDBC_TYPE_INTEGER)
                 .set(model.getInputModalities() == null, AiModelDO::getInputModalities, null, JDBC_TYPE_VARCHAR)

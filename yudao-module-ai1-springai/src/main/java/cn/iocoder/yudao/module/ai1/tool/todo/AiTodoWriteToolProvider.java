@@ -21,7 +21,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * 计划清单的工具提供者：复用自有 Agent Utils 的 {@link TodoWriteTool}（清单结构、状态与校验），提供 todo_write
+ * 任务清单的工具提供者：复用自有 Agent Utils 的 {@link TodoWriteTool}（清单结构、状态与校验），提供 todo_write
  *
  * 1. 每次调用提交完整清单，覆盖上一次；清单快照随本次 tool 分块保存，前端展示当前回复里最新的一份
  * 2. 只在本轮回复内有效，不跨轮保存；业务预算（条数、长度）在库的校验之后检查
@@ -38,7 +38,7 @@ public class AiTodoWriteToolProvider implements AiToolProvider {
     /**
      * 工具标题
      */
-    public static final String TITLE = "更新计划";
+    public static final String TITLE = "更新任务";
 
     /**
      * 事项数上限
@@ -56,10 +56,10 @@ public class AiTodoWriteToolProvider implements AiToolProvider {
     /**
      * 更新成功的返回值，与库的返回语义一致
      */
-    static final String SUCCESS_RESULT = "计划已更新。请继续按计划推进，并及时更新各事项的状态。";
+    static final String SUCCESS_RESULT = "任务已更新。请继续按任务清单推进，并及时更新各事项的状态。";
 
     private static final String DESCRIPTION = """
-            创建并维护本次回复的计划清单，让用户看到进度。用于需要 3 步及以上的复杂任务，简单任务不要使用。
+            创建并维护本次回复的任务清单，让用户看到进度。用于需要 3 步及以上的复杂任务，简单任务不要使用。
             使用说明：
             - 每次提交完整清单，覆盖上一次；每项包含 content（要做的事）、activeForm（进行中的描述）、status（pending、in_progress、completed）
             - 同一时间最多一项 in_progress；开始一项前标记为 in_progress，完成后立即标记为 completed
@@ -70,8 +70,9 @@ public class AiTodoWriteToolProvider implements AiToolProvider {
 
     @Override
     public List<ToolCallback> getToolCallbacks(AiToolContext context) {
-        // 未开启时不提供（配置有默认值，不为空）
-        if (!aiProperties.getSession().getTool().getTodoWriteEnabled()) {
+        // 全局未开启、或 Agent 关闭了任务时不提供（全局配置有默认值，不为空）
+        if (!aiProperties.getSession().getTool().getTaskEnabled()
+                || (context.getAgent() != null && Boolean.FALSE.equals(context.getAgent().getTaskEnabled()))) {
             return Collections.emptyList();
         }
         // 每轮一个库工具实例：handler 闭包捕获本轮的工具上下文
@@ -102,7 +103,7 @@ public class AiTodoWriteToolProvider implements AiToolProvider {
         // 1. 校验条数
         List<TodoWriteTool.Todos.TodoItem> items = todos != null ? CollUtil.emptyIfNull(todos.todos()) : Collections.emptyList();
         if (items.size() > TODO_MAX_COUNT) {
-            throw new IllegalArgumentException("计划最多 " + TODO_MAX_COUNT + " 项");
+            throw new IllegalArgumentException("任务最多 " + TODO_MAX_COUNT + " 项");
         }
         List<AiSessionMessageDO.Todo> result = new ArrayList<>(items.size());
         int total = 0;
@@ -115,7 +116,7 @@ public class AiTodoWriteToolProvider implements AiToolProvider {
         }
         // 3. 校验总长
         if (total > TOTAL_MAX_LENGTH) {
-            throw new IllegalArgumentException("计划的文字总长不能超过 " + TOTAL_MAX_LENGTH + " 个字符");
+            throw new IllegalArgumentException("任务的文字总长不能超过 " + TOTAL_MAX_LENGTH + " 个字符");
         }
         return result;
     }

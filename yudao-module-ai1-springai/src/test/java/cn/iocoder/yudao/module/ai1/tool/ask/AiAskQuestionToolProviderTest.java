@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.ai1.tool.ask;
 
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
+import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionMessageDO;
 import cn.iocoder.yudao.module.ai1.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai1.tool.AiToolContext;
@@ -52,6 +53,11 @@ public class AiAskQuestionToolProviderTest {
         assertTrue(schema.get("properties").has("questions"));
         assertFalse(schema.get("properties").has("answers"));
         schema.path("required").forEach(item -> assertNotEquals("answers", item.asText()));
+
+        // Agent 关闭了向用户提问：不提供；没有设置（历史数据）时按开启
+        assertTrue(provider.getToolCallbacks(AiToolContext.builder()
+                .agent(new AiAgentDO().setAskQuestionEnabled(false)).build()).isEmpty());
+        assertEquals(1, provider.getToolCallbacks(AiToolContext.builder().agent(new AiAgentDO()).build()).size());
     }
 
     @Test

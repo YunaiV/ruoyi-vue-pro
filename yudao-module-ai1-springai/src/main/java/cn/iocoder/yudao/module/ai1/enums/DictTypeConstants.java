@@ -20,4 +20,25 @@ public interface DictTypeConstants {
     String AI_SANDBOX_BACKEND_TYPE = "ai1_sandbox_backend_type"; // 沙箱执行后端
     String AI_SANDBOX_INSTANCE_STATUS = "ai1_sandbox_instance_status"; // 沙箱实例状态
 
+    // ========== AI 内容安全 ==========
+    String AI_SENSITIVE_WORD_ACTION = "ai1_sensitive_word_action"; // 敏感词命中动作
+
+    // ========== AI Hook ==========
+    String AI_HOOK_TYPE = "ai1_hook_type"; // Hook 类型
+
+    // ========== AI 消息渠道 ==========
+    String AI_CHANNEL_TYPE = "ai1_channel_type"; // 渠道类型
+    String AI_CHANNEL_HEALTH_STATUS = "ai1_channel_health_status"; // 渠道连接状态
+
+    // ========== AI Agent ==========
+    String AI_TOOL_CHOICE_STRATEGY = "ai1_tool_choice_strategy"; // 工具选择策略
+    String AI_AGENT_MODE = "ai1_agent_mode"; // Agent 类型
+    String AI_A2A_TYPE = "ai1_a2a_type"; // 远端 A2A 的连接方式
+
+    // ========== AI 定时任务 ==========
+    String AI_AUTOMATION_TARGET_TYPE = "ai1_automation_target_type"; // 定时任务目标类型
+    String AI_AUTOMATION_STATUS = "ai1_automation_status"; // 定时任务状态
+    String AI_AUTOMATION_TRIGGER_MODE = "ai1_automation_trigger_mode"; // 定时任务触发方式
+    String AI_AUTOMATION_LOG_STATUS = "ai1_automation_log_status"; // 定时任务执行状态
+
 }

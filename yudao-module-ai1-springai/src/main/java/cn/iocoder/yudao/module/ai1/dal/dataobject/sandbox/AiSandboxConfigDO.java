@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import cn.iocoder.yudao.framework.mybatis.core.type.StringListTypeHandler;
 import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
 import lombok.*;
 
@@ -41,11 +42,7 @@ public class AiSandboxConfigDO extends TenantBaseDO {
      */
     private Integer backendType;
     /**
-     * 容器镜像：Docker 必填，镜像需要 POSIX shell 与 sleep；改镜像只影响之后新建的容器
-     */
-    private String image;
-    /**
-     * 后端参数：由容器供应层在 docker run 时应用
+     * 后端参数：Docker 的镜像与资源限制，由容器供应层在 docker run 时应用；其它后端为空
      */
     @TableField(typeHandler = JacksonTypeHandler.class)
     private BackendConfig backendConfig;
@@ -79,6 +76,24 @@ public class AiSandboxConfigDO extends TenantBaseDO {
      * 枚举 {@link CommonStatusEnum}；新增默认关闭
      */
     private Integer status;
+    /**
+     * 是否提供命令执行工具（Bash、BashOutput、KillShell）；关闭后技能说明里不再引导用 Bash 运行脚本
+     */
+    private Boolean shellEnabled;
+    /**
+     * 是否提供文件读取工具（Read）；关闭后技能改由 read_skill 从数据库读取
+     */
+    private Boolean readEnabled;
+    /**
+     * 是否提供文件写入工具（Write、Edit）；关闭后是只读沙箱
+     */
+    private Boolean writeEnabled;
+    /**
+     * 允许执行的命令名列表，例如说 python3、node、ls；为空表示不限制。
+     * 非空时逐段校验命令行（管道、&&、|| 、; 分隔的每一段）的命令名，并拒绝命令替换
+     */
+    @TableField(typeHandler = StringListTypeHandler.class)
+    private List<String> allowedShellCommands;
 
     /**
      * 后端参数
@@ -89,6 +104,10 @@ public class AiSandboxConfigDO extends TenantBaseDO {
     @Builder
     public static class BackendConfig {
 
+        /**
+         * 容器镜像：Docker 必填，镜像需要 POSIX shell 与 sleep；改镜像只影响之后新建的容器
+         */
+        private String image;
         /**
          * CPU 上限，对应 docker run --cpus；为空时使用默认值
          */

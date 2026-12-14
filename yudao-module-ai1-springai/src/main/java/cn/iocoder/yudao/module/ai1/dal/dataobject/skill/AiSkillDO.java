@@ -15,6 +15,7 @@ import lombok.*;
  *
  * @author 芋道源码
  */
+// TODO @yunai：评估后续要不要支持 skill_tools（技能联动挂载工具：Agent 绑定技能时，自动带上技能声明的工具）
 @TableName("ai1_skill")
 @KeySequence("ai1_skill_seq") // 用于 Oracle、PostgreSQL、Kingbase、DB2、H2 数据库的主键自增。如果是 MySQL 等数据库，可不写。
 @Data

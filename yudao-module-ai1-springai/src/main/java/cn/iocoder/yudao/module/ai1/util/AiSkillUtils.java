@@ -12,6 +12,7 @@ import lombok.experimental.Accessors;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.net.URI;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.CharacterCodingException;
@@ -29,12 +30,15 @@ import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SKILL_FILE_SK
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SKILL_IMPORT_INVALID;
 
 /**
- * AI 技能工具类：技能文件的限制常量、SKILL.md 头信息的解析与校验，以及技能 ZIP 包的解析
+ * AI 技能工具类：技能文件的限制常量、SKILL.md 头信息的解析与校验，以及技能 ZIP 包、Git 仓库文件的解析
  *
  * ZIP 包：单包单技能，只在内存中解析，不写磁盘
  * 1. 根级必须有 SKILL.md，允许被单一顶层目录包裹；头信息 name、description 必须齐全
  * 2. 只接受 UTF-8 文本文件（md、txt、json、yaml、yml、csv）；拒绝路径穿越、绝对路径、反斜杠、符号链接、重复条目
  * 3. 限制压缩包大小、条目数、目录深度，并按实际解压字节限制单文件与合计，防止压缩炸弹
+ *
+ * Git 仓库：文件由调用方从仓库读出后传入，校验与 ZIP 包一致；
+ * 区别是仓库里常带有技能用不到的文件（脚本、图片、许可证），类型不支持的文件由调用方跳过并告知用户，不整体拒绝
  *
  * @author 芋道源码
  */
@@ -78,6 +82,10 @@ public final class AiSkillUtils {
      * SKILL.md 头信息 description 的最大长度
      */
     public static final int DESCRIPTION_MAX_LENGTH = 1024;
+    /**
+     * 版本的最大长度，与 {@link cn.iocoder.yudao.module.ai1.dal.dataobject.skill.AiSkillDO#getVersion()} 的字段长度一致
+     */
+    public static final int VERSION_MAX_LENGTH = 32;
 
     /**
      * 压缩包的最大字节数：4 MB
@@ -86,7 +94,7 @@ public final class AiSkillUtils {
     /**
      * 压缩包的最大条目数（含目录）
      */
-    static final int ENTRY_COUNT_MAX = 200;
+    public static final int ENTRY_COUNT_MAX = 200;
     /**
      * 路径的最大层级数（含文件名）
      */
@@ -110,7 +118,7 @@ public final class AiSkillUtils {
     private static final Pattern NAME_PATTERN = Pattern.compile("^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$");
 
     /**
-     * ZIP 包的解析结果
+     * ZIP 包、Git 仓库文件的解析结果
      */
     @Value
     @Accessors(fluent = true)
@@ -124,6 +132,10 @@ public final class AiSkillUtils {
          * 头信息中的 description
          */
         String description;
+        /**
+         * 头信息中的 version；没有写、或超过长度上限时为 null
+         */
+        String version;
         /**
          * 目录相对路径（含文件的上级目录），按层级由浅到深
          */
@@ -305,12 +317,132 @@ public final class AiSkillUtils {
             }
         }
 
-        // 4. 校验文本文件、SKILL.md
+        // 4. 校验文本文件、SKILL.md，汇总目录
+        return buildParsedSkill(relativeFiles, relativeDirectories, "解压后根级必须有 SKILL.md");
+    }
+
+    // ========== Git 仓库 ==========
+
+    /**
+     * 判断文件是否为允许导入的类型，见 {@link #FILE_TYPES}
+     *
+     * @param path 文件路径
+     * @return 是否允许
+     */
+    public static boolean isFileTypeSupported(String path) {
+        return FILE_TYPES.contains(StrUtil.nullToEmpty(FileUtil.getSuffix(path)).toLowerCase(Locale.ROOT));
+    }
+
+    /**
+     * 解析从 Git 仓库读出的技能文件：路径、数量、大小、文本、SKILL.md 的校验与 ZIP 包一致
+     *
+     * @param files 文件，key 为相对技能目录的路径；调用方已去掉类型不支持的文件
+     * @return 解析结果
+     */
+    public static ParsedSkill parseFiles(Map<String, byte[]> files) {
+        // 1. 校验路径、数量、大小
+        Map<String, byte[]> validFiles = new LinkedHashMap<>();
+        Set<String> seen = new HashSet<>();
+        long total = 0;
+        for (Map.Entry<String, byte[]> entry : files.entrySet()) {
+            String path = normalizePath(entry.getKey());
+            if (path == null) { // 系统附带的元数据，例如 .DS_Store
+                continue;
+            }
+            if (validFiles.size() >= ENTRY_COUNT_MAX) {
+                throw exception(SKILL_IMPORT_INVALID, StrUtil.format("文件数不能超过 {} 个", ENTRY_COUNT_MAX));
+            }
+            if (!seen.add(path.toLowerCase(Locale.ROOT))) {
+                throw exception(SKILL_IMPORT_INVALID, StrUtil.format("存在仅大小写不同的路径({})", path));
+            }
+            if (entry.getValue().length > FILE_SIZE_MAX) {
+                throw exception(SKILL_IMPORT_INVALID, StrUtil.format("文件({})不能超过 {} KB", path, FILE_SIZE_MAX / 1024));
+            }
+            total += entry.getValue().length;
+            if (total > TOTAL_SIZE_MAX) {
+                throw exception(SKILL_IMPORT_INVALID, StrUtil.format("文件合计不能超过 {} MB", TOTAL_SIZE_MAX / 1024 / 1024));
+            }
+            validFiles.put(path, entry.getValue());
+        }
+
+        // 2. 校验文本文件、SKILL.md，汇总目录
+        return buildParsedSkill(validFiles, Collections.emptySet(), "该目录下必须有 SKILL.md");
+    }
+
+    /**
+     * 校验 Git 仓库地址：只允许 http / https，不允许在地址里携带用户名、密码
+     *
+     * 与远程 MCP 的口径一致：允许访问内网的 Git 服务，不做地址分类限制
+     *
+     * @param url 仓库地址
+     * @return 去掉首尾空白的地址
+     */
+    public static String validateGitUrl(String url) {
+        String value = StrUtil.trimToEmpty(url);
+        URI uri;
+        try {
+            uri = URI.create(value);
+        } catch (IllegalArgumentException e) {
+            throw exception(SKILL_IMPORT_INVALID, "仓库地址不正确：只支持 http / https 地址");
+        }
+        if (!StrUtil.equalsAnyIgnoreCase(uri.getScheme(), "http", "https")) {
+            throw exception(SKILL_IMPORT_INVALID, "仓库地址只支持 http / https");
+        }
+        if (StrUtil.isBlank(uri.getHost())) {
+            throw exception(SKILL_IMPORT_INVALID, "仓库地址缺少主机名");
+        }
+        if (uri.getRawUserInfo() != null) {
+            throw exception(SKILL_IMPORT_INVALID, "仓库地址不允许携带用户名、密码，私有仓库请填写访问令牌");
+        }
+        return value;
+    }
+
+    /**
+     * 规范化 Git 仓库里的子目录：去掉首尾的 /，拒绝反斜杠、.、..、空路径段
+     *
+     * @param directory 子目录；为空表示仓库根目录
+     * @return 规范化后的子目录，不带首尾的 /；仓库根目录返回空串
+     */
+    public static String normalizeGitDirectory(String directory) {
+        String value = StrUtil.trimToEmpty(directory);
+        while (value.startsWith("/")) {
+            value = value.substring(1);
+        }
+        while (value.endsWith("/")) {
+            value = value.substring(0, value.length() - 1);
+        }
+        if (value.isEmpty()) {
+            return "";
+        }
+        if (value.contains("\\")) {
+            throw exception(SKILL_IMPORT_INVALID, StrUtil.format("子目录({})不正确：请使用 / 分隔", directory));
+        }
+        for (String segment : value.split("/", -1)) {
+            if (StrUtil.isEmpty(segment) || StrUtil.equalsAny(segment, ".", "..")
+                    || segment.chars().anyMatch(Character::isISOControl)) {
+                throw exception(SKILL_IMPORT_INVALID, StrUtil.format("子目录({})不正确", directory));
+            }
+        }
+        return value;
+    }
+
+    // ========== 公共 ==========
+
+    /**
+     * 校验文本文件与 SKILL.md，汇总目录，得到解析结果
+     *
+     * @param files          文件，key 为相对技能根目录的路径，已校验路径、大小
+     * @param directories    显式的目录路径
+     * @param skillMdMissing 根级没有 SKILL.md 时的提示
+     * @return 解析结果
+     */
+    private static ParsedSkill buildParsedSkill(Map<String, byte[]> files, Set<String> directories,
+                                                String skillMdMissing) {
+        // 1. 校验文本文件、SKILL.md
         List<ParsedFile> parsedFiles = new ArrayList<>();
-        for (Map.Entry<String, byte[]> entry : relativeFiles.entrySet()) {
+        for (Map.Entry<String, byte[]> entry : files.entrySet()) {
             String path = entry.getKey();
-            String fileType = StrUtil.nullToEmpty(FileUtil.getSuffix(path)).toLowerCase(Locale.ROOT);
-            if (!FILE_TYPES.contains(fileType)) {
+            if (!isFileTypeSupported(path)) {
                 throw exception(SKILL_IMPORT_INVALID, StrUtil.format("文件({})类型不支持，只允许 {} 文本文件", path,
                         String.join("、", FILE_TYPES)));
             }
@@ -318,7 +450,7 @@ public final class AiSkillUtils {
         }
         parsedFiles.sort(Comparator.comparing(ParsedFile::path));
         ParsedFile skillFile = parsedFiles.stream().filter(file -> AiSkillFileDO.NAME_SKILL.equals(file.path()))
-                .findFirst().orElseThrow(() -> exception(SKILL_IMPORT_INVALID, "解压后根级必须有 SKILL.md"));
+                .findFirst().orElseThrow(() -> exception(SKILL_IMPORT_INVALID, skillMdMissing));
         Map<String, String> frontmatter = parseFrontmatter(skillFile.content());
         String name = StrUtil.trim(frontmatter.get("name"));
         if (StrUtil.isBlank(name) || name.length() > SKILL_NAME_MAX_LENGTH
@@ -326,11 +458,16 @@ public final class AiSkillUtils {
             throw exception(SKILL_IMPORT_INVALID, "SKILL.md 头信息的 name 仅支持英文字母、数字、中划线，且不超过 100 个字符");
         }
         String description = validateFrontmatter(name, skillFile.content());
+        // 版本只作文本标记：没有写、或过长时不取
+        String version = StrUtil.trim(frontmatter.get("version"));
+        if (StrUtil.isBlank(version) || version.length() > VERSION_MAX_LENGTH) {
+            version = null;
+        }
 
-        // 5. 汇总目录：显式目录 + 文件的上级目录，按层级由浅到深
+        // 2. 汇总目录：显式目录 + 文件的上级目录，按层级由浅到深
         Set<String> allDirectories = new TreeSet<>(Comparator.comparingInt((String p) -> StrUtil.count(p, '/'))
                 .thenComparing(Comparator.naturalOrder()));
-        allDirectories.addAll(relativeDirectories);
+        allDirectories.addAll(directories);
         for (ParsedFile file : parsedFiles) {
             int index = file.path().lastIndexOf('/');
             while (index > 0) {
@@ -339,7 +476,7 @@ public final class AiSkillUtils {
             }
         }
         validateNoConflict(allDirectories, parsedFiles);
-        return new ParsedSkill(name, description, new ArrayList<>(allDirectories), parsedFiles);
+        return new ParsedSkill(name, description, version, new ArrayList<>(allDirectories), parsedFiles);
     }
 
     /**

@@ -42,7 +42,7 @@ import static org.mockito.Mockito.*;
 /**
  * {@link AiSandboxToolProvider}、{@link AiSandboxToolCallback}、{@link AiSandboxDockerFileToolCallback} 的单元测试：
  * 覆盖 Docker 与 Runner 的工具集合、Docker 文件工具在容器内执行（不在宿主 JVM 中访问挂载目录）、读写范围、
- * 技能清单提示词、后台命令登记、结果中的宿主路径替换，以及每次调用前的权限复核
+ * 技能清单提示词、后台命令登记、结果中的宿主路径替换、工具开关与允许执行的命令，以及每次调用前的权限复核
  *
  * @author 芋道源码
  */
@@ -79,7 +79,7 @@ public class AiSandboxToolProviderTest {
         context = buildContext(AiSandboxRuntimeBO.builder().tenantId(TENANT_ID).userId(USER_ID).sandboxConfigId(CONFIG_ID)
                 .backendType(AiSandboxBackendTypeEnum.DOCKER.getType()).instanceId(12L)
                 .containerId("cid-1").workspacePath(workspace).sessionWorkspacePath(workspace).sessionId(34L)
-                .containerWorkingDirectory("/workspace").build());
+                .containerWorkingDirectory("/workspace").shellEnabled(true).readEnabled(true).writeEnabled(true).build());
     }
 
     @Test
@@ -225,7 +225,8 @@ public class AiSandboxToolProviderTest {
         AiSandboxRuntimeBO sandbox = AiSandboxRuntimeBO.builder().tenantId(TENANT_ID).userId(USER_ID).sandboxConfigId(CONFIG_ID)
                 .backendType(AiSandboxBackendTypeEnum.DOCKER.getType())
                 .instanceId(12L).containerId("cid-1").shared(true).sessionId(34L).workspacePath(mount)
-                .sessionWorkspacePath(sessionDir).containerWorkingDirectory("/workspace/34").build();
+                .sessionWorkspacePath(sessionDir).containerWorkingDirectory("/workspace/34")
+                .shellEnabled(true).readEnabled(true).writeEnabled(true).build();
         AiToolContext sharedContext = buildContext(sandbox);
         List<ToolCallback> callbacks = provider.getToolCallbacks(sharedContext);
 
@@ -273,11 +274,11 @@ public class AiSandboxToolProviderTest {
         Path skillRoot = snapshot.getParent().getParent();
         Path outside = Files.writeString(tempDir.resolve("outside.txt"), "outside", StandardCharsets.UTF_8);
         AiSandboxRuntimeBO sandbox = AiSandboxRuntimeBO.builder().tenantId(TENANT_ID).userId(USER_ID).sandboxConfigId(CONFIG_ID)
-                .backendType(AiSandboxBackendTypeEnum.RUNNER.getType()).instanceId(56L).sessionId(56L)
+                .backendType(AiSandboxBackendTypeEnum.RUNNER_LOCAL.getType()).instanceId(56L).sessionId(56L)
                 .workspacePath(sessionDir).sessionWorkspacePath(sessionDir).containerWorkingDirectory(sessionDir.toString())
                 .skillSnapshot(AiSandboxSkillSnapshotBO.builder().hostPath(skillRoot).path(skillRoot.toString())
                         .skills(List.of(new AiSkillDO().setId(1L).setName("demo"))).descriptions(Map.of()).build())
-                .build();
+                .shellEnabled(true).readEnabled(true).writeEnabled(true).build();
         AiToolContext runnerContext = buildContext(sandbox);
         List<ToolCallback> callbacks = provider.getToolCallbacks(runnerContext);
         Map<String, ToolCallback> tools = convertMap(callbacks, callback -> callback.getToolDefinition().name());
@@ -341,6 +342,134 @@ public class AiSandboxToolProviderTest {
         verifyNoInteractions(dockerClient);
         // 断言：没有实际执行，不刷新活跃时间
         verifyNoInteractions(sandboxInstanceService);
+    }
+
+    @Test
+    public void testGetSystemPrompt_allEnabled() {
+        // 断言：三个开关都开启时，独立实例的提示词与增加开关之前一致
+        assertEquals("""
+                ## 沙箱
+                你可以在本会话专属的 Linux 容器中工作：
+                - 工作目录是 /workspace，本会话的文件都放在这里；文件在本会话的后续回复中保留，其它会话看不到
+                - Bash 在容器内以非 root 用户执行命令，可用的命令行工具由镜像决定，能否访问外网由沙箱配置决定（默认禁止）；本次回复结束时，容器内仍在运行的命令会被结束
+                - Read 读取文本文件（可指定起始行与行数），Write 写入文件、Edit 替换文件中的文本，只能写入工作目录；查找、批量处理文件用 Bash
+                - 不要尝试访问容器以外的资源，也不要在文件中写入密钥""", provider.getSystemPrompt(context, provider.getToolCallbacks(context)));
+
+        // 断言：共享实例
+        AiSandboxRuntimeBO sandbox = context.getSandbox();
+        sandbox.setShared(true).setContainerWorkingDirectory("/workspace/34");
+        assertEquals("""
+                ## 沙箱
+                你可以在 Linux 容器中工作，该容器由同一用户在同一 Agent 下的多个会话共用：
+                - 本会话的工作目录是 /workspace/34，本会话的文件都放在这里，文件在本会话的后续回复中保留；/workspace 下的其它目录属于其它会话，不要读取或修改
+                - Bash 在容器内以非 root 用户执行命令，当前目录为 /workspace/34，可用的命令行工具由镜像决定，能否访问外网由沙箱配置决定（默认禁止）；本次回复结束时，本次在后台启动的命令会被结束
+                - Read 读取文本文件（可指定起始行与行数），Write 写入文件、Edit 替换文件中的文本，只能写入本会话的工作目录；查找、批量处理文件用 Bash
+                - 不要结束不属于本会话的进程，不要尝试访问容器以外的资源，也不要在文件中写入密钥""", provider.getSystemPrompt(context, provider.getToolCallbacks(context)));
+
+        // 断言：Runner
+        sandbox.setShared(false).setBackendType(AiSandboxBackendTypeEnum.RUNNER_LOCAL.getType()).setContainerWorkingDirectory(workspace.toString());
+        assertEquals(String.format("""
+                ## 执行环境
+                你可以在服务器主机（%2$s）上工作：
+                - 工作目录是 %1$s，本会话的文件都放在这里，文件在本会话的后续回复中保留
+                - Bash 通过 %3$s 执行命令，请使用该 Shell 的语法，当前目录为工作目录；本次回复结束时，本次在后台启动的命令会被结束
+                - Read 读取文本文件（可指定起始行与行数，使用绝对路径），Write 写入文件、Edit 替换文件中的文本，只能写入工作目录
+                - 只在工作目录内工作，不要读取或修改工作目录以外的文件，不要结束不是本次启动的进程，也不要在文件中写入密钥""",
+                workspace, AiSandboxRunnerShell.getOsName(), AiSandboxRunnerShell.getShellName()),
+                provider.getSystemPrompt(context, provider.getToolCallbacks(context)));
+    }
+
+    @Test
+    public void testGetToolCallbacks_toolSwitch() {
+        AiSandboxRuntimeBO sandbox = context.getSandbox();
+        sandbox.setSkillSnapshot(AiSandboxSkillSnapshotBO.builder().hostPath(tempDir.resolve("skills/12/34/abc"))
+                .path("/skills/34/abc").skills(List.of(new AiSkillDO().setId(1L).setName("demo"))).descriptions(Map.of()).build());
+
+        // 调用：关闭命令执行，只提供文件工具；提示词不介绍 Bash，也不引导运行技能脚本
+        sandbox.setShellEnabled(false);
+        List<ToolCallback> callbacks = provider.getToolCallbacks(context);
+        assertEquals(Set.of("Read", "Write", "Edit"), convertSet(callbacks, callback -> callback.getToolDefinition().name()));
+        String prompt = provider.getSystemPrompt(context, callbacks);
+        assertFalse(prompt.contains("Bash"), prompt);
+        assertTrue(prompt.contains("- Read 读取文本文件（可指定起始行与行数），Write 写入文件、Edit 替换文件中的文本，只能写入工作目录\n"), prompt);
+        assertTrue(prompt.contains("不能运行其中的脚本"), prompt);
+
+        // 调用：关闭文件写入，提示词只介绍 Bash、Read
+        sandbox.setShellEnabled(true).setWriteEnabled(false);
+        callbacks = provider.getToolCallbacks(context);
+        assertEquals(Set.of("Bash", "BashOutput", "KillShell", "Read"), convertSet(callbacks, callback -> callback.getToolDefinition().name()));
+        prompt = provider.getSystemPrompt(context, callbacks);
+        assertTrue(prompt.contains("- Read 读取文本文件（可指定起始行与行数）；查找、批量处理文件用 Bash\n"), prompt);
+        assertFalse(prompt.contains("Write") || prompt.contains("Edit"), prompt);
+
+        // 调用：关闭文件读取，提示词只介绍 Bash、Write、Edit
+        sandbox.setWriteEnabled(true).setReadEnabled(false).setSkillSnapshot(null);
+        callbacks = provider.getToolCallbacks(context);
+        assertEquals(Set.of("Bash", "BashOutput", "KillShell", "Write", "Edit"), convertSet(callbacks, callback -> callback.getToolDefinition().name()));
+        prompt = provider.getSystemPrompt(context, callbacks);
+        assertFalse(prompt.contains("Read"), prompt);
+        assertTrue(prompt.contains("- Write 写入文件、Edit 替换文件中的文本，只能写入工作目录；查找、批量处理文件用 Bash\n"), prompt);
+
+        // 调用：只开启命令执行，没有文件工具的说明
+        sandbox.setWriteEnabled(false);
+        callbacks = provider.getToolCallbacks(context);
+        assertEquals(Set.of("Bash", "BashOutput", "KillShell"), convertSet(callbacks, callback -> callback.getToolDefinition().name()));
+        prompt = provider.getSystemPrompt(context, callbacks);
+        assertTrue(prompt.contains("- Bash 在容器内"), prompt);
+        assertFalse(prompt.contains("Read") || prompt.contains("Write"), prompt);
+
+        // 调用：全部关闭，不提供工具，也不追加提示词
+        sandbox.setShellEnabled(false);
+        callbacks = provider.getToolCallbacks(context);
+        assertTrue(callbacks.isEmpty());
+        assertNull(provider.getSystemPrompt(context, callbacks));
+        verifyNoInteractions(dockerClient);
+    }
+
+    @Test
+    public void testCall_recheckToolSwitch() {
+        Map<String, ToolCallback> tools = getTools();
+        // mock 方法：管理员在回复期间关闭命令执行与文件写入
+        when(sandboxConfigService.getSandboxConfig(CONFIG_ID)).thenReturn(new AiSandboxConfigDO().setId(CONFIG_ID)
+                .setShellEnabled(false).setReadEnabled(true).setWriteEnabled(false));
+        when(dockerClient.exec(anyString(), anyString(), any(), any(), anyInt(), anyLong()))
+                .thenReturn(new AiSandboxDockerClient.ExecBytesResult(0, "hello".getBytes(StandardCharsets.UTF_8), false, "", false));
+
+        // 调用：已关闭的工具下一次调用即失效，不进入容器
+        for (String name : List.of("Bash", "BashOutput", "KillShell", "Write", "Edit")) {
+            String result = tools.get(name).call(JsonUtils.toJsonString(Map.of("command", "echo hello", "file_path", "a.txt")));
+            assertTrue(result.startsWith("Error: 沙箱配置已关闭工具 " + name), result);
+        }
+        verifyNoInteractions(dockerClient);
+        verifyNoInteractions(sandboxInstanceService);
+        // 调用：仍开启的工具照常执行
+        assertTrue(tools.get("Read").call(JsonUtils.toJsonString(Map.of("file_path", "a.txt"))).contains("hello"));
+    }
+
+    @Test
+    public void testCall_allowedShellCommands() {
+        AiSandboxRuntimeBO sandbox = context.getSandbox();
+        ToolCallback delegate = mock(ToolCallback.class);
+        when(delegate.getToolDefinition()).thenReturn(ToolDefinition.builder().name("Bash").description("").inputSchema("{}").build());
+        when(delegate.call(anyString())).thenReturn("ok");
+        AiSandboxToolCallback callback = new AiSandboxToolCallback(delegate, sandbox, sandboxConfigService, sandboxInstanceService);
+        // mock 方法：只允许 echo、ls
+        when(sandboxConfigService.getSandboxConfig(CONFIG_ID)).thenReturn(new AiSandboxConfigDO().setId(CONFIG_ID)
+                .setAllowedShellCommands(List.of("echo", "ls")));
+
+        // 调用：列表外的命令不执行，原因返回给模型
+        String result = callback.call(JsonUtils.toJsonString(Map.of("command", "echo hello && rm -rf a")));
+        assertEquals("Error: 命令 rm 不在沙箱配置允许执行的命令里，允许的命令：echo、ls", result);
+        assertTrue(callback.call(JsonUtils.toJsonString(Map.of("command", "echo $(whoami)"))).startsWith("Error: 沙箱配置限制了可执行的命令"));
+        verify(delegate, never()).call(anyString());
+        // 调用：列表内的命令照常执行；入参不是 JSON 时交给库工具自己报错
+        assertEquals("ok", callback.call(JsonUtils.toJsonString(Map.of("command", "echo hello | ls -l 2>&1"))));
+        assertEquals("ok", callback.call("not-json"));
+        verify(delegate, times(2)).call(anyString());
+
+        // 调用：其它工具不受命令列表限制
+        when(delegate.getToolDefinition()).thenReturn(ToolDefinition.builder().name("BashOutput").description("").inputSchema("{}").build());
+        assertEquals("ok", callback.call(JsonUtils.toJsonString(Map.of("command", "rm -rf a"))));
     }
 
     @Test

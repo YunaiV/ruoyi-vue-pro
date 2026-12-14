@@ -6,6 +6,7 @@ import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelDO;
+import cn.iocoder.yudao.module.ai1.enums.agent.AiAgentModeEnum;
 import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai1.enums.requestlog.AiRequestLogBizTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.requestlog.AiRequestLogStatusEnum;
@@ -19,6 +20,7 @@ import cn.iocoder.yudao.module.ai1.service.requestlog.dto.AiRequestLogCreateReqD
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraphParser;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraph;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraphValidator;
+import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowStructuredOutputUtils;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeContext;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeHandler;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeResult;
@@ -59,6 +61,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception0;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.AGENT_A2A_NOT_SUPPORTED;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.AGENT_NOT_ACCESSIBLE;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_EXECUTE_FAIL;
 import static cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraphParser.*;
@@ -66,8 +69,10 @@ import static cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraph
 /**
  * AI 工作流「Agent」节点处理器：以发起用户的身份，用 Agent 的配置（系统指令、模型、温度、最大 Token 数、工具）非流式回答一次
  *
- * 配置：agentId、prompt、timeoutSeconds；输入快照：Agent 编号、渲染后的提示、本次装配的工具名；
- * 输出 {"text": 回复, "usage": {promptTokens, completionTokens, totalTokens}}。
+ * 配置：agentId、prompt、structuredOutput、timeoutSeconds；
+ * 输入快照：Agent 编号、渲染后的提示、本次装配的工具名，开启结构化输出时带上 JSON Schema；
+ * 输出 {"text": 回复, "usage": {promptTokens, completionTokens, totalTokens}}，
+ * 开启结构化输出时多一个 "structured": 按 JSON Schema 解析出的对象，见 {@link AiWorkflowStructuredOutputUtils}。
  *
  * 与会话运行时（AiSessionStreamRuntime）的关系：只复用 Agent 可用性校验、模型、系统指令、工具提供方这一层，
  * 不创建会话、不写会话消息，也不使用会话缓冲、上下文压缩、长期记忆。
@@ -139,6 +144,7 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
         Map<String, Object> inputs = new LinkedHashMap<>();
         inputs.put(CONFIG_AGENT_ID, config.getLong(CONFIG_AGENT_ID));
         inputs.put(CONFIG_PROMPT, AiWorkflowGraphParser.render(config.getString(CONFIG_PROMPT), context.getState()));
+        inputs.put(CONFIG_STRUCTURED_OUTPUT, AiWorkflowStructuredOutputUtils.getSchema(config));
         return inputs;
     }
 
@@ -155,6 +161,9 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
             throw exception(AGENT_NOT_ACCESSIBLE, agentId);
         }
         AiAgentDO agent = agentService.validateAgentUsable(agentId, userId);
+        if (AiAgentModeEnum.isA2a(agent.getAgentMode())) {
+            throw exception(AGENT_A2A_NOT_SUPPORTED, agent.getName());
+        }
         // 1.2 模型：Agent 的默认供应商与模型，需开启且为对话模型
         AiModelDO model = modelService.validateChatModel(agent.getProviderId(), agent.getModelId());
         AiPlatformEnum platform = AiPlatformEnum.validatePlatform(model.getPlatform());
@@ -188,6 +197,11 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
                 skippedToolProviders.add(ClassUtils.getUserClass(toolProvider).getSimpleName());
             }
         }
+        // 开启结构化输出时，把 JSON Schema 追加到系统指令末尾
+        String schema = (String) inputs.get(CONFIG_STRUCTURED_OUTPUT);
+        if (schema != null) {
+            systemPrompt.append("\n\n").append(AiWorkflowStructuredOutputUtils.buildInstruction(schema));
+        }
         AtomicInteger callCount = new AtomicInteger();
         int maxCalls = aiProperties.getSession().getTool().getMaxCallsPerReply();
         List<ToolCallback> limitedCallbacks = new ArrayList<>(toolCallbacks.size());
@@ -204,7 +218,8 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
         toolContextMap.put(AiChatUtils.TOOL_CONTEXT_TENANT_ID, toolContext.getTenantId());
         ChatOptions options = AiChatUtils.buildChatOptions(platform, model.getModel(),
                 ObjUtil.defaultIfNull(agent.getTemperature(), model.getTemperature()), resolveMaxTokens(agent, model),
-                limitedCallbacks, CollUtil.isNotEmpty(limitedCallbacks) ? toolContextMap : null);
+                limitedCallbacks, CollUtil.isNotEmpty(limitedCallbacks) ? toolContextMap : null,
+                false, null, model.getTopP(), model.getTopK());
         Prompt prompt = new Prompt(Arrays.asList(new SystemMessage(systemPrompt.toString()), new UserMessage(userPrompt)), options);
 
         // 5. 调用模型，并记录请求日志：ChatModel 本身不执行工具，经 ChatClient 同步调用，由 ToolCallingAdvisor 执行工具循环
@@ -234,6 +249,9 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
         Map<String, Object> outputs = new LinkedHashMap<>();
         outputs.put(OUTPUT_TEXT, text);
         outputs.put(OUTPUT_USAGE, usage);
+        if (schema != null) {
+            outputs.put(OUTPUT_STRUCTURED, AiWorkflowStructuredOutputUtils.parse(text, schema));
+        }
         return new AiWorkflowNodeResult(resultInputs, outputs);
     }
 
