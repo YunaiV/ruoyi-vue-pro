@@ -34,7 +34,7 @@ import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SKILL_IMPORT_
  *
  * ZIP 包：单包单技能，只在内存中解析，不写磁盘
  * 1. 根级必须有 SKILL.md，允许被单一顶层目录包裹；头信息 name、description 必须齐全
- * 2. 只接受 UTF-8 文本文件（md、txt、json、yaml、yml、csv）；拒绝路径穿越、绝对路径、反斜杠、符号链接、重复条目
+ * 2. 只接受 UTF-8 文本文件（md、txt、json、yaml、yml、csv）；拒绝路径穿越、绝对路径、反斜杠、符号链接、重复条目、首尾带空白的名称
  * 3. 限制压缩包大小、条目数、目录深度，并按实际解压字节限制单文件与合计，防止压缩炸弹
  *
  * Git 仓库：文件由调用方从仓库读出后传入，校验与 ZIP 包一致；
@@ -306,7 +306,7 @@ public final class AiSkillUtils {
         }
 
         // 3. 去掉单一顶层目录的包裹
-        String prefix = detectWrapperPrefix(files.keySet());
+        String prefix = detectWrapperPrefix(files.keySet(), directories);
         Map<String, byte[]> relativeFiles = new LinkedHashMap<>();
         files.forEach((path, bytes) -> relativeFiles.put(strip(path, prefix), bytes));
         Set<String> relativeDirectories = new LinkedHashSet<>();
@@ -464,19 +464,41 @@ public final class AiSkillUtils {
             version = null;
         }
 
-        // 2. 汇总目录：显式目录 + 文件的上级目录，按层级由浅到深
+        // 2. 汇总目录：显式目录 + 显式目录与文件的各级上级目录，按层级由浅到深；只有空目录 a/b/ 时也要补齐 a
         Set<String> allDirectories = new TreeSet<>(Comparator.comparingInt((String p) -> StrUtil.count(p, '/'))
                 .thenComparing(Comparator.naturalOrder()));
         allDirectories.addAll(directories);
-        for (ParsedFile file : parsedFiles) {
-            int index = file.path().lastIndexOf('/');
+        List<String> paths = new ArrayList<>(directories);
+        paths.addAll(convertList(parsedFiles, ParsedFile::path));
+        for (String path : paths) {
+            int index = path.lastIndexOf('/');
             while (index > 0) {
-                allDirectories.add(file.path().substring(0, index));
-                index = file.path().lastIndexOf('/', index - 1);
+                allDirectories.add(path.substring(0, index));
+                index = path.lastIndexOf('/', index - 1);
             }
         }
+        validateNameNotPadded(allDirectories, parsedFiles);
         validateNoConflict(allDirectories, parsedFiles);
         return new ParsedSkill(name, description, version, new ArrayList<>(allDirectories), parsedFiles);
+    }
+
+    /**
+     * 校验文件、目录名称首尾没有空白：在线新建会去掉名称首尾空白，read_skill 也会去掉路径首尾空白，带空白入库后读不到
+     *
+     * 每一级目录都在 directories 中，所以只需检查每个路径的最后一段；包裹目录已去掉，不参与检查
+     *
+     * @param directories 目录路径，已补齐各级上级目录
+     * @param files       文件
+     */
+    private static void validateNameNotPadded(Set<String> directories, List<ParsedFile> files) {
+        List<String> paths = new ArrayList<>(directories);
+        paths.addAll(convertList(files, ParsedFile::path));
+        for (String path : paths) {
+            String name = path.substring(path.lastIndexOf('/') + 1);
+            if (ObjUtil.notEqual(name, StrUtil.trim(name))) {
+                throw exception(SKILL_IMPORT_INVALID, StrUtil.format("路径({})不合法：文件、目录名称首尾不能有空白", path));
+            }
+        }
     }
 
     /**
@@ -553,18 +575,19 @@ public final class AiSkillUtils {
     }
 
     /**
-     * 判断所有文件是否被同一个顶层目录包裹，例如 pkg/SKILL.md、pkg/reference/guide.md
+     * 判断所有文件、显式目录是否被同一个顶层目录包裹，例如 pkg/SKILL.md、pkg/reference/guide.md、pkg/empty/
      *
-     * 根级有任一文件（包括 SKILL.md）时不去包裹
+     * 根级有任一文件（包括 SKILL.md）、或有其它顶层目录（例如空目录 other/）时不去包裹
      *
-     * @param paths 文件路径
+     * @param files       文件路径
+     * @param directories 显式目录路径
      * @return 需要去掉的前缀（含结尾的 /）；无需去掉时返回空串
      */
-    private static String detectWrapperPrefix(Collection<String> paths) {
-        if (CollUtil.contains(paths, path -> !path.contains("/"))) {
+    private static String detectWrapperPrefix(Collection<String> files, Collection<String> directories) {
+        if (CollUtil.contains(files, path -> !path.contains("/"))) {
             return "";
         }
-        Set<String> tops = convertSet(paths, path -> StrUtil.subBefore(path, '/', false));
+        Set<String> tops = convertSet(CollUtil.union(files, directories), path -> StrUtil.subBefore(path, '/', false));
         return tops.size() == 1 ? CollUtil.getFirst(tops) + "/" : "";
     }
 
@@ -572,7 +595,7 @@ public final class AiSkillUtils {
      * 去掉包裹目录的前缀；包裹目录自身返回空串
      *
      * @param path   原路径
-     * @param prefix {@link #detectWrapperPrefix(Collection)} 返回的前缀
+     * @param prefix {@link #detectWrapperPrefix(Collection, Collection)} 返回的前缀
      * @return 相对技能根目录的路径
      */
     private static String strip(String path, String prefix) {

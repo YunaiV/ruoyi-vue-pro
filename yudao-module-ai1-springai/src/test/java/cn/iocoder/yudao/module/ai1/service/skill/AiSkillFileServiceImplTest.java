@@ -17,8 +17,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.*;
@@ -306,6 +309,46 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testDeleteSkillFile_largeTree() {
+        // mock 数据：a/ 下先有 Short.MAX_VALUE 个空目录，最后是 a/sub/c.txt，广度遍历时 sub 排在最后
+        AiSkillFileDO a = insertSkillFile(AiSkillFileDO.PARENT_ID_ROOT, "a", AiSkillFileTypeEnum.DIRECTORY.getType(), false);
+        List<AiSkillFileDO> directories = new ArrayList<>();
+        for (int i = 0; i < Short.MAX_VALUE; i++) {
+            directories.add(AiSkillFileDO.builder().skillId(SKILL_ID).parentId(a.getId()).name("d" + i)
+                    .type(AiSkillFileTypeEnum.DIRECTORY.getType()).fileSize(0).locked(false).sort(i).build());
+        }
+        skillFileMapper.insertBatch(directories);
+        AiSkillFileDO sub = AiSkillFileDO.builder().skillId(SKILL_ID).parentId(a.getId()).name("sub")
+                .type(AiSkillFileTypeEnum.DIRECTORY.getType()).fileSize(0).locked(false).sort((int) Short.MAX_VALUE).build();
+        skillFileMapper.insert(sub);
+        AiSkillFileDO c = insertSkillFile(sub.getId(), "c.txt", AiSkillFileTypeEnum.FILE.getType(), false);
+        AiSkillFileDO d = insertSkillFile(AiSkillFileDO.PARENT_ID_ROOT, "d.txt", AiSkillFileTypeEnum.FILE.getType(), false);
+
+        // 调用
+        skillFileService.deleteSkillFile(a.getId());
+        // 断言：最深处的后代也被删除，同级节点不受影响
+        assertNull(skillFileMapper.selectById(c.getId()));
+        assertEquals(List.of(d.getId()), skillFileMapper.selectListBySkillId(SKILL_ID).stream()
+                .map(AiSkillFileDO::getId).toList());
+    }
+
+    @Test
+    public void testDeleteSkillFile_cycle() {
+        // mock 数据：异常数据中 a、b 互为父节点，以及同级 d.txt
+        AiSkillFileDO a = insertSkillFile(AiSkillFileDO.PARENT_ID_ROOT, "a", AiSkillFileTypeEnum.DIRECTORY.getType(), false);
+        AiSkillFileDO b = insertSkillFile(a.getId(), "b", AiSkillFileTypeEnum.DIRECTORY.getType(), false);
+        skillFileMapper.updateById(new AiSkillFileDO().setId(a.getId()).setParentId(b.getId()));
+        AiSkillFileDO d = insertSkillFile(AiSkillFileDO.PARENT_ID_ROOT, "d.txt", AiSkillFileTypeEnum.FILE.getType(), false);
+
+        // 调用
+        skillFileService.deleteSkillFile(a.getId());
+        // 断言：环上的节点都被删除，且正常结束
+        assertNull(skillFileMapper.selectById(a.getId()));
+        assertNull(skillFileMapper.selectById(b.getId()));
+        assertNotNull(skillFileMapper.selectById(d.getId()));
+    }
+
+    @Test
     public void testDeleteSkillFileListBySkillId() {
         // mock 数据：两个技能各有一组固定节点
         Long otherSkillId = SKILL_ID + 1;
@@ -400,10 +443,15 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
         // 断言
         assertEquals("路径(reference)是目录，包含：guide.md", result2);
 
-        // 调用：不存在
-        String result3 = skillFileService.readSkillFile(skill, "reference/none.md");
+        // 调用：目录列表给出的名称带尾部 /，可原样读取
+        String result3 = skillFileService.readSkillFile(skill, "reference/");
         // 断言
-        assertEquals("技能(order-analysis)中不存在文件(reference/none.md)", result3);
+        assertEquals("路径(reference/)是目录，包含：guide.md", result3);
+
+        // 调用：不存在
+        String result4 = skillFileService.readSkillFile(skill, "reference/none.md");
+        // 断言
+        assertEquals("技能(order-analysis)中不存在文件(reference/none.md)", result4);
 
         // 调用：文件路径列表
         List<String> skillFilePathList = skillFileService.getSkillFilePathList(SKILL_ID);
@@ -416,9 +464,9 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
         // 准备参数
         AiSkillDO skill = new AiSkillDO().setId(SKILL_ID).setName(SKILL_NAME);
 
-        // 调用：越界、绝对路径
+        // 调用：越界、绝对路径、空的路径段（含根路径与重复的尾部 /）
         for (String path : asList("../SKILL.md", "reference/../SKILL.md", "/etc/passwd",
-                "reference\\a.md", "./SKILL.md", "reference//a.md")) {
+                "reference\\a.md", "./SKILL.md", "reference//a.md", "/", "//", "reference//")) {
             String result = skillFileService.readSkillFile(skill, path);
             // 断言：拒绝
             assertTrue(result.startsWith("路径(" + path + ")不合法"), path);
@@ -449,17 +497,22 @@ public class AiSkillFileServiceImplTest extends BaseDbUnitTest {
                 asList("reference", "reference/sub", "docs"),
                 asList(new AiSkillUtils.ParsedFile("SKILL.md", skillMd),
                         new AiSkillUtils.ParsedFile("reference/sub/a.md", "# a"),
-                        new AiSkillUtils.ParsedFile("docs/b.txt", "bb")));
+                        new AiSkillUtils.ParsedFile("docs/b.txt", "bb"),
+                        new AiSkillUtils.ParsedFile("notes.md", "# notes")));
 
         // 调用
         skillFileService.createImportedSkillFileList(skill, parsed);
         // 断言：固定节点锁定，导入的其它节点不锁定，路径与大小正确
         List<AiSkillFileDO> files = skillFileMapper.selectListBySkillId(SKILL_ID);
-        assertEquals(7, files.size());
+        assertEquals(8, files.size());
         assertTrue(files.stream().filter(f -> asList("SKILL.md", "scripts", "reference").contains(f.getName()))
                 .allMatch(AiSkillFileDO::getLocked));
-        assertTrue(files.stream().filter(f -> asList("sub", "docs", "a.md", "b.txt").contains(f.getName()))
+        assertTrue(files.stream().filter(f -> asList("sub", "docs", "a.md", "b.txt", "notes.md").contains(f.getName()))
                 .noneMatch(AiSkillFileDO::getLocked));
+        // 断言：根级的其它节点接在固定节点之后排序，不与固定节点重号
+        Map<String, Integer> rootSorts = files.stream().filter(f -> AiSkillFileDO.PARENT_ID_ROOT.equals(f.getParentId()))
+                .collect(Collectors.toMap(AiSkillFileDO::getName, AiSkillFileDO::getSort));
+        assertEquals(Map.of("SKILL.md", 1, "scripts", 2, "reference", 3, "docs", 4, "notes.md", 5), rootSorts);
         assertEquals(StrUtil.utf8Bytes(skillMd).length, files.stream()
                 .filter(f -> "SKILL.md".equals(f.getName())).findFirst().get().getFileSize());
         assertTrue(skillFileService.getSkillFilePathList(SKILL_ID).containsAll(

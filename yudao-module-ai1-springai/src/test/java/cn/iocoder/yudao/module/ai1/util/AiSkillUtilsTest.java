@@ -8,6 +8,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -50,6 +51,45 @@ public class AiSkillUtilsTest {
         AiSkillUtils.ParsedSkill parsed = AiSkillUtils.parseZip(zip);
         // 断言：去掉包裹目录，忽略元数据
         assertEquals(Arrays.asList("SKILL.md", "scripts/run.txt"),
+                parsed.files().stream().map(AiSkillUtils.ParsedFile::path).collect(Collectors.toList()));
+    }
+
+    @Test
+    public void testParse_wrappedWithEmptyDirectory() throws IOException {
+        // 调用：包裹目录下带显式的空目录
+        AiSkillUtils.ParsedSkill parsed = AiSkillUtils.parseZip(zip(entries("pkg/", "", "pkg/SKILL.md", SKILL_MD,
+                "pkg/empty/", "")));
+        // 断言：空目录同样去掉包裹目录
+        assertEquals(Collections.singletonList("empty"), parsed.directories());
+        assertEquals(Collections.singletonList("SKILL.md"),
+                parsed.files().stream().map(AiSkillUtils.ParsedFile::path).collect(Collectors.toList()));
+    }
+
+    @Test
+    public void testParse_emptyDirectoryOutsideWrapper() throws IOException {
+        // 空目录 other/ 不在 pkg 里：不是单一包裹目录，不去包裹，根级没有 SKILL.md
+        assertInvalid(zip(entries("pkg/SKILL.md", SKILL_MD, "other/", "")), "根级必须有 SKILL.md");
+    }
+
+    @Test
+    public void testParse_emptyDirectoryParents() throws IOException {
+        // 调用：只有显式的空目录 a/b/，没有 a/
+        AiSkillUtils.ParsedSkill parsed = AiSkillUtils.parseZip(zip(entries("SKILL.md", SKILL_MD, "a/b/", "")));
+        // 断言：补齐上级目录 a，且排在 a/b 前面
+        assertEquals(Arrays.asList("a", "a/b"), parsed.directories());
+    }
+
+    @Test
+    public void testParse_paddedName() throws IOException {
+        // 文件、目录名称首尾有空白
+        assertInvalid(zip(entries("SKILL.md", SKILL_MD, " guide.md", "x")), "首尾不能有空白");
+        assertInvalid(zip(entries("SKILL.md", SKILL_MD, "reference/ guide.md", "x")), "首尾不能有空白");
+        assertInvalid(zip(entries("SKILL.md", SKILL_MD, "reference /guide.md", "x")), "首尾不能有空白");
+        assertInvalid(zip(entries("SKILL.md", SKILL_MD, " docs/", "")), "首尾不能有空白");
+        // 中间有空白、带冒号的名称仍然允许
+        AiSkillUtils.ParsedSkill parsed = AiSkillUtils.parseZip(zip(entries("SKILL.md", SKILL_MD,
+                "reference/my guide.md", "x", "reference/a:guide.md", "y")));
+        assertEquals(Arrays.asList("SKILL.md", "reference/a:guide.md", "reference/my guide.md"),
                 parsed.files().stream().map(AiSkillUtils.ParsedFile::path).collect(Collectors.toList()));
     }
 
@@ -209,6 +249,9 @@ public class AiSkillUtilsTest {
         // 路径不合法、层级过深
         assertFilesInvalid(files("SKILL.md", SKILL_MD, "../evil.md", "x"), "不合法");
         assertFilesInvalid(files("SKILL.md", SKILL_MD, "a/b/c/d/e/f/g.md", "x"), "目录层级不能超过");
+        // 文件、目录名称首尾有空白
+        assertFilesInvalid(files("SKILL.md", SKILL_MD, "reference/ guide.md", "x"), "首尾不能有空白");
+        assertFilesInvalid(files("SKILL.md", SKILL_MD, " reference/guide.md", "x"), "首尾不能有空白");
         // 仅大小写不同
         assertFilesInvalid(files("SKILL.md", SKILL_MD, "a.md", "x", "A.md", "y"), "仅大小写不同");
         // 单个文件、合计、数量超限

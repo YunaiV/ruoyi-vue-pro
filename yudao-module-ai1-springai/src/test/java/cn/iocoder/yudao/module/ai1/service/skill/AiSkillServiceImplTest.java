@@ -32,6 +32,7 @@ import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -69,7 +70,7 @@ public class AiSkillServiceImplTest extends BaseDbUnitTest {
     @Resource
     private AiSkillServiceImpl skillService;
 
-    @Resource
+    @MockitoSpyBean
     private AiSkillMapper skillMapper;
 
     @MockitoBean
@@ -232,6 +233,41 @@ public class AiSkillServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testImportSkillMy_overwriteExactName() throws IOException {
+        // mock 数据：我有 Foo、foo；模拟 MySQL 默认排序规则，按名称查询时忽略大小写
+        AiSkillDO upper = insertSkill("Foo", CommonStatusEnum.ENABLE.getStatus());
+        AiSkillDO lower = insertSkill("foo", CommonStatusEnum.ENABLE.getStatus());
+        doReturn(Arrays.asList(upper, lower)).when(skillMapper).selectListByUserIdAndName(eq(USER_ID), eq("foo"));
+        byte[] zip = buildZip("SKILL.md", "---\nname: foo\ndescription: 新的简介\n---\n");
+
+        // 调用：只覆盖名称完全相同的 foo，不算多条冲突
+        Long id = skillService.importSkillMy(zip, USER_ID, true);
+        // 断言
+        assertEquals(lower.getId(), id);
+        assertEquals("新的简介", skillMapper.selectById(lower.getId()).getDescription());
+        assertEquals("Foo 的描述", skillMapper.selectById(upper.getId()).getDescription());
+        verify(skillFileService, never()).deleteSkillFileListBySkillId(upper.getId());
+    }
+
+    @Test
+    public void testImportSkillMy_overwriteCaseMismatch() throws IOException {
+        // mock 数据：我只有 Foo；模拟 MySQL 默认排序规则，按名称查询时忽略大小写
+        AiSkillDO upper = insertSkill("Foo", CommonStatusEnum.ENABLE.getStatus());
+        doReturn(singletonList(upper)).when(skillMapper).selectListByUserIdAndName(eq(USER_ID), eq("foo"));
+        byte[] zip = buildZip("SKILL.md", "---\nname: foo\ndescription: 新的简介\n---\n");
+
+        // 调用：预览不算已有同名
+        assertFalse(skillService.previewSkillImportMy(zip, USER_ID).getExists());
+        // 调用：勾选覆盖也新建，不覆盖 Foo
+        Long id = skillService.importSkillMy(zip, USER_ID, true);
+        // 断言
+        assertNotEquals(upper.getId(), id);
+        assertEquals("foo", skillMapper.selectById(id).getName());
+        assertEquals("Foo 的描述", skillMapper.selectById(upper.getId()).getDescription());
+        verify(skillFileService, never()).deleteSkillFileListBySkillId(any());
+    }
+
+    @Test
     public void testPreviewSkillImportMy() throws IOException {
         // mock 数据：别人有同名技能，不算
         insertSkill("order-analysis", CommonStatusEnum.ENABLE.getStatus(), OTHER_USER_ID, true);
@@ -355,7 +391,7 @@ public class AiSkillServiceImplTest extends BaseDbUnitTest {
         // 断言：他人不可修改、不可读取，个人精简列表只含公开技能
         assertServiceException(() -> skillService.updateSkillMy(reqVO, OTHER_USER_ID), SKILL_NOT_OWNER);
         assertServiceException(() -> skillService.validateSkillReadable(adminSkill.getId(), OTHER_USER_ID, false),
-                SKILL_NOT_OWNER);
+                SKILL_NOT_EXISTS);
         assertEquals(singletonList(otherPublic.getId()),
                 skillService.getUsableSkillList(OTHER_USER_ID).stream().map(AiSkillDO::getId).toList());
         // 断言：控制台精简列表、控制台 Agent 保存只认公开技能
@@ -408,9 +444,9 @@ public class AiSkillServiceImplTest extends BaseDbUnitTest {
         // 调用：本人、公开且启用，通过
         assertNotNull(skillService.validateSkillReadable(mine.getId(), USER_ID, false));
         assertNotNull(skillService.validateSkillReadable(otherPublic.getId(), USER_ID, false));
-        // 调用，并断言异常：他人私有、公开但停用
-        assertServiceException(() -> skillService.validateSkillReadable(otherPrivate.getId(), USER_ID, false), SKILL_NOT_OWNER);
-        assertServiceException(() -> skillService.validateSkillReadable(otherPublicDisable.getId(), USER_ID, false), SKILL_NOT_OWNER);
+        // 调用，并断言异常：他人私有、公开但停用，按不存在处理
+        assertServiceException(() -> skillService.validateSkillReadable(otherPrivate.getId(), USER_ID, false), SKILL_NOT_EXISTS);
+        assertServiceException(() -> skillService.validateSkillReadable(otherPublicDisable.getId(), USER_ID, false), SKILL_NOT_EXISTS);
         // 调用：拥有审核权限的管理员可读全部
         assertNotNull(skillService.validateSkillReadable(otherPrivate.getId(), 99L, true));
     }
