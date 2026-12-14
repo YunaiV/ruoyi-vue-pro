@@ -5,10 +5,9 @@ import lombok.Data;
 
 import java.util.List;
 
-// TODO @AI：是不是叫 GitRespVO 更合理噢？
 @Schema(description = "管理后台 - AI 技能从 Git 导入 Response VO")
 @Data
-public class AiSkillImportRespVO {
+public class AiSkillImportGitRespVO {
 
     @Schema(description = "技能编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Long id;

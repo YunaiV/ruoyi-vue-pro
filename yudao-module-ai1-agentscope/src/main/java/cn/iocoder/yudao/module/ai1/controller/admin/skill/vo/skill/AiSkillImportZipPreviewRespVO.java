@@ -3,10 +3,9 @@ package cn.iocoder.yudao.module.ai1.controller.admin.skill.vo.skill;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
-// TODO @AI：这个如何只给 Zip 是不是名字更明确噢？
 @Schema(description = "管理后台 - AI 技能 ZIP 导入的解析结果 Response VO")
 @Data
-public class AiSkillImportPreviewRespVO {
+public class AiSkillImportZipPreviewRespVO {
 
     @Schema(description = "技能名称，取自 SKILL.md 头信息", requiredMode = Schema.RequiredMode.REQUIRED, example = "sql-daily-report")
     private String name;

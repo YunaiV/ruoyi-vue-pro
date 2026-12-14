@@ -22,6 +22,10 @@ public interface AiPermissionConstants {
      * 技能上架、下架市场：拥有该权限的管理员可读取全部技能
      */
     String SKILL_PUBLISH = "ai1:skill:publish";
+    /**
+     * 技能更新：ZIP、Git 导入覆盖已有的同名技能时也需要
+     */
+    String SKILL_UPDATE = "ai1:skill:update";
 
     // ========== 工作流 ==========
 

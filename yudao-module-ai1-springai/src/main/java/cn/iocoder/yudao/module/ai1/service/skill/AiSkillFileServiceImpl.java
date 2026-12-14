@@ -271,9 +271,8 @@ public class AiSkillFileServiceImpl implements AiSkillFileService {
         Set<Long> ids = new LinkedHashSet<>();
         ids.add(skillFile.getId());
         Deque<Long> queue = new ArrayDeque<>(ids);
-        // 按层级向下广度遍历；已收集的节点不再入队，避免异常数据中的环导致死循环
-        // TODO @AI：是不是做优先循环，避免死循环，万一的。感觉还是之前这个号点呀。
-        while (!queue.isEmpty()) {
+        // 按层级向下广度遍历：已收集的节点不再入队，最多遍历节点总数次，防御异常数据中的环
+        for (int i = 0; i <= skillFiles.size() && !queue.isEmpty(); i++) {
             List<Long> childIds = childIdsMap.get(queue.poll());
             if (CollUtil.isEmpty(childIds)) {
                 continue;
