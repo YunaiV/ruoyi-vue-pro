@@ -8,7 +8,6 @@ import cn.iocoder.yudao.framework.common.util.validation.ValidationUtils;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
-import cn.iocoder.yudao.module.ai1.controller.admin.model.vo.model.AiModelCapabilityHintRespVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.model.vo.model.AiModelPageReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.model.vo.model.AiModelRespVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.model.vo.model.AiModelSaveReqVO;
@@ -16,12 +15,11 @@ import cn.iocoder.yudao.module.ai1.controller.admin.model.vo.model.AiModelTestRe
 import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelProviderDO;
 import cn.iocoder.yudao.module.ai1.dal.mysql.model.AiModelMapper;
-import cn.iocoder.yudao.module.ai1.enums.model.AiModelCapabilityEnum;
 import cn.iocoder.yudao.module.ai1.enums.model.AiModelTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.AiModelFactory;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.midjourney.api.MidjourneyApi;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiTextToSpeechModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.tencent.api.TencentTtsApi;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.ocr.OcrException;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.ocr.OcrModel;
@@ -1302,12 +1300,12 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         // 准备参数
         AiModelProviderDO provider = randomPojo(AiModelProviderDO.class, o -> o.setPlatform(AiPlatformEnum.MINIMAX.getPlatform()));
         // mock 方法（modelFactory）
-        AiSpeechModel speechModel = mock(AiSpeechModel.class);
+        AiTextToSpeechModel speechModel = mock(AiTextToSpeechModel.class);
         when(modelFactory.getOrCreateTextToSpeechModel(eq(AiPlatformEnum.MINIMAX), eq(provider.getApiKey()),
                 eq(provider.getUrl()), eq("speech-2.8-hd"))).thenReturn(speechModel);
 
         // 调用
-        AiSpeechModel result = modelService.getTextToSpeechModel(provider, "speech-2.8-hd");
+        AiTextToSpeechModel result = modelService.getTextToSpeechModel(provider, "speech-2.8-hd");
         // 断言：按密钥的平台、地址创建，模型标识绑定在返回的对象上
         assertSame(speechModel, result);
     }
@@ -1462,22 +1460,6 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
     public void testTestModel_notExists() {
         assertServiceException(() -> modelService.testModel(MODEL_ID), MODEL_NOT_EXISTS);
         verifyNoInteractions(modelProviderService, modelFactory);
-    }
-
-    // ========== 测试能力提示 ==========
-
-    @Test
-    public void testGetModelCapabilityHintList() {
-        // 调用
-        List<AiModelCapabilityHintRespVO> list = modelService.getModelCapabilityHintList();
-        // 断言：Spring AI 只有 Ollama 图片输入一项（一级），不查库、不建模型
-        assertEquals(1, list.size());
-        AiModelCapabilityHintRespVO hint = list.get(0);
-        assertEquals(AiPlatformEnum.OLLAMA.getPlatform(), hint.getPlatform());
-        assertEquals(1, hint.getLevel());
-        assertEquals(AiModelCapabilityEnum.IMAGE_INPUT.getFeature(), hint.getFeature());
-        assertTrue(hint.getMessage().contains("Base64"), hint.getMessage());
-        verifyNoInteractions(modelMapper, modelProviderService, modelFactory);
     }
 
     // ========== 测试数据 ==========

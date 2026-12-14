@@ -4,7 +4,6 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
-import cn.iocoder.yudao.module.ai1.enums.model.AiModelCapabilityEnum;
 import cn.iocoder.yudao.module.ai1.enums.model.AiModelTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.AiModelFactory;
@@ -17,7 +16,6 @@ import cn.iocoder.yudao.module.ai1.framework.ai.core.rerank.AiRerankOptions;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.module.ai1.controller.admin.model.vo.model.AiModelCapabilityHintRespVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.model.vo.model.AiModelPageReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.model.vo.model.AiModelSaveReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.model.vo.model.AiModelTestRespVO;
@@ -29,7 +27,7 @@ import cn.iocoder.yudao.module.ai1.util.AiChatUtils;
 import cn.iocoder.yudao.module.ai1.util.AiReasoningUtils;
 import cn.iocoder.yudao.module.ai1.util.AiSanitizerUtils;
 import jakarta.annotation.Resource;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiTextToSpeechModel;
 import org.springframework.ai.audio.transcription.TranscriptionModel;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.UserMessage;
@@ -352,15 +350,6 @@ public class AiModelServiceImpl implements AiModelService {
         return respVO.setElapsedMs(System.currentTimeMillis() - beginTime);
     }
 
-    @Override
-    public List<AiModelCapabilityHintRespVO> getModelCapabilityHintList() {
-        // Ollama 图片输入：见 AiSessionStreamRuntime#buildUserMessage 的 TODO
-        return List.of(new AiModelCapabilityHintRespVO().setPlatform(AiPlatformEnum.OLLAMA.getPlatform())
-                .setLevel(AiModelCapabilityEnum.IMAGE_INPUT.getLevel())
-                .setFeature(AiModelCapabilityEnum.IMAGE_INPUT.getFeature())
-                .setMessage("图片输入暂不可用：Ollama 只接受 Base64 编码的图片，当前按 URL 原样发送，Ollama 服务会拒绝"));
-    }
-
     /**
      * 验证对话模型：发一条最小请求
      */
@@ -513,7 +502,7 @@ public class AiModelServiceImpl implements AiModelService {
     }
 
     @Override
-    public AiSpeechModel getTextToSpeechModel(AiModelProviderDO provider, String model) {
+    public AiTextToSpeechModel getTextToSpeechModel(AiModelProviderDO provider, String model) {
         AiPlatformEnum platform = AiPlatformEnum.validatePlatform(provider.getPlatform());
         return modelFactory.getOrCreateTextToSpeechModel(platform, provider.getApiKey(), provider.getUrl(), model);
     }

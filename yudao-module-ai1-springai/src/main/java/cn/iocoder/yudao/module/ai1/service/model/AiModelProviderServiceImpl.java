@@ -428,11 +428,8 @@ public class AiModelProviderServiceImpl implements AiModelProviderService {
         if (contextTokens == null) {
             contextTokens = DEFAULT_CONTEXT_TOKENS;
         }
-        AiModelProviderRemoteModelRespVO model = new AiModelProviderRemoteModelRespVO();
-        model.setModel(id);
-        model.setContextTokens(contextTokens);
-        model.setMaxOutputTokens(maxOutputTokens);
-        return model;
+        return new AiModelProviderRemoteModelRespVO().setModel(id).setContextTokens(contextTokens)
+                .setMaxOutputTokens(maxOutputTokens);
     }
 
     /**

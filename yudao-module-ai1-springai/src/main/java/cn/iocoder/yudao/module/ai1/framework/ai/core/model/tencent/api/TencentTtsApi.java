@@ -2,7 +2,7 @@ package cn.iocoder.yudao.module.ai1.framework.ai.core.model.tencent.api;
 
 import cn.hutool.core.collection.ListUtil;
 import cn.hutool.core.util.StrUtil;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiSpeechUtils;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiTextToSpeechUtils;
 import com.tencentcloudapi.common.Credential;
 import com.tencentcloudapi.common.exception.TencentCloudSDKException;
 import com.tencentcloudapi.common.profile.ClientProfile;
@@ -52,7 +52,7 @@ public class TencentTtsApi {
      * 朗读文本的最大字符数：接口上限 10 万字符（产品上限由业务层另行校验）
      */
     public static final int MAX_TEXT_LENGTH = 100000;
-    public static final List<String> FORMATS = ListUtil.of(AiSpeechUtils.FORMAT_MP3, AiSpeechUtils.FORMAT_WAV);
+    public static final List<String> FORMATS = ListUtil.of(AiTextToSpeechUtils.FORMAT_MP3, AiTextToSpeechUtils.FORMAT_WAV);
     public static final BigDecimal MIN_SPEED = new BigDecimal("0.6");
     public static final BigDecimal MAX_SPEED = new BigDecimal("2.5");
 
@@ -89,7 +89,7 @@ public class TencentTtsApi {
      * @param url 接口地址，允许为空（默认 https://tts.tencentcloudapi.com）
      */
     public TencentTtsApi(String apiKey, String url) {
-        this(apiKey, url, AiSpeechUtils.REQUEST_TIMEOUT, AiSpeechUtils.MAX_AUDIO_SIZE);
+        this(apiKey, url, AiTextToSpeechUtils.REQUEST_TIMEOUT, AiTextToSpeechUtils.MAX_AUDIO_SIZE);
     }
 
     public TencentTtsApi(String apiKey, String url, Duration timeout, int maxAudioSize) {
@@ -161,10 +161,10 @@ public class TencentTtsApi {
      * @param speed 语速倍数 0.6 ~ 2.5，最多两位小数，为空时为 1
      */
     public void validateOptions(String text, String voice, String format, Double speed) {
-        AiSpeechUtils.validateText(text, MAX_TEXT_LENGTH);
+        AiTextToSpeechUtils.validateText(text, MAX_TEXT_LENGTH);
         parseVoiceType(voice);
-        AiSpeechUtils.validateFormat(format, AiSpeechUtils.FORMAT_MP3, FORMATS);
-        AiSpeechUtils.validateSpeed(speed, MIN_SPEED, MAX_SPEED);
+        AiTextToSpeechUtils.validateFormat(format, AiTextToSpeechUtils.FORMAT_MP3, FORMATS);
+        AiTextToSpeechUtils.validateSpeed(speed, MIN_SPEED, MAX_SPEED);
     }
 
     /**
@@ -180,10 +180,10 @@ public class TencentTtsApi {
      */
     public TtsTask createTask(String text, String voice, String format, Double speed) {
         // 1. 校验参数：全部在付费调用之前
-        AiSpeechUtils.validateText(text, MAX_TEXT_LENGTH);
+        AiTextToSpeechUtils.validateText(text, MAX_TEXT_LENGTH);
         long voiceType = parseVoiceType(voice);
-        String codec = AiSpeechUtils.validateFormat(format, AiSpeechUtils.FORMAT_MP3, FORMATS);
-        BigDecimal speedArg = toSpeedArg(AiSpeechUtils.validateSpeed(speed, MIN_SPEED, MAX_SPEED));
+        String codec = AiTextToSpeechUtils.validateFormat(format, AiTextToSpeechUtils.FORMAT_MP3, FORMATS);
+        BigDecimal speedArg = toSpeedArg(AiTextToSpeechUtils.validateSpeed(speed, MIN_SPEED, MAX_SPEED));
 
         // 2. 提交：音量、采样率、主语言、模型类型使用服务端默认值
         CreateTtsTaskRequest request = new CreateTtsTaskRequest();
@@ -216,7 +216,7 @@ public class TencentTtsApi {
         if (StrUtil.isBlank(taskId)) {
             throw new IllegalArgumentException("任务编号不能为空");
         }
-        String codec = AiSpeechUtils.validateFormat(format, AiSpeechUtils.FORMAT_MP3, FORMATS);
+        String codec = AiTextToSpeechUtils.validateFormat(format, AiTextToSpeechUtils.FORMAT_MP3, FORMATS);
         // 1. 查询
         DescribeTtsTaskStatusRequest request = new DescribeTtsTaskStatusRequest();
         request.setTaskId(taskId);
@@ -249,11 +249,11 @@ public class TencentTtsApi {
                     throw new IllegalStateException(StrUtil.format("腾讯云语音合成任务成功但未返回音频地址，request_id={}",
                             StrUtil.blankToDefault(requestId, "-")));
                 }
-                byte[] audio = AiSpeechUtils.download(data.getResultUrl(), codec, timeout, maxAudioSize);
+                byte[] audio = AiTextToSpeechUtils.download(data.getResultUrl(), codec, timeout, maxAudioSize);
                 return new TtsTaskResult(taskId, status, audio, null, requestId);
             case FAILED:
                 return new TtsTaskResult(taskId, status, null,
-                        StrUtil.emptyToNull(AiSpeechUtils.sanitize(data.getErrorMsg(), secretId, secretKey)), requestId);
+                        StrUtil.emptyToNull(AiTextToSpeechUtils.sanitize(data.getErrorMsg(), secretId, secretKey)), requestId);
             default:
                 return new TtsTaskResult(taskId, status, null, null, requestId);
         }
@@ -307,14 +307,14 @@ public class TencentTtsApi {
                     ex.getCause().getClass().getSimpleName(), billable ? "，任务是否已创建未知，请勿自动重新提交" : ""));
         }
         return new IllegalStateException(StrUtil.format("{}失败（{}）：{}，request_id={}", action, code,
-                AiSpeechUtils.sanitize(ex.getMessage(), secretId, secretKey), requestId));
+                AiTextToSpeechUtils.sanitize(ex.getMessage(), secretId, secretKey), requestId));
     }
 
     /**
      * 解析音色 VoiceType：正整数
      */
     static long parseVoiceType(String voice) {
-        AiSpeechUtils.validateVoice(voice);
+        AiTextToSpeechUtils.validateVoice(voice);
         if (!VOICE_TYPE_PATTERN.matcher(voice).matches()) {
             throw new IllegalArgumentException(StrUtil.format("腾讯云语音合成的音色({})必须是正整数 VoiceType", voice));
         }

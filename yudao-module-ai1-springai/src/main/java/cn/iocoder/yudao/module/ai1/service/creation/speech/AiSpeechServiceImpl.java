@@ -17,9 +17,9 @@ import cn.iocoder.yudao.module.ai1.dal.dataobject.creation.speech.AiSpeechDO;
 import cn.iocoder.yudao.module.ai1.dal.mysql.creation.speech.AiSpeechMapper;
 import cn.iocoder.yudao.module.ai1.enums.model.AiModelTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.creation.speech.AiSpeechStatusEnum;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiSpeechModel;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiSpeechUtils;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.tencent.TencentSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiTextToSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiTextToSpeechUtils;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.tencent.TencentTextToSpeechModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.tencent.api.TencentTtsApi;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelProviderService;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
@@ -42,7 +42,7 @@ import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.*;
  *
  * 语音的生成流程：
  * 1. 提交：校验模型、密钥、参数后，插入生成中（IN_PROGRESS）的记录，异步执行；外部调用都不在事务中
- * 2. 合成：后台通过 {@link AiSpeechModel#synthesize} 调用服务商一次（不自动重试），拿到完整音频，转存后更新为已完成（SUCCESS）。
+ * 2. 合成：后台通过 {@link AiTextToSpeechModel#synthesize} 调用服务商一次（不自动重试），拿到完整音频，转存后更新为已完成（SUCCESS）。
  *    腾讯云长文本原生为异步任务，由模型提交后立即交出任务编号（这里马上保存），再在时限内等待结果；
  *    时限内未完成的保持生成中，之后由 {@link #syncSpeech()}、{@link #getSpeechMy(Long, Long)} 按任务编号继续查询，不重新提交
  * 3. 失败：服务商失败、超时（没有任务编号的 {@link #SYNC_TIMEOUT}，有任务编号的 {@link #TASK_TIMEOUT}），更新为已失败（FAIL）
@@ -95,7 +95,7 @@ public class AiSpeechServiceImpl implements AiSpeechService {
             throw exception(SPEECH_MODEL_PLATFORM_MISMATCH, model.getPlatform(), provider.getPlatform());
         }
         // 1.2 创建模型：不发请求；平台、模型标识不支持，凭证格式不正确等配置问题，在插入记录前报错
-        AiSpeechModel speechModel;
+        AiTextToSpeechModel speechModel;
         try {
             speechModel = modelService.getTextToSpeechModel(provider, model.getModel());
         } catch (IllegalArgumentException e) {
@@ -129,7 +129,7 @@ public class AiSpeechServiceImpl implements AiSpeechService {
      * @param speechModel 语音模型
      */
     @Async
-    public void executeSpeech(Long tenantId, AiSpeechDO speech, AiSpeechModel speechModel) {
+    public void executeSpeech(Long tenantId, AiSpeechDO speech, AiTextToSpeechModel speechModel) {
         TenantUtils.execute(tenantId, () -> {
             try {
                 // 1. 调用服务商：只调用一次，不自动重试
@@ -167,14 +167,14 @@ public class AiSpeechServiceImpl implements AiSpeechService {
      */
     private void saveSpeech(AiSpeechDO speech, byte[] audio) {
         // 1. 校验音频：非空、不超过上限、文件头与格式一致
-        AiSpeechUtils.validateAudio(audio, speech.getFormat());
-        if (audio.length > AiSpeechUtils.MAX_AUDIO_SIZE) {
+        AiTextToSpeechUtils.validateAudio(audio, speech.getFormat());
+        if (audio.length > AiTextToSpeechUtils.MAX_AUDIO_SIZE) {
             throw new IllegalStateException("音频超过大小上限");
         }
 
         // 2.1 转存到文件服务：不保存服务商的临时地址
         String audioUrl = fileApi.createFile(audio, StrUtil.format("speech-{}.{}",
-                speech.getId(), AiSpeechUtils.getFileExtension(speech.getFormat())));
+                speech.getId(), AiTextToSpeechUtils.getFileExtension(speech.getFormat())));
         // 2.2 更新为已完成
         int updated = speechMapper.updateByIdAndStatus(speech.getId(), AiSpeechStatusEnum.IN_PROGRESS.getStatus(),
                 new AiSpeechDO().setStatus(AiSpeechStatusEnum.SUCCESS.getStatus())
@@ -319,7 +319,7 @@ public class AiSpeechServiceImpl implements AiSpeechService {
     private boolean fetchSpeech(AiSpeechDO speech) {
         // 1. 等待时限内，由合成的线程等待结果，这里不重复查询（避免重复下载、转存）
         if (speech.getCreateTime() != null
-                && speech.getCreateTime().isAfter(LocalDateTime.now().minus(TencentSpeechModel.WAIT_TIMEOUT))) {
+                && speech.getCreateTime().isAfter(LocalDateTime.now().minus(TencentTextToSpeechModel.WAIT_TIMEOUT))) {
             return false;
         }
 
@@ -400,7 +400,7 @@ public class AiSpeechServiceImpl implements AiSpeechService {
     @VisibleForTesting
     static String buildErrorMessage(Exception e) {
         String message = e instanceof IllegalStateException || e instanceof IllegalArgumentException
-                || e instanceof ServiceException ? AiSpeechUtils.sanitize(e.getMessage()) : null;
+                || e instanceof ServiceException ? AiTextToSpeechUtils.sanitize(e.getMessage()) : null;
         return StrUtil.blankToDefault(message, "语音生成失败，请稍后重试");
     }
 

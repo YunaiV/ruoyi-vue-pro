@@ -62,18 +62,18 @@ import org.springframework.ai.document.MetadataMode;
 import org.springframework.ai.embedding.BatchingStrategy;
 import org.springframework.ai.embedding.EmbeddingModel;
 import com.volcengine.ark.runtime.service.ArkService;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.baidu.BaiduSpeechModel;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.doubao.DouBaoSpeechModel;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.deepseek.DeepSeekSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.baidu.BaiduTextToSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.doubao.DouBaoTextToSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.deepseek.DeepSeekTextToSpeechModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.asr.baidu.BaiduTranscriptionModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.asr.deepseek.DeepSeekTranscriptionModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.asr.tencent.TencentTranscriptionModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.asr.tongyi.TongYiTranscriptionModel;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.minimax.MiniMaxSpeechModel;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiSpeechModel;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.tencent.TencentSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.minimax.MiniMaxTextToSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiTextToSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.tencent.TencentTextToSpeechModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.tencent.api.TencentTtsApi;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.tongyi.TongYiSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.tongyi.TongYiTextToSpeechModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.ocr.OcrModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.ocr.baidu.BaiduOcrModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.ocr.deepseek.DeepSeekOcrModel;
@@ -425,25 +425,25 @@ public class AiModelFactoryImpl implements AiModelFactory {
 
     @Override
     @SuppressWarnings("EnhancedSwitchMigration")
-    public AiSpeechModel getOrCreateTextToSpeechModel(AiPlatformEnum platform, String rawApiKey, String rawUrl,
+    public AiTextToSpeechModel getOrCreateTextToSpeechModel(AiPlatformEnum platform, String rawApiKey, String rawUrl,
                                                               String model) {
         final String apiKey = resolveSpringPlaceholders(rawApiKey);
         final String url = resolveSpringPlaceholders(rawUrl);
-        String cacheKey = buildClientCacheKey(AiSpeechModel.class, platform, apiKey, url, model);
-        return Singleton.get(cacheKey, (Func0<AiSpeechModel>) () -> {
+        String cacheKey = buildClientCacheKey(AiTextToSpeechModel.class, platform, apiKey, url, model);
+        return Singleton.get(cacheKey, (Func0<AiTextToSpeechModel>) () -> {
             switch (platform) {
                 case ALIBABA:
-                    return new TongYiSpeechModel(url, apiKey, model);
+                    return new TongYiTextToSpeechModel(url, apiKey, model);
                 case MINIMAX:
-                    return new MiniMaxSpeechModel(url, apiKey, model);
+                    return new MiniMaxTextToSpeechModel(url, apiKey, model);
                 case BYTEDANCE: // 豆包语音的 API Key，不是火山方舟的
-                    return new DouBaoSpeechModel(url, apiKey, model);
+                    return new DouBaoTextToSpeechModel(url, apiKey, model);
                 case BAIDU: // 百度智能云短文本语音合成，使用百度智能云的 API Key
-                    return new BaiduSpeechModel(url, apiKey, model);
+                    return new BaiduTextToSpeechModel(url, apiKey, model);
                 case TENCENT: // 腾讯云长文本语音合成（原生为异步任务），密钥为 SecretId|SecretKey
-                    return new TencentSpeechModel(new TencentTtsApi(apiKey, url));
+                    return new TencentTextToSpeechModel(new TencentTtsApi(apiKey, url));
                 case DEEPSEEK: // DeepSeek 整段合成，模型只用于本地标识
-                    return new DeepSeekSpeechModel(url, apiKey, model);
+                    return new DeepSeekTextToSpeechModel(url, apiKey, model);
                 default:
                     throw new IllegalArgumentException(StrUtil.format("平台({})不支持语音合成", platform));
             }
