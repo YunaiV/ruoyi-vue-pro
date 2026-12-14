@@ -264,15 +264,15 @@ onMounted(getDetail)
             title-width="180rpx"
             prop="birthday"
             is-link
-            :value="formData.birthday ? formatDateTime(formData.birthday) : ''"
+            :value="formatDateTime(formData.birthday)"
             placeholder="请选择出生日期"
             @click="birthdayVisible = true"
           />
           <wd-datetime-picker
             v-model:visible="birthdayVisible"
-            :model-value="formData.birthday || Date.now()"
+            :model-value="formData.birthday ?? ''"
             type="datetime"
-            @update:model-value="value => formData.birthday = value"
+            @update:model-value="formData.birthday = $event === '' ? undefined : $event"
           />
           <yd-form-picker
             v-model="formData.sex"
@@ -347,15 +347,15 @@ onMounted(getDetail)
             title="出生日期"
             title-width="180rpx"
             is-link
-            :value="item.birthday ? formatDateTime(item.birthday) : ''"
+            :value="formatDateTime(item.birthday)"
             placeholder="请选择出生日期"
             @click="subDateVisible[`studentContacts.${index}.birthday`] = true"
           />
           <wd-datetime-picker
             v-model:visible="subDateVisible[`studentContacts.${index}.birthday`]"
-            :model-value="item.birthday || Date.now()"
+            :model-value="item.birthday ?? ''"
             type="datetime"
-            @update:model-value="value => item.birthday = value"
+            @update:model-value="item.birthday = $event === '' ? undefined : $event"
           />
           <yd-form-picker
             v-model="item.sex"
@@ -425,15 +425,15 @@ onMounted(getDetail)
             title="出生日期"
             title-width="180rpx"
             is-link
-            :value="studentTeacher.birthday ? formatDateTime(studentTeacher.birthday) : ''"
+            :value="formatDateTime(studentTeacher.birthday)"
             placeholder="请选择出生日期"
             @click="subDateVisible['studentTeacher.birthday'] = true"
           />
           <wd-datetime-picker
             v-model:visible="subDateVisible['studentTeacher.birthday']"
-            :model-value="studentTeacher.birthday || Date.now()"
+            :model-value="studentTeacher.birthday ?? ''"
             type="datetime"
-            @update:model-value="value => studentTeacher.birthday = value"
+            @update:model-value="studentTeacher.birthday = $event === '' ? undefined : $event"
           />
           <yd-form-picker
             v-model="studentTeacher.sex"

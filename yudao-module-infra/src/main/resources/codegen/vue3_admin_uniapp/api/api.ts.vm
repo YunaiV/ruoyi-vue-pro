@@ -22,8 +22,8 @@ import { http } from '@/http/http'
 #set ($saveReqVOType = $simpleClassName)
 #set ($respVOType = $simpleClassName)
 #end
-## 字段的 TS 类型：日期时间默认 Date；新增、修改的日期时间字段由 wd-datetime-picker 回写毫秒时间戳，保留 number；纯日期 LocalDate 沿用原有的 number
-#macro(uniappApiFieldType $column)#if ($codegenHelper.isCollection($column))${codegenHelper.getCollectionTsType($column)}#elseif (${column.javaType.toLowerCase()} == "date" || ${column.javaType.toLowerCase()} == "localdatetime")#if ($column.createOperation || $column.updateOperation)number#{else}Date#end#elseif (${column.javaType.toLowerCase()} == "localdate" || ${column.javaType.toLowerCase()} == "long" || ${column.javaType.toLowerCase()} == "integer" || ${column.javaType.toLowerCase()} == "short" || ${column.javaType.toLowerCase()} == "float" || ${column.javaType.toLowerCase()} == "double" || ${column.javaType.toLowerCase()} == "bigdecimal" || ${column.javaType.toLowerCase()} == "byte")number#elseif (${column.javaType.toLowerCase()} == "boolean")boolean#{else}string#end#end
+## 字段的 TS 类型：日期时间为 Date（运行时是毫秒，wd-datetime-picker 回写的毫秒原样提交）；纯日期 LocalDate 沿用原有的 number
+#macro(uniappApiFieldType $column)#if ($codegenHelper.isCollection($column))${codegenHelper.getCollectionTsType($column)}#elseif (${column.javaType.toLowerCase()} == "date" || ${column.javaType.toLowerCase()} == "localdatetime")Date#elseif (${column.javaType.toLowerCase()} == "localdate" || ${column.javaType.toLowerCase()} == "long" || ${column.javaType.toLowerCase()} == "integer" || ${column.javaType.toLowerCase()} == "short" || ${column.javaType.toLowerCase()} == "float" || ${column.javaType.toLowerCase()} == "double" || ${column.javaType.toLowerCase()} == "bigdecimal" || ${column.javaType.toLowerCase()} == "byte")number#elseif (${column.javaType.toLowerCase()} == "boolean")boolean#{else}string#end#end
 #if ($table.templateType == 2)
 /** ${table.classComment}列表 Request VO */
 export interface ${pageReqVOType} {

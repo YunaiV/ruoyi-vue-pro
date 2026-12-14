@@ -96,7 +96,8 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
         Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, columns, null, null);
         // 断言
         String api = result.get("yudao-ui-admin-uniapp/src/api/infra/demo/index.ts");
-        assertTrue(api.contains("birthday: number"));
+        assertTrue(api.contains("birthday: Date"));
+        assertFalse(api.contains("birthday: number"));
         assertTrue(api.contains("createTime?: Date // 创建时间"));
         assertTrue(api.contains("memo: number"));
         assertFalse(api.contains("createTime?: number"));
@@ -459,7 +460,9 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
             String form = result.get("yudao-ui-admin-uniapp/src/pages-infra/demo/form/index.vue");
             assertTrue(form.contains("ref<Partial<StudentTeacher> | null>(null)"));
             assertTrue(form.contains("studentTeacher.value = studentTeacherData || null"));
-            assertTrue(form.contains(":model-value=\"item.birthday || Date.now()\""));
+            assertTrue(form.contains(":model-value=\"item.birthday ?? ''\""));
+            assertTrue(form.contains("@update:model-value=\"item.birthday = $event === '' ? undefined : $event\""));
+            assertFalse(form.contains("Date.now()"));
             assertTrue(form.contains("v-model=\"item.sex\""));
             assertTrue(form.contains("<yd-upload-img v-model=\"item.avatar\""));
             assertTrue(form.contains("<yd-upload-file v-model=\"item.video\""));
@@ -474,7 +477,9 @@ public class CodegenEngineUniappTest extends CodegenEngineAbstractTest {
             // 断言：ERP 模式，子表有独立的表单页
             String contactForm = result.get(
                     "yudao-ui-admin-uniapp/src/pages-infra/demo/student-contact/form/index.vue");
-            assertTrue(contactForm.contains(":model-value=\"formData.birthday || Date.now()\""));
+            assertTrue(contactForm.contains(":model-value=\"formData.birthday ?? ''\""));
+            assertTrue(contactForm.contains("@update:model-value=\"formData.birthday = $event === '' ? undefined : $event\""));
+            assertFalse(contactForm.contains("Date.now()"));
             assertTrue(contactForm.contains("v-model=\"formData.sex\""));
             assertTrue(contactForm.contains("<yd-upload-img v-model=\"formData.avatar\""));
             assertTrue(contactForm.contains("<yd-upload-file v-model=\"formData.video\""));

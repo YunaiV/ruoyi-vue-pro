@@ -15,7 +15,7 @@ export interface InfraStudentSaveReqVO {
   id?: number // 编号
   name: string // 名字
   description: string // 简介
-  birthday: number // 出生日期
+  birthday: Date // 出生日期
   sex: number // 性别
   enabled: boolean // 是否有效
   avatar: string // 头像
@@ -28,7 +28,7 @@ export interface InfraStudentRespVO {
   id: number // 编号
   name: string // 名字
   description: string // 简介
-  birthday: number // 出生日期
+  birthday: Date // 出生日期
   sex: number // 性别
   enabled: boolean // 是否有效
   avatar: string // 头像

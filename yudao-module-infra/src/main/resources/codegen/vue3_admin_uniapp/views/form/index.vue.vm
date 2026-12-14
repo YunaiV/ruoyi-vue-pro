@@ -631,18 +631,18 @@ onMounted(getDetail)
             prop="${javaField}"
             is-link
 #if ($pickerType == "datetime")
-            :value="formData.${javaField} ? formatDateTime(formData.${javaField}) : ''"
+            :value="formatDateTime(formData.${javaField})"
 #else
-            :value="formData.${javaField} ? formatDate(formData.${javaField}) : ''"
+            :value="formatDate(formData.${javaField})"
 #end
             placeholder="请选择${comment}"
             @click="${javaField}Visible = true"
           />
           <wd-datetime-picker
             v-model:visible="${javaField}Visible"
-            :model-value="formData.${javaField} || Date.now()"
+            :model-value="formData.${javaField} ?? ''"
             type="${pickerType}"
-            @update:model-value="value => formData.${javaField} = value"
+            @update:model-value="formData.${javaField} = #[[$event]]# === '' ? undefined : #[[$event]]#"
           />
 ## 文本域
 #elseif ($column.htmlType == "textarea" || $column.htmlType == "editor")
@@ -807,18 +807,18 @@ onMounted(getDetail)
             title-width="180rpx"
             is-link
 #if ($javaType == "localdatetime")
-            :value="item.${column.javaField} ? formatDateTime(item.${column.javaField}) : ''"
+            :value="formatDateTime(item.${column.javaField})"
 #else
-            :value="item.${column.javaField} ? formatDate(item.${column.javaField}) : ''"
+            :value="formatDate(item.${column.javaField})"
 #end
             placeholder="请选择${column.columnComment}"
             @click="subDateVisible[`${subClassNameVar}s.#[[${]]#index#[[}]]#.${column.javaField}`] = true"
           />
           <wd-datetime-picker
             v-model:visible="subDateVisible[`${subClassNameVar}s.#[[${]]#index#[[}]]#.${column.javaField}`]"
-            :model-value="item.${column.javaField} || Date.now()"
+            :model-value="item.${column.javaField} ?? ''"
             type="${subPickerType}"
-            @update:model-value="value => item.${column.javaField} = value"
+            @update:model-value="item.${column.javaField} = #[[$event]]# === '' ? undefined : #[[$event]]#"
           />
 #elseif ($column.htmlType == "textarea" || $column.htmlType == "editor")
           <wd-form-item title="${column.columnComment}" title-width="180rpx">
@@ -937,18 +937,18 @@ onMounted(getDetail)
             title-width="180rpx"
             is-link
 #if ($javaType == "localdatetime")
-            :value="${subClassNameVar}.${column.javaField} ? formatDateTime(${subClassNameVar}.${column.javaField}) : ''"
+            :value="formatDateTime(${subClassNameVar}.${column.javaField})"
 #else
-            :value="${subClassNameVar}.${column.javaField} ? formatDate(${subClassNameVar}.${column.javaField}) : ''"
+            :value="formatDate(${subClassNameVar}.${column.javaField})"
 #end
             placeholder="请选择${column.columnComment}"
             @click="subDateVisible['${subClassNameVar}.${column.javaField}'] = true"
           />
           <wd-datetime-picker
             v-model:visible="subDateVisible['${subClassNameVar}.${column.javaField}']"
-            :model-value="${subClassNameVar}.${column.javaField} || Date.now()"
+            :model-value="${subClassNameVar}.${column.javaField} ?? ''"
             type="${subPickerType}"
-            @update:model-value="value => ${subClassNameVar}.${column.javaField} = value"
+            @update:model-value="${subClassNameVar}.${column.javaField} = #[[$event]]# === '' ? undefined : #[[$event]]#"
           />
 #elseif ($column.htmlType == "textarea" || $column.htmlType == "editor")
           <wd-form-item title="${column.columnComment}" title-width="180rpx">

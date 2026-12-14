@@ -262,18 +262,18 @@ onMounted(getDetail)
           prop="${column.javaField}"
           is-link
 #if ($javaType == "localdatetime")
-          :value="formData.${column.javaField} ? formatDateTime(formData.${column.javaField}) : ''"
+          :value="formatDateTime(formData.${column.javaField})"
 #else
-          :value="formData.${column.javaField} ? formatDate(formData.${column.javaField}) : ''"
+          :value="formatDate(formData.${column.javaField})"
 #end
           placeholder="请选择${column.columnComment}"
           @click="${column.javaField}Visible = true"
         />
         <wd-datetime-picker
           v-model:visible="${column.javaField}Visible"
-          :model-value="formData.${column.javaField} || Date.now()"
+          :model-value="formData.${column.javaField} ?? ''"
           type="${pickerType}"
-          @update:model-value="value => formData.${column.javaField} = value"
+          @update:model-value="formData.${column.javaField} = #[[$event]]# === '' ? undefined : #[[$event]]#"
         />
 #else
         <wd-form-item title="${column.columnComment}" title-width="180rpx" prop="${column.javaField}">

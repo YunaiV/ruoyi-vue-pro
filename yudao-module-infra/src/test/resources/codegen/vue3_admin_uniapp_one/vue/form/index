@@ -137,15 +137,15 @@ onMounted(getDetail)
             title-width="180rpx"
             prop="birthday"
             is-link
-            :value="formData.birthday ? formatDateTime(formData.birthday) : ''"
+            :value="formatDateTime(formData.birthday)"
             placeholder="请选择出生日期"
             @click="birthdayVisible = true"
           />
           <wd-datetime-picker
             v-model:visible="birthdayVisible"
-            :model-value="formData.birthday || Date.now()"
+            :model-value="formData.birthday ?? ''"
             type="datetime"
-            @update:model-value="value => formData.birthday = value"
+            @update:model-value="formData.birthday = $event === '' ? undefined : $event"
           />
           <yd-form-picker
             v-model="formData.sex"
