@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.ai1.framework.ai.core.model.openai;
 
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.collection.SetUtils;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.DelegatingStreamingChatModel;
 import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.request.ChatRequestParameters;
@@ -25,7 +26,7 @@ import java.util.regex.Pattern;
  *
  * @author 芋道源码
  */
-public class OpenAiDelegateStreamingChatModel implements StreamingChatModel {
+public class OpenAiDelegateStreamingChatModel extends DelegatingStreamingChatModel {
 
     /**
      * OpenAI 官方端点的主机，含数据驻留端点（如 eu.api.openai.com）
@@ -56,12 +57,10 @@ public class OpenAiDelegateStreamingChatModel implements StreamingChatModel {
             "gpt-5.2", "gpt-5.4", "gpt-5.4-mini", "gpt-5.4-nano");
 
     /**
-     * 被复用的 {@link OpenAiStreamingChatModel}
+     * @param delegate 被复用的 {@link OpenAiStreamingChatModel}
      */
-    private final StreamingChatModel delegate;
-
     public OpenAiDelegateStreamingChatModel(StreamingChatModel delegate) {
-        this.delegate = delegate;
+        super(delegate);
     }
 
     @Override
@@ -71,13 +70,18 @@ public class OpenAiDelegateStreamingChatModel implements StreamingChatModel {
 
     /**
      * 按 OpenAI 官方端点的规则调整请求参数：去掉不被接受的 temperature；最大输出 Token 改用 max_completion_tokens
+     *
+     * 请求没有型号时（供应商连通测试），按客户端的默认型号判断
      */
-    private static ChatRequest adaptRequest(ChatRequest request) {
+    private ChatRequest adaptRequest(ChatRequest request) {
         ChatRequestParameters parameters = request.parameters();
         String reasoningEffort = parameters instanceof OpenAiChatRequestParameters
                 ? ((OpenAiChatRequestParameters) parameters).reasoningEffort() : null;
+        ChatRequestParameters defaultParameters = delegate.defaultRequestParameters();
+        String model = StrUtil.blankToDefault(parameters.modelName(),
+                defaultParameters != null ? defaultParameters.modelName() : null);
         boolean removeTemperature = parameters.temperature() != null
-                && isTemperatureUnsupported(parameters.modelName(), reasoningEffort);
+                && isTemperatureUnsupported(model, reasoningEffort);
         if (!removeTemperature && parameters.maxOutputTokens() == null) {
             return request;
         }

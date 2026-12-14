@@ -1125,6 +1125,36 @@ public class AiSessionStreamRuntimeTest extends BaseMockitoUnitTest {
     }
 
     @Test
+    public void testHandleTask_continuationImageUrlNotSupported() {
+        // mock 方法：本轮原提问（修复前写入的历史提问）带图片附件，模型是 Ollama
+        when(sessionService.getSession(SESSION_ID)).thenReturn(new AiSessionDO().setId(SESSION_ID).setUserId(USER_ID));
+        when(agentService.validateAgentUsable(AGENT_ID, USER_ID)).thenReturn(new AiAgentDO().setId(AGENT_ID)
+                .setName("客服").setProviderId(1L).setModelId(2L));
+        when(modelService.validateChatModel(1L, 2L)).thenReturn(new AiModelDO().setId(2L).setProviderId(1L)
+                .setModel("qwen2.5vl").setName("qwen2.5vl").setPlatform(AiPlatformEnum.OLLAMA.getPlatform())
+                .setType(AiModelTypeEnum.CHAT.getType()));
+        when(sessionMessageService.getLastUserSessionMessage(SESSION_ID, MESSAGE_ID)).thenReturn(new AiSessionMessageDO()
+                .setId(MESSAGE_ID - 2).setSessionId(SESSION_ID).setRole(AiSessionMessageRoleEnum.USER.getRole())
+                .setParts(AiSessionUtils.buildTextParts("看看这张图"))
+                .setAttachmentUrls(Collections.singletonList("http://127.0.0.1:48421/img/legacy.png?token=secret")));
+        // 准备参数：回答提问后的续接
+        Map<String, String> fields = buildTaskFields();
+        fields.put("content", "");
+        fields.put("continuation", "true");
+
+        // 调用
+        runtime.handleTask(RECORD_ID, fields);
+        // 断言：不调用模型，按失败收尾；error 是平台不支持图片链接的明确原因，不带附件地址
+        verify(modelService, never()).getChatModel(any(), any());
+        ArgumentCaptor<AiSessionMessageDO> captor = ArgumentCaptor.forClass(AiSessionMessageDO.class);
+        verify(sessionMessageService).updateGeneratingAssistantMessage(captor.capture());
+        assertEquals(AiSessionMessageStatusEnum.FAILED.getStatus(), captor.getValue().getStatus());
+        String error = captureResultData("error");
+        assertEquals(JsonUtils.toJsonString("平台(Ollama)暂不支持图片链接输入，请去掉图片附件后重试"), error);
+        assertFalse(error.contains("48421"));
+    }
+
+    @Test
     @Timeout(30)
     public void testHandleTask_overflowAfterOutput() {
         // 已有正文增量后才报超窗：不补救、不重发，以“上下文过长”结束，保留已生成内容

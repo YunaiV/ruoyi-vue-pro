@@ -30,6 +30,7 @@ import cn.iocoder.yudao.module.ai1.enums.model.AiModelTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.AiModelFactory;
 import cn.iocoder.yudao.module.ai1.util.AiCommonUtils;
+import cn.iocoder.yudao.module.ai1.util.AiReasoningUtils;
 import com.anthropic.errors.AnthropicServiceException;
 import com.openai.errors.OpenAIServiceException;
 import jakarta.annotation.Resource;
@@ -120,8 +121,13 @@ public class AiModelProviderServiceImpl implements AiModelProviderService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void updateModelProvider(AiModelProviderSaveReqVO updateReqVO) {
-        // 1. 校验存在
+        // 1.1 校验存在
         AiModelProviderDO provider = validateModelProviderExists(updateReqVO.getId());
+        // 1.2 平台变化时，校验其下模型的配置适用于新平台
+        boolean platformChanged = ObjUtil.notEqual(provider.getPlatform(), updateReqVO.getPlatform());
+        if (platformChanged) {
+            validateModelListMatchPlatform(provider.getId(), updateReqVO.getPlatform());
+        }
 
         // 2. 更新：可空字段（地址、请求头、备注、头像）传 null 表示清空
         AiModelProviderDO updateObj = BeanUtils.toBean(updateReqVO, AiModelProviderDO.class)
@@ -133,8 +139,29 @@ public class AiModelProviderServiceImpl implements AiModelProviderService {
         modelProviderMapper.updateForSave(updateObj);
 
         // 3. 平台变化时，同步到其下的模型：模型的平台随供应商
-        if (ObjUtil.notEqual(provider.getPlatform(), updateReqVO.getPlatform())) {
+        if (platformChanged) {
             modelMapper.updateListByProviderId(provider.getId(), new AiModelDO().setPlatform(updateReqVO.getPlatform()));
+        }
+    }
+
+    /**
+     * 校验供应商下的模型适用于变更后的平台：模型的平台随供应商变更，思考参数按平台的路由发送，
+     * 按保存模型时的同一规则复核已配置的思考档位，不适用时拒绝变更，由管理员先调整或清空该模型的思考配置
+     *
+     * @param providerId 供应商编号
+     * @param platform   变更后的平台
+     */
+    private void validateModelListMatchPlatform(Long providerId, String platform) {
+        for (AiModelDO model : modelMapper.selectListByProviderId(providerId)) {
+            if (!AiReasoningUtils.isReasoningConfigured(model)) {
+                continue;
+            }
+            AiPlatformEnum platformEnum = AiPlatformEnum.validatePlatform(platform);
+            try {
+                AiReasoningUtils.validateReasoningConfig(platformEnum, platformEnum, model.getType(), model.getReasoningConfig());
+            } catch (ServiceException ex) {
+                throw exception(MODEL_PROVIDER_PLATFORM_REASONING_INCOMPATIBLE, model.getName(), platform, ex.getMessage());
+            }
         }
     }
 

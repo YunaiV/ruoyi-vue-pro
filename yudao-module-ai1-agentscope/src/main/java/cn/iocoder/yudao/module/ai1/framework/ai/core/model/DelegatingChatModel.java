@@ -71,4 +71,33 @@ public abstract class DelegatingChatModel implements Model {
         return delegate.getContextWindowSize();
     }
 
+    /**
+     * 复制请求参数的全部字段到新的构建器：GenerateOptions#mergeOptions 只用非空值覆盖，不能清空已有的值，
+     * 需要去掉某个参数时，先复制再把该字段置空
+     *
+     * @param options 请求参数，非空
+     * @return 带全部字段的构建器
+     */
+    protected static GenerateOptions.Builder copyOptions(GenerateOptions options) {
+        GenerateOptions.Builder builder = GenerateOptions.builder().apiKey(options.getApiKey()).baseUrl(options.getBaseUrl())
+                .endpointPath(options.getEndpointPath()).modelName(options.getModelName()).stream(options.getStream())
+                .temperature(options.getTemperature()).topP(options.getTopP()).topK(options.getTopK())
+                .maxTokens(options.getMaxTokens()).maxCompletionTokens(options.getMaxCompletionTokens())
+                .frequencyPenalty(options.getFrequencyPenalty()).presencePenalty(options.getPresencePenalty())
+                .thinkingBudget(options.getThinkingBudget()).includeThoughts(options.getIncludeThoughts())
+                .reasoningEffort(options.getReasoningEffort()).executionConfig(options.getExecutionConfig())
+                .toolChoice(options.getToolChoice()).seed(options.getSeed()).cacheControl(options.getCacheControl())
+                .parallelToolCalls(options.getParallelToolCalls()).responseFormat(options.getResponseFormat());
+        if (options.getAdditionalHeaders() != null) {
+            builder.additionalHeaders(options.getAdditionalHeaders());
+        }
+        if (options.getAdditionalBodyParams() != null) {
+            builder.additionalBodyParams(options.getAdditionalBodyParams());
+        }
+        if (options.getAdditionalQueryParams() != null) {
+            builder.additionalQueryParams(options.getAdditionalQueryParams());
+        }
+        return builder;
+    }
+
 }

@@ -12,6 +12,8 @@ import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelProviderDO;
 import cn.iocoder.yudao.module.ai1.enums.model.AiModelTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.AiModelFactory;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -125,6 +127,36 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
         mockProvider();
         modelProviderService.updateModelProvider(buildSaveReqVO(PROVIDER_ID).setPlatform("DeepSeek"));
         verify(modelMapper).updateListByProviderId(eq(PROVIDER_ID), argThat(model -> "DeepSeek".equals(model.getPlatform())));
+    }
+
+    @Test
+    public void testUpdateModelProvider_platformReasoningIncompatible() {
+        // mock 数据：OpenAI 供应商下的模型配置了 reasoning_effort
+        mockProvider();
+        when(modelMapper.selectListByProviderId(PROVIDER_ID)).thenReturn(Collections.singletonList(buildReasoningModel("gpt-5")));
+
+        // 调用，并断言异常：阿里巴巴的思考参数只认 enable_thinking、thinking_budget
+        ServiceException ex = assertThrows(ServiceException.class, () -> modelProviderService.updateModelProvider(
+                buildSaveReqVO(PROVIDER_ID).setPlatform(AiPlatformEnum.ALIBABA.getPlatform())));
+        assertEquals(MODEL_PROVIDER_PLATFORM_REASONING_INCOMPATIBLE.getCode(), ex.getCode());
+        assertTrue(ex.getMessage().contains("gpt-5"), ex.getMessage());
+        // 断言：供应商与模型都没有更新
+        verify(modelProviderMapper, never()).updateForSave(any());
+        verify(modelMapper, never()).updateListByProviderId(anyLong(), any());
+    }
+
+    @Test
+    public void testUpdateModelProvider_platformReasoningCompatible() {
+        // mock 数据：思考参数在新平台（同为 OpenAI 路由）仍适用；未配置思考的模型不校验
+        mockProvider();
+        when(modelMapper.selectListByProviderId(PROVIDER_ID)).thenReturn(Arrays.asList(buildReasoningModel("gpt-5"),
+                new AiModelDO().setName("whisper").setType(AiModelTypeEnum.ASR.getType())));
+
+        // 调用
+        modelProviderService.updateModelProvider(buildSaveReqVO(PROVIDER_ID).setPlatform(AiPlatformEnum.AZURE.getPlatform()));
+        // 断言：平台同步到其下的模型
+        verify(modelMapper).updateListByProviderId(eq(PROVIDER_ID),
+                argThat(model -> AiPlatformEnum.AZURE.getPlatform().equals(model.getPlatform())));
     }
 
     @Test
@@ -557,6 +589,17 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
 
     private static String baseUrl(HttpServer server) {
         return "http://127.0.0.1:" + server.getAddress().getPort();
+    }
+
+    /**
+     * 构建配置了 OpenAI 思考参数（reasoning_effort）的对话模型
+     */
+    private static AiModelDO buildReasoningModel(String name) {
+        AiModelDO.ReasoningLevel level = AiModelDO.ReasoningLevel.builder().level("high")
+                .options(Collections.<String, Object>singletonMap("reasoning_effort", "high")).build();
+        return new AiModelDO().setName(name).setType(AiModelTypeEnum.CHAT.getType())
+                .setReasoningConfig(AiModelDO.ReasoningConfig.builder().defaultLevel("high")
+                        .levels(Collections.singletonList(level)).build());
     }
 
     private AiModelProviderDO captureUpdate() {

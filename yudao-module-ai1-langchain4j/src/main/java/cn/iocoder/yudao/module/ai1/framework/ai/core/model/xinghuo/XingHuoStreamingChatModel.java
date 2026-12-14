@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.ai1.framework.ai.core.model.xinghuo;
 
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.DelegatingStreamingChatModel;
 import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
@@ -13,9 +14,9 @@ import static cn.iocoder.yudao.module.ai1.framework.ai.core.model.openai.OpenAiC
 /**
  * 讯飞星火 {@link StreamingChatModel} 实现类
  *
- * 1. 星火 X2、X2 Flash 按接口地址区分，实际传给厂商的型号统一为 spark-x；两个地址都兼容 OpenAI 协议
+ * 1. 星火 X2、X2 Flash 按接口地址区分，业务型号 x2、x2-flash（忽略大小写）传给厂商时替换为 spark-x；两个地址都兼容 OpenAI 协议
  * 2. 各持有一个 LangChain4j 的 OpenAiStreamingChatModel，随本实例复用；X2 Flash 的客户端为 {@link #delegate}
- * 3. 请求没有型号时（供应商连通测试）使用默认型号 X2 Flash
+ * 3. 请求没有型号时（供应商连通测试）使用默认型号 X2 Flash；其它型号走 X2 地址并原样发送，由厂商校验
  * 4. 与 Spring AI 制品一致，固定使用官方地址，不采用供应商填写的地址
  *
  * @author 芋道源码
@@ -67,10 +68,15 @@ public class XingHuoStreamingChatModel extends DelegatingStreamingChatModel {
 
     @Override
     public void chat(ChatRequest request, StreamingChatResponseHandler handler) {
-        // 1. 按业务型号选择接口地址：没有型号或 X2 Flash 走 X2 Flash，其余走 X2
-        String model = request.parameters().modelName();
-        StreamingChatModel chatModel = model == null || MODEL_X2_FLASH.equals(model) ? delegate : chatModelX2;
-        // 2. 型号统一替换为 spark-x
+        // 1. 按业务型号选择接口地址（忽略大小写与首尾空白）：没有型号或 X2 Flash 走 X2 Flash，其余走 X2
+        String model = StrUtil.trim(request.parameters().modelName());
+        boolean flash = StrUtil.isEmpty(model) || MODEL_X2_FLASH.equalsIgnoreCase(model);
+        StreamingChatModel chatModel = flash ? delegate : chatModelX2;
+        // 2. 已知业务型号替换为 spark-x；未知型号原样发给厂商，不静默改写
+        if (!flash && !MODEL_X2.equalsIgnoreCase(model)) {
+            chatModel.chat(request, handler);
+            return;
+        }
         ChatRequest apiRequest = ChatRequest.builder().messages(request.messages())
                 .parameters(request.parameters().overrideWith(
                         DefaultChatRequestParameters.builder().modelName(API_MODEL).build()))

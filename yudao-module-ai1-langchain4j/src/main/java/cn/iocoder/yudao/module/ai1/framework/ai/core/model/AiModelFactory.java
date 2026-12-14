@@ -181,6 +181,7 @@ public interface AiModelFactory {
      *
      * 如果不存在，则进行创建。每个向量模型一个向量库，不同模型的向量维度不同，不能混在一起
      *
+     * @param modelId  模型编号：本地持久化按它隔离，密钥等配置变化后仍使用同一份数据
      * @param platform 平台
      * @param apiKey   API KEY，可以包含 Spring 占位符
      * @param url      API URL
@@ -188,7 +189,7 @@ public interface AiModelFactory {
      * @param model    模型标识
      * @return 向量库
      */
-    AiVectorStore getOrCreateVectorStore(AiPlatformEnum platform, String apiKey, String url,
+    AiVectorStore getOrCreateVectorStore(Long modelId, AiPlatformEnum platform, String apiKey, String url,
                                          Map<String, String> headers, String model);
 
 }

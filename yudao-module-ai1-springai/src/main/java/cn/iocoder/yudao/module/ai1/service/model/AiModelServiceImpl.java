@@ -595,10 +595,14 @@ public class AiModelServiceImpl implements AiModelService {
                 platform, provider.getApiKey(), provider.getUrl(), provider.getHeaders(), model.getModel());
 
         // 创建或获取 VectorStore 对象
-         return modelFactory.getOrCreateVectorStore(SimpleVectorStore.class, embeddingModel, metadataFields);
-//         return modelFactory.getOrCreateVectorStore(QdrantVectorStore.class, embeddingModel, metadataFields);
-//         return modelFactory.getOrCreateVectorStore(RedisVectorStore.class, embeddingModel, metadataFields);
-//         return modelFactory.getOrCreateVectorStore(MilvusVectorStore.class, embeddingModel, metadataFields);
+         return modelFactory.getOrCreateVectorStore(SimpleVectorStore.class, model.getId(), platform, model.getModel(),
+                 embeddingModel, metadataFields);
+//         return modelFactory.getOrCreateVectorStore(QdrantVectorStore.class, model.getId(), platform, model.getModel(),
+//                 embeddingModel, metadataFields);
+//         return modelFactory.getOrCreateVectorStore(RedisVectorStore.class, model.getId(), platform, model.getModel(),
+//                 embeddingModel, metadataFields);
+//         return modelFactory.getOrCreateVectorStore(MilvusVectorStore.class, model.getId(), platform, model.getModel(),
+//                 embeddingModel, metadataFields);
     }
 
 }

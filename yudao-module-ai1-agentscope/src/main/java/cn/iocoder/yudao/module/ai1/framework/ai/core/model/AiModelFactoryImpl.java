@@ -11,6 +11,7 @@ import cn.iocoder.yudao.module.ai1.framework.ai.core.model.mimo.MiMoChatModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.minimax.MiniMaxChatModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.moonshot.MoonshotChatModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.openai.OpenAiCompatibleChatModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.openai.OpenAiDelegateChatModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.siliconflow.SiliconFlowApiConstants;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.siliconflow.SiliconFlowChatModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.siliconflow.SiliconFlowImageModel;
@@ -100,7 +101,8 @@ import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.OCR_MODEL_PLA
  *    XxxChatModel（如 {@link ZhiPuChatModel}），各自声明默认地址、接口路径、默认型号、消息格式化器，本工厂只按平台路由
  * 2. 通义千问、Anthropic、Ollama 使用各自的 AgentScope 模型扩展
  * 3. OpenAI 兼容协议的客户端实例不带业务型号：型号、采样与思考参数由每次请求的 GenerateOptions 携带，同一供应商的多个型号共用一个实例；
- *    各供应商封装的客户端以默认型号兜底，请求没有型号时（供应商连通测试）使用
+ *    各供应商封装的客户端及 OpenAI、DeepSeek、通义、Anthropic 以默认型号兜底，请求没有型号时（供应商连通测试）使用；
+ *    Azure（部署名）、Ollama（本机已拉取的型号）没有可用的默认型号，必须由请求指定
  * 4. 通义、Anthropic、Ollama 的扩展只认构建客户端时的型号，按每次请求的型号路由到各自的客户端实例，见 {@link ModelRoutingChatModel}
  *
  * 模型实例（含持有的原生客户端）按平台、密钥、地址、Header 缓存复用，不在每次请求时重建
@@ -112,9 +114,17 @@ public class AiModelFactoryImpl implements AiModelFactory {
     /**
      * 客户端实例上的占位型号：AgentScope 的模型构建器要求型号非空，实际型号以每次请求的 GenerateOptions 为准
      *
-     * 用于 OpenAI、Azure、DeepSeek 及按型号路由的平台（通义、Anthropic、Ollama），请求没有型号时（供应商连通测试）使用占位型号
+     * 只用于型号必须由用户指定的 Azure（部署名）、Ollama（本机已拉取的型号）：没有可用的默认型号，不假造
      */
     private static final String MODEL_PLACEHOLDER = "default";
+
+    /**
+     * 各平台的默认型号：请求没有型号时（供应商连通测试）使用，与 Spring AI 制品各客户端的默认型号一致
+     */
+    private static final String OPENAI_MODEL_DEFAULT = "gpt-5-mini";
+    private static final String DEEPSEEK_MODEL_DEFAULT = "deepseek-v4-flash";
+    private static final String DASHSCOPE_MODEL_DEFAULT = "qwen-plus";
+    private static final String ANTHROPIC_MODEL_DEFAULT = "claude-haiku-4-5";
 
     /**
      * Anthropic 扩展默认的 API 版本：该版本不接受 temperature、top_p、top_k
@@ -129,6 +139,10 @@ public class AiModelFactoryImpl implements AiModelFactory {
 
     private static final String OPENAI_BASE_URL = "https://api.openai.com/v1";
     private static final String DEEPSEEK_BASE_URL = "https://api.deepseek.com";
+    /**
+     * Ollama 的默认地址：供应商未填写地址时使用，与 Spring AI 制品、LangChain4j 制品一致
+     */
+    private static final String OLLAMA_BASE_URL = "http://localhost:11434";
 
     /**
      * Azure OpenAI 的 Chat Completions 接口版本
@@ -358,7 +372,7 @@ public class AiModelFactoryImpl implements AiModelFactory {
                 case OPENAI:
                     return new OpenAiCompatibleEmbeddingModel(apiKey, buildOpenAiBaseUrl(url), headers, model);
                 case OLLAMA:
-                    return new OllamaEmbeddingModel(url, headers, model);
+                    return new OllamaEmbeddingModel(StrUtil.blankToDefault(url, OLLAMA_BASE_URL), headers, model);
                 default:
                     // TODO @yunai：【AgentScope / 向量模型】微软 Azure OpenAI 的向量模型尚未支持（Spring AI 制品支持），需要时按部署名与 api-version 的地址规则补上
                     throw new IllegalArgumentException(StrUtil.format("平台({})不支持向量模型", platform));
@@ -367,18 +381,18 @@ public class AiModelFactoryImpl implements AiModelFactory {
     }
 
     @Override
-    public AiVectorStore getOrCreateVectorStore(AiPlatformEnum platform, String apiKey, String url,
+    public AiVectorStore getOrCreateVectorStore(Long modelId, AiPlatformEnum platform, String apiKey, String url,
                                                 Map<String, String> headers, String model) {
         AiEmbeddingModel embeddingModel = getOrCreateEmbeddingModel(platform, apiKey, url, headers, model);
-        // 每个向量模型实例一个向量库：向量模型按平台、密钥、地址、模型缓存，这里用它的身份做缓存键
-        String cacheKey = buildClientCacheKey(AiVectorStore.class, System.identityHashCode(embeddingModel));
-        return Singleton.get(cacheKey, (Func0<AiVectorStore>) () -> {
-            // 注意：内存向量索引仅适合本地测试使用，生产建议换成 Qdrant、Milvus 等向量库
-            File file = new File(StrUtil.format("{}/vector_store/agentscope_{}_{}.json", FileUtil.getUserHomePath(),
-                    platform.getPlatform(), StrUtil.nullToEmpty(model).replaceAll("[^A-Za-z0-9._-]", "_")));
-            AiSimpleVectorIndex index = new AiSimpleVectorIndex(file);
-            return new AiSimpleVectorStore(embeddingModel, index);
-        });
+        // 注意：内存向量索引仅适合本地测试使用，生产建议换成 Qdrant、Milvus 等向量库
+        // 1. 本地文件按模型编号、平台、型号命名，不含密钥等配置：不同模型互不覆盖，更换密钥、地址后仍读写同一份数据
+        String directory = FileUtil.getUserHomePath() + "/vector_store";
+        String modelName = StrUtil.nullToEmpty(model).replaceAll("[^A-Za-z0-9._-]", "_");
+        File file = new File(StrUtil.format("{}/agentscope_{}_{}_{}.json", directory, modelId, platform.getPlatform(), modelName));
+        // 2. 每个文件只有一个索引实例：索引定时整表写文件，多个实例会互相覆盖；配置变化后新建的向量模型共用它
+        AiSimpleVectorIndex index = Singleton.get(buildClientCacheKey(AiSimpleVectorIndex.class, file.getAbsolutePath()),
+                (Func0<AiSimpleVectorIndex>) () -> new AiSimpleVectorIndex(file));
+        return new AiSimpleVectorStore(embeddingModel, index);
     }
 
     @Override
@@ -409,7 +423,7 @@ public class AiModelFactoryImpl implements AiModelFactory {
                 return new YiYanChatModel(apiKey);
             case DEEPSEEK:
                 return OpenAiCompatibleChatModel.buildChatModel(apiKey, DEEPSEEK_BASE_URL, null, new DeepSeekFormatter(),
-                        MODEL_PLACEHOLDER, headers);
+                        DEEPSEEK_MODEL_DEFAULT, headers);
             case BYTEDANCE:
                 return new DouBaoChatModel(apiKey);
             case TENCENT:
@@ -431,9 +445,7 @@ public class AiModelFactoryImpl implements AiModelFactory {
             case BAICHUAN:
                 return new BaiChuanChatModel(apiKey);
             case OPENAI:
-                // 密钥为空时不发送 Authorization：本地部署的兼容服务通常不鉴权
-                return OpenAiCompatibleChatModel.buildChatModel(StrUtil.blankToDefault(apiKey, null), buildOpenAiBaseUrl(url),
-                        null, null, MODEL_PLACEHOLDER, headers);
+                return buildOpenAiChatModel(apiKey, url, headers);
             case AZURE:
                 return buildAzureOpenAiChatModel(apiKey, url, headers);
             case ANTHROPIC:
@@ -464,14 +476,31 @@ public class AiModelFactoryImpl implements AiModelFactory {
     }
 
     /**
+     * 创建 OpenAI 的对话模型：请求没有型号时使用默认型号
+     *
+     * 官方端点（默认地址、api.openai.com 及其数据驻留子域名）按官方型号的规则调整参数，见 {@link OpenAiDelegateChatModel}；
+     * 厂商中转等其它地址原样发送
+     */
+    private static Model buildOpenAiChatModel(String apiKey, String url, Map<String, String> headers) {
+        String baseUrl = buildOpenAiBaseUrl(url);
+        // 密钥为空时不发送 Authorization：本地部署的兼容服务通常不鉴权
+        Model chatModel = OpenAiCompatibleChatModel.buildChatModel(StrUtil.blankToDefault(apiKey, null), baseUrl,
+                null, null, OPENAI_MODEL_DEFAULT, headers);
+        return OpenAiDelegateChatModel.isOfficialEndpoint(baseUrl) ? new OpenAiDelegateChatModel(chatModel) : chatModel;
+    }
+
+    /**
      * 创建微软 Azure OpenAI 的对话模型，url 为 Azure 的 endpoint
      *
      * 1. v1 接口地址（路径以 /openai/v1 结尾）：按 OpenAI 兼容协议调用 /openai/v1/chat/completions
      * 2. 根地址等其它地址：/openai/deployments/{部署名}/chat/completions?api-version=...，部署名取每次请求的型号
      *
-     * 两种地址都用 api-key 请求 Header 鉴权
+     * 两种地址都用 api-key 请求 Header 鉴权。endpoint 必填：为空时原生客户端会回落到 OpenAI 官方地址，api-key 会被发往 OpenAI
      */
     private static Model buildAzureOpenAiChatModel(String apiKey, String url, Map<String, String> headers) {
+        if (StrUtil.isBlank(url)) {
+            throw new IllegalArgumentException("Azure OpenAI 的 endpoint 不能为空，例如 https://{资源名}.openai.azure.com");
+        }
         // TODO @yunai：【AgentScope / Azure】未用真实的 Azure OpenAI 资源验证；原因：AgentScope 的 OpenAI 扩展没有 Azure 模式，
         //  这里用 api-key Header + 自定义接口路径适配；后续验证方向：对根地址、/openai/v1 两种 endpoint 各发一次真实请求
         String baseUrl = StrUtil.removeSuffix(StrUtil.trim(url), "/");
@@ -495,7 +524,8 @@ public class AiModelFactoryImpl implements AiModelFactory {
     private static Model buildDashScopeChatModel(String apiKey) {
         // TODO @yunai：【AgentScope / 通义】未用真实的通义请求验证；原因：与 Spring AI 一致固定使用通义官方地址，无法接本地桩，
         //  按型号、思考路由后的请求体只用单测和库级复现核对过；后续验证方向：真实请求确认 model、parameters.enable_thinking、thinking_budget
-        return new ModelRoutingChatModel(options -> new ClientKey(getRequestModelName(options), isDashScopeThinking(options)),
+        return new ModelRoutingChatModel(options -> new ClientKey(getRequestModelName(options, DASHSCOPE_MODEL_DEFAULT),
+                isDashScopeThinking(options)),
                 key -> DashScopeChatModel.builder().apiKey(apiKey).modelName(key.modelName()).stream(true)
                         .enableThinking(key.thinking() ? Boolean.TRUE : null).build(),
                 UnaryOperator.identity());
@@ -525,7 +555,8 @@ public class AiModelFactoryImpl implements AiModelFactory {
     private static Model buildAnthropicChatModel(String apiKey, String url, Map<String, String> headers) {
         UnaryOperator<GenerateOptions> optionsResolver = isAnthropicDefaultApiVersion(headers)
                 ? AiModelFactoryImpl::removeSamplingOptions : UnaryOperator.identity();
-        return new ModelRoutingChatModel(options -> new ClientKey(getRequestModelName(options), false), key -> {
+        return new ModelRoutingChatModel(options -> new ClientKey(getRequestModelName(options, ANTHROPIC_MODEL_DEFAULT),
+                false), key -> {
             AnthropicChatModel.Builder builder = AnthropicChatModel.builder().apiKey(apiKey)
                     .modelName(key.modelName()).stream(true);
             if (StrUtil.isNotEmpty(url)) {
@@ -561,34 +592,18 @@ public class AiModelFactoryImpl implements AiModelFactory {
         if (options == null || (options.getTemperature() == null && options.getTopP() == null && options.getTopK() == null)) {
             return options;
         }
-        GenerateOptions.Builder builder = GenerateOptions.builder().apiKey(options.getApiKey()).baseUrl(options.getBaseUrl())
-                .endpointPath(options.getEndpointPath()).modelName(options.getModelName()).stream(options.getStream())
-                .maxTokens(options.getMaxTokens()).maxCompletionTokens(options.getMaxCompletionTokens())
-                .frequencyPenalty(options.getFrequencyPenalty()).presencePenalty(options.getPresencePenalty())
-                .thinkingBudget(options.getThinkingBudget()).includeThoughts(options.getIncludeThoughts())
-                .reasoningEffort(options.getReasoningEffort()).executionConfig(options.getExecutionConfig())
-                .toolChoice(options.getToolChoice()).seed(options.getSeed()).cacheControl(options.getCacheControl())
-                .parallelToolCalls(options.getParallelToolCalls()).responseFormat(options.getResponseFormat());
-        if (options.getAdditionalHeaders() != null) {
-            builder.additionalHeaders(options.getAdditionalHeaders());
-        }
-        if (options.getAdditionalBodyParams() != null) {
-            builder.additionalBodyParams(options.getAdditionalBodyParams());
-        }
-        if (options.getAdditionalQueryParams() != null) {
-            builder.additionalQueryParams(options.getAdditionalQueryParams());
-        }
-        return builder.build();
+        return DelegatingChatModel.copyOptions(options).temperature(null).topP(null).topK(null).build();
     }
 
     /**
-     * 创建 Ollama 的对话模型：按型号路由到各自的客户端
+     * 创建 Ollama 的对话模型：按型号路由到各自的客户端；地址为空时使用默认地址
      *
      * Ollama 扩展的请求不读取 GenerateOptions 的请求 Header：有 Header 时经 {@link HeadersHttpTransport} 加到每个 HTTP 请求上
      */
     private static Model buildOllamaChatModel(String url, Map<String, String> headers) {
-        return new ModelRoutingChatModel(options -> new ClientKey(getRequestModelName(options), false), key -> {
-            OllamaChatModel.Builder builder = OllamaChatModel.builder().baseUrl(url).modelName(key.modelName()).stream(true);
+        String baseUrl = StrUtil.blankToDefault(url, OLLAMA_BASE_URL);
+        return new ModelRoutingChatModel(options -> new ClientKey(getRequestModelName(options, MODEL_PLACEHOLDER), false), key -> {
+            OllamaChatModel.Builder builder = OllamaChatModel.builder().baseUrl(baseUrl).modelName(key.modelName()).stream(true);
             if (CollUtil.isNotEmpty(headers)) {
                 builder.httpTransport(new HeadersHttpTransport(HttpTransportFactory.getDefault(), headers));
             }
@@ -597,13 +612,14 @@ public class AiModelFactoryImpl implements AiModelFactory {
     }
 
     /**
-     * 获得请求的型号：请求没有型号时（供应商连通测试）返回占位型号
+     * 获得请求的型号：请求没有型号时（供应商连通测试）返回平台的默认型号
      *
-     * @param options 请求参数，可为空
+     * @param options      请求参数，可为空
+     * @param defaultModel 默认型号；型号必须由用户指定的平台（Ollama）传占位型号
      * @return 型号
      */
-    private static String getRequestModelName(GenerateOptions options) {
-        return options != null && StrUtil.isNotBlank(options.getModelName()) ? options.getModelName() : MODEL_PLACEHOLDER;
+    private static String getRequestModelName(GenerateOptions options, String defaultModel) {
+        return options != null && StrUtil.isNotBlank(options.getModelName()) ? options.getModelName() : defaultModel;
     }
 
     // ========== 缓存键 ==========

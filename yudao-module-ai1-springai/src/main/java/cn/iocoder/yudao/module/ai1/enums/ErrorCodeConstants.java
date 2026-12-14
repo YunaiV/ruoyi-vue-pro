@@ -21,6 +21,8 @@ public interface ErrorCodeConstants {
     ErrorCode MODEL_PROVIDER_API_KEY_REQUIRED = new ErrorCode(1_040_000_008, "密钥不能为空");
     ErrorCode MODEL_PROVIDER_HEADERS_NOT_SUPPORTED = new ErrorCode(1_040_000_009, "平台({})暂不支持自定义请求 Header，请清空供应商的请求 Header");
     ErrorCode MODEL_PROVIDER_URL_NOT_ALLOWED = new ErrorCode(1_040_000_011, "供应商地址不允许：{}");
+    ErrorCode MODEL_PROVIDER_PLATFORM_REASONING_INCOMPATIBLE = new ErrorCode(1_040_000_012,
+            "供应商下的模型({})的思考配置不适用于平台({})，请先调整或清空该模型的思考配置：{}");
 
     // ========== API 模型 1-040-001-000 ==========
     ErrorCode MODEL_NOT_EXISTS = new ErrorCode(1_040_001_000, "模型不存在!");
@@ -289,6 +291,7 @@ public interface ErrorCodeConstants {
     ErrorCode SESSION_WORKSPACE_FILE_NOT_EXISTS = new ErrorCode(1_040_020_112, "文件不存在或已被删除");
     ErrorCode SESSION_WORKSPACE_FILE_OPERATE_FAIL = new ErrorCode(1_040_020_113, "文件操作失败：{}");
     ErrorCode SESSION_WORKSPACE_ZIP_INVALID = new ErrorCode(1_040_020_114, "压缩包不正确：{}");
+    ErrorCode SESSION_MESSAGE_IMAGE_URL_NOT_SUPPORTED = new ErrorCode(1_040_020_115, "平台({})暂不支持图片链接输入，请去掉图片附件后重试");
 
     // ========== AI MCP 1-040-021-000 ==========
     ErrorCode MCP_NOT_EXISTS = new ErrorCode(1_040_021_000, "MCP 不存在");

@@ -11,6 +11,7 @@ import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionMessageDO;
 import cn.iocoder.yudao.module.ai1.dal.mysql.session.AiSessionMessageMapper;
+import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageRoleEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageStatusEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageToolConfirmStatusEnum;
@@ -41,6 +42,7 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -175,6 +177,43 @@ public class AiSessionMessageServiceImplTest extends BaseDbUnitTest {
         assertEquals(List.of(url), userMessage.getAttachmentUrls());
         verify(sessionStreamRuntime).submit(any(), eq(AGENT_ID), eq(SESSION_ID), any(),
                 eq(List.of(url)));
+    }
+
+    @Test
+    public void testSendSessionMessageStream_ollamaImageRejected() {
+        // mock 方法（本轮模型是 Ollama）
+        mockSession(AiSessionDO.TITLE_DEFAULT);
+        mockAgent(false);
+        when(modelService.validateChatModel(any(), any())).thenReturn(new AiModelDO().setId(MODEL_ID)
+                .setModel("qwen2.5vl").setPlatform(AiPlatformEnum.OLLAMA.getPlatform()));
+        // 准备参数
+        AiSessionMessageSendReqVO reqVO = buildSendReqVO().setAttachmentUrls(Collections.singletonList("https://s3.example.com/ai/cat.png"));
+
+        // 调用
+        SseEmitter emitter = sessionMessageService.sendSessionMessageStream(USER_ID, reqVO);
+        // 断言：返回明确的错误，不落库、不投递（不会调用模型）
+        assertSame(errorEmitter, emitter);
+        verify(sessionStreamRuntime).error(exception(SESSION_MESSAGE_IMAGE_URL_NOT_SUPPORTED,
+                AiPlatformEnum.OLLAMA.getName()).getMessage());
+        assertTrue(sessionMessageMapper.selectListBySessionId(SESSION_ID).isEmpty());
+        verify(sessionStreamRuntime, never()).submit(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    public void testSendSessionMessageStream_ollamaNonImageAttachment() {
+        // mock 方法（本轮模型是 Ollama）
+        mockSession("已有标题");
+        mockAgent(false);
+        when(modelService.validateChatModel(any(), any())).thenReturn(new AiModelDO().setId(MODEL_ID)
+                .setModel("qwen2.5").setPlatform(AiPlatformEnum.OLLAMA.getPlatform()));
+        // 准备参数：非图片附件按文本读取，不受图片限制
+        String url = "https://s3.example.com/ai/guide.pdf";
+
+        // 调用
+        sessionMessageService.sendSessionMessageStream(USER_ID, buildSendReqVO().setAttachmentUrls(Collections.singletonList(url)));
+        // 断言：照常落库、投递
+        assertEquals(2, sessionMessageMapper.selectListBySessionId(SESSION_ID).size());
+        verify(sessionStreamRuntime).submit(any(), eq(AGENT_ID), eq(SESSION_ID), any(), eq(Collections.singletonList(url)));
     }
 
     @Test

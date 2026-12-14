@@ -53,6 +53,7 @@ import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.ai.image.ImageModel;
+import org.springframework.ai.vectorstore.SimpleVectorStore;
 
 import java.util.*;
 
@@ -1083,6 +1084,9 @@ public class AiModelServiceImplTest extends BaseMockitoUnitTest {
         modelService.getOrCreateVectorStore(11L, Map.of());
 
         verify(modelFactory).getOrCreateEmbeddingModel(any(), any(), any(), any(), eq("m11"));
+        // 本地向量文件按模型编号隔离
+        verify(modelFactory).getOrCreateVectorStore(eq(SimpleVectorStore.class), eq(11L), eq(AiPlatformEnum.OPENAI),
+                eq("m11"), any(), any());
     }
 
     // ========== 绘图模型 ==========

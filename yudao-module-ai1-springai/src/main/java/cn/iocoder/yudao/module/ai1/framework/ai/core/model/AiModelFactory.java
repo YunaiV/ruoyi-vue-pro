@@ -219,11 +219,15 @@ public interface AiModelFactory {
      * 如果不存在，则进行创建
      *
      * @param type           向量存储类型
+     * @param modelId        模型编号：本地文件持久化（SimpleVectorStore）按它隔离，密钥等配置变化后仍使用同一份数据
+     * @param platform       平台
+     * @param model          模型标识
      * @param embeddingModel 向量模型
      * @param metadataFields 元数据字段
      * @return VectorStore 对象
      */
-    VectorStore getOrCreateVectorStore(Class<? extends VectorStore> type,
+    VectorStore getOrCreateVectorStore(Class<? extends VectorStore> type, Long modelId,
+                                       AiPlatformEnum platform, String model,
                                        EmbeddingModel embeddingModel,
                                        Map<String, Class<?>> metadataFields);
 

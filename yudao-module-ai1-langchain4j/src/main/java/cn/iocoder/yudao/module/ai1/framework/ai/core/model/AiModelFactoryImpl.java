@@ -107,6 +107,20 @@ public class AiModelFactoryImpl implements AiModelFactory {
      */
     private static final String ALIBABA_BASE_URL = "https://dashscope.aliyuncs.com/compatible-mode/v1";
     private static final String DEEPSEEK_BASE_URL = "https://api.deepseek.com";
+    /**
+     * Ollama 的默认地址：供应商未填写地址时使用，与 Spring AI 制品、AgentScope 制品一致
+     */
+    private static final String OLLAMA_BASE_URL = "http://localhost:11434";
+
+    /**
+     * 各平台的默认型号：请求没有型号时（供应商连通测试）使用，与 Spring AI 制品各客户端的默认型号一致
+     *
+     * Azure（部署名）、Ollama（本机已拉取的型号）没有可用的默认型号，必须由请求指定
+     */
+    private static final String OPENAI_MODEL_DEFAULT = "gpt-5-mini";
+    private static final String ALIBABA_MODEL_DEFAULT = "qwen-plus";
+    private static final String DEEPSEEK_MODEL_DEFAULT = "deepseek-v4-flash";
+    private static final String ANTHROPIC_MODEL_DEFAULT = "claude-haiku-4-5";
 
     /**
      * Azure OpenAI 的密钥 Header
@@ -200,9 +214,9 @@ public class AiModelFactoryImpl implements AiModelFactory {
                 //  1. 缺少的行为：原生协议独有的多模态通道（multiModel）等参数不发送
                 //  2. 已知原因：芋道自编译的 LangChain4j 没有 DashScope 模块，官方 community 模块依赖官方 core
                 //  3. 后续验证方向：用真实密钥核对思考（enable_thinking、thinking_budget）、图片输入、工具调用在兼容地址下的表现
-                return buildOpenAiCompatibleChatModel(ALIBABA_BASE_URL, apiKey, headers, true);
+                return buildOpenAiCompatibleChatModel(ALIBABA_BASE_URL, apiKey, headers, true, ALIBABA_MODEL_DEFAULT);
             case DEEPSEEK:
-                return buildOpenAiCompatibleChatModel(DEEPSEEK_BASE_URL, apiKey, headers, true);
+                return buildOpenAiCompatibleChatModel(DEEPSEEK_BASE_URL, apiKey, headers, true, DEEPSEEK_MODEL_DEFAULT);
             case BYTEDANCE:
                 return new DouBaoStreamingChatModel(apiKey);
             case TENCENT:
@@ -389,7 +403,8 @@ public class AiModelFactoryImpl implements AiModelFactory {
                     return OpenAiEmbeddingModel.builder().baseUrl(buildVersionedBaseUrl(url, OPENAI_DEFAULT_BASE_URL))
                             .apiKey(apiKey).modelName(model).maxRetries(0).customHeaders(headers).build();
                 case OLLAMA:
-                    return OllamaEmbeddingModel.builder().baseUrl(url).modelName(model).maxRetries(0)
+                    return OllamaEmbeddingModel.builder().baseUrl(StrUtil.blankToDefault(url, OLLAMA_BASE_URL))
+                            .modelName(model).maxRetries(0)
                             .customHeaders(headers).build();
                 default:
                     // TODO @yunai：【LangChain4j / 向量模型】微软 Azure OpenAI 的向量模型尚未支持（Spring AI 制品支持），需要时按部署名与 api-version 的地址规则补上
@@ -399,18 +414,18 @@ public class AiModelFactoryImpl implements AiModelFactory {
     }
 
     @Override
-    public AiVectorStore getOrCreateVectorStore(AiPlatformEnum platform, String apiKey, String url,
+    public AiVectorStore getOrCreateVectorStore(Long modelId, AiPlatformEnum platform, String apiKey, String url,
                                                 Map<String, String> headers, String model) {
         EmbeddingModel embeddingModel = getOrCreateEmbeddingModel(platform, apiKey, url, headers, model);
-        // 每个向量模型实例一个向量库：向量模型按平台、密钥、地址、模型缓存，这里用它的身份做缓存键
-        String cacheKey = buildClientCacheKey(AiVectorStore.class, System.identityHashCode(embeddingModel));
-        return Singleton.get(cacheKey, (Func0<AiVectorStore>) () -> {
-            // 注意：内存向量索引仅适合本地测试使用，生产建议换成 Qdrant、Milvus 等向量库
-            File file = new File(StrUtil.format("{}/vector_store/langchain4j_{}_{}.json", FileUtil.getUserHomePath(),
-                    platform.getPlatform(), StrUtil.nullToEmpty(model).replaceAll("[^A-Za-z0-9._-]", "_")));
-            AiSimpleVectorIndex index = new AiSimpleVectorIndex(file);
-            return new LangChain4jVectorStore(embeddingModel, new AiSimpleEmbeddingStore(index));
-        });
+        // 注意：内存向量索引仅适合本地测试使用，生产建议换成 Qdrant、Milvus 等向量库
+        // 1. 本地文件按模型编号、平台、型号命名，不含密钥等配置：不同模型互不覆盖，更换密钥、地址后仍读写同一份数据
+        String directory = FileUtil.getUserHomePath() + "/vector_store";
+        String modelName = StrUtil.nullToEmpty(model).replaceAll("[^A-Za-z0-9._-]", "_");
+        File file = new File(StrUtil.format("{}/langchain4j_{}_{}_{}.json", directory, modelId, platform.getPlatform(), modelName));
+        // 2. 每个文件只有一个索引实例：索引定时整表写文件，多个实例会互相覆盖；配置变化后新建的向量模型共用它
+        AiSimpleVectorIndex index = Singleton.get(buildClientCacheKey(AiSimpleVectorIndex.class, file.getAbsolutePath()),
+                (Func0<AiSimpleVectorIndex>) () -> new AiSimpleVectorIndex(file));
+        return new LangChain4jVectorStore(embeddingModel, new AiSimpleEmbeddingStore(index));
     }
 
     @Override
@@ -470,17 +485,19 @@ public class AiModelFactoryImpl implements AiModelFactory {
     // ========== 各种创建对话模型的方法 ==========
 
     /**
-     * 创建 OpenAI 兼容协议的对话模型：不带默认型号，型号由每次请求的参数携带
+     * 创建 OpenAI 兼容协议的对话模型：型号由每次请求的参数携带，请求没有型号时使用默认型号
      *
      * @param baseUrl      接口地址，请求路径为 baseUrl + /chat/completions
      * @param apiKey       API KEY
      * @param headers      供应商的请求 Header，可为空 Map
      * @param sendThinking 工具调用的续调用是否回传思考内容（reasoning_content）：DeepSeek 等平台开启思考时要求回传
+     * @param defaultModel 默认型号；为空时不设置，型号必须由请求指定（如 Azure 的部署名）
      * @return 对话模型
      */
     private static StreamingChatModel buildOpenAiCompatibleChatModel(String baseUrl, String apiKey,
-                                                                     Map<String, String> headers, boolean sendThinking) {
-        return OpenAiCompatibleStreamingChatModel.buildChatModel(baseUrl, apiKey, headers, sendThinking, null);
+                                                                     Map<String, String> headers, boolean sendThinking,
+                                                                     String defaultModel) {
+        return OpenAiCompatibleStreamingChatModel.buildChatModel(baseUrl, apiKey, headers, sendThinking, defaultModel);
     }
 
     /**
@@ -491,7 +508,7 @@ public class AiModelFactoryImpl implements AiModelFactory {
      */
     private static StreamingChatModel buildOpenAiChatModel(String apiKey, String url, Map<String, String> headers) {
         String baseUrl = buildVersionedBaseUrl(url, OPENAI_DEFAULT_BASE_URL);
-        StreamingChatModel chatModel = buildOpenAiCompatibleChatModel(baseUrl, apiKey, headers, false);
+        StreamingChatModel chatModel = buildOpenAiCompatibleChatModel(baseUrl, apiKey, headers, false, OPENAI_MODEL_DEFAULT);
         if (!OpenAiDelegateStreamingChatModel.isOfficialEndpoint(baseUrl)) {
             return chatModel;
         }
@@ -518,7 +535,8 @@ public class AiModelFactoryImpl implements AiModelFactory {
         }
         Map<String, String> azureHeaders = new LinkedHashMap<>(headers);
         azureHeaders.put(AZURE_API_KEY_HEADER, apiKey);
-        return buildOpenAiCompatibleChatModel(StrUtil.removeSuffix(StrUtil.trim(url), "/"), null, azureHeaders, false);
+        return buildOpenAiCompatibleChatModel(StrUtil.removeSuffix(StrUtil.trim(url), "/"), null, azureHeaders, false,
+                null);
     }
 
     /**
@@ -541,11 +559,11 @@ public class AiModelFactoryImpl implements AiModelFactory {
     }
 
     /**
-     * 创建 Anthropic 的对话模型
+     * 创建 Anthropic 的对话模型：请求没有型号时使用默认型号
      */
     private static StreamingChatModel buildAnthropicChatModel(String apiKey, String url, Map<String, String> headers) {
         AnthropicStreamingChatModel.AnthropicStreamingChatModelBuilder builder = AnthropicStreamingChatModel.builder()
-                .apiKey(apiKey).timeout(CHAT_TIMEOUT)
+                .apiKey(apiKey).modelName(ANTHROPIC_MODEL_DEFAULT).timeout(CHAT_TIMEOUT)
                 // 思考内容通过 onPartialThinking 回调；工具调用的续调用回传思考内容与签名
                 .returnThinking(true).sendThinking(true);
         if (StrUtil.isNotEmpty(url)) {
@@ -560,11 +578,11 @@ public class AiModelFactoryImpl implements AiModelFactory {
     }
 
     /**
-     * 创建 Ollama 的对话模型
+     * 创建 Ollama 的对话模型：地址为空时使用默认地址；型号必须由请求指定（本机已拉取的型号），不设默认型号
      */
     private static StreamingChatModel buildOllamaChatModel(String url, Map<String, String> headers) {
         OllamaStreamingChatModel.OllamaStreamingChatModelBuilder builder = OllamaStreamingChatModel.builder()
-                .baseUrl(url).timeout(CHAT_TIMEOUT).returnThinking(true);
+                .baseUrl(StrUtil.blankToDefault(url, OLLAMA_BASE_URL)).timeout(CHAT_TIMEOUT).returnThinking(true);
         if (CollUtil.isNotEmpty(headers)) {
             builder.customHeaders(headers);
         }

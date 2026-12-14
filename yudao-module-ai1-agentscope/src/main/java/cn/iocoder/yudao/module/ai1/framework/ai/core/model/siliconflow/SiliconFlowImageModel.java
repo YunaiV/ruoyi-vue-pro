@@ -1,7 +1,5 @@
 package cn.iocoder.yudao.module.ai1.framework.ai.core.model.siliconflow;
 
-import cn.hutool.core.util.ObjUtil;
-import cn.hutool.core.util.RandomUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.image.AbstractAiImageModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.image.AiImageRequest;
@@ -10,7 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * 硅基流动的绘图模型：{@code POST {baseUrl}/v1/images/generations}
+ * 硅基流动的绘图模型：{@code POST {baseUrl}/v1/images/generations}，平台地址已带 /v1 时不重复拼接
  *
  * @see <a href="https://docs.siliconflow.cn/cn/api-reference/images/images-generations">硅基流动 图片生成</a>
  * @author 芋道源码
@@ -18,21 +16,8 @@ import java.util.Map;
 public class SiliconFlowImageModel extends AbstractAiImageModel {
 
     /**
-     * 默认的推理步数
-     */
-    private static final int DEFAULT_NUM_INFERENCE_STEPS = 25;
-    /**
-     * 默认的引导系数
-     */
-    private static final float DEFAULT_GUIDANCE_SCALE = 0.75F;
-    /**
-     * 随机种子的上限（不含）
-     */
-    private static final long SEED_LIMIT = 1_000_000_000L;
-
-    /**
      * @param apiKey  API 密钥
-     * @param baseUrl 不带版本的地址，例如说 https://api.siliconflow.cn
+     * @param baseUrl 平台地址，例如说 https://api.siliconflow.cn；已带 /v1 时不再重复拼接
      */
     public SiliconFlowImageModel(String apiKey, String baseUrl) {
         super(apiKey, baseUrl);
@@ -40,7 +25,7 @@ public class SiliconFlowImageModel extends AbstractAiImageModel {
 
     @Override
     protected String buildEndpoint() {
-        return baseUrl + "/v1/images/generations";
+        return (StrUtil.endWith(baseUrl, "/v1") ? baseUrl : baseUrl + "/v1") + "/images/generations";
     }
 
     @Override
@@ -55,10 +40,16 @@ public class SiliconFlowImageModel extends AbstractAiImageModel {
         if (StrUtil.isNotBlank(request.getNegativePrompt())) {
             body.put("negative_prompt", request.getNegativePrompt());
         }
-        // 未传递的参数使用默认值；随机种子未指定时随机生成
-        body.put("seed", ObjUtil.defaultIfNull(request.getSeed(), RandomUtil.randomLong(SEED_LIMIT)));
-        body.put("num_inference_steps", ObjUtil.defaultIfNull(request.getSteps(), DEFAULT_NUM_INFERENCE_STEPS));
-        body.put("guidance_scale", ObjUtil.defaultIfNull(request.getCfgScale(), DEFAULT_GUIDANCE_SCALE));
+        // 可选参数只在显式传递时发送，未传递时由平台按模型取默认值（各模型的步数上限、是否支持引导系数不同）
+        if (request.getSeed() != null) {
+            body.put("seed", request.getSeed());
+        }
+        if (request.getSteps() != null) {
+            body.put("num_inference_steps", request.getSteps());
+        }
+        if (request.getCfgScale() != null) {
+            body.put("guidance_scale", request.getCfgScale());
+        }
         if (StrUtil.isNotBlank(request.getImage())) {
             body.put("image", request.getImage());
         }
