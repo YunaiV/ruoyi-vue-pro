@@ -20,20 +20,21 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
-import org.springframework.ai.tool.function.FunctionToolCallback;
+import org.springframework.ai.tool.execution.ToolExecutionException;
 import org.springframework.stereotype.Component;
 
 import java.util.*;
-import java.util.function.Function;
 
 /**
  * MCP 工具提供者：把 Agent 绑定的 MCP 服务暴露的工具，桥接为 Spring AI ToolCallback
  *
- * 1. 工具名：MCP 名称净化 + "__" + 原始工具名；无有效名称时使用 MCP 编号，超长时保留摘要
- * 2. 入参：透传 MCP 工具的 JSON Schema，调用落地走 {@link AiMcpService#callMcpTool}
- * 3. 只暴露 MCP 配置的允许工具（为空则不暴露）；执行前按会话用户复查；单个服务失败时跳过，不影响会话
+ * 1. 工具名：MCP 名称净化 + "__" + 净化后的工具名；无有效名称时使用 MCP 编号；超过 64 字符或净化后重名时截短并追加摘要，
+ *    摘要由 MCP 编号和原始工具名生成，与装配顺序无关；调用、授权复查仍使用原始工具名
+ * 2. 入参：透传 MCP 工具的 JSON Schema，调用落地走 {@link AiMcpService#callMcpTool}；入参不是 JSON 对象时作为工具错误返回给模型
+ * 3. 只暴露 MCP 配置的允许工具（为空则不暴露）；执行前按会话用户复查，装配后新改为需要确认的工具不执行；单个服务失败时跳过，不影响会话
  * 4. 工具总数达到阈值（yudao.ai1.mcp.tool-search-threshold，默认 10）时，改为 mcp_tool_search + mcp_tool_call 两个代理工具按需检索、调用，
  *    避免工具定义占满上下文；Spring AI 当前版本没有现成的 Tool Search，这里是等价的轻量实现
+ * 5. 工具错误统一抛出 {@link ToolExecutionException}，由 Spring AI 的 ToolCallingManager 作为工具结果返回给模型，不中断本轮
  *
  * @author 芋道源码
  */
@@ -45,6 +46,10 @@ public class AiMcpToolProvider implements AiToolProvider {
      * MCP 名称与工具名称的分隔符
      */
     private static final String NAME_SEPARATOR = "__";
+    /**
+     * 对模型暴露的工具名最大长度（OpenAI 兼容接口的限制）
+     */
+    private static final int NAME_MAX_LENGTH = 64;
     // TODO @AI：mcp tool search，和全局的 tool search 是不是一起？不应该有个单独的 mcp tool search 哇？对齐 claude code 这些的话；
     // 保留原因：目前只有 MCP 的工具数量由外部服务决定、可能很多；技能、知识库、联网 provider 各只暴露固定的一个工具，所以检索 + 代理调用只做在本 provider 内。
     // 对齐 Claude Code 的全局 Tool Search，要在 AiSessionStreamRuntime 汇总各 AiToolProvider 的编排层统一做延迟加载，并调整系统提示，
@@ -136,8 +141,9 @@ public class AiMcpToolProvider implements AiToolProvider {
         if (!Boolean.TRUE.equals(agent.getMcpEnabled()) || CollUtil.isEmpty(agent.getMcpIds())) {
             return Collections.emptyList();
         }
-        List<McpTool> tools = new ArrayList<>();
-        Set<String> names = new HashSet<>();
+        // 1. 按允许工具过滤；同一 MCP 重复列出的同名工具只保留一个
+        List<McpTool> candidates = new ArrayList<>();
+        Set<String> keys = new HashSet<>();
         // 执行前按会话用户复查：MCP 启用，且属于会话用户或已公开
         for (AiMcpDO mcp : mcpService.getUsableMcpList(agent, context.getUserId())) {
             // 允许的工具为空表示没有勾选任何工具，不暴露该服务，也无需连接
@@ -145,14 +151,24 @@ public class AiMcpToolProvider implements AiToolProvider {
                 continue;
             }
             for (McpSchema.Tool tool : listTools(agent, mcp)) {
-                if (!mcp.getAllowedTools().contains(tool.name())) {
-                    continue;
-                }
-                String name = buildToolName(mcp, tool);
-                if (names.add(name)) {
-                    tools.add(new McpTool(name, mcp, tool));
+                if (mcp.getAllowedTools().contains(tool.name()) && keys.add(mcp.getId() + ":" + tool.name())) {
+                    candidates.add(new McpTool(buildToolName(mcp, tool.name(), false), mcp, tool));
                 }
             }
+        }
+        // 2. 重名（同名 MCP 的同名工具、净化后相同）的工具全部改用摘要名：不让其中某个占用原名，避免顺序变化后同一个名字指向别的工具
+        Map<String, Integer> nameCounts = CollUtil.countMap(CollUtil.map(candidates, McpTool::name, true));
+        List<McpTool> tools = new ArrayList<>(candidates.size());
+        Set<String> names = new HashSet<>();
+        for (McpTool candidate : candidates) {
+            String name = nameCounts.get(candidate.name()) > 1
+                    ? buildToolName(candidate.mcp(), candidate.tool().name(), true) : candidate.name();
+            if (!names.add(name)) {
+                log.warn("[buildTools][Agent({}) MCP({}) 工具({}) 名称冲突，未暴露]", agent.getId(),
+                        candidate.mcp().getId(), candidate.tool().name());
+                continue;
+            }
+            tools.add(new McpTool(name, candidate.mcp(), candidate.tool()));
         }
         return tools;
     }
@@ -174,35 +190,103 @@ public class AiMcpToolProvider implements AiToolProvider {
      * 构建单个工具回调：入参 Schema 透传 + MCP 客户端调用落地
      */
     private ToolCallback buildToolCallback(AiToolContext context, McpTool tool) {
-        Function<Map<String, Object>, String> function = arguments -> callTool(context, tool, arguments);
-        return FunctionToolCallback.builder(tool.name(), function)
+        ToolDefinition definition = ToolDefinition.builder().name(tool.name())
                 .description(StrUtil.nullToEmpty(tool.tool().description()))
-                .inputType(Map.class)
-                .inputSchema(JsonUtils.toJsonString(getInputSchema(tool.tool())))
-                .build();
+                .inputSchema(JsonUtils.toJsonString(getInputSchema(tool.tool()))).build();
+        return new ToolCallback() {
+
+            @Override
+            public ToolDefinition getToolDefinition() {
+                return definition;
+            }
+
+            @Override
+            public String call(String toolInput, ToolContext toolContext) {
+                return call(toolInput);
+            }
+
+            @Override
+            public String call(String toolInput) {
+                return callTool(context, tool, parseArguments(definition, toolInput), definition, false);
+            }
+
+        };
     }
 
     /**
      * 调用 MCP 工具：每次调用前复查授权；失败时只向模型返回脱敏后的信息
+     *
+     * @param context    工具上下文
+     * @param tool       MCP 工具
+     * @param arguments  工具参数
+     * @param definition 本次被调用的工具定义（直接暴露的工具，或代理工具）
+     * @param proxy      是否经 mcp_tool_call 代理调用
+     * @return 工具结果
      */
-    private String callTool(AiToolContext context, McpTool tool, Map<String, Object> arguments) {
+    private String callTool(AiToolContext context, McpTool tool, Map<String, Object> arguments,
+                            ToolDefinition definition, boolean proxy) {
+        String toolName = tool.tool().name();
+        // 1. 复查最新状态（Agent 仍绑定、MCP 启用且可见、工具仍允许），取得最新的 MCP 配置
+        AiMcpDO mcp;
         try {
-            // 每次调用都复查最新状态（Agent 仍绑定、MCP 启用且可见、工具仍允许）；使用最新的 MCP 配置调用
-            return TenantUtils.execute(context.getTenantId(), () -> {
-                AiMcpDO mcp = mcpService.validateToolCallable(context.getAgent(), context.getUserId(),
-                        tool.mcp().getId(), tool.tool().name());
-                return mcpService.callMcpTool(mcp, tool.tool().name(), arguments);
-            });
+            mcp = TenantUtils.execute(context.getTenantId(), () -> mcpService.validateToolCallable(
+                    context.getAgent(), context.getUserId(), tool.mcp().getId(), toolName));
         } catch (ServiceException e) {
             // 复查不通过：作为工具错误返回给模型，不继续连接 MCP
-            log.warn("[callTool][MCP({}) 工具({}) 拒绝调用：{}]", tool.mcp().getName(), tool.tool().name(), e.getMessage());
-            throw new IllegalStateException("MCP 工具调用失败：" + e.getMessage());
+            log.warn("[callTool][MCP({}) 工具({}) 拒绝调用：{}]", tool.mcp().getName(), toolName, e.getMessage());
+            throw toolError(definition, "MCP 工具调用失败：" + e.getMessage());
         } catch (Exception e) {
-            // 工具结果会发给模型、落库展示：只传脱敏后的信息，不带原异常（避免通过 cause、堆栈泄露请求头、地址凭证）
             String message = mcpService.describeMcpFailure(tool.mcp(), e);
-            log.warn("[callTool][MCP({}) 工具({}) 调用失败：{}]", tool.mcp().getName(), tool.tool().name(), message);
-            throw new IllegalStateException("MCP 工具调用失败：" + message);
+            log.warn("[callTool][MCP({}) 工具({}) 复查失败：{}]", tool.mcp().getName(), toolName, message);
+            throw toolError(definition, "MCP 工具调用失败：" + message);
         }
+        // 2. 装配时不需要确认、执行前改为需要确认：本次没有经过用户确认，不执行
+        if (CollUtil.contains(mcp.getConfirmTools(), toolName) && !context.getConfirmToolNames().contains(tool.name())) {
+            log.warn("[callTool][MCP({}) 工具({}) 已改为需要确认，拒绝本次调用]", mcp.getName(), toolName);
+            throw toolError(definition, buildConfirmAddedMessage(context, tool, proxy));
+        }
+        // 3. 使用最新的 MCP 配置调用；工具结果会发给模型、落库展示，失败时按最新配置脱敏，不带原异常（避免通过 cause、堆栈泄露请求头、地址凭证）
+        try {
+            return TenantUtils.execute(context.getTenantId(), () -> mcpService.callMcpTool(mcp, toolName, arguments));
+        } catch (Exception e) {
+            String message = mcpService.describeMcpFailure(mcp, e);
+            log.warn("[callTool][MCP({}) 工具({}) 调用失败：{}]", mcp.getName(), toolName, message);
+            throw toolError(definition, "MCP 工具调用失败：" + message);
+        }
+    }
+
+    /**
+     * 构建「装配后改为需要确认」的提示：直接暴露的工具登记到确认名单，重新调用时由运行时请求用户确认；
+     * 代理调用无法逐个工具确认，下一轮装配时该工具会改为直接暴露
+     */
+    private static String buildConfirmAddedMessage(AiToolContext context, McpTool tool, boolean proxy) {
+        if (proxy) {
+            return StrUtil.format("MCP 工具（{}）已改为调用前需要用户确认，不能经 {} 调用，本次没有执行。请向用户说明，用户再次发送消息后可直接调用该工具重试",
+                    tool.name(), NAME_TOOL_CALL);
+        }
+        context.getConfirmToolNames().add(tool.name());
+        return StrUtil.format("MCP 工具（{}）已改为调用前需要用户确认，本次没有执行。请单独重新调用该工具，等待用户确认", tool.name());
+    }
+
+    /**
+     * 解析模型给出的入参：为空时视为空对象；不是 JSON 对象时作为工具错误返回给模型，不回显原始入参
+     */
+    private static Map<String, Object> parseArguments(ToolDefinition definition, String toolInput) {
+        if (StrUtil.isBlank(toolInput)) {
+            return new LinkedHashMap<>();
+        }
+        Map<String, Object> arguments = JsonUtils.parseMap(toolInput);
+        if (arguments == null) {
+            throw toolError(definition, "MCP 工具入参不是合法的 JSON 对象，请按入参 Schema 传入 JSON 对象后重试");
+        }
+        return arguments;
+    }
+
+    /**
+     * 构建工具错误：Spring AI 的 ToolCallingManager 只捕获 {@link ToolExecutionException}，把原因作为工具结果返回给模型
+     */
+    private static ToolExecutionException toolError(ToolDefinition definition, String message) {
+        return new ToolExecutionException(definition, new IllegalStateException(message));
     }
 
     /**
@@ -219,25 +303,25 @@ public class AiMcpToolProvider implements AiToolProvider {
     }
 
     /**
-     * 构建工具名：无有效 MCP 名称时使用编号；超过 64 字符时截短并追加摘要，避免截断后重名
+     * 构建工具名：无有效 MCP 名称时使用编号；超过 64 字符或需要消歧时截短并追加摘要
      *
-     * @param mcp  MCP 服务
-     * @param tool MCP 工具
-     * @return 工具名
+     * @param mcp      MCP 服务
+     * @param toolName MCP 服务侧的原始工具名
+     * @param digest   是否强制追加摘要（重名消歧）
+     * @return 工具名，匹配 ^[a-zA-Z0-9_-]{1,64}$
      */
-    static String buildToolName(AiMcpDO mcp, McpSchema.Tool tool) {
+    static String buildToolName(AiMcpDO mcp, String toolName, boolean digest) {
         String prefix = slugify(mcp.getName());
         if (StrUtil.isEmpty(prefix)) {
             prefix = "mcp_" + mcp.getId();
         }
-        String name = prefix + NAME_SEPARATOR + tool.name();
-        // OpenAI 兼容接口的工具名最多 64 字符，保留 47 字符前缀 + "_" + 16 位摘要。
-        // 摘要由 MCP 编号和原始工具名生成，避免不同服务或工具截断后重名。
-        if (name.length() > 64) {
-            String suffix = DigestUtil.sha256Hex(mcp.getId() + ":" + tool.name()).substring(0, 16);
-            name = name.substring(0, 47) + "_" + suffix;
+        String name = prefix + NAME_SEPARATOR + ReUtil.replaceAll(StrUtil.nullToEmpty(toolName), "[^a-zA-Z0-9_-]+", "_");
+        if (!digest && name.length() <= NAME_MAX_LENGTH) {
+            return name;
         }
-        return name;
+        // 保留最多 47 字符前缀 + "_" + 16 位摘要；摘要由 MCP 编号和原始工具名生成，不同服务或工具不会重名，也不随装配顺序变化
+        String suffix = DigestUtil.sha256Hex(mcp.getId() + ":" + toolName).substring(0, 16);
+        return StrUtil.subPre(name, NAME_MAX_LENGTH - 17) + "_" + suffix;
     }
 
     /**
@@ -296,8 +380,8 @@ public class AiMcpToolProvider implements AiToolProvider {
 
         @Override
         public String call(String toolInput) {
-            Map<String, Object> args = JsonUtils.parseMap(toolInput);
-            List<String> keywords = StrUtil.splitTrim(args != null ? StrUtil.nullToEmpty(MapUtil.getStr(args, "query")) : "", ' ');
+            Map<String, Object> args = parseArguments(DEFINITION, toolInput);
+            List<String> keywords = StrUtil.splitTrim(StrUtil.nullToEmpty(MapUtil.getStr(args, "query")), ' ');
             // 按命中关键词数排序，未命中时返回前几个
             List<Map.Entry<McpTool, Integer>> scored = new ArrayList<>();
             for (McpTool tool : toolMap.values()) {
@@ -366,14 +450,19 @@ public class AiMcpToolProvider implements AiToolProvider {
         @Override
         @SuppressWarnings("unchecked")
         public String call(String toolInput) {
-            Map<String, Object> args = JsonUtils.parseMap(toolInput);
-            String name = args != null ? MapUtil.getStr(args, "name") : null;
+            Map<String, Object> args = parseArguments(definition, toolInput);
+            String name = MapUtil.getStr(args, "name");
             McpTool tool = name != null ? toolMap.get(name) : null;
             if (tool == null) {
                 return StrUtil.format("工具({})不存在，请先调用 {} 检索", name, NAME_TOOL_SEARCH);
             }
+            // arguments 省略时按空对象调用；给出但不是对象（含 null、字符串、数组）时报错，不能当成空对象调用
             Object arguments = args.get("arguments");
-            return callTool(context, tool, arguments instanceof Map ? (Map<String, Object>) arguments : Collections.emptyMap());
+            if (args.containsKey("arguments") && !(arguments instanceof Map)) {
+                throw toolError(definition, "arguments 必须是 JSON 对象，请按工具的入参 Schema 传入后重试");
+            }
+            return callTool(context, tool, arguments != null ? (Map<String, Object>) arguments : new LinkedHashMap<>(),
+                    definition, true);
         }
 
     }

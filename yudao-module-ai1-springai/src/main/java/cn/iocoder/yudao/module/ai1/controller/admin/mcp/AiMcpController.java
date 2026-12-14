@@ -46,9 +46,11 @@ public class AiMcpController {
     // ========== 我的 MCP ==========
 
     @GetMapping("/my-page")
-    @Operation(summary = "获得【我的】MCP 分页", description = "不返回请求头、完整配置，地址去除用户信息、查询参数；需要时通过 get-my 回显")
+    @Operation(summary = "获得【我的】MCP 分页", description = "不返回请求头、完整配置，地址去除用户信息、查询参数；需要时通过 get-my 回显；"
+            + "引用的 Agent 只包含当前用户可见的")
     public CommonResult<PageResult<AiMcpRespVO>> getMcpMyPage(@Validated AiMcpPageReqVO pageReqVO) {
-        return success(buildMcpPage(mcpService.getMcpPage(pageReqVO.setUserId(getLoginUserId()))));
+        Long userId = getLoginUserId();
+        return success(buildMcpPage(mcpService.getMcpPage(pageReqVO.setUserId(userId)), userId));
     }
 
     @PostMapping("/create-my")
@@ -154,20 +156,23 @@ public class AiMcpController {
     @Operation(summary = "获得 MCP 分页", description = "控制台查询：不返回请求头、环境变量等连接配置，地址去除查询参数")
     @PreAuthorize("@ss.hasPermission('ai1:mcp:query')")
     public CommonResult<PageResult<AiMcpRespVO>> getMcpPage(@Validated AiMcpPageReqVO pageReqVO) {
-        return success(buildMcpPage(mcpService.getMcpPage(pageReqVO)));
+        return success(buildMcpPage(mcpService.getMcpPage(pageReqVO), null));
     }
 
     // ========== 拼接 VO ==========
 
     /**
      * 拼接分页：引用的 Agent；列表一律不返回请求头与完整配置（含环境变量），地址去除用户信息、查询参数
+     *
+     * @param userId 查看者编号：非空时引用的 Agent 只保留对其可见的；为空表示控制台，返回全部
      */
-    private PageResult<AiMcpRespVO> buildMcpPage(PageResult<AiMcpDO> pageResult) {
+    private PageResult<AiMcpRespVO> buildMcpPage(PageResult<AiMcpDO> pageResult, Long userId) {
         if (CollUtil.isEmpty(pageResult.getList())) {
             return PageResult.empty(pageResult.getTotal());
         }
         List<Long> ids = convertList(pageResult.getList(), AiMcpDO::getId);
-        List<AiAgentDO> agents = agentService.getAgentListByMcpIds(ids);
+        List<AiAgentDO> agents = filterList(agentService.getAgentListByMcpIds(ids),
+                agent -> userId == null || agentService.isAgentVisible(agent, userId));
         return new PageResult<>(BeanUtils.toBean(pageResult.getList(), AiMcpRespVO.class, mcp ->
                 mcp.setHeaders(null).setConfig(null).setUrl(AiMcpUtils.maskUrl(mcp.getUrl()))
                         .setAgentNames(convertList(agents, AiAgentDO::getName, agent -> CollUtil.contains(agent.getMcpIds(), mcp.getId())))),

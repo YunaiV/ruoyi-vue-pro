@@ -166,6 +166,18 @@ public interface AiMcpService {
     String callMcpTool(AiMcpDO mcp, String toolName, Map<String, Object> arguments);
 
     /**
+     * 调用 MCP 工具（阻塞），返回文本结果；工具返回错误结果（isError）时抛出业务异常
+     *
+     * 与 {@link #callMcpTool} 的区别：那边把错误结果的文本原样返回，交给模型处理；这里用于没有模型兜底的场景（工作流节点）
+     *
+     * @param mcp       MCP
+     * @param toolName  工具名称（MCP 服务侧的原始名称）
+     * @param arguments 工具参数
+     * @return 文本结果
+     */
+    String callMcpToolOrThrow(AiMcpDO mcp, String toolName, Map<String, Object> arguments);
+
+    /**
      * 生成脱敏后的失败描述：去掉请求头、环境变量等秘密值，地址里的用户信息、查询参数，Authorization / token 等键值
      *
      * 返回给前端、写入日志、交给模型的错误信息，都应使用该方法的结果，而不是 {@link Throwable#getMessage()}

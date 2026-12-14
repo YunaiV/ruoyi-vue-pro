@@ -57,7 +57,7 @@ public class AiMcpDO extends TenantBaseDO {
     /**
      * 完整 MCP 配置，JSON 对象
      *
-     * 远程：{transport, url, headers}；本地：{transport, command, args, env, cwd}
+     * 远程：{transport, url, headers}；本地：{transport, command, args, env}，不支持指定工作目录
      */
     private String config;
     /**
