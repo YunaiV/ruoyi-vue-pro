@@ -4,7 +4,8 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.exceptions.ExceptionUtil;
 import cn.hutool.core.lang.Validator;
 import cn.hutool.core.util.StrUtil;
-import cn.iocoder.yudao.module.ai1.dal.dataobject.channel.AiChannelDO;
+import cn.iocoder.yudao.module.ai1.dal.dataobject.channel.config.AiChannelConfig;
+import cn.iocoder.yudao.module.ai1.dal.dataobject.channel.config.AiMailChannelConfig;
 import cn.iocoder.yudao.module.ai1.enums.channel.AiChannelTypeEnum;
 import cn.iocoder.yudao.module.ai1.service.channel.sender.AiChannelSendResult;
 import cn.iocoder.yudao.module.ai1.service.channel.sender.AiChannelSender;
@@ -54,8 +55,14 @@ public class AiMailChannelSender implements AiChannelSender {
     }
 
     @Override
-    public AiChannelDO.Config buildConfig(AiChannelDO.Config config) {
-        AiChannelDO.Config result = new AiChannelDO.Config();
+    public Class<AiMailChannelConfig> getConfigClass() {
+        return AiMailChannelConfig.class;
+    }
+
+    @Override
+    public AiMailChannelConfig buildConfig(AiChannelConfig channelConfig) {
+        AiMailChannelConfig config = (AiMailChannelConfig) channelConfig;
+        AiMailChannelConfig result = new AiMailChannelConfig();
         // SMTP 服务器
         result.setHost(validateField("SMTP 主机", config.getHost()));
         if (config.getPort() == null || config.getPort() < 1 || config.getPort() > 65535) {
@@ -124,10 +131,10 @@ public class AiMailChannelSender implements AiChannelSender {
     }
 
     @Override
-    public AiChannelSendResult check(String name, AiChannelDO.Config config) {
+    public AiChannelSendResult check(String name, AiChannelConfig config) {
         // 只做 SMTP 连接与认证，不发信
         try {
-            Session session = MailUtil.getSession(buildMailAccount(config), false);
+            Session session = MailUtil.getSession(buildMailAccount((AiMailChannelConfig) config), false);
             try (Transport transport = session.getTransport("smtp")) {
                 transport.connect();
             }
@@ -138,7 +145,8 @@ public class AiMailChannelSender implements AiChannelSender {
     }
 
     @Override
-    public AiChannelSendResult send(AiChannelDO.Config config, String title, String content) {
+    public AiChannelSendResult send(AiChannelConfig channelConfig, String title, String content) {
+        AiMailChannelConfig config = (AiMailChannelConfig) channelConfig;
         try {
             MailUtil.send(buildMailAccount(config), config.getReceivers(),
                     StrUtil.blankToDefault(title, DEFAULT_SUBJECT), StrUtil.nullToEmpty(content), false);
@@ -156,7 +164,7 @@ public class AiMailChannelSender implements AiChannelSender {
      * @param config 凭证配置
      * @return 失败结果
      */
-    private AiChannelSendResult buildFailResult(String prefix, Exception e, AiChannelDO.Config config) {
+    private AiChannelSendResult buildFailResult(String prefix, Exception e, AiChannelConfig config) {
         String message = AiChannelUtils.buildMessage(prefix + ExceptionUtil.getRootCauseMessage(e), config);
         log.warn("[buildFailResult][邮件渠道 {}]", message);
         return new AiChannelSendResult(false, message);
@@ -168,7 +176,7 @@ public class AiMailChannelSender implements AiChannelSender {
      * @param config 凭证配置
      * @return SMTP 账号
      */
-    private static MailAccount buildMailAccount(AiChannelDO.Config config) {
+    private static MailAccount buildMailAccount(AiMailChannelConfig config) {
         return new MailAccount().setFrom(StrUtil.blankToDefault(config.getFrom(), config.getUsername())).setAuth(true)
                 .setUser(config.getUsername()).setPass(config.getPassword().toCharArray())
                 .setHost(config.getHost()).setPort(config.getPort())

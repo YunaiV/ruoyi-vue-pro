@@ -1,8 +1,10 @@
 package cn.iocoder.yudao.module.ai1.service.sandbox.runner;
 
 import cn.hutool.core.util.StrUtil;
+import cn.hutool.crypto.digest.DigestUtil;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.sandbox.AiSandboxConfigDO;
 import cn.iocoder.yudao.module.ai1.enums.sandbox.AiSandboxSshAuthTypeEnum;
+import cn.iocoder.yudao.module.ai1.util.AiSanitizerUtils;
 import com.jcraft.jsch.ChannelExec;
 import com.jcraft.jsch.ChannelSftp;
 import com.jcraft.jsch.HostKey;
@@ -13,6 +15,9 @@ import com.jcraft.jsch.JSchHostKeyException;
 import com.jcraft.jsch.Session;
 import com.jcraft.jsch.SftpException;
 import com.jcraft.jsch.UserInfo;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.ByteArrayInputStream;
@@ -22,8 +27,6 @@ import java.net.ConnectException;
 import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
 import java.util.regex.Pattern;
 
@@ -32,11 +35,12 @@ import java.util.regex.Pattern;
  *
  * 1. 认证前按配置的 OpenSSH SHA256 指纹校验主机密钥，不读写 known_hosts，指纹不一致直接拒绝
  * 2. 支持口令、私钥（不带口令短语）两种认证；连接、通道打开、控制命令都有超时
- * 3. 口令、私钥只用于建立会话，异常信息统一脱敏，不附带原始异常，避免凭据进入响应和日志
+ * 3. 口令、私钥只用于建立会话，异常信息统一经 {@link AiSanitizerUtils} 脱敏，不附带原始异常，避免凭据进入响应和日志
  *
  * @author 芋道源码
  */
 @Slf4j
+@RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 public class AiSandboxSshClient implements AutoCloseable {
 
     public static final int DEFAULT_PORT = 22;
@@ -74,24 +78,19 @@ public class AiSandboxSshClient implements AutoCloseable {
      * 控制命令标准输出的最大字节数：超出时显式失败，不返回截断的结果
      */
     private static final int MAX_STDOUT_BYTES = 4 * 1024 * 1024;
-    // TODO @AI：异常信息的处理，是不是保持风格对齐噢？有个 utils 统一处理掉？
     /**
      * 异常信息保留的最大字符数
      */
     private static final int MAX_ERROR_LENGTH = 2000;
-    private static final String MASK = "******";
 
+    /**
+     * SSH 会话
+     */
     private final Session session;
     /**
      * 连接配置：只用于异常信息脱敏
      */
     private final AiSandboxConfigDO.BackendConfig config;
-
-    // TODO @AI：lomobok
-    AiSandboxSshClient(Session session, AiSandboxConfigDO.BackendConfig config) {
-        this.session = session;
-        this.config = config;
-    }
 
     /**
      * 测试连接：校验指纹与认证，并确认远端是 Linux、有 bash、SFTP 可写临时目录
@@ -118,7 +117,7 @@ public class AiSandboxSshClient implements AutoCloseable {
         }
         String directory = StrUtil.trim(execute(PROBE_MKTEMP_COMMAND));
         if (!isProbeDirectory(directory)) {
-            throw new RuntimeException("远程主机创建临时目录失败：" + StrUtil.maxLength(sanitize(directory), MAX_ERROR_LENGTH));
+            throw new RuntimeException("远程主机创建临时目录失败：" + sanitize(directory));
         }
         // 2. SFTP：写入探测文件，再用 bash 读回
         String probeFile = directory + "/" + PROBE_FILE_NAME;
@@ -251,8 +250,7 @@ public class AiSandboxSshClient implements AutoCloseable {
             int exitStatus = channel.getExitStatus();
             if (exitStatus != 0) {
                 String error = StrUtil.blankToDefault(stderr.toText(), stdout.toText());
-                throw new RuntimeException("远程命令执行失败（exit code " + exitStatus + "）："
-                        + StrUtil.maxLength(sanitize(StrUtil.trim(error)), MAX_ERROR_LENGTH));
+                throw new RuntimeException("远程命令执行失败（exit code " + exitStatus + "）：" + sanitize(error));
             }
             if (stdout.isOverflow()) {
                 throw new RuntimeException("远程命令输出超过 " + MAX_STDOUT_BYTES + " 字节");
@@ -295,18 +293,17 @@ public class AiSandboxSshClient implements AutoCloseable {
         return sanitize(text, config);
     }
 
+    /**
+     * 对文本脱敏：遮盖配置的口令、私钥与常见凭证格式，控制字符转为空格，并限制为 {@link #MAX_ERROR_LENGTH} 个字符
+     *
+     * @param text   原文，例如异常信息、远端输出
+     * @param config 连接配置；为空时只按常见凭证格式脱敏
+     * @return 脱敏后的文本；原文为空白时返回空字符串
+     */
     static String sanitize(String text, AiSandboxConfigDO.BackendConfig config) {
-        if (StrUtil.isEmpty(text) || config == null) {
-            return StrUtil.nullToEmpty(text);
-        }
-        String result = text;
-        if (StrUtil.isNotEmpty(config.getPrivateKey())) {
-            result = result.replace(config.getPrivateKey(), MASK);
-        }
-        if (StrUtil.isNotEmpty(config.getPassword())) {
-            result = result.replace(config.getPassword(), MASK);
-        }
-        return result;
+        return config != null
+                ? AiSanitizerUtils.sanitizeMessage(text, MAX_ERROR_LENGTH, config.getPassword(), config.getPrivateKey())
+                : AiSanitizerUtils.sanitizeMessage(text, MAX_ERROR_LENGTH);
     }
 
     /**
@@ -320,12 +317,7 @@ public class AiSandboxSshClient implements AutoCloseable {
      * 计算主机公钥的 OpenSSH SHA256 指纹：SHA256: 加公钥 blob 摘要的 Base64（无填充）
      */
     static String computeFingerprint(byte[] hostKey) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(hostKey);
-            return FINGERPRINT_PREFIX + Base64.getEncoder().withoutPadding().encodeToString(digest);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
+        return FINGERPRINT_PREFIX + Base64.getEncoder().withoutPadding().encodeToString(DigestUtil.sha256(hostKey));
     }
 
     /**
@@ -385,7 +377,7 @@ public class AiSandboxSshClient implements AutoCloseable {
         if (message.startsWith("invalid privatekey")) {
             return "SSH 私钥无效：需要未加密的 OpenSSH 或 PEM 格式私钥";
         }
-        return "SSH 连接失败（" + target + "）：" + StrUtil.maxLength(sanitize(message, config), MAX_ERROR_LENGTH);
+        return "SSH 连接失败（" + target + "）：" + sanitize(message, config);
     }
 
     /**
@@ -400,9 +392,12 @@ public class AiSandboxSshClient implements AutoCloseable {
         /**
          * 服务器实际出示的指纹：用于失败提示，便于管理员核对
          */
+        @Getter(AccessLevel.PACKAGE)
         private volatile String actualFingerprint;
 
-        // TODO @AI：lombok 简化？
+        /**
+         * 构造时规整配置的指纹（去掉首尾空白与 Base64 填充），所以不用 Lombok 生成
+         */
         FingerprintHostKeyRepository(String expectedFingerprint) {
             this.expectedFingerprint = normalizeFingerprint(expectedFingerprint);
         }
@@ -411,10 +406,6 @@ public class AiSandboxSshClient implements AutoCloseable {
         public int check(String host, byte[] key) {
             actualFingerprint = computeFingerprint(key);
             return expectedFingerprint.equals(actualFingerprint) ? OK : CHANGED;
-        }
-
-        String getActualFingerprint() {
-            return actualFingerprint;
         }
 
         @Override
@@ -450,15 +441,22 @@ public class AiSandboxSshClient implements AutoCloseable {
     /**
      * 有界输出缓冲：超出上限的部分丢弃并标记，避免远端大量输出占满内存
      */
+    @RequiredArgsConstructor
     private static class BoundedOutputStream extends OutputStream {
 
+        /**
+         * 已保留的输出
+         */
         private final ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        /**
+         * 最多保留的字节数
+         */
         private final int maxBytes;
+        /**
+         * 是否有输出因超出上限被丢弃
+         */
+        @Getter
         private volatile boolean overflow;
-
-        BoundedOutputStream(int maxBytes) {
-            this.maxBytes = maxBytes;
-        }
 
         @Override
         public synchronized void write(int b) {
@@ -474,10 +472,6 @@ public class AiSandboxSshClient implements AutoCloseable {
             if (remaining > 0) {
                 buffer.write(bytes, offset, Math.min(length, remaining));
             }
-        }
-
-        boolean isOverflow() {
-            return overflow;
         }
 
         synchronized String toText() {

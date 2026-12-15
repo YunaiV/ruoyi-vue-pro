@@ -57,12 +57,14 @@ public interface AiWorkflowMapper extends BaseMapperX<AiWorkflowDO> {
     /**
      * 发布时更新线上版本号：只在线上版本号仍为 whereVersion 时更新，避免并发发布出现重复的版本号
      *
+     * 不用 MyBatis-Plus 的 @Version：version 是线上版本号，为空表示未发布，乐观锁插件遇到空值不加条件，首次发布没有并发保护；
+     * 插件还会把实体上的值当作条件、写入加 1 后的值，和这里按发布前版本号写入新版本号的用法不同
+     *
      * @param id           工作流编号
      * @param whereVersion 发布前的线上版本号，为空表示还没有发布
      * @param version      新的线上版本号
      * @return 更新条数：0 表示已被其它发布抢先
      */
-    // TODO @AI：使用 mybatis 的 version 机制？
     default int updateVersionByIdAndVersion(Long id, Integer whereVersion, Integer version) {
         return update(new AiWorkflowDO().setVersion(version), new LambdaUpdateWrapper<AiWorkflowDO>()
                 .eq(AiWorkflowDO::getId, id)

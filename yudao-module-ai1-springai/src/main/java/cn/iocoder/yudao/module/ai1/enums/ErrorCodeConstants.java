@@ -332,7 +332,7 @@ public interface ErrorCodeConstants {
     ErrorCode SANDBOX_UNAVAILABLE = new ErrorCode(1_040_025_011, "沙箱不可用：{}");
     ErrorCode SANDBOX_CONFIG_RUNNER_DISABLED = new ErrorCode(1_040_025_012, "服务未开启 Runner（本机、远程），请联系部署管理员开启 yudao.ai1.sandbox.runner-enabled");
     ErrorCode SANDBOX_CONFIG_BACKEND_TYPE_LOCKED = new ErrorCode(1_040_025_013, "执行后端创建后不能修改，请新建沙箱配置");
-    ErrorCode SANDBOX_CONFIG_REMOTE_CREDENTIAL_REQUIRED = new ErrorCode(1_040_025_014, "请填写远程主机的{}：新建，或修改了主机、端口、用户名、认证方式、主机指纹时需要重新填写");
+    ErrorCode SANDBOX_CONFIG_REMOTE_CREDENTIAL_REQUIRED = new ErrorCode(1_040_025_014, "请填写远程主机的{}");
 
     // ========== AI 工具 1-040-026-000 ==========
     ErrorCode TOOL_NOT_EXISTS = new ErrorCode(1_040_026_000, "工具不存在");

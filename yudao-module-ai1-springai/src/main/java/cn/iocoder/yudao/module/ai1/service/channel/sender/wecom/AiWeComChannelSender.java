@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.ai1.service.channel.sender.wecom;
 
 import cn.hutool.core.map.MapUtil;
-import cn.iocoder.yudao.module.ai1.dal.dataobject.channel.AiChannelDO;
+import cn.iocoder.yudao.module.ai1.dal.dataobject.channel.config.AiWebhookChannelConfig;
 import cn.iocoder.yudao.module.ai1.enums.channel.AiChannelTypeEnum;
 import cn.iocoder.yudao.module.ai1.service.channel.sender.AiAbstractWebhookChannelSender;
 import cn.iocoder.yudao.module.ai1.service.channel.sender.AiChannelSendResult;
@@ -35,7 +35,7 @@ public class AiWeComChannelSender extends AiAbstractWebhookChannelSender {
     }
 
     @Override
-    protected Map<String, Object> buildBody(AiChannelDO.Config config, String text) {
+    protected Map<String, Object> buildBody(AiWebhookChannelConfig config, String text) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("msgtype", "text");
         body.put("text", MapUtil.of("content", text));
@@ -43,7 +43,7 @@ public class AiWeComChannelSender extends AiAbstractWebhookChannelSender {
     }
 
     @Override
-    protected AiChannelSendResult parseResult(JsonNode json, AiChannelDO.Config config) {
+    protected AiChannelSendResult parseResult(JsonNode json, AiWebhookChannelConfig config) {
         return parseResult(json, config, "errcode", "errmsg");
     }
 

@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.ai1.service.session;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.io.FileUtil;
+import cn.hutool.core.io.IORuntimeException;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.spring.SpringUtil;
@@ -16,7 +18,7 @@ import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionMessageDO;
 import cn.iocoder.yudao.module.ai1.dal.mysql.session.AiSessionMapper;
-import cn.iocoder.yudao.module.ai1.dal.redis.RedisKeyConstants;
+import cn.iocoder.yudao.module.ai1.dal.redis.session.AiSessionWorkspaceLockRedisDAO;
 import cn.iocoder.yudao.module.ai1.enums.agent.AiAgentModeEnum;
 import cn.iocoder.yudao.module.ai1.enums.sandbox.AiSandboxBackendTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageRoleEnum;
@@ -38,8 +40,6 @@ import cn.iocoder.yudao.module.ai1.util.AiSessionWorkspaceUtils;
 import cn.iocoder.yudao.module.ai1.util.AiSubAgentUtils;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
-import org.redisson.api.RLock;
-import org.redisson.api.RedissonClient;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -49,13 +49,13 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -65,7 +65,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -89,29 +88,11 @@ import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SESSION_WORKS
 @Slf4j
 public class AiSessionServiceImpl implements AiSessionService {
 
-    // TODO @AI：不限制；
-    /**
-     * 工作空间一次最多列出的文件与目录数
-     */
-    static final int WORKSPACE_LIST_MAX_COUNT = 2000;
-    // TODO @AI：不限制；
-    /**
-     * 工作空间一个压缩包最多解压的文件数
-     */
-    static final int WORKSPACE_UNZIP_MAX_COUNT = 2000;
-    // TODO @AI：不限制；
-    /**
-     * 工作空间一个压缩包解压后的总字节数上限：防止压缩炸弹，不是工作空间的容量上限
-     */
-    static final long WORKSPACE_UNZIP_MAX_SIZE = 1024L * 1024 * 1024;
-    // TODO @AI：不限制；
-    /**
-     * 等待同一会话的其它上传分配沙箱实例的最长时间，单位：秒
-     */
-    private static final long WORKSPACE_INITIALIZE_LOCK_WAIT_SECONDS = 60;
-
     @Resource
     private AiSessionMapper sessionMapper;
+
+    @Resource
+    private AiSessionWorkspaceLockRedisDAO sessionWorkspaceLockRedisDAO;
 
     @Resource
     @Lazy // 延迟加载，避免循环依赖
@@ -130,10 +111,6 @@ public class AiSessionServiceImpl implements AiSessionService {
     private AiSessionEventManager sessionEventManager;
     @Resource
     private AiSandboxInstanceService sandboxInstanceService;
-
-    @Resource
-    // TODO @AI：是不是有个 redis dao 噢，类似别的模块；
-    private RedissonClient redissonClient;
 
     // ========== 我的 ==========
 
@@ -260,13 +237,12 @@ public class AiSessionServiceImpl implements AiSessionService {
 
     // ========== 我的：工作空间 ==========
 
-    // TODO @AI：链式调用；
     @Override
     public AiSessionWorkspaceRespVO getSessionWorkspaceMy(Long userId, Long sessionId) {
         // 1. 校验会话属于当前用户
         AiSessionDO session = validateSessionMy(userId, sessionId);
         AiAgentDO agent = agentService.getAgent(session.getAgentId());
-        AiSessionWorkspaceRespVO respVO = new AiSessionWorkspaceRespVO().setAvailable(false).setTruncated(false)
+        AiSessionWorkspaceRespVO respVO = new AiSessionWorkspaceRespVO().setAvailable(false)
                 .setWritable(isWorkspaceWritable(session, agent)).setFiles(new ArrayList<>());
 
         // 2. 会话的工作目录：还没有使用过沙箱时没有，不创建
@@ -280,10 +256,10 @@ public class AiSessionServiceImpl implements AiSessionService {
             return respVO.setReason(respVO.getWritable() ? null : "智能体没有开启代码沙箱");
         }
 
-        // 3. 列出文件与目录
-        respVO.setAvailable(true).setBackendType(workspace.getBackendType()).setWorkingDirectory(workspace.getWorkingDirectory());
-        respVO.setTruncated(AiSessionWorkspaceUtils.listFiles(workspace.getSessionWorkspacePath(), WORKSPACE_LIST_MAX_COUNT, respVO.getFiles()));
-        return respVO;
+        // 3. 列出全部文件与目录
+        return respVO.setAvailable(true).setBackendType(workspace.getBackendType())
+                .setWorkingDirectory(workspace.getWorkingDirectory())
+                .setFiles(AiSessionWorkspaceUtils.listFiles(workspace.getSessionWorkspacePath()));
     }
 
     @Override
@@ -304,18 +280,16 @@ public class AiSessionServiceImpl implements AiSessionService {
 
         // 3.1 解压：先存成临时文件再读取，解压完删除
         if (unzip) {
-            Path tempFile = null;
+            File tempFile = null;
             try {
-                tempFile = Files.createTempFile("ai1-workspace-", ".zip");
-                try (InputStream in = file.getInputStream()) {
-                    Files.copy(in, tempFile, StandardCopyOption.REPLACE_EXISTING);
-                }
-                AiSessionWorkspaceUtils.unzip(root, targetDirectory, tempFile, WORKSPACE_UNZIP_MAX_COUNT, WORKSPACE_UNZIP_MAX_SIZE, onCreate);
-            } catch (IOException e) {
+                tempFile = FileUtil.createTempFile();
+                file.transferTo(tempFile);
+                AiSessionWorkspaceUtils.unzip(root, targetDirectory, tempFile.toPath(), onCreate);
+            } catch (IOException | IORuntimeException e) {
                 log.warn("[uploadSessionWorkspaceFileMy][会话({}) 压缩包({}) 保存失败]", sessionId, name, e);
                 throw exception(SESSION_WORKSPACE_FILE_OPERATE_FAIL, "保存压缩包失败");
             } finally {
-                deleteTempFile(tempFile);
+                FileUtil.del(tempFile);
             }
             return;
         }
@@ -323,7 +297,7 @@ public class AiSessionServiceImpl implements AiSessionService {
         Path target = AiSessionWorkspaceUtils.resolvePath(root,
                 AiSessionWorkspaceUtils.getRelativePath(root, targetDirectory.resolve(name)));
         try (InputStream in = file.getInputStream()) {
-            AiSessionWorkspaceUtils.writeFile(root, target, in, Long.MAX_VALUE, onCreate);
+            AiSessionWorkspaceUtils.writeFile(root, target, in, onCreate);
         } catch (IOException e) {
             log.warn("[uploadSessionWorkspaceFileMy][会话({}) 文件({}) 读取失败]", sessionId, name, e);
             throw exception(SESSION_WORKSPACE_FILE_OPERATE_FAIL, "读取上传的文件失败");
@@ -400,7 +374,7 @@ public class AiSessionServiceImpl implements AiSessionService {
     /**
      * 获得会话的工作目录，没有时创建：会话还没有使用过沙箱时，按智能体的沙箱配置分配实例
      *
-     * 分配实例要求同一会话串行：多个文件并发上传时用会话级的锁串行，持锁后重读会话；
+     * 分配实例要求同一会话串行：多个文件并发上传时用会话级的锁串行，持锁后重读会话；等待不限时，可被中断。
      * 回复生成中时生成链路自己会分配，这里不抢着分配，提示稍后再试
      */
     private AiSandboxWorkspaceBO getWorkspaceForWrite(AiSessionDO session) {
@@ -411,42 +385,18 @@ public class AiSessionServiceImpl implements AiSessionService {
             return workspace;
         }
         // 2. 没有：加锁后创建
-        RLock lock = redissonClient.getLock(String.format(RedisKeyConstants.SESSION_WORKSPACE_INITIALIZE_LOCK, session.getId()));
-        boolean locked;
         try {
-            locked = lock.tryLock(WORKSPACE_INITIALIZE_LOCK_WAIT_SECONDS, TimeUnit.SECONDS);
+            return sessionWorkspaceLockRedisDAO.lockSession(session.getId(), () -> {
+                AiSessionDO latest = getSession(session.getId());
+                if (latest.getSandboxInstanceId() == null
+                        && CollUtil.isNotEmpty(sessionMessageService.getGeneratingAssistantMessageIdList(session.getId()))) {
+                    throw exception(SESSION_WORKSPACE_UNAVAILABLE, "回复生成中，工作目录正在准备，请稍后重试");
+                }
+                return sandboxInstanceService.getSessionWorkspace(latest, agent, true);
+            });
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            locked = false;
-        }
-        if (!locked) {
-            throw exception(SESSION_WORKSPACE_UNAVAILABLE, "工作目录正在准备，请稍后重试");
-        }
-        try {
-            AiSessionDO latest = getSession(session.getId());
-            if (latest.getSandboxInstanceId() == null
-                    && CollUtil.isNotEmpty(sessionMessageService.getGeneratingAssistantMessageIdList(session.getId()))) {
-                throw exception(SESSION_WORKSPACE_UNAVAILABLE, "回复生成中，工作目录正在准备，请稍后重试");
-            }
-            return sandboxInstanceService.getSessionWorkspace(latest, agent, true);
-        } finally {
-            lock.unlock();
-        }
-    }
-
-    /**
-     * 删除上传时落盘的临时文件；失败只记日志
-     */
-    // TODO @AI：是不是使用 hutool 的工具方法？
-    // TODO @AI：这个是不是全局可以封装一个方法。
-    private static void deleteTempFile(Path tempFile) {
-        if (tempFile == null) {
-            return;
-        }
-        try {
-            Files.deleteIfExists(tempFile);
-        } catch (IOException e) {
-            log.warn("[deleteTempFile][临时文件({}) 删除失败]", tempFile, e);
+            throw exception(SESSION_WORKSPACE_UNAVAILABLE, "上传已中断，请重试");
         }
     }
 

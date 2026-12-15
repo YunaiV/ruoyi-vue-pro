@@ -13,6 +13,8 @@ import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionMessageDO;
 import cn.iocoder.yudao.module.ai1.dal.mysql.session.AiSessionMapper;
 import cn.iocoder.yudao.module.ai1.dal.mysql.session.AiSessionMessageMapper;
+import cn.iocoder.yudao.module.ai1.dal.redis.session.AiSessionWorkspaceLockRedisDAO;
+import cn.iocoder.yudao.module.ai1.enums.sandbox.AiSandboxBackendTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageRoleEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageStatusEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionNoticeStatusEnum;
@@ -23,6 +25,7 @@ import cn.iocoder.yudao.module.ai1.service.knowledge.AiKnowledgeDocumentService;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai1.service.safety.AiSensitiveWordConfigService;
 import cn.iocoder.yudao.module.ai1.service.sandbox.AiSandboxInstanceService;
+import cn.iocoder.yudao.module.ai1.service.sandbox.bo.AiSandboxWorkspaceBO;
 import cn.iocoder.yudao.module.ai1.service.session.bo.AiSessionSubAgentChainBO;
 import cn.iocoder.yudao.module.ai1.service.session.runtime.AiSessionEventManager;
 import cn.iocoder.yudao.module.ai1.service.session.runtime.AiSessionStreamRuntime;
@@ -33,6 +36,7 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
@@ -46,6 +50,8 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -74,7 +80,8 @@ import static org.mockito.Mockito.*;
  *
  * @author 芋道源码
  */
-@Import({AiSessionServiceImpl.class, AiSessionMessageServiceImpl.class, YudaoAiProperties.class})
+@Import({AiSessionServiceImpl.class, AiSessionMessageServiceImpl.class, AiSessionWorkspaceLockRedisDAO.class,
+        YudaoAiProperties.class})
 public class AiSessionServiceImplTest extends BaseDbUnitTest {
 
     private static final Long USER_ID = 100L;
@@ -501,21 +508,64 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testGetSessionWorkspaceMy_success(@TempDir Path root) throws Exception {
+        // mock 数据：会话已有工作目录，其中有 2001 个文件
+        Long id = sessionService.createSessionMy(USER_ID, new AiSessionCreateMyReqVO().setAgentId(AGENT_ID));
+        for (int i = 0; i < 2001; i++) {
+            Files.write(root.resolve("f" + i + ".txt"), new byte[0]);
+        }
+        // mock 方法
+        when(agentService.getAgent(AGENT_ID)).thenReturn(new AiAgentDO().setId(AGENT_ID).setSandboxConfigId(1L));
+        when(sandboxInstanceService.getSessionWorkspace(any(), any(), eq(false))).thenReturn(new AiSandboxWorkspaceBO()
+                .setSessionWorkspacePath(root).setWorkingDirectory("/workspace")
+                .setBackendType(AiSandboxBackendTypeEnum.DOCKER.getType()));
+
+        // 调用
+        AiSessionWorkspaceRespVO respVO = sessionService.getSessionWorkspaceMy(USER_ID, id);
+        // 断言：全部列出
+        assertTrue(respVO.getAvailable());
+        assertTrue(respVO.getWritable());
+        assertEquals(AiSandboxBackendTypeEnum.DOCKER.getType(), respVO.getBackendType());
+        assertEquals("/workspace", respVO.getWorkingDirectory());
+        assertEquals(2001, respVO.getFiles().size());
+    }
+
+    @Test
     public void testUploadSessionWorkspaceFileMy_generating() throws Exception {
         // mock 数据：会话还没有沙箱实例，回复生成中
         Long id = sessionService.createSessionMy(USER_ID, new AiSessionCreateMyReqVO().setAgentId(AGENT_ID));
         insertMessage(id, AiSessionMessageRoleEnum.ASSISTANT, AiSessionMessageStatusEnum.GENERATING, null);
         // mock 方法：取得会话级的锁
         RLock lock = mock(RLock.class);
-        when(redissonClient.getLock(anyString())).thenReturn(lock);
-        when(lock.tryLock(anyLong(), any(TimeUnit.class))).thenReturn(true);
+        when(redissonClient.getLock("ai1:session:workspace-initialize-lock:" + id)).thenReturn(lock);
+        when(lock.isHeldByCurrentThread()).thenReturn(true);
 
         // 调用，并断言异常：不抢着分配实例，提示稍后再试
         assertServiceException(() -> sessionService.uploadSessionWorkspaceFileMy(USER_ID, id, null,
                 new MockMultipartFile("file", "a.txt", null, "a".getBytes(StandardCharsets.UTF_8)), false),
                 SESSION_WORKSPACE_UNAVAILABLE, "回复生成中，工作目录正在准备，请稍后重试");
-        // 断言：释放锁，不分配实例
+        // 断言：可中断地等待锁，之后释放；不分配实例
+        verify(lock).lockInterruptibly();
         verify(lock).unlock();
+        verify(sandboxInstanceService, never()).getSessionWorkspace(any(), any(), eq(true));
+    }
+
+    @Test
+    public void testUploadSessionWorkspaceFileMy_interrupted() throws Exception {
+        // mock 数据：会话还没有沙箱实例
+        Long id = sessionService.createSessionMy(USER_ID, new AiSessionCreateMyReqVO().setAgentId(AGENT_ID));
+        // mock 方法：等待会话级的锁时被中断
+        RLock lock = mock(RLock.class);
+        when(redissonClient.getLock("ai1:session:workspace-initialize-lock:" + id)).thenReturn(lock);
+        doThrow(new InterruptedException()).when(lock).lockInterruptibly();
+
+        // 调用，并断言异常
+        assertServiceException(() -> sessionService.uploadSessionWorkspaceFileMy(USER_ID, id, null,
+                new MockMultipartFile("file", "a.txt", null, "a".getBytes(StandardCharsets.UTF_8)), false),
+                SESSION_WORKSPACE_UNAVAILABLE, "上传已中断，请重试");
+        // 断言：保留中断标记（同时清除，不影响后续用例）；没有取得锁，不释放、不分配实例
+        assertTrue(Thread.interrupted());
+        verify(lock, never()).unlock();
         verify(sandboxInstanceService, never()).getSessionWorkspace(any(), any(), eq(true));
     }
 

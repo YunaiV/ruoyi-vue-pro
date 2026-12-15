@@ -11,11 +11,14 @@ import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageRoleEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageStatusEnum;
 import cn.iocoder.yudao.module.ai1.framework.ai.config.YudaoAiProperties;
+import cn.iocoder.yudao.module.ai1.hook.AiAgentHookChain;
 import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
+import cn.iocoder.yudao.module.ai1.service.hook.AiHookService;
 import cn.iocoder.yudao.module.ai1.service.memory.AiMemoryTool;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai1.service.requestlog.AiRequestLogService;
 import cn.iocoder.yudao.module.ai1.service.requestlog.dto.AiRequestLogCreateReqDTO;
+import cn.iocoder.yudao.module.ai1.service.safety.AiSensitiveWordConfigService;
 import cn.iocoder.yudao.module.ai1.service.session.AiSessionMessageService;
 import cn.iocoder.yudao.module.ai1.service.session.AiSessionService;
 import cn.iocoder.yudao.module.ai1.service.session.bo.AiSessionSubAgentChainBO;
@@ -97,6 +100,10 @@ public class AiSessionTaskRecoveryIntegrationTest extends BaseMockitoUnitTest {
     @Mock
     private AiMemoryTool memoryTool;
     @Mock
+    private AiSensitiveWordConfigService sensitiveWordConfigService;
+    @Mock
+    private AiHookService hookService;
+    @Mock
     private ChatModel chatModel;
 
     private RedissonClient firstClient;
@@ -141,6 +148,8 @@ public class AiSessionTaskRecoveryIntegrationTest extends BaseMockitoUnitTest {
         lenient().when(agentService.validateAgentUsable(1L, USER_ID)).thenReturn(agent);
         lenient().when(modelService.validateChatModel(1L, 2L)).thenReturn(new AiModelDO().setId(2L).setProviderId(1L)
                 .setModel("gpt-4o").setPlatform(AiPlatformEnum.OPENAI.getPlatform()).setType(AiModelTypeEnum.CHAT.getType()));
+        // Agent 没有选用 Hook、没有开启敏感词过滤：Hook 链与实现一致返回空链，敏感词指令为空（mock 默认 null）
+        lenient().when(hookService.buildAgentHookChain(any(), any(), any(), any())).thenReturn(AiAgentHookChain.EMPTY);
         lenient().when(modelService.getChatModel(eq(2L), eq(SESSION_ID))).thenReturn(chatModel);
         lenient().when(chatModel.getOptions()).thenReturn(ToolCallingChatOptions.builder().build());
         lenient().when(sessionMessageService.getNormalSessionMessageList(eq(SESSION_ID), anyLong(), eq(MESSAGE_ID)))
@@ -495,6 +504,8 @@ public class AiSessionTaskRecoveryIntegrationTest extends BaseMockitoUnitTest {
         ReflectionTestUtils.setField(worker, "modelService", modelService);
         ReflectionTestUtils.setField(worker, "requestLogService", requestLogService);
         ReflectionTestUtils.setField(worker, "memoryTool", memoryTool);
+        ReflectionTestUtils.setField(worker, "sensitiveWordConfigService", sensitiveWordConfigService);
+        ReflectionTestUtils.setField(worker, "hookService", hookService);
         AiSessionCompactor sessionCompactor = new AiSessionCompactor();
         ReflectionTestUtils.setField(sessionCompactor, "aiProperties", new YudaoAiProperties());
         ReflectionTestUtils.setField(sessionCompactor, "sessionMessageService", sessionMessageService);

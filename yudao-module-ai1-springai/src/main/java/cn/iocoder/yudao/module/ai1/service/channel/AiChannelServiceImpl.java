@@ -4,10 +4,13 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.ai1.controller.admin.channel.vo.AiChannelCheckRespVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.channel.vo.AiChannelPageReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.channel.vo.AiChannelSaveReqVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.channel.AiChannelDO;
+import cn.iocoder.yudao.module.ai1.dal.dataobject.channel.config.AiChannelConfig;
 import cn.iocoder.yudao.module.ai1.dal.mysql.channel.AiChannelMapper;
 import cn.iocoder.yudao.module.ai1.service.channel.sender.AiChannelSendResult;
 import cn.iocoder.yudao.module.ai1.service.channel.sender.AiChannelSender;
@@ -19,8 +22,10 @@ import org.springframework.validation.annotation.Validated;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.findFirst;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.*;
 
 /**
@@ -47,10 +52,9 @@ public class AiChannelServiceImpl implements AiChannelService {
     public Long createChannelMy(AiChannelSaveReqVO createReqVO, Long userId) {
         // 1. 校验
         validateChannelNameUnique(null, userId, createReqVO.getName());
-        AiChannelDO.Config config = getChannelSender(createReqVO.getType()).buildConfig(createReqVO.getConfig());
+        AiChannelConfig config = buildChannelConfig(validateChannelSenderExists(createReqVO.getType()), createReqVO.getConfig());
 
-        // 2. 插入
-        // TODO @AI：beanutils tobean；其它类似的也检查下，对齐下；
+        // 2. 插入：config 不能按同名字段复制，使用按渠道类型解析后的配置
         AiChannelDO channel = new AiChannelDO().setName(createReqVO.getName()).setType(createReqVO.getType())
                 .setConfig(config).setStatus(createReqVO.getStatus())
                 .setUserId(userId).setRemark(createReqVO.getRemark());
@@ -66,9 +70,9 @@ public class AiChannelServiceImpl implements AiChannelService {
             throw exception(CHANNEL_CONFIG_INVALID, "渠道类型创建后不能修改");
         }
         validateChannelNameUnique(channel.getId(), userId, updateReqVO.getName());
-        AiChannelDO.Config config = getChannelSender(channel.getType()).buildConfig(updateReqVO.getConfig());
+        AiChannelConfig config = buildChannelConfig(validateChannelSenderExists(channel.getType()), updateReqVO.getConfig());
 
-        // 2. 更新
+        // 2. 更新：config 不能按同名字段复制，使用按渠道类型解析后的配置
         AiChannelDO updateObj = new AiChannelDO().setId(channel.getId()).setName(updateReqVO.getName())
                 .setConfig(config).setStatus(updateReqVO.getStatus()).setRemark(updateReqVO.getRemark());
         channelMapper.updateForSave(updateObj);
@@ -148,12 +152,51 @@ public class AiChannelServiceImpl implements AiChannelService {
      * 获得渠道类型对应的发送器
      *
      * @param type 渠道类型
-     * @return 发送器；不支持的类型抛出业务异常
+     * @return 发送器；不支持的类型返回 null
      */
     private AiChannelSender getChannelSender(Integer type) {
-        // TODO @AI：不匹配就返回 null 呀。按照我们的代码风格；
-        return channelSenders.stream().filter(sender -> ObjUtil.equal(sender.getType(), type)).findFirst()
-                .orElseThrow(() -> exception(CHANNEL_CONFIG_INVALID, "不支持的渠道类型"));
+        return findFirst(channelSenders, sender -> ObjUtil.equal(sender.getType(), type));
+    }
+
+    /**
+     * 校验渠道类型有对应的发送器
+     *
+     * @param type 渠道类型
+     * @return 发送器
+     */
+    private AiChannelSender validateChannelSenderExists(Integer type) {
+        AiChannelSender sender = getChannelSender(type);
+        if (sender == null) {
+            throw exception(CHANNEL_CONFIG_INVALID, "不支持的渠道类型");
+        }
+        return sender;
+    }
+
+    /**
+     * 校验渠道已保存的凭证配置与渠道类型对应
+     *
+     * @param channel 渠道
+     * @return 发送器
+     */
+    private AiChannelSender validateChannelSenderAndConfig(AiChannelDO channel) {
+        AiChannelSender sender = validateChannelSenderExists(channel.getType());
+        if (!sender.getConfigClass().isInstance(channel.getConfig())) {
+            throw exception(CHANNEL_CONFIG_INVALID, "凭证配置与渠道类型不匹配");
+        }
+        return sender;
+    }
+
+    /**
+     * 按渠道类型解析并校验提交的凭证配置
+     *
+     * 配置类由渠道类型对应的发送器决定，不读取客户端传入的类型信息（例如说 @class），不认识的字段直接忽略
+     *
+     * @param sender 渠道类型对应的发送器
+     * @param config 提交的凭证配置
+     * @return 整理后的凭证配置
+     */
+    private static AiChannelConfig buildChannelConfig(AiChannelSender sender, Map<String, Object> config) {
+        return sender.buildConfig(JsonUtils.parseObject2(JsonUtils.toJsonString(config), sender.getConfigClass()));
     }
 
     @Override
@@ -185,7 +228,8 @@ public class AiChannelServiceImpl implements AiChannelService {
         AiChannelDO channel = validateChannelOwner(id, userId);
 
         // 2. 检测，不保存
-        return buildCheckResp(getChannelSender(channel.getType()).check(channel.getName(), channel.getConfig()));
+        AiChannelSendResult result = validateChannelSenderAndConfig(channel).check(channel.getName(), channel.getConfig());
+        return BeanUtils.toBean(result, AiChannelCheckRespVO.class);
     }
 
     @Override
@@ -197,21 +241,11 @@ public class AiChannelServiceImpl implements AiChannelService {
                 throw exception(CHANNEL_CONFIG_INVALID, "渠道类型创建后不能修改");
             }
         }
-        AiChannelSender sender = getChannelSender(reqVO.getType());
-        AiChannelDO.Config config = sender.buildConfig(reqVO.getConfig());
+        AiChannelSender sender = validateChannelSenderExists(reqVO.getType());
+        AiChannelConfig config = buildChannelConfig(sender, reqVO.getConfig());
 
         // 2. 检测，不保存
-        return buildCheckResp(sender.check(reqVO.getName(), config));
-    }
-
-    /**
-     * 把检测结果转换成检测响应
-     *
-     * @param result 检测结果
-     * @return 检测响应
-     */
-    private static AiChannelCheckRespVO buildCheckResp(AiChannelSendResult result) {
-        return new AiChannelCheckRespVO(result.success(), result.message());
+        return BeanUtils.toBean(sender.check(reqVO.getName(), config), AiChannelCheckRespVO.class);
     }
 
     @Override
@@ -229,10 +263,10 @@ public class AiChannelServiceImpl implements AiChannelService {
         AiChannelDO channel = validateChannelUsable(id, userId);
 
         // 2. 推送
-        AiChannelSendResult result = getChannelSender(channel.getType()).send(channel.getConfig(), title, content);
-        if (!result.success()) {
-            log.warn("[sendChannelMessage][渠道({}/{}) 推送失败：{}]", id, channel.getName(), result.message());
-            throw exception(CHANNEL_SEND_FAIL, channel.getName(), result.message());
+        AiChannelSendResult result = validateChannelSenderAndConfig(channel).send(channel.getConfig(), title, content);
+        if (!result.isSuccess()) {
+            log.warn("[sendChannelMessage][渠道({}/{}) 推送失败：{}]", id, channel.getName(), result.getMessage());
+            throw exception(CHANNEL_SEND_FAIL, channel.getName(), result.getMessage());
         }
     }
 

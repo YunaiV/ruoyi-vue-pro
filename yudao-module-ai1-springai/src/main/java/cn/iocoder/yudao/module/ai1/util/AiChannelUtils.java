@@ -1,14 +1,14 @@
 package cn.iocoder.yudao.module.ai1.util;
 
-import cn.hutool.core.codec.Base64;
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.net.URLEncodeUtil;
 import cn.hutool.core.util.StrUtil;
-import cn.iocoder.yudao.module.ai1.dal.dataobject.channel.AiChannelDO;
+import cn.hutool.crypto.SecureUtil;
+import cn.iocoder.yudao.module.ai1.dal.dataobject.channel.config.AiChannelConfig;
+import cn.iocoder.yudao.module.ai1.dal.dataobject.channel.config.AiMailChannelConfig;
+import cn.iocoder.yudao.module.ai1.dal.dataobject.channel.config.AiWebhookChannelConfig;
 
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
 import java.net.URI;
-import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -36,7 +36,6 @@ public class AiChannelUtils {
      */
     private static final int PATH_TOKEN_MIN_LENGTH = 16;
 
-    private static final String HMAC_SHA256 = "HmacSHA256";
     private static final String TRUNCATED_SUFFIX = "…（内容过长，已截断）";
 
     /**
@@ -47,7 +46,6 @@ public class AiChannelUtils {
      * @param url Webhook 地址
      * @return 去掉首尾空白的地址
      */
-    // TODO @AI：validator 校验，可以么？
     public static String validateWebhookUrl(String url) {
         String value = StrUtil.trim(url);
         if (StrUtil.isEmpty(value)) {
@@ -81,22 +79,23 @@ public class AiChannelUtils {
      * @param config 凭证配置
      * @return 秘密值
      */
-    public static List<String> listSecrets(AiChannelDO.Config config) {
+    public static List<String> listSecrets(AiChannelConfig config) {
         List<String> secrets = new ArrayList<>();
-        if (config == null) {
-            return secrets;
-        }
-        CollUtil.addAll(secrets, new String[]{config.getWebhookUrl(), config.getSecret(), config.getPassword()});
-        if (StrUtil.isNotBlank(config.getWebhookUrl())) {
-            // 地址可能被拆开打印：查询参数的值、最后一段路径单独算
-            String url = config.getWebhookUrl();
-            String query = StrUtil.subAfter(url, "?", false);
-            for (String param : StrUtil.split(query, '&')) {
-                secrets.add(StrUtil.subAfter(param, "=", false));
-            }
-            String lastSegment = StrUtil.subAfter(StrUtil.subBefore(url, "?", false), "/", true);
-            if (lastSegment.length() >= PATH_TOKEN_MIN_LENGTH) {
-                secrets.add(lastSegment);
+        if (config instanceof AiMailChannelConfig) {
+            secrets.add(((AiMailChannelConfig) config).getPassword());
+        } else if (config instanceof AiWebhookChannelConfig) {
+            String url = ((AiWebhookChannelConfig) config).getWebhookUrl();
+            CollUtil.addAll(secrets, new String[]{url, ((AiWebhookChannelConfig) config).getSecret()});
+            if (StrUtil.isNotBlank(url)) {
+                // 地址可能被拆开打印：查询参数的值、最后一段路径单独算
+                String query = StrUtil.subAfter(url, "?", false);
+                for (String param : StrUtil.split(query, '&')) {
+                    secrets.add(StrUtil.subAfter(param, "=", false));
+                }
+                String lastSegment = StrUtil.subAfter(StrUtil.subBefore(url, "?", false), "/", true);
+                if (lastSegment.length() >= PATH_TOKEN_MIN_LENGTH) {
+                    secrets.add(lastSegment);
+                }
             }
         }
         return secrets;
@@ -111,7 +110,7 @@ public class AiChannelUtils {
      */
     public static String signFeishu(long timestampSeconds, String secret) {
         String stringToSign = timestampSeconds + "\n" + secret;
-        return Base64.encode(hmacSha256(stringToSign.getBytes(StandardCharsets.UTF_8), new byte[0]));
+        return SecureUtil.hmacSha256(stringToSign.getBytes(StandardCharsets.UTF_8)).digestBase64("", false);
     }
 
     /**
@@ -123,26 +122,8 @@ public class AiChannelUtils {
      */
     public static String signDingTalk(long timestampMillis, String secret) {
         String stringToSign = timestampMillis + "\n" + secret;
-        byte[] sign = hmacSha256(secret.getBytes(StandardCharsets.UTF_8), stringToSign.getBytes(StandardCharsets.UTF_8));
-        return URLEncoder.encode(Base64.encode(sign), StandardCharsets.UTF_8);
-    }
-
-    /**
-     * 计算 HmacSHA256 摘要
-     *
-     * @param key  密钥
-     * @param data 待签名内容
-     * @return 摘要字节
-     */
-    // TODO @AI：hutool 简化；
-    private static byte[] hmacSha256(byte[] key, byte[] data) {
-        try {
-            Mac mac = Mac.getInstance(HMAC_SHA256);
-            mac.init(new SecretKeySpec(key, HMAC_SHA256));
-            return mac.doFinal(data);
-        } catch (Exception e) {
-            throw new IllegalStateException("计算 HmacSHA256 失败", e);
-        }
+        String sign = SecureUtil.hmacSha256(secret.getBytes(StandardCharsets.UTF_8)).digestBase64(stringToSign, false);
+        return URLEncodeUtil.encodeAll(sign);
     }
 
     /**
@@ -166,7 +147,6 @@ public class AiChannelUtils {
      * @param maxBytes 最大字节数
      * @return 截断后的文本
      */
-    // TODO @AI：是不是可以抽到 utils 里。
     public static String truncateUtf8(String text, int maxBytes) {
         if (text == null || text.getBytes(StandardCharsets.UTF_8).length <= maxBytes) {
             return text;
@@ -194,7 +174,7 @@ public class AiChannelUtils {
      * @param config  凭证配置
      * @return 整理后的信息
      */
-    public static String buildMessage(String message, AiChannelDO.Config config) {
+    public static String buildMessage(String message, AiChannelConfig config) {
         String text = AiSanitizerUtils.redactSecrets(StrUtil.nullToEmpty(message), listSecrets(config));
         return StrUtil.maxLength(StrUtil.trim(StrUtil.replace(text, "\n", " ")), MESSAGE_MAX_LENGTH);
     }

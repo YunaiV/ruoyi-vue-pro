@@ -2,13 +2,14 @@ package cn.iocoder.yudao.module.ai1.controller.admin.channel.vo;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
-import cn.iocoder.yudao.module.ai1.dal.dataobject.channel.AiChannelDO;
 import cn.iocoder.yudao.module.ai1.enums.channel.AiChannelTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
+
+import java.util.Map;
 
 @Schema(description = "管理后台 - AI 消息渠道新增/修改 Request VO")
 @Data
@@ -27,9 +28,10 @@ public class AiChannelSaveReqVO {
     @InEnum(AiChannelTypeEnum.class)
     private Integer type;
 
-    @Schema(description = "凭证配置，整体提交", requiredMode = Schema.RequiredMode.REQUIRED)
+    // TODO @AI:file config 是这样的么？
+    @Schema(description = "凭证配置，整体提交；由服务端按渠道类型解析", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotNull(message = "凭证配置不能为空")
-    private AiChannelDO.Config config;
+    private Map<String, Object> config;
 
     @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     @NotNull(message = "状态不能为空")

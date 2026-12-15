@@ -5,6 +5,8 @@ import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.sandbox.AiSandboxConfigDO;
 import com.jcraft.jsch.ChannelExec;
 import com.jcraft.jsch.JSchException;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springaicommunity.agent.common.exec.ExecBackend;
 import org.springaicommunity.agent.common.exec.ExecHandle;
@@ -109,7 +111,6 @@ public class AiSandboxSshExecBackend implements ExecBackend {
      */
     private final Path skills;
 
-    // TODO @AI：lombok 简化？
     public AiSandboxSshExecBackend(AiSandboxConfigDO.BackendConfig config, Path workspace, Path skills) {
         this.config = config;
         this.workspace = workspace.toAbsolutePath().normalize();
@@ -307,34 +308,49 @@ public class AiSandboxSshExecBackend implements ExecBackend {
     /**
      * 一条远端命令：同步执行时由调用线程等待，后台执行时作为句柄返回
      */
-    // TODO @AI：属性注释；
+    @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
     private final class RemoteCommand implements ExecHandle {
 
+        /**
+         * 唯一编号：远端进程标记与结束标记文件都用它
+         */
         private final String id;
+        /**
+         * 本条命令独占的 SSH 连接，收尾时关闭
+         */
         private final AiSandboxSshClient client;
+        /**
+         * 远端临时工作目录，收尾时回写并清理
+         */
         private final AiSandboxSshWorkspace remote;
+        /**
+         * 命令执行通道
+         */
         private final ChannelExec channel;
         /**
          * 远端路径到本地路径的映射，用于输出
          */
         private final Map<String, String> toLocal;
+        /**
+         * 标准输出
+         */
         private final BoundedOutput stdout = new BoundedOutput();
+        /**
+         * 标准错误
+         */
         private final BoundedOutput stderr = new BoundedOutput();
         /**
          * 收尾时的提示（回写失败等），需要让模型知道
          */
         private final StringBuffer notice = new StringBuffer();
+        /**
+         * 是否已收尾：结束远端进程、回写工作目录并释放连接之后才为 true
+         */
         private volatile boolean finished;
+        /**
+         * 退出码：收尾时取自通道，回写失败时可能改为 {@link #SYNC_BACK_FAILED_EXIT_CODE}；没有退出码时为 -1
+         */
         private volatile int exitCode = -1;
-
-        private RemoteCommand(String id, AiSandboxSshClient client, AiSandboxSshWorkspace remote, ChannelExec channel,
-                              Map<String, String> toLocal) {
-            this.id = id;
-            this.client = client;
-            this.remote = remote;
-            this.channel = channel;
-            this.toLocal = toLocal;
-        }
 
         /**
          * 等待远端命令结束：通道关闭，或已收到退出码且等待 {@link #EXIT_GRACE_MILLIS} 读取剩余输出
@@ -463,10 +479,15 @@ public class AiSandboxSshExecBackend implements ExecBackend {
     /**
      * 有上限的输出缓冲：超出 {@link #MAX_OUTPUT_BYTES} 时只保留最近一半，读取时说明省略
      */
-    // TODO @AI：属性注释；
     static final class BoundedOutput extends OutputStream {
 
+        /**
+         * 尚未读取的输出
+         */
         private final ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        /**
+         * 上次读取后是否省略过较早的输出：下次读取时在开头说明，随后复位
+         */
         private boolean truncated;
 
         @Override

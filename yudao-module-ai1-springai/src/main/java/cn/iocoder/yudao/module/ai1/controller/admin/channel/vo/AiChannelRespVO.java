@@ -1,6 +1,6 @@
 package cn.iocoder.yudao.module.ai1.controller.admin.channel.vo;
 
-import cn.iocoder.yudao.module.ai1.dal.dataobject.channel.AiChannelDO;
+import cn.iocoder.yudao.module.ai1.dal.dataobject.channel.config.AiChannelConfig;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -20,7 +20,7 @@ public class AiChannelRespVO {
     private Integer type;
 
     @Schema(description = "凭证配置；只有【我的】渠道详情返回")
-    private AiChannelDO.Config config;
+    private AiChannelConfig config;
 
     @Schema(description = "状态，参见 CommonStatusEnum 枚举", requiredMode = Schema.RequiredMode.REQUIRED, example = "0")
     private Integer status;

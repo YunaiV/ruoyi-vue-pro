@@ -98,7 +98,6 @@ import static org.mockito.Mockito.when;
  *
  * @author 芋道源码
  */
-// TODO @AI：测试风格，可以继续保持 yudao的 么？还是这个是合理的噢？
 public class AiSessionStreamContractTest extends BaseMockitoUnitTest {
 
     private static final Long TENANT_ID = 1L;
@@ -152,7 +151,7 @@ public class AiSessionStreamContractTest extends BaseMockitoUnitTest {
     private AiHookService hookService;
 
     @BeforeEach
-    public void before() {
+    public void setUp() {
         ReflectionTestUtils.setField(runtime, "running", true);
         // 默认：Agent 没有选用 Hook
         lenient().when(hookService.buildAgentHookChain(any(), any(), any(), any())).thenReturn(AiAgentHookChain.EMPTY);
@@ -190,6 +189,12 @@ public class AiSessionStreamContractTest extends BaseMockitoUnitTest {
     public void testContract(String name) {
         // 准备参数
         AiSessionStreamContractScenario scenario = AiSessionStreamContractScenario.load(name);
+        Map<String, String> fields = new HashMap<>();
+        fields.put("tenantId", String.valueOf(TENANT_ID));
+        fields.put("messageId", String.valueOf(MESSAGE_ID));
+        fields.put("agentId", String.valueOf(AGENT_ID));
+        fields.put("sessionId", String.valueOf(SESSION_ID));
+        fields.put("content", "你好");
         Actual actual = new Actual();
         // mock 方法：会话、Agent、模型、历史、请求日志
         if (scenario.getMaxToolCalls() != null) {
@@ -229,14 +234,7 @@ public class AiSessionStreamContractTest extends BaseMockitoUnitTest {
         });
 
         // 调用
-        Map<String, String> fields = new HashMap<>();
-        fields.put("tenantId", String.valueOf(TENANT_ID));
-        fields.put("messageId", String.valueOf(MESSAGE_ID));
-        fields.put("agentId", String.valueOf(AGENT_ID));
-        fields.put("sessionId", String.valueOf(SESSION_ID));
-        fields.put("content", "你好");
         runtime.handleTask(RECORD_ID, fields);
-
         // 断言：模型请求、SSE 事件、落库消息、请求日志
         collectEvents(actual);
         collectMessage(actual);

@@ -6,6 +6,7 @@ import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
+import cn.iocoder.yudao.framework.common.util.http.HttpUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.session.*;
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.workspace.AiSessionWorkspacePathsReqVO;
@@ -33,8 +34,6 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collections;
@@ -206,13 +205,12 @@ public class AiSessionController {
     }
 
     /**
-     * 设置附件下载的响应头：文件名按 UTF-8 编码
+     * 设置附件下载的响应头：文件名按 UTF-8 编码；内容由调用方流式写出，不整个读进内存
      */
-    // TODO @AI：全局有替代噢？
+    // TODO @AI：是不是可以允许传递 runnable？
     private static void writeAttachmentHeader(HttpServletResponse response, String filename) {
         response.setContentType(MediaType.APPLICATION_OCTET_STREAM_VALUE);
-        response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment;filename="
-                + URLEncoder.encode(filename, StandardCharsets.UTF_8).replace("+", "%20"));
+        response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment;filename=" + HttpUtils.encodeUtf8(filename));
     }
 
 }

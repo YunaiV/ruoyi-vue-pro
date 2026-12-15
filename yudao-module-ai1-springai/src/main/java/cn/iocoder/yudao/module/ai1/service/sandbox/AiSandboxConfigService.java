@@ -26,7 +26,7 @@ public interface AiSandboxConfigService {
 
     /**
      * 更新沙箱配置：镜像、工作目录根的修改只影响之后新建的容器与工作区；
-     * 远程 Runner 的主机、端口、用户名、认证方式、主机指纹都未变时，密码、私钥留空沿用已保存的
+     * 远程 Runner 须填写当前认证方式的密码或私钥，不沿用已保存的
      *
      * @param updateReqVO 更新信息
      */
@@ -109,7 +109,7 @@ public interface AiSandboxConfigService {
      * 按表单测试沙箱配置：校验工作目录根存在且可写；Docker 用临时容器验证镜像可启动、/workspace 可读写，
      * 远程 Runner 按主机指纹连接远程主机；不保存配置
      *
-     * @param reqVO 表单；带编号时，远程 Runner 按更新的规则沿用已保存的密码、私钥
+     * @param reqVO 表单；远程 Runner 须填写当前认证方式的密码或私钥，不沿用已保存的
      * @return 测试结果
      */
     AiSandboxConfigTestRespVO testSandboxConfig(@Valid AiSandboxConfigSaveReqVO reqVO);

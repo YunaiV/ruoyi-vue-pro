@@ -6,7 +6,8 @@ import cn.hutool.core.util.StrUtil;
 import cn.hutool.http.HttpRequest;
 import cn.hutool.http.HttpResponse;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
-import cn.iocoder.yudao.module.ai1.dal.dataobject.channel.AiChannelDO;
+import cn.iocoder.yudao.module.ai1.dal.dataobject.channel.config.AiChannelConfig;
+import cn.iocoder.yudao.module.ai1.dal.dataobject.channel.config.AiWebhookChannelConfig;
 import cn.iocoder.yudao.module.ai1.util.AiChannelUtils;
 import com.fasterxml.jackson.databind.JsonNode;
 import lombok.extern.slf4j.Slf4j;
@@ -39,8 +40,14 @@ public abstract class AiAbstractWebhookChannelSender implements AiChannelSender 
     private static final int SECRET_MAX_LENGTH = 255;
 
     @Override
-    public AiChannelDO.Config buildConfig(AiChannelDO.Config config) {
-        AiChannelDO.Config result = new AiChannelDO.Config();
+    public Class<AiWebhookChannelConfig> getConfigClass() {
+        return AiWebhookChannelConfig.class;
+    }
+
+    @Override
+    public AiWebhookChannelConfig buildConfig(AiChannelConfig channelConfig) {
+        AiWebhookChannelConfig config = (AiWebhookChannelConfig) channelConfig;
+        AiWebhookChannelConfig result = new AiWebhookChannelConfig();
         result.setWebhookUrl(AiChannelUtils.validateWebhookUrl(config.getWebhookUrl()));
         if (isSecretSupported() && StrUtil.isNotBlank(config.getSecret())) {
             String secret = config.getSecret().trim();
@@ -53,30 +60,29 @@ public abstract class AiAbstractWebhookChannelSender implements AiChannelSender 
     }
 
     @Override
-    public AiChannelSendResult check(String name, AiChannelDO.Config config) {
+    public AiChannelSendResult check(String name, AiChannelConfig config) {
         return send(config, null, StrUtil.format("渠道「{}」连接检测：这是一条测试消息", name));
     }
 
     @Override
-    public AiChannelSendResult send(AiChannelDO.Config config, String title, String content) {
+    public AiChannelSendResult send(AiChannelConfig channelConfig, String title, String content) {
+        AiWebhookChannelConfig config = (AiWebhookChannelConfig) channelConfig;
         String text = AiChannelUtils.truncateUtf8(AiChannelUtils.buildText(title, content), getTextMaxBytes());
         try {
             // 1. 发起请求：不跟随重定向；只读取有限长度的响应
             String body = JsonUtils.toJsonString(buildBody(config, text));
             String responseBody;
-            int status;
             try (HttpResponse response = HttpRequest.post(buildUrl(config))
                     .body(body, "application/json").timeout(TIMEOUT_MILLIS)
                     .setFollowRedirects(false).executeAsync()) {
-                status = response.getStatus();
+                // 非 2xx（含不跟随的 3xx 重定向）直接失败，不读取响应
+                if (!response.isOk()) {
+                    return new AiChannelSendResult(false, "HTTP " + response.getStatus());
+                }
                 responseBody = new String(IoUtil.readBytes(response.bodyStream(), RESPONSE_MAX_BYTES), StandardCharsets.UTF_8);
             }
 
             // 2. 解析结果：只取状态码与说明，不回显原始响应
-            // TODO @AI：spring 错误码；
-            if (status < 200 || status >= 300) {
-                return new AiChannelSendResult(false, "HTTP " + status);
-            }
             JsonNode json = JsonUtils.isJsonObject(responseBody) ? JsonUtils.parseTreeQuietly(responseBody) : null;
             if (json == null) {
                 return new AiChannelSendResult(false, "响应不是 JSON，请检查 Webhook 地址");
@@ -102,24 +108,24 @@ public abstract class AiAbstractWebhookChannelSender implements AiChannelSender 
     /**
      * 拼接请求地址：钉钉的加签参数放在地址里
      */
-    protected String buildUrl(AiChannelDO.Config config) {
+    protected String buildUrl(AiWebhookChannelConfig config) {
         return config.getWebhookUrl();
     }
 
     /**
      * 拼接文本消息的报文
      */
-    protected abstract Map<String, Object> buildBody(AiChannelDO.Config config, String text);
+    protected abstract Map<String, Object> buildBody(AiWebhookChannelConfig config, String text);
 
     /**
      * 解析响应
      */
-    protected abstract AiChannelSendResult parseResult(JsonNode json, AiChannelDO.Config config);
+    protected abstract AiChannelSendResult parseResult(JsonNode json, AiWebhookChannelConfig config);
 
     /**
      * 按「编码字段、说明字段」解析响应：编码为 0 表示成功
      */
-    protected static AiChannelSendResult parseResult(JsonNode json, AiChannelDO.Config config,
+    protected static AiChannelSendResult parseResult(JsonNode json, AiWebhookChannelConfig config,
                                                      String codeField, String messageField) {
         JsonNode code = json.get(codeField);
         if (code == null || !code.canConvertToInt()) {

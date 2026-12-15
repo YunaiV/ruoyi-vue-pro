@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.ai1.service.sandbox.runner;
 
 import cn.hutool.core.util.StrUtil;
+import cn.hutool.crypto.SecureUtil;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.module.ai1.util.AiSessionWorkspaceUtils;
 import com.jcraft.jsch.ChannelSftp;
@@ -22,7 +23,6 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -219,7 +219,7 @@ public class AiSandboxSshWorkspace implements AutoCloseable {
         Path temp = Files.createTempFile("ai-sandbox-ssh-", ".tmp");
         try {
             // 1. 下载并比对：修改时间只到秒，同一秒内写入等长的内容只能靠哈希识别
-            MessageDigest digest = newDigest();
+            MessageDigest digest = SecureUtil.sha256().getDigest();
             try (InputStream in = sftp.get(directory + "/" + path); OutputStream out = Files.newOutputStream(temp)) {
                 copy(in, out, attrs.getSize(), digest);
             }
@@ -301,7 +301,7 @@ public class AiSandboxSshWorkspace implements AutoCloseable {
      */
     private void writeLocal(Path local, Path temp, boolean executable) throws IOException {
         try (InputStream in = Files.newInputStream(temp)) {
-            AiSessionWorkspaceUtils.writeFile(workspace, local, in, Long.MAX_VALUE, null);
+            AiSessionWorkspaceUtils.writeFile(workspace, local, in, null);
         }
         if (executable) {
             try {
@@ -320,7 +320,7 @@ public class AiSandboxSshWorkspace implements AutoCloseable {
             if (!Files.isRegularFile(local, LinkOption.NOFOLLOW_LINKS) || Files.size(local) != origin.size) {
                 return false;
             }
-            MessageDigest digest = newDigest();
+            MessageDigest digest = SecureUtil.sha256().getDigest();
             try (InputStream in = Files.newInputStream(local, LinkOption.NOFOLLOW_LINKS)) {
                 copy(in, null, origin.size, digest);
             }
@@ -405,7 +405,7 @@ public class AiSandboxSshWorkspace implements AutoCloseable {
         for (Map.Entry<String, LocalFile> entry : tree.files.entrySet()) {
             String remotePath = remoteRoot + "/" + entry.getKey();
             LocalFile file = entry.getValue();
-            MessageDigest digest = newDigest();
+            MessageDigest digest = SecureUtil.sha256().getDigest();
             try (InputStream in = Files.newInputStream(localRoot.resolve(entry.getKey()), LinkOption.NOFOLLOW_LINKS);
                  OutputStream out = sftp.put(remotePath)) {
                 file.size = copy(in, out, remaining, digest);
@@ -502,15 +502,6 @@ public class AiSandboxSshWorkspace implements AutoCloseable {
         return size;
     }
 
-    // TODO @AI：可以使用 hutool 里的一些 utils 么？
-    private static MessageDigest newDigest() {
-        try {
-            return MessageDigest.getInstance("SHA-256");
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
-    }
-
     /**
      * 校验文件名：排除 SFTP 会当作通配符的 * ? \，以及路径分隔、. 与 ..
      */
@@ -538,18 +529,23 @@ public class AiSandboxSshWorkspace implements AutoCloseable {
     /**
      * 本地文件在快照时的状态
      */
-    // TODO @AI：属性注释；
     private static final class LocalFile {
 
         /**
          * 修改时间（毫秒）：上传后远程文件的修改时间设为它的秒数，供 make 等工具使用，不用于判断变更
          */
         private final long mtime;
+        /**
+         * 属主是否有执行位：上传时保留到远端，回写时与远端比对
+         */
         private final boolean executable;
         /**
-         * 上传的字节数、内容哈希（SHA-256）：上传时计算，与远端的内容一致
+         * 上传的字节数：上传时计算，与远端的内容一致
          */
         private long size;
+        /**
+         * 上传内容的哈希（SHA-256）：上传时计算，与远端的内容一致
+         */
         private byte[] hash;
 
         private LocalFile(long mtime, boolean executable) {
@@ -562,11 +558,19 @@ public class AiSandboxSshWorkspace implements AutoCloseable {
     /**
      * 目录树：相对路径以 / 分隔并排序（上级目录在前）；加入时校验文件数、层级与总大小
      */
-    // TODO @AI：属性注释；
     private static final class Tree<T> {
 
+        /**
+         * 文件：相对路径到文件信息（本地为快照状态，远程为 SFTP 属性）
+         */
         private final Map<String, T> files = new TreeMap<>();
+        /**
+         * 目录的相对路径
+         */
         private final Set<String> directories = new TreeSet<>();
+        /**
+         * 已加入文件的总大小（字节）
+         */
         private long size;
 
         private int count() {
