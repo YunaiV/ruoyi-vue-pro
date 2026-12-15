@@ -33,6 +33,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
+// TODO @AI：是不是应该放到 tool 包 噢？
 /**
  * AI 长期记忆工具
  *

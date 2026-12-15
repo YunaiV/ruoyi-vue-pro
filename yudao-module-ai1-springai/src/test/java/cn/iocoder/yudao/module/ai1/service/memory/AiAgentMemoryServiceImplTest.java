@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.ai1.service.memory;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.validation.ValidationUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.ai1.controller.admin.agent.memory.vo.AiAgentMemoryPageReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.agent.memory.vo.AiAgentMemoryUpdateReqVO;
@@ -70,9 +71,7 @@ public class AiAgentMemoryServiceImplTest extends BaseDbUnitTest {
 
     @BeforeEach
     public void setUp() {
-        YudaoAiProperties.Memory memory = new YudaoAiProperties.Memory();
-        memory.setMaxLength(20);
-        when(aiProperties.getMemory()).thenReturn(memory);
+        mockMaxLength(20);
     }
 
     @Test
@@ -120,6 +119,39 @@ public class AiAgentMemoryServiceImplTest extends BaseDbUnitTest {
         reqVO.setContent("0123456789012345678901");
         assertServiceException(() -> memoryService.updateMemory(reqVO), MEMORY_CONTENT_TOO_LONG, 20, 22);
         assertNotEquals("0123456789012345678901", memoryMapper.selectById(memory.getId()).getContent());
+    }
+
+    @Test
+    public void testUpdateMemoryMy_configuredMaxLength() {
+        // 准备参数：配置上限调大到 4000，正文 3000 字符，超过默认上限（2000）
+        String content = "记".repeat(3000);
+        AiAgentMemoryUpdateMyReqVO reqVO = new AiAgentMemoryUpdateMyReqVO().setAgentId(AGENT_ID).setContent(content);
+        // mock 方法
+        mockMaxLength(4000);
+        mockAgent(true);
+
+        // 调用：参数校验、Service 校验都按配置的上限放行
+        assertDoesNotThrow(() -> ValidationUtils.validate(reqVO));
+        memoryService.updateMemoryMy(USER_ID, reqVO);
+        // 断言
+        assertEquals(content, memoryMapper.selectByAgentIdAndUserId(AGENT_ID, USER_ID).getContent());
+    }
+
+    @Test
+    public void testUpdateMemory_configuredMaxLength() {
+        // mock 数据
+        AiAgentMemoryDO memory = insertMemory(1L, 100L);
+        // 准备参数：配置上限调大到 4000，正文 3000 字符，超过默认上限（2000）
+        String content = "记".repeat(3000);
+        AiAgentMemoryUpdateReqVO reqVO = new AiAgentMemoryUpdateReqVO().setId(memory.getId()).setContent(content);
+        // mock 方法
+        mockMaxLength(4000);
+
+        // 调用：参数校验、Service 校验都按配置的上限放行
+        assertDoesNotThrow(() -> ValidationUtils.validate(reqVO));
+        memoryService.updateMemory(reqVO);
+        // 断言
+        assertEquals(content, memoryMapper.selectById(memory.getId()).getContent());
     }
 
     @Test
@@ -374,6 +406,10 @@ public class AiAgentMemoryServiceImplTest extends BaseDbUnitTest {
                 .content("## 用户画像\n- 旧内容").lastMessageId(10L).build();
         memoryMapper.insert(memory);
         return memory;
+    }
+
+    private void mockMaxLength(int maxLength) {
+        when(aiProperties.getMemory()).thenReturn(new YudaoAiProperties.Memory().setMaxLength(maxLength));
     }
 
     private void mockAgent(boolean memoryEnabled) {

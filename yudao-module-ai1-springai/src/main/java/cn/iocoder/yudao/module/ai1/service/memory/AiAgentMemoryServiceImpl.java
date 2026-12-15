@@ -165,8 +165,8 @@ public class AiAgentMemoryServiceImpl implements AiAgentMemoryService {
         // 1. 校验 Agent 可用
         agentService.validateAgentUsable(agentId, userId);
 
-        // 2. 水位线只推进到该用户在 Agent 下「当时最新的已完成（SUCCESS）消息」，不推进到生成中、失败的消息，
-        // 避免生成中的回复完成后被水位线跳过
+        // 2. 水位线推进到该用户在 Agent 下当时最新的已完成（SUCCESS）消息，它之前的消息不会再被归档；
+        // 编号更早、仍在生成中的消息完成后也落在水位线之前，同样不再归档
         Long lastMessageId = ObjUtil.defaultIfNull(sessionMessageService.getMaxSessionMessageId(convertList(
                 sessionService.getSessionListByAgentIdAndUserId(agentId, userId), AiSessionDO::getId),
                 AiSessionMessageStatusEnum.SUCCESS.getStatus()), 0L);
