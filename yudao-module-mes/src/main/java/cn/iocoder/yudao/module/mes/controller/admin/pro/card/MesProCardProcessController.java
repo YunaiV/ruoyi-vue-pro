@@ -4,7 +4,6 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.collection.ListUtil;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.mes.controller.admin.pro.card.vo.process.MesProCardProcessPageReqVO;
@@ -99,9 +98,8 @@ public class MesProCardProcessController {
             return Collections.emptyList();
         }
         // 1. 批量获取关联数据
-        Map<Long, MesProProcessDO> processMap = CollectionUtils.convertMap(
-                processService.getProcessList(new ArrayList<>(convertSet(list, MesProCardProcessDO::getProcessId))),
-                MesProProcessDO::getId);
+        Map<Long, MesProProcessDO> processMap = processService.getProcessMap(
+                convertSet(list, MesProCardProcessDO::getProcessId));
         Map<Long, MesMdWorkstationDO> workstationMap = workstationService.getWorkstationMap(
                 convertSet(list, MesProCardProcessDO::getWorkstationId));
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(

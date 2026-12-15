@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.pms.service.pm.workitem;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.map.MapUtil;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.pms.controller.admin.pm.workitem.vo.worklog.PmsProjectWorkLogReportReqVO;
 import cn.iocoder.yudao.module.pms.controller.admin.pm.workitem.vo.worklog.PmsProjectWorkLogReportRespVO;
@@ -155,10 +156,10 @@ public class PmsWorkItemWorkLogServiceImplTest extends BaseDbUnitTest {
         workLogMapper.insert(new PmsWorkItemWorkLogDO().setProjectId(projectId)
                 .setWorkItemId(workItem.getId()).setActualHours(4));
         // mock 方法
-        when(workItemService.getWorkItemList(Collections.singleton(workItem.getId())))
-                .thenReturn(Collections.singletonList(workItem));
-        when(iterationService.getIterationList(Collections.singleton(iterationId)))
-                .thenReturn(Collections.singletonList(new PmsIterationDO().setId(iterationId).setName("第一迭代")));
+        when(workItemService.getWorkItemMap(Collections.singleton(workItem.getId())))
+                .thenReturn(MapUtil.of(workItem.getId(), workItem)); // 按迭代名称筛选会移除条目，需要可变 Map
+        when(iterationService.getIterationMap(Collections.singleton(iterationId)))
+                .thenReturn(Collections.singletonMap(iterationId, new PmsIterationDO().setId(iterationId).setName("第一迭代")));
 
         // 调用
         LocalDate today = LocalDate.now();

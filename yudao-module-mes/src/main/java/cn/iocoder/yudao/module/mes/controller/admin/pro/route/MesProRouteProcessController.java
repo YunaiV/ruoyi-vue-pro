@@ -20,14 +20,12 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 
 @Tag(name = "管理后台 - MES 工艺路线工序")
@@ -114,8 +112,7 @@ public class MesProRouteProcessController {
         // 1. 批量获取关联数据
         Set<Long> processIds = convertSet(list, MesProRouteProcessDO::getProcessId);
         list.forEach(item -> { if (item.getNextProcessId() != null) processIds.add(item.getNextProcessId()); });
-        Map<Long, MesProProcessDO> processMap = convertMap(
-                processService.getProcessList(new ArrayList<>(processIds)), MesProProcessDO::getId);
+        Map<Long, MesProProcessDO> processMap = processService.getProcessMap(processIds);
         // 2. 拼接 VO
         return BeanUtils.toBean(list, MesProRouteProcessRespVO.class, vo -> {
             MapUtils.findAndThen(processMap, vo.getProcessId(),
