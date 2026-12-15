@@ -19,12 +19,12 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 
-// TODO @AI：可以使用 aiutils 自带的么？我记得它有 read/write、edit tool 的呀！尽量复用噢；
 /**
  * Docker 沙箱的文件工具：Read、Write、Edit，都在容器内以容器用户执行
  *
- * 1. 不在宿主 JVM 中访问挂载目录：容器内可以创建指向任意位置的符号链接，宿主侧跟随会越过工作目录；
- *    这里经 docker exec 在容器内解析路径（realpath）、读写文件，符号链接只能解析到容器自己的文件系统
+ * 1. 不在宿主 JVM 中访问挂载目录，因此不复用 Agent Utils 的 FileSystemTools（Runner 使用）：它用 java.nio 直接读写宿主文件，
+ *    没有可接入 docker exec 的执行后端；容器内的 Bash 可以随时创建、替换符号链接，宿主侧先校验路径、再打开文件的间隙里即可越过工作目录
+ *    读写宿主文件，写出的文件属主也是应用进程用户。这里经 docker exec 在容器内解析路径（realpath）、读写文件，符号链接只能解析到容器自己的文件系统
  * 2. 容器内执行的是固定脚本，路径只作为位置参数、写入内容只经标准输入传入，不拼进命令文本
  * 3. 范围：Read 限于本会话工作目录与本轮的技能快照，Write、Edit 限于本会话工作目录；先按规范化后的路径校验，
  *    容器内再按解析符号链接后的真实路径复核。只是工具层的范围，不是会话间隔离：共享容器内的 Bash 仍能访问其它会话的目录

@@ -97,7 +97,9 @@ public class AiAskQuestionToolProvider implements AiToolProvider {
         // 未开启时不提供（配置有默认值，不为空）；子 Agent 不提供：子会话只读，同步执行时也不能停下父回复等待用户。
         // 与 ZCode（subagent 默认禁用 AskUserQuestion）、DSH（拒绝运行中仍归属父 Agent 的子级提问，未决问题写进最终结果）一致：
         // 需要用户决定时写进子 Agent 的结果，由根会话提问
-        if (!aiProperties.getSession().getTool().getAskQuestionEnabled() || context.getDepth() > 0) {
+        // 全局未开启、或 Agent 关闭了向用户提问时同样不提供
+        if (!aiProperties.getSession().getTool().getAskQuestionEnabled() || context.getDepth() > 0
+                || (context.getAgent() != null && Boolean.FALSE.equals(context.getAgent().getAskQuestionEnabled()))) {
             return Collections.emptyList();
         }
         // 每轮一个库工具实例：handler 闭包捕获本轮的工具上下文

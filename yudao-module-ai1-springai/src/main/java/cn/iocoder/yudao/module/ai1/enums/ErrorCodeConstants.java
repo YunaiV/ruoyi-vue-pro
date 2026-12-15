@@ -18,7 +18,6 @@ public interface ErrorCodeConstants {
     ErrorCode MODEL_PROVIDER_REMOTE_MODEL_EMPTY = new ErrorCode(1_040_000_005, "远程未返回可用模型");
     ErrorCode MODEL_PROVIDER_URL_EMPTY = new ErrorCode(1_040_000_006, "供应商未配置 API 地址，无法测试或拉取模型");
     ErrorCode MODEL_PROVIDER_HEADERS_INVALID = new ErrorCode(1_040_000_007, "请求 Header 不正确：名称不能为空或重复，合计不超过 2000 字符");
-    ErrorCode MODEL_PROVIDER_API_KEY_REQUIRED = new ErrorCode(1_040_000_008, "密钥不能为空");
     ErrorCode MODEL_PROVIDER_HEADERS_NOT_SUPPORTED = new ErrorCode(1_040_000_009, "平台({})暂不支持自定义请求 Header，请清空供应商的请求 Header");
     ErrorCode MODEL_PROVIDER_URL_NOT_ALLOWED = new ErrorCode(1_040_000_011, "供应商地址不允许：{}");
     ErrorCode MODEL_PROVIDER_PLATFORM_REASONING_INCOMPATIBLE = new ErrorCode(1_040_000_012,
@@ -323,7 +322,7 @@ public interface ErrorCodeConstants {
     // ========== AI 沙箱 1-040-025-000 ==========
     ErrorCode SANDBOX_CONFIG_NOT_EXISTS = new ErrorCode(1_040_025_000, "沙箱配置不存在");
     ErrorCode SANDBOX_CONFIG_NAME_DUPLICATE = new ErrorCode(1_040_025_001, "已存在同名的沙箱配置({})");
-    ErrorCode SANDBOX_CONFIG_BACKEND_UNSUPPORTED = new ErrorCode(1_040_025_002, "不支持的执行后端({})，目前只支持 Docker、本机 Runner");
+    ErrorCode SANDBOX_CONFIG_BACKEND_UNSUPPORTED = new ErrorCode(1_040_025_002, "不支持的执行后端({})");
     ErrorCode SANDBOX_CONFIG_WORKSPACE_ROOT_INVALID = new ErrorCode(1_040_025_004, "工作目录根必须是绝对路径，且不能包含逗号、冒号或 ..");
     ErrorCode SANDBOX_CONFIG_USER_REQUIRED = new ErrorCode(1_040_025_005, "开启沙箱配置前，请先选择可用用户");
     ErrorCode SANDBOX_CONFIG_USED_BY_AGENT = new ErrorCode(1_040_025_006, "沙箱配置已被 Agent 使用，禁止删除");
@@ -331,8 +330,9 @@ public interface ErrorCodeConstants {
     ErrorCode SANDBOX_CONFIG_NOT_USABLE = new ErrorCode(1_040_025_008, "沙箱配置({})不可用：已停用、未接入或无权使用");
     ErrorCode SANDBOX_CONFIG_WORKSPACE_ROOT_OUT_OF_BASE = new ErrorCode(1_040_025_010, "工作目录根不可用：{}");
     ErrorCode SANDBOX_UNAVAILABLE = new ErrorCode(1_040_025_011, "沙箱不可用：{}");
-    ErrorCode SANDBOX_CONFIG_RUNNER_DISABLED = new ErrorCode(1_040_025_012, "服务未开启 Runner（宿主机执行），请联系部署管理员开启 yudao.ai1.sandbox.runner-enabled");
+    ErrorCode SANDBOX_CONFIG_RUNNER_DISABLED = new ErrorCode(1_040_025_012, "服务未开启 Runner（本机、远程），请联系部署管理员开启 yudao.ai1.sandbox.runner-enabled");
     ErrorCode SANDBOX_CONFIG_BACKEND_TYPE_LOCKED = new ErrorCode(1_040_025_013, "执行后端创建后不能修改，请新建沙箱配置");
+    ErrorCode SANDBOX_CONFIG_REMOTE_CREDENTIAL_REQUIRED = new ErrorCode(1_040_025_014, "请填写远程主机的{}：新建，或修改了主机、端口、用户名、认证方式、主机指纹时需要重新填写");
 
     // ========== AI 工具 1-040-026-000 ==========
     ErrorCode TOOL_NOT_EXISTS = new ErrorCode(1_040_026_000, "工具不存在");
@@ -375,8 +375,8 @@ public interface ErrorCodeConstants {
     ErrorCode AUTOMATION_NOT_EXISTS = new ErrorCode(1_040_030_000, "定时任务不存在");
     ErrorCode AUTOMATION_CRON_INVALID = new ErrorCode(1_040_030_001, "Cron 表达式不正确");
     ErrorCode AUTOMATION_INPUT_PAYLOAD_INVALID = new ErrorCode(1_040_030_002, "工作流的触发输入必须是 JSON 对象");
-    ErrorCode AUTOMATION_AGENT_USED = new ErrorCode(1_040_030_003, "Agent 已被定时任务({})使用，禁止删除");
-    ErrorCode AUTOMATION_WORKFLOW_USED = new ErrorCode(1_040_030_004, "工作流已被定时任务({})使用，禁止删除");
+    ErrorCode AUTOMATION_AGENT_USED = new ErrorCode(1_040_030_003, "Agent 已被定时任务使用，禁止删除");
+    ErrorCode AUTOMATION_WORKFLOW_USED = new ErrorCode(1_040_030_004, "工作流已被定时任务使用，禁止删除");
     ErrorCode AUTOMATION_LOG_NOT_EXISTS = new ErrorCode(1_040_030_005, "定时任务执行记录不存在");
     ErrorCode AUTOMATION_EXECUTING = new ErrorCode(1_040_030_006, "定时任务正在执行，请稍后再试");
     ErrorCode AUTOMATION_AGENT_INPUT_EMPTY = new ErrorCode(1_040_030_007, "Agent 的触发输入不能为空");

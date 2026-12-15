@@ -470,7 +470,7 @@ public class AiWorkflowRunExecutor {
      */
     private void resumeConfirmedRun(AiWorkflowRunDO run) {
         // 1. 运行图：创建时已校验，当前校验不通过时无法恢复，改为失败
-        AiWorkflowRunGraphValidator.Result result = AiWorkflowRunGraphValidator.validate(run.getGraph());
+        AiWorkflowRunGraphValidator.Result result = AiWorkflowRunGraphValidator.validate(workflowRunService.getWorkflowRunGraph(run));
         if (CollUtil.isNotEmpty(result.getErrors())) {
             failRunningRun(run, "运行图校验不通过，无法恢复：" + result.getErrors().get(0).getMessage());
             return;
@@ -735,8 +735,8 @@ public class AiWorkflowRunExecutor {
             } else if (node.getParentId() != null && outgoing.isEmpty()) {
                 // 循环体的出口：回到循环节点
                 stateGraph.addEdge(node.getId(), node.getParentId());
-            } else if (AiWorkflowNodeTypeEnum.CONDITION.getType().equals(node.getType())) {
-                // 条件分支：出口（case:分支编号 / default）→ 唯一的下一个节点
+            } else if (AiWorkflowRunGraph.isRouteNode(node.getType())) {
+                // 条件分支、意图识别：出口（case:分支编号 / default）→ 唯一的下一个节点
                 Map<String, String> mappings = new LinkedHashMap<>();
                 outgoing.forEach(edge -> mappings.put(edge.getSourceHandle(), edge.getTarget()));
                 stateGraph.addConditionalEdges(node.getId(), AsyncEdgeAction.edge_async(state ->
@@ -1342,6 +1342,79 @@ public class AiWorkflowRunExecutor {
     }
 
     // ========== 工具方法 ==========
+
+    /**
+     * 单节点试跑：用手填的上游输出执行一个节点
+     *
+     * 不创建运行、不记录节点运行、不重试；配置了超时的节点提交到节点线程按超时等待，与正式运行一致。
+     * 失败时返回失败原因，不抛出异常
+     *
+     * @param tenantId 租户编号
+     * @param userId   试跑用户编号
+     * @param node     节点
+     * @param state    手填的状态：key 为节点编号，value 为该节点的输出
+     * @return 试跑结果
+     */
+    public NodeDebugResult debugNode(Long tenantId, Long userId, AiWorkflowRunGraph.Node node, Map<String, Object> state) {
+        AiWorkflowNodeHandler nodeHandler = nodeHandlerMap.get(AiWorkflowNodeTypeEnum.valueOfType(node.getType()));
+        AiWorkflowNodeContext context = new AiWorkflowNodeContext(null, tenantId, userId, node, new HashMap<>(state));
+        long startTime = System.currentTimeMillis();
+        Map<String, Object> inputs = null;
+        try {
+            // 1. 准备输入
+            inputs = nodeHandler.buildInputs(context);
+            // 2. 执行：没有超时时直接执行；有超时时提交到节点线程，带超时等待
+            AiWorkflowNodeResult result;
+            Integer timeoutSeconds = nodeHandler.getTimeoutSeconds(node);
+            if (timeoutSeconds == null) {
+                result = nodeHandler.execute(context, inputs);
+            } else {
+                Map<String, Object> finalInputs = inputs;
+                Future<AiWorkflowNodeResult> future;
+                try {
+                    future = nodeExecutor.submit(() -> TenantUtils.execute(tenantId, () -> nodeHandler.execute(context, finalInputs)));
+                } catch (RejectedExecutionException ex) {
+                    throw new RunFailedException("节点线程已满，请稍后再试");
+                }
+                try {
+                    result = future.get(timeoutSeconds, TimeUnit.SECONDS);
+                } catch (TimeoutException ex) {
+                    future.cancel(true);
+                    throw new RunFailedException("执行超时（" + timeoutSeconds + " 秒）");
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                    future.cancel(true);
+                    throw new RunFailedException("试跑已中断");
+                } catch (ExecutionException ex) {
+                    throw ex.getCause() != null ? ex.getCause() : ex;
+                }
+            }
+            // 3. 成功：记录的输入以处理器返回的为准
+            return new NodeDebugResult(true, result.getInputs() != null ? result.getInputs() : inputs,
+                    result.getOutputs() != null ? result.getOutputs() : new LinkedHashMap<>(), null,
+                    System.currentTimeMillis() - startTime);
+        } catch (Throwable ex) {
+            // 4. 失败：业务异常、已知失败不打堆栈
+            if (!(ex instanceof ServiceException) && !(ex instanceof RunFailedException)) {
+                log.warn("[debugNode][节点({}) 试跑失败]", node.getId(), ex);
+            }
+            String message = ex instanceof RunFailedException ? ex.getMessage() : buildErrorMessage(ex);
+            return new NodeDebugResult(false, inputs, null, message, System.currentTimeMillis() - startTime);
+        }
+    }
+
+    /**
+     * 单节点试跑的结果
+     *
+     * @param success      是否成功
+     * @param inputs       输入；准备输入就失败时为 null
+     * @param outputs      输出；失败时为 null
+     * @param errorMessage 失败原因；成功时为 null
+     * @param duration     耗时（毫秒）
+     */
+    public record NodeDebugResult(boolean success, Map<String, Object> inputs, Map<String, Object> outputs,
+                                  String errorMessage, long duration) {
+    }
 
     /**
      * 构建失败原因：优先取业务异常（含被包装的）的提示，否则取根因的「类名: 消息」

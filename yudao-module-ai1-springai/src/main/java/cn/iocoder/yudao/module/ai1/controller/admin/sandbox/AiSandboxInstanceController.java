@@ -60,8 +60,7 @@ public class AiSandboxInstanceController {
         Map<Long, List<AiSessionDO>> sessionMap = sandboxInstanceService.getSessionListMapByInstanceIds(
                 convertSet(pageResult.getList(), AiSandboxInstanceDO::getId));
         List<AiSessionDO> sessions = convertListByFlatMap(sessionMap.values(), Collection::stream);
-        List<AiAgentDO> agents = agentService.getAgentList(convertSet(sessions, AiSessionDO::getAgentId));
-        Map<Long, AiAgentDO> agentMap = convertMap(agents, AiAgentDO::getId);
+        Map<Long, AiAgentDO> agentMap = agentService.getAgentMap(convertSet(sessions, AiSessionDO::getAgentId));
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(convertSet(sessions, AiSessionDO::getUserId));
         // 2. 转换实例分页，再逐个补充共享形态、会话、所属用户与 Agent
         PageResult<AiSandboxInstanceRespVO> voPageResult = BeanUtils.toBean(pageResult, AiSandboxInstanceRespVO.class);

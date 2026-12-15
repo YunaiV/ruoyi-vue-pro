@@ -17,12 +17,12 @@ import cn.iocoder.yudao.module.ai1.dal.mysql.creation.speech.AiSpeechMapper;
 import cn.iocoder.yudao.module.ai1.enums.model.AiModelTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai1.enums.creation.speech.AiSpeechStatusEnum;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.baidu.BaiduSpeechModel;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.minimax.MiniMaxSpeechModel;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiSpeechModel;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.tencent.TencentSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.baidu.BaiduTextToSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.minimax.MiniMaxTextToSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiTextToSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.tencent.TencentTextToSpeechModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.tencent.api.TencentTtsApi;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.tongyi.TongYiSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.tongyi.TongYiTextToSpeechModel;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelProviderService;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
@@ -90,7 +90,7 @@ public class AiSpeechServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testGenerateSpeech_sync_success() {
         // mock 方法（模型、密钥）
-        AiSpeechModel speechModel = mockSpeechModel(AiPlatformEnum.MINIMAX, "speech-2.8-hd");
+        AiTextToSpeechModel speechModel = mockSpeechModel(AiPlatformEnum.MINIMAX, "speech-2.8-hd");
         when(speechModel.synthesize(any(), any(), any(), any(), any())).thenReturn(MP3);
         // mock 方法（文件）
         when(fileApi.createFile(eq(MP3), startsWith("speech-"))).thenReturn("https://file/speech.mp3");
@@ -121,7 +121,7 @@ public class AiSpeechServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testGenerateSpeech_sync_fail() {
         // mock 方法：服务商失败，错误信息中带 Bearer 凭证
-        AiSpeechModel speechModel = mockSpeechModel(AiPlatformEnum.BYTEDANCE, "seed-tts-2.0");
+        AiTextToSpeechModel speechModel = mockSpeechModel(AiPlatformEnum.BYTEDANCE, "seed-tts-2.0");
         when(speechModel.synthesize(any(), any(), any(), any(), any()))
                 .thenThrow(new IllegalStateException("豆包语音合成失败：Authorization Bearer abc-secret"));
 
@@ -142,7 +142,7 @@ public class AiSpeechServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testGenerateSpeech_sync_invalidAudio() {
         // mock 方法：服务商返回的不是 mp3
-        AiSpeechModel speechModel = mockSpeechModel(AiPlatformEnum.BAIDU, "baidu-tts");
+        AiTextToSpeechModel speechModel = mockSpeechModel(AiPlatformEnum.BAIDU, "baidu-tts");
         when(speechModel.synthesize(any(), any(), any(), any(), any()))
                 .thenReturn("{\"err\":1}".getBytes(StandardCharsets.UTF_8));
 
@@ -158,8 +158,8 @@ public class AiSpeechServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testGenerateSpeech_invalidOptions() {
         // 通义：超过 600 字、不支持 mp3、不支持调节语速。使用真实的模型校验，不发请求
-        AiSpeechModel tongYi = mockSpeechModel(AiPlatformEnum.ALIBABA, "qwen3-tts-flash",
-                spy(new TongYiSpeechModel(null, "test-key", "qwen3-tts-flash")));
+        AiTextToSpeechModel tongYi = mockSpeechModel(AiPlatformEnum.ALIBABA, "qwen3-tts-flash",
+                spy(new TongYiTextToSpeechModel(null, "test-key", "qwen3-tts-flash")));
         assertOptionInvalid(() -> speechService.generateSpeech(USER_ID,
                 buildGenerateReqVO(StrUtil.repeat("字", 601), "Cherry", "wav", null)), "朗读文本长度(601)超过上限(600)");
         assertOptionInvalid(() -> speechService.generateSpeech(USER_ID,
@@ -167,27 +167,27 @@ public class AiSpeechServiceImplTest extends BaseDbUnitTest {
         assertOptionInvalid(() -> speechService.generateSpeech(USER_ID,
                 buildGenerateReqVO("你好", "Cherry", "wav", 1.2)), "该模型不支持调节语速，只能为 1");
         // MiniMax：语速超过两位小数、超出范围
-        AiSpeechModel miniMax = mockSpeechModel(AiPlatformEnum.MINIMAX, "speech-2.8-hd",
-                spy(new MiniMaxSpeechModel(null, "test-key", "speech-2.8-hd")));
+        AiTextToSpeechModel miniMax = mockSpeechModel(AiPlatformEnum.MINIMAX, "speech-2.8-hd",
+                spy(new MiniMaxTextToSpeechModel(null, "test-key", "speech-2.8-hd")));
         assertOptionInvalid(() -> speechService.generateSpeech(USER_ID,
                 buildGenerateReqVO("你好", "v", "mp3", 1.234)), "语速(1.234)最多保留 2 位小数");
         assertOptionInvalid(() -> speechService.generateSpeech(USER_ID,
                 buildGenerateReqVO("你好", "v", "mp3", 2.5)), "语速(2.5)超出范围 [0.5, 2]");
         // 百度：按 GBK 字节计数，不能编码的字符直接拒绝
-        AiSpeechModel baidu = mockSpeechModel(AiPlatformEnum.BAIDU, "baidu-tts",
-                spy(new BaiduSpeechModel(null, "test-key", "baidu-tts")));
+        AiTextToSpeechModel baidu = mockSpeechModel(AiPlatformEnum.BAIDU, "baidu-tts",
+                spy(new BaiduTextToSpeechModel(null, "test-key", "baidu-tts")));
         assertOptionInvalid(() -> speechService.generateSpeech(USER_ID,
                 buildGenerateReqVO(StrUtil.repeat("字", 512), "5003", "mp3", null)), "朗读文本按 GBK 编码为 1024 字节");
         assertOptionInvalid(() -> speechService.generateSpeech(USER_ID,
                 buildGenerateReqVO("你好😀", "5003", "mp3", null)), "GBK 无法表示的字符");
         // 腾讯云：音色必须是整数
-        AiSpeechModel tencent = mockSpeechModel(AiPlatformEnum.TENCENT, "tencent-tts",
-                spy(new TencentSpeechModel(new TencentTtsApi("test-id|test-key", null))));
+        AiTextToSpeechModel tencent = mockSpeechModel(AiPlatformEnum.TENCENT, "tencent-tts",
+                spy(new TencentTextToSpeechModel(new TencentTtsApi("test-id|test-key", null))));
         assertOptionInvalid(() -> speechService.generateSpeech(USER_ID,
                 buildGenerateReqVO("你好", "zhiyu", "mp3", null)), "必须是正整数 VoiceType");
 
         // 断言：都在付费调用前拒绝，没有调用服务商，也没有插入记录
-        for (AiSpeechModel speechModel : Arrays.asList(tongYi, miniMax, baidu, tencent)) {
+        for (AiTextToSpeechModel speechModel : Arrays.asList(tongYi, miniMax, baidu, tencent)) {
             verify(speechModel, never()).synthesize(any(), any(), any(), any(), any());
         }
         assertEquals(0, speechMapper.selectCount());
@@ -232,7 +232,7 @@ public class AiSpeechServiceImplTest extends BaseDbUnitTest {
     public void testGenerateSpeech_task_success() {
         // mock 方法：提交后交出任务编号，再等待到结果；等待前任务编号已经保存
         AtomicReference<String> savedTaskId = new AtomicReference<>();
-        AiSpeechModel speechModel = mockTaskSpeechModel(invocation -> {
+        AiTextToSpeechModel speechModel = mockTaskSpeechModel(invocation -> {
             savedTaskId.set(speechMapper.selectList().get(0).getTaskId());
             return MP3;
         });
@@ -271,7 +271,7 @@ public class AiSpeechServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testGenerateSpeech_task_waitTimeout() {
         // mock 方法：时限内仍在处理中
-        AiSpeechModel speechModel = mockTaskSpeechModel(invocation -> null);
+        AiTextToSpeechModel speechModel = mockTaskSpeechModel(invocation -> null);
 
         // 调用
         Long id = speechService.generateSpeech(USER_ID, buildGenerateReqVO("长文本", "101001", "mp3", null));
@@ -286,7 +286,7 @@ public class AiSpeechServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testGenerateSpeech_task_submitFail() {
         // mock 方法：提交时网络异常，没有拿到任务编号
-        AiSpeechModel speechModel = mockSpeechModel(AiPlatformEnum.TENCENT, "tencent-tts");
+        AiTextToSpeechModel speechModel = mockSpeechModel(AiPlatformEnum.TENCENT, "tencent-tts");
         when(speechModel.synthesize(any(), any(), any(), any(), any())).thenThrow(new IllegalStateException(
                 "提交腾讯云语音合成任务失败：网络异常（SocketTimeoutException），任务是否已创建未知，请勿自动重新提交"));
 
@@ -395,7 +395,7 @@ public class AiSpeechServiceImplTest extends BaseDbUnitTest {
     public void testExecuteSpeech_lateResultNotOverwrite() {
         // mock 数据：已经超时置为已失败
         AiSpeechDO speech = insertSpeech(USER_ID, AiSpeechStatusEnum.FAIL, LocalDateTime.now());
-        AiSpeechModel speechModel = mock(AiSpeechModel.class);
+        AiTextToSpeechModel speechModel = mock(AiTextToSpeechModel.class);
         when(speechModel.synthesize(any(), any(), any(), any(), any())).thenReturn(MP3);
         when(fileApi.createFile(any(byte[].class), anyString())).thenReturn("https://file/late.mp3");
 
@@ -412,7 +412,7 @@ public class AiSpeechServiceImplTest extends BaseDbUnitTest {
         // mock 数据
         AiSpeechDO speech = insertSpeech(USER_ID, AiSpeechStatusEnum.IN_PROGRESS, LocalDateTime.now());
         AtomicReference<Long> tenantId = new AtomicReference<>();
-        AiSpeechModel speechModel = mock(AiSpeechModel.class);
+        AiTextToSpeechModel speechModel = mock(AiTextToSpeechModel.class);
         when(speechModel.synthesize(any(), any(), any(), any(), any())).thenAnswer(invocation -> {
             tenantId.set(TenantContextHolder.getTenantId());
             return MP3;
@@ -575,11 +575,11 @@ public class AiSpeechServiceImplTest extends BaseDbUnitTest {
         return provider;
     }
 
-    private AiSpeechModel mockSpeechModel(AiPlatformEnum platform, String model) {
-        return mockSpeechModel(platform, model, mock(AiSpeechModel.class));
+    private AiTextToSpeechModel mockSpeechModel(AiPlatformEnum platform, String model) {
+        return mockSpeechModel(platform, model, mock(AiTextToSpeechModel.class));
     }
 
-    private AiSpeechModel mockSpeechModel(AiPlatformEnum platform, String model, AiSpeechModel speechModel) {
+    private AiTextToSpeechModel mockSpeechModel(AiPlatformEnum platform, String model, AiTextToSpeechModel speechModel) {
         AiModelProviderDO provider = mockModelAndProvider(platform, model);
         when(modelService.getTextToSpeechModel(same(provider), eq(model))).thenReturn(speechModel);
         return speechModel;
@@ -589,8 +589,8 @@ public class AiSpeechServiceImplTest extends BaseDbUnitTest {
      * mock 腾讯云模型：提交后交出任务编号 task-1，再由 waitResult 给出等待的结果
      */
     @SuppressWarnings("unchecked")
-    private AiSpeechModel mockTaskSpeechModel(Answer<byte[]> waitResult) {
-        AiSpeechModel speechModel = mockSpeechModel(AiPlatformEnum.TENCENT, "tencent-tts");
+    private AiTextToSpeechModel mockTaskSpeechModel(Answer<byte[]> waitResult) {
+        AiTextToSpeechModel speechModel = mockSpeechModel(AiPlatformEnum.TENCENT, "tencent-tts");
         when(speechModel.synthesize(any(), any(), any(), any(), any())).thenAnswer(invocation -> {
             invocation.getArgument(4, Consumer.class).accept("task-1");
             return waitResult.answer(invocation);

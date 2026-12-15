@@ -635,31 +635,6 @@ public class AiWorkflowServiceImplTest extends BaseDbUnitTest {
         assertEquals(3, workflowService.getWorkflowPage(new AiWorkflowPageReqVO()).getTotal());
     }
 
-    @Test
-    public void testCopyWorkflow() {
-        // mock 数据：发布 v1 并公开后，草稿又改成了条件分支图
-        AiWorkflowDO dbWorkflow = insertWorkflow("order_assistant", "订单助手", CommonStatusEnum.ENABLE.getStatus(), null);
-        Long id = dbWorkflow.getId();
-        // 调用，并断言异常：他人的私有工作流不能复制
-        assertServiceException(() -> workflowService.copyWorkflow(id, OTHER_USER_ID), WORKFLOW_NOT_OWNER);
-        workflowService.publishWorkflow(buildPublishReqVO(id), USER_ID);
-        workflowService.updateWorkflowPublicStatus(id, true, USER_ID, false);
-        workflowService.updateWorkflow(buildSaveReqVO(id, "order_assistant", "订单助手", VUE_FLOW_CONDITION_GRAPH), USER_ID);
-
-        // 调用：所有者复制，得到草稿
-        AiWorkflowDO myCopy = workflowMapper.selectById(workflowService.copyWorkflow(id, USER_ID));
-        assertEquals(VUE_FLOW_CONDITION_GRAPH, myCopy.getGraph());
-        assertEquals("订单助手 副本", myCopy.getName());
-        assertTrue(myCopy.getCode().startsWith("order_assistant_copy_"));
-        // 调用：他人从广场复制，得到线上版本；新工作流属于自己，不公开、没有线上版本
-        AiWorkflowDO otherCopy = workflowMapper.selectById(workflowService.copyWorkflow(id, OTHER_USER_ID));
-        assertEquals(VUE_FLOW_GRAPH, otherCopy.getGraph());
-        assertEquals(OTHER_USER_ID, otherCopy.getUserId());
-        assertFalse(otherCopy.getPublicStatus());
-        assertNull(otherCopy.getVersion());
-        assertNotEquals(myCopy.getCode(), otherCopy.getCode());
-    }
-
     private static AiWorkflowPublishReqVO buildPublishReqVO(Long id) {
         AiWorkflowPublishReqVO reqVO = new AiWorkflowPublishReqVO();
         reqVO.setId(id);

@@ -33,30 +33,6 @@ public class AiCommonUtilsTest {
     private static final Integer DISABLE = CommonStatusEnum.DISABLE.getStatus();
 
     @Test
-    public void testMaskApiKey() {
-        assertNull(AiCommonUtils.maskApiKey(null));
-        assertEquals("", AiCommonUtils.maskApiKey(""));
-        // 普通密钥：保留前 3 位、后 4 位
-        assertEquals("sk-******wxyz", AiCommonUtils.maskApiKey("sk-abcdefghijklmnopqrstuvwxyz"));
-        // 短密钥：全部隐藏，不泄露任何字符
-        assertEquals("******", AiCommonUtils.maskApiKey("12345678"));
-        // 完整的环境变量占位符原样返回；带默认值的占位符可能含密钥，需要脱敏
-        assertEquals("${OPENAI_API_KEY}", AiCommonUtils.maskApiKey("${OPENAI_API_KEY}"));
-        assertEquals("${O******123}", AiCommonUtils.maskApiKey("${OPENAI_API_KEY:sk-secret-123}"));
-    }
-
-    @Test
-    public void testIsApiKeyUnchanged() {
-        String original = "sk-abcdefghijklmnopqrstuvwxyz";
-        assertTrue(AiCommonUtils.isApiKeyUnchanged(null, original));
-        assertTrue(AiCommonUtils.isApiKeyUnchanged("", original));
-        assertTrue(AiCommonUtils.isApiKeyUnchanged(AiCommonUtils.maskApiKey(original), original));
-        assertFalse(AiCommonUtils.isApiKeyUnchanged("sk-new-key-0000", original));
-        // 原密钥为空时，提交的新密钥生效
-        assertFalse(AiCommonUtils.isApiKeyUnchanged("sk-new-key-0000", null));
-    }
-
-    @Test
     public void testIsResourceUsable() {
         // 公开：所有 Agent 可用
         assertTrue(AiCommonUtils.isResourceUsable(ENABLE, true, 1L, 2L));

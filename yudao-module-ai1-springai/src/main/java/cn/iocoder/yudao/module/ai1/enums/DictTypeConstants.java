@@ -28,7 +28,6 @@ public interface DictTypeConstants {
 
     // ========== AI 消息渠道 ==========
     String AI_CHANNEL_TYPE = "ai1_channel_type"; // 渠道类型
-    String AI_CHANNEL_HEALTH_STATUS = "ai1_channel_health_status"; // 渠道连接状态
 
     // ========== AI Agent ==========
     String AI_TOOL_CHOICE_STRATEGY = "ai1_tool_choice_strategy"; // 工具选择策略

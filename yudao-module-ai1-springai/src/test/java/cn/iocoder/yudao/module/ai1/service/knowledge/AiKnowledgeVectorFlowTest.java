@@ -37,7 +37,9 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
@@ -98,6 +100,10 @@ public class AiKnowledgeVectorFlowTest extends BaseDbUnitTest {
         when(documentService.getKnowledgeDocumentList(any())).thenAnswer(invocation -> {
             Collection<Long> ids = invocation.getArgument(0);
             return ids.isEmpty() ? new ArrayList<>() : documentMapper.selectByIds(ids);
+        });
+        when(documentService.getKnowledgeDocumentMap(any())).thenAnswer(invocation -> {
+            Collection<Long> ids = invocation.getArgument(0);
+            return ids.isEmpty() ? Map.of() : convertMap(documentMapper.selectByIds(ids), AiKnowledgeDocumentDO::getId);
         });
         doAnswer(invocation -> {
             documentMapper.updateRetrievalCountIncrByIds(invocation.getArgument(0));

@@ -25,6 +25,7 @@ import org.springframework.ai.tool.execution.ToolExecutionException;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CancellationException;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -73,7 +74,7 @@ public class AiSubAgentToolProviderTest {
         // 委派自己：未达最大深度时提供，候选是自己
         int maxDepth = aiProperties.getSession().getSubAgent().getMaxDepth();
         AiAgentDO self = buildParentAgent(1L);
-        when(agentService.getAgentList(self.getSubAgentIds())).thenReturn(List.of(buildAgent(1L, "自己")));
+        when(agentService.getAgentMap(self.getSubAgentIds())).thenReturn(Map.of(1L, buildAgent(1L, "自己")));
         when(agentService.isAgentVisible(any(), eq(USER_ID))).thenReturn(true);
         List<ToolCallback> callbacks = provider.getToolCallbacks(buildContext(self, maxDepth - 1));
         assertEquals(1, callbacks.size());
@@ -92,8 +93,8 @@ public class AiSubAgentToolProviderTest {
         AiAgentDO disabled = buildAgent(3L, "停用").setStatus(CommonStatusEnum.DISABLE.getStatus());
         AiAgentDO invisible = buildAgent(4L, "私有");
         AiAgentDO sameName = buildAgent(6L, "调研");
-        when(agentService.getAgentList(parent.getSubAgentIds())).thenReturn(List.of(buildAgent(1L, "自己"),
-                writer, researcher, disabled, invisible, sameName));
+        when(agentService.getAgentMap(parent.getSubAgentIds())).thenReturn(Map.of(1L, buildAgent(1L, "自己"),
+                5L, writer, 2L, researcher, 3L, disabled, 4L, invisible, 6L, sameName));
         when(agentService.isAgentVisible(any(), eq(USER_ID))).thenAnswer(invocation ->
                 !invisible.getId().equals(((AiAgentDO) invocation.getArgument(0)).getId()));
 
@@ -202,7 +203,7 @@ public class AiSubAgentToolProviderTest {
 
     private AiToolContext mockCandidate() {
         AiAgentDO parent = buildParentAgent(2L);
-        when(agentService.getAgentList(parent.getSubAgentIds())).thenReturn(List.of(buildAgent(2L, "调研")));
+        when(agentService.getAgentMap(parent.getSubAgentIds())).thenReturn(Map.of(2L, buildAgent(2L, "调研")));
         when(agentService.isAgentVisible(any(), eq(USER_ID))).thenReturn(true);
         return buildContext(parent, 0);
     }

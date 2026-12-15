@@ -6,6 +6,7 @@ import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.framework.security.core.service.SecurityFrameworkService;
 import cn.iocoder.yudao.module.ai1.controller.admin.sandbox.vo.config.*;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.sandbox.AiSandboxConfigDO;
@@ -41,16 +42,19 @@ public class AiSandboxController {
     private AiSandboxInstanceService sandboxInstanceService;
     @Resource
     private AiAgentService agentService;
+    @Resource
+    private SecurityFrameworkService securityFrameworkService;
 
     @PostMapping("/create")
-    @Operation(summary = "创建沙箱配置", description = "支持 Docker、Runner（宿主机执行，需部署开启）；新增默认关闭，开启前需选择可用用户")
+    @Operation(summary = "创建沙箱配置", description = "支持 Docker、本机 Runner、远程 Runner（Runner 需部署开启）；新增默认关闭，开启前需选择可用用户")
     @PreAuthorize("@ss.hasPermission('ai1:sandbox:create')")
     public CommonResult<Long> createSandboxConfig(@Valid @RequestBody AiSandboxConfigSaveReqVO createReqVO) {
         return success(sandboxConfigService.createSandboxConfig(createReqVO));
     }
 
     @PutMapping("/update")
-    @Operation(summary = "更新沙箱配置", description = "镜像、工作目录根的修改只影响之后新建的容器与工作区")
+    @Operation(summary = "更新沙箱配置", description = "镜像、工作目录根的修改只影响之后新建的容器与工作区；"
+            + "远程 Runner 的主机、端口、用户名、认证方式、主机指纹均未变时，密码、私钥留空沿用已保存的")
     @PreAuthorize("@ss.hasPermission('ai1:sandbox:update')")
     public CommonResult<Boolean> updateSandboxConfig(@Valid @RequestBody AiSandboxConfigSaveReqVO updateReqVO) {
         sandboxConfigService.updateSandboxConfig(updateReqVO);
@@ -78,9 +82,15 @@ public class AiSandboxController {
     }
 
     @PostMapping("/test")
-    @Operation(summary = "按表单测试沙箱配置", description = "校验工作目录根存在且可写，用临时容器验证镜像可启动、/workspace 可读写；不保存配置")
+    @Operation(summary = "按表单测试沙箱配置", description = "校验工作目录根存在且可写；Docker 用临时容器验证镜像与 /workspace 读写，"
+            + "远程 Runner 按主机指纹连接远程主机；不保存配置。传编号且有修改权限时，密码、私钥留空可沿用已保存的")
     @PreAuthorize("@ss.hasAnyPermissions('ai1:sandbox:create', 'ai1:sandbox:update')")
     public CommonResult<AiSandboxConfigTestRespVO> testSandboxConfig(@Valid @RequestBody AiSandboxConfigSaveReqVO reqVO) {
+        // 沿用已保存的凭据须有修改权限，只有新增权限时按新表单测试
+        // TODO @AI：这个是不是不用噢？有点过度了。
+        if (reqVO.getId() != null && !securityFrameworkService.hasPermission("ai1:sandbox:update")) {
+            reqVO.setId(null);
+        }
         return success(sandboxConfigService.testSandboxConfig(reqVO));
     }
 

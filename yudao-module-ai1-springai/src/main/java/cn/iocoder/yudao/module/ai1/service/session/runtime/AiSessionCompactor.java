@@ -82,6 +82,12 @@ public class AiSessionCompactor {
      * 估算 Token 数时，每个 Token 对应的字符数：中英文混合按 2 个字符估算
      */
     private static final int CHARS_PER_TOKEN = 2;
+    /**
+     * Agent 把压缩参数设为自动（0）时：主动压缩阈值取本轮历史预算的 80%，保留的近期原文取 25%、最多 8000
+     */
+    private static final int AUTO_TRIGGER_PERCENT = 80;
+    private static final int AUTO_KEEP_PERCENT = 25;
+    private static final int AUTO_KEEP_MAX_TOKENS = 8000;
 
     /**
      * 摘要发给模型时，正文前的固定说明
@@ -149,7 +155,8 @@ public class AiSessionCompactor {
      * @return 压缩后的上下文视图
      */
     public View reloadView(View view) {
-        return loadView(view.getSessionId(), view.getAssistantMessageId(), view.getModelMaxInputTokens(), view.getHistoryMaxTokens());
+        return loadView(view.getSessionId(), view.getAssistantMessageId(), view.getModelMaxInputTokens(), view.getHistoryMaxTokens())
+                .setCompactionConfig(view.getCompactionConfig());
     }
 
     private View loadView(Long sessionId, Long assistantMessageId, Integer modelMaxInputTokens, Integer historyMaxTokens) {
@@ -225,8 +232,11 @@ public class AiSessionCompactor {
      */
     public boolean isCompactionRequired(View view) {
         YudaoAiProperties.Session.Compaction compaction = aiProperties.getSession().getCompaction();
-        return view.getTokens() >= getLimit(view, compaction.getTriggerTokens())
-                || view.getMessages().size() >= compaction.getTriggerMessages();
+        AiAgentDO.CompactionConfig config = view.getCompactionConfig();
+        return view.getTokens() >= getTokenLimit(view, config != null ? config.getTriggerTokens() : null,
+                        compaction.getTriggerTokens(), AUTO_TRIGGER_PERCENT, Integer.MAX_VALUE)
+                || view.getMessages().size() >= getMessageLimit(config != null ? config.getTriggerMessages() : null,
+                        compaction.getTriggerMessages());
     }
 
     /**
@@ -250,6 +260,38 @@ public class AiSessionCompactor {
     private int getLimit(View view, int configValue) {
         Integer budget = view.getHistoryMaxTokens();
         return budget != null ? Math.min(configValue, Math.max(budget, 0)) : configValue;
+    }
+
+    /**
+     * 本轮生效的 Token 数：Agent 没有覆盖时用全局配置；覆盖为 0 时按本轮的历史预算自动计算，
+     * 没有历史预算（模型没有配置上下文窗口）时退回全局配置
+     *
+     * @param view        上下文视图
+     * @param agentValue  Agent 覆盖的 Token 数，可为空
+     * @param configValue 全局配置的 Token 数
+     * @param autoPercent 自动计算时占历史预算的百分比
+     * @param autoMax     自动计算时的上限
+     * @return 本轮生效的 Token 数
+     */
+    private int getTokenLimit(View view, Integer agentValue, int configValue, int autoPercent, int autoMax) {
+        if (agentValue == null) {
+            return getLimit(view, configValue);
+        }
+        if (agentValue > 0) {
+            return getLimit(view, agentValue);
+        }
+        Integer budget = view.getHistoryMaxTokens();
+        return budget != null ? (int) Math.min(autoMax, Math.max(budget, 0) * (long) autoPercent / 100) : configValue;
+    }
+
+    /**
+     * 本轮生效的消息条数：Agent 没有覆盖时用全局配置；覆盖为 0 表示不按条数限制
+     */
+    private static int getMessageLimit(Integer agentValue, int configValue) {
+        if (agentValue == null) {
+            return configValue;
+        }
+        return agentValue > 0 ? agentValue : Integer.MAX_VALUE;
     }
 
     /**
@@ -397,8 +439,10 @@ public class AiSessionCompactor {
         YudaoAiProperties.Session.Compaction compaction = aiProperties.getSession().getCompaction();
         // 1. 候选轮次：近期原文之前的完整轮次
         List<List<AiSessionMessageDO>> turns = splitTurns(view.getMessages());
-        long keepChars = (long) getLimit(view, compaction.getKeepTokens()) * CHARS_PER_TOKEN;
-        int keepMessages = compaction.getKeepMessages();
+        AiAgentDO.CompactionConfig config = view.getCompactionConfig();
+        long keepChars = (long) getTokenLimit(view, config != null ? config.getKeepTokens() : null,
+                compaction.getKeepTokens(), AUTO_KEEP_PERCENT, AUTO_KEEP_MAX_TOKENS) * CHARS_PER_TOKEN;
+        int keepMessages = getMessageLimit(config != null ? config.getKeepMessages() : null, compaction.getKeepMessages());
         int keepFrom = turns.size();
         for (int i = turns.size() - 1; i >= 0; i--) {
             keepChars -= getChars(turns.get(i));
@@ -709,6 +753,10 @@ public class AiSessionCompactor {
          * 本轮请求的输入上限：上下文窗口 - 本轮的输出预留；没有配置上下文窗口时为空。单次摘要调用的输入上限按它收紧
          */
         private Integer modelMaxInputTokens;
+        /**
+         * Agent 覆盖的压缩参数：为空或缺省的项沿用全局配置
+         */
+        private AiAgentDO.CompactionConfig compactionConfig;
 
         /**
          * 估算视图的 Token 数：摘要正文 + 原文正文

@@ -1,8 +1,11 @@
 package cn.iocoder.yudao.module.ai1.service.sandbox;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.common.util.validation.ValidationUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.module.ai1.controller.admin.sandbox.vo.config.AiSandboxConfigRespVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.sandbox.vo.config.AiSandboxConfigSaveReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.sandbox.vo.config.AiSandboxConfigTestRespVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.sandbox.AiSandboxConfigDO;
@@ -11,9 +14,11 @@ import cn.iocoder.yudao.module.ai1.dal.mysql.sandbox.AiSandboxConfigMapper;
 import cn.iocoder.yudao.module.ai1.dal.mysql.sandbox.AiSandboxInstanceMapper;
 import cn.iocoder.yudao.module.ai1.enums.sandbox.AiSandboxBackendTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.sandbox.AiSandboxInstanceStatusEnum;
+import cn.iocoder.yudao.module.ai1.enums.sandbox.AiSandboxSshAuthTypeEnum;
 import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai1.service.sandbox.docker.AiSandboxDockerClient;
 import cn.iocoder.yudao.module.ai1.service.sandbox.runner.AiSandboxRunnerShell;
+import cn.iocoder.yudao.module.ai1.service.sandbox.runner.AiSandboxSshClient;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
 import jakarta.validation.ConstraintViolationException;
@@ -22,6 +27,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.MockedStatic;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -33,12 +39,14 @@ import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Consumer;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.*;
 
 /**
@@ -51,6 +59,7 @@ public class AiSandboxConfigServiceImplTest extends BaseDbUnitTest {
 
     private static final Long USER_ID = 100L;
     private static final Long OTHER_USER_ID = 200L;
+    private static final String FINGERPRINT = "SHA256:nThbg6kXUpJWGl7E1IGOCspRomTxdCARLviKw6E5SY8";
 
     @Resource
     private AiSandboxConfigServiceImpl sandboxConfigService;
@@ -141,19 +150,138 @@ public class AiSandboxConfigServiceImplTest extends BaseDbUnitTest {
         // 未知的执行后端
         assertServiceException(() -> sandboxConfigService.createSandboxConfig(buildReqVO().setBackendType(99)),
                 SANDBOX_CONFIG_BACKEND_UNSUPPORTED, 99);
-        // 远程 Runner：首版未接入，不能保存、不能测试
-        Integer remote = AiSandboxBackendTypeEnum.RUNNER_REMOTE.getType();
-        assertServiceException(() -> sandboxConfigService.createSandboxConfig(buildReqVO().setBackendType(remote)),
-                SANDBOX_CONFIG_BACKEND_UNSUPPORTED, remote);
-        assertServiceException(() -> sandboxConfigService.testSandboxConfig(buildReqVO().setBackendType(remote)),
-                SANDBOX_CONFIG_BACKEND_UNSUPPORTED, remote);
-        assertEquals("沙箱执行后端不支持", sandboxConfigService.getSandboxConfigUnusableReason(new AiSandboxConfigDO()
-                .setBackendType(remote).setStatus(CommonStatusEnum.ENABLE.getStatus()).setUserIds(List.of(USER_ID)), USER_ID));
-        // Runner：服务未开启时不能保存、不能测试，默认关闭
+        // Runner（本机、远程）：服务未开启时不能保存、不能测试，默认关闭
         assertServiceException(() -> sandboxConfigService.createSandboxConfig(
                 buildReqVO().setBackendType(AiSandboxBackendTypeEnum.RUNNER_LOCAL.getType())), SANDBOX_CONFIG_RUNNER_DISABLED);
         assertServiceException(() -> sandboxConfigService.testSandboxConfig(
                 buildReqVO().setBackendType(AiSandboxBackendTypeEnum.RUNNER_LOCAL.getType())), SANDBOX_CONFIG_RUNNER_DISABLED);
+        assertServiceException(() -> sandboxConfigService.createSandboxConfig(buildRemoteReqVO("pwd")), SANDBOX_CONFIG_RUNNER_DISABLED);
+        try (MockedStatic<AiSandboxSshClient> sshClient = mockStatic(AiSandboxSshClient.class)) {
+            assertServiceException(() -> sandboxConfigService.testSandboxConfig(buildRemoteReqVO("pwd")), SANDBOX_CONFIG_RUNNER_DISABLED);
+            sshClient.verifyNoInteractions();
+        }
+        // 已开启的远程 Runner：关闭服务开关后不可用，不改走本机
+        assertEquals("服务未开启 Runner（远程执行）", sandboxConfigService.getSandboxConfigUnusableReason(new AiSandboxConfigDO()
+                .setBackendType(AiSandboxBackendTypeEnum.RUNNER_REMOTE.getType()).setStatus(CommonStatusEnum.ENABLE.getStatus())
+                .setUserIds(List.of(USER_ID)), USER_ID));
+    }
+
+    @Test
+    public void testCreate_runnerRemote() {
+        ReflectionTestUtils.setField(sandboxConfigService, "runnerEnabled", true);
+        // 准备参数：混入 Docker 字段与另一种认证方式的私钥，均不保存
+        AiSandboxConfigSaveReqVO reqVO = buildRemoteReqVO("secret-pwd").setIdleTimeoutSeconds(600).setReuseEnabled(true);
+        reqVO.getBackendConfig().setHost(" 192.168.1.10 ").setHostKeyFingerprint(" " + FINGERPRINT + " ")
+                .setPrivateKey("secret-key").setImage("alpine:3.20").setCpus(2D);
+
+        // 调用
+        Long id = sandboxConfigService.createSandboxConfig(reqVO);
+        // 断言：只保存 SSH 字段，端口默认 22；不保存闲置回收、不开启复用
+        AiSandboxConfigDO config = sandboxConfigMapper.selectById(id);
+        AiSandboxConfigDO.BackendConfig backendConfig = config.getBackendConfig();
+        assertEquals("192.168.1.10", backendConfig.getHost());
+        assertEquals(22, backendConfig.getPort());
+        assertEquals("ai1", backendConfig.getUsername());
+        assertEquals(FINGERPRINT, backendConfig.getHostKeyFingerprint());
+        assertEquals("secret-pwd", backendConfig.getPassword());
+        assertNull(backendConfig.getPrivateKey());
+        assertNull(backendConfig.getImage());
+        assertNull(backendConfig.getCpus());
+        assertNull(config.getIdleTimeoutSeconds());
+        assertFalse(config.getReuseEnabled());
+        assertNull(sandboxConfigService.getSandboxConfigUnusableReason(config, USER_ID));
+        // 断言：密码不进入 toString 与响应
+        assertFalse(config.toString().contains("secret-pwd"), config.toString());
+        assertFalse(reqVO.toString().contains("secret-pwd") || reqVO.toString().contains("secret-key"), reqVO.toString());
+        String respJson = JsonUtils.toJsonString(BeanUtils.toBean(config, AiSandboxConfigRespVO.class));
+        assertTrue(respJson.contains(FINGERPRINT), respJson);
+        assertFalse(respJson.contains("secret-pwd") || respJson.contains("\"password\":"), respJson);
+    }
+
+    @Test
+    public void testCreate_runnerRemoteCredentialRequired() {
+        ReflectionTestUtils.setField(sandboxConfigService, "runnerEnabled", true);
+
+        // 调用，并断言异常：新建时须填写当前认证方式的凭据
+        assertServiceException(() -> sandboxConfigService.createSandboxConfig(buildRemoteReqVO(null)),
+                SANDBOX_CONFIG_REMOTE_CREDENTIAL_REQUIRED, "登录密码");
+        AiSandboxConfigSaveReqVO reqVO = buildRemoteReqVO("pwd");
+        reqVO.getBackendConfig().setAuthType(AiSandboxSshAuthTypeEnum.PRIVATE_KEY.getType());
+        assertServiceException(() -> sandboxConfigService.createSandboxConfig(reqVO),
+                SANDBOX_CONFIG_REMOTE_CREDENTIAL_REQUIRED, "私钥");
+        // 断言：未落库
+        assertEquals(0L, sandboxConfigMapper.selectCount());
+    }
+
+    @Test
+    public void testUpdate_runnerRemoteCredential() {
+        ReflectionTestUtils.setField(sandboxConfigService, "runnerEnabled", true);
+        Long id = sandboxConfigService.createSandboxConfig(buildRemoteReqVO("old-pwd"));
+
+        // 调用：目的地未变，密码留空沿用
+        sandboxConfigService.updateSandboxConfig(buildRemoteReqVO(null).setId(id).setName("renamed"));
+        // 断言
+        assertEquals("old-pwd", sandboxConfigMapper.selectById(id).getBackendConfig().getPassword());
+
+        // 调用，并断言异常：主机、端口、用户名、认证方式、主机指纹任一变化时不能沿用旧密码
+        List<Consumer<AiSandboxConfigSaveReqVO.BackendConfig>> changes = List.of(
+                backendConfig -> backendConfig.setHost("10.0.0.2"),
+                backendConfig -> backendConfig.setPort(2222),
+                backendConfig -> backendConfig.setUsername("root"),
+                backendConfig -> backendConfig.setHostKeyFingerprint("SHA256:" + "A".repeat(43)));
+        for (Consumer<AiSandboxConfigSaveReqVO.BackendConfig> change : changes) {
+            AiSandboxConfigSaveReqVO reqVO = buildRemoteReqVO(null).setId(id);
+            change.accept(reqVO.getBackendConfig());
+            assertServiceException(() -> sandboxConfigService.updateSandboxConfig(reqVO),
+                    SANDBOX_CONFIG_REMOTE_CREDENTIAL_REQUIRED, "登录密码");
+        }
+        // 断言：拒绝后保持原值
+        AiSandboxConfigDO config = sandboxConfigMapper.selectById(id);
+        assertEquals("192.168.1.10", config.getBackendConfig().getHost());
+        assertEquals("old-pwd", config.getBackendConfig().getPassword());
+
+        // 调用：改为私钥认证，不保留旧密码
+        AiSandboxConfigSaveReqVO reqVO = buildRemoteReqVO(null).setId(id);
+        reqVO.getBackendConfig().setAuthType(AiSandboxSshAuthTypeEnum.PRIVATE_KEY.getType()).setPrivateKey("new-key");
+        sandboxConfigService.updateSandboxConfig(reqVO);
+        // 断言
+        config = sandboxConfigMapper.selectById(id);
+        assertEquals("new-key", config.getBackendConfig().getPrivateKey());
+        assertNull(config.getBackendConfig().getPassword());
+    }
+
+    @Test
+    public void testTestSandboxConfig_runnerRemote() {
+        ReflectionTestUtils.setField(sandboxConfigService, "runnerEnabled", true);
+        Long id = sandboxConfigService.createSandboxConfig(buildRemoteReqVO("old-pwd"));
+
+        try (MockedStatic<AiSandboxSshClient> sshClient = mockStatic(AiSandboxSshClient.class)) {
+            // 调用：带编号、目的地未变，密码留空时用已保存的密码连接；不访问 Docker，探测目录随后删除
+            AiSandboxConfigTestRespVO respVO = sandboxConfigService.testSandboxConfig(buildRemoteReqVO(null).setId(id));
+            // 断言
+            assertTrue(respVO.getSuccess(), respVO.getMessage());
+            sshClient.verify(() -> AiSandboxSshClient.test(argThat(backendConfig -> "old-pwd".equals(backendConfig.getPassword())
+                    && "192.168.1.10".equals(backendConfig.getHost()) && backendConfig.getPort() == 22)));
+            verifyNoInteractions(dockerClient);
+            assertEquals(0, root.toFile().list().length);
+
+            // 调用，并断言异常：换了主机不带旧密码连接，也不按编号沿用
+            AiSandboxConfigSaveReqVO changed = buildRemoteReqVO(null).setId(id);
+            changed.getBackendConfig().setHost("10.0.0.2");
+            assertServiceException(() -> sandboxConfigService.testSandboxConfig(changed),
+                    SANDBOX_CONFIG_REMOTE_CREDENTIAL_REQUIRED, "登录密码");
+            assertServiceException(() -> sandboxConfigService.testSandboxConfig(buildRemoteReqVO(null)),
+                    SANDBOX_CONFIG_REMOTE_CREDENTIAL_REQUIRED, "登录密码");
+            sshClient.verify(() -> AiSandboxSshClient.test(any()), times(1));
+
+            // 调用：连接失败时返回脱敏后的原因，不抛出
+            sshClient.when(() -> AiSandboxSshClient.test(any())).thenThrow(new RuntimeException("认证失败"));
+            respVO = sandboxConfigService.testSandboxConfig(buildRemoteReqVO("new-pwd"));
+            // 断言
+            assertFalse(respVO.getSuccess());
+            assertEquals("远程主机连接失败：认证失败", respVO.getMessage());
+            assertEquals(0, root.toFile().list().length);
+        }
     }
 
     @Test
@@ -209,6 +337,24 @@ public class AiSandboxConfigServiceImplTest extends BaseDbUnitTest {
                 .setBackendType(AiSandboxBackendTypeEnum.RUNNER_LOCAL.getType()).setBackendConfig(null)));
         assertDoesNotThrow(() -> ValidationUtils.validate(buildReqVO()
                 .setBackendType(AiSandboxBackendTypeEnum.RUNNER_LOCAL.getType()).setBackendConfig(buildBackendConfig("--any value"))));
+        // 远程 Runner：主机、用户名、认证方式、主机指纹必填，密码可留空（由 Service 判断能否沿用）；主机指纹须是 OpenSSH SHA256 格式
+        assertDoesNotThrow(() -> ValidationUtils.validate(buildRemoteReqVO(null)));
+        String remoteMessage = "远程 Runner 必须填写主机、用户名、认证方式与主机指纹";
+        assertValidateFail(buildRemoteReqVO("pwd").setBackendConfig(null), remoteMessage);
+        for (Consumer<AiSandboxConfigSaveReqVO.BackendConfig> change : List.<Consumer<AiSandboxConfigSaveReqVO.BackendConfig>>of(
+                backendConfig -> backendConfig.setHost(" "), backendConfig -> backendConfig.setUsername(null),
+                backendConfig -> backendConfig.setAuthType(null), backendConfig -> backendConfig.setHostKeyFingerprint(null))) {
+            AiSandboxConfigSaveReqVO reqVO = buildRemoteReqVO("pwd");
+            change.accept(reqVO.getBackendConfig());
+            assertValidateFail(reqVO, remoteMessage);
+        }
+        AiSandboxConfigSaveReqVO reqVO = buildRemoteReqVO("pwd");
+        reqVO.getBackendConfig().setHostKeyFingerprint("MD5:16:27:ac:a5:76:28:2d:36:63:1b:56:4d:eb:df:a6:48");
+        assertValidateFail(reqVO, "主机指纹必须是 OpenSSH 的 SHA256 指纹，如 SHA256:xxx");
+        reqVO.getBackendConfig().setHostKeyFingerprint(FINGERPRINT).setAuthType("keyboard-interactive");
+        assertThrows(ConstraintViolationException.class, () -> ValidationUtils.validate(reqVO));
+        reqVO.getBackendConfig().setAuthType(AiSandboxSshAuthTypeEnum.PASSWORD.getType()).setHost("evil host;rm");
+        assertValidateFail(reqVO, "远程主机只能是主机名或 IP");
     }
 
     @Test
@@ -395,6 +541,14 @@ public class AiSandboxConfigServiceImplTest extends BaseDbUnitTest {
         reqVO.setUserIds(Collections.singletonList(USER_ID));
         reqVO.setStatus(CommonStatusEnum.ENABLE.getStatus());
         return reqVO;
+    }
+
+    private AiSandboxConfigSaveReqVO buildRemoteReqVO(String password) {
+        AiSandboxConfigSaveReqVO.BackendConfig backendConfig = new AiSandboxConfigSaveReqVO.BackendConfig();
+        backendConfig.setHost("192.168.1.10").setUsername("ai1").setAuthType(AiSandboxSshAuthTypeEnum.PASSWORD.getType())
+                .setPassword(password).setHostKeyFingerprint(FINGERPRINT);
+        return buildReqVO().setName("remote-" + System.nanoTime()).setBackendType(AiSandboxBackendTypeEnum.RUNNER_REMOTE.getType())
+                .setBackendConfig(backendConfig);
     }
 
     private AiSandboxInstanceDO insertInstance(Long sandboxConfigId, Integer status) {

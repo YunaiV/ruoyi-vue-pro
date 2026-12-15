@@ -100,6 +100,10 @@ public class AiSandboxDockerClient {
      * 输出保留的最大字符数
      */
     private static final int MAX_OUTPUT_LENGTH = 4000;
+    /**
+     * 容器编号列表保留的最大字符数：每个编号连同换行 65 个字符，约 1.5 万个容器；超出时显式失败，不返回截断的列表
+     */
+    private static final int MAX_LIST_OUTPUT_LENGTH = 1_000_000;
 
     /**
      * 获得 Docker 服务端版本，用于测试连通
@@ -144,15 +148,15 @@ public class AiSandboxDockerClient {
                 boolean definite = removeContainer(name);
                 throw new AiSandboxDockerException("创建容器失败：" + result.getError(), definite);
             }
-            // 3. 启动后立即退出的容器（例如说镜像没有 sleep）直接删除，避免之后每条命令都失败
+            // 3. 启动后立即退出（例如说镜像没有 sleep）或无法确认运行状态的容器直接删除，避免孤儿容器与之后每条命令都失败
             String containerId = result.getStdout().trim();
             sleepQuietly(250);
             interrupted |= Thread.interrupted();
             Boolean running = isContainerRunning(containerId);
             if (!Boolean.TRUE.equals(running)) {
                 boolean definite = removeContainer(containerId);
-                throw new AiSandboxDockerException("容器启动后未保持运行：镜像需要提供 POSIX shell 与 sleep（例如 alpine、debian；distroless 不满足）",
-                        definite);
+                throw new AiSandboxDockerException(running == null ? "容器创建后无法确认运行状态：docker container inspect 失败或超时"
+                        : "容器启动后未保持运行：镜像需要提供 POSIX shell 与 sleep（例如 alpine、debian；distroless 不满足）", definite);
             }
             return containerId;
         } finally {
@@ -276,8 +280,8 @@ public class AiSandboxDockerClient {
      * @param tenantId      租户编号；关闭多租户时为空
      * @param instanceId    实例编号
      * @param hostDirectory 实例目录（挂载目录）：区分同一 daemon 上的不同环境
-     * @return 容器编号列表
-     * @throws AiSandboxDockerException docker 不可用时
+     * @return 容器编号列表：完整列表
+     * @throws AiSandboxDockerException docker 不可用，或编号列表超出 MAX_LIST_OUTPUT_LENGTH 时
      */
     public List<String> listContainerIds(Long tenantId, Long instanceId, Path hostDirectory) {
         List<String> argv = new ArrayList<>(Arrays.asList(DOCKER_COMMAND, "ps", "-a", "-q", "--no-trunc",
@@ -286,9 +290,13 @@ public class AiSandboxDockerClient {
         if (tenantId != null) {
             argv.addAll(Arrays.asList("--filter", "label=" + LABEL_TENANT_ID + "=" + tenantId));
         }
-        CommandResult result = execute(argv, CONTROL_TIMEOUT_MILLIS);
+        // 不按 MAX_OUTPUT_LENGTH 截断：截断的列表会漏删容器，最后一个编号也可能不完整；多保留 1 个字符，用于判断是否超出上限
+        CommandResult result = execute(argv, CONTROL_TIMEOUT_MILLIS, MAX_LIST_OUTPUT_LENGTH + 1);
         if (!result.isSuccess()) {
             throw new AiSandboxDockerException("查询容器失败：" + result.getError(), false);
+        }
+        if (result.getStdout().length() > MAX_LIST_OUTPUT_LENGTH) {
+            throw new AiSandboxDockerException("查询容器失败：容器编号列表超过 " + MAX_LIST_OUTPUT_LENGTH + " 个字符", false);
         }
         return StrUtil.splitTrim(result.getStdout(), '\n');
     }
@@ -388,28 +396,37 @@ public class AiSandboxDockerClient {
      * 执行本机命令并等待结束；超时后强制结束客户端进程
      */
     CommandResult execute(List<String> argv, long timeoutMillis) {
+        return execute(argv, timeoutMillis, MAX_OUTPUT_LENGTH);
+    }
+
+    /**
+     * 执行本机命令并等待结束；超时后强制结束客户端进程
+     *
+     * @param maxStdoutLength 标准输出最多保留的字符数；标准错误仍最多保留 MAX_OUTPUT_LENGTH 个字符
+     */
+    CommandResult execute(List<String> argv, long timeoutMillis, int maxStdoutLength) {
         Process process;
         try {
             process = new ProcessBuilder(argv).start();
         } catch (IOException e) {
             return new CommandResult(-1, "", e.getMessage(), false);
         }
-        OutputReader stdout = new OutputReader(process.getInputStream());
+        OutputReader stdout = new OutputReader(process.getInputStream(), maxStdoutLength * 4);
         OutputReader stderr = new OutputReader(process.getErrorStream());
         stdout.start();
         stderr.start();
         try {
             if (!process.waitFor(timeoutMillis, TimeUnit.MILLISECONDS)) {
                 process.destroyForcibly();
-                return new CommandResult(-1, stdout.getText(), "执行超时：" + timeoutMillis + "ms", true);
+                return new CommandResult(-1, stdout.getText(), "执行超时：" + timeoutMillis + "ms", true, maxStdoutLength);
             }
             stdout.join(1000);
             stderr.join(1000);
-            return new CommandResult(process.exitValue(), stdout.getText(), stderr.getText(), false);
+            return new CommandResult(process.exitValue(), stdout.getText(), stderr.getText(), false, maxStdoutLength);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             process.destroyForcibly();
-            return new CommandResult(-1, stdout.getText(), "执行被中断", true);
+            return new CommandResult(-1, stdout.getText(), "执行被中断", true, maxStdoutLength);
         }
     }
 
@@ -482,7 +499,7 @@ public class AiSandboxDockerClient {
          */
         private final int exitCode;
         /**
-         * 标准输出，最多保留 MAX_OUTPUT_LENGTH 个字符
+         * 标准输出，默认最多保留 MAX_OUTPUT_LENGTH 个字符；容器编号列表按 MAX_LIST_OUTPUT_LENGTH
          */
         private final String stdout;
         /**
@@ -495,8 +512,12 @@ public class AiSandboxDockerClient {
         private final boolean timedOut;
 
         public CommandResult(int exitCode, String stdout, String stderr, boolean timedOut) {
+            this(exitCode, stdout, stderr, timedOut, MAX_OUTPUT_LENGTH);
+        }
+
+        CommandResult(int exitCode, String stdout, String stderr, boolean timedOut, int maxStdoutLength) {
             this.exitCode = exitCode;
-            this.stdout = StrUtil.maxLength(StrUtil.nullToEmpty(stdout), MAX_OUTPUT_LENGTH);
+            this.stdout = StrUtil.maxLength(StrUtil.nullToEmpty(stdout), maxStdoutLength);
             this.stderr = StrUtil.maxLength(StrUtil.nullToEmpty(stderr), MAX_OUTPUT_LENGTH);
             this.timedOut = timedOut;
         }
@@ -505,9 +526,12 @@ public class AiSandboxDockerClient {
             return !timedOut && exitCode == 0;
         }
 
+        /**
+         * 获得错误摘要：用于异常信息与日志，最多 MAX_OUTPUT_LENGTH 个字符
+         */
         public String getError() {
             String error = StrUtil.isNotBlank(stderr) ? stderr : stdout;
-            return StrUtil.isNotBlank(error) ? error.trim() : "exit code " + exitCode;
+            return StrUtil.isNotBlank(error) ? StrUtil.maxLength(error.trim(), MAX_OUTPUT_LENGTH) : "exit code " + exitCode;
         }
 
     }

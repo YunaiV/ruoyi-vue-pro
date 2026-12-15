@@ -19,7 +19,6 @@ import java.util.List;
 import java.util.Map;
 import cn.iocoder.yudao.module.ai1.dal.mysql.model.AiModelMapper;
 import cn.iocoder.yudao.module.ai1.dal.mysql.model.AiModelProviderMapper;
-import cn.iocoder.yudao.module.ai1.util.AiCommonUtils;
 import com.openai.core.http.Headers;
 import com.openai.errors.UnauthorizedException;
 import com.sun.net.httpserver.HttpServer;
@@ -90,29 +89,8 @@ public class AiModelProviderServiceImplTest extends BaseMockitoUnitTest {
 
         ArgumentCaptor<AiModelProviderDO> captor = ArgumentCaptor.forClass(AiModelProviderDO.class);
         verify(modelProviderMapper).insert(captor.capture());
-        // 存储保持原文，不保存脱敏值
+        // 密钥原样存储
         assertEquals(API_KEY, captor.getValue().getApiKey());
-    }
-
-    @Test
-    public void testCreateModelProvider_apiKeyRequired() {
-        assertServiceException(() -> modelProviderService.createModelProvider(buildSaveReqVO(null).setApiKey("")),
-                MODEL_PROVIDER_API_KEY_REQUIRED);
-        verify(modelProviderMapper, never()).insert(any(AiModelProviderDO.class));
-    }
-
-    @Test
-    public void testUpdateModelProvider_keepApiKeyWhenBlank() {
-        mockProvider();
-        modelProviderService.updateModelProvider(buildSaveReqVO(PROVIDER_ID).setApiKey(null));
-        assertNull(captureUpdate().getApiKey()); // null 不更新该字段
-    }
-
-    @Test
-    public void testUpdateModelProvider_keepApiKeyWhenMasked() {
-        mockProvider();
-        modelProviderService.updateModelProvider(buildSaveReqVO(PROVIDER_ID).setApiKey(AiCommonUtils.maskApiKey(API_KEY)));
-        assertNull(captureUpdate().getApiKey());
     }
 
     @Test

@@ -195,6 +195,7 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
                         .setImageUrls(List.of("https://files.example.com/a.png")),
                 new AiDramaCharacterAppearanceDO().setId(12L).setCharacterId(2L).setSelectedIndex(0)
                         .setImageUrls(List.of("https://files.example.com/b.png"))));
+        when(assetService.getAppearanceMap(List.of(11L, 12L))).thenCallRealMethod();
         AiDramaStoryboardFrameReqVO reqVO = new AiDramaStoryboardFrameReqVO();
         reqVO.setId(STORYBOARD_ID);
         reqVO.setModelId(1L);
@@ -1206,6 +1207,7 @@ public class AiDramaStoryboardServiceImplTest extends BaseMockitoUnitTest {
                 .setName("车厢").setDescription("深夜"));
         when(assetService.getAppearanceList(List.of(11L))).thenReturn(Collections.singletonList(
                 new AiDramaCharacterAppearanceDO().setId(11L).setCharacterId(1L)));
+        when(assetService.getAppearanceMap(List.of(11L))).thenCallRealMethod();
         when(assetService.buildStyleText(any())).thenReturn("电影感");
     }
 

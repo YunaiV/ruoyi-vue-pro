@@ -15,6 +15,7 @@ import org.mockito.Mock;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
@@ -79,7 +80,7 @@ public class AiDramaTaskServiceImplTest extends BaseMockitoUnitTest {
         when(assetService.getAppearanceTaskPage(any(), any(), isNull())).thenReturn(PageResult.empty());
         when(assetService.getLocationTaskPage(any(), any(), isNull())).thenReturn(PageResult.empty());
         when(assetService.getVisualAssetTaskPage(any(), any(), isNull())).thenReturn(PageResult.empty());
-        when(projectService.getProjectList(any())).thenReturn(List.of(
+        when(projectService.getProjectMap(any())).thenReturn(Map.of(PROJECT_ID,
                 new AiDramaProjectDO().setId(PROJECT_ID).setUserId(1L).setName("末班地铁")));
         AiDramaTaskPageReqVO reqVO = new AiDramaTaskPageReqVO();
         reqVO.setPageNo(1);

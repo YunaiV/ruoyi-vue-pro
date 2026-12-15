@@ -4,11 +4,13 @@ import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.module.ai1.enums.sandbox.AiSandboxBackendTypeEnum;
+import cn.iocoder.yudao.module.ai1.enums.sandbox.AiSandboxSshAuthTypeEnum;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import lombok.Data;
+import lombok.ToString;
 
 import java.util.List;
 
@@ -24,16 +26,16 @@ public class AiSandboxConfigSaveReqVO {
     @Size(max = 64, message = "配置名称长度不能超过 64 个字符")
     private String name;
 
-    @Schema(description = "执行后端：Docker、本机 Runner（宿主机执行，需部署开启）；远程 Runner 暂未接入；创建后不能修改", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
+    @Schema(description = "执行后端，参见 AiSandboxBackendTypeEnum 枚举；Runner（本机、远程）需部署开启；创建后不能修改", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     @NotNull(message = "执行后端不能为空")
     @InEnum(AiSandboxBackendTypeEnum.class)
     private Integer backendType;
 
-    @Schema(description = "后端参数：Docker 的镜像与资源限制")
+    @Schema(description = "后端参数：Docker 的镜像与资源限制；远程 Runner 的 SSH 连接")
     @Valid
     private BackendConfig backendConfig;
 
-    @Schema(description = "工作目录根：执行 worker 上可访问的绝对路径", requiredMode = Schema.RequiredMode.REQUIRED, example = "/data/ai1-sandbox")
+    @Schema(description = "工作目录根：本机上可访问的绝对路径，远程 Runner 也是本机的持久目录", requiredMode = Schema.RequiredMode.REQUIRED, example = "/data/ai1-sandbox")
     @NotBlank(message = "工作目录根不能为空")
     @Size(max = 512, message = "工作目录根长度不能超过 512 个字符")
     private String workspaceRoot;
@@ -78,6 +80,17 @@ public class AiSandboxConfigSaveReqVO {
         return StrUtil.isNotEmpty(trimImage) && !StrUtil.startWith(trimImage, "-") && !StrUtil.containsBlank(trimImage);
     }
 
+    @AssertTrue(message = "远程 Runner 必须填写主机、用户名、认证方式与主机指纹")
+    @JsonIgnore
+    public boolean isRemoteValid() {
+        // 只校验远程 Runner；密码、私钥修改时可以留空沿用，由 Service 校验
+        if (!AiSandboxBackendTypeEnum.isRunnerRemote(backendType)) {
+            return true;
+        }
+        return backendConfig != null && StrUtil.isNotBlank(backendConfig.getHost()) && StrUtil.isNotBlank(backendConfig.getUsername())
+                && StrUtil.isNotEmpty(backendConfig.getAuthType()) && StrUtil.isNotBlank(backendConfig.getHostKeyFingerprint());
+    }
+
     @Schema(description = "后端参数")
     @Data
     public static class BackendConfig {
@@ -103,6 +116,39 @@ public class AiSandboxConfigSaveReqVO {
 
         @Schema(description = "是否允许外网，默认禁止", example = "false")
         private Boolean networkEnabled;
+
+        @Schema(description = "远程主机：主机名或 IP，远程 Runner 必填", example = "192.168.1.10")
+        @Size(max = 255, message = "远程主机长度不能超过 255 个字符")
+        @Pattern(regexp = "^\\s*[A-Za-z0-9._:-]*\\s*$", message = "远程主机只能是主机名或 IP")
+        private String host;
+
+        @Schema(description = "SSH 端口，为空时默认 22", example = "22")
+        @Min(value = 1, message = "SSH 端口不能小于 1")
+        @Max(value = 65535, message = "SSH 端口不能大于 65535")
+        private Integer port;
+
+        @Schema(description = "登录用户名，远程 Runner 必填", example = "ai1")
+        @Size(max = 64, message = "登录用户名长度不能超过 64 个字符")
+        private String username;
+
+        @Schema(description = "认证方式，参见 AiSandboxSshAuthTypeEnum 枚举；远程 Runner 必填", example = "privateKey")
+        @InEnum(AiSandboxSshAuthTypeEnum.class)
+        private String authType;
+
+        @Schema(description = "登录密码：认证方式为密码时使用；只写不回显，修改、测试时留空表示沿用已保存的（主机、端口、用户名、认证方式、主机指纹均未变时）")
+        @Size(max = 256, message = "登录密码长度不能超过 256 个字符")
+        @ToString.Exclude
+        private String password;
+
+        @Schema(description = "私钥全文（OpenSSH 或 PEM 格式）：认证方式为私钥时使用；只写不回显，留空规则同登录密码")
+        @Size(max = 16384, message = "私钥长度不能超过 16384 个字符")
+        @ToString.Exclude
+        private String privateKey;
+
+        @Schema(description = "主机公钥指纹：OpenSSH 的 SHA256 指纹，可由 ssh-keygen -lf 获得；远程 Runner 必填",
+                example = "SHA256:nThbg6kXUpJWGl7E1IGOCspRomTxdCARLviKw6E5SY8")
+        @Pattern(regexp = "^\\s*SHA256:[A-Za-z0-9+/]{43}=?\\s*$", message = "主机指纹必须是 OpenSSH 的 SHA256 指纹，如 SHA256:xxx")
+        private String hostKeyFingerprint;
 
     }
 

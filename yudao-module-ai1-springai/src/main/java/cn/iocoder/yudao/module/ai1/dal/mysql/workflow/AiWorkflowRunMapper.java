@@ -23,15 +23,20 @@ import java.util.List;
 public interface AiWorkflowRunMapper extends BaseMapperX<AiWorkflowRunDO> {
 
     /**
-     * 获得运行分页：只查询列表展示的字段，不查询图、入参、输出、检查点等大字段
+     * 获得运行分页：只查询编号、工作流编号、版本号、状态、用户编号、失败原因、开始与结束时间、耗时、创建时间，
+     * 不查询图、入参、输出、检查点等大字段
      */
     default PageResult<AiWorkflowRunDO> selectPage(AiWorkflowRunPageReqVO reqVO) {
         return selectPage(reqVO, new LambdaQueryWrapperX<AiWorkflowRunDO>()
                 .eqIfPresent(AiWorkflowRunDO::getWorkflowId, reqVO.getWorkflowId())
                 .eqIfPresent(AiWorkflowRunDO::getStatus, reqVO.getStatus())
+                .eqIfPresent(AiWorkflowRunDO::getUserId, reqVO.getUserId())
+                .eqIfPresent(AiWorkflowRunDO::getVersion, reqVO.getVersion())
                 .betweenIfPresent(AiWorkflowRunDO::getStartTime, reqVO.getStartTime())
+                .isNull(Boolean.TRUE.equals(reqVO.getDebug()), AiWorkflowRunDO::getVersion)
+                .isNotNull(Boolean.FALSE.equals(reqVO.getDebug()), AiWorkflowRunDO::getVersion)
                 .orderByDesc(AiWorkflowRunDO::getId)
-                .select(AiWorkflowRunDO::getId, AiWorkflowRunDO::getWorkflowId, AiWorkflowRunDO::getStatus,
+                .select(AiWorkflowRunDO::getId, AiWorkflowRunDO::getWorkflowId, AiWorkflowRunDO::getVersion, AiWorkflowRunDO::getStatus,
                         AiWorkflowRunDO::getUserId, AiWorkflowRunDO::getErrorMessage, AiWorkflowRunDO::getStartTime,
                         AiWorkflowRunDO::getEndTime, AiWorkflowRunDO::getDuration, AiWorkflowRunDO::getCreateTime));
     }

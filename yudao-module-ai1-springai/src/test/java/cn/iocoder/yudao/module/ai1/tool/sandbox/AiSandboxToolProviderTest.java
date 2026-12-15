@@ -10,11 +10,13 @@ import cn.iocoder.yudao.module.ai1.service.sandbox.bo.AiSandboxRuntimeBO;
 import cn.iocoder.yudao.module.ai1.service.sandbox.bo.AiSandboxSkillSnapshotBO;
 import cn.iocoder.yudao.module.ai1.service.sandbox.docker.AiSandboxDockerClient;
 import cn.iocoder.yudao.module.ai1.service.sandbox.runner.AiSandboxRunnerShell;
+import cn.iocoder.yudao.module.ai1.service.sandbox.runner.AiSandboxSshExecBackend;
 import cn.iocoder.yudao.module.ai1.tool.AiToolContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
+import org.mockito.MockedConstruction;
 import org.springaicommunity.agent.common.exec.ExecBackend;
 import org.springaicommunity.agent.common.exec.ExecHandle;
 import org.springframework.ai.tool.ToolCallback;
@@ -309,6 +311,48 @@ public class AiSandboxToolProviderTest {
         assertTrue(prompt.contains(sessionDir.toString()) && prompt.contains(AiSandboxRunnerShell.getShellName()), prompt);
         assertTrue(prompt.contains(skillRoot.toString()), prompt);
         assertEquals(sessionDir + "/a", ((AiSandboxToolCallback) tools.get("Bash")).toContainerPaths(sessionDir + "/a"));
+        verifyNoInteractions(dockerClient);
+    }
+
+    @Test
+    public void testRemoteRunner_tools() throws Exception {
+        Path sessionDir = Files.createDirectories(tempDir.resolve("root/1/78"));
+        Path skillRoot = Files.createDirectories(tempDir.resolve("root/1/skills/78/78/abc"));
+        Path skillFile = Files.writeString(Files.createDirectories(skillRoot.resolve("demo")).resolve("SKILL.md"),
+                "skill-doc", StandardCharsets.UTF_8);
+        AiSandboxConfigDO.BackendConfig remoteConfig = AiSandboxConfigDO.BackendConfig.builder().host("10.0.0.2").port(22)
+                .username("runner").authType("password").password("secret-pwd").hostKeyFingerprint("SHA256:abc").build();
+        AiSandboxRuntimeBO sandbox = AiSandboxRuntimeBO.builder().tenantId(TENANT_ID).userId(USER_ID).sandboxConfigId(CONFIG_ID)
+                .backendType(AiSandboxBackendTypeEnum.RUNNER_REMOTE.getType()).remoteConfig(remoteConfig).instanceId(78L).sessionId(78L)
+                .workspacePath(sessionDir).sessionWorkspacePath(sessionDir).containerWorkingDirectory(sessionDir.toString())
+                .skillSnapshot(AiSandboxSkillSnapshotBO.builder().hostPath(skillRoot).path(skillRoot.toString())
+                        .skills(List.of(new AiSkillDO().setId(1L).setName("demo"))).descriptions(Map.of()).build())
+                .shellEnabled(true).readEnabled(true).writeEnabled(true).build();
+        AiToolContext remoteContext = buildContext(sandbox);
+
+        // 调用：Shell 只经 SSH 执行器，执行器拿到连接配置、本机的会话目录与技能快照
+        List<List<?>> arguments = new ArrayList<>();
+        List<ToolCallback> callbacks;
+        try (MockedConstruction<AiSandboxSshExecBackend> construction = mockConstruction(AiSandboxSshExecBackend.class,
+                (mock, ctx) -> arguments.add(ctx.arguments()))) {
+            callbacks = provider.getToolCallbacks(remoteContext);
+            assertEquals(1, construction.constructed().size());
+        }
+        assertEquals(List.of(remoteConfig, sessionDir, skillRoot), arguments.get(0));
+        Map<String, ToolCallback> tools = convertMap(callbacks, callback -> callback.getToolDefinition().name());
+        assertEquals(TOOL_NAMES, tools.keySet());
+        // 调用：Read、Write 访问本机的持久会话目录与技能快照
+        assertTrue(tools.get("Read").call(JsonUtils.toJsonString(Map.of("filePath", skillFile.toString()))).contains("skill-doc"));
+        tools.get("Write").call(JsonUtils.toJsonString(Map.of("filePath", sessionDir.resolve("w.txt").toString(), "content", "远程")));
+        assertEquals("远程", Files.readString(sessionDir.resolve("w.txt"), StandardCharsets.UTF_8));
+        // 断言：提示词说明远程 Linux、独立临时目录与同步、路径映射与技能目录环境变量，不按本机主机描述
+        String prompt = provider.getSystemPrompt(remoteContext, callbacks);
+        assertTrue(prompt.contains("远程 Linux 主机") && prompt.contains(sessionDir.toString()), prompt);
+        assertTrue(prompt.contains("独立的临时目录") && prompt.contains("命令结束后") && prompt.contains("优先使用相对路径"), prompt);
+        assertTrue(prompt.contains("AI1_SKILLS_DIR") && prompt.contains(skillRoot.toString()), prompt);
+        assertFalse(prompt.contains("服务器主机"), prompt);
+        // 断言：凭据不出现在运行信息的 toString 中
+        assertFalse(sandbox.toString().contains("secret-pwd"), sandbox.toString());
         verifyNoInteractions(dockerClient);
     }
 

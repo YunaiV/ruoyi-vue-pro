@@ -7,6 +7,7 @@ import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionMessageDO;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessagePartTypeEnum;
+import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageToolConfirmStatusEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionMessageToolStatusEnum;
 import cn.iocoder.yudao.module.ai1.enums.session.AiSessionStreamEventEnum;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.webserch.AiWebSearchResponse;
@@ -26,7 +27,7 @@ import java.util.*;
  * 1. 切段：text、reasoning 与上一个分块同类型时追加，否则新建；工具调用总是新建分块
  * 2. 冻结：停止、结束后不再接受任何修改，仍在执行的工具改为「结果未知」
  * 3. 引用：知识库段落按编号、网页按 URL 去重，顺序按首次登记，每次变化下发完整集合
- * 4. 预算：工具展示合计、思考合计各 32000 字符，超出后不再展示；提问、计划清单等结构化数据由工具按各自的预算校验，不计入工具展示
+ * 4. 预算：工具展示合计、思考合计各 32000 字符，超出后不再展示；提问、任务清单等结构化数据由工具按各自的预算校验，不计入工具展示
  *
  * 所有修改与事件下发在同一把锁内完成，保证结果流中的事件顺序与分块顺序一致
  *
@@ -51,6 +52,10 @@ public class AiSessionMessagePartBuffer implements AiToolContext.RefCollector, A
      * 工具展示超出上限时的入参占位
      */
     static final String TOOL_DISPLAY_OMITTED = "本条消息工具展示已达上限";
+    /**
+     * 等待确认期间生成结束时，工具分块的说明
+     */
+    static final String TOOL_CONFIRM_CANCELED = "回复已停止，工具没有执行";
 
     /**
      * 事件下发
@@ -192,6 +197,19 @@ public class AiSessionMessagePartBuffer implements AiToolContext.RefCollector, A
      * @return 分块编号；已冻结时返回 null，调用方不应再执行工具
      */
     public synchronized String startTool(String name, String title, Map<String, Object> input) {
+        return startTool(name, title, input, false);
+    }
+
+    /**
+     * 登记工具开始执行；调用前需要用户确认的工具先登记为「待确认」，前端据此展示确认卡
+     *
+     * @param name    工具名
+     * @param title   标题，可为空
+     * @param input   展示用的入参，已脱敏
+     * @param confirm 是否等待用户确认
+     * @return 分块编号；已冻结时返回 null，调用方不应再执行工具
+     */
+    public synchronized String startTool(String name, String title, Map<String, Object> input, boolean confirm) {
         if (frozen) {
             return null;
         }
@@ -208,12 +226,58 @@ public class AiSessionMessagePartBuffer implements AiToolContext.RefCollector, A
         AiSessionMessageDO.ToolCall toolCall = new AiSessionMessageDO.ToolCall()
                 .setName(name).setTitle(StrUtil.maxLength(title, AiSessionUtils.TITLE_MAX_LENGTH))
                 .setStatus(AiSessionMessageToolStatusEnum.RUNNING.getStatus())
-                .setInput(input).setStartTime(System.currentTimeMillis());
+                .setInput(input).setStartTime(System.currentTimeMillis())
+                .setConfirmStatus(confirm ? AiSessionMessageToolConfirmStatusEnum.WAITING.getStatus() : null);
         AiSessionMessageDO.Part part = AiSessionMessageDO.Part.builder().id(nextPartId())
                 .type(AiSessionMessagePartTypeEnum.TOOL.getType()).toolCall(toolCall).build();
         parts.add(part);
         emitPart(part);
         return part.getId();
+    }
+
+    /**
+     * 登记用户对「待确认」工具的决定并下发；允许时把开始时间改为此刻，耗时不含等待确认的时间
+     *
+     * @param partId        分块编号
+     * @param confirmStatus 确认状态：已允许、已拒绝、确认超时
+     */
+    public synchronized void updateToolConfirm(String partId, Integer confirmStatus) {
+        if (frozen || partId == null) {
+            return;
+        }
+        // 1. 找到「待确认」的 tool 分块：不存在、已有决定时忽略
+        AiSessionMessageDO.Part part = CollUtil.findOne(parts, item -> partId.equals(item.getId()));
+        if (part == null || part.getToolCall() == null
+                || !AiSessionMessageToolConfirmStatusEnum.isWaiting(part.getToolCall().getConfirmStatus())) {
+            return;
+        }
+        // 2. 登记并下发
+        part.getToolCall().setConfirmStatus(confirmStatus);
+        if (AiSessionMessageToolConfirmStatusEnum.isApproved(confirmStatus)) {
+            part.getToolCall().setStartTime(System.currentTimeMillis());
+        }
+        emitPart(part);
+    }
+
+    /**
+     * 登记「待确认」工具的确认请求（工具名、入参、续接回放用的输出项）并下发，随分块一起保存
+     *
+     * @param partId 分块编号
+     * @param ask    确认请求，{@link AiSessionMessageDO.Ask#getConfirm()} 为 true
+     */
+    public synchronized void updateToolConfirmAsk(String partId, AiSessionMessageDO.Ask ask) {
+        if (frozen || partId == null || ask == null) {
+            return;
+        }
+        // 1. 找到「待确认」的 tool 分块：不存在、已有决定时忽略
+        AiSessionMessageDO.Part part = CollUtil.findOne(parts, item -> partId.equals(item.getId()));
+        if (part == null || part.getToolCall() == null
+                || !AiSessionMessageToolConfirmStatusEnum.isWaiting(part.getToolCall().getConfirmStatus())) {
+            return;
+        }
+        // 2. 登记副本并下发
+        part.getToolCall().setAsk(copyAsk(ask));
+        emitPart(part);
     }
 
     /**
@@ -229,7 +293,7 @@ public class AiSessionMessagePartBuffer implements AiToolContext.RefCollector, A
     }
 
     /**
-     * 登记工具执行结束，成功时一并保存工具的结构化数据（提问、计划清单）
+     * 登记工具执行结束，成功时一并保存工具的结构化数据（提问、任务清单）
      *
      * @param partId  分块编号
      * @param success 是否成功
@@ -362,18 +426,39 @@ public class AiSessionMessagePartBuffer implements AiToolContext.RefCollector, A
     }
 
     /**
-     * 冻结：之后的修改全部忽略；仍在执行的工具改为「结果未知」
+     * 冻结：之后的修改全部忽略；仍在执行的工具改为「结果未知」，还在等待确认的工具没有执行、改为失败
      *
      * @return 冻结时的分块快照
      */
     public synchronized List<AiSessionMessageDO.Part> freeze() {
+        return freeze(false);
+    }
+
+    /**
+     * 冻结：之后的修改全部忽略；仍在执行的工具改为「结果未知」
+     *
+     * @param keepPendingConfirm 是否保留已登记确认请求的「待确认」工具：正常结束时保留，等用户确认后续接；
+     *                           停止、失败时不保留，工具没有执行、改为失败
+     * @return 冻结时的分块快照
+     */
+    public synchronized List<AiSessionMessageDO.Part> freeze(boolean keepPendingConfirm) {
         if (!frozen) {
             frozen = true;
             parts.forEach(part -> {
                 AiSessionMessageDO.ToolCall toolCall = part.getToolCall();
-                if (toolCall != null && AiSessionMessageToolStatusEnum.isRunning(toolCall.getStatus())) {
-                    toolCall.setStatus(AiSessionMessageToolStatusEnum.UNKNOWN.getStatus());
+                if (toolCall == null || !AiSessionMessageToolStatusEnum.isRunning(toolCall.getStatus())) {
+                    return;
                 }
+                if (AiSessionMessageToolConfirmStatusEnum.isWaiting(toolCall.getConfirmStatus())) {
+                    if (keepPendingConfirm && AiAskQuestionUtils.isConfirm(toolCall.getAsk())) {
+                        return;
+                    }
+                    toolCall.setStatus(AiSessionMessageToolStatusEnum.FAIL.getStatus())
+                            .setConfirmStatus(AiSessionMessageToolConfirmStatusEnum.CANCELED.getStatus())
+                            .setError(TOOL_CONFIRM_CANCELED).setEndTime(System.currentTimeMillis());
+                    return;
+                }
+                toolCall.setStatus(AiSessionMessageToolStatusEnum.UNKNOWN.getStatus());
             });
         }
         return getParts();
@@ -537,12 +622,16 @@ public class AiSessionMessagePartBuffer implements AiToolContext.RefCollector, A
     }
 
     /**
-     * 下发分块：使用深拷贝，并去掉仅供服务端续接回放的 Responses 输出项（含加密 reasoning），不进入 SSE 与结果流
+     * 下发分块：使用深拷贝，并去掉仅供服务端续接回放的数据（Responses 输出项、工具确认的原始入参与结果），不进入 SSE 与结果流
      */
     private void emitPart(AiSessionMessageDO.Part part) {
         AiSessionMessageDO.Part copy = copyPart(part);
-        if (copy.getToolCall() != null && copy.getToolCall().getAsk() != null) {
-            copy.getToolCall().getAsk().setResponsesItems(null);
+        AiSessionMessageDO.Ask ask = copy.getToolCall() != null ? copy.getToolCall().getAsk() : null;
+        if (ask != null) {
+            ask.setResponsesItems(null).setResult(null);
+            if (AiAskQuestionUtils.isConfirm(ask)) {
+                ask.setArguments(null);
+            }
         }
         emit(AiSessionStreamEventEnum.PART.getEvent(), copy);
     }
@@ -562,6 +651,7 @@ public class AiSessionMessagePartBuffer implements AiToolContext.RefCollector, A
                     .setInput(toolCall.getInput() != null ? new LinkedHashMap<>(toolCall.getInput()) : null)
                     .setOutput(toolCall.getOutput()).setError(toolCall.getError())
                     .setStartTime(toolCall.getStartTime()).setEndTime(toolCall.getEndTime())
+                    .setConfirmStatus(toolCall.getConfirmStatus())
                     .setAsk(copyAsk(toolCall.getAsk())).setTodos(copyTodos(toolCall.getTodos()))
                     .setSubAgent(copySubAgent(toolCall.getSubAgent())));
         }
@@ -584,7 +674,7 @@ public class AiSessionMessagePartBuffer implements AiToolContext.RefCollector, A
     }
 
     /**
-     * 深拷贝计划清单
+     * 深拷贝任务清单
      */
     private static List<AiSessionMessageDO.Todo> copyTodos(List<AiSessionMessageDO.Todo> todos) {
         if (todos == null) {

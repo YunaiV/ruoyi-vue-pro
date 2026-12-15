@@ -25,8 +25,8 @@ import cn.iocoder.yudao.module.ai1.enums.creation.drama.AiDramaVisualAssetKindEn
 import cn.iocoder.yudao.module.ai1.enums.model.AiModelTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai1.enums.creation.music.AiMusicStatusEnum;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AbstractAiSpeechModel;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AbstractAiTextToSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiTextToSpeechModel;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelProviderService;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai1.service.creation.music.AiMusicService;
@@ -505,7 +505,7 @@ public class AiDramaAssetServiceImplTest extends BaseMockitoUnitTest {
         when(modelService.validateModel(20L)).thenReturn(model);
         AiModelProviderDO provider = new AiModelProviderDO().setId(30L).setPlatform(AiPlatformEnum.ALIBABA.getPlatform());
         when(modelProviderService.validateModelProvider(30L)).thenReturn(provider);
-        AbstractAiSpeechModel speechModel = mock(AbstractAiSpeechModel.class);
+        AbstractAiTextToSpeechModel speechModel = mock(AbstractAiTextToSpeechModel.class);
         when(modelService.getTextToSpeechModel(provider, "qwen3-tts-flash")).thenReturn(speechModel);
         when(speechModel.getDefaultFormat()).thenReturn("wav");
         byte[] content = new byte[]{1};
@@ -535,7 +535,7 @@ public class AiDramaAssetServiceImplTest extends BaseMockitoUnitTest {
         when(modelService.validateModel(20L)).thenReturn(model);
         AiModelProviderDO provider = new AiModelProviderDO().setId(30L).setPlatform(AiPlatformEnum.MINIMAX.getPlatform());
         when(modelProviderService.validateModelProvider(30L)).thenReturn(provider);
-        AiSpeechModel speechModel = mock(AiSpeechModel.class);
+        AiTextToSpeechModel speechModel = mock(AiTextToSpeechModel.class);
         when(modelService.getTextToSpeechModel(provider, "speech-02-hd")).thenReturn(speechModel);
         when(speechModel.synthesize(eq("你好"), eq("female"), eq("mp3"), isNull(), any())).thenReturn(null);
         AiDramaAudioGenerateReqVO reqVO = new AiDramaAudioGenerateReqVO();

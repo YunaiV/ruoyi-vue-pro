@@ -110,6 +110,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SANDBOX_UNAVAILABLE;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SESSION_MESSAGE_COMPACTING;
+import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SESSION_MESSAGE_IMAGE_URL_NOT_SUPPORTED;
 
 /**
  * AI 会话流运行时：会话流的「投递 / 续传入口 + 生成 worker + 结果流 + SSE 转发」一体
@@ -1127,7 +1128,7 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
             }
             log.warn("[runTask][助手消息({}) 生成失败]", messageId, failure);
             status = AiSessionMessageStatusEnum.FAILED.getStatus();
-            errorNotice = failure instanceof ContextTooLongException ? CONTEXT_TOO_LONG_MESSAGE : FAILED_NOTICE;
+            errorNotice = buildFailedNotice(failure);
         } else {
             // 3.3 成功：回填完整结果
             status = AiSessionMessageStatusEnum.SUCCESS.getStatus();
@@ -1135,6 +1136,24 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         // 4. 统一收尾：回填终态，再下发 error、done
         finishMessage(messageId, sessionId, buffer, result, status, errorNotice, lock, workerThreadId);
         return status;
+    }
+
+    /**
+     * 生成失败时下发的错误提示：上下文过长、平台不支持图片链接时给出明确原因，其它失败统一为 {@link #FAILED_NOTICE}，不透出原始异常
+     *
+     * @param failure 生成失败的异常
+     * @return 错误提示
+     */
+    private static String buildFailedNotice(Exception failure) {
+        if (failure instanceof ContextTooLongException) {
+            return CONTEXT_TOO_LONG_MESSAGE;
+        }
+        // 续接时恢复的原提问带图片、平台不支持图片链接（见 validateImageInputSupported）：文案只含平台名，不含附件地址
+        if (failure instanceof ServiceException
+                && SESSION_MESSAGE_IMAGE_URL_NOT_SUPPORTED.getCode().equals(((ServiceException) failure).getCode())) {
+            return failure.getMessage();
+        }
+        return FAILED_NOTICE;
     }
 
     /**
@@ -1368,6 +1387,9 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
         AiModelDO model = modelId != null ? modelService.validateChatModel(null, modelId)
                 : modelService.validateChatModel(agent.getProviderId(), agent.getModelId());
         result.setModelId(model.getId()).setModel(model.getModel());
+        // 1.4 图片输入：发送时已校验；这里兜底续接恢复的原提问附件（含修复前写入的历史提问），平台不支持图片链接时按失败结束，不交给供应商客户端
+        validateImageInputSupported(model, continuation && originalUserMessage != null
+                ? originalUserMessage.getAttachmentUrls() : attachmentUrls);
 
         // 2. 系统指令：未配置时使用默认引导文案；开启长期记忆时，合入用户在该 Agent 下的记忆
         String systemPrompt = StrUtil.isNotBlank(agent.getSystemPrompt()) ? agent.getSystemPrompt().trim()
@@ -1961,12 +1983,30 @@ public class AiSessionStreamRuntime implements SmartLifecycle {
     }
 
     /**
+     * 校验模型的平台能接收图片附件：图片按 URL 直传给供应商（见 {@link #buildUserMessage}），不下载、不转 Base64
+     *
+     * 发送时在落库用户消息之前调用（{@code AiSessionMessageServiceImpl#createRoundMessages}），拒绝时不留下本轮消息
+     *
+     * @param model          对话模型
+     * @param attachmentUrls 附件地址数组
+     */
+    public static void validateImageInputSupported(AiModelDO model, List<String> attachmentUrls) {
+        // TODO @yunai：【Spring AI / Ollama】图片输入（F-11 一级）未支持，带图片的提问在发送时拒绝：
+        //  1. 缺少的行为：Ollama 的对话模型无法按链接接收图片附件
+        //  2. 已知原因：本制品按 URL 直传图片，不下载、不转 Base64；Spring AI 的 OllamaChatModel 把 URL 字符串原样放进 images，
+        //  而 Ollama 的 /api/chat 只收 Base64 图片
+        //  3. 后续验证方向：确认是否允许由服务端读取图片并转 Base64（需要限制来源地址与大小），或 Ollama、Spring AI 后续版本是否支持图片 URL
+        if (!AiPlatformEnum.OLLAMA.getPlatform().equals(model.getPlatform())
+                || !CollUtil.contains(attachmentUrls, AiSessionStreamRuntime::isImageAttachment)) {
+            return;
+        }
+        throw ServiceExceptionUtil.exception(SESSION_MESSAGE_IMAGE_URL_NOT_SUPPORTED, AiPlatformEnum.OLLAMA.getName());
+    }
+
+    /**
      * 构建当前提问：图片附件以 URL 作为 {@link Media} 与文本放在同一条消息，由供应商读取
      */
     private UserMessage buildUserMessage(String content, List<String> attachmentUrls) {
-        // TODO @yunai：【Spring AI / Ollama】图片输入（F-11 一级）未通过：Spring AI 的 OllamaChatModel 把 URL 字符串原样放进 images，
-        //  而 Ollama 只接受 Base64 编码的图片，真实服务会拒绝；模型页按 AiModelServiceImpl#getModelCapabilityHintList 提示。
-        //  后续验证方向：确认 Spring AI 或 Ollama 是否提供按 URL 读取图片的方式（这里不下载、不转 Base64）
         List<Media> medias = new ArrayList<>();
         for (String url : CollUtil.emptyIfNull(attachmentUrls)) {
             if (isImageAttachment(url)) {

@@ -53,6 +53,14 @@ public interface RedisKeyConstants {
     String SESSION_STOP_TOPIC = "ai1:session:stop";
 
     /**
+     * 会话工作空间的初始化锁：会话还没有使用过沙箱时，上传文件会分配沙箱实例，同一会话的多个上传串行；
+     * 使用 Redisson 看门狗续期
+     * <p>
+     * KEY 格式：ai1:session:workspace-initialize-lock:{sessionId}
+     */
+    String SESSION_WORKSPACE_INITIALIZE_LOCK = "ai1:session:workspace-initialize-lock:%d";
+
+    /**
      * 会话事件通知：根会话 SSE 连接的跨节点触发通道。子 Agent 终态、根会话的新回复（自动续轮）就绪后广播，
      * 各节点送达本节点跟随该根会话的连接
      * <p>

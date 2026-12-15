@@ -8,17 +8,21 @@ import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
+import cn.iocoder.yudao.module.ai1.controller.admin.workflow.vo.run.AiWorkflowNodeDebugReqVO;
+import cn.iocoder.yudao.module.ai1.controller.admin.workflow.vo.run.AiWorkflowNodeDebugRespVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.workflow.vo.run.AiWorkflowRunConfirmReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.workflow.vo.run.AiWorkflowRunPageReqVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.workflow.AiWorkflowDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.workflow.AiWorkflowNodeRunDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.workflow.AiWorkflowRunDO;
+import cn.iocoder.yudao.module.ai1.dal.dataobject.workflow.AiWorkflowVersionDO;
 import cn.iocoder.yudao.module.ai1.dal.mysql.workflow.AiWorkflowNodeRunMapper;
 import cn.iocoder.yudao.module.ai1.dal.mysql.workflow.AiWorkflowRunMapper;
 import cn.iocoder.yudao.module.ai1.enums.workflow.AiWorkflowNodeRunStatusEnum;
 import cn.iocoder.yudao.module.ai1.enums.workflow.AiWorkflowNodeTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.workflow.AiWorkflowRunStatusEnum;
 import cn.iocoder.yudao.module.ai1.service.workflow.engine.AiWorkflowRunExecutor;
+import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraphParser;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraph;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraphValidator;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.impl.AiWorkflowConfirmNodeHandler;
@@ -31,9 +35,11 @@ import org.springframework.transaction.interceptor.TransactionAspectSupport;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.RejectedExecutionException;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -56,6 +62,12 @@ public class AiWorkflowRunServiceImpl implements AiWorkflowRunService {
      */
     static final String CONFIRM_TIMEOUT_ERROR_MESSAGE = "等待确认超时";
 
+    /**
+     * 不支持单节点试跑的节点类型
+     */
+    private static final Set<AiWorkflowNodeTypeEnum> DEBUG_UNSUPPORTED_NODE_TYPES = EnumSet.of(
+            AiWorkflowNodeTypeEnum.START, AiWorkflowNodeTypeEnum.LOOP, AiWorkflowNodeTypeEnum.CONFIRM);
+
     @Resource
     private AiWorkflowRunMapper workflowRunMapper;
     @Resource
@@ -69,51 +81,69 @@ public class AiWorkflowRunServiceImpl implements AiWorkflowRunService {
 
     @Override
     public Long debugWorkflow(Long workflowId, String graph, Map<String, Object> inputs, Long userId) {
-        // 1. 校验工作流可以运行
-        validateWorkflowRunnable(workflowId);
-        // 2. 运行请求中的图，而不是已保存的图
-        return createRun(workflowId, graph, inputs, userId);
+        // 1. 校验工作流是自己的，并且已启用：草稿只有所有者可以调试
+        AiWorkflowDO workflow = workflowService.validateWorkflowOwner(workflowId, userId);
+        if (CommonStatusEnum.isDisable(workflow.getStatus())) {
+            throw exception(WORKFLOW_DISABLED);
+        }
+        // 2. 运行请求中的图，而不是已保存的图：草稿调试不记录版本号，图保存到运行
+        return createRun(workflowId, null, graph, inputs, userId);
     }
 
     @Override
     public Long executeWorkflow(Long workflowId, Map<String, Object> inputs, Long userId) {
-        // 1. 校验工作流可以运行
-        AiWorkflowDO workflow = validateWorkflowRunnable(workflowId);
-        // 2. 运行已保存的图
-        return createRun(workflowId, workflow.getGraph(), inputs, userId);
+        // 1. 校验工作流可以正式运行：启用、已发布，且属于该用户或已公开
+        AiWorkflowDO workflow = workflowService.validateWorkflowUsable(workflowId, userId);
+        AiWorkflowVersionDO version = workflowService.getWorkflowVersion(workflowId, workflow.getVersion());
+        if (version == null) {
+            throw exception(WORKFLOW_VERSION_NOT_EXISTS);
+        }
+        // 2. 运行线上版本的图：只记录版本号，不再保存图
+        return createRun(workflowId, version.getVersion(), version.getGraph(), inputs, userId);
     }
 
-    /**
-     * 校验工作流可以运行：存在并且已启用
-     *
-     * @param workflowId 工作流编号
-     * @return 工作流
-     */
-    private AiWorkflowDO validateWorkflowRunnable(Long workflowId) {
-        // 1. 校验存在
-        AiWorkflowDO workflow = workflowService.validateWorkflowExists(workflowId);
-        // 2. 校验启用
+    @Override
+    public AiWorkflowNodeDebugRespVO debugWorkflowNode(AiWorkflowNodeDebugReqVO reqVO, Long userId) {
+        // 1.1 校验工作流是自己的，并且已启用：与草稿调试一致
+        AiWorkflowDO workflow = workflowService.validateWorkflowOwner(reqVO.getWorkflowId(), userId);
         if (CommonStatusEnum.isDisable(workflow.getStatus())) {
             throw exception(WORKFLOW_DISABLED);
         }
-        return workflow;
+        // 1.2 校验节点存在，并且支持试跑：开始节点没有可试的，循环、人工确认依赖运行中的状态
+        AiWorkflowRunGraph.Node node = AiWorkflowGraphParser.findNode(reqVO.getGraph(), reqVO.getNodeKey());
+        if (node == null) {
+            throw exception(WORKFLOW_GRAPH_INVALID, "节点(" + reqVO.getNodeKey() + ")不存在");
+        }
+        AiWorkflowNodeTypeEnum type = AiWorkflowNodeTypeEnum.valueOfType(node.getType());
+        if (type == null || DEBUG_UNSUPPORTED_NODE_TYPES.contains(type)) {
+            throw exception(WORKFLOW_NODE_DEBUG_NOT_SUPPORTED, type != null ? type.getName() : node.getType());
+        }
+
+        // 2. 用手填的上游输出执行这个节点
+        AiWorkflowRunExecutor.NodeDebugResult result = workflowRunExecutor.debugNode(TenantContextHolder.getRequiredTenantId(),
+                userId, node, MapUtil.emptyIfNull(reqVO.getState()));
+        return new AiWorkflowNodeDebugRespVO().setInputs(result.inputs()).setOutputs(result.outputs())
+                .setErrorMessage(result.errorMessage()).setDuration(result.duration())
+                .setStatus((result.success() ? AiWorkflowNodeRunStatusEnum.SUCCESS : AiWorkflowNodeRunStatusEnum.FAILED).getStatus());
     }
 
     /**
      * 创建运行并提交执行
      *
      * @param workflowId 工作流编号
+     * @param version    正式运行使用的版本号；草稿调试为空
      * @param graph      本次运行使用的图 JSON
      * @param inputs     调用参数，可为空
      * @param userId     触发用户编号，可为空
      * @return 运行编号
      */
-    private Long createRun(Long workflowId, String graph, Map<String, Object> inputs, Long userId) {
+    private Long createRun(Long workflowId, Integer version, String graph, Map<String, Object> inputs, Long userId) {
         // 1. 完整校验图：不通过时不插入运行，只返回第一处错误，完整列表由校验接口返回
         AiWorkflowRunGraph runGraph = validateGraph(graph);
 
-        // 2. 插入运行：冗余保存本次运行使用的图；调用参数不限制大小，超出 inputs 列容量时由数据库拒绝
-        AiWorkflowRunDO run = new AiWorkflowRunDO().setWorkflowId(workflowId).setGraph(graph)
+        // 2. 插入运行：正式运行只记录版本号，草稿调试保存本次运行使用的图；调用参数不限制大小，超出 inputs 列容量时由数据库拒绝
+        AiWorkflowRunDO run = new AiWorkflowRunDO().setWorkflowId(workflowId).setVersion(version)
+                .setGraph(version == null ? graph : null)
                 .setStatus(AiWorkflowRunStatusEnum.RUNNING.getStatus()).setUserId(userId)
                 .setInputs(inputs != null ? new LinkedHashMap<>(inputs) : new LinkedHashMap<>())
                 .setStartTime(LocalDateTime.now());
@@ -206,7 +236,7 @@ public class AiWorkflowRunServiceImpl implements AiWorkflowRunService {
             throw exception(WORKFLOW_RUN_NOT_WAITING);
         }
         // 1.3 校验表单值：按本次运行图中确认节点的字段
-        AiWorkflowRunGraph runGraph = validateGraph(run.getGraph());
+        AiWorkflowRunGraph runGraph = validateGraph(getWorkflowRunGraph(run));
         AiWorkflowRunGraph.Node node = runGraph.getNodeMap().get(reqVO.getNodeKey());
         if (node == null || !AiWorkflowNodeTypeEnum.CONFIRM.getType().equals(node.getType())) {
             throw exception(WORKFLOW_RUN_NOT_WAITING);
@@ -323,6 +353,32 @@ public class AiWorkflowRunServiceImpl implements AiWorkflowRunService {
             run = workflowRunMapper.selectById(id);
         }
         return run;
+    }
+
+    @Override
+    public AiWorkflowRunDO validateWorkflowRunAccessible(Long id, Long userId, boolean manage) {
+        AiWorkflowRunDO run = validateWorkflowRunExists(id);
+        // 管理员、触发用户本人
+        if (manage || (userId != null && ObjUtil.equal(run.getUserId(), userId))) {
+            return run;
+        }
+        // 工作流的所有者：可以查看、处理他人在自己工作流上触发的运行
+        AiWorkflowDO workflow = workflowService.getWorkflow(run.getWorkflowId());
+        if (workflow != null && userId != null && ObjUtil.equal(workflow.getUserId(), userId)) {
+            return run;
+        }
+        throw exception(WORKFLOW_RUN_NOT_OWNER);
+    }
+
+    @Override
+    public String getWorkflowRunGraph(AiWorkflowRunDO run) {
+        // 草稿调试：图保存在运行上
+        if (run.getVersion() == null) {
+            return run.getGraph();
+        }
+        // 正式运行：按版本号读取，版本发布后不可修改、删除工作流时保留
+        AiWorkflowVersionDO version = workflowService.getWorkflowVersion(run.getWorkflowId(), run.getVersion());
+        return version != null ? version.getGraph() : null;
     }
 
     @Override

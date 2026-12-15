@@ -18,4 +18,8 @@ public class AiAgentDraftGenerateReqVO {
     @Schema(description = "生成所用的模型编号；为空时使用默认对话模型", example = "1")
     private Long modelId;
 
+    @Schema(description = "现有的系统指令；不为空时在它的基础上优化，草稿里的 systemPrompt 是优化后的结果", example = "你是客服助手")
+    @Size(max = 4000, message = "待优化的系统指令长度不能超过 4000 个字符")
+    private String systemPrompt;
+
 }

@@ -334,6 +334,54 @@ public class AiWorkflowGraphParser {
      * 生成音乐：是否纯音乐
      */
     public static final String CONFIG_MAKE_INSTRUMENTAL = "makeInstrumental";
+    /**
+     * MCP 工具：MCP 服务编号，即 ai1_mcp.id
+     */
+    public static final String CONFIG_MCP_ID = "mcpId";
+    /**
+     * MCP 工具：工具名称（MCP 服务侧的原始名称）
+     */
+    public static final String CONFIG_TOOL_NAME = "toolName";
+    /**
+     * MCP 工具、工具：入参 [{name, value}]，value 可以包含引用，整串只是一个引用时保留原始类型
+     */
+    public static final String CONFIG_ARGUMENTS = "arguments";
+    /**
+     * 工具：工具编号，即 ai1_tool.id
+     */
+    public static final String CONFIG_TOOL_ID = "toolId";
+    /**
+     * 消息推送：消息渠道编号，即 ai1_channel.id
+     */
+    public static final String CONFIG_CHANNEL_ID = "channelId";
+    /**
+     * 消息推送：消息内容，可以包含引用
+     */
+    public static final String CONFIG_CONTENT = "content";
+    /**
+     * 意图识别：意图 [{id, name, description}]，每个意图对应一个出口 case:意图编号
+     */
+    public static final String CONFIG_INTENTS = "intents";
+    /**
+     * 意图识别：意图的说明，帮助模型区分
+     */
+    public static final String CONFIG_DESCRIPTION = "description";
+    /**
+     * 意图识别：补充说明，可以包含引用
+     */
+    public static final String CONFIG_INSTRUCTION = "instruction";
+    /**
+     * 大模型、Agent：结构化输出 {enabled, schema}
+     */
+    public static final String CONFIG_STRUCTURED_OUTPUT = "structuredOutput";
+    /**
+     * 结构化输出：是否开启
+     */
+    public static final String CONFIG_ENABLED = "enabled";
+    /**
+     * 结构化输出：JSON Schema 文本，顶层必须是 object
+     */
+    public static final String CONFIG_SCHEMA = "schema";
 
     /**
      * 条件分支的逻辑：全部条件成立
@@ -531,6 +579,26 @@ public class AiWorkflowGraphParser {
      * 思维导图：思维导图记录编号，即 ai1_mind_map.id
      */
     public static final String OUTPUT_MIND_MAP_ID = "mindMapId";
+    /**
+     * MCP 工具、工具：结果文本能解析为 JSON 时的解析结果，否则为 null
+     */
+    public static final String OUTPUT_JSON = "json";
+    /**
+     * 消息推送：是否推送成功
+     */
+    public static final String OUTPUT_SUCCESS = "success";
+    /**
+     * 意图识别：命中的意图名称，没有命中时为空串
+     */
+    public static final String OUTPUT_INTENT = "intent";
+    /**
+     * 意图识别：模型给出的判断理由
+     */
+    public static final String OUTPUT_REASON = "reason";
+    /**
+     * 大模型、Agent：开启结构化输出时，按 JSON Schema 解析出的对象
+     */
+    public static final String OUTPUT_STRUCTURED = "structured";
 
     /**
      * 解析后的画布
@@ -757,6 +825,25 @@ public class AiWorkflowGraphParser {
         for (Object item : nodes) {
             if (item instanceof JSONObject nodeObj && ObjUtil.equals(nodeId, nodeObj.getString("id"))) {
                 return buildNode(nodeId, nodeObj);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 在图中查找开始节点：只做最小解析、不校验，用于 Agent 挂载工作流时读取调用参数
+     *
+     * @param graph 工作流图（JSON 文本），可为空
+     * @return 开始节点；图不是 JSON 对象或没有开始节点时返回 null
+     */
+    public static Node findStartNode(String graph) {
+        JSONObject json = parseJson(graph);
+        if (json == null || !(json.get(NODES_KEY) instanceof JSONArray nodes)) {
+            return null;
+        }
+        for (Object item : nodes) {
+            if (item instanceof JSONObject nodeObj && AiWorkflowNodeTypeEnum.START.getType().equals(nodeObj.getString("type"))) {
+                return buildNode(nodeObj.getString("id"), nodeObj);
             }
         }
         return null;

@@ -2,11 +2,11 @@ package cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech;
 
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.baidu.BaiduSpeechModel;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.doubao.DouBaoSpeechModel;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.minimax.MiniMaxSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.baidu.BaiduTextToSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.doubao.DouBaoTextToSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.minimax.MiniMaxTextToSpeechModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.tencent.api.TencentTtsApi;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.tongyi.TongYiSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.tongyi.TongYiTextToSpeechModel;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.ai.audio.tts.TextToSpeechModel;
@@ -73,7 +73,7 @@ public class AiSpeechLiveSmokeTests {
         String apiKey = secret("AI_SPEECH_TONGYI_API_KEY");
         assumeTrue(apiKey != null, "未配置 AI_SPEECH_TONGYI_API_KEY");
         Path dir = outputDir();
-        TextToSpeechModel model = new TongYiSpeechModel(env("AI_SPEECH_TONGYI_URL"), apiKey, "qwen3-tts-flash");
+        TextToSpeechModel model = new TongYiTextToSpeechModel(env("AI_SPEECH_TONGYI_URL"), apiKey, "qwen3-tts-flash");
         TextToSpeechResponse response = model.call(new TextToSpeechPrompt(SHORT_TEXT, TextToSpeechOptions.builder()
                 .voice(StrUtil.blankToDefault(env("AI_SPEECH_TONGYI_VOICE"), "Cherry")).build()));
         save(dir, "tongyi", response);
@@ -85,7 +85,7 @@ public class AiSpeechLiveSmokeTests {
         assumeTrue(apiKey != null, "未配置 AI_SPEECH_MINIMAX_API_KEY");
         Path dir = outputDir();
         String voice = required("AI_SPEECH_MINIMAX_VOICE");
-        TextToSpeechModel model = new MiniMaxSpeechModel(env("AI_SPEECH_MINIMAX_URL"), apiKey,
+        TextToSpeechModel model = new MiniMaxTextToSpeechModel(env("AI_SPEECH_MINIMAX_URL"), apiKey,
                 StrUtil.blankToDefault(env("AI_SPEECH_MINIMAX_MODEL"), "speech-2.8-hd"));
         TextToSpeechResponse response = model.call(new TextToSpeechPrompt(SHORT_TEXT, TextToSpeechOptions.builder()
                 .voice(voice).format("mp3").speed(1.2).build()));
@@ -98,7 +98,7 @@ public class AiSpeechLiveSmokeTests {
         assumeTrue(apiKey != null, "未配置 AI_SPEECH_DOUBAO_API_KEY");
         Path dir = outputDir();
         String speaker = required("AI_SPEECH_DOUBAO_SPEAKER");
-        TextToSpeechModel model = new DouBaoSpeechModel(env("AI_SPEECH_DOUBAO_URL"), apiKey,
+        TextToSpeechModel model = new DouBaoTextToSpeechModel(env("AI_SPEECH_DOUBAO_URL"), apiKey,
                 StrUtil.blankToDefault(env("AI_SPEECH_DOUBAO_RESOURCE_ID"), "seed-tts-2.0"));
         TextToSpeechResponse response = model.call(new TextToSpeechPrompt(SHORT_TEXT, TextToSpeechOptions.builder()
                 .voice(speaker).format("mp3").speed(1.2).build()));
@@ -111,7 +111,7 @@ public class AiSpeechLiveSmokeTests {
         assumeTrue(apiKey != null, "未配置 AI_SPEECH_BAIDU_API_KEY");
         Path dir = outputDir();
         String voice = required("AI_SPEECH_BAIDU_VOICE");
-        TextToSpeechModel model = new BaiduSpeechModel(env("AI_SPEECH_BAIDU_URL"), apiKey, "baidu-tts");
+        TextToSpeechModel model = new BaiduTextToSpeechModel(env("AI_SPEECH_BAIDU_URL"), apiKey, "baidu-tts");
         TextToSpeechResponse response = model.call(new TextToSpeechPrompt(SHORT_TEXT, TextToSpeechOptions.builder()
                 .voice(voice).format("mp3").speed(1.2).build()));
         save(dir, "baidu", response);
@@ -240,7 +240,7 @@ public class AiSpeechLiveSmokeTests {
     }
 
     private static void save(Path dir, String provider, TextToSpeechResponse response) throws IOException {
-        String format = response.getMetadata().get(AbstractAiSpeechModel.METADATA_FORMAT);
+        String format = response.getMetadata().get(AbstractAiTextToSpeechModel.METADATA_FORMAT);
         StringBuilder diagnostics = new StringBuilder();
         response.getMetadata().entrySet().forEach(entry -> diagnostics.append(entry.getKey()).append('=')
                 .append(entry.getValue()).append(' '));
@@ -250,8 +250,8 @@ public class AiSpeechLiveSmokeTests {
     private static void save(Path dir, String provider, String format, byte[] audio, String diagnostics) throws IOException {
         assertNotNull(audio);
         assertTrue(audio.length > 1024, "音频过小：" + audio.length);
-        assertTrue(AiSpeechUtils.isAudioFormat(audio, format), "音频文件头与格式不一致：" + format);
-        if (AiSpeechUtils.FORMAT_WAV.equals(format)) {
+        assertTrue(AiTextToSpeechUtils.isAudioFormat(audio, format), "音频文件头与格式不一致：" + format);
+        if (AiTextToSpeechUtils.FORMAT_WAV.equals(format)) {
             try {
                 AudioFileFormat fileFormat = AudioSystem.getAudioFileFormat(new ByteArrayInputStream(audio));
                 System.out.println("[" + provider + "] wav 可解析：" + fileFormat.getFormat());
@@ -259,7 +259,7 @@ public class AiSpeechLiveSmokeTests {
                 fail("wav 无法解析：" + ex.getMessage());
             }
         }
-        String extension = AiSpeechUtils.getFileExtension(format);
+        String extension = AiTextToSpeechUtils.getFileExtension(format);
         Path file = dir.resolve(provider + "-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"))
                 + "." + extension);
         Files.write(file, audio);

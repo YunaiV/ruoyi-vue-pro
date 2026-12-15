@@ -111,8 +111,7 @@ public class AiSubAgentToolProvider implements AiToolProvider {
      */
     private Map<String, AiAgentDO> buildCandidates(AiAgentDO agent, Long userId) {
         // 1. 按配置顺序（去重）取开启、对用户可见的子 Agent
-        Map<Long, AiAgentDO> agentMap = new HashMap<>();
-        agentService.getAgentList(agent.getSubAgentIds()).forEach(item -> agentMap.put(item.getId(), item));
+        Map<Long, AiAgentDO> agentMap = agentService.getAgentMap(agent.getSubAgentIds());
         List<AiAgentDO> agents = new ArrayList<>();
         for (Long id : new LinkedHashSet<>(agent.getSubAgentIds())) {
             AiAgentDO item = agentMap.get(id);

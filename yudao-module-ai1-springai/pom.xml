@@ -263,6 +263,11 @@
             <groupId>cn.iocoder.spring-ai</groupId>
             <artifactId>yudao-spring-ai-agent-utils-docker-cli</artifactId>
         </dependency>
+        <dependency>
+            <!-- 沙箱：远程 Runner 经 SSH 执行命令、SFTP 传输文件 -->
+            <groupId>com.github.mwiede</groupId>
+            <artifactId>jsch</artifactId>
+        </dependency>
 
         <!-- LangGraph4j：AI 工作流图引擎 -->
         <dependency>

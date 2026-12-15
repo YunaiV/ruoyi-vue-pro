@@ -11,6 +11,9 @@ import jakarta.validation.Valid;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 
 /**
  * AI Agent Service 接口
@@ -149,6 +152,16 @@ public interface AiAgentService {
      * @return Agent 列表
      */
     List<AiAgentDO> getAgentList(Collection<Long> ids);
+
+    /**
+     * 获得 Agent Map
+     *
+     * @param ids 编号集合
+     * @return Agent Map，key 为编号
+     */
+    default Map<Long, AiAgentDO> getAgentMap(Collection<Long> ids) {
+        return convertMap(getAgentList(ids), AiAgentDO::getId);
+    }
 
     // ========== 资源引用 ==========
 

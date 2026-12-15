@@ -37,11 +37,10 @@ public interface AiSandboxConfigMapper extends BaseMapperX<AiSandboxConfigDO> {
     }
 
     /**
-     * 保存配置：可选字段（镜像、后端参数、工作目录根、闲置回收时间、可用用户）显式写入，允许置空
+     * 保存配置：可选字段（后端参数、工作目录根、闲置回收时间、可用用户）显式写入，允许置空
      */
     default void updateForSave(AiSandboxConfigDO config) {
         update(config, new LambdaUpdateWrapper<AiSandboxConfigDO>().eq(AiSandboxConfigDO::getId, config.getId())
-                .set(config.getImage() == null, AiSandboxConfigDO::getImage, null)
                 .set(config.getBackendConfig() == null, AiSandboxConfigDO::getBackendConfig, null)
                 .set(config.getWorkspaceRoot() == null, AiSandboxConfigDO::getWorkspaceRoot, null)
                 .set(config.getIdleTimeoutSeconds() == null, AiSandboxConfigDO::getIdleTimeoutSeconds, null)

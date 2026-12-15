@@ -381,9 +381,8 @@ public class AiKnowledgeSearchServiceImpl implements AiKnowledgeSearchService {
         }
         // 1. 读取分段及其文档
         List<AiKnowledgeChunkDO> chunks = knowledgeChunkService.getKnowledgeChunkList(chunkIds);
-        Map<Long, AiKnowledgeDocumentDO> documents = new HashMap<>();
-        knowledgeDocumentService.getKnowledgeDocumentList(convertSet(chunks, AiKnowledgeChunkDO::getDocumentId))
-                .forEach(document -> documents.put(document.getId(), document));
+        Map<Long, AiKnowledgeDocumentDO> documents = knowledgeDocumentService.getKnowledgeDocumentMap(
+                convertSet(chunks, AiKnowledgeChunkDO::getDocumentId));
         // 2. 只保留有效的
         for (AiKnowledgeChunkDO chunk : chunks) {
             AiKnowledgeDocumentDO document = documents.get(chunk.getDocumentId());

@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMultiMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 
@@ -44,6 +45,16 @@ public interface AiDramaAssetService {
      * @return 角色列表
      */
     List<AiDramaCharacterDO> getCharacterList(Collection<Long> ids);
+
+    /**
+     * 获得角色 Map
+     *
+     * @param ids 编号
+     * @return 角色 Map，key 为编号
+     */
+    default Map<Long, AiDramaCharacterDO> getCharacterMap(Collection<Long> ids) {
+        return convertMap(getCharacterList(ids), AiDramaCharacterDO::getId);
+    }
 
     /**
      * 创建我的角色：同时创建第 1 个形象
@@ -113,6 +124,16 @@ public interface AiDramaAssetService {
      * @return 角色形象列表
      */
     List<AiDramaCharacterAppearanceDO> getAppearanceList(Collection<Long> ids);
+
+    /**
+     * 获得角色形象 Map
+     *
+     * @param ids 编号
+     * @return 角色形象 Map，key 为编号
+     */
+    default Map<Long, AiDramaCharacterAppearanceDO> getAppearanceMap(Collection<Long> ids) {
+        return convertMap(getAppearanceList(ids), AiDramaCharacterAppearanceDO::getId);
+    }
 
     /**
      * 创建我的角色形象：序号排在该角色已有形象之后

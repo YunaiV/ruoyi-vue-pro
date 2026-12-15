@@ -1,9 +1,11 @@
 package cn.iocoder.yudao.module.ai1.service.sandbox.bo;
 
+import cn.iocoder.yudao.module.ai1.dal.dataobject.sandbox.AiSandboxConfigDO;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import lombok.ToString;
 import org.springaicommunity.agent.common.exec.ExecHandle;
 
 import java.nio.file.Path;
@@ -39,6 +41,11 @@ public class AiSandboxRuntimeBO {
      * 枚举 {@link cn.iocoder.yudao.module.ai1.enums.sandbox.AiSandboxBackendTypeEnum}
      */
     private Integer backendType;
+    /**
+     * 远程 Runner 的连接配置：含凭据，只在服务内装配 Shell 执行器时使用，不输出到日志与响应；其它后端为空
+     */
+    @ToString.Exclude
+    private AiSandboxConfigDO.BackendConfig remoteConfig;
     /**
      * 沙箱实例编号
      */

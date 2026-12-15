@@ -12,7 +12,6 @@ import org.springframework.core.env.StandardEnvironment;
 
 import java.net.URI;
 import java.util.*;
-import java.util.regex.Pattern;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.API_CONFIG_PLACEHOLDER_NOT_RESOLVED;
@@ -35,42 +34,6 @@ public class AiCommonUtils {
      * 请求 Header 的会话占位符：发起对话时替换为当前会话编号
      */
     public static final String SESSION_HEADER_PLACEHOLDER = "{session}";
-
-    /**
-     * 完整的 Spring 环境变量占位符，例如 ${OPENAI_API_KEY}；不含默认值，不是密钥本身，可以原样返回
-     */
-    private static final Pattern ENV_PLACEHOLDER = Pattern.compile("^\\$\\{[a-zA-Z_][a-zA-Z0-9_.-]*}$");
-    /**
-     * 密钥脱敏的掩码
-     */
-    private static final String API_KEY_MASK = "******";
-
-    /**
-     * 密钥脱敏：保留前 3 位、后 4 位；8 位及以下全部隐藏；完整的 ${ENV} 占位符原样返回
-     *
-     * @param apiKey 密钥
-     * @return 脱敏后的密钥
-     */
-    public static String maskApiKey(String apiKey) {
-        if (StrUtil.isEmpty(apiKey) || ENV_PLACEHOLDER.matcher(apiKey).matches()) {
-            return apiKey;
-        }
-        if (apiKey.length() <= 8) {
-            return API_KEY_MASK;
-        }
-        return apiKey.substring(0, 3) + API_KEY_MASK + apiKey.substring(apiKey.length() - 4);
-    }
-
-    /**
-     * 判断提交的密钥是否表示"不修改"：为空，或等于原密钥的脱敏值
-     *
-     * @param submitted 提交的密钥
-     * @param original  原密钥
-     * @return 是否不修改
-     */
-    public static boolean isApiKeyUnchanged(String submitted, String original) {
-        return StrUtil.isEmpty(submitted) || submitted.equals(maskApiKey(original));
-    }
 
     /**
      * 判断资源（技能、MCP、知识库）是否公开可用：启用，且已公开

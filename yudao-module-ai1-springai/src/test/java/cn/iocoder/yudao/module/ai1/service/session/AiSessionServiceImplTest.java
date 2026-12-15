@@ -6,6 +6,7 @@ import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.session.AiSession
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.session.AiSessionPageReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.session.AiSessionUpdateModelReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.session.AiSessionUpdateMyReqVO;
+import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.workspace.AiSessionWorkspaceRespVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionDO;
@@ -21,6 +22,7 @@ import cn.iocoder.yudao.module.ai1.service.knowledge.AiKnowledgeChunkService;
 import cn.iocoder.yudao.module.ai1.service.knowledge.AiKnowledgeDocumentService;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai1.service.safety.AiSensitiveWordConfigService;
+import cn.iocoder.yudao.module.ai1.service.sandbox.AiSandboxInstanceService;
 import cn.iocoder.yudao.module.ai1.service.session.bo.AiSessionSubAgentChainBO;
 import cn.iocoder.yudao.module.ai1.service.session.runtime.AiSessionEventManager;
 import cn.iocoder.yudao.module.ai1.service.session.runtime.AiSessionStreamRuntime;
@@ -32,14 +34,18 @@ import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.redisson.api.RLock;
+import org.redisson.api.RedissonClient;
 import org.redisson.client.RedisTimeoutException;
 import org.springframework.context.annotation.Import;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -58,6 +64,7 @@ import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.AGENT_NOT_EXI
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SESSION_MESSAGE_COMPACTING;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SESSION_NOT_EXISTS;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SESSION_SUB_AGENT_READ_ONLY;
+import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SESSION_WORKSPACE_UNAVAILABLE;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -102,6 +109,10 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
     private AiSessionStreamRuntime sessionStreamRuntime;
     @MockitoBean
     private AiSessionEventManager sessionEventManager;
+    @MockitoBean
+    private AiSandboxInstanceService sandboxInstanceService;
+    @MockitoBean
+    private RedissonClient redissonClient;
 
     @Test
     public void testCreateSessionMy_success() {
@@ -447,6 +458,77 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
         return session.getId();
     }
 
+    // ========== 工作空间 ==========
+
+    @Test
+    public void testGetSessionWorkspaceMy_noWorkspace() {
+        // mock 数据：智能体开启了代码沙箱，会话还没有使用过沙箱
+        Long id = sessionService.createSessionMy(USER_ID, new AiSessionCreateMyReqVO().setAgentId(AGENT_ID));
+        when(agentService.getAgent(AGENT_ID)).thenReturn(new AiAgentDO().setId(AGENT_ID).setSandboxConfigId(1L));
+
+        // 调用
+        AiSessionWorkspaceRespVO respVO = sessionService.getSessionWorkspaceMy(USER_ID, id);
+        // 断言：不可用、可上传、空列表；不创建工作目录
+        assertFalse(respVO.getAvailable());
+        assertTrue(respVO.getWritable());
+        assertNull(respVO.getReason());
+        assertTrue(respVO.getFiles().isEmpty());
+        verify(sandboxInstanceService).getSessionWorkspace(any(), any(), eq(false));
+        verify(sandboxInstanceService, never()).getSessionWorkspace(any(), any(), eq(true));
+    }
+
+    @Test
+    public void testGetSessionWorkspaceMy_notOwner() {
+        // mock 数据
+        Long id = sessionService.createSessionMy(USER_ID, new AiSessionCreateMyReqVO().setAgentId(AGENT_ID));
+
+        // 调用，并断言异常：其他用户的会话
+        assertServiceException(() -> sessionService.getSessionWorkspaceMy(200L, id), SESSION_NOT_EXISTS);
+        verifyNoInteractions(sandboxInstanceService);
+    }
+
+    @Test
+    public void testUploadSessionWorkspaceFileMy_subAgentReadOnly() {
+        // mock 数据：子 Agent 会话只读
+        Long rootId = sessionService.createSessionMy(USER_ID, new AiSessionCreateMyReqVO().setAgentId(AGENT_ID));
+        Long childId = insertSubAgentSession(USER_ID, rootId);
+
+        // 调用，并断言异常
+        assertServiceException(() -> sessionService.uploadSessionWorkspaceFileMy(USER_ID, childId, null,
+                new MockMultipartFile("file", "a.txt", null, "a".getBytes(StandardCharsets.UTF_8)), false),
+                SESSION_SUB_AGENT_READ_ONLY);
+        verifyNoInteractions(sandboxInstanceService, redissonClient);
+    }
+
+    @Test
+    public void testUploadSessionWorkspaceFileMy_generating() throws Exception {
+        // mock 数据：会话还没有沙箱实例，回复生成中
+        Long id = sessionService.createSessionMy(USER_ID, new AiSessionCreateMyReqVO().setAgentId(AGENT_ID));
+        insertMessage(id, AiSessionMessageRoleEnum.ASSISTANT, AiSessionMessageStatusEnum.GENERATING, null);
+        // mock 方法：取得会话级的锁
+        RLock lock = mock(RLock.class);
+        when(redissonClient.getLock(anyString())).thenReturn(lock);
+        when(lock.tryLock(anyLong(), any(TimeUnit.class))).thenReturn(true);
+
+        // 调用，并断言异常：不抢着分配实例，提示稍后再试
+        assertServiceException(() -> sessionService.uploadSessionWorkspaceFileMy(USER_ID, id, null,
+                new MockMultipartFile("file", "a.txt", null, "a".getBytes(StandardCharsets.UTF_8)), false),
+                SESSION_WORKSPACE_UNAVAILABLE, "回复生成中，工作目录正在准备，请稍后重试");
+        // 断言：释放锁，不分配实例
+        verify(lock).unlock();
+        verify(sandboxInstanceService, never()).getSessionWorkspace(any(), any(), eq(true));
+    }
+
+    @Test
+    public void testGetSessionWorkspaceFileMy_unavailable() {
+        // mock 数据：会话还没有工作目录
+        Long id = sessionService.createSessionMy(USER_ID, new AiSessionCreateMyReqVO().setAgentId(AGENT_ID));
+
+        // 调用，并断言异常
+        assertServiceException(() -> sessionService.getSessionWorkspaceFileMy(USER_ID, id, "a.txt"),
+                SESSION_WORKSPACE_UNAVAILABLE, "会话还没有工作目录");
+    }
+
     @Test
     public void testLockSession() {
         // mock 数据
@@ -603,7 +685,7 @@ public class AiSessionServiceImplTest extends BaseDbUnitTest {
         insertMessage(generating.getId(), AiSessionMessageRoleEnum.ASSISTANT, AiSessionMessageStatusEnum.GENERATING, null);
         AiSessionDO sync = insertSession(root.getId(), null);
         insertMessage(sync.getId(), AiSessionMessageRoleEnum.ASSISTANT, AiSessionMessageStatusEnum.SUCCESS, "同步结果");
-        when(agentService.getAgentList(any())).thenReturn(List.of(new AiAgentDO().setId(CHILD_AGENT_ID).setName("调研")));
+        when(agentService.getAgentMap(any())).thenReturn(Map.of(CHILD_AGENT_ID, new AiAgentDO().setId(CHILD_AGENT_ID).setName("调研")));
 
         List<AiSessionMessageDO.Notice> notices = sessionService.consumeSubAgentNoticeList(root.getId(), reply.getId());
 

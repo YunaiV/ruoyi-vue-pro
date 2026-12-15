@@ -25,6 +25,15 @@ public class AiWorkflowPageReqVO extends PageParam {
     @InEnum(CommonStatusEnum.class)
     private Integer status;
 
+    @Schema(description = "是否公开到工作流广场", example = "true")
+    private Boolean publicStatus;
+
+    @Schema(description = "是否已发布：true 只查有线上版本的，false 只查还没有发布的", example = "true")
+    private Boolean published;
+
+    @Schema(description = "所属用户编号", hidden = true)
+    private Long userId;
+
     @Schema(description = "创建时间")
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
     private LocalDateTime[] createTime;

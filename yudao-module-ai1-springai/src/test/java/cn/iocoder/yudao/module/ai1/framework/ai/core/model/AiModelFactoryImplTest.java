@@ -10,19 +10,19 @@ import cn.iocoder.yudao.module.ai1.framework.ai.core.asr.baidu.BaiduTranscriptio
 import cn.iocoder.yudao.module.ai1.framework.ai.core.asr.deepseek.DeepSeekTranscriptionModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.asr.tencent.TencentTranscriptionModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.asr.tongyi.TongYiTranscriptionModel;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.baidu.BaiduSpeechModel;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.deepseek.DeepSeekSpeechModel;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.doubao.DouBaoSpeechModel;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.minimax.MiniMaxSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.baidu.BaiduTextToSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.deepseek.DeepSeekTextToSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.doubao.DouBaoTextToSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.minimax.MiniMaxTextToSpeechModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.moonshot.MoonshotChatModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.openai.OpenAiDelegateChatModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.openai.OpenAiResponsesDelegateChatModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.openai.OpenAiResponsesSseFixture;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AbstractAiSpeechModel;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiSpeechModel;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.tencent.TencentSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AbstractAiTextToSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiTextToSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.tencent.TencentTextToSpeechModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.tencent.api.TencentTtsApi;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.tongyi.TongYiSpeechModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.model.tongyi.TongYiTextToSpeechModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.ocr.OcrException;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.ocr.OcrModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.rerank.CompatibleRerankModel;
@@ -273,26 +273,26 @@ public class AiModelFactoryImplTest {
 
     @Test
     public void testGetOrCreateTextToSpeechModel() {
-        assertInstanceOf(TongYiSpeechModel.class, modelFactory.getOrCreateTextToSpeechModel(
+        assertInstanceOf(TongYiTextToSpeechModel.class, modelFactory.getOrCreateTextToSpeechModel(
                 AiPlatformEnum.ALIBABA, "speech-factory-key-1", URL, "qwen3-tts-flash"));
-        assertInstanceOf(MiniMaxSpeechModel.class, modelFactory.getOrCreateTextToSpeechModel(
+        assertInstanceOf(MiniMaxTextToSpeechModel.class, modelFactory.getOrCreateTextToSpeechModel(
                 AiPlatformEnum.MINIMAX, "speech-factory-key-1", URL, "speech-2.8-hd"));
-        assertInstanceOf(DouBaoSpeechModel.class, modelFactory.getOrCreateTextToSpeechModel(
+        assertInstanceOf(DouBaoTextToSpeechModel.class, modelFactory.getOrCreateTextToSpeechModel(
                 AiPlatformEnum.BYTEDANCE, "speech-factory-key-1", URL, "seed-tts-2.0"));
-        assertInstanceOf(BaiduSpeechModel.class, modelFactory.getOrCreateTextToSpeechModel(
+        assertInstanceOf(BaiduTextToSpeechModel.class, modelFactory.getOrCreateTextToSpeechModel(
                 AiPlatformEnum.BAIDU, "speech-factory-key-1", URL, "baidu-tts"));
-        // 腾讯云：原生为异步任务，由 TencentSpeechModel 统一为“提交并得到音频”
-        assertInstanceOf(TencentSpeechModel.class, modelFactory.getOrCreateTextToSpeechModel(
+        // 腾讯云：原生为异步任务，由 TencentTextToSpeechModel 统一为“提交并得到音频”
+        assertInstanceOf(TencentTextToSpeechModel.class, modelFactory.getOrCreateTextToSpeechModel(
                 AiPlatformEnum.TENCENT, "AKIDspeech|speechKey", null, "tencent-tts"));
-        assertInstanceOf(DeepSeekSpeechModel.class, modelFactory.getOrCreateTextToSpeechModel(
+        assertInstanceOf(DeepSeekTextToSpeechModel.class, modelFactory.getOrCreateTextToSpeechModel(
                 AiPlatformEnum.DEEPSEEK, "speech-factory-key-1", URL, "deepseek-tts"));
 
         // 相同配置复用实例；不同模型是不同实例，模型绑定在实例上
-        AbstractAiSpeechModel hd = (AbstractAiSpeechModel) modelFactory.getOrCreateTextToSpeechModel(
+        AbstractAiTextToSpeechModel hd = (AbstractAiTextToSpeechModel) modelFactory.getOrCreateTextToSpeechModel(
                 AiPlatformEnum.MINIMAX, "speech-factory-key-2", URL, "speech-2.8-hd");
         assertSame(hd, modelFactory.getOrCreateTextToSpeechModel(
                 AiPlatformEnum.MINIMAX, "speech-factory-key-2", URL, "speech-2.8-hd"));
-        AiSpeechModel turbo = modelFactory.getOrCreateTextToSpeechModel(
+        AiTextToSpeechModel turbo = modelFactory.getOrCreateTextToSpeechModel(
                 AiPlatformEnum.MINIMAX, "speech-factory-key-2", URL, "speech-2.8-turbo");
         assertNotSame(hd, turbo);
         assertEquals("speech-2.8-hd", hd.getModel());

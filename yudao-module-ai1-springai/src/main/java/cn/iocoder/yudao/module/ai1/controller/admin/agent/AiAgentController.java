@@ -73,6 +73,7 @@ public class AiAgentController {
         if (ObjUtil.notEqual(agent.getUserId(), userId)
                 && !securityFrameworkService.hasPermission(AiPermissionConstants.AGENT_UPDATE)) {
             respVO.setSystemPrompt(null);
+            respVO.setA2aConfig(null);
         }
         return success(respVO);
     }
@@ -123,7 +124,8 @@ public class AiAgentController {
                 .setUserId(agent.getUserId()).setPublicStatus(agent.getPublicStatus())
                 .setModelId(agent.getModelId()).setWelcomeMessage(agent.getWelcomeMessage())
                 .setPresetQuestions(agent.getPresetQuestions()).setWebSearchEnabled(agent.getWebSearchEnabled())
-                .setMemoryEnabled(agent.getMemoryEnabled())));
+                .setMemoryEnabled(agent.getMemoryEnabled()).setShowToolProcess(agent.getShowToolProcess())
+                .setAgentMode(agent.getAgentMode())));
     }
 
     // ========== Agent 管理 ==========
@@ -174,7 +176,10 @@ public class AiAgentController {
     }
 
     private PageResult<AiAgentRespVO> buildAgentPage(PageResult<AiAgentDO> pageResult) {
-        return new PageResult<>(buildAgentRespVOList(pageResult.getList()), pageResult.getTotal());
+        // 列表不返回远端 A2A 的连接配置：其中有鉴权请求头
+        List<AiAgentRespVO> list = buildAgentRespVOList(pageResult.getList());
+        list.forEach(agent -> agent.setA2aConfig(null));
+        return new PageResult<>(list, pageResult.getTotal());
     }
 
     private List<AiAgentRespVO> buildAgentRespVOList(List<AiAgentDO> list) {
