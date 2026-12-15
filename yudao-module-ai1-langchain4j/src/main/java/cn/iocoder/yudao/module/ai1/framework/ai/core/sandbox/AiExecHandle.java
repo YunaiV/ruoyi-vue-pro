@@ -5,7 +5,6 @@ package cn.iocoder.yudao.module.ai1.framework.ai.core.sandbox;
  *
  * @author 芋道源码
  */
-// TODO @AI：为什么 spring ai 没有噢？需要对齐么？
 public interface AiExecHandle {
 
     /**

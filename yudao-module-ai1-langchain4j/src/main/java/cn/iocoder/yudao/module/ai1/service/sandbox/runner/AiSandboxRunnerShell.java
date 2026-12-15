@@ -2,7 +2,7 @@ package cn.iocoder.yudao.module.ai1.service.sandbox.runner;
 
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.system.SystemUtil;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.sandbox.AiLocalExecBackend;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.sandbox.local.AiLocalExecBackend;
 
 import java.nio.file.Files;
 import java.nio.file.Path;

@@ -56,7 +56,7 @@ import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.*;
  * 1. 请求结构（必填、长度、枚举、Docker 镜像格式、远程连接字段）由 {@link AiSandboxConfigSaveReqVO} 校验；
  *    这里校验依赖部署与运行环境的部分：Runner 开关、工作目录根的路径规则与部署基准、名称唯一、可用用户、远程认证凭据
  * 2. 执行后端创建后不能修改；Runner 不保存闲置回收时间，也不开启复用；本机 Runner 不保存后端参数，远程 Runner 只保存 SSH 连接
- * 3. 远程 Runner 的密码、私钥只写不回显：修改、测试时留空，且主机、端口、用户名、认证方式、主机指纹都未变才沿用已保存的
+ * 3. 远程 Runner 只保存当前认证方式的密码或私钥；保存、测试都以请求里的为准，不沿用已保存的，避免旧凭据被带到新的目标主机
  * 4. 测试只做探测：Docker 用临时容器读写探测目录，本机 Runner 用宿主机 Shell 执行一条命令，远程 Runner 按主机指纹连接远程主机，均不保存配置
  *
  * @author 芋道源码
@@ -101,7 +101,7 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
     public Long createSandboxConfig(AiSandboxConfigSaveReqVO createReqVO) {
         // 1. 校验
         AiSandboxConfigDO config = buildSandboxConfig(createReqVO).setId(null);
-        validateSandboxConfig(config, null);
+        validateSandboxConfig(config);
 
         // 2. 插入
         sandboxConfigMapper.insert(config);
@@ -116,7 +116,7 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
             throw exception(SANDBOX_CONFIG_BACKEND_TYPE_LOCKED);
         }
         AiSandboxConfigDO updateObj = buildSandboxConfig(updateReqVO);
-        validateSandboxConfig(updateObj, config);
+        validateSandboxConfig(updateObj);
 
         // 2. 更新：可选字段显式写入，允许置空
         sandboxConfigMapper.updateForSave(updateObj);
@@ -286,9 +286,9 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
     public AiSandboxConfigTestRespVO testSandboxConfig(AiSandboxConfigSaveReqVO reqVO) {
         long startTime = System.currentTimeMillis();
         AiSandboxConfigTestRespVO respVO = new AiSandboxConfigTestRespVO().setSuccess(false);
-        // 1. 校验表单：与保存一致，只校验字段，不校验名称唯一、可用用户；带编号时按同样的规则沿用已保存的远程凭据
+        // 1. 校验表单：与保存一致，只校验字段，不校验名称唯一、可用用户
         AiSandboxConfigDO config = buildSandboxConfig(reqVO);
-        validateSandboxConfigFields(config, reqVO.getId() != null ? sandboxConfigMapper.selectById(reqVO.getId()) : null);
+        validateSandboxConfigFields(config);
 
         // 2. 工作目录根：基准下直属的真实目录，且可以创建子目录
         Path probeDirectory;
@@ -370,7 +370,7 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
      * 测试远程 Runner：按主机指纹校验后登录远程主机并探测；失败原因由 SSH 客户端脱敏，不含凭据
      *
      * @param respVO        测试结果，在其上写入结论
-     * @param backendConfig 远程连接，凭据已补全
+     * @param backendConfig 远程连接
      * @return 测试结果
      */
     private static AiSandboxConfigTestRespVO testRunnerRemote(AiSandboxConfigTestRespVO respVO, AiSandboxConfigDO.BackendConfig backendConfig) {
@@ -405,12 +405,11 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
     /**
      * 校验保存的沙箱配置：字段、名称唯一、可用用户，以及开启时的前提
      *
-     * @param config    由请求构建的配置；编号新增时为 null
-     * @param oldConfig 已保存的配置，用于沿用远程凭据；新增时为 null
+     * @param config 由请求构建的配置；编号新增时为 null
      */
-    private void validateSandboxConfig(AiSandboxConfigDO config, AiSandboxConfigDO oldConfig) {
+    private void validateSandboxConfig(AiSandboxConfigDO config) {
         // 1. 字段：执行后端、工作目录根、远程认证凭据
-        validateSandboxConfigFields(config, oldConfig);
+        validateSandboxConfigFields(config);
         // 2. 名称同租户唯一
         AiSandboxConfigDO sameName = sandboxConfigMapper.selectByName(config.getName());
         if (sameName != null && ObjUtil.notEqual(sameName.getId(), config.getId())) {
@@ -429,10 +428,9 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
     /**
      * 校验依赖部署与运行环境的字段，保存与测试共用；必填、长度、镜像格式等请求结构已由 VO 校验
      *
-     * @param config    由请求构建的配置；远程 Runner 补全后的凭据写回其中
-     * @param oldConfig 已保存的配置，用于沿用远程凭据；可为 null
+     * @param config 由请求构建的配置
      */
-    private void validateSandboxConfigFields(AiSandboxConfigDO config, AiSandboxConfigDO oldConfig) {
+    private void validateSandboxConfigFields(AiSandboxConfigDO config) {
         // 1. 执行后端：已接入；Runner 需要部署配置显式开启
         validateBackendType(config);
         // 2.1 工作目录根：按当前宿主机的文件系统规则，须是绝对路径、规范化后不变；
@@ -453,9 +451,9 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
         if (rootReason != null) {
             throw exception(SANDBOX_CONFIG_WORKSPACE_ROOT_OUT_OF_BASE, rootReason);
         }
-        // 3. 远程 Runner：认证凭据
+        // 3. 远程 Runner：须填写当前认证方式的凭据
         if (AiSandboxBackendTypeEnum.isRunnerRemote(config.getBackendType())) {
-            resolveRemoteCredential(config, oldConfig);
+            validateRemoteCredential(config.getBackendConfig());
         }
     }
 
@@ -474,42 +472,15 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
     }
 
     /**
-     * 补全并校验远程 Runner 的认证凭据：只保留当前认证方式的凭据；请求留空时，仅在主机、端口、用户名、认证方式、主机指纹
-     * 都与已保存的一致时沿用已保存的，任一项变化都须重新填写，避免把已保存的凭据发往新的目的地
-     *
-     * @param config    由请求构建的远程 Runner 配置，补全后的凭据写回其中
-     * @param oldConfig 已保存的配置；新增、或测试未传编号时为 null
-     */
-    private static void resolveRemoteCredential(AiSandboxConfigDO config, AiSandboxConfigDO oldConfig) {
-        AiSandboxConfigDO.BackendConfig backendConfig = config.getBackendConfig();
-        boolean password = AiSandboxSshAuthTypeEnum.isPassword(backendConfig.getAuthType());
-        String credential = password ? backendConfig.getPassword() : backendConfig.getPrivateKey();
-        if (StrUtil.isEmpty(credential) && isSameRemoteTarget(backendConfig, oldConfig)) {
-            credential = password ? oldConfig.getBackendConfig().getPassword() : oldConfig.getBackendConfig().getPrivateKey();
-        }
-        if (StrUtil.isEmpty(credential)) {
-            throw exception(SANDBOX_CONFIG_REMOTE_CREDENTIAL_REQUIRED, password ? "登录密码" : "私钥");
-        }
-        backendConfig.setPassword(password ? credential : null).setPrivateKey(password ? null : credential);
-    }
-
-    /**
-     * 判断是否与已保存的远程 Runner 是同一目的地：主机、端口、用户名、认证方式、主机指纹都一致
+     * 校验远程 Runner 填写了当前认证方式的凭据：密码或私钥
      *
      * @param backendConfig 由请求构建的远程连接
-     * @param oldConfig     已保存的配置，可为 null
-     * @return 是否同一目的地
      */
-    private static boolean isSameRemoteTarget(AiSandboxConfigDO.BackendConfig backendConfig, AiSandboxConfigDO oldConfig) {
-        if (oldConfig == null || !AiSandboxBackendTypeEnum.isRunnerRemote(oldConfig.getBackendType())
-                || oldConfig.getBackendConfig() == null) {
-            return false;
+    private static void validateRemoteCredential(AiSandboxConfigDO.BackendConfig backendConfig) {
+        boolean password = AiSandboxSshAuthTypeEnum.isPassword(backendConfig.getAuthType());
+        if (StrUtil.isEmpty(password ? backendConfig.getPassword() : backendConfig.getPrivateKey())) {
+            throw exception(SANDBOX_CONFIG_REMOTE_CREDENTIAL_REQUIRED, password ? "登录密码" : "私钥");
         }
-        AiSandboxConfigDO.BackendConfig old = oldConfig.getBackendConfig();
-        return ObjUtil.equal(backendConfig.getHost(), old.getHost()) && ObjUtil.equal(backendConfig.getPort(), old.getPort())
-                && ObjUtil.equal(backendConfig.getUsername(), old.getUsername())
-                && ObjUtil.equal(backendConfig.getAuthType(), old.getAuthType())
-                && ObjUtil.equal(backendConfig.getHostKeyFingerprint(), old.getHostKeyFingerprint());
     }
 
     /**
@@ -526,7 +497,8 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
 
     /**
      * 由请求构建配置：去掉名称、镜像、工作目录根两端的空白，可用用户去空去重；工具开关为空时默认开启，允许执行的命令去重；
-     * Docker 补默认的闲置回收时间，只保存容器字段；远程 Runner 只保存 SSH 字段，端口默认 22；本机 Runner 不保存后端参数
+     * Docker 补默认的闲置回收时间，只保存容器字段；远程 Runner 只保存 SSH 字段，端口默认 22，凭据只保留当前认证方式的一项；
+     * 本机 Runner 不保存后端参数
      *
      * @param reqVO 保存、测试的请求
      * @return 配置；编号沿用请求
@@ -553,11 +525,13 @@ public class AiSandboxConfigServiceImpl implements AiSandboxConfigService {
                             .cpus(backendConfig.getCpus()).memoryMb(backendConfig.getMemoryMb()).pidsLimit(backendConfig.getPidsLimit())
                             .networkEnabled(backendConfig.getNetworkEnabled()).build());
         }
-        // 2.2 远程 Runner：只保存 SSH 字段，端口默认 22
+        // 2.2 远程 Runner：只保存 SSH 字段，端口默认 22；凭据只保留当前认证方式的一项
         if (AiSandboxBackendTypeEnum.isRunnerRemote(reqVO.getBackendType())) {
+            boolean password = AiSandboxSshAuthTypeEnum.isPassword(backendConfig.getAuthType());
             return config.setIdleTimeoutSeconds(null).setBackendConfig(AiSandboxConfigDO.BackendConfig.builder().host(StrUtil.trim(backendConfig.getHost()))
                     .port(ObjUtil.defaultIfNull(backendConfig.getPort(), AiSandboxSshClient.DEFAULT_PORT)).username(StrUtil.trim(backendConfig.getUsername()))
-                    .authType(backendConfig.getAuthType()).password(backendConfig.getPassword()).privateKey(backendConfig.getPrivateKey())
+                    .authType(backendConfig.getAuthType()).password(password ? backendConfig.getPassword() : null)
+                    .privateKey(password ? null : backendConfig.getPrivateKey())
                     .hostKeyFingerprint(StrUtil.trim(backendConfig.getHostKeyFingerprint())).build());
         }
         // 2.3 本机 Runner：不保存后端参数

@@ -108,10 +108,6 @@ public class AiModelProviderServiceImpl implements AiModelProviderService {
 
     @Override
     public Long createModelProvider(AiModelProviderSaveReqVO createReqVO) {
-        // 校验密钥：创建时必填
-        if (StrUtil.isEmpty(createReqVO.getApiKey())) {
-            throw exception(MODEL_PROVIDER_API_KEY_REQUIRED);
-        }
         // 插入
         AiModelProviderDO provider = BeanUtils.toBean(createReqVO, AiModelProviderDO.class)
                 .setHeaders(AiCommonUtils.normalizeHeaders(createReqVO.getHeaders()));
@@ -133,10 +129,6 @@ public class AiModelProviderServiceImpl implements AiModelProviderService {
         // 2. 更新：可空字段（地址、请求头、备注、头像）传 null 表示清空
         AiModelProviderDO updateObj = BeanUtils.toBean(updateReqVO, AiModelProviderDO.class)
                 .setHeaders(AiCommonUtils.normalizeHeaders(updateReqVO.getHeaders()));
-        // 密钥留空或传回脱敏值时，不修改
-        if (AiCommonUtils.isApiKeyUnchanged(updateReqVO.getApiKey(), provider.getApiKey())) {
-            updateObj.setApiKey(null);
-        }
         modelProviderMapper.updateForSave(updateObj);
 
         // 3. 平台变化时，同步到其下的模型：模型的平台随供应商

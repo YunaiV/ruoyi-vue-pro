@@ -49,6 +49,13 @@ public interface AiPermissionConstants {
      */
     String MCP_STDIO = "ai1:mcp:stdio";
 
+    // ========== 模型供应商 ==========
+
+    /**
+     * 模型供应商更新：拥有该权限的用户可查看完整的密钥、请求头
+     */
+    String MODEL_PROVIDER_UPDATE = "ai1:model-provider:update";
+
     // ========== 工具 ==========
 
     /**

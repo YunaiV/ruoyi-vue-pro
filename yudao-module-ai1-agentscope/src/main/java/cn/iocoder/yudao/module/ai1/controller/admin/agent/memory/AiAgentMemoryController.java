@@ -29,7 +29,6 @@ import java.util.List;
 import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
@@ -129,8 +128,7 @@ public class AiAgentMemoryController {
         if (CollUtil.isEmpty(list)) {
             return Collections.emptyList();
         }
-        Map<Long, AiAgentDO> agentMap = convertMap(agentService.getAgentList(convertSet(list, AiAgentMemoryDO::getAgentId)),
-                AiAgentDO::getId);
+        Map<Long, AiAgentDO> agentMap = agentService.getAgentMap(convertSet(list, AiAgentMemoryDO::getAgentId));
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(convertSet(list, AiAgentMemoryDO::getUserId));
         return BeanUtils.toBean(list, AiAgentMemoryRespVO.class, respVO -> {
             MapUtils.findAndThen(agentMap, respVO.getAgentId(), agent -> respVO.setAgentName(agent.getName()));

@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.ai1.util;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.io.FileUtil;
+import cn.hutool.core.io.IORuntimeException;
 import cn.hutool.core.io.IoUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.workspace.AiSessionWorkspaceRespVO;
@@ -175,30 +177,31 @@ public class AiSessionWorkspaceUtils {
     // ==================== 列出 ====================
 
     /**
-     * 列出会话目录下的文件与目录：不跟随、不展示符号链接；按路径排序
+     * 列出会话目录下的全部文件与目录：不跟随、不展示符号链接；按路径排序
      *
-     * @param root     会话目录
-     * @param maxCount 最多返回的条数
-     * @param files    结果
-     * @return 是否超出上限、只返回了一部分
+     * @param root 会话目录
+     * @return 文件与目录
      */
-    public static boolean listFiles(Path root, int maxCount, List<AiSessionWorkspaceRespVO.File> files) {
-        boolean[] truncated = new boolean[1];
+    public static List<AiSessionWorkspaceRespVO.File> listFiles(Path root) {
+        List<AiSessionWorkspaceRespVO.File> files = new ArrayList<>();
         try {
             Files.walkFileTree(root, EnumSet.noneOf(FileVisitOption.class), LIST_MAX_DEPTH, new SimpleFileVisitor<Path>() {
 
                 @Override
                 public FileVisitResult preVisitDirectory(Path directory, BasicFileAttributes attributes) {
-                    return directory.equals(root) || add(directory, attributes) ? FileVisitResult.CONTINUE : FileVisitResult.TERMINATE;
+                    if (!directory.equals(root)) {
+                        add(directory, attributes);
+                    }
+                    return FileVisitResult.CONTINUE;
                 }
 
                 @Override
                 public FileVisitResult visitFile(Path file, BasicFileAttributes attributes) {
                     // 符号链接、设备等不展示；到达最大层级的目录在这里出现，只展示目录本身
-                    if (!attributes.isRegularFile() && !attributes.isDirectory()) {
-                        return FileVisitResult.CONTINUE;
+                    if (attributes.isRegularFile() || attributes.isDirectory()) {
+                        add(file, attributes);
                     }
-                    return add(file, attributes) ? FileVisitResult.CONTINUE : FileVisitResult.TERMINATE;
+                    return FileVisitResult.CONTINUE;
                 }
 
                 @Override
@@ -208,18 +211,13 @@ public class AiSessionWorkspaceUtils {
                 }
 
                 /**
-                 * 加入一个文件或目录；达到数量上限时标记截断，并返回 false 结束遍历
+                 * 加入一个文件或目录
                  */
-                private boolean add(Path path, BasicFileAttributes attributes) {
-                    if (files.size() >= maxCount) {
-                        truncated[0] = true;
-                        return false;
-                    }
+                private void add(Path path, BasicFileAttributes attributes) {
                     files.add(new AiSessionWorkspaceRespVO.File().setPath(getRelativePath(root, path))
                             .setDirectory(attributes.isDirectory())
                             .setSize(attributes.isDirectory() ? null : attributes.size())
                             .setUpdateTime(LocalDateTime.ofInstant(attributes.lastModifiedTime().toInstant(), ZoneId.systemDefault())));
-                    return true;
                 }
 
             });
@@ -228,7 +226,7 @@ public class AiSessionWorkspaceUtils {
             throw exception(SESSION_WORKSPACE_FILE_OPERATE_FAIL, "读取目录失败");
         }
         files.sort(Comparator.comparing(AiSessionWorkspaceRespVO.File::getPath));
-        return truncated[0];
+        return files;
     }
 
     // ==================== 写入 ====================
@@ -266,48 +264,35 @@ public class AiSessionWorkspaceUtils {
     }
 
     /**
-     * 写入文件：同名文件覆盖，同名位置是目录时拒绝
+     * 流式写入文件：同名文件覆盖，同名位置是目录时拒绝；写入失败时删除写了一半的文件
      *
      * @param root     会话目录
      * @param target   目标文件，其上级目录已存在
      * @param in       内容
-     * @param maxSize  最多写入的字节数，超出时删除已写入的部分并抛出异常；不限制时传 Long.MAX_VALUE
      * @param onCreate 写入后的回调，可为空
-     * @return 写入的字节数
      */
-    public static long writeFile(Path root, Path target, InputStream in, long maxSize, Consumer<Path> onCreate) {
+    public static void writeFile(Path root, Path target, InputStream in, Consumer<Path> onCreate) {
         if (Files.isDirectory(target, LinkOption.NOFOLLOW_LINKS)) {
             throw exception(SESSION_WORKSPACE_PATH_INVALID, "已存在同名目录「" + getRelativePath(root, target) + "」");
         }
-        long size = 0;
+        boolean created = false;
         try {
             // 先删除再新建：同名位置是符号链接时删除的是链接本身，不会写到链接指向的位置
             Files.deleteIfExists(target);
             try (OutputStream out = Files.newOutputStream(target, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
-                byte[] buffer = new byte[8192];
-                int length;
-                while ((length = in.read(buffer)) != -1) {
-                    size += length;
-                    if (size > maxSize) {
-                        break;
-                    }
-                    out.write(buffer, 0, length);
-                }
+                created = true;
+                IoUtil.copy(in, out);
             }
-            if (size > maxSize) {
-                Files.deleteIfExists(target);
-            }
-        } catch (IOException e) {
+        } catch (IOException | IORuntimeException e) {
             log.warn("[writeFile][文件({}) 写入失败]", target, e);
+            if (created) {
+                FileUtil.del(target.toFile());
+            }
             throw exception(SESSION_WORKSPACE_FILE_OPERATE_FAIL, "写入文件失败");
-        }
-        if (size > maxSize) {
-            throw exception(SESSION_WORKSPACE_ZIP_INVALID, "解压后的内容过大");
         }
         if (onCreate != null) {
             onCreate.accept(target);
         }
-        return size;
     }
 
     /**
@@ -316,18 +301,13 @@ public class AiSessionWorkspaceUtils {
      * @param root      会话目录
      * @param directory 目标目录，已存在
      * @param zipPath   压缩包
-     * @param maxCount  最多解压的文件数；目录条目单独计数，也不能超过它
-     * @param maxSize   解压后的总字节数上限
      * @param onCreate  每新建一个目录、写入一个文件后的回调，可为空
      * @return 解压的文件数
      */
-    public static int unzip(Path root, Path directory, Path zipPath, int maxCount, long maxSize, Consumer<Path> onCreate) {
+    public static int unzip(Path root, Path directory, Path zipPath, Consumer<Path> onCreate) {
         try (ZipFile zipFile = openZip(zipPath)) {
-            // 1. 整体校验：路径、文件数、目录数、声明的大小
+            // 1. 整体校验路径
             List<ZipEntry> entries = new ArrayList<>();
-            int fileCount = 0;
-            int directoryCount = 0;
-            long declaredSize = 0;
             for (Enumeration<? extends ZipEntry> enumeration = zipFile.entries(); enumeration.hasMoreElements(); ) {
                 ZipEntry entry = enumeration.nextElement();
                 String name = StrUtil.replace(entry.getName(), "\\", "/");
@@ -338,23 +318,9 @@ public class AiSessionWorkspaceUtils {
                     throw exception(SESSION_WORKSPACE_ZIP_INVALID, "包含不安全的路径「" + StrUtil.maxLength(name, 100) + "」");
                 }
                 entries.add(entry);
-                if (entry.isDirectory()) {
-                    if (++directoryCount > maxCount) {
-                        throw exception(SESSION_WORKSPACE_ZIP_INVALID, "目录数不能超过 " + maxCount + " 个");
-                    }
-                    continue;
-                }
-                declaredSize += Math.max(entry.getSize(), 0);
-                if (++fileCount > maxCount) {
-                    throw exception(SESSION_WORKSPACE_ZIP_INVALID, "文件数不能超过 " + maxCount + " 个");
-                }
-                if (declaredSize > maxSize) {
-                    throw exception(SESSION_WORKSPACE_ZIP_INVALID, "解压后的内容过大");
-                }
             }
-            // 2. 逐个写入：按实际读到的字节数再限制一次，声明的大小不可信
+            // 2. 逐个流式写入
             int count = 0;
-            long remaining = maxSize;
             String prefix = getRelativePath(root, directory);
             for (ZipEntry entry : entries) {
                 String name = StrUtil.replace(entry.getName(), "\\", "/");
@@ -367,7 +333,7 @@ public class AiSessionWorkspaceUtils {
                 Path target = resolvePath(root, path);
                 createDirectories(root, target.getParent(), onCreate);
                 try (InputStream in = zipFile.getInputStream(entry)) {
-                    remaining -= writeFile(root, target, in, remaining, onCreate);
+                    writeFile(root, target, in, onCreate);
                 }
                 count++;
             }

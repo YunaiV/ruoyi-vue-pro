@@ -8,7 +8,6 @@ import lombok.Data;
 
 import java.util.List;
 
-// TODO @AI：PathList？会不会更合理？
 @Schema(description = "管理后台 - AI 会话工作空间按路径操作 Request VO")
 @Data
 public class AiSessionWorkspacePathsReqVO {

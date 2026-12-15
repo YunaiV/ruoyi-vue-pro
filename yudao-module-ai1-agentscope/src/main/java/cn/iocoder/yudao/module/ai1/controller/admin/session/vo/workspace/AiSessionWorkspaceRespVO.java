@@ -25,9 +25,6 @@ public class AiSessionWorkspaceRespVO {
     @Schema(description = "工具看到的会话工作目录", example = "/workspace")
     private String workingDirectory;
 
-    @Schema(description = "文件与目录是否超出展示上限、只返回了一部分", example = "false")
-    private Boolean truncated;
-
     @Schema(description = "文件与目录，按路径排序、目录在前；路径相对会话工作目录")
     private List<File> files;
 

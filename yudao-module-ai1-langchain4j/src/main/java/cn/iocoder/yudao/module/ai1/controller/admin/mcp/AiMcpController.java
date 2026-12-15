@@ -148,8 +148,7 @@ public class AiMcpController {
         if (mcp == null) {
             return success(null);
         }
-        return success(BeanUtils.toBean(mcp, AiMcpRespVO.class).setHeaders(null).setConfig(null)
-                .setUrl(AiMcpUtils.maskUrl(mcp.getUrl())));
+        return success(removeConnectionConfig(BeanUtils.toBean(mcp, AiMcpRespVO.class)));
     }
 
     @GetMapping("/page")
@@ -174,9 +173,16 @@ public class AiMcpController {
         List<AiAgentDO> agents = filterList(agentService.getAgentListByMcpIds(ids),
                 agent -> userId == null || agentService.isAgentVisible(agent, userId));
         return new PageResult<>(BeanUtils.toBean(pageResult.getList(), AiMcpRespVO.class, mcp ->
-                mcp.setHeaders(null).setConfig(null).setUrl(AiMcpUtils.maskUrl(mcp.getUrl()))
+                removeConnectionConfig(mcp)
                         .setAgentNames(convertList(agents, AiAgentDO::getName, agent -> CollUtil.contains(agent.getMcpIds(), mcp.getId())))),
                 pageResult.getTotal());
+    }
+
+    /**
+     * 去除连接配置：不返回请求头、完整配置（含环境变量），地址去除用户信息、查询参数；用于控制台与列表
+     */
+    private static AiMcpRespVO removeConnectionConfig(AiMcpRespVO mcp) {
+        return mcp.setHeaders(null).setConfig(null).setUrl(AiMcpUtils.maskUrl(mcp.getUrl()));
     }
 
 }

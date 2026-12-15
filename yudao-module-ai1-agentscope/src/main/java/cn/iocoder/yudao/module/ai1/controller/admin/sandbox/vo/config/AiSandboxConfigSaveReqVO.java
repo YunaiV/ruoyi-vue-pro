@@ -83,7 +83,7 @@ public class AiSandboxConfigSaveReqVO {
     @AssertTrue(message = "远程 Runner 必须填写主机、用户名、认证方式与主机指纹")
     @JsonIgnore
     public boolean isRemoteValid() {
-        // 只校验远程 Runner；密码、私钥修改时可以留空沿用，由 Service 校验
+        // 只校验远程 Runner；密码、私钥按认证方式由 Service 校验
         if (!AiSandboxBackendTypeEnum.isRunnerRemote(backendType)) {
             return true;
         }
@@ -135,12 +135,12 @@ public class AiSandboxConfigSaveReqVO {
         @InEnum(AiSandboxSshAuthTypeEnum.class)
         private String authType;
 
-        @Schema(description = "登录密码：认证方式为密码时使用；只写不回显，修改、测试时留空表示沿用已保存的（主机、端口、用户名、认证方式、主机指纹均未变时）")
+        @Schema(description = "登录密码：认证方式为密码时必填")
         @Size(max = 256, message = "登录密码长度不能超过 256 个字符")
         @ToString.Exclude
         private String password;
 
-        @Schema(description = "私钥全文（OpenSSH 或 PEM 格式）：认证方式为私钥时使用；只写不回显，留空规则同登录密码")
+        @Schema(description = "私钥全文（OpenSSH 或 PEM 格式）：认证方式为私钥时必填")
         @Size(max = 16384, message = "私钥长度不能超过 16384 个字符")
         @ToString.Exclude
         private String privateKey;
