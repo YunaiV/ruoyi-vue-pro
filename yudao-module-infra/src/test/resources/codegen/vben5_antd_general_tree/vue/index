@@ -6,7 +6,7 @@ import { ref, h, reactive, onMounted } from 'vue';
 
 import { Page, useVbenModal } from '@vben/common-ui';
 import { useTableToolbar, VbenVxeTableToolbar } from '@vben/plugins/vxe-table';
-import { cloneDeep, downloadFileFromBlobPart, isEmpty } from '@vben/utils';
+import { cloneDeep, download, isEmpty } from '@vben/utils';
 import { Button, Card, message, Form, Select, Input } from 'ant-design-vue';
 import CategoryForm from './modules/form.vue';
 import { Download, Plus } from '@vben/icons';
@@ -83,7 +83,7 @@ try {
   exportLoading.value = true;
     const params = cloneDeep(queryParams) as any;
   const data = await exportCategory(params);
-  downloadFileFromBlobPart({ fileName: '分类.xls', source: data });
+  download.excel(data, '分类.xls');
 }finally {
   exportLoading.value = false;
 }

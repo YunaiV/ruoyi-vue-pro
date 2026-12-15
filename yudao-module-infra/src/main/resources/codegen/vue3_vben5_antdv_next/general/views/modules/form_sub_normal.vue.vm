@@ -1,6 +1,7 @@
 #set ($subTable = $subTables.get($subIndex))##当前表
 #set ($subColumns = $subColumnsList.get($subIndex))##当前字段数组
 #set ($subJoinColumn = $subJoinColumns.get($subIndex))##当前 join 字段
+#if (${subJoinColumn.javaType.toLowerCase()} == "string")#set ($subJoinTsType = "string")#else#set ($subJoinTsType = "number")#end##关联字段的 TS 类型
 #set ($subSimpleClassName = $subSimpleClassNames.get($subIndex))
 #set ($subClassNameVar = $subClassNameVars.get($subIndex))
 #set ($SubJoinColumnName = $subJoinColumn.javaField.substring(0,1).toUpperCase() + ${subJoinColumn.javaField.substring(1)})##首字母大写
@@ -64,7 +65,7 @@ const list = ref<${subSimpleClassName}[]>([]) // 列表的数据
 const tableRef = ref<VxeTableInstance>();
 
 /** 加载${subTable.classComment} */
-async function load(${subJoinColumn.javaField}: number) {
+async function load(${subJoinColumn.javaField}: ${subJoinTsType}) {
   list.value = await get${subSimpleClassName}ListBy${SubJoinColumnName}(${subJoinColumn.javaField});
 #if ($codegenHelper.hasCollectionFormColumn($subColumns))
   // 多选字段：历史数据可能为 null，归一化为空数组
@@ -153,7 +154,7 @@ const rules: Record<string, Rule[]> = {
 };
 
 /** 加载${subTable.classComment}，不存在时保留可编辑的空表单 */
-async function load(${subJoinColumn.javaField}: number) {
+async function load(${subJoinColumn.javaField}: ${subJoinTsType}) {
   const data = await get${subSimpleClassName}By${SubJoinColumnName}(${subJoinColumn.javaField});
   if (!data) return;
   formData.value = data;

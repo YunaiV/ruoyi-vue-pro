@@ -45,7 +45,7 @@ export interface InfraStudentImportRespVO {
 
 /** 查询学生分页 */
 export const getStudentPage = async (params: InfraStudentPageReqVO) => {
-  return await request.get<PageResult<InfraStudentRespVO[]>>({ url: `/infra/student/page`, params })
+  return await request.get<PageResult<InfraStudentRespVO>>({ url: `/infra/student/page`, params })
 }
 
 /** 查询学生 */

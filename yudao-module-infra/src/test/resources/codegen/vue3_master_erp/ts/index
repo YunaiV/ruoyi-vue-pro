@@ -68,7 +68,7 @@ export interface StudentTeacher {
 
 /** 查询学生分页 */
 export const getStudentPage = async (params: InfraStudentPageReqVO) => {
-  return await request.get<PageResult<InfraStudentRespVO[]>>({ url: `/infra/student/page`, params })
+  return await request.get<PageResult<InfraStudentRespVO>>({ url: `/infra/student/page`, params })
 }
 
 /** 查询学生 */
@@ -103,7 +103,7 @@ export const exportStudent = async (params: InfraStudentPageReqVO) => {
 
 /** 查询学生联系人分页 */
 export const getStudentContactPage = async (params: PageParam & { studentId: number }) => {
-  return await request.get<PageResult<StudentContact[]>>({ url: `/infra/student/student-contact/page`, params })
+  return await request.get<PageResult<StudentContact>>({ url: `/infra/student/student-contact/page`, params })
 }
 
 /** 查询学生联系人 */
@@ -133,7 +133,7 @@ export const deleteStudentContactList = async (ids: number[]) => {
 
 /** 查询学生班主任分页 */
 export const getStudentTeacherPage = async (params: PageParam & { studentId: number }) => {
-  return await request.get<PageResult<StudentTeacher[]>>({ url: `/infra/student/student-teacher/page`, params })
+  return await request.get<PageResult<StudentTeacher>>({ url: `/infra/student/student-teacher/page`, params })
 }
 
 /** 查询学生班主任 */

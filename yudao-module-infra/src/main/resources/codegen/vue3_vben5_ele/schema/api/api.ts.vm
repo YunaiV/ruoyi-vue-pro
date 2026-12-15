@@ -230,11 +230,12 @@ export function import${simpleClassName}(file: File) {
 #set ($SubJoinColumnName = $subJoinColumn.javaField.substring(0,1).toUpperCase() + ${subJoinColumn.javaField.substring(1)})##首字母大写
 #set ($subSimpleClassName_strikeCase = $subSimpleClassName_strikeCases.get($index))
 #set ($subJoinColumn_strikeCase = $subJoinColumn_strikeCases.get($index))
+#if (${subJoinColumn.javaType.toLowerCase()} == "string")#set ($subJoinTsType = "string")#else#set ($subJoinTsType = "number")#end##关联字段的 TS 类型
 ## 情况一：MASTER_ERP 时，需要分查询页子表
 #if ( $table.templateType == 11 )
 
 /** 查询${subTable.classComment}分页 */
-export function get${subSimpleClassName}Page(params: PageParam & { ${subJoinColumn.javaField}?: number }) {
+export function get${subSimpleClassName}Page(params: PageParam & { ${subJoinColumn.javaField}?: ${subJoinTsType} }) {
   return requestClient.get<PageResult<${subSimpleClassName}>>(
     `${baseURL}/${subSimpleClassName_strikeCase}/page`,
     { params },
@@ -244,7 +245,7 @@ export function get${subSimpleClassName}Page(params: PageParam & { ${subJoinColu
 #elseif ( $subTable.subJoinMany )
 
 /** 查询${subTable.classComment}列表 */
-export function get${subSimpleClassName}ListBy${SubJoinColumnName}(${subJoinColumn.javaField}: number) {
+export function get${subSimpleClassName}ListBy${SubJoinColumnName}(${subJoinColumn.javaField}: ${subJoinTsType}) {
   return requestClient.get<${subSimpleClassName}[]>(
     `${baseURL}/${subSimpleClassName_strikeCase}/list-by-${subJoinColumn_strikeCase}?${subJoinColumn.javaField}=${${subJoinColumn.javaField}}`,
   );
@@ -252,7 +253,7 @@ export function get${subSimpleClassName}ListBy${SubJoinColumnName}(${subJoinColu
 #else
 
 /** 查询${subTable.classComment} */
-export function get${subSimpleClassName}By${SubJoinColumnName}(${subJoinColumn.javaField}: number) {
+export function get${subSimpleClassName}By${SubJoinColumnName}(${subJoinColumn.javaField}: ${subJoinTsType}) {
   return requestClient.get<null | ${subSimpleClassName}>(
     `${baseURL}/${subSimpleClassName_strikeCase}/get-by-${subJoinColumn_strikeCase}?${subJoinColumn.javaField}=${${subJoinColumn.javaField}}`,
   );

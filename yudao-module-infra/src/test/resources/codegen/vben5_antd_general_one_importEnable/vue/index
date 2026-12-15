@@ -8,7 +8,7 @@ import { Page, useVbenModal } from '@vben/common-ui';
 import { DICT_TYPE } from '@vben/constants';
 import { getBoolDictOptions, getIntDictOptions } from '@vben/hooks';
 import { useTableToolbar, VbenVxeTableToolbar } from '@vben/plugins/vxe-table';
-import { cloneDeep, downloadFileFromBlobPart, formatDateTime, isEmpty } from '@vben/utils';
+import { cloneDeep, download, formatDateTime, isEmpty } from '@vben/utils';
 import { Button, Card, message, Pagination, Form, RangePicker, DatePicker, Select, Input } from 'ant-design-vue';
 import StudentForm from './modules/form.vue';
 import { Download, Plus, Trash2 } from '@vben/icons';
@@ -146,7 +146,7 @@ try {
                   params.createTime = (params.createTime as string[]).join(',');
                 }
   const data = await exportStudent(params);
-  downloadFileFromBlobPart({ fileName: '学生.xls', source: data });
+  download.excel(data, '学生.xls');
 }finally {
   exportLoading.value = false;
 }

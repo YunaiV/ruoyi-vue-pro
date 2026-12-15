@@ -118,7 +118,7 @@ export interface ${importRespVOType} {
 #if ( $table.templateType != 2 )
 /** 查询${table.classComment}分页 */
 export const get${simpleClassName}Page = async (params: ${queryReqVOType}) => {
-  return await request.get<PageResult<${respVOType}[]>>({ url: `${baseURL}/page`, params })
+  return await request.get<PageResult<${respVOType}>>({ url: `${baseURL}/page`, params })
 }
 #else
 /** 查询${table.classComment}列表 */
@@ -190,7 +190,7 @@ export const import${simpleClassName} = async (file: File) => {
 
 /** 查询${subTable.classComment}分页 */
 export const get${subSimpleClassName}Page = async (params: PageParam & { ${subJoinColumn.javaField}: ${subJoinTsType} }) => {
-  return await request.get<PageResult<${subSimpleClassName}[]>>({ url: `${baseURL}/${subSimpleClassName_strikeCase}/page`, params })
+  return await request.get<PageResult<${subSimpleClassName}>>({ url: `${baseURL}/${subSimpleClassName_strikeCase}/page`, params })
 }
 ## 情况二：非 MASTER_ERP 时，需要列表查询子表
 #elseif ( $subTable.subJoinMany )

@@ -8,9 +8,9 @@ import { ref } from 'vue';
 
 import {#if ($table.templateType != 2 && $deleteBatchEnable) confirm,#end Page, useVbenModal } from '@vben/common-ui';
 #if ($exportEnable && $table.templateType != 2 && $deleteBatchEnable)
-import { downloadFileFromBlobPart, isEmpty } from '@vben/utils';
+import { download, isEmpty } from '@vben/utils';
 #elseif ($exportEnable)
-import { downloadFileFromBlobPart } from '@vben/utils';
+import { download } from '@vben/utils';
 #elseif ($table.templateType != 2 && $deleteBatchEnable)
 import { isEmpty } from '@vben/utils';
 #end
@@ -156,7 +156,7 @@ function handleRowCheckboxChange({
 /** 导出${table.classComment} */
 async function handleExport() {
   const data = await export${simpleClassName}(await gridApi.formApi.getValues());
-  downloadFileFromBlobPart({ fileName: '${table.classComment}.xls', source: data });
+  download.excel(data, '${table.classComment}.xls');
 }
 #end
 #if ($importEnable)

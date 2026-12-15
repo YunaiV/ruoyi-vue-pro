@@ -26,7 +26,7 @@ import { Page, useVbenModal } from '@vben/common-ui';
 import { DICT_TYPE } from '@vben/constants';
 import { getBoolDictOptions, getIntDictOptions, getStringDictOptions } from '@vben/hooks';
 import { useTableToolbar, VbenVxeTableToolbar } from '@vben/plugins/vxe-table';
-import { cloneDeep,#if ($exportEnable) downloadFileFromBlobPart,#end#if ($formatDateTimeEnable) formatDateTime,#end isEmpty } from '@vben/utils';
+import { cloneDeep,#if ($exportEnable) download,#end#if ($formatDateTimeEnable) formatDateTime,#end isEmpty } from '@vben/utils';
 import { Button, Card,#if ($datePickerEnable) DatePicker,#end Form, FormItem, Input, message#if ($table.templateType != 2), Pagination#end#if ($rangePickerEnable), DateRangePicker as RangePicker#end, Select#if ($selectOptionEnable), SelectOption#end#if ( $table.templateType == 11 || $table.templateType == 12 ), TabPane, Tabs#end } from 'antdv-next';
 import ${simpleClassName}Form from './modules/form.vue';
 import { #if ($exportEnable)Download, #{end}Plus#if ($table.templateType != 2 && $deleteBatchEnable), Trash2#end } from '@vben/icons';
@@ -237,7 +237,7 @@ try {
           #end
       #end
   const data = await export${simpleClassName}(params);
-  downloadFileFromBlobPart({ fileName: '${table.classComment}.xls', source: data });
+  download.excel(data, '${table.classComment}.xls');
 }finally {
   exportLoading.value = false;
 }

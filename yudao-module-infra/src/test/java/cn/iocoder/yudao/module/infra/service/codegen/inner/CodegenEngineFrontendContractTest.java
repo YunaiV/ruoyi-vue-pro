@@ -453,10 +453,12 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
                 assertFalse(importResidue, path + "：关闭导入时不应生成导入相关代码");
             }
             frontImport |= importResidue;
-            // 前端导出 API、按钮、函数、状态及只供导出使用的 import
+            // 前端导出 API、按钮、函数、状态及只供导出使用的 import；Vue2 下载导入模板也用 $download.excel，按文件名排除
             boolean exportResidue = content.contains("exportStudent") || content.contains("export-excel")
                     || content.contains("infra:student:export") || content.contains("handleExport")
                     || content.contains("exportLoading") || content.contains("downloadFileFromBlobPart")
+                    || ReUtil.contains("download\\.excel\\([^)]*(?<!导入模板)\\.xls'\\)", content)
+                    || ReUtil.contains("import \\{[^}]*\\bdownload\\b[^}]*} from '@vben/utils'", content)
                     || content.contains("@/utils/download'") || ReUtil.contains("\\bDownload\\b", content);
             if (!exportEnabled) {
                 assertFalse(exportResidue, path + "：关闭导出时不应生成导出相关代码");
@@ -466,6 +468,13 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
         // UniApp 管理端没有导入、导出功能，开关只影响后端和菜单
         assertEquals(importEnabled && !uniapp, frontImport);
         assertEquals(exportEnabled && !uniapp, frontExport);
+        // 断言：Vben5 的 schema、general 列表页导出都用 @vben/utils 的 download.excel
+        if (vben5) {
+            String index = findFile(result, "/views/infra/demo/index.vue");
+            assertEquals(exportEnabled, index.contains("download.excel(data, '学生.xls');"));
+            assertEquals(exportEnabled, ReUtil.contains("import \\{[^}]*\\bdownload\\b[^}]*} from '@vben/utils'", index));
+            assertFalse(index.contains("downloadFileFromBlobPart"));
+        }
     }
 
     @ParameterizedTest
@@ -495,7 +504,57 @@ public class CodegenEngineFrontendContractTest extends CodegenEngineAbstractTest
         assertEquals(exportEnable, findFile(result, "sql/sql.sql").contains(tree ? "'infra:category:export'" : "'infra:student:export'"));
         String index = findFile(result, "/views/infra/demo/index.vue");
         assertEquals(exportEnable, index.contains("handleExport"));
-        assertEquals(exportEnable, index.contains("downloadFileFromBlobPart"));
+        assertEquals(exportEnable, index.contains("download.excel(data, "));
+        assertFalse(index.contains("downloadFileFromBlobPart"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "VUE3_VBEN5_ANTD_SCHEMA, MASTER_NORMAL", "VUE3_VBEN5_ANTD_SCHEMA, MASTER_ERP", "VUE3_VBEN5_ANTD_SCHEMA, MASTER_INNER",
+            "VUE3_VBEN5_ANTD_GENERAL, MASTER_NORMAL", "VUE3_VBEN5_ANTD_GENERAL, MASTER_ERP", "VUE3_VBEN5_ANTD_GENERAL, MASTER_INNER",
+            "VUE3_VBEN5_ANTDV_NEXT_SCHEMA, MASTER_NORMAL", "VUE3_VBEN5_ANTDV_NEXT_SCHEMA, MASTER_ERP", "VUE3_VBEN5_ANTDV_NEXT_SCHEMA, MASTER_INNER",
+            "VUE3_VBEN5_ANTDV_NEXT_GENERAL, MASTER_NORMAL", "VUE3_VBEN5_ANTDV_NEXT_GENERAL, MASTER_ERP", "VUE3_VBEN5_ANTDV_NEXT_GENERAL, MASTER_INNER",
+            "VUE3_VBEN5_EP_SCHEMA, MASTER_NORMAL", "VUE3_VBEN5_EP_SCHEMA, MASTER_ERP", "VUE3_VBEN5_EP_SCHEMA, MASTER_INNER",
+            "VUE3_VBEN5_EP_GENERAL, MASTER_NORMAL", "VUE3_VBEN5_EP_GENERAL, MASTER_ERP", "VUE3_VBEN5_EP_GENERAL, MASTER_INNER"})
+    public void testExecute_vben5StringSubJoinColumn(CodegenFrontTypeEnum frontType, CodegenTemplateTypeEnum templateType) {
+        // 准备参数：一对多、一对一子表的关联字段都为字符串
+        CodegenTableDO table = getTable("student").setFrontType(frontType.getType())
+                .setTemplateType(templateType.getType());
+        CodegenTableDO contact = getTable("contact").setFrontType(frontType.getType())
+                .setTemplateType(CodegenTemplateTypeEnum.SUB.getType()).setSubJoinColumnId(100L).setSubJoinMany(true);
+        CodegenTableDO teacher = getTable("teacher").setFrontType(frontType.getType())
+                .setTemplateType(CodegenTemplateTypeEnum.SUB.getType()).setSubJoinColumnId(200L).setSubJoinMany(false);
+        List<CodegenColumnDO> contactColumns = getColumnList("contact");
+        List<CodegenColumnDO> teacherColumns = getColumnList("teacher");
+        contactColumns.stream().filter(column -> Long.valueOf(100L).equals(column.getId()))
+                .forEach(column -> column.setJavaType("String"));
+        teacherColumns.stream().filter(column -> Long.valueOf(200L).equals(column.getId()))
+                .forEach(column -> column.setJavaType("String"));
+        // 调用
+        Map<String, String> result = codegenEngine.execute(DbType.MYSQL, table, getColumnList("student"),
+                Arrays.asList(contact, teacher), Arrays.asList(contactColumns, teacherColumns));
+        // 断言：前端关联编号的类型取自子表关联字段，不再写死 number
+        result.forEach((path, content) -> {
+            if (path.startsWith("yudao-ui-admin-vben/")) {
+                assertFalse(ReUtil.contains("studentId\\??: number", content), path + "：关联字段不应写死 number");
+            }
+        });
+        String api = findFile(result, "/api/infra/demo/index.ts");
+        if (templateType == CodegenTemplateTypeEnum.MASTER_ERP) {
+            assertTrue(api.contains("getStudentContactPage(params: PageParam & { studentId?: string })"));
+            assertTrue(api.contains("getStudentTeacherPage(params: PageParam & { studentId?: string })"));
+            assertTrue(findFile(result, "/modules/student-contact-list.vue").contains("studentId?: string //"));
+            assertTrue(findFile(result, "/modules/student-contact-form.vue")
+                    .contains("useVbenModal<{ id?: number; studentId: string }>"));
+        } else {
+            assertTrue(api.contains("getStudentContactListByStudentId(studentId: string)"));
+            assertTrue(api.contains("getStudentTeacherByStudentId(studentId: string)"));
+            assertTrue(findFile(result, "/modules/student-contact-form.vue").contains("async function load(studentId: string) {"));
+            assertTrue(findFile(result, "/modules/student-teacher-form.vue").contains("async function load(studentId: string) {"));
+        }
+        if (templateType == CodegenTemplateTypeEnum.MASTER_INNER) {
+            assertTrue(findFile(result, "/modules/student-contact-list.vue").contains("studentId?: string //"));
+        }
     }
 
     @Test
