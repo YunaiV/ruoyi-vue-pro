@@ -28,7 +28,6 @@ public class AiChannelSaveReqVO {
     @InEnum(AiChannelTypeEnum.class)
     private Integer type;
 
-    // TODO @AI:file config 是这样的么？
     @Schema(description = "凭证配置，整体提交；由服务端按渠道类型解析", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotNull(message = "凭证配置不能为空")
     private Map<String, Object> config;

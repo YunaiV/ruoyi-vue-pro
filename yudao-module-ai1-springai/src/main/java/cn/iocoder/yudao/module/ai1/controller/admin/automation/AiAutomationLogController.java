@@ -6,7 +6,7 @@ import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.ai1.controller.admin.automation.vo.log.AiAutomationLogPageReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.automation.vo.log.AiAutomationLogRespVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.automation.AiAutomationLogDO;
-import cn.iocoder.yudao.module.ai1.service.automation.AiAutomationService;
+import cn.iocoder.yudao.module.ai1.service.automation.AiAutomationLogService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -28,13 +28,13 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
 public class AiAutomationLogController {
 
     @Resource
-    private AiAutomationService automationService;
+    private AiAutomationLogService automationLogService;
 
     @GetMapping("/page")
     @Operation(summary = "查询定时任务执行记录分页")
     @PreAuthorize("@ss.hasPermission('ai1:automation:query')")
     public CommonResult<PageResult<AiAutomationLogRespVO>> getAutomationLogPage(@Validated AiAutomationLogPageReqVO pageReqVO) {
-        PageResult<AiAutomationLogDO> pageResult = automationService.getAutomationLogPage(pageReqVO, getLoginUserId());
+        PageResult<AiAutomationLogDO> pageResult = automationLogService.getAutomationLogPage(pageReqVO, getLoginUserId());
         return success(BeanUtils.toBean(pageResult, AiAutomationLogRespVO.class));
     }
 
@@ -43,7 +43,7 @@ public class AiAutomationLogController {
     @Parameter(name = "id", description = "执行记录编号", required = true, example = "1")
     @PreAuthorize("@ss.hasPermission('ai1:automation:query')")
     public CommonResult<AiAutomationLogRespVO> getAutomationLog(@RequestParam("id") Long id) {
-        AiAutomationLogDO automationLog = automationService.getAutomationLog(id, getLoginUserId());
+        AiAutomationLogDO automationLog = automationLogService.getAutomationLog(id, getLoginUserId());
         return success(BeanUtils.toBean(automationLog, AiAutomationLogRespVO.class));
     }
 

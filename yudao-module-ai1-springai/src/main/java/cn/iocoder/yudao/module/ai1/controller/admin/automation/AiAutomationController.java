@@ -8,6 +8,7 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.framework.quartz.core.util.CronUtils;
 import cn.iocoder.yudao.module.ai1.controller.admin.automation.vo.AiAutomationPageReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.automation.vo.AiAutomationRespVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.automation.vo.AiAutomationSaveReqVO;
@@ -104,8 +105,7 @@ public class AiAutomationController {
         if (automation == null || ObjUtil.notEqual(automation.getUserId(), getLoginUserId())) {
             return success(null);
         }
-        // TODO @AI：这个按照习惯，是不是放到 VO 里；
-        return success(buildAutomationDetailList(Collections.singletonList(automation)).get(0));
+        return success(buildAutomationDetail(automation));
     }
 
     @GetMapping("/page")
@@ -129,6 +129,10 @@ public class AiAutomationController {
 
     // ========== VO 拼装 ==========
 
+    private AiAutomationRespVO buildAutomationDetail(AiAutomationDO automation) {
+        return buildAutomationDetailList(Collections.singletonList(automation)).get(0);
+    }
+
     /**
      * 拼装定时任务：目标名称、通知渠道名称、下次触发时间
      */
@@ -150,7 +154,7 @@ public class AiAutomationController {
             }
             MapUtils.findAndThen(channelMap, respVO.getNotifyChannelId(), channel -> respVO.setNotifyChannelName(channel.getName()));
             if (CommonStatusEnum.isEnable(respVO.getStatus())) {
-                respVO.setNextExecuteTime(AiAutomationService.getNextExecuteTime(respVO.getCronExpression(), now));
+                respVO.setNextExecuteTime(CronUtils.getNextTime(respVO.getCronExpression(), now));
             }
         });
     }

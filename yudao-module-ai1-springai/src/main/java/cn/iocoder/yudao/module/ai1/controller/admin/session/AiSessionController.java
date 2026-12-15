@@ -6,8 +6,8 @@ import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
 import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
-import cn.iocoder.yudao.framework.common.util.http.HttpUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.framework.common.util.servlet.ServletUtils;
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.session.*;
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.workspace.AiSessionWorkspacePathsReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.session.vo.workspace.AiSessionWorkspaceRespVO;
@@ -26,7 +26,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
@@ -155,18 +154,19 @@ public class AiSessionController {
                                                @RequestParam("path") String path,
                                                HttpServletResponse response) throws IOException {
         Path file = sessionService.getSessionWorkspaceFileMy(getLoginUserId(), sessionId, path);
-        writeAttachmentHeader(response, file.getFileName().toString());
         response.setContentLengthLong(Files.size(file));
-        Files.copy(file, response.getOutputStream());
+        Files.copy(file, ServletUtils.getAttachmentOutputStream(response, file.getFileName().toString(),
+                MediaType.APPLICATION_OCTET_STREAM_VALUE));
     }
 
     @PostMapping("/workspace/download-zip-my")
     @Operation(summary = "打包下载【我的】会话工作空间里的文件、目录", description = "路径为空时打包全部")
     public void downloadSessionWorkspaceZipMy(@Valid @RequestBody AiSessionWorkspacePathsReqVO reqVO,
                                               HttpServletResponse response) throws IOException {
-        writeAttachmentHeader(response, StrUtil.format("workspace-{}.zip", reqVO.getSessionId()));
         try {
-            sessionService.writeSessionWorkspaceZipMy(getLoginUserId(), reqVO.getSessionId(), reqVO.getPaths(), response.getOutputStream());
+            // TODO  @AI：是不是先搞出一个变量，再进行搞噢。不然太长了。。
+            sessionService.writeSessionWorkspaceZipMy(getLoginUserId(), reqVO.getSessionId(), reqVO.getPaths(),
+                    ServletUtils.getAttachmentOutputStream(response, StrUtil.format("workspace-{}.zip", reqVO.getSessionId()), MediaType.APPLICATION_OCTET_STREAM_VALUE));
         } catch (ServiceException e) {
             // 会话、路径不正确时还没有开始输出：去掉附件的响应头，按普通的错误响应返回
             if (!response.isCommitted()) {
@@ -202,15 +202,6 @@ public class AiSessionController {
             MapUtils.findAndThen(modelMap, respVO.getModelId(), model -> respVO.setModelName(model.getName()));
             MapUtils.findAndThen(userMap, respVO.getUserId(), user -> respVO.setUserNickname(user.getNickname()));
         });
-    }
-
-    /**
-     * 设置附件下载的响应头：文件名按 UTF-8 编码；内容由调用方流式写出，不整个读进内存
-     */
-    // TODO @AI：是不是可以允许传递 runnable？
-    private static void writeAttachmentHeader(HttpServletResponse response, String filename) {
-        response.setContentType(MediaType.APPLICATION_OCTET_STREAM_VALUE);
-        response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment;filename=" + HttpUtils.encodeUtf8(filename));
     }
 
 }
