@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.ai1.dal.mysql.requestlog;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.map.MapUtil;
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.QueryWrapperX;
@@ -59,12 +60,12 @@ public interface AiRequestLogMapper extends BaseMapperX<AiRequestLogDO> {
 
     default QueryWrapperX<AiRequestLogDO> buildQueryWrapper(AiRequestLogPageReqVO reqVO) {
         return new QueryWrapperX<AiRequestLogDO>()
-                .eqIfPresent("request_id", reqVO.getRequestId())
+                .eqIfPresent("request_id", StrUtil.blankToDefault(reqVO.getRequestId(), null))
                 .eqIfPresent("user_id", reqVO.getUserId())
                 .eqIfPresent("biz_type", reqVO.getBizType())
                 .eqIfPresent("agent_id", reqVO.getAgentId())
                 .eqIfPresent("session_id", reqVO.getSessionId())
-                .eqIfPresent("platform", reqVO.getPlatform())
+                .eqIfPresent("platform", StrUtil.blankToDefault(reqVO.getPlatform(), null))
                 .eqIfPresent("model_id", reqVO.getModelId())
                 .likeIfPresent("model", reqVO.getModel())
                 .eqIfPresent("status", reqVO.getStatus())

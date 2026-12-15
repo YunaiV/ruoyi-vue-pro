@@ -121,6 +121,8 @@ public class AiToolCallCaptureManager implements ToolCallingManager {
      * ask_question 据此保存续接时需要回放的输出项
      */
     private void capture(ChatResponse chatResponse) {
+        // 0. 工具循环进入新的一轮：是否超出最大迭代轮数由 AiToolCallbackRecorder 判定
+        context.getIteration().incrementAndGet();
         // 1. 取第一个带工具调用的结果，复制一份，不受后续改动影响
         List<AssistantMessage.ToolCall> toolCalls = Collections.emptyList();
         List<MessagePart> outputParts = Collections.emptyList();

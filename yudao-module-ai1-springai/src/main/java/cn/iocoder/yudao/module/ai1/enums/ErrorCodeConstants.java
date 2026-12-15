@@ -318,7 +318,7 @@ public interface ErrorCodeConstants {
     ErrorCode MEMORY_CONTENT_TOO_LONG = new ErrorCode(1_040_022_004, "记忆正文不能超过 {} 个字符，当前 {} 个字符");
 
     // ========== AI 用量分析 1-040-024-000 ==========
-    ErrorCode USAGE_DAYS_INVALID = new ErrorCode(1_040_024_002, "统计天数必须在 1 到 {} 天之间");
+    ErrorCode USAGE_DAYS_INVALID = new ErrorCode(1_040_024_002, "统计天数必须大于 0");
 
     // ========== AI 沙箱 1-040-025-000 ==========
     ErrorCode SANDBOX_CONFIG_NOT_EXISTS = new ErrorCode(1_040_025_000, "沙箱配置不存在");
