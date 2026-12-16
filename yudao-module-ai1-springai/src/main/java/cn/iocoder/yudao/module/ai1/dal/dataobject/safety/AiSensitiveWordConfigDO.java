@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.ai1.dal.dataobject.safety;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.tenant.core.db.TenantBaseDO;
+import cn.iocoder.yudao.module.ai1.enums.DictTypeConstants;
 import cn.iocoder.yudao.module.ai1.enums.safety.AiSensitiveWordActionEnum;
 import com.baomidou.mybatisplus.annotation.KeySequence;
 import com.baomidou.mybatisplus.annotation.TableField;
@@ -29,19 +30,16 @@ import java.util.List;
 public class AiSensitiveWordConfigDO extends TenantBaseDO {
 
     /**
-     * 替换文本的默认值
-     */
-    public static final String REPLACEMENT_DEFAULT = "***";
-
-    /**
      * 编号
      */
     @TableId
     private Long id;
     /**
-     * 分类：自由填写的标签，不对应字典，如 涉政合规、商业机密、竞品词
+     * 分类
+     *
+     * 字典 {@link DictTypeConstants#AI_SENSITIVE_WORD_CATEGORY}
      */
-    private String category;
+    private Integer category;
     /**
      * 配置名称，同租户唯一
      */
@@ -51,7 +49,7 @@ public class AiSensitiveWordConfigDO extends TenantBaseDO {
      */
     private String description;
     /**
-     * 敏感词：已去除首尾空白、去重；匹配时不区分大小写
+     * 敏感词：已去重；匹配时忽略大小写、全半角、繁简体
      */
     @TableField(typeHandler = JacksonTypeHandler.class)
     private List<String> words;
@@ -62,7 +60,7 @@ public class AiSensitiveWordConfigDO extends TenantBaseDO {
      */
     private Integer action;
     /**
-     * 替换文本：命中动作为替换时使用，为空时按 {@link #REPLACEMENT_DEFAULT}
+     * 替换文本：命中动作为替换时必填
      */
     private String replacement;
     /**

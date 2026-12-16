@@ -13,8 +13,8 @@ public class AiSensitiveWordConfigRespVO {
     @Schema(description = "编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Long id;
 
-    @Schema(description = "分类", requiredMode = Schema.RequiredMode.REQUIRED, example = "商业机密")
-    private String category;
+    @Schema(description = "分类，字典 ai1_sensitive_word_category", requiredMode = Schema.RequiredMode.REQUIRED, example = "5")
+    private Integer category;
 
     @Schema(description = "配置名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "商业机密保护")
     private String name;

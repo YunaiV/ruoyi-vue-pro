@@ -36,19 +36,10 @@ public interface AiSensitiveWordConfigMapper extends BaseMapperX<AiSensitiveWord
                 .orderByDesc(AiSensitiveWordConfigDO::getId));
     }
 
-    /**
-     * 查询全部分类：只取分类一列，由调用方去重
-     */
-    // TODO @AI：通过字典噢；
-    default List<AiSensitiveWordConfigDO> selectCategoryList() {
-        return selectList(new LambdaQueryWrapperX<AiSensitiveWordConfigDO>()
-                .select(AiSensitiveWordConfigDO::getCategory)
-                .orderByAsc(AiSensitiveWordConfigDO::getId));
-    }
-
     default void updateForSave(AiSensitiveWordConfigDO config) {
         update(config, new LambdaUpdateWrapper<AiSensitiveWordConfigDO>().eq(AiSensitiveWordConfigDO::getId, config.getId())
-                .set(config.getDescription() == null, AiSensitiveWordConfigDO::getDescription, null));
+                .set(config.getDescription() == null, AiSensitiveWordConfigDO::getDescription, null)
+                .set(config.getReplacement() == null, AiSensitiveWordConfigDO::getReplacement, null));
     }
 
 }

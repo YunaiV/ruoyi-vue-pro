@@ -74,6 +74,11 @@
             <groupId>cn.iocoder.boot</groupId>
             <artifactId>yudao-spring-boot-starter-excel</artifactId>
         </dependency>
+        <!-- 敏感词检测：sensitive-word（trie 树匹配，与 IM 模块一致），版本由 yudao-dependencies 统一管理 -->
+        <dependency>
+            <groupId>com.github.houbb</groupId>
+            <artifactId>sensitive-word</artifactId>
+        </dependency>
 
         <!-- LangChain4j：只使用 LangChain4j 与供应商自己的 JAR，不依赖 Spring AI -->
         <dependency>

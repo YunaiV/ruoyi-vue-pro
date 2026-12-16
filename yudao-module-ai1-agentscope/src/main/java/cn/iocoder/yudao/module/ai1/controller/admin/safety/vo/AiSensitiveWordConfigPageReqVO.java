@@ -11,8 +11,8 @@ public class AiSensitiveWordConfigPageReqVO extends PageParam {
     @Schema(description = "配置名称，模糊匹配", example = "商业机密保护")
     private String name;
 
-    @Schema(description = "分类", example = "商业机密")
-    private String category;
+    @Schema(description = "分类，字典 ai1_sensitive_word_category", example = "5")
+    private Integer category;
 
     @Schema(description = "状态，参见 CommonStatusEnum 枚举", example = "0")
     private Integer status;

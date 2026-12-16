@@ -1,8 +1,11 @@
 package cn.iocoder.yudao.module.ai1.controller.admin.safety.vo;
 
+import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
+import cn.iocoder.yudao.framework.dict.validation.InDict;
+import cn.iocoder.yudao.module.ai1.enums.DictTypeConstants;
 import cn.iocoder.yudao.module.ai1.enums.safety.AiSensitiveWordActionEnum;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -27,10 +30,10 @@ public class AiSensitiveWordConfigSaveReqVO {
     @Schema(description = "编号", example = "1024")
     private Long id;
 
-    @Schema(description = "分类", requiredMode = Schema.RequiredMode.REQUIRED, example = "商业机密")
-    @NotBlank(message = "分类不能为空")
-    @Size(max = 64, message = "分类长度不能超过 64 个字符")
-    private String category;
+    @Schema(description = "分类，字典 ai1_sensitive_word_category", requiredMode = Schema.RequiredMode.REQUIRED, example = "5")
+    @NotNull(message = "分类不能为空")
+    @InDict(type = DictTypeConstants.AI_SENSITIVE_WORD_CATEGORY, message = "分类不正确")
+    private Integer category;
 
     @Schema(description = "配置名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "商业机密保护")
     @NotBlank(message = "配置名称不能为空")
@@ -51,7 +54,7 @@ public class AiSensitiveWordConfigSaveReqVO {
     @InEnum(AiSensitiveWordActionEnum.class)
     private Integer action;
 
-    @Schema(description = "替换文本：命中动作为替换时使用，为空时默认 ***", example = "***")
+    @Schema(description = "替换文本：命中动作为替换时必填", example = "***")
     @Size(max = 64, message = "替换文本长度不能超过 64 个字符")
     private String replacement;
 
@@ -65,6 +68,12 @@ public class AiSensitiveWordConfigSaveReqVO {
     public boolean isWordsValid() {
         return words == null || words.stream()
                 .allMatch(word -> StrUtil.isNotBlank(word) && word.trim().length() <= WORD_MAX_LENGTH);
+    }
+
+    @AssertTrue(message = "替换文本不能为空")
+    @JsonIgnore
+    public boolean isReplacementValid() {
+        return ObjUtil.notEqual(action, AiSensitiveWordActionEnum.REPLACE.getAction()) || StrUtil.isNotBlank(replacement);
     }
 
 }

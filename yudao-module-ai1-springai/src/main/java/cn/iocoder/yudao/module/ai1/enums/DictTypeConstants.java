@@ -21,6 +21,7 @@ public interface DictTypeConstants {
     String AI_SANDBOX_INSTANCE_STATUS = "ai1_sandbox_instance_status"; // 沙箱实例状态
 
     // ========== AI 内容安全 ==========
+    String AI_SENSITIVE_WORD_CATEGORY = "ai1_sensitive_word_category"; // 敏感词配置分类
     String AI_SENSITIVE_WORD_ACTION = "ai1_sensitive_word_action"; // 敏感词命中动作
 
     // ========== AI 脚本 ==========

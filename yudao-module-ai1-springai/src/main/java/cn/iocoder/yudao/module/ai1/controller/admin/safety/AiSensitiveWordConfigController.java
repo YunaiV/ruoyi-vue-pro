@@ -92,14 +92,6 @@ public class AiSensitiveWordConfigController {
         return success(BeanUtils.toBean(pageResult, AiSensitiveWordConfigRespVO.class));
     }
 
-    // TODO @AI：通过字典；
-    @GetMapping("/category-list")
-    @Operation(summary = "获得敏感词配置的全部分类", description = "表单选择已有分类、列表筛选使用")
-    @PreAuthorize("@ss.hasPermission('ai1:sensitive-word-config:query')")
-    public CommonResult<List<String>> getSensitiveWordConfigCategoryList() {
-        return success(sensitiveWordConfigService.getSensitiveWordConfigCategoryList());
-    }
-
     @GetMapping("/simple-list")
     @Operation(summary = "获得已开启的敏感词配置精简列表", description = "Agent 表单选用敏感词配置使用，不返回敏感词")
     public CommonResult<List<AiSensitiveWordConfigRespVO>> getSensitiveWordConfigSimpleList() {
