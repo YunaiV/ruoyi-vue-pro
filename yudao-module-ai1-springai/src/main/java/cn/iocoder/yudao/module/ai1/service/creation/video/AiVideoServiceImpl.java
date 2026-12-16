@@ -313,6 +313,7 @@ public class AiVideoServiceImpl implements AiVideoService {
      * @throws IllegalArgumentException 请求参数不正确
      */
     private Supplier<AiVideoTaskRef> doBuildSubmitter(AiVideoDO video, AiModelProviderDO provider) {
+        // TODO @yunai：等 Spring AI 官方支持 VideoModel 后，评估接入视频任务的异步提交和轮询。Spring AI Alibaba 已提供 VideoModel。
         AiPlatformEnum platform = AiPlatformEnum.validatePlatform(video.getPlatform());
         AiVideoDO.Options options = ObjUtil.defaultIfNull(video.getOptions(), new AiVideoDO.Options());
         String model = video.getModel();

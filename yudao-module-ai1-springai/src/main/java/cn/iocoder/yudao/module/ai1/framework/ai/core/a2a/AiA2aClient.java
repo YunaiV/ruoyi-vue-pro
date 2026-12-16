@@ -127,6 +127,9 @@ public class AiA2aClient {
                 }
                 accept(collector, (ClientEvent) item);
             }
+            // 4. 回复结束时任务仍未结束（非流式即使 blocking 也可能返回 working，事件流也可能提前断开）：
+            // 已下发的只是进度或部分产物，按调用失败处理，并在 finally 里取消远端任务
+            collector.validateFinished();
             if (collector.getReply().isEmpty()) {
                 throw exception(AGENT_A2A_CALL_FAIL, "远端没有返回文本内容");
             }
