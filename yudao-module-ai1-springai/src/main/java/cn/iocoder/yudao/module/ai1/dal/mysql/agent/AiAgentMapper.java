@@ -41,16 +41,11 @@ public interface AiAgentMapper extends BaseMapperX<AiAgentDO> {
                 .orderByDesc(AiAgentDO::getId));
     }
 
-    /**
-     * 获得 Agent 精简列表：只查询编号、名称、头像；状态为空时不过滤
-     */
-    // TODO @AI：都加载。然后 controller 里处理哈；
-    default List<AiAgentDO> selectSimpleListByStatus(Integer status) {
+    default List<AiAgentDO> selectListByStatus(Integer status) {
         return selectList(new LambdaQueryWrapperX<AiAgentDO>()
                 .eqIfPresent(AiAgentDO::getStatus, status)
                 .orderByAsc(AiAgentDO::getSort)
-                .orderByDesc(AiAgentDO::getId)
-                .select(AiAgentDO::getId, AiAgentDO::getName, AiAgentDO::getAvatar));
+                .orderByDesc(AiAgentDO::getId));
     }
 
     default List<AiAgentDO> selectListByStatusAndMemoryEnabled(Integer status, Boolean memoryEnabled) {

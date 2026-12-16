@@ -58,6 +58,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.invalidParamException;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.*;
 
@@ -173,9 +174,14 @@ public class AiAgentServiceImpl implements AiAgentService {
 
     @Override
     public void updateAgentMy(AiAgentSaveReqVO updateReqVO, Long userId) {
-        // 1. 构建并校验：归属沿用原 Agent，资源按所有者校验
+        // 1.1 校验存在，且由该用户创建
         AiAgentDO existing = validateAgentEditable(updateReqVO.getId(), userId);
+        // 1.2 校验 Agent 类型：创建时选择，保存后不允许在本地 ReAct、远端 A2A 之间切换
         AiAgentDO updateObj = buildAgent(updateReqVO).setUserId(existing.getUserId());
+        if (AiAgentModeEnum.isA2a(existing.getAgentMode()) != AiAgentModeEnum.isA2a(updateObj.getAgentMode())) {
+            throw invalidParamException("Agent 类型保存后不允许修改");
+        }
+        // 1.3 校验配置：归属沿用原 Agent，资源按所有者校验
         validateAgentConfig(existing, updateObj);
 
         // 2. 更新：归属保持原值，公开状态、状态不允许修改；沙箱配置选择「无」时置空
@@ -340,7 +346,7 @@ public class AiAgentServiceImpl implements AiAgentService {
 
     @Override
     public List<AiAgentDO> getAgentSimpleList(Integer status) {
-        return agentMapper.selectSimpleListByStatus(status);
+        return agentMapper.selectListByStatus(status);
     }
 
     @Override
@@ -473,14 +479,11 @@ public class AiAgentServiceImpl implements AiAgentService {
                 && agent.getMaxTokens() > model.getMaxOutputTokens()) {
             throw exception(AGENT_MAX_TOKENS_EXCEED, model.getMaxOutputTokens());
         }
-        // 2. 校验绑定的资源：开启的能力至少选择一个，且资源可被 Agent 创建者使用。
-        // 从远端 A2A 切回本地时，保留的旧绑定在 A2A 期间未校验，按首次启用本地全量校验
-        // TODO @AI：是不是不允许切换噢？
-        AiAgentDO baseline = existing != null && AiAgentModeEnum.isA2a(existing.getAgentMode()) ? null : existing;
-        validateAgentResourceList(baseline, agent);
+        // 2. 校验绑定的资源：开启的能力至少选择一个，且资源可被 Agent 创建者使用
+        validateAgentResourceList(existing, agent);
         // 3. 已公开的 Agent 编辑时，新增的绑定只允许公开资源；是否已公开按保存前的 Agent 判断
         if (existing != null && Boolean.TRUE.equals(existing.getPublicStatus())) {
-            validateAgentPublicResourceList(baseline, agent);
+            validateAgentPublicResourceList(existing, agent);
         }
     }
 
