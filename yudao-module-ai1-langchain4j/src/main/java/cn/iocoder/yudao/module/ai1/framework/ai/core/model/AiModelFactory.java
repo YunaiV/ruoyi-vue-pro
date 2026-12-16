@@ -55,7 +55,7 @@ public interface AiModelFactory {
                                             Map<String, String> headers, Long sessionId);
 
     /**
-     * 基于指定配置，获得绘图的 AiImageModel 对象：OpenAI、硅基流动
+     * 基于指定配置，获得绘图的 AiImageModel 对象：通义万相、OpenAI、硅基流动、Stability AI
      *
      * @param platform 平台
      * @param apiKey API KEY

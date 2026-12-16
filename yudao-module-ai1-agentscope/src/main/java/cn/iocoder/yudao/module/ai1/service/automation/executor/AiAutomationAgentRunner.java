@@ -10,6 +10,8 @@ import cn.iocoder.yudao.module.ai1.service.session.AiSessionMessageService;
 import cn.iocoder.yudao.module.ai1.service.session.AiSessionService;
 import cn.iocoder.yudao.module.ai1.util.AiSessionUtils;
 import jakarta.annotation.Resource;
+import lombok.AllArgsConstructor;
+import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
@@ -129,13 +131,27 @@ public class AiAutomationAgentRunner {
 
     /**
      * Agent 执行结果
-     *
-     * @param sessionId    会话编号；会话没有创建成功时为空
-     * @param success      是否成功
-     * @param text         最终回复文本：助手消息的正文分块
-     * @param errorMessage 失败原因，成功时为空
      */
-    public record Result(Long sessionId, boolean success, String text, String errorMessage) {
+    @Data
+    @AllArgsConstructor
+    public static class Result {
+
+        /**
+         * 会话编号；会话没有创建成功时为空
+         */
+        private Long sessionId;
+        /**
+         * 是否成功
+         */
+        private boolean success;
+        /**
+         * 最终回复文本：助手消息的正文分块
+         */
+        private String text;
+        /**
+         * 失败原因，成功时为空
+         */
+        private String errorMessage;
 
         public static Result fail(Long sessionId, String text, String errorMessage) {
             return new Result(sessionId, false, text, errorMessage);

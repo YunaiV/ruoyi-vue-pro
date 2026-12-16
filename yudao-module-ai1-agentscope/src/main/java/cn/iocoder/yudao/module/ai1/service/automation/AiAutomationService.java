@@ -4,6 +4,7 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.ai1.controller.admin.automation.vo.AiAutomationPageReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.automation.vo.AiAutomationSaveReqVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.automation.AiAutomationDO;
+import cn.iocoder.yudao.module.ai1.dal.dataobject.automation.AiAutomationLogDO;
 import jakarta.validation.Valid;
 
 /**
@@ -82,6 +83,15 @@ public interface AiAutomationService {
      * @return 触发的任务数量
      */
     int triggerDueAutomations();
+
+    /**
+     * 回写执行结束：只更新仍是执行中的执行记录，回写成功时同步任务的最近一次执行状态
+     *
+     * @param automationLog 执行中的执行记录
+     * @param updateObj     执行结果
+     * @return 是否回写；记录已被删除、被超时收尾时返回 false
+     */
+    boolean updateAutomationLogFinished(AiAutomationLogDO automationLog, AiAutomationLogDO updateObj);
 
     // ========== 引用校验：删除 Agent、工作流时使用 ==========
 

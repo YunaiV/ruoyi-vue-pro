@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.ai1.framework.ai.core.model;
 
 import cn.iocoder.yudao.module.ai1.framework.ai.core.image.OpenAiImageModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.image.StabilityAiImageModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.image.TongYiImageModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.image.AiImageModel;
 import java.io.File;
 import cn.hutool.core.io.FileUtil;
@@ -262,13 +264,18 @@ public class AiModelFactoryImpl implements AiModelFactory {
         String url = resolveSpringPlaceholders(rawUrl);
         // noinspection EnhancedSwitchMigration
         switch (platform) {
+            case ALIBABA:
+                // 与 Spring AI 制品一致：固定使用通义官方地址，不使用供应商配置的地址
+                return new TongYiImageModel(apiKey, TongYiImageModel.DEFAULT_BASE_URL);
             case OPENAI:
                 return new OpenAiImageModel(apiKey, buildVersionedBaseUrl(url, OPENAI_DEFAULT_BASE_URL));
             case SILICONFLOW:
                 return new SiliconFlowImageModel(apiKey, StrUtil.blankToDefault(url, SiliconFlowApiConstants.DEFAULT_BASE_URL));
+            case STABILITYAI:
+                // 注意：Stability AI 的模型拼接在请求路径中（/generation/{model}/text-to-image），只能在创建时指定
+                return new StabilityAiImageModel(apiKey, url, model);
             default:
-                // TODO @yunai：【LangChain4j 绘图】通义万相（DashScope）、Stability AI 的绘图首版没有接入本制品，需要时按各自协议补充
-                throw new IllegalArgumentException(StrUtil.format("绘图暂不支持平台({})", platform));
+                throw new IllegalArgumentException(StrUtil.format("未知平台({})", platform));
         }
     }
 

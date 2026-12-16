@@ -6,6 +6,7 @@ import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.session.AiSessionMessageDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.creation.mindmap.AiMindMapDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.model.AiModelDO;
+import cn.iocoder.yudao.module.ai1.dal.dataobject.creation.write.AiWriteDO;
 import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
 import cn.iocoder.yudao.module.ai1.enums.requestlog.AiRequestLogBizTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.requestlog.AiRequestLogStatusEnum;
@@ -65,7 +66,7 @@ public class AiRequestLogDO extends BaseDO {
      *
      * 根据 {@link #bizType} 不同，关联：
      * 1. {@link AiRequestLogBizTypeEnum#CHAT}：{@link AiSessionMessageDO#getId()} 的 assistant 消息
-     * 2. {@link AiRequestLogBizTypeEnum#WRITE}：写作记录（ai1_write 表）的编号；本制品不含写作功能
+     * 2. {@link AiRequestLogBizTypeEnum#WRITE}：{@link AiWriteDO#getId()}
      * 3. {@link AiRequestLogBizTypeEnum#MIND_MAP}：{@link AiMindMapDO#getId()}
      */
     private Long bizId;

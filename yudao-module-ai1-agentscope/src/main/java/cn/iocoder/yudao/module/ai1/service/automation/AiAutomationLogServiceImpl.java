@@ -9,7 +9,7 @@ import cn.iocoder.yudao.module.ai1.dal.dataobject.automation.AiAutomationLogDO;
 import cn.iocoder.yudao.module.ai1.dal.mysql.automation.AiAutomationLogMapper;
 import cn.iocoder.yudao.module.ai1.dal.mysql.automation.AiAutomationMapper;
 import cn.iocoder.yudao.module.ai1.enums.automation.AiAutomationLogStatusEnum;
-import cn.iocoder.yudao.module.ai1.service.automation.executor.AiAutomationExecutor;
+import cn.iocoder.yudao.module.ai1.framework.ai.config.YudaoAiProperties;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -32,15 +32,17 @@ import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.AUTOMATION_NO
 public class AiAutomationLogServiceImpl implements AiAutomationLogService {
 
     /**
-     * 执行中记录的过期时长：开始时间早于「执行超时 + 余量」仍是执行中的，视为没有回写（实例重启等原因）
+     * 执行中记录的过期余量：开始时间早于「执行超时 + 余量」仍是执行中的，视为没有回写（实例重启等原因）
      */
-    static final Duration STALE_DURATION = Duration.ofMillis(
-            AiAutomationExecutor.TIMEOUT_MILLIS + AiAutomationExecutor.STALE_MARGIN_MILLIS);
+    private static final Duration STALE_MARGIN = Duration.ofMinutes(5);
 
     @Resource
     private AiAutomationLogMapper automationLogMapper;
     @Resource
     private AiAutomationMapper automationMapper;
+
+    @Resource
+    private YudaoAiProperties aiProperties;
 
     @Override
     public AiAutomationLogDO createAutomationLog(Long automationId, Integer triggerMode, LocalDateTime startTime) {
@@ -61,10 +63,11 @@ public class AiAutomationLogServiceImpl implements AiAutomationLogService {
 
     @Override
     public void updateStaleAutomationLogListFailed(Long automationId, LocalDateTime now) {
+        Duration staleDuration = getStaleDuration();
         AiAutomationLogDO updateObj = new AiAutomationLogDO().setStatus(AiAutomationLogStatusEnum.FAILED.getStatus())
                 .setEndTime(now).setErrorMessage(StrUtil.format("执行超过 {} 分钟没有回写结果（可能是实例重启），已记为失败",
-                        STALE_DURATION.toMinutes()));
-        LocalDateTime staleTime = now.minus(STALE_DURATION);
+                        staleDuration.toMinutes()));
+        LocalDateTime staleTime = now.minus(staleDuration);
         Integer runningStatus = AiAutomationLogStatusEnum.RUNNING.getStatus();
         if (automationId != null) {
             automationLogMapper.updateListByAutomationIdAndStatusAndStartTimeLe(automationId, runningStatus, staleTime, updateObj);
@@ -81,7 +84,14 @@ public class AiAutomationLogServiceImpl implements AiAutomationLogService {
     @Override
     public boolean isAutomationExecuting(Long automationId, LocalDateTime now) {
         return automationLogMapper.selectCountByAutomationIdAndStatusAndStartTimeGt(automationId,
-                AiAutomationLogStatusEnum.RUNNING.getStatus(), now.minus(STALE_DURATION)) > 0;
+                AiAutomationLogStatusEnum.RUNNING.getStatus(), now.minus(getStaleDuration())) > 0;
+    }
+
+    /**
+     * 获得执行中记录的过期时长：执行超时 + 余量
+     */
+    private Duration getStaleDuration() {
+        return Duration.ofMinutes(aiProperties.getAutomation().getExecuteTimeoutMinutes()).plus(STALE_MARGIN);
     }
 
     @Override
