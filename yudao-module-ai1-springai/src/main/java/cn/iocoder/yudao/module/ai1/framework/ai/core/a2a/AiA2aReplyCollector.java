@@ -15,7 +15,7 @@ import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.AGENT_A2A_CAL
  * 1. 产物分块、执行中的状态消息：按增量下发
  * 2. 任务完成：已下发过产物时不再重复；没有下发过时，取任务的产物，其次取状态消息
  * 3. 任务等待输入（input-required、auth-required）：把状态消息（远端的追问）作为回复，本次调用结束
- * 4. 任务失败、取消、被拒绝：抛出业务异常
+ * 4. 任务失败、取消、被拒绝，或缺少状态：抛出业务异常
  * 5. 远端不建任务、直接回复消息：消息正文就是回复
  *
  * 只处理文本，状态按 A2A 协议的小写取值传入（completed、failed、input-required 等）；非线程安全，由调用线程串行使用
@@ -68,6 +68,8 @@ public class AiA2aReplyCollector {
      */
     public void onTask(String taskId, String state, String statusText, String artifactText) {
         this.taskId = taskId;
+        // 缺状态时先拒绝，不下发产物
+        validateState(state);
         // 产物：只补发还没有下发的部分
         if (StrUtil.isNotEmpty(artifactText)) {
             if (reply.length() == 0) {
@@ -95,6 +97,7 @@ public class AiA2aReplyCollector {
      * @param statusText 状态消息的文本，可为空
      */
     public void onStatusUpdate(String state, String statusText) {
+        validateState(state);
         onState(state, statusText);
     }
 
@@ -113,6 +116,15 @@ public class AiA2aReplyCollector {
      */
     public String getReply() {
         return reply.toString();
+    }
+
+    /**
+     * 校验任务状态存在：远端事件缺状态时无法判断成败，按调用失败处理，避免把状态消息当作执行中的正文下发
+     */
+    private static void validateState(String state) {
+        if (StrUtil.isEmpty(state)) {
+            throw exception(AGENT_A2A_CALL_FAIL, "远端任务缺少状态");
+        }
     }
 
     /**

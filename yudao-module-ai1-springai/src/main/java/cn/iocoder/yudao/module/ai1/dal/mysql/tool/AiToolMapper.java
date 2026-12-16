@@ -22,7 +22,7 @@ public interface AiToolMapper extends BaseMapperX<AiToolDO> {
         return selectPage(reqVO, new LambdaQueryWrapperX<AiToolDO>()
                 .likeIfPresent(AiToolDO::getName, reqVO.getName())
                 .eqIfPresent(AiToolDO::getCategory, reqVO.getCategory())
-                .eqIfPresent(AiToolDO::getToolType, reqVO.getToolType())
+                .eqIfPresent(AiToolDO::getType, reqVO.getType())
                 .eqIfPresent(AiToolDO::getStatus, reqVO.getStatus())
                 .eqIfPresent(AiToolDO::getPublicStatus, reqVO.getPublicStatus())
                 .eqIfPresent(AiToolDO::getUserId, reqVO.getUserId())
@@ -47,7 +47,6 @@ public interface AiToolMapper extends BaseMapperX<AiToolDO> {
                 .set(tool.getInputSchema() == null, AiToolDO::getInputSchema, null)
                 .set(tool.getOutputSchema() == null, AiToolDO::getOutputSchema, null)
                 .set(tool.getBeanName() == null, AiToolDO::getBeanName, null)
-                .set(tool.getScriptLang() == null, AiToolDO::getScriptLang, null)
                 .set(tool.getScriptCode() == null, AiToolDO::getScriptCode, null));
     }
 

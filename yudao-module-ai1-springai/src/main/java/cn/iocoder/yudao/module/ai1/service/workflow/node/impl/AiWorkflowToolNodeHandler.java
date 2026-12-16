@@ -8,6 +8,7 @@ import cn.iocoder.yudao.module.ai1.enums.workflow.AiWorkflowNodeTypeEnum;
 import cn.iocoder.yudao.module.ai1.service.tool.AiToolService;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraph;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraphValidator;
+import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowToolNodeParser;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeContext;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeHandler;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeResult;
@@ -57,7 +58,7 @@ public class AiWorkflowToolNodeHandler implements AiWorkflowNodeHandler {
     public Map<String, Object> buildInputs(AiWorkflowNodeContext context) {
         Map<String, Object> inputs = new LinkedHashMap<>();
         inputs.put(CONFIG_TOOL_ID, context.getNode().getConfig().getLong(CONFIG_TOOL_ID));
-        inputs.put(CONFIG_ARGUMENTS, AiWorkflowToolNodeUtils.buildArguments(context));
+        inputs.put(CONFIG_ARGUMENTS, AiWorkflowToolNodeParser.buildArguments(context.getNode().getConfig(), context.getState()));
         return inputs;
     }
 
@@ -77,7 +78,7 @@ public class AiWorkflowToolNodeHandler implements AiWorkflowNodeHandler {
         }
 
         // 2. 入参：按工具的入参 Schema 转换类型
-        Map<String, Object> arguments = AiWorkflowToolNodeUtils.convertArguments(
+        Map<String, Object> arguments = AiWorkflowToolNodeParser.convertArguments(
                 (Map<String, Object>) inputs.get(CONFIG_ARGUMENTS), tool.getInputSchema());
         Map<String, Object> resultInputs = new LinkedHashMap<>(inputs);
         resultInputs.put(CONFIG_ARGUMENTS, arguments);
@@ -88,7 +89,7 @@ public class AiWorkflowToolNodeHandler implements AiWorkflowNodeHandler {
         // 4. 输出
         Map<String, Object> outputs = new LinkedHashMap<>();
         outputs.put(OUTPUT_TEXT, text);
-        outputs.put(OUTPUT_JSON, AiWorkflowToolNodeUtils.parseJson(text));
+        outputs.put(OUTPUT_JSON, AiWorkflowToolNodeParser.parseJson(text));
         return new AiWorkflowNodeResult(resultInputs, outputs);
     }
 

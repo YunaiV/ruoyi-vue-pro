@@ -342,9 +342,6 @@ public interface ErrorCodeConstants {
     ErrorCode TOOL_USED_BY_AGENT = new ErrorCode(1_040_026_003, "工具已被 Agent 使用，禁止删除");
     ErrorCode TOOL_SCHEMA_INVALID = new ErrorCode(1_040_026_004, "{}必须是 JSON 对象");
     ErrorCode TOOL_BEAN_NOT_EXISTS = new ErrorCode(1_040_026_005, "内置工具的 Bean({})不存在，或不是可用的工具类型");
-    ErrorCode TOOL_JAVA_DISABLED = new ErrorCode(1_040_026_006, "平台未开启 JAVA 脚本，请联系平台管理员开启 yudao.ai1.custom-tool.java-enabled");
-    ErrorCode TOOL_JAVA_FORBIDDEN = new ErrorCode(1_040_026_007, "没有编写 JAVA 脚本的权限，请联系平台管理员");
-    ErrorCode TOOL_SCRIPT_COMPILE_FAIL = new ErrorCode(1_040_026_008, "脚本编译失败：{}");
     ErrorCode TOOL_EXECUTE_FAIL = new ErrorCode(1_040_026_009, "工具执行失败：{}");
     ErrorCode TOOL_PUBLIC_CONDITION_NOT_MET = new ErrorCode(1_040_026_010, "工具需处于启用状态才能公开");
 
@@ -361,7 +358,6 @@ public interface ErrorCodeConstants {
     ErrorCode HOOK_BUILTIN_READ_ONLY = new ErrorCode(1_040_028_002, "内置 Hook 不能修改、删除");
     ErrorCode HOOK_USED_BY_AGENT = new ErrorCode(1_040_028_003, "Hook 已被 Agent 使用，禁止删除");
     ErrorCode HOOK_NOT_USABLE = new ErrorCode(1_040_028_004, "Hook({})不存在或已停用");
-    ErrorCode HOOK_CUSTOM_FORBIDDEN = new ErrorCode(1_040_028_005, "只有超级管理员可以维护自定义 Hook");
     ErrorCode HOOK_SCRIPT_INVALID = new ErrorCode(1_040_028_006, "Hook 脚本的类需要实现 AiAgentHook 接口");
 
     // ========== AI 消息渠道 1-040-029-000 ==========
@@ -381,5 +377,11 @@ public interface ErrorCodeConstants {
     ErrorCode AUTOMATION_LOG_NOT_EXISTS = new ErrorCode(1_040_030_005, "定时任务执行记录不存在");
     ErrorCode AUTOMATION_EXECUTING = new ErrorCode(1_040_030_006, "定时任务正在执行，请稍后再试");
     ErrorCode AUTOMATION_AGENT_INPUT_EMPTY = new ErrorCode(1_040_030_007, "Agent 的触发输入不能为空");
+
+    // ========== AI 脚本 1-040-031-000 ==========
+    ErrorCode SCRIPT_TYPE_NOT_SUPPORTED = new ErrorCode(1_040_031_000, "不支持的脚本类型({})");
+    ErrorCode SCRIPT_GROOVY_DISABLED = new ErrorCode(1_040_031_001, "平台未开启 Groovy 脚本，请联系平台管理员开启 yudao.ai1.custom-tool.java-enabled");
+    ErrorCode SCRIPT_COMPILE_FAIL = new ErrorCode(1_040_031_002, "脚本编译失败：{}");
+    ErrorCode SCRIPT_EXECUTE_FAIL = new ErrorCode(1_040_031_003, "脚本执行失败：{}");
 
 }

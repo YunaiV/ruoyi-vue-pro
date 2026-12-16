@@ -50,8 +50,8 @@ public class AiWorkflowVersionController {
     @PreAuthorize("@ss.hasAnyPermissions('ai1:workflow:query', 'ai1:workflow:manage')")
     public CommonResult<List<AiWorkflowVersionRespVO>> getWorkflowVersionList(@RequestParam("workflowId") Long workflowId) {
         validateWorkflowManageable(workflowId);
-        // TODO @AI：按照 agents md 规范，应该 workflowService.getWorkflowVersionList(workflowId)) 先出变量；
-        return success(buildWorkflowVersionList(workflowService.getWorkflowVersionList(workflowId)));
+        List<AiWorkflowVersionDO> list = workflowService.getWorkflowVersionList(workflowId);
+        return success(buildWorkflowVersionList(list));
     }
 
     @PutMapping("/restore")
@@ -62,8 +62,6 @@ public class AiWorkflowVersionController {
         workflowService.restoreWorkflowVersion(id, getLoginUserId());
         return success(true);
     }
-
-    // TODO @AI：需要有 ==== 这种么？
 
     /**
      * 校验当前用户可以查看工作流的版本：所有者，或者拥有工作流管理权限

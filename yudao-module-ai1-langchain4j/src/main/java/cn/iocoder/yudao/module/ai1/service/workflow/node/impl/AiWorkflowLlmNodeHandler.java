@@ -16,7 +16,7 @@ import cn.iocoder.yudao.module.ai1.service.requestlog.model.AiRequestLogModel;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraphParser;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraph;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraphValidator;
-import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowStructuredOutputUtils;
+import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowStructuredOutputParser;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeContext;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeHandler;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeResult;
@@ -47,7 +47,7 @@ import static cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraph
  * 配置：modelId、systemPrompt、userPrompt、temperature、maxTokens、structuredOutput、timeoutSeconds、maxRetries；
  * 输入快照：渲染后的提示词与模型参数，开启结构化输出时带上 JSON Schema；
  * 输出 {"text": 回复, "usage": {promptTokens, completionTokens, totalTokens}}，
- * 开启结构化输出时多一个 "structured": 按 JSON Schema 解析出的对象，见 {@link AiWorkflowStructuredOutputUtils}；
+ * 开启结构化输出时多一个 "structured": 按 JSON Schema 解析出的对象，见 {@link AiWorkflowStructuredOutputParser}；
  * 每次调用（含重试的每次尝试）写一条请求日志，业务类型为工作流、业务编号为运行编号
  *
  * @author 芋道源码
@@ -80,7 +80,7 @@ public class AiWorkflowLlmNodeHandler implements AiWorkflowNodeHandler {
         inputs.put(CONFIG_USER_PROMPT, AiWorkflowGraphParser.render(config.getString(CONFIG_USER_PROMPT), context.getState()));
         inputs.put(CONFIG_TEMPERATURE, config.getDouble(CONFIG_TEMPERATURE));
         inputs.put(CONFIG_MAX_TOKENS, config.getInteger(CONFIG_MAX_TOKENS));
-        inputs.put(CONFIG_STRUCTURED_OUTPUT, AiWorkflowStructuredOutputUtils.getSchema(config));
+        inputs.put(CONFIG_STRUCTURED_OUTPUT, AiWorkflowStructuredOutputParser.getSchema(config));
         return inputs;
     }
 
@@ -103,7 +103,7 @@ public class AiWorkflowLlmNodeHandler implements AiWorkflowNodeHandler {
         List<ChatMessage> messages = new ArrayList<>();
         // 开启结构化输出时，把 JSON Schema 追加到系统提示词
         String schema = (String) inputs.get(CONFIG_STRUCTURED_OUTPUT);
-        String systemPrompt = AiWorkflowStructuredOutputUtils.appendInstruction((String) inputs.get(CONFIG_SYSTEM_PROMPT), schema);
+        String systemPrompt = AiWorkflowStructuredOutputParser.appendInstruction((String) inputs.get(CONFIG_SYSTEM_PROMPT), schema);
         if (StrUtil.isNotBlank(systemPrompt)) {
             messages.add(AiChatUtils.buildSystemMsg(systemPrompt));
         }
@@ -137,7 +137,7 @@ public class AiWorkflowLlmNodeHandler implements AiWorkflowNodeHandler {
         outputs.put(OUTPUT_TEXT, text);
         outputs.put(OUTPUT_USAGE, usage);
         if (schema != null) {
-            outputs.put(OUTPUT_STRUCTURED, AiWorkflowStructuredOutputUtils.parse(text, schema));
+            outputs.put(OUTPUT_STRUCTURED, AiWorkflowStructuredOutputParser.parse(text, schema));
         }
         return AiWorkflowNodeResult.of(outputs);
     }

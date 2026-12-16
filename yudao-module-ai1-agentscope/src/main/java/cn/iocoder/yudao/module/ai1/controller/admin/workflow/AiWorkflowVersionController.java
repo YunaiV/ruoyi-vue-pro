@@ -50,7 +50,8 @@ public class AiWorkflowVersionController {
     @PreAuthorize("@ss.hasAnyPermissions('ai1:workflow:query', 'ai1:workflow:manage')")
     public CommonResult<List<AiWorkflowVersionRespVO>> getWorkflowVersionList(@RequestParam("workflowId") Long workflowId) {
         validateWorkflowManageable(workflowId);
-        return success(buildWorkflowVersionList(workflowService.getWorkflowVersionList(workflowId)));
+        List<AiWorkflowVersionDO> list = workflowService.getWorkflowVersionList(workflowId);
+        return success(buildWorkflowVersionList(list));
     }
 
     @PutMapping("/restore")

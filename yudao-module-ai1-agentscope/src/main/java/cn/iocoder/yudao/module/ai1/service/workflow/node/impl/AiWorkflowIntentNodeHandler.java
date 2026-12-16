@@ -6,7 +6,7 @@ import cn.iocoder.yudao.module.ai1.enums.workflow.AiWorkflowNodeTypeEnum;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraphParser;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraph;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraphValidator;
-import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowStructuredOutputUtils;
+import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowStructuredOutputParser;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeContext;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeHandler;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeResult;
@@ -107,7 +107,7 @@ public class AiWorkflowIntentNodeHandler implements AiWorkflowNodeHandler {
         String text = (String) llmOutputs.get(OUTPUT_TEXT);
 
         // 2. 解析：先按 JSON 的 intent 匹配意图编号、名称；不是 JSON 时按整段文本匹配
-        JSONObject result = AiWorkflowStructuredOutputUtils.extractObject(text);
+        JSONObject result = AiWorkflowStructuredOutputParser.extractObject(text);
         String answer = StrUtil.trim(result != null ? result.getString(RESULT_INTENT) : text);
         Map<String, Object> matched = null;
         boolean isDefault = AiWorkflowRunGraph.CONDITION_HANDLE_DEFAULT.equals(answer);

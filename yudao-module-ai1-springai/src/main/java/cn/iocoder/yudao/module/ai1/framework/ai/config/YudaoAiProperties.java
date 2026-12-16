@@ -745,10 +745,11 @@ public class YudaoAiProperties {
     @Data
     public static class CustomTool {
 
-        // TODO @AI：workflow 也没这样的配置，是不是不要有 javaEnabled 字段噢；
+        //  TODO @AI：配置项；groovy 把？
+        // TODO @AI：javascript 是不也要有个噢？
         /**
-         * 是否允许 JAVA 脚本（自定义工具、自定义 Hook）；默认关闭，仅平台管理员开启。
-         * JAVA 脚本由 Groovy 加载，与宿主同一个 JVM、没有隔离，开启后还需要 ai1:tool:java 权限
+         * 是否允许 Groovy 脚本（自定义工具、自定义 Hook）；默认关闭，仅平台管理员开启。
+         * Groovy 脚本与宿主同一个 JVM、没有隔离
          */
         private Boolean javaEnabled = false;
         /**

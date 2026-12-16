@@ -52,7 +52,7 @@ public class AiChannelDO extends TenantBaseDO {
     /**
      * 状态
      *
-     * 枚举 {@link CommonStatusEnum}；停用后不再推送
+     * 枚举 {@link CommonStatusEnum}
      */
     private Integer status;
     /**

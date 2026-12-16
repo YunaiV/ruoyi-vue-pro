@@ -3,7 +3,6 @@ package cn.iocoder.yudao.module.ai1.service.tool;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
-import cn.iocoder.yudao.framework.security.core.service.SecurityFrameworkService;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.ai1.controller.admin.tool.vo.AiToolSaveReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.tool.vo.AiToolTestReqVO;
@@ -11,10 +10,10 @@ import cn.iocoder.yudao.module.ai1.controller.admin.tool.vo.AiToolTestRespVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.agent.AiAgentDO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.tool.AiToolDO;
 import cn.iocoder.yudao.module.ai1.dal.mysql.tool.AiToolMapper;
-import cn.iocoder.yudao.module.ai1.enums.AiPermissionConstants;
-import cn.iocoder.yudao.module.ai1.enums.tool.AiToolScriptLangEnum;
-import cn.iocoder.yudao.module.ai1.enums.tool.AiToolTypeEnum;
+import cn.iocoder.yudao.module.ai1.enums.script.AiScriptTypeEnum;
 import cn.iocoder.yudao.module.ai1.framework.ai.config.YudaoAiProperties;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.script.AiGroovyScriptExecutor;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.script.AiScriptExecutor;
 import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai1.tool.custom.AiCurrentTimeToolFunction;
 import jakarta.annotation.Resource;
@@ -39,21 +38,20 @@ import static org.mockito.Mockito.when;
  *
  * @author 芋道源码
  */
-@Import({AiToolServiceImpl.class, AiToolScriptExecutor.class, AiCurrentTimeToolFunction.class, YudaoAiProperties.class})
+@Import({AiToolServiceImpl.class, AiScriptExecutor.class, AiGroovyScriptExecutor.class,
+        AiCurrentTimeToolFunction.class, YudaoAiProperties.class})
 public class AiToolServiceImplTest extends BaseDbUnitTest {
 
     private static final Long USER_ID = 100L;
     private static final Long OTHER_ID = 200L;
 
     private static final String JS_CODE = "function main(input) { return { sum: input.a + input.b } }";
-    private static final String JAVA_CODE = """
-            import java.util.Map;
-            public class SumTool {
-                public Object execute(Map<String, Object> args) {
-                    return "sum=" + (((Number) args.get("a")).intValue() + ((Number) args.get("b")).intValue());
-                }
-            }
-            """;
+    private static final String GROOVY_CODE = "import java.util.Map;\n"
+            + "public class SumTool {\n"
+            + "    public Object execute(Map<String, Object> args) {\n"
+            + "        return \"sum=\" + (((Number) args.get(\"a\")).intValue() + ((Number) args.get(\"b\")).intValue());\n"
+            + "    }\n"
+            + "}\n";
 
     @Resource
     private AiToolServiceImpl toolService;
@@ -65,8 +63,6 @@ public class AiToolServiceImplTest extends BaseDbUnitTest {
 
     @MockitoBean
     private AiAgentService agentService;
-    @MockitoBean
-    private SecurityFrameworkService securityFrameworkService;
 
     @BeforeEach
     public void setUp() {
@@ -76,70 +72,76 @@ public class AiToolServiceImplTest extends BaseDbUnitTest {
     @Test
     public void testCreateToolMy_javascript() {
         // 调用
-        Long id = toolService.createToolMy(buildSaveReqVO("js_sum", AiToolScriptLangEnum.JAVASCRIPT, JS_CODE), USER_ID);
+        Long id = toolService.createToolMy(buildSaveReqVO("js_sum", AiScriptTypeEnum.JAVASCRIPT, JS_CODE), USER_ID);
         // 断言：归属当前用户、默认不公开；自定义工具不保存 Bean 名称
         AiToolDO tool = toolMapper.selectById(id);
         assertEquals(USER_ID, tool.getUserId());
         assertFalse(tool.getPublicStatus());
         assertEquals("1.0.0", tool.getVersion());
+        assertEquals(AiScriptTypeEnum.JAVASCRIPT.getType(), tool.getType());
         assertNull(tool.getBeanName());
         assertEquals(JS_CODE, tool.getScriptCode());
     }
 
     @Test
     public void testCreateToolMy_codeDuplicate() {
-        toolService.createToolMy(buildSaveReqVO("js_sum", AiToolScriptLangEnum.JAVASCRIPT, JS_CODE), USER_ID);
+        toolService.createToolMy(buildSaveReqVO("js_sum", AiScriptTypeEnum.JAVASCRIPT, JS_CODE), USER_ID);
         // 调用，并断言：标识在租户内唯一
         assertServiceException(() -> toolService.createToolMy(
-                buildSaveReqVO("js_sum", AiToolScriptLangEnum.JAVASCRIPT, JS_CODE), OTHER_ID), TOOL_CODE_DUPLICATE, "js_sum");
+                buildSaveReqVO("js_sum", AiScriptTypeEnum.JAVASCRIPT, JS_CODE), OTHER_ID), TOOL_CODE_DUPLICATE, "js_sum");
     }
 
     @Test
     public void testCreateToolMy_schemaInvalid() {
-        AiToolSaveReqVO reqVO = buildSaveReqVO("js_sum", AiToolScriptLangEnum.JAVASCRIPT, JS_CODE).setInputSchema("[1]");
+        AiToolSaveReqVO reqVO = buildSaveReqVO("js_sum", AiScriptTypeEnum.JAVASCRIPT, JS_CODE).setInputSchema("[1]");
         assertServiceException(() -> toolService.createToolMy(reqVO, USER_ID), TOOL_SCHEMA_INVALID, "入参 JSON Schema");
     }
 
     @Test
-    public void testCreateToolMy_javaDisabledOrForbidden() {
-        AiToolSaveReqVO reqVO = buildSaveReqVO("java_sum", AiToolScriptLangEnum.JAVA, JAVA_CODE);
+    public void testCreateToolMy_groovy() {
+        AiToolSaveReqVO reqVO = buildSaveReqVO("groovy_sum", AiScriptTypeEnum.GROOVY, GROOVY_CODE);
         // 平台未开启
-        assertServiceException(() -> toolService.createToolMy(reqVO, USER_ID), TOOL_JAVA_DISABLED);
-        // 平台开启、没有权限
+        assertServiceException(() -> toolService.createToolMy(reqVO, USER_ID), SCRIPT_GROOVY_DISABLED);
+        // 平台开启后即可保存，不需要额外的脚本权限
         aiProperties.getCustomTool().setJavaEnabled(true);
-        assertServiceException(() -> toolService.createToolMy(reqVO, USER_ID), TOOL_JAVA_FORBIDDEN);
+        Long id = toolService.createToolMy(reqVO, USER_ID);
+        assertEquals(AiScriptTypeEnum.GROOVY.getType(), toolMapper.selectById(id).getType());
     }
 
     @Test
-    public void testCreateToolMy_javaCompileFail() {
+    public void testCreateToolMy_groovyCompileFail() {
         aiProperties.getCustomTool().setJavaEnabled(true);
-        when(securityFrameworkService.hasPermission(AiPermissionConstants.TOOL_JAVA)).thenReturn(true);
-        AiToolSaveReqVO reqVO = buildSaveReqVO("java_sum", AiToolScriptLangEnum.JAVA, "public class Broken {");
+        AiToolSaveReqVO reqVO = buildSaveReqVO("groovy_sum", AiScriptTypeEnum.GROOVY, "public class Broken {");
         // 调用，并断言：保存时编译，语法错误拒绝保存
-        assertEquals(TOOL_SCRIPT_COMPILE_FAIL.getCode(),
+        assertEquals(SCRIPT_COMPILE_FAIL.getCode(),
                 assertThrows(ServiceException.class,
                         () -> toolService.createToolMy(reqVO, USER_ID)).getCode());
     }
 
     @Test
+    public void testCreateToolMy_typeNotSupported() {
+        AiToolSaveReqVO reqVO = buildSaveReqVO("unknown", null, JS_CODE).setType(99);
+        assertServiceException(() -> toolService.createToolMy(reqVO, USER_ID), SCRIPT_TYPE_NOT_SUPPORTED, 99);
+    }
+
+    @Test
     public void testCreateToolMy_builtinBeanNotExists() {
-        AiToolSaveReqVO reqVO = buildSaveReqVO("time", null, null).setToolType(AiToolTypeEnum.BUILTIN.getType())
-                .setBeanName("notExistsBean");
+        AiToolSaveReqVO reqVO = buildSaveReqVO("time", AiScriptTypeEnum.BEAN, null).setBeanName("notExistsBean");
         assertServiceException(() -> toolService.createToolMy(reqVO, USER_ID), TOOL_BEAN_NOT_EXISTS, "notExistsBean");
     }
 
     @Test
     public void testUpdateToolMy_switchTypeClearsScript() {
-        Long id = toolService.createToolMy(buildSaveReqVO("js_sum", AiToolScriptLangEnum.JAVASCRIPT, JS_CODE), USER_ID);
+        Long id = toolService.createToolMy(buildSaveReqVO("js_sum", AiScriptTypeEnum.JAVASCRIPT, JS_CODE), USER_ID);
         // 调用：改为内置工具
-        AiToolSaveReqVO reqVO = buildSaveReqVO("js_sum", null, null).setToolType(AiToolTypeEnum.BUILTIN.getType())
+        AiToolSaveReqVO reqVO = buildSaveReqVO("js_sum", AiScriptTypeEnum.BEAN, null)
                 .setBeanName("currentTimeToolFunction");
         reqVO.setId(id);
         toolService.updateToolMy(reqVO, USER_ID);
         // 断言：脚本字段置空
         AiToolDO tool = toolMapper.selectById(id);
+        assertEquals(AiScriptTypeEnum.BEAN.getType(), tool.getType());
         assertEquals("currentTimeToolFunction", tool.getBeanName());
-        assertNull(tool.getScriptLang());
         assertNull(tool.getScriptCode());
         // 非所有者不能更新
         assertServiceException(() -> toolService.updateToolMy(reqVO, OTHER_ID), TOOL_NOT_OWNER);
@@ -147,7 +149,7 @@ public class AiToolServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testDeleteToolMy_usedByAgent() {
-        Long id = toolService.createToolMy(buildSaveReqVO("js_sum", AiToolScriptLangEnum.JAVASCRIPT, JS_CODE), USER_ID);
+        Long id = toolService.createToolMy(buildSaveReqVO("js_sum", AiScriptTypeEnum.JAVASCRIPT, JS_CODE), USER_ID);
         when(agentService.getAgentCountByToolIds(any())).thenReturn(1L);
         assertServiceException(() -> toolService.deleteToolMy(id, USER_ID), TOOL_USED_BY_AGENT);
         // 未被使用时可删除
@@ -158,7 +160,7 @@ public class AiToolServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testTestToolMy_javascript() {
-        Long id = toolService.createToolMy(buildSaveReqVO("js_sum", AiToolScriptLangEnum.JAVASCRIPT, JS_CODE), USER_ID);
+        Long id = toolService.createToolMy(buildSaveReqVO("js_sum", AiScriptTypeEnum.JAVASCRIPT, JS_CODE), USER_ID);
         // 调用
         AiToolTestReqVO reqVO = new AiToolTestReqVO();
         reqVO.setId(id);
@@ -173,20 +175,26 @@ public class AiToolServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testExecuteTool_java() {
+    public void testExecuteTool_groovy() {
         aiProperties.getCustomTool().setJavaEnabled(true);
-        AiToolDO tool = new AiToolDO().setCode("java_sum").setToolType(AiToolTypeEnum.CUSTOM.getType())
-                .setScriptLang(AiToolScriptLangEnum.JAVA.getLang()).setScriptCode(JAVA_CODE);
-        // 调用，并断言：Groovy 加载 Java 源码，调用 execute(Map)
+        AiToolDO tool = new AiToolDO().setCode("groovy_sum").setType(AiScriptTypeEnum.GROOVY.getType())
+                .setScriptCode(GROOVY_CODE);
+        // 调用，并断言：Groovy 加载源码，调用 execute(Map)
         assertEquals("sum=3", toolService.executeTool(tool, "{\"a\":1,\"b\":2}"));
-        // 平台关闭后，已保存的 JAVA 脚本也不再执行
+        // 平台关闭后，已保存的 Groovy 脚本也不再执行
         aiProperties.getCustomTool().setJavaEnabled(false);
-        assertServiceException(() -> toolService.executeTool(tool, "{\"a\":1,\"b\":2}"), TOOL_JAVA_DISABLED);
+        assertServiceException(() -> toolService.executeTool(tool, "{\"a\":1,\"b\":2}"), SCRIPT_GROOVY_DISABLED);
+    }
+
+    @Test
+    public void testExecuteTool_typeNotSupported() {
+        AiToolDO tool = new AiToolDO().setCode("unknown").setType(99).setScriptCode(JS_CODE);
+        assertServiceException(() -> toolService.executeTool(tool, "{}"), SCRIPT_TYPE_NOT_SUPPORTED, 99);
     }
 
     @Test
     public void testExecuteTool_builtin() {
-        AiToolDO tool = new AiToolDO().setCode("time").setToolType(AiToolTypeEnum.BUILTIN.getType())
+        AiToolDO tool = new AiToolDO().setCode("time").setType(AiScriptTypeEnum.BEAN.getType())
                 .setBeanName("currentTimeToolFunction");
         // 调用
         String result = toolService.executeTool(tool, "{\"timezone\":\"Asia/Shanghai\"}");
@@ -196,8 +204,8 @@ public class AiToolServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testUpdateToolPublicStatus_andUsable() {
-        Long id = toolService.createToolMy(buildSaveReqVO("js_sum", AiToolScriptLangEnum.JAVASCRIPT, JS_CODE), USER_ID);
-        Long disabledId = toolService.createToolMy(buildSaveReqVO("js_off", AiToolScriptLangEnum.JAVASCRIPT, JS_CODE)
+        Long id = toolService.createToolMy(buildSaveReqVO("js_sum", AiScriptTypeEnum.JAVASCRIPT, JS_CODE), USER_ID);
+        Long disabledId = toolService.createToolMy(buildSaveReqVO("js_off", AiScriptTypeEnum.JAVASCRIPT, JS_CODE)
                 .setStatus(CommonStatusEnum.DISABLE.getStatus()), USER_ID);
         // 停用的工具不能公开
         assertServiceException(() -> toolService.updateToolPublicStatus(disabledId, true), TOOL_PUBLIC_CONDITION_NOT_MET);
@@ -214,9 +222,9 @@ public class AiToolServiceImplTest extends BaseDbUnitTest {
         assertEquals(id, list.get(0).getId());
     }
 
-    private static AiToolSaveReqVO buildSaveReqVO(String code, AiToolScriptLangEnum lang, String scriptCode) {
+    private static AiToolSaveReqVO buildSaveReqVO(String code, AiScriptTypeEnum type, String scriptCode) {
         return new AiToolSaveReqVO().setCode(code).setName("求和").setDescription("计算两个数的和")
-                .setToolType(AiToolTypeEnum.CUSTOM.getType()).setScriptLang(lang != null ? lang.getLang() : null)
+                .setType(type != null ? type.getType() : null)
                 .setScriptCode(scriptCode).setNeedConfirm(false).setStatus(CommonStatusEnum.ENABLE.getStatus());
     }
 

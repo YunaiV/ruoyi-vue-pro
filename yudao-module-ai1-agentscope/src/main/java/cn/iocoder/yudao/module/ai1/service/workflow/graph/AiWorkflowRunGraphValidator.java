@@ -942,7 +942,7 @@ public class AiWorkflowRunGraphValidator {
         if (!Boolean.TRUE.equals(enabled)) {
             return;
         }
-        String error = AiWorkflowStructuredOutputUtils.validateSchema(structuredOutput.get(CONFIG_SCHEMA));
+        String error = AiWorkflowStructuredOutputParser.validateSchema(structuredOutput.get(CONFIG_SCHEMA));
         if (error != null) {
             checker.error(CONFIG_STRUCTURED_OUTPUT + "." + CONFIG_SCHEMA, "结构化输出的 JSON Schema " + error);
         }

@@ -146,9 +146,12 @@ public class AiWorkflowToolProvider implements AiToolProvider {
         Map<String, Object> properties = new LinkedHashMap<>();
         List<String> required = new ArrayList<>();
         for (StartParameter parameter : parameters) {
-            properties.put(parameter.name(), Map.of("type", "string", "description", "工作流参数 " + parameter.name()));
-            if (parameter.required()) {
-                required.add(parameter.name());
+            Map<String, Object> property = new LinkedHashMap<>();
+            property.put("type", "string");
+            property.put("description", "工作流参数 " + parameter.getName());
+            properties.put(parameter.getName(), property);
+            if (parameter.isRequired()) {
+                required.add(parameter.getName());
             }
         }
         Map<String, Object> schema = new LinkedHashMap<>();
@@ -165,7 +168,7 @@ public class AiWorkflowToolProvider implements AiToolProvider {
         description.append("。按参数调用，等待运行结束后返回工作流的输出");
         return new WorkflowTool(NAME_PREFIX + workflow.getId(), TITLE_PREFIX + workflow.getName(),
                 description.toString(), JsonUtils.toJsonString(schema), workflow.getId(),
-                convertList(parameters, StartParameter::name));
+                convertList(parameters, StartParameter::getName));
     }
 
     /**
@@ -179,9 +182,10 @@ public class AiWorkflowToolProvider implements AiToolProvider {
         }
         Map<String, StartParameter> parameters = new LinkedHashMap<>();
         for (Object item : items) {
-            if (!(item instanceof JSONObject itemObj)) {
+            if (!(item instanceof JSONObject)) {
                 continue;
             }
+            JSONObject itemObj = (JSONObject) item;
             String name = StrUtil.trim(itemObj.getString(CONFIG_NAME));
             if (StrUtil.isNotEmpty(name)) {
                 parameters.putIfAbsent(name, new StartParameter(name, itemObj.getBooleanValue(CONFIG_REQUIRED)));
@@ -299,11 +303,20 @@ public class AiWorkflowToolProvider implements AiToolProvider {
 
     /**
      * 开始节点的参数
-     *
-     * @param name     参数名
-     * @param required 是否必填
      */
-    private record StartParameter(String name, boolean required) {
+    @Getter
+    @RequiredArgsConstructor
+    private static class StartParameter {
+
+        /**
+         * 参数名
+         */
+        private final String name;
+        /**
+         * 是否必填
+         */
+        private final boolean required;
+
     }
 
     /**

@@ -15,11 +15,11 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.util.Properties;
 
-// TODO @AI：nacos 需要引入依赖么？避免对 nacos 强依赖。
 /**
  * 从 Nacos 的 A2A 注册中心读取 Agent Card
  *
- * 单独成类：只有连接方式为 Nacos 注册中心、且引入了 nacos-client（按需依赖）时才会加载
+ * nacos-client 是 optional 依赖，不随本模块传递，使用 Nacos 注册中心时在 yudao-server 引入。
+ * Nacos 的类只在本类引用，{@link AiA2aClient} 先确认类存在再调用，未引入时 Well-Known 地址照常可用
  *
  * @author 芋道源码
  */

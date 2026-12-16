@@ -10,6 +10,7 @@ import cn.iocoder.yudao.module.ai1.enums.workflow.AiWorkflowNodeTypeEnum;
 import cn.iocoder.yudao.module.ai1.service.mcp.AiMcpService;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraph;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraphValidator;
+import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowToolNodeParser;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeContext;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeHandler;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeResult;
@@ -66,7 +67,7 @@ public class AiWorkflowMcpNodeHandler implements AiWorkflowNodeHandler {
         Map<String, Object> inputs = new LinkedHashMap<>();
         inputs.put(CONFIG_MCP_ID, config.getLong(CONFIG_MCP_ID));
         inputs.put(CONFIG_TOOL_NAME, config.getString(CONFIG_TOOL_NAME));
-        inputs.put(CONFIG_ARGUMENTS, AiWorkflowToolNodeUtils.buildArguments(context));
+        inputs.put(CONFIG_ARGUMENTS, AiWorkflowToolNodeParser.buildArguments(config, context.getState()));
         return inputs;
     }
 
@@ -92,7 +93,7 @@ public class AiWorkflowMcpNodeHandler implements AiWorkflowNodeHandler {
 
         // 2. 入参：按工具的入参 Schema 转换类型；列举不到工具时不转换，由 MCP 服务自行校验
         McpSchema.Tool tool = CollUtil.findOne(mcpService.getMcpToolList(mcp), item -> toolName.equals(item.name()));
-        Map<String, Object> arguments = AiWorkflowToolNodeUtils.convertArguments((Map<String, Object>) inputs.get(CONFIG_ARGUMENTS),
+        Map<String, Object> arguments = AiWorkflowToolNodeParser.convertArguments((Map<String, Object>) inputs.get(CONFIG_ARGUMENTS),
                 tool != null && tool.inputSchema() != null ? JsonUtils.toJsonString(tool.inputSchema()) : null);
         Map<String, Object> resultInputs = new LinkedHashMap<>(inputs);
         resultInputs.put(CONFIG_ARGUMENTS, arguments);
@@ -110,7 +111,7 @@ public class AiWorkflowMcpNodeHandler implements AiWorkflowNodeHandler {
         // 4. 输出
         Map<String, Object> outputs = new LinkedHashMap<>();
         outputs.put(OUTPUT_TEXT, text);
-        outputs.put(OUTPUT_JSON, AiWorkflowToolNodeUtils.parseJson(text));
+        outputs.put(OUTPUT_JSON, AiWorkflowToolNodeParser.parseJson(text));
         return new AiWorkflowNodeResult(resultInputs, outputs);
     }
 

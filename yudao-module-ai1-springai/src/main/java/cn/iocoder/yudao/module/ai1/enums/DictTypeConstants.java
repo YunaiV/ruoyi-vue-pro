@@ -23,8 +23,9 @@ public interface DictTypeConstants {
     // ========== AI 内容安全 ==========
     String AI_SENSITIVE_WORD_ACTION = "ai1_sensitive_word_action"; // 敏感词命中动作
 
-    // ========== AI Hook ==========
-    String AI_HOOK_TYPE = "ai1_hook_type"; // Hook 类型
+    // ========== AI 脚本 ==========
+    // TODO @AI：是不是不属于 AI 脚本，
+    String AI_SCRIPT_TYPE = "ai1_script_type"; // 脚本类型：Hook、工具共用
 
     // ========== AI 消息渠道 ==========
     String AI_CHANNEL_TYPE = "ai1_channel_type"; // 渠道类型

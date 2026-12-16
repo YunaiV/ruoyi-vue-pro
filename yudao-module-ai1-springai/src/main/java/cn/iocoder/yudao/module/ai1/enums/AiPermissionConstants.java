@@ -56,12 +56,4 @@ public interface AiPermissionConstants {
      */
     String MODEL_PROVIDER_UPDATE = "ai1:model-provider:update";
 
-    // ========== 工具 ==========
-
-    /**
-     * 编写 JAVA 脚本（自定义工具、自定义 Hook）：脚本与宿主同一个 JVM，单列权限
-     */
-    // TODO @AI：不搞这个把？我看目前 js 就没搞，有点过度了；
-    String TOOL_JAVA = "ai1:tool:java";
-
 }

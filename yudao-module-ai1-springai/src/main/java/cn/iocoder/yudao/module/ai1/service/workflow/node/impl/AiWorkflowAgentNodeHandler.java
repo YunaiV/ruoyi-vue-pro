@@ -20,7 +20,7 @@ import cn.iocoder.yudao.module.ai1.service.requestlog.dto.AiRequestLogCreateReqD
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraphParser;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraph;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraphValidator;
-import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowStructuredOutputUtils;
+import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowStructuredOutputParser;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeContext;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeHandler;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeResult;
@@ -73,7 +73,7 @@ import static cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraph
  * 配置：agentId、prompt、structuredOutput、timeoutSeconds；
  * 输入快照：Agent 编号、渲染后的提示、本次装配的工具名，开启结构化输出时带上 JSON Schema；
  * 输出 {"text": 回复, "usage": {promptTokens, completionTokens, totalTokens}}，
- * 开启结构化输出时多一个 "structured": 按 JSON Schema 解析出的对象，见 {@link AiWorkflowStructuredOutputUtils}。
+ * 开启结构化输出时多一个 "structured": 按 JSON Schema 解析出的对象，见 {@link AiWorkflowStructuredOutputParser}。
  *
  * 与会话运行时（AiSessionStreamRuntime）的关系：只复用 Agent 可用性校验、模型、系统指令、工具提供方这一层，
  * 不创建会话、不写会话消息，也不使用会话缓冲、上下文压缩、长期记忆。
@@ -146,7 +146,7 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
         Map<String, Object> inputs = new LinkedHashMap<>();
         inputs.put(CONFIG_AGENT_ID, config.getLong(CONFIG_AGENT_ID));
         inputs.put(CONFIG_PROMPT, AiWorkflowGraphParser.render(config.getString(CONFIG_PROMPT), context.getState()));
-        inputs.put(CONFIG_STRUCTURED_OUTPUT, AiWorkflowStructuredOutputUtils.getSchema(config));
+        inputs.put(CONFIG_STRUCTURED_OUTPUT, AiWorkflowStructuredOutputParser.getSchema(config));
         return inputs;
     }
 
@@ -180,8 +180,9 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
                 .userId(userId).agent(agent).webSearch(Boolean.TRUE.equals(agent.getWebSearchEnabled())).build();
         List<ToolCallback> toolCallbacks = new ArrayList<>();
         List<String> skippedToolProviders = new ArrayList<>();
-        // TODO @AI：Arrays.asList(knowledgeSearchToolProvider, mcpToolProvider, skillToolProvider, webSearchToolProvider) 放过来，更简洁一点噢；
-        for (AiToolProvider toolProvider : Arrays.asList(knowledgeSearchToolProvider, mcpToolProvider, skillToolProvider, webSearchToolProvider)) {
+        List<AiToolProvider> toolProviders = Arrays.asList(knowledgeSearchToolProvider, mcpToolProvider,
+                skillToolProvider, webSearchToolProvider);
+        for (AiToolProvider toolProvider : toolProviders) {
             try {
                 // 需要用户确认的工具不提供：工作流里没有用户可以确认，节点也不经过会话运行时的确认门控
                 List<ToolCallback> providerCallbacks = filterList(toolProvider.getToolCallbacks(toolContext),
@@ -204,7 +205,7 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
         // 开启结构化输出时，把 JSON Schema 追加到系统指令末尾
         String schema = (String) inputs.get(CONFIG_STRUCTURED_OUTPUT);
         if (schema != null) {
-            systemPrompt.append("\n\n").append(AiWorkflowStructuredOutputUtils.buildInstruction(schema));
+            systemPrompt.append("\n\n").append(AiWorkflowStructuredOutputParser.buildInstruction(schema));
         }
         AtomicInteger callCount = new AtomicInteger();
         int maxCalls = aiProperties.getSession().getTool().getMaxCallsPerReply();
@@ -254,7 +255,7 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
         outputs.put(OUTPUT_TEXT, text);
         outputs.put(OUTPUT_USAGE, usage);
         if (schema != null) {
-            outputs.put(OUTPUT_STRUCTURED, AiWorkflowStructuredOutputUtils.parse(text, schema));
+            outputs.put(OUTPUT_STRUCTURED, AiWorkflowStructuredOutputParser.parse(text, schema));
         }
         return new AiWorkflowNodeResult(resultInputs, outputs);
     }

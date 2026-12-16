@@ -38,9 +38,8 @@ public class AiSensitiveWordConfigDO extends TenantBaseDO {
      */
     @TableId
     private Long id;
-    // TODO @AI：字典？
     /**
-     * 分类：自由填写的标签，如 涉政合规、商业机密、竞品词
+     * 分类：自由填写的标签，不对应字典，如 涉政合规、商业机密、竞品词
      */
     private String category;
     /**
@@ -66,11 +65,10 @@ public class AiSensitiveWordConfigDO extends TenantBaseDO {
      * 替换文本：命中动作为替换时使用，为空时按 {@link #REPLACEMENT_DEFAULT}
      */
     private String replacement;
-    // TODO @AI：“；停用后下拉不再显示，已选用的 Agent 不再过滤”类似这种，是不是不用写噢？agents md 记录下。然后类似的都处理下；
     /**
      * 状态
      *
-     * 枚举 {@link CommonStatusEnum}；停用后下拉不再显示，已选用的 Agent 不再过滤
+     * 枚举 {@link CommonStatusEnum}
      */
     private Integer status;
 
