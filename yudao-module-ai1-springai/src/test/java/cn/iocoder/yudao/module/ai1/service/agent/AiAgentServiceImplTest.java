@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.ai1.service.agent;
 
 import cn.iocoder.yudao.framework.common.biz.system.permission.PermissionCommonApi;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.ai1.controller.admin.agent.vo.AiAgentDraftGenerateReqVO;
 import cn.iocoder.yudao.module.ai1.controller.admin.agent.vo.AiAgentDraftRespVO;
@@ -49,9 +50,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import static cn.iocoder.yudao.framework.common.exception.enums.GlobalErrorCodeConstants.BAD_REQUEST;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceExceptionCode;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -202,12 +205,12 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
         agentMapper.insertBatch(batch);
         AiAgentDO disabled = insertAgent(OWNER_ID, false, CommonStatusEnum.DISABLE.getStatus());
 
-        // 状态为空：全部返回，不分页；按 sort 升序、id 降序；只查询编号、名称
+        // 状态为空：全部返回，不分页；按 sort 升序、id 降序；返回完整字段，由 Controller 只取编号、名称、头像
         List<AiAgentDO> all = agentService.getAgentSimpleList(null);
         assertEquals(102, all.size());
         assertEquals(disabled.getId(), all.get(0).getId());
         assertNotNull(all.get(0).getName());
-        assertNull(all.get(0).getSystemPrompt());
+        assertEquals("你是助手", all.get(0).getSystemPrompt());
         // 按状态过滤
         List<AiAgentDO> enabled = agentService.getAgentSimpleList(CommonStatusEnum.ENABLE.getStatus());
         assertEquals(101, enabled.size());
@@ -861,22 +864,13 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
         assertEquals(Map.of("Authorization", "Bearer token"), agent.getA2aConfig().getAuthHeaders());
         verify(modelService, never()).validateChatModel(any(), any());
 
-        // 改回本地 ReAct：连接配置清空，模型写回
-        AiAgentSaveReqVO updateReqVO = buildSaveReqVO();
-        updateReqVO.setId(id);
-        updateReqVO.setA2aConfig(new AiAgentDO.A2aConfig().setType(AiA2aTypeEnum.WELLKNOWN.getType()));
-        agentService.updateAgentMy(updateReqVO, OWNER_ID);
-        agent = agentMapper.selectById(id);
-        assertEquals(AiAgentModeEnum.LOCAL.getMode(), agent.getAgentMode());
-        assertNull(agent.getA2aConfig());
-        assertEquals(20L, agent.getModelId());
-
-        // 再改成远端 A2A（Nacos 注册中心）：模型清空
+        // 类型不变时可改连接方式（Nacos 注册中心）：仍是远端 A2A，模型保持为空
         AiAgentSaveReqVO nacosReqVO = buildA2aSaveReqVO(new AiAgentDO.A2aConfig().setType(AiA2aTypeEnum.NACOS.getType())
                 .setAgentName("远端助手").setNacosProperties(Map.of("serverAddr", "127.0.0.1:8848")));
         nacosReqVO.setId(id);
         agentService.updateAgentMy(nacosReqVO, OWNER_ID);
         agent = agentMapper.selectById(id);
+        assertEquals(AiAgentModeEnum.A2A.getMode(), agent.getAgentMode());
         assertNull(agent.getProviderId());
         assertNull(agent.getModelId());
         assertEquals(Map.of("serverAddr", "127.0.0.1:8848"), agent.getA2aConfig().getNacosProperties());
@@ -895,37 +889,36 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
-    public void testUpdateAgentMy_publicA2aToLocalRevalidatesAllBinding() {
-        // mock 数据：已公开的远端 A2A Agent，保留了 A2A 期间未校验的技能绑定 1（能力开启）
-        AiAgentDO agent = insertAgent(OWNER_ID, true, CommonStatusEnum.ENABLE.getStatus());
-        agentMapper.updateById(new AiAgentDO().setId(agent.getId()).setAgentMode(AiAgentModeEnum.A2A.getMode())
-                .setSkillEnabled(true).setSkillIds(List.of(1L)));
-        doThrow(exception(AGENT_RESOURCE_NOT_ACCESSIBLE, "技能", 1L)).when(skillService)
-                .validateSkillListPublic(eq(List.of(1L)));
+    public void testUpdateAgentMy_agentModeNotChangeable() {
+        // mock 数据：本地 ReAct、远端 A2A 各一个
+        AiAgentDO local = insertAgent(OWNER_ID, false, CommonStatusEnum.ENABLE.getStatus());
+        AiAgentDO a2a = insertAgent(OWNER_ID, false, CommonStatusEnum.ENABLE.getStatus());
+        agentMapper.updateById(new AiAgentDO().setId(a2a.getId()).setAgentMode(AiAgentModeEnum.A2A.getMode()));
 
-        // 调用：切回本地、绑定不变，按首次启用本地全量校验；私有技能 1 不能随公开 Agent 暴露
-        assertServiceException(() -> agentService.updateAgentMy(buildSaveReqVO().setId(agent.getId())
-                .setSkillEnabled(true).setSkillIds(List.of(1L)), OWNER_ID), AGENT_RESOURCE_NOT_ACCESSIBLE, "技能", 1L);
-        verify(skillService).validateSkillListUsable(eq(List.of(1L)), eq(OWNER_ID));
-        // 校验失败：不保存，仍是远端 A2A
-        assertEquals(AiAgentModeEnum.A2A.getMode(), agentMapper.selectById(agent.getId()).getAgentMode());
-    }
+        // 调用：本地 ReAct 改成远端 A2A，拒绝
+        ServiceException toA2aException = assertServiceExceptionCode(() -> agentService.updateAgentMy(
+                buildA2aSaveReqVO(new AiAgentDO.A2aConfig().setType(AiA2aTypeEnum.WELLKNOWN.getType())
+                        .setAgentName("远端助手").setBaseUrl("http://127.0.0.1:8080")).setId(local.getId()), OWNER_ID), BAD_REQUEST);
+        assertEquals("Agent 类型保存后不允许修改", toA2aException.getMessage());
+        // 调用：远端 A2A 改回本地 ReAct（未传类型按本地处理），拒绝
+        ServiceException toLocalException = assertServiceExceptionCode(() -> agentService.updateAgentMy(
+                buildSaveReqVO().setId(a2a.getId()), OWNER_ID), BAD_REQUEST);
+        assertEquals("Agent 类型保存后不允许修改", toLocalException.getMessage());
+        // 断言：在模型校验前拒绝，两个 Agent 都未保存
+        verify(modelService, never()).validateChatModel(any(), any());
+        AiAgentDO dbLocal = agentMapper.selectById(local.getId());
+        assertEquals(AiAgentModeEnum.LOCAL.getMode(), dbLocal.getAgentMode());
+        assertEquals(local.getName(), dbLocal.getName());
+        assertNull(dbLocal.getA2aConfig());
+        AiAgentDO dbA2a = agentMapper.selectById(a2a.getId());
+        assertEquals(AiAgentModeEnum.A2A.getMode(), dbA2a.getAgentMode());
+        assertEquals(a2a.getName(), dbA2a.getName());
 
-    @Test
-    public void testUpdateAgentMy_privateA2aToLocalRestoresBinding() {
-        // mock 数据：未公开的远端 A2A Agent，保留了能力关闭的知识库绑定 3
-        AiAgentDO agent = insertAgent(OWNER_ID, false, CommonStatusEnum.ENABLE.getStatus());
-        agentMapper.updateById(new AiAgentDO().setId(agent.getId()).setAgentMode(AiAgentModeEnum.A2A.getMode())
-                .setKnowledgeEnabled(false).setKnowledgeBaseIds(List.of(3L)));
-
-        // 调用：切回本地、恢复原绑定，能力关闭的旧绑定也按所有者校验；未公开的 Agent 不做公开校验
-        agentService.updateAgentMy(buildSaveReqVO().setId(agent.getId())
-                .setKnowledgeEnabled(false).setKnowledgeBaseIds(List.of(3L)), OWNER_ID);
-        verify(knowledgeService).validateKnowledgeListUsable(eq(List.of(3L)), eq(OWNER_ID));
-        verify(knowledgeService, never()).validateKnowledgeListPublic(any());
-        AiAgentDO dbAgent = agentMapper.selectById(agent.getId());
-        assertEquals(AiAgentModeEnum.LOCAL.getMode(), dbAgent.getAgentMode());
-        assertEquals(List.of(3L), dbAgent.getKnowledgeBaseIds());
+        // 调用：本地 ReAct 类型不变，照常保存
+        agentService.updateAgentMy(buildSaveReqVO().setId(local.getId()), OWNER_ID);
+        dbLocal = agentMapper.selectById(local.getId());
+        assertEquals(AiAgentModeEnum.LOCAL.getMode(), dbLocal.getAgentMode());
+        assertEquals("测试 Agent", dbLocal.getName());
     }
 
     private static AiAgentSaveReqVO buildA2aSaveReqVO(AiAgentDO.A2aConfig config) {
