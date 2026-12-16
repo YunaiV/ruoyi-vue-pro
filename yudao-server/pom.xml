@@ -107,13 +107,13 @@
 <!--            <artifactId>yudao-module-ai1-springai</artifactId>-->
 <!--            <version>${revision}</version>-->
 <!--        </dependency>-->
-        <!-- AI Agent 平台（LangChain4j）。默认注释；与 SpringAI、AgentScope 实现三选一，只能启用其中一个 -->
+        <!-- AI Agent 平台（LangChain4j）。默认注释，保证编译速度 -->
 <!--        <dependency>-->
 <!--            <groupId>cn.iocoder.boot</groupId>-->
 <!--            <artifactId>yudao-module-ai1-langchain4j</artifactId>-->
 <!--            <version>${revision}</version>-->
 <!--        </dependency>-->
-        <!-- AI Agent 平台（AgentScope）。默认注释；与 SpringAI、LangChain4j 实现三选一，只能启用其中一个 -->
+        <!-- AI Agent 平台（AgentScope）。默认注释，保证编译速度 -->
 <!--        <dependency>-->
 <!--            <groupId>cn.iocoder.boot</groupId>-->
 <!--            <artifactId>yudao-module-ai1-agentscope</artifactId>-->
