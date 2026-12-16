@@ -16,6 +16,7 @@ import cn.iocoder.yudao.module.ai1.dal.mysql.automation.AiAutomationMapper;
 import cn.iocoder.yudao.module.ai1.enums.automation.AiAutomationLogStatusEnum;
 import cn.iocoder.yudao.module.ai1.enums.automation.AiAutomationTargetTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.automation.AiAutomationTriggerModeEnum;
+import cn.iocoder.yudao.module.ai1.framework.ai.config.YudaoAiProperties;
 import cn.iocoder.yudao.module.ai1.service.agent.AiAgentService;
 import cn.iocoder.yudao.module.ai1.service.automation.executor.AiAutomationExecutor;
 import cn.iocoder.yudao.module.ai1.service.channel.AiChannelService;
@@ -44,18 +45,14 @@ import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.*;
  *    写入执行记录前在短事务内锁定任务，提交后再派发
  * 3. 被定时任务使用的 Agent、工作流禁止删除，与「工作流已被 Agent 挂载」一致
  *
+ * 定时触发的补偿窗口见 {@link YudaoAiProperties.Automation#getMisfireWindowMinutes()}
+ *
  * @author 芋道源码
  */
 @Service
 @Validated
 @Slf4j
 public class AiAutomationServiceImpl implements AiAutomationService {
-
-    /**
-     * 定时触发的补偿窗口：调度 Job 停止、宕机后恢复时，只补触发这段时间内错过的触发点，更早的不再补
-     */
-    // TODO @AI：要放到 properties 里么？
-    static final long MISFIRE_WINDOW_MINUTES = 5;
 
     @Resource
     private AiAutomationMapper automationMapper;
@@ -72,6 +69,9 @@ public class AiAutomationServiceImpl implements AiAutomationService {
 
     @Resource
     private AiAutomationExecutor automationExecutor;
+
+    @Resource
+    private YudaoAiProperties aiProperties;
 
     // ========== 我的：增删改查、启停、执行 ==========
 
@@ -275,7 +275,7 @@ public class AiAutomationServiceImpl implements AiAutomationService {
         } catch (TaskRejectedException e) {
             log.error("[dispatchAutomation][定时任务({}) 的执行记录({}) 派发被拒绝]", automationLog.getAutomationId(),
                     automationLog.getId(), e);
-            automationExecutor.updateAutomationLogFinished(automationLog, new AiAutomationLogDO()
+            updateAutomationLogFinished(automationLog, new AiAutomationLogDO()
                     .setStatus(AiAutomationLogStatusEnum.FAILED.getStatus()).setErrorMessage("执行线程繁忙，本次没有执行，请稍后重试"));
         }
     }
@@ -360,7 +360,7 @@ public class AiAutomationServiceImpl implements AiAutomationService {
     /**
      * 判断是否到点：Cron 在 (起点, now] 内有触发点；起点为最近一次执行时间（没有时为创建时间），且不早于补偿窗口
      */
-    private static boolean isAutomationDue(AiAutomationDO automation, LocalDateTime now) {
+    private boolean isAutomationDue(AiAutomationDO automation, LocalDateTime now) {
         LocalDateTime nextTime = CronUtils.getNextTime(automation.getCronExpression(), getTriggerBaseTime(automation, now));
         return nextTime != null && !nextTime.isAfter(now);
     }
@@ -369,10 +369,22 @@ public class AiAutomationServiceImpl implements AiAutomationService {
      * 获得计算下一次触发时间的基准时间：最近一次执行时间，没有时取创建时间；
      * 早于错过触发的补偿窗口时取窗口起点，避免停机后补跑过多次
      */
-    private static LocalDateTime getTriggerBaseTime(AiAutomationDO automation, LocalDateTime now) {
+    private LocalDateTime getTriggerBaseTime(AiAutomationDO automation, LocalDateTime now) {
         LocalDateTime baseTime = ObjUtil.defaultIfNull(automation.getLastExecuteTime(), automation.getCreateTime());
-        LocalDateTime minBaseTime = now.minusMinutes(MISFIRE_WINDOW_MINUTES);
+        LocalDateTime minBaseTime = now.minusMinutes(aiProperties.getAutomation().getMisfireWindowMinutes());
         return baseTime == null || baseTime.isBefore(minBaseTime) ? minBaseTime : baseTime;
+    }
+
+    @Override
+    public boolean updateAutomationLogFinished(AiAutomationLogDO automationLog, AiAutomationLogDO updateObj) {
+        // 1. 回写执行记录
+        if (!automationLogService.updateAutomationLogFinished(automationLog, updateObj)) {
+            return false;
+        }
+        // 2. 回写任务的最近一次执行状态
+        automationMapper.updateById(new AiAutomationDO().setId(automationLog.getAutomationId())
+                .setLastExecuteStatus(updateObj.getStatus()));
+        return true;
     }
 
     // ========== 引用校验：删除 Agent、工作流时使用 ==========

@@ -199,20 +199,12 @@ public interface AiWorkflowService {
     // ========== 版本 ==========
 
     /**
-     * 获得 AI 工作流的版本列表：按版本号倒序，不含图
+     * 获得 AI 工作流的版本列表：按版本号倒序，含发布时的图快照
      *
      * @param workflowId 工作流编号
      * @return 版本列表
      */
     List<AiWorkflowVersionDO> getWorkflowVersionList(Long workflowId);
-
-    /**
-     * 获得 AI 工作流版本，并校验存在
-     *
-     * @param id 版本编号
-     * @return 版本
-     */
-    AiWorkflowVersionDO validateWorkflowVersionExists(Long id);
 
     /**
      * 获得 AI 工作流的指定版本
@@ -222,6 +214,14 @@ public interface AiWorkflowService {
      * @return 版本；不存在时为空
      */
     AiWorkflowVersionDO getWorkflowVersion(Long workflowId, Integer version);
+
+    /**
+     * 获得 AI 工作流线上版本列表：按每个工作流当前的线上版本号批量查询，含图快照；还没有发布的工作流跳过
+     *
+     * @param workflows 工作流列表
+     * @return 版本列表
+     */
+    List<AiWorkflowVersionDO> getWorkflowOnlineVersionList(Collection<AiWorkflowDO> workflows);
 
     /**
      * 把版本恢复为草稿：用版本的图覆盖草稿，线上版本不变；只能恢复自己的工作流

@@ -140,6 +140,12 @@ public class YudaoAiProperties {
     private Workflow workflow = new Workflow();
 
     /**
+     * 定时任务
+     */
+    @Valid
+    private Automation automation = new Automation();
+
+    /**
      * 工作流运行的配置
      *
      * 每个运行中的工作流占用一个运行线程，直到结束；有超时的节点在节点线程中执行与判定，并行分支在本运行的分支线程中执行。
@@ -399,6 +405,29 @@ public class YudaoAiProperties {
             private Integer maxResultLength = 65536;
 
         }
+
+    }
+
+    /**
+     * 定时任务的配置
+     */
+    @Data
+    public static class Automation {
+
+        /**
+         * 单次执行的超时分钟数：工作流运行、Agent 回复超过该时长仍没有结束时停止，记为失败。
+         * 执行中的记录超过「超时 + 5 分钟余量」仍没有回写（实例重启等原因），收尾为失败，不再阻止下一次执行
+         */
+        @NotNull(message = "定时任务执行超时分钟数不能为空")
+        @Min(value = 1, message = "定时任务执行超时分钟数不能小于 1")
+        private Integer executeTimeoutMinutes = 30;
+        /**
+         * 错过触发的补偿分钟数：调度 Job 停止、宕机后恢复时，只补触发这段时间内错过的触发点，更早的不再补。
+         * 不能小于调度 Job 的执行间隔，否则两次扫描之间的触发点会漏掉
+         */
+        @NotNull(message = "定时任务补偿分钟数不能为空")
+        @Min(value = 1, message = "定时任务补偿分钟数不能小于 1")
+        private Integer misfireWindowMinutes = 5;
 
     }
 

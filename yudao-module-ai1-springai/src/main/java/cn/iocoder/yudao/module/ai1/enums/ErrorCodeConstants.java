@@ -139,6 +139,7 @@ public interface ErrorCodeConstants {
     ErrorCode WORKFLOW_CREATION_FAIL = new ErrorCode(1_040_011_109, "{}失败：{}");
     ErrorCode WORKFLOW_RUN_NOT_OWNER = new ErrorCode(1_040_011_110, "无权操作该运行记录");
     ErrorCode WORKFLOW_NODE_DEBUG_NOT_SUPPORTED = new ErrorCode(1_040_011_111, "{}节点不支持单节点试跑");
+    ErrorCode WORKFLOW_NODE_OUTPUT_INVALID = new ErrorCode(1_040_011_112, "模型输出不符合要求：{}"); // 重新调用可能成功，节点配置了重试时按次数重试
 
     // ========== AI PPT 1-040-012-000 ==========
     ErrorCode PPT_NOT_EXISTS = new ErrorCode(1_040_012_000, "PPT 不存在");

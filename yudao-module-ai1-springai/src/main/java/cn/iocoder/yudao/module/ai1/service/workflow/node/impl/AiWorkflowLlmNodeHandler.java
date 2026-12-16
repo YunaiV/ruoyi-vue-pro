@@ -15,6 +15,7 @@ import cn.iocoder.yudao.module.ai1.service.requestlog.advisor.AiRequestLogAdviso
 import cn.iocoder.yudao.module.ai1.service.requestlog.dto.AiRequestLogCreateReqDTO;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraphParser;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraph;
+import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraphValidator;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowStructuredOutputUtils;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeContext;
 import cn.iocoder.yudao.module.ai1.service.workflow.node.AiWorkflowNodeHandler;
@@ -101,7 +102,7 @@ public class AiWorkflowLlmNodeHandler implements AiWorkflowNodeHandler {
         AiPlatformEnum platform = AiPlatformEnum.validatePlatform(model.getPlatform());
         ChatModel chatModel = modelService.getChatModel(model.getId());
 
-        // 2. 构建 Prompt：温度、最大 Token 数为空时使用模型配置
+        // 2. 构建 Prompt：温度为空时使用模型配置；最大 Token 数取节点配置与模型输出上限的较小值
         List<Message> messages = new ArrayList<>();
         // 开启结构化输出时，把 JSON Schema 追加到系统提示词
         String schema = (String) inputs.get(CONFIG_STRUCTURED_OUTPUT);
@@ -112,7 +113,7 @@ public class AiWorkflowLlmNodeHandler implements AiWorkflowNodeHandler {
         messages.add(new UserMessage(userPrompt));
         ChatOptions options = AiChatUtils.buildChatOptions(platform, model.getModel(),
                 ObjUtil.defaultIfNull((Double) inputs.get(CONFIG_TEMPERATURE), model.getTemperature()),
-                ObjUtil.defaultIfNull((Integer) inputs.get(CONFIG_MAX_TOKENS), model.getMaxOutputTokens()),
+                resolveMaxTokens((Integer) inputs.get(CONFIG_MAX_TOKENS), model),
                 null, null, false, null, model.getTopP(), model.getTopK());
         Prompt prompt = new Prompt(messages, options);
 
@@ -147,6 +148,23 @@ public class AiWorkflowLlmNodeHandler implements AiWorkflowNodeHandler {
     }
 
     /**
+     * 最大 Token 数：模型的输出 Token 上限是上限，取节点配置与它的较小值；小于等于 0 的取值（历史数据、绕过校验的配置）按没有配置处理
+     *
+     * @param maxTokens 节点配置的最大 Token 数，可为空
+     * @param model     模型
+     * @return 最大 Token 数；都没有配置时为空，不下发
+     */
+    private static Integer resolveMaxTokens(Integer maxTokens, AiModelDO model) {
+        Integer configMaxTokens = maxTokens != null && maxTokens > 0 ? maxTokens : null;
+        Integer modelMaxOutputTokens = model.getMaxOutputTokens() != null && model.getMaxOutputTokens() > 0
+                ? model.getMaxOutputTokens() : null;
+        if (configMaxTokens == null || modelMaxOutputTokens == null) {
+            return ObjUtil.defaultIfNull(configMaxTokens, modelMaxOutputTokens);
+        }
+        return Math.min(configMaxTokens, modelMaxOutputTokens);
+    }
+
+    /**
      * 记录请求日志：关闭计量，写入状态与错误信息；写日志失败只记录，不影响节点结果
      */
     private void createRequestLog(AiRequestLogAdvisor requestLogAdvisor, AiRequestLogCreateReqDTO requestLog,
@@ -165,12 +183,15 @@ public class AiWorkflowLlmNodeHandler implements AiWorkflowNodeHandler {
 
     @Override
     public Integer getTimeoutSeconds(AiWorkflowRunGraph.Node node) {
-        return ObjUtil.defaultIfNull(node.getConfig().getInteger(CONFIG_TIMEOUT_SECONDS), DEFAULT_TIMEOUT_SECONDS);
+        // 运行前已完整校验；这里再按同一上下界归一，避免绕过校验的配置放大超时
+        int timeoutSeconds = ObjUtil.defaultIfNull(node.getConfig().getInteger(CONFIG_TIMEOUT_SECONDS), DEFAULT_TIMEOUT_SECONDS);
+        return Math.min(Math.max(timeoutSeconds, 1), AiWorkflowRunGraphValidator.LLM_MAX_TIMEOUT_SECONDS);
     }
 
     @Override
     public int getMaxRetries(AiWorkflowRunGraph.Node node) {
-        return ObjUtil.defaultIfNull(node.getConfig().getInteger(CONFIG_MAX_RETRIES), 0);
+        int maxRetries = ObjUtil.defaultIfNull(node.getConfig().getInteger(CONFIG_MAX_RETRIES), 0);
+        return Math.min(Math.max(maxRetries, 0), AiWorkflowRunGraphValidator.MAX_RETRIES);
     }
 
 }

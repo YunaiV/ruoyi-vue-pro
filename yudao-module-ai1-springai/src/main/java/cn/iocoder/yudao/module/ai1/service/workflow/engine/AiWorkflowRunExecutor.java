@@ -67,6 +67,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
+import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_NODE_OUTPUT_INVALID;
 
 /**
  * AI 工作流运行执行器：把校验通过的运行图编译为 LangGraph4j 图，在运行线程中逐步推进，并把运行、节点的状态写库
@@ -1158,7 +1159,7 @@ public class AiWorkflowRunExecutor {
     /**
      * 执行节点：没有超时的节点直接在运行线程中执行；否则提交到节点线程，带超时等待，失败按配置重试
      *
-     * 业务异常（模型不存在、参数不合法等）重试也不会成功，不重试
+     * 业务异常（模型不存在、参数不合法等）重试也不会成功，不重试；模型输出不符合要求的除外，见 {@link #isRetryable(Throwable)}
      *
      * @param handle      执行句柄
      * @param nodeHandler 节点处理器
@@ -1224,7 +1225,7 @@ public class AiWorkflowRunExecutor {
                 throw new RunCanceledException();
             } catch (ExecutionException ex) {
                 error = ex.getCause() != null ? ex.getCause() : ex;
-                if (error instanceof ServiceException) {
+                if (!isRetryable(error)) {
                     throw error;
                 }
             } finally {
@@ -1240,6 +1241,21 @@ public class AiWorkflowRunExecutor {
             log.info("[executeNode][运行({}) 节点({}) 第 {} 次失败，重试：{}]", context.getRunId(), context.getNode().getId(),
                     attempt + 1, buildErrorMessage(error));
         }
+    }
+
+    /**
+     * 判断节点失败能否重试：按异常链上第一个业务异常判断，与 {@link #buildErrorMessage(Throwable)} 取提示的口径一致
+     *
+     * 1. 没有业务异常（超时、网络、模型服务报错等）：可以重试
+     * 2. 模型输出不符合要求（{@link cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants#WORKFLOW_NODE_OUTPUT_INVALID}）：重新调用可能成功，可以重试
+     * 3. 其它业务异常（含被包装的）：重试也不会成功，不重试
+     *
+     * @param error 节点执行的异常
+     * @return 是否可以重试
+     */
+    static boolean isRetryable(Throwable error) {
+        ServiceException serviceException = (ServiceException) ExceptionUtil.getCausedBy(error, ServiceException.class);
+        return serviceException == null || WORKFLOW_NODE_OUTPUT_INVALID.getCode().equals(serviceException.getCode());
     }
 
     /**

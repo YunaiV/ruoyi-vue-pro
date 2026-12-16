@@ -27,9 +27,12 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Predicate;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.AGENT_RESOURCE_NOT_ACCESSIBLE;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_CODE_EXISTS;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_DISABLED;
@@ -232,7 +235,7 @@ public class AiWorkflowServiceImpl implements AiWorkflowService {
         for (Long id : ids) {
             AiWorkflowDO workflow = CollUtil.findOne(list, item -> ObjUtil.equals(item.getId(), id));
             if (workflow == null || !predicate.test(workflow)) {
-                throw exception(AGENT_RESOURCE_NOT_ACCESSIBLE, "工作流", workflow != null ? workflow.getName() : id);
+                throw exception(AGENT_RESOURCE_NOT_ACCESSIBLE, "工作流", id);
             }
         }
     }
@@ -315,20 +318,22 @@ public class AiWorkflowServiceImpl implements AiWorkflowService {
     }
 
     @Override
-    public AiWorkflowVersionDO validateWorkflowVersionExists(Long id) {
-        AiWorkflowVersionDO version = id != null ? workflowVersionMapper.selectById(id) : null;
-        if (version == null) {
-            throw exception(WORKFLOW_VERSION_NOT_EXISTS);
-        }
-        return version;
-    }
-
-    @Override
     public AiWorkflowVersionDO getWorkflowVersion(Long workflowId, Integer version) {
         if (workflowId == null || version == null) {
             return null;
         }
         return workflowVersionMapper.selectByWorkflowIdAndVersion(workflowId, version);
+    }
+
+    @Override
+    public List<AiWorkflowVersionDO> getWorkflowOnlineVersionList(Collection<AiWorkflowDO> workflows) {
+        // 只查已发布的：线上版本号为空表示还没有发布
+        Map<Long, Integer> workflowVersions = convertMap(filterList(workflows, workflow -> workflow.getVersion() != null),
+                AiWorkflowDO::getId, AiWorkflowDO::getVersion);
+        if (workflowVersions.isEmpty()) {
+            return Collections.emptyList();
+        }
+        return workflowVersionMapper.selectListByWorkflowVersions(workflowVersions);
     }
 
     @Override
@@ -339,6 +344,20 @@ public class AiWorkflowServiceImpl implements AiWorkflowService {
 
         // 2. 用版本的图覆盖草稿：线上版本不变，需要重新发布才生效
         workflowMapper.updateById(new AiWorkflowDO().setId(version.getWorkflowId()).setGraph(version.getGraph()));
+    }
+
+    /**
+     * 校验 AI 工作流版本存在
+     *
+     * @param id 版本编号
+     * @return 版本
+     */
+    private AiWorkflowVersionDO validateWorkflowVersionExists(Long id) {
+        AiWorkflowVersionDO version = id != null ? workflowVersionMapper.selectById(id) : null;
+        if (version == null) {
+            throw exception(WORKFLOW_VERSION_NOT_EXISTS);
+        }
+        return version;
     }
 
 }

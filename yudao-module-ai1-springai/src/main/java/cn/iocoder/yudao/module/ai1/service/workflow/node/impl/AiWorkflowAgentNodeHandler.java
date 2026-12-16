@@ -87,7 +87,7 @@ import static cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraph
  *    与「联网搜索」节点共用同一个全局客户端，各自独立。没有会话消息，网页来源不登记为结构化引用，
  *    来源以 Markdown 链接留在工具结果与回复正文中，输出结构不变
  * 4. 工具循环：经 ChatClient 同步调用，由 ToolCallingAdvisor 执行工具、把结果交回模型，直到模型给出回答；
- *    请求日志的采集 Advisor 位于循环之内，按每一轮模型调用累计用量
+ *    轮数以「工具调用次数上限的两倍 + 8」兜底；请求日志的采集 Advisor 位于循环之内，按每一轮模型调用累计用量
  * 5. 暂不支持：需要用户互动的 ask_question、调用前需要用户确认的工具（提供方登记到 confirmToolNames 的不提供）、
  *    依赖会话的 todo_write、会创建子会话或后台续接的子 Agent、沙箱、长期记忆
  * 6. 不重试：工具可能有副作用
@@ -103,9 +103,9 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
      */
     private static final int DEFAULT_TIMEOUT_SECONDS = 120;
     /**
-     * 工具循环：执行模型请求的工具并把结果交回模型；无状态，各次执行共用
+     * 工具循环的轮数兜底在「工具调用次数上限的两倍」之外额外留出的轮数
      */
-    private static final ToolCallingAdvisor TOOL_CALLING_ADVISOR = ToolCallingAdvisor.builder().build();
+    private static final int TOOL_LOOP_EXTRA_ROUNDS = 8;
 
     /**
      * 输入快照：本次装配的工具名
@@ -234,7 +234,7 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
         ChatResponse response;
         try {
             response = ChatClient.create(chatModel).prompt(prompt)
-                    .advisors(requestLogAdvisor, TOOL_CALLING_ADVISOR)
+                    .advisors(requestLogAdvisor, buildToolCallingAdvisor(maxCalls))
                     .call().chatResponse();
         } catch (RuntimeException ex) {
             createRequestLog(requestLogAdvisor, requestLog, AiRequestLogStatusEnum.FAIL, ex);
@@ -257,6 +257,23 @@ public class AiWorkflowAgentNodeHandler implements AiWorkflowNodeHandler {
             outputs.put(OUTPUT_STRUCTURED, AiWorkflowStructuredOutputUtils.parse(text, schema));
         }
         return new AiWorkflowNodeResult(resultInputs, outputs);
+    }
+
+    /**
+     * 创建本次执行的工具循环：执行模型请求的工具并把结果交回模型，直到模型给出回答
+     *
+     * 工具调用次数由 {@link LimitedToolCallback} 限制，超出后工具不再执行、提示模型直接回答；这里的轮数只是兜底：
+     * 模型忽略提示仍请求工具时，到达轮数上限的这一轮不再执行工具、结束循环，以这一轮的回复作为结果，避免持续调用模型直到节点超时
+     *
+     * @param maxCalls 工具调用总次数上限
+     * @return 工具循环；记录本次执行的轮数，不能在各次执行之间共用
+     */
+    private static ToolCallingAdvisor buildToolCallingAdvisor(int maxCalls) {
+        int maxRounds = maxCalls * 2 + TOOL_LOOP_EXTRA_ROUNDS;
+        AtomicInteger round = new AtomicInteger();
+        return ToolCallingAdvisor.builder()
+                .toolExecutionEligibilityChecker(chatResponse -> chatResponse.hasToolCalls() && round.incrementAndGet() < maxRounds)
+                .build();
     }
 
     /**

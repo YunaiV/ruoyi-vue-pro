@@ -22,6 +22,7 @@ import cn.iocoder.yudao.module.ai1.enums.workflow.AiWorkflowNodeRunStatusEnum;
 import cn.iocoder.yudao.module.ai1.enums.workflow.AiWorkflowNodeTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.workflow.AiWorkflowRunStatusEnum;
 import cn.iocoder.yudao.module.ai1.service.workflow.engine.AiWorkflowRunExecutor;
+import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraphError;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowGraphParser;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraph;
 import cn.iocoder.yudao.module.ai1.service.workflow.graph.AiWorkflowRunGraphValidator;
@@ -117,6 +118,11 @@ public class AiWorkflowRunServiceImpl implements AiWorkflowRunService {
         AiWorkflowNodeTypeEnum type = AiWorkflowNodeTypeEnum.valueOfType(node.getType());
         if (type == null || DEBUG_UNSUPPORTED_NODE_TYPES.contains(type)) {
             throw exception(WORKFLOW_NODE_DEBUG_NOT_SUPPORTED, type != null ? type.getName() : node.getType());
+        }
+        // 1.3 校验节点配置：与完整校验同一口径；只校验这个节点，不要求整图连通、其它节点有效
+        List<AiWorkflowGraphError> errors = AiWorkflowRunGraphValidator.validateNodeConfig(node);
+        if (CollUtil.isNotEmpty(errors)) {
+            throw exception(WORKFLOW_GRAPH_INVALID, errors.get(0).getMessage());
         }
 
         // 2. 用手填的上游输出执行这个节点

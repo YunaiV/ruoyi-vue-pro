@@ -36,6 +36,7 @@ import java.util.Map;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.WORKFLOW_VERSION_NOT_EXISTS;
@@ -68,7 +69,7 @@ public class AiWorkflowController {
     @PreAuthorize("@ss.hasPermission('ai1:workflow:query')")
     public CommonResult<PageResult<AiWorkflowRespVO>> getWorkflowMyPage(@Validated AiWorkflowPageReqVO pageReqVO) {
         pageReqVO.setUserId(getLoginUserId());
-        return success(buildWorkflowPage(workflowService.getWorkflowPage(pageReqVO)));
+        return success(buildWorkflowPage(workflowService.getWorkflowPage(pageReqVO), false));
     }
 
     @PostMapping("/create")
@@ -119,7 +120,8 @@ public class AiWorkflowController {
     public CommonResult<PageResult<AiWorkflowRespVO>> getWorkflowMarketPage(@Validated AiWorkflowPageReqVO pageReqVO) {
         pageReqVO.setUserId(null);
         pageReqVO.setPublicStatus(true).setPublished(true).setStatus(CommonStatusEnum.ENABLE.getStatus());
-        return success(buildWorkflowPage(workflowService.getWorkflowPage(pageReqVO)));
+        // 广场展示线上版本：节点与连线数量按线上版本的图计算，不暴露未发布的草稿
+        return success(buildWorkflowPage(workflowService.getWorkflowPage(pageReqVO), true));
     }
 
     @GetMapping("/simple-list")
@@ -143,7 +145,7 @@ public class AiWorkflowController {
         Long userId = getLoginUserId();
         boolean manage = !copy && securityFrameworkService.hasPermission(AiPermissionConstants.WORKFLOW_MANAGE);
         AiWorkflowDO workflow = workflowService.validateWorkflowReadable(id, userId, manage);
-        AiWorkflowRespVO respVO = buildWorkflowList(Collections.singletonList(workflow)).get(0);
+        AiWorkflowRespVO respVO = buildWorkflowList(Collections.singletonList(workflow), false).get(0);
         if (manage || ObjUtil.equal(workflow.getUserId(), userId)) {
             // 所有者、管理员：返回草稿，并标出是否有未发布的修改
             respVO.setGraph(workflow.getGraph()).setDraftChanged(workflowService.isWorkflowDraftChanged(workflow));
@@ -171,11 +173,12 @@ public class AiWorkflowController {
     }
 
     @PutMapping("/update-public-status")
-    @Operation(summary = "公开、取消公开 AI 工作流", description = "所有者可以把已发布的工作流公开到广场、取消公开；"
+    @Operation(summary = "公开、取消公开 AI 工作流", description = "所有者可以把已发布的工作流公开到广场（需要 ai1:workflow:update 权限）、取消公开；"
             + "拥有 ai1:workflow:manage 权限的管理员可以强制下架")
     @Parameter(name = "id", description = "编号", required = true)
     @Parameter(name = "publicStatus", description = "是否公开", required = true)
-    @PreAuthorize("@ss.hasAnyPermissions('ai1:workflow:update', 'ai1:workflow:manage')")
+    @PreAuthorize("T(Boolean).TRUE.equals(#publicStatus) ? @ss.hasPermission('ai1:workflow:update')"
+            + " : @ss.hasAnyPermissions('ai1:workflow:update', 'ai1:workflow:manage')")
     public CommonResult<Boolean> updateWorkflowPublicStatus(@RequestParam("id") Long id,
                                                             @RequestParam("publicStatus") Boolean publicStatus) {
         workflowService.updateWorkflowPublicStatus(id, publicStatus, getLoginUserId(),
@@ -190,27 +193,34 @@ public class AiWorkflowController {
     @PreAuthorize("@ss.hasPermission('ai1:workflow:manage')")
     public CommonResult<PageResult<AiWorkflowRespVO>> getWorkflowPage(@Validated AiWorkflowPageReqVO pageReqVO) {
         pageReqVO.setUserId(null);
-        return success(buildWorkflowPage(workflowService.getWorkflowPage(pageReqVO)));
+        return success(buildWorkflowPage(workflowService.getWorkflowPage(pageReqVO), false));
     }
 
     // ========== 拼接 VO ==========
 
-    private PageResult<AiWorkflowRespVO> buildWorkflowPage(PageResult<AiWorkflowDO> pageResult) {
+    private PageResult<AiWorkflowRespVO> buildWorkflowPage(PageResult<AiWorkflowDO> pageResult, boolean online) {
         if (CollUtil.isEmpty(pageResult.getList())) {
             return PageResult.empty(pageResult.getTotal());
         }
-        return new PageResult<>(buildWorkflowList(pageResult.getList()), pageResult.getTotal());
+        return new PageResult<>(buildWorkflowList(pageResult.getList(), online), pageResult.getTotal());
     }
 
     /**
-     * 拼接关联数据：所属用户昵称、草稿的节点与连线数量；不返回图
+     * 拼接关联数据：所属用户昵称、节点与连线数量；不返回图
+     *
+     * @param list   工作流列表
+     * @param online 是否按线上版本的图计数（批量查询版本，没有发布的为 0）；否则按草稿的图计数
      */
-    private List<AiWorkflowRespVO> buildWorkflowList(List<AiWorkflowDO> list) {
+    private List<AiWorkflowRespVO> buildWorkflowList(List<AiWorkflowDO> list, boolean online) {
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(convertSet(list, AiWorkflowDO::getUserId));
+        Map<Long, AiWorkflowVersionDO> versionMap = online
+                ? convertMap(workflowService.getWorkflowOnlineVersionList(list), AiWorkflowVersionDO::getWorkflowId)
+                : Collections.emptyMap();
         return convertList(list, workflow -> {
             AiWorkflowRespVO respVO = BeanUtils.toBean(workflow, AiWorkflowRespVO.class).setGraph(null);
             MapUtils.findAndThen(userMap, workflow.getUserId(), user -> respVO.setUserNickname(user.getNickname()));
-            fillGraphCount(respVO, workflow.getGraph());
+            AiWorkflowVersionDO version = versionMap.get(workflow.getId());
+            fillGraphCount(respVO, online ? (version != null ? version.getGraph() : null) : workflow.getGraph());
             return respVO;
         });
     }
