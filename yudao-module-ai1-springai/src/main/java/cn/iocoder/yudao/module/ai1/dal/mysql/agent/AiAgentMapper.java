@@ -121,7 +121,7 @@ public interface AiAgentMapper extends BaseMapperX<AiAgentDO> {
     }
 
     /**
-     * 保存 Agent：沙箱配置编号、敏感词配置编号、指定的工具名称、上下文压缩参数显式写入，清空时置空
+     * 保存 Agent：沙箱配置编号、敏感词配置编号、指定的工具名称、上下文压缩参数、温度、最大 Token 数显式写入，清空时置空
      */
     default void updateForSave(AiAgentDO agent) {
         update(agent, new LambdaUpdateWrapper<AiAgentDO>().eq(AiAgentDO::getId, agent.getId())
@@ -131,7 +131,9 @@ public interface AiAgentMapper extends BaseMapperX<AiAgentDO> {
                 .set(agent.getCompactionConfig() == null, AiAgentDO::getCompactionConfig, null)
                 .set(agent.getA2aConfig() == null, AiAgentDO::getA2aConfig, null)
                 .set(agent.getProviderId() == null, AiAgentDO::getProviderId, null)
-                .set(agent.getModelId() == null, AiAgentDO::getModelId, null));
+                .set(agent.getModelId() == null, AiAgentDO::getModelId, null)
+                .set(agent.getTemperature() == null, AiAgentDO::getTemperature, null)
+                .set(agent.getMaxTokens() == null, AiAgentDO::getMaxTokens, null));
     }
 
     default Long selectCountByListColumn(String column, Collection<Long> ids) {

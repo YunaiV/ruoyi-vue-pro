@@ -894,6 +894,40 @@ public class AiAgentServiceImplTest extends BaseDbUnitTest {
         assertEquals(Set.of(local.getId()), convertSet(agentService.getAgentListByMemoryEnabled(), AiAgentDO::getId));
     }
 
+    @Test
+    public void testUpdateAgentMy_publicA2aToLocalRevalidatesAllBinding() {
+        // mock 数据：已公开的远端 A2A Agent，保留了 A2A 期间未校验的技能绑定 1（能力开启）
+        AiAgentDO agent = insertAgent(OWNER_ID, true, CommonStatusEnum.ENABLE.getStatus());
+        agentMapper.updateById(new AiAgentDO().setId(agent.getId()).setAgentMode(AiAgentModeEnum.A2A.getMode())
+                .setSkillEnabled(true).setSkillIds(List.of(1L)));
+        doThrow(exception(AGENT_RESOURCE_NOT_ACCESSIBLE, "技能", 1L)).when(skillService)
+                .validateSkillListPublic(eq(List.of(1L)));
+
+        // 调用：切回本地、绑定不变，按首次启用本地全量校验；私有技能 1 不能随公开 Agent 暴露
+        assertServiceException(() -> agentService.updateAgentMy(buildSaveReqVO().setId(agent.getId())
+                .setSkillEnabled(true).setSkillIds(List.of(1L)), OWNER_ID), AGENT_RESOURCE_NOT_ACCESSIBLE, "技能", 1L);
+        verify(skillService).validateSkillListUsable(eq(List.of(1L)), eq(OWNER_ID));
+        // 校验失败：不保存，仍是远端 A2A
+        assertEquals(AiAgentModeEnum.A2A.getMode(), agentMapper.selectById(agent.getId()).getAgentMode());
+    }
+
+    @Test
+    public void testUpdateAgentMy_privateA2aToLocalRestoresBinding() {
+        // mock 数据：未公开的远端 A2A Agent，保留了能力关闭的知识库绑定 3
+        AiAgentDO agent = insertAgent(OWNER_ID, false, CommonStatusEnum.ENABLE.getStatus());
+        agentMapper.updateById(new AiAgentDO().setId(agent.getId()).setAgentMode(AiAgentModeEnum.A2A.getMode())
+                .setKnowledgeEnabled(false).setKnowledgeBaseIds(List.of(3L)));
+
+        // 调用：切回本地、恢复原绑定，能力关闭的旧绑定也按所有者校验；未公开的 Agent 不做公开校验
+        agentService.updateAgentMy(buildSaveReqVO().setId(agent.getId())
+                .setKnowledgeEnabled(false).setKnowledgeBaseIds(List.of(3L)), OWNER_ID);
+        verify(knowledgeService).validateKnowledgeListUsable(eq(List.of(3L)), eq(OWNER_ID));
+        verify(knowledgeService, never()).validateKnowledgeListPublic(any());
+        AiAgentDO dbAgent = agentMapper.selectById(agent.getId());
+        assertEquals(AiAgentModeEnum.LOCAL.getMode(), dbAgent.getAgentMode());
+        assertEquals(List.of(3L), dbAgent.getKnowledgeBaseIds());
+    }
+
     private static AiAgentSaveReqVO buildA2aSaveReqVO(AiAgentDO.A2aConfig config) {
         AiAgentSaveReqVO reqVO = new AiAgentSaveReqVO();
         reqVO.setName("远端 Agent");

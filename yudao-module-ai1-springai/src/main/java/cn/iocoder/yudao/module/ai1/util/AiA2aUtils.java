@@ -171,8 +171,8 @@ public class AiA2aUtils {
             throw exception(AGENT_A2A_CONFIG_INVALID, name + "最多 " + ENTRY_MAX_COUNT + " 项");
         }
         entries.forEach((key, value) -> {
-            if (StrUtil.isBlank(key) || key.length() > ENTRY_KEY_MAX_LENGTH || StrUtil.containsAny(key, '\r', '\n', ':', ' ')) {
-                throw exception(AGENT_A2A_CONFIG_INVALID, name + "的名称不能为空，不能包含空格、冒号、换行，且不超过 "
+            if (StrUtil.isBlank(key) || key.length() > ENTRY_KEY_MAX_LENGTH || StrUtil.containsBlank(key) || StrUtil.contains(key, ':')) {
+                throw exception(AGENT_A2A_CONFIG_INVALID, name + "的名称不能为空，不能包含空白字符、冒号，且不超过 "
                         + ENTRY_KEY_MAX_LENGTH + " 个字符");
             }
             if (StrUtil.isBlank(value) || value.length() > ENTRY_VALUE_MAX_LENGTH || StrUtil.containsAny(value, '\r', '\n')) {
@@ -183,7 +183,9 @@ public class AiA2aUtils {
     }
 
     /**
-     * 整理连接配置：去掉首尾空白，只保留当前连接方式使用的项，Agent Card 路径为空时补默认值
+     * 整理连接配置：Agent 名称、服务地址、Agent Card 路径去掉首尾空白，只保留当前连接方式使用的项，Agent Card 路径为空时补默认值
+     *
+     * 鉴权请求头、Nacos 连接参数的键值原样保留：值可能是密码、密钥等凭证，不能裁剪；键名带空白时由 {@link #validateConfig} 拒绝
      *
      * @param config 连接配置，可为空
      * @return 整理后的连接配置；入参为空时返回空
@@ -194,27 +196,25 @@ public class AiA2aUtils {
         }
         AiAgentDO.A2aConfig result = new AiAgentDO.A2aConfig().setType(config.getType()).setAgentName(StrUtil.trim(config.getAgentName()));
         if (AiA2aTypeEnum.isNacos(config.getType())) {
-            return result.setNacosProperties(trimEntries(config.getNacosProperties()));
+            return result.setNacosProperties(copyEntries(config.getNacosProperties()));
         }
         return result.setBaseUrl(StrUtil.removeSuffix(StrUtil.trim(config.getBaseUrl()), "/"))
                 .setRelativeCardPath(StrUtil.blankToDefault(StrUtil.trim(config.getRelativeCardPath()),
                         AiAgentDO.A2aConfig.RELATIVE_CARD_PATH_DEFAULT))
-                .setAuthHeaders(trimEntries(config.getAuthHeaders()));
+                .setAuthHeaders(copyEntries(config.getAuthHeaders()));
     }
 
     /**
-     * 去掉键值项的首尾空白，保持原顺序
+     * 复制键值项，键值原样保留，保持原顺序
      *
      * @param entries 键值项，可为空
-     * @return 整理后的键值项；入参为空时返回 null
+     * @return 复制后的键值项；入参为空时返回 null
      */
-    private static Map<String, String> trimEntries(Map<String, String> entries) {
+    private static Map<String, String> copyEntries(Map<String, String> entries) {
         if (MapUtil.isEmpty(entries)) {
             return null;
         }
-        Map<String, String> result = new LinkedHashMap<>();
-        entries.forEach((key, value) -> result.put(StrUtil.trim(key), StrUtil.trim(value)));
-        return result;
+        return new LinkedHashMap<>(entries);
     }
 
 }

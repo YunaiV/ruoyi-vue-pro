@@ -473,11 +473,14 @@ public class AiAgentServiceImpl implements AiAgentService {
                 && agent.getMaxTokens() > model.getMaxOutputTokens()) {
             throw exception(AGENT_MAX_TOKENS_EXCEED, model.getMaxOutputTokens());
         }
-        // 2. 校验绑定的资源：开启的能力至少选择一个，且资源可被 Agent 创建者使用
-        validateAgentResourceList(existing, agent);
-        // 3. 已公开的 Agent 编辑时，新增的绑定只允许公开资源
+        // 2. 校验绑定的资源：开启的能力至少选择一个，且资源可被 Agent 创建者使用。
+        // 从远端 A2A 切回本地时，保留的旧绑定在 A2A 期间未校验，按首次启用本地全量校验
+        // TODO @AI：是不是不允许切换噢？
+        AiAgentDO baseline = existing != null && AiAgentModeEnum.isA2a(existing.getAgentMode()) ? null : existing;
+        validateAgentResourceList(baseline, agent);
+        // 3. 已公开的 Agent 编辑时，新增的绑定只允许公开资源；是否已公开按保存前的 Agent 判断
         if (existing != null && Boolean.TRUE.equals(existing.getPublicStatus())) {
-            validateAgentPublicResourceList(existing, agent);
+            validateAgentPublicResourceList(baseline, agent);
         }
     }
 

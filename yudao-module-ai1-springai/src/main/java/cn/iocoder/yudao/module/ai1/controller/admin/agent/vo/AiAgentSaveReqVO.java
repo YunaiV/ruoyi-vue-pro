@@ -14,7 +14,7 @@ import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
@@ -36,7 +36,7 @@ public class AiAgentSaveReqVO {
     // ========== 基本信息 ==========
 
     @Schema(description = "名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "客服助手")
-    @NotEmpty(message = "名称不能为空")
+    @NotBlank(message = "名称不能为空")
     @Size(max = 64, message = "名称长度不能超过 64 个字符")
     private String name;
 
