@@ -1,10 +1,13 @@
-package cn.iocoder.yudao.module.ai1.framework.ai.core.image;
+package cn.iocoder.yudao.module.ai1.framework.ai.core.image.stability;
 
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.http.HttpRequest;
 import cn.hutool.http.Method;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.image.AbstractAiImageModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.image.AiImageOptions;
 import com.fasterxml.jackson.databind.JsonNode;
+import dev.langchain4j.data.image.Image;
 import org.springframework.web.util.UriUtils;
 
 import java.nio.charset.StandardCharsets;
@@ -16,13 +19,14 @@ import java.util.Map;
  * Stability AI 的绘图模型：{@code POST {baseUrl}/generation/{model}/text-to-image}，响应为 {@code artifacts[].base64}
  *
  * 与 Spring AI 的 StabilityAiImageModel 对齐：
- * 1. 模型拼接在请求路径中，只能在创建时指定；未指定时使用 {@link #DEFAULT_MODEL}
+ * 1. 模型拼接在请求路径中；未指定时使用 {@link #DEFAULT_MODEL}
  * 2. 提示词作为 text_prompts 的唯一一条，不带权重；反向提示词不提交
  * 3. 随机种子、引导系数、步数、采样方法、CLIP 引导预设未传递时，使用与前端一致的默认值；风格预设只在传递时提交
  *
  * @see <a href="https://platform.stability.ai/docs/api-reference#tag/SDXL-and-SD1.6/operation/textToImage">Stability AI 文生图</a>
  * @author 芋道源码
  */
+// TODO @AI：LangChain4j 没有 Stability AI 的生图模块；官方或社区提供、且支持采样方法、风格预设、CLIP 引导预设等参数后替换
 public class StabilityAiImageModel extends AbstractAiImageModel {
 
     /**
@@ -41,18 +45,12 @@ public class StabilityAiImageModel extends AbstractAiImageModel {
     private static final String DEFAULT_CLIP_GUIDANCE_PRESET = "NONE";
 
     /**
-     * 模型标识
-     */
-    private final String model;
-
-    /**
      * @param apiKey  API 密钥
      * @param baseUrl 带版本的地址，允许空（使用 {@link #DEFAULT_BASE_URL}）
-     * @param model   模型标识，允许空（使用 {@link #DEFAULT_MODEL}）
+     * @param options 绘图参数；模型标识允许空（使用 {@link #DEFAULT_MODEL}）
      */
-    public StabilityAiImageModel(String apiKey, String baseUrl, String model) {
-        super(apiKey, StrUtil.blankToDefault(baseUrl, DEFAULT_BASE_URL));
-        this.model = StrUtil.blankToDefault(model, DEFAULT_MODEL);
+    public StabilityAiImageModel(String apiKey, String baseUrl, AiImageOptions options) {
+        super(apiKey, StrUtil.blankToDefault(baseUrl, DEFAULT_BASE_URL), options);
     }
 
     @Override
@@ -63,26 +61,27 @@ public class StabilityAiImageModel extends AbstractAiImageModel {
 
     @Override
     protected String buildEndpoint() {
+        String model = StrUtil.blankToDefault(options.getModel(), DEFAULT_MODEL);
         return baseUrl + "/generation/" + UriUtils.encodePathSegment(model, StandardCharsets.UTF_8) + "/text-to-image";
     }
 
     @Override
-    protected Map<String, Object> buildBody(AiImageRequest request) {
+    protected Map<String, Object> buildBody(String prompt) {
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("text_prompts", Collections.singletonList(Collections.singletonMap("text", request.getPrompt())));
-        if (request.getHeight() != null) {
-            body.put("height", request.getHeight());
+        body.put("text_prompts", Collections.singletonList(Collections.singletonMap("text", prompt)));
+        if (options.getHeight() != null) {
+            body.put("height", options.getHeight());
         }
-        if (request.getWidth() != null) {
-            body.put("width", request.getWidth());
+        if (options.getWidth() != null) {
+            body.put("width", options.getWidth());
         }
-        body.put("cfg_scale", ObjUtil.defaultIfNull(request.getCfgScale(), DEFAULT_CFG_SCALE));
-        body.put("clip_guidance_preset", StrUtil.blankToDefault(request.getClipGuidancePreset(), DEFAULT_CLIP_GUIDANCE_PRESET));
-        body.put("sampler", StrUtil.blankToDefault(request.getSampler(), DEFAULT_SAMPLER));
-        body.put("seed", ObjUtil.defaultIfNull(request.getSeed(), DEFAULT_SEED));
-        body.put("steps", ObjUtil.defaultIfNull(request.getSteps(), DEFAULT_STEPS));
-        if (StrUtil.isNotBlank(request.getStylePreset())) {
-            body.put("style_preset", request.getStylePreset());
+        body.put("cfg_scale", ObjUtil.defaultIfNull(options.getCfgScale(), DEFAULT_CFG_SCALE));
+        body.put("clip_guidance_preset", StrUtil.blankToDefault(options.getClipGuidancePreset(), DEFAULT_CLIP_GUIDANCE_PRESET));
+        body.put("sampler", StrUtil.blankToDefault(options.getSampler(), DEFAULT_SAMPLER));
+        body.put("seed", ObjUtil.defaultIfNull(options.getSeed(), DEFAULT_SEED));
+        body.put("steps", ObjUtil.defaultIfNull(options.getSteps(), DEFAULT_STEPS));
+        if (StrUtil.isNotBlank(options.getStylePreset())) {
+            body.put("style_preset", options.getStylePreset());
         }
         return body;
     }
@@ -91,12 +90,12 @@ public class StabilityAiImageModel extends AbstractAiImageModel {
      * 解析第一张图片：{@code artifacts[0].base64}
      */
     @Override
-    protected AiImageResponse parseImage(JsonNode root) {
+    protected Image parseImage(JsonNode root) {
         String b64Json = root.path("artifacts").path(0).path("base64").asText(null);
         if (StrUtil.isBlank(b64Json)) {
             throw new IllegalStateException("绘图服务没有返回图片");
         }
-        return new AiImageResponse(null, b64Json);
+        return buildImage(null, b64Json);
     }
 
 }

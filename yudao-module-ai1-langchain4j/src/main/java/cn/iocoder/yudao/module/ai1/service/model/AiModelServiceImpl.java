@@ -1,7 +1,8 @@
 package cn.iocoder.yudao.module.ai1.service.model;
 
 import cn.iocoder.yudao.module.ai1.framework.ai.core.asr.AiTranscriptionModel;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.image.AiImageModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.image.AiImageOptions;
+import dev.langchain4j.model.image.ImageModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.rerank.AiRerankModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.rerank.AiRerankRequest;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.rerank.AiRerankResponse;
@@ -455,12 +456,12 @@ public class AiModelServiceImpl implements AiModelService {
     }
 
     @Override
-    public AiImageModel getImageModel(Long id) {
+    public ImageModel getImageModel(Long id, AiImageOptions options) {
         ModelWithProvider modelWithProvider = validateModelWithProvider(id);
         AiModelDO model = modelWithProvider.model();
         AiModelProviderDO provider = modelWithProvider.provider();
         AiPlatformEnum platform = validateImagePlatform(model, provider);
-        return modelFactory.getOrCreateImageModel(platform, provider.getApiKey(), provider.getUrl(), model.getModel());
+        return modelFactory.getOrCreateImageModel(platform, provider.getApiKey(), provider.getUrl(), options);
     }
 
     @Override

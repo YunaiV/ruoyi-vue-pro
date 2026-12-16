@@ -1,9 +1,13 @@
 package cn.iocoder.yudao.module.ai1.framework.ai.core.model;
 
-import cn.iocoder.yudao.module.ai1.framework.ai.core.image.OpenAiImageModel;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.image.StabilityAiImageModel;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.image.TongYiImageModel;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.image.AiImageModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.image.AbstractAiImageModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.image.AiImageOptions;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.image.openai.OpenAiCompatibleImageModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.image.siliconflow.SiliconFlowImageModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.image.stability.StabilityAiImageModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.image.tongyi.TongYiImageModel;
+import dev.langchain4j.model.image.ImageModel;
+import dev.langchain4j.model.openai.OpenAiImageModel;
 import java.io.File;
 import cn.hutool.core.io.FileUtil;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.vector.AiSimpleVectorIndex;
@@ -56,7 +60,6 @@ import cn.iocoder.yudao.module.ai1.framework.ai.core.model.moonshot.MoonshotStre
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.openai.OpenAiCompatibleStreamingChatModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.openai.OpenAiDelegateStreamingChatModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.siliconflow.SiliconFlowApiConstants;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.model.siliconflow.SiliconFlowImageModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.siliconflow.SiliconFlowStreamingChatModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.stepfun.StepFunStreamingChatModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.suno.api.SunoApi;
@@ -150,12 +153,25 @@ public class AiModelFactoryImpl implements AiModelFactory {
             AiPlatformEnum.AZURE, AiPlatformEnum.DEEPSEEK, AiPlatformEnum.ANTHROPIC, AiPlatformEnum.OLLAMA);
 
     /**
+     * gpt-image 系列的模型前缀：使用原生 {@link OpenAiImageModel}，固定返回 b64_json，不支持 response_format 参数
+     */
+    private static final String GPT_IMAGE_MODEL_PREFIX = "gpt-image";
+
+    /**
      * 按会话隔离的对话模型缓存：请求 Header 使用 {session} 占位符时，每个会话一个客户端实例
      *
      * 有上限、按访问过期，避免会话越来越多时客户端实例无限增长
      */
     private final Cache<String, StreamingChatModel> sessionChatModelCache = CacheBuilder.newBuilder()
             .maximumSize(500).expireAfterAccess(Duration.ofMinutes(30)).build();
+
+    /**
+     * 原生 {@link OpenAiImageModel} 的缓存：尺寸、画质在创建时绑定，按密钥、地址、型号、尺寸、画质缓存以复用其 HTTP 客户端
+     *
+     * 实例不可变，可跨请求共用；有上限、按访问过期，避免参数组合越来越多时无限增长
+     */
+    private final Cache<String, OpenAiImageModel> openAiImageModelCache = CacheBuilder.newBuilder()
+            .maximumSize(100).expireAfterAccess(Duration.ofMinutes(30)).build();
 
     @Override
     public StreamingChatModel getOrCreateChatModel(AiPlatformEnum platform, String rawApiKey, String rawUrl,
@@ -259,24 +275,53 @@ public class AiModelFactoryImpl implements AiModelFactory {
     }
 
     @Override
-    public AiImageModel getOrCreateImageModel(AiPlatformEnum platform, String rawApiKey, String rawUrl, String model) {
+    public ImageModel getOrCreateImageModel(AiPlatformEnum platform, String rawApiKey, String rawUrl,
+                                            AiImageOptions options) {
         String apiKey = resolveSpringPlaceholders(rawApiKey);
         String url = resolveSpringPlaceholders(rawUrl);
         // noinspection EnhancedSwitchMigration
         switch (platform) {
             case ALIBABA:
                 // 与 Spring AI 制品一致：固定使用通义官方地址，不使用供应商配置的地址
-                return new TongYiImageModel(apiKey, TongYiImageModel.DEFAULT_BASE_URL);
+                return new TongYiImageModel(apiKey, TongYiImageModel.DEFAULT_BASE_URL, options);
             case OPENAI:
-                return new OpenAiImageModel(apiKey, buildVersionedBaseUrl(url, OPENAI_DEFAULT_BASE_URL));
+                return buildOpenAiImageModel(apiKey, buildVersionedBaseUrl(url, OPENAI_DEFAULT_BASE_URL), options);
             case SILICONFLOW:
-                return new SiliconFlowImageModel(apiKey, StrUtil.blankToDefault(url, SiliconFlowApiConstants.DEFAULT_BASE_URL));
+                return new SiliconFlowImageModel(apiKey,
+                        StrUtil.blankToDefault(url, SiliconFlowApiConstants.DEFAULT_BASE_URL), options);
             case STABILITYAI:
-                // 注意：Stability AI 的模型拼接在请求路径中（/generation/{model}/text-to-image），只能在创建时指定
-                return new StabilityAiImageModel(apiKey, url, model);
+                return new StabilityAiImageModel(apiKey, url, options);
             default:
                 throw new IllegalArgumentException(StrUtil.format("未知平台({})", platform));
         }
+    }
+
+    /**
+     * 创建 OpenAI 的绘图模型
+     *
+     * 1. gpt-image 型号：原生 {@link OpenAiImageModel}，按参数缓存；生图按张计费，不重试，避免重复收费；
+     *    不记录请求、响应日志（含提示词与 Base64 图片）；超时取自有协议绘图模型的读取超时，原生模型的连接、读取共用该值
+     * 2. 其它型号（含自定义兼容端点）：要求 response_format=b64_json，原生模型没有该参数，使用 {@link OpenAiCompatibleImageModel}
+     *
+     * @param apiKey  API KEY
+     * @param baseUrl 带 /v1 的接口地址
+     * @param options 绘图参数
+     * @return 绘图模型
+     */
+    private ImageModel buildOpenAiImageModel(String apiKey, String baseUrl, AiImageOptions options) {
+        if (!StrUtil.startWithIgnoreCase(options.getModel(), GPT_IMAGE_MODEL_PREFIX)) {
+            return new OpenAiCompatibleImageModel(apiKey, baseUrl, options);
+        }
+        // 管理员配置的平台地址：只校验协议，与自有协议的绘图模型一致
+        AiCommonUtils.validateProviderUrl(baseUrl);
+        String size = options.getWidth() != null && options.getHeight() != null
+                ? options.getWidth() + "x" + options.getHeight() : null;
+        String quality = StrUtil.blankToDefault(options.getQuality(), null);
+        String cacheKey = buildClientCacheKey(OpenAiImageModel.class, apiKey, baseUrl, options.getModel(), size, quality);
+        return openAiImageModelCache.asMap().computeIfAbsent(cacheKey, key -> OpenAiImageModel.builder()
+                .baseUrl(baseUrl).apiKey(apiKey).modelName(options.getModel()).size(size).quality(quality)
+                .timeout(AbstractAiImageModel.READ_TIMEOUT).maxRetries(0)
+                .logRequests(false).logResponses(false).build());
     }
 
     @Override

@@ -2,15 +2,22 @@ package cn.iocoder.yudao.module.ai1.util;
 
 import cn.hutool.core.codec.Base64;
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.exceptions.ExceptionUtil;
 import cn.hutool.core.util.NumberUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.http.HttpUtil;
 import cn.iocoder.yudao.module.ai1.controller.admin.creation.image.vo.midjourney.AiMidjourneyImagineReqVO;
 import cn.iocoder.yudao.module.ai1.dal.dataobject.creation.image.AiImageDO;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.image.AiImageRequest;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.image.AbstractAiImageModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.image.AiImageOptions;
 import com.volcengine.ark.runtime.model.images.generation.GenerateImagesRequest;
 import com.volcengine.ark.runtime.model.images.generation.ResponseFormat;
+import dev.langchain4j.data.image.Image;
+import dev.langchain4j.exception.HttpException;
+import dev.langchain4j.exception.LangChain4jException;
+import dev.langchain4j.model.image.ImageModel;
+import dev.langchain4j.model.output.Response;
 
 import java.util.List;
 
@@ -33,7 +40,7 @@ public class AiImageUtils {
     public static final String SEEDREAM_OPTIMIZE_PROMPT_MODE = "standard";
 
     /**
-     * 构建 AI 绘图的请求：从绘图记录与 {@link AiImageDO.Options} 显式映射，各平台只使用其中自己支持的参数
+     * 构建 AI 绘图的参数（提示词在调用时传入）：从绘图记录与 {@link AiImageDO.Options} 显式映射，各平台只使用其中自己支持的参数
      *
      * 1. OpenAI：模型、宽高、质量
      * 2. 硅基流动：模型、宽高、反向提示词、随机种子、步数、引导系数；参考图取第 1 张
@@ -41,20 +48,63 @@ public class AiImageUtils {
      * 4. 通义万相：模型、宽高
      *
      * @param image 绘图记录
-     * @return 绘图请求
+     * @return 绘图参数
      */
-    public static AiImageRequest buildImageRequest(AiImageDO image) {
+    public static AiImageOptions buildImageOptions(AiImageDO image) {
         AiImageDO.Options options = ObjUtil.defaultIfNull(image.getOptions(), new AiImageDO.Options());
         AiImageDO.InputImage reference = CollUtil.getFirst(image.getInputImages());
-        return new AiImageRequest().setModel(image.getModel()).setPrompt(image.getPrompt())
-                .setNegativePrompt(image.getNegativePrompt())
-                .setWidth(image.getWidth()).setHeight(image.getHeight())
-                .setQuality(options.getQuality())
-                .setSeed(options.getSeed()).setSteps(options.getSteps())
-                .setCfgScale(options.getCfgScale() != null ? options.getCfgScale().floatValue() : null)
-                .setSampler(options.getSampler()).setStylePreset(options.getStylePreset())
-                .setClipGuidancePreset(options.getClipGuidancePreset())
-                .setImage(reference != null ? reference.getUrl() : null);
+        return AiImageOptions.builder().model(image.getModel())
+                .negativePrompt(image.getNegativePrompt())
+                .width(image.getWidth()).height(image.getHeight())
+                .quality(options.getQuality())
+                .seed(options.getSeed()).steps(options.getSteps())
+                .cfgScale(options.getCfgScale() != null ? options.getCfgScale().floatValue() : null)
+                .sampler(options.getSampler()).stylePreset(options.getStylePreset())
+                .clipGuidancePreset(options.getClipGuidancePreset())
+                .image(reference != null ? reference.getUrl() : null)
+                .build();
+    }
+
+    /**
+     * 调用绘图模型生成图片，返回图片内容
+     *
+     * 原生客户端（如 OpenAiImageModel）抛出的 {@link LangChain4jException} 消息是平台的响应原文，会被落库展示、写入日志：
+     * 转成只含 HTTP 状态码与限长错误说明的 {@link IllegalStateException}，不带原异常，避免日志链输出完整响应；
+     * 自有协议模型的异常已是可展示的说明，原样抛出
+     *
+     * @param imageModel 绘图模型，已绑定本次绘图参数
+     * @param prompt     提示词
+     * @return 图片内容
+     */
+    public static byte[] generateImage(ImageModel imageModel, String prompt) {
+        Response<Image> response;
+        try {
+            response = imageModel.generate(prompt);
+        } catch (LangChain4jException ex) {
+            HttpException httpException = (HttpException) ExceptionUtil.getCausedBy(ex, HttpException.class);
+            if (httpException == null) {
+                throw new IllegalStateException("绘图服务不可达或超时");
+            }
+            String errorMessage = AbstractAiImageModel.parseErrorMessage(httpException.getMessage());
+            throw new IllegalStateException("绘图服务返回 HTTP " + httpException.statusCode()
+                    + (StrUtil.isNotBlank(errorMessage) ? "：" + errorMessage : ""));
+        }
+        return getImageContent(response);
+    }
+
+    /**
+     * 读取绘图结果的图片内容：优先 Base64，其次下载图片地址
+     *
+     * @param response 绘图结果
+     * @return 图片内容
+     */
+    private static byte[] getImageContent(Response<Image> response) {
+        Image image = response != null ? response.content() : null;
+        if (image == null || (StrUtil.isBlank(image.base64Data()) && image.url() == null)) {
+            throw new IllegalStateException("生成结果为空");
+        }
+        return StrUtil.isNotBlank(image.base64Data()) ? Base64.decode(image.base64Data())
+                : HttpUtil.downloadBytes(image.url().toString());
     }
 
     /**

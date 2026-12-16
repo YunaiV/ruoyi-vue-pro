@@ -1,6 +1,5 @@
 package cn.iocoder.yudao.module.ai1.service.creation.drama;
 
-import cn.hutool.core.codec.Base64;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjUtil;
@@ -43,9 +42,7 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import cn.iocoder.yudao.module.ai1.enums.creation.image.AiImageInputRoleEnum;
 import cn.iocoder.yudao.module.ai1.enums.model.AiModelTypeEnum;
 import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.image.AiImageModel;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.image.AiImageRequest;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.image.AiImageResponse;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.image.AiImageOptions;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AbstractAiTextToSpeechModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiTextToSpeechModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiTextToSpeechUtils;
@@ -56,6 +53,7 @@ import cn.iocoder.yudao.module.infra.api.file.FileApi;
 import com.google.common.annotations.VisibleForTesting;
 import com.volcengine.ark.runtime.model.images.generation.ImagesResponse;
 import com.volcengine.ark.runtime.service.ArkService;
+import dev.langchain4j.model.image.ImageModel;
 import jakarta.annotation.Resource;
 import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
@@ -847,7 +845,7 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
     // ========== 出图 ==========
 
     /**
-     * 绘画客户端：Seedream 使用火山方舟，其它使用 AiImageModel
+     * 绘画客户端：Seedream 使用火山方舟，其它使用 ImageModel（已绑定正方形尺寸）
      */
     @lombok.Value
     @Accessors(fluent = true)
@@ -855,14 +853,14 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
 
         AiModelDO model;
         ArkService arkService;
-        AiImageModel imageModel;
+        ImageModel imageModel;
 
     }
 
     /**
      * 校验绘画模型，并创建客户端：创建时会校验模型与密钥的平台一致
      *
-     * Midjourney 不支持：没有同步出图的 AiImageModel，需要通过 MidjourneyApi 提交后由 AiMidjourneySyncJob 轮询结果，
+     * Midjourney 不支持：没有同步出图的 ImageModel，需要通过 MidjourneyApi 提交后由 AiMidjourneySyncJob 轮询结果，
      * 与这里“一次调用直接拿到图片”的出图方式不同
      */
     private ImageClient buildImageClient(Long modelId) {
@@ -879,7 +877,8 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
         if (ObjUtil.equals(model.getPlatform(), AiPlatformEnum.BYTEDANCE.getPlatform())) {
             return new ImageClient(model, modelService.getArkService(model.getId()), null);
         }
-        return new ImageClient(model, null, modelService.getImageModel(model.getId()));
+        return new ImageClient(model, null, modelService.getImageModel(model.getId(),
+                AiImageOptions.builder().model(model.getModel()).width(IMAGE_SIZE).height(IMAGE_SIZE).build()));
     }
 
     /**
@@ -1048,15 +1047,8 @@ public class AiDramaAssetServiceImpl implements AiDramaAssetService {
             }
             return fileApi.createFile(HttpUtil.downloadBytes(item.getUrl()));
         }
-        // 2. 其它：按正方形出图，返回 base64 或地址；不支持参考图
-        AiImageResponse response = client.imageModel().call(new AiImageRequest().setModel(model.getModel())
-                .setPrompt(prompt).setWidth(IMAGE_SIZE).setHeight(IMAGE_SIZE));
-        if (response == null || (StrUtil.isEmpty(response.getB64Json()) && StrUtil.isEmpty(response.getUrl()))) {
-            throw new IllegalStateException("生成结果为空");
-        }
-        String b64Json = response.getB64Json();
-        return fileApi.createFile(StrUtil.isNotEmpty(b64Json) ? Base64.decode(b64Json)
-                : HttpUtil.downloadBytes(response.getUrl()));
+        // 2. 其它：按正方形出图（创建客户端时已绑定），返回 base64 或地址；不支持参考图
+        return fileApi.createFile(AiImageUtils.generateImage(client.imageModel(), prompt));
     }
 
     /**

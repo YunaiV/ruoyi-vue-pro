@@ -1,7 +1,8 @@
 package cn.iocoder.yudao.module.ai1.service.model;
 
 import cn.iocoder.yudao.module.ai1.framework.ai.core.asr.AiTranscriptionModel;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.image.AiImageModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.image.AiImageOptions;
+import dev.langchain4j.model.image.ImageModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.rerank.AiRerankModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.vector.AiVectorStore;
 import com.volcengine.ark.runtime.service.ArkService;
@@ -216,12 +217,13 @@ public interface AiModelService {
     AiVectorStore getOrCreateVectorStore(Long id, Map<String, Class<?>> metadataFields);
 
     /**
-     * 获得绘图的 AiImageModel 对象
+     * 获得绘图模型：按本次绘图参数创建或获取，参数在模型上绑定，调用时只传提示词
      *
      * @param id 编号
-     * @return AiImageModel 对象
+     * @param options 本次绘图参数
+     * @return 绘图模型
      */
-    AiImageModel getImageModel(Long id);
+    ImageModel getImageModel(Long id, AiImageOptions options);
 
     /**
      * 获得 MidjourneyApi 对象

@@ -1,7 +1,7 @@
 package cn.iocoder.yudao.module.ai1.framework.ai.core.model;
 
 import cn.iocoder.yudao.module.ai1.framework.ai.core.asr.AiTranscriptionModel;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.image.AiImageModel;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.image.AiImageOptions;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.ocr.OcrModel;
 import cn.iocoder.yudao.module.ai1.framework.ai.core.model.speech.AiTextToSpeechModel;
 import cn.iocoder.yudao.module.ai1.enums.model.AiPlatformEnum;
@@ -13,6 +13,7 @@ import cn.iocoder.yudao.module.ai1.framework.ai.core.vector.AiVectorStore;
 import com.volcengine.ark.runtime.service.ArkService;
 import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.embedding.EmbeddingModel;
+import dev.langchain4j.model.image.ImageModel;
 
 import java.util.Map;
 
@@ -55,15 +56,18 @@ public interface AiModelFactory {
                                             Map<String, String> headers, Long sessionId);
 
     /**
-     * 基于指定配置，获得绘图的 AiImageModel 对象：通义万相、OpenAI、硅基流动、Stability AI
+     * 基于指定配置与本次绘图参数，获得绘图模型：通义万相、OpenAI、硅基流动、Stability AI
+     *
+     * 绘图参数在创建时绑定到模型，调用时只传提示词：OpenAI 的 gpt-image 型号使用原生 OpenAiImageModel，
+     * 按参数有限缓存以复用底层客户端；其它平台为自有协议的轻量实例，每次创建
      *
      * @param platform 平台
      * @param apiKey API KEY
      * @param url API URL，允许空（使用平台默认地址）
-     * @param model 模型标识
-     * @return AiImageModel 对象
+     * @param options 绘图参数
+     * @return 绘图模型
      */
-    AiImageModel getOrCreateImageModel(AiPlatformEnum platform, String apiKey, String url, String model);
+    ImageModel getOrCreateImageModel(AiPlatformEnum platform, String apiKey, String url, AiImageOptions options);
 
     /**
      * 基于指定配置，获得 MidjourneyApi 对象

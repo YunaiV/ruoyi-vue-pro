@@ -1,6 +1,5 @@
 package cn.iocoder.yudao.module.ai1.service.creation.ppt;
 
-import cn.hutool.core.codec.Base64;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.ArrayUtil;
@@ -28,18 +27,18 @@ import cn.iocoder.yudao.module.ai1.enums.creation.ppt.AiPptExportFormatEnum;
 import cn.iocoder.yudao.module.ai1.enums.creation.ppt.AiPptModeEnum;
 import cn.iocoder.yudao.module.ai1.enums.creation.ppt.AiPptSourceEnum;
 import cn.iocoder.yudao.module.ai1.enums.creation.ppt.AiPptStatusEnum;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.image.AiImageModel;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.image.AiImageRequest;
-import cn.iocoder.yudao.module.ai1.framework.ai.core.image.AiImageResponse;
+import cn.iocoder.yudao.module.ai1.framework.ai.core.image.AiImageOptions;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelProviderService;
 import cn.iocoder.yudao.module.ai1.service.model.AiModelService;
 import cn.iocoder.yudao.module.ai1.util.AiChatUtils;
 import cn.iocoder.yudao.module.ai1.util.AiDocumentUtils;
+import cn.iocoder.yudao.module.ai1.util.AiImageUtils;
 import cn.iocoder.yudao.module.infra.api.file.FileApi;
 import com.google.common.annotations.VisibleForTesting;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.chat.request.ChatRequestParameters;
+import dev.langchain4j.model.image.ImageModel;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
@@ -100,7 +99,7 @@ public class AiPptServiceImpl implements AiPptService {
     private static final String TITLE_DEFAULT = "未命名演示文稿";
 
     /**
-     * 支持的绘图平台：{@link AiImageModel} 可直接按宽高调用的平台。
+     * 支持的绘图平台：{@link ImageModel} 可直接按宽高调用的平台。
      * Stable Diffusion 需要额外的采样参数，Midjourney 是另一套异步接口，都不支持
      */
     private static final Set<String> IMAGE_PLATFORMS = asSet(AiPlatformEnum.OPENAI.getPlatform(),
@@ -449,37 +448,31 @@ public class AiPptServiceImpl implements AiPptService {
      * @return 文件服务的地址
      */
     private String drawSlideImage(Long imageModelId, String prompt) {
-        // 1. 调用绘图模型
+        // 1. 按本次绘图参数获得模型，调用生图
         AiModelDO model = validateImageModel(imageModelId);
-        AiImageModel imageModel = modelService.getImageModel(model.getId());
-        AiImageResponse response = imageModel.call(buildImageRequest(model, prompt));
-        if (response == null || StrUtil.isAllEmpty(response.getB64Json(), response.getUrl())) {
-            throw new IllegalStateException("生成结果为空");
-        }
+        ImageModel imageModel = modelService.getImageModel(model.getId(), buildImageOptions(model));
+        byte[] content = AiImageUtils.generateImage(imageModel, prompt);
 
         // 2. 保存到文件服务
-        String b64Json = response.getB64Json();
-        byte[] content = StrUtil.isNotEmpty(b64Json) ? Base64.decode(b64Json)
-                : HttpUtil.downloadBytes(response.getUrl());
         return fileApi.createFile(content);
     }
 
     /**
-     * 构建生图请求：按平台取接近 16:9 的宽高；图片以 URL 还是 Base64 返回，由各平台的绘图模型决定
+     * 构建生图参数：按平台取接近 16:9 的宽高；图片以 URL 还是 Base64 返回，由各平台的绘图模型决定
      */
     @VisibleForTesting
-    static AiImageRequest buildImageRequest(AiModelDO model, String prompt) {
-        AiImageRequest request = new AiImageRequest().setModel(model.getModel()).setPrompt(prompt);
+    static AiImageOptions buildImageOptions(AiModelDO model) {
+        AiImageOptions.AiImageOptionsBuilder builder = AiImageOptions.builder().model(model.getModel());
         AiPlatformEnum platform = AiPlatformEnum.validatePlatform(model.getPlatform());
         if (platform == AiPlatformEnum.OPENAI) {
             // gpt-image 系列：横版 1536x1024；其它模型的尺寸未知，使用保守的 1024x1024，与绘图工作台未登记模型的尺寸一致
             return StrUtil.startWithIgnoreCase(model.getModel(), "gpt-image")
-                    ? request.setWidth(1536).setHeight(1024) : request.setWidth(1024).setHeight(1024);
+                    ? builder.width(1536).height(1024).build() : builder.width(1024).height(1024).build();
         } else if (platform == AiPlatformEnum.SILICONFLOW) {
             // Qwen-Image 的 16:9 尺寸
-            return request.setWidth(1664).setHeight(928);
+            return builder.width(1664).height(928).build();
         } else if (platform == AiPlatformEnum.ALIBABA) {
-            return request.setWidth(1280).setHeight(720);
+            return builder.width(1280).height(720).build();
         }
         throw new IllegalArgumentException("不支持的 AI 平台：" + model.getPlatform());
     }
